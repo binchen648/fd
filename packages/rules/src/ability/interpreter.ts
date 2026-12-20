@@ -30,6 +30,7 @@ import { WITCH_EVENT_UPGRADE, witchEventUseKey, witchPaidPowerSpec, isWitchLegac
 import { ATTACK_ENTRY_RECEIPT_PREFIX, recordAttackEntry } from './attack-entry-facts';
 import { settleTerrainUpkeep } from './unclaimed-terrain-upkeep-capability';
 import { acceptsTimedRetentionAbility, hasTimedAttackRetention, installTimedAttackRetention, timedAttackRetentionCandidates, TIMED_RETENTION_EFFECT, TIMED_RETENTION_TARGET, IRISVIEL_MAGIC_ATTACK_EFFECT, KAYNETH_RETAIN_ATTACK } from './timed-attack-retention';
+import { acceptsMaiyaDessert, MAIYA_DESSERT_EFFECT, MAIYA_SUPPORT_SHOT, maiyaDessertCandidates, trustedMaiyaDessert } from './maiya-ascension';
 import { isKiritsuguAscensionCardCreationShape, isKiritsuguAscensionStockAbility, trustedKiritsuguAscensionStock, KIRITSUGU_ASCENSION_ABILITY, KIRITSUGU_ORIGIN_BULLET } from './kiritsugu-ascension';
 import { fixedResourceCostTypes, fixedResourceCosts, hasFixedResourceCosts, resourceCostReceipt, type FixedResourceCost } from './fixed-resource-costs';
 import { ALICE_TAX, ALICE_LOSS, ALICE_DEPLOY, ALICE_MIRROR, ALICE_DEPLOY_EFFECT, ALICE_MIRROR_EFFECT, ALICE_SACRIFICE, ALICE_SACRIFICE_EFFECT, ALICE_SHARED_EFFECT, ALICE_TERRAIN_EFFECT, aliceAscensionSource, alicePhantom, aliceLossRoundKey, aliceNativeSource, presentInExactField } from './alice-play-and-loss';
@@ -98,7 +99,11 @@ import { CARMILLA_VAMPIRISM_MANA_FACT } from './carmilla-deployment-choice';
 import { canUseCommanderResidue, commanderResidueUsedKey, hasCommanderResidue, isCommanderResidueId } from './commander-combat-residue';
 import { ORTLINDE_ACTION, hasActivatedOrtlindeMana, isOrtlindeManaAbility, isOrtlindeManaSource } from './ortlinde-action-mana';
 import { THRUD, THRUD_CLOSE_IDS, THRUD_TERMINAL, isThrudTerminalAbility } from './thrud-terminal-close';
+import { armShinjiBook, hasSeatedSakura, settleShinjiBook, SHINJI_BOOK_ABILITY, SHINJI_BOOK_EFFECT } from './shinji-false-attendant-book';
+import { SHINJI_GRAIL_ABILITY, settleShinjiGrailActivation } from './shinji-grail-core';
 import {MASTER_ASCENSION_UNLOCK_EFFECT,canExecuteMasterAscensionUnlock,grantMasterAscension,isAcceptedMasterAscensionUnlockAbility} from './master-ascension-unlock-capability';
+import {SAKURA_BLACK_MUD_ABILITY, SAKURA_MASTER, hasSakuraCorruptedChalice, sakuraRankEndActivations, validSakuraBlackMud,
+  SAKURA_CORROSION_ABILITY, SAKURA_CORROSION_CHOICE, sakuraCorrosionCandidates, sakuraCorrosionUseKey} from './sakura-master';
 import { workshopBatteryAvailable,availableThunder,grantThunder,validThunder,thunderBlocks } from './definition-variant-battery-capability';
 import { canExecuteBattleWitherEffect, containsBattleWitherPrivilegedNode, isAcceptedBattleWitherAbility, isBattleWitherRuntimeProvenanceValidForRestore, isWitherPainStakePendingDecisionLiveValid, reconcileBattleWitherVictoryPoints, resolveBattleWitherEffect, resolveWitherPainStakeDecision } from './battle-wither-capability';
 import { isManaStorageCapEffect, plannedManaStorageCap, containsManaStorageCapEffect } from './mana-storage-cap';
@@ -193,7 +198,7 @@ import { checkExtendedCondition, resolveExtendedEffect } from './extended-effect
 import { hasBattleLoserSkillSetAside, isBattleLoserSkillSetAside } from './loader';
 import { clearTransientCardTransformState, getEffectiveCardAttributes, isStoredCardValueId } from './card-instance-state';
 import { isStoredModeGate } from './stored-mode-gate';
-import { applyTimedGlobalResourceSuppression, expireTimedGlobalResourceSuppression, isAcceptedTimedGlobalResourceSuppression, isTimedGlobalResourceSuppressionValidForRestore, timedResourceSuppressed, TIMED_GLOBAL_RESOURCE_SUPPRESSION, canViewOpponentDiscard, commandSpellPhaseOverride, grantMana, grantMordredBurstLossRefund, isLocationResourceGainForbidden, isClimaxRound, manaGrantHasEffect, notifyManaAdjusted, notifyManaSpent, spendMana, ignoresSituationPlayForbid, installGameStartRuleOverride, installRulerSealMovementLock, isExactGameStartRuleOverrideEffect, movementLockedByPersistentRule, persistentExtraAttackAllowance, rulerSealMovementLocked, situationForbidsAttribute } from '../core/rule-overrides';
+import { applyTimedGlobalResourceSuppression, expireTimedGlobalResourceSuppression, isAcceptedTimedGlobalResourceSuppression, isTimedGlobalResourceSuppressionValidForRestore, timedResourceSuppressed, TIMED_GLOBAL_RESOURCE_SUPPRESSION, canViewOpponentDiscard, commandSpellPhaseOverride, grantMana, grantMordredBurstLossRefund, isLocationResourceGainForbidden, isClimaxRound, manaGrantHasEffect, notifyManaAdjusted, notifyManaSpent, canTransferManaUnderBalancePolicy, debitManaPayment, holdsAtLeastMana, loseMana, quoteOwnManaPayment, spendMana, ignoresSituationPlayForbid, installGameStartRuleOverride, installRulerSealMovementLock, isExactGameStartRuleOverrideEffect, movementLockedByPersistentRule, persistentExtraAttackAllowance, rulerSealMovementLocked, situationForbidsAttribute } from '../core/rule-overrides';
 import { boundCardInfo } from './binding-cards';
 import { cleanupStatuses, hasPlayerStatus, installStatus } from './status';
 import { movementLockAt } from './movement-locks';
@@ -823,7 +828,7 @@ function extraAttackPlayAllowance(s: GameState, playerId: string): number {
 }
 function attackPlayAllowance(s: GameState, playerId: string): number {
   const normalAttackCount = runtime(s).playRulesVersion === 'legacy-v0' ? 1 : 2;
-  return normalAttackCount + extraAttackPlayAllowance(s, playerId) + persistentExtraAttackAllowance(s, playerId) + optionalRoundPlays(s, playerId);
+  return normalAttackCount + extraAttackPlayAllowance(s, playerId) + persistentExtraAttackAllowance(s, playerId) + optionalRoundPlays(s, playerId) + (hasSakuraCorruptedChalice(s,playerId)?1:0);
 }
 function attackPlayLimitReached(s: GameState, playerId: string, sourceId: string, ignoreStaged = false): boolean {
   if (!entersAttackArea(s, sourceId) || isExemptFromAttackPlayLimit(s, sourceId)) return false;
@@ -3825,11 +3830,12 @@ function canPlaySelectedEffectCard(s: GameState, ctx: EffectContext, effect: Rul
 }
 
 function carmillaVampirismCandidates(s: GameState, ctx: EffectContext): string[] {
+  if(hasSakuraCorruptedChalice(s,ctx.controllerId))return [];
   const a = abilityDefinition(s, ctx.sourceCardId, ctx.abilityId);
   const winners = isCarmillaVampirism(a) ? vampirismTrustedWinners(s, ctx.sourceCardId, ctx.controllerId, ctx.event) : [];
   return winners.filter(id => {
     const donor = s.players.find(candidate => candidate.id === id && candidate.status === 'active');
-    return !!donor && !isProtectedFromOpponentEffects(s, id, ctx.controllerId) &&
+    return !!donor && canTransferManaUnderBalancePolicy(s,id,ctx.controllerId) && !isProtectedFromOpponentEffects(s, id, ctx.controllerId) &&
       vampirismTransferAmount(s, ctx, donor.mana) > 0;
   });
 }
@@ -4264,6 +4270,9 @@ function candidates(s: GameState, ctx: EffectContext, target: RuleNode): string[
             isAttack(definition(s, attack.instanceId)) &&
             filters.every(rule => constraint(s, ctx, attack, rule)));
         }
+        // A positive minimum on a player target tests possession, not a variable payment budget.
+        if ((c.type === 'controller_mana_at_least' || c.type === 'min_mana') &&
+            (c.negated === undefined || c.negated === false)) return holdsAtLeastMana(s, candidate.id, Number(c.value));
         return condition(s, { ...ctx, controllerId: candidate.id }, c);
       }))
       .map(candidate => candidate.id);
@@ -4684,7 +4693,7 @@ function condition(s: GameState, ctx: EffectContext, c: RuleNode): boolean {
       return isCloseActiveControlledCardRequirement(c) && !!activeClosePrerequisite(s, ctx.controllerId, c);
     case 'robin_no_other_skill_in_batch': return Object.keys(c).length===1 && definition(s,ctx.sourceCardId)?.id===ROBIN_MASK;
     case 'skill_zone_mana_at_least': {
-      if (card(s, ctx.sourceCardId).zone !== 'skill' || p.mana >= Number(c.value)) return true;
+      if (card(s, ctx.sourceCardId).zone !== 'skill' || holdsAtLeastMana(s, p.id, Number(c.value))) return true;
       if(c.value===8&&akashaLowManaSource(s,card(s,ctx.sourceCardId)))return true;
       const cardDef = definition(s, ctx.sourceCardId);
       if (c.value === 8 && Object.keys(c).every(k => k === 'type' || k === 'value' || (k === 'negated' && c.negated === undefined)) &&
@@ -5806,7 +5815,7 @@ function skadiJourneyLocations(s:GameState,ctx:EffectContext):string[] {
   return candidates(s,ctx,SKADI_RUNE_TRAVEL);
 }
 function skadiRuneLabels(s:GameState,ctx:EffectContext,pair:readonly string[]):string[] {
-  if(player(s,ctx.controllerId).mana<SKADI_RUNE_ACTION_COST)return [];
+  if(quoteOwnManaPayment(s,ctx.controllerId,SKADI_RUNE_ACTION_COST)===undefined)return [];
   const routes=availableSkadiRunes(skadiHurricanePairFacts(s,ctx),pair);
   const labels:string[]=[];
   if(routes.includes('far-journey') && skadiJourneyLocations(s,ctx).length)labels.push('远行');
@@ -5926,7 +5935,7 @@ function skadiHurricaneCards(s:GameState,ctx:EffectContext):string[] {
 }
 function canBeginSkadiHurricane(s:GameState,ctx:EffectContext):boolean {
   return isSkadiHurricaneSource(s,ctx) && skadiRuneUnused(runtime(s).abilityUsage,s.round.roundNumber,ctx.controllerId) &&
-    player(s,ctx.controllerId).mana>=SKADI_RUNE_ACTION_COST && skadiHurricanePairOptions(s,ctx).length>=2;
+    quoteOwnManaPayment(s,ctx.controllerId,SKADI_RUNE_ACTION_COST)!==undefined && skadiHurricanePairOptions(s,ctx).length>=2;
 }
 function skadiHurricaneDecisionOptions(s:GameState,d:PendingDecision):string[] {
   const pair=d.context.selections[SKADI_HURRICANE_PAIR.id];
@@ -6427,6 +6436,8 @@ function drainAmorEliminations(s:GameState):void {
 }
 
 function canActivateWithAvailableValues(s: GameState, sourceId: string, a: AuthoringAbility, event?: AbilityEvent): boolean {
+  if(a.id===SAKURA_BLACK_MUD_ABILITY&&!validSakuraBlackMud(s,sourceId,card(s,sourceId).controllerPlayerId,a))return false;
+  if(a.id===SAKURA_CORROSION_ABILITY&&!sakuraCorrosionCandidates(s,card(s,sourceId).controllerPlayerId,sourceId,event).length)return false;
   if (a.id === 'sion.s7.independent-battle') {
     const source = card(s,sourceId), owner = player(s,source.controllerPlayerId);
     if (source.definitionId !== SION_ARCHER_EX || source.zone !== 'attack_area' ||
@@ -6512,7 +6523,7 @@ function canActivateWithAvailableValues(s: GameState, sourceId: string, a: Autho
   if (a.id==='sc-shuten-1.place-banquet') {
     const c=card(s,sourceId), p=player(s,c.controllerPlayerId);
     if (!isShutenBanquetAbility(a,c.definitionId) || c.ownerPlayerId!==p.id || c.zone!=='skill' ||
-        p.servantCardId!=='servant.shuten' || p.mana<2) return false;
+        p.servantCardId!=='servant.shuten' || quoteOwnManaPayment(s,p.id,2)===undefined) return false;
   }
   if (a.id==='sc-nero-3.emperor-privilege' && (!isNeroPreparationOrder(a,card(s,sourceId).definitionId) ||
       card(s,sourceId).ownerPlayerId!==card(s,sourceId).controllerPlayerId ||
@@ -6576,7 +6587,8 @@ function canActivateWithAvailableValues(s: GameState, sourceId: string, a: Autho
     acceptsTimedRetentionAbility(card(s, sourceId).definitionId, a) &&
     isActiveAbilitySource(s, sourceId);
   const innateAssassinLoss=a.id==='sion.s10.concealment-loss' && trainedAssassinLossSource(s,card(s,sourceId),a,event);
-  if (a.activation.requiresSourceState === 'active' && !active(s, sourceId) && !innateKaynethRetention && !innateAssassinLoss &&
+  const innateSakuraMud=a.id===SAKURA_BLACK_MUD_ABILITY&&validSakuraBlackMud(s,sourceId,card(s,sourceId).controllerPlayerId,a);
+  if (a.activation.requiresSourceState === 'active' && !active(s, sourceId) && !innateKaynethRetention && !innateAssassinLoss && !innateSakuraMud &&
       !isOwnCloseTrigger && !canRepairFujinoWarp(s,sourceId,a) && !retainedAmorEliminationSource(s,sourceId,a,event) &&
       !nativeMixedSkillSource(s,sourceId,a)) return false;
   if (isAcceptedPreBattleDefeatAbility(a, 'compiled')) {
@@ -6681,7 +6693,7 @@ function canActivateWithAvailableValues(s: GameState, sourceId: string, a: Autho
     if (!targetT || !attr) return false;
     const extraCost = Number(eff.extraUseManaCost ?? 0);
     const usedCount = runtime(s).abilityUsage[`phase_action:${s.round.roundNumber}:${sourceId}:${a.id}`] ?? 0;
-    if (usedCount >= 1 && extraCost > 0 && player(s, activationContext.controllerId).mana < extraCost) return false;
+    if (usedCount >= 1 && extraCost > 0 && quoteOwnManaPayment(s,activationContext.controllerId,extraCost)===undefined) return false;
     const eligible = candidates(s, activationContext, targetT).filter(id => matchesResidualAttributeBasic(s, id, attr));
     if (eligible.length === 0) return false;
   }
@@ -7045,7 +7057,7 @@ function akihaManaPayers(s: GameState, actor: string, reserved: ReadonlyMap<stri
   if (!akihaManaSource(s,actor)) return [];
   const p=player(s,actor);
   return s.players.filter(q=>q.id!==actor && q.status==='active' && sameBattlefield(s,p.locationId,q.locationId) &&
-    !isProtectedFromOpponentEffects(s,q.id,actor) && (reserved.get(q.id)??0)===0 && q.mana>=6 &&
+    !hasSakuraCorruptedChalice(s,q.id) && !isProtectedFromOpponentEffects(s,q.id,actor) && (reserved.get(q.id)??0)===0 && q.mana>=6 &&
     !akihaBloodlustRound(s,actor,AKIHA_PAYER_ROUND+q.id)).map(q=>q.id);
 }
 function availableManaPaymentCredit(s: GameState, actor: string, reserved: ReadonlyMap<string,number> = new Map()): number {
@@ -7081,10 +7093,10 @@ function commitAkihaMana(s: GameState, actor: string, payers: string[]): void {
   revealAkihaBloodline(s,source,AKIHA_MANA_PAYMENT);
   for (const id of payers) {
     const p=player(s,id), before=p.mana;
-    p.mana--;
+    const paid=debitManaPayment(s,id,1);
     setStructuredCounter(s,actor,AKIHA_PAYER_ROUND+id,s.round.roundNumber);
     runtime(s).events.push({type:'akiha_mana_contributed',playerId:id,controllerId:actor,sourceCardId:source.instanceId,
-      abilityId:AKIHA_MANA_PAYMENT,resource:'mana',before,after:p.mana,delta:-1});
+      abilityId:AKIHA_MANA_PAYMENT,resource:'mana',before,after:p.mana,delta:-paid});
   }
 }
 function chooseAmakusaMana(s:GameState,actor:string,subject:string,cost:number,reserved?:ReadonlyMap<string,number>):AmakusaManaQuote|undefined {
@@ -7101,25 +7113,26 @@ function chooseAmakusaMana(s:GameState,actor:string,subject:string,cost:number,r
   return selected.payerId===quote.leaderId?quote:undefined;
 }
 function payManaWithAmakusa(s:GameState,actor:string,subject:string,amount:number):number {
+  if(hasSakuraCorruptedChalice(s,actor)){spendMana(s,actor,amount);return 0;}
   const akiha=chooseAkihaMana(s,actor,subject,amount);
   if (akiha.length) {
     const own=amount-akiha.length, payer=player(s,actor);
     if (payer.mana<own) reject('insufficient_mana','Cannot pay the remaining Akiha mana cost');
     commitAkihaMana(s,actor,akiha);
-    payer.mana-=own;
-    notifyManaSpent(s,actor,own);
+    const actualOwn=debitManaPayment(s,actor,own);
+    notifyManaSpent(s,actor,actualOwn);
     for (const id of akiha) notifyManaSpent(s,id,1);
-    return own;
+    return actualOwn;
   }
   const borrowed=chooseAmakusaMana(s,actor,subject,amount);
   if(!borrowed){if(player(s,actor).mana<amount)reject('insufficient_mana','Cannot pay mana');spendMana(s,actor,amount);return amount;}
   const payer=player(s,actor), own=amount-1;
   if(payer.mana<own)reject('insufficient_mana','Cannot pay the remaining mana cost');
-  payer.mana-=own;
+  const actualOwn=debitManaPayment(s,actor,own);
   commitAmakusaMana(s,borrowed);
-  notifyManaSpent(s,actor,own);
+  notifyManaSpent(s,actor,actualOwn);
   notifyManaSpent(s,borrowed.leaderId,1);
-  return own;
+  return actualOwn;
 }
 class BitenPaymentPrompt extends Error {
   constructor(readonly sourceId: string, readonly cardId: string, readonly cost: number, readonly payers: string[]) {
@@ -7137,7 +7150,7 @@ function bitenManaSource(s: GameState, actor: string): CardInstance | undefined 
 }
 function bitenManaPayers(s: GameState, actor: string, amount: number, reserved: ReadonlyMap<string, number> = new Map()): string[] {
   return s.players.filter(p => p.id !== actor && p.status === 'active' &&
-    p.mana - (reserved.get(p.id) ?? 0) >= Math.max(8, amount) &&
+    !hasSakuraCorruptedChalice(s,p.id) && p.mana - (reserved.get(p.id) ?? 0) >= Math.max(8, amount) &&
     !isProtectedFromOpponentEffects(s, p.id, actor) &&
     unspentRulerSealBindings(s,p.id,actor,true).length > 0).map(p => p.id);
 }
@@ -7558,7 +7571,7 @@ function playFailure(s: GameState, p: string, sourceId: string, faceDown = false
   if (!faceDown && (!ignoreManaCost || typeof d.cardFace.cost === 'object')) {
     let cost: number;
     try { cost = cardPlayManaCost(s, sourceId); } catch { return 'invalid_cost'; }
-    if (!ignoreManaCost && player(s,p).mana + availableManaPaymentCredit(s,p) < bitenPlanningCost(s,p,sourceId,cost)) return 'insufficient_mana';
+    if (!ignoreManaCost && !hasSakuraCorruptedChalice(s,p) && player(s,p).mana + availableManaPaymentCredit(s,p) < bitenPlanningCost(s,p,sourceId,cost)) return 'insufficient_mana';
   }
   const unconfirmed = d.abilities.find(a => ['unsupported', 'text_unconfirmed'].includes(a.execution.mode));
   if (unconfirmed) return unconfirmed.execution.mode;
@@ -7642,7 +7655,7 @@ function regularAttackPlanContext(s: GameState, playerId: string) {
   const battlefield = isBattlefield(s, player(s, playerId).locationId);
   const requireFaceUp = battlefield && !allHandFaceUpForbiddenByEffect(s, playerId) && !idleRestAllDarkAllowed(s,playerId);
   const allowance = Math.max(0, attackPlayAllowance(s, playerId) - attacksDeclaredThisRound(s, playerId));
-  return { groups, handGroups, mana, requireFaceUp, allowance, optional: optionalRoundPlays(s, playerId) };
+  return { groups, handGroups, mana, requireFaceUp, allowance, optional: optionalRoundPlays(s, playerId) + (hasSakuraCorruptedChalice(s,playerId) ? 1 : 0) };
 }
 function regularAttackPlan(s: GameState, playerId: string, required: PlayCardAction[] = [], exact = false,
   planContext = regularAttackPlanContext(s, playerId)): PlayCardAction[] | undefined {
@@ -7653,8 +7666,9 @@ function regularAttackPlan(s: GameState, playerId: string, required: PlayCardAct
   if (new Set(required.map(choice => choice.cardInstanceId)).size !== required.length) return undefined;
   if (ordinaryRequired.some(choice => !groups.some(group => group.some(option =>
     option.cardInstanceId === choice.cardInstanceId && !!option.faceDown === !!choice.faceDown)))) return undefined;
-  const shareEnabled = !!bitenManaSource(s,playerId);
-  const costOf = (choice: PlayCardAction) => shareEnabled
+  const freeMana=hasSakuraCorruptedChalice(s,playerId);
+  const shareEnabled = !freeMana&&!!bitenManaSource(s,playerId);
+  const costOf = (choice: PlayCardAction) => freeMana ? 0 : shareEnabled
     ? bitenPlanningCost(s,playerId,choice.cardInstanceId,quotePlay(s,choice)) : quotePlay(s,choice);
   let extraCost: number;
   try {
@@ -7676,7 +7690,7 @@ function regularAttackPlan(s: GameState, playerId: string, required: PlayCardAct
           if (!bitenCanAffordBatch(s,playerId,batch,mana)) return undefined;
         } else if (additionalCost !== 0 || batch.length !== picked.length) {
           const adjustments = jointAttackAdjustments(s, batch);
-          if (cost + [...adjustments.values()].reduce((sum, adjustment) => sum + adjustment.mana, 0) > budget) return undefined;
+          if (!freeMana && cost + [...adjustments.values()].reduce((sum, adjustment) => sum + adjustment.mana, 0) > budget) return undefined;
         }
         if (batchSealCost(s, batch) > availablePlaySeals(s, playerId)) return undefined;
         const faceUpCount = picked.filter(choice => !choice.faceDown).length + required.filter(choice => isExemptFromAttackPlayLimit(s, choice.cardInstanceId) && !choice.faceDown).length;
@@ -8071,6 +8085,11 @@ function collectLegalActions(s: GameState, playerId: string): LegalAction[] {
       cardInstanceId:c.cardInstanceId,abilityId:c.abilityId}));
     return window.opens===ANGEL_GRANT&&options.length?options:[...options,{type:'decline_this_window',windowId:window.id}];
   }
+  if(window&&isKaynethVolumenDrawWindow(window)) return window.controllerId!==playerId?[]:[
+    ...(validKaynethVolumenWindow(s,window,true,kaynethCurrentOpeningCursor(s))?[{type:'resolve_response' as const,windowId:window.id,
+      cardInstanceId:window.choices[0]!.cardInstanceId,abilityId:KAYNETH_VOLUMEN_DRAW}]:[]),
+    {type:'decline_this_window',windowId:window.id},
+  ];
   if(window?.opens===BLUE_MAGIC_REWARD) return window.controllerId!==playerId?[]:[
     ...(blueMagicWindowValid(s,window,true)?[{type:'resolve_response' as const,windowId:window.id,
       cardInstanceId:window.choices[0]!.cardInstanceId,abilityId:BLUE_MAGIC_REWARD}]:[]),
@@ -8450,7 +8469,7 @@ function localNeutralActionSource(s:GameState,sourceId:string,actor:string) {
 
 function witchEventUpgradeCandidates(s:GameState,sourceId:string,actor:string):string[] {
   const placement=localNeutralActionSource(s,sourceId,actor);
-  if(!placement || player(s,actor).mana<1 || (placement.battleModifiers?.length && !isWitchLegacyPowerMirror(s,placement))) return [];
+  if(!placement || quoteOwnManaPayment(s,actor,1)===undefined || (placement.battleModifiers?.length && !isWitchLegacyPowerMirror(s,placement))) return [];
   const rt=runtime(s), spec=witchPaidPowerSpec(rt.pack.eventRules?.[placement.eventCardId]);
   if(!spec) return [];
   const field=moonEventEffectLocation(s,placement.locationId);
@@ -8821,7 +8840,7 @@ export function discardRevealedOkitaBattleWeakness(s:GameState,id:string,playerI
   const c=s.cards.find(x=>x.instanceId===id);
   if (c?.ownerPlayerId===playerId && c.controllerPlayerId===playerId && isOkitaWeaknessInHand(s,c)) moveCard(s,id,'discard');
 }
-function moveCard(s: GameState, id: string, zone: string, origin?: { sourceCardId: string; abilityId: string }): number {
+function moveCard(s: GameState, id: string, zone: string, origin?: { sourceCardId: string; abilityId: string; preservePrivateExile?: true }): number {
   const physical=card(s,id);
   if(physical.zone==='attack_area'&&zone!=='attack_area'){dropWitchEventBoost(s,{attack:id});removeCoreRetention(s,physical);}
   if (akashaTemporary(s,physical) && ['field','attack_area'].includes(physical.zone) && !['field','attack_area'].includes(zone))
@@ -8838,7 +8857,10 @@ function moveCard(s: GameState, id: string, zone: string, origin?: { sourceCardI
     delete runtime(s).logicalDayCounterArms![id];
   if (!['hand', 'deck', 'discard', 'field', 'skill', 'attack_area', 'removed_from_game', 'looked_cards'].includes(zone)) reject('unsupported', 'Unmapped destination zone');
   const c = card(s, id); const fromZone = c.zone; const prevVisibility = c.visibility; const moved = fromZone === zone ? 0 : 1; const enteredSkillZone = moved === 1 && zone === 'skill'; c.zone = zone;
-  c.visibility = zone === 'field' || zone === 'attack_area' || zone === 'removed_from_game' ? { scope: 'public' } : { scope: 'owner_only', ownerPlayerId: c.ownerPlayerId };
+  const privateExile = origin?.preservePrivateExile && zone === 'removed_from_game' &&
+    (fromZone === 'hand' || fromZone === 'deck') && prevVisibility.scope !== 'public';
+  c.visibility = !privateExile && (zone === 'field' || zone === 'attack_area' || zone === 'removed_from_game')
+    ? { scope: 'public' } : { scope: 'owner_only', ownerPlayerId: c.ownerPlayerId };
   if (!['field', 'attack_area'].includes(zone)) {
     if (runtime(s).cardState[id]) { runtime(s).cardState[id]!.active = false; delete runtime(s).cardState[id]!.boardLocationId; }
     clearTransientCardTransformState(s, id);
@@ -9301,8 +9323,8 @@ function settleStarfallDebt(s: GameState, e: AbilityEvent): void {
     if (c.definitionId !== ALBION_STARFALL || !Number.isSafeInteger(count) || count < 1 ||
       !nativeStarfall(s, c.instanceId, c.ownerPlayerId, false)) continue;
     delete r.abilityUsage[debt];
-    const p = player(s, c.ownerPlayerId), before = p.mana, requestedDelta = -8 * count;
-    p.mana = Math.max(0, before + requestedDelta);
+    const p = player(s, c.ownerPlayerId), requestedDelta = -8 * count;
+    const {before}=loseMana(s,p.id,-requestedDelta);
     notifyManaAdjusted(s,p.id,before,p.mana,{
       eventType: 'albion_starfall_mana_lost_after_battle_phase', controllerId:p.id, sourceCardId:c.instanceId,
       abilityId:ALBION_STARFALL_ABILITY,requestedDelta,
@@ -9794,8 +9816,8 @@ function recordMovementForAbilityRuntime(s: GameState, playerId: string, from: s
   const mover = player(s,playerId);
   const leg = mover.seat === s.round.prioritySeat && fujinoPhysicalInjury(s,playerId,'leg');
   if (leg && mover.mana > 0) {
-    const before = mover.mana;
-    mover.mana = Math.max(0,before - 1);
+    const {before,actualAmount}=loseMana(s,mover.id,1);
+    if (actualAmount>0)
     r.events.push({type:'injury_movement_mana_loss',playerId,sourceCardId:leg.instanceId,
       abilityId:FUJINO_INJURY_ABILITY,resource:'mana',before,after:mover.mana,delta:mover.mana-before});
   }
@@ -10481,6 +10503,10 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
     else resolveEffectMutable(s,ctx,{type:'adjust_mana',amount:1,player:'controller'});
     return;
   }
+  if (effect.type === SHINJI_BOOK_EFFECT && hasSeatedSakura(s)) {
+    armShinjiBook(s,ctx,effect);
+    return;
+  }
   if (effect.type === 'arm_movement_competition_suppression') {
     const source = card(s, ctx.sourceCardId);
     const event = ctx.event;
@@ -10905,6 +10931,24 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
       r.events.push({type:'source_card_revealed',playerId:p.id,sourceCardId:ascension.instanceId,abilityId:a.id,triggerEventId:ctx.event.id});
       return;
     }
+    case MAIYA_DESSERT_EFFECT: {
+      if (Object.keys(effect).length !== 1 || !trustedMaiyaDessert(s,ctx,a))
+        reject('invalid_event','Dessert Fanatic requires the native ascension unlock');
+      let removed = 0;
+      for (const candidate of maiyaDessertCandidates(s,p.id)) {
+        if (moveCard(s,candidate.instanceId,'removed_from_game',{
+          sourceCardId:ctx.sourceCardId,abilityId:ctx.abilityId,preservePrivateExile:true,
+        }) && candidate.zone === 'removed_from_game') removed++;
+      }
+      if (removed) {
+        const gain=grantMana(s,p.id,2*removed,{source:'generic',sourceCardId:ctx.sourceCardId});
+        if (gain.actualAmount) notifyManaAdjusted(s,p.id,gain.before,gain.after,{
+          controllerId:p.id,sourceCardId:ctx.sourceCardId,abilityId:ctx.abilityId,
+        });
+      }
+      resolveEffectMutable(s,ctx,{type:'create_card',cardId:MAIYA_SUPPORT_SHOT,to:{zone:'skill'}});
+      return;
+    }
     case MASTER_ASCENSION_UNLOCK_EFFECT: {
       if(!canExecuteMasterAscensionUnlock(s,ctx,a))reject('invalid_source','Master ascension unavailable');
       const source=card(s,ctx.sourceCardId);source.visibility={scope:'public'};
@@ -10932,6 +10976,8 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
       if(positionPassive)revealPositionCapabilitySource(s,context(s,granted,positionPassive.id));
       const kiritsuguStock = ascensionDef?.abilities.find(entry => isKiritsuguAscensionStockAbility(entry, ascensionDef, r.pack.cards[KIRITSUGU_ORIGIN_BULLET]));
       if (kiritsuguStock) revealPositionCapabilitySource(s,context(s,granted,kiritsuguStock.id));
+      const maiyaDessert = ascensionDef?.abilities.find(entry => acceptsMaiyaDessert(ascensionDef.id,entry));
+      if (maiyaDessert) revealPositionCapabilitySource(s,context(s,granted,maiyaDessert.id));
       processEvent(s,{id:nextId(s,'master-ascension-unlocked'),type:'after_master_ascension_unlocked',playerId:p.id,sourceCardId:granted});
       if(p.masterCardId===SIEG_MASTER)revealSiegSynchronization(s,p.id);
       return;
@@ -11961,12 +12007,13 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
     case LOSE_ALL_MANA_ROUND_POWER_EFFECT: {
       if (!isAcceptedLoseAllManaRoundPowerAbility(a) || ctx.event?.sourceCardId !== ctx.sourceCardId ||
           ctx.event.type !== 'on_card_played' || ctx.event.playerId !== p.id) reject('invalid_event', 'Expected own play event');
-      const lost = p.mana;
-      if (!Number.isSafeInteger(lost) || lost < 0) reject('invalid_state','Invalid mana loss');
-      p.mana = 0;
+      const requested=p.mana;
+      if (!Number.isSafeInteger(requested) || requested < 0) reject('invalid_state','Invalid mana loss');
+      const {before,after,actualAmount:lost}=loseMana(s,p.id,requested);
+      if(!lost && hasSakuraCorruptedChalice(s,p.id))break;
       const roundPower=lost>0 ? addManaTransactionRoundPower(s,p.id,lost) : undefined;
       r.events.push({type:'controller_mana_lost_for_round_power', playerId:p.id, sourceCardId:ctx.sourceCardId, abilityId:a.id,
-        resource:'mana', requestedDelta:-lost, delta:-lost, before:lost, after:0, ...(roundPower?{roundPower}:{})});
+        resource:'mana', requestedDelta:-requested, delta:-lost, before, after, ...(roundPower?{roundPower}:{})});
       break;
     }
     case GRANT_SAME_LOCATION_OPPONENTS_MANA_EFFECT: {
@@ -11991,10 +12038,10 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
           !entrant || entrant.id === p.id || entrant.status !== 'active' || entrant.locationId !== event.locationId ||
           !sameBattlefield(s, p.locationId, event.locationId) ||
           isProtectedFromOpponentEffects(s, entrant.id, p.id)) break;
-      const before = entrant.mana;
-      entrant.mana = Math.max(0, before - 2);
+      const {before,after,actualAmount}=loseMana(s,entrant.id,2);
+      if (actualAmount===0 && hasSakuraCorruptedChalice(s,entrant.id)) break;
       r.events.push({ type: 'entering_opponent_mana_drained', playerId: entrant.id, sourceCardId: ctx.sourceCardId,
-        abilityId: a.id, delta: entrant.mana - before, before, after: entrant.mana, resource: 'mana' });
+        abilityId: a.id, delta: -actualAmount, before, after, resource: 'mana' });
       break;
     }
     case 'grant_same_location_mana_then_close_source': {
@@ -12032,7 +12079,7 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
         if (amount > 0 && !r.manaGainBlocked.includes(target.id)) {
           grantMana(s, target.id, amount, { source: ctx.eventSource ? 'event' : 'generic' });
         } else if (amount < 0) {
-          target.mana = Math.max(0, before + amount);
+          loseMana(s,target.id,-amount);
         }
         if (target.mana === before) continue;
         applied += 1;
@@ -12190,8 +12237,7 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
         if (gain.actualAmount) notifyManaAdjusted(s,entrant.id,gain.before,gain.after,{...provenance,requestedDelta:1});
       }
       if (!isLocationResourceGainForbidden(s,p.id,'vp')) commitEffectVictoryPoints(s,ctx,p.id,p.vp+akihaScopedAbilityVp(s,ctx.event,p.id,2));
-      const before=p.mana;
-      p.mana = Math.max(0, p.mana - 3);
+      const {before}=loseMana(s,p.id,3);
       if (p.mana!==before) notifyManaAdjusted(s,p.id,before,p.mana,{...provenance,requestedDelta:-3});
       closeEdisonBelowTwoMana(s);
       break;
@@ -12709,10 +12755,11 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
       const maxHelperManaPerPlayer = effect.maxHelperManaPerPlayer === undefined ? 1 : Number(effect.maxHelperManaPerPlayer);
       const helperRewardVp = effect.helperRewardVp === undefined ? 1 : Number(effect.helperRewardVp);
       const eligibleHelpers = s.players
-        .filter(pl => pl.status === 'active' && pl.id !== p.id && pl.mana >= 1)
+        .filter(pl => pl.status === 'active' && pl.id !== p.id && pl.mana >= 1 && !hasSakuraCorruptedChalice(s,pl.id))
         .map(pl => pl.id);
-      if (totalCost === 0 || eligibleHelpers.length === 0) {
-        if (p.mana < totalCost) reject('insufficient_mana', 'Insufficient mana to close selected skill card');
+      const usesChalice=hasSakuraCorruptedChalice(s,p.id);
+      if (usesChalice || totalCost === 0 || eligibleHelpers.length === 0) {
+        if (!usesChalice && p.mana < totalCost) reject('insufficient_mana', 'Insufficient mana to close selected skill card');
         if (totalCost > 0) spendMana(s, p.id, totalCost);
         commitVolunteerFundedSkillClose(s, targetCard, p.id, ctx.sourceCardId, ctx.abilityId);
         break;
@@ -12970,10 +13017,8 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
       const defeatedIds: string[] = [];
       for (const opp of opponents) {
         if (isProtectedFromOpponentEffects(s, opp.id, p.id)) continue;
-        const before = Math.max(0, opp.mana);
-        opp.mana = 0;
-        recordAffectedMana(s,ctx,opp.id,before,opp.mana);
-        const lost = before;
+        const {before,after,actualAmount:lost}=loseMana(s,opp.id,Math.max(0,opp.mana));
+        recordAffectedMana(s,ctx,opp.id,before,after);
         if (lost < threshold && !immuneToEffectDefeat(s, opp.id, battlefieldId)) {
           defeatedIds.push(opp.id);
         }
@@ -13020,7 +13065,7 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
     case 'optional_pay_mana_or_close_source': {
       if (!active(s, ctx.sourceCardId)) break;
       const manaCost = Math.max(1, Number(effect.manaCost));
-      if (p.mana < manaCost) {
+      if (quoteOwnManaPayment(s,p.id,manaCost)===undefined) {
         closeOwnAttack(s, p.id, ctx.sourceCardId);
         break;
       }
@@ -15012,7 +15057,47 @@ function openFujinoInjuryDraw(s: GameState, ctx: EffectContext): void {
 }
 
 
+function sakuraCorrosionDecision(s:GameState,ctx:EffectContext,id:string):PendingDecision|undefined {
+  if(ctx.abilityId!==SAKURA_CORROSION_ABILITY||!/^sakura-corrosion-[1-9][0-9]*$/.test(id))return;
+  const eligible=sakuraCorrosionCandidates(s,ctx.controllerId,ctx.sourceCardId,ctx.event);
+  if(!eligible.length||!exactRestoreValue(context(s,ctx.sourceCardId,ctx.abilityId,ctx.event),ctx))return;
+  const r=runtime(s);
+  const options=eligible.map((c,i)=>({id:'sakura-corrosion-slot:'+String(i+1),label:
+    c.visibility.scope==='public'&&r.cardState[c.instanceId]?.faceDown!==true
+      ? r.pack.cards[c.definitionId]!.name : '\u6697\u7f6e\u4ece\u8005\u6280\u80fd '+String(i+1)}));
+  return {id,controllerId:ctx.controllerId,context:structuredClone(ctx),remainingEffects:[],min:0,max:eligible.length,
+    candidates:options.map(o=>o.id),target:{id:SAKURA_CORROSION_CHOICE,type:'choice',options,count:{min:0,max:eligible.length},
+      visibility:'private_to_controller'}};
+}
+
+function finishSakuraCorrosion(s:GameState,d:PendingDecision,selected:string[]):void {
+  const expected=sakuraCorrosionDecision(s,d.context,d.id);
+  if(!expected||!exactRestoreValue(expected,d)||!Array.isArray(selected)||selected.length>d.max||
+    new Set(selected).size!==selected.length||selected.some(id=>!d.candidates.includes(id)))
+    reject('illegal_target','Select only current authorized Sakura corrosion slots');
+  const r=runtime(s);delete r.pendingDecision;
+  if(!selected.length)return;
+  const owner=d.controllerId,ctx=d.context,eligible=sakuraCorrosionCandidates(s,owner,ctx.sourceCardId,ctx.event);
+  const source=card(s,ctx.sourceCardId);
+  source.visibility={scope:'public'};
+  recordCardExposure(s,source.instanceId,'public',[],true);
+  for(const id of selected){
+    const received=eligible[d.candidates.indexOf(id)]!;
+    const wasPublic=received.visibility.scope==='public'&&r.cardState[received.instanceId]?.faceDown!==true;
+    received.ownerPlayerId=owner;received.controllerPlayerId=owner;
+    moveCard(s,received.instanceId,'skill');
+    r.cardState[received.instanceId]={active:false,faceDown:false,playedRound:s.round.roundNumber};
+    received.visibility=wasPublic?{scope:'public'}:{scope:'owner_only',ownerPlayerId:owner};
+  }
+  r.abilityUsage[sakuraCorrosionUseKey(source.instanceId)]=s.round.roundNumber;
+  r.events.push({type:'sakura_corrosion_committed',playerId:owner,sourceCardId:source.instanceId,abilityId:ctx.abilityId,movedCount:selected.length});
+}
+
 export function isCanonicalGenericPendingDecisionForRestore(s: GameState, decision: PendingDecision): boolean {
+  if(decision.target.id===SAKURA_CORROSION_CHOICE||decision.context.abilityId===SAKURA_CORROSION_ABILITY){
+    const d=sakuraCorrosionDecision(s,decision.context,decision.id);
+    return !!d&&exactRestoreValue(d,decision);
+  }
   if(decision.target.id===alicePrimaryBattleTarget.id){
     const expected=/^alice-primary-battle-[1-9][0-9]*$/.test(decision.id)&&alicePrimaryBattleDecision(s,decision.controllerId,decision.id);
     return !!expected&&exactRestoreValue(expected,decision);
@@ -16362,7 +16447,7 @@ function stageBattleCloseDrawPlayLuckChoice(s: GameState, tx: PendingBattleClose
     } };
 }
 function stageNextBattleCloseDrawPlayCloseChoice(s: GameState): void {
-  const r = runtime(s); const tx = r.pendingBattleCloseDrawPlayTransaction; if (!tx || r.pendingDecision) return;
+  const r = runtime(s); const tx = r.pendingBattleCloseDrawPlayTransaction; if (!tx || r.pendingDecision || r.responseWindows.some(isKaynethVolumenDrawWindow)) return;
   while (tx.closeIndex < tx.opponentIds.length) {
     const opponentId = tx.opponentIds[tx.closeIndex]!; const candidates = battleCloseDrawPlayCloseCandidateIds(s, opponentId, tx.controllerId);
     if (candidates.length === 0) { tx.closeIndex++; continue; }
@@ -17779,7 +17864,8 @@ function hasAvailableManaForFixedCosts(s: GameState, ctx: EffectContext, a: Auth
     try { printedPlayCost = cardManaCost(s, ctx.sourceCardId); } catch { return false; }
   }
   const total = abilityCost + printedPlayCost;
-  return Number.isSafeInteger(total) && player(s, ctx.controllerId).mana+(total>0&&isVoluntaryAbilityUse(a)?availableManaPaymentCredit(s,ctx.controllerId):0) >= total;
+  return Number.isSafeInteger(total) && (hasSakuraCorruptedChalice(s,ctx.controllerId)||
+    player(s, ctx.controllerId).mana+(total>0&&isVoluntaryAbilityUse(a)?availableManaPaymentCredit(s,ctx.controllerId):0) >= total);
 }
 
 function hasMandatoryTargetAvailability(s: GameState, ctx: EffectContext, a: AuthoringAbility): boolean {
@@ -17974,6 +18060,7 @@ function executeResolutionEffects(s: GameState, ctx: EffectContext, effects: Rul
     observeFouTypedSkillReturns(s,result.nextState,result.results);
     Object.assign(s, result.nextState);
     runtime(s).events.push(...result.emittedEvents);
+    offerKaynethDataflowDraws(s,result.emittedEvents);
     for (const envelope of result.results) {
       runtime(s).events.push({
         type: 'effect_resolved',
@@ -18059,13 +18146,13 @@ function acceptedRecycleProvider(s: GameState, controllerId: string): { sourceCa
   if (found.length > 1) reject('resolution_failed', 'Conflicting automatic recycle providers');
   return found[0];
 }
-export function drawOpeningCardsWithRecycleChoice(s: GameState, playerId: string, count: number, onDraw?: (id: string) => void): boolean | undefined {
+export function drawOpeningCardsWithRecycleChoice(s: GameState, playerId: string, count: number, onDraw?: (id: string) => void, openingCursor?:number): boolean | undefined {
   const provider = acceptedRecycleProvider(s, playerId);
   const listener = provider ? undefined : fullRecycleListener(s,playerId);
   if (!provider && !listener) return undefined;
   const draw = provider ? context(s, provider.sourceCardId, provider.ability.id)
     : context(s,listener!.instanceId,definition(s,listener!.instanceId)!.abilities.find(isFullDiscardRecyclePowerAbility)!.id);
-  const suspended = drawCardsWithAutomaticRecycle(s, draw, count, [], onDraw);
+  const suspended = drawCardsWithAutomaticRecycle(s, draw, count, [], onDraw,playerId,openingCursor);
   if (suspended) runtime(s).revision++;
   return suspended;
 }
@@ -18311,10 +18398,91 @@ function drawDanSupplyReplacement(s: GameState,ctx: EffectContext): void {
   });
 }
 
+const KAYNETH_FLUID='master.kayneth.skill.ascension';
+const KAYNETH_VOLUMEN_DRAW='kayneth.ascension.reveal-volumen';
+const KAYNETH_VOLUMEN_WINDOW='kayneth_volumen_servant_draw';
+const kaynethVolumenDefinitions = new Set([
+  'master.kayneth.deck.volumen-hydrargyrum','master.kayneth.deck.volumen-hydrargyrum-alt',
+  'master.kayneth.deck.volumen-hydrargyrum-zero',
+]);
+
+function kaynethFluidSource(s:GameState,owner:string) {
+  if(!s.players.some(p=>p.id===owner&&p.status==='active'&&p.masterCardId==='master.kayneth'))return;
+  return s.cards.find(c=>c.definitionId===KAYNETH_FLUID&&c.ownerPlayerId===owner&&c.controllerPlayerId===owner&&
+    !!c.generatedBy&&c.instanceId==='master-ascension:'+owner+':'+KAYNETH_FLUID&&
+    definition(s,c.instanceId)?.abilities.some(a=>a.id===KAYNETH_VOLUMEN_DRAW&&a.execution.mode==='automatic'&&
+      a.activation.trigger===KAYNETH_VOLUMEN_WINDOW&&a.effects[0]?.type==='kayneth_reveal_drawn_volumen_and_draw'));
+}
+
+function kaynethVolumenInHand(s:GameState, owner:string, id:string) {
+  return s.cards.find(c=>c.instanceId===id&&c.ownerPlayerId===owner&&c.controllerPlayerId===owner&&c.zone==='hand'&&
+    kaynethVolumenDefinitions.has(c.definitionId));
+}
+
+export function kaynethCurrentOpeningCursor(s:GameState):number|undefined {
+  const cursor=(s as GameState & {modeState?:{roundOpening?:{drawCursor?:number}}}).modeState?.roundOpening?.drawCursor;
+  return s.round.activePhase==='round_start'&&cursor!==undefined&&Number.isSafeInteger(cursor)&&cursor>0?cursor:undefined;
+}
+
+export function isKaynethVolumenDrawWindow(w:ResponseWindow):boolean {
+  return w.opens===KAYNETH_VOLUMEN_WINDOW||w.event.type===KAYNETH_VOLUMEN_WINDOW||
+    w.choices.some(c=>c.abilityId===KAYNETH_VOLUMEN_DRAW);
+}
+
+// Record only a completed, real servant-deck draw that delivered the owned card
+// to hand. Searches and helpers that route the card directly to another zone
+// never reach this admission point as completed draws into hand.
+export function offerKaynethVolumenDraw(s:GameState,owner:string,id:string,openingCursor?:number):boolean {
+  const drawn=kaynethVolumenInHand(s,owner,id);
+  if(!drawn)return false;
+  const source=kaynethFluidSource(s,owner);
+  if(!source||source.zone!=='skill'||!isActiveAbilitySource(s,source.instanceId)||runtime(s).preventEffects)return false;
+  const r=runtime(s), eventId=KAYNETH_VOLUMEN_WINDOW+':'+s.round.roundNumber+':'+r.events.length;
+  const event:AbilityEvent={id:eventId,type:KAYNETH_VOLUMEN_WINDOW,playerId:owner,sourceCardId:id};
+  r.events.push({type:KAYNETH_VOLUMEN_WINDOW,playerId:owner,visibility:owner,cardInstanceId:id,sourceCardId:source.instanceId,
+    abilityId:KAYNETH_VOLUMEN_DRAW,triggerEventId:eventId,fromZone:'deck',toZone:'hand',
+    ...(openingCursor!==undefined?{details:{openingCursor:String(openingCursor)}}:{})});
+  r.responseWindows.push({id:eventId,kind:'response',opens:KAYNETH_VOLUMEN_WINDOW,controllerId:owner,
+    choices:[{cardInstanceId:source.instanceId,abilityId:KAYNETH_VOLUMEN_DRAW,controllerId:owner}],
+    event,passBehavior:'decline_this_window',order:'turn_order'});
+  return true;
+}
+
+export function validKaynethVolumenWindow(s:GameState,w:ResponseWindow,requireActive=false,openingCursor?:number):boolean {
+  const owner=w.controllerId, event=w.event, r=runtime(s);
+  const matched=/^kayneth_volumen_servant_draw:([1-9][0-9]*):(0|[1-9][0-9]*)$/.exec(w.id);
+  if(!matched||Number(matched[1])!==s.round.roundNumber||!Number.isSafeInteger(Number(matched[2]))||
+    !event.sourceCardId||!kaynethVolumenInHand(s,owner,event.sourceCardId))return false;
+  if(openingCursor!==undefined){
+    const first=s.round.startingSeat;
+    if(first===undefined)return false;
+    const order=s.players.filter(p=>p.status==='active').sort((a,b)=>
+      Number(a.seat<first)-Number(b.seat<first)||a.seat-b.seat);
+    if(order[Math.floor((openingCursor-1)/2)]?.id!==owner)return false;
+  }
+  const source=kaynethFluidSource(s,owner);
+  if(!source)return false;
+  const receipt=r.events[Number(matched[2])];
+  return exactRestoreValue(w,{id:w.id,kind:'response',opens:KAYNETH_VOLUMEN_WINDOW,controllerId:owner,
+    choices:[{cardInstanceId:source.instanceId,abilityId:KAYNETH_VOLUMEN_DRAW,controllerId:owner}],
+    event:{id:w.id,type:KAYNETH_VOLUMEN_WINDOW,playerId:owner,sourceCardId:event.sourceCardId},
+    passBehavior:'decline_this_window',order:'turn_order'})&&
+    exactRestoreValue(receipt,{type:KAYNETH_VOLUMEN_WINDOW,playerId:owner,visibility:owner,cardInstanceId:event.sourceCardId,
+      sourceCardId:source.instanceId,abilityId:KAYNETH_VOLUMEN_DRAW,triggerEventId:w.id,fromZone:'deck',toZone:'hand',
+      ...(openingCursor!==undefined?{details:{openingCursor:String(openingCursor)}}:{})})&&
+    (!requireActive||(source.zone==='skill'&&isActiveAbilitySource(s,source.instanceId)&&!r.preventEffects));
+}
+
+function offerKaynethDataflowDraws(s:GameState,events:readonly SafeEvent[]):void {
+  for(const e of events)if(e.type==='visual_deck_draw_committed'&&e.playerId&&e.visibility===e.playerId&&e.cardInstanceId)
+    offerKaynethVolumenDraw(s,e.playerId,e.cardInstanceId);
+}
+
 function drawCardsWithAutomaticRecycle(
   s: GameState, ctx: EffectContext, count: number, remainingEffects: RuleNode[],
   onDraw?: (cardInstanceId: string) => void,
   drawingPlayerId = ctx.controllerId,
+  openingCursor?: number,
 ): boolean {
   if (!Number.isSafeInteger(count) || count < 0) reject('invalid_count','Invalid draw count');
   if (timedResourceSuppressed(s,'normal_card_draw',drawingPlayerId) ||
@@ -18332,6 +18500,7 @@ function drawCardsWithAutomaticRecycle(
     moveCard(s, top.instanceId, 'hand');
     runtime(s).events.push({ type: 'visual_deck_draw_committed', playerId: drawingPlayerId, visibility: drawingPlayerId, cardInstanceId: top.instanceId, sourceCardId: ctx.sourceCardId, abilityId: ctx.abilityId });
     onDraw?.(top.instanceId);
+    offerKaynethVolumenDraw(s,drawingPlayerId,top.instanceId,openingCursor);
   }
   return false;
 }
@@ -18456,7 +18625,7 @@ function stageNextCloseOrPayChoice(s: GameState, ctx: EffectContext): void {
       continue;
     }
     const owner = player(s, head.ownerPlayerId);
-    const options = owner.mana >= tx.preventManaCost ? ['close_and_refund', 'pay_to_prevent'] : ['close_and_refund'];
+    const options = quoteOwnManaPayment(s,owner.id,tx.preventManaCost)!==undefined ? ['close_and_refund', 'pay_to_prevent'] : ['close_and_refund'];
     const id = nextId(s, 'close-or-pay');
     r.pendingDecision = {
       id,
@@ -18653,7 +18822,7 @@ function stageNextVolunteerManaChoice(s: GameState, ctx: EffectContext, fundingC
     const helperId = tx.queue[0]!;
     const isControllerOptIn = helperId === tx.controllerId;
     const helper = s.players.find(pl => pl.id === helperId && pl.status === 'active');
-    if (!helper || (!isControllerOptIn && helper.mana < 1) || (isControllerOptIn && helper.mana < tx.totalCost)) {
+    if (!helper || (!isControllerOptIn && (helper.mana < 1 || hasSakuraCorruptedChalice(s,helperId))) || (isControllerOptIn && helper.mana < tx.totalCost)) {
       tx.queue.shift();
       continue;
     }
@@ -18664,7 +18833,7 @@ function stageNextVolunteerManaChoice(s: GameState, ctx: EffectContext, fundingC
   const targetCard = s.cards.find(entry => entry.instanceId === tx.targetCardId);
   const validPledges = [...new Set(tx.pledgedHelpers)].filter(hid => {
     const helper = s.players.find(pl => pl.id === hid && pl.status === 'active');
-    return hid !== tx.controllerId && !!helper && helper.mana >= 1;
+    return hid !== tx.controllerId && !!helper && helper.mana >= 1 && !hasSakuraCorruptedChalice(s,hid);
   }).slice(0, tx.totalCost);
   const controllerShare = tx.totalCost - validPledges.length;
   if (!targetCard || targetCard.zone !== 'attack_area' || !active(s, targetCard.instanceId) ||
@@ -18703,9 +18872,9 @@ function stageNextVolunteerManaChoice(s: GameState, ctx: EffectContext, fundingC
   }
   // All shares are validated above before any wallet, receipt or VP is changed.
   if (borrowed && quote) {
-    controller.mana -= controllerShare - 1;
+    const actualOwn=debitManaPayment(s,controller.id,controllerShare-1);
     commitAmakusaMana(s, quote);
-    notifyManaSpent(s, controller.id, controllerShare - 1);
+    notifyManaSpent(s, controller.id, actualOwn);
     notifyManaSpent(s, quote.leaderId, 1);
   } else if (controllerShare > 0) spendMana(s, controller.id, controllerShare);
   for (const helperId of validPledges) {
@@ -19129,7 +19298,7 @@ function executeEffects(s: GameState, ctx: EffectContext, effects: RuleNode[]): 
     const gained = grantMana(s, ctx.controllerId, amount, {source:'generic'});
     if (gained.actualAmount !== amount || gained.overflowAmount !== 0)
       reject('resolution_failed', 'Transfer quote changed');
-    donor.mana -= amount; // theft is not a voluntary mana spend
+    loseMana(s,donor.id,amount); // theft is not a voluntary mana spend
     const audit={type:CARMILLA_VAMPIRISM_MANA_FACT,controllerId:ctx.controllerId,
       sourceCardId:ctx.sourceCardId,abilityId:a.id,resource:'mana' as const,visibility:ctx.controllerId,
       triggerEventId:event.id};
@@ -20725,7 +20894,7 @@ function executeAbilityMutable(s: GameState, ctx: EffectContext, livePhaseComman
     if (cost.type === 'pay_mana') {
       const value = abilityManaCost(s, ctx, cost);
       const fixedQuoteCredit=typeof cost.amount==='number'&&value>0&&isVoluntaryAbilityUse(a)?availableManaPaymentCredit(s,p.id):0;
-      if (!Number.isSafeInteger(value) || value < 0 || value > p.mana+fixedQuoteCredit) reject('invalid_cost', 'Variable cost must be an integer within available mana');
+      if (!Number.isSafeInteger(value) || value < 0 || (value > p.mana+fixedQuoteCredit && !(typeof cost.amount === 'number' && hasSakuraCorruptedChalice(s,p.id)))) reject('invalid_cost', 'Variable cost must be an integer within available mana');
       for (const c of nodes(node(cost.amount).constraints)) {
         if (c.type === 'integer' && (value < Number(c.min ?? 0) || (c.max !== undefined && value > Number(c.max)))) reject('invalid_cost', 'Variable outside allowed range');
         if (c.type === 'lte' && !condition(s, ctx, c)) reject('invalid_cost', 'Variable exceeds available mana');
@@ -20745,7 +20914,8 @@ function executeAbilityMutable(s: GameState, ctx: EffectContext, livePhaseComman
     } else reject('unsupported', 'Unsupported ability cost');
   }
   const borrowableManaCost=isVoluntaryAbilityUse(a)&&manaCost>0;
-  if (manaCost > p.mana+(borrowableManaCost?availableManaPaymentCredit(s,p.id):0)) reject('insufficient_mana', 'Insufficient mana');
+  const allManaCostsFixed = a.cost.every(cost => cost.type !== 'pay_mana' || typeof cost.amount === 'number');
+  if (!(allManaCostsFixed && hasSakuraCorruptedChalice(s,p.id)) && manaCost > p.mana+(borrowableManaCost?availableManaPaymentCredit(s,p.id):0)) reject('insufficient_mana', 'Insufficient mana');
   if (fixedControllerManaCost && isFixedControllerAdvanceDrawActionSemantic(a) &&
     !hasAvailableManaForFixedCosts(s, ctx, a)) reject('insufficient_mana', 'Insufficient mana');
   preflightFaceUpEffectPlaysAfterPreEffectMutations(s, ctx, a, manaCost, fixedControllerManaCost, names, limitType);
@@ -22097,6 +22267,36 @@ function processEventWithinDispatch(s: GameState, event: AbilityEvent, openingUp
     r.abilityUsage[key]=1;
   }
   appendProcessedKey(r.processedEvents, event.id);
+  if (event.type === 'round_end' && roundEndDispatchInProgress.has(s)) {
+    settleShinjiBook(s, event, {
+      choose: ids => pickRandom(s, ids, 1)[0],
+      replace: (source, next) => {
+        const owner = player(s, source.ownerPlayerId);
+        const replacement = context(s, source.instanceId, SHINJI_BOOK_ABILITY, event);
+        revealPositionCapabilitySource(s,replacement);
+        r.revealedServants = r.revealedServants.filter(id => id !== owner.id);
+        clearTemporaryServantConcealmentPrior(s,owner.id);
+        resolveEffectMutable(s,replacement,{
+          type:'replace_controller_servant',requiredServantId:owner.servantCardId,
+          servantId:next.id,deckCardIds:next.deck,skillCardIds:next.skills,revealTrueName:false,
+        });
+        return owner.servantCardId === next.id;
+      },
+    });
+  }
+  if (event.type === 'round_end' || event.type === 'after_master_ascension_unlocked') {
+    settleShinjiGrailActivation(s, event, {
+      reveal: source => revealPositionCapabilitySource(s,
+        context(s, source.instanceId, SHINJI_GRAIL_ABILITY, event)),
+      removeBook: (source, book) => {
+        const visibility = book.visibility;
+        moveCard(s, book.instanceId, 'removed_from_game',
+          { sourceCardId: source.instanceId, abilityId: SHINJI_GRAIL_ABILITY });
+        book.visibility = visibility;
+      },
+      creditVp: input => commitObservedAbilityVictoryPoints(s, input),
+    });
+  }
   if(event.type==='after_controller_wins_battle'){offerBlueMagicRewards(s,event);offerNeutralWinnerActions(s,event);}
   if(event.type==='after_battle_result_determined'){expireCoreRetentionAfterBattle(s,event);settleIdleRestBattleMana(s,event);}
   applyIndiaCycleEvent(s,event);
@@ -22629,6 +22829,8 @@ export function advanceAbilityPhase(
       if (!bazettSwordPrivileges(copy,arm.sourceCardId).residual || !logicalDayCounterSourceLive(copy,arm))
         delete runtime(copy).logicalDayCounterArms![arm.sourceCardId];
   }
+  const sakuraMastersBefore=next==='round_end'&&s.round.activePhase!=='round_end'&&s.players.some(p=>p.masterCardId===SAKURA_MASTER)
+    ? new Map(s.players.map(p=>[p.id,p.masterCardId])):undefined;
   if (next === 'round_end') roundEndDispatchInProgress.add(copy);
   try {
     cleanupOngoing(copy);
@@ -22668,6 +22870,14 @@ export function advanceAbilityPhase(
     try {
       processEvent(copy, { id: nextId(copy, 'phase'), type },
         next === 'preparation' && openingUpkeep === 'settle' ? openingUpkeep : undefined);
+      if(sakuraMastersBefore)for(const source of sakuraRankEndActivations(copy,sakuraMastersBefore)){
+        const r=runtime(copy), id=source.instanceId;
+        r.cardState[id]={active:true,faceDown:false,playedRound:copy.round.roundNumber};
+        source.visibility={scope:'public'};
+        recordCardExposure(copy,id,'public',[],true);
+        r.events.push({type:'source_card_revealed',playerId:source.ownerPlayerId,sourceCardId:id,
+          abilityId:source.definitionId==='master.sakura.skill.s3'?'master.sakura.skill.s1':'master.sakura.skill.s2'});
+      }
     } finally {
       shutenBattleStart.delete(copy);
     }
@@ -23004,6 +23214,8 @@ function projectPlayerTokens(s: GameState, playerId: PlayerId, viewerId?: Player
   if (isAkihaRedVermilion(s,playerId) && !tokens.some(t => t.id === 'akiha.red-vermilion')) {
     tokens.push({id:'akiha.red-vermilion',labelZh:'红赤朱',stacks:1,tone:'neutral',visibility:'public',cleanup:'permanent',iconKey:'power'});
   }
+  if(hasSakuraCorruptedChalice(s,playerId))tokens.push({id:'sakura.corrupted-grail.infinite-mana',
+    labelZh:'\u65e0\u9650\u9b54\u529b',stacks:1,tone:'buff',visibility:'public',cleanup:'manual'});
   return tokens.length ? tokens : undefined;
 }
 
@@ -23792,6 +24004,10 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
         }
       }
       const selected = command.selectedIds;
+      if(d.target.id===SAKURA_CORROSION_CHOICE){
+        finishSakuraCorrosion(s,d,selected);
+        break;
+      }
       if (sealedActivationChoice(s,d)) {
         if (uncommittedPhaseChoice(d)) {
           // Empty selection cancels. Do not execute a zero-target activation.
@@ -24081,12 +24297,14 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
         const asc=won?undefined:zoukenMovementAscension(s,playerId);
         if(asc)publishZoukenAscension(s,asc);
         revealPositionCapabilitySource(s,d.context);
-        const victim=player(s,selected[0]!), amount=Math.min(3,victim.mana);
-        const before=victim.mana;
-        victim.mana-=amount;
-        recordAffectedMana(s,d.context,victim.id,before,victim.mana);
-        const grant=grantMana(s,d.controllerId,amount,{source:'generic'});
-        recordAffectedMana(s,d.context,d.controllerId,grant.before,grant.after);
+        const victim=player(s,selected[0]!);
+        const amount=canTransferManaUnderBalancePolicy(s,victim.id,d.controllerId) ? Math.min(3,victim.mana) : 0;
+        if(amount>0){
+          const loss=loseMana(s,victim.id,amount);
+          recordAffectedMana(s,d.context,victim.id,loss.before,loss.after);
+          const grant=grantMana(s,d.controllerId,loss.actualAmount,{source:'generic'});
+          recordAffectedMana(s,d.context,d.controllerId,grant.before,grant.after);
+        }
         r.usedAbilities[key]=s.round.roundNumber;
         delete r.usedAbilities[zoukenSiphonArmedKey(d.context)];
         delete r.pendingDecision;break;
@@ -24560,7 +24778,7 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
                 if (!restrictedEntry.allowedCardIds.includes(drawnId)) restrictedEntry.allowedCardIds.push(drawnId);
               }
               : undefined;
-            if (!drawCardsWithAutomaticRecycle(s, d.context, meta.remainingDraws, d.remainingEffects, restrictedDrawCallback, meta.controllerId)) {
+            if (!drawCardsWithAutomaticRecycle(s, d.context, meta.remainingDraws, d.remainingEffects, restrictedDrawCallback, meta.controllerId, kaynethCurrentOpeningCursor(s))) {
               const isOpeningDraw = d.context.sourceCardId === meta.sourceCardInstanceId && d.context.abilityId === meta.abilityId;
               if (d.remainingEffects.length) {
                 executeEffects(s, d.context, d.remainingEffects);
@@ -24819,7 +25037,8 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
           tx.queue.shift();
           delete r.pendingDecision;
           if (choice === 'pay_to_prevent') {
-            if (player(s,meta.ownerPlayerId).mana+(quoteAmakusaMana(s,meta.ownerPlayerId)?1:0)<meta.preventManaCost) {
+            if (quoteOwnManaPayment(s,meta.ownerPlayerId,meta.preventManaCost)===undefined &&
+                player(s,meta.ownerPlayerId).mana+(quoteAmakusaMana(s,meta.ownerPlayerId)?1:0)<meta.preventManaCost) {
               reject('insufficient_mana', 'Insufficient mana to prevent attack close');
             }
             payManaWithAmakusa(s,meta.ownerPlayerId,'prevent-close:'+meta.cardInstanceId,meta.preventManaCost);
@@ -24907,7 +25126,7 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
               reject('invalid_target', 'Unsupported volunteer-mana controller option');
             }
           } else if (choice === 'pay_1') {
-            if (player(s, meta.helperPlayerId).mana < 1) reject('insufficient_mana', 'Helper has insufficient mana');
+            if (player(s, meta.helperPlayerId).mana < 1 || hasSakuraCorruptedChalice(s,meta.helperPlayerId)) reject('insufficient_mana', 'Helper has insufficient mana');
             tx.pledgedHelpers.push(meta.helperPlayerId);
           } else if (choice !== 'decline') {
             reject('invalid_target', 'Unsupported volunteer-mana option');
@@ -25003,7 +25222,8 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
           delete r.pendingDecision;
           if (choice === 'pay') {
             const ctrl = player(s, meta.controllerId);
-            if (ctrl.mana+(quoteAmakusaMana(s,ctrl.id)?1:0)<meta.manaCost) reject('insufficient_mana', 'Insufficient mana to pay upkeep');
+            if (quoteOwnManaPayment(s,ctrl.id,meta.manaCost)===undefined &&
+                ctrl.mana+(quoteAmakusaMana(s,ctrl.id)?1:0)<meta.manaCost) reject('insufficient_mana', 'Insufficient mana to pay upkeep');
             payManaWithAmakusa(s,ctrl.id,'upkeep:'+meta.sourceCardInstanceId,meta.manaCost);
           } else if (choice === 'close') {
             if (active(s, meta.sourceCardInstanceId)) {
@@ -25186,6 +25406,20 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
           if(command.abilityId===LAST_SHUFFLE&&s.eventDeck) s.eventDeck=pickRandom(s,s.eventDeck,s.eventDeck.length);
           r.responseWindows=r.responseWindows.filter(x=>x.opens!==LAST_REWARD||eventWinnerSource(x)!==command.cardInstanceId);
         }
+        break;
+      }
+      if(command.abilityId===SAKURA_CORROSION_ABILITY){
+        const pending=sakuraCorrosionDecision(s,context(s,command.cardInstanceId,command.abilityId,w.event),nextId(s,'sakura-corrosion'));
+        if(!pending)reject('illegal_response','Corrosion is not available for this elimination');
+        r.responseWindows.shift();r.pendingDecision=pending;
+        break;
+      }
+      if(command.abilityId===KAYNETH_VOLUMEN_DRAW){
+        const cursor=kaynethCurrentOpeningCursor(s);
+        if(!validKaynethVolumenWindow(s,w,true,cursor))reject('illegal_response','Fluid Mechanics draw is no longer available');
+        r.responseWindows.shift();
+        recordCardExposure(s,w.event.sourceCardId!,'public',[],true);
+        drawCardsWithAutomaticRecycle(s,context(s,command.cardInstanceId,KAYNETH_VOLUMEN_DRAW),1,[],undefined,playerId,cursor);
         break;
       }
       if(command.abilityId===BLUE_MAGIC_REWARD){
@@ -25402,7 +25636,8 @@ function playBatch(s: GameState, playerId: string, choices: BabylonPlay[], quota
   const sharedReceipts: Array<{cardId:string;payerId:string;amount:number}> = [];
   const akihaPayersByCard=new Map<string,string[]>();
   const paymentTxn = bitenPaymentTransactions.get(s);
-  const paymentSource = !waiveManaCost && paymentTxn?.actor === playerId ? bitenManaSource(s, playerId) : undefined;
+  const freeSakuraMana=hasSakuraCorruptedChalice(s,playerId);
+  const paymentSource = !freeSakuraMana&&!waiveManaCost && paymentTxn?.actor === playerId ? bitenManaSource(s, playerId) : undefined;
   for (const c of choices) {
     const allowRequiredAdditional = quota === 'regular' && requiredAdditionalIds.has(c.cardInstanceId) && regularAttackChoices > 0;
     const babylon = isGilBabylonSource(s,c.cardInstanceId);
@@ -25422,7 +25657,7 @@ function playBatch(s: GameState, playerId: string, choices: BabylonPlay[], quota
     if (failure) reject(failure, 'Card cannot be played in this batch');
     const quotedMana = freeBalmung ? 0 : quotePlay(s,c) + (c.faceDown ? 0 : jointAdjustments.get(c.cardInstanceId)?.mana ?? 0);
     quotedManaByCard.set(c.cardInstanceId, quotedMana);
-    let paidMana = waiveManaCost || freeBalmung ? 0 : Math.max(0, quotedMana - discount);
+    let paidMana = freeSakuraMana || waiveManaCost || freeBalmung ? 0 : Math.max(0, quotedMana - discount);
     if (!Number.isSafeInteger(paidMana) || paidMana < 0) reject('invalid_cost', 'Card paid mana provenance must be a nonnegative safe integer');
     if (paymentSource && paymentTxn && !c.faceDown && paidMana > 0 && entersAttackArea(s,c.cardInstanceId)) {
       const share = bitenShareAmount(paidMana);
@@ -25516,14 +25751,14 @@ function playBatch(s: GameState, playerId: string, choices: BabylonPlay[], quota
       reservedAtCommit.set(entry.payerId,(reservedAtCommit.get(entry.payerId) ?? 0)+entry.amount);
     }
     // Debit all balances together, then emit the ordinary spending reactions once per payer.
-    player(s,playerId).mana -= cost;
-    for (const [payer, amount] of reservedAtCommit) player(s,payer).mana -= amount;
+    const actualOwn=debitManaPayment(s,playerId,cost);
+    const actualShared=new Map([...reservedAtCommit].map(([payer,amount])=>[payer,debitManaPayment(s,payer,amount)]));
     if(amakusaShare)commitAmakusaMana(s,amakusaShare);
     if(akihaShare.length)commitAkihaMana(s,playerId,akihaShare);
-    notifyManaSpent(s,playerId,cost);
+    notifyManaSpent(s,playerId,actualOwn);
     for (const id of akihaShare) notifyManaSpent(s,id,1);
     if(amakusaShare)notifyManaSpent(s,amakusaShare.leaderId,1);
-    for (const [payer, amount] of reservedAtCommit) notifyManaSpent(s,payer,amount);
+    for (const [payer, amount] of actualShared) notifyManaSpent(s,payer,amount);
     if (['hand','skill'].includes(paymentSource.zone)) {
       recordCardExposure(s,paymentSource.instanceId,'public',[],true);
       runtime(s).events.push({type:'source_card_revealed',playerId,sourceCardId:paymentSource.instanceId,abilityId:BITEN_MANA_SHARE});
@@ -25532,13 +25767,12 @@ function playBatch(s: GameState, playerId: string, choices: BabylonPlay[], quota
       sourceCardId:paymentSource.instanceId,abilityId:BITEN_MANA_SHARE,cardInstanceId:entry.cardId,delta:-entry.amount});
   } else if (akihaShare.length) {
     commitAkihaMana(s,playerId,akihaShare);
-    player(s,playerId).mana-=cost;
-    notifyManaSpent(s,playerId,cost);
+    notifyManaSpent(s,playerId,debitManaPayment(s,playerId,cost));
     for (const id of akihaShare) notifyManaSpent(s,id,1);
   } else if(amakusaShare) {
-    player(s,playerId).mana-=cost;
+    const actualOwn=debitManaPayment(s,playerId,cost);
     commitAmakusaMana(s,amakusaShare);
-    notifyManaSpent(s,playerId,cost);
+    notifyManaSpent(s,playerId,actualOwn);
     notifyManaSpent(s,amakusaShare.leaderId,1);
   } else spendMana(s, playerId, cost);
   const sealsAfter = sealsBefore - sealCost;

@@ -1,0 +1,65 @@
+{
+  "entityId": "master.sakura",
+  "sourcePage": "chm-extract/间桐樱.htm",
+  "historicalAuthority": "1c991357:data/authoring/masters/master.sakura.json (identity and matching original text only; not gameplay authority)",
+  "notes": [
+    "Zero-based index follows the order of authentic images on the standard Sakura CHM page.",
+    "The first print contains both overview skills; the red artwork belongs to runtime effect cards, not a separate player identity.",
+    "No printed regular-attack mana cost or power exists on any of the five prints."
+  ],
+  "prints": [
+    {
+      "index": 0,
+      "nameZh": "间桐樱",
+      "sourceFile": "图包/ScreenShot_2025-10-30_183128_104.png",
+      "assetUrl": "/assets/fd/real/chm-used/masters/master-sakura/00.png",
+      "sha256": "20c4853585660bb90ce0949234f49b7fe93bd2816e33d748304c695b4792a4d1",
+      "cardIds": [
+        "master.sakura",
+        "master.sakura.overview",
+        "master.sakura.skill.s1",
+        "master.sakura.skill.s2"
+      ]
+    },
+    {
+      "index": 1,
+      "nameZh": "黑泥",
+      "sourceFile": "图包/ScreenShot_2025-10-30_183133_096.png",
+      "assetUrl": "/assets/fd/real/chm-used/masters/master-sakura/01.png",
+      "sha256": "cd60ffac8d300e464f020463efc83d7ae5c5630de15b1418f700399bf6309cd8",
+      "cardIds": [
+        "master.sakura.skill.s3"
+      ]
+    },
+    {
+      "index": 2,
+      "nameZh": "被污染的圣杯",
+      "sourceFile": "图包/ScreenShot_2025-10-30_183138_193.png",
+      "assetUrl": "/assets/fd/real/chm-used/masters/master-sakura/02.png",
+      "sha256": "bf8fe39a6eefcab584be7afe1a010051b60565a18e2a50d01caa50e47ea20135",
+      "cardIds": [
+        "master.sakura.skill.s4"
+      ]
+    },
+    {
+      "index": 3,
+      "nameZh": "令咒",
+      "sourceFile": "图包/ScreenShot_2025-10-30_183143_000.png",
+      "assetUrl": "/assets/fd/real/chm-used/masters/master-sakura/03.png",
+      "sha256": "8dbdf099c41245b5e1675de6b19e0d9cf484e6e86d80fe2ca92113dfb09b2ae0",
+      "cardIds": [
+        "master.sakura.command-spell"
+      ]
+    },
+    {
+      "index": 4,
+      "nameZh": "腐蚀",
+      "sourceFile": "图包/ScreenShot_2025-10-30_183147_728.png",
+      "assetUrl": "/assets/fd/real/chm-used/masters/master-sakura/04.png",
+      "sha256": "6c941190d8fe0ac2ef79562f7799d9dd5c476d5518beac46e11d33daced8ffd3",
+      "cardIds": [
+        "master.sakura.skill.ascension"
+      ]
+    }
+  ]
+}

@@ -1,6 +1,7 @@
 export const fdRealAssetManifest = {
   "entities": {
     "master.rin": "/assets/fd/real/chm-used/masters/master-rin/00.png",
+    "master.sakura": "/assets/fd/real/chm-used/masters/master-sakura/00.png",
     "master.sion": "/assets/fd/real/chm-used/masters/master-sion/00.png",
     "master.peperoncino": "/assets/fd/real/chm-used/masters/master-peperoncino/00.png",
     "master.alice": "/assets/fd/real/chm-used/masters/master-alice/00.png",
@@ -47,6 +48,14 @@ export const fdRealAssetManifest = {
     "master.rin.skill.gandr": "/assets/fd/real/chm-used/masters/master-rin/02.png",
     "master.rin.command-spell": "/assets/fd/real/chm-used/masters/master-rin/03.png",
     "master.rin.skill.ascension": "/assets/fd/real/chm-used/masters/master-rin/04.png",
+    // Standard Sakura: the original overview carries both S1 and S2.
+    "master.sakura.overview": "/assets/fd/real/chm-used/masters/master-sakura/00.png",
+    "master.sakura.skill.s1": "/assets/fd/real/chm-used/masters/master-sakura/00.png",
+    "master.sakura.skill.s2": "/assets/fd/real/chm-used/masters/master-sakura/00.png",
+    "master.sakura.skill.s3": "/assets/fd/real/chm-used/masters/master-sakura/01.png",
+    "master.sakura.skill.s4": "/assets/fd/real/chm-used/masters/master-sakura/02.png",
+    "master.sakura.command-spell": "/assets/fd/real/chm-used/masters/master-sakura/03.png",
+    "master.sakura.skill.ascension": "/assets/fd/real/chm-used/masters/master-sakura/04.png",
     // Sion CHM page originals, then separately verified EX / Black Barrel prints.
     "master.sion.overview": "/assets/fd/real/chm-used/masters/master-sion/00.png",
     "master.sion.skill.s1": "/assets/fd/real/chm-used/masters/master-sion/00.png",

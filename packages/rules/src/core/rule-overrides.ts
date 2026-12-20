@@ -1,3 +1,4 @@
+import { hasSakuraCorruptedChalice } from '../ability/sakura-master';
 import { akihaManaGainAmount } from '../ability/akiha-red-vermilion';
 import {observeBeastManaGain} from '../ability/chaos-beast-deck';
 import { settleDefinitionResourceAuditEvents } from '../ability/definition-resource-binding-capability';
@@ -233,10 +234,16 @@ export function commandSpellPhaseOverride(state: GameState, playerId: string): P
   return state.ruleOverrides?.commandSpellPhaseOverrideByPlayer?.[playerId];
 }
 
+/** Positive possession only: not a payment quote, transfer balance, or numeric mana read. */
+export function holdsAtLeastMana(state: GameState, playerId: string, minimum: number): boolean {
+  const player = state.players.find(candidate => candidate.id === playerId);
+  return !!player && Number.isFinite(minimum) && minimum >= 0 &&
+    (player.mana >= minimum || hasSakuraCorruptedChalice(state, playerId));
+}
+
 export function persistentExtraAttackAllowance(state: GameState, playerId: string): number {
   const rule = state.ruleOverrides?.extraAttackPlayAllowanceByManaByPlayer?.[playerId];
-  const mana = state.players.find((player) => player.id === playerId)?.mana ?? 0;
-  return rule && mana >= rule.threshold ? rule.amount : 0;
+  return rule && holdsAtLeastMana(state, playerId, rule.threshold) ? rule.amount : 0;
 }
 
 export function ignoresSituationPlayForbid(state: GameState, playerId: string, attribute: string): boolean {
@@ -316,6 +323,8 @@ function planManaGrant(state: GameState, playerId: string, requestedAmount: numb
   const player = state.players.find((candidate) => candidate.id === playerId);
   if (!player) throw new Error(`Unknown mana recipient: ${playerId}`);
   const before = player.mana;
+  if(hasSakuraCorruptedChalice(state,playerId))return {player,before,after:before,
+    effectiveRequest:0,cappedRequestAmount:0,storageOverflow:0,sourceCardId:options.sourceCardId,source:options.source};
   const effectiveRequest = akihaManaGainAmount(state,playerId,requestedAmount);
   if (!Number.isSafeInteger(effectiveRequest)) throw new Error('Effective mana grant overflows safe integer.');
   let cappedRequestAmount = effectiveRequest;
@@ -436,11 +445,52 @@ export function observeReducedManaSpend(state: GameState, playerId: string, amou
   return result;
 }
 
+/** A pure transfer must not change either side if either real participant cannot gain/lose. */
+export function canTransferManaUnderBalancePolicy(state:GameState,fromId:string,toId:string):boolean {
+  return !hasSakuraCorruptedChalice(state,fromId)&&!hasSakuraCorruptedChalice(state,toId);
+}
+
+/** Exact balance-setting preserves existing card semantics rather than acting as a grant. */
+export function setManaBalance(state:GameState,playerId:string,targetAmount:number):{before:number;after:number} {
+  const player=state.players.find(candidate=>candidate.id===playerId);
+  if(!player||!Number.isSafeInteger(targetAmount)||targetAmount<0)throw new Error('Invalid mana balance.');
+  const before=player.mana;
+  const after=hasSakuraCorruptedChalice(state,playerId)?before:targetAmount;
+  if(after!==before)player.mana=after;
+  return {before,after};
+}
+
+/** Non-payment loss never produces payment effects. Callers own source-specific facts. */
+export function loseMana(state: GameState, playerId: string, requestedAmount: number): {before:number;after:number;actualAmount:number} {
+  const player=state.players.find(candidate=>candidate.id===playerId);
+  if (!player || !Number.isSafeInteger(requestedAmount) || requestedAmount<0) throw new Error('Invalid mana loss.');
+  const before=player.mana;
+  const after=hasSakuraCorruptedChalice(state,playerId) ? before : Math.max(0,before-requestedAmount);
+  if(after!==before)player.mana=after;
+  return {before,after,actualAmount:before-after};
+}
+
+/** Affordability for a fixed own cost. Undefined is illegal; zero can be a successful quote. */
+export function quoteOwnManaPayment(state:GameState,playerId:string,amount:number):number|undefined {
+  const player=state.players.find(candidate=>candidate.id===playerId);
+  if(!player||!Number.isSafeInteger(amount)||amount<0)return undefined;
+  if(hasSakuraCorruptedChalice(state,playerId))return 0;
+  return player.mana>=amount ? amount : undefined;
+}
+
+/** Exact debit only. Split-payment callers validate all parties before this and notify after every debit. */
+export function debitManaPayment(state:GameState,playerId:string,amount:number):number {
+  const actual=quoteOwnManaPayment(state,playerId,amount);
+  if(actual===undefined)throw new Error('Invalid mana payment.');
+  if(actual>0){
+    const player=state.players.find(candidate=>candidate.id===playerId)!;
+    player.mana -= actual;
+  }
+  return actual;
+}
+
 export function spendMana(state: GameState, playerId: string, amount: number): void {
-  const player = state.players.find(candidate => candidate.id === playerId);
-  if (!Number.isSafeInteger(amount) || amount < 0 || !player || player.mana < amount) throw new Error('Invalid mana payment.');
-  player.mana -= amount;
-  notifyManaSpent(state, playerId, amount);
+  notifyManaSpent(state,playerId,debitManaPayment(state,playerId,amount));
 }
 
 export function resetManaGainLedgerForRound(state: GameState, round: number): void {

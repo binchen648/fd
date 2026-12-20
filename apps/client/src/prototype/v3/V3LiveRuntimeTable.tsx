@@ -81,6 +81,7 @@ import {
   type AttackVisibilitySnapshot,
 } from './f06b/f06b-card-fx-bridge';
 import { V3FlippableAttackCard } from './f06b/V3FlippableAttackCard';
+import { hasPublicUnlimitedMana, PublicUnlimitedMana } from './PublicUnlimitedMana';
 import { V3MasterCoreColumn } from './f05d/V3MasterCoreColumn';
 import { V3StagingActionColumn } from './f05d/V3StagingActionColumn';
 import { V3PlayerStatusRail } from './f05d/V3PlayerStatusRail';
@@ -2298,7 +2299,7 @@ export function V3LiveRuntimeTable({
                   </div>
                   <div className="v3-opp-capsule__mana-row">
                     <span className="v3-opp-capsule__vp-inline" title="战果">战果 <V3PresentedResourceNumber value={p.vp} cue={presentedResourceCues(playedEffects,p.id).VP} /></span>
-                    <span className="v3-opp-capsule__mana-num" title="魔力">✦ <V3PresentedResourceNumber value={p.mana} cue={presentedResourceCues(playedEffects,p.id).MANA} /></span>
+                    <span className="v3-opp-capsule__mana-num" title="魔力">✦ {hasPublicUnlimitedMana(p.tokens) ? <PublicUnlimitedMana /> : <V3PresentedResourceNumber value={p.mana} cue={presentedResourceCues(playedEffects,p.id).MANA} />}</span>
                   </div>
                   <div className="v3-opp-capsule__seals" title={`令咒 ${p.commandSpells}`}>
                     {Array.from({ length: 3 }, (_, idx) => (
@@ -3028,6 +3029,7 @@ export function V3LiveRuntimeTable({
                 masterName={selfPlayer.masterName}
                 masterImageUrl={selfPlayer.masterImageUrl}
                 mana={selfPlayer.mana}
+                manaUnlimited={hasPublicUnlimitedMana(selfPlayer.tokens)}
                 presentedResources={presentedResourceCues(playedEffects,selfPlayer.id)}
                 commandSpells={selfPlayer.commandSpells}
                 {...(projection.match?.view.contestSeals ? { contestSeals:projection.match.view.contestSeals } : {})}

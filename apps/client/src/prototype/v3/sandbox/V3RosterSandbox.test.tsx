@@ -9,27 +9,37 @@ import {
 import { V3RosterSandbox } from './V3RosterSandbox';
 import { createMatchSession } from '@fd/rules/match-session';
 import contentLibrary from '../../../../../../data/generated/fd-playtest-v1.content-library.json';
-import contentPack from '../../../../../../data/packs/fd-playtest-v1/pack.json';
 import { approvedAuthoringMasterIds } from '../../../state/fd-asset-registry';
 
 describe('V3RosterSandbox — Candidate Pool & 7-Seat Mandatory Setup', () => {
   it('loads the production roster and starts Sessions with every selectable master and servant', () => {
     const pool = loadCompiledCandidatePool();
-    expect(pool.masters).toHaveLength(31);
-    const sakuraAdmitted = contentPack.authoringMasterFiles.some(path => path.endsWith('/master.sakura.playtest.json') || path.endsWith('/master.sakura.json'));
-    const excludedMasters = contentLibrary.masters.filter(master => !pool.masters.some(starting => starting.id === master.id));
-    expect(contentLibrary.masters).toHaveLength(sakuraAdmitted ? 32 : 31);
-    expect(excludedMasters.map(master => master.id)).toEqual(sakuraAdmitted ? ['master.sakura'] : []);
-    expect(pool.masters.map(master => master.id).sort()).toEqual([...approvedAuthoringMasterIds].sort());
+    const releases = contentLibrary.rules.characters as Record<string, {kind: string; publicInformation?: {initialRoster?: string}}>;
+    const starters = Object.keys(releases).filter(id => releases[id]?.kind === 'master' &&
+      releases[id]?.publicInformation?.initialRoster !== 'replacement_only').sort();
+    const replacements = Object.keys(releases).filter(id => releases[id]?.kind === 'master' &&
+      releases[id]?.publicInformation?.initialRoster === 'replacement_only').sort();
+    const published = contentLibrary.masters.map(m => m.id).sort();
+    const choices = pool.masters.map(m => m.id).sort();
+    expect(published).toEqual([...starters, ...replacements].sort());
+    expect(choices).toEqual(starters);
+    expect(published.filter(id => !choices.includes(id))).toEqual(replacements);
+    expect(choices).toEqual([...approvedAuthoringMasterIds].sort());
+    expect(pool.masters.find(m => m.id === 'master.sakura')).toMatchObject({name: '间桐樱', source: 'compiled_runtime'});
     expect(pool.masters.some(m=>m.id==='master.chaos')).toBe(true);
     expect(pool.masters.some(master => master.id === 'master.fou')).toBe(true);
     expect(pool.masters.some(master => master.id === 'master.akasha')).toBe(true);
     expect(pool.masters.map(master => master.id)).toEqual(expect.arrayContaining(['master.darnic', 'master.caules', 'master.caren', 'master.celenike', 'master.taiga', 'master.waver', 'master.caules-yggdmillennia', 'master.fiore', 'master.zouken', 'master.dan', 'master.bazett', 'master.amakusa', 'master.araya', 'master.sieg', 'master.iliya', 'master.akiha', 'master.sion', 'master.alice', 'master.fujino', 'master.peperoncino']));
-    expect(contentLibrary.servants).toHaveLength(102);
-    expect(pool.servants).toHaveLength(101);
-    const excluded = contentLibrary.servants.filter(servant => !pool.servants.some(starting => starting.id === servant.id));
-    expect(excluded.map(servant => servant.id)).toEqual(['servant.albion']);
-    expect(new Set(pool.servants.map(s=>s.id)).size).toBe(101);
+    const releasedServants = Object.keys(releases).filter(id => releases[id]?.kind === 'servant').sort();
+    const servantStarters = releasedServants.filter(id => releases[id]?.publicInformation?.initialRoster !== 'replacement_only');
+    const servantReplacements = releasedServants.filter(id => releases[id]?.publicInformation?.initialRoster === 'replacement_only');
+    const servantChoices = pool.servants.map(servant => servant.id).sort();
+    const publishedServants = contentLibrary.servants.map(servant => servant.id).sort();
+    expect(publishedServants).toEqual(releasedServants);
+    expect(servantChoices).toEqual(servantStarters);
+    expect(servantStarters.every(id => (contentLibrary.rules.decks as Record<string, readonly string[]>)[id]?.length === 12)).toBe(true);
+    expect(publishedServants.filter(id => !servantChoices.includes(id))).toEqual(servantReplacements);
+    expect(servantReplacements).toContain('servant.albion');
     expect(pool.servants.find(servant => servant.id === 'servant.shakespeare')).toBeDefined();
     expect(pool.servants.some(servant => servant.id === 'servant.saitou')).toBe(true);
     expect(pool.servants.some(servant => servant.id === 'servant.altera')).toBe(true);
