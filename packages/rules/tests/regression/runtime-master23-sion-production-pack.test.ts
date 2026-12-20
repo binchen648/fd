@@ -150,3 +150,46 @@ it.each([[8,9,1],[12,12,0]])('only awards Cafeteria XP for an opponent whose man
  expect(room.getPlayerView(pid).cards.find(c=>c.instanceId===school.instanceId)?.trainingCover?.experience).toBe(xp);
  expect(room.dispatchPlayerAction(pid,act).ok).toBe(false);
 },20_000);
+
+it('records only a same-location first True Name release while Library remains attached',()=>{
+ const {room,owner,covers}=createSionCovers();
+ const s=room.state,pid=owner.id;
+ const library=covers.find(c=>c.definitionId==='master.sion.skill.s2')!;
+ const core=s.cards.find(c=>c.definitionId==='master.sion.skill.s1'&&c.ownerPlayerId===pid)!;
+ const artoriac=s.players.find(p=>p.servantCardId==='servant.artoriac')!;
+ const another=s.players.find(p=>p.servantCardId==='servant.artoria-alt')!;
+ const mine=s.players.find(p=>p.id===pid)!;
+ for(const p of s.players){ p.locationId='shinto';p.mana=12; }
+ s.currentSituationModifiers=[];s.eventPlacements=[];
+ const acc=()=>s.abilityRuntime!.cardState[library.instanceId]!.sionLibraryExperience??0;
+ const dispatch=(id:string,c:Parameters<typeof room.dispatchPlayerCommand>[1])=>{
+  const a=room.dispatchPlayerCommand(id,c);expect(a.ok,JSON.stringify({c,rejection:a.rejection})).toBe(true);
+ };
+ const reveal=(p:typeof artoriac,skillId:string)=>{
+  const skill=s.cards.find(c=>c.ownerPlayerId===p.id && c.definitionId===skillId)!;
+  const buddy=s.cards.find(c=>c.ownerPlayerId===p.id&&c.zone==='hand'&&s.abilityRuntime!.pack.cards[c.definitionId]?.cardType==='basic_attack')!;
+  Object.assign(s.round,{activePhase:'action',prioritySeat:p.seat,startingSeat:p.seat});
+  initializeActionTurns(s);
+  dispatch(p.id,{type:'skip_normal_move'});
+  dispatch(p.id,{type:'stage_attack_card',cardInstanceId:skill.instanceId});
+  dispatch(p.id,{type:'stage_attack_card',cardInstanceId:buddy.instanceId,faceDown:true});
+  dispatch(p.id,{type:'confirm_staged_attack'});
+ };
+ const before=mine.vp;
+ reveal(artoriac,'servant.artoriac.skill.sc-artoriac-1');
+ expect(acc()).toBe(1);
+ expect(room.state.players.find(p=>p.id===pid)!.vp-before).toBe(1);
+ const restored=restoreMatchSession(room.serializeSession(),sionCoverAuth);
+ expect(restored.getPlayerView(pid).cards.find(c=>c.instanceId===library.instanceId)?.trainingCover?.experience).toBe(1);
+ for(const viewer of [artoriac.id,'spectator']) {
+  const publicSchool=restored.getPlayerView(viewer).cards.find(c=>c.instanceId===library.instanceId);
+  expect(publicSchool?.definitionId).toBe(library.definitionId);
+  expect(publicSchool?.trainingCover).toBeUndefined();
+ }
+ Object.assign(s.round,{roundNumber:s.round.roundNumber+1,activePhase:'preparation',prioritySeat:mine.seat});
+ dispatch(pid,{type:'activate_ability',cardInstanceId:core.instanceId,abilityId:'sion.s1.train-library'});
+ expect(s.cards.find(c=>c.instanceId===library.instanceId)?.zone).toBe('removed_from_game');
+ reveal(another,'servant.artoria-alt.skill.sc-artoria-alt-1');
+ expect(acc()).toBe(1);
+ expect(room.state.players.find(p=>p.id===pid)!.vp-before).toBe(1);
+},20_000);
