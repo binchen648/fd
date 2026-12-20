@@ -92,6 +92,8 @@ import { canUseCommanderResidue, commanderResidueUsedKey, hasCommanderResidue, i
 import { ORTLINDE_ACTION, hasActivatedOrtlindeMana, isOrtlindeManaAbility, isOrtlindeManaSource } from './ortlinde-action-mana';
 import { THRUD, THRUD_CLOSE_IDS, THRUD_TERMINAL, isThrudTerminalAbility } from './thrud-terminal-close';
 import {MASTER_ASCENSION_UNLOCK_EFFECT,canExecuteMasterAscensionUnlock,grantMasterAscension,isAcceptedMasterAscensionUnlockAbility} from './master-ascension-unlock-capability';
+import {SAKURA_BLACK_MUD_ABILITY, SAKURA_MASTER, sakuraRankEndActivations, validSakuraBlackMud,
+  SAKURA_CORROSION_ABILITY, SAKURA_CORROSION_CHOICE, sakuraCorrosionCandidates, sakuraCorrosionUseKey} from './sakura-master';
 import { workshopBatteryAvailable,availableThunder,grantThunder,validThunder,thunderBlocks } from './definition-variant-battery-capability';
 import { canExecuteBattleWitherEffect, containsBattleWitherPrivilegedNode, isAcceptedBattleWitherAbility, isBattleWitherRuntimeProvenanceValidForRestore, isWitherPainStakePendingDecisionLiveValid, reconcileBattleWitherVictoryPoints, resolveBattleWitherEffect, resolveWitherPainStakeDecision } from './battle-wither-capability';
 import { isManaStorageCapEffect, plannedManaStorageCap, containsManaStorageCapEffect } from './mana-storage-cap';
@@ -6356,6 +6358,8 @@ function drainAmorEliminations(s:GameState):void {
 }
 
 function canActivateWithAvailableValues(s: GameState, sourceId: string, a: AuthoringAbility, event?: AbilityEvent): boolean {
+  if(a.id===SAKURA_BLACK_MUD_ABILITY&&!validSakuraBlackMud(s,sourceId,card(s,sourceId).controllerPlayerId,a))return false;
+  if(a.id===SAKURA_CORROSION_ABILITY&&!sakuraCorrosionCandidates(s,card(s,sourceId).controllerPlayerId,sourceId,event).length)return false;
   if (a.id === 'sion.s7.independent-battle') {
     const source = card(s,sourceId), owner = player(s,source.controllerPlayerId);
     if (source.definitionId !== SION_ARCHER_EX || source.zone !== 'attack_area' ||
@@ -6505,7 +6509,8 @@ function canActivateWithAvailableValues(s: GameState, sourceId: string, a: Autho
     acceptsTimedRetentionAbility(card(s, sourceId).definitionId, a) &&
     isActiveAbilitySource(s, sourceId);
   const innateAssassinLoss=a.id==='sion.s10.concealment-loss' && trainedAssassinLossSource(s,card(s,sourceId),a,event);
-  if (a.activation.requiresSourceState === 'active' && !active(s, sourceId) && !innateKaynethRetention && !innateAssassinLoss &&
+  const innateSakuraMud=a.id===SAKURA_BLACK_MUD_ABILITY&&validSakuraBlackMud(s,sourceId,card(s,sourceId).controllerPlayerId,a);
+  if (a.activation.requiresSourceState === 'active' && !active(s, sourceId) && !innateKaynethRetention && !innateAssassinLoss && !innateSakuraMud &&
       !isOwnCloseTrigger && !canRepairFujinoWarp(s,sourceId,a) && !retainedAmorEliminationSource(s,sourceId,a,event) &&
       !nativeMixedSkillSource(s,sourceId,a)) return false;
   if (isAcceptedPreBattleDefeatAbility(a, 'compiled')) {
@@ -14863,7 +14868,47 @@ function openFujinoInjuryDraw(s: GameState, ctx: EffectContext): void {
 }
 
 
+function sakuraCorrosionDecision(s:GameState,ctx:EffectContext,id:string):PendingDecision|undefined {
+  if(ctx.abilityId!==SAKURA_CORROSION_ABILITY||!/^sakura-corrosion-[1-9][0-9]*$/.test(id))return;
+  const eligible=sakuraCorrosionCandidates(s,ctx.controllerId,ctx.sourceCardId,ctx.event);
+  if(!eligible.length||!exactRestoreValue(context(s,ctx.sourceCardId,ctx.abilityId,ctx.event),ctx))return;
+  const r=runtime(s);
+  const options=eligible.map((c,i)=>({id:'sakura-corrosion-slot:'+String(i+1),label:
+    c.visibility.scope==='public'&&r.cardState[c.instanceId]?.faceDown!==true
+      ? r.pack.cards[c.definitionId]!.name : '\u6697\u7f6e\u4ece\u8005\u6280\u80fd '+String(i+1)}));
+  return {id,controllerId:ctx.controllerId,context:structuredClone(ctx),remainingEffects:[],min:0,max:eligible.length,
+    candidates:options.map(o=>o.id),target:{id:SAKURA_CORROSION_CHOICE,type:'choice',options,count:{min:0,max:eligible.length},
+      visibility:'private_to_controller'}};
+}
+
+function finishSakuraCorrosion(s:GameState,d:PendingDecision,selected:string[]):void {
+  const expected=sakuraCorrosionDecision(s,d.context,d.id);
+  if(!expected||!exactRestoreValue(expected,d)||!Array.isArray(selected)||selected.length>d.max||
+    new Set(selected).size!==selected.length||selected.some(id=>!d.candidates.includes(id)))
+    reject('illegal_target','Select only current authorized Sakura corrosion slots');
+  const r=runtime(s);delete r.pendingDecision;
+  if(!selected.length)return;
+  const owner=d.controllerId,ctx=d.context,eligible=sakuraCorrosionCandidates(s,owner,ctx.sourceCardId,ctx.event);
+  const source=card(s,ctx.sourceCardId);
+  source.visibility={scope:'public'};
+  recordCardExposure(s,source.instanceId,'public',[],true);
+  for(const id of selected){
+    const received=eligible[d.candidates.indexOf(id)]!;
+    const wasPublic=received.visibility.scope==='public'&&r.cardState[received.instanceId]?.faceDown!==true;
+    received.ownerPlayerId=owner;received.controllerPlayerId=owner;
+    moveCard(s,received.instanceId,'skill');
+    r.cardState[received.instanceId]={active:false,faceDown:false,playedRound:s.round.roundNumber};
+    received.visibility=wasPublic?{scope:'public'}:{scope:'owner_only',ownerPlayerId:owner};
+  }
+  r.abilityUsage[sakuraCorrosionUseKey(source.instanceId)]=s.round.roundNumber;
+  r.events.push({type:'sakura_corrosion_committed',playerId:owner,sourceCardId:source.instanceId,abilityId:ctx.abilityId,movedCount:selected.length});
+}
+
 export function isCanonicalGenericPendingDecisionForRestore(s: GameState, decision: PendingDecision): boolean {
+  if(decision.target.id===SAKURA_CORROSION_CHOICE||decision.context.abilityId===SAKURA_CORROSION_ABILITY){
+    const d=sakuraCorrosionDecision(s,decision.context,decision.id);
+    return !!d&&exactRestoreValue(d,decision);
+  }
   if(decision.target.id===alicePrimaryBattleTarget.id){
     const expected=/^alice-primary-battle-[1-9][0-9]*$/.test(decision.id)&&alicePrimaryBattleDecision(s,decision.controllerId,decision.id);
     return !!expected&&exactRestoreValue(expected,decision);
@@ -22365,6 +22410,8 @@ export function advanceAbilityPhase(
       if (!bazettSwordPrivileges(copy,arm.sourceCardId).residual || !logicalDayCounterSourceLive(copy,arm))
         delete runtime(copy).logicalDayCounterArms![arm.sourceCardId];
   }
+  const sakuraMastersBefore=next==='round_end'&&s.round.activePhase!=='round_end'&&s.players.some(p=>p.masterCardId===SAKURA_MASTER)
+    ? new Map(s.players.map(p=>[p.id,p.masterCardId])):undefined;
   if (next === 'round_end') roundEndDispatchInProgress.add(copy);
   try {
     cleanupOngoing(copy);
@@ -22404,6 +22451,14 @@ export function advanceAbilityPhase(
     try {
       processEvent(copy, { id: nextId(copy, 'phase'), type },
         next === 'preparation' && openingUpkeep === 'settle' ? openingUpkeep : undefined);
+      if(sakuraMastersBefore)for(const source of sakuraRankEndActivations(copy,sakuraMastersBefore)){
+        const r=runtime(copy), id=source.instanceId;
+        r.cardState[id]={active:true,faceDown:false,playedRound:copy.round.roundNumber};
+        source.visibility={scope:'public'};
+        recordCardExposure(copy,id,'public',[],true);
+        r.events.push({type:'source_card_revealed',playerId:source.ownerPlayerId,sourceCardId:id,
+          abilityId:source.definitionId==='master.sakura.skill.s3'?'master.sakura.skill.s1':'master.sakura.skill.s2'});
+      }
     } finally {
       shutenBattleStart.delete(copy);
     }
@@ -23526,6 +23581,10 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
         }
       }
       const selected = command.selectedIds;
+      if(d.target.id===SAKURA_CORROSION_CHOICE){
+        finishSakuraCorrosion(s,d,selected);
+        break;
+      }
       if (sealedActivationChoice(s,d)) {
         if (uncommittedPhaseChoice(d)) {
           // Empty selection cancels. Do not execute a zero-target activation.
@@ -24920,6 +24979,12 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
           if(command.abilityId===LAST_SHUFFLE&&s.eventDeck) s.eventDeck=pickRandom(s,s.eventDeck,s.eventDeck.length);
           r.responseWindows=r.responseWindows.filter(x=>x.opens!==LAST_REWARD||eventWinnerSource(x)!==command.cardInstanceId);
         }
+        break;
+      }
+      if(command.abilityId===SAKURA_CORROSION_ABILITY){
+        const pending=sakuraCorrosionDecision(s,context(s,command.cardInstanceId,command.abilityId,w.event),nextId(s,'sakura-corrosion'));
+        if(!pending)reject('illegal_response','Corrosion is not available for this elimination');
+        r.responseWindows.shift();r.pendingDecision=pending;
         break;
       }
       if(command.abilityId===BLUE_MAGIC_REWARD){

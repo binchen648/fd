@@ -2641,7 +2641,8 @@ function startingMasters(ids?: readonly string[]): ExecutableCharacterDefinition
 }
 
 function isPlayableStartingMaster(character: ExecutableCharacterDefinition | undefined): character is ExecutableCharacterDefinition {
-  return character?.kind === 'master' && character.publicInformation?.initialRoster !== 'replacement_only';
+  return character?.kind === 'master' && character.publicInformation?.initialRoster !== 'replacement_only' &&
+    (character.id!=='master.sakura'||character.publicInformation?.initialRoster==='starting');
 }
 
 const masterCharacters = Object.values(runtimeContent.rules.characters).filter(isPlayableStartingMaster);
@@ -3605,7 +3606,7 @@ export class MatchSession {
     const primaryAliceChoice = command.type === 'choose_target' && owningDecision?.target.id === 'alice_primary_battlefield';
     const privateFieldSelection = command.type === 'choose_target' && (primaryAliceChoice || isPrivateTableFieldChoice(owningDecision));
     const privateInteractionMutation = privateFieldSelection || command.type === 'choose_target' &&
-      (openingDeckReplacement !== undefined || owningDecision?.interaction?.visibility === 'owner_only' || owningDecision?.target.id === NITO_RESTORE_TARGET ||
+      (openingDeckReplacement !== undefined || owningDecision?.interaction?.visibility === 'owner_only' || owningDecision?.target.id === NITO_RESTORE_TARGET || owningDecision?.target.id === 'sakura-corrosion-inherit' ||
        (owningDecision?.target.visibility === 'private_to_controller' &&
          owningDecision.remainingEffects.some(effect => effect.type === 'bind_private_round_player')) ||
        owningDecision?.sharedAttackPayment !== undefined || owningDecision?.target.id === 'gil-babylon-play' && owningDecision.context.abilityId === 'gil-babylon-play' ||

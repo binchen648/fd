@@ -1,3 +1,4 @@
+import { hasSakuraCorruptedChalice } from '../ability/sakura-master';
 import { akihaManaGainAmount } from '../ability/akiha-red-vermilion';
 import {observeBeastManaGain} from '../ability/chaos-beast-deck';
 import { settleDefinitionResourceAuditEvents } from '../ability/definition-resource-binding-capability';
@@ -316,6 +317,8 @@ function planManaGrant(state: GameState, playerId: string, requestedAmount: numb
   const player = state.players.find((candidate) => candidate.id === playerId);
   if (!player) throw new Error(`Unknown mana recipient: ${playerId}`);
   const before = player.mana;
+  if(hasSakuraCorruptedChalice(state,playerId))return {player,before,after:before,
+    effectiveRequest:0,cappedRequestAmount:0,storageOverflow:0,sourceCardId:options.sourceCardId,source:options.source};
   const effectiveRequest = akihaManaGainAmount(state,playerId,requestedAmount);
   if (!Number.isSafeInteger(effectiveRequest)) throw new Error('Effective mana grant overflows safe integer.');
   let cappedRequestAmount = effectiveRequest;
@@ -438,7 +441,9 @@ export function observeReducedManaSpend(state: GameState, playerId: string, amou
 
 export function spendMana(state: GameState, playerId: string, amount: number): void {
   const player = state.players.find(candidate => candidate.id === playerId);
-  if (!Number.isSafeInteger(amount) || amount < 0 || !player || player.mana < amount) throw new Error('Invalid mana payment.');
+  if (!Number.isSafeInteger(amount) || amount < 0 || !player) throw new Error('Invalid mana payment.');
+  if(hasSakuraCorruptedChalice(state,playerId))return; // Logical cost succeeds without any actual cost or triggers.
+  if(player.mana<amount)throw new Error('Invalid mana payment.');
   player.mana -= amount;
   notifyManaSpent(state, playerId, amount);
 }

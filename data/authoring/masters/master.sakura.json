@@ -1,0 +1,191 @@
+{
+  "schemaVersion": "fd-card-authoring-v1",
+  "archiveType": "master_skill_card_archive",
+  "id": "master.sakura",
+  "name": "间桐樱",
+  "class": "Master",
+  "publicInformation": {
+    "type": "master_package",
+    "initialMana": 4,
+    "initialRoster": "starting",
+    "sakuraPrintedOverview": "欠损容器：回合结束时，若你的战果低于所有其他玩家且你的第一名御主不是【间桐慎二】，激活【黑泥】。\n此世全部之恶：第8回合结束时，若你的战果排名不为第一，激活【被污染的圣杯】。"
+  },
+  "sources": [
+    {
+      "id": "chm_page",
+      "type": "chm_page",
+      "path": "D:/fd/chm-extract/间桐樱.htm",
+      "pageTitle": "间桐樱",
+      "imageOrder": [
+        "D:/fd/chm-extract/图包/ScreenShot_2025-10-30_183128_104.png",
+        "D:/fd/chm-extract/图包/ScreenShot_2025-10-30_183133_096.png",
+        "D:/fd/chm-extract/图包/ScreenShot_2025-10-30_183138_193.png",
+        "D:/fd/chm-extract/图包/ScreenShot_2025-10-30_183143_000.png",
+        "D:/fd/chm-extract/图包/ScreenShot_2025-10-30_183147_728.png"
+      ]
+    }
+  ],
+  "cards": [
+    {
+      "id": "master.sakura.skill.s3",
+      "name": "黑泥",
+      "cardType": "master_skill",
+      "owner": {
+        "type": "master",
+        "id": "master.sakura"
+      },
+      "printedText": "准备阶段：花费2点魔力，若你未激活【被污染的圣杯】，获得2点战果。",
+      "cardFace": {},
+      "playTiming": {
+        "mode": "ability_only"
+      },
+      "playRequirements": [],
+      "abilities": [
+        {
+          "id": "master.sakura.skill.s3.prepare",
+          "kind": "phase_action",
+          "printedClause": "准备阶段：花费2点魔力，若你未激活【被污染的圣杯】，获得2点战果。",
+          "activation": {
+            "phase": "preparation",
+            "opens": "controller_action_window",
+            "requiresSourceState": "active"
+          },
+          "conditions": [
+            {
+              "type": "source_owned"
+            }
+          ],
+          "cost": [
+            {
+              "type": "pay_mana",
+              "amount": 2
+            }
+          ],
+          "effects": [
+            {
+              "type": "adjust_victory_points",
+              "amount": 2
+            }
+          ],
+          "limit": {
+            "type": "per_round",
+            "scope": "this_card",
+            "uses": 1
+          },
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "type": "original_card_image",
+          "path": "D:/fd/chm-extract/图包/ScreenShot_2025-10-30_183133_096.png",
+          "imageIndex": 1
+        }
+      ]
+    },
+    {
+      "id": "master.sakura.skill.s4",
+      "name": "被污染的圣杯",
+      "cardType": "master_skill",
+      "owner": {
+        "type": "master",
+        "id": "master.sakura"
+      },
+      "printedText": "你拥有无限魔力（此状态下无法获得或失去魔力）。每回合常规攻击可以多打一张牌。",
+      "cardFace": {},
+      "playTiming": {
+        "mode": "ability_only"
+      },
+      "playRequirements": [],
+      "abilities": [
+        {
+          "id": "master.sakura.skill.s4.active",
+          "kind": "passive",
+          "printedClause": "你拥有无限魔力（此状态下无法获得或失去魔力）。每回合常规攻击可以多打一张牌。",
+          "activation": {
+            "trigger": "while_active",
+            "requiresSourceState": "active"
+          },
+          "effects": [
+            {
+              "type": "sakura_corrupted_chalice"
+            }
+          ],
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "type": "original_card_image",
+          "path": "D:/fd/chm-extract/图包/ScreenShot_2025-10-30_183138_193.png",
+          "imageIndex": 2
+        }
+      ]
+    },
+    {
+      "id": "master.sakura.skill.ascension",
+      "name": "腐蚀",
+      "cardType": "master_skill",
+      "owner": {
+        "type": "master",
+        "id": "master.sakura"
+      },
+      "initialPlacement": "outside_game",
+      "ascensionSkill": true,
+      "printedText": "你只能在游戏的前四回合中解锁此牌。每局游戏限一次，当一名玩家被淘汰且【被污染的圣杯】处于激活状态，你可将其拥有的任意张从者技能牌加入你的技能区。",
+      "cardFace": {},
+      "playTiming": {
+        "mode": "ability_only"
+      },
+      "playRequirements": [],
+      "abilities": [
+        {
+          "id": "master.sakura.skill.ascension.inherit",
+          "kind": "optional_trigger",
+          "printedClause": "你只能在游戏的前四回合中解锁此牌。每局游戏限一次，当一名玩家被淘汰且【被污染的圣杯】处于激活状态，你可将其拥有的任意张从者技能牌加入你的技能区。",
+          "activation": {
+            "trigger": "on_any_player_defeated_or_eliminated"
+          },
+          "conditions": [
+            {
+              "type": "source_owned"
+            }
+          ],
+          "effects": [
+            {
+              "type": "sakura_corrosion_inherit_servant_skills"
+            }
+          ],
+          "responseWindow": {
+            "opens": "sakura_corrosion_elimination",
+            "order": "turn_order",
+            "passBehavior": "decline_this_window"
+          },
+          "limit": {
+            "type": "per_game",
+            "scope": "this_card",
+            "uses": 1
+          },
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "type": "original_card_image",
+          "path": "D:/fd/chm-extract/图包/ScreenShot_2025-10-30_183147_728.png",
+          "imageIndex": 4
+        }
+      ]
+    }
+  ],
+  "excludedCards": []
+}

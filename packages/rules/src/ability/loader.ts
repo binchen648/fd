@@ -38,6 +38,7 @@ import { ANDERSEN_STORY, STORY_RESIDUAL, BASE_VP_RULE, BASIC_LUCK_RULE, isStoryM
 import { containsTimedGlobalResourceSuppression, isAcceptedTimedGlobalResourceSuppression } from '../core/rule-overrides';
 import { TIMED_GLOBAL_RESOURCE_SUPPRESSION } from '../core/resource-suppression-id';
 import {MASTER_ASCENSION_UNLOCK_EFFECT,containsMasterAscensionUnlockPrivilegedNode,isAcceptedMasterAscensionUnlockAbility} from './master-ascension-unlock-capability';
+import {SAKURA_CHALICE,SAKURA_CHALICE_ABILITY,SAKURA_CHALICE_MARKER,SAKURA_CORROSION,SAKURA_CORROSION_ABILITY,SAKURA_CORROSION_MARKER} from './sakura-master';
 import { lowerWorkshopBattery,isThunderNode,exactThunder } from './definition-variant-battery-capability';
 import { containsBattleWitherPrivilegedNode, isAcceptedBattleWitherAbility } from './battle-wither-capability';
 import { firstActivationStoredValueId } from './first-activation-value';
@@ -1018,7 +1019,7 @@ OPPONENT_CARD_ZONE_PROTECTION,
   AUTOMATIC_RECYCLE_KEEP_GAIN_COUNTER_EFFECT, SPEND_COUNTER_IGNORE_BATTLE_LOSS_EFFECT,
   DISCARD_BASIC_REPLAY_COUNTER_EFFECT, PHYSICAL_CARD_REPLAY_GROWTH_EFFECT,
   SAME_LOCATION_MANA_SPEND_REWARD_EFFECT, SELF_MANA_OVERFLOW_POWER_CLOSE_EFFECT, OPPONENT_MANA_OVERFLOW_DEFEAT_EFFECT, LOSE_ALL_MANA_ROUND_POWER_EFFECT, GRANT_SAME_LOCATION_OPPONENTS_MANA_EFFECT,
-  UNCLAIMED_TERRAIN, TERRAIN_UPKEEP, MASTER_ASCENSION_UNLOCK_EFFECT, NAMED_OPTIONAL_ATTACK, 'battery_access_marker', 'battery_workshop_available', 'battery_commit_use',
+  UNCLAIMED_TERRAIN, TERRAIN_UPKEEP, MASTER_ASCENSION_UNLOCK_EFFECT, SAKURA_CHALICE_MARKER, SAKURA_CORROSION_MARKER, NAMED_OPTIONAL_ATTACK, 'battery_access_marker', 'battery_workshop_available', 'battery_commit_use',
   'apply_defeat_status', 'flip_tengen_face', 'set_first_release_marker_face', 'claim_unowned_wheel', 'store_card_value', 'close_cards', 'copy_temporary_attack', 'create_temporary_attack',
   'replace_phase_abilities', 'schedule_at_player_action_end',
   'play_card_group',
@@ -3543,6 +3544,15 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
           !isBradamanteShieldEnvironment(cardId,candidateAbility))
         issue('effects', 'Unsupported Bradamante environment-power combat action', id);
       if (mentionsTimedRetention(candidateAbility) && !acceptsTimedRetentionAbility(cardId,candidateAbility)) issue('timedAttackRetention.gateway','Unsupported ascension retention source or effect shape',id);
+      if(candidateAbility.effects.some(e=>[SAKURA_CHALICE_MARKER,SAKURA_CORROSION_MARKER].includes(str(e.type)))) {
+        const marker=candidateAbility.effects[0], shape=candidateAbility.effects.length===1&&marker&&Object.keys(marker).length===1&&
+          candidateAbility.execution.mode==='automatic'&&candidateAbility.execution.allowedOperations.length===0;
+        const cup=cardId===SAKURA_CHALICE&&id===SAKURA_CHALICE_ABILITY&&candidateAbility.kind==='passive'&&
+          candidateAbility.activation.trigger==='while_active'&&marker?.type===SAKURA_CHALICE_MARKER;
+        const corrosion=cardId===SAKURA_CORROSION&&id===SAKURA_CORROSION_ABILITY&&candidateAbility.kind==='optional_trigger'&&
+          candidateAbility.activation.trigger==='on_any_player_defeated_or_eliminated'&&marker?.type===SAKURA_CORROSION_MARKER;
+        if(!shape||!(cup||corrosion))issue('sakura.gateway','Only the exact native Sakura authority can use these effects',id);
+      }
       if(containsMasterAscensionUnlockPrivilegedNode(candidateAbility)&&!isAcceptedMasterAscensionUnlockAbility(candidateAbility)) issue('masterAscensionUnlock.gateway','Unsupported master ascension unlock source or trigger',id);
       if(candidateAbility.effects.some(e=>e.type===NAMED_OPTIONAL_ATTACK)&&!grantedAttackDefinition(candidateAbility))issue('namedOptionalAttack.gateway','Unsupported additional attack authorization',id);
       if (containsBattleWitherPrivilegedNode(candidateAbility) && !isAcceptedBattleWitherAbility(candidateAbility)) issue('effects', 'Battle-wither requires exact accepted ability', id);
