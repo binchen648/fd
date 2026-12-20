@@ -1,7 +1,8 @@
 import { expect,it } from 'vitest';
-import { createPostOpeningSession, humans } from '../acceptance/seven-roster-test-helpers';
-import { processAbilityEvent, announceEventPlacementReveal } from '../../src/ability/interpreter';
+import { createPostOpeningSession, humans, referenceSevenMasters } from '../acceptance/seven-roster-test-helpers';
+import { advanceAbilityPhase, processAbilityEvent, announceEventPlacementReveal } from '../../src/ability/interpreter';
 import { resolveBattlefield } from '../../src/core/combat-resolver';
+import { hasSakuraCorruptedChalice } from '../../src/ability/sakura-master';
 import type { GameState } from '../../src/schema/game';
 
 function fixture(id:string,hidden=false) {
@@ -58,4 +59,25 @@ it('grants the Fairy event award once to the qualifying real battle loser',()=>{
   expect([b.mana,b.vp]).toEqual([4,5]);
   const facts=session.logs.flatMap(log=>Array.isArray(log.payload?.automaticReceipts)?log.payload!.automaticReceipts:[]);
   expect(facts.filter(f=>f.source?.id==='lostbelt-fixture').map(f=>[f.change.resource,f.change.delta])).toEqual([['mana',3],['vp',3]]);
+});
+
+it('routes neutral Permafrost loss through formal Sakura no-loss protection',()=>{
+  const masters=['master.sakura',...referenceSevenMasters.slice(0,6)];
+  const session=createPostOpeningSession({seed:72,humanPlayerIds:humans,preserveRosterOrder:true,startingMasterIds:masters});
+  const state=session.state;
+  state.round.activePhase='cleanup';
+  for(const player of state.players) player.vp=player.id==='p1'?1:5;
+  advanceAbilityPhase(state,'round_end',8);
+  expect(hasSakuraCorruptedChalice(state,'p1')).toBe(true);
+  const [sakura,other]=state.players;
+  sakura!.locationId=other!.locationId='miyama_town';
+  sakura!.mana=other!.mana=3;
+  state.eventPlacements=[{eventCardId:'event.alien_god.permafrost_empire',locationId:'miyama_town',
+    visibility:{scope:'public'},ruleInstanceId:'lostbelt-sakura-fixture'}];
+  const runtime=state.abilityRuntime!;
+  const start=runtime.events.length;
+  announceEventPlacementReveal(state,0);
+  expect([sakura!.mana,other!.mana]).toEqual([3,1]);
+  const facts=runtime.events.slice(start).filter(event=>event.type==='mana_adjusted');
+  expect(facts.map(event=>event.playerId)).toEqual([other!.id]);
 });

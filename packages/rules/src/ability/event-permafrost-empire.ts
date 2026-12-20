@@ -1,4 +1,4 @@
-import { notifyManaAdjusted } from '../core/rule-overrides';
+import { loseMana, notifyManaAdjusted } from '../core/rule-overrides';
 import { ALIEN_GOD_MASTER, registeredAlienGod } from './olga-olive-branch';
 import { alicePhantom } from './alice-play-and-loss';
 import { groupedAt, groupLocation } from './moon-merge';
@@ -42,9 +42,8 @@ export function settlePermafrostEntryMana(state:GameState, source:EventPlacement
   const players=state.players.filter(player=>affected(state,player) && (playerId===undefined || playerId===player.id) &&
     (groupedAt(state,player.locationId,field) || groupedAt(state,alicePhantom(state,player.id)?.location,field)));
   for (const player of players) {
-    const before=player.mana;
-    player.mana=Math.max(0,before-PERMAFROST_EMPIRE.manaLoss);
-    notifyManaAdjusted(state,player.id,before,player.mana,{sourceCardId:source.ruleInstanceId,
+    const {before,after}=loseMana(state,player.id,PERMAFROST_EMPIRE.manaLoss);
+    notifyManaAdjusted(state,player.id,before,after,{sourceCardId:source.ruleInstanceId,
       abilityId:'lostbelt.permafrost.entry-mana',requestedDelta:-PERMAFROST_EMPIRE.manaLoss});
   }
 }
