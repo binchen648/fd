@@ -1215,6 +1215,11 @@ export function* matchingActiveRuleModifiers(s: GameState, playerId: string, rul
   for (const ongoing of liveOngoing(s)) {
     if (options.sourceIds && !options.sourceIds.has(ongoing.sourceCardId)) continue;
     if (rule === 'immune_to_defeat' && ongoing.abilityId === 'basic.luck.immune-to-defeat') {
+      if (ongoing.alicePawn !== undefined && options.battleLocation !== undefined) {
+        const at=ongoing.alicePawn==='body' ? player(s,ongoing.controllerId).locationId :
+          ongoing.alicePawn==='phantom' ? alicePhantom(s,ongoing.controllerId)?.location : undefined;
+        if (!at || groupLocation(s,at)!==groupLocation(s,options.battleLocation)) continue;
+      }
       const source = s.cards.find(c => c.instanceId === ongoing.sourceCardId);
       if (!source || source.controllerPlayerId !== ongoing.controllerId ||
           !matchesLuckName(s, source.instanceId, source.definitionId) ||
@@ -9290,7 +9295,7 @@ function aliceArrowMove(a:AuthoringAbility):boolean {
 }
 function aliceSupportsLocationChoice(a:AuthoringAbility|undefined):boolean {
   return a?.kind==='phase_action' && a.execution.mode==='automatic' &&
-    (aliceArrowMove(a) || a.targets.some(t=>t.type==='player' && (alicePhaseLocationSelectors.has(str(t.selector)) ||
+    (a.id==='basic.luck.immune-to-defeat' || aliceArrowMove(a) || a.targets.some(t=>t.type==='player' && (alicePhaseLocationSelectors.has(str(t.selector)) ||
       nodes(t.constraints).some(c=>c.type==='same_battlefield_as_controller'))));
 }
 function aliceAvailableFields(s:GameState,actor:string,battlefieldsOnly=true):LocationId[] {
@@ -9808,7 +9813,13 @@ function installOngoing(s: GameState, ctx: EffectContext, a: AuthoringAbility): 
       ? effectiveStart + Math.max(1, Number(a.lifecycle.rounds))
       : undefined;
   const ruleModifiers = applicableModifiers.map(m => ({ sourceCardId: ctx.sourceCardId, controllerId: ctx.controllerId, definition: m }));
+  const luckOwner=a.id==='basic.luck.immune-to-defeat' ? player(s,ctx.controllerId) : undefined;
+  const alicePawn=luckOwner?.masterCardId==='master.alice'
+    ? ctx.aliceLocationId!==undefined && ctx.aliceLocationId!==luckOwner.locationId &&
+      alicePhantom(s,ctx.controllerId)?.location===ctx.aliceLocationId ? 'phantom' as const : 'body' as const
+    : undefined;
   r.ongoingEffects.push({ id: key, sourceCardId: ctx.sourceCardId, abilityId: a.id, controllerId: ctx.controllerId,
+    ...(alicePawn ? {alicePawn}:{}),
     ...(s.round.activePhase==='battle' && ruleModifiers.some(m=>['attack.currentPower','card.currentPower'].includes(str(m.definition.rule)))
       ? {installedPhase:'battle' as const}:{}),
     starts, duration, startRound: s.round.roundNumber, ...(expiresAtRound !== undefined ? { expiresAtRound } : {}),
@@ -14173,6 +14184,11 @@ function exactNumberMap(left: Record<string, number>, right: Record<string, numb
 
 /** Restore-time semantic/provenance gate for executable deferred AbilityRuntime state. */
 export function isDeferredAbilityRuntimeProvenanceValidForRestore(s: GameState): boolean {
+  if (runtime(s).ongoingEffects.some(effect => effect.alicePawn !== undefined &&
+      ((effect.alicePawn!=='body' && effect.alicePawn!=='phantom') ||
+       effect.abilityId!=='basic.luck.immune-to-defeat' ||
+       !s.players.some(p=>p.id===effect.controllerId&&p.masterCardId==='master.alice') ||
+       !effect.ruleModifiers.some(m=>m.definition.rule==='immune_to_defeat')))) return false;
   if (!validAliceOutcomeQueue(s) || !validAlicePhantomsForRestore(s) || !isPersistentLocationTerrainRuntimeProvenanceValidForRestore(s) || !isEffectiveLocationRestrictionRuntimeProvenanceValidForRestore(s)) return false;
   if(!definitionResourceBindingRuntimeValidForRestore(s)) return false;
   if (!validDanSupplyForRestore(s)) return false;

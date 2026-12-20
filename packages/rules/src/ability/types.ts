@@ -151,6 +151,8 @@ export interface ResponseWindow {
 }
 export interface RuleModifier { sourceCardId: string; controllerId: PlayerId; definition: RuleNode }
 export interface OngoingEffect {
+  /** Explicit Alice pawn selected for printed Luck. */
+  alicePawn?: 'body' | 'phantom';
   /** Set on live current-power installs; absent on old signed rooms. */
   installedPhase?: PhaseName;
   skillUseProtection?: SkillUseProtection;
