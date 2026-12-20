@@ -7,6 +7,7 @@ import {
 } from './rin-opening';
 import { PERMAFROST_EMPIRE, settlePermafrostEntryMana } from './event-permafrost-empire';
 import { recordCreationDestructionNobleUse } from './event-creation-destruction';
+import { revealProperHumanHistoryOrdinaryEvent } from './event-proper-human-history';
 import { refreshOliveSoulDrag } from './olga-olive-branch';
 import { pushDoNativeLog } from '../do-incremental-capture';
 import { appendProcessedKey, cloneDoExecutionState, doEventsOfType, doHasProcessedEvent, pruneProcessedRound, someProcessedKeyWithPrefix } from '../do-incremental-capture';
@@ -3876,9 +3877,13 @@ function eventChallengePayments(s: GameState,ctx: EffectContext):string[]{
    getEffectiveCardAttributes(s,c.instanceId).some(attr=>attrs.includes(attr))).map(c=>c.instanceId);
 }
 /** Public event card as actually placed (after any replacement), never a deck preview. */
-export function announceEventPlacementReveal(s:GameState,index:number):void {
+export function announceEventPlacementReveal(s:GameState,index:number,ordinaryPoolId?:string):void {
  const r=s.abilityRuntime, p=s.eventPlacements[index];
  if(!r||!p||p.visibility.scope!=='public')return;
+ if(ordinaryPoolId){
+   const placed=revealProperHumanHistoryOrdinaryEvent(s,p,ordinaryPoolId);
+   if(placed)announceEventPlacementReveal(s,s.eventPlacements.indexOf(placed));
+ }
  if(p.eventCardId===PERMAFROST_EMPIRE.id&&!isClosedBattlefield(s,moonEventEffectLocation(s,p.locationId))) settlePermafrostEntryMana(s,p);
  if(!p.publicRevealId && r.pack.eventCatalog?.[p.eventCardId]?.mentionedAttackAttributes?.length &&
     s.cards.some(c=>r.pack.cards[c.definitionId]?.abilities.some(a=>a.effects.some(e=>e.type===EVENT_CHALLENGE)))){

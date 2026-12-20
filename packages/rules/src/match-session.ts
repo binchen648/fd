@@ -4,6 +4,7 @@ import { FAIRY_ROUND_TABLE, fairyRoundTableBattleRecipients } from './ability/ev
 import { PERMAFROST_EMPIRE, permafrostTargets } from './ability/event-permafrost-empire';
 import { CREATION_DESTRUCTION, settleCreationDestructionActionEnd } from './ability/event-creation-destruction';
 import { ETERNAL_ICE_FLAME } from './ability/event-eternal-ice-flame';
+import { PROPER_HUMAN_HISTORY, removeProperHumanHistoryBorrowedEvents } from './ability/event-proper-human-history';
 import { createLostbeltEventPile, drawLostbeltEvent, isLostbeltEventId, lostbeltOpeningEventSlots, LOSTBELT_EVENT_IDS, validLostbeltEventPile } from './core/alien-lostbelt-event-pile';
 import { alienClimaxAtRound, settleOlgaRoundEightReplacement, settleOliveEliminationSubstitution } from './ability/olga-olive-branch';
 import { projectPublicBattleSubtotals } from './projection/battle-power-subtotals';
@@ -6302,7 +6303,8 @@ export class MatchSession {
       locationId, count: 1, placement: recordedPlacement, historicalSameDefinitionHidden,
     }, targetState);
     if (visibility==='public') {
-      announceEventPlacementReveal(targetState, placementIndex ?? targetState.eventPlacements.length-1);
+      announceEventPlacementReveal(targetState, placementIndex ?? targetState.eventPlacements.length-1,
+        eventCardId === PROPER_HUMAN_HISTORY.id ? this.eventPoolId : undefined);
 
     }
   }
@@ -6422,6 +6424,7 @@ export class MatchSession {
   }
 
   private discardRoundSituationAndEvents(indiaRecon=false): void {
+    const borrowedRemoved=removeProperHumanHistoryBorrowedEvents(this.state);
     if (this.state.currentSituationCardId) {
       this.state.situationDiscardPile = [...(this.state.situationDiscardPile ?? []), this.state.currentSituationCardId];
     }
@@ -6437,8 +6440,8 @@ export class MatchSession {
     if(india && indiaCleanup)commitIndiaRoundCleanup(india,this.state.round.roundNumber,indiaCleanup.removed,indiaCleanup.actualDiscard);
     this.state.eventDeck = [...(this.state.eventDeck ?? []), ...returning];
     const cleanedEvents=this.state.eventPlacements.filter(p=>!civilizationRuin(p.eventCardId));
-    const cleanup:AutomaticReceipt[]=cleanedEvents.length ? [automaticReceipt('cleanup',{kind:'rule',id:'round_end.event_cleanup'},'board',
-      {kind:'cleanup',count:cleanedEvents.length})] : [];
+    const cleanup:AutomaticReceipt[]=cleanedEvents.length+borrowedRemoved ? [automaticReceipt('cleanup',{kind:'rule',id:'round_end.event_cleanup'},'board',
+      {kind:'cleanup',count:cleanedEvents.length+borrowedRemoved})] : [];
     if (this.state.currentSituationCardId) cleanup.push(automaticReceipt('cleanup',
       {kind:'situation',id:this.state.currentSituationCardId},'board',{kind:'cleanup',count:1}));
     this.record('round_cards_discarded', 'situation and event cards cleaned up', {
