@@ -12,6 +12,11 @@ export default defineConfig({
       generateBundle(_, bundle) {
         for (const output of Object.values(bundle)) {
           if (output.type !== 'chunk') continue
+          // A valid release is V3-only, including lazy chunks. Do not silently
+          // ship the legacy table or fixture entry points behind a query flag.
+          const retired = Object.keys(output.modules).find(id =>
+            /\/src\/(?:DeveloperApp|pages\/MatchTable|prototype\/(?:BattlefieldPrototypeStudio|fx\/FxPlayground|v3\/(?:V3ArcaneTablePrototype|sandbox\/V3RosterSandbox|f05b\/F05BFixtureShowcase|f05d\/F05DFixtureShowcase|f06a\/F06AFixtureShowcase)))\.tsx$/.test(id.replaceAll('\\', '/')))
+          if (retired) this.error(`Developer-only page in production bundle: ${retired}`)
           const builtin = [...output.imports, ...output.dynamicImports].find(isBuiltin)
           if (builtin) this.error(`${output.fileName} imports Node builtin ${builtin}, which cannot run in a browser`)
         }

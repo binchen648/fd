@@ -20,12 +20,12 @@ if (!(Test-Path .dev.vars)) {
 ```powershell
 npm run typecheck
 node node_modules/typescript/bin/tsc -p tsconfig.worker.json --noEmit
-$env:VITE_DEFAULT_MODE = 'peripheral-ui'
 npm run build --workspace @fd/client
 npx wrangler@4.175.0 dev --local --config wrangler.toml --ip 127.0.0.1 --port 18992 --inspector-port 18993 --persist-to .wrangler/local-mvp
 ```
 
-打开 <http://127.0.0.1:18992/>；也可在另一个 PowerShell 检查
+直接打开 <http://127.0.0.1:18992/> 即为正式 V3 主菜单，无需附加参数或设置默认模式。选择「开始游戏」进入联机大厅，以房间号邀请其他玩家。旧版原型只供开发验收，不会打入发布包。
+也可在另一个 PowerShell 检查
 `Invoke-RestMethod http://127.0.0.1:18992/api/health`，应返回 `ok: true`。
 独立浏览器会话可用无痕窗口加入或观战。目录仅显示可公开的房名、房主显示名、阶段和席位计数。
 分支只做本地集成，不需要登录 Cloudflare 或部署。若端口被占用，改用空闲端口。
