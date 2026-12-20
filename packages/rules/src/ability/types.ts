@@ -818,6 +818,8 @@ export type TokenIconKey =
   | 'default';
 export type PendingDecisionTargetPurpose = 'card_token_attachment' | 'general_target';
 export interface ProjectedToken {
+  /** Public numbers on Peperoncino's India token, with no deck or reserve data. */
+  indiaEra?: { age: number; size: number; currentX: number };
   id: string;
   labelZh: string;
   stacks: number;

@@ -22978,8 +22978,10 @@ function projectPlayerTokens(s: GameState, playerId: PlayerId, viewerId?: Player
   const india = currentIndiaCycle(s);
   if (india?.controllerId === playerId && india.age >= 1 && s.players.some(p => p.id === playerId && p.status === 'active') &&
       !tokens.some(t => t.id === 'peperoncino.india.size')) {
+    const currentX=currentEraValue(india);
     tokens.push({id:'peperoncino.india.size',labelZh:'\u5f02\u95fb\u5e26\u89c4\u6a21',stacks:india.size,
       tone:'neutral',visibility:'public',cleanup:'manual',
+      ...(currentX!==undefined ? {indiaEra:{age:india.age,size:india.size,currentX}} : {}),
       summaryZh:'\u65f6\u4ee3 '+india.age+' | \u89c4\u6a21 '+india.size});
   }
   if (viewerId === playerId) {
