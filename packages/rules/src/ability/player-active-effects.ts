@@ -345,6 +345,10 @@ export function projectPlayerActiveEffects(
       if (banquet ? controllerId === playerId || !sourceLoc || !presentInExactField(s,playerId,targetLoc,sourceLoc as LocationId)
         : !matchesScopeSubject(s, subject, controllerId, sourceLoc, playerId, targetLoc)) return;
       if (controllerId !== playerId && hooks.isProtectedFromOpponentEffects(s, playerId, controllerId)) return;
+      // Siren's "all players" means all players at the source card's exact field.
+      if (sourceDefId === 'servant.euryale.skill.sc-euryale-2' && subject === 'all_players' &&
+          scope.location === 'source_location' &&
+          (!sourceLoc || !presentInExactField(s, playerId, targetLoc, sourceLoc as LocationId))) return;
       const desc = describeManaCostAura(sourceDefId, delta, scope);
       push({
         id: desc.id,

@@ -5,6 +5,7 @@ import { deriveBattleParticipantsFromState } from '../../src/core/combat-resolve
 import { immuneToEffectDefeat } from '../../src/ability/effect-defeat';
 import { getEffectiveCardAttributes } from '../../src/ability/card-instance-state';
 import { stageBattleTerminalEvent, flushBattleTerminalEvent } from '../../src/ability/battle-terminal';
+import { groupLocation, type MoonMerge } from '../../src/ability/moon-merge';
 import type { LocationId } from '../../src/schema/location';
 
 const shuten='servant.shuten', euryale='servant.euryale', anastasia='servant.anastasia';
@@ -136,4 +137,25 @@ it('P01-06 combat attribute suppression applies to the shared attack in the join
     ?.attackCards?.find(a=>a.instanceId===shared.instanceId)?.tags;
   expect(tagsIn(shinto)).toEqual([]);
   expect(tagsIn(miyama)).toEqual(['\u529b\u91cf']);
+});
+it('projects Siren attack discount only at the source card location, matching hand quotes',()=>{
+  const {m,s,source,piece,live}=setup(euryale);
+  const aura=live(source.id,'servant.euryale.skill.sc-euryale-2',shinto);
+  // A detached source discounts its physical card field, not its controller's location.
+  source.locationId=miyama;
+  const target=s.players[2]!;
+  const attack=piece(target.id,'card.cardb4','hand');
+  const projected=()=>m.getClientProjection(target.id).view.players
+    .find(p=>p.id===target.id)?.tokens?.some(t=>t.id==='aura.euryale.siren_cost') ?? false;
+  (s as typeof s & { modeState?: { moonMerge?: MoonMerge } }).modeState = { moonMerge: { round: 2, other: shinto, source: aura.instanceId } };
+  expect(groupLocation(s,'moon_holy_grail')).toBe(groupLocation(s,shinto));
+  for(const [place,cost,buff] of [[shinto,0,true],['magic_workshop',1,false],[miyama,1,false],['moon_holy_grail',1,false]] as const){
+    target.locationId=place;
+    expect(cardManaCost(s,attack.instanceId)).toBe(cost);
+    expect.soft(projected(),place).toBe(buff);
+  }
+  target.locationId=shinto;
+  s.abilityRuntime!.cardState[aura.instanceId]!.active=false;
+  expect(cardManaCost(s,attack.instanceId)).toBe(1);
+  expect(projected()).toBe(false);
 });
