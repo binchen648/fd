@@ -139,8 +139,9 @@ function playableArchivePaths(kind?: 'master' | 'servant'): string[] {
 
 describe('FD asset registry', () => {
   it('covers the approved authoring master and servant rosters', () => {
-    expect(approvedAuthoringMasterIds).toHaveLength(31);
+    expect(approvedAuthoringMasterIds).toHaveLength(32);
     expect(approvedAuthoringMasterIds).toContain('master.shirou-emiya');
+    expect(approvedAuthoringMasterIds).toContain('master.rin');
     expect(approvedAuthoringMasterIds).toContain('master.chaos');
     for (const [key,index] of [['skill.s1','00'],['skill.s11','10'],['skill.s12','11'],['skill.s13','12'],['skill.ascension','17'],['command-spell','18']]) {
       const actual=resolveCardImageUrl({definitionId:'master.chaos.'+key,cardType:key==='command-spell'?'command_spell':'master_skill'});

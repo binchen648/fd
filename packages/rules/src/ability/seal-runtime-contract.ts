@@ -5,6 +5,7 @@ import type {ExecutableCardPack} from './executable-card-pack';
 
 const perVerifiedWinSealDefinitions = new Map([
   ['master.shirou-emiya.command-spell',"行动阶段：总威力+2。如果你本回合每赢得一场战斗，获得2战果。"],
+  ['master.rin.command-spell',"行动阶段：总威力+2。如果你本回合每赢得一场战斗，获得2战果。"],
 ]);
 export const EACH_VERIFIED_WIN_SEAL = 'normalized_command_spell_each_victory';
 export const isPerVerifiedWinSealDefinition = (id: string): boolean => perVerifiedWinSealDefinitions.has(id);

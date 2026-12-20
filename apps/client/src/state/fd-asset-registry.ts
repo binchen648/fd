@@ -41,6 +41,7 @@ export const approvedAuthoringMasterIds = [
   'master.shinji',
   'master.zouken',
   'master.shirou-emiya',
+  'master.rin',
 ] as const;
 
 export const approvedAuthoringServantIds = [

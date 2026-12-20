@@ -1,3 +1,5 @@
+import { isRinGemAbility, rinGemDirective } from './rin-gem';
+import { isRinOpeningAbility, rinOpeningDirective } from './rin-opening';
 import { acceptsTimedRetentionAbility, mentionsTimedRetention, TIMED_RETENTION_EFFECT, IRISVIEL_MAGIC_ATTACK_EFFECT } from './timed-attack-retention';
 import { fixedResourceCostTypes } from './fixed-resource-costs';
 import { containsTerrainCapability, isTerrainCapability, UNCLAIMED_TERRAIN, TERRAIN_UPKEEP } from './unclaimed-terrain-upkeep-capability';
@@ -32,6 +34,10 @@ import { isAcceptedPermanentReturnedSkillTuningAbility } from './permanent-skill
 import { FOU_RESCUE_CARD, FOU_RESCUE_EFFECT, isExactFouRescueAbility } from './fou-elimination-rescue';
 import { SHIROU_SWORD, SHIROU_SWORD_AURA_EFFECT, isShirouSwordAura } from './shirou-golden-sword';
 import { SHIROU_MASTER, SHIROU_AVALON_CARD, SHIROU_AVALON_EFFECT, isExactShirouAvalonAbility } from './shirou-elimination-rescue';
+import {
+  RIN, RIN_ASCENSION, RIN_ASCENSION_AURA_EFFECT, RIN_ASCENSION_GAIN_SPENT_EFFECT, RIN_ASCENSION_REMOVE_EFFECT,
+  isRinAscensionAura, isRinAscensionGainSpent, isRinAscensionRemove,
+} from './rin-opening';
 import { ARM_BATTLE_CO_VICTORY, isPaidBattleCoVictory } from './battle-co-victory';
 import { OPPONENT_CARD_ZONE_PROTECTION, isOpponentCardZoneProtectionScope } from './opponent-card-zone-protection';
 import { DECLARE_ECHO_COLLECTION, DECLARE_ECHO_HUNT, isPowerEchoAbility } from './power-echoes';
@@ -1140,6 +1146,9 @@ for (const type of ['permanent_returned_skill_tuning','controller_spent_command_
 supportedTypes.add(FOU_RESCUE_EFFECT);
 supportedTypes.add(SHIROU_AVALON_EFFECT);
 supportedTypes.add(SHIROU_SWORD_AURA_EFFECT);
+supportedTypes.add(RIN_ASCENSION_AURA_EFFECT);
+supportedTypes.add(RIN_ASCENSION_GAIN_SPENT_EFFECT);
+supportedTypes.add(RIN_ASCENSION_REMOVE_EFFECT);
 const formulaOps = new Set(['const', 'var', 'add', 'multiply', 'min', 'ceil', 'floor', 'divide', 'count_cards', 'gt', 'lte']);
 /** FD-CANONICAL-EFFECT-IR: every rule modifier must name a rule that has a real reader. */
 function validAttackPowerWardConstraint(value: unknown, depth = 0): boolean {
@@ -3799,6 +3808,30 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
       if (candidateAbility.effects.some(e => e.type === SHIROU_AVALON_EFFECT) &&
           (cardId !== SHIROU_AVALON_CARD || !isExactShirouAvalonAbility(candidateAbility))) {
         issue('shirouAvalon.gateway', 'Shirou rescue requires its exact printed source contract', id);
+      }
+
+      if (candidateAbility.effects.some(effect=>effect.type==='record_master_directive' && rinOpeningDirective(effect.directive)) &&
+          !isRinOpeningAbility(str(root.id),cardId,candidateAbility)) {
+        issue('effects','Rin opening directive requires its exact printed trigger and source',id);
+      }
+      if (candidateAbility.effects.some(effect=>effect.type==='record_master_directive' && rinGemDirective(effect.directive)) &&
+          !isRinGemAbility(str(root.id),cardId,candidateAbility)) {
+        issue('effects','Rin gem requires its exact option shape',id);
+      }
+      if (candidateAbility.effects.some(e => e.type === RIN_ASCENSION_AURA_EFFECT) &&
+          (str(root.id) !== RIN || cardId !== RIN_ASCENSION || raw.initialPlacement !== 'outside_game' ||
+            str(raw.cardType) !== 'master_skill' || !isRinAscensionAura(candidateAbility))) {
+        issue('rinAscension.gateway', 'Jeweled Sword aura requires the exact ascension source', id);
+      }
+      if (candidateAbility.effects.some(e => e.type === RIN_ASCENSION_GAIN_SPENT_EFFECT) &&
+          (str(root.id) !== RIN || cardId !== RIN_ASCENSION || raw.initialPlacement !== 'outside_game' ||
+            str(raw.cardType) !== 'master_skill' || !isRinAscensionGainSpent(candidateAbility))) {
+        issue('rinAscension.gateway', 'Jeweled Sword mana gain requires the exact ascension source', id);
+      }
+      if (candidateAbility.effects.some(e => e.type === RIN_ASCENSION_REMOVE_EFFECT) &&
+          (str(root.id) !== RIN || cardId !== RIN_ASCENSION || raw.initialPlacement !== 'outside_game' ||
+            str(raw.cardType) !== 'master_skill' || !isRinAscensionRemove(candidateAbility))) {
+        issue('rinAscension.gateway', 'Jeweled Sword removal requires the exact ascension source', id);
       }
       const failure = report.find(r => r.abilityId === id && r.status === 'unsupported');
       const visibility = candidateAbility.visibility;

@@ -36,6 +36,7 @@ describe('fd-playtest-v1 master content', () => {
       'master.maiya',
       'master.olga-marie',
       'master.peperoncino',
+      'master.rin',
       'master.shinji',
       'master.shirou-emiya',
       'master.sieg',
