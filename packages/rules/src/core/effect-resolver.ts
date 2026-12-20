@@ -70,6 +70,7 @@ function applyGainManaEffect(state: GameState, item: EffectStackItem): GameState
         notifyManaAdjusted(nextState, item.controllerPlayerId, before, after, { requestedDelta: amount });
         return { actualAmount: -actualAmount };
       })();
+  if (amount > 0 && result.actualAmount === 0 && hasSakuraCorruptedChalice(state,item.controllerPlayerId)) return state;
 
   return {
     ...nextState,

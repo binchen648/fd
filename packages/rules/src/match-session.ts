@@ -169,7 +169,7 @@ import { commitVictoryPoints } from './core/victory-point-transaction';
 import { bindAkihaBattleVpRemainder } from './ability/akiha-red-vermilion';
 import { neutralIntimidationEntryFee } from './ability/event-movement-effects';
 import { canOccupyLocation, getEnabledLocations } from './core/map-engine';
-import { timedResourceSuppressed, canViewFaceDownEvents, canViewOpponentDiscard, grantMana, notifyManaSpent, rulerSealMovementLocked, spendMana } from './core/rule-overrides';
+import { timedResourceSuppressed, canViewFaceDownEvents, canViewOpponentDiscard, debitManaPayment, grantMana, notifyManaSpent, quoteOwnManaPayment, rulerSealMovementLocked, spendMana } from './core/rule-overrides';
 import { createSeededGameState } from './tools/seeded-state';
 import { projectBoardLocations } from './projection/board-locations';
 
@@ -3996,7 +3996,9 @@ export class MatchSession {
     const r=this.state.abilityRuntime;
     const issuerId=this.state.servantOwnership?.['servant.carmilla'];
     const issuer=this.state.players.find(p=>p.id===issuerId&&p.status==='active'&&p.servantCardId==='servant.carmilla');
-    if(!r || r.preventEffects || !issuer || issuer.id===victimId || issuer.mana+(quoteAmakusaMana(this.state,issuer.id)?1:0)<2 ||
+    if(!r || r.preventEffects || !issuer || issuer.id===victimId ||
+        (quoteOwnManaPayment(this.state,issuer.id,2)===undefined &&
+          (quoteOwnManaPayment(this.state,issuer.id,1)===undefined || !quoteAmakusaMana(this.state,issuer.id))) ||
         !isCarmillaDeploymentSource(r.pack.cards[CARMILLA_DEPLOYMENT_SOURCE]) ||
         !hasCarmillaVampirismReceipt(this.state,issuer.id,victimId)) return;
     const sources=this.state.cards.filter(c=>{
@@ -4053,7 +4055,8 @@ export class MatchSession {
     if(choice&&(!location || !issuer || issuer.source.instanceId!==pending.sourceInstanceId))
       return this.rejectCarmillaDeployment(playerId,'illegal_deployment');
     if(issuer&&location) {
-      const live=quoteAmakusaMana(this.state,playerId);
+      const ownQuote=quoteOwnManaPayment(this.state,playerId,2);
+      const live=ownQuote===0 ? undefined : quoteAmakusaMana(this.state,playerId);
       if(!loanChoice&&live){
         pending.manaPayment={locationId:location,lenderId:live.leaderId,fundingSourceId:live.sourceId};
         pending.id='carmilla-payment:'+this.state.round.roundNumber+':'+(++this.state.abilityRuntime!.revision);
@@ -4062,12 +4065,12 @@ export class MatchSession {
       if(loanChoice&&selection===loanChoice.lenderId){
         if(!live||live.leaderId!==loanChoice.lenderId||live.sourceId!==loanChoice.fundingSourceId||issuer.issuer.mana<1)
           return this.rejectCarmillaDeployment(playerId,'insufficient_mana');
-        issuer.issuer.mana--;
+        const paid=debitManaPayment(this.state,playerId,1);
         commitAmakusaMana(this.state,live);
-        notifyManaSpent(this.state,playerId,1);
+        notifyManaSpent(this.state,playerId,paid);
         notifyManaSpent(this.state,live.leaderId,1);
       }else{
-        if(issuer.issuer.mana<2)return this.rejectCarmillaDeployment(playerId,'insufficient_mana');
+        if(ownQuote===undefined)return this.rejectCarmillaDeployment(playerId,'insufficient_mana');
         spendMana(this.state,playerId,2);
       }
       // §11.3: a hidden passive source is shown only when it actually affects the game.

@@ -464,14 +464,23 @@ export function loseMana(state: GameState, playerId: string, requestedAmount: nu
   return {before,after,actualAmount:before-after};
 }
 
+/** Affordability for a fixed own cost. Undefined is illegal; zero can be a successful quote. */
+export function quoteOwnManaPayment(state:GameState,playerId:string,amount:number):number|undefined {
+  const player=state.players.find(candidate=>candidate.id===playerId);
+  if(!player||!Number.isSafeInteger(amount)||amount<0)return undefined;
+  if(hasSakuraCorruptedChalice(state,playerId))return 0;
+  return player.mana>=amount ? amount : undefined;
+}
+
 /** Exact debit only. Split-payment callers validate all parties before this and notify after every debit. */
 export function debitManaPayment(state:GameState,playerId:string,amount:number):number {
-  const player = state.players.find(candidate => candidate.id === playerId);
-  if (!Number.isSafeInteger(amount) || amount < 0 || !player) throw new Error('Invalid mana payment.');
-  if(hasSakuraCorruptedChalice(state,playerId))return 0;
-  if(player.mana<amount)throw new Error('Invalid mana payment.');
-  player.mana -= amount;
-  return amount;
+  const actual=quoteOwnManaPayment(state,playerId,amount);
+  if(actual===undefined)throw new Error('Invalid mana payment.');
+  if(actual>0){
+    const player=state.players.find(candidate=>candidate.id===playerId)!;
+    player.mana -= actual;
+  }
+  return actual;
 }
 
 export function spendMana(state: GameState, playerId: string, amount: number): void {

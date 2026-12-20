@@ -36,7 +36,7 @@ function sourceFiles(directory: string): string[] {
 
 // The central settlement authority is the only place new in-game debits/credits belong.
 const authority = {
-  'core/rule-overrides.ts': ['player.mana = after', 'player.mana=after', 'player.mana=after', 'player.mana -= amount'],
+  'core/rule-overrides.ts': ['player.mana = after', 'player.mana=after', 'player.mana=after', 'player.mana -= actual'],
 };
 // These are legacy seat creation/replacement and one detached cost-preview clone;
 // they do not report that a player paid or gained mana in a continuing match.
@@ -58,11 +58,9 @@ const migrationDebt = {
   'ability/extended-effects.ts': ['p.mana=Number(effect.amount)'],
   'ability/interpreter.ts': [
     'owner.mana -= cost.amount',
-    'p.mana = 0',
     'actor.mana=Math.max(0,before-requested)',
   ],
   'ability/round-skill-profile-capability.ts': ['controller.mana = Math.max(0, controller.mana - 4)'],
-  'match-session.ts': ['issuer.issuer.mana--'],
 };
 
 it('detects mana mutations without treating comparisons or unrelated properties as writers', () => {

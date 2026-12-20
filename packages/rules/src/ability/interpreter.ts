@@ -188,7 +188,7 @@ import { checkExtendedCondition, resolveExtendedEffect } from './extended-effect
 import { hasBattleLoserSkillSetAside, isBattleLoserSkillSetAside } from './loader';
 import { clearTransientCardTransformState, getEffectiveCardAttributes, isStoredCardValueId } from './card-instance-state';
 import { isStoredModeGate } from './stored-mode-gate';
-import { applyTimedGlobalResourceSuppression, expireTimedGlobalResourceSuppression, isAcceptedTimedGlobalResourceSuppression, isTimedGlobalResourceSuppressionValidForRestore, timedResourceSuppressed, TIMED_GLOBAL_RESOURCE_SUPPRESSION, canViewOpponentDiscard, commandSpellPhaseOverride, grantMana, grantMordredBurstLossRefund, isLocationResourceGainForbidden, isClimaxRound, manaGrantHasEffect, notifyManaAdjusted, notifyManaSpent, canTransferManaUnderBalancePolicy, debitManaPayment, loseMana, spendMana, ignoresSituationPlayForbid, installGameStartRuleOverride, installRulerSealMovementLock, isExactGameStartRuleOverrideEffect, movementLockedByPersistentRule, persistentExtraAttackAllowance, rulerSealMovementLocked, situationForbidsAttribute } from '../core/rule-overrides';
+import { applyTimedGlobalResourceSuppression, expireTimedGlobalResourceSuppression, isAcceptedTimedGlobalResourceSuppression, isTimedGlobalResourceSuppressionValidForRestore, timedResourceSuppressed, TIMED_GLOBAL_RESOURCE_SUPPRESSION, canViewOpponentDiscard, commandSpellPhaseOverride, grantMana, grantMordredBurstLossRefund, isLocationResourceGainForbidden, isClimaxRound, manaGrantHasEffect, notifyManaAdjusted, notifyManaSpent, canTransferManaUnderBalancePolicy, debitManaPayment, loseMana, quoteOwnManaPayment, spendMana, ignoresSituationPlayForbid, installGameStartRuleOverride, installRulerSealMovementLock, isExactGameStartRuleOverrideEffect, movementLockedByPersistentRule, persistentExtraAttackAllowance, rulerSealMovementLocked, situationForbidsAttribute } from '../core/rule-overrides';
 import { boundCardInfo } from './binding-cards';
 import { cleanupStatuses, hasPlayerStatus, installStatus } from './status';
 import { movementLockAt } from './movement-locks';
@@ -6446,7 +6446,7 @@ function canActivateWithAvailableValues(s: GameState, sourceId: string, a: Autho
   if (a.id==='sc-shuten-1.place-banquet') {
     const c=card(s,sourceId), p=player(s,c.controllerPlayerId);
     if (!isShutenBanquetAbility(a,c.definitionId) || c.ownerPlayerId!==p.id || c.zone!=='skill' ||
-        p.servantCardId!=='servant.shuten' || p.mana<2) return false;
+        p.servantCardId!=='servant.shuten' || quoteOwnManaPayment(s,p.id,2)===undefined) return false;
   }
   if (a.id==='sc-nero-3.emperor-privilege' && (!isNeroPreparationOrder(a,card(s,sourceId).definitionId) ||
       card(s,sourceId).ownerPlayerId!==card(s,sourceId).controllerPlayerId ||
@@ -11824,12 +11824,13 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
     case LOSE_ALL_MANA_ROUND_POWER_EFFECT: {
       if (!isAcceptedLoseAllManaRoundPowerAbility(a) || ctx.event?.sourceCardId !== ctx.sourceCardId ||
           ctx.event.type !== 'on_card_played' || ctx.event.playerId !== p.id) reject('invalid_event', 'Expected own play event');
-      const lost = p.mana;
-      if (!Number.isSafeInteger(lost) || lost < 0) reject('invalid_state','Invalid mana loss');
-      p.mana = 0;
+      const requested=p.mana;
+      if (!Number.isSafeInteger(requested) || requested < 0) reject('invalid_state','Invalid mana loss');
+      const {before,after,actualAmount:lost}=loseMana(s,p.id,requested);
+      if(!lost && hasSakuraCorruptedChalice(s,p.id))break;
       const roundPower=lost>0 ? addManaTransactionRoundPower(s,p.id,lost) : undefined;
       r.events.push({type:'controller_mana_lost_for_round_power', playerId:p.id, sourceCardId:ctx.sourceCardId, abilityId:a.id,
-        resource:'mana', requestedDelta:-lost, delta:-lost, before:lost, after:0, ...(roundPower?{roundPower}:{})});
+        resource:'mana', requestedDelta:-requested, delta:-lost, before, after, ...(roundPower?{roundPower}:{})});
       break;
     }
     case GRANT_SAME_LOCATION_OPPONENTS_MANA_EFFECT: {
