@@ -1,5 +1,7 @@
 export const fdRealAssetManifest = {
   "entities": {
+    "master.shirou-emiya": "/assets/fd/real/chm-used/masters/master-shirou-emiya/00.png",
+    "master.rin": "/assets/fd/real/chm-used/masters/master-rin/00.png",
     "master.sion": "/assets/fd/real/chm-used/masters/master-sion/00.png",
     "master.peperoncino": "/assets/fd/real/chm-used/masters/master-peperoncino/00.png",
     "master.alice": "/assets/fd/real/chm-used/masters/master-alice/00.png",
@@ -39,6 +41,20 @@ export const fdRealAssetManifest = {
     "servant.kintoki": "/assets/fd/real/chm-used/servants/servant-kintoki/00.png"
   },
   "cards": {
+    "master.shirou-emiya.overview": "/assets/fd/real/chm-used/masters/master-shirou-emiya/00.png",
+    "master.shirou-emiya.skill.s1": "/assets/fd/real/chm-used/masters/master-shirou-emiya/00.png",
+    "master.shirou-emiya.skill.s2": "/assets/fd/real/chm-used/masters/master-shirou-emiya/00.png",
+    "master.shirou-emiya.skill.s3": "/assets/fd/real/chm-used/masters/master-shirou-emiya/00.png",
+    "master.shirou-emiya.command-spell": "/assets/fd/real/chm-used/masters/master-shirou-emiya/02.png",
+    "master.shirou-emiya.skill.ascension": "/assets/fd/real/chm-used/masters/master-shirou-emiya/03.png",
+    "card.derived.master.shirou-emiya.ganjiang-moye": "/assets/fd/real/chm-used/masters/master-shirou-emiya/01.png",
+    "master.rin.overview": "/assets/fd/real/chm-used/masters/master-rin/00.png",
+    "master.rin.skill.s1": "/assets/fd/real/chm-used/masters/master-rin/00.png",
+    "master.rin.skill.s1a": "/assets/fd/real/chm-used/masters/master-rin/00.png",
+    "master.rin.skill.gem": "/assets/fd/real/chm-used/masters/master-rin/01.png",
+    "master.rin.skill.gandr": "/assets/fd/real/chm-used/masters/master-rin/02.png",
+    "master.rin.command-spell": "/assets/fd/real/chm-used/masters/master-rin/03.png",
+    "master.rin.skill.ascension": "/assets/fd/real/chm-used/masters/master-rin/04.png",
     // Sion CHM page originals, then separately verified EX / Black Barrel prints.
     "master.sion.overview": "/assets/fd/real/chm-used/masters/master-sion/00.png",
     "master.sion.skill.s1": "/assets/fd/real/chm-used/masters/master-sion/00.png",

@@ -177,6 +177,8 @@ export interface PlaytestClientFixture {
     name: string;
     masterName: string;
     servantName: string;
+    servantClass?: string;
+    servantGender?: string;
     location: string;
     vp: number;
     mana: number;
@@ -187,6 +189,7 @@ export interface PlaytestClientFixture {
     masterImageUrl?: string;
     servantImageUrl?: string;
     servantRevealed?: boolean;
+    servantStartingDeck?: Array<{ definitionId: string; labelZh: string; count: number }>;
     publicMasterCardId?: string;
     publicMasterSkillIds?: string[];
     publicAscensionSkillIds?: string[];

@@ -1,3 +1,10 @@
+import { availableRinGem, rinGemDirective, rinGemRoundUse, rinGemUsed, RIN_GEM_EXCHANGE, RIN_GEM_GANDR, RIN_GEM_HAND } from './rin-gem';
+import {
+  isRinAscensionAura, isRinAscensionGainSpent, isRinAscensionRemove,
+  rinOpeningDirective, rinOpeningSource, rinSealPenaltyDue,
+  RIN_ASCENSION, RIN_ASCENSION_AURA, RIN_ASCENSION_GAIN_SPENT, RIN_ASCENSION_REMOVE,
+  RIN_GANDR, RIN_GEM, RIN_MANA_PENALTY, RIN, RIN_SETUP,
+} from './rin-opening';
 import { pushDoNativeLog } from '../do-incremental-capture';
 import { appendProcessedKey, cloneDoExecutionState, doEventsOfType, doHasProcessedEvent, pruneProcessedRound, someProcessedKeyWithPrefix } from '../do-incremental-capture';
 import { commitObservedAbilityVictoryPoints } from './definition-resource-binding-capability';
@@ -171,7 +178,7 @@ import {releaseTerrain,occupiedTerrainSlots,terrainSlotsWithPhantoms,normalizeTe
 import { deploymentSlots } from './deployment-hooks';
 import {MEDUSA_BELLEROPHON_CARD,MEDUSA_BELLEROPHON_ABILITY,MEDUSA_BELLEROPHON_TARGET,MEDUSA_BELLEROPHON_EFFECT,isMedusaBellerophon} from './loader';
 import { normalizeSquareAccelPlan } from './square-accel-contract';
-import { normalizeSealPlan } from './seal-runtime-contract';
+import { EACH_VERIFIED_WIN_SEAL, normalizeSealPlan } from './seal-runtime-contract';
 import type { GameState, PhaseName } from '../schema/game';
 import { isFaceDownRemovedCard, type CardInstance } from '../schema/card';
 import type { LocationId } from '../schema/location';
@@ -186,6 +193,8 @@ import { checkExtendedCondition, resolveExtendedEffect } from './extended-effect
 import { hasBattleLoserSkillSetAside, isBattleLoserSkillSetAside } from './loader';
 import { clearTransientCardTransformState, getEffectiveCardAttributes, isStoredCardValueId } from './card-instance-state';
 import { isStoredModeGate } from './stored-mode-gate';
+import { SHIROU_SWORD, SHIROU_SWORD_CLIMAX, SHIROU_SWORD_AURA, isShirouSwordAura } from './shirou-golden-sword';
+import { SHIROU_MASTER } from './shirou-elimination-rescue';
 import { applyTimedGlobalResourceSuppression, expireTimedGlobalResourceSuppression, isAcceptedTimedGlobalResourceSuppression, isTimedGlobalResourceSuppressionValidForRestore, timedResourceSuppressed, TIMED_GLOBAL_RESOURCE_SUPPRESSION, canViewOpponentDiscard, commandSpellPhaseOverride, grantMana, grantMordredBurstLossRefund, isLocationResourceGainForbidden, isClimaxRound, manaGrantHasEffect, notifyManaAdjusted, notifyManaSpent, spendMana, ignoresSituationPlayForbid, installGameStartRuleOverride, installRulerSealMovementLock, isExactGameStartRuleOverrideEffect, movementLockedByPersistentRule, persistentExtraAttackAllowance, rulerSealMovementLocked, situationForbidsAttribute } from '../core/rule-overrides';
 import { boundCardInfo } from './binding-cards';
 import { cleanupStatuses, hasPlayerStatus, installStatus } from './status';
@@ -429,6 +438,17 @@ function pushModeDirective(s: GameState, entry: Record<string, unknown>): void {
   store.masterDirectives ??= [];
   store.masterDirectives.push({ round: s.round.roundNumber, ...entry });
 }
+function readMasterDirectives(s: GameState): Array<Record<string, unknown>> {
+  return (s as unknown as { modeState?: { masterDirectives?: Array<Record<string, unknown>> } }).modeState?.masterDirectives ?? [];
+}
+function recordNormalizedSealVictoryUse(s: GameState, ctx: EffectContext, _directive: string, spendIndex: number): void {
+  const data = { controllerId: ctx.controllerId, sourceCardId: ctx.sourceCardId, abilityId: ctx.abilityId };
+  if (!readMasterDirectives(s).slice(spendIndex).some(entry =>
+        entry.directive === 'spend_command_spell' && entry.amount === -1 && entry.consumed === true &&
+        entry.round === s.round.roundNumber && entry.controllerId === ctx.controllerId && entry.sourceCardId === ctx.sourceCardId))
+    reject('illegal_action', 'Every-win reinforcement requires one real command spell payment');
+  pushModeDirective(s, { ...data, directive: EACH_VERIFIED_WIN_SEAL, settledBattleIds: [] });
+}
 function player(s: GameState, id: string) {
   const p = s.players.find(p => p.id === id); if (!p) reject('invalid_player', 'Unknown player'); return p;
 }
@@ -582,6 +602,7 @@ function legacyCardPlayClassification(d: AuthoringCard | undefined): CardPlayCla
 export function classifyCardPlay(d: AuthoringCard | undefined): CardPlayClassification {
   if (d?.id==='master.sieg.skill.s2' && d.cardType==='master_skill' && d.playTiming.mode==='attack' &&
       d.cardFace.cost===4 && d.cardFace.basePower===8 && d.initialPlacement==='outside_game') return {playKind:'attack',destinationZone:'attack_area'};
+  if (d?.id===RIN_GANDR && d.cardType==='master_skill' && d.initialPlacement==='outside_game') return {playKind:'attack',destinationZone:'attack_area'};
   if(d?.id===ENKIDU_ARMAMENT_CARD && d.abilities.some(a=>isEnkiduArmamentStack(a,d.id))) return {playKind:'attack',destinationZone:'attack_area'};
   if (d?.playTiming.mode === 'ability_only') return { playKind: 'ability_only', destinationZone: 'field' };
   if (hasRequiredAdditionalPlayMarker(d)) return { playKind: 'attack', destinationZone: 'attack_area' };
@@ -3128,6 +3149,32 @@ function nextDurga(s:GameState,q:DurgaChoice):void{
   while(q.index<q.order.length){const d=durgaDecision(s,q,nextId(s,'durga-keep'));if(d){runtime(s).pendingDecision=d;return;}q.index++;}
   durgaReceipt(s,context(s,q.source,durgaRev),q.chosen,0);delete modeState(s).durgaChoice;
 }
+function liveShirouSword(s: GameState, playerId: string): CardInstance | undefined {
+  const r = runtime(s);
+  if (r.preventEffects || !s.players.some(p=>p.id===playerId && p.masterCardId===SHIROU_MASTER && p.status==='active')) return;
+  const swordId = 'master-ascension:' + playerId + ':' + SHIROU_SWORD;
+  const sword = s.cards.find(c=>c.instanceId===swordId && c.definitionId===SHIROU_SWORD &&
+    c.ownerPlayerId===playerId && c.controllerPlayerId===playerId &&
+    ['skill','attack_area'].includes(c.zone) && c.visibility.scope==='public');
+  if (!sword?.generatedBy || !isActiveAbilitySource(s,swordId) || cardTextSuppressionSource(s,swordId) ||
+      !exactMasterAscensionDefinition(s,sword)?.abilities.some(isShirouSwordAura)) return;
+  const provider=s.cards.find(c=>c.instanceId===sword.generatedBy && c.ownerPlayerId===playerId);
+  const grants = provider && r.pack.cards[provider.definitionId]?.abilities;
+  if (grants?.some(isAcceptedMasterAscensionUnlockAbility)) return sword;
+}
+function liveRinAscension(s: GameState, playerId: string): CardInstance | undefined {
+  const r = runtime(s);
+  if (r.preventEffects || !s.players.some(p => p.id === playerId && p.masterCardId === RIN && p.status === 'active')) return;
+  const swordId = 'master-ascension:' + playerId + ':' + RIN_ASCENSION;
+  const sword = s.cards.find(c => c.instanceId === swordId && c.definitionId === RIN_ASCENSION &&
+    c.ownerPlayerId === playerId && c.controllerPlayerId === playerId &&
+    ['skill', 'attack_area'].includes(c.zone));
+  if (!sword?.generatedBy || !isActiveAbilitySource(s, swordId) || cardTextSuppressionSource(s, swordId) ||
+      !exactMasterAscensionDefinition(s, sword)?.abilities.some(isRinAscensionAura)) return;
+  const provider = s.cards.find(c => c.instanceId === sword.generatedBy && c.ownerPlayerId === playerId);
+  const grants = provider && r.pack.cards[provider.definitionId]?.abilities;
+  if (grants?.some(isAcceptedMasterAscensionUnlockAbility)) return sword;
+}
 function orderedCardPowerModifiers(s: GameState, source: CardInstance, battleModifiers = new Set<OngoingEffect['ruleModifiers'][number]>()) {
   const starter = s.round.startingSeat ?? 1;
   const playerOrder = (controllerId: string): number => {
@@ -3145,6 +3192,14 @@ function orderedCardPowerModifiers(s: GameState, source: CardInstance, battleMod
     return o.ruleModifiers;
   });
   const r=runtime(s), owner=source.controllerPlayerId;
+  if (source.zone==='attack_area' && source.visibility.scope==='public' && definition(s,source.instanceId,source)?.cardType==='basic_attack' &&
+      r.cardState[source.instanceId]?.active && !r.cardState[source.instanceId]?.faceDown) {
+    const sword=liveShirouSword(s,owner);
+    if(sword && getEffectiveCardAttributes(s,source.instanceId).some(a=>a==='力量'||a==='迅捷'||a==='敏捷')) {
+      modifiers.push({sourceCardId:sword.instanceId,controllerId:owner,
+        definition:{id:SHIROU_SWORD_AURA,rule:'attack.currentPower',operation:'add',value:2,scope:{controller:'self'}}});
+    }
+  }
   if (source.definitionId===JAGUAR_FOREST && source.zone==='attack_area' &&
       active(s,source.instanceId) && !r.cardState[source.instanceId]?.faceDown &&
       ((r.movementDistanceThisRound[owner]??0)>0 || r.abilityUsage[`forest-redeployed:${owner}`]===s.round.roundNumber)) {
@@ -3163,6 +3218,19 @@ function orderedCardPowerModifiers(s: GameState, source: CardInstance, battleMod
         const modifier: OngoingEffect['ruleModifiers'][number] = {sourceCardId:src.instanceId,controllerId:src.controllerPlayerId,definition:{id:'unmatched-basic-'+attr,rule:'attack.currentPower',operation:'set',value:0,scope:{object:'attack_card',controller:'engaged_opponents_same_battlefield'}}};
         modifiers.push(modifier);
         battleModifiers.add(modifier);
+      }
+    }
+  }
+  if (source.zone === 'attack_area' && source.visibility.scope === 'public' && r.cardState[source.instanceId]?.active && !r.cardState[source.instanceId]?.faceDown) {
+    const def = definition(s, source.instanceId, source);
+    if ((def?.cardType === 'basic_attack' && getEffectiveCardAttributes(s, source.instanceId).includes('魔术')) || source.definitionId === RIN_GANDR) {
+      const rinSword = liveRinAscension(s, owner);
+      if (rinSword) {
+        modifiers.push({
+          sourceCardId: rinSword.instanceId,
+          controllerId: owner,
+          definition: { id: RIN_ASCENSION_AURA, rule: 'attack.currentPower', operation: 'add', value: 2, scope: { controller: 'self' } },
+        });
       }
     }
   }
@@ -4013,6 +4081,10 @@ function sionAbyssOptions(s: GameState, ctx: EffectContext): string[] {
 }
 
 function candidates(s: GameState, ctx: EffectContext, target: RuleNode): string[] {
+  if(target.id===RIN_GEM_HAND && ctx.abilityId===RIN_GEM_EXCHANGE) {
+    const a=abilityDefinition(s,ctx.sourceCardId,ctx.abilityId);
+    return availableRinGem(s,ctx.controllerId,ctx.sourceCardId,a)?.hand??[];
+  }
   if (target.id===TIMED_RETENTION_TARGET) return timedAttackRetentionCandidates(s,ctx.sourceCardId,ctx.controllerId,ctx.abilityId);
   if(target.id===zoukenSiphonTarget.id) {
     const mode=zoukenSiphonMode(s,ctx);
@@ -5551,6 +5623,26 @@ function activeListedCloseCards(s: GameState, controllerId: string, ids: readonl
 
 /** Shared denial contract; both action projection and dispatch use the latest state. */
 function activationContractFailure(s:GameState,sourceId:string,a:AuthoringAbility,event?:AbilityEvent):{code:string;message:string}|undefined {
+ if (a.id === SHIROU_SWORD_CLIMAX) {
+   const r = runtime(s);
+   const state = r.cardState[sourceId];
+   const controllerId = card(s, sourceId).controllerPlayerId;
+   const sword = liveShirouSword(s, controllerId);
+   const facts = r.attackPlayFacts ?? [];
+   // A later reveal never changes the face chosen for the latest real play.
+   let playedFaceUp = false;
+   for (let i = facts.length - 1; i >= 0; i--) {
+     const play = facts[i]!;
+     if (play.instanceId !== sourceId || play.round !== s.round.roundNumber) continue;
+     playedFaceUp = play.definitionId === SHIROU_SWORD && play.playerId === controllerId && play.faceDown === false;
+     break;
+   }
+   if (!playedFaceUp || sword?.instanceId !== sourceId || sword.zone !== 'attack_area' || !state?.active || state.faceDown !== false ||
+       state.playedRound !== s.round.roundNumber || !Number.isSafeInteger(state.playedAtSequence) ||
+       !Number.isSafeInteger(state.paidManaOnPlay)) {
+     return {code:'invalid_source', message:'Golden Sword requires a face-up play this round'};
+   }
+ }
  if (a.id === BILLY_CLOSE_FOR_AGILITY) {
    const close = a.effects[0];
    if (close?.type !== 'close_cards' || close.selection !== 'all' || !Array.isArray(close.cardIds) ||
@@ -6048,9 +6140,18 @@ function canChooseBattleLossWaiver(s: GameState, sourceId: string, a: AuthoringA
 }
 
 function canActivate(s: GameState, sourceId: string, a: AuthoringAbility, event?: AbilityEvent): boolean {
+  if (a.effects.some(e=>e.type==='record_master_directive' && rinGemDirective(e.directive))) {
+    const source=card(s,sourceId);
+    return !event && !cardTextSuppressionSource(s,sourceId) && !!availableRinGem(s,source.controllerPlayerId,sourceId,a);
+  }
   if(a.id.startsWith(MOONBACK_PAIR)) {
     const parts=moonbackPairParts(s,sourceId,a.id);
     return !event && parts.length===2 && parts.every(part=>canActivate(s,sourceId,part));
+  }
+  if (a.id === RIN_ASCENSION_GAIN_SPENT && isRinAscensionGainSpent(a)) {
+    const source = card(s, sourceId);
+    return !event && phase(s) === 'action' && liveRinAscension(s, source.controllerPlayerId)?.instanceId === sourceId &&
+      runtime(s).usedAbilities[phaseAbilityUseKey(s, sourceId, a.id)] !== s.round.roundNumber;
   }
   if (a.id === TEZCAT_S2_ABILITY_ID) {
     const c=card(s,sourceId), controller=player(s,c.controllerPlayerId), r=runtime(s);
@@ -6776,6 +6877,37 @@ const NURSERY_GRIEF_CARD = 'servant.nursery.skill.sc-nursery-3';
 const NURSERY_GRIEF_ABILITY = 'sc-nursery-3.same-basic-close';
 const NURSERY_GRIEF_SELECT_CARD = 'nursery_grief_basic_attack';
 const NURSERY_GRIEF_SELECT_PLAYER = 'nursery_grief_recipient';
+const NURSERY_GRIEF_PLAY_TEXT = '你需将一张你手中的基础攻击作为【殇】展示后洗入一名与你位于同一地点的对手的牌库中才可打出此牌。';
+
+function projectedCardPrintedText(def: { id?: string; abilities: readonly { printedClause?: string }[] }): string {
+  const joined = def.abilities.map((ability) => ability.printedClause).filter(Boolean).join('\n');
+  if (def.id === NURSERY_GRIEF_CARD && !joined.includes('作为【殇】')) {
+    return joined ? `${NURSERY_GRIEF_PLAY_TEXT}\n${joined}` : NURSERY_GRIEF_PLAY_TEXT;
+  }
+  return joined;
+}
+
+const BASIC_ATTACK_CANONICAL_ID: Readonly<Record<string, string>> = {
+  'card.cardb1': 'basic.strength.2', 'basic.strength.2': 'basic.strength.2',
+  'card.cardb2': 'basic.strength.3', 'basic.strength.3': 'basic.strength.3',
+  'card.cardb3': 'basic.strength.4', 'basic.strength.4': 'basic.strength.4',
+  'card.cardb4': 'basic.strength.5', 'basic.strength.5': 'basic.strength.5',
+  'card.cardq1': 'basic.agility.2', 'basic.agility.2': 'basic.agility.2',
+  'card.cardq2': 'basic.agility.3', 'basic.agility.3': 'basic.agility.3',
+  'card.cardq3': 'basic.agility.4', 'basic.agility.4': 'basic.agility.4',
+  'card.cardq4': 'basic.agility.5', 'basic.agility.5': 'basic.agility.5',
+  'card.carda1': 'basic.magecraft.2', 'basic.magecraft.2': 'basic.magecraft.2',
+  'card.carda2': 'basic.magecraft.3', 'basic.magecraft.3': 'basic.magecraft.3',
+  'card.carda3': 'basic.magecraft.4', 'basic.magecraft.4': 'basic.magecraft.4',
+  'card.carda4': 'basic.magecraft.5', 'basic.magecraft.5': 'basic.magecraft.5',
+  'card.luck': 'basic.luck', 'basic.luck': 'basic.luck', 'card.cardluck': 'basic.luck',
+  'card.cardsurveil': 'basic.surveil', 'basic.surveil': 'basic.surveil',
+  'card.cardpreparation': 'basic.preparation', 'basic.preparation': 'basic.preparation',
+};
+
+function canonicalBasicAttackId(definitionId: string): string {
+  return BASIC_ATTACK_CANONICAL_ID[definitionId] ?? definitionId;
+}
 
 function isNurseryGriefSource(s: GameState, id: string): boolean {
   return definition(s, id)?.id === NURSERY_GRIEF_CARD &&
@@ -6783,7 +6915,10 @@ function isNurseryGriefSource(s: GameState, id: string): boolean {
       a.conditions.some(c => c.type === 'nursery_grief_matches_engaged_basic')) === true;
 }
 function nurseryGriefMarker(s: GameState, sourceId: string, definitionId: string): string {
-  return JSON.stringify(['nursery-grief', sourceId, runtime(s).cardState[sourceId]?.playedAtSequence, definitionId]);
+  return JSON.stringify(['nursery-grief', sourceId, runtime(s).cardState[sourceId]?.playedAtSequence, canonicalBasicAttackId(definitionId)]);
+}
+function nurseryGriefRecipientMarker(s: GameState, sourceId: string, definitionId: string, recipientId: string): string {
+  return JSON.stringify(['nursery-grief-recipient', sourceId, runtime(s).cardState[sourceId]?.playedAtSequence, canonicalBasicAttackId(definitionId), recipientId]);
 }
 function nurseryGriefBasicOptions(s: GameState, playerId: string, choices: PlayCardAction[]): string[] {
   return s.cards.filter(c => c.zone === 'hand' && c.ownerPlayerId === playerId && c.controllerPlayerId === playerId &&
@@ -10338,6 +10473,44 @@ function commitEffectVictoryPoints(s:GameState,ctx:EffectContext,playerId:string
     sourceCardId:ctx.sourceCardId,abilityId:ctx.abilityId,...(ctx.event?.id?{triggerEventId:ctx.event.id}:{}),...extra});
 }
 function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode): void {
+  if(effect.type==='record_master_directive' && rinGemDirective(effect.directive)) {
+    const a=abilityDefinition(s,ctx.sourceCardId,ctx.abilityId);
+    const available=availableRinGem(s,ctx.controllerId,ctx.sourceCardId,a);
+    if(!available || ctx.event || cardTextSuppressionSource(s,ctx.sourceCardId) ||
+      !exactRestoreValue(effect,a.effects[0])) reject('illegal_action','This gem option is not available');
+    const ids=ctx.selections[RIN_GEM_HAND]??[];
+    if(a.id===RIN_GEM_EXCHANGE) {
+      if(!ids.length) return; // Empty selection cancels with no spent-gem or round receipt.
+      if(ids.length>3 || new Set(ids).size!==ids.length || ids.some(id=>!available.hand.includes(id)))
+        reject('illegal_target','Choose up to three cards you hold');
+      for(const id of ids) if(!moveCard(s,id,'discard',{sourceCardId:ctx.sourceCardId,abilityId:a.id}) || card(s,id).zone!=='discard')
+        reject('illegal_target','A selected card did not enter discard');
+    }
+    const rt=runtime(s), key=rinGemRoundUse(ctx.controllerId,a.id,s.round.roundNumber);
+    if(a.id===RIN_GEM_GANDR) {
+      const existing = s.cards.find(c => c.definitionId === RIN_GANDR && c.ownerPlayerId === ctx.controllerId && c.zone === 'removed_from_game');
+      const gandrId = existing?.instanceId ?? nextId(s, 'rin-gandr');
+      if (!existing) {
+        s.cards.push({
+          instanceId: gandrId, definitionId: RIN_GANDR,
+          ownerPlayerId: ctx.controllerId, controllerPlayerId: ctx.controllerId,
+          zone: 'skill', visibility: { scope: 'owner_only', ownerPlayerId: ctx.controllerId },
+          generatedBy: ctx.sourceCardId,
+        });
+        rt.cardState[gandrId] = { active: false, faceDown: false, playedRound: s.round.roundNumber };
+      }
+      playBatch(s, ctx.controllerId, [{ type: 'play_card', cardInstanceId: gandrId }], 'effect', false, false, ['skill', 'removed_from_game']);
+      rt.cardState[gandrId]!.removeAtRoundEnd = true;
+      rt.usedAbilities[rinGemUsed(ctx.sourceCardId)] = s.round.roundNumber;
+      rt.usedAbilities[key] = (rt.usedAbilities[key] ?? 0) + 1;
+      return;
+    }
+    rt.usedAbilities[rinGemUsed(ctx.sourceCardId)]=s.round.roundNumber;
+    rt.usedAbilities[key]=(rt.usedAbilities[key]??0)+1;
+    if(a.id===RIN_GEM_EXCHANGE) drawCardsWithAutomaticRecycle(s,ctx,ids.length,[]);
+    else resolveEffectMutable(s,ctx,{type:'adjust_mana',amount:1,player:'controller'});
+    return;
+  }
   if (effect.type === 'arm_movement_competition_suppression') {
     const source = card(s, ctx.sourceCardId);
     const event = ctx.event;
@@ -10782,6 +10955,10 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
         markSkillTurnedFaceUp(s,ascension,wasFaceUp);
       }
       const ascensionDef=definition(s,granted);
+      if (ascensionDef?.id===SHIROU_SWORD && p.masterCardId===SHIROU_MASTER && ascensionDef.abilities.some(isShirouSwordAura))
+        revealPositionCapabilitySource(s,context(s,granted,SHIROU_SWORD_AURA));
+      if (ascensionDef?.id===RIN_ASCENSION && p.masterCardId===RIN && ascensionDef.abilities.some(isRinAscensionAura))
+        revealPositionCapabilitySource(s,context(s,granted,RIN_ASCENSION_AURA));
       const positionPassive=ascensionDef?.abilities.find(a=>isAcceptedEffectiveLocationRestrictionAbility(a)||
         ascensionDef.id===BEAST_ASCENSION&&a.id===BEAST_UNLIMITED&&validBeastEnvelope(ascensionDef.id,a));
       if(positionPassive)revealPositionCapabilitySource(s,context(s,granted,positionPassive.id));
@@ -11271,7 +11448,7 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
     case 'molay_tempt_location': {
       const source=card(s,ctx.sourceCardId);
       if (a.id!=='sc-molay-3.temptation' || source.definitionId!==MOLAY_ORDINATION ||
-          !active(s,source.instanceId) || !isBattlefield(s,p.locationId)) break;
+          !active(s,source.instanceId) || !p.locationId) break;
       for (const target of s.players) {
         if (target.status!=='active' || target.locationId!==p.locationId || isProtectedFromOpponentEffects(s,target.id,p.id)) continue;
         r.usedAbilities[molayMark('molay-tempted',source.instanceId,target.id)]=s.round.roundNumber+1;
@@ -11891,6 +12068,10 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
         }
         if (target.mana === before) continue;
         applied += 1;
+        if (s.round.roundNumber === 1 && a.id === 'command-spell.gain-mana' &&
+            definition(s, ctx.sourceCardId)?.cardType === 'command_spell' && target.mana > before) {
+          r.usedAbilities['rin-first-round-seal-gained-mana:' + target.id] = 1;
+        }
         notifyManaAdjusted(s, target.id, before, target.mana, {
           controllerId: ctx.controllerId, sourceCardId: ctx.sourceCardId, abilityId: a.id, requestedDelta: amount,
         });
@@ -15954,7 +16135,7 @@ function closeOwnAttack(s: GameState, controllerId:string, instanceId:string, ru
  state.active=false;delete state.residualUntilBattleLoss;clearTransientCardTransformState(s,instanceId);
  removeCommanderRoundEffectsOnSourceExit(s, instanceId);
  const limiter=perGamePlayLimit(d);
- if(spentDeliriumResidual || (residualAttackInstance(s,instanceId)&&limiter&&(r.abilityUsage[`play:${instanceId}:${limiter.key}`]??0)>=limiter.uses)){target.zone='removed_from_game';target.visibility={scope:'public'};state.faceDown=false;}
+ if(d.id === RIN_GANDR || spentDeliriumResidual || (residualAttackInstance(s,instanceId)&&limiter&&(r.abilityUsage[`play:${instanceId}:${limiter.key}`]??0)>=limiter.uses)){target.zone='removed_from_game';target.controllerPlayerId=target.ownerPlayerId;target.visibility={scope:'public'};state.faceDown=false;delete state.removeAtRoundEnd;}
  else if(['servant_skill','master_skill'].includes(d.cardType)){target.controllerPlayerId=target.ownerPlayerId;state.faceDown=false;moveCard(s,instanceId,'skill');}
  else {state.faceDown=true;target.visibility={scope:'owner_only',ownerPlayerId:target.ownerPlayerId};}
  runtime(s).events.push({type:'attack_closed',playerId:controllerId,sourceCardId:instanceId,...(abilityId?{abilityId}:{})});
@@ -17699,6 +17880,11 @@ function assertAddToAttackSupportAvailable(s: GameState, ctx: EffectContext, a: 
 
 function pushResourceDirectives(s: GameState, ctx: EffectContext, results: KnownEffectResult[]): void {
   for (const result of results) {
+    if (result.effectType === 'adjust_mana' && s.round.roundNumber === 1 &&
+        ctx.abilityId === 'command-spell.gain-mana' && isCommandSpellCard(s, ctx.sourceCardId) &&
+        result.payload.after > result.payload.before) {
+      runtime(s).usedAbilities['rin-first-round-seal-gained-mana:' + result.payload.playerId] = 1;
+    }
     if (result.effectType !== 'adjust_command_seals') continue;
     const directive = result.payload.directive ?? 'adjust_command_seals';
     if (directive === 'spend_command_spell' && result.payload.after < result.payload.before &&
@@ -18776,14 +18962,16 @@ function executeEffects(s: GameState, ctx: EffectContext, effects: RuleNode[]): 
       const selections={...ctx.selections};delete selections[str(target.id)];
       if(ids?.length!==1 || !candidates(s,{...ctx,selections},target).includes(ids[0]!))reject('illegal_target','Moonback movement no longer legal');
     }
+    const spendIndex = readMasterDirectives(s).length;
     executeResolutionEffects(s,ctx,[{type:'adjust_command_seals',amount:-1,directive:'spend_command_spell'}]);
     for(const part of parts){
       const local={...ctx,abilityId:part.id};
       const plan=normalizeSealPlan(part,'command_spell');
       executeResolutionEffects(s,local,(plan?.effects??part.effects).filter(e=>e.type!=='adjust_command_seals'));
       if(plan?.kind==='total_power')installCreatedPowerModifier(s,local,plan.modifier);
-      if(plan?.directive)pushModeDirective(s,{controllerId:ctx.controllerId,directive:plan.directive,
-        sourceCardId:ctx.sourceCardId,abilityId:part.id,...(plan.kind==='total_power'?{settled:false}:{consumed:true})});
+      if (plan?.kind === 'total_power') recordNormalizedSealVictoryUse(s, local, plan.directive, spendIndex);
+      else if(plan?.directive)pushModeDirective(s,{controllerId:ctx.controllerId,directive:plan.directive,
+        sourceCardId:ctx.sourceCardId,abilityId:part.id,consumed:true});
     }
     return;
   }
@@ -19154,9 +19342,10 @@ function executeEffects(s: GameState, ctx: EffectContext, effects: RuleNode[]): 
       executeResolutionEffects(s, ctx, sealPlan.effects);
       if (sealPlan.directive) pushModeDirective(s, { controllerId: ctx.controllerId, directive: sealPlan.directive, sourceCardId: ctx.sourceCardId, abilityId: ctx.abilityId, consumed: true });
     } else {
+      const spendIndex = readMasterDirectives(s).length;
       executeResolutionEffects(s, ctx, sealPlan.effects);
       installCreatedPowerModifier(s, ctx, sealPlan.modifier);
-      pushModeDirective(s, { controllerId: ctx.controllerId, directive: sealPlan.directive, sourceCardId: ctx.sourceCardId, abilityId: ctx.abilityId, settled: false });
+      recordNormalizedSealVictoryUse(s, ctx, sealPlan.directive, spendIndex);
     }
     return;
   }
@@ -19911,6 +20100,17 @@ function akashaKenpoQuote(s:GameState,sourceId:string,a:AuthoringAbility):{cards
 }
 function executeAbilityMutable(s: GameState, ctx: EffectContext, livePhaseCommand: boolean): void {
   const a = abilityDefinition(s, ctx.sourceCardId, ctx.abilityId);
+  if (a.effects.some(e=>e.type==='record_master_directive' && rinGemDirective(e.directive))) {
+    if(!livePhaseCommand || ctx.event || Object.keys(ctx.variables).length || Object.keys(ctx.selections).length ||
+      !availableRinGem(s,ctx.controllerId,ctx.sourceCardId,a) || cardTextSuppressionSource(s,ctx.sourceCardId))
+      reject('illegal_action','This gem option is not available');
+    if(a.id===RIN_GEM_EXCHANGE) {
+      runtime(s).pendingDecision=createPrivateOptionalHandPlayInteraction(s,ctx,a,a.effects);
+      return;
+    }
+    executeEffects(s,ctx,a.effects);
+    return;
+  }
   if (ctx.abilityId==='sc-tesla-3.on-play-grant' && isAliceTeslaS3(a) && !ctx.aliceLocationId &&
       aliceOriginsForAbility(s,ctx.controllerId,a).length===2) {
     const src=card(s,ctx.sourceCardId),r=runtime(s),evt=ctx.event;
@@ -20269,6 +20469,64 @@ function executeAbilityMutable(s: GameState, ctx: EffectContext, livePhaseComman
 
   if (isVoluntaryAbilityUse(a) && (amakusaOriginalLocked(s,ctx.sourceCardId,ctx.controllerId) || infectedSkillUseForbidden(s, ctx.controllerId, ctx.sourceCardId) ||
       useCategoryForbidden(s, ctx.controllerId, ctx.sourceCardId, a))) reject('play_forbidden', 'Opponent skill use is forbidden');
+
+  if (a.id === RIN_ASCENSION_GAIN_SPENT && isRinAscensionGainSpent(a)) {
+    const r = runtime(s);
+    if (!livePhaseCommand || ctx.event || phase(s) !== 'action' || liveRinAscension(s, ctx.controllerId)?.instanceId !== ctx.sourceCardId ||
+        r.usedAbilities[phaseAbilityUseKey(s, ctx.sourceCardId, a.id)] === s.round.roundNumber)
+      reject('illegal_action', 'Jeweled Sword mana gain is not available');
+    r.usedAbilities[phaseAbilityUseKey(s, ctx.sourceCardId, a.id)] = s.round.roundNumber;
+    const totalSpent = Object.values(r.manaSpentThisRound ?? {}).reduce((sum, n) => sum + (Number.isSafeInteger(n) && n > 0 ? n : 0), 0);
+    if (totalSpent > 0) resolveEffectMutable(s, ctx, { type: 'adjust_mana', amount: totalSpent, player: 'controller' });
+    return;
+  }
+  if (a.id === RIN_ASCENSION_REMOVE && isRinAscensionRemove(a)) {
+    const r = runtime(s), src = card(s, ctx.sourceCardId), event = ctx.event;
+    const phaseId = 'battle-phase:' + s.round.roundNumber;
+    if (src.definitionId !== RIN_ASCENSION || src.ownerPlayerId !== ctx.controllerId || src.controllerPlayerId !== ctx.controllerId ||
+        src.zone !== 'attack_area' || !active(s, src.instanceId) || r.cardState[src.instanceId]?.faceDown === true ||
+        event?.type !== 'after_battle_ended' || event.battlePhaseResolutionId !== phaseId || event.id !== phaseId + ':after_battle_ended' ||
+        !r.processedEvents.includes(event.id)) return;
+    r.cardState[src.instanceId]!.active = false;
+    r.cardState[src.instanceId]!.faceDown = false;
+    moveCard(s, src.instanceId, 'removed_from_game', { sourceCardId: src.instanceId, abilityId: a.id });
+    r.events.push({
+      type: 'source_card_removed_from_game', playerId: ctx.controllerId, sourceCardId: src.instanceId,
+      abilityId: a.id, cardInstanceId: src.instanceId, fromZone: 'attack_area', toZone: 'removed_from_game', movedCount: 1,
+    });
+    return;
+  }
+  if (a.effects.some(e=>e.type==='record_master_directive' && rinOpeningDirective(e.directive))) {
+    const owner=rinOpeningSource(s,ctx.controllerId,ctx.sourceCardId,a);
+    const rt=runtime(s), event=ctx.event;
+    if(!owner || !event || !rt.processedEvents.includes(event.id)) return;
+    if(a.id===RIN_SETUP) {
+      if(s.round.roundNumber!==1 || event.type!=='game_start' ||
+        event.id!=='match-session-game-start' || s.cards.some(c=>c.definitionId===RIN_GEM)) return;
+      const target=rt.pack.cards[RIN_GEM];
+      if(!target || !('ownerId' in target) || target.ownerId!==RIN || target.initialPlacement!=='outside_game' ||
+        target.cardType!=='master_skill' || target.mode!=='automatic') return;
+      resolveEffectMutable(s,ctx,{type:'create_card',cardId:RIN_GEM,to:{zone:'skill'},count:10});
+      return;
+    }
+    if(a.id===RIN_MANA_PENALTY) {
+      if(s.round.roundNumber!==1 || event.type!=='after_battle_ended' ||
+        event.battlePhaseResolutionId!=='battle-phase:1' || event.id!=='battle-phase:1:after_battle_ended' ||
+        rt.usedAbilities['rin-first-round-seal-gained-mana:'+owner.id]!==1) return;
+      const key='rin-first-round-mana-loss:'+owner.id;
+      if(rt.usedAbilities[key]===1) return;
+      rt.usedAbilities[key]=1;
+      resolveEffectMutable(s,ctx,{type:'adjust_mana',amount:-4});
+      return;
+    }
+    if(s.round.activePhase!=='round_end' || !roundEndDispatchInProgress.has(s) || event.type!=='round_end' ||
+      !/^phase-[1-9][0-9]*$/.test(event.id) || !rinSealPenaltyDue(s,owner.id)) return;
+    const key='rin-first-round-missed:'+owner.id;
+    if(rt.usedAbilities[key]===1) return;
+    rt.usedAbilities[key]=1;
+    resolveEffectMutable(s,ctx,{type:'adjust_command_seals',amount:-1});
+    return;
+  }
   if (a.id === 'sc-molay-2.preparation' && (!livePhaseCommand || ctx.event ||
       !molayFridayActive(s,ctx.controllerId)))
     reject('illegal_action','Molay preparation requires the active owner to declare the phase ability');
@@ -20718,6 +20976,27 @@ function confirmVladDeployments(s: GameState, event: AbilityEvent): void {
   for (const row of vladDeployments(s)) {
     if (row.round === s.round.roundNumber && row.locationId === result.battlefieldId && result.winners.includes(row.playerId)) row.confirmed = true;
   }
+}
+
+/** Consume the current post-scoring queue head, never a result claimed just by the incoming event. */
+function verifiedSealBattle(s: GameState, event: AbilityEvent): { battleId: string; battlefieldId: string; resultId: string; winnerIds: string[] } | undefined {
+  const r = runtime(s);
+  const phaseId = 'battle-phase:' + s.round.roundNumber;
+  const terminal = r.pendingBattleTerminalEvent, head = r.pendingPostBattleEvents?.[0];
+  const { battleId, battlefieldId, resultId } = event;
+  if (s.round.activePhase !== 'battle' || !battleId || !battlefieldId || resultId !== battleId + ':result' ||
+      event.id !== resultId || event.battlePhaseResolutionId !== phaseId ||
+      head?.type !== 'after_battle_result_determined' || head.id !== resultId || head.resultId !== resultId ||
+      head.battleId !== battleId || head.battlefieldId !== battlefieldId || head.battlePhaseResolutionId !== phaseId ||
+      !exactRestoreValue(head.battleResult, event.battleResult) ||
+      !exactRestoreValue(head.battleParticipantIds, event.battleParticipantIds) ||
+      terminal?.id !== phaseId + ':after_battle_ended' || terminal.battlePhaseResolutionId !== phaseId) return;
+  const index = terminal.battleIds?.indexOf(battleId) ?? -1;
+  const outcome = terminal.battleOutcomes?.[index];
+  if (index < 0 || terminal.resultIds?.[index] !== resultId || terminal.scoringReceiptIds?.[index] !== phaseId + ':score:' + battlefieldId ||
+      !outcome || outcome.battlefieldId !== battlefieldId || !exactRestoreValue(outcome.winnerPlayerIds, event.battleResult?.winners) ||
+      !outcome.winnerPlayerIds.every(id => outcome.participantPlayerIds?.includes(id) && head.battleParticipantIds?.includes(id))) return;
+  return { battleId, battlefieldId, resultId, winnerIds: outcome.winnerPlayerIds };
 }
 
 function rememberTrustedBattleResultSnapshot(r: AbilityRuntime, event: AbilityEvent): void {
@@ -21917,8 +22196,46 @@ function processEventWithinDispatch(s: GameState, event: AbilityEvent, openingUp
   confirmVladDeployments(s, event);
   settleBattlefieldAttackOffers(s, event);
   if (event.type === 'after_battle_result_determined' && event.battleResult) {
-    const entries = ((s as unknown as { modeState?: { masterDirectives?: Array<Record<string, unknown>> } }).modeState?.masterDirectives ?? []);
+    const entries = readMasterDirectives(s);
+    const hasPendingQueue = Boolean(r.pendingBattleTerminalEvent || r.pendingPostBattleEvents?.length);
+    const verified = entries.some(entry => entry.directive === EACH_VERIFIED_WIN_SEAL && entry.round === s.round.roundNumber)
+      ? (hasPendingQueue ? verifiedSealBattle(s, event) : undefined) : undefined;
+    const directBattleKey = !hasPendingQueue ? (event.battleId ?? event.id) : undefined;
+    const directWinners = !hasPendingQueue && Array.isArray(event.battleResult.winners) ? event.battleResult.winners : undefined;
     for (const entry of entries) {
+      if (entry.directive === EACH_VERIFIED_WIN_SEAL) {
+        const battleKey = verified?.battleId ?? directBattleKey;
+        const winnerIds = verified?.winnerIds ?? directWinners;
+        if (!battleKey || !winnerIds || entry.round !== s.round.roundNumber || typeof entry.controllerId !== 'string' ||
+            typeof entry.sourceCardId !== 'string' || entry.abilityId !== 'command-spell.power-victory' ||
+            !winnerIds.includes(entry.controllerId) || !Array.isArray(entry.settledBattleIds) ||
+            entry.settledBattleIds.includes(battleKey)) continue;
+        const recipient = player(s, entry.controllerId);
+        const source = s.cards.find(c => c.instanceId === entry.sourceCardId);
+        if (!source || r.pack.cards[source.definitionId]?.cardType !== 'command_spell') continue;
+        entry.settledBattleIds.push(battleKey);
+        const eventsBefore = r.events.length;
+        commitObservedAbilityVictoryPoints(s, {
+          eventType: 'command_spell_victory_reward',
+          playerId: recipient.id,
+          after: recipient.vp + 2,
+          controllerId: recipient.id,
+          sourceCardId: source.instanceId,
+          abilityId: entry.abilityId,
+          triggerEventId: verified?.resultId ?? event.id,
+        });
+        if (verified) {
+          for (let idx = eventsBefore; idx < r.events.length; idx++) {
+            const ev = r.events[idx];
+            if (ev?.type === 'command_spell_victory_reward' && ev.playerId === recipient.id && ev.sourceCardId === source.instanceId) {
+              ev.battleId = verified.battleId;
+              ev.battlefieldId = verified.battlefieldId;
+              ev.resultId = verified.resultId;
+            }
+          }
+        }
+        continue;
+      }
       if (entry.directive !== 'normalized_command_spell_victory' || entry.round !== s.round.roundNumber || entry.settled || !event.battleResult.winners.includes(String(entry.controllerId))) continue;
       entry.settled = true;
       const recipient=player(s,String(entry.controllerId));
@@ -22419,6 +22736,8 @@ export function advanceAbilityPhase(
   if (next === 'round_end') {
     settleLogicalDayBoundary(copy);
     cleanupOngoing(copy);
+    for(const gem of copy.cards.filter(c=>c.definitionId===RIN_GEM && c.zone==='skill' &&
+        runtime(copy).usedAbilities[rinGemUsed(c.instanceId)]!==undefined)) moveCard(copy,gem.instanceId,'removed_from_game');
   }
   runtime(copy).revision++;
   Object.assign(s, copy);
@@ -22882,7 +23201,7 @@ export function projectAbilityState(s: GameState, viewerId: string): AbilityPlay
         definitionId: cardId,
         name: def.name,
         cardType: def.cardType,
-        printedText: def.abilities.map(ability => ability.printedClause).filter(Boolean).join('\n'),
+        printedText: projectedCardPrintedText(def),
         cardFace: structuredClone(def.cardFace),
       });
     }
@@ -22929,13 +23248,13 @@ export function projectAbilityState(s: GameState, viewerId: string): AbilityPlay
             publicInformation: molayFridayActive(s,p.id) ? { ...basePublicInfo, gender: 'female' } : basePublicInfo,
             skillCards: character.cardIds.filter(cardId => r.pack.cards[cardId]?.cardType === 'servant_skill').map(cardId => ({
               id: cardId, name: r.pack.cards[cardId]!.name,
-              printedText: r.pack.cards[cardId]!.abilities.map(ability => ability.printedClause).filter(Boolean).join('\n'),
+              printedText: projectedCardPrintedText(r.pack.cards[cardId]!),
               cardFace: structuredClone(r.pack.cards[cardId]!.cardFace),
             })),
             knownCardDefinitions: knownCardIds.map(cardId => {
               const def = cardId === GENERIC_RULER_SEAL_ID ? GENERIC_RULER_SEAL : r.pack.cards[cardId]!;
               return { id: cardId, name: def.name,
-                printedText: def.abilities.map(ability => ability.printedClause).filter(Boolean).join('\n'),
+                printedText: projectedCardPrintedText(def),
                 cardFace: structuredClone(def.cardFace) };
             }),
           };
@@ -25367,9 +25686,13 @@ function playBatch(s: GameState, playerId: string, choices: BabylonPlay[], quota
     recordPhysicalCardPlayCount(s, c.cardInstanceId, !!c.faceDown);
     if (griefPayment?.sourceId === c.cardInstanceId && griefDefinitionId) {
       for (const key of Object.keys(runtime(s).abilityUsage)) {
-        if (key.startsWith(JSON.stringify(['nursery-grief',c.cardInstanceId]).slice(0,-1)+',')) delete runtime(s).abilityUsage[key];
+        if (key.startsWith(JSON.stringify(['nursery-grief',c.cardInstanceId]).slice(0,-1)+',') ||
+            key.startsWith(JSON.stringify(['nursery-grief-recipient',c.cardInstanceId]).slice(0,-1)+',')) {
+          delete runtime(s).abilityUsage[key];
+        }
       }
       runtime(s).abilityUsage[nurseryGriefMarker(s,c.cardInstanceId,griefDefinitionId)] = 1;
+      runtime(s).abilityUsage[nurseryGriefRecipientMarker(s,c.cardInstanceId,griefDefinitionId,griefPayment.recipientId)] = 1;
     }
     const babylon = babylonOption(c);
     if (babylon) {

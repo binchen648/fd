@@ -185,6 +185,41 @@ export function projectOpponentDiscardInspection(projection: Pick<MatchRoomProje
   return { groups: [...groups.values()] };
 }
 
+const BASIC_DECK_LABEL_ZH: Readonly<Record<string, string>> = {
+  'basic.strength.2': '力量攻击2', 'card.cardb1': '力量攻击2',
+  'basic.strength.3': '力量攻击3', 'card.cardb2': '力量攻击3',
+  'basic.strength.4': '力量攻击4', 'card.cardb3': '力量攻击4',
+  'basic.strength.5': '力量攻击5', 'card.cardb4': '力量攻击5',
+  'basic.agility.2': '敏捷攻击2', 'card.cardq1': '敏捷攻击2',
+  'basic.agility.3': '敏捷攻击3', 'card.cardq2': '敏捷攻击3',
+  'basic.agility.4': '敏捷攻击4', 'card.cardq3': '敏捷攻击4',
+  'basic.agility.5': '敏捷攻击5', 'card.cardq4': '敏捷攻击5',
+  'basic.magecraft.2': '魔术攻击2', 'card.carda1': '魔术攻击2',
+  'basic.magecraft.3': '魔术攻击3', 'card.carda2': '魔术攻击3',
+  'basic.magecraft.4': '魔术攻击4', 'card.carda3': '魔术攻击4',
+  'basic.magecraft.5': '魔术攻击5', 'card.carda4': '魔术攻击5',
+  'basic.luck': '幸运', 'card.luck': '幸运', 'card.cardluck': '幸运',
+  'basic.surveil': '急行', 'card.cardsurveil': '急行',
+  'basic.preparation': '远隔操作', 'card.cardpreparation': '远隔操作',
+};
+
+function resolveServantStartingDeck(
+  servantId: string | undefined,
+  hasMatchingCatalog: boolean,
+): Array<{ definitionId: string; labelZh: string; count: number }> | undefined {
+  if (!servantId || !hasMatchingCatalog) return undefined;
+  const rawDeck = (contentLibrary.rules.decks as Record<string, readonly string[] | undefined>)[servantId];
+  if (!rawDeck?.length) return undefined;
+  const counts = new Map<string, { definitionId: string; labelZh: string; count: number }>();
+  for (const defId of rawDeck) {
+    const labelZh = BASIC_DECK_LABEL_ZH[defId] ?? ruleFaces[defId]?.name ?? publishedFaces.get(defId)?.name ?? defId;
+    const prev = counts.get(labelZh);
+    if (prev) prev.count += 1;
+    else counts.set(labelZh, { definitionId: defId, labelZh, count: 1 });
+  }
+  return [...counts.values()];
+}
+
 export function projectRemoteRoomFixture(projection: MatchRoomProjection): PlaytestClientFixture | null {
   const match = projection.match;
   if (!match) return null;
@@ -324,6 +359,10 @@ export function projectRemoteRoomFixture(projection: MatchRoomProjection): Playt
         masterImageUrl: resolveEntityImageUrl('master',player.masterCardId),
         ...(player.servantPackage ? {servantImageUrl:resolveEntityImageUrl('servant',player.servantPackage.id)} : {}),
         servantName: player.servantPackage?.name ?? '真名未公开',
+        ...(player.servantPackage?.class ? { servantClass: player.servantPackage.class } : {}),
+        ...(typeof player.servantPackage?.publicInformation?.gender === 'string'
+          ? { servantGender: player.servantPackage.publicInformation.gender }
+          : {}),
         location: player.locationId ? locationLabels[player.locationId] ?? player.locationId : '未部署',
         vp: player.vp,
         mana: player.mana,
@@ -332,6 +371,10 @@ export function projectRemoteRoomFixture(projection: MatchRoomProjection): Playt
         commandSpells: player.commandSpells ?? 3,
         isSelf: player.id === viewerId,
         servantRevealed: Boolean(player.servantPackage),
+        ...(() => {
+          const startingDeck = resolveServantStartingDeck(player.servantPackage?.id, hasMatchingCatalog);
+          return startingDeck ? { servantStartingDeck: startingDeck } : {};
+        })(),
         publicMasterCardId: publicMasterIds.get(player.id),
         publicMasterSkillIds: match.view.cards.filter(card => hasMatchingCatalog && card.ownerPlayerId === player.id &&
           card.zone === 'skill' && card.publiclyVisible === true && !card.faceDown && !!card.definitionId && !card.masterAscension &&

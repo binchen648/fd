@@ -1,4 +1,5 @@
 import type { ActivateAbilityAction, LegalAction, PlayCardAction, StageAttackCardAction } from '../../ability/types';
+import { EACH_VERIFIED_WIN_SEAL } from '../../ability/seal-runtime-contract';
 import { resolveStandardRoundEnd } from '../../core/elimination-resolver';
 import type { Choice, Context } from '../context';
 import { independentActionId, isIndependentActionSafeLocation } from './class-scoring';
@@ -64,7 +65,7 @@ function forecastBattle(ctx: Context, field: Field, power: number, seals: number
   const players = ctx.input.view.players.filter(p => active.has(p.id));
   const keep = ({ 8: 4, 9: 3, 10: 2 } as Record<number, number>)[round];
   const reservedVp = 2 * ctx.input.matchView.directives.filter(d =>
-    d.label === 'normalized_command_spell_victory' && d.controllerId === self.id &&
+    (d.label === 'normalized_command_spell_victory' || d.label === EACH_VERIFIED_WIN_SEAL) && d.controllerId === self.id &&
     d.payload?.round === round && !d.payload?.settled).length;
   const pressure = round === 11 || (keep !== undefined && players.length > keep);
   const pool = field.reward.eventVp + (field.foes.length ? field.reward.competitionVp ?? 0 : 0);

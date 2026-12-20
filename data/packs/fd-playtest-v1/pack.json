@@ -143,7 +143,9 @@
     "data/authoring/masters/master.fujino.playtest.json",
     "data/authoring/masters/master.peperoncino.playtest.json",
     "data/authoring/masters/master.alice.playtest.json",
-    "data/authoring/masters/master.sion.playtest.json"
+    "data/authoring/masters/master.sion.playtest.json",
+    "data/authoring/masters/master.rin.json",
+    "data/authoring/masters/master.shirou-emiya.json"
   ],
   "authoringMasterSupportFiles": [],
   "eventSetFiles": [
@@ -226,8 +228,7 @@
   ],
   "authoringMasterRuleFiles": [
     "data/authoring/masters/master.ciel.json",
-    "data/authoring/masters/master.shiki-ryougi.json",
-    "data/authoring/masters/master.shirou-emiya.json"
+    "data/authoring/masters/master.shiki-ryougi.json"
   ],
   "authoringEventRuleFiles": [
     "data/packs/fd-playtest-v1/rules/events/moon-holy-grail/last-laugh.json",

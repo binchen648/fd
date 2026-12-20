@@ -474,7 +474,7 @@ function defaultCommandSpellCard(masterId: string): AuthoringCard {
       ability('command-spell.gain-mana', '行动阶段：获得4点魔力。', [
         { type: 'adjust_mana', amount: 4 }, { type: 'adjust_command_seals', amount: -1, directive: 'spend_command_spell' },
       ]),
-      ability('command-spell.power-victory', '行动阶段：总威力+2，如果你本回合赢得战斗，获得2点战果。', [
+      ability('command-spell.power-victory', '行动阶段：总威力+2。如果你本回合每赢得一场战斗，获得2战果。', [
         { type: 'record_master_directive', directive: 'gain_2_vp_if_win_this_round' },
         { type: 'adjust_command_seals', amount: -1, directive: 'spend_command_spell' },
       ], [{ type: 'create_modifier', modifier: { type: 'power_bonus', target: 'controller', aggregate: 'total', amount: 2, duration: 'this_round' } }]),

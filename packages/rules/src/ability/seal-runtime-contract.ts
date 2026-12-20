@@ -1,5 +1,7 @@
 import {hostOperations,type AuthoringAbility,type RuleNode} from './types';
 import {node,nodes,str} from './loader';
+
+export const EACH_VERIFIED_WIN_SEAL = 'normalized_command_spell_each_victory';
 const only=(n:RuleNode,keys:string[])=>Object.keys(n).every(k=>keys.includes(k));
 export type SealPlan={kind:'movement';effects:RuleNode[];directive?:string}|{kind:'total_power';effects:RuleNode[];modifier:RuleNode;directive:string};
 /** Closed typed normalization: never infer a permission from a directive alone. */
@@ -21,5 +23,5 @@ export function normalizeSealPlan(a:AuthoringAbility,cardType:string|undefined):
  if(a.targets.length||a.effects.length!==2||a.creates.length!==1)return;
  const record=a.effects[0]!,create=a.creates[0]!,m=node(create.modifier);
  if(record.type!=='record_master_directive'||!['gain_2_vp_if_win_this_round','command_spell_victory_vp'].includes(str(record.directive))||!only(record,['type','directive'])||create.type!=='create_modifier'||!only(create,['type','modifier'])||m.type!=='power_bonus'||m.amount!==2||m.duration!=='this_round'||m.aggregate!=='total'||(m.operation!==undefined&&m.operation!=='add')||!only(m,['type','target','scope','operation','amount','duration','aggregate'])||(m.scope!==undefined&&(!m.scope||typeof m.scope!=='object'||Array.isArray(m.scope)))||!((m.target==='controller'&&Object.keys(node(m.scope)).length===0)||(node(m.scope).subject==='controller'&&only(node(m.scope),['subject'])&&m.target===undefined)))return;
- return {kind:'total_power',effects:seal,modifier:create,directive:'normalized_command_spell_victory'};
+ return {kind:'total_power',effects:seal,modifier:create,directive:EACH_VERIFIED_WIN_SEAL};
 }

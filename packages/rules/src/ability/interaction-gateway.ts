@@ -1,3 +1,5 @@
+import { isRinGemAbility, RIN_GEM_EXCHANGE } from './rin-gem';
+import { RIN, RIN_GEM } from './rin-opening';
 ﻿import type { AuthoringAbility, RuleNode } from './types';
 
 function node(value: unknown): RuleNode {
@@ -76,6 +78,8 @@ export function isMeltReversedHandPlayAbility(a: AuthoringAbility, sourceDefinit
 
 /** Exact semantic contract accepted for the first Interaction Runtime slice. */
 export function isPrivateOptionalHandPlayInteractionSemantic(ability: AuthoringAbility, sourceDefinitionId?: string): boolean {
+  if (sourceDefinitionId===RIN_GEM && ability.id===RIN_GEM_EXCHANGE &&
+      isRinGemAbility(RIN,sourceDefinitionId,ability)) return true;
   if (isMeltReversedHandPlayAbility(ability, sourceDefinitionId)) return true;
   if (!isPrivateOptionalHandPlayInteractionCandidate(ability)) return false;
   if (ability.activation.requiresSourceState !== 'active' || ability.conditions.length !== 0 ||
