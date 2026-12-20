@@ -6,6 +6,7 @@ import { MatchSession, restoreMatchSession, listPlayableStartingMasterIds } from
 import { MatchRoom } from '../../src/match-room';
 import { ALIEN_CLIMAX_IDS, alienClimaxAtRound, oliveBranchSource, settleOlgaRoundEightReplacement } from '../../src/ability/olga-olive-branch';
 import { advanceAbilityPhase } from '../../src/ability/interpreter';
+import { LOSTBELT_EVENT_IDS } from '../../src/core/alien-lostbelt-event-pile';
 import { finishOpening } from '../acceptance/seven-roster-test-helpers';
 
 const olga='master.olga-marie';
@@ -43,6 +44,12 @@ it.each(['round-eight','round-nine','formal-incomplete-catalogue'] as const)('us
     expect(runtime.pack.characters?.[alien]?.publicInformation.initialRoster).toBe('replacement_only');
     const restored=restoreMatchSession(session.serializeSession());
     expect(oliveBranchSource(restored.state,p.id)?.definitionId).toBe(olive);
+    const rt=restored.state.abilityRuntime!;
+    expect(LOSTBELT_EVENT_IDS.every(id=>rt.pack.eventRules?.[id])).toBe(true);
+    // An incomplete candidate must still not enter the climax under the complete live test pack.
+    const incompleteRules={...rt.pack.eventRules};
+    delete incompleteRules[LOSTBELT_EVENT_IDS[0]];
+    rt.pack={...rt.pack,eventRules:incompleteRules};
     restored.state.round={...restored.state.round,roundNumber:8,activePhase:'round_end'};
     (restored as unknown as {finalizeStandardRoundEnd():void}).finalizeStandardRoundEnd();
     expect(restored.state.players[0]!.masterCardId).toBe(olga);

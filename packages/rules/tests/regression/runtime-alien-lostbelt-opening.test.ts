@@ -54,7 +54,7 @@ it('keeps the dedicated draw order out of raw owner, opponent, spectator project
   }
 });
 
-it('keeps existing saves compatible but rejects dedicated piles against an unreleased rules catalogue', async () => {
+it('keeps old saves compatible and restores the released private pile without consuming a card', async () => {
   const [{ MatchSession, restoreMatchSession }, { createLostbeltEventPile }] = await Promise.all([
     import('../../src/match-session'),import('../../src/core/alien-lostbelt-event-pile'),
   ]);
@@ -62,7 +62,10 @@ it('keeps existing saves compatible but rejects dedicated piles against an unrel
   const config = { persistenceSecret: 'private-pile-foundation-fixture' };
   expect(restoreMatchSession(session.serializeSession(), config).state.lostbeltEventPile).toBeUndefined();
   session.state.lostbeltEventPile = createLostbeltEventPile();
-  expect(() => restoreMatchSession(session.serializeSession(), config)).toThrow('Invalid MatchSession state container');
+  const original = [...session.state.lostbeltEventPile.remaining];
+  const restored=restoreMatchSession(session.serializeSession(), config);
+  expect(restored.state.lostbeltEventPile).toEqual({version:1,remaining:original,drawn:[]});
+  expect(session.state.lostbeltEventPile.remaining).toEqual(original);
 });
 
 it('copies the private pile into the real DO candidate without consuming the published state', async () => {

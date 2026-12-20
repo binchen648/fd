@@ -64,7 +64,7 @@ export function oceanDecision(state:GameState,sourceId:string,playerId:string,id
   if(!runtime||!oceanActionPlacement(state,sourceId,playerId)||
     runtime.abilityUsage[used(sourceId,playerId)]!==state.round.roundNumber||
     runtime.abilityUsage[staged(sourceId,playerId)]!==(powerX??-1)||
-    Object.hasOwn(runtime.abilityUsage,power(sourceId,playerId)))return;
+    Object.prototype.hasOwnProperty.call(runtime.abilityUsage,power(sourceId,playerId)))return;
   const current=balance(state,playerId);
   if(!Number.isSafeInteger(current)||current<0)return;
   const hasPower=powerX!==undefined;

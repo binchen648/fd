@@ -1,0 +1,26 @@
+{
+  "schemaVersion": "fd-card-authoring-v1",
+  "archiveType": "event_rule_definition_archive",
+  "id": "event.alien_god.creation_destruction_cycle.rules",
+  "name": "创世灭亡轮回",
+  "cards": [
+    {
+      "id": "event.alien_god.creation_destruction_cycle",
+      "name": "创世灭亡轮回",
+      "cardType": "event",
+      "printedText": "【印度】异闻带的隐匿者与【异星神】不会因此事件牌【败北】。本回合于常规出牌从手牌打出的非特殊攻击于此战场获得+4威力。行动阶段结束时，此战场所有未使用宝具的玩家【败北】。",
+      "source": {
+        "htmPath": "chm-extract/【异闻带】牌堆.htm",
+        "imagePath": "chm-extract/图包/ScreenShot_2025-10-30_181952_611.png",
+        "reviewedAgainstImage": true
+      },
+      "cardFace": {
+        "printedReward": 4,
+        "eventSetIds": []
+      },
+      "playTiming": {},
+      "playRequirements": [],
+      "abilities": []
+    }
+  ]
+}

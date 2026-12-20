@@ -1,0 +1,17 @@
+{
+  "id": "event.alien_god.proper_human_history",
+  "name": "泛人类史",
+  "cardType": "event",
+  "printedReward": 0,
+  "relatedEventSetIds": [],
+  "printedText": "【异星神】及所有隐匿者于此战场获得-7合计威力。此牌展示时，抽取一张游戏外原用于此牌所在地点的事件牌放置于此牌所在地点并于回合结束时将其移除游戏。",
+  "source": {
+    "htmPath": "chm-extract/【异闻带】牌堆.htm",
+    "imagePath": "chm-extract/图包/ScreenShot_2025-10-30_182006_331.png",
+    "reviewedAgainstImage": true
+  },
+  "capability": {
+    "status": "PARTIAL",
+    "notes": "本地验收候选，未准入"
+  }
+}

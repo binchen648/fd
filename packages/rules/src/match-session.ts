@@ -67,6 +67,7 @@ import { CHALDEAS_REVEAL, CHALDEAS_SWAP, chaldeasSource, currentMatchDeckBottom,
 import { movementLocks } from './ability/movement-locks';
 import {assignDeploymentTerrain,normalizeTerrainState,releaseTerrain} from './ability/terrain-state';
 import { resolveStandardRoundEnd, type StandardMatchOutcome } from './core/elimination-resolver';
+import { fantasyTreeWinnerEvidence } from './ability/alien-climax-evidence';
 import { whiteoutWindowSource, WHITEOUT_RESPONSE } from './ability/alien-blank-earth';
 import {
   advanceAbilityPhase, calculateCardPower, settleAdvanceEndLocationDiscards,
@@ -551,7 +552,7 @@ export interface MatchClientState {
   replay: Array<{ id: string; round: number; phase: PhaseName; revision: number; label: string }>;
   battleBreakdowns: GameState['battleResults'];
   outcome?: StandardMatchOutcome | NonNullable<ReturnType<typeof readMorganIdealOutcome>> | IliyaHeavensCupOutcome | {
-    kind: 'winner'; round: 11; winnerPlayerId: string; tiedTopPlayerIds: string[]; reason: 'saber_excalibur';
+    kind: 'winner'; round: 11; winnerPlayerId: string; tiedTopPlayerIds: string[]; reason: 'saber_excalibur' | 'alien_fantasy_tree';
   };
   finalRanking: Array<{ playerId: string; seat: number; vp: number; rank: number }>;
   stopReason?: MatchPauseReason;
@@ -8019,7 +8020,7 @@ export class MatchSession {
     const cup = this.readIliyaHeavensCupOutcome();
     if (cup) return cup;
     const receipt = this.logs.find(entry => entry.type === 'standard_round_end_resolved' && entry.round === 11);
-    return receipt?.payload?.outcome ? structuredClone(receipt.payload.outcome) as StandardMatchOutcome : undefined;
+    return receipt?.payload?.outcome ? structuredClone(receipt.payload.outcome) as MatchClientState['outcome'] : undefined;
   }
 
   private submitFouRescue(playerId: string, command: AbilityCommand): DispatchResult {
@@ -8049,7 +8050,8 @@ export class MatchSession {
       runtime?.hostRequests.length || runtime?.pendingPostBattleEvents?.length) return;
     const round = this.state.round.roundNumber;
     if (this.logs.some(entry => entry.type === 'standard_round_end_resolved' && entry.round === round)) return;
-    const hasDedicatedLostbeltRules = LOSTBELT_EVENT_IDS.every(id => runtime?.pack.eventCatalog?.[id] && runtime?.pack.eventRules?.[id]);
+    const hasDedicatedLostbeltRules = LOSTBELT_EVENT_IDS.every(id => eventCardById.has(id) &&
+      runtime?.pack.eventCatalog?.[id] && runtime?.pack.eventRules?.[id]);
     const oliveReplacement = resumeFouRescue || !hasDedicatedLostbeltRules ? undefined :
       settleOlgaRoundEightReplacement(this.state,situationById,climaxSituations.map(row=>row.id));
     if (oliveReplacement) this.state.lostbeltEventPile = createLostbeltEventPile();
@@ -8069,7 +8071,19 @@ export class MatchSession {
       expireTemporaryServantConcealment(this.state);
       dissolveTemporaryAttacks(this.state);
     }
-    const result = resolveStandardRoundEnd(this.state.players, round, winners);
+    const standard = resolveStandardRoundEnd(this.state.players, round, winners);
+    // Normal cleanup has moved this round's situation to the discard pile. Require
+    // the matching same-round cleanup record, not a previous round's discard.
+    const situationDiscards = this.state.situationDiscardPile;
+    const discardedSituation = round === 11 && situationDiscards ? situationDiscards[situationDiscards.length - 1] : undefined;
+    const cleanedSituation = discardedSituation && this.logs.some(entry => entry.type === 'round_cards_discarded' &&
+      entry.round === round && entry.payload?.situation === discardedSituation) ? discardedSituation : undefined;
+    const fantasyTree = fantasyTreeWinnerEvidence(this.state, cleanedSituation);
+    const outcome: MatchClientState['outcome'] = fantasyTree
+      ? { kind: 'winner', round: 11, reason: 'alien_fantasy_tree',
+          winnerPlayerId: fantasyTree.winnerPlayerId, tiedTopPlayerIds: [fantasyTree.winnerPlayerId] }
+      : standard.outcome;
+    const result = outcome ? { ...standard, outcome } : standard;
     if (!resumeFouRescue && result.eliminatedPlayerIds.length && stageFouRescue(this.state)) return;
     const rescuedPlayerId = fouRescuedPlayerId(this.state,result.eliminatedPlayerIds);
     const eventStart=runtime?.events.length ?? 0;
@@ -8119,7 +8133,7 @@ export class MatchSession {
       return [...this.state.players].sort((a,b) => Number(winners.has(b.id))-Number(winners.has(a.id)) || b.vp-a.vp || a.seat-b.seat)
         .map(p => ({playerId:p.id,seat:p.seat,vp:p.vp,rank:winners.has(p.id)?1:1+winners.size+others.filter(o => o.vp>p.vp).length}));
     }
-    const winner = outcome?.kind === 'winner' && (outcome.reason === 'morgan_ideal' || outcome.reason === 'saber_excalibur')
+    const winner = outcome?.kind === 'winner' && (outcome.reason === 'morgan_ideal' || outcome.reason === 'saber_excalibur' || outcome.reason === 'alien_fantasy_tree')
       ? outcome.winnerPlayerId : undefined;
     const ordered = [...this.state.players].sort((a,b) => Number(b.id === winner) - Number(a.id === winner) || b.vp-a.vp);
     return ordered.map(p => ({playerId:p.id,seat:p.seat,vp:p.vp,

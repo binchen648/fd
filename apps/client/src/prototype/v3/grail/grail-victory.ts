@@ -78,6 +78,7 @@ const REASON_LABELS: Record<string, string> = {
   miyama_tiebreak: '深山町裁定胜出',
   morgan_ideal: '摩根 · 理想乡达成',
   saber_excalibur: '誓约胜利之剑 · 终局胜出',
+  alien_fantasy_tree: '空想树 · 异星神战场获胜',
   iliya_heavens_cup: '伊莉雅 · 天之杯共同胜利',
   fou_shared_victory: '福 · 共享胜利',
   unresolved_tie: '顶端平局无法裁定',

@@ -1,0 +1,17 @@
+{
+  "id": "event.alien_god.divine_ocean",
+  "name": "神代巨神海洋",
+  "cardType": "event",
+  "printedReward": 3,
+  "relatedEventSetIds": [],
+  "printedText": "【亚特兰蒂斯】异闻带的隐匿者与【异星神】进入此战场时获得3个【神之遗产】。此战场的玩家获得：“行动阶段：获得9个【神之遗产】。然后支付3X个【神之遗产】，获得X点合计威力（最大为3）和支付4X个【神之遗产】，获得X点魔力。”",
+  "source": {
+    "htmPath": "chm-extract/【异闻带】牌堆.htm",
+    "imagePath": "chm-extract/图包/ScreenShot_2025-10-30_181947_211.png",
+    "reviewedAgainstImage": true
+  },
+  "capability": {
+    "status": "PARTIAL",
+    "notes": "本地验收候选，未准入"
+  }
+}

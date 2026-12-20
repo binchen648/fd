@@ -40,7 +40,7 @@ export function revealProperHumanHistoryOrdinaryEvent(
   moveEventRuleCandidate(state, runtime.pack, candidate.token, 'event_battlefield', {
     locationId: source.locationId, visibility: 'public',
   });
-  const placed = state.eventPlacements.at(-1)!;
+  const placed = state.eventPlacements[state.eventPlacements.length - 1]!;
   placed.ruleInstanceId ??= 'event-rule-' + ++runtime.sequence;
   runtime.abilityUsage[key] = round;
   markBorrowedEvent(state,placed.ruleInstanceId);

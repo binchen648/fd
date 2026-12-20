@@ -1,0 +1,17 @@
+{
+  "id": "event.alien_god.interstellar_mountain_range",
+  "name": "星间都市山脉",
+  "cardType": "event",
+  "printedReward": 5,
+  "relatedEventSetIds": [],
+  "printedText": "【奥林波斯】异闻带的隐匿者与【异星神】不会因此事件牌【败北】。战力结算时，位于此战场合计威力低于21且满足以下任意条件的玩家【败北】（该【败北】效果不会被此事件牌以外的影响无视）：1.于前哨阶段部署于此处。2.未使用令咒。",
+  "source": {
+    "htmPath": "chm-extract/【异闻带】牌堆.htm",
+    "imagePath": "chm-extract/图包/ScreenShot_2025-10-30_182001_203.png",
+    "reviewedAgainstImage": true
+  },
+  "capability": {
+    "status": "PARTIAL",
+    "notes": "本地验收候选，未准入"
+  }
+}
