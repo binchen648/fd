@@ -6,8 +6,8 @@ import {createMatchSession,restoreMatchSession,type MatchSession} from '../../sr
 const auth={persistenceSecret:'independent-master-roster-review',persistenceScope:'independent-master-roster-review'};
 const humans=['p1','p2','p3','p4','p5','p6','p7'];
 const seen=new Map<string,{seed:number;playerId:string}>();
-it('matches 30 unique definitions and resolves all referenced cards',()=>{
- expect(new Set(pack.masters.map(x=>x.id)).size).toBe(30);
+it('matches 31 unique definitions and resolves all referenced cards',()=>{
+ expect(new Set(pack.masters.map(x=>x.id)).size).toBe(31);
  const ids=new Set(pack.cards.map(x=>x.id as string));
  for(const m of pack.masters){
   for(const id of [m.overviewCardId,...m.skillCardIds,...m.commandSpellCardIds])expect(ids.has(id),m.id+' -> '+id).toBe(true);
