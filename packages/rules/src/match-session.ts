@@ -3788,7 +3788,13 @@ export class MatchSession {
     if (golemCloseChoice && !this.hasPendingInteraction(this.state) && !sionMoonRestartPlan(this.state)) this.advanceToNextDecision();
     const tezcatOptIn = result.ok && command.type==='activate_ability' && command.abilityId===TEZCAT_S2_ABILITY_ID;
     if (tezcatOptIn) this.ensureTezcatS2OwnerBattleTurn();
-    if (result.ok && !this.completeIliyaHeavensCup()) this.checkpoint(`${playerId}:${command.type}`);
+    if (result.ok && !this.completeIliyaHeavensCup()) {
+      if ((command.type === 'resolve_response' || command.type === 'decline_this_window') &&
+          committedEvents.some(event => event.type === 'morgan_ideal_np_removed') && readMorganIdealOutcome(this.state)) {
+        this.stopReason = 'match_complete';
+        this.ensureFinalScoring();
+      } else this.checkpoint(`${playerId}:${command.type}`);
+    }
     return { ...result, events:this.withoutPrivateVisualReceipts(result.events), view: Boolean(chainOutcome) || moonRestart || sionMoonRestartPlan(this.state) || resolvingReveal || openingDeckReplacement || respondingToEventChallenge || golemCloseChoice || primaryAliceChoice || tezcatOptIn ? this.projectAbilityView(playerId) : this.projectSessionView(result.view) };
   }
 

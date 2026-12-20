@@ -521,6 +521,11 @@ function availableCardAbilities(s: GameState, sourceId: string, activeGrantsOnly
   const granted = !activeGrantsOnly || active(s, sourceId)
     ? grantedBasicDoubleRemoveAbility(s, sourceId) : undefined;
   const list=granted?[...authored,granted]:[...authored];
+  // A card treated as Luck uses the same optional combat action as printed Luck.
+  if (def && !LUCK_IDS.includes(def.id) && (hasStoryLuck(s,sourceId) || hasCrownLuck(s,sourceId))) {
+    const luck = runtime(s).pack.cards['basic.luck']?.abilities.find(a => a.id === 'basic.luck.immune-to-defeat');
+    if (luck && !list.some(a => a.id === luck.id)) list.push(luck);
+  }
   if(def?.cardType==='command_spell' && moonbackActive(s,sourceId)) {
     for(let i=0;i<MOONBACK_STANDARD.length;i++) for(let j=i+1;j<MOONBACK_STANDARD.length;j++) {
       const id=MOONBACK_PAIR+MOONBACK_STANDARD[i]+'+'+MOONBACK_STANDARD[j];
@@ -1209,6 +1214,12 @@ export function* matchingActiveRuleModifiers(s: GameState, playerId: string, rul
   };
   for (const ongoing of liveOngoing(s)) {
     if (options.sourceIds && !options.sourceIds.has(ongoing.sourceCardId)) continue;
+    if (rule === 'immune_to_defeat' && ongoing.abilityId === 'basic.luck.immune-to-defeat') {
+      const source = s.cards.find(c => c.instanceId === ongoing.sourceCardId);
+      if (!source || source.controllerPlayerId !== ongoing.controllerId ||
+          !matchesLuckName(s, source.instanceId, source.definitionId) ||
+          cardTextSuppressionSource(s, ongoing.sourceCardId, options.battleLocation)) continue;
+    }
     for (const modifier of ongoing.ruleModifiers) {
       if (applies(modifier.controllerId, ongoing.sourceCardId, ongoing.abilityId, modifier.definition)) yield modifier.definition;
     }
@@ -1219,11 +1230,7 @@ export function* matchingActiveRuleModifiers(s: GameState, playerId: string, rul
     if (runtime(s).cardState[card.instanceId]?.faceDown === true) continue;
     if (cardTextSuppressionSource(s, card.instanceId,options.battleLocation)) continue;
     const cardDefinition = runtime(s).pack.cards[card.definitionId];
-    // Read the original Luck ability through its existing immunity consumer, only during battle.
-    const grantedLuck = rule === 'immune_to_defeat' && phase(s) === 'combat' &&
-      card.controllerPlayerId === playerId && active(s,card.instanceId) && (hasStoryLuck(s,card.instanceId) || hasCrownLuck(s,card.instanceId)) &&
-      !LUCK_IDS.includes(card.definitionId) ? runtime(s).pack.cards['basic.luck']?.abilities.find(a=>a.id==='basic.luck.immune-to-defeat') : undefined;
-    for (const ability of grantedLuck ? [...(cardDefinition?.abilities ?? []),grantedLuck] : cardDefinition?.abilities ?? []) {
+    for (const ability of cardDefinition?.abilities ?? []) {
       if (rule === 'immune_to_defeat' && operation === 'add' && card.controllerPlayerId === playerId &&
           active(s, card.instanceId) && isActiveDefeatIgnoreAbility({...ability}, true)) {
         yield {...ability.ruleModifiers[0], rule, operation};
@@ -17037,8 +17044,8 @@ function resolveAlterEgoTransformResponse(s: GameState, ctx: EffectContext, a: A
 }
 
 function isPresenceConcealmentAssassinationCandidate(a: AuthoringAbility): boolean {
-  return (a.kind === 'optional_trigger' && str(a.activation.trigger) === 'after_battle_power_calculated') ||
-    a.effects.some((effect) => str(effect.type) === 'defeat_highest_power_opponents');
+  // Sharing the post-power response window is not an assassination effect.
+  return a.effects.some((effect) => str(effect.type) === 'defeat_highest_power_opponents');
 }
 
 export function isPresenceConcealmentAssassinationSemantic(a: AuthoringAbility): boolean {
@@ -21325,6 +21332,27 @@ export function readSaberExcaliburVictory(s: GameState) {
   return {playerId:owner.id,sourceCardId:source.instanceId,battlefieldId:outcome.battlefieldId,resultId:v.resultId};
 }
 
+function isCielExorcismResponse(s: GameState, choice: { cardInstanceId: string; abilityId: string }): boolean {
+  if (choice.abilityId !== 'exorcism-uncontested-win' ||
+      s.cards.find(c => c.instanceId === choice.cardInstanceId)?.definitionId !== 'master.ciel.skill.s2') return false;
+  const a = abilityDefinition(s, choice.cardInstanceId, choice.abilityId);
+  const [effect] = a.effects;
+  return a.kind === 'optional_trigger' && a.activation.phase === 'combat' &&
+    a.activation.trigger === 'after_controller_wins_battle' && !a.cost.length && !a.targets.length &&
+    !a.creates.length && !a.ruleModifiers.length && a.effects.length === 1 &&
+    effect?.type === 'adjust_victory_points' && effect.player === 'controller' &&
+    Object.keys(effect).every(key => ['type', 'player', 'amount'].includes(key)) &&
+    JSON.stringify(effect.amount) === '{"var":"controller.deployment_bonus"}';
+}
+
+function settleMorganAfterCielResponse(s: GameState, w: ResponseWindow): void {
+  const r = runtime(s);
+  if (w.event.type !== 'after_controller_wins_battle' || r.responseWindows.length ||
+      r.pendingDecision || r.hostRequests.length || !w.choices.length ||
+      !w.choices.every(choice => isCielExorcismResponse(s, choice))) return;
+  settleMorganIdealNativeWin(s, w.event);
+}
+
 function settleMorganIdealNativeWin(s: GameState, event: AbilityEvent): void {
   if (event.type !== 'after_controller_wins_battle' || !event.playerId || !event.resultId ||
     event.battlePhaseResolutionId !== 'battle-phase:' + s.round.roundNumber ||
@@ -21935,21 +21963,10 @@ function processEventWithinDispatch(s: GameState, event: AbilityEvent, openingUp
   const triggered = collectTriggeredAbilities(s, triggerEvent, openingUpkeep).filter(t=>
     !(t.abilityId==='zouken.pseudo-vampire.round-end'&&s.cards.some(c=>c.instanceId===t.cardInstanceId&&c.definitionId==='master.zouken.skill.s4')));
 
-  // The Ciel VP award is independent from removing an NP. Its exact trusted
-  // effect may finish before Morgan without opening a player ordering decision.
-  // Other simultaneous effects still need a shared native ordering continuation.
   const settleMorganAfterCompatibleTriggers = triggerEvent.type === 'after_controller_wins_battle' &&
     !!triggerEvent.playerId && !!morganIdealNativeSource(s, triggerEvent.playerId) &&
-    !collectTriggeredEventRuleAbilities(s, event).length && triggered.every(t => {
-      if (t.controllerId !== triggerEvent.playerId || card(s, t.cardInstanceId).definitionId !== 'master.ciel.skill.s2' ||
-        t.abilityId !== 'exorcism-uncontested-win') return false;
-      const a = abilityDefinition(s, t.cardInstanceId, t.abilityId);
-      const [effect] = a.effects;
-      return a.kind === 'forced_trigger' && !a.cost.length && !a.targets.length && !a.creates.length &&
-        !a.ruleModifiers.length && a.effects.length === 1 && effect?.type === 'adjust_victory_points' &&
-        effect.player === 'controller' && Object.keys(effect).every(key => ['type', 'player', 'amount'].includes(key)) &&
-        JSON.stringify(effect.amount) === '{"var":"controller.deployment_bonus"}';
-    });
+    !collectTriggeredEventRuleAbilities(s, event).length && triggered.every(t =>
+      t.controllerId === triggerEvent.playerId && isCielExorcismResponse(s, t));
   const splitBattleStart = event.type === 'controller_combat_action_window' && shutenBattleStart.has(s);
   if (splitBattleStart) {
     // Board-situation transitions precede this player/event dispatcher.
@@ -24870,6 +24887,7 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
           candidates: options, min: 0, max: 1, context: structuredClone(ctx), remainingEffects: [] };
       } else executeAbility(s, context(s, command.cardInstanceId, command.abilityId, w.event), false, true);
       runtime(s).responseWindows.shift();
+      settleMorganAfterCielResponse(s, w);
       recordCopyableSkillUse(s,playerId,command.cardInstanceId,copyUse);
       break;
     }
@@ -24884,7 +24902,9 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
       }
       if (!w || w.controllerId !== playerId || w.id !== command.windowId) reject('illegal_response', 'Window is not available');
       if(w.opens===ANGEL_GRANT&&eventWinnerChoices(s,w,true).length)reject('illegal_response','Select an eligible defeated player');
-      r.responseWindows.shift(); break;
+      r.responseWindows.shift();
+      settleMorganAfterCielResponse(s, w);
+      break;
     }
     default: reject('illegal_action', 'Unsupported client command');
   }

@@ -339,6 +339,11 @@ describe('P3 S R95 Medusa s2 consumer migration', () => {
       variables: {},
     });
     expect(lucky.abilityRuntime!.pendingPreBattleDefeats).toEqual(first);
+    lucky.round.activePhase = 'battle';
+    lucky.round.prioritySeat = lucky.players.find(p => p.id === 'p2')!.seat;
+    expect(rules.dispatchAbilityCommand(lucky, 'p2', {
+      type: 'activate_ability', cardInstanceId: 'p2-luck', abilityId: 'basic.luck.immune-to-defeat',
+    }).ok).toBe(true);
     const settled = settle(lucky);
     expect(settled.battleResults.at(-1)!.winnerPlayerIds).toEqual(['p2']);
     expect(settled.abilityRuntime!.pendingPreBattleDefeats).toEqual([]);

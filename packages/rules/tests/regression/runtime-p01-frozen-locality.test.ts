@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { MatchSession } from '../../src/match-session';
-import { advanceAbilityPhase, cardManaCost, cardTextSuppressionSource } from '../../src/ability/interpreter';
+import { advanceAbilityPhase, cardManaCost, cardTextSuppressionSource, dispatchAbilityCommand } from '../../src/ability/interpreter';
 import { deriveBattleParticipantsFromState } from '../../src/core/combat-resolver';
 import { immuneToEffectDefeat } from '../../src/ability/effect-defeat';
 import { getEffectiveCardAttributes } from '../../src/ability/card-instance-state';
@@ -108,6 +108,10 @@ it('P01-06 passive text loss stays local when an opponent has an attack at the o
   s.players.find(p=>p.id===alice.id)!.locationId=miyama;
   delete s.abilityRuntime!.cardState[here.instanceId]!.boardLocationId;
   s.round.activePhase='battle';
+  s.round.prioritySeat=alice.seat;
+  expect(dispatchAbilityCommand(s, alice.id, {
+    type: 'activate_ability', cardInstanceId: here.instanceId, abilityId: 'basic.luck.immune-to-defeat',
+  }).ok).toBe(true);
   expect(immuneToEffectDefeat(s,alice.id,miyama)).toBe(true);
   expect(immuneToEffectDefeat(s,alice.id,shinto)).toBe(false);
 });

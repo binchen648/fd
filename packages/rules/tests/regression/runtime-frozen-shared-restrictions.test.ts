@@ -3,6 +3,7 @@ import { dispatchAbilityCommand, initializeActionTurns } from '../../src/ability
 import type { AlicePhantom } from '../../src/ability/alice-play-and-loss';
 import { createMatchSession, restoreMatchSession } from '../../src/match-session';
 import { finishOpening, humans, referenceSevenMasters, referenceSevenServants } from '../acceptance/seven-roster-test-helpers';
+import { applyDefeatStatus } from '../../src/phases/battle-phase';
 import { afterKiritsuguSetup } from '../../src/__tests__/kiritsugu-fixture-opening';
 
 const auth = { persistenceSecret: 'frozen-shared-restrictions-test', persistenceScope: 'frozen-shared-restrictions' };
@@ -114,4 +115,40 @@ it('P01-07 silences one shared seat when the phantom alone is in Sasaki’s batt
   player(saved, caster).locationId = 'shinto';
   expect(tokens(saved, 'aura.sasaki.silence')).toHaveLength(1);
   expect(saved.dispatchPlayerAction(target, terrain).rejection?.code).toBe('ability_forbidden_by_sasaki');
+});
+
+
+it('formal Luck must be used in battle, and Second Blade prevents its use without granting immunity', () => {
+  const abilityId = 'basic.luck.immune-to-defeat';
+  const run = (silenced: boolean) => {
+    const { m, command } = fixture(sasaki);
+    // Both Alice locations are in the same combat, so this does not test the
+    // independent ruling for a pair split across two battlefields.
+    player(m, target).locationId = 'shinto';
+    if (silenced) {
+      prioritize(m, caster);
+      expect(m.dispatchPlayerAction(caster, command).ok).toBe(true);
+    }
+    const luck = active(m, target, 'basic.luck');
+    m.state.round.activePhase = 'battle';
+    prioritize(m, target);
+    const activate = { type: 'activate_ability' as const, cardInstanceId: luck.instanceId, abilityId };
+    const applyIndependentDefeat = (state: typeof m.state) =>
+      applyDefeatStatus(state, target).players.find(p => p.id === target)!.statusEffects ?? [];
+    return { m, luck, activate, applyIndependentDefeat };
+  };
+
+  const free = run(false);
+  expect(free.m.getPlayerView(target).legalActions).toContainEqual(expect.objectContaining(free.activate));
+  expect(free.applyIndependentDefeat(free.m.state)).toContain('defeated');
+  expect(free.m.dispatchPlayerAction(target, free.activate).ok).toBe(true);
+  const restored = restoreMatchSession(free.m.serializeSession(), auth);
+  expect(free.applyIndependentDefeat(restored.state)).not.toContain('defeated');
+  restored.state.abilityRuntime!.cardState[free.luck.instanceId]!.active = false;
+  expect(free.applyIndependentDefeat(restored.state)).toContain('defeated');
+
+  const sealed = run(true);
+  expect(sealed.m.getPlayerView(target).legalActions).not.toContainEqual(expect.objectContaining(sealed.activate));
+  expect(sealed.m.dispatchPlayerAction(target, sealed.activate).rejection?.code).toBe('ability_forbidden_by_sasaki');
+  expect(sealed.applyIndependentDefeat(sealed.m.state)).toContain('defeated');
 });
