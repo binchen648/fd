@@ -1,4 +1,4 @@
-import { projectedSionTrainingCover, projectedSionTrainingTitle, withSionTrainingDetails } from './sion-training-display';
+import { projectedSionTrainingCover, projectedSionTrainingPreview, projectedSionTrainingTitle, withSionTrainingDetails } from './sion-training-display';
 import { genericRulerSealInspection } from './ruler-seal-inspection';
 import { publicMasterRules } from './public-master-rules';
 import { attackIds, cardKeywords } from './table-projection';
@@ -456,6 +456,7 @@ export function projectRemoteRoomFixture(projection: MatchRoomProjection): Playt
       title: projectedSionTrainingTitle(window, match.view.pendingDecision, viewerId),
       controllerId: window.controllerId,
       sourceCardInstanceId: window.sourceCardInstanceId,
+      openingTrainingPreview: projectedSionTrainingPreview(window, match.view.pendingDecision, viewerId, hasMatchingCatalog),
       ...(window.sourceCardInstanceId && window.abilityId ? { abilityId:window.abilityId } : {}),
       ...(window.abilityId === 'caren.s3.bind-opponent' && window.controllerId === viewerId
         ? { publicSeats:Object.fromEntries(match.view.players.map(p=>[p.id,p.seat])) } : {}),

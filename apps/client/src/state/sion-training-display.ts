@@ -1,3 +1,5 @@
+import contentLibrary from '../../../../data/generated/fd-playtest-v1.content-library.json';
+import { resolveCardImageUrl } from './fd-asset-registry';
 import type { InspectableCard } from './playtest-fixture-loader';
 
 export interface SionTrainingCoverDisplay {
@@ -32,6 +34,33 @@ export function projectedSionTrainingTitle(window: {
   return viewerId && window.controllerId === viewerId && window.kind === 'target' &&
     pending?.id === window.id && name ? `实战训练：选择${name}要覆盖的从者技能` : window.title;
 }
+const SION_SCHOOL_NAMES: ReadonlyMap<string, string> = new Map([
+  ['迦勒底·图书馆','master.sion.skill.s2'],
+  ['迦勒底·食堂','master.sion.skill.s3'],
+  ['迦勒底·体育馆','master.sion.skill.s4'],
+]);
+
+export interface SionOpeningTrainingPreview {
+  name: string;
+  rulesZh: string;
+  imageUrl?: string;
+}
+
+/** This is a definition preview before the server creates a physical cover. Never treat it as a playable card. */
+export function projectedSionTrainingPreview(window: {
+  id: string; kind: string; controllerId: string;
+}, pending: { id: string; trainingCoverName?: string } | undefined, viewerId: string | undefined,
+hasMatchingCatalog: boolean): SionOpeningTrainingPreview | undefined {
+  const name = pending?.trainingCoverName;
+  if (!hasMatchingCatalog || !viewerId || window.controllerId !== viewerId || window.kind !== 'target' ||
+      pending?.id !== window.id || !name) return;
+  const definitionId = SION_SCHOOL_NAMES.get(name);
+  if (!definitionId) return;
+  const face = contentLibrary.cards.find(c => c.id === definitionId && c.name === name);
+  if (!face?.printedText) return;
+  return {name,rulesZh:face.printedText,imageUrl:resolveCardImageUrl({definitionId,cardType:'master_skill'})};
+}
+
 /** Display only names of the exact faces already made available for inspection. */
 const SION_SCHOOLS = new Set(['master.sion.skill.s2','master.sion.skill.s3','master.sion.skill.s4']);
 

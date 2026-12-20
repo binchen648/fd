@@ -721,3 +721,19 @@ it('layers an authorized training cover onto its exact original card and keeps e
   expect(screen.queryByRole('button',{name:'检视覆盖牌 图书馆'})).toBeNull();
   expect(screen.queryByText('经验 ×2')).toBeNull();
 });
+
+
+it('opens and closes the current school preview without submitting a choice',async()=>{
+  const {SionOpeningTrainingPreview}=await import('../SionOpeningTrainingPreview');
+  const {container}=render(<SionOpeningTrainingPreview preview={{name:'迦勒底·食堂',rulesZh:'训练：替换为职阶 EX 技能'}}/>);
+  const button=screen.getByRole('button',{name:'查看《迦勒底·食堂》效果'});
+  button.focus();
+  fireEvent.click(button);
+  expect(screen.getByRole('dialog',{name:'检视卡牌：迦勒底·食堂'})).toHaveTextContent('训练：替换为职阶 EX 技能');
+  expect(container.querySelector('form')).toBeNull();
+  const close=screen.getByRole('button',{name:'关闭卡牌检视'});
+  expect(close).toHaveFocus();
+  fireEvent.click(close);
+  expect(screen.queryByRole('dialog')).toBeNull();
+  expect(button).toHaveFocus();
+});

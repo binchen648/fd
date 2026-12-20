@@ -1,4 +1,5 @@
 import './execution-focus.css';
+import { SionOpeningTrainingPreview } from './SionOpeningTrainingPreview';
 import { authorizedChoiceAbility, interactionFace, interactionTitle, isControllerPublicEventResponse, targetChoiceLabel } from './target-choice-display';
 import { TacticDetails, TacticLink, tacticGroups, type TacticEntry } from './TableTactics';
 import { commandKey, submitAttrs } from './table-action-owners';
@@ -314,6 +315,8 @@ export function V3PhaseAbilityPanel({
       {/* Authoritative Server Interaction Windows (target / payment / response / mode / variable) */}
       {windows.map((win) => {
         const selectedIds = selectedTargetsByWindow[win.id] ?? [];
+        const trainingPreview = win.kind === 'target' && viewerPlayerId && win.controllerId === viewerPlayerId
+          ? win.openingTrainingPreview : undefined;
         const isPublicEvent = isControllerPublicEventResponse(win, viewerPlayerId);
         const sourceId = isPublicEvent ? undefined : win.sourceCardInstanceId ?? responseSourceCardId;
         const sourceCard = sourceId ? interactionFace(cardsById.get(sourceId), win.controllerId) : undefined;
@@ -350,7 +353,7 @@ export function V3PhaseAbilityPanel({
               <span>{shroud ? '抹大拉的圣骸布：选择对手和减威幅度' : hassan ? '设定 X 值' : title}</span>
               <span className="v3-ability-window__kind">{{target:'选目标',payment:'支付',response:'响应',mode:'选模式',variable:'选数值'}[win.kind]}</span>
             </div>
-            {sourceCard && (
+            {trainingPreview ? <SionOpeningTrainingPreview preview={trainingPreview} /> : sourceCard && (
               <button
                 type="button"
                 className="v3-ability-window__source is-response-source-pulse"

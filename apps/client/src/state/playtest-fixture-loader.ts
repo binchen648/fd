@@ -112,6 +112,7 @@ export interface ClientAvailableAction {
 }
 
 export interface ClientInteractionWindow {
+  openingTrainingPreview?: import('./sion-training-display').SionOpeningTrainingPreview;
   /** Provided only alongside a visible source by the viewer projection. */
   abilityId?: string;
   publicSeats?: Readonly<Record<string,number>>;
