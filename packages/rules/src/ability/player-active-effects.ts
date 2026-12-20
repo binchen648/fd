@@ -8,7 +8,7 @@ import {
 import type { GameState } from '../schema/game';
 type LocationId = Parameters<typeof getLocationById>[2];
 import { presentInExactField } from './alice-play-and-loss';
-import { currentAmakusaRole } from './amakusa-linked-copy';
+import { currentAmakusaRole, isCurrentAmakusaVassal } from './amakusa-linked-copy';
 import { brynBond } from './brynhildr-bond';
 import { immuneToEffectDefeat } from './effect-defeat';
 import { hasLiveFaceUpCardsPerRoundLimit } from './face-up-cards-per-round';
@@ -226,6 +226,10 @@ export function projectPlayerActiveEffects(
   if (amakusaRole) push({
     id: 'amakusa.role.' + amakusaRole,
     labelZh: amakusaRole === 'leader' ? '红队领袖' : '神仆',
+    ...(amakusaRole === 'leader' ? { relatedPlayerIds: s.players
+      .filter(member => member.id !== playerId && isCurrentAmakusaVassal(s,playerId,member.id))
+      .sort((a,b) => a.seat-b.seat)
+      .map(member => member.id) } : {}),
     stacks: 1,
     tone: 'neutral',
     visibility: 'public',

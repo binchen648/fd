@@ -102,7 +102,11 @@ it('does not expose a participation command from an old room projection', () => 
 it('preserves authoritative public terrain holes rather than assigning by player order',()=>{const p=buildProjection();p.match!.view.terrainSlots={miyama_town:{bonuses:[3,1],occupants:[null,'p1']}};const f=projectRemoteRoomFixture(p)!;const l=f.locations.find(l=>l.id==='miyama_town')!;expect(l.terrainOccupants).toEqual([null,'p1']);});
 
 it('shows the printed color, power, and art of real seven-seat opening attacks', () => {
-  const room = createMatchRoom({ seed: 20260905, hostClientId: 'seat-1' });
+  // Use a real seven-seat roster without a mandatory setup prompt before the opening draw.
+  const room = createMatchRoom({ seed: 20260905, hostClientId: 'seat-1', preserveRosterOrder: true,
+    startingMasterIds: ['master.alice','master.fujino','master.sieg','master.fiore','master.bazett','master.akasha','master.akiha'],
+    startingServantIds: ['servant.jaguarman','servant.shuten','servant.sigurd','servant.molay','servant.achilles','servant.baobhan','servant.amakusa'],
+  });
   for (let seat = 1; seat <= 7; seat++) {
     const id = `seat-${seat}`;
     if (seat > 1) room.joinRoom({ clientId: id, displayName: id });
@@ -1019,4 +1023,72 @@ it('hides legacy printed and live fees for exactly the three Sion schools withou
   const projected=withSionTrainingDetails(legacy);
   expect(projected.map(c=>[c.cost,c.currentManaCost])).toEqual([[2,2],[undefined,undefined],[undefined,undefined],[undefined,undefined]]);
   expect(legacy.every(c=>c.cost===2 && c.currentManaCost===2)).toBe(true);
+});
+
+
+it('projects all five actual Caules Thunder variants to their authorized faces across restore',async()=>{
+  const {createMatchSession,restoreMatchSession}=await import('@fd/rules/match-session');
+  const {projectSevenAuthoringSessionFixture}=await import('./seven-authoring-smoke-fixture');
+  const masters=['master.caules','master.kayneth','master.bazett','master.shinji','master.kiritsugu','master.maiya','master.gatou'];
+  const auth={persistenceSecret:'caules-thunder-view',persistenceScope:'caules-thunder-view'};
+  let session=createMatchSession({...auth,seed:72,preserveRosterOrder:true,startingMasterIds:masters,
+    humanPlayerIds:masters.map((_,i)=>'p'+(i+1))});
+  for(let i=0;i<32;i++){
+    const r=session.state.abilityRuntime!,d=r.pendingDecision,w=r.responseWindows[0];
+    if(!d&&!w)break;
+    const result=d?session.dispatchPlayerAction(d.controllerId,{type:'choose_target',decisionId:d.id,selectedIds:d.candidates.slice(0,d.min)}):
+      session.dispatchPlayerAction(w!.controllerId,{type:'decline_this_window',windowId:w!.id});
+    expect(result.ok,JSON.stringify(result.rejection)).toBe(true);
+  }
+  const owner=session.state.players.find(p=>p.masterCardId==='master.caules')!;
+  const battery=session.state.cards.find(c=>c.ownerPlayerId===owner.id&&c.definitionId==='master.caules.skill.s2')!;
+  const definitions=[
+    ['strength','瘫痪陷阱'],['agility','静电浪涌'],['magic','神经眩晕'],['special','破坏之网'],['typeless','感官超载'],
+  ] as const;
+  for(const [variant] of definitions){
+    const p=session.state.players.find(x=>x.id===owner.id)!;
+    p.locationId='magic_workshop';
+    Object.assign(session.state.round,{activePhase:'battle',prioritySeat:p.seat,roundNumber:session.state.round.roundNumber+1});
+    const answer=session.dispatchPlayerAction(p.id,{type:'activate_ability',cardInstanceId:battery.instanceId,abilityId:'caules.s2.overload'});
+    expect(answer.ok,JSON.stringify(answer.rejection)).toBe(true);
+    const pick=session.state.abilityRuntime!.pendingDecision!;
+    expect(pick.candidates).toContain(variant);
+    expect(session.dispatchPlayerAction(p.id,{type:'choose_target',decisionId:pick.id,selectedIds:[variant]}).ok).toBe(true);
+  }
+  const other=session.state.players.find(p=>p.id!==owner.id)!;
+  function remote(viewerId:string){
+    return projectRemoteRoomFixture({...buildProjection(),
+      viewer:{clientId:viewerId,role:'player',playerId:viewerId,isHost:false},
+      seats:session.state.players.map(p=>({seat:p.seat,playerId:p.id,controller:'human' as const,displayName:p.id,connected:true,ready:true})),
+      match:session.projectToClientState(viewerId)})!;
+  }
+  function ownerFaces(){
+    const common=session.projectToClientState(owner.id).view.cards.filter(c=>c.definitionId==='master.caules.skill.s3');
+    expect(common.map(c=>c.caulesThunderVariant)).toEqual(definitions.map(([variant])=>variant));
+    for(const fixture of [remote(owner.id),projectSevenAuthoringSessionFixture(session,owner.id)]){
+      expect(fixture.cards.filter(c=>c.definitionId==='master.caules.skill.s3').map(c=>c.name)).toEqual(definitions.map(([,name])=>name));
+      for(const [i,[key]] of definitions.entries()){
+        const face=fixture.cards.find(c=>c.instanceId===common[i]?.instanceId);
+        expect(face?.imageUrl).toContain('/master-caules/thunder-'+key+'.png');
+        expect(face?.rulesSummaryZh).toBeTruthy();
+        expect(face?.keywords).toContain('魔术');
+      }
+    }
+    for(const viewer of [other.id,'spectator:observer']){
+      const visible=session.projectToClientState(viewer).view.cards;
+      expect(visible.some(c=>c.caulesThunderVariant||c.definitionId==='master.caules.skill.s3')).toBe(false);
+    }
+  }
+  ownerFaces();
+  session=restoreMatchSession(session.serializeSession(),auth);
+  ownerFaces();
+  // Isolate face-up versus dark attack projection; leave the rest of the native state unchanged.
+  const revealed=session.state.cards.find(c=>c.definitionId==='master.caules.skill.s3')!;
+  revealed.zone='attack_area';
+  revealed.visibility={scope:'public'};
+  const physical=session.state.abilityRuntime!.cardState[revealed.instanceId]!;
+  expect(session.projectToClientState(other.id).view.cards.some(c=>c.caulesThunderVariant)).toBe(false);
+  physical.faceDown=false;
+  expect(session.projectToClientState(other.id).view.cards.find(c=>c.instanceId===revealed.instanceId)?.caulesThunderVariant).toBe('strength');
+  expect(remote(other.id).cards.find(c=>c.instanceId===revealed.instanceId)?.name).toBe('瘫痪陷阱');
 });

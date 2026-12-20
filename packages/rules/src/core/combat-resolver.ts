@@ -4,7 +4,7 @@ import { shinjiGrailPower } from '../ability/shinji-grail-core';
 import { modifierSubtotals } from '../projection/battle-power-subtotals';
 import { situationById } from './match-situations';
 import { publicEventSource, type PublicEventSource } from '../projection/public-event-source';
-import type { BattlePowerBreakdownProjection } from '../ability/types';
+import type { BattlePowerBreakdownProjection, PendingPreBattleDefeat } from '../ability/types';
 import { tigerCount, workshopActive } from '../ability/taiga-stamps';
 import { roundSkillProfileSuppressed } from '../ability/round-skill-profile-capability';
 import { danHonorSuppresses } from '../ability/movement-competition-suppression';
@@ -372,6 +372,15 @@ function consumePreBattleDefeats(s: GameState, field: CombatResolutionInput['bat
   });
 }
 
+function applicablePreBattleDefeatTargets(s: GameState, entry: PendingPreBattleDefeat): string[] {
+  // Only physical player abilities carry opponent-ability immunity. Keep the
+  // recorded controller (not current card control, or the event's revealer).
+  const source = s.cards.find(card => card.instanceId === entry.sourceCardId);
+  if (!source || s.eventPlacements.some(placement => placement.ruleInstanceId === entry.sourceCardId)) return entry.targetPlayerIds;
+  return entry.targetPlayerIds.filter(id =>
+    !isProtectedFromOpponentEffects(s, id, entry.controllerId, entry.battlefieldId as CombatResolutionInput['battlefieldId']));
+}
+
 function sharedAliceDefeats(s: GameState, field: CombatResolutionInput['battlefieldId']): string[] {
   const runtime = s.abilityRuntime;
   if (!runtime) return [];
@@ -389,7 +398,7 @@ function sharedAliceDefeats(s: GameState, field: CombatResolutionInput['battlefi
     const settled = s.battleResults.some(b => b.battlefieldId === other &&
       b.presenceConcealmentDefeatedPlayerIds?.includes(p.id));
     const pre = runtime.pendingPreBattleDefeats?.some(e => e.round === s.round.roundNumber &&
-      e.battlefieldId === other && e.targetPlayerIds.includes(p.id));
+      e.battlefieldId === other && applicablePreBattleDefeatTargets(s, e).includes(p.id));
     return pending || settled || pre ? [p.id] : [];
   });
 }
@@ -1212,7 +1221,7 @@ export function resolveBattlefield(
       entry.round === state.round.roundNumber && entry.battlefieldId === input.battlefieldId);
     const participantIds = new Set(participants.map((participant) => participant.playerId));
     const preBattleTargets = [...new Set([
-      ...matchingPendingPreBattle.flatMap((entry) => entry.targetPlayerIds),
+      ...matchingPendingPreBattle.flatMap((entry) => applicablePreBattleDefeatTargets(state, entry)),
       ...effectDefeatedPlayerIds(state, input.battlefieldId),
       ...sharedAliceDefeats(state, input.battlefieldId),
     ])]
@@ -1351,7 +1360,7 @@ export function resolveBattlefield(
     entry.round === settlementState.round.roundNumber && entry.battlefieldId === input.battlefieldId);
   const participantIds = new Set(ranked.map((participant) => participant.playerId));
   const preBattleTargets = [...new Set([
-      ...matchingPendingPreBattle.flatMap((entry) => entry.targetPlayerIds),
+      ...matchingPendingPreBattle.flatMap((entry) => applicablePreBattleDefeatTargets(settlementState, entry)),
       ...effectDefeatedPlayerIds(settlementState, input.battlefieldId),
       ...sharedAliceDefeats(settlementState, input.battlefieldId),
     ])]

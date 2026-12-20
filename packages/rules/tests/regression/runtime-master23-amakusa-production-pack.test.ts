@@ -37,10 +37,11 @@ it('uses the real production master pool, allocates Amakusa and leaves Bazett in
   }
   function checkRoles(projectedSession: typeof session) {
     for (const viewer of ['p1','p7','p2','spectator:observer']) {
-      const view=projectedSession.getPlayerView(viewer);
+      const view=projectedSession.getClientProjection(viewer).view;
       const roleTokens=(id:string)=>view.players.find(p=>p.id===id)?.tokens?.filter(t=>t.id.startsWith('amakusa.role.'));
-      expect(roleTokens('p7')).toEqual([expect.objectContaining({id:'amakusa.role.leader',labelZh:'红队领袖',visibility:'public'})]);
+      expect(roleTokens('p7')).toEqual([expect.objectContaining({id:'amakusa.role.leader',labelZh:'红队领袖',visibility:'public',relatedPlayerIds:['p1']})]);
       expect(roleTokens('p1')).toEqual([expect.objectContaining({id:'amakusa.role.vassal',labelZh:'神仆',visibility:'public'})]);
+      expect(roleTokens('p1')?.[0]).not.toHaveProperty('relatedPlayerIds');
       expect(roleTokens('p2') ?? []).toEqual([]);
       for (const id of ['p1','p7']) {
         const raw = JSON.stringify(roleTokens(id));
@@ -59,4 +60,22 @@ it('uses the real production master pool, allocates Amakusa and leaves Bazett in
   const restored=restoreMatchSession(saved,auth);
   check(restored.state);
   checkRoles(restored);
+  // An ended relationship is immediately absent without replaying or altering the previous signed state.
+  restored.state.players.find(p=>p.id==='p1')!.status='eliminated';
+  const view=restored.getClientProjection('spectator:observer').view;
+  expect(view.players.find(p=>p.id==='p7')?.tokens?.find(t=>t.id==='amakusa.role.leader')?.relatedPlayerIds).toEqual([]);
+  expect(view.players.find(p=>p.id==='p1')?.tokens?.some(t=>t.id==='amakusa.role.vassal') ?? false).toBe(false);
+
+  // Projection-only fixture: each leader independently resolves active relations in its own seat context.
+  const state=restored.state, flags=state.abilityRuntime!.structuredPlayerFlagsByPlayer!;
+  const first=state.players.find(p=>p.id==='p7')!, second=state.players.find(p=>p.id==='p6')!;
+  second.masterCardId=owner;
+  (flags.p6??={})['amakusa.leaderSeat']=second.seat;
+  (flags.p3??={})['amakusa.memberSeat']=second.seat;
+  (flags.p4??={})['amakusa.memberSeat']=first.seat;
+  (flags.p2??={})['amakusa.pendingSeat']=first.seat;
+  const role=(id:string)=>restored.getClientProjection('spectator:observer').view.players.find(p=>p.id===id)
+    ?.tokens?.find(t=>t.id==='amakusa.role.leader')?.relatedPlayerIds;
+  expect(role('p6')).toEqual(['p3']);
+  expect(role('p7')).toEqual(['p4']);
 });
