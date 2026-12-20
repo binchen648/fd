@@ -32,6 +32,8 @@ import { BATTLE_LOSS_WAIVER_EFFECT, BATTLE_LOSS_WAIVER_TRIGGER, isBattleLossWaiv
 import { CONTROLLER_CHALLENGED_EVENT_HERE, EVENT_CHALLENGE, EVENT_PLACEMENT_REVEALED, isControllerBasePowerMultiplier } from './event-challenge';
 import { isAcceptedPermanentReturnedSkillTuningAbility } from './permanent-skill-tuning-capability';
 import { FOU_RESCUE_CARD, FOU_RESCUE_EFFECT, isExactFouRescueAbility } from './fou-elimination-rescue';
+import { SHIROU_SWORD, SHIROU_SWORD_AURA_EFFECT, isShirouSwordAura } from './shirou-golden-sword';
+import { SHIROU_MASTER, SHIROU_AVALON_CARD, SHIROU_AVALON_EFFECT, isExactShirouAvalonAbility } from './shirou-elimination-rescue';
 import {
   RIN, RIN_ASCENSION, RIN_ASCENSION_AURA_EFFECT, RIN_ASCENSION_GAIN_SPENT_EFFECT, RIN_ASCENSION_REMOVE_EFFECT,
   isRinAscensionAura, isRinAscensionGainSpent, isRinAscensionRemove,
@@ -1142,6 +1144,8 @@ OPPONENT_CARD_ZONE_PROTECTION,
 ]);
 for (const type of ['permanent_returned_skill_tuning','controller_spent_command_seal_this_round','returned_to_skill_this_round']) supportedTypes.add(type);
 supportedTypes.add(FOU_RESCUE_EFFECT);
+supportedTypes.add(SHIROU_AVALON_EFFECT);
+supportedTypes.add(SHIROU_SWORD_AURA_EFFECT);
 supportedTypes.add(RIN_ASCENSION_AURA_EFFECT);
 supportedTypes.add(RIN_ASCENSION_GAIN_SPENT_EFFECT);
 supportedTypes.add(RIN_ASCENSION_REMOVE_EFFECT);
@@ -3796,7 +3800,15 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
           (cardId!==FOU_RESCUE_CARD || !isExactFouRescueAbility(candidateAbility))) {
         issue('fouRescue.gateway','Fou rescue requires its exact unlocked-source contract',id);
       }
-
+      if (candidateAbility.effects.some(e => e.type === SHIROU_SWORD_AURA_EFFECT) &&
+          (str(root.id) !== SHIROU_MASTER || cardId !== SHIROU_SWORD || raw.initialPlacement !== 'outside_game' ||
+            str(raw.cardType) !== 'master_skill' || !isShirouSwordAura(candidateAbility))) {
+        issue('shirouSword.gateway', 'Golden Sword power requires the exact ascension source', id);
+      }
+      if (candidateAbility.effects.some(e => e.type === SHIROU_AVALON_EFFECT) &&
+          (cardId !== SHIROU_AVALON_CARD || !isExactShirouAvalonAbility(candidateAbility))) {
+        issue('shirouAvalon.gateway', 'Shirou rescue requires its exact printed source contract', id);
+      }
       if (candidateAbility.effects.some(effect=>effect.type==='record_master_directive' && rinOpeningDirective(effect.directive)) &&
           !isRinOpeningAbility(str(root.id),cardId,candidateAbility)) {
         issue('effects','Rin opening directive requires its exact printed trigger and source',id);

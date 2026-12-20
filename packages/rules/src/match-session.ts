@@ -162,6 +162,7 @@ import type { GameState, PhaseName, ScoringReasonBreakdown } from './schema/game
 import { recordFouSkillReturn } from './ability/permanent-skill-tuning-capability';
 import { commitFouRescueChoice, fouRescuedPlayerId, fouSharedWinners, isFouRescueDecision,
   settleFouRescue, stageFouRescue } from './ability/fou-elimination-rescue';
+import { settleShirouAvalon } from './ability/shirou-elimination-rescue';
 import type { CompiledPlaytestContentLibrary } from '@fd/content';
 import { deriveBattleParticipantsFromState, resolveBattlefield, projectCurrentPlayerPowerBreakdowns } from './core/combat-resolver';
 import { applyBattleScoring, settleReconRewardsAtPowerSettlement } from './core/scoring-resolver';
@@ -7934,8 +7935,8 @@ export class MatchSession {
     const result = resolveStandardRoundEnd(this.state.players, round, winners);
     if (!resumeFouRescue && result.eliminatedPlayerIds.length && stageFouRescue(this.state)) return;
     const rescuedPlayerId = fouRescuedPlayerId(this.state,result.eliminatedPlayerIds);
-    const eliminatedPlayerIds = rescuedPlayerId
-      ? result.eliminatedPlayerIds.filter(id=>id!==rescuedPlayerId) : result.eliminatedPlayerIds;
+    const eliminatedPlayerIds = settleShirouAvalon(this.state, rescuedPlayerId
+      ? result.eliminatedPlayerIds.filter(id=>id!==rescuedPlayerId) : result.eliminatedPlayerIds);
     const eventStart=runtime?.events.length ?? 0;
     const eliminated:AutomaticReceipt[]=[];
     for (const player of this.state.players) if (eliminatedPlayerIds.includes(player.id) && player.status!=='eliminated') {

@@ -58,7 +58,6 @@
   ],
   "authoringMasterRuleFiles": [
     "data/authoring/masters/master.ciel.json",
-    "data/authoring/masters/master.shiki-ryougi.json",
-    "data/authoring/masters/master.shirou-emiya.json"
+    "data/authoring/masters/master.shiki-ryougi.json"
   ]
 }
