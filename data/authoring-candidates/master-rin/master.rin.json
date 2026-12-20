@@ -1,0 +1,192 @@
+{
+  "schemaVersion": "fd-card-authoring-v1",
+  "archiveType": "master_skill_card_archive",
+  "id": "master.rin",
+  "name": "远坂凛",
+  "class": "Master",
+  "publicInformation": {
+    "type": "master_package",
+    "initialMana": 4
+  },
+  "sources": [
+    {
+      "id": "rin_chm",
+      "type": "chm_html",
+      "path": "chm-extract/远坂凛.htm"
+    }
+  ],
+  "cards": [
+    {
+      "id": "master.rin.skill.s1",
+      "name": "宝石魔术",
+      "source": {
+        "htmPath": "chm-extract/远坂凛.htm",
+        "imagePath": "chm-extract/图包/ScreenShot_2025-10-30_191812_276.png",
+        "imageIndex": 0,
+        "imageSha256": "c0a7cc73799f48489c650140b4b52afd336e0f9118e6d7412adcba27f7a0a95b",
+        "reviewedAgainstImage": true
+      },
+      "cardType": "master_skill",
+      "owner": {
+        "type": "master",
+        "id": "master.rin"
+      },
+      "printedText": "游戏开始时，你获得10枚【宝石】。高潮阶段时你可以在【宝石】上选择相同的选项，每个选项至多3次（共计9次）。",
+      "cardFace": {
+        "typeLabel": "被动",
+        "attributes": []
+      },
+      "playTiming": {
+        "mode": "ability_only"
+      },
+      "playRequirements": [],
+      "abilities": [
+        {
+          "id": "rin.gems.opening-stock",
+          "kind": "forced_trigger",
+          "printedClause": "游戏开始时，你获得10枚【宝石】。",
+          "activation": {
+            "trigger": "game_start"
+          },
+          "effects": [
+            {
+              "type": "record_master_directive",
+              "directive": "rin_native_opening_gem_stock"
+            }
+          ],
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        }
+      ]
+    },
+    {
+      "id": "master.rin.skill.s1a",
+      "name": "绝对服从的命令",
+      "source": {
+        "htmPath": "chm-extract/远坂凛.htm",
+        "imagePath": "chm-extract/图包/ScreenShot_2025-10-30_191812_276.png",
+        "imageIndex": 0,
+        "imageSha256": "c0a7cc73799f48489c650140b4b52afd336e0f9118e6d7412adcba27f7a0a95b",
+        "reviewedAgainstImage": true
+      },
+      "cardType": "master_skill",
+      "owner": {
+        "type": "master",
+        "id": "master.rin"
+      },
+      "printedText": "你必须于第一回合使用一枚令咒。否则于该回合结束失去一枚令咒。若你以该令咒获得了魔力，战斗阶段结束后，你失去4点魔力。",
+      "cardFace": {
+        "typeLabel": "被动",
+        "attributes": []
+      },
+      "playTiming": {
+        "mode": "ability_only"
+      },
+      "playRequirements": [],
+      "abilities": [
+        {
+          "id": "rin.seal.first-round-missed",
+          "kind": "forced_trigger",
+          "printedClause": "你必须于第一回合使用一枚令咒。否则于该回合结束失去一枚令咒。",
+          "activation": {
+            "trigger": "round_end"
+          },
+          "effects": [
+            {
+              "type": "record_master_directive",
+              "directive": "rin_native_first_round_seal_missed"
+            }
+          ],
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        }
+      ]
+    },
+    {
+      "id": "master.rin.skill.gem",
+      "name": "宝石",
+      "source": {
+        "htmPath": "chm-extract/远坂凛.htm",
+        "imagePath": "chm-extract/图包/ScreenShot_2025-10-30_191817_604.png",
+        "imageIndex": 1,
+        "imageSha256": "da4756ced223996db9ccf1a21bce891ed95f799ca60bc9071ad8c85838fc37a1",
+        "reviewedAgainstImage": true
+      },
+      "cardType": "master_skill",
+      "owner": {
+        "type": "master",
+        "id": "master.rin"
+      },
+      "printedText": "〈每局游戏限一次〉\n行动阶段：选择一项本回合没有选择过的选项：\n-获得1点魔力。\n-打出一张游戏外的【阴炁弹】。\n-弃置1–3张牌，然后抽取相同数量的牌。",
+      "cardFace": {
+        "typeLabel": "阶段能力",
+        "attributes": []
+      },
+      "playTiming": {
+        "mode": "ability_only"
+      },
+      "playRequirements": [],
+      "initialPlacement": "outside_game",
+      "abilities": [
+        {
+          "id": "rin.gem.mana",
+          "kind": "phase_action",
+          "printedClause": "获得1点魔力。",
+          "activation": {
+            "phase": "action",
+            "opens": "controller_action_window"
+          },
+          "targets": [],
+          "effects": [
+            {
+              "type": "record_master_directive",
+              "directive": "rin_gem_mana"
+            }
+          ],
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        },
+        {
+          "id": "rin.gem.exchange",
+          "kind": "phase_action",
+          "printedClause": "弃置1–3张牌，然后抽取相同数量的牌。",
+          "activation": {
+            "phase": "action",
+            "opens": "controller_action_window"
+          },
+          "targets": [
+            {
+              "id": "rin_gem_owned_hand",
+              "type": "card_instance",
+              "scope": {
+                "zone": "hand",
+                "owner": "controller",
+                "controller": "self"
+              },
+              "count": {
+                "min": 0,
+                "max": 3
+              }
+            }
+          ],
+          "effects": [
+            {
+              "type": "record_master_directive",
+              "directive": "rin_gem_exchange"
+            }
+          ],
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        }
+      ]
+    }
+  ]
+}

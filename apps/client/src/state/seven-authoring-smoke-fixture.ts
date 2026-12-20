@@ -587,6 +587,10 @@ export function projectSevenAuthoringSessionFixture(session: MatchSession, viewe
       name: player.id === viewerId ? '你' : `玩家 ${player.seat}`,
       masterName: pairing.master.name,
       servantName: pairing.servant.name,
+      ...(projectedPlayer?.servantPackage?.class ? { servantClass: projectedPlayer.servantPackage.class } : {}),
+      ...(typeof projectedPlayer?.servantPackage?.publicInformation?.gender === 'string'
+        ? { servantGender: projectedPlayer.servantPackage.publicInformation.gender }
+        : {}),
       location: player.locationId ? locationLabels[player.locationId] : '未部署',
       vp: player.vp,
       mana: player.mana,

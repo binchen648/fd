@@ -359,6 +359,10 @@ export function projectRemoteRoomFixture(projection: MatchRoomProjection): Playt
         masterImageUrl: resolveEntityImageUrl('master',player.masterCardId),
         ...(player.servantPackage ? {servantImageUrl:resolveEntityImageUrl('servant',player.servantPackage.id)} : {}),
         servantName: player.servantPackage?.name ?? '真名未公开',
+        ...(player.servantPackage?.class ? { servantClass: player.servantPackage.class } : {}),
+        ...(typeof player.servantPackage?.publicInformation?.gender === 'string'
+          ? { servantGender: player.servantPackage.publicInformation.gender }
+          : {}),
         location: player.locationId ? locationLabels[player.locationId] ?? player.locationId : '未部署',
         vp: player.vp,
         mana: player.mana,

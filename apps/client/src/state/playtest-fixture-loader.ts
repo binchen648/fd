@@ -177,6 +177,8 @@ export interface PlaytestClientFixture {
     name: string;
     masterName: string;
     servantName: string;
+    servantClass?: string;
+    servantGender?: string;
     location: string;
     vp: number;
     mana: number;

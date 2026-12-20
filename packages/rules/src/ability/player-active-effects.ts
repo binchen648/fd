@@ -901,14 +901,35 @@ export function projectPlayerActiveEffects(
     });
   }
   if (hooks.molayIsForeigner(s, playerId)) {
+    const fridayActive = hooks.molayFridayActive(s, playerId);
     push({
       id: 'mark.molay.foreigner',
-      labelZh: '降临者',
+      labelZh: fridayActive ? '女性降临者' : '降临者',
       stacks: 1,
       tone: 'neutral',
       visibility: 'public',
-      cleanup: hooks.molayFridayActive(s, playerId) ? 'while_source_active' : 'expire_at_round_end',
-      summaryZh: '当前处于【降临者】形态',
+      cleanup: fridayActive ? 'while_source_active' : 'expire_at_round_end',
+      summaryZh: fridayActive ? '13号星期五：雅克当前处于【女性】【降临者】形态' : '当前处于【降临者】形态',
+      iconKey: 'star',
+    });
+  }
+  const molayTemptSource = s.cards.find(
+    (c) =>
+      c.definitionId === 'servant.molay.skill.sc-molay-3' &&
+      c.ownerPlayerId === c.controllerPlayerId &&
+      r.usedAbilities[JSON.stringify(['molay-tempted', c.instanceId, playerId])] === currentRound + 1,
+  );
+  if (molayTemptSource) {
+    push({
+      id: 'mark.molay.tempted',
+      labelZh: '已被劝诱',
+      stacks: 1,
+      tone: 'neutral',
+      visibility: 'public',
+      cleanup: 'expire_at_round_end',
+      expiresAtRound: currentRound,
+      ...(molayTemptSource.visibility.scope === 'public' ? { sourceCardInstanceId: molayTemptSource.instanceId } : {}),
+      summaryZh: '堕落的授职：下回合开始时创造并激活一张临时的【领域外生命】',
       iconKey: 'star',
     });
   }

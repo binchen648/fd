@@ -2,7 +2,7 @@
   "schemaVersion": "fd-playtest-evidence-report-v1",
   "packId": "fd-playtest-v1",
   "summary": {
-    "masters": 30,
+    "masters": 31,
     "servants": 102,
     "events": 80,
     "blockingIssues": 0
@@ -3361,6 +3361,110 @@
       "htmPath": "chm-extract/斯堪的纳维亚·佩佩隆奇诺.htm",
       "imagePath": "../../Fate_Domination-开发版/images/masters/斯堪的纳维亚·佩佩隆奇诺.png",
       "imageIndex": 7,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
+      "entityId": "master.rin",
+      "displayName": "远坂凛",
+      "entityKind": "master",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/远坂凛.htm",
+      "imagePath": "chm-extract/图包/ScreenShot_2025-10-30_191812_276.png",
+      "imageIndex": 0,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
+      "entityId": "master.rin.command-spell",
+      "displayName": "令咒",
+      "entityKind": "command_spell",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/远坂凛.htm",
+      "imagePath": "chm-extract/图包/ScreenShot_2025-10-30_191834_723.png",
+      "imageIndex": 4,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
+      "entityId": "master.rin.overview",
+      "displayName": "远坂凛",
+      "entityKind": "master_overview",
+      "capabilityStatus": "FULL",
+      "htmPath": "chm-extract/远坂凛.htm",
+      "imagePath": "chm-extract/图包/ScreenShot_2025-10-30_191812_276.png",
+      "imageIndex": 0,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
+      "entityId": "master.rin.skill.ascension",
+      "displayName": "宝石剑泽尔里奇",
+      "entityKind": "master_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/远坂凛.htm",
+      "imagePath": "chm-extract/图包/ScreenShot_2025-10-30_191839_829.png",
+      "imageIndex": 5,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
+      "entityId": "master.rin.skill.gandr",
+      "displayName": "阴炁弹",
+      "entityKind": "master_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/远坂凛.htm",
+      "imagePath": "chm-extract/图包/ScreenShot_2025-10-30_191828_124.png",
+      "imageIndex": 2,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
+      "entityId": "master.rin.skill.gem",
+      "displayName": "宝石",
+      "entityKind": "master_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/远坂凛.htm",
+      "imagePath": "chm-extract/图包/ScreenShot_2025-10-30_191817_604.png",
+      "imageIndex": 1,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
+      "entityId": "master.rin.skill.s1",
+      "displayName": "宝石魔术",
+      "entityKind": "master_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/远坂凛.htm",
+      "imagePath": "chm-extract/图包/ScreenShot_2025-10-30_191812_276.png",
+      "imageIndex": 0,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
+      "entityId": "master.rin.skill.s1a",
+      "displayName": "绝对服从的命令",
+      "entityKind": "master_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/远坂凛.htm",
+      "imagePath": "chm-extract/图包/ScreenShot_2025-10-30_191812_276.png",
+      "imageIndex": 0,
       "reviewedAgainstImage": true,
       "issueCodes": [
         "SOURCE_ASSET_UNVERIFIED"
@@ -12300,6 +12404,62 @@
       "code": "SOURCE_ASSET_UNVERIFIED",
       "message": "master.peperoncino.skill.s4 source image was not verified in this checkout: ../../Fate_Domination-开发版/images/masters/斯堪的纳维亚·佩佩隆奇诺.png",
       "entityId": "master.peperoncino.skill.s4",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "master.rin source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-10-30_191812_276.png",
+      "entityId": "master.rin",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "master.rin.command-spell source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-10-30_191834_723.png",
+      "entityId": "master.rin.command-spell",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "master.rin.overview source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-10-30_191812_276.png",
+      "entityId": "master.rin.overview",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "master.rin.skill.ascension source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-10-30_191839_829.png",
+      "entityId": "master.rin.skill.ascension",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "master.rin.skill.gandr source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-10-30_191828_124.png",
+      "entityId": "master.rin.skill.gandr",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "master.rin.skill.gem source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-10-30_191817_604.png",
+      "entityId": "master.rin.skill.gem",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "master.rin.skill.s1 source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-10-30_191812_276.png",
+      "entityId": "master.rin.skill.s1",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "master.rin.skill.s1a source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-10-30_191812_276.png",
+      "entityId": "master.rin.skill.s1a",
       "field": "source.imagePath",
       "blocking": false
     },

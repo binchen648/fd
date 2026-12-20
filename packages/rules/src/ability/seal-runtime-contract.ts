@@ -1,5 +1,34 @@
-import {hostOperations,type AuthoringAbility,type RuleNode} from './types';
+import {hostOperations,type AbilityDefinitionPack,type AuthoringAbility,type RuleNode} from './types';
 import {node,nodes,str} from './loader';
+import type {CardInstance} from '../schema/card';
+import type {ExecutableCardPack} from './executable-card-pack';
+
+const perVerifiedWinSealDefinitions = new Map([
+  ['master.shirou-emiya.command-spell',"行动阶段：总威力+2。如果你本回合每赢得一场战斗，获得2战果。"],
+  ['master.rin.command-spell',"行动阶段：总威力+2。如果你本回合每赢得一场战斗，获得2战果。"],
+]);
+export const EACH_VERIFIED_WIN_SEAL = 'normalized_command_spell_each_victory';
+export const isPerVerifiedWinSealDefinition = (id: string): boolean => perVerifiedWinSealDefinitions.has(id);
+
+/** Only the registered original print has the per-battle award, not Gatou's first-winner wording. */
+export function isPerVerifiedWinSealSource(source: CardInstance, playerId: string, masterId: string): boolean {
+  return isPerVerifiedWinSealDefinition(source.definitionId) && source.definitionId === masterId + '.command-spell' &&
+    source.zone === 'skill' && source.instanceId === playerId + '-' + source.definitionId &&
+    source.ownerPlayerId === playerId && source.controllerPlayerId === playerId && source.generatedBy === undefined;
+}
+
+type SealProvenancePack = AbilityDefinitionPack & Partial<Pick<ExecutableCardPack, 'fallbackCommandSpells' | 'sourceMap'>>;
+/** The compiler gives authored and default seals identical definition and instance IDs. */
+export function hasPerVerifiedWinSealPrint(pack: SealProvenancePack, definitionId: string, masterId: string): boolean {
+  return isPerVerifiedWinSealDefinition(definitionId) && definitionId === masterId + '.command-spell' &&
+    pack.schemaVersion === 'fd-executable-card-pack-v1' && pack.fallbackCommandSpells !== undefined &&
+    !Object.prototype.hasOwnProperty.call(pack.fallbackCommandSpells, masterId) &&
+    pack.cards[definitionId]?.cardType === 'command_spell' &&
+    pack.cards[definitionId]?.abilities.some(ability => ability.id === 'command-spell.power-victory' &&
+      ability.printedClause === perVerifiedWinSealDefinitions.get(definitionId)) === true &&
+    pack.characters?.[masterId]?.cardIds.includes(definitionId) === true &&
+    pack.sourceMap?.[definitionId]?.archiveId === masterId;
+}
 const only=(n:RuleNode,keys:string[])=>Object.keys(n).every(k=>keys.includes(k));
 export type SealPlan={kind:'movement';effects:RuleNode[];directive?:string}|{kind:'total_power';effects:RuleNode[];modifier:RuleNode;directive:string};
 /** Closed typed normalization: never infer a permission from a directive alone. */
