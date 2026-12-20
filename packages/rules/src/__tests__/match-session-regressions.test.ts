@@ -3,7 +3,14 @@ import { describe, expect, it } from 'vitest';
 import { createMatchSession, resolveBattlefield, restoreMatchSession, type GameState } from '../index';
 import type { ActivateAbilityAction } from '../ability/types';
 
-import { referenceSevenMasters, referenceSevenServants } from '../../tests/acceptance/seven-roster-test-helpers';
+// Keep these gameplay fixtures independent of additions to the playable roster.
+const referenceSevenMasters = [
+  'master.kayneth', 'master.shinji', 'master.kiritsugu', 'master.maiya', 'master.gatou', 'master.irisviel', 'master.olga-marie',
+] as const;
+const referenceSevenServants = [
+  'servant.artoriac', 'servant.drake', 'servant.achilles', 'servant.artoria-alt',
+  'servant.ereshkigal', 'servant.tomoe', 'servant.kintoki',
+] as const;
 
 function mutableState(session: ReturnType<typeof createMatchSession>): GameState {
   return (session as unknown as { state: GameState }).state;
