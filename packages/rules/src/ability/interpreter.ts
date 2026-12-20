@@ -8908,6 +8908,12 @@ function moveCard(s: GameState, id: string, zone: string, origin?: { sourceCardI
     if (remaining.length) runtime(s).battleLoserSetAsideSkills = remaining;
     else delete runtime(s).battleLoserSetAsideSkills;
   }
+  if (moved && fromZone === 'removed_from_game' && zone === 'skill') {
+    if (runtime(s).cardState[id]) delete runtime(s).cardState[id]!.removeAtRoundEnd;
+    const recoveredDef = definition(s, id);
+    const recoveredLimit = recoveredDef ? perGamePlayLimit(recoveredDef) : undefined;
+    if (recoveredLimit) delete runtime(s).abilityUsage[`play:${id}:${recoveredLimit.key}`];
+  }
   if(moved&&zone!=='skill'&&(c.definitionId===liPeak||c.definitionId===liBaji)){
     delete runtime(s).abilityUsage['li-peak:'+id+':'+c.controllerPlayerId];delete runtime(s).abilityUsage['li-peak-expires:'+id];delete runtime(s).abilityUsage['li-baji:'+id+':'+c.controllerPlayerId];
   }
@@ -25931,6 +25937,18 @@ function playBatch(s: GameState, playerId: string, choices: BabylonPlay[], quota
         limit?.key === 'sc-tezcat-3.seal-play-cost' && limit.uses === 1 &&
         cardPlayCommandSealCost(playedDefinition)?.abilityId === limit.key &&
         playedDefinition.abilities.some(a => a.id === 'sc-tezcat-3.defeat-engaged' && isAcceptedDefeatAllEngagedOpponentsAbility(a))) {
+      runtime(s).cardState[c.cardInstanceId]!.removeAtRoundEnd = true;
+    } else if (
+        !c.faceDown &&
+        limit !== undefined &&
+        limit.uses === 1 &&
+        playedDefinition.id !== 'servant.tezcat.skill.sc-tezcat-3' &&
+        ['servant_skill', 'master_skill'].includes(playedDefinition.cardType) &&
+        !residualAttackInstance(s, c.cardInstanceId) &&
+        playedDefinition.abilities.some(
+          a => a.id === limit.key && (a.kind === 'declaration_reveal' || (a.kind === 'passive' && a.printedClause.includes('每局游戏限一次'))),
+        )
+    ) {
       runtime(s).cardState[c.cardInstanceId]!.removeAtRoundEnd = true;
     }
     if (lancePowerBeforePlay !== undefined) runtime(s).cardState[c.cardInstanceId]!.permanentPowerBonus = lancePowerBeforePlay;
