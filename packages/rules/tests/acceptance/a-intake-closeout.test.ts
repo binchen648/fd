@@ -69,7 +69,7 @@ describe('A intake A3 real Session ordinary loss versus assigned defeat', () => 
 
 
 describe('Current seven-roster registration audit (not execution credit)', () => {
-  it('keeps 14 archives and 102 unique ability identities compiled into the actual Session pack', () => {
+  it('keeps 14 archives and all historical and restored ascension identities compiled into the actual Session pack', () => {
     const manifest = JSON.parse(readFileSync('data/packs/fd-playtest-v1/pack.json', 'utf8'));
     const ids = ['master.kayneth','master.shinji','master.kiritsugu','master.maiya','master.gatou','master.irisviel','master.olga-marie',
       'servant.artoriac','servant.drake','servant.achilles','servant.artoria-alt','servant.ereshkigal','servant.tomoe','servant.kintoki'];
@@ -78,14 +78,21 @@ describe('Current seven-roster registration audit (not execution credit)', () =>
     expect(archives).toHaveLength(14);
     expect(new Set(archives.map(a => a.id)).size).toBe(14);
     const identities = archives.flatMap(a => a.cards.flatMap((c: any) => c.abilities.map((ability: any) => `${a.id}/${c.id}/${ability.id}`)));
-    expect(identities).toHaveLength(102);
+    const restoredAscensions = [
+      'master.kayneth/master.kayneth.skill.ascension/kayneth.ascension.retain-attacks',
+      'master.kayneth/master.kayneth.skill.ascension/kayneth.ascension.reveal-volumen',
+      'master.maiya/master.maiya.skill.ascension/maiya.ascension.dessert-fanatic',
+      'master.shinji/master.shinji.skill.ascension/shinji.ascension.grail-core',
+    ];
+    expect(identities).toEqual(expect.arrayContaining(restoredAscensions));
+    expect(identities.filter((id: string) => !restoredAscensions.includes(id))).toHaveLength(102);
     expect(identities).toEqual(expect.arrayContaining(["master.kayneth/master.kayneth.deck.volumen-hydrargyrum-alt/volumen.extra-play","master.kayneth/master.kayneth.deck.volumen-hydrargyrum-alt/volumen.tracking","master.kayneth/master.kayneth.deck.volumen-hydrargyrum-zero/volumen.extra-play","master.kayneth/master.kayneth.deck.volumen-hydrargyrum-zero/volumen.boiling-blood","master.kiritsugu/master.kiritsugu.skill.ascension/kiritsugu.ascension.cold-blooded-killer","master.gatou/master.gatou.skill.ascension/gatou.ascension.win-recovery","master.irisviel/master.irisviel.skill.ascension/irisviel.ascension.retain-basic","master.irisviel/master.irisviel.skill.ascension/irisviel.ascension.magic-power"]));
-    expect(new Set(identities).size).toBe(102);
+    expect(new Set(identities).size).toBe(identities.length);
     const runtime = createMatchSession({ startingServantIds: referenceSevenServants, seed: 20260907 }).state.abilityRuntime!;
     for (const a of archives) for (const c of a.cards) for (const ability of c.abilities) {
       expect(runtime.pack.cards[c.id]?.abilities.some(b => b.id === ability.id), `${c.id}/${ability.id}`).toBe(true);
     }
-    // Generated fallback seals are separate production consumers, outside the 102-row source inventory.
+    // Generated fallback seals are separate production consumers, outside the authored source inventory.
     for (const master of ['kayneth','shinji','kiritsugu','maiya','irisviel']) {
       const d = runtime.pack.cards[`master.${master}.command-spell`];
       expect(d?.cardType).toBe('command_spell');

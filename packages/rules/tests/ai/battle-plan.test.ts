@@ -90,7 +90,7 @@ it.each([{early:true,gap:-3},{early:false,gap:3}])('saves seals when ahead, but 
   if(!early) {
     me.vp=14;
     state.players.filter(p=>p!==me).forEach((p,i)=>p.vp=[18,22,20,19,5,4][i]!);
-    me.mana=me.manaCap;
+    // setup already supplied eight real mana; never replace the balance with an absent DTO field.
     for(let i=0;i<2;i++){
       const d=choose(s,me.id);
       expect(d).toMatchObject({reasonCode:'battle.spend-seal',command:{type:'activate_ability',abilityId:'command-spell.power-victory'}});

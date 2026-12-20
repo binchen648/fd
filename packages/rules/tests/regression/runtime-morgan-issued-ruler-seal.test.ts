@@ -1,3 +1,4 @@
+import { referenceSevenMasters } from '../acceptance/seven-roster-test-helpers';
 import { seedPaidRulerPlay } from '../acceptance/ruler-paid-play-fixture';
 import { afterKiritsuguSetup } from '../../src/__tests__/kiritsugu-fixture-opening';
 import { expect, it } from 'vitest';
@@ -10,7 +11,7 @@ const roster=['servant.morgan','servant.oberon','servant.carmilla','servant.sasa
 const humans=Array.from({length:7},(_,i)=>'p'+(i+1));
 
 it.each(['accept','decline'] as const)('Morgan can use her own issued Ruler seal; only its recipient can choose the free play (%s)', mode=>{
-  let room=afterKiritsuguSetup(createMatchSession({...auth,startingServantIds:roster,humanPlayerIds:humans,seed:8832}));
+  let room=afterKiritsuguSetup(createMatchSession({...auth,startingMasterIds:referenceSevenMasters,startingServantIds:roster,humanPlayerIds:humans,seed:8832}));
   let s=room.state;
   const morgan=s.players.find(p=>p.servantCardId==='servant.morgan')!;
   const target=s.players.find(p=>p.servantCardId==='servant.carmilla')!;
@@ -91,7 +92,7 @@ it.each(['accept','decline'] as const)('Morgan can use her own issued Ruler seal
   expect(end.state.abilityRuntime!.pendingRulerSealRewards).toEqual([]);
 });
 it('spends exactly two Morgan-issued seals for independent movement and lock effects, with a restorable private destination', ()=>{
-  let room=afterKiritsuguSetup(createMatchSession({...auth,startingServantIds:roster,humanPlayerIds:humans,seed:8832}));
+  let room=afterKiritsuguSetup(createMatchSession({...auth,startingMasterIds:referenceSevenMasters,startingServantIds:roster,humanPlayerIds:humans,seed:8832}));
   let s=room.state;
   const ids={
     morgan:s.players.find(p=>p.servantCardId==='servant.morgan')!,

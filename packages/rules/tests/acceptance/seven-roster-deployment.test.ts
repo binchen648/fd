@@ -34,6 +34,26 @@ describe('A-ACCEPT-06 paid deployment, timing and movement recovery', () => {
     processAbilityEvent(restored.state, { ...event, id: 'a06-later-round', resultId: 'a06-result-later' });
     expect(player(restored, playerId).vp).toBe(next);
   });
+  it('preserves each independently spent seal across restore and pays each once per distinct win', () => {
+    const { session, playerId, sourceId } = fixture('master.olga-marie.command-spell');
+    const before = player(session, playerId).vp;
+    const seals = player(session, playerId).commandSpells!;
+    for(let i=0;i<2;i++) activate(session, playerId, sourceId, 'command-spell.power-victory');
+    expect(player(session, playerId).commandSpells).toBe(seals-2);
+    let room = restoreMatchSession(session.serializeSession());
+    const other = room.state.players.find(p=>p.id!==playerId)!.id;
+    const notify = (id:string,resultId:string,battlefieldId:string,battleId?:string) => processAbilityEvent(room.state,{
+      id,type:'after_battle_result_determined',resultId,battlefieldId,battleId,battleParticipantIds:[playerId,other],
+      battleResult:{winners:[playerId],loserIds:[other]},
+    });
+    notify('notification-1','battle-phase:1:battle:shinto:1:result','shinto','battle-phase:1:battle:shinto:1');
+    expect(player(room,playerId).vp).toBe(before+4);
+    room = restoreMatchSession(room.serializeSession());
+    notify('replayed-notification','battle-phase:1:battle:shinto:1:result','shinto');
+    expect(player(room,playerId).vp).toBe(before+4);
+    notify('notification-2','result-2','miyama_town');
+    expect(player(room,playerId).vp).toBe(before+8);
+  });
   it('does not offer Wind King when its fixed four-mana ability cost cannot be paid', () => {
     const { session, playerId, sourceId } = fixture('servant.artoria-alt.skill.sc-artoria-alt-1');
     active(session, sourceId);

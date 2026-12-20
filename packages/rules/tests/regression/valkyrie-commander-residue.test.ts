@@ -1,3 +1,4 @@
+import { referenceSevenMasters } from '../acceptance/seven-roster-test-helpers';
 import { afterKiritsuguSetup } from '../../src/__tests__/kiritsugu-fixture-opening';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -110,7 +111,7 @@ it('runs real seven-seat Maiden Descent into Ortlinde discount and Gungnir retri
   try{
     const {createMatchSession,restoreMatchSession}=await import('../../src/match-session');
     const {initializeActionTurns,advanceAbilityPhase,cardManaCost,calculateCardPower}=await import('../../src/ability/interpreter');
-    const config={seed:20261205,
+    const config={seed:20261205,startingMasterIds:referenceSevenMasters,
       startingServantIds:[VALKYRIE,'servant.artoriac','servant.drake','servant.achilles','servant.ereshkigal','servant.tomoe','servant.kintoki'],
       humanPlayerIds:['p1','p2','p3','p4','p5','p6','p7'],persistenceSecret:'valkyrie-native-integrated-20261205'};
     let session=afterKiritsuguSetup(createMatchSession(config));
@@ -171,7 +172,7 @@ it.each(['discard','removed_from_game'] as const)('recalls a physical Commander 
   try{
     const {createMatchSession,restoreMatchSession}=await import('../../src/match-session');
     const {initializeActionTurns,advanceAbilityPhase}=await import('../../src/ability/interpreter');
-    const opt={seed:20261205,startingServantIds:[VALKYRIE,'servant.artoriac','servant.drake','servant.achilles','servant.ereshkigal','servant.tomoe','servant.kintoki'],
+    const opt={seed:20261205,startingMasterIds:referenceSevenMasters,startingServantIds:[VALKYRIE,'servant.artoriac','servant.drake','servant.achilles','servant.ereshkigal','servant.tomoe','servant.kintoki'],
      humanPlayerIds:['p1','p2','p3','p4','p5','p6','p7'],persistenceSecret:'valkyrie-native-hildr-20261205'};
     let room=afterKiritsuguSetup(createMatchSession(opt));
     for(let i=0;i<15&&room.state.round.activePhase==='round_start';i++){

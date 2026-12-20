@@ -1,3 +1,4 @@
+import { referenceSevenMasters, referenceSevenServants } from '../acceptance/seven-roster-test-helpers';
 import { afterRoomKiritsuguSetup } from '../../src/__tests__/kiritsugu-fixture-opening';
 import approvedMarker from '../fixtures/tezcat-secret-battle-approved-marker.json';
 import { describe, expect, it } from 'vitest';
@@ -70,7 +71,7 @@ function nurseryRestartArchive() {
 }
 function open(tie=false, legacy=false, many=false, round=1, starter=1, restart: 'earlier'|'committed'|undefined=undefined, nativeDraw=false, delayedCombat=false, solo: boolean | "workshop"=false, drake?: "enter" | "leave") {
   const room=createMatchRoom({roomId: 'tezcat-tested-' + (tie?'tie':'winner') + (legacy?'-legacy':'') + (many?'-many':''), seed:20261204,
-    hostClientId:'host', restorePackKind:'trusted_authoring_fixture'});
+    startingMasterIds:referenceSevenMasters,startingServantIds:referenceSevenServants,hostClientId:'host', restorePackKind:'trusted_authoring_fixture'});
   const active= many ? ['p1','p2','p3','p4','p5'] : restart==='earlier'? ['p1','p2','p3','p4'] : ['p1','p2','p3'];
   const creds = [...active,'watch'].map((name) => room.joinRoom({clientId:name,displayName:name,role:name==='watch'?'spectator':'player'}));
   for(let i=1;i<=active.length;i++)room.selectSeat('p'+i,i);

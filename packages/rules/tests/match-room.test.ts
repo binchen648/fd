@@ -1,3 +1,4 @@
+import { referenceSevenMasters, referenceSevenServants } from './acceptance/seven-roster-test-helpers';
 import { describe, expect, it } from 'vitest';
 
 import { createMatchRoom, restoreMatchRoom } from '../src/match-room';
@@ -29,7 +30,7 @@ describe('MatchRoom product session layer', () => {
     expect(() => restoreMatchRoom(snapshot)).toThrow('Unsafe or invalid persisted client credentials');
   });
   it('creates a room, joins clients, selects seats, and starts a 7-seat match as host', () => {
-    const room = createMatchRoom({ seed: 20260905, hostClientId: 'host-a' });
+    const room = createMatchRoom({ startingMasterIds: referenceSevenMasters, startingServantIds: referenceSevenServants, seed: 20260905, hostClientId: 'host-a' });
     room.joinRoom({ clientId: 'alice', displayName: 'Alice' });
     room.joinRoom({ clientId: 'bob', displayName: 'Bob' });
     room.selectSeat('alice', 1);
