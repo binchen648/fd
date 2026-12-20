@@ -1,4 +1,4 @@
-import { projectedSionTrainingCover, projectedSionTrainingTitle } from './sion-training-display';
+import { projectedSionTrainingCover, projectedSionTrainingTitle, withSionTrainingDetails } from './sion-training-display';
 import { genericRulerSealInspection } from './ruler-seal-inspection';
 import { publicMasterRules } from './public-master-rules';
 import { attackIds, cardKeywords } from './table-projection';
@@ -815,7 +815,7 @@ export function projectSevenAuthoringSessionFixture(session: MatchSession, viewe
         return specialDeck ? { masterSpecialDeck: specialDeck } : {};
       })(),
     },
-    cards,
+    cards: withSionTrainingDetails(cards),
     publicCardIds,
     powerPreview: latestBattle
       ? {

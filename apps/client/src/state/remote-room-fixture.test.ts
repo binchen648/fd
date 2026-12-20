@@ -930,3 +930,38 @@ it('adapts the authorized Sion training cover and names only the current owner w
  projection.match!.view.cards=[{...cover,definitionId:undefined,faceDown:true}];
  expect(JSON.stringify(project())).not.toContain('"coveredInstanceId":"covered"');
 });
+
+it('uses actual formal Sion opening names and covered skill identities in both V3 adapters',async()=>{
+ const {createMatchSession}=await import('@fd/rules/match-session');
+ const {projectSevenAuthoringSessionFixture}=await import('./seven-authoring-smoke-fixture');
+ const masters=['master.sion','master.alice','master.akiha','master.shinji','master.kiritsugu','master.maiya','master.gatou'];
+ const session=createMatchSession({seed:17,startingMasterIds:masters,humanPlayerIds:masters.map((_,i)=>'p'+(i+1))});
+ const owner=session.state.players.find(p=>p.masterCardId==='master.sion')!;
+ const fromRemote=()=>projectRemoteRoomFixture({...buildProjection(),viewer:{clientId:'sion',role:'player',playerId:owner.id,isHost:false},
+   seats:session.state.players.map(p=>({seat:p.seat,playerId:p.id,controller:'human' as const,displayName:p.id,connected:true,ready:true})),
+   match:session.projectToClientState(owner.id)})!;
+ const views=()=>[fromRemote(),projectSevenAuthoringSessionFixture(session,owner.id)];
+ let named=0;
+ for(let i=0;i<50;i++){
+   const {pendingDecision:d,responseWindows:[w]}=session.state.abilityRuntime!;
+   if(!d&&!w)break;
+   if(d?.context.abilityId==='sion.s1.training'){
+     for(const mode of views()) expect(mode.interactionWindows?.find(x=>x.id===d.id)?.title).toContain(['图书馆','食堂','体育馆'][named]);
+     named++;
+   }
+   const response=d?session.dispatchPlayerAction(d.controllerId,{type:'choose_target',decisionId:d.id,selectedIds:d.candidates.slice(-d.min)}):
+     session.dispatchPlayerAction(w!.controllerId,{type:'decline_this_window',windowId:w!.id});
+   expect(response.rejection).toBeUndefined();
+ }
+ expect(named).toBe(3);
+ for(const mode of views()){
+   const schools=mode.cards.filter(c=>c.trainingCover);
+   expect(schools).toHaveLength(3);
+   expect(schools.map(c=>c.trainingCover?.experience)).toEqual([0,0,0]);
+   for(const school of schools){
+     const original=mode.cards.find(c=>c.instanceId===school.trainingCover?.coveredInstanceId);
+     expect(original).toBeDefined();
+     expect(school.rulesSummaryZh).toContain('覆盖原技能：'+original?.name);
+   }
+ }
+},20_000);

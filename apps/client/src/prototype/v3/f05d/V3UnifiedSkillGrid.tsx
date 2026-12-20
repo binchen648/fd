@@ -425,7 +425,7 @@ export function V3UnifiedSkillGrid({
   // or the school is itself a legal target/action.
   const { visibleEntries, coverByOriginal } = useMemo(() => {
     const visible = filter === 'all' ? entries : entries.filter(e => e.group === filter);
-    const coverByOriginal = new Map<string, { card: InspectableCard; experience: number }>();
+    const coverByOriginal = new Map<string, { card: InspectableCard; training: NonNullable<InspectableCard['trainingCover']> }>();
     const embedded = new Set<string>();
     for (const cover of visible) {
       const info = authorizedTrainingCover(cover.card, isSpectator);
@@ -433,7 +433,7 @@ export function V3UnifiedSkillGrid({
       const original = visible.find(row => row.card.instanceId === info.coveredInstanceId);
       if (!original || original.group !== 'servant' || protectedFace(original.card, isSpectator) ||
           original.card.instanceId === cover.card.instanceId || coverByOriginal.has(original.card.instanceId)) continue;
-      coverByOriginal.set(original.card.instanceId, { card: cover.card, experience: info.experience });
+      coverByOriginal.set(original.card.instanceId, { card: cover.card, training: info });
       embedded.add(cover.card.instanceId);
     }
     return { visibleEntries: visible.filter(e => !embedded.has(e.card.instanceId)), coverByOriginal };
@@ -771,7 +771,7 @@ export function V3UnifiedSkillGrid({
                   )}
 
                   {cover && (
-                    <button type="button" className="v3-f05d-training-cover"
+                    <button type="button" className={`v3-f05d-training-cover ${cover.training.trainingRewardCount ? 'is-training-ready' : ''}`}
                       aria-label={`检视覆盖牌 ${cover.card.name}`}
                       onClick={e => {
                         e.stopPropagation();
@@ -780,10 +780,10 @@ export function V3UnifiedSkillGrid({
                         onInspectCard(cover.card);
                       }}>
                       {cover.card.imageUrl && <FdImage src={cover.card.imageUrl} alt="" className="v3-f05d-training-cover__art" />}
-                      <span className="v3-f05d-training-cover__label">{cover.card.name}<small>经验 {cover.experience}</small></span>
+                      <span className="v3-f05d-training-cover__label">{cover.card.name}<small>经验 ×{cover.training.experience}</small>{cover.training.preparationAbilityId && <small>可训练</small>}</span>
                     </button>
                   )}
-                  {ownTraining && <span className="v3-f05d-training-experience">经验 {ownTraining.experience}</span>}
+                  {ownTraining && <span className={`v3-f05d-training-experience ${ownTraining.trainingRewardCount ? 'is-training-ready' : ''}`}>经验 ×{ownTraining.experience}{ownTraining.preparationAbilityId && <small>可训练</small>}</span>}
                   {/* Bottom dark gradient scrim: card name + single quick button OR multi-action menu trigger */}
                   <div className="v3-f05d-vcard__scrim">
                     <button

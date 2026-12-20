@@ -1,6 +1,12 @@
+import type { InspectableCard } from './playtest-fixture-loader';
+
 export interface SionTrainingCoverDisplay {
   coveredInstanceId: string;
   experience: number;
+  trainingRewardCount?: number;
+  nextRewardAt?: number;
+  trainingSummary?: string;
+  preparationAbilityId?: string;
 }
 
 /** Keep the already permission-filtered projection intact; never infer a cover from a card name. */
@@ -10,7 +16,13 @@ export function projectedSionTrainingCover(card: {
   const cover = card?.trainingCover;
   if (!visible || !card?.definitionId || card.zone !== 'skill' || !cover ||
       !cover.coveredInstanceId || !Number.isSafeInteger(cover.experience) || cover.experience < 0) return {};
-  return { trainingCover: { coveredInstanceId: cover.coveredInstanceId, experience: cover.experience } };
+  return { trainingCover: {
+    coveredInstanceId: cover.coveredInstanceId, experience: cover.experience,
+    ...(cover.trainingRewardCount !== undefined ? {trainingRewardCount:cover.trainingRewardCount} : {}),
+    ...(cover.nextRewardAt !== undefined ? {nextRewardAt:cover.nextRewardAt} : {}),
+    ...(cover.trainingSummary ? {trainingSummary:cover.trainingSummary} : {}),
+    ...(cover.preparationAbilityId ? {preparationAbilityId:cover.preparationAbilityId} : {}),
+  } };
 }
 
 export function projectedSionTrainingTitle(window: {
@@ -19,4 +31,24 @@ export function projectedSionTrainingTitle(window: {
   const name = pending?.trainingCoverName;
   return viewerId && window.controllerId === viewerId && window.kind === 'target' &&
     pending?.id === window.id && name ? `实战训练：选择${name}要覆盖的从者技能` : window.title;
+}
+/** Display only names of the exact faces already made available for inspection. */
+export function withSionTrainingDetails(cards: InspectableCard[]): InspectableCard[] {
+  if (!cards.some(c => c.trainingCover)) return cards;
+  const ownFaces = new Map(cards.filter(c => ['公开', '仅本人'].includes(c.visibility) &&
+    c.name !== c.definitionId && c.name !== c.instanceId).map(c => [c.instanceId, c.name]));
+  return cards.map(card => {
+    const training = card.trainingCover;
+    if (!training || !ownFaces.has(card.instanceId)) return card;
+    const original = ownFaces.get(training.coveredInstanceId);
+    const details = [
+      ...(original ? ['覆盖原技能：'+original] : []),
+      '累计经验：'+training.experience,
+      ...(training.trainingSummary ? ['训练预览：'+training.trainingSummary] : []),
+      ...(training.nextRewardAt !== undefined && training.nextRewardAt > training.experience ?
+        ['下一档：'+training.nextRewardAt+' 点经验'] : []),
+      ...(training.preparationAbilityId ? ['准备阶段可训练'] : []),
+    ];
+    return { ...card, rulesSummaryZh: [card.rulesSummaryZh, ...details].filter(Boolean).join('\n') };
+  });
 }

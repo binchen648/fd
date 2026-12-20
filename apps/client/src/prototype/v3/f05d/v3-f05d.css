@@ -1571,3 +1571,6 @@
 }
 .v3-f05d-training-cover__label small { display: block; color: #f2d58e; }
 .v3-f05d-training-experience { position: absolute; z-index: 4; right: 3px; top: 26%; color: #f2d58e; }
+.v3-f05d-training-cover.is-training-ready { border-color: #ffd584; box-shadow: inset 0 0 0 1px #ffd584; }
+.v3-f05d-training-experience.is-training-ready { border: 1px solid #ffd584; }
+.v3-f05d-training-experience small { display: block; }
