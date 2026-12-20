@@ -1,3 +1,4 @@
+import { blankEarthIsCurrent, eventAffectsPlayer } from '../ability/alien-blank-earth';
 import { DIVINE_OCEAN, oceanGrantedPower } from '../ability/event-divine-ocean';
 import { mountainHardDefeat } from '../ability/event-interstellar-mountain-range';
 import { HUMAN_WISDOM, humanWisdomConditions, humanWisdomLabels } from '../ability/event-unified-human-wisdom';
@@ -89,7 +90,7 @@ function getBattleVpReward(
   const eventVp = state.eventPlacements
     .filter((placement) => groupedAt(state,placement.locationId,battlefieldId))
     .reduce((sum, placement) => sum+effectiveEventPlacementVp(placement)+
-      (isClimaxRound(state)&&isActiveExactEvent(state,placement,LAST_LAUGH)?2:0),0);
+      (!blankEarthIsCurrent(state)&&isClimaxRound(state)&&isActiveExactEvent(state,placement,LAST_LAUGH)?2:0),0);
   if (eventVp) return eventVp;
   return location?.vpRewardRules?.battle ?? (battlefieldId === "moon_holy_grail" ? 2 : 1);
 }
@@ -208,6 +209,7 @@ function getEventBreakdowns(
       battlefieldId:groupLocation(state,grant.locationId)},
   })) : [];
   for (const placement of placements) {
+    if (!eventAffectsPlayer(state, placement, participant.playerId)) continue;
     // Disclosure belongs to the physical placement that produced the modifier, never to a global definition ID.
     const append=(...rows:AttackBoundBreakdown[])=>{
       if (!includeTotalModifiers && rows.length) {
@@ -1075,7 +1077,15 @@ function buildBattleResultFromRanked(
     return delta === undefined ? [] : [{ playerId, delta, source: "battle_vp" as const, label: "basic.preparation.win_bonus" }];
   });
 
-  const vpAdjustments = [...sleep.awards,...(defaultVpAdjustments ?? []).filter(row => row.source !== "competition_vp" || !danHonorSuppresses(state, row.playerId, battlefieldId)), ...remoteOperationVpAdjustment,...oceanSoleWinnerAward(winnerPlayerIds,challenger?[challenger.breakdown,...ranked]:ranked)];
+  const lastLaughAbilityAwards: VpAdjustment[] = !domestic && blankEarthIsCurrent(state) && isClimaxRound(state)
+    ? state.eventPlacements.flatMap(placement => {
+        if (!groupedAt(state,placement.locationId,battlefieldId) || !isActiveExactEvent(state,placement,LAST_LAUGH)) return [];
+        const recipients=winnerPlayerIds.filter(id=>eventAffectsPlayer(state,placement,id));
+        const delta=fullRewardEach?2:splitVpPoolPerWinner(2,recipients.length);
+        return recipients.map(playerId=>({playerId,delta,source:'battle_vp' as const,label:LAST_LAUGH+'.climax_bonus'}));
+      })
+    : [];
+  const vpAdjustments = [...lastLaughAbilityAwards,...sleep.awards,...(defaultVpAdjustments ?? []).filter(row => row.source !== "competition_vp" || !danHonorSuppresses(state, row.playerId, battlefieldId)), ...remoteOperationVpAdjustment,...oceanSoleWinnerAward(winnerPlayerIds,challenger?[challenger.breakdown,...ranked]:ranked)];
   // A3: immunity to assigned 【败北】 does not suppress ordinary battle-loss facts.
 
   return {
