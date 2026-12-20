@@ -52463,6 +52463,44 @@
         ],
         "abilities": [
           {
+            "id": "servant.oberon.skill.sc-oberon-1.true-name-release",
+            "kind": "declaration_reveal",
+            "printedClause": "【真名解放】",
+            "activation": {
+              "trigger": "on_use_declared",
+              "requiresSourceState": "active"
+            },
+            "conditions": [],
+            "targets": [],
+            "effects": [
+              {
+                "type": "reveal_information",
+                "subject": "controller.servant",
+                "scope": "servant_package"
+              }
+            ],
+            "cost": [],
+            "ruleModifiers": [],
+            "creates": [],
+            "lifecycle": {},
+            "responseWindow": {
+              "order": "turn_order",
+              "passBehavior": "decline_this_window"
+            },
+            "limit": {},
+            "visibility": {},
+            "execution": {
+              "mode": "automatic",
+              "allowedOperations": [
+                "adjust-mana",
+                "adjust-victory-points",
+                "move-card",
+                "create-status",
+                "skip-ability"
+              ]
+            }
+          },
+          {
             "id": "servant.oberon.skill.sc-oberon-1.forbid-ruler-vp",
             "kind": "passive",
             "printedClause": "你无法通过【裁决者令咒】获得战果。",
@@ -105849,11 +105887,11 @@
       "master.sion": "master.sion.command-spell",
       "master.sakura": "master.sakura.command-spell"
     },
-    "definitionHash": "5f3b8893ddca4b2f41558b2e9dc205719b212808c44eab6856010e9e19e42067",
+    "definitionHash": "7e88ba2464a3928d2bbf796fca977f5a25339f79888bb99ccde04b65c5c9397f",
     "contentIdentity": {
       "packId": "fd-playtest-v1",
       "version": 1,
-      "definitionHash": "5f3b8893ddca4b2f41558b2e9dc205719b212808c44eab6856010e9e19e42067"
+      "definitionHash": "7e88ba2464a3928d2bbf796fca977f5a25339f79888bb99ccde04b65c5c9397f"
     },
     "sourceMap": {
       "master.kayneth.skill.double-master": {
@@ -110460,19 +110498,26 @@
         "cardIndex": 2,
         "path": "archives[51].cards[2]"
       },
-      "servant.oberon.skill.sc-oberon-1#servant.oberon.skill.sc-oberon-1.forbid-ruler-vp": {
+      "servant.oberon.skill.sc-oberon-1#servant.oberon.skill.sc-oberon-1.true-name-release": {
         "archiveId": "servant.oberon",
         "archiveIndex": 51,
         "cardIndex": 2,
         "abilityIndex": 0,
         "path": "archives[51].cards[2].abilities[0]"
       },
-      "servant.oberon.skill.sc-oberon-1#servant.oberon.skill.sc-oberon-1.override-ruler-first": {
+      "servant.oberon.skill.sc-oberon-1#servant.oberon.skill.sc-oberon-1.forbid-ruler-vp": {
         "archiveId": "servant.oberon",
         "archiveIndex": 51,
         "cardIndex": 2,
         "abilityIndex": 1,
         "path": "archives[51].cards[2].abilities[1]"
+      },
+      "servant.oberon.skill.sc-oberon-1#servant.oberon.skill.sc-oberon-1.override-ruler-first": {
+        "archiveId": "servant.oberon",
+        "archiveIndex": 51,
+        "cardIndex": 2,
+        "abilityIndex": 2,
+        "path": "archives[51].cards[2].abilities[2]"
       },
       "servant.oberon.skill.sc-oberon-2": {
         "archiveId": "servant.oberon",
