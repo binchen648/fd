@@ -185,6 +185,7 @@ export interface PlaytestClientFixture {
     mana: number;
     totalPower?: number;
     effectDefeated?: boolean;
+    eliminated?: boolean;
     commandSpells: number;
     isSelf: boolean;
     masterImageUrl?: string;

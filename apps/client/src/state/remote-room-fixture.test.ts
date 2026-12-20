@@ -159,6 +159,15 @@ it('uses the current public defeat flag and clears it when the next projection o
   expect(projectRemoteRoomFixture(projection)?.players[0]?.effectDefeated).toBeUndefined();
 });
 
+it('forwards authoritative player elimination status into the room fixture', () => {
+  const projection = buildProjection();
+  const player = projection.match!.view.players[0]!;
+  player.eliminated = true;
+  expect(projectRemoteRoomFixture(projection)?.players[0]?.eliminated).toBe(true);
+  delete player.eliminated;
+  expect(projectRemoteRoomFixture(projection)?.players[0]?.eliminated).toBeUndefined();
+});
+
 it('renders authoritative temporary faces remotely without inferring template cost, power or art', () => {
  const projection = buildProjection();
  projection.match!.view.cards = [{

@@ -123,10 +123,21 @@ function priority({id}: ProjectedPlayerToken) {
   return Number(counters.has(id) || id.startsWith('mark.') || id.startsWith('fujino.injury.'));
 }
 
-export function tokenValue({id, stacks}: ProjectedPlayerToken) {
+const additiveSignedLabelPattern = /[+-]\d+(?:威|魔|点)?$/;
+const powerOrManaGainPattern = /(?:合计威力|威力|魔力获得|获得魔力)/;
+const manaCostPattern = /(?:魔力消耗|魔耗)/;
+
+export function tokenValue({id, labelZh, stacks, tone}: ProjectedPlayerToken) {
   if (id.startsWith(echoPrefix)) return '威 ' + stacks;
   if (id === streakId + '.next') return ''; // The projected label already states the forecast.
   if (id === streakId) return stacks + ' 回合';
+  if (additiveSignedLabelPattern.test(labelZh)) return '';
+  if (id === 'round.total_power_bonus' || powerOrManaGainPattern.test(labelZh)) {
+    return (tone === 'debuff' ? '-' : '+') + stacks;
+  }
+  if (manaCostPattern.test(labelZh)) {
+    return (tone === 'buff' ? '-' : '+') + stacks;
+  }
   return '×' + stacks;
 }
 
@@ -150,9 +161,18 @@ function parseSingleToken(raw: unknown): ProjectedPlayerToken | null {
       : undefined;
   const summaryZh = typeof raw.summaryZh === 'string' ? raw.summaryZh : undefined;
 
+  const normalizedLabel = echo
+    ? '分身'
+    : raw.id === streakId
+      ? '连打'
+      : effectText(raw.labelZh, raw.tone === 'buff' ? '增益' : raw.tone === 'debuff' ? '减益' : '状态');
+  const cleanLabel = (raw.id === 'round.total_power_bonus' || powerOrManaGainPattern.test(normalizedLabel) || manaCostPattern.test(normalizedLabel))
+    ? normalizedLabel.replace(/[+-]$/, '').trim()
+    : normalizedLabel;
+
   return {
     id: raw.id,
-    labelZh: echo ? '分身' : raw.id === streakId ? '连打' : effectText(raw.labelZh, raw.tone === 'buff' ? '增益' : raw.tone === 'debuff' ? '减益' : '状态'),
+    labelZh: cleanLabel,
     stacks: echo ? raw.stacks : Math.floor(raw.stacks),
     tone: raw.tone as TokenTone,
     visibility: raw.visibility as TokenVisibility,

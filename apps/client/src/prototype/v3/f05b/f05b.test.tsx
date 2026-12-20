@@ -16,6 +16,7 @@ import {
   resolveAuthoritativeCardPower,
   resolveResidualFourTuple,
   resolveTokenIconKey,
+  tokenValue,
   type F05BInteractionWindowExt,
   type ProjectedPlayerToken,
 } from './f05b-types';
@@ -450,5 +451,26 @@ describe('F05-B 8.2 & 8.4 — U-02 Tokens, Card-Attached Tokens, Target Guard & 
     expect(isCardTokenTargetWindow(structuredWindow)).toBe(true);
     expect(normalizeProjectedTokens(undefined)).toBeUndefined();
     expect(normalizeProjectedTokens([])).toEqual([]);
+  });
+
+  it('formats additive power, mana gain, and mana cost deltas with +/- instead of ×', () => {
+    const normalized = normalizeProjectedTokens([
+      makeToken({ id: 'round.total_power_bonus', labelZh: '合计威力+', stacks: 2, tone: 'buff', iconKey: 'power' }),
+      makeToken({ id: 'aura.euryale.siren_cost', labelZh: '攻击魔耗 +2', stacks: 2, tone: 'debuff', iconKey: 'mana' }),
+      makeToken({ id: 'mana.gain.bonus', labelZh: '魔力获得', stacks: 2, tone: 'buff', iconKey: 'mana' }),
+      makeToken({ id: 'mana.cost.up', labelZh: '魔力消耗', stacks: 1, tone: 'debuff', iconKey: 'mana' }),
+      makeToken({ id: 'mana.cost.down', labelZh: '魔力消耗', stacks: 1, tone: 'buff', iconKey: 'mana' }),
+    ])!;
+    const negativePower = normalizeProjectedTokens([
+      makeToken({ id: 'round.total_power_bonus', labelZh: '合计威力-', stacks: 3, tone: 'debuff', iconKey: 'power' }),
+    ])!;
+    expect(normalized[0]!.labelZh).toBe('合计威力');
+    expect(tokenValue(normalized[0]!)).toBe('+2');
+    expect(negativePower[0]!.labelZh).toBe('合计威力');
+    expect(tokenValue(negativePower[0]!)).toBe('-3');
+    expect(tokenValue(normalized[1]!)).toBe('');
+    expect(tokenValue(normalized[2]!)).toBe('+2');
+    expect(tokenValue(normalized[3]!)).toBe('+1');
+    expect(tokenValue(normalized[4]!)).toBe('-1');
   });
 });
