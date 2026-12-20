@@ -26,12 +26,22 @@ function readJson<T>(workspaceRelativePath: string): T {
 const manifest = readJson<PackManifest>('data/packs/fd-playtest-v1/pack.json');
 const eventSets = manifest.eventSetFiles.map((path) => readJson<EventSetDefinition>(path));
 const eventCards = manifest.eventCardFiles.map((path) => readJson<EventCard>(path));
+const dedicatedEvents = readJson<{events:{id:string;printedReward:number}[]}>('data/authoring/sideboards/alien-god-lostbelt.source.json').events;
+const dedicatedIds = new Set(dedicatedEvents.map(event => event.id));
 
 function findEvent(id: string): EventCard {
   const card = eventCards.find((candidate) => candidate.id === id);
   expect(card, `Missing event ${id}`).toBeDefined();
   return card!;
 }
+
+it('admits only the eight printed private Lostbelt events without altering any ordinary deck', () => {
+  expect(dedicatedEvents).toHaveLength(8);
+  expect(eventCards.filter(card => dedicatedIds.has(card.id)).map(card=>[card.id,card.printedReward]).sort()).toEqual(
+    dedicatedEvents.map(card=>[card.id,card.printedReward]).sort(),
+  );
+  expect(eventSets.flatMap(set=>set.cardIds).filter(id=>dedicatedIds.has(id))).toEqual([]);
+});
 
 describe('Waxing Moon Ritual event set', () => {
   it('contains one normal twenty-slot event set with eighteen unique reviewed cards', () => {
@@ -42,8 +52,8 @@ describe('Waxing Moon Ritual event set', () => {
     // Normal deck remains 18 unique definitions; supplemental registration is not deck admission.
     const activeCards = eventCards.filter(card => eventSets[0]!.cardIds.includes(card.id));
     expect(activeCards).toHaveLength(18);
-    expect(eventCards).toHaveLength(70);
-    expect(eventCards.filter(card => !eventSets.some(set => set.cardIds.includes(card.id))).map(card => card.id).sort()).toEqual([
+    expect(eventCards.filter(card => !dedicatedIds.has(card.id))).toHaveLength(70);
+    expect(eventCards.filter(card => !dedicatedIds.has(card.id) && !eventSets.some(set => set.cardIds.includes(card.id))).map(card => card.id).sort()).toEqual([
       'event.civilization-ruins.city', 'event.civilization-ruins.harbor', 'event.civilization-ruins.temple',
     ]);
 
@@ -99,7 +109,7 @@ describe('Waxing Moon Ritual event set', () => {
         expect(card.printedReward, card.id).toBe(4);
         expect(eventSets.every(set => !set.cardIds.includes(card.id)), card.id).toBe(true);
       }
-      expect(card.applicableLocations, card.id).toEqual(['deep_mountain', 'new_capital']);
+      expect(card.applicableLocations, card.id).toEqual(dedicatedIds.has(card.id) ? ['deep_mountain'] : ['deep_mountain', 'new_capital']);
     }
   });
 
@@ -155,8 +165,10 @@ it('admits the three exact 20-slot event decks through source-linked typed archi
   const rules = manifest.authoringEventRuleFiles.flatMap(path =>
     readJson<{cards: {id: string; printedText: string; source: unknown}[]}>(path).cards,
   );
-  expect(rules).toHaveLength(49);
-  expect(new Set(rules.map(rule => rule.id))).toEqual(ids);
+  const ordinaryRules = rules.filter(rule => !dedicatedIds.has(rule.id));
+  expect(ordinaryRules).toHaveLength(49);
+  expect(new Set(ordinaryRules.map(rule => rule.id))).toEqual(ids);
+  expect(rules.filter(rule => dedicatedIds.has(rule.id)).map(rule => rule.id).sort()).toEqual([...dedicatedIds].sort());
   for (const rule of rules) {
     const card = findEvent(rule.id);
     expect(rule.printedText).toBe(card.printedText);

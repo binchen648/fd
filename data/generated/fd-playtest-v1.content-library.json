@@ -10193,7 +10193,10 @@
       "capability": {
         "status": "PARTIAL",
         "notes": "本地验收候选，未准入"
-      }
+      },
+      "applicableLocations": [
+        "deep_mountain"
+      ]
     },
     {
       "id": "event.alien_god.divine_ocean",
@@ -10210,7 +10213,10 @@
       "capability": {
         "status": "PARTIAL",
         "notes": "本地验收候选，未准入"
-      }
+      },
+      "applicableLocations": [
+        "deep_mountain"
+      ]
     },
     {
       "id": "event.alien_god.eternal_ice_flame",
@@ -10227,7 +10233,10 @@
       "capability": {
         "status": "PARTIAL",
         "notes": "本地验收候选，未准入"
-      }
+      },
+      "applicableLocations": [
+        "deep_mountain"
+      ]
     },
     {
       "id": "event.alien_god.fairy_round_table",
@@ -10244,7 +10253,10 @@
       "capability": {
         "status": "PARTIAL",
         "notes": "本地验收候选，未准入"
-      }
+      },
+      "applicableLocations": [
+        "deep_mountain"
+      ]
     },
     {
       "id": "event.alien_god.interstellar_mountain_range",
@@ -10261,7 +10273,10 @@
       "capability": {
         "status": "PARTIAL",
         "notes": "本地验收候选，未准入"
-      }
+      },
+      "applicableLocations": [
+        "deep_mountain"
+      ]
     },
     {
       "id": "event.alien_god.permafrost_empire",
@@ -10278,7 +10293,10 @@
       "capability": {
         "status": "PARTIAL",
         "notes": "本地验收候选，未准入"
-      }
+      },
+      "applicableLocations": [
+        "deep_mountain"
+      ]
     },
     {
       "id": "event.alien_god.proper_human_history",
@@ -10295,7 +10313,10 @@
       "capability": {
         "status": "PARTIAL",
         "notes": "本地验收候选，未准入"
-      }
+      },
+      "applicableLocations": [
+        "deep_mountain"
+      ]
     },
     {
       "id": "event.alien_god.unified_human_wisdom",
@@ -10312,7 +10333,10 @@
       "capability": {
         "status": "PARTIAL",
         "notes": "本地验收候选，未准入"
-      }
+      },
+      "applicableLocations": [
+        "deep_mountain"
+      ]
     },
     {
       "id": "event.civilization-ruins.city",
@@ -106470,11 +106494,11 @@
       "master.sion": "master.sion.command-spell",
       "master.sakura": "master.sakura.command-spell"
     },
-    "definitionHash": "c1789b6580c119ab1da0453977462cadf749ad1a98cd8e7eb403ac535a1f9340",
+    "definitionHash": "e6e56c61a23e21e66d9d8eb27506a661819573788c002a99a19a95d85e1ca260",
     "contentIdentity": {
       "packId": "fd-playtest-v1",
       "version": 1,
-      "definitionHash": "c1789b6580c119ab1da0453977462cadf749ad1a98cd8e7eb403ac535a1f9340"
+      "definitionHash": "e6e56c61a23e21e66d9d8eb27506a661819573788c002a99a19a95d85e1ca260"
     },
     "sourceMap": {
       "master.kayneth.skill.double-master": {

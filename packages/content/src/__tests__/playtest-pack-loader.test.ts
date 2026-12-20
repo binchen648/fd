@@ -228,7 +228,10 @@ describe('playtest pack loader', () => {
     expect(loaded.eventSets).toHaveLength(4);
     expect(loaded.eventSets[0]!.cardIds).toHaveLength(20);
     expect(loaded.eventCards.filter(card => loaded.eventSets[0]!.cardIds.includes(card.id))).toHaveLength(18);
-    expect(loaded.eventCards).toHaveLength(70);
+    const dedicated = loaded.eventCards.filter(card => card.id.startsWith('event.alien_god.'));
+    expect(dedicated).toHaveLength(8);
+    expect(loaded.eventCards.filter(card => !card.id.startsWith('event.alien_god.'))).toHaveLength(70);
+    expect(loaded.eventSets.flatMap(set => set.cardIds).some(id => id.startsWith('event.alien_god.'))).toBe(false);
     expect(loaded.eventCards.filter(card => card.id.startsWith('event.civilization-ruins.')).map(card => card.id).sort()).toEqual([
       'event.civilization-ruins.city', 'event.civilization-ruins.harbor', 'event.civilization-ruins.temple',
     ]);

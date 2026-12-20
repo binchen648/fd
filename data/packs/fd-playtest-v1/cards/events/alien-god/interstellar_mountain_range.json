@@ -13,5 +13,8 @@
   "capability": {
     "status": "PARTIAL",
     "notes": "本地验收候选，未准入"
-  }
+  },
+  "applicableLocations": [
+    "deep_mountain"
+  ]
 }
