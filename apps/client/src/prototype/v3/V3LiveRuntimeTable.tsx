@@ -1,3 +1,4 @@
+import { sionExperienceCues, type SionExperienceCue } from '../../state/sion-training-display';
 import { resolveGrailCeremony } from './grail/grail-victory';
 import { V3GrailReplayButton, V3GrailVictoryOverlay } from './grail/V3GrailVictoryOverlay';
 import { modifierLabel } from './effect-labels';
@@ -1142,6 +1143,12 @@ export function V3LiveRuntimeTable({
 
   // Only render public or viewer-owned skill art from an acknowledged command.
   const logCursor = useRef<{scope:string; id?:string; revision:number}>();
+  const [sionExperience, setSionExperience] = useState<ReadonlyMap<string, SionExperienceCue>>();
+  useEffect(() => {
+    if (!sionExperience?.size) return;
+    const timer = window.setTimeout(() => setSionExperience(undefined), 1450);
+    return () => window.clearTimeout(timer);
+  }, [sionExperience]);
   const awardFlights = useRef(new Set<Animation>());
   useEffect(() => () => { for (const fx of awardFlights.current) fx.cancel(); awardFlights.current.clear(); }, [visualScope]);
   useEffect(() => {
@@ -1156,11 +1163,14 @@ export function V3LiveRuntimeTable({
       for (const fx of awardFlights.current) fx.cancel();
       awardFlights.current.clear();
       setSettlement(null);
+      setSionExperience(undefined);
       return;
     }
     const index = match.logs.findIndex(log => log.id === before.id);
     if (index < 0) return;
     const freshLogs = match.logs.slice(index + 1);
+    const schoolChanges = sionExperienceCues(freshLogs, projection.viewer.playerId);
+    if (schoolChanges.size) setSionExperience(schoolChanges);
     const notice = settlementText(freshLogs, new Map(vm.locations.map(({location}) => [location.id, location.name])));
     if (notice) setSettlement(notice);
     for (const log of freshLogs) {
@@ -3236,6 +3246,7 @@ export function V3LiveRuntimeTable({
               <V3UnifiedSkillGrid
                 key={panelScope}
                 interactionScope={interactionScope}
+                sionExperience={sionExperience}
                 servantCard={Array.from(vm.cardsById.values()).find(
                   (c) => c.cardType === '从者牌库说明' && c.instanceId.startsWith(`self-${selfPlayer.id}-`),
                 )}

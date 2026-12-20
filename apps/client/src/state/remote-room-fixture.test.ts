@@ -910,3 +910,113 @@ it.each([
   match.contentPack = {...match.contentPack, definitionHash:'different-catalog'};
   expect(face()?.rulesSummaryZh).toBe('此版本未提供卡牌说明。');
 });
+
+it('adapts the authorized Sion training cover and names only the current owner window',()=>{
+ const projection=buildProjection();
+ const catalog=createMatchRoom({seed:8832,hostClientId:'opening-preview-catalog'});
+ catalog.selectSeat('opening-preview-catalog',1);
+ catalog.startMatch('opening-preview-catalog');
+ projection.match!.contentPack=catalog.getProjection('opening-preview-catalog').match!.contentPack;
+ const cover={instanceId:'school',definitionId:'master.sion.skill.s2',ownerPlayerId:'p1',zone:'skill',
+   trainingCover:{coveredInstanceId:'covered',experience:0,trainingRewardCount:0,trainingSummary:'当前无可兑现训练收益'}};
+ projection.match!.view.cards=[cover];
+ const pending={id:'opening-training',candidates:['covered'],min:1,max:1,trainingCoverName:'迦勒底·图书馆'};
+ projection.match!.view.pendingDecision=pending;
+ projection.match!.interactionWindows=[
+   {id:pending.id,kind:'target',title:'选择目标',controllerId:'p1',legalActions:[]},
+   {id:'stale-training',kind:'target',title:'选择目标',controllerId:'p1',legalActions:[]},
+ ];
+ const project=()=>projectRemoteRoomFixture(projection)!;
+ expect(project().cards.find(c=>c.instanceId==='school')?.trainingCover).toEqual(cover.trainingCover);
+ expect(project().interactionWindows?.map(w=>w.title)).toEqual(['实战训练：选择迦勒底·图书馆要覆盖的从者技能','选择目标']);
+ expect(project().interactionWindows?.map(w=>w.openingTrainingPreview?.name)).toEqual(['迦勒底·图书馆',undefined]);
+ const identity=projection.match!.contentPack;
+ projection.match!.contentPack={...identity!,definitionHash:'old-content-hash'};
+ expect(project().interactionWindows?.every(w=>!w.openingTrainingPreview)).toBe(true);
+ projection.match!.contentPack=identity;
+ projection.viewer={...projection.viewer,playerId:'p2'};
+ expect(project().interactionWindows?.every(w=>!w.openingTrainingPreview)).toBe(true);
+ expect(project().interactionWindows?.map(w=>w.title)).toEqual(['选择目标','选择目标']);
+ projection.match!.view.cards=[{...cover,definitionId:undefined,faceDown:true}];
+ expect(JSON.stringify(project())).not.toContain('"coveredInstanceId":"covered"');
+});
+
+it('uses actual formal Sion opening names and covered skill identities in both V3 adapters',async()=>{
+ const {createMatchSession,restoreMatchSession}=await import('@fd/rules/match-session');
+ const {projectSevenAuthoringSessionFixture}=await import('./seven-authoring-smoke-fixture');
+ const masters=['master.sion','master.alice','master.akiha','master.shinji','master.kiritsugu','master.maiya','master.gatou'];
+ const auth={persistenceSecret:'sion-opening-fixture',persistenceScope:'sion-opening-fixture'};
+ let session=createMatchSession({seed:17,startingMasterIds:masters,humanPlayerIds:masters.map((_,i)=>'p'+(i+1)),...auth});
+ const owner=session.state.players.find(p=>p.masterCardId==='master.sion')!;
+ const fromRemote=()=>projectRemoteRoomFixture({...buildProjection(),viewer:{clientId:'sion',role:'player',playerId:owner.id,isHost:false},
+   seats:session.state.players.map(p=>({seat:p.seat,playerId:p.id,controller:'human' as const,displayName:p.id,connected:true,ready:true})),
+   match:session.projectToClientState(owner.id)})!;
+ const views=()=>[fromRemote(),projectSevenAuthoringSessionFixture(session,owner.id)];
+ let named=0;
+ for(let i=0;i<50;i++){
+   const {pendingDecision:d,responseWindows:[w]}=session.state.abilityRuntime!;
+   if(!d&&!w)break;
+   if(d?.context.abilityId==='sion.s1.training'){
+     const expected=['迦勒底·图书馆','迦勒底·食堂','迦勒底·体育馆'][named];
+     const verify=()=>{
+       for(const mode of views()){
+         const window=mode.interactionWindows?.find(x=>x.id===d.id);
+         expect(window?.title).toContain(expected);
+         expect(window?.openingTrainingPreview?.name).toBe(expected);
+         expect(window?.openingTrainingPreview?.rulesZh).toContain('训练');
+         expect(window?.openingTrainingPreview?.imageUrl).toContain(['01.png','02.png','03.png'][named]);
+         expect(mode.cards.some(c=>c.name===expected && c.visibility==='仅本人')).toBe(false);
+       }
+     };
+     verify();
+     session=restoreMatchSession(session.serializeSession(),auth);
+     verify();
+     named++;
+   }
+   const response=d?session.dispatchPlayerAction(d.controllerId,{type:'choose_target',decisionId:d.id,selectedIds:d.candidates.slice(-d.min)}):
+     session.dispatchPlayerAction(w!.controllerId,{type:'decline_this_window',windowId:w!.id});
+   expect(response.rejection).toBeUndefined();
+ }
+ expect(named).toBe(3);
+ for(const mode of views()){
+   const schools=mode.cards.filter(c=>c.trainingCover);
+   expect(schools).toHaveLength(3);
+   expect(schools.map(c=>c.trainingCover?.experience)).toEqual([0,0,0]);
+   for(const school of schools){
+     expect(school.cost).toBeUndefined();
+     expect(school.currentManaCost).toBeUndefined();
+     const original=mode.cards.find(c=>c.instanceId===school.trainingCover?.coveredInstanceId);
+     expect(original).toBeDefined();
+     expect(school.rulesSummaryZh).toContain('覆盖原技能：'+original?.name);
+   }
+ }
+
+ const {sionExperienceCues}=await import('./sion-training-display');
+ const {adaptTraceableLogs}=await import('../prototype/v3/f06a/f06a-types');
+ const s=session.state;
+ const rival=s.players.find(p=>p.id!==owner.id)!;
+ const school=s.cards.find(c=>c.ownerPlayerId===owner.id&&c.definitionId==='master.sion.skill.s3')!;
+ for(const p of s.players){p.locationId='miyama_town';p.mana=8;}
+ s.players.find(p=>p.id===owner.id)!.locationId=rival.locationId='shinto';
+ Object.assign(s.round,{activePhase:'battle',prioritySeat:owner.seat,startingSeat:owner.seat});
+ const oldIds=new Set(session.projectToClientState(owner.id).logs.map(l=>l.id));
+ expect(session.dispatchPlayerAction(owner.id,{type:'activate_ability',cardInstanceId:school.instanceId,abilityId:'sion.s3.cafeteria'}).ok).toBe(true);
+ const fresh=session.projectToClientState(owner.id).logs.filter(l=>!oldIds.has(l.id));
+ expect(sionExperienceCues(fresh,owner.id).get(school.instanceId)).toEqual(expect.objectContaining({delta:1}));
+ expect(sionExperienceCues(session.projectToClientState(rival.id).logs,rival.id).size).toBe(0);
+ const shown=fromRemote();
+ expect(shown.cards.find(c=>c.instanceId===school.instanceId)?.trainingCover?.experience).toBe(1);
+ const journal=adaptTraceableLogs({rawLogs:fresh,cardsById:new Map(shown.cards.map(c=>[c.instanceId,c])),
+   playerLabelById:new Map(s.players.map(p=>[p.id,p.masterCardId])),locationLabelById:new Map()});
+ expect(journal.some(row=>row.message==='《迦勒底·食堂》获得 1 点经验，当前共 1 点'&&row.privateOnly)).toBe(true);
+},20_000);
+
+it('hides legacy printed and live fees for exactly the three Sion schools without mutating the source face', async () => {
+  const {withSionTrainingDetails}=await import('./sion-training-display');
+  const IDs=['master.sion.skill.s1','master.sion.skill.s2','master.sion.skill.s3','master.sion.skill.s4'];
+  const legacy=IDs.map(definitionId=>({definitionId,instanceId:definitionId,name:definitionId,cost:2,currentManaCost:2,
+    ownerLabel:'p1',visibility:'owner',cardType:'skill',rulesSummaryZh:'',revealPolicy:''}));
+  const projected=withSionTrainingDetails(legacy);
+  expect(projected.map(c=>[c.cost,c.currentManaCost])).toEqual([[2,2],[undefined,undefined],[undefined,undefined],[undefined,undefined]]);
+  expect(legacy.every(c=>c.cost===2 && c.currentManaCost===2)).toBe(true);
+});

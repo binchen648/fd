@@ -450,12 +450,10 @@
         "attributes": [
           "魔术"
         ],
-        "cost": 2,
         "basePower": 0
       },
       "playTiming": {
-        "phase": "action",
-        "window": "controller_play_card_window"
+        "mode": "ability_only"
       },
       "playRequirements": [],
       "abilities": [
@@ -510,12 +508,10 @@
         "attributes": [
           "魔术"
         ],
-        "cost": 2,
         "basePower": 0
       },
       "playTiming": {
-        "phase": "action",
-        "window": "controller_play_card_window"
+        "mode": "ability_only"
       },
       "playRequirements": [],
       "abilities": [
@@ -571,12 +567,10 @@
         "attributes": [
           "魔术"
         ],
-        "cost": 2,
         "basePower": 0
       },
       "playTiming": {
-        "phase": "action",
-        "window": "controller_play_card_window"
+        "mode": "ability_only"
       },
       "playRequirements": [],
       "abilities": [

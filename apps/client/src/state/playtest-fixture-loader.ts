@@ -85,6 +85,7 @@ export interface InspectableCard {
   playLifecycle?: AbilityViewCard['playLifecycle'];
   exhaustedReasonZh?: string;
   abilityUsageStates?: AbilityViewCard['abilityUsageStates'];
+  trainingCover?: import('./sion-training-display').SionTrainingCoverDisplay;
   ownerKnownExposure?: AbilityViewCard['ownerKnownExposure'];
   tokens?: AbilityViewCard['tokens'];
   residual?: AbilityViewCard['residual'];
@@ -111,6 +112,7 @@ export interface ClientAvailableAction {
 }
 
 export interface ClientInteractionWindow {
+  openingTrainingPreview?: import('./sion-training-display').SionOpeningTrainingPreview;
   /** Provided only alongside a visible source by the viewer projection. */
   abilityId?: string;
   publicSeats?: Readonly<Record<string,number>>;

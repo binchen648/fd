@@ -1,3 +1,4 @@
+import { projectedSionTrainingCover, projectedSionTrainingPreview, projectedSionTrainingTitle, withSionTrainingDetails } from './sion-training-display';
 import { genericRulerSealInspection } from './ruler-seal-inspection';
 import { publicMasterRules } from './public-master-rules';
 import { attackIds, cardKeywords } from './table-projection';
@@ -497,6 +498,7 @@ export function projectSevenAuthoringSessionFixture(session: MatchSession, viewe
       });
     }
     const inspectable = cards[cards.length - 1]!;
+    Object.assign(inspectable, projectedSionTrainingCover(projectedCard, Boolean(projectedCard?.definitionId)));
     const genericSeal = genericRulerSealInspection(projectedCard,viewerId);
     if (genericSeal) Object.assign(inspectable,genericSeal);
     if (projectedCard?.definitionId && projectedCard.currentPower !== undefined &&
@@ -813,7 +815,7 @@ export function projectSevenAuthoringSessionFixture(session: MatchSession, viewe
         return specialDeck ? { masterSpecialDeck: specialDeck } : {};
       })(),
     },
-    cards,
+    cards: withSionTrainingDetails(cards),
     publicCardIds,
     powerPreview: latestBattle
       ? {
@@ -832,9 +834,10 @@ export function projectSevenAuthoringSessionFixture(session: MatchSession, viewe
       ...(window.chainId ? { chainId: window.chainId, nodeId: window.nodeId, parentNodeId: window.parentNodeId } : {}),
       id: window.id,
       kind: window.kind,
-      title: window.title,
+      title: projectedSionTrainingTitle(window, currentView.pendingDecision, viewerId),
       controllerId: window.controllerId,
       sourceCardInstanceId: window.sourceCardInstanceId,
+      openingTrainingPreview: projectedSionTrainingPreview(window, currentView.pendingDecision, viewerId, projected.contentPack?.id === contentLibrary.pack.id && projected.contentPack.version === contentLibrary.pack.version && projected.contentPack.definitionHash === contentLibrary.rules.definitionHash),
       ...(window.sourceCardInstanceId && window.abilityId ? { abilityId:window.abilityId } : {}),
       ...(window.abilityId === 'caren.s3.bind-opponent' && window.controllerId === viewerId
         ? { publicSeats:Object.fromEntries(currentView.players.map(p=>[p.id,p.seat])) } : {}),

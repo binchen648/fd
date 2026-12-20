@@ -1,3 +1,4 @@
+import { sionExperienceCues } from '../../../state/sion-training-display';
 import {fireEvent,render,within} from '@testing-library/react';
 import {expect,it} from 'vitest';
 import type {MatchClientState, MatchSessionLogEntry} from '@fd/rules/match-session';
@@ -417,4 +418,21 @@ it('保留公开来源归属与不同收付人；旧档缺失的来源不猜',()
  const [aa]=read(auto),[cc]=read(cmd);
  expect(aa.message).toContain('甲的《黄金鹿》');expect(aa.message).toContain('魔力 -2');expect(aa.actorLabel).toBe('乙');
  expect(cc.message).toContain('甲的《黄金鹿》');expect(cc.message).toContain('甲 魔力 +2');expect(cc.message).toContain('乙 魔力 -2');
+});
+
+it('keeps owner-only Sion experience alongside committed non-experience receipts',()=>{
+  const xp={id:'sion-test-xp',audience:'owner',playerId:'p1',sourceOwnerPlayerId:'p1',
+    source:{kind:'ability',id:'gym',name:'迦勒底·体育馆'},sourceCardName:'迦勒底·体育馆',
+    change:{kind:'sion_experience',before:1,after:2,delta:1}};
+  const receipt=entry('xp','automatic_settlement',{automaticFacts:[xp]});
+  const bad=entry('bad-xp','automatic_settlement',{automaticFacts:[{...xp,id:'bad',change:{...xp.change,after:7}}]});
+  const rows=read(action,receipt,receipt,bad);
+  expect(rows.filter(row=>row.type==='automatic_sion_experience')).toEqual([
+    expect.objectContaining({message:'《迦勒底·体育馆》获得 1 点经验，当前共 2 点',privateOnly:true}),
+  ]);
+  expect(journalSpeech(rows)).not.toContain('当前共 2 点');
+  expect([...sionExperienceCues([receipt,receipt,bad],'p1')]).toEqual([['gym',{key:xp.id,delta:1}]]);
+  expect(sionExperienceCues([receipt],'p2').size).toBe(0);
+  expect(sionExperienceCues([], 'p1').size).toBe(0);
+  expect(rows.some(row=>row.receiptId===action.id)).toBe(true);
 });
