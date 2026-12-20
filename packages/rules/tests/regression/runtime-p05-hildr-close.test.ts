@@ -1,10 +1,11 @@
+import { referenceSevenMasters } from '../acceptance/seven-roster-test-helpers';
 import { expect, it } from 'vitest';
 import { afterKiritsuguSetup } from '../../src/__tests__/kiritsugu-fixture-opening';
 import { advanceAbilityPhase, initializeActionTurns } from '../../src/ability/interpreter';
 import { createMatchSession, restoreMatchSession } from '../../src/match-session';
 
 it('P05 public Hildr close is recorded once without exposing its recall choice', () => {
-  const opt={seed:20261205,startingServantIds:['servant.valkyrie','servant.artoriac','servant.drake','servant.achilles','servant.ereshkigal','servant.tomoe','servant.kintoki'],
+  const opt={seed:20261205,startingMasterIds: referenceSevenMasters, startingServantIds:['servant.valkyrie','servant.artoriac','servant.drake','servant.achilles','servant.ereshkigal','servant.tomoe','servant.kintoki'],
     humanPlayerIds:['p1','p2','p3','p4','p5','p6','p7'],persistenceSecret:'p05-hildr-close-voucher'};
   let room=afterKiritsuguSetup(createMatchSession(opt));
   for(let i=0;i<15&&room.state.round.activePhase==='round_start';i++){

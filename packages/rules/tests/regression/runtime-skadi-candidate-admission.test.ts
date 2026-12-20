@@ -1,3 +1,4 @@
+import { referenceSevenMasters } from '../acceptance/seven-roster-test-helpers';
 import { afterKiritsuguSetup } from '../../src/__tests__/kiritsugu-fixture-opening';
 import {expect,it} from 'vitest';
 import {createMatchSession,restoreMatchSession} from '../../src/match-session';
@@ -8,7 +9,7 @@ const id='servant.skadi', s1=id+'.skill.sc-skadi-1', s2=id+'.skill.sc-skadi-2', 
 const action='sc-skadi-1.staged-rune-choice';
 const config={
   seed:20261205, humanPlayerIds:['p1','p2','p3','p4','p5','p6','p7'],
-  startingServantIds:[id,'servant.artoriac','servant.artoria-alt','servant.achilles','servant.drake','servant.euryale','servant.tomoe'],
+  startingMasterIds: referenceSevenMasters, startingServantIds:[id,'servant.artoriac','servant.artoria-alt','servant.achilles','servant.drake','servant.euryale','servant.tomoe'],
   persistenceSecret:'skadi-production-candidate-rune',persistenceScope:'skadi-production-candidate-rune',
 };
 

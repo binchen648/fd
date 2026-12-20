@@ -1,3 +1,4 @@
+import { referenceSevenMasters } from '../acceptance/seven-roster-test-helpers';
 import { addPhaseSeal } from './phase-gate-fixture';
 import { afterKiritsuguSetup } from '../../src/__tests__/kiritsugu-fixture-opening';
 import {readFileSync} from 'node:fs';
@@ -313,7 +314,7 @@ it.each([
 it('starts the compiled candidate with seven real seats and plays Egyptian Magic below 8 mana', () => {
   const humanPlayerIds=Array.from({length:7},(_,i)=>'p'+(i+1));
   const auth={persistenceSecret:'nitocris-seven-seat-candidate-attestation',persistenceScope:'nitocris-seven-seat'};
-  let room=afterKiritsuguSetup(rules.createMatchSession({...auth,humanPlayerIds,seed:8832,startingServantIds:[
+  let room=afterKiritsuguSetup(rules.createMatchSession({...auth,humanPlayerIds,seed:8832,startingMasterIds: referenceSevenMasters, startingServantIds:[
     C,'servant.tezcat','servant.carmilla','servant.sasaki','servant.darius','servant.stheno','servant.hassan',
   ]}));
   const state=room.state;

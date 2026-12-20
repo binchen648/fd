@@ -53,7 +53,7 @@ it('refuses S1 other phase and zero mana in authentic projection',()=>{
 const TEST_LAWS={persistenceScope:'hijikata-native-development',persistenceSecret:'hijikata-native-development'};
 const S2=id+'.skill.sc-hijikata-2', S3=id+'.skill.sc-hijikata-3', BERSERKER='card.x-berserker';
 function setupLaws(){
-  const room=afterKiritsuguSetup(rules.createMatchSession({seed:20261205,startingServantIds:ids,humanPlayerIds:humans,...TEST_LAWS}));
+  const room=afterKiritsuguSetup(rules.createMatchSession({seed:20261205,startingMasterIds:referenceSevenMasters,startingServantIds:ids,humanPlayerIds:humans,...TEST_LAWS}));
   for(let i=0;i<12&&room.state.round.activePhase==='round_start';i++){
     const w=room.state.abilityRuntime!.responseWindows[0]!;
     expect(room.dispatchPlayerAction(w.controllerId,{type:'decline_this_window',windowId:w.id}).ok).toBe(true);

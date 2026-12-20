@@ -84,7 +84,7 @@ describe('MatchSession semi-auto runtime', () => {
   });
 
   it('only exposes deployment during the advance phase and awards magic workshop mana', () => {
-    const session = createMatchSession({ seed: 20260904, humanPlayerId: 'p1', humanPlayerIds: ['p1', 'p2'] });
+    const session = createMatchSession({ startingMasterIds: referenceSevenMasters, seed: 20260904, humanPlayerId: 'p1', humanPlayerIds: ['p1', 'p2'] });
     expect(session.runUntilHumanInputOrRoundEnd()).toBe('human_input');
     const before = session.state.players.find((player) => player.id === 'p1')!.mana;
     const controller = session as unknown as { advanceToNextDecision: () => void };
@@ -168,7 +168,7 @@ describe('MatchSession semi-auto runtime', () => {
     expect(session.rawCards.get('basic.luck')?.cardFace?.basePower).toBe(4);
   });
 
-  it('instantiates a command spell card in every master command spell zone', () => {
+  it('instantiates an ordinary command spell only for masters whose setup grants one', () => {
     const session = createMatchSession({ seed: 20260904, humanPlayerId: 'p1' });
 
     for (const pairing of session.pairings) {
@@ -176,8 +176,9 @@ describe('MatchSession semi-auto runtime', () => {
         card.ownerPlayerId === pairing.playerId &&
         card.zone === 'skill' &&
         session.rawCards.get(card.definitionId)?.cardType === 'command_spell');
-      expect(commandSpells, pairing.master.name).toHaveLength(1);
-      expect(session.projectToClientState(pairing.playerId).zones.find((zone) => zone.id === 'command_spell')?.count).toBe(1);
+      const ordinaryCount = ['master.chaos', 'master.zouken'].includes(pairing.master.id) ? 0 : 1;
+      expect(commandSpells, pairing.master.name).toHaveLength(ordinaryCount);
+      expect(session.projectToClientState(pairing.playerId).zones.find((zone) => zone.id === 'command_spell')?.count).toBe(ordinaryCount);
     }
   });
 
