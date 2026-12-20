@@ -1,3 +1,4 @@
+import { DIVINE_OCEAN, DIVINE_OCEAN_ACTION, finishOceanAction, oceanCanActivate, oceanDecision, openOceanAction, settleOceanEntry, stageOceanPower } from './event-divine-ocean';
 import { recordMountainAdvanceDeployment } from './event-interstellar-mountain-range';
 import { borrowedInTransit, setBorrowedInTransit, readPhysicalEventDeck, writePhysicalEventDeck, splicePhysicalEventDeck } from './borrowed-event-identity';
 import { availableRinGem, rinGemDirective, rinGemRoundUse, rinGemUsed, RIN_GEM_EXCHANGE, RIN_GEM_GANDR, RIN_GEM_HAND } from './rin-gem';
@@ -8115,7 +8116,7 @@ function collectLegalActions(s: GameState, playerId: string): LegalAction[] {
   if (pending) {
     if (pending.controllerId !== playerId || !hasPendingDecisionReadShape(pending)) return [];
     if (sealedActivationChoice(s,pending) || unpaidPendingRulerGrant(s,pending)) return [{type:'choose_target',decisionId:pending.id,candidates:[],min:0,max:0}];
-    const projectedCandidates = summerExchanges[pending.context.abilityId] ? (validSummerExchangeDecision(s,pending)?pending.candidates:[]) : pending.interaction?.kind==='ruler_seal_move_v1' ? rulerSealPendingMoveCandidates(s,pending) : isBeastDecision(pending) ? (expectedChaosBeastDecision(s,pending)?.candidates??[]) : pending.target.id==='direct_ruler_seal_option' ? (directSealOffer(s,pending.context.directRulerSealId??'',playerId)?.candidates??[]) : pending.context.abilityId===SKADI_HURRICANE ? skadiHurricaneDecisionOptions(s,pending) : pending.context.abilityId===CARMILLA_TORTURE ? carmillaDarkSlots(s,pending.context) : pending.target.id === MOLAY_CLOSE_TARGET ? molayCloseOptions(s,pending.context) : pending.target.id === RYOUMA_EXTRA_PLAY ? ryoumaExtraPlayOptions(s,pending.context) : pending.target.id === RYOUMA_DRAGON_DISCARD ? ryoumaDiscardOptions(s, playerId) : isNurseryGriefDecision(pending) ? nurseryGriefPendingOptions(s, pending) : [slotRewardTarget,castlePick,slayerChoice,jinChoose,jinResolve,jinAmount].includes(str(pending.target.id)) || pending.target.id===durgaTarget || pending.target.id===hassanVarTarget || pending.interaction || pending.sharedAttackPayment || pending.amakusaDeploymentEntry || pending.skillUseGuard || isIshtarChoice(pending) || pending.target.id===BRYN_TARGET || pending.target.id===ECHO_COLLECTION_CHOICE || pending.target.id===ECHO_HUNT_CHOICE ? pending.candidates : candidates(s, pending.context, pending.target);
+    const projectedCandidates = pending.context.abilityId===DIVINE_OCEAN_ACTION ? (validOceanDecision(s,pending)?pending.candidates:[]) : summerExchanges[pending.context.abilityId] ? (validSummerExchangeDecision(s,pending)?pending.candidates:[]) : pending.interaction?.kind==='ruler_seal_move_v1' ? rulerSealPendingMoveCandidates(s,pending) : isBeastDecision(pending) ? (expectedChaosBeastDecision(s,pending)?.candidates??[]) : pending.target.id==='direct_ruler_seal_option' ? (directSealOffer(s,pending.context.directRulerSealId??'',playerId)?.candidates??[]) : pending.context.abilityId===SKADI_HURRICANE ? skadiHurricaneDecisionOptions(s,pending) : pending.context.abilityId===CARMILLA_TORTURE ? carmillaDarkSlots(s,pending.context) : pending.target.id === MOLAY_CLOSE_TARGET ? molayCloseOptions(s,pending.context) : pending.target.id === RYOUMA_EXTRA_PLAY ? ryoumaExtraPlayOptions(s,pending.context) : pending.target.id === RYOUMA_DRAGON_DISCARD ? ryoumaDiscardOptions(s, playerId) : isNurseryGriefDecision(pending) ? nurseryGriefPendingOptions(s, pending) : [slotRewardTarget,castlePick,slayerChoice,jinChoose,jinResolve,jinAmount].includes(str(pending.target.id)) || pending.target.id===durgaTarget || pending.target.id===hassanVarTarget || pending.interaction || pending.sharedAttackPayment || pending.amakusaDeploymentEntry || pending.skillUseGuard || isIshtarChoice(pending) || pending.target.id===BRYN_TARGET || pending.target.id===ECHO_COLLECTION_CHOICE || pending.target.id===ECHO_HUNT_CHOICE ? pending.candidates : candidates(s, pending.context, pending.target);
     return pending.controllerId === playerId
       ? [{ type: 'choose_target', decisionId: pending.id, candidates: [...projectedCandidates], min: pending.min, max: pending.max }]
       : [];
@@ -8198,7 +8199,7 @@ function collectLegalActions(s: GameState, playerId: string): LegalAction[] {
           eventSource:{locationId:moonEventEffectLocation(s,placement.locationId),name:source.name,attackInstanceId}});
       }
       for(const ability of source.abilities) {
-        const available=ability.id===TURNING_FORTUNE_ACTION
+        const available=ability.id===DIVINE_OCEAN_ACTION ? oceanCanActivate(s,id,playerId) : ability.id===TURNING_FORTUNE_ACTION
           ? r.abilityUsage[fortuneUseKey(id,playerId)]!==s.round.roundNumber && turningFortuneAbility(s,id,playerId)
           : summerExchanges[ability.id] && summerExchangeAbility(s,id,playerId,ability.id) && summerExchangeCandidates(s,playerId).length;
         if(available) result.push({type:'activate_ability',cardInstanceId:id,abilityId:ability.id,
@@ -8551,6 +8552,11 @@ function summerExchangeDecision(s:GameState,sourceId:string,actor:string,ability
   const ctx=context(s,sourceId,abilityId,{id,type:'controller_action_window',playerId:actor});
   return {id,controllerId:actor,target:{...a!.targets[0]!,count:{min:0,max:1}},min:0,max:1,
     candidates:options,context:ctx,remainingEffects:[]};
+}
+function validOceanDecision(s:GameState,d:PendingDecision):boolean {
+  if(!/^divine-ocean-exchange-[1-9][0-9]*$/.test(d.id)||phaseActivationDenied(s,d.controllerId,'action'))return false;
+  const expected=oceanDecision(s,d.context.sourceCardId,d.controllerId,d.id,d.context.variables.oceanPower);
+  return !!expected&&exactRestoreValue(d,expected);
 }
 function validSummerExchangeDecision(s:GameState,d:PendingDecision):boolean {
   const expected=summerExchangeDecision(s,d.context.sourceCardId,d.controllerId,d.context.abilityId,d.id);
@@ -15206,6 +15212,7 @@ export function isCanonicalGenericPendingDecisionForRestore(s: GameState, decisi
       const expected=runtime(probe).pendingDecision;
       return !!expected && expected.target.id===hassanVarTarget && exactRestoreValue({...expected,id:decision.id},decision);
     }
+    if (decision.context.abilityId===DIVINE_OCEAN_ACTION) return validOceanDecision(s,decision);
     if (summerExchanges[decision.context.abilityId]) return validSummerExchangeDecision(s,decision);
     if (decision.target.id===BRYN_TARGET || decision.context.abilityId===BRYN_BOND) return validBrynChoice(s,decision);
   if (decision.target.id===ECHO_COLLECTION_CHOICE || decision.target.id===ECHO_HUNT_CHOICE ||
@@ -22279,6 +22286,7 @@ function settleNeutralFirstEntryMana(s: GameState, entry: AbilityEvent): void {
     if (!placement.ruleInstanceId || placement.visibility.scope !== 'public') continue;
     const origin = moonEventEffectLocation(s,placement.locationId);
     if (isClosedBattlefield(s,origin) || !sameBattlefield(s,entry.locationId,origin)) continue;
+    if (placement.eventCardId===DIVINE_OCEAN.id) { settleOceanEntry(s,recipient.id); continue; }
     if (placement.eventCardId===PERMAFROST_EMPIRE.id) { settlePermafrostEntryMana(s,placement,recipient.id); continue; }
     const card = r.pack.eventRules?.[placement.eventCardId];
     if (card?.cardType !== 'event' || card.mode !== 'automatic') continue;
@@ -24021,6 +24029,16 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
         if (!choice) reject('illegal_action','Event exchange has no legal card');
         r.pendingDecision=choice;break;
       }
+      if (command.abilityId===DIVINE_OCEAN_ACTION) {
+        if(!legal.some(a=>a.type==='activate_ability'&&a.abilityId===command.abilityId&&a.cardInstanceId===command.cardInstanceId)||
+            Object.keys(command.variables??{}).length||!oceanCanActivate(s,command.cardInstanceId,playerId))
+          reject('illegal_action','Divine Ocean is not available');
+        openOceanAction(s,command.cardInstanceId,playerId);
+        const next=oceanDecision(s,command.cardInstanceId,playerId,nextId(s,'divine-ocean-exchange'));
+        if(!next)reject('invalid_state','Divine Ocean choice is unavailable');
+        r.pendingDecision=next;
+        break;
+      }
       if (command.abilityId===TURNING_FORTUNE_ACTION) {
         if (!legal.some(a=>a.type==='activate_ability'&&a.abilityId===command.abilityId&&a.cardInstanceId===command.cardInstanceId) ||
             Object.keys(command.variables ?? {}).length) reject('illegal_action','Turning Fortune is not available');
@@ -24132,6 +24150,22 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
       if (unpaidRuler) {
         if (selected.length) reject('invalid_source','This unplayed Ruler grant can only be cancelled');
         discardUnpaidRulerGrant(s,d,unpaidRuler);
+        break;
+      }
+      if(d.context.abilityId===DIVINE_OCEAN_ACTION){
+        if(!validOceanDecision(s,d)||selected.length!==1||!d.candidates.includes(selected[0]!))
+          reject('illegal_target','Choose one affordable Divine Ocean amount');
+        const amount=Number(selected[0]!.split(':')[1]);
+        const powerX=d.context.variables.oceanPower;
+        if(powerX===undefined){
+          stageOceanPower(s,d.context.sourceCardId,playerId,amount);
+          const next=oceanDecision(s,d.context.sourceCardId,playerId,nextId(s,'divine-ocean-exchange'),amount);
+          if(!next)reject('invalid_state','Divine Ocean mana choice is unavailable');
+          r.pendingDecision=next;
+        }else{
+          delete r.pendingDecision;
+          finishOceanAction(s,d.context.sourceCardId,playerId,powerX,amount);
+        }
         break;
       }
       if(summerExchanges[d.context.abilityId]){

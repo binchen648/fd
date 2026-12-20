@@ -1,3 +1,4 @@
+import { DIVINE_OCEAN, oceanGrantedPower } from '../ability/event-divine-ocean';
 import { mountainHardDefeat } from '../ability/event-interstellar-mountain-range';
 import { HUMAN_WISDOM, humanWisdomConditions, humanWisdomLabels } from '../ability/event-unified-human-wisdom';
 import { PROPER_HUMAN_HISTORY, properHumanHistoryTotalPower } from '../ability/event-proper-human-history';
@@ -200,7 +201,12 @@ function getEventBreakdowns(
 ): AttackBoundBreakdown[] {
   const placements = state.eventPlacements.filter((placement) => groupedAt(state,moonEventEffectLocation(state,placement.locationId),battlefieldId));
 
-  const modifiers: AttackBoundBreakdown[] = [];
+  const modifiers: AttackBoundBreakdown[] = includeTotalModifiers ? oceanGrantedPower(state,participant.playerId).map(grant=>({
+    source:'event',label:DIVINE_OCEAN.name,value:grant.value,
+    payload:{kind:'modifier',sourceType:'event',sourceId:DIVINE_OCEAN.id,targetTag:'total_power'},
+    eventDisclosure:{definitionId:DIVINE_OCEAN.id,name:DIVINE_OCEAN.name,placementLocationId:grant.locationId,
+      battlefieldId:groupLocation(state,grant.locationId)},
+  })) : [];
   for (const placement of placements) {
     // Disclosure belongs to the physical placement that produced the modifier, never to a global definition ID.
     const append=(...rows:AttackBoundBreakdown[])=>{
