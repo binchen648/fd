@@ -112,6 +112,8 @@ export function V3FlippableAttackCard({
 
   const printed = typeof card?.power === 'string' && /^-?\d+$/.test(card.power)
     ? Number(card.power) : card?.power;
+  const current = vis === 'public' && shownFace === 'front' && front && card?.printedAttributes
+    ? card.keywords?.join('/') || '无属性' : undefined;
   const power = vis === 'public' && shownFace === 'front'
     ? front?.power ?? (typeof printed === 'number' ? printed : undefined)
     : undefined;
@@ -155,6 +157,7 @@ export function V3FlippableAttackCard({
     );
   }
 
+  const label = [ariaLabel, powerLabel, current && '当前属性 ' + current].filter(Boolean).join(' · ');
   return (
     <button
       type="button"
@@ -167,11 +170,12 @@ export function V3FlippableAttackCard({
         e.stopPropagation();
         if (card && onInspect) onInspect(card);
       }}
-      title={powerLabel ? `${ariaLabel} · ${powerLabel}` : ariaLabel}
-      aria-label={powerLabel ? `${ariaLabel} · ${powerLabel}` : ariaLabel}
+      title={label}
+      aria-label={label}
     >
       {choice}
       <div className="v3-f06b-attack-card__inner">
+        {current && <span className="v3-attribute-badge" data-attribute={current}>{current}</span>}
         {shownFace === 'front' && front?.artUrl ? (
           <FdImage src={front.artUrl} alt={front.name} className="v3-mini-pub-card__art" />
         ) : isOwnerFaceDown && front?.artUrl ? (

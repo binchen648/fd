@@ -1,3 +1,4 @@
+import { V3CardTokenCornerBadge } from '../f05b/V3TokenSystem';
 import { menuKey, tabKey, scrollBehaviorFor } from '../TableAccess';
 import { interactionFace } from '../target-choice-display';
 import { submitAttrs } from '../table-action-owners';
@@ -774,6 +775,7 @@ export function V3UnifiedSkillGrid({
                     </div>
                   )}
 
+                  {!hidden && card.tokens && <V3CardTokenCornerBadge card={card} isOwnerOrSelf={!isSpectator} />}
                   {cover && (
                     <button type="button" className={`v3-f05d-training-cover ${cover.training.trainingRewardCount ? 'is-training-ready' : ''}`}
                       aria-label={`检视覆盖牌 ${cover.card.name}`}

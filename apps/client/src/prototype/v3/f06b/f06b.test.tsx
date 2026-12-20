@@ -152,3 +152,15 @@ describe('FD F06-B Card Flip, Reveal & Privacy Bridge', () => {
     expect(container.querySelector('[aria-label*="威力"]')).toBeNull();
   });
 });
+
+it('shows current attributes only on the revealed face and clears them on restore', () => {
+  const card = makeCard('paint', '迅捷攻击', { printedAttributes:['迅捷'], keywords:['魔术'] });
+  const view = render(<V3FlippableAttackCard cardId="paint" card={card} motion={false} />);
+  expect(view.container.querySelector('.v3-attribute-badge')?.textContent).toBe('魔术');
+  expect(view.container.querySelector('button')?.getAttribute('aria-label')).toContain('当前属性 魔术');
+  view.rerender(<V3FlippableAttackCard cardId="paint" card={{...card, visibility:'暗置'}} motion={false} />);
+  expect(view.container.innerHTML).not.toContain('魔术');
+  view.rerender(<V3FlippableAttackCard cardId="paint" card={makeCard('paint','迅捷攻击')} motion={false} />);
+  expect(view.container.querySelector('.v3-attribute-badge')).toBeNull();
+  view.unmount();
+});

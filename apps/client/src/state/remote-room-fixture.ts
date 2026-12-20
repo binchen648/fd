@@ -1,3 +1,4 @@
+import { applyProjectedAttributes } from './projected-attributes';
 import { caulesThunderFace } from './caules-thunder-face';
 import { projectedSionTrainingCover, projectedSionTrainingPreview, projectedSionTrainingTitle, withSionTrainingDetails } from './sion-training-display';
 import { genericRulerSealInspection } from './ruler-seal-inspection';
@@ -105,7 +106,7 @@ function inspectableFromProjection(card: NonNullable<MatchRoomProjection['match'
   const support = supportFace?.id === card.definitionId && supportFace?.cardType === 'master_skill' ? supportFace : undefined;
   const namedBasic = visible && hasMatchingCatalog && ['basic.surveil','basic.luck','basic.preparation','card.luck'].includes(card.definitionId!)
     ? contentLibrary.rules.cards[card.definitionId as 'basic.surveil' | 'basic.luck' | 'basic.preparation' | 'card.luck'] : undefined;
-  return {
+  const face: InspectableCard = {
     instanceId: card.instanceId,
     definitionId: visible ? card.definitionId! : card.instanceId,
     name: visible ? seal?.name ?? card.effectiveName ?? basic?.name ?? namedBasic?.name ?? published?.name ?? support?.name ?? card.definitionId! : '暗置卡',
@@ -159,6 +160,7 @@ function inspectableFromProjection(card: NonNullable<MatchRoomProjection['match'
     ...genericRulerSealInspection(card,viewerId),
     ...caulesThunderFace(card,visible,hasMatchingCatalog),
   };
+  return applyProjectedAttributes(face, card);
 }
 
 /** A viewer-specific discard grant is not a public card publication. Keep this

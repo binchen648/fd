@@ -245,13 +245,14 @@ export function projectPlayerActiveEffects(
   // 1. Existing baseline counters, Ruler seals & aggregated round total power
   // ---------------------------------------------------------------------------
   const reaction = reactionCounterValue(s, playerId, 'xiangyu.reaction');
-  if (reaction > 0) {
+  // An empty reserve must not reveal the servant to other seats.
+  if (reaction > 0 || (reaction === 0 && viewerId === playerId && targetPlayer?.servantCardId === 'servant.xiangyu')) {
     push({
       id: 'xiangyu.reaction',
       labelZh: '反应',
       stacks: reaction,
       tone: 'buff',
-      visibility: 'public',
+      visibility: reaction > 0 ? 'public' : 'owner_only',
       cleanup: 'permanent',
       summaryZh: `当前持有 ${reaction} 枚【反应】`,
       iconKey: 'reaction',

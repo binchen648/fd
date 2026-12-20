@@ -5,11 +5,11 @@ import {fileURLToPath} from 'node:url';
 import {expect,it,vi} from 'vitest';
 import {compilePlaytestContentPack} from '../scripts/compile-playtest-content-pack';
 
-it('candidate pack: actual Musashi 3 skills, 12 starters, passive faces, signed opening',async()=>{
+it('production pack: actual Musashi 3 skills, 12 starters, passive faces, signed opening',async()=>{
  const root=fileURLToPath(new URL('../',import.meta.url)),tmp=mkdtempSync(join(tmpdir(),'fd-b5-musashi-'));
  try{
-  const compiled=compilePlaytestContentPack({packPath:join(root,'batch5-evidence','pack.json'),workspaceRoot:root,outputDirectory:tmp});
-  expect(compiled.summary.blockingIssues).toBe(0);console.info('candidate-summary',compiled.summary);
+  const compiled=compilePlaytestContentPack({packPath:join(root,'data','packs','fd-playtest-v1','pack.json'),workspaceRoot:root,outputDirectory:tmp});
+  expect(compiled.summary.blockingIssues).toBe(0);console.info('production-summary',compiled.summary);
   const lib=JSON.parse(readFileSync(compiled.outputPaths.library,'utf8'));
   vi.resetModules();vi.doMock('../data/generated/fd-playtest-v1.content-library.json',()=>({default:lib}));
   const {createMatchSession,restoreMatchSession}=await import('../packages/rules/src/match-session');

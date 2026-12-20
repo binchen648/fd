@@ -1,3 +1,4 @@
+import { tokenValue } from './f05b-types';
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import { vfxDispatcher } from '../vfx/VfxDispatcher';
 import {
@@ -94,44 +95,30 @@ export function TokenGlyph({ iconKey, size = 11 }: { iconKey?: string; size?: nu
  * Anchors strictly by stable `ownerPlayerId` (or local container ref) — never global token-id query.
  * Gracefully no-ops if anchor DOM is absent; cleans up timeout on unmount.
  */
-function useTokenPopIds(
+export function useTokenPopIds(
   tokens: readonly ProjectedPlayerToken[] | undefined,
   ownerPlayerId?: string,
   containerRef?: RefObject<HTMLElement | null>,
-): ReadonlySet<string> {
+): ReadonlyMap<string, string> {
   const prevStacksRef = useRef<Map<string, number>>(new Map());
   const initializedRef = useRef(false);
-  const [popping, setPopping] = useState<ReadonlySet<string>>(new Set());
+  const owner = useRef(ownerPlayerId);
+  const [popping, setPopping] = useState<ReadonlyMap<string, string>>(new Map());
   const signature = `${ownerPlayerId ?? 'anon'}::${(tokens ?? []).map((tk) => `${tk.id}:${tk.stacks}`).join('|')}`;
 
   useEffect(() => {
     const nextMap = new Map<string, number>();
-    const increased: string[] = [];
+    const changes = new Map<string, string>();
     for (const tk of tokens ?? []) {
       nextMap.set(tk.id, tk.stacks);
-      if (initializedRef.current) {
-        const prev = prevStacksRef.current.get(tk.id);
-        const prevCount = prev ?? 0;
-        if (prev === undefined || tk.stacks > prev) {
-          increased.push(tk.id);
-        }
-        if (tk.stacks !== prevCount && typeof document !== 'undefined') {
-          let el: Element | null = null;
-          if (ownerPlayerId) {
-            el =
-              containerRef?.current?.querySelector(
-                `[data-token-owner="${ownerPlayerId}"][data-token-id="${tk.id}"]`,
-              ) ??
-              document.querySelector(
-                `[data-token-owner="${ownerPlayerId}"][data-token-id="${tk.id}"]`,
-              ) ??
-              document.querySelector(`[data-vfx-anchor="player:${ownerPlayerId}"]`);
-          } else {
-            el =
-              containerRef?.current?.querySelector(`[data-token-id="${tk.id}"]`) ??
-              containerRef?.current?.querySelector(`[data-card-token-id="${tk.id}"]`) ??
-              null;
-          }
+      if (initializedRef.current && owner.current === ownerPlayerId) {
+        const prevCount = prevStacksRef.current.get(tk.id) ?? 0;
+        if (tk.stacks === prevCount) continue;
+        changes.set(tk.id, tk.stacks > prevCount ? 'is-pop' : 'is-decrease');
+        if (typeof document !== 'undefined') {
+          const el = Array.from(containerRef?.current?.querySelectorAll<HTMLElement>('[data-token-id],[data-card-token-id]') ?? [])
+            .find(node => (node.dataset.tokenId ?? node.dataset.cardTokenId) === tk.id)
+            ?? (ownerPlayerId ? document.querySelector(`[data-vfx-anchor="player:${ownerPlayerId}"]`) : null);
           const rect = el?.getBoundingClientRect();
           if (rect && rect.width > 0 && rect.height > 0) {
             vfxDispatcher.dispatch({
@@ -151,9 +138,10 @@ function useTokenPopIds(
     prevStacksRef.current = nextMap;
     initializedRef.current = true;
 
-    if (increased.length === 0) return undefined;
-    setPopping(new Set(increased));
-    const timer = window.setTimeout(() => setPopping(new Set()), 290);
+    owner.current = ownerPlayerId;
+    setPopping(changes);
+    if (!changes.size) return undefined;
+    const timer = window.setTimeout(() => setPopping(new Map()), 290);
     return () => window.clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [signature]);
@@ -194,17 +182,17 @@ function TokenChip({
   token,
   ownerPlayerId,
   compact = false,
-  popping = false,
+  popping = '',
 }: {
   token: ProjectedPlayerToken;
   ownerPlayerId?: string;
   compact?: boolean;
-  popping?: boolean;
+  popping?: string;
 }) {
   const shortLabel = compact && token.labelZh.length > 4 ? `${token.labelZh.slice(0, 3)}…` : token.labelZh;
   const tooltip = [
     token.labelZh,
-    `层数 ${token.stacks}`,
+    tokenValue(token),
     tokenStatusText(token),
     token.summaryZh ?? null,
   ]
@@ -218,7 +206,7 @@ function TokenChip({
         `is-${token.tone}`,
         compact ? 'is-compact' : '',
         token.visibility === 'owner_only' ? 'is-private' : '',
-        popping ? 'is-pop' : '',
+        popping,
       ]
         .filter(Boolean)
         .join(' ')}
@@ -226,11 +214,11 @@ function TokenChip({
       data-token-owner={ownerPlayerId}
       data-token-visibility={token.visibility}
       title={tooltip}
-      aria-label={`${token.labelZh} ${token.stacks} 层${token.visibility === 'owner_only' ? '（私有）' : ''}`}
+      aria-label={`${token.labelZh} ${tokenValue(token)}${token.visibility === 'owner_only' ? '（私有）' : ''}`}
     >
       <TokenGlyph iconKey={token.iconKey} size={compact ? 10 : 11} />
       <span className="v3-f05b-token-chip__label">{shortLabel}</span>
-      <span className="v3-f05b-token-chip__stacks">×{token.stacks}</span>
+      <span className="v3-f05b-token-chip__stacks">{tokenValue(token)}</span>
     </span>
   );
 }
@@ -276,7 +264,7 @@ export function V3SelfStatusTokenBar({
       ) : (
         <div className="v3-f05b-u02-bar__list">
           {visible.map((tk) => (
-            <TokenChip key={tk.id} token={tk} ownerPlayerId={ownerPlayerId} popping={popping.has(tk.id)} />
+            <TokenChip key={tk.id} token={tk} ownerPlayerId={ownerPlayerId} popping={popping.get(tk.id)} />
           ))}
           {hiddenCount > 0 && (
             <div className="v3-f05b-overflow-anchor">
@@ -352,7 +340,7 @@ export function V3SeatPublicTokenStrip({
       data-token-owner-bar={ownerPlayerId}
     >
       {visible.map((tk) => (
-        <TokenChip key={tk.id} token={tk} ownerPlayerId={ownerPlayerId} compact popping={popping.has(tk.id)} />
+        <TokenChip key={tk.id} token={tk} ownerPlayerId={ownerPlayerId} compact popping={popping.get(tk.id)} />
       ))}
       {hiddenCount > 0 && (
         <div className="v3-f05b-overflow-anchor">
@@ -425,16 +413,16 @@ export function V3CardTokenCornerBadge({
           className={[
             'v3-f05b-card-token-badge',
             `is-${tk.tone}`,
-            popping.has(tk.id) ? 'is-pop' : '',
+            popping.get(tk.id),
           ]
             .filter(Boolean)
             .join(' ')}
           data-card-token-id={tk.id}
-          title={tk.summaryZh ?? `${tk.labelZh} ×${tk.stacks}`}
+          title={tk.summaryZh ?? `${tk.labelZh} ${tokenValue(tk)}`}
         >
           <TokenGlyph iconKey={tk.iconKey} size={10} />
           <span>{tk.labelZh}</span>
-          <span className="v3-f05b-card-token-badge__stacks">×{tk.stacks}</span>
+          <span className="v3-f05b-card-token-badge__stacks">{tokenValue(tk)}</span>
         </span>
       ))}
     </span>
