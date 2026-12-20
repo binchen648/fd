@@ -653,7 +653,7 @@ export function FdPeripheralApp({ closedRoomNotice }: { closedRoomNotice?: strin
     });
 
     return (
-      <div style={{ position: 'relative', width: '100vw', height: '100vh' }}>
+      <div className="fd-peri-play-host" style={{ position: 'relative', width: '100%', height: '100%' }}>
         {isRemote ? (
           <V3LiveRuntimeTable
             remoteClient={remoteClientRef.current}

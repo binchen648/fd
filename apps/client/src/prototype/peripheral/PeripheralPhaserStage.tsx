@@ -299,6 +299,7 @@ export function PeripheralPhaserStage({
 
     let cancelled = false;
     let game: PhaserTypes.Game | null = null;
+    let cleanupResize: (() => void) | null = null;
 
     void import('phaser').then((mod) => {
       if (cancelled || !hostRef.current) return;
@@ -570,24 +571,47 @@ export function PeripheralPhaserStage({
         }
       }
 
+      const host = hostRef.current;
+      const readHostSize = () => ({
+        w: Math.max(1, Math.round(host.clientWidth || window.innerWidth || 1280)),
+        h: Math.max(1, Math.round(host.clientHeight || window.innerHeight || 720)),
+      });
+      const initial = readHostSize();
+
       game = new Phaser.Game({
         type: Phaser.AUTO,
-        parent: hostRef.current,
-        width: hostRef.current.clientWidth || window.innerWidth || 1280,
-        height: hostRef.current.clientHeight || window.innerHeight || 720,
+        parent: host,
+        width: initial.w,
+        height: initial.h,
         transparent: true,
         antialias: true,
         scale: {
-          mode: Phaser.Scale.RESIZE,
-          autoCenter: Phaser.Scale.CENTER_BOTH,
+          mode: Phaser.Scale.NONE,
         },
         scene: [FdPeripheralScene],
         banner: false,
       });
+
+      const syncCanvasSize = () => {
+        if (!game) return;
+        const { w, h } = readHostSize();
+        if (game.scale.width !== w || game.scale.height !== h) {
+          game.scale.resize(w, h);
+        }
+      };
+
+      const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(syncCanvasSize) : null;
+      ro?.observe(host);
+      window.addEventListener('resize', syncCanvasSize);
+      cleanupResize = () => {
+        ro?.disconnect();
+        window.removeEventListener('resize', syncCanvasSize);
+      };
     });
 
     return () => {
       cancelled = true;
+      cleanupResize?.();
       game?.destroy(true);
     };
   }, []);

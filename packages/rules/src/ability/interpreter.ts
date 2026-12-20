@@ -23504,6 +23504,7 @@ export function projectAbilityState(s: GameState, viewerId: string): AbilityPlay
       const playerTokens = projectPlayerTokens(s, p.id, viewerId);
       return { id: p.id, seat: p.seat, mana: p.mana, manaCap: r.manaCaps[p.id] ?? 12, vp: p.vp, commandSpells: Number((p as unknown as { commandSpells?: number }).commandSpells ?? 3), masterCardId: p.masterCardId,
         ...(hasEffectDefeat(s, p.id) ? { effectDefeated: true } : {}),
+        ...(p.status === 'eliminated' ? { eliminated: true } : {}),
         ...(p.locationId ? { locationId: p.locationId } : {}), handCount: handCounts.get(p.id) ?? 0,
         deckCount: deckCounts.get(p.id) ?? 0,
         ...(r.initialDeckSizeByPlayer?.[p.id] !== undefined ? { initialDeckSize: r.initialDeckSizeByPlayer[p.id] } : {}),
