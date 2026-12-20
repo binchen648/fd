@@ -459,6 +459,7 @@ export function projectRemoteRoomFixture(projection: MatchRoomProjection): Playt
           viewerId,
           visibleCards,
           projectedSpecialDecks,
+          exactIndependentDeckRemaining: viewerId ? match.zones.find(zone => zone.id === 'independent_deck')?.count : undefined,
         });
         return specialDeck ? { masterSpecialDeck: specialDeck } : {};
       })(),
