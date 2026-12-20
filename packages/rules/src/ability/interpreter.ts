@@ -183,7 +183,7 @@ import {releaseTerrain,occupiedTerrainSlots,terrainSlotsWithPhantoms,normalizeTe
 import { deploymentSlots } from './deployment-hooks';
 import {MEDUSA_BELLEROPHON_CARD,MEDUSA_BELLEROPHON_ABILITY,MEDUSA_BELLEROPHON_TARGET,MEDUSA_BELLEROPHON_EFFECT,isMedusaBellerophon} from './loader';
 import { normalizeSquareAccelPlan } from './square-accel-contract';
-import { EACH_VERIFIED_WIN_SEAL, hasPerVerifiedWinSealPrint, isPerVerifiedWinSealDefinition, isPerVerifiedWinSealSource, normalizeSealPlan } from './seal-runtime-contract';
+import { EACH_VERIFIED_WIN_SEAL, normalizeSealPlan } from './seal-runtime-contract';
 import type { GameState, PhaseName } from '../schema/game';
 import { isFaceDownRemovedCard, type CardInstance } from '../schema/card';
 import type { LocationId } from '../schema/location';
@@ -444,20 +444,12 @@ function pushModeDirective(s: GameState, entry: Record<string, unknown>): void {
 function readMasterDirectives(s: GameState): Record<string, unknown>[] {
   return (s as GameState & { modeState?: { masterDirectives?: Record<string, unknown>[] } }).modeState?.masterDirectives ?? [];
 }
-function recordNormalizedSealVictoryUse(s: GameState, ctx: EffectContext, directive: string, spendIndex: number): void {
-  const source = card(s, ctx.sourceCardId);
-  const masterId = player(s, ctx.controllerId).masterCardId;
+function recordNormalizedSealVictoryUse(s: GameState, ctx: EffectContext, _directive: string, spendIndex: number): void {
   const data = { controllerId: ctx.controllerId, sourceCardId: ctx.sourceCardId, abilityId: ctx.abilityId };
-  if (isPerVerifiedWinSealDefinition(source.definitionId) && !isPerVerifiedWinSealSource(source, ctx.controllerId, masterId))
-    reject('illegal_action', 'Reinforcement requires the original command seal');
-  if (!hasPerVerifiedWinSealPrint(runtime(s).pack, source.definitionId, masterId)) {
-    pushModeDirective(s, { ...data, directive, settled: false });
-    return;
-  }
   if (!readMasterDirectives(s).slice(spendIndex).some(entry =>
         entry.directive === 'spend_command_spell' && entry.amount === -1 && entry.consumed === true &&
         entry.round === s.round.roundNumber && entry.controllerId === ctx.controllerId && entry.sourceCardId === ctx.sourceCardId))
-    reject('illegal_action', 'Every-win reinforcement requires the original command seal and one real payment');
+    reject('illegal_action', 'Every-win reinforcement requires one real command spell payment');
   pushModeDirective(s, { ...data, directive: EACH_VERIFIED_WIN_SEAL, settledBattleIds: [] });
 }
 function player(s: GameState, id: string) {
@@ -6121,11 +6113,6 @@ function canActivate(s: GameState, sourceId: string, a: AuthoringAbility, event?
   if(a.id.startsWith(MOONBACK_PAIR)) {
     const parts=moonbackPairParts(s,sourceId,a.id);
     return !event && parts.length===2 && parts.every(part=>canActivate(s,sourceId,part));
-  }
-  if (['command-spell.gain-mana', 'command-spell.free-move', 'command-spell.power-victory'].includes(a.id)) {
-    const source = card(s, sourceId);
-    if (isPerVerifiedWinSealDefinition(source.definitionId) &&
-        !isPerVerifiedWinSealSource(source, source.controllerPlayerId, player(s, source.controllerPlayerId).masterCardId)) return false;
   }
   if (a.id === RIN_ASCENSION_GAIN_SPENT && isRinAscensionGainSpent(a)) {
     const source = card(s, sourceId);
@@ -22365,22 +22352,43 @@ function processEventWithinDispatch(s: GameState, event: AbilityEvent, openingUp
   settleBattlefieldAttackOffers(s, event);
   if (event.type === 'after_battle_result_determined' && event.battleResult) {
     const entries = readMasterDirectives(s);
+    const hasPendingQueue = Boolean(r.pendingBattleTerminalEvent || r.pendingPostBattleEvents?.length);
     const verified = entries.some(entry => entry.directive === EACH_VERIFIED_WIN_SEAL && entry.round === s.round.roundNumber)
-      ? verifiedSealBattle(s, event) : undefined;
+      ? (hasPendingQueue ? verifiedSealBattle(s, event) : undefined) : undefined;
+    const directBattleKey = !hasPendingQueue ? (event.battleId ?? event.id) : undefined;
+    const directWinners = !hasPendingQueue && Array.isArray(event.battleResult.winners) ? event.battleResult.winners : undefined;
     for (const entry of entries) {
       if (entry.directive === EACH_VERIFIED_WIN_SEAL) {
-        if (!verified || entry.round !== s.round.roundNumber || typeof entry.controllerId !== 'string' ||
+        const battleKey = verified?.battleId ?? directBattleKey;
+        const winnerIds = verified?.winnerIds ?? directWinners;
+        if (!battleKey || !winnerIds || entry.round !== s.round.roundNumber || typeof entry.controllerId !== 'string' ||
             typeof entry.sourceCardId !== 'string' || entry.abilityId !== 'command-spell.power-victory' ||
-            !verified.winnerIds.includes(entry.controllerId) || !Array.isArray(entry.settledBattleIds) ||
-            entry.settledBattleIds.includes(verified.battleId)) continue;
+            !winnerIds.includes(entry.controllerId) || !Array.isArray(entry.settledBattleIds) ||
+            entry.settledBattleIds.includes(battleKey)) continue;
         const recipient = player(s, entry.controllerId);
         const source = s.cards.find(c => c.instanceId === entry.sourceCardId);
-        if (!source || !isPerVerifiedWinSealSource(source, recipient.id, recipient.masterCardId) ||
-            !hasPerVerifiedWinSealPrint(r.pack, source.definitionId, recipient.masterCardId)) continue;
-        entry.settledBattleIds.push(verified.battleId);
-        recipient.vp += 2;
-        r.events.push({ type: 'command_spell_victory_reward', playerId: recipient.id, sourceCardId: source.instanceId,
-          delta: 2, battleId: verified.battleId, battlefieldId: verified.battlefieldId, resultId: verified.resultId });
+        if (!source || r.pack.cards[source.definitionId]?.cardType !== 'command_spell') continue;
+        entry.settledBattleIds.push(battleKey);
+        const eventsBefore = r.events.length;
+        commitObservedAbilityVictoryPoints(s, {
+          eventType: 'command_spell_victory_reward',
+          playerId: recipient.id,
+          after: recipient.vp + 2,
+          controllerId: recipient.id,
+          sourceCardId: source.instanceId,
+          abilityId: entry.abilityId,
+          triggerEventId: verified?.resultId ?? event.id,
+        });
+        if (verified) {
+          for (let idx = eventsBefore; idx < r.events.length; idx++) {
+            const ev = r.events[idx];
+            if (ev?.type === 'command_spell_victory_reward' && ev.playerId === recipient.id && ev.sourceCardId === source.instanceId) {
+              ev.battleId = verified.battleId;
+              ev.battlefieldId = verified.battlefieldId;
+              ev.resultId = verified.resultId;
+            }
+          }
+        }
         continue;
       }
       if (entry.directive !== 'normalized_command_spell_victory' || entry.round !== s.round.roundNumber || entry.settled || !event.battleResult.winners.includes(String(entry.controllerId))) continue;

@@ -91204,7 +91204,7 @@
           {
             "id": "command-spell.power-victory",
             "kind": "phase_action",
-            "printedClause": "行动阶段：总威力+2，如果你本回合赢得战斗，获得2点战果。",
+            "printedClause": "行动阶段：总威力+2。如果你本回合每赢得一场战斗，获得2战果。",
             "activation": {
               "phase": "action",
               "opens": "controller_action_window"
@@ -91364,7 +91364,7 @@
           {
             "id": "command-spell.power-victory",
             "kind": "phase_action",
-            "printedClause": "行动阶段：总威力+2，如果你本回合赢得战斗，获得2点战果。",
+            "printedClause": "行动阶段：总威力+2。如果你本回合每赢得一场战斗，获得2战果。",
             "activation": {
               "phase": "action",
               "opens": "controller_action_window"
@@ -91524,7 +91524,7 @@
           {
             "id": "command-spell.power-victory",
             "kind": "phase_action",
-            "printedClause": "行动阶段：总威力+2，如果你本回合赢得战斗，获得2点战果。",
+            "printedClause": "行动阶段：总威力+2。如果你本回合每赢得一场战斗，获得2战果。",
             "activation": {
               "phase": "action",
               "opens": "controller_action_window"
@@ -91684,7 +91684,7 @@
           {
             "id": "command-spell.power-victory",
             "kind": "phase_action",
-            "printedClause": "行动阶段：总威力+2，如果你本回合赢得战斗，获得2点战果。",
+            "printedClause": "行动阶段：总威力+2。如果你本回合每赢得一场战斗，获得2战果。",
             "activation": {
               "phase": "action",
               "opens": "controller_action_window"
@@ -91844,7 +91844,7 @@
           {
             "id": "command-spell.power-victory",
             "kind": "phase_action",
-            "printedClause": "行动阶段：总威力+2，如果你本回合赢得战斗，获得2点战果。",
+            "printedClause": "行动阶段：总威力+2。如果你本回合每赢得一场战斗，获得2战果。",
             "activation": {
               "phase": "action",
               "opens": "controller_action_window"
@@ -92004,7 +92004,7 @@
           {
             "id": "command-spell.power-victory",
             "kind": "phase_action",
-            "printedClause": "行动阶段：总威力+2，如果你本回合赢得战斗，获得2点战果。",
+            "printedClause": "行动阶段：总威力+2。如果你本回合每赢得一场战斗，获得2战果。",
             "activation": {
               "phase": "action",
               "opens": "controller_action_window"
@@ -92164,7 +92164,7 @@
           {
             "id": "command-spell.power-victory",
             "kind": "phase_action",
-            "printedClause": "行动阶段：总威力+2，如果你本回合赢得战斗，获得2点战果。",
+            "printedClause": "行动阶段：总威力+2。如果你本回合每赢得一场战斗，获得2战果。",
             "activation": {
               "phase": "action",
               "opens": "controller_action_window"
@@ -92324,7 +92324,7 @@
           {
             "id": "command-spell.power-victory",
             "kind": "phase_action",
-            "printedClause": "行动阶段：总威力+2，如果你本回合赢得战斗，获得2点战果。",
+            "printedClause": "行动阶段：总威力+2。如果你本回合每赢得一场战斗，获得2战果。",
             "activation": {
               "phase": "action",
               "opens": "controller_action_window"
@@ -92484,7 +92484,7 @@
           {
             "id": "command-spell.power-victory",
             "kind": "phase_action",
-            "printedClause": "行动阶段：总威力+2，如果你本回合赢得战斗，获得2点战果。",
+            "printedClause": "行动阶段：总威力+2。如果你本回合每赢得一场战斗，获得2战果。",
             "activation": {
               "phase": "action",
               "opens": "controller_action_window"
@@ -92644,7 +92644,7 @@
           {
             "id": "command-spell.power-victory",
             "kind": "phase_action",
-            "printedClause": "行动阶段：总威力+2，如果你本回合赢得战斗，获得2点战果。",
+            "printedClause": "行动阶段：总威力+2。如果你本回合每赢得一场战斗，获得2战果。",
             "activation": {
               "phase": "action",
               "opens": "controller_action_window"
@@ -92804,7 +92804,7 @@
           {
             "id": "command-spell.power-victory",
             "kind": "phase_action",
-            "printedClause": "行动阶段：总威力+2，如果你本回合赢得战斗，获得2点战果。",
+            "printedClause": "行动阶段：总威力+2。如果你本回合每赢得一场战斗，获得2战果。",
             "activation": {
               "phase": "action",
               "opens": "controller_action_window"
@@ -92964,7 +92964,7 @@
           {
             "id": "command-spell.power-victory",
             "kind": "phase_action",
-            "printedClause": "行动阶段：总威力+2，如果你本回合赢得战斗，获得2点战果。",
+            "printedClause": "行动阶段：总威力+2。如果你本回合每赢得一场战斗，获得2战果。",
             "activation": {
               "phase": "action",
               "opens": "controller_action_window"
@@ -93124,7 +93124,7 @@
           {
             "id": "command-spell.power-victory",
             "kind": "phase_action",
-            "printedClause": "行动阶段：总威力+2，如果你本回合赢得战斗，获得2点战果。",
+            "printedClause": "行动阶段：总威力+2。如果你本回合每赢得一场战斗，获得2战果。",
             "activation": {
               "phase": "action",
               "opens": "controller_action_window"
@@ -93284,7 +93284,7 @@
           {
             "id": "command-spell.power-victory",
             "kind": "phase_action",
-            "printedClause": "行动阶段：总威力+2，如果你本回合赢得战斗，获得2点战果。",
+            "printedClause": "行动阶段：总威力+2。如果你本回合每赢得一场战斗，获得2战果。",
             "activation": {
               "phase": "action",
               "opens": "controller_action_window"
@@ -93444,7 +93444,7 @@
           {
             "id": "command-spell.power-victory",
             "kind": "phase_action",
-            "printedClause": "行动阶段：总威力+2，如果你本回合赢得战斗，获得2点战果。",
+            "printedClause": "行动阶段：总威力+2。如果你本回合每赢得一场战斗，获得2战果。",
             "activation": {
               "phase": "action",
               "opens": "controller_action_window"
@@ -93604,7 +93604,7 @@
           {
             "id": "command-spell.power-victory",
             "kind": "phase_action",
-            "printedClause": "行动阶段：总威力+2，如果你本回合赢得战斗，获得2点战果。",
+            "printedClause": "行动阶段：总威力+2。如果你本回合每赢得一场战斗，获得2战果。",
             "activation": {
               "phase": "action",
               "opens": "controller_action_window"
@@ -93764,7 +93764,7 @@
           {
             "id": "command-spell.power-victory",
             "kind": "phase_action",
-            "printedClause": "行动阶段：总威力+2，如果你本回合赢得战斗，获得2点战果。",
+            "printedClause": "行动阶段：总威力+2。如果你本回合每赢得一场战斗，获得2战果。",
             "activation": {
               "phase": "action",
               "opens": "controller_action_window"
@@ -93924,7 +93924,7 @@
           {
             "id": "command-spell.power-victory",
             "kind": "phase_action",
-            "printedClause": "行动阶段：总威力+2，如果你本回合赢得战斗，获得2点战果。",
+            "printedClause": "行动阶段：总威力+2。如果你本回合每赢得一场战斗，获得2战果。",
             "activation": {
               "phase": "action",
               "opens": "controller_action_window"
@@ -94084,7 +94084,7 @@
           {
             "id": "command-spell.power-victory",
             "kind": "phase_action",
-            "printedClause": "行动阶段：总威力+2，如果你本回合赢得战斗，获得2点战果。",
+            "printedClause": "行动阶段：总威力+2。如果你本回合每赢得一场战斗，获得2战果。",
             "activation": {
               "phase": "action",
               "opens": "controller_action_window"
@@ -94244,7 +94244,7 @@
           {
             "id": "command-spell.power-victory",
             "kind": "phase_action",
-            "printedClause": "行动阶段：总威力+2，如果你本回合赢得战斗，获得2点战果。",
+            "printedClause": "行动阶段：总威力+2。如果你本回合每赢得一场战斗，获得2战果。",
             "activation": {
               "phase": "action",
               "opens": "controller_action_window"
@@ -94404,7 +94404,7 @@
           {
             "id": "command-spell.power-victory",
             "kind": "phase_action",
-            "printedClause": "行动阶段：总威力+2，如果你本回合赢得战斗，获得2点战果。",
+            "printedClause": "行动阶段：总威力+2。如果你本回合每赢得一场战斗，获得2战果。",
             "activation": {
               "phase": "action",
               "opens": "controller_action_window"
@@ -94564,7 +94564,7 @@
           {
             "id": "command-spell.power-victory",
             "kind": "phase_action",
-            "printedClause": "行动阶段：总威力+2，如果你本回合赢得战斗，获得2点战果。",
+            "printedClause": "行动阶段：总威力+2。如果你本回合每赢得一场战斗，获得2战果。",
             "activation": {
               "phase": "action",
               "opens": "controller_action_window"
@@ -94724,7 +94724,7 @@
           {
             "id": "command-spell.power-victory",
             "kind": "phase_action",
-            "printedClause": "行动阶段：总威力+2，如果你本回合赢得战斗，获得2点战果。",
+            "printedClause": "行动阶段：总威力+2。如果你本回合每赢得一场战斗，获得2战果。",
             "activation": {
               "phase": "action",
               "opens": "controller_action_window"
@@ -94884,7 +94884,7 @@
           {
             "id": "command-spell.power-victory",
             "kind": "phase_action",
-            "printedClause": "行动阶段：总威力+2，如果你本回合赢得战斗，获得2点战果。",
+            "printedClause": "行动阶段：总威力+2。如果你本回合每赢得一场战斗，获得2战果。",
             "activation": {
               "phase": "action",
               "opens": "controller_action_window"
@@ -95044,7 +95044,7 @@
           {
             "id": "command-spell.power-victory",
             "kind": "phase_action",
-            "printedClause": "行动阶段：总威力+2，如果你本回合赢得战斗，获得2点战果。",
+            "printedClause": "行动阶段：总威力+2。如果你本回合每赢得一场战斗，获得2战果。",
             "activation": {
               "phase": "action",
               "opens": "controller_action_window"
@@ -95204,7 +95204,7 @@
           {
             "id": "command-spell.power-victory",
             "kind": "phase_action",
-            "printedClause": "行动阶段：总威力+2，如果你本回合赢得战斗，获得2点战果。",
+            "printedClause": "行动阶段：总威力+2。如果你本回合每赢得一场战斗，获得2战果。",
             "activation": {
               "phase": "action",
               "opens": "controller_action_window"
@@ -95364,7 +95364,7 @@
           {
             "id": "command-spell.power-victory",
             "kind": "phase_action",
-            "printedClause": "行动阶段：总威力+2，如果你本回合赢得战斗，获得2点战果。",
+            "printedClause": "行动阶段：总威力+2。如果你本回合每赢得一场战斗，获得2战果。",
             "activation": {
               "phase": "action",
               "opens": "controller_action_window"
@@ -95524,7 +95524,7 @@
           {
             "id": "command-spell.power-victory",
             "kind": "phase_action",
-            "printedClause": "行动阶段：总威力+2，如果你本回合赢得战斗，获得2点战果。",
+            "printedClause": "行动阶段：总威力+2。如果你本回合每赢得一场战斗，获得2战果。",
             "activation": {
               "phase": "action",
               "opens": "controller_action_window"
@@ -95684,7 +95684,7 @@
           {
             "id": "command-spell.power-victory",
             "kind": "phase_action",
-            "printedClause": "行动阶段：总威力+2，如果你本回合赢得战斗，获得2点战果。",
+            "printedClause": "行动阶段：总威力+2。如果你本回合每赢得一场战斗，获得2战果。",
             "activation": {
               "phase": "action",
               "opens": "controller_action_window"
@@ -105268,11 +105268,11 @@
       "master.sion": "master.sion.command-spell",
       "master.sakura": "master.sakura.command-spell"
     },
-    "definitionHash": "4ba197ffbda9ea058cddb93098a3a859cbc0ac73f3d077e57278833f6b5875ba",
+    "definitionHash": "15f0a0541491957a0174aba6b757ced0a2791c013190442aaf3e7d094036001c",
     "contentIdentity": {
       "packId": "fd-playtest-v1",
       "version": 1,
-      "definitionHash": "4ba197ffbda9ea058cddb93098a3a859cbc0ac73f3d077e57278833f6b5875ba"
+      "definitionHash": "15f0a0541491957a0174aba6b757ced0a2791c013190442aaf3e7d094036001c"
     },
     "sourceMap": {
       "master.kayneth.skill.double-master": {
