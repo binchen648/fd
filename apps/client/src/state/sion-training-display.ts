@@ -33,11 +33,19 @@ export function projectedSionTrainingTitle(window: {
     pending?.id === window.id && name ? `实战训练：选择${name}要覆盖的从者技能` : window.title;
 }
 /** Display only names of the exact faces already made available for inspection. */
+const SION_SCHOOLS = new Set(['master.sion.skill.s2','master.sion.skill.s3','master.sion.skill.s4']);
+
 export function withSionTrainingDetails(cards: InspectableCard[]): InspectableCard[] {
-  if (!cards.some(c => c.trainingCover)) return cards;
+  // Historical embedded catalogs may still carry an erroneous play cost for these ability-only exact faces.
+  if (!cards.some(c => c.trainingCover || SION_SCHOOLS.has(c.definitionId))) return cards;
   const ownFaces = new Map(cards.filter(c => ['公开', '仅本人'].includes(c.visibility) &&
     c.name !== c.definitionId && c.name !== c.instanceId).map(c => [c.instanceId, c.name]));
-  return cards.map(card => {
+  return cards.map(input => {
+    const card = SION_SCHOOLS.has(input.definitionId) ? { ...input } : input;
+    if (card !== input) {
+      delete card.cost;
+      delete card.currentManaCost;
+    }
     const training = card.trainingCover;
     if (!training || !ownFaces.has(card.instanceId)) return card;
     const original = ownFaces.get(training.coveredInstanceId);

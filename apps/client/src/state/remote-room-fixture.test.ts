@@ -959,6 +959,8 @@ it('uses actual formal Sion opening names and covered skill identities in both V
    expect(schools).toHaveLength(3);
    expect(schools.map(c=>c.trainingCover?.experience)).toEqual([0,0,0]);
    for(const school of schools){
+     expect(school.cost).toBeUndefined();
+     expect(school.currentManaCost).toBeUndefined();
      const original=mode.cards.find(c=>c.instanceId===school.trainingCover?.coveredInstanceId);
      expect(original).toBeDefined();
      expect(school.rulesSummaryZh).toContain('覆盖原技能：'+original?.name);
@@ -984,3 +986,13 @@ it('uses actual formal Sion opening names and covered skill identities in both V
    playerLabelById:new Map(s.players.map(p=>[p.id,p.masterCardId])),locationLabelById:new Map()});
  expect(journal.some(row=>row.message==='《迦勒底·食堂》获得 1 点经验，当前共 1 点'&&row.privateOnly)).toBe(true);
 },20_000);
+
+it('hides legacy printed and live fees for exactly the three Sion schools without mutating the source face', async () => {
+  const {withSionTrainingDetails}=await import('./sion-training-display');
+  const IDs=['master.sion.skill.s1','master.sion.skill.s2','master.sion.skill.s3','master.sion.skill.s4'];
+  const legacy=IDs.map(definitionId=>({definitionId,instanceId:definitionId,name:definitionId,cost:2,currentManaCost:2,
+    ownerLabel:'p1',visibility:'owner',cardType:'skill',rulesSummaryZh:'',revealPolicy:''}));
+  const projected=withSionTrainingDetails(legacy);
+  expect(projected.map(c=>[c.cost,c.currentManaCost])).toEqual([[2,2],[undefined,undefined],[undefined,undefined],[undefined,undefined]]);
+  expect(legacy.every(c=>c.cost===2 && c.currentManaCost===2)).toBe(true);
+});
