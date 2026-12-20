@@ -264,7 +264,13 @@ describe('FD asset registry', () => {
     }
 
     const missing = fixture.cards.filter((card) => !card.imageUrl);
-    expect(missing.every((card) => card.cardType === '事件牌' && card.visibility === '公开')).toBe(true);
+    // Anonymous event placeholders must never carry an identifying image.
+    const hiddenEvents = fixture.cards.filter(card => card.definitionId === 'hidden-event');
+    for (const card of hiddenEvents) {
+      expect(card).toMatchObject({ name: '暗置事件', cardType: '事件牌', visibility: '暗置' });
+      expect(card.imageUrl).toBeUndefined();
+    }
+    expect(missing.filter(card => card.definitionId !== 'hidden-event').every((card) => card.cardType === '事件牌' && card.visibility === '公开')).toBe(true);
     for (const card of fixture.cards.filter((card) => card.imageUrl)) expectAssetExists(card.imageUrl!);
 
     expect(fixture.self.servantDeckGuideCardId).toBeTruthy();
