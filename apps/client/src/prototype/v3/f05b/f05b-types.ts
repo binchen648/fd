@@ -124,6 +124,7 @@ function priority({id}: ProjectedPlayerToken) {
 }
 
 const additiveSignedLabelPattern = /[+-]\d+(?:威|魔|点)?$/;
+const trailingSignLabelPattern = /[+-]$/;
 const powerOrManaGainPattern = /(?:合计威力|威力|魔力获得|获得魔力)/;
 const manaCostPattern = /(?:魔力消耗|魔耗)/;
 
@@ -133,9 +134,11 @@ export function tokenValue({id, labelZh, stacks, tone}: ProjectedPlayerToken) {
   if (id === streakId) return stacks + ' 回合';
   if (additiveSignedLabelPattern.test(labelZh)) return '';
   if (id === 'round.total_power_bonus' || powerOrManaGainPattern.test(labelZh)) {
+    if (trailingSignLabelPattern.test(labelZh)) return String(stacks);
     return (tone === 'debuff' ? '-' : '+') + stacks;
   }
   if (manaCostPattern.test(labelZh)) {
+    if (trailingSignLabelPattern.test(labelZh)) return String(stacks);
     return (tone === 'buff' ? '-' : '+') + stacks;
   }
   return '×' + stacks;
@@ -161,18 +164,9 @@ function parseSingleToken(raw: unknown): ProjectedPlayerToken | null {
       : undefined;
   const summaryZh = typeof raw.summaryZh === 'string' ? raw.summaryZh : undefined;
 
-  const normalizedLabel = echo
-    ? '分身'
-    : raw.id === streakId
-      ? '连打'
-      : effectText(raw.labelZh, raw.tone === 'buff' ? '增益' : raw.tone === 'debuff' ? '减益' : '状态');
-  const cleanLabel = (raw.id === 'round.total_power_bonus' || powerOrManaGainPattern.test(normalizedLabel) || manaCostPattern.test(normalizedLabel))
-    ? normalizedLabel.replace(/[+-]$/, '').trim()
-    : normalizedLabel;
-
   return {
     id: raw.id,
-    labelZh: cleanLabel,
+    labelZh: echo ? '分身' : raw.id === streakId ? '连打' : effectText(raw.labelZh, raw.tone === 'buff' ? '增益' : raw.tone === 'debuff' ? '减益' : '状态'),
     stacks: echo ? raw.stacks : Math.floor(raw.stacks),
     tone: raw.tone as TokenTone,
     visibility: raw.visibility as TokenVisibility,

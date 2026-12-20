@@ -464,10 +464,10 @@ describe('F05-B 8.2 & 8.4 — U-02 Tokens, Card-Attached Tokens, Target Guard & 
     const negativePower = normalizeProjectedTokens([
       makeToken({ id: 'round.total_power_bonus', labelZh: '合计威力-', stacks: 3, tone: 'debuff', iconKey: 'power' }),
     ])!;
-    expect(normalized[0]!.labelZh).toBe('合计威力');
-    expect(tokenValue(normalized[0]!)).toBe('+2');
-    expect(negativePower[0]!.labelZh).toBe('合计威力');
-    expect(tokenValue(negativePower[0]!)).toBe('-3');
+    expect(normalized[0]!.labelZh).toBe('合计威力+');
+    expect(tokenValue(normalized[0]!)).toBe('2');
+    expect(negativePower[0]!.labelZh).toBe('合计威力-');
+    expect(tokenValue(negativePower[0]!)).toBe('3');
     expect(tokenValue(normalized[1]!)).toBe('');
     expect(tokenValue(normalized[2]!)).toBe('+2');
     expect(tokenValue(normalized[3]!)).toBe('+1');
