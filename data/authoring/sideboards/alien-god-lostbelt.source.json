@@ -1,0 +1,149 @@
+{
+  "schemaVersion": 1,
+  "status": "reference-only",
+  "scope": "replacement-only; not imported into the formal pool",
+  "master": {
+    "id": "master.u-olga-marie",
+    "name": "U-奥尔加玛丽",
+    "identity": "异星神",
+    "startingRoster": false,
+    "source": {
+      "page": "U-奥尔加玛丽.htm",
+      "image": "chm-extract/图包/ScreenShot_2025-10-30_181535_018.png",
+      "sha256": "9d041967a0cbe9cd3ff8a57af7a3ae84a875dfbc2b2883c20c271abbdccdc9e1"
+    },
+    "identitySource": {
+      "page": "U-奥尔加玛丽.htm",
+      "image": "chm-extract/图包/ScreenShot_2025-10-30_181542_594.png",
+      "sha256": "e3aa02a7b5f2f46d3748f944ee6739e1348ecc5a37a41af8e3fc3b2c6a1576d7"
+    }
+  },
+  "climaxes": [
+    {
+      "id": "situation.alien_god.blank_earth",
+      "name": "白纸化",
+      "kind": "climax",
+      "mana": 4,
+      "minimumRemainingPlayers": 4,
+      "source": {
+        "page": "【异闻带】高潮局势牌.htm",
+        "image": "chm-extract/图包/ScreenShot_2025-10-30_181738_843.png",
+        "sha256": "6e9c988cc91f667136925b91929e680deaa3918de5cfce3f232552c4eadb2f5d"
+      }
+    },
+    {
+      "id": "situation.alien_god.lostbelt_expansion",
+      "name": "异闻带扩张",
+      "kind": "climax",
+      "mana": 4,
+      "minimumRemainingPlayers": 3,
+      "source": {
+        "page": "【异闻带】高潮局势牌.htm",
+        "image": "chm-extract/图包/ScreenShot_2025-10-30_181744_098.png",
+        "sha256": "f10668bfb27912cf9ae83fb8aef4339da4d89adb21e8f7ea76f98bcc9db8a623"
+      }
+    },
+    {
+      "id": "situation.alien_god.fantasy_tree",
+      "name": "空想树",
+      "kind": "climax",
+      "mana": 6,
+      "minimumRemainingPlayers": 2,
+      "source": {
+        "page": "【异闻带】高潮局势牌.htm",
+        "image": "chm-extract/图包/ScreenShot_2025-10-30_181750_475.png",
+        "sha256": "552e41049556d4f213ac32fa3367b89e57855bc1b73acf32a8e68417051eb8cc"
+      }
+    }
+  ],
+  "events": [
+    {
+      "id": "event.alien_god.interstellar_mountain_range",
+      "name": "星间都市山脉",
+      "printedReward": 5,
+      "region": "olympus",
+      "source": {
+        "page": "【异闻带】牌堆.htm",
+        "image": "chm-extract/图包/ScreenShot_2025-10-30_182001_203.png",
+        "sha256": "5c6e90c37f32ccca8df5a304b1d1cff42c03a7381f7dff4cd9ae492201007bef"
+      }
+    },
+    {
+      "id": "event.alien_god.unified_human_wisdom",
+      "name": "人智统合真国",
+      "printedReward": 5,
+      "region": "china",
+      "source": {
+        "page": "【异闻带】牌堆.htm",
+        "image": "chm-extract/图包/ScreenShot_2025-10-30_181941_914.png",
+        "sha256": "0c9c77627846b9117930491a146bfdb9f07a0c8787b1bddc297acf61c6d99527"
+      }
+    },
+    {
+      "id": "event.alien_god.creation_destruction_cycle",
+      "name": "创世灭亡轮回",
+      "printedReward": 4,
+      "region": "india",
+      "source": {
+        "page": "【异闻带】牌堆.htm",
+        "image": "chm-extract/图包/ScreenShot_2025-10-30_181952_611.png",
+        "sha256": "d60ec83204abdc45b93fa20ae49efb8d3e70c20ddaf34fc1c1d024f705787b12"
+      }
+    },
+    {
+      "id": "event.alien_god.eternal_ice_flame",
+      "name": "无间冰焰世纪",
+      "printedReward": 4,
+      "region": "nordic",
+      "source": {
+        "page": "【异闻带】牌堆.htm",
+        "image": "chm-extract/图包/ScreenShot_2025-10-30_181936_275.png",
+        "sha256": "4effbc79bfcdfa712313fd1c764781dd445296c01036ecf0b079818ccf86b377"
+      }
+    },
+    {
+      "id": "event.alien_god.divine_ocean",
+      "name": "神代巨神海洋",
+      "printedReward": 3,
+      "region": "atlantis",
+      "source": {
+        "page": "【异闻带】牌堆.htm",
+        "image": "chm-extract/图包/ScreenShot_2025-10-30_181947_211.png",
+        "sha256": "74b4f8047947af68231649992cab5f9526d16d7cef3dc0d0f374b29c83de6d4e"
+      }
+    },
+    {
+      "id": "event.alien_god.permafrost_empire",
+      "name": "永久冻土帝国",
+      "printedReward": 3,
+      "region": "russia",
+      "source": {
+        "page": "【异闻带】牌堆.htm",
+        "image": "chm-extract/图包/ScreenShot_2025-10-30_182012_043.png",
+        "sha256": "2526dd919f0dbb76ea163bc6ed98a73e6a39faa3f48b94c5db70bb32a46539a1"
+      }
+    },
+    {
+      "id": "event.alien_god.fairy_round_table",
+      "name": "妖精圆桌领域",
+      "printedReward": 3,
+      "region": "britain",
+      "source": {
+        "page": "【异闻带】牌堆.htm",
+        "image": "chm-extract/图包/ScreenShot_2025-10-30_182017_914.png",
+        "sha256": "487177cddd4ad15189fdd78228f411570355d9145208231ae757e363e905a911"
+      }
+    },
+    {
+      "id": "event.alien_god.proper_human_history",
+      "name": "泛人类史",
+      "printedReward": 0,
+      "region": null,
+      "source": {
+        "page": "【异闻带】牌堆.htm",
+        "image": "chm-extract/图包/ScreenShot_2025-10-30_182006_331.png",
+        "sha256": "2e6d2a510032302ce55cad65b1afa9e2e2367c05bc57e0c6c110f2ff66dbc877"
+      }
+    }
+  ]
+}

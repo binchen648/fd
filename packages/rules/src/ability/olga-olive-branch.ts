@@ -1,0 +1,112 @@
+import { isAcceptedMasterAscensionUnlockAbility } from './master-ascension-unlock-capability';
+import type { GameState } from '../schema/game';
+
+export const OLGA_MASTER = 'master.olga-marie';
+export const OLGA_OLIVE_BRANCH = 'master.olga-marie.skill.ascension';
+export const ALIEN_GOD_MASTER = 'master.u-olga-marie';
+const SOUL_DRAG = 'master.olga-marie.skill.trismegistus-grief';
+
+export function oliveBranchSource(state: GameState, playerId: string) {
+  const runtime=state.abilityRuntime;
+  const definition=runtime?.pack.cards[OLGA_OLIVE_BRANCH];
+  if(!definition || definition.cardType!=='master_skill' || !('ownerId' in definition) ||
+    definition.ownerId!==OLGA_MASTER || !('initialPlacement' in definition) || definition.initialPlacement!=='outside_game' ||
+    !state.players.some(p=>p.id===playerId&&p.status==='active'&&p.masterCardId===OLGA_MASTER)) return;
+  return state.cards.find(card=>card.instanceId===`master-ascension:${playerId}:${OLGA_OLIVE_BRANCH}` &&
+    card.definitionId===OLGA_OLIVE_BRANCH && card.ownerPlayerId===playerId && card.controllerPlayerId===playerId &&
+    card.zone==='skill' && runtime?.cardState[card.instanceId]?.faceDown!==true &&
+    state.cards.some(source=>source.instanceId===card.generatedBy&&source.ownerPlayerId===playerId&&
+      source.controllerPlayerId===playerId&&runtime?.pack.cards[source.definitionId]?.abilities.some(ability=>
+        isAcceptedMasterAscensionUnlockAbility(ability) && runtime.events.some(event=>event.type==='card_created' &&
+          event.sourceCardId===source.instanceId && event.cardInstanceId===card.instanceId &&
+          event.playerId===playerId && event.abilityId===ability.id && event.toZone==='skill' && event.movedCount===1))));
+}
+
+export function soulDragPrintedPower(state: GameState, playerId: string, activationRound: number): number {
+  return oliveBranchSource(state,playerId) ? activationRound : Math.ceil(activationRound/2);
+}
+
+/** Unlocking after Soul Drag is already installed changes the same modifier, not its duration. */
+export function refreshOliveSoulDrag(state: GameState, playerId: string, unlockedSource: string): void {
+  const runtime=state.abilityRuntime;
+  if(!runtime || oliveBranchSource(state,playerId)?.instanceId!==unlockedSource) return;
+  for(const ongoing of runtime.ongoingEffects){
+    if(ongoing.controllerId!==playerId || ongoing.abilityId!=='trismegistus.soul-drag') continue;
+    const source=state.cards.find(card=>card.instanceId===ongoing.sourceCardId && card.definitionId===SOUL_DRAG &&
+      card.ownerPlayerId===playerId && card.controllerPlayerId===playerId && ['attack_area','field'].includes(card.zone));
+    const active=source && runtime.cardState[source.instanceId];
+    if(!active?.active || active.faceDown || !Number.isSafeInteger(active.playedRound) ||
+      active.playedRound<1 || active.playedRound>state.round.roundNumber) continue;
+    for(const modifier of ongoing.ruleModifiers)
+      if(modifier.definition.id==='soul_drag_power_bonus') modifier.definition.value=active.playedRound;
+  }
+}
+
+
+export function registeredAlienGod(state: GameState) {
+  const identity=state.abilityRuntime?.pack.characters?.[ALIEN_GOD_MASTER];
+  return identity?.id===ALIEN_GOD_MASTER && identity.kind==='master' &&
+    identity.publicInformation.initialRoster==='replacement_only' ? identity : undefined;
+}
+
+export function oliveEliminationSubstitution(state: GameState, playerId: string) {
+  if(state.round.activePhase!=='round_end' || !registeredAlienGod(state) ||
+     !state.players.some(p=>p.status==='active'&&p.masterCardId===ALIEN_GOD_MASTER)) return;
+  return oliveBranchSource(state,playerId);
+}
+
+/** Consumes only a card replacing an actual pending elimination, never a VP or status rewrite. */
+export function settleOliveEliminationSubstitution(state: GameState, playerId: string): boolean {
+  const protectedSource=oliveEliminationSubstitution(state,playerId);
+  const runtime=state.abilityRuntime;
+  if(!protectedSource||!runtime) return false;
+  const wasPublic=protectedSource.visibility.scope==='public';
+  protectedSource.zone='removed_from_game';
+  protectedSource.visibility={scope:'public'};
+  const sourceState=runtime.cardState[protectedSource.instanceId];
+  if(sourceState){sourceState.active=false;sourceState.faceDown=false;}
+  if(!wasPublic) runtime.events.push({type:'source_card_revealed',playerId,sourceCardId:protectedSource.instanceId,
+    abilityId:'olga.olive-branch.elimination-substitution'});
+  runtime.events.push({type:'olive_branch_elimination_replaced',playerId,sourceCardId:protectedSource.instanceId,
+    abilityId:'olga.olive-branch.elimination-substitution',fromZone:'skill',toZone:'removed_from_game',
+    details:{round:String(state.round.roundNumber)}});
+  return true;
+}
+
+
+export const ALIEN_CLIMAX_IDS = [
+  'situation.alien_god.blank_earth',
+  'situation.alien_god.lostbelt_expansion',
+  'situation.alien_god.fantasy_tree',
+] as const;
+
+type SituationRegistry = ReadonlyMap<string, {id:string; isClimax?:boolean; minimumRemainingPlayers?:number}>;
+function realAlienClimaxSchedule(registry: SituationRegistry): boolean {
+  return ALIEN_CLIMAX_IDS.every((id,index)=>{
+    const row=registry.get(id);
+    return row?.id===id && row.isClimax===true && row.minimumRemainingPlayers===4-index;
+  });
+}
+
+export function alienClimaxAtRound(state: GameState, round: number, registry: SituationRegistry): string|undefined {
+  if(round<9||round>11||!realAlienClimaxSchedule(registry)) return;
+  const tail=state.situationDeck?.slice(-3);
+  if(tail?.length===3&&ALIEN_CLIMAX_IDS.every((id,index)=>tail[index]===id)) return ALIEN_CLIMAX_IDS[round-9];
+}
+
+export function settleOlgaRoundEightReplacement(state: GameState, registry: SituationRegistry, normalClimaxIds: readonly string[]) {
+  if(state.round.activePhase!=='round_end'||state.round.roundNumber!==8||!registeredAlienGod(state) ||
+     state.players.some(p=>p.status==='active'&&p.masterCardId===ALIEN_GOD_MASTER)||!realAlienClimaxSchedule(registry)) return;
+  const deck=state.situationDeck;
+  if(!deck || deck.length<3 || normalClimaxIds.length!==3 ||
+     deck.slice(-3).some((id,index)=>id!==normalClimaxIds[index])) return;
+  const player=state.players.find(p=>p.status==='active'&&p.masterCardId===OLGA_MASTER);
+  const source=player&&oliveBranchSource(state,player.id);
+  if(!player||!source) return;
+  // The same authoritative action gives the new identity and all three expansions.
+  // No game-start event is emitted and no apostle or additional skill is granted.
+  player.masterCardId=ALIEN_GOD_MASTER;
+  state.situationDeck=[...deck.slice(0,-3),...ALIEN_CLIMAX_IDS];
+  return { playerId:player.id, previousCardId:OLGA_MASTER, newCardId:ALIEN_GOD_MASTER,
+    expansionSituationIds:[...ALIEN_CLIMAX_IDS], sourceCardId:source.instanceId };
+}

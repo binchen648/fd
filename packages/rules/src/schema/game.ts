@@ -215,6 +215,8 @@ export interface GameState {
   locationConfig: MatchLocationConfig;
   cards: CardInstance[];
   eventDeck?: string[];
+  /** Server-only order; never send to participant or spectator projections. */
+  lostbeltEventPile?: import('../core/alien-lostbelt-event-pile').LostbeltEventPile;
   /** Explicit physical event definitions currently outside the game. Duplicates represent multiple copies. */
   eventOutsideGame?: string[];
   situationDeck?: string[];

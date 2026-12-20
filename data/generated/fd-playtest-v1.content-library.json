@@ -678,7 +678,8 @@
       "skillCardIds": [
         "master.olga-marie.skill.astronomical-science",
         "master.olga-marie.skill.chaldeas",
-        "master.olga-marie.skill.trismegistus-grief"
+        "master.olga-marie.skill.trismegistus-grief",
+        "master.olga-marie.skill.ascension"
       ],
       "linkedCards": {
         "generated": []
@@ -14993,7 +14994,7 @@
       "id": "master.olga-marie.overview",
       "name": "奥尔加玛丽·阿尼姆斯菲亚",
       "cardType": "master_overview",
-      "printedText": "天体科学: 天体科学-你拥有【迦勒底亚斯】。无论抵达-当你首次战败后的回合结束时，激活【特里斯墨吉斯忒斯之殇】。\n迦勒底亚斯: 事务剪定-你可以查看局势牌堆底和事件牌堆底。每回合限一次，当一张属于原局势或事件牌堆的非高潮局势或事件牌被展示后将要生效前，你可以将其与相应牌堆底的牌调换。\n特里斯墨吉斯忒斯之殇: 魂离神引-你的合计威力+X，X为此牌被激活时的回合数的一半（向上取整）。当你战败后，你失去魂离神引并获得归寂。归寂-你必须部署于战场，你的战斗阶段开始时，令所有与你位于同一战场的玩家【败北】，然后移除此牌。\n令咒: 行动阶段：获得4点魔力。行动阶段：+2合计威力，若你获胜，获得2点战果。行动阶段：无视交战状态从深山町或新都移动至任意地点。",
+      "printedText": "天体科学: 天体科学-你拥有【迦勒底亚斯】。无论抵达-当你首次战败后的回合结束时，激活【特里斯墨吉斯忒斯之殇】。\n迦勒底亚斯: 事务剪定-你可以查看局势牌堆底和事件牌堆底。每回合限一次，当一张属于原局势或事件牌堆的非高潮局势或事件牌被展示后将要生效前，你可以将其与相应牌堆底的牌调换。\n特里斯墨吉斯忒斯之殇: 魂离神引-你的合计威力+X，X为此牌被激活时的回合数的一半（向上取整）。当你战败后，你失去魂离神引并获得归寂。归寂-你必须部署于战场，你的战斗阶段开始时，令所有与你位于同一战场的玩家【败北】，然后移除此牌。\n令咒: 行动阶段：获得4点魔力。行动阶段：+2合计威力，若你获胜，获得2点战果。行动阶段：无视交战状态从深山町或新都移动至任意地点。\n橄榄枝: 魂离神引的X更改为“激活时的回合数”且你不会因归寂而【败北】。若【异星神】不在场，第八回合结束时，将你的御主替换为【异星神】并完成所有扩张（不抽取【神之使徒】）。若【异星神】在场，当你淘汰时，改为移除此牌并继续游戏。",
       "capability": {
         "status": "FULL"
       },
@@ -15001,6 +15002,22 @@
         "htmPath": "chm-extract/奥尔加玛丽·阿尼姆斯菲亚.htm",
         "imagePath": "chm-extract/图包/ScreenShot_2025-10-30_182248_978.png",
         "imageIndex": 0,
+        "reviewedAgainstImage": true
+      }
+    },
+    {
+      "id": "master.olga-marie.skill.ascension",
+      "name": "橄榄枝",
+      "cardType": "master_skill",
+      "printedText": "魂离神引的X更改为“激活时的回合数”且你不会因归寂而【败北】。若【异星神】不在场，第八回合结束时，将你的御主替换为【异星神】并完成所有扩张（不抽取【神之使徒】）。若【异星神】在场，当你淘汰时，改为移除此牌并继续游戏。",
+      "capability": {
+        "status": "HOST_ADJUDICATED",
+        "hostRulingReason": "Compiled from authoring archive for product playtest display; detailed automation remains in the rules interpreter."
+      },
+      "source": {
+        "htmPath": "chm-extract/奥尔加玛丽·阿尼姆斯菲亚.htm",
+        "imagePath": "chm-extract/图包/ScreenShot_2025-10-30_182310_586.png",
+        "imageIndex": 4,
         "reviewedAgainstImage": true
       }
     },
@@ -28584,6 +28601,23 @@
         "playKind": "support",
         "destinationZone": "field",
         "initialZone": "skill"
+      },
+      "master.olga-marie.skill.ascension": {
+        "id": "master.olga-marie.skill.ascension",
+        "name": "橄榄枝",
+        "cardType": "master_skill",
+        "cardFace": {},
+        "playTiming": {
+          "mode": "ability_only"
+        },
+        "playRequirements": [],
+        "abilities": [],
+        "initialPlacement": "outside_game",
+        "ascensionSkill": true,
+        "mode": "automatic",
+        "ownerId": "master.olga-marie",
+        "playKind": "ability_only",
+        "destinationZone": "field"
       },
       "master.darnic.skill.s1": {
         "id": "master.darnic.skill.s1",
@@ -102545,19 +102579,13 @@
           "master.olga-marie.skill.astronomical-science",
           "master.olga-marie.skill.chaldeas",
           "master.olga-marie.skill.trismegistus-grief",
-          "master.olga-marie.command-spell"
+          "master.olga-marie.command-spell",
+          "master.olga-marie.skill.ascension"
         ],
         "publicInformation": {
           "type": "master_package",
           "initialMana": 4
-        },
-        "excludedCards": [
-          {
-            "id": "master.olga-marie.skill.ascension",
-            "name": "橄榄枝",
-            "reason": "user_scope_excluded_ascension"
-          }
-        ]
+        }
       },
       "master.darnic": {
         "id": "master.darnic",
@@ -105849,11 +105877,11 @@
       "master.sion": "master.sion.command-spell",
       "master.sakura": "master.sakura.command-spell"
     },
-    "definitionHash": "5f3b8893ddca4b2f41558b2e9dc205719b212808c44eab6856010e9e19e42067",
+    "definitionHash": "761d908c8bc124cceedfba2de8c41604c77922218ec35a28ed70ef9697924ed0",
     "contentIdentity": {
       "packId": "fd-playtest-v1",
       "version": 1,
-      "definitionHash": "5f3b8893ddca4b2f41558b2e9dc205719b212808c44eab6856010e9e19e42067"
+      "definitionHash": "761d908c8bc124cceedfba2de8c41604c77922218ec35a28ed70ef9697924ed0"
     },
     "sourceMap": {
       "master.kayneth.skill.double-master": {
@@ -106378,6 +106406,12 @@
         "cardIndex": 3,
         "abilityIndex": 3,
         "path": "archives[6].cards[3].abilities[3]"
+      },
+      "master.olga-marie.skill.ascension": {
+        "archiveId": "master.olga-marie",
+        "archiveIndex": 6,
+        "cardIndex": 4,
+        "path": "archives[6].cards[4]"
       },
       "master.darnic.skill.s1": {
         "archiveId": "master.darnic",

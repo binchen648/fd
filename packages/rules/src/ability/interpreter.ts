@@ -5,6 +5,9 @@ import {
   RIN_ASCENSION, RIN_ASCENSION_AURA, RIN_ASCENSION_GAIN_SPENT, RIN_ASCENSION_REMOVE,
   RIN_GANDR, RIN_GEM, RIN_MANA_PENALTY, RIN, RIN_SETUP,
 } from './rin-opening';
+import { PERMAFROST_EMPIRE, settlePermafrostEntryMana } from './event-permafrost-empire';
+import { recordCreationDestructionNobleUse } from './event-creation-destruction';
+import { refreshOliveSoulDrag } from './olga-olive-branch';
 import { pushDoNativeLog } from '../do-incremental-capture';
 import { appendProcessedKey, cloneDoExecutionState, doEventsOfType, doHasProcessedEvent, pruneProcessedRound, someProcessedKeyWithPrefix } from '../do-incremental-capture';
 import { commitObservedAbilityVictoryPoints } from './definition-resource-binding-capability';
@@ -3876,6 +3879,7 @@ function eventChallengePayments(s: GameState,ctx: EffectContext):string[]{
 export function announceEventPlacementReveal(s:GameState,index:number):void {
  const r=s.abilityRuntime, p=s.eventPlacements[index];
  if(!r||!p||p.visibility.scope!=='public')return;
+ if(p.eventCardId===PERMAFROST_EMPIRE.id&&!isClosedBattlefield(s,moonEventEffectLocation(s,p.locationId))) settlePermafrostEntryMana(s,p);
  if(!p.publicRevealId && r.pack.eventCatalog?.[p.eventCardId]?.mentionedAttackAttributes?.length &&
     s.cards.some(c=>r.pack.cards[c.definitionId]?.abilities.some(a=>a.effects.some(e=>e.type===EVENT_CHALLENGE)))){
    const id=nextId(s,'public-event-reveal:'+s.round.roundNumber);
@@ -18583,6 +18587,8 @@ export function recordMasterAscensionUsage(s: GameState, instanceId: string, pla
 }
 
 function recordPhysicalCardPlayCount(s: GameState, instanceId: string, faceDown: boolean): void {
+  if (s.lostbeltEventPile || s.eventPlacements.some(p=>p.eventCardId.startsWith('event.alien_god.')))
+    recordCreationDestructionNobleUse(s,card(s,instanceId).controllerPlayerId,getEffectiveCardAttributes(s,instanceId));
   if (!faceDown && instanceId.startsWith('master-ascension:')) {
     const played = card(s,instanceId);
     if (played.zone === 'attack_area') recordMasterAscensionUsage(s,instanceId,played.controllerPlayerId);
@@ -22265,6 +22271,7 @@ function settleNeutralFirstEntryMana(s: GameState, entry: AbilityEvent): void {
     if (!placement.ruleInstanceId || placement.visibility.scope !== 'public') continue;
     const origin = moonEventEffectLocation(s,placement.locationId);
     if (isClosedBattlefield(s,origin) || !sameBattlefield(s,entry.locationId,origin)) continue;
+    if (placement.eventCardId===PERMAFROST_EMPIRE.id) { settlePermafrostEntryMana(s,placement,recipient.id); continue; }
     const card = r.pack.eventRules?.[placement.eventCardId];
     if (card?.cardType !== 'event' || card.mode !== 'automatic') continue;
     for (const ability of card.abilities) {
@@ -22333,6 +22340,7 @@ function processEventWithinDispatch(s: GameState, event: AbilityEvent, openingUp
   if(event.type==='after_battle_result_determined'){expireCoreRetentionAfterBattle(s,event);settleIdleRestBattleMana(s,event);}
   applyIndiaCycleEvent(s,event);
   if(event.type==='after_master_ascension_unlocked'){
+    if(event.playerId&&event.sourceCardId) refreshOliveSoulDrag(s,event.playerId,event.sourceCardId);
     const st=currentIndiaCycle(s), source=s.cards.find(c=>c.instanceId===event.sourceCardId&&c.ownerPlayerId===st?.controllerId&&
       c.controllerPlayerId===st?.controllerId&&c.zone==='skill');
     if(source&&definition(s,source.instanceId)?.abilities.some(a=>a.id===INDIA_IMMUNITY_ABILITY&&isIndiaEventMarker(a,source.definitionId)))
@@ -26294,6 +26302,8 @@ export function dispatchAbilityCommand(s: GameState, playerId: string, command: 
         const commit = (cardId: string, abilityId: string) => {
           if (abilityId===SUPERIOR_COPY || abilityId===ANGEL_GRANT || abilityId===CORE_RETAIN || abilityId===LAST_SHUFFLE || abilityId===LAST_DISCARD || abilityId===BLUE_MAGIC_REWARD || abilityId===TURNING_FORTUNE_ACTION || abilityId===WITCH_EVENT_UPGRADE || summerExchanges[abilityId]) return;
           markRoundSkillUse(copy, commandActor, cardId);
+          if (copy.lostbeltEventPile || copy.eventPlacements.some(p=>p.eventCardId.startsWith('event.alien_god.')))
+            recordCreationDestructionNobleUse(copy,commandActor,getEffectiveCardAttributes(copy,cardId));
           noteCastleAction(copy, s, commandActor, cardId, abilityId);
         };
         const action = nextCommand;

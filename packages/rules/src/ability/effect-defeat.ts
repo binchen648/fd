@@ -1,3 +1,4 @@
+import { validCreationDestructionState } from './event-creation-destruction';
 import { ECHO_HUNT, ECHO_HUNT_SETTLED, isPowerEchoAbility } from './power-echoes';
 import { isAcceptedOpponentManaOverflowDefeatAbility } from './mana-transaction-capability';
 import type { GameState } from '../schema/game';
@@ -28,6 +29,10 @@ export function immuneToEffectDefeat(state: GameState, playerId: string, battlef
 }
 
 export function hasEffectDefeat(state: GameState, playerId: string): boolean {
+  const creation = state.abilityRuntime?.creationDestructionOutcome;
+  if (creation?.round === state.round.roundNumber && creation.targetPlayerIds.includes(playerId) &&
+      !immuneToEffectDefeat(state,playerId,alicePhantom(state,playerId) ? creation.battlefieldId :
+        state.players.find(player=>player.id===playerId)?.locationId ?? creation.battlefieldId)) return true;
   return (state.abilityRuntime?.effectDefeats ?? []).some(fact =>
     fact.round === state.round.roundNumber && fact.targetPlayerIds.includes(playerId) &&
     !immuneToEffectDefeat(state, playerId, alicePhantom(state,playerId) ? fact.battlefieldId :
@@ -57,6 +62,7 @@ function containsDefeatEffect(input: unknown): boolean {
 }
 
 export function validEffectDefeatState(state: GameState): boolean {
+  if (!validCreationDestructionState(state)) return false;
   const runtime = state.abilityRuntime;
   const facts = runtime?.effectDefeats;
   if (facts === undefined) return true;

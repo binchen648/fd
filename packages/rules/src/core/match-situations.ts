@@ -1,3 +1,4 @@
+import { ALIEN_CLIMAX_IDS } from '../ability/olga-olive-branch';
 import type { LocationId } from '../schema/location';
 export interface MatchSituationDefinition {
   id: string;
@@ -31,4 +32,16 @@ export const climaxSituations: MatchSituationDefinition[] = [
   { id: 'situation.heavens_cup', name: '天之杯', mana: 6, isClimax: true, minimumRemainingPlayers: 2, desc: '高潮：剩余2+人。关闭新都，无法部署/进入新都与侦察。魔术工房仅限一人部署。于深山町增加两张正面事件牌。恢复魔力6点', extraEvents: [{ locationId: 'miyama_town', visibility: 'public' }, { locationId: 'miyama_town', visibility: 'public' }], deploymentLimitOnly: { magic_workshop: 1 }, closedLocations: ['shinto', 'recon'] },
 ];
 
-export const situationById = new Map([...nonClimaxSituations, ...climaxSituations].map((situation) => [situation.id, situation] as const));
+export const alienLostbeltClimaxes: MatchSituationDefinition[] = [
+  {id:ALIEN_CLIMAX_IDS[0],name:'白纸化',mana:4,isClimax:true,minimumRemainingPlayers:4,
+    desc:'高潮：剩余4+人。于深山町和新都各增加一张正面事件牌。除异星神外的玩家不受事件牌影响；事件牌展示后，异星神可以选择本回合不受该事件牌影响。',
+    extraEvents:[{locationId:'miyama_town',visibility:'public'},{locationId:'shinto',visibility:'public'}]},
+  {id:ALIEN_CLIMAX_IDS[1],name:'异闻带扩张',mana:4,isClimax:true,minimumRemainingPlayers:3,
+    desc:'高潮：剩余3+人。无法部署或进入新都与侦察；魔术工房仅限一人部署。于深山町增加一张正面事件牌，使用异闻带牌堆为深山町抽取。抽取前所有隐匿者可进行一次扩张。',
+    extraEvents:[{locationId:'miyama_town',visibility:'public'}],deploymentLimitOnly:{magic_workshop:1},closedLocations:['shinto','recon']},
+  {id:ALIEN_CLIMAX_IDS[2],name:'空想树',mana:6,isClimax:true,minimumRemainingPlayers:2,
+    desc:'高潮：剩余2+人。无法部署或进入新都与侦察；魔术工房仅限一人部署。于深山町增加两张正面事件牌，使用异闻带牌堆为深山町抽取。若异星神赢得本回合战斗，其获得游戏胜利。',
+    extraEvents:[{locationId:'miyama_town',visibility:'public'},{locationId:'miyama_town',visibility:'public'}],deploymentLimitOnly:{magic_workshop:1},closedLocations:['shinto','recon']},
+];
+
+export const situationById = new Map([...nonClimaxSituations, ...climaxSituations, ...alienLostbeltClimaxes].map((situation) => [situation.id, situation] as const));

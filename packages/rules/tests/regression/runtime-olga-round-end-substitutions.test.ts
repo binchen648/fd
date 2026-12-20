@@ -1,0 +1,66 @@
+import { expect, it } from 'vitest';
+import pack from '../../../../data/generated/fd-playtest-v1.content-library.json';
+import { MatchSession, restoreMatchSession } from '../../src/match-session';
+import { ALIEN_CLIMAX_IDS, alienClimaxAtRound, oliveBranchSource, settleOlgaRoundEightReplacement } from '../../src/ability/olga-olive-branch';
+import { advanceAbilityPhase } from '../../src/ability/interpreter';
+import { finishOpening } from '../acceptance/seven-roster-test-helpers';
+
+const olga='master.olga-marie';
+const olive=olga+'.skill.ascension';
+
+it.each(['round-eight','round-nine','formal-incomplete-catalogue'] as const)('uses real unlocked Olive Branch for %s: replacement or elimination substitution',lane=>{
+  const shakespeare='servant.shakespeare';
+  const masters=[olga,'master.bazett','master.kayneth','master.shinji','master.kiritsugu','master.maiya','master.gatou'];
+  const servants=[shakespeare,...Object.entries(pack.rules.decks).filter(([id,skills])=>id!==shakespeare&&skills.length===12).slice(0,6).map(([id])=>id)];
+  const session=new MatchSession({seed:17,preserveRosterOrder:true,startingMasterIds:masters,startingServantIds:servants,
+    humanPlayerIds:['p1','p2','p3','p4','p5','p6','p7']});
+  finishOpening(session);
+  const s=session.state;
+  const p=s.players[0]!;
+  const runtime=s.abilityRuntime!;
+  const source=s.cards.find(c=>c.ownerPlayerId===p.id&&c.definitionId===shakespeare+'.skill.sc-shakespeare-2')!;
+  expect(runtime.pack.cards[olive]).toMatchObject({id:olive,ownerId:olga,initialPlacement:'outside_game'});
+  const alien='master.u-olga-marie';
+  if(lane!=='formal-incomplete-catalogue') runtime.pack.characters={...runtime.pack.characters,[alien]:{id:alien,name:'异星神',kind:'master',cardIds:[],
+    publicInformation:{initialRoster:'replacement_only'}}};
+  advanceAbilityPhase(s,'action',8);
+  s.round.prioritySeat=p.seat;
+  p.locationId='miyama_town';
+  const unlock=session.dispatchPlayerAction(p.id,{type:'activate_ability',cardInstanceId:source.instanceId,abilityId:'sc-shakespeare-2.role-reversal'});
+  expect(unlock.ok,JSON.stringify(unlock.rejection)).toBe(true);
+  if(lane==='formal-incomplete-catalogue'){
+    expect(runtime.pack.characters?.[alien]).toBeUndefined();
+    const restored=restoreMatchSession(session.serializeSession());
+    expect(oliveBranchSource(restored.state,p.id)?.definitionId).toBe(olive);
+    restored.state.round={...restored.state.round,roundNumber:8,activePhase:'round_end'};
+    (restored as unknown as {finalizeStandardRoundEnd():void}).finalizeStandardRoundEnd();
+    expect(restored.state.players[0]!.masterCardId).toBe(olga);
+    expect(restored.state.lostbeltEventPile).toBeUndefined();
+    expect(restored.state.situationDeck?.some(id=>ALIEN_CLIMAX_IDS.some(candidate=>candidate===id))).toBe(false);
+    return;
+  }
+  if(lane==='round-eight'){
+    const normal=['normal:9','normal:10','normal:11'];
+    const registry=new Map(ALIEN_CLIMAX_IDS.map((id,index)=>[id,{id,isClimax:true,minimumRemainingPlayers:4-index}]));
+    s.situationDeck=['untouched',...normal];
+    s.round={...s.round,roundNumber:8,activePhase:'round_end'};
+    const cardsBefore=s.cards.map(c=>c.instanceId);
+    expect(settleOlgaRoundEightReplacement(s,new Map(),normal)).toBeUndefined();
+    expect(p.masterCardId).toBe(olga);
+    expect(s.situationDeck).toEqual(['untouched',...normal]);
+    expect(settleOlgaRoundEightReplacement(s,registry,normal)).toMatchObject({playerId:p.id,newCardId:alien});
+    expect(s.players[0]!.masterCardId).toBe(alien);
+    expect(s.situationDeck).toEqual(['untouched',...ALIEN_CLIMAX_IDS]);
+    expect([9,10,11].map(round=>alienClimaxAtRound(s,round,registry))).toEqual(ALIEN_CLIMAX_IDS);
+    expect(s.cards.map(c=>c.instanceId)).toEqual(cardsBefore);
+    expect(settleOlgaRoundEightReplacement(s,registry,normal)).toBeUndefined();
+    return;
+  }
+  s.players[1]!.masterCardId=alien;
+  s.players.forEach((q,i)=>q.vp=i+1);
+  s.round={...s.round,roundNumber:9,activePhase:'round_end'};
+  (session as unknown as {finalizeStandardRoundEnd():void}).finalizeStandardRoundEnd();
+  expect(s.players[0]!.status).toBe('active');
+  expect(s.cards.find(c=>c.instanceId===`master-ascension:${p.id}:${olive}`)?.zone).toBe('removed_from_game');
+  expect(s.players[2]!.status).toBe('eliminated');
+});

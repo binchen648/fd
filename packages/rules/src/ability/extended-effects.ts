@@ -1,3 +1,4 @@
+import { soulDragPrintedPower } from './olga-olive-branch';
 import { pushDoNativeLog } from '../do-incremental-capture';
 import {commitVictoryPoints} from '../core/victory-point-transaction';
 import { recordAttackEntry } from './attack-entry-facts';
@@ -364,7 +365,7 @@ export function resolveExtendedEffect(
       }
       const id = `${source.instanceId}:${abilityId(context)}:soul-drag`;
       if (runtime.ongoingEffects.some(ongoing => ongoing.id === id)) break;
-      const amount = Math.ceil(activationRound! / 2);
+      const amount = soulDragPrintedPower(state,controllerId,activationRound!);
       runtime.ongoingEffects.push({
         id,
         sourceCardId: source.instanceId,
