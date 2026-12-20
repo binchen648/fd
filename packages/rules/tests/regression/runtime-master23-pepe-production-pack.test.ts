@@ -30,4 +30,23 @@ it('admits Peperoncino from the actual default pack without mixing India cards i
   expect(projected?.tokens?.find(t=>t.id==='peperoncino.india.size')).toMatchObject({visibility:'public',stacks:0});
   const restored=restoreMatchSession(m.serializeSession(),auth);
   expect(currentIndiaCycle(restored.state)?.cards).toHaveLength(10);
+  const viewers=[p.id,opponent.id,'spectator:india'];
+  const tokenFor=(session:MatchSession,viewer:string)=>session.getClientProjection(viewer).view.players
+    .find(player=>player.id===p.id)?.tokens?.find(t=>t.id==='peperoncino.india.size');
+  for(const [round,age,currentX] of [[1,1,4],[4,1,4],[5,2,3],[7,2,3],[8,3,2],[9,3,2],[10,4,1],[11,5,0]] as const) {
+    advanceAbilityPhase(restored.state,'preparation',round);
+    for(const viewer of viewers) {
+      const token=tokenFor(restored,viewer);
+      expect(token).toMatchObject({visibility:'public',indiaEra:{age,size:0,currentX}});
+      expect(token?.indiaEra && Object.keys(token.indiaEra).sort()).toEqual(['age','currentX','size']);
+      expect(JSON.stringify(token)).not.toMatch(/(?:instanceId|reserve|cycle|cards|replacement)/);
+    }
+  }
+  currentIndiaCycle(restored.state)!.size=2; // Controlled checkpoint: two past successful India rewards.
+  const afterSize=restoreMatchSession(restored.serializeSession(),auth);
+  for(const viewer of viewers) {
+    expect(tokenFor(afterSize,viewer)?.indiaEra).toEqual({age:5,size:2,currentX:2});
+  }
+  afterSize.state.players.find(player=>player.id===p.id)!.status='eliminated';
+  for(const viewer of viewers) expect(tokenFor(afterSize,viewer)).toBeUndefined();
 });

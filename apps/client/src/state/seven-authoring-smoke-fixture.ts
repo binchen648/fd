@@ -1,3 +1,4 @@
+import { caulesThunderFace } from './caules-thunder-face';
 import { projectedSionTrainingCover, projectedSionTrainingPreview, projectedSionTrainingTitle, withSionTrainingDetails } from './sion-training-display';
 import { genericRulerSealInspection } from './ruler-seal-inspection';
 import { publicMasterRules } from './public-master-rules';
@@ -498,6 +499,9 @@ export function projectSevenAuthoringSessionFixture(session: MatchSession, viewe
       });
     }
     const inspectable = cards[cards.length - 1]!;
+    if(projectedCard?.caulesThunderVariant)Object.assign(inspectable,caulesThunderFace(projectedCard,
+      Boolean(projectedCard.definitionId),projected.contentPack?.id===contentLibrary.pack.id &&
+      projected.contentPack.version===contentLibrary.pack.version && projected.contentPack.definitionHash===contentLibrary.rules.definitionHash));
     Object.assign(inspectable, projectedSionTrainingCover(projectedCard, Boolean(projectedCard?.definitionId)));
     const genericSeal = genericRulerSealInspection(projectedCard,viewerId);
     if (genericSeal) Object.assign(inspectable,genericSeal);

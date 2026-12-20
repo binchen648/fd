@@ -818,6 +818,8 @@ export type TokenIconKey =
   | 'default';
 export type PendingDecisionTargetPurpose = 'card_token_attachment' | 'general_target';
 export interface ProjectedToken {
+  /** Public numbers on Peperoncino's India token, with no deck or reserve data. */
+  indiaEra?: { age: number; size: number; currentX: number };
   id: string;
   labelZh: string;
   stacks: number;
@@ -827,6 +829,8 @@ export interface ProjectedToken {
   expiresAtRound?: number;
   summaryZh?: string;
   iconKey?: TokenIconKey;
+  /** Public seat identities for the Amakusa leader projection; no skill or servant IDs. */
+  relatedPlayerIds?: PlayerId[];
 }
 export type RuntimeTokenInstance = ProjectedToken;
 export type ResidualBindingTarget =
@@ -981,7 +985,7 @@ export interface AbilityPlayerView {
   /** Owner-only reserve; separate from ordinary command spells. */
   contestSeals?: { remaining: number; max: number };
   players: { id: PlayerId; seat: number; mana: number; manaCap: number; vp: number; commandSpells?: number; effectDefeated?: boolean; locationId?: string; totalPower?: number; masterCardId: string; handCount: number; deckCount: number; initialDeckSize?: number; servantPackage?: ServantPackage; tokens?: ProjectedToken[] }[];
-  cards: { instanceId: string; attackOrder?: number; isNoblePhantasm?: true; definitionId?: string; ownerPlayerId: PlayerId; controllerPlayerId?: PlayerId; zone: string; masterAscension?: { name: string; printedText: string }; publiclyVisible?: boolean; currentManaCost?: number | null; currentPower?: number; powerBreakdown?: CardPowerStep[]; faceDown?: boolean; reversed?: boolean; declaredAttribute?: string; attributeOverrides?: string[]; boardLocationId?: string; commandSpell?: { name: string; rulesText: string }; effectiveName?: string; grantedRulesText?: string; temporaryAttack?: { name: string; cost?: number; basePower?: number; attributes: string[]; basic: boolean; printedText?: string }; requiredAdditionalPlay?: boolean; playLifecycle?: CardPlayLifecycleState; exhaustedReasonZh?: string; abilityUsageStates?: Array<{ abilityId: string; state: AbilityUsageLifecycleState }>; ownerKnownExposure?: 'none' | 'public_revealed' | 'rule_authorized_peek_notice'; tokens?: ProjectedToken[]; residual?: ProjectedResidualMeta; removedForCounterKey?: string; trainingCover?: { coveredInstanceId: string; experience: number; trainingRewardCount: number; nextRewardAt?: number; trainingSummary: string; preparationAbilityId?: string } }[];
+  cards: { instanceId: string; attackOrder?: number; isNoblePhantasm?: true; definitionId?: string; ownerPlayerId: PlayerId; controllerPlayerId?: PlayerId; zone: string; caulesThunderVariant?: 'strength' | 'agility' | 'magic' | 'special' | 'typeless'; masterAscension?: { name: string; printedText: string }; publiclyVisible?: boolean; currentManaCost?: number | null; currentPower?: number; powerBreakdown?: CardPowerStep[]; faceDown?: boolean; reversed?: boolean; declaredAttribute?: string; attributeOverrides?: string[]; boardLocationId?: string; commandSpell?: { name: string; rulesText: string }; effectiveName?: string; grantedRulesText?: string; temporaryAttack?: { name: string; cost?: number; basePower?: number; attributes: string[]; basic: boolean; printedText?: string }; requiredAdditionalPlay?: boolean; playLifecycle?: CardPlayLifecycleState; exhaustedReasonZh?: string; abilityUsageStates?: Array<{ abilityId: string; state: AbilityUsageLifecycleState }>; ownerKnownExposure?: 'none' | 'public_revealed' | 'rule_authorized_peek_notice'; tokens?: ProjectedToken[]; residual?: ProjectedResidualMeta; removedForCounterKey?: string; trainingCover?: { coveredInstanceId: string; experience: number; trainingRewardCount: number; nextRewardAt?: number; trainingSummary: string; preparationAbilityId?: string } }[];
   stagedAttacks?: { playerId: PlayerId; cards: Array<PlayCardAction & { slotKind?: 'ordinary' | 'additional' }> }[];
   abilityStates?: ProjectedAbilityState[];
   exposedIntelByPlayer?: Record<PlayerId, ProjectedExposedCardEntry[]>;
