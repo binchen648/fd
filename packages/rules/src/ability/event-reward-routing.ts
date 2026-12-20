@@ -32,11 +32,11 @@ export function isActiveExactEvent(s:GameState,p:EventPlacementState,id:string):
   return p.eventCardId===id && !!p.ruleInstanceId && p.visibility.scope==='public' &&
     rule?.cardType==='event' && rule.mode==='automatic';
 }
-export function activeExactEvents(s:GameState,field:LocationId,id:string):EventPlacementState[]{
+export function activeExactEvents(s:GameState,field:LocationId,id:string,affectedPlayerId?:string):EventPlacementState[]{
   const disabled=(s as GameState & {modeState?:{closedLocations?:LocationId[]}}).modeState?.closedLocations??[];
   if(disabled.includes(field))return [];
   return s.eventPlacements.filter(p=>{
-    if(!isActiveExactEvent(s,p,id))return false;
+    if(!isActiveExactEvent(s,p,id) || (affectedPlayerId!==undefined&&!eventAffectsPlayer(s,p,affectedPlayerId)))return false;
     const source=moonEventEffectLocation(s,p.locationId);
     return !disabled.includes(source)&&groupedAt(s,source,field);
   });

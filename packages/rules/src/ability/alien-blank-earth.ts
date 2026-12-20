@@ -9,7 +9,7 @@ export function blankEarthIsCurrent(state: GameState): boolean {
 }
 
 /** Only event abilities consult this gate. Printed scoring and ordinary locality do not. */
-export function eventAffectsPlayer(state: GameState, placement: EventPlacementState, playerId: string): boolean {
+export function eventAffectsPlayer(state: GameState, placement: Pick<EventPlacementState,'ruleInstanceId'>, playerId: string): boolean {
   if (!blankEarthIsCurrent(state)) return true;
   return state.players.some(player => player.id === playerId && player.status === 'active' &&
     player.masterCardId === ALIEN_GOD_MASTER &&

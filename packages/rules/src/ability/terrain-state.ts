@@ -18,15 +18,15 @@ export function retainedTerrainValue(s:GameState,actor:string,location:string):n
   const v=peek(s)?.retainedTerrain?.[actor];
   return v&&v.round===s.round.roundNumber&&v.locationId===location&&s.players.some(p=>p.id===actor&&p.status==='active'&&p.locationId===location)?v.value:undefined;
 }
-export function terrainSlotValues(s:GameState,location:LocationId,values:readonly number[]):readonly number[] {
-  const {addition,disabled}=neutralEventTerrainSlotAdjustment(s,location);
+export function terrainSlotValues(s:GameState,location:LocationId,values:readonly number[],playerId?:string):readonly number[] {
+  const {addition,disabled}=neutralEventTerrainSlotAdjustment(s,location,playerId);
   if(disabled)return values.map(()=>0);
   return addition?values.map(value=>value+addition):values;
 }
 export function ownedTerrainBase(s:GameState,actor:string,location:string):number {
   const retained=retainedTerrainValue(s,actor,location);if(retained!==undefined)return retained;
   const field=s.map.locations.find(l=>l.id===location);
-  const values=field?terrainSlotValues(s,field.id,field.terrainBonuses??[]):[];
+  const values=field?terrainSlotValues(s,field.id,field.terrainBonuses??[],actor):[];
   return terrainIndexes(s,actor,location).reduce((sum,idx)=>sum+(values[idx]??0),0);
 }
 export function retainTerrainBase(s:GameState,actor:string,location:string,value:number):void {

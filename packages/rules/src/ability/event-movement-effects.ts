@@ -1,3 +1,4 @@
+import {eventAffectsPlayer} from './alien-blank-earth';
 import {commitVictoryPoints} from '../core/victory-point-transaction';
 import type { GameState } from '../schema/game';
 import type { LocationId } from '../schema/location';
@@ -14,18 +15,18 @@ export const INTIMIDATION=base+'intimidation';
 export const GUERRILLA_STEAL=GUERRILLA_TACTICS+'.departure_steal';
 export const VORTEX_ENTRY_POWER=MERGED_VORTEX+'.entry_power';
 
-export function neutralEventVortexLocksExit(s:GameState,location:LocationId):boolean {
-  return activeExactEvents(s,location,MERGED_VORTEX).length>0;
+export function neutralEventVortexLocksExit(s:GameState,location:LocationId,playerId?:string):boolean {
+  return activeExactEvents(s,location,MERGED_VORTEX,playerId).length>0;
 }
 
-export function neutralEventBansSpecialAttack(s:GameState,location:LocationId):boolean {
-  return [INTIMIDATION,POOL_BAR,SUMMER_ENMATEI].some(id=>activeExactEvents(s,location,id).length>0);
+export function neutralEventBansSpecialAttack(s:GameState,location:LocationId,playerId?:string):boolean {
+  return [INTIMIDATION,POOL_BAR,SUMMER_ENMATEI].some(id=>activeExactEvents(s,location,id,playerId).length>0);
 }
 
 export function neutralIntimidationEntryFee(s:GameState,playerId:string,from:string|undefined,to:string|undefined):number {
   if(!to||from===to||!s.abilityRuntime?.pack.eventRules?.[INTIMIDATION]||
     (from&&groupedAt(s,from as LocationId,to as LocationId)))return 0;
-  const sources=activeExactEvents(s,to as LocationId,INTIMIDATION);
+  const sources=activeExactEvents(s,to as LocationId,INTIMIDATION,playerId);
   return sources.length?2*sources.length*realOpponents(s,to as LocationId,playerId).length:0;
 }
 
@@ -47,11 +48,11 @@ export function planNeutralEventMovement(s:GameState,legs:readonly MovementLeg[]
   return legs.flatMap(({playerId,from,to}):Transition[]=>{
     if(!from||!to||from===to||groupedAt(s,from as LocationId,to as LocationId)||
       !s.players.some(p=>p.id===playerId&&p.status==='active'&&p.locationId===from))return [];
-    const leaving=activeExactEvents(s,from as LocationId,GUERRILLA_TACTICS);
-    const entering=activeExactEvents(s,to as LocationId,MERGED_VORTEX);
+    const leaving=activeExactEvents(s,from as LocationId,GUERRILLA_TACTICS,playerId);
+    const entering=activeExactEvents(s,to as LocationId,MERGED_VORTEX,playerId);
     const victims=leaving.length?realOpponents(s,from as LocationId,playerId):[];
     const amount=entering.length?realOpponents(s,to as LocationId,playerId).length:0;
-    return [...(victims.length?leaving.map(p=>({kind:'steal' as const,playerId,sourceId:p.ruleInstanceId!,victimIds:victims})):[]),
+    return [...(victims.length?leaving.map(p=>({kind:'steal' as const,playerId,sourceId:p.ruleInstanceId!,victimIds:victims.filter(id=>eventAffectsPlayer(s,p,id))})):[]),
       ...(amount?entering.map(p=>({kind:'power' as const,playerId,sourceId:p.ruleInstanceId!,amount})):[])];
   });
 }

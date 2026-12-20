@@ -386,7 +386,7 @@ function getTerrainBreakdowns(
         presentInExactField(state,player.id,player.locationId,location.id)) &&
       state.eventPlacements.some(placement => !closed.includes(placement.locationId) &&
         groupedAt(state,moonEventEffectLocation(state,placement.locationId),battlefieldId) &&
-        neutralEventOmitsTerrainPower(state,placement))) return [];
+        eventAffectsPlayer(state,placement,participant.playerId) && neutralEventOmitsTerrainPower(state,placement))) return [];
   const terrainField = participant.aliceTerrainField ?? battlefieldId;
   const contribution = terrainContributionAt(state, terrainField, participant.playerId, participant.terrainSlotIndex ?? -1, !!participant.aliceTerrainField);
   if (!contribution) return [];
@@ -607,7 +607,7 @@ export function cardBattleEnvironment(state: GameState, battlefieldId: CombatRes
   const physical = {playerId,totalPower:0,attackCards:[{instanceId,tags}]};
   const rows = environmentPowerBreakdowns(state,battlefieldId,physical,false);
   const preventBaseEvent: string[] = [];
-  if (neutralEventAttackBaseRules(state,battlefieldId).length) {
+  if (neutralEventAttackBaseRules(state,battlefieldId,playerId).length) {
     if (bradamanteShieldedAttackIds(state,battlefieldId,physical)?.has(instanceId)) preventBaseEvent.push('increase');
     if (alteraProtectsAttack(state,instanceId)) preventBaseEvent.push('decrease');
   }

@@ -101,7 +101,7 @@ export function terrainContributionAt(
   const location = getLocationById(state.map, state.locationConfig, battlefieldId);
   if (!location?.terrainBonuses?.length || isTerrainSuppressedByAuthoredDuel(state, battlefieldId, playerId)) return undefined;
   const retained=retainedTerrainValue(state,playerId,battlefieldId);
-  const slotValues=terrainSlotValues(state,battlefieldId,location.terrainBonuses);
+  const slotValues=terrainSlotValues(state,battlefieldId,location.terrainBonuses,playerId);
   let baseValue = terrainSlotIndex === -1 ? 0 : slotValues[terrainSlotIndex];
   let contributingSlotIndex = terrainSlotIndex;
   // Live terrain consumers pass the first owned slot. Use it as the anchor
@@ -149,7 +149,7 @@ export function terrainContributionAt(
     const index=phantomTerrainIndex(state,playerId,loc);
     if(index===undefined)return 0;
     const values=getLocationById(state.map,state.locationConfig,loc)?.terrainBonuses??[];
-    return terrainSlotValues(state,loc,values)[index]??0;
+    return terrainSlotValues(state,loc,values,playerId)[index]??0;
   };
   const share=!singleAliceToken&&!!body&&!!phantom&&body!==phantom.location&&!!aliceAscensionSource(state,playerId,ALICE_TERRAIN);
   const sharedBase=!share ? 0 : phantom.location===battlefieldId ? ownedTerrainBase(state,playerId,body) :

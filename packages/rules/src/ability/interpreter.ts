@@ -526,7 +526,7 @@ function moonbackActive(s: GameState, sourceId: string): boolean {
   const actor = player(s,card(s,sourceId).controllerPlayerId);
   return !!actor.locationId && !isClosedBattlefield(s,actor.locationId) && !actualSealUsedThisRound(s,actor.id) &&
     s.eventPlacements.some(p=>p.visibility.scope==='public' && !!p.ruleInstanceId && p.eventCardId===MOONBACK_EVENT &&
-      moonEventEffectLocation(s,p.locationId)===actor.locationId &&
+      moonEventEffectLocation(s,p.locationId)===actor.locationId && eventAffectsPlayer(s,p,actor.id) &&
       runtime(s).pack.eventRules?.[p.eventCardId]?.mode==='automatic');
 }
 function moonbackPairParts(s:GameState,sourceId:string,id:string):AuthoringAbility[] {
@@ -2002,7 +2002,7 @@ function cardManaCostIncludingAuras(s: GameState, instanceId: string, gilBabylon
     const currentPlayer=player(s,source.controllerPlayerId);
     const eventCost=currentPlayer.status==='active'&&currentPlayer.locationId&&
       (source.zone==='hand'||source.zone==='skill')&&classifyCardPlay(d).playKind==='attack'
-      ? neutralEventManaCostAddition(s,currentPlayer.locationId,source.zone) : 0;
+      ? neutralEventManaCostAddition(s,currentPlayer.locationId,source.zone,currentPlayer.id) : 0;
     const aura = continuousManaCostAddition(s, source, boostedBase, ignoreSmallGrail) + eventCost;
     const total = boostedBase + aura - akashaDiscount - painDiscount;
     if (!Number.isSafeInteger(trainingReduction) || trainingReduction < 0 || !Number.isSafeInteger(rawCost) || !Number.isSafeInteger(replayGrowth) || replayGrowth < 0 ||
@@ -3271,7 +3271,7 @@ function applyNeutralAttackBasePower(s:GameState, source:CardInstance, result:{v
       cardPlayClassification(s,source.instanceId).playKind!=='attack') return;
   const location=battleLocation ?? s.players.find(p=>p.id===source.controllerPlayerId&&p.status==='active')?.locationId;
   if(!location)return;
-  const rules=neutralEventAttackBaseRules(s,location);
+  const rules=neutralEventAttackBaseRules(s,location,source.controllerPlayerId);
   if(!rules.length)return;
   const face=(c:CardInstance):number|undefined=>{
     const print=runtime.pack.cards[c.definitionId]?.cardFace.basePower;
@@ -3696,7 +3696,7 @@ function lockedBattlefieldIdsForMovement(s: GameState, playerId: string): Set<st
   const locked = new Set<string>();
   for(const placement of s.eventPlacements) {
     const location=moonEventEffectLocation(s,placement.locationId);
-    if(!isClosedBattlefield(s,location)&&neutralEventLocksMovement(s,placement)) locked.add(location);
+    if(!isClosedBattlefield(s,location)&&eventAffectsPlayer(s,placement,playerId)&&neutralEventLocksMovement(s,placement)) locked.add(location);
   }
   for (const ongoing of liveOngoing(s)) {
     for (const modifier of ongoing.ruleModifiers) {
@@ -3735,7 +3735,7 @@ function lockedBattlefieldIdsForMovement(s: GameState, playerId: string): Set<st
 }
 function isMovementEdgeForbidden(s: GameState, playerId: string, from: string | undefined, to: string | undefined): boolean {
   if (!from || !to) return false;
-  if(from!==to&&!groupedAt(s,from as LocationId,to as LocationId)&&neutralEventVortexLocksExit(s,from as LocationId))return true;
+  if(from!==to&&!groupedAt(s,from as LocationId,to as LocationId)&&neutralEventVortexLocksExit(s,from as LocationId,playerId))return true;
   const entryFee=neutralIntimidationEntryFee(s,playerId,from,to);
   if(entryFee>0&&(s.players.find(p=>p.id===playerId)?.mana??-1)<entryFee)return true;
   const matchesModifier = (controllerId: string, m: RuleNode): boolean => {
@@ -3870,7 +3870,7 @@ function activeEventChallenge(s:GameState,ctx:EffectContext) {
  const occurrences=s.eventPlacements.filter(p=>p.publicRevealId===e.id);
  const p=occurrences.length===1 ? occurrences[0] : undefined;
  if (!p || p.eventCardId!==e.revealedId || p.locationId!==e.locationId || p.visibility.scope!=='public' ||
-     !eventAffectsPlayer(s,p,ctx.controllerId) || p.challengedByPlayerIds?.includes(ctx.controllerId)) return;
+     p.challengedByPlayerIds?.includes(ctx.controllerId)) return;
  return p;
 }
 function eventChallengePayments(s: GameState,ctx: EffectContext):string[]{
@@ -5232,22 +5232,22 @@ function ongoingCardPlayForbidRules(s: GameState, playerId: string, sourceId: st
     return [];
   }));
   const neutralBans = d.cardType==='basic_attack' && targetPlayer.locationId &&
-    neutralEventForbidsCostlessBasic(s,targetPlayer.locationId) && cardManaCost(s,sourceId)===0
+    neutralEventForbidsCostlessBasic(s,targetPlayer.locationId,playerId) && cardManaCost(s,sourceId)===0
     ? ['event_zero_mana_basic_attack'] : [];
   return staticWhileActiveSkillUseForbidRules(s, playerId, sourceId)
     .concat(ongoingRules, matchCardPlayForbidRules(s, playerId, d), neutralBans,
       targetPlayer.locationId && classifyCardPlay(d).playKind==='attack' &&
         getEffectiveCardAttributes(s,sourceId).includes('特殊') &&
-        neutralEventBansSpecialAttack(s,targetPlayer.locationId) ? ['event_special_attack_forbid'] : []);
+        neutralEventBansSpecialAttack(s,targetPlayer.locationId,playerId) ? ['event_special_attack_forbid'] : []);
 }
 /** A face-up neutral event may exempt NP attacks from a situation restriction,
  * without writing player-wide overrides or weakening restrictions from other sources. */
-function neutralEventAllowsSituationNoble(s: GameState, locationId: LocationId | undefined): boolean {
+function neutralEventAllowsSituationNoble(s: GameState, locationId: LocationId | undefined,playerId:string): boolean {
   if (!locationId || isClosedBattlefield(s, locationId)) return false;
   return s.eventPlacements.some(placement => {
     const origin = moonEventEffectLocation(s, placement.locationId);
     if (placement.visibility.scope !== 'public' || isClosedBattlefield(s, origin) ||
-        !sameBattlefield(s, origin, locationId)) return false;
+        !sameBattlefield(s, origin, locationId) || !eventAffectsPlayer(s,placement,playerId)) return false;
     const d = runtime(s).pack.eventRules?.[placement.eventCardId];
     return d?.cardType === 'event' && d.mode === 'automatic' && d.abilities.some(a => {
       const m = a.ruleModifiers[0]; const scope = node(m?.scope); const filters = nodes(scope.constraints);
@@ -5275,7 +5275,7 @@ function matchCardPlayForbidRules(s: GameState, playerId: string, d: AuthoringCa
     if (entry.locationId && entry.locationId !== locationId) return [];
     if (!entry.attribute || !Array.isArray(d.cardFace.attributes) || !d.cardFace.attributes.includes(entry.attribute)) return [];
     if (entry.sourceType === 'situation' && (ignoresSituationPlayForbid(s, playerId, entry.attribute) ||
-        (entry.attribute === '宝具' && classifyCardPlay(d).playKind === 'attack' && neutralEventAllowsSituationNoble(s, locationId)))) return [];
+        (entry.attribute === '宝具' && classifyCardPlay(d).playKind === 'attack' && neutralEventAllowsSituationNoble(s, locationId, playerId)))) return [];
     return [entry.rule ?? (entry.sourceType === 'situation' ? 'situation_play_forbid' : 'play_card_attribute')];
   });
 }
@@ -7269,7 +7269,7 @@ function roundTableBeachWaivesPlayMana(s: GameState, id: string): boolean {
   if (!commonClassSkillDefinitionIds.has(originalId) || !r.pack.cards[originalId] ||
       isResidualAttackCardDefinition(r.pack.cards[originalId]) || residualAttackInstance(s,id)) return false;
   const controller = s.players.find(p => p.id === physical.controllerPlayerId && p.status === 'active');
-  return !!controller?.locationId && activeExactEvents(s,controller.locationId,ROUND_TABLE_BEACH).length > 0;
+  return !!controller?.locationId && activeExactEvents(s,controller.locationId,ROUND_TABLE_BEACH,controller.id).length > 0;
 }
 
 function cardPlayManaCost(s: GameState, id: string, babylonX?: number): number {
@@ -8202,7 +8202,7 @@ function collectLegalActions(s: GameState, playerId: string): LegalAction[] {
     for (const placement of s.eventPlacements) {
       const id=placement.ruleInstanceId;
       const source=r.pack.eventRules?.[placement.eventCardId];
-      if (!id || !source) continue;
+      if (!id || !source || !eventAffectsPlayer(s,placement,playerId)) continue;
       if(source.id===SUPERIOR_FIREPOWER&&!r.abilityUsage['superior-firepower:'+s.round.roundNumber+':'+id+':'+playerId]){
         for(const attackInstanceId of superiorFirepowerTargetIds(s,playerId,id,
           id=>entersAttackArea(s,id),id=>getEffectiveCardAttributes(s,id))){
@@ -8519,7 +8519,7 @@ function localNeutralActionSource(s:GameState,sourceId:string,actor:string) {
   if (!p?.locationId || p.status!=='active' || phase(s)!=='action' ||
       s.round.prioritySeat!==p.seat || r.preventEffects) return;
   const placement=eventRulePlacementByInstance(s,sourceId);
-  if (!placement || placement.visibility.scope!=='public') return;
+  if (!placement || placement.visibility.scope!=='public' || !eventAffectsPlayer(s,placement,actor)) return;
   const location=moonEventEffectLocation(s,placement.locationId);
   const closed=modeState(s).closedLocations ?? [];
   if (closed.includes(location) || closed.includes(p.locationId) || !groupedAt(s,p.locationId,location)) return;
@@ -21556,13 +21556,13 @@ const eventWinnerReceipt=(w:ResponseWindow)=>'neutral-winner:'+w.id;
 function eventWinnerSource(w:ResponseWindow) {return w.event.sourceCardId;}
 function eventWinnerWindowValid(s:GameState,w:ResponseWindow):boolean {
   const r=runtime(s),e=w.event,source=eventWinnerSource(w),proof=trustedBattleOutcome(s,e,w.controllerId,'win');
-  if(!source||!proof||!w.choices.length||w.kind!=='response'||w.id!==w.opens+':'+source+':'+e.id||
+  if(!source||!proof||!eventAffectsPlayer(s,{ruleInstanceId:source},w.controllerId)||!w.choices.length||w.kind!=='response'||w.id!==w.opens+':'+source+':'+e.id||
       proof.battlePhaseResolutionId!=='battle-phase:'+s.round.roundNumber||!r.pendingBattleTerminalEvent?.resultIds?.includes(proof.resultId)||
       !doHasProcessedEvent(r.processedEvents, e.id)||r.abilityUsage[eventWinnerReceipt(w)]!==s.round.roundNumber||
       w.choices.some(c=>c.controllerId!==w.controllerId))return false;
   if(w.opens===ANGEL_GRANT)return !!r.pack.eventRules?.[ANGEL_HEART]&&
     new Set(w.choices.map(c=>c.cardInstanceId)).size===w.choices.length&&
-    w.choices.every(c=>c.abilityId===ANGEL_GRANT&&proof.loserIds.includes(c.cardInstanceId)&&!proof.winners.includes(c.cardInstanceId));
+    w.choices.every(c=>c.abilityId===ANGEL_GRANT&&eventAffectsPlayer(s,{ruleInstanceId:source},c.cardInstanceId)&&proof.loserIds.includes(c.cardInstanceId)&&!proof.winners.includes(c.cardInstanceId));
   if(w.opens===LAST_REWARD)return !!r.pack.eventRules?.[LAST_LAUGH]&&w.choices.length===2&&
     w.choices.every(c=>c.cardInstanceId===source)&&w.choices[0]!.abilityId===LAST_SHUFFLE&&w.choices[1]!.abilityId===LAST_DISCARD;
   return w.opens===CORE_RETAIN&&!!r.pack.eventRules?.[CORE_INTRUSION]&&
@@ -21573,7 +21573,7 @@ function eventWinnerChoices(s:GameState,w:ResponseWindow,activeOnly:boolean):Res
   if(!eventWinnerWindowValid(s,w)||s.round.activePhase!=='battle'||runtime(s).preventEffects||player(s,w.controllerId).status!=='active')return [];
   if(w.opens===ANGEL_GRANT)return w.choices.filter(c=>s.players.some(p=>p.id===c.cardInstanceId&&p.status==='active'));
   if(w.opens===LAST_REWARD)
-    return activeExactEvents(s,w.event.battlefieldId as LocationId,LAST_LAUGH).some(p=>p.ruleInstanceId===eventWinnerSource(w))?w.choices:[];
+    return activeExactEvents(s,w.event.battlefieldId as LocationId,LAST_LAUGH,w.controllerId).some(p=>p.ruleInstanceId===eventWinnerSource(w))?w.choices:[];
   if(!activeOnly)return w.choices;
   return w.choices.filter(choice=>s.cards.some(c=>c.instanceId===choice.cardInstanceId&&canRetainCoreBasic(s,c,w.controllerId)));
 }
@@ -21584,9 +21584,9 @@ function offerNeutralWinnerActions(s:GameState,e:AbilityEvent):void {
   const proof=trustedBattleOutcome(s,e,actor,'win');
   if(!proof||!r.pendingBattleTerminalEvent?.resultIds?.includes(proof.resultId))return;
   for(const [id,opens] of [[CORE_INTRUSION,CORE_RETAIN],[LAST_LAUGH,LAST_REWARD],[ANGEL_HEART,ANGEL_GRANT]] as const) {
-    for(const p of activeExactEvents(s,e.battlefieldId as LocationId,id)){
+    for(const p of activeExactEvents(s,e.battlefieldId as LocationId,id,actor)){
       const source=p.ruleInstanceId!;
-      const choices=id===ANGEL_HEART?proof.loserIds.filter(id=>!proof.winners.includes(id)&&player(s,id).status==='active')
+      const choices=id===ANGEL_HEART?proof.loserIds.filter(id=>!proof.winners.includes(id)&&player(s,id).status==='active'&&eventAffectsPlayer(s,p,id))
         .map(cardInstanceId=>({cardInstanceId,controllerId:actor,abilityId:ANGEL_GRANT})):
         id===LAST_LAUGH?[LAST_SHUFFLE,LAST_DISCARD].map(abilityId=>({cardInstanceId:source,controllerId:actor,abilityId})):
         s.cards.filter(c=>canRetainCoreBasic(s,c,actor)&&
@@ -21603,7 +21603,7 @@ function offerNeutralWinnerActions(s:GameState,e:AbilityEvent):void {
 }
 function idleRestAllDarkAllowed(s:GameState,actor:string):boolean {
   const loc=s.players.find(p=>p.id===actor&&p.status==='active')?.locationId;
-  return !!loc&&activeExactEvents(s,loc,IDLE_REST).length>0;
+  return !!loc&&activeExactEvents(s,loc,IDLE_REST,actor).length>0;
 }
 function settleIdleRestBattleMana(s:GameState,e:AbilityEvent):void {
   const r=runtime(s), field=e.battlefieldId as LocationId|undefined;
@@ -21615,7 +21615,7 @@ function settleIdleRestBattleMana(s:GameState,e:AbilityEvent):void {
   for(const placement of activeExactEvents(s,field,IDLE_REST)){
     for(const id of new Set(actual)){
       const player=s.players.find(p=>p.id===id&&p.status==='active');
-      if(!player)continue;
+      if(!player||!eventAffectsPlayer(s,placement,id))continue;
       const key='neutral-idle-rest:'+JSON.stringify([placement.ruleInstanceId,e.resultId,id]);
       if(r.abilityUsage[key]===s.round.roundNumber)continue;
       const count=new Set((r.attackPlayFacts??[]).filter(f=>f.round===s.round.roundNumber&&f.playerId===id&&f.faceDown&&
@@ -21678,7 +21678,7 @@ function blueMagicWindowValid(s:GameState,w:ResponseWindow,requireActive:boolean
   const r=runtime(s), choice=w.choices[0], e=w.event, proof=trustedBattleOutcome(s,e,w.controllerId,'win');
   if(!choice||w.opens!==BLUE_MAGIC_REWARD||w.kind!=='response'||w.choices.length!==1||
     choice.abilityId!==BLUE_MAGIC_REWARD||choice.controllerId!==w.controllerId||w.id!==blueMagicWindowId(choice.cardInstanceId,e)||
-    r.pack.eventRules?.[BLUE_MAGIC]?.cardType!=='event' || !proof ||
+    r.pack.eventRules?.[BLUE_MAGIC]?.cardType!=='event' || !proof || !eventAffectsPlayer(s,{ruleInstanceId:choice.cardInstanceId},w.controllerId) ||
     proof.battlePhaseResolutionId!=='battle-phase:'+s.round.roundNumber||
     !r.pendingBattleTerminalEvent?.resultIds?.includes(proof.resultId) || !doHasProcessedEvent(r.processedEvents, e.id)||
     r.abilityUsage[blueMagicOfferKey(choice.cardInstanceId,e)]!==s.round.roundNumber) return false;
@@ -21691,7 +21691,7 @@ function offerBlueMagicRewards(s:GameState,event:AbilityEvent):void {
   const proof=trustedBattleOutcome(s,event,actor,'win');
   if(!proof||!event.battlefieldId||!r.pendingBattleTerminalEvent?.resultIds?.includes(proof.resultId)||
     player(s,actor).status!=='active'||plannedManaStorageCap(s,actor,BLUE_MAGIC_CAP)===undefined)return;
-  for(const source of activeExactEvents(s,event.battlefieldId as LocationId,BLUE_MAGIC)){
+  for(const source of activeExactEvents(s,event.battlefieldId as LocationId,BLUE_MAGIC,actor)){
     const cardInstanceId=source.ruleInstanceId!, key=blueMagicOfferKey(cardInstanceId,event);
     if(r.abilityUsage[key]===s.round.roundNumber)continue;
     r.abilityUsage[key]=s.round.roundNumber;
@@ -22335,7 +22335,7 @@ function settleNeutralFirstEntryMana(s: GameState, entry: AbilityEvent): void {
   for (const placement of s.eventPlacements) {
     if (!placement.ruleInstanceId || placement.visibility.scope !== 'public') continue;
     const origin = moonEventEffectLocation(s,placement.locationId);
-    if (isClosedBattlefield(s,origin) || !sameBattlefield(s,entry.locationId,origin)) continue;
+    if (isClosedBattlefield(s,origin) || !sameBattlefield(s,entry.locationId,origin) || !eventAffectsPlayer(s,placement,recipient.id)) continue;
     if (placement.eventCardId===DIVINE_OCEAN.id) { settleOceanEntry(s,recipient.id); continue; }
     if (placement.eventCardId===PERMAFROST_EMPIRE.id) { settlePermafrostEntryMana(s,placement,recipient.id); continue; }
     const card = r.pack.eventRules?.[placement.eventCardId];
@@ -22806,7 +22806,7 @@ export function completePlayerActionTurn(s: GameState, playerId: string): { ok: 
     throw error;
   }
 }
-function grantWitchRankBattleOpeningMana(s:GameState):void {
+function grantWitchRankBattleOpeningMana(s:GameState,resumeSource?:string):void {
   const r=runtime(s);
   if(!r.pack.eventRules?.[WITCH_RANK_EVENT]||r.preventEffects)return;
   const fields=new Set(s.eventPlacements.filter(p=>p.eventCardId===WITCH_RANK_EVENT&&p.ruleInstanceId)
@@ -22816,7 +22816,7 @@ function grantWitchRankBattleOpeningMana(s:GameState):void {
     const participants=[...new Set(deriveGroupedBattleParticipantsFromState(s,field).map(p=>p.playerId))];
     if(participants.length<2)continue;
     for(const p of [...s.eventPlacements]){
-      if(p.eventCardId!==WITCH_RANK_EVENT||!p.ruleInstanceId||p.visibility.scope!=='hidden_until_trigger'||
+      if(resumeSource||p.eventCardId!==WITCH_RANK_EVENT||!p.ruleInstanceId||p.visibility.scope!=='hidden_until_trigger'||
         isClosedBattlefield(s,moonEventEffectLocation(s,p.locationId))||!groupedAt(s,moonEventEffectLocation(s,p.locationId),field))continue;
       const index=s.eventPlacements.findIndex(x=>x.ruleInstanceId===p.ruleInstanceId);
       if(index<0)continue;
@@ -22825,7 +22825,8 @@ function grantWitchRankBattleOpeningMana(s:GameState):void {
     }
     for(const grant of witchRankBattleManaGrants(s,field,participants)){
       const current=runtime(s);
-      if(current.abilityUsage[grant.receipt]===s.round.roundNumber)continue;
+      if((resumeSource && grant.sourceId!==resumeSource) || current.abilityUsage[grant.receipt]===s.round.roundNumber ||
+          current.responseWindows.some(w=>w.opens===WHITEOUT_RESPONSE&&w.event.sourceCardId===grant.sourceId))continue;
       current.abilityUsage[grant.receipt]=s.round.roundNumber;
       grantMana(s,grant.playerId,grant.amount,{source:'event',sourceCardId:grant.sourceId});
     }
@@ -22848,7 +22849,7 @@ function grantNeutralActionPhaseMana(s: GameState): void {
       r.abilityUsage[key] = s.round.roundNumber;
       for (const p of s.players) {
         if (p.status === 'active' && (p.locationId === 'miyama_town' || p.locationId === 'shinto') &&
-            !isClosedBattlefield(s,p.locationId) && sameBattlefield(s,p.locationId,origin)) {
+            !isClosedBattlefield(s,p.locationId) && sameBattlefield(s,p.locationId,origin) && eventAffectsPlayer(s,placement,p.id)) {
           grantMana(s,p.id,amount,{source:'event'});
         }
       }
@@ -25609,6 +25610,8 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
         if(!source)reject('illegal_response','The public event is no longer available');
         r.responseWindows.shift();
         announceEventPlacementReveal(s,s.eventPlacements.indexOf(source.placement),source.ordinaryPoolId);
+        if(s.round.activePhase==='battle'&&source.placement.eventCardId===WITCH_RANK_EVENT&&source.placement.visibility.revealReason?.startsWith('battle-opening:'))
+          grantWitchRankBattleOpeningMana(s,source.placement.ruleInstanceId);
         break;
       }
       if(command.abilityId===ANGEL_GRANT||command.abilityId===CORE_RETAIN||command.abilityId===LAST_SHUFFLE||command.abilityId===LAST_DISCARD){
@@ -25703,6 +25706,8 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
         if(!source)reject('illegal_response','The public event is no longer available');
         r.responseWindows.shift();
         announceEventPlacementReveal(s,s.eventPlacements.indexOf(source.placement),source.ordinaryPoolId);
+        if(s.round.activePhase==='battle'&&source.placement.eventCardId===WITCH_RANK_EVENT&&source.placement.visibility.revealReason?.startsWith('battle-opening:'))
+          grantWitchRankBattleOpeningMana(s,source.placement.ruleInstanceId);
         break;
       }
       if(w.opens===ANGEL_GRANT&&eventWinnerChoices(s,w,true).length)reject('illegal_response','Select an eligible defeated player');
