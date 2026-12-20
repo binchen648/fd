@@ -2,7 +2,7 @@
   "schemaVersion": "fd-playtest-evidence-report-v1",
   "packId": "fd-playtest-v1",
   "summary": {
-    "masters": 30,
+    "masters": 31,
     "servants": 102,
     "events": 80,
     "blockingIssues": 0
@@ -3391,6 +3391,61 @@
       "issueCodes": [
         "SOURCE_ASSET_UNVERIFIED"
       ]
+    },
+    {
+      "entityId": "master.sakura",
+      "displayName": "间桐樱",
+      "entityKind": "master",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/间桐樱.htm",
+      "imagePath": "chm-extract/图包/ScreenShot_2025-10-30_183128_104.png",
+      "imageIndex": 0,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "master.sakura.overview",
+      "displayName": "间桐樱",
+      "entityKind": "master_overview",
+      "capabilityStatus": "FULL",
+      "htmPath": "chm-extract/间桐樱.htm",
+      "imagePath": "chm-extract/图包/ScreenShot_2025-10-30_183128_104.png",
+      "imageIndex": 0,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "master.sakura.skill.ascension",
+      "displayName": "腐蚀",
+      "entityKind": "master_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/间桐樱.htm",
+      "imagePath": "chm-extract/图包/ScreenShot_2025-10-30_183147_728.png",
+      "imageIndex": 4,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "master.sakura.skill.s3",
+      "displayName": "黑泥",
+      "entityKind": "master_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/间桐樱.htm",
+      "imagePath": "chm-extract/图包/ScreenShot_2025-10-30_183133_096.png",
+      "imageIndex": 1,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "master.sakura.skill.s4",
+      "displayName": "被污染的圣杯",
+      "entityKind": "master_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/间桐樱.htm",
+      "imagePath": "chm-extract/图包/ScreenShot_2025-10-30_183138_193.png",
+      "imageIndex": 2,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
     },
     {
       "entityId": "master.shinji",

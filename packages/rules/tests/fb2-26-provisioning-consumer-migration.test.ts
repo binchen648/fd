@@ -93,7 +93,8 @@ describe('P3-FB2-26 exact three provisioning consumer migration', () => {
 
   it('keeps all three owners rules-only while compiling ordinary sources and deferred targets', () => {
     const { loaded, executable } = production();
-    expect(loaded.masters).toHaveLength(30);
+    expect(loaded.masters).toHaveLength(loaded.manifest.masterFiles.length+(loaded.manifest.authoringMasterFiles?.length??0));
+    expect(new Set(loaded.masters.map(master=>master.id)).size).toBe(loaded.masters.length);
     for (const member of members) {
       expect(loaded.masters.some((master) => master.id === member.ownerId)).toBe(false);
       expect(loaded.cards.some((card) => card.id === member.sourceId || card.id === member.targetId)).toBe(false);

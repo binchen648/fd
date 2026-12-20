@@ -143,7 +143,8 @@
     "data/authoring/masters/master.fujino.playtest.json",
     "data/authoring/masters/master.peperoncino.playtest.json",
     "data/authoring/masters/master.alice.playtest.json",
-    "data/authoring/masters/master.sion.playtest.json"
+    "data/authoring/masters/master.sion.playtest.json",
+    "data/authoring/masters/master.sakura.json"
   ],
   "authoringMasterSupportFiles": [],
   "eventSetFiles": [

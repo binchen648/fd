@@ -1,9 +1,4 @@
-import { afterEach, expect, it, vi } from 'vitest';
-import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { compileLoadedPlaytestPack, loadPlaytestContentPack } from '@fd/content';
-import { compileExecutableCardPack } from '../../src/ability/executable-card-pack';
+import { expect, it } from 'vitest';
 import contentLibrary from '../../../../data/generated/fd-playtest-v1.content-library.json';
 import { createMatchSession } from '../../src/match-session';
 
@@ -21,28 +16,25 @@ function nativeSakura() {
     startingMasterIds:masterRoster,startingServantIds:servantRoster });
 }
 
-it('keeps the pending master out of the official starter pack until the promotion gate',()=>{
-  expect(contentLibrary.masters.some(master=>master.id===SAKURA)).toBe(false);
-  expect(()=>nativeSakura()).toThrow(/unavailable master: master\.sakura/);
+it('admits the ordinary Sakura in the actual signed seven-seat production roster',()=>{
+ const owner=contentLibrary.masters.find(m=>m.id===SAKURA);
+ expect(owner).toMatchObject({id:SAKURA,name:'\u95f4\u6850\u6a31'});
+ expect(contentLibrary.rules.characters[SAKURA]).toMatchObject({publicInformation:{initialRoster:'starting'}});
+ expect(new Set(contentLibrary.masters.map(master=>master.id)).size).toBe(contentLibrary.masters.length);
+ const room=nativeSakura(),s=room.state;
+ expect(s.players).toHaveLength(7);
+ expect(s.players[0]).toMatchObject({id:'p1',masterCardId:SAKURA,servantCardId:'servant.shakespeare',mana:4});
+ const {cards}=s.abilityRuntime!.pack;
+ for(const id of [BLACK_MUD,CORRUPTED_GRAIL,CORROSION]){
+  expect(cards[id]).toMatchObject({id,ownerId:SAKURA});
+  expect(cards[id]?.cardFace).not.toHaveProperty('cost');
+  expect(s.abilityRuntime!.cardState['p1-'+id]?.active).not.toBe(true);
+ }
+ expect(s.cards.some(c=>c.definitionId===CORROSION)).toBe(false);
 });
 
-afterEach(()=>{vi.doUnmock('../../../../data/generated/fd-playtest-v1.content-library.json');vi.resetModules();});
-let probeLibrary: ReturnType<typeof compileLoadedPlaytestPack>['library'] | undefined;
-
-async function isolatedDraftRoom(others=servantRoster, masters=masterRoster) {
-  if(!probeLibrary){
-    const current='data/packs/fd-playtest-v1/pack.json';
-    const manifest=JSON.parse(readFileSync(current,'utf8'));
-    manifest.authoringMasterFiles=[...manifest.authoringMasterFiles,'data/authoring/masters/master.sakura.json'];
-    const candidate=join(mkdtempSync(join(tmpdir(),'fd-sakura-probe-')),'pack.json');
-    writeFileSync(candidate,JSON.stringify(manifest));
-    ({library:probeLibrary}=compileLoadedPlaytestPack(loadPlaytestContentPack(candidate,{workspaceRoot:process.cwd()})));
-  }
-  const pack=compileExecutableCardPack(probeLibrary);
-  vi.resetModules();
-  vi.doMock('../../../../data/generated/fd-playtest-v1.content-library.json',()=>({default:{...probeLibrary,rules:pack}}));
-  const {createMatchSession:create}=await import('../../src/match-session');
-  const room=create({...authentication,seed:72,preserveRosterOrder:true,humanPlayerIds:seats,startingMasterIds:masters,startingServantIds:others});
+async function formalRoom(others=servantRoster, masters=masterRoster) {
+  const room=createMatchSession({...authentication,seed:72,preserveRosterOrder:true,humanPlayerIds:seats,startingMasterIds:masters,startingServantIds:others});
   for(let i=0;i<40;i++){
     const {pendingDecision:d,responseWindows:[w]}=room.state.abilityRuntime!;
     if(!d&&!w)break;
@@ -54,7 +46,7 @@ async function isolatedDraftRoom(others=servantRoster, masters=masterRoster) {
 }
 
 async function activatedDraftChalice(others=servantRoster, masters=masterRoster){
- const room=await isolatedDraftRoom(others,masters),s=room.state;
+ const room=await formalRoom(others,masters),s=room.state;
  const {advanceAbilityPhase}=await import('../../src/ability/interpreter');
  const {hasSakuraCorruptedChalice}=await import('../../src/ability/sakura-master');
  const {pendingDecision,responseWindows,hostRequests}=s.abilityRuntime!;
@@ -69,7 +61,7 @@ async function activatedDraftChalice(others=servantRoster, masters=masterRoster)
 }
 
 it('probe: R8 shared first rank is protected even on a tie',async()=>{
- const room=await isolatedDraftRoom(),s=room.state;
+ const room=await formalRoom(),s=room.state;
  const {advanceAbilityPhase}=await import('../../src/ability/interpreter');
  const {hasSakuraCorruptedChalice}=await import('../../src/ability/sakura-master');
  s.round.activePhase='cleanup';s.round.roundNumber=8;
@@ -102,7 +94,7 @@ it('probe: rejects external mana gains while preserving the finite stored balanc
 
 
 async function stageShakespeareForSakura(round:number){
-  const room=await isolatedDraftRoom(),s=room.state;
+  const room=await formalRoom(),s=room.state;
   s.round.activePhase='action';s.round.roundNumber=round;s.round.prioritySeat=1;
   for(const p of s.players)if(p.status==='active')p.locationId=p.id==='p1'?'miyama_town':'magic_workshop';
   s.modeState={...s.modeState,actionTurns:{version:1,round,byPlayer:{p1:{movement:'skipped',regularPlay:'pending'}}}};
@@ -119,7 +111,7 @@ it('probe: refuses late Corrosion through the ordinary phase authority, not just
 });
 
 it('probe: Black Mud requires strict last rank and an explicit preparation activation',async()=>{
- const room=await isolatedDraftRoom(),s=room.state;
+ const room=await formalRoom(),s=room.state;
  const {advanceAbilityPhase}=await import('../../src/ability/interpreter');
  const source=s.cards.find(c=>c.ownerPlayerId==='p1'&&c.definitionId===BLACK_MUD)!;
  for(const p of s.players)p.vp=['p1','p2'].includes(p.id)?1:3;
@@ -277,7 +269,7 @@ it.each([true,false])('probe: formal Carmilla against a same-field winner with a
 
 
 it('probe: only the live Grail projects the public mana-status token, not a numeric Infinity',async()=>{
- const before=await isolatedDraftRoom(),after=await activatedDraftChalice();
+ const before=await formalRoom(),after=await activatedDraftChalice();
  const id='sakura.corrupted-grail.infinite-mana';
  for(const viewer of ['p1','p2','spectator:official-sakura']){
   const player=(room:typeof before)=>room.getClientProjection(viewer).view.players.find(p=>p.id==='p1')!;
@@ -538,7 +530,7 @@ it.each([true,false])('probe: own Banquet fixed two-mana preparation cost is log
 
 it.each([[true,false],[false,false],[true,true]] as const)('probe: Carmilla earned R8 deployment redirection after the Chalice=%s and native cold=%s',async(cup,cold)=>{
  const roster=[...servantRoster];roster[0]='servant.carmilla';
- const room=await isolatedDraftRoom(roster),s=room.state;
+ const room=await formalRoom(roster),s=room.state;
  const {advanceAbilityPhase}=await import('../../src/ability/interpreter');
  const {CARMILLA_DEPLOYMENT_ABILITY,CARMILLA_DEPLOYMENT_OPTION,hasCarmillaVampirismReceipt}=await import('../../src/ability/carmilla-deployment-choice');
  const {hasSakuraCorruptedChalice}=await import('../../src/ability/sakura-master');
