@@ -7932,7 +7932,7 @@ function sealedCommand(s: GameState, actor: string, action: LegalAction | Abilit
       // A sealed offer is already projected as a cancel-only action.
       if (!('selectedIds' in action)) return false;
       return !!d && d.controllerId === actor && d.id === action.decisionId &&
-        action.selectedIds.length > 0 && sealedActivationChoice(s, d);
+        action.selectedIds.length > 0 && hasPendingDecisionReadShape(d) && sealedActivationChoice(s, d);
     }
     case 'play_card': case 'stage_attack_card': case 'confirm_staged_attack': case 'cancel_staged_attack':
     case 'normal_move': case 'skip_normal_move': case 'complete_empty_regular_play': case 'deploy_player':
