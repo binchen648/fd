@@ -536,17 +536,17 @@ it.each([true,false])('probe: own Banquet fixed two-mana preparation cost is log
  if(cup)expect(room.state.abilityRuntime!.events.slice(before).some(e=>e.resource==='mana'&&e.playerId==='p1'&&e.delta!==0)).toBe(false);
 });
 
-it.each([true,false])('probe: Carmilla earned R8 deployment redirection is logically payable after the Chalice=%s',async(cup)=>{
+it.each([[true,false],[false,false],[true,true]] as const)('probe: Carmilla earned R8 deployment redirection after the Chalice=%s and native cold=%s',async(cup,cold)=>{
  const roster=[...servantRoster];roster[0]='servant.carmilla';
  const room=await isolatedDraftRoom(roster),s=room.state;
  const {advanceAbilityPhase}=await import('../../src/ability/interpreter');
  const {CARMILLA_DEPLOYMENT_ABILITY,CARMILLA_DEPLOYMENT_OPTION,hasCarmillaVampirismReceipt}=await import('../../src/ability/carmilla-deployment-choice');
  const {hasSakuraCorruptedChalice}=await import('../../src/ability/sakura-master');
- for(const p of s.players){p.mana=5;p.vp=p.id==='p1'?1:15;p.locationId=['p1','p2'].includes(p.id)?'shinto':'recon';}
+ for(const p of s.players){p.mana=5;p.vp=cold?([22,30,26,16,12,8,2][p.seat-1]??0):(p.id==='p1'?1:15);p.locationId=['p1','p2'].includes(p.id)?'shinto':'recon';}
  const first=s.cards.find(c=>c.ownerPlayerId==='p1'&&c.definitionId==='servant.carmilla.skill.sc-carmilla-1')!;
  const second=s.cards.filter(c=>c.ownerPlayerId==='p2'&&s.abilityRuntime!.pack.cards[c.definitionId]?.cardType==='basic_attack')
   .sort((a,b)=>Number(s.abilityRuntime!.pack.cards[b.definitionId]?.cardFace.basePower)-Number(s.abilityRuntime!.pack.cards[a.definitionId]?.cardFace.basePower))[0]!;
- s.round={...s.round,roundNumber:8,activePhase:'battle',prioritySeat:1};s.eventPlacements=[];s.currentSituationModifiers=[];
+ s.round={...s.round,roundNumber:8,activePhase:'battle',prioritySeat:1,startingSeat:1};s.eventPlacements=[];s.currentSituationModifiers=[];
  for(const c of [first,second]){c.zone='attack_area';c.visibility={scope:'public'};
   s.abilityRuntime!.cardState[c.instanceId]={active:true,faceDown:false,playedRound:8};}
  (room as unknown as {resolveBattlePhase():void}).resolveBattlePhase();
@@ -555,26 +555,200 @@ it.each([true,false])('probe: Carmilla earned R8 deployment redirection is logic
  expect(room.dispatchPlayerAction('p1',offer!).ok).toBe(true);
  const vamp=room.state.abilityRuntime!.pendingDecision!;
  expect(room.dispatchPlayerAction('p1',{type:'choose_target',decisionId:vamp.id,selectedIds:['p2']}).ok).toBe(true);
- room.state.round.activePhase='cleanup';
- advanceAbilityPhase(room.state,'round_end',8);
- expect(hasSakuraCorruptedChalice(room.state,'p1')).toBe(true);
- if(!cup)room.state.abilityRuntime!.cardState['p1-'+CORRUPTED_GRAIL]!.active=false;
- s.round={...s.round,roundNumber:9,activePhase:'advance',prioritySeat:2,startingSeat:2};
- for(const p of s.players)delete p.locationId;
- s.players.find(p=>p.id==='p1')!.mana=cup?0:4;
- s.abilityRuntime!.responseWindows=[];s.abilityRuntime!.hostRequests=[];s.eventPlacements=[];s.ruleOverrides={};
- expect(hasCarmillaVampirismReceipt(s,'p1','p2')).toBe(true);
+ if(cold){
+  const native=room as unknown as {resolveBattlePhase():void;startNextRound():boolean;finalizeStandardRoundEnd():void};
+  for(let i=0;i<6&&room.state.round.activePhase!=='round_end';i++)native.resolveBattlePhase();
+  expect(room.state.round.activePhase).toBe('round_end');
+  native.finalizeStandardRoundEnd();
+  expect(hasSakuraCorruptedChalice(room.state,'p1')).toBe(true);
+  expect(native.startNextRound(),JSON.stringify({players:room.state.players.map(p=>[p.id,p.status,p.vp]),pending:room.state.abilityRuntime!.pendingDecision?.target.id,logs:room.logs.slice(-3).map(x=>[x.type,x.round])})).toBe(true);
+  for(let i=0;i<15&&room.state.round.activePhase!=='advance';i++)room.advanceToNextDecision();
+  expect(room.state.round).toMatchObject({roundNumber:9,activePhase:'advance',prioritySeat:2});
+ }else{
+  room.state.round.activePhase='cleanup';
+  advanceAbilityPhase(room.state,'round_end',8);
+  expect(hasSakuraCorruptedChalice(room.state,'p1')).toBe(true);
+  if(!cup)room.state.abilityRuntime!.cardState['p1-'+CORRUPTED_GRAIL]!.active=false;
+  s.round={...s.round,roundNumber:9,activePhase:'advance',prioritySeat:2,startingSeat:2};
+  for(const p of s.players)delete p.locationId;
+  s.abilityRuntime!.responseWindows=[];s.abilityRuntime!.hostRequests=[];s.eventPlacements=[];s.ruleOverrides={};
+ }
+ room.state.players.find(p=>p.id==='p1')!.mana=cup?0:4;
+ expect(hasCarmillaVampirismReceipt(room.state,'p1','p2')).toBe(true);
  const deploy=room.dispatchPlayerCommand('p2',{type:'deploy_player',locationId:'shinto'});
  expect(deploy.ok,JSON.stringify(deploy.rejection)).toBe(true);
  const pending=room.getClientProjection('p1').view.pendingDecision;
  expect(pending?.abilityId).toBe(CARMILLA_DEPLOYMENT_ABILITY);
  expect(pending?.candidates).toContain(CARMILLA_DEPLOYMENT_OPTION+'miyama_town');
- const close=room.dispatchPlayerCommand('p1',{type:'choose_target',decisionId:pending!.id,selectedIds:[CARMILLA_DEPLOYMENT_OPTION+'miyama_town']});
+ const {restoreMatchSession}=await import('../../src/match-session');
+ const resumed=cold?restoreMatchSession(room.serializeSession(),authentication):room;
+ expect(resumed.getClientProjection('p1').view.pendingDecision?.id).toBe(pending?.id);
+ expect(resumed.getClientProjection('p2').view.pendingDecision).toBeUndefined();
+ const close=resumed.dispatchPlayerCommand('p1',{type:'choose_target',decisionId:pending!.id,selectedIds:[CARMILLA_DEPLOYMENT_OPTION+'miyama_town']});
  expect(close.ok,JSON.stringify(close.rejection)).toBe(true);
- expect(s.players.find(p=>p.id==='p1')!.mana).toBe(cup?0:2);
- expect(s.players.find(p=>p.id==='p2')!.locationId).toBeUndefined();
- const destination=room.getPlayerView('p2').legalActions.find(a=>a.type==='deploy_player'&&a.locationId==='miyama_town');
+ expect(resumed.state.players.find(p=>p.id==='p1')!.mana).toBe(cup?0:2);
+ expect(resumed.state.players.find(p=>p.id==='p2')!.locationId).toBeUndefined();
+ const destination=resumed.getPlayerView('p2').legalActions.find(a=>a.type==='deploy_player'&&a.locationId==='miyama_town');
  expect(destination).toBeDefined();
- expect(room.dispatchPlayerCommand('p2',destination!).ok).toBe(true);
- expect(s.players.find(p=>p.id==='p2')!.locationId).toBe('miyama_town');
+ expect(resumed.dispatchPlayerCommand('p2',destination!).ok).toBe(true);
+ expect(resumed.state.players.find(p=>p.id==='p2')!.locationId).toBe('miyama_town');
+});
+
+it.each([
+ ['magic_bullet','magecraft'],['seam_rip','strength'],['side_kick','agility'],
+] as const)('probe: formal Witch fixed one-mana upgrade %s is payable from zero under the Chalice',async(slug,attribute)=>{
+ const room=await activatedDraftChalice(),s=room.state;
+ const {WITCH_EVENT_UPGRADE,witchPaidPowerSpec}=await import('../../src/ability/witch-paid-event-power');
+ const {neutralEventPowerAdds}=await import('../../src/ability/event-rule');
+ const id='event.witch_on_the_holy_night.'+slug;
+ const source=s.abilityRuntime!.pack.eventRules?.[id];
+ expect(source).toBeDefined();
+ s.eventPlacements=[];s.currentSituationModifiers=[];
+ s.eventDeck=[id,...(s.eventDeck??[]).filter(x=>x!==id)];
+ (room as unknown as {placeEvent(state:typeof s, location:'miyama_town', visibility:'public'):void}).placeEvent(s,'miyama_town','public');
+ const plac=s.eventPlacements.find(x=>x.eventCardId===id)!;
+ expect(plac?.ruleInstanceId).toBeDefined();
+ const spec=witchPaidPowerSpec(source!)!;
+ s.players.find(p=>p.id==='p1')!.locationId='miyama_town';
+ s.players.find(p=>p.id==='p1')!.mana=0;
+ s.round.activePhase='action';s.round.prioritySeat=1;
+ s.modeState={...s.modeState,cardPlayForbids:[],closedLocations:[],terrainAssignments:{},actionTurns:{version:1,round:8,byPlayer:{p1:{movement:'skipped',regularPlay:'pending'}}}};
+ const cards=s.cards.filter(c=>c.ownerPlayerId==='p1'&&['hand','deck'].includes(c.zone)&&s.abilityRuntime!.pack.cards[c.definitionId]?.cardType==='basic_attack').slice(0,2);
+ expect(cards).toHaveLength(2);
+ for(const [index,c] of cards.entries()){
+  c.definitionId='basic.'+attribute+'.'+(index+2);c.zone='hand';c.visibility={scope:'owner_only',ownerPlayerId:'p1'};
+  const staged=room.dispatchPlayerCommand('p1',{type:'stage_attack_card',cardInstanceId:c.instanceId});
+  expect(staged.ok,JSON.stringify(staged.rejection)).toBe(true);
+ }
+ const ready=room.dispatchPlayerCommand('p1',{type:'confirm_staged_attack'});
+ expect(ready.ok,JSON.stringify(ready.rejection)).toBe(true);
+ const preview=()=>neutralEventPowerAdds(s,s.eventPlacements.find(x=>x.eventCardId===id)!,'p1',
+   cards.map(c=>({instanceId:c.instanceId,tags:[spec.attribute]})),true,()=>0)
+   .filter(row=>row.modifierId===spec.modifierId).map(row=>row.amount);
+ expect(preview()).toEqual([1,1]);
+ const action=room.getPlayerView('p1').legalActions.find(a=>a.type==='activate_ability'&&a.abilityId===WITCH_EVENT_UPGRADE&&a.eventSource?.attackInstanceId===cards[0]!.instanceId);
+ expect(action).toBeDefined();
+ const before=s.abilityRuntime!.events.length;
+ expect(room.dispatchPlayerAction('p1',action!).ok).toBe(true);
+ expect(s.players.find(p=>p.id==='p1')!.mana).toBe(0);
+ expect(preview()).toEqual([3,1]);
+ expect(s.abilityRuntime!.events.slice(before).some(e=>e.type==='mana_spent'&&e.playerId==='p1')).toBe(false);
+ expect(room.dispatchPlayerAction('p1',action!).ok).toBe(false);
+});
+
+it.each([true,false])('probe: formal Skadi rune quotes fixed three mana with active Chalice=%s',async(cup)=>{
+ const roster=[...servantRoster];roster[0]='servant.skadi';
+ const room=await activatedDraftChalice(roster),s=room.state;
+ const {availableSkadiRunes,hasSkadiRuneUse}=await import('../../src/ability/skadi-rune-use');
+ const {getEffectiveCardAttributes}=await import('../../src/ability/card-instance-state');
+ s.abilityRuntime!.cardState['p1-'+CORRUPTED_GRAIL]!.active=cup;
+ for(const p of s.players)p.locationId=['p1','p2'].includes(p.id)?'miyama_town':'recon';
+ s.round.activePhase='action';s.round.prioritySeat=1;s.eventPlacements=[];s.currentSituationModifiers=[];
+ s.modeState={...s.modeState,cardPlayForbids:[],closedLocations:[],terrainAssignments:{},actionTurns:{version:1,round:8,byPlayer:{p1:{movement:'skipped',regularPlay:'pending'}}}};
+ s.players.find(p=>p.id==='p1')!.mana=cup?0:12;
+ s.players.find(p=>p.id==='p2')!.mana=4;
+ const attacks=s.cards.filter(c=>c.ownerPlayerId==='p1'&&['hand','deck'].includes(c.zone)&&s.abilityRuntime!.pack.cards[c.definitionId]?.cardType==='basic_attack').slice(0,2);
+ expect(attacks).toHaveLength(2);
+ for(const [i,c] of attacks.entries()){
+  c.definitionId='card.carda'+(i+1);c.zone='hand';c.visibility={scope:'owner_only',ownerPlayerId:'p1'};
+  const staged=room.dispatchPlayerAction('p1',{type:'stage_attack_card',cardInstanceId:c.instanceId});
+  expect(staged.ok,JSON.stringify(staged.rejection)).toBe(true);
+ }
+ expect(room.dispatchPlayerAction('p1',{type:'confirm_staged_attack'}).ok).toBe(true);
+ const p=()=>room.state.players.find(p=>p.id==='p1')!;
+ const source=s.cards.find(c=>c.ownerPlayerId==='p1'&&c.definitionId==='servant.skadi.skill.sc-skadi-1')!;
+ const action={type:'activate_ability' as const,cardInstanceId:source.instanceId,abilityId:'sc-skadi-1.staged-rune-choice'};
+ expect(room.getPlayerView('p1').legalActions).toContainEqual(expect.objectContaining(action));
+ const before=p().mana;
+ const open=room.dispatchPlayerAction('p1',action);
+ expect(open.ok,JSON.stringify(open.rejection)).toBe(true);
+ const choose=(selectedIds:string[])=>room.dispatchPlayerAction('p1',{type:'choose_target',decisionId:room.state.abilityRuntime!.pendingDecision!.id,selectedIds});
+ const attackIds=attacks.map(c=>c.instanceId);
+ const attributes=new Map(attackIds.map(id=>[id,getEffectiveCardAttributes(room.state,id)]));
+ const routes=availableSkadiRunes(attributes,attackIds);
+ expect(routes).toHaveLength(1);
+ const pair=choose(attackIds);expect(pair.ok,JSON.stringify(pair.rejection)).toBe(true);
+ expect(p().mana).toBe(before-(cup?0:3));
+ const live=room.state;
+ expect(hasSkadiRuneUse(live.abilityRuntime!.abilityUsage,live.round.roundNumber,'p1',routes[0]!),JSON.stringify([...attributes])).toBe(true);
+ expect(room.dispatchPlayerAction('p1',action).ok).toBe(false);
+});
+
+it.each(['chalice','ordinary-funded','ordinary-empty'] as const)('probe: formal Nobunaga upkeep quote while %s',async(mode)=>{
+ const roster=[...servantRoster];roster[0]='servant.nobunaga';
+ const room=await activatedDraftChalice(roster),s=room.state,r=s.abilityRuntime!;
+ const {processAbilityEvent}=await import('../../src/ability/interpreter');
+ const cup=mode==='chalice';
+ r.cardState['p1-'+CORRUPTED_GRAIL]!.active=cup;
+ const source=s.cards.find(c=>c.ownerPlayerId==='p1'&&c.definitionId==='servant.nobunaga.skill.sc-nobunaga-1')!;
+ expect(source).toBeDefined();
+ source.zone='attack_area';source.visibility={scope:'public'};
+ r.cardState[source.instanceId]={active:true,faceDown:false,playedRound:8,revealedByFaceUpPlay:true};
+ s.round.activePhase='preparation';s.round.roundNumber=9;s.round.prioritySeat=1;
+ s.players.find(p=>p.id==='p1')!.mana=mode==='ordinary-funded'?2:0;
+ processAbilityEvent(s,{id:'round-start:9',type:'round_start'});
+ const d=room.state.abilityRuntime!.pendingDecision;
+ if(mode==='ordinary-empty'){
+  expect(d).toBeUndefined();expect(room.state.abilityRuntime!.cardState[source.instanceId]?.active).toBe(false);
+ }else{
+  expect(d?.candidates).toEqual(['pay','close']);
+  const paid=room.dispatchPlayerCommand('p1',{type:'choose_target',decisionId:d!.id,selectedIds:['pay']});
+  expect(paid.ok,JSON.stringify(paid.rejection)).toBe(true);
+  expect(room.state.abilityRuntime!.cardState[source.instanceId]?.active).toBe(true);
+  expect(room.state.abilityRuntime!.manaSpentThisRound?.p1??0).toBe(cup?0:2);
+ }
+});
+
+it.each([true,false])('probe: formal Orion second Luck use is a fixed four-mana payment with Chalice=%s',async(cup)=>{
+ const roster=[...servantRoster];roster[0]='servant.orion';
+ const room=await activatedDraftChalice(roster),s=room.state,r=s.abilityRuntime!;
+ r.cardState['p1-'+CORRUPTED_GRAIL]!.active=cup;
+ s.players.find(p=>p.id==='p1')!.mana=cup?0:4;
+ s.players.find(p=>p.id==='p1')!.locationId='miyama_town';
+ s.round.activePhase='action';s.round.prioritySeat=1;s.eventPlacements=[];s.currentSituationModifiers=[];
+ s.modeState={...s.modeState,cardPlayForbids:[],closedLocations:[],terrainAssignments:{},actionTurns:{version:1,round:8,byPlayer:{p1:{movement:'skipped',regularPlay:'complete'}}}};
+ const source=s.cards.find(c=>c.ownerPlayerId==='p1'&&c.definitionId==='servant.orion.skill.sc-orion-2')!;
+ source.zone='attack_area';source.visibility={scope:'public'};
+ r.cardState[source.instanceId]={active:true,faceDown:false,playedRound:8,revealedByFaceUpPlay:true};
+ const cards=s.cards.filter(c=>c.ownerPlayerId==='p1'&&['hand','deck'].includes(c.zone)&&r.pack.cards[c.definitionId]?.cardType==='basic_attack').slice(0,2);
+ expect(cards).toHaveLength(2);
+ for(const [i,c] of cards.entries()){c.definitionId=i===0?'basic.luck':'card.luck';c.zone='hand';c.visibility={scope:'owner_only',ownerPlayerId:'p1'};}
+ const action={type:'activate_ability' as const,cardInstanceId:source.instanceId,abilityId:source.definitionId+'.unconditional-love'};
+ for(const c of cards){
+  expect(room.getPlayerView('p1').legalActions).toContainEqual(expect.objectContaining(action));
+  const open=room.dispatchPlayerAction('p1',action);expect(open.ok,JSON.stringify(open.rejection)).toBe(true);
+  const d=room.state.abilityRuntime!.pendingDecision!;
+  expect(d?.candidates).toContain(c.instanceId);
+  const result=room.dispatchPlayerAction('p1',{type:'choose_target',decisionId:d.id,selectedIds:[c.instanceId]});
+  expect(result.ok,JSON.stringify(result.rejection)).toBe(true);
+  expect(room.state.cards.find(x=>x.instanceId===c.instanceId)?.zone).toBe('attack_area');
+ }
+ expect(room.state.players.find(p=>p.id==='p1')?.mana).toBe(0);
+ expect(room.state.abilityRuntime!.manaSpentThisRound?.p1??0).toBe(cup?0:4);
+});
+
+it.each([true,false])('probe: Astolfo S2 prevent-close costs three, logically payable by the Chalice=%s',async(cup)=>{
+ const roster=[...servantRoster];roster[1]='servant.astolfo';
+ const room=await activatedDraftChalice(roster),s=room.state,r=s.abilityRuntime!;
+ r.cardState['p1-'+CORRUPTED_GRAIL]!.active=cup;
+ for(const p of s.players)p.locationId=['p1','p2'].includes(p.id)?'miyama_town':'shinto';
+ s.players.find(p=>p.id==='p1')!.mana=cup?0:3;
+ s.round.activePhase='battle';s.round.prioritySeat=2;s.eventPlacements=[];s.currentSituationModifiers=[];
+ const source=s.cards.find(c=>c.ownerPlayerId==='p2'&&c.definitionId==='servant.astolfo.skill.sc-astolfo-2')!;
+ const target=s.cards.find(c=>c.ownerPlayerId==='p1'&&['hand','deck'].includes(c.zone)&&r.pack.cards[c.definitionId]?.cardType==='basic_attack')!;
+ target.definitionId='card.cardb1';
+ for(const c of [source,target]){
+  c.zone='attack_area';c.visibility={scope:'public'};
+  r.cardState[c.instanceId]={active:true,faceDown:false,playedRound:8,revealedByFaceUpPlay:true};
+ }
+ const start=room.dispatchPlayerAction('p2',{type:'activate_ability',cardInstanceId:source.instanceId,abilityId:source.definitionId+'.combat-close-or-pay'});
+ expect(start.ok,JSON.stringify(start.rejection)).toBe(true);
+ const d=room.state.abilityRuntime!.pendingDecision!;
+ expect(d?.controllerId).toBe('p1');
+ expect(d?.candidates).toEqual(['close_and_refund','pay_to_prevent']);
+ const pay=room.dispatchPlayerAction('p1',{type:'choose_target',decisionId:d.id,selectedIds:['pay_to_prevent']});
+ expect(pay.ok,JSON.stringify(pay.rejection)).toBe(true);
+ expect(room.state.abilityRuntime!.cardState[target.instanceId]?.active).toBe(true);
+ expect(room.state.players.find(p=>p.id==='p1')?.mana).toBe(0);
+ expect(room.state.abilityRuntime!.manaSpentThisRound?.p1??0).toBe(cup?0:3);
 });

@@ -5752,7 +5752,7 @@ function skadiJourneyLocations(s:GameState,ctx:EffectContext):string[] {
   return candidates(s,ctx,SKADI_RUNE_TRAVEL);
 }
 function skadiRuneLabels(s:GameState,ctx:EffectContext,pair:readonly string[]):string[] {
-  if(player(s,ctx.controllerId).mana<SKADI_RUNE_ACTION_COST)return [];
+  if(quoteOwnManaPayment(s,ctx.controllerId,SKADI_RUNE_ACTION_COST)===undefined)return [];
   const routes=availableSkadiRunes(skadiHurricanePairFacts(s,ctx),pair);
   const labels:string[]=[];
   if(routes.includes('far-journey') && skadiJourneyLocations(s,ctx).length)labels.push('远行');
@@ -5872,7 +5872,7 @@ function skadiHurricaneCards(s:GameState,ctx:EffectContext):string[] {
 }
 function canBeginSkadiHurricane(s:GameState,ctx:EffectContext):boolean {
   return isSkadiHurricaneSource(s,ctx) && skadiRuneUnused(runtime(s).abilityUsage,s.round.roundNumber,ctx.controllerId) &&
-    player(s,ctx.controllerId).mana>=SKADI_RUNE_ACTION_COST && skadiHurricanePairOptions(s,ctx).length>=2;
+    quoteOwnManaPayment(s,ctx.controllerId,SKADI_RUNE_ACTION_COST)!==undefined && skadiHurricanePairOptions(s,ctx).length>=2;
 }
 function skadiHurricaneDecisionOptions(s:GameState,d:PendingDecision):string[] {
   const pair=d.context.selections[SKADI_HURRICANE_PAIR.id];
@@ -6616,7 +6616,7 @@ function canActivateWithAvailableValues(s: GameState, sourceId: string, a: Autho
     if (!targetT || !attr) return false;
     const extraCost = Number(eff.extraUseManaCost ?? 0);
     const usedCount = runtime(s).abilityUsage[`phase_action:${s.round.roundNumber}:${sourceId}:${a.id}`] ?? 0;
-    if (usedCount >= 1 && extraCost > 0 && player(s, activationContext.controllerId).mana < extraCost) return false;
+    if (usedCount >= 1 && extraCost > 0 && quoteOwnManaPayment(s,activationContext.controllerId,extraCost)===undefined) return false;
     const eligible = candidates(s, activationContext, targetT).filter(id => matchesResidualAttributeBasic(s, id, attr));
     if (eligible.length === 0) return false;
   }
@@ -8353,7 +8353,7 @@ function localNeutralActionSource(s:GameState,sourceId:string,actor:string) {
 
 function witchEventUpgradeCandidates(s:GameState,sourceId:string,actor:string):string[] {
   const placement=localNeutralActionSource(s,sourceId,actor);
-  if(!placement || player(s,actor).mana<1 || (placement.battleModifiers?.length && !isWitchLegacyPowerMirror(s,placement))) return [];
+  if(!placement || quoteOwnManaPayment(s,actor,1)===undefined || (placement.battleModifiers?.length && !isWitchLegacyPowerMirror(s,placement))) return [];
   const rt=runtime(s), spec=witchPaidPowerSpec(rt.pack.eventRules?.[placement.eventCardId]);
   if(!spec) return [];
   const field=moonEventEffectLocation(s,placement.locationId);
@@ -12878,7 +12878,7 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
     case 'optional_pay_mana_or_close_source': {
       if (!active(s, ctx.sourceCardId)) break;
       const manaCost = Math.max(1, Number(effect.manaCost));
-      if (p.mana < manaCost) {
+      if (quoteOwnManaPayment(s,p.id,manaCost)===undefined) {
         closeOwnAttack(s, p.id, ctx.sourceCardId);
         break;
       }
@@ -18350,7 +18350,7 @@ function stageNextCloseOrPayChoice(s: GameState, ctx: EffectContext): void {
       continue;
     }
     const owner = player(s, head.ownerPlayerId);
-    const options = owner.mana >= tx.preventManaCost ? ['close_and_refund', 'pay_to_prevent'] : ['close_and_refund'];
+    const options = quoteOwnManaPayment(s,owner.id,tx.preventManaCost)!==undefined ? ['close_and_refund', 'pay_to_prevent'] : ['close_and_refund'];
     const id = nextId(s, 'close-or-pay');
     r.pendingDecision = {
       id,
@@ -24620,7 +24620,8 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
           tx.queue.shift();
           delete r.pendingDecision;
           if (choice === 'pay_to_prevent') {
-            if (player(s,meta.ownerPlayerId).mana+(quoteAmakusaMana(s,meta.ownerPlayerId)?1:0)<meta.preventManaCost) {
+            if (quoteOwnManaPayment(s,meta.ownerPlayerId,meta.preventManaCost)===undefined &&
+                player(s,meta.ownerPlayerId).mana+(quoteAmakusaMana(s,meta.ownerPlayerId)?1:0)<meta.preventManaCost) {
               reject('insufficient_mana', 'Insufficient mana to prevent attack close');
             }
             payManaWithAmakusa(s,meta.ownerPlayerId,'prevent-close:'+meta.cardInstanceId,meta.preventManaCost);
@@ -24804,7 +24805,8 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
           delete r.pendingDecision;
           if (choice === 'pay') {
             const ctrl = player(s, meta.controllerId);
-            if (ctrl.mana+(quoteAmakusaMana(s,ctrl.id)?1:0)<meta.manaCost) reject('insufficient_mana', 'Insufficient mana to pay upkeep');
+            if (quoteOwnManaPayment(s,ctrl.id,meta.manaCost)===undefined &&
+                ctrl.mana+(quoteAmakusaMana(s,ctrl.id)?1:0)<meta.manaCost) reject('insufficient_mana', 'Insufficient mana to pay upkeep');
             payManaWithAmakusa(s,ctrl.id,'upkeep:'+meta.sourceCardInstanceId,meta.manaCost);
           } else if (choice === 'close') {
             if (active(s, meta.sourceCardInstanceId)) {
