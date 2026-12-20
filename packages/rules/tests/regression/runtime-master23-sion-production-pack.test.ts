@@ -40,6 +40,12 @@ it('naturally draws Sion from the 30-master local pack, with no Black Barrel bef
 });
 
 
+function sionXpFacts(room:MatchSession,viewer:string) {
+ return room.getClientProjection(viewer).logs.flatMap(log=>{
+   const facts=log.payload?.automaticFacts;
+   return Array.isArray(facts)?facts.filter(f=>f.change?.kind==='sion_experience'):[];
+ });
+}
 const sionCoverAuth={persistenceSecret:'native-sion-cover-test',persistenceScope:'native-sion-cover-test'};
 function createSionCovers(choose: (s: MatchSession, owner: string, index: number)=>void = ()=>{}) {
  const masters=['master.sion','master.alice','master.akiha','master.shinji','master.kiritsugu','master.maiya','master.gatou'];
@@ -149,6 +155,21 @@ it.each([[8,9,1],[12,12,0]])('only awards Cafeteria XP for an opponent whose man
  expect(room.state.abilityRuntime!.cardState[school.instanceId]!.sionCafeteriaExperience??0).toBe(xp);
  expect(room.getPlayerView(pid).cards.find(c=>c.instanceId===school.instanceId)?.trainingCover?.experience).toBe(xp);
  expect(room.dispatchPlayerAction(pid,act).ok).toBe(false);
+ const facts=sionXpFacts(room,pid);
+ expect(facts).toHaveLength(xp);
+ if(xp) expect(facts[0]).toMatchObject({sourceCardName:'迦勒底·食堂',audience:'owner',
+   change:{kind:'sion_experience',before:0,after:1,delta:1}});
+ const restored=restoreMatchSession(room.serializeSession(),sionCoverAuth);
+ expect(sionXpFacts(restored,pid)).toEqual(facts);
+ const replay=restored.getClientProjection(pid).replay;
+ expect(restored.restoreToCheckpoint(replay[replay.length-1]!.id)).toBe(true);
+ expect(sionXpFacts(restored,pid)).toEqual(facts);
+ for(const v of [rival.id,'spectator']) {
+  expect(sionXpFacts(restored,v)).toEqual([]);
+  const raw=JSON.stringify(restored.getClientProjection(v).logs);
+  expect(raw).not.toContain('sion_training_experience');
+  for(const fact of facts) expect(raw).not.toContain(String(fact.id).split(':auto:')[0]+'"');
+ }
 },20_000);
 
 it('records only a same-location first True Name release while Library remains attached',()=>{
@@ -179,7 +200,12 @@ it('records only a same-location first True Name release while Library remains a
  reveal(artoriac,'servant.artoriac.skill.sc-artoriac-1');
  expect(acc()).toBe(1);
  expect(room.state.players.find(p=>p.id===pid)!.vp-before).toBe(1);
+ const facts=sionXpFacts(room,pid);
+ expect(facts).toHaveLength(1);
+ expect(facts[0]).toMatchObject({sourceCardName:'迦勒底·图书馆',audience:'owner',
+   change:{kind:'sion_experience',before:0,after:1,delta:1}});
  const restored=restoreMatchSession(room.serializeSession(),sionCoverAuth);
+ expect(sionXpFacts(restored,pid)).toEqual(facts);
  expect(restored.getPlayerView(pid).cards.find(c=>c.instanceId===library.instanceId)?.trainingCover?.experience).toBe(1);
  for(const viewer of [artoriac.id,'spectator']) {
   const publicSchool=restored.getPlayerView(viewer).cards.find(c=>c.instanceId===library.instanceId);
@@ -192,4 +218,6 @@ it('records only a same-location first True Name release while Library remains a
  reveal(another,'servant.artoria-alt.skill.sc-artoria-alt-1');
  expect(acc()).toBe(1);
  expect(room.state.players.find(p=>p.id===pid)!.vp-before).toBe(1);
+ expect(sionXpFacts(room,pid)).toEqual(facts);
+ for(const v of [artoriac.id,another.id,'spectator']) expect(sionXpFacts(room,v)).toEqual([]);
 },20_000);

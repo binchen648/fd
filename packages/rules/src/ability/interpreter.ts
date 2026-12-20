@@ -2100,6 +2100,15 @@ function physicalTrainingCover(s:GameState,targetId:string):CardInstance|undefin
 const SION_GYM_CARD = 'master.sion.skill.s4';
 const SION_GYM_TRAIN = 'sion.s1.train-gym';
 const sionExperiencePairs = (experience: number): number => Math.floor(experience / 2);
+
+function awardSionTrainingExperience(s:GameState,school:CardInstance,abilityId:string,
+  key:'sionGymExperience'|'sionLibraryExperience'|'sionCafeteriaExperience'):void {
+  const r=runtime(s), state=r.cardState[school.instanceId]!;
+  const before=state[key]??0, after=before+1, owner=school.controllerPlayerId;
+  state[key]=after;
+  r.events.push({type:'sion_training_experience_gained',playerId:owner,controllerId:owner,
+    sourceCardId:school.instanceId,abilityId,visibility:owner,before,after,delta:1});
+}
 const SION_GYM_POWER = 'sion.s4.gym';
 const SION_GYM_EXPERIENCE = 'sion.s4.gym-experience';
 
@@ -10510,8 +10519,7 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
       const gym=card(s,ctx.sourceCardId);
       if (a.id !== SION_GYM_EXPERIENCE || !ctx.event || !sionGymContestMatches(s,gym,ctx.event)) return;
       revealSionGym(s,gym,a.id);
-      const state=r.cardState[gym.instanceId]!;
-      state.sionGymExperience=(state.sionGymExperience??0)+1;
+      awardSionTrainingExperience(s,gym,a.id,'sionGymExperience');
       return;
     }
     case 'sion_gym_train': {
@@ -10693,7 +10701,7 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
         r.events.push({type:'sion_cafeteria_mana_granted',playerId:recipient.id,controllerId:p.id,sourceCardId:school.instanceId,
           abilityId:a.id,resource:'mana',requestedDelta:1,delta:grant.actualAmount,before:grant.before,after:grant.after});
       }
-      if (opponentGained) schoolState.sionCafeteriaExperience = (schoolState.sionCafeteriaExperience ?? 0) + 1;
+      if (opponentGained) awardSionTrainingExperience(s,school,a.id,'sionCafeteriaExperience');
       return;
     }
     case 'sion_library_gain': {
@@ -10705,7 +10713,7 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
       schoolState.faceDown = false;
       recordCardExposure(s, school.instanceId, 'public', [], true);
       if (!wasPublic) r.events.push({type:'source_card_revealed',playerId:p.id,sourceCardId:school.instanceId,abilityId:a.id});
-      schoolState.sionLibraryExperience = (schoolState.sionLibraryExperience ?? 0) + 1;
+      awardSionTrainingExperience(s,school,a.id,'sionLibraryExperience');
       if (!isLocationResourceGainForbidden(s,p.id,'vp')) commitEffectVictoryPoints(s,ctx,p.id,p.vp+1);
       return;
     }

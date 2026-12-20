@@ -132,7 +132,22 @@ it('awards Gym experience for a genuine contest, then cannot award it again afte
  };
  duel(1);
  expect(acc()).toBe(1);
+ const facts=(viewer:string)=>m.getClientProjection(viewer).logs.flatMap(log=>{
+   const projected=log.payload?.automaticFacts;
+   return Array.isArray(projected)?projected.filter(f=>f.change?.kind==='sion_experience'):[];
+ });
+ const recorded=facts(pid);
+ expect(recorded).toHaveLength(1);
+ expect(recorded[0]).toMatchObject({sourceCardName:'迦勒底·体育馆',audience:'owner',
+   change:{kind:'sion_experience',before:0,after:1,delta:1}});
  m=restoreMatchSession(m.serializeSession(),auth);
+ expect(facts(pid)).toEqual(recorded);
+ expect(facts(rival)).toEqual([]);
+ expect(facts('spectator')).toEqual([]);
+ for(const viewer of [rival,'spectator']) {
+  expect(JSON.stringify(m.getClientProjection(viewer).logs))
+    .not.toContain(String(recorded[0]!.id).split(':auto:')[0]+'"');
+ }
  expect(m.getPlayerView(pid).cards.find(c=>c.instanceId===gym.instanceId)?.trainingCover?.experience).toBe(1);
  clear(m);
  advanceAbilityPhase(m.state,'preparation',2);
@@ -141,4 +156,5 @@ it('awards Gym experience for a genuine contest, then cannot award it again afte
  expect(m.state.cards.find(c=>c.instanceId===gym.instanceId)?.zone).toBe('removed_from_game');
  duel(2);
  expect(acc()).toBe(1);
+ expect(facts(pid)).toEqual(recorded);
 },30_000);

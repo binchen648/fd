@@ -1,6 +1,6 @@
 import { projectPublicBattleSubtotals } from './projection/battle-power-subtotals';
 import { committedEffectDefeat, committedResourceEffect, committedRoundPowerEffect } from './projection/committed-resource-effect';
-import { automaticAbilityReceipts, automaticEventReceipts, automaticReceipt, automaticResource, projectAutomaticFacts,
+import { automaticAbilityReceipts, automaticEventReceipts, automaticReceipt, automaticResource, projectAutomaticFacts, sionTrainingExperienceReceipts,
   type AutomaticReceipt, type AutomaticStage } from './projection/automatic-settlement';
 import { projectOwnerDeckComposition, type OwnerDeckComposition } from './projection/owner-deck-composition';
 import { committedPublicP05SelfClose, committedPublicVolunteerSkillClose } from './projection/committed-card-close';
@@ -3690,6 +3690,8 @@ export class MatchSession {
       if (journal.length) committedLog.tableJournal = journal;
       const boardReceipts=automaticEventReceipts(this.state,this.state.round.activePhase==='battle'?'battle':'action',committedEvents);
       if (boardReceipts.length) committedLog.automaticReceipts=boardReceipts;
+      const sionExperience=sionTrainingExperienceReceipts(this.state,this.state.round.activePhase==='battle'?'battle':'action',committedEvents);
+      if (sionExperience.length) this.record('automatic_settlement','sion_training_experience',{automaticReceipts:sionExperience});
       const privateFieldContext=privateFieldSelection&&owningDecision?.controllerId===playerId ? owningDecision.context : undefined;
       const privateJournal = ownerTableJournal(this.state,playerId,committedEvents,privateFieldContext &&
         {source:privateFieldContext.sourceCardId,ability:privateFieldContext.abilityId});
@@ -4869,7 +4871,13 @@ export class MatchSession {
       ...(currentSituation ? { currentSituation } : {}),
       ...(reveal && revealedCard ? { pendingReveal: { kind: reveal.kind, ...revealCardDetails(revealedCard),
         ...(reveal.kind === 'event' ? { locationId: reveal.locationId } : {}) } } : {}),
-      logs: this.recentTableLogs(playerId).map(entry => this.projectLogEntry(entry, playerId, hiddenEventIds)),
+      logs: this.recentTableLogs(playerId).filter(entry=>{
+        const receipts=entry.payload?.automaticReceipts as AutomaticReceipt[]|undefined;
+        // Don't expose even the existence of an owner-only XP row. Mixed automatic logs retain their other facts.
+        return !(entry.type==='automatic_settlement' && Array.isArray(receipts) && receipts.length &&
+          receipts.every(fact=>fact?.change?.kind==='sion_experience') &&
+          !receipts.some(fact=>fact.audience==='owner' && fact.ownerId===playerId));
+      }).map(entry => this.projectLogEntry(entry,playerId,hiddenEventIds)),
       latestVisualEventSeq: this.visualEventSeq,
       recentVisualEvents: this.visualEvents
         .filter(ev => ev.visibility !== 'owner_only' || ev.actorPlayerId === playerId)

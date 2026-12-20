@@ -9,6 +9,7 @@ export type AutomaticChange =
   | { kind:'resource'; resource:AutomaticResource; before:number; after:number; delta:number }
   | { kind:'draw'|'cleanup'|'deck_rebuild'; count:number }
   | { kind:'identity'; identity:'red_vermilion' }
+  | { kind:'sion_experience'; before:number; after:number; delta:1 }
   | { kind:'deployment'; to:string; from?:string }
   | { kind:'elimination'; before:string; after:string }
   | { kind:'defeat'; locationId:string };
@@ -51,6 +52,11 @@ export function projectAutomaticFacts(entries:unknown, viewerId:string, receiptI
         if (!['mana','vp','power','command_seals'].includes(c.resource) || !Number.isSafeInteger(c.before) ||
             !Number.isSafeInteger(c.after) || !Number.isSafeInteger(c.delta) || !c.delta || c.after-c.before!==c.delta) return [];
         change={kind:c.kind,resource:c.resource,before:c.before,after:c.after,delta:c.delta}; break;
+      case 'sion_experience':
+        if (entry.audience!=='owner' || entry.ownerId!==entry.playerId || kind!=='ability' ||
+            typeof abilityId!=='string' || !SION_EXPERIENCE_SCHOOLS.has(abilityId) ||
+            !isSionExperienceAward(c.before,c.after,c.delta)) return [];
+        change={kind:c.kind,before:c.before,after:c.after,delta:1}; break;
       case 'identity':
         if (c.identity!=='red_vermilion') return [];
         change={kind:'identity',identity:c.identity}; break;
@@ -112,9 +118,41 @@ export function automaticEventReceipts(state:GameState,stage:AutomaticStage,even
   }
   return receipts;
 }
+const SION_EXPERIENCE_SCHOOLS = new Map([
+  ['sion.s2.library','master.sion.skill.s2'],
+  ['sion.s3.cafeteria','master.sion.skill.s3'],
+  ['sion.s4.gym-experience','master.sion.skill.s4'],
+]);
+function isSionExperienceAward(before:unknown,after:unknown,delta:unknown):boolean {
+  return typeof before==='number' && Number.isSafeInteger(before) && before>=0 &&
+    typeof after==='number' && Number.isSafeInteger(after) && after===before+1 && delta===1;
+}
+
+/** Authoritative owner-only journal entry; keep it separate from the action that produced it. */
+export function sionTrainingExperienceReceipts(state:GameState,stage:AutomaticStage,
+  events:readonly SafeEvent[]):AutomaticReceipt[] {
+  const r=state.abilityRuntime;
+  if (!r) return [];
+  return events.flatMap(event=>{
+    const {type,abilityId,sourceCardId,playerId,before,after,delta}=event;
+    const definitionId=abilityId && SION_EXPERIENCE_SCHOOLS.get(abilityId);
+    if (type!=='sion_training_experience_gained' || !definitionId || !sourceCardId || !playerId ||
+        event.visibility!==playerId || event.controllerId!==playerId || !isSionExperienceAward(before,after,delta) ||
+        !state.players.some(p=>p.id===playerId && p.masterCardId==='master.sion')) return [];
+    const school=state.cards.find(c=>c.instanceId===sourceCardId && c.definitionId===definitionId &&
+      c.ownerPlayerId===playerId && c.controllerPlayerId===playerId);
+    const link=school && r.cardState[school.instanceId]?.trainingCover;
+    const name=r.pack.cards[definitionId]?.name;
+    if (!school || !link || link.controllerId!==playerId || school.generatedBy!==link.sourceInstanceId || !name) return [];
+    return [{...automaticReceipt(stage,{kind:'ability',id:sourceCardId,abilityId},playerId,
+      {kind:'sion_experience',before:before!,after:after!,delta:1},playerId),
+      sourceCardName:name,sourceOwnerPlayerId:playerId,sourceControllerPlayerId:playerId}];
+  });
+}
+
 export function automaticAbilityReceipts(state:GameState, stage:AutomaticStage,
   events:readonly SafeEvent[]):AutomaticReceipt[] {
-  const receipts=automaticEventReceipts(state,stage,events);
+  const receipts=[...automaticEventReceipts(state,stage,events),...sionTrainingExperienceReceipts(state,stage,events)];
   for (const event of events) {
     // Unattributed generic balance and terrain ledgers are internal. Direct board transactions
     // and their anonymous bookkeeping are published once, at the specific mutation boundary.
