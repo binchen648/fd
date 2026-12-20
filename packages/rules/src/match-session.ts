@@ -3014,12 +3014,16 @@ function projectInteractionWindows(state: GameState, viewerId: string, view: Abi
     const isAmakusaEntryChoice=ownSkillChoice && lawOrder?.target.id===AMAKUSA_ENTRY_TARGET;
     const isBitenPayment = lawOrder?.id === view.pendingDecision.id && lawOrder.controllerId === viewerId &&
       lawOrder.sharedAttackPayment !== undefined;
+    const isNurseryGriefCard = lawOrder?.id === view.pendingDecision.id && lawOrder.controllerId === viewerId &&
+      lawOrder.target.id === 'nursery_grief_basic_attack';
+    const isNurseryGriefRecipient = lawOrder?.id === view.pendingDecision.id && lawOrder.controllerId === viewerId &&
+      lawOrder.target.id === 'nursery_grief_recipient';
     const options = ownSkillChoice && Array.isArray(lawOrder?.target.options) ? lawOrder.target.options : [];
     const decisionTargetId = ownSkillChoice ? String(lawOrder?.target.id ?? '') : undefined;
     windows.push({
       id: view.pendingDecision.id,
       kind: 'target',
-      title: isAmakusaEntryChoice ? '神仆：是否支付令咒进入天草所在战场？' : isEchoHunt ? '妖精吸血：选择分身' : isEchoCollection ? '妖精的精美收藏：选择对手' : isCopyChoice && typeof lawOrder?.target.label==='string' ? lawOrder.target.label : isStanceChoice ? '仁王立姿：选择本回合禁用项' : isBitenPayment ? '毗天八相车悬之阵：选择如何支付攻击魔力' : isGilBabylon ? '巴比伦之门：选择属性与魔力消耗' : isIskandar ? (lawOrder?.target.id==='iskandar-discard-event'?'神威车轮：选择要弃置的事件':'神威车轮：选择要明置的事件') : isHijikataOrder ? '同时违反法度：选择先结算哪一条' : isMorganPayment ? '来自止境：选择支付一枚令咒' : isNitocrisRestore ? '选择要放回战场的事件牌' : isCurseGuard ?
+      title: isAmakusaEntryChoice ? '神仆：是否支付令咒进入天草所在战场？' : isNurseryGriefCard ? '炸脖龙：选择一张手中的基础攻击作为【殇】' : isNurseryGriefRecipient ? '炸脖龙：选择一名同地点对手将【殇】洗入其牌库' : isEchoHunt ? '妖精吸血：选择分身' : isEchoCollection ? '妖精的精美收藏：选择对手' : isCopyChoice && typeof lawOrder?.target.label==='string' ? lawOrder.target.label : isStanceChoice ? '仁王立姿：选择本回合禁用项' : isBitenPayment ? '毗天八相车悬之阵：选择如何支付攻击魔力' : isGilBabylon ? '巴比伦之门：选择属性与魔力消耗' : isIskandar ? (lawOrder?.target.id==='iskandar-discard-event'?'神威车轮：选择要弃置的事件':'神威车轮：选择要明置的事件') : isHijikataOrder ? '同时违反法度：选择先结算哪一条' : isMorganPayment ? '来自止境：选择支付一枚令咒' : isNitocrisRestore ? '选择要放回战场的事件牌' : isCurseGuard ?
         (lawOrder.skillUseGuard?.stage === 'offer' ? '诅咒守卫：是否发动' : '诅咒守卫：是否支付 2 点魔力') : '选择目标',
       controllerId: viewerId,
       min: view.pendingDecision.min,

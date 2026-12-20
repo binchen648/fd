@@ -912,6 +912,50 @@ export function projectPlayerActiveEffects(
       iconKey: 'star',
     });
   }
+  for (const source of s.cards) {
+    if (source.definitionId !== 'servant.nursery.skill.sc-nursery-3' || source.zone !== 'attack_area') continue;
+    const cs = r.cardState[source.instanceId];
+    if (!cs?.active || cs.faceDown || cs.playedAtSequence === undefined) continue;
+    const prefix = JSON.stringify(['nursery-grief-recipient', source.instanceId, cs.playedAtSequence]).slice(0, -1) + ',';
+    for (const [key, value] of Object.entries(r.abilityUsage)) {
+      if (value !== 1 || !key.startsWith(prefix)) continue;
+      let parsed: unknown;
+      try {
+        parsed = JSON.parse(key);
+      } catch {
+        continue;
+      }
+      if (!Array.isArray(parsed) || parsed.length !== 5) continue;
+      const griefDefId = typeof parsed[3] === 'string' ? parsed[3] : '';
+      const recipientId = typeof parsed[4] === 'string' ? parsed[4] : '';
+      if (!griefDefId || !recipientId) continue;
+      const griefNameZh = r.pack.cards[griefDefId]?.name ?? griefDefId;
+      if (playerId === recipientId) {
+        push({
+          id: `mark.nursery.grief.recipient.${source.instanceId}`,
+          labelZh: `殇：${griefNameZh}`,
+          stacks: 1,
+          tone: 'debuff',
+          visibility: 'public',
+          cleanup: 'while_source_active',
+          summaryZh: `炸脖龙：童谣已将【${griefNameZh}】作为【殇】展示并洗入你的牌库（战斗结束时交战对手控制相同攻击将关闭炸脖龙）`,
+          iconKey: 'seal',
+        });
+      }
+      if (playerId === source.controllerPlayerId) {
+        push({
+          id: `mark.nursery.grief.source.${source.instanceId}`,
+          labelZh: `殇：${griefNameZh}`,
+          stacks: 1,
+          tone: 'neutral',
+          visibility: 'public',
+          cleanup: 'while_source_active',
+          summaryZh: `炸脖龙：当前【殇】为【${griefNameZh}】（已洗入对方牌库），战斗结束时交战对手控制相同攻击则关闭此牌`,
+          iconKey: 'star',
+        });
+      }
+    }
+  }
 
   // ---------------------------------------------------------------------------
   // 4. C-Class: Cross-Phase Protections, Immunities & Warnings (P0)

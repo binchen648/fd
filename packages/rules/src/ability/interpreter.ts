@@ -6776,6 +6776,15 @@ const NURSERY_GRIEF_CARD = 'servant.nursery.skill.sc-nursery-3';
 const NURSERY_GRIEF_ABILITY = 'sc-nursery-3.same-basic-close';
 const NURSERY_GRIEF_SELECT_CARD = 'nursery_grief_basic_attack';
 const NURSERY_GRIEF_SELECT_PLAYER = 'nursery_grief_recipient';
+const NURSERY_GRIEF_PLAY_TEXT = '你需将一张你手中的基础攻击作为【殇】展示后洗入一名与你位于同一地点的对手的牌库中才可打出此牌。';
+
+function projectedCardPrintedText(def: { id?: string; abilities: readonly { printedClause?: string }[] }): string {
+  const joined = def.abilities.map((ability) => ability.printedClause).filter(Boolean).join('\n');
+  if (def.id === NURSERY_GRIEF_CARD && !joined.includes('作为【殇】')) {
+    return joined ? `${NURSERY_GRIEF_PLAY_TEXT}\n${joined}` : NURSERY_GRIEF_PLAY_TEXT;
+  }
+  return joined;
+}
 
 function isNurseryGriefSource(s: GameState, id: string): boolean {
   return definition(s, id)?.id === NURSERY_GRIEF_CARD &&
@@ -6784,6 +6793,9 @@ function isNurseryGriefSource(s: GameState, id: string): boolean {
 }
 function nurseryGriefMarker(s: GameState, sourceId: string, definitionId: string): string {
   return JSON.stringify(['nursery-grief', sourceId, runtime(s).cardState[sourceId]?.playedAtSequence, definitionId]);
+}
+function nurseryGriefRecipientMarker(s: GameState, sourceId: string, definitionId: string, recipientId: string): string {
+  return JSON.stringify(['nursery-grief-recipient', sourceId, runtime(s).cardState[sourceId]?.playedAtSequence, definitionId, recipientId]);
 }
 function nurseryGriefBasicOptions(s: GameState, playerId: string, choices: PlayCardAction[]): string[] {
   return s.cards.filter(c => c.zone === 'hand' && c.ownerPlayerId === playerId && c.controllerPlayerId === playerId &&
@@ -22882,7 +22894,7 @@ export function projectAbilityState(s: GameState, viewerId: string): AbilityPlay
         definitionId: cardId,
         name: def.name,
         cardType: def.cardType,
-        printedText: def.abilities.map(ability => ability.printedClause).filter(Boolean).join('\n'),
+        printedText: projectedCardPrintedText(def),
         cardFace: structuredClone(def.cardFace),
       });
     }
@@ -22929,13 +22941,13 @@ export function projectAbilityState(s: GameState, viewerId: string): AbilityPlay
             publicInformation: molayFridayActive(s,p.id) ? { ...basePublicInfo, gender: 'female' } : basePublicInfo,
             skillCards: character.cardIds.filter(cardId => r.pack.cards[cardId]?.cardType === 'servant_skill').map(cardId => ({
               id: cardId, name: r.pack.cards[cardId]!.name,
-              printedText: r.pack.cards[cardId]!.abilities.map(ability => ability.printedClause).filter(Boolean).join('\n'),
+              printedText: projectedCardPrintedText(r.pack.cards[cardId]!),
               cardFace: structuredClone(r.pack.cards[cardId]!.cardFace),
             })),
             knownCardDefinitions: knownCardIds.map(cardId => {
               const def = cardId === GENERIC_RULER_SEAL_ID ? GENERIC_RULER_SEAL : r.pack.cards[cardId]!;
               return { id: cardId, name: def.name,
-                printedText: def.abilities.map(ability => ability.printedClause).filter(Boolean).join('\n'),
+                printedText: projectedCardPrintedText(def),
                 cardFace: structuredClone(def.cardFace) };
             }),
           };
@@ -25338,9 +25350,13 @@ function playBatch(s: GameState, playerId: string, choices: BabylonPlay[], quota
     recordPhysicalCardPlayCount(s, c.cardInstanceId, !!c.faceDown);
     if (griefPayment?.sourceId === c.cardInstanceId && griefDefinitionId) {
       for (const key of Object.keys(runtime(s).abilityUsage)) {
-        if (key.startsWith(JSON.stringify(['nursery-grief',c.cardInstanceId]).slice(0,-1)+',')) delete runtime(s).abilityUsage[key];
+        if (key.startsWith(JSON.stringify(['nursery-grief',c.cardInstanceId]).slice(0,-1)+',') ||
+            key.startsWith(JSON.stringify(['nursery-grief-recipient',c.cardInstanceId]).slice(0,-1)+',')) {
+          delete runtime(s).abilityUsage[key];
+        }
       }
       runtime(s).abilityUsage[nurseryGriefMarker(s,c.cardInstanceId,griefDefinitionId)] = 1;
+      runtime(s).abilityUsage[nurseryGriefRecipientMarker(s,c.cardInstanceId,griefDefinitionId,griefPayment.recipientId)] = 1;
     }
     const babylon = babylonOption(c);
     if (babylon) {
