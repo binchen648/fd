@@ -220,6 +220,40 @@
   border-color: rgba(224, 82, 99, 0.68);
 }
 
+.v3-opp-capsule.is-eliminated {
+  opacity: 0.58;
+  border-color: rgba(132, 142, 162, 0.36);
+  background: linear-gradient(180deg, rgba(14, 16, 22, 0.92) 0%, rgba(8, 10, 14, 0.96) 100%);
+}
+
+.v3-opp-capsule.is-eliminated .v3-opp-capsule__avatar,
+.v3-opp-capsule.is-eliminated .v3-opp-capsule__servant-art {
+  filter: grayscale(1) brightness(0.62);
+  border-color: rgba(120, 130, 148, 0.45);
+}
+
+.v3-opp-capsule.is-eliminated .v3-opp-capsule__name {
+  color: #8b94a8;
+  text-decoration: line-through;
+}
+
+.v3-opp-capsule.is-eliminated .v3-opp-capsule__vp-inline,
+.v3-opp-capsule.is-eliminated .v3-opp-capsule__mana-num {
+  color: #7c8598;
+}
+
+.v3-opp-capsule__elim-pill {
+  padding: 1px 5px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1.25;
+  color: #ffd7dc;
+  background: rgba(128, 34, 48, 0.85);
+  border: 1px solid rgba(224, 92, 110, 0.55);
+  letter-spacing: 0.03em;
+}
+
 .v3-opp-capsule__avatar-wrap {
   position: relative;
   width: 36px;

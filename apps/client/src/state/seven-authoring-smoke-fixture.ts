@@ -602,6 +602,7 @@ export function projectSevenAuthoringSessionFixture(session: MatchSession, viewe
       mana: player.mana,
       totalPower: projectedPlayer?.totalPower,
       ...(projectedPlayer?.effectDefeated ? { effectDefeated: true } : {}),
+      ...(projectedPlayer?.eliminated || player.status === 'eliminated' ? { eliminated: true } : {}),
       commandSpells: (player as { commandSpells?: number }).commandSpells ?? 3,
       isSelf: player.id === viewerId,
       masterImageUrl: resolveEntityImageUrl('master', pairing.master.id),

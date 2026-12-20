@@ -123,10 +123,24 @@ function priority({id}: ProjectedPlayerToken) {
   return Number(counters.has(id) || id.startsWith('mark.') || id.startsWith('fujino.injury.'));
 }
 
-export function tokenValue({id, stacks}: ProjectedPlayerToken) {
+const additiveSignedLabelPattern = /[+-]\d+(?:威|魔|点)?$/;
+const trailingSignLabelPattern = /[+-]$/;
+const powerOrManaGainPattern = /(?:合计威力|威力|魔力获得|获得魔力)/;
+const manaCostPattern = /(?:魔力消耗|魔耗)/;
+
+export function tokenValue({id, labelZh, stacks, tone}: ProjectedPlayerToken) {
   if (id.startsWith(echoPrefix)) return '威 ' + stacks;
   if (id === streakId + '.next') return ''; // The projected label already states the forecast.
   if (id === streakId) return stacks + ' 回合';
+  if (additiveSignedLabelPattern.test(labelZh)) return '';
+  if (id === 'round.total_power_bonus' || powerOrManaGainPattern.test(labelZh)) {
+    if (trailingSignLabelPattern.test(labelZh)) return String(stacks);
+    return (tone === 'debuff' ? '-' : '+') + stacks;
+  }
+  if (manaCostPattern.test(labelZh)) {
+    if (trailingSignLabelPattern.test(labelZh)) return String(stacks);
+    return (tone === 'buff' ? '-' : '+') + stacks;
+  }
   return '×' + stacks;
 }
 

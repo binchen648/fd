@@ -2256,8 +2256,9 @@ export function V3LiveRuntimeTable({
                 className={[
                   'v3-opp-capsule',
                   p.isSelf ? 'is-self-seat' : '',
-                  shownPriority===p.id ? 'is-priority' : '',
+                  shownPriority===p.id && !p.eliminated ? 'is-priority' : '',
                   p.effectDefeated ? 'is-defeated' : '',
+                  p.eliminated ? 'is-eliminated' : '',
                   traceHighlight?.playerId === p.id ? 'is-f06a-trace-highlight' : '',
                 ]
                   .filter(Boolean)
@@ -2311,14 +2312,22 @@ export function V3LiveRuntimeTable({
                     {Array.from({ length: 3 }, (_, idx) => (
                       <CommandSealCrest key={idx} index={idx} active={idx < p.commandSpells} size={12} />
                     ))}
-                    {p.effectDefeated && (
-                      <span className="v3-opp-capsule__defeat-pill" title="效果导致本回合败北">
-                        败北
+                    {p.eliminated ? (
+                      <span className="v3-opp-capsule__elim-pill" title="已从圣杯战争淘汰">
+                        已淘汰
                       </span>
+                    ) : (
+                      <>
+                        {p.effectDefeated && (
+                          <span className="v3-opp-capsule__defeat-pill" title="效果导致本回合败北">
+                            败北
+                          </span>
+                        )}
+                        {soloCue?.confirmed === p.id
+                          ? <span className="v3-opp-capsule__self-pill">已出牌</span>
+                          : shownPriority===p.id && !p.effectDefeated && <span className="v3-opp-capsule__self-pill">行动中</span>}
+                      </>
                     )}
-                    {soloCue?.confirmed === p.id
-                      ? <span className="v3-opp-capsule__self-pill">已出牌</span>
-                      : shownPriority===p.id && !p.effectDefeated && <span className="v3-opp-capsule__self-pill">行动中</span>}
                   </div>
                   <div className="v3-f05b-seat-extras">
                     <V3SeatPublicTokenStrip
