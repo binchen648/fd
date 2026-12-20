@@ -20,6 +20,7 @@ import { loadCompiledCandidatePool } from '../v3/sandbox/roster-candidate-pool';
 import { useSystemReducedMotion } from '../v3/TableAccess';
 import { PeripheralPhaserStage } from './PeripheralPhaserStage';
 import { PeripheralCodexPage } from './PeripheralCodexPage';
+import { PeripheralRulesPage } from './PeripheralRulesPage';
 import { PeripheralSettingsPage } from './PeripheralSettingsPage';
 import { PeripheralDraftPage } from './PeripheralDraftPage';
 import { PeripheralLoadingHallPage } from './PeripheralLoadingHallPage';
@@ -719,6 +720,13 @@ export function FdPeripheralApp({ closedRoomNotice }: { closedRoomNotice?: strin
           </button>
           <button
             type="button"
+            className={`fd-peri-nav-item ${route === 'rules' ? 'is-active' : ''}`}
+            onClick={() => navigate('rules')}
+          >
+            📜 规则说明
+          </button>
+          <button
+            type="button"
             className={`fd-peri-nav-item ${route === 'codex' ? 'is-active' : ''}`}
             onClick={() => navigate('codex')}
           >
@@ -790,6 +798,14 @@ export function FdPeripheralApp({ closedRoomNotice }: { closedRoomNotice?: strin
                 <nav className="fd-peri-menu-nav" aria-label="主菜单核心入口">
                   <button type="button" className="fd-peri-btn is-primary" onClick={() => navigate('lobby')}>
                     ⚔ 开始游戏
+                  </button>
+                  <button
+                    type="button"
+                    className="fd-peri-btn fd-peri-btn--rules"
+                    onClick={() => navigate('rules')}
+                  >
+                    <span>📜 规则 / 玩法说明</span>
+                    <span className="fd-peri-rec-badge">新手推荐阅读</span>
                   </button>
                   <button type="button" className="fd-peri-btn" onClick={() => navigate('codex')}>
                     📖 查看图鉴
@@ -1336,6 +1352,17 @@ export function FdPeripheralApp({ closedRoomNotice }: { closedRoomNotice?: strin
               navigate('lobby');
             }}
           />
+        )}
+
+        {/* P6-Rules: Beginner Rules & How-to-Play Guide */}
+        {route === 'rules' && (
+          <div className="fd-peri-hall-layout">
+            {renderSidebar()}
+            <PeripheralRulesPage
+              onBack={() => navigate(previousRoute === 'rules' ? 'menu' : previousRoute)}
+              onStartGame={() => navigate('lobby')}
+            />
+          </div>
         )}
 
         {/* P6: Card Codex */}

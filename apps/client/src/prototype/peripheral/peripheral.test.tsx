@@ -194,6 +194,51 @@ describe('FD Peripheral UI (P1–P8) with Real MatchRoom Lobby, Disjoint Draft &
     fireEvent.click(screen.getByRole('button', { name: '保存设置' }));
     expect(vfxDispatcher.getSettings().speed).toBe(1.5);
   });
+
+  it('shows the beginner Rules/How-to-Play entry with 新手推荐阅读 badge on main menu and navigates all 6 sections without raw VP jargon', () => {
+    window.localStorage.setItem('fd.peripheral.settings.v1', JSON.stringify({ reduceMotion: true }));
+    const { container } = render(<FdPeripheralApp />);
+
+    const rulesBtn = screen.getByRole('button', { name: /规则 \/ 玩法说明.*新手推荐阅读/ });
+    expect(rulesBtn).toBeTruthy();
+
+    fireEvent.click(rulesBtn);
+    expect(screen.getByLabelText('规则与玩法说明')).toBeTruthy();
+    expect(screen.getByRole('heading', { name: '一、游戏流程与获胜条件' })).toBeTruthy();
+    expect(container.textContent).not.toContain('VP');
+
+    fireEvent.click(screen.getByRole('tab', { name: /获取战果/ }));
+    expect(screen.getByRole('heading', { name: '二、如何获得战果' })).toBeTruthy();
+    expect(screen.getByText(/向上取整（基础战果池 ÷ 胜者人数）/)).toBeTruthy();
+    expect(container.textContent).not.toContain('VP');
+
+    fireEvent.click(screen.getByRole('tab', { name: /四大地点/ }));
+    expect(screen.getByRole('heading', { name: '三、游戏版图与四大地点介绍' })).toBeTruthy();
+    expect(screen.getByRole('group', { name: '游戏版图与四大地点路线' })).toBeTruthy();
+    expect(screen.getByAltText('魔术工房 版图')).toBeTruthy();
+    expect(screen.getByAltText('深山町 版图')).toBeTruthy();
+    expect(screen.getByAltText('新都 版图')).toBeTruthy();
+    expect(screen.getByAltText('侦查 版图')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /B3\s*新都/ }));
+    expect(container.textContent).not.toContain('VP');
+
+    fireEvent.click(screen.getByRole('tab', { name: /令咒说明/ }));
+    expect(screen.getByRole('heading', { name: '四、令咒说明' })).toBeTruthy();
+    expect(screen.getByText(/\+4 魔力/)).toBeTruthy();
+    expect(container.textContent).not.toContain('VP');
+
+    fireEvent.click(screen.getByRole('tab', { name: /特殊规则/ }));
+    expect(screen.getByRole('heading', { name: '五、特殊规则与新手必看注意事项' })).toBeTruthy();
+    expect(screen.getByText(/【败北】不等于退场或淘汰/)).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('tab', { name: /实战思路/ }));
+    expect(screen.getByRole('heading', { name: '六、实战思路与新手心得' })).toBeTruthy();
+    expect(screen.getByText(/先攒到「八蓝」再进场跑分/)).toBeTruthy();
+    expect(container.textContent).not.toContain('VP');
+
+    fireEvent.click(screen.getByRole('button', { name: /看懂了，立即开始游戏/ }));
+    expect(screen.getByLabelText('联机大厅')).toBeTruthy();
+  });
 });
 
 describe('remote room closure', () => {

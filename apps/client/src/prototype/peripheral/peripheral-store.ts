@@ -18,6 +18,7 @@ export type PeripheralRoute =
   | 'character_select'
   | 'loading'
   | 'playing'
+  | 'rules'
   | 'codex'
   | 'settings';
 
