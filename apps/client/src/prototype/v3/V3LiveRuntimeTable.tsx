@@ -203,7 +203,9 @@ export function V3CardInspector({
             {portraitOnly && <span>角色立绘</span>}
             {!hidden && meta?.manaCostLabel && <span>{meta.manaCostLabel}</span>}
             {!hidden && (meta?.powerLabel || !!powerBreakdown?.length) && <V3CardPower card={card} />}
-            {!hidden && card.keywords && card.keywords.length > 0 && (
+            {!hidden && card.printedAttributes ? (
+              <span>原属性 {card.printedAttributes.join(' / ') || '无'} → 当前属性 {card.keywords?.join(' / ') || '无'}</span>
+            ) : !hidden && card.keywords && card.keywords.length > 0 && (
               <span>{card.keywords.join(' / ')}</span>
             )}
           </div>
@@ -2318,22 +2320,20 @@ export function V3LiveRuntimeTable({
                       ? <span className="v3-opp-capsule__self-pill">已出牌</span>
                       : shownPriority===p.id && !p.effectDefeated && <span className="v3-opp-capsule__self-pill">行动中</span>}
                   </div>
-                  {((p.tokens && p.tokens.length > 0) || zone1Residuals.length > 0) && (
-                    <div className="v3-f05b-seat-extras">
-                      <V3SeatPublicTokenStrip
-                        rawTokens={p.tokens}
-                        playerLabel={p.masterName}
-                        ownerPlayerId={p.id}
-                        maxVisible={2}
-                      />
-                      <V3Zone1OpponentResiduals
-                        cards={zone1Residuals}
-                        playerLabel={p.masterName}
-                        onInspect={(rc) => setInspectedCard(rc)}
-                        maxVisible={2}
-                      />
-                    </div>
-                  )}
+                  <div className="v3-f05b-seat-extras">
+                    <V3SeatPublicTokenStrip
+                      rawTokens={p.tokens}
+                      playerLabel={p.masterName}
+                      ownerPlayerId={p.id}
+                      maxVisible={2}
+                    />
+                    <V3Zone1OpponentResiduals
+                      cards={zone1Residuals}
+                      playerLabel={p.masterName}
+                      onInspect={(rc) => setInspectedCard(rc)}
+                      maxVisible={2}
+                    />
+                  </div>
                 </div>
                 {(() => {
                   const seenIds = new Set<string>();
@@ -2701,7 +2701,7 @@ export function V3LiveRuntimeTable({
                                     ) : (
                                       <span className="v3-location-field-chip__back">◈</span>
                                     )}
-                                    <span className="v3-location-field-chip__name">{fc.name}</span>
+                                    <span className="v3-location-field-chip__name">{fc.name}{!isFaceDown && fc.printedAttributes && (' · ' + (fc.keywords?.join('/') || '无属性'))}</span>
                                   </button>
                                 </div>
                               );
@@ -3738,7 +3738,7 @@ export function V3LiveRuntimeTable({
                             }}
                           >
                             {card.imageUrl && <FdImage src={card.imageUrl} alt="" />}
-                            <strong>{card.name}</strong>
+                            <strong>{card.name}{card.visibility === '公开' && card.printedAttributes && (' · ' + (card.keywords?.join('/') || '无属性'))}</strong>
                             {card.visibility === '公开' ? <V3CardPower card={card} /> : '仅本人'}
                             {responseSourceCardId === id && <small>响应来源</small>}
                             {settlementBadge?.cardId === id && <small>{settlementBadge.label}</small>}

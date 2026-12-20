@@ -185,3 +185,13 @@ it('prevents the Reaction effect without awarding or consuming resources', () =>
   expect(session.state.players[0]!.mana).toBe(3);
   expect(session.state.abilityRuntime!.revealedServants).not.toContain('p1');
 });
+
+it('keeps empty reaction private to Xiang Yu and publishes gains', () => {
+  const session = setup();
+  const token = (viewer: string) => rules.projectAbilityState(session.state, viewer).players
+    .find(p => p.id === 'p1')?.tokens?.find(t => t.id === COUNTER);
+  expect(token('p1')).toMatchObject({ stacks: 0, visibility: 'owner_only' });
+  expect(token('p2')).toBeUndefined();
+  gain(session);
+  expect(token('p2')).toMatchObject({ stacks: 2, visibility: 'public' });
+});

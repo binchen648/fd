@@ -22159,11 +22159,26 @@ function indiaJudgmentDecision(s:GameState,id:string):PendingDecision|undefined 
   return options.length?{id,controllerId:st.controllerId,context:context(s,source.instanceId,INDIA_JUDGMENT_ABILITY),
     target:{id:indiaJudgmentTarget,type:'choice',options,count:{min:1,max:1}},min:1,max:1,candidates:options.map(o=>o.id),remainingEffects:[]}:undefined;
 }
+// Only a judgment already eligible at preparation entry may wait behind another window.
+// Save the receipt with the round's usage ledger so a restored choice resumes exactly once.
+const deferredIndiaJudgment = 'india-judgment:deferred';
 function offerIndiaJudgment(s:GameState):void {
   const r=runtime(s);
-  if(r.pendingDecision||r.responseWindows.length||r.hostRequests.length)return;
   const d=indiaJudgmentDecision(s,'');
-  if(d)r.pendingDecision={...d,id:nextId(s,'india-judgment')};
+  if(!d)return;
+  if(r.pendingDecision||r.responseWindows.length||r.hostRequests.length){
+    r.abilityUsage[deferredIndiaJudgment]=s.round.roundNumber;
+    return;
+  }
+  r.pendingDecision={...d,id:nextId(s,'india-judgment')};
+}
+
+function resumeIndiaJudgment(s:GameState):void {
+  const r=runtime(s);
+  if(r.abilityUsage[deferredIndiaJudgment]!==s.round.roundNumber ||
+      r.pendingDecision || r.responseWindows.length || r.hostRequests.length)return;
+  delete r.abilityUsage[deferredIndiaJudgment];
+  offerIndiaJudgment(s);
 }
 function indiaSource(s:GameState,ctx:EffectContext,force=false):boolean {
   const st=currentIndiaCycle(s);
@@ -26344,6 +26359,7 @@ export function dispatchAbilityCommand(s: GameState, playerId: string, command: 
     pruneInvalidWitchEventBoosts(copy);
     drainAmorEliminations(copy);
     drainAliceTeslaPlayChoices(copy);
+    if (copy.round.roundNumber === 11 && phase(copy) === 'preparation') resumeIndiaJudgment(copy);
     runtime(copy).revision++;
     Object.assign(s, copy);
     copyOpponentCloseToOneServerAuthority(copy, s);

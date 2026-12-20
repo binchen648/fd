@@ -142,3 +142,28 @@
     animation: none !important;
   }
 }
+
+.v3-attribute-badge {
+  --ink: #ffdc88;
+  position: absolute;
+  z-index: 3;
+  top: 2px;
+  left: 2px;
+  max-width: calc(100% - 4px);
+  box-sizing: border-box;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  border: 1px solid currentColor;
+  border-radius: 3px;
+  padding: 1px 3px;
+  background: linear-gradient(130deg, #223246, #070c19);
+  color: var(--ink);
+  box-shadow: 0 1px 5px #000b;
+  font: bold 11px/1.2 sans-serif;
+  pointer-events: none;
+}
+.v3-attribute-badge[data-attribute="力量"] { --ink: #ff998a; }
+.v3-attribute-badge[data-attribute="迅捷"] { --ink: #77ebba; }
+.v3-attribute-badge[data-attribute="魔术"] { --ink: #89d9ff; }
+.v3-attribute-badge[data-attribute="特殊"] { --ink: #dcb5ff; }

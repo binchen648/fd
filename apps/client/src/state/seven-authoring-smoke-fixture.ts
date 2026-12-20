@@ -1,3 +1,4 @@
+import { applyProjectedAttributes } from './projected-attributes';
 import { caulesThunderFace } from './caules-thunder-face';
 import { projectedSionTrainingCover, projectedSionTrainingPreview, projectedSionTrainingTitle, withSionTrainingDetails } from './sion-training-display';
 import { genericRulerSealInspection } from './ruler-seal-inspection';
@@ -548,6 +549,7 @@ export function projectSevenAuthoringSessionFixture(session: MatchSession, viewe
         ...(projectedCard.residual ? { residual: projectedCard.residual } : {}),
         ...(projectedCard.removedForCounterKey ? { removedForCounterKey: projectedCard.removedForCounterKey } : {}),
       });
+      cards[cards.length - 1] = applyProjectedAttributes(cards[cards.length - 1]!, projectedCard);
     }
     if (publicNow) publicCardIds.push(cardState.instanceId);
   }
