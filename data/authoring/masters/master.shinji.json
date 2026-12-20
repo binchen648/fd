@@ -1,5 +1,6 @@
 {
   "schemaVersion": "fd-card-authoring-v1",
+  "archiveType": "master_skill_card_archive",
   "id": "master.shinji",
   "name": "间桐慎二",
   "class": "Master",
@@ -24,6 +25,7 @@
       "id": "master.shinji.skill.drain-command",
       "name": "吸魔命令",
       "cardType": "master_skill",
+      "owner": { "type": "master", "id": "master.shinji" },
       "printedText": "进入深山町时，获得1点魔力。",
       "cardFace": {},
       "playTiming": { "mode": "ability_only" },
@@ -44,6 +46,7 @@
       "id": "master.shinji.skill.useless-person",
       "name": "无用之人",
       "cardType": "master_skill",
+      "owner": { "type": "master", "id": "master.shinji" },
       "printedText": "开局获得【伪臣之书】。",
       "cardFace": {},
       "playTiming": { "mode": "ability_only" },
@@ -64,6 +67,7 @@
       "id": "master.shinji.skill.clown",
       "name": "小丑",
       "cardType": "master_skill",
+      "owner": { "type": "master", "id": "master.shinji" },
       "printedText": "当你战败时，失去一枚令咒。",
       "cardFace": {},
       "playTiming": { "mode": "ability_only" },
@@ -84,6 +88,7 @@
       "id": "master.shinji.skill.false-attendant-book",
       "name": "伪臣之书",
       "cardType": "master_skill",
+      "owner": { "type": "master", "id": "master.shinji" },
       "printedText": "当间桐樱在场时：当你第一次失去所有令咒时，在该回合结束时，将从者替换为一个随机的，未被使用的从者。重新获得3令咒。 当间桐樱不在场时：当你第一次失去所有令咒时，在该回合结束时，将你的御主替换为【间桐樱】。重置你的魔力，获得2令咒，保持战果不变。",
       "cardFace": {},
       "playTiming": { "mode": "ability_only" },
@@ -100,8 +105,45 @@
         }
       ],
       "evidence": [{ "type": "legacy_generated_content", "path": "D:/fd/workspaces/fate-domination-ui-redesign/src/content/generated/legacy-content.json" }]
+    },
+    {
+      "id": "master.shinji.skill.ascension",
+      "name": "圣杯核心",
+      "cardType": "master_skill",
+      "owner": { "type": "master", "id": "master.shinji" },
+      "initialPlacement": "outside_game",
+      "printedText": "此牌在第八回合结束后，并且莎士比亚是你的从者时生效。你失去【伪臣之书】。若莎士比亚是你的第一名从者，你位于深山町时合计威力+12，当你获得X点战果时，所有位于深山町的对手失去X点战果；若莎士比亚并非你的第一名从者，你获得8点战果。",
+      "cardFace": {},
+      "playTiming": {
+        "mode": "ability_only"
+      },
+      "playRequirements": [],
+      "abilities": [
+        {
+          "id": "shinji.ascension.grail-core",
+          "kind": "passive",
+          "printedClause": "此牌在第八回合结束后，并且莎士比亚是你的从者时生效。你失去【伪臣之书】。若莎士比亚是你的第一名从者，你位于深山町时合计威力+12，当你获得X点战果时，所有位于深山町的对手失去X点战果；若莎士比亚并非你的第一名从者，你获得8点战果。",
+          "activation": {
+            "trigger": "while_active"
+          },
+          "effects": [
+            {
+              "type": "shinji_grail_core"
+            }
+          ],
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "type": "original_card_image",
+          "path": "D:/fd/chm-extract/图包/ScreenShot_2025-10-30_194556_480.png",
+          "imageIndex": 4
+        }
+      ]
     }
-  ],
-  "excludedCards": [{ "id": "master.shinji.skill.ascension", "name": "圣杯核心", "reason": "user_scope_excluded_ascension" }],
-  "adapterNotes": ["升华技按用户规则排除。"]
+  ]
 }

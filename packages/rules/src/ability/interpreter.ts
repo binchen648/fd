@@ -92,6 +92,7 @@ import { CARMILLA_VAMPIRISM_MANA_FACT } from './carmilla-deployment-choice';
 import { canUseCommanderResidue, commanderResidueUsedKey, hasCommanderResidue, isCommanderResidueId } from './commander-combat-residue';
 import { ORTLINDE_ACTION, hasActivatedOrtlindeMana, isOrtlindeManaAbility, isOrtlindeManaSource } from './ortlinde-action-mana';
 import { THRUD, THRUD_CLOSE_IDS, THRUD_TERMINAL, isThrudTerminalAbility } from './thrud-terminal-close';
+import { SHINJI_GRAIL_ABILITY, settleShinjiGrailActivation } from './shinji-grail-core';
 import {MASTER_ASCENSION_UNLOCK_EFFECT,canExecuteMasterAscensionUnlock,grantMasterAscension,isAcceptedMasterAscensionUnlockAbility} from './master-ascension-unlock-capability';
 import { workshopBatteryAvailable,availableThunder,grantThunder,validThunder,thunderBlocks } from './definition-variant-battery-capability';
 import { canExecuteBattleWitherEffect, containsBattleWitherPrivilegedNode, isAcceptedBattleWitherAbility, isBattleWitherRuntimeProvenanceValidForRestore, isWitherPainStakePendingDecisionLiveValid, reconcileBattleWitherVictoryPoints, resolveBattleWitherEffect, resolveWitherPainStakeDecision } from './battle-wither-capability';
@@ -21962,6 +21963,19 @@ function processEventWithinDispatch(s: GameState, event: AbilityEvent, openingUp
     r.abilityUsage[key]=1;
   }
   appendProcessedKey(r.processedEvents, event.id);
+  if (event.type === 'round_end' || event.type === 'after_master_ascension_unlocked') {
+    settleShinjiGrailActivation(s, event, {
+      reveal: source => revealPositionCapabilitySource(s,
+        context(s, source.instanceId, SHINJI_GRAIL_ABILITY, event)),
+      removeBook: (source, book) => {
+        const visibility = book.visibility;
+        moveCard(s, book.instanceId, 'removed_from_game',
+          { sourceCardId: source.instanceId, abilityId: SHINJI_GRAIL_ABILITY });
+        book.visibility = visibility;
+      },
+      creditVp: input => commitObservedAbilityVictoryPoints(s, input),
+    });
+  }
   if(event.type==='after_controller_wins_battle'){offerBlueMagicRewards(s,event);offerNeutralWinnerActions(s,event);}
   if(event.type==='after_battle_result_determined'){expireCoreRetentionAfterBattle(s,event);settleIdleRestBattleMana(s,event);}
   applyIndiaCycleEvent(s,event);

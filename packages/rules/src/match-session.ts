@@ -1,3 +1,4 @@
+import { applyShinjiGrailVpGain } from './ability/shinji-grail-core';
 import { projectPublicBattleSubtotals } from './projection/battle-power-subtotals';
 import { committedEffectDefeat, committedResourceEffect, committedRoundPowerEffect } from './projection/committed-resource-effect';
 import { automaticAbilityReceipts, automaticEventReceipts, automaticReceipt, automaticResource, projectAutomaticFacts, sionTrainingExperienceReceipts,
@@ -7574,6 +7575,7 @@ export class MatchSession {
       const akihaRemainders = new Map<number, Map<string, 0 | 1>>();
       const specialByField = new Map<string,Map<string,ScoringReasonBreakdown[]>>();
       const committedByField=new Map<string,AutomaticReceipt[]>();
+      const grailScoringGains: {playerId:string; gain:number}[] = [];
       Object.assign(this.state, applyBattleScoring(this.state, (index, playerId, remainder) => {
         let byPlayer = akihaRemainders.get(index);
         if (!byPlayer) akihaRemainders.set(index, byPlayer = new Map());
@@ -7591,6 +7593,7 @@ export class MatchSession {
         reasons.push(reason);
         byPlayer.set(playerId,reasons);
       },(index,playerId,reason,before,after)=>{
+        if (this.state.round.roundNumber > 8 && after > before) grailScoringGains.push({playerId, gain:after-before});
         const field=this.state.battleResults[index]?.battlefieldId;
         if (!field) return;
         // The public reasons have a pre-existing disclosure contract. An arbitrary
@@ -7607,6 +7610,11 @@ export class MatchSession {
       }).nextState);
       const freshScoringLogs = this.state.log.slice(scoringLogStart);
       this.recordBoardAwards(freshScoringLogs,specialByField,committedByField);
+      if (grailScoringGains.length) {
+        const grailEventStart = this.state.abilityRuntime?.events.length ?? 0;
+        for (const {playerId, gain} of grailScoringGains) applyShinjiGrailVpGain(this.state, playerId, gain);
+        this.publishAutomaticEvents(this.state, 'scoring', grailEventStart);
+      }
       this.queuePostScoringBattleEvents(resolvedBattles, freshScoringLogs, akihaRemainders);
       this.flushPostScoringBattleEvents();
       if (this.standardOutcome()) return;
