@@ -120,6 +120,7 @@ function deckEntryKey(entry: { entryType: string; attribute: string; printedValu
 function readAuthoringArchives(kind: 'masters' | 'servants'): Array<{
   id: string;
   sourcePath: string;
+  publicInformation?: { initialRoster?: string };
   cards: Array<{ id: string; cardType: string }>;
 }> {
   const directory = resolve(__dirname, '../../../../data/authoring', kind);
@@ -139,7 +140,10 @@ function playableArchivePaths(kind?: 'master' | 'servant'): string[] {
 
 describe('FD asset registry', () => {
   it('covers the approved authoring master and servant rosters', () => {
-    expect(approvedAuthoringMasterIds).toHaveLength(playableArchivePaths('master').length);
+    const paths = new Set(playableArchivePaths('master'));
+    const officialStarterMasters = readAuthoringArchives('masters').filter(a =>
+      paths.has(a.sourcePath) && a.publicInformation?.initialRoster !== 'replacement_only');
+    expect([...approvedAuthoringMasterIds].sort()).toEqual(officialStarterMasters.map(a => a.id).sort());
     expect(approvedAuthoringMasterIds).toContain('master.rin');
     expect(approvedAuthoringMasterIds).toContain('master.shirou-emiya');
     expect(approvedAuthoringMasterIds).toContain('master.chaos');
@@ -260,7 +264,13 @@ describe('FD asset registry', () => {
     }
 
     const missing = fixture.cards.filter((card) => !card.imageUrl);
-    expect(missing.every((card) => card.cardType === '事件牌' && card.visibility === '公开')).toBe(true);
+    // Anonymous event placeholders must never carry an identifying image.
+    const hiddenEvents = fixture.cards.filter(card => card.definitionId === 'hidden-event');
+    for (const card of hiddenEvents) {
+      expect(card).toMatchObject({ name: '暗置事件', cardType: '事件牌', visibility: '暗置' });
+      expect(card.imageUrl).toBeUndefined();
+    }
+    expect(missing.filter(card => card.definitionId !== 'hidden-event').every((card) => card.cardType === '事件牌' && card.visibility === '公开')).toBe(true);
     for (const card of fixture.cards.filter((card) => card.imageUrl)) expectAssetExists(card.imageUrl!);
 
     expect(fixture.self.servantDeckGuideCardId).toBeTruthy();
@@ -578,5 +588,22 @@ it('resolves each Kayneth Volumen Hydrargyrum variant to its original print', ()
     const url = resolveCardImageUrl({ definitionId: 'master.kayneth.deck.' + suffix, cardType: 'master_skill' });
     expect(url).toBe('/assets/fd/real/chm-used/masters/master-kayneth/' + filename);
     expect(createHash('sha256').update(readFileSync(publicAssetFile(url))).digest('hex')).toBe(sha256);
+  }
+});
+it('uses the exact standard Sakura original for each authorised face identity', () => {
+  const manifest = JSON.parse(readFileSync(resolve(__dirname, '../../../../docs/audits/assets/master-sakura-original-faces.json'), 'utf8')) as {
+    prints: Array<{assetUrl: string; sha256: string; cardIds: string[]}>;
+  };
+  expect(approvedAuthoringMasterIds).toContain('master.sakura');
+  expect(manifest.prints).toHaveLength(5);
+  expect(new Set(manifest.prints.map(print => print.sha256)).size).toBe(5);
+  for (const {assetUrl, sha256, cardIds} of manifest.prints) {
+    for (const definitionId of cardIds) {
+      const actual = definitionId === 'master.sakura'
+        ? resolveEntityImageUrl('master', definitionId)
+        : resolveCardImageUrl({definitionId});
+      expect(actual, definitionId).toBe(assetUrl);
+      expect(createHash('sha256').update(readFileSync(publicAssetFile(actual))).digest('hex'), definitionId).toBe(sha256);
+    }
   }
 });

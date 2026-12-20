@@ -102,7 +102,11 @@ it('does not expose a participation command from an old room projection', () => 
 it('preserves authoritative public terrain holes rather than assigning by player order',()=>{const p=buildProjection();p.match!.view.terrainSlots={miyama_town:{bonuses:[3,1],occupants:[null,'p1']}};const f=projectRemoteRoomFixture(p)!;const l=f.locations.find(l=>l.id==='miyama_town')!;expect(l.terrainOccupants).toEqual([null,'p1']);});
 
 it('shows the printed color, power, and art of real seven-seat opening attacks', () => {
-  const room = createMatchRoom({ seed: 20260905, hostClientId: 'seat-1' });
+  // Use a real seven-seat roster without a mandatory setup prompt before the opening draw.
+  const room = createMatchRoom({ seed: 20260905, hostClientId: 'seat-1', preserveRosterOrder: true,
+    startingMasterIds: ['master.alice','master.fujino','master.sieg','master.fiore','master.bazett','master.akasha','master.akiha'],
+    startingServantIds: ['servant.jaguarman','servant.shuten','servant.sigurd','servant.molay','servant.achilles','servant.baobhan','servant.amakusa'],
+  });
   for (let seat = 1; seat <= 7; seat++) {
     const id = `seat-${seat}`;
     if (seat > 1) room.joinRoom({ clientId: id, displayName: id });

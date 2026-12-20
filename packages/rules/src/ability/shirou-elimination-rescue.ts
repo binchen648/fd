@@ -1,3 +1,4 @@
+import { setManaBalance } from '../core/rule-overrides';
 import type { GameState } from '../schema/game';
 import type { AuthoringAbility } from './types';
 
@@ -47,14 +48,12 @@ export function settleShirouAvalon(state: GameState, eliminatedIds: readonly str
   return eliminatedIds.filter(id => {
     if (!shirouAvalonCanPrevent(state, id)) return true;
     const runtime = state.abilityRuntime!;
-    const player = state.players.find(candidate => candidate.id === id)!;
-    const before = player.mana;
-    player.mana = 0;
+    const { before, after } = setManaBalance(state, id, 0);
     runtime.usedAbilities[usageKey(id)] = state.round.roundNumber;
     runtime.events.push({
       type: SHIROU_AVALON_RECEIPT, roundNumber: state.round.roundNumber,
       playerId: id, sourceCardId: id + '-' + SHIROU_AVALON_CARD, abilityId: SHIROU_AVALON_ABILITY,
-      resource: 'mana', before, after: 0, delta: -before || 0,
+      resource: 'mana', before, after, delta: after - before,
     });
     return false;
   });

@@ -1,3 +1,4 @@
+import { hasSakuraCorruptedChalice } from '../ability/sakura-master';
 import { appendDoNativeLog } from '../do-incremental-capture';
 import { cloneDoExecutionState } from '../do-incremental-capture';
 import type { GameState } from "../schema/game";
@@ -5,7 +6,7 @@ import type { EffectStackItem, TimingWindow } from "../schema/effect";
 
 import type { ResolverResult } from "./resolver-contracts";
 import { applyReplacementEffect } from "./replacement-pipeline";
-import { grantMana, notifyManaAdjusted } from "./rule-overrides";
+import { grantMana, loseMana, notifyManaAdjusted } from "./rule-overrides";
 
 export function resolveEffectsForWindow(
   state: GameState,
@@ -54,7 +55,7 @@ function applyEffectHandler(state: GameState, item: EffectStackItem): GameState 
 function applyGainManaEffect(state: GameState, item: EffectStackItem): GameState {
   const amount = readGainManaAmount(item.effect.payload);
 
-  if (amount === null) {
+  if (amount === null || (amount < 0 && hasSakuraCorruptedChalice(state, item.controllerPlayerId))) {
     return state;
   }
   if (!state.players.some((player) => player.id === item.controllerPlayerId)) {
@@ -65,12 +66,11 @@ function applyGainManaEffect(state: GameState, item: EffectStackItem): GameState
   const result = amount > 0
     ? grantMana(nextState, item.controllerPlayerId, amount, { source: 'generic' })
     : (() => {
-        const player = nextState.players.find((candidate) => candidate.id === item.controllerPlayerId)!;
-        const before = player.mana;
-        player.mana = Math.max(0, before + amount);
-        notifyManaAdjusted(nextState, item.controllerPlayerId, before, player.mana, { requestedDelta: amount });
-        return { actualAmount: player.mana - before };
+        const {before,after,actualAmount}=loseMana(nextState,item.controllerPlayerId,-amount);
+        notifyManaAdjusted(nextState, item.controllerPlayerId, before, after, { requestedDelta: amount });
+        return { actualAmount: -actualAmount };
       })();
+  if (amount > 0 && result.actualAmount === 0 && hasSakuraCorruptedChalice(state,item.controllerPlayerId)) return state;
 
   return {
     ...nextState,

@@ -45,7 +45,10 @@ import { SKILL_COPY_EFFECT, USE_STANCE_EFFECT, validSharedSkillNode } from './sk
 import { ANDERSEN_STORY, STORY_RESIDUAL, BASE_VP_RULE, BASIC_LUCK_RULE, isStoryModifier } from './andersen-story-contract';
 import { containsTimedGlobalResourceSuppression, isAcceptedTimedGlobalResourceSuppression } from '../core/rule-overrides';
 import { TIMED_GLOBAL_RESOURCE_SUPPRESSION } from '../core/resource-suppression-id';
+import { acceptsMaiyaDessert, containsMaiyaDessertNode, MAIYA_DESSERT_EFFECT } from './maiya-ascension';
+import { SHINJI_GRAIL_MARKER, isShinjiGrailMarker, isShinjiGrailAbility } from './shinji-grail-core';
 import {MASTER_ASCENSION_UNLOCK_EFFECT,containsMasterAscensionUnlockPrivilegedNode,isAcceptedMasterAscensionUnlockAbility} from './master-ascension-unlock-capability';
+import {SAKURA_CHALICE,SAKURA_CHALICE_ABILITY,SAKURA_CHALICE_MARKER,SAKURA_CORROSION,SAKURA_CORROSION_ABILITY,SAKURA_CORROSION_MARKER} from './sakura-master';
 import { lowerWorkshopBattery,isThunderNode,exactThunder } from './definition-variant-battery-capability';
 import { containsBattleWitherPrivilegedNode, isAcceptedBattleWitherAbility } from './battle-wither-capability';
 import { firstActivationStoredValueId } from './first-activation-value';
@@ -1026,7 +1029,7 @@ OPPONENT_CARD_ZONE_PROTECTION,
   AUTOMATIC_RECYCLE_KEEP_GAIN_COUNTER_EFFECT, SPEND_COUNTER_IGNORE_BATTLE_LOSS_EFFECT,
   DISCARD_BASIC_REPLAY_COUNTER_EFFECT, PHYSICAL_CARD_REPLAY_GROWTH_EFFECT,
   SAME_LOCATION_MANA_SPEND_REWARD_EFFECT, SELF_MANA_OVERFLOW_POWER_CLOSE_EFFECT, OPPONENT_MANA_OVERFLOW_DEFEAT_EFFECT, LOSE_ALL_MANA_ROUND_POWER_EFFECT, GRANT_SAME_LOCATION_OPPONENTS_MANA_EFFECT,
-  UNCLAIMED_TERRAIN, TERRAIN_UPKEEP, MASTER_ASCENSION_UNLOCK_EFFECT, NAMED_OPTIONAL_ATTACK, 'battery_access_marker', 'battery_workshop_available', 'battery_commit_use',
+  UNCLAIMED_TERRAIN, TERRAIN_UPKEEP, MASTER_ASCENSION_UNLOCK_EFFECT, SAKURA_CHALICE_MARKER, SAKURA_CORROSION_MARKER, MAIYA_DESSERT_EFFECT, SHINJI_GRAIL_MARKER, NAMED_OPTIONAL_ATTACK, 'battery_access_marker', 'battery_workshop_available', 'battery_commit_use',
   'apply_defeat_status', 'flip_tengen_face', 'set_first_release_marker_face', 'claim_unowned_wheel', 'store_card_value', 'close_cards', 'copy_temporary_attack', 'create_temporary_attack',
   'replace_phase_abilities', 'schedule_at_player_action_end',
   'play_card_group',
@@ -1114,7 +1117,7 @@ OPPONENT_CARD_ZONE_PROTECTION,
   // MUR-S1-S2: remove selected cards & accumulate base power counter + sole play this round
   'remove_selected_cards_and_accumulate_base_power', 'sole_play_this_round',
   // HOK-S1-S2: temporary remove+place and color token attribute override
-  TIMED_RETENTION_EFFECT, IRISVIEL_MAGIC_ATTACK_EFFECT,
+  TIMED_RETENTION_EFFECT, IRISVIEL_MAGIC_ATTACK_EFFECT, 'kayneth_reveal_drawn_volumen_and_draw',
   'temporarily_remove_attack_and_place_hand_card', 'override_card_attributes_until_round_end',
   // AST-S3-01: close same-location skill with volunteer mana pledges
   'close_same_location_skill_with_volunteer_mana',
@@ -1252,7 +1255,7 @@ export function isFullDiscardRecyclePowerAbility(a: AuthoringAbility): boolean {
     Object.keys(scope).length === 1 && scope.subject === 'controller';
 }
 
-const triggers = new Set(['after_source_public_display','after_master_ascension_unlocked',
+const triggers = new Set(['kayneth_volumen_servant_draw','after_source_public_display','after_master_ascension_unlocked',
   'servant_package_revealed', 'mana_adjusted', 'victory_points_adjusted',
 FULL_DISCARD_RECYCLE_TRIGGER, 'after_card_batch_played', 'after_player_spends_mana', 'after_controller_mana_overflow', 'after_player_mana_overflow', 'on_use_declared', 'on_card_played', 'on_source_card_closed', 'controller_action_window', 'controller_combat_action_window',
   'after_controller_action_turn_ended', 'on_controller_action_turn_start', 'on_engaged_opponent_eliminated', 'on_true_name_revealed', 'after_controller_first_true_name_release', 'after_controller_first_normal_move',
@@ -2828,6 +2831,14 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
       }
       const kaynethCleanupEntry = cardId === 'master.kayneth.skill.ascension' && id === 'kayneth.ascension.retain-attacks' &&
         activation.trigger === 'phase_changed' && nodes(a.effects)[0]?.type === TIMED_RETENTION_EFFECT;
+      if ((activation.trigger === 'kayneth_volumen_servant_draw' ||
+          nodes(a.effects).some(e => e.type === 'kayneth_reveal_drawn_volumen_and_draw')) &&
+          !(cardId === 'master.kayneth.skill.ascension' && id === 'kayneth.ascension.reveal-volumen' &&
+            a.kind === 'optional_trigger' && mode === 'automatic' && activation.trigger === 'kayneth_volumen_servant_draw' &&
+            activation.requiresSourceState === 'active' && !activation.phase && nodes(a.effects).length === 1 &&
+            nodes(a.effects)[0]?.type === 'kayneth_reveal_drawn_volumen_and_draw' && !nodes(a.targets).length)) {
+        issue('activation.trigger', 'Volumen reaction requires the native owned Fluid Mechanics draw', id);
+      }
       const neutralActionMana = str(raw.cardType) === 'event' && neutralActionPhaseManaAmount(a) !== undefined;
       if (activation.trigger === 'phase_changed' && !kaynethCleanupEntry && !neutralActionMana &&
           (cardId !== 'servant.molay.skill.sc-molay-2' || id !== 'sc-molay-2.preparation' ||
@@ -3556,6 +3567,20 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
           !isBradamanteShieldEnvironment(cardId,candidateAbility))
         issue('effects', 'Unsupported Bradamante environment-power combat action', id);
       if (mentionsTimedRetention(candidateAbility) && !acceptsTimedRetentionAbility(cardId,candidateAbility)) issue('timedAttackRetention.gateway','Unsupported ascension retention source or effect shape',id);
+      if(candidateAbility.effects.some(e=>[SAKURA_CHALICE_MARKER,SAKURA_CORROSION_MARKER].includes(str(e.type)))) {
+        const marker=candidateAbility.effects[0], shape=candidateAbility.effects.length===1&&marker&&Object.keys(marker).length===1&&
+          candidateAbility.execution.mode==='automatic'&&candidateAbility.execution.allowedOperations.length===0;
+        const cup=cardId===SAKURA_CHALICE&&id===SAKURA_CHALICE_ABILITY&&candidateAbility.kind==='passive'&&
+          candidateAbility.activation.trigger==='while_active'&&marker?.type===SAKURA_CHALICE_MARKER;
+        const corrosion=cardId===SAKURA_CORROSION&&id===SAKURA_CORROSION_ABILITY&&candidateAbility.kind==='optional_trigger'&&
+          candidateAbility.activation.trigger==='on_any_player_defeated_or_eliminated'&&marker?.type===SAKURA_CORROSION_MARKER;
+        if(!shape||!(cup||corrosion))issue('sakura.gateway','Only the exact native Sakura authority can use these effects',id);
+      }
+      if(containsMaiyaDessertNode(candidateAbility)&&!acceptsMaiyaDessert(cardId,candidateAbility)) issue('maiyaDessert.gateway','Unsupported Dessert Fanatic source or trigger',id);
+      if (candidateAbility.effects.some(isShinjiGrailMarker) &&
+          (str(root.id) !== 'master.shinji' || raw.initialPlacement !== 'outside_game' ||
+           str(raw.cardType) !== 'master_skill' || !isShinjiGrailAbility(candidateAbility, cardId)))
+        issue('shinjiGrailCore.gateway', 'Requires exact native Grail Core ability', id);
       if(containsMasterAscensionUnlockPrivilegedNode(candidateAbility)&&!isAcceptedMasterAscensionUnlockAbility(candidateAbility)) issue('masterAscensionUnlock.gateway','Unsupported master ascension unlock source or trigger',id);
       if(candidateAbility.effects.some(e=>e.type===NAMED_OPTIONAL_ATTACK)&&!grantedAttackDefinition(candidateAbility))issue('namedOptionalAttack.gateway','Unsupported additional attack authorization',id);
       if (containsBattleWitherPrivilegedNode(candidateAbility) && !isAcceptedBattleWitherAbility(candidateAbility)) issue('effects', 'Battle-wither requires exact accepted ability', id);

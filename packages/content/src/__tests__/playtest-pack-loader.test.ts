@@ -223,9 +223,8 @@ describe('playtest pack loader', () => {
     expect(loaded.servants).toHaveLength(
       loaded.manifest.servantFiles.length + (loaded.manifest.authoringServantFiles?.length ?? 0),
     );
-    expect(loaded.masters).toHaveLength(
-      loaded.manifest.masterFiles.length + (loaded.manifest.authoringMasterFiles?.length ?? 0),
-    );
+    expect(loaded.masters).toHaveLength(loaded.manifest.masterFiles.length+(loaded.manifest.authoringMasterFiles?.length??0));
+    expect(new Set(loaded.masters.map(master=>master.id)).size).toBe(loaded.masters.length);
     expect(loaded.eventSets).toHaveLength(4);
     expect(loaded.eventSets[0]!.cardIds).toHaveLength(20);
     expect(loaded.eventCards.filter(card => loaded.eventSets[0]!.cardIds.includes(card.id))).toHaveLength(18);

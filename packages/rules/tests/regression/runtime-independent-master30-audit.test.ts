@@ -1,3 +1,5 @@
+import officialPackManifest from '../../../../data/packs/fd-playtest-v1/pack.json';
+const officialRosterSize = officialPackManifest.masterFiles.length + officialPackManifest.authoringMasterFiles.length;
 
 import {expect,it} from 'vitest';
 import pack from '../../../../data/generated/fd-playtest-v1.content-library.json';
@@ -9,6 +11,7 @@ const seen=new Map<string,{seed:number;playerId:string}>();
 it('matches unique definitions and resolves all referenced cards',()=>{
  expect(pack.masters.length).toBeGreaterThanOrEqual(30);
  expect(new Set(pack.masters.map(x=>x.id)).size).toBe(pack.masters.length);
+ expect(new Set(pack.masters.map(x=>x.id)).size).toBe(officialRosterSize);
  const ids=new Set(pack.cards.map(x=>x.id as string));
  for(const m of pack.masters){
   for(const id of [m.overviewCardId,...m.skillCardIds,...m.commandSpellCardIds])expect(ids.has(id),m.id+' -> '+id).toBe(true);

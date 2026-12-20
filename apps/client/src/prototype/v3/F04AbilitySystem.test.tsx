@@ -896,6 +896,36 @@ describe('P0-A · live table guard and face selection', () => {
     return { ...table, client, send, project, reject };
   }
 
+
+  it('shows unlimited mana only for seats with the exact active public Grail token', () => {
+    const { view, match } = roomAndView();
+    const self = match.view.players.find(player => player.id === view.viewer.playerId)!;
+    const rival = match.view.players.find(player => player.id !== self.id)!;
+    const grail = {
+      id: 'sakura.corrupted-grail.infinite-mana', labelZh: '被污染的圣杯',
+      stacks: 1, tone: 'buff', visibility: 'public', cleanup: 'while_source_active',
+    } as const;
+    self.mana = 0;
+    rival.mana = 3;
+    const table = renderRemote(view);
+    expect(screen.queryAllByTitle('魔力无限')).toHaveLength(0);
+    const privateView = structuredClone(view);
+    privateView.match!.view.players.find(p => p.id === self.id)!.tokens = [{ ...grail, visibility: 'owner_only' }];
+    privateView.match!.view.players.find(p => p.id === rival.id)!.tokens = [{ ...grail, stacks: 0 }, { ...grail, id: 'other.infinite-mana' }];
+    table.project(privateView);
+    expect(screen.queryAllByTitle('魔力无限')).toHaveLength(0);
+    const activeView = structuredClone(view);
+    activeView.match!.view.players.find(p => p.id === self.id)!.tokens = [grail];
+    activeView.match!.view.players.find(p => p.id === rival.id)!.tokens = [grail];
+    table.project(activeView);
+    const infiniteBadges = screen.getAllByTitle('魔力无限');
+    expect(infiniteBadges.find(node => node.closest('.v3-f05d-mana-block'))?.textContent).toBe('∞');
+    expect(infiniteBadges.find(node => node.closest('.v3-opp-capsule__mana-num'))?.textContent).toBe('∞');
+    expect(activeView.match!.view.players.find(p => p.id === self.id)!.mana).toBe(0);
+    table.project(view);
+    expect(screen.queryAllByTitle('魔力无限')).toHaveLength(0);
+  });
+
   it('lists only the supplied current divine servants in the leader’s public dossier', () => {
     const {view,match}=roomAndView();
     const [leader,ally,other]=match.view.players.filter(p=>p.id!==view.viewer.playerId!);

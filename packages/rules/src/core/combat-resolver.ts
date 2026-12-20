@@ -1,5 +1,6 @@
 import { appendDoNativeLog, pushDoNativeLog } from '../do-incremental-capture';
 import { cloneDoExecutionState, doHasProcessedEvent, appendProcessedKey } from '../do-incremental-capture';
+import { shinjiGrailPower } from '../ability/shinji-grail-core';
 import { modifierSubtotals } from '../projection/battle-power-subtotals';
 import { situationById } from './match-situations';
 import { publicEventSource, type PublicEventSource } from '../projection/public-event-source';
@@ -625,6 +626,8 @@ function buildParticipantBreakdown(
     .concat(getLocationBreakdowns(state, battlefieldId, participant))
     .concat(getExternalSkillBreakdowns(participant))
     .concat(getTerrainBreakdowns(state, battlefieldId, participant));
+  const grailCore = shinjiGrailPower(state, participant.playerId, battlefieldId);
+  if (grailCore) resolvedModifiers.push(grailCore);
   const tigerBonus=Math.min(3,tigerCount(state,participant.playerId));
   if(tigerBonus) resolvedModifiers.push({source:'skill',label:'老虎标记',value:tigerBonus,payload:{kind:'modifier',sourceType:'skill',sourceId:'status.tiger-stamp',targetTag:'total_power'}});
   const powerBeforeTotalModifiers = resolvedModifiers.reduce((total, modifier) => total + modifier.value, participant.totalPower);
