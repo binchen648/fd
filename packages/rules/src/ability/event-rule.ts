@@ -1,3 +1,4 @@
+import { readPhysicalEventDeck, splicePhysicalEventDeck } from './borrowed-event-identity';
 import { effectiveCardDefinition } from './temporary-attacks';
 import { BLUE_MAGIC, BLUE_MAGIC_POWER, CORE_INTRUSION, CORE_POWER, isActiveExactEvent } from './event-reward-routing';
 import { civilizationRuin } from './altera-tear';
@@ -94,9 +95,9 @@ export function listEventRuleCandidates(
   const result: EventRuleCandidate[] = [];
   const revision = runtime(state).eventRuleZoneRevision;
   if (allowed.has('event_deck')) {
-    (state.eventDeck ?? []).forEach((eventCardId, index) => {
+    readPhysicalEventDeck(state).forEach(({eventCardId,ruleInstanceId}, index) => {
       if (!pack.eventCatalog?.[eventCardId]) return;
-      result.push({ token: indexedToken(revision, 'event_deck', index, eventCardId), zone: 'event_deck', ...candidateBase(pack, eventCardId) });
+      result.push({ token: indexedToken(revision, 'event_deck', index, eventCardId), zone: 'event_deck', ...candidateBase(pack, eventCardId), ...(ruleInstanceId ? {ruleInstanceId} : {}) });
     });
   }
   if (allowed.has('event_outside_game')) {
@@ -203,7 +204,7 @@ function refreshEventForbids(state: GameState, pack: AbilityDefinitionPack): voi
 
 function removeResolvedSources(state: GameState, resolved: ResolvedEventCandidate[]): void {
   const descending = (zone: EventRuleZone) => resolved.filter((entry) => entry.candidate.zone === zone).sort((a, b) => b.index - a.index);
-  for (const entry of descending('event_deck')) state.eventDeck!.splice(entry.index, 1);
+  for (const entry of descending('event_deck')) splicePhysicalEventDeck(state, entry.index, 1);
   for (const entry of descending('event_outside_game')) state.eventOutsideGame!.splice(entry.index, 1);
   for (const entry of descending('event_discard')) state.eventDiscardPile!.splice(entry.index, 1);
   for (const entry of descending('event_battlefield')) state.eventPlacements.splice(entry.index, 1);
@@ -246,8 +247,7 @@ export function moveEventRuleCandidates(
       dropWitchEventBoost(state,{placement:source.ruleInstanceId});
     const metadata = eventMetadata(pack, source.eventCardId);
     if (destination === 'event_deck') {
-      state.eventDeck ??= [];
-      state.eventDeck.push(source.eventCardId);
+      splicePhysicalEventDeck(state,state.eventDeck?.length??0,0,source);
       continue;
     }
     if (destination === 'event_outside_game') {

@@ -1,3 +1,4 @@
+import { borrowedInTransit, isBorrowedEvent, setBorrowedInTransit, splicePhysicalEventDeck, writePhysicalEventDeck, type PhysicalDeckEvent } from './ability/borrowed-event-identity';
 import { applyShinjiGrailVpGain } from './ability/shinji-grail-core';
 import { publicEventSource } from './projection/public-event-source';
 import { FAIRY_ROUND_TABLE, fairyRoundTableBattleRecipients } from './ability/event-fairy-round-table';
@@ -6252,31 +6253,32 @@ export class MatchSession {
     this.record('situation_pre_discard', 'burn two non-climax situations', { count: targetState.burnedSituationCardIds.length }, targetState);
   }
 
-  private drawEventCard(targetState: GameState): string | undefined {
+  private drawEventCard(targetState: GameState): PhysicalDeckEvent | undefined {
     targetState.eventDeck ??= [];
     targetState.eventDiscardPile ??= [];
     if (!targetState.eventDeck.length && targetState.eventDiscardPile.length) {
-      targetState.eventDeck = shuffle(targetState.eventDiscardPile.map((event) => event.eventCardId), this.seed ^ targetState.round.roundNumber ^ targetState.eventDiscardPile.length);
+      writePhysicalEventDeck(targetState,shuffle(targetState.eventDiscardPile,
+        this.seed ^ targetState.round.roundNumber ^ targetState.eventDiscardPile.length));
       targetState.eventDiscardPile = [];
       this.record('event_deck_recycled', 'event discard shuffled back into deck', { count: targetState.eventDeck.length }, targetState);
     }
-    const cardId = targetState.eventDeck.shift();
-    if (!cardId) {
+    const draw = splicePhysicalEventDeck(targetState,0,1)[0];
+    if (!draw) {
       this.record('event_deck_empty', 'no event card available to draw', {}, targetState);
       return undefined;
     }
-    this.record('event_drawn', cardId, { remaining: targetState.eventDeck.length }, targetState);
-    return cardId;
+    this.record('event_drawn', draw.eventCardId, { remaining: targetState.eventDeck.length }, targetState);
+    return draw;
   }
 
   private placeEvent(targetState: GameState, locationId: LocationId, visibility: 'public' | 'hidden'): void {
-    const eventCardId = this.drawEventCard(targetState);
-    if (!eventCardId) return;
-    this.recordEventPlacement(targetState, eventCardId, locationId, visibility);
+    const draw = this.drawEventCard(targetState);
+    if (!draw) return;
+    this.recordEventPlacement(targetState, draw.eventCardId, locationId, visibility, undefined, undefined, draw.ruleInstanceId);
   }
 
   private recordEventPlacement(targetState: GameState, eventCardId: string, locationId: LocationId,
-    visibility: 'public' | 'hidden', placementIndex?: number, extraSituationId?: string): void {
+    visibility: 'public' | 'hidden', placementIndex?: number, extraSituationId?: string, borrowedId?:string): void {
     const placement = {
       locationId,
       eventCardId,
@@ -6284,6 +6286,7 @@ export class MatchSession {
         ? { scope: 'public' as const, ...(placementIndex === undefined ? {} : { revealReason: 'action_start' }) }
         : { scope: 'hidden_until_trigger' as const },
       battleModifiers: eventBattleModifiers(eventCardId),
+      ...(isBorrowedEvent(targetState,borrowedId)?{ruleInstanceId:borrowedId}:{}),
     };
     const india=indiaEventDefinition(eventCardId),indiaCycle=currentIndiaCycle(targetState);
     const victoryPoints = eventVictoryPoints(eventCardId) ?? (india && indiaCycle ? currentEraValue(indiaCycle) : undefined);
@@ -6358,7 +6361,7 @@ export class MatchSession {
   }
 
   private openMatchReveal(state: GameState, originalId: string,
-    target: { kind: 'situation' } | { kind: 'event'; locationId: LocationId; placementIndex?: number }): boolean {
+    target: { kind: 'situation' } | { kind: 'event'; locationId: LocationId; placementIndex?: number }, borrowedId?:string): boolean {
     const controller = state.players.find(player => player.masterCardId === 'master.olga-marie' && this.isHumanPlayer(player.id));
     if (!controller) return false;
     const source = chaldeasSource(state, controller.id, CHALDEAS_SWAP);
@@ -6369,9 +6372,11 @@ export class MatchSession {
     const eventId = `chaldeas-reveal:${round}:${state.abilityRuntime!.sequence + 1}:${state.abilityRuntime!.revision}`;
     modeStateOf(state).matchReveal = { ...target, eventId, round, originalId, bottomId, controllerId: controller.id,
       sourceId: source.instanceId, chosenId: originalId } satisfies MatchReveal;
+    if(target.kind==='event')setBorrowedInTransit(state,eventId,borrowedId);
     processAbilityEvent(state, { id: eventId, type: CHALDEAS_REVEAL, playerId: controller.id,
       revealedKind: target.kind, revealedId: originalId, ...(target.kind === 'event' ? { locationId: target.locationId } : {}) });
     if (this.hasPendingInteraction(state)) return true;
+    setBorrowedInTransit(state,eventId);
     delete modeStateOf(state).matchReveal;
     return false;
   }
@@ -6382,15 +6387,17 @@ export class MatchSession {
     if (pending?.kind === 'event' && pending.placementIndex !== undefined) {
       const previous = state.eventPlacements[pending.placementIndex];
       if (previous?.eventCardId === pending.originalId && previous.locationId === pending.locationId && previous.visibility.scope === 'hidden_until_trigger') {
-        this.recordEventPlacement(state, pending.chosenId, pending.locationId, 'public', pending.placementIndex);
+        this.recordEventPlacement(state, pending.chosenId, pending.locationId, 'public', pending.placementIndex, undefined,
+          borrowedInTransit(state,pending.eventId));
       }
+      setBorrowedInTransit(state,pending.eventId);
       delete modeStateOf(state).matchReveal;
     }
     if (this.hasPendingInteraction(state)) { modeStateOf(state).challengeOpeningResume=true; return; }
     for (const [index, placement] of state.eventPlacements.entries()) {
       if (placement.locationId !== 'shinto' || placement.visibility.scope !== 'hidden_until_trigger') continue;
-      if (this.openMatchReveal(state, placement.eventCardId, { kind: 'event', locationId: placement.locationId, placementIndex: index })) return;
-      this.recordEventPlacement(state, placement.eventCardId, placement.locationId, 'public', index);
+      if (this.openMatchReveal(state, placement.eventCardId, { kind: 'event', locationId: placement.locationId, placementIndex: index }, placement.ruleInstanceId)) return;
+      this.recordEventPlacement(state, placement.eventCardId, placement.locationId, 'public', index, undefined, placement.ruleInstanceId);
       if (this.hasPendingInteraction(state)) { modeStateOf(state).challengeOpeningResume=true; return; }
     }
     this.refreshEventForbids(state);
@@ -6797,7 +6804,8 @@ export class MatchSession {
       } else if (pending?.kind === 'event') {
         const prior = roundEventSchedule(situationById.get(targetState.currentSituationCardId!)!)[opening.nextEvent-1];
         this.recordEventPlacement(targetState, pending.chosenId, pending.locationId, 'public', undefined,
-          prior?.locationId===pending.locationId ? prior.extraSituationId : undefined);
+          prior?.locationId===pending.locationId ? prior.extraSituationId : undefined,borrowedInTransit(targetState,pending.eventId));
+        setBorrowedInTransit(targetState,pending.eventId);
       }
       delete modeStateOf(targetState).matchReveal;
     }
@@ -6814,10 +6822,11 @@ export class MatchSession {
         this.placeEvent(targetState, event.locationId, 'hidden');
         continue;
       }
-      const original = event.dedicatedLostbelt ? drawLostbeltEvent(targetState) : this.drawEventCard(targetState);
-      if (!original) continue;
-      if (!event.dedicatedLostbelt && this.openMatchReveal(targetState, original, { kind: 'event', locationId: event.locationId })) return;
-      this.recordEventPlacement(targetState, original, event.locationId, 'public', undefined, event.extraSituationId);
+      const dedicated = event.dedicatedLostbelt ? drawLostbeltEvent(targetState) : undefined;
+      const draw:PhysicalDeckEvent|undefined = event.dedicatedLostbelt ? (dedicated?{eventCardId:dedicated}:undefined) : this.drawEventCard(targetState);
+      if (!draw) continue;
+      if (!event.dedicatedLostbelt && this.openMatchReveal(targetState, draw.eventCardId, { kind: 'event', locationId: event.locationId },draw.ruleInstanceId)) return;
+      this.recordEventPlacement(targetState, draw.eventCardId, event.locationId, 'public', undefined, event.extraSituationId, draw.ruleInstanceId);
       if (this.hasPendingInteraction(targetState)) return;
     }
     while (!this.hasPendingInteraction(targetState)) {

@@ -1,3 +1,4 @@
+import { borrowedInTransit, setBorrowedInTransit, readPhysicalEventDeck, writePhysicalEventDeck, splicePhysicalEventDeck } from './borrowed-event-identity';
 import { availableRinGem, rinGemDirective, rinGemRoundUse, rinGemUsed, RIN_GEM_EXCHANGE, RIN_GEM_GANDR, RIN_GEM_HAND } from './rin-gem';
 import {
   isRinAscensionAura, isRinAscensionGainSpent, isRinAscensionRemove,
@@ -3898,12 +3899,13 @@ export function announceEventPlacementReveal(s:GameState,index:number,ordinaryPo
  if(ledger.includes(key))return;
  ledger.push(key);
  const deck=(s.eventDeck??=[]), discard=(s.eventDiscardPile??=[]);
- if(!deck.length&&discard.length){const ids=discard.splice(0).map(e=>e.eventCardId);deck.push(...pickRandom(s,ids,ids.length));}
- const id=deck.shift();
+ if(!deck.length&&discard.length){const cards=discard.splice(0);writePhysicalEventDeck(s,pickRandom(s,cards,cards.length));}
+ const draw=splicePhysicalEventDeck(s,0,1)[0];
+ const id=draw?.eventCardId;
  if(!id)return;
  const definition=r.pack.eventCatalog?.[id], event=indiaEventDefinition(id);
  const victoryPoints=definition?.printedReward??(event?currentEraValue(india):undefined);
- s.eventPlacements.push({eventCardId:id,locationId:p.locationId,visibility:{scope:'public'},battleModifiers:definition?.battleModifiers??[],
+ s.eventPlacements.push({eventCardId:id,locationId:p.locationId,...(draw?.ruleInstanceId?{ruleInstanceId:draw.ruleInstanceId}:{}),visibility:{scope:'public'},battleModifiers:definition?.battleModifiers??[],
     ...(victoryPoints===undefined?{}:{victoryPoints})});
  r.eventRuleZoneRevision++;
  r.events.push({type:'india_natural_additional_event',battlefieldId:p.locationId,details:{eventCardId:id,round:String(s.round.roundNumber)}});
@@ -9248,7 +9250,7 @@ function shuffleDiscardCardsIntoDeck(s: GameState, ownerId: string, selected: re
 function shuffle(s: GameState, ownerId: string): void {
   shuffleOwnedDeckDeterministically(s, ownerId);
 }
-function pickRandom(s: GameState, ids: string[], count: number): string[] {
+function pickRandom<T>(s: GameState, ids: T[], count: number): T[] {
   const r = runtime(s); const pool = [...ids];
   for (let i = pool.length - 1; i > 0; i--) {
     let x = r.randomState; x ^= x << 13; x ^= x >>> 17; x ^= x << 5; r.randomState = x >>> 0;
@@ -24203,8 +24205,8 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
         const eventId=selected[0]!, at=s.eventDeck!.indexOf(eventId), entry=r.pack.eventCatalog?.[eventId], locationId='miyama_town';
         delete r.pendingDecision;
         revealPositionCapabilitySource(s,d.context);
-        s.eventDeck!.splice(at,1);
-        s.eventPlacements.push({eventCardId:eventId,locationId,visibility:{scope:'public'},
+        const [physical]=splicePhysicalEventDeck(s,at,1);
+        s.eventPlacements.push({eventCardId:eventId,...(physical?.ruleInstanceId?{ruleInstanceId:physical.ruleInstanceId}:{}),locationId,visibility:{scope:'public'},
           ...(entry?.printedReward===undefined?{}:{victoryPoints:entry.printedReward}),...(entry?.battleModifiers?.length?{battleModifiers:entry.battleModifiers}:{})});
         r.abilityUsage['india-judgment:'+playerId]=s.round.roundNumber;
         r.eventRuleZoneRevision++;
@@ -24569,7 +24571,9 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
           const existing=listEventRuleCandidates(s,r.pack,['event_battlefield']).find(c=>c.token.split(':')[2]===String(pick.index));
           if (!existing) reject('invalid_target','The chosen event is no longer at this battlefield');
           moveEventRuleCandidate(s,r.pack,existing.token,'event_discard');
-          const drawn=s.eventDeck!.splice(0,2);
+          const physical=splicePhysicalEventDeck(s,0,2);
+          physical.forEach((card,index)=>setBorrowedInTransit(s,'iskandar:'+index,card.ruleInstanceId));
+          const drawn=physical.map(card=>card.eventCardId);
           if (!drawn.every(id=>r.pack.eventCatalog?.[id])) reject('invalid_state','Unrecognized event definition');
           r.eventRuleZoneRevision++;
           openIskandarDecision(s,{...d.context,selections:{iskandarDrawn:drawn,iskandarLocation:[loc]}},ISKANDAR_PLACE_EVENT,
@@ -24577,13 +24581,17 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
         } else {
           const drawn=d.context.selections.iskandarDrawn!, index=selectedId==='iskandar-drawn:0'?0:1;
           const kept=drawn[index]!, other=drawn[1-index]!;
-          const deck=s.eventDeck??=[];
-          deck.unshift(kept);
+          const keptId=borrowedInTransit(s,'iskandar:'+index);
+          const otherId=borrowedInTransit(s,'iskandar:'+(1-index));
+          setBorrowedInTransit(s,'iskandar:0');
+          setBorrowedInTransit(s,'iskandar:1');
+          splicePhysicalEventDeck(s,0,0,{eventCardId:kept,...(keptId?{ruleInstanceId:keptId}:{})});
           const candidate=listEventRuleCandidates(s,r.pack,['event_deck']).find(o=>o.token.split(':')[2]==='0');
           if (!candidate) reject('invalid_state','There is no selected event to place');
           moveEventRuleCandidate(s,r.pack,candidate.token,'event_battlefield',{locationId:loc,visibility:'public'});
-          deck.push(other);
-          s.eventDeck=pickRandom(s,deck,deck.length);
+          const deck=readPhysicalEventDeck(s);
+          deck.push({eventCardId:other,...(otherId?{ruleInstanceId:otherId}:{})});
+          writePhysicalEventDeck(s,pickRandom(s,deck,deck.length));
           r.eventRuleZoneRevision++;
           announceEventPlacementReveal(s,s.eventPlacements.length-1);
         }
@@ -25507,7 +25515,10 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
           const src=placement&&listEventRuleCandidates(s,r.pack,['event_battlefield'],{faceUpBattlefieldOnly:true}).find(x=>x.ruleInstanceId===placement.ruleInstanceId);
           if(!src)reject('invalid_source','Last Laugh placement is no longer available');
           moveEventRuleCandidates(s,r.pack,[src.token],command.abilityId===LAST_SHUFFLE?'event_deck':'event_discard');
-          if(command.abilityId===LAST_SHUFFLE&&s.eventDeck) s.eventDeck=pickRandom(s,s.eventDeck,s.eventDeck.length);
+          if(command.abilityId===LAST_SHUFFLE&&s.eventDeck){
+            const deck=readPhysicalEventDeck(s);
+            writePhysicalEventDeck(s,pickRandom(s,deck,deck.length));
+          }
           r.responseWindows=r.responseWindows.filter(x=>x.opens!==LAST_REWARD||eventWinnerSource(x)!==command.cardInstanceId);
         }
         break;

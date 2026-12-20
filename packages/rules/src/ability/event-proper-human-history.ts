@@ -1,3 +1,4 @@
+import { isBorrowedEvent, markBorrowedEvent } from './borrowed-event-identity';
 import { ALIEN_GOD_MASTER, registeredAlienGod } from './olga-olive-branch';
 import { isLostbeltEventId } from '../core/alien-lostbelt-event-pile';
 import type { EventPlacementState, GameState } from '../schema/game';
@@ -18,7 +19,6 @@ export function properHumanHistoryTotalPower(state: GameState, playerId: string)
 }
 
 const historyDrawKey = (sourceId: string) => 'lostbelt.proper-human-history.draw:' + sourceId;
-const historyBorrowedKey = (borrowedId: string) => 'lostbelt.proper-human-history.borrowed:' + borrowedId;
 
 /** Current room's ordinary pile, without changing the exclusive Lostbelt pile order. */
 export function revealProperHumanHistoryOrdinaryEvent(
@@ -43,7 +43,7 @@ export function revealProperHumanHistoryOrdinaryEvent(
   const placed = state.eventPlacements.at(-1)!;
   placed.ruleInstanceId ??= 'event-rule-' + ++runtime.sequence;
   runtime.abilityUsage[key] = round;
-  runtime.abilityUsage[historyBorrowedKey(placed.ruleInstanceId)] = round;
+  markBorrowedEvent(state,placed.ruleInstanceId);
   runtime.events.push({type:'lostbelt_proper_human_history_revealed',battlefieldId:placed.locationId,
     sourceCardId:source.ruleInstanceId,details:{eventCardId:placed.eventCardId}});
   return placed;
@@ -53,9 +53,8 @@ export function revealProperHumanHistoryOrdinaryEvent(
 export function removeProperHumanHistoryBorrowedEvents(state: GameState): number {
   const runtime = state.abilityRuntime;
   if (!runtime || !Object.keys(runtime.abilityUsage).some(key=>key.startsWith('lostbelt.proper-human-history.borrowed:'))) return 0;
-  const round = state.round.roundNumber;
-  const borrowed = listEventRuleCandidates(state, runtime.pack, ['event_battlefield','event_discard']).filter(candidate =>
-    candidate.ruleInstanceId && runtime.abilityUsage[historyBorrowedKey(candidate.ruleInstanceId)] === round);
+  const borrowed = listEventRuleCandidates(state, runtime.pack, ['event_battlefield','event_discard','event_deck'])
+    .filter(candidate => isBorrowedEvent(state,candidate.ruleInstanceId));
   if (borrowed.length) moveEventRuleCandidates(state, runtime.pack, borrowed.map(row=>row.token), 'event_outside_game');
   return borrowed.length;
 }
