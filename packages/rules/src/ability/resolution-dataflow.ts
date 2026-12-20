@@ -14,7 +14,8 @@ import { getEnabledLocations } from '../core/map-engine';
 import type { AbilityRuntime, AuthoringAbility, ExecutableCardDefinition, PlayerId, SafeEvent } from './types';
 import { clearTransientCardTransformState } from './card-instance-state';
 import { isCardCloseForbidden } from './card-close-forbid';
-import { timedResourceSuppressed, grantMana, isLocationResourceGainForbidden, spendMana } from '../core/rule-overrides';
+import {hasSakuraCorruptedChalice} from './sakura-master';
+import { timedResourceSuppressed, grantMana, isLocationResourceGainForbidden, loseMana, setManaBalance, spendMana } from '../core/rule-overrides';
 import { isSetupCreateToSkillSemantic, isSetupCreateToSkillTargetDefinition } from './setup-create-to-skill';
 
 export type EffectExecutionStatus = 'applied' | 'no_op';
@@ -2144,8 +2145,7 @@ function adjustMana(
   const permitted = !effect.targetRef || transaction.context.hooks.canAffectPlayer?.(transaction.workingState,player.id,controller.id) === true;
   const before = player.mana;
   const grant = permitted && amount > 0 ? grantMana(transaction.workingState, player.id, amount, { source: 'generic' }) : undefined;
-  const after = !permitted ? before : grant ? grant.after : Math.max(0, before + amount);
-  if (!grant) player.mana = after;
+  const after = grant?.after ?? (permitted && amount < 0 ? loseMana(transaction.workingState,player.id,-amount).after : before);
   const actualAmount = after - before;
   const eventId = `${transaction.context.resolutionId}.${effect.id}.mana_adjusted`;
   if (actualAmount !== 0) {
@@ -2182,10 +2182,8 @@ function setMana(
   if (!Number.isSafeInteger(cap) || cap < 0 || targetAmount > cap) {
     throw new ResolutionRuntimeError('mana_cap_exceeded', 'Mana set target exceeds the controller mana cap.');
   }
-  const before = player.mana;
-  const after = targetAmount;
+  const {before,after}=setManaBalance(transaction.workingState,player.id,targetAmount);
   const actualDelta = after - before;
-  player.mana = after;
   const eventId = transaction.context.resolutionId + '.' + effect.id + '.mana_adjusted';
   if (actualDelta !== 0) {
     transaction.emittedEvents.push(resourceEvent(transaction, eventId, 'mana_adjusted', player.id, 'mana', actualDelta, before, after));
@@ -2208,8 +2206,9 @@ function payMana(
   if (amount < 0) throw new ResolutionRuntimeError('invalid_amount', 'Mana payment amount must be nonnegative.');
   const player = findPlayer(transaction.workingState, transaction.context.controllerId);
   const before = player.mana;
-  if (effect.selection && Object.prototype.hasOwnProperty.call(transaction.context.selections, effect.selection) &&
-    transaction.context.selections[effect.selection]!.length === 0) {
+  if (hasSakuraCorruptedChalice(transaction.workingState,player.id) ||
+      (effect.selection && Object.prototype.hasOwnProperty.call(transaction.context.selections, effect.selection) &&
+       transaction.context.selections[effect.selection]!.length === 0)) {
     return {
       effectId: effect.id,
       effectType: 'pay_mana',

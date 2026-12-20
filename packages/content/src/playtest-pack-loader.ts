@@ -686,6 +686,7 @@ function convertAuthoringMaster(
   archive: AuthoringArchive,
   workspaceRoot: string,
 ): { master: MasterDefinition; cards: NamedCardDefinition[] } {
+  const publicInfo=archive.publicInformation as {sakuraPrintedOverview?:unknown}|undefined;
   const printedInitialMana = (archive.publicInformation as { initialMana?: unknown } | undefined)?.initialMana;
   const skillCardIds = archive.cards
     .filter((card) => card.cardType === 'master_skill')
@@ -721,7 +722,9 @@ function convertAuthoringMaster(
         id: overviewCardId(archive),
         name: archive.name,
         cardType: 'master_overview',
-        printedText: archive.cards.map((card) => `${card.name}: ${card.printedText ?? ''}`).join('\n'),
+        printedText: archive.id === 'master.sakura' && typeof publicInfo?.sakuraPrintedOverview === 'string'
+          ? publicInfo.sakuraPrintedOverview
+          : archive.cards.map((card) => `${card.name}: ${card.printedText ?? ''}`).join('\n'),
         capability: { status: 'FULL' },
         source: sourceForArchive(archive, workspaceRoot),
       },

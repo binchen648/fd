@@ -1,3 +1,4 @@
+import { PublicUnlimitedMana } from '../PublicUnlimitedMana';
 import { FdImage } from '../../../components/FdImage';
 import type { InspectableCard } from '../../../state/playtest-fixture-loader';
 import type { MasterSpecialDeckView } from '../../../state/master-special-deck';
@@ -27,6 +28,7 @@ export function V3MasterCoreColumn({
   masterImageUrl,
   mana,
   maxMana = 12,
+  manaUnlimited = false,
   commandSpells,
   contestSeals,
   vp,
@@ -50,6 +52,7 @@ export function V3MasterCoreColumn({
   masterImageUrl?: string;
   mana: number;
   maxMana?: number;
+  manaUnlimited?: boolean;
   commandSpells: number;
   contestSeals?: { remaining: number; max: number };
   vp: number;
@@ -68,7 +71,7 @@ export function V3MasterCoreColumn({
   onOpenSpecialDeckModal?: () => void;
   onInspectCard: (card: InspectableCard) => void;
 }) {
-  const manaPct = Math.min(100, Math.max(0, (mana / maxMana) * 100));
+  const manaPct = manaUnlimited ? 100 : Math.min(100, Math.max(0, (mana / maxMana) * 100));
 
   return (
     <section
@@ -120,10 +123,10 @@ export function V3MasterCoreColumn({
         <div className="v3-f05d-mana-row">
           <span className="v3-f05d-mana-label">魔力</span>
           <span className="v3-mana-header__value v3-f05d-mana-val">
-            {presentedResources ? <V3PresentedResourceNumber value={mana} cue={presentedResources.MANA}/> : <V3RollingNumber value={mana} />} / {maxMana}
+            {manaUnlimited ? <PublicUnlimitedMana /> : <>{presentedResources ? <V3PresentedResourceNumber value={mana} cue={presentedResources.MANA}/> : <V3RollingNumber value={mana} />} / {maxMana}</>}
           </span>
         </div>
-        <div className="v3-mana-bar v3-f05d-mana-bar" data-live-balance={presentedResources ? true : undefined}>
+        <div className="v3-mana-bar v3-f05d-mana-bar" data-live-balance={presentedResources && !manaUnlimited ? true : undefined}>
           <div className="v3-mana-bar__trail" style={{ width: `${manaPct}%` }} />
           <div className="v3-mana-bar__fill is-liquid" style={{ width: `${manaPct}%` }} />
         </div>

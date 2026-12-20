@@ -1,3 +1,5 @@
+import officialPackManifest from '../../../../data/packs/fd-playtest-v1/pack.json';
+const officialRosterSize = officialPackManifest.masterFiles.length + officialPackManifest.authoringMasterFiles.length;
 import { afterEach, expect, it, vi } from 'vitest';
 import { compileLoadedPlaytestPack, loadPlaytestContentPack } from '../../../content/src/playtest-pack-loader';
 import { compileExecutableCardPack } from '../../src/ability/executable-card-pack';
@@ -23,6 +25,7 @@ afterEach(() => { vi.doUnmock(packPath); vi.resetModules(); });
 it.each([[true, 8], [false, 8]] as const)('ordinary Rin printed=%s: unified per-win seal settlement with genuine payment and no duplicate signed rewards', async (authored, expected) => {
   const manifest = 'data/packs/fd-playtest-v1/pack.json';
   const lib = compileLoadedPlaytestPack(loadPlaytestContentPack(manifest, { workspaceRoot: process.cwd() })).library;
+  expect(lib.masters).toHaveLength(officialRosterSize);
   expect(lib.masters.length).toBeGreaterThanOrEqual(31);
   expect(lib.masters.some(m => m.id === master)).toBe(true);
   if (!authored) {

@@ -1,3 +1,4 @@
+import { hasSakuraCorruptedChalice } from '../ability/sakura-master';
 import { appendDoNativeLog } from '../do-incremental-capture';
 import { alicePhantom, presentInExactField } from '../ability/alice-play-and-loss';
 import { effectiveMovementMap, printedMovementArrow } from '../ability/fujino-movement-warp';
@@ -133,9 +134,9 @@ export function movePlayer(state: GameState, input: MovePlayerInput, funding?:Am
   if(entry&&!entry.affordable)return failure(state,'insufficient_command_seals');
   const ordinaryManaSpent=input.movementKind==="normal"?calculateMovementCost(state,path):0;
   const eventEntryManaSpent=neutralIntimidationEntryFee(state,player.id,player.locationId,input.to);
-  const manaSpent=ordinaryManaSpent+eventEntryManaSpent;
+  const manaSpent=hasSakuraCorruptedChalice(state,player.id)?0:ordinaryManaSpent+eventEntryManaSpent;
 
-  const liveFunding=funding&&ordinaryManaSpent>0&&input.movementKind==='normal'?quoteAmakusaMana(state,player.id):undefined;
+  const liveFunding=funding&&manaSpent>0&&ordinaryManaSpent>0&&input.movementKind==='normal'?quoteAmakusaMana(state,player.id):undefined;
   const loan=liveFunding&&liveFunding.borrowerId===player.id&&liveFunding.leaderId===funding?.leaderId&&
     liveFunding.sourceId===funding.sourceId?liveFunding:undefined;
   const ownManaSpent=manaSpent-(loan?1:0);

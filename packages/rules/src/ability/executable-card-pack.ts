@@ -1,3 +1,4 @@
+import { acceptsMaiyaDessert, containsMaiyaDessertNode, MAIYA_SUPPORT_SHOT } from './maiya-ascension';
 import { isKiritsuguAscensionStockAbility, KIRITSUGU_ORIGIN_BULLET } from './kiritsugu-ascension';
 import { lowerWorkshopBattery } from './definition-variant-battery-capability';
 import { isTriggeredSkillCopyOnAscension } from './fujino-ascension-copy';
@@ -629,6 +630,14 @@ function validateAbilityResolutionDataFlow(card: ExecutableCardDefinition, cards
       continue;
     }
     if (isKiritsuguAscensionStockAbility(ability, card, cards[KIRITSUGU_ORIGIN_BULLET])) continue;
+    if (containsMaiyaDessertNode(ability)) {
+      const shot=cards[MAIYA_SUPPORT_SHOT];
+      if (!acceptsMaiyaDessert(card.id,ability) || card.ownerId !== 'master.maiya' ||
+          card.cardType !== 'master_skill' || card.initialPlacement !== 'outside_game' || card.ascensionSkill !== true ||
+          shot?.cardType !== 'master_skill' || shot.ownerId !== card.ownerId)
+        throw new Error('Invalid Dessert Fanatic source or support card at '+path);
+      continue;
+    }
     if (isSetupCreateToSkillCandidate(ability) && !isSetupCreateToSkillSemantic(ability)) {
       throw new Error(`Unsupported setup create-to-skill semantic shape at ${path}`);
     }

@@ -1,4 +1,5 @@
 import { commitVictoryPoints,type VictoryPointCommit } from '../core/victory-point-transaction';
+import { observeShinjiGrailVpReceipt } from './shinji-grail-core';
 import { presentInExactField } from './alice-play-and-loss';
 import { CARMILLA_VAMPIRISM_CROSSING, CARMILLA_VAMPIRISM_MANA_FACT } from './carmilla-deployment-choice';
 import { getEnabledLocations } from '../core/map-engine';
@@ -344,6 +345,7 @@ export function settleDefinitionResourceAuditEvents(state: GameState, startIndex
     if (++guard > 512) throw new Error('DEFINITION_RESOURCE_EVENT_LOOP');
     const event = events[index++]!;
     settleDefinitionResourceEvent(state, event);
+    observeShinjiGrailVpReceipt(state, event);
   }
 }
 

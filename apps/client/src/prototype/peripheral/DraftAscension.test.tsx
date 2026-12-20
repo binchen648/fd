@@ -12,14 +12,14 @@ function dealAt(seed: number) {
   return room;
 }
 
-function deal() {
+function deal(required = ['master.alice', 'master.maiya']) {
   // Keep the regression valid when the roster grows and shuffles different offers.
   for (let seed = 100002; seed < 102002; seed++) {
     const room = dealAt(seed);
     const choices = room.getProjection('owner').draft!.myDraft!.masterChoices;
-    if (choices.includes('master.alice') && choices.includes('master.maiya')) return room;
+    if (required.every(id => choices.includes(id))) return room;
   }
-  throw new Error('No Alice / Maiya offer found');
+  throw new Error('No matching offer found for ' + required.join(', '));
 }
 
 const pool = loadCompiledCandidatePool();
@@ -47,6 +47,21 @@ describe('御主候选 · 私有升华预览', () => {
     expect(compiledDraftAscension(wrong, masterCatalogueHash)).toBeUndefined();
   });
 
+  it('never shows a preview when the candidate has no ascension card', () => {
+    const lacksAscension = (m: typeof pool.masters[number]) =>
+      !m.cards.some(c => c.id === m.id + '.skill.ascension');
+    const actual = pool.masters.find(lacksAscension);
+    // If every master eventually has an ascension, keep testing an incomplete candidate
+    // instead of freezing the roster or dropping this negative assertion.
+    const control = actual ?? pool.masters.find(m => m.id === 'master.maiya')!;
+    const masters = actual ? pool.masters : pool.masters.map(m => m !== control ? m :
+      { ...m, cards: m.cards.filter(c => c.id !== m.id + '.skill.ascension') });
+    const draft = deal([control.id]).getProjection('owner').draft!;
+    render(page(draft, masters));
+    fireEvent.click(screen.getByRole('radio', { name: '御主 ' + control.name }));
+    noPreview();
+  });
+
   it('only offers catalogue identity to a seat choosing its master; never persists it', () => {
     const room = deal();
     const draft = room.getProjection('owner').draft!;
@@ -62,7 +77,8 @@ describe('御主候选 · 私有升华预览', () => {
     const draft = room.getProjection('owner').draft!;
     const { rerender } = render(page(draft));
     fireEvent.click(screen.getByRole('radio', { name: '御主 久宇舞弥' }));
-    noPreview();
+    expect(screen.getByRole('button', { name: '预览升华技：甜品狂热者' })).toBeVisible();
+    expect(within(screen.getByRole('list')).queryByText('甜品狂热者')).toBeNull();
     alice();
     expect(within(screen.getByRole('list')).getAllByRole('listitem')).toHaveLength(2);
     expect(screen.getByText('专属卡 2 张')).toBeVisible();

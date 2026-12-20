@@ -10,6 +10,7 @@ const productionPortraits: Readonly<Record<string, string>> = productionServantA
 const productionCardArt: Readonly<Record<string, string>> = productionServantArt.cards;
 
 export const approvedAuthoringMasterIds = [
+  'master.sakura',
   'master.peperoncino',
   'master.alice',
   'master.fujino',
