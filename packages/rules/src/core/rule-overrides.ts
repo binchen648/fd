@@ -439,13 +439,43 @@ export function observeReducedManaSpend(state: GameState, playerId: string, amou
   return result;
 }
 
-export function spendMana(state: GameState, playerId: string, amount: number): void {
+/** A pure transfer must not change either side if either real participant cannot gain/lose. */
+export function canTransferManaUnderBalancePolicy(state:GameState,fromId:string,toId:string):boolean {
+  return !hasSakuraCorruptedChalice(state,fromId)&&!hasSakuraCorruptedChalice(state,toId);
+}
+
+/** Exact balance-setting preserves existing card semantics rather than acting as a grant. */
+export function setManaBalance(state:GameState,playerId:string,targetAmount:number):{before:number;after:number} {
+  const player=state.players.find(candidate=>candidate.id===playerId);
+  if(!player||!Number.isSafeInteger(targetAmount)||targetAmount<0)throw new Error('Invalid mana balance.');
+  const before=player.mana;
+  const after=hasSakuraCorruptedChalice(state,playerId)?before:targetAmount;
+  if(after!==before)player.mana=after;
+  return {before,after};
+}
+
+/** Non-payment loss never produces payment effects. Callers own source-specific facts. */
+export function loseMana(state: GameState, playerId: string, requestedAmount: number): {before:number;after:number;actualAmount:number} {
+  const player=state.players.find(candidate=>candidate.id===playerId);
+  if (!player || !Number.isSafeInteger(requestedAmount) || requestedAmount<0) throw new Error('Invalid mana loss.');
+  const before=player.mana;
+  const after=hasSakuraCorruptedChalice(state,playerId) ? before : Math.max(0,before-requestedAmount);
+  if(after!==before)player.mana=after;
+  return {before,after,actualAmount:before-after};
+}
+
+/** Exact debit only. Split-payment callers validate all parties before this and notify after every debit. */
+export function debitManaPayment(state:GameState,playerId:string,amount:number):number {
   const player = state.players.find(candidate => candidate.id === playerId);
   if (!Number.isSafeInteger(amount) || amount < 0 || !player) throw new Error('Invalid mana payment.');
-  if(hasSakuraCorruptedChalice(state,playerId))return; // Logical cost succeeds without any actual cost or triggers.
+  if(hasSakuraCorruptedChalice(state,playerId))return 0;
   if(player.mana<amount)throw new Error('Invalid mana payment.');
   player.mana -= amount;
-  notifyManaSpent(state, playerId, amount);
+  return amount;
+}
+
+export function spendMana(state: GameState, playerId: string, amount: number): void {
+  notifyManaSpent(state,playerId,debitManaPayment(state,playerId,amount));
 }
 
 export function resetManaGainLedgerForRound(state: GameState, round: number): void {

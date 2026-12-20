@@ -8,6 +8,7 @@ const cli = fileURLToPath(new URL('../../node_modules/vitest/vitest.mjs', import
 
 // The fast path is a representative cross-domain smoke, not the complete regression suite.
 const fast = [
+  'packages/rules/tests/regression/mana-balance-writer-boundary.test.ts',
   'scripts/tests/test-tiers-performance.test.ts',
   'scripts/tests/invariant-validator.test.ts',
   'scripts/tests/invariant-runner.test.ts',
