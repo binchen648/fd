@@ -1,3 +1,4 @@
+import { referenceSevenMasters, referenceSevenServants } from '../acceptance/seven-roster-test-helpers';
 import { seedPaidRulerPlay } from '../acceptance/ruler-paid-play-fixture';
 import { afterKiritsuguSetup } from '../../src/__tests__/kiritsugu-fixture-opening';
 import { describe, expect, it } from 'vitest';
@@ -5,11 +6,14 @@ import * as rules from '../../src/index';
 
 describe('A-F05-P1-PROJECTIONS: RFC-F05-TOKEN, RFC-F05-RESIDUAL, Battle totalPower & Breakdown', () => {
   it('RFC-F05-TOKEN: projects player tokens (reaction, ruler.seal, activeStatuses) and card-attached tokens while hiding hidden card tokens', () => {
-    const session = afterKiritsuguSetup(rules.createMatchSession({ seed: 20261202, humanPlayerId: 'p1', humanPlayerIds: ['p1', 'p2'], restorePackKind: 'trusted_authoring_fixture' }));
+    const session = afterKiritsuguSetup(rules.createMatchSession({ startingMasterIds: referenceSevenMasters, startingServantIds: referenceSevenServants, seed: 20261202, humanPlayerId: 'p1', humanPlayerIds: ['p1', 'p2'], restorePackKind: 'trusted_authoring_fixture' }));
     const state = session.state;
     const basePack = state.abilityRuntime!.pack;
     state.players[0]!.locationId = 'miyama_town';
     state.players[1]!.locationId = 'miyama_town';
+    // This token-only fixture asserts the printed power, without a situation modifier.
+    delete state.currentSituationCardId;
+    delete state.currentSituationModifiers;
     state.cards = [
       { instanceId: 'p1-pub', definitionId: 'basic.strength.2', ownerPlayerId: 'p1', controllerPlayerId: 'p1', zone: 'attack_area', visibility: { scope: 'public' } },
       { instanceId: 'p1-hid', definitionId: 'basic.agility.2', ownerPlayerId: 'p1', controllerPlayerId: 'p1', zone: 'attack_area', visibility: { scope: 'owner_only', ownerPlayerId: 'p1' } },
@@ -358,7 +362,7 @@ describe('A-F05-P1-PROJECTIONS: RFC-F05-TOKEN, RFC-F05-RESIDUAL, Battle totalPow
 
   it('F05-B contracts: projects whitelist iconKey on tokens, nullable currentLocationId on residuals, and targetPurpose on pendingDecision/interactionWindows', () => {
     const session = afterKiritsuguSetup(rules.createMatchSession({
-      seed: 20261206,
+      startingMasterIds: referenceSevenMasters, seed: 20261206,
       humanPlayerId: 'p1',
       humanPlayerIds: ['p1', 'p2'],
       startingServantIds: ['servant.jeanne', 'servant.achilles', 'servant.ibaraki', 'servant.billy', 'servant.hokusai', 'servant.ozymandias', 'servant.suzuka'],
