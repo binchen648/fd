@@ -1,85 +1,48 @@
-name: Deploy
+name: Deploy to Cloudflare Workers
 
 on:
   push:
     branches: [main]
+  workflow_dispatch:
 
 permissions:
-  actions: read
   contents: read
-  pages: write
-  id-token: write
+
+concurrency:
+  group: cloudflare-production
+  cancel-in-progress: false
 
 jobs:
   deploy:
     runs-on: ubuntu-latest
-    env:
-      PAGES_ARTIFACT_NAME: github-pages-${{ github.run_id }}-${{ github.run_attempt }}
-    
+    timeout-minutes: 20
+
     steps:
-      - uses: actions/checkout@v4
-      
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: '24'
           cache: 'npm'
-      
+
       - name: Install dependencies
         run: npm ci
 
-      - name: Build workspace packages
+      - name: Worker & workspace TypeScript check
         run: npm run typecheck
-      
-      - name: Build client
-        run: npm run build
-        working-directory: apps/client
-        env:
-          VITE_BASE_PATH: /fd/
-      
-      - name: Install Chromium for Pages smoke
-        run: npx playwright install --with-deps chromium
 
-      - name: Verify production assets under the Pages subpath
-        run: node scripts/smoke-fd-pages-release.mjs
+      - name: Build client production assets
+        run: npm run build --workspace @fd/client
 
-      - name: Setup Pages
-        uses: actions/configure-pages@v4
-      
-      - name: Upload artifact
-        id: pages_upload
-        uses: actions/upload-pages-artifact@v3
+      - name: Run fast test suite
+        run: npm run test:fast
+
+      - name: Deploy to Cloudflare Workers
+        uses: cloudflare/wrangler-action@v3
         with:
-          name: ${{ env.PAGES_ARTIFACT_NAME }}
-          path: apps/client/dist
-
-      - name: Wait for the current Pages artifact to be visible
-        env:
-          GH_TOKEN: ${{ github.token }}
-          PAGES_ARTIFACT_ID: ${{ steps.pages_upload.outputs.artifact_id }}
-        shell: bash
-        run: |
-          if [[ ! "$PAGES_ARTIFACT_ID" =~ ^[0-9]+$ ]]; then
-            echo "::error::The Pages upload did not return an artifact ID."
-            exit 1
-          fi
-          artifact_query=(
-            --method GET "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts"
-            -f "name=$PAGES_ARTIFACT_NAME"
-            --jq '.artifacts | map(select(.expired == false)) | if length == 1 then .[0].id else empty end'
-          )
-          for attempt in {1..12}; do
-            artifact_id=$(gh api "${artifact_query[@]}") || artifact_id=
-            if [[ "$artifact_id" == "$PAGES_ARTIFACT_ID" ]]; then
-              echo "Pages artifact $artifact_id is visible for this attempt."
-              exit 0
-            fi
-            if [[ "$attempt" -lt 12 ]]; then sleep 5; fi
-          done
-          echo "::error::Pages artifact $PAGES_ARTIFACT_ID is not visible under $PAGES_ARTIFACT_NAME."
-          exit 1
-
-      - name: Deploy to GitHub Pages
-        uses: actions/deploy-pages@v4
-        with:
-          artifact_name: ${{ env.PAGES_ARTIFACT_NAME }}
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          wranglerVersion: '4.175.0'
+          command: deploy --config wrangler.toml
