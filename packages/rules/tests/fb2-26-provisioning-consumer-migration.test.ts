@@ -59,7 +59,7 @@ describe('P3-FB2-26 exact three provisioning consumer migration', () => {
       expect(ownerArchive.archiveType).toBe(member.ownerId === 'master.shirou-emiya' ? 'master_skill_card_archive' : 'master_rule_definition_archive');
       expect(ownerArchive.cards.map((card: any) => card.id)).toEqual([
         member.sourceId, member.targetId,
-        ...(member.ownerId === 'master.shirou-emiya' ? ['master.shirou-emiya.skill.s1', 'master.shirou-emiya.skill.s3', 'master.shirou-emiya.skill.ascension'] : []),
+        ...(member.ownerId === 'master.shirou-emiya' ? ['master.shirou-emiya.skill.s1', 'master.shirou-emiya.skill.s3', 'master.shirou-emiya.skill.ascension', 'master.shirou-emiya.command-spell'] : []),
       ]);
 
       const source = ownerArchive.cards[0];
@@ -111,10 +111,10 @@ describe('P3-FB2-26 exact three provisioning consumer migration', () => {
       });
       expect(executable.cards[member.targetId]!.initialZone).toBeUndefined();
       expect(Boolean(executable.characters[member.ownerId])).toBe(admitted);
-      expect(executable.fallbackCommandSpells[member.ownerId]).toBe(admitted ? member.ownerId + '.command-spell' : undefined);
+      expect(executable.fallbackCommandSpells[member.ownerId]).toBeUndefined();
       expect(executable.decks[member.ownerId]).toBeUndefined();
       const spell = executable.cards[member.ownerId + '.command-spell'];
-      if (admitted) expect(spell?.abilities).toEqual(executable.cards['master.kayneth.command-spell']?.abilities);
+      if (admitted) expect(spell?.abilities.map(a => a.id)).toEqual(['command-spell.gain-mana', 'command-spell.power-victory', 'command-spell.free-move']);
       else expect(spell).toBeUndefined();
     }
   });
