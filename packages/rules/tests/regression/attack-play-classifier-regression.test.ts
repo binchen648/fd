@@ -226,3 +226,58 @@ describe('explicit attack/play classification regressions', () => {
     });
   });
 });
+
+describe('formal pack: Alter Ego reverses an eligible attack instead of offering attribute replacement', () => {
+  const pack = JSON.parse(readFileSync(new URL('../../../../data/generated/fd-playtest-v1.content-library.json', import.meta.url), 'utf8')).rules;
+  const targetIds = [
+    'servant.muramasa.skill.sc-muramasa-2',
+    'servant.meltryllis.skill.sc-meltryllis-2',
+    'servant.okita-alt.skill.sc-okita-alt-3',
+    'servant.passionlip.skill.sc-passionlip-2',
+    'servant.passionlip.skill.sc-passionlip-3',
+    'servant.meltryllis.skill.sc-meltryllis-1',
+  ] as const;
+  function place(definitionId: string, sameBatch = false) {
+    const ownerId = pack.cards[definitionId].ownerId === 'system' ? undefined : pack.cards[definitionId].ownerId;
+    const sourceDef = Object.values(pack.cards).find((c: any) => c.ownerId === ownerId &&
+      c.abilities.some((a: any) => a.effects.some((e: any) => e.type === 'transform_event_source_card'))) as { id: string } | undefined;
+    const state = createSeededGameState({ activeSeats: [1, 2, 3, 4, 5, 6, 7] });
+    state.cards = [];
+    state.players[0]!.servantCardId = sourceDef ? ownerId : 'servant.okita-alt';
+    state.round.activePhase = 'action'; state.round.prioritySeat = 1;
+    for (const p of state.players) p.locationId = 'shinto';
+    rules.initializeAbilityRuntime(state, pack);
+    rules.initializeActionTurns(state);
+    expect(rules.dispatchAbilityCommand(state, 'p1', { type: 'skip_normal_move' }).ok).toBe(true);
+    for (const [instanceId, def] of [['trait', sourceDef?.id ?? 'servant.okita-alt.skill.sc-okita-alt-1'], ['np', definitionId]] as const) {
+      state.cards.push({ instanceId, definitionId: def, zone: 'attack_area', ownerPlayerId: 'p1', controllerPlayerId: 'p1', visibility: { scope: 'public' } });
+      state.abilityRuntime!.cardState[instanceId] = { active: true, faceDown: false, playedRound: state.round.roundNumber };
+    }
+    const placements = state.cards.map(c => ({ instanceId: c.instanceId, controllerId: 'p1', cardType: pack.cards[c.definitionId].cardType, faceDown: false }));
+    rules.processAbilityEvent(state, { id: 'second-placement', type: 'on_card_played', playerId: 'p1', sourceCardId: 'np', playedCards: sameBatch ? placements : placements.slice(1) });
+    const response = rules.getLegalActions(state, 'p1').find(a => a.type === 'resolve_response' && a.cardInstanceId === 'trait');
+    return { state, response };
+  }
+  it.each(targetIds)('%s can only take its reverse branch on a later placement', id => {
+    const { state, response } = place(id);
+    expect(response).toBeDefined();
+    expect(rules.dispatchAbilityCommand(state, 'p1', response!).ok).toBe(true);
+    expect(state.abilityRuntime!.cardState.np?.reversed).toBe(true);
+    expect(state.abilityRuntime!.cardState.np?.attributeOverrides).toBeUndefined();
+    expect(state.abilityRuntime!.pendingDecision?.interaction?.kind).not.toBe('alter_ego_attribute_choice_v1');
+    if (id === 'servant.okita-alt.skill.sc-okita-alt-3') {
+      for (const instanceId of ['discard1','discard2']) state.cards.push({ instanceId, definitionId:'card.cardb1',zone:'discard',ownerPlayerId:'p1',controllerPlayerId:'p1',visibility:{scope:'public'} });
+      const purgatory = rules.getLegalActions(state,'p1').find(a => a.type === 'activate_ability' && a.abilityId === 'sc-okita-alt-3.purgatory');
+      expect(purgatory).toBeDefined();
+      expect(rules.dispatchAbilityCommand(state, 'p1', purgatory!).ok).toBe(true);
+      expect(state.cards.filter(c=>c.zone==='removed_from_game').map(c=>c.instanceId)).toEqual(['discard1','discard2']);
+    }
+  });
+  it('opens attribute selection only for an ordinary target; the same placement batch offers neither branch', () => {
+    const { state, response } = place('card.cardb1');
+    expect(response).toBeDefined();
+    expect(rules.dispatchAbilityCommand(state,'p1',response!).ok).toBe(true);
+    expect(state.abilityRuntime!.pendingDecision).toMatchObject({ interaction:{kind:'alter_ego_attribute_choice_v1'}, min:0, max:3 });
+    expect(place(targetIds[2], true).response).toBeUndefined();
+  });
+});

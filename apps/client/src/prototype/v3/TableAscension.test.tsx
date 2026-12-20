@@ -7,10 +7,11 @@ const c:InspectableCard = {instanceId:'asc',definitionId:'master.test.skill.asce
   visibility:'仅本人',ownerLabel:'你',cardType:'升华技',rulesSummaryZh:'印刷原文',masterSkillKind:'ascension',zone:'skill'};
 const a:ClientAvailableAction={actionId:'a',ownerPlayerId:'p1',kind:'play_card',label:'合法升华能力',
   backendCommand:{type:'activate_ability',cardInstanceId:c.instanceId,abilityId:'asc-ability'}};
-it('renders locked, unlocked, legal and consumed states without a second dispatch path',()=>{
+it('omits the locked slot, renders granted states, and does not dispatch on inspect',()=>{
   const inspect=vi.fn();
   const {rerender}=render(<TableAscensionSlot cards={[]} actions={[]} inspect={inspect}/>);
-  expect(screen.getByText('未解锁')).toBeTruthy();
+  expect(screen.queryByLabelText('御主升华')).toBeNull();
+  expect(screen.queryByText('未解锁')).toBeNull();
   expect(screen.queryByRole('button')).toBeNull();
   rerender(<TableAscensionSlot cards={[c]} actions={[]} inspect={inspect}/>);
   expect(screen.getByRole('button',{name:/已解锁/})).toBeTruthy();

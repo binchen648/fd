@@ -664,7 +664,7 @@ describe('P3-FB2-49 opponent close non-residual cards to one', () => {
       expect(activate(state).ok).toBe(true);
       const firstDecisionId = state.abilityRuntime!.pendingDecision!.id;
       const room = rules.createMatchRoom({ roomId, hostClientId: 'host' });
-      room.session = rules.createMatchSession({
+      room.session = rules.createMatchSession({ eventPoolId: room.eventPoolId,
         humanPlayerId: 'p1', humanPlayerIds: ['p1', 'p2', 'p3'], ...room.getPersistenceContext(),
       });
       room.session.state = state;
@@ -896,7 +896,7 @@ describe('P3-FB2-49 opponent close non-residual cards to one', () => {
 
     const goodRoom = hub.getRoom('fb2-49-hub-good');
     const goodState = setup(); add(goodState, 'p2-a', 'p2'); add(goodState, 'p2-b', 'p2');
-    goodRoom.session = rules.createMatchSession({
+    goodRoom.session = rules.createMatchSession({ eventPoolId: goodRoom.eventPoolId,
       humanPlayerId: 'p1', humanPlayerIds: ['p1', 'p2'], persistenceSecret: PERSISTENCE_SECRET, restorePackKind: 'trusted_authoring_fixture', persistenceScope: goodScope,
     });
     goodRoom.session.state = goodState; goodRoom.status = 'running';
@@ -908,7 +908,7 @@ describe('P3-FB2-49 opponent close non-residual cards to one', () => {
 
     const badRoom = hub.getRoom('fb2-49-hub-bad');
     const badState = setup(); add(badState, 'p2-a', 'p2'); add(badState, 'p2-b', 'p2');
-    badRoom.session = rules.createMatchSession({
+    badRoom.session = rules.createMatchSession({ eventPoolId: badRoom.eventPoolId,
       humanPlayerId: 'p1', humanPlayerIds: ['p1', 'p2'], persistenceSecret: PERSISTENCE_SECRET, restorePackKind: 'trusted_authoring_fixture', persistenceScope: badScope,
     });
     badRoom.session.state = badState; badRoom.status = 'running';
@@ -1134,7 +1134,7 @@ describe('P3-FB2-49 opponent close non-residual cards to one', () => {
 
   it('round-trips ordinary no-FB2 room and fresh-Hub snapshots without persistence-scope coupling', () => {
     const room = rules.createMatchRoom({ roomId: 'fb2-49-ordinary-room', hostClientId: 'host' });
-    room.session = rules.createMatchSession({ humanPlayerId: 'p1', humanPlayerIds: ['p1'], ...room.getPersistenceContext() });
+    room.session = rules.createMatchSession({ eventPoolId: room.eventPoolId, humanPlayerId: 'p1', humanPlayerIds: ['p1'], ...room.getPersistenceContext() });
     room.status = 'running';
     const roomSnapshot = structuredClone(room.serializeRoom());
     expect(roomSnapshot.session?.opponentCloseToOneReplayManifest).toBeUndefined();
@@ -1143,7 +1143,7 @@ describe('P3-FB2-49 opponent close non-residual cards to one', () => {
     const hub = rules.createMatchRoomHub();
     hub.createRoom({ roomId: 'fb2-49-ordinary-hub', hostClientId: 'host' });
     const hubRoom = hub.getRoom('fb2-49-ordinary-hub');
-    hubRoom.session = rules.createMatchSession({ humanPlayerId: 'p1', humanPlayerIds: ['p1'], ...hubRoom.getPersistenceContext() });
+    hubRoom.session = rules.createMatchSession({ eventPoolId: hubRoom.eventPoolId, humanPlayerId: 'p1', humanPlayerIds: ['p1'], ...hubRoom.getPersistenceContext() });
     hubRoom.status = 'running';
     const hubSnapshot = structuredClone(hub.serialize());
     expect(hubSnapshot.rooms[0]?.session?.opponentCloseToOneReplayManifest).toBeUndefined();
@@ -1317,7 +1317,7 @@ describe('P3-FB2-49 opponent close non-residual cards to one', () => {
     const room = hub.getRoom(roomId);
     const state = setup(); add(state, 'p2-a', 'p2'); add(state, 'p2-b', 'p2');
     expect(activate(state).ok).toBe(true);
-    room.session = rules.createMatchSession({
+    room.session = rules.createMatchSession({ eventPoolId: room.eventPoolId,
       humanPlayerId: 'p1', humanPlayerIds: ['p1', 'p2'], persistenceSecret: PERSISTENCE_SECRET, restorePackKind: 'trusted_authoring_fixture', persistenceScope: PERSISTENCE_SCOPE,
     });
     room.session.state = state;

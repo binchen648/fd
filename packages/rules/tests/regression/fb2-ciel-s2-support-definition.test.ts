@@ -139,6 +139,10 @@ describe('P3-FB2-22 recovery Ciel s2 support definition', () => {
       id: 'ciel-uncontested-win', type: 'after_controller_wins_battle', playerId: 'p1',
       battleResult: { winners: ['p1'], loserIds: [] },
     });
+    const reward = rules.getLegalActions(state, 'p1').find(action =>
+      action.type === 'resolve_response' && action.abilityId === 'exorcism-uncontested-win');
+    expect(reward).toBeDefined();
+    expect(rules.dispatchAbilityCommand(state, 'p1', reward!).ok).toBe(true);
     expect(state.players[0]!.vp).toBe(6);
   });
 
@@ -158,5 +162,30 @@ describe('P3-FB2-22 recovery Ciel s2 support definition', () => {
       battleResult: { winners: ['p1'], loserIds: ['p2'] },
     });
     expect(state.players[0]!.vp).toBe(0);
+  });
+});
+
+
+describe('formal printed combat stage reward metadata', () => {
+  it('offers Ciel exorcism after uncontested victory without granting VP when declined', () => {
+    const state = setup();
+    const source = addCiel(state);
+    expect(rules.dispatchAbilityCommand(state, 'p1', { type: 'play_card', cardInstanceId: source }).ok).toBe(true);
+    state.players[0]!.locationId = 'miyama_town';
+    for (const opponent of state.players.slice(1)) opponent.locationId = 'shinto';
+    rules.advanceAbilityPhase(state, 'battle');
+    const before = state.players[0]!.vp;
+    rules.processAbilityEvent(state, {
+      id: 'ciel-voluntary-uncontested-win', type: 'after_controller_wins_battle', playerId: 'p1',
+      battleResult: { winners: ['p1'], loserIds: [] },
+    });
+    const response = rules.getLegalActions(state, 'p1').find(action =>
+      action.type === 'resolve_response' && action.abilityId === 'exorcism-uncontested-win');
+    expect(response).toBeDefined();
+    expect(state.players[0]!.vp).toBe(before);
+    const pass = rules.getLegalActions(state, 'p1').find(action => action.type === 'decline_this_window');
+    expect(pass).toBeDefined();
+    expect(rules.dispatchAbilityCommand(state, 'p1', pass!).ok).toBe(true);
+    expect(state.players[0]!.vp).toBe(before);
   });
 });

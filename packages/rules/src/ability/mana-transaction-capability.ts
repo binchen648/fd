@@ -1,3 +1,6 @@
+import { alicePhantom, presentInExactField } from './alice-play-and-loss';
+import { groupedAt, groupLocation } from './moon-merge';
+import type { LocationId } from '../schema/location';
 import type { GameState } from '../schema/game';
 import { isActiveCardSource } from '../core/card-source-state';
 import { getEnabledLocations } from '../core/map-engine';
@@ -34,37 +37,44 @@ function sourceAbilities(state: GameState, predicate: (ability: AuthoringAbility
 function battlefield(state: GameState, locationId: string | undefined): boolean {
   return !!locationId && getEnabledLocations(state.map, state.locationConfig).some((entry) => entry.id === locationId && entry.tags.includes('battlefield'));
 }
-export interface ManaSpendRewardInstruction { controllerId: string; sourceCardId: string; abilityId: string; amount: 2 }
+export interface ManaSpendRewardInstruction { controllerId: string; sourceCardId: string; abilityId: string; amount: 2; locationId: LocationId }
 export function collectSameLocationManaSpendRewards(state: GameState, spenderId: string, amount: number, paymentLocationId?: string): ManaSpendRewardInstruction[] {
   if (state.abilityRuntime?.preventEffects || !Number.isSafeInteger(amount) || amount < 2) return [];
   const spender = state.players.find((candidate) => candidate.id === spenderId && candidate.status === 'active');
-  const location = paymentLocationId ?? spender?.locationId;
-  if (!spender || !location) return [];
-  return sourceAbilities(state, isAcceptedSameLocationManaSpendRewardAbility)
-    .filter(({ controllerId }) => controllerId !== spenderId && state.players.some((candidate) =>
-      candidate.id === controllerId && candidate.status === 'active' && candidate.locationId === location))
-    .map(({ controllerId, sourceCardId, ability }) => ({ controllerId, sourceCardId, abilityId: ability.id, amount: 2 as const }));
+  if (!spender) return [];
+  return sourceAbilities(state, isAcceptedSameLocationManaSpendRewardAbility).flatMap(({controllerId,sourceCardId,ability})=>{
+    const controller=state.players.find(p=>p.id===controllerId && p.id!==spenderId && p.status==='active');
+    const field=controller?.locationId;
+    if (!field || (paymentLocationId!==undefined ? paymentLocationId!==field : !presentInExactField(state,spenderId,spender.locationId,field))) return [];
+    return [{controllerId,sourceCardId,abilityId:ability.id,amount:2 as const,locationId:field}];
+  });
 }
 
-export function addManaTransactionRoundPower(state: GameState, playerId: string, amount: number): void {
+export function addManaTransactionRoundPower(state: GameState, playerId: string, amount: number) {
   const runtime = state.abilityRuntime;
   if (!runtime) return;
   if (runtime.roundTotalPowerAdjustments.round !== state.round.roundNumber) {
     runtime.roundTotalPowerAdjustments = {round:state.round.roundNumber,byPlayer:{}};
   }
   const power = runtime.roundTotalPowerAdjustments.byPlayer;
-  const next = (power[playerId] ?? 0) + amount;
+  const before=power[playerId]??0;
+  const next = before + amount;
   if (!Number.isSafeInteger(next)) throw new Error('Invalid mana transaction power.');
   power[playerId] = next;
+  return {before,after:next};
 }
 
 function overflowDefeatSources(state: GameState, recipient: GameState['players'][number]) {
-  if (!recipient.locationId || !battlefield(state,recipient.locationId)) return [];
-  return sourceAbilities(state,isAcceptedOpponentManaOverflowDefeatAbility).filter(({controllerId}) =>
-    controllerId !== recipient.id && state.players.some(controller => controller.id === controllerId &&
-      controller.status === 'active' && controller.locationId === recipient.locationId) &&
-    !isProtectedFromOpponentEffects(state,recipient.id,controllerId) &&
-    !immuneToEffectDefeat(state,recipient.id,recipient.locationId!));
+  const closed=(state as GameState & {modeState?:{closedLocations?:LocationId[]}}).modeState?.closedLocations??[];
+  return sourceAbilities(state,isAcceptedOpponentManaOverflowDefeatAbility).flatMap(source=>{
+    const location=state.players.find(p=>p.id===source.controllerId && p.id!==recipient.id && p.status==='active')?.locationId;
+    if (!location || closed.includes(location)) return [];
+    const field=groupLocation(state,location);
+    if (closed.includes(field) || !battlefield(state,field) ||
+        ![recipient.locationId,alicePhantom(state,recipient.id)?.location].some(l=>l && !closed.includes(l) && groupedAt(state,l,field)) ||
+        isProtectedFromOpponentEffects(state,recipient.id,source.controllerId,location) || immuneToEffectDefeat(state,recipient.id,field)) return [];
+    return [{...source,field}];
+  });
 }
 export function hasStorageManaOverflowReaction(state: GameState, playerId: string): boolean {
   if (state.abilityRuntime?.preventEffects) return false;
@@ -81,22 +91,22 @@ export function applyStorageManaOverflowReactions(state: GameState, recipientId:
 
   for (const { sourceCardId, controllerId, ability } of sourceAbilities(state, isAcceptedSelfManaOverflowPowerCloseAbility)) {
     if (controllerId !== recipientId) continue;
-    addManaTransactionRoundPower(state, controllerId, 5);
+    const roundPower=addManaTransactionRoundPower(state, controllerId, 5);
     runtime.cardState[sourceCardId]!.manaOverflowCloseAfterBattle = { round: state.round.roundNumber, sourceAbilityId: ability.id };
     runtime.events.push({ type: 'mana_storage_overflow_power_added', playerId: controllerId, sourceCardId, abilityId: ability.id,
-      resource: 'mana', requestedDelta: storageOverflowAmount, delta: 5 });
+      requestedDelta: storageOverflowAmount, ...(roundPower?{roundPower}:{}) });
   }
 
-  for (const { sourceCardId, controllerId, ability } of overflowDefeatSources(state,recipient)) {
+  for (const { sourceCardId, controllerId, ability, field } of overflowDefeatSources(state,recipient)) {
     const source = state.cards.find(card => card.instanceId === sourceCardId)!;
     const facts = (runtime.effectDefeats ??= []);
     if (!facts.some(fact => fact.round === state.round.roundNumber && fact.sourceCardId === sourceCardId &&
         fact.controllerId === controllerId && fact.targetPlayerIds.includes(recipientId))) {
-      facts.push({round:state.round.roundNumber, battlefieldId:recipient.locationId!, controllerId,
+      facts.push({round:state.round.roundNumber, battlefieldId:field, controllerId,
         sourceCardId, sourceDefinitionId:source.definitionId, abilityId:ability.id, targetPlayerIds:[recipientId]});
+      runtime.events.push({ type:'player_defeated_by_mana_overflow', playerId:recipientId, controllerId,
+        sourceCardId, abilityId:ability.id, battlefieldId:field, requestedDelta:storageOverflowAmount });
     }
-    runtime.events.push({ type: 'player_defeated_by_mana_overflow', playerId: recipientId, controllerId,
-      sourceCardId, abilityId: ability.id, resource: 'mana', requestedDelta: storageOverflowAmount });
   }
 }
 

@@ -1,11 +1,16 @@
 import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto';
 import { closeSync, existsSync, fsyncSync, mkdirSync, openSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
+import { performance } from 'node:perf_hooks';
 import { gzipSync, gunzipSync } from 'node:zlib';
-import type { MatchRoom, MatchRoomHub, MatchRoomHubSnapshot } from '@fd/rules';
+import type { MatchRoomHub } from '@fd/rules';
+import { decodeStoredRooms, encodeStoredRooms, type StoredRooms } from './room-store-codec';
 
-type RoomContext = ReturnType<MatchRoom['getPersistenceContext']>;
-interface StoredRooms { version: 1; snapshot: MatchRoomHubSnapshot; contexts: Array<[string, RoomContext]> }
+export interface RoomWriteProfile {
+  snapshotMs: number;
+  encodeAndEncryptMs: number;
+  atomicWriteMs: number;
+}
 
 /** Private single-process store. Never expose either this file or its key over HTTP. */
 export class RoomStore {
@@ -70,8 +75,7 @@ export class RoomStore {
       decipher.setAAD(Buffer.from(`fd-room-store-v${envelope.version}`));
       decipher.setAuthTag(Buffer.from(envelope.tag, 'base64'));
       const plaintext = Buffer.concat([decipher.update(Buffer.from(envelope.data, 'base64')), decipher.final()]);
-      const stored = JSON.parse((envelope.version === 2 ? gunzipSync(plaintext) : plaintext).toString('utf8')) as StoredRooms;
-      if (stored.version !== 1 || !Array.isArray(stored.snapshot?.rooms) || !Array.isArray(stored.contexts)) throw new Error('Invalid durable state payload');
+      const stored = decodeStoredRooms((envelope.version === 2 ? gunzipSync(plaintext) : plaintext).toString('utf8'));
       const contexts = new Map(stored.contexts);
       if (contexts.size !== stored.contexts.length || contexts.size !== stored.snapshot.rooms.length) throw new Error('Invalid durable room contexts');
       for (const room of stored.snapshot.rooms) {
@@ -83,16 +87,19 @@ export class RoomStore {
       hub.restore(stored.snapshot, contexts);
     } catch { throw new Error('Durable room store could not be validated; state preserved'); }
   }
-  save(hub: MatchRoomHub): void {
+  save(hub: MatchRoomHub, measure = false): RoomWriteProfile | undefined {
     // No await/callback between borrowing history and encoding it. The default
     // public snapshot API still copies; authority digests/seals are unchanged.
+    const snapshotStart = measure ? performance.now() : 0;
     const snapshot = hub.serialize(false);
     const stored: StoredRooms = { version: 1, snapshot, contexts: snapshot.rooms.map(room => [room.roomId, hub.getRoom(room.roomId).getPersistenceContext()]) };
+    const encodeStart = measure ? performance.now() : 0;
     const iv = randomBytes(12); const cipher = createCipheriv('aes-256-gcm', this.key, iv);
     cipher.setAAD(Buffer.from('fd-room-store-v2'));
-    const compressed = gzipSync(JSON.stringify(stored), { level: 1 });
+    const compressed = gzipSync(encodeStoredRooms(stored), { level: 1 });
     const data = Buffer.concat([cipher.update(compressed), cipher.final()]);
     const text = JSON.stringify({ version: 2, iv: iv.toString('base64'), tag: cipher.getAuthTag().toString('base64'), data: data.toString('base64') });
+    const writeStart = measure ? performance.now() : 0;
     const temporary = `${this.file}.${process.pid}.tmp`;
     const fd = openSync(temporary, 'w', 0o600);
     try { writeFileSync(fd, text); fsyncSync(fd); } finally { closeSync(fd); }
@@ -102,6 +109,8 @@ export class RoomStore {
       const directory = openSync(dirname(this.file), 'r');
       try { fsyncSync(directory); } finally { closeSync(directory); }
     }
+    return measure ? { snapshotMs: encodeStart - snapshotStart, encodeAndEncryptMs: writeStart - encodeStart,
+      atomicWriteMs: performance.now() - writeStart } : undefined;
   }
   close(): void {
     if (!this.ownsLock) return;

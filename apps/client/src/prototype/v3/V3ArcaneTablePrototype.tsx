@@ -418,7 +418,7 @@ export function V3ArcaneTablePrototype() {
                   {expandedSeat.battleState?.totalPower !== null &&
                   expandedSeat.battleState?.totalPower !== undefined
                     ? `合计威力 ${expandedSeat.battleState.totalPower}`
-                    : `战果 ${expandedSeat.vp} VP`}
+                    : `战果 ${expandedSeat.vp}`}
                   {expandedSeat.battleState?.battleDefeated
                     ? ' · ✕ 本回合败北（无胜者资格）'
                     : ''}

@@ -1,3 +1,5 @@
+import type { MatchClientState } from '@fd/rules/match-session';
+import { currentEventBuffs } from './event-buffs';
 import { resolveProjectedTokenImageUrl } from '../../../state/fd-asset-registry';
 import { useEffect, useRef, useState } from 'react';
 import {
@@ -16,6 +18,8 @@ import { vfxDispatcher } from '../vfx/VfxDispatcher';
  */
 interface StatusRailProps {
   rawTokens: unknown;
+  eventView?: MatchClientState['view'];
+  locationLabels?: ReadonlyMap<string,string>;
   ownerPlayerId?: string;
   publicOnly?: boolean;
   maxVisible?: number;
@@ -27,7 +31,7 @@ export function V3PlayerStatusRail(props: StatusRailProps) {
   return <StatusRail key={scope} {...props} />;
 }
 
-function StatusRail({ rawTokens, ownerPlayerId, publicOnly, maxVisible = 6 }: StatusRailProps) {
+function StatusRail({ rawTokens, ownerPlayerId, publicOnly, maxVisible = 6, eventView, locationLabels }: StatusRailProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const prevStacksRef = useRef<Map<string, number>>(new Map());
   const initializedRef = useRef(false);
@@ -36,6 +40,9 @@ function StatusRail({ rawTokens, ownerPlayerId, publicOnly, maxVisible = 6 }: St
   const [overflowOpen, setOverflowOpen] = useState(false);
 
   const triggerRef = useRef<HTMLButtonElement | null>(null);
+  const eventBuffs = currentEventBuffs(eventView,ownerPlayerId,locationLabels);
+  const [eventKey,setEventKey] = useState<string | null>(null);
+  const selectedEvent = eventBuffs.find(b=>b.key===eventKey);
   const normalized = normalizeProjectedTokens(rawTokens);
   const projected = publicOnly ? filterPublicTokens(normalized) : normalized;
   const tokens = projected ?? [];
@@ -84,6 +91,7 @@ function StatusRail({ rawTokens, ownerPlayerId, publicOnly, maxVisible = 6 }: St
 
   function closeInspection() {
     setInspectedTokenId(null);
+    setEventKey(null);
     setOverflowOpen(false);
     triggerRef.current?.focus({ preventScroll: true });
   }
@@ -94,7 +102,8 @@ function StatusRail({ rawTokens, ownerPlayerId, publicOnly, maxVisible = 6 }: St
   useEffect(() => {
     if (inspectedTokenId && !inspectedToken) setInspectedTokenId(null);
     if (overflowOpen && !hiddenCount) setOverflowOpen(false);
-    if (!inspectedTokenId && !overflowOpen) return undefined;
+    if (eventKey && !selectedEvent) setEventKey(null);
+    if (!inspectedTokenId && !overflowOpen && !eventKey) return undefined;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         closeInspection();
@@ -102,13 +111,13 @@ function StatusRail({ rawTokens, ownerPlayerId, publicOnly, maxVisible = 6 }: St
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [inspectedTokenId, inspectedToken, overflowOpen, hiddenCount]);
+  }, [inspectedTokenId, inspectedToken, overflowOpen, hiddenCount, eventKey, selectedEvent?.key]);
   const inspectedTokenImage = inspectedToken && resolveProjectedTokenImageUrl(inspectedToken.id);
 
   return (
     <div
       ref={containerRef}
-      className={`v3-f05d-status-rail ${tokens.length === 0 ? 'is-empty' : 'is-populated'}`}
+      className={`v3-f05d-status-rail ${tokens.length === 0 && !eventBuffs.length ? 'is-empty' : 'is-populated'}`}
       role="region"
       aria-label={publicOnly ? '公开状态与标记' : '本家状态与标记轨'}
       data-f05d-status-rail="true"
@@ -116,7 +125,7 @@ function StatusRail({ rawTokens, ownerPlayerId, publicOnly, maxVisible = 6 }: St
       data-token-state={projected === undefined ? 'unprojected' : tokens.length ? 'populated' : 'empty'}
       data-token-owner-bar={ownerPlayerId}
     >
-      {tokens.length === 0 ? (
+      {tokens.length === 0 && !eventBuffs.length ? (
         <div className="v3-f05d-status-rail__empty">
           {projected !== undefined && (
             <span className="v3-f05d-status-rail__empty-text">{publicOnly ? '无公开状态' : '无常驻状态'}</span>
@@ -126,6 +135,13 @@ function StatusRail({ rawTokens, ownerPlayerId, publicOnly, maxVisible = 6 }: St
       ) : (
         <>
           <div className="v3-f05d-status-rail__track">
+            {eventBuffs.map(buff=>(
+              <button key={buff.key} type="button" data-event-buff className="v3-f05d-rail-chip is-buff"
+                title={[buff.field,...buff.details].join(' · ')} aria-expanded={eventKey===buff.key}
+                onClick={e=>{triggerRef.current=e.currentTarget;setInspectedTokenId(null);setOverflowOpen(false);setEventKey(eventKey===buff.key?null:buff.key);}}>
+                《{buff.name}》
+              </button>
+            ))}
             {visible.map((tk) => {
               const tooltip = [tk.labelZh + ' ×' + tk.stacks, tokenStatusText(tk), tk.summaryZh].filter(Boolean).join(' · ');
               const isSelected = inspectedTokenId === tk.id;
@@ -149,6 +165,7 @@ function StatusRail({ rawTokens, ownerPlayerId, publicOnly, maxVisible = 6 }: St
                   aria-expanded={isSelected}
                   onClick={(event) => {
                     triggerRef.current = event.currentTarget;
+                    setEventKey(null);
                     setOverflowOpen(false);
                     setInspectedTokenId((curr) => (curr === tk.id ? null : tk.id));
                   }}
@@ -171,6 +188,7 @@ function StatusRail({ rawTokens, ownerPlayerId, publicOnly, maxVisible = 6 }: St
                 onClick={(event) => {
                   triggerRef.current = event.currentTarget;
                   setInspectedTokenId(null);
+                  setEventKey(null);
                   setOverflowOpen((v) => !v);
                 }}
               >
@@ -179,6 +197,11 @@ function StatusRail({ rawTokens, ownerPlayerId, publicOnly, maxVisible = 6 }: St
             </div>
           )}
 
+          {selectedEvent && <div className="v3-f05d-rail-popover" role="dialog" aria-label="事件影响">
+            <div className="v3-f05d-rail-popover__head"><strong>{selectedEvent.name} · {selectedEvent.field}</strong>
+              <button type="button" onClick={closeInspection} aria-label="关闭事件影响">✕</button></div>
+            {selectedEvent.details.map((line,i)=><p key={i} className="v3-f05d-rail-popover__desc">{line}</p>)}
+          </div>}
           {inspectedToken && (
             <div className="v3-f05d-rail-popover" role="dialog" aria-label={`状态详情：${inspectedToken.labelZh}`}>
               <div className="v3-f05d-rail-popover__head">

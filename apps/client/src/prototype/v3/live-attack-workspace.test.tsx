@@ -62,6 +62,35 @@ describe('master attack cards and complete staged display', () => {
     rerender(<V3MasterAttackCards cards={[support]} actions={[]} onDispatch={dispatch} onInspect={vi.fn()} />);
     expect(screen.getByRole('button', { name: '追加 援护射击' })).toBeDisabled();
   });
+  it('stages the selected face before direct play and keeps direct-only faces available', () => {
+    const { support } = maiyaCards();
+    const dispatch = vi.fn();
+    const make = (type: 'play_card' | 'stage_attack_card', faceDown: boolean): ClientAvailableAction => ({
+      actionId: type + '-' + faceDown,
+      kind: 'play_card',
+      ownerPlayerId: 'p3',
+      label: type,
+      sourceCardInstanceId: support.instanceId,
+      backendCommand: { type, cardInstanceId: support.instanceId, ...(faceDown ? { faceDown } : {}) },
+    });
+    const directUp = make('play_card', false);
+    const directDown = make('play_card', true);
+    const stageUp = make('stage_attack_card', false);
+    const stageDown = make('stage_attack_card', true);
+    const { rerender } = render(<V3MasterAttackCards cards={[support]} actions={[directUp, directDown, stageUp, stageDown]}
+      onDispatch={dispatch} onInspect={vi.fn()} />);
+    fireEvent.click(screen.getByRole('button', { name: '明置 援护射击' }));
+    expect(dispatch).toHaveBeenCalledExactlyOnceWith(stageUp);
+    dispatch.mockClear();
+    fireEvent.click(screen.getByRole('button', { name: '暗置 援护射击' }));
+    expect(dispatch).toHaveBeenCalledExactlyOnceWith(stageDown);
+
+    rerender(<V3MasterAttackCards cards={[support]} actions={[directUp, directDown, stageUp]} onDispatch={dispatch} onInspect={vi.fn()} />);
+    dispatch.mockClear();
+    fireEvent.click(screen.getByRole('button', { name: '暗置 援护射击' }));
+    expect(dispatch).toHaveBeenCalledExactlyOnceWith(directDown);
+  });
+
   it('shows two ordinary cards and every additional card in separate lists', () => {
     const { fixture, support } = maiyaCards();
     const ordinary = fixture.cards.filter(c=>fixture.self.hand.includes(c.instanceId)).slice(0,2);

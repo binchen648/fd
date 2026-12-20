@@ -121,7 +121,7 @@ describe('DR-P01 authoritative action turn', () => {
     rejectAtomically(session, { type: 'stage_attack_card', cardInstanceId: hand.instanceId });
   });
 
-  it('requires all remaining hand cards when hand has one or two, and supports only-one or empty batches', () => {
+  it('uses the playable hand count when skills are unavailable at zero mana', () => {
     for (const count of [0, 1, 2]) {
       const session = actionSession();
       const hand = session.state.cards.filter(c => c.ownerPlayerId === 'p1' && c.zone === 'hand');
@@ -169,7 +169,7 @@ describe('DR-P01 authoritative action turn', () => {
     expect(session.passPriority('p1').ok).toBe(true);
   });
 
-  it('plays the largest affordable hand subset when individually affordable mandatory cards cost too much together', () => {
+  it('plays the largest affordable hand subset when individually affordable hand cards cost too much together', () => {
     const session = actionSession();
     const hand = session.state.cards.filter(card => card.ownerPlayerId === 'p1' && card.zone === 'hand');
     hand[0]!.definitionId = 'servant.tomoe.skill.sc-tomoe-2';
@@ -207,7 +207,7 @@ describe('DR-P01 authoritative action turn', () => {
     expect(session.passPriority('p1').ok).toBe(true);
   });
 
-  it('uses affordable skill sources only behind the unchanged eight-mana gate when the mandatory hand batch is too expensive', () => {
+  it('uses affordable skill sources only behind the unchanged eight-mana gate when two hand cards are too expensive together', () => {
     const session = actionSession();
     const hand = session.state.cards.filter(card => card.ownerPlayerId === 'p1' && card.zone === 'hand');
     hand.forEach((card, index) => { card.definitionId = 'servant.ereshkigal.skill.sc-ereshkigal-3'; if (index > 1) card.zone = 'deck'; });
@@ -293,6 +293,32 @@ describe('DR-P01 authoritative action turn', () => {
     expect(session.getPlayerView('p1').actionTurn).toEqual({ movement: 'skipped', regularPlay: 'complete' });
   });
 
+  it('plays Dash while engaged, pays only its printed cost and moves exactly one step along an arrow', () => {
+    const s = actionSession();
+    const actor = s.state.players[0]!;
+    actor.locationId = s.state.players[1]!.locationId = 'miyama_town';
+    expect(actor.servantCardId).not.toBe('servant.drake');
+    const dash = s.state.cards.find(c => c.ownerPlayerId === actor.id && c.definitionId === 'basic.surveil')!;
+    const luck = s.state.cards.find(c => c.ownerPlayerId === actor.id && c.definitionId === 'basic.luck')!;
+    for (const c of [dash, luck]) { c.zone = 'hand'; c.visibility = { scope: 'owner_only', ownerPlayerId: actor.id }; }
+    expect(s.getPlayerView(actor.id).legalActions.some(a => a.type === 'normal_move')).toBe(false);
+    expect(command(s, { type: 'skip_normal_move' }).ok).toBe(true);
+    for (const c of [dash, luck]) expect(command(s, { type: 'stage_attack_card', cardInstanceId: c.instanceId }).ok).toBe(true);
+    expect(command(s, { type: 'confirm_staged_attack' }).ok).toBe(true);
+    const now = () => s.state.players.find(p => p.id === actor.id)!;
+    expect(now().mana).toBe(9);
+    const activation = s.getPlayerView(actor.id).legalActions.find(a => a.type === 'activate_ability' && a.cardInstanceId === dash.instanceId && a.abilityId === 'basic.surveil.battle-dash');
+    expect(activation).toBeDefined();
+    expect(command(s, activation).ok).toBe(true);
+    const target = s.getPlayerView(actor.id).legalActions.find(a => a.type === 'choose_target');
+    if (target?.type !== 'choose_target') throw Error('Dash did not open its movement window');
+    expect(target.candidates).toEqual(['shinto']);
+    for (const id of ['recon', 'magic_workshop']) rejectAtomically(s, { type: 'choose_target', decisionId: target.decisionId, selectedIds: [id] });
+    expect(command(s, { type: 'choose_target', decisionId: target.decisionId, selectedIds: ['shinto'] }).ok).toBe(true);
+    expect(now().locationId).toBe('shinto');
+    expect(now().mana).toBe(9);
+    expect(s.getPlayerView(actor.id).legalActions).not.toContainEqual(activation);
+  });
   it('keeps effect movement and Time Alter effect play separate from both ordinary action quotas', () => {
     const session = actionSession();
     session.state.players[0]!.locationId = 'miyama_town';
@@ -339,17 +365,26 @@ describe('DR-P01 authoritative action turn', () => {
     costly.state.players[0]!.mana = 8;
     costly.state.cards.find(c => c.instanceId === 'p1-servant.tomoe.skill.sc-tomoe-2')!.definitionId = 'servant.ereshkigal.skill.sc-ereshkigal-3';
     expect(command(costly, { type: 'skip_normal_move' }).ok).toBe(true);
-    expect(command(costly, { type: 'stage_attack_card', cardInstanceId: 'p1-servant.tomoe.skill.sc-tomoe-2' }).ok).toBe(true);
-    rejectAtomically(costly, { type: 'stage_attack_card', cardInstanceId: 'p1-servant.tomoe.skill.sc-tomoe-3' });
+    const first = { type: 'stage_attack_card', cardInstanceId: 'p1-servant.tomoe.skill.sc-tomoe-2' };
+    const second = { type: 'stage_attack_card', cardInstanceId: 'p1-servant.tomoe.skill.sc-tomoe-3' };
+    expect(costly.getPlayerView('p1').legalActions).toEqual(expect.arrayContaining([first, second]));
+    expect(command(costly, first).ok).toBe(true);
+    expect(costly.getPlayerView('p1').legalActions).not.toContainEqual(second);
+    rejectAtomically(costly, second);
+    rejectAtomically(costly, { type: 'confirm_staged_attack' });
+    expect(costly.state.players[0]!.mana).toBe(8);
   });
 
-  it('forces the only hand card into a two-source batch', () => {
+  it('offers both the remaining hand card and a second skill after staging one skill', () => {
     const session = actionSession();
-    session.state.cards.filter(c => c.ownerPlayerId === 'p1' && c.zone === 'hand').slice(1).forEach(c => { c.zone = 'deck'; });
+    const hand = session.state.cards.filter(c => c.ownerPlayerId === 'p1' && c.zone === 'hand');
+    hand.slice(1).forEach(c => { c.zone = 'deck'; });
     expect(command(session, { type: 'skip_normal_move' }).ok).toBe(true);
     expect(command(session, { type: 'stage_attack_card', cardInstanceId: 'p1-servant.tomoe.skill.sc-tomoe-1' }).ok).toBe(true);
-    rejectAtomically(session, { type: 'stage_attack_card', cardInstanceId: 'p1-servant.tomoe.skill.sc-tomoe-2' });
-    expect(session.getPlayerView('p1').legalActions.filter(a => a.type === 'stage_attack_card').every(a => a.type === 'stage_attack_card' && session.state.cards.find(c => c.instanceId === a.cardInstanceId)?.zone === 'hand')).toBe(true);
+    rejectAtomically(session, { type: 'confirm_staged_attack' });
+    const actions = session.getPlayerView('p1').legalActions;
+    expect(actions).toContainEqual({ type: 'stage_attack_card', cardInstanceId: hand[0]!.instanceId, faceDown: true });
+    expect(actions).toContainEqual({ type: 'stage_attack_card', cardInstanceId: 'p1-servant.tomoe.skill.sc-tomoe-2' });
   });
 
   it('reveals the hand only for the explicit all-face-up-forbidden fallback, then completes face-down', () => {

@@ -1,3 +1,4 @@
+import { doHasProcessedEvent } from '../do-incremental-capture';
 import type { GameState } from '../schema/game';
 import { grantMana } from '../core/rule-overrides';
 import { getEffectiveCardAttributes } from './card-instance-state';
@@ -233,7 +234,7 @@ export function canExecuteDefinitionDeclarationDeckEffect(state: GameState, ctx:
     const player = state.players.find(entry => entry.id === ctx.controllerId);
     if (player?.status !== 'active' ||
         state.round.activePhase !== 'advance' || !ctx.event?.locationId || ctx.event.locationId !== player.locationId ||
-        !runtime(state).processedEvents.includes(ctx.event.id)) return false;
+        !doHasProcessedEvent(runtime(state).processedEvents, ctx.event.id)) return false;
   }
   const effect = ability.effects[0]!;
   if (isSetOwnedDefinitionSkillActiveEffect(effect)) {
@@ -332,8 +333,11 @@ export function applyDueExactDeckRebuilds(state: GameState, round: number): void
   for (const entry of due) {
     const player = state.players.find((candidate) => candidate.id === entry.controllerId); if (!player) throw new Error('EXACT_DECK_REBUILD_PLAYER_MISSING');
     for (const physical of state.cards.filter((card) => card.ownerPlayerId === entry.controllerId && ['hand','deck','discard'].includes(card.zone))) {
-      physical.zone = 'removed_from_game'; physical.visibility = { scope: 'public' };
-      const cardState = r.cardState[physical.instanceId]; if (cardState) { cardState.active = false; cardState.faceDown = false; }
+      const cardState = r.cardState[physical.instanceId];
+      const wasPublic = physical.visibility.scope === 'public' && cardState?.faceDown !== true;
+      physical.zone = 'removed_from_game';
+      physical.visibility = wasPublic ? { scope: 'public' } : { scope: 'owner_only', ownerPlayerId: physical.ownerPlayerId };
+      if (cardState) { cardState.active = false; cardState.faceDown = false; }
     }
     entry.definitionIds.forEach((definitionId, index) => {
       if (!r.pack.cards[definitionId]) throw new Error('EXACT_DECK_REBUILD_DEFINITION_MISSING');

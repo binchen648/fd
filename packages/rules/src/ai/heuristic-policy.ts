@@ -1,7 +1,9 @@
 import type { LegalAction } from '../ability/types';
 import { decisionContext, type Choice, type Context } from './context';
+import { preferColourBurst } from './evaluators/okita-burst';
 import { evaluateAction } from './evaluators/action';
 import { evaluateBattleSeal, evaluateRidingOffer, evaluateRidingTargets, preferRegularBattlePlay } from './evaluators/battle-plan';
+import { preferPublicHowlBurst } from './evaluators/public-howl-burst';
 import { evaluateIndependentAction } from './evaluators/class-scoring';
 import { evaluateDeploy, locationScore } from './evaluators/deploy';
 import { assessRoundRoute, canCompareRoundRoutes } from './evaluators/round-route';
@@ -95,7 +97,10 @@ export class HeuristicPolicy implements AiPolicy {
     const ctx = decisionContext(input);
     const random = createAiRandom(input.seed, input.seat, input.view.revision);
     const { mandatory, actions } = offers(input);
-    const tactic = matchPresencePower(ctx,actions) ?? preferRegularBattlePlay(ctx,actions);
+    const howl=preferPublicHowlBurst(ctx);
+    const legalHowl=howl&&actions.find(a=>howl.command===a);
+    if(legalHowl&&feasible(ctx,legalHowl,howl))return howl;
+    const tactic = matchPresencePower(ctx,actions) ?? preferColourBurst(ctx,actions) ?? preferRegularBattlePlay(ctx,actions);
     const compareRoutes = canCompareRoundRoutes(ctx,actions);
     let best: Choice | undefined;
     for (const offer of actions) {

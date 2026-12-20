@@ -238,12 +238,13 @@ export class VfxDispatcher {
    * Dispatches a single gameplay visual event to its ONE designated visual handler.
    * Returns true if the event was accepted for dispatch (not deduplicated).
    */
-  public dispatch(event: UnifiedVfxEvent): boolean {
+  public dispatch(event: UnifiedVfxEvent, presentationPace = 1): boolean {
     if (!this.remember(event.eventId)) return false;
 
     switch (event.kind) {
       case 'skill_activate':
         return this.micro.emitSkillActivate({
+          presentationPace,
           eventId: event.eventId,
           targetRect: event.targetRect,
           cardId: event.cardId,
@@ -277,6 +278,7 @@ export class VfxDispatcher {
       case 'resource_delta':
         // Single player-adjacent numeric feedback (per-player coalesced) — NEVER duplicates legacy floater
         return this.micro.emitNumericDelta({
+          presentationPace,
           eventId: event.eventId,
           coalesceKey: `${event.resource.toLowerCase()}:${event.playerId}`,
           targetRect: event.targetRect,
@@ -318,6 +320,7 @@ export class VfxDispatcher {
         }
         // Normal face-up confirm play: single comet + landing impact frame (no duplicate card flight)
         return this.micro.emitPlayComet({
+          presentationPace,
           eventId: event.eventId,
           fromRect: event.fromRect,
           toRect: event.toRect,
@@ -452,10 +455,10 @@ export class VfxDispatcher {
     }
   }
 
-  public dispatchBatch(events: readonly UnifiedVfxEvent[]): number {
+  public dispatchBatch(events: readonly UnifiedVfxEvent[], presentationPace = 1): number {
     let accepted = 0;
     for (const ev of events) {
-      if (this.dispatch(ev)) accepted += 1;
+      if (this.dispatch(ev, presentationPace)) accepted += 1;
     }
     return accepted;
   }

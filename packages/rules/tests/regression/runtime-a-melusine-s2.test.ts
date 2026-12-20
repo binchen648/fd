@@ -7,7 +7,10 @@ import { createSeededGameState } from '../../src/tools/seeded-state';
 import type { CardInstance } from '../../src/schema/card';
 
 const CARD = 'servant.melusine.skill.sc-melusine-2';
-const BASIC = 'basic.strength.1';
+const BASIC = 'basic.strength.2';
+const SYNTHETIC_ATTACK = 'basic.strength.1';
+const BERSERKER = 'card.cardb5';
+const eventPoolId = 'event-set.midsummer' as const;
 const restoreOptions = { restorePackKind: 'trusted_authoring_fixture', persistenceSecret: 'peri-dancer-fixture' } as const;
 
 it.each([
@@ -20,10 +23,14 @@ it.each([
   const raw = readFileSync(new URL('../fixtures/a-b64-melusine-s2.json', import.meta.url), 'utf8');
   const pack = loadAuthoringJson(raw);
   expect(pack.report).toEqual([]);
-  const compiled = createMatchSession({ seed: 641 }).state.abilityRuntime!.pack.cards;
+  const compiled = createMatchSession({ seed: 641, eventPoolId }).state.abilityRuntime!.pack.cards;
   const basic = compiled[BASIC]!;
   expect(basic.cardType).toBe('basic_attack');
   pack.cards[basic.id] = basic;
+  for (const id of [SYNTHETIC_ATTACK, BERSERKER]) {
+    expect(compiled[id]?.cardType).toBe('servant_deck_card');
+    pack.cards[id] = compiled[id]!;
+  }
   const paidBasicId = 'fixture.paid-basic';
   pack.cards[paidBasicId] = { ...basic, id: paidBasicId, cardFace: { ...basic.cardFace, cost: 2 } };
   const state = createSeededGameState({ activeSeats: [1, 2, 3] });
@@ -45,7 +52,9 @@ it.each([
   add('old-3', basic.id, 'hand');
   add('new-1', paidBasicId, recycle ? 'discard' : 'deck');
   add('non-basic', CARD, 'hand');
-  let session = new MatchSession({ ...restoreOptions, humanPlayerId: 'p1', humanPlayerIds: ['p1', 'p2', 'p3'] }, false);
+  add('non-basic-power-one', SYNTHETIC_ATTACK, 'hand');
+  add('non-basic-berserker', BERSERKER, 'hand');
+  let session = new MatchSession({ ...restoreOptions, eventPoolId, humanPlayerId: 'p1', humanPlayerIds: ['p1', 'p2', 'p3'] }, false);
   session.state = state;
   const action = { type: 'activate_ability', cardInstanceId: 'source', abilityId: 'sc-melusine-2.peri-dancer' } as const;
   if (moved) {
@@ -75,7 +84,7 @@ it.each([
   const beforeInvalid = structuredClone(session.state);
   expect(session.dispatchPlayerAction('p2', { type: 'choose_target', decisionId: target.id, selectedIds: ['old-1'] }).ok).toBe(false);
   expect(session.state).toEqual(beforeInvalid);
-  expect(choose(['non-basic']).ok).toBe(false);
+  for (const id of ['non-basic','non-basic-power-one','non-basic-berserker']) expect(choose([id]).ok).toBe(false);
   expect(choose(target.candidates).ok).toBe(false);
   expect(session.state).toEqual(beforeInvalid);
   const runtimeBefore = session.state.abilityRuntime!;

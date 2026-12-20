@@ -168,6 +168,14 @@ export class MatchRoomHub {
     return { result, projection: room.getProjection(clientId) };
   }
 
+  /** Not a client command. Only the server scheduler advances a paced room. */
+  stepServerSolo(roomId: string) {
+    const room = this.getRoom(roomId);
+    const result = room.stepSoloAi(room.hostClientId);
+    if (result.acted || result.pauseReason === 'match_complete') this.bump(roomId, 'command_dispatched');
+    return result;
+  }
+
   disconnect(roomId: string, clientId: string): MatchRoomProjection {
     const room = this.getRoom(roomId);
     room.disconnect(clientId);

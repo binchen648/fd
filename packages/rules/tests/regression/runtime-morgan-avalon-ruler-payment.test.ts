@@ -1,3 +1,4 @@
+import { seedPaidRulerPlay } from '../acceptance/ruler-paid-play-fixture';
 import { referenceSevenMasters } from '../acceptance/seven-roster-test-helpers';
 import { afterKiritsuguSetup } from '../../src/__tests__/kiritsugu-fixture-opening';
 import { expect,it } from 'vitest';
@@ -38,6 +39,7 @@ it.each(['ruler-only','ruler-with-ordinary','ordinary'] as const)('spends only t
   for(const p of start.players){p.mana=20;p.locationId='magic_workshop';}
   initializeActionTurns(start);
   start.round.prioritySeat=morgan.seat;
+  seedPaidRulerPlay(start, m, 'servant.morgan.skill.sc-morgan-3');
   open(m,'sc-morgan-3.ruler-binding');choose(m,[a,b]);
   start.round.prioritySeat=oberon.seat;
   const binding=start.cards.find(c=>c.ownerPlayerId===o&&c.definitionId==='servant.oberon.skill.sc-oberon-3')!;

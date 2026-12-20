@@ -440,7 +440,7 @@
     }
   ],
   "openQuestions": [
-    "BLOCKED_RUNTIME (KOT-S2-S3): sc-kotarou-2 暗置攻击二次行动效果与 sc-kotarou-3 战斗结算【策】已在 B109（315cca86）接入并验证；剩余 S2 气息遮断联动真名解放关闭及 S3 行动阶段按顺位每名玩家暗置打出【策】待 A 线 Runtime。"
+    "KOT-S2-S3：B109（315cca86）已接入 S2 暗置攻击二次行动与 S3 战斗结算【策】。P04 已定向验证 S3 行动阶段按顺位发起【策】私选（含放弃）及相邻战斗结算。S2 气息遮断联动真名解放关闭仍待独立端到端验收。"
   ],
   "imageOrder": [
     "apps/client/public/assets/fd/real/production-servants/servant.kotarou.png",

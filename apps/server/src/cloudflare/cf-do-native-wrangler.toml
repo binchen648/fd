@@ -1,0 +1,23 @@
+# Local test fixture only; do not deploy.
+name = "fd-cf-native-phase-one-local"
+main = "cf-do-native-probe.mjs"
+compatibility_date = "2026-06-01"
+compatibility_flags = ["nodejs_compat"]
+workers_dev = false
+
+[[durable_objects.bindings]]
+name = "PROBE_ROOMS"
+class_name = "NativeProbe"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["NativeProbe"]
+
+
+# Pin the local staged source despite workspace dependency junctions in Windows.
+[alias]
+"@fd/rules/match-room" = "../../../../packages/rules/src/match-room.ts"
+"@fd/rules/match-session" = "../../../../packages/rules/src/match-session.ts"
+"@fd/content" = "../../../../packages/content/dist/index.js"
+"@fd/content/rules" = "../../../../packages/content/dist/rules-api.js"
+"@fd/game-contracts" = "../../../../packages/game-contracts/dist/index.js"

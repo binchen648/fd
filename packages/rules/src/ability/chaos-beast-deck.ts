@@ -1,3 +1,4 @@
+import { doHasProcessedEvent } from '../do-incremental-capture';
 import type { GameState } from '../schema/game';
 import { recordAttackEntry } from './attack-entry-facts';
 import type { CardInstance } from '../schema/card';
@@ -220,7 +221,19 @@ function costOf(s:GameState,c:CardInstance,choiceX?:string):number|undefined{
   const val=s.abilityRuntime?.pack.cards[c.definitionId]?.cardFace.cost;
   if(typeof val==='number'&&Number.isSafeInteger(val)&&val>=0)return val;
 }
-function scrambleUsed(ctx:EffectContext):string{return 'chaos-scramble:spent:'+ctx.sourceCardId;}
+const CONTEST_SEAL_MAX=3;
+// A legacy value of 1 still represents one seal actually used, not all three.
+function scrambleUsed(sourceCardId:string):string{return 'chaos-scramble:spent:'+sourceCardId;}
+function scrambleSpent(s:GameState,sourceCardId:string):number{
+  const count=s.abilityRuntime?.abilityUsage[scrambleUsed(sourceCardId)]??0;
+  return Number.isSafeInteger(count)&&count>=0 ? Math.min(CONTEST_SEAL_MAX,count) : CONTEST_SEAL_MAX;
+}
+export function projectContestSeals(s:GameState,id:string):{remaining:number;max:number}|undefined{
+  if(!s.players.some(p=>p.id===id&&p.masterCardId===CHAOS))return;
+  const source=s.cards.find(c=>c.definitionId===CHAOS+'.skill.s17'&&c.ownerPlayerId===id&&c.controllerPlayerId===id);
+  if(!source)return;
+  return {remaining:emperorSealLink(s,id)?0:CONTEST_SEAL_MAX-scrambleSpent(s,source.instanceId),max:CONTEST_SEAL_MAX};
+}
 export function activeScrambleAbility(s:GameState,ctx:EffectContext):AuthoringAbility|undefined {
   const r=s.abilityRuntime,p=provider(s,ctx.controllerId),c=s.cards.find(q=>q.instanceId===ctx.sourceCardId);
   if(!p||!r||!c||ctx.event||ctx.abilityId!==BEAST_SCRAMBLE||c.definitionId!==CHAOS+'.skill.s17'||
@@ -228,11 +241,15 @@ export function activeScrambleAbility(s:GameState,ctx:EffectContext):AuthoringAb
   return r.pack.cards[c.definitionId]?.abilities.find(a=>a.id===ctx.abilityId&&validBeastEnvelope(c.definitionId,a));
 }
 function canScramble(s:GameState,ctx:EffectContext):boolean {
-  return s.round.activePhase==='action'&&!!activeScrambleAbility(s,ctx)&&s.abilityRuntime!.abilityUsage[scrambleUsed(ctx)]!==1;
+  return s.round.activePhase==='action'&&!!activeScrambleAbility(s,ctx)&&scrambleSpent(s,ctx.sourceCardId)<CONTEST_SEAL_MAX;
 }
 export function consumeScramble(s:GameState,ctx:EffectContext):boolean {
   if(!canScramble(s,ctx))return false;
-  s.abilityRuntime!.abilityUsage[scrambleUsed(ctx)]=1;return true;
+  const before=CONTEST_SEAL_MAX-scrambleSpent(s,ctx.sourceCardId),r=s.abilityRuntime!;
+  r.abilityUsage[scrambleUsed(ctx.sourceCardId)]=CONTEST_SEAL_MAX-before+1;
+  r.events.push({type:'chaos_contest_seal_spent',playerId:ctx.controllerId,visibility:ctx.controllerId,sourceCardId:ctx.sourceCardId,
+    abilityId:BEAST_SCRAMBLE,before,after:before-1,delta:-1});
+  return true;
 }
 export const BEAST_SCRAMBLE_TARGET='chaos-beast-scramble';
 export function scrambleDecision(s:GameState,ctx:EffectContext,id:string,moves:string[]):PendingDecision|undefined {
@@ -299,10 +316,10 @@ export function commitBeastPlay(s:GameState,ctx:EffectContext,instanceId:string,
 export function openEmperorSeal(s:GameState,ctx:EffectContext):void {
   const r=s.abilityRuntime,e=ctx.event,c=activeBeastSource(s,ctx);
   if(!r||!c||c.definitionId!==EMPEROR_ID||e?.type!=='on_card_played'||e.sourceCardId!==c.instanceId||e.playerId!==ctx.controllerId||
-      !r.processedEvents.includes(e.id)||!r.attackPlayFacts?.some(p=>p.round===s.round.roundNumber&&p.instanceId===c.instanceId&&p.playerId===ctx.controllerId&&!p.faceDown))return;
+      !doHasProcessedEvent(r.processedEvents, e.id)||!r.attackPlayFacts?.some(p=>p.round===s.round.roundNumber&&p.instanceId===c.instanceId&&p.playerId===ctx.controllerId&&!p.faceDown))return;
   const pid=ctx.controllerId,scramble=s.cards.find(q=>q.definitionId===CHAOS+'.skill.s17'&&q.ownerPlayerId===pid&&q.controllerPlayerId===pid&&q.zone==='skill');
   const sealId=sealInstance(pid),old=s.cards.find(q=>q.instanceId===sealId);
-  if(!scramble||r.abilityUsage[scrambleUsed({...ctx,sourceCardId:scramble.instanceId})]===1||old?.zone==='skill'||
+  if(!scramble||scrambleSpent(s,scramble.instanceId)>=CONTEST_SEAL_MAX||old?.zone==='skill'||
      r.pack.cards[NORMAL_SEAL]?.cardType!=='command_spell')return;
   const player=s.players.find(p=>p.id===pid);
   if(!player||player.status!=='active')return;
@@ -312,9 +329,11 @@ export function openEmperorSeal(s:GameState,ctx:EffectContext):void {
   scramble.zone='removed_from_game';
   scramble.visibility={scope:'public'};
   const tray=player as typeof player&{commandSpells?:number};
-  tray.commandSpells=(tray.commandSpells??0)+1;
+  const converted=CONTEST_SEAL_MAX-scrambleSpent(s,scramble.instanceId);
+  tray.commandSpells=(tray.commandSpells??0)+converted;
+  r.abilityUsage[sealId]=0;
   r.events.push({type:'chaos_emperor_seal_replaced',playerId:pid,sourceCardId:c.instanceId,abilityId:BEAST_EMPEROR,
-    cardInstanceId:sealId,details:{scrambleId:scramble.instanceId,round:String(s.round.roundNumber)}});
+    cardInstanceId:sealId,details:{scrambleId:scramble.instanceId,round:String(s.round.roundNumber),converted:String(converted)}});
 }
 function emperorSealLink(s:GameState,id:string){
   const r=s.abilityRuntime,c=s.cards.find(q=>q.instanceId===sealInstance(id)&&q.definitionId===NORMAL_SEAL&&q.ownerPlayerId===id&&q.controllerPlayerId===id&&q.zone==='skill');
@@ -322,32 +341,50 @@ function emperorSealLink(s:GameState,id:string){
   const src=s.cards.find(q=>q.instanceId===c.generatedBy&&q.definitionId===EMPEROR_ID&&q.ownerPlayerId===id&&q.controllerPlayerId===id&&
     evidence(s,q)&&ACTIVE.includes(q.zone)&&r.cardState[q.instanceId]?.active&&!r.cardState[q.instanceId]?.faceDown);
   if(!src)return;
-  const receipt=[...r.events].reverse().find(e=>e.type==='chaos_emperor_seal_replaced'&&e.playerId===id&&e.sourceCardId===src.instanceId&&
-     e.cardInstanceId===c.instanceId&&e.abilityId===BEAST_EMPEROR);
+  let receipt: typeof r.events[number] | undefined;
+  for(let index=r.events.length-1;index>=0;index--){
+    const event=r.events[index];
+    if(event?.type==='chaos_emperor_seal_replaced'&&event.playerId===id&&event.sourceCardId===src.instanceId&&
+       event.cardInstanceId===c.instanceId&&event.abilityId===BEAST_EMPEROR){
+      receipt=event;break;
+    }
+  }
   const scramble=s.cards.find(q=>q.instanceId===receipt?.details?.scrambleId&&q.definitionId===CHAOS+'.skill.s17'&&q.ownerPlayerId===id&&q.controllerPlayerId===id&&q.zone==='removed_from_game');
-  if(receipt&&scramble)return {seal:c,src,scramble};
+  if(receipt&&scramble){
+    const converted=Number(receipt.details?.converted??1);
+    if(!Number.isSafeInteger(converted)||converted<1||converted>CONTEST_SEAL_MAX)return;
+    const spent=r.abilityUsage[c.instanceId]??0;
+    if(!Number.isSafeInteger(spent)||spent<0||spent>converted)return;
+    return {seal:c,src,scramble,converted,spent};
+  }
 }
 export function emperorResidueActive(s:GameState,c:CardInstance):boolean {
   return c.definitionId===EMPEROR_ID&&emperorSealLink(s,c.ownerPlayerId)?.src.instanceId===c.instanceId;
 }
 function retireEmperorSeal(s:GameState,id:string,used:boolean):CardInstance|undefined{
   const linked=emperorSealLink(s,id),r=s.abilityRuntime;if(!linked||!r)return;
-  const {seal,src,scramble}=linked;
+  const {seal,src,scramble,converted,spent}=linked;
   seal.zone='removed_from_game';seal.visibility={scope:'public'};
-  if(used){
-    r.abilityUsage['chaos-scramble:spent:'+scramble.instanceId]=1;
-  }else{
-    const player=s.players.find(p=>p.id===id);
-    const tray=player as (typeof player&{commandSpells?:number})|undefined;
-    if(tray)tray.commandSpells=Math.max(0,(tray.commandSpells??0)-1);
+  const player=s.players.find(p=>p.id===id);
+  const tray=player as (typeof player&{commandSpells?:number})|undefined;
+  if(tray)tray.commandSpells=Math.max(0,(tray.commandSpells??0)-(converted-spent));
+  if(scrambleSpent(s,scramble.instanceId)<CONTEST_SEAL_MAX){
     scramble.zone='skill';scramble.visibility={scope:'public'};
   }
+  delete r.abilityUsage[seal.instanceId];
   r.events.push({type:used?'chaos_emperor_seal_used':'chaos_emperor_seal_revoked',playerId:id,sourceCardId:src.instanceId,
     cardInstanceId:seal.instanceId,abilityId:BEAST_EMPEROR});
   return src;
 }
-export function closeEmperorAfterActualUse(s:GameState,id:string,sealId?:string):void{
-  if(sealId!==undefined&&sealId!==sealInstance(id))return;
+export function noteEmperorActualUse(s:GameState,id:string,sealId:string,amount:number):void{
+  if(sealId!==sealInstance(id)||amount<=0)return;
+  const linked=emperorSealLink(s,id),r=s.abilityRuntime;if(!linked||!r)return;
+  const spent=Math.min(linked.converted-linked.spent,amount);
+  r.abilityUsage[sealId]=linked.spent+spent;
+  r.abilityUsage[scrambleUsed(linked.scramble.instanceId)]=Math.min(CONTEST_SEAL_MAX,scrambleSpent(s,linked.scramble.instanceId)+spent);
+}
+export function closeEmperorAtActionEnd(s:GameState,id:string):void{
+  if(!emperorSealLink(s,id)?.spent)return;
   const closed=retireEmperorSeal(s,id,true);
   if(closed)resetInPool(s,closed,PRIVATE[2]!);
 }
@@ -432,7 +469,7 @@ export function startBeastWatchPreparation(s:GameState,makeId:()=>string):void{
 function nextBeastBattleLossSource(s:GameState,ctx:EffectContext):CardInstance|undefined{
   const r=s.abilityRuntime!,e=ctx.event,c=activeBeastSource(s,ctx);
   if(!c||e?.type!=='after_controller_loses_battle'||!e.resultId||e.id!==e.resultId+':lose:'+ctx.controllerId||
-     e.playerId!==ctx.controllerId||!r.processedEvents.includes(e.id))return;
+     e.playerId!==ctx.controllerId||!doHasProcessedEvent(r.processedEvents, e.id))return;
   const f=r.trustedBattleResultSnapshots?.[e.resultId];
   if(!f||f.battlePhaseResolutionId!=='battle-phase:'+s.round.roundNumber||e.battlePhaseResolutionId!==f.battlePhaseResolutionId||
      e.battleId!==f.battleId||e.battlefieldId!==f.battlefieldId||
@@ -453,7 +490,7 @@ export function settleBeastBattleLoss(s:GameState,ctx:EffectContext):void{
 export function settleBeast999(s:GameState,ctx:EffectContext):void{
   const r=s.abilityRuntime,e=ctx.event,c=activeBeastSource(s,ctx);
   if(!r||!c||e?.type!=='on_card_played'||e.sourceCardId!==c.instanceId||e.playerId!==ctx.controllerId||
-     !r.processedEvents.includes(e.id)||
+     !doHasProcessedEvent(r.processedEvents, e.id)||
      !r.attackPlayFacts?.some(p=>p.round===s.round.roundNumber&&p.instanceId===c.instanceId&&p.playerId===ctx.controllerId&&!p.faceDown))return;
   const key=beastUse('beast999',c.instanceId);
   if(r.abilityUsage[key]===s.round.roundNumber)return;

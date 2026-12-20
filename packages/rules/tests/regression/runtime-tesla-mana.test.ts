@@ -143,9 +143,17 @@ describe('B15 Tesla candidate archive and historical timing boundary', () => {
     const before=structuredClone(state);
     const command=rules.getLegalActions(state,'p1').find(entry=>entry.type==='activate_ability' && entry.abilityId==='sc-tesla-3.combat-grant')!;
     expect(command).toBeDefined(); expect(state).toEqual(before);
-    expect(rules.dispatchAbilityCommand(state,'p1',command).ok).toBe(true);
-    expect(state.players[1]!.mana).toBe(12);
     const session=sessionFor(state);
+    expect(session.dispatchPlayerAction('p1',command).ok).toBe(true);
+    expect(state.players[1]!.mana).toBe(12);
+    const receipts=session.projectToClientState('spectator:tesla-journal').logs
+      .flatMap(row=>Array.isArray(row.payload?.tableJournal) ? row.payload.tableJournal : []);
+    expect(receipts).toEqual(expect.arrayContaining([expect.objectContaining({
+      actor:'p1',source:sc3,outcome:'applied',players:['p2'],deltas:[{player:'p2',amount:2,resource:'mana'}],
+    })]));
+    const scout=session.projectToClientState('spectator:tesla-journal');
+    expect(scout.recentVisualEvents?.some(e=>e.kind==='chain_node_updated' && e.cardInstanceId===sc3 &&
+      e.abilityId==='sc-tesla-3.combat-grant' && e.effectOutcome==='applied' && e.resolutionStatus==='resolved')).toBe(true);
     const restored=rules.restoreMatchSession(session.serializeSession(),{restorePackKind:'trusted_authoring_fixture'});
     expect(restored.passPriority('p1').ok).toBe(true);
     expect(restored.state.abilityRuntime!.events.filter(event=>event.type==='same_location_opponent_mana_granted' && event.abilityId==='sc-tesla-3.combat-grant')).toHaveLength(1);
@@ -250,8 +258,25 @@ it('offers a voluntary combat grant at capped mana if a real overflow reaction c
  expect(hasEffectDefeat(state,'p2')).toBe(false);
  const cmd=rules.getLegalActions(state,'p1').find(action=>action.type==='activate_ability' && action.abilityId==='sc-tesla-3.combat-grant')!;
  expect(cmd).toBeDefined();
- expect(rules.dispatchAbilityCommand(state,'p1',cmd).ok).toBe(true);
+ const session=sessionFor(state);
+ expect(session.dispatchPlayerAction('p1',cmd).ok).toBe(true);
  expect(hasEffectDefeat(state,'p2')).toBe(true);
+ const projected=session.projectToClientState('spectator:tesla-journal');
+ expect(projected.recentVisualEvents?.find(e=>e.kind==='chain_node_updated' && e.cardInstanceId==='grant-with-overflow')).toMatchObject({
+   effectOutcome:'no_change',resolutionStatus:'resolved',
+ });
+ expect(projected.logs.flatMap(r=>Array.isArray(r.payload?.tableJournal) ? r.payload.tableJournal : [])
+   .find(r=>r.source==='grant-with-overflow')).not.toHaveProperty('deltas');
+ expect(session.state.players[1]!.mana).toBe(12);
+ const defeatReceipts=projected.logs.flatMap(r=>Array.isArray(r.payload?.tableJournal) ? r.payload.tableJournal : [])
+   .filter(r=>r.source==='overflow-defeat' && r.defeatedPlayers?.includes('p2'));
+ expect(defeatReceipts).toEqual([expect.objectContaining({
+   source:'overflow-defeat',actor:'p1',defeatedPlayers:['p2'],locations:['miyama_town'],
+ })]);
+ expect(projected.recentVisualEvents?.filter(e=>e.kind==='effect_defeat_timing')).toEqual([expect.objectContaining({
+   actorPlayerId:'p1',targetPlayerIds:defeatReceipts[0].defeatedPlayers,locationId:defeatReceipts[0].locations[0],
+   defeatTiming:'post_battle_settlement',
+ })]);
 });
 
 it('retains the debit and storage cap but suppresses Tesla reactions when effects are prevented', () => {

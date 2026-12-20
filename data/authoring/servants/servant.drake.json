@@ -26,15 +26,23 @@
   },
   "deck": [
     {
+      "cardId": "card.cardb1",
+      "source": "overview_image_reviewed_2026-09-06"
+    },
+    {
       "cardId": "card.cardb2",
       "source": "overview_image_reviewed_2026-09-06"
     },
     {
-      "cardId": "card.cardb3",
+      "cardId": "card.cardb2",
       "source": "overview_image_reviewed_2026-09-06"
     },
     {
-      "cardId": "card.cardb3",
+      "cardId": "card.cardq1",
+      "source": "overview_image_reviewed_2026-09-06"
+    },
+    {
+      "cardId": "card.cardq2",
       "source": "overview_image_reviewed_2026-09-06"
     },
     {
@@ -46,15 +54,7 @@
       "source": "overview_image_reviewed_2026-09-06"
     },
     {
-      "cardId": "card.cardq3",
-      "source": "overview_image_reviewed_2026-09-06"
-    },
-    {
       "cardId": "card.cardq4",
-      "source": "overview_image_reviewed_2026-09-06"
-    },
-    {
-      "cardId": "card.cardq5",
       "source": "overview_image_reviewed_2026-09-06"
     },
     {

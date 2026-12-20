@@ -38,3 +38,12 @@ it('grants Cafeteria mana once to a same-location phantom owner and retains the 
  expect(m.state.players.filter(p=>p.id!==alice().id&&p.id!==sion().id).map(p=>p.mana)).toEqual([10,10,10,10,10]);
 });
 
+
+it('declares all three formal Sion schools ability-only with no printed mana cost',()=>{
+ for(const id of ['master.sion.skill.s2','master.sion.skill.s3','master.sion.skill.s4'] as const) {
+  const def=pack.rules.cards[id];
+  expect(def.playTiming).toEqual({mode:'ability_only'});
+  expect(def.playKind).toBe('ability_only');
+  expect(def.cardFace).not.toHaveProperty('cost');
+ }
+});

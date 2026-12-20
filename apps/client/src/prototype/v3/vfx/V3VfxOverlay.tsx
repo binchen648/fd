@@ -16,7 +16,7 @@ import './vfx.css';
 
 const RESOURCE_LABEL: Record<FdResourceKind, string> = {
   MANA: '魔力',
-  VP: 'VP',
+  VP: '战果',
   POWER: '威力',
 };
 

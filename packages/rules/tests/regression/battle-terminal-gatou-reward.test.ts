@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { AuthoringAbility, GameState } from '../../src/ability/types';
 import * as rules from '../../src/index';
+import { automaticAbilityReceipts, projectAutomaticFacts } from '../../src/projection/automatic-settlement';
 import { createSeededGameState } from '../../src/tools/seeded-state';
 
 const raw = JSON.parse(readFileSync('data/authoring/masters/master.gatou.json', 'utf8'));
@@ -67,6 +68,31 @@ function rewardEvents(state: GameState) {
 }
 
 describe('P3-B22 Gatou phase-terminal mobile-player reward', () => {
+  it.each([{ won: false, resource: 'mana', before: 4 }, { won: true, resource: 'vp', before: 2 }])(
+    'projects one actual +2 receipt, not the terminal audit summary (won=$won)', ({ won, resource, before }) => {
+      const state = setup();
+      movement(state, 'p2', 'shinto', 'miyama_town');
+      movement(state, 'p3', 'magic_workshop', 'miyama_town');
+      rules.processAbilityEvent(state, terminalEvent('gatou-projected', won ? ['p1'] : ['p2']));
+      const events = rewardEvents(state);
+      expect(events.filter(e => e.type === 'battle_end_mobile_players_reward_settled')).toHaveLength(1);
+      expect(won ? state.players[0]!.vp : state.players[0]!.mana).toBe(before + 2);
+      const receipts = automaticAbilityReceipts(state, 'battle', events);
+      const rows = projectAutomaticFacts(receipts, 'p1', 'gatou-projected')!;
+      expect(rows.map(row => row.change)).toEqual([{ kind: 'resource', resource, before, after: before + 2, delta: 2 }]);
+      expect(projectAutomaticFacts(receipts, 'spectator', 'gatou-projected')).toEqual([]);
+    });
+
+  it('keeps two real equal-sized movements of the same player and source in order', () => {
+    const state = setup();
+    const events = [4, 6].map(before => ({ type: 'mana_adjusted', resource: 'mana' as const,
+      playerId: 'p1', sourceCardId: SOURCE_ID, abilityId: ABILITY_ID, before, after: before + 2, delta: 2 }));
+    const rows = projectAutomaticFacts(automaticAbilityReceipts(state, 'battle', events), 'p1', 'two-moves')!;
+    expect(rows.map(row => row.change)).toEqual([4, 6].map(before => (
+      { kind: 'resource', resource: 'mana', before, after: before + 2, delta: 2 })));
+    expect(new Set(rows.map(row => row.id)).size).toBe(2);
+  });
+
   it('classifies only the exact identity-free directive semantic', () => {
     const ability = loadedAbility();
     expect(rules.isBattleEndMobilePlayersRewardSemantic(ability)).toBe(true);

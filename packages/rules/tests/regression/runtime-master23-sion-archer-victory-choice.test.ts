@@ -99,3 +99,62 @@ it.each(['accept','decline','loss'] as const)('Sion Archer EX handles actual bat
  expect(owner().vp).toBe(before+(result==='accept'?2:0));
 });
 
+
+it('awards Gym experience for a genuine contest, then cannot award it again after removal',()=>{
+ let m=make();
+ clear(m);
+ const pid=m.state.players.find(p=>p.masterCardId==='master.sion')!.id;
+ const rival=m.state.players.find(p=>p.id!==pid)!.id;
+ const gym=m.state.cards.find(c=>c.ownerPlayerId===pid&&c.definitionId==='master.sion.skill.s4')!;
+ const acc=()=>m.state.abilityRuntime!.cardState[gym.instanceId]!.sionGymExperience??0;
+ const duel=(round:number)=>{
+  const s=m.state;
+  for(const p of s.players){p.locationId=p.id===pid||p.id===rival?'shinto':'magic_workshop';p.mana=12;}
+  s.battleDeclarations=[{battlefieldId:'shinto'}];
+  s.currentSituationModifiers=[];s.eventPlacements=[];
+  advanceAbilityPhase(s,'action',round);
+  initializeActionTurns(s);
+  for(const id of [pid,rival]) {
+   s.round.prioritySeat=s.players.find(p=>p.id===id)!.seat;
+   command(m,id,{type:'skip_normal_move'});
+   for(const i of [1,2]){
+    const instanceId=id+'-gym-contest-'+round+'-'+i;
+    s.cards.push({instanceId,definitionId:'card.cardb1',ownerPlayerId:id,controllerPlayerId:id,zone:'hand',
+      visibility:{scope:'owner_only',ownerPlayerId:id}});
+    command(m,id,{type:'stage_attack_card',cardInstanceId:instanceId,faceDown:false});
+   }
+   command(m,id,{type:'confirm_staged_attack'});
+  }
+  advanceAbilityPhase(s,'battle',round);clear(m);
+  (m as unknown as {resolveBattlePhase():void}).resolveBattlePhase();
+  expect(Object.values(m.state.abilityRuntime!.trustedBattleResultSnapshots??{})
+    .some(x=>x.battlefieldId==='shinto' && x.battlePhaseResolutionId==='battle-phase:'+round)).toBe(true);
+ };
+ duel(1);
+ expect(acc()).toBe(1);
+ const facts=(viewer:string)=>m.getClientProjection(viewer).logs.flatMap(log=>{
+   const projected=log.payload?.automaticFacts;
+   return Array.isArray(projected)?projected.filter(f=>f.change?.kind==='sion_experience'):[];
+ });
+ const recorded=facts(pid);
+ expect(recorded).toHaveLength(1);
+ expect(recorded[0]).toMatchObject({sourceCardName:'迦勒底·体育馆',audience:'owner',
+   change:{kind:'sion_experience',before:0,after:1,delta:1}});
+ m=restoreMatchSession(m.serializeSession(),auth);
+ expect(facts(pid)).toEqual(recorded);
+ expect(facts(rival)).toEqual([]);
+ expect(facts('spectator')).toEqual([]);
+ for(const viewer of [rival,'spectator']) {
+  expect(JSON.stringify(m.getClientProjection(viewer).logs))
+    .not.toContain(String(recorded[0]!.id).split(':auto:')[0]+'"');
+ }
+ expect(m.getPlayerView(pid).cards.find(c=>c.instanceId===gym.instanceId)?.trainingCover?.experience).toBe(1);
+ clear(m);
+ advanceAbilityPhase(m.state,'preparation',2);
+ m.state.round.prioritySeat=m.state.players.find(p=>p.id===pid)!.seat;
+ command(m,pid,{type:'activate_ability',cardInstanceId:gym.generatedBy!,abilityId:'sion.s1.release-gym'});
+ expect(m.state.cards.find(c=>c.instanceId===gym.instanceId)?.zone).toBe('removed_from_game');
+ duel(2);
+ expect(acc()).toBe(1);
+ expect(facts(pid)).toEqual(recorded);
+},30_000);

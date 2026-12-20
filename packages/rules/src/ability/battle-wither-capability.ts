@@ -1,3 +1,4 @@
+import {commitObservedAbilityVictoryPoints} from './definition-resource-binding-capability';
 import { isActiveAbilitySource } from '../core/card-source-state';
 import type { GameState } from '../schema/game';
 import { clearTransientCardTransformState } from './card-instance-state';
@@ -274,9 +275,9 @@ export function resolveBattleWitherEffect(state: GameState, ctx: EffectContext, 
     for (const targetId of facts.battleParticipantIds.filter((id) => id !== ctx.controllerId && isPlayerBattleWithered(state, id, String(effect.statusKey)))) {
       const target = state.players.find((entry) => entry.id === targetId); if (!target) continue;
       const amount = Math.min(Number(effect.amount), Math.max(0, target.vp)); if (amount <= 0) continue;
-      const targetBefore = target.vp; const controllerBefore = controller.vp; target.vp -= amount; controller.vp += amount;
-      r.events.push({ type: 'victory_points_adjusted', playerId: target.id, controllerId: ctx.controllerId, sourceCardId: ctx.sourceCardId, abilityId: ctx.abilityId, resource: 'victory_points', requestedDelta: -amount, delta: -amount, before: targetBefore, after: target.vp });
-      r.events.push({ type: 'victory_points_adjusted', playerId: controller.id, controllerId: ctx.controllerId, sourceCardId: ctx.sourceCardId, abilityId: ctx.abilityId, resource: 'victory_points', requestedDelta: amount, delta: amount, before: controllerBefore, after: controller.vp });
+      const origin={controllerId:ctx.controllerId,sourceCardId:ctx.sourceCardId,abilityId:ctx.abilityId};
+      commitObservedAbilityVictoryPoints(state,{...origin,playerId:target.id,after:target.vp-amount,requestedDelta:-amount});
+      commitObservedAbilityVictoryPoints(state,{...origin,playerId:controller.id,after:controller.vp+amount,requestedDelta:amount});
     }
     reconcileBattleWitherVictoryPoints(state); return true;
   }

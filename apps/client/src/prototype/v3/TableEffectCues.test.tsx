@@ -1,6 +1,6 @@
-import {render,screen} from '@testing-library/react';
-import {expect,it} from 'vitest';
-import {confirmedEffect,exactEffectHits} from './TableEffectCues';
+import {fireEvent,render,screen} from '@testing-library/react';
+import {expect,it,vi} from 'vitest';
+import {confirmedEffect,exactEffectHits,TableEffectCues} from './TableEffectCues';
 import {TableOutcomes} from './TableChain';
 import type {InspectableCard} from '../../state/playtest-fixture-loader';
 import {visibleTerminals, type Terminal} from './table-visual-stream';
@@ -74,4 +74,44 @@ it('never paints a previous viewer receipt or a rolled-back receipt', () => {
   expect(screen.queryByRole('status',{name:'行动结果'})).toBeNull();
   rerender(<TableOutcomes outcomes={visibleTerminals(owner,owner.scope,6)} cards={cards}/>);
   expect(screen.queryByRole('status',{name:'行动结果'})).toBeNull();
+});
+
+
+it('keeps authorized location feedback anchored when the stage scrolls', () => {
+  const receipt = term({effectOutcome:'applied', affectedLocationIds:['shinto']});
+  const {container, rerender} = render(
+    <div className="v3-table-root">
+      <div className="v3-stage-messages" />
+      <div data-location-id="shinto" />
+      <TableEffectCues outcomes={[]} cards={cards} speed={1} />
+    </div>,
+  );
+  const messages = container.querySelector('.v3-stage-messages')!;
+  const location = container.querySelector('[data-location-id="shinto"]')!;
+  const cue = () => container.querySelector<HTMLElement>('.chain-exact-hit[data-hit-kind="location"]');
+  let top = 100;
+  vi.spyOn(location, 'getBoundingClientRect').mockImplementation(() => new DOMRect(90,top,200,100));
+  const view = (outcomes: Terminal[]) => (
+    <div className="v3-table-root">
+      <div className="v3-stage-messages" />
+      <div data-location-id="shinto" />
+      <TableEffectCues outcomes={outcomes} cards={cards} speed={1} />
+    </div>
+  );
+  rerender(view([receipt]));
+  const first = cue();
+  expect(first?.style.top).toBe('100px');
+  fireEvent.scroll(messages);
+  expect(cue()).toBe(first);
+  top = 140;
+  fireEvent.resize(window);
+  expect(cue()).toBe(first);
+  expect(cue()?.style.top).toBe('140px');
+  top = -200;
+  fireEvent.scroll(messages);
+  expect(cue()).toBeNull();
+  rerender(view([]));
+  top = 100;
+  fireEvent.scroll(messages);
+  expect(cue()).toBeNull();
 });

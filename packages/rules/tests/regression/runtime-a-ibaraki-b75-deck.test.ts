@@ -14,8 +14,11 @@ it('strictly compiles the twelve-card Ibaraki starting deck and its printed Bers
   fixture.deck = sourceIds.map(cardId => ({ cardId }));
   const rules = compileExecutableCardPack(library);
   expect(rules.decks[fixture.id]).toEqual([...sourceIds.slice(0, 10), 'basic.luck', 'basic.surveil']);
-  expect(rules.cards['card.cardb6']).toMatchObject({
-    id: 'card.cardb6', name: '力量攻击9', cardType: 'basic_attack',
-    cardFace: { cost: 5, basePower: 9, attributes: ['力量'] },
-  });
+  expect(rules.cards['card.cardb4']).toMatchObject({ cardType: 'basic_attack', playKind: 'attack' });
+  for (const [id, cost, basePower] of [['card.cardb5', 3, 7], ['card.cardb6', 5, 9]] as const) {
+    expect(rules.cards[id]).toMatchObject({
+      id, name: `力量攻击${basePower}`, cardType: 'servant_deck_card', playKind: 'attack',
+      cardFace: { cost, basePower, attributes: ['力量'] },
+    });
+  }
 });

@@ -1,3 +1,4 @@
+import { appendDoNativeLog } from '../do-incremental-capture';
 import { alicePhantom, presentInExactField } from '../ability/alice-play-and-loss';
 import { effectiveMovementMap, printedMovementArrow } from '../ability/fujino-movement-warp';
 import { effectiveLocationRestrictionBlocksMovement } from '../ability/effective-location-restriction-capability';
@@ -9,6 +10,7 @@ import {groupLocation,groupedAt} from '../ability/moon-merge';
 import { neutralIntimidationEntryFee, planNeutralEventMovement, settleNeutralEventMovement } from '../ability/event-movement-effects';
 import { movementLockAt } from '../ability/movement-locks';
 import {releaseTerrain} from '../ability/terrain-state';
+import { cloneDoExecutionRuntime, cloneDoExecutionState } from '../do-incremental-capture';
 import type { GameState } from "../schema/game";
 import type { LocationId, MapDefinition, MatchLocationConfig } from "../schema/location";
 
@@ -78,7 +80,7 @@ export function assignInitialPlayerLocations(state: GameState): MovementResult {
         locationId: targetLocation,
       };
     }),
-    log: state.log.concat(
+    log: appendDoNativeLog(state.log,
       placedPlayerIds.map((playerId) => ({
         type: "movement",
         message: `player:${playerId}:initial_placement`,
@@ -161,9 +163,13 @@ export function movePlayer(state: GameState, input: MovePlayerInput, funding?:Am
   const eventMovement=planNeutralEventMovement(state,[{playerId:player.id,from:player.locationId,to:input.to}]);
   // Quotes are pure. Any departure transfer or arrival snapshot is part of the returned movement transaction.
   if(eventMovement.length){
-    const {abilityRuntime,...plain}=state;
-    const {pack,...runtime}=abilityRuntime!;
-    state={...structuredClone(plain),abilityRuntime:{...structuredClone(runtime),pack}};
+    const candidate=cloneDoExecutionState(state);
+    if (candidate) state=candidate;
+    else {
+      const {abilityRuntime,...plain}=state;
+      const {pack,...runtime}=abilityRuntime!;
+      state={...structuredClone(plain),abilityRuntime:{...structuredClone(runtime),pack}};
+    }
     settleNeutralEventMovement(state,eventMovement);
   }
   const nextState: GameState = {
@@ -178,7 +184,7 @@ export function movePlayer(state: GameState, input: MovePlayerInput, funding?:Am
           }
         : loan?.leaderId===entry.id ? {...entry} : entry,
     ),
-    log: state.log.concat({
+    log: appendDoNativeLog(state.log, {
       type: "movement",
       message: `player:${input.playerId}:${input.movementKind}_move:${player.locationId}->${input.to}`,
       payload: {
@@ -187,6 +193,7 @@ export function movePlayer(state: GameState, input: MovePlayerInput, funding?:Am
         to: input.to,
         movementKind: input.movementKind,
         manaSpent,
+        roundNumber: state.round.roundNumber,
       },
     }),
   };
@@ -194,7 +201,7 @@ export function movePlayer(state: GameState, input: MovePlayerInput, funding?:Am
   let lastEntrySealSpent = false;
   if((entry||loan)&&nextState.abilityRuntime){
     const {pack,...runtime}=nextState.abilityRuntime;
-    nextState.abilityRuntime={...structuredClone(runtime),pack};
+    nextState.abilityRuntime=cloneDoExecutionRuntime(nextState.abilityRuntime) ?? {...structuredClone(runtime),pack};
     nextState.cards=nextState.cards.map(c=>c.instanceId===entry?.sourceId||c.instanceId===loan?.sourceId?{...c}:c);
     if(entry)lastEntrySealSpent=debitAmakusaVoluntaryEntry(nextState,entry);
     if(loan)commitAmakusaMana(nextState,loan);
@@ -242,7 +249,7 @@ export function assignPlayerLocation(
           }
         : p,
     ),
-    log: state.log.concat({
+    log: appendDoNativeLog(state.log, {
       type: "movement",
       message: `player:${playerId}:moved_to:${locationId}`,
     }),
@@ -273,7 +280,7 @@ export function clearPlayerLocation(
     players: state.players.map((p) =>
       p.id === playerId ? playerWithoutLocation : p,
     ),
-    log: state.log.concat({
+    log: appendDoNativeLog(state.log, {
       type: "movement",
       message: `player:${playerId}:left_location`,
     }),

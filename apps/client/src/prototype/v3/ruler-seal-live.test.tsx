@@ -48,3 +48,25 @@ it('opens the server option window for the seal holder without an operation card
   live.rerender(<MatchTable fixture={next}/>);
   expect(screen.queryByRole('button',{name:'使用裁决者令咒'})).toBeNull();
 });
+
+it('presents the authorized generic seal, not its legacy Oberon archive face',()=>{
+ const game=createMatchSession({startingMasterIds:referenceOpeningMasterIds,humanPlayerIds:['p1','p2','p3','p4','p5','p6','p7'],
+   seed:20261210,startingServantIds:['servant.kagetora','servant.achilles','servant.ibaraki','servant.billy','servant.hokusai','servant.ozymandias','servant.suzuka']});
+ finishOpening(game);
+ const owner='p1', instanceId='ruler-seal-card-19427';
+ game.state.cards.push({instanceId,definitionId:'servant.oberon.skill.sc-oberon-4',ownerPlayerId:owner,controllerPlayerId:owner,
+   zone:'skill',visibility:{scope:'owner_only',ownerPlayerId:owner}});
+ const remote=(id:string)=>projectRemoteRoomFixture({roomId:'r',status:'running',hostClientId:'c1',clients:[],
+   viewer:{clientId:'c1',role:'player',playerId:id,isHost:false},
+   seats:game.state.players.map(p=>({seat:p.seat,playerId:p.id,controller:'human',clientId:'c'+p.seat,displayName:p.id,connected:true,ready:true})),
+   match:game.projectToClientState(id)})!;
+ for(const fixture of [remote(owner),projectSevenAuthoringSessionFixture(game,owner)]){
+   const seal=fixture.cards.find(c=>c.instanceId===instanceId);
+   expect(seal).toMatchObject({definitionId:'rule.ruler-seal',name:'裁决者令咒',cardType:'裁决者令咒',imageUrl:'/assets/fd/placeholders/command-spell.svg'});
+   expect(seal?.rulesSummaryZh).toContain('仅有使用权的玩家');
+   expect(seal?.rulesSummaryZh).toContain('2 点战果');
+ }
+ for(const fixture of [remote('p2'),projectSevenAuthoringSessionFixture(game,'p2')]){
+   expect(fixture.cards.some(c=>c.instanceId===instanceId && c.name==='裁决者令咒')).toBe(false);
+ }
+});

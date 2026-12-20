@@ -1,9 +1,12 @@
+import { appendDoNativeLog, pushDoNativeLog } from '../do-incremental-capture';
+import { doHasProcessedEvent, appendProcessedKey } from '../do-incremental-capture';
+import {commitVictoryPoints,setVictoryPoints} from './victory-point-transaction';
 import { akashaReconBonus, akashaReconRewardEffect, registerAkashaScoredVp } from '../ability/akasha-vessel-base';
 import { akihaVictoryPointGain, isAkihaRedVermilion } from '../ability/akiha-red-vermilion';
 import { blocksPredictedRecon } from './waver-scoring-state';
 import { SLEEP_EVENT_AWARD } from '../ability/event-reward-routing';
 import { blocksBaseVpGain } from '../ability/andersen-story';
-import type { GameState, PlayerScoringBreakdown } from "../schema/game";
+import type { GameState, PlayerScoringBreakdown, ScoringReasonBreakdown } from "../schema/game";
 import type { ResolverResult } from "./resolver-contracts";
 
 
@@ -43,7 +46,7 @@ export function applyEliminationAndThresholdLog(state: GameState): ResolverResul
     nextState: {
       ...state,
       scoringBreakdown: state.scoringBreakdown ?? [],
-      log: state.log.concat({
+      log: appendDoNativeLog(state.log, {
         type: "scoring_checkpoint",
         message: `active_players:${activePlayers}`,
         payload: {
@@ -96,14 +99,12 @@ export function applyOccupiedLocationRewards(state: GameState): ResolverResult {
       return player;
     }
 
-    const nextPlayer = {
-      ...player,
-      vp: player.vp + vpDelta,
-    };
+    const nextPlayer={...player};
+    const fact=setVictoryPoints(nextPlayer,player.vp+vpDelta);
 
     scoringBreakdown.push({
       playerId: player.id,
-      vpDelta,
+      vpDelta:fact.delta,
       eliminated: false,
       reasons,
     });
@@ -122,7 +123,7 @@ export function applyOccupiedLocationRewards(state: GameState): ResolverResult {
       ...state,
       players: nextPlayers,
       scoringBreakdown,
-      log: state.log.concat(
+      log: appendDoNativeLog(state.log,
         scoringBreakdown.map((entry) => ({
           type: "location_reward_scored",
           message: `location_reward:${entry.playerId}`,
@@ -150,27 +151,24 @@ export function settleReconRewardsAtPowerSettlement(state: GameState): void {
   const r=state.abilityRuntime, round=state.round.roundNumber;
   if(!r || state.round.activePhase!=='battle')return;
   const receipt='recon-settlement:'+round;
-  if(r.processedEvents.includes(receipt))return;
-  r.processedEvents.push(receipt);
+  if(doHasProcessedEvent(r.processedEvents, receipt))return;
+  appendProcessedKey(r.processedEvents, receipt);
   const rows:PlayerScoringBreakdown[]=[];
   for(const p of state.players) {
     if(p.status!=='active' || p.locationId!=='recon' || blocksBaseVpGain(state,p.id) || blocksPredictedRecon(state,p.id))continue;
     const base=akihaVictoryPointGain(state,p.id,2);
     const reasons:PlayerScoringBreakdown['reasons']=[{source:'recon_vp',label:'recon.scout',value:base}];
-    const before=p.vp;
-    p.vp+=base;
-    r.events.push({type:'recon_reward_scored',playerId:p.id,resource:'victory_points',before,after:p.vp,delta:base,triggerEventId:receipt});
+    const {before}=commitVictoryPoints(state,{eventType:'recon_reward_scored',playerId:p.id,after:p.vp+base,
+      semantic:'score',triggerEventId:receipt,emitZero:true});
     const effect=akashaReconRewardEffect(state,p.id);
     if(effect) {
-      const beforeBonus=p.vp;
-      p.vp+=effect.amount;
       reasons.push({source:'recon_vp',label:effect.abilityId,value:effect.amount});
-      r.events.push({type:'recon_reward_bonus_scored',playerId:p.id,resource:'victory_points',
-        sourceCardId:effect.sourceCardId,abilityId:effect.abilityId,before:beforeBonus,after:p.vp,delta:effect.amount,triggerEventId:receipt});
+      commitVictoryPoints(state,{eventType:'recon_reward_bonus_scored',playerId:p.id,after:p.vp+effect.amount,semantic:'score',
+        sourceCardId:effect.sourceCardId,abilityId:effect.abilityId,controllerId:p.id,triggerEventId:receipt,emitZero:true});
     }
     const row={playerId:p.id,vpDelta:p.vp-before,eliminated:false,reasons};
     rows.push(row);
-    state.log.push({type:'recon_reward_scored',message:'recon_reward:'+p.id,payload:row});
+    pushDoNativeLog(state.log, {type:'recon_reward_scored',message:'recon_reward:'+p.id,payload:row});
   }
   registerAkashaScoredVp(state,rows);
 }
@@ -202,6 +200,8 @@ function battleWinVpMultiplier(state: GameState, playerId: string): number {
 export function applyBattleScoring(
   state: GameState,
   captureAkihaRemainder?: (battleIndex: number, playerId: string, remainder: 0 | 1) => void,
+  captureBattleReason?: (battleIndex:number, playerId:string, reason:ScoringReasonBreakdown) => void,
+  captureCommittedVp?: (battleIndex:number, playerId:string, reason:ScoringReasonBreakdown, before:number, after:number) => void,
 ): ResolverResult {
   const scoringBreakdown: PlayerScoringBreakdown[] = [];
 
@@ -223,16 +223,12 @@ export function applyBattleScoring(
       const winnerPlayerIds = result.winnerPlayerIds ?? (result.winnerPlayerId ? [result.winnerPlayerId] : []);
       if (!blockBaseVp && winnerPlayerIds.includes(player.id)) {
         const reward = inThisBattle(result.vpReward * battleWinVpMultiplier(state, player.id));
-        vpDelta += reward;
-        reasons.push({
-          source: "battle_vp",
-          value: reward,
-          label: `${result.battlefieldId}.vp`,
-        });
-        nextPlayer = {
-          ...nextPlayer,
-          vp: nextPlayer.vp + reward,
-        };
+        nextPlayer={...nextPlayer};
+        const {delta:paid,before,after}=setVictoryPoints(nextPlayer,nextPlayer.vp+reward);
+        vpDelta+=paid;
+        const reason={source:'battle_vp' as const,value:paid,label:`${result.battlefieldId}.vp`};
+        reasons.push(reason);
+        captureCommittedVp?.(battleIndex,player.id,reason,before,after);
       }
 
       for (const vpAdjustment of result.vpAdjustments ?? []) {
@@ -243,16 +239,13 @@ export function applyBattleScoring(
         }
 
         const delta = inThisBattle(vpAdjustment.delta * (vpAdjustment.label===SLEEP_EVENT_AWARD?battleWinVpMultiplier(state,player.id):1));
-        vpDelta += delta;
-        reasons.push({
-          source: vpAdjustment.source,
-          value: delta,
-          label: vpAdjustment.label,
-        });
-        nextPlayer = {
-          ...nextPlayer,
-          vp: nextPlayer.vp + delta,
-        };
+        nextPlayer={...nextPlayer};
+        const {delta:paid,before,after}=setVictoryPoints(nextPlayer,nextPlayer.vp+delta);
+        vpDelta+=paid;
+        const reason={source:vpAdjustment.source,value:paid,label:vpAdjustment.label};
+        reasons.push(reason);
+        captureBattleReason?.(battleIndex,player.id,reason);
+        captureCommittedVp?.(battleIndex,player.id,reason,before,after);
       }
       if (captureAkihaRemainder && isAkihaRedVermilion(state,player.id)) {
         captureAkihaRemainder(battleIndex, player.id, positiveGain % 2 === 0 ? 0 : 1);
@@ -296,7 +289,7 @@ export function applyBattleScoring(
     players: nextPlayers,
     battleResults: [],
     scoringBreakdown: scoringBreakdown,
-    log: state.log.concat(scoredBattleLogs),
+    log: appendDoNativeLog(state.log, scoredBattleLogs),
   };
 
   registerAkashaScoredVp(scoredState,scoringBreakdown);

@@ -10,6 +10,8 @@ import {
   createRemoteRoom,
   joinRemoteRoom,
   RemoteMatchRoomClient,
+  resolveMatchServerBaseUrl,
+  toMatchSocketBaseUrl,
   type RemoteRoomConnection,
 } from './state/match-room-client';
 import { projectRemoteRoomFixture } from './state/remote-room-fixture';
@@ -457,6 +459,7 @@ function createE2eInteractionFixture(): PlaytestClientFixture {
 
 function RemoteRoomApp({ connection }: { connection: RemoteRoomConnection }) {
   const [client] = useState(() => new RemoteMatchRoomClient(connection));
+  const [closed, setClosed] = useState(false);
   const [projection, setProjection] = useState<MatchRoomProjection | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pauseNotice, setPauseNotice] = useState<string | null>(null);
@@ -469,6 +472,7 @@ function RemoteRoomApp({ connection }: { connection: RemoteRoomConnection }) {
         setRevision(message.version);
       }
       if (message.type === 'server:error') setError(message.message);
+      if (message.type === 'server:room_event' && message.event === 'ROOM_CLOSED') setClosed(true);
     });
     client.connect();
     return () => {
@@ -477,6 +481,7 @@ function RemoteRoomApp({ connection }: { connection: RemoteRoomConnection }) {
     };
   }, [client]);
 
+  if (closed) return <FdPeripheralApp closedRoomNotice="房间已关闭，已返回大厅。" />;
   const fixture = projection ? projectRemoteRoomFixture(projection) : null;
   const dispatchAction = (action: ClientAvailableAction) => {
     const expectedRevision = projection?.match?.view.revision;
@@ -538,7 +543,7 @@ function getRemoteConnection(): RemoteRoomConnection | null {
   const clientId = params.get('clientId');
   const reconnectToken = params.get('token');
   if (!roomId || !clientId || !reconnectToken) return null;
-  const httpBaseUrl = params.get('http') ?? 'http://127.0.0.1:8787';
-  const wsBaseUrl = params.get('ws') ?? httpBaseUrl.replace(/^http/, 'ws');
+  const httpBaseUrl = params.get('http') ?? resolveMatchServerBaseUrl();
+  const wsBaseUrl = params.get('ws') ?? toMatchSocketBaseUrl(httpBaseUrl);
   return { httpBaseUrl, wsBaseUrl, roomId, clientId, reconnectToken };
 }

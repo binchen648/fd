@@ -1,3 +1,4 @@
+import { doHasProcessedEvent } from '../do-incremental-capture';
 import type { GameState } from '../schema/game';
 import type { AbilityEvent } from './types';
 
@@ -26,7 +27,7 @@ export function wheelOptions(s:GameState,sourceId:string,e?:AbilityEvent):Wheel[
  if(!r||!c||!p||!id||c.ownerPlayerId!==p||c.zone!=='skill'||c.definitionId!==WHEEL_CARD||
     s.players.find(x=>x.id===p)?.servantCardId!=='servant.musashi'|| mask(s,p)<0||
     e?.type!=='after_controller_wins_battle'||e.playerId!==p||e.id!==id+':win:'+p||
-    !r.processedEvents.includes(e.id)||!r.processedEvents.includes(id)||
+    !doHasProcessedEvent(r.processedEvents, e.id)||!doHasProcessedEvent(r.processedEvents, id)||
     r.abilityUsage['wheel-claimed:'+id+':'+p]) return [];
  const fact=r.trustedBattleResultSnapshots?.[id];
  if(!fact||fact.battlePhaseResolutionId!=='battle-phase:'+s.round.roundNumber||
@@ -49,7 +50,7 @@ export function firstNormalMoveEvent(s:GameState,playerId:string):AbilityEvent|u
  if(!r || s.players.find(p=>p.id===playerId)?.servantCardId!=='servant.musashi' ||
     !r.pack.cards[WHEEL_CARD]?.abilities.some(a=>a.activation.trigger===FIRST_NORMAL_MOVE))return;
  const id='first-normal-move:'+s.round.roundNumber+':'+playerId;
- if(r.processedEvents.includes(id))return;
+ if(doHasProcessedEvent(r.processedEvents, id))return;
  return {id,type:FIRST_NORMAL_MOVE,playerId};
 }
 export function wheelWaterAmount(s:GameState,playerId:string):number{
@@ -65,7 +66,7 @@ export function voidWheelStart(s:GameState,sourceId:string,event:AbilityEvent):b
    s.players.some(p=>p.id===owner&&p.servantCardId==='servant.musashi'&&p.status==='active')&&hasWheel(s,owner,'void')&&
    s.round.activePhase==='action'&&actor?.status==='active'&&actor.seat===s.round.prioritySeat&&
    event.type==='on_controller_action_turn_start'&&event.id==='action-turn-start:'+s.round.roundNumber+':'+actor.id&&
-   r.processedEvents.includes(event.id));
+   doHasProcessedEvent(r.processedEvents, event.id));
 }
 
 export const FIRE_RULE='musashi.regular_attack_power';
@@ -97,7 +98,7 @@ export function canFlipTengen(s:GameState,sourceId:string,abilityId:string|undef
    s.players.some(k=>k.id===p && k.status==='active' && k.servantCardId==='servant.musashi') &&
    effectiveTengenFaces(s,p).length===1 && r.abilityUsage['tengen-flipped:'+p]!==n &&
    Object.values(r.trustedBattleResultSnapshots??{}).some(f=>f.battlePhaseResolutionId==='battle-phase:'+(n-1) &&
-      r.processedEvents.includes(f.resultId) && f.battleParticipantIds.includes(p) && f.winners.includes(p));
+      doHasProcessedEvent(r.processedEvents, f.resultId) && f.battleParticipantIds.includes(p) && f.winners.includes(p));
 }
 
 export const WIND_ABILITY='sc-musashi-six-wheels.wind';

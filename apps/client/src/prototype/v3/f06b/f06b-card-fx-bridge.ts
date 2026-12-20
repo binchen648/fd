@@ -1,3 +1,4 @@
+import { isHiddenSecretCard } from '../f05d/f05d-card-meta';
 import type {
   InspectableCard,
   PlaytestClientFixture,
@@ -14,7 +15,7 @@ export type AttackVisibilitySnapshot = ReadonlyMap<string, AttackCardVisibility>
 export function classifyAttackCardVisibility(
   card: InspectableCard | undefined,
 ): AttackCardVisibility {
-  if (!card || card.visibility === '暗置' || card.name === '暗置卡') {
+  if (!card || isHiddenSecretCard(card)) {
     return 'hidden';
   }
   if (card.visibility === '仅本人') {
@@ -66,7 +67,7 @@ export function detectCardRevealFlips(
  * never renders private text, art URL, or aria labels in the DOM.
  */
 export function toFxCardFront(card: InspectableCard | undefined): FxCardFront | null {
-  if (!card || card.visibility === '暗置' || card.name === '暗置卡') {
+  if (!card || isHiddenSecretCard(card)) {
     return null;
   }
   const numericPower =

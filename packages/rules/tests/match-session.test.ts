@@ -145,18 +145,18 @@ describe('MatchSession semi-auto runtime', () => {
       .sort();
 
     expect(ids).toEqual([
+      'card.cardb1',
+      'card.cardb3',
+      'card.cardq1',
+      'card.cardq2',
       'card.cardq2',
       'card.cardq3',
-      'card.cardq3',
-      'card.cardq4',
-      'basic.luck',
-      'card.carda2',
+      'card.carda1',
+      'card.carda3',
       'card.carda4',
-      'card.carda5',
+      'basic.luck',
       'basic.preparation',
       'basic.preparation',
-      'card.cardb2',
-      'card.cardb4',
     ].sort());
   });
 
@@ -522,13 +522,13 @@ describe('MatchSession semi-auto runtime', () => {
 
     controller.startRound(10);
     expect(session.state.eventPlacements.filter((event) => event.locationId === 'miyama_town')).toHaveLength(2);
-    expect(session.state.eventPlacements.filter((event) => event.locationId === 'shinto').map(event => event.visibility.scope)).toEqual(['hidden_until_trigger']);
+    expect(session.state.eventPlacements.filter((event) => event.locationId === 'shinto')).toHaveLength(0);
     expect((session.state as unknown as { modeState?: { deploymentLimitOnly?: Record<string, number> } }).modeState?.deploymentLimitOnly?.magic_workshop).toBe(1);
     expect((session.state as unknown as { modeState?: { closedLocations?: string[] } }).modeState?.closedLocations).toEqual(['shinto', 'recon']);
 
     controller.startRound(11);
     expect(session.state.eventPlacements.filter((event) => event.locationId === 'miyama_town')).toHaveLength(3);
-    expect(session.state.eventPlacements.filter((event) => event.locationId === 'shinto').map(event => event.visibility.scope)).toEqual(['hidden_until_trigger']);
+    expect(session.state.eventPlacements.filter((event) => event.locationId === 'shinto')).toHaveLength(0);
     expect((session.state as unknown as { modeState?: { closedLocations?: string[] } }).modeState?.closedLocations).toEqual(['shinto', 'recon']);
   });
 

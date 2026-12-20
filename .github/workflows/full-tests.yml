@@ -1,0 +1,121 @@
+name: Full tests
+
+on:
+  schedule:
+    - cron: '17 18 * * *' # 02:17 Asia/Shanghai
+  workflow_dispatch:
+    inputs:
+      asset_run_id:
+        description: Optional run ID containing fd-source-assets (see scripts/testing/source-assets.md)
+        type: string
+        required: false
+  pull_request:
+    branches: [main]
+    types: [labeled, synchronize, reopened, opened]
+
+permissions:
+  actions: read
+  contents: read
+
+concurrency:
+  group: full-${{ github.event.pull_request.number || github.ref }}-${{ github.event.action == 'labeled' && github.event.label.name != 'run-full-tests' && github.run_id || 'suite' }}
+  cancel-in-progress: true
+
+jobs:
+  full:
+    if: >-
+      github.event_name != 'pull_request' ||
+      (contains(github.event.pull_request.labels.*.name, 'run-full-tests') &&
+       (github.event.action != 'labeled' || github.event.label.name == 'run-full-tests'))
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [root-1, root-2, apps, browser]
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: prepare
+        uses: ./.github/actions/prepare-ci
+      - name: Restore previous completed timing observations
+        if: matrix.suite != 'browser'
+        env:
+          PREFIX: test-performance-${{ matrix.suite }}-
+          GH_TOKEN: ${{ github.token }}
+          PERF_HEAD_BRANCH: ${{ github.head_ref || github.ref_name }}
+          PERF_BASE_BRANCH: ${{ github.base_ref || 'main' }}
+        run: |
+          mkdir -p artifacts/test-performance
+          if ! gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?per_page=100" > "$RUNNER_TEMP/performance-artifacts.json"; then
+            echo "::warning::Timing history unavailable; current observations will still be saved."
+            exit 0
+          fi
+          prior=$(jq -r '[.artifacts[] | select(.expired == false and (.name | startswith(env.PREFIX)))] | sort_by(.created_at) | reverse | (map(select(.workflow_run.head_branch == env.PERF_HEAD_BRANCH)) + map(select(.workflow_run.head_branch == env.PERF_BASE_BRANCH))) | first | select(. != null) | [.workflow_run.id, .name] | @tsv' "$RUNNER_TEMP/performance-artifacts.json")
+          if [ -z "$prior" ]; then
+            echo "No completed timing history yet; failed legacy observations are not performance baselines."
+            exit 0
+          fi
+          read -r prior_run prior_artifact <<< "$prior"
+          if ! gh run download "$prior_run" --repo "$GITHUB_REPOSITORY" --name "$prior_artifact" --dir artifacts/test-performance; then
+            echo "::warning::Previous timing artifact could not be downloaded; no comparable history claimed."
+          fi
+      - name: Restore external authoring evidence bundle
+        if: startsWith(matrix.suite, 'root-') && inputs.asset_run_id
+        uses: actions/download-artifact@v4
+        with:
+          name: fd-source-assets
+          path: ${{ runner.temp }}/fd-source-assets
+          run-id: ${{ inputs.asset_run_id }}
+          github-token: ${{ github.token }}
+      - name: Root regression including long matches
+        if: startsWith(matrix.suite, 'root-')
+        env:
+          SUITE: ${{ matrix.suite }}
+          FD_SOURCE_ASSET_ROOT: ${{ runner.temp }}/fd-source-assets
+          ASSET_RUN: ${{ inputs.asset_run_id }}
+        run: |
+          args=(--maxWorkers=1 --shard="${SUITE#root-}/2")
+          if [[ -z "$ASSET_RUN" ]]; then
+            echo "::notice::External CHM assets unavailable. Dispatch with asset_run_id to include the assets tier."
+            asset_paths=$(node scripts/testing/test-tiers.mjs asset-paths)
+            mapfile -t assets <<< "$asset_paths"
+            for file in "${assets[@]}"; do args+=(--exclude "$file"); done
+          else
+            test -d "$FD_SOURCE_ASSET_ROOT/chm-extract/图包" && test -f "$FD_SOURCE_ASSET_ROOT/workspaces/fate-domination-ui-redesign/src/content/generated/legacy-content.json" || {
+              echo "::error::Incomplete fd-source-assets bundle; see scripts/testing/source-assets.md"
+              exit 1
+            }
+          fi
+          npm run test:full -- "${args[@]}"
+      - name: Client tests
+        if: matrix.suite == 'apps'
+        run: npm run test:client -- --maxWorkers=2 --minWorkers=1
+      - name: Server tests
+        if: "!cancelled() && matrix.suite == 'apps' && steps.prepare.outcome == 'success'"
+        run: npm test --workspace @fd/server
+      - name: Build client
+        if: matrix.suite == 'browser'
+        run: npm run build --workspace @fd/client
+      - name: Install Chromium
+        if: matrix.suite == 'browser'
+        run: npx playwright install --with-deps chromium
+      - name: Verify Pages and live table
+        if: matrix.suite == 'browser'
+        run: |
+          node scripts/smoke-fd-pages-release.mjs
+          for scenario in skill np response decline chain-response; do
+            node --import tsx e2e/table-effects-live.mjs "$scenario"
+          done
+          node --import tsx e2e/table-close-feedback.mjs
+          node --import tsx e2e/table-close-feedback.mjs fou-rescue
+          node --import tsx e2e/table-p1-ascension.mjs
+          node --import tsx e2e/table-p1-deck.mjs
+          node --import tsx e2e/table-density-astra.mjs
+      - uses: actions/upload-artifact@v4
+        if: always() && matrix.suite != 'browser'
+        with:
+          name: test-performance-${{ matrix.suite }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: artifacts/test-performance/*.json
+          retention-days: 14

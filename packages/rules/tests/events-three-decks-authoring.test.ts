@@ -152,6 +152,10 @@ it('resumes Turning Fortune after a signed Suzuka recycle and preserves independ
  const action=getLegalActions(s,actor.id).find(a=>a.type==='activate_ability' && a.abilityId===TURNING_FORTUNE_ACTION)!;
  expect(action).toMatchObject({eventSource:{locationId:'shinto',name:'时来运转'}});
  expect(game.dispatchPlayerAction(actor.id,action).rejection).toBeUndefined();
+ expect(game.projectToClientState('spectator:journal').logs.flatMap(log=>
+   Array.isArray(log.payload?.tableJournal) ? log.payload.tableJournal : [])).toContainEqual({
+   kind:'event_activation',actor:actor.id,eventName:'时来运转',locations:['shinto'],
+ });
  expect(s.abilityRuntime!.pendingDecision?.interaction?.kind).toBe('automatic_recycle_keep_v1');
  expect(getLegalActions(s,second.id)).toEqual([]);
  const saved=restore(game.serializeSession(),{...auth,persistenceScope:auth.persistenceScope+'-control'});
@@ -311,6 +315,14 @@ it('Sleep rewards only the two earliest actual winners, each at full value, with
   const comp=(r.vpAdjustments??[]).find(x=>x.source==='competition_vp'&&x.playerId===recipient)?.delta??0;
   expect(scored.players.find(p=>p.id===recipient)?.vp).toBe(10+2+comp+(['p5','p7'].includes(recipient)?printed:0));
  }
+ finish(loaded);
+ for (const viewer of ['p1','p5','spectator:journal']) {
+   const projected=loaded.projectToClientState(viewer).logs.filter(r=>r.type==='battle_scored');
+   const award=projected.find(r=>r.payload?.battlefieldId==='shinto');
+   expect(award?.payload?.specialAwards).toEqual(['p5','p7'].map(playerId=>({playerId,
+     reasons:[{source:'battle_vp',label:SLEEP_EVENT_AWARD,value:printed}]})));
+   expect(projected.filter(r=>r.payload?.battlefieldId!=='shinto').some(r=>r.payload?.specialAwards)).toBe(false);
+ }
  const lone=awardFixture(SLEEP_NOT_LAUGH,['p2']).state;
  expect(resolveBattlefield(lone,{battlefieldId:'shinto'}).nextState.battleResults.at(-1)?.vpAdjustments?.filter(row=>row.label===SLEEP_EVENT_AWARD))
    .toMatchObject([{playerId:'p2',delta:printed}]);
@@ -344,6 +356,17 @@ it('Vast Ocean uses active global competition ranking and also grants the bonus 
  source.visibility={scope:'hidden_until_trigger'};
  tied=resolveBattlefield(s,{battlefieldId:'shinto'}).nextState.battleResults.at(-1)!;
  expect(tied.participantBreakdowns.flatMap(row=>row.modifiers).some(row=>row.label===OCEAN_POWER_MARKER)).toBe(false);
+ source.visibility={scope:'public'};
+ s.players.find(p=>p.id==='p2')!.locationId='magic_workshop';
+ Object.assign(s.players.find(p=>p.id==='p7')!,{status:'active',vp:9});
+ finish(game);
+ for (const viewer of ['p1','p2','spectator:journal']) {
+   const logs=game.projectToClientState(viewer).logs.filter(r=>r.type==='battle_scored');
+   expect(logs.find(r=>r.payload?.battlefieldId==='shinto')?.payload?.specialAwards).toEqual([
+     {playerId:'p1',reasons:[{source:'battle_vp',label,value:4}]},
+   ]);
+   expect(logs.filter(r=>r.payload?.battlefieldId!=='shinto').some(r=>r.payload?.specialAwards)).toBe(false);
+ }
 },RUNTIME_TIMEOUT_MS);
 
 it('Blue Magic measures current costs and offers true winners a private persistent cap reward',()=>{
@@ -819,4 +842,29 @@ it('Round Table Beach waives only the actual non-residual common class-skill pla
  expect(saved.state.players.find(x=>x.id===actor)?.mana).toBe(8-ordinaryPrice);
  expect(saved.state.abilityRuntime!.cardState[skill.instanceId]?.paidManaOnPlay).toBe(0);
  expect(saved.state.abilityRuntime!.cardState[ordinary.instanceId]?.paidManaOnPlay).toBe(ordinaryPrice);
+},RUNTIME_TIMEOUT_MS);
+
+it.each([
+ [ANGEL_HEART,ANGEL_GRANT,'天使之心','向 2 号玩家发放裁决者令咒'],
+ [CORE_INTRUSION,CORE_RETAIN,'核心骇入','获得残留'],
+ [LAST_LAUGH,LAST_REWARD,'笑到最后','洗回事件牌库'],
+ [BLUE_MAGIC,BLUE_MAGIC_REWARD,'青色的魔法','魔力上限 +4'],
+])('projects actionable public event response for %s only to its controller', (id,opens,name,text)=>{
+ const game=awardFixture(id,['p1','p2']),s=game.state;
+ const card=s.cards.find(c=>c.ownerPlayerId==='p1'&&s.abilityRuntime!.pack.cards[c.definitionId]?.cardType==='basic_attack')!;
+ card.zone='attack_area';card.visibility={scope:'public'};
+ s.abilityRuntime!.cardState[card.instanceId]={active:true,faceDown:false,playedRound:s.round.roundNumber,playedAtSequence:89,boardLocationId:'shinto'};
+ const w=awaitBattleOffer(game,'p1',opens);
+ const window=(viewer:string)=>game.projectToClientState(viewer).interactionWindows.find(x=>x.id===w.id);
+ expect(window('p1')?.title).toContain('《'+name+'》');
+ expect(window('p1')?.candidates).toContainEqual(expect.objectContaining({publicEventResponse:true,label:expect.stringContaining(text)}));
+ for(const viewer of ['p2','spectator:audit'])expect(window(viewer)).toBeUndefined();
+ const loaded=restore(game.serializeSession(),{...auth,persistenceScope:auth.persistenceScope+'-control'});
+ expect(loaded.projectToClientState('p1').interactionWindows.find(x=>x.id===w.id)).toEqual(window('p1'));
+ if(id===LAST_LAUGH)expect(window('p1')?.candidates?.map(x=>x.label)).toEqual(['洗回事件牌库','弃置此事件牌']);
+ const source=s.eventPlacements.find(p=>p.eventCardId===id)!;
+ source.visibility={scope:'hidden_until_trigger'};
+ s.eventPlacements.push({...source,locationId:'miyama_town',visibility:{scope:'public'},ruleInstanceId:'other-instance'});
+ expect(window('p1')?.title).not.toContain(name);
+ expect(window('p1')?.candidates?.some(c=>'publicEventResponse' in c)).not.toBe(true);
 },RUNTIME_TIMEOUT_MS);

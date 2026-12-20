@@ -89,7 +89,7 @@ export function ArcaneBattleLog({
                 <b>#{entry.rank}</b>
                 <span>{rankedPlayer?.name ?? entry.playerId}</span>
                 <small>
-                  {entry.vp} VP
+                  {entry.vp} 战果
                 </small>
               </p>
             );

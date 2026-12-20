@@ -49,6 +49,7 @@ export function isCardExhaustedForMatch(card: InspectableCard): boolean {
 export function isHiddenSecretCard(card: InspectableCard): boolean {
   return (
     card.definitionId === 'hidden-event' ||
+    card.name === '暗置卡' ||
     card.visibility === '暗置' ||
     card.visibility === '背面暗置'
   );
@@ -90,7 +91,7 @@ export function resolveF05DSkillDisplayMeta(
   card: InspectableCard,
   availableActions: readonly ClientAvailableAction[],
   options: {
-    group: 'servant' | 'master';
+    group: 'servant' | 'master' | 'unclassified';
     isSpectator: boolean;
     isLegalTarget?: boolean;
     isTargetSelected?: boolean;
@@ -177,15 +178,19 @@ export function resolveF05DSkillDisplayMeta(
 
   // --- Authoritative Power (missing != 0; dynamic currentPower & X formulas preserved) ---
   let powerLabel: string | null = null;
+  // The remote skill zone can lack playKind. A 「宝具」-only face still has an
+  // authored 0, but the mere tag doesn't prove a stat (Runtime can default to 0).
+  const hasPrintedZero=card.power===0 || typeof card.power==='string' && card.power.trim()==='0';
+  const showZeroPower=!isAbilityOnly && !isPassive && (isCombatPlayable || isNoblePhantasm && hasPrintedZero);
   if (card.cardRole !== 'public_state') {
-    if (card.currentPower !== undefined && (card.currentPower !== 0 || isCombatPlayable)) {
+    if (typeof card.currentPower==='number' && Number.isFinite(card.currentPower) && (card.currentPower !== 0 || showZeroPower)) {
       powerLabel = `威 ${card.currentPower}`;
     } else if (hasExplicitFormula(card.power)) {
       powerLabel = `威 ${String(card.power).trim()}`;
-    } else if (card.power !== undefined && card.power !== '') {
+    } else if (card.power != null && card.power !== '') {
       if (!isZeroScalar(card.power)) {
         powerLabel = `威 ${card.power}`;
-      } else if (isCombatPlayable && !isAbilityOnly && !isPassive) {
+      } else if (showZeroPower && hasPrintedZero) {
         powerLabel = '威 0';
       }
     }

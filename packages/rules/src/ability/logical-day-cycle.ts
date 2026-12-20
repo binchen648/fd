@@ -1,3 +1,4 @@
+import { doHasProcessedEvent } from '../do-incremental-capture';
 import type { GameState } from '../schema/game';
 import { isActiveAbilitySource } from '../core/card-source-state';
 import type { AuthoringAbility, EffectContext, RuleNode, ExecutableCardDefinition } from './types';
@@ -219,7 +220,7 @@ export function validLogicalDayCycleState(s: GameState): boolean {
       if (day !== undefined || typeof entry.awakeningEventId !== 'string' ||
           !Number.isSafeInteger(entry.awakeningRound) || Number(entry.awakeningRound) < entry.initializedRound ||
           Number(entry.awakeningRound) > s.round.roundNumber || entry.awakeSettlementEventId !== entry.awakeningEventId ||
-          !rt.processedEvents.includes(entry.awakeningEventId)) return false;
+          !doHasProcessedEvent(rt.processedEvents, entry.awakeningEventId)) return false;
       const proof = rt.events.find(e => e.type === 'logical_day_cycle_awakened' &&
         e.details?.eventId === entry.awakeningEventId && e.details?.round === String(entry.awakeningRound) &&
         e.playerId === entry.controllerId && e.abilityId === 'bazett.s1d.awaken' && e.details.cycleKey === entry.cycleKey);
@@ -333,7 +334,7 @@ export function validLogicalDayCounterArms(s: GameState): boolean {
       rt.cardState[arm.sourceCardId]?.playedRound === arm.armedRound &&
       rt.events.some(e=>e.type==='bazett_counter_armed' && e.sourceCardId===arm.sourceCardId && e.playerId===arm.controllerId &&
         e.abilityId===arm.sourceAbilityId && e.details?.round===String(arm.armedRound) &&
-        !!e.details.playEventId && rt.processedEvents.includes(e.details.playEventId));
+        !!e.details.playEventId && doHasProcessedEvent(rt.processedEvents, e.details.playEventId));
     if (!sameRoundFact && !residualProof) return false;
     const source = s.cards.find(c => c.instanceId === arm.sourceCardId);
     const def = source && s.abilityRuntime!.pack.cards[source.definitionId];
@@ -379,7 +380,7 @@ export function logicalDayResetPlan(s: GameState, ctx: EffectContext, a: Authori
   const def = source && s.abilityRuntime?.pack.cards[source.definitionId] as ExecutableCardDefinition | undefined;
   const owner = s.players.find(p => p.id === ctx.controllerId);
   if (!source || !def || !owner || !isLogicalDayResetAbility(a) || ctx.event?.type !== 'round_start' || !ctx.event.id ||
-      (s.round.activePhase !== 'round_start' && (ctx.event.id !== `round-start:${s.round.roundNumber}` || !s.abilityRuntime!.processedEvents.includes(ctx.event.id))) ||
+      (s.round.activePhase !== 'round_start' && (ctx.event.id !== `round-start:${s.round.roundNumber}` || !doHasProcessedEvent(s.abilityRuntime!.processedEvents, ctx.event.id))) ||
       source.ownerPlayerId !== owner.id || source.controllerPlayerId !== owner.id ||
       def.ownerId !== owner.masterCardId || !isActiveAbilitySource(s, source.instanceId)) throw new Error('Invalid logical-day reset source or event');
   const effect = a.effects[0]!;

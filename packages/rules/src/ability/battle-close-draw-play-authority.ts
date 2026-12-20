@@ -1,4 +1,5 @@
 import type { GameState } from '../schema/game';
+import { isAcceptedBattleLuckCloseDrawPlayAbility } from './divine-core-capability';
 import { hmacSha256Hex, sha256Hex } from './portable-sha256';
 import type { BattleCloseDrawImmediatePlayRecord, BattleCloseDrawPlayReward } from './types';
 
@@ -301,4 +302,80 @@ export function isBattleCloseDrawPlayServerAuthorityConsistent(state: GameState)
         entry.playerId === cardEntry.controllerPlayerId && entry.round === permissionRound)) return false;
   }
   return true;
+}
+
+/** DO-only private facts, authenticated with the enclosing commit rather than a legacy whole-state seal. */
+export type DoBattleCloseDrawPlayFacts = BattleCloseDrawPlayServerAuthoritySnapshot;
+
+export function exportDoBattleCloseDrawPlayFacts(state: GameState): DoBattleCloseDrawPlayFacts | undefined {
+  // Only touch the current-round WeakMap records and O(1) pending-state
+  // fields on capture. Cold validation checks card permissions even if absent.
+  const facts = scopedAuthority(state);
+  return facts.draws.length || facts.immediatePlays.length || state.abilityRuntime?.pendingBattleCloseDrawPlayTransaction
+    ? facts : undefined;
+}
+
+export function validateDoBattleCloseDrawPlayFacts(state: GameState, input: unknown): input is DoBattleCloseDrawPlayFacts | undefined {
+  const r = state.abilityRuntime;
+  const kind = r?.pendingDecision?.interaction?.kind;
+  const ownWindow = kind === 'battle_luck_discard_choice_v1' || kind === 'battle_opponent_close_reward_choice_v1' ||
+    kind === 'battle_drawn_card_optional_play_v1';
+  if (input === undefined) return !hasSensitiveState(state) && !ownWindow;
+  if (!r || !isAuthoritySnapshot(input)) return false;
+  const tx = r.pendingBattleCloseDrawPlayTransaction;
+  if (ownWindow && !tx) return false;
+  const history = r.battleCloseDrawImmediatePlayHistory ?? [];
+  const round = state.round.roundNumber;
+  if ((!tx && input.draws.length > 0) || (!tx && input.immediatePlays.length === 0) ||
+      history.length !== input.immediatePlays.length) return false;
+
+  const players = new Set(state.players.map(player => player.id));
+  const cards = new Map(state.cards.map(card => [card.instanceId, card]));
+  const nativeSource = (sourceId: string, abilityId: string, controllerId: string) => {
+    const source = cards.get(sourceId);
+    const ability = source && r.pack.cards[source.definitionId]?.abilities.find(row => row.id === abilityId);
+    return players.has(controllerId) && source?.ownerPlayerId === controllerId && !!ability &&
+      isAcceptedBattleLuckCloseDrawPlayAbility(ability);
+  };
+  if (tx) {
+    if (!nativeSource(tx.sourceCardId, tx.abilityId, tx.controllerId) || !state.map.locations.some(row => row.id === tx.battlefieldId) ||
+        tx.round !== round || !Number.isSafeInteger(tx.closeIndex) || tx.closeIndex < 0 || tx.closeIndex > tx.opponentIds.length ||
+        !Number.isSafeInteger(tx.playIndex) || tx.playIndex < 0 || tx.playIndex > tx.opponentIds.length ||
+        new Set(tx.opponentIds).size !== tx.opponentIds.length ||
+        !tx.opponentIds.every(id => players.has(id) && id !== tx.controllerId)) return false;
+    const rewards = tx.rewards.filter(reward => reward.drawnCardId !== undefined);
+    const stillClosing = tx.closeIndex < tx.opponentIds.length;
+    if (new Set(rewards.map(reward => reward.playerId)).size !== rewards.length || rewards.length !== input.draws.length ||
+        !input.draws.every((draw, index) => {
+          const reward = rewards[index]!;
+          const seat = tx.opponentIds.indexOf(reward.playerId);
+          const closed = cards.get(draw.closedCardId);
+          const drawn = cards.get(draw.drawnCardId);
+          return draw.transactionId === tx.transactionId && draw.round === round && seat >= 0 && seat < tx.closeIndex &&
+            exactRewardMatchesDraw(reward, draw, tx.controllerId, tx.sourceCardId, tx.abilityId, tx.round) &&
+            (!stillClosing || (closed?.controllerPlayerId === draw.playerId && r.cardState[draw.closedCardId]?.active === false &&
+              drawn?.ownerPlayerId === draw.playerId && drawn.controllerPlayerId === draw.playerId));
+        })) return false;
+  }
+  if (!input.immediatePlays.every((play, index) => {
+    const row = history[index]!;
+    if (row.transactionId !== play.transactionId || row.controllerId !== play.controllerId || row.playerId !== play.playerId ||
+        row.cardInstanceId !== play.cardInstanceId || row.sourceCardId !== play.sourceCardId || row.abilityId !== play.abilityId ||
+        row.round !== play.round || play.round !== round || !nativeSource(play.sourceCardId, play.abilityId, play.controllerId) ||
+        cards.get(play.cardInstanceId)?.ownerPlayerId !== play.playerId || !players.has(play.playerId)) return false;
+    if (tx?.transactionId !== play.transactionId) return true;
+    const seat = tx.opponentIds.indexOf(play.playerId);
+    return seat >= 0 && seat < tx.playIndex && input.draws.some(draw => draw.transactionId === play.transactionId &&
+      draw.sourceCardId === play.sourceCardId && draw.abilityId === play.abilityId &&
+      draw.playerId === play.playerId && draw.drawnCardId === play.cardInstanceId);
+  })) return false;
+  return Object.entries(r.cardState).every(([id, physical]) => physical.actionAbilityAllowedInCombatRound === undefined ||
+    physical.actionAbilityAllowedInCombatRound === round && input.immediatePlays.some(play =>
+      play.cardInstanceId === id && cards.get(id)?.controllerPlayerId === play.playerId));
+}
+
+/** Caller installs only after the authenticated snapshot and all family validators passed. */
+export function installDoBattleCloseDrawPlayFacts(state: GameState, facts: DoBattleCloseDrawPlayFacts | undefined): void {
+  if (facts) authorityByState.set(state, cloneAuthority(facts));
+  else authorityByState.delete(state);
 }

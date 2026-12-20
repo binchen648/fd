@@ -1,3 +1,4 @@
+import { sourceAssetPath } from '../../content/src/__tests__/source-assets';
 import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import * as rules from '../src/index';
@@ -112,7 +113,7 @@ function archive(path: string) {
 }
 
 function htmlImageNames(path: string): string[] {
-  return [...readFileSync(path, 'utf8').matchAll(/ScreenShot_[^"<>]+?\.png/g)].map(m => m[0]);
+  return [...readFileSync(sourceAssetPath(path), 'utf8').matchAll(/ScreenShot_[^"<>]+?\.png/g)].map(m => m[0]);
 }
 
 describe('five servant authoring archives', () => {
@@ -129,7 +130,7 @@ describe('five servant authoring archives', () => {
     expect(raw.cards.every((c: any) => c.cardType === 'servant_skill')).toBe(true);
     for (const [index, card] of raw.cards.entries()) {
       expect(card.owner).toMatchObject({ type: 'servant', id: spec.id });
-      expect(card.evidence.some((e: any) => e.type === 'original_card_image' && e.imageIndex === spec.cardImageIndexes[index] && existsSync(e.path))).toBe(true);
+      expect(card.evidence.some((e: any) => e.type === 'original_card_image' && e.imageIndex === spec.cardImageIndexes[index] && existsSync(sourceAssetPath(e.path)))).toBe(true);
       expect(card.abilities.length).toBeGreaterThan(0);
       expect(card.abilities.every((a: any) => card.printedText.includes(a.printedClause))).toBe(true);
     }
@@ -155,14 +156,14 @@ describe('five servant authoring archives', () => {
   it('keeps Ereshkigal deck aligned with the reviewed overview card', () => {
     const raw = archive('data/authoring/servants/servant.ereshkigal.json');
     expect(raw.deck.map((entry: any) => [entry.cardId, entry.count ?? 1])).toEqual([
-      ['card.cardb2', 1],
-      ['card.cardb4', 1],
-      ['card.cardq2', 1],
-      ['card.cardq3', 2],
-      ['card.cardq4', 1],
-      ['card.carda2', 1],
+      ['card.cardb1', 1],
+      ['card.cardb3', 1],
+      ['card.cardq1', 1],
+      ['card.cardq2', 2],
+      ['card.cardq3', 1],
+      ['card.carda1', 1],
+      ['card.carda3', 1],
       ['card.carda4', 1],
-      ['card.carda5', 1],
       ['card.cardluck', 1],
       ['card.cardpreparation', 2],
     ]);

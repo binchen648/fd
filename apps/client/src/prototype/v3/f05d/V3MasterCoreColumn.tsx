@@ -3,7 +3,8 @@ import type { InspectableCard } from '../../../state/playtest-fixture-loader';
 import type { MasterSpecialDeckView } from '../../../state/master-special-deck';
 import { V3OwnDiscard } from '../own-discard';
 import { CommandSealCrest } from '../V3SvgOrnaments';
-import { V3RollingNumber } from '../vfx/V3RollingNumber';
+import type {PresentedResourceCues} from '../presentation-queue';
+import { V3PresentedResourceNumber, V3RollingNumber } from '../vfx/V3RollingNumber';
 
 function VpCrestSvg() {
   return (
@@ -22,12 +23,15 @@ function VpCrestSvg() {
  */
 export function V3MasterCoreColumn({
   masterName,
+  presentedResources,
   masterImageUrl,
   mana,
   maxMana = 12,
   commandSpells,
+  contestSeals,
   vp,
   discardCardIds,
+  opponentDiscard,
   cardsById,
   deckRemaining,
   deckSize,
@@ -42,12 +46,15 @@ export function V3MasterCoreColumn({
   onInspectCard,
 }: {
   masterName: string;
+  presentedResources?: PresentedResourceCues;
   masterImageUrl?: string;
   mana: number;
   maxMana?: number;
   commandSpells: number;
+  contestSeals?: { remaining: number; max: number };
   vp: number;
   discardCardIds: readonly string[];
+  opponentDiscard?: React.ReactNode;
   cardsById: ReadonlyMap<string, InspectableCard>;
   deckRemaining?: number;
   deckSize?: number;
@@ -99,10 +106,10 @@ export function V3MasterCoreColumn({
               aria-label={`查看 ${masterTactics} 项御主可用能力`} title="御主可用能力">✦</button>
           )}
           <div className="v3-master-marks">
-          <span className="v3-f05d-vp-pill" aria-label={`战果 ${vp} VP`}>
+          <span className="v3-f05d-vp-pill" aria-label={`战果 ${vp}`}>
             <VpCrestSvg />
-            <V3RollingNumber value={vp} />
-            <small>VP</small>
+            {presentedResources ? <V3PresentedResourceNumber value={vp} cue={presentedResources.VP}/> : <V3RollingNumber value={vp} />}
+            <small>战果</small>
           </span>
           {ascensionSlot}
           </div>
@@ -113,10 +120,10 @@ export function V3MasterCoreColumn({
         <div className="v3-f05d-mana-row">
           <span className="v3-f05d-mana-label">魔力</span>
           <span className="v3-mana-header__value v3-f05d-mana-val">
-            <V3RollingNumber value={mana} /> / {maxMana}
+            {presentedResources ? <V3PresentedResourceNumber value={mana} cue={presentedResources.MANA}/> : <V3RollingNumber value={mana} />} / {maxMana}
           </span>
         </div>
-        <div className="v3-mana-bar v3-f05d-mana-bar">
+        <div className="v3-mana-bar v3-f05d-mana-bar" data-live-balance={presentedResources ? true : undefined}>
           <div className="v3-mana-bar__trail" style={{ width: `${manaPct}%` }} />
           <div className="v3-mana-bar__fill is-liquid" style={{ width: `${manaPct}%` }} />
         </div>
@@ -152,12 +159,18 @@ export function V3MasterCoreColumn({
         </div>
       </div>
 
+      {contestSeals && <div className="v3-f05d-seals-block" role="group"
+        aria-label={`争夺令咒（剩余 ${contestSeals.remaining}/${contestSeals.max}）`}>
+        <span className="v3-f05d-seals-label">争夺令咒 {contestSeals.remaining}/{contestSeals.max}</span>
+      </div>}
+
       <div className="v3-f05d-master-piles">
         <V3OwnDiscard
           cardIds={discardCardIds}
           cardsById={cardsById}
           onInspect={onInspectCard}
         />
+        {opponentDiscard}
         {(deckRemaining !== undefined || deckSize !== undefined) && (
           <button
             type="button"

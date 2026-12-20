@@ -1,9 +1,9 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import type { InspectableCard } from '../../state/playtest-fixture-loader';
-import { isHiddenSecretCard } from './f05d/f05d-card-meta';
+import { interactionFace } from './target-choice-display';
 import type { Terminal } from './table-visual-stream';
 
-export const visibleEffectFace = (card?:InspectableCard) => card && !isHiddenSecretCard(card) &&
+export const visibleEffectFace = (card?:InspectableCard, viewer?:string) => card && interactionFace(card, viewer) &&
   card.name !== '暗置卡' && card.name !== card.definitionId && card.name !== card.instanceId ? card : undefined;
 
 export function confirmedEffect(event: Terminal) {
@@ -13,15 +13,16 @@ export function confirmedEffect(event: Terminal) {
 }
 
 export function exactEffectHits(outcomes: readonly Terminal[], cards: ReadonlyMap<string,InspectableCard>,
-  previousPublicAnchors?: Pick<ReadonlyMap<string,DOMRect>,'has'>) {
+  previousPublicAnchors?: Pick<ReadonlyMap<string,DOMRect>,'has'>, viewerPlayerId?:string) {
   const seen = new Set<string>();
   return outcomes.flatMap(event => {
     const outcome = confirmedEffect(event);
     if (!outcome || outcome === 'no_change') return [];
-    const source = visibleEffectFace(cards.get((event.responseCardInstanceId ?? event.cardInstanceId) ?? ''));
+    const source = visibleEffectFace(cards.get((event.responseCardInstanceId ?? event.cardInstanceId) ?? ''), viewerPlayerId);
     const tone = source ? event.abilityCategory ?? 'skill' : 'skill';
     const authorized = [
-      ...(event.targetCardInstanceIds ?? []).filter(id => visibleEffectFace(cards.get(id)) || previousPublicAnchors?.has(id)).map(id=>({kind:'card' as const,id})),
+      ...(event.targetCardInstanceIds ?? []).filter(id => visibleEffectFace(cards.get(id), viewerPlayerId) || previousPublicAnchors?.has(id)).map(id=>({kind:'card' as const,id})),
+      ...(event.targetPlayerIds ?? []).map(id=>({kind:'player' as const,id})),
       ...(event.affectedLocationIds ?? []).map(id=>({kind:'location' as const,id})),
     ];
     return authorized.flatMap(hit => {
@@ -33,7 +34,8 @@ export function exactEffectHits(outcomes: readonly Terminal[], cards: ReadonlyMa
   }).slice(0,7);
 }
 
-export function TableEffectCues({outcomes,cards,speed}: {
+export function TableEffectCues({outcomes,cards,speed,viewerPlayerId}: {
+  viewerPlayerId?:string;
   outcomes:readonly Terminal[];
   cards:ReadonlyMap<string,InspectableCard>;
   speed:number;
@@ -42,7 +44,7 @@ export function TableEffectCues({outcomes,cards,speed}: {
   const previous = useRef(new Map<string,DOMRect>());
   const departed = useRef(new Map<string,{rect:DOMRect;until:number}>());
   useLayoutEffect(()=>{
-    if (!speed || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+    if (!speed) {
       previous.current.clear();
       departed.current.clear();
       setHits([]);
@@ -60,29 +62,35 @@ export function TableEffectCues({outcomes,cards,speed}: {
     const publicRects = new Map<string,DOMRect>();
     for (const el of table.querySelectorAll('[data-card-id]')) {
       const id=el.getAttribute('data-card-id');
-      if(id && cards.get(id)?.visibility==='公开' && visibleEffectFace(cards.get(id)) && visible(el))
+      if(id && cards.get(id)?.visibility==='公开' && visibleEffectFace(cards.get(id), viewerPlayerId) && visible(el))
         publicRects.set(id,el.getBoundingClientRect());
     }
     const now=performance.now();
     for (const [id,position] of departed.current) if (position.until < now || publicRects.has(id)) departed.current.delete(id);
     for (const [id,rect] of previous.current) if (!publicRects.has(id)) departed.current.set(id,{rect,until:now+1200});
-    const targets = exactEffectHits(outcomes,cards,departed.current).flatMap(hit=>{
-      const attr = hit.kind === 'card' ? 'data-card-id' : 'data-location-id';
-      const mayResolveMountedFace = hit.kind !== 'card' || visibleEffectFace(cards.get(hit.id));
+    const measureHits = () => exactEffectHits(outcomes,cards,departed.current,viewerPlayerId).flatMap(hit=>{
+      const attr = hit.kind === 'card' ? 'data-card-id' : hit.kind === 'player' ? 'data-vfx-anchor' : 'data-location-id';
+      const value = hit.kind === 'player' ? 'player:' + hit.id : hit.id;
+      const mayResolveMountedFace = hit.kind !== 'card' || visibleEffectFace(cards.get(hit.id), viewerPlayerId);
       const el = mayResolveMountedFace
-        ? [...table.querySelectorAll('['+attr+']')].find(n=>n.getAttribute(attr)===hit.id&&visible(n))
+        ? [...table.querySelectorAll('['+attr+']')].find(n=>n.getAttribute(attr)===value&&visible(n))
         : undefined;
       const rect = el ? el.getBoundingClientRect() : hit.kind === 'card' ? departed.current.get(hit.id)?.rect : undefined;
       return rect ? [{...hit,rect}] : [];
     });
     previous.current = publicRects;
-    setHits(targets);
-    // Do not leave a highlight floating over the wrong card after a layout or scroll change.
-    const clear = ()=>{previous.current.clear();departed.current.clear();setHits([]);};
-    window.addEventListener('resize',clear);
-    window.addEventListener('scroll',clear,true);
-    return ()=>{window.removeEventListener('resize',clear);window.removeEventListener('scroll',clear,true);};
-  },[outcomes,cards,speed]);
+    setHits(measureHits());
+    const refreshAnchors = () => {
+      // Cached positions of departed cards are not valid after geometry changes.
+      // Mounted anchors can be measured again without cancelling the live receipt.
+      previous.current.clear();
+      departed.current.clear();
+      if (outcomes.length) setHits(measureHits());
+    };
+    window.addEventListener('resize',refreshAnchors);
+    window.addEventListener('scroll',refreshAnchors,true);
+    return ()=>{window.removeEventListener('resize',refreshAnchors);window.removeEventListener('scroll',refreshAnchors,true);};
+  },[outcomes,cards,speed,viewerPlayerId]);
   return <div className="chain-exact-cues" aria-hidden="true">{hits.map(({key,kind,tone,outcome,rect})=>
     <i key={outcomes[0]?.eventId+key} className="chain-exact-hit" data-hit-kind={kind} data-hit-tone={tone} data-hit-outcome={outcome}
       style={{left:rect.left,top:rect.top,width:rect.width,height:rect.height}} />)}</div>;

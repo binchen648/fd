@@ -142,4 +142,40 @@ describe('P3-TO-13 production interaction boundary', () => {
     expect(JSON.stringify(owner.replay)).not.toContain(lowCardId);
     expect(JSON.stringify(observer.replay)).not.toContain(lowCardId);
   });
+
+  it('keeps the private selection detached from spectator history while the played face stays public', () => {
+    const { hub, interaction } = setupHub();
+    const watcher = 'spectator-interaction-boundary';
+    hub.joinRoom(roomId, { clientId: watcher, displayName: 'Spectator', role: 'spectator' });
+    const before = counts(hub);
+    const { result } = hub.dispatchCommand(roomId, hostClientId, {
+      type: 'choose_target', decisionId: interaction.id, selectedIds: [lowCardId],
+    }, before.revision);
+    expect(result.ok).toBe(true);
+    const spectator = hub.project(roomId, watcher).match!;
+    expect(spectator.view.cards).toEqual(expect.arrayContaining([
+      expect.objectContaining({ instanceId: lowCardId, definitionId: 'basic.preparation', zone: 'attack_area', publiclyVisible: true }),
+    ]));
+    const dispatchLog = spectator.logs.findLast((entry) => entry.type === 'dispatch_ok' && entry.message === 'p1:choose_target');
+    expect(dispatchLog).toBeDefined();
+    expect(JSON.stringify(spectator.logs)).not.toContain(lowCardId);
+    expect(JSON.stringify(spectator.replay)).not.toContain(lowCardId);
+  });
+
+  it('removes the private-play link from old receipts in both recent and backfilled spectator logs', () => {
+    const { hub, interaction } = setupHub();
+    const watcher = 'spectator-legacy-interaction-boundary';
+    hub.joinRoom(roomId, { clientId: watcher, displayName: 'Spectator', role: 'spectator' });
+    const { result } = hub.dispatchCommand(roomId, hostClientId, {
+      type: 'choose_target', decisionId: interaction.id, selectedIds: [lowCardId],
+    }, counts(hub).revision);
+    expect(result.ok).toBe(true);
+    const logs = hub.getRoom(roomId).session!.logs;
+    const old = logs.findLast(row=>row.type==='dispatch_ok' && row.message==='p1:choose_target')!;
+    old.payload!.tableJournal=[{kind:'play',actor:'p1',source:lowCardId}];
+    const projected = () => hub.project(roomId, watcher).match!.logs.find(row=>row.id===old.id);
+    expect.soft(projected()?.payload?.tableJournal).toEqual([{kind:'play',actor:'p1'}]);
+    for (let i=0;i<85;i++) logs.push({id:'later-'+i,round:old.round,phase:old.phase,type:'paused',message:'human_input'});
+    expect(projected()?.payload?.tableJournal).toEqual([{kind:'play',actor:'p1'}]);
+  });
 });

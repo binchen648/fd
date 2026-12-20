@@ -1,5 +1,42 @@
-import type { AuthoringAbility, RuleNode } from './types';
+import type { AuthoringAbility, ExecutableCardDefinition, RuleNode } from './types';
+import type { CardInstance } from '../schema/card';
 import type { GameState } from '../schema/game';
+
+// This is public knowledge about a physical skill face in the skill zone. It
+// does not activate/flip cards, grant authority, or identify dark attacks.
+function trueNameSkillPublicationKey(card: CardInstance): string {
+  return 'true-name-skill-public:' + JSON.stringify([card.instanceId,card.definitionId]);
+}
+
+export function isOwnedNativeSkillSlot(state: GameState, card: CardInstance): boolean {
+  const r=state.abilityRuntime;
+  if (!r || card.zone!=='skill' || card.ownerPlayerId!==card.controllerPlayerId ||
+      r.cardState[card.instanceId]?.faceDown===true) return false;
+  const owner = state.players.find(p=>p.id===card.ownerPlayerId);
+  const servant = owner && r.pack.characters?.[owner.servantCardId];
+  const def = r.pack.cards[card.definitionId] as ExecutableCardDefinition | undefined;
+  if (!servant || servant.kind!=='servant' || !servant.cardIds.includes(card.definitionId) ||
+      def?.cardType!=='servant_skill' || def.ownerId!==servant.id || def.initialZone!=='skill') return false;
+  if (card.instanceId===owner!.id+'-'+card.definitionId && !card.generatedBy) return true;
+  return !!card.generatedBy && /^servant-replace-skill-[1-9][0-9]*$/.test(card.instanceId) &&
+    r.events.some(e=>e.type==='servant_replaced' && e.playerId===owner!.id && e.sourceCardId===card.generatedBy);
+}
+
+/** Called only after a true-name gateway has actually published the servant. */
+export function publishTrueNameSkillSlots(state: GameState, playerId: string): void {
+  const r = state.abilityRuntime;
+  if (!r?.revealedServants.includes(playerId)) return;
+  for (const card of state.cards) {
+    if (card.ownerPlayerId!==playerId || !isOwnedNativeSkillSlot(state,card)) continue;
+    ((r.structuredPlayerFlagsByPlayer ??= {})[playerId] ??= {})[trueNameSkillPublicationKey(card)]=1;
+  }
+}
+
+export function isPublishedTrueNameSkillSlot(state: GameState, card: CardInstance): boolean {
+  return card.zone==='skill' &&
+    state.abilityRuntime?.structuredPlayerFlagsByPlayer?.[card.ownerPlayerId]?.[trueNameSkillPublicationKey(card)]===1 &&
+    isOwnedNativeSkillSlot(state,card);
+}
 
 export const REVEAL_HAND_ROUND_POWER_EFFECT = 'reveal_hand_and_add_round_power_by_base_power';
 export const SOURCE_PLAY_VP_LOSS = 'lose_victory_points_equal_source_play_count';

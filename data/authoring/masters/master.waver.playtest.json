@@ -11,7 +11,7 @@
   "sourcePolicy": {
     "phase3EvidenceCommit": "83ca54c7727cadd872bbc6d1ce5760ed8d6034d9",
     "referenceMetadataCommit": "b2f9fa15fba07c63530bbf4612b03b8b704755f9",
-    "note": "Frozen four-skill scope. Printed text, ability IDs, and generated source hashes are preserved exactly from Phase 3. 鉴识眼 uses the accepted game-start visibility contract. Prediction/reward, random discard, mana draw, and investigation hand/top-deck manipulation have no accepted generic contracts and remain HOST_ADJUDICATED; record_master_directive is an audit boundary, not private automation.",
+    "note": "Frozen four-skill scope. Printed text, ability IDs, and generated source hashes are preserved exactly from Phase 3. 鉴识眼 uses the accepted game-start visibility contract. The Phase 3 evidence listed above predates the automatic runtime migrations. Investigation is an automatic Advance-phase private hand inspection and optional return to the owner's deck top; only a committed return blocks Investigation the following round.",
     "sourceLocators": {
       "development": "Fate_Domination-开发版/images/masters/韦伯·维尔维特.png#master.waver/韦伯·维尔维特",
       "legacy": {

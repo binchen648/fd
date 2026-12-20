@@ -10,6 +10,12 @@
   "scripts": {
     "typecheck": "tsc -b",
     "test": "vitest run",
+    "test:fast": "node scripts/testing/test-tiers.mjs fast",
+    "test:slow": "node scripts/testing/test-tiers.mjs slow",
+    "test:assets": "node scripts/testing/test-tiers.mjs assets",
+    "test:full": "vitest run",
+    "test:tiers:check": "node scripts/testing/test-tiers.mjs check",
+    "test:invariants": "node scripts/testing/run-invariants.mjs",
     "test:ci": "vitest run --pool=threads --exclude \"packages/rules/tests/*-authoring.test.ts\" --exclude \"packages/rules/tests/five-servants-authoring.test.ts\" --exclude \"packages/content/src/__tests__/fd-playtest-masters.test.ts\" --exclude \"packages/content/src/__tests__/fd-playtest-servants.test.ts\" --exclude \"scripts/tests/compile-playtest-content-pack.test.ts\" --exclude \"scripts/tests/verify-fd-playtest-v1.test.ts\" --maxWorkers=2",
     "test:watch": "vitest",
     "e2e:fd-remote": "playwright test -c playwright.config.ts",

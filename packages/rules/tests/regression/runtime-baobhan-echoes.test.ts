@@ -144,6 +144,13 @@ it.each([['shinto', 'hits'], ['miyama_town', 'hits'], ['shinto', 'ties'], ['shin
     choose(['power-echo-999999'], picked, false);
     choose([firstBody.id], picked);
     setCombat(picked);
+    if (caseName === 'immune') {
+      picked.state.round.prioritySeat = body.seat;
+      expect(picked.dispatchPlayerAction(body.id, {
+        type: 'activate_ability', cardInstanceId: 'body-luck', abilityId: 'basic.luck.immune-to-defeat',
+      }).ok).toBe(true);
+      picked.state.round.prioritySeat = p.seat;
+    }
     const replay = caseName === 'hits' ? save(picked) : picked;
     settle(replay);
     const outcome = Object.values(replay.state.abilityRuntime!.trustedBattleResultSnapshots ?? {}).find(x => x.battlefieldId === target && x.battlePhaseResolutionId === 'battle-phase:4')!;

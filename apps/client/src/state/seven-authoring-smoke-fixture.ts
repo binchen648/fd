@@ -1,4 +1,9 @@
+import { projectedSionTrainingCover, projectedSionTrainingPreview, projectedSionTrainingTitle, withSionTrainingDetails } from './sion-training-display';
+import { genericRulerSealInspection } from './ruler-seal-inspection';
+import { publicMasterRules } from './public-master-rules';
 import { attackIds, cardKeywords } from './table-projection';
+import { projectCurrentBoardEvents } from './current-event-placements';
+import { canShowGrantedAscension, reservedAscensionIdentity } from './ascension-access';
 import {inspectableSituation,situationFixture} from './situation-projection';
 import { buildMasterSpecialDeckView } from './master-special-deck';
 import {
@@ -19,13 +24,14 @@ import type {
   ServantDeckView,
 } from './playtest-fixture-loader';
 import { inspectableTemporaryAttack } from './temporary-attack-face';
-import { resolveCardImageUrl, resolveEntityImageUrl, withBaseAssetUrl } from './fd-asset-registry';
+import { resolveCardImageUrl, resolveEntityImageUrl, resolvePrintedAttackFace, withBaseAssetUrl, MOON_CELL_BACKGROUND_URL } from './fd-asset-registry';
 import { classifyCardPlay } from '@fd/rules/ability-interpreter';
 
 type ExecutableCard = {
   id: string;
   name: string;
   cardType: string;
+  initialPlacement?: string;
   printedText?: string;
   cardFace?: {
     cost?: unknown;
@@ -73,7 +79,7 @@ function executableCard(cardId: string): ExecutableCard {
   return card;
 }
 
-type ContentCard = { id: string; name: string; cardType: string; printedReward?: number; printedText?: string; effects?: Array<{ attribute?: string }> };
+
 
 const attributeLabels: Record<string, string> = {
   strength: '力量',
@@ -91,16 +97,7 @@ const namedBasicAttackIds = new Set([
   'card.luck',
 ]);
 
-const eventCards = Object.fromEntries(
-  ((contentLibrary as { cards?: ContentCard[] }).cards ?? [])
-    .filter((card) => card.cardType === 'event')
-    .map((card) => [card.id, {
-      name: card.name,
-      cardType: '事件牌',
-      rulesSummaryZh: `${card.printedReward !== undefined ? `战果 ${card.printedReward}。` : ''}${card.printedText ?? '事件牌规则说明待录入。'}`,
-      keywords: [...new Set((card.effects ?? []).map((effect) => attributeLabels[String(effect.attribute ?? '')]).filter((value): value is string => Boolean(value)))],
-    } satisfies Pick<InspectableCard, 'name' | 'cardType' | 'rulesSummaryZh' | 'keywords'>]),
-);
+
 
 const locationLabels = {
   miyama_town: '深山町',
@@ -178,9 +175,10 @@ function inspectableFromRaw(
   instanceId: string,
   ownerLabel: string,
   visibility: string,
+  runtimeOnly = false,
 ): InspectableCard {
-  const compiledCard = executableCard(card.id);
-  const displayCard = contentLibrary.cards.find(entry => entry.id === compiledCard.id);
+  const compiledCard = runtimeOnly ? card : executableCard(card.id);
+  const displayCard = runtimeOnly ? undefined : contentLibrary.cards.find(entry => entry.id === compiledCard.id);
   const targetNotes = systemTargetNotes(compiledCard);
   const clauses = compiledCard.abilities
     ?.map((ability) => ability.printedClause)
@@ -197,8 +195,10 @@ function inspectableFromRaw(
     visibility,
     rulesSummaryZh: [printedText || '规则说明待录入。', ...targetNotes].join('\n'),
     imageUrl: resolveCardImageUrl({ definitionId: compiledCard.id, cardType: compiledCard.cardType }),
-    cost: formatPrintedScalar(compiledCard.cardFace?.cost),
-    power: formatPrintedScalar(compiledCard.cardFace?.basePower, displayCard && 'printedValueExpression' in displayCard ? displayCard.printedValueExpression : undefined),
+    ...(compiledCard.cardType !== 'command_spell' ? {
+      cost: formatPrintedScalar(compiledCard.cardFace?.cost),
+      power: formatPrintedScalar(compiledCard.cardFace?.basePower, displayCard && 'printedValueExpression' in displayCard ? displayCard.printedValueExpression : undefined),
+    } : {}),
     effectTiming: compiledCard.playTiming?.phase ? phaseLabels[compiledCard.playTiming.phase] ?? compiledCard.playTiming.phase : undefined,
     revealPolicy: visibility === '公开' ? '公开' : '仅本人可见',
     keywords: compiledCard.cardFace?.attributes,
@@ -219,7 +219,9 @@ function inspectableMainCard(
     cardRole: 'public_state',
     ownerLabel,
     visibility: '公开',
-    rulesSummaryZh: `${archive.name} 的主卡公开信息。技能牌由后端可执行内容包生成并投影。`,
+    rulesSummaryZh: cardType === '御主主卡'
+      ? publicMasterRules(archive.cardIds.map(id=>executableCard(id)), `${archive.name} 的主卡公开信息。`)
+      : `${archive.name} 的主卡公开信息。技能牌由后端可执行内容包生成并投影。`,
     imageUrl: resolveCardImageUrl({ definitionId: archive.id, cardType: cardType.includes('御主') ? 'master_overview' : 'servant_overview' }),
     revealPolicy: '始终公开',
   };
@@ -250,41 +252,7 @@ function inspectableServantDeckGuide(
   };
 }
 
-function inspectableEvent(
-  eventCardId: string,
-  instanceId: string,
-  ownerLabel: string,
-  visibility: string,
-): InspectableCard {
-  if (visibility !== '公开') {
-    return {
-      instanceId,
-      definitionId: 'hidden-event',
-      name: '暗置事件',
-      cardType: '事件牌',
-      cardRole: 'public_state',
-      ownerLabel,
-      visibility,
-      rulesSummaryZh: '暗置事件尚未展示。',
-      imageUrl: resolveCardImageUrl({ definitionId: 'hidden-event', cardType: 'event' }),
-      revealPolicy: '暗置，触发后公开',
-    };
-  }
-  const card = eventCards[eventCardId];
-  return {
-    instanceId,
-    definitionId: eventCardId,
-    name: card?.name ?? eventCardId,
-    cardType: card?.cardType ?? '事件牌',
-    cardRole: 'public_state',
-    ownerLabel,
-    visibility,
-    rulesSummaryZh: card?.rulesSummaryZh ?? '事件牌规则说明待录入。',
-    imageUrl: resolveCardImageUrl({ definitionId: eventCardId, cardType: 'event' }),
-    revealPolicy: visibility === '公开' ? '公开' : '暗置，触发后公开',
-    keywords: card?.keywords,
-  };
-}
+
 
 function normalizeDeckAttribute(attribute: string | undefined): keyof ServantDeckView['attributeCounts'] | undefined {
   if (!attribute) return undefined;
@@ -317,14 +285,16 @@ function buildStartingServantDeckView(character: ExecutableCharacter): ServantDe
   for (const definitionId of definitionIds) {
     const card = executableCard(definitionId);
     const isNamedBasic = namedBasicAttackIds.has(card.id);
-    const isSpecialDeckCard = card.cardType === 'servant_deck_card' || card.cardType === 'master_deck_card';
-    const attribute = isSpecialDeckCard ? 'special' : normalizeDeckAttribute(card.cardFace?.attributes?.[0]);
+    const isNamedDeckCard = card.cardType === 'servant_deck_card' || card.cardType === 'master_deck_card';
+    // Keep bespoke named cards in their existing deck bucket; only the printed numeric attack catalog has changed.
+    const showPrintedNumericFace = isNamedDeckCard && resolvePrintedAttackFace(definitionId)?.isBasic === false;
+    const attribute = isNamedDeckCard && !showPrintedNumericFace ? 'special' : normalizeDeckAttribute(card.cardFace?.attributes?.[0]);
     if (!attribute) throw new Error(`Executable deck card ${definitionId} has no supported attack attribute`);
     addDeckEntry(grouped, attributeCounts, {
-      entryType: isNamedBasic || isSpecialDeckCard ? 'named' : 'basic',
+      entryType: isNamedBasic || isNamedDeckCard ? 'named' : 'basic',
       attribute,
-      printedValue: isNamedBasic || isSpecialDeckCard ? undefined : formatPrintedScalar(card.cardFace?.basePower),
-      cardId: isNamedBasic || isSpecialDeckCard ? definitionId : undefined,
+      printedValue: isNamedBasic || (isNamedDeckCard && !showPrintedNumericFace) ? undefined : formatPrintedScalar(card.cardFace?.basePower),
+      cardId: isNamedBasic || isNamedDeckCard ? definitionId : undefined,
       copies: 1,
     });
   }
@@ -349,16 +319,17 @@ function buildServantDeckView(
   for (const card of deckCards) {
     const raw = rawCards.get(card.definitionId);
     const isNamedBasic = namedBasicAttackIds.has(card.definitionId);
-    const isSpecialDeckCard = raw?.cardType === 'servant_deck_card' || raw?.cardType === 'master_deck_card';
+    const isNamedDeckCard = raw?.cardType === 'servant_deck_card' || raw?.cardType === 'master_deck_card';
     const cardAttributes = Array.isArray(raw?.cardFace?.attributes) ? raw.cardFace.attributes : [];
-    const attribute = isSpecialDeckCard ? 'special' : normalizeDeckAttribute(cardAttributes[0]);
+    const showPrintedNumericFace = isNamedDeckCard && resolvePrintedAttackFace(card.definitionId)?.isBasic === false;
+    const attribute = isNamedDeckCard && !showPrintedNumericFace ? 'special' : normalizeDeckAttribute(cardAttributes[0]);
     if (!attribute) continue;
     const printedValue = formatPrintedScalar(raw?.cardFace?.basePower);
     addDeckEntry(grouped, attributeCounts, {
-      entryType: isNamedBasic || isSpecialDeckCard ? 'named' : 'basic',
+      entryType: isNamedBasic || isNamedDeckCard ? 'named' : 'basic',
       attribute,
-      printedValue: isNamedBasic || isSpecialDeckCard ? undefined : printedValue,
-      cardId: isNamedBasic || isSpecialDeckCard ? card.definitionId : undefined,
+      printedValue: isNamedBasic || (isNamedDeckCard && !showPrintedNumericFace) ? undefined : printedValue,
+      cardId: isNamedBasic || isNamedDeckCard ? card.definitionId : undefined,
       copies: 1,
     });
   }
@@ -370,16 +341,16 @@ function buildServantDeckView(
 }
 
 export function deckEntryLabel(entry: ServantDeckView['entries'][number]): string {
-  return entry.cardId
+  return entry.label ?? (entry.cardId
     ? executableRules.cards[entry.cardId]?.name ?? entry.cardId
-    : `${attributeLabels[entry.attribute] ?? entry.attribute}攻击 ${entry.printedValue ?? ''}`.trim();
+    : `${attributeLabels[entry.attribute] ?? entry.attribute}攻击 ${entry.printedValue ?? ''}`.trim());
 }
 
 function actionLabel(action: LegalAction, rawCards?: MatchSession['rawCards'], state?: RulesGameState): string {
   if (action.type === 'decline_this_window' && (state as RulesGameState & { modeState?: { matchReveal?: unknown } })?.modeState?.matchReveal) return '保留揭示牌';
   if (action.type === 'normal_move') return `常规移动至 ${locationLabels[action.locationId as keyof typeof locationLabels] ?? action.locationId} · ${action.manaCost} 魔力`;
   if (action.type === 'skip_normal_move') return '不进行常规移动';
-  if (action.type === 'complete_empty_regular_play') return '无合法攻击牌 · 完成常规出牌';
+  if (action.type === 'complete_empty_regular_play') return '不出牌 · 完成常规出牌';
   if (action.type === 'deploy_player') return `部署到 ${locationLabels[action.locationId as keyof typeof locationLabels] ?? action.locationId}${action.terrainBid !== undefined ? ` · 支付 ${action.terrainBid} 战果` : ''}`;
   if (action.type === 'stage_attack_card') return action.faceDown ? '加入待确认盖放' : '加入待确认攻击';
   if (action.type === 'confirm_staged_attack') return '确认打出攻击区';
@@ -463,9 +434,18 @@ export function projectSevenAuthoringSessionFixture(session: MatchSession, viewe
   const currentView = projected.view;
   const cards: InspectableCard[] = [];
   const projectedCards = new Map(currentView.cards.map(card => [card.instanceId, card]));
-  const visiblePhysicalCards = state.cards.filter(card =>
-    !state.abilityRuntime?.cardState[card.instanceId]?.temporaryAttack ||
-    projectedCards.has(card.instanceId));
+  const projectedPlayers = new Map(currentView.players.map(player => [player.id, player]));
+  const visiblePhysicalCards = state.cards.filter(card => {
+    const def = state.abilityRuntime?.pack.cards[card.definitionId];
+    if (reservedAscensionIdentity(card.definitionId, card.instanceId) ||
+        (card.zone === 'outside_game' && def?.cardType === 'master_skill')) {
+      return canShowGrantedAscension(projectedCards.get(card.instanceId), viewerId);
+    }
+    return !state.abilityRuntime?.cardState[card.instanceId]?.temporaryAttack || projectedCards.has(card.instanceId);
+  });
+  const isPublicMasterReference = (card: ExecutableCard) =>
+    (card.cardType === 'master_skill' || card.cardType === 'command_spell') &&
+    card.initialPlacement !== 'outside_game' && !reservedAscensionIdentity(card.id);
   const publicCardIds: string[] = [];
   const currentSituation = projected.currentSituation;
 
@@ -476,7 +456,7 @@ export function projectSevenAuthoringSessionFixture(session: MatchSession, viewe
     publicCardIds.push(masterMainId);
 
     const masterCards = pairing.master.cardIds.map(executableCard);
-    for (const masterCard of masterCards.filter((card) => card.cardType === 'master_skill' || card.cardType === 'command_spell')) {
+    for (const masterCard of masterCards.filter(isPublicMasterReference)) {
       const publicSkillId = `public-${pairing.playerId}-${masterCard.id}`;
       cards.push(inspectableFromRaw(masterCard, publicSkillId, `${ownerLabel} · ${pairing.master.name}`, '公开'));
       publicCardIds.push(publicSkillId);
@@ -485,15 +465,16 @@ export function projectSevenAuthoringSessionFixture(session: MatchSession, viewe
 
   for (const cardState of visiblePhysicalCards) {
     const rawCard = rawCards.get(cardState.definitionId);
+    const runtimeDefinition = state.abilityRuntime?.pack.cards[cardState.definitionId];
     const projectedCard = projectedCards.get(cardState.instanceId);
     const face = projectedCard?.temporaryAttack;
-    if (!rawCard && !face) continue;
+    if (!rawCard && !runtimeDefinition && !face) continue;
     const pairing = pairings.find((candidate) => candidate.playerId === cardState.ownerPlayerId);
     const ownerLabel = cardState.ownerPlayerId === viewerId
       ? `你 · ${pairing?.servant.name ?? pairing?.master.name ?? cardState.ownerPlayerId}`
-      : `玩家 ${pairing?.seat ?? '?'} · ${pairing?.servant.name ?? pairing?.master.name ?? cardState.ownerPlayerId}`;
-    const publicNow = cardState.zone === 'hand'
-      ? !!projectedCard?.definitionId && projectedCard.publiclyVisible === true
+      : `玩家 ${pairing?.seat ?? '?'} · ${projectedPlayers.get(cardState.ownerPlayerId)?.servantPackage?.name ?? pairing?.master.name ?? cardState.ownerPlayerId}`;
+    const publicNow = ['hand','skill'].includes(cardState.zone)
+      ? !!projectedCard?.definitionId && projectedCard.publiclyVisible === true && !projectedCard.faceDown
       : cardState.visibility.scope === 'public';
     if (!publicNow && cardState.ownerPlayerId !== viewerId) continue;
     const visibility = publicNow ? '公开' : '仅本人';
@@ -509,16 +490,25 @@ export function projectSevenAuthoringSessionFixture(session: MatchSession, viewe
         ...(projectedCard?.boardLocationId ? { boardLocationId: projectedCard.boardLocationId } : {}),
         ...inspectableTemporaryAttack(face),
       });
-    } else if (rawCard) {
+    } else if (rawCard || runtimeDefinition) {
       cards.push({
-        ...inspectableFromRaw(rawCard, cardState.instanceId, ownerLabel, visibility),
+        ...inspectableFromRaw((rawCard ?? runtimeDefinition) as ExecutableCard, cardState.instanceId, ownerLabel, visibility, !rawCard),
         zone: cardState.zone,
         ...(projectedCard?.boardLocationId ? { boardLocationId: projectedCard.boardLocationId } : {}),
       });
     }
+    const inspectable = cards[cards.length - 1]!;
+    Object.assign(inspectable, projectedSionTrainingCover(projectedCard, Boolean(projectedCard?.definitionId)));
+    const genericSeal = genericRulerSealInspection(projectedCard,viewerId);
+    if (genericSeal) Object.assign(inspectable,genericSeal);
+    if (projectedCard?.definitionId && projectedCard.currentPower !== undefined &&
+        (face || inspectable.power !== undefined || projectedCard.powerBreakdown?.length ||
+          runtimeDefinition && classifyCardPlay(runtimeDefinition).playKind === 'attack')) {
+      inspectable.currentPower = projectedCard.currentPower;
+      if (projectedCard.powerBreakdown?.length) inspectable.powerBreakdown = projectedCard.powerBreakdown;
+    }
     if (!face) {
-    const runtimeDefinition = state.abilityRuntime?.pack.cards[cardState.definitionId];
-    if (runtimeDefinition) Object.assign(cards[cards.length - 1]!, {
+    if (runtimeDefinition) Object.assign(inspectable, {
       playKind: classifyCardPlay(runtimeDefinition).playKind,
     });
     if (projectedCard) {
@@ -532,7 +522,6 @@ export function projectSevenAuthoringSessionFixture(session: MatchSession, viewe
         } : {}),
         keywords: cardKeywords(cards[cards.length - 1]!.keywords, projectedCard.isNoblePhantasm, projectedCard.faceDown),
         requiredAdditionalPlay: Boolean(projectedCard.requiredAdditionalPlay),
-        ...(cards[cards.length - 1]!.power !== undefined && projectedCard.currentPower !== undefined ? { currentPower: projectedCard.currentPower } : {}),
         ...(cards[cards.length - 1]!.cost !== undefined && projectedCard.currentManaCost !== undefined ? { currentManaCost: projectedCard.currentManaCost } : {}),
         ...(cards[cards.length - 1]!.cost !== undefined && projectedCard.currentManaCost !== undefined && projectedCard.currentManaCost !== null ? { cost: projectedCard.currentManaCost } : {}),
         ...(projectedCard.playLifecycle ? { playLifecycle: projectedCard.playLifecycle } : {}),
@@ -559,29 +548,9 @@ export function projectSevenAuthoringSessionFixture(session: MatchSession, viewe
     if (publicNow) publicCardIds.push(cardState.instanceId);
   }
 
-  const battleEvents = state.eventPlacements.map((placement, index) => {
-    const instanceId = `event-${index + 1}-${placement.eventCardId}`;
-    const visibility = placement.visibility.scope === 'public' ? '公开' : '暗置';
-    const wasHiddenRevealed = placement.visibility.scope === 'public'
-      && (placement.visibility as { revealReason?: string }).revealReason === 'action_start';
-    cards.push(inspectableEvent(
-      placement.eventCardId,
-      instanceId,
-      locationLabels[placement.locationId],
-      visibility,
-    ));
-    publicCardIds.push(instanceId);
-    return {
-      id: `battle-event-${index + 1}`,
-      locationId: placement.locationId,
-      label: wasHiddenRevealed
-        ? `${locationLabels[placement.locationId]}暗置揭示事件`
-        : visibility === '公开'
-        ? `${locationLabels[placement.locationId]}明置事件`
-        : `${locationLabels[placement.locationId]}暗置事件`,
-      cardId: instanceId,
-    };
-  });
+  const {cards:boardEventCards,battleEvents} = projectCurrentBoardEvents(projected.currentEventPlacements);
+  cards.push(...boardEventCards);
+  publicCardIds.push(...boardEventCards.filter(card=>card.visibility==='公开').map(card=>card.instanceId));
 
   if (currentSituation) {
     const card = inspectableSituation(currentSituation);
@@ -593,14 +562,17 @@ export function projectSevenAuthoringSessionFixture(session: MatchSession, viewe
     const pairing = pairings.find((candidate) => candidate.playerId === player.id)!;
     const publicMasterSkillIds = pairing.master.cardIds
       .map(executableCard)
-      .filter((card) => card.cardType === 'master_skill' || card.cardType === 'command_spell')
+      .filter(isPublicMasterReference)
       .map((card) => `public-${player.id}-${card.id}`);
     const publicAscensionSkillIds = currentView.cards.filter(card => card.ownerPlayerId === player.id && card.masterAscension && card.publiclyVisible && !card.faceDown).map(card => card.instanceId);
     const publicRevealedCardIds = visiblePhysicalCards
       .filter(card => {
-        if (card.zone === 'hand') {
-          const projectedCard = projectedCards.get(card.instanceId);
-          return card.ownerPlayerId === player.id && !!projectedCard?.definitionId && projectedCard.publiclyVisible === true;
+        if (card.zone === 'hand' || card.zone === 'skill') {
+          const projectedCard=projectedCards.get(card.instanceId);
+          const servantSkill = card.zone === 'hand' ||
+            state.abilityRuntime?.pack.cards[card.definitionId]?.cardType === 'servant_skill';
+          return servantSkill && card.ownerPlayerId === player.id &&
+            !!projectedCard?.definitionId && projectedCard.publiclyVisible === true && !projectedCard.faceDown;
         }
         return (['field', 'attack_area'].includes(card.zone) ? card.controllerPlayerId : card.ownerPlayerId) === player.id &&
           card.visibility.scope === 'public';
@@ -665,7 +637,8 @@ export function projectSevenAuthoringSessionFixture(session: MatchSession, viewe
   const selfPairing = pairings.find((pairing) => pairing.playerId === viewerId) ?? pairings[0]!;
   const selfDeckView = buildStartingServantDeckView(selfPairing.servant);
   const currentDeckView = buildServantDeckView(state, rawCards, viewerId);
-  selfDeckView.size = currentDeckView.size;
+  selfDeckView.size = currentView.players.find(p=>p.id===viewerId)?.initialDeckSize ?? selfDeckView.size;
+  selfDeckView.currentSize = currentDeckView.size;
   selfDeckView.entries = currentDeckView.entries;
   selfDeckView.attributeCounts = currentDeckView.attributeCounts;
   selfDeckView.remaining = state.cards.filter((card) => card.ownerPlayerId === viewerId && card.zone === 'deck').length;
@@ -751,6 +724,11 @@ export function projectSevenAuthoringSessionFixture(session: MatchSession, viewe
     }),
     players,
     locations: [
+      ...(currentView.terrainSlots?.moon_holy_grail ? [{
+        id:'moon_holy_grail', imageUrl:withBaseAssetUrl(MOON_CELL_BACKGROUND_URL), name:'月之圣杯',subtitle:'独立战场',mapArea:'MOON CELL',
+        occupants:occupants('moon_holy_grail'),terrainSlots:currentView.terrainSlots.moon_holy_grail.bonuses,
+        terrainOccupants:currentView.terrainSlots.moon_holy_grail.occupants,
+      }] : []),
       {
         id: 'magic_workshop',
         name: '魔术工房',
@@ -809,12 +787,16 @@ export function projectSevenAuthoringSessionFixture(session: MatchSession, viewe
       attackArea: attackIds(projected.view.cards, viewerId),
       discard: visiblePhysicalCards.filter((card) => card.ownerPlayerId === viewerId && card.zone === 'discard').map((card) => card.instanceId),
       skills: [
-        ...visiblePhysicalCards.filter((card) => card.ownerPlayerId === viewerId && card.zone === 'skill' && rawCards.get(card.definitionId)?.cardType === 'servant_skill').map((card) => card.instanceId),
+        ...visiblePhysicalCards.filter((card) => card.ownerPlayerId === viewerId && card.zone === 'skill' &&
+          state.abilityRuntime?.pack.cards[card.definitionId]?.cardType === 'servant_skill' &&
+          !projectedCards.get(card.instanceId)?.temporaryAttack).map((card) => card.instanceId),
         ...derivedSelfSkillIds,
       ],
-      masterSkills: visiblePhysicalCards.filter((card) => card.ownerPlayerId === viewerId && card.zone === 'skill' && rawCards.get(card.definitionId)?.cardType === 'master_skill').map((card) => card.instanceId),
-      commandSpells: visiblePhysicalCards.filter((card) => card.ownerPlayerId === viewerId && card.zone === 'skill' && rawCards.get(card.definitionId)?.cardType === 'command_spell').map((card) => card.instanceId),
-      ascensionSkills: currentView.cards.filter(card => card.ownerPlayerId === viewerId && card.masterAscension && !card.faceDown).map(card => card.instanceId),
+      masterSkills: visiblePhysicalCards.filter((card) => card.ownerPlayerId === viewerId && card.zone === 'skill' && state.abilityRuntime?.pack.cards[card.definitionId]?.cardType === 'master_skill' &&
+        !projectedCards.get(card.instanceId)?.temporaryAttack && !projectedCards.get(card.instanceId)?.masterAscension).map((card) => card.instanceId),
+      commandSpells: visiblePhysicalCards.filter((card) => card.ownerPlayerId === viewerId && card.zone === 'skill' && state.abilityRuntime?.pack.cards[card.definitionId]?.cardType === 'command_spell' &&
+        !projectedCards.get(card.instanceId)?.temporaryAttack).map((card) => card.instanceId),
+      ascensionSkills: currentView.cards.filter(card => card.ownerPlayerId === viewerId && canShowGrantedAscension(card, viewerId)).map(card => card.instanceId),
       masterImageUrl: resolveEntityImageUrl('master', selfPairing.master.id),
       servantImageUrl: resolveEntityImageUrl('servant', selfPairing.servant.id),
       servantDeckGuideCardId,
@@ -833,7 +815,7 @@ export function projectSevenAuthoringSessionFixture(session: MatchSession, viewe
         return specialDeck ? { masterSpecialDeck: specialDeck } : {};
       })(),
     },
-    cards,
+    cards: withSionTrainingDetails(cards),
     publicCardIds,
     powerPreview: latestBattle
       ? {
@@ -852,9 +834,13 @@ export function projectSevenAuthoringSessionFixture(session: MatchSession, viewe
       ...(window.chainId ? { chainId: window.chainId, nodeId: window.nodeId, parentNodeId: window.parentNodeId } : {}),
       id: window.id,
       kind: window.kind,
-      title: window.title,
+      title: projectedSionTrainingTitle(window, currentView.pendingDecision, viewerId),
       controllerId: window.controllerId,
       sourceCardInstanceId: window.sourceCardInstanceId,
+      openingTrainingPreview: projectedSionTrainingPreview(window, currentView.pendingDecision, viewerId, projected.contentPack?.id === contentLibrary.pack.id && projected.contentPack.version === contentLibrary.pack.version && projected.contentPack.definitionHash === contentLibrary.rules.definitionHash),
+      ...(window.sourceCardInstanceId && window.abilityId ? { abilityId:window.abilityId } : {}),
+      ...(window.abilityId === 'caren.s3.bind-opponent' && window.controllerId === viewerId
+        ? { publicSeats:Object.fromEntries(currentView.players.map(p=>[p.id,p.seat])) } : {}),
       sourceLabel: window.sourceLabel,
       min: window.min,
       max: window.max,

@@ -41,6 +41,15 @@ it('opens from seven real seats, schedules using pre-payment seals, and commits 
   const servant=seats[(seats.findIndex(x=>x.id===m.id)+1)%7]!;
   const recruit=seats[(seats.findIndex(x=>x.id===m.id)+2)%7]!;
   const flags=(id:string)=>s.abilityRuntime!.structuredPlayerFlagsByPlayer?.[id]??{};
+  const expectVassalMark=(expected:boolean, projectedSession=session)=> {
+    for (const viewer of [servant.id,m.id,recruit.id,'spectator:copy-test']) {
+      const view=projectedSession.getPlayerView(viewer);
+      const marks=(id:string)=>view.players.find(p=>p.id===id)?.tokens?.map(t=>t.id) ?? [];
+      expect(marks(m.id)).toContain('amakusa.role.leader');
+      expect(marks(servant.id).includes('amakusa.role.vassal')).toBe(expected);
+      expect(marks(recruit.id)).not.toContain('amakusa.role.vassal');
+    }
+  };
   expect(flags(m.id)['amakusa.leaderSeat']).toBe(m.seat);
   expect(flags(servant.id)['amakusa.memberSeat']).toBe(m.seat);
   expect(flags(servant.id)['amakusa.everMember']).toBe(1);
@@ -67,6 +76,7 @@ it('opens from seven real seats, schedules using pre-payment seals, and commits 
   const source=originals[0]!;
   expect(source).toBeDefined();
   expect(session.dispatchPlayerAction(m.id,ability).ok).toBe(false);
+  expectVassalMark(true);
   // Fixture opens the physical card, not the character's true name.
   source.visibility={scope:'public'};
   expect(session.dispatchPlayerAction(m.id,ability).ok).toBe(true);
@@ -75,6 +85,7 @@ it('opens from seven real seats, schedules using pre-payment seals, and commits 
   expect(session.dispatchPlayerAction(m.id,{type:'choose_target',decisionId:d.id,selectedIds:[source.instanceId]}).ok).toBe(true);
   const copy=s.cards.find(c=>c.generatedBy===cardS1a.instanceId&&c.definitionId===source.definitionId)!;
   expect(copy.zone).toBe('skill');
+  expectVassalMark(true);
   expect(amakusaOriginalLocked(s,source.instanceId,servant.id)).toBe(false);
   expect(rt.restoreMatchSession(session.serializeSession(),auth).state.cards.some(c=>c.instanceId===copy.instanceId)).toBe(true);
   const forged=session.serializeSession();
@@ -95,6 +106,7 @@ it('opens from seven real seats, schedules using pre-payment seals, and commits 
   command(stage);
   expect(amakusaOriginalLocked(s,source.instanceId,servant.id)).toBe(false);
   command({type:'cancel_staged_attack'});
+  expectVassalMark(true);
   expect(amakusaOriginalLocked(s,source.instanceId,servant.id)).toBe(false);
   expect(s.players.find(p=>p.id===m.id)!.mana).toBe(mana);
   command(stage);
@@ -107,11 +119,13 @@ it('opens from seven real seats, schedules using pre-payment seals, and commits 
   expect(amakusaOriginalLocked(s,source.instanceId,servant.id)).toBe(true);
   expect(amakusaOriginalLocked(s,otherId,servant.id)).toBe(false);
   expect(flags(servant.id)['amakusa.memberSeat']).toBeUndefined();
+  expectVassalMark(false);
   expect(flags(servant.id)['amakusa.everMember']).toBe(1);
 
   // Restore the real signed post-use session, then use the canonical phase transition
   // from the same settled state to isolate the round-end and next-round boundaries.
   const restored=rt.restoreMatchSession(session.serializeSession(),auth);
+  expectVassalMark(false,restored);
   expect(amakusaOriginalLocked(restored.state,source.instanceId,servant.id)).toBe(true);
   restored.state.round.prioritySeat=servant.seat;
   restored.state.players.find(p=>p.id===servant.id)!.mana=18;

@@ -64,18 +64,23 @@
   ],
   "deck": [
     {
-      "cardId": "card.cardq2",
+      "cardId": "card.cardq1",
       "count": 2,
       "source": "overview_image_reviewed_2026-09-06"
     },
     {
-      "cardId": "card.cardq3",
+      "cardId": "card.cardq2",
+      "count": 1,
+      "source": "overview_image_reviewed_2026-09-06"
+    },
+    {
+      "cardId": "card.carda1",
       "count": 1,
       "source": "overview_image_reviewed_2026-09-06"
     },
     {
       "cardId": "card.carda2",
-      "count": 1,
+      "count": 2,
       "source": "overview_image_reviewed_2026-09-06"
     },
     {
@@ -85,11 +90,6 @@
     },
     {
       "cardId": "card.carda4",
-      "count": 2,
-      "source": "overview_image_reviewed_2026-09-06"
-    },
-    {
-      "cardId": "card.carda5",
       "count": 1,
       "source": "overview_image_reviewed_2026-09-06"
     },
@@ -818,12 +818,7 @@
             "opens": "controller_action_window",
             "requiresSourceState": "active"
           },
-          "conditions": [
-            {
-              "type": "controller_at_location_kind",
-              "locationKind": "侦察"
-            }
-          ],
+          "conditions": [],
           "targets": [
             {
               "id": "destination",
@@ -848,9 +843,22 @@
           ],
           "effects": [
             {
-              "type": "adjust_victory_points",
-              "player": "controller",
-              "amount": 2
+              "type": "branch",
+              "branches": [
+                {
+                  "if": {
+                    "type": "controller_at_location_kind",
+                    "locationKind": "侦察"
+                  },
+                  "then": [
+                    {
+                      "type": "adjust_victory_points",
+                      "player": "controller",
+                      "amount": 2
+                    }
+                  ]
+                }
+              ]
             },
             {
               "type": "move_player",

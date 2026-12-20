@@ -78,7 +78,7 @@ export type MicroVfxOverlayItem =
     };
 
 export interface MicroVfxSnapshot {
-  items: readonly MicroVfxOverlayItem[];
+  items: readonly (MicroVfxOverlayItem & {presentationPace?: number})[];
   freshLogIds: ReadonlySet<string>;
   reducedMotion: boolean;
   speed: AnimationSpeed;
@@ -101,7 +101,7 @@ export const MICRO_VFX_DURATIONS = {
 } as const;
 
 export class MicroVfxController {
-  private items: MicroVfxOverlayItem[] = [];
+  private items: (MicroVfxOverlayItem & {presentationPace?: number})[] = [];
   private freshLogIds = new Set<string>();
   private seenEventIds = new Set<string>();
   private knownLogIds = new Set<string>();
@@ -248,7 +248,7 @@ export class MicroVfxController {
     this.timers.add(id);
   }
 
-  private pushItem(item: MicroVfxOverlayItem, durationMs: number): void {
+  private pushItem(item: MicroVfxOverlayItem & {presentationPace?: number}, durationMs: number): void {
     this.items = [...this.items, item];
     this.emitSnapshot();
     this.schedule(() => {
@@ -269,6 +269,7 @@ export class MicroVfxController {
    * Must ONLY be invoked after Runtime confirms the play succeeded.
    */
   public emitPlayComet(params: {
+    presentationPace?: number;
     eventId: string;
     fromRect: MicroVfxRect;
     toRect: MicroVfxRect;
@@ -276,12 +277,13 @@ export class MicroVfxController {
     if (!this.rememberEventId(params.eventId)) return false;
     if (this.isOff() || this.isReducedMotion()) return false;
 
-    const flightMs = this.scaleDuration(MICRO_VFX_DURATIONS.playFlightMs);
-    const impactMs = this.scaleDuration(MICRO_VFX_DURATIONS.impactFrameMs);
+    const flightMs = this.scaleDuration(MICRO_VFX_DURATIONS.playFlightMs * (params.presentationPace ?? 1));
+    const impactMs = this.scaleDuration(MICRO_VFX_DURATIONS.impactFrameMs * (params.presentationPace ?? 1));
     const cometId = `comet:${params.eventId}`;
     this.pushItem(
       {
         kind: 'comet',
+          presentationPace: params.presentationPace,
         id: cometId,
         eventId: params.eventId,
         fromRect: params.fromRect,
@@ -294,6 +296,7 @@ export class MicroVfxController {
       this.pushItem(
         {
           kind: 'impact_frame',
+          presentationPace: params.presentationPace,
           id: `impact:${params.eventId}`,
           eventId: params.eventId,
           rect: params.toRect,
@@ -312,6 +315,7 @@ export class MicroVfxController {
    * Must ONLY be invoked after Runtime accepts the activation or emits an authoritative passive trigger.
    */
   public emitSkillActivate(params: {
+    presentationPace?: number;
     eventId: string;
     targetRect: MicroVfxRect;
     cardId?: string;
@@ -325,6 +329,7 @@ export class MicroVfxController {
     this.pushItem(
       {
         kind: 'skill_burst',
+          presentationPace: params.presentationPace,
         id: `skill:${params.eventId}`,
         eventId: params.eventId,
         centerX: params.targetRect.left + params.targetRect.width / 2,
@@ -335,7 +340,7 @@ export class MicroVfxController {
         tone: params.tone ?? (params.isPassive ? 'gold' : 'cyan_gold'),
         isPassive: params.isPassive,
       },
-      this.scaleDuration(MICRO_VFX_DURATIONS.skillBurstMs),
+      this.scaleDuration(MICRO_VFX_DURATIONS.skillBurstMs * (params.presentationPace ?? 1)),
     );
     return true;
   }
@@ -376,6 +381,7 @@ export class MicroVfxController {
    * AND is causally linked (`movementCostLinked === true`).
    */
   public emitNumericDelta(params: {
+    presentationPace?: number;
     eventId: string;
     coalesceKey: string;
     targetRect: MicroVfxRect;
@@ -405,11 +411,12 @@ export class MicroVfxController {
 
     const duration = this.isReducedMotion()
       ? MICRO_VFX_DURATIONS.reducedStaticMs
-      : this.scaleDuration(MICRO_VFX_DURATIONS.deltaFloatMs);
+      : this.scaleDuration(MICRO_VFX_DURATIONS.deltaFloatMs * (params.presentationPace ?? 1));
 
     this.pushItem(
       {
         kind: 'delta_float',
+          presentationPace: params.presentationPace,
         id: `delta:${params.eventId}`,
         eventId: params.eventId,
         coalesceKey: params.coalesceKey,

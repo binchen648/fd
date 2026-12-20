@@ -4,7 +4,7 @@ import { compileLoadedPlaytestPack, loadPlaytestContentPack } from '../../../con
 import { compileExecutableCardPack } from '../../src/ability/executable-card-pack';
 import { loadAuthoringJson } from '../../src/ability/loader';
 import { createMatchSession } from '../../src/match-session';
-import { dispatchAbilityCommand } from '../../src/ability/interpreter';
+import { dispatchAbilityCommand, getLegalActions, initializeActionTurns } from '../../src/ability/interpreter';
 
 const abilityOnlyCards = [
   { role: 'achilles', cardId: 'servant.achilles.skill.sc-achilles-1' },
@@ -59,7 +59,7 @@ describe('B-line production fix: 8 ability_only cards + Billy S1 & Barghest S1 p
     }
   });
 
-  it('removes requiresSourceState:active from Billy S1 (B9-08) so it activates from skill zone in combat', () => {
+  it('allows Billy S1 from the skill zone only when an actually played Billy skill can be closed', () => {
     const archive = JSON.parse(readFileSync('data/authoring/servants/servant.billy.json', 'utf8'));
     const s1 = archive.cards.find((c: { id: string }) => c.id === 'servant.billy.skill.sc-billy-1');
     const ability = s1.abilities.find((a: { id: string }) => a.id === 'servant.billy.skill.sc-billy-1.close-skills-and-activate-hidden-agility');
@@ -95,11 +95,41 @@ describe('B-line production fix: 8 ability_only cards + Billy S1 & Barghest S1 p
     });
     state.abilityRuntime!.cardState[agilityId] = { active: false, faceDown: true };
 
-    const res = dispatchAbilityCommand(state, pId, {
-      type: 'activate_ability',
-      cardInstanceId: billyCard.instanceId,
+    const declaration = {
+      type: 'activate_ability' as const, cardInstanceId: billyCard.instanceId,
       abilityId: 'servant.billy.skill.sc-billy-1.close-skills-and-activate-hidden-agility',
-    });
+    };
+    expect(getLegalActions(state,pId)).not.toContainEqual(expect.objectContaining(declaration));
+    expect(dispatchAbilityCommand(state,pId,declaration).ok).toBe(false);
+    expect(state.abilityRuntime!.pendingDecision).toBeUndefined();
+    expect(state.abilityRuntime!.cardState[agilityId]).toMatchObject({active:false,faceDown:true});
+    expect(player.mana).toBe(10);
+
+    // Pay for a real face-up S2 play; S1 itself remains ability-only.
+    const second = state.cards.find(c => c.definitionId==='servant.billy.skill.sc-billy-2' && c.controllerPlayerId===pId)!;
+    const agility = state.cards.find(c => c.instanceId===agilityId)!;
+    agility.zone='hand'; agility.visibility={scope:'owner_only',ownerPlayerId:pId};
+    state.abilityRuntime!.cardState[agilityId]={active:false,faceDown:false,playedRound:0};
+    state.eventPlacements=[];
+    state.currentSituationModifiers=[];
+    state.round.activePhase='action';
+    initializeActionTurns(state);
+    for (const command of [
+      {type:'skip_normal_move' as const},
+      {type:'stage_attack_card' as const,cardInstanceId:second.instanceId,faceDown:false},
+      {type:'stage_attack_card' as const,cardInstanceId:agilityId,faceDown:true},
+      {type:'confirm_staged_attack' as const},
+    ]) {
+      const result=dispatchAbilityCommand(state,pId,command);
+      expect(result.ok,JSON.stringify(result.rejection)).toBe(true);
+    }
+    expect(state.cards.find(c=>c.instanceId===second.instanceId)?.zone).toBe('attack_area');
+    expect(state.cards.find(c=>c.instanceId===billyCard.instanceId)?.zone).toBe('skill');
+    expect(state.abilityRuntime!.cardState[second.instanceId]).toMatchObject({active:true,faceDown:false});
+    state.round.activePhase='battle';
+    state.round.prioritySeat=player.seat;
+    expect(getLegalActions(state,pId)).toContainEqual(expect.objectContaining(declaration));
+    const res = dispatchAbilityCommand(state,pId,declaration);
     expect(res.ok, JSON.stringify(res.rejection)).toBe(true);
     const d1 = state.abilityRuntime!.pendingDecision!;
     expect(d1).toBeDefined();
@@ -108,6 +138,8 @@ describe('B-line production fix: 8 ability_only cards + Billy S1 & Barghest S1 p
     expect(d2).toBeDefined();
     expect(dispatchAbilityCommand(state, pId, { type: 'choose_target', decisionId: d2.id, selectedIds: [agilityId] }).ok).toBe(true);
     expect(state.abilityRuntime!.cardState[agilityId]?.active).toBe(true);
+    expect(state.cards.find(c=>c.instanceId===second.instanceId)?.zone).toBe('skill');
+    expect(state.abilityRuntime!.cardState[second.instanceId]?.active).toBe(false);
   });
 
   it('removes requiresSourceState:active from Barghest S1 homeland-bound passive while keeping wild-rule combat active requirement', () => {

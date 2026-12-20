@@ -129,6 +129,14 @@ function addAttack(state: GameState, playerId: string, definitionId: string, pla
   return id;
 }
 
+function activateBattleLuck(state: GameState, playerId: string, cardInstanceId: string) {
+  state.round.activePhase = 'battle';
+  state.round.prioritySeat = state.players.find(player => player.id === playerId)!.seat;
+  expect(rules.dispatchAbilityCommand(state, playerId, {
+    type: 'activate_ability', cardInstanceId, abilityId: 'basic.luck.immune-to-defeat',
+  }).ok).toBe(true);
+}
+
 function settle(state: GameState) {
   state.round.activePhase = 'battle';
   return rules.resolveBattlefield(state, {
@@ -349,6 +357,7 @@ describe('P3-FB2-45 pre-battle defeat by current-round attack attribute', () => 
     });
     state.abilityRuntime!.cardState['p2-luck'] = { active: true, faceDown: false, playedRound: state.round.roundNumber };
     activate(state);
+    activateBattleLuck(state, 'p2', 'p2-luck');
     const settled = settle(state);
     expect(settled.battleResults.at(-1)!.winnerPlayerIds).toEqual(['p2']);
     expect(settled.abilityRuntime!.pendingPreBattleDefeats).toEqual([]);
@@ -409,6 +418,7 @@ describe('P3-FB2-45 pre-battle defeat by current-round attack attribute', () => 
           faceDown: false,
           playedRound: state.round.roundNumber,
         };
+        activateBattleLuck(state, 'p1', 'p1-luck');
       }
 
       const settled = rules.resolveBattlefield(state, {

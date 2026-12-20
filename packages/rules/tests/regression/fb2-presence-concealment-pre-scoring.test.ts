@@ -177,6 +177,11 @@ describe('P3-FB2-12 Presence Concealment pre-scoring response', () => {
     });
     state.abilityRuntime!.cardState['p2-luck'] = { active: true, faceDown: false, playedRound: state.round.roundNumber };
 
+    state.round.prioritySeat = 2;
+    expect(rules.dispatchAbilityCommand(state, 'p2', {
+      type: 'activate_ability', cardInstanceId: 'p2-luck', abilityId: 'basic.luck.immune-to-defeat',
+    }).ok).toBe(true);
+    state.round.prioritySeat = 1;
     const pending = battle(state, [5, 10, 10]);
     expect(rules.dispatchAbilityCommand(pending, 'p1', responseAction(pending)!).ok).toBe(true);
     const settled = battle(pending, [5, 10, 10]);
@@ -224,6 +229,11 @@ describe('P3-FB2-12 Presence Concealment pre-scoring response', () => {
         zone: 'attack_area', visibility: { scope: 'public' },
       });
       state.abilityRuntime!.cardState['p2-public-luck'] = { active:true, faceDown:false, playedRound:state.round.roundNumber };
+      state.round.prioritySeat = 2;
+      expect(rules.dispatchAbilityCommand(state, 'p2', {
+        type: 'activate_ability', cardInstanceId: 'p2-public-luck', abilityId: 'basic.luck.immune-to-defeat',
+      }).ok).toBe(true);
+      state.round.prioritySeat = 1;
     }
     const pending = battle(state,[5,13,5]);
     const session = new MatchSession({ humanPlayerId:'p1', humanPlayerIds:['p1','p2','p3'] });

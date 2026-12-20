@@ -30,6 +30,7 @@ export interface DeckEntryView {
   attribute: 'strength' | 'agility' | 'magecraft' | 'special';
   printedValue?: number | string;
   cardId?: string;
+  label?: string;
   copies: number;
 }
 
@@ -37,6 +38,8 @@ export interface ServantDeckView {
   /** Authored starting deck size, if known; independent of the live pile count. */
   size?: number;
   remaining?: number;
+  /** Live unordered deck inventory, if the viewer has the full summary. */
+  currentSize?: number;
   handCount?: number;
   discardCount?: number;
   removedCount?: number;
@@ -51,6 +54,7 @@ export interface ServantDeckView {
 }
 
 export interface InspectableCard {
+  ownFaceDownSkill?: true;
   instanceId: string;
   definitionId: string;
   name: string;
@@ -64,8 +68,9 @@ export interface InspectableCard {
   /** Authoritative mana cost computed by Runtime (takes precedence over printed cost when present). */
   currentManaCost?: number | null;
   power?: number | string;
-  /** Current value computed by Runtime for an active formula card; printed power stays separate. */
+  /** Current value and ordered explanation from Runtime; printed power stays separate. */
   currentPower?: number;
+  powerBreakdown?: AbilityViewCard['powerBreakdown'];
   effectTiming?: string;
   revealPolicy?: string;
   masterSkillKind?: 'native' | 'ascension';
@@ -80,6 +85,7 @@ export interface InspectableCard {
   playLifecycle?: AbilityViewCard['playLifecycle'];
   exhaustedReasonZh?: string;
   abilityUsageStates?: AbilityViewCard['abilityUsageStates'];
+  trainingCover?: import('./sion-training-display').SionTrainingCoverDisplay;
   ownerKnownExposure?: AbilityViewCard['ownerKnownExposure'];
   tokens?: AbilityViewCard['tokens'];
   residual?: AbilityViewCard['residual'];
@@ -106,6 +112,10 @@ export interface ClientAvailableAction {
 }
 
 export interface ClientInteractionWindow {
+  openingTrainingPreview?: import('./sion-training-display').SionOpeningTrainingPreview;
+  /** Provided only alongside a visible source by the viewer projection. */
+  abilityId?: string;
+  publicSeats?: Readonly<Record<string,number>>;
   chainId?: string;
   nodeId?: string;
   parentNodeId?: string;
@@ -223,6 +233,8 @@ export interface PlaytestClientFixture {
     attackArea?: string[];
     discard?: string[];
     skills: string[];
+    /** Unclassified by the client pack; Runtime legal actions remain available. */
+    unclassifiedSkills?: string[];
     masterSkills?: string[];
     commandSpells?: string[];
     ascensionSkills?: string[];

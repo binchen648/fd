@@ -1,3 +1,4 @@
+import { sourceAssetPath } from './source-assets';
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -79,7 +80,7 @@ describe('fd-playtest-v1 master content', () => {
       // batches can have documented external or packaged art sources.
       if (historical.has(card.id.split('.')[1]!)) {
         expect(card.source.imagePath).toMatch(/^chm-extract\/图包\//);
-        expect(existsSync(resolve(card.source.imagePath)), card.id).toBe(true);
+        expect(existsSync(sourceAssetPath(card.source.imagePath)), card.id).toBe(true);
       }
     }
   });

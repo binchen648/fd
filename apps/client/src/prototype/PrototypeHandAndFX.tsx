@@ -155,7 +155,7 @@ export function PrototypeHandAndFX({
             <span>PLAYER 01 · 当前行动御主</span>
             <strong>奥尔加玛丽 / 弗朗西斯·德雷克</strong>
             <div className='bp-self-resources'>
-              <b>战果 {vp} VP</b>
+              <b>战果 {vp}</b>
               <span>魔力 ◇ {mana}/12</span>
               <span>令咒 {commandSpells} 划</span>
             </div>

@@ -175,14 +175,14 @@ export function preferRegularBattlePlay(ctx: Context, actions: readonly LegalAct
       plays.attackAllowance - plays.attacksDeclaredThisRound !== 2) return;
   const staged = view.stagedAttacks?.find(s => s.playerId === self.id)?.cards ?? [];
   if (staged.length > 2 || staged.some(p => p.slotKind === 'additional')) return;
-  const stages = actions.filter((a): a is StageAttackCardAction => a.type === 'stage_attack_card');
+  // Append-only offers can appear beside ordinary follow-ups after the first
+  // staging. They do not fill either ordinary slot and need a separate quote.
+  const stages = actions.filter((a): a is StageAttackCardAction => a.type === 'stage_attack_card' &&
+    !ctx.cards.get(a.cardInstanceId)?.requiredAdditionalPlay);
   const location=field?.location ?? self.locationId;
   if (safe && ![...staged,...actions].some(a=>(a.type==='stage_attack_card' || a.type==='play_card') &&
       !a.faceDown && independentActionId(ctx.cards.get(a.cardInstanceId),self.id))) return;
   if (stages.length > 48 || stages.some(p => !quote(ctx, location, p))) return;
-  const hand = new Set([...staged, ...stages].filter(p => ctx.cards.get(p.cardInstanceId)?.zone === 'hand').map(p => p.cardInstanceId));
-  // A known small hand must be included whenever the ordinary plan requires it.
-  const required = self.handCount <= 2 ? hand : new Set<string>();
   type Move = Pick | Extract<LegalAction,{type:'confirm_staged_attack'}>;
   type Line = { action: Move; value: number; investment: number; objectiveChance: number };
   const portfolio: { conserve?: Line; score?: Line; cutoff?: Line } = {};
@@ -193,7 +193,7 @@ export function preferRegularBattlePlay(ctx: Context, actions: readonly LegalAct
     (Math.abs(line.value - incumbent.value) <= epsilon && line.investment < incumbent.investment);
   const assess = (action: Move, picks: readonly Pick[]) => {
     const ids = new Set(picks.map(p => p.cardInstanceId));
-    if (ids.size !== picks.length || [...required].some(id => !ids.has(id))) return;
+    if (ids.size !== picks.length) return;
     const quotes = picks.map(p => quote(ctx, location, p));
     if (quotes.some(q => !q)) return;
     const mana = quotes.reduce((n, q) => n + q!.mana, 0);
@@ -235,7 +235,13 @@ export function preferRegularBattlePlay(ctx: Context, actions: readonly LegalAct
   const confirm = actions.find(a => a.type === 'confirm_staged_attack');
   if (confirm) assess(confirm, staged);
   if (!staged.length) {
-    for (const a of actions) if (a.type === 'play_card') assess(a, [a]);
+    // A directly offered attack is a legal one-card batch. Other play_card
+    // commands (for example setup cards) do not complete regular play.
+    for (const a of actions) {
+      if (a.type === 'play_card' && view.playDiagnostics?.some(d =>
+        d.cardInstanceId === a.cardInstanceId && d.faceDown === Boolean(a.faceDown) &&
+        d.playKind === 'attack' && d.destinationZone === 'attack_area')) assess(a, [a]);
+    }
     for (const a of stages) for (const b of stages) {
       if (a !== b && (!a.faceDown || !b.faceDown)) assess(a, [a, b]);
     }

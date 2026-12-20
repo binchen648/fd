@@ -1,4 +1,5 @@
 import { menuKey, tabKey, scrollBehaviorFor } from '../TableAccess';
+import { interactionFace } from '../target-choice-display';
 import { submitAttrs } from '../table-action-owners';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -21,11 +22,32 @@ import { V3HoverCardPreview, type HoverCardPreviewState } from './V3HoverCardPre
 
 export { isCardExhaustedForMatch };
 
+function protectedFace(card: InspectableCard, spectator: boolean) {
+  return isHiddenSecretCard(card) || (spectator && !interactionFace(card));
+}
+
+function authorizedTrainingCover(card: InspectableCard, isSpectator: boolean) {
+  if (isSpectator || protectedFace(card, false)) return;
+  const info = card.trainingCover;
+  return info && Number.isSafeInteger(info.experience) && info.experience >= 0 && info.coveredInstanceId ? info : undefined;
+}
+
+// Hidden cards may still be authorized targets. Preserve the action, but
+// never echo a projected label, declared attribute or source identifier.
+function privateActionLabel(resolved: F05DResolvedCardAction): string {
+  if (resolved.category === 'select_target') return resolved.shortLabel;
+  const cmd = resolved.action?.backendCommand;
+  if (cmd?.type === 'play_card' || cmd?.type === 'stage_attack_card') {
+    return (cmd.faceDown ? '暗置' : '明置') + (cmd.type === 'play_card' ? '打出' : '暂存');
+  }
+  return '执行操作';
+}
+
 export type SkillFilterTab = 'all' | 'servant' | 'master';
 
 interface UnifiedSkillEntry {
   card: InspectableCard;
-  group: 'servant' | 'master';
+  group: 'servant' | 'master' | 'unclassified';
   meta: F05DSkillDisplayMeta;
   actionNotes: string[];
 }
@@ -104,6 +126,7 @@ export function V3UnifiedSkillGrid({
   masterImageUrl,
   servantSkills,
   masterSkills,
+  unclassifiedSkills,
   masterAttackCards,
   availableActions,
   isSpectator,
@@ -117,7 +140,11 @@ export function V3UnifiedSkillGrid({
   playDiagnosticsByCardId,
   projectedPlayDiagnostics = EMPTY_PLAY_DIAGNOSTICS,
   tacticalActivationCardIds,
+  interactionScope,
+  sionExperience,
 }: {
+  interactionScope?: string;
+  sionExperience?: ReadonlyMap<string, import('../../../state/sion-training-display').SionExperienceCue>;
   servantCard?: InspectableCard;
   masterCard?: InspectableCard;
   servantName?: string;
@@ -126,6 +153,7 @@ export function V3UnifiedSkillGrid({
   masterImageUrl?: string;
   servantSkills: readonly InspectableCard[];
   masterSkills: readonly InspectableCard[];
+  unclassifiedSkills?: readonly InspectableCard[];
   masterAttackCards: readonly InspectableCard[];
   availableActions: readonly ClientAvailableAction[];
   /** Kept optional for backward compatibility with callers; NOT used for frontend rule inference. */
@@ -176,6 +204,19 @@ export function V3UnifiedSkillGrid({
       }
     };
   }, []);
+
+  // A new projection invalidates commands/previews, not the measured card fan.
+  useLayoutEffect(() => {
+    setOpenMenu(null);
+    setHoverPreview(null);
+    isHoverOpenRef.current = false;
+    menuReturn.current = null;
+    latestRequest.current = undefined;
+    if (hoverTimerRef.current !== null) {
+      window.clearTimeout(hoverTimerRef.current);
+      hoverTimerRef.current = null;
+    }
+  }, [interactionScope]);
 
   // Close anchored action menu or preview on Escape / outside pointerdown
   useEffect(() => {
@@ -267,6 +308,7 @@ export function V3UnifiedSkillGrid({
   };
 
   const resolvedServantRoleCard = useMemo<InspectableCard | null>(() => {
+    if (servantCard && protectedFace(servantCard, isSpectator)) return null;
     if (servantCard) {
       return {
         ...servantCard,
@@ -286,9 +328,10 @@ export function V3UnifiedSkillGrid({
       rulesSummaryZh: `${servantName ?? '从者'} 的从者主卡公开信息。`,
       imageUrl: servantImageUrl,
     };
-  }, [servantCard, servantImageUrl, servantName]);
+  }, [isSpectator, servantCard, servantImageUrl, servantName]);
 
   const resolvedMasterRoleCard = useMemo<InspectableCard | null>(() => {
+    if (masterCard && protectedFace(masterCard, isSpectator)) return null;
     if (masterCard) {
       return {
         ...masterCard,
@@ -308,12 +351,13 @@ export function V3UnifiedSkillGrid({
       rulesSummaryZh: `${masterName ?? '御主'} 的御主主卡公开信息。`,
       imageUrl: masterImageUrl,
     };
-  }, [masterCard, masterImageUrl, masterName]);
+  }, [isSpectator, masterCard, masterImageUrl, masterName]);
 
   const entries = useMemo<UnifiedSkillEntry[]>(() => {
     const seen = new Set<string>();
     const list: UnifiedSkillEntry[] = [];
-    const pushEntry = (card: InspectableCard, group: 'servant' | 'master') => {
+    const masterIds = new Set([...masterSkills, ...masterAttackCards].map(card => card.instanceId));
+    const pushEntry = (card: InspectableCard, group: UnifiedSkillEntry['group']) => {
       if (seen.has(card.instanceId)) return;
       seen.add(card.instanceId);
       const cid = card.instanceId;
@@ -327,7 +371,7 @@ export function V3UnifiedSkillGrid({
       const visible = !isSpectator && !isHiddenSecretCard(card);
       const playRestrictions = visible && !meta.isExhausted
         ? describeOrdinaryPlayRestrictions(cid, projectedPlayDiagnostics, availableActions) : [];
-      const tacticHint = visible && tacticalActivationCardIds?.has(cid) ? '可在战术页发动' : undefined;
+      const tacticHint = visible && tacticalActivationCardIds?.has(cid) ? '可在操作栏发动' : undefined;
       const actionNotes = [...(tacticHint ? [tacticHint] : []), ...playRestrictions];
       // A phase-owned action is only described here, never added to the grid's
       // action set or to its action count.
@@ -337,9 +381,10 @@ export function V3UnifiedSkillGrid({
         ? { ...meta, availabilityStatusZh: [status, ...playRestrictions].join('；') }
         : meta });
     };
-    for (const card of servantSkills) pushEntry(card, 'servant');
+    for (const card of servantSkills) if (!masterIds.has(card.instanceId)) pushEntry(card, 'servant');
     for (const card of masterAttackCards) pushEntry(card, 'master');
     for (const card of masterSkills) pushEntry(card, 'master');
+    for (const card of unclassifiedSkills ?? []) pushEntry(card, 'unclassified');
     return list;
   }, [
     availableActions,
@@ -352,6 +397,7 @@ export function V3UnifiedSkillGrid({
     tacticalActivationCardIds,
     selectedTargetIds,
     servantSkills,
+    unclassifiedSkills,
   ]);
 
   // Master pill native legal actions (associated without fabricating fake standalone cards)
@@ -376,16 +422,32 @@ export function V3UnifiedSkillGrid({
     [entries],
   );
 
-  const visibleEntries = useMemo(() => {
-    if (filter === 'all') return entries;
-    return entries.filter((e) => e.group === filter);
-  }, [entries, filter]);
+  // A training cover moves into an existing servant slot only when both faces
+  // were authorized. Keep an independent row when its original is filtered out
+  // or the school is itself a legal target/action.
+  const { visibleEntries, coverByOriginal } = useMemo(() => {
+    const visible = filter === 'all' ? entries : entries.filter(e => e.group === filter);
+    const coverByOriginal = new Map<string, { card: InspectableCard; training: NonNullable<InspectableCard['trainingCover']> }>();
+    const embedded = new Set<string>();
+    for (const cover of visible) {
+      const info = authorizedTrainingCover(cover.card, isSpectator);
+      if (!info || cover.meta.actionSet.executableCount || legalDecisionTargetSet?.has(cover.card.instanceId)) continue;
+      const original = visible.find(row => row.card.instanceId === info.coveredInstanceId);
+      if (!original || original.group !== 'servant' || protectedFace(original.card, isSpectator) ||
+          original.card.instanceId === cover.card.instanceId || coverByOriginal.has(original.card.instanceId)) continue;
+      coverByOriginal.set(original.card.instanceId, { card: cover.card, training: info });
+      embedded.add(cover.card.instanceId);
+    }
+    return { visibleEntries: visible.filter(e => !embedded.has(e.card.instanceId)), coverByOriginal };
+  }, [entries, filter, isSpectator, legalDecisionTargetSet]);
 
   // Never reuse previously hovered permission text after a fresh projection.
   const currentHoverEntry = visibleEntries.find(entry => entry.card.instanceId === hoverPreview?.card.instanceId);
-  const liveHoverPreview = hoverPreview && (currentHoverEntry
+  const liveHoverPreview = hoverPreview && currentHoverEntry && protectedFace(currentHoverEntry.card, isSpectator) ? null
+    : hoverPreview && (currentHoverEntry
     ? { ...hoverPreview, card: currentHoverEntry.card, meta: currentHoverEntry.meta }
-    : hoverPreview.roleTitle ? hoverPreview : null);
+    : hoverPreview.roleTitle && (hoverPreview.card === resolvedServantRoleCard || hoverPreview.card === resolvedMasterRoleCard)
+      ? hoverPreview : null);
 
   const fanMetrics = computeSkillFanLayout(fanWidth, visibleEntries.length, compactViewport);
   const isOverlapping = fanMetrics.overlapPx > 0;
@@ -414,7 +476,7 @@ export function V3UnifiedSkillGrid({
 
   // Live-revalidated menu content derived directly from current entries / availableActions
   const activeMenuData = useMemo(() => {
-    if (!openMenu) return null;
+    if (!openMenu || isSpectator) return null;
     if (openMenu.targetKey === 'master-pill' && resolvedMasterRoleCard) {
       return {
         card: resolvedMasterRoleCard,
@@ -424,14 +486,14 @@ export function V3UnifiedSkillGrid({
       };
     }
     const found = entries.find((e) => e.card.instanceId === openMenu.targetKey);
-    if (!found) return null;
+    if (!found || !found.meta.actionSet.actions.length) return null;
     return {
       card: found.card,
-      title: found.card.name,
+      title: isHiddenSecretCard(found.card) ? '暗置卡牌' : found.card.name,
       actions: found.meta.actionSet.actions,
       unavailableReasonZh: found.meta.actionSet.unavailableReasonZh,
     };
-  }, [entries, masterPillNativeActions, openMenu, resolvedMasterRoleCard]);
+  }, [entries, isSpectator, masterPillNativeActions, openMenu, resolvedMasterRoleCard]);
 
   // Auto-close menu if its target card disappeared after Runtime state update
   useEffect(() => {
@@ -622,7 +684,11 @@ export function V3UnifiedSkillGrid({
           >
             {visibleEntries.map(({ card, group, meta, actionNotes }, index) => {
               const cid = card.instanceId;
-              const hidden = isHiddenSecretCard(card);
+              const cover = coverByOriginal.get(cid);
+              const ownTraining = authorizedTrainingCover(card, isSpectator);
+              const coverCue = cover && sionExperience?.get(cover.card.instanceId);
+              const ownCue = ownTraining && sionExperience?.get(card.instanceId);
+              const hidden = protectedFace(card, isSpectator);
               const { actionSet } = meta;
               const hasActiveAction = actionSet.executableCount > 0;
               const isMenuOpen = openMenu?.targetKey === cid;
@@ -636,10 +702,10 @@ export function V3UnifiedSkillGrid({
                     'v3-f05d-skill-card',
                     'is-vertical-card',
                     `is-${group}`,
-                    meta.isNoblePhantasm ? 'is-np' : '',
+                    !hidden && meta.isNoblePhantasm ? 'is-np' : '',
                     hasActiveAction ? 'is-actionable' : 'is-quiet',
-                    meta.isPassive ? 'is-passive' : '',
-                    meta.isExhausted ? 'is-sealed' : '',
+                    !hidden && meta.isPassive ? 'is-passive' : '',
+                    !hidden && meta.isExhausted ? 'is-sealed' : '',
                     isOverlapping && index > 0 ? 'has-depth-shadow' : '',
                     isLegalTarget ? 'is-legal-target' : '',
                     isTargetSelected ? 'is-target-selected' : '',
@@ -653,18 +719,18 @@ export function V3UnifiedSkillGrid({
                     marginLeft: index === 0 ? '0px' : `${-fanMetrics.overlapPx}px`,
                     zIndex: isMenuOpen ? 45 : 5 + index,
                   }}
-                  data-f05d-skill-card={cid}
+                  data-f05d-skill-card={hidden ? undefined : cid}
                   data-f05d-skill-group={group}
-                  data-f05d-skill-passive={meta.isPassive ? 'true' : 'false'}
-                  data-f05d-skill-sealed={meta.isExhausted ? 'true' : 'false'}
+                  data-f05d-skill-passive={hidden ? undefined : meta.isPassive ? 'true' : 'false'}
+                  data-f05d-skill-sealed={hidden ? undefined : meta.isExhausted ? 'true' : 'false'}
                   data-f05d-action-count={actionSet.executableCount}
-                  data-vfx-anchor={`card:${cid}`}
+                  data-vfx-anchor={hidden ? undefined : `card:${cid}`}
                   onMouseEnter={(e) => scheduleHoverOpen(e.currentTarget, card, meta)}
                   onMouseLeave={clearHoverPreview}
                   onClick={() => {
                     clearHoverPreview();
                     setOpenMenu(null);
-                    onInspectCard(card);
+                    if (!hidden) onInspectCard(card);
                   }}
                 >
                   {/* Full-bleed vertical portrait card artwork */}
@@ -698,7 +764,7 @@ export function V3UnifiedSkillGrid({
                   )}
 
                   {/* Exhausted/sealed stamp overlay in place */}
-                  {meta.isExhausted && (
+                  {!hidden && meta.isExhausted && (
                     <div
                       className="v3-f05d-sealed-stamp"
                       aria-label="已封印"
@@ -708,6 +774,20 @@ export function V3UnifiedSkillGrid({
                     </div>
                   )}
 
+                  {cover && (
+                    <button type="button" className={`v3-f05d-training-cover ${cover.training.trainingRewardCount ? 'is-training-ready' : ''}`}
+                      aria-label={`检视覆盖牌 ${cover.card.name}`}
+                      onClick={e => {
+                        e.stopPropagation();
+                        clearHoverPreview();
+                        setOpenMenu(null);
+                        onInspectCard(cover.card);
+                      }}>
+                      {coverCue && <span key={coverCue.key} className="v3-f05d-training-gain">经验 +{coverCue.delta}</span>}{cover.card.imageUrl && <FdImage src={cover.card.imageUrl} alt="" className="v3-f05d-training-cover__art" />}
+                      <span className="v3-f05d-training-cover__label">{cover.card.name}<small>经验 ×{cover.training.experience}</small>{cover.training.preparationAbilityId && <small>可训练</small>}</span>
+                    </button>
+                  )}
+                  {ownCue && <span key={ownCue.key} className="v3-f05d-training-gain">经验 +{ownCue.delta}</span>}{ownTraining && <span className={`v3-f05d-training-experience ${ownTraining.trainingRewardCount ? 'is-training-ready' : ''}`}>经验 ×{ownTraining.experience}{ownTraining.preparationAbilityId && <small>可训练</small>}</span>}
                   {/* Bottom dark gradient scrim: card name + single quick button OR multi-action menu trigger */}
                   <div className="v3-f05d-vcard__scrim">
                     <button
@@ -722,8 +802,9 @@ export function V3UnifiedSkillGrid({
                         e.stopPropagation();
                         clearHoverPreview();
                         setOpenMenu(null);
-                        onInspectCard(card);
+                        if (!hidden) onInspectCard(card);
                       }}
+                      aria-disabled={hidden || undefined}
                       title={hidden ? '暗置卡牌' : actionNotes.length ? actionNotes.join('\n') : '点击检视 ' + card.name}
                       aria-description={actionNotes.join('；') || undefined}
                       aria-label={hidden ? '暗置卡牌' : `真实技能 ${card.name}`}
@@ -731,20 +812,21 @@ export function V3UnifiedSkillGrid({
                       {hidden ? '暗置卡牌' : card.name}
                     </button>
 
+                    {!hidden && card.ownFaceDownSkill && <small className="v3-f05d-vcard__private-face">暗置·仅自己可见</small>}
                     {hasActiveAction && (
                       <div className="v3-f05d-vcard__actions">
                         {actionSet.isSingleAction ? (
                           <button
                             type="button"
                             aria-pressed={actionSet.actions[0]!.category === 'select_target' ? isTargetSelected : undefined}
-                            {...submitAttrs(actionSet.actions[0]!.action)}
+                            {...submitAttrs(actionSet.actions[0]!.action, hidden)}
                             className={`v3-f05d-skill-act-btn ${actionSet.actions[0]!.isPrimaryTone ? 'is-primary' : 'is-activate'}`}
                             onClick={(e) => {
                               e.stopPropagation();
                               executeResolvedAction(card, actionSet.actions[0]!);
                             }}
                           >
-                            {actionSet.actions[0]!.shortLabel}
+                            {hidden ? privateActionLabel(actionSet.actions[0]!) : actionSet.actions[0]!.shortLabel}
                           </button>
                         ) : (
                           <button
@@ -801,6 +883,7 @@ export function V3UnifiedSkillGrid({
       {openMenu && activeMenuData && typeof document !== 'undefined' &&
         createPortal(
           (() => {
+            const hidden = isHiddenSecretCard(activeMenuData.card);
             const vw = typeof window !== 'undefined' ? window.innerWidth : 1920;
             const menuW = 224;
             const margin = 10;
@@ -834,7 +917,7 @@ export function V3UnifiedSkillGrid({
                   </button>
                 </div>
                 <div className="v3-f05d-action-menu__list">
-                  {activeMenuData.actions.map((resolved) => (
+                  {activeMenuData.actions.map((resolved, index) => (
                     <button
                       key={resolved.key}
                       ref={resolved.key === openMenu.focusKey ? menuButton : undefined}
@@ -842,21 +925,23 @@ export function V3UnifiedSkillGrid({
                       role={resolved.category === 'select_target' ? 'menuitemcheckbox' : 'menuitem'}
                       aria-checked={resolved.category === 'select_target' ? Boolean(selectedTargetIds?.includes(activeMenuData.card.instanceId)) : undefined}
                       className={`v3-f05d-action-menu__item ${resolved.isPrimaryTone ? 'is-primary' : 'is-ability'}`}
-                      {...submitAttrs(resolved.action)}
-                      data-f05d-action-category={resolved.category}
-                      data-f05d-ability-id={resolved.abilityId ?? ''}
+                      {...submitAttrs(resolved.action, hidden)}
+                      data-f05d-action-category={hidden ? undefined : resolved.category}
+                      data-f05d-ability-id={hidden ? undefined : resolved.abilityId}
                       onClick={() => executeResolvedAction(activeMenuData.card, resolved)}
                     >
-                      <span className="v3-f05d-action-menu__item-label">{tacticLabels?.get(resolved.key) ?? resolved.label}</span>
-                      <span className="v3-f05d-action-menu__item-tag">{resolved.shortLabel}</span>
+                      <span className="v3-f05d-action-menu__item-label">
+                        {hidden ? privateActionLabel(resolved) + ' · 选项 ' + (index + 1) : tacticLabels?.get(resolved.key) ?? resolved.label}
+                      </span>
+                      {!hidden && <span className="v3-f05d-action-menu__item-tag">{resolved.shortLabel}</span>}
                     </button>
                   ))}
-                  {activeMenuData.unavailableReasonZh && (
+                  {!hidden && activeMenuData.unavailableReasonZh && (
                     <div className="v3-f05d-action-menu__diag">
                       不可用原因：{activeMenuData.unavailableReasonZh}
                     </div>
                   )}
-                  <button
+                  {!hidden && <button
                     type="button"
                     role="menuitem"
                     className="v3-f05d-action-menu__item is-inspect"
@@ -868,7 +953,7 @@ export function V3UnifiedSkillGrid({
                   >
                     <span className="v3-f05d-action-menu__item-label">检视完整卡面</span>
                     <span className="v3-f05d-action-menu__item-tag">检视</span>
-                  </button>
+                  </button>}
                 </div>
               </div>
             );

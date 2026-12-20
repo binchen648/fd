@@ -1,6 +1,6 @@
 import contentLibrary from '../../../../../data/generated/fd-playtest-v1.content-library.json';
 import { fdRealAssetManifest } from '../../state/fd-asset-manifest';
-import { resolveBasicAttackFace } from '../../state/fd-asset-registry';
+import { resolvePrintedAttackFace } from '../../state/fd-asset-registry';
 import type {
   V3LocationView,
   V3ProjectedCard,
@@ -72,7 +72,7 @@ function basicCard(
     faceDown?: boolean;
   } = {},
 ): V3ProjectedCard {
-  const face = resolveBasicAttackFace(definitionId);
+  const face = resolvePrintedAttackFace(definitionId);
   const faceDown = Boolean(opts.faceDown);
   const isOpponentHidden = faceDown && ownerPlayerId !== VIEWER_ID;
   if (isOpponentHidden) {
@@ -101,7 +101,7 @@ function basicCard(
     cost: face?.cost ?? 0,
     power: face?.power,
     attribute: face?.attribute,
-    rulesSummaryZh: face ? `基础攻击 · ${face.attribute}属性 · 基本威力 ${face.power}` : '基础攻击牌。',
+    rulesSummaryZh: face ? `${face.isBasic ? '基础攻击' : '攻击牌'} · ${face.attribute}属性 · 基本威力 ${face.power}` : '基础攻击牌。',
     dataSource: 'PROTOTYPE_FIXTURE',
   };
 }
@@ -299,7 +299,7 @@ const EVENT_BLOODY_SUNSET: V3ProjectedCard = {
   faceDown: false,
   name: '血色残阳',
   imageUrl: fdRealAssetManifest.cards['event.waxing_moon_ritual.bloody_sunset'],
-  rulesSummaryZh: '明置事件 · 战果 +2 VP。本战场合计威力结算时，所有力量攻击额外 +1 威力。',
+  rulesSummaryZh: '明置事件 · 战果 +2 战果。本战场合计威力结算时，所有力量攻击额外 +1 威力。',
   dataSource: 'PROTOTYPE_FIXTURE',
 };
 
@@ -314,7 +314,7 @@ const EVENT_DARK_CURRENT: V3ProjectedCard = {
   faceDown: false,
   name: '暗流',
   imageUrl: fdRealAssetManifest.cards['event.waxing_moon_ritual.dark_current'],
-  rulesSummaryZh: '新都事件 · 战果 +2 VP。行动阶段开始时展示，魔术攻击消耗 -1。',
+  rulesSummaryZh: '新都事件 · 战果 +2 战果。行动阶段开始时展示，魔术攻击消耗 -1。',
   dataSource: 'PROTOTYPE_FIXTURE',
 };
 
@@ -329,7 +329,7 @@ const EVENT_WAXING_RITUAL: V3ProjectedCard = {
   faceDown: false,
   name: '盈月之仪',
   imageUrl: fdRealAssetManifest.cards['event.waxing_moon_ritual.ritual'],
-  rulesSummaryZh: '局势追加事件 · 战果 +1 VP。本战场存在 3 名及以上参战者时，胜者额外回复 2 魔力。',
+  rulesSummaryZh: '局势追加事件 · 战果 +1 战果。本战场存在 3 名及以上参战者时，胜者额外回复 2 魔力。',
   dataSource: 'PROTOTYPE_FIXTURE',
 };
 
@@ -344,7 +344,7 @@ const EVENT_CORE_INTRUSION: V3ProjectedCard = {
   faceDown: false,
   name: '核心骇入',
   imageUrl: '/assets/fd/cards/moon-cancer.png',
-  rulesSummaryZh: '月之圣杯专属事件 · 战果 +2 VP。无常规移动连线，仅可通过部署、令咒或直接移动效果进出。',
+  rulesSummaryZh: '月之圣杯专属事件 · 战果 +2 战果。无常规移动连线，仅可通过部署、令咒或直接移动效果进出。',
   dataSource: 'PROTOTYPE_FIXTURE',
 };
 

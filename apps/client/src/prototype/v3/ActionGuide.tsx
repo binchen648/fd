@@ -1,3 +1,4 @@
+import { feedbackFace, interactionFace } from './target-choice-display';
 import { orderedVisuals, isTerminal } from './table-visual-stream';
 import type { MatchClientState, ProjectedVisualEvent } from '@fd/rules/match-session';
 import type { InspectableCard } from '../../state/playtest-fixture-loader';
@@ -21,7 +22,7 @@ export function decisionHistory(match:Pick<MatchClientState,'logs'|'round'>, vie
     const actor=log.playerId ?? (log.message.endsWith(':'+cmd.type)
       ? log.message.slice(0,-cmd.type.length-1) : undefined);
     if (!actor || !names.has(actor)) return [];
-    const card=cmd.cardInstanceId ? cards.get(cmd.cardInstanceId) : undefined;
+    const card=cmd.cardInstanceId ? interactionFace(cards.get(cmd.cardInstanceId), viewer) : undefined;
     // Never attribute a private decision to another player based on a log message.
     if (actor!==viewer && (card?.visibility!=='公开' || !['activate_ability','play_card'].includes(cmd.type))) return [];
     const title=card && card.visibility!=='暗置' && card.name!==card.definitionId ? ' · '+card.name : '';
@@ -29,7 +30,8 @@ export function decisionHistory(match:Pick<MatchClientState,'logs'|'round'>, vie
   }).slice(-8);
 }
 
-export function effectHistory(events:readonly ProjectedVisualEvent[], names:ReadonlyMap<string,string>) {
+export function effectHistory(events:readonly ProjectedVisualEvent[], names:ReadonlyMap<string,string>,
+  cards?:ReadonlyMap<string,InspectableCard>, viewer?:string) {
   return orderedVisuals(events).flatMap(e=>{
     if (isTerminal(e)) {
       if (e.resolutionStatus === 'declined') return ['本次未响应'];
@@ -44,8 +46,11 @@ export function effectHistory(events:readonly ProjectedVisualEvent[], names:Read
     if(e.kind==='resource_delta' && e.resource && typeof e.delta==='number')
       parts.push(({MANA:'魔力',VP:'战果',POWER:'威力'})[e.resource]+' '+signed(e.delta));
     if(e.kind==='skill_effect_feedback'){
-      if(e.cardName) parts.push(e.cardName);
-      if(e.summaryZh) parts.push(e.summaryZh);
+      const face = feedbackFace(e, cards, viewer);
+      if (face) {
+        if(e.cardName) parts.push(face.name);
+        if(e.summaryZh) parts.push(e.summaryZh);
+      }
       if(typeof e.powerDelta==='number') parts.push('威力 '+signed(e.powerDelta));
       if(typeof e.costDelta==='number') parts.push('费用 '+signed(e.costDelta));
     }

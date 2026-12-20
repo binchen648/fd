@@ -1,3 +1,4 @@
+import {commitVictoryPoints} from '../core/victory-point-transaction';
 import type { GameState } from '../schema/game';
 import { resolveStandardRoundEnd } from '../core/elimination-resolver';
 import { shirouAvalonCanPrevent } from './shirou-elimination-rescue';
@@ -144,7 +145,14 @@ export function settleFouRescue(state: GameState, eliminatedIds: readonly string
   const owner = state.players.find(p=>p.id===accepted.playerId), target = state.players.find(p=>p.id===accepted.details?.targetPlayerId);
   if (!owner || !target || target.status !== 'active') throw new Error('Invalid Fou rescue settlement target');
   const beforeOwner = owner.vp, beforeTarget = target.vp;
-  if (owner.id !== target.id) { owner.vp = beforeTarget; target.vp = beforeOwner; }
+  // Preserve the joint-win receipt below. The two actual writes are a transfer,
+  // never ability gains (including when one player receives a positive delta).
+  if (owner.id!==target.id && beforeOwner!==beforeTarget) {
+    const origin={semantic:'transfer' as const,controllerId:owner.id,
+      sourceCardId:accepted.sourceCardId!,abilityId:FOU_RESCUE_ABILITY,visibility:'public'};
+    commitVictoryPoints(state,{...origin,playerId:owner.id,after:beforeTarget});
+    commitVictoryPoints(state,{...origin,playerId:target.id,after:beforeOwner});
+  }
   state.abilityRuntime!.events.push({
     type:SETTLED,playerId:owner.id,sourceCardId:accepted.sourceCardId!,abilityId:FOU_RESCUE_ABILITY,
     details:{round:String(state.round.roundNumber),targetPlayerId:target.id,

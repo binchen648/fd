@@ -1,0 +1,100 @@
+import { createMatchRoom, type RoomDraftProjection } from '@fd/rules/match-room';
+import { render, screen, fireEvent, within } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
+import { compiledDraftAscension, loadCompiledCandidatePool } from '../v3/sandbox/roster-candidate-pool';
+import { PeripheralDraftPage } from './PeripheralDraftPage';
+
+function dealAt(seed: number) {
+  const room = createMatchRoom({ seed, hostClientId: 'owner', emptySeats: true });
+  room.joinRoom({ clientId: 'watch', displayName: '观众', role: 'spectator' });
+  room.manageBotSeat('owner', 'fill_all');
+  room.startDraft('owner', {});
+  return room;
+}
+
+function deal() {
+  // Keep the regression valid when the roster grows and shuffles different offers.
+  for (let seed = 100002; seed < 102002; seed++) {
+    const room = dealAt(seed);
+    const choices = room.getProjection('owner').draft!.myDraft!.masterChoices;
+    if (choices.includes('master.alice') && choices.includes('master.maiya')) return room;
+  }
+  throw new Error('No Alice / Maiya offer found');
+}
+
+const pool = loadCompiledCandidatePool();
+const pick = vi.fn();
+function page(draft: RoomDraftProjection, masters = pool.masters) {
+  return <PeripheralDraftPage masters={masters} servants={pool.servants} draft={draft} reduceMotion
+    animationSpeed={0} onPickMaster={pick} onPickServant={vi.fn()} onBackToPrep={vi.fn()} />;
+}
+const alice = () => fireEvent.click(screen.getByRole('radio', { name: '御主 爱丽丝' }));
+const noPreview = () => {
+  expect(document.body.innerHTML).not.toMatch(/女王城堡|master-alice\/05.png|master\.alice\.skill\.ascension/);
+  expect(screen.queryByRole('button', { name: /预览升华技/ })).toBeNull();
+};
+
+describe('御主候选 · 私有升华预览', () => {
+  it('matches exact master definitions, not a label or the optional legacy ascension flag', () => {
+    const { masterCatalogueHash } = deal().getProjection('owner').draft!;
+    for (const master of pool.masters) {
+      const preview = compiledDraftAscension(master, masterCatalogueHash);
+      const reserved = master.cards.filter(c => c.id === master.id + '.skill.ascension');
+      expect(preview ? [preview] : []).toEqual(reserved);
+    }
+    const aliceMaster = pool.masters.find(m => m.id === 'master.alice')!;
+    const wrong = { ...aliceMaster, cards: aliceMaster.cards.map(c => ({ ...c, cardType: 'servant_skill' })) };
+    expect(compiledDraftAscension(wrong, masterCatalogueHash)).toBeUndefined();
+  });
+
+  it('only offers catalogue identity to a seat choosing its master; never persists it', () => {
+    const room = deal();
+    const draft = room.getProjection('owner').draft!;
+    expect(draft.masterCatalogueHash).toMatch(/^[a-f0-9]{64}$/);
+    expect(room.getProjection('watch').draft).not.toHaveProperty('masterCatalogueHash');
+    expect(room.serializeRoom(false).draft).not.toHaveProperty('masterCatalogueHash');
+    room.pickDraftMaster('owner', draft.myDraft!.masterChoices[0]!);
+    expect(room.getProjection('owner').draft).not.toHaveProperty('masterCatalogueHash');
+  });
+
+  it('keeps preview out of normal skills, never commits on inspect, clears it after lock', () => {
+    const room = deal();
+    const draft = room.getProjection('owner').draft!;
+    const { rerender } = render(page(draft));
+    fireEvent.click(screen.getByRole('radio', { name: '御主 久宇舞弥' }));
+    noPreview();
+    alice();
+    expect(within(screen.getByRole('list')).getAllByRole('listitem')).toHaveLength(2);
+    expect(screen.getByText('专属卡 2 张')).toBeVisible();
+    const preview = screen.getByRole('button', { name: '预览升华技：女王城堡' });
+    preview.focus();
+    fireEvent.click(preview);
+    expect(screen.getByRole('dialog')).toHaveTextContent('爱丽丝 · 升华技');
+    expect(screen.getByRole('dialog')).toHaveTextContent('将幻影爱丽丝从桌面移除');
+    expect(pick).not.toHaveBeenCalled();
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(preview).toHaveFocus();
+    fireEvent.click(screen.getByRole('button', { name: /锁定御主/ }));
+    expect(pick).toHaveBeenCalledTimes(1);
+    expect(pick).toHaveBeenCalledWith('master.alice');
+    room.pickDraftMaster('owner', 'master.alice');
+    rerender(page(room.getProjection('owner').draft!));
+    fireEvent.click(screen.getByTitle('点击检视已契约御主卡面'));
+    noPreview();
+  });
+
+  it('drops open modal and face on legacy, mismatch, imported candidate or lost private projection', () => {
+    const draft = deal().getProjection('owner').draft!;
+    const { rerender } = render(page(draft));
+    alice();
+    fireEvent.click(screen.getByRole('button', { name: /预览升华技/ }));
+    rerender(page({ ...draft, masterCatalogueHash: 'other' }));
+    noPreview();
+    rerender(page({ ...draft, masterCatalogueHash: undefined }));
+    noPreview();
+    rerender(page(draft, pool.masters.map(m => ({ ...m, source: 'browser_imported' as const }))));
+    noPreview();
+    rerender(page({ ...draft, myDraft: null }));
+    noPreview();
+  });
+});

@@ -1,3 +1,4 @@
+import { doHasProcessedEvent } from '../do-incremental-capture';
 import type { GameState } from '../schema/game';
 import type { AuthoringAbility, AuthoringCard, EffectContext, RuleNode } from './types';
 import { isAcceptedMasterAscensionUnlockAbility } from './master-ascension-unlock-capability';
@@ -55,7 +56,7 @@ export function trustedKiritsuguAscensionStock(state: GameState, ctx: EffectCont
     c.definitionId === KIRITSUGU_ASCENSION && c.ownerPlayerId === ctx.controllerId && c.controllerPlayerId === ctx.controllerId &&
     c.zone === 'skill' && c.visibility.scope === 'public');
   if (!r || !owner || !asc?.generatedBy || r.cardState[asc.instanceId]?.faceDown ||
-      !event || !/^master-ascension-unlocked-[1-9][0-9]*$/.test(event.id) || !r.processedEvents.includes(event.id) ||
+      !event || !/^master-ascension-unlocked-[1-9][0-9]*$/.test(event.id) || !doHasProcessedEvent(r.processedEvents, event.id) ||
       event.type !== 'after_master_ascension_unlocked' || event.playerId !== owner.id || event.sourceCardId !== asc.instanceId ||
       state.cards.some(c => c.generatedBy === asc.instanceId && c.definitionId === KIRITSUGU_ORIGIN_BULLET) ||
       !isKiritsuguAscensionStockAbility(ability,r.pack.cards[asc.definitionId],r.pack.cards[KIRITSUGU_ORIGIN_BULLET])) return false;

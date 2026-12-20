@@ -76,10 +76,7 @@ export function V3MicroVfxOverlay({
       (i.kind === 'skill_burst' && Boolean(i.sourceRect && i.destinationRect)) ||
       (i.kind === 'command_spell_burst' && Boolean(i.destinationRect)),
   );
-  const cometDurationMs = Math.max(
-    40,
-    Math.round(MICRO_VFX_DURATIONS.playFlightMs * (speedScale || 1)),
-  );
+  const paced = (pace=1) => ({'--fd-vfx-speed-scale': String((speedScale || 1)*pace)} as React.CSSProperties);
 
   return (
     <div
@@ -123,7 +120,7 @@ export function V3MicroVfxOverlay({
             const geom = buildCometGeometry(item.fromRect, item.toRect);
             const gradId = `fd-comet-grad-${idx}-${item.id.replace(/[^a-zA-Z0-9_-]/g, '')}`;
             return (
-              <g key={item.id} data-vfx-kind="comet" data-vfx-event-id={item.eventId}>
+              <g key={item.id} data-vfx-kind="comet" data-vfx-event-id={item.eventId} style={paced(item.presentationPace)}>
                 {/* Soft outer decaying tail aura */}
                 <path
                   d={geom.d}
@@ -149,7 +146,7 @@ export function V3MicroVfxOverlay({
                   <circle cx="0" cy="0" r="4.2" className="fd-vfx-comet-head-core" />
                   {!snapshot.reducedMotion && (
                     <animateMotion
-                      dur={`${cometDurationMs}ms`}
+                      dur={`${Math.max(40,Math.round(MICRO_VFX_DURATIONS.playFlightMs*(speedScale||1)*(item.presentationPace??1)))}ms`}
                       repeatCount="1"
                       fill="freeze"
                       path={geom.d}
@@ -207,6 +204,7 @@ export function V3MicroVfxOverlay({
               className="fd-vfx-impact-frame"
               data-vfx-kind="impact_frame"
               style={{
+                ...paced(item.presentationPace),
                 left: item.rect.left - 3,
                 top: item.rect.top - 3,
                 width: item.rect.width + 6,
@@ -219,7 +217,7 @@ export function V3MicroVfxOverlay({
         if (item.kind === 'skill_burst') {
           const toneClass = item.tone === 'gold' ? 'is-gold' : 'is-cyan-gold';
           return (
-            <div key={item.id} className="fd-vfx-group" data-vfx-phase-ability="true">
+            <div key={item.id} className="fd-vfx-group" data-vfx-phase-ability="true" style={paced(item.presentationPace)}>
               {item.sourceRect && (
                 <div
                   className={`fd-vfx-card-glow ${toneClass}`}
@@ -339,7 +337,7 @@ export function V3MicroVfxOverlay({
         if (item.kind === 'delta_float') {
           const sign = item.delta > 0 ? `+${item.delta}` : `${item.delta}`;
           const resourceLabel =
-            item.resource === 'POWER' ? '战力' : item.resource === 'MANA' ? '魔力' : 'VP';
+            item.resource === 'POWER' ? '战力' : item.resource === 'MANA' ? '魔力' : '战果';
           return (
             <div
               key={item.id}
@@ -347,7 +345,7 @@ export function V3MicroVfxOverlay({
               data-vfx-kind="delta_float"
               data-vfx-resource={item.resource}
               data-vfx-move-cost={item.showMoveCostDiamond ? 'true' : 'false'}
-              style={{ left: item.centerX, top: item.centerY }}
+              style={{ ...paced(item.presentationPace), left: item.centerX, top: item.centerY }}
             >
               <span className="fd-vfx-delta-diamond" />
               <span>
