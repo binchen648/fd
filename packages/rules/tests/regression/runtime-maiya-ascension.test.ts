@@ -51,6 +51,11 @@ it.each([3, 11])('uses a legal Shakespeare unlock to exile only owned magecraft,
   expect(result.ok,JSON.stringify(result.rejection)).toBe(true);
   const host = room.state.cards.find(c => c.definitionId === ascension)!;
   expect(host.zone).toBe('skill');
+  const dessert='maiya.ascension.dessert-fanatic';
+  const owner=room.getClientProjection(p.id).view;
+  expect(owner.legalActions.some(a => (a.type==='activate_ability'||a.type==='resolve_response')&&a.abilityId===dessert)).toBe(false);
+  expect(room.state.abilityRuntime!.responseWindows.some(w=>w.choices.some(c=>c.abilityId===dessert))).toBe(false);
+  expect(room.dispatchPlayerAction(p.id,{type:'activate_ability',cardInstanceId:host.instanceId,abilityId:dessert}).ok).toBe(false);
   const gained = room.state.cards.filter(c => c.definitionId === shot && c.ownerPlayerId === p.id);
   expect(gained).toHaveLength(2);
   expect(gained).toContainEqual(expect.objectContaining({instanceId:original.instanceId,zone:'skill'}));

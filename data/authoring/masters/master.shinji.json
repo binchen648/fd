@@ -110,7 +110,10 @@
       "id": "master.shinji.skill.ascension",
       "name": "圣杯核心",
       "cardType": "master_skill",
-      "owner": { "type": "master", "id": "master.shinji" },
+      "owner": {
+        "type": "master",
+        "id": "master.shinji"
+      },
       "initialPlacement": "outside_game",
       "printedText": "此牌在第八回合结束后，并且莎士比亚是你的从者时生效。你失去【伪臣之书】。若莎士比亚是你的第一名从者，你位于深山町时合计威力+12，当你获得X点战果时，所有位于深山町的对手失去X点战果；若莎士比亚并非你的第一名从者，你获得8点战果。",
       "cardFace": {},
@@ -143,7 +146,15 @@
           "path": "D:/fd/chm-extract/图包/ScreenShot_2025-10-30_194556_480.png",
           "imageIndex": 4
         }
-      ]
+      ],
+      "source": {
+        "htmPath": "chm-extract/间桐慎二.htm",
+        "imagePath": "chm-extract/图包/ScreenShot_2025-10-30_194556_480.png",
+        "imageIndex": 4,
+        "imageSha256": "3cf557e92ff8e6abbd7f212b10eafaf5eae3b7bde1facd1c86467e6f9675b45b",
+        "reviewedAgainstImage": true
+      }
     }
-  ]
+  ],
+  "excludedCards": []
 }

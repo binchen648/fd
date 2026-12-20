@@ -204,30 +204,54 @@
       "id": "master.maiya.skill.ascension",
       "name": "甜品狂热者",
       "cardType": "master_skill",
-      "owner": { "type": "master", "id": "master.maiya" },
+      "owner": {
+        "type": "master",
+        "id": "master.maiya"
+      },
       "ascensionSkill": true,
       "initialPlacement": "outside_game",
       "printedText": "解锁此技能后，立即从手牌、牌库和弃牌堆移除所有魔术牌，每以此法移除一张魔术牌，你获得2点魔力。然后将游戏外的一张【射击】加入你的技能区。",
       "cardFace": {},
-      "playTiming": { "mode": "ability_only" },
+      "playTiming": {
+        "mode": "ability_only"
+      },
       "playRequirements": [],
       "abilities": [
         {
           "id": "maiya.ascension.dessert-fanatic",
           "kind": "forced_trigger",
           "printedClause": "解锁此技能后，立即从手牌、牌库和弃牌堆移除所有魔术牌，每以此法移除一张魔术牌，你获得2点魔力。然后将游戏外的一张【射击】加入你的技能区。",
-          "activation": { "trigger": "after_master_ascension_unlocked" },
-          "effects": [{ "type": "maiya_dessert_fanatic" }],
-          "execution": { "mode": "automatic", "allowedOperations": [] }
+          "activation": {
+            "trigger": "after_master_ascension_unlocked"
+          },
+          "effects": [
+            {
+              "type": "maiya_dessert_fanatic"
+            }
+          ],
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
         }
       ],
       "source": {
-        "imagePath": "apps/client/public/assets/fd/real/chm-used/masters/master-maiya/03.png",
+        "htmPath": "chm-extract/久宇舞弥.htm",
+        "imagePath": "chm-extract/图包/ScreenShot_2025-10-29_230941_863.png",
         "imageIndex": 3,
+        "imageSha256": "f3663d943808e92c3498b8981134a309e7506c3fa58b8a02df4474afca49e491",
         "reviewedAgainstImage": true
-      }
+      },
+      "evidence": [
+        {
+          "type": "original_card_image",
+          "path": "D:/fd/chm-extract/图包/ScreenShot_2025-10-29_230941_863.png",
+          "imageIndex": 3
+        }
+      ]
     }
   ],
+  "excludedCards": [],
   "adapterNotes": [
     "裁定：【射击】指【援护射击】；从游戏外加入独立实体，不移动既有实体。"
   ]

@@ -146,10 +146,10 @@ describe('explicit battlefield source-card closure is independent of modifier ex
 
 const kaynethAuth={persistenceSecret:'formal-kayneth-fluid-test',persistenceScope:'formal-kayneth-fluid-test'};
 const KAYNETH_DRAW='kayneth.ascension.reveal-volumen';
-function startFormalFluid() {
+function startFormalFluid(checkSasakiGate = false) {
  const room=createMatchSession({...kaynethAuth,seed:72,preserveRosterOrder:true,humanPlayerIds,
   startingMasterIds:['master.kayneth','master.bazett','master.kiritsugu','master.shinji','master.maiya','master.gatou','master.irisviel'],
-  startingServantIds:['servant.shakespeare','servant.artoriac','servant.drake','servant.achilles','servant.artoria-alt','servant.ereshkigal','servant.tomoe']});
+  startingServantIds:['servant.shakespeare',checkSasakiGate?'servant.sasaki':'servant.artoriac','servant.drake','servant.achilles','servant.artoria-alt','servant.ereshkigal','servant.tomoe']});
  const s=room.state;
  for(let i=0;i<50;i++){
   const {pendingDecision:d,responseWindows:[w]}=s.abilityRuntime!;
@@ -164,14 +164,39 @@ function startFormalFluid() {
  s.modeState={...s.modeState,cardPlayForbids:[],closedLocations:[],
   actionTurns:{version:1,round:s.round.roundNumber,byPlayer:{p1:{movement:'skipped',regularPlay:'pending'}}}};
  const provider=s.cards.find(c=>c.ownerPlayerId==='p1'&&c.definitionId==='servant.shakespeare.skill.sc-shakespeare-2')!;
- send(room,{type:'activate_ability',cardInstanceId:provider.instanceId,abilityId:'sc-shakespeare-2.role-reversal'});
+ const unlock={type:'activate_ability' as const,cardInstanceId:provider.instanceId,abilityId:'sc-shakespeare-2.role-reversal'};
+ if(checkSasakiGate){
+  const hasOffer=()=>room.getClientProjection('p1').view.legalActions.some(a=>a.type==='activate_ability'&&
+    a.cardInstanceId===provider.instanceId&&a.abilityId===unlock.abilityId);
+  expect(hasOffer()).toBe(true);
+  expect(room.dispatchPlayerCommand('p2',unlock).ok).toBe(false); // Only the physical source controller.
+  s.round.activePhase='battle';
+  expect(hasOffer()).toBe(false);
+  expect(room.dispatchPlayerCommand('p1',unlock).ok).toBe(false); // Printed action-only.
+  s.round.activePhase='action';
+  const blade=s.cards.find(c=>c.ownerPlayerId==='p2'&&c.definitionId==='servant.sasaki.skill.sc-sasaki-2')!;
+  expect(blade).toBeDefined(); // Exact formal physical card.
+  blade.zone='attack_area';blade.visibility={scope:'public'};
+  s.abilityRuntime!.cardState[blade.instanceId]={active:true,faceDown:false,playedRound:s.round.roundNumber};
+  s.round.prioritySeat=2;
+  const seal=room.dispatchPlayerCommand('p2',{type:'activate_ability',cardInstanceId:blade.instanceId,
+   abilityId:'sc-sasaki-2.same-battlefield-silence'});
+  expect(seal.ok,JSON.stringify(seal.rejection)).toBe(true);
+  s.round.prioritySeat=1;
+  expect(hasOffer()).toBe(false);
+  expect(room.dispatchPlayerCommand('p1',unlock).ok).toBe(false);
+  expect(s.cards.some(c=>c.ownerPlayerId==='p1'&&c.definitionId===KAYNETH_ASCENSION)).toBe(false);
+  s.players.find(p=>p.id==='p2')!.locationId='shinto';
+  expect(hasOffer()).toBe(true);
+ }
+ send(room,unlock);
  const asc=s.cards.find(c=>c.ownerPlayerId==='p1'&&c.definitionId===KAYNETH_ASCENSION)!;
  expect(asc).toBeDefined();
  return {room,asc};
 }
 
 it('opens formal Fluid Mechanics after Shakespeare and keeps each chosen attack through only the next round',()=>{
- const {room,asc}=startFormalFluid(), s=room.state;
+ const {room,asc}=startFormalFluid(true), s=room.state;
  const hand=s.cards.filter(c=>c.ownerPlayerId==='p1'&&c.zone==='hand'&&s.abilityRuntime!.pack.cards[c.definitionId]?.cardType==='basic_attack').slice(0,2);
  expect(hand).toHaveLength(2);
  for(const c of hand) send(room,{type:'stage_attack_card',faceDown:false,cardInstanceId:c.instanceId});
@@ -180,7 +205,10 @@ it('opens formal Fluid Mechanics after Shakespeare and keeps each chosen attack 
  const w=s.abilityRuntime!.responseWindows.find(w=>w.choices.some(c=>c.abilityId===KAYNETH_RETAIN_ATTACK))!;
  expect(w).toBeDefined();
  expect(room.getClientProjection('spectator:fluid').view.responseWindow).toBeUndefined();
- send(room,{type:'resolve_response',windowId:w.id,cardInstanceId:asc.instanceId,abilityId:KAYNETH_RETAIN_ATTACK});
+ const keep={type:'resolve_response' as const,windowId:w.id,cardInstanceId:asc.instanceId,abilityId:KAYNETH_RETAIN_ATTACK};
+ expect(room.dispatchPlayerCommand('p2',keep).ok).toBe(false);
+ expect(room.dispatchPlayerCommand('p1',{...keep,windowId:'stale-cleanup-window'}).ok).toBe(false);
+ send(room,keep);
  const d=s.abilityRuntime!.pendingDecision!;
  expect(d.candidates).toEqual(expect.arrayContaining(hand.map(c=>c.instanceId)));
  send(room,{type:'choose_target',decisionId:d.id,selectedIds:hand.map(c=>c.instanceId)});
