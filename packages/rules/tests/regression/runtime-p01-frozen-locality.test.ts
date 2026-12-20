@@ -112,6 +112,12 @@ it('P01-06 passive text loss stays local when an opponent has an attack at the o
   expect(dispatchAbilityCommand(s, alice.id, {
     type: 'activate_ability', cardInstanceId: here.instanceId, abilityId: 'basic.luck.immune-to-defeat',
   }).ok).toBe(true);
+  const fieldChoice=s.abilityRuntime!.pendingDecision!;
+  expect(fieldChoice.controllerId).toBe(alice.id);
+  expect(fieldChoice.candidates).toContain(miyama);
+  expect(dispatchAbilityCommand(s,alice.id,{
+    type:'choose_target',decisionId:fieldChoice.id,selectedIds:[miyama],
+  }).ok).toBe(true);
   expect(immuneToEffectDefeat(s,alice.id,miyama)).toBe(true);
   expect(immuneToEffectDefeat(s,alice.id,shinto)).toBe(false);
 });
