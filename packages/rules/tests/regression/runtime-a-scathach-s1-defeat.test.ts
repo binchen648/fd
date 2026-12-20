@@ -68,7 +68,7 @@ function makeArchive() {
           },
         ],
       },
-      ...[4, 6, 8, 10].map((power) => ({
+      ...[4, 5, 6, 8, 10].map((power) => ({
         id: basicPowerId(power),
         name: `基础攻击${power}`,
         cardType: 'basic_attack',
@@ -113,6 +113,8 @@ function makeArchive() {
 
 function runBattleScenario(options: {
   selectedMode: number;
+  useOfficial?: boolean;
+  withSasaki?: boolean;
   participants: Array<{ playerId: string; power: number; immuneToDefeat?: boolean }>;
 }) {
   const playerIds = options.participants.map((p) => p.playerId);
@@ -136,7 +138,7 @@ function runBattleScenario(options: {
   state.cards = [
     {
       instanceId: 'sca-s1',
-      definitionId: scathachS1Id,
+      definitionId: options.useOfficial ? 'servant.scathach.skill.sc-scathach-1' : scathachS1Id,
       ownerPlayerId: 'p1',
       controllerPlayerId: 'p1',
       zone: 'field',
@@ -178,6 +180,28 @@ function runBattleScenario(options: {
     if (participant.immuneToDefeat) {
       state.abilityRuntime!.cardState[`immune-${participant.playerId}`] = { active: true, faceDown: false, playedRound: 1 };
     }
+  }
+
+  if (options.withSasaki) {
+    const secondBlade = {
+      instanceId: 'official-second-blade',
+      definitionId: 'servant.sasaki.skill.sc-sasaki-2',
+      ownerPlayerId: 'p2',
+      controllerPlayerId: 'p2',
+      zone: 'attack_area' as const,
+      visibility: { scope: 'public' as const },
+    };
+    state.cards.push(secondBlade);
+    state.abilityRuntime!.cardState[secondBlade.instanceId] = { active: true, faceDown: false, playedRound: 1 };
+    state.round.activePhase = 'action';
+    state.round.prioritySeat = state.players.find(p => p.id === 'p2')!.seat;
+    rules.initializeActionTurns(state);
+    expect(rules.dispatchAbilityCommand(state, 'p2', {
+      type: 'activate_ability', cardInstanceId: secondBlade.instanceId,
+      abilityId: 'sc-sasaki-2.same-battlefield-silence',
+    }).ok).toBe(true);
+    state.round.activePhase = 'battle';
+    state.round.prioritySeat = state.players.find(p => p.id === 'p1')!.seat;
   }
 
   const resolution = rules.resolveBattlefield(state, { battlefieldId: 'miyama_town' });
@@ -268,5 +292,46 @@ describe('A-SCA-S1-01: higher_power_tied_battle_opponents selector + apply_defea
     });
     expect(nextState.abilityRuntime!.effectDefeats ?? []).toEqual([]);
     expect(battleResult.winnerPlayerIds).toEqual(['p2', 'p3']);
+  });
+});
+
+describe('formal Scathach S1 third mode is a voluntary post-power response', () => {
+  const ability = 'sc-scathach-1.defeat-higher-tied';
+  const field = 'miyama_town';
+  const participants = (p2: number, p3: number) => [
+    { playerId: 'p1', power: 6 }, { playerId: 'p2', power: p2 }, { playerId: 'p3', power: p3 },
+  ];
+  const fixture = (p2 = 10, p3 = 10, withSasaki = false) =>
+    runBattleScenario({ selectedMode: 3, useOfficial: true, withSasaki, participants: participants(p2, p3) }).nextState;
+  const wins = (state: ReturnType<typeof fixture>) =>
+    rules.resolveBattlefield(state, { battlefieldId: field }).nextState.battleResults.at(-1)?.winnerPlayerIds;
+
+  it('waits for the owner to activate before applying defeat', () => {
+    const pending = fixture();
+    expect(pending.battleResults).toHaveLength(0);
+    expect(pending.abilityRuntime!.effectDefeats ?? []).toEqual([]);
+    const action = rules.getLegalActions(pending, 'p1').find(a => a.type === 'resolve_response' && a.abilityId === ability);
+    expect(action).toBeDefined();
+    expect(rules.getLegalActions(pending, 'p2').some(a => a.type === 'resolve_response')).toBe(false);
+    expect(rules.dispatchAbilityCommand(pending, 'p1', action!).ok).toBe(true);
+    expect(wins(pending)).toEqual(['p1']);
+  });
+  it('keeps the original winners when the owner declines', () => {
+    const pending = fixture();
+    expect(pending.battleResults).toHaveLength(0);
+    const action = rules.getLegalActions(pending, 'p1').find(a => a.type === 'decline_this_window');
+    expect(action).toBeDefined();
+    expect(rules.dispatchAbilityCommand(pending, 'p1', action!).ok).toBe(true);
+    expect(wins(pending)).toEqual(['p2', 'p3']);
+  });
+  it('does not offer a response with different higher powers', () => {
+    const settled = fixture(10, 8);
+    expect(settled.abilityRuntime!.responseWindows).toHaveLength(0);
+    expect(settled.battleResults.at(-1)?.winnerPlayerIds).toEqual(['p2']);
+  });
+  it('does not open a response under the official same-battlefield Second Blade', () => {
+    const settled = fixture(5, 10, true);
+    expect(settled.abilityRuntime!.responseWindows).toHaveLength(0);
+    expect(settled.battleResults.at(-1)?.winnerPlayerIds).toEqual(['p2', 'p3']);
   });
 });

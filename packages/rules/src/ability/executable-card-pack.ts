@@ -425,10 +425,12 @@ function specialBasicDefinitions(dictionary: BasicAttackDictionary): AuthoringCa
       effects: [{ type: 'move_player', to: 'destination' }], cost: [], ruleModifiers: [], creates: [], lifecycle: {}, responseWindow: {},
       limit: { type: 'per_round', uses: 1 }, visibility: {}, execution: { mode: 'automatic', allowedOperations: [] },
     }] : id === 'basic.luck' ? [{
-      id: 'basic.luck.immune-to-defeat', kind: 'residual', printedClause: '战斗阶段：无视本次败北效果。',
-      activation: { trigger: 'while_active' }, conditions: [], targets: [], effects: [],
+      id: 'basic.luck.immune-to-defeat', kind: 'phase_action', printedClause: '战斗阶段：无视本次败北效果。',
+      activation: { phase: 'combat', opens: 'controller_combat_action_window', requiresSourceState: 'active' },
+      conditions: [{ type: 'source_card_in_zone', zone: 'attack_area' }], targets: [], effects: [],
       ruleModifiers: [{ operation: 'add', rule: 'immune_to_defeat', scope: { subject: 'controller' } }],
-      cost: [], creates: [], lifecycle: { cleanup: 'discard_at_round_end' }, responseWindow: {}, limit: {}, visibility: {},
+      cost: [], creates: [], lifecycle: { duration: 'this_round', cleanup: 'discard_at_round_end' },
+      responseWindow: {}, limit: { type: 'per_round', uses: 1 }, visibility: {},
       execution: { mode: 'automatic', allowedOperations: [] },
     }] : [];
     return {

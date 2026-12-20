@@ -84,6 +84,14 @@ it('keeps different battlefields independent and resolves one battle result per 
   expect(projectAbilityFieldPower(state, 'miyama_town', ['p1']).get('p1')).toBe(3);
   expect(projectAbilityFieldPower(state, 'shinto', ['p1']).get('p1')).toBe(3);
   (session as unknown as { resolveBattlePhase(): void }).resolveBattlePhase();
+  const mainField = session.getPlayerView('p1').pendingDecision!;
+  expect(mainField.candidates).toEqual(['miyama_town', 'shinto']);
+  expect(state.abilityRuntime?.pendingDecision).toMatchObject({
+    controllerId: 'p1', target: { id: 'alice_primary_battlefield' },
+  });
+  expect(session.dispatchPlayerAction('p1', {
+    type: 'choose_target', decisionId: mainField.id, selectedIds: ['miyama_town'],
+  }).ok).toBe(true);
   expect(session.battleHistory.filter(row => row.winnerPlayerIds.includes('p1')).map(row => row.battlefieldId)).toEqual(['miyama_town','shinto']);
 }, 15000);
 

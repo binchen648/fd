@@ -123,6 +123,7 @@ it('Ishtar S1 Crown recognizes own Special cards, closes selected one, and plays
   add('pay-luck', 'basic.preparation', id, 'hand');
   api.advanceAbilityPhase(s, 'battle');
   s.round.prioritySeat = p.seat;
+  act({ type: 'activate_ability', cardInstanceId: 'to-close', abilityId: 'basic.luck.immune-to-defeat' });
   expect(immuneToEffectDefeat(s, id, 'shinto')).toBe(true);
   act({ type: 'activate_ability', cardInstanceId: cr, abilityId: exchange });
   expect(s.abilityRuntime!.pendingDecision!.candidates).toEqual(['to-close']);
@@ -138,6 +139,7 @@ it('Ishtar S1 Crown recognizes own Special cards, closes selected one, and plays
   choose(['pay-luck'], ss);
   expect(me().mana).toBe(mana - cost);
   expect(ss.state.abilityRuntime!.cardState['to-close']?.active).toBe(false);
+  expect(immuneToEffectDefeat(ss.state, id, 'shinto')).toBe(false);
   expect(ss.state.abilityRuntime!.cardState['remote-luck']?.active).toBe(true);
   expect(ss.state.abilityRuntime!.cardState['pay-luck']?.active).toBe(true);
   expect(ss.state.abilityRuntime!.revealedServants).toContain(id);
@@ -163,7 +165,11 @@ it.each([false, true])('Ishtar S1 executes the paid Special card real Action eff
   expect(destination).toBeDefined();
   choose([destination], copy);
   expect(copy.state.players.find(q => q.id === id)?.locationId).toBe(destination);
-  expect(immuneToEffectDefeat(copy.state, id, destination)).toBe(true);
+  expect(immuneToEffectDefeat(copy.state, id, destination)).toBe(false);
+  if (!sealed) {
+    act({ type: 'activate_ability', cardInstanceId: 'dash', abilityId: 'basic.luck.immune-to-defeat' }, copy);
+    expect(immuneToEffectDefeat(copy.state, id, destination)).toBe(true);
+  }
 });
 
 

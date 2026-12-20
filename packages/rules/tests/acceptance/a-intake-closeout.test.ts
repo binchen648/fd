@@ -22,6 +22,10 @@ describe('A intake A3 real Session ordinary loss versus assigned defeat', () => 
     expect(luck).toBeDefined(); expect(attack).toBeDefined();
     attack.definitionId = 'basic.magecraft.5';
     active(s, luck.instanceId); active(s, attack.instanceId);
+    s.state.round.prioritySeat = actor.seat;
+    expect(s.dispatchPlayerAction(actor.id, {
+      type: 'activate_ability', cardInstanceId: luck.instanceId, abilityId: 'basic.luck.immune-to-defeat',
+    }).ok).toBe(true);
     const restored = restoreMatchSession(s.serializeSession());
     // Bounded fixture enters the genuine Session settlement method; no synthetic result event.
     (restored as unknown as { resolveBattlePhase(): void }).resolveBattlePhase();
@@ -49,6 +53,11 @@ describe('A intake A3 real Session ordinary loss versus assigned defeat', () => 
     const f = fixture('master.shinji.skill.clown');
     const luck = f.session.state.cards.find(c => c.controllerPlayerId === f.playerId && c.definitionId === 'basic.luck')!;
     active(f.session, luck.instanceId);
+    f.session.state.round.activePhase = 'battle';
+    f.session.state.round.prioritySeat = player(f.session, f.playerId).seat;
+    expect(f.session.dispatchPlayerAction(f.playerId, {
+      type: 'activate_ability', cardInstanceId: luck.instanceId, abilityId: 'basic.luck.immune-to-defeat',
+    }).ok).toBe(true);
     const immune = applyDefeatStatus(f.session.state, f.playerId);
     expect(immune.players.find(p => p.id === f.playerId)!.statusEffects ?? []).not.toContain('defeated');
     expect(immune.log.at(-1)!.type).toBe('defeat_status_immune');
