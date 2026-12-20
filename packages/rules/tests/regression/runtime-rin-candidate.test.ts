@@ -1,34 +1,11 @@
-import { describe, expect, it, vi } from 'vitest';
-
-vi.mock('../../../../data/generated/fd-playtest-v1.content-library.json', async () => {
-  const { execFileSync }=await import('node:child_process');
-  // Preserve both the formal manifest and generated library. The fixture promotes
-  // only the candidate definition in its in-memory compiler input.
-  const text=execFileSync(process.execPath,['--import','tsx','--input-type=module','-e',`
-    import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-    import { tmpdir } from 'node:os';
-    import { join } from 'node:path';
-    import { compileLoadedPlaytestPack,loadPlaytestContentPack } from './packages/content/src/playtest-pack-loader.ts';
-    import { compileExecutableCardPack } from './packages/rules/src/ability/executable-card-pack.ts';
-    const manifest=JSON.parse(readFileSync('data/packs/fd-playtest-v1/pack.json','utf8'));
-    manifest.authoringMasterFiles.push('data/authoring-candidates/master-rin/master.rin.json');
-    const root=mkdtempSync(join(tmpdir(),'fd-rin-test-'));
-    const file=join(root,'manifest.json');
-    try {
-      writeFileSync(file,JSON.stringify(manifest));
-      const library=compileLoadedPlaytestPack(loadPlaytestContentPack(file,{workspaceRoot:process.cwd()})).library;
-      process.stdout.write(JSON.stringify({...library,rules:compileExecutableCardPack(library)}));
-    } finally { rmSync(file,{force:true}); }
-  `],{encoding:'utf8',maxBuffer:32*1024*1024});
-  return { default:JSON.parse(text) };
-});
+import { describe, expect, it } from 'vitest';
 
 import {createMatchSession, restoreMatchSession} from '../../src/match-session';
 import {advanceAbilityPhase, processAbilityEvent} from '../../src/ability/interpreter';
 import {RIN_GEM_MANA, RIN_GEM_EXCHANGE} from '../../src/ability/rin-gem';
 import {actualSealUsedThisRound} from '../../src/ability/actual-seal-use';
 import {loadAuthoringJson} from '../../src/ability/loader';
-import archive from '../../../../data/authoring-candidates/master-rin/master.rin.json';
+import archive from '../../../../data/authoring/masters/master.rin.json';
 import {RIN, RIN_GEM, RIN_GEM_RULE, RIN_SETUP, RIN_PENALTY} from '../../src/ability/rin-opening';
 import {finishOpening, referenceSevenMasters, referenceSevenServants, type Session} from '../acceptance/seven-roster-test-helpers';
 
