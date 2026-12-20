@@ -1,4 +1,5 @@
 import { preDrawExpansionDecision, PRE_DRAW_EXPANSION, expansionOfferKey } from './lostbelt-predraw-expansion';
+import { discardBattlefieldEvents } from '../core/alien-lostbelt-event-pile';
 import { blankEarthIsCurrent, commitWhiteoutResponse, eventAffectsPlayer, offerWhiteoutResponse, whiteoutWindowSource, WHITEOUT_RESPONSE } from './alien-blank-earth';
 import { DIVINE_OCEAN, DIVINE_OCEAN_ACTION, finishOceanAction, oceanCanActivate, oceanDecision, openOceanAction, settleOceanEntry, stageOceanPower } from './event-divine-ocean';
 import { recordMountainAdvanceDeployment } from './event-interstellar-mountain-range';
@@ -9039,7 +9040,7 @@ function settleCivilizationRuins(s: GameState,event: AbilityEvent): void {
     if (!eventCardId) continue;
     const replaced=s.eventPlacements.filter(e=>e.locationId===location);
     // Only the replaced location is affected. Normal cards from here may still circulate elsewhere.
-    s.eventDiscardPile=[...(s.eventDiscardPile ?? []),...replaced];
+    discardBattlefieldEvents(s,replaced);
     s.eventPlacements=s.eventPlacements.filter(e=>e.locationId!==location).concat({
       locationId:location,eventCardId,visibility:{scope:'public'},victoryPoints:4,
     });
@@ -11400,7 +11401,7 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
       const total = placements.reduce((sum, e) => sum + effectiveEventPlacementVp(e), 0);
       commitEffectVictoryPoints(s,ctx,p.id,Math.max(0,p.vp+akihaScopedAbilityVp(s,ctx.event,p.id,total)));
       r.calculations.push({ controllerId: p.id, lines: [{ label: '当前战场事件牌战果合计', value: total }] });
-      s.eventDiscardPile = [...(s.eventDiscardPile ?? []), ...placements];
+      discardBattlefieldEvents(s,placements);
       s.eventPlacements = s.eventPlacements.filter(e => e.locationId !== p.locationId);
       break;
     }

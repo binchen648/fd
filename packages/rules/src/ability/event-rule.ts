@@ -1,3 +1,4 @@
+import { isLostbeltEventId, recordLostbeltDeparture } from '../core/alien-lostbelt-event-pile';
 import { readPhysicalEventDeck, splicePhysicalEventDeck } from './borrowed-event-identity';
 import { effectiveCardDefinition } from './temporary-attacks';
 import { BLUE_MAGIC, BLUE_MAGIC_POWER, CORE_INTRUSION, CORE_POWER, isActiveExactEvent } from './event-reward-routing';
@@ -235,8 +236,15 @@ export function moveEventRuleCandidates(
   const battlefieldLocations = destination === 'event_battlefield'
     ? resolved.map((entry) => battlefieldDestinationLocation(state, entry, options))
     : [];
-  for (const { candidate } of resolved) eventMetadata(pack, candidate.eventCardId);
-
+  for (const {candidate} of resolved) eventMetadata(pack, candidate.eventCardId);
+  const retired = new Map<string, EventRuleCandidate>();
+  if (destination === 'event_discard' || destination === 'event_outside_game') {
+    const dedicated = resolved.map(e => e.candidate).filter(c => isLostbeltEventId(c.eventCardId));
+    if (dedicated.some(c => c.zone !== 'event_battlefield')) throw new Error('Lostbelt event must leave a battlefield');
+    recordLostbeltDeparture(state, dedicated, destination === 'event_discard' ? 'discarded' : 'removed');
+    for (const source of dedicated) retired.set(source.eventCardId, {...source, zone: destination,
+      token: 'lostbelt:' + destination + ':' + source.ruleInstanceId});
+  }
   // Every source and destination is validated before any mutation. The batch then commits once.
   removeResolvedSources(state, resolved);
   for (const [resolvedIndex, entry] of resolved.entries()) {
@@ -246,6 +254,7 @@ export function moveEventRuleCandidates(
         (destination!=='event_battlefield'||source.locationId!==battlefieldLocations[resolvedIndex]||options.visibility==='hidden_until_trigger'))
       dropWitchEventBoost(state,{placement:source.ruleInstanceId});
     const metadata = eventMetadata(pack, source.eventCardId);
+    if (retired.has(source.eventCardId)) continue;
     if (destination === 'event_deck') {
       splicePhysicalEventDeck(state,state.eventDeck?.length??0,0,source);
       continue;
@@ -298,6 +307,8 @@ export function moveEventRuleCandidates(
   const post = listEventRuleCandidates(state, pack, [destination]);
   const used = new Set<string>();
   return resolved.map(({ candidate: source }) => {
+    const dedicatedReceipt=retired.get(source.eventCardId);
+    if(dedicatedReceipt) return dedicatedReceipt;
     for (let i = post.length - 1; i >= 0; i--) {
       const candidate = post[i]!;
       if (!used.has(candidate.token) && candidate.eventCardId === source.eventCardId) {
