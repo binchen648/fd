@@ -85,6 +85,16 @@ it.each(['shinto','miyama_town',undefined] as const)('resolves both authoritativ
     sourceCardId:'fixture', sourceDefinitionId:'fixture', abilityId:'fixture', targetPlayerIds:['p1']}];
   const before = s.players.find(p => p.id === 'p1')!.vp;
   (session as unknown as { resolveBattlePhase(): void }).resolveBattlePhase();
+  if (!field) {
+    const primary = session.state.abilityRuntime!.pendingDecision;
+    expect(primary).toMatchObject({
+      controllerId: 'p1', target: { id: 'alice_primary_battlefield' }, min: 1, max: 1,
+      candidates: ['miyama_town', 'shinto'],
+    });
+    expect(session.dispatchPlayerAction('p1', {
+      type: 'choose_target', decisionId: primary!.id, selectedIds: ['miyama_town'],
+    }).ok).toBe(true);
+  }
   expect(session.battleHistory.map(row => row.winnerPlayerIds)).toEqual(field ? [['p2'],['p3']] : [['p1'],['p1']]);
   expect(session.state.players.find(p => p.id === 'p1')!.vp - before).toBe(field ? 0 : 7);
 });
