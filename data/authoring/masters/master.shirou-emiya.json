@@ -4,8 +4,16 @@
   "id": "master.shirou-emiya",
   "name": "卫宫士郎",
   "class": "Master",
-  "publicInformation": { "type": "master_package", "initialMana": 2 },
-  "sources": [{ "htmPath": "chm-extract/卫宫士郎.htm", "overviewImage": "chm-extract/图包/ScreenShot_2025-10-29_231025_144.png" }],
+  "publicInformation": {
+    "type": "master_package",
+    "initialMana": 2
+  },
+  "sources": [
+    {
+      "htmPath": "chm-extract/卫宫士郎.htm",
+      "overviewImage": "chm-extract/图包/ScreenShot_2025-10-29_231025_144.png"
+    }
+  ],
   "sourcePolicy": {
     "phase3EvidenceCommit": "59f145434695d29bdd17e4cb3adc887e84182377",
     "referenceMetadataCommit": "b2f9fa15fba07c63530bbf4612b03b8b704755f9",
@@ -14,7 +22,13 @@
   "cards": [
     {
       "id": "master.shirou-emiya.skill.s2",
-      "source": {"htmPath":"chm-extract/卫宫士郎.htm","imagePath":"chm-extract/图包/ScreenShot_2025-10-29_231025_144.png","imageIndex":0,"imageSha256":"a2e0b043d624602394b22f3b99aee1bedeb81a8d8c11b831291434cfeec52a15","reviewedAgainstImage":true},
+      "source": {
+        "htmPath": "chm-extract/卫宫士郎.htm",
+        "imagePath": "chm-extract/图包/ScreenShot_2025-10-29_231025_144.png",
+        "imageIndex": 0,
+        "imageSha256": "a2e0b043d624602394b22f3b99aee1bedeb81a8d8c11b831291434cfeec52a15",
+        "reviewedAgainstImage": true
+      },
       "aliases": [
         "s2"
       ],
@@ -30,7 +44,9 @@
         "typeLabel": "被动",
         "attributes": []
       },
-      "playTiming": { "mode": "ability_only" },
+      "playTiming": {
+        "mode": "ability_only"
+      },
       "playRequirements": [],
       "abilities": [
         {
@@ -104,7 +120,13 @@
     },
     {
       "id": "card.derived.master.shirou-emiya.ganjiang-moye",
-      "source": {"htmPath":"chm-extract/卫宫士郎.htm","imagePath":"chm-extract/图包/ScreenShot_2025-10-29_231030_087.png","imageIndex":1,"imageSha256":"ed6ec6696f309bf35dc7f15af25eb220ab0ec9b69cc91b550ba441b9bb9294b0","reviewedAgainstImage":true},
+      "source": {
+        "htmPath": "chm-extract/卫宫士郎.htm",
+        "imagePath": "chm-extract/图包/ScreenShot_2025-10-29_231030_087.png",
+        "imageIndex": 1,
+        "imageSha256": "ed6ec6696f309bf35dc7f15af25eb220ab0ec9b69cc91b550ba441b9bb9294b0",
+        "reviewedAgainstImage": true
+      },
       "name": "干将·莫邪",
       "cardType": "master_skill",
       "owner": {
@@ -194,7 +216,13 @@
     },
     {
       "id": "master.shirou-emiya.skill.s1",
-      "source": {"htmPath":"chm-extract/卫宫士郎.htm","imagePath":"chm-extract/图包/ScreenShot_2025-10-29_231025_144.png","imageIndex":0,"imageSha256":"a2e0b043d624602394b22f3b99aee1bedeb81a8d8c11b831291434cfeec52a15","reviewedAgainstImage":true},
+      "source": {
+        "htmPath": "chm-extract/卫宫士郎.htm",
+        "imagePath": "chm-extract/图包/ScreenShot_2025-10-29_231025_144.png",
+        "imageIndex": 0,
+        "imageSha256": "a2e0b043d624602394b22f3b99aee1bedeb81a8d8c11b831291434cfeec52a15",
+        "reviewedAgainstImage": true
+      },
       "name": "未熟",
       "cardType": "master_skill",
       "owner": {
@@ -206,7 +234,9 @@
         "typeLabel": "被动",
         "attributes": []
       },
-      "playTiming": { "mode": "ability_only" },
+      "playTiming": {
+        "mode": "ability_only"
+      },
       "playRequirements": [],
       "abilities": [
         {
@@ -241,7 +271,13 @@
     },
     {
       "id": "master.shirou-emiya.skill.s3",
-      "source": {"htmPath":"chm-extract/卫宫士郎.htm","imagePath":"chm-extract/图包/ScreenShot_2025-10-29_231025_144.png","imageIndex":0,"imageSha256":"a2e0b043d624602394b22f3b99aee1bedeb81a8d8c11b831291434cfeec52a15","reviewedAgainstImage":true},
+      "source": {
+        "htmPath": "chm-extract/卫宫士郎.htm",
+        "imagePath": "chm-extract/图包/ScreenShot_2025-10-29_231025_144.png",
+        "imageIndex": 0,
+        "imageSha256": "a2e0b043d624602394b22f3b99aee1bedeb81a8d8c11b831291434cfeec52a15",
+        "reviewedAgainstImage": true
+      },
       "name": "远离尘世的理想乡",
       "cardType": "master_skill",
       "owner": {
@@ -253,7 +289,9 @@
         "typeLabel": "被动",
         "attributes": []
       },
-      "playTiming": { "mode": "ability_only" },
+      "playTiming": {
+        "mode": "ability_only"
+      },
       "playRequirements": [],
       "abilities": [
         {
@@ -305,7 +343,7 @@
       },
       "initialPlacement": "outside_game",
       "ascensionSkill": true,
-      "printedText": "（此牌加入你的技能区）\n被动：你的力量和魔术属性的基本牌威力+2。\n战斗阶段：此攻击在高潮回合威力+4。",
+      "printedText": "（此牌加入你的技能区）\n被动：你的力量和迅捷属性的基本牌威力+2。\n战斗阶段：此攻击在高潮回合威力+4。",
       "cardFace": {
         "cost": 6,
         "basePower": 8,
@@ -329,7 +367,7 @@
         {
           "id": "shirou.golden-sword.basic-power",
           "kind": "passive",
-          "printedClause": "你的力量和魔术属性的基本牌威力+2。",
+          "printedClause": "你的力量和迅捷属性的基本牌威力+2。",
           "activation": {
             "trigger": "while_active"
           },
@@ -386,6 +424,140 @@
           }
         }
       ]
+    },
+    {
+      "id": "master.shirou-emiya.command-spell",
+      "name": "令咒",
+      "cardType": "command_spell",
+      "printedText": "行动阶段：获得4魔力。\n行动阶段：总威力+2。如果你本回合每赢得一场战斗，获得2战果。\n行动阶段：从新都或深山町移动至任意位置，无视交战状态。",
+      "cardFace": {
+        "cost": 0,
+        "basePower": 0
+      },
+      "playTiming": {
+        "phase": "action",
+        "window": "controller_play_card_window"
+      },
+      "playRequirements": [],
+      "abilities": [
+        {
+          "id": "command-spell.gain-mana",
+          "kind": "phase_action",
+          "printedClause": "行动阶段：获得4魔力。",
+          "activation": {
+            "phase": "action",
+            "opens": "controller_action_window"
+          },
+          "effects": [
+            {
+              "type": "adjust_mana",
+              "amount": 4
+            },
+            {
+              "type": "adjust_command_seals",
+              "amount": -1,
+              "directive": "spend_command_spell"
+            }
+          ],
+          "execution": {
+            "mode": "automatic"
+          }
+        },
+        {
+          "id": "command-spell.power-victory",
+          "kind": "phase_action",
+          "printedClause": "行动阶段：总威力+2。如果你本回合每赢得一场战斗，获得2战果。",
+          "activation": {
+            "phase": "action",
+            "opens": "controller_action_window"
+          },
+          "creates": [
+            {
+              "type": "create_modifier",
+              "modifier": {
+                "type": "power_bonus",
+                "operation": "add",
+                "aggregate": "total",
+                "scope": {
+                  "subject": "controller"
+                },
+                "amount": 2,
+                "duration": "this_round"
+              }
+            }
+          ],
+          "effects": [
+            {
+              "type": "record_master_directive",
+              "directive": "command_spell_victory_vp"
+            },
+            {
+              "type": "adjust_command_seals",
+              "amount": -1,
+              "directive": "spend_command_spell"
+            }
+          ],
+          "execution": {
+            "mode": "automatic"
+          }
+        },
+        {
+          "id": "command-spell.free-move",
+          "kind": "phase_action",
+          "printedClause": "行动阶段：从新都或深山町移动至任意位置，无视交战状态。",
+          "activation": {
+            "phase": "action",
+            "opens": "controller_action_window"
+          },
+          "targets": [
+            {
+              "id": "destination",
+              "type": "location",
+              "count": 1,
+              "constraints": [
+                {
+                  "type": "any_enabled_location"
+                },
+                {
+                  "type": "from_location_in",
+                  "locationIds": [
+                    "shinto",
+                    "miyama_town"
+                  ]
+                },
+                {
+                  "type": "ignore_engagement"
+                }
+              ]
+            }
+          ],
+          "effects": [
+            {
+              "type": "move_player",
+              "to": "destination"
+            },
+            {
+              "type": "adjust_command_seals",
+              "amount": -1,
+              "directive": "spend_command_spell"
+            }
+          ],
+          "execution": {
+            "mode": "automatic"
+          }
+        }
+      ],
+      "owner": {
+        "type": "master",
+        "id": "master.shirou-emiya"
+      },
+      "source": {
+        "htmPath": "chm-extract/卫宫士郎.htm",
+        "imagePath": "chm-extract/图包/ScreenShot_2025-10-29_231034_648.png",
+        "imageIndex": 2,
+        "imageSha256": "0f48ea4325924501d040e3ebc49a3119bc6b499c9026e38e64225d019a9bebea",
+        "reviewedAgainstImage": true
+      }
     }
   ]
 }

@@ -20,23 +20,23 @@ function setup() {
   s.cards.push({instanceId,definitionId,ownerPlayerId,controllerPlayerId:ownerPlayerId,zone,visibility:zone==='attack_area'?{scope:'public'}:{scope:'owner_only',ownerPlayerId}});
   if(zone==='attack_area')r.cardState[instanceId]={active:true,faceDown:false,playedRound:s.round.roundNumber};
  }
- add('red','basic.strength.1','p1','attack_area');
- add('green','basic.magecraft.1','p1','attack_area');
- add('quick','basic.agility.1','p1','attack_area');
- add('opponent','basic.strength.1','p2','attack_area');
- add('ordinary','basic.agility.1','p1','hand');
+ add('red','basic.strength.2','p1','attack_area');
+ add('green','basic.magecraft.2','p1','attack_area');
+ add('quick','basic.agility.2','p1','attack_area');
+ add('opponent','basic.strength.2','p2','attack_area');
+ add('ordinary','basic.agility.2','p1','hand');
  dispatch(session,'p1',{type:'skip_normal_move'});
  const unlock=r.pack.cards[provider]!.abilities.find(a=>a.effects.some(e=>e.type==='unlock_controller_master_ascension'))!;
  return {session,s,unlock,grant};
 }
-it('unlocks and reveals the sword before play and gives only its controller’s strength and magecraft basics +2',()=>{
+it('unlocks and reveals the sword before play and gives only its controller’s strength and agility basics +2',()=>{
  const {session,s,unlock,grant}=setup();
  const ids=['red','green','quick','opponent'];
  const old=ids.map(id=>calculateCardPower(s,id).value);
  activate(session,'p1',grant,unlock.id);
  const row=s.cards.find(c=>c.definitionId===sword)!;
  expect(row).toMatchObject({zone:'skill',visibility:{scope:'public'},generatedBy:grant});
- expect(ids.map(id=>calculateCardPower(s,id).value)).toEqual(old.map((v,i)=>i<2?v+2:v));
+ expect(ids.map(id=>calculateCardPower(s,id).value)).toEqual(old.map((v,i)=>i===0||i===2?v+2:v));
  expect(session.getPlayerView('p1').legalActions).not.toContainEqual(expect.objectContaining({abilityId:combat}));
 });
 it.each([false,true] as const)('uses the real combat window for sword power (climax %s)',(climax)=>{

@@ -11,7 +11,8 @@ it.each(['event-set.moon_holy_grail','event-set.witch_on_the_holy_night','event-
  const profile=content.masters.filter(m=>m.id===master);
  expect(profile).toHaveLength(1);
  expect(profile[0]?.initialMana).toBe(2);
- expect(content.rules.fallbackCommandSpells[master]).toBe(seal);
+ expect(content.rules.fallbackCommandSpells[master]).toBeUndefined();
+ expect((content.rules.cards as Record<string, { cardType?: string }>)[seal]?.cardType).toBe('command_spell');
  const g=createMatchSession({...auth,eventPoolId,seed:36,humanPlayerIds:['p1']});
  expect(g.pairings).toHaveLength(7);
  expect(new Set(g.pairings.map(p=>p.master.id)).size).toBe(7);
