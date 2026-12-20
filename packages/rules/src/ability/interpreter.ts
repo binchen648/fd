@@ -92,6 +92,7 @@ import { CARMILLA_VAMPIRISM_MANA_FACT } from './carmilla-deployment-choice';
 import { canUseCommanderResidue, commanderResidueUsedKey, hasCommanderResidue, isCommanderResidueId } from './commander-combat-residue';
 import { ORTLINDE_ACTION, hasActivatedOrtlindeMana, isOrtlindeManaAbility, isOrtlindeManaSource } from './ortlinde-action-mana';
 import { THRUD, THRUD_CLOSE_IDS, THRUD_TERMINAL, isThrudTerminalAbility } from './thrud-terminal-close';
+import { armShinjiBook, hasSeatedSakura, settleShinjiBook, SHINJI_BOOK_ABILITY, SHINJI_BOOK_EFFECT } from './shinji-false-attendant-book';
 import { SHINJI_GRAIL_ABILITY, settleShinjiGrailActivation } from './shinji-grail-core';
 import {MASTER_ASCENSION_UNLOCK_EFFECT,canExecuteMasterAscensionUnlock,grantMasterAscension,isAcceptedMasterAscensionUnlockAbility} from './master-ascension-unlock-capability';
 import {SAKURA_BLACK_MUD_ABILITY, SAKURA_MASTER, hasSakuraCorruptedChalice, sakuraRankEndActivations, validSakuraBlackMud,
@@ -10356,6 +10357,10 @@ function commitEffectVictoryPoints(s:GameState,ctx:EffectContext,playerId:string
     sourceCardId:ctx.sourceCardId,abilityId:ctx.abilityId,...(ctx.event?.id?{triggerEventId:ctx.event.id}:{}),...extra});
 }
 function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode): void {
+  if (effect.type === SHINJI_BOOK_EFFECT && hasSeatedSakura(s)) {
+    armShinjiBook(s,ctx,effect);
+    return;
+  }
   if (effect.type === 'arm_movement_competition_suppression') {
     const source = card(s, ctx.sourceCardId);
     const event = ctx.event;
@@ -22012,6 +22017,23 @@ function processEventWithinDispatch(s: GameState, event: AbilityEvent, openingUp
     r.abilityUsage[key]=1;
   }
   appendProcessedKey(r.processedEvents, event.id);
+  if (event.type === 'round_end' && roundEndDispatchInProgress.has(s)) {
+    settleShinjiBook(s, event, {
+      choose: ids => pickRandom(s, ids, 1)[0],
+      replace: (source, next) => {
+        const owner = player(s, source.ownerPlayerId);
+        const replacement = context(s, source.instanceId, SHINJI_BOOK_ABILITY, event);
+        revealPositionCapabilitySource(s,replacement);
+        r.revealedServants = r.revealedServants.filter(id => id !== owner.id);
+        clearTemporaryServantConcealmentPrior(s,owner.id);
+        resolveEffectMutable(s,replacement,{
+          type:'replace_controller_servant',requiredServantId:owner.servantCardId,
+          servantId:next.id,deckCardIds:next.deck,skillCardIds:next.skills,revealTrueName:false,
+        });
+        return owner.servantCardId === next.id;
+      },
+    });
+  }
   if (event.type === 'round_end' || event.type === 'after_master_ascension_unlocked') {
     settleShinjiGrailActivation(s, event, {
       reveal: source => revealPositionCapabilitySource(s,
