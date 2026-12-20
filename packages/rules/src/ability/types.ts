@@ -827,6 +827,8 @@ export interface ProjectedToken {
   expiresAtRound?: number;
   summaryZh?: string;
   iconKey?: TokenIconKey;
+  /** Public seat identities for the Amakusa leader projection; no skill or servant IDs. */
+  relatedPlayerIds?: PlayerId[];
 }
 export type RuntimeTokenInstance = ProjectedToken;
 export type ResidualBindingTarget =

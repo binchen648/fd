@@ -46,6 +46,8 @@ it('opens from seven real seats, schedules using pre-payment seals, and commits 
       const view=projectedSession.getPlayerView(viewer);
       const marks=(id:string)=>view.players.find(p=>p.id===id)?.tokens?.map(t=>t.id) ?? [];
       expect(marks(m.id)).toContain('amakusa.role.leader');
+      const projectedLeader=view.players.find(p=>p.id===m.id)?.tokens?.find(t=>t.id==='amakusa.role.leader');
+      expect(projectedLeader?.relatedPlayerIds).toEqual(expected ? [servant.id] : []);
       expect(marks(servant.id).includes('amakusa.role.vassal')).toBe(expected);
       expect(marks(recruit.id)).not.toContain('amakusa.role.vassal');
     }
