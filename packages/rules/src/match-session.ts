@@ -68,11 +68,12 @@ import { movementLocks } from './ability/movement-locks';
 import {assignDeploymentTerrain,normalizeTerrainState,releaseTerrain} from './ability/terrain-state';
 import { resolveStandardRoundEnd, type StandardMatchOutcome } from './core/elimination-resolver';
 import { fantasyTreeWinnerEvidence } from './ability/alien-climax-evidence';
+import { PRE_DRAW_EXPANSION } from './ability/lostbelt-predraw-expansion';
 import { whiteoutWindowSource, WHITEOUT_RESPONSE } from './ability/alien-blank-earth';
 import {
   advanceAbilityPhase, calculateCardPower, settleAdvanceEndLocationDiscards,
   readSaberExcaliburVictory,
-  takeDueVladDeployment,
+  takeDueVladDeployment, offerLostbeltPredrawExpansion,
   validVladDeploymentsForRestore,
   applyMorganAvalonAttackAttributes,
   offerCarmillaBloodbathFromManaOverflow,
@@ -2271,7 +2272,10 @@ function isRestoreGameState(value: unknown, packKind: MatchSessionRestorePackKin
     if (!isRestoreRecord(opening) || !isRestoreSafeInteger(opening.nextEvent) ||
         opening.nextEvent > 8 || restoredState.round.activePhase !== 'round_start') return false;
     if (opening.drawCursor === undefined) {
-      if (!reveal) {
+      const expansion=restoredState.abilityRuntime?.pendingDecision;
+      const preDraw=expansion?.target.id===PRE_DRAW_EXPANSION && opening.nextEvent===0 &&
+        isCanonicalGenericPendingDecisionForRestore(restoredState,expansion);
+      if (!reveal && !preDraw) {
         // Placement may already be public while its own reaction (e.g. Challenge)
         // is waiting or has just settled. No Chaldeas replacement is needed here.
         const situation = situationById.get(restoredState.currentSituationCardId ?? '');
@@ -3658,6 +3662,7 @@ export class MatchSession {
       this.state.abilityRuntime?.pendingDecision?.context.abilityId==='kayneth.ascension.reveal-volumen'&&
       this.state.abilityRuntime.pendingDecision.interaction?.kind==='automatic_recycle_keep_v1';
     const owningDecision = this.state.abilityRuntime?.pendingDecision;
+    const openingCrypterExpansion = command.type==='choose_target' && owningDecision?.target.id===PRE_DRAW_EXPANSION;
     const primaryAliceChoice = command.type === 'choose_target' && owningDecision?.target.id === 'alice_primary_battlefield';
     const privateFieldSelection = command.type === 'choose_target' && (primaryAliceChoice || isPrivateTableFieldChoice(owningDecision));
     const privateInteractionMutation = privateFieldSelection || command.type === 'choose_target' &&
@@ -3834,7 +3839,7 @@ export class MatchSession {
       }
     }
     this.consumeAppliedDirectives();
-    if (result.ok && (resolvingReveal || openingDeckReplacement || openingVolumen || openingVolumenRecycle || respondingToEventChallenge) && !this.hasPendingInteraction(this.state)) {
+    if (result.ok && (resolvingReveal || openingCrypterExpansion || openingDeckReplacement || openingVolumen || openingVolumenRecycle || respondingToEventChallenge) && !this.hasPendingInteraction(this.state)) {
       if (this.state.round.activePhase === 'round_start') this.startRound(this.state.round.roundNumber, this.state, this.state.round.startingSeat);
       if (this.state.round.activePhase === 'action' && (resolvingReveal || modeStateOf(this.state).challengeOpeningResume === true)) {
         delete modeStateOf(this.state).challengeOpeningResume;
@@ -6827,6 +6832,7 @@ export class MatchSession {
     }
     if (targetState === this.state && this.completeIliyaHeavensCup()) return;
     if (this.hasPendingInteraction(targetState)) return;
+    if (offerLostbeltPredrawExpansion(targetState)) return;
     const schedule = roundEventSchedule(situationById.get(targetState.currentSituationCardId!)!);
     while (opening.nextEvent < schedule.length) {
       const event = schedule[opening.nextEvent++]!;

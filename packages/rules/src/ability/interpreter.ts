@@ -1,3 +1,4 @@
+import { preDrawExpansionDecision, PRE_DRAW_EXPANSION, expansionOfferKey } from './lostbelt-predraw-expansion';
 import { blankEarthIsCurrent, commitWhiteoutResponse, eventAffectsPlayer, offerWhiteoutResponse, whiteoutWindowSource, WHITEOUT_RESPONSE } from './alien-blank-earth';
 import { DIVINE_OCEAN, DIVINE_OCEAN_ACTION, finishOceanAction, oceanCanActivate, oceanDecision, openOceanAction, settleOceanEntry, stageOceanPower } from './event-divine-ocean';
 import { recordMountainAdvanceDeployment } from './event-interstellar-mountain-range';
@@ -4125,6 +4126,7 @@ function candidates(s: GameState, ctx: EffectContext, target: RuleNode): string[
   if(target.id===alicePrimaryBattleTarget.id)return alicePrimaryBattleDecision(s,ctx.controllerId,'')?.candidates??[];
   if(target.id===aliceOutcomeTarget.id)return peekAliceOutcomeChoices(s)?.[0]?.events.map(e=>e.battlefieldId!)??[];
   if(target.id===indiaRemovalTarget)return indiaRemovalDecision(s,ctx,'')?.candidates??[];
+  if(target.id===PRE_DRAW_EXPANSION)return preDrawExpansionDecision(s,'')?.candidates??[];
   if(target.id===indiaJudgmentTarget)return indiaJudgmentDecision(s,'')?.candidates??[];
   if(target.id===indiaRockTakeTarget||target.id===indiaRockReplaceTarget)
     return indiaRockDecision(s,ctx,str(target.id),'')?.candidates??[];
@@ -15173,6 +15175,10 @@ export function isCanonicalGenericPendingDecisionForRestore(s: GameState, decisi
   if(decision.target.id===indiaRemovalTarget) return validIndiaRemovalDecision(s,decision);
   if(decision.target.id===indiaRockTakeTarget||decision.target.id===indiaRockReplaceTarget)
     return validIndiaRockDecision(s,decision);
+  if(decision.target.id===PRE_DRAW_EXPANSION){
+    const expected=/^lostbelt-expansion-[1-9][0-9]*$/.test(decision.id)&&preDrawExpansionDecision(s,decision.id);
+    return !!expected&&exactRestoreValue(expected,decision);
+  }
   if(decision.target.id===indiaJudgmentTarget){
     const expected=indiaJudgmentDecision(s,decision.id);
     return /^india-judgment-[1-9][0-9]*$/.test(decision.id)&&!!expected&&exactRestoreValue(expected,decision);
@@ -22262,6 +22268,15 @@ function settleIndiaMilkAfterAction(s:GameState):void {
       details:{round:String(s.round.roundNumber),eventCardId:event.eventCardId,targetIds:targets.join('|')}});
   }
 }
+export function offerLostbeltPredrawExpansion(s:GameState):boolean {
+  const r=runtime(s);
+  if(r.pendingDecision||r.responseWindows.length||r.hostRequests.length)return false;
+  const d=preDrawExpansionDecision(s,'');
+  if(!d)return false;
+  r.pendingDecision={...d,id:nextId(s,'lostbelt-expansion')};
+  return true;
+}
+
 function applyIndiaCycleEvent(s:GameState,event:AbilityEvent):void {
   const st=currentIndiaCycle(s);if(!st)return;
   const owner=s.players.find(p=>p.id===st.controllerId&&p.masterCardId==='master.peperoncino'&&p.status==='active');
@@ -22285,7 +22300,12 @@ function applyIndiaCycleEvent(s:GameState,event:AbilityEvent):void {
     : !s.log.some(l=>l.type==='movement'&&l.payload?.playerId===owner.id&&l.payload?.to===event.locationId&&
       (l.payload?.roundNumber===undefined||l.payload?.roundNumber===s.round.roundNumber)))return;
   if(r.preventEffects)return;
-  const locationId=owner.locationId!;
+  resolveIndiaExpansionAt(s,ctx,owner.locationId!);
+}
+
+/** Consume the same physical cycle and once-per-round entry ledger for either genuine trigger. */
+function resolveIndiaExpansionAt(s:GameState,ctx:EffectContext,locationId:LocationId):void {
+  const st=currentIndiaCycle(s)!,r=runtime(s);
   const drawn=takeExpansion(st,s.round.roundNumber,locationId,ids=>pickRandom(s,ids,1)[0]);if(!drawn)return;
   revealPositionCapabilitySource(s,ctx);
   const value=cycleDefinitions[drawn.kind].vp;
@@ -22302,7 +22322,7 @@ function applyIndiaCycleEvent(s:GameState,event:AbilityEvent):void {
   s.eventPlacements.push({locationId,eventCardId,visibility:{scope:'public'},victoryPoints:points,
     ...(eventDefinition?.battleModifiers?.length?{battleModifiers:eventDefinition.battleModifiers}:{})});
   runtime(s).eventRuleZoneRevision++;
-  runtime(s).events.push({type:'india_expansion_placed',playerId:owner.id,sourceCardId:source.instanceId,details:{locationId,eventCardId,round:String(s.round.roundNumber)}});
+  runtime(s).events.push({type:'india_expansion_placed',playerId:ctx.controllerId,sourceCardId:ctx.sourceCardId,details:{locationId,eventCardId,round:String(s.round.roundNumber)}});
 }
 function settleNeutralFirstEntryMana(s: GameState, entry: AbilityEvent): void {
   if ((entry.type !== 'after_controller_enters_location' && entry.type !== 'after_player_deployed_to_location') ||
@@ -24266,6 +24286,15 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
           }
           prepareEraCycle(cycle,s.round.roundNumber);
         }
+        break;
+      }
+      if(d.target.id===PRE_DRAW_EXPANSION){
+        const expected=preDrawExpansionDecision(s,d.id);
+        if(!expected||!exactRestoreValue(expected,d)||selected.length!==1||!expected.candidates.includes(selected[0]!))
+          reject('illegal_target','Choose whether to expand at Miyama before the first Lostbelt draw');
+        delete r.pendingDecision;
+        r.abilityUsage[expansionOfferKey(playerId)]=s.round.roundNumber;
+        if(selected[0]==='expand')resolveIndiaExpansionAt(s,d.context,'miyama_town');
         break;
       }
       if(d.target.id===indiaJudgmentTarget){
