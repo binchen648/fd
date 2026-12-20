@@ -6786,16 +6786,38 @@ function projectedCardPrintedText(def: { id?: string; abilities: readonly { prin
   return joined;
 }
 
+const BASIC_ATTACK_CANONICAL_ID: Readonly<Record<string, string>> = {
+  'card.cardb1': 'basic.strength.2', 'basic.strength.2': 'basic.strength.2',
+  'card.cardb2': 'basic.strength.3', 'basic.strength.3': 'basic.strength.3',
+  'card.cardb3': 'basic.strength.4', 'basic.strength.4': 'basic.strength.4',
+  'card.cardb4': 'basic.strength.5', 'basic.strength.5': 'basic.strength.5',
+  'card.cardq1': 'basic.agility.2', 'basic.agility.2': 'basic.agility.2',
+  'card.cardq2': 'basic.agility.3', 'basic.agility.3': 'basic.agility.3',
+  'card.cardq3': 'basic.agility.4', 'basic.agility.4': 'basic.agility.4',
+  'card.cardq4': 'basic.agility.5', 'basic.agility.5': 'basic.agility.5',
+  'card.carda1': 'basic.magecraft.2', 'basic.magecraft.2': 'basic.magecraft.2',
+  'card.carda2': 'basic.magecraft.3', 'basic.magecraft.3': 'basic.magecraft.3',
+  'card.carda3': 'basic.magecraft.4', 'basic.magecraft.4': 'basic.magecraft.4',
+  'card.carda4': 'basic.magecraft.5', 'basic.magecraft.5': 'basic.magecraft.5',
+  'card.luck': 'basic.luck', 'basic.luck': 'basic.luck', 'card.cardluck': 'basic.luck',
+  'card.cardsurveil': 'basic.surveil', 'basic.surveil': 'basic.surveil',
+  'card.cardpreparation': 'basic.preparation', 'basic.preparation': 'basic.preparation',
+};
+
+function canonicalBasicAttackId(definitionId: string): string {
+  return BASIC_ATTACK_CANONICAL_ID[definitionId] ?? definitionId;
+}
+
 function isNurseryGriefSource(s: GameState, id: string): boolean {
   return definition(s, id)?.id === NURSERY_GRIEF_CARD &&
     definition(s, id)?.abilities.some(a => a.id === NURSERY_GRIEF_ABILITY &&
       a.conditions.some(c => c.type === 'nursery_grief_matches_engaged_basic')) === true;
 }
 function nurseryGriefMarker(s: GameState, sourceId: string, definitionId: string): string {
-  return JSON.stringify(['nursery-grief', sourceId, runtime(s).cardState[sourceId]?.playedAtSequence, definitionId]);
+  return JSON.stringify(['nursery-grief', sourceId, runtime(s).cardState[sourceId]?.playedAtSequence, canonicalBasicAttackId(definitionId)]);
 }
 function nurseryGriefRecipientMarker(s: GameState, sourceId: string, definitionId: string, recipientId: string): string {
-  return JSON.stringify(['nursery-grief-recipient', sourceId, runtime(s).cardState[sourceId]?.playedAtSequence, definitionId, recipientId]);
+  return JSON.stringify(['nursery-grief-recipient', sourceId, runtime(s).cardState[sourceId]?.playedAtSequence, canonicalBasicAttackId(definitionId), recipientId]);
 }
 function nurseryGriefBasicOptions(s: GameState, playerId: string, choices: PlayCardAction[]): string[] {
   return s.cards.filter(c => c.zone === 'hand' && c.ownerPlayerId === playerId && c.controllerPlayerId === playerId &&

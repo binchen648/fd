@@ -187,6 +187,7 @@ export interface PlaytestClientFixture {
     masterImageUrl?: string;
     servantImageUrl?: string;
     servantRevealed?: boolean;
+    servantStartingDeck?: Array<{ definitionId: string; labelZh: string; count: number }>;
     publicMasterCardId?: string;
     publicMasterSkillIds?: string[];
     publicAscensionSkillIds?: string[];

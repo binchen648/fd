@@ -4,6 +4,7 @@ import { afterKiritsuguSetup } from '../../src/__tests__/kiritsugu-fixture-openi
 import {
   advanceAbilityPhase,
   initializeActionTurns,
+  processAbilityEvent,
   projectAbilityState,
 } from '../../src/ability/interpreter';
 import { createMatchSession, restoreMatchSession } from '../../src/match-session';
@@ -134,5 +135,109 @@ describe('servant.nursery Jabberwock Grief contract (Gate B)', () => {
       ?.servantPackage?.skillCards.find((c) => c.id === NURSERY_JABBERWOCK);
     expect(jabberwockSkill?.printedText).toContain('作为【殇】展示后洗入一名与你位于同一地点的对手的牌库中才可打出此牌');
     expect(jabberwockSkill?.printedText).toContain('残留：你的战斗阶段结束时');
+  });
+
+  it('closes Jabberwock only on matching basic attack (including alias basic.strength.2 <-> card.cardb1) and clears Grief buffs', () => {
+    const { session, s, nursery, peer } = createNurserySession();
+    advanceAbilityPhase(s, 'action');
+    s.round.prioritySeat = nursery.seat;
+    for (const p of s.players) {
+      p.locationId = p.id === nursery.id || p.id === peer.id ? 'shinto' : 'miyama_town';
+      p.mana = 20;
+    }
+    initializeActionTurns(s);
+
+    const jabberwock = s.cards.find((c) => c.ownerPlayerId === nursery.id && c.definitionId === NURSERY_JABBERWOCK)!;
+    const str2 = s.cards.find((c) => c.ownerPlayerId === nursery.id && c.definitionId === 'card.cardb1')!;
+    const partner = s.cards.find(
+      (c) =>
+        c.ownerPlayerId === nursery.id &&
+        c.instanceId !== str2.instanceId &&
+        ['hand', 'deck'].includes(c.zone) &&
+        s.abilityRuntime!.pack.cards[c.definitionId]?.cardType === 'basic_attack',
+    )!;
+    for (const c of [str2, partner]) {
+      c.zone = 'hand';
+      c.visibility = { scope: 'owner_only', ownerPlayerId: nursery.id };
+    }
+
+    expect(session.dispatchPlayerAction(nursery.id, { type: 'skip_normal_move' }).ok).toBe(true);
+    expect(session.dispatchPlayerAction(nursery.id, { type: 'stage_attack_card', cardInstanceId: jabberwock.instanceId }).ok).toBe(true);
+    expect(session.dispatchPlayerAction(nursery.id, { type: 'stage_attack_card', cardInstanceId: partner.instanceId }).ok).toBe(true);
+    expect(session.dispatchPlayerAction(nursery.id, { type: 'confirm_staged_attack' }).ok).toBe(true);
+
+    const d1 = s.abilityRuntime!.pendingDecision!;
+    expect(session.dispatchPlayerAction(nursery.id, { type: 'choose_target', decisionId: d1.id, selectedIds: [str2.instanceId] }).ok).toBe(true);
+    const d2 = s.abilityRuntime!.pendingDecision!;
+    expect(session.dispatchPlayerAction(nursery.id, { type: 'choose_target', decisionId: d2.id, selectedIds: [peer.id] }).ok).toBe(true);
+
+    // Put a non-matching same-attribute basic (card.cardb2 = 力量攻击3) in peer's attack_area -> must NOT close Jabberwock.
+    const peerNonMatchId = 'test-peer-str3';
+    s.cards.push({
+      instanceId: peerNonMatchId,
+      definitionId: 'card.cardb2',
+      ownerPlayerId: peer.id,
+      controllerPlayerId: peer.id,
+      zone: 'attack_area',
+      visibility: { scope: 'public' },
+    });
+    const r = s.abilityRuntime!;
+    r.cardState[peerNonMatchId] = { active: true, faceDown: false, playedRound: s.round.roundNumber, playedAtSequence: ++r.sequence };
+
+    const terminalId = `battle-phase:${s.round.roundNumber}:after_battle_ended`;
+    const terminalEvent = {
+      id: terminalId,
+      type: 'after_battle_ended' as const,
+      battlePhaseResolutionId: `battle-phase:${s.round.roundNumber}`,
+      battleParticipantIds: [nursery.id, peer.id],
+      battleOutcomes: [{ battlefieldId: 'shinto', participantPlayerIds: [nursery.id, peer.id], winnerPlayerIds: [nursery.id], loserPlayerIds: [peer.id] }],
+    };
+    r.pendingBattleTerminalEvent = terminalEvent;
+    r.battleTerminalRefundEventId = terminalId;
+    processAbilityEvent(s, terminalEvent);
+
+    const jabAfterNonMatch = s.cards.find((c) => c.instanceId === jabberwock.instanceId)!;
+    expect(jabAfterNonMatch.zone).toBe('attack_area');
+    expect(s.abilityRuntime!.cardState[jabberwock.instanceId]?.active).toBe(true);
+
+    // Now in round 2, peer controls alias 'basic.strength.2' (same as 'card.cardb1' 力量攻击2) -> MUST close Jabberwock and clear Grief buffs!
+    advanceAbilityPhase(s, 'round_end');
+    advanceAbilityPhase(s, 'round_start', 2);
+    const r2 = s.abilityRuntime!;
+    const peerAliasMatchId = 'test-peer-str2-alias';
+    s.cards.push({
+      instanceId: peerAliasMatchId,
+      definitionId: 'basic.strength.2',
+      ownerPlayerId: peer.id,
+      controllerPlayerId: peer.id,
+      zone: 'attack_area',
+      visibility: { scope: 'public' },
+    });
+    r2.cardState[peerAliasMatchId] = { active: true, faceDown: false, playedRound: 2, playedAtSequence: ++r2.sequence };
+
+    const terminalId2 = 'battle-phase:2:after_battle_ended';
+    const terminalEvent2 = {
+      id: terminalId2,
+      type: 'after_battle_ended' as const,
+      battlePhaseResolutionId: 'battle-phase:2',
+      battleParticipantIds: [nursery.id, peer.id],
+      battleOutcomes: [{ battlefieldId: 'shinto', participantPlayerIds: [nursery.id, peer.id], winnerPlayerIds: [nursery.id], loserPlayerIds: [peer.id] }],
+    };
+    r2.pendingBattleTerminalEvent = terminalEvent2;
+    r2.battleTerminalRefundEventId = terminalId2;
+    processAbilityEvent(s, terminalEvent2);
+
+    const jabAfterMatch = s.cards.find((c) => c.instanceId === jabberwock.instanceId)!;
+    expect(jabAfterMatch.zone).toBe('skill');
+    expect(s.abilityRuntime!.cardState[jabberwock.instanceId]?.active).toBe(false);
+
+    // Grief buffs on BOTH peer and Nursery must disappear once Jabberwock closes.
+    const postCloseView = projectAbilityState(s, peer.id);
+    expect(
+      postCloseView.players.find((p) => p.id === peer.id)?.tokens?.some((t) => t.id.startsWith('mark.nursery.grief.')),
+    ).toBeFalsy();
+    expect(
+      postCloseView.players.find((p) => p.id === nursery.id)?.tokens?.some((t) => t.id.startsWith('mark.nursery.grief.')),
+    ).toBeFalsy();
   });
 });

@@ -3661,6 +3661,31 @@ export function V3LiveRuntimeTable({
                   </h3>
                 </div>
 
+                {canSeeServantName && intelPlayer.servantStartingDeck && intelPlayer.servantStartingDeck.length > 0 && (
+                  <div>
+                    <div style={{ fontSize: 12, fontWeight: 700, color: '#86efac', marginBottom: 6 }}>
+                      初始牌库构成（{intelPlayer.servantStartingDeck.reduce((sum, entry) => sum + entry.count, 0)} 张 · 仅公开初始配置）
+                    </div>
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                      {intelPlayer.servantStartingDeck.map((entry) => (
+                        <span
+                          key={entry.definitionId}
+                          style={{
+                            padding: '3px 8px',
+                            borderRadius: 6,
+                            fontSize: 12,
+                            background: 'rgba(15, 23, 42, 0.75)',
+                            border: '1px solid rgba(134, 239, 172, 0.35)',
+                            color: '#e2e8f0',
+                          }}
+                        >
+                          {entry.labelZh} ×{entry.count}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
                 <div>
                   <div style={{ fontSize: 12, fontWeight: 700, color: '#93c5fd', marginBottom: 6 }}>
                     本轮战场出牌（{attackCards.length} 张）

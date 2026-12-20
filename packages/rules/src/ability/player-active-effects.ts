@@ -929,7 +929,24 @@ export function projectPlayerActiveEffects(
       const griefDefId = typeof parsed[3] === 'string' ? parsed[3] : '';
       const recipientId = typeof parsed[4] === 'string' ? parsed[4] : '';
       if (!griefDefId || !recipientId) continue;
-      const griefNameZh = r.pack.cards[griefDefId]?.name ?? griefDefId;
+      const BASIC_ZH_NAMES: Readonly<Record<string, string>> = {
+        'basic.strength.2': '力量攻击2', 'card.cardb1': '力量攻击2',
+        'basic.strength.3': '力量攻击3', 'card.cardb2': '力量攻击3',
+        'basic.strength.4': '力量攻击4', 'card.cardb3': '力量攻击4',
+        'basic.strength.5': '力量攻击5', 'card.cardb4': '力量攻击5',
+        'basic.agility.2': '敏捷攻击2', 'card.cardq1': '敏捷攻击2',
+        'basic.agility.3': '敏捷攻击3', 'card.cardq2': '敏捷攻击3',
+        'basic.agility.4': '敏捷攻击4', 'card.cardq3': '敏捷攻击4',
+        'basic.agility.5': '敏捷攻击5', 'card.cardq4': '敏捷攻击5',
+        'basic.magecraft.2': '魔术攻击2', 'card.carda1': '魔术攻击2',
+        'basic.magecraft.3': '魔术攻击3', 'card.carda2': '魔术攻击3',
+        'basic.magecraft.4': '魔术攻击4', 'card.carda3': '魔术攻击4',
+        'basic.magecraft.5': '魔术攻击5', 'card.carda4': '魔术攻击5',
+        'basic.luck': '幸运', 'card.luck': '幸运', 'card.cardluck': '幸运',
+        'basic.surveil': '急行', 'card.cardsurveil': '急行',
+        'basic.preparation': '远隔操作', 'card.cardpreparation': '远隔操作',
+      };
+      const griefNameZh = BASIC_ZH_NAMES[griefDefId] ?? r.pack.cards[griefDefId]?.name ?? griefDefId;
       if (playerId === recipientId) {
         push({
           id: `mark.nursery.grief.recipient.${source.instanceId}`,
