@@ -23031,8 +23031,10 @@ function projectPlayerTokens(s: GameState, playerId: PlayerId, viewerId?: Player
   const india = currentIndiaCycle(s);
   if (india?.controllerId === playerId && india.age >= 1 && s.players.some(p => p.id === playerId && p.status === 'active') &&
       !tokens.some(t => t.id === 'peperoncino.india.size')) {
+    const currentX=currentEraValue(india);
     tokens.push({id:'peperoncino.india.size',labelZh:'\u5f02\u95fb\u5e26\u89c4\u6a21',stacks:india.size,
       tone:'neutral',visibility:'public',cleanup:'manual',
+      ...(currentX!==undefined ? {indiaEra:{age:india.age,size:india.size,currentX}} : {}),
       summaryZh:'\u65f6\u4ee3 '+india.age+' | \u89c4\u6a21 '+india.size});
   }
   if (viewerId === playerId) {
@@ -23413,10 +23415,17 @@ export function projectAbilityState(s: GameState, viewerId: string): AbilityPlay
     const seal = !hidden && (own || isPublic) ? r.pack.cards[c.definitionId] : undefined;
     const commandSpell = seal?.cardType === 'command_spell'
       ? { name: seal.name, rulesText: seal.abilities.map(a => a.printedClause).filter(Boolean).join('\n') } : undefined;
+    const caulesRecord = !hidden && (own || isPublic&&!faceDown) && c.definitionId==='master.caules.skill.s3'
+      ? r.definitionSkillVariants?.[c.instanceId] : undefined;
+    const caulesVariant = caulesRecord?.controllerId===c.ownerPlayerId && caulesRecord.definitionId===c.definitionId
+      ? caulesRecord.variantId : undefined;
+    const caulesThunderVariant = caulesVariant==='strength'||caulesVariant==='agility'||caulesVariant==='magic'||
+      caulesVariant==='special'||caulesVariant==='typeless' ? caulesVariant : undefined;
     view.cards.push({ instanceId: hidden ? `hidden-field-${s.cards.indexOf(c)}` : c.instanceId,
       ...(!hidden && (own || privatelyInspected || isPublic) ? { definitionId: neutralRulerSealProjection(s, c) ? GENERIC_RULER_SEAL_ID : c.definitionId } : {}), ownerPlayerId: c.ownerPlayerId,
       controllerPlayerId: c.controllerPlayerId, zone: c.zone,
       ...(masterAscension ? { masterAscension } : {}),
+      ...(caulesThunderVariant ? { caulesThunderVariant } : {}),
       ...(commandSpell ? { commandSpell } : {}),
       ...(!hidden ? { currentManaCost, publiclyVisible: isPublic } : {}),
       ...(!hidden && (own || privatelyInspected || isPublic) && ['skill','hand','field','attack_area'].includes(c.zone)

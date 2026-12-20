@@ -1,3 +1,4 @@
+import { caulesThunderFace } from './caules-thunder-face';
 import { projectedSionTrainingCover, projectedSionTrainingPreview, projectedSionTrainingTitle, withSionTrainingDetails } from './sion-training-display';
 import { genericRulerSealInspection } from './ruler-seal-inspection';
 import { publicMasterRules } from './public-master-rules';
@@ -156,6 +157,7 @@ function inspectableFromProjection(card: NonNullable<MatchRoomProjection['match'
     ...(temporary ? inspectableTemporaryAttack(temporary) : {}),
     ...projectedSionTrainingCover(card, visible),
     ...genericRulerSealInspection(card,viewerId),
+    ...caulesThunderFace(card,visible,hasMatchingCatalog),
   };
 }
 
@@ -457,6 +459,7 @@ export function projectRemoteRoomFixture(projection: MatchRoomProjection): Playt
           viewerId,
           visibleCards,
           projectedSpecialDecks,
+          exactIndependentDeckRemaining: viewerId ? match.zones.find(zone => zone.id === 'independent_deck')?.count : undefined,
         });
         return specialDeck ? { masterSpecialDeck: specialDeck } : {};
       })(),

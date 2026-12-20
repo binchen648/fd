@@ -896,6 +896,70 @@ describe('P0-A · live table guard and face selection', () => {
     return { ...table, client, send, project, reject };
   }
 
+  it('lists only the supplied current divine servants in the leader’s public dossier', () => {
+    const {view,match}=roomAndView();
+    const [leader,ally,other]=match.view.players.filter(p=>p.id!==view.viewer.playerId!);
+    expect(leader && ally && other).toBeTruthy();
+    leader!.masterCardId='master.amakusa';
+    ally!.masterCardId='master.akiha';
+    other!.masterCardId='master.kiritsugu';
+    const token={id:'amakusa.role.leader',labelZh:'红队领袖',visibility:'public',stacks:1,tone:'neutral',cleanup:'permanent'} as const;
+    const leaderToken={...token,relatedPlayerIds:[ally!.id,'unknown-opaque-id',ally!.id]};
+    leader!.tokens=[leaderToken];
+    other!.tokens=[{...token,id:'amakusa.role.vassal'}];
+    const {project,send}=renderRemote(view);
+    fireEvent.click(screen.getByRole('button',{name:/查看 天草.*情报/}));
+    const dossier=()=>screen.getByRole('dialog',{name:'当期公开情报档案'});
+    expect(dossier()).toHaveTextContent('当前神仆');
+    expect(dossier()).toHaveTextContent('第 '+ally!.seat+' 席 · 远野秋叶');
+    expect(dossier()).not.toHaveTextContent('卫宫切嗣');
+    expect(dossier()).not.toHaveTextContent('unknown-opaque-id');
+    expect(send).not.toHaveBeenCalled();
+    const next=structuredClone(view);
+    const memberless={...token,relatedPlayerIds:[]};
+    next.match!.view.players.find(p=>p.id===leader!.id)!.tokens=[memberless];
+    project(next);
+    expect(dossier()).toHaveTextContent('当前没有神仆');
+    expect(dossier()).not.toHaveTextContent('远野秋叶');
+    const legacy=structuredClone(next);
+    legacy.match!.view.players.find(p=>p.id===leader!.id)!.tokens=[token];
+    project(legacy);
+    expect(dossier()).not.toHaveTextContent('当前神仆');
+  });
+
+  it('opens Peperoncino public India events and uses formal printed rules without exposing hidden cards', async () => {
+    const {view,match}=roomAndView();
+    const pepe=match.view.players.find(p=>p.id!==view.viewer.playerId)!;
+    pepe.masterCardId='master.peperoncino';
+    const token={id:'peperoncino.india.size',labelZh:'异闻带规模',visibility:'public',stacks:0,tone:'neutral',cleanup:'permanent',
+      indiaEra:{age:5,size:0,currentX:0}} as const;
+    pepe.tokens=[token];
+    match.currentEventPlacements=[
+      {key:'public-lotus',visibility:'public',locationId:'shinto',definitionId:'event.india.lotus.1',name:'莲池'},
+      {key:'hidden-india',visibility:'hidden',locationId:'miyama_town'},
+    ];
+    match.zones=[...(match.zones??[]).filter(z=>z.id!=='event_discard'),
+      {id:'event_discard',label:'事件弃牌',cardIds:['event.india.milk.1'],count:1,status:'enabled'}];
+    renderRemote(view);
+    fireEvent.click(screen.getByRole('button',{name:/查看 .*佩佩隆奇诺.*情报/}));
+    const dossier=()=>screen.getByRole('dialog',{name:'当期公开情报档案'});
+    expect(dossier()).toHaveTextContent('审判时代');
+    expect(dossier()).toHaveTextContent('尺寸 0');
+    expect(dossier()).toHaveTextContent('X 0');
+    fireEvent.click(screen.getByRole('button',{name:'查看《莲池》'}));
+    const event=screen.getByRole('dialog',{name:'检视卡牌：莲池'});
+    expect(event).toHaveTextContent('本回合从手牌打出的力量攻击');
+    expect(event.querySelector('img[alt=莲池]')).toHaveAttribute('src',expect.stringContaining('/master-peperoncino/10.png'));
+    fireEvent.click(screen.getByRole('button',{name:'关闭事件牌检视'}));
+    expect(dossier()).toBeInTheDocument();
+    expect(screen.getByRole('button',{name:'查看《乳海》'})).toBeInTheDocument();
+    expect(dossier()).not.toHaveTextContent('hidden-india');
+    const {loadRealCodexEntries}=await import('../peripheral/peripheral-store');
+    const codex=loadRealCodexEntries();
+    expect(codex.find(e=>e.id==='master.peperoncino.skill.s2')?.rulesText).toContain('当你本回合进行扩张的事件牌进入弃牌堆时');
+    expect(codex.find(e=>e.id==='master.peperoncino.skill.ascension')?.categoryLabelZh).toBe('升华技');
+  });
+
   it('renders the phantom field total, not terrain or the owner total, on the live remote tabletop', () => {
     const {view,match}=roomAndView();
     const me=view.viewer.playerId!;

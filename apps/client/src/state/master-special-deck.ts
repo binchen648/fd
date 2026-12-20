@@ -35,6 +35,20 @@ type RawMasterRecord = {
   };
 };
 
+type NativeSetupEffect = { type?: string; definitions?: Array<{ definitionId?: string; quantity?: number }>; definitionIds?: string[] };
+
+const nativeRules = contentLibrary.rules as unknown as {
+  characters: Record<string, { cardIds: string[] }>;
+  cards: Record<string, { abilities: Array<{ activation?: { trigger?: string }; effects: NativeSetupEffect[] }> }>;
+};
+
+function gameStartEffects(masterId?: string) {
+  return (masterId ? nativeRules.characters[masterId]?.cardIds : [])?.flatMap(id =>
+    nativeRules.cards[id]?.abilities
+      .filter(a => a.activation?.trigger === 'game_start')
+      .flatMap(a => a.effects) ?? []) ?? [];
+}
+
 type RawCardRecord = {
   id: string;
   name: string;
@@ -99,6 +113,8 @@ export function buildMasterSpecialDeckView(input: {
     .filter((c) => c.ownerPlayerId === viewerId && c.zone === 'definition_side_discard')
     .map((c) => c.instanceId);
 
+  const setup = gameStartEffects(masterId);
+  const beastIds = setup.find(effect => effect.type === 'definition_side_deck_setup')?.definitionIds;
   const isChaos = masterId === 'master.chaos';
   if (isChaos || handCardIds.length > 0 || discardCardIds.length > 0) {
     const projected = findProjectedSummary('side');
@@ -106,10 +122,10 @@ export function buildMasterSpecialDeckView(input: {
       (c) =>
         c.ownerPlayerId === viewerId &&
         typeof c.definitionId === 'string' &&
-        c.definitionId.startsWith('master.chaos.skill.s') &&
+        beastIds?.includes(c.definitionId) &&
         ['attack_area', 'field', 'definition_side_hand', 'definition_side_discard'].includes(c.zone),
     ).length;
-    const deckTotal = isChaos ? 15 : undefined;
+    const deckTotal = beastIds?.length;
     const deckRemaining =
       projected !== undefined
         ? projected.deckCount
@@ -129,9 +145,17 @@ export function buildMasterSpecialDeckView(input: {
   }
 
   const masterRecord = masterId ? masterById.get(masterId) : undefined;
-  const entries = masterRecord?.independentDeck?.entries ?? [];
+  const projected = findProjectedSummary('independent');
+  const remaining = projected?.deckCount ?? exactIndependentDeckRemaining;
+  // A legacy deck may still exist in a restored room. Without an authoritative positive
+  // count/summary, a catalogue reference alone does not establish a physical pile.
+  const hasLegacyDeck = projected !== undefined || (remaining !== undefined && remaining > 0);
+  const explicitDeck = setup.find(effect => effect.type === 'create_independent_deck')?.definitions;
+  const entries = explicitDeck
+    ? explicitDeck.flatMap(entry => entry.definitionId && Number.isSafeInteger(entry.quantity) && entry.quantity! > 0
+        ? [{cardId: entry.definitionId, copies: entry.quantity}] : [])
+    : hasLegacyDeck ? masterRecord?.independentDeck?.entries ?? [] : [];
   if (entries.length > 0) {
-    const projected = findProjectedSummary('independent');
     const staticEntries: MasterSpecialDeckStaticEntry[] = entries.map((entry) => {
       const card = cardById.get(entry.cardId);
       return {
@@ -143,27 +167,13 @@ export function buildMasterSpecialDeckView(input: {
       };
     });
     const deckTotal = staticEntries.reduce((sum, e) => sum + e.copies, 0);
-    const entryCardIds = new Set(staticEntries.map((e) => e.cardId));
-    const visibleDrawnOrSpent = visibleCards.filter(
-      (c) =>
-        c.ownerPlayerId === viewerId &&
-        typeof c.definitionId === 'string' &&
-        entryCardIds.has(c.definitionId) &&
-        c.zone !== 'independent_deck',
-    ).length;
-    const deckRemaining =
-      projected !== undefined
-        ? projected.deckCount
-        : exactIndependentDeckRemaining !== undefined
-          ? exactIndependentDeckRemaining
-          : Math.max(0, deckTotal - visibleDrawnOrSpent);
     return {
       key: projected?.key ?? `${masterId}.independent_deck`,
       labelZh: projected?.labelZh ?? '御主独立牌堆',
       handCardIds: [],
       discardCardIds: [],
       deckTotal,
-      deckRemaining,
+      ...(remaining !== undefined ? { deckRemaining: remaining } : {}),
       staticEntries,
     };
   }

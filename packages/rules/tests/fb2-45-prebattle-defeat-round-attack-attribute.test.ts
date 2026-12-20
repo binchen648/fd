@@ -452,3 +452,73 @@ describe('P3-FB2-45 pre-battle defeat by current-round attack attribute', () => 
     expect(state.abilityRuntime!.pendingPreBattleDefeats).toEqual([]);
   });
 });
+
+function setupGatou(state: GameState) {
+  const formal = rules.createMatchSession({ seed: 20260904 }).state.abilityRuntime!.pack.cards;
+  const gatou = state.players[1]!;
+  gatou.masterCardId = 'master.gatou';
+  gatou.mana = 5;
+  for (const definitionId of ['master.gatou.skill.seeker','master.gatou.command-spell']) {
+    state.abilityRuntime!.pack.cards[definitionId] = formal[definitionId]!;
+    state.cards.push({instanceId:definitionId,definitionId,zone:'skill',ownerPlayerId:gatou.id,
+      controllerPlayerId:gatou.id,visibility:{scope:'public'}});
+  }
+  const useSeal = () => {
+    state.round.prioritySeat = gatou.seat;
+    const result = rules.dispatchAbilityCommand(state,gatou.id,{
+      type:'activate_ability',cardInstanceId:'master.gatou.command-spell',abilityId:'command-spell.gain-mana',
+    });
+    expect(result.ok,JSON.stringify(result.rejection)).toBe(true);
+    state.round.prioritySeat = state.players[0]!.seat;
+  };
+  return { gatou, useSeal, formal };
+}
+
+it.each(['none', 'before', 'after'] as const)('Gatou Meditation against a sourced FB2-45 intent (seal: %s)', timing => {
+  const state = setup();
+  const { gatou, useSeal } = setupGatou(state);
+  if (timing === 'before') useSeal();
+  activate(state);
+  expect(state.abilityRuntime!.pendingPreBattleDefeats).toEqual([
+    expect.objectContaining({controllerId:'p1',sourceCardId:SOURCE_ID,abilityId:ABILITY_ID,targetPlayerIds:[gatou.id]}),
+  ]);
+  if (timing === 'after') useSeal();
+  const result = settle(state);
+  expect(result.battleResults.at(-1)!.winnerPlayerIds).toEqual([timing === 'none' ? 'p1' : gatou.id]);
+  expect(result.abilityRuntime!.pendingPreBattleDefeats).toEqual([]);
+});
+
+it.each([false,true])('formal Medusa can arm Petrifying Mystic Eyes; Gatou seal immunity at battle opening: %s', immune => {
+  const state = setup();
+  const { gatou, useSeal, formal } = setupGatou(state);
+  const medusa = state.players[0]!;
+  medusa.servantCardId = 'servant.medusa';
+  const definitionId = 'servant.medusa.skill.sc-medusa-2';
+  const abilityId = 'sc-medusa-2.petrifying-mystic-eyes';
+  state.abilityRuntime!.pack.cards[definitionId] = formal[definitionId]!;
+  state.cards.push({instanceId:'formal-medusa-eyes',definitionId,zone:'attack_area',ownerPlayerId:medusa.id,
+    controllerPlayerId:medusa.id,visibility:{scope:'public'}});
+  state.abilityRuntime!.cardState['formal-medusa-eyes'] = {active:true,faceDown:false,playedRound:state.round.roundNumber};
+  if (immune) useSeal();
+  const declared = rules.dispatchAbilityCommand(state,medusa.id,{
+    type:'activate_ability',cardInstanceId:'formal-medusa-eyes',abilityId,
+  });
+  expect(declared.ok,JSON.stringify(declared.rejection)).toBe(true);
+  rules.advanceAbilityPhase(state,'battle');
+  expect((state.abilityRuntime!.pendingPreBattleDefeats??[]).some(entry =>
+    entry.controllerId===medusa.id&&entry.abilityId===abilityId&&entry.targetPlayerIds.includes(gatou.id))).toBe(!immune);
+  expect(settle(state).battleResults.at(-1)!.winnerPlayerIds).toEqual([immune ? gatou.id : medusa.id]);
+});
+
+it.each(['self','neutral'] as const)('the pending-defeat read does not attribute a %s source to an opposing player', origin => {
+  const state = setup();
+  const { gatou, useSeal } = setupGatou(state);
+  useSeal();
+  // Exercise scope only. These are not new source producers or restore shapes.
+  const sourceCardId = origin === 'self' ? 'master.gatou.skill.seeker' : 'neutral-event-source';
+  state.abilityRuntime!.pendingPreBattleDefeats = [{
+    round:state.round.roundNumber,battlefieldId:'shinto',controllerId:origin==='self'?gatou.id:'p1',
+    sourceCardId,abilityId:ABILITY_ID,targetPlayerIds:[gatou.id],
+  }];
+  expect(settle(state).battleResults.at(-1)!.winnerPlayerIds).toEqual(['p1']);
+});
