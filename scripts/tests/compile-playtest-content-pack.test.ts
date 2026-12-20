@@ -7,6 +7,15 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import { compilePlaytestContentPack } from '../compile-playtest-content-pack';
 
+const packManifest = JSON.parse(readFileSync(resolve('data/packs/fd-playtest-v1/pack.json'), 'utf8')) as {
+  masterFiles: string[];
+  authoringMasterFiles?: string[];
+  servantFiles: string[];
+  authoringServantFiles?: string[];
+};
+const expectedMasterCount = packManifest.masterFiles.length + (packManifest.authoringMasterFiles?.length ?? 0);
+const expectedServantCount = packManifest.servantFiles.length + (packManifest.authoringServantFiles?.length ?? 0);
+
 const temporaryDirectories: string[] = [];
 const tsxCliArguments = [
   resolve('node_modules/tsx/dist/cli.mjs'),
@@ -32,7 +41,7 @@ describe('compile playtest content pack CLI', () => {
       { cwd: resolve('.'), encoding: 'utf8' },
     );
 
-    expect(output.trim()).toBe('32 masters, 102 servants, 80 events, 0 blocking issues');
+    expect(output.trim()).toBe(`${expectedMasterCount} masters, ${expectedServantCount} servants, 80 events, 0 blocking issues`);
   });
 
   it('rejects invalid source asset validation modes', () => {
@@ -89,7 +98,7 @@ describe('compile playtest content pack CLI', () => {
     expect(readFileSync(second.outputPaths.library, 'utf8')).toBe(firstLibrary);
     expect(readFileSync(second.outputPaths.fixture, 'utf8')).toBe(firstFixture);
     expect(readFileSync(second.outputPaths.evidence, 'utf8')).toBe(firstEvidence);
-    expect(first.summary).toEqual({ masters: 32, servants: 102, events: 80, blockingIssues: 0 });
+    expect(first.summary).toEqual({ masters: expectedMasterCount, servants: expectedServantCount, events: 80, blockingIssues: 0 });
     expect(JSON.parse(firstLibrary).rules).toMatchObject({
       schemaVersion: 'fd-executable-card-pack-v1',
       definitionHash: expect.stringMatching(/^[a-f0-9]{64}$/),

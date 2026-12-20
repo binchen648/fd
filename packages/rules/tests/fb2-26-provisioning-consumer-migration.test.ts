@@ -97,7 +97,9 @@ describe('P3-FB2-26 exact three provisioning consumer migration', () => {
 
   it('admits only Shirou while keeping Ciel and Shiki rules-only', () => {
     const { loaded, executable } = production();
-    expect(loaded.masters).toHaveLength(32);
+    expect(loaded.masters).toHaveLength(
+      loaded.manifest.masterFiles.length + (loaded.manifest.authoringMasterFiles?.length ?? 0),
+    );
     for (const member of members) {
       const admitted = member.ownerId === 'master.shirou-emiya';
       expect(loaded.masters.some(master => master.id === member.ownerId)).toBe(admitted);

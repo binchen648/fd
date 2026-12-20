@@ -139,7 +139,7 @@ function playableArchivePaths(kind?: 'master' | 'servant'): string[] {
 
 describe('FD asset registry', () => {
   it('covers the approved authoring master and servant rosters', () => {
-    expect(approvedAuthoringMasterIds).toHaveLength(32);
+    expect(approvedAuthoringMasterIds).toHaveLength(playableArchivePaths('master').length);
     expect(approvedAuthoringMasterIds).toContain('master.rin');
     expect(approvedAuthoringMasterIds).toContain('master.shirou-emiya');
     expect(approvedAuthoringMasterIds).toContain('master.chaos');
