@@ -71,7 +71,10 @@ export function TableDialog({ label, close, children }: {
   const ref = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const trigger = document.activeElement;
-    const parent = trigger?.closest<HTMLElement>('.v3-inspector-backdrop');
+    // A transient launcher may disappear. On StrictMode effect replay the focused
+    // close button then belongs to this dialog, not to an underlying sheet.
+    const previous = trigger?.closest<HTMLElement>('.v3-inspector-backdrop');
+    const parent = previous !== ref.current ? previous : null;
     if (parent) parent.inert = true;
     ref.current?.querySelector<HTMLElement>('.v3-inspector-card__close')?.focus({ preventScroll: true });
     return () => {
