@@ -2081,18 +2081,19 @@ function modifierControllerApplies(s: GameState, modifierControllerId: string, s
   return false;
 }
 /** Read only physical identity and persistent pairing; never recurse through an effective ability. */
+const SION_TRAINING_CARDS = ['master.sion.skill.s2','master.sion.skill.s3','master.sion.skill.s4'];
+
 function physicalTrainingCover(s:GameState,targetId:string):CardInstance|undefined {
   const r=s.abilityRuntime,target=s.cards.find(c=>c.instanceId===targetId);
   if(!r||!target||target.zone!=='skill')return undefined;
   return s.cards.find(c=>{
-    if(c.zone!=='skill'||!['master.sion.skill.s2','master.sion.skill.s3','master.sion.skill.s4'].includes(c.definitionId))return false;
+    if(c.zone!=='skill'||!SION_TRAINING_CARDS.includes(c.definitionId))return false;
     const link=r.cardState[c.instanceId]?.trainingCover;
     if(!link||c.zone!=='skill'||link.coveredInstanceId!==targetId||link.controllerId!==target.controllerPlayerId||
        c.ownerPlayerId!==link.controllerId||c.controllerPlayerId!==link.controllerId||target.ownerPlayerId!==link.controllerId||
        c.generatedBy!==link.sourceInstanceId)return false;
     const origin=s.cards.find(x=>x.instanceId===link.sourceInstanceId);
     return origin?.ownerPlayerId===link.controllerId && origin.definitionId==='master.sion.skill.s1' &&
-      ['master.sion.skill.s2','master.sion.skill.s3','master.sion.skill.s4'].includes(c.definitionId) &&
       r.pack.cards[target.definitionId]?.cardType==='servant_skill';
   });
 }
@@ -7389,6 +7390,8 @@ function playFailure(s: GameState, p: string, sourceId: string, faceDown = false
   const restricted = !ignoreRestrictedDrawLock ? runtime(s).restrictedActionTurnPlayByPlayer?.[p] : undefined;
   if (restricted && restricted.round === s.round.roundNumber && !restricted.allowedCardIds.includes(sourceId)) return 'restricted_to_drawn_cards';
   const c = card(s, sourceId); const d = definition(s, sourceId); if (!d) return 'unsupported';
+  // Training covers stay in the skill area; this also governs matches restored with older packs.
+  if (SION_TRAINING_CARDS.includes(c.definitionId)) return 'activation_only';
   if (isNurseryGriefSource(s, sourceId) && (faceDown || phase(s) !== 'action' ||
       !nurseryGriefBasicOptions(s, p, []).length || !nurseryGriefRecipientOptions(s, p).length)) return 'play_requirement';
   if (d.id===ATALANTA_INDEPENDENT && atalantaOpenBoar(s,p)) return 'play_forbidden';
@@ -10721,8 +10724,7 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
       return;
     }
     case 'bind_training_cover': {
-      const expected=['master.sion.skill.s2','master.sion.skill.s3','master.sion.skill.s4'];
-      const i=expected.indexOf(str(effect.definitionId)),tid=str(effect.target);
+      const i=SION_TRAINING_CARDS.indexOf(str(effect.definitionId)),tid=str(effect.target);
       const origin=card(s,ctx.sourceCardId),sel=ctx.selections[tid]??[],target=sel.length===1?s.cards.find(x=>x.instanceId===sel[0]):undefined;
       const schoolDef=r.pack.cards[str(effect.definitionId)] as ExecutableCardDefinition|undefined;
       if (ctx.event?.type!=='game_start'||a.id!=='sion.s1.training'||origin.definitionId!=='master.sion.skill.s1'||origin.zone!=='skill'||
@@ -23135,6 +23137,20 @@ export function projectAbilityState(s: GameState, viewerId: string): AbilityPlay
       attackGroups.set(owner, group);
     }
   }
+  // Pair only already-visible physical slots. A publicly revealed school does not reveal its hidden original.
+  const visibleCards = new Map(view.cards.filter(c=>c.definitionId!==undefined).map(c=>[c.instanceId,c]));
+  for (const school of visibleCards.values()) {
+    if (school.zone!=='skill' || !school.definitionId || !SION_TRAINING_CARDS.includes(school.definitionId)) continue;
+    const physical = r.cardState[school.instanceId];
+    const link = physical?.trainingCover;
+    if (!link || !physical) continue;
+    const covered = visibleCards.get(link.coveredInstanceId);
+    if (!covered || (school.ownerPlayerId!==viewerId && (!school.publiclyVisible || !covered.publiclyVisible)) ||
+        physicalTrainingCover(s,covered.instanceId)?.instanceId!==school.instanceId) continue;
+    const experience = school.definitionId===SION_LIBRARY_CARD ? physical.sionLibraryExperience :
+      school.definitionId===SION_CAFETERIA_CARD ? physical.sionCafeteriaExperience : physical.sionGymExperience;
+    school.trainingCover = { coveredInstanceId:covered.instanceId,experience:experience??0 };
+  }
   // Only reveal relative order within this player's visible attack area.
   for (const group of attackGroups.values()) {
     group.sort((a, b) => a.sequence - b.sequence).forEach(({ card }, i) => { card.attackOrder = i + 1; });
@@ -23162,9 +23178,15 @@ export function projectAbilityState(s: GameState, viewerId: string): AbilityPlay
       const decisionNode = r.resolutionChain && !r.resolutionChain.closed
         ? r.resolutionChain.nodes.find((node) => node.decisionId === d.id)
         : undefined;
+      const trainingIndex = ['original_1','original_2','original_3'].indexOf(str(d.target.id));
+      const schoolId = SION_TRAINING_CARDS[trainingIndex];
+      const trainingCoverName = schoolId && d.context.abilityId==='sion.s1.training' &&
+        revealSource?.definitionId==='master.sion.skill.s1' && revealSource.ownerPlayerId===viewerId &&
+        revealSource.controllerPlayerId===viewerId ? r.pack.cards[schoolId]?.name : undefined;
       view.pendingDecision = { id: d.id, candidates: [...projectedCandidates], min: unpaidRuler ? 0 : d.min, max: unpaidRuler ? 0 : d.max,
         targetPurpose,
         ...(playBudget ? { playBudget } : {}),
+        ...(trainingCoverName ? { trainingCoverName } : {}),
         ...(sourceVisible ? { sourceCardInstanceId, abilityId: d.interaction?.abilityId ?? d.context.abilityId } : {}),
         ...(d.interaction ? {
           template: d.interaction.template,

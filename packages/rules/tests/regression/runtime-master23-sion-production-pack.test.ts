@@ -1,3 +1,4 @@
+import { initializeActionTurns } from '../../src/index';
 import {expect,it} from 'vitest';
 import pack from '../../../../data/generated/fd-playtest-v1.content-library.json';
 import {createMatchSession,restoreMatchSession,type MatchSession} from '../../src/match-session';
@@ -38,3 +39,109 @@ it('naturally draws Sion from the 30-master local pack, with no Black Barrel bef
  expect(s.state.cards.filter(c=>c.ownerPlayerId===p.id&&s!.state.abilityRuntime?.cardState[c.instanceId]?.trainingCover)).toHaveLength(3);
 });
 
+
+const sionCoverAuth={persistenceSecret:'native-sion-cover-test',persistenceScope:'native-sion-cover-test'};
+function createSionCovers(choose: (s: MatchSession, owner: string, index: number)=>void = ()=>{}) {
+ const masters=['master.sion','master.alice','master.akiha','master.shinji','master.kiritsugu','master.maiya','master.gatou'];
+ const humanPlayerIds=masters.map((_,i)=>'p'+(i+1));
+ const startingServantIds=Object.entries(pack.rules.decks).filter(([,d])=>d.length===12).slice(0,7).map(([id])=>id);
+ const room=createMatchSession({seed:17,startingMasterIds:masters,startingServantIds,humanPlayerIds,...sionCoverAuth});
+ const owner=room.state.players.find(p=>p.masterCardId==='master.sion')!;
+ let index=0;
+ for(let i=0;i<50;i++){
+  const {pendingDecision:d,responseWindows:[w]}=room.state.abilityRuntime!;
+  if(!d&&!w)break;
+  if(d?.context.abilityId==='sion.s1.training') choose(room,owner.id,index++);
+  const result=d ? room.dispatchPlayerAction(d.controllerId,{type:'choose_target',decisionId:d.id,selectedIds:d.candidates.slice(-d.min)})
+    : room.dispatchPlayerAction(w!.controllerId,{type:'decline_this_window',windowId:w!.id});
+  expect(result.ok,JSON.stringify(result.rejection)).toBe(true);
+ }
+ expect(index).toBe(3);
+ return {room,owner,covers:room.state.cards.filter(c=>room.state.abilityRuntime!.cardState[c.instanceId]?.trainingCover)};
+}
+it('labels each owner-only choice and projects three distinct covers with independent experience',()=>{
+ const names=['迦勒底·图书馆','迦勒底·食堂','迦勒底·体育馆'];
+ const {room,owner,covers}=createSionCovers((s,p,i)=>{
+  const d=s.getClientProjection(p).view.pendingDecision;
+  expect(d?.trainingCoverName).toBe(names[i]);
+  expect(s.getClientProjection('spectator').view.pendingDecision).toBeUndefined();
+ });
+ const own=room.getClientProjection(owner.id).view.cards.filter(c=>c.trainingCover);
+ expect(own).toHaveLength(3);
+ expect(new Set(own.map(c=>c.trainingCover?.coveredInstanceId)).size).toBe(3);
+ expect(own.map(c=>c.trainingCover?.experience)).toEqual([0,0,0]);
+ expect(covers).toHaveLength(3);
+ expect(room.getClientProjection('spectator').view.cards.every(c=>!c.trainingCover)).toBe(true);
+},20_000);
+it('never offers or accepts direct/staged plays of a school or its covered original',()=>{
+ const fixture=createSionCovers();
+ const {owner,covers}=fixture;
+ const room=restoreMatchSession(fixture.room.serializeSession(),sionCoverAuth);
+ const s=room.state;
+ for(const p of s.players) p.locationId='shinto';
+ Object.assign(s.round,{activePhase:'action',prioritySeat:owner.seat,startingSeat:owner.seat});
+ s.players.find(p=>p.id===owner.id)!.mana=12;
+ initializeActionTurns(s);
+ expect(room.dispatchPlayerAction(owner.id,{type:'skip_normal_move'}).ok).toBe(true);
+ const originals=covers.map(c=>s.abilityRuntime!.cardState[c.instanceId]!.trainingCover!.coveredInstanceId);
+ for(const id of [...covers.map(c=>c.instanceId),...originals]) {
+  expect(room.getPlayerView(owner.id).legalActions.filter(a=>'cardInstanceId' in a && a.cardInstanceId===id &&
+     ['play_card','stage_attack_card','activate_ability'].includes(a.type)),id).toEqual([]);
+  expect(room.dispatchPlayerAction(owner.id,{type:'play_card',cardInstanceId:id}).ok,id).toBe(false);
+  expect(room.dispatchPlayerAction(owner.id,{type:'stage_attack_card',cardInstanceId:id,faceDown:false}).ok,id).toBe(false);
+ }
+},20_000);
+
+it.each([[2,1],[3,1],[4,2]])('uses each complete pair of Library and Gym experience (%i XP grants %i rewards)',(xp,count)=>{
+ const {room,owner,covers}=createSionCovers();
+ const s=room.state, pid=owner.id;
+ const p=s.players.find(p=>p.id===pid)!;
+ const library=covers.find(c=>c.definitionId==='master.sion.skill.s2')!;
+ const cafeteria=covers.find(c=>c.definitionId==='master.sion.skill.s3')!;
+ const gym=covers.find(c=>c.definitionId==='master.sion.skill.s4')!;
+ const core=s.cards.find(c=>c.definitionId==='master.sion.skill.s1'&&c.ownerPlayerId===pid)!;
+ s.abilityRuntime!.cardState[library.instanceId]!.sionLibraryExperience=xp;
+ s.abilityRuntime!.cardState[gym.instanceId]!.sionGymExperience=xp;
+ const activate=(abilityId:string)=>room.dispatchPlayerAction(pid,{type:'activate_ability',cardInstanceId:core.instanceId,abilityId});
+ Object.assign(s.round,{roundNumber:2,activePhase:'action',prioritySeat:p.seat,startingSeat:p.seat});
+ expect(activate('sion.s1.train-library').ok).toBe(false);
+ expect(activate('sion.s1.train-gym').ok).toBe(false);
+ Object.assign(room.state.round,{activePhase:'preparation',prioritySeat:p.seat});
+ expect(room.getPlayerView(pid).cards.filter(c=>c.trainingCover).map(c=>c.trainingCover!.experience).sort()).toEqual([0,xp,xp]);
+ expect(activate('sion.s1.train-library').ok).toBe(true);
+ expect(room.state.abilityRuntime!.cardState[library.instanceId]!.permanentTrainingCostReduction).toBe(count);
+ expect(activate('sion.s1.train-gym').ok).toBe(true);
+ for(let i=0;i<count;i++){
+  const d=room.getPlayerView(pid).pendingDecision!;
+  expect(d.candidates).toContain('power');
+  expect(room.dispatchPlayerAction(pid,{type:'choose_target',decisionId:d.id,selectedIds:['power']}).ok).toBe(true);
+ }
+ const gone=room.state.cards.filter(c=>[library.instanceId,gym.instanceId].includes(c.instanceId));
+ expect(gone.map(c=>c.zone)).toEqual(['removed_from_game','removed_from_game']);
+ expect(room.state.abilityRuntime!.cardState[gym.instanceId]!.permanentPowerBonus).toBe(count);
+ expect(room.getPlayerView(pid).cards.filter(c=>c.trainingCover).map(c=>c.instanceId)).toEqual([cafeteria.instanceId]);
+ expect(activate('sion.s1.train-library').ok).toBe(false);
+ expect(activate('sion.s1.train-gym').ok).toBe(false);
+},20_000);
+
+it.each([[8,9,1],[12,12,0]])('only awards Cafeteria XP for an opponent whose mana actually increases (%i → %i)',(before,after,xp)=>{
+ const {room,owner,covers}=createSionCovers();
+ const s=room.state, pid=owner.id;
+ const rival=s.players.find(p=>p.id!==pid)!;
+ const p=s.players.find(p=>p.id===pid)!;
+ for(const player of s.players){ player.locationId='miyama_town'; player.mana=8; }
+ p.locationId=rival.locationId='shinto';
+ rival.mana=before;
+ const school=covers.find(c=>c.definitionId==='master.sion.skill.s3')!;
+ const act={type:'activate_ability',cardInstanceId:school.instanceId,abilityId:'sion.s3.cafeteria'} as const;
+ Object.assign(s.round,{activePhase:'preparation',prioritySeat:p.seat,startingSeat:p.seat});
+ expect(room.dispatchPlayerAction(pid,act).ok).toBe(false);
+ Object.assign(room.state.round,{activePhase:'battle',prioritySeat:p.seat});
+ expect(room.state.players.find(p=>p.id===pid)!.mana).toBe(8);
+ expect(room.dispatchPlayerAction(pid,act).ok).toBe(true);
+ expect(room.state.players.find(p=>p.id===pid)!.mana).toBe(9);
+ expect(room.state.players.find(p=>p.id===rival.id)!.mana).toBe(after);
+ expect(room.state.abilityRuntime!.cardState[school.instanceId]!.sionCafeteriaExperience??0).toBe(xp);
+ expect(room.getPlayerView(pid).cards.find(c=>c.instanceId===school.instanceId)?.trainingCover?.experience).toBe(xp);
+ expect(room.dispatchPlayerAction(pid,act).ok).toBe(false);
+},20_000);
