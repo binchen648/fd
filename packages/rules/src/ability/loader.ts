@@ -1106,7 +1106,7 @@ OPPONENT_CARD_ZONE_PROTECTION,
   // MUR-S1-S2: remove selected cards & accumulate base power counter + sole play this round
   'remove_selected_cards_and_accumulate_base_power', 'sole_play_this_round',
   // HOK-S1-S2: temporary remove+place and color token attribute override
-  TIMED_RETENTION_EFFECT, IRISVIEL_MAGIC_ATTACK_EFFECT,
+  TIMED_RETENTION_EFFECT, IRISVIEL_MAGIC_ATTACK_EFFECT, 'kayneth_reveal_drawn_volumen_and_draw',
   'temporarily_remove_attack_and_place_hand_card', 'override_card_attributes_until_round_end',
   // AST-S3-01: close same-location skill with volunteer mana pledges
   'close_same_location_skill_with_volunteer_mana',
@@ -1239,7 +1239,7 @@ export function isFullDiscardRecyclePowerAbility(a: AuthoringAbility): boolean {
     Object.keys(scope).length === 1 && scope.subject === 'controller';
 }
 
-const triggers = new Set(['after_source_public_display','after_master_ascension_unlocked',
+const triggers = new Set(['kayneth_volumen_servant_draw','after_source_public_display','after_master_ascension_unlocked',
   'servant_package_revealed', 'mana_adjusted', 'victory_points_adjusted',
 FULL_DISCARD_RECYCLE_TRIGGER, 'after_card_batch_played', 'after_player_spends_mana', 'after_controller_mana_overflow', 'after_player_mana_overflow', 'on_use_declared', 'on_card_played', 'on_source_card_closed', 'controller_action_window', 'controller_combat_action_window',
   'after_controller_action_turn_ended', 'on_controller_action_turn_start', 'on_engaged_opponent_eliminated', 'on_true_name_revealed', 'after_controller_first_true_name_release', 'after_controller_first_normal_move',
@@ -2815,6 +2815,14 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
       }
       const kaynethCleanupEntry = cardId === 'master.kayneth.skill.ascension' && id === 'kayneth.ascension.retain-attacks' &&
         activation.trigger === 'phase_changed' && nodes(a.effects)[0]?.type === TIMED_RETENTION_EFFECT;
+      if ((activation.trigger === 'kayneth_volumen_servant_draw' ||
+          nodes(a.effects).some(e => e.type === 'kayneth_reveal_drawn_volumen_and_draw')) &&
+          !(cardId === 'master.kayneth.skill.ascension' && id === 'kayneth.ascension.reveal-volumen' &&
+            a.kind === 'optional_trigger' && mode === 'automatic' && activation.trigger === 'kayneth_volumen_servant_draw' &&
+            activation.requiresSourceState === 'active' && !activation.phase && nodes(a.effects).length === 1 &&
+            nodes(a.effects)[0]?.type === 'kayneth_reveal_drawn_volumen_and_draw' && !nodes(a.targets).length)) {
+        issue('activation.trigger', 'Volumen reaction requires the native owned Fluid Mechanics draw', id);
+      }
       const neutralActionMana = str(raw.cardType) === 'event' && neutralActionPhaseManaAmount(a) !== undefined;
       if (activation.trigger === 'phase_changed' && !kaynethCleanupEntry && !neutralActionMana &&
           (cardId !== 'servant.molay.skill.sc-molay-2' || id !== 'sc-molay-2.preparation' ||

@@ -7966,6 +7966,11 @@ function collectLegalActions(s: GameState, playerId: string): LegalAction[] {
       cardInstanceId:c.cardInstanceId,abilityId:c.abilityId}));
     return window.opens===ANGEL_GRANT&&options.length?options:[...options,{type:'decline_this_window',windowId:window.id}];
   }
+  if(window&&isKaynethVolumenDrawWindow(window)) return window.controllerId!==playerId?[]:[
+    ...(validKaynethVolumenWindow(s,window,true,kaynethCurrentOpeningCursor(s))?[{type:'resolve_response' as const,windowId:window.id,
+      cardInstanceId:window.choices[0]!.cardInstanceId,abilityId:KAYNETH_VOLUMEN_DRAW}]:[]),
+    {type:'decline_this_window',windowId:window.id},
+  ];
   if(window?.opens===BLUE_MAGIC_REWARD) return window.controllerId!==playerId?[]:[
     ...(blueMagicWindowValid(s,window,true)?[{type:'resolve_response' as const,windowId:window.id,
       cardInstanceId:window.choices[0]!.cardInstanceId,abilityId:BLUE_MAGIC_REWARD}]:[]),
@@ -16213,7 +16218,7 @@ function stageBattleCloseDrawPlayLuckChoice(s: GameState, tx: PendingBattleClose
     } };
 }
 function stageNextBattleCloseDrawPlayCloseChoice(s: GameState): void {
-  const r = runtime(s); const tx = r.pendingBattleCloseDrawPlayTransaction; if (!tx || r.pendingDecision) return;
+  const r = runtime(s); const tx = r.pendingBattleCloseDrawPlayTransaction; if (!tx || r.pendingDecision || r.responseWindows.some(isKaynethVolumenDrawWindow)) return;
   while (tx.closeIndex < tx.opponentIds.length) {
     const opponentId = tx.opponentIds[tx.closeIndex]!; const candidates = battleCloseDrawPlayCloseCandidateIds(s, opponentId, tx.controllerId);
     if (candidates.length === 0) { tx.closeIndex++; continue; }
@@ -17820,6 +17825,7 @@ function executeResolutionEffects(s: GameState, ctx: EffectContext, effects: Rul
     observeFouTypedSkillReturns(s,result.nextState,result.results);
     Object.assign(s, result.nextState);
     runtime(s).events.push(...result.emittedEvents);
+    offerKaynethDataflowDraws(s,result.emittedEvents);
     for (const envelope of result.results) {
       runtime(s).events.push({
         type: 'effect_resolved',
@@ -17905,13 +17911,13 @@ function acceptedRecycleProvider(s: GameState, controllerId: string): { sourceCa
   if (found.length > 1) reject('resolution_failed', 'Conflicting automatic recycle providers');
   return found[0];
 }
-export function drawOpeningCardsWithRecycleChoice(s: GameState, playerId: string, count: number, onDraw?: (id: string) => void): boolean | undefined {
+export function drawOpeningCardsWithRecycleChoice(s: GameState, playerId: string, count: number, onDraw?: (id: string) => void, openingCursor?:number): boolean | undefined {
   const provider = acceptedRecycleProvider(s, playerId);
   const listener = provider ? undefined : fullRecycleListener(s,playerId);
   if (!provider && !listener) return undefined;
   const draw = provider ? context(s, provider.sourceCardId, provider.ability.id)
     : context(s,listener!.instanceId,definition(s,listener!.instanceId)!.abilities.find(isFullDiscardRecyclePowerAbility)!.id);
-  const suspended = drawCardsWithAutomaticRecycle(s, draw, count, [], onDraw);
+  const suspended = drawCardsWithAutomaticRecycle(s, draw, count, [], onDraw,playerId,openingCursor);
   if (suspended) runtime(s).revision++;
   return suspended;
 }
@@ -18157,10 +18163,91 @@ function drawDanSupplyReplacement(s: GameState,ctx: EffectContext): void {
   });
 }
 
+const KAYNETH_FLUID='master.kayneth.skill.ascension';
+const KAYNETH_VOLUMEN_DRAW='kayneth.ascension.reveal-volumen';
+const KAYNETH_VOLUMEN_WINDOW='kayneth_volumen_servant_draw';
+const kaynethVolumenDefinitions = new Set([
+  'master.kayneth.deck.volumen-hydrargyrum','master.kayneth.deck.volumen-hydrargyrum-alt',
+  'master.kayneth.deck.volumen-hydrargyrum-zero',
+]);
+
+function kaynethFluidSource(s:GameState,owner:string) {
+  if(!s.players.some(p=>p.id===owner&&p.status==='active'&&p.masterCardId==='master.kayneth'))return;
+  return s.cards.find(c=>c.definitionId===KAYNETH_FLUID&&c.ownerPlayerId===owner&&c.controllerPlayerId===owner&&
+    !!c.generatedBy&&c.instanceId==='master-ascension:'+owner+':'+KAYNETH_FLUID&&
+    definition(s,c.instanceId)?.abilities.some(a=>a.id===KAYNETH_VOLUMEN_DRAW&&a.execution.mode==='automatic'&&
+      a.activation.trigger===KAYNETH_VOLUMEN_WINDOW&&a.effects[0]?.type==='kayneth_reveal_drawn_volumen_and_draw'));
+}
+
+function kaynethVolumenInHand(s:GameState, owner:string, id:string) {
+  return s.cards.find(c=>c.instanceId===id&&c.ownerPlayerId===owner&&c.controllerPlayerId===owner&&c.zone==='hand'&&
+    kaynethVolumenDefinitions.has(c.definitionId));
+}
+
+export function kaynethCurrentOpeningCursor(s:GameState):number|undefined {
+  const cursor=(s as GameState & {modeState?:{roundOpening?:{drawCursor?:number}}}).modeState?.roundOpening?.drawCursor;
+  return s.round.activePhase==='round_start'&&cursor!==undefined&&Number.isSafeInteger(cursor)&&cursor>0?cursor:undefined;
+}
+
+export function isKaynethVolumenDrawWindow(w:ResponseWindow):boolean {
+  return w.opens===KAYNETH_VOLUMEN_WINDOW||w.event.type===KAYNETH_VOLUMEN_WINDOW||
+    w.choices.some(c=>c.abilityId===KAYNETH_VOLUMEN_DRAW);
+}
+
+// Record only a completed, real servant-deck draw that delivered the owned card
+// to hand. Searches and helpers that route the card directly to another zone
+// never reach this admission point as completed draws into hand.
+export function offerKaynethVolumenDraw(s:GameState,owner:string,id:string,openingCursor?:number):boolean {
+  const drawn=kaynethVolumenInHand(s,owner,id);
+  if(!drawn)return false;
+  const source=kaynethFluidSource(s,owner);
+  if(!source||source.zone!=='skill'||!isActiveAbilitySource(s,source.instanceId)||runtime(s).preventEffects)return false;
+  const r=runtime(s), eventId=KAYNETH_VOLUMEN_WINDOW+':'+s.round.roundNumber+':'+r.events.length;
+  const event:AbilityEvent={id:eventId,type:KAYNETH_VOLUMEN_WINDOW,playerId:owner,sourceCardId:id};
+  r.events.push({type:KAYNETH_VOLUMEN_WINDOW,playerId:owner,visibility:owner,cardInstanceId:id,sourceCardId:source.instanceId,
+    abilityId:KAYNETH_VOLUMEN_DRAW,triggerEventId:eventId,fromZone:'deck',toZone:'hand',
+    ...(openingCursor!==undefined?{details:{openingCursor:String(openingCursor)}}:{})});
+  r.responseWindows.push({id:eventId,kind:'response',opens:KAYNETH_VOLUMEN_WINDOW,controllerId:owner,
+    choices:[{cardInstanceId:source.instanceId,abilityId:KAYNETH_VOLUMEN_DRAW,controllerId:owner}],
+    event,passBehavior:'decline_this_window',order:'turn_order'});
+  return true;
+}
+
+export function validKaynethVolumenWindow(s:GameState,w:ResponseWindow,requireActive=false,openingCursor?:number):boolean {
+  const owner=w.controllerId, event=w.event, r=runtime(s);
+  const matched=/^kayneth_volumen_servant_draw:([1-9][0-9]*):(0|[1-9][0-9]*)$/.exec(w.id);
+  if(!matched||Number(matched[1])!==s.round.roundNumber||!Number.isSafeInteger(Number(matched[2]))||
+    !event.sourceCardId||!kaynethVolumenInHand(s,owner,event.sourceCardId))return false;
+  if(openingCursor!==undefined){
+    const first=s.round.startingSeat;
+    if(first===undefined)return false;
+    const order=s.players.filter(p=>p.status==='active').sort((a,b)=>
+      Number(a.seat<first)-Number(b.seat<first)||a.seat-b.seat);
+    if(order[Math.floor((openingCursor-1)/2)]?.id!==owner)return false;
+  }
+  const source=kaynethFluidSource(s,owner);
+  if(!source)return false;
+  const receipt=r.events[Number(matched[2])];
+  return exactRestoreValue(w,{id:w.id,kind:'response',opens:KAYNETH_VOLUMEN_WINDOW,controllerId:owner,
+    choices:[{cardInstanceId:source.instanceId,abilityId:KAYNETH_VOLUMEN_DRAW,controllerId:owner}],
+    event:{id:w.id,type:KAYNETH_VOLUMEN_WINDOW,playerId:owner,sourceCardId:event.sourceCardId},
+    passBehavior:'decline_this_window',order:'turn_order'})&&
+    exactRestoreValue(receipt,{type:KAYNETH_VOLUMEN_WINDOW,playerId:owner,visibility:owner,cardInstanceId:event.sourceCardId,
+      sourceCardId:source.instanceId,abilityId:KAYNETH_VOLUMEN_DRAW,triggerEventId:w.id,fromZone:'deck',toZone:'hand',
+      ...(openingCursor!==undefined?{details:{openingCursor:String(openingCursor)}}:{})})&&
+    (!requireActive||(source.zone==='skill'&&isActiveAbilitySource(s,source.instanceId)&&!r.preventEffects));
+}
+
+function offerKaynethDataflowDraws(s:GameState,events:readonly SafeEvent[]):void {
+  for(const e of events)if(e.type==='visual_deck_draw_committed'&&e.playerId&&e.visibility===e.playerId&&e.cardInstanceId)
+    offerKaynethVolumenDraw(s,e.playerId,e.cardInstanceId);
+}
+
 function drawCardsWithAutomaticRecycle(
   s: GameState, ctx: EffectContext, count: number, remainingEffects: RuleNode[],
   onDraw?: (cardInstanceId: string) => void,
   drawingPlayerId = ctx.controllerId,
+  openingCursor?: number,
 ): boolean {
   if (!Number.isSafeInteger(count) || count < 0) reject('invalid_count','Invalid draw count');
   if (timedResourceSuppressed(s,'normal_card_draw',drawingPlayerId) ||
@@ -18178,6 +18265,7 @@ function drawCardsWithAutomaticRecycle(
     moveCard(s, top.instanceId, 'hand');
     runtime(s).events.push({ type: 'visual_deck_draw_committed', playerId: drawingPlayerId, visibility: drawingPlayerId, cardInstanceId: top.instanceId, sourceCardId: ctx.sourceCardId, abilityId: ctx.abilityId });
     onDraw?.(top.instanceId);
+    offerKaynethVolumenDraw(s,drawingPlayerId,top.instanceId,openingCursor);
   }
   return false;
 }
@@ -24294,7 +24382,7 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
                 if (!restrictedEntry.allowedCardIds.includes(drawnId)) restrictedEntry.allowedCardIds.push(drawnId);
               }
               : undefined;
-            if (!drawCardsWithAutomaticRecycle(s, d.context, meta.remainingDraws, d.remainingEffects, restrictedDrawCallback, meta.controllerId)) {
+            if (!drawCardsWithAutomaticRecycle(s, d.context, meta.remainingDraws, d.remainingEffects, restrictedDrawCallback, meta.controllerId, kaynethCurrentOpeningCursor(s))) {
               const isOpeningDraw = d.context.sourceCardId === meta.sourceCardInstanceId && d.context.abilityId === meta.abilityId;
               if (d.remainingEffects.length) {
                 executeEffects(s, d.context, d.remainingEffects);
@@ -24920,6 +25008,14 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
           if(command.abilityId===LAST_SHUFFLE&&s.eventDeck) s.eventDeck=pickRandom(s,s.eventDeck,s.eventDeck.length);
           r.responseWindows=r.responseWindows.filter(x=>x.opens!==LAST_REWARD||eventWinnerSource(x)!==command.cardInstanceId);
         }
+        break;
+      }
+      if(command.abilityId===KAYNETH_VOLUMEN_DRAW){
+        const cursor=kaynethCurrentOpeningCursor(s);
+        if(!validKaynethVolumenWindow(s,w,true,cursor))reject('illegal_response','Fluid Mechanics draw is no longer available');
+        r.responseWindows.shift();
+        recordCardExposure(s,w.event.sourceCardId!,'public',[],true);
+        drawCardsWithAutomaticRecycle(s,context(s,command.cardInstanceId,KAYNETH_VOLUMEN_DRAW),1,[],undefined,playerId,cursor);
         break;
       }
       if(command.abilityId===BLUE_MAGIC_REWARD){

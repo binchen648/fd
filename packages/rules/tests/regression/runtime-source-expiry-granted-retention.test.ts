@@ -1,10 +1,10 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { getEffectiveCardAttributes } from '../../src/ability/card-instance-state';
-import { advanceAbilityPhase, calculateCardPower, initializeAbilityRuntime } from '../../src/ability/interpreter';
+import { advanceAbilityPhase, calculateCardPower, initializeAbilityRuntime, validKaynethVolumenWindow } from '../../src/ability/interpreter';
 import { loadAuthoringJson } from '../../src/ability/loader';
 import { hasTimedAttackRetention, KAYNETH_RETAIN_ATTACK } from '../../src/ability/timed-attack-retention';
-import { createMatchSession } from '../../src/match-session';
+import { createMatchSession, restoreMatchSession } from '../../src/match-session';
 
 const humanPlayerIds = ['p1', 'p2', 'p3', 'p4', 'p5', 'p6', 'p7'];
 const KAYNETH_ASCENSION = 'master.kayneth.skill.ascension';
@@ -143,3 +143,122 @@ describe('explicit battlefield source-card closure is independent of modifier ex
     expect(state.abilityRuntime!.cardState.target!.active).toBe(!closes);
   });
 });
+
+const kaynethAuth={persistenceSecret:'formal-kayneth-fluid-test',persistenceScope:'formal-kayneth-fluid-test'};
+const KAYNETH_DRAW='kayneth.ascension.reveal-volumen';
+function startFormalFluid() {
+ const room=createMatchSession({...kaynethAuth,seed:72,preserveRosterOrder:true,humanPlayerIds,
+  startingMasterIds:['master.kayneth','master.bazett','master.kiritsugu','master.shinji','master.maiya','master.gatou','master.irisviel'],
+  startingServantIds:['servant.shakespeare','servant.artoriac','servant.drake','servant.achilles','servant.artoria-alt','servant.ereshkigal','servant.tomoe']});
+ const s=room.state;
+ for(let i=0;i<50;i++){
+  const {pendingDecision:d,responseWindows:[w]}=s.abilityRuntime!;
+  if(!d&&!w)break;
+  const out=d?room.dispatchPlayerCommand(d.controllerId,{type:'choose_target',decisionId:d.id,selectedIds:d.candidates.slice(0,d.min)}):
+    room.dispatchPlayerCommand(w!.controllerId,{type:'decline_this_window',windowId:w!.id});
+  expect(out.ok,JSON.stringify(out.rejection)).toBe(true);
+ }
+ for(const p of s.players){p.locationId=p.id==='p1'||p.id==='p2'?'miyama_town':'magic_workshop';p.mana=12;}
+ s.eventPlacements=[]; s.currentSituationModifiers=[];
+ s.round.activePhase='action'; s.round.prioritySeat=1;
+ s.modeState={...s.modeState,cardPlayForbids:[],closedLocations:[],
+  actionTurns:{version:1,round:s.round.roundNumber,byPlayer:{p1:{movement:'skipped',regularPlay:'pending'}}}};
+ const provider=s.cards.find(c=>c.ownerPlayerId==='p1'&&c.definitionId==='servant.shakespeare.skill.sc-shakespeare-2')!;
+ send(room,{type:'activate_ability',cardInstanceId:provider.instanceId,abilityId:'sc-shakespeare-2.role-reversal'});
+ const asc=s.cards.find(c=>c.ownerPlayerId==='p1'&&c.definitionId===KAYNETH_ASCENSION)!;
+ expect(asc).toBeDefined();
+ return {room,asc};
+}
+
+it('opens formal Fluid Mechanics after Shakespeare and keeps each chosen attack through only the next round',()=>{
+ const {room,asc}=startFormalFluid(), s=room.state;
+ const hand=s.cards.filter(c=>c.ownerPlayerId==='p1'&&c.zone==='hand'&&s.abilityRuntime!.pack.cards[c.definitionId]?.cardType==='basic_attack').slice(0,2);
+ expect(hand).toHaveLength(2);
+ for(const c of hand) send(room,{type:'stage_attack_card',faceDown:false,cardInstanceId:c.instanceId});
+ send(room,{type:'confirm_staged_attack'});
+ advanceAbilityPhase(s,'cleanup',s.round.roundNumber);s.round.prioritySeat=1;
+ const w=s.abilityRuntime!.responseWindows.find(w=>w.choices.some(c=>c.abilityId===KAYNETH_RETAIN_ATTACK))!;
+ expect(w).toBeDefined();
+ expect(room.getClientProjection('spectator:fluid').view.responseWindow).toBeUndefined();
+ send(room,{type:'resolve_response',windowId:w.id,cardInstanceId:asc.instanceId,abilityId:KAYNETH_RETAIN_ATTACK});
+ const d=s.abilityRuntime!.pendingDecision!;
+ expect(d.candidates).toEqual(expect.arrayContaining(hand.map(c=>c.instanceId)));
+ send(room,{type:'choose_target',decisionId:d.id,selectedIds:hand.map(c=>c.instanceId)});
+ expect(room.runUntilHumanInputOrRoundEnd()).toBe('round_end');
+ const restored=restoreMatchSession(room.serializeSession(),kaynethAuth);
+ for(const c of hand) expect(restored.state.cards.find(next=>next.instanceId===c.instanceId)?.zone).toBe('attack_area');
+ const round=restored.state.round.roundNumber;
+ advanceAbilityPhase(restored.state,'round_start',round+1);
+ for(const c of hand) expect(hasTimedAttackRetention(restored.state,restored.state.cards.find(next=>next.instanceId===c.instanceId)!)).toBe(true);
+ advanceAbilityPhase(restored.state,'cleanup',round+1);restored.state.round.prioritySeat=1;
+ expect(restored.runUntilHumanInputOrRoundEnd()).toBe('round_end');
+ for(const c of hand) expect(restored.state.cards.find(next=>next.instanceId===c.instanceId)?.zone).toBe('discard');
+},25_000);
+
+it('only a real servant-deck Volumen draw offers owner confirmation; signed restore and confirmation reveal once',()=>{
+ const {room,asc}=startFormalFluid(),s=room.state;
+ const alchemist=s.cards.find(c=>c.ownerPlayerId==='p1'&&c.definitionId==='master.kayneth.skill.alchemist')!;
+ send(room,{type:'activate_ability',cardInstanceId:alchemist.instanceId,abilityId:'alchemist.draw-volumen'});
+ const drawn=s.cards.find(c=>c.ownerPlayerId==='p1'&&c.zone==='hand'&&c.definitionId.startsWith('master.kayneth.deck.volumen'))!;
+ expect(drawn).toBeDefined();
+ const window=(m:Session)=>m.state.abilityRuntime!.responseWindows.find(w=>w.choices.some(c=>c.abilityId===KAYNETH_DRAW));
+ expect(window(room)).toBeUndefined(); // Independent Kayneth stock is not the servant deck.
+ // Controlled future-round checkpoint: the same legal physical card has been recycled into the servant deck.
+ const originalIndex=s.cards.findIndex(c=>c.instanceId===drawn.instanceId);
+ s.cards.splice(originalIndex,1);
+ drawn.zone='deck';
+ drawn.visibility={scope:'hidden_until_trigger'};
+ s.cards.unshift(drawn);
+ s.round.activePhase='preparation';s.round.prioritySeat=1;
+ const hand=(m:Session)=>m.state.cards.filter(c=>c.ownerPlayerId==='p1'&&c.zone==='hand');
+ (room as unknown as {drawToHandLimit(state: Session['state'],playerId:string,limit:number):boolean})
+  .drawToHandLimit(s,'p1',hand(room).length+1);
+ expect(hand(room).some(c=>c.instanceId===drawn.instanceId)).toBe(true);
+ const offer=window(room)!;
+ expect(offer).toBeDefined();
+ const restored=restoreMatchSession(room.serializeSession(),kaynethAuth);
+ expect(window(restored)?.id).toBe(offer.id);
+ const action={type:'resolve_response' as const,windowId:offer.id,cardInstanceId:asc.instanceId,abilityId:KAYNETH_DRAW};
+ for(const viewer of ['p2','spectator:fluid']){
+  expect(restored.getClientProjection(viewer).view.responseWindow).toBeUndefined();
+  expect(JSON.stringify(restored.getClientProjection(viewer).view.exposedIntelByPlayer)).not.toContain(drawn.instanceId);
+ }
+ expect(restored.dispatchPlayerCommand('p2',action).ok).toBe(false);
+ const before=hand(restored).length;
+ send(restored,action);
+ expect(hand(restored)).toHaveLength(before+1);
+ for(const viewer of ['p1','p2','spectator:fluid'])
+  expect(restored.getClientProjection(viewer).view.exposedIntelByPlayer?.p1).toContainEqual(expect.objectContaining({instanceId:drawn.instanceId,scope:'public'}));
+ expect(restored.dispatchPlayerCommand('p1',action).ok).toBe(false);
+},25_000);
+
+
+it('resumes a real next-round opening after a declined Volumen, without reveal or a repeated initial draw',()=>{
+ const {room}=startFormalFluid(),s=room.state;
+ const alchemist=s.cards.find(c=>c.ownerPlayerId==='p1'&&c.definitionId==='master.kayneth.skill.alchemist')!;
+ send(room,{type:'activate_ability',cardInstanceId:alchemist.instanceId,abilityId:'alchemist.draw-volumen'});
+ const volumen=s.cards.find(c=>c.ownerPlayerId==='p1'&&c.zone==='hand'&&c.definitionId.startsWith('master.kayneth.deck.volumen'))!;
+ const index=s.cards.indexOf(volumen);
+ s.cards.splice(index,1);volumen.zone='deck';volumen.visibility={scope:'hidden_until_trigger'};s.cards.unshift(volumen);
+ const held=s.cards.filter(c=>c.ownerPlayerId==='p1'&&c.zone==='hand');
+ for(const excess of held.slice(2)) {excess.zone='discard';excess.visibility={scope:'public'};}
+ const round=s.round.roundNumber+1;
+ delete s.modeState!.roundOpening;delete s.modeState!.actionTurns;delete s.modeState!.preparationUpkeepRound;
+ (room as unknown as {startRound(r:number,state:Session['state'],seat:number):void}).startRound(round,s,1);
+ const offer=s.abilityRuntime!.responseWindows.find(w=>w.choices.some(c=>c.abilityId===KAYNETH_DRAW))!;
+ expect(offer).toBeDefined();
+ expect(s.modeState!.roundOpening).toMatchObject({nextEvent:0,drawCursor:1});
+ expect(validKaynethVolumenWindow(s,offer,true,1)).toBe(true);
+ expect(validKaynethVolumenWindow(s,{...offer,controllerId:'p2'},false,1)).toBe(false);
+ expect(validKaynethVolumenWindow(s,offer,false,2)).toBe(false);
+ expect(validKaynethVolumenWindow(s,{...offer,event:{...offer.event,sourceCardId:'unrelated-card'}},false,1)).toBe(false);
+ expect(room.getClientProjection('p1').view.legalActions.some(a=>a.type==='resolve_response'&&a.windowId===offer.id)).toBe(true);
+ expect(room.getClientProjection('p2').view.responseWindow).toBeUndefined();
+ const restored=restoreMatchSession(room.serializeSession(),kaynethAuth);
+ expect(restored.state.modeState!.roundOpening).toMatchObject({nextEvent:0,drawCursor:1});
+ send(restored,{type:'decline_this_window',windowId:offer.id});
+ expect(restored.state.modeState!.roundOpening).not.toMatchObject({drawCursor:1});
+ expect(restored.state.cards.filter(c=>c.ownerPlayerId==='p1'&&c.zone==='hand')).toHaveLength(3);
+ expect(restored.getClientProjection('p2').view.exposedIntelByPlayer?.p1??[]).not.toContainEqual(expect.objectContaining({instanceId:volumen.instanceId}));
+ expect(restored.dispatchPlayerCommand('p1',{type:'decline_this_window',windowId:offer.id}).ok).toBe(false);
+},25_000);
