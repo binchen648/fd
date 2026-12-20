@@ -2,7 +2,7 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import App from './App';
+import App from './DeveloperApp';
 import { createMatchRoom } from '@fd/rules/match-room';
 import { RemoteMatchRoomClient } from './state/match-room-client';
 import type { ClientRoomMessage } from '@fd/rules/match-room-protocol';

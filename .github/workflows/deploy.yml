@@ -40,6 +40,9 @@ jobs:
       - name: Install Chromium for Pages smoke
         run: npx playwright install --with-deps chromium
 
+      - name: Verify the complete selectable roster using the isolated QA harness
+        run: npm run test --workspace @fd/client -- --run src/prototype/v3/sandbox/V3RosterSandbox.test.tsx
+
       - name: Verify production assets under the Pages subpath
         run: node scripts/smoke-fd-pages-release.mjs
 

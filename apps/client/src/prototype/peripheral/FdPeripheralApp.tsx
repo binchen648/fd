@@ -31,6 +31,7 @@ import {
   type PeripheralRoute,
   type PeripheralSettings,
 } from './peripheral-store';
+import { cleanRemoteRoomEntryUrl, loadRemoteRoomEntry, peekPreparedRoomEntry, takePreparedRoomEntry, saveRemoteSeat, saveRemoteRetrySeat, type RoomCredentials } from './remote-room-entry';
 import './peripheral-ui.css';
 
 function statusLabelZh(status: RoomDirectoryEntry['status']): string {
@@ -40,6 +41,7 @@ function statusLabelZh(status: RoomDirectoryEntry['status']): string {
   return '等待加入';
 }
 
+const REJOIN_NOTICE = '旧链接或原座位已失效。请确认房间号后重新加入原房间。';
 const AI_DIFFICULTIES = { novice: '新手', standard: '标准', advanced: '进阶' } satisfies Record<AiSeatConfig['difficulty'], string>;
 const AI_ARCHETYPES = { aggressive: '激进', builder: '发育', control: '控场', balanced: '均衡' } satisfies Record<AiArchetype, string>;
 
@@ -55,7 +57,8 @@ export function FdPeripheralApp({ closedRoomNotice }: { closedRoomNotice?: strin
   const [settings, setSettings] = useState<PeripheralSettings>(() => loadPeripheralSettings());
   const systemReduceMotion = useSystemReducedMotion();
   const reduceMotion = systemReduceMotion || settings.reduceMotion;
-  const [route, setRoute] = useState<PeripheralRoute>(closedRoomNotice ? 'lobby' : 'menu');
+  const [initialEntry, setInitialEntry] = useState(() => closedRoomNotice ? {} : (peekPreparedRoomEntry() ?? loadRemoteRoomEntry()));
+  const [route, setRoute] = useState<PeripheralRoute>(closedRoomNotice || initialEntry.roomId || initialEntry.oldEntry ? 'lobby' : 'menu');
   const [previousRoute, setPreviousRoute] = useState<PeripheralRoute>('menu');
   const [transitioning, setTransitioning] = useState(false);
   const routeTimer = useRef<number | undefined>();
@@ -65,13 +68,13 @@ export function FdPeripheralApp({ closedRoomNotice }: { closedRoomNotice?: strin
   // Lobby state
   const [soloAiDifficulty, setSoloAiDifficulty] = useState<'novice'|'standard'|'advanced'>('standard');
   const [lobbyMode, setLobbyMode] = useState<'remote_7p' | 'local_7p'>('remote_7p');
-  const [remoteServerUrl, setRemoteServerUrl] = useState(resolveMatchServerBaseUrl);
+  const [remoteServerUrl, setRemoteServerUrl] = useState(() => import.meta.env.PROD ? window.location.origin : resolveMatchServerBaseUrl());
   const [serverReachable, setServerReachable] = useState<'checking' | 'online' | 'offline'>('checking');
   const [remoteRooms, setRemoteRooms] = useState<RoomDirectoryEntry[]>([]);
   const [playerNickname, setPlayerNickname] = useState('御主一号');
   const [customRoomName, setCustomRoomName] = useState('');
-  const [joinRoomCode, setJoinRoomCode] = useState('');
-  const [lobbyNotice, setLobbyNotice] = useState<string | null>(closedRoomNotice ?? null);
+  const [joinRoomCode, setJoinRoomCode] = useState(initialEntry.roomId ?? '');
+  const [lobbyNotice, setLobbyNotice] = useState<string | null>(closedRoomNotice ?? (initialEntry.oldEntry ? REJOIN_NOTICE : null));
   const [dissolveNotice, setDissolveNotice] = useState<string | null>(null);
   const dissolveSequence = useRef(0);
   const dissolveRequestId = useRef<string>();
@@ -79,6 +82,8 @@ export function FdPeripheralApp({ closedRoomNotice }: { closedRoomNotice?: strin
 
   // Active room engine: EITHER a real local MatchRoom OR a real RemoteMatchRoomClient WebSocket
   const localRoomRef = useRef<MatchRoom | null>(null);
+  const [retrySeat, setRetrySeat] = useState<RoomCredentials>();
+  const resumeTimer = useRef<number>();
   const remoteClientRef = useRef<RemoteMatchRoomClient | null>(null);
   const mountedRef = useRef<boolean>(true);
   const [activeMode, setActiveMode] = useState<'local_7p' | 'remote_7p' | null>(null);
@@ -135,6 +140,9 @@ export function FdPeripheralApp({ closedRoomNotice }: { closedRoomNotice?: strin
   }, [settings]);
 
   const disconnectCurrentRoom = useCallback(() => {
+    window.clearTimeout(resumeTimer.current);
+    saveRemoteSeat();
+    setRetrySeat(undefined);
     remoteClientRef.current?.close();
     remoteClientRef.current = null;
     localRoomRef.current = null;
@@ -153,6 +161,7 @@ export function FdPeripheralApp({ closedRoomNotice }: { closedRoomNotice?: strin
       mountedRef.current = false;
       window.clearTimeout(routeTimer.current);
       window.clearTimeout(routeFadeTimer.current);
+      window.clearTimeout(resumeTimer.current);
       remoteClientRef.current?.close();
     };
   }, []);
@@ -260,17 +269,34 @@ export function FdPeripheralApp({ closedRoomNotice }: { closedRoomNotice?: strin
   }, [activeMode, projection?.status, projection?.draft?.deadlineAt]);
 
   const attachRemoteSocket = useCallback(
-    (roomId: string, clientId: string, reconnectToken: string, initialProjection: MatchRoomProjection) => {
+    (roomId: string, clientId: string, reconnectToken: string, initialProjection: MatchRoomProjection | null) => {
+      window.clearTimeout(resumeTimer.current);
       remoteClientRef.current?.close();
+      const socketBase = initialProjection ? remoteServerUrl : window.location.origin;
+      const credentials = { roomId, clientId, reconnectToken };
+      setRetrySeat(undefined);
+      if (!initialProjection) saveRemoteRetrySeat(credentials);
       const client = new RemoteMatchRoomClient({
-        httpBaseUrl: remoteServerUrl,
-        wsBaseUrl: toMatchSocketBaseUrl(remoteServerUrl),
+        httpBaseUrl: socketBase,
+        wsBaseUrl: toMatchSocketBaseUrl(socketBase),
         roomId,
         clientId,
         reconnectToken,
       });
       clearPoolRequest();
       clearPick();
+      let resuming = !initialProjection;
+      let retainedSeat = false;
+      const pauseResume = () => {
+        if (!resuming || remoteClientRef.current !== client) return;
+        resuming = false;
+        client.close();
+        remoteClientRef.current = null;
+        setRetrySeat(credentials);
+        setJoinRoomCode(roomId);
+        setLobbyNotice('暂时未能恢复原座位。可重试，也可确认房间号后重新加入。');
+        setRoute('lobby');
+      };
       client.subscribe((msg) => {
         if (remoteClientRef.current !== client) return;
         if (msg.type === 'server:room_event' && msg.event === 'ROOM_CLOSED' && msg.roomId === roomId) {
@@ -287,6 +313,19 @@ export function FdPeripheralApp({ closedRoomNotice }: { closedRoomNotice?: strin
         const pending = pendingPool.current;
         if (msg.type === 'server:projection') {
           if (msg.projection.roomId !== roomId || msg.projection.viewer.clientId !== clientId) return;
+          if (!retainedSeat && socketBase === window.location.origin) {
+            saveRemoteSeat({ roomId, clientId, reconnectToken });
+            retainedSeat = true;
+          }
+          if (resuming) {
+            resuming = false;
+            window.clearTimeout(resumeTimer.current);
+            if (msg.projection.status === 'lobby') setRoute('room_prep');
+            else if (msg.projection.status === 'ended') {
+              setEnteredTable(true);
+              setRoute('playing');
+            } else setRoute('loading');
+          }
           const pick = draftRequest.current;
           if (pick && msg.projection.draft?.myDraft?.stage !== pick.stage) clearPick();
           else if (pick && client.connectionGeneration !== pick.generation) clearPick('已重新连接，请重新确认选择。');
@@ -301,6 +340,7 @@ export function FdPeripheralApp({ closedRoomNotice }: { closedRoomNotice?: strin
             }
           }
         } else if (msg.type === 'server:error') {
+          if (resuming) { pauseResume(); return; }
           if (msg.requestId && msg.requestId === dissolveRequestId.current) {
             dissolveRequestId.current = undefined;
             setDissolveNotice('房间未能解散，请确认连接后重试。');
@@ -315,6 +355,7 @@ export function FdPeripheralApp({ closedRoomNotice }: { closedRoomNotice?: strin
       });
       remoteClientRef.current = client;
       client.connect();
+      if (resuming) resumeTimer.current = window.setTimeout(pauseResume, 6000);
       localRoomRef.current = null;
       setActiveMode('remote_7p');
       setEnteredTable(false);
@@ -322,6 +363,23 @@ export function FdPeripheralApp({ closedRoomNotice }: { closedRoomNotice?: strin
     },
     [remoteServerUrl, clearPoolRequest, clearPick, disconnectCurrentRoom],
   );
+
+  useEffect(() => {
+    takePreparedRoomEntry();
+    const url = new URL(window.location.href);
+    const clean = cleanRemoteRoomEntryUrl(url, import.meta.env.DEV);
+    if (clean !== url.pathname + url.search + url.hash) window.history.replaceState(window.history.state, '', clean);
+    const credentials = initialEntry.credentials;
+    setInitialEntry({});
+    if (!credentials) return;
+    // StrictMode's setup/cleanup pair must not dial twice for the same link.
+    const start = window.setTimeout(() => {
+      attachRemoteSocket(credentials.roomId, credentials.clientId, credentials.reconnectToken, null);
+    }, 0);
+    return () => window.clearTimeout(start);
+    // The initial link/session is a mount-only request, never triggered by a server field edit.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // Create real room (either real remote POST /rooms or real local MatchRoom with emptySeats: true)
   const handleCreateRoom = async () => {
@@ -815,7 +873,7 @@ export function FdPeripheralApp({ closedRoomNotice }: { closedRoomNotice?: strin
                           </select>
                         </label>
                       )}
-                      {lobbyMode === 'remote_7p' && (
+                      {import.meta.env.DEV && lobbyMode === 'remote_7p' && (
                         <label>
                           服务器
                           <input className="fd-peri-input" aria-label="远端服务器地址" value={remoteServerUrl}
@@ -848,6 +906,12 @@ export function FdPeripheralApp({ closedRoomNotice }: { closedRoomNotice?: strin
               </section>
 
               {lobbyNotice && <div className="fd-peri-notice" role="status">{lobbyNotice}</div>}
+              {retrySeat && lobbyMode === 'remote_7p' && (
+                <button type="button" className="fd-peri-btn is-sm"
+                  onClick={() => attachRemoteSocket(retrySeat.roomId, retrySeat.clientId, retrySeat.reconnectToken, null)}>
+                  重试原座位
+                </button>
+              )}
 
               <div className="fd-peri-panel" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
                 <div className="fd-peri-toolbar">

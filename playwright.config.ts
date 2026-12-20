@@ -18,6 +18,7 @@ export default defineConfig({
       timeout: 20_000,
     },
     {
+      env: { VITE_DEV_LEGACY_HARNESS: '1' },
       command: 'npm run dev --workspace @fd/client -- --host 127.0.0.1',
       url: 'http://127.0.0.1:3000',
       reuseExistingServer: true,
