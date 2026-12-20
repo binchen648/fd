@@ -85,6 +85,7 @@ export interface InspectableCard {
   playLifecycle?: AbilityViewCard['playLifecycle'];
   exhaustedReasonZh?: string;
   abilityUsageStates?: AbilityViewCard['abilityUsageStates'];
+  trainingCover?: import('./sion-training-display').SionTrainingCoverDisplay;
   ownerKnownExposure?: AbilityViewCard['ownerKnownExposure'];
   tokens?: AbilityViewCard['tokens'];
   residual?: AbilityViewCard['residual'];

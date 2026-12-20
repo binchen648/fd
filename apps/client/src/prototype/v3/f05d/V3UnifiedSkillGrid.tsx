@@ -28,7 +28,7 @@ function protectedFace(card: InspectableCard, spectator: boolean) {
 
 function authorizedTrainingCover(card: InspectableCard, isSpectator: boolean) {
   if (isSpectator || protectedFace(card, false)) return;
-  const info = (card as InspectableCard & { trainingCover?: { coveredInstanceId: string; experience: number } }).trainingCover;
+  const info = card.trainingCover;
   return info && Number.isSafeInteger(info.experience) && info.experience >= 0 && info.coveredInstanceId ? info : undefined;
 }
 

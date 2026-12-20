@@ -910,3 +910,23 @@ it.each([
   match.contentPack = {...match.contentPack, definitionHash:'different-catalog'};
   expect(face()?.rulesSummaryZh).toBe('此版本未提供卡牌说明。');
 });
+
+it('adapts the authorized Sion training cover and names only the current owner window',()=>{
+ const projection=buildProjection();
+ const cover={instanceId:'school',definitionId:'master.sion.skill.s2',ownerPlayerId:'p1',zone:'skill',
+   trainingCover:{coveredInstanceId:'covered',experience:0}};
+ projection.match!.view.cards=[cover];
+ const pending={id:'opening-training',candidates:['covered'],min:1,max:1,trainingCoverName:'迦勒底·图书馆'};
+ projection.match!.view.pendingDecision=pending;
+ projection.match!.interactionWindows=[
+   {id:pending.id,kind:'target',title:'选择目标',controllerId:'p1',legalActions:[]},
+   {id:'stale-training',kind:'target',title:'选择目标',controllerId:'p1',legalActions:[]},
+ ];
+ const project=()=>projectRemoteRoomFixture(projection)!;
+ expect(project().cards.find(c=>c.instanceId==='school')?.trainingCover).toEqual(cover.trainingCover);
+ expect(project().interactionWindows?.map(w=>w.title)).toEqual(['实战训练：选择迦勒底·图书馆要覆盖的从者技能','选择目标']);
+ projection.viewer={...projection.viewer,playerId:'p2'};
+ expect(project().interactionWindows?.map(w=>w.title)).toEqual(['选择目标','选择目标']);
+ projection.match!.view.cards=[{...cover,definitionId:undefined,faceDown:true}];
+ expect(JSON.stringify(project())).not.toContain('"coveredInstanceId":"covered"');
+});

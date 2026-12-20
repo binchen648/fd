@@ -1,3 +1,4 @@
+import { projectedSionTrainingCover, projectedSionTrainingTitle } from './sion-training-display';
 import { genericRulerSealInspection } from './ruler-seal-inspection';
 import { publicMasterRules } from './public-master-rules';
 import { attackIds, cardKeywords } from './table-projection';
@@ -153,6 +154,7 @@ function inspectableFromProjection(card: NonNullable<MatchRoomProjection['match'
     ...(card.residual ? { residual: card.residual } : {}),
     ...(card.removedForCounterKey ? { removedForCounterKey: card.removedForCounterKey } : {}),
     ...(temporary ? inspectableTemporaryAttack(temporary) : {}),
+    ...projectedSionTrainingCover(card, visible),
     ...genericRulerSealInspection(card,viewerId),
   };
 }
@@ -451,7 +453,7 @@ export function projectRemoteRoomFixture(projection: MatchRoomProjection): Playt
       ...(window.chainId ? { chainId: window.chainId, nodeId: window.nodeId, parentNodeId: window.parentNodeId } : {}),
       id: window.id,
       kind: window.kind,
-      title: window.title,
+      title: projectedSionTrainingTitle(window, match.view.pendingDecision, viewerId),
       controllerId: window.controllerId,
       sourceCardInstanceId: window.sourceCardInstanceId,
       ...(window.sourceCardInstanceId && window.abilityId ? { abilityId:window.abilityId } : {}),
