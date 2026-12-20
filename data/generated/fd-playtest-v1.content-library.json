@@ -15595,11 +15595,7 @@
         "magecraft"
       ],
       "printedValue": 0,
-      "printedCost": 2,
       "printedText": "被动：当一名与你位于同一地点的对手首次真名解放时，你获得1点战果并将1枚【经验】放置于此牌上。\n训练：此牌上每有2枚【经验】，便永久减少此牌覆盖的技能的1点魔力消耗。",
-      "timing": [
-        "action"
-      ],
       "capability": {
         "status": "HOST_ADJUDICATED",
         "hostRulingReason": "Compiled from authoring archive for product playtest display; detailed automation remains in the rules interpreter."
@@ -15620,11 +15616,7 @@
         "magecraft"
       ],
       "printedValue": 0,
-      "printedCost": 2,
       "printedText": "被动/战斗阶段：令所有与你位于同一地点的玩家获得1点魔力。若有对手获得，将1枚【经验】放置于此牌上。\n训练：若此牌上有2枚及以上的【经验】，你可以将覆盖的技能替换为游戏外的暗置的，你从者职阶的【EX技能】。【EX技能】在卡名上同时视为原技能。",
-      "timing": [
-        "action"
-      ],
       "capability": {
         "status": "HOST_ADJUDICATED",
         "hostRulingReason": "Compiled from authoring archive for product playtest display; detailed automation remains in the rules interpreter."
@@ -15645,11 +15637,7 @@
         "magecraft"
       ],
       "printedValue": 0,
-      "printedCost": 2,
       "printedText": "被动：你的基础攻击获得+1威力。当你进行了一场争夺战后，将1枚【经验】放置于此牌上。\n训练：此牌上每有2枚经验，便永久增加此牌覆盖的技能的1点威力或将一张基础力量或敏捷，5威力的攻击加入你的手牌。",
-      "timing": [
-        "action"
-      ],
       "capability": {
         "status": "HOST_ADJUDICATED",
         "hostRulingReason": "Compiled from authoring archive for product playtest display; detailed automation remains in the rules interpreter."
@@ -38616,12 +38604,10 @@
           "attributes": [
             "魔术"
           ],
-          "cost": 2,
           "basePower": 0
         },
         "playTiming": {
-          "phase": "action",
-          "window": "controller_play_card_window"
+          "mode": "ability_only"
         },
         "playRequirements": [],
         "abilities": [
@@ -38658,7 +38644,7 @@
         "initialPlacement": "outside_game",
         "mode": "automatic",
         "ownerId": "master.sion",
-        "playKind": "support",
+        "playKind": "ability_only",
         "destinationZone": "field"
       },
       "master.sion.skill.s3": {
@@ -38670,12 +38656,10 @@
           "attributes": [
             "魔术"
           ],
-          "cost": 2,
           "basePower": 0
         },
         "playTiming": {
-          "phase": "action",
-          "window": "controller_play_card_window"
+          "mode": "ability_only"
         },
         "playRequirements": [],
         "abilities": [
@@ -38713,7 +38697,7 @@
         "initialPlacement": "outside_game",
         "mode": "automatic",
         "ownerId": "master.sion",
-        "playKind": "support",
+        "playKind": "ability_only",
         "destinationZone": "field"
       },
       "master.sion.skill.s4": {
@@ -38725,12 +38709,10 @@
           "attributes": [
             "魔术"
           ],
-          "cost": 2,
           "basePower": 0
         },
         "playTiming": {
-          "phase": "action",
-          "window": "controller_play_card_window"
+          "mode": "ability_only"
         },
         "playRequirements": [],
         "abilities": [
@@ -38796,7 +38778,7 @@
         "initialPlacement": "outside_game",
         "mode": "automatic",
         "ownerId": "master.sion",
-        "playKind": "support",
+        "playKind": "ability_only",
         "destinationZone": "field"
       },
       "master.sion.skill.s5": {
@@ -103845,11 +103827,11 @@
       "master.alice": "master.alice.command-spell",
       "master.sion": "master.sion.command-spell"
     },
-    "definitionHash": "3afc5d67d19fffbdf6544ca278c3f8c10afac8c8cf3ade2a6ca9b6d90ca4eaca",
+    "definitionHash": "e27c9457a5c26c89d00e5f9ad04b89d89d48b12546b5208fb4f9d1f6fc770607",
     "contentIdentity": {
       "packId": "fd-playtest-v1",
       "version": 1,
-      "definitionHash": "3afc5d67d19fffbdf6544ca278c3f8c10afac8c8cf3ade2a6ca9b6d90ca4eaca"
+      "definitionHash": "e27c9457a5c26c89d00e5f9ad04b89d89d48b12546b5208fb4f9d1f6fc770607"
     },
     "sourceMap": {
       "master.kayneth.skill.double-master": {
