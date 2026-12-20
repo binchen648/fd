@@ -3986,6 +3986,7 @@ function candidates(s: GameState, ctx: EffectContext, target: RuleNode): string[
   if(target.id===aliceDeathClawTarget.id)return aliceDeathClawDecision(s,ctx,'')?.candidates??[];
   if(target.id===MECHA_BANG_PAWN)return isMechaBang(ctx.abilityId)
     ? mechaBangPawns(s,ctx,ctx.selections.opponent?.[0]??'').map(pawn=>pawn.id):[];
+  if(target.id===alicePrimaryBattleTarget.id)return alicePrimaryBattleDecision(s,ctx.controllerId,'')?.candidates??[];
   if(target.id===aliceOutcomeTarget.id)return peekAliceOutcomeChoices(s)?.[0]?.events.map(e=>e.battlefieldId!)??[];
   if(target.id===indiaRemovalTarget)return indiaRemovalDecision(s,ctx,'')?.candidates??[];
   if(target.id===indiaJudgmentTarget)return indiaJudgmentDecision(s,'')?.candidates??[];
@@ -9317,6 +9318,26 @@ function validAliceLocationDecision(s:GameState,d:PendingDecision):boolean {
   if(!/^alice-ability-field-[1-9][0-9]*$/.test(d.id))return false;
   const expected=aliceLocationDecision(s,d.context,d.id);
   return !!expected&&exactRestoreValue(expected,d);
+}
+const alicePrimaryBattleTarget={id:'alice_primary_battlefield',type:'location',count:{min:1,max:1}};
+function alicePrimaryBattleDecision(s:GameState,actor:string,id:string):PendingDecision|undefined {
+  const source=aliceNativeSource(s,actor,ALICE_LOSS);
+  if(!source||phase(s)!=='combat'||modeState(s).alicePrimaryBattles?.[actor]?.round===s.round.roundNumber)return;
+  const candidates=[...new Set(aliceAvailableFields(s,actor,false).map(field=>groupLocation(s,field)))];
+  if(candidates.length!==2||!candidates.every(field=>s.battleResults.some(b=>b.battlefieldId===field))||
+    !s.battleResults.some(b=>candidates.includes(b.battlefieldId)&&b.winnerPlayerIds.includes(actor)))return;
+  return {id,controllerId:actor,target:alicePrimaryBattleTarget,candidates,min:1,max:1,
+    context:context(s,source.instanceId,ALICE_LOSS),remainingEffects:[]};
+}
+export function openAlicePrimaryBattleChoice(s:GameState):boolean {
+  for(const player of s.players){
+    const decision=alicePrimaryBattleDecision(s,player.id,'');
+    if(!decision)continue;
+    decision.id=nextId(s,'alice-primary-battle');
+    runtime(s).pendingDecision=decision;
+    return true;
+  }
+  return false;
 }
 const aliceOutcomeTarget={id:'alice_outcome_battlefield',type:'location',count:{min:1,max:1}};
 type AliceOutcomeChoice={ source: string; ability: string; actor: string; events: AbilityEvent[] };
@@ -14756,6 +14777,10 @@ function openFujinoInjuryDraw(s: GameState, ctx: EffectContext): void {
 
 
 export function isCanonicalGenericPendingDecisionForRestore(s: GameState, decision: PendingDecision): boolean {
+  if(decision.target.id===alicePrimaryBattleTarget.id){
+    const expected=/^alice-primary-battle-[1-9][0-9]*$/.test(decision.id)&&alicePrimaryBattleDecision(s,decision.controllerId,decision.id);
+    return !!expected&&exactRestoreValue(expected,decision);
+  }
   if(decision.target.id===aliceOutcomeTarget.id){
     const d=/^alice-outcome-field-[1-9][0-9]*$/.test(decision.id)&&aliceOutcomeDecision(s,decision.id);
     return !!d&&exactRestoreValue(d,decision);
@@ -21764,7 +21789,8 @@ function processEventWithinDispatch(s: GameState, event: AbilityEvent, openingUp
   if (event.type==='after_controller_loses_battle' && event.playerId) {
     const actor=event.playerId;
     const source=aliceNativeSource(s,actor,ALICE_LOSS);
-    if (source && trustedBattleOutcome(s,event,actor,'lose')?.battlePhaseResolutionId===`battle-phase:${s.round.roundNumber}`) {
+    const primary=modeState(s).alicePrimaryBattles?.[actor];
+    if (source && (primary?.round!==s.round.roundNumber||primary.field===event.battlefieldId) && trustedBattleOutcome(s,event,actor,'lose')?.battlePhaseResolutionId===`battle-phase:${s.round.roundNumber}`) {
       revealPositionCapabilitySource(s,context(s,source.instanceId,ALICE_LOSS,event));
       runtime(s).abilityUsage[aliceLossRoundKey(actor)]=s.round.roundNumber;
     }
@@ -23391,6 +23417,14 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
           resolveDeathClawOrigin(s,d.context,a,playerId,origin,destination);
         }
         break;
+      }
+      if(d.target.id===alicePrimaryBattleTarget.id){
+        const expected=alicePrimaryBattleDecision(s,playerId,d.id);
+        const field=selected[0];
+        if(!expected||!exactRestoreValue(expected,d)||selected.length!==1||!field||!expected.candidates.includes(field))
+          reject('illegal_target','Select one eligible Alice primary battlefield');
+        (modeState(s).alicePrimaryBattles??={})[playerId]={round:s.round.roundNumber,field};
+        delete r.pendingDecision;break;
       }
       if(d.target.id===aliceOutcomeTarget.id){
         const expected=aliceOutcomeDecision(s,d.id);
