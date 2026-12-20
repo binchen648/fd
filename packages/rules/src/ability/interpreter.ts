@@ -22415,7 +22415,12 @@ function processEventWithinDispatch(s: GameState, event: AbilityEvent, openingUp
     const hasPendingQueue = Boolean(r.pendingBattleTerminalEvent || r.pendingPostBattleEvents?.length);
     const verified = entries.some(entry => entry.directive === EACH_VERIFIED_WIN_SEAL && entry.round === s.round.roundNumber)
       ? (hasPendingQueue ? verifiedSealBattle(s, event) : undefined) : undefined;
-    const directBattleKey = !hasPendingQueue ? (event.battleId ?? event.id) : undefined;
+    // Native results use <battleId>:result. Older direct deliveries can omit battleId.
+    // Keep their identity compatible with already-recorded native battle IDs; other result IDs stay opaque.
+    const directResultKey = !hasPendingQueue && !event.battleId && typeof event.resultId === 'string'
+      ? (/^battle-phase:[0-9]+:battle:[^:]+:[0-9]+:result$/.test(event.resultId) ? event.resultId.slice(0, -':result'.length) : event.resultId)
+      : undefined;
+    const directBattleKey = !hasPendingQueue ? (event.battleId ?? directResultKey ?? event.id) : undefined;
     const directWinners = !hasPendingQueue && Array.isArray(event.battleResult.winners) ? event.battleResult.winners : undefined;
     for (const entry of entries) {
       if (entry.directive === EACH_VERIFIED_WIN_SEAL) {
