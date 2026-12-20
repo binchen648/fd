@@ -23,7 +23,8 @@ afterEach(() => { vi.doUnmock(packPath); vi.resetModules(); });
 it.each([[true, 8], [false, 8]] as const)('ordinary Rin printed=%s: unified per-win seal settlement with genuine payment and no duplicate signed rewards', async (authored, expected) => {
   const manifest = 'data/packs/fd-playtest-v1/pack.json';
   const lib = compileLoadedPlaytestPack(loadPlaytestContentPack(manifest, { workspaceRoot: process.cwd() })).library;
-  expect(lib.masters).toHaveLength(31);
+  expect(lib.masters.length).toBeGreaterThanOrEqual(31);
+  expect(lib.masters.some(m => m.id === master)).toBe(true);
   if (!authored) {
     const rinArchive = lib.rules.archives.find(a => a.id === master)!;
     rinArchive.cards = rinArchive.cards.filter(c => c.id !== seal);

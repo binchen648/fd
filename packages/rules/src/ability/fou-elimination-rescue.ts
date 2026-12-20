@@ -1,6 +1,7 @@
 import {commitVictoryPoints} from '../core/victory-point-transaction';
 import type { GameState } from '../schema/game';
 import { resolveStandardRoundEnd } from '../core/elimination-resolver';
+import { shirouAvalonCanPrevent } from './shirou-elimination-rescue';
 import { isAcceptedMasterAscensionUnlockAbility } from './master-ascension-unlock-capability';
 import type { AuthoringAbility, PendingDecision, RuleNode, SafeEvent } from './types';
 
@@ -64,7 +65,7 @@ function currentOffer(state: GameState, ownerId?: string): PendingDecision | und
   if (!source || source.zone !== 'skill' || r.cardState[source.instanceId]?.faceDown === true ||
       r.events.some(e => e.sourceCardId === source.instanceId && (e.type === ACCEPTED ||
         e.type === DECLINED && e.details?.round === String(round)))) return;
-  const candidates = resolveStandardRoundEnd(state.players,round).eliminatedPlayerIds;
+  const candidates = resolveStandardRoundEnd(state.players,round).eliminatedPlayerIds.filter(id => !shirouAvalonCanPrevent(state, id));
   if (candidates.length === 0) return;
   return {
     id: 'fou-elimination-rescue:'+round+':'+owner.id,

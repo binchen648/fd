@@ -48,15 +48,19 @@ function production() {
 }
 
 describe('P3-FB2-26 exact three provisioning consumer migration', () => {
-  it('materializes exactly the three F1-grounded sources in mixed rules-only owner archives', () => {
+  it('materializes exactly the three F1-grounded sources across playable and rules-only owner archives', () => {
     const manifest = JSON.parse(readFileSync(packPath, 'utf8')) as any;
     expect(manifest.authoringMasterSupportFiles).toEqual([]);
-    expect(manifest.authoringMasterRuleFiles).toEqual(members.map((member) => member.file));
+    expect(manifest.authoringMasterRuleFiles).toEqual(members.filter(member => member.ownerId !== 'master.shirou-emiya').map(member => member.file));
+    expect(manifest.authoringMasterFiles).toContain(members[2].file);
 
     for (const member of members) {
       const ownerArchive = archive(member.file);
-      expect(ownerArchive.archiveType).toBe('master_rule_definition_archive');
-      expect(ownerArchive.cards.map((card: any) => card.id)).toEqual([member.sourceId, member.targetId]);
+      expect(ownerArchive.archiveType).toBe(member.ownerId === 'master.shirou-emiya' ? 'master_skill_card_archive' : 'master_rule_definition_archive');
+      expect(ownerArchive.cards.map((card: any) => card.id)).toEqual([
+        member.sourceId, member.targetId,
+        ...(member.ownerId === 'master.shirou-emiya' ? ['master.shirou-emiya.skill.s1', 'master.shirou-emiya.skill.s3', 'master.shirou-emiya.skill.ascension', 'master.shirou-emiya.command-spell'] : []),
+      ]);
 
       const source = ownerArchive.cards[0];
       const target = ownerArchive.cards[1];
@@ -91,12 +95,16 @@ describe('P3-FB2-26 exact three provisioning consumer migration', () => {
     }
   });
 
-  it('keeps all three owners rules-only while compiling ordinary sources and deferred targets', () => {
+  it('admits only Shirou while keeping Ciel and Shiki rules-only', () => {
     const { loaded, executable } = production();
-    expect(loaded.masters).toHaveLength(30);
+    expect(loaded.masters).toHaveLength(
+      loaded.manifest.masterFiles.length + (loaded.manifest.authoringMasterFiles?.length ?? 0),
+    );
     for (const member of members) {
-      expect(loaded.masters.some((master) => master.id === member.ownerId)).toBe(false);
-      expect(loaded.cards.some((card) => card.id === member.sourceId || card.id === member.targetId)).toBe(false);
+      const admitted = member.ownerId === 'master.shirou-emiya';
+      expect(loaded.masters.some(master => master.id === member.ownerId)).toBe(admitted);
+      expect(loaded.cards.some(card => card.id === member.sourceId)).toBe(admitted);
+      expect(loaded.cards.some(card => card.id === member.targetId)).toBe(admitted);
       expect(executable.cards[member.sourceId]).toMatchObject({
         ownerId: member.ownerId, cardType: 'master_skill', initialZone: 'skill',
       });
@@ -104,10 +112,12 @@ describe('P3-FB2-26 exact three provisioning consumer migration', () => {
         ownerId: member.ownerId, cardType: 'master_skill', initialPlacement: 'outside_game',
       });
       expect(executable.cards[member.targetId]!.initialZone).toBeUndefined();
-      expect(executable.characters[member.ownerId]).toBeUndefined();
+      expect(Boolean(executable.characters[member.ownerId])).toBe(admitted);
       expect(executable.fallbackCommandSpells[member.ownerId]).toBeUndefined();
       expect(executable.decks[member.ownerId]).toBeUndefined();
-      expect(executable.cards[member.ownerId + '.command-spell']).toBeUndefined();
+      const spell = executable.cards[member.ownerId + '.command-spell'];
+      if (admitted) expect(spell?.abilities.map(a => a.id)).toEqual(['command-spell.gain-mana', 'command-spell.power-victory', 'command-spell.free-move']);
+      else expect(spell).toBeUndefined();
     }
   });
 

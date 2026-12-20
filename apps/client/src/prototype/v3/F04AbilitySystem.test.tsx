@@ -197,6 +197,12 @@ function setupRuntimeState(options?: {
   return { state, pack };
 }
 
+// Keep UI/restore fixtures deterministic as the published roster grows.
+const fixtureMasterIds = ['master.alice', 'master.fujino', 'master.sieg', 'master.fiore', 'master.bazett', 'master.akasha', 'master.akiha'];
+const fixtureServantIds = ['servant.jaguarman', 'servant.shuten', 'servant.sigurd', 'servant.molay', 'servant.achilles', 'servant.baobhan', 'servant.amakusa'];
+const fixtureRoomRoster = { startingMasterIds: fixtureMasterIds, startingServantIds: fixtureServantIds, preserveRosterOrder: true };
+const fixtureTableRoster = { initialStartingMasterIds: fixtureMasterIds, initialStartingServantIds: fixtureServantIds };
+
 describe('F04 Ability System — Real A-Track Runtime & UI Integration (T01 ~ T16)', () => {
   it('T01: unactivated hand card with 被动/行动阶段 is legal in Runtime and activatable via V3PhaseAbilityPanel without playing', () => {
     const { state } = setupRuntimeState({
@@ -673,7 +679,7 @@ describe('F04 Ability System — Real A-Track Runtime & UI Integration (T01 ~ T1
   });
 
   it('T13, T14 & T15: real V3LiveRuntimeTable drives live 7-player MatchSession (opening response -> preparation -> outpost deploy -> logs intact)', () => {
-    const { container } = render(<V3LiveRuntimeTable />);
+    const { container } = render(<V3LiveRuntimeTable {...fixtureTableRoster} />);
     fireEvent.click(container.querySelector('.v3-right-log__expand-btn')!);
 
     // Opening the default collapsed console must not affect the real room.
@@ -693,7 +699,7 @@ describe('F04 Ability System — Real A-Track Runtime & UI Integration (T01 ~ T1
     }
 
     // Verify real MatchRoom starts cleanly in preparation
-    const room = createMatchRoom({ seed: 20260905, hostClientId: 'host', hostName: '房主' });
+    const room = createMatchRoom({ seed: 20260905, ...fixtureRoomRoster, hostClientId: 'host', hostName: '房主' });
     ['host', 'client-2', 'client-3', 'client-4', 'client-5', 'client-6', 'client-7'].forEach(
       (cid, idx) => {
         if (cid !== 'host') room.joinRoom({ clientId: cid, displayName: `玩家 ${idx + 1}` });
@@ -852,7 +858,7 @@ describe('P0-A · one submission owner per projected command', () => {
 
 describe('P0-A · live table guard and face selection', () => {
   function roomAndView() {
-    const room = createMatchRoom({ seed: 20260905, hostClientId: 'host', hostName: '房主' });
+    const room = createMatchRoom({ seed: 20260905, ...fixtureRoomRoster, hostClientId: 'host', hostName: '房主' });
     room.selectSeat('host', 1);
     room.manageBotSeat('host', 'fill_all');
     room.startMatch('host');
@@ -1413,7 +1419,7 @@ it('reports a saved and restored local table as status, not as a game action rej
     const states: Array<string | null | undefined> = [];
     render(<Profiler id="snapshot" onRender={() => {
       states.push(document.querySelector('.v3-right-log')?.getAttribute('data-console-state'));
-    }}><V3LiveRuntimeTable sandboxMode /></Profiler>);
+    }}><V3LiveRuntimeTable sandboxMode {...fixtureTableRoster} /></Profiler>);
     fireEvent.click(screen.getByRole('button', { name: '保存快照' }));
     expect(window.localStorage.getItem(key)).toBeTruthy();
     expect(screen.getByText('已保存本地对局快照')).toHaveAttribute('role', 'status');
