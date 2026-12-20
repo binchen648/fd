@@ -1,3 +1,4 @@
+import { blankEarthIsCurrent, commitWhiteoutResponse, eventAffectsPlayer, offerWhiteoutResponse, whiteoutWindowSource, WHITEOUT_RESPONSE } from './alien-blank-earth';
 import { DIVINE_OCEAN, DIVINE_OCEAN_ACTION, finishOceanAction, oceanCanActivate, oceanDecision, openOceanAction, settleOceanEntry, stageOceanPower } from './event-divine-ocean';
 import { recordMountainAdvanceDeployment } from './event-interstellar-mountain-range';
 import { borrowedInTransit, setBorrowedInTransit, readPhysicalEventDeck, writePhysicalEventDeck, splicePhysicalEventDeck } from './borrowed-event-identity';
@@ -3867,7 +3868,7 @@ function activeEventChallenge(s:GameState,ctx:EffectContext) {
  const occurrences=s.eventPlacements.filter(p=>p.publicRevealId===e.id);
  const p=occurrences.length===1 ? occurrences[0] : undefined;
  if (!p || p.eventCardId!==e.revealedId || p.locationId!==e.locationId || p.visibility.scope!=='public' ||
-     p.challengedByPlayerIds?.includes(ctx.controllerId)) return;
+     !eventAffectsPlayer(s,p,ctx.controllerId) || p.challengedByPlayerIds?.includes(ctx.controllerId)) return;
  return p;
 }
 function eventChallengePayments(s: GameState,ctx: EffectContext):string[]{
@@ -3883,11 +3884,19 @@ function eventChallengePayments(s: GameState,ctx: EffectContext):string[]{
 export function announceEventPlacementReveal(s:GameState,index:number,ordinaryPoolId?:string):void {
  const r=s.abilityRuntime, p=s.eventPlacements[index];
  if(!r||!p||p.visibility.scope!=='public')return;
+ if(blankEarthIsCurrent(s)){
+   p.ruleInstanceId??=nextId(s,'event-rule');
+   p.publicRevealId??=nextId(s,'public-event-reveal:'+s.round.roundNumber);
+   if(offerWhiteoutResponse(s,p,ordinaryPoolId))return;
+ }
  if(ordinaryPoolId){
    const placed=revealProperHumanHistoryOrdinaryEvent(s,p,ordinaryPoolId);
    if(placed)announceEventPlacementReveal(s,s.eventPlacements.indexOf(placed));
  }
- if(p.eventCardId===PERMAFROST_EMPIRE.id&&!isClosedBattlefield(s,moonEventEffectLocation(s,p.locationId))) settlePermafrostEntryMana(s,p);
+ if(!blankEarthIsCurrent(s)&&p.eventCardId===PERMAFROST_EMPIRE.id&&!isClosedBattlefield(s,moonEventEffectLocation(s,p.locationId))) settlePermafrostEntryMana(s,p);
+ if(blankEarthIsCurrent(s)&&p.publicRevealId&&!doHasProcessedEvent(r.processedEvents,p.publicRevealId)){
+   processAbilityEvent(s,{id:p.publicRevealId,type:EVENT_PLACEMENT_REVEALED,revealedKind:'event',revealedId:p.eventCardId,locationId:p.locationId});
+ }
  if(!p.publicRevealId && r.pack.eventCatalog?.[p.eventCardId]?.mentionedAttackAttributes?.length &&
     s.cards.some(c=>r.pack.cards[c.definitionId]?.abilities.some(a=>a.effects.some(e=>e.type===EVENT_CHALLENGE)))){
    const id=nextId(s,'public-event-reveal:'+s.round.roundNumber);
@@ -8128,6 +8137,10 @@ function collectLegalActions(s: GameState, playerId: string): LegalAction[] {
       cardInstanceId:c.cardInstanceId,abilityId:c.abilityId}));
     return window.opens===ANGEL_GRANT&&options.length?options:[...options,{type:'decline_this_window',windowId:window.id}];
   }
+  if(window?.opens===WHITEOUT_RESPONSE) return window.controllerId!==playerId||!whiteoutWindowSource(s,window)?[]:[
+    {type:'resolve_response',windowId:window.id,cardInstanceId:window.choices[0]!.cardInstanceId,abilityId:WHITEOUT_RESPONSE},
+    {type:'decline_this_window',windowId:window.id},
+  ];
   if(window&&isKaynethVolumenDrawWindow(window)) return window.controllerId!==playerId?[]:[
     ...(validKaynethVolumenWindow(s,window,true,kaynethCurrentOpeningCursor(s))?[{type:'resolve_response' as const,windowId:window.id,
       cardInstanceId:window.choices[0]!.cardInstanceId,abilityId:KAYNETH_VOLUMEN_DRAW}]:[]),
@@ -14456,6 +14469,7 @@ export function isDeferredAbilityRuntimeProvenanceValidForRestore(s: GameState):
     if (!isRoundSkillProfileRuntimeProvenanceValidForRestore(s)) return false;
     const r = runtime(s);
     if(r.responseWindows.some(w=>w.opens===BLUE_MAGIC_REWARD&&!blueMagicWindowValid(s,w,false))) return false;
+    if(r.responseWindows.some(w=>w.opens===WHITEOUT_RESPONSE&&!whiteoutWindowSource(s,w))) return false;
     if(r.responseWindows.some(w=>(w.opens===CORE_RETAIN||w.opens===LAST_REWARD||w.opens===ANGEL_GRANT)&&!eventWinnerWindowValid(s,w)))return false;
     if (!validFouTuningForRestore(s) || !validFouRescueHistory(s)) return false;
     const loans = r.amakusaDeckLoans;
@@ -25540,6 +25554,13 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
     case 'resolve_response': {
       const w = r.responseWindows[0];
       if (!w || w.controllerId !== playerId || w.id !== command.windowId || !legal.some(a => a.type === command.type && a.cardInstanceId === command.cardInstanceId && a.abilityId === command.abilityId)) reject('illegal_response', 'Response is not available');
+      if(w.opens===WHITEOUT_RESPONSE){
+        const source=commitWhiteoutResponse(s,w,true);
+        if(!source)reject('illegal_response','The public event is no longer available');
+        r.responseWindows.shift();
+        announceEventPlacementReveal(s,s.eventPlacements.indexOf(source.placement),source.ordinaryPoolId);
+        break;
+      }
       if(command.abilityId===ANGEL_GRANT||command.abilityId===CORE_RETAIN||command.abilityId===LAST_SHUFFLE||command.abilityId===LAST_DISCARD){
         if(!eventWinnerChoices(s,w,true).some(c=>c.cardInstanceId===command.cardInstanceId&&c.abilityId===command.abilityId))
           reject('illegal_response','Neutral event reward is no longer available');
@@ -25627,6 +25648,13 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
         break;
       }
       if (!w || w.controllerId !== playerId || w.id !== command.windowId) reject('illegal_response', 'Window is not available');
+      if(w.opens===WHITEOUT_RESPONSE){
+        const source=commitWhiteoutResponse(s,w,false);
+        if(!source)reject('illegal_response','The public event is no longer available');
+        r.responseWindows.shift();
+        announceEventPlacementReveal(s,s.eventPlacements.indexOf(source.placement),source.ordinaryPoolId);
+        break;
+      }
       if(w.opens===ANGEL_GRANT&&eventWinnerChoices(s,w,true).length)reject('illegal_response','Select an eligible defeated player');
       r.responseWindows.shift();
       settleMorganAfterCielResponse(s, w);

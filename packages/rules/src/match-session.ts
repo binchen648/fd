@@ -67,6 +67,7 @@ import { CHALDEAS_REVEAL, CHALDEAS_SWAP, chaldeasSource, currentMatchDeckBottom,
 import { movementLocks } from './ability/movement-locks';
 import {assignDeploymentTerrain,normalizeTerrainState,releaseTerrain} from './ability/terrain-state';
 import { resolveStandardRoundEnd, type StandardMatchOutcome } from './core/elimination-resolver';
+import { whiteoutWindowSource, WHITEOUT_RESPONSE } from './ability/alien-blank-earth';
 import {
   advanceAbilityPhase, calculateCardPower, settleAdvanceEndLocationDiscards,
   readSaberExcaliburVictory,
@@ -2277,7 +2278,9 @@ function isRestoreGameState(value: unknown, packKind: MatchSessionRestorePackKin
         if (priorSlot?.visibility !== 'public' || !restoredState.eventPlacements.some(placement =>
           placement.locationId === priorSlot.locationId && placement.visibility.scope === 'public' &&
           placement.publicRevealId?.startsWith('public-event-reveal:' + round.roundNumber + '-') &&
-          restoredState.abilityRuntime?.processedEvents.includes(placement.publicRevealId))) return false;
+          (restoredState.abilityRuntime?.processedEvents.includes(placement.publicRevealId) ||
+            restoredState.abilityRuntime?.responseWindows.some(window => window.opens===WHITEOUT_RESPONSE &&
+              whiteoutWindowSource(restoredState,window)?.placement===placement)))) return false;
       }
     } else {
       const cursor=Number(opening.drawCursor);

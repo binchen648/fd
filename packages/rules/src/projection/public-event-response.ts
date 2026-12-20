@@ -1,3 +1,4 @@
+import { whiteoutWindowSource, WHITEOUT_RESPONSE } from '../ability/alien-blank-earth';
 import type { AbilityPlayerView, ResponseWindow } from '../ability/types';
 import type { GameState } from '../schema/game';
 import type { LocationId } from '../schema/location';
@@ -12,7 +13,19 @@ const windows = new Map([
 ] as const);
 
 export function projectPublicEventResponse(s:GameState, view:AbilityPlayerView, viewer:string, w?:ResponseWindow) {
-  if (!w || w.controllerId!==viewer || w.kind!=='response' || view.responseWindow?.id!==w.id || !w.event.battlefieldId) return;
+  if (!w || w.controllerId!==viewer || w.kind!=='response' || view.responseWindow?.id!==w.id) return;
+  if (w.opens===WHITEOUT_RESPONSE) {
+    const source=whiteoutWindowSource(s,w);
+    const name=source&&publicEventSource(s,source.placement)?.name;
+    const option=view.legalActions.find(action=>action.type==='resolve_response'&&action.windowId===w.id&&
+      action.abilityId===WHITEOUT_RESPONSE&&action.cardInstanceId===source?.placement.ruleInstanceId);
+    if(!name||option?.type!=='resolve_response')return;
+    return {title:'《'+name+'》· 白纸化响应',candidates:[{
+      id:option.cardInstanceId+':'+option.abilityId,kind:'option' as const,
+      label:'本回合不受此事件影响',publicEventResponse:true as const,
+    }]};
+  }
+  if (!w.event.battlefieldId) return;
   const spec=windows.get(w.opens);
   if (!spec) return;
   const source=w.opens===BLUE_MAGIC_REWARD ? w.choices[0]?.cardInstanceId : w.event.sourceCardId;
