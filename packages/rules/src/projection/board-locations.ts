@@ -14,6 +14,7 @@ import { normalMovementDenial } from '../ability/interpreter';
 import { groupedAt } from '../ability/moon-merge';
 import { projectAbilityFieldPower } from '../core/combat-resolver';
 import { moonEventEffectLocation } from '../ability/moon-event-locality';
+import { blankEarthIsCurrent } from '../ability/alien-blank-earth';
 import { effectiveEventPlacementVp } from '../ability/event-challenge';
 import { activeExactEvents, LAST_LAUGH, isActiveExactEvent } from '../ability/event-reward-routing';
 import { INTIMIDATION, MERGED_VORTEX, neutralIntimidationEntryFee } from '../ability/event-movement-effects';
@@ -89,7 +90,7 @@ function workshopResidents(s: GameState, logs: readonly MatchSessionLogEntry[], 
 function projectTerrain(s: GameState, view: AbilityPlayerView, id: LocationId, effects: PublicEffect[]): TerrainSlot[] {
   const terrain = view.terrainSlots![id]!;
   const actual = occupiedTerrainSlots(s, id);
-  const { addition, disabled } = neutralEventTerrainSlotAdjustment(s, id);
+  const { addition, disabled } = blankEarthIsCurrent(s) ? { addition:0, disabled:false } : neutralEventTerrainSlotAdjustment(s, id);
   const omitPower = effects.some(e => e.kind === 'terrain_omitted');
   return terrain.bonuses.map((printed, slotIndex) => {
     const occupantId = terrain.occupants[slotIndex] ?? null;
@@ -125,6 +126,11 @@ function projectTerrain(s: GameState, view: AbilityPlayerView, id: LocationId, e
 }
 
 function publicEffects(s: GameState, id: LocationId, closed: readonly LocationId[]): PublicEffect[] {
+  // These rows are the common field, not any one player's eligibility or private Whiteout decision.
+  if (blankEarthIsCurrent(s)) return closed.includes(id) ? [] : s.eventPlacements
+    .filter(p => p.visibility.scope === 'public' && groupedAt(s, p.locationId, id))
+    .map(p => ({ sourceId:p.eventCardId, kind:'event_vp',
+      ...(Number.isSafeInteger(p.victoryPoints) ? {value:effectiveEventPlacementVp(p)} : {}) }));
   const effects: PublicEffect[] = [];
   for (const lock of movementLocks(s).filter(l => l.locationId === id)) {
     if (lock.blocksEntry) effects.push({ sourceId: lock.sourceId, kind: 'blocks_entry' });
