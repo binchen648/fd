@@ -141,8 +141,10 @@ export function V3UnifiedSkillGrid({
   projectedPlayDiagnostics = EMPTY_PLAY_DIAGNOSTICS,
   tacticalActivationCardIds,
   interactionScope,
+  sionExperience,
 }: {
   interactionScope?: string;
+  sionExperience?: ReadonlyMap<string, import('../../../state/sion-training-display').SionExperienceCue>;
   servantCard?: InspectableCard;
   masterCard?: InspectableCard;
   servantName?: string;
@@ -684,6 +686,8 @@ export function V3UnifiedSkillGrid({
               const cid = card.instanceId;
               const cover = coverByOriginal.get(cid);
               const ownTraining = authorizedTrainingCover(card, isSpectator);
+              const coverCue = cover && sionExperience?.get(cover.card.instanceId);
+              const ownCue = ownTraining && sionExperience?.get(card.instanceId);
               const hidden = protectedFace(card, isSpectator);
               const { actionSet } = meta;
               const hasActiveAction = actionSet.executableCount > 0;
@@ -779,11 +783,11 @@ export function V3UnifiedSkillGrid({
                         setOpenMenu(null);
                         onInspectCard(cover.card);
                       }}>
-                      {cover.card.imageUrl && <FdImage src={cover.card.imageUrl} alt="" className="v3-f05d-training-cover__art" />}
+                      {coverCue && <span key={coverCue.key} className="v3-f05d-training-gain">经验 +{coverCue.delta}</span>}{cover.card.imageUrl && <FdImage src={cover.card.imageUrl} alt="" className="v3-f05d-training-cover__art" />}
                       <span className="v3-f05d-training-cover__label">{cover.card.name}<small>经验 ×{cover.training.experience}</small>{cover.training.preparationAbilityId && <small>可训练</small>}</span>
                     </button>
                   )}
-                  {ownTraining && <span className={`v3-f05d-training-experience ${ownTraining.trainingRewardCount ? 'is-training-ready' : ''}`}>经验 ×{ownTraining.experience}{ownTraining.preparationAbilityId && <small>可训练</small>}</span>}
+                  {ownCue && <span key={ownCue.key} className="v3-f05d-training-gain">经验 +{ownCue.delta}</span>}{ownTraining && <span className={`v3-f05d-training-experience ${ownTraining.trainingRewardCount ? 'is-training-ready' : ''}`}>经验 ×{ownTraining.experience}{ownTraining.preparationAbilityId && <small>可训练</small>}</span>}
                   {/* Bottom dark gradient scrim: card name + single quick button OR multi-action menu trigger */}
                   <div className="v3-f05d-vcard__scrim">
                     <button

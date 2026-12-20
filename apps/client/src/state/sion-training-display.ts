@@ -52,3 +52,28 @@ export function withSionTrainingDetails(cards: InspectableCard[]): InspectableCa
     return { ...card, rulesSummaryZh: [card.rulesSummaryZh, ...details].filter(Boolean).join('\n') };
   });
 }
+export interface SionExperienceCue { key: string; delta: number }
+
+/** Call with only fresh, already authorized logs from the current presentation cursor. */
+export function sionExperienceCues(logs: readonly {id: string; payload?: unknown}[], viewerId?: string) {
+  const cues = new Map<string, SionExperienceCue>();
+  const seen = new Set<string>();
+  if (!viewerId) return cues;
+  for (const log of logs) {
+    const facts = (log.payload as { automaticFacts?: unknown } | undefined)?.automaticFacts;
+    if (!Array.isArray(facts)) continue;
+    for (const fact of facts) {
+      const change = fact?.change;
+      const id = fact?.source?.id;
+      if (fact?.audience !== 'owner' || fact?.playerId !== viewerId || fact?.sourceOwnerPlayerId !== viewerId || fact?.source?.kind !== 'ability' ||
+          typeof fact.id !== 'string' || seen.has(fact.id) ||
+          typeof id !== 'string' || change?.kind !== 'sion_experience' ||
+          !Number.isSafeInteger(change.before) || !Number.isSafeInteger(change.after) ||
+          !Number.isSafeInteger(change.delta) || change.delta <= 0 || change.after - change.before !== change.delta) continue;
+      seen.add(fact.id);
+      const previous = cues.get(id);
+      cues.set(id, {key:fact.id,delta:(previous?.delta ?? 0)+change.delta});
+    }
+  }
+  return cues;
+}

@@ -914,7 +914,7 @@ it.each([
 it('adapts the authorized Sion training cover and names only the current owner window',()=>{
  const projection=buildProjection();
  const cover={instanceId:'school',definitionId:'master.sion.skill.s2',ownerPlayerId:'p1',zone:'skill',
-   trainingCover:{coveredInstanceId:'covered',experience:0}};
+   trainingCover:{coveredInstanceId:'covered',experience:0,trainingRewardCount:0,trainingSummary:'当前无可兑现训练收益'}};
  projection.match!.view.cards=[cover];
  const pending={id:'opening-training',candidates:['covered'],min:1,max:1,trainingCoverName:'迦勒底·图书馆'};
  projection.match!.view.pendingDecision=pending;

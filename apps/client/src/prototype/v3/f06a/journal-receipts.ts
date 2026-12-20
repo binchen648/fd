@@ -81,6 +81,14 @@ export function automaticJournalRows(log: MatchSessionLogEntry, ctx: JournalCont
         row = {...identity,type:'automatic_resource',category:'resource',message:title+label+' '+amount(delta),silent,
           ...(f.stage==='scoring' && source.kind==='score' && resource==='vp' ? {award:delta,abilityLabel:sourceTitle||undefined} : {})};
       }
+    } else if (change.kind === 'sion_experience') {
+      const { before, after, delta } = change;
+      if (identity.privateOnly && source.kind==='ability' && typeof f.sourceCardName==='string' && sourceTitle &&
+          f.sourceOwnerPlayerId===actor.id && typeof before==='number' && typeof after==='number' && typeof delta==='number' &&
+          [before,after,delta].every(Number.isSafeInteger) && before>=0 && delta>0 && after-before===delta) {
+        row={...identity,type:'automatic_sion_experience',category:'resource',silent:true,
+          message:'《'+f.sourceCardName+'》获得 '+delta+' 点经验，当前共 '+after+' 点'};
+      }
     } else if (change.kind === 'deployment') {
       const place = knownRefs([change.to], ctx.locationLabelById)[0];
       if (place) row = {...identity,type:'automatic_deployment',category:'action',message:'进驻 '+place.label,locations:[place],
