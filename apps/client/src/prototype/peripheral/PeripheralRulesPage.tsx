@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { resolvePublicAssetUrl } from './peripheral-store';
 
-export type RulesSectionId = 'flow' | 'vp' | 'locations' | 'command_spells' | 'special' | 'strategy';
+export type RulesSectionId = 'flow' | 'vp' | 'locations' | 'command_spells' | 'special' | 'strategy' | 'controls';
 export type BoardLocationId = 'magic_workshop' | 'miyama_town' | 'shinto' | 'recon';
 
 interface RulesTabMeta {
@@ -18,6 +18,7 @@ const RULES_TABS: readonly RulesTabMeta[] = [
   { id: 'command_spells', index: '04', label: '令咒说明', shortTitle: '令咒使用与三种基础效果' },
   { id: 'special', index: '05', label: '特殊规则', shortTitle: '【败北】等特殊注意事项' },
   { id: 'strategy', index: '06', label: '实战思路', shortTitle: '攒魔跑分与顺位博弈心得' },
+  { id: 'controls', index: '07', label: '桌面操作', shortTitle: '真实桌面键位与操作顺序' },
 ];
 
 interface BoardLocationGuide {
@@ -547,6 +548,86 @@ export function PeripheralRulesPage({
                     不要每回合都硬拼：手牌差或处于劣势顺位时懂得<strong>攒魔蓄力 / 暗置过牌 / 侦查保分</strong>，优势时果断进场争夺，<strong>随机应变</strong>才是最稳的赢法。
                   </li>
                 </ul>
+              </article>
+            </div>
+          </div>
+        )}
+
+        {activeTab === 'controls' && (
+          <div className="fd-rules-section">
+            <h2 className="fd-rules-section__title">七、真实桌面键位与必按操作顺序</h2>
+            <p className="fd-rules-lead">
+              进入真实牌桌后，画面按功能分为 <strong>6 个主要区域</strong>。如果你发现「手牌点不了」或「回合卡住没反应」，
+              通常是前面还有<strong>必按的推进键</strong>没有点（最常见的是行动阶段未先表态是否移动）。
+            </p>
+
+            <div className="fd-rules-deskmap" role="img" aria-label="真实游戏桌面六大区域键位分布图">
+              <div className="fd-rules-deskmap__top">
+                <span className="fd-rules-deskmap__num">1</span>
+                <strong>顶部 7 席玩家条</strong>
+                <span>回合数 R1–R11 · 当前行动者高亮 · 战果 / 魔力 / 公开状态（点击可查详情）</span>
+              </div>
+              <div className="fd-rules-deskmap__mid">
+                <div className="fd-rules-deskmap__board">
+                  <span className="fd-rules-deskmap__num">2</span>
+                  <strong>中央 4 地点版图（C 魔术工房 / B2 深山町 / B3 新都 / G 侦查）</strong>
+                  <span>部署、常规移动时直接点亮的目标地点；点击战场可看双方合计威力拆解</span>
+                </div>
+                <div className="fd-rules-deskmap__right">
+                  <span className="fd-rules-deskmap__num">3</span>
+                  <strong>右侧「操作 / 日志」栏</strong>
+                  <span>
+                    必按推进键（<code>不进行常规移动</code> / <code>结束阶段</code>）、可发动能力、响应与选目标弹窗；切日志可看结算明细
+                  </span>
+                </div>
+              </div>
+              <div className="fd-rules-deskmap__bot">
+                <div className="fd-rules-deskmap__cell">
+                  <span className="fd-rules-deskmap__num">4</span>
+                  <strong>左下：御主核心栏</strong>
+                  <span>魔力值、3 枚令咒按钮（行动阶段点击发动）、牌库 / 弃牌堆 / 御主专属牌堆</span>
+                </div>
+                <div className="fd-rules-deskmap__cell is-highlight">
+                  <span className="fd-rules-deskmap__num">5</span>
+                  <strong>中下：暂存行动区</strong>
+                  <span>先选牌放入 A / B 槽（可切明暗置），再点「确认打出」或「完成常规出牌」</span>
+                </div>
+                <div className="fd-rules-deskmap__cell">
+                  <span className="fd-rules-deskmap__num">6</span>
+                  <strong>右下：手牌与技能区</strong>
+                  <span>切换「全部 / 从者 / 御主」，点手牌或技能攻击加入暂存区，或触发可用技能</span>
+                </div>
+              </div>
+            </div>
+
+            <h3 className="fd-rules-subtitle">新手必看：4 个最容易卡住的操作顺序</h3>
+            <div className="fd-rules-grid is-two">
+              <article className="fd-rules-card is-gold">
+                <h4>1. 前哨阶段：先在中央版图点选部署地点</h4>
+                <p>
+                  轮到你前哨部署时，手牌还不能打出——先在<strong>中央版图（区域 2）</strong>直接点击「魔术工房 / 深山町 / 新都」之一完成部署。
+                </p>
+              </article>
+
+              <article className="fd-rules-card is-gold">
+                <h4>2. 行动阶段第一步：必须先点「移动」或「不进行常规移动」</h4>
+                <p>
+                  进入自己的行动阶段时，<strong>必须先表态是否常规移动才能开始打牌</strong>：要么在<strong>中央版图（区域 2）</strong>点向右的高亮地点，要么在<strong>右侧操作栏（区域 3）</strong>点击「不进行常规移动 / 跳过移动」。
+                </p>
+              </article>
+
+              <article className="fd-rules-card is-gold">
+                <h4>3. 行动阶段第二步：进暂存区后必须点「确认打出」</h4>
+                <p>
+                  点击手牌或技能攻击只是把牌放进<strong>中下暂存区（区域 5）</strong>，此时尚未扣魔生效——选满后必须点<strong>「确认打出」</strong>才会真正打出；无牌可出时需点<strong>「完成常规出牌」</strong>。
+                </p>
+              </article>
+
+              <article className="fd-rules-card">
+                <h4>4. 等待他人操作 & 响应 / 选目标弹窗</h4>
+                <p>
+                  若右侧顶部提示「等待 XXX 操作」，说明当前是其他玩家回合；若弹出<strong>选择目标或响应窗口</strong>，需先在右侧操作栏（区域 3）完成选择或点放弃，流程才会继续推进。
+                </p>
               </article>
             </div>
           </div>

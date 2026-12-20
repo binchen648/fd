@@ -236,6 +236,12 @@ describe('FD Peripheral UI (P1–P8) with Real MatchRoom Lobby, Disjoint Draft &
     expect(screen.getByText(/先攒到「八蓝」再进场跑分/)).toBeTruthy();
     expect(container.textContent).not.toContain('VP');
 
+    fireEvent.click(screen.getByRole('tab', { name: /桌面操作/ }));
+    expect(screen.getByRole('heading', { name: '七、真实桌面键位与必按操作顺序' })).toBeTruthy();
+    expect(screen.getByRole('img', { name: '真实游戏桌面六大区域键位分布图' })).toBeTruthy();
+    expect(screen.getByText(/必须先表态是否常规移动才能开始打牌/)).toBeTruthy();
+    expect(container.textContent).not.toContain('VP');
+
     fireEvent.click(screen.getByRole('button', { name: /看懂了，立即开始游戏/ }));
     expect(screen.getByLabelText('联机大厅')).toBeTruthy();
   });
