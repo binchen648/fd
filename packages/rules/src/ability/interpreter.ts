@@ -9586,9 +9586,9 @@ function moveAlicePhantomForSkill(s:GameState,ctx:EffectContext,to:LocationId):v
   if(!p.locationId||!phantom||from!==phantom.location||from===p.locationId||!aliceArrowMove(a)||
      !candidates(s,ctx,a.targets[0]!).includes(to))
     reject('illegal_target','Alice phantom destination is no longer legal');
-  commitAlicePhantomMovement(s,ctx,p.id,to,true);
+  commitAlicePhantomMovement(s,ctx,p.id,to,true,ctx.abilityId==='basic.surveil.battle-dash');
 }
-function commitAlicePhantomMovement(s:GameState,ctx:EffectContext,id:string,to:LocationId,voluntary:boolean):void {
+function commitAlicePhantomMovement(s:GameState,ctx:EffectContext,id:string,to:LocationId,voluntary:boolean,skipMirror=false):void {
   const p=player(s,id),phantom=alicePhantom(s,id);
   if(!phantom||!p.locationId||phantom.location===to)reject('illegal_target','This Alice phantom cannot move');
   const from=phantom.location;
@@ -9596,7 +9596,7 @@ function commitAlicePhantomMovement(s:GameState,ctx:EffectContext,id:string,to:L
   if(entry&&!entry.affordable)reject('insufficient_command_seals','Not enough command seals to enter this battlefield');
   const last=entry?debitAmakusaVoluntaryEntry(s,entry):false;
   const source=aliceNativeSource(s,p.id,ALICE_MIRROR);
-  const mirrored=source&&aliceMirrorDestination(s,p.id,p.locationId,from,to);
+  const mirrored=!skipMirror&&source&&aliceMirrorDestination(s,p.id,p.locationId,from,to);
   const preEntry=preEntryEngagedPlayerIds(s,from,to);
   if(isMechaBang(ctx.abilityId))settleNeutralEventLegs(s,[{playerId:id,from,to}]);
   phantom.location=to;
@@ -13132,7 +13132,7 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
             details: { locationId: destination, fromLocationId: from } });
         }
         if(lastEntrySeal)processEvent(s,{id:nextId(s,'empty-seals-entry'),type:'after_controller_loses_all_command_seals',playerId:mover.id});
-        recordMovementForAbilityRuntime(s, mover.id, from, destination);
+        recordMovementForAbilityRuntime(s, mover.id, from, destination,false,false,ctx.abilityId==='basic.surveil.battle-dash');
         if(retained!==undefined)retainTerrainBase(s,mover.id,destination,retained);
         processEvent(s, { id: nextId(s, 'enter-location'), type: 'after_controller_enters_location', playerId: mover.id, locationId: destination, locationChanged: from !== destination, preEntryEngagedPlayerIds: preEntry });
 
