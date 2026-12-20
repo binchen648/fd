@@ -11271,7 +11271,7 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
     case 'molay_tempt_location': {
       const source=card(s,ctx.sourceCardId);
       if (a.id!=='sc-molay-3.temptation' || source.definitionId!==MOLAY_ORDINATION ||
-          !active(s,source.instanceId) || !isBattlefield(s,p.locationId)) break;
+          !active(s,source.instanceId) || !p.locationId) break;
       for (const target of s.players) {
         if (target.status!=='active' || target.locationId!==p.locationId || isProtectedFromOpponentEffects(s,target.id,p.id)) continue;
         r.usedAbilities[molayMark('molay-tempted',source.instanceId,target.id)]=s.round.roundNumber+1;
