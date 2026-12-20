@@ -120,6 +120,7 @@ function deckEntryKey(entry: { entryType: string; attribute: string; printedValu
 function readAuthoringArchives(kind: 'masters' | 'servants'): Array<{
   id: string;
   sourcePath: string;
+  publicInformation?: { initialRoster?: string };
   cards: Array<{ id: string; cardType: string }>;
 }> {
   const directory = resolve(__dirname, '../../../../data/authoring', kind);
@@ -139,7 +140,10 @@ function playableArchivePaths(kind?: 'master' | 'servant'): string[] {
 
 describe('FD asset registry', () => {
   it('covers the approved authoring master and servant rosters', () => {
-    expect(approvedAuthoringMasterIds).toHaveLength(30);
+    const paths = new Set(playableArchivePaths('master'));
+    const officialStarterMasters = readAuthoringArchives('masters').filter(a =>
+      paths.has(a.sourcePath) && a.publicInformation?.initialRoster !== 'replacement_only');
+    expect([...approvedAuthoringMasterIds].sort()).toEqual(officialStarterMasters.map(a => a.id).sort());
     expect(approvedAuthoringMasterIds).toContain('master.chaos');
     for (const [key,index] of [['skill.s1','00'],['skill.s11','10'],['skill.s12','11'],['skill.s13','12'],['skill.ascension','17'],['command-spell','18']]) {
       const actual=resolveCardImageUrl({definitionId:'master.chaos.'+key,cardType:key==='command-spell'?'command_spell':'master_skill'});
@@ -576,5 +580,22 @@ it('resolves each Kayneth Volumen Hydrargyrum variant to its original print', ()
     const url = resolveCardImageUrl({ definitionId: 'master.kayneth.deck.' + suffix, cardType: 'master_skill' });
     expect(url).toBe('/assets/fd/real/chm-used/masters/master-kayneth/' + filename);
     expect(createHash('sha256').update(readFileSync(publicAssetFile(url))).digest('hex')).toBe(sha256);
+  }
+});
+it('uses the exact standard Sakura original for each authorised face identity', () => {
+  const manifest = JSON.parse(readFileSync(resolve(__dirname, '../../../../docs/audits/assets/master-sakura-original-faces.json'), 'utf8')) as {
+    prints: Array<{assetUrl: string; sha256: string; cardIds: string[]}>;
+  };
+  expect(approvedAuthoringMasterIds).toContain('master.sakura');
+  expect(manifest.prints).toHaveLength(5);
+  expect(new Set(manifest.prints.map(print => print.sha256)).size).toBe(5);
+  for (const {assetUrl, sha256, cardIds} of manifest.prints) {
+    for (const definitionId of cardIds) {
+      const actual = definitionId === 'master.sakura'
+        ? resolveEntityImageUrl('master', definitionId)
+        : resolveCardImageUrl({definitionId});
+      expect(actual, definitionId).toBe(assetUrl);
+      expect(createHash('sha256').update(readFileSync(publicAssetFile(actual))).digest('hex'), definitionId).toBe(sha256);
+    }
   }
 });
