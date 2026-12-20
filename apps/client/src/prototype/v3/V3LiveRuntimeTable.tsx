@@ -30,6 +30,8 @@ import type {
 } from '../../state/playtest-fixture-loader';
 import { V3PhaseAbilityPanel } from './V3PhaseAbilityPanel';
 import { AmakusaPublicAllies } from './AmakusaPublicAllies';
+import { PepePublicIndia } from './PepePublicIndia';
+import { PEPE_NIRVANA,pepePrintedFace } from '../../state/pepe-printed-faces';
 import {
   isFaceDownAction, resolveCardStageActions, resolveDropChoices,
 } from './live-attack-workspace';
@@ -173,7 +175,8 @@ export function V3CardInspector({
         isSpectator: true,
       });
   const safeName = hidden ? '暗置卡牌' : card.name;
-  const safeRules = hidden ? '此牌当前为暗置未公开状态，公开前不展示卡面与规则内容。' : card.rulesSummaryZh;
+  const printedPepeRules = fromIntel && card.visibility==='公开' ? pepePrintedFace(card.definitionId) : undefined;
+  const safeRules = hidden ? '此牌当前为暗置未公开状态，公开前不展示卡面与规则内容。' : printedPepeRules?.printedText || card.rulesSummaryZh;
   return (
     <TableDialog label={`检视卡牌：${safeName}`} close={onClose}>
       <div className="v3-inspector-card" onClick={(event) => event.stopPropagation()}>
@@ -194,7 +197,7 @@ export function V3CardInspector({
         </div>
         <div className="v3-inspector-card__details v3-f05d-inspector-scroll" role="region" aria-label="卡牌说明" tabIndex={0}>
           <div className="v3-inspector-card__kicker">
-            <span>{hidden ? '未公开' : card.cardType}</span>
+            <span>{hidden ? '未公开' : fromIntel && card.definitionId===PEPE_NIRVANA ? '升华技' : card.cardType}</span>
             <span>{card.visibility}</span>
             {portraitOnly && <span>角色立绘</span>}
             {!hidden && meta?.manaCostLabel && <span>{meta.manaCostLabel}</span>}
@@ -3642,13 +3645,16 @@ export function V3LiveRuntimeTable({
           .filter((id) => !attackSet.has(id))
           .map((id) => vm.cardsById.get(id))
           .filter((card): card is InspectableCard => !!card && !isHiddenSecretCard(card) && card.visibility === '公开');
-        const publicMasterSkills = (intelPlayer.publicMasterSkillIds ?? [])
+        const availableMasterSkills = (intelPlayer.publicMasterSkillIds ?? [])
           .map((id) => vm.cardsById.get(id))
           .filter((card): card is InspectableCard => !!card && !isHiddenSecretCard(card) && card.visibility === '公开');
+        const publicMasterSkills = availableMasterSkills.filter(card=>card.definitionId!==PEPE_NIRVANA);
         const publicAscensions = (intelPlayer.publicAscensionSkillIds ?? []).flatMap(id => {
           const card = vm.cardsById.get(id);
-          return card?.masterSkillKind === 'ascension' && card.visibility === '公开' && !isHiddenSecretCard(card) ? [card] : [];
+          return (card?.masterSkillKind === 'ascension' || card?.definitionId===PEPE_NIRVANA) && card.visibility === '公开' && !isHiddenSecretCard(card) ? [card] : [];
         });
+        const nirvana = availableMasterSkills.find(card=>card.definitionId===PEPE_NIRVANA);
+        if(nirvana&&!publicAscensions.some(card=>card.definitionId===PEPE_NIRVANA))publicAscensions.push(nirvana);
         const canSeeServantName = Boolean(intelPlayer.servantRevealed || intelPlayer.isSelf);
         return (
           <TableDialog label="当期公开情报档案" close={() => setIntelSeatPlayerId(null)}>
@@ -3705,6 +3711,7 @@ export function V3LiveRuntimeTable({
                   </div>
                 )}
                 <AmakusaPublicAllies leader={intelPlayer} players={fixture.players} />
+                <PepePublicIndia playerId={intelPlayer.id} match={projection.match} />
 
                 <div>
                   <div style={{ fontSize: 12, fontWeight: 700, color: '#93c5fd', marginBottom: 6 }}>
