@@ -8,7 +8,7 @@ const ENTRY_PAY='amakusa-entry-pay', ENTRY_DECLINE='amakusa-entry-decline';
 const auth={persistenceSecret:'only-test-amakusa-entry',persistenceScope:'amakusa-entry-test'};
 afterEach(()=>{vi.doUnmock('../../../../data/generated/fd-playtest-v1.content-library.json');vi.resetModules();});
 
-async function fixture(fouRear=false,options=auth){
+async function fixture(fouRear=false,options=auth,withAmor=false){
   if(fouRear) vi.resetModules();
   const l=compileLoadedPlaytestPack(loadPlaytestContentPack('data/packs/fd-playtest-v1/pack.json',{workspaceRoot:process.cwd()})).library;
   l.rules.archives=l.rules.archives.filter(x=>x.id!==MASTER);
@@ -34,6 +34,18 @@ async function fixture(fouRear=false,options=auth){
     if (session.state.players.find(p=>p.masterCardId==='master.fou')?.servantCardId==='servant.saber') break;
     const ids=[...sids]; const index=ids.indexOf('servant.saber'); [ids[index],ids[i]]=[ids[i]!,ids[index]!];
     session=create(pairedMasterIds,ids);
+  }
+  if(withAmor){
+    const candidate=[...sids];
+    const existing=candidate.indexOf('servant.amor');
+    if(existing<0)candidate[0]='servant.amor';
+    for(let i=0;i<7;i++){
+      session=create(pairedMasterIds,candidate);
+      const leader=session.state.players.find(p=>p.masterCardId===MASTER)!;
+      const member=session.state.players.find(p=>p.seat===leader.seat%7+1)!;
+      if(leader.servantCardId!=='servant.amor'&&member.servantCardId!=='servant.amor')break;
+      candidate.unshift(candidate.pop()!);
+    }
   }
   for(let i=0;i<24;i++){
     const s=session.state,d=s.abilityRuntime!.pendingDecision,w=s.abilityRuntime!.responseWindows[0];
@@ -266,4 +278,81 @@ it.each([ENTRY_DECLINE,ENTRY_PAY])('only the pulled vassal can %s in a signed re
     expect(facts).toEqual(choice===ENTRY_PAY?[{kind:'move',actor:member.id,locations:['shinto']}]:[]);
   }
   expect(restored.dispatchPlayerAction(member.id,input).ok).toBe(false);
+});
+
+it.each(['standard','arrow pay','arrow decline','arrow no seals','arrow climax'] as const)('asks the Amakusa vassal before an Angel Heart move (%s)',async(mode)=>{
+ const arrow=mode!=='standard';
+ const {session,rt,s,leader,member,get,setSeals,events}=await fixture(false,auth,arrow);
+ const {rulerSealMovementLocked}=await import('../../src/core/rule-overrides');
+ const {advanceAbilityPhase}=await import('../../src/ability/interpreter');
+ const {listEventRuleCandidates,moveEventRuleCandidates}=await import('../../src/ability/event-rule');
+ const {ANGEL_HEART,ANGEL_GRANT}=await import('../../src/ability/event-reward-routing');
+ const runtime=()=>s.abilityRuntime!;
+ const issuer=s.players.find(p=>p.id!==leader.id&&p.id!==member.id&&(!arrow||p.servantCardId==='servant.amor'))!;
+ issuer.locationId='miyama_town';
+ const attack=s.cards.find(c=>c.ownerPlayerId===issuer.id&&runtime().pack.cards[c.definitionId]?.cardType==='basic_attack')!;
+ attack.zone='attack_area'; attack.visibility={scope:'public'};
+ runtime().cardState[attack.instanceId]={active:true,faceDown:false,playedRound:s.round.roundNumber,playedAtSequence:89,boardLocationId:'miyama_town',permanentPowerBonus:15};
+ s.eventDeck.unshift(ANGEL_HEART);
+ const source=listEventRuleCandidates(s,runtime().pack,['event_deck']).find(c=>c.eventCardId===ANGEL_HEART)!;
+ moveEventRuleCandidates(s,runtime().pack,[source.token],'event_battlefield',{locationId:'miyama_town',visibility:'public'});
+ advanceAbilityPhase(s,'battle');
+ for(let i=0;i<22&&runtime().responseWindows[0]?.opens!==ANGEL_GRANT;i++){
+   const d=runtime().pendingDecision,w=runtime().responseWindows[0];
+   const result=d?session.dispatchPlayerAction(d.controllerId,{type:'choose_target',decisionId:d.id,selectedIds:d.candidates.slice(0,d.min)}):
+     w?session.dispatchPlayerAction(w.controllerId,{type:'decline_this_window',windowId:w.id}):
+     session.passPriority(session.projectToClientState(issuer.id).priorityPlayerId);
+   expect(result.rejection).toBeUndefined();
+ }
+ const w=runtime().responseWindows[0]!;
+ expect(w?.opens).toBe(ANGEL_GRANT);
+ expect(session.dispatchPlayerAction(issuer.id,{type:'resolve_response',windowId:w.id,cardInstanceId:member.id,abilityId:ANGEL_GRANT}).rejection).toBeUndefined();
+ if(s.round.activePhase==='battle')expect(session.runUntilHumanInputOrRoundEnd()).toBe('round_end');
+ advanceAbilityPhase(s,'action',s.round.roundNumber+1);
+ get(leader.id).locationId='shinto';get(member.id).locationId='miyama_town';
+ get(issuer.id).mana=5;setSeals(mode==='arrow no seals'||mode==='arrow climax'?0:1);
+ if(arrow)get(issuer.id).locationId='shinto';
+ if(mode==='arrow climax')Object.assign(s.modeState!,{currentSituationIsClimax:true});
+ s.round.prioritySeat=issuer.seat;
+ const b=runtime().rulerSealBindings.find(b=>b.abilityId===ANGEL_GRANT)!;
+ expect(session.dispatchPlayerAction(issuer.id,{type:'use_ruler_seal_binding',bindingId:b.id}).rejection).toBeUndefined();
+
+ const choose=(actor:string,...opts:string[])=>session.dispatchPlayerAction(actor,{type:'choose_target',decisionId:runtime().pendingDecision!.id,selectedIds:opts});
+ expect(choose(issuer.id,...(arrow?['move','lock_movement']:['move'])).rejection).toBeUndefined();
+ if(!arrow)expect(choose(issuer.id,'shinto').rejection).toBeUndefined();
+ if(mode!=='arrow no seals'&&mode!=='arrow climax'){
+   expect(get(member.id).locationId).toBe('miyama_town');
+   expect(runtime().pendingDecision).toMatchObject({controllerId:member.id,candidates:[ENTRY_PAY,ENTRY_DECLINE]});
+   expect(session.getPlayerView(issuer.id).pendingDecision).toBeUndefined();
+   expect(choose(issuer.id,ENTRY_PAY).ok).toBe(false);
+   expect(events()).toHaveLength(0);
+   const loaded=rt.restoreMatchSession(session.serializeSession(),auth);
+   const decision=loaded.state.abilityRuntime!.pendingDecision!;
+   const reply={type:'choose_target' as const,decisionId:decision.id,selectedIds:[mode==='arrow decline'?ENTRY_DECLINE:ENTRY_PAY]};
+   expect(loaded.dispatchPlayerAction(member.id,reply).rejection).toBeUndefined();
+   expect(loaded.dispatchPlayerAction(member.id,reply).ok).toBe(false);
+   const paid=mode!=='arrow decline';
+   expect(loaded.state.players.find(p=>p.id===member.id)).toMatchObject({locationId:paid?'shinto':'miyama_town',commandSpells:paid?0:1});
+   expect(loaded.state.abilityRuntime!.events.filter(e=>e.type==='amakusa_voluntary_entry_seal_paid')).toHaveLength(paid?1:0);
+   expect(loaded.state.abilityRuntime!.rulerSealBindings.find(x=>x.id===b.id)?.spent).toBe(true);
+   expect(rulerSealMovementLocked(loaded.state,member.id)).toBe(arrow);
+ }else{
+   expect(runtime().pendingDecision).toBeUndefined();
+   expect(get(member.id)).toMatchObject({locationId:mode==='arrow climax'?'shinto':'miyama_town',commandSpells:0});
+   expect(events()).toHaveLength(0);
+   expect(rulerSealMovementLocked(s,member.id)).toBe(true);
+   expect(runtime().rulerSealBindings.find(x=>x.id===b.id)?.spent).toBe(true);
+ }
+});
+it('counts the two linked map positions as one battlefield for Amakusa entry', async()=>{
+ const {s,leader,member}=await fixture();
+ const {quoteAmakusaVoluntaryEntry}=await import('../../src/ability/amakusa-voluntary-entry');
+ const moon={...s.map.locations.find(l=>l.id==='shinto')!,id:'moon_holy_grail' as const};
+ s.map={...s.map,locations:[...s.map.locations.filter(l=>l.id!==moon.id),moon]};
+ s.locationConfig={...s.locationConfig, ...(s.locationConfig?.enabledLocationIds ? {enabledLocationIds:[...s.locationConfig.enabledLocationIds,moon.id]} : {})};
+ Object.assign(s.modeState!,{moonMerge:{round:s.round.roundNumber,other:'shinto',source:'test-linked-field'}});
+ leader.locationId='shinto'; member.locationId='miyama_town';
+ expect(quoteAmakusaVoluntaryEntry(s,member.id,'moon_holy_grail',member.id)?.leaderId).toBe(leader.id);
+ member.locationId='moon_holy_grail';
+ expect(quoteAmakusaVoluntaryEntry(s,member.id,'shinto',member.id)).toBeUndefined();
 });

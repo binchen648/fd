@@ -1,4 +1,6 @@
 import type { GameState } from '../schema/game';
+import type { LocationId } from '../schema/location';
+import { groupedAt } from './moon-merge';
 import { getEnabledLocations } from '../core/map-engine';
 import { isClimaxRound } from '../core/rule-overrides';
 import { acceptsAmakusaLinkedShape, isCurrentAmakusaVassal } from './amakusa-linked-copy';
@@ -40,8 +42,8 @@ export interface AmakusaVoluntaryEntryQuote {
 export function quoteAmakusaVoluntaryEntry(s:GameState,moverId:string,to:string,chooserId:string):AmakusaVoluntaryEntryQuote|undefined {
   if(chooserId!==moverId||!s.abilityRuntime||!getEnabledLocations(s.map,s.locationConfig).some(location=>location.id===to&&location.tags.includes('battlefield'))||isClimaxRound(s))return undefined;
   const mover=activePlayers(s).find(p=>p.id===moverId);
-  if(!mover||mover.locationId===to)return undefined;
-  const owner=activePlayers(s).find(p=>p.id!==moverId&&p.masterCardId===root&&p.locationId===to&&isCurrentAmakusaVassal(s,p.id,moverId));
+  if(!mover||groupedAt(s,mover.locationId,to as LocationId))return undefined;
+  const owner=activePlayers(s).find(p=>p.id!==moverId&&p.masterCardId===root&&groupedAt(s,p.locationId,to as LocationId)&&isCurrentAmakusaVassal(s,p.id,moverId));
   if(!owner)return undefined;
   const provider=s.cards.find(c=>c.definitionId===root+'.skill.s3'&&c.ownerPlayerId===owner.id&&c.controllerPlayerId===owner.id&&c.zone==='skill'&&
     s.abilityRuntime!.cardState[c.instanceId]?.faceDown!==true&&s.abilityRuntime!.pack.cards[c.definitionId]?.abilities.some(a=>a.id===entry&&acceptsAmakusaLinkedShape(c.definitionId,a)));

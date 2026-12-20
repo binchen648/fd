@@ -15399,6 +15399,21 @@ function validDirectSealOffer(s:GameState,d:PendingDecision):boolean{
  const {id:decisionId,...value}=d;
  return typeof decisionId==='string' && exactRestoreValue(o,value);
 }
+/** One authorized location leg only. The issuer's already selected seal is never refunded. */
+function commitRulerSealEntry(s:GameState,moverId:string,from:LocationId,to:LocationId):boolean {
+  const entry=quoteAmakusaVoluntaryEntry(s,moverId,to,moverId);
+  if (entry && !confirmAmakusaEntry(s,entry,to)) return false;
+  const preEntry=preEntryEngagedPlayerIds(s,from,to);
+  const lastEntrySeal=entry ? debitAmakusaVoluntaryEntry(s,entry) : false;
+  settleNeutralEventLegs(s,[{playerId:moverId,from,to}]);
+  player(s,moverId).locationId=to;
+  if (entry) recordCommittedAmakusaEntry(s,moverId,from,to);
+  if (lastEntrySeal) processEvent(s,{id:nextId(s,'empty-seals-entry'),type:'after_controller_loses_all_command_seals',playerId:moverId});
+  recordMovementForAbilityRuntime(s,moverId,from,to);
+  processEvent(s,{id:nextId(s,'ruler-seal-enter-location'),type:'after_controller_enters_location',playerId:moverId,
+    locationId:to,locationChanged:true,preEntryEngagedPlayerIds:preEntry});
+  return true;
+}
 function settleRulerSealUse(s: GameState, ctx: EffectContext, a: AuthoringAbility): void {
   const option = ctx.selections.ruler_seal_option ?? []; const bound = ctx.selections.bound_player ?? [];
   const arrow=hasGoldenArrow(s,ctx.controllerId);
@@ -15443,12 +15458,8 @@ function settleRulerSealUse(s: GameState, ctx: EffectContext, a: AuthoringAbilit
     } else if(arrow){
       const target=player(s,boundPlayerId),from=target.locationId,to=arrowMoveDestination(s,ctx.controllerId,boundPlayerId);
       if(!from||!to) reject('illegal_target','Golden Arrow requires a legal move to its controller battlefield');
-      const preEntry=preEntryEngagedPlayerIds(s,from,to);
       binding.spent=true;binding.spentRound=s.round.roundNumber;
-      settleNeutralEventLegs(s,[{playerId:boundPlayerId,from,to}]);
-      target.locationId=to;recordMovementForAbilityRuntime(s,boundPlayerId,from,to);
-      processEvent(s,{id:nextId(s,'ruler-seal-enter-location'),type:'after_controller_enters_location',playerId:boundPlayerId,
-        locationId:to,locationChanged:true,preEntryEngagedPlayerIds:preEntry});
+      if (!commitRulerSealEntry(s,boundPlayerId,from,to)) continue;
     } else {
       if (rulerSealMovementLocked(s, boundPlayerId)) reject('movement_locked', 'Bound player cannot move this round');
       const legalDestinations = rulerSealMoveOptions(s, boundPlayerId, a);
@@ -24469,10 +24480,8 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
           const occupyingPlayerIds = s.players.filter((candidate) => candidate.id !== meta.boundPlayerId && candidate.status === 'active' && candidate.locationId === to).map((candidate) => candidate.id);
           if (!canOccupyLocation({ map: s.map, config: s.locationConfig, locationId: to, movingPlayerId: meta.boundPlayerId, occupyingPlayerIds,
             ...(s.ruleOverrides ? { ruleOverrides: s.ruleOverrides } : {}) })) reject('illegal_target', 'Ruler seal movement destination is not occupiable');
-          const preEntry = preEntryEngagedPlayerIds(s, from, to);
-          settleNeutralEventLegs(s,[{playerId:meta.boundPlayerId,from,to}]);
-          delete r.pendingDecision; targetPlayer.locationId = to; recordMovementForAbilityRuntime(s, meta.boundPlayerId, from, to);
-          processEvent(s, { id: nextId(s, 'ruler-seal-enter-location'), type: 'after_controller_enters_location', playerId: meta.boundPlayerId, locationId: to, locationChanged: from !== to, preEntryEngagedPlayerIds: preEntry });
+          delete r.pendingDecision;
+          commitRulerSealEntry(s,meta.boundPlayerId,from,to);
           break;
         }
         if (meta.kind === 'close_or_pay_choice_v1') {
