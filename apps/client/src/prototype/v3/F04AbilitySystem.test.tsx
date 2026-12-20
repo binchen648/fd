@@ -890,6 +890,37 @@ describe('P0-A · live table guard and face selection', () => {
     return { ...table, client, send, project, reject };
   }
 
+  it('lists only the supplied current divine servants in the leader’s public dossier', () => {
+    const {view,match}=roomAndView();
+    const [leader,ally,other]=match.view.players.filter(p=>p.id!==view.viewer.playerId!);
+    expect(leader && ally && other).toBeTruthy();
+    leader!.masterCardId='master.amakusa';
+    ally!.masterCardId='master.akiha';
+    other!.masterCardId='master.kiritsugu';
+    const token={id:'amakusa.role.leader',labelZh:'红队领袖',visibility:'public',stacks:1,tone:'neutral',cleanup:'permanent'} as const;
+    const leaderToken={...token,relatedPlayerIds:[ally!.id,'unknown-opaque-id',ally!.id]};
+    leader!.tokens=[leaderToken];
+    other!.tokens=[{...token,id:'amakusa.role.vassal'}];
+    const {project,send}=renderRemote(view);
+    fireEvent.click(screen.getByRole('button',{name:/查看 天草.*情报/}));
+    const dossier=()=>screen.getByRole('dialog',{name:'当期公开情报档案'});
+    expect(dossier()).toHaveTextContent('当前神仆');
+    expect(dossier()).toHaveTextContent('第 '+ally!.seat+' 席 · 远野秋叶');
+    expect(dossier()).not.toHaveTextContent('卫宫切嗣');
+    expect(dossier()).not.toHaveTextContent('unknown-opaque-id');
+    expect(send).not.toHaveBeenCalled();
+    const next=structuredClone(view);
+    const memberless={...token,relatedPlayerIds:[]};
+    next.match!.view.players.find(p=>p.id===leader!.id)!.tokens=[memberless];
+    project(next);
+    expect(dossier()).toHaveTextContent('当前没有神仆');
+    expect(dossier()).not.toHaveTextContent('远野秋叶');
+    const legacy=structuredClone(next);
+    legacy.match!.view.players.find(p=>p.id===leader!.id)!.tokens=[token];
+    project(legacy);
+    expect(dossier()).not.toHaveTextContent('当前神仆');
+  });
+
   it('renders the phantom field total, not terrain or the owner total, on the live remote tabletop', () => {
     const {view,match}=roomAndView();
     const me=view.viewer.playerId!;

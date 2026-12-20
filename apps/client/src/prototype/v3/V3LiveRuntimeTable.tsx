@@ -29,6 +29,7 @@ import type {
   InspectableCard,
 } from '../../state/playtest-fixture-loader';
 import { V3PhaseAbilityPanel } from './V3PhaseAbilityPanel';
+import { AmakusaPublicAllies } from './AmakusaPublicAllies';
 import {
   isFaceDownAction, resolveCardStageActions, resolveDropChoices,
 } from './live-attack-workspace';
@@ -3703,6 +3704,7 @@ export function V3LiveRuntimeTable({
                     </div>
                   </div>
                 )}
+                <AmakusaPublicAllies leader={intelPlayer} players={fixture.players} />
 
                 <div>
                   <div style={{ fontSize: 12, fontWeight: 700, color: '#93c5fd', marginBottom: 6 }}>
