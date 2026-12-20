@@ -6,7 +6,7 @@ const auth = { persistenceSecret: 'alice-sphinx-proof-only', persistenceScope: '
 const alice = 'master.alice';
 const drakeSkill = 'servant.drake.skill.sc-drake-3';
 
-function setup(scenario: 'two_wins' | 'two_losses' | 'body_loses' | 'phantom_loses' | 'shared_win' | 'same_location' | 'active_workshop' | 'ordinary_workshop') {
+function setup(scenario: 'two_wins' | 'two_losses' | 'body_loses' | 'phantom_loses' | 'shared_win' | 'same_location' | 'active_workshop' | 'ordinary_workshop', pauseForPrimary=false) {
   const mates = Object.entries(pack.rules.decks)
     .filter(([id, deck]) => deck.length === 12 && id !== 'servant.ozymandias' && id !== 'servant.drake')
      .slice(0, 5).map(([id]) => id);
@@ -81,6 +81,11 @@ function setup(scenario: 'two_wins' | 'two_losses' | 'body_loses' | 'phantom_los
   const before=p.vp;
   const exited=session.passPriority('p7');
   expect(exited.ok,JSON.stringify(exited.rejection)).toBe(true);
+  if (!pauseForPrimary) {
+    const primary=session.state.abilityRuntime?.pendingDecision;
+    if(primary?.target.id==='alice_primary_battlefield')
+      expect(session.dispatchPlayerAction('p1',{type:'choose_target',decisionId:primary.id,selectedIds:[primary.candidates[0]!]}).ok).toBe(true);
+  }
   return {session,before};
 }
 
@@ -100,7 +105,7 @@ it.each([
  ['body_loses',4,[['p2'],['p1']]],
  ['phantom_loses',3,[['p1'],['p3']]],
  ['two_losses',0,[['p2'],['p3']]],
-] as const)('scores each battlefield without a reward picker: %s',(scenario,delta,winners)=>{
+] as const)('scores each battlefield independently: %s',(scenario,delta,winners)=>{
  const {session,before}=setup(scenario);
  expect(scores(session)).toEqual(['miyama_town','shinto']);
  expect(session.battleHistory.map(b=>b.winnerPlayerIds)).toEqual(winners);
@@ -126,4 +131,46 @@ it('only scores Workshop while converted into a battlefield',()=>{
  expect(scores(session)).toEqual(expect.arrayContaining(['magic_workshop','shinto']));
  expect(points(session)).toBeGreaterThan(before+4);
  expect(scores(setup('ordinary_workshop').session)).not.toContain('magic_workshop');
+});
+
+it('clears both Alice pieces at round end and after signed restore',()=>{
+ const {session}=setup('same_location');
+ expect(session.state.round.activePhase).toBe('round_end');
+ for(const current of [session,restoreMatchSession(session.serializeSession(),auth)]) {
+  expect(current.state.players.find(p=>p.id==='p1')?.locationId).toBeUndefined();
+  const mode=(current.state as typeof current.state & {modeState:{alicePhantoms?:Record<string,unknown>}}).modeState;
+  expect(mode.alicePhantoms?.p1).toBeUndefined();
+ }
+});
+
+it.each(['two_wins','body_loses'] as const)('chooses a primary battlefield and preserves independent rewards: %s',scenario=>{
+ const {session,before}=setup(scenario,true);
+ expect(scores(session)).toEqual([]);
+ const d=decision(session)!;
+ expect(d.controllerId).toBe('p1');
+ expect(d.candidates).toEqual(['miyama_town','shinto']);
+ expect(session.getClientProjection('p1').view.pendingDecision?.id).toBe(d.id);
+ expect(JSON.stringify(session.getClientProjection('p2'))).not.toContain(d.id);
+ expect(JSON.stringify(session.getClientProjection('spectator'))).not.toContain(d.id);
+ expect(session.dispatchPlayerAction('p2',{type:'choose_target',decisionId:d.id,selectedIds:['shinto']}).ok).toBe(false);
+ for(const current of [session,restoreMatchSession(session.serializeSession(),auth)]) {
+  expect(current.dispatchPlayerAction('p1',{type:'choose_target',decisionId:d.id,selectedIds:['shinto','miyama_town']}).ok).toBe(false);
+  expect(scores(current)).toEqual([]);
+  expect(current.dispatchPlayerAction('p1',{type:'choose_target',decisionId:d.id,selectedIds:['shinto']}).ok).toBe(true);
+  expect(scores(current)).toEqual(['miyama_town','shinto']);
+  expect(points(current)).toBe(before+(scenario==='two_wins'?7:4));
+  expect(current.state.abilityRuntime!.abilityUsage['alice:last-battle-loss:p1']).not.toBe(2);
+  expect(current.dispatchPlayerAction('p1',{type:'choose_target',decisionId:d.id,selectedIds:['shinto']}).ok).toBe(false);
+  expect(points(current)).toBe(before+(scenario==='two_wins'?7:4));
+  if(scenario==='body_loses') {
+   // Start at the next advance window to isolate the native deploy command.
+   const state=current.state;
+   state.round={...state.round,roundNumber:3,activePhase:'advance',prioritySeat:1};
+   state.players.find(p=>p.id==='p1')!.locationId='miyama_town';
+   const source=state.cards.find(c=>c.ownerPlayerId==='p1'&&c.definitionId===alice+'.skill.s1')!;
+   expect(current.dispatchPlayerAction('p1',{type:'activate_ability',cardInstanceId:source.instanceId,abilityId:'alice.s1.deploy'}).ok).toBe(true);
+   const next=state.abilityRuntime!.pendingDecision!;
+   expect(current.dispatchPlayerAction('p1',{type:'choose_target',decisionId:next.id,selectedIds:['shinto']}).ok).toBe(true);
+  }
+ }
 });

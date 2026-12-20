@@ -1,3 +1,4 @@
+import { addPhaseSeal } from './phase-gate-fixture';
 import * as A from 'node:assert/strict';
 import { it } from 'vitest';
 import lib from '../../../../data/generated/fd-playtest-v1.content-library.json';
@@ -173,10 +174,35 @@ it.each([[4,'paid',0],[3,'free',3],[9,'free',9],[0,'free',0]])('uses the real at
    st.abilityRuntime.cardState['sieg-counter-test-agility']={active:true,faceDown:false,playedRound:st.round.roundNumber};
    st.round.prioritySeat=st.players.find(p=>p.id===peer).seat;
    const token=st.cards.find(c=>c.definitionId===TOKEN&&c.ownerPlayerId===peer);
-   send(peer,{type:'activate_ability',cardInstanceId:token.instanceId,abilityId:C});
+   const counter={type:'activate_ability' as const,cardInstanceId:token.instanceId,abilityId:C};
+   if (mana===3) {
+     const blocked=restoreMatchSession(session.serializeSession(),auth);
+     addPhaseSeal(blocked.state,peer);
+     const before=structuredClone(blocked.state);
+     A.ok(!blocked.getPlayerView(peer).legalActions.some(a=>a.type==='activate_ability'&&a.abilityId===C));
+     A.equal(blocked.dispatchPlayerAction(peer,counter).ok,false);
+     A.deepEqual(blocked.state,before);
+   }
+   send(peer,counter);
    const decision=session.state.abilityRuntime.pendingDecision;
    A.deepEqual(decision.candidates,['sieg-counter-test-agility']);
    session=restoreMatchSession(session.serializeSession(),auth);
+   if (mana===9) {
+     const blocked=restoreMatchSession(session.serializeSession(),auth);
+     addPhaseSeal(blocked.state,peer);
+     const before=structuredClone(blocked.state);
+     const stale={type:'choose_target' as const,decisionId:decision.id,selectedIds:['sieg-counter-test-agility']};
+     A.equal(blocked.dispatchPlayerAction(peer,stale).ok,false);
+     A.deepEqual(blocked.state,before);
+     const cancelView=blocked.getPlayerView(peer);
+     A.deepEqual(cancelView.pendingDecision!.candidates,[]);
+     A.ok(cancelView.legalActions.some(a=>a.type==='choose_target' && a.decisionId===decision.id &&
+       a.min===0 && a.max===0 && a.candidates.length===0));
+     A.equal(blocked.dispatchPlayerAction(peer,{...stale,selectedIds:[]}).ok,true);
+     A.equal(blocked.state.abilityRuntime!.pendingDecision,undefined);
+     A.equal(blocked.state.abilityRuntime!.cardState['sieg-counter-test-agility']!.active,true);
+     A.equal(blocked.dispatchPlayerAction(peer,stale).ok,false);
+   }
    send(peer,{type:'choose_target',decisionId:decision.id,selectedIds:['sieg-counter-test-agility']});
    session=restoreMatchSession(session.serializeSession(),auth);
    A.equal(session.state.abilityRuntime.cardState['sieg-counter-test-agility'].active,false);

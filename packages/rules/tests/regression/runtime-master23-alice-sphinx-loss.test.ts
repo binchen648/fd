@@ -74,6 +74,9 @@ function sourceZone(session: MatchSession, id: string) {
 
 it('uses the one actual loss battlefield, instead of the body battlefield', () => {
   const { session,sourceId } = setup('phantom');
+  const primary=session.state.abilityRuntime!.pendingDecision!;
+  expect(primary.target.id).toBe('alice_primary_battlefield');
+  expect(session.dispatchPlayerAction('p1',{type:'choose_target',decisionId:primary.id,selectedIds:['miyama_town']}).ok).toBe(true);
   expect(fieldOrder(session)).toEqual(['miyama_town','shinto']);
   expect(session.battleHistory.map(row => row.winnerPlayerIds)).toEqual([['p1'],['p3']]);
   expect(session.state.abilityRuntime!.pendingDecision).toBeUndefined();

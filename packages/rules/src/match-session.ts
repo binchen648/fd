@@ -81,7 +81,7 @@ import {
   isCanonicalCurseGuardPlayQueue,
   isCanonicalCurseGuardParentContinuation,
   isDeferredAbilityRuntimeProvenanceValidForRestore,
-  drainAliceOutcomeChoices,
+  drainAliceOutcomeChoices, openAlicePrimaryBattleChoice,
   processAbilityEvent,
   projectAbilityState,
   projectAiRulerSealFacts,
@@ -3602,7 +3602,8 @@ export class MatchSession {
     if (command.type === 'deploy_player') return this.dispatchDeployPlayer(playerId, command.locationId as LocationId, command.terrainBid);
     const openingDeckReplacement = pendingMandatoryOpeningChoice(this.state);
     const owningDecision = this.state.abilityRuntime?.pendingDecision;
-    const privateFieldSelection = command.type === 'choose_target' && isPrivateTableFieldChoice(owningDecision);
+    const primaryAliceChoice = command.type === 'choose_target' && owningDecision?.target.id === 'alice_primary_battlefield';
+    const privateFieldSelection = command.type === 'choose_target' && (primaryAliceChoice || isPrivateTableFieldChoice(owningDecision));
     const privateInteractionMutation = privateFieldSelection || command.type === 'choose_target' &&
       (openingDeckReplacement !== undefined || owningDecision?.interaction?.visibility === 'owner_only' || owningDecision?.target.id === NITO_RESTORE_TARGET ||
        (owningDecision?.target.visibility === 'private_to_controller' &&
@@ -3783,11 +3784,12 @@ export class MatchSession {
       }
     }
     if (sionMoonRestartPlan(this.state)) advanceSionMoonRestart(this.state);
+    if (primaryAliceChoice && !this.hasPendingInteraction(this.state)) this.resolveBattlePhase();
     if (golemCloseChoice && !this.hasPendingInteraction(this.state) && !sionMoonRestartPlan(this.state)) this.advanceToNextDecision();
     const tezcatOptIn = result.ok && command.type==='activate_ability' && command.abilityId===TEZCAT_S2_ABILITY_ID;
     if (tezcatOptIn) this.ensureTezcatS2OwnerBattleTurn();
     if (result.ok && !this.completeIliyaHeavensCup()) this.checkpoint(`${playerId}:${command.type}`);
-    return { ...result, events:this.withoutPrivateVisualReceipts(result.events), view: Boolean(chainOutcome) || moonRestart || sionMoonRestartPlan(this.state) || resolvingReveal || openingDeckReplacement || respondingToEventChallenge || golemCloseChoice || tezcatOptIn ? this.projectAbilityView(playerId) : this.projectSessionView(result.view) };
+    return { ...result, events:this.withoutPrivateVisualReceipts(result.events), view: Boolean(chainOutcome) || moonRestart || sionMoonRestartPlan(this.state) || resolvingReveal || openingDeckReplacement || respondingToEventChallenge || golemCloseChoice || primaryAliceChoice || tezcatOptIn ? this.projectAbilityView(playerId) : this.projectSessionView(result.view) };
   }
 
   dispatchPlayerCommand(playerId: string, command: AbilityCommand): DispatchResult {
@@ -7531,6 +7533,7 @@ export class MatchSession {
         tezcatS2PutMode(this.state, {...tezcat, blocker:'confirmed_battle_no_longer_available'});
         return;
       }
+      if (openAlicePrimaryBattleChoice(this.state)) return;
       const egyptianMagic=makeNitocrisBurialOffer(this.state,eventVictoryPoints);
       if(egyptianMagic){
         nitocrisMode(this.state).nitocrisBurialPending=egyptianMagic;
@@ -7595,7 +7598,10 @@ export class MatchSession {
     if (runtime) delete runtime.battleBasicCardFacts;
     const indiaRecon=this.state.players.some(p=>p.id===currentIndiaCycle(this.state)?.controllerId&&p.status==='active'&&p.locationId==='recon');
     for (const player of this.state.players) delete player.locationId;
-    modeStateOf(this.state).terrainAssignments = {};
+    const mode = modeStateOf(this.state);
+    delete mode.alicePhantoms;
+    delete mode.alicePrimaryBattles;
+    mode.terrainAssignments = {};
     this.discardRoundSituationAndEvents(indiaRecon);
     this.resolveAutomatic(this.state,'cleanup',()=>advanceAbilityPhase(this.state, 'round_end', this.state.round.roundNumber));
     this.record('round_end', `round ${this.state.round.roundNumber} ended`);

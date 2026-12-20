@@ -1,3 +1,4 @@
+import { addPhaseSeal } from './phase-gate-fixture';
 import { describe, expect, it } from 'vitest';
 import {createMatchSession} from '../../src/match-session';
 function setup(servant:string,phase:'action'|'battle'='action'){
@@ -26,11 +27,13 @@ describe('formal Valkyrie Swan Mystic Code pending move',()=>{
   expect(s.abilityRuntime!.pendingDecision).toBeUndefined();
   if (phase === 'action') expect(sess.getPlayerView('p1').legalActions.some(a=>a.type!=='choose_target')).toBe(true);
  });
- it('still moves when the active card supplies the ability',()=>{
+ it.each([false,true])('still moves after committing the ability (sealed later: %s)',sealed=>{
   const {sess,s,put}=setup('servant.valkyrie');
   const cardInstanceId=put('servant.valkyrie.skill.sc-valkyrie-2');
   expect(sess.dispatchPlayerAction('p1',{type:'activate_ability',cardInstanceId,abilityId:'sc-valkyrie-2.forward-action'}).ok).toBe(true);
   const d=s.abilityRuntime!.pendingDecision!;
+  expect(s.abilityRuntime!.usedAbilities[cardInstanceId+':sc-valkyrie-2.forward-action']).toBe(s.round.roundNumber);
+  if (sealed) addPhaseSeal(s,'p1');
   expect(sess.dispatchPlayerAction('p1',{type:'choose_target',decisionId:d.id,selectedIds:['shinto']}).ok).toBe(true);
   expect(s.players[0]!.locationId).toBe('shinto');
  });
