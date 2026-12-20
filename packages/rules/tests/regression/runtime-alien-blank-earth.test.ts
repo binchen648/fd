@@ -49,3 +49,40 @@ it('suppresses only a local event modifier for ordinary players, without suppres
   expect(rows(ordinary.id)).toEqual([]);
   expect(rows(alien.id)).toMatchObject([{value:4}]);
 });
+it('keeps the mountain card revealed and scoring, but Whiteout prevents its otherwise unignorable ability defeat',()=>{
+  const {state,alien,ordinary}=blankEarth();
+  state.eventPlacements=[{eventCardId:'event.alien_god.interstellar_mountain_range',locationId:'miyama_town',
+    visibility:{scope:'public'},battleModifiers:[],victoryPoints:5}];
+  const score=()=>resolveBattlefield(state,{battlefieldId:'miyama_town',participants:[
+    {playerId:ordinary.id,totalPower:20},{playerId:alien.id,totalPower:12}]}).nextState.battleResults.at(-1)!;
+  expect(score()).toMatchObject({winnerPlayerIds:[ordinary.id],eventVpPool:5});
+  state.currentSituationCardId=ALIEN_CLIMAX_IDS[1];
+  expect(score()).toMatchObject({winnerPlayerIds:[alien.id],eventVpPool:5,excludedPlayerIds:[ordinary.id]});
+});
+it('ordinary co-winners preserve the normal split of Sleeping Laughter printed VP without applying its recipient ability',()=>{
+  const {state,alien,ordinary}=blankEarth();
+  const second=state.players[2]!;
+  second.locationId='miyama_town';
+  alien.locationId='shinto';
+  const sleep='event.witch_on_the_holy_night.sleep_not_laugh';
+  expect(state.abilityRuntime!.pack.eventRules?.[sleep]?.mode).toBe('automatic');
+  state.eventPlacements=[{eventCardId:sleep,locationId:'miyama_town',ruleInstanceId:'event-rule:1',
+    visibility:{scope:'public'},battleModifiers:[],victoryPoints:4}];
+  const score=()=>resolveBattlefield(state,{battlefieldId:'miyama_town',participants:[
+    {playerId:ordinary.id,totalPower:20},{playerId:second.id,totalPower:20}]}).nextState.battleResults.at(-1)!;
+  const immuneResult=score();
+  expect(immuneResult).toMatchObject({winnerPlayerIds:[ordinary.id,second.id],eventVpPool:4,vpReward:2});
+  expect(immuneResult.vpAdjustments?.filter(row=>row.label?.startsWith(sleep))??[]).toEqual([]);
+  alien.locationId='miyama_town';
+  const mixed=resolveBattlefield(state,{battlefieldId:'miyama_town',participants:[
+    {playerId:alien.id,totalPower:20},{playerId:ordinary.id,totalPower:20}]}).nextState.battleResults.at(-1)!;
+  expect(mixed.vpReward).toBe(2);
+  expect(mixed.vpAdjustments?.filter(row=>row.label?.startsWith(sleep))).toEqual([
+    expect.objectContaining({playerId:alien.id,delta:2}),
+  ]);
+  state.currentSituationCardId=ALIEN_CLIMAX_IDS[1];
+  expect(score().vpAdjustments).toEqual(expect.arrayContaining([
+    expect.objectContaining({playerId:ordinary.id,delta:4}),
+    expect.objectContaining({playerId:second.id,delta:4}),
+  ]));
+});

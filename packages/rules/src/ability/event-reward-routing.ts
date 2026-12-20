@@ -1,3 +1,4 @@
+import { eventAffectsPlayer } from './alien-blank-earth';
 import type { BattleParticipantBreakdown, EventPlacementState, GameState, VpAdjustment } from '../schema/game';
 import type { LocationId } from '../schema/location';
 import { groupedAt } from './moon-merge';
@@ -64,10 +65,10 @@ export function oceanSoleWinnerAward(winners:readonly string[],breakdowns:readon
 }
 
 /** Replace only the applicable card pool; report its award separately from normal battle/competition VP. */
-export function sleepEventAwards(s:GameState,field:LocationId,winners:readonly string[]):{
+export function sleepEventAwards(s:GameState,field:LocationId,winners:readonly string[],affectedPlayerId?:string):{
   removedFromPool:number; awards:VpAdjustment[];
 } {
-  const placements=activeExactEvents(s,field,SLEEP_NOT_LAUGH).filter(p=>groupedAt(s,p.locationId,field));
+  const placements=activeExactEvents(s,field,SLEEP_NOT_LAUGH).filter(p=>groupedAt(s,p.locationId,field) && (affectedPlayerId===undefined || eventAffectsPlayer(s,p,affectedPlayerId)));
   if(!placements.length)return {removedFromPool:0,awards:[]};
   const starter=s.round.startingSeat??1;
   const recipients=s.players.filter(p=>winners.includes(p.id))

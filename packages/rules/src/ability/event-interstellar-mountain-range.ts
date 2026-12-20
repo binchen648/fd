@@ -1,3 +1,4 @@
+import { eventAffectsPlayer } from './alien-blank-earth';
 import { actualSealUsedThisRound } from './actual-seal-use';
 import { ALIEN_GOD_MASTER, registeredAlienGod } from './olga-olive-branch';
 import { groupLocation, groupedAt } from './moon-merge';
@@ -31,7 +32,7 @@ export function mountainHardDefeat(state:GameState, battlefieldId:LocationId, pl
   const closed=(state as GameState&{modeState?:{closedLocations?:LocationId[]}}).modeState?.closedLocations??[];
   if(closed.includes(battlefieldId))return false;
   const active=state.eventPlacements.some(source=>source.eventCardId===INTERSTELLAR_MOUNTAIN_RANGE.id &&
-    source.visibility.scope==='public' && !closed.includes(source.locationId) &&
+    source.visibility.scope==='public' && eventAffectsPlayer(state,source,playerId) && !closed.includes(source.locationId) &&
     groupLocation(state,moonEventEffectLocation(state,source.locationId))===battlefieldId);
   if(!active)return false;
   if(!actualSealUsedThisRound(state,playerId))return true;

@@ -22,7 +22,7 @@ import {moonEventEffectLocation} from '../ability/moon-event-locality';
 import { ALTERA_TEAR, alteraProtectsAttack, civilizationRuin, isAlteraTearCard } from '../ability/altera-tear';
 import { BATTLE_LOSS_WAIVER_TRIGGER, BATTLE_LOSS_WAIVER_RECEIPT, battleLossWaiverEventId, isBattleLossWaiverAbility } from '../ability/battle-loss-waiver';
 import { effectiveEventPlacementVp } from '../ability/event-challenge';
-import { LAST_LAUGH, POOL_BAR, SUMMER_ENMATEI, ORIGINAL_SERVANT_FACE_POWER, isActiveExactEvent, OCEAN_POWER_MARKER, oceanRankPower, oceanSoleWinnerAward, sleepEventAwards } from '../ability/event-reward-routing';
+import { LAST_LAUGH, POOL_BAR, SUMMER_ENMATEI, ORIGINAL_SERVANT_FACE_POWER, isActiveExactEvent, OCEAN_POWER_MARKER, oceanRankPower, oceanSoleWinnerAward, sleepEventAwards, SLEEP_EVENT_AWARD } from '../ability/event-reward-routing';
 import { witchRankPower, WITCH_RANK_POWER } from '../ability/event-witch-rank';
 import { neutralEventPowerAdds, neutralEventOmitsTerrainPower, neutralEventUnoccupiedTerrainTotalPower, neutralEventAttackBaseRules, neutralEventNoActiveBasicPower, neutralEventVpLeaderGapPower } from '../ability/event-rule';
 import { isNativeEventPowerMirror } from '../ability/witch-paid-event-power';
@@ -1062,7 +1062,8 @@ function buildBattleResultFromRanked(
   const eventShare=fullRewardEach?eventVpPool:Math.min(splitVpPoolPerWinner(eventVpPool,winnerPlayerIds.length),originalBaseVp);
   // Preserve the existing competition allocation, including its rounding, for all winners.
   const competitionVpPerWinner=fullRewardEach?competitionVpPool:Math.max(0,originalBaseVp-eventShare);
-  const sleep=domestic?{removedFromPool:0,awards:[]}:sleepEventAwards(state,battlefieldId,winnerPlayerIds);
+  const whiteout=blankEarthIsCurrent(state);
+  const sleep=domestic||whiteout?{removedFromPool:0,awards:[]}:sleepEventAwards(state,battlefieldId,winnerPlayerIds);
   const ordinaryEventPool=Math.max(0,eventVpPool-sleep.removedFromPool);
   const vpReward=fullRewardEach?ordinaryEventPool:splitVpPoolPerWinner(ordinaryEventPool,winnerPlayerIds.length);
   const baseVpPerWinner=vpReward+competitionVpPerWinner;
@@ -1085,7 +1086,19 @@ function buildBattleResultFromRanked(
         return recipients.map(playerId=>({playerId,delta,source:'battle_vp' as const,label:LAST_LAUGH+'.climax_bonus'}));
       })
     : [];
-  const vpAdjustments = [...lastLaughAbilityAwards,...sleep.awards,...(defaultVpAdjustments ?? []).filter(row => row.source !== "competition_vp" || !danHonorSuppresses(state, row.playerId, battlefieldId)), ...remoteOperationVpAdjustment,...oceanSoleWinnerAward(winnerPlayerIds,challenger?[challenger.breakdown,...ranked]:ranked)];
+  const whiteoutSleepAwards: VpAdjustment[] = domestic||!whiteout ? [] : winnerPlayerIds.flatMap(playerId => {
+    // Keep every winner's printed baseline; only an eligible recipient may receive
+    // this card ability's difference against that baseline, without reallocating
+    // any immune winner's ordinary share.
+    const affected=sleepEventAwards(state,battlefieldId,winnerPlayerIds,playerId);
+    if (!affected.removedFromPool) return [];
+    const remaining=Math.max(0,eventVpPool-affected.removedFromPool);
+    const affectedBase=fullRewardEach?remaining:splitVpPoolPerWinner(remaining,winnerPlayerIds.length);
+    const granted=affected.awards.filter(row=>row.playerId===playerId).reduce((sum,row)=>sum+row.delta,0);
+    const delta=affectedBase+granted-vpReward;
+    return delta ? [{playerId,delta,source:'battle_vp' as const,label:SLEEP_EVENT_AWARD}] : [];
+  });
+  const vpAdjustments = [...lastLaughAbilityAwards,...sleep.awards,...whiteoutSleepAwards,...(defaultVpAdjustments ?? []).filter(row => row.source !== "competition_vp" || !danHonorSuppresses(state, row.playerId, battlefieldId)), ...remoteOperationVpAdjustment,...oceanSoleWinnerAward(winnerPlayerIds,challenger?[challenger.breakdown,...ranked]:ranked)];
   // A3: immunity to assigned 【败北】 does not suppress ordinary battle-loss facts.
 
   return {
