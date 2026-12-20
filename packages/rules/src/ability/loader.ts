@@ -1,3 +1,5 @@
+import { isRinGemAbility, rinGemDirective } from './rin-gem';
+import { isRinOpeningAbility, rinOpeningDirective } from './rin-opening';
 import { acceptsTimedRetentionAbility, mentionsTimedRetention, TIMED_RETENTION_EFFECT, IRISVIEL_MAGIC_ATTACK_EFFECT } from './timed-attack-retention';
 import { fixedResourceCostTypes } from './fixed-resource-costs';
 import { containsTerrainCapability, isTerrainCapability, UNCLAIMED_TERRAIN, TERRAIN_UPKEEP } from './unclaimed-terrain-upkeep-capability';
@@ -3786,6 +3788,15 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
       if (candidateAbility.effects.some(e=>e.type===FOU_RESCUE_EFFECT) &&
           (cardId!==FOU_RESCUE_CARD || !isExactFouRescueAbility(candidateAbility))) {
         issue('fouRescue.gateway','Fou rescue requires its exact unlocked-source contract',id);
+      }
+
+      if (candidateAbility.effects.some(effect=>effect.type==='record_master_directive' && rinOpeningDirective(effect.directive)) &&
+          !isRinOpeningAbility(str(root.id),cardId,candidateAbility)) {
+        issue('effects','Rin opening directive requires its exact printed trigger and source',id);
+      }
+      if (candidateAbility.effects.some(effect=>effect.type==='record_master_directive' && rinGemDirective(effect.directive)) &&
+          !isRinGemAbility(str(root.id),cardId,candidateAbility)) {
+        issue('effects','Rin gem requires its exact option shape',id);
       }
       const failure = report.find(r => r.abilityId === id && r.status === 'unsupported');
       const visibility = candidateAbility.visibility;

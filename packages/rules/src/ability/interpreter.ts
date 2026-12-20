@@ -1,3 +1,5 @@
+import { availableRinGem, rinGemDirective, rinGemRoundUse, rinGemUsed, RIN_GEM_EXCHANGE, RIN_GEM_HAND } from './rin-gem';
+import { rinOpeningDirective, rinOpeningSource, rinSealPenaltyDue, RIN_GEM, RIN, RIN_SETUP } from './rin-opening';
 import { ROUND_TABLE_BEACH, commonClassSkillDefinitionIds } from './round-table-beach';
 import { applyNeutralEventLegs, neutralIntimidationEntryFee, neutralEventBansSpecialAttack, neutralEventVortexLocksExit, type MovementLeg } from './event-movement-effects';
 import type {
@@ -3744,6 +3746,10 @@ function sionAbyssOptions(s: GameState, ctx: EffectContext): string[] {
 }
 
 function candidates(s: GameState, ctx: EffectContext, target: RuleNode): string[] {
+  if(target.id===RIN_GEM_HAND && ctx.abilityId===RIN_GEM_EXCHANGE) {
+    const a=abilityDefinition(s,ctx.sourceCardId,ctx.abilityId);
+    return availableRinGem(s,ctx.controllerId,ctx.sourceCardId,a)?.hand??[];
+  }
   if (target.id===TIMED_RETENTION_TARGET) return timedAttackRetentionCandidates(s,ctx.sourceCardId,ctx.controllerId,ctx.abilityId);
   if(target.id===zoukenSiphonTarget.id) {
     const mode=zoukenSiphonMode(s,ctx);
@@ -5690,6 +5696,10 @@ function canChooseBattleLossWaiver(s: GameState, sourceId: string, a: AuthoringA
 }
 
 function canActivate(s: GameState, sourceId: string, a: AuthoringAbility, event?: AbilityEvent): boolean {
+  if (a.effects.some(e=>e.type==='record_master_directive' && rinGemDirective(e.directive))) {
+    const source=card(s,sourceId);
+    return !event && !cardTextSuppressionSource(s,sourceId) && !!availableRinGem(s,source.controllerPlayerId,sourceId,a);
+  }
   if(a.id.startsWith(MOONBACK_PAIR)) {
     const parts=moonbackPairParts(s,sourceId,a.id);
     return !event && parts.length===2 && parts.every(part=>canActivate(s,sourceId,part));
@@ -9703,6 +9713,26 @@ export function settleAdvanceEndLocationDiscards(s:GameState):void {
   }
 }
 function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode): void {
+  if(effect.type==='record_master_directive' && rinGemDirective(effect.directive)) {
+    const a=abilityDefinition(s,ctx.sourceCardId,ctx.abilityId);
+    const available=availableRinGem(s,ctx.controllerId,ctx.sourceCardId,a);
+    if(!available || ctx.event || cardTextSuppressionSource(s,ctx.sourceCardId) ||
+      !exactRestoreValue(effect,a.effects[0])) reject('illegal_action','This gem option is not available');
+    const ids=ctx.selections[RIN_GEM_HAND]??[];
+    if(a.id===RIN_GEM_EXCHANGE) {
+      if(!ids.length) return; // Empty selection cancels with no spent-gem or round receipt.
+      if(ids.length>3 || new Set(ids).size!==ids.length || ids.some(id=>!available.hand.includes(id)))
+        reject('illegal_target','Choose up to three cards you hold');
+      for(const id of ids) if(!moveCard(s,id,'discard',{sourceCardId:ctx.sourceCardId,abilityId:a.id}) || card(s,id).zone!=='discard')
+        reject('illegal_target','A selected card did not enter discard');
+    }
+    const rt=runtime(s), key=rinGemRoundUse(ctx.controllerId,a.id,s.round.roundNumber);
+    rt.usedAbilities[rinGemUsed(ctx.sourceCardId)]=s.round.roundNumber;
+    rt.usedAbilities[key]=(rt.usedAbilities[key]??0)+1;
+    if(a.id===RIN_GEM_EXCHANGE) drawCardsWithAutomaticRecycle(s,ctx,ids.length,[]);
+    else resolveEffectMutable(s,ctx,{type:'adjust_mana',amount:1,player:'controller'});
+    return;
+  }
   if (effect.type === 'arm_movement_competition_suppression') {
     const source = card(s, ctx.sourceCardId);
     const event = ctx.event;
@@ -19063,6 +19093,17 @@ function akashaKenpoQuote(s:GameState,sourceId:string,a:AuthoringAbility):{cards
 }
 function executeAbilityMutable(s: GameState, ctx: EffectContext, livePhaseCommand: boolean): void {
   const a = abilityDefinition(s, ctx.sourceCardId, ctx.abilityId);
+  if (a.effects.some(e=>e.type==='record_master_directive' && rinGemDirective(e.directive))) {
+    if(!livePhaseCommand || ctx.event || Object.keys(ctx.variables).length || Object.keys(ctx.selections).length ||
+      !availableRinGem(s,ctx.controllerId,ctx.sourceCardId,a) || cardTextSuppressionSource(s,ctx.sourceCardId))
+      reject('illegal_action','This gem option is not available');
+    if(a.id===RIN_GEM_EXCHANGE) {
+      runtime(s).pendingDecision=createPrivateOptionalHandPlayInteraction(s,ctx,a,a.effects);
+      return;
+    }
+    executeEffects(s,ctx,a.effects);
+    return;
+  }
   if(a.id===zoukenSiphonId){
     if(!applyZoukenS4(s,ctx,a))reject('illegal_response','Unrecognized battle-end siphon source.');
     return;
@@ -19396,6 +19437,28 @@ function executeAbilityMutable(s: GameState, ctx: EffectContext, livePhaseComman
 
   if (isVoluntaryAbilityUse(a) && (amakusaOriginalLocked(s,ctx.sourceCardId,ctx.controllerId) || infectedSkillUseForbidden(s, ctx.controllerId, ctx.sourceCardId) ||
       useCategoryForbidden(s, ctx.controllerId, ctx.sourceCardId, a))) reject('play_forbidden', 'Opponent skill use is forbidden');
+
+  if (a.effects.some(e=>e.type==='record_master_directive' && rinOpeningDirective(e.directive))) {
+    const owner=rinOpeningSource(s,ctx.controllerId,ctx.sourceCardId,a);
+    const rt=runtime(s), event=ctx.event;
+    if(!owner || !event || !rt.processedEvents.includes(event.id)) return;
+    if(a.id===RIN_SETUP) {
+      if(s.round.roundNumber!==1 || event.type!=='game_start' ||
+        event.id!=='match-session-game-start' || s.cards.some(c=>c.definitionId===RIN_GEM)) return;
+      const target=rt.pack.cards[RIN_GEM];
+      if(!target || !('ownerId' in target) || target.ownerId!==RIN || target.initialPlacement!=='outside_game' ||
+        target.cardType!=='master_skill' || target.mode!=='automatic') return;
+      resolveEffectMutable(s,ctx,{type:'create_card',cardId:RIN_GEM,to:{zone:'skill'},count:10});
+      return;
+    }
+    if(s.round.activePhase!=='round_end' || !roundEndDispatchInProgress.has(s) || event.type!=='round_end' ||
+      !/^phase-[1-9][0-9]*$/.test(event.id) || !rinSealPenaltyDue(s,owner.id)) return;
+    const key='rin-first-round-missed:'+owner.id;
+    if(rt.usedAbilities[key]===1) return;
+    rt.usedAbilities[key]=1;
+    resolveEffectMutable(s,ctx,{type:'adjust_command_seals',amount:-1});
+    return;
+  }
   if (a.id === 'sc-molay-2.preparation' && (!livePhaseCommand || ctx.event ||
       !molayFridayActive(s,ctx.controllerId)))
     reject('illegal_action','Molay preparation requires the active owner to declare the phase ability');
@@ -21486,6 +21549,8 @@ export function advanceAbilityPhase(
   if (next === 'round_end') {
     settleLogicalDayBoundary(copy);
     cleanupOngoing(copy);
+    for(const gem of copy.cards.filter(c=>c.definitionId===RIN_GEM && c.zone==='skill' &&
+        runtime(copy).usedAbilities[rinGemUsed(c.instanceId)]!==undefined)) moveCard(copy,gem.instanceId,'removed_from_game');
   }
   runtime(copy).revision++;
   Object.assign(s, copy);
