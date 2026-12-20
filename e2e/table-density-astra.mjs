@@ -22,7 +22,7 @@ const s = await createServer({
       if (id.endsWith('/V3LiveRuntimeTable.tsx')) {
         const room = 'const room = createMatchRoom({';
         assert.ok(code.includes(room), 'update the test-only pool hook');
-        return code.replace(room, room + " eventPoolId: '" + pool + "',");
+        return code.replace(room, room + " startingMasterIds: ['master.alice','master.fujino','master.sieg','master.fiore','master.bazett','master.akasha','master.akiha'], startingServantIds: ['servant.jaguarman','servant.shuten','servant.sigurd','servant.molay','servant.achilles','servant.baobhan','servant.amakusa'], preserveRosterOrder: true, eventPoolId: '" + pool + "',");
       }
       if (id.endsWith('/seven-authoring-smoke-fixture.ts')) {
         return code.replace('export function projectSevenAuthoringSessionFixture(', `export function projectSevenAuthoringSessionFixture(...args) {
@@ -44,6 +44,7 @@ const s = await createServer({
             }));
             for (const zone of ['hand','skills']) {
               const template = f.cards.find(c => c.instanceId === f.self[zone][0]);
+              if (!template) throw Error('No projected card template for ' + zone);
               for (let i = 0; i < 22; i++) {
                 const instanceId = 'extra-' + zone + i;
                 f.cards.push({...template, instanceId});
@@ -117,7 +118,7 @@ const report = { base:sha, browser:'Chromium ' + b.version(), pool, view:'local 
 try {
   const p = await b.newPage({ reducedMotion:'reduce' });
   const errors = [];
-  p.on('pageerror', e => errors.push(e.message.slice(0,150)));
+  p.on('pageerror', e => { console.error('Page error:', e.stack); errors.push(e.message.slice(0,150)); });
   const url = s.resolvedUrls.local[0] + '?prototype=f04-live';
   for (const n of [4,7,0,1,2]) {
     await p.goto(url + (n ? '#' + n : ''), {waitUntil:'domcontentloaded'});
