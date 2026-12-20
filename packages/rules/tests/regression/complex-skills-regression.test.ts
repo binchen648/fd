@@ -200,11 +200,14 @@ const strongMasterAbilityIds = [
   'volumen.slash',
   'volumen.tracking',
   'volumen.boiling-blood',
+  'kayneth.ascension.retain-attacks',
+  'kayneth.ascension.reveal-volumen',
   // Shinji (4)
   'drain-command.enter-miyama',
   'useless-person.setup',
   'clown.lose-command-seal',
   'false-attendant-book.first-empty-seals',
+  'shinji.ascension.grail-core',
   // Kiritsugu (4)
   'magus-killer.setup',
   'time-alter.action',
@@ -216,6 +219,7 @@ const strongMasterAbilityIds = [
   'military.attach-support-shot',
   'support-shot.append-only',
   'support-shot.suppress',
+  'maiya.ascension.dessert-fanatic',
   // Gatou
   'seeker.battle-end-reward',
   'seeker.meditation',
