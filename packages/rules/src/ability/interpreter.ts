@@ -23,6 +23,7 @@ import { WITCH_EVENT_UPGRADE, witchEventUseKey, witchPaidPowerSpec, isWitchLegac
 import { ATTACK_ENTRY_RECEIPT_PREFIX, recordAttackEntry } from './attack-entry-facts';
 import { settleTerrainUpkeep } from './unclaimed-terrain-upkeep-capability';
 import { acceptsTimedRetentionAbility, hasTimedAttackRetention, installTimedAttackRetention, timedAttackRetentionCandidates, TIMED_RETENTION_EFFECT, TIMED_RETENTION_TARGET, IRISVIEL_MAGIC_ATTACK_EFFECT, KAYNETH_RETAIN_ATTACK } from './timed-attack-retention';
+import { acceptsMaiyaDessert, MAIYA_DESSERT_EFFECT, MAIYA_SUPPORT_SHOT, maiyaDessertCandidates, trustedMaiyaDessert } from './maiya-ascension';
 import { isKiritsuguAscensionCardCreationShape, isKiritsuguAscensionStockAbility, trustedKiritsuguAscensionStock, KIRITSUGU_ASCENSION_ABILITY, KIRITSUGU_ORIGIN_BULLET } from './kiritsugu-ascension';
 import { fixedResourceCostTypes, fixedResourceCosts, hasFixedResourceCosts, resourceCostReceipt, type FixedResourceCost } from './fixed-resource-costs';
 import { ALICE_TAX, ALICE_LOSS, ALICE_DEPLOY, ALICE_MIRROR, ALICE_DEPLOY_EFFECT, ALICE_MIRROR_EFFECT, ALICE_SACRIFICE, ALICE_SACRIFICE_EFFECT, ALICE_SHARED_EFFECT, ALICE_TERRAIN_EFFECT, aliceAscensionSource, alicePhantom, aliceLossRoundKey, aliceNativeSource, presentInExactField } from './alice-play-and-loss';
@@ -8721,7 +8722,7 @@ export function discardRevealedOkitaBattleWeakness(s:GameState,id:string,playerI
   const c=s.cards.find(x=>x.instanceId===id);
   if (c?.ownerPlayerId===playerId && c.controllerPlayerId===playerId && isOkitaWeaknessInHand(s,c)) moveCard(s,id,'discard');
 }
-function moveCard(s: GameState, id: string, zone: string, origin?: { sourceCardId: string; abilityId: string }): number {
+function moveCard(s: GameState, id: string, zone: string, origin?: { sourceCardId: string; abilityId: string; preservePrivateExile?: true }): number {
   const physical=card(s,id);
   if(physical.zone==='attack_area'&&zone!=='attack_area'){dropWitchEventBoost(s,{attack:id});removeCoreRetention(s,physical);}
   if (akashaTemporary(s,physical) && ['field','attack_area'].includes(physical.zone) && !['field','attack_area'].includes(zone))
@@ -8738,7 +8739,10 @@ function moveCard(s: GameState, id: string, zone: string, origin?: { sourceCardI
     delete runtime(s).logicalDayCounterArms![id];
   if (!['hand', 'deck', 'discard', 'field', 'skill', 'attack_area', 'removed_from_game', 'looked_cards'].includes(zone)) reject('unsupported', 'Unmapped destination zone');
   const c = card(s, id); const fromZone = c.zone; const prevVisibility = c.visibility; const moved = fromZone === zone ? 0 : 1; const enteredSkillZone = moved === 1 && zone === 'skill'; c.zone = zone;
-  c.visibility = zone === 'field' || zone === 'attack_area' || zone === 'removed_from_game' ? { scope: 'public' } : { scope: 'owner_only', ownerPlayerId: c.ownerPlayerId };
+  const privateExile = origin?.preservePrivateExile && zone === 'removed_from_game' &&
+    (fromZone === 'hand' || fromZone === 'deck') && prevVisibility.scope !== 'public';
+  c.visibility = !privateExile && (zone === 'field' || zone === 'attack_area' || zone === 'removed_from_game')
+    ? { scope: 'public' } : { scope: 'owner_only', ownerPlayerId: c.ownerPlayerId };
   if (!['field', 'attack_area'].includes(zone)) {
     if (runtime(s).cardState[id]) { runtime(s).cardState[id]!.active = false; delete runtime(s).cardState[id]!.boardLocationId; }
     clearTransientCardTransformState(s, id);
@@ -10767,6 +10771,24 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
       r.events.push({type:'source_card_revealed',playerId:p.id,sourceCardId:ascension.instanceId,abilityId:a.id,triggerEventId:ctx.event.id});
       return;
     }
+    case MAIYA_DESSERT_EFFECT: {
+      if (Object.keys(effect).length !== 1 || !trustedMaiyaDessert(s,ctx,a))
+        reject('invalid_event','Dessert Fanatic requires the native ascension unlock');
+      let removed = 0;
+      for (const candidate of maiyaDessertCandidates(s,p.id)) {
+        if (moveCard(s,candidate.instanceId,'removed_from_game',{
+          sourceCardId:ctx.sourceCardId,abilityId:ctx.abilityId,preservePrivateExile:true,
+        }) && candidate.zone === 'removed_from_game') removed++;
+      }
+      if (removed) {
+        const gain=grantMana(s,p.id,2*removed,{source:'generic',sourceCardId:ctx.sourceCardId});
+        if (gain.actualAmount) notifyManaAdjusted(s,p.id,gain.before,gain.after,{
+          controllerId:p.id,sourceCardId:ctx.sourceCardId,abilityId:ctx.abilityId,
+        });
+      }
+      resolveEffectMutable(s,ctx,{type:'create_card',cardId:MAIYA_SUPPORT_SHOT,to:{zone:'skill'}});
+      return;
+    }
     case MASTER_ASCENSION_UNLOCK_EFFECT: {
       if(!canExecuteMasterAscensionUnlock(s,ctx,a))reject('invalid_source','Master ascension unavailable');
       const source=card(s,ctx.sourceCardId);source.visibility={scope:'public'};
@@ -10792,6 +10814,8 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
       if(positionPassive)revealPositionCapabilitySource(s,context(s,granted,positionPassive.id));
       const kiritsuguStock = ascensionDef?.abilities.find(entry => isKiritsuguAscensionStockAbility(entry, ascensionDef, r.pack.cards[KIRITSUGU_ORIGIN_BULLET]));
       if (kiritsuguStock) revealPositionCapabilitySource(s,context(s,granted,kiritsuguStock.id));
+      const maiyaDessert = ascensionDef?.abilities.find(entry => acceptsMaiyaDessert(ascensionDef.id,entry));
+      if (maiyaDessert) revealPositionCapabilitySource(s,context(s,granted,maiyaDessert.id));
       processEvent(s,{id:nextId(s,'master-ascension-unlocked'),type:'after_master_ascension_unlocked',playerId:p.id,sourceCardId:granted});
       if(p.masterCardId===SIEG_MASTER)revealSiegSynchronization(s,p.id);
       return;
