@@ -1,0 +1,26 @@
+{
+  "schemaVersion": "fd-card-authoring-v1",
+  "archiveType": "master_skill_card_archive",
+  "id": "master.u-olga-marie",
+  "name": "U-奥尔加玛丽",
+  "class": "Master",
+  "publicInformation": {
+    "type": "master_package",
+    "initialRoster": "replacement_only",
+    "role": "alien_god"
+  },
+  "sources": [{
+    "id": "original_identity",
+    "type": "chm_page",
+    "path": "chm-extract/U-奥尔加玛丽.htm",
+    "pageTitle": "U-奥尔加玛丽",
+    "imageOrder": ["chm-extract/图包/ScreenShot_2025-10-30_181535_018.png"],
+    "imageSha256": "9d041967a0cbe9cd3ff8a57af7a3ae84a875dfbc2b2883c20c271abbdccdc9e1"
+  }],
+  "sourcePolicy": {
+    "scope": "Olive Branch identity replacement only",
+    "identitySource": "chm-extract/图包/ScreenShot_2025-10-30_181542_594.png",
+    "excluded": "Independent game-start identity, apostles, and Gravity Circle are not admitted by this archive."
+  },
+  "cards": []
+}

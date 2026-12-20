@@ -2,7 +2,7 @@
   "schemaVersion": "fd-playtest-evidence-report-v1",
   "packId": "fd-playtest-v1",
   "summary": {
-    "masters": 33,
+    "masters": 34,
     "servants": 102,
     "events": 80,
     "blockingIssues": 0
@@ -4252,6 +4252,32 @@
       "imageIndex": 2,
       "reviewedAgainstImage": true,
       "issueCodes": []
+    },
+    {
+      "entityId": "master.u-olga-marie",
+      "displayName": "U-奥尔加玛丽",
+      "entityKind": "master",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/U-奥尔加玛丽.htm",
+      "imagePath": "chm-extract/图包/ScreenShot_2025-10-30_181535_018.png",
+      "imageIndex": 0,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
+      "entityId": "master.u-olga-marie.overview",
+      "displayName": "U-奥尔加玛丽",
+      "entityKind": "master_overview",
+      "capabilityStatus": "FULL",
+      "htmPath": "chm-extract/U-奥尔加玛丽.htm",
+      "imagePath": "chm-extract/图包/ScreenShot_2025-10-30_181535_018.png",
+      "imageIndex": 0,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
     },
     {
       "entityId": "master.waver",
@@ -13073,6 +13099,20 @@
       "code": "SOURCE_ASSET_UNVERIFIED",
       "message": "master.sion.skill.s9 source image was not verified in this checkout: ../../Fate_Domination-开发版/images/masters/紫苑·艾尔特纳姆.png",
       "entityId": "master.sion.skill.s9",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "master.u-olga-marie source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-10-30_181535_018.png",
+      "entityId": "master.u-olga-marie",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "master.u-olga-marie.overview source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-10-30_181535_018.png",
+      "entityId": "master.u-olga-marie.overview",
       "field": "source.imagePath",
       "blocking": false
     },

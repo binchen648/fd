@@ -1,12 +1,25 @@
+import { climaxSituations, situationById } from '../../src/core/match-situations';
 import { expect, it } from 'vitest';
 import pack from '../../../../data/generated/fd-playtest-v1.content-library.json';
-import { MatchSession, restoreMatchSession } from '../../src/match-session';
+import { MatchSession, restoreMatchSession, listPlayableStartingMasterIds } from '../../src/match-session';
+import { MatchRoom } from '../../src/match-room';
 import { ALIEN_CLIMAX_IDS, alienClimaxAtRound, oliveBranchSource, settleOlgaRoundEightReplacement } from '../../src/ability/olga-olive-branch';
 import { advanceAbilityPhase } from '../../src/ability/interpreter';
 import { finishOpening } from '../acceptance/seven-roster-test-helpers';
 
 const olga='master.olga-marie';
 const olive=olga+'.skill.ascension';
+const alien='master.u-olga-marie';
+
+it('registers the authentic U-Olga identity for replacement only, never ordinary room draft',()=>{
+  expect(pack.rules.characters[alien]).toMatchObject({id:alien,kind:'master',name:'U-奥尔加玛丽',
+    publicInformation:{initialRoster:'replacement_only',role:'alien_god'}});
+  const profile=pack.masters.find(master=>master.id===alien);
+  expect(profile?.source.imagePath).toMatch(/181535_018\.png$/);
+  expect(profile?.skillCardIds).toEqual([]);
+  expect(listPlayableStartingMasterIds()).not.toContain(alien);
+  expect(()=>new MatchRoom({startingMasterIds:[alien,'master.bazett','master.kayneth','master.shinji','master.kiritsugu','master.maiya','master.gatou']})).toThrow(/master/i);
+});
 
 it.each(['round-eight','round-nine','formal-incomplete-catalogue'] as const)('uses real unlocked Olive Branch for %s: replacement or elimination substitution',lane=>{
   const shakespeare='servant.shakespeare';
@@ -20,16 +33,13 @@ it.each(['round-eight','round-nine','formal-incomplete-catalogue'] as const)('us
   const runtime=s.abilityRuntime!;
   const source=s.cards.find(c=>c.ownerPlayerId===p.id&&c.definitionId===shakespeare+'.skill.sc-shakespeare-2')!;
   expect(runtime.pack.cards[olive]).toMatchObject({id:olive,ownerId:olga,initialPlacement:'outside_game'});
-  const alien='master.u-olga-marie';
-  if(lane!=='formal-incomplete-catalogue') runtime.pack.characters={...runtime.pack.characters,[alien]:{id:alien,name:'异星神',kind:'master',cardIds:[],
-    publicInformation:{initialRoster:'replacement_only'}}};
   advanceAbilityPhase(s,'action',8);
   s.round.prioritySeat=p.seat;
   p.locationId='miyama_town';
   const unlock=session.dispatchPlayerAction(p.id,{type:'activate_ability',cardInstanceId:source.instanceId,abilityId:'sc-shakespeare-2.role-reversal'});
   expect(unlock.ok,JSON.stringify(unlock.rejection)).toBe(true);
   if(lane==='formal-incomplete-catalogue'){
-    expect(runtime.pack.characters?.[alien]).toBeUndefined();
+    expect(runtime.pack.characters?.[alien]?.publicInformation.initialRoster).toBe('replacement_only');
     const restored=restoreMatchSession(session.serializeSession());
     expect(oliveBranchSource(restored.state,p.id)?.definitionId).toBe(olive);
     restored.state.round={...restored.state.round,roundNumber:8,activePhase:'round_end'};
@@ -40,8 +50,8 @@ it.each(['round-eight','round-nine','formal-incomplete-catalogue'] as const)('us
     return;
   }
   if(lane==='round-eight'){
-    const normal=['normal:9','normal:10','normal:11'];
-    const registry=new Map(ALIEN_CLIMAX_IDS.map((id,index)=>[id,{id,isClimax:true,minimumRemainingPlayers:4-index}]));
+    const normal=climaxSituations.map(row=>row.id);
+    const registry=situationById;
     s.situationDeck=['untouched',...normal];
     s.round={...s.round,roundNumber:8,activePhase:'round_end'};
     const cardsBefore=s.cards.map(c=>c.instanceId);
