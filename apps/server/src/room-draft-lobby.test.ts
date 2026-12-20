@@ -172,7 +172,7 @@ describe('Real Multiplayer Lobby, Empty Seats, Disjoint Draft & Exact Roster Bin
     // Privacy check: P1's serialized projection must NOT contain P2's servant choices
     const hostSerialized = JSON.stringify(hostDraftMsg.projection);
     for (const p2ServantId of p2My.servantChoices) {
-      expect(hostSerialized).not.toContain(p2ServantId);
+      expect(hostSerialized).not.toContain(JSON.stringify(p2ServantId));
     }
 
     // 6. P1 locks Master & Servant -> waits in Loading Hall (lockedCount = 6)
@@ -192,8 +192,8 @@ describe('Real Multiplayer Lobby, Empty Seats, Disjoint Draft & Exact Roster Bin
     const p2SeesP1Locked = await p2Ws.next(
       (m) => m.type === 'server:projection' && m.projection.draft?.lockedCount === 6,
     );
-    expect(JSON.stringify(p2SeesP1Locked)).toContain(chosenP1Master);
-    expect(JSON.stringify(p2SeesP1Locked)).not.toContain(chosenP1Servant);
+    expect(JSON.stringify(p2SeesP1Locked)).toContain(JSON.stringify(chosenP1Master));
+    expect(JSON.stringify(p2SeesP1Locked)).not.toContain(JSON.stringify(chosenP1Servant));
 
     // 7. P2 locks Master & Servant -> room automatically transitions to 'running' with exact seat binding!
     const chosenP2Master = p2My.masterChoices[2]!;
