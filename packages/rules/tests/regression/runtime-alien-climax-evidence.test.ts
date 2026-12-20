@@ -92,4 +92,10 @@ it('publishes the committed Fantasy Tree winner ahead of VP and restores the out
   expect(restored.state.lostbeltEventPile).toEqual(state.lostbeltEventPile);
   expect(restored.projectToClientState(leader!.id).outcome).toMatchObject(expected);
   expect(restored.logs.filter(log=>log.type==='final_scoring')).toHaveLength(1);
+  // A retained nonblocking host directive is read-only after this special ending.
+  restored.state.modeState={...restored.state.modeState,masterDirectives:[{
+    id:'historical-r11-directive',directive:'spend_command_spell',controllerId:alien!.id,round:11,
+  }]};
+  expect(restored.consumeDirective('historical-r11-directive')).toBe(false);
+  expect(restored.logs.some(log=>log.type==='directive_consumed' && log.message==='historical-r11-directive')).toBe(false);
 });

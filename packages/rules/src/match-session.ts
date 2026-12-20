@@ -6072,7 +6072,8 @@ export class MatchSession {
 
   consumeDirective(id: string): boolean {
     const outcome = this.standardOutcome();
-    if (outcome?.reason === 'morgan_ideal' || outcome?.reason === 'saber_excalibur' || outcome?.kind === 'co_winners') return false;
+    if (outcome?.reason === 'morgan_ideal' || outcome?.reason === 'saber_excalibur' ||
+        outcome?.reason === 'alien_fantasy_tree' || outcome?.kind === 'co_winners') return false;
     if (id.startsWith('host:')) {
       const index = Number(id.slice('host:'.length)) - 1;
       const hostRequests = this.state.abilityRuntime?.hostRequests;
