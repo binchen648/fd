@@ -22324,6 +22324,7 @@ function resolveIndiaExpansionAt(s:GameState,ctx:EffectContext,locationId:Locati
     ...(eventDefinition?.battleModifiers?.length?{battleModifiers:eventDefinition.battleModifiers}:{})});
   runtime(s).eventRuleZoneRevision++;
   runtime(s).events.push({type:'india_expansion_placed',playerId:ctx.controllerId,sourceCardId:ctx.sourceCardId,details:{locationId,eventCardId,round:String(s.round.roundNumber)}});
+  if(blankEarthIsCurrent(s))announceEventPlacementReveal(s,s.eventPlacements.length-1);
 }
 function settleNeutralFirstEntryMana(s: GameState, entry: AbilityEvent): void {
   if ((entry.type !== 'after_controller_enters_location' && entry.type !== 'after_player_deployed_to_location') ||

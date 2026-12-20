@@ -1,3 +1,4 @@
+import { indiaEventDefinition } from '../ability/peperoncino-era-cycle';
 import { HUMAN_WISDOM } from '../ability/event-unified-human-wisdom';
 import { PROPER_HUMAN_HISTORY } from '../ability/event-proper-human-history';
 import { FAIRY_ROUND_TABLE } from '../ability/event-fairy-round-table';
@@ -22,7 +23,7 @@ export function publicEventSource(state:GameState, placement:EventPlacementState
   if (placement.visibility.scope!=='public') return;
   const id=placement.eventCardId, pack=state.abilityRuntime?.pack;
   const developmentEvent = [ETERNAL_ICE_FLAME, CREATION_DESTRUCTION, FAIRY_ROUND_TABLE, PROPER_HUMAN_HISTORY, HUMAN_WISDOM].find(event => event.id === id);
-  const name=pack?.eventRules?.[id]?.name??pack?.eventCatalog?.[id]?.name??developmentEvent?.name;
+  const name=pack?.eventRules?.[id]?.name??pack?.eventCatalog?.[id]?.name??developmentEvent?.name??indiaEventDefinition(id)?.name;
   return {definitionId:id,placementLocationId:placement.locationId,
     battlefieldId:groupLocation(state,moonEventEffectLocation(state,placement.locationId)),
     ...(name?{name}:{}),...(placement.publicRevealId?{publicRevealId:placement.publicRevealId}:{})};

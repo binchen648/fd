@@ -69,7 +69,7 @@ import {assignDeploymentTerrain,normalizeTerrainState,releaseTerrain} from './ab
 import { resolveStandardRoundEnd, type StandardMatchOutcome } from './core/elimination-resolver';
 import { fantasyTreeWinnerEvidence } from './ability/alien-climax-evidence';
 import { PRE_DRAW_EXPANSION } from './ability/lostbelt-predraw-expansion';
-import { whiteoutWindowSource, WHITEOUT_RESPONSE } from './ability/alien-blank-earth';
+import { blankEarthIsCurrent, whiteoutWindowSource, WHITEOUT_RESPONSE } from './ability/alien-blank-earth';
 import {
   advanceAbilityPhase, calculateCardPower, settleAdvanceEndLocationDiscards,
   readSaberExcaliburVictory,
@@ -3841,6 +3841,9 @@ export class MatchSession {
     this.consumeAppliedDirectives();
     if (result.ok && (resolvingReveal || openingCrypterExpansion || openingDeckReplacement || openingVolumen || openingVolumenRecycle || respondingToEventChallenge) && !this.hasPendingInteraction(this.state)) {
       if (this.state.round.activePhase === 'round_start') this.startRound(this.state.round.roundNumber, this.state, this.state.round.startingSeat);
+      // An R9 event revealed during deployment pauses the already-committed seat.
+      if (respondingToEventChallenge && this.state.round.activePhase === 'advance' &&
+          blankEarthIsCurrent(this.state) && this.priorityPlayer()?.locationId) this.advanceToNextDecision();
       if (this.state.round.activePhase === 'action' && (resolvingReveal || modeStateOf(this.state).challengeOpeningResume === true)) {
         delete modeStateOf(this.state).challengeOpeningResume;
         this.finishActionReveal();
@@ -5468,6 +5471,7 @@ export class MatchSession {
       e.type !== 'visual_side_deck_draw_committed' && e.type !== 'visual_discard_return_committed' &&
       e.type !== 'visual_card_transition_committed' && e.type !== 'master_ascension_used' &&
       e.type !== 'opponent_skill_turned_face_down' && e.type !== 'opponent_category_banned' &&
+      e.type !== 'whiteout_event_offered' &&
       !(e.type === 'victory_points_committed' && e.visibility !== undefined && e.visibility !== 'public'));
   }
 

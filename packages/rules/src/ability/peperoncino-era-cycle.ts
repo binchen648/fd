@@ -1,4 +1,5 @@
 import type { GameState } from '../schema/game';
+import { eventAffectsPlayer } from './alien-blank-earth';
 import type { AbilityEvent,AuthoringAbility,RuleNode } from './types';
 import type { LocationId } from '../schema/location';
 import { getEnabledLocations } from '../core/map-engine';
@@ -57,15 +58,18 @@ export function indiaOpponentImmune(s:GameState,playerId:string):boolean{
    c.zone==='skill'&&c.visibility.scope==='public'&&cards?.[c.definitionId]?.abilities.some(a=>a.id===INDIA_IMMUNITY_ABILITY&&
    a.kind==='passive'&&a.effects[0]?.type==='india_event_opponent_immunity'));
 }
+function activeIndiaTowns(s:GameState,playerId:string|undefined,loc:string){
+ if(!playerId||currentIndiaCycle(s)?.controllerId!==playerId)return [];
+ return s.eventPlacements.filter(p=>p.locationId===loc&&p.visibility.scope==='public'&&
+   indiaEventDefinition(p.eventCardId)?.kind==='town'&&eventAffectsPlayer(s,p,playerId));
+}
 export function indiaTownLocked(s:GameState,playerId:string|undefined,loc:string):boolean{
- if(!playerId||currentIndiaCycle(s)?.controllerId!==playerId)return false;
- return s.eventPlacements.some(p=>p.locationId===loc&&p.visibility.scope==='public'&&indiaEventDefinition(p.eventCardId)?.kind==='town');
+ return activeIndiaTowns(s,playerId,loc).length>0;
 }
 export function indiaTownTerrain(s:GameState,playerId:string,loc:string):number{
  const st=currentIndiaCycle(s);
- if(!st||!indiaTownLocked(s,playerId,loc)||!s.abilityRuntime?.deploymentHistoryThisRound?.byPlayer[playerId]?.includes(loc))return 0;
- return s.eventPlacements.filter(p=>p.locationId===loc&&p.visibility.scope==='public'&&indiaEventDefinition(p.eventCardId)?.kind==='town')
-   .reduce((sum,p)=>sum+(p.victoryPoints??currentEraValue(st)??0),0);
+ if(!st||!s.abilityRuntime?.deploymentHistoryThisRound?.byPlayer[playerId]?.includes(loc))return 0;
+ return activeIndiaTowns(s,playerId,loc).reduce((sum,p)=>sum+(p.victoryPoints??currentEraValue(st)??0),0);
 }
 export function currentEraValue(st:EraCycleState){return st.age===5?st.size:st.age>=1&&st.age<=4?5-st.age:undefined;}
 export function qualifiesForExpansion(s:GameState,st:EraCycleState,e:AbilityEvent){
