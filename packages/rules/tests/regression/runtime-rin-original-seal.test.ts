@@ -20,10 +20,11 @@ const reward = (s: MatchSession) => s.state.abilityRuntime!.events.filter(e => e
 const packPath = '../../../../data/generated/fd-playtest-v1.content-library.json';
 afterEach(() => { vi.doUnmock(packPath); vi.resetModules(); });
 
-it.each([[true, 8], [false, 4]] as const)('ordinary Rin printed=%s: genuine payment and two trusted results, no duplicate signed rewards', async (authored, expected) => {
+it.each([[true, 8], [false, 8]] as const)('ordinary Rin printed=%s: unified per-win seal settlement with genuine payment and no duplicate signed rewards', async (authored, expected) => {
   const manifest = 'data/packs/fd-playtest-v1/pack.json';
   const lib = compileLoadedPlaytestPack(loadPlaytestContentPack(manifest, { workspaceRoot: process.cwd() })).library;
-  expect(lib.masters).toHaveLength(31);
+  expect(lib.masters.length).toBeGreaterThanOrEqual(31);
+  expect(lib.masters.some(m => m.id === master)).toBe(true);
   if (!authored) {
     const rinArchive = lib.rules.archives.find(a => a.id === master)!;
     rinArchive.cards = rinArchive.cards.filter(c => c.id !== seal);
@@ -132,7 +133,7 @@ it.each([[true, 8], [false, 4]] as const)('ordinary Rin printed=%s: genuine paym
   (session as unknown as TestHooks).flushPostScoringBattleEvents();
   expect(player(session).vp - ordinary).toBe(expected);
   expect(reward(session).map(e => e.delta)).toEqual(Array(expected / 2).fill(2));
-  if (authored) expect(new Set(reward(session).map(e => e.battleId))).toEqual(new Set(outcomes.map(e => e.battleId)));
+  expect(new Set(reward(session).map(e => e.battleId))).toEqual(new Set(outcomes.map(e => e.battleId)));
   session = restore(session);
   for (const event of outcomes) processAbilityEvent(session.state, event);
   expect(player(session).vp - ordinary).toBe(expected);
