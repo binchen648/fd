@@ -1,3 +1,4 @@
+import { debitManaPayment } from '../core/rule-overrides';
 import type { GameState } from '../schema/game';
 import { getEnabledLocations } from '../core/map-engine';
 import { acceptsAmakusaLinkedShape, isCurrentAmakusaVassal } from './amakusa-linked-copy';
@@ -37,7 +38,7 @@ export function commitAmakusaMana(s:GameState,quote:AmakusaManaQuote):void {
     r.events.push({type:'source_card_revealed',playerId:quote.leaderId,sourceCardId:c.instanceId,abilityId:AMAKUSA_MANA_ABILITY});
   }
   const before=leader.mana;
-  leader.mana--;
+  debitManaPayment(s,leader.id,1);
   ((r.structuredPlayerFlagsByPlayer??={})[quote.borrowerId]??={})[roundKey]=s.round.roundNumber;
   r.events.push({type:'amakusa_mana_contributed',playerId:leader.id,controllerId:quote.borrowerId,sourceCardId:c.instanceId,
     abilityId:AMAKUSA_MANA_ABILITY,resource:'mana',before,after:leader.mana,delta:-1});

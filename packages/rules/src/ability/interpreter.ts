@@ -8,6 +8,7 @@ import { blankEarthIsCurrent, commitWhiteoutResponse, eventAffectsPlayer, offerW
 import { DIVINE_OCEAN, DIVINE_OCEAN_ACTION, finishOceanAction, oceanCanActivate, oceanDecision, openOceanAction, settleOceanEntry, stageOceanPower } from './event-divine-ocean';
 import { recordMountainAdvanceDeployment } from './event-interstellar-mountain-range';
 import { borrowedInTransit, setBorrowedInTransit, readPhysicalEventDeck, writePhysicalEventDeck, splicePhysicalEventDeck } from './borrowed-event-identity';
+import { commitSealInventory } from './seal-inventory';
 import { classifyAdjustedSeals, sealReceiptSemantic } from './seal-mutation';
 import { availableRinGem, rinGemDirective, rinGemRoundUse, rinGemUsed, RIN_GEM_EXCHANGE, RIN_GEM_GANDR, RIN_GEM_HAND } from './rin-gem';
 import {
@@ -215,7 +216,7 @@ import { clearTransientCardTransformState, getEffectiveCardAttributes, isStoredC
 import { isStoredModeGate } from './stored-mode-gate';
 import { SHIROU_SWORD, SHIROU_SWORD_CLIMAX, SHIROU_SWORD_AURA, isShirouSwordAura } from './shirou-golden-sword';
 import { SHIROU_MASTER } from './shirou-elimination-rescue';
-import { applyTimedGlobalResourceSuppression, expireTimedGlobalResourceSuppression, isAcceptedTimedGlobalResourceSuppression, isTimedGlobalResourceSuppressionValidForRestore, timedResourceSuppressed, TIMED_GLOBAL_RESOURCE_SUPPRESSION, canViewOpponentDiscard, commandSpellPhaseOverride, grantMana, grantMordredBurstLossRefund, isLocationResourceGainForbidden, isClimaxRound, manaGrantHasEffect, notifyManaAdjusted, notifyManaSpent, canTransferManaUnderBalancePolicy, debitManaPayment, holdsAtLeastMana, loseMana, quoteOwnManaPayment, spendMana, ignoresSituationPlayForbid, installGameStartRuleOverride, installRulerSealMovementLock, isExactGameStartRuleOverrideEffect, movementLockedByPersistentRule, persistentExtraAttackAllowance, rulerSealMovementLocked, situationForbidsAttribute } from '../core/rule-overrides';
+import { commitQuotedManaDebit, commitResolvedManaLoss, applyTimedGlobalResourceSuppression, expireTimedGlobalResourceSuppression, isAcceptedTimedGlobalResourceSuppression, isTimedGlobalResourceSuppressionValidForRestore, timedResourceSuppressed, TIMED_GLOBAL_RESOURCE_SUPPRESSION, canViewOpponentDiscard, commandSpellPhaseOverride, grantMana, grantMordredBurstLossRefund, isLocationResourceGainForbidden, isClimaxRound, manaGrantHasEffect, notifyManaAdjusted, notifyManaSpent, canTransferManaUnderBalancePolicy, debitManaPayment, holdsAtLeastMana, loseMana, quoteOwnManaPayment, spendMana, ignoresSituationPlayForbid, installGameStartRuleOverride, installRulerSealMovementLock, isExactGameStartRuleOverrideEffect, movementLockedByPersistentRule, persistentExtraAttackAllowance, rulerSealMovementLocked, situationForbidsAttribute } from '../core/rule-overrides';
 import { boundCardInfo } from './binding-cards';
 import { cleanupStatuses, hasPlayerStatus, installStatus } from './status';
 import { movementLockAt } from './movement-locks';
@@ -5514,9 +5515,9 @@ function canPayFixedResourceCosts(s: GameState, controllerId: string, costs: rea
 function debitFixedResourceBalances(s: GameState, controllerId: string, costs: readonly FixedResourceCost[]): void {
   const owner = player(s, controllerId);
   for (const cost of costs) {
-    if (cost.resource === 'mana') owner.mana -= cost.amount;
+    if (cost.resource === 'mana') commitQuotedManaDebit(owner, cost.amount);
     else if (cost.resource === 'victory_points') setVictoryPoints(owner,owner.vp-cost.amount);
-    else (owner as { commandSpells?: number }).commandSpells = resourceBalance(s, controllerId, cost.resource) - cost.amount;
+    else commitSealInventory(owner as { commandSpells?: number },{kind:'payment',amount:cost.amount});
   }
 }
 
@@ -26320,7 +26321,7 @@ function playBatch(s: GameState, playerId: string, choices: BabylonPlay[], quota
     const actor=player(s,playerId),before=actor.mana,requested=Math.ceil(actualBatchMana/2);
     if (before>0) {
       revealPositionCapabilitySource(s,context(s,aliceTaxSource.instanceId,ALICE_TAX));
-      actor.mana=Math.max(0,before-requested);
+      commitResolvedManaLoss(actor,requested);
       runtime(s).events.push({type:'multi_presence_post_play_mana_lost',playerId,
         sourceCardId:aliceTaxSource.instanceId,abilityId:ALICE_TAX,resource:'mana',
         before,after:actor.mana,delta:actor.mana-before,requestedDelta:-requested});

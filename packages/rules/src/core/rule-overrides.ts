@@ -1,3 +1,5 @@
+import { commitExactManaBalance, commitQuotedManaDebit, commitResolvedManaLoss } from './mana-balance-writes';
+export { commitExactManaBalance, commitQuotedManaDebit, commitResolvedManaLoss } from './mana-balance-writes';
 import { hasSakuraCorruptedChalice } from '../ability/sakura-master';
 import { akihaManaGainAmount } from '../ability/akiha-red-vermilion';
 import {observeBeastManaGain} from '../ability/chaos-beast-deck';
@@ -456,7 +458,7 @@ export function setManaBalance(state:GameState,playerId:string,targetAmount:numb
   if(!player||!Number.isSafeInteger(targetAmount)||targetAmount<0)throw new Error('Invalid mana balance.');
   const before=player.mana;
   const after=hasSakuraCorruptedChalice(state,playerId)?before:targetAmount;
-  if(after!==before)player.mana=after;
+  if(after!==before)commitExactManaBalance(player,after);
   return {before,after};
 }
 
@@ -465,9 +467,8 @@ export function loseMana(state: GameState, playerId: string, requestedAmount: nu
   const player=state.players.find(candidate=>candidate.id===playerId);
   if (!player || !Number.isSafeInteger(requestedAmount) || requestedAmount<0) throw new Error('Invalid mana loss.');
   const before=player.mana;
-  const after=hasSakuraCorruptedChalice(state,playerId) ? before : Math.max(0,before-requestedAmount);
-  if(after!==before)player.mana=after;
-  return {before,after,actualAmount:before-after};
+  const actualAmount=hasSakuraCorruptedChalice(state,playerId) ? 0 : commitResolvedManaLoss(player,requestedAmount);
+  return {before,after:player.mana,actualAmount};
 }
 
 /** Affordability for a fixed own cost. Undefined is illegal; zero can be a successful quote. */
@@ -484,7 +485,7 @@ export function debitManaPayment(state:GameState,playerId:string,amount:number):
   if(actual===undefined)throw new Error('Invalid mana payment.');
   if(actual>0){
     const player=state.players.find(candidate=>candidate.id===playerId)!;
-    player.mana -= actual;
+    commitQuotedManaDebit(player,actual);
   }
   return actual;
 }

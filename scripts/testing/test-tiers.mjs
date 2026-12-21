@@ -11,6 +11,7 @@ const fast = [
   'packages/rules/tests/regression/mana-balance-writer-boundary.test.ts',
   'packages/rules/tests/regression/deferred-cost-gate.test.ts',
   'packages/rules/tests/regression/seal-mutation-categories.test.ts',
+  'packages/rules/tests/regression/seal-inventory-boundary.test.ts',
   'scripts/tests/test-tiers-performance.test.ts',
   'scripts/tests/invariant-validator.test.ts',
   'scripts/tests/invariant-runner.test.ts',

@@ -1,3 +1,5 @@
+import { commitSealInventory } from './seal-inventory';
+import { classifyAdjustedSeals, sealReceiptSemantic } from './seal-mutation';
 import { commitObservedAbilityVictoryPoints } from './definition-resource-binding-capability';
 import { recordAttackEntry } from './attack-entry-facts';
 import { hasFounder } from './zouken-seal-substitution';
@@ -2257,13 +2259,14 @@ function adjustCommandSeals(
   if (!Number.isSafeInteger(before) || !Number.isSafeInteger(after) || after < 0) {
     throw new ResolutionRuntimeError('insufficient_command_seals', 'Command seal adjustment would go below zero.');
   }
-  player.commandSpells = after;
+  const source=transaction.workingState.cards.find(c=>c.instanceId===transaction.context.sourceCardId);
+  const mutation=classifyAdjustedSeals(amount,player.id===transaction.context.controllerId,
+    !!source && transaction.workingState.abilityRuntime?.pack.cards[source.definitionId]?.cardType==='command_spell',effect.directive);
+  commitSealInventory(player,{kind:mutation??'grant',amount:Math.abs(amount)});
   const eventId = `${transaction.context.resolutionId}.${effect.id}.command_seals_adjusted`;
   const event=resourceEvent(transaction,eventId,'command_seals_adjusted',player.id,'command_seals',amount,before,after);
-  const source=transaction.workingState.cards.find(c=>c.instanceId===transaction.context.sourceCardId);
-  if (amount<0 && effect.directive==='spend_command_spell' && player.id===transaction.context.controllerId &&
-      source && transaction.workingState.abilityRuntime?.pack.cards[source.definitionId]?.cardType==='command_spell')
-    event.details={sealSemantic:'actual_ordinary_use'};
+  const semantic=mutation && sealReceiptSemantic(mutation);
+  if (semantic==='actual_ordinary_use') event.details={sealSemantic:semantic};
   transaction.emittedEvents.push(event);
   return {
     effectId: effect.id,

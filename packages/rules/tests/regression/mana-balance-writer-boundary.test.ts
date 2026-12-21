@@ -36,7 +36,8 @@ function sourceFiles(directory: string): string[] {
 
 // The central settlement authority is the only place new in-game debits/credits belong.
 const authority = {
-  'core/rule-overrides.ts': ['player.mana = after', 'player.mana=after', 'player.mana=after', 'player.mana -= actual'],
+  'core/rule-overrides.ts': ['player.mana = after'],
+  'core/mana-balance-writes.ts': ['player.mana = after', 'player.mana -= actual'],
 };
 // These are legacy seat creation/replacement and one detached cost-preview clone;
 // they do not report that a player paid or gained mana in a continuing match.
@@ -48,20 +49,7 @@ const explicitExceptions = {
   ],
   'ability/interpreter.ts': ['previewPlayer.mana -= manaCost'],
 };
-// Migration debt: exact grandfathered writers, not authorization to add another.
-// The guard remains useful during the staged migration and does not claim these
-// routes already respect every mana override. Remove an entry when migrated.
-const migrationDebt = {
-  'ability/amakusa-mana-payment.ts': ['leader.mana--'],
-  'ability/definition-declaration-deck-capability.ts': ['controller.mana -= paid'],
-  'ability/definition-resource-binding-capability.ts': ['controller.mana-=manaLost'],
-  'ability/extended-effects.ts': ['p.mana=Number(effect.amount)'],
-  'ability/interpreter.ts': [
-    'owner.mana -= cost.amount',
-    'actor.mana=Math.max(0,before-requested)',
-  ],
-  'ability/round-skill-profile-capability.ts': ['controller.mana = Math.max(0, controller.mana - 4)'],
-};
+// All historical runtime writers have migrated; only setup/preview exceptions remain.
 
 /** Allow migration/removal, but never a new expression or an extra copy of one. */
 function unexpectedWrites(actual: readonly string[], allowed: readonly string[]): string[] {
@@ -82,7 +70,7 @@ it('detects mana mutations without treating comparisons or unrelated properties 
 it('prevents additional direct mana writers in runtime source', () => {
   const actual = sourceFiles(root).flatMap(file =>
     writes(file, readFileSync(file, 'utf8')).map(writer => relative(root, file).split(sep).join('/') + ': ' + writer));
-  const allowed = [authority, explicitExceptions, migrationDebt].flatMap(group =>
+  const allowed = [authority, explicitExceptions].flatMap(group =>
     Object.entries(group).flatMap(([file, expressions]) => expressions.map(expression => file + ': ' + expression)));
   expect(unexpectedWrites(actual.sort(), allowed)).toEqual([]);
 });
