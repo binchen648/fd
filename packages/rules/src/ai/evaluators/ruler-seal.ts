@@ -87,7 +87,7 @@ export function evaluateRulerUse(ctx:Context,action:UseRulerSealBindingAction):C
   const offer=facts?.offers.find(q=>q.bindingId===action.bindingId);
   if(!facts)return;
   const best=offer&&bestBranch(ctx,offer,offer.options);
-  return {command:action,score:best?.value??-8,reasonCode:best&&best.value>0?'ruler.'+best.option:'ruler.hold'};
+  return {command:{type:'use_ruler_seal_binding',bindingId:action.bindingId},score:best?.value??-8,reasonCode:best&&best.value>0?'ruler.'+best.option:'ruler.hold'};
 }
 
 export function evaluateAlternateRulerUse(ctx:Context,action:ActivateAbilityAction):Choice|undefined {

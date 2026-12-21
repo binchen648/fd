@@ -41,12 +41,14 @@ it('opens the server option window for the seal holder without an operation card
     expect(a.backendCommand).toEqual(localSpy.mock.calls[0]![0].backendCommand);
     expect(session.dispatchPlayerAction(holder.id,a.backendCommand!).ok).toBe(true);
   }}/>);
-  fireEvent.click(screen.getByRole('button',{name:'使用裁决者令咒'}));
+  const targetPlayer = s.players.find(p => p.id === target)!;
+  expect(screen.getByRole('button', { name: new RegExp(`使用裁决者令咒（${targetPlayer.seat}号位`) })).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button',{name:/使用裁决者令咒/}));
   const next=remote(holder.id);
   expect(next.availableActions.some(a=>a.backendCommand?.type==='choose_target')).toBe(true);
   expect(remote(other.id).availableActions.some(a=>a.backendCommand?.type==='choose_target')).toBe(false);
   live.rerender(<MatchTable fixture={next}/>);
-  expect(screen.queryByRole('button',{name:'使用裁决者令咒'})).toBeNull();
+  expect(screen.queryByRole('button',{name:/使用裁决者令咒/})).toBeNull();
 });
 
 it('presents the authorized generic seal, not its legacy Oberon archive face',()=>{
@@ -69,4 +71,38 @@ it('presents the authorized generic seal, not its legacy Oberon archive face',()
  for(const fixture of [remote('p2'),projectSevenAuthoringSessionFixture(game,'p2')]){
    expect(fixture.cards.some(c=>c.instanceId===instanceId && c.name==='裁决者令咒')).toBe(false);
  }
+});
+
+it('exposes Kiritsugu own deck replacement candidates with real card names to the controller only', async () => {
+  const { targetChoiceLabel } = await import('./target-choice-display');
+  const session = createMatchSession({
+    startingMasterIds: referenceOpeningMasterIds,
+    humanPlayerIds: ['p1', 'p2', 'p3', 'p4', 'p5', 'p6', 'p7'],
+    seed: 20261221,
+  });
+  const s = session.state;
+  const kiritsugu = s.players.find(p => p.masterCardId === 'master.kiritsugu')!;
+  expect(kiritsugu).toBeDefined();
+  const other = s.players.find(p => p.id !== kiritsugu.id)!;
+  const pd = s.abilityRuntime?.pendingDecision;
+  expect(pd?.controllerId).toBe(kiritsugu.id);
+  expect(pd?.candidates.length).toBeGreaterThan(0);
+
+  const remoteCtrl = projectRemoteRoomFixture({
+    roomId: 'r', status: 'running', hostClientId: 'c1', clients: [],
+    viewer: { clientId: 'c1', role: 'player', playerId: kiritsugu.id, isHost: false },
+    seats: s.players.map(p => ({ seat: p.seat, playerId: p.id, controller: 'human', clientId: 'c' + p.seat, displayName: p.id, connected: true, ready: true })),
+    match: session.projectToClientState(kiritsugu.id),
+  })!;
+  const cardsById = new Map(remoteCtrl.cards.map(c => [c.instanceId, c]));
+  const win = remoteCtrl.interactionWindows!.find(w => w.id === pd!.id)!;
+  expect(win.candidates?.length).toBe(pd!.candidates.length);
+  const labels = win.candidates!.map((cand, idx) => targetChoiceLabel(cand, idx, cardsById, kiritsugu.id, win));
+  expect(labels.some(l => /^暗置牌 \d+$/.test(l))).toBe(false);
+  expect(labels.every(l => l.trim().length > 0)).toBe(true);
+
+  const otherMatch = session.projectToClientState(other.id);
+  for (const candId of pd!.candidates) {
+    expect(otherMatch.view.cards.some(c => c.instanceId === candId)).toBe(false);
+  }
 });

@@ -880,7 +880,7 @@ export interface DeployPlayerAction {
   entryManaCost?: number;
 }
 export interface NormalMoveAction { type: 'normal_move'; locationId: string; manaCost?: number }
-export interface UseRulerSealBindingAction { type:'use_ruler_seal_binding'; bindingId:string }
+export interface UseRulerSealBindingAction { type:'use_ruler_seal_binding'; bindingId:string; boundPlayerId?:string; boundSeat?:number }
 export interface SkipNormalMoveAction { type: 'skip_normal_move' }
 export interface CompleteEmptyRegularPlayAction { type: 'complete_empty_regular_play' }
 export interface ActionTurnProgress {
