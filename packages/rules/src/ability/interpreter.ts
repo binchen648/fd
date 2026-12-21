@@ -8910,7 +8910,7 @@ export function discardRevealedOkitaBattleWeakness(s:GameState,id:string,playerI
   const c=s.cards.find(x=>x.instanceId===id);
   if (c?.ownerPlayerId===playerId && c.controllerPlayerId===playerId && isOkitaWeaknessInHand(s,c)) moveCard(s,id,'discard');
 }
-function moveCard(s: GameState, id: string, zone: string, origin?: { sourceCardId: string; abilityId: string; preservePrivateExile?: true }): number {
+function moveCard(s: GameState, id: string, zone: string, origin?: { sourceCardId: string; abilityId: string; preservePrivateExile?: true; preserveHiddenGravityPayment?: true }): number {
   const physical=card(s,id);
   if(physical.zone==='attack_area'&&zone!=='attack_area'){dropWitchEventBoost(s,{attack:id});removeCoreRetention(s,physical);}
   if (akashaTemporary(s,physical) && ['field','attack_area'].includes(physical.zone) && !['field','attack_area'].includes(zone))
@@ -8927,7 +8927,9 @@ function moveCard(s: GameState, id: string, zone: string, origin?: { sourceCardI
     delete runtime(s).logicalDayCounterArms![id];
   if (!['hand', 'deck', 'discard', 'field', 'skill', 'attack_area', 'removed_from_game', 'looked_cards'].includes(zone)) reject('unsupported', 'Unmapped destination zone');
   const c = card(s, id); const fromZone = c.zone; const prevVisibility = c.visibility; const moved = fromZone === zone ? 0 : 1; const enteredSkillZone = moved === 1 && zone === 'skill'; c.zone = zone;
-  const privateExile = origin?.preservePrivateExile && zone === 'removed_from_game' &&
+  const privateGravityPayment = origin?.preserveHiddenGravityPayment===true && origin.abilityId==='uolga.gravity-circle.unlock' &&
+    zone==='removed_from_game' && (prevVisibility.scope!=='public' || runtime(s).cardState[id]?.faceDown===true);
+  const privateExile = privateGravityPayment || origin?.preservePrivateExile && zone === 'removed_from_game' &&
     (fromZone === 'hand' || fromZone === 'deck') && prevVisibility.scope !== 'public';
   c.visibility = !privateExile && (zone === 'field' || zone === 'attack_area' || zone === 'removed_from_game')
     ? { scope: 'public' } : { scope: 'owner_only', ownerPlayerId: c.ownerPlayerId };
@@ -8972,7 +8974,7 @@ function moveCard(s: GameState, id: string, zone: string, origin?: { sourceCardI
       details: { transitionKind: 'return_to_deck' },
     });
   } else if (moved && zone === 'removed_from_game' && fromZone !== 'removed_from_game') {
-    const privateMove = prevVisibility.scope !== 'public' && ['hand', 'skill', 'deck', 'looked_cards'].includes(fromZone);
+    const privateMove = privateGravityPayment || prevVisibility.scope !== 'public' && ['hand', 'skill', 'deck', 'looked_cards'].includes(fromZone);
     runtime(s).events.push({
       type: 'visual_card_transition_committed',
       ...(origin ? { sourceCardId: origin.sourceCardId, abilityId: origin.abilityId } : {}),
@@ -24215,7 +24217,10 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
       }
       const selected = command.selectedIds;
       if(d.target.id===GRAVITY_CHOICE){
-        if(!commitGravity(s,d,selected,id=>{const before=card(s,id).visibility;moveCard(s,id,'removed_from_game',{sourceCardId:d.context.sourceCardId,abilityId:d.context.abilityId,preservePrivateExile:true});const paid=card(s,id);if(paid.zone!=='removed_from_game')reject('illegal_target','The selected skill was not removed');if(before.scope!=='public')paid.visibility=before;},id=>enterSkillZone(s,id))) reject('illegal_target','Invalid Gravity Circle selection');
+        if(!commitGravity(s,d,selected,id=>{
+          moveCard(s,id,'removed_from_game',{sourceCardId:d.context.sourceCardId,abilityId:d.context.abilityId,preserveHiddenGravityPayment:true});
+          if(card(s,id).zone!=='removed_from_game')reject('illegal_target','The selected skill was not removed');
+        },id=>enterSkillZone(s,id))) reject('illegal_target','Invalid Gravity Circle selection');
         break;
       }
       if(d.target.id===STARTING_ALIEN_EXPANSION){

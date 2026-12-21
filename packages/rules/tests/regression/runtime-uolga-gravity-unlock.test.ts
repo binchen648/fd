@@ -56,13 +56,15 @@ it('non-starting controlled pre-climax unlock grants all three once and takes on
  expect(unlock().ok).toBe(true);expect(s.cards.filter(c=>STARTING_ALIEN_APOSTLES.includes(c.definitionId)&&c.zone==='skill')).toHaveLength(3);
  choose(g,ALIEN_CLIMAX_IDS[2]);expect(s.situationDeck?.at(-1)).toBe(ALIEN_CLIMAX_IDS[2]);expect(alienClimaxAtRound(s,11,situationById)).toBe(ALIEN_CLIMAX_IDS[2]);expect(alienClimaxAtRound(s,9,situationById)).toBeUndefined();expect(s.abilityRuntime!.pendingDecision).toBeUndefined();
 });
-it('can exchange all three distinct original pairs, offers no borrowed or already-removed skill, and cannot replay',()=>{
+it.each(['field','attack_area'] as const)('exchanges three distinct original pairs, keeps facedown %s or private discard private, and cannot replay',hiddenZone=>{
  const {g,s,unlock}=setup();expect(unlock().ok).toBe(true);
  const originals=s.cards.filter(c=>c.ownerPlayerId==='p1'&&c.definitionId.startsWith('servant.shakespeare.skill.')&&c.zone==='skill');expect(originals).toHaveLength(3);
  // These are original player-owned cards in legal alternate zones, not new fixtures.
  originals[0]!.zone='attack_area';originals[0]!.visibility={scope:'public'};
  s.abilityRuntime!.cardState[originals[0]!.instanceId]={active:true,faceDown:false,playedRound:4};
- originals[2]!.zone='discard';
+ originals[1]!.zone=hiddenZone; originals[1]!.visibility={scope:'public'};
+ s.abilityRuntime!.cardState[originals[1]!.instanceId]={active:true,faceDown:true,playedRound:4};
+ originals[2]!.zone='discard';originals[2]!.visibility={scope:'owner_only',ownerPlayerId:'p1'};
  for(let n=0;n<3;n++){
    const apostle=s.cards.find(c=>c.ownerPlayerId==='p1'&&c.definitionId===STARTING_ALIEN_APOSTLES[n])!;
    choose(g,apostle.instanceId);const d=s.abilityRuntime!.pendingDecision!;
@@ -73,6 +75,12 @@ it('can exchange all three distinct original pairs, offers no borrowed or alread
  const last=s.abilityRuntime!.pendingDecision!.id;choose(g,'finish');
  expect(s.cards.filter(c=>c.definitionId.startsWith(U+'.skill.np-')&&c.zone==='skill')).toHaveLength(3);
  expect(s.abilityRuntime!.cardState[originals[0]!.instanceId]?.active).toBe(false);
+ for(const [i,expected] of [[0,'public'],[1,'p1'],[2,'p1']] as const){
+  const cardId=originals[i]!.instanceId;
+  const transition=s.abilityRuntime!.events.find(e=>e.type==='visual_card_transition_committed'&&e.cardInstanceId===cardId&&e.toZone==='removed_from_game');
+  expect(transition?.visibility).toBe(expected);
+  expect(s.cards.find(c=>c.instanceId===cardId)?.visibility.scope).toBe(i===0?'public':'owner_only');
+ }
  expect(g.dispatchPlayerAction('p1',{type:'choose_target',decisionId:last,selectedIds:['finish']}).ok).toBe(false);
 });
 it('consumes a pair of partial, independent non-starting expansions from two distinct real result IDs',()=>{
