@@ -29,7 +29,7 @@ describe('MobileLandscapeShell', () => {
     expect(landscape.isMobileViewport).toBe(true);
     expect(landscape.isPortrait).toBe(false);
     expect(landscape.isScaledLandscape).toBe(true);
-    expect(landscape.stageHeight).toBe(720);
+    expect(landscape.stageHeight).toBe(630);
     expect(Math.round(landscape.stageWidth * landscape.scale)).toBe(852);
   });
 
@@ -85,10 +85,12 @@ describe('MobileLandscapeShell', () => {
     );
 
     expect(screen.queryByRole('dialog', { name: '横屏游玩提示' })).toBeNull();
+    const viewport = container.querySelector('[data-mobile-viewport="true"]') as HTMLElement | null;
+    expect(viewport?.getAttribute('data-mobile-touch')).toBe('true');
     const stage = container.querySelector('[data-mobile-scaled="true"]') as HTMLElement | null;
     expect(stage).not.toBeNull();
-    expect(stage?.style.height).toBe('720px');
-    expect(stage?.style.transform).toMatch(/^scale\(0\.545/);
+    expect(stage?.style.height).toBe('630px');
+    expect(stage?.style.transform).toMatch(/^scale\(0\.623/);
     expect(screen.getByRole('button', { name: '进入横屏全屏' })).toBeTruthy();
   });
 });
