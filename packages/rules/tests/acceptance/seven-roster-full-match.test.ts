@@ -8,7 +8,7 @@ import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { setImmediate } from 'node:timers/promises';
 
-// L3: keep the original assertions and test timeout.
+// L3: retain the long-match gates and original timeout.
 describe('A-ACCEPT-06 complete seven-player integration baseline', () => {
   it('runs seven human seats with a resource-aware active policy and accepted responses through round eleven', async () => {
     const hub = createMatchRoomHub();
@@ -20,6 +20,10 @@ describe('A-ACCEPT-06 complete seven-player integration baseline', () => {
       hub.selectSeat(roomId, id, seat);
     }
     hub.startMatch(roomId, 'seat-1');
+    const startingShinji = hub.getRoom(roomId).session!.state.players.find(p => p.masterCardId === 'master.shinji');
+    expect(startingShinji).toBeDefined();
+    const { id: shinjiId, servantCardId: shinjiServant } = startingShinji!;
+    const replacements: Array<{ from: string; to: string; roundEnded: boolean }> = [];
     const issued: Array<{ round: number; phase: string; playerId: string; command?: AbilityCommand }> = [];
     const abilityIds = new Set<string>();
     let restores = 0;
@@ -75,6 +79,9 @@ describe('A-ACCEPT-06 complete seven-player integration baseline', () => {
       const entry = { round: first.round, phase: first.phase, playerId: projection.viewer.playerId!, command };
       issued.push(entry);
       const revision = projection.match!.view.revision;
+      const beforeSession = hub.getRoom(roomId).session!;
+      const beforeMaster = beforeSession.state.players.find(p => p.id === shinjiId)!.masterCardId;
+      const logCount = beforeSession.logs.length;
       const result = command ? hub.dispatchCommand(roomId, projection.viewer.clientId, command, revision) : hub.endTurn(roomId, projection.viewer.clientId, revision);
       if (!result.result.ok && process.env.FD_ACCEPT_EVIDENCE) writeFileSync(join(process.env.FD_ACCEPT_EVIDENCE, `active-seven-game-blocked-r${first.round}-${issued.length}.json`), JSON.stringify({
         seed: 20260907, stateInjected: false, steps: issued.length, abilityIds: [...abilityIds], restores,
@@ -83,6 +90,12 @@ describe('A-ACCEPT-06 complete seven-player integration baseline', () => {
         commands: issued,
       }, null, 2));
       expect(result.result.ok, JSON.stringify({ ...entry, rejection: result.result.rejection, previous: issued.slice(-4) })).toBe(true);
+      const afterSession = hub.getRoom(roomId).session!;
+      const afterMaster = afterSession.state.players.find(p => p.id === shinjiId)!.masterCardId;
+      if (beforeMaster !== afterMaster) {
+        replacements.push({ from: beforeMaster, to: afterMaster,
+          roundEnded: afterSession.logs.slice(logCount).some(log => log.type === 'round_end' && log.round === entry.round) });
+      }
       previous = result.projection;
       if (command && 'abilityId' in command) abilityIds.add(command.abilityId);
       if (command?.type === 'choose_target' && restores === 0) {
@@ -102,6 +115,15 @@ describe('A-ACCEPT-06 complete seven-player integration baseline', () => {
     expect(final.round).toBe(11);
     expect(abilityIds.size, JSON.stringify([...abilityIds])).toBeGreaterThan(3);
     expect(restores).toBe(1);
-    expect(hub.getRoom(roomId).session!.state.players.find(p => p.masterCardId === 'master.shinji')).toBeDefined();
+    const state = hub.getRoom(roomId).session!.state;
+    expect(state.players.find(p => p.id === shinjiId)).toMatchObject({ masterCardId: 'master.sakura', servantCardId: shinjiServant });
+    expect(replacements).toEqual([{ from: 'master.shinji', to: 'master.sakura', roundEnded: true }]);
+    const book = state.cards.find(c => c.ownerPlayerId === shinjiId && c.definitionId === 'master.shinji.skill.false-attendant-book');
+    expect(book).toBeDefined();
+    const changes = state.abilityRuntime!.events.filter(e => e.playerId === shinjiId && e.type === 'command_seals_adjusted');
+    expect(changes.filter(e => e.abilityId === 'clown.lose-command-seal').map(e => [e.before,e.after])).toEqual([[3,2],[2,1],[1,0]]);
+    expect(changes.filter(e => e.abilityId === 'false-attendant-book.first-empty-seals')).toEqual([
+      expect.objectContaining({ sourceCardId: book!.instanceId, before: 0, after: 2, delta: 2 }),
+    ]);
   }, 90_000);
 });
