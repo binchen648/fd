@@ -1,3 +1,4 @@
+import { situationById } from '../core/match-situations';
 import { sakuraAscensionUnlockRoundAllowed } from './sakura-master';
 import type { GameState } from '../schema/game';
 import type { AuthoringAbility, EffectContext, RuleNode } from './types';
@@ -27,6 +28,7 @@ export function canExecuteMasterAscensionUnlock(state:GameState,ctx:EffectContex
  if(!isAcceptedMasterAscensionUnlockAbility(a)||state.round.activePhase!=='action')return false;
  const player=state.players.find(p=>p.id===ctx.controllerId&&p.status==='active'),r=runtime(state);
  const source=state.cards.find(c=>c.instanceId===ctx.sourceCardId),src=source&&r.pack.cards[source.definitionId];
+ if(player?.masterCardId==='master.u-olga-marie' && (state.round.roundNumber>8||!state.currentSituationCardId||!situationById.has(state.currentSituationCardId)||situationById.get(state.currentSituationCardId)?.isClimax)) return false;
  if(!player||!sakuraAscensionUnlockRoundAllowed(player.masterCardId,state.round.roundNumber)||
     !source||source.ownerPlayerId!==player.id||source.controllerPlayerId!==player.id||source.zone!=='skill'||
     !src||src.cardType!=='servant_skill'||!('ownerId' in src)||src.ownerId!==player.servantCardId)return false;

@@ -1,4 +1,5 @@
 import {doumanTerrainActivated} from './uolga-apostle-terrain';
+import { GRAVITY_CHOICE, startGravity, gravityDecision, commitGravity } from './uolga-gravity-unlock';
 import { STARTING_ALIEN_EXPANSION, startingAlienExpansionDecision, commitStartingAlienExpansion } from './starting-alien-god';
 import { preDrawExpansionDecision, PRE_DRAW_EXPANSION, expansionOfferKey } from './lostbelt-predraw-expansion';
 import { discardBattlefieldEvents } from '../core/alien-lostbelt-event-pile';
@@ -4129,6 +4130,7 @@ function candidates(s: GameState, ctx: EffectContext, target: RuleNode): string[
   if(target.id===alicePrimaryBattleTarget.id)return alicePrimaryBattleDecision(s,ctx.controllerId,'')?.candidates??[];
   if(target.id===aliceOutcomeTarget.id)return peekAliceOutcomeChoices(s)?.[0]?.events.map(e=>e.battlefieldId!)??[];
   if(target.id===indiaRemovalTarget)return indiaRemovalDecision(s,ctx,'')?.candidates??[];
+  if(target.id===GRAVITY_CHOICE)return gravityDecision(s,ctx.controllerId,ctx.selections.apostles,ctx.selections.skills)?.candidates??[];
   if(target.id===STARTING_ALIEN_EXPANSION)return startingAlienExpansionDecision(s)?.candidates??[];
   if(target.id===PRE_DRAW_EXPANSION)return preDrawExpansionDecision(s,'')?.candidates??[];
   if(target.id===indiaJudgmentTarget)return indiaJudgmentDecision(s,'')?.candidates??[];
@@ -11055,6 +11057,7 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
       const maiyaDessert = ascensionDef?.abilities.find(entry => acceptsMaiyaDessert(ascensionDef.id,entry));
       if (maiyaDessert) revealPositionCapabilitySource(s,context(s,granted,maiyaDessert.id));
       processEvent(s,{id:nextId(s,'master-ascension-unlocked'),type:'after_master_ascension_unlocked',playerId:p.id,sourceCardId:granted});
+      if(ascensionDef?.id==='master.u-olga-marie.skill.ascension')startGravity(s,p.id,granted,id=>enterSkillZone(s,id));
       if(p.masterCardId===SIEG_MASTER)revealSiegSynchronization(s,p.id);
       return;
     }
@@ -15186,6 +15189,10 @@ export function isCanonicalGenericPendingDecisionForRestore(s: GameState, decisi
   if(decision.target.id===indiaRemovalTarget) return validIndiaRemovalDecision(s,decision);
   if(decision.target.id===indiaRockTakeTarget||decision.target.id===indiaRockReplaceTarget)
     return validIndiaRockDecision(s,decision);
+  if(decision.target.id===GRAVITY_CHOICE||decision.context.abilityId==='uolga.gravity-circle.unlock'){
+    const d=gravityDecision(s,decision.controllerId,decision.context.selections.apostles,decision.context.selections.skills);
+    return !!d&&exactRestoreValue(d,decision);
+  }
   if(decision.target.id===STARTING_ALIEN_EXPANSION){
     const expected=startingAlienExpansionDecision(s);return !!expected&&exactRestoreValue(expected,decision);
   }
@@ -24207,6 +24214,10 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
         }
       }
       const selected = command.selectedIds;
+      if(d.target.id===GRAVITY_CHOICE){
+        if(!commitGravity(s,d,selected,id=>{const before=card(s,id).visibility;moveCard(s,id,'removed_from_game',{sourceCardId:d.context.sourceCardId,abilityId:d.context.abilityId,preservePrivateExile:true});const paid=card(s,id);if(paid.zone!=='removed_from_game')reject('illegal_target','The selected skill was not removed');if(before.scope!=='public')paid.visibility=before;},id=>enterSkillZone(s,id))) reject('illegal_target','Invalid Gravity Circle selection');
+        break;
+      }
       if(d.target.id===STARTING_ALIEN_EXPANSION){
         if(!commitStartingAlienExpansion(s,d,selected)) reject('illegal_target','Choose one unreplaced climax');
         break;

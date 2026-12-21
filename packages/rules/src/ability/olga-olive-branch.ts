@@ -91,7 +91,14 @@ function realAlienClimaxSchedule(registry: SituationRegistry): boolean {
 export function alienClimaxAtRound(state: GameState, round: number, registry: SituationRegistry): string|undefined {
   if(round<9||round>11||!realAlienClimaxSchedule(registry)) return;
   const tail=state.situationDeck?.slice(-3);
-  if(state.startingAlienGod && tail?.length===3 && tail[round-9]===ALIEN_CLIMAX_IDS[round-9]) return tail[round-9];
+  if(tail?.length===3 && tail[round-9]===ALIEN_CLIMAX_IDS[round-9]){
+    if(state.startingAlienGod)return tail[round-9];
+    const id=tail[round-9];
+    const granted=state.abilityRuntime?.events.some(e=>e.type==='gravity_climax_replaced'&&e.abilityId==='uolga.gravity-circle.unlock'&&
+      e.details?.situationId===id&&e.sourceCardId==='master-ascension:'+e.playerId+':'+ALIEN_GOD_MASTER+'.skill.ascension'&&
+      state.cards.some(c=>c.instanceId===e.sourceCardId&&c.ownerPlayerId===e.playerId&&c.definitionId===ALIEN_GOD_MASTER+'.skill.ascension'));
+    if(granted)return id;
+  }
   if(tail?.length===3&&ALIEN_CLIMAX_IDS.every((id,index)=>tail[index]===id)) return ALIEN_CLIMAX_IDS[round-9];
 }
 
