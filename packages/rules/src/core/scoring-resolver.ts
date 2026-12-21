@@ -1,6 +1,6 @@
 import { appendDoNativeLog, pushDoNativeLog } from '../do-incremental-capture';
 import { doHasProcessedEvent, appendProcessedKey } from '../do-incremental-capture';
-import {commitVictoryPoints,setVictoryPoints,HASSAN_ROUND_VP} from './victory-point-transaction';
+import {commitVictoryPoints,HASSAN_ROUND_VP} from './victory-point-transaction';
 import { akashaReconBonus, akashaReconRewardEffect, registerAkashaScoredVp } from '../ability/akasha-vessel-base';
 import { akihaVictoryPointGain, isAkihaRedVermilion } from '../ability/akiha-red-vermilion';
 import { blocksPredictedRecon } from './waver-scoring-state';
@@ -60,15 +60,21 @@ export function applyEliminationAndThresholdLog(state: GameState): ResolverResul
 
 export function applyOccupiedLocationRewards(state: GameState): ResolverResult {
   const scoringBreakdown: PlayerScoringBreakdown[] = [];
+  const workingPlayers = state.players.map((player) => ({ ...player }));
+  const workingState: GameState = {
+    ...state,
+    players: workingPlayers,
+    ...(state.roundVpCredits ? { roundVpCredits: state.roundVpCredits.map((row) => ({ ...row })) } : {}),
+  };
 
-  const nextPlayers = state.players.map((player) => {
+  for (const player of workingPlayers) {
     if (player.status !== "active" || !player.locationId) {
-      return player;
+      continue;
     }
 
     const location = state.map.locations.find((entry) => entry.id === player.locationId);
     if (!location) {
-      return player;
+      continue;
     }
 
     let vpDelta = 0;
@@ -76,41 +82,52 @@ export function applyOccupiedLocationRewards(state: GameState): ResolverResult {
 
     if (!blocksBaseVpGain(state,player.id) && location.rewardHooks.includes("location_rewards") && location.vpRewardRules?.location) {
       const amount = akihaVictoryPointGain(state,player.id,location.vpRewardRules.location);
-      vpDelta += amount;
-      reasons.push({
-        source: "location_vp",
-        value: amount,
-        label: `${location.id}.location`,
-      });
+      const fact = commitVictoryPoints(workingState, {
+        playerId: player.id,
+        after: player.vp + amount,
+        semantic: 'score',
+        gainPolicy: 'battle_adjusted',
+      }, undefined);
+      if (fact.delta !== 0) {
+        vpDelta += fact.delta;
+        reasons.push({
+          source: "location_vp",
+          value: fact.delta,
+          label: `${location.id}.location`,
+        });
+      }
     }
 
     if (!blocksBaseVpGain(state,player.id) && !blocksPredictedRecon(state,player.id) && location.rewardHooks.includes("recon_rewards") && location.vpRewardRules?.recon) {
       const recon = location.vpRewardRules.recon;
       const awarded = akihaVictoryPointGain(state,player.id,recon) + (recon > 0 ? akashaReconBonus(state,player.id) : 0);
-      vpDelta += awarded;
-      reasons.push({
-        source: "recon_vp",
-        value: awarded,
-        label: `${location.id}.scout`,
-      });
+      const fact = commitVictoryPoints(workingState, {
+        playerId: player.id,
+        after: player.vp + awarded,
+        semantic: 'score',
+        gainPolicy: 'battle_adjusted',
+      }, undefined);
+      if (fact.delta !== 0) {
+        vpDelta += fact.delta;
+        reasons.push({
+          source: "recon_vp",
+          value: fact.delta,
+          label: `${location.id}.scout`,
+        });
+      }
     }
 
     if (vpDelta === 0) {
-      return player;
+      continue;
     }
-
-    const nextPlayer={...player};
-    const fact=setVictoryPoints(nextPlayer,player.vp+vpDelta);
 
     scoringBreakdown.push({
       playerId: player.id,
-      vpDelta:fact.delta,
+      vpDelta,
       eliminated: false,
       reasons,
     });
-
-    return nextPlayer;
-  });
+  }
 
   if (scoringBreakdown.length === 0) {
     return {
@@ -121,7 +138,8 @@ export function applyOccupiedLocationRewards(state: GameState): ResolverResult {
 
   const scoredState: GameState = {
       ...state,
-      players: nextPlayers,
+      players: workingPlayers,
+      ...(workingState.roundVpCredits ? { roundVpCredits: workingState.roundVpCredits } : {}),
       scoringBreakdown,
       log: appendDoNativeLog(state.log,
         scoringBreakdown.map((entry) => ({
@@ -159,12 +177,12 @@ export function settleReconRewardsAtPowerSettlement(state: GameState): void {
     const base=akihaVictoryPointGain(state,p.id,2);
     const reasons:PlayerScoringBreakdown['reasons']=[{source:'recon_vp',label:'recon.scout',value:base}];
     const {before}=commitVictoryPoints(state,{eventType:'recon_reward_scored',playerId:p.id,after:p.vp+base,
-      semantic:'score',triggerEventId:receipt,emitZero:true});
+      semantic:'score',gainPolicy:'battle_adjusted',triggerEventId:receipt,emitZero:true});
     const effect=akashaReconRewardEffect(state,p.id);
     if(effect) {
       reasons.push({source:'recon_vp',label:effect.abilityId,value:effect.amount});
       commitVictoryPoints(state,{eventType:'recon_reward_bonus_scored',playerId:p.id,after:p.vp+effect.amount,semantic:'score',
-        sourceCardId:effect.sourceCardId,abilityId:effect.abilityId,controllerId:p.id,triggerEventId:receipt,emitZero:true});
+        gainPolicy:'battle_adjusted',sourceCardId:effect.sourceCardId,abilityId:effect.abilityId,controllerId:p.id,triggerEventId:receipt,emitZero:true});
     }
     const row={playerId:p.id,vpDelta:p.vp-before,eliminated:false,reasons};
     rows.push(row);
@@ -206,9 +224,16 @@ export function applyBattleScoring(
 ): ResolverResult {
   const deferRoundAward=!!captureCommittedVp && !!state.roundVpCredits;
   const scoringBreakdown: PlayerScoringBreakdown[] = [];
+  const nextPlayers = state.players.map((player) => ({ ...player }));
+  const workingState: GameState = {
+    ...state,
+    players: nextPlayers,
+    ...(state.roundVpCredits ? { roundVpCredits: state.roundVpCredits.map((row) => ({ ...row })) } : {}),
+  };
 
-  const nextPlayers = state.players.map((player) => {
-    let nextPlayer = player;
+  for (let i = 0; i < state.players.length; i++) {
+    const player = state.players[i]!;
+    const nextPlayer = nextPlayers[i]!;
     let vpDelta = 0;
     const reasons: PlayerScoringBreakdown["reasons"] = [];
 
@@ -225,8 +250,9 @@ export function applyBattleScoring(
       const winnerPlayerIds = result.winnerPlayerIds ?? (result.winnerPlayerId ? [result.winnerPlayerId] : []);
       if (!blockBaseVp && winnerPlayerIds.includes(player.id)) {
         const reward = inThisBattle(result.vpReward * battleWinVpMultiplier(state, player.id,deferRoundAward));
-        nextPlayer={...nextPlayer};
-        const {delta:paid,before,after}=setVictoryPoints(nextPlayer,nextPlayer.vp+reward);
+        const {delta:paid,before,after}=commitVictoryPoints(workingState,{
+          playerId:player.id,after:nextPlayer.vp+reward,semantic:'score',gainPolicy:'battle_adjusted',
+        },undefined);
         vpDelta+=paid;
         const reason={source:'battle_vp' as const,value:paid,label:`${result.battlefieldId}.vp`};
         reasons.push(reason);
@@ -241,8 +267,9 @@ export function applyBattleScoring(
         }
 
         const delta = inThisBattle(vpAdjustment.delta * ((vpAdjustment.label===SLEEP_EVENT_AWARD||(vpAdjustment.source==='battle_vp' && vpAdjustment.label===result.battlefieldId+'.vp'))?battleWinVpMultiplier(state,player.id,deferRoundAward):1));
-        nextPlayer={...nextPlayer};
-        const {delta:paid,before,after}=setVictoryPoints(nextPlayer,nextPlayer.vp+delta);
+        const {delta:paid,before,after}=commitVictoryPoints(workingState,{
+          playerId:player.id,after:nextPlayer.vp+delta,semantic:'score',gainPolicy:'battle_adjusted',
+        },undefined);
         vpDelta+=paid;
         const reason={source:vpAdjustment.source,value:paid,label:vpAdjustment.label};
         reasons.push(reason);
@@ -265,9 +292,7 @@ export function applyBattleScoring(
         reasons,
       });
     }
-
-    return nextPlayer;
-  });
+  }
 
   const scoredBattleLogs = state.battleResults.map((result) => ({
     type: "battle_scored",
@@ -289,6 +314,7 @@ export function applyBattleScoring(
   const scoredState: GameState = {
     ...state,
     players: nextPlayers,
+    ...(workingState.roundVpCredits ? { roundVpCredits: workingState.roundVpCredits } : {}),
     battleResults: [],
     scoringBreakdown: scoringBreakdown,
     log: appendDoNativeLog(state.log, scoredBattleLogs),

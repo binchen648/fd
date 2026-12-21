@@ -1,12 +1,20 @@
 import type { SafeEvent } from '../ability/types';
 import type { GameState } from '../schema/game';
+import { akihaVictoryPointGain } from '../ability/akiha-red-vermilion';
+import { isLocationResourceGainForbidden } from './rule-overrides';
 
 export type VictoryPointSemantic='ability'|'cost'|'refund'|'score'|'rule'|'transfer'|'correction';
+export type VictoryPointGainPolicy='standard'|'battle_adjusted'|'bypass';
 type VictoryPointProof={before:number;after:number;delta:number};
 export interface VictoryPointCommit {
   playerId:string;
   after:number;
   semantic:VictoryPointSemantic;
+  /** Controls gain-side rule enforcement on positive deltas:
+   * - 'standard' (default): enforces location VP gain forbid + Akiha Red Vermilion halving.
+   * - 'battle_adjusted': enforces location VP gain forbid; caller already applied battle-scoped remainder halving.
+   * - 'bypass': skips gain-side forbid/halving (reserved for balance swaps such as Fou rescue). */
+  gainPolicy?:VictoryPointGainPolicy;
   eventType?:string;
   sourceCardId?:string;
   controllerId?:string;
@@ -26,8 +34,8 @@ export interface VictoryPointCommit {
   emitZero?:boolean;
 }
 
-/** Balance-only primitive for cloned reducers/simulations and established non-ability receipts. */
-export function setVictoryPoints(player:{vp:number},after:number):VictoryPointProof {
+/** Internal balance-only primitive; all external VP mutations must go through commitVictoryPoints. */
+function setVictoryPoints(player:{vp:number},after:number):VictoryPointProof {
   const before=player.vp;
   player.vp=after;
   return {before,after,delta:after-before};
@@ -51,14 +59,22 @@ export function noteRoundVp(state:GameState,playerId:string,delta:number,semanti
 
 export const HASSAN_ROUND_VP='servant.hassan.skill.sc-hassan-np.double-win-vp';
 
-/** One before/after proof at the actual write. Rules still own amount/eligibility, timing and visibility. */
+/** Single authoritative VP write gate. Enforces gain-side forbid/halving, records round ledger, and emits receipts. */
 export function commitVictoryPoints(
   state:GameState, input:VictoryPointCommit, sink:SafeEvent[]|undefined=state.abilityRuntime?.events,
 ): VictoryPointProof & {event?:SafeEvent} {
-  const {playerId,after,semantic,eventType,details,emitZero,...provenance}=input;
+  const {playerId,after,semantic,gainPolicy='standard',eventType,details,emitZero,...provenance}=input;
   const player=state.players.find(entry=>entry.id===playerId);
   if (!player) throw new Error('UNKNOWN_VICTORY_POINT_PLAYER');
-  const proof=setVictoryPoints(player,after);
+  let resolvedAfter=after;
+  const rawDelta=after-player.vp;
+  if (rawDelta>0 && semantic!=='cost' && semantic!=='refund' && semantic!=='correction' && gainPolicy!=='bypass') {
+    const effectiveDelta=isLocationResourceGainForbidden(state,playerId,'vp')
+      ? 0
+      : (gainPolicy==='battle_adjusted' ? rawDelta : akihaVictoryPointGain(state,playerId,rawDelta));
+    resolvedAfter=player.vp+effectiveDelta;
+  }
+  const proof=setVictoryPoints(player,resolvedAfter);
   noteRoundVp(state,playerId,proof.delta,semantic);
   if (!sink || (!emitZero&&proof.delta===0)) return proof;
   const event:SafeEvent={

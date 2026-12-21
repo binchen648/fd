@@ -150,7 +150,7 @@ export function settleFouRescue(state: GameState, eliminatedIds: readonly string
   // Preserve the joint-win receipt below. The two actual writes are a transfer,
   // never ability gains (including when one player receives a positive delta).
   if (owner.id!==target.id && beforeOwner!==beforeTarget) {
-    const origin={semantic:'transfer' as const,controllerId:owner.id,
+    const origin={semantic:'transfer' as const,gainPolicy:'bypass' as const,controllerId:owner.id,
       sourceCardId:accepted.sourceCardId!,abilityId:FOU_RESCUE_ABILITY,visibility:'public'};
     commitVictoryPoints(state,{...origin,playerId:owner.id,after:beforeTarget});
     commitVictoryPoints(state,{...origin,playerId:target.id,after:beforeOwner});

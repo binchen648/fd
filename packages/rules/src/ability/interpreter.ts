@@ -24,7 +24,7 @@ import { refreshOliveSoulDrag } from './olga-olive-branch';
 import { pushDoNativeLog } from '../do-incremental-capture';
 import { appendProcessedKey, cloneDoExecutionState, doEventsOfType, doHasProcessedEvent, pruneProcessedRound, someProcessedKeyWithPrefix } from '../do-incremental-capture';
 import { commitObservedAbilityVictoryPoints } from './definition-resource-binding-capability';
-import { commitVictoryPoints,setVictoryPoints } from '../core/victory-point-transaction';
+import { commitVictoryPoints } from '../core/victory-point-transaction';
 import { beginCarmillaPresenceAttackPayment, rememberCarmillaPresenceAttackPayment, matchesFrozenPresencePower } from './carmilla-native-bloodbath';
 import { situationById } from '../core/match-situations';
 import { cardBattleEnvironment, committedPresencePowerRows } from '../core/combat-resolver';
@@ -5541,7 +5541,7 @@ function debitFixedResourceBalances(s: GameState, controllerId: string, costs: r
   const owner = player(s, controllerId);
   for (const cost of costs) {
     if (cost.resource === 'mana') commitQuotedManaDebit(owner, cost.amount);
-    else if (cost.resource === 'victory_points') setVictoryPoints(owner,owner.vp-cost.amount);
+    else if (cost.resource === 'victory_points') commitVictoryPoints(s,{playerId:controllerId,after:owner.vp-cost.amount,semantic:'cost'},undefined);
     else commitSealInventory(owner as { commandSpells?: number },{kind:'payment',amount:cost.amount});
   }
 }
@@ -10374,7 +10374,7 @@ function settleBattleLossVpWinnerReward(s: GameState, ctx: EffectContext, a: Aut
 
   for (const { winner, after } of winnerBalances) {
     commitObservedAbilityVictoryPoints(s,{...origin,playerId:winner.id,after,
-      requestedDelta:amounts.winnerRewardAmount,emitZero:true});
+      gainPolicy:'battle_adjusted',requestedDelta:amounts.winnerRewardAmount,emitZero:true});
   }
 }
 
@@ -10398,7 +10398,7 @@ function settleControllerDefeatedVpReward(s: GameState, ctx: EffectContext, a: A
   const after = before + settleAkihaBattleVpReward(s, controller.id, amount, facts.resultId);
   if (!Number.isSafeInteger(after)) reject('invalid_state', 'Controller VP reward would exceed safe integer range');
 
-  commitObservedAbilityVictoryPoints(s,{playerId:controller.id,after,sourceCardId:ctx.sourceCardId,abilityId:ctx.abilityId,
+  commitObservedAbilityVictoryPoints(s,{playerId:controller.id,after,gainPolicy:'battle_adjusted',sourceCardId:ctx.sourceCardId,abilityId:ctx.abilityId,
     controllerId:ctx.controllerId,requestedDelta:amount,emitZero:true,triggerEventId:ctx.event!.id,
     battlePhaseResolutionId:facts.battlePhaseResolutionId,battleId:facts.battleId,battlefieldId:facts.battlefieldId,resultId:facts.resultId});
 }
@@ -10576,7 +10576,7 @@ export function settleAdvanceEndLocationDiscards(s:GameState):void {
   }
 }
 function commitEffectVictoryPoints(s:GameState,ctx:EffectContext,playerId:string,after:number,
-  extra:Partial<Pick<import('../core/victory-point-transaction').VictoryPointCommit,'emitZero'|'eventType'|'requestedDelta'|'visibility'>>={}) {
+  extra:Partial<Pick<import('../core/victory-point-transaction').VictoryPointCommit,'emitZero'|'eventType'|'gainPolicy'|'requestedDelta'|'visibility'>>={}) {
   return commitObservedAbilityVictoryPoints(s,{playerId,after,controllerId:ctx.controllerId,
     sourceCardId:ctx.sourceCardId,abilityId:ctx.abilityId,...(ctx.event?.id?{triggerEventId:ctx.event.id}:{}),...extra});
 }
@@ -11181,7 +11181,7 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
       if (!wasActive) { physical.playedRound = s.round.roundNumber; physical.paidManaOnPlay = 0; }
       const capturedX = recordFirstActivationRound(s, ctx.sourceCardId)!;
       const gainedVp=isLocationResourceGainForbidden(s,p.id,'vp')?0:akihaScopedAbilityVp(s,ctx.event,p.id,capturedX);
-      commitEffectVictoryPoints(s,ctx,p.id,p.vp+gainedVp,{emitZero:true});
+      commitEffectVictoryPoints(s,ctx,p.id,p.vp+gainedVp,{emitZero:true,gainPolicy:'battle_adjusted'});
       break;
     }
     case REVEAL_SELECTED_HAND_FOR_PRINTED_POWER: {
@@ -11470,7 +11470,7 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
       const placements = s.eventPlacements.filter(e => e.locationId === p.locationId);
       if (placements.some(e => !Number.isSafeInteger(e.victoryPoints))) reject('missing_event_vp', 'Content layer must supply every event printed VP');
       const total = placements.reduce((sum, e) => sum + effectiveEventPlacementVp(e), 0);
-      commitEffectVictoryPoints(s,ctx,p.id,Math.max(0,p.vp+akihaScopedAbilityVp(s,ctx.event,p.id,total)));
+      commitEffectVictoryPoints(s,ctx,p.id,Math.max(0,p.vp+akihaScopedAbilityVp(s,ctx.event,p.id,total)),{gainPolicy:'battle_adjusted'});
       r.calculations.push({ controllerId: p.id, lines: [{ label: '当前战场事件牌战果合计', value: total }] });
       discardBattlefieldEvents(s,placements);
       s.eventPlacements = s.eventPlacements.filter(e => e.locationId !== p.locationId);
@@ -12374,7 +12374,7 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
         const gain=grantMana(s, entrant.id, 1, { source:'generic' });
         if (gain.actualAmount) notifyManaAdjusted(s,entrant.id,gain.before,gain.after,{...provenance,requestedDelta:1});
       }
-      if (!isLocationResourceGainForbidden(s,p.id,'vp')) commitEffectVictoryPoints(s,ctx,p.id,p.vp+akihaScopedAbilityVp(s,ctx.event,p.id,2));
+      if (!isLocationResourceGainForbidden(s,p.id,'vp')) commitEffectVictoryPoints(s,ctx,p.id,p.vp+akihaScopedAbilityVp(s,ctx.event,p.id,2),{gainPolicy:'battle_adjusted'});
       const {before}=loseMana(s,p.id,3);
       if (p.mana!==before) notifyManaAdjusted(s,p.id,before,p.mana,{...provenance,requestedDelta:-3});
       closeEdisonBelowTwoMana(s);
@@ -12506,7 +12506,7 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
       }
       for (const target of targets) {
         if (amount > 0 && isLocationResourceGainForbidden(s, target.id, 'vp')) continue;
-        commitEffectVictoryPoints(s,ctx,target.id,Math.max(0,target.vp+akihaScopedAbilityVp(s,ctx.event,target.id,amount)));
+        commitEffectVictoryPoints(s,ctx,target.id,Math.max(0,target.vp+akihaScopedAbilityVp(s,ctx.event,target.id,amount)),{gainPolicy:'battle_adjusted'});
         reconcileBattleWitherVictoryPoints(s);
       }
       recordBinding(ctx, effect, targets.length, targets.map(target => target.id));
@@ -12574,7 +12574,7 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
         commitEffectVictoryPoints(s,ctx,victim.id,victim.vp-stolen);
         if (!isLocationResourceGainForbidden(s,p.id,'vp')) {
           const received=akihaScopedAbilityVp(s,ctx.event,p.id,stolen);
-          commitEffectVictoryPoints(s,ctx,p.id,p.vp+received,{requestedDelta:stolen,emitZero:true});
+          commitEffectVictoryPoints(s,ctx,p.id,p.vp+received,{requestedDelta:stolen,emitZero:true,gainPolicy:'battle_adjusted'});
         }
         totalStolen += stolen;
         affected.push(victim.id);
@@ -13882,7 +13882,7 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
         .filter(q=>!isProtectedFromOpponentEffects(s,q.id,p.id) && !isLocationResourceGainForbidden(s,q.id,'vp'));
       for (const q of recipients) {
         const delta=akihaScopedAbilityVp(s,event,q.id,1);
-        commitObservedAbilityVictoryPoints(s,{playerId:q.id,after:q.vp+delta,controllerId:p.id,
+        commitObservedAbilityVictoryPoints(s,{playerId:q.id,after:q.vp+delta,gainPolicy:'battle_adjusted',controllerId:p.id,
           sourceCardId:c.instanceId,abilityId:a.id,triggerEventId:event.id,emitZero:true});
       }
       break;
@@ -22534,7 +22534,7 @@ function processEventWithinDispatch(s: GameState, event: AbilityEvent, openingUp
         for(let i=0;i<count;i++){
           const p=player(s,id),delta=settleAkihaBattleVpReward(s,id,amount,proof.resultId);
           commitObservedAbilityVictoryPoints(s,{eventType:'chaos_scramble_win_reward',playerId:id,after:p.vp+delta,
-            controllerId:id,sourceCardId:c.instanceId,abilityId:a.id,triggerEventId:event.id,emitZero:true});
+            gainPolicy:'battle_adjusted',controllerId:id,sourceCardId:c.instanceId,abilityId:a.id,triggerEventId:event.id,emitZero:true});
         }
       }
     }
@@ -25338,7 +25338,7 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
           delete r.pendingDecision;
           pendingQueue.shift();
           const received=settleAkihaBattleVpReward(s,recipient.id,rewardVp,meta.resultId);
-          commitObservedAbilityVictoryPoints(s,{playerId:recipient.id,after:recipient.vp+received,
+          commitObservedAbilityVictoryPoints(s,{playerId:recipient.id,after:recipient.vp+received,gainPolicy:'battle_adjusted',
             controllerId:d.controllerId,sourceCardId:meta.sourceCardInstanceId,abilityId:meta.abilityId,
             triggerEventId:meta.triggerEventId,emitZero:true});
           stageNextCombatOpponentPowerVpRewardDecision(s);
@@ -25811,7 +25811,7 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
         if (attackPayment && (!beforePayment || !matchesFrozenPresencePower(attackPayment,beforePayment)))
           reject('illegal_response','Bloodbath battle power snapshot is no longer current');
         const p=player(s,playerId);
-        const paymentProof=setVictoryPoints(p,p.vp-CARMILLA_BLOODBATH_COST);
+        const paymentProof=commitVictoryPoints(s,{playerId,after:p.vp-CARMILLA_BLOODBATH_COST,semantic:'cost'},undefined);
         recordCardExposure(s,command.cardInstanceId,'public',[],true);
         moveCard(s,command.cardInstanceId,'removed_from_game');
         const current=runtime(s);

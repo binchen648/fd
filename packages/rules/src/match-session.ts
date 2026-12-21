@@ -181,7 +181,7 @@ import { settleShirouAvalon } from './ability/shirou-elimination-rescue';
 import type { CompiledPlaytestContentLibrary } from '@fd/content';
 import { deriveBattleParticipantsFromState, resolveBattlefield, projectCurrentPlayerPowerBreakdowns } from './core/combat-resolver';
 import { applyBattleScoring, settleReconRewardsAtPowerSettlement } from './core/scoring-resolver';
-import { commitVictoryPoints, HASSAN_ROUND_VP, noteRoundVp } from './core/victory-point-transaction';
+import { commitVictoryPoints, HASSAN_ROUND_VP } from './core/victory-point-transaction';
 import { commitObservedAbilityVictoryPoints, settleDefinitionResourceAuditEvents } from './ability/definition-resource-binding-capability';
 import { bindAkihaBattleVpRemainder } from './ability/akiha-red-vermilion';
 import { neutralIntimidationEntryFee } from './ability/event-movement-effects';
@@ -7717,7 +7717,6 @@ export class MatchSession {
         reasons.push(reason);
         byPlayer.set(playerId,reasons);
       },(index,playerId,reason,before,after)=>{
-        noteRoundVp(this.state,playerId,after-before,'score');
         if (this.state.round.roundNumber > 8 && after > before) grailScoringGains.push({playerId, gain:after-before});
         const field=this.state.battleResults[index]?.battlefieldId;
         if (!field) return;
