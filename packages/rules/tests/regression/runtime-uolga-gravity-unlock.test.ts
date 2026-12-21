@@ -26,11 +26,21 @@ it('real Shakespeare unlock offers 0–3 private one-for-one exchanges; restore 
  expect(g.getPlayerView('p2').legalActions.some(x=>x.type==='choose_target'&&x.decisionId===d.id)).toBe(false);
  choose(g,a.instanceId);const resumed=restoreMatchSession(g.serializeSession());
  const skill=resumed.state.cards.find(c=>c.ownerPlayerId==='p1'&&c.definitionId==='servant.shakespeare.skill.sc-shakespeare-1')!;
+ const choice=resumed.state.abilityRuntime!.pendingDecision!;
+ for(const viewer of ['p2','spectator:gravity']){
+   const serialized=JSON.stringify(resumed.getClientProjection(viewer));
+   expect(serialized).not.toContain(choice.id);expect(serialized).not.toContain(skill.instanceId);
+ }
  choose(resumed,skill.instanceId);choose(resumed,'finish');
  const paid=resumed.state.cards.filter(c=>[a.instanceId,skill.instanceId].includes(c.instanceId));
  expect(paid.map(c=>c.zone)).toEqual(['removed_from_game','removed_from_game']);
  expect(resumed.state.cards.filter(c=>c.definitionId===U+'.skill.np-muramasa'&&c.zone==='skill')).toHaveLength(1);
- expect(restoreMatchSession(resumed.serializeSession()).state.abilityRuntime!.pendingDecision).toBeUndefined();
+ const settled=restoreMatchSession(resumed.serializeSession());expect(settled.state.abilityRuntime!.pendingDecision).toBeUndefined();
+ const generated=settled.state.cards.find(c=>c.definitionId===U+'.skill.np-muramasa'&&c.zone==='skill')!;
+ expect(JSON.stringify(settled.getClientProjection('p1'))).toContain(generated.instanceId);
+ for(const viewer of ['p2','spectator:gravity']){
+   const serialized=JSON.stringify(settled.getClientProjection(viewer));expect(serialized).not.toContain(generated.instanceId);expect(serialized).not.toContain(skill.instanceId);
+ }
 });
 it('can keep all six cards; R9 unlock is refused',()=>{
  const {g,s,unlock}=setup();expect(unlock().ok).toBe(true);choose(g,'finish');
@@ -64,4 +74,15 @@ it('can exchange all three distinct original pairs, offers no borrowed or alread
  expect(s.cards.filter(c=>c.definitionId.startsWith(U+'.skill.np-')&&c.zone==='skill')).toHaveLength(3);
  expect(s.abilityRuntime!.cardState[originals[0]!.instanceId]?.active).toBe(false);
  expect(g.dispatchPlayerAction('p1',{type:'choose_target',decisionId:last,selectedIds:['finish']}).ok).toBe(false);
+});
+it('consumes a pair of partial, independent non-starting expansions from two distinct real result IDs',()=>{
+ const {g,s,unlock}=setup(5,false);s.situationDeck=climaxSituations.map(c=>c.id);
+ for(const n of [1,1,2]){
+  const phase='battle-phase:'+n,battleId=phase+':battle:shinto:1',resultId=battleId+':result';
+  processAbilityEvent(s,{id:resultId,type:'after_battle_result_determined',battlePhaseResolutionId:phase,battleId,resultId,battlefieldId:'shinto',battleParticipantIds:['p1','p2'],battleResult:{winners:['p1'],loserIds:['p2']}});
+ }
+ expect(unlock().ok).toBe(true);choose(g,ALIEN_CLIMAX_IDS[1]);
+ const second=s.abilityRuntime!.pendingDecision!;expect(second.candidates).not.toContain(ALIEN_CLIMAX_IDS[1]);choose(g,ALIEN_CLIMAX_IDS[0]);
+ expect(s.abilityRuntime!.pendingDecision).toBeUndefined();expect(alienClimaxAtRound(s,9,situationById)).toBe(ALIEN_CLIMAX_IDS[0]);
+ expect(alienClimaxAtRound(s,10,situationById)).toBe(ALIEN_CLIMAX_IDS[1]);expect(alienClimaxAtRound(s,11,situationById)).toBeUndefined();
 });
