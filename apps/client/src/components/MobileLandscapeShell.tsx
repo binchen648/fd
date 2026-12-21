@@ -2,8 +2,8 @@ import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import './mobile-landscape.css';
 
 const MOBILE_SHORT_EDGE_MAX = 560;
-const BASE_STAGE_WIDTH = 1280;
-const BASE_STAGE_HEIGHT = 720;
+const BASE_STAGE_WIDTH = 1120;
+const BASE_STAGE_HEIGHT = 630;
 
 export interface MobileViewportLayout {
   isMobileViewport: boolean;
@@ -146,7 +146,11 @@ export function MobileLandscapeShell({ children }: { children: ReactNode }) {
       };
 
   return (
-    <div className="fd-mobile-viewport" data-mobile-viewport="true">
+    <div
+      className="fd-mobile-viewport"
+      data-mobile-viewport="true"
+      data-mobile-touch={layout.isMobileViewport ? 'true' : undefined}
+    >
       <div
         className="fd-mobile-stage"
         data-mobile-scaled={layout.isScaledLandscape ? 'true' : 'false'}

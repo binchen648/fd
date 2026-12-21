@@ -1,3 +1,8 @@
+import library from '../../../../data/generated/fd-playtest-v1.content-library.json';
+import { timingById } from '../../src/ai/roster';
+import { positionBias } from '../../src/ai/timing';
+import { decisionContext } from '../../src/ai/context';
+
 import { describe, expect, it } from 'vitest';
 import type { AbilityPlayerView, LegalAction } from '../../src/ability/types';
 import type { MatchClientState } from '../../src/match-session';
@@ -231,5 +236,262 @@ describe('Assassin power matching', () => {
     expect(decide(i)).toEqual(conceal);
     i.view.presenceConcealment!.knownImmunePlayerIds.push('lead');
     expect(decide(i)).toEqual(decline);
+  });
+});
+
+describe('burst timing', () => {
+  function play(locationId:string, mana:number, later:string[], definitionId='servant.test.skill.power') {
+    const i=input([{type:'play_card',cardInstanceId:'s'}, {type:'play_card',cardInstanceId:'b',faceDown:true}], {
+      phase:'action', cards:[
+        {instanceId:'s',ownerPlayerId:'me',zone:'skill',definitionId,currentPower:5,currentManaCost:3},
+        {instanceId:'b',ownerPlayerId:'me',zone:'hand',currentPower:1,currentManaCost:0},
+      ],
+    });
+    for(const p of i.view.players) { p.locationId=locationId; p.mana=p.id==='me'?mana:2; }
+    return policy.decide({...i,laterActionPlayerIds:later}).command;
+  }
+  it('conceals in workshop even after recovery',()=>{
+    expect(play('magic_workshop',4,[])).toMatchObject({cardInstanceId:'b'});
+  });
+  it('saves early but bursts last against depleted rivals',()=>{
+    expect(play('shinto',8,['other','lead'])).toMatchObject({cardInstanceId:'b'});
+    expect(play('shinto',8,[])).toMatchObject({cardInstanceId:'s'});
+    expect(play('shinto',8,['other','lead'],'servant.ozymandias.skill.sc-ozymandias-2')).toMatchObject({cardInstanceId:'s'});
+  });
+  it('allows early terrain burst only with a positive occupied slot',()=>{
+    const i=input([{type:'play_card',cardInstanceId:'n'},{type:'play_card',cardInstanceId:'b',faceDown:true}],{
+      phase:'action',cards:[{instanceId:'n',ownerPlayerId:'me',zone:'skill',definitionId:'servant.nitocris.skill.sc-nitocris-1',currentPower:4,currentManaCost:2},
+        {instanceId:'b',ownerPlayerId:'me',zone:'hand',currentPower:1,currentManaCost:0}],
+      terrainSlots:{shinto:{bonuses:[2],occupants:['other']}},
+    });
+    const choose=()=>policy.decide({...i,laterActionPlayerIds:['other']}).command;
+    expect(choose()).toMatchObject({cardInstanceId:'b'});
+    i.view.terrainSlots!.shinto.occupants[0]='me';
+    expect(choose()).toMatchObject({cardInstanceId:'n'});
+  });
+  it('Sion seeks a crowd when empty while ordinary masters recover',()=>{
+    const i=input(deploy,{phase:'advance'});
+    i.view.players[0].mana=0;
+    expect(policy.decide(i).command).toMatchObject({locationId:'magic_workshop'});
+    i.view.players[0].masterCardId='master.sion';
+    expect(policy.decide(i).command).toMatchObject({locationId:'shinto'});
+  });
+});
+describe('roster timing',()=>{
+  function duel(id:string, later:string[], locationId='shinto', terrain=0) {
+    const i=input([{type:'play_card',cardInstanceId:'x'},{type:'play_card',cardInstanceId:'b',faceDown:true}],{
+      phase:'action',cards:[
+        {instanceId:'x',ownerPlayerId:'me',zone:'skill',definitionId:id,currentPower:4,currentManaCost:2},
+        {instanceId:'b',ownerPlayerId:'me',zone:'hand',currentPower:1,currentManaCost:0}],
+      terrainSlots:{shinto:{bonuses:[terrain],occupants:['me']}},
+    });
+    for(const p of i.view.players)p.locationId=locationId;
+    return decide({...i,laterActionPlayerIds:later});
+  }
+  it.each(['sasaki-2','benkei-2','achilles-2','leonidas-1','tesla-1','nursery-2','helena-3'])('puts %s before enemy actions',key=>{
+    const id='servant.'+key.split('-')[0]+'.skill.sc-'+key;
+    expect(duel(id,['other'])).toMatchObject({cardInstanceId:'x'});
+  });
+  it('keeps a different skill for last on the same servant',()=>{
+    const id='servant.tesla.skill.sc-tesla-2';
+    expect(duel(id,['other'])).toMatchObject({cardInstanceId:'b'});
+    expect(duel(id,['elsewhere'])).toMatchObject({cardInstanceId:'x'});
+    expect(duel(id,[],'magic_workshop')).toMatchObject({cardInstanceId:'b'});
+  });
+  it('allows early Gil only with terrain',()=>{
+    const id='servant.gil.skill.sc-gil-2';
+    expect(duel(id,['other'])).toMatchObject({cardInstanceId:'b'});
+    expect(duel(id,['other'],'shinto',2)).toMatchObject({cardInstanceId:'x'});
+  });
+  it('prefers Miyama for Shinji when both fields are empty',()=>{
+    const i=input(deploy,{phase:'advance'});
+    i.view.players[0].masterCardId='master.shinji';
+    for(const p of i.view.players)p.locationId='recon';
+    expect(decide(i)).toMatchObject({locationId:'miyama_town'});
+  });
+});
+
+describe('roster coverage and combinations',()=>{
+  it('maps exactly the master and servant skill catalog including unique seals',()=>{
+    const ids=library.cards.filter(c=>['master_skill','servant_skill','command_spell'].includes(c.cardType)).map(c=>c.id);
+    expect(Object.keys(timingById).sort()).toEqual(ids.sort());
+    const owners=new Set(ids.map(id=>id.replace(/^card\.derived\./,'').split('.').slice(0,2).join('.')));
+    expect([...owners].sort()).toEqual([...library.masters,...library.servants].map(c=>c.id).sort());
+    expect(owners.size).toBe(135);
+    expect(ids).toHaveLength(494);
+  });
+  it.each(['master.akiha','master.sieg'])('prefers solvent opponents for %s only when useful',master=>{
+    const i=input(deploy,{phase:'advance'});
+    const [me,a,b]=i.view.players;
+    me.masterCardId=master; me.commandSpells=1;
+    a.mana=7; b.mana=1; b.locationId='miyama_town';
+    const diff=()=>positionBias(decisionContext(i),'shinto',true)-positionBias(decisionContext(i),'miyama_town',true);
+    expect(diff()).toBeGreaterThan(0);
+    a.mana=1;
+    expect(diff()).toBe(0);
+  });
+  it('selects lock or burst for the second slot according to local order',()=>{
+    const i=input(['lock','burst'].map(cardInstanceId=>({type:'stage_attack_card',cardInstanceId})),{
+      phase:'action',actionTurn:{movement:'skipped',regularPlay:'pending'},
+      playSummary:{cardsPlayedThisRound:0,attacksDeclaredThisRound:0,attackAreaOccupancy:0,attackAllowance:2},
+      stagedAttacks:[{playerId:'me',cards:[{type:'play_card',cardInstanceId:'first'}]}],
+      cards:[{instanceId:'first',ownerPlayerId:'me',zone:'hand',currentPower:2,currentManaCost:0},
+        {instanceId:'lock',ownerPlayerId:'me',zone:'skill',definitionId:'servant.sasaki.skill.sc-sasaki-2',currentPower:4,currentManaCost:1},
+        {instanceId:'burst',ownerPlayerId:'me',zone:'skill',definitionId:'servant.sasaki.skill.sc-sasaki-1',currentPower:4,currentManaCost:1}]
+    });
+    i.view.players[0].mana=9;
+    i.matchView.publicRouteFacts={activePlayerIds:['me','other','lead'],locations:{
+      magic_workshop:{eventVp:0},recon:{reconVp:2,eventVp:0},miyama_town:{competitionVp:2,eventVp:1},shinto:{competitionVp:3,eventVp:2}}};
+    const pick=(laterActionPlayerIds:string[])=>policy.decide({...i,laterActionPlayerIds});
+    expect(pick(['other'])).toMatchObject({reasonCode:'battle.plan-play',command:{cardInstanceId:'lock'}});
+    expect(pick([])).toMatchObject({reasonCode:'battle.plan-play',command:{cardInstanceId:'burst'}});
+  });
+});
+
+describe('roster workshop abilities',()=>{
+  it('passes an optional mana burst in the workshop but keeps recovery',()=>{
+    const i=input([{type:'activate_ability',cardInstanceId:'m',abilityId:'servant.mordred.skill.sc-mordred-2.mana-burst'}],{
+      phase:'action',cards:[{instanceId:'m',ownerPlayerId:'me',zone:'attack_area',definitionId:'servant.mordred.skill.sc-mordred-2'}],
+    });
+    i.view.players[0].locationId='magic_workshop';
+    expect(decide(i)).toEqual({type:'pass_turn'});
+    i.view.players[0].mana=1;
+    i.view.legalActions.push({type:'activate_ability',cardInstanceId:'r',abilityId:'recover-mana'});
+    expect(decide(i)).toMatchObject({cardInstanceId:'r'});
+  });
+  it('credits only verified territory when route projections are absent',()=>{
+    const i=input(deploy,{phase:'advance',cards:[{instanceId:'t',ownerPlayerId:'me',zone:'skill',definitionId:'servant.medea.skill.sc-medea-2'}]});
+    i.view.players[0].mana=11;
+    const score=(count:number)=>positionBias(decisionContext({...i,workshopTerritorySources:count}),'magic_workshop',true);
+    expect(score(0)).toBe(0);
+    expect(score(1)).toBeGreaterThan(score(0));
+  });
+});
+
+describe('default save and fight loop',()=>{
+  function seat(mana:number,later:string[],moving=false) {
+    const i=input(moving?[{type:'skip_normal_move'},{type:'normal_move',locationId:'shinto',manaCost:1}]:deploy,
+      {phase:moving?'action':'advance'});
+    i.view.players[0]!.mana=mana;
+    i.view.players[0]!.locationId='magic_workshop';
+    for(const p of i.view.players.slice(1)) p.mana=2;
+    return {...i,laterActionPlayerIds:later};
+  }
+  it.each(['novice','standard','advanced'] as const)('saves early and fights late at %s',difficulty=>{
+    const early=seat(8,['other','lead']);
+    early.config.difficulty=difficulty;
+    expect(decide(early)).toMatchObject({locationId:'magic_workshop'});
+    expect(decide({...early,laterActionPlayerIds:[]})).toMatchObject({locationId:'shinto'});
+  });
+  it('stays in the workshop after recovering early, but can move out late',()=>{
+    expect(decide(seat(10,['other','lead'],true))).toMatchObject({type:'skip_normal_move'});
+    expect(decide(seat(10,[],true))).toMatchObject({type:'normal_move'});
+    expect(decide(seat(3,[]))).toMatchObject({locationId:'magic_workshop'});
+  });
+  it('allows a first-seat terrain specialist to take an open slot',()=>{
+    const i=seat(8,['other','lead']);
+    i.view.terrainSlots={shinto:{bonuses:[3],occupants:[null]}};
+    i.view.cards.push({instanceId:'n',ownerPlayerId:'me',zone:'skill',definitionId:'servant.nitocris.skill.sc-nitocris-1'});
+    expect(decide(i)).toMatchObject({locationId:'shinto'});
+  });
+  it('hides instead of showing even a large free attack in a quiet workshop',()=>{
+    const i=seat(10,['other','lead']);
+    i.view.phase='action';
+    i.view.cards.push({instanceId:'loud',ownerPlayerId:'me',zone:'hand',currentPower:20,currentManaCost:0});
+    i.view.legalActions=[{type:'play_card',cardInstanceId:'loud'},{type:'play_card',cardInstanceId:'loud',faceDown:true}];
+    expect(decide(i)).toMatchObject({faceDown:true});
+  });
+});
+
+describe('human duels',()=>{
+  function duelSeat(definitionId:string, power=7) {
+    const i=input(deploy,{phase:'advance',cards:[
+      {instanceId:'ace',ownerPlayerId:'me',zone:'skill',definitionId,currentManaCost:4,currentPower:power},
+      {instanceId:'base',ownerPlayerId:'me',zone:'hand',currentManaCost:1,currentPower:3},
+    ]});
+    const [me,a,b]=i.view.players;
+    me!.mana=10; me!.locationId='magic_workshop';
+    a!.locationId='shinto'; a!.mana=7;
+    b!.locationId='miyama_town'; b!.mana=7;
+    return {...i,laterActionPlayerIds:[] as string[],humanOpponentIds:['other']};
+  }
+  it.each(['servant.kintoki.skill.sc-kintoki-1','master.caules.skill.s3'])('follows the human with %s at deployment and movement',id=>{
+    const i=duelSeat(id);
+    for(const [human,location] of [['other','shinto'],['lead','miyama_town']] as const){
+      i.humanOpponentIds=[human];
+      expect(decide(i)).toMatchObject({locationId:location});
+    }
+    i.view.phase='action';
+    i.view.players[0]!.locationId='shinto';
+    i.view.legalActions=[{type:'skip_normal_move'},{type:'normal_move',locationId:'miyama_town',manaCost:1}];
+    expect(decide(i)).toMatchObject({type:'normal_move'});
+  });
+  it.each([['servant.okita.skill.sc-okita-2',4,15],['servant.mordred.skill.sc-mordred-2',1,14],
+    ['servant.iskandar.skill.sc-iskandar-np',0,13]] as const)('counts affordable extra power for %s', (id,power,limit)=>{
+    const i=duelSeat(id,power);
+    i.view.players[1]!.totalPower=limit;
+    i.config.difficulty='standard';
+    expect(decide(i)).toMatchObject({locationId:'shinto'});
+    i.view.players[1]!.totalPower=limit+1;
+    expect(policy.decide(i)).toEqual(policy.decide({...i,humanOpponentIds:[]}));
+  });
+  it('boosts a contested late burst against a human, not an already won field',()=>{
+    const i=duelSeat('servant.kintoki.skill.sc-kintoki-1',11);
+    i.view.phase='action';
+    i.view.legalActions=[{type:'play_card',cardInstanceId:'ace'}];
+    i.view.players[0]!.locationId='shinto';
+    const bonus=()=>policy.decide(i).score!-policy.decide({...i,humanOpponentIds:[]}).score!;
+    expect(bonus()).toBeGreaterThan(0);
+    i.view.players[0]!.totalPower=20;
+    expect(bonus()).toBe(0);
+  });
+  it('does not pile onto a field already occupied by three opponents',()=>{
+    const i=duelSeat('servant.kintoki.skill.sc-kintoki-1');
+    i.view.players[2]!.locationId='recon';
+    for (const id of ['a','b']) i.view.players.push({...i.view.players[1]!,id,seat:i.view.players.length+1});
+    expect(policy.decide(i)).toEqual(policy.decide({...i,humanOpponentIds:[]}));
+  });
+  it('keeps the workshop plan when early or depleted',()=>{
+    const i=duelSeat('servant.kintoki.skill.sc-kintoki-1');
+    expect(decide({...i,laterActionPlayerIds:['other','lead']})).toMatchObject({locationId:'magic_workshop'});
+    i.view.players[0]!.mana=2;
+    expect(decide(i)).toMatchObject({locationId:'magic_workshop'});
+  });
+  it('does not chase with a weak kit or into a hopeless fight',()=>{
+    for(const power of [1,7]){
+      const i=duelSeat('servant.test.skill.none',power);
+      if(power===7) i.view.players[1]!.totalPower=99;
+      expect(policy.decide(i)).toEqual(policy.decide({...i,humanOpponentIds:[]}));
+    }
+  });
+});
+
+describe('expanded master strategies',()=>{
+  it('stops saving for mana only while the corrupted grail is active',()=>{
+    const i=input(deploy,{phase:'advance'});
+    const me=i.view.players[0]!;
+    me.masterCardId='master.sakura';
+    me.mana=0;
+    const choose=()=>decide({...i,laterActionPlayerIds:[]});
+    expect(choose()).toMatchObject({locationId:'magic_workshop'});
+    me.tokens=[{id:'sakura.corrupted-grail.infinite-mana',stacks:1,labelZh:'infinite mana',tone:'buff',visibility:'public',cleanup:'manual'}];
+    expect(choose()).not.toMatchObject({locationId:'magic_workshop'});
+  });
+  it('Rin saves attack gems in the workshop and spends them in a close battle',()=>{
+    const i=input([{type:'activate_ability',abilityId:'rin.gem.gandr',cardInstanceId:'gem'}],{phase:'action',
+      cards:[{instanceId:'gem',definitionId:'master.rin.skill.gem',zone:'skill',ownerPlayerId:'me'}]});
+    const me=i.view.players[0]!;
+    me.masterCardId='master.rin';
+    me.locationId='magic_workshop';
+    expect(decide(i)).toEqual({type:'pass_turn'});
+    me.locationId='shinto';
+    expect(decide(i)).toMatchObject({abilityId:'rin.gem.gandr'});
+  });
+  it.each(['master.rin.skill.ascension','master.shirou-emiya.skill.ascension'])('recognizes a late duel using %s',definitionId=>{
+    const i=input(deploy,{phase:'advance',cards:[{instanceId:'ace',definitionId,zone:'skill',ownerPlayerId:'me',currentManaCost:4,currentPower:6}]});
+    const [me,a,b]=i.view.players;
+    me!.mana=10; me!.masterCardId=definitionId.split('.').slice(0,2).join('.');
+    a!.locationId='shinto'; b!.locationId='miyama_town';
+    for(const human of [a!,b!])expect(decide({...i,laterActionPlayerIds:[],humanOpponentIds:[human.id]})).toMatchObject({locationId:human.locationId});
   });
 });

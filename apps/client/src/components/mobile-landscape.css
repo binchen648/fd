@@ -177,3 +177,113 @@
   font-size: 13px;
   cursor: pointer;
 }
+
+/* ---------- Mobile Touch Ergonomics (`data-mobile-touch="true"`, shortEdge <= 560) ---------- */
+[data-mobile-touch="true"] .fd-mobile-fs-btn {
+  padding: 5px 11px;
+  font-size: 11.5px;
+}
+
+/* 1. Top bar, tabs & panel toggles */
+[data-mobile-touch="true"] .v3-proto-switcher__btn {
+  min-height: 30px;
+  padding: 4px 10px;
+  font-size: 12px;
+}
+[data-mobile-touch="true"] .v3-right-tab {
+  min-height: 34px;
+  padding: 6px 10px;
+  font-size: 13px;
+}
+[data-mobile-touch="true"] .v3-right-log__expand-btn {
+  min-width: 34px;
+  min-height: 32px;
+}
+
+/* 2. Right operation & ability buttons */
+[data-mobile-touch="true"] .v3-wb-btn,
+[data-mobile-touch="true"] .v3-phase-ability-btn,
+[data-mobile-touch="true"] .v3-tactic-btn,
+[data-mobile-touch="true"] .v3-action-btn {
+  min-height: 36px;
+  padding: 7px 12px;
+  font-size: 13px;
+}
+
+/* 3. Bottom workbench: Master core, Command Spells, Deck/Discard, Staging A/B, Filters */
+[data-mobile-touch="true"] .v3-f05d-seal-btn,
+[data-mobile-touch="true"] .v3-f05d-deck-btn,
+[data-mobile-touch="true"] .v3-f05d-special-btn,
+[data-mobile-touch="true"] .v3-f05d-master-btn {
+  min-height: 34px;
+  padding: 5px 10px;
+  font-size: 12.5px;
+}
+[data-mobile-touch="true"] .v3-f05d-staging-slot,
+[data-mobile-touch="true"] .v3-f05d-confirm-btn,
+[data-mobile-touch="true"] .v3-f05d-cancel-btn {
+  min-height: 36px;
+  font-size: 13px;
+}
+[data-mobile-touch="true"] .v3-f05d-filter-btn {
+  min-height: 32px;
+  padding: 4px 10px;
+  font-size: 12px;
+}
+[data-mobile-touch="true"] .v3-card-mode-popover__btn {
+  min-height: 36px;
+  padding: 7px 12px;
+  font-size: 13px;
+}
+
+/* 4. Battlefield & opponent seat compact triggers: keep layout intact, expand invisible tap hitbox */
+[data-mobile-touch="true"] .v3-f05b-more-btn,
+[data-mobile-touch="true"] .v3-public-cards__more,
+[data-mobile-touch="true"] .v3-opp-capsule__avatar-inspect-btn,
+[data-mobile-touch="true"] .v3-medallion-core-btn,
+[data-mobile-touch="true"] .v3-mini-pub-card {
+  position: relative;
+}
+[data-mobile-touch="true"] .v3-f05b-more-btn::after,
+[data-mobile-touch="true"] .v3-public-cards__more::after,
+[data-mobile-touch="true"] .v3-opp-capsule__avatar-inspect-btn::after,
+[data-mobile-touch="true"] .v3-medallion-core-btn::after {
+  content: "";
+  position: absolute;
+  inset: -6px;
+}
+
+/* Vertical-only hit expansion for stacked pips: ::after is reserved for hover sheen, and horizontal expansion overlaps neighbors */
+[data-mobile-touch="true"] .v3-mini-pub-card::before {
+  content: "";
+  position: absolute;
+  inset: -6px 0;
+}
+[data-mobile-touch="true"] .v3-location-card__deploy-btn {
+  min-height: 34px;
+  padding: 6px 12px;
+  font-size: 12.5px;
+}
+
+/* 5. Peripheral UI small buttons & draft step controls */
+[data-mobile-touch="true"] .fd-peri-btn.is-sm {
+  min-height: 34px;
+  padding: 6px 12px;
+  font-size: 13px;
+}
+[data-mobile-touch="true"] .fd-rules-tab {
+  min-height: 36px;
+  padding: 8px 13px;
+}
+[data-mobile-touch="true"] .fd-draft-count-btn {
+  min-width: 36px;
+  min-height: 36px;
+}
+
+/* 6. Safe touch scrolling in crowded 630px virtual stage panels */
+[data-mobile-touch="true"] .v3-residents-stage[data-density="dense"],
+[data-mobile-touch="true"] .v3-right-tab-body {
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: thin;
+}
