@@ -3258,7 +3258,7 @@ function withReplayPack(state: GameState, pack: ReplayPack | null): GameState {
 }
 
 function isKnownMandatoryOpeningChoice(state:GameState): boolean {
-  const d=state.abilityRuntime?.pendingDecision;return d?.context.event?.type==='game_start' && ['magus-killer.setup','sion.s1.training'].includes(d.context.abilityId);
+  const d=state.abilityRuntime?.pendingDecision;return d?.context.event?.type==='game_start' && ['magus-killer.setup','sion.s1.training','goredolf.opening'].includes(d.context.abilityId);
 }
 function pendingMandatoryOpeningChoice(state: GameState) {
   const decision = state.abilityRuntime?.pendingDecision;

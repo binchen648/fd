@@ -1,3 +1,4 @@
+import { goredolfOpeningPlan, GOREDOLF_OPENING_TARGET, GOREDOLF_REPLACE_DIRECTIVE, GOREDOLF_FIST, isGoredolfOpeningEffect } from './goredolf-opening';
 import { soulDragPrintedPower } from './olga-olive-branch';
 import { pushDoNativeLog } from '../do-incremental-capture';
 import {commitVictoryPoints} from '../core/victory-point-transaction';
@@ -244,6 +245,20 @@ export function resolveExtendedEffect(
       break;
     }
     case 'replace_card_in_deck': {
+      if (effect.directive===GOREDOLF_REPLACE_DIRECTIVE) {
+        const plan=isGoredolfOpeningEffect(effect) && goredolfOpeningPlan(state,{
+          controllerId, sourceCardId:str(context?.sourceCardId), abilityId:str(context?.abilityId), ...(context?.event ? {event:context.event as AbilityEvent} : {}),
+        });
+        const ids=(context?.selections as Record<string,string[]> | undefined)?.[GOREDOLF_OPENING_TARGET] ?? [];
+        if (!plan || ids.length!==plan.count || new Set(ids).size!==ids.length ||
+            ids.some(id=>!plan.candidates.includes(id))) throw new Error('Invalid opening Fist replacements');
+        const chosen=new Set([...plan.locked,...ids]);
+        for (const card of state.cards) if (chosen.has(card.instanceId)) {
+          card.definitionId=GOREDOLF_FIST;
+          card.visibility={scope:'owner_only',ownerPlayerId:controllerId};
+        }
+        break;
+      }
       const definitionId = str(effect.definitionId);
       const targetRef = str(effect.target);
       const selections = (context?.selections ?? {}) as Record<string, string[] | undefined>;

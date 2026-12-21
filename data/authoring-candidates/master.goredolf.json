@@ -37,13 +37,41 @@
             "trigger": "game_start"
           },
           "conditions": [],
-          "targets": [],
+          "targets": [
+            {
+              "count": {
+                "max": 2,
+                "min": 0
+              },
+              "type": "card_instance",
+              "visibility": "private_to_controller",
+              "scope": {
+                "zone": "deck",
+                "controller": "self",
+                "owner": "controller"
+              },
+              "constraints": [],
+              "id": "highest_basic_attacks"
+            }
+          ],
           "cost": [],
-          "effects": [],
+          "effects": [
+            {
+              "directive": "replace_two_highest_basics_with_goredolf_fist",
+              "definitionId": "master.goredolf.deck.fist",
+              "target": "highest_basic_attacks",
+              "type": "replace_card_in_deck"
+            }
+          ],
           "creates": [],
           "ruleModifiers": [],
           "execution": {
             "mode": "automatic"
+          },
+          "limit": {
+            "uses": 1,
+            "type": "per_game",
+            "scope": "this_card"
           }
         }
       ],
@@ -197,7 +225,10 @@
               "type": "move_card",
               "target": "other_fist",
               "from": "hand",
-              "to": {"zone":"discard","owner":"controller"},
+              "to": {
+                "zone": "discard",
+                "owner": "controller"
+              },
               "bind": "discarded_fist"
             },
             {

@@ -1,3 +1,4 @@
+import { goredolfOpeningPlan, GOREDOLF_OPENING, GOREDOLF_OPENING_TARGET, isGoredolfOpeningEffect } from './goredolf-opening';
 import {gravityUse,gravityAwardKey,acceptsGravityNp,npId,npAction} from './uolga-gravity-np';
 import {doumanTerrainActivated} from './uolga-apostle-terrain';
 import { GRAVITY_CHOICE, startGravity, gravityDecision, commitGravity } from './uolga-gravity-unlock';
@@ -4123,6 +4124,7 @@ function sionAbyssOptions(s: GameState, ctx: EffectContext): string[] {
 }
 
 function candidates(s: GameState, ctx: EffectContext, target: RuleNode): string[] {
+  if (target.id===GOREDOLF_OPENING_TARGET && ctx.abilityId===GOREDOLF_OPENING) return goredolfOpeningPlan(s,ctx)?.candidates ?? [];
   if (target.id === ANGRA_DISCARD || target.id === ANGRA_WINNER) {
     const pending = s.abilityRuntime?.pendingDecision;
     return pending && pending.target === target && pending.context === ctx && validAngraVergState(s)
@@ -14168,6 +14170,14 @@ function findPendingTargetRestoreSpec(
   a: AuthoringAbility,
   effects: RuleNode[],
 ): PendingTargetRestoreSpec | undefined {
+  if (a.id===GOREDOLF_OPENING && isGoredolfOpeningEffect(effects[0])) {
+    if (Object.prototype.hasOwnProperty.call(ctx.selections,GOREDOLF_OPENING_TARGET)) return;
+    const plan=goredolfOpeningPlan(s,ctx);
+    if (!plan?.count) return;
+    const target=a.targets.find(t=>t.id===GOREDOLF_OPENING_TARGET);
+    if (!target) return;
+    return {target,candidates:plan.candidates,min:plan.count,max:plan.count,remainingEffects:effects};
+  }
   if(a.id.startsWith(MOONBACK_PAIR)) {
     const parts=moonbackPairParts(s,ctx.sourceCardId,a.id);
     const move=parts.find(p=>p.id==='command-spell.free-move');
