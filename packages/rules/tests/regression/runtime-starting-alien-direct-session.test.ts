@@ -1,6 +1,6 @@
 import {expect,it} from 'vitest';
 import pack from '../../../../data/generated/fd-playtest-v1.content-library.json';
-import { MatchSession,restoreMatchSession } from '../../src/match-session';
+import { MatchSession,listPlayableStartingMasterIds,restoreMatchSession } from '../../src/match-session';
 import { finishOpening,referenceSevenServants } from '../acceptance/seven-roster-test-helpers';
 import { ALIEN_CLIMAX_IDS,ALIEN_GOD_MASTER } from '../../src/ability/olga-olive-branch';
 import { startingAlienExpansionDecision, STARTING_ALIEN_APOSTLES } from '../../src/ability/starting-alien-god';
@@ -53,4 +53,13 @@ it('does not grant start-only apostles or an opening origin when ordinary Olga t
     expect(candidate.startingAlienGod).toBeUndefined();
     expect(candidate.cards.some(c=>STARTING_ALIEN_APOSTLES.includes(c.definitionId))).toBe(false);
   }
+});
+
+it('keeps the historical seed pairing for an implicit session without removing Alien God from the draft pool',()=>{
+  expect(listPlayableStartingMasterIds()).toContain(ALIEN_GOD_MASTER);
+  const session=new MatchSession({seed:20260904});
+  expect(session.state.players.map(player=>player.masterCardId)).toEqual([
+    'master.waver','master.maiya','master.akiha','master.bazett','master.chaos','master.amakusa','master.fujino',
+  ]);
+  expect(session.state.startingAlienGod).toBeUndefined();
 });

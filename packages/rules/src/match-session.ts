@@ -2673,8 +2673,11 @@ function startingMasters(ids?: readonly string[]): ExecutableCharacterDefinition
     validateStartingMasterIds(ids);
     return ids.map(id => runtimeContent.rules.characters[id]!);
   }
-  if (masterCharacters.length < 7) throw new Error('Starting master pool requires at least seven registered masters');
-  return masterCharacters;
+  // The room draft and explicit rosters can select Alien God. Undrafted sessions
+  // retain the original seeded pool so their existing seats and fixtures do not drift.
+  const implicitMasters = masterCharacters.filter(character => character.id !== ALIEN_GOD_MASTER);
+  if (implicitMasters.length < 7) throw new Error('Starting master pool requires at least seven registered masters');
+  return implicitMasters;
 }
 
 function isPlayableStartingMaster(character: ExecutableCharacterDefinition | undefined): character is ExecutableCharacterDefinition {
