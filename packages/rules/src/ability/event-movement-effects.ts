@@ -5,7 +5,6 @@ import type { LocationId } from '../schema/location';
 import { activeExactEvents, POOL_BAR, SUMMER_ENMATEI } from './event-reward-routing';
 import { groupedAt } from './moon-merge';
 import { presentInExactField } from './alice-play-and-loss';
-import { akihaVictoryPointGain } from './akiha-red-vermilion';
 import { isLocationResourceGainForbidden, spendMana } from '../core/rule-overrides';
 
 const base='event.moon_holy_grail.';
@@ -79,8 +78,7 @@ export function settleNeutralEventMovement(s:GameState,rows:readonly Transition[
       const origin={eventType:'victory_points_adjusted',sourceCardId:row.sourceId,abilityId:GUERRILLA_STEAL,controllerId:actor.id};
       commitVictoryPoints(s,{...origin,playerId:id,after:victim.vp-1,semantic:'rule'});
       if(isLocationResourceGainForbidden(s,actor.id,'vp'))continue;
-      const gained=akihaVictoryPointGain(s,actor.id,1);
-      commitVictoryPoints(s,{...origin,playerId:actor.id,after:actor.vp+gained,semantic:'rule',requestedDelta:1,emitZero:true});
+      commitVictoryPoints(s,{...origin,playerId:actor.id,after:actor.vp+1,semantic:'rule',requestedDelta:1,emitZero:true});
     }
   }
 }

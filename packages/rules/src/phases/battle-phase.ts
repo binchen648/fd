@@ -1,14 +1,22 @@
 import { appendDoNativeLog } from '../do-incremental-capture';
-import {setVictoryPoints} from '../core/victory-point-transaction';
+import {commitVictoryPoints} from '../core/victory-point-transaction';
 import { akashaReconBonus, registerAkashaScoredVp } from '../ability/akasha-vessel-base';
 import { blocksBaseVpGain } from '../ability/andersen-story';
 import type { GameState, PlayerState, LocationId } from "../schema/game";
 import { hasActiveRuleModifier } from '../ability/interpreter';
 
-function applyLegacyBattleAward(p:PlayerState,award:number):PlayerState {
-  const after={...p};
-  setVictoryPoints(after,p.vp+award);
-  return after;
+function applyLegacyBattleAward(state:GameState,playerId:string,award:number):GameState {
+  const players=state.players.map((p)=>({...p}));
+  const workingState:GameState={
+    ...state,
+    players,
+    ...(state.roundVpCredits ? {roundVpCredits:state.roundVpCredits.map((row)=>({...row}))} : {}),
+  };
+  const target=players.find((p)=>p.id===playerId);
+  if (target) {
+    commitVictoryPoints(workingState,{playerId,after:target.vp+award,semantic:'score',gainPolicy:'battle_adjusted'},undefined);
+  }
+  return workingState;
 }
 
 export interface BattlePhaseResult {
@@ -97,13 +105,9 @@ function processReconVictory(state: GameState): GameState {
 
   for (const player of reconPlayers) {
     const reward = RECON_REWARD + akashaReconBonus(state,player.id);
+    const awardedState = applyLegacyBattleAward(nextState,player.id,reward);
     nextState = {
-      ...nextState,
-      players: nextState.players.map((p) =>
-        p.id === player.id
-          ? applyLegacyBattleAward(p,reward)
-          : p
-      ),
+      ...awardedState,
       log: appendDoNativeLog(nextState.log, {
         type: "recon_victory_awarded",
         message: `player:${player.id}:recon:vp:+${reward}`,
@@ -273,13 +277,9 @@ function settleBattleAtLocation(
   // 分配战果给每名胜利者
   for (const winner of winners) {
     if (blocksBaseVpGain(nextState,winner.playerId)) continue;
+    const awardedState = applyLegacyBattleAward(nextState,winner.playerId,rewardPerWinner);
     nextState = {
-      ...nextState,
-      players: nextState.players.map((p) =>
-        p.id === winner.playerId
-          ? applyLegacyBattleAward(p,rewardPerWinner)
-          : p
-      ),
+      ...awardedState,
       log: appendDoNativeLog(nextState.log, {
         type: "battle_victory_awarded",
         message: `player:${winner.playerId}:location:${location}:vp:+${rewardPerWinner}`,

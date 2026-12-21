@@ -2117,6 +2117,7 @@ function adjustVictoryPoints(
   const eventId = `${transaction.context.resolutionId}.${effect.id}.vp_adjusted`;
   const {after,delta:actualAmount}=commitObservedAbilityVictoryPoints(transaction.workingState,{
     playerId:player.id,after:Math.max(0,before+effectiveAmount),emitZero:true,
+    gainPolicy:transaction.context.hooks.adjustVictoryPointAward?'battle_adjusted':'standard',
     sourceCardId:transaction.context.sourceCardId,abilityId:transaction.context.abilityId,
     sourceAbilityId:transaction.context.abilityId,controllerId:transaction.context.controllerId,resultId:eventId,
     revision:transaction.workingState.abilityRuntime?.revision??0,

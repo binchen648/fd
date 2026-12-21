@@ -181,7 +181,8 @@ import { settleShirouAvalon } from './ability/shirou-elimination-rescue';
 import type { CompiledPlaytestContentLibrary } from '@fd/content';
 import { deriveBattleParticipantsFromState, resolveBattlefield, projectCurrentPlayerPowerBreakdowns } from './core/combat-resolver';
 import { applyBattleScoring, settleReconRewardsAtPowerSettlement } from './core/scoring-resolver';
-import { commitVictoryPoints } from './core/victory-point-transaction';
+import { commitVictoryPoints, HASSAN_ROUND_VP } from './core/victory-point-transaction';
+import { commitObservedAbilityVictoryPoints, settleDefinitionResourceAuditEvents } from './ability/definition-resource-binding-capability';
 import { bindAkihaBattleVpRemainder } from './ability/akiha-red-vermilion';
 import { neutralIntimidationEntryFee } from './ability/event-movement-effects';
 import { canOccupyLocation, getEnabledLocations } from './core/map-engine';
@@ -1887,6 +1888,9 @@ function isRestoreGameState(value: unknown, packKind: MatchSessionRestorePackKin
 
   const players = value.players as Array<Record<string, unknown>>;
   const playerIds = new Set(players.map((player) => player.id as string));
+  if (value.roundVpCredits!==undefined && (!Array.isArray(value.roundVpCredits) ||
+      !value.roundVpCredits.every(row=>isRestoreRecord(row) && Object.keys(row).length===2 &&
+        typeof row.playerId==='string' && playerIds.has(row.playerId) && isRestoreSafeInteger(row.amount)))) return false;
   const statusSourceExists = (row: Record<string, unknown>): boolean => {
     const cards = value.cards as Array<Record<string, unknown>>;
     if (cards.some(card => card.instanceId === row.sourceCardId)) return true;
@@ -6277,6 +6281,7 @@ export class MatchSession {
       if (atalantaOpening) modeStateOf(state).atalantaOpeningOrigin = {playerId:pairing.playerId,cards:atalantaOpening};
       if (meltOpening) modeStateOf(state).meltOpeningOrigin = {playerId:pairing.playerId,cards:meltOpening};
     }
+    state.roundVpCredits=[];
     initializeAbilityRuntime(state, pack, { seed: this.seed });
     initializeActionTurns(state);
     processAbilityEvent(state, { id: 'match-session-game-start', type: 'game_start' });
@@ -6797,6 +6802,7 @@ export class MatchSession {
     clearPriorNeroRoundOrder(targetState,round);
     // Runtime must observe the old round so its canonical reset and expiration run.
     if (round > targetState.round.roundNumber && targetState.abilityRuntime) {
+      targetState.roundVpCredits=[];
       targetState.round.startingSeat = startingSeat;
       targetState.round.prioritySeat = startingSeat;
       this.resolveAutomatic(targetState,'preparation',()=>advanceAbilityPhase(targetState, 'round_start', round, 'defer'));
@@ -7742,6 +7748,32 @@ export class MatchSession {
     }
   }
 
+  private settleHassanRoundVp(): void {
+    const state=this.state, runtime=state.abilityRuntime, credits=state.roundVpCredits;
+    if (!runtime || !credits) return; // Old saves already received the battlefield multiplier.
+    const round=state.round.roundNumber;
+    const start=runtime.events.length;
+    for (const effect of runtime.ongoingEffects) {
+      if (effect.abilityId!==HASSAN_ROUND_VP || effect.startRound!==round ||
+          (effect.expiresAtRound!==undefined && effect.expiresAtRound<=round)) continue;
+      const playerId=effect.controllerId;
+      const key='hassan-round-vp:'+playerId;
+      if (runtime.abilityUsage[key]===round || !Object.values(runtime.trustedBattleResultSnapshots??{}).some(b=>
+        b.battlePhaseResolutionId==='battle-phase:'+round && b.winners.includes(playerId) && b.loserIds.some(id=>id!==playerId))) continue;
+      const player=state.players.find(p=>p.id===playerId);
+      if (!player) continue;
+      const gain=credits.reduce((total,row)=>total+(row.playerId===playerId?row.amount:0),0);
+      runtime.abilityUsage[key]=round;
+      if (gain>0) commitObservedAbilityVictoryPoints(state,{playerId,controllerId:playerId,
+        sourceCardId:effect.sourceCardId,abilityId:effect.abilityId,after:player.vp+gain,
+        eventType:'victory_points_adjusted',roundNumber:round});
+    }
+    if (runtime.events.length>start) {
+      settleDefinitionResourceAuditEvents(state,start);
+      this.publishAutomaticEvents(state,'scoring',start);
+    }
+  }
+
   private finishBattleRound(): void {
     const expansion=startingAlienExpansionDecision(this.state);
     if (expansion && !this.state.abilityRuntime?.pendingDecision) {
@@ -7775,6 +7807,7 @@ export class MatchSession {
       if (receipts.length) this.record('automatic_settlement','battle',{automaticReceipts:receipts});
       this.publishAutomaticEvents(this.state,'battle',eventStart);
     }
+    if (this.state.round.activePhase==='battle') this.settleHassanRoundVp();
     if (this.state.round.activePhase !== 'cleanup') this.resolveAutomatic(this.state,'cleanup',()=>advanceAbilityPhase(this.state, 'cleanup', this.state.round.roundNumber));
     const runtime = this.state.abilityRuntime;
     if (runtime?.pendingDecision || runtime?.responseWindows.length || runtime?.hostRequests.length) return;
