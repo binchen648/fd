@@ -26,6 +26,11 @@ it('records actual mana and seal resets when the False Attendant Book master ass
   const book=state.cards.find(c=>c.ownerPlayerId===playerId&&c.definitionId==='master.shinji.skill.false-attendant-book')!;
   expect(book).toBeDefined();
   expect(state.players.some(p=>p.masterCardId==='master.sakura')).toBe(false);
+  // This fixture models an old pack without the character asset, not simply an empty Sakura seat.
+  const runtime=state.abilityRuntime!;
+  const characters={...runtime.pack.characters};
+  delete characters['master.sakura'];
+  runtime.pack={...runtime.pack,characters};
   expect(state.abilityRuntime!.pack.cards['master.sakura']).toBeUndefined();
   const start=state.abilityRuntime!.events.length;
   p.mana=11;
