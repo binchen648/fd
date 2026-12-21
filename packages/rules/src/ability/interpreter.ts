@@ -14403,7 +14403,7 @@ function findPendingTargetRestoreSpec(
       }
       continue;
     }
-    const targetRef = str(effect.target) || str(effect.targetRef);
+    const targetRef = str(effect.target) || str(effect.targetRef) || (effect.type === 'pay_mana' ? str(effect.selection) : '');
     const target = a.targets.find(t => t.id === targetRef);
     // An effect that declares no resolvable target ends target collection for this window.
     if (!target) return undefined;
@@ -19973,7 +19973,7 @@ function executeEffects(s: GameState, ctx: EffectContext, effects: RuleNode[]): 
       }
       continue;
     }
-    const targetRef = str(effect.target) || str(effect.targetRef);
+    const targetRef = str(effect.target) || str(effect.targetRef) || (effect.type === 'pay_mana' ? str(effect.selection) : '');
     const target = a.targets.find(entry => entry.id === targetRef);
     if (target?.type === 'player' && target.selection === 'all') {
       const choices = candidates(s, ctx, target);
