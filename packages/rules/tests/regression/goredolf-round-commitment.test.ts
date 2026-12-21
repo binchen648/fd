@@ -143,3 +143,32 @@ it('an ascended Fist win without a Resolve declaration never penalizes losers',(
   expect(room.state.abilityRuntime!.events.some(e=>e.type==='victory_points_adjusted'&&
     (e.abilityId==='goredolf.ascension'||e.sourceAbilityId==='goredolf.ascension'))).toBe(false);
 });
+it.each(['ordinary workshop','field','active workshop','closed workshop','closed source'] as const)(
+  'offers and accepts the same physical warning for %s', mode=>{
+    const room=battle(true);
+    const s=room.state;
+    const workshop=mode.includes('workshop');
+    if(workshop) for(const p of s.players.slice(0,2)) p.locationId='magic_workshop';
+    if(mode==='active workshop'||mode==='closed workshop') {
+      const taiga=s.players[1]!;
+      taiga.masterCardId='master.taiga';
+      const instanceId='formal-taiga-workshop';
+      s.cards.push({instanceId,definitionId:'master.taiga.skill.ascension',ownerPlayerId:taiga.id,
+        controllerPlayerId:taiga.id,zone:'field',visibility:{scope:'public'}});
+      s.abilityRuntime!.cardState[instanceId]={active:true,faceDown:false,playedRound:s.round.roundNumber};
+    }
+    if(mode==='closed workshop') s.modeState={...s.modeState,closedLocations:['magic_workshop']};
+    if(mode==='closed source') s.abilityRuntime!.cardState['fist-one']!.active=false;
+    const command={type:'activate_ability' as const,abilityId:warning,cardInstanceId:'fist-one'};
+    const eligible=mode==='field'||mode==='active workshop';
+    for(const viewer of ['p2','spectator']) {
+      expect(room.getClientProjection(viewer).view.legalActions).not.toContainEqual(expect.objectContaining(command));
+    }
+    const offered=room.getClientProjection('p1').view.legalActions.some(a=>
+      a.type===command.type&&a.abilityId===command.abilityId&&a.cardInstanceId===command.cardInstanceId);
+    const before=room.serializeSession();
+    const result=room.dispatchPlayerAction('p1',command);
+    expect(result.ok,JSON.stringify(result.rejection)).toBe(eligible);
+    if(!eligible) expect(room.serializeSession().state).toEqual(before.state);
+    expect(offered).toBe(eligible);
+  });

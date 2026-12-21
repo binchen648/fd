@@ -6254,7 +6254,23 @@ function canChooseBattleLossWaiver(s: GameState, sourceId: string, a: AuthoringA
   return !s.battleResults.some(result => result.battlefieldId === event.battlefieldId);
 }
 
+function goredolfFistWarningBattlefield(
+  s: GameState, source: CardInstance, a: AuthoringAbility, actor: string, event?: AbilityEvent,
+): LocationId | undefined {
+  const effect=a.effects[0];
+  if (a.id!=='goredolf.warning' || source.definitionId!=='master.goredolf.deck.fist' ||
+      a.effects.length!==1 || effect?.type!=='goredolf_declare_fist_warning' || Object.keys(effect).length!==1 ||
+      phase(s)!=='combat' || event || source.ownerPlayerId!==actor || source.controllerPlayerId!==actor ||
+      source.zone!=='attack_area' || !active(s,source.instanceId) || runtime(s).cardState[source.instanceId]?.faceDown) return;
+  const battlefield=player(s,actor).locationId;
+  return isBattlefield(s,battlefield) && !isClosedBattlefield(s,battlefield) ? battlefield : undefined;
+}
+
 function canActivate(s: GameState, sourceId: string, a: AuthoringAbility, event?: AbilityEvent): boolean {
+  if (a.id==='goredolf.warning' || a.effects.some(e=>e.type==='goredolf_declare_fist_warning')) {
+    const source=card(s,sourceId);
+    if (!goredolfFistWarningBattlefield(s,source,a,source.controllerPlayerId,event)) return false;
+  }
   if (a.effects.some(e=>e.type==='record_master_directive' && rinGemDirective(e.directive))) {
     const source=card(s,sourceId);
     return !event && !cardTextSuppressionSource(s,sourceId) && !!availableRinGem(s,source.controllerPlayerId,sourceId,a);
@@ -11363,12 +11379,8 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
     }
     case 'goredolf_declare_fist_warning': {
       const source=card(s,ctx.sourceCardId);
-      const battlefield=p.locationId;
-      if (a.id!=='goredolf.warning' || source.definitionId!=='master.goredolf.deck.fist' ||
-          a.effects.length!==1 || Object.keys(effect).length!==1 || phase(s)!=='combat' || ctx.event ||
-          source.ownerPlayerId!==p.id || source.controllerPlayerId!==p.id ||
-          source.zone!=='attack_area' || !active(s,source.instanceId) || r.cardState[source.instanceId]?.faceDown ||
-          !battlefield || !isBattlefield(s,battlefield) || isClosedBattlefield(s,battlefield)) {
+      const battlefield=goredolfFistWarningBattlefield(s,source,a,p.id,ctx.event);
+      if (!battlefield) {
         reject('illegal_action','Fist warning requires its active source in a battle');
       }
       r.events.push({type:'goredolf_fist_warning_declared',playerId:p.id,sourceCardId:source.instanceId,
