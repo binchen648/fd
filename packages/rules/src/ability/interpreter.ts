@@ -115,7 +115,7 @@ import { CARMILLA_VAMPIRISM_MANA_FACT } from './carmilla-deployment-choice';
 import { canUseCommanderResidue, commanderResidueUsedKey, hasCommanderResidue, isCommanderResidueId } from './commander-combat-residue';
 import { ORTLINDE_ACTION, hasActivatedOrtlindeMana, isOrtlindeManaAbility, isOrtlindeManaSource } from './ortlinde-action-mana';
 import { THRUD, THRUD_CLOSE_IDS, THRUD_TERMINAL, isThrudTerminalAbility } from './thrud-terminal-close';
-import { armShinjiBook, hasSeatedSakura, settleShinjiBook, SHINJI_BOOK_ABILITY, SHINJI_BOOK_EFFECT } from './shinji-false-attendant-book';
+import { armShinjiBook, usesNativeBookRoute, settleShinjiBook, SHINJI_BOOK_ABILITY, SHINJI_BOOK_EFFECT } from './shinji-false-attendant-book';
 import { SHINJI_GRAIL_ABILITY, settleShinjiGrailActivation } from './shinji-grail-core';
 import {MASTER_ASCENSION_UNLOCK_EFFECT,canExecuteMasterAscensionUnlock,grantMasterAscension,isAcceptedMasterAscensionUnlockAbility} from './master-ascension-unlock-capability';
 import {SAKURA_BLACK_MUD_ABILITY, SAKURA_MASTER, hasSakuraCorruptedChalice, sakuraRankEndActivations, validSakuraBlackMud,
@@ -10616,7 +10616,7 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
     else resolveEffectMutable(s,ctx,{type:'adjust_mana',amount:1,player:'controller'});
     return;
   }
-  if (effect.type === SHINJI_BOOK_EFFECT && hasSeatedSakura(s)) {
+  if (effect.type === SHINJI_BOOK_EFFECT && usesNativeBookRoute(s)) {
     armShinjiBook(s,ctx,effect);
     return;
   }
@@ -21170,6 +21170,21 @@ function consumeDelayedActivations(s: GameState, event: AbilityEvent): void {
     const ability = abilityDefinition(s, entry.sourceCardId, entry.abilityId);
     if (!isActivateCardByIdTrigger(ability) || str(ability.effects[0]?.definitionId) !== entry.definitionId) {
       reject('resolution_failed', 'Delayed activation semantic contract changed before round end');
+    }
+    // Native Return Silence settlement permanently retires this
+    // native card. First loss can be dispatched after retirement in the same battle.
+    if (source.definitionId === 'master.olga-marie.skill.astronomical-science' &&
+        entry.definitionId === 'master.olga-marie.skill.trismegistus-grief') {
+      const owned = s.cards.filter(c => c.ownerPlayerId === entry.controllerId && c.definitionId === entry.definitionId);
+      const target = owned.length === 1 ? owned[0] : undefined;
+      if (target?.controllerPlayerId === entry.controllerId &&
+          target.zone === 'removed_from_game' && r.cardState[target.instanceId]?.active === false &&
+          s.log.some(log => log.type === 'battle_resolved' &&
+            log.message.startsWith('return_silence:') &&
+            log.payload?.sourceCardId === target.instanceId &&
+            Array.isArray(log.payload?.loserIds) && log.payload.loserIds.includes(entry.controllerId) &&
+            doHasProcessedEvent(r.processedEvents,
+              `battle:${entry.round}:${log.message.slice('return_silence:'.length)}`))) continue;
     }
     executeAbility(s, context(s, entry.sourceCardId, entry.abilityId, event));
   }
