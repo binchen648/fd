@@ -38,8 +38,16 @@ export class FdMvpDirectory {
 
   constructor(ctx: { storage: AtomicStorage }) {
     this.storage = ctx.storage;
-    this.storage.sql.exec('CREATE TABLE IF NOT EXISTS directory (room_id TEXT PRIMARY KEY, generation TEXT NOT NULL, reserved_until INTEGER NOT NULL, summary TEXT)');
-    this.storage.sql.exec('CREATE TABLE IF NOT EXISTS create_limits (visitor TEXT PRIMARY KEY, expires_at INTEGER NOT NULL, hits INTEGER NOT NULL)');
+    const existing = new Set(
+      [...this.storage.sql.exec<{ name: string }>("SELECT name FROM sqlite_master WHERE type='table' AND name IN ('directory','create_limits')")]
+        .map(row => row.name),
+    );
+    if (!existing.has('directory')) {
+      this.storage.sql.exec('CREATE TABLE IF NOT EXISTS directory (room_id TEXT PRIMARY KEY, generation TEXT NOT NULL, reserved_until INTEGER NOT NULL, summary TEXT)');
+    }
+    if (!existing.has('create_limits')) {
+      this.storage.sql.exec('CREATE TABLE IF NOT EXISTS create_limits (visitor TEXT PRIMARY KEY, expires_at INTEGER NOT NULL, hits INTEGER NOT NULL)');
+    }
   }
 
   async fetch(req: Request): Promise<Response> {
