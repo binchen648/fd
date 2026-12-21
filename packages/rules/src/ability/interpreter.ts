@@ -197,7 +197,7 @@ import { withPhaseReplacement, replacementId, replacementLive, replacementWasUse
 import { isActualLossPowerCandidate, lowerActualLossPower } from './actual-loss-power';
 import { isAcceptedBattlefieldPlacement, supportsAnchoredLocationPlacement, supportsBattlefieldPlacement, supportsNetherworldPlacement } from './battlefield-placement';
 import { isExactVpTransferCost } from './exact-vp-transfer';
-import {releaseTerrain,occupiedTerrainSlots,terrainSlotsWithPhantoms,normalizeTerrainState,ownedTerrainBase,retainTerrainBase,assignDeploymentTerrain} from './terrain-state';
+import {releaseTerrain,terrainIndexes,occupiedTerrainSlots,terrainSlotsWithPhantoms,normalizeTerrainState,ownedTerrainBase,retainTerrainBase,assignDeploymentTerrain} from './terrain-state';
 import { deploymentSlots } from './deployment-hooks';
 import {MEDUSA_BELLEROPHON_CARD,MEDUSA_BELLEROPHON_ABILITY,MEDUSA_BELLEROPHON_TARGET,MEDUSA_BELLEROPHON_EFFECT,isMedusaBellerophon} from './loader';
 import { normalizeSquareAccelPlan } from './square-accel-contract';
@@ -6214,7 +6214,102 @@ function canChooseBattleLossWaiver(s: GameState, sourceId: string, a: AuthoringA
   return !s.battleResults.some(result => result.battlefieldId === event.battlefieldId);
 }
 
+const RYUUNOSUKE_SIPHON = 'ryuunosuke.art.life-siphon';
+const RYUUNOSUKE_SIPHON_TARGET = 'ryuunosuke-life-siphon';
+const RYUUNOSUKE_SIPHON_DIRECTIVE = 'ryuunosuke_life_siphon';
+const RYUUNOSUKE_SIPHON_VP = 'victory_points';
+const RYUUNOSUKE_SIPHON_MANA = 'mana';
+
+function isRyuunosukeSiphon(a: AuthoringAbility): boolean {
+  const [effect] = a.effects;
+  const [target] = a.targets;
+  const count = target?.count as Record<string, unknown> | undefined;
+  return a.id===RYUUNOSUKE_SIPHON && a.kind==='phase_action' &&
+    Object.keys(a.activation).length===3 && a.activation.phase==='action' &&
+    a.activation.opens==='controller_action_window' && a.activation.requiresSourceState==='active' &&
+    a.targets.length===1 && target?.id===RYUUNOSUKE_SIPHON_TARGET && target.type==='choice' &&
+    Object.keys(target).length===4 && count?.min===0 && count.max===1 && Object.keys(count).length===2 &&
+    Array.isArray(target.options) && target.options.length===2 &&
+    target.options.every((o,i)=>o && typeof o==='object' && Object.keys(o).length===2 &&
+      o.id===[RYUUNOSUKE_SIPHON_VP,RYUUNOSUKE_SIPHON_MANA][i] && typeof o.label==='string') &&
+    a.effects.length===1 && effect?.type==='record_master_directive' &&
+    effect.directive===RYUUNOSUKE_SIPHON_DIRECTIVE && Object.keys(effect).length===2 &&
+    !a.conditions.length && !a.cost.length && !a.creates.length && !a.ruleModifiers.length && !a.bindings?.length &&
+    !Object.keys(a.lifecycle).length && !Object.keys(a.limit).length && !Object.keys(a.visibility).length &&
+    a.execution.mode==='automatic' && !a.execution.allowedOperations.length &&
+    Object.entries(a.responseWindow).every(([key,v])=>
+      key==='order' && v==='turn_order' || key==='passBehavior' && v==='decline_this_window');
+}
+
+/** Source checks are shared with the original provisioning/activation path. */
+function ryuunosukeActiveArtSource(s: GameState, playerId: string, sourceId: string) {
+  const original=ryuunosukeSerialSource(s,playerId), r=s.abilityRuntime;
+  if(!original || !r) return;
+  const copies=s.cards.filter(c=>c.definitionId===RYUUNOSUKE_ART && c.ownerPlayerId===playerId);
+  if(copies.length!==1) return;
+  const art=copies[0]!, def=r.pack.cards[RYUUNOSUKE_ART];
+  const physical=r.cardState[sourceId];
+  return def && 'ownerId' in def && def.ownerId===RYUUNOSUKE && def.initialPlacement==='outside_game' &&
+    art.instanceId===sourceId && art.controllerPlayerId===playerId && art.generatedBy===original.instanceId &&
+    art.zone==='field' && art.visibility.scope==='public' && physical?.active===true && physical.faceDown===false ? art : undefined;
+}
+
+function ryuunosukeSiphonPlan(s:GameState, ctx:EffectContext, a:AuthoringAbility) {
+  if (!isRyuunosukeSiphon(a) || ctx.event || phase(s)!=='action' ||
+      !ryuunosukeActiveArtSource(s,ctx.controllerId,ctx.sourceCardId) ||
+      cardTextSuppressionSource(s,ctx.sourceCardId) ||
+      isCardCloseForbidden(s,ctx.sourceCardId) || alteraProtectsAttack(s,ctx.sourceCardId)) return;
+  const actor=player(s,ctx.controllerId);
+  if (actor.seat!==s.round.prioritySeat || !actor.locationId || isClosedBattlefield(s,actor.locationId)) return;
+  const field=s.map.locations.find(l=>l.id===actor.locationId);
+  if (!field) return;
+  const slots=terrainIndexes(s,actor.id,field.id);
+  if (!slots.length) return;
+  // Printed battlefield slots, not event-adjusted power, retained terrain or phantom slots.
+  const values=slots.map(index=>field.terrainBonuses?.[index]);
+  if (!values.every(value=>typeof value==='number' && Number.isSafeInteger(value) && value>=0)) return;
+  const mana=(values as number[]).reduce((sum,value)=>sum+value,2);
+  return Number.isSafeInteger(mana) ? {mana,slots} : undefined;
+}
+
+function ryuunosukeSiphonDecision(s:GameState, ctx:EffectContext, id:string):PendingDecision|undefined {
+  if (ctx.abilityId!==RYUUNOSUKE_SIPHON ||
+      !s.cards.some(c=>c.instanceId===ctx.sourceCardId && c.controllerPlayerId===ctx.controllerId) ||
+      !exactRestoreValue(ctx,context(s,ctx.sourceCardId,RYUUNOSUKE_SIPHON))) return;
+  const a=restoredAbility(s,ctx.sourceCardId,ctx.abilityId);
+  const plan=a && ryuunosukeSiphonPlan(s,ctx,a);
+  if (!plan || !a || !canActivate(s,ctx.sourceCardId,a)) return;
+  return {id,controllerId:ctx.controllerId,context:structuredClone(ctx),remainingEffects:[],
+    target:{...a.targets[0]!,options:[
+      {id:RYUUNOSUKE_SIPHON_VP,label:'获得2点战果'},
+      {id:RYUUNOSUKE_SIPHON_MANA,label:'获得'+plan.mana+'点魔力'},
+    ]},
+    candidates:[RYUUNOSUKE_SIPHON_VP,RYUUNOSUKE_SIPHON_MANA],min:0,max:1};
+}
+
+function validRyuunosukeSiphonDecision(s:GameState,d:PendingDecision):boolean {
+  const expected=/^ryuunosuke-life-siphon-[1-9][0-9]*$/.test(d.id) && ryuunosukeSiphonDecision(s,d.context,d.id);
+  return !!expected && exactRestoreValue(expected,d);
+}
+
+function commitRyuunosukeSiphon(s:GameState, d:PendingDecision, selection:string[]):void {
+  if (!validRyuunosukeSiphonDecision(s,d) || !Array.isArray(selection) || selection.length>1 ||
+      selection.some(id=>!d.candidates.includes(id))) reject('illegal_target','Choose one available Life Siphon reward or cancel');
+  const r=runtime(s);
+  delete r.pendingDecision;
+  const reward=selection[0];
+  if (!reward) return;
+  const ctx=d.context;
+  const plan=ryuunosukeSiphonPlan(s,ctx,abilityDefinition(s,ctx.sourceCardId,ctx.abilityId));
+  if (!plan || !releaseTerrain(s,ctx.controllerId)) reject('illegal_target','No occupied terrain remains to release');
+  if (reward===RYUUNOSUKE_SIPHON_VP) resolveEffect(s,ctx,{type:'adjust_victory_points',amount:2});
+  else resolveEffect(s,ctx,{type:'adjust_mana',amount:plan.mana});
+  closeOwnAttack(s,ctx.controllerId,ctx.sourceCardId);
+  r.usedAbilities[phaseAbilityUseKey(s,ctx.sourceCardId,ctx.abilityId)]=s.round.roundNumber;
+}
+
 function canActivate(s: GameState, sourceId: string, a: AuthoringAbility, event?: AbilityEvent): boolean {
+  if (a.id===RYUUNOSUKE_SIPHON && !ryuunosukeSiphonPlan(s,context(s,sourceId,a.id,event),a)) return false;
   if (isRyuunosukeArtActivation(a)) {
     const source = card(s, sourceId);
     const id = source.controllerPlayerId;
@@ -15244,6 +15339,7 @@ function finishSakuraCorrosion(s:GameState,d:PendingDecision,selected:string[]):
 }
 
 export function isCanonicalGenericPendingDecisionForRestore(s: GameState, decision: PendingDecision): boolean {
+  if (decision.context.abilityId===RYUUNOSUKE_SIPHON || decision.target.id===RYUUNOSUKE_SIPHON_TARGET) return validRyuunosukeSiphonDecision(s,decision);
   if(decision.target.id===SAKURA_CORROSION_CHOICE||decision.context.abilityId===SAKURA_CORROSION_ABILITY){
     const d=sakuraCorrosionDecision(s,decision.context,decision.id);
     return !!d&&exactRestoreValue(d,decision);
@@ -20429,6 +20525,13 @@ function akashaKenpoQuote(s:GameState,sourceId:string,a:AuthoringAbility):{cards
 }
 function executeAbilityMutable(s: GameState, ctx: EffectContext, livePhaseCommand: boolean): void {
   const a = abilityDefinition(s, ctx.sourceCardId, ctx.abilityId);
+  if (a.id===RYUUNOSUKE_SIPHON) {
+    if (!livePhaseCommand || runtime(s).pendingDecision) reject('illegal_action','Life Siphon requires a live owner action');
+    const offer=ryuunosukeSiphonDecision(s,ctx,nextId(s,RYUUNOSUKE_SIPHON_TARGET));
+    if (!offer) reject('illegal_action','Life Siphon no longer has occupied terrain or an active source');
+    runtime(s).pendingDecision=offer;
+    return;
+  }
   if (a.effects.some(e=>e.type==='record_master_directive' && rinGemDirective(e.directive))) {
     if(!livePhaseCommand || ctx.event || Object.keys(ctx.variables).length || Object.keys(ctx.selections).length ||
       !availableRinGem(s,ctx.controllerId,ctx.sourceCardId,a) || cardTextSuppressionSource(s,ctx.sourceCardId))
@@ -24388,6 +24491,10 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
           delete r.pendingDecision;
           finishOceanAction(s,d.context.sourceCardId,playerId,powerX,amount);
         }
+        break;
+      }
+      if (d.context.abilityId===RYUUNOSUKE_SIPHON || d.target.id===RYUUNOSUKE_SIPHON_TARGET) {
+        commitRyuunosukeSiphon(s,d,selected);
         break;
       }
       if(summerExchanges[d.context.abilityId]){

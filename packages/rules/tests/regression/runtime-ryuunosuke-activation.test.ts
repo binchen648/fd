@@ -110,3 +110,105 @@ it('uses the native deployment to activate one provisioned original and resumes 
     expect(active(restored)).toBe(true);
     expect(art(restored)).toHaveLength(1);
   });
+
+import { retainTerrainBase, terrainSlots } from '../../src/ability/terrain-state';
+const siphon='ryuunosuke.art.life-siphon';
+const field='miyama_town';
+const accept=(s:Session,command:Parameters<Session['dispatchPlayerAction']>[1],by=owner)=>{
+  const result=s.dispatchPlayerAction(by,command);
+  expect(result.ok,JSON.stringify(result.rejection)).toBe(true);
+};
+const restore=(s:Session)=>restoreMatchSession(JSON.parse(JSON.stringify(s.serializeSession())),auth);
+const vp=(s:Session)=>s.state.players[0]!.vp;
+function board(values:number[], options:{mana?:number;cap?:number;event?:boolean;retained?:boolean}={}) {
+  const s=setup(); prep(s); deploy(s,owner,'magic_workshop');
+  expect(active(s)).toBe(true);
+  const original=art(s)[0]!.instanceId;
+  const state=s.state;
+  Object.assign(state.round,{activePhase:'action',prioritySeat:1,startingSeat:1});
+  const p=state.players[0]!;
+  p.locationId=field;
+  p.mana=options.mana??4;
+  state.eventPlacements=[];
+  state.currentSituationModifiers=[];
+  delete state.currentSituationCardId;
+  initializeActionTurns(state);
+  const positions=state.map.locations.find(l=>l.id===field)!.terrainBonuses!;
+  const slots:Array<string|null>=positions.map(value=>values.includes(value)?owner:null);
+  expect(slots.filter(id=>id===owner)).toHaveLength(values.length);
+  const spare=slots.indexOf(null);
+  if(spare>=0) {
+    state.players[1]!.locationId=field;
+    slots[spare]='p2'; // losing p1's terrain must not touch another seat's existing slot
+  }
+  const mode=(state as typeof state & {modeState:Record<string,unknown>}).modeState;
+  Object.assign(mode,{terrainAssignments:{[field]:slots},terrainStateVersion:1,cardPlayForbids:[],closedLocations:[]});
+  if(options.retained) retainTerrainBase(state,owner,field,7);
+  if(options.cap!==undefined)runtime(s).manaCaps[owner]=options.cap;
+  if(options.event) {
+    const eventCardId='event.midsummer.sea_flier';
+    const i=state.eventDeck!.indexOf(eventCardId);
+    if(i>=0) state.eventDeck!.splice(i,1);
+    state.eventPlacements=[{eventCardId,locationId:field,victoryPoints:3,visibility:{scope:'public'}}];
+  }
+  return {s,original,slots};
+}
+const slotState=(s:Session)=>terrainSlots(s.state,field);
+const activation=(s:Session)=>s.getPlayerView(owner).legalActions.find(a=>a.type==='activate_ability'&&a.abilityId===siphon);
+function select(s:Session,ids:string[]) {
+  const d=s.getPlayerView(owner).pendingDecision!;
+  accept(s,{type:'choose_target',decisionId:d.id,selectedIds:ids});
+}
+function refused(s:Session,ids:string[],by=owner) {
+  const d=s.getPlayerView(owner).pendingDecision!;
+  const before=s.serializeSession();
+  const result=s.dispatchPlayerAction(by,{type:'choose_target',decisionId:d.id,selectedIds:ids});
+  expect(result.ok).toBe(false);
+  expect(s.serializeSession().state).toEqual(before.state);
+}
+function open(s:Session) {
+  const offer=activation(s);
+  expect(offer).toBeDefined();
+  if(offer?.type!=='activate_ability')throw new Error('missing Life Siphon');
+  accept(s,offer);
+  const d=s.getPlayerView(owner).pendingDecision!;
+  expect(d).toMatchObject({abilityId:siphon,candidates:['victory_points','mana'],min:0,max:1});
+  const opponent=s.getPlayerView('p2');
+  expect(opponent.pendingDecision).toBeUndefined();
+  expect(opponent.legalActions.some(a=>a.type==='choose_target'&&a.decisionId===d.id)).toBe(false);
+}
+
+it('opens a private choice and restores a +6 mana reward for two printed slots before closing', () => {
+  const { s } = board([3, 1], { retained: true });
+  open(s);
+  const restored = restore(s);
+  const before = mana(restored);
+  select(restored, ['mana']);
+  expect(mana(restored)).toBe(before + 6);
+  expect(slotState(restored)).not.toContain(owner);
+  expect(active(restored)).toBe(false);
+});
+it('awards fixed two victory points once, and leaves the other seat’s slot alone', () => {
+  const { s, slots } = board([3, 1]);
+  open(s);
+  refused(s, ['victory_points'], 'p2');
+  const before = vp(s);
+  const decisionId = s.getPlayerView(owner).pendingDecision!.id;
+  select(s, ['victory_points']);
+  const restored = restore(s);
+  expect(vp(restored)).toBe(before + 2);
+  expect(slotState(restored)).toEqual(slots.map(id => id === owner ? null : id));
+  expect(restored.dispatchPlayerAction(owner, { type: 'choose_target', decisionId, selectedIds: ['victory_points'] }).ok).toBe(false);
+  expect(vp(restored)).toBe(before + 2);
+});
+
+it('cancels without consuming the original card, resource or terrain, and ignores held-only terrain', () => {
+  const { s, slots } = board([3], { retained: true });
+  open(s);
+  const before = mana(s);
+  select(s, []);
+  expect(active(s)).toBe(true);
+  expect(mana(s)).toBe(before);
+  expect(slotState(s)).toEqual(slots);
+  expect(activation(board([], { retained: true }).s)).toBeUndefined();
+});
