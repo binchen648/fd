@@ -1,4 +1,5 @@
 import { expect, it } from 'vitest';
+import { hasSakuraCorruptedChalice } from '../../src/ability/sakura-master';
 import { advanceAbilityPhase } from '../../src/ability/interpreter';
 import { restoreMatchSession } from '../../src/match-session';
 import { activate, createPostOpeningSession, humans, player, referenceSevenServants } from '../acceptance/seven-roster-test-helpers';
@@ -12,10 +13,10 @@ const lastSeal = {type:'activate_ability',cardInstanceId:'p1-master.shinji.comma
 type Session = ReturnType<typeof createPostOpeningSession>;
 const seals = (p: ReturnType<typeof player>) => p as typeof p & { commandSpells: number };
 
-function setup(seed = 67, scope = 'uninterrupted') {
+function setup(seed = 67, scope = 'uninterrupted', secondMaster = sakura) {
   const session = createPostOpeningSession({
     ...auth(scope), seed, preserveRosterOrder: true, humanPlayerIds: humans,
-    startingMasterIds: [shinji, sakura, 'master.kiritsugu', 'master.maiya', 'master.gatou', 'master.irisviel', 'master.olga-marie'],
+    startingMasterIds: [shinji, secondMaster, 'master.kiritsugu', 'master.maiya', 'master.gatou', 'master.irisviel', 'master.olga-marie'],
     startingServantIds: referenceSevenServants,
   });
   const s = session.state;
@@ -126,4 +127,53 @@ it('a naturally drawn late Shakespeare unlocks Grail Core through his new native
   expect(session.state.cards.find(c => c.instanceId === book.instanceId)?.zone).toBe('removed_from_game');
   const restored = restoreMatchSession(session.serializeSession(), auth('late-shakespeare'));
   expect(player(restored,'p1').vp).toBe(21);
+});
+
+it('when Sakura is absent the final seal resolves first, then only the master changes at round end', () => {
+  const s = setup(67, 'absent', 'master.kayneth');
+  const owner = player(s,'p1');
+  const oldServant = owner.servantCardId;
+  owner.mana = 4;
+  submitLastSeal(s);
+  expect(player(s,'p1')).toMatchObject({masterCardId:shinji,servantCardId:oldServant,mana:8,commandSpells:0,vp:13});
+  const restored = restoreMatchSession(s.serializeSession(), auth('absent'));
+  for (const run of [s, restored]) {
+    lockIn(run);
+    expect(player(run,'p1')).toMatchObject({masterCardId:sakura,servantCardId:oldServant,mana:4,commandSpells:2,vp:13});
+    expect(run.state.cards.filter(c => c.ownerPlayerId === 'p1' && c.zone === 'skill' && c.definitionId.startsWith(shinji+'.'))).toHaveLength(0);
+    const kit = run.state.cards.filter(c => c.ownerPlayerId === 'p1' && c.zone === 'skill' && c.definitionId.startsWith(sakura+'.'));
+    expect(kit.map(c=>c.definitionId).sort()).toEqual(['master.sakura.command-spell','master.sakura.skill.s3','master.sakura.skill.s4']);
+    for(const who of ['p2','spectator:test']) {
+      const view=JSON.stringify(run.projectToClientState(who));
+      for(const c of kit.filter(c=>c.definitionId.includes('.skill.')))expect(view).not.toContain(c.instanceId);
+    }
+    const facts=()=>run.state.abilityRuntime!.events.filter(e=>e.type==='command_seals_adjusted'&&e.abilityId===bookAbility);
+    expect(facts()).toHaveLength(1);
+    expect(facts()[0]).toMatchObject({before:0,after:2,delta:2});
+    // Next round, real end processing must recognize these generated Sakura slots.
+    run.state.round.activePhase='cleanup';run.state.round.roundNumber=8;
+    for(const p of run.state.players)p.vp=p.id==='p1'?1:5;
+    advanceAbilityPhase(run.state,'round_end',8);
+    expect(hasSakuraCorruptedChalice(run.state,'p1')).toBe(true);
+    expect(run.state.abilityRuntime!.cardState['shinji-book-master:p1:master.sakura.skill.s3']?.active).not.toBe(true);
+    expect(facts()).toHaveLength(1);
+    expect(new Set(kit.map(c=>c.definitionId)).size).toBe(kit.length);
+  }
+});
+it('depleting both replacement Sakura seals never triggers the Book again', () => {
+  const room=setup(67,'second-depletion','master.kayneth');
+  const servant=player(room,'p1').servantCardId;
+  submitLastSeal(room);
+  lockIn(room);
+  const restored=restoreMatchSession(room.serializeSession(),auth('second-depletion'));
+  for(const round of [8,9]) {
+    advanceAbilityPhase(restored.state,'action',round);
+    restored.state.round.prioritySeat=player(restored,'p1').seat;
+    activate(restored,'p1','p1-master.sakura.command-spell','command-spell.gain-mana');
+    expect(seals(player(restored,'p1')).commandSpells).toBe(9-round);
+    lockIn(restored);
+    expect(player(restored,'p1')).toMatchObject({masterCardId:sakura,servantCardId:servant,commandSpells:9-round});
+  }
+  expect(restored.state.abilityRuntime!.events.filter(e=>e.type==='command_seals_adjusted'&&e.abilityId===bookAbility)).toHaveLength(1);
+  expect(restored.state.cards.filter(c=>c.ownerPlayerId==='p1'&&c.definitionId==='master.sakura.command-spell')).toHaveLength(1);
 });
