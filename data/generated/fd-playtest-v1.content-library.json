@@ -44172,14 +44172,7 @@
             "宝具"
           ],
           "cost": 3,
-          "basePower": 4,
-          "requirements": [
-            {
-              "type": "min_mana",
-              "value": 8,
-              "source": "main_repo_legacy_and_user_confirmed_2026-09-03"
-            }
-          ]
+          "basePower": 4
         },
         "playTiming": {
           "phase": "action",
@@ -44188,9 +44181,8 @@
         },
         "playRequirements": [
           {
-            "type": "controller_mana_at_least",
-            "value": 8,
-            "source": "cardFace.requirements_user_confirmed_2026-09-03"
+            "type": "skill_zone_mana_at_least",
+            "value": 8
           }
         ],
         "abilities": [
@@ -44392,14 +44384,7 @@
             "魔术"
           ],
           "cost": 3,
-          "basePower": 7,
-          "requirements": [
-            {
-              "type": "min_mana",
-              "value": 8,
-              "source": "user_confirmed_2026-09-03_overrides_main_repo_legacy_requirement_3"
-            }
-          ]
+          "basePower": 7
         },
         "playTiming": {
           "phase": "action",
@@ -44407,9 +44392,8 @@
         },
         "playRequirements": [
           {
-            "type": "controller_mana_at_least",
-            "value": 8,
-            "source": "cardFace.requirements_user_confirmed_2026-09-03"
+            "type": "skill_zone_mana_at_least",
+            "value": 8
           }
         ],
         "abilities": [
@@ -44576,14 +44560,7 @@
               ]
             },
             "printedExpression": "弃牌堆中幸运牌的数量×5（至多为15）"
-          },
-          "requirements": [
-            {
-              "type": "min_mana",
-              "value": 8,
-              "source": "main_repo_legacy_and_user_confirmed_2026-09-03"
-            }
-          ]
+          }
         },
         "playTiming": {
           "phase": "action",
@@ -44591,9 +44568,8 @@
         },
         "playRequirements": [
           {
-            "type": "controller_mana_at_least",
-            "value": 8,
-            "source": "cardFace.requirements_user_confirmed_2026-09-03"
+            "type": "skill_zone_mana_at_least",
+            "value": 8
           }
         ],
         "abilities": [
@@ -46736,7 +46712,7 @@
         },
         "playRequirements": [
           {
-            "type": "controller_mana_at_least",
+            "type": "skill_zone_mana_at_least",
             "value": 8
           }
         ],
@@ -46826,7 +46802,7 @@
         },
         "playRequirements": [
           {
-            "type": "controller_mana_at_least",
+            "type": "skill_zone_mana_at_least",
             "value": 8
           }
         ],
@@ -47021,7 +46997,7 @@
         },
         "playRequirements": [
           {
-            "type": "controller_mana_at_least",
+            "type": "skill_zone_mana_at_least",
             "value": 8
           }
         ],
@@ -47932,7 +47908,7 @@
         },
         "playRequirements": [
           {
-            "type": "controller_mana_at_least",
+            "type": "skill_zone_mana_at_least",
             "value": 8
           }
         ],
@@ -107686,11 +107662,11 @@
       "master.sion": "master.sion.command-spell",
       "master.sakura": "master.sakura.command-spell"
     },
-    "definitionHash": "02ad9f9a6782282d86d6488fda3f8baee5e1e68864a3cef05b8a226e8c86ee4d",
+    "definitionHash": "87c6e345571a848a09c9e76695f4e9e526bb3aada4ae4bc418eda18184fb1163",
     "contentIdentity": {
       "packId": "fd-playtest-v1",
       "version": 1,
-      "definitionHash": "02ad9f9a6782282d86d6488fda3f8baee5e1e68864a3cef05b8a226e8c86ee4d"
+      "definitionHash": "87c6e345571a848a09c9e76695f4e9e526bb3aada4ae4bc418eda18184fb1163"
     },
     "sourceMap": {
       "master.kayneth.skill.double-master": {
