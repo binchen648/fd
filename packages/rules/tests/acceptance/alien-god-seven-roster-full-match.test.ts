@@ -31,6 +31,8 @@ describe('Alien God seven-player integration', () => {
     const issued: Array<{ round: number; phase: string; playerId: string; command?: AbilityCommand }> = [];
     const abilityIds = new Set<string>();
     let restores = 0;
+    let arrangedOcean = false;
+    const oceanId='event.alien_god.divine_ocean';
     const restoredSituations = new Set<string>();
     let previous: MatchRoomProjection | undefined;
     for (let step = 0; step < 1600; step++) {
@@ -40,6 +42,15 @@ describe('Alien God seven-player integration', () => {
         ? previous : hub.project(roomId, clientId);
       const firstProjection = project('seat-1');
       const first = firstProjection.match!;
+      const live=hub.getRoom(roomId).session!.state;
+      // This is a controlled R8 fixture: guarantee the previously failing Ocean path is exercised.
+      if (!arrangedOcean && first.round===9 && live.lostbeltEventPile) {
+        const pile=live.lostbeltEventPile;
+        expect(pile.drawn).toHaveLength(0);
+        expect(pile.remaining).toContain(oceanId);
+        pile.remaining=[oceanId,...pile.remaining.filter(id=>id!==oceanId)];
+        arrangedOcean=true;
+      }
       if (first.outcome) break;
       expect(first.directives.filter(d => d.status === 'pending'), JSON.stringify(issued.slice(-5))).toEqual([]);
       let { projection, command } = routeSevenSeatDecision(hub.getRoom(roomId).session!, firstProjection, project, previous);
@@ -57,7 +68,8 @@ describe('Alien God seven-player integration', () => {
       // costs. The separate mandatory-cost test above retains the faulty offer.
       // Completing this game does NOT certify that every offered action works.
       const olive = actions.find(a => a.type === 'activate_ability' && a.abilityId === 'sc-shakespeare-2.role-reversal' && actor.masterCardId==='master.olga-marie');
-      const activeAction = olive ?? actions.find(a => a.type === 'activate_ability' &&
+      const ocean = actions.find(a=>a.type==='activate_ability' && a.abilityId===oceanId+'.exchange-legacy');
+      const activeAction = olive ?? ocean ?? actions.find(a => a.type === 'activate_ability' &&
         !a.abilityId.startsWith('command-spell.') && a.abilityId !== 'false-attendant-book.first-empty-seals' &&
         !(a.abilityId === 'military.attach-support-shot' && actor.mana < 2) &&
         !(a.abilityId === 'support-shot.suppress' && actor.masterCardId !== 'master.maiya' && actor.vp < 2) &&
@@ -121,6 +133,8 @@ describe('Alien God seven-player integration', () => {
     expect(abilityIds.size, JSON.stringify([...abilityIds])).toBeGreaterThan(3);
     expect(restores).toBeGreaterThanOrEqual(3);
     expect(restoredSituations.size).toBe(3);
+    expect(arrangedOcean).toBe(true);
+    expect(issued.some(step=>step.round===10 && step.command?.type==='activate_ability' && step.command.abilityId===oceanId+'.exchange-legacy')).toBe(true);
     const session = hub.getRoom(roomId).session!;
     expect(session.logs.filter(entry=>entry.type==='olive_branch_identity_replaced')).toHaveLength(1);
     expect(session.state.situationDiscardPile?.slice(-3)).toEqual(['situation.alien_god.blank_earth','situation.alien_god.lostbelt_expansion','situation.alien_god.fantasy_tree']);
