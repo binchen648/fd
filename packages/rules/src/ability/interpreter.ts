@@ -4121,6 +4121,11 @@ function sionAbyssOptions(s: GameState, ctx: EffectContext): string[] {
 }
 
 function candidates(s: GameState, ctx: EffectContext, target: RuleNode): string[] {
+  if (target.id === ANGRA_DISCARD || target.id === ANGRA_WINNER) {
+    const pending = s.abilityRuntime?.pendingDecision;
+    return pending && pending.target === target && pending.context === ctx && validAngraVergState(s)
+      ? [...pending.candidates] : [];
+  }
   if(target.id===RIN_GEM_HAND && ctx.abilityId===RIN_GEM_EXCHANGE) {
     const a=abilityDefinition(s,ctx.sourceCardId,ctx.abilityId);
     return availableRinGem(s,ctx.controllerId,ctx.sourceCardId,a)?.hand??[];
