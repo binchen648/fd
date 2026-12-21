@@ -6,6 +6,16 @@ import eventOriginalArt from './fd-event-original-art.json';
 const originalEventFaces: Readonly<Record<string, string>> = eventOriginalArt;
 export const MOON_CELL_BACKGROUND_URL = '/assets/fd/locations/moon-cell-back.png';
 
+// Authentic CHM mappings pinned by the Alien God sideboard source record.
+const alienGodPortrait = '/assets/fd/real/alien-god/u-olga-marie.png';
+const alienGodFaces: ReadonlyMap<string, string> = new Map([
+  ['master.u-olga-marie', alienGodPortrait],
+  ['master.u-olga-marie.overview', alienGodPortrait],
+  ['situation.alien_god.blank_earth', '/assets/fd/real/alien-god/blank_earth.png'],
+  ['situation.alien_god.lostbelt_expansion', '/assets/fd/real/alien-god/lostbelt_expansion.png'],
+  ['situation.alien_god.fantasy_tree', '/assets/fd/real/alien-god/fantasy_tree.png'],
+]);
+
 const productionPortraits: Readonly<Record<string, string>> = productionServantArt.entities;
 const productionCardArt: Readonly<Record<string, string>> = productionServantArt.cards;
 
@@ -222,6 +232,7 @@ export function resolveProjectedTokenImageUrl(tokenId: string): string | undefin
 }
 
 export function resolveEntityImageUrl(kind: EntityKind, id: string): string {
+  if (kind === 'master' && id === 'master.u-olga-marie') return withBaseAssetUrl(alienGodPortrait);
   if (kind === 'servant' && productionPortraits[id]) return withBaseAssetUrl(productionPortraits[id]);
   const realAsset = fdRealAssetManifest.entities[id as keyof typeof fdRealAssetManifest.entities];
   if (realAsset) return withBaseAssetUrl(realAsset);
@@ -231,6 +242,8 @@ export function resolveEntityImageUrl(kind: EntityKind, id: string): string {
 }
 
 export function resolveCardImageUrl(input: { definitionId: string; cardType?: string }): string {
+  const alienGodFace = alienGodFaces.get(input.definitionId);
+  if (alienGodFace) return withBaseAssetUrl(alienGodFace);
   const basic = resolvePrintedAttackFace(input.definitionId);
   if (basic) return withBaseAssetUrl(basic.imageUrl);
   if (productionCardArt[input.definitionId]) return withBaseAssetUrl(productionCardArt[input.definitionId]);

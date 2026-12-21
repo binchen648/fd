@@ -437,6 +437,11 @@ export function projectSevenAuthoringSessionFixture(session: MatchSession, viewe
   const cards: InspectableCard[] = [];
   const projectedCards = new Map(currentView.cards.map(card => [card.instanceId, card]));
   const projectedPlayers = new Map(currentView.players.map(player => [player.id, player]));
+  const currentMaster = (pairing: (typeof pairings)[number]) => {
+    const id = projectedPlayers.get(pairing.playerId)?.masterCardId;
+    const master = id ? executableRules.characters[id] : undefined;
+    return master?.kind === 'master' ? master : pairing.master;
+  };
   const visiblePhysicalCards = state.cards.filter(card => {
     const def = state.abilityRuntime?.pack.cards[card.definitionId];
     if (reservedAscensionIdentity(card.definitionId, card.instanceId) ||
@@ -454,13 +459,13 @@ export function projectSevenAuthoringSessionFixture(session: MatchSession, viewe
   for (const pairing of pairings) {
     const ownerLabel = `玩家 ${pairing.seat}`;
     const masterMainId = `public-${pairing.playerId}-master`;
-    cards.push(inspectableMainCard(pairing.master, masterMainId, ownerLabel, '御主主卡'));
+    cards.push(inspectableMainCard(currentMaster(pairing), masterMainId, ownerLabel, '御主主卡'));
     publicCardIds.push(masterMainId);
 
-    const masterCards = pairing.master.cardIds.map(executableCard);
+    const masterCards = currentMaster(pairing).cardIds.map(executableCard);
     for (const masterCard of masterCards.filter(isPublicMasterReference)) {
       const publicSkillId = `public-${pairing.playerId}-${masterCard.id}`;
-      cards.push(inspectableFromRaw(masterCard, publicSkillId, `${ownerLabel} · ${pairing.master.name}`, '公开'));
+      cards.push(inspectableFromRaw(masterCard, publicSkillId, `${ownerLabel} · ${currentMaster(pairing).name}`, '公开'));
       publicCardIds.push(publicSkillId);
     }
   }
@@ -566,7 +571,7 @@ export function projectSevenAuthoringSessionFixture(session: MatchSession, viewe
 
   const players = state.players.map((player) => {
     const pairing = pairings.find((candidate) => candidate.playerId === player.id)!;
-    const publicMasterSkillIds = pairing.master.cardIds
+    const publicMasterSkillIds = currentMaster(pairing).cardIds
       .map(executableCard)
       .filter(isPublicMasterReference)
       .map((card) => `public-${player.id}-${card.id}`);
@@ -591,7 +596,7 @@ export function projectSevenAuthoringSessionFixture(session: MatchSession, viewe
       id: player.id,
       seat: player.seat,
       name: player.id === viewerId ? '你' : `玩家 ${player.seat}`,
-      masterName: pairing.master.name,
+      masterName: currentMaster(pairing).name,
       servantName: pairing.servant.name,
       ...(projectedPlayer?.servantPackage?.class ? { servantClass: projectedPlayer.servantPackage.class } : {}),
       ...(typeof projectedPlayer?.servantPackage?.publicInformation?.gender === 'string'
@@ -605,7 +610,7 @@ export function projectSevenAuthoringSessionFixture(session: MatchSession, viewe
       ...(projectedPlayer?.eliminated || player.status === 'eliminated' ? { eliminated: true } : {}),
       commandSpells: (player as { commandSpells?: number }).commandSpells ?? 3,
       isSelf: player.id === viewerId,
-      masterImageUrl: resolveEntityImageUrl('master', pairing.master.id),
+      masterImageUrl: resolveEntityImageUrl('master', currentMaster(pairing).id),
       servantImageUrl: resolveEntityImageUrl('servant', pairing.servant.id),
       servantRevealed: Boolean(projectedPlayer?.servantPackage),
       ...(() => {
@@ -805,7 +810,7 @@ export function projectSevenAuthoringSessionFixture(session: MatchSession, viewe
     battleEvents,
     situation: currentSituation ? situationFixture(currentSituation) : undefined,
     self: {
-      masterName: selfPairing.master.name,
+      masterName: currentMaster(selfPairing).name,
       servantName: selfPairing.servant.name,
       deck: selfDeckView,
       hand: visiblePhysicalCards.filter((card) => card.ownerPlayerId === viewerId && card.zone === 'hand').map((card) => card.instanceId),
@@ -824,12 +829,12 @@ export function projectSevenAuthoringSessionFixture(session: MatchSession, viewe
       commandSpells: visiblePhysicalCards.filter((card) => card.ownerPlayerId === viewerId && card.zone === 'skill' && state.abilityRuntime?.pack.cards[card.definitionId]?.cardType === 'command_spell' &&
         !projectedCards.get(card.instanceId)?.temporaryAttack).map((card) => card.instanceId),
       ascensionSkills: currentView.cards.filter(card => card.ownerPlayerId === viewerId && canShowGrantedAscension(card, viewerId)).map(card => card.instanceId),
-      masterImageUrl: resolveEntityImageUrl('master', selfPairing.master.id),
+      masterImageUrl: resolveEntityImageUrl('master', currentMaster(selfPairing).id),
       servantImageUrl: resolveEntityImageUrl('servant', selfPairing.servant.id),
       servantDeckGuideCardId,
       ...(() => {
         const specialDeck = buildMasterSpecialDeckView({
-          masterId: selfPairing.master.id,
+          masterId: currentMaster(selfPairing).id,
           viewerId,
           visibleCards: visiblePhysicalCards,
           exactSideDeckRemaining: state.cards.filter(
