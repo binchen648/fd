@@ -37,11 +37,11 @@
   display: block;
 }
 
-/* Compact floating fullscreen / landscape lock button (mobile only) */
+/* Compact floating fullscreen / landscape lock button (mobile only, top-left to avoid top-right op panel) */
 .fd-mobile-fs-btn {
   position: fixed;
   top: max(3px, env(safe-area-inset-top));
-  right: max(6px, env(safe-area-inset-right));
+  left: max(6px, env(safe-area-inset-left));
   z-index: 9990;
   display: inline-flex;
   align-items: center;
