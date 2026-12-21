@@ -1,0 +1,21 @@
+import { readFileSync } from 'node:fs';
+import { expect, it } from 'vitest';
+
+it('archives the four source-backed Goredolf cards without public admission', () => {
+  const candidate = JSON.parse(readFileSync('data/authoring-candidates/master.goredolf.json', 'utf8'));
+  expect(candidate.id).toBe('master.goredolf');
+  expect(candidate.sources[0].imageOrder.map((p: string) => p.split('/').at(-1))).toEqual([
+    'ScreenShot_2025-10-30_183705_864.png', 'ScreenShot_2025-10-30_183710_608.png',
+    'ScreenShot_2025-10-30_183715_024.png', 'ScreenShot_2025-10-30_183720_528.png',
+  ]);
+  const [opening, resolve, fist, ascension] = candidate.cards;
+  expect(candidate.cards.map((c: { id: string }) => c.id)).toEqual([
+    'master.goredolf.skill.s1', 'master.goredolf.skill.s2', 'master.goredolf.deck.fist', 'master.goredolf.skill.ascension',
+  ]);
+  expect(opening.printedText).toMatch(/2.{0,8}基础攻击.{0,6}替换/);
+  expect(resolve.printedText).toMatch(/\+2.+战场.+移动.+失去2/);
+  expect(fist.printedText).toMatch(/获得4.+[\s\S]*双拳/);
+  expect(ascension.printedText).toMatch(/\+6.+败者失去2/);
+  const pack = readFileSync('data/packs/fd-playtest-v1/pack.json', 'utf8');
+  expect(pack).not.toContain('master.goredolf');
+});
