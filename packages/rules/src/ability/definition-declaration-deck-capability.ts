@@ -1,6 +1,6 @@
 import { doHasProcessedEvent } from '../do-incremental-capture';
 import type { GameState } from '../schema/game';
-import { grantMana } from '../core/rule-overrides';
+import { commitQuotedManaDebit, grantMana } from '../core/rule-overrides';
 import { getEffectiveCardAttributes } from './card-instance-state';
 import { shuffleOwnedDeckDeterministically } from './deterministic-deck-order';
 import type { AuthoringAbility, AuthoringCard, EffectContext, ExecutableCardDefinition, RuleNode } from './types';
@@ -285,7 +285,7 @@ export function resolveDefinitionDeclarationDeckEffect(state: GameState, ctx: Ef
       const controller = state.players.find((entry) => entry.id === ctx.controllerId);
       if (!controller || controller.mana < paid) return false;
       const before = controller.mana;
-      controller.mana -= paid;
+      commitQuotedManaDebit(controller, paid);
       (r.effectDefeatImmunityRoundByPlayer ??= {})[ctx.controllerId] = state.round.roundNumber;
       r.events.push({ type: 'battle_loss_effects_ignored_this_round', playerId: ctx.controllerId, sourceCardId: ctx.sourceCardId,
         abilityId: ctx.abilityId, triggerEventId: ctx.event!.id, resource: 'mana', delta: -paid, before, after: controller.mana,

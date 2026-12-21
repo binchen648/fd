@@ -2,7 +2,7 @@ import { pushDoNativeLog } from '../do-incremental-capture';
 import {commitVictoryPoints} from '../core/victory-point-transaction';
 import { recordAttackEntry } from './attack-entry-facts';
 import { shuffleOwnedDeckDeterministically } from './deterministic-deck-order';
-import {notifyManaAdjusted} from '../core/rule-overrides';
+import { commitExactManaBalance, notifyManaAdjusted } from '../core/rule-overrides';
 import { alteraProtectsAttack } from './altera-tear';
 import { matchesLuckName } from './andersen-story';
 import { recordFirstActivationRound } from './first-activation-value';
@@ -106,7 +106,7 @@ export function resolveExtendedEffect(
   switch (str(effect.type)) {
     case 'set_mana': {
       if(Object.keys(effect).some(k=>!['type','player','amount'].includes(k)) || (effect.player!==undefined && effect.player!=='controller') || !Number.isSafeInteger(effect.amount) || Number(effect.amount)<0) throw new Error('Invalid set_mana shape');
-      const before=p.mana; p.mana=Number(effect.amount);
+      const before=p.mana; commitExactManaBalance(p,Number(effect.amount));
       notifyManaAdjusted(state,controllerId,before,p.mana,{controllerId,sourceCardId:sourceCardId(context),abilityId:str(context?.abilityId),requestedDelta:p.mana-before});
       break;
     }

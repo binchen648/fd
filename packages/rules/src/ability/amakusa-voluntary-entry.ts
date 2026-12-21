@@ -1,3 +1,4 @@
+import { commitSealInventory } from './seal-inventory';
 import type { GameState } from '../schema/game';
 import type { LocationId } from '../schema/location';
 import { groupedAt } from './moon-merge';
@@ -60,7 +61,7 @@ export function debitAmakusaVoluntaryEntry(s:GameState,quote:AmakusaVoluntaryEnt
     c.visibility={scope:'public'};
     r.events.push({type:'source_card_revealed',playerId:quote.leaderId,sourceCardId:c.instanceId,abilityId:entry});
   }
-  (p as {commandSpells?:number}).commandSpells=before-1;
+  commitSealInventory(p as {commandSpells?:number},{kind:'payment',amount:1});
   r.events.push({type:'amakusa_voluntary_entry_seal_paid',playerId:p.id,controllerId:quote.leaderId,sourceCardId:c.instanceId,abilityId:entry,
     resource:'command_seals',delta:-1,before,after:before-1,details:{round:String(s.round.roundNumber)}});
   return before===1;
