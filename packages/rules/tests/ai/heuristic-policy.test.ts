@@ -317,8 +317,8 @@ describe('roster coverage and combinations',()=>{
     expect(Object.keys(timingById).sort()).toEqual(ids.sort());
     const owners=new Set(ids.map(id=>id.replace(/^card\.derived\./,'').split('.').slice(0,2).join('.')));
     expect([...owners].sort()).toEqual([...library.masters,...library.servants].map(c=>c.id).sort());
-    expect(owners.size).toBe(135);
-    expect(ids).toHaveLength(494);
+    expect(owners.size).toBe(136);
+    expect(ids).toHaveLength(502);
   });
   it.each(['master.akiha','master.sieg'])('prefers solvent opponents for %s only when useful',master=>{
     const i=input(deploy,{phase:'advance'});

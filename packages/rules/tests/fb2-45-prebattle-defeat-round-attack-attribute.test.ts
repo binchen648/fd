@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import * as rules from '../src/index';
 import { createSeededGameState } from '../src/tools/seeded-state';
 import type { GameState } from '../src/schema/game';
+import { grantMasterAscension } from '../src/ability/master-ascension-unlock-capability';
 
 const SOURCE_DEF = 'fixture.prebattle-defeat';
 const SOURCE_ID = 'prebattle-source';
@@ -380,7 +381,7 @@ describe('P3-FB2-45 pre-battle defeat by current-round attack attribute', () => 
       // Register the actual production declaration; assertions remain unchanged.
       Object.assign(state.abilityRuntime!.pack.cards, Object.fromEntries(
         Object.entries(rules.createMatchSession({ seed: 20260904 }).state.abilityRuntime!.pack.cards)
-          .filter(([id]) => ['basic.luck'].includes(id)),
+          .filter(([id]) => ['basic.luck', 'servant.shakespeare.skill.sc-shakespeare-2', 'master.olga-marie.skill.ascension'].includes(id)),
       ));
       state.cards.push({
         instanceId: 'return-silence-source',
@@ -396,6 +397,19 @@ describe('P3-FB2-45 pre-battle defeat by current-round attack attribute', () => 
         playedRound: state.round.roundNumber,
       };
       state.abilityRuntime!.transformedReturnSilenceSourceCardIds = ['return-silence-source'];
+      // Use the printed Shakespeare unlock; normal Return Silence also defeats Olga.
+      const recipient = state.players.find(player => player.id === 'p1')!;
+      recipient.masterCardId = 'master.olga-marie';
+      recipient.servantCardId = 'servant.shakespeare';
+      const unlockSourceId = 'fixture-olga-shakespeare-role-reversal';
+      const unlockDefinition = 'servant.shakespeare.skill.sc-shakespeare-2';
+      state.cards.push({ instanceId: unlockSourceId, definitionId: unlockDefinition, ownerPlayerId: 'p1',
+        controllerPlayerId: 'p1', zone: 'skill', visibility: { scope: 'owner_only', ownerPlayerId: 'p1' } });
+      const unlock = state.abilityRuntime!.pack.cards[unlockDefinition]!.abilities.find(a => a.id === 'sc-shakespeare-2.role-reversal')!;
+      state.round.activePhase = 'action';
+      expect(grantMasterAscension(state, { controllerId: 'p1', sourceCardId: unlockSourceId, abilityId: unlock.id, selections: {} }, unlock))
+        .toBe('master-ascension:p1:master.olga-marie.skill.ascension');
+      state.round.activePhase = 'battle';
       state.abilityRuntime!.pendingPreBattleDefeats = [{
         round: state.round.roundNumber,
         battlefieldId: 'miyama_town',
