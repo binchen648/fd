@@ -319,6 +319,7 @@ import {
   ResolutionRuntimeError,
   isResultBindingProductionBridgeRouteCandidate,
   isResultBindingProductionBridgeSemantic,
+  ownFistDiscardPowerBridgeModifier,
   type KnownEffectResult,
 } from './resolution-dataflow';
 import type {
@@ -727,6 +728,7 @@ function sasakiSilenceDenies(s: GameState, controllerId: string, sourceId: strin
 // Keep live eligibility out of structural restore validation. Only unpaid
 // activation choices may become cancel-only; paid follow-ups retain their targets.
 function uncommittedPhaseChoice(s: GameState, d: PendingDecision): boolean {
+  if (d.target.id === 'other_fist' && ownFistDiscardPowerBridgeModifier(restoredAbility(s, d.context.sourceCardId, d.context.abilityId))) return true;
   if (d.context.resourceCostKey !== undefined) {
     const a = restoredAbility(s, d.context.sourceCardId, d.context.abilityId);
     if (a && hasFixedResourceCosts(a.cost)) return fixedResourcePaymentState(s, d.context, a) === 'unpaid';

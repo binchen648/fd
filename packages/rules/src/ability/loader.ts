@@ -156,7 +156,7 @@ import {
 } from './game-start-player-status-assignment';
 import { isCloseActiveControlledCardRequirement, isRoundPlayBonusEffect } from './round-play-bonus';
 import { locationIds } from '../schema/location';
-import { ARTHUR_REVEAL_FORBID, hiddenLuckBasePowerBridgeModifier, isArthurRevealForbid } from './resolution-dataflow';
+import { ARTHUR_REVEAL_FORBID, hiddenLuckBasePowerBridgeModifier, ownFistDiscardPowerBridgeModifier, isArthurRevealForbid } from './resolution-dataflow';
 
 
 import {
@@ -2915,7 +2915,7 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
       };
       walkBinds(nodes(a.effects));
       declaredResultBindings = new Set(orderedBinds);
-      permittedSourceBaseMultiplier = hiddenLuckBasePowerBridgeModifier(a);
+      permittedSourceBaseMultiplier = hiddenLuckBasePowerBridgeModifier(a) ?? ownFistDiscardPowerBridgeModifier(a);
       for (const field of ['effects', 'conditions', 'cost', 'creates']) {
         if (field === 'conditions' && terminalClose) scan(nodes(a.conditions).filter(c => !isCrowdedBattleCondition(c)), field, id);
         else scan(a[field], field, id);
