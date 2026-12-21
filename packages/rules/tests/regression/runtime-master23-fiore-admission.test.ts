@@ -76,3 +76,25 @@ it('uses real Circuit replacement, plays Clever Mind for its original 0 mana and
  expect(cards.map(c=>reader(state,c.instanceId).value)).toEqual([before[0]!+1,before[1]!+1,before[2]]);
  expect(session.dispatchPlayerAction(owner.id,use).ok).toBe(false);
 });
+
+it.each([2,0])('keeps Fiore action-profile post-battle loss and its single receipt at %i mana', async mana=>{
+ const {createPostOpeningSession,humans,referenceSevenMasters}=await import('../acceptance/seven-roster-test-helpers');
+ const {settleRoundSkillProfileEvent}=await import('../../src/ability/round-skill-profile-capability');
+ const master='master.fiore';
+ const session=createPostOpeningSession({seed:72,preserveRosterOrder:true,humanPlayerIds:humans,
+   startingMasterIds:[master,...referenceSevenMasters.filter(id=>id!==master).slice(0,6)]});
+ const state=session.state;
+ const owner=state.players.find(p=>p.masterCardId===master)!;
+ const card=state.cards.find(c=>c.definitionId===master+'.skill.s1a'&&c.ownerPlayerId===owner.id)!;
+ Object.assign(owner,{locationId:'miyama_town',mana});
+ Object.assign(state.round,{activePhase:'action',prioritySeat:owner.seat});
+ const command={type:'activate_ability' as const,cardInstanceId:card.instanceId,abilityId:'fiore.transcend.action.paralysis'};
+ const activated=session.dispatchPlayerAction(owner.id,command);
+ expect(activated.ok,JSON.stringify(activated.rejection)).toBe(true);
+ expect(state.abilityRuntime!.roundSkillProfiles).toContainEqual(expect.objectContaining({actionPenaltyPending:true}));
+ for(let i=0;i<2;i++)settleRoundSkillProfileEvent(state,{type:'after_battle_ended'});
+ expect(state.players.find(p=>p.id===owner.id)?.mana).toBe(0);
+ const events=state.abilityRuntime!.events.filter(e=>e.type==='round_profile_action_mana_penalty'&&e.sourceCardId===card.instanceId);
+ expect(events).toHaveLength(1);
+ expect(events[0]).toMatchObject({playerId:owner.id,resource:'mana',before:mana,after:0,delta:mana===0?0:-mana});
+});

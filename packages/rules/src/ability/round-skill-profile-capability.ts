@@ -1,3 +1,4 @@
+import { commitResolvedManaLoss } from '../core/mana-balance-writes';
 import {commitObservedAbilityVictoryPoints} from './definition-resource-binding-capability';
 import type { GameState } from '../schema/game';
 import type {
@@ -514,7 +515,7 @@ export function settleRoundSkillProfileEvent(state: GameState, event: {
     if (event.type === 'after_battle_ended') {
       for (const profile of profiles.filter((entry) => entry.actionPenaltyPending === true)) {
         const before = controller.mana;
-        controller.mana = Math.max(0, controller.mana - 4);
+        commitResolvedManaLoss(controller, 4);
         profile.actionPenaltyPending = false;
         runtime(state).events.push({
           type: 'round_profile_action_mana_penalty',
