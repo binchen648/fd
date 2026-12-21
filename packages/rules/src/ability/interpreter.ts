@@ -8234,7 +8234,10 @@ function collectLegalActions(s: GameState, playerId: string): LegalAction[] {
     result.push({type:'activate_ability',cardInstanceId:claim.sourceId,abilityId:ISHTAR_CLAIM});
   if (claim) return result;
   const actionSealed = phaseActivationDenied(s,playerId,'action');
-  if (!actionSealed) for(const b of r.rulerSealBindings) if(directSealOffer(s,b.id,playerId)) result.push({type:'use_ruler_seal_binding',bindingId:b.id});
+  if (!actionSealed) for(const b of r.rulerSealBindings) if(directSealOffer(s,b.id,playerId)) {
+    const boundSeat = s.players.find((candidate) => candidate.id === b.boundPlayerId)?.seat;
+    result.push({type:'use_ruler_seal_binding',bindingId:b.id,boundPlayerId:b.boundPlayerId,...(boundSeat!==undefined?{boundSeat}:{})});
+  }
   const bondSource = brynSource(s,playerId,BRYN_BOND);
   if (bondSource && brynCandidates(s,playerId).length) result.push({type:'activate_ability',cardInstanceId:bondSource.instanceId,abilityId:BRYN_BOND});
   const staged = peekStagedAttacks(s)[playerId] ?? [];
@@ -23738,10 +23741,18 @@ export function projectAbilityState(s: GameState, viewerId: string): AbilityPlay
     revealSource && revealAbility && crownBattleSource(s,revealSource,revealAbility) &&
     trustedBattleOutcome(s,d.context.event,viewerId,'win')?.battlePhaseResolutionId === `battle-phase:${s.round.roundNumber}`
     ? candidates(s,d.context,d.target).filter(id => d.candidates.includes(id)) : []);
+  const ownDeckDecisionCandidates = new Set(
+    d && d.controllerId === viewerId
+      ? d.candidates.filter((id) => {
+          const deckCard = s.cards.find((entry) => entry.instanceId === id);
+          return deckCard?.zone === 'deck' && deckCard.ownerPlayerId === viewerId;
+        })
+      : [],
+  );
   const mayInspectOpponentDiscard = canViewOpponentDiscard(s,viewerId);
   for (const c of s.cards) {
     if (c.zone === 'independent_deck' || (isBeastDeckZone(c.zone) && (c.ownerPlayerId!==viewerId || c.zone==='definition_side_deck'))) continue;
-    if ((c.zone === 'deck' && !crownDeckCandidates.has(c.instanceId)) || isFaceDownRemovedCard(c) || isClosedTemporarySource(s, c.instanceId)) continue;
+    if ((c.zone === 'deck' && !crownDeckCandidates.has(c.instanceId) && !ownDeckDecisionCandidates.has(c.instanceId)) || isFaceDownRemovedCard(c) || isClosedTemporarySource(s, c.instanceId)) continue;
     const privateZone = ['hand', 'skill', 'looked_cards', 'deck'].includes(c.zone);
     const aetherRevealed=['hand','attack_area'].includes(c.zone) && c.visibility.revealReason==='sion-aether:'+s.round.roundNumber;
     const handRevealed = c.zone === 'hand' && ongoing.some(effect =>
