@@ -176,6 +176,9 @@ function open(s:Session) {
   const opponent=s.getPlayerView('p2');
   expect(opponent.pendingDecision).toBeUndefined();
   expect(opponent.legalActions.some(a=>a.type==='choose_target'&&a.decisionId===d.id)).toBe(false);
+  const spectator=s.getPlayerView('spectator:ryuunosuke');
+  expect(spectator.pendingDecision).toBeUndefined();
+  expect(spectator.legalActions.some(a=>a.type==='choose_target'&&a.decisionId===d.id)).toBe(false);
 }
 
 it('opens a private choice and restores a +6 mana reward for two printed slots before closing', () => {
@@ -211,4 +214,15 @@ it('cancels without consuming the original card, resource or terrain, and ignore
   expect(mana(s)).toBe(before);
   expect(slotState(s)).toEqual(slots);
   expect(activation(board([], { retained: true }).s)).toBeUndefined();
+});
+
+it('rejects a stale choice after leaving the occupied battlefield, without paying terrain or granting mana', () => {
+  const { s, slots } = board([3, 1]);
+  open(s);
+  const before = mana(s);
+  s.state.players[0]!.locationId = 'shinto';
+  refused(s, ['mana']);
+  expect(mana(s)).toBe(before);
+  expect(slotState(s)).toEqual(slots);
+  expect(active(s)).toBe(true);
 });
