@@ -4584,6 +4584,19 @@ button.v3-opp-capsule__tarot:hover {
   .v3-residents-stage[data-density="dense"] { gap:1px; }
   .v3-residents-stage[data-density="dense"] .v3-public-cards { padding-bottom:3px; }
 }
+@container (max-height: 320px) {
+  .v3-residents-stage[data-density="dense"] { gap:1px; }
+  .v3-residents-stage[data-density="dense"] .v3-medallion-unit {
+    --v3-medallion-size:20px; --v3-mini-card-h:12px; --v3-mini-card-w:13px;
+    padding:0 4px;
+  }
+  .v3-residents-stage[data-density="dense"] .v3-medallion-name { font-size:11px; line-height:13px }
+  .v3-residents-stage[data-density="dense"] .v3-medallion-power { font-size:11px; line-height:13px }
+  .v3-residents-stage[data-density="dense"] .v3-public-cards {
+    grid-auto-rows:14px; padding-bottom:1px;
+  }
+  .v3-residents-stage[data-density="dense"] .v3-attack-power { font-size:9.5px; line-height:12px }
+}
 
 /* The focus travels along the present chain, never through a predicted stack. */
 .table-chain { gap:clamp(8px,1vw,18px); padding-inline:clamp(10px,1.2vw,24px); }
