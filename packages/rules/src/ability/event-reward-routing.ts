@@ -1,3 +1,4 @@
+import { eventAffectsPlayer } from './alien-blank-earth';
 import type { BattleParticipantBreakdown, EventPlacementState, GameState, VpAdjustment } from '../schema/game';
 import type { LocationId } from '../schema/location';
 import { groupedAt } from './moon-merge';
@@ -31,11 +32,11 @@ export function isActiveExactEvent(s:GameState,p:EventPlacementState,id:string):
   return p.eventCardId===id && !!p.ruleInstanceId && p.visibility.scope==='public' &&
     rule?.cardType==='event' && rule.mode==='automatic';
 }
-export function activeExactEvents(s:GameState,field:LocationId,id:string):EventPlacementState[]{
+export function activeExactEvents(s:GameState,field:LocationId,id:string,affectedPlayerId?:string):EventPlacementState[]{
   const disabled=(s as GameState & {modeState?:{closedLocations?:LocationId[]}}).modeState?.closedLocations??[];
   if(disabled.includes(field))return [];
   return s.eventPlacements.filter(p=>{
-    if(!isActiveExactEvent(s,p,id))return false;
+    if(!isActiveExactEvent(s,p,id) || (affectedPlayerId!==undefined&&!eventAffectsPlayer(s,p,affectedPlayerId)))return false;
     const source=moonEventEffectLocation(s,p.locationId);
     return !disabled.includes(source)&&groupedAt(s,source,field);
   });
@@ -64,10 +65,10 @@ export function oceanSoleWinnerAward(winners:readonly string[],breakdowns:readon
 }
 
 /** Replace only the applicable card pool; report its award separately from normal battle/competition VP. */
-export function sleepEventAwards(s:GameState,field:LocationId,winners:readonly string[]):{
+export function sleepEventAwards(s:GameState,field:LocationId,winners:readonly string[],affectedPlayerId?:string):{
   removedFromPool:number; awards:VpAdjustment[];
 } {
-  const placements=activeExactEvents(s,field,SLEEP_NOT_LAUGH).filter(p=>groupedAt(s,p.locationId,field));
+  const placements=activeExactEvents(s,field,SLEEP_NOT_LAUGH).filter(p=>groupedAt(s,p.locationId,field) && (affectedPlayerId===undefined || eventAffectsPlayer(s,p,affectedPlayerId)));
   if(!placements.length)return {removedFromPool:0,awards:[]};
   const starter=s.round.startingSeat??1;
   const recipients=s.players.filter(p=>winners.includes(p.id))

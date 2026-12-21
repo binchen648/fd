@@ -1,10 +1,20 @@
+import {rewardBlockSources} from '../ability/uolga-gravity-np';
+import { blankEarthIsCurrent, eventAffectsPlayer } from '../ability/alien-blank-earth';
+import { DIVINE_OCEAN, oceanGrantedPower } from '../ability/event-divine-ocean';
+import { mountainHardDefeat } from '../ability/event-interstellar-mountain-range';
+import { HUMAN_WISDOM, humanWisdomConditions, humanWisdomLabels } from '../ability/event-unified-human-wisdom';
+import { PROPER_HUMAN_HISTORY, properHumanHistoryTotalPower } from '../ability/event-proper-human-history';
+import { FAIRY_ROUND_TABLE, fairyRoundTableTotalPower } from '../ability/event-fairy-round-table';
+import { CREATION_DESTRUCTION, creationDestructionAttackBonus } from '../ability/event-creation-destruction';
+import { ETERNAL_ICE_FLAME, eternalIceFlameAttackBonus } from '../ability/event-eternal-ice-flame';
+import { ALIEN_GOD_MASTER, oliveBranchSource, registeredAlienGod } from '../ability/olga-olive-branch';
 import { appendDoNativeLog, pushDoNativeLog } from '../do-incremental-capture';
 import { cloneDoExecutionState, doHasProcessedEvent, appendProcessedKey } from '../do-incremental-capture';
 import { shinjiGrailPower } from '../ability/shinji-grail-core';
 import { modifierSubtotals } from '../projection/battle-power-subtotals';
 import { situationById } from './match-situations';
 import { publicEventSource, type PublicEventSource } from '../projection/public-event-source';
-import type { BattlePowerBreakdownProjection, PendingPreBattleDefeat } from '../ability/types';
+import type { BattlePowerBreakdownProjection, PendingPreBattleDefeat, CardPowerStep } from '../ability/types';
 import { tigerCount, workshopActive } from '../ability/taiga-stamps';
 import { roundSkillProfileSuppressed } from '../ability/round-skill-profile-capability';
 import { danHonorSuppresses } from '../ability/movement-competition-suppression';
@@ -13,7 +23,7 @@ import {moonEventEffectLocation} from '../ability/moon-event-locality';
 import { ALTERA_TEAR, alteraProtectsAttack, civilizationRuin, isAlteraTearCard } from '../ability/altera-tear';
 import { BATTLE_LOSS_WAIVER_TRIGGER, BATTLE_LOSS_WAIVER_RECEIPT, battleLossWaiverEventId, isBattleLossWaiverAbility } from '../ability/battle-loss-waiver';
 import { effectiveEventPlacementVp } from '../ability/event-challenge';
-import { LAST_LAUGH, POOL_BAR, SUMMER_ENMATEI, ORIGINAL_SERVANT_FACE_POWER, isActiveExactEvent, OCEAN_POWER_MARKER, oceanRankPower, oceanSoleWinnerAward, sleepEventAwards } from '../ability/event-reward-routing';
+import { LAST_LAUGH, POOL_BAR, SUMMER_ENMATEI, ORIGINAL_SERVANT_FACE_POWER, isActiveExactEvent, OCEAN_POWER_MARKER, oceanRankPower, oceanSoleWinnerAward, sleepEventAwards, SLEEP_EVENT_AWARD } from '../ability/event-reward-routing';
 import { witchRankPower, WITCH_RANK_POWER } from '../ability/event-witch-rank';
 import { neutralEventPowerAdds, neutralEventOmitsTerrainPower, neutralEventUnoccupiedTerrainTotalPower, neutralEventAttackBaseRules, neutralEventNoActiveBasicPower, neutralEventVpLeaderGapPower } from '../ability/event-rule';
 import { isNativeEventPowerMirror } from '../ability/witch-paid-event-power';
@@ -81,7 +91,7 @@ function getBattleVpReward(
   const eventVp = state.eventPlacements
     .filter((placement) => groupedAt(state,placement.locationId,battlefieldId))
     .reduce((sum, placement) => sum+effectiveEventPlacementVp(placement)+
-      (isClimaxRound(state)&&isActiveExactEvent(state,placement,LAST_LAUGH)?2:0),0);
+      (!blankEarthIsCurrent(state)&&isClimaxRound(state)&&isActiveExactEvent(state,placement,LAST_LAUGH)?2:0),0);
   if (eventVp) return eventVp;
   return location?.vpRewardRules?.battle ?? (battlefieldId === "moon_holy_grail" ? 2 : 1);
 }
@@ -193,8 +203,14 @@ function getEventBreakdowns(
 ): AttackBoundBreakdown[] {
   const placements = state.eventPlacements.filter((placement) => groupedAt(state,moonEventEffectLocation(state,placement.locationId),battlefieldId));
 
-  const modifiers: AttackBoundBreakdown[] = [];
+  const modifiers: AttackBoundBreakdown[] = includeTotalModifiers ? oceanGrantedPower(state,participant.playerId).map(grant=>({
+    source:'event',label:DIVINE_OCEAN.name,value:grant.value,
+    payload:{kind:'modifier',sourceType:'event',sourceId:DIVINE_OCEAN.id,targetTag:'total_power'},
+    eventDisclosure:{definitionId:DIVINE_OCEAN.id,name:DIVINE_OCEAN.name,placementLocationId:grant.locationId,
+      battlefieldId:groupLocation(state,grant.locationId)},
+  })) : [];
   for (const placement of placements) {
+    if (!eventAffectsPlayer(state, placement, participant.playerId)) continue;
     // Disclosure belongs to the physical placement that produced the modifier, never to a global definition ID.
     const append=(...rows:AttackBoundBreakdown[])=>{
       if (!includeTotalModifiers && rows.length) {
@@ -203,6 +219,7 @@ function getEventBreakdowns(
       }
       modifiers.push(...rows);
     };
+    const nativeLostbeltAttack = placement.eventCardId === ETERNAL_ICE_FLAME.id || placement.eventCardId === CREATION_DESTRUCTION.id;
     const india=indiaEventDefinition(placement.eventCardId);
     const cycle=currentIndiaCycle(state), suit=india&&indiaAttribute(india.kind), x=cycle&&currentEraValue(cycle);
     if(india){
@@ -224,13 +241,43 @@ function getEventBreakdowns(
       append(...getRuleBreakdowns('event',[{sourceId:placement.eventCardId,targetTag:ruin.attribute,
         value:4,condition:'has_attribute'}],{...participant,attackCards},shielded));
     } else {
-      if (!isNativeEventPowerMirror(state, placement)) {
+      if (!nativeLostbeltAttack && !isNativeEventPowerMirror(state, placement)) {
         append(...getRuleBreakdowns("event", placement.battleModifiers, participant, shielded));
       }
       if (includeTotalModifiers && placement.visibility.scope === 'public') {
         const rows = neutralEventUnoccupiedTerrainTotalPower(state,placement);
         const noBasic = neutralEventNoActiveBasicPower(state,placement);
         const vpGap = neutralEventVpLeaderGapPower(state,placement,participant.playerId);
+        if (placement.eventCardId === FAIRY_ROUND_TABLE.id) {
+          const amount = fairyRoundTableTotalPower(state, participant.playerId);
+          if (amount) vpGap.push({modifierId:FAIRY_ROUND_TABLE.id,amount});
+        }
+        if (placement.eventCardId === PROPER_HUMAN_HISTORY.id) {
+          const amount = properHumanHistoryTotalPower(state, participant.playerId);
+          if (amount) vpGap.push({modifierId:PROPER_HUMAN_HISTORY.id,amount});
+        }
+        if (placement.eventCardId === HUMAN_WISDOM.id && participant.attackCards?.length) {
+          const playerId=participant.playerId;
+          const runtime=state.abilityRuntime;
+          const livePlayedIds=new Set(runtime?.attackPlayFacts?.filter(fact=>
+            fact.playerId===playerId && fact.round===state.round.roundNumber).map(fact=>fact.instanceId));
+          const attacks=[...new Set(participant.attackCards.map(attack=>attack.instanceId))].flatMap(id=>{
+            if (!livePlayedIds.has(id)) return [];
+            const card=state.cards.find(candidate=>candidate.instanceId===id && candidate.controllerPlayerId===playerId &&
+              candidate.zone==='attack_area' && candidate.visibility.scope==='public');
+            const physical=runtime?.cardState[id];
+            if (!card || !physical?.active || physical.faceDown) return [];
+            const attributes=getEffectiveCardAttributes(state,id,battlefieldId);
+            const environment=cardBattleEnvironment(state,battlefieldId,playerId,id,attributes);
+            const trace:CardPowerStep[]=[];
+            const {value:power}=calculateCardPower(state,id,environment,battlefieldId,[],trace);
+            return [{instanceId:id,definitionId:card.definitionId,attributes,power,raisedByEnvironment:trace.some(step=>
+              (step.stage==='situation'||step.stage==='event') && step.after>step.before)}];
+          });
+          const alien=state.players.find(p=>p.id===playerId)?.masterCardId===ALIEN_GOD_MASTER && registeredAlienGod(state);
+          const amount=alien ? HUMAN_WISDOM.specialAmountPerCondition : HUMAN_WISDOM.amountPerCondition;
+          for (const condition of humanWisdomConditions(attacks)) vpGap.push({modifierId:humanWisdomLabels[condition],amount});
+        }
         const ocean=oceanRankPower(state,placement,participant.playerId);
         if(ocean)vpGap.push({modifierId:OCEAN_POWER_MARKER,amount:ocean});
         const witch = witchRankPower(state, placement, participant.playerId);
@@ -275,6 +322,17 @@ function getEventBreakdowns(
             physical.visibility.scope === 'public' && cs?.active && !cs.faceDown &&
             classifyCardPlay(effectiveCardDefinition(state,attack.instanceId)).playKind === 'attack';
         });
+        if (nativeLostbeltAttack) {
+          if (placement.visibility.scope === 'public') for (const attack of live) {
+            const tags=getEffectiveCardAttributes(state,attack.instanceId,battlefieldId);
+            const value=placement.eventCardId===ETERNAL_ICE_FLAME.id ? eternalIceFlameAttackBonus(state,controller.id,tags) :
+              creationDestructionAttackBonus(state,controller.id,attack.instanceId,tags);
+            if (value) append({source:'event',label:placement.eventCardId,value,
+              payload:{kind:'modifier',sourceType:'event',sourceId:placement.eventCardId,targetTag:'attack_card'},
+              ...(shielded?.has(attack.instanceId) ? {attackInstanceId:attack.instanceId} : {})});
+          }
+          continue;
+        }
         for (const {modifierId, amount, instanceId} of neutralEventPowerAdds(state,placement,controller.id,live,includeTotalModifiers,id=>cardManaCost(state,id))) {
           const sourceId = placement.eventCardId;
           append({ source:'event',label:modifierId.startsWith(sourceId+'.') ? modifierId : sourceId+'.'+modifierId,
@@ -329,7 +387,7 @@ function getTerrainBreakdowns(
         presentInExactField(state,player.id,player.locationId,location.id)) &&
       state.eventPlacements.some(placement => !closed.includes(placement.locationId) &&
         groupedAt(state,moonEventEffectLocation(state,placement.locationId),battlefieldId) &&
-        neutralEventOmitsTerrainPower(state,placement))) return [];
+        eventAffectsPlayer(state,placement,participant.playerId) && neutralEventOmitsTerrainPower(state,placement))) return [];
   const terrainField = participant.aliceTerrainField ?? battlefieldId;
   const contribution = terrainContributionAt(state, terrainField, participant.playerId, participant.terrainSlotIndex ?? -1, !!participant.aliceTerrainField);
   if (!contribution) return [];
@@ -550,7 +608,7 @@ export function cardBattleEnvironment(state: GameState, battlefieldId: CombatRes
   const physical = {playerId,totalPower:0,attackCards:[{instanceId,tags}]};
   const rows = environmentPowerBreakdowns(state,battlefieldId,physical,false);
   const preventBaseEvent: string[] = [];
-  if (neutralEventAttackBaseRules(state,battlefieldId).length) {
+  if (neutralEventAttackBaseRules(state,battlefieldId,playerId).length) {
     if (bradamanteShieldedAttackIds(state,battlefieldId,physical)?.has(instanceId)) preventBaseEvent.push('increase');
     if (alteraProtectsAttack(state,instanceId)) preventBaseEvent.push('decrease');
   }
@@ -943,13 +1001,15 @@ function buildBattleResultFromRanked(
 ): GameState["battleResults"][number] | null {
   if (!ranked.length) return null;
   const location = getLocationById(state.map, state.locationConfig, battlefieldId);
+  const mountainDefeats=ranked.filter(row=>mountainHardDefeat(state,battlefieldId,row.playerId,row.effectivePower)).map(row=>row.playerId);
   const excludedPlayerIds = [...new Set([
+    ...mountainDefeats,
     ...ranked.filter((participant) => cannotWinBattleThisRound(state, participant.playerId)).map((participant) => participant.playerId),
     ...presenceConcealmentDefeatedPlayerIds.filter((playerId) => ranked.some((participant) => participant.playerId === playerId)),
     ...preBattleDefeatedPlayerIds.filter((playerId) => ranked.some((participant) => participant.playerId === playerId)),
   ])];
   const eligible = ranked.filter((participant) => !excludedPlayerIds.includes(participant.playerId));
-  const assignedDefeats = new Set(effectDefeatedPlayerIds(state, battlefieldId));
+  const assignedDefeats = new Set([...effectDefeatedPlayerIds(state, battlefieldId),...mountainDefeats]);
   const allAssignedDefeated = ranked.every(participant => assignedDefeats.has(participant.playerId));
   const highestEligiblePower = eligible[0]?.effectivePower ?? (allAssignedDefeated ? 0 : undefined);
   if (highestEligiblePower === undefined) return null;
@@ -971,7 +1031,7 @@ function buildBattleResultFromRanked(
     }).sort((a,b)=>b.breakdown.effectivePower-a.breakdown.effectivePower)[0]
     : undefined;
   const normalWinnerIds = challenger ? [challenger.breakdown.playerId] : originalWinners.map(participant=>participant.playerId);
-  const paidCoWinners = normalWinnerIds.length ? paidCoVictoryParticipants(state, battlefieldId, ranked) : [];
+  const paidCoWinners = normalWinnerIds.length ? paidCoVictoryParticipants(state, battlefieldId, ranked).filter(id=>!mountainDefeats.includes(id)) : [];
   const winnerPlayerIds = [...new Set([...normalWinnerIds, ...paidCoWinners])];
   const tied = winnerPlayerIds.length > 1;
   const runnerUp = eligible.find((participant) => participant.effectivePower < highestEligiblePower);
@@ -1003,10 +1063,22 @@ function buildBattleResultFromRanked(
   const eventShare=fullRewardEach?eventVpPool:Math.min(splitVpPoolPerWinner(eventVpPool,winnerPlayerIds.length),originalBaseVp);
   // Preserve the existing competition allocation, including its rounding, for all winners.
   const competitionVpPerWinner=fullRewardEach?competitionVpPool:Math.max(0,originalBaseVp-eventShare);
-  const sleep=domestic?{removedFromPool:0,awards:[]}:sleepEventAwards(state,battlefieldId,winnerPlayerIds);
+  const whiteout=blankEarthIsCurrent(state);
+  const sleep=domestic||whiteout?{removedFromPool:0,awards:[]}:sleepEventAwards(state,battlefieldId,winnerPlayerIds);
   const ordinaryEventPool=Math.max(0,eventVpPool-sleep.removedFromPool);
   const vpReward=fullRewardEach?ordinaryEventPool:splitVpPoolPerWinner(ordinaryEventPool,winnerPlayerIds.length);
-  const baseVpPerWinner=vpReward+competitionVpPerWinner;
+  // The fallback battle award is not an event card. A normal Last Laugh climax
+  // adds an ability reward to the same pool; keep it independent of printed VP.
+  const paidSources=domestic?[]:rewardBlockSources(state);
+  const embargoed=new Set(paidSources.length ? winnerPlayerIds.filter(id=>paidSources.some(owner=>
+    !isProtectedFromOpponentEffects(state,id,owner,battlefieldId))) : []);
+  const eventPrintInPool=embargoed.size?state.eventPlacements.filter(p=>groupedAt(state,p.locationId,battlefieldId))
+    .reduce((sum,p)=>sum+Math.max(0,p.victoryPoints??0),0):0;
+  const keptPool=Math.max(0,ordinaryEventPool-Math.max(0,eventPrintInPool-sleep.removedFromPool));
+  const payableVp=fullRewardEach?keptPool:splitVpPoolPerWinner(keptPool,winnerPlayerIds.length);
+  const protectedShares:VpAdjustment[]=vpReward>payableVp?winnerPlayerIds.filter(id=>!embargoed.has(id)).map(playerId=>({
+    playerId,delta:vpReward-payableVp,source:'battle_vp',label:battlefieldId+'.vp'})):[];
+  const baseVpPerWinner=payableVp+competitionVpPerWinner;
   const locationVpPerWinner = fullRewardEach
     ? locationVpPool
     : splitVpPoolPerWinner(locationVpPool, winnerPlayerIds.length);
@@ -1018,7 +1090,27 @@ function buildBattleResultFromRanked(
     return delta === undefined ? [] : [{ playerId, delta, source: "battle_vp" as const, label: "basic.preparation.win_bonus" }];
   });
 
-  const vpAdjustments = [...sleep.awards,...(defaultVpAdjustments ?? []).filter(row => row.source !== "competition_vp" || !danHonorSuppresses(state, row.playerId, battlefieldId)), ...remoteOperationVpAdjustment,...oceanSoleWinnerAward(winnerPlayerIds,challenger?[challenger.breakdown,...ranked]:ranked)];
+  const lastLaughAbilityAwards: VpAdjustment[] = !domestic && blankEarthIsCurrent(state) && isClimaxRound(state)
+    ? state.eventPlacements.flatMap(placement => {
+        if (!groupedAt(state,placement.locationId,battlefieldId) || !isActiveExactEvent(state,placement,LAST_LAUGH)) return [];
+        const recipients=winnerPlayerIds.filter(id=>eventAffectsPlayer(state,placement,id));
+        const delta=fullRewardEach?2:splitVpPoolPerWinner(2,recipients.length);
+        return recipients.map(playerId=>({playerId,delta,source:'battle_vp' as const,label:LAST_LAUGH+'.climax_bonus'}));
+      })
+    : [];
+  const whiteoutSleepAwards: VpAdjustment[] = domestic||!whiteout ? [] : winnerPlayerIds.flatMap(playerId => {
+    // Keep every winner's printed baseline; only an eligible recipient may receive
+    // this card ability's difference against that baseline, without reallocating
+    // any immune winner's ordinary share.
+    const affected=sleepEventAwards(state,battlefieldId,winnerPlayerIds,playerId);
+    if (!affected.removedFromPool) return [];
+    const remaining=Math.max(0,eventVpPool-affected.removedFromPool);
+    const affectedBase=fullRewardEach?remaining:splitVpPoolPerWinner(remaining,winnerPlayerIds.length);
+    const granted=affected.awards.filter(row=>row.playerId===playerId).reduce((sum,row)=>sum+row.delta,0);
+    const delta=affectedBase+granted-vpReward;
+    return delta ? [{playerId,delta,source:'battle_vp' as const,label:SLEEP_EVENT_AWARD}] : [];
+  });
+  const vpAdjustments = [...protectedShares,...lastLaughAbilityAwards,...sleep.awards.filter(a=>!embargoed.has(a.playerId)),...whiteoutSleepAwards.filter(a=>!embargoed.has(a.playerId)),...(defaultVpAdjustments ?? []).filter(row => row.source !== "competition_vp" || !danHonorSuppresses(state, row.playerId, battlefieldId)), ...remoteOperationVpAdjustment,...oceanSoleWinnerAward(winnerPlayerIds,challenger?[challenger.breakdown,...ranked]:ranked)];
   // A3: immunity to assigned 【败北】 does not suppress ordinary battle-loss facts.
 
   return {
@@ -1026,7 +1118,7 @@ function buildBattleResultFromRanked(
     ...(excludedLoserIds.length ? { excludedPlayerIds: excludedLoserIds } : {}),
     ...(presenceConcealmentDefeatedPlayerIds.some(id=>!winnerPlayerIds.includes(id)) ? { presenceConcealmentDefeatedPlayerIds: [...new Set(presenceConcealmentDefeatedPlayerIds.filter(id=>!winnerPlayerIds.includes(id)))] } : {}),
     winnerPlayerId: winnerPlayerIds.length === 1 ? winnerPlayerIds[0]! : null,
-    margin, vpReward, baseVpPerWinner, eventVpPool, competitionVpPool,
+    margin, vpReward:payableVp, baseVpPerWinner, eventVpPool, competitionVpPool,
     ...(battleEventPrintedVp ? { battleEventPrintedVp } : {}),
     ...(vpAdjustments.length ? { vpAdjustments } : {}),
     ...strongerMatchingAttackOutcome(challenger ? [...participants,challenger.participant] : participants, winnerPlayerIds),
@@ -1230,14 +1322,18 @@ export function resolveBattlefield(
       ignoresBattleLossEffects(state, playerId, input.battlefieldId));
     const defeatedPreBattleTargets = preBattleTargets.filter((playerId) => !ignoredPreBattleTargets.includes(playerId));
 
-    const returnSilenceControllerDefeated = defeatedPreBattleTargets.includes(returnSilenceController);
-    const winnerPlayerIds = returnSilenceControllerDefeated ? [] : [...new Set([
-      returnSilenceController, ...paidCoVictoryParticipants(state,input.battlefieldId,ranked),
-    ])];
+    // Return Silence targets everyone in this battle, including its source.
+    // The Olive Branch only removes the source's own Return Silence defeat.
+    const returnSilenceDefeats = participants.filter(({playerId})=>playerId===returnSilenceController
+      ? !oliveBranchSource(state,playerId)
+      : !ignoresBattleLossEffects(state,playerId,input.battlefieldId)).map(p=>p.playerId);
+    const defeated = new Set([...defeatedPreBattleTargets,...returnSilenceDefeats]);
+    const eligible = ranked.filter(row=>!defeated.has(row.playerId)&&!cannotWinBattleThisRound(state,row.playerId));
+    const best=eligible[0]?.effectivePower;
+    const winnerPlayerIds=eligible.filter(row=>row.effectivePower===best).map(row=>row.playerId);
     const tied = winnerPlayerIds.length > 1;
-    const excludedLoserIds = defeatedPreBattleTargets.filter(id=>!winnerPlayerIds.includes(id));
-    const assignedDefeats = new Set(effectDefeatedPlayerIds(state, input.battlefieldId));
-    const allAssignedDefeated = participants.every(({ playerId }) => assignedDefeats.has(playerId));
+    const excludedLoserIds = [...defeated];
+    const allAssignedDefeated = participants.every(({ playerId }) => defeated.has(playerId));
     const loserIds = participants.map((participant) => participant.playerId)
       .filter((playerId) => !winnerPlayerIds.includes(playerId));
     const battleResult: GameState["battleResults"][number] = {

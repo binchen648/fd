@@ -673,6 +673,8 @@ export interface AbilityRuntime {
   /** FB2-45 server-owned round+battlefield defeat intents, independent from frozen-Power Presence Concealment state. */
   pendingPreBattleDefeats?: PendingPreBattleDefeat[];
   effectDefeats?: EffectDefeat[];
+  creationDestructionNobleUsers?: string[];
+  creationDestructionOutcome?: import('./event-creation-destruction').CreationDestructionOutcome;
   attackPlayFacts?: Array<{ instanceId: string; definitionId: string; playerId: string; round: number; faceDown: boolean; regularHand?: true }>;
   /** Server-owned post-scoring battle events waiting for Trigger Gateway settlement. */
   pendingPostBattleEvents?: AbilityEvent[];

@@ -1,3 +1,4 @@
+import {gravityNpActions,acceptsGravityNp} from './uolga-gravity-np';
 import { isRinGemAbility, rinGemDirective } from './rin-gem';
 import { isRinOpeningAbility, rinOpeningDirective } from './rin-opening';
 import { acceptsTimedRetentionAbility, mentionsTimedRetention, TIMED_RETENTION_EFFECT, IRISVIEL_MAGIC_ATTACK_EFFECT } from './timed-attack-retention';
@@ -1049,6 +1050,7 @@ OPPONENT_CARD_ZONE_PROTECTION,
 
   'winner_faced_stronger_matching_attack', 'controller_won_battle', 'controller_sole_winner', 'controller_mana_at_least', 'min_mana',
   // New types for 5 servants
+  ...gravityNpActions.map(row=>row[1]),
   'opponents_random_discard',
   'choice',
   'create_status', 'has_player_status', 'apply_player_status', 'controller_won_terminal_battle', 'terrain_multiplier', 'controller_seat_in_first_half',
@@ -1083,7 +1085,7 @@ OPPONENT_CARD_ZONE_PROTECTION,
   'active_situation_printed_mana_positive', 'current_round_attack_entry', 'highest_printed_attack_power_in_battlefield', 'base_attack_power_in',
   'event_has_tag', 'event_in_set', 'move_event_card',
   // FB2-31 event-player relation conditions
-  'event_player_is_controller', 'event_player_is_opponent',
+  'event_player_is_controller', 'event_player_is_opponent', 'source_terrain_tripled_this_round',
   // FB2-32 source-state conditions
   'source_active', 'source_owned',
   // FB2-33 event combat outcome conditions
@@ -3804,6 +3806,8 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
       if (containsOwnerSelfNode(candidateAbility) && !isSourcePlayVpLossAbility(candidateAbility) && !isTemporaryConcealmentAbility(candidateAbility)) {
         issue('ownerSelf.gateway', 'Unsupported physical play count or temporary concealment ability', id);
       }
+      if (gravityNpActions.some(row=>JSON.stringify(a).includes('"'+row[1]+'"'))&&!acceptsGravityNp(cardId,candidateAbility))
+        issue('effects','Gravity noble phantasm requires its exact printed source, phase and cost',id);
       if (containsTimedGlobalResourceSuppression(a) && !isAcceptedTimedGlobalResourceSuppression(candidateAbility)) {
         issue('effects','Timed resource suppression requires its exact action-phase reversal shell',id);
       }

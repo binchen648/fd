@@ -36,7 +36,11 @@ function isOverviewCard(card: CandidateCardSummary): boolean {
 
 // Even a legacy server must never make an unverified ascension look like an opening skill.
 function isRegularCard(card: CandidateCardSummary) {
-  return !(card.id.startsWith('master.') && card.id.endsWith('.skill.ascension'));
+  const id = card.id;
+  if (id.startsWith('master.') && id.endsWith('.skill.ascension')) return false;
+  // These are created only by Gravity Circle, not dealt with the starting Apostles.
+  return id !== 'master.u-olga-marie.skill.np-muramasa' &&
+    id !== 'master.u-olga-marie.skill.np-rasputin' && id !== 'master.u-olga-marie.skill.np-douman';
 }
 
 interface InspectModalState {

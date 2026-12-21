@@ -158,6 +158,7 @@ it('skips directly to the result without closing it and respects zero speed', ()
 
 it.each([
   ['saber_excalibur', '誓约胜利之剑'],
+  ['alien_fantasy_tree', '空想树'],
   ['miyama_tiebreak', '深山町'],
   ['highest_vp', '战果最高'],
 ])('announces %s in the spectator view without marking a viewer win', (reason, label) => {

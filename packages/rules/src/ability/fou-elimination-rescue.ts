@@ -1,3 +1,5 @@
+import { withStartingAlienElimination } from './starting-alien-god';
+import { oliveEliminationSubstitution } from './olga-olive-branch';
 import {commitVictoryPoints} from '../core/victory-point-transaction';
 import type { GameState } from '../schema/game';
 import { resolveStandardRoundEnd } from '../core/elimination-resolver';
@@ -65,7 +67,7 @@ function currentOffer(state: GameState, ownerId?: string): PendingDecision | und
   if (!source || source.zone !== 'skill' || r.cardState[source.instanceId]?.faceDown === true ||
       r.events.some(e => e.sourceCardId === source.instanceId && (e.type === ACCEPTED ||
         e.type === DECLINED && e.details?.round === String(round)))) return;
-  const candidates = resolveStandardRoundEnd(state.players,round).eliminatedPlayerIds.filter(id => !shirouAvalonCanPrevent(state, id));
+  const candidates = withStartingAlienElimination(state,resolveStandardRoundEnd(state.players,round)).eliminatedPlayerIds.filter(id => !shirouAvalonCanPrevent(state, id) && !oliveEliminationSubstitution(state, id));
   if (candidates.length === 0) return;
   return {
     id: 'fou-elimination-rescue:'+round+':'+owner.id,

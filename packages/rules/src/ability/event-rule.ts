@@ -1,3 +1,6 @@
+import { isLostbeltEventId, recordLostbeltDeparture } from '../core/alien-lostbelt-event-pile';
+import {eventAffectsPlayer} from './alien-blank-earth';
+import { readPhysicalEventDeck, splicePhysicalEventDeck } from './borrowed-event-identity';
 import { effectiveCardDefinition } from './temporary-attacks';
 import { BLUE_MAGIC, BLUE_MAGIC_POWER, CORE_INTRUSION, CORE_POWER, isActiveExactEvent } from './event-reward-routing';
 import { civilizationRuin } from './altera-tear';
@@ -94,9 +97,9 @@ export function listEventRuleCandidates(
   const result: EventRuleCandidate[] = [];
   const revision = runtime(state).eventRuleZoneRevision;
   if (allowed.has('event_deck')) {
-    (state.eventDeck ?? []).forEach((eventCardId, index) => {
+    readPhysicalEventDeck(state).forEach(({eventCardId,ruleInstanceId}, index) => {
       if (!pack.eventCatalog?.[eventCardId]) return;
-      result.push({ token: indexedToken(revision, 'event_deck', index, eventCardId), zone: 'event_deck', ...candidateBase(pack, eventCardId) });
+      result.push({ token: indexedToken(revision, 'event_deck', index, eventCardId), zone: 'event_deck', ...candidateBase(pack, eventCardId), ...(ruleInstanceId ? {ruleInstanceId} : {}) });
     });
   }
   if (allowed.has('event_outside_game')) {
@@ -203,7 +206,7 @@ function refreshEventForbids(state: GameState, pack: AbilityDefinitionPack): voi
 
 function removeResolvedSources(state: GameState, resolved: ResolvedEventCandidate[]): void {
   const descending = (zone: EventRuleZone) => resolved.filter((entry) => entry.candidate.zone === zone).sort((a, b) => b.index - a.index);
-  for (const entry of descending('event_deck')) state.eventDeck!.splice(entry.index, 1);
+  for (const entry of descending('event_deck')) splicePhysicalEventDeck(state, entry.index, 1);
   for (const entry of descending('event_outside_game')) state.eventOutsideGame!.splice(entry.index, 1);
   for (const entry of descending('event_discard')) state.eventDiscardPile!.splice(entry.index, 1);
   for (const entry of descending('event_battlefield')) state.eventPlacements.splice(entry.index, 1);
@@ -234,8 +237,15 @@ export function moveEventRuleCandidates(
   const battlefieldLocations = destination === 'event_battlefield'
     ? resolved.map((entry) => battlefieldDestinationLocation(state, entry, options))
     : [];
-  for (const { candidate } of resolved) eventMetadata(pack, candidate.eventCardId);
-
+  for (const {candidate} of resolved) eventMetadata(pack, candidate.eventCardId);
+  const retired = new Map<string, EventRuleCandidate>();
+  if (destination === 'event_discard' || destination === 'event_outside_game') {
+    const dedicated = resolved.map(e => e.candidate).filter(c => isLostbeltEventId(c.eventCardId));
+    if (dedicated.some(c => c.zone !== 'event_battlefield')) throw new Error('Lostbelt event must leave a battlefield');
+    recordLostbeltDeparture(state, dedicated, destination === 'event_discard' ? 'discarded' : 'removed');
+    for (const source of dedicated) retired.set(source.eventCardId, {...source, zone: destination,
+      token: 'lostbelt:' + destination + ':' + source.ruleInstanceId});
+  }
   // Every source and destination is validated before any mutation. The batch then commits once.
   removeResolvedSources(state, resolved);
   for (const [resolvedIndex, entry] of resolved.entries()) {
@@ -245,9 +255,9 @@ export function moveEventRuleCandidates(
         (destination!=='event_battlefield'||source.locationId!==battlefieldLocations[resolvedIndex]||options.visibility==='hidden_until_trigger'))
       dropWitchEventBoost(state,{placement:source.ruleInstanceId});
     const metadata = eventMetadata(pack, source.eventCardId);
+    if (retired.has(source.eventCardId)) continue;
     if (destination === 'event_deck') {
-      state.eventDeck ??= [];
-      state.eventDeck.push(source.eventCardId);
+      splicePhysicalEventDeck(state,state.eventDeck?.length??0,0,source);
       continue;
     }
     if (destination === 'event_outside_game') {
@@ -298,6 +308,8 @@ export function moveEventRuleCandidates(
   const post = listEventRuleCandidates(state, pack, [destination]);
   const used = new Set<string>();
   return resolved.map(({ candidate: source }) => {
+    const dedicatedReceipt=retired.get(source.eventCardId);
+    if(dedicatedReceipt) return dedicatedReceipt;
     for (let i = post.length - 1; i >= 0; i--) {
       const candidate = post[i]!;
       if (!used.has(candidate.token) && candidate.eventCardId === source.eventCardId) {
@@ -475,13 +487,13 @@ function neutralStandaloneModifiers(state: GameState, placement: EventPlacementS
 }
 
 /** Live slot power only; this never changes printed data, assignment identity, or personal terrain. */
-export function neutralEventTerrainSlotAdjustment(state: GameState, location: LocationId): { addition: number; disabled: boolean } {
+export function neutralEventTerrainSlotAdjustment(state: GameState, location: LocationId, playerId?: string): { addition: number; disabled: boolean } {
   const closed = (state as GameState & {modeState?:{closedLocations?:LocationId[]}}).modeState?.closedLocations ?? [];
   let addition = 0, disabled = false;
   if (!state.eventPlacements.length || closed.includes(location)) return {addition,disabled};
   for (const placement of state.eventPlacements) {
     const origin = moonEventEffectLocation(state,placement.locationId);
-    if (closed.includes(origin) || !groupedAt(state,origin,location)) continue;
+    if (closed.includes(origin) || !groupedAt(state,origin,location) || (playerId!==undefined&&!eventAffectsPlayer(state,placement,playerId))) continue;
     for (const modifier of neutralStandaloneModifiers(state,placement).filter(modifier=>modifier.rule==='battle.totalPower')) {
       const scope = modifier.scope as Record<string,unknown> | undefined;
       if (!scope || Object.keys(scope).length !== 3 || scope.subject !== 'controller' ||
@@ -517,7 +529,7 @@ export function neutralEventBoardManaTerrain(state:GameState,location:LocationId
   let multiplier=0;
   for (const placement of state.eventPlacements) {
     const origin=moonEventEffectLocation(state,placement.locationId);
-    if (closed.includes(origin) || !groupedAt(state,origin,location)) continue;
+    if (closed.includes(origin) || !groupedAt(state,origin,location) || (playerId!==undefined&&!eventAffectsPlayer(state,placement,playerId))) continue;
     for (const modifier of neutralStandaloneModifiers(state,placement).filter(modifier=>modifier.rule==='battle.totalPower')) {
       const scope=modifier.scope as Record<string,unknown>|undefined;
       if (modifier.operation==='add' && modifier.value===1 && Object.keys(modifier).length===5 &&
@@ -533,13 +545,13 @@ export function neutralEventBoardManaTerrain(state:GameState,location:LocationId
 }
 
 /** Rules at the event base-power layer, independent of current-power additions. */
-export function neutralEventAttackBaseRules(state:GameState, location:LocationId):
+export function neutralEventAttackBaseRules(state:GameState, location:LocationId, playerId?:string):
   Array<{id:string;op:'highest_printed_double'|'base_four_or_five_to_one'}> {
   const closed=(state as GameState & {modeState?:{closedLocations?:LocationId[]}}).modeState?.closedLocations ?? [];
   if (closed.includes(location)) return [];
   return state.eventPlacements.flatMap(placement=>{
     const origin=moonEventEffectLocation(state,placement.locationId);
-    if(closed.includes(origin)||!groupedAt(state,origin,location))return [];
+    if(closed.includes(origin)||!groupedAt(state,origin,location)||(playerId!==undefined&&!eventAffectsPlayer(state,placement,playerId)))return [];
     return neutralStandaloneModifiers(state,placement).flatMap<{id:string;op:'highest_printed_double'|'base_four_or_five_to_one'}>(modifier=>{
       const scope=modifier.scope as Record<string,unknown>|undefined;
       const conditions=scope?.constraints;
@@ -558,14 +570,14 @@ export function neutralEventAttackBaseRules(state:GameState, location:LocationId
 }
 
 /** Existing hand/skill cost modifier payload, resolved only for its current field. */
-export function neutralEventManaCostAddition(state:GameState,loc:LocationId,zone:string):number {
+export function neutralEventManaCostAddition(state:GameState,loc:LocationId,zone:string,playerId:string):number {
   if (zone!=='hand' && zone!=='skill') return 0;
   const closed=(state as GameState & {modeState?:{closedLocations?:LocationId[]}}).modeState?.closedLocations ?? [];
   if(closed.includes(loc))return 0;
   let addition=0;
   for(const placement of state.eventPlacements) {
     const origin=moonEventEffectLocation(state,placement.locationId);
-    if(closed.includes(origin)||!groupedAt(state,origin,loc))continue;
+    if(closed.includes(origin)||!groupedAt(state,origin,loc)||!eventAffectsPlayer(state,placement,playerId))continue;
     for(const m of neutralStandaloneModifiers(state,placement)){
       const scope=m.scope as Record<string,unknown>|undefined;
       const zones=scope?.zone, filters=scope?.constraints;
@@ -613,14 +625,14 @@ export function neutralEventLocksMovement(state:GameState,placement:EventPlaceme
       scope?.subject==='all_players'&&Object.keys(scope).length===1;
   });
 }
-export function neutralEventForbidsCostlessBasic(state:GameState,location:LocationId):boolean {
+export function neutralEventForbidsCostlessBasic(state:GameState,location:LocationId,playerId:string):boolean {
   const closed=(state as GameState & {modeState?:{closedLocations?:LocationId[]}}).modeState?.closedLocations ?? [];
   if(closed.includes(location))return false;
   type Node = Record<string,unknown>;
   const asNode=(v:unknown):Node=>v&&typeof v==='object'&&!Array.isArray(v)?v as Node:{};
   return state.eventPlacements.some(placement=>{
     const origin=moonEventEffectLocation(state,placement.locationId);
-    if(closed.includes(origin)||!groupedAt(state,origin,location))return false;
+    if(closed.includes(origin)||!groupedAt(state,origin,location)||!eventAffectsPlayer(state,placement,playerId))return false;
     return neutralStandaloneModifiers(state,placement).some(m=>{
       const scope=asNode(m.scope), constraints=Array.isArray(scope.constraints)?scope.constraints.map(asNode):[];
       const basic=asNode(constraints[0]?.condition), paid=asNode(constraints[1]?.condition);

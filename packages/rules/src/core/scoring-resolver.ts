@@ -233,12 +233,12 @@ export function applyBattleScoring(
 
       for (const vpAdjustment of result.vpAdjustments ?? []) {
         if (vpAdjustment.playerId !== player.id || (blockBaseVp && vpAdjustment.delta > 0 &&
-          (vpAdjustment.label === SLEEP_EVENT_AWARD || (vpAdjustment.source === 'competition_vp' && vpAdjustment.label === result.battlefieldId + '.competition') ||
+          (vpAdjustment.source==='battle_vp' && vpAdjustment.label === result.battlefieldId+'.vp' || vpAdjustment.label === SLEEP_EVENT_AWARD || (vpAdjustment.source === 'competition_vp' && vpAdjustment.label === result.battlefieldId + '.competition') ||
            (vpAdjustment.source === 'location_vp' && vpAdjustment.label === result.battlefieldId + '.location')))) {
           continue;
         }
 
-        const delta = inThisBattle(vpAdjustment.delta * (vpAdjustment.label===SLEEP_EVENT_AWARD?battleWinVpMultiplier(state,player.id):1));
+        const delta = inThisBattle(vpAdjustment.delta * ((vpAdjustment.label===SLEEP_EVENT_AWARD||(vpAdjustment.source==='battle_vp' && vpAdjustment.label===result.battlefieldId+'.vp'))?battleWinVpMultiplier(state,player.id):1));
         nextPlayer={...nextPlayer};
         const {delta:paid,before,after}=setVictoryPoints(nextPlayer,nextPlayer.vp+delta);
         vpDelta+=paid;

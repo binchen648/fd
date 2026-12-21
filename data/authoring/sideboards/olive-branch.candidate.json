@@ -1,0 +1,38 @@
+{
+  "schemaVersion": "fd-card-authoring-v1",
+  "id": "master.olga-marie",
+  "name": "奥尔加玛丽·阿尼姆斯菲亚",
+  "class": "Master",
+  "publicInformation": { "type": "master_package" },
+  "sources": [
+    {
+      "id": "chm_page",
+      "type": "chm_page",
+      "path": "chm-extract/奥尔加玛丽·阿尼姆斯菲亚.htm",
+      "pageTitle": "奥尔加玛丽·阿尼姆斯菲亚",
+      "imageOrder": ["chm-extract/图包/ScreenShot_2025-10-30_182310_586.png"],
+      "imageSha256": "a9a7aa04fded595e36e83b8d986f301459935393a1d4ad9ea3d1dbe6f6486ed3"
+    }
+  ],
+  "cards": [
+    {
+      "id": "master.olga-marie.skill.ascension",
+      "name": "橄榄枝",
+      "cardType": "master_skill",
+      "owner": { "type": "master", "id": "master.olga-marie" },
+      "initialPlacement": "outside_game",
+      "ascensionSkill": true,
+      "printedText": "魂离神引的X更改为“激活时的回合数”且你不会因归寂而【败北】。若【异星神】不在场，第八回合结束时，将你的御主替换为【异星神】并完成所有扩张（不抽取【神之使徒】）。\n若【异星神】在场，当你淘汰时，改为移除此牌继续游戏。",
+      "cardFace": {},
+      "playTiming": { "mode": "ability_only" },
+      "playRequirements": [],
+      "abilities": [],
+      "evidence": [
+        { "type": "original_card_image", "path": "chm-extract/图包/ScreenShot_2025-10-30_182310_586.png", "imageIndex": 4 }
+      ]
+    }
+  ],
+  "adapterNotes": [
+    "未导入正式牌池；已有源绑定原生能力直接消费橄榄枝，不添加可主动发动、可打出或额外响应的规则。"
+  ]
+}

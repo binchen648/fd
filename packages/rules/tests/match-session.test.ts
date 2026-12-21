@@ -464,7 +464,7 @@ describe('MatchSession semi-auto runtime', () => {
 
   it('recycles the event discard pile when the event deck is exhausted', () => {
     const session = createMatchSession({ seed: 20260904, humanPlayerId: 'p1' });
-    const controller = session as unknown as { drawEventCard: (state: typeof session.state) => string | undefined };
+    const controller = session as unknown as { drawEventCard: (state: typeof session.state) => { eventCardId: string; ruleInstanceId?: string } | undefined };
     session.state.eventDeck = [];
     session.state.eventDiscardPile = [{
       locationId: 'miyama_town',
@@ -475,7 +475,7 @@ describe('MatchSession semi-auto runtime', () => {
 
     const drawn = controller.drawEventCard(session.state);
 
-    expect(drawn).toBe('event.waxing_moon_ritual.bloody_sunset');
+    expect(drawn?.eventCardId).toBe('event.waxing_moon_ritual.bloody_sunset');
     expect(session.state.eventDiscardPile).toEqual([]);
     expect(session.projectToClientState('p1').logs.some((entry) => entry.type === 'event_deck_recycled')).toBe(true);
   });

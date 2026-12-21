@@ -1,3 +1,4 @@
+import { borrowedInTransit, setBorrowedInTransit, splicePhysicalEventDeck } from './borrowed-event-identity';
 import type { GameState } from '../schema/game';
 import type { LocationId } from '../schema/location';
 import type { AbilityEvent } from './types';
@@ -74,7 +75,11 @@ export function maySwapMatchReveal(state: GameState, sourceId: string, event?: A
 export function swapMatchReveal(state: GameState, sourceId: string, event?: AbilityEvent): void {
   if (!maySwapMatchReveal(state, sourceId, event)) throw new Error('The revealed card or its deck bottom is no longer available');
   const reveal = matchReveal(state)!;
-  const deck = reveal.kind === 'event' ? state.eventDeck! : state.situationDeck!;
-  deck[bottomIndex(state, reveal.kind)] = reveal.originalId;
+  if (reveal.kind === 'event') {
+    const original = borrowedInTransit(state,reveal.eventId);
+    const [bottom] = splicePhysicalEventDeck(state,bottomIndex(state,'event'),1,
+      {eventCardId:reveal.originalId,...(original?{ruleInstanceId:original}:{})});
+    setBorrowedInTransit(state,reveal.eventId,bottom?.ruleInstanceId);
+  } else state.situationDeck![bottomIndex(state,'situation')] = reveal.originalId;
   reveal.chosenId = reveal.bottomId;
 }

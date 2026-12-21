@@ -7,7 +7,7 @@ export const SUPERIOR_FIREPOWER = 'event.moon_holy_grail.superior_firepower';
 /** Rechecked both when offering the action and when committing it. */
 export function superiorFirepowerSourceLive(state: GameState, actorId: string, sourceId: string): boolean {
   const actor = state.players.find(p => p.id === actorId && p.status === 'active');
-  return !!actor?.locationId && activeExactEvents(state, actor.locationId, SUPERIOR_FIREPOWER)
+  return !!actor?.locationId && activeExactEvents(state, actor.locationId, SUPERIOR_FIREPOWER, actorId)
     .some(source => source.ruleInstanceId === sourceId);
 }
 

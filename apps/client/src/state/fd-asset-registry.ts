@@ -6,6 +6,13 @@ import eventOriginalArt from './fd-event-original-art.json';
 const originalEventFaces: Readonly<Record<string, string>> = eventOriginalArt;
 export const MOON_CELL_BACKGROUND_URL = '/assets/fd/locations/moon-cell-back.png';
 
+// Authentic CHM mappings pinned by the Alien God sideboard source record.
+const alienGodFaces: ReadonlyMap<string, string> = new Map([
+  ['situation.alien_god.blank_earth', '/assets/fd/real/alien-god/blank_earth.png'],
+  ['situation.alien_god.lostbelt_expansion', '/assets/fd/real/alien-god/lostbelt_expansion.png'],
+  ['situation.alien_god.fantasy_tree', '/assets/fd/real/alien-god/fantasy_tree.png'],
+]);
+
 const productionPortraits: Readonly<Record<string, string>> = productionServantArt.entities;
 const productionCardArt: Readonly<Record<string, string>> = productionServantArt.cards;
 
@@ -39,6 +46,7 @@ export const approvedAuthoringMasterIds = [
   'master.kiritsugu',
   'master.maiya',
   'master.olga-marie',
+  'master.u-olga-marie',
   'master.shinji',
   'master.zouken',
   'master.rin',
@@ -231,6 +239,8 @@ export function resolveEntityImageUrl(kind: EntityKind, id: string): string {
 }
 
 export function resolveCardImageUrl(input: { definitionId: string; cardType?: string }): string {
+  const alienGodFace = alienGodFaces.get(input.definitionId);
+  if (alienGodFace) return withBaseAssetUrl(alienGodFace);
   const basic = resolvePrintedAttackFace(input.definitionId);
   if (basic) return withBaseAssetUrl(basic.imageUrl);
   if (productionCardArt[input.definitionId]) return withBaseAssetUrl(productionCardArt[input.definitionId]);

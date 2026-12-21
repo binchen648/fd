@@ -1,5 +1,6 @@
 import { afterKiritsuguSetup } from '../../src/__tests__/kiritsugu-fixture-opening';
 import { readFileSync } from 'node:fs';
+import { grantMasterAscension } from '../../src/ability/master-ascension-unlock-capability';
 import { describe, expect, it } from 'vitest';
 
 import { createMatchSession, loadAuthoringJson, processAbilityEvent, restoreMatchSession } from '../../src/index';
@@ -111,13 +112,29 @@ describe('Dragon Heart terminal attack comparison', () => {
     const session = setup('basic.strength.5', 1);
     const { state } = session;
     const olga = loadAuthoringJson(readFileSync('data/authoring/masters/master.olga-marie.json', 'utf8'));
-    Object.assign(state.abilityRuntime!.pack.cards, olga.cards);
+    // Preserve compiled placement metadata for the authenticated ascension grant.
+    const compiledOlive = state.abilityRuntime!.pack.cards['master.olga-marie.skill.ascension']!;
+    expect(compiledOlive).toMatchObject({ initialPlacement: 'outside_game' });
+    Object.assign(state.abilityRuntime!.pack.cards, olga.cards, { [compiledOlive.id]: compiledOlive });
     const source = state.cards.find(card => card.controllerPlayerId === 'p1' && card.zone === 'deck')!;
     source.definitionId = 'master.olga-marie.skill.trismegistus-grief';
     source.zone = 'field';
     source.visibility = { scope: 'public' };
     state.abilityRuntime!.cardState[source.instanceId] = { active: true, faceDown: false, playedRound: state.round.roundNumber };
     state.abilityRuntime!.transformedReturnSilenceSourceCardIds = [source.instanceId];
+    // Use the printed Shakespeare unlock; normal Return Silence also defeats Olga.
+    const recipient = state.players.find(player => player.id === 'p1')!;
+    recipient.masterCardId = 'master.olga-marie';
+    recipient.servantCardId = 'servant.shakespeare';
+    const unlockSourceId = 'fixture-olga-shakespeare-role-reversal';
+    const unlockDefinition = 'servant.shakespeare.skill.sc-shakespeare-2';
+    state.cards.push({ instanceId: unlockSourceId, definitionId: unlockDefinition, ownerPlayerId: 'p1',
+      controllerPlayerId: 'p1', zone: 'skill', visibility: { scope: 'owner_only', ownerPlayerId: 'p1' } });
+    const unlock = state.abilityRuntime!.pack.cards[unlockDefinition]!.abilities.find(a => a.id === 'sc-shakespeare-2.role-reversal')!;
+    state.round.activePhase = 'action';
+    expect(grantMasterAscension(state, { controllerId: 'p1', sourceCardId: unlockSourceId, abilityId: unlock.id, selections: {} }, unlock))
+      .toBe('master-ascension:p1:master.olga-marie.skill.ascension');
+    state.round.activePhase = 'battle';
     battleMethods(session).resolveBattlePhase();
     const scoredBattle = state.log.find(entry => entry.type === 'battle_scored' && entry.message === 'scored:shinto');
     expect(scoredBattle?.payload?.winnerPlayerIds).toEqual(['p1']);

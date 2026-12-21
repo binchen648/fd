@@ -1,3 +1,4 @@
+import { PROPER_HUMAN_HISTORY, revealProperHumanHistoryOrdinaryEvent } from '../src/ability/event-proper-human-history';
 import {createMatchSession as create,restoreMatchSession as restore} from '../src/match-session';
 import contentLibrary from '../../../data/generated/fd-playtest-v1.content-library.json';
 import { RUNTIME_TIMEOUT_MS } from '../../../scripts/testing/test-policy';
@@ -7,7 +8,7 @@ import { roundTotalPowerAdjustment } from '../src/ability/outer-god-life';
 import { movePlayer } from '../src/core/movement';
 import { WITCH_EVENT_UPGRADE } from '../src/ability/witch-paid-event-power';
 import { advanceAbilityPhase, getLegalActions, classifyCardPlay, cardManaCost, projectAbilityState } from '../src/ability/interpreter';
-import { listEventRuleCandidates,moveEventRuleCandidates, TURNING_FORTUNE_EVENT, TURNING_FORTUNE_ACTION, fortuneAttributeMask, neutralEventPowerAdds } from '../src/ability/event-rule';
+import { listEventRuleCandidates,moveEventRuleCandidate,moveEventRuleCandidates, TURNING_FORTUNE_EVENT, TURNING_FORTUNE_ACTION, fortuneAttributeMask, neutralEventPowerAdds } from '../src/ability/event-rule';
 import { WITCH_RANK_EVENT,WITCH_RANK_POWER } from '../src/ability/event-witch-rank';
 import { coreEventRetainedAt } from '../src/ability/event-core-retention';
 import { SUPERIOR_FIREPOWER, SUPERIOR_COPY } from '../src/ability/superior-firepower';
@@ -867,4 +868,44 @@ it.each([
  s.eventPlacements.push({...source,locationId:'miyama_town',visibility:{scope:'public'},ruleInstanceId:'other-instance'});
  expect(window('p1')?.title).not.toContain(name);
  expect(window('p1')?.candidates?.some(c=>'publicEventResponse' in c)).not.toBe(true);
+},RUNTIME_TIMEOUT_MS);
+
+it.each(['none','shared','native'] as const)('Last Laugh preserves and retires only its borrowed physical copy (redraw: %s)',redraw=>{
+ let game=awardFixture(LAST_LAUGH,['p1']),state=game.state; const actor='p1';
+ state.eventPlacements=[];
+ state.eventDeck=[LAST_LAUGH,LAST_LAUGH,'event.moon_holy_grail.close_quarters'];
+ const carrier={eventCardId:PROPER_HUMAN_HISTORY.id,locationId:'shinto' as const,visibility:{scope:'public' as const},
+   ruleInstanceId:'lostbelt-history-borrowed-last-laugh-test'};
+ state.eventPlacements.push(carrier);
+ const placement=revealProperHumanHistoryOrdinaryEvent(state,carrier,'event-set.moon_holy_grail')!;
+ expect(placement.eventCardId).toBe(LAST_LAUGH);
+ // The candidate mother event is unreleased; the actual borrowed physical
+ // card, recorded provenance, real winner and response all remain intact.
+ state.eventPlacements.shift();
+ const w=awaitBattleOffer(game,actor,LAST_REWARD);
+ const sameNames=()=>state.eventDeck.filter(e=>e===LAST_LAUGH).length;
+ expect(sameNames()).toBe(1);
+ expect(game.dispatchPlayerAction('p2',{type:'resolve_response',windowId:w.id,cardInstanceId:placement.ruleInstanceId!,abilityId:LAST_SHUFFLE}).ok).toBe(false);
+ expect(game.dispatchPlayerAction(actor,{type:'resolve_response',windowId:w.id,cardInstanceId:placement.ruleInstanceId!,abilityId:LAST_SHUFFLE}).ok).toBe(true);
+ expect(sameNames()).toBe(2);
+ game=restore(game.serializeSession(),{...auth,persistenceScope:auth.persistenceScope+'-control'});
+ state=game.state;
+ for(const viewer of ['p1','p2','spectator:borrowed-event']){
+   expect(JSON.stringify(game.getClientProjection(viewer))).not.toContain('lostbelt.proper-human-history.deck-slot:');
+ }
+ expect(sameNames()).toBe(2);
+ if(redraw!=='none'){
+   const rules=state.abilityRuntime!.pack;
+   const borrowed=listEventRuleCandidates(state,rules,['event_deck']).find(candidate=>candidate.ruleInstanceId===placement.ruleInstanceId);
+   expect(borrowed?.eventCardId).toBe(LAST_LAUGH);
+   if(redraw==='native'){
+     const slot=Number(borrowed!.token.split(':')[2]);
+     const native=game as unknown as {placeEvent(target:typeof state,location:'miyama_town',visibility:'public'):void};
+     for(let i=0;i<=slot;i++)native.placeEvent(state,'miyama_town','public');
+   }else moveEventRuleCandidate(state,rules,borrowed!.token,'event_battlefield',{locationId:'miyama_town',visibility:'public'});
+   expect(state.eventPlacements.some(card=>card.ruleInstanceId===placement.ruleInstanceId && card.locationId==='miyama_town')).toBe(true);
+ }
+ (game as unknown as {discardRoundSituationAndEvents():void}).discardRoundSituationAndEvents();
+ expect(sameNames()+(state.eventDiscardPile??[]).filter(card=>card.eventCardId===LAST_LAUGH).length).toBe(1);
+ expect(state.eventOutsideGame).toEqual([LAST_LAUGH]);
 },RUNTIME_TIMEOUT_MS);

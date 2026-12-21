@@ -114,3 +114,25 @@ describe('御主候选 · 私有升华预览', () => {
     noPreview();
   });
 });
+
+it('lets only the U-Olga candidate inspect Gravity Circle as an ascension without locking the draft', () => {
+  const master = pool.masters.find(m => m.id === 'master.u-olga-marie')!;
+  const room = deal([master.id]);
+  const draft = room.getProjection('owner').draft!;
+  render(page(draft));
+  fireEvent.click(screen.getByRole('radio', { name: '御主 ' + master.name }));
+  const openingCards = within(screen.getByRole('list'));
+  expect(openingCards.queryByText('重力圈')).toBeNull();
+  expect(openingCards.getByText('使徒·千子村正')).toBeVisible();
+  expect(openingCards.queryByText('无元剑制')).toBeNull();
+  expect(openingCards.queryByText('零落泛滥的暗黑心脏')).toBeNull();
+  expect(openingCards.queryByText('狂澜怒涛·恶灵左府')).toBeNull();
+  const preview = screen.getByRole('button', { name: '预览升华技：重力圈' });
+  const picks = pick.mock.calls.length;
+  fireEvent.click(preview);
+  const dialog = screen.getByRole('dialog');
+  expect(dialog).toHaveTextContent('高潮');
+  expect(dialog).toHaveTextContent('神之使徒');
+  expect(pick).toHaveBeenCalledTimes(picks);
+  expect(room.getProjection('watch').draft).not.toHaveProperty('masterCatalogueHash');
+});

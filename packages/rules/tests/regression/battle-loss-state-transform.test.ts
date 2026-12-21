@@ -254,7 +254,7 @@ describe('P3-B23 Olga source-bound battle-loss state transform', () => {
     });
     const next = result.nextState;
 
-    expect(next.battleResults.at(-1)?.winnerPlayerIds).toEqual(['p1']);
+    expect(next.battleResults.at(-1)?.winnerPlayerIds).toEqual([]);
     expect(next.cards.find((card) => card.instanceId === SOURCE_ID)).toMatchObject({ zone: 'removed_from_game' });
     expect(next.abilityRuntime!.cardState[SOURCE_ID]!.active).toBe(false);
     expect(next.abilityRuntime!.transformedReturnSilenceSourceCardIds ?? []).not.toContain(SOURCE_ID);
@@ -292,4 +292,15 @@ describe('P3-B23 Olga source-bound battle-loss state transform', () => {
     })).toThrow();
     expect(JSON.stringify(state)).toBe(before);
   });
+});
+
+it('counts the actual Return Silence controller among the defeated without Olive Branch',()=>{
+  const state=setup();
+  rules.processAbilityEvent(state,lossEvent('olive-ruling-base-source'));
+  expect(transformedSources(state)).toContain(SOURCE_ID);
+  const {nextState}=resolveBattlefield(state,{battlefieldId:'miyama_town',participants:[
+    {playerId:'p1',totalPower:20},{playerId:'p2',totalPower:1},
+  ]});
+  expect(nextState.battleResults.at(-1)?.winnerPlayerIds).toEqual([]);
+  expect(nextState.battleResults.at(-1)?.excludedPlayerIds).toEqual(expect.arrayContaining(['p1','p2']));
 });

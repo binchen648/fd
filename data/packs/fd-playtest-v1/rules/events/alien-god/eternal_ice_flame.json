@@ -1,0 +1,26 @@
+{
+  "schemaVersion": "fd-card-authoring-v1",
+  "archiveType": "event_rule_definition_archive",
+  "id": "event.alien_god.eternal_ice_flame.rules",
+  "name": "无间冰焰世纪",
+  "cards": [
+    {
+      "id": "event.alien_god.eternal_ice_flame",
+      "name": "无间冰焰世纪",
+      "cardType": "event",
+      "printedText": "【北欧】异闻带的隐匿者与【异星神】下述数值改为+4。力量、敏捷和魔术攻击于此战场获得+2威力。（具有多种属性的攻击仍只受到一次加成。）",
+      "source": {
+        "htmPath": "chm-extract/【异闻带】牌堆.htm",
+        "imagePath": "chm-extract/图包/ScreenShot_2025-10-30_181936_275.png",
+        "reviewedAgainstImage": true
+      },
+      "cardFace": {
+        "printedReward": 4,
+        "eventSetIds": []
+      },
+      "playTiming": {},
+      "playRequirements": [],
+      "abilities": []
+    }
+  ]
+}

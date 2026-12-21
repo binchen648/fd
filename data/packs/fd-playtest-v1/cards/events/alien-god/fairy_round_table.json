@@ -1,0 +1,20 @@
+{
+  "id": "event.alien_god.fairy_round_table",
+  "name": "妖精圆桌领域",
+  "cardType": "event",
+  "printedReward": 3,
+  "relatedEventSetIds": [],
+  "printedText": "【不列颠】的新郎与【异星神】于此战场获得+3合计威力，并在此战场发生战斗后获得3点魔力和3点战果。",
+  "source": {
+    "htmPath": "chm-extract/【异闻带】牌堆.htm",
+    "imagePath": "chm-extract/图包/ScreenShot_2025-10-30_182017_914.png",
+    "reviewedAgainstImage": true
+  },
+  "capability": {
+    "status": "PARTIAL",
+    "notes": "本地验收候选，未准入"
+  },
+  "applicableLocations": [
+    "deep_mountain"
+  ]
+}

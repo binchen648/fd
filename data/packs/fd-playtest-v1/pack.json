@@ -121,6 +121,7 @@
     "data/authoring/masters/master.gatou.json",
     "data/authoring/masters/master.irisviel.json",
     "data/authoring/masters/master.olga-marie.json",
+    "data/authoring/masters/master.u-olga-marie.json",
     "data/authoring/masters/master.darnic.playtest.json",
     "data/authoring/masters/master.caules.playtest.json",
     "data/authoring/masters/master.caren.playtest.json",
@@ -225,7 +226,15 @@
     "data/packs/fd-playtest-v1/cards/events/midsummer/my-favorite-saint.json",
     "data/packs/fd-playtest-v1/cards/events/midsummer/round-table-beach.json",
     "data/packs/fd-playtest-v1/cards/events/midsummer/angel-heart.json",
-    "data/packs/fd-playtest-v1/cards/events/midsummer/idle-rest.json"
+    "data/packs/fd-playtest-v1/cards/events/midsummer/idle-rest.json",
+    "data/packs/fd-playtest-v1/cards/events/alien-god/interstellar_mountain_range.json",
+    "data/packs/fd-playtest-v1/cards/events/alien-god/unified_human_wisdom.json",
+    "data/packs/fd-playtest-v1/cards/events/alien-god/creation_destruction_cycle.json",
+    "data/packs/fd-playtest-v1/cards/events/alien-god/eternal_ice_flame.json",
+    "data/packs/fd-playtest-v1/cards/events/alien-god/divine_ocean.json",
+    "data/packs/fd-playtest-v1/cards/events/alien-god/permafrost_empire.json",
+    "data/packs/fd-playtest-v1/cards/events/alien-god/fairy_round_table.json",
+    "data/packs/fd-playtest-v1/cards/events/alien-god/proper_human_history.json"
   ],
   "authoringMasterRuleFiles": [
     "data/authoring/masters/master.ciel.json",
@@ -280,6 +289,14 @@
     "data/packs/fd-playtest-v1/rules/events/midsummer/my-favorite-saint.json",
     "data/packs/fd-playtest-v1/rules/events/midsummer/round-table-beach.json",
     "data/packs/fd-playtest-v1/rules/events/midsummer/angel-heart.json",
-    "data/packs/fd-playtest-v1/rules/events/midsummer/idle-rest.json"
+    "data/packs/fd-playtest-v1/rules/events/midsummer/idle-rest.json",
+    "data/packs/fd-playtest-v1/rules/events/alien-god/interstellar_mountain_range.json",
+    "data/packs/fd-playtest-v1/rules/events/alien-god/unified_human_wisdom.json",
+    "data/packs/fd-playtest-v1/rules/events/alien-god/creation_destruction_cycle.json",
+    "data/packs/fd-playtest-v1/rules/events/alien-god/eternal_ice_flame.json",
+    "data/packs/fd-playtest-v1/rules/events/alien-god/divine_ocean.json",
+    "data/packs/fd-playtest-v1/rules/events/alien-god/permafrost_empire.json",
+    "data/packs/fd-playtest-v1/rules/events/alien-god/fairy_round_table.json",
+    "data/packs/fd-playtest-v1/rules/events/alien-god/proper_human_history.json"
   ]
 }

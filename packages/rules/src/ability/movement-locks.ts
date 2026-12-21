@@ -1,4 +1,5 @@
 import contentLibrary from '../../../../data/generated/fd-playtest-v1.content-library.json';
+import {eventAffectsPlayer} from './alien-blank-earth';
 import { neutralEventVortexLocksExit } from './event-movement-effects';
 import type { LocationId } from '../schema/location';
 import type { GameState } from '../schema/game';
@@ -26,8 +27,8 @@ const eventEffects = new Map((contentLibrary as unknown as {
   cards: Array<{ id: string; effects?: Array<Record<string, unknown>> }>;
 }).cards.filter(card => card.id.startsWith('event.')).map(card => [card.id, card.effects ?? []]));
 
-export function movementLocks(state: GameState): MovementLock[] {
-  return (state.eventPlacements ?? []).filter(placement => placement.visibility.scope === 'public').flatMap(placement => {
+export function movementLocks(state: GameState,playerId?:string): MovementLock[] {
+  return (state.eventPlacements ?? []).filter(placement => placement.visibility.scope === 'public' && (playerId===undefined||eventAffectsPlayer(state,placement,playerId))).flatMap(placement => {
     let blocksEntry = false;
     let blocksExit = false;
     for (const effect of eventEffects.get(placement.eventCardId) ?? []) {
@@ -48,8 +49,8 @@ export function movementLockAt(state: GameState, locationId: string | undefined,
   const mode = (state as GameState & { modeState?: { closedLocations?: unknown } }).modeState;
   // Situation deployment/entry bans do not prevent a player already there from leaving.
   let blocksEntry = Array.isArray(mode?.closedLocations) && mode.closedLocations.includes(locationId);
-  let blocksExit = indiaTownLocked(state,playerId,locationId) || neutralEventVortexLocksExit(state,locationId as LocationId);
-  for (const lock of movementLocks(state)) {
+  let blocksExit = indiaTownLocked(state,playerId,locationId) || neutralEventVortexLocksExit(state,locationId as LocationId,playerId);
+  for (const lock of movementLocks(state,playerId)) {
     if (lock.locationId !== locationId) continue;
     blocksEntry ||= lock.blocksEntry === true;
     blocksExit ||= lock.blocksExit === true;

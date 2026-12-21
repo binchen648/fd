@@ -1,0 +1,26 @@
+{
+  "schemaVersion": "fd-card-authoring-v1",
+  "archiveType": "event_rule_definition_archive",
+  "id": "event.alien_god.unified_human_wisdom.rules",
+  "name": "人智统合真国",
+  "cards": [
+    {
+      "id": "event.alien_god.unified_human_wisdom",
+      "name": "人智统合真国",
+      "cardType": "event",
+      "printedText": "【中国】异闻带的隐匿者与【异星神】下述数值改为+5。位于此战场的玩家于本回合打出的攻击（至少两张）每满足以下条件，便获得+3合计威力：1.至多包含两种属性。2.均为奇数或均为偶数。3.包括【幸运】。4.因局势牌或事件牌提升了威力。",
+      "source": {
+        "htmPath": "chm-extract/【异闻带】牌堆.htm",
+        "imagePath": "chm-extract/图包/ScreenShot_2025-10-30_181941_914.png",
+        "reviewedAgainstImage": true
+      },
+      "cardFace": {
+        "printedReward": 5,
+        "eventSetIds": []
+      },
+      "playTiming": {},
+      "playRequirements": [],
+      "abilities": []
+    }
+  ]
+}
