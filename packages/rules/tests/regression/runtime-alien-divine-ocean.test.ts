@@ -31,6 +31,7 @@ it.each([[0,2],[3,0],[0,0]])('chooses separate X/Y only through the real local a
   const before=actor.mana;
   expect(session.dispatchPlayerAction(actor.id,command).ok).toBe(true);
   const first=session.state.abilityRuntime!.pendingDecision!;
+  expect(Object.values(session.state.abilityRuntime!.abilityUsage).every(n=>Number.isSafeInteger(n)&&n>=0)).toBe(true);
   expect(first.candidates).toContain('power:0');
   expect(first.candidates).toContain('power:3');
   expect(session.dispatchPlayerAction(other.id,{type:'choose_target',decisionId:first.id,selectedIds:['power:0']}).ok).toBe(false);

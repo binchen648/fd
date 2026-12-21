@@ -50,7 +50,8 @@ export function settleOceanEntry(state:GameState,playerId:string):void {
 
 export function openOceanAction(state:GameState,sourceId:string,playerId:string):void {
   addLegacy(state,playerId,9);
-  state.abilityRuntime!.abilityUsage[staged(sourceId,playerId)]=-1;
+  // No selection yet is distinct from selecting zero; persisted usage counters cannot be negative.
+  delete state.abilityRuntime!.abilityUsage[staged(sourceId,playerId)];
   delete state.abilityRuntime!.abilityUsage[power(sourceId,playerId)];
   state.abilityRuntime!.abilityUsage[used(sourceId,playerId)]=state.round.roundNumber;
 }
@@ -63,7 +64,7 @@ export function oceanDecision(state:GameState,sourceId:string,playerId:string,id
   const runtime=state.abilityRuntime;
   if(!runtime||!oceanActionPlacement(state,sourceId,playerId)||
     runtime.abilityUsage[used(sourceId,playerId)]!==state.round.roundNumber||
-    runtime.abilityUsage[staged(sourceId,playerId)]!==(powerX??-1)||
+    runtime.abilityUsage[staged(sourceId,playerId)]!==powerX||
     Object.prototype.hasOwnProperty.call(runtime.abilityUsage,power(sourceId,playerId)))return;
   const current=balance(state,playerId);
   if(!Number.isSafeInteger(current)||current<0)return;
