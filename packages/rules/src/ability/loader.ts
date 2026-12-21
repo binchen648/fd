@@ -1083,7 +1083,7 @@ OPPONENT_CARD_ZONE_PROTECTION,
   'active_situation_printed_mana_positive', 'current_round_attack_entry', 'highest_printed_attack_power_in_battlefield', 'base_attack_power_in',
   'event_has_tag', 'event_in_set', 'move_event_card',
   // FB2-31 event-player relation conditions
-  'event_player_is_controller', 'event_player_is_opponent',
+  'event_player_is_controller', 'event_player_is_opponent', 'source_terrain_tripled_this_round',
   // FB2-32 source-state conditions
   'source_active', 'source_owned',
   // FB2-33 event combat outcome conditions

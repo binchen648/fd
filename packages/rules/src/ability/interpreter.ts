@@ -1,3 +1,4 @@
+import {doumanTerrainActivated} from './uolga-apostle-terrain';
 import { preDrawExpansionDecision, PRE_DRAW_EXPANSION, expansionOfferKey } from './lostbelt-predraw-expansion';
 import { discardBattlefieldEvents } from '../core/alien-lostbelt-event-pile';
 import { blankEarthIsCurrent, commitWhiteoutResponse, eventAffectsPlayer, offerWhiteoutResponse, whiteoutWindowSource, WHITEOUT_RESPONSE } from './alien-blank-earth';
@@ -4915,6 +4916,7 @@ function condition(s: GameState, ctx: EffectContext, c: RuleNode): boolean {
           m.definition.targetPlayerIds.includes(p.id));
       }));
     }
+    case 'source_terrain_tripled_this_round': return Object.keys(c).length===1 && doumanTerrainActivated(s,ctx.sourceCardId,ctx.controllerId);
     case 'controller_won_terminal_battle':
       return frozenBattleForAbility(s, p.id, ctx.event, ctx.abilityId)?.winnerPlayerIds.includes(p.id) ?? false;
     case 'controller_won_battle': return ctx.event?.battleResult?.winners.includes(p.id) ?? false;
