@@ -88,7 +88,7 @@ import {
   actionTurnProgress,
   completePlayerActionTurn,
   getLegalActions,
-  isCanonicalGenericPendingDecisionForRestore, validSionAetherForRestore, resumeSionOpeningTraining,
+  isCanonicalGenericPendingDecisionForRestore, validSionAetherForRestore, resumeMandatoryMatchOpening,
   offerKaynethVolumenDraw, isKaynethVolumenDrawWindow, validKaynethVolumenWindow, kaynethCurrentOpeningCursor,
   sionMoonRestartPlan, advanceSionMoonRestart, validSionMoonRestartForRestore, validSionClassExTrainingForRestore,
   isCanonicalBattleStartQueueForRestore,
@@ -6790,7 +6790,7 @@ export class MatchSession {
   }
 
   private startRound(round: number, targetState = this.state, startingSeat = 1): void {
-    if (round===1 && !modeStateOf(targetState).roundOpening && resumeSionOpeningTraining(targetState)) {
+    if (round===1 && !modeStateOf(targetState).roundOpening && resumeMandatoryMatchOpening(targetState)) {
       targetState.round.activePhase='round_start';
       return;
     }

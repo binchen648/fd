@@ -2465,18 +2465,38 @@ function sionClassExTraining(s:GameState, origin:CardInstance, preview=false) {
   return undefined;
 }
 
-/** A previous mandatory opening choice, such as Kiritsugu’s deck swap, may have occupied the single prompt. */
-export function resumeSionOpeningTraining(s: GameState): boolean {
+const MATCH_START_EVENT_ID='match-session-game-start';
+const mandatoryOpeningSources: Readonly<Record<string,readonly [string,string]>> = {
+  'magus-killer.setup':['master.kiritsugu.skill.magus-killer','master.kiritsugu'],
+  'sion.s1.training':['master.sion.skill.s1','master.sion'],
+  [GOREDOLF_OPENING]:['master.goredolf.skill.s1','master.goredolf'],
+};
+
+function isMandatoryOpeningSource(s:GameState,t:TriggeredAbility):boolean {
+  const pair=mandatoryOpeningSources[t.abilityId];
+  const c=pair && s.cards.find(card=>card.instanceId===t.cardInstanceId);
+  return !!c && c.definitionId===pair[0] && c.zone==='skill' && c.ownerPlayerId===t.controllerId &&
+    c.controllerPlayerId===t.controllerId && s.players.some(p=>p.id===t.controllerId && p.masterCardId===pair[1] && p.status==='active');
+}
+
+/** Drain only the outstanding mandatory opening abilities, never re-emit game_start. */
+export function resumeMandatoryMatchOpening(s:GameState):boolean {
   const r=s.abilityRuntime;
-  const eventId='match-session-game-start';
-  if (!r || s.round.roundNumber!==1 || !doHasProcessedEvent(r.processedEvents, eventId) ||
+  if (!r || s.round.roundNumber!==1 || s.round.activePhase!=='round_start' ||
+      !doHasProcessedEvent(r.processedEvents,MATCH_START_EVENT_ID) ||
       r.pendingDecision || r.responseWindows.length || r.hostRequests.length) return false;
-  const source=s.cards.find(c=>c.definitionId==='master.sion.skill.s1'&&c.zone==='skill'&&c.controllerPlayerId===c.ownerPlayerId);
-  if (!source || !s.players.some(p=>p.id===source.ownerPlayerId&&p.masterCardId==='master.sion'&&p.status==='active') ||
-      s.cards.some(c=>c.generatedBy===source.instanceId&&r.cardState[c.instanceId]?.trainingCover) ||
-      !r.pack.cards[source.definitionId]?.abilities.some(a=>a.id==='sion.s1.training'&&a.activation.trigger==='game_start')) return false;
-  executeAbility(s,context(s,source.instanceId,'sion.s1.training',{id:eventId,type:'game_start'}));
-  return !!runtime(s).pendingDecision;
+  const event={id:MATCH_START_EVENT_ID,type:'game_start'};
+  for (const t of collectTriggeredAbilities(s,event)) {
+    if (!isMandatoryOpeningSource(s,t)) continue;
+    const a=abilityDefinition(s,t.cardInstanceId,t.abilityId);
+    if (a.kind!=='forced_trigger' || a.activation.trigger!=='game_start') continue;
+    if (t.abilityId==='sion.s1.training') {
+      if (s.cards.some(c=>c.generatedBy===t.cardInstanceId&&r.cardState[c.instanceId]?.trainingCover)) continue;
+    } else if (abilityLimitReached(s,t.cardInstanceId,a)) continue;
+    executeAbility(s,context(s,t.cardInstanceId,t.abilityId,event));
+    if (runtime(s).pendingDecision || runtime(s).responseWindows.length || runtime(s).hostRequests.length) return true;
+  }
+  return false;
 }
 
 function trainedClassExSchoolOriginalName(s:GameState,school:CardInstance,target:CardInstance):string|undefined {
@@ -22748,6 +22768,8 @@ function processEventWithinDispatch(s: GameState, event: AbilityEvent, openingUp
     drainBattleStart(s);
   }
   for (const t of splitBattleStart ? [] : triggered) {
+    if (event.type==='game_start' && event.id===MATCH_START_EVENT_ID && isMandatoryOpeningSource(s,t) &&
+        (runtime(s).pendingDecision || runtime(s).responseWindows.length || runtime(s).hostRequests.length)) continue;
     if (!s.cards.some(c => c.instanceId === t.cardInstanceId)) continue;
     const a = abilityDefinition(s, t.cardInstanceId, t.abilityId);
     if (isAcceptedBattlePaidCostRefundAbility(a) || isAcceptedOriginStillnessPrintedCostAbility(a)) {
