@@ -70,7 +70,7 @@ it('maps the identity and the three direct-start Apostles to distinct authentica
   for (const card of apostles) {
     expect(sha(resolveCardImageUrl({definitionId:card.id,cardType:card.cardType}))).toBe(card.source.imageSha256);
     expect(card.initialPlacement).toBe('outside_game');
-    expect(card.abilities.filter(a=>a.limit?.type==='per_game')).toHaveLength(1);
+    expect(card.abilities.filter(a=>'limit' in a&&a.limit?.type==='per_game')).toHaveLength(1);
   }
 });
 

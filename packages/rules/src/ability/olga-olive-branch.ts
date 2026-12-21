@@ -1,3 +1,5 @@
+import { ALIEN_CLIMAX_IDS } from '../core/alien-climax-ids';
+export { ALIEN_CLIMAX_IDS } from '../core/alien-climax-ids';
 import { isAcceptedMasterAscensionUnlockAbility } from './master-ascension-unlock-capability';
 import type { GameState } from '../schema/game';
 
@@ -74,11 +76,6 @@ export function settleOliveEliminationSubstitution(state: GameState, playerId: s
 }
 
 
-export const ALIEN_CLIMAX_IDS = [
-  'situation.alien_god.blank_earth',
-  'situation.alien_god.lostbelt_expansion',
-  'situation.alien_god.fantasy_tree',
-] as const;
 
 type SituationRegistry = ReadonlyMap<string, {id:string; isClimax?:boolean; minimumRemainingPlayers?:number}>;
 function realAlienClimaxSchedule(registry: SituationRegistry): boolean {

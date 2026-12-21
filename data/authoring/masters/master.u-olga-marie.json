@@ -401,7 +401,7 @@
         {
           "id": "uolga.np-muramasa.ignore-situation",
           "kind": "passive",
-          "printedClause": "此牌需追加打出且局势牌无法阻止你打出此牌。",
+          "printedClause": "局势牌无法阻止你打出此牌。",
           "activation": {
             "trigger": "when_play_requirements_checked"
           },
@@ -429,7 +429,7 @@
         {
           "id": "uolga.np-muramasa.append",
           "kind": "passive",
-          "printedClause": "此牌需追加打出且局势牌无法阻止你打出此牌。",
+          "printedClause": "此牌需追加打出。",
           "activation": {
             "trigger": "while_active"
           },

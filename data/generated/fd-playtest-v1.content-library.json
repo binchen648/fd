@@ -941,7 +941,11 @@
       "skillCardIds": [
         "master.u-olga-marie.skill.apostle-muramasa",
         "master.u-olga-marie.skill.apostle-rasputin",
-        "master.u-olga-marie.skill.apostle-douman"
+        "master.u-olga-marie.skill.apostle-douman",
+        "master.u-olga-marie.skill.ascension",
+        "master.u-olga-marie.skill.np-muramasa",
+        "master.u-olga-marie.skill.np-rasputin",
+        "master.u-olga-marie.skill.np-douman"
       ],
       "linkedCards": {
         "generated": []
@@ -16520,7 +16524,7 @@
       "id": "master.u-olga-marie.overview",
       "name": "U-奥尔加玛丽",
       "cardType": "master_overview",
-      "printedText": "使徒·千子村正: 〈每局游戏限一次〉\n焰-此牌需追加打出。\n使徒·拉斯普京: 〈每局游戏限一次〉\n恶之代行者-行动阶段：移动至一处非魔术工房地点。\n战斗阶段：+2合计威力。\n使徒·芦屋道满: 〈每局游戏限一次〉\n嘲笑之猫-行动阶段：将你的地利翻至三倍。若你获胜，你战斗中的败者失去3点战果。",
+      "printedText": "使徒·千子村正: 〈每局游戏限一次〉\n焰-此牌需追加打出。\n使徒·拉斯普京: 〈每局游戏限一次〉\n恶之代行者-行动阶段：移动至一处非魔术工房地点。\n战斗阶段：+2合计威力。\n使徒·芦屋道满: 〈每局游戏限一次〉\n嘲笑之猫-行动阶段：将你的地利翻至三倍。若你获胜，你战斗中的败者失去3点战果。\n重力圈: 你只能在高潮回合前解锁此牌。此牌解锁后，若U-奥尔加玛丽是你的第一名御主，你立即移除任意张神之使徒和等量的从者技能，然后将对应的技能从游戏外加入你的技能区。否则将所有神之使徒从游戏外加入你的技能区并进行X次【扩张】（X为你本局游戏已赢得战斗的次数）。\n无元剑制: 此牌需追加打出且局势牌无法阻止你打出此牌。\n千锤百炼-行动阶段：花费6点魔力，移除你牌堆顶的3张牌并令此牌获得被移除牌印刷威力之和的威力。\n零落泛滥的暗黑心脏: 局势牌无法阻止你打出此牌。\n打出时：你可以移动至一处非魔术工房地点。\n恶念祝祭-行动阶段：花费4点魔力，本回合所有获胜者无法获得事件牌的战果。\n狂澜怒涛·恶灵左府: 局势牌无法阻止你打出此牌。\n打出时：将你的地利翻至三倍。若你获胜，你战斗中的败者失去3点战果。\n行动阶段：花费2点魔力，战斗阶段结束后，偷取与你位于同一地点所有未进行战斗或战果多于你的其他玩家各1点战果。",
       "capability": {
         "status": "FULL"
       },
@@ -16603,6 +16607,100 @@
         "htmPath": "chm-extract/U-奥尔加玛丽.htm",
         "imagePath": "chm-extract/图包/ScreenShot_2025-10-30_181552_570.png",
         "imageIndex": 3,
+        "reviewedAgainstImage": true
+      }
+    },
+    {
+      "id": "master.u-olga-marie.skill.ascension",
+      "name": "重力圈",
+      "cardType": "master_skill",
+      "printedText": "你只能在高潮回合前解锁此牌。此牌解锁后，若U-奥尔加玛丽是你的第一名御主，你立即移除任意张神之使徒和等量的从者技能，然后将对应的技能从游戏外加入你的技能区。否则将所有神之使徒从游戏外加入你的技能区并进行X次【扩张】（X为你本局游戏已赢得战斗的次数）。",
+      "capability": {
+        "status": "HOST_ADJUDICATED",
+        "hostRulingReason": "Compiled from authoring archive for product playtest display; detailed automation remains in the rules interpreter."
+      },
+      "source": {
+        "htmPath": "chm-extract/U-奥尔加玛丽.htm",
+        "imagePath": "chm-extract/图包/ScreenShot_2025-10-30_181607_658.png",
+        "imageIndex": 6,
+        "reviewedAgainstImage": true
+      }
+    },
+    {
+      "id": "master.u-olga-marie.skill.np-douman",
+      "name": "狂澜怒涛·恶灵左府",
+      "cardType": "master_skill",
+      "attribute": "magecraft",
+      "attributes": [
+        "magecraft",
+        "special"
+      ],
+      "printedValue": 3,
+      "printedCost": 3,
+      "printedText": "局势牌无法阻止你打出此牌。\n打出时：将你的地利翻至三倍。若你获胜，你战斗中的败者失去3点战果。\n行动阶段：花费2点魔力，战斗阶段结束后，偷取与你位于同一地点所有未进行战斗或战果多于你的其他玩家各1点战果。",
+      "timing": [
+        "action"
+      ],
+      "capability": {
+        "status": "HOST_ADJUDICATED",
+        "hostRulingReason": "Compiled from authoring archive for product playtest display; detailed automation remains in the rules interpreter."
+      },
+      "source": {
+        "htmPath": "chm-extract/U-奥尔加玛丽.htm",
+        "imagePath": "chm-extract/图包/ScreenShot_2025-10-30_181632_770.png",
+        "imageIndex": 9,
+        "reviewedAgainstImage": true
+      }
+    },
+    {
+      "id": "master.u-olga-marie.skill.np-muramasa",
+      "name": "无元剑制",
+      "cardType": "master_skill",
+      "attribute": "strength",
+      "attributes": [
+        "strength",
+        "special"
+      ],
+      "printedValue": 5,
+      "printedCost": 1,
+      "printedText": "此牌需追加打出且局势牌无法阻止你打出此牌。\n千锤百炼-行动阶段：花费6点魔力，移除你牌堆顶的3张牌并令此牌获得被移除牌印刷威力之和的威力。",
+      "timing": [
+        "action"
+      ],
+      "capability": {
+        "status": "HOST_ADJUDICATED",
+        "hostRulingReason": "Compiled from authoring archive for product playtest display; detailed automation remains in the rules interpreter."
+      },
+      "source": {
+        "htmPath": "chm-extract/U-奥尔加玛丽.htm",
+        "imagePath": "chm-extract/图包/ScreenShot_2025-10-30_181622_250.png",
+        "imageIndex": 7,
+        "reviewedAgainstImage": true
+      }
+    },
+    {
+      "id": "master.u-olga-marie.skill.np-rasputin",
+      "name": "零落泛滥的暗黑心脏",
+      "cardType": "master_skill",
+      "attribute": "agility",
+      "attributes": [
+        "agility",
+        "special"
+      ],
+      "printedValue": 6,
+      "printedCost": 2,
+      "printedText": "局势牌无法阻止你打出此牌。\n打出时：你可以移动至一处非魔术工房地点。\n恶念祝祭-行动阶段：花费4点魔力，本回合所有获胜者无法获得事件牌的战果。",
+      "timing": [
+        "action"
+      ],
+      "capability": {
+        "status": "HOST_ADJUDICATED",
+        "hostRulingReason": "Compiled from authoring archive for product playtest display; detailed automation remains in the rules interpreter."
+      },
+      "source": {
+        "htmPath": "chm-extract/U-奥尔加玛丽.htm",
+        "imagePath": "chm-extract/图包/ScreenShot_2025-10-30_181627_075.png",
+        "imageIndex": 8,
         "reviewedAgainstImage": true
       }
     },
@@ -29286,6 +29384,592 @@
               }
             ],
             "cost": [],
+            "ruleModifiers": [],
+            "creates": [],
+            "lifecycle": {},
+            "responseWindow": {
+              "order": "turn_order",
+              "passBehavior": "decline_this_window"
+            },
+            "limit": {},
+            "visibility": {},
+            "execution": {
+              "mode": "automatic",
+              "allowedOperations": [
+                "adjust-mana",
+                "adjust-victory-points",
+                "move-card",
+                "create-status",
+                "skip-ability"
+              ]
+            }
+          }
+        ],
+        "initialPlacement": "outside_game",
+        "mode": "automatic",
+        "ownerId": "master.u-olga-marie",
+        "playKind": "attack",
+        "destinationZone": "attack_area"
+      },
+      "master.u-olga-marie.skill.ascension": {
+        "id": "master.u-olga-marie.skill.ascension",
+        "name": "重力圈",
+        "cardType": "master_skill",
+        "cardFace": {},
+        "playTiming": {
+          "mode": "ability_only"
+        },
+        "playRequirements": [],
+        "abilities": [
+          {
+            "id": "uolga.gravity-circle.unlock",
+            "kind": "passive",
+            "printedClause": "你只能在高潮回合前解锁此牌。此牌解锁后，若U-奥尔加玛丽是你的第一名御主，你立即移除任意张神之使徒和等量的从者技能，然后将对应的技能从游戏外加入你的技能区。否则将所有神之使徒从游戏外加入你的技能区并进行X次【扩张】（X为你本局游戏已赢得战斗的次数）。",
+            "activation": {
+              "trigger": "while_active"
+            },
+            "conditions": [],
+            "targets": [],
+            "effects": [],
+            "cost": [],
+            "ruleModifiers": [],
+            "creates": [],
+            "lifecycle": {},
+            "responseWindow": {
+              "order": "turn_order",
+              "passBehavior": "decline_this_window"
+            },
+            "limit": {},
+            "visibility": {},
+            "execution": {
+              "mode": "automatic",
+              "allowedOperations": [
+                "adjust-mana",
+                "adjust-victory-points",
+                "move-card",
+                "create-status",
+                "skip-ability"
+              ]
+            }
+          }
+        ],
+        "initialPlacement": "outside_game",
+        "ascensionSkill": true,
+        "mode": "automatic",
+        "ownerId": "master.u-olga-marie",
+        "playKind": "ability_only",
+        "destinationZone": "field"
+      },
+      "master.u-olga-marie.skill.np-muramasa": {
+        "id": "master.u-olga-marie.skill.np-muramasa",
+        "name": "无元剑制",
+        "cardType": "master_skill",
+        "cardFace": {
+          "typeLabel": "力量/宝具",
+          "attributes": [
+            "力量",
+            "宝具"
+          ],
+          "cost": 1,
+          "basePower": 5
+        },
+        "playTiming": {
+          "phase": "action",
+          "window": "controller_play_card_window"
+        },
+        "playRequirements": [],
+        "abilities": [
+          {
+            "id": "uolga.np-muramasa.ignore-situation",
+            "kind": "passive",
+            "printedClause": "局势牌无法阻止你打出此牌。",
+            "activation": {
+              "trigger": "when_play_requirements_checked"
+            },
+            "conditions": [],
+            "targets": [],
+            "effects": [],
+            "cost": [],
+            "ruleModifiers": [
+              {
+                "id": "ignore_situation_play_forbid",
+                "printedClause": "此牌需追加打出且局势牌无法阻止你打出此牌。",
+                "type": "exception",
+                "operation": "ignore",
+                "rule": "situation_play_forbid",
+                "scope": {
+                  "subject": "controller",
+                  "object": "this_card"
+                },
+                "priority": {
+                  "tier": "card_text",
+                  "specificity": "explicit_exception"
+                }
+              }
+            ],
+            "creates": [],
+            "lifecycle": {},
+            "responseWindow": {
+              "order": "turn_order",
+              "passBehavior": "decline_this_window"
+            },
+            "limit": {},
+            "visibility": {},
+            "execution": {
+              "mode": "automatic",
+              "allowedOperations": [
+                "adjust-mana",
+                "adjust-victory-points",
+                "move-card",
+                "create-status",
+                "skip-ability"
+              ]
+            }
+          },
+          {
+            "id": "uolga.np-muramasa.append",
+            "kind": "passive",
+            "printedClause": "此牌需追加打出。",
+            "activation": {
+              "trigger": "while_active"
+            },
+            "conditions": [],
+            "targets": [],
+            "effects": [
+              {
+                "type": "append_only_rule"
+              }
+            ],
+            "cost": [],
+            "ruleModifiers": [],
+            "creates": [],
+            "lifecycle": {},
+            "responseWindow": {
+              "order": "turn_order",
+              "passBehavior": "decline_this_window"
+            },
+            "limit": {},
+            "visibility": {},
+            "execution": {
+              "mode": "automatic",
+              "allowedOperations": [
+                "adjust-mana",
+                "adjust-victory-points",
+                "move-card",
+                "create-status",
+                "skip-ability"
+              ]
+            }
+          },
+          {
+            "id": "uolga.np-muramasa.action",
+            "kind": "phase_action",
+            "printedClause": "千锤百炼-行动阶段：花费6点魔力，移除你牌堆顶的3张牌并令此牌获得被移除牌印刷威力之和的威力。",
+            "activation": {
+              "phase": "action",
+              "opens": "controller_action_window",
+              "requiresSourceState": "active"
+            },
+            "conditions": [],
+            "targets": [],
+            "effects": [
+              {
+                "type": "uolga_remove_top_three_add_printed_power"
+              }
+            ],
+            "cost": [
+              {
+                "type": "pay_mana",
+                "amount": 6
+              }
+            ],
+            "ruleModifiers": [],
+            "creates": [],
+            "lifecycle": {},
+            "responseWindow": {
+              "order": "turn_order",
+              "passBehavior": "decline_this_window"
+            },
+            "limit": {},
+            "visibility": {},
+            "execution": {
+              "mode": "automatic",
+              "allowedOperations": [
+                "adjust-mana",
+                "adjust-victory-points",
+                "move-card",
+                "create-status",
+                "skip-ability"
+              ]
+            }
+          }
+        ],
+        "initialPlacement": "outside_game",
+        "mode": "automatic",
+        "ownerId": "master.u-olga-marie",
+        "playKind": "attack",
+        "destinationZone": "attack_area"
+      },
+      "master.u-olga-marie.skill.np-rasputin": {
+        "id": "master.u-olga-marie.skill.np-rasputin",
+        "name": "零落泛滥的暗黑心脏",
+        "cardType": "master_skill",
+        "cardFace": {
+          "typeLabel": "敏捷/宝具",
+          "attributes": [
+            "敏捷",
+            "宝具"
+          ],
+          "cost": 2,
+          "basePower": 6
+        },
+        "playTiming": {
+          "phase": "action",
+          "window": "controller_play_card_window",
+          "role": "regular_attack"
+        },
+        "playRequirements": [],
+        "abilities": [
+          {
+            "id": "uolga.np-rasputin.ignore-situation",
+            "kind": "passive",
+            "printedClause": "局势牌无法阻止你打出此牌。",
+            "activation": {
+              "trigger": "when_play_requirements_checked"
+            },
+            "conditions": [],
+            "targets": [],
+            "effects": [],
+            "cost": [],
+            "ruleModifiers": [
+              {
+                "id": "ignore_situation_play_forbid",
+                "printedClause": "局势牌无法阻止你打出此牌。",
+                "type": "exception",
+                "operation": "ignore",
+                "rule": "situation_play_forbid",
+                "scope": {
+                  "subject": "controller",
+                  "object": "this_card"
+                },
+                "priority": {
+                  "tier": "card_text",
+                  "specificity": "explicit_exception"
+                }
+              }
+            ],
+            "creates": [],
+            "lifecycle": {},
+            "responseWindow": {
+              "order": "turn_order",
+              "passBehavior": "decline_this_window"
+            },
+            "limit": {},
+            "visibility": {},
+            "execution": {
+              "mode": "automatic",
+              "allowedOperations": [
+                "adjust-mana",
+                "adjust-victory-points",
+                "move-card",
+                "create-status",
+                "skip-ability"
+              ]
+            }
+          },
+          {
+            "id": "uolga.np-rasputin.move",
+            "kind": "optional_trigger",
+            "printedClause": "打出时：你可以移动至一处非魔术工房地点。",
+            "activation": {
+              "trigger": "on_card_played",
+              "requiresSourceState": "active"
+            },
+            "conditions": [],
+            "targets": [
+              {
+                "id": "destination",
+                "type": "location",
+                "count": {
+                  "min": 1,
+                  "max": 1
+                },
+                "constraints": [
+                  {
+                    "type": "any_enabled_location"
+                  },
+                  {
+                    "type": "not_location_kind",
+                    "locationKind": "workshop"
+                  }
+                ]
+              }
+            ],
+            "effects": [
+              {
+                "type": "move_player",
+                "player": "controller",
+                "to": "destination"
+              }
+            ],
+            "cost": [],
+            "ruleModifiers": [],
+            "creates": [],
+            "lifecycle": {},
+            "responseWindow": {
+              "opens": "on_card_played",
+              "order": "turn_order",
+              "passBehavior": "decline_this_window"
+            },
+            "limit": {},
+            "visibility": {},
+            "execution": {
+              "mode": "automatic",
+              "allowedOperations": [
+                "adjust-mana",
+                "adjust-victory-points",
+                "move-card",
+                "create-status",
+                "skip-ability"
+              ]
+            }
+          },
+          {
+            "id": "uolga.np-rasputin.action",
+            "kind": "phase_action",
+            "printedClause": "恶念祝祭-行动阶段：花费4点魔力，本回合所有获胜者无法获得事件牌的战果。",
+            "activation": {
+              "phase": "action",
+              "opens": "controller_action_window",
+              "requiresSourceState": "active"
+            },
+            "conditions": [],
+            "targets": [],
+            "effects": [
+              {
+                "type": "uolga_block_event_battle_rewards_this_round"
+              }
+            ],
+            "cost": [
+              {
+                "type": "pay_mana",
+                "amount": 4
+              }
+            ],
+            "ruleModifiers": [],
+            "creates": [],
+            "lifecycle": {},
+            "responseWindow": {
+              "order": "turn_order",
+              "passBehavior": "decline_this_window"
+            },
+            "limit": {},
+            "visibility": {},
+            "execution": {
+              "mode": "automatic",
+              "allowedOperations": [
+                "adjust-mana",
+                "adjust-victory-points",
+                "move-card",
+                "create-status",
+                "skip-ability"
+              ]
+            }
+          }
+        ],
+        "initialPlacement": "outside_game",
+        "mode": "automatic",
+        "ownerId": "master.u-olga-marie",
+        "playKind": "attack",
+        "destinationZone": "attack_area"
+      },
+      "master.u-olga-marie.skill.np-douman": {
+        "id": "master.u-olga-marie.skill.np-douman",
+        "name": "狂澜怒涛·恶灵左府",
+        "cardType": "master_skill",
+        "cardFace": {
+          "typeLabel": "魔术/宝具",
+          "attributes": [
+            "魔术",
+            "宝具"
+          ],
+          "cost": 3,
+          "basePower": 3
+        },
+        "playTiming": {
+          "phase": "action",
+          "window": "controller_play_card_window",
+          "role": "regular_attack"
+        },
+        "playRequirements": [],
+        "abilities": [
+          {
+            "id": "uolga.np-douman.ignore-situation",
+            "kind": "passive",
+            "printedClause": "局势牌无法阻止你打出此牌。",
+            "activation": {
+              "trigger": "when_play_requirements_checked"
+            },
+            "conditions": [],
+            "targets": [],
+            "effects": [],
+            "cost": [],
+            "ruleModifiers": [
+              {
+                "id": "ignore_situation_play_forbid",
+                "printedClause": "局势牌无法阻止你打出此牌。",
+                "type": "exception",
+                "operation": "ignore",
+                "rule": "situation_play_forbid",
+                "scope": {
+                  "subject": "controller",
+                  "object": "this_card"
+                },
+                "priority": {
+                  "tier": "card_text",
+                  "specificity": "explicit_exception"
+                }
+              }
+            ],
+            "creates": [],
+            "lifecycle": {},
+            "responseWindow": {
+              "order": "turn_order",
+              "passBehavior": "decline_this_window"
+            },
+            "limit": {},
+            "visibility": {},
+            "execution": {
+              "mode": "automatic",
+              "allowedOperations": [
+                "adjust-mana",
+                "adjust-victory-points",
+                "move-card",
+                "create-status",
+                "skip-ability"
+              ]
+            }
+          },
+          {
+            "id": "uolga.np-douman.terrain",
+            "kind": "forced_trigger",
+            "printedClause": "打出时：将你的地利翻至三倍。",
+            "activation": {
+              "trigger": "on_card_played",
+              "requiresSourceState": "active"
+            },
+            "conditions": [],
+            "targets": [],
+            "effects": [
+              {
+                "type": "terrain_multiplier",
+                "value": 3,
+                "duration": "this_round"
+              }
+            ],
+            "cost": [],
+            "ruleModifiers": [],
+            "creates": [],
+            "lifecycle": {},
+            "responseWindow": {
+              "order": "turn_order",
+              "passBehavior": "decline_this_window"
+            },
+            "limit": {},
+            "visibility": {},
+            "execution": {
+              "mode": "automatic",
+              "allowedOperations": [
+                "adjust-mana",
+                "adjust-victory-points",
+                "move-card",
+                "create-status",
+                "skip-ability"
+              ]
+            }
+          },
+          {
+            "id": "uolga.np-douman.victory",
+            "kind": "forced_trigger",
+            "printedClause": "若你获胜，你战斗中的败者失去3点战果。",
+            "activation": {
+              "trigger": "after_controller_wins_battle"
+            },
+            "conditions": [
+              {
+                "type": "event_player_is_controller"
+              },
+              {
+                "type": "source_terrain_tripled_this_round"
+              }
+            ],
+            "targets": [
+              {
+                "id": "battle_losers",
+                "type": "player",
+                "selector": "battle_result_losers",
+                "selection": "all",
+                "count": {
+                  "min": 0,
+                  "max": 99
+                },
+                "constraints": [
+                  {
+                    "type": "not_controller"
+                  }
+                ]
+              }
+            ],
+            "effects": [
+              {
+                "type": "adjust_victory_points",
+                "targetRef": "battle_losers",
+                "amount": -3
+              }
+            ],
+            "cost": [],
+            "ruleModifiers": [],
+            "creates": [],
+            "lifecycle": {},
+            "responseWindow": {
+              "order": "turn_order",
+              "passBehavior": "decline_this_window"
+            },
+            "limit": {},
+            "visibility": {},
+            "execution": {
+              "mode": "automatic",
+              "allowedOperations": [
+                "adjust-mana",
+                "adjust-victory-points",
+                "move-card",
+                "create-status",
+                "skip-ability"
+              ]
+            }
+          },
+          {
+            "id": "uolga.np-douman.action",
+            "kind": "phase_action",
+            "printedClause": "行动阶段：花费2点魔力，战斗阶段结束后，偷取与你位于同一地点所有未进行战斗或战果多于你的其他玩家各1点战果。",
+            "activation": {
+              "phase": "action",
+              "opens": "controller_action_window",
+              "requiresSourceState": "active"
+            },
+            "conditions": [],
+            "targets": [],
+            "effects": [
+              {
+                "type": "uolga_schedule_battle_end_steal"
+              }
+            ],
+            "cost": [
+              {
+                "type": "pay_mana",
+                "amount": 2
+              }
+            ],
             "ruleModifiers": [],
             "creates": [],
             "lifecycle": {},
@@ -103697,7 +104381,11 @@
         "cardIds": [
           "master.u-olga-marie.skill.apostle-muramasa",
           "master.u-olga-marie.skill.apostle-rasputin",
-          "master.u-olga-marie.skill.apostle-douman"
+          "master.u-olga-marie.skill.apostle-douman",
+          "master.u-olga-marie.skill.ascension",
+          "master.u-olga-marie.skill.np-muramasa",
+          "master.u-olga-marie.skill.np-rasputin",
+          "master.u-olga-marie.skill.np-douman"
         ],
         "publicInformation": {
           "type": "master_package",
@@ -106998,11 +107686,11 @@
       "master.sion": "master.sion.command-spell",
       "master.sakura": "master.sakura.command-spell"
     },
-    "definitionHash": "ade37bad9536d8cc0bf6b926e21984fc2316ee5e8fe2aac83630f1774c13a037",
+    "definitionHash": "02ad9f9a6782282d86d6488fda3f8baee5e1e68864a3cef05b8a226e8c86ee4d",
     "contentIdentity": {
       "packId": "fd-playtest-v1",
       "version": 1,
-      "definitionHash": "ade37bad9536d8cc0bf6b926e21984fc2316ee5e8fe2aac83630f1774c13a037"
+      "definitionHash": "02ad9f9a6782282d86d6488fda3f8baee5e1e68864a3cef05b8a226e8c86ee4d"
     },
     "sourceMap": {
       "master.kayneth.skill.double-master": {
@@ -107607,6 +108295,107 @@
         "cardIndex": 2,
         "abilityIndex": 2,
         "path": "archives[7].cards[2].abilities[2]"
+      },
+      "master.u-olga-marie.skill.ascension": {
+        "archiveId": "master.u-olga-marie",
+        "archiveIndex": 7,
+        "cardIndex": 3,
+        "path": "archives[7].cards[3]"
+      },
+      "master.u-olga-marie.skill.ascension#uolga.gravity-circle.unlock": {
+        "archiveId": "master.u-olga-marie",
+        "archiveIndex": 7,
+        "cardIndex": 3,
+        "abilityIndex": 0,
+        "path": "archives[7].cards[3].abilities[0]"
+      },
+      "master.u-olga-marie.skill.np-muramasa": {
+        "archiveId": "master.u-olga-marie",
+        "archiveIndex": 7,
+        "cardIndex": 4,
+        "path": "archives[7].cards[4]"
+      },
+      "master.u-olga-marie.skill.np-muramasa#uolga.np-muramasa.ignore-situation": {
+        "archiveId": "master.u-olga-marie",
+        "archiveIndex": 7,
+        "cardIndex": 4,
+        "abilityIndex": 0,
+        "path": "archives[7].cards[4].abilities[0]"
+      },
+      "master.u-olga-marie.skill.np-muramasa#uolga.np-muramasa.append": {
+        "archiveId": "master.u-olga-marie",
+        "archiveIndex": 7,
+        "cardIndex": 4,
+        "abilityIndex": 1,
+        "path": "archives[7].cards[4].abilities[1]"
+      },
+      "master.u-olga-marie.skill.np-muramasa#uolga.np-muramasa.action": {
+        "archiveId": "master.u-olga-marie",
+        "archiveIndex": 7,
+        "cardIndex": 4,
+        "abilityIndex": 2,
+        "path": "archives[7].cards[4].abilities[2]"
+      },
+      "master.u-olga-marie.skill.np-rasputin": {
+        "archiveId": "master.u-olga-marie",
+        "archiveIndex": 7,
+        "cardIndex": 5,
+        "path": "archives[7].cards[5]"
+      },
+      "master.u-olga-marie.skill.np-rasputin#uolga.np-rasputin.ignore-situation": {
+        "archiveId": "master.u-olga-marie",
+        "archiveIndex": 7,
+        "cardIndex": 5,
+        "abilityIndex": 0,
+        "path": "archives[7].cards[5].abilities[0]"
+      },
+      "master.u-olga-marie.skill.np-rasputin#uolga.np-rasputin.move": {
+        "archiveId": "master.u-olga-marie",
+        "archiveIndex": 7,
+        "cardIndex": 5,
+        "abilityIndex": 1,
+        "path": "archives[7].cards[5].abilities[1]"
+      },
+      "master.u-olga-marie.skill.np-rasputin#uolga.np-rasputin.action": {
+        "archiveId": "master.u-olga-marie",
+        "archiveIndex": 7,
+        "cardIndex": 5,
+        "abilityIndex": 2,
+        "path": "archives[7].cards[5].abilities[2]"
+      },
+      "master.u-olga-marie.skill.np-douman": {
+        "archiveId": "master.u-olga-marie",
+        "archiveIndex": 7,
+        "cardIndex": 6,
+        "path": "archives[7].cards[6]"
+      },
+      "master.u-olga-marie.skill.np-douman#uolga.np-douman.ignore-situation": {
+        "archiveId": "master.u-olga-marie",
+        "archiveIndex": 7,
+        "cardIndex": 6,
+        "abilityIndex": 0,
+        "path": "archives[7].cards[6].abilities[0]"
+      },
+      "master.u-olga-marie.skill.np-douman#uolga.np-douman.terrain": {
+        "archiveId": "master.u-olga-marie",
+        "archiveIndex": 7,
+        "cardIndex": 6,
+        "abilityIndex": 1,
+        "path": "archives[7].cards[6].abilities[1]"
+      },
+      "master.u-olga-marie.skill.np-douman#uolga.np-douman.victory": {
+        "archiveId": "master.u-olga-marie",
+        "archiveIndex": 7,
+        "cardIndex": 6,
+        "abilityIndex": 2,
+        "path": "archives[7].cards[6].abilities[2]"
+      },
+      "master.u-olga-marie.skill.np-douman#uolga.np-douman.action": {
+        "archiveId": "master.u-olga-marie",
+        "archiveIndex": 7,
+        "cardIndex": 6,
+        "abilityIndex": 3,
+        "path": "archives[7].cards[6].abilities[3]"
       },
       "master.darnic.skill.s1": {
         "archiveId": "master.darnic",

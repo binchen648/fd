@@ -83,11 +83,11 @@ it.each(['field','attack_area'] as const)('exchanges three distinct original pai
  }
  expect(g.dispatchPlayerAction('p1',{type:'choose_target',decisionId:last,selectedIds:['finish']}).ok).toBe(false);
 });
-it('consumes a pair of partial, independent non-starting expansions from two distinct real result IDs',()=>{
+it('consumes a pair of partial, independent non-starting expansions from two distinct trusted result IDs',()=>{
  const {g,s,unlock}=setup(5,false);s.situationDeck=climaxSituations.map(c=>c.id);
  for(const n of [1,1,2]){
   const phase='battle-phase:'+n,battleId=phase+':battle:shinto:1',resultId=battleId+':result';
-  processAbilityEvent(s,{id:resultId,type:'after_battle_result_determined',battlePhaseResolutionId:phase,battleId,resultId,battlefieldId:'shinto',battleParticipantIds:['p1','p2'],battleResult:{winners:['p1'],loserIds:['p2']}});
+  processAbilityEvent(s,{id:resultId,type:'after_battle_result_determined',battlePhaseResolutionId:phase,battleId,resultId,battlefieldId:'shinto',battleParticipantIds:['p1','p3'],battleResult:{winners:['p1'],loserIds:['p3']}});
  }
  expect(unlock().ok).toBe(true);choose(g,ALIEN_CLIMAX_IDS[1]);
  const second=s.abilityRuntime!.pendingDecision!;expect(second.candidates).not.toContain(ALIEN_CLIMAX_IDS[1]);choose(g,ALIEN_CLIMAX_IDS[0]);

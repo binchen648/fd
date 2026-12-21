@@ -1,4 +1,4 @@
-import { ALIEN_CLIMAX_IDS } from '../ability/olga-olive-branch';
+import { ALIEN_CLIMAX_IDS } from './alien-climax-ids';
 import type { LocationId } from '../schema/location';
 export interface MatchSituationDefinition {
   id: string;
