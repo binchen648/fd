@@ -54103,13 +54103,19 @@
           },
           {
             "id": "avenger.other-attacks-power-plus-1",
-            "kind": "passive",
+            "kind": "phase_action",
             "printedClause": "战斗阶段：你的其余攻击威力+1。",
             "activation": {
               "phase": "combat",
+              "opens": "controller_combat_action_window",
               "requiresSourceState": "active"
             },
-            "conditions": [],
+            "conditions": [
+              {
+                "type": "source_card_in_zone",
+                "zone": "attack_area"
+              }
+            ],
             "targets": [],
             "effects": [],
             "cost": [],
@@ -54134,15 +54140,18 @@
             ],
             "creates": [],
             "lifecycle": {
-              "starts": "immediate",
-              "duration": "while_card_active",
-              "cleanup": "when_card_leaves_active_area"
+              "duration": "this_round",
+              "cleanup": "discard_at_round_end"
             },
             "responseWindow": {
               "order": "turn_order",
               "passBehavior": "decline_this_window"
             },
-            "limit": {},
+            "limit": {
+              "type": "per_round",
+              "uses": 1,
+              "scope": "this_card"
+            },
             "visibility": {},
             "execution": {
               "mode": "automatic",
@@ -107662,11 +107671,11 @@
       "master.sion": "master.sion.command-spell",
       "master.sakura": "master.sakura.command-spell"
     },
-    "definitionHash": "87c6e345571a848a09c9e76695f4e9e526bb3aada4ae4bc418eda18184fb1163",
+    "definitionHash": "29e5e33b00c5c843c50b74f9c3e95210a6f8055050843275b1e2641fb02722e3",
     "contentIdentity": {
       "packId": "fd-playtest-v1",
       "version": 1,
-      "definitionHash": "87c6e345571a848a09c9e76695f4e9e526bb3aada4ae4bc418eda18184fb1163"
+      "definitionHash": "29e5e33b00c5c843c50b74f9c3e95210a6f8055050843275b1e2641fb02722e3"
     },
     "sourceMap": {
       "master.kayneth.skill.double-master": {
