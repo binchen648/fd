@@ -1,38 +1,14 @@
-import { afterEach, expect, it, vi } from 'vitest';
-import { mkdtempSync, readFileSync, rmSync, rmdirSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { compileLoadedPlaytestPack, loadPlaytestContentPack, validateLoadedPlaytestPack } from '../../../content/src/playtest-pack-loader';
-import { compileExecutableCardPack } from '../../src/ability/executable-card-pack';
+import { expect, it } from 'vitest';
+import content from '../../../../data/generated/fd-playtest-v1.content-library.json';
+import { createMatchSession, restoreMatchSession } from '../../src/match-session';
 
 const id='master.goredolf', fist=id+'.deck.fist';
-const canonical='data/packs/fd-playtest-v1/pack.json';
 const admissionTimeout=20000;
-const auth={persistenceSecret:'goredolf-local-admission',persistenceScope:'goredolf-local-admission-test'};
-afterEach(()=>{vi.doUnmock('../../../../data/generated/fd-playtest-v1.content-library.json');vi.resetModules();});
+const auth={persistenceSecret:'goredolf-canonical-admission',persistenceScope:'goredolf-canonical-admission-test'};
 
-async function isolatedPack() {
-  const manifest=JSON.parse(readFileSync(canonical,'utf8'));
-  expect(manifest.authoringMasterFiles.every((path:string)=>!path.includes('goredolf'))).toBe(true);
-  manifest.authoringMasterFiles.push('data/authoring-candidates/master.goredolf.json');
-  const scratch=mkdtempSync(join(tmpdir(),'fd-goredolf-admission-'));
-  const path=join(scratch,'pack.json');
-  const loaded=(()=>{
-    try {
-      writeFileSync(path,JSON.stringify(manifest));
-      return loadPlaytestContentPack(path,{workspaceRoot:process.cwd()});
-    } finally {
-      rmSync(path,{force:true});
-      rmdirSync(scratch);
-    }
-  })();
-  const issues=validateLoadedPlaytestPack(loaded,{workspaceRoot:process.cwd(),sourceAssetValidation:'metadata_only'});
-  expect(issues.filter(issue=>issue.blocking)).toEqual([]);
-  const {library}=compileLoadedPlaytestPack(loaded,issues);
-  const pack=compileExecutableCardPack(library);
-  expect(pack.characters[id]).toMatchObject({id,kind:'master'});
-  vi.doMock('../../../../data/generated/fd-playtest-v1.content-library.json',()=>({default:{...library,rules:pack}}));
-  const rt=await import('../../src/match-session');
+async function canonicalPack() {
+  const pack=content.rules as unknown as NonNullable<ReturnType<typeof createMatchSession>['state']['abilityRuntime']>['pack'] &
+    Pick<typeof content.rules,'characters'|'decks'>;
   const officers=[id,'master.kiritsugu',...Object.values(pack.characters).filter(c=>c.kind==='master'&&
     c.id!==id&&c.id!=='master.kiritsugu').slice(0,5).map(c=>c.id)];
   const create=(servant:string,reverse=false)=>{
@@ -44,15 +20,15 @@ async function isolatedPack() {
       [servants[0],servants[1]]=[servants[1]!,servants[0]!];
       [masters[0],masters[1]]=[masters[1]!,masters[0]!];
     }
-    return rt.createMatchSession({...auth,seed:17,preserveRosterOrder:true,startingMasterIds:masters,startingServantIds:servants,
+    return createMatchSession({...auth,seed:17,preserveRosterOrder:true,startingMasterIds:masters,startingServantIds:servants,
       humanPlayerIds:['p1','p2','p3','p4','p5','p6','p7']});
   };
-  const restore=(room:ReturnType<typeof create>)=>rt.restoreMatchSession(JSON.parse(JSON.stringify(room.serializeSession())),auth);
+  const restore=(room:ReturnType<typeof create>)=>restoreMatchSession(JSON.parse(JSON.stringify(room.serializeSession())),auth);
   return {pack,create,restore};
 }
 
 it.each([false,true])('uses the complete archive with native mandatory openings, reverse=%s',async reverse=>{
-  const {create,restore}=await isolatedPack();
+  const {create,restore}=await canonicalPack();
   let room=create('servant.medea',reverse);
   const owner=room.state.players.find(p=>p.masterCardId===id)!;
   expect(owner.servantCardId).toBe('servant.medea');
@@ -65,6 +41,18 @@ it.each([false,true])('uses the complete archive with native mandatory openings,
     expect(room.state.cards.filter(c=>c.zone==='hand')).toHaveLength(0);
     for(const viewer of ['p1','p2','spectator']) {
       expect(room.getClientProjection(viewer).interactionWindows.some(w=>w.id===opening.id)).toBe(viewer===opening.controllerId);
+    }
+    if(abilityId==='goredolf.opening') {
+      const projected=room.getClientProjection(opening.controllerId).interactionWindows.find(w=>w.id===opening.id)!;
+      expect(projected.abilityId).toBe(abilityId);
+      expect(projected.candidates?.map(c=>c.id)).toEqual([...opening.candidates].sort());
+      expect(projected.candidates?.every(c=>c.kind==='card'&&c.zone==='deck'&&c.label!==c.id&&c.label.length>0)).toBe(true);
+      for(const c of projected.candidates??[]) {
+        expect(c.label).toBe(room.state.abilityRuntime!.pack.cards[room.state.cards.find(x=>x.instanceId===c.id)!.definitionId]!.name);
+        for(const other of ['p1','p2','spectator'].filter(v=>v!==opening.controllerId)) {
+          expect(JSON.stringify(room.getClientProjection(other).interactionWindows)).not.toContain(c.id);
+        }
+      }
     }
     room=restore(room);
     const choice={type:'choose_target' as const,decisionId:opening.id,selectedIds:[opening.candidates[0]!]};
@@ -80,7 +68,7 @@ it.each([false,true])('uses the complete archive with native mandatory openings,
 },admissionTimeout);
 
 it('uses a native untied servant deck without an opening choice, preserving exact replacements',async()=>{
-  const {create,restore,pack}=await isolatedPack();
+  const {create,restore,pack}=await canonicalPack();
   const rank=(defId:string)=>pack.cards[defId]?.cardType==='basic_attack'?pack.cards[defId]?.cardFace.basePower??-1:-1;
   const servant=Object.values(pack.characters).find(c=>{
     if(c.kind!=='servant'||c.id==='servant.jaguarman'||pack.decks[c.id]?.length!==12) return false;
@@ -101,7 +89,7 @@ it('uses a native untied servant deck without an opening choice, preserving exac
   expect(room.state.cards.filter(c=>c.zone==='hand'&&c.ownerPlayerId==='p1')).not.toHaveLength(0);
 },admissionTimeout);
 it('keeps a signed Resolve commitment but accepts a formal Jaguarman pull',async()=>{
-  const {create,restore}=await isolatedPack();
+  const {create,restore}=await canonicalPack();
   let room=create('servant.medea');
   const proceed=()=>{
     for(let attempt=0;attempt<12&&room.state.abilityRuntime!.pendingDecision;attempt++){
@@ -153,7 +141,7 @@ it('keeps a signed Resolve commitment but accepts a formal Jaguarman pull',async
 
 
 it('grants the archived ascension with the actual Shakespeare skill and restores its permanent bonus',async()=>{
-  const {create,restore}=await isolatedPack();
+  const {create,restore}=await canonicalPack();
   let room=create('servant.shakespeare');
   for(let attempt=0;attempt<12&&room.state.abilityRuntime!.pendingDecision;attempt++){
     const d=room.state.abilityRuntime!.pendingDecision!;
@@ -178,4 +166,39 @@ it('grants the archived ascension with the actual Shakespeare skill and restores
   expect(calculateCardPower(room.state,physical.instanceId,0).value).toBe(8);
   expect(room.state.abilityRuntime!.events.some(e=>e.type==='goredolf_resolve_committed')).toBe(false);
   expect(room.dispatchPlayerAction('p1',cmd).ok).toBe(false);
+},admissionTimeout);
+
+it('deals Goredolf through the real seven-player room draft and starts exactly one opening',async()=>{
+  const {createMatchRoom,restoreMatchRoom}=await import('../../src/match-room');
+  const clients=['host','guest-2','guest-3','guest-4','guest-5','guest-6','guest-7'];
+  for(let seed=1;seed<=40;seed++){
+    const room=createMatchRoom({roomId:'goredolf-draft-'+seed,seed,emptySeats:true,hostClientId:'host'});
+    for(let i=1;i<clients.length;i++){
+      const clientId=clients[i]!;
+      room.joinRoom({clientId,displayName:clientId});
+      room.selectSeat(clientId,i+1);
+      room.setSeatReady(clientId,true);
+    }
+    room.startDraft('host',{masterChoiceCount:4});
+    const clientId=clients.find(c=>room.getProjection(c).draft!.myDraft!.masterChoices.includes(id));
+    if(!clientId) continue;
+    for(const actor of clients){
+      const offer=room.getProjection(actor).draft!.myDraft!;
+      room.pickDraftMaster(actor,actor===clientId?id:offer.masterChoices.find(m=>m!=='master.kiritsugu'&&m!=='master.sion')??offer.masterChoices[0]!);
+      room.pickDraftServant(actor,offer.servantChoices[0]!);
+    }
+    const resumed=restoreMatchRoom(room.serializeRoom(),room.getPersistenceContext());
+    const session=resumed.session!;
+    const owner=session.state.players.find(p=>p.masterCardId===id)!;
+    expect(owner.id).toBe('p'+(clients.indexOf(clientId)+1));
+    for(let attempt=0;attempt<15&&session.state.abilityRuntime!.pendingDecision;attempt++){
+      const d=session.state.abilityRuntime!.pendingDecision!;
+      const result=session.dispatchPlayerAction(d.controllerId,{type:'choose_target',decisionId:d.id,selectedIds:d.candidates.slice(0,d.min)});
+      expect(result.ok,JSON.stringify(result.rejection)).toBe(true);
+    }
+    expect(session.state.abilityRuntime!.pendingDecision).toBeUndefined();
+    expect(session.state.cards.filter(c=>c.definitionId===fist&&c.ownerPlayerId===owner.id)).toHaveLength(2);
+    return;
+  }
+  throw new Error('Could not draft Goredolf through the production roster');
 },admissionTimeout);

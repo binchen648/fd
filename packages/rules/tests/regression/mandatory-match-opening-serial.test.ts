@@ -7,7 +7,7 @@ import { initializeAbilityRuntime, processAbilityEvent, projectAbilityState } fr
 import type { GameState } from '../../src/schema/game';
 import { restoreTrustedAuthoringFixtureSession } from '../trusted-authoring-fixture';
 
-const archive=JSON.parse(readFileSync('data/authoring-candidates/master.goredolf.json','utf8'));
+const archive=JSON.parse(readFileSync('data/authoring/masters/master.goredolf.json','utf8'));
 const opening='goredolf.opening';
 const magus='magus-killer.setup';
 const sion='sion.s1.training';

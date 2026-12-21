@@ -6,7 +6,7 @@ import { loadAuthoringJson } from '../../src/ability/loader';
 import { createMatchSession } from '../../src/match-session';
 import { restoreTrustedAuthoringFixtureSession } from '../trusted-authoring-fixture';
 
-const archive=JSON.parse(readFileSync('data/authoring-candidates/master.goredolf.json','utf8'));
+const archive=JSON.parse(readFileSync('data/authoring/masters/master.goredolf.json','utf8'));
 const warning='goredolf.warning';
 function battle(win: boolean, mode: "battle"|"advance"="battle", ascended=false) {
   const room=createMatchSession({seed:20261221,humanPlayerIds:['p1','p2','p3','p4','p5','p6','p7']});

@@ -7,7 +7,7 @@ import { expect, it } from 'vitest';
 import { executeResolution, normalizeResolutionDataFlowNodes, ownFistDiscardPowerBridgeModifier, validateResolutionDataFlowNodes } from '../../src/ability/resolution-dataflow';
 
 it('fails closed on typed hand-to-discard for the printed second Fist clause', () => {
-  const pack = JSON.parse(readFileSync('data/authoring-candidates/master.goredolf.json','utf8'));
+  const pack = JSON.parse(readFileSync('data/authoring/masters/master.goredolf.json','utf8'));
   const fist = pack.cards.find((c: {id:string}) => c.id === 'master.goredolf.deck.fist');
   expect(fist.printedText).toContain('\u53cc\u62f3\u51fa\u51fb');
   expect(() => validateResolutionDataFlowNodes([{
@@ -16,7 +16,7 @@ it('fails closed on typed hand-to-discard for the printed second Fist clause', (
 });
 
 it('compiles the exact source-backed Fist modifier without permitting arbitrary hand moves', () => {
-  const pack = JSON.parse(readFileSync('data/authoring-candidates/master.goredolf.json','utf8'));
+  const pack = JSON.parse(readFileSync('data/authoring/masters/master.goredolf.json','utf8'));
   const fist = pack.cards[2];
   const ability = fist.abilities.find((a: {id:string}) => a.id === 'goredolf.fist.double');
   expect(ownFistDiscardPowerBridgeModifier(ability)).toMatchObject({amount:2,operation:'multiply'});
@@ -28,7 +28,7 @@ it('compiles the exact source-backed Fist modifier without permitting arbitrary 
   expect(ownFistDiscardPowerBridgeModifier(ability)).toBeUndefined();
 });
 it('rechecks the Fist payment at typed commit without touching wrong or already discarded cards', () => {
-  const pack = JSON.parse(readFileSync('data/authoring-candidates/master.goredolf.json','utf8'));
+  const pack = JSON.parse(readFileSync('data/authoring/masters/master.goredolf.json','utf8'));
   const fist = pack.cards[2];
   const ability = fist.abilities.find((a: {id:string}) => a.id === 'goredolf.fist.double');
   const effects = normalizeResolutionDataFlowNodes(ability.effects, 'effects', {other_fist:'hand'});
@@ -57,7 +57,7 @@ it('rechecks the Fist payment at typed commit without touching wrong or already 
   expect(() => run([payment.instanceId])).toThrow(/another owned Fist/);
 });
 it.each([false,true])('resumes the real phase pending Fist choice with later Second Blade seal=%s', (sealed) => {
-  const pack = JSON.parse(readFileSync('data/authoring-candidates/master.goredolf.json','utf8'));
+  const pack = JSON.parse(readFileSync('data/authoring/masters/master.goredolf.json','utf8'));
   const fist = pack.cards[2];
   const ability = fist.abilities.find((a: {id:string}) => a.id === 'goredolf.fist.double');
   const session = createMatchSession({seed:20261221,humanPlayerIds:['p1','p2','p3','p4','p5','p6','p7']});

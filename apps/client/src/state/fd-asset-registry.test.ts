@@ -607,3 +607,18 @@ it('uses the exact standard Sakura original for each authorised face identity', 
     }
   }
 });
+
+it('routes all four Goredolf original faces through the release asset registry',()=>{
+  const id='master.goredolf';
+  const base='/assets/fd/real/chm-used/masters/master-goredolf/';
+  const sources=JSON.parse(readFileSync(resolve(__dirname,'../../../../data/authoring-candidates/master-goredolf/source-images.json'),'utf8')) as {sha256:string}[];
+  const face=(key:string,cardType:string)=>resolveCardImageUrl({definitionId:id+'.'+key,cardType});
+  const urls=[face('overview','master_overview'),face('deck.fist','master_deck_card'),
+    face('command-spell','command_spell'),face('skill.ascension','master_skill')];
+  expect(urls).toEqual(['00.png','01.png','02.png','03.png'].map(s=>base+s));
+  expect(resolveEntityImageUrl('master',id)).toBe(urls[0]);
+  for(const ability of ['skill.s1','skill.s2']) expect(face(ability,'master_skill')).toBe(urls[0]);
+  for(const [i,url] of urls.entries()){
+    expect(createHash('sha256').update(readFileSync(publicAssetFile(url))).digest('hex')).toBe(sources[i]!.sha256);
+  }
+});

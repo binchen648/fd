@@ -5,7 +5,7 @@ import { initializeAbilityRuntime, processAbilityEvent, projectAbilityState } fr
 import { createMatchSession } from '../../src/match-session';
 import { restoreTrustedAuthoringFixtureSession } from '../trusted-authoring-fixture';
 
-const archive=JSON.parse(readFileSync('data/authoring-candidates/master.goredolf.json','utf8'));
+const archive=JSON.parse(readFileSync('data/authoring/masters/master.goredolf.json','utf8'));
 const openingId='master.goredolf.skill.s1';
 const fistId='master.goredolf.deck.fist';
 function opening(ranks: number[]) {
