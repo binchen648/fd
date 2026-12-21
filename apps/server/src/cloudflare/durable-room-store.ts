@@ -25,8 +25,16 @@ export class DurableRoomStore {
   readonly io: StoreMetrics = { reads: 0, writes: 0, largestRow: 0 };
   constructor(private readonly storage: AtomicStorage, key: Uint8Array, roomId: string) {
     this.codec = new AuthenticatedCodec(key, roomId);
-    storage.sql.exec('CREATE TABLE IF NOT EXISTS fd_room_rows (id TEXT PRIMARY KEY, data BLOB NOT NULL)');
-    storage.sql.exec('CREATE TABLE IF NOT EXISTS fd_room_metrics (id INTEGER PRIMARY KEY CHECK(id=1), data BLOB NOT NULL)');
+    const existing = new Set(
+      [...storage.sql.exec<{ name: string }>("SELECT name FROM sqlite_master WHERE type='table' AND name IN ('fd_room_rows','fd_room_metrics')")]
+        .map(row => row.name),
+    );
+    if (!existing.has('fd_room_rows')) {
+      storage.sql.exec('CREATE TABLE IF NOT EXISTS fd_room_rows (id TEXT PRIMARY KEY, data BLOB NOT NULL)');
+    }
+    if (!existing.has('fd_room_metrics')) {
+      storage.sql.exec('CREATE TABLE IF NOT EXISTS fd_room_metrics (id INTEGER PRIMARY KEY CHECK(id=1), data BLOB NOT NULL)');
+    }
   }
   private read<T>(id: string): T | undefined {
     const cursor = id === 'metrics'

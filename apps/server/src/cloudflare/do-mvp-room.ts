@@ -16,6 +16,9 @@ const MAX_INBOUND_BYTES = 128 * 1024;
 const MAX_JOURNAL_ROWS = 100;
 const MAX_IDENTITIES = 64;
 const AI_BEAT_MS = 280;
+const MIN_ALARM_DELAY_MS = 250;
+const MAX_NOOP_ALARMS = 3;
+const MAX_RETIRE_ATTEMPTS = 5;
 const HOST_GRACE_MS = 60_000;
 const IDLE_MS = 2 * 60 * 60_000;
 const END_LIFETIME_MS = 15 * 60_000;
@@ -56,6 +59,8 @@ interface Control extends Route {
   endedAt: number | null;
   aiAt: number | null;
   closed: boolean;
+  noOpAlarms?: number;
+  retireAttempts?: number;
 }
 interface RoomState {
   control: Control;
@@ -268,14 +273,31 @@ export class FdMvpRoom {
   }
   private async arm(state: RoomState, recoveryAt?: number) {
     const c = state.control;
-    if (c.closed) { await this.ctx.storage.setAlarm(Date.now()+RETIRE_RETRY_MS); return; }
-    const deadlines = [c.humanActivity+IDLE_MS, ...(recoveryAt !== undefined ? [recoveryAt] : []),
+    const now = Date.now();
+    if (c.closed) {
+      const attempt = Math.max(0, (c.retireAttempts ?? 1) - 1);
+      const delay = RETIRE_RETRY_MS * Math.pow(2, Math.min(attempt, MAX_RETIRE_ATTEMPTS));
+      await this.ctx.storage.setAlarm(now + delay);
+      return;
+    }
+    const breakerTripped = (c.noOpAlarms ?? 0) >= MAX_NOOP_ALARMS;
+    const draftDeadline = !breakerTripped && state.room.status === 'draft' && typeof c.lobby.draft?.deadlineAt === 'number'
+      ? [c.lobby.draft.deadlineAt]
+      : [];
+    const aiDeadline = !breakerTripped && c.aiAt !== null && state.room.status === 'running'
+      ? [c.aiAt]
+      : [];
+    const deadlines = [
+      c.humanActivity + IDLE_MS,
+      ...(recoveryAt !== undefined ? [recoveryAt] : []),
       ...(c.hostExpires === null ? [] : [c.hostExpires]),
-      ...(state.room.status === 'ended' ? [(c.endedAt ?? c.lastCommitAt)+END_LIFETIME_MS] : []),
-      ...(state.room.status === 'draft' && typeof c.lobby.draft?.deadlineAt === 'number' ? [c.lobby.draft.deadlineAt] : []),
-      ...(c.aiAt !== null && state.room.status === 'running' ? [c.aiAt] : []),
+      ...(state.room.status === 'ended' ? [(c.endedAt ?? c.lastCommitAt) + END_LIFETIME_MS] : []),
+      ...draftDeadline,
+      ...aiDeadline,
     ];
-    await this.ctx.storage.setAlarm(Math.max(Date.now()+1,Math.min(...deadlines)));
+    // Never schedule an alarm in the past or tighter than MIN_ALARM_DELAY_MS.
+    const nextAt = Math.max(now + MIN_ALARM_DELAY_MS, Math.min(...deadlines));
+    await this.ctx.storage.setAlarm(nextAt);
   }
   private expired(state: RoomState, now: number): boolean {
     const c = state.control;
@@ -413,11 +435,12 @@ export class FdMvpRoom {
     });
   }
 
-  private async preMatch(state: RoomState, mutate: (room: MatchRoom) => void, activity: number) {
+  private async preMatch(state: RoomState, mutate: (room: MatchRoom) => void, activity: number, resetNoOp = true) {
     const candidate=replica(state.room,state.control.lobby);
     candidate.restoreClients(state.control.clients);
     mutate(candidate);
-    const control={...state.control,clients:clientsOf(candidate),humanActivity:activity,uiEvents:state.control.uiEvents+1};
+    const control={...state.control,clients:clientsOf(candidate),humanActivity:activity,uiEvents:state.control.uiEvents+1,
+      ...(resetNoOp ? {noOpAlarms:0} : {})};
     if (candidate.session) {
       // Pre-match snapshot stays separate. A crash after genesis can restore
       // it and then recover the authenticated committed running boundary.
@@ -471,7 +494,7 @@ export class FdMvpRoom {
             outcome=state.adapter.submit({ generation:state.control.generation,clientId,reconnectToken:token,
               requestId:stable,expectedRevision,action });
             if (outcome.duplicate) this.put(state,prior.control);
-            else this.finishNative(state,{...prior.control,humanActivity:now},now);
+            else this.finishNative(state,{...prior.control,humanActivity:now,noOpAlarms:0},now);
           } catch (error) { this.abortNative(state,prior); throw error; }
           await this.arm(state);
           if(outcome.duplicate) this.projection(state,socket,clientId,requestId);
@@ -495,6 +518,7 @@ export class FdMvpRoom {
   }
   webSocketClose(socket: WireSocket): Promise<void> {
     return this.run(async()=>{
+      if(!this.readRow())return;
       const state=this.load();
       if(state.control.closed)return;
       let clientId: string;
@@ -513,24 +537,29 @@ export class FdMvpRoom {
   webSocketError(socket: WireSocket): Promise<void> { return this.webSocketClose(socket); }
 
   private async retire(state: RoomState): Promise<void> {
+    const attempts = (state.control.retireAttempts ?? 0) + 1;
     if(!state.control.closed) {
       // Write the local tombstone before notifying any viewer. The directory
       // keeps generation identity, so no future old-token route can recreate it.
-      this.put(state,{...state.control,closed:true,aiAt:null,uiEvents:state.control.uiEvents+1});
+      this.put(state,{...state.control,closed:true,aiAt:null,retireAttempts:attempts,uiEvents:state.control.uiEvents+1});
       for(const ws of this.ctx.getWebSockets()) {
         try {
           send(ws,{type:'server:room_event',roomId:state.room.roomId,version:this.version(state),event:'ROOM_CLOSED'});
           ws.close(1000,'ROOM_CLOSED');
         } catch { /* viewer already disconnected */ }
       }
+    } else {
+      this.put(state,{...state.control,retireAttempts:attempts});
+    }
+    let removed:Response | undefined;
+    try { removed=await this.directory(state.control,'remove'); } catch { /* handled below */ }
+    if (removed?.ok || attempts > MAX_RETIRE_ATTEMPTS) {
+      await this.ctx.storage.deleteAll();
+      await this.ctx.storage.deleteAlarm();
+      this.current=undefined;
+      return;
     }
     await this.arm(state);
-    let removed:Response;
-    try { removed=await this.directory(state.control,'remove'); } catch {return;}
-    if(!removed.ok)return;
-    await this.ctx.storage.deleteAll();
-    await this.ctx.storage.deleteAlarm();
-    this.current=undefined;
   }
   alarm(): Promise<void> {
     return this.run(async()=>{
@@ -544,24 +573,41 @@ export class FdMvpRoom {
         await this.retire(state);return;
       }
       if(state.room.status==='draft' && typeof control.lobby.draft?.deadlineAt === 'number' && now>=control.lobby.draft.deadlineAt) {
-        await this.preMatch(state,candidate=>{candidate.autoLockExpiredDraft(now);},control.humanActivity);
-        this.broadcast(state,'draft_expired');return;
+        let locked = false;
+        await this.preMatch(state,candidate=>{locked=candidate.autoLockExpiredDraft(now);},control.humanActivity,false);
+        if (locked && state.room.status !== 'draft') {
+          if ((state.control.noOpAlarms ?? 0) !== 0) this.put(state,{...state.control,noOpAlarms:0});
+          this.broadcast(state,'draft_expired');
+          return;
+        }
+        const noOpAlarms = (state.control.noOpAlarms ?? 0) + 1;
+        this.put(state,{...state.control,noOpAlarms});
+        await this.arm(state);
+        return;
       }
       if(control.aiAt!==null && now>=control.aiAt){
-        if(this.canStep(state) && state.adapter && state.room.session){
+        if((control.noOpAlarms ?? 0) >= MAX_NOOP_ALARMS) {
+          this.put(state,{...control,aiAt:null});
+        } else if(this.canStep(state) && state.adapter && state.room.session){
           const prior=await this.beginNative(state,now);
           let step;
           try {
             const seq=state.store.head()!.sequence, revision=state.room.session.state.abilityRuntime!.revision;
             step=state.adapter.stepAi({generation:control.generation,requestId:'ai:'+seq,expectedRevision:revision});
-            if (step) this.finishNative(state,{...prior.control,aiAt:null},now);
-            else this.put(state,{...prior.control,aiAt:null});
+            if (step && !step.duplicate) {
+              this.finishNative(state,{...prior.control,aiAt:null,noOpAlarms:0},now);
+            } else {
+              const noOpAlarms = (prior.control.noOpAlarms ?? 0) + 1;
+              this.put(state,{...prior.control,aiAt:null,noOpAlarms});
+            }
           } catch (error) { this.abortNative(state,prior); throw error; }
-          if(step){
+          if(step && !step.duplicate){
             this.broadcast(state,'command_dispatched');
             if(state.room.status==='ended')await this.publishDirectory(state);
           }
-        } else this.put(state,{...control,aiAt:null});
+        } else {
+          this.put(state,{...control,aiAt:null});
+        }
       }
       await this.arm(state);
     });

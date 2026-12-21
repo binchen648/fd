@@ -19,7 +19,12 @@ it('registers the authentic U-Olga as both a direct draft option and the Olive B
   const profile=pack.masters.find(master=>master.id===alien);
   expect(profile?.source.imagePath).toMatch(/181535_018\.png$/);
   const expected=['muramasa','rasputin','douman'].map(key=>alien+'.skill.apostle-'+key);
-  expect(profile?.skillCardIds).toEqual(expected);
+  // The catalogue now also includes the locked ascension and its three upgrade definitions.
+  // The direct-start session regression separately requires only the three base apostles in the skill zone.
+  expect(profile?.skillCardIds).toEqual([
+    ...expected, alien+'.skill.ascension',
+    ...['muramasa','rasputin','douman'].map(key=>alien+'.skill.np-'+key),
+  ]);
   for (const id of expected) expect(pack.rules.cards[id]).toMatchObject({initialPlacement:'outside_game'});
   expect(listPlayableStartingMasterIds()).toContain(alien);
   expect(()=>new MatchRoom({startingMasterIds:[alien,olga,'master.bazett','master.kayneth','master.shinji','master.kiritsugu','master.maiya']})).not.toThrow();

@@ -8,6 +8,7 @@ import { blankEarthIsCurrent, commitWhiteoutResponse, eventAffectsPlayer, offerW
 import { DIVINE_OCEAN, DIVINE_OCEAN_ACTION, finishOceanAction, oceanCanActivate, oceanDecision, openOceanAction, settleOceanEntry, stageOceanPower } from './event-divine-ocean';
 import { recordMountainAdvanceDeployment } from './event-interstellar-mountain-range';
 import { borrowedInTransit, setBorrowedInTransit, readPhysicalEventDeck, writePhysicalEventDeck, splicePhysicalEventDeck } from './borrowed-event-identity';
+import { classifyAdjustedSeals, sealReceiptSemantic } from './seal-mutation';
 import { availableRinGem, rinGemDirective, rinGemRoundUse, rinGemUsed, RIN_GEM_EXCHANGE, RIN_GEM_GANDR, RIN_GEM_HAND } from './rin-gem';
 import {
   isRinAscensionAura, isRinAscensionGainSpent, isRinAscensionRemove,
@@ -724,7 +725,11 @@ function sasakiSilenceDenies(s: GameState, controllerId: string, sourceId: strin
 
 // Keep live eligibility out of structural restore validation. Only unpaid
 // activation choices may become cancel-only; paid follow-ups retain their targets.
-function uncommittedPhaseChoice(d: PendingDecision): boolean {
+function uncommittedPhaseChoice(s: GameState, d: PendingDecision): boolean {
+  if (d.context.resourceCostKey !== undefined) {
+    const a = restoredAbility(s, d.context.sourceCardId, d.context.abilityId);
+    if (a && hasFixedResourceCosts(a.cost)) return fixedResourcePaymentState(s, d.context, a) === 'unpaid';
+  }
   // No card, activation count or seal has been spent. Scramble can still be
   // awaiting its beast, variable cost or payment after leaving its first menu.
   return d.target.id === SIEG_BALMUNG_COUNTER || d.target.id === NITO_RESTORE_TARGET ||
@@ -732,7 +737,7 @@ function uncommittedPhaseChoice(d: PendingDecision): boolean {
 }
 
 function sealedActivationChoice(s: GameState, d: PendingDecision): boolean {
-  if (uncommittedPhaseChoice(d)) {
+  if (uncommittedPhaseChoice(s, d)) {
     const { sourceCardId, abilityId } = d.context;
     const ability = restoredAbility(s, sourceCardId, abilityId);
     return !!ability && sasakiSilenceDenies(s, d.controllerId, sourceCardId, ability);
@@ -5521,7 +5526,7 @@ function fixedResourceCostKey(s: GameState, ctx: EffectContext): string | undefi
     ? `cost:${s.round.roundNumber}:${ctx.controllerId}:${ctx.sourceCardId}:${ctx.abilityId}:${uses}` : undefined;
 }
 
-function fixedResourcePaymentState(s: GameState, ctx: EffectContext, a: AuthoringAbility): 'unpaid' | 'paid' | 'invalid' {
+function fixedResourcePaymentState(s: GameState, ctx: EffectContext, a: AuthoringAbility): ReturnType<typeof resourceCostReceipt> {
   const costs = resolvedSealCosts(s,ctx.controllerId,ctx.sourceCardId,fixedResourceCosts(a.cost, ctx.variables));
   const expected = fixedResourceCostKey(s, ctx);
   if (!costs || !expected || ctx.resourceCostKey !== expected) return 'invalid';
@@ -5532,7 +5537,8 @@ function payFixedAbilityResources(s: GameState, ctx: EffectContext, a: Authoring
   const costs = resolvedSealCosts(s,ctx.controllerId,ctx.sourceCardId,fixedResourceCosts(a.cost, ctx.variables));
   const source = card(s, ctx.sourceCardId);
   if (!costs || a.kind !== 'phase_action' || fixedResourcePaymentState(s, ctx, a) !== 'unpaid') reject('invalid_cost', 'Invalid fixed resource payment continuation');
-  if (source.controllerPlayerId !== ctx.controllerId || !masterAbilitySourceAvailable(s, ctx.sourceCardId, a, ctx.event) ||
+  if (sasakiSilenceDenies(s, ctx.controllerId, ctx.sourceCardId, a) ||
+      source.controllerPlayerId !== ctx.controllerId || !masterAbilitySourceAvailable(s, ctx.sourceCardId, a, ctx.event) ||
       (runtime(s).cardState[ctx.sourceCardId]?.faceDown && !isPrivatelyTrainedAvengerActivation(s,source,a,ctx.event)) ||
       (a.activation.requiresSourceState === 'active' && !isActiveAbilitySource(s, ctx.sourceCardId)) ||
       effectiveActivationPhase(s, ctx.sourceCardId, a) !== phase(s) || !a.conditions.every(c => condition(s, ctx, c))) {
@@ -12225,13 +12231,14 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
         const current = Number((target as unknown as { commandSpells?: number }).commandSpells ?? 3);
         const next = Math.max(0, current + amount);
         (target as unknown as { commandSpells: number }).commandSpells = next;
-        const actualUse = target.id === p.id && next < current && effect.directive === 'spend_command_spell' &&
-          isCommandSpellCard(s, ctx.sourceCardId);
+        const mutation = classifyAdjustedSeals(next-current,target.id===p.id,isCommandSpellCard(s,ctx.sourceCardId),effect.directive);
+        const semantic = mutation && sealReceiptSemantic(mutation);
+        const actualUse = semantic==='actual_ordinary_use';
         const publicRemoval = a.id==='zouken.ascension.drain-seals' &&
           definition(s,ctx.sourceCardId)?.id==='master.zouken.skill.ascension' && target.id!==p.id && next<current;
-        if (actualUse || publicRemoval) r.events.push({type:'command_seals_adjusted',playerId:target.id,
+        if (actualUse || (publicRemoval && semantic==='forced_removal')) r.events.push({type:'command_seals_adjusted',playerId:target.id,
           controllerId:p.id,sourceCardId:ctx.sourceCardId,abilityId:a.id,resource:'command_seals',
-          before:current,after:next,delta:next-current,details:{sealSemantic:actualUse?'actual_ordinary_use':'forced_removal'}});
+          before:current,after:next,delta:next-current,details:{sealSemantic:semantic}});
         if (actualUse) {
           recordActualSealUse(s, target.id);
           noteEmperorActualUse(s,target.id,ctx.sourceCardId,current-next);
@@ -19440,12 +19447,17 @@ function executeEffects(s: GameState, ctx: EffectContext, effects: RuleNode[]): 
 
   if (hasFixedResourceCosts(a.cost)) {
     const payment = fixedResourcePaymentState(s, ctx, a);
-    if (payment === 'invalid') reject('invalid_cost', 'Invalid fixed resource payment continuation');
-    if (payment === 'unpaid') {
-      const pending = findPendingTarget(s, ctx, a, effects);
-      if (pending) { runtime(s).pendingDecision = pending; return; }
-      payFixedAbilityResources(s, ctx, a);
-      installOngoing(s, ctx, a);
+    switch (payment) {
+      case 'invalid': reject('invalid_cost', 'Invalid fixed resource payment continuation');
+      case 'paid': break; // The authenticated receipt survives restore. Never debit again.
+      case 'unpaid': {
+        const pending = findPendingTarget(s, ctx, a, effects);
+        if (pending) { runtime(s).pendingDecision = pending; return; }
+        payFixedAbilityResources(s, ctx, a);
+        installOngoing(s, ctx, a);
+        break;
+      }
+      default: payment satisfies never; reject('invalid_cost', 'Unknown payment continuation');
     }
   }
   if (containsCommanderLifecyclePrivilegedNode(a) && !isAcceptedCommanderLifecyclePrivilegedAbility(a)) {
@@ -24268,7 +24280,7 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
         break;
       }
       if (sealedActivationChoice(s,d)) {
-        if (uncommittedPhaseChoice(d)) {
+        if (uncommittedPhaseChoice(s, d)) {
           // Empty selection cancels. Do not execute a zero-target activation.
           delete r.pendingDecision;
           break;

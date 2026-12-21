@@ -63,6 +63,18 @@ const migrationDebt = {
   'ability/round-skill-profile-capability.ts': ['controller.mana = Math.max(0, controller.mana - 4)'],
 };
 
+/** Allow migration/removal, but never a new expression or an extra copy of one. */
+function unexpectedWrites(actual: readonly string[], allowed: readonly string[]): string[] {
+  const remaining = new Map<string, number>();
+  for (const writer of allowed) remaining.set(writer, (remaining.get(writer) ?? 0) + 1);
+  return actual.filter(writer => {
+    const count = remaining.get(writer) ?? 0;
+    if (count === 0) return true;
+    remaining.set(writer, count - 1);
+    return false;
+  });
+}
+
 it('detects mana mutations without treating comparisons or unrelated properties as writers', () => {
   expect(writes('sample.ts', "p.mana === 0; p['mana'] -= 1; ++p.mana; p.vp -= 1;")).toEqual(["p['mana'] -= 1", '++p.mana']);
 });
@@ -72,5 +84,13 @@ it('prevents additional direct mana writers in runtime source', () => {
     writes(file, readFileSync(file, 'utf8')).map(writer => relative(root, file).split(sep).join('/') + ': ' + writer));
   const allowed = [authority, explicitExceptions, migrationDebt].flatMap(group =>
     Object.entries(group).flatMap(([file, expressions]) => expressions.map(expression => file + ': ' + expression)));
-  expect(actual.sort()).toEqual(allowed.sort());
+  expect(unexpectedWrites(actual.sort(), allowed)).toEqual([]);
+});
+
+it('allows retired mana writers but rejects new writers and duplicates of grandfathered expressions', () => {
+  const old = 'ability/old.ts: owner.mana -= amount';
+  const another = 'ability/old.ts: ++owner.mana';
+  const added = 'ability/new.ts: owner.mana -= amount';
+  expect(unexpectedWrites([old], [old, another])).toEqual([]);
+  expect(unexpectedWrites([old, old, added], [old, another])).toEqual([old, added]);
 });
