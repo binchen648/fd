@@ -1,4 +1,5 @@
 import {doumanTerrainActivated} from './uolga-apostle-terrain';
+import { STARTING_ALIEN_EXPANSION, startingAlienExpansionDecision, commitStartingAlienExpansion } from './starting-alien-god';
 import { preDrawExpansionDecision, PRE_DRAW_EXPANSION, expansionOfferKey } from './lostbelt-predraw-expansion';
 import { discardBattlefieldEvents } from '../core/alien-lostbelt-event-pile';
 import { blankEarthIsCurrent, commitWhiteoutResponse, eventAffectsPlayer, offerWhiteoutResponse, whiteoutWindowSource, WHITEOUT_RESPONSE } from './alien-blank-earth';
@@ -4128,6 +4129,7 @@ function candidates(s: GameState, ctx: EffectContext, target: RuleNode): string[
   if(target.id===alicePrimaryBattleTarget.id)return alicePrimaryBattleDecision(s,ctx.controllerId,'')?.candidates??[];
   if(target.id===aliceOutcomeTarget.id)return peekAliceOutcomeChoices(s)?.[0]?.events.map(e=>e.battlefieldId!)??[];
   if(target.id===indiaRemovalTarget)return indiaRemovalDecision(s,ctx,'')?.candidates??[];
+  if(target.id===STARTING_ALIEN_EXPANSION)return startingAlienExpansionDecision(s)?.candidates??[];
   if(target.id===PRE_DRAW_EXPANSION)return preDrawExpansionDecision(s,'')?.candidates??[];
   if(target.id===indiaJudgmentTarget)return indiaJudgmentDecision(s,'')?.candidates??[];
   if(target.id===indiaRockTakeTarget||target.id===indiaRockReplaceTarget)
@@ -15184,6 +15186,9 @@ export function isCanonicalGenericPendingDecisionForRestore(s: GameState, decisi
   if(decision.target.id===indiaRemovalTarget) return validIndiaRemovalDecision(s,decision);
   if(decision.target.id===indiaRockTakeTarget||decision.target.id===indiaRockReplaceTarget)
     return validIndiaRockDecision(s,decision);
+  if(decision.target.id===STARTING_ALIEN_EXPANSION){
+    const expected=startingAlienExpansionDecision(s);return !!expected&&exactRestoreValue(expected,decision);
+  }
   if(decision.target.id===PRE_DRAW_EXPANSION){
     const expected=/^lostbelt-expansion-[1-9][0-9]*$/.test(decision.id)&&preDrawExpansionDecision(s,decision.id);
     return !!expected&&exactRestoreValue(expected,decision);
@@ -24202,6 +24207,10 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
         }
       }
       const selected = command.selectedIds;
+      if(d.target.id===STARTING_ALIEN_EXPANSION){
+        if(!commitStartingAlienExpansion(s,d,selected)) reject('illegal_target','Choose one unreplaced climax');
+        break;
+      }
       if(d.target.id===SAKURA_CORROSION_CHOICE){
         finishSakuraCorrosion(s,d,selected);
         break;

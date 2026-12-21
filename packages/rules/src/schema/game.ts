@@ -219,6 +219,8 @@ export interface GameState {
   lostbeltEventPile?: import('../core/alien-lostbelt-event-pile').LostbeltEventPile;
   /** Explicit physical event definitions currently outside the game. Duplicates represent multiple copies. */
   eventOutsideGame?: string[];
+  /** Opening assignment only. Olive Branch transformations never create this record. */
+  startingAlienGod?: {playerId:string; expandedBattleIds:string[]};
   situationDeck?: string[];
   situationDiscardPile?: string[];
   burnedSituationCardIds?: string[];

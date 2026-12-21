@@ -7,7 +7,8 @@ import { CREATION_DESTRUCTION, settleCreationDestructionActionEnd } from './abil
 import { ETERNAL_ICE_FLAME } from './ability/event-eternal-ice-flame';
 import { PROPER_HUMAN_HISTORY, removeProperHumanHistoryBorrowedEvents } from './ability/event-proper-human-history';
 import { createLostbeltEventPile, drawLostbeltEvent, isLostbeltEventId, lostbeltOpeningEventSlots, LOSTBELT_EVENT_IDS, validLostbeltEventPile } from './core/alien-lostbelt-event-pile';
-import { alienClimaxAtRound, settleOlgaRoundEightReplacement, settleOliveEliminationSubstitution } from './ability/olga-olive-branch';
+import { STARTING_ALIEN_APOSTLES, validStartingAlienProgress, startingAlienExpansionDecision, withStartingAlienElimination } from './ability/starting-alien-god';
+import { ALIEN_GOD_MASTER, alienClimaxAtRound, settleOlgaRoundEightReplacement, settleOliveEliminationSubstitution } from './ability/olga-olive-branch';
 import { projectPublicBattleSubtotals } from './projection/battle-power-subtotals';
 import { committedEffectDefeat, committedResourceEffect, committedRoundPowerEffect } from './projection/committed-resource-effect';
 import { automaticAbilityReceipts, automaticEventReceipts, automaticReceipt, automaticResource, projectAutomaticFacts, sionTrainingExperienceReceipts,
@@ -2166,6 +2167,7 @@ function isRestoreGameState(value: unknown, packKind: MatchSessionRestorePackKin
   const indiaIds=optedIndiaRestoreIds(value);
   if(indiaIds===undefined)return false;
   const eventIds = new Set([...eventCardById.keys()].filter(id=>!indiaEventDefinition(id)).concat(Object.keys(eventCatalog),Object.keys(civilizationRuins),indiaIds));
+  if (!validStartingAlienProgress(value as unknown as GameState)) return false;
   const lostbeltPile = value.lostbeltEventPile;
   const lostbeltRules = isRestoreRecord(pack.eventRules) ? pack.eventRules : {};
   if (lostbeltPile !== undefined && (!validLostbeltEventPile(lostbeltPile) ||
@@ -6202,6 +6204,12 @@ export class MatchSession {
       const meltOpening: Record<string,string>|undefined = pairing.servant.id==='servant.meltryllis' ? {} : undefined;
       const player = state.players.find((candidate) => candidate.id === pairing.playerId)!;
       player.masterCardId = pairing.master.id;
+      if (pairing.master.id === ALIEN_GOD_MASTER) {
+        if(!STARTING_ALIEN_APOSTLES.every(id=>pairing.master.cardIds.includes(id)))
+          throw new Error('Incomplete starting Alien God apostle registration');
+        state.startingAlienGod = {playerId:player.id,expandedBattleIds:[]};
+        state.lostbeltEventPile = createLostbeltEventPile();
+      }
       player.servantCardId = pairing.servant.id;
       player.mana = 4;
       (player as unknown as { commandSpells: number }).commandSpells = 3;
@@ -6209,7 +6217,14 @@ export class MatchSession {
         for (const cardId of character.cardIds) {
           const card = pack.cards[cardId];
           if (!card) throw new Error(`Compiled character ${character.id} references missing card ${cardId}`);
-          const zoneName = card.initialZone;
+          // The apostles are outside-game printed cards; only their master's actual
+          // game-start assignment places them, never a later Olive Branch transformation.
+          const openingApostle=character===pairing.master && pairing.master.id===ALIEN_GOD_MASTER &&
+            STARTING_ALIEN_APOSTLES.some(id=>id===cardId);
+          if(openingApostle && (!('ownerId' in card)||card.ownerId!==ALIEN_GOD_MASTER||
+             card.cardType!=='master_skill'||card.initialPlacement!=='outside_game'))
+            throw new Error('Invalid starting Alien God apostle registration');
+          const zoneName = openingApostle ? 'skill' : card.initialZone;
           if (!zoneName) continue;
           const instanceId = `${pairing.playerId}-${card.id}`;
           const replacementId=sionMashStartingReplacement(pack,pairing.master.id,pairing.servant.id,card.id);
@@ -7725,6 +7740,12 @@ export class MatchSession {
   }
 
   private finishBattleRound(): void {
+    const expansion=startingAlienExpansionDecision(this.state);
+    if (expansion && !this.state.abilityRuntime?.pendingDecision) {
+      this.state.abilityRuntime!.pendingDecision=expansion;
+      this.state.abilityRuntime!.revision++;
+      return;
+    }
     if (this.state.round.activePhase === 'battle' && this.state.abilityRuntime?.battleTerminalRefundEventId) {
       for (const p of orderedRoundPlayers(this.state,true)) if (!settleAvicebronGolemClose(this.state,p.id,true)) return;
     }
@@ -8086,7 +8107,7 @@ export class MatchSession {
       expireTemporaryServantConcealment(this.state);
       dissolveTemporaryAttacks(this.state);
     }
-    const standard = resolveStandardRoundEnd(this.state.players, round, winners);
+    const standard = withStartingAlienElimination(this.state, resolveStandardRoundEnd(this.state.players, round, winners));
     // Normal cleanup has moved this round's situation to the discard pile. Require
     // the matching same-round cleanup record, not a previous round's discard.
     const situationDiscards = this.state.situationDiscardPile;

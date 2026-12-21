@@ -46,7 +46,7 @@ export function refreshOliveSoulDrag(state: GameState, playerId: string, unlocke
 export function registeredAlienGod(state: GameState) {
   const identity=state.abilityRuntime?.pack.characters?.[ALIEN_GOD_MASTER];
   return identity?.id===ALIEN_GOD_MASTER && identity.kind==='master' &&
-    identity.publicInformation.initialRoster==='replacement_only' ? identity : undefined;
+    identity.publicInformation.role==='alien_god' ? identity : undefined;
 }
 
 export function oliveEliminationSubstitution(state: GameState, playerId: string) {
@@ -91,6 +91,7 @@ function realAlienClimaxSchedule(registry: SituationRegistry): boolean {
 export function alienClimaxAtRound(state: GameState, round: number, registry: SituationRegistry): string|undefined {
   if(round<9||round>11||!realAlienClimaxSchedule(registry)) return;
   const tail=state.situationDeck?.slice(-3);
+  if(state.startingAlienGod && tail?.length===3 && tail[round-9]===ALIEN_CLIMAX_IDS[round-9]) return tail[round-9];
   if(tail?.length===3&&ALIEN_CLIMAX_IDS.every((id,index)=>tail[index]===id)) return ALIEN_CLIMAX_IDS[round-9];
 }
 
