@@ -8,6 +8,8 @@ import { blankEarthIsCurrent, commitWhiteoutResponse, eventAffectsPlayer, offerW
 import { DIVINE_OCEAN, DIVINE_OCEAN_ACTION, finishOceanAction, oceanCanActivate, oceanDecision, openOceanAction, settleOceanEntry, stageOceanPower } from './event-divine-ocean';
 import { recordMountainAdvanceDeployment } from './event-interstellar-mountain-range';
 import { borrowedInTransit, setBorrowedInTransit, readPhysicalEventDeck, writePhysicalEventDeck, splicePhysicalEventDeck } from './borrowed-event-identity';
+import { isActivateCardByIdTrigger, isRyuunosukeArtActivation, RYUUNOSUKE, RYUUNOSUKE_ART, RYUUNOSUKE_SERIAL, RYUUNOSUKE_DEPLOY, RYUUNOSUKE_WIN } from './activate-card-by-id';
+export { isActivateCardByIdTrigger } from './activate-card-by-id';
 import { commitSealInventory } from './seal-inventory';
 import { classifyAdjustedSeals, sealReceiptSemantic } from './seal-mutation';
 import { availableRinGem, rinGemDirective, rinGemRoundUse, rinGemUsed, RIN_GEM_EXCHANGE, RIN_GEM_GANDR, RIN_GEM_HAND } from './rin-gem';
@@ -6213,6 +6215,18 @@ function canChooseBattleLossWaiver(s: GameState, sourceId: string, a: AuthoringA
 }
 
 function canActivate(s: GameState, sourceId: string, a: AuthoringAbility, event?: AbilityEvent): boolean {
+  if (isRyuunosukeArtActivation(a)) {
+    const source = card(s, sourceId);
+    const id = source.controllerPlayerId;
+    if (!ryuunosukeInactiveArtSource(s, id, sourceId) || cardTextSuppressionSource(s, sourceId)) return false;
+    if (a.id === RYUUNOSUKE_DEPLOY) {
+      return phase(s) === 'advance' && player(s, id).locationId === 'magic_workshop' &&
+        event?.type === 'after_player_deployed_to_location' && event.playerId === id &&
+        event.locationId === 'magic_workshop' && event.locationChanged === true &&
+        event.id === `deploy-location:${s.round.roundNumber}:${id}`;
+    }
+    return !!trustedBattleOutcome(s, event, id, 'win');
+  }
   if (a.effects.some(e=>e.type==='record_master_directive' && rinGemDirective(e.directive))) {
     const source=card(s,sourceId);
     return !event && !cardTextSuppressionSource(s,sourceId) && !!availableRinGem(s,source.controllerPlayerId,sourceId,a);
@@ -17925,11 +17939,27 @@ export function isFixedControllerAdvanceDrawActionSemantic(a: AuthoringAbility):
     isFixedControllerDrawCardsComponent(a.effects[0]!) && Number(a.effects[0]?.count) === 2;
 }
 
-export function isActivateCardByIdTrigger(a: AuthoringAbility): boolean {
-  if (a.kind !== 'forced_trigger' || str(a.activation.trigger) !== 'after_controller_first_loses_battle') return false;
-  if (a.conditions.length || a.targets.length || a.cost.length || a.creates.length || a.effects.length !== 1) return false;
-  const [effect] = a.effects;
-  return str(effect?.type) === 'activate_card_by_id' && typeof effect?.definitionId === 'string' && effect.definitionId.length > 0;
+function ryuunosukeSerialSource(s: GameState, playerId: string) {
+  const runtime=s.abilityRuntime;
+  const owner=s.players.find(p=>p.id===playerId && p.status==='active' && p.masterCardId===RYUUNOSUKE);
+  const def=runtime?.pack.cards[RYUUNOSUKE_SERIAL];
+  if(!runtime || runtime.preventEffects || !owner || !def || (!('ownerId' in def) || def.ownerId!==RYUUNOSUKE) ||
+    ![RYUUNOSUKE_DEPLOY,RYUUNOSUKE_WIN].every(id=>def.abilities.some(a=>a.id===id && isRyuunosukeArtActivation(a)))) return;
+  return s.cards.find(c=>c.instanceId===playerId+'-'+RYUUNOSUKE_SERIAL && c.definitionId===RYUUNOSUKE_SERIAL &&
+    c.ownerPlayerId===playerId && c.controllerPlayerId===playerId && c.zone==='skill' && !c.generatedBy);
+}
+
+function ryuunosukeInactiveArtSource(s: GameState, playerId: string, originId: string) {
+  const origin=ryuunosukeSerialSource(s,playerId);
+  const runtime=s.abilityRuntime;
+  if(!origin || origin.instanceId!==originId || !runtime) return;
+  const copies=s.cards.filter(c=>c.definitionId===RYUUNOSUKE_ART && c.ownerPlayerId===playerId);
+  if(copies.length!==1) return;
+  const art=copies[0]!;
+  const def=runtime.pack.cards[RYUUNOSUKE_ART];
+  return def && 'ownerId' in def && def.ownerId===RYUUNOSUKE && def.initialPlacement==='outside_game' &&
+    art.zone==='skill' && art.controllerPlayerId===playerId && art.generatedBy===originId &&
+    !runtime.cardState[art.instanceId]?.active ? art : undefined;
 }
 
 export function isCloseSourceCardOnPlayedTrigger(a: AuthoringAbility): boolean {
@@ -19887,6 +19917,7 @@ function executeEffects(s: GameState, ctx: EffectContext, effects: RuleNode[]): 
     return;
   }
   if (isActivateCardByIdTrigger(a)) {
+    if (isRyuunosukeArtActivation(a) && !canActivate(s, ctx.sourceCardId, a, ctx.event)) return;
     executeResolutionEffects(s, ctx, effects);
     installOngoing(s, ctx, a);
     cleanupOngoing(s);
