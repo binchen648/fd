@@ -1,3 +1,4 @@
+import { ALIEN_CLIMAX_IDS, ALIEN_GOD_MASTER } from '../../src/ability/olga-olive-branch';
 import { referenceSevenMasters } from '../acceptance/seven-roster-test-helpers';
 import { addPhaseSeal } from './phase-gate-fixture';
 import { afterKiritsuguSetup } from '../../src/__tests__/kiritsugu-fixture-opening';
@@ -166,13 +167,14 @@ it('does not open Egyptian Magic burial after the same player natively plays the
 
 // Get a buried event through the actual S1 action and battle; only the phase
 // checkpoint and controlled matchup are seeded.
-it.each([0,1,2])('restores exactly %s buried events in Action after a private signed reconnect', count=>{
+it.each([[0,false],[1,false],[2,false],[1,true]] as const)('restores %s buried events, Whiteout=%s, after private reconnect', (count,whiteout)=>{
   let game=setup(),s=game.state;
   s.round.activePhase='action';s.round.prioritySeat=1;
   s.cards.push({instanceId:'s1',definitionId:C+'.skill.sc-nitocris-1',zone:'attack_area',controllerPlayerId:'p1',ownerPlayerId:'p1',visibility:{scope:'public'}});
   s.abilityRuntime!.cardState.s1={active:true,faceDown:false,playedRound:s.round.roundNumber};
   const ceremony='event.waxing_moon_ritual.keian_ceremony';
   s.eventPlacements=[{locationId:'shinto',eventCardId:ceremony,victoryPoints:1,visibility:{scope:'public'}}];
+  if(whiteout)Object.assign(s.eventPlacements[0]!,{ruleInstanceId:'event-rule-400',publicRevealId:'public-event-reveal:1-401'});
   s.players[0]!.mana=4;
   const send=(p:string,command:Parameters<typeof game.dispatchPlayerAction>[1])=>{
     const applied=game.dispatchPlayerAction(p,command);expect(applied.ok,JSON.stringify(applied.rejection)).toBe(true);
@@ -207,6 +209,7 @@ it.each([0,1,2])('restores exactly %s buried events in Action after a private si
   game=restore(game);s=game.state;
   rules.advanceAbilityPhase(s,'action',s.round.roundNumber+1);
   s.round.prioritySeat=1;
+  if(whiteout){s.round.roundNumber=9;s.currentSituationCardId=ALIEN_CLIMAX_IDS[0];s.players[1]!.masterCardId=ALIEN_GOD_MASTER;}
   s.players[0]!.locationId='miyama_town';
   s.cards.push({instanceId:'p1-s2',definitionId:S2,zone:'attack_area',controllerPlayerId:'p1',ownerPlayerId:'p1',visibility:{scope:'public'}});
   s.abilityRuntime!.cardState['p1-s2']={active:true,faceDown:false,playedRound:s.round.roundNumber};
@@ -247,6 +250,18 @@ it.each([0,1,2])('restores exactly %s buried events in Action after a private si
   const restoredEvents = game.state.eventPlacements.filter(e=>e.locationId==='miyama_town').map(e=>e.eventCardId);
   expect(restoredEvents).toEqual([ceremony,banquet].slice(0,count));
   const expectedBonus=[0,1,4][count]!;
+  if(whiteout){
+    const placement=game.state.eventPlacements.find(e=>e.eventCardId===ceremony)!;
+    expect(placement).toMatchObject({ruleInstanceId:'event-rule-400',victoryPoints:1,publicRevealId:expect.stringMatching(/^public-event-reveal:9-/)});
+    const response=game.getPlayerView('p2').legalActions.find(a=>a.type==='resolve_response'&&a.abilityId==='whiteout.avoid_event');
+    expect(response).toBeDefined();
+    if(!response)throw new Error('Missing Whiteout decision');
+    expect(game.getClientProjection('spectator').interactionWindows).toEqual([]);
+    game=restore(game);
+    expect(game.getPlayerView('p2').legalActions).toContainEqual(response);
+    send('p2',response);
+    expect(game.dispatchPlayerAction('p2',response).ok).toBe(false);
+  }
   expect(total()).toBe(before+expectedBonus);
   expect(submit('p1',selected).ok).toBe(false);
   expect(game.getPlayerView('p1').legalActions).not.toContainEqual(activate);

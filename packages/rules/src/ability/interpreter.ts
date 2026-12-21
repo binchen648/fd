@@ -20134,7 +20134,13 @@ function finishNitocrisRestoration(s: GameState, d: PendingDecision, selected: s
   nitocrisMode(s).nitocrisBuriedEvents = nitocrisMode(s).nitocrisBuriedEvents!.filter(row => !chosen.has(row.physicalId));
   const amount = rows.reduce((sum, row) => sum + row.printedVp, 0);
   for (const row of rows) {
-    s.eventPlacements.push({ ...structuredClone(row.placement), locationId: quote.battlefield });
+    const placement = { ...structuredClone(row.placement), locationId: quote.battlefield };
+    s.eventPlacements.push(placement);
+    if (blankEarthIsCurrent(s) && placement.visibility.scope === 'public') {
+      // A new public appearance of the same physical event, not a replay of the buried reveal.
+      delete placement.publicRevealId;
+      announceEventPlacementReveal(s, s.eventPlacements.length - 1);
+    }
     r.events.push({ type: 'nitocris_buried_event_restored', playerId: ctx.controllerId, sourceCardId: ctx.sourceCardId,
       abilityId: ctx.abilityId, battlefieldId: quote.battlefield,
       details: { eventCardId: row.placement.eventCardId, physicalId: row.physicalId, printedVp: String(row.printedVp) } });
