@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { createMatchRoom } from '@fd/rules/match-room';
+import start from '../../../../data/authoring/masters/master.u-olga-marie.json';
 import source from '../../../../data/authoring/sideboards/alien-god-lostbelt.source.json';
 import { projectRemoteRoomFixture } from './remote-room-fixture';
 import { projectSevenAuthoringSessionFixture } from './seven-authoring-smoke-fixture';
@@ -56,5 +57,18 @@ it('keeps the local and multiplayer V3 consumers aligned with the authoritative 
       expect(card).toMatchObject({definitionId:climax.id,name:climax.name});
       expect(sha(card.imageUrl!)).toBe(climax.source.sha256);
     }
+  }
+});
+
+
+it('maps the identity and the three direct-start Apostles to distinct authenticated prints', () => {
+  expect(sha(resolveCardImageUrl({definitionId:u+'.identity'}))).toBe(source.master.identitySource.sha256);
+  expect(start.cards.map(card=>[card.name,card.cardFace.typeLabel,card.cardFace.cost,card.cardFace.basePower])).toEqual([
+    ['使徒·千子村正','力量',1,5], ['使徒·拉斯普京','敏捷',2,4], ['使徒·芦屋道满','魔术',3,3],
+  ]);
+  for (const card of start.cards) {
+    expect(sha(resolveCardImageUrl({definitionId:card.id,cardType:card.cardType}))).toBe(card.source.imageSha256);
+    expect(card.initialPlacement).toBe('outside_game');
+    expect(card.abilities.filter(a=>a.limit?.type==='per_game')).toHaveLength(1);
   }
 });

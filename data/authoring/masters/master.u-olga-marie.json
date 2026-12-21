@@ -7,20 +7,328 @@
   "publicInformation": {
     "type": "master_package",
     "initialRoster": "replacement_only",
-    "role": "alien_god"
+    "role": "alien_god",
+    "printedText": "地球国家元首-你是【异星神】。当你于非高潮回合赢得一场战斗时，进行【扩张】。若你于第八回合结束时仍未进行过【扩张】，你淘汰。\n神之使徒-游戏开始时，将【使徒·千子村正】【使徒·拉斯普京】和【使徒·芦屋道满】加入你的技能区。",
+    "identityText": "扩张-以游戏外的【异闻带】高潮局势牌替换一张相应的高潮局势牌。【异闻带】局势牌所使用的相应事件牌不视为相应异闻带的事件牌。"
   },
-  "sources": [{
-    "id": "original_identity",
-    "type": "chm_page",
-    "path": "chm-extract/U-奥尔加玛丽.htm",
-    "pageTitle": "U-奥尔加玛丽",
-    "imageOrder": ["chm-extract/图包/ScreenShot_2025-10-30_181535_018.png"],
-    "imageSha256": "9d041967a0cbe9cd3ff8a57af7a3ae84a875dfbc2b2883c20c271abbdccdc9e1"
-  }],
+  "sources": [
+    {
+      "id": "original_identity",
+      "type": "chm_page",
+      "path": "chm-extract/U-奥尔加玛丽.htm",
+      "pageTitle": "U-奥尔加玛丽",
+      "imageOrder": [
+        "chm-extract/图包/ScreenShot_2025-10-30_181535_018.png",
+        "chm-extract/图包/ScreenShot_2025-10-30_181542_594.png",
+        "chm-extract/图包/ScreenShot_2025-10-30_181547_530.png",
+        "chm-extract/图包/ScreenShot_2025-10-30_181552_570.png",
+        "chm-extract/图包/ScreenShot_2025-10-30_181557_402.png"
+      ],
+      "imageSha256": "9d041967a0cbe9cd3ff8a57af7a3ae84a875dfbc2b2883c20c271abbdccdc9e1"
+    }
+  ],
   "sourcePolicy": {
-    "scope": "Olive Branch identity replacement only",
+    "scope": "Direct-start printed package and Olive Branch replacement identity; admission is controlled by the roster, not these definitions.",
     "identitySource": "chm-extract/图包/ScreenShot_2025-10-30_181542_594.png",
-    "excluded": "Independent game-start identity, apostles, and Gravity Circle are not admitted by this archive."
+    "excluded": "Olive Branch replacement does not invoke game-start placement."
   },
-  "cards": []
+  "cards": [
+    {
+      "id": "master.u-olga-marie.skill.apostle-muramasa",
+      "name": "使徒·千子村正",
+      "cardType": "master_skill",
+      "owner": {
+        "type": "master",
+        "id": "master.u-olga-marie"
+      },
+      "initialPlacement": "outside_game",
+      "printedText": "〈每局游戏限一次〉\n焰-此牌需追加打出。",
+      "cardFace": {
+        "typeLabel": "力量",
+        "attributes": [
+          "力量"
+        ],
+        "cost": 1,
+        "basePower": 5
+      },
+      "playTiming": {
+        "phase": "action",
+        "window": "controller_play_card_window"
+      },
+      "playRequirements": [],
+      "abilities": [
+        {
+          "id": "uolga.muramasa.single-play",
+          "kind": "passive",
+          "printedClause": "〈每局游戏限一次〉",
+          "activation": {
+            "trigger": "while_active"
+          },
+          "effects": [],
+          "execution": {
+            "mode": "automatic"
+          },
+          "limit": {
+            "type": "per_game",
+            "scope": "this_card",
+            "uses": 1
+          }
+        },
+        {
+          "id": "uolga.muramasa.append",
+          "kind": "passive",
+          "printedClause": "焰-此牌需追加打出。",
+          "activation": {
+            "trigger": "while_active"
+          },
+          "effects": [
+            {
+              "type": "append_only_rule"
+            }
+          ],
+          "execution": {
+            "mode": "automatic"
+          }
+        }
+      ],
+      "source": {
+        "htmPath": "chm-extract/U-奥尔加玛丽.htm",
+        "imagePath": "chm-extract/图包/ScreenShot_2025-10-30_181547_530.png",
+        "imageIndex": 2,
+        "imageSha256": "ed5368094bb4ab1caa5a82b0ed9f10ddbae156bfcd700ddfaef7920c2b98631d",
+        "reviewedAgainstImage": true
+      }
+    },
+    {
+      "id": "master.u-olga-marie.skill.apostle-rasputin",
+      "name": "使徒·拉斯普京",
+      "cardType": "master_skill",
+      "owner": {
+        "type": "master",
+        "id": "master.u-olga-marie"
+      },
+      "initialPlacement": "outside_game",
+      "printedText": "〈每局游戏限一次〉\n恶之代行者-行动阶段：移动至一处非魔术工房地点。\n战斗阶段：+2合计威力。",
+      "cardFace": {
+        "typeLabel": "敏捷",
+        "attributes": [
+          "敏捷"
+        ],
+        "cost": 2,
+        "basePower": 4
+      },
+      "playTiming": {
+        "phase": "action",
+        "window": "controller_play_card_window",
+        "role": "regular_attack"
+      },
+      "playRequirements": [],
+      "abilities": [
+        {
+          "id": "uolga.rasputin.single-play",
+          "kind": "passive",
+          "printedClause": "〈每局游戏限一次〉",
+          "activation": {
+            "trigger": "while_active"
+          },
+          "effects": [],
+          "execution": {
+            "mode": "automatic"
+          },
+          "limit": {
+            "type": "per_game",
+            "scope": "this_card",
+            "uses": 1
+          }
+        },
+        {
+          "id": "uolga.rasputin.move",
+          "kind": "phase_action",
+          "printedClause": "恶之代行者-行动阶段：移动至一处非魔术工房地点。",
+          "activation": {
+            "phase": "action",
+            "opens": "controller_action_window",
+            "requiresSourceState": "active"
+          },
+          "effects": [
+            {
+              "type": "move_player",
+              "player": "controller",
+              "to": "destination"
+            }
+          ],
+          "execution": {
+            "mode": "automatic"
+          },
+          "targets": [
+            {
+              "id": "destination",
+              "type": "location",
+              "count": {
+                "min": 1,
+                "max": 1
+              },
+              "constraints": [
+                {
+                  "type": "any_enabled_location"
+                },
+                {
+                  "type": "not_location_kind",
+                  "locationKind": "workshop"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "uolga.rasputin.power",
+          "kind": "phase_action",
+          "printedClause": "战斗阶段：+2合计威力。",
+          "activation": {
+            "phase": "combat",
+            "opens": "controller_combat_action_window",
+            "requiresSourceState": "active"
+          },
+          "effects": [
+            {
+              "type": "create_modifier",
+              "modifier": {
+                "type": "power_bonus",
+                "aggregate": "total",
+                "scope": {
+                  "subject": "controller"
+                },
+                "duration": "this_round",
+                "amount": 2
+              }
+            }
+          ],
+          "execution": {
+            "mode": "automatic"
+          }
+        }
+      ],
+      "source": {
+        "htmPath": "chm-extract/U-奥尔加玛丽.htm",
+        "imagePath": "chm-extract/图包/ScreenShot_2025-10-30_181552_570.png",
+        "imageIndex": 3,
+        "imageSha256": "fe8a0f947653162696cc3211d3dac17731ad28dd63f51a8b84979d76d45d4b47",
+        "reviewedAgainstImage": true
+      }
+    },
+    {
+      "id": "master.u-olga-marie.skill.apostle-douman",
+      "name": "使徒·芦屋道满",
+      "cardType": "master_skill",
+      "owner": {
+        "type": "master",
+        "id": "master.u-olga-marie"
+      },
+      "initialPlacement": "outside_game",
+      "printedText": "〈每局游戏限一次〉\n嘲笑之猫-行动阶段：将你的地利翻至三倍。若你获胜，你战斗中的败者失去3点战果。",
+      "cardFace": {
+        "typeLabel": "魔术",
+        "attributes": [
+          "魔术"
+        ],
+        "cost": 3,
+        "basePower": 3
+      },
+      "playTiming": {
+        "phase": "action",
+        "window": "controller_play_card_window",
+        "role": "regular_attack"
+      },
+      "playRequirements": [],
+      "abilities": [
+        {
+          "id": "uolga.douman.single-play",
+          "kind": "passive",
+          "printedClause": "〈每局游戏限一次〉",
+          "activation": {
+            "trigger": "while_active"
+          },
+          "effects": [],
+          "execution": {
+            "mode": "automatic"
+          },
+          "limit": {
+            "type": "per_game",
+            "scope": "this_card",
+            "uses": 1
+          }
+        },
+        {
+          "id": "uolga.douman.terrain",
+          "kind": "phase_action",
+          "printedClause": "嘲笑之猫-行动阶段：将你的地利翻至三倍。若你获胜，你战斗中的败者失去3点战果。",
+          "activation": {
+            "phase": "action",
+            "opens": "controller_action_window",
+            "requiresSourceState": "active"
+          },
+          "effects": [
+            {
+              "type": "terrain_multiplier",
+              "value": 3,
+              "duration": "this_round"
+            }
+          ],
+          "execution": {
+            "mode": "automatic"
+          }
+        },
+        {
+          "id": "uolga.douman.victory",
+          "kind": "forced_trigger",
+          "printedClause": "若你获胜，你战斗中的败者失去3点战果。",
+          "activation": {
+            "trigger": "after_controller_wins_battle"
+          },
+          "conditions": [
+            {
+              "type": "event_player_is_controller"
+            },
+            {
+              "type": "source_terrain_tripled_this_round"
+            }
+          ],
+          "targets": [
+            {
+              "id": "battle_losers",
+              "type": "player",
+              "selector": "battle_result_losers",
+              "selection": "all",
+              "count": {
+                "min": 0,
+                "max": 99
+              },
+              "constraints": [
+                {
+                  "type": "not_controller"
+                }
+              ]
+            }
+          ],
+          "effects": [
+            {
+              "type": "adjust_victory_points",
+              "targetRef": "battle_losers",
+              "amount": -3
+            }
+          ],
+          "execution": {
+            "mode": "automatic"
+          }
+        }
+      ],
+      "source": {
+        "htmPath": "chm-extract/U-奥尔加玛丽.htm",
+        "imagePath": "chm-extract/图包/ScreenShot_2025-10-30_181557_402.png",
+        "imageIndex": 4,
+        "imageSha256": "af64495fb1b15e9085717ad889d463250f0e8c99dbecf34ed569bdfb971fadd7",
+        "reviewedAgainstImage": true
+      }
+    }
+  ]
 }

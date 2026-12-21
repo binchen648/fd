@@ -11,6 +11,10 @@ const alienGodPortrait = '/assets/fd/real/alien-god/u-olga-marie.png';
 const alienGodFaces: ReadonlyMap<string, string> = new Map([
   ['master.u-olga-marie', alienGodPortrait],
   ['master.u-olga-marie.overview', alienGodPortrait],
+  ['master.u-olga-marie.identity', '/assets/fd/real/alien-god/identity.png'],
+  ['master.u-olga-marie.skill.apostle-muramasa', '/assets/fd/real/alien-god/apostle-muramasa.png'],
+  ['master.u-olga-marie.skill.apostle-rasputin', '/assets/fd/real/alien-god/apostle-rasputin.png'],
+  ['master.u-olga-marie.skill.apostle-douman', '/assets/fd/real/alien-god/apostle-douman.png'],
   ['situation.alien_god.blank_earth', '/assets/fd/real/alien-god/blank_earth.png'],
   ['situation.alien_god.lostbelt_expansion', '/assets/fd/real/alien-god/lostbelt_expansion.png'],
   ['situation.alien_god.fantasy_tree', '/assets/fd/real/alien-god/fantasy_tree.png'],
