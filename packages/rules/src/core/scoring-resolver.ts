@@ -1,3 +1,4 @@
+import {NP_RESTORED_EVENT_SHARE} from '../ability/uolga-gravity-np';
 import { appendDoNativeLog, pushDoNativeLog } from '../do-incremental-capture';
 import { doHasProcessedEvent, appendProcessedKey } from '../do-incremental-capture';
 import {commitVictoryPoints,setVictoryPoints} from './victory-point-transaction';
@@ -233,12 +234,12 @@ export function applyBattleScoring(
 
       for (const vpAdjustment of result.vpAdjustments ?? []) {
         if (vpAdjustment.playerId !== player.id || (blockBaseVp && vpAdjustment.delta > 0 &&
-          (vpAdjustment.label === SLEEP_EVENT_AWARD || (vpAdjustment.source === 'competition_vp' && vpAdjustment.label === result.battlefieldId + '.competition') ||
+          (vpAdjustment.label === NP_RESTORED_EVENT_SHARE || vpAdjustment.label === SLEEP_EVENT_AWARD || (vpAdjustment.source === 'competition_vp' && vpAdjustment.label === result.battlefieldId + '.competition') ||
            (vpAdjustment.source === 'location_vp' && vpAdjustment.label === result.battlefieldId + '.location')))) {
           continue;
         }
 
-        const delta = inThisBattle(vpAdjustment.delta * (vpAdjustment.label===SLEEP_EVENT_AWARD?battleWinVpMultiplier(state,player.id):1));
+        const delta = inThisBattle(vpAdjustment.delta * ((vpAdjustment.label===SLEEP_EVENT_AWARD||vpAdjustment.label===NP_RESTORED_EVENT_SHARE)?battleWinVpMultiplier(state,player.id):1));
         nextPlayer={...nextPlayer};
         const {delta:paid,before,after}=setVictoryPoints(nextPlayer,nextPlayer.vp+delta);
         vpDelta+=paid;

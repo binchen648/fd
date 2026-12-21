@@ -1,3 +1,4 @@
+import {rewardBlockSources,NP_RESTORED_EVENT_SHARE} from '../ability/uolga-gravity-np';
 import { blankEarthIsCurrent, eventAffectsPlayer } from '../ability/alien-blank-earth';
 import { DIVINE_OCEAN, oceanGrantedPower } from '../ability/event-divine-ocean';
 import { mountainHardDefeat } from '../ability/event-interstellar-mountain-range';
@@ -1066,7 +1067,18 @@ function buildBattleResultFromRanked(
   const sleep=domestic||whiteout?{removedFromPool:0,awards:[]}:sleepEventAwards(state,battlefieldId,winnerPlayerIds);
   const ordinaryEventPool=Math.max(0,eventVpPool-sleep.removedFromPool);
   const vpReward=fullRewardEach?ordinaryEventPool:splitVpPoolPerWinner(ordinaryEventPool,winnerPlayerIds.length);
-  const baseVpPerWinner=vpReward+competitionVpPerWinner;
+  // The fallback battle award is not an event card. A normal Last Laugh climax
+  // adds an ability reward to the same pool; keep it independent of printed VP.
+  const paidSources=domestic?[]:rewardBlockSources(state);
+  const embargoed=new Set(paidSources.length ? winnerPlayerIds.filter(id=>paidSources.some(owner=>
+    !isProtectedFromOpponentEffects(state,id,owner,battlefieldId))) : []);
+  const eventPrintInPool=embargoed.size?state.eventPlacements.filter(p=>groupedAt(state,p.locationId,battlefieldId))
+    .reduce((sum,p)=>sum+Math.max(0,p.victoryPoints??0),0):0;
+  const keptPool=Math.max(0,ordinaryEventPool-Math.max(0,eventPrintInPool-sleep.removedFromPool));
+  const payableVp=fullRewardEach?keptPool:splitVpPoolPerWinner(keptPool,winnerPlayerIds.length);
+  const protectedShares:VpAdjustment[]=vpReward>payableVp?winnerPlayerIds.filter(id=>!embargoed.has(id)).map(playerId=>({
+    playerId,delta:vpReward-payableVp,source:'battle_vp',label:NP_RESTORED_EVENT_SHARE})):[];
+  const baseVpPerWinner=payableVp+competitionVpPerWinner;
   const locationVpPerWinner = fullRewardEach
     ? locationVpPool
     : splitVpPoolPerWinner(locationVpPool, winnerPlayerIds.length);
@@ -1098,7 +1110,7 @@ function buildBattleResultFromRanked(
     const delta=affectedBase+granted-vpReward;
     return delta ? [{playerId,delta,source:'battle_vp' as const,label:SLEEP_EVENT_AWARD}] : [];
   });
-  const vpAdjustments = [...lastLaughAbilityAwards,...sleep.awards,...whiteoutSleepAwards,...(defaultVpAdjustments ?? []).filter(row => row.source !== "competition_vp" || !danHonorSuppresses(state, row.playerId, battlefieldId)), ...remoteOperationVpAdjustment,...oceanSoleWinnerAward(winnerPlayerIds,challenger?[challenger.breakdown,...ranked]:ranked)];
+  const vpAdjustments = [...protectedShares,...lastLaughAbilityAwards,...sleep.awards.filter(a=>!embargoed.has(a.playerId)),...whiteoutSleepAwards.filter(a=>!embargoed.has(a.playerId)),...(defaultVpAdjustments ?? []).filter(row => row.source !== "competition_vp" || !danHonorSuppresses(state, row.playerId, battlefieldId)), ...remoteOperationVpAdjustment,...oceanSoleWinnerAward(winnerPlayerIds,challenger?[challenger.breakdown,...ranked]:ranked)];
   // A3: immunity to assigned 【败北】 does not suppress ordinary battle-loss facts.
 
   return {
@@ -1106,7 +1118,7 @@ function buildBattleResultFromRanked(
     ...(excludedLoserIds.length ? { excludedPlayerIds: excludedLoserIds } : {}),
     ...(presenceConcealmentDefeatedPlayerIds.some(id=>!winnerPlayerIds.includes(id)) ? { presenceConcealmentDefeatedPlayerIds: [...new Set(presenceConcealmentDefeatedPlayerIds.filter(id=>!winnerPlayerIds.includes(id)))] } : {}),
     winnerPlayerId: winnerPlayerIds.length === 1 ? winnerPlayerIds[0]! : null,
-    margin, vpReward, baseVpPerWinner, eventVpPool, competitionVpPool,
+    margin, vpReward:payableVp, baseVpPerWinner, eventVpPool, competitionVpPool,
     ...(battleEventPrintedVp ? { battleEventPrintedVp } : {}),
     ...(vpAdjustments.length ? { vpAdjustments } : {}),
     ...strongerMatchingAttackOutcome(challenger ? [...participants,challenger.participant] : participants, winnerPlayerIds),

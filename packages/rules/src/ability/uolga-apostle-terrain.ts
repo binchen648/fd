@@ -6,9 +6,11 @@ const TERRAIN = 'uolga.douman.terrain';
 export function doumanTerrainActivated(s:GameState, sourceId:string, controllerId:string):boolean {
   const round=s.round.roundNumber;
   const source=s.cards.find(c=>c.instanceId===sourceId);
-  if(source?.definitionId!==DOUMAN || source.controllerPlayerId!==controllerId ||
-     s.abilityRuntime?.usedAbilities[sourceId+':'+TERRAIN]!==round) return false;
+  if(!source || source.controllerPlayerId!==controllerId) return false;
+  const playedNP=source.definitionId==='master.u-olga-marie.skill.np-douman';
+  if(!playedNP && (source.definitionId!==DOUMAN || s.abilityRuntime?.usedAbilities[sourceId+':'+TERRAIN]!==round)) return false;
+  const origin=playedNP?'uolga.np-douman.terrain':TERRAIN;
   const entries=(s as GameState & {modeState?:{terrainMultipliers?:Record<string,unknown>[]}}).modeState?.terrainMultipliers;
-  return Array.isArray(entries) && entries.some(e=>e.sourceCardId===sourceId && e.abilityId===TERRAIN &&
+  return Array.isArray(entries) && entries.some(e=>e.sourceCardId===sourceId && e.abilityId===origin &&
     e.playerId===controllerId && e.multiplier===3 && e.expiresAtRound===round+1);
 }

@@ -1,3 +1,4 @@
+import {gravityUse,gravityAwardKey,acceptsGravityNp,npId,npAction} from './uolga-gravity-np';
 import {doumanTerrainActivated} from './uolga-apostle-terrain';
 import { GRAVITY_CHOICE, startGravity, gravityDecision, commitGravity } from './uolga-gravity-unlock';
 import { STARTING_ALIEN_EXPANSION, startingAlienExpansionDecision, commitStartingAlienExpansion } from './starting-alien-god';
@@ -10681,6 +10682,24 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
   }
   if (r.preventEffects && !unpreventable) { r.events.push({ type: 'effect_prevented', playerId: p.id }); return; }
   switch (effect.type) {
+    case 'uolga_remove_top_three_add_printed_power':
+    case 'uolga_block_event_battle_rewards_this_round':
+    case 'uolga_schedule_battle_end_steal': {
+      const src=card(s,ctx.sourceCardId);
+      if(!acceptsGravityNp(src.definitionId,a)||src.controllerPlayerId!==ctx.controllerId||effect.type!==a.effects[0]?.type||ctx.event||!active(s,src.instanceId))
+        reject('invalid_source','Invalid Gravity Circle noble phantasm action');
+      if(effect.type==='uolga_remove_top_three_add_printed_power'){
+        const top=s.cards.filter(c=>c.ownerPlayerId===p.id&&c.zone==='deck').slice(0,3);
+        let amount=0;
+        for(const c of top){const power=printedCardPower(s,c.instanceId).value;
+          moveCard(s,c.instanceId,'removed_from_game',{sourceCardId:src.instanceId,abilityId:a.id,preservePrivateExile:true});
+          if(card(s,c.instanceId).zone==='removed_from_game')amount+=power;
+        }
+        if(amount) installCreatedPowerModifier(s,ctx,{modifier:{type:'power_bonus',operation:'add',scope:{subject:'source_card'},duration:'this_round',amount}});
+      } else if(effect.type==='uolga_block_event_battle_rewards_this_round') r.abilityUsage[gravityAwardKey(s.round.roundNumber,ctx.controllerId)]=1;
+      else r.abilityUsage[gravityUse(s.round.roundNumber,src.instanceId,ctx.controllerId)]=1;
+      return;
+    }
     case ALICE_DEPLOY_EFFECT: {
       const to=ctx.selections.battlefield?.[0];
       if(!to || !aliceDeployLocations(s,p.id,ctx.sourceCardId).some(id=>id===to))
@@ -22592,6 +22611,23 @@ function processEventWithinDispatch(s: GameState, event: AbilityEvent, openingUp
   }
   if (event.type==='on_card_played') leaveIshtarBoard(s,event);
   settleStarfallDebt(s, event);
+  if(isAkihaBattleTerminal(s,event)){
+    const round=s.round.roundNumber;
+    const participants=new Set(Object.values(r.trustedBattleResultSnapshots??{}).filter(b=>
+      b.battlePhaseResolutionId===event.battlePhaseResolutionId&&b.battleParticipantIds.length>1).flatMap(b=>b.battleParticipantIds));
+    for(const src of s.cards){
+      if(src.definitionId!==npId('douman'))continue;
+      const key=gravityUse(round,src.instanceId,src.controllerPlayerId);
+      if(r.abilityUsage[key]!==1)continue;
+      delete r.abilityUsage[key];
+      if(!active(s,src.instanceId)||cardTextSuppressionSource(s,src.instanceId))continue;
+      const owner=player(s,src.controllerPlayerId);if(owner.status!=='active'||!owner.locationId)continue;
+      const targets=s.players.filter(t=>t.status==='active'&&t.id!==owner.id&&t.locationId&&
+        groupLocation(s,t.locationId)===groupLocation(s,owner.locationId!)&&(!participants.has(t.id)||t.vp>owner.vp)).map(t=>t.id);
+      const ctx=context(s,src.instanceId,npAction('douman'),event);ctx.selections.victims=targets;
+      resolveEffect(s,ctx,{type:'steal_vp',target:'victims',amount:1});
+    }
+  }
 
   settleRoundSkillProfileEvent(s,event);
   settlePendingRulerSealRewards(s, event);
