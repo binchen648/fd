@@ -1,3 +1,4 @@
+import { committedGoredolfResolve } from './ability/goredolf-round-commitment';
 import { borrowedInTransit, isBorrowedEvent, setBorrowedInTransit, splicePhysicalEventDeck, writePhysicalEventDeck, type PhysicalDeckEvent } from './ability/borrowed-event-identity';
 import { applyShinjiGrailVpGain } from './ability/shinji-grail-core';
 import { publicEventSource } from './projection/public-event-source';
@@ -3911,7 +3912,9 @@ export class MatchSession {
       });
     const replacementLocations = this.structuralDeploymentReplacementLocations(playerId, legalLocations.map((location) => location.id));
     const mustBattlefield = this.state.ruleOverrides?.mustDeployToBattlefieldPlayerIds?.includes(playerId);
-    const filteredLocations = mustBattlefield ? legalLocations.filter((location) => location.tags.includes('battlefield')) : legalLocations;
+    const resolve=committedGoredolfResolve(this.state,playerId);
+    const filteredLocations = mustBattlefield || resolve ? legalLocations.filter(location=>location.tags.includes('battlefield') ||
+      (!!resolve && !mustBattlefield && location.id==='magic_workshop' && workshopActive(this.state,location.id))) : legalLocations;
     const candidates = replacementLocations.length
       ? filteredLocations.filter((location) => replacementLocations.includes(location.id))
       : filteredLocations;

@@ -111,7 +111,11 @@
           "conditions": [],
           "targets": [],
           "cost": [],
-          "effects": [],
+          "effects": [
+            {
+              "type": "goredolf_commit_resolve"
+            }
+          ],
           "creates": [
             {
               "type": "create_modifier",
@@ -172,7 +176,11 @@
           "conditions": [],
           "targets": [],
           "cost": [],
-          "effects": [],
+          "effects": [
+            {
+              "type": "goredolf_declare_fist_warning"
+            }
+          ],
           "creates": [],
           "ruleModifiers": [],
           "execution": {
