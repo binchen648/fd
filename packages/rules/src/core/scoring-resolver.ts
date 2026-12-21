@@ -1,6 +1,6 @@
 import { appendDoNativeLog, pushDoNativeLog } from '../do-incremental-capture';
 import { doHasProcessedEvent, appendProcessedKey } from '../do-incremental-capture';
-import {commitVictoryPoints,setVictoryPoints} from './victory-point-transaction';
+import {commitVictoryPoints,setVictoryPoints,HASSAN_ROUND_VP} from './victory-point-transaction';
 import { akashaReconBonus, akashaReconRewardEffect, registerAkashaScoredVp } from '../ability/akasha-vessel-base';
 import { akihaVictoryPointGain, isAkihaRedVermilion } from '../ability/akiha-red-vermilion';
 import { blocksPredictedRecon } from './waver-scoring-state';
@@ -173,12 +173,13 @@ export function settleReconRewardsAtPowerSettlement(state: GameState): void {
   registerAkashaScoredVp(state,rows);
 }
 
-function battleWinVpMultiplier(state: GameState, playerId: string): number {
+function battleWinVpMultiplier(state: GameState, playerId: string, deferRoundAward:boolean): number {
   const runtime = state.abilityRuntime;
   if (!runtime) return 1;
   const round = state.round.roundNumber;
   let multiplier = 1;
   for (const ongoing of runtime.ongoingEffects) {
+    if (deferRoundAward && ongoing.abilityId===HASSAN_ROUND_VP) continue;
     const effectiveStart = ongoing.starts === 'next_round' ? ongoing.startRound + 1 : ongoing.startRound;
     if (round < effectiveStart) continue;
     if (ongoing.expiresAtRound !== undefined && round >= ongoing.expiresAtRound) continue;
@@ -203,6 +204,7 @@ export function applyBattleScoring(
   captureBattleReason?: (battleIndex:number, playerId:string, reason:ScoringReasonBreakdown) => void,
   captureCommittedVp?: (battleIndex:number, playerId:string, reason:ScoringReasonBreakdown, before:number, after:number) => void,
 ): ResolverResult {
+  const deferRoundAward=!!captureCommittedVp && !!state.roundVpCredits;
   const scoringBreakdown: PlayerScoringBreakdown[] = [];
 
   const nextPlayers = state.players.map((player) => {
@@ -222,7 +224,7 @@ export function applyBattleScoring(
       };
       const winnerPlayerIds = result.winnerPlayerIds ?? (result.winnerPlayerId ? [result.winnerPlayerId] : []);
       if (!blockBaseVp && winnerPlayerIds.includes(player.id)) {
-        const reward = inThisBattle(result.vpReward * battleWinVpMultiplier(state, player.id));
+        const reward = inThisBattle(result.vpReward * battleWinVpMultiplier(state, player.id,deferRoundAward));
         nextPlayer={...nextPlayer};
         const {delta:paid,before,after}=setVictoryPoints(nextPlayer,nextPlayer.vp+reward);
         vpDelta+=paid;
@@ -238,7 +240,7 @@ export function applyBattleScoring(
           continue;
         }
 
-        const delta = inThisBattle(vpAdjustment.delta * ((vpAdjustment.label===SLEEP_EVENT_AWARD||(vpAdjustment.source==='battle_vp' && vpAdjustment.label===result.battlefieldId+'.vp'))?battleWinVpMultiplier(state,player.id):1));
+        const delta = inThisBattle(vpAdjustment.delta * ((vpAdjustment.label===SLEEP_EVENT_AWARD||(vpAdjustment.source==='battle_vp' && vpAdjustment.label===result.battlefieldId+'.vp'))?battleWinVpMultiplier(state,player.id,deferRoundAward):1));
         nextPlayer={...nextPlayer};
         const {delta:paid,before,after}=setVictoryPoints(nextPlayer,nextPlayer.vp+delta);
         vpDelta+=paid;
