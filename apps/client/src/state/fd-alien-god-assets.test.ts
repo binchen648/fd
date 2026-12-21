@@ -63,12 +63,26 @@ it('keeps the local and multiplayer V3 consumers aligned with the authoritative 
 
 it('maps the identity and the three direct-start Apostles to distinct authenticated prints', () => {
   expect(sha(resolveCardImageUrl({definitionId:u+'.identity'}))).toBe(source.master.identitySource.sha256);
-  expect(start.cards.map(card=>[card.name,card.cardFace.typeLabel,card.cardFace.cost,card.cardFace.basePower])).toEqual([
+  const apostles=start.cards.filter(card=>card.id.includes('.skill.apostle-'));
+  expect(apostles.map(card=>[card.name,card.cardFace.typeLabel,card.cardFace.cost,card.cardFace.basePower])).toEqual([
     ['使徒·千子村正','力量',1,5], ['使徒·拉斯普京','敏捷',2,4], ['使徒·芦屋道满','魔术',3,3],
   ]);
-  for (const card of start.cards) {
+  for (const card of apostles) {
     expect(sha(resolveCardImageUrl({definitionId:card.id,cardType:card.cardType}))).toBe(card.source.imageSha256);
     expect(card.initialPlacement).toBe('outside_game');
     expect(card.abilities.filter(a=>a.limit?.type==='per_game')).toHaveLength(1);
   }
+});
+
+it('authenticates Gravity Circle and the three equally mapped upgrades from the printed package',()=>{
+  const upgrades = ['ascension','np-muramasa','np-rasputin','np-douman'].map(id=>start.cards.find(card=>card.id===u+'.skill.'+id));
+  expect(upgrades.map(card=>card?.name)).toEqual(['重力圈','无元剑制','零落泛滥的暗黑心脏','狂澜怒涛·恶灵左府']);
+  for (const card of upgrades) {
+    expect(card?.initialPlacement).toBe('outside_game');
+    expect(sha(resolveCardImageUrl({definitionId:card!.id,cardType:card!.cardType}))).toBe(card!.source.imageSha256);
+  }
+  expect(upgrades[0]).toMatchObject({ascensionSkill:true,playTiming:{mode:'ability_only'}});
+  expect(upgrades.slice(1).map(card=>[card?.cardFace.attributes,card?.cardFace.cost,card?.cardFace.basePower])).toEqual([
+    [['力量','宝具'],1,5],[['敏捷','宝具'],2,6],[['魔术','宝具'],3,3],
+  ]);
 });
