@@ -4502,16 +4502,18 @@ export class MatchSession {
     if(!mandatory && optionalActionsRemaining===0)view.legalActions=view.legalActions.filter(a=>!optionalType(a.type));
     const rulerSeals=projectAiRulerSealFacts(this.state,playerId,view);
     // Only expose seat order; no opponent cards, pass logs or private ability windows.
-    const order=phase==='action' && matchView.priorityPlayerId===playerId && !view.responseWindow
+    const deploying=phase==='advance' && view.legalActions.some(a=>a.type==='deploy_player');
+    const order=(phase==='action' || deploying) && matchView.priorityPlayerId===playerId && !view.responseWindow
       ? orderedRoundPlayers(this.state) : [];
     const orderIndex=order.findIndex(p=>p.id===playerId);
     const laterActionPlayerIds=orderIndex<0 ? undefined : order.slice(orderIndex+1).map(p=>p.id);
-    const publicDriveLocation = laterActionPlayerIds?.length === 0 ? this.projectAiPublicDrive(matchView,playerId) : undefined;
-    const publicHowl=laterActionPlayerIds?.length===0?this.projectAiPublicHowl(matchView,playerId):undefined;
+    const publicDriveLocation = !deploying && laterActionPlayerIds?.length === 0 ? this.projectAiPublicDrive(matchView,playerId) : undefined;
+    const publicHowl=!deploying && laterActionPlayerIds?.length===0?this.projectAiPublicHowl(matchView,playerId):undefined;
     type Decision = ReturnType<AiPolicy['decide']>;
     let decision: Decision | undefined;
     let failure = 'empty_action';
     try { decision=policy.decide({playerId,seat:player.seat,seed:this.seed,view,matchView,
+      humanOpponentIds:this.humanPlayerIds.filter(id=>id!==playerId),
       // The UI transport strips visibility. Build the aggregate before redaction;
       // the policy gets only per-seat counts of public plays, not raw events.
       memory:createAiPublicMemory({recentVisualEvents:this.visualEvents}),ownCardFacts:this.projectAiOwnCardFacts(view,playerId),

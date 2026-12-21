@@ -78,7 +78,9 @@ export interface AiDecisionInput {
   readonly config: AiSeatConfig;
   /** Remaining optional commands this seat can issue in the current phase. */
   readonly optionalActionsRemaining?: number;
-  /** Public active seat order after this actor in the normal action phase. */
+  /** Session controller identities only. Omitted by older callers and empty in bot matches. */
+  readonly humanOpponentIds?: readonly string[];
+  /** Public active seat order after this actor at deployment and during normal actions. */
   readonly laterActionPlayerIds?: readonly string[];
   /** Verified public placement, not a private location or a card instance. */
   readonly publicDriveLocation?: string;
