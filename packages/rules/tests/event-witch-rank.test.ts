@@ -4,6 +4,7 @@ import { WITCH_RANK_EVENT, witchRankAmount, witchRankPower } from '../src/abilit
 
 it('shares bottom competition ranks and only reads an automatic public physical event', () => {
   const state = {
+    round: { roundNumber: 1, activePhase: 'battle', prioritySeat: 1 },
     players: [
       { id: 'a', vp: 1, status: 'active' },
       { id: 'b', vp: 1, status: 'active' },
