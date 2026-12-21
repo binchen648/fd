@@ -2,7 +2,7 @@
   "schemaVersion": "fd-playtest-evidence-report-v1",
   "packId": "fd-playtest-v1",
   "summary": {
-    "masters": 35,
+    "masters": 36,
     "servants": 102,
     "events": 80,
     "blockingIssues": 0
@@ -3691,6 +3691,71 @@
       "htmPath": "chm-extract/远坂凛.htm",
       "imagePath": "chm-extract/图包/ScreenShot_2025-10-30_191812_276.png",
       "imageIndex": 0,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
+      "entityId": "master.ryuunosuke",
+      "displayName": "雨生龙之介",
+      "entityKind": "master",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/雨生龙之介.htm",
+      "imagePath": "chm-extract/图包/ScreenShot_2025-10-30_185820_078.png",
+      "imageIndex": 0,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
+      "entityId": "master.ryuunosuke.overview",
+      "displayName": "雨生龙之介",
+      "entityKind": "master_overview",
+      "capabilityStatus": "FULL",
+      "htmPath": "chm-extract/雨生龙之介.htm",
+      "imagePath": "chm-extract/图包/ScreenShot_2025-10-30_185820_078.png",
+      "imageIndex": 0,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
+      "entityId": "master.ryuunosuke.skill.ascension",
+      "displayName": "渎神者",
+      "entityKind": "master_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/雨生龙之介.htm",
+      "imagePath": "chm-extract/图包/ScreenShot_2025-10-30_185834_446.png",
+      "imageIndex": 4,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
+      "entityId": "master.ryuunosuke.skill.s1",
+      "displayName": "连环杀手",
+      "entityKind": "master_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/雨生龙之介.htm",
+      "imagePath": "chm-extract/图包/ScreenShot_2025-10-30_185820_078.png",
+      "imageIndex": 0,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
+      "entityId": "master.ryuunosuke.skill.s2",
+      "displayName": "死之艺术",
+      "entityKind": "master_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/雨生龙之介.htm",
+      "imagePath": "chm-extract/图包/ScreenShot_2025-10-30_185824_941.png",
+      "imageIndex": 2,
       "reviewedAgainstImage": true,
       "issueCodes": [
         "SOURCE_ASSET_UNVERIFIED"
@@ -13098,6 +13163,41 @@
       "code": "SOURCE_ASSET_UNVERIFIED",
       "message": "master.rin.skill.s1a source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-10-30_191812_276.png",
       "entityId": "master.rin.skill.s1a",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "master.ryuunosuke source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-10-30_185820_078.png",
+      "entityId": "master.ryuunosuke",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "master.ryuunosuke.overview source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-10-30_185820_078.png",
+      "entityId": "master.ryuunosuke.overview",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "master.ryuunosuke.skill.ascension source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-10-30_185834_446.png",
+      "entityId": "master.ryuunosuke.skill.ascension",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "master.ryuunosuke.skill.s1 source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-10-30_185820_078.png",
+      "entityId": "master.ryuunosuke.skill.s1",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "master.ryuunosuke.skill.s2 source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-10-30_185824_941.png",
+      "entityId": "master.ryuunosuke.skill.s2",
       "field": "source.imagePath",
       "blocking": false
     },

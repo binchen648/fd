@@ -16,6 +16,7 @@ import { TableAscensionSlot, TableAscensionVfx } from './TableAscension';
 import {SituationEffectBar} from '../../components/SituationEffectBar';
 import { PublicRulerSealGuide } from '../../components/PublicRulerSealGuide';
 import { FdImage } from '../../components/FdImage';
+import { V3RyuunosukeSealArt } from './V3RyuunosukeSealArt';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useSoloPlayback } from './useSoloPlayback';
@@ -3633,6 +3634,7 @@ export function V3LiveRuntimeTable({
                           <strong style={{ color: '#fde68a', fontSize: 13 }}>{card.name}</strong>
                           <span style={{ fontSize: 11, color: '#94a3b8' }}>{card.cardType}</span>
                         </div>
+                        <V3RyuunosukeSealArt card={card} viewerId={viewer} ownSeal={!isSpectator && (fixture.self.commandSpells ?? []).includes(cid)} />
                         <p style={{ margin: 0, fontSize: 12, color: '#e2e8f0', whiteSpace: 'pre-line', lineHeight: 1.5 }}>
                           {card.rulesSummaryZh}
                         </p>
