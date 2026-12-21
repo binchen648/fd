@@ -149,3 +149,40 @@ it('projects actual Akasha clerical privilege alongside separate base recon poin
    ]);
  }
 });
+
+it.each([[2,-2], [2,2]] as const)('keeps same-command mana facts %i and %i in all three projections', (first,second)=>{
+  const {session,playerId,sourceId}=fixture('servant.drake.skill.sc-drake-2');
+  const s=session.state, r=s.abilityRuntime!;
+  const source=s.cards.find(c=>c.instanceId===sourceId)!;
+  source.zone='attack_area';
+  source.visibility={scope:'public'};
+  r.cardState[sourceId]={active:true,faceDown:false,playedRound:s.round.roundNumber};
+  s.round.activePhase='battle';
+  const owner=s.players.find(p=>p.id===playerId)!;
+  owner.mana=5;
+  const def=r.pack.cards[source.definitionId]!;
+  const abilityId='sc-drake-2.reward-and-move';
+  // Controlled effect program on an isolated loaded definition; the real dispatch,
+  // mana settlement, event journal and audience projections below are unchanged.
+  r.pack={...r.pack,cards:{...r.pack.cards,[def.id]:{...def,abilities:def.abilities.map(a=>a.id!==abilityId?a:{
+    ...a,targets:[],cost:[],effects:[first,second].map(amount=>({type:'adjust_mana',player:'controller',amount})),
+  })}}};
+  const beforeEvents=r.events.length;
+  const viewers=[playerId, s.players.find(p=>p.id!==playerId)!.id, 'spectator:mana-gate'];
+  const beforeVisual=session.getClientProjection(playerId).latestVisualEventSeq ?? 0;
+  activate(session,playerId,sourceId,abilityId);
+  const expected=[{player:playerId,resource:'mana',amount:first},{player:playerId,resource:'mana',amount:second}];
+  expect(session.state.players.find(p=>p.id===playerId)!.mana).toBe(5+first+second);
+  expect(session.state.abilityRuntime!.events.slice(beforeEvents)
+    .filter(e=>e.type==='mana_adjusted'&&e.sourceCardId===sourceId)
+    .map(e=>[e.before,e.after,e.delta])).toEqual([[5,5+first,first],[5+first,5+first+second,second]]);
+  const visualReceipts=viewers.map(viewer=>{
+    expect(facts(session,viewer).filter(f=>f.source===sourceId).flatMap(f=>f.deltas??[])).toEqual(expected);
+    return (session.getClientProjection(viewer).recentVisualEvents??[]).filter(e=>
+      e.seq>beforeVisual&&e.kind==='resource_delta'&&e.resource==='MANA'&&e.targetPlayerIds?.includes(playerId));
+  });
+  expect(visualReceipts[0]?.map(e=>e.delta)).toEqual([first,second]);
+  expect(new Set(visualReceipts[0]?.map(e=>e.eventId)).size).toBe(2);
+  expect(visualReceipts[0]![0]!.seq).toBeLessThan(visualReceipts[0]![1]!.seq);
+  expect(visualReceipts).toEqual(viewers.map(()=>visualReceipts[0]));
+});
