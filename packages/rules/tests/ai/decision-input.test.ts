@@ -13,10 +13,33 @@ const config = {
 it('reads production card colors and builds observed public memory in a native seven-seat round',()=>{
   const stock=new HeuristicPolicy();
   const inputs:AiDecisionInput[]=[];
-  const s=createMatchSession({...config,aiPolicy:{decide(i){inputs.push(i);return stock.decide(i);}}});
+  const choices=new Map<AiDecisionInput,ReturnType<HeuristicPolicy['decide']>['command']>();
+  const s=createMatchSession({...config,aiPolicy:{decide(i){
+    inputs.push(i);
+    const decision=stock.decide(i);
+    choices.set(i,decision.command);
+    return decision;
+  }}});
   expect(s.runUntilHumanInputOrRoundEnd()).toBe('round_end');
   const first=inputs.find(i=>i.view.phase==='advance'&&i.playerId==='p1')!;
   expect(first).toBeDefined();
+  const deployments=inputs.filter(i=>i.view.legalActions.some(a=>a.type==='deploy_player'));
+  expect(deployments).toHaveLength(7);
+  expect(deployments.every(i=>i.humanOpponentIds?.length===0)).toBe(true);
+  for (const i of deployments) {
+    const turn=inputs.find(a=>a.playerId===i.playerId && a.view.phase==='action' && a.laterActionPlayerIds);
+    expect(i.laterActionPlayerIds).toBeDefined();
+    expect(i.laterActionPlayerIds).toEqual(turn?.laterActionPlayerIds);
+  }
+  for (const i of deployments.slice(0,3)) {
+    expect(choices.get(i)).toMatchObject({locationId:'magic_workshop'});
+    const turns=inputs.filter(a=>a.view.phase==='action' && a.playerId===i.playerId);
+    expect(turns.some(t=>choices.get(t)?.type==='skip_normal_move')).toBe(true);
+    const attacks=turns.map(t=>choices.get(t)).filter(c=>c?.type==='stage_attack_card');
+    expect(attacks.length).toBeGreaterThan(0);
+    for (const c of attacks) expect(c).toMatchObject({faceDown:true});
+  }
+  expect(choices.get(deployments[6]!)).toMatchObject({locationId:'shinto'});
   const known=first.view.cards.filter(c=>c.zone==='hand'&&c.controllerPlayerId==='p1');
   expect(known.map(c=>c.definitionId)).toEqual(['card.cardq1','card.carda3','card.carda3']);
   const ctx=decisionContext(first);
@@ -69,4 +92,13 @@ it('honors transforms while counting public plays only, not private feedback or 
   expect(JSON.stringify(captured)).not.toContain('secret-card');
   const projected=captured?.view.cards.find(c=>c.instanceId===card.instanceId)!;
   expect(attributes(projected,decisionContext(captured!))).toEqual(['\u529b\u91cf']);
+});
+
+it('projects just the actual human opponents to a bot',()=>{
+  const stock=new HeuristicPolicy();
+  const inputs:AiDecisionInput[]=[];
+  const s=createMatchSession({...config,humanPlayerIds:['p6','p7'],aiPolicy:{decide(i){inputs.push(i);return stock.decide(i);}}});
+  for(let step=0;step<20 && !inputs.length;step++) if(!s.stepAiOnce().acted) break;
+  expect(inputs[0]?.humanOpponentIds).toEqual(['p6','p7']);
+  expect(s.getClientProjection('p1')).not.toHaveProperty('humanOpponentIds');
 });
