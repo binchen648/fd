@@ -358,7 +358,10 @@ function actionLabel(action: LegalAction, rawCards?: MatchSession['rawCards'], s
   if (action.type === 'confirm_staged_attack') return '确认打出攻击区';
   if (action.type === 'cancel_staged_attack') return '取消待确认攻击';
   if (action.type === 'play_card') return action.faceDown ? '盖放此牌' : '打出此牌';
-  if (action.type === 'use_ruler_seal_binding') return '使用裁决者令咒';
+  if (action.type === 'use_ruler_seal_binding') {
+    const seat = action.boundSeat ?? state?.players.find((p) => p.id === action.boundPlayerId)?.seat;
+    return seat !== undefined ? `使用裁决者令咒（${seat}号位）` : '使用裁决者令咒';
+  }
   if (action.type === 'activate_ability') {
     const sourceCard = state?.cards.find((card) => card.instanceId === action.cardInstanceId);
     const defId = sourceCard?.definitionId ?? '';
@@ -387,7 +390,9 @@ function actionLabel(action: LegalAction, rawCards?: MatchSession['rawCards'], s
 function mapLegalAction(action: LegalAction, index: number, ownerPlayerId: string, rawCards?: MatchSession['rawCards'], state?: RulesGameState): ClientAvailableAction {
   const backendCommand = action.type === 'choose_target'
     ? { type: 'choose_target' as const, decisionId: action.decisionId, selectedIds: action.candidates.slice(0, action.min) }
-    : action;
+    : action.type === 'use_ruler_seal_binding'
+      ? { type: 'use_ruler_seal_binding' as const, bindingId: action.bindingId }
+      : action;
   const sourceCard = 'cardInstanceId' in action
     ? state?.cards.find((card) => card.instanceId === action.cardInstanceId)
     : undefined;

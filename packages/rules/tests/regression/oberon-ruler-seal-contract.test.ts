@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { referenceSevenMasters } from '../acceptance/seven-roster-test-helpers';
+import { finishOpening, referenceSevenMasters } from '../acceptance/seven-roster-test-helpers';
 import { afterKiritsuguSetup } from '../../src/__tests__/kiritsugu-fixture-opening';
 import {
   advanceAbilityPhase,
@@ -109,5 +109,94 @@ describe('servant.oberon sc-oberon-1 reveal & Ruler Seal option 1 override (Gate
     expect(avenger).toBeDefined();
     expect(avenger!.ownerPlayerId).toBe(oberon.id);
     expect(avenger!.controllerPlayerId).toBe(oberon.id);
+  });
+
+  it('requires clicking avenger.other-attacks-power-plus-1 in battle phase before granting +1 power to other attacks', async () => {
+    const { calculateCardPower } = await import('../../src/ability/interpreter');
+    const session = createMatchSession({
+      seed: 20261221,
+      preserveRosterOrder: true,
+      humanPlayerIds: ['p1', 'p2', 'p3', 'p4', 'p5', 'p6', 'p7'],
+      startingMasterIds: [
+        'master.kiritsugu', 'master.kayneth', 'master.shinji', 'master.waver',
+        'master.maiya', 'master.irisviel', 'master.olga-marie',
+      ],
+      startingServantIds: [
+        'servant.oberon', 'servant.boudica', 'servant.diarmuid', 'servant.anastasia',
+        'servant.angra', 'servant.enkidu', 'servant.gil',
+      ],
+    });
+    finishOpening(session);
+    const s = session.state;
+    const p1 = s.players[0]!;
+    const round = s.round.roundNumber;
+    p1.locationId = 'miyama_town';
+    s.round.activePhase = 'action';
+    s.round.prioritySeat = p1.seat;
+
+    const avenger = {
+      instanceId: 'test-avenger-' + p1.id,
+      definitionId: 'card.x-avenger',
+      ownerPlayerId: p1.id,
+      controllerPlayerId: p1.id,
+      zone: 'attack_area' as const,
+      visibility: { scope: 'public' as const },
+    };
+    const otherAttack = {
+      instanceId: 'test-other-attack-' + p1.id,
+      definitionId: 'basic.strength.1',
+      ownerPlayerId: p1.id,
+      controllerPlayerId: p1.id,
+      zone: 'attack_area' as const,
+      visibility: { scope: 'public' as const },
+    };
+    s.cards.push(otherAttack);
+    s.abilityRuntime!.cardState[otherAttack.instanceId] = { active: true, faceDown: false, playedRound: round };
+    s.round.activePhase = 'battle';
+    const baselinePower = calculateCardPower(s, otherAttack.instanceId).value;
+    s.round.activePhase = 'action';
+
+    s.cards.push(avenger);
+    s.abilityRuntime!.cardState[avenger.instanceId] = { active: true, faceDown: false, playedRound: round };
+
+    // Not offered in action phase
+    expect(
+      session.projectToClientState(p1.id).view.legalActions.some(
+        (a) => a.type === 'activate_ability' && a.abilityId === 'avenger.other-attacks-power-plus-1',
+      ),
+    ).toBe(false);
+
+    // Advance to battle phase: before activating, otherAttack has baseline power only (no +1 yet)
+    s.round.activePhase = 'battle';
+    const powerBefore = calculateCardPower(s, otherAttack.instanceId).value;
+    expect(powerBefore).toBe(baselinePower);
+
+    const legalBattle = session.projectToClientState(p1.id).view.legalActions;
+    expect(
+      legalBattle.some(
+        (a) =>
+          a.type === 'activate_ability' &&
+          a.cardInstanceId === avenger.instanceId &&
+          a.abilityId === 'avenger.other-attacks-power-plus-1',
+      ),
+    ).toBe(true);
+
+    const actRes = session.dispatchPlayerAction(p1.id, {
+      type: 'activate_ability',
+      cardInstanceId: avenger.instanceId,
+      abilityId: 'avenger.other-attacks-power-plus-1',
+    });
+    expect(actRes.ok, JSON.stringify(actRes.rejection)).toBe(true);
+
+    expect(calculateCardPower(s, otherAttack.instanceId).value).toBe(powerBefore + 1);
+    expect(calculateCardPower(s, avenger.instanceId).value).toBe(0);
+
+    // Once per round limit enforced
+    const secondRes = session.dispatchPlayerAction(p1.id, {
+      type: 'activate_ability',
+      cardInstanceId: avenger.instanceId,
+      abilityId: 'avenger.other-attacks-power-plus-1',
+    });
+    expect(secondRes.ok).toBe(false);
   });
 });

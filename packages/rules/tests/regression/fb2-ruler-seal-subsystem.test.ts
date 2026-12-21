@@ -385,4 +385,24 @@ describe('P3-FB2-27 Ruler seal relationship subsystem', () => {
     expect(state.players[0]!.vp).toBe(issuerVp);
     expect(state.abilityRuntime!.pendingRulerSealRewards).toEqual([]);
   });
+
+  it('strips boundPlayerId/boundSeat from AI use_ruler_seal_binding commands before dispatch', async () => {
+    const { evaluateRulerUse } = await import('../../src/ai/evaluators/ruler-seal');
+    const { evaluateAction } = await import('../../src/ai/evaluators/action');
+    const { decisionContext } = await import('../../src/ai/context');
+    const session = new MatchSession({ seed: 20261221, humanPlayerIds: ['p1'] });
+    const s = session.state;
+    s.round.activePhase = 'action';
+    s.round.prioritySeat = 2;
+    const action = { type: 'use_ruler_seal_binding' as const, bindingId: 'binding-ai-1', boundPlayerId: 'p1', boundSeat: 1 };
+    const ctx = decisionContext({
+      playerId: 'p2',
+      seat: 2,
+      view: session.projectToClientState('p2').view,
+      config: { difficulty: 'standard', seed: 1 },
+      rulerSeals: { offers: [], alternateUse: [] },
+    });
+    expect(evaluateRulerUse(ctx, action)?.command).toEqual({ type: 'use_ruler_seal_binding', bindingId: 'binding-ai-1' });
+    expect(evaluateAction(ctx, action)?.command).toEqual({ type: 'use_ruler_seal_binding', bindingId: 'binding-ai-1' });
+  });
 });
