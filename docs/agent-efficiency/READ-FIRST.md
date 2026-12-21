@@ -27,9 +27,9 @@
 
 ## 1. 启动事实与缺失依赖
 
-每次核实实时 branch、完整 HEAD、工作区、本地可见 origin/main，及任务 Base/Owner/允许文件/Reservation。不得用 §7 冻结数字代替现状。本分支文档是待审核候选，合并前不声称正式主线已接入。
+每次核实实时 branch、完整 HEAD、工作区、本地可见 origin/main，及任务 Base/Owner/允许文件/Reservation。不得用 §7 冻结数字代替现状。下列缺失项是原盘点快照，不代替当前 checkout 核实；分支候选在合并前不得声称主线已接入。
 
-本分支缺失以下原入口，不能虚构可运行：
+历史盘点标记以下入口为缺失；核实本次 checkout 前，不得宣称可运行：
 - tools/fdkb.mjs、knowledge/INDEX.md、knowledge/README.md：原工作区为未跟踪工具/资料；若任务环境确有工具，可先 status 再按 taskId 查询 developer/reviewer context；UNKNOWN 不推断。没有语义服务时使用定向 Markdown/源码搜索，不声称已 RAG。
 - scripts/agent-efficiency/status.ts、scope.ts、registry.ts：本分支 MISSING；人工列受影响文件/检查，不用 npx 安装补齐。§3 原命令仅适用于工具实际存在的环境。
 - docs/agent-efficiency/CAPABILITY-INDEX.json：本分支和原 D:/fd 均 MISSING；A 维护的 P1 现有索引在外部 D:/fd-validation/fd-ab-integration-20261116-wt/docs/agent-efficiency/CAPABILITY-INDEX.json。只读参考，核对生成 SHA/状态，不能凭 TEST_EXISTS 宣称当前支持；不另建 Registry。
@@ -43,6 +43,14 @@
 主 Agent 派发同一份真实规范路径、章节、版本/hash 和验收清单给执行者与 R；不向 R 传开发者自评/PASS 建议。缺失只阻塞依赖该证据的结论；独立已授权定位继续。Skill 是方法，不能自带新规则。
 
 ## 2. 按任务读取并应用
+
+下表仅在 §0/§1 和对应角色路径之上补充按改动域必读的分册；根 [AGENTS.md](../../AGENTS.md) 是总纲，本文仍是完整阅读地图。分册是工程约束，不替换印文、裁定、P2-04 或准入依据。
+
+| 改动域 | 必读 |
+| --- | --- |
+| 规则、威力、权威回执、各视角及恢复 | [规则与投影红线](../engineering/rules-and-projection-redlines.md) |
+| V3 合法动作、私牌、播报、Buff、卡图与桌面布局 | [V3 前端红线](../engineering/v3-frontend-redlines.md) |
+| 基线、预约、资产、CI、DO 性能与证据分级 | [协作与门禁](../engineering/workflow-and-ci-standards.md) |
 
 ### A — Runtime
 
