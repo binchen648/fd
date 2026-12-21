@@ -13,14 +13,16 @@ const olga='master.olga-marie';
 const olive=olga+'.skill.ascension';
 const alien='master.u-olga-marie';
 
-it('registers the authentic U-Olga identity for replacement only, never ordinary room draft',()=>{
+it('registers the authentic U-Olga as both a direct draft option and the Olive Branch identity',()=>{
   expect(pack.rules.characters[alien]).toMatchObject({id:alien,kind:'master',name:'U-奥尔加玛丽',
-    publicInformation:{initialRoster:'replacement_only',role:'alien_god'}});
+    publicInformation:{initialRoster:'starting',role:'alien_god'}});
   const profile=pack.masters.find(master=>master.id===alien);
   expect(profile?.source.imagePath).toMatch(/181535_018\.png$/);
-  expect(profile?.skillCardIds).toEqual([]);
-  expect(listPlayableStartingMasterIds()).not.toContain(alien);
-  expect(()=>new MatchRoom({startingMasterIds:[alien,'master.bazett','master.kayneth','master.shinji','master.kiritsugu','master.maiya','master.gatou']})).toThrow(/master/i);
+  const expected=['muramasa','rasputin','douman'].map(key=>alien+'.skill.apostle-'+key);
+  expect(profile?.skillCardIds).toEqual(expected);
+  for (const id of expected) expect(pack.rules.cards[id]).toMatchObject({initialPlacement:'outside_game'});
+  expect(listPlayableStartingMasterIds()).toContain(alien);
+  expect(()=>new MatchRoom({startingMasterIds:[alien,olga,'master.bazett','master.kayneth','master.shinji','master.kiritsugu','master.maiya']})).not.toThrow();
 });
 
 it.each(['round-eight','round-nine','formal-incomplete-catalogue'] as const)('uses real unlocked Olive Branch for %s: replacement or elimination substitution',lane=>{
@@ -41,7 +43,7 @@ it.each(['round-eight','round-nine','formal-incomplete-catalogue'] as const)('us
   const unlock=session.dispatchPlayerAction(p.id,{type:'activate_ability',cardInstanceId:source.instanceId,abilityId:'sc-shakespeare-2.role-reversal'});
   expect(unlock.ok,JSON.stringify(unlock.rejection)).toBe(true);
   if(lane==='formal-incomplete-catalogue'){
-    expect(runtime.pack.characters?.[alien]?.publicInformation.initialRoster).toBe('replacement_only');
+    expect(runtime.pack.characters?.[alien]?.publicInformation.initialRoster).toBe('starting');
     const restored=restoreMatchSession(session.serializeSession());
     expect(oliveBranchSource(restored.state,p.id)?.definitionId).toBe(olive);
     const rt=restored.state.abilityRuntime!;

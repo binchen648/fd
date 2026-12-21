@@ -6,7 +6,7 @@
   "class": "Master",
   "publicInformation": {
     "type": "master_package",
-    "initialRoster": "replacement_only",
+    "initialRoster": "starting",
     "role": "alien_god",
     "printedText": "地球国家元首-你是【异星神】。当你于非高潮回合赢得一场战斗时，进行【扩张】。若你于第八回合结束时仍未进行过【扩张】，你淘汰。\n神之使徒-游戏开始时，将【使徒·千子村正】【使徒·拉斯普京】和【使徒·芦屋道满】加入你的技能区。",
     "identityText": "扩张-以游戏外的【异闻带】高潮局势牌替换一张相应的高潮局势牌。【异闻带】局势牌所使用的相应事件牌不视为相应异闻带的事件牌。"
