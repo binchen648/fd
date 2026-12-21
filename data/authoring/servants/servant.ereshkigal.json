@@ -105,7 +105,7 @@
       },
       "playRequirements": [
         {
-          "type": "controller_mana_at_least",
+          "type": "skill_zone_mana_at_least",
           "value": 8
         }
       ],
@@ -196,7 +196,7 @@
       },
       "playRequirements": [
         {
-          "type": "controller_mana_at_least",
+          "type": "skill_zone_mana_at_least",
           "value": 8
         }
       ],
@@ -336,7 +336,7 @@
       },
       "playRequirements": [
         {
-          "type": "controller_mana_at_least",
+          "type": "skill_zone_mana_at_least",
           "value": 8
         }
       ],

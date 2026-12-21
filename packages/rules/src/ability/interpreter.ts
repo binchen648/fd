@@ -4744,15 +4744,8 @@ function condition(s: GameState, ctx: EffectContext, c: RuleNode): boolean {
     case 'close_active_controlled_card':
       return isCloseActiveControlledCardRequirement(c) && !!activeClosePrerequisite(s, ctx.controllerId, c);
     case 'robin_no_other_skill_in_batch': return Object.keys(c).length===1 && definition(s,ctx.sourceCardId)?.id===ROBIN_MASK;
-    case 'skill_zone_mana_at_least': {
-      if (card(s, ctx.sourceCardId).zone !== 'skill' || holdsAtLeastMana(s, p.id, Number(c.value))) return true;
-      if(c.value===8&&akashaLowManaSource(s,card(s,ctx.sourceCardId)))return true;
-      const cardDef = definition(s, ctx.sourceCardId);
-      if (c.value === 8 && Object.keys(c).every(k => k === 'type' || k === 'value' || (k === 'negated' && c.negated === undefined)) &&
-          hasActivatedOrtlindeMana(s, card(s, ctx.sourceCardId))) return true;
-      if (cardDef && (hasPlayRuleException(cardDef, 'skill_zone_mana_at_least') || hasControllerSkillManaException(s, ctx.controllerId))) return true;
-      return false;
-    }
+    case 'skill_zone_mana_at_least':
+      return satisfiesSkillZoneManaGate(s, p.id, ctx.sourceCardId, c);
     case 'event_location_is_source_event_battlefield': return !!ctx.eventSource &&
       (ctx.event?.locationId ?? ctx.event?.battlefieldId) === moonEventEffectLocation(s,ctx.eventSource.locationId as LocationId);
     case 'combat_occurs_at_source_event_battlefield': return !!ctx.eventSource &&
@@ -5071,6 +5064,33 @@ function cardsCanPlayInAuthoredBatch(s: GameState, ids: readonly string[]): bool
   return !definitions.some((d,i)=>d?.id===ROBIN_MASK &&
     d.playRequirements.some(r=>r.type==='robin_no_other_skill_in_batch') &&
     definitions.some((other,j)=>j!==i && (other?.cardType==='servant_skill'||other?.cardType==='master_skill')));
+}
+function isSkillZoneManaGateRequirement(cardDef: AuthoringCard, req: RuleNode): boolean {
+  if (req.type === 'skill_zone_mana_at_least') return true;
+  return ['master_skill', 'servant_skill'].includes(cardDef.cardType) &&
+    (req.type === 'controller_mana_at_least' || req.type === 'min_mana') &&
+    Number(req.value) === 8 &&
+    req.negated !== true;
+}
+function satisfiesSkillZoneManaGate(
+  s: GameState,
+  playerId: string,
+  sourceId: string,
+  req: RuleNode,
+  waiveEightManaGate = false,
+): boolean {
+  const c = card(s, sourceId);
+  const threshold = Number(req.value);
+  if (c.zone !== 'skill' || holdsAtLeastMana(s, playerId, threshold)) return true;
+  const cardDef = definition(s, sourceId);
+  if (threshold === 8 && req.negated !== true) {
+    if (waiveEightManaGate || akashaLowManaSource(s, c) || bazettSwordPrivileges(s, sourceId).dayTwo) return true;
+    if (cardDef && ['master_skill', 'servant_skill'].includes(cardDef.cardType) && akihaThresholdApplies(s, playerId, 10)) return true;
+    if (Object.keys(req).every(k => k === 'type' || k === 'value' || k === 'source' || (k === 'negated' && req.negated === undefined)) &&
+        hasActivatedOrtlindeMana(s, c)) return true;
+  }
+  if (cardDef && (hasPlayRuleException(cardDef, 'skill_zone_mana_at_least') || hasControllerSkillManaException(s, playerId))) return true;
+  return false;
 }
 function hasControllerSkillManaException(s: GameState, controllerId: string): boolean {
   const controller = player(s,controllerId);
@@ -7633,9 +7653,11 @@ function playFailure(s: GameState, p: string, sourceId: string, faceDown = false
     return 'sole_play_this_round_active';
   }
   const requirements = d.playRequirements.concat(nodes(d.cardFace.requirements)).filter(r => str(r.type));
-  if (!requirements.every(r => advanceGroupException && r.type === 'controller_seat_in_first_half' ||
-      (waiveEightManaGate || bazettSwordPrivileges(s,sourceId).dayTwo ||
-        c.zone === 'skill' && ['master_skill','servant_skill'].includes(d.cardType) && akihaThresholdApplies(s,p,10)) && r.type === 'skill_zone_mana_at_least' && r.value === 8 && Object.keys(r).length === 2 || condition(s, context(s, sourceId, ''), r))) return 'play_requirement';
+  if (!requirements.every(r =>
+      (advanceGroupException && r.type === 'controller_seat_in_first_half') ||
+      (isSkillZoneManaGateRequirement(d, r)
+        ? satisfiesSkillZoneManaGate(s, p, sourceId, r, waiveEightManaGate)
+        : condition(s, context(s, sourceId, ''), r)))) return 'play_requirement';
 
   if (!faceDown && (!ignoreManaCost || typeof d.cardFace.cost === 'object')) {
     let cost: number;
@@ -23665,8 +23687,11 @@ export function projectAbilityState(s: GameState, viewerId: string): AbilityPlay
           if (reasonCode === 'play_requirement') {
             const def = definition(s, c.instanceId);
             const reqs = def ? def.playRequirements.concat(nodes(def.cardFace.requirements)).filter(req => str(req.type)) : [];
-            const failed = reqs.find(req => !condition(s, context(s, c.instanceId, ''), req));
-            if (failed?.type === 'skill_zone_mana_at_least') reasonCode = 'skill_zone_mana_at_least';
+            const failed = reqs.find(req =>
+              def && isSkillZoneManaGateRequirement(def, req)
+                ? !satisfiesSkillZoneManaGate(s, viewerId, c.instanceId, req)
+                : !condition(s, context(s, c.instanceId, ''), req));
+            if (failed && def && isSkillZoneManaGateRequirement(def, failed)) reasonCode = 'skill_zone_mana_at_least';
           }
           return { cardInstanceId: c.instanceId, faceDown, ...classification, ...(reasonCode ? { reasonCode } : {}) };
         });
