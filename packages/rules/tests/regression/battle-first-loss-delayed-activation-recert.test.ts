@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { listEventRuleCandidates, moveEventRuleCandidates } from '../../src/ability/event-rule';
 
 import {
   advanceAbilityPhase,
@@ -8,7 +9,7 @@ import {
   restoreMatchSession,
   resolveBattlefield,
 } from '../../src/index';
-import { createPostOpeningSession as createMatchSession } from '../acceptance/seven-roster-test-helpers';
+import { createPostOpeningSession as createMatchSession, humans, referenceSevenServants } from '../acceptance/seven-roster-test-helpers';
 
 const OLGA_PLAYER_ID = 'p4';
 const ASTRONOMY_ID = 'master.olga-marie.skill.astronomical-science';
@@ -249,6 +250,76 @@ describe('P3-B17 Olga first-loss ACTIVATE TO14 recertification', () => {
     });
     expect(session.state.cards.find((card) => card.instanceId === trismegistusInstanceId)?.zone).toBe('skill');
     expect(activatedCount(session)).toBe(0);
+  });
+
+  it('does not reactivate the native skill removed by Return Silence when its first loss also stages Astronomy', () => {
+    const { session, trismegistusInstanceId } = prepareBattleSession();
+    const target = session.state.cards.find(card => card.instanceId === trismegistusInstanceId)!;
+    target.zone = 'field';
+    target.visibility = { scope: 'public' };
+    session.state.abilityRuntime!.cardState[target.instanceId]!.active = true;
+    session.state.abilityRuntime!.transformedReturnSilenceSourceCardIds = [target.instanceId];
+    const { resolvedBattles, freshScoringLogs } = resolveAndScoreTwoBattles(session);
+    expect(session.state.cards.find(c => c.instanceId === target.instanceId)?.zone).toBe('removed_from_game');
+    const bridge = battleBridge(session);
+    bridge.queuePostScoringBattleEvents(resolvedBattles, freshScoringLogs, new Map());
+    bridge.flushPostScoringBattleEvents();
+    const restored = restoreMatchSession(session.serializeSession());
+    for (const match of [session, restored]) {
+      advanceAbilityPhase(match.state, 'round_end', 1);
+      expect(match.state.abilityRuntime!.pendingDelayedActivations).toEqual([]);
+      expect(match.state.cards.find(c => c.instanceId === target.instanceId)?.zone).toBe('removed_from_game');
+      expect(activatedCount(match)).toBe(0);
+    }
+  });
+  it('continues the R10 battle pass with normal Olga and Drake and two public events', () => {
+    const session = createMatchSession({
+      seed: 73, preserveRosterOrder: true, humanPlayerIds: humans,
+      eventPoolId: 'event-set.witch_on_the_holy_night',
+      startingMasterIds: ['shinji', 'kayneth', 'olga-marie', 'maiya', 'akiha', 'irisviel', 'gatou'].map(id => 'master.' + id),
+      startingServantIds: [referenceSevenServants[0]!, referenceSevenServants[2]!, 'servant.drake', ...referenceSevenServants.slice(3)],
+    });
+    const state = session.state;
+    const runtime = state.abilityRuntime!;
+    Object.assign(state.round, { roundNumber: 10, activePhase: 'battle', startingSeat: 1, prioritySeat: 3 });
+    state.currentSituationModifiers = [];
+    state.eventPlacements = [];
+    state.closedLocations = ['shinto', 'recon'];
+    for (const p of state.players) {
+      p.status = ['p1', 'p3', 'p5'].includes(p.id) ? 'active' : 'eliminated';
+      if (p.status === 'active') p.locationId = p.id === 'p1' ? 'magic_workshop' : 'miyama_town';
+      else delete p.locationId;
+      p.vp = p.id === 'p1' ? 34 : p.id === 'p3' ? 10 : 39;
+      p.mana = 9;
+    }
+    const grief = state.cards.find(c => c.ownerPlayerId === 'p3' && c.definitionId === TRISMEGISTUS_ID)!;
+    grief.zone = 'field';
+    grief.visibility = { scope: 'public' };
+    runtime.cardState[grief.instanceId] = { active: true, faceDown: false, playedRound: 10 };
+    runtime.transformedReturnSilenceSourceCardIds = [grief.instanceId];
+    activateAttack(session, 'p5');
+    for (const name of ['howl_at_moon', 'witch_on_the_holy_night']) {
+      const eventCardId = 'event.witch_on_the_holy_night.' + name;
+      const event = listEventRuleCandidates(state, runtime.pack, ['event_deck']).find(c => c.eventCardId === eventCardId)!;
+      moveEventRuleCandidates(state, runtime.pack, [event.token], 'event_battlefield', { locationId: 'miyama_town', visibility: 'public' });
+    }
+    expect(session.passPriority('p3').ok).toBe(true);
+    expect(session.passPriority('p5').ok).toBe(true);
+    expect(session.state.log.some(l => l.message === 'return_silence:miyama_town' && l.payload?.sourceCardId === grief.instanceId)).toBe(true);
+    expect(session.state.cards.find(c => c.instanceId === grief.instanceId)?.zone).toBe('removed_from_game');
+    expect(session.state.abilityRuntime!.pendingDelayedActivations).toEqual([]);
+    expect(activatedCount(session)).toBe(0);
+  });
+  it('rejects a removed target without a native Return Silence receipt', () => {
+    const { session, trismegistusInstanceId } = prepareBattleSession();
+    const { resolvedBattles, freshScoringLogs } = resolveAndScoreTwoBattles(session);
+    const bridge = battleBridge(session);
+    bridge.queuePostScoringBattleEvents(resolvedBattles, freshScoringLogs, new Map());
+    bridge.flushPostScoringBattleEvents();
+    session.state.cards.find(c => c.instanceId === trismegistusInstanceId)!.zone = 'removed_from_game';
+    const before = structuredClone(session.state);
+    expect(() => advanceAbilityPhase(session.state, 'round_end', 1)).toThrow(/must be in skill/);
+    expect(session.state).toEqual(before);
   });
 
   it('fails missing-target round_end atomically after a valid authoritative first-loss stage', () => {

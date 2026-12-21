@@ -21171,6 +21171,21 @@ function consumeDelayedActivations(s: GameState, event: AbilityEvent): void {
     if (!isActivateCardByIdTrigger(ability) || str(ability.effects[0]?.definitionId) !== entry.definitionId) {
       reject('resolution_failed', 'Delayed activation semantic contract changed before round end');
     }
+    // Native Return Silence settlement permanently retires this
+    // native card. First loss can be dispatched after retirement in the same battle.
+    if (source.definitionId === 'master.olga-marie.skill.astronomical-science' &&
+        entry.definitionId === 'master.olga-marie.skill.trismegistus-grief') {
+      const owned = s.cards.filter(c => c.ownerPlayerId === entry.controllerId && c.definitionId === entry.definitionId);
+      const target = owned.length === 1 ? owned[0] : undefined;
+      if (target?.controllerPlayerId === entry.controllerId &&
+          target.zone === 'removed_from_game' && r.cardState[target.instanceId]?.active === false &&
+          s.log.some(log => log.type === 'battle_resolved' &&
+            log.message.startsWith('return_silence:') &&
+            log.payload?.sourceCardId === target.instanceId &&
+            Array.isArray(log.payload?.loserIds) && log.payload.loserIds.includes(entry.controllerId) &&
+            doHasProcessedEvent(r.processedEvents,
+              `battle:${entry.round}:${log.message.slice('return_silence:'.length)}`))) continue;
+    }
     executeAbility(s, context(s, entry.sourceCardId, entry.abilityId, event));
   }
 }
