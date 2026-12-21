@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
 
@@ -18,4 +19,17 @@ it('archives the four source-backed Goredolf cards without public admission', ()
   expect(ascension.printedText).toMatch(/\+6.+败者失去2/);
   const pack = readFileSync('data/packs/fd-playtest-v1/pack.json', 'utf8');
   expect(pack).not.toContain('master.goredolf');
+});
+
+it('makes the four reviewed source images portable without a private CHM extract', () => {
+  const candidate = JSON.parse(readFileSync('data/authoring-candidates/master.goredolf.json', 'utf8'));
+  const images = JSON.parse(readFileSync('data/authoring-candidates/master-goredolf/source-images.json', 'utf8'));
+  expect(images).toHaveLength(4);
+  expect(images.map((entry: { path: string }) => entry.path.split('/').at(-1)))
+    .toEqual(candidate.sources[0].imageOrder.map((path: string) => path.split('/').at(-1)));
+  for (const entry of images) {
+    const png = readFileSync(entry.path);
+    expect(png.subarray(0, 8).toString('hex')).toBe('89504e470d0a1a0a');
+    expect(createHash('sha256').update(png).digest('hex')).toBe(entry.sha256);
+  }
 });
