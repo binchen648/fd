@@ -37,6 +37,17 @@ it.each(['gatou','fiore'] as const)('native Okita takes the public colour burst 
   });
   const found = () => game.battleHistory.find(b=>b.battlefieldId===here);
   let checked = false;
+  // This test measures Okita's response to an actual 25-power threat.
+  // Spell out Kintoki's legal prelude so general AI policy tuning cannot move that threshold.
+  const rivalPrelude = [
+    { type: 'skip_normal_move' },
+    { type: 'stage_attack_card', id: 'p1-servant.kintoki.skill.sc-kintoki-1' },
+    { type: 'stage_attack_card', id: 'p1-servant.kintoki.skill.sc-kintoki-2' },
+    { type: 'confirm_staged_attack' },
+    { type: 'play_card', id: 'p1-master.waver.command-spell' },
+    { type: 'pass_turn' },
+  ] as const;
+  let rivalStep = 0;
   for (let i=0; i<110 && !found(); i++) {
     const id = game.getClientProjection(me).priorityPlayerId;
     const view = game.getPlayerView(id);
@@ -47,6 +58,20 @@ it.each(['gatou','fiore'] as const)('native Okita takes the public colour burst 
     if(place){expect(game.dispatchPlayerAction(id,place).ok).toBe(true);continue;}
     if(view.phase==='preparation'||(view.phase==='advance'&&!view.pendingDecision&&!view.responseWindow&&!view.legalActions.some(a=>a.type==='deploy_player'))){
       expect(game.passPriority(id).ok).toBe(true);continue;
+    }
+    if (view.phase === 'action' && id === 'p1') {
+      const expected = rivalPrelude[rivalStep++];
+      expect(expected).toBeDefined();
+      if (expected?.type === 'pass_turn') {
+        expect(game.passPriority(id).ok).toBe(true);
+        continue;
+      }
+      const command = view.legalActions.find(a => a.type === expected!.type &&
+        (!('id' in expected!) || ('cardInstanceId' in a && a.cardInstanceId === expected!.id)) &&
+        (!('faceDown' in a) || a.faceDown !== true));
+      expect(command, JSON.stringify(expected)).toBeDefined();
+      expect(game.dispatchPlayerAction(id, command!).ok).toBe(true);
+      continue;
     }
     if(view.phase==='action'&&id===me&&!checked){
       const self=view.players.find(p=>p.id===me)!;

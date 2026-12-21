@@ -1,4 +1,6 @@
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
+import { HeuristicPolicy } from '../../src/ai/heuristic-policy';
+import type { AiDecisionInput } from '../../src/ai/types';
 import { createMatchRoom, restoreMatchRoom } from '../../src/match-room';
 import { validLogicalDayCycleState } from '../../src/ability/logical-day-cycle';
 import { clearTransientCardTransformState } from '../../src/ability/card-instance-state';
@@ -26,7 +28,44 @@ it('retires the actual face-up Fragarach on first-round cleanup and restores the
   expect(restore(opening).session!.state.round.roundNumber).toBe(1);
   expect(() => restore(opening, { ...auth, persistenceSecret: 'wrong-test-room-secret' })).toThrow();
 
-  expect(s.runFullMatch({ maxRounds: 1 })).toBe('round_end');
+  // Choose the real face-up play explicitly. The regression protects round
+  // cleanup and signed restore, not whether the current bot favours Fragarach.
+  const decide = HeuristicPolicy.prototype.decide;
+  let p4Action = 0;
+  const p4Prelude = ['move', 'refill', 'basic', 'sword', 'confirm', 'seal', 'pass'] as const;
+  const policy = vi.spyOn(HeuristicPolicy.prototype, 'decide').mockImplementation(function (this: HeuristicPolicy, input: AiDecisionInput) {
+    if (input.playerId === 'p2' && input.view.phase === 'action') {
+      const move = input.view.legalActions.find(a => a.type === 'normal_move' && a.locationId === 'shinto');
+      if (move) return { command: move, reasonCode: 'fixture.bazett-opponent', score: 1 };
+    }
+    if (input.playerId !== 'p4') return decide.call(this, input);
+    const legal = input.view.legalActions;
+    if (input.view.phase === 'advance') {
+      const command = legal.find(a => a.type === 'deploy_player' && a.locationId === 'magic_workshop');
+      if (command) return { command, reasonCode: 'fixture.bazett', score: 1 };
+    }
+    if (input.view.phase !== 'action' || p4Action >= p4Prelude.length) return decide.call(this, input);
+    const step = p4Prelude[p4Action++];
+    if (step === 'pass') return { command: { type: 'pass_turn' }, reasonCode: 'fixture.bazett', score: 1 };
+    const sword = input.view.cards.find(c => c.definitionId === swordDefinition && c.ownerPlayerId === 'p4');
+    const command = legal.find(a => {
+      switch (step) {
+        case 'move': return a.type === 'normal_move' && a.locationId === 'shinto';
+        case 'refill': return a.type === 'activate_ability' && a.abilityId === 'command-spell.gain-mana';
+        case 'basic': return a.type === 'stage_attack_card' && !a.faceDown && a.cardInstanceId === 'p4-card.carda1-1';
+        case 'sword': return a.type === 'stage_attack_card' && !a.faceDown && a.cardInstanceId === sword?.instanceId;
+        case 'confirm': return a.type === 'confirm_staged_attack';
+        case 'seal': return a.type === 'play_card' && a.cardInstanceId === 'p4-master.bazett.command-spell';
+      }
+    });
+    expect(command, step).toBeDefined();
+    return { command: command!, reasonCode: 'fixture.bazett', score: 1 };
+  });
+  try {
+    expect(s.runFullMatch({ maxRounds: 1 })).toBe('round_end');
+  } finally {
+    policy.mockRestore();
+  }
   expect(s.battleHistory.length).toBeGreaterThan(0);
   expect(s.logs.some(e => e.type === 'ai_decision')).toBe(true);
   const sword = s.state.cards.find(c => c.definitionId === swordDefinition)!;
