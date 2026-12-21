@@ -148,7 +148,7 @@ export function assessRoundRoute(ctx: Context, route: Route, localScore: number)
 
   const resources = location === 'magic_workshop' && route.type === 'deploy_player'
     ? Math.min(4+workshopSources,self.manaCap-self.mana)*0.9*weights.manaConservation : 0;
-  const evaluate = (line:HandLine,seals:number) => {
+  const evaluate = (line:HandLine & {skillVp?:number},seals:number) => {
     const safe=forecast(-1,line,seals), likely=forecast(0,line,seals), upside=forecast(1,line,seals);
     const [a,b,c]=battleRiskWeights(laterThreats);
     const gain=a*safe.gain + b*likely.gain + c*upside.gain;
@@ -159,7 +159,11 @@ export function assessRoundRoute(ctx: Context, route: Route, localScore: number)
     const utility=gain*1.35*weights.vpGreed + resources - cost - exposedInvestmentCost(laterThreats,winChance,cost)
       + Math.max(-8,Math.min(8,localScore))*0.12;
     const deficit=(safe.deficit+2*likely.deficit+upside.deficit)/4;
-    const score=pressured || atFinal ? pressureScore*100-Math.min(9,deficit)*8+utility : utility;
+    // A safe Independent Action route that clears all three forecasts does
+    // not need a battle win. Keep it above speculative combat utility and
+    // seat noise, without changing the scoring of any uncertified escape.
+    const safeExit = pressured && !fighting && (line.skillVp ?? 0) > 0 && pressureScore === 7 ? 50 : 0;
+    const score=pressured || atFinal ? pressureScore*100-Math.min(9,deficit)*8+utility+safeExit : utility;
     return {score,winShare,pressureScore};
   };
   let score=-Infinity;
