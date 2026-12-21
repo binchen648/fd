@@ -90,6 +90,11 @@ function feasible(ctx: Context, offer: LegalAction, { command }: Choice): boolea
     const bid = command.terrainBid ?? 0;
     if (!Number.isSafeInteger(bid) || bid < 0 || bid > Math.min(command.maxTerrainBid ?? 0, ctx.self.vp)) return false;
   }
+  if (command.type === 'use_ruler_seal_binding') {
+    return offer.type === 'use_ruler_seal_binding'
+      && command.bindingId === offer.bindingId
+      && Object.keys(command).length === 2;
+  }
   return command === offer;
 }
 
