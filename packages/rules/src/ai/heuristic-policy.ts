@@ -1,3 +1,4 @@
+import { positionBias, roundPlan } from './timing';
 import type { LegalAction } from '../ability/types';
 import { decisionContext, type Choice, type Context } from './context';
 import { preferColourBurst } from './evaluators/okita-burst';
@@ -106,6 +107,15 @@ export class HeuristicPolicy implements AiPolicy {
     for (const offer of actions) {
       const next = tactic?.command === offer ? tactic : evaluate(ctx, offer, compareRoutes);
       if (!next || !Number.isFinite(next.score) || !feasible(ctx, offer, next)) continue;
+      if (next.score > -100 && (offer.type==='deploy_player' || offer.type==='normal_move' || offer.type==='skip_normal_move')) {
+        const location=offer.type==='skip_normal_move'?ctx.self.locationId:offer.locationId;
+        if (location) {
+          const deploying=offer.type==='deploy_player';
+          const cost=offer.type==='normal_move' ? offer.manaCost??0 : deploying ? offer.entryManaCost??0 : 0;
+          next.score+=positionBias(ctx,location,deploying,next.reasonCode.startsWith('route.'))
+            +roundPlan(ctx,location,deploying,cost);
+        }
+      }
       next.score += (random() * 2 - 1) * ctx.weights.noiseLevel;
       if (!best || next.score > best.score) best = next;
     }

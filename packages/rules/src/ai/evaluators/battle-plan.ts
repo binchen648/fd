@@ -1,3 +1,4 @@
+import { burstBias } from '../timing';
 import type { ActivateAbilityAction, LegalAction, PlayCardAction, StageAttackCardAction } from '../../ability/types';
 import { EACH_VERIFIED_WIN_SEAL } from '../../ability/seal-runtime-contract';
 import { resolveStandardRoundEnd } from '../../core/elimination-resolver';
@@ -221,7 +222,13 @@ export function preferRegularBattlePlay(ctx: Context, actions: readonly LegalAct
     const insurance = exposedInvestmentCost(field?.laterThreats ?? 0,projected.winChance,manaCost);
     // With native ordering, retain scarce hand strength when two lines buy the same outcome.
     const tiebreak = field && !ctx.input.laterActionPlayerIds ? Math.min(30,power)*0.055 : -Math.min(60,handPowerSpent)*0.035;
-    const value = projected.score - manaCost - insurance + tiebreak;
+    // Keep the forecast dominant. Only reward late spending that can win.
+    const timing = picks.reduce((sum,p) => {
+      if (p.faceDown || independentActionId(ctx.cards.get(p.cardInstanceId),self.id)) return sum;
+      const bias = burstBias(ctx,p.cardInstanceId);
+      return sum + (bias > 0 && !projected.winChance ? 0 : bias * 0.24);
+    },0);
+    const value = projected.score - manaCost - insurance + tiebreak + timing;
     const line = { action, value, objectiveChance: projected.objectiveChance,
       investment: manaCost + projected.sealCost + Math.min(60,handPowerSpent)*0.035 };
     if (!portfolio.conserve || line.investment < portfolio.conserve.investment - epsilon ||

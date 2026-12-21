@@ -1,3 +1,5 @@
+import { timingById } from '../roster';
+import { burstBias } from '../timing';
 import type { ActivateAbilityAction, LegalAction } from '../../ability/types';
 import type { Choice, Context } from '../context';
 import { locationScore, situationBonus } from './deploy';
@@ -21,9 +23,27 @@ function ability(ctx: Context, action: ActivateAbilityAction): Choice | undefine
   const seal = /command[-_.]?(spell|seal)/i.test(action.abilityId);
   const combat = /battle|power|combat|boost|attack|mana.burst/i.test(action.abilityId);
   let score = 1 + weights.aggression / 2;
+  if (action.abilityId.endsWith('sc-shuten-1.place-banquet') ||
+      (action.abilityId.endsWith('sc-ozymandias-1.place-temple') &&
+       ['shinto','miyama_town'].includes(self.locationId ?? '') && ctx.rivals.length)) score += 4;
+  if (!seal && !recovery && ctx.input.view.phase === 'action') {
+    const tag=timingById[ctx.cards.get(action.cardInstanceId)?.definitionId??''];
+    const powerSkill=tag==='burst' || tag==='allIn' || tag==='gift' || tag==='combo';
+    const timing=burstBias(ctx,action.cardInstanceId);
+    if (self.locationId==='magic_workshop') {
+      if (powerSkill && /power|boost|mana.burst/i.test(action.abilityId)) score-=12;
+    } else if (timing>0 || combat || powerSkill) score+=timing;
+  }
   if (combat && !shouldParticipate(ctx)) score -= 8;
   if (seal && !climax) score -= 3 * weights.manaConservation;
   if (recovery) score += self.mana < 4 && self.mana < self.manaCap ? 4 : -4;
+  if (self.masterCardId==='master.rin') {
+    if (action.abilityId==='rin.gem.gandr') {
+      score=ctx.rivals.length && ctx.gap>=0 && ['miyama_town','shinto'].includes(self.locationId??'') ? 3 : -4;
+    }
+    if (action.abilityId==='rin.gem.mana') score=self.mana<Math.min(8,self.manaCap)?3:-4;
+    if (action.abilityId==='rin.gem.exchange') score=self.handCount>=2 && !ctx.rivals.length ? 0.5 : -4;
+  }
   // An available seal is not a reason to move again or keep boosting an uncontested field.
   if (action.abilityId === 'command-spell.free-move') score = -5;
   if (seal && combat && (ctx.rivals.length === 0 || gap < 0)) score = -5;
@@ -49,8 +69,11 @@ export function evaluateAction(ctx: Context, action: Action): Choice | undefined
       const power = (card?.currentPower ?? 1) + (card ? situationBonus(ctx, card, self.locationId) : 0);
       const save = weights.manaConservation * (climax ? 0.25 : self.mana <= cost + 2 ? 1.4 : 0.65);
       const faceUp = 1 + power * weights.aggression - cost * save;
-      const bluff = weights.bluffFaceDown + (climax ? -1 : 0);
-      const score = (action.faceDown ? bluff : faceUp) - (shouldParticipate(ctx) ? 0 : 12);
+      const bluff = weights.bluffFaceDown + (climax ? -1 : 0)
+        + (self.masterCardId==='master.iliya' && !climax && self.mana<self.manaCap ? 0.7 : 0);
+      const visible = faceUp + burstBias(ctx, action.cardInstanceId);
+      const quiet = self.locationId==='magic_workshop' && !card?.requiredAdditionalPlay;
+      const score = (action.faceDown ? bluff : quiet ? Math.min(visible,bluff-5) : visible) - (shouldParticipate(ctx) ? 0 : 12);
       return choice(score, action.faceDown ? 'action.bluff' : 'action.play');
     }
   }
