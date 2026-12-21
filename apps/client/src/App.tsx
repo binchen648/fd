@@ -1,5 +1,6 @@
 import { lazy, Suspense } from 'react';
 import { FdPeripheralApp } from './prototype/peripheral/FdPeripheralApp';
+import { MobileLandscapeShell } from './components/MobileLandscapeShell';
 // The old table imported these shared document resets as a side effect. V3 needs
 // them independently of that table, including on a direct load of the menu.
 import './styles/arcane-tokens.css';
@@ -26,5 +27,9 @@ export default function App() {
   if (import.meta.env.DEV && DeveloperApp && shouldUseDeveloperApp()) {
     return <Suspense fallback={null}><DeveloperApp /></Suspense>;
   }
-  return <FdPeripheralApp />;
+  return (
+    <MobileLandscapeShell>
+      <FdPeripheralApp />
+    </MobileLandscapeShell>
+  );
 }

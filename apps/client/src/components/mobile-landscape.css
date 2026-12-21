@@ -1,0 +1,179 @@
+/* Mobile Landscape Viewport & Fullscreen Overlay */
+
+.fd-mobile-viewport {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100dvh;
+  overflow: hidden;
+  background: #070a14;
+  touch-action: manipulation;
+  overscroll-behavior: none;
+}
+
+.fd-mobile-stage {
+  position: relative;
+  transform-origin: top left;
+  overflow: hidden;
+}
+
+/* Override 100vw / 100vh / 100dvh inside scaled mobile landscape stage so root fills the virtual canvas */
+.fd-mobile-stage[data-mobile-scaled='true'] .v3-table-root,
+.fd-mobile-stage[data-mobile-scaled='true'] .v3-table-root[data-log],
+.fd-mobile-stage[data-mobile-scaled='true'] .fd-peri-shell,
+.fd-mobile-stage[data-mobile-scaled='true'] .fd-peri-play-host,
+.fd-mobile-stage[data-mobile-scaled='true'] .v3-vfx-causal-svg,
+.fd-mobile-stage[data-mobile-scaled='true'] .fd-vfx-comet-svg {
+  width: 100% !important;
+  height: 100% !important;
+  min-height: 100% !important;
+  max-height: 100% !important;
+}
+
+.fd-mobile-stage[data-mobile-scaled='true'] .fd-peri-phaser-stage canvas {
+  width: 100% !important;
+  height: 100% !important;
+  margin: 0 !important;
+  display: block;
+}
+
+/* Compact floating fullscreen / landscape lock button (mobile only) */
+.fd-mobile-fs-btn {
+  position: fixed;
+  top: max(3px, env(safe-area-inset-top));
+  right: max(6px, env(safe-area-inset-right));
+  z-index: 9990;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  border: 1px solid rgba(228, 186, 96, 0.36);
+  background: rgba(8, 11, 22, 0.72);
+  color: #f4e2b8;
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: 0.02em;
+  opacity: 0.78;
+  backdrop-filter: blur(6px);
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.fd-mobile-fs-btn:active {
+  transform: scale(0.96);
+  background: rgba(24, 30, 52, 0.94);
+}
+
+/* Portrait rotate-to-landscape guidance overlay */
+.fd-mobile-rotate-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding:
+    max(20px, env(safe-area-inset-top))
+    max(20px, env(safe-area-inset-right))
+    max(20px, env(safe-area-inset-bottom))
+    max(20px, env(safe-area-inset-left));
+  background:
+    radial-gradient(ellipse 80% 55% at 50% 35%, rgba(44, 58, 104, 0.42), transparent 72%),
+    linear-gradient(180deg, rgba(6, 8, 16, 0.96) 0%, rgba(10, 14, 26, 0.98) 100%);
+  color: #f4e7c8;
+  text-align: center;
+  touch-action: manipulation;
+}
+
+.fd-mobile-rotate-card {
+  width: min(340px, 100%);
+  padding: 28px 22px 24px;
+  border-radius: 16px;
+  border: 1px solid rgba(228, 186, 96, 0.36);
+  background: rgba(12, 16, 30, 0.92);
+  box-shadow: 0 20px 56px rgba(0, 0, 0, 0.65);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+}
+
+.fd-mobile-rotate-icon {
+  width: 56px;
+  height: 56px;
+  color: #e4ba60;
+  animation: fd-phone-tilt 2.2s ease-in-out infinite;
+}
+
+@keyframes fd-phone-tilt {
+  0%, 15% { transform: rotate(0deg); }
+  45%, 70% { transform: rotate(-90deg); }
+  100% { transform: rotate(0deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fd-mobile-rotate-icon {
+    animation: none;
+    transform: rotate(-90deg);
+  }
+}
+
+.fd-mobile-rotate-title {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: #fff3d6;
+}
+
+.fd-mobile-rotate-desc {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.55;
+  color: #b7c2da;
+}
+
+.fd-mobile-rotate-hint {
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: rgba(228, 186, 96, 0.12);
+  border: 1px solid rgba(228, 186, 96, 0.28);
+  font-size: 12px;
+  line-height: 1.45;
+  color: #f3d794;
+}
+
+.fd-mobile-rotate-actions {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 4px;
+}
+
+.fd-mobile-rotate-primary {
+  width: 100%;
+  padding: 11px 16px;
+  border-radius: 10px;
+  border: 1px solid #f6dc9c;
+  background: linear-gradient(180deg, #d7b269 0%, #9b7332 100%);
+  color: #120d05;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.fd-mobile-rotate-secondary {
+  width: 100%;
+  padding: 9px 14px;
+  border-radius: 10px;
+  border: 1px solid rgba(183, 194, 218, 0.24);
+  background: transparent;
+  color: #9ba8c4;
+  font-size: 13px;
+  cursor: pointer;
+}

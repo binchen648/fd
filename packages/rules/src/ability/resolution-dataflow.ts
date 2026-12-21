@@ -2419,6 +2419,7 @@ function moveCardInstance(transaction: AbilityResolutionTransaction, cardInstanc
   }
   const found = transaction.workingState.cards.find((candidate) => candidate.instanceId === cardInstanceId);
   if (!found) throw new ResolutionRuntimeError('missing_card', `Missing card '${cardInstanceId}'.`);
+  const fromZone = found.zone;
   found.zone = zone;
   found.visibility = zone === 'field' || zone === 'attack_area' || zone === 'removed_from_game'
     ? { scope: 'public' }
@@ -2427,6 +2428,15 @@ function moveCardInstance(transaction: AbilityResolutionTransaction, cardInstanc
     transaction.workingState.abilityRuntime.cardState[cardInstanceId]!.active = false;
     delete transaction.workingState.abilityRuntime.cardState[cardInstanceId]!.boardLocationId;
     clearTransientCardTransformState(transaction.workingState, cardInstanceId);
+  }
+  if (fromZone === 'removed_from_game' && zone === 'skill') {
+    const rt = transaction.workingState.abilityRuntime;
+    if (rt?.cardState[cardInstanceId]) delete rt.cardState[cardInstanceId]!.removeAtRoundEnd;
+    const def = rt?.pack.cards[found.definitionId];
+    const limiter = def?.abilities.find(
+      (a) => a.execution.mode === 'automatic' && a.limit?.type === 'per_game' && a.limit?.scope === 'this_card',
+    );
+    if (rt && limiter) delete rt.abilityUsage[`play:${cardInstanceId}:${limiter.id}`];
   }
 }
 

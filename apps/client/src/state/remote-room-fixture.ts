@@ -372,6 +372,7 @@ export function projectRemoteRoomFixture(projection: MatchRoomProjection): Playt
         mana: player.mana,
         totalPower: player.totalPower,
         ...(player.effectDefeated ? { effectDefeated: true } : {}),
+        ...(player.eliminated ? { eliminated: true } : {}),
         commandSpells: player.commandSpells ?? 3,
         isSelf: player.id === viewerId,
         servantRevealed: Boolean(player.servantPackage),

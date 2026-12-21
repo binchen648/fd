@@ -6543,14 +6543,16 @@ export class MatchSession {
     };
     for (const card of this.state.cards.filter(candidate => {
       if (candidate.zone === 'attack_area' || spentShadowRealm(candidate)) return true;
-      // First Sun closed early follows §11.4 (return to its owner's skill
-      // zone), then §11.6 consumes that same marked physical card at round end.
-      if (candidate.zone !== 'skill' || candidate.definitionId !== 'servant.tezcat.skill.sc-tezcat-3' ||
-          candidate.controllerPlayerId !== candidate.ownerPlayerId) return false;
+      // Rule 11.6 consumes a marked once-per-game non-residual skill at round
+      // end even if another effect already closed it back into its owner's skill zone.
+      if (candidate.zone !== 'skill' || candidate.controllerPlayerId !== candidate.ownerPlayerId) return false;
       const closed = runtime?.cardState[candidate.instanceId];
-      return closed?.active === false && closed.faceDown === false && closed.removeAtRoundEnd === true &&
-        closed.playedRound === this.state.round.roundNumber &&
-        runtime?.abilityUsage[`play:${candidate.instanceId}:sc-tezcat-3.seal-play-cost`] === 1;
+      if (!(closed?.active === false && closed.faceDown === false && closed.removeAtRoundEnd === true &&
+          closed.playedRound === this.state.round.roundNumber)) return false;
+      if (candidate.definitionId === 'servant.tezcat.skill.sc-tezcat-3') {
+        return runtime?.abilityUsage[`play:${candidate.instanceId}:sc-tezcat-3.seal-play-cost`] === 1;
+      }
+      return true;
     })) {
       if (this.state.abilityRuntime?.cardState[card.instanceId]?.temporaryAttack) continue;
       const definition = this.state.abilityRuntime?.pack.cards[card.definitionId] ?? this.rawCards.get(card.definitionId);
