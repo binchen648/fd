@@ -248,7 +248,13 @@ export function projectRemoteRoomFixture(projection: MatchRoomProjection): Playt
     }
     return true;
   });
-  const ownSkillCards = viewerId ? visibleCards.filter(card => card.ownerPlayerId === viewerId && card.zone === 'skill' &&
+  const ownSkillCards = viewerId ? visibleCards.filter(card => card.ownerPlayerId === viewerId &&
+    (card.zone === 'skill' ||
+      // This active master card has no physical battlefield slot. Keep its one
+      // authorized face in the same owner's inspectable lane when it opens.
+      (hasMatchingCatalog && card.definitionId==='master.ryuunosuke.skill.s2' &&
+        card.zone==='field' && !card.boardLocationId && card.controllerPlayerId===viewerId &&
+        card.publiclyVisible===true && card.faceDown!==true)) &&
     !card.masterAscension && !card.temporaryAttack) : [];
   const knownKind = (definitionId: string | undefined) =>
     hasMatchingCatalog && definitionId ? ruleFaces[definitionId]?.cardType ?? publishedFaces.get(definitionId)?.cardType : undefined;

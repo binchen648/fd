@@ -1107,14 +1107,21 @@ it('switches the visible physical Art and keeps the ordinary seal original scope
   const projection=buildProjection();
   const match=projection.match!;
   match.contentPack={id:contentLibrary.pack.id,version:contentLibrary.pack.version,definitionHash:contentLibrary.rules.definitionHash};
-  const art={instanceId:'native-art',definitionId:'master.ryuunosuke.skill.s2',ownerPlayerId:'p1',zone:'skill'};
+  const art={instanceId:'native-art',definitionId:'master.ryuunosuke.skill.s2',ownerPlayerId:'p1',zone:'skill',controllerPlayerId:'p1',publiclyVisible:false};
   match.view.cards=[art,{instanceId:'seal',definitionId:'master.ryuunosuke.command-spell',ownerPlayerId:'p1',zone:'skill',
     commandSpell:{name:'令咒',rulesText:'现有令咒规则'}}];
   const image=(id:string)=>projectRemoteRoomFixture(projection)?.cards.find(c=>c.instanceId===id)?.imageUrl;
   expect(image('native-art')).toContain('/master-ryuunosuke/01.png');
   expect(image('seal')).toContain('/master-ryuunosuke/03.png');
   art.zone='field';
+  art.publiclyVisible=true;
   expect(image('native-art')).toContain('/master-ryuunosuke/02.png');
+  expect(projectRemoteRoomFixture(projection)?.self.masterSkills?.filter(id=>id==='native-art')).toEqual(['native-art']);
+  expect(projectRemoteRoomFixture(projection)?.self.attackArea).not.toContain('native-art');
+  match.view.cards=[{...art,ownerPlayerId:'p2',controllerPlayerId:'p2'}];
+  expect(projectRemoteRoomFixture(projection)?.self.masterSkills).not.toContain('native-art');
+  match.view.cards=[{...art,faceDown:true,publiclyVisible:false}];
+  expect(projectRemoteRoomFixture(projection)?.self.masterSkills).not.toContain('native-art');
   match.view.cards=[{instanceId:'opaque',ownerPlayerId:'p2',zone:'skill',faceDown:true}];
   expect(image('opaque')).toBeUndefined();
 });
