@@ -15,7 +15,8 @@ export function isGoredolfOpeningEffect(effect: RuleNode | undefined): boolean {
 export function goredolfOpeningPlan(state:GameState, ctx:Pick<EffectContext,'controllerId'|'sourceCardId'|'abilityId'|'event'>) {
   const pack=state.abilityRuntime?.pack;
   const source=state.cards.find(c=>c.instanceId===ctx.sourceCardId);
-  if (!pack || state.round.roundNumber!==1 || state.round.activePhase!=='round_start' ||
+  // The native setup dispatch is in preparation; a paused opening resumes in round_start.
+  if (!pack || state.round.roundNumber!==1 || !['preparation','round_start'].includes(state.round.activePhase) ||
       ctx.abilityId!==GOREDOLF_OPENING || ctx.event?.type!=='game_start' || ctx.event.id!=='match-session-game-start' ||
       source?.definitionId!=='master.goredolf.skill.s1' || source.ownerPlayerId!==ctx.controllerId ||
       source.controllerPlayerId!==ctx.controllerId || source.zone!=='skill' ||
