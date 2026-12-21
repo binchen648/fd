@@ -1,3 +1,5 @@
+import { committedGoredolfResolve, GOREDOLF_ASCENSION, GOREDOLF_RESOLVE, goredolfOwnTurnMovementLocked } from './goredolf-round-commitment';
+import { goredolfOpeningPlan, GOREDOLF_OPENING, GOREDOLF_OPENING_TARGET, isGoredolfOpeningEffect } from './goredolf-opening';
 import {gravityUse,gravityAwardKey,acceptsGravityNp,npId,npAction} from './uolga-gravity-np';
 import {doumanTerrainActivated} from './uolga-apostle-terrain';
 import { GRAVITY_CHOICE, startGravity, gravityDecision, commitGravity } from './uolga-gravity-unlock';
@@ -319,6 +321,7 @@ import {
   ResolutionRuntimeError,
   isResultBindingProductionBridgeRouteCandidate,
   isResultBindingProductionBridgeSemantic,
+  ownFistDiscardPowerBridgeModifier,
   type KnownEffectResult,
 } from './resolution-dataflow';
 import type {
@@ -727,6 +730,7 @@ function sasakiSilenceDenies(s: GameState, controllerId: string, sourceId: strin
 // Keep live eligibility out of structural restore validation. Only unpaid
 // activation choices may become cancel-only; paid follow-ups retain their targets.
 function uncommittedPhaseChoice(s: GameState, d: PendingDecision): boolean {
+  if (d.target.id === 'other_fist' && ownFistDiscardPowerBridgeModifier(restoredAbility(s, d.context.sourceCardId, d.context.abilityId))) return true;
   if (d.context.resourceCostKey !== undefined) {
     const a = restoredAbility(s, d.context.sourceCardId, d.context.abilityId);
     if (a && hasFixedResourceCosts(a.cost)) return fixedResourcePaymentState(s, d.context, a) === 'unpaid';
@@ -2462,18 +2466,38 @@ function sionClassExTraining(s:GameState, origin:CardInstance, preview=false) {
   return undefined;
 }
 
-/** A previous mandatory opening choice, such as Kiritsugu’s deck swap, may have occupied the single prompt. */
-export function resumeSionOpeningTraining(s: GameState): boolean {
+const MATCH_START_EVENT_ID='match-session-game-start';
+const mandatoryOpeningSources: Readonly<Record<string,readonly [string,string]>> = {
+  'magus-killer.setup':['master.kiritsugu.skill.magus-killer','master.kiritsugu'],
+  'sion.s1.training':['master.sion.skill.s1','master.sion'],
+  [GOREDOLF_OPENING]:['master.goredolf.skill.s1','master.goredolf'],
+};
+
+function isMandatoryOpeningSource(s:GameState,t:TriggeredAbility):boolean {
+  const pair=mandatoryOpeningSources[t.abilityId];
+  const c=pair && s.cards.find(card=>card.instanceId===t.cardInstanceId);
+  return !!c && c.definitionId===pair[0] && c.zone==='skill' && c.ownerPlayerId===t.controllerId &&
+    c.controllerPlayerId===t.controllerId && s.players.some(p=>p.id===t.controllerId && p.masterCardId===pair[1] && p.status==='active');
+}
+
+/** Drain only the outstanding mandatory opening abilities, never re-emit game_start. */
+export function resumeMandatoryMatchOpening(s:GameState):boolean {
   const r=s.abilityRuntime;
-  const eventId='match-session-game-start';
-  if (!r || s.round.roundNumber!==1 || !doHasProcessedEvent(r.processedEvents, eventId) ||
+  if (!r || s.round.roundNumber!==1 || s.round.activePhase!=='round_start' ||
+      !doHasProcessedEvent(r.processedEvents,MATCH_START_EVENT_ID) ||
       r.pendingDecision || r.responseWindows.length || r.hostRequests.length) return false;
-  const source=s.cards.find(c=>c.definitionId==='master.sion.skill.s1'&&c.zone==='skill'&&c.controllerPlayerId===c.ownerPlayerId);
-  if (!source || !s.players.some(p=>p.id===source.ownerPlayerId&&p.masterCardId==='master.sion'&&p.status==='active') ||
-      s.cards.some(c=>c.generatedBy===source.instanceId&&r.cardState[c.instanceId]?.trainingCover) ||
-      !r.pack.cards[source.definitionId]?.abilities.some(a=>a.id==='sion.s1.training'&&a.activation.trigger==='game_start')) return false;
-  executeAbility(s,context(s,source.instanceId,'sion.s1.training',{id:eventId,type:'game_start'}));
-  return !!runtime(s).pendingDecision;
+  const event={id:MATCH_START_EVENT_ID,type:'game_start'};
+  for (const t of collectTriggeredAbilities(s,event)) {
+    if (!isMandatoryOpeningSource(s,t)) continue;
+    const a=abilityDefinition(s,t.cardInstanceId,t.abilityId);
+    if (a.kind!=='forced_trigger' || a.activation.trigger!=='game_start') continue;
+    if (t.abilityId==='sion.s1.training') {
+      if (s.cards.some(c=>c.generatedBy===t.cardInstanceId&&r.cardState[c.instanceId]?.trainingCover)) continue;
+    } else if (abilityLimitReached(s,t.cardInstanceId,a)) continue;
+    executeAbility(s,context(s,t.cardInstanceId,t.abilityId,event));
+    if (runtime(s).pendingDecision || runtime(s).responseWindows.length || runtime(s).hostRequests.length) return true;
+  }
+  return false;
 }
 
 function trainedClassExSchoolOriginalName(s:GameState,school:CardInstance,target:CardInstance):string|undefined {
@@ -3456,6 +3480,16 @@ function hasLivePublicShakespeareApplause(s: GameState, instanceId?: string): bo
       c.visibility.scope === 'public' && isActiveCardSource(s, c.instanceId)));
 }
 
+function liveGoredolfAscension(s:GameState, owner:string):CardInstance|undefined {
+  const r=runtime(s);
+  if (r.preventEffects || !s.players.some(p=>p.id===owner && p.masterCardId==='master.goredolf' && p.status==='active')) return;
+  return s.cards.find(c=>c.definitionId==='master.goredolf.skill.ascension' && c.ownerPlayerId===owner && c.controllerPlayerId===owner &&
+    !!exactMasterAscensionDefinition(s,c) && s.cards.some(provider=>provider.instanceId===c.generatedBy &&
+      provider.definitionId==='servant.shakespeare.skill.sc-shakespeare-2' && provider.ownerPlayerId===owner) &&
+    isActiveAbilitySource(s,c.instanceId) && !cardTextSuppressionSource(s,c.instanceId) &&
+    definition(s,c.instanceId,c)?.abilities.some(a=>a.id===GOREDOLF_ASCENSION && a.kind==='passive'));
+}
+
 function liveSiegAscension(s:GameState,playerId:string,abilityId:string):CardInstance|undefined {
   const r=runtime(s), p=s.players.find(p=>p.id===playerId&&p.masterCardId===SIEG_MASTER&&p.status==='active');
   if(!p||r.preventEffects)return;
@@ -3551,6 +3585,11 @@ export function calculateCardPower(s: GameState, sourceId: string, environmental
     }
   }
   const firstPlayerLine=result.lines.length;
+  if(source.definitionId==='master.goredolf.deck.fist' && source.zone==='attack_area' && active(s,sourceId) &&
+      liveGoredolfAscension(s,source.controllerPlayerId)) {
+    result.value+=6;
+    result.lines.push({label:'别掉队了！ +6',value:result.value});
+  }
   if(source.zone==='attack_area'&&active(s,sourceId)&&runtime(s).abilityUsage['akasha:overload-power:'+sourceId]===s.round.roundNumber){
     const n=akashaTemporary(s,source)?2:akashaPermanent(s,source)?3:0;
     if(n){result.value+=n;result.lines.push({label:n===2?'akasha.s6.boil':'akasha.s5.exception',value:result.value});}
@@ -3785,10 +3824,12 @@ function abilityExplicitlyIgnoresCardMovementRestrictions(a: AuthoringAbility): 
     modifier.operation === 'ignore' && modifier.rule === 'enter_or_leave_current_battlefield');
 }
 function persistentMovementLockBlocksTarget(s: GameState, ctx: EffectContext, target: RuleNode): boolean {
-  if (!movementLockedByPersistentRule(s, ctx.controllerId) && !rulerSealMovementLocked(s, ctx.controllerId)) return false;
+  const selfLocked=goredolfOwnTurnMovementLocked(s,ctx.controllerId);
+  if (!selfLocked && !movementLockedByPersistentRule(s, ctx.controllerId) && !rulerSealMovementLocked(s, ctx.controllerId)) return false;
   const a = abilityDefinition(s, ctx.sourceCardId, ctx.abilityId);
   const isMovementTarget = a.effects.some((effect) => effect.type === 'move_player' && str(effect.to) === str(target.id));
-  return isMovementTarget && !abilityExplicitlyIgnoresCardMovementRestrictions(a);
+  if (selfLocked && isMovementTarget && !target.targetRef) return true;
+  return isMovementTarget && (movementLockedByPersistentRule(s,ctx.controllerId) || rulerSealMovementLocked(s,ctx.controllerId)) && !abilityExplicitlyIgnoresCardMovementRestrictions(a);
 }
 // Printed Fierce March changes the cost only in this selected-play resolution.
 function fierceMarchDiscount(s: GameState, ctx: EffectContext, effect: RuleNode | undefined, instanceId: string): number {
@@ -4121,6 +4162,7 @@ function sionAbyssOptions(s: GameState, ctx: EffectContext): string[] {
 }
 
 function candidates(s: GameState, ctx: EffectContext, target: RuleNode): string[] {
+  if (target.id===GOREDOLF_OPENING_TARGET && ctx.abilityId===GOREDOLF_OPENING) return goredolfOpeningPlan(s,ctx)?.candidates ?? [];
   if (target.id === ANGRA_DISCARD || target.id === ANGRA_WINNER) {
     const pending = s.abilityRuntime?.pendingDecision;
     return pending && pending.target === target && pending.context === ctx && validAngraVergState(s)
@@ -6212,7 +6254,23 @@ function canChooseBattleLossWaiver(s: GameState, sourceId: string, a: AuthoringA
   return !s.battleResults.some(result => result.battlefieldId === event.battlefieldId);
 }
 
+function goredolfFistWarningBattlefield(
+  s: GameState, source: CardInstance, a: AuthoringAbility, actor: string, event?: AbilityEvent,
+): LocationId | undefined {
+  const effect=a.effects[0];
+  if (a.id!=='goredolf.warning' || source.definitionId!=='master.goredolf.deck.fist' ||
+      a.effects.length!==1 || effect?.type!=='goredolf_declare_fist_warning' || Object.keys(effect).length!==1 ||
+      phase(s)!=='combat' || event || source.ownerPlayerId!==actor || source.controllerPlayerId!==actor ||
+      source.zone!=='attack_area' || !active(s,source.instanceId) || runtime(s).cardState[source.instanceId]?.faceDown) return;
+  const battlefield=player(s,actor).locationId;
+  return isBattlefield(s,battlefield) && !isClosedBattlefield(s,battlefield) ? battlefield : undefined;
+}
+
 function canActivate(s: GameState, sourceId: string, a: AuthoringAbility, event?: AbilityEvent): boolean {
+  if (a.id==='goredolf.warning' || a.effects.some(e=>e.type==='goredolf_declare_fist_warning')) {
+    const source=card(s,sourceId);
+    if (!goredolfFistWarningBattlefield(s,source,a,source.controllerPlayerId,event)) return false;
+  }
   if (a.effects.some(e=>e.type==='record_master_directive' && rinGemDirective(e.directive))) {
     const source=card(s,sourceId);
     return !event && !cardTextSuppressionSource(s,sourceId) && !!availableRinGem(s,source.controllerPlayerId,sourceId,a);
@@ -11307,6 +11365,28 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
       if (!accepted(ability)) reject('unsupported', 'Unsupported card-play cost or power shape');
       break;
     }
+    case 'goredolf_commit_resolve': {
+      const source=card(s,ctx.sourceCardId);
+      if (a.id!==GOREDOLF_RESOLVE || a.effects.length!==1 || Object.keys(effect).length!==1 ||
+          phase(s)!=='advance' || ctx.event || p.masterCardId!=='master.goredolf' ||
+          source.definitionId!=='master.goredolf.skill.s2' || source.zone!=='skill' ||
+          source.ownerPlayerId!==p.id || source.controllerPlayerId!==p.id || cardTextSuppressionSource(s,source.instanceId)) {
+        reject('illegal_action','Resolve requires its original master skill in Advance');
+      }
+      r.events.push({type:'goredolf_resolve_committed',playerId:p.id,sourceCardId:source.instanceId,
+        abilityId:a.id,roundNumber:s.round.roundNumber});
+      break;
+    }
+    case 'goredolf_declare_fist_warning': {
+      const source=card(s,ctx.sourceCardId);
+      const battlefield=goredolfFistWarningBattlefield(s,source,a,p.id,ctx.event);
+      if (!battlefield) {
+        reject('illegal_action','Fist warning requires its active source in a battle');
+      }
+      r.events.push({type:'goredolf_fist_warning_declared',playerId:p.id,sourceCardId:source.instanceId,
+        abilityId:a.id,battlefieldId:battlefield,roundNumber:s.round.roundNumber});
+      break;
+    }
     case SABER_ARM_WIN:
     case SABER_DECLARE_WIN: {
       const source=card(s,ctx.sourceCardId);
@@ -13471,6 +13551,7 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
         const preEntry = preEntryEngagedPlayerIds(s, from, destination);
         const retained=effect.retainOriginalTerrain===true&&from&&from!==destination?ownedTerrainBase(s,mover.id,from):undefined;
         const ownVoluntary = mover.id===ctx.controllerId && isVoluntaryAbilityUse(a);
+        if (ownVoluntary && goredolfOwnTurnMovementLocked(s,mover.id)) reject('movement_locked','Resolve forbids moving during your own turn');
         const consentApplies = !rocket && movers.length === 1 && (ownVoluntary || mover.id !== ctx.controllerId) &&
           bitenPaymentTransactions.has(s);
         const entry = consentApplies || ownVoluntary
@@ -14166,6 +14247,14 @@ function findPendingTargetRestoreSpec(
   a: AuthoringAbility,
   effects: RuleNode[],
 ): PendingTargetRestoreSpec | undefined {
+  if (a.id===GOREDOLF_OPENING && isGoredolfOpeningEffect(effects[0])) {
+    if (Object.prototype.hasOwnProperty.call(ctx.selections,GOREDOLF_OPENING_TARGET)) return;
+    const plan=goredolfOpeningPlan(s,ctx);
+    if (!plan?.count) return;
+    const target=a.targets.find(t=>t.id===GOREDOLF_OPENING_TARGET);
+    if (!target) return;
+    return {target,candidates:plan.candidates,min:plan.count,max:plan.count,remainingEffects:effects};
+  }
   if(a.id.startsWith(MOONBACK_PAIR)) {
     const parts=moonbackPairParts(s,ctx.sourceCardId,a.id);
     const move=parts.find(p=>p.id==='command-spell.free-move');
@@ -18163,6 +18252,8 @@ function executeResolutionEffects(s: GameState, ctx: EffectContext, effects: Rul
           const fromLocationId = movingPlayer.locationId;
           if (!fromLocationId || fromLocationId === toLocationId) reject('resolution_failed', 'Movement requires a different current location.');
           const preEntry = preEntryEngagedPlayerIds(state, fromLocationId, toLocationId);
+          if (playerId===ctx.controllerId && isVoluntaryAbilityUse(movementAbility) && goredolfOwnTurnMovementLocked(state,playerId))
+            reject('movement_locked','Resolve forbids moving during your own turn');
           const entry=playerId===ctx.controllerId&&isVoluntaryAbilityUse(movementAbility)
             ? quoteAmakusaVoluntaryEntry(state,playerId,toLocationId,ctx.controllerId):undefined;
           if(entry&&!entry.affordable)reject('insufficient_command_seals','Not enough command seals to enter this battlefield');
@@ -22505,6 +22596,39 @@ function processEventWithinDispatch(s: GameState, event: AbilityEvent, openingUp
       creditVp: input => commitObservedAbilityVictoryPoints(s, input),
     });
   }
+  if(event.type==='after_controller_wins_battle' && event.playerId) {
+    const actor=event.playerId;
+    const proof=trustedBattleOutcome(s,event,actor,'win');
+    const fact=proof && r.events.find(e=>e.type==='goredolf_fist_warning_declared' && e.playerId===actor &&
+      e.abilityId==='goredolf.warning' && e.roundNumber===s.round.roundNumber && sameBattlefield(s,e.battlefieldId,proof.battlefieldId));
+    const source=fact?.sourceCardId && s.cards.find(c=>c.instanceId===fact.sourceCardId);
+    const once='goredolf.warning:settled:'+actor+':'+s.round.roundNumber;
+    if (proof?.battlePhaseResolutionId==='battle-phase:'+s.round.roundNumber && source &&
+        source.definitionId==='master.goredolf.deck.fist' && source.ownerPlayerId===actor && source.controllerPlayerId===actor &&
+        source.zone==='attack_area' && active(s,source.instanceId) && !r.cardState[source.instanceId]?.faceDown && !r.abilityUsage[once]) {
+      r.abilityUsage[once]=1;
+      const p=player(s,actor);
+      commitObservedAbilityVictoryPoints(s,{controllerId:actor,playerId:actor,sourceCardId:source.instanceId,
+        abilityId:'goredolf.warning',after:p.vp+4,details:{battleResultId:proof.resultId}});
+    }
+  }
+  if ((event.type==='after_controller_wins_battle'||event.type==='after_controller_loses_battle') && event.playerId) {
+    const actor=event.playerId, loss=event.type==='after_controller_loses_battle';
+    const proof=trustedBattleOutcome(s,event,actor,loss?'lose':'win');
+    const source=proof && committedGoredolfResolve(s,actor);
+    const ascension=!loss && source ? liveGoredolfAscension(s,actor) : undefined;
+    const key='goredolf.resolve:settle:'+actor+':'+(loss?'loss:'+s.round.roundNumber:proof?.resultId);
+    if (proof?.battlePhaseResolutionId==='battle-phase:'+s.round.roundNumber && source && !r.abilityUsage[key] &&
+        (loss || ascension)) {
+      r.abilityUsage[key]=1;
+      for(const id of loss?[actor]:[...new Set(proof.loserIds)].filter(id=>!proof.winners.includes(id))) {
+        if (!loss && isProtectedFromOpponentEffects(s,id,actor)) continue;
+        const target=player(s,id);
+        commitObservedAbilityVictoryPoints(s,{controllerId:actor,playerId:id,sourceCardId:loss?source.instanceId:ascension!.instanceId,
+          abilityId:loss?GOREDOLF_RESOLVE:GOREDOLF_ASCENSION,after:Math.max(0,target.vp-2),details:{battleResultId:proof.resultId}});
+      }
+    }
+  }
   if(event.type==='after_controller_wins_battle'){offerBlueMagicRewards(s,event);offerNeutralWinnerActions(s,event);}
   if(event.type==='after_battle_result_determined'){expireCoreRetentionAfterBattle(s,event);settleIdleRestBattleMana(s,event);}
   applyIndiaCycleEvent(s,event);
@@ -22736,6 +22860,8 @@ function processEventWithinDispatch(s: GameState, event: AbilityEvent, openingUp
     drainBattleStart(s);
   }
   for (const t of splitBattleStart ? [] : triggered) {
+    if (event.type==='game_start' && event.id===MATCH_START_EVENT_ID && isMandatoryOpeningSource(s,t) &&
+        (runtime(s).pendingDecision || runtime(s).responseWindows.length || runtime(s).hostRequests.length)) continue;
     if (!s.cards.some(c => c.instanceId === t.cardInstanceId)) continue;
     const a = abilityDefinition(s, t.cardInstanceId, t.abilityId);
     if (isAcceptedBattlePaidCostRefundAbility(a) || isAcceptedOriginStillnessPrintedCostAbility(a)) {

@@ -2,7 +2,7 @@
   "schemaVersion": "fd-playtest-evidence-report-v1",
   "packId": "fd-playtest-v1",
   "summary": {
-    "masters": 34,
+    "masters": 35,
     "servants": 102,
     "events": 80,
     "blockingIssues": 0
@@ -2872,6 +2872,84 @@
       "htmPath": "chm-extract/卧藤门司.htm",
       "imagePath": "chm-extract/图包/ScreenShot_2025-10-29_222924_628.png",
       "imageIndex": 1,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
+      "entityId": "master.goredolf",
+      "displayName": "戈尔德鲁夫·穆吉克",
+      "entityKind": "master",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/戈尔德鲁夫·穆吉克.htm",
+      "imagePath": "chm-extract/图包/ScreenShot_2025-10-30_183705_864.png",
+      "imageIndex": 0,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
+      "entityId": "master.goredolf.deck.fist",
+      "displayName": "戈夫铁拳",
+      "entityKind": "generated",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/戈尔德鲁夫·穆吉克.htm",
+      "imagePath": "chm-extract/图包/ScreenShot_2025-10-30_183710_608.png",
+      "imageIndex": 3,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
+      "entityId": "master.goredolf.overview",
+      "displayName": "戈尔德鲁夫·穆吉克",
+      "entityKind": "master_overview",
+      "capabilityStatus": "FULL",
+      "htmPath": "chm-extract/戈尔德鲁夫·穆吉克.htm",
+      "imagePath": "chm-extract/图包/ScreenShot_2025-10-30_183705_864.png",
+      "imageIndex": 0,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
+      "entityId": "master.goredolf.skill.ascension",
+      "displayName": "别掉队了！",
+      "entityKind": "master_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/戈尔德鲁夫·穆吉克.htm",
+      "imagePath": "chm-extract/图包/ScreenShot_2025-10-30_183720_528.png",
+      "imageIndex": 4,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
+      "entityId": "master.goredolf.skill.s1",
+      "displayName": "铁腕绅士",
+      "entityKind": "master_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/戈尔德鲁夫·穆吉克.htm",
+      "imagePath": "chm-extract/图包/ScreenShot_2025-10-30_183705_864.png",
+      "imageIndex": 1,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
+      "entityId": "master.goredolf.skill.s2",
+      "displayName": "愚者的决意",
+      "entityKind": "master_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/戈尔德鲁夫·穆吉克.htm",
+      "imagePath": "chm-extract/图包/ScreenShot_2025-10-30_183705_864.png",
+      "imageIndex": 2,
       "reviewedAgainstImage": true,
       "issueCodes": [
         "SOURCE_ASSET_UNVERIFIED"
@@ -12579,6 +12657,48 @@
       "code": "SOURCE_ASSET_UNVERIFIED",
       "message": "master.gatou.skill.seeker source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-10-29_222924_628.png",
       "entityId": "master.gatou.skill.seeker",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "master.goredolf source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-10-30_183705_864.png",
+      "entityId": "master.goredolf",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "master.goredolf.deck.fist source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-10-30_183710_608.png",
+      "entityId": "master.goredolf.deck.fist",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "master.goredolf.overview source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-10-30_183705_864.png",
+      "entityId": "master.goredolf.overview",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "master.goredolf.skill.ascension source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-10-30_183720_528.png",
+      "entityId": "master.goredolf.skill.ascension",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "master.goredolf.skill.s1 source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-10-30_183705_864.png",
+      "entityId": "master.goredolf.skill.s1",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "master.goredolf.skill.s2 source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-10-30_183705_864.png",
+      "entityId": "master.goredolf.skill.s2",
       "field": "source.imagePath",
       "blocking": false
     },
