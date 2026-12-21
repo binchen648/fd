@@ -1,5 +1,6 @@
 export const fdRealAssetManifest = {
   "entities": {
+    "master.ryuunosuke": "/assets/fd/real/chm-used/masters/master-ryuunosuke/00.png",
     "master.u-olga-marie": "/assets/fd/real/alien-god/u-olga-marie.png",
     "master.shirou-emiya": "/assets/fd/real/chm-used/masters/master-shirou-emiya/00.png",
     "master.rin": "/assets/fd/real/chm-used/masters/master-rin/00.png",
@@ -43,6 +44,12 @@ export const fdRealAssetManifest = {
     "servant.kintoki": "/assets/fd/real/chm-used/servants/servant-kintoki/00.png"
   },
   "cards": {
+    "master.ryuunosuke.overview": "/assets/fd/real/chm-used/masters/master-ryuunosuke/00.png",
+    "master.ryuunosuke.skill.s1": "/assets/fd/real/chm-used/masters/master-ryuunosuke/00.png",
+    "master.ryuunosuke.skill.s2.closed": "/assets/fd/real/chm-used/masters/master-ryuunosuke/01.png",
+    "master.ryuunosuke.skill.s2": "/assets/fd/real/chm-used/masters/master-ryuunosuke/02.png",
+    "master.ryuunosuke.command-spell": "/assets/fd/real/chm-used/masters/master-ryuunosuke/03.png",
+    "master.ryuunosuke.skill.ascension": "/assets/fd/real/chm-used/masters/master-ryuunosuke/04.png",
     // U-Olga, the Alien God identity, and the seven separately reviewed CHM skill prints.
     "master.u-olga-marie": "/assets/fd/real/alien-god/u-olga-marie.png",
     "master.u-olga-marie.overview": "/assets/fd/real/alien-god/u-olga-marie.png",
@@ -361,6 +368,11 @@ export const fdRealAssetManifest = {
     "event.waxing_moon_ritual.keian_ceremony": "/assets/fd/real/chm-used/events/waxing-moon-ritual/keian-ceremony.png"
   },
   "sources": {
+    "master.ryuunosuke": {
+      "htmPath": "chm-extract/雨生龙之介.htm",
+      "copied": ["/assets/fd/real/chm-used/masters/master-ryuunosuke/00.png","/assets/fd/real/chm-used/masters/master-ryuunosuke/01.png","/assets/fd/real/chm-used/masters/master-ryuunosuke/02.png","/assets/fd/real/chm-used/masters/master-ryuunosuke/03.png","/assets/fd/real/chm-used/masters/master-ryuunosuke/04.png"],
+      "missing": []
+    },
     "master.caules": {
       "htmPath": "chm-extract/考列斯·弗尔维吉.htm",
       "copied": [

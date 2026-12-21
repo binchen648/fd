@@ -159,6 +159,14 @@ function inspectableFromProjection(card: NonNullable<MatchRoomProjection['match'
     ...projectedSionTrainingCover(card, visible),
     ...genericRulerSealInspection(card,viewerId),
     ...caulesThunderFace(card,visible,hasMatchingCatalog),
+    // The original opens on the field and closes back to the skill zone.
+    // Use only the server-authorized identity and its projected zone.
+    ...(visible && !temporary && hasMatchingCatalog && !card.faceDown && card.definitionId==='master.ryuunosuke.skill.s2' ? {
+      imageUrl:resolveCardImageUrl({definitionId:card.zone==='field' ? card.definitionId : card.definitionId+'.closed'}),
+    } : {}),
+    ...(seal && hasMatchingCatalog && card.definitionId==='master.ryuunosuke.command-spell' ? {
+      imageUrl:resolveCardImageUrl({definitionId:card.definitionId,cardType:'command_spell'}),
+    } : {}),
   };
   return applyProjectedAttributes(face, card);
 }

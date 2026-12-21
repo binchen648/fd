@@ -8,6 +8,9 @@ describe('Ryuunosuke source admission boundary', () => {
   it('retains the official base, gated life siphon and ascension, with separate activation identities', () => {
     const pack = candidate();
     expect(pack.id).toBe('master.ryuunosuke');
+    expect(JSON.parse(readFileSync(resolve(root,'data/authoring/masters/master.ryuunosuke.json'),'utf8'))).toEqual(pack);
+    const manifest=JSON.parse(readFileSync(resolve(root,'data/packs/fd-playtest-v1/pack.json'),'utf8'));
+    expect(manifest.authoringMasterFiles.filter((file:string)=>file.endsWith('/master.ryuunosuke.json'))).toEqual(['data/authoring/masters/master.ryuunosuke.json']);
     expect(pack.sources[0].path).toBe('chm-extract/雨生龙之介.htm');
     expect(pack.cards.map((c: {name:string}) => c.name)).toEqual(['连环杀手', '死之艺术', '渎神者']);
     const [serial, siphon, ascension] = pack.cards;

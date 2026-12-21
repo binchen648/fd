@@ -607,3 +607,17 @@ it('uses the exact standard Sakura original for each authorised face identity', 
     }
   }
 });
+
+it('uses the five original Ryuunosuke faces with the shared ordinary seal identity',()=>{
+  const id='master.ryuunosuke';
+  const base='/assets/fd/real/chm-used/masters/master-ryuunosuke/';
+  const urls=[resolveEntityImageUrl('master',id),...[id+'.skill.s2.closed',id+'.skill.s2',id+'.command-spell',id+'.skill.ascension'].map(definitionId=>resolveCardImageUrl({definitionId}))];
+  expect(urls).toEqual(['00.png','01.png','02.png','03.png','04.png'].map(file=>base+file));
+  expect(urls.map(url=>createHash('sha256').update(readFileSync(publicAssetFile(url))).digest('hex'))).toEqual([
+    '414d7e180f5f01b528d864be3ea377371dd18e58701e9d2a93476679e7694dac',
+    '9ef6a8faca99bdb81e9b3a71aac733c23472095f3921356272a170c846bbd292',
+    '71920445546a65fdac48a31dfdeb31e446c48a929bc1d3e75cd20f67a77d14a4',
+    'bfa8d073a89de6ec845ee245f19a3dfa270689d12220ad549678bae775038f9d',
+    '1ff3e7fc26a4671afdcc037c15046b325fc2b21a8c78b1cf6fc952e09a38adb9',
+  ]);
+});

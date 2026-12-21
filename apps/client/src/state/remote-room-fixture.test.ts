@@ -1,3 +1,4 @@
+import contentLibrary from '../../../../data/generated/fd-playtest-v1.content-library.json';
 import { referenceSevenMasters } from '../../../../packages/rules/tests/acceptance/seven-roster-test-helpers';
 import { referenceOpeningMasterIds } from '../test/reference-opening-masters';
 import { finishOpening } from '../../../../packages/rules/tests/acceptance/seven-roster-test-helpers';
@@ -1100,4 +1101,20 @@ it('projects all five actual Caules Thunder variants to their authorized faces a
   physical.faceDown=false;
   expect(session.projectToClientState(other.id).view.cards.find(c=>c.instanceId===revealed.instanceId)?.caulesThunderVariant).toBe('strength');
   expect(remote(other.id).cards.find(c=>c.instanceId===revealed.instanceId)?.name).toBe('瘫痪陷阱');
+});
+
+it('switches the visible physical Art and keeps the ordinary seal original scoped to Ryuunosuke',()=>{
+  const projection=buildProjection();
+  const match=projection.match!;
+  match.contentPack={id:contentLibrary.pack.id,version:contentLibrary.pack.version,definitionHash:contentLibrary.rules.definitionHash};
+  const art={instanceId:'native-art',definitionId:'master.ryuunosuke.skill.s2',ownerPlayerId:'p1',zone:'skill'};
+  match.view.cards=[art,{instanceId:'seal',definitionId:'master.ryuunosuke.command-spell',ownerPlayerId:'p1',zone:'skill',
+    commandSpell:{name:'令咒',rulesText:'现有令咒规则'}}];
+  const image=(id:string)=>projectRemoteRoomFixture(projection)?.cards.find(c=>c.instanceId===id)?.imageUrl;
+  expect(image('native-art')).toContain('/master-ryuunosuke/01.png');
+  expect(image('seal')).toContain('/master-ryuunosuke/03.png');
+  art.zone='field';
+  expect(image('native-art')).toContain('/master-ryuunosuke/02.png');
+  match.view.cards=[{instanceId:'opaque',ownerPlayerId:'p2',zone:'skill',faceDown:true}];
+  expect(image('opaque')).toBeUndefined();
 });

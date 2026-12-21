@@ -1,33 +1,12 @@
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
-vi.mock('../../../../data/generated/fd-playtest-v1.content-library.json', async () => {
-  const { execFileSync }=await import('node:child_process');
-  // Preserve both the formal manifest and generated library. The fixture promotes
-  // only the candidate definition in its in-memory compiler input.
-  const text=execFileSync(process.execPath,['--import','tsx','--input-type=module','-e',`
-    import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-    import { tmpdir } from 'node:os';
-    import { join } from 'node:path';
-    import { compileLoadedPlaytestPack,loadPlaytestContentPack } from './packages/content/src/playtest-pack-loader.ts';
-    import { compileExecutableCardPack } from './packages/rules/src/ability/executable-card-pack.ts';
-    const manifest=JSON.parse(readFileSync('data/packs/fd-playtest-v1/pack.json','utf8'));
-    manifest.authoringMasterFiles.push('data/authoring-candidates/master-ryuunosuke/master.ryuunosuke.json');
-    const root=mkdtempSync(join(tmpdir(),'fd-ryuunosuke-test-'));
-    const file=join(root,'manifest.json');
-    try {
-      writeFileSync(file,JSON.stringify(manifest));
-      const library=compileLoadedPlaytestPack(loadPlaytestContentPack(file,{workspaceRoot:process.cwd()})).library;
-      process.stdout.write(JSON.stringify({...library,rules:compileExecutableCardPack(library)}));
-    } finally { rmSync(file,{force:true}); }
-  `],{encoding:'utf8',maxBuffer:32*1024*1024});
-  return { default:JSON.parse(text) };
-});
+import { createMatchRoomHub } from '../../src/match-room-hub';
 import { createMatchSession,restoreMatchSession } from '../../src/match-session';
 import { initializeActionTurns, processAbilityEvent } from '../../src/ability/interpreter';
 import { grantMana, previewDeploymentMana } from '../../src/core/rule-overrides';
 import { listEventRuleCandidates, moveEventRuleCandidates } from '../../src/ability/event-rule';
 import { loadAuthoringJson } from '../../src/ability/loader';
-import sourceArchive from '../../../../data/authoring-candidates/master-ryuunosuke/master.ryuunosuke.json';
+import sourceArchive from '../../../../data/authoring/masters/master.ryuunosuke.json';
 import { finishOpening, referenceSevenMasters, referenceSevenServants, type Session } from '../acceptance/seven-roster-test-helpers';
 
 const RYUUNOSUKE='master.ryuunosuke', RYUUNOSUKE_ART=RYUUNOSUKE+'.skill.s2', RYUUNOSUKE_SERIAL=RYUUNOSUKE+'.skill.s1';
@@ -326,3 +305,35 @@ it('offers an actual local event as the only affordable printed-X Blasphemer tar
   expect(terrainSlots(out,field)).not.toContain(foe.id);
   expect(resolveBattlefield(out,{battlefieldId:field}).nextState.players[1]!.vp).toBe(Math.max(0,7-printed));
 }, 30_000);
+it('admits the canonical master and ordinary seal into a seven-seat room and preserves the same skill through restore',()=>{
+  const hub=createMatchRoomHub();
+  const roomId='ryuunosuke-formal-room';
+  hub.createRoom({roomId,seed:73,preserveRosterOrder:true,hostClientId:'seat-1',
+    startingMasterIds:[RYUUNOSUKE,...referenceSevenMasters.slice(1)],startingServantIds:referenceSevenServants,...auth});
+  for(let seat=1;seat<=7;seat++){
+    const clientId='seat-'+seat;
+    if(seat>1) hub.joinRoom(roomId,{clientId,displayName:clientId,role:'player'});
+    hub.selectSeat(roomId,clientId,seat);
+  }
+  hub.joinRoom(roomId,{clientId:'watcher',displayName:'watcher',role:'spectator'});
+  hub.startMatch(roomId,'seat-1');
+  const room=hub.getRoom(roomId);
+  finishOpening(room.session!);
+  const p1=hub.project(roomId,'seat-1').match!;
+  expect(p1.view.players).toHaveLength(7);
+  expect(p1.view.players[0]?.masterCardId).toBe(RYUUNOSUKE);
+  expect(p1.view.cards.filter(c=>c.definitionId===RYUUNOSUKE_ART&&c.ownerPlayerId===owner)).toHaveLength(1);
+  expect(p1.view.cards.some(c=>c.definitionId===RYUUNOSUKE+'.skill.ascension')).toBe(false);
+  const seal=p1.view.cards.find(c=>c.definitionId===RYUUNOSUKE+'.command-spell');
+  expect(seal?.commandSpell?.rulesText).toContain('4');
+  for(const clientId of ['seat-2','watcher']){
+    const view=hub.project(roomId,clientId).match!.view;
+    expect(view.cards.some(c=>c.definitionId===RYUUNOSUKE+'.skill.ascension')).toBe(false);
+    expect(view.cards.some(c=>c.definitionId===RYUUNOSUKE_ART && c.zone==='skill')).toBe(false);
+  }
+  hub.restoreRoom(roomId,JSON.parse(JSON.stringify(room.serializeRoom())));
+  const after=hub.project(roomId,'seat-1').match!;
+  expect(after.view.cards.find(c=>c.definitionId===RYUUNOSUKE_ART)?.instanceId).toBe(
+    p1.view.cards.find(c=>c.definitionId===RYUUNOSUKE_ART)?.instanceId);
+  expect(after.contentPack).toEqual(p1.contentPack);
+});
