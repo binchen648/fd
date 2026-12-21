@@ -4376,6 +4376,45 @@
       ]
     },
     {
+      "entityId": "master.u-olga-marie.skill.apostle-douman",
+      "displayName": "使徒·芦屋道满",
+      "entityKind": "master_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/U-奥尔加玛丽.htm",
+      "imagePath": "chm-extract/图包/ScreenShot_2025-10-30_181557_402.png",
+      "imageIndex": 4,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
+      "entityId": "master.u-olga-marie.skill.apostle-muramasa",
+      "displayName": "使徒·千子村正",
+      "entityKind": "master_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/U-奥尔加玛丽.htm",
+      "imagePath": "chm-extract/图包/ScreenShot_2025-10-30_181547_530.png",
+      "imageIndex": 2,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
+      "entityId": "master.u-olga-marie.skill.apostle-rasputin",
+      "displayName": "使徒·拉斯普京",
+      "entityKind": "master_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/U-奥尔加玛丽.htm",
+      "imagePath": "chm-extract/图包/ScreenShot_2025-10-30_181552_570.png",
+      "imageIndex": 3,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
       "entityId": "master.waver",
       "displayName": "韦伯·维尔维特",
       "entityKind": "master",
@@ -13265,6 +13304,27 @@
       "code": "SOURCE_ASSET_UNVERIFIED",
       "message": "master.u-olga-marie.overview source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-10-30_181535_018.png",
       "entityId": "master.u-olga-marie.overview",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "master.u-olga-marie.skill.apostle-douman source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-10-30_181557_402.png",
+      "entityId": "master.u-olga-marie.skill.apostle-douman",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "master.u-olga-marie.skill.apostle-muramasa source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-10-30_181547_530.png",
+      "entityId": "master.u-olga-marie.skill.apostle-muramasa",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "master.u-olga-marie.skill.apostle-rasputin source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-10-30_181552_570.png",
+      "entityId": "master.u-olga-marie.skill.apostle-rasputin",
       "field": "source.imagePath",
       "blocking": false
     },

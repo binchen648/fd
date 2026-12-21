@@ -938,7 +938,11 @@
       "overviewCardId": "master.u-olga-marie.overview",
       "initialMana": 4,
       "commandSpellCardIds": [],
-      "skillCardIds": [],
+      "skillCardIds": [
+        "master.u-olga-marie.skill.apostle-muramasa",
+        "master.u-olga-marie.skill.apostle-rasputin",
+        "master.u-olga-marie.skill.apostle-douman"
+      ],
       "linkedCards": {
         "generated": []
       },
@@ -16516,7 +16520,7 @@
       "id": "master.u-olga-marie.overview",
       "name": "U-奥尔加玛丽",
       "cardType": "master_overview",
-      "printedText": "",
+      "printedText": "使徒·千子村正: 〈每局游戏限一次〉\n焰-此牌需追加打出。\n使徒·拉斯普京: 〈每局游戏限一次〉\n恶之代行者-行动阶段：移动至一处非魔术工房地点。\n战斗阶段：+2合计威力。\n使徒·芦屋道满: 〈每局游戏限一次〉\n嘲笑之猫-行动阶段：将你的地利翻至三倍。若你获胜，你战斗中的败者失去3点战果。",
       "capability": {
         "status": "FULL"
       },
@@ -16524,6 +16528,81 @@
         "htmPath": "chm-extract/U-奥尔加玛丽.htm",
         "imagePath": "chm-extract/图包/ScreenShot_2025-10-30_181535_018.png",
         "imageIndex": 0,
+        "reviewedAgainstImage": true
+      }
+    },
+    {
+      "id": "master.u-olga-marie.skill.apostle-douman",
+      "name": "使徒·芦屋道满",
+      "cardType": "master_skill",
+      "attribute": "magecraft",
+      "attributes": [
+        "magecraft"
+      ],
+      "printedValue": 3,
+      "printedCost": 3,
+      "printedText": "〈每局游戏限一次〉\n嘲笑之猫-行动阶段：将你的地利翻至三倍。若你获胜，你战斗中的败者失去3点战果。",
+      "timing": [
+        "action"
+      ],
+      "capability": {
+        "status": "HOST_ADJUDICATED",
+        "hostRulingReason": "Compiled from authoring archive for product playtest display; detailed automation remains in the rules interpreter."
+      },
+      "source": {
+        "htmPath": "chm-extract/U-奥尔加玛丽.htm",
+        "imagePath": "chm-extract/图包/ScreenShot_2025-10-30_181557_402.png",
+        "imageIndex": 4,
+        "reviewedAgainstImage": true
+      }
+    },
+    {
+      "id": "master.u-olga-marie.skill.apostle-muramasa",
+      "name": "使徒·千子村正",
+      "cardType": "master_skill",
+      "attribute": "strength",
+      "attributes": [
+        "strength"
+      ],
+      "printedValue": 5,
+      "printedCost": 1,
+      "printedText": "〈每局游戏限一次〉\n焰-此牌需追加打出。",
+      "timing": [
+        "action"
+      ],
+      "capability": {
+        "status": "HOST_ADJUDICATED",
+        "hostRulingReason": "Compiled from authoring archive for product playtest display; detailed automation remains in the rules interpreter."
+      },
+      "source": {
+        "htmPath": "chm-extract/U-奥尔加玛丽.htm",
+        "imagePath": "chm-extract/图包/ScreenShot_2025-10-30_181547_530.png",
+        "imageIndex": 2,
+        "reviewedAgainstImage": true
+      }
+    },
+    {
+      "id": "master.u-olga-marie.skill.apostle-rasputin",
+      "name": "使徒·拉斯普京",
+      "cardType": "master_skill",
+      "attribute": "agility",
+      "attributes": [
+        "agility"
+      ],
+      "printedValue": 4,
+      "printedCost": 2,
+      "printedText": "〈每局游戏限一次〉\n恶之代行者-行动阶段：移动至一处非魔术工房地点。\n战斗阶段：+2合计威力。",
+      "timing": [
+        "action"
+      ],
+      "capability": {
+        "status": "HOST_ADJUDICATED",
+        "hostRulingReason": "Compiled from authoring archive for product playtest display; detailed automation remains in the rules interpreter."
+      },
+      "source": {
+        "htmPath": "chm-extract/U-奥尔加玛丽.htm",
+        "imagePath": "chm-extract/图包/ScreenShot_2025-10-30_181552_570.png",
+        "imageIndex": 3,
         "reviewedAgainstImage": true
       }
     },
@@ -28814,6 +28893,425 @@
         "ownerId": "master.olga-marie",
         "playKind": "ability_only",
         "destinationZone": "field"
+      },
+      "master.u-olga-marie.skill.apostle-muramasa": {
+        "id": "master.u-olga-marie.skill.apostle-muramasa",
+        "name": "使徒·千子村正",
+        "cardType": "master_skill",
+        "cardFace": {
+          "typeLabel": "力量",
+          "attributes": [
+            "力量"
+          ],
+          "cost": 1,
+          "basePower": 5
+        },
+        "playTiming": {
+          "phase": "action",
+          "window": "controller_play_card_window"
+        },
+        "playRequirements": [],
+        "abilities": [
+          {
+            "id": "uolga.muramasa.single-play",
+            "kind": "passive",
+            "printedClause": "〈每局游戏限一次〉",
+            "activation": {
+              "trigger": "while_active"
+            },
+            "conditions": [],
+            "targets": [],
+            "effects": [],
+            "cost": [],
+            "ruleModifiers": [],
+            "creates": [],
+            "lifecycle": {},
+            "responseWindow": {
+              "order": "turn_order",
+              "passBehavior": "decline_this_window"
+            },
+            "limit": {
+              "type": "per_game",
+              "scope": "this_card",
+              "uses": 1
+            },
+            "visibility": {},
+            "execution": {
+              "mode": "automatic",
+              "allowedOperations": [
+                "adjust-mana",
+                "adjust-victory-points",
+                "move-card",
+                "create-status",
+                "skip-ability"
+              ]
+            }
+          },
+          {
+            "id": "uolga.muramasa.append",
+            "kind": "passive",
+            "printedClause": "焰-此牌需追加打出。",
+            "activation": {
+              "trigger": "while_active"
+            },
+            "conditions": [],
+            "targets": [],
+            "effects": [
+              {
+                "type": "append_only_rule"
+              }
+            ],
+            "cost": [],
+            "ruleModifiers": [],
+            "creates": [],
+            "lifecycle": {},
+            "responseWindow": {
+              "order": "turn_order",
+              "passBehavior": "decline_this_window"
+            },
+            "limit": {},
+            "visibility": {},
+            "execution": {
+              "mode": "automatic",
+              "allowedOperations": [
+                "adjust-mana",
+                "adjust-victory-points",
+                "move-card",
+                "create-status",
+                "skip-ability"
+              ]
+            }
+          }
+        ],
+        "initialPlacement": "outside_game",
+        "mode": "automatic",
+        "ownerId": "master.u-olga-marie",
+        "playKind": "attack",
+        "destinationZone": "attack_area"
+      },
+      "master.u-olga-marie.skill.apostle-rasputin": {
+        "id": "master.u-olga-marie.skill.apostle-rasputin",
+        "name": "使徒·拉斯普京",
+        "cardType": "master_skill",
+        "cardFace": {
+          "typeLabel": "敏捷",
+          "attributes": [
+            "敏捷"
+          ],
+          "cost": 2,
+          "basePower": 4
+        },
+        "playTiming": {
+          "phase": "action",
+          "window": "controller_play_card_window",
+          "role": "regular_attack"
+        },
+        "playRequirements": [],
+        "abilities": [
+          {
+            "id": "uolga.rasputin.single-play",
+            "kind": "passive",
+            "printedClause": "〈每局游戏限一次〉",
+            "activation": {
+              "trigger": "while_active"
+            },
+            "conditions": [],
+            "targets": [],
+            "effects": [],
+            "cost": [],
+            "ruleModifiers": [],
+            "creates": [],
+            "lifecycle": {},
+            "responseWindow": {
+              "order": "turn_order",
+              "passBehavior": "decline_this_window"
+            },
+            "limit": {
+              "type": "per_game",
+              "scope": "this_card",
+              "uses": 1
+            },
+            "visibility": {},
+            "execution": {
+              "mode": "automatic",
+              "allowedOperations": [
+                "adjust-mana",
+                "adjust-victory-points",
+                "move-card",
+                "create-status",
+                "skip-ability"
+              ]
+            }
+          },
+          {
+            "id": "uolga.rasputin.move",
+            "kind": "phase_action",
+            "printedClause": "恶之代行者-行动阶段：移动至一处非魔术工房地点。",
+            "activation": {
+              "phase": "action",
+              "opens": "controller_action_window",
+              "requiresSourceState": "active"
+            },
+            "conditions": [],
+            "targets": [
+              {
+                "id": "destination",
+                "type": "location",
+                "count": {
+                  "min": 1,
+                  "max": 1
+                },
+                "constraints": [
+                  {
+                    "type": "any_enabled_location"
+                  },
+                  {
+                    "type": "not_location_kind",
+                    "locationKind": "workshop"
+                  }
+                ]
+              }
+            ],
+            "effects": [
+              {
+                "type": "move_player",
+                "player": "controller",
+                "to": "destination"
+              }
+            ],
+            "cost": [],
+            "ruleModifiers": [],
+            "creates": [],
+            "lifecycle": {},
+            "responseWindow": {
+              "order": "turn_order",
+              "passBehavior": "decline_this_window"
+            },
+            "limit": {},
+            "visibility": {},
+            "execution": {
+              "mode": "automatic",
+              "allowedOperations": [
+                "adjust-mana",
+                "adjust-victory-points",
+                "move-card",
+                "create-status",
+                "skip-ability"
+              ]
+            }
+          },
+          {
+            "id": "uolga.rasputin.power",
+            "kind": "phase_action",
+            "printedClause": "战斗阶段：+2合计威力。",
+            "activation": {
+              "phase": "combat",
+              "opens": "controller_combat_action_window",
+              "requiresSourceState": "active"
+            },
+            "conditions": [],
+            "targets": [],
+            "effects": [
+              {
+                "type": "create_modifier",
+                "modifier": {
+                  "type": "power_bonus",
+                  "aggregate": "total",
+                  "scope": {
+                    "subject": "controller"
+                  },
+                  "duration": "this_round",
+                  "amount": 2
+                }
+              }
+            ],
+            "cost": [],
+            "ruleModifiers": [],
+            "creates": [],
+            "lifecycle": {},
+            "responseWindow": {
+              "order": "turn_order",
+              "passBehavior": "decline_this_window"
+            },
+            "limit": {},
+            "visibility": {},
+            "execution": {
+              "mode": "automatic",
+              "allowedOperations": [
+                "adjust-mana",
+                "adjust-victory-points",
+                "move-card",
+                "create-status",
+                "skip-ability"
+              ]
+            }
+          }
+        ],
+        "initialPlacement": "outside_game",
+        "mode": "automatic",
+        "ownerId": "master.u-olga-marie",
+        "playKind": "attack",
+        "destinationZone": "attack_area"
+      },
+      "master.u-olga-marie.skill.apostle-douman": {
+        "id": "master.u-olga-marie.skill.apostle-douman",
+        "name": "使徒·芦屋道满",
+        "cardType": "master_skill",
+        "cardFace": {
+          "typeLabel": "魔术",
+          "attributes": [
+            "魔术"
+          ],
+          "cost": 3,
+          "basePower": 3
+        },
+        "playTiming": {
+          "phase": "action",
+          "window": "controller_play_card_window",
+          "role": "regular_attack"
+        },
+        "playRequirements": [],
+        "abilities": [
+          {
+            "id": "uolga.douman.single-play",
+            "kind": "passive",
+            "printedClause": "〈每局游戏限一次〉",
+            "activation": {
+              "trigger": "while_active"
+            },
+            "conditions": [],
+            "targets": [],
+            "effects": [],
+            "cost": [],
+            "ruleModifiers": [],
+            "creates": [],
+            "lifecycle": {},
+            "responseWindow": {
+              "order": "turn_order",
+              "passBehavior": "decline_this_window"
+            },
+            "limit": {
+              "type": "per_game",
+              "scope": "this_card",
+              "uses": 1
+            },
+            "visibility": {},
+            "execution": {
+              "mode": "automatic",
+              "allowedOperations": [
+                "adjust-mana",
+                "adjust-victory-points",
+                "move-card",
+                "create-status",
+                "skip-ability"
+              ]
+            }
+          },
+          {
+            "id": "uolga.douman.terrain",
+            "kind": "phase_action",
+            "printedClause": "嘲笑之猫-行动阶段：将你的地利翻至三倍。若你获胜，你战斗中的败者失去3点战果。",
+            "activation": {
+              "phase": "action",
+              "opens": "controller_action_window",
+              "requiresSourceState": "active"
+            },
+            "conditions": [],
+            "targets": [],
+            "effects": [
+              {
+                "type": "terrain_multiplier",
+                "value": 3,
+                "duration": "this_round"
+              }
+            ],
+            "cost": [],
+            "ruleModifiers": [],
+            "creates": [],
+            "lifecycle": {},
+            "responseWindow": {
+              "order": "turn_order",
+              "passBehavior": "decline_this_window"
+            },
+            "limit": {},
+            "visibility": {},
+            "execution": {
+              "mode": "automatic",
+              "allowedOperations": [
+                "adjust-mana",
+                "adjust-victory-points",
+                "move-card",
+                "create-status",
+                "skip-ability"
+              ]
+            }
+          },
+          {
+            "id": "uolga.douman.victory",
+            "kind": "forced_trigger",
+            "printedClause": "若你获胜，你战斗中的败者失去3点战果。",
+            "activation": {
+              "trigger": "after_controller_wins_battle"
+            },
+            "conditions": [
+              {
+                "type": "event_player_is_controller"
+              },
+              {
+                "type": "source_terrain_tripled_this_round"
+              }
+            ],
+            "targets": [
+              {
+                "id": "battle_losers",
+                "type": "player",
+                "selector": "battle_result_losers",
+                "selection": "all",
+                "count": {
+                  "min": 0,
+                  "max": 99
+                },
+                "constraints": [
+                  {
+                    "type": "not_controller"
+                  }
+                ]
+              }
+            ],
+            "effects": [
+              {
+                "type": "adjust_victory_points",
+                "targetRef": "battle_losers",
+                "amount": -3
+              }
+            ],
+            "cost": [],
+            "ruleModifiers": [],
+            "creates": [],
+            "lifecycle": {},
+            "responseWindow": {
+              "order": "turn_order",
+              "passBehavior": "decline_this_window"
+            },
+            "limit": {},
+            "visibility": {},
+            "execution": {
+              "mode": "automatic",
+              "allowedOperations": [
+                "adjust-mana",
+                "adjust-victory-points",
+                "move-card",
+                "create-status",
+                "skip-ability"
+              ]
+            }
+          }
+        ],
+        "initialPlacement": "outside_game",
+        "mode": "automatic",
+        "ownerId": "master.u-olga-marie",
+        "playKind": "attack",
+        "destinationZone": "attack_area"
       },
       "master.darnic.skill.s1": {
         "id": "master.darnic.skill.s1",
@@ -103196,11 +103694,17 @@
         "name": "U-奥尔加玛丽",
         "class": "Master",
         "kind": "master",
-        "cardIds": [],
+        "cardIds": [
+          "master.u-olga-marie.skill.apostle-muramasa",
+          "master.u-olga-marie.skill.apostle-rasputin",
+          "master.u-olga-marie.skill.apostle-douman"
+        ],
         "publicInformation": {
           "type": "master_package",
           "initialRoster": "replacement_only",
-          "role": "alien_god"
+          "role": "alien_god",
+          "printedText": "地球国家元首-你是【异星神】。当你于非高潮回合赢得一场战斗时，进行【扩张】。若你于第八回合结束时仍未进行过【扩张】，你淘汰。\n神之使徒-游戏开始时，将【使徒·千子村正】【使徒·拉斯普京】和【使徒·芦屋道满】加入你的技能区。",
+          "identityText": "扩张-以游戏外的【异闻带】高潮局势牌替换一张相应的高潮局势牌。【异闻带】局势牌所使用的相应事件牌不视为相应异闻带的事件牌。"
         }
       },
       "master.darnic": {
@@ -106494,11 +106998,11 @@
       "master.sion": "master.sion.command-spell",
       "master.sakura": "master.sakura.command-spell"
     },
-    "definitionHash": "e6e56c61a23e21e66d9d8eb27506a661819573788c002a99a19a95d85e1ca260",
+    "definitionHash": "a8a83d4c68a7b48eea96ff1ab837fce4386c2209921cde6e803fe4a827e69557",
     "contentIdentity": {
       "packId": "fd-playtest-v1",
       "version": 1,
-      "definitionHash": "e6e56c61a23e21e66d9d8eb27506a661819573788c002a99a19a95d85e1ca260"
+      "definitionHash": "a8a83d4c68a7b48eea96ff1ab837fce4386c2209921cde6e803fe4a827e69557"
     },
     "sourceMap": {
       "master.kayneth.skill.double-master": {
@@ -107029,6 +107533,80 @@
         "archiveIndex": 6,
         "cardIndex": 4,
         "path": "archives[6].cards[4]"
+      },
+      "master.u-olga-marie.skill.apostle-muramasa": {
+        "archiveId": "master.u-olga-marie",
+        "archiveIndex": 7,
+        "cardIndex": 0,
+        "path": "archives[7].cards[0]"
+      },
+      "master.u-olga-marie.skill.apostle-muramasa#uolga.muramasa.single-play": {
+        "archiveId": "master.u-olga-marie",
+        "archiveIndex": 7,
+        "cardIndex": 0,
+        "abilityIndex": 0,
+        "path": "archives[7].cards[0].abilities[0]"
+      },
+      "master.u-olga-marie.skill.apostle-muramasa#uolga.muramasa.append": {
+        "archiveId": "master.u-olga-marie",
+        "archiveIndex": 7,
+        "cardIndex": 0,
+        "abilityIndex": 1,
+        "path": "archives[7].cards[0].abilities[1]"
+      },
+      "master.u-olga-marie.skill.apostle-rasputin": {
+        "archiveId": "master.u-olga-marie",
+        "archiveIndex": 7,
+        "cardIndex": 1,
+        "path": "archives[7].cards[1]"
+      },
+      "master.u-olga-marie.skill.apostle-rasputin#uolga.rasputin.single-play": {
+        "archiveId": "master.u-olga-marie",
+        "archiveIndex": 7,
+        "cardIndex": 1,
+        "abilityIndex": 0,
+        "path": "archives[7].cards[1].abilities[0]"
+      },
+      "master.u-olga-marie.skill.apostle-rasputin#uolga.rasputin.move": {
+        "archiveId": "master.u-olga-marie",
+        "archiveIndex": 7,
+        "cardIndex": 1,
+        "abilityIndex": 1,
+        "path": "archives[7].cards[1].abilities[1]"
+      },
+      "master.u-olga-marie.skill.apostle-rasputin#uolga.rasputin.power": {
+        "archiveId": "master.u-olga-marie",
+        "archiveIndex": 7,
+        "cardIndex": 1,
+        "abilityIndex": 2,
+        "path": "archives[7].cards[1].abilities[2]"
+      },
+      "master.u-olga-marie.skill.apostle-douman": {
+        "archiveId": "master.u-olga-marie",
+        "archiveIndex": 7,
+        "cardIndex": 2,
+        "path": "archives[7].cards[2]"
+      },
+      "master.u-olga-marie.skill.apostle-douman#uolga.douman.single-play": {
+        "archiveId": "master.u-olga-marie",
+        "archiveIndex": 7,
+        "cardIndex": 2,
+        "abilityIndex": 0,
+        "path": "archives[7].cards[2].abilities[0]"
+      },
+      "master.u-olga-marie.skill.apostle-douman#uolga.douman.terrain": {
+        "archiveId": "master.u-olga-marie",
+        "archiveIndex": 7,
+        "cardIndex": 2,
+        "abilityIndex": 1,
+        "path": "archives[7].cards[2].abilities[1]"
+      },
+      "master.u-olga-marie.skill.apostle-douman#uolga.douman.victory": {
+        "archiveId": "master.u-olga-marie",
+        "archiveIndex": 7,
+        "cardIndex": 2,
+        "abilityIndex": 2,
+        "path": "archives[7].cards[2].abilities[2]"
       },
       "master.darnic.skill.s1": {
         "archiveId": "master.darnic",
