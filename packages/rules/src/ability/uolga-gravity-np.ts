@@ -14,7 +14,6 @@ export function acceptsGravityNp(cardId:string,a:AuthoringAbility):boolean {
    a.effects.length===1&&a.effects[0]?.type===row[1]&&Object.keys(a.effects[0]).length===1&&!a.conditions.length&&!a.targets.length&&!a.creates.length&&!a.ruleModifiers.length;
 }
 export const gravityUse=(round:number,src:string,actor:string)=>'uolga-gravity:'+round+':'+src+':'+actor;
-export const NP_RESTORED_EVENT_SHARE='uolga.np-rasputin.protected_event_share';
 export const gravityAwardKey=(round:number,payer:string)=>'uolga-event-award:'+round+':'+payer;
 export function rewardBlockSources(s:GameState):string[] {
  const r=s.abilityRuntime;if(!r)return [];

@@ -90,3 +90,17 @@ it.each([false,true])('Rasputin on-play move is optional, never to workshop (acc
  expect(resumed.dispatchPlayerAction('p1',{type:'choose_target',decisionId:p.id,selectedIds:['miyama_town']}).ok).toBe(true);
  expect(resumed.state.players[0]!.locationId).toBe('miyama_town');
 });
+
+it('climax Last Laugh keeps its independent +2; a protected co-winner receives the real ordinary event award',()=>{
+ const g=game('rasputin');g.state.modeState={...g.state.modeState,currentSituationIsClimax:true,masterDirectives:[{controllerId:'p2',directive:'spend_command_spell',round:g.state.round.roundNumber}]};
+ g.state.cards.push({instanceId:'seeker',definitionId:'master.gatou.skill.seeker',controllerPlayerId:'p2',ownerPlayerId:'p2',zone:'skill',visibility:{scope:'public'}});
+ const r=activate(g,'rasputin');expect(r.ok,JSON.stringify(r.rejection)).toBe(true);
+ const s=g.state;s.round.activePhase='battle';
+ s.eventPlacements=[{eventCardId:'event.moon_holy_grail.last_laugh',ruleInstanceId:'last-laugh-public',locationId:'shinto',visibility:{scope:'public'},victoryPoints:4}];
+ const resolved=resolveBattlefield(s,{battlefieldId:'shinto',participants:[{playerId:'p1',totalPower:8},{playerId:'p2',totalPower:8}]}).nextState;
+ const b=resolved.battleResults[0]!;expect(b.winnerPlayerIds).toEqual(['p1','p2']);expect(b.vpReward).toBe(1); // independent +2 divided between winners
+ expect(b.vpAdjustments).toContainEqual({playerId:'p2',source:'battle_vp',label:'shinto.vp',delta:2});
+ const commits:number[]=[];applyBattleScoring(resolved,undefined,undefined,(_,id,reason,before,after)=>{
+  if(id==='p2'&&reason.label==='shinto.vp')commits.push(after-before);
+ });expect(commits.reduce((a,b)=>a+b,0)).toBe(3);
+});

@@ -1,4 +1,4 @@
-import {rewardBlockSources,NP_RESTORED_EVENT_SHARE} from '../ability/uolga-gravity-np';
+import {rewardBlockSources} from '../ability/uolga-gravity-np';
 import { blankEarthIsCurrent, eventAffectsPlayer } from '../ability/alien-blank-earth';
 import { DIVINE_OCEAN, oceanGrantedPower } from '../ability/event-divine-ocean';
 import { mountainHardDefeat } from '../ability/event-interstellar-mountain-range';
@@ -1077,7 +1077,7 @@ function buildBattleResultFromRanked(
   const keptPool=Math.max(0,ordinaryEventPool-Math.max(0,eventPrintInPool-sleep.removedFromPool));
   const payableVp=fullRewardEach?keptPool:splitVpPoolPerWinner(keptPool,winnerPlayerIds.length);
   const protectedShares:VpAdjustment[]=vpReward>payableVp?winnerPlayerIds.filter(id=>!embargoed.has(id)).map(playerId=>({
-    playerId,delta:vpReward-payableVp,source:'battle_vp',label:NP_RESTORED_EVENT_SHARE})):[];
+    playerId,delta:vpReward-payableVp,source:'battle_vp',label:battlefieldId+'.vp'})):[];
   const baseVpPerWinner=payableVp+competitionVpPerWinner;
   const locationVpPerWinner = fullRewardEach
     ? locationVpPool
