@@ -24,6 +24,7 @@ vi.mock('../../../../data/generated/fd-playtest-v1.content-library.json', async 
 });
 import { createMatchSession,restoreMatchSession } from '../../src/match-session';
 import { initializeActionTurns, processAbilityEvent } from '../../src/ability/interpreter';
+import { listEventRuleCandidates, moveEventRuleCandidates } from '../../src/ability/event-rule';
 import { loadAuthoringJson } from '../../src/ability/loader';
 import sourceArchive from '../../../../data/authoring-candidates/master-ryuunosuke/master.ryuunosuke.json';
 import { finishOpening, referenceSevenMasters, referenceSevenServants, type Session } from '../acceptance/seven-roster-test-helpers';
@@ -38,10 +39,10 @@ const runtime=(s:Session)=>s.state.abilityRuntime!;
 const active=(s:Session)=>runtime(s).cardState[art(s)[0]!.instanceId]?.active;
 const mana=(s:Session,id=owner)=>s.state.players.find(p=>p.id===id)!.mana;
 
-function setup() {
+function setup(shakespeare = false) {
   const session=createMatchSession({ ...auth, seed:73, eventPoolId:pool, humanPlayerId:'p7', humanPlayerIds:['p7'], maxActionsPerPlayer:1,
     aiSeatConfigs:{},manualAiSteps:true,autoSkipAiHostDirectives:true, preserveRosterOrder:true,
-    startingMasterIds:[RYUUNOSUKE,...referenceSevenMasters.slice(1)], startingServantIds:referenceSevenServants });
+    startingMasterIds:[RYUUNOSUKE,...referenceSevenMasters.slice(1)], startingServantIds:shakespeare ? ['servant.shakespeare',...referenceSevenServants.filter(id=>id!=='servant.shakespeare').slice(1,7)] : referenceSevenServants });
   expect(session.pairings).toHaveLength(7);
   expect(session.pairings[0]?.master.id).toBe(RYUUNOSUKE);
   expect(art(session)).toHaveLength(1);
@@ -111,6 +112,7 @@ it('uses the native deployment to activate one provisioned original and resumes 
     expect(art(restored)).toHaveLength(1);
   });
 
+import { projectAbilityFieldPower, resolveBattlefield } from '../../src/core/combat-resolver';
 import { retainTerrainBase, terrainSlots } from '../../src/ability/terrain-state';
 const siphon='ryuunosuke.art.life-siphon';
 const field='miyama_town';
@@ -120,8 +122,8 @@ const accept=(s:Session,command:Parameters<Session['dispatchPlayerAction']>[1],b
 };
 const restore=(s:Session)=>restoreMatchSession(JSON.parse(JSON.stringify(s.serializeSession())),auth);
 const vp=(s:Session)=>s.state.players[0]!.vp;
-function board(values:number[], options:{mana?:number;cap?:number;event?:boolean;retained?:boolean}={}) {
-  const s=setup(); prep(s); deploy(s,owner,'magic_workshop');
+function board(values:number[], options:{mana?:number;cap?:number;event?:boolean;retained?:boolean;shakespeare?:boolean}={}) {
+  const s=setup(options.shakespeare); prep(s); deploy(s,owner,'magic_workshop');
   expect(active(s)).toBe(true);
   const original=art(s)[0]!.instanceId;
   const state=s.state;
@@ -226,3 +228,82 @@ it('rejects a stale choice after leaving the occupied battlefield, without payin
   expect(slotState(s)).toEqual(slots);
   expect(active(s)).toBe(true);
 });
+it('offers an actual local event as the only affordable printed-X Blasphemer target', () => {
+  const { s }=board([3],{mana:12,shakespeare:true});
+  const state=s.state;
+  const unlock=state.cards.find(c=>c.ownerPlayerId===owner && c.definitionId==='servant.shakespeare.skill.sc-shakespeare-2')!;
+  expect(unlock).toBeDefined();
+  accept(s,{type:'activate_ability',cardInstanceId:unlock.instanceId,abilityId:'sc-shakespeare-2.role-reversal'});
+  state.players[0]!.mana=12;
+  const source=state.cards.find(c=>c.ownerPlayerId===owner&&c.definitionId===RYUUNOSUKE+'.skill.ascension')!;
+  expect(source).toBeDefined();
+  accept(s,{type:'skip_normal_move'});
+  accept(s,{type:'stage_attack_card',cardInstanceId:source.instanceId});
+  const pair=s.getPlayerView(owner).legalActions.find(a=>a.type==='stage_attack_card'&&a.faceDown===true);
+  if(pair?.type!=='stage_attack_card')throw new Error('No legal hand companion for the ascend attack');
+  accept(s,pair);
+  accept(s,{type:'confirm_staged_attack'});
+  expect(state.cards.find(c=>c.instanceId===source.instanceId)?.zone).toBe('attack_area');
+  const row=listEventRuleCandidates(state,runtime(s).pack,['event_deck']).find(e=>{ const x=runtime(s).pack.eventCatalog?.[e.eventCardId]?.printedReward; return typeof x==='number'&&x>0&&x<=6; })!;
+  expect(row).toBeDefined();
+  moveEventRuleCandidates(state,runtime(s).pack,[row.token],'event_battlefield',{locationId:field,visibility:'public'});
+  const abilityId='ryuunosuke.ascension.blasphemer';
+  const command=s.getPlayerView(owner).legalActions.find(a=>a.type==='activate_ability'&&a.abilityId===abilityId);
+  expect(command?.type).toBe('activate_ability');
+  if(command?.type!=='activate_ability')throw new Error('Blasphemer must offer a real source');
+  accept(s,command);
+  expect(s.getPlayerView(owner).pendingDecision).toMatchObject({abilityId,min:1,max:1,candidates:[expect.any(String)]});
+  expect(s.getPlayerView('p2').pendingDecision).toBeUndefined();
+  expect(s.getPlayerView('spectator:ryuunosuke').pendingDecision).toBeUndefined();
+  const saved=restore(s);
+  const d=saved.getPlayerView(owner).pendingDecision!;
+  for (const stale of ['closed source','left battlefield','no longer affordable'] as const) {
+    const m=restore(s);
+    if(stale==='closed source') runtime(m).cardState[source.instanceId]!.active=false;
+    if(stale==='left battlefield') m.state.players[0]!.locationId='shinto';
+    if(stale==='no longer affordable') m.state.players[0]!.mana=0;
+    const beforeStale={mana:mana(m),events:m.state.eventPlacements,discard:m.state.eventDiscardPile};
+    expect(m.dispatchPlayerAction(owner,{type:'choose_target',decisionId:d.id,selectedIds:d.candidates}).ok).toBe(false);
+    expect({mana:mana(m),events:m.state.eventPlacements,discard:m.state.eventDiscardPile}).toEqual(beforeStale);
+    runtime(m).cardState[source.instanceId]!.active=true;
+    m.state.players[0]!.locationId=field;
+    m.state.players[0]!.mana=mana(s);
+  }
+  const wanted=state.eventPlacements[0]!.ruleInstanceId;
+  const printed=runtime(s).pack.eventCatalog![row.eventCardId]!.printedReward!;
+  const before=mana(saved);
+  accept(saved,{type:'choose_target',decisionId:d.id,selectedIds:d.candidates});
+  expect(mana(saved)).toBe(before-2*printed);
+  expect(saved.state.eventPlacements.some(e=>e.ruleInstanceId===wanted)).toBe(false);
+  expect(saved.state.eventDiscardPile?.some(e=>e.ruleInstanceId===wanted)).toBe(true);
+  const restored=restore(saved);
+  expect(restored.dispatchPlayerAction(owner,{type:'choose_target',decisionId:d.id,selectedIds:d.candidates}).ok).toBe(false);
+  expect(mana(restored)).toBe(before-2*printed);
+  restored.state.round.activePhase='battle';
+  const foe=restored.state.players[1]!;
+  foe.vp=7;
+  expect(terrainSlots(restored.state,field)).toContain(foe.id);
+  const closed=restore(restored);
+  runtime(closed).cardState[source.instanceId]!.active=false;
+  closed.state.cards.find(c=>c.instanceId===source.instanceId)!.zone='skill';
+  const closedRestored=restore(closed);
+  const closedPreview=projectAbilityFieldPower(closedRestored.state,field,[foe.id]).get(foe.id)!;
+  expect(closedPreview).toBeGreaterThan(projectAbilityFieldPower(restored.state,field,[foe.id]).get(foe.id)!);
+  const closedOut=resolveBattlefield(closedRestored.state,{battlefieldId:field}).nextState;
+  expect(closedOut.players[1]!.vp).toBe(7);
+  expect(terrainSlots(closedOut,field)).toContain(foe.id);
+  expect(closedOut.players[0]!.mana).toBe(before-2*printed);
+  expect(closedOut.eventDiscardPile?.some(e=>e.ruleInstanceId===wanted)).toBe(true);
+  const snapshot=restored;
+  const preview=projectAbilityFieldPower(snapshot.state,field,[foe.id]).get(foe.id)!;
+  expect(projectAbilityFieldPower(snapshot.state,field,[foe.id]).get(foe.id)).toBe(preview);
+  expect(snapshot.state.players[1]!.vp).toBe(7);
+  const out=resolveBattlefield(snapshot.state,{battlefieldId:field}).nextState;
+  const receipt=out.battleResults.find(b=>b.battlefieldId===field)?.participantBreakdowns?.find(p=>p.playerId===foe.id)!;
+  expect(receipt.effectivePower).toBe(preview);
+  expect(receipt.modifiers.some(m=>m.payload?.targetTag==='terrain')).toBe(false);
+  if (printed>0) expect(receipt.modifiers).toEqual(expect.arrayContaining([expect.objectContaining({label:'渎神者',value:-2*printed})]));
+  expect(out.players[1]!.vp).toBe(Math.max(0,7-printed));
+  expect(terrainSlots(out,field)).not.toContain(foe.id);
+  expect(resolveBattlefield(out,{battlefieldId:field}).nextState.players[1]!.vp).toBe(Math.max(0,7-printed));
+}, 30_000);

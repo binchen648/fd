@@ -6308,7 +6308,117 @@ function commitRyuunosukeSiphon(s:GameState, d:PendingDecision, selection:string
   r.usedAbilities[phaseAbilityUseKey(s,ctx.sourceCardId,ctx.abilityId)]=s.round.roundNumber;
 }
 
+const RYUUNOSUKE_BLASPHEMER = 'ryuunosuke.ascension.blasphemer';
+const RYUUNOSUKE_BLASPHEMER_TARGET = 'ryuunosuke-blasphemer-event';
+const RYUUNOSUKE_BLASPHEMER_CARD = 'master.ryuunosuke.skill.ascension';
+
+function ryuunosukeBlasphemerSource(s:GameState, sourceId:string, actorId:string) {
+  const r=runtime(s), actor=s.players.find(p=>p.id===actorId && p.status==='active' && p.masterCardId===RYUUNOSUKE);
+  const source=s.cards.find(c=>c.instanceId===sourceId && c.definitionId===RYUUNOSUKE_BLASPHEMER_CARD &&
+    c.ownerPlayerId===actorId && c.controllerPlayerId===actorId);
+  const a=r.pack.cards[RYUUNOSUKE_BLASPHEMER_CARD]?.abilities.find(ability=>ability.id===RYUUNOSUKE_BLASPHEMER);
+  if (!actor || !source || r.preventEffects || sourceId!==`master-ascension:${actorId}:${RYUUNOSUKE_BLASPHEMER_CARD}` ||
+      !source.generatedBy || !s.cards.some(c=>c.instanceId===source.generatedBy && c.ownerPlayerId===actorId &&
+        definition(s,c.instanceId)?.abilities.some(isAcceptedMasterAscensionUnlockAbility)) ||
+      a?.kind!=='phase_action' || a.activation.phase!=='action' || a.activation.requiresSourceState!=='active' ||
+      a.effects.length!==1 || a.effects[0]?.type!=='record_master_directive' || a.effects[0]?.directive!=='ryuunosuke_blasphemer') return;
+  return {source,actor,ability:a};
+}
+
+function ryuunosukeBlasphemerCandidates(s:GameState,ctx:EffectContext) {
+  const native=ryuunosukeBlasphemerSource(s,ctx.sourceCardId,ctx.controllerId), r=runtime(s);
+  if (!native || ctx.event || phase(s)!=='action' || native.actor.seat!==s.round.prioritySeat ||
+      native.source.zone!=='attack_area' || native.source.visibility.scope!=='public' ||
+      !active(s,native.source.instanceId) || r.cardState[native.source.instanceId]?.faceDown ||
+      cardTextSuppressionSource(s,native.source.instanceId)) return [];
+  const loc=native.actor.locationId;
+  if (!loc || !isBattlefield(s,loc) || isClosedBattlefield(s,loc) || protectedOpposingBattlefieldEvent(s,loc,ctx.controllerId)) return [];
+  const liveMana=native.actor.mana+availableManaPaymentCredit(s,native.actor.id);
+  return listEventRuleCandidates(s,r.pack,['event_battlefield']).flatMap(row=>{
+    const printed=r.pack.eventCatalog?.[row.eventCardId]?.printedReward;
+    if (row.locationId!==loc || !row.ruleInstanceId || typeof printed!=='number' || printed<0 || !Number.isSafeInteger(2*printed) ||
+        (!hasSakuraCorruptedChalice(s,native.actor.id) && 2*printed>liveMana)) return [];
+    const placement=eventRulePlacementByInstance(s,row.ruleInstanceId);
+    if (placement?.visibility.scope!=='public') return [];
+    const name=r.pack.eventRules?.[row.eventCardId]?.name;
+    return name ? [{...row,printed,location:loc,label:`${name}（${printed} 战果，支付 ${2*printed} 魔力）`}] : [];
+  });
+}
+
+function ryuunosukeBlasphemerDecision(s:GameState,ctx:EffectContext,id:string):PendingDecision|undefined {
+  if (ctx.abilityId!==RYUUNOSUKE_BLASPHEMER ||
+      !ryuunosukeBlasphemerSource(s,ctx.sourceCardId,ctx.controllerId) ||
+      !exactRestoreValue(ctx,context(s,ctx.sourceCardId,ctx.abilityId))) return;
+  const a=abilityDefinition(s,ctx.sourceCardId,ctx.abilityId);
+  const candidates=ryuunosukeBlasphemerCandidates(s,ctx);
+  if (!candidates.length || !canActivate(s,ctx.sourceCardId,a)) return;
+  const target={id:RYUUNOSUKE_BLASPHEMER_TARGET,type:'choice',
+    options:candidates.map(c=>({id:c.token,label:c.label})),count:{min:1,max:1}};
+  return {id,controllerId:ctx.controllerId,context:structuredClone(ctx),target,min:1,max:1,
+    candidates:candidates.map(c=>c.token),remainingEffects:[]};
+}
+
+function validRyuunosukeBlasphemerDecision(s:GameState,d:PendingDecision):boolean {
+  const expected=/^ryuunosuke-blasphemer-event-[1-9][0-9]*$/.test(d.id) && ryuunosukeBlasphemerDecision(s,d.context,d.id);
+  return !!expected && exactRestoreValue(expected,d);
+}
+function commitRyuunosukeBlasphemer(s:GameState,d:PendingDecision,choice:string[]):void {
+  if (!validRyuunosukeBlasphemerDecision(s,d) || choice.length!==1 || !d.candidates.includes(choice[0]!))
+    reject('illegal_target','Choose one current affordable public local event');
+  const ctx=d.context, r=runtime(s);
+  const row=ryuunosukeBlasphemerCandidates(s,ctx).find(c=>c.token===choice[0]);
+  if (!row || !row.ruleInstanceId) reject('illegal_target','The selected public event is no longer available');
+  const round=s.round.roundNumber;
+  if (row.printed>0) payManaWithAmakusa(s,ctx.controllerId,`blasphemer:${ctx.sourceCardId}:${row.ruleInstanceId}`,row.printed*2);
+  moveEventRuleCandidates(s,r.pack,[row.token],'event_discard');
+  r.ongoingEffects.push({id:nextId(s,'blasphemer-paid'),sourceCardId:ctx.sourceCardId,abilityId:ctx.abilityId,
+    controllerId:ctx.controllerId,starts:'immediate',duration:'this_round',startRound:round,expiresAtRound:round+1,
+    cleanup:'expire_after_duration',sourceMustRemainActive:true,publicZones:[],ruleModifiers:[{sourceCardId:ctx.sourceCardId,controllerId:ctx.controllerId,
+      definition:{rule:'ryuunosuke.blasphemer.paid',value:row.printed,
+        scope:{locationId:row.location,eventRuleInstanceId:row.ruleInstanceId,eventCardId:row.eventCardId}}}]});
+  r.usedAbilities[phaseAbilityUseKey(s,ctx.sourceCardId,ctx.abilityId)]=round;
+  delete r.pendingDecision;
+}
+/** Read-only: preview and authoritative ranking both use the same paid registration. */
+export function ryuunosukeBlasphemerBattleEffects(s:GameState,field:LocationId,targetId:string) {
+  if (s.round.activePhase!=='battle' || !s.abilityRuntime) return [];
+  const r=s.abilityRuntime, round=s.round.roundNumber;
+  return r.ongoingEffects.flatMap(o=>{
+    if (o.abilityId!==RYUUNOSUKE_BLASPHEMER || o.startRound!==round || o.expiresAtRound!==round+1 ||
+        o.controllerId===targetId || o.ruleModifiers.length!==1 ||
+        r.usedAbilities[phaseAbilityUseKey(s,o.sourceCardId,o.abilityId)]!==round) return [];
+    const native=ryuunosukeBlasphemerSource(s,o.sourceCardId,o.controllerId);
+    if (!native || native.source.zone!=='attack_area' || native.source.visibility.scope!=='public' ||
+        !active(s,o.sourceCardId) || r.cardState[o.sourceCardId]?.faceDown || cardTextSuppressionSource(s,o.sourceCardId) ||
+        isProtectedFromOpponentEffects(s,targetId,o.controllerId)) return [];
+    const mod=o.ruleModifiers[0]!, scope=node(mod.definition.scope);
+    const value=mod.definition.value;
+    return mod.definition.rule==='ryuunosuke.blasphemer.paid' && typeof scope.locationId==='string' &&
+      typeof scope.eventRuleInstanceId==='string' && typeof scope.eventCardId==='string' &&
+      typeof value==='number' && value>=0 && Number.isSafeInteger(value*2) &&
+      r.pack.eventCatalog?.[scope.eventCardId]?.printedReward===value &&
+      groupedAt(s,scope.locationId as LocationId,field) ? [{o,value}] : [];
+  });
+}
+
+/** Only the actual result path calls this; ranking previews never alter inventory. */
+export function settleRyuunosukeBlasphemerBattle(s:GameState,field:LocationId,participants:readonly string[]):void {
+  if (!s.abilityRuntime || participants.length<2) return;
+  const r=s.abilityRuntime, round=s.round.roundNumber;
+  for (const targetId of participants) {
+    for (const {o,value} of ryuunosukeBlasphemerBattleEffects(s,field,targetId)) {
+      const key=`blasphemer-settlement:${o.id}:${field}:${targetId}`;
+      if (r.usedAbilities[key]===round) continue;
+      const ctx=context(s,o.sourceCardId,o.abilityId);
+      if (releaseTerrain(s,targetId)) r.events.push({type:'terrain_released',playerId:targetId,controllerId:o.controllerId,
+        sourceCardId:o.sourceCardId,abilityId:o.abilityId,battlefieldId:field});
+      commitEffectVictoryPoints(s,ctx,targetId,Math.max(0,player(s,targetId).vp-value),{requestedDelta:-value});
+      r.usedAbilities[key]=round;
+    }
+  }
+}
 function canActivate(s: GameState, sourceId: string, a: AuthoringAbility, event?: AbilityEvent): boolean {
+  if (a.id===RYUUNOSUKE_BLASPHEMER && !ryuunosukeBlasphemerCandidates(s,context(s,sourceId,a.id,event)).length) return false;
   if (a.id===RYUUNOSUKE_SIPHON && !ryuunosukeSiphonPlan(s,context(s,sourceId,a.id,event),a)) return false;
   if (isRyuunosukeArtActivation(a)) {
     const source = card(s, sourceId);
@@ -15339,6 +15449,7 @@ function finishSakuraCorrosion(s:GameState,d:PendingDecision,selected:string[]):
 }
 
 export function isCanonicalGenericPendingDecisionForRestore(s: GameState, decision: PendingDecision): boolean {
+  if (decision.context.abilityId===RYUUNOSUKE_BLASPHEMER || decision.target.id===RYUUNOSUKE_BLASPHEMER_TARGET) return validRyuunosukeBlasphemerDecision(s,decision);
   if (decision.context.abilityId===RYUUNOSUKE_SIPHON || decision.target.id===RYUUNOSUKE_SIPHON_TARGET) return validRyuunosukeSiphonDecision(s,decision);
   if(decision.target.id===SAKURA_CORROSION_CHOICE||decision.context.abilityId===SAKURA_CORROSION_ABILITY){
     const d=sakuraCorrosionDecision(s,decision.context,decision.id);
@@ -16333,6 +16444,11 @@ export function withoutInvalidPendingMysticEyes(s: GameState, closedSourceId?: s
   return filtered.length === ledger.length ? s : { ...s, abilityRuntime: { ...r, pendingPreBattleDefeats: filtered } };
 }
 function emitSourceCardClosed(s: GameState, controllerId: string, instanceId: string): void {
+  // The signed payment/discard is already settled; only this future source-bound effect is canceled.
+  if (card(s,instanceId).definitionId===RYUUNOSUKE_BLASPHEMER_CARD) {
+    const r=runtime(s);
+    r.ongoingEffects=r.ongoingEffects.filter(o=>o.sourceCardId!==instanceId || o.abilityId!==RYUUNOSUKE_BLASPHEMER);
+  }
   const next = withoutInvalidPendingMysticEyes(s, instanceId);
   if (next !== s && next.abilityRuntime?.pendingPreBattleDefeats) runtime(s).pendingPreBattleDefeats = next.abilityRuntime.pendingPreBattleDefeats;
   dropWitchEventBoost(s,{attack:instanceId});
@@ -20525,6 +20641,13 @@ function akashaKenpoQuote(s:GameState,sourceId:string,a:AuthoringAbility):{cards
 }
 function executeAbilityMutable(s: GameState, ctx: EffectContext, livePhaseCommand: boolean): void {
   const a = abilityDefinition(s, ctx.sourceCardId, ctx.abilityId);
+  if (a.id===RYUUNOSUKE_BLASPHEMER) {
+    if (!livePhaseCommand || runtime(s).pendingDecision) reject('illegal_action','Blasphemer requires a live owner action');
+    const offer=ryuunosukeBlasphemerDecision(s,ctx,nextId(s,RYUUNOSUKE_BLASPHEMER_TARGET));
+    if (!offer) reject('illegal_action','Blasphemer has no affordable public local event');
+    runtime(s).pendingDecision=offer;
+    return;
+  }
   if (a.id===RYUUNOSUKE_SIPHON) {
     if (!livePhaseCommand || runtime(s).pendingDecision) reject('illegal_action','Life Siphon requires a live owner action');
     const offer=ryuunosukeSiphonDecision(s,ctx,nextId(s,RYUUNOSUKE_SIPHON_TARGET));
@@ -24491,6 +24614,10 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
           delete r.pendingDecision;
           finishOceanAction(s,d.context.sourceCardId,playerId,powerX,amount);
         }
+        break;
+      }
+      if (d.context.abilityId===RYUUNOSUKE_BLASPHEMER || d.target.id===RYUUNOSUKE_BLASPHEMER_TARGET) {
+        commitRyuunosukeBlasphemer(s,d,selected);
         break;
       }
       if (d.context.abilityId===RYUUNOSUKE_SIPHON || d.target.id===RYUUNOSUKE_SIPHON_TARGET) {
