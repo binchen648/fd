@@ -7,18 +7,7 @@ const originalEventFaces: Readonly<Record<string, string>> = eventOriginalArt;
 export const MOON_CELL_BACKGROUND_URL = '/assets/fd/locations/moon-cell-back.png';
 
 // Authentic CHM mappings pinned by the Alien God sideboard source record.
-const alienGodPortrait = '/assets/fd/real/alien-god/u-olga-marie.png';
 const alienGodFaces: ReadonlyMap<string, string> = new Map([
-  ['master.u-olga-marie', alienGodPortrait],
-  ['master.u-olga-marie.overview', alienGodPortrait],
-  ['master.u-olga-marie.identity', '/assets/fd/real/alien-god/identity.png'],
-  ['master.u-olga-marie.skill.apostle-muramasa', '/assets/fd/real/alien-god/apostle-muramasa.png'],
-  ['master.u-olga-marie.skill.apostle-rasputin', '/assets/fd/real/alien-god/apostle-rasputin.png'],
-  ['master.u-olga-marie.skill.apostle-douman', '/assets/fd/real/alien-god/apostle-douman.png'],
-  ['master.u-olga-marie.skill.ascension', '/assets/fd/real/alien-god/ascension.png'],
-  ['master.u-olga-marie.skill.np-muramasa', '/assets/fd/real/alien-god/np-muramasa.png'],
-  ['master.u-olga-marie.skill.np-rasputin', '/assets/fd/real/alien-god/np-rasputin.png'],
-  ['master.u-olga-marie.skill.np-douman', '/assets/fd/real/alien-god/np-douman.png'],
   ['situation.alien_god.blank_earth', '/assets/fd/real/alien-god/blank_earth.png'],
   ['situation.alien_god.lostbelt_expansion', '/assets/fd/real/alien-god/lostbelt_expansion.png'],
   ['situation.alien_god.fantasy_tree', '/assets/fd/real/alien-god/fantasy_tree.png'],
@@ -57,6 +46,7 @@ export const approvedAuthoringMasterIds = [
   'master.kiritsugu',
   'master.maiya',
   'master.olga-marie',
+  'master.u-olga-marie',
   'master.shinji',
   'master.zouken',
   'master.rin',
@@ -240,7 +230,6 @@ export function resolveProjectedTokenImageUrl(tokenId: string): string | undefin
 }
 
 export function resolveEntityImageUrl(kind: EntityKind, id: string): string {
-  if (kind === 'master' && id === 'master.u-olga-marie') return withBaseAssetUrl(alienGodPortrait);
   if (kind === 'servant' && productionPortraits[id]) return withBaseAssetUrl(productionPortraits[id]);
   const realAsset = fdRealAssetManifest.entities[id as keyof typeof fdRealAssetManifest.entities];
   if (realAsset) return withBaseAssetUrl(realAsset);

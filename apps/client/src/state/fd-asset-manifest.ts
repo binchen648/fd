@@ -1,5 +1,6 @@
 export const fdRealAssetManifest = {
   "entities": {
+    "master.u-olga-marie": "/assets/fd/real/alien-god/u-olga-marie.png",
     "master.shirou-emiya": "/assets/fd/real/chm-used/masters/master-shirou-emiya/00.png",
     "master.rin": "/assets/fd/real/chm-used/masters/master-rin/00.png",
     "master.sakura": "/assets/fd/real/chm-used/masters/master-sakura/00.png",
@@ -42,6 +43,17 @@ export const fdRealAssetManifest = {
     "servant.kintoki": "/assets/fd/real/chm-used/servants/servant-kintoki/00.png"
   },
   "cards": {
+    // U-Olga, the Alien God identity, and the seven separately reviewed CHM skill prints.
+    "master.u-olga-marie": "/assets/fd/real/alien-god/u-olga-marie.png",
+    "master.u-olga-marie.overview": "/assets/fd/real/alien-god/u-olga-marie.png",
+    "master.u-olga-marie.identity": "/assets/fd/real/alien-god/identity.png",
+    "master.u-olga-marie.skill.apostle-muramasa": "/assets/fd/real/alien-god/apostle-muramasa.png",
+    "master.u-olga-marie.skill.apostle-rasputin": "/assets/fd/real/alien-god/apostle-rasputin.png",
+    "master.u-olga-marie.skill.apostle-douman": "/assets/fd/real/alien-god/apostle-douman.png",
+    "master.u-olga-marie.skill.ascension": "/assets/fd/real/alien-god/ascension.png",
+    "master.u-olga-marie.skill.np-muramasa": "/assets/fd/real/alien-god/np-muramasa.png",
+    "master.u-olga-marie.skill.np-rasputin": "/assets/fd/real/alien-god/np-rasputin.png",
+    "master.u-olga-marie.skill.np-douman": "/assets/fd/real/alien-god/np-douman.png",
     "master.shirou-emiya.overview": "/assets/fd/real/chm-used/masters/master-shirou-emiya/00.png",
     "master.shirou-emiya.skill.s1": "/assets/fd/real/chm-used/masters/master-shirou-emiya/00.png",
     "master.shirou-emiya.skill.s2": "/assets/fd/real/chm-used/masters/master-shirou-emiya/00.png",
