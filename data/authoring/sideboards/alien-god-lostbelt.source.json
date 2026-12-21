@@ -1,12 +1,12 @@
 {
   "schemaVersion": 1,
   "status": "reference-only",
-  "scope": "replacement-only; not imported into the formal pool",
+  "scope": "Printed source references for starting/replacement Alien God; dedicated Lostbelt event cards are not part of any ordinary event set.",
   "master": {
     "id": "master.u-olga-marie",
     "name": "U-奥尔加玛丽",
     "identity": "异星神",
-    "startingRoster": false,
+    "startingRoster": true,
     "source": {
       "page": "U-奥尔加玛丽.htm",
       "image": "chm-extract/图包/ScreenShot_2025-10-30_181535_018.png",

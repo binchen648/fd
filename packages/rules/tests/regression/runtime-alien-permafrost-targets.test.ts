@@ -13,9 +13,7 @@ it('takes action-independent targets only from public placement and a committed 
   away!.locationId=alien!.locationId='magic_workshop';
   // This proves the already developed replacement-only role, not actual formal admission.
   const runtime=state.abilityRuntime!;
-  const original=runtime.pack.characters![alien!.masterCardId!]!;
-  runtime.pack={...runtime.pack,characters:{...runtime.pack.characters,[alienId]:{...original,id:alienId,
-    publicInformation:{...original.publicInformation,initialRoster:'replacement_only'}}}};
+  expect(runtime.pack.characters?.[alienId]?.publicInformation?.role).toBe('alien_god');
   alien!.masterCardId=alienId;
   state.eventPlacements=[{eventCardId:eventId,locationId:'miyama_town',visibility:{scope:'public'},battleModifiers:[]}];
   const result=resolveBattlefield(state,{battlefieldId:'miyama_town',participants:[

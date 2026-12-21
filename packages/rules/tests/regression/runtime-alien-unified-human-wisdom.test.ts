@@ -50,9 +50,7 @@ it('adds each satisfied condition to the real shared total, leaving zero-power, 
   expect(projected.modifiers.filter(row=>row.label.startsWith('人智统合真国：')).map(row=>row.value)).toEqual([3,3,3,3]);
   const ordinaryMaster=target.masterCardId;
   const alien='master.u-olga-marie';
-  const existing=runtime.pack.characters![ordinaryMaster!]!;
-  runtime.pack={...runtime.pack,characters:{...runtime.pack.characters,[alien]:{...existing,id:alien,
-    publicInformation:{...existing.publicInformation,initialRoster:'replacement_only'}}}};
+  expect(runtime.pack.characters?.[alien]?.publicInformation?.role).toBe('alien_god');
   target.masterCardId=alien;
   expect(rows().map(r=>r.value)).toEqual([5,5,5,5]);
   target.masterCardId=ordinaryMaster;

@@ -36,8 +36,7 @@ it('uses +4 only for the authenticated Alien God role, and a hidden source stays
   const env = () => cardBattleEnvironment(state,'miyama_town',player.id,dual).rows.filter(row=>row.payload?.sourceId===eventId);
   const id = 'master.u-olga-marie';
   const runtime = state.abilityRuntime!;
-  const identity = runtime.pack.characters![player.masterCardId!]!;
-  runtime.pack = {...runtime.pack,characters:{...runtime.pack.characters,[id]:{...identity,id,publicInformation:{...identity.publicInformation,initialRoster:'replacement_only'}}}};
+  expect(runtime.pack.characters?.[id]?.publicInformation?.role).toBe('alien_god');
   player.masterCardId = id;
   expect(env()).toMatchObject([{value:4}]);
   state.eventPlacements[0]!.battleModifiers = [{sourceId:eventId,targetTag:'力量',value:2}];

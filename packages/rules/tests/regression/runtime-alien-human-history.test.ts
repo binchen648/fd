@@ -14,9 +14,7 @@ it('applies the printed -7 to the authenticated Alien God total once, not to ind
   const runtime=state.abilityRuntime!;
   alien!.locationId='miyama_town';
   ordinary!.locationId='miyama_town';
-  const original=runtime.pack.characters![alien!.masterCardId!]!;
-  runtime.pack={...runtime.pack, characters:{...runtime.pack.characters,[alienId]:{...original,id:alienId,
-    publicInformation:{...original.publicInformation,initialRoster:'replacement_only'}}}};
+  expect(runtime.pack.characters?.[alienId]?.publicInformation?.role).toBe('alien_god');
   alien!.masterCardId=alienId;
   state.eventPlacements=[{eventCardId:eventId, locationId:'miyama_town', visibility:{scope:'public'}, battleModifiers:[]}];
   const attack='basic.strength.3';

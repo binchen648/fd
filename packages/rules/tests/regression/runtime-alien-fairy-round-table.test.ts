@@ -11,9 +11,7 @@ it('adds the printed +3 to the authenticated Alien God total once, not to indivi
   const runtime=state.abilityRuntime!;
   alien!.locationId='miyama_town';
   ordinary!.locationId='miyama_town';
-  const original=runtime.pack.characters![alien!.masterCardId!]!;
-  runtime.pack={...runtime.pack, characters:{...runtime.pack.characters,[alienId]:{...original,id:alienId,
-    publicInformation:{...original.publicInformation,initialRoster:'replacement_only'}}}};
+  expect(runtime.pack.characters?.[alienId]?.publicInformation?.role).toBe('alien_god');
   alien!.masterCardId=alienId;
   state.eventPlacements=[{eventCardId:eventId, locationId:'miyama_town', visibility:{scope:'public'}, battleModifiers:[]}];
   const attack='basic.strength.3';
@@ -37,9 +35,7 @@ it('selects a real battle participant even if they lost, but never an unconteste
   const [alien,opponent]=state.players;
   alien!.locationId=opponent!.locationId='miyama_town';
   const runtime=state.abilityRuntime!;
-  const original=runtime.pack.characters![alien!.masterCardId!]!;
-  runtime.pack={...runtime.pack,characters:{...runtime.pack.characters,[alienId]:{...original,id:alienId,
-    publicInformation:{...original.publicInformation,initialRoster:'replacement_only'}}}};
+  expect(runtime.pack.characters?.[alienId]?.publicInformation?.role).toBe('alien_god');
   alien!.masterCardId=alienId;
   state.eventPlacements=[{eventCardId:eventId, locationId:'miyama_town', visibility:{scope:'public'},
     battleModifiers:[],ruleInstanceId:'printed-event-fixture'}];

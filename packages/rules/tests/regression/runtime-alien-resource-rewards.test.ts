@@ -45,9 +45,7 @@ it('debits public Permafrost arrivals and reveal once, then debits losers and ab
 it('grants the Fairy event award once to the qualifying real battle loser',()=>{
   const {session,state,a,b,battle}=fixture('event.alien_god.fairy_round_table');
   const runtime=state.abilityRuntime!, id='master.u-olga-marie';
-  const original=runtime.pack.characters![b.masterCardId!]!;
-  runtime.pack={...runtime.pack,characters:{...runtime.pack.characters,[id]:{...original,id,
-    publicInformation:{...original.publicInformation,initialRoster:'replacement_only'}}}};
+  expect(runtime.pack.characters?.[id]?.publicInformation?.role).toBe('alien_god');
   b.masterCardId=id;
   b.mana=1;b.vp=2;
   const result=battle();

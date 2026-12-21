@@ -14,8 +14,11 @@ it('retains a unique print reference for every card in the independent Lostbelt 
   expect(new Set(source.events.map(x=>x.id)).size).toBe(8);
 });
 
-it('does not promote unimplemented reference-only sideboard events into the ordinary compiled pool',()=>{
+it('registers formal dedicated events without putting them in an ordinary compiled set',()=>{
   expect(source.status).toBe('reference-only');
-  expect(source.master.startingRoster).toBe(false);
-  expect(Object.keys(generated.rules.eventCatalog ?? {}).filter(id=>source.events.some(event=>event.id===id))).toEqual([]);
+  expect(source.master.startingRoster).toBe(true);
+  expect(generated.rules.characters[source.master.id].publicInformation.initialRoster).toBe('starting');
+  const ids=source.events.map(event=>event.id).sort();
+  expect(Object.keys(generated.rules.eventCatalog ?? {}).filter(id=>ids.includes(id)).sort()).toEqual(ids);
+  expect(generated.eventSets.flatMap(set=>set.cardIds).filter(id=>ids.includes(id))).toEqual([]);
 });
