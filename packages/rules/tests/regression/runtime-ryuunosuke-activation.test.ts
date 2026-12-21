@@ -24,6 +24,7 @@ vi.mock('../../../../data/generated/fd-playtest-v1.content-library.json', async 
 });
 import { createMatchSession,restoreMatchSession } from '../../src/match-session';
 import { initializeActionTurns, processAbilityEvent } from '../../src/ability/interpreter';
+import { grantMana, previewDeploymentMana } from '../../src/core/rule-overrides';
 import { listEventRuleCandidates, moveEventRuleCandidates } from '../../src/ability/event-rule';
 import { loadAuthoringJson } from '../../src/ability/loader';
 import sourceArchive from '../../../../data/authoring-candidates/master-ryuunosuke/master.ryuunosuke.json';
@@ -81,12 +82,30 @@ it('uses the native deployment to activate one provisioned original and resumes 
   prep(s);
   expect(active(s)).toBe(false);
   const original = art(s)[0]!.instanceId;
+  const p=s.state.players.find(p=>p.id===owner)!;
+  p.mana=4;
+  const preview={...s.state,players:s.state.players.map(p=>p.id===owner?{...p,locationId:'magic_workshop' as const}:p)};
+  expect(previewDeploymentMana(preview,owner,2)).toBe(0);
   deploy(s, owner, 'magic_workshop');
+  expect(mana(s)).toBe(4);
+  const award=s.logs.findLast(l=>l.type==='workshop_deployment_mana_awarded' && l.payload?.playerId===owner);
+  expect(award?.payload).toMatchObject({appliedManaReward:0,overflowManaReward:0,automaticReceipts:[]});
+  for (const viewer of [owner,'p2','spectator:ryuunosuke']) {
+    const shown=s.getClientProjection(viewer).logs.find(l=>l.id===award!.id);
+    expect(shown?.payload?.automaticFacts??[]).toEqual([]);
+  }
+  const missingSource={...preview,cards:preview.cards.filter(c=>c.instanceId!==serial(s).instanceId)};
+  expect(previewDeploymentMana(missingSource,owner,2)).toBe(2);
   expect(art(s)).toHaveLength(1);
   expect(art(s)[0]).toMatchObject({ instanceId: original, zone: 'field' });
   const restored = restoreMatchSession(s.serializeSession(), auth);
   expect(active(restored)).toBe(true);
   expect(art(restored)).toEqual(art(s));
+  expect(mana(restored)).toBe(4);
+  expect(grantMana(restored.state,owner,1,{source:'event'}).actualAmount).toBe(1);
+  expect(grantMana(restored.state,owner,1,{source:'generic'}).actualAmount).toBe(1);
+  expect(grantMana(restored.state,owner,1,{source:'situation'}).actualAmount).toBe(1);
+  expect(mana(restored)).toBe(7);
 });
   it('ignores a forged win and ordinary entry; the native battle win later activates the same physical card',()=>{
     const s=setup();

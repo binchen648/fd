@@ -18161,6 +18161,13 @@ function ryuunosukeSerialSource(s: GameState, playerId: string) {
     c.ownerPlayerId===playerId && c.controllerPlayerId===playerId && c.zone==='skill' && !c.generatedBy);
 }
 
+/** Serial Killer excludes only mana furnished by the workshop itself, not any effect while there. */
+export function isRyuunosukeWorkshopDeploymentManaForbidden(s:GameState,playerId:string):boolean {
+  const source=ryuunosukeSerialSource(s,playerId);
+  return !!source && !s.abilityRuntime?.cardState[source.instanceId]?.faceDown &&
+    !cardTextSuppressionSource(s,source.instanceId) &&
+    s.players.some(p=>p.id===playerId && p.locationId==='magic_workshop');
+}
 function ryuunosukeInactiveArtSource(s: GameState, playerId: string, originId: string) {
   const origin=ryuunosukeSerialSource(s,playerId);
   const runtime=s.abilityRuntime;
