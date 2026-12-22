@@ -247,7 +247,7 @@ export function journalRows(log: MatchSessionLogEntry, ctx: JournalContext): Row
         if (!d || typeof d !== 'object') return [];
         const {player,amount:n,resource}=d as Record<string,unknown>;
         const who = players([player])[0];
-        const label = resource === 'mana' ? '魔力' : resource==='command_seals' ? '令咒' : resource==='power' ? '合计威力' : resource==='vp' ? '战果' : resource === undefined ? '技能战果' : undefined;
+        const label = resource === 'mana' ? '魔力' : resource==='command_seals' ? '令咒' : resource==='terrain' ? '地利' : resource==='power' ? '合计威力' : resource==='vp' ? '战果' : resource === undefined ? '技能战果' : undefined;
         return who && label && typeof n==='number' && Number.isSafeInteger(n) && n!==0 ? [who.label+' '+label+' '+amount(n)] : [];
       });
 

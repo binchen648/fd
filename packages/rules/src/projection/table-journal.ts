@@ -1,4 +1,4 @@
-import { committedEffectDefeat, committedResourceEffect, committedRoundPowerEffect } from './committed-resource-effect';
+import { committedTerrainEffect, committedEffectDefeat, committedResourceEffect, committedRoundPowerEffect } from './committed-resource-effect';
 import { committedPublicP05SelfClose, committedPublicVolunteerSkillClose } from './committed-card-close';
 import type { GameState } from '../schema/game';
 import { committedTableObservation, type CommittedTableObservation } from './committed-table-observations';
@@ -30,7 +30,7 @@ type AbilityJournalFact = {
   zeroedPlayers?: string[];
   rulerTransferCount?: number;
   privateAbility?: 'caren_cloth' | 'amor_love' | 'alice_tesla_mana';
-  deltas?: { player: string; amount: number; resource?: 'mana' | 'command_seals' | 'power' }[];
+  deltas?: { player: string; amount: number; resource?: 'mana' | 'command_seals' | 'power' | 'terrain' }[];
   nodes?: string[];
 };
 type Fact = AbilityJournalFact | CommittedTableObservation;
@@ -267,10 +267,11 @@ export function publicTableJournal(
       e.cardInstanceId && previous.beforePublicCardIds.has(e.cardInstanceId);
     const resource=committedResourceEffect(e);
     const power=committedRoundPowerEffect(e);
+    const terrain=committedTerrainEffect(e);
     const defeat=committedEffectDefeat(state,e);
     const zeroed=e.type==='amor_surrender_power_zeroed' && c.definitionId==='servant.amor.skill.sc-amor-3' &&
       a.id==='sc-amor-3.total-surrender' && !!e.battlefieldId;
-    if (!moved && !closed && !resource && !power && !defeat && !zeroed) continue;
+    if (!moved && !closed && !resource && !power && !terrain && !defeat && !zeroed) continue;
     // This event does not carry a matching terminal node ID. Never pin an
     // aggregate numeric effect onto one of several proven distinct activations.
     if (multipleTerminals.has(keyed(c.instanceId,a.id))) continue;
@@ -301,6 +302,7 @@ export function publicTableJournal(
       (row.closedCards ??= []).push({instanceId: volunteerClose.cardInstanceId, cardName: volunteerClose.cardName});
     }
     if (power) (row.deltas ??= []).push(power);
+    if (terrain) (row.deltas ??= []).push(terrain);
     if (defeat) row.defeatedPlayers=[...new Set([...(row.defeatedPlayers??[]),defeat.player])];
     if (zeroed) row.zeroedPlayers=[...new Set([...(row.zeroedPlayers??[]),e.playerId])];
     const place = defeat?.location ?? e.battlefieldId ?? e.details?.locationId;

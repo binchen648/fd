@@ -1,6 +1,42 @@
 import { doHasProcessedEvent } from '../do-incremental-capture';
 import type { GameState } from '../schema/game';
 import type { AbilityEvent } from './types';
+import { battleLossWaiverEventId, BATTLE_LOSS_WAIVER_RECEIPT } from './battle-loss-waiver';
+
+export const VAJRA_CLOSE='sc-musashi-original-noble-phantasm.close-after-win';
+
+// A personal win must never change scoring winners or grant unrelated win rewards.
+export function vajraWinners(s: GameState, event: AbilityEvent): string[] {
+ const r=s.abilityRuntime, field=event.battlefieldId, round=s.round.roundNumber;
+ if (!r || !field || event.type!=='after_battle_result_determined' || event.id!==event.resultId ||
+     event.battlePhaseResolutionId!=='battle-phase:'+round) return [];
+ // The scoring queue may already have cleared battleResults. Only a signed
+ // highest-power loss response from this battlefield and round qualifies.
+ return s.players.filter(({id:p})=>{
+   const trigger=battleLossWaiverEventId(round,field,p);
+   return doHasProcessedEvent(r.processedEvents,trigger) &&
+     !event.battleResult?.winners.includes(p) && !event.battleResult?.loserIds.includes(p) &&
+     r.events.some(e=>e.type===BATTLE_LOSS_WAIVER_RECEIPT && e.playerId===p &&
+       e.abilityId==='sc-musashi-original-noble-phantasm.vajra' && e.triggerEventId===trigger &&
+       e.resultId==='battle-result:'+round+':'+field && e.battlefieldId===field);
+ }).map(player=>player.id);
+}
+
+export function vajraWinKey(resultId:string,p:string){return 'musashi-vajra:'+resultId+':'+p;}
+
+export function musashiContestWin(s:GameState,p:string,e?:AbilityEvent):boolean {
+ const r=s.abilityRuntime,id=e?.resultId;
+ if(!r||!e||!id||!doHasProcessedEvent(r.processedEvents,id))return false;
+ const fact=r.trustedBattleResultSnapshots?.[id];
+ if(!fact||fact.battlePhaseResolutionId!=='battle-phase:'+s.round.roundNumber||fact.battleId!==e.battleId)return false;
+ const personal=doHasProcessedEvent(r.processedEvents,vajraWinKey(id,p));
+ if(e.type==='after_battle_result_determined')return e.id===id && personal;
+ if(e.type!=='after_controller_wins_battle'||e.playerId!==p||e.id!==id+':win:'+p||
+    !doHasProcessedEvent(r.processedEvents,e.id)||!fact.winners.includes(p)||!fact.battleParticipantIds.includes(p))return false;
+ // Suppressed losers are excluded from the scoring event but still took part.
+ return fact.battleParticipantIds.some(other=>other!==p) ||
+   s.players.some(other=>other.id!==p && doHasProcessedEvent(r.processedEvents,vajraWinKey(id,other.id)));
+}
 
 export const WHEEL_CARD='servant.musashi.skill.sc-musashi-six-wheels';
 export const WHEEL_ABILITY='sc-musashi-six-wheels.gain';
@@ -26,18 +62,13 @@ export function wheelOptions(s:GameState,sourceId:string,e?:AbilityEvent):Wheel[
  const c=s.cards.find(k=>k.instanceId===sourceId),p=c?.controllerPlayerId,r=s.abilityRuntime,id=e?.resultId;
  if(!r||!c||!p||!id||c.ownerPlayerId!==p||c.zone!=='skill'||c.definitionId!==WHEEL_CARD||
     s.players.find(x=>x.id===p)?.servantCardId!=='servant.musashi'|| mask(s,p)<0||
-    e?.type!=='after_controller_wins_battle'||e.playerId!==p||e.id!==id+':win:'+p||
-    !doHasProcessedEvent(r.processedEvents, e.id)||!doHasProcessedEvent(r.processedEvents, id)||
-    r.abilityUsage['wheel-claimed:'+id+':'+p]) return [];
- const fact=r.trustedBattleResultSnapshots?.[id];
- if(!fact||fact.battlePhaseResolutionId!=='battle-phase:'+s.round.roundNumber||
-    fact.battleId!==e.battleId||!fact.winners.includes(p)||!fact.battleParticipantIds.includes(p))return [];
+    !musashiContestWin(s,p,e)||r.abilityUsage['wheel-claimed:'+id+':'+p]) return [];
  return WHEELS.filter(w=>!hasWheel(s,p,w));
 }
 export function claimWheel(s:GameState,sourceId:string,e:AbilityEvent|undefined,chosen:readonly string[]):boolean {
  const options=wheelOptions(s,sourceId,e);
  if(chosen.length!==1||!options.includes(chosen[0] as Wheel))return false;
- const p=e!.playerId!,r=s.abilityRuntime!, flags=r.structuredPlayerFlagsByPlayer??={};
+ const p=s.cards.find(c=>c.instanceId===sourceId)!.controllerPlayerId,r=s.abilityRuntime!, flags=r.structuredPlayerFlagsByPlayer??={};
  (flags[p]??={}).musashiWheelMask=mask(s,p)|(1<<WHEELS.indexOf(chosen[0] as Wheel));
  r.abilityUsage['wheel-claimed:'+e!.resultId+':'+p]=1;
  return true;
@@ -98,7 +129,8 @@ export function canFlipTengen(s:GameState,sourceId:string,abilityId:string|undef
    s.players.some(k=>k.id===p && k.status==='active' && k.servantCardId==='servant.musashi') &&
    effectiveTengenFaces(s,p).length===1 && r.abilityUsage['tengen-flipped:'+p]!==n &&
    Object.values(r.trustedBattleResultSnapshots??{}).some(f=>f.battlePhaseResolutionId==='battle-phase:'+(n-1) &&
-      doHasProcessedEvent(r.processedEvents, f.resultId) && f.battleParticipantIds.includes(p) && f.winners.includes(p));
+      doHasProcessedEvent(r.processedEvents, f.resultId) && ((f.battleParticipantIds.includes(p) && f.winners.includes(p)) ||
+        doHasProcessedEvent(r.processedEvents,vajraWinKey(f.resultId,p))));
 }
 
 export const WIND_ABILITY='sc-musashi-six-wheels.wind';

@@ -282,6 +282,8 @@ export function projectRemoteRoomFixture(projection: MatchRoomProjection): Playt
     const card = cardByInstance.get(instanceId);
     if (!card || card.name === '暗置卡') return '发动技能';
     const title = card.name !== card.definitionId ? `发动「${card.name}」` : '发动技能';
+    if (abilityId === 'musashi.granted-mastery') return title + ' · 极意（花费2魔力打出）';
+    if (abilityId === 'musashi.granted-peak') return title + ' · 登峰（花费2魔力，基本威力翻倍）';
     const clause = hasMatchingCatalog
       ? rulesById[card.definitionId]?.abilities.find(ability => ability.id === abilityId)?.printedClause
       : undefined;
