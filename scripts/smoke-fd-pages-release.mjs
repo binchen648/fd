@@ -23,7 +23,9 @@ await new Promise(ok => server.listen(0,'127.0.0.1',ok));
 let browser;
 try {
   browser = await chromium.launch();
-  const page = await browser.newPage({viewport:{width:1440,height:900}});
+  // Keep the release smoke on real server responses: the PWA service worker may
+  // otherwise serve precached assets and hide forced-failure fallback checks.
+  const page = await browser.newPage({viewport:{width:1440,height:900},serviceWorkers:'block'});
   const assetFailures=[];
   page.on('response',r=>{if(r.url().includes('/assets/fd/') && r.status()>=400 && !r.url().includes('fd-test-error')) assetFailures.push(r.url());});
   // The release must support a bare page and must not load any retired UI
@@ -44,7 +46,7 @@ try {
   for (const suffix of ['', '?prototype=roster-sandbox']) {
     await page.goto(base+suffix,{waitUntil:'networkidle'});
     assert.equal(await page.locator('meta[name=referrer]').getAttribute('content'), 'no-referrer');
-    await page.getByRole('button',{name:/开始游戏/}).waitFor();
+    await page.getByRole('button',{name:/联机大厅/}).waitFor();
     await page.getByText(`${masters.length} 御主 / ${playable.length} 从者`,{exact:false}).waitFor();
     assert.equal(await page.getByRole('combobox',{name:'P1 从者'}).count(),0);
   }
@@ -58,7 +60,7 @@ try {
     await list.getByText(c.name,{exact:true}).first().waitFor();
   }
   await page.getByRole('button',{name:'返回',exact:true}).click();
-  await page.getByRole('button',{name:/开始游戏/}).click();
+  await page.getByRole('button',{name:/联机大厅/}).click();
   await page.getByText('连接设置 · 多人联机').click();
   await page.getByLabel('对局模式').selectOption('local_7p');
   await page.getByRole('button',{name:/创建房间/}).click();
