@@ -28,6 +28,19 @@ export function isKuzukiOpeningDeckShape(ability:AuthoringAbility):boolean {
     (add.to as {zone:unknown}).zone==='deck' && shuffle?.type==='shuffle_deck' && exactKeys(shuffle,['type']);
 }
 
+function isKuzukiGrantedSnake(a:AuthoringAbility):boolean {
+  const [c]=a.conditions, [e]=a.effects, [cost]=a.cost;
+  return a.id==='kuzuki.perfect-breathing.snake-join' && a.kind==='phase_action' && a.activation.phase==='combat' &&
+    a.activation.opens==='controller_combat_action_window' && exactKeys(a.activation,['phase','opens']) &&
+    a.conditions.length===1 && c?.type==='source_card_in_zone' && c.zone==='hand' && c.owner==='controller' &&
+    c.accessProviderDefinitionId===MASTER+'.skill.ascension' && exactKeys(c,['type','zone','owner','accessProviderDefinitionId']) &&
+    a.cost.length===1 && cost?.type==='pay_mana' && cost.amount===6 && exactKeys(cost,['type','amount']) &&
+    a.effects.length===1 && e?.type==='move_card' && e.target==='this_card' && e.face==='face_up' &&
+    exactKeys(e,['type','target','to','face']) && exactKeys(e.to,['zone']) && (e.to as {zone:string}).zone==='attack_area' &&
+    !a.targets.length && !a.creates.length && !a.ruleModifiers.length && [a.lifecycle,a.limit,a.visibility].every(x=>exactKeys(x,[])) &&
+    a.execution.mode==='automatic' && !a.execution.allowedOperations.length;
+}
+
 export function isKuzukiOpeningDeckDefinitions(
   source:ExecutableCardDefinition|undefined, target:ExecutableCardDefinition|undefined,
 ):boolean {
@@ -35,7 +48,7 @@ export function isKuzukiOpeningDeckDefinitions(
   return source?.id===SOURCE && source.ownerId===MASTER && source.cardType==='master_skill' &&
     source.initialZone==='skill' && source.playKind==='ability_only' && source.mode==='automatic' &&
     target?.id===SNAKE && target.ownerId===MASTER && target.cardType==='master_deck_card' &&
-    target.playKind==='attack' && target.initialZone===undefined && target.abilities.length===0 &&
+    target.playKind==='attack' && target.initialZone===undefined && (target.abilities.length===0 || (target.abilities.length===1 && isKuzukiGrantedSnake(target.abilities[0]!))) &&
     target.cardFace.cost===0 && target.cardFace.basePower===5 && Array.isArray(attributes) && attributes.length===2 &&
     attributes.includes('\u529b\u91cf') && attributes.includes('\u8fc5\u6377');
 }

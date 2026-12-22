@@ -1,4 +1,5 @@
 import {afterEach,expect,it,vi} from 'vitest';
+import {withPlayableMasterArchive} from './master-roster-fixture';
 import {mkdtempSync,readFileSync,rmSync,rmdirSync,writeFileSync} from 'node:fs';
 import {join} from 'node:path';
 import {tmpdir} from 'node:os';
@@ -13,10 +14,8 @@ const source=master+'.skill.assassination', abilityId='kuzuki.assassination.open
 const auth={persistenceSecret:'test-kuzuki-isolated',persistenceScope:'test-kuzuki-isolated'};
 afterEach(()=>{vi.restoreAllMocks();vi.doUnmock('../../../../data/generated/fd-playtest-v1.content-library.json');vi.resetModules();});
 
-async function fixture(malformed?:(ability:Record<string,unknown>)=>void, secondMaster='master.waver'){
-  const manifest=JSON.parse(readFileSync('data/packs/fd-playtest-v1/pack.json','utf8'));
-  expect(manifest.authoringMasterFiles.every((p:string)=>!p.includes('kuzuki')&&!p.includes('reines'))).toBe(true);
-  manifest.authoringMasterFiles.push('data/authoring-candidates/master-kuzuki/master.kuzuki.opening.json');
+async function fixture(malformed?:(ability:Record<string,unknown>)=>void, secondMaster='master.waver', shakespeare=false, malformedSource=master+'.skill.assassination'){
+  const manifest=withPlayableMasterArchive(JSON.parse(readFileSync('data/packs/fd-playtest-v1/pack.json','utf8')),master,'data/authoring-candidates/master-kuzuki/master.kuzuki.opening.json');
   const tmp=mkdtempSync(join(tmpdir(),'fd-kuzuki-'));
   const path=join(tmp,'pack.json');
   const loaded=(()=>{
@@ -31,7 +30,7 @@ async function fixture(malformed?:(ability:Record<string,unknown>)=>void, second
   expect(errors.filter(x=>x.blocking)).toEqual([]);
   const {library}=compileLoadedPlaytestPack(loaded,errors);
   if(malformed) {
-    const ability=library.rules.archives.find(a=>a.id===master)!.cards.find(c=>c.id===master+'.skill.assassination')!.abilities![0]!;
+    const ability=library.rules.archives.find(a=>a.id===master)!.cards.find(c=>c.id===malformedSource)!.abilities![0]!;
     malformed(ability as unknown as Record<string,unknown>);
   }
   const rules=compileExecutableCardPack(library);
@@ -41,6 +40,7 @@ async function fixture(malformed?:(ability:Record<string,unknown>)=>void, second
   const startingMasterIds=[master,secondMaster,'master.celenike','master.dan','master.caren','master.bazett','master.fujino'];
   const startingServantIds=Object.values(rules.characters).filter(c=>c.kind==='servant'&&rules.decks[c.id]?.length===12)
     .slice(0,7).map(c=>c.id);
+  if(shakespeare){const old=startingServantIds.indexOf('servant.shakespeare');if(old>0)startingServantIds[old]=startingServantIds[0]!;startingServantIds[0]='servant.shakespeare';}
   const create=(head=master)=>rt.createMatchSession({...auth,seed:1216,startingMasterIds:[head,...startingMasterIds.slice(1)],startingServantIds,preserveRosterOrder:true,
     humanPlayerIds:['p1','p2','p3','p4','p5','p6','p7']});
   const room=create();
@@ -320,3 +320,88 @@ it.each([['isolated workshop',2],['another occupant',1],['Alice phantom',1],['pr
       expect(resumed.state.abilityRuntime!.events.filter(e=>e.abilityId==='kuzuki.outsider.battle-end-vp')).toHaveLength(1);
     }
   },30000);
+
+it('registers the formal Perfect Breathing outside game and leaves acquisition to the shared Shakespeare gate',async()=>{
+  const {room,rules}=await fixture();
+  const id='master.kuzuki.skill.ascension';
+  expect(rules.cards[id]).toMatchObject({id,ownerId:master,cardType:'master_skill',initialPlacement:'outside_game'});
+  expect(room.state.cards.filter(c=>c.definitionId===id&&c.zone==='skill')).toHaveLength(0);
+},30000);
+
+it('purges only the owning Master’s magic in deck/discard/hand immediately on the real Shakespeare grant',async()=>{
+  const {room,restore}=await fixture(undefined,undefined,true);
+  const {finishOpening}=await import('../acceptance/seven-roster-test-helpers');finishOpening(room);
+  const {initializeActionTurns}=await import('../../src/ability/interpreter');
+  const s=room.state;Object.assign(s.round,{activePhase:'action',prioritySeat:1,startingSeat:1});initializeActionTurns(s);
+  const ownerMage=s.cards.filter(c=>c.ownerPlayerId==='p1'&&['deck','hand','discard'].includes(c.zone)&&s.abilityRuntime!.pack.cards[c.definitionId]?.cardFace.attributes?.includes('魔术'));
+  expect(ownerMage.length).toBeGreaterThanOrEqual(4);
+  const zones=['deck','discard','hand','attack_area'] as const;
+  for(let i=0;i<4;i++)ownerMage[i]!.zone=zones[i]!;
+  const other=s.cards.find(c=>c.ownerPlayerId!=='p1'&&['deck','hand','discard'].includes(c.zone)&&s.abilityRuntime!.pack.cards[c.definitionId]?.cardFace.attributes?.includes('魔术'))!;
+  expect(other).toBeDefined();const otherZone=other.zone;
+  const unlock=s.cards.find(c=>c.controllerPlayerId==='p1'&&c.zone==='skill'&&s.abilityRuntime!.pack.cards[c.definitionId]?.abilities.some(a=>a.effects.some(e=>e.type==='unlock_controller_master_ascension')))!;
+  const abilityId=s.abilityRuntime!.pack.cards[unlock.definitionId]!.abilities.find(a=>a.effects.some(e=>e.type==='unlock_controller_master_ascension'))!.id;
+  const {calculateCardPower,isLiveMasterPowerSource}=await import('../../src/ability/interpreter');
+  const native=s.cards.find(c=>c.definitionId===source && c.ownerPlayerId==='p1')!;
+  expect(isLiveMasterPowerSource(s,'p1',native)).toBe(true);expect(isLiveMasterPowerSource(s,'p2',native)).toBe(false);
+  const quick=s.cards.find(c=>c.ownerPlayerId==='p1'&&s.abilityRuntime!.pack.cards[c.definitionId]?.cardType==='basic_attack'&&s.abilityRuntime!.pack.cards[c.definitionId]?.cardFace.attributes?.includes('迅捷')&&!s.abilityRuntime!.pack.cards[c.definitionId]?.cardFace.attributes?.includes('魔术'))!;
+  expect(quick).toBeDefined();quick.zone='attack_area';quick.visibility={scope:'public'};s.abilityRuntime!.cardState[quick.instanceId]={active:true,faceDown:false,playedRound:s.round.roundNumber};
+  const power=()=>calculateCardPower(s,quick.instanceId).value, base=power();
+  const result=room.dispatchPlayerAction('p1',{type:'activate_ability',cardInstanceId:unlock.instanceId,abilityId});
+  expect(result.ok,JSON.stringify(result.rejection)).toBe(true);
+  for(const c of ownerMage.slice(0,3)) expect(s.cards.find(row=>row.instanceId===c.instanceId)?.zone).toBe('removed_from_game');
+  expect(s.cards.find(c=>c.instanceId===ownerMage[3]!.instanceId)?.zone).toBe('attack_area');
+  expect(s.cards.find(c=>c.instanceId===other.instanceId)?.zone).toBe(otherZone);
+  expect(restore().state.cards.filter(c=>c.definitionId===master+'.skill.ascension'&&c.zone==='skill')).toHaveLength(1);
+  expect(power()).toBe(base+3);
+  const host=s.cards.find(c=>c.definitionId===master+'.skill.ascension')!;host.zone='removed_from_game';
+  expect(power()).toBe(base);
+
+},30000);
+
+it('offers each owned hand Snake after Shakespeare unlock and charges six per distinct combat join',async()=>{
+  const {room,restore}=await fixture(undefined,undefined,true);const {finishOpening}=await import('../acceptance/seven-roster-test-helpers');finishOpening(room);
+  const {initializeActionTurns}=await import('../../src/ability/interpreter');const s=room.state;
+  Object.assign(s.round,{activePhase:'action',prioritySeat:1,startingSeat:1});initializeActionTurns(s);
+  const unlock=s.cards.find(c=>c.controllerPlayerId==='p1'&&c.zone==='skill'&&s.abilityRuntime!.pack.cards[c.definitionId]?.abilities.some(a=>a.effects.some(e=>e.type==='unlock_controller_master_ascension')))!;
+  const abilityId=s.abilityRuntime!.pack.cards[unlock.definitionId]!.abilities.find(a=>a.effects.some(e=>e.type==='unlock_controller_master_ascension'))!.id;
+  expect(room.dispatchPlayerAction('p1',{type:'activate_ability',cardInstanceId:unlock.instanceId,abilityId}).ok).toBe(true);
+  Object.assign(s.round,{activePhase:'battle',prioritySeat:1});s.players[0]!.locationId='miyama_town';s.players[1]!.locationId='miyama_town';s.players[0]!.mana=12;
+  const snakes=s.cards.filter(c=>c.ownerPlayerId==='p1'&&c.definitionId===snake);expect(snakes).toHaveLength(2);
+  for(const c of snakes){c.zone='hand';c.visibility={scope:'owner_only',ownerPlayerId:'p1'};}
+  const offered=()=>room.getPlayerView('p1').legalActions.filter(a=>a.type==='activate_ability'&&a.abilityId==='kuzuki.perfect-breathing.snake-join');
+  expect(offered().map(a=>'cardInstanceId' in a?a.cardInstanceId:'').sort()).toEqual(snakes.map(c=>c.instanceId).sort());
+  const command=(id:string)=>({type:'activate_ability' as const,cardInstanceId:id,abilityId:'kuzuki.perfect-breathing.snake-join'});
+  const first=snakes[0]!, host=s.cards.find(c=>c.definitionId===master+'.skill.ascension')!;
+  const failed=()=>{const before=s.players[0]!.mana;expect(room.dispatchPlayerAction('p1',command(first.instanceId)).ok).toBe(false);expect(s.players[0]!.mana).toBe(before);};
+  expect(room.getPlayerView('p2').legalActions.some(a=>a.type==='activate_ability'&&a.abilityId===command('').abilityId)).toBe(false);
+  for(const zone of ['deck','discard','attack_area'] as const){first.zone=zone;expect(offered()).toHaveLength(1);failed();}
+  first.zone='hand';first.visibility={scope:'owner_only',ownerPlayerId:'p2'};expect(offered()).toHaveLength(1);failed();
+  first.visibility={scope:'owner_only',ownerPlayerId:'p1'};
+  const hostState=s.abilityRuntime!.cardState[host.instanceId]!;
+  hostState.faceDown=true;expect(offered()).toHaveLength(0);failed();hostState.faceDown=false;
+  s.players[0]!.mana=0;expect(offered()).toHaveLength(0);failed();s.players[0]!.mana=12;
+  const sealed=restore();const {addPhaseSeal}=await import('./phase-gate-fixture');addPhaseSeal(sealed.state,'p1');
+  expect(sealed.getPlayerView('p1').legalActions.some(a=>a.type==='activate_ability'&&a.abilityId===command('').abilityId)).toBe(false);
+  expect(sealed.dispatchPlayerAction('p1',command(first.instanceId)).ok).toBe(false);expect(sealed.state.players[0]!.mana).toBe(12);
+  const start=s.abilityRuntime!.events.length;
+  for(const [i,c] of snakes.entries()){
+    const cmd={type:'activate_ability' as const,cardInstanceId:c.instanceId,abilityId:'kuzuki.perfect-breathing.snake-join'};
+    const join=room.dispatchPlayerAction('p1',cmd);expect(join.ok,JSON.stringify(join.rejection)).toBe(true);
+    expect(s.players[0]!.mana).toBe(6-i*6);expect(s.cards.find(row=>row.instanceId===c.instanceId)?.zone).toBe('attack_area');
+    expect(room.dispatchPlayerAction('p1',cmd).ok).toBe(false);expect(s.players[0]!.mana).toBe(6-i*6);
+    const {hasCurrentRoundAttackEntry}=await import('../../src/ability/attack-entry-facts');
+    expect(hasCurrentRoundAttackEntry(s,c,false)).toBe(true);
+    expect(s.abilityRuntime!.attackPlayFacts?.some(f=>f.instanceId===c.instanceId)??false).toBe(false);
+    const restored=restore();
+    expect(restored.dispatchPlayerAction('p1',cmd).ok).toBe(false);expect(restored.state.players[0]!.mana).toBe(6-i*6);
+    expect(restored.getPlayerView('p1').legalActions.filter(a=>a.type==='activate_ability'&&a.abilityId===cmd.abilityId)).toHaveLength(1-i);
+  }
+  expect(s.abilityRuntime!.events.slice(start).filter(e=>e.type==='card_played')).toHaveLength(0);
+},30000);
+
+it.each([['deck','controller',master+'.skill.ascension'],['hand','opponent',master+'.skill.ascension'],
+  ['hand','controller','master.shirou-emiya.skill.ascension']])('rejects invalid hand grant scope %s/%s/%s',async(zone,owner,provider)=>{
+  await expect(fixture(a=>{a.conditions=[{type:'source_card_in_zone',zone,owner,accessProviderDefinitionId:provider}];},
+    undefined,false,snake)).rejects.toThrow(/Granted hand ability requires/);
+},30000);
