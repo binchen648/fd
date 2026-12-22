@@ -18,7 +18,7 @@ it('carries the printed Olive Branch in Olga’s formal seven-seat runtime packa
   expect(pack.cards.find(c=>c.id===olive)?.source.imagePath).toMatch(/182310_586\.png$/);
 });
 
-import { advanceAbilityPhase } from '../../src/ability/interpreter';
+import { advanceAbilityPhase, processAbilityEvent } from '../../src/ability/interpreter';
 import { resolveExtendedEffect } from '../../src/ability/extended-effects';
 import { finishOpening } from '../acceptance/seven-roster-test-helpers';
 
@@ -59,10 +59,16 @@ it('unlocks Olive Branch by the real Shakespeare source and revises the installe
   sourceCard.zone='field';
   restored.abilityRuntime!.cardState[spirit.instanceId]!.active=true;
   restored.abilityRuntime!.cardState[spirit.instanceId]!.faceDown=false;
-  restored.round.activePhase='battle';
-  restored.abilityRuntime!.transformedReturnSilenceSourceCardIds=[spirit.instanceId];
+  restored.round.activePhase='action';
+  processAbilityEvent(restored,{id:'olive-official-loss',type:'after_controller_loses_battle',playerId:p.id,battlePhaseResolutionId:'battle-phase:olive',
+    battleId:'battle:olive',resultId:'battle-result:olive',battlefieldId,battleParticipantIds:[p.id,opponent.id],
+    battleResult:{winners:[opponent.id],loserIds:[p.id]}});
   const input={battlefieldId,participants:[{playerId:p.id,totalPower:5},{playerId:opponent.id,totalPower:10}]} as const;
-  const settle=(state:typeof restored)=>resolveBattlefield(state,{...input,participants:[...input.participants]}).nextState.battleResults.at(-1)!;
+  const settle=(state:typeof restored)=>{
+    state.round.prioritySeat=p.seat;
+    advanceAbilityPhase(state,'battle',state.round.roundNumber);
+    return resolveBattlefield(state,{...input,participants:[...input.participants]}).nextState.battleResults.at(-1)!;
+  };
   expect(settle(structuredClone(restored)).winnerPlayerIds).toEqual([p.id]);
   const absent=structuredClone(restored);
   absent.cards.find(c=>c.definitionId===olive)!.zone='removed_from_game';

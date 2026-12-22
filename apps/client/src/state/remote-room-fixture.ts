@@ -84,6 +84,10 @@ function cardTypeLabel(zone: string): string {
   return zone;
 }
 
+function removedGoldenImpact(card: {zone: string; definitionId?: string}): boolean {
+  return card.zone === 'removed_from_game' && (card.definitionId === 'servant.kintoki.skill.sc-kintoki-1' || card.definitionId === 'servant.kintoki.skill.sc-kintoki-2');
+}
+
 function inspectableFromProjection(card: NonNullable<MatchRoomProjection['match']>['view']['cards'][number], viewerId: string | undefined, hasMatchingCatalog: boolean, attackCatalog: NumericAttackCatalog): InspectableCard {
   const visible = !!card.definitionId && (card.ownerPlayerId === viewerId || !card.faceDown);
   const temporary = visible ? card.temporaryAttack : undefined;
@@ -128,7 +132,7 @@ function inspectableFromProjection(card: NonNullable<MatchRoomProjection['match'
       masterSkillKind: 'ascension',
       imageUrl: resolveCardImageUrl({ definitionId: card.definitionId!, cardType: 'master_ascension' }),
     } : {}),
-    cardType: seal ? '令咒' : ascension ? '升华技' : cardTypeLabel(card.zone),
+    cardType: seal ? '令咒' : ascension ? '升华技' : visible && card.ownerPlayerId === viewerId && removedGoldenImpact(card) ? '已移除 · 不可用' : cardTypeLabel(card.zone),
     cardRole: !seal && (card.zone === 'hand' || card.zone === 'field' || card.zone === 'attack_area') ? 'combat_card' : 'skill_effect',
     zone: card.zone,
     ...(card.boardLocationId ? { boardLocationId: card.boardLocationId } : {}),
@@ -243,7 +247,7 @@ export function projectRemoteRoomFixture(
     }
     return true;
   });
-  const ownSkillCards = viewerId ? visibleCards.filter(card => card.ownerPlayerId === viewerId && card.zone === 'skill' &&
+  const ownSkillCards = viewerId ? visibleCards.filter(card => card.ownerPlayerId === viewerId && (card.zone === 'skill' || (hasMatchingCatalog && removedGoldenImpact(card))) &&
     !card.masterAscension && !card.temporaryAttack) : [];
   const knownKind = (definitionId: string | undefined) =>
     hasMatchingCatalog && definitionId ? ruleFaces[definitionId]?.cardType ?? publishedFaces.get(definitionId)?.cardType : undefined;
@@ -285,6 +289,8 @@ export function projectRemoteRoomFixture(
     const card = cardByInstance.get(instanceId);
     if (!card || card.name === '暗置卡') return '发动技能';
     const title = card.name !== card.definitionId ? `发动「${card.name}」` : '发动技能';
+    if (abilityId === 'musashi.granted-mastery') return title + ' · 极意（花费2魔力打出）';
+    if (abilityId === 'musashi.granted-peak') return title + ' · 登峰（花费2魔力，基本威力翻倍）';
     const clause = hasMatchingCatalog
       ? rulesById[card.definitionId]?.abilities.find(ability => ability.id === abilityId)?.printedClause
       : undefined;

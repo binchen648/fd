@@ -86,9 +86,11 @@ function fixture(activeBlood: boolean) {
   const response = (id: string, ability: string) => actions(id).find((a): a is Extract<LegalAction, { type: 'resolve_response' }> =>
     a.type === 'resolve_response' && a.abilityId === ability);
   room.state.round.activePhase = 'battle';
+  room.state.round.prioritySeat = 3;
+  use('p3', actions('p3').find(a => a.type === 'activate_ability' && a.abilityId === strike));
   room.state = resolveBattlefield(room.state, { battlefieldId: field, revealHiddenEvents: true }).nextState;
-  expect(room.getPlayerView('p3').presenceConcealment?.response?.powers).toEqual({ p1: activeBlood ? 8 : 9, p2: 6, p3: 6 });
-  use('p3', response('p3', strike));
+  expect(room.state.abilityRuntime!.pendingPresenceConcealmentDefeats?.[0]?.participantPowers)
+    .toEqual({ p1: activeBlood ? 8 : 9, p2: 6, p3: 6 });
   const offer = response('p1', bath);
   expect(offer).toBeDefined();
   expect(room.getPlayerView('p3').responseWindow).toBeUndefined();

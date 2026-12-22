@@ -436,3 +436,9 @@ it('keeps owner-only Sion experience alongside committed non-experience receipts
   expect(sionExperienceCues([], 'p1').size).toBe(0);
   expect(rows.some(row=>row.receiptId===action.id)).toBe(true);
 });
+
+it('names verified terrain separately from total power in the action journal',()=>{
+ const log=entry('terrain','dispatch_ok',{tableJournal:[{kind:'activation',actor:'p1',source:'s',outcome:'applied',deltas:[{player:'p1',resource:'terrain',amount:5}]}]});
+ expect(journalSpeech(read(log))).toContain('地利 +5');
+ expect(journalSpeech(read(log))).not.toContain('合计威力');
+});

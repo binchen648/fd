@@ -1,3 +1,4 @@
+import { hasEffectDefeat } from '../../src/ability/effect-defeat';
 import { it, expect } from 'vitest';
 import content from '../../../../data/generated/fd-playtest-v1.content-library.json';
 import { createMatchSession, restoreMatchSession } from '../../src/match-session';
@@ -57,5 +58,6 @@ it.each([false,true])('S3 pays 6 and selects only eligible opponents, effect def
  const d=s.abilityRuntime!.pendingDecision!;expect(d.candidates.sort()).toEqual([recipient!.id,otherEligible!.id].sort());
  const flags=s.abilityRuntime!.effectDefeatImmunityRoundByPlayer??={};if(immune)flags[recipient!.id]=s.round.roundNumber;
  recordActualSealUse(s,otherEligible!.id);const stale=room.dispatchPlayerAction(p.id,{type:'choose_target',decisionId:d.id,selectedIds:[otherEligible!.id]});expect(stale.ok).toBe(false);
- const complete=room.dispatchPlayerAction(p.id,{type:'choose_target',decisionId:d.id,selectedIds:[recipient!.id]});expect(complete.ok,JSON.stringify(complete.rejection)).toBe(true);expect((room.state.abilityRuntime!.effectDefeats??[]).some(f=>f.targetPlayerIds.includes(recipient!.id))).toBe(!immune);
+ const complete=room.dispatchPlayerAction(p.id,{type:'choose_target',decisionId:d.id,selectedIds:[recipient!.id]});expect(complete.ok,JSON.stringify(complete.rejection)).toBe(true);expect((room.state.abilityRuntime!.effectDefeats??[]).some(f=>f.targetPlayerIds.includes(recipient!.id))).toBe(true);
+ expect(hasEffectDefeat(room.state,recipient!.id)).toBe(!immune);
 });

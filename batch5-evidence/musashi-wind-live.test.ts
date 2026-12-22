@@ -32,23 +32,34 @@ it.each(['live','public discard'])('wind selects a real public %s play, charges 
  s.players[0]!.servantCardId='servant.saber';s.players[1]!.servantCardId='servant.musashi';
  s.cards.push({...make('wheel',raw.cards[2].id,'skill'),ownerPlayerId:'p2',controllerPlayerId:'p2',visibility:{scope:'owner_only',ownerPlayerId:'p2'}});
  r.structuredPlayerFlagsByPlayer={p2:{musashiWheelMask:scenario==='live'?3:2}};
+ for(const id of ['own','own-2']){
+  s.cards.push({...make(id,id==='own'?'card.cardb3':'card.cardb4','hand'),ownerPlayerId:'p2',controllerPlayerId:'p2',visibility:{scope:'owner_only',ownerPlayerId:'p2'}});
+ }
  let m=new MatchSession(cfg,false);m.state=s;
  const act=(p:string,q:Parameters<typeof dispatchAbilityCommand>[2])=>{const out=m.dispatchPlayerAction(p,q);expect(out.ok,JSON.stringify([q,out.rejection])).toBe(true);};
  act('p1',{type:'skip_normal_move'});for(const id of ['other','other-2'])act('p1',{type:'stage_attack_card',cardInstanceId:id});act('p1',{type:'confirm_staged_attack'});
- if(scenario==='public discard'){
-  s.cards.find(c=>c.instanceId==='other')!.zone='discard';s.abilityRuntime!.cardState.other!.active=false;
-  const hidden=s.cards.find(c=>c.instanceId==='other-2')!;hidden.zone='hand';hidden.visibility={scope:'owner_only',ownerPlayerId:'p1'};
- }
  m.passPriority('p1');expect(m.state.round.prioritySeat).toBe(2);
- act('p2',{type:'skip_normal_move'});const use={type:'activate_ability',abilityId:'sc-musashi-six-wheels.wind',cardInstanceId:'wheel'} as const;
+ act('p2',{type:'skip_normal_move'});
+ const use={type:'activate_ability',abilityId:'sc-musashi-six-wheels.wind',cardInstanceId:'wheel'} as const;
+ const initial=m.state.players[1]!.mana;
+ expect(m.dispatchPlayerAction('p2',use).ok).toBe(false);
+ expect(m.state.players[1]!.mana).toBe(initial);
+ for(const id of ['own','own-2'])act('p2',{type:'stage_attack_card',cardInstanceId:id});
+ act('p2',{type:'confirm_staged_attack'});
+ if(scenario==='public discard'){
+  m.state.cards.find(c=>c.instanceId==='own')!.zone='discard';m.state.abilityRuntime!.cardState.own!.active=false;
+  const hidden=m.state.cards.find(c=>c.instanceId==='own-2')!;hidden.zone='hand';hidden.visibility={scope:'owner_only',ownerPlayerId:'p2'};
+ }
  const mana=m.state.players[1]!.mana;act('p2',use);
- const d=m.getPlayerView('p2').pendingDecision!;expect(d.candidates.sort()).toEqual(scenario==='live'?['other','other-2']:['other']);
- m=restoreMatchSession(m.serializeSession(),cfg);act('p2',{type:'choose_target',decisionId:d.id,selectedIds:['other']});
+ const d=m.getPlayerView('p2').pendingDecision!;expect(d.candidates.sort()).toEqual(scenario==='live'?['own','own-2']:['own']);
+ expect(m.dispatchPlayerAction('p2',{type:'choose_target',decisionId:d.id,selectedIds:['other']}).ok).toBe(false);
+ expect(m.state.cards.some(c=>c.generatedBy==='wheel')).toBe(false);
+ m=restoreMatchSession(m.serializeSession(),cfg);act('p2',{type:'choose_target',decisionId:d.id,selectedIds:['own']});
  m=restoreMatchSession(m.serializeSession(),cfg);const copy=m.state.cards.find(c=>c.generatedBy==='wheel')!;
  expect(copy.controllerPlayerId).toBe('p2');expect(m.state.abilityRuntime!.cardState[copy.instanceId]!.temporaryAttack!.basePower).toBe(1);
- expect(calculateCardPower(m.state,copy.instanceId).value).toBe(1);expect(calculateCardPower(m.state,'other').value).toBe(4);
+ expect(calculateCardPower(m.state,copy.instanceId).value).toBe(1);expect(calculateCardPower(m.state,'own').value).toBe(4);
  expect(m.state.players[1]!.mana).toBe(mana-1);
- if(scenario==='live'){act('p2',use);const next=m.getPlayerView('p2').pendingDecision!;act('p2',{type:'choose_target',decisionId:next.id,selectedIds:['other-2']});expect(m.state.players[1]!.mana).toBe(mana-2);}
+ if(scenario==='live'){act('p2',use);const next=m.getPlayerView('p2').pendingDecision!;act('p2',{type:'choose_target',decisionId:next.id,selectedIds:['own-2']});expect(m.state.players[1]!.mana).toBe(mana-2);}
  expect(m.dispatchPlayerAction('p2',use).ok).toBe(false);
  advanceAbilityPhase(m.state,'round_end',m.state.round.roundNumber);expect(m.state.cards.some(c=>c.instanceId===copy.instanceId)).toBe(false);
 });
