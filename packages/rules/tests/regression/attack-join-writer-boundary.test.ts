@@ -47,10 +47,58 @@ it('commits Maiya’s physical support to its new controller once and restores w
   cleanup.returnRoundEndAttachedCards();
   expect(JSON.stringify(recovered.serializeSession())).toBe(saved);
 });
-it('forbids new direct attack-zone assignments outside the writer and the existing activation-only replacement',()=>{
-  const direct=/\b\w+\.zone\s*=\s*['"]attack_area['"]/g;
-  const assignments=files(dir).filter(f=>!f.includes('__tests__')&&!f.endsWith('attack-entry-facts.ts')).flatMap(f=>
-    [...readFileSync(f,'utf8').matchAll(direct)].map(([assignment])=>[f.replaceAll('\\','/'),assignment]));
-  // This native replacement activates the replacement card; it is not a join or ordinary play.
-  if(assignments.length) expect(assignments).toEqual([['packages/rules/src/ability/interpreter.ts',"placeCard.zone = 'attack_area'"]]);
+it('rejects a mover that swaps the physical entity instead of moving it',()=>{
+  const session=createMatchSession({seed:20260909,startingMasterIds:referenceSevenMasters});
+  const s=session.state, card=s.cards.find(c=>c.zone==='skill')!, ix=s.cards.indexOf(card);
+  expect(()=>joinAttackArea(s,card,{move:()=>{
+    card.zone='attack_area';s.cards[ix]={...card};
+    return 1;
+  }})).toThrow();
+  expect(hasCurrentRoundAttackEntry(s,s.cards[ix]!,false)).toBe(false);
+});
+import ts from 'typescript';
+
+// Inspect operation + lexical function + switch case (not a per-file exemption).
+function attackWrites(file:string,text:string):string[] {
+  const source=ts.createSourceFile(file,text,ts.ScriptTarget.Latest,true);
+  const hits:string[]=[];
+  const literal=(node:ts.Node|undefined):boolean=>!!node && ts.isStringLiteralLike(node)&&node.text==='attack_area';
+  const visit=(node:ts.Node,fn:string,clause:string)=>{
+    if(ts.isFunctionDeclaration(node)&&node.name){fn=node.name.text;clause='';}
+    if(ts.isCaseClause(node))clause=node.expression.getText(source).replace(/^['"]|['"]$/g,'');
+    const hit=(op:string)=>hits.push([file,fn,clause,op].join(':'));
+    if(ts.isBinaryExpression(node)&&node.operatorToken.kind===ts.SyntaxKind.EqualsToken&&ts.isPropertyAccessExpression(node.left)&&node.left.name.text==='zone'&&literal(node.right))hit('assign:'+node.left.expression.getText(source));
+    if(ts.isCallExpression(node)&&ts.isIdentifier(node.expression)&&node.expression.text==='moveCard'&&literal(node.arguments[2])) hit('move:'+node.arguments[1]?.getText(source));
+    if(ts.isObjectLiteralExpression(node)){
+      const props=node.properties.map(p=>p.name?.getText(source));
+      const zone=node.properties.find(p=>ts.isPropertyAssignment(p)&&p.name.getText(source)==='zone');
+      const call=ts.isCallExpression(node.parent)?node.parent:undefined;
+      const pushed=!!call && ts.isPropertyAccessExpression(call.expression)&&call.expression.name.text==='push'&&/\.cards$/.test(call.expression.expression.getText(source));
+      if(zone&&ts.isPropertyAssignment(zone)&&literal(zone.initializer)&&(props.includes('instanceId')||pushed)){
+        if(!call || call.expression.getText(source)!=='joinGeneratedAttack')hit('birth:'+ (pushed?'push':'entity'));
+      }
+    }
+    ts.forEachChild(node,c=>visit(c,fn,clause));
+  };
+  visit(source,'','');return hits;
+}
+it('does not introduce direct literal moves or newborn attack entities outside the reviewed activation-only semantics',()=>{
+  const samples="function newJoin(){moveCard(s,id,'attack_area');s.cards.push({zone:'attack_area'});const c={instanceId:id,zone:'attack_area'};s.cards.push(c);}";
+  expect(attackWrites('sample.ts',samples)).toEqual(['sample.ts:newJoin::move:id','sample.ts:newJoin::birth:push','sample.ts:newJoin::birth:entity']);
+  const allowed=new Set([
+    'ability/interpreter.ts:resolveEffectMutable:activate_source_skill_and_gain_first_activation_round_vp:move:ctx.sourceCardId',
+    'ability/interpreter.ts:resolveEffectMutable:molay_friday_after_loss:move:source.instanceId',
+    'ability/attack-entry-facts.ts:joinAttackArea::assign:card',
+    'ability/interpreter.ts:resolveEffectMutable:temporarily_remove_attack_and_place_hand_card:assign:placeCard',
+    'ability/interpreter.ts:createMolayOuterLife::birth:push',
+    'ability/interpreter.ts:activateTemporaryAttack::birth:entity',
+    'ability/superior-firepower.ts:createSuperiorFirepowerCopy::birth:push',
+  ]);
+  const extra:string[]=[];
+  for(const file of files(dir).filter(f=>!f.includes('__tests__'))){
+    const src=readFileSync(file,'utf8');if(!src.includes('attack_area'))continue;
+    const path=file.replaceAll('\\','/').slice(dir.length+1);
+    for(const hit of attackWrites(path,src)) if(!allowed.delete(hit))extra.push(hit);
+  }
+  expect(extra).toEqual([]);
 });

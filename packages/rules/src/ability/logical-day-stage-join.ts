@@ -24,7 +24,7 @@ export function joinValidatedLogicalDayStage(
   const currentPlay = (runtime.attackPlayFacts ?? []).some(f =>
     f.round === round && f.instanceId === sourceId && f.definitionId === card.definitionId);
   const playedRound = currentPlay ? round : prev && prev.playedRound < round ? prev.playedRound : 0;
-  if (joinAttackArea(state,card,{move:()=>moveFromSkillToAttack(state, sourceId, 'attack_area')}) !== 1) return false;
+  if (joinAttackArea(state,card,{move:moveFromSkillToAttack}) !== 1) return false;
   const placed = state.cards.find(c => c.instanceId === sourceId);
   if (placed?.zone !== 'attack_area' || placed.visibility.scope !== 'public')
     throw new Error('Logical-day stage movement did not publish the joined card');

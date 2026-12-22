@@ -9122,7 +9122,7 @@ export function enterAlteraOrbitalStrike(s: GameState, locationId: string): void
         !doEventsOfType(r.events, 'card_placed').some(e=>e.type==='card_placed' && e.abilityId===ALTERA_PLACEMENT && e.playerId===owner.id &&
           e.cardInstanceId===physical.instanceId && e.details?.locationId===locationId && e.details?.round===String(cs.playedRound) &&
           s.cards.some(c=>c.instanceId===e.sourceCardId && c.definitionId===ALTERA_SWORD && c.ownerPlayerId===owner.id))) continue;
-    joinAttackArea(s,physical,{move:()=>moveCard(s,physical.instanceId,'attack_area')});
+    joinAttackArea(s,physical,{move:moveCard});
     r.events.push({type:'altera_orbital_strike_entered',playerId:owner.id,sourceCardId:physical.instanceId,
       abilityId:ALTERA_ORBITAL,cardInstanceId:physical.instanceId,fromZone:'field',toZone:'attack_area',
       details:{round:String(round),locationId}});
@@ -9470,7 +9470,7 @@ function validStarfallDecision(s: GameState, d: PendingDecision): boolean {
 function finishStarfall(s: GameState, ctx: EffectContext, destination: string): void {
   const r = runtime(s);
   const fromZone = card(s, ctx.sourceCardId).zone;
-  joinAttackArea(s,card(s,ctx.sourceCardId),{move:()=>moveCard(s,ctx.sourceCardId,'attack_area')});
+  joinAttackArea(s,card(s,ctx.sourceCardId),{move:moveCard});
   r.cardState[ctx.sourceCardId] = { active: true, faceDown: false, playedRound: s.round.roundNumber, paidManaOnPlay: 0 };
   const debt = starfallDebt(s.round.roundNumber, ctx.sourceCardId);
   r.abilityUsage[debt] = (r.abilityUsage[debt] ?? 0) + 1;
@@ -11315,7 +11315,7 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
       }
       const top = amakusaBorrowTop(s,ownerId,p.id)!;
       const attributes = getEffectiveCardAttributes(s,top.instanceId);
-      joinAttackArea(s,top,{move:()=>moveCard(s,top.instanceId,'attack_area'),controllerId:p.id});
+      joinAttackArea(s,top,{move:moveCard,controllerId:p.id});
       r.cardState[top.instanceId] = { active:true, faceDown:false, playedRound:s.round.roundNumber };
       recordFirstActivationRound(s,top.instanceId);
       recordCardExposure(s,top.instanceId,'public',[],true);
@@ -12100,7 +12100,7 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
           c.ownerPlayerId===p.id && c.controllerPlayerId===p.id).map(c=>c.instanceId);
         for (const id of selected) {
           const to=str(node(effect.to).zone);
-          if (to==='attack_area') joinAttackArea(s,card(s,id),{move:()=>moveCard(s,id,to)});
+          if (to==='attack_area') joinAttackArea(s,card(s,id),{move:moveCard});
           else moveCard(s,id,to);
           if (to==='attack_area') {
             r.cardState[id]={active:true,faceDown:false,playedRound:s.round.roundNumber,paidManaOnPlay:0};
@@ -12136,7 +12136,7 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
         const hideOpponentSkill = effect.face === 'face_down' && destination === 'skill' &&
           node(a.targets.find(t => t.id === effect.target)?.scope).controller === 'opponents_same_location';
         if (hideOpponentSkill && !isFaceUpOpponentSkillAtControllerLocation(s, ctx.controllerId, physical)) continue;
-        const actualMove = physical.zone === expectedDestination ? 0 : destination==='attack_area' ? joinAttackArea(s,physical,{move:()=>moveCard(s,id,destination,ctx)}) : moveCard(s,id,destination,ctx);
+        const actualMove = physical.zone === expectedDestination ? 0 : destination==='attack_area' ? joinAttackArea(s,physical,{move:moveCard,origin:ctx}) : moveCard(s,id,destination,ctx);
         moved += actualMove;
         if (sumPower && actualMove > 0 && physical.zone === 'discard') basePowerSum += basePower;
         if (effect.activate === true || effect.face === 'face_up') {
@@ -13441,7 +13441,7 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
       if (usedCount >= 2 && extraCost > 0) {
         payManaWithAmakusa(s,p.id,'extra-use:'+ctx.sourceCardId,extraCost);
       }
-      joinAttackArea(s,targetCard,{move:()=>moveCard(s,targetId,'attack_area')});
+      joinAttackArea(s,targetCard,{move:moveCard});
       targetCard.visibility = { scope: 'public' };
       r.cardState[targetId] = {
         active: true,
@@ -15191,7 +15191,7 @@ function convertFujinoInjuriesToPain(s: GameState, controllerId: string, held: n
       a.instanceId.localeCompare(b.instanceId))[0];
   if (eye) {
     const fromZone = eye.zone;
-    joinAttackArea(s,eye,{move:()=>moveCard(s,eye.instanceId,'attack_area')});
+    joinAttackArea(s,eye,{move:moveCard});
     r.cardState[eye.instanceId] = {...r.cardState[eye.instanceId], active:true, faceDown:false,
       playedRound:s.round.roundNumber, paidManaOnPlay:0};
     recordFirstActivationRound(s, eye.instanceId);
@@ -18562,7 +18562,7 @@ function resumeSionAether(s:GameState, remainingDraws?:number):void {
 function drawIntoFacedownAttack(s:GameState,ctx:EffectContext,count:number):void{
   drawCardsWithAutomaticRecycle(s,ctx,count,[],id=>{
     const c=card(s,id);if(c.controllerPlayerId!==ctx.controllerId||c.zone!=='hand')return;
-    joinAttackArea(s,c,{move:()=>moveCard(s,id,'attack_area')});
+    joinAttackArea(s,c,{move:moveCard});
     c.visibility={scope:'owner_only',ownerPlayerId:c.ownerPlayerId};
     // Joining the attack is not playing or activating it: no pay, declaration, skill-use or on-play trigger.
     runtime(s).cardState[id]={active:false,faceDown:true,playedRound:0};
@@ -18590,7 +18590,7 @@ function settleRepeatedMatchingDraw(s: GameState, ctx: EffectContext): void {
       return;
     }
     const matchedAttribute=getEffectiveCardAttributes(s,matchingAttack.instanceId).find(attr=>attrs.includes(attr));
-    joinAttackArea(s,card(s,id),{move:()=>moveCard(s,id,'attack_area')});
+    joinAttackArea(s,card(s,id),{move:moveCard});
     r.cardState[id]={active:true,faceDown:false,playedRound:s.round.roundNumber};
     recordFirstActivationRound(s,id);
     recordCardExposure(s,id,'public',[],true);
@@ -19626,7 +19626,7 @@ function executeEffects(s: GameState, ctx: EffectContext, effects: RuleNode[]): 
     card(s, targetId); moveCard(s, targetId, 'hand');
     const targetState = runtime(s).cardState[targetId] ??= { active: false, faceDown: false, playedRound: s.round.roundNumber };
     targetState.active = false; targetState.faceDown = false; delete targetState.paidManaOnPlay;
-    joinAttackArea(s,source,{move:()=>moveCard(s,source.instanceId,'attack_area')}); source.visibility = { scope: 'public' };
+    joinAttackArea(s,source,{move:moveCard}); source.visibility = { scope: 'public' };
     sourceState.active = true; sourceState.faceDown = false; sourceState.playedRound = s.round.roundNumber; sourceState.paidManaOnPlay = 0;
     recordFirstActivationRound(s, source.instanceId);
     runtime(s).events.push({ type: 'active_definition_recalled_source_joined_without_play', playerId: ctx.controllerId,
@@ -20563,7 +20563,7 @@ function executeAbilityMutable(s: GameState, ctx: EffectContext, livePhaseComman
       r.abilityUsage['akasha:boil:'+evt.id]=1;
       for(const instance of ids){
         const originalLocation=r.cardState[instance]!.boardLocationId;
-        joinAttackArea(s,card(s,instance),{move:()=>moveCard(s,instance,'attack_area')});
+        joinAttackArea(s,card(s,instance),{move:moveCard});
         Object.assign(r.cardState[instance]!,{active:true,faceDown:false,boardLocationId:originalLocation,playedRound:s.round.roundNumber,removeAtRoundEnd:true});
         r.abilityUsage['akasha:overload-power:'+instance]=s.round.roundNumber;
         r.events.push({type:'akasha_overload_joined',playerId:id,sourceCardId:akashaSource.instanceId,abilityId:a.id,

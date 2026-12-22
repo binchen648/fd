@@ -21,12 +21,19 @@ export function recordAttackActivation(state:GameState, card:CardInstance):void 
 
 /** Eligibility, costs, visibility and post-join effects belong to the original rule.
  * An existing mover may perform source-zone cleanup; special pools have their own prerequisites. */
+type JoinOrigin = {sourceCardId:string;abilityId:string};
+type AttackMover = (state:GameState,id:string,zone:'attack_area',origin?:JoinOrigin)=>number;
 export function joinAttackArea(state:GameState, card:CardInstance,
-  options:{controllerId?:string; move?:()=>number}={}):number {
+  options:{controllerId?:string; move?:AttackMover; origin?:JoinOrigin}={}):number {
   if (card.zone==='attack_area' || !state.cards.includes(card) ||
       (options.controllerId!==undefined && !state.players.some(player=>player.id===options.controllerId))) return 0;
   if (options.move) {
-    if (options.move()!==1) return 0;
+    const {ownerPlayerId,controllerPlayerId,definitionId,instanceId}=card;
+    const moved=options.move(state,instanceId,'attack_area',options.origin);
+    if (!moved && (card as CardInstance).zone!=='attack_area') return 0;
+    if (moved!==1 || state.cards.find(c=>c.instanceId===instanceId)!==card ||
+        card.instanceId!==instanceId || card.definitionId!==definitionId || card.ownerPlayerId!==ownerPlayerId ||
+        card.controllerPlayerId!==controllerPlayerId) throw new Error('Attack join mover changed physical identity or control');
     if ((card as CardInstance).zone!=='attack_area') throw new Error('Attack join mover did not enter the attack area');
   } else card.zone='attack_area';
   if (options.controllerId!==undefined) card.controllerPlayerId=options.controllerId;
