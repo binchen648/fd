@@ -117,7 +117,8 @@ import { canUseCommanderResidue, commanderResidueUsedKey, hasCommanderResidue, i
 import { ORTLINDE_ACTION, hasActivatedOrtlindeMana, isOrtlindeManaAbility, isOrtlindeManaSource } from './ortlinde-action-mana';
 import { THRUD, THRUD_CLOSE_IDS, THRUD_TERMINAL, isThrudTerminalAbility } from './thrud-terminal-close';
 import { armShinjiBook, usesNativeBookRoute, settleShinjiBook, SHINJI_BOOK_ABILITY, SHINJI_BOOK_EFFECT } from './shinji-false-attendant-book';
-import { SHINJI_GRAIL_ABILITY, settleShinjiGrailActivation } from './shinji-grail-core';
+import { settleShinjiGrailActivation } from './shinji-grail-core';
+import { SHINJI_GRAIL_ABILITY } from './shinji-grail-core-ast';
 import {MASTER_ASCENSION_UNLOCK_EFFECT,canExecuteMasterAscensionUnlock,grantMasterAscension,isAcceptedMasterAscensionUnlockAbility} from './master-ascension-unlock-capability';
 import {SAKURA_BLACK_MUD_ABILITY, SAKURA_MASTER, hasSakuraCorruptedChalice, sakuraRankEndActivations, validSakuraBlackMud,
   SAKURA_CORROSION_ABILITY, SAKURA_CORROSION_CHOICE, sakuraCorrosionCandidates, sakuraCorrosionUseKey} from './sakura-master';

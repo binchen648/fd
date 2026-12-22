@@ -3,31 +3,28 @@ import type { BattleModifierBreakdown, GameState } from '../schema/game';
 import type { LocationId } from '../schema/location';
 import { commitVictoryPoints, type VictoryPointCommit } from '../core/victory-point-transaction';
 import { groupedAt } from './moon-merge';
-import type { AbilityEvent, AuthoringAbility, RuleNode, SafeEvent } from './types';
+import type { AbilityEvent, SafeEvent } from './types';
+import {
+  SHINJI_GRAIL_ABILITY,
+  SHINJI_GRAIL_CORE,
+  SHINJI_GRAIL_LOSS,
+  SHINJI_GRAIL_MARKER,
+  isShinjiGrailAbility,
+  isShinjiGrailMarker,
+} from './shinji-grail-core-ast';
 
-export const SHINJI_GRAIL_CORE = 'master.shinji.skill.ascension';
-export const SHINJI_GRAIL_ABILITY = 'shinji.ascension.grail-core';
-export const SHINJI_GRAIL_MARKER = 'shinji_grail_core';
-export const SHINJI_GRAIL_LOSS = 'shinji_grail_core_victory_points_lost';
+export {
+  SHINJI_GRAIL_ABILITY,
+  SHINJI_GRAIL_CORE,
+  SHINJI_GRAIL_LOSS,
+  SHINJI_GRAIL_MARKER,
+  isShinjiGrailAbility,
+  isShinjiGrailMarker,
+};
 const BOOK = 'master.shinji.skill.false-attendant-book';
 const SHAKESPEARE = 'servant.shakespeare';
 const SOURCE = SHAKESPEARE + '.skill.sc-shakespeare-2';
 const MIYAMA = 'miyama_town';
-
-export function isShinjiGrailMarker(effect: RuleNode): boolean {
-  return effect.type === SHINJI_GRAIL_MARKER;
-}
-
-export function isShinjiGrailAbility(a: AuthoringAbility, definitionId: string): boolean {
-  return definitionId === SHINJI_GRAIL_CORE && a.id === SHINJI_GRAIL_ABILITY && a.kind === 'passive' &&
-    a.activation.trigger === 'while_active' && Object.keys(a.activation).length === 1 &&
-    a.effects.length === 1 && isShinjiGrailMarker(a.effects[0]!) && Object.keys(a.effects[0]!).length === 1 &&
-    [a.conditions,a.targets,a.cost,a.ruleModifiers,a.creates,a.execution.allowedOperations].every(items => items.length === 0) &&
-    !a.bindings?.length && [a.lifecycle,a.limit,a.visibility].every(record => Object.keys(record).length === 0) &&
-    a.responseWindow.order === 'turn_order' && a.responseWindow.passBehavior === 'decline_this_window' &&
-    Object.keys(a.responseWindow).length === 2 &&
-    a.execution.mode === 'automatic';
-}
 
 function ownedCore(state: GameState, playerId: string) {
   const runtime = state.abilityRuntime;
