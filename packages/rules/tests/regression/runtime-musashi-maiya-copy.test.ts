@@ -52,3 +52,11 @@ it.each(['original','copy'] as const)('Maiya/Musashi independently activates bot
  advanceAbilityPhase(m.state,'round_end');
  expect(m.state.cards.some(c=>c.instanceId===copy.instanceId)).toBe(false);
 });
+
+it('ships effect-bearing Chinese labels for each official Six Wheels award option',()=>{
+ const m=createPostOpeningSession({humanPlayerIds:humans});
+ const skill=m.state.abilityRuntime!.pack.cards['servant.musashi.skill.sc-musashi-six-wheels']!;
+ const gain=skill.abilities.find(a=>a.id==='sc-musashi-six-wheels.gain')!;
+ expect(JSON.stringify(gain)).toContain('unowned_wheel');
+ for(const label of ["地：控制至少两张基本威力相同的攻击时，按已获标记数增加基础地利","风：行动阶段花1魔，复制本人本回合已打出的攻击并激活，副本基本威力为1；每回合最多发动已获标记数次","水：每回合首次常规移动后，按已获标记数获得魔力","火：常规出牌打出的每张攻击，按已获标记数增加威力","空：每位玩家的行动阶段开始时（含自己），按已获标记数抽牌"])expect(JSON.stringify(gain)).toContain(label);
+});
