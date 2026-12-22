@@ -54,6 +54,7 @@ export interface ServantDeckView {
 }
 
 export interface InspectableCard {
+  temporaryAttack?: AbilityViewCard['temporaryAttack'];
   ownFaceDownSkill?: true;
   instanceId: string;
   definitionId: string;

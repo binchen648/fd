@@ -44,6 +44,14 @@ it('checks actual terrain and only offers another attack the player physically p
  expect(m.state.abilityRuntime!.attackPlayFacts).toHaveLength(before);
  expect(pick(m)).toBeUndefined();
  advanceAbilityPhase(m.state,'round_end');
+ // A pending unrelated round-end decision keeps all copies alive until settlement.
+ const pending=m.state.abilityRuntime!.pendingDecision;
+ if(pending){
+  expect(pending.context.abilityId).toBe('peperoncino.era.unexpanded');
+  expect(m.state.cards.some(c=>c.instanceId===copy.instanceId)).toBe(true);
+  expect(m.dispatchPlayerAction(pending.controllerId,{type:'choose_target',decisionId:pending.id,selectedIds:[pending.candidates[0]!]}).ok).toBe(true);
+ }
+ expect(m.state.abilityRuntime!.pendingDecision).toBeUndefined();
  expect(m.state.cards.some(c=>c.instanceId===copy.instanceId)).toBe(false);
 });
 it('does not activate from opponent terrain and rejects a now-stale choice without creating anything',()=>{

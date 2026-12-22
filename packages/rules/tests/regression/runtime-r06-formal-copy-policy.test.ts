@@ -2,7 +2,7 @@ import { expect,it } from 'vitest';
 import { initializeActionTurns } from '../../src/index';
 import { active, activate, createPostOpeningSession, dispatch, humans, referenceSevenServants } from '../acceptance/seven-roster-test-helpers';
 
-it('Atalanta can temporarily copy a paid ordinary attack, not a skill played in the same action',()=>{
+it('Atalanta can temporarily copy a paid ordinary attack or a non-NP skill played in the same action',()=>{
   const servant='servant.atalanta';
   const m=createPostOpeningSession({seed:20260907,humanPlayerIds:humans,preserveRosterOrder:true,
     startingServantIds:[servant,...referenceSevenServants.slice(1)]});
@@ -25,9 +25,10 @@ it('Atalanta can temporarily copy a paid ordinary attack, not a skill played in 
   activate(m,'p1',source.instanceId,'sc-atalanta-2.copy');
   const d=m.getPlayerView('p1').pendingDecision!;
   expect(d.candidates).toContain(basic.instanceId);
-  expect(d.candidates).not.toContain(skill.instanceId);
-  expect(m.dispatchPlayerAction('p1',{type:'choose_target',decisionId:d.id,selectedIds:[skill.instanceId]}).ok).toBe(false);
-  dispatch(m,'p1',{type:'choose_target',decisionId:d.id,selectedIds:[basic.instanceId]});
+  expect(d.candidates).toContain(skill.instanceId);
+  expect(d.candidates).not.toContain(source.instanceId);
+  expect(m.dispatchPlayerAction('p1',{type:'choose_target',decisionId:d.id,selectedIds:[source.instanceId]}).ok).toBe(false);
+  dispatch(m,'p1',{type:'choose_target',decisionId:d.id,selectedIds:[skill.instanceId]});
   expect(s.cards.filter(c=>c.generatedBy===source.instanceId)).toHaveLength(1);
 });
 
@@ -52,15 +53,26 @@ it('Musashi Wind may copy a formal ordinary attack, not a peer’s played skill'
   s.round.prioritySeat=1;
   dispatch(m,'p1',{type:'skip_normal_move'});
   const wheel=s.cards.find(c=>c.ownerPlayerId==='p1'&&c.definitionId==='servant.musashi.skill.sc-musashi-six-wheels')!;
+  const mana=s.players[0]!.mana;
+  const use={type:'activate_ability' as const,cardInstanceId:wheel.instanceId,abilityId:'sc-musashi-six-wheels.wind'};
+  expect(m.dispatchPlayerAction('p1',use).ok).toBe(false);
+  expect(s.players[0]!.mana).toBe(mana);
+  const own=s.cards.filter(c=>c.ownerPlayerId==='p1'&&['deck','hand'].includes(c.zone)&&c.definitionId==='card.cardb1').slice(0,2);
+  for(const c of own)c.zone='hand';
+  expect(own).toHaveLength(2);
+  for(const c of own)dispatch(m,'p1',{type:'stage_attack_card',cardInstanceId:c.instanceId});
+  dispatch(m,'p1',{type:'confirm_staged_attack'});
   const before=s.players.find(p=>p.id==='p1')!.mana;
   activate(m,'p1',wheel.instanceId,'sc-musashi-six-wheels.wind');
   const d=m.getPlayerView('p1').pendingDecision!;
-  expect(d.candidates).toContain(basic.instanceId);
+  expect(d.candidates).toContain(own[0]!.instanceId);
+  expect(d.candidates).not.toContain(basic.instanceId);
+  expect(m.dispatchPlayerAction('p1',{type:'choose_target',decisionId:d.id,selectedIds:[basic.instanceId]}).ok).toBe(false);
   expect(d.candidates).not.toContain(skill.instanceId);
   expect(s.players.find(p=>p.id==='p1')!.mana).toBe(before-1);
   expect(m.dispatchPlayerAction('p1',{type:'choose_target',decisionId:d.id,selectedIds:[skill.instanceId]}).ok).toBe(false);
-  dispatch(m,'p1',{type:'choose_target',decisionId:d.id,selectedIds:[basic.instanceId]});
+  dispatch(m,'p1',{type:'choose_target',decisionId:d.id,selectedIds:[own[0]!.instanceId]});
   expect(s.players.find(p=>p.id==='p1')!.mana).toBe(before-1);
   const copy=s.cards.find(c=>c.generatedBy===wheel.instanceId)!;
-  expect(s.abilityRuntime!.cardState[copy.instanceId]!.temporaryAttack).toMatchObject({basePower:1,attributes:s.abilityRuntime!.pack.cards[basic.definitionId]!.cardFace.attributes});
+  expect(s.abilityRuntime!.cardState[copy.instanceId]!.temporaryAttack).toMatchObject({basePower:1,attributes:s.abilityRuntime!.pack.cards[own[0]!.definitionId]!.cardFace.attributes});
 });
