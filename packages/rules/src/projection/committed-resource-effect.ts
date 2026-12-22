@@ -1,6 +1,15 @@
 import type { GameState } from '../schema/game';
 import type { SafeEvent } from '../ability/types';
 
+/** Signed, non-zero terrain delta for one resolved, publicly played Supporting Fire. */
+export function committedTerrainEffect(event:SafeEvent) {
+  const {before,after,delta}=event;
+  if(event.type!=='support_shot_terrain_committed'||event.abilityId!=='support-shot.suppress'||!event.sourceCardId||
+     !event.playerId||event.controllerId!==event.playerId||typeof before!=='number'||typeof after!=='number'||
+     !Number.isSafeInteger(before)||!Number.isSafeInteger(after)||delta!==after-before||!Number.isSafeInteger(delta)||delta===0)return;
+  return {player:event.playerId,amount:delta,resource:'terrain' as const};
+}
+
 // A balance audit can be an effect, a cost, or a request. The event itself
 // must prove a nonzero signed movement. Source attribution and visibility belong
 // to the caller; this never associates the event with a command by proximity.

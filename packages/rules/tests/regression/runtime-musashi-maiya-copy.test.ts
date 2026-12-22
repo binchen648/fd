@@ -39,6 +39,18 @@ it.each(['original','copy'] as const)('Maiya/Musashi independently activates bot
  const original={...ability,cardInstanceId:shot.instanceId};
  expect(original.cardInstanceId).not.toBe(ability.cardInstanceId);
  const [one,two]=first==='original'?[original,ability]:[ability,original];
+ if(first==='original'){
+  const noTerrain=restoreMatchSession(m.serializeSession(),auth);
+  noTerrain.state.players[0]!.locationId='recon';
+  expect(currentDeploymentBonus(noTerrain.state,'p1')).toBe(0);
+  expect(noTerrain.dispatchPlayerAction('p1',one).ok).toBe(true);
+  expect(currentDeploymentBonus(noTerrain.state,'p1')).toBe(0);
+  for(const viewer of ['p1','p2','spectator:musashi']){
+   const facts=noTerrain.projectToClientState(viewer).logs.flatMap(row=>Array.isArray(row.payload?.tableJournal)?row.payload.tableJournal:[]);
+   expect(facts.filter(r=>r.kind==='activation'&&r.source===one.cardInstanceId).at(-1)).toMatchObject({outcome:'no_change'});
+   expect(facts.flatMap(r=>r.deltas??[]).filter(d=>d.resource==='terrain')).toEqual([]);
+  }
+ }
  send(one);
  expect(currentDeploymentBonus(m.state,'p1')).toBe(8);
  expect(m.dispatchPlayerAction('p1',one).ok).toBe(false);
@@ -49,6 +61,10 @@ it.each(['original','copy'] as const)('Maiya/Musashi independently activates bot
  expect(currentDeploymentBonus(m.state,'p1')).toBe(20);
  expect(m.state.players[0]!.vp).toBe(vp);
  expect(m.dispatchPlayerAction('p1',two).ok).toBe(false);
+ const receipts=(viewer:string)=>m.projectToClientState(viewer).logs.flatMap(row=>Array.isArray(row.payload?.tableJournal) ? row.payload!.tableJournal : []).filter(row=>row.kind==='activation'&&[one.cardInstanceId,two.cardInstanceId].includes(row.source)&&Array.isArray(row.deltas)).map(row=>[row.source,row.outcome,row.deltas]);
+ for(const viewer of ['p1','p2','spectator:musashi'])expect(receipts(viewer)).toEqual([one,two].map((action,i)=>[action.cardInstanceId,'applied',[{player:'p1',amount:i===0?5:12,resource:'terrain'}]]));
+ m=restoreMatchSession(m.serializeSession(),auth);
+ expect(receipts('spectator:musashi')).toHaveLength(2);
  advanceAbilityPhase(m.state,'round_end');
  expect(m.state.cards.some(c=>c.instanceId===copy.instanceId)).toBe(false);
 });
