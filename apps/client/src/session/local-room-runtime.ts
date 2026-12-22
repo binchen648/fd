@@ -78,6 +78,8 @@ function stateFingerprint(projection: MatchRoomProjection): string {
     m?.priorityPlayerId ?? '',
     m?.view.pendingDecision?.id ?? '',
     m?.view.responseWindow?.id ?? '',
+    m?.logs.length ?? 0,
+    m?.logs[m.logs.length - 1]?.id ?? '',
   ]);
 }
 

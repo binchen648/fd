@@ -1097,8 +1097,9 @@ function V3SessionTableInner({
     }
   };
 
+  const isInteractiveMatchPhase = ['preparation', 'advance', 'action', 'battle'].includes(projection.match?.phase ?? '');
   const handleEndTurn = () => {
-    if (!canSubmit() || !projection.viewer.playerId || projection.viewer.playerId !== projection.match?.priorityPlayerId ||
+    if (!canSubmit() || !isInteractiveMatchPhase || !projection.viewer.playerId || projection.viewer.playerId !== projection.match?.priorityPlayerId ||
       projection.match.view.pendingDecision || projection.match.view.responseWindow || projection.match.view.waitingLabel ||
       vm?.endTurnDisabled) return;
     if (roomSession) {
@@ -3244,7 +3245,7 @@ function V3SessionTableInner({
                 emptyRegularPlayAction={emptyRegularPlayAction}
                 cancelStagedAction={cancelStagedAction}
                 confirmStagedAction={confirmStagedAction}
-                endTurnDisabled={vm.endTurnDisabled || !viewer || priority !== viewer ||
+                endTurnDisabled={vm.endTurnDisabled || !isInteractiveMatchPhase || !viewer || priority !== viewer ||
                   Boolean(projection.match?.view.waitingLabel)}
                 endDecisionLabel={statusHint ?? vm.endDecisionLabel}
                 onDispatch={dispatchCommand}
