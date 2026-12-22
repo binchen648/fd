@@ -59,7 +59,7 @@ import { isAcceptedBattlePaidCostRefundAbility } from './ability/revealed-card-m
 import { isAcceptedSelfManaOverflowPowerCloseAbility } from './ability/mana-transaction-capability';
 import { isAcceptedSpendCounterIgnoreBattleLossAbility, isAcceptedPhysicalCardReplayGrowthAbility, isAcceptedDiscardBasicReplayCounterAbility, sourceReplayCostStep } from './ability/deck-recycle-replay-growth-capability';
 import { matchesCarmillaPresenceAttackPayment } from './ability/carmilla-native-bloodbath';
-import { committedPresencePowerRows } from './core/combat-resolver';
+import { committedPresencePowerRows, settleSharedFieldDeclaredPresence } from './core/combat-resolver';
 import { projectHistoricalScoringPayload } from './core/scoring-resolver';
 import { dueRoundPlayBonuses } from './ability/round-play-bonus';
 import { dissolveTemporaryAttacks, validTemporaryAttackState, validRoundHandVisibilityState } from './ability/temporary-attacks';
@@ -7624,6 +7624,11 @@ export class MatchSession {
       this.autoResolveNonInteractiveWindows();
       if (this.state.round.activePhase !== 'battle' || this.state.abilityRuntime?.pendingDecision ||
           this.state.abilityRuntime?.responseWindows.length || this.state.abilityRuntime?.hostRequests.length) return;
+    }
+    for(const {id} of executionOrder) {
+      if(!sharedFields.has(id) || resolvedBattles.some(b=>b.battlefieldId===id))continue;
+      settleSharedFieldDeclaredPresence(this.state,id);
+      if(this.state.abilityRuntime?.responseWindows.length || this.state.abilityRuntime?.pendingDecision)return;
     }
     for (const battlefield of executionOrder) {
       if (this.state.abilityRuntime?.pendingDecision || this.state.abilityRuntime?.responseWindows.length) break;

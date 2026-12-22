@@ -1235,6 +1235,32 @@ export function committedPresencePowerRows(state:GameState,battlefieldId:CombatR
     .map(({playerId,effectivePower}):[string,number]=>[playerId,effectivePower]);
 }
 
+function settlePresenceAtFinalPower(settlementState:GameState,field:CombatResolutionInput['battlefieldId'],currentPowerRows:[string,number][],customParticipants=false) {
+  const round=settlementState.round.roundNumber;
+  const resultId='battle-result:'+round+':'+field;
+  const currentParticipantPowers=Object.fromEntries(currentPowerRows);
+  settleDeclaredPresenceConcealment(settlementState, {
+    id: 'battle-power:'+round+':'+field, type: 'after_battle_power_calculated', battleId: 'battle:'+round+':'+field, resultId,
+    battlefieldId: field, battleParticipantIds: currentPowerRows.map(([id]) => id),
+    battleParticipantPowers: currentParticipantPowers,
+  });
+  if(settlementState.abilityRuntime?.responseWindows.length)return;
+  const matchingPendingPresence=(settlementState.abilityRuntime?.pendingPresenceConcealmentDefeats??[]).filter(e=>e.resultId===resultId&&e.battlefieldId===field);
+  const hasBloodbathChange=matchingPendingPresence.some(entry=>entry.bloodbathPowerChange!==undefined);
+  if (hasBloodbathChange
+      ? customParticipants || !matchesCarmillaPresenceAttackPayment(settlementState,matchingPendingPresence,currentPowerRows)
+      : !matchingPendingPresence.every(entry=>matchesFrozenPresencePower(entry,currentPowerRows))) {
+    throw new Error('Presence Concealment frozen battle Power snapshot changed before settlement');
+  }
+
+  for (const e of matchingPendingPresence) commitDelayedDefeatFact(settlementState,e,e.targetPlayerIds.filter(id=>
+    !isProtectedFromOpponentEffects(settlementState,id,e.controllerId,field)));
+}
+export function settleSharedFieldDeclaredPresence(state:GameState,field:CombatResolutionInput['battlefieldId']) {
+  const rows=committedPresencePowerRows(state,field);
+  if(rows) settlePresenceAtFinalPower(state,field,rows);
+}
+
 export function resolveBattlefield(
   state: GameState,
   input: CombatResolutionInput,
@@ -1418,24 +1444,13 @@ export function resolveBattlefield(
   const currentPowerRows = ranked.map(({playerId,effectivePower}):[string,number]=>[playerId,effectivePower]);
   const currentParticipantPowers = Object.fromEntries(currentPowerRows);
   if (input.preparePowerFor) { input.preparePowerFor(currentParticipantPowers); return {nextState:{...settlementState,eventPlacements:nextPlacements},appliedLogEntries:[]}; }
-  settleDeclaredPresenceConcealment(settlementState, {
-    id: powerEventId, type: 'after_battle_power_calculated', battleId: abilityEventId, resultId,
-    battlefieldId: input.battlefieldId, battleParticipantIds: currentPowerRows.map(([id]) => id),
-    battleParticipantPowers: currentParticipantPowers,
-  });
+  settlePresenceAtFinalPower(settlementState,input.battlefieldId,currentPowerRows,!!input.participants);
   if (settlementState.abilityRuntime?.responseWindows.length) {
     return { nextState: settlementState, appliedLogEntries: [`battle_power_response_pending:${input.battlefieldId}`] };
   }
   const allPendingPresence = settlementState.abilityRuntime?.pendingPresenceConcealmentDefeats ?? [];
   const matchingPendingPresence = allPendingPresence.filter((entry) =>
     entry.resultId === resultId && entry.battlefieldId === input.battlefieldId);
-  const hasBloodbathChange=matchingPendingPresence.some(entry=>entry.bloodbathPowerChange!==undefined);
-  if (hasBloodbathChange
-      ? !!input.participants || !matchesCarmillaPresenceAttackPayment(settlementState,matchingPendingPresence,currentPowerRows)
-      : !matchingPendingPresence.every(entry=>matchesFrozenPresencePower(entry,currentPowerRows))) {
-    throw new Error('Presence Concealment frozen battle Power snapshot changed before settlement');
-  }
-
   const presenceTargets = [...new Set(matchingPendingPresence.flatMap(entry => {
     const source=settlementState.cards.find(card => card.instanceId===entry.sourceCardId);
     const ability=source && settlementState.abilityRuntime?.pack.cards[source.definitionId]?.abilities.find(a => a.id===entry.abilityId);
@@ -1462,8 +1477,6 @@ export function resolveBattlefield(
     ignoresBattleLossEffects(settlementState, playerId, input.battlefieldId));
   const defeatedPreBattleTargets = preBattleTargets.filter((playerId) => !ignoredPreBattleTargets.includes(playerId));
 
-  for (const e of matchingPendingPresence) commitDelayedDefeatFact(settlementState,e,e.targetPlayerIds.filter(id=>
-    !isProtectedFromOpponentEffects(settlementState,id,e.controllerId,input.battlefieldId)));
   const battleResult = buildBattleResultFromRanked(
     settlementState, input.battlefieldId, ranked, participants, defeatedPresenceTargets, defeatedPreBattleTargets);
   if (battleResult && offerBattleLossWaivers(settlementState, battleResult)) {
