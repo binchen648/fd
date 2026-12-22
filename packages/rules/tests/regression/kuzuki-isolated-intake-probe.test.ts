@@ -1,3 +1,4 @@
+import {fdRealAssetManifest} from '../../../../apps/client/src/state/fd-asset-manifest';
 import {afterEach,expect,it,vi} from 'vitest';
 import {withPlayableMasterArchive} from './master-roster-fixture';
 import {mkdtempSync,readFileSync,rmSync,rmdirSync,writeFileSync} from 'node:fs';
@@ -15,7 +16,7 @@ const auth={persistenceSecret:'test-kuzuki-isolated',persistenceScope:'test-kuzu
 afterEach(()=>{vi.restoreAllMocks();vi.doUnmock('../../../../data/generated/fd-playtest-v1.content-library.json');vi.resetModules();});
 
 async function fixture(malformed?:(ability:Record<string,unknown>)=>void, secondMaster='master.waver', shakespeare=false, malformedSource=master+'.skill.assassination'){
-  const manifest=withPlayableMasterArchive(JSON.parse(readFileSync('data/packs/fd-playtest-v1/pack.json','utf8')),master,'data/authoring-candidates/master-kuzuki/master.kuzuki.opening.json');
+  const manifest=withPlayableMasterArchive(JSON.parse(readFileSync('data/packs/fd-playtest-v1/pack.json','utf8')),master,'data/authoring/masters/master.kuzuki.playtest.json');
   const tmp=mkdtempSync(join(tmpdir(),'fd-kuzuki-'));
   const path=join(tmp,'pack.json');
   const loaded=(()=>{
@@ -119,8 +120,8 @@ it.each([
   await expect(fixture(mutate as (a:Record<string,unknown>)=>void)).rejects.toThrow(/Kuzuki opening deck provisioning|Only controller ownership is supported/);
 },20000);
 it('retains the authentic overview and Snake bytes without relying on a private CHM root',()=>{
-  const folder='data/authoring-candidates/master-kuzuki/';
-  const raw=JSON.parse(readFileSync(folder+'master.kuzuki.opening.json','utf8'));
+  const folder='apps/client/public/assets/fd/real/chm-used/masters/master-kuzuki/';
+  const raw=JSON.parse(readFileSync('data/authoring/masters/master.kuzuki.playtest.json','utf8'));
   expect(raw.cards.slice(0,2).map((c:any)=>c.id)).toEqual([source,snake]);
   for(const c of raw.cards.slice(0,2)){
     const file=c.source.imagePath.split('/').at(-1);
@@ -404,4 +405,38 @@ it.each([['deck','controller',master+'.skill.ascension'],['hand','opponent',mast
   ['hand','controller','master.shirou-emiya.skill.ascension']])('rejects invalid hand grant scope %s/%s/%s',async(zone,owner,provider)=>{
   await expect(fixture(a=>{a.conditions=[{type:'source_card_in_zone',zone,owner,accessProviderDefinitionId:provider}];},
     undefined,false,snake)).rejects.toThrow(/Granted hand ability requires/);
+},30000);
+
+it('mounts Kuzuki exactly once in the production master manifest, not in a support or candidate-only lane',()=>{
+  const manifest=JSON.parse(readFileSync('data/packs/fd-playtest-v1/pack.json','utf8'));
+  const mounted=(manifest.authoringMasterFiles as string[]).filter(path=>JSON.parse(readFileSync(path,'utf8')).id===master);
+  expect(mounted).toEqual(['data/authoring/masters/master.kuzuki.playtest.json']);
+  const images=fdRealAssetManifest as {entities:Record<string,string>,cards:Record<string,string>};
+  const originals=[
+    [master,'214201_649','cba3021186a84c8e592c8f3c472387eb76bf7b68aaecca1ec2f4e2f9dc5174a8'],
+    [snake,'214208_537','b4ee486e3c244a32fd17260918fc9cfe0d37e1002d1fb9bf2782f6bbe9b33326'],
+    [master+'.command-spell','214212_936','b50c4ff4c71f8fa658d38f7c909621c849883c00f40afa236befb6f8824e6432'],
+    [master+'.skill.ascension','214217_432','c8dd8382869b57eb5dd26b213c3fc2fef6cac57851d71f608fd92f8179bee4ee'],
+  ] as const;
+  for(const [id,stamp,sha] of originals){
+    const path=(id===master?images.entities:images.cards)[id]!;
+    expect(path).toContain(stamp);expect(createHash('sha256').update(readFileSync('apps/client/public'+path)).digest('hex')).toBe(sha);
+  }
+});
+it('uses the production seven-seat session and ordinary seal writer without archive injection',async()=>{
+  const {createMatchSession}=await import('../../src/match-session');
+  const {finishOpening}=await import('../acceptance/seven-roster-test-helpers');
+  const {initializeActionTurns}=await import('../../src/ability/interpreter');
+  const ids=['p1','p2','p3','p4','p5','p6','p7'];
+  const room=createMatchSession({seed:1216,preserveRosterOrder:true,humanPlayerIds:ids,startingMasterIds:[master,'master.waver','master.celenike','master.dan','master.caren','master.bazett','master.fujino'],startingServantIds:['servant.shakespeare','servant.drake','servant.achilles','servant.tomoe','servant.kintoki','servant.jeanne','servant.medea']});
+  finishOpening(room);const s=room.state,me=s.players[0]!;
+  expect(s.players).toHaveLength(7);expect(me.masterCardId).toBe(master);
+  expect(s.cards.filter(c=>c.ownerPlayerId===me.id&&c.definitionId===snake)).toHaveLength(2);
+  const seal=s.cards.find(c=>c.ownerPlayerId===me.id&&c.definitionId===master+'.command-spell')!;
+  const shared=s.abilityRuntime!.pack.cards[seal.definitionId]!.abilities.map(a=>a.id);
+  expect(shared).toEqual(['command-spell.gain-mana','command-spell.power-victory','command-spell.free-move']);
+  Object.assign(s.round,{activePhase:'action',prioritySeat:me.seat,startingSeat:me.seat});initializeActionTurns(s);
+  const previous=me.commandSpells, mana=me.mana;
+  expect(room.dispatchPlayerAction(me.id,{type:'activate_ability',cardInstanceId:seal.instanceId,abilityId:'command-spell.gain-mana'}).ok).toBe(true);
+  const after=room.state.players.find(p=>p.id===me.id)!;expect(after.commandSpells).toBe(previous-1);expect(after.mana).toBe(mana+4);
 },30000);
