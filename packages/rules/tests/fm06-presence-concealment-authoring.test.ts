@@ -1,4 +1,4 @@
-﻿import { createHash } from 'node:crypto';
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
@@ -113,12 +113,19 @@ describe('P3-FM06 exact twelve-member Presence Concealment migration', () => {
       const ability = compiled.abilities.find((candidate) => candidate.id.endsWith('.presence-concealment'))!;
       expect(ability).toBeDefined();
       expect(rules.isPresenceConcealmentAssassinationSemantic(ability)).toBe(true);
+      const declared = ownerId === 'servant.hassan' || ownerId === 'servant.stheno';
       expect(ability).toMatchObject({
-        kind: 'optional_trigger',
-        activation: { phase: 'combat', trigger: 'after_battle_power_calculated', requiresSourceState: 'active' },
-        conditions: [{ type: 'controller_strict_second_battle_power' }],
+        ...(declared ? {
+          kind: 'phase_action',
+          activation: { phase: 'combat', opens: 'controller_combat_action_window', requiresSourceState: 'active' },
+          conditions: [], responseWindow: {},
+        } : {
+          kind: 'optional_trigger',
+          activation: { phase: 'combat', trigger: 'after_battle_power_calculated', requiresSourceState: 'active' },
+          conditions: [{ type: 'controller_strict_second_battle_power' }],
+          responseWindow: { opens: 'post_power_response', order: 'turn_order', passBehavior: 'decline_this_window' },
+        }),
         effects: [{ type: 'defeat_highest_power_opponents' }],
-        responseWindow: { opens: 'post_power_response', order: 'turn_order', passBehavior: 'decline_this_window' },
         limit: { type: 'per_round', uses: 1, scope: 'this_card' },
       });
       expect(ability.targets).toEqual([]);

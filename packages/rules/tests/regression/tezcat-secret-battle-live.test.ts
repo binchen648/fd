@@ -574,20 +574,20 @@ describe('approved Tezcat S2 Session-owned battle settlement, without admission'
     for(const p of ['p1','p2'])expect(after.state.players.find(x=>x.id===p)!.vp).toBe((p==='p1'?7:9)+nativeBattleScoring(after,p));
   });
 
-  it.each([false,true])('keeps public results provisional during Stheno response, then publishes exactly once unless Nursery restarts (%s)',restart=>{
+  it.each([false,true])('keeps public results provisional through the Stheno Battle turn, then publishes exactly once unless Nursery restarts (%s)',restart=>{
     const {room}=open(false,false,false,1,1,restart?'committed':undefined,false,true);
     for(const [player,x] of [['p1',1],['p2',0],['p3',0]] as const)expect(choose(room,player,x).ok).toBe(true);
-    for(const p of ['p1','p2','p3'])expect(room.endClientTurn(p).ok).toBe(true);
+    for(const p of ['p1','p2'])expect(room.endClientTurn(p).ok).toBe(true);
     const pendingOwner=room.getProjection('p3').match!;
-    const window=pendingOwner.view.responseWindow!;
-    expect(window).toBeDefined();
-    expect(pendingOwner.view.legalActions.some(c=>c.type==='resolve_response'&&c.abilityId==='sc-stheno-1.presence-concealment')).toBe(true);
+    const declaration=pendingOwner.view.legalActions.find(c=>c.type==='activate_ability'&&c.abilityId==='sc-stheno-1.presence-concealment');
+    expect(declaration).toBeDefined();
     const publicResultLogs=(r:MatchRoom)=>r.getProjection('watch').match!.logs.filter(l=>l.type==='battle_resolved'&&l.round===1&&l.message==='miyama_town');
     expect(publicResultLogs(room)).toEqual([]);
     expect(room.getProjection('watch').match!.battleBreakdowns).toEqual([]);
     const restored=restoreMatchRoom(JSON.parse(JSON.stringify(room.serializeRoom())),{...room.getPersistenceContext(),restorePackKind:'trusted_authoring_fixture'});
-    expect(restored.getProjection('p3').match!.view.responseWindow?.id).toBe(window.id);
-    expect(restored.dispatchClientCommand('p3',{type:'decline_this_window',windowId:window.id}).ok).toBe(true);
+    expect(restored.getProjection('p3').match!.view.legalActions).toContainEqual(declaration);
+    // Declining the optional declaration is now simply ending the owner's battle turn.
+    expect(restored.endClientTurn('p3').ok).toBe(true);
     if(restart) {
       expect(session(restored).state.round).toMatchObject({roundNumber:1,activePhase:'preparation'});
       expect(session(restored).state.abilityRuntime!.events.some(e=>e.type==='round_restarted_from_preparation')).toBe(true);

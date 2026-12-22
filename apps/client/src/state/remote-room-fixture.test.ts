@@ -1130,3 +1130,16 @@ it('uses only authorized temporary artwork, preserves provenance and distinguish
  expect(soldier!.rulesSummaryZh).not.toContain('回合结束时消失');
  expect(soldier!.imageUrl).toBeUndefined();
 });
+
+it('keeps both distinct Golden Impact slots visible only for their owner after removal and recovery', () => {
+  const p=buildProjection();
+  const room=createMatchRoom({seed:11,hostClientId:'host'});room.startMatch('host');p.match!.contentPack=room.getProjection('host').match!.contentPack;
+  const defs=['servant.kintoki.skill.sc-kintoki-1','servant.kintoki.skill.sc-kintoki-2'];
+  for(const zones of [['removed_from_game','skill'],['removed_from_game','removed_from_game'],['skill','removed_from_game'],['skill','skill']] as const){
+    p.match!.view.cards=defs.map((definitionId,i)=>({definitionId,instanceId:'impact-'+i,ownerPlayerId:'p1',controllerPlayerId:'p1',zone:zones[i]!,publiclyVisible:true}));
+    const f=projectRemoteRoomFixture(p)!;
+    expect(f.availableActions).toEqual([]);
+    expect(f.self.skills.filter(x=>x.startsWith('impact-'))).toEqual(['impact-0','impact-1']);
+    for(const viewer of [{...p.viewer,playerId:'p2'},{...p.viewer,role:'spectator' as const}])expect(projectRemoteRoomFixture({...p,viewer})!.self.skills).not.toContain('impact-0');
+  }
+});

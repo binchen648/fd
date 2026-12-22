@@ -1,3 +1,4 @@
+import { settleReturnSilenceAtOwnerSeat } from './ability/interpreter';
 import { borrowedInTransit, isBorrowedEvent, setBorrowedInTransit, splicePhysicalEventDeck, writePhysicalEventDeck, type PhysicalDeckEvent } from './ability/borrowed-event-identity';
 import { applyShinjiGrailVpGain } from './ability/shinji-grail-core';
 import { publicEventSource } from './projection/public-event-source';
@@ -58,7 +59,7 @@ import { isAcceptedBattlePaidCostRefundAbility } from './ability/revealed-card-m
 import { isAcceptedSelfManaOverflowPowerCloseAbility } from './ability/mana-transaction-capability';
 import { isAcceptedSpendCounterIgnoreBattleLossAbility, isAcceptedPhysicalCardReplayGrowthAbility, isAcceptedDiscardBasicReplayCounterAbility, sourceReplayCostStep } from './ability/deck-recycle-replay-growth-capability';
 import { matchesCarmillaPresenceAttackPayment } from './ability/carmilla-native-bloodbath';
-import { committedPresencePowerRows } from './core/combat-resolver';
+import { committedPresencePowerRows, settleSharedFieldDeclaredPresence } from './core/combat-resolver';
 import { projectHistoricalScoringPayload } from './core/scoring-resolver';
 import { dueRoundPlayBonuses } from './ability/round-play-bonus';
 import { dissolveTemporaryAttacks, validTemporaryAttackState, validRoundHandVisibilityState } from './ability/temporary-attacks';
@@ -7622,6 +7623,11 @@ export class MatchSession {
       if (this.state.round.activePhase !== 'battle' || this.state.abilityRuntime?.pendingDecision ||
           this.state.abilityRuntime?.responseWindows.length || this.state.abilityRuntime?.hostRequests.length) return;
     }
+    for(const {id} of executionOrder) {
+      if(!sharedFields.has(id) || resolvedBattles.some(b=>b.battlefieldId===id))continue;
+      settleSharedFieldDeclaredPresence(this.state,id);
+      if(this.state.abilityRuntime?.responseWindows.length || this.state.abilityRuntime?.pendingDecision)return;
+    }
     for (const battlefield of executionOrder) {
       if (this.state.abilityRuntime?.pendingDecision || this.state.abilityRuntime?.responseWindows.length) break;
       if (resolvedBattles.some(battle => battle.battlefieldId === battlefield.id)) continue;
@@ -8232,6 +8238,7 @@ export class MatchSession {
     const next=order.slice(current+1).find(p=>p.status==='active');
     if (!next) return false;
     this.state.round.prioritySeat = next.seat;
+    if (this.state.round.activePhase==='battle') this.resolveAutomatic(this.state,'battle',()=>settleReturnSilenceAtOwnerSeat(this.state));
     this.record('priority_changed', `priority seat ${next.seat}`);
     if (this.state.round.activePhase === 'action') {
       this.resolveAutomatic(this.state,'action',()=>processAbilityEvent(this.state, { id: `action-turn-start:${this.state.round.roundNumber}:${next.id}`, type: 'on_controller_action_turn_start', playerId: next.id }));
