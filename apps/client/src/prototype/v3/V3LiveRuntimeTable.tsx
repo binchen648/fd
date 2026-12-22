@@ -660,7 +660,7 @@ export function V3LiveRuntimeTable({
       decisionId: projection.match?.view.pendingDecision?.id, responseId: projection.match?.view.responseWindow?.id,
       skillCards,
       residualCards: new Set([...partitionedResiduals.zone2Self, ...partitionedResiduals.globalResiduals,
-        ...fixture.locations.flatMap(loc => partitionedResiduals.zone3ByLocationId.get(loc.id)?.slice(0, 2) ?? [])
+        ...fixture.locations.flatMap(loc => (partitionedResiduals.zone3ByLocationId.get(loc.id)?.slice(0, 2) ?? []).filter(card => card.zone !== 'field'))
       ].map(card => card.instanceId)),
       specialCards: new Set(fixture.self.masterSpecialDeck?.handCardIds.filter(id => vm.cardsById.has(id))),
     });
@@ -1112,7 +1112,8 @@ export function V3LiveRuntimeTable({
     const p = room.session.state.players.find((entry) => entry.id === pid);
     if (!p) return;
     pushUndoSnapshot();
-    p.mana = Math.max(0, Math.min(12, targetMana));
+    const cap = room.session.state.abilityRuntime?.manaCaps?.[pid] ?? 12;
+    p.mana = Math.max(0, Math.min(cap, targetMana));
     setTableNotice({ kind: 'local', message: '已将当前席位魔力调整为 ' + p.mana });
     setRevision((v) => v + 1);
   };
@@ -2697,6 +2698,9 @@ export function V3LiveRuntimeTable({
                           <div className="v3-location-field-strip" aria-label={`${loc.name} 驻场地点技能`}>
                             {fieldCards.map((fc) => {
                               const isFaceDown = isHiddenSecretCard(fc) || fc.name === '暗置卡';
+                              const fieldAction = [...owners.phase, ...owners.residual].find(
+                                (a) => a.backendCommand?.type === 'activate_ability' && a.backendCommand.cardInstanceId === fc.instanceId,
+                              );
                               return (
                                 <div key={fc.instanceId} className="v3-location-field-chip">
                                   <button
@@ -2712,6 +2716,18 @@ export function V3LiveRuntimeTable({
                                     )}
                                     <span className="v3-location-field-chip__name">{fc.name}{!isFaceDown && fc.printedAttributes && (' · ' + (fc.keywords?.join('/') || '无属性'))}</span>
                                   </button>
+                                  {fieldAction && (
+                                    <button
+                                      type="button"
+                                      className="v3-f05b-residual-act-btn is-compact"
+                                      ref={(node) => registerTacticControl(fieldAction, node)}
+                                      onClick={() => dispatchCommand(fieldAction)}
+                                      title={fieldAction.label}
+                                      aria-label={fieldAction.label}
+                                    >
+                                      ✦
+                                    </button>
+                                  )}
                                 </div>
                               );
                             })}
@@ -2721,7 +2737,7 @@ export function V3LiveRuntimeTable({
                           locationId={loc.id}
                           locationName={loc.name}
                           cards={zone3Residuals}
-                          availableActions={owners.residual}
+                          availableActions={[...owners.residual, ...owners.phase]}
                           registerTacticControl={registerTacticControl}
                           onInspect={(rc) => setInspectedCard(rc)}
                           onExecuteAction={(action) => dispatchCommand(action)}
@@ -3042,6 +3058,7 @@ export function V3LiveRuntimeTable({
                 masterName={selfPlayer.masterName}
                 masterImageUrl={selfPlayer.masterImageUrl}
                 mana={selfPlayer.mana}
+                maxMana={selfPlayer.manaCap ?? 12}
                 manaUnlimited={hasPublicUnlimitedMana(selfPlayer.tokens)}
                 presentedResources={presentedResourceCues(playedEffects,selfPlayer.id)}
                 commandSpells={selfPlayer.commandSpells}
