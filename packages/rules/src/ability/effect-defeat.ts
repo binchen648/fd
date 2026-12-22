@@ -1,3 +1,8 @@
+import { isShutenDeckFraction } from './loader';
+import { appendProcessedKey, doHasProcessedEvent } from '../do-incremental-capture';
+import { isPresenceConcealmentDeclaration } from './presence-concealment-declaration';
+import { isAcceptedPreBattleDefeatAbility } from './pre-battle-defeat';
+import type { PendingPreBattleDefeat, PendingPresenceConcealmentDefeat } from './types';
 import { validCreationDestructionState } from './event-creation-destruction';
 import { ECHO_HUNT, ECHO_HUNT_SETTLED, isPowerEchoAbility } from './power-echoes';
 import { isAcceptedOpponentManaOverflowDefeatAbility } from './mana-transaction-capability';
@@ -39,6 +44,23 @@ export function hasEffectDefeat(state: GameState, playerId: string): boolean {
       state.players.find(player => player.id === playerId)?.locationId ?? fact.battlefieldId));
 }
 
+/** Record eligible targets after producer validation, even if they currently ignore defeat. */
+export function appendRoundEffectDefeat(state: GameState, input: Omit<EffectDefeat, 'round'>, producer: 'authored_application' | 'mana_overflow'):
+    { ordinal: number; assignedTargetIds: string[]; receiptTargetIds: string[] } | undefined {
+  const runtime = state.abilityRuntime;
+  if (!runtime || runtime.preventEffects || !input.targetPlayerIds.length) return;
+  const round = state.round.roundNumber;
+  const facts = (runtime.effectDefeats ??= []);
+  const repeated = (id:string) => facts.some(f=>f.round===round && f.controllerId===input.controllerId &&
+    f.sourceCardId===input.sourceCardId && f.targetPlayerIds.includes(id) &&
+    (producer==='mana_overflow' || (f.battlefieldId===input.battlefieldId && f.abilityId===input.abilityId)));
+  const targetPlayerIds=[...new Set(input.targetPlayerIds)].filter(id=>producer!=='mana_overflow'||!repeated(id));
+  if(!targetPlayerIds.length) return;
+  const receiptTargetIds=targetPlayerIds.filter(id=>!repeated(id) && !immuneToEffectDefeat(state,id,input.battlefieldId));
+  const ordinal=facts.push({...input,round,targetPlayerIds});
+  return { ordinal, assignedTargetIds:targetPlayerIds, receiptTargetIds };
+}
+
 export function effectDefeatedPlayerIds(state: GameState, battlefieldId: string): string[] {
   return state.players
     .filter(player => {
@@ -61,6 +83,39 @@ function containsDefeatEffect(input: unknown): boolean {
     Object.values(record).some(containsDefeatEffect);
 }
 
+export function settledDefeatWitness(f: EffectDefeat): string {
+  return 'battle-power:'+f.round+':settled-defeat:'+JSON.stringify([f.battlefieldId,f.controllerId,f.sourceCardId,f.sourceDefinitionId,f.abilityId,f.targetPlayerIds]);
+}
+
+/** Only consume a registered engine fact at the real battlefield settlement, never during preview. */
+export function commitDelayedDefeatFact(s:GameState, entry:PendingPreBattleDefeat | PendingPresenceConcealmentDefeat, targets:string[]) {
+  const r=s.abilityRuntime, src=s.cards.find(c=>c.instanceId===entry.sourceCardId);
+  if(!r || !src || !targets.length || !targets.every(id=>entry.targetPlayerIds.includes(id))) return;
+  const ability=r.pack.cards[src.definitionId]?.abilities.find(a=>a.id===entry.abilityId);
+  if(!ability) return;
+  if('resultId' in entry){
+    if(!r.pendingPresenceConcealmentDefeats?.includes(entry) || !isPresenceConcealmentDeclaration(ability) ||
+      entry.resultId!=='battle-result:'+s.round.roundNumber+':'+entry.battlefieldId ||
+      entry.triggerEventId!=='battle-power:'+s.round.roundNumber+':'+entry.battlefieldId ||
+      !doHasProcessedEvent(r.processedEvents,entry.triggerEventId)) return;
+  }else if(!r.pendingPreBattleDefeats?.includes(entry) || entry.round!==s.round.roundNumber || !isAcceptedPreBattleDefeatAbility(ability)) return;
+  const fact={round:s.round.roundNumber,battlefieldId:entry.battlefieldId,controllerId:entry.controllerId,sourceCardId:entry.sourceCardId,
+    sourceDefinitionId:src.definitionId,abilityId:entry.abilityId,targetPlayerIds:[...new Set(targets)]};
+  const key=settledDefeatWitness(fact);if(doHasProcessedEvent(r.processedEvents,key)) return;
+  const issued=appendRoundEffectDefeat(s,fact,'authored_application');
+  if(issued) appendProcessedKey(r.processedEvents,key);
+  return issued;
+}
+export const RETURN_SILENCE = 'trismegistus.return-silence';
+export const GRIEF_CARD = 'master.olga-marie.skill.trismegistus-grief';
+export function returnSilenceSeatKey(round:number, seat:number, actor:string, field:string, source:string):string {
+  return 'battle-power:'+round+':return-silence-owner-turn:'+JSON.stringify([seat,actor,field,source]);
+}
+export function isReturnSilenceTransformRecorded(s:GameState,sourceId:string,owner:string):boolean {
+  return !!s.abilityRuntime?.events.some(e=>e.type==='battle_loss_state_transformed' && e.sourceCardId===sourceId &&
+    e.playerId===owner && e.fromState==='soul_drag' && e.toState==='return_silence' && !!e.triggerEventId &&
+    !!e.battlePhaseResolutionId && !!e.battleId && !!e.resultId && !!e.battlefieldId);
+}
 export function validEffectDefeatState(state: GameState): boolean {
   if (!validCreationDestructionState(state)) return false;
   const runtime = state.abilityRuntime;
@@ -81,7 +136,20 @@ export function validEffectDefeatState(state: GameState): boolean {
     const dissolved = source ? undefined : dissolvedTemporarySource(state, fact.sourceCardId);
     const validDissolvedSource = dissolved?.details?.definitionId === fact.sourceDefinitionId &&
       dissolved?.controllerId === fact.controllerId;
-    return (!!source || validDissolvedSource) && !!producer && (containsDefeatEffect([...producer.effects, ...producer.creates]) ||
+    return (!!source || validDissolvedSource) && !!producer && (
+      (fact.abilityId===RETURN_SILENCE && fact.sourceDefinitionId===GRIEF_CARD && source?.definitionId===GRIEF_CARD &&
+       source.ownerPlayerId===fact.controllerId && source.controllerPlayerId===fact.controllerId && source.zone==='removed_from_game' &&
+       producer.effects.some(e=>e.type==='return_silence_battle_start') && isReturnSilenceTransformRecorded(state,source.instanceId,fact.controllerId) &&
+       state.players.some(p=>p.id===fact.controllerId && doHasProcessedEvent(runtime?.processedEvents,
+         returnSilenceSeatKey(fact.round,p.seat,p.id,fact.battlefieldId,source.instanceId))) &&
+       doHasProcessedEvent(runtime?.processedEvents,settledDefeatWitness(fact))) ||
+      (source?.definitionId===fact.sourceDefinitionId &&
+       (isPresenceConcealmentDeclaration(producer) || isAcceptedPreBattleDefeatAbility(producer) ||
+        (isShutenDeckFraction(producer,fact.sourceDefinitionId) && source.ownerPlayerId===fact.controllerId &&
+          fact.targetPlayerIds.length===1 && fact.targetPlayerIds[0]!==fact.controllerId &&
+          (runtime?.shutenStartingDeckSizes?.[fact.targetPlayerIds[0]!]??0)>0)) &&
+       doHasProcessedEvent(runtime?.processedEvents,settledDefeatWitness(fact))) ||
+      containsDefeatEffect([...producer.effects, ...producer.creates]) ||
       isAcceptedOpponentManaOverflowDefeatAbility(producer) || isAcceptedDefeatAllEngagedOpponentsAbility(producer) ||
       (fact.abilityId===ALICE_SACRIFICE&&fact.sourceDefinitionId===ALICE_ASCENSION&&
         source?.instanceId==='master-ascension:'+fact.controllerId+':'+ALICE_ASCENSION && source.definitionId===ALICE_ASCENSION &&

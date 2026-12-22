@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { grantMasterAscension } from '../../src/ability/master-ascension-unlock-capability';
 import { describe, expect, it } from 'vitest';
 
-import { createMatchSession, loadAuthoringJson, processAbilityEvent, restoreMatchSession } from '../../src/index';
+import { advanceAbilityPhase, createMatchSession, loadAuthoringJson, processAbilityEvent, restoreMatchSession } from '../../src/index';
 
 const sourceDefinitionId = 'test.dragon-heart';
 const abilityId = 'test.dragon-heart.after-scoring';
@@ -121,7 +121,7 @@ describe('Dragon Heart terminal attack comparison', () => {
     source.zone = 'field';
     source.visibility = { scope: 'public' };
     state.abilityRuntime!.cardState[source.instanceId] = { active: true, faceDown: false, playedRound: state.round.roundNumber };
-    state.abilityRuntime!.transformedReturnSilenceSourceCardIds = [source.instanceId];
+    processAbilityEvent(state,{id:'owner-turn-prior-loss',type:'after_controller_loses_battle',playerId:'p1',battlePhaseResolutionId:'prior-phase',battleId:'prior-battle',resultId:'prior-result',battlefieldId:'shinto',battleParticipantIds:['p1','p2'],battleResult:{winners:['p2'],loserIds:['p1']}});
     // Use the printed Shakespeare unlock; normal Return Silence also defeats Olga.
     const recipient = state.players.find(player => player.id === 'p1')!;
     recipient.masterCardId = 'master.olga-marie';
@@ -134,7 +134,8 @@ describe('Dragon Heart terminal attack comparison', () => {
     state.round.activePhase = 'action';
     expect(grantMasterAscension(state, { controllerId: 'p1', sourceCardId: unlockSourceId, abilityId: unlock.id, selections: {} }, unlock))
       .toBe('master-ascension:p1:master.olga-marie.skill.ascension');
-    state.round.activePhase = 'battle';
+    state.round.prioritySeat=1;
+    advanceAbilityPhase(state,'battle',state.round.roundNumber);
     battleMethods(session).resolveBattlePhase();
     const scoredBattle = state.log.find(entry => entry.type === 'battle_scored' && entry.message === 'scored:shinto');
     expect(scoredBattle?.payload?.winnerPlayerIds).toEqual(['p1']);

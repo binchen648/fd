@@ -112,7 +112,7 @@ it.each(['shinto','miyama_town'] as const)('carries prebattle defeat from %s in 
   expect(session.state.abilityRuntime!.pendingPreBattleDefeats).toEqual([]);
 });
 
-it.each(['shinto','miyama_town'] as const)('waits for the real concealment response at %s before publishing either winner', field => {
+it.each(['shinto','miyama_town'] as const)('commits the declared concealment at %s before publishing either winner', field => {
   const session = setup(), s = session.state, r = s.abilityRuntime!;
   s.round.activePhase = 'battle'; s.eventPlacements = [];
   s.players.find(p => p.id === 'p2')!.locationId = field === 'shinto' ? 'miyama_town' : 'shinto';
@@ -123,11 +123,13 @@ it.each(['shinto','miyama_town'] as const)('waits for the real concealment respo
   card.zone = 'attack_area'; card.visibility = {scope:'public'};
   r.cardState[card.instanceId] = {active:true, faceDown:false, playedRound:2};
   const runner = session as unknown as { resolveBattlePhase(): void };
-  runner.resolveBattlePhase();
+  s.round.prioritySeat=3;
   expect(session.battleHistory).toHaveLength(0);
-  const action = getLegalActions(session.state,'p3').find(a => a.type === 'resolve_response' && a.cardInstanceId === card.instanceId);
+  const action = getLegalActions(session.state,'p3').find(a => a.type === 'activate_ability' && a.cardInstanceId === card.instanceId);
   expect(action).toBeDefined();
   expect(session.dispatchPlayerAction('p3',action!).ok).toBe(true);
+  expect(session.battleHistory).toHaveLength(0);
+  expect(session.state.abilityRuntime!.effectDefeats??[]).toHaveLength(0);
   if (!session.battleHistory.length) runner.resolveBattlePhase();
   expect(session.battleHistory.map(row => row.winnerPlayerIds)).toEqual(field === 'shinto' ? [['p2'],['p3']] : [['p3'],['p2']]);
 });

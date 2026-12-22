@@ -1,3 +1,4 @@
+import { hasEffectDefeat } from '../../src/ability/effect-defeat';
 import { referenceSevenServants } from '../acceptance/seven-roster-test-helpers';
 import { describe, expect, it } from 'vitest';
 import * as rules from '../../src/index';
@@ -252,7 +253,9 @@ describe('A-SCA-S1-01: higher_power_tied_battle_opponents selector + apply_defea
         { playerId: 'p3', power: 10 },
       ],
     });
-    expect(nextState.abilityRuntime!.effectDefeats?.[0]?.targetPlayerIds).toEqual(['p3']);
+    expect(nextState.abilityRuntime!.effectDefeats?.[0]?.targetPlayerIds).toEqual(['p2','p3']);
+    expect(hasEffectDefeat(nextState,'p2')).toBe(false);
+    expect(hasEffectDefeat(nextState,'p3')).toBe(true);
     expect(battleResult.winnerPlayerIds).toEqual(['p2']);
   });
 
