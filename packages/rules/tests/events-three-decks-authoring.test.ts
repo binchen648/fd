@@ -765,9 +765,10 @@ it('Superior Firepower creates an activated printed-only copy and dissolves it w
  const rt=s.abilityRuntime!,actor=p.id;
  const real=s.cards.find(c=>c.ownerPlayerId===actor&&rt.pack.cards[c.definitionId]?.cardType==='basic_attack')!;
  expect(real).toBeDefined();
+ if (!rt.pack.cards[real.definitionId]?.cardFace.attributes?.includes('特殊')) real.definitionId='basic.luck';
  real.zone='attack_area';real.visibility={scope:'public'};
  rt.cardState[real.instanceId]={active:true,faceDown:false,playedRound:s.round.roundNumber,playedAtSequence:44,
-   permanentPowerBonus:7,attributeOverrides:['魔术'],boardLocationId:'miyama_town'};
+   permanentPowerBonus:7,boardLocationId:'miyama_town'};
  const source=movementEvent(game,SUPERIOR_FIREPOWER,'miyama_town');
  const a=getLegalActions(s,actor).find(a=>a.type==='activate_ability'&&a.abilityId===SUPERIOR_COPY&&a.eventSource?.attackInstanceId===real.instanceId)!;
  expect(a).toBeDefined();
