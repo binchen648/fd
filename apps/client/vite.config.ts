@@ -26,6 +26,9 @@ export default defineConfig({
   server: {
     port: 3000
   },
+  worker: {
+    format: 'es',
+  },
   build: {
     outDir: 'dist',
     sourcemap: process.env.NODE_ENV !== 'production',

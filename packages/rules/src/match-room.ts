@@ -800,6 +800,8 @@ export function createMatchRoom(config?: MatchRoomConfig): MatchRoom {
   return new MatchRoom(config);
 }
 
+export { applyMatchRoomLobbyCommand } from './match-room-commands';
+
 function validateStartingServantIds(ids: readonly string[]): void {
   if (!Array.isArray(ids) || ids.length !== 7 || new Set(ids).size !== 7) {
     throw new Error('Starting servant pool must contain exactly seven distinct registered servants');

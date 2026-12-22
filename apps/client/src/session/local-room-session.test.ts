@@ -1,0 +1,318 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { MatchRoomProjection } from '@fd/rules/match-room';
+import {
+  LocalRoomRuntime,
+  MAX_CONSECUTIVE_AI_NOOPS,
+} from './local-room-runtime';
+import {
+  createLocalRoomSession,
+  resumeLocalRoomSession,
+  type LocalRoomSession,
+} from './local-room-session';
+import {
+  LOCAL_SAVE_META_KEY,
+  LOCAL_SAVE_SCHEMA_VERSION,
+  LOCAL_STORAGE_PREFIX,
+  LocalRoomSaveStore,
+  localSnapshotKey,
+} from './local-room-storage';
+
+function createMemoryBackend() {
+  const map = new Map<string, string>();
+  const writeOrder: string[] = [];
+  return {
+    map,
+    writeOrder,
+    backend: {
+      async get(key: string) {
+        return map.get(key) ?? null;
+      },
+      async set(key: string, value: string) {
+        writeOrder.push(key);
+        map.set(key, value);
+      },
+      async remove(key: string) {
+        map.delete(key);
+      },
+    },
+  };
+}
+
+async function waitForCondition(
+  predicate: () => boolean,
+  timeoutMs = 5000,
+): Promise<void> {
+  const started = Date.now();
+  while (!predicate()) {
+    if (Date.now() - started > timeoutMs) {
+      throw new Error('Timed out waiting for local session condition');
+    }
+    await new Promise((resolve) => setTimeout(resolve, 10));
+  }
+}
+
+describe('LocalRoomSession (offline 1+6 AI, privacy, save/resume, zero network)', () => {
+  let activeSessions: LocalRoomSession[] = [];
+
+  beforeEach(() => {
+    activeSessions = [];
+    // Hard guarantee: offline mode must never call fetch or WebSocket.
+    vi.stubGlobal('fetch', () => {
+      throw new Error('Forbidden network call: fetch in local offline mode');
+    });
+    vi.stubGlobal(
+      'WebSocket',
+      class ForbiddenWebSocket {
+        constructor() {
+          throw new Error('Forbidden network call: WebSocket in local offline mode');
+        }
+      },
+    );
+  });
+
+  afterEach(() => {
+    for (const s of activeSessions) {
+      s.destroy();
+    }
+    activeSessions = [];
+    vi.unstubAllGlobals();
+  });
+
+  it('runs 1 human + 6 AI through lobby -> draft -> live match with strict hand masking and zero network I/O', async () => {
+    const { map, backend } = createMemoryBackend();
+    const saveStore = new LocalRoomSaveStore(backend);
+
+    const session = await createLocalRoomSession(
+      {
+        roomId: 'FD-LOCAL-TEST-01',
+        roomName: '离线测试房',
+        seed: 20260904,
+        hostClientId: 'local-host',
+        hostName: '测试御主',
+        soloAiDifficulty: 'standard',
+      },
+      {
+        saveStore,
+        aiStepDelayMs: 0,
+      },
+    );
+    activeSessions.push(session);
+
+    expect(session.mode).toBe('local');
+    expect(session.connectionState).toBe('connected');
+    expect(session.projection?.status).toBe('lobby');
+    expect(session.projection?.seats.filter((s) => s.controller === 'ai')).toHaveLength(6);
+    expect(session.projection?.seats.filter((s) => s.controller === 'human')).toHaveLength(1);
+
+    // 1. Start draft
+    session.dispatch({
+      type: 'client:start_draft',
+      requestId: 'req-draft-1',
+      masterChoiceCount: 3,
+      servantChoiceCount: 4,
+    });
+    await waitForCondition(() => session.projection?.status === 'draft');
+
+    const masterChoices = session.projection?.draft?.myDraft?.masterChoices ?? [];
+    expect(masterChoices.length).toBeGreaterThan(0);
+
+    // 2. Pick master
+    session.dispatch({
+      type: 'client:draft_pick_master',
+      requestId: 'req-master-1',
+      masterId: masterChoices[0]!,
+    });
+    await waitForCondition(
+      () => session.projection?.draft?.myDraft?.stage === 'pick_servant',
+    );
+
+    const servantChoices = session.projection?.draft?.myDraft?.servantChoices ?? [];
+    expect(servantChoices.length).toBeGreaterThan(0);
+
+    // 3. Pick servant -> enters running match (AI seats auto-lock)
+    session.dispatch({
+      type: 'client:draft_pick_servant',
+      requestId: 'req-servant-1',
+      servantId: servantChoices[0]!,
+    });
+    await waitForCondition(() => session.projection?.status === 'running');
+
+    // Wait for opening AI steps (if any) to settle
+    await new Promise((resolve) => setTimeout(resolve, 60));
+
+    const projection = session.projection as MatchRoomProjection;
+    expect(projection.match).not.toBeNull();
+    const viewerPlayerId = projection.viewer.playerId!;
+    expect(viewerPlayerId).toBe('p1');
+
+    // 4. Verify hand privacy masking: AI seats' private hand cards must never be visible
+    const leakedOpponentHandCards = projection.match!.view.cards.filter(
+      (card) =>
+        card.zone === 'hand' &&
+        card.ownerPlayerId !== viewerPlayerId &&
+        card.publiclyVisible !== true,
+    );
+    expect(leakedOpponentHandCards).toHaveLength(0);
+
+    // 5. Verify checkpoint persistence under fd:local:* and clean resume
+    await session.saveCheckpoint();
+    expect(map.has(LOCAL_SAVE_META_KEY)).toBe(true);
+    expect(map.has(localSnapshotKey('FD-LOCAL-TEST-01'))).toBe(true);
+    for (const key of map.keys()) {
+      expect(key.startsWith(LOCAL_STORAGE_PREFIX)).toBe(true);
+    }
+
+    const savedRevision = projection.match!.view.revision;
+    session.destroy();
+
+    const resumed = await resumeLocalRoomSession({
+      saveStore,
+      aiStepDelayMs: 0,
+    });
+    expect(resumed).not.toBeNull();
+    activeSessions.push(resumed!);
+    expect(resumed!.mode).toBe('local');
+    expect(resumed!.roomId).toBe('FD-LOCAL-TEST-01');
+    expect(resumed!.projection?.status).toBe('running');
+    expect(resumed!.projection?.match?.view.revision).toBe(savedRevision);
+  });
+
+  it('safely clears incompatible or corrupted fd:local:* saves without blocking main menu', async () => {
+    const { map, backend } = createMemoryBackend();
+    const saveStore = new LocalRoomSaveStore(backend);
+
+    // Case 1: Incompatible schemaVersion in fd:local:meta
+    map.set(
+      LOCAL_SAVE_META_KEY,
+      JSON.stringify({
+        schemaVersion: LOCAL_SAVE_SCHEMA_VERSION + 99,
+        roomId: 'FD-OLD-01',
+        roomName: '旧版存档',
+        hostClientId: 'local-host',
+        hostName: '御主',
+        status: 'running',
+        savedAt: Date.now(),
+      }),
+    );
+    map.set(localSnapshotKey('FD-OLD-01'), '{"corrupt":true}');
+
+    expect(await saveStore.readMeta()).toBeNull();
+    expect(map.has(LOCAL_SAVE_META_KEY)).toBe(false);
+
+    // Case 2: Valid meta but corrupted snapshot body
+    map.set(
+      LOCAL_SAVE_META_KEY,
+      JSON.stringify({
+        schemaVersion: LOCAL_SAVE_SCHEMA_VERSION,
+        roomId: 'FD-BAD-02',
+        roomName: '损坏存档',
+        hostClientId: 'local-host',
+        hostName: '御主',
+        status: 'running',
+        savedAt: Date.now(),
+      }),
+    );
+    map.set(localSnapshotKey('FD-BAD-02'), '{not-valid-json');
+
+    const resumed = await resumeLocalRoomSession({ saveStore });
+    expect(resumed).toBeNull();
+    expect(map.has(LOCAL_SAVE_META_KEY)).toBe(false);
+    expect(map.has(localSnapshotKey('FD-BAD-02'))).toBe(false);
+  });
+
+  it('serializes concurrent save writes so newer saves are never overwritten by older ones', async () => {
+    const writtenMetas: string[] = [];
+    let delayFirst = true;
+    const storeMap = new Map<string, string>();
+    const slowFirstBackend = {
+      async get(key: string) {
+        return storeMap.get(key) ?? null;
+      },
+      async set(key: string, value: string) {
+        if (delayFirst && key.startsWith(`${LOCAL_STORAGE_PREFIX}snapshot:`)) {
+          delayFirst = false;
+          await new Promise((resolve) => setTimeout(resolve, 40));
+        }
+        storeMap.set(key, value);
+        if (key === LOCAL_SAVE_META_KEY) {
+          writtenMetas.push((JSON.parse(value) as { roomName: string }).roomName);
+        }
+      },
+      async remove(key: string) {
+        storeMap.delete(key);
+      },
+    };
+
+    const saveStore = new LocalRoomSaveStore(slowFirstBackend);
+    const runtime = LocalRoomRuntime.create({
+      roomId: 'FD-LOCAL-QUEUE',
+      roomName: '第一版',
+      seed: 20260904,
+      hostClientId: 'local-host',
+      hostName: '御主',
+    });
+    const snap = runtime.exportSnapshot();
+
+    const p1 = saveStore.save(snap, {
+      roomId: 'FD-LOCAL-QUEUE',
+      roomName: '第一版',
+      hostClientId: 'local-host',
+      hostName: '御主',
+      status: 'lobby',
+    });
+    const p2 = saveStore.save(snap, {
+      roomId: 'FD-LOCAL-QUEUE',
+      roomName: '第二版',
+      hostClientId: 'local-host',
+      hostName: '御主',
+      status: 'draft',
+    });
+
+    await Promise.all([p1, p2]);
+    expect(writtenMetas).toEqual(['第一版', '第二版']);
+    const meta = await saveStore.readMeta();
+    expect(meta?.roomName).toBe('第二版');
+    expect(meta?.status).toBe('draft');
+  });
+
+  it('trips the LocalRoomRuntime AI circuit breaker after consecutive duplicate/no-op steps', () => {
+    const runtime = LocalRoomRuntime.create({
+      roomId: 'FD-LOCAL-BREAKER',
+      roomName: '熔断测试',
+      seed: 20260904,
+      hostClientId: 'local-host',
+      hostName: '御主',
+    });
+
+    // Move room into running state
+    runtime.dispatch({ type: 'client:start_draft', masterChoiceCount: 3, servantChoiceCount: 4 });
+    const draft1 = runtime.getProjection().draft?.myDraft;
+    runtime.dispatch({ type: 'client:draft_pick_master', masterId: draft1!.masterChoices[0]! });
+    const draft2 = runtime.getProjection().draft?.myDraft;
+    runtime.dispatch({ type: 'client:draft_pick_servant', servantId: draft2!.servantChoices[0]! });
+    expect(runtime.getProjection().status).toBe('running');
+
+    // Simulate a buggy AI step that reports acted=true without changing state fingerprint
+    const internalRoom = (runtime as unknown as { room: { stepSoloAi: () => unknown } }).room;
+    vi.spyOn(internalRoom, 'stepSoloAi').mockReturnValue({
+      acted: true,
+      playerId: 'p2',
+      actionType: 'pass_turn',
+    });
+
+    for (let i = 1; i < MAX_CONSECUTIVE_AI_NOOPS; i++) {
+      const outcome = runtime.stepAi();
+      expect(outcome.circuitBroken).toBe(false);
+    }
+
+    const tripped = runtime.stepAi();
+    expect(tripped.circuitBroken).toBe(true);
+    expect(tripped.stopped).toBe(true);
+    expect(tripped.error).toBe(true);
+    expect(tripped.cue?.label).toContain('熔断');
+
+    // Human request_projection or action resets breaker on valid mutation
+    const stuckAgain = runtime.stepAi();
+    expect(stuckAgain.circuitBroken).toBe(true);
+  });
+});
