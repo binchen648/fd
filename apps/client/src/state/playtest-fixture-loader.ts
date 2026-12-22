@@ -184,6 +184,7 @@ export interface PlaytestClientFixture {
     location: string;
     vp: number;
     mana: number;
+    manaCap?: number;
     totalPower?: number;
     effectDefeated?: boolean;
     eliminated?: boolean;

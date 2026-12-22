@@ -19797,6 +19797,16 @@ function executeEffects(s: GameState, ctx: EffectContext, effects: RuleNode[]): 
     return;
   }
 
+  if (a.id === NITO_FESTIVAL_ABILITY) {
+    if (effects.length !== 1 || effects[0]?.type !== 'adjust_victory_points' || effects[0]?.amount !== 1 ||
+        nitocrisFestivalVp(s, ctx.sourceCardId, ctx.controllerId, a) === undefined)
+      reject('illegal_action', 'Nitocris cannot use Holy Festival now');
+    resolveEffect(s, ctx, effects[0]!);
+    installOngoing(s, ctx, a);
+    cleanupOngoing(s);
+    return;
+  }
+
   if (a.id === MORDRED_LOSS_REFUND || effects.some(effect => effect.type === MORDRED_REFUND_EFFECT)) {
     const source = card(s, ctx.sourceCardId);
     if (!isMordredLossRefund(a, source.definitionId) || effects.length !== 1 || effects[0]?.type !== MORDRED_REFUND_EFFECT)
