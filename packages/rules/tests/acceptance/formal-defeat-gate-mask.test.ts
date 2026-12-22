@@ -87,3 +87,31 @@ it('keeps two masked assignments distinct when Carmilla loses Luck',()=>{
   expect(second).toBeDefined();expect(second).not.toEqual(first);dispatch(r,'p2',second!);
   expect(r.getPlayerView('p2').legalActions.find(a=>a.type==='decline_this_window')).toBeUndefined();
 });
+
+it('preserves both effective receipts for two distinct formal sources, without new activation on unmask',()=>{
+  const m=createPostOpeningSession({seed:63,preserveRosterOrder:true,humanPlayerIds:humans,
+    startingServantIds:['servant.jeanne','servant.drake','servant.scathach',...referenceSevenServants.slice(3)]});
+  const s=m.state;s.eventPlacements=[];s.currentSituationModifiers=[];
+  for(const q of s.players){q.locationId=q.seat<=3?'miyama_town':'magic_workshop';q.mana=4;}
+  advanceAbilityPhase(s,'battle',4);
+  const sources=[['p1','servant.jeanne.skill.sc-jeanne-3','sc-jeanne-3.red-lotus'],
+    ['p3','servant.scathach.skill.sc-scathach-3','servant.scathach.skill.sc-scathach-3.land-of-shadows']].map(([id,def,abilityId])=>{
+    const c=s.cards.find(c=>c.definitionId===def)!;active(m,c.instanceId);s.round.prioritySeat=s.players.find(q=>q.id===id)!.seat;
+    dispatch(m,id!,{type:'activate_ability',cardInstanceId:c.instanceId,abilityId:abilityId!});return c.instanceId;
+  });
+  expect(s.abilityRuntime!.events.filter(e=>e.type==='effect_defeat_applied'&&e.playerId==='p2').map(e=>e.sourceCardId)).toEqual(sources);
+});
+
+it('retains one Tesla overflow fact when the same source and target change battlefields',async()=>{
+  const {applyStorageManaOverflowReactions}=await import('../../src/ability/mana-transaction-capability');
+  const m=createPostOpeningSession({seed:63,preserveRosterOrder:true,humanPlayerIds:humans,
+    startingServantIds:['servant.tesla','servant.drake',...referenceSevenServants.slice(2)]});
+  const s=m.state;s.eventPlacements=[];s.currentSituationModifiers=[];advanceAbilityPhase(s,'battle',4);
+  const source=s.cards.find(c=>c.ownerPlayerId==='p1'&&c.definitionId==='servant.tesla.skill.sc-tesla-2')!;active(m,source.instanceId);
+  for(const field of ['miyama_town','shinto'] as const){
+    s.players[0]!.locationId=field;s.players[1]!.locationId=field;
+    applyStorageManaOverflowReactions(s,'p2',2);
+  }
+  expect(s.abilityRuntime!.effectDefeats?.filter(f=>f.sourceCardId===source.instanceId).map(f=>f.battlefieldId)).toEqual(['miyama_town']);
+  expect(s.abilityRuntime!.events.filter(e=>e.sourceCardId===source.instanceId&&e.type==='player_defeated_by_mana_overflow')).toHaveLength(1);
+});

@@ -1,7 +1,7 @@
 import {restoreMatchSession} from '../../src/match-session';
 import {expect,it} from 'vitest';
 import {advanceAbilityPhase} from '../../src/ability/interpreter';
-import {hasEffectDefeat} from '../../src/ability/effect-defeat';
+import {hasEffectDefeat,validEffectDefeatState} from '../../src/ability/effect-defeat';
 import {resolveBattlefield} from '../../src/core/combat-resolver';
 import {active,createPostOpeningSession,dispatch,humans,referenceSevenServants} from './seven-roster-test-helpers';
 
@@ -30,6 +30,10 @@ it.each([['hassan','sc-hassan-1','presence-concealment'],['medusa','sc-medusa-2'
   expect(hasEffectDefeat(restored.state,'p2')).toBe(false);
   restored.state.abilityRuntime!.cardState[lucky.instanceId]!.active=false;
   expect(hasEffectDefeat(restored.state,'p2')).toBe(true);
+  const raw=restored.state.abilityRuntime!;
+  expect(validEffectDefeatState(restored.state)).toBe(true);
+  raw.processedEvents=raw.processedEvents.filter(id=>!id.includes(':settled-defeat:'));
+  expect(validEffectDefeatState(restored.state)).toBe(false);
   after.abilityRuntime!.cardState[lucky.instanceId]!.active=false;
   expect(hasEffectDefeat(after,'p2')).toBe(true);
 });
@@ -74,4 +78,30 @@ it('pauses actual Mystic Eyes settlement for native Carmilla and does not replay
   const n=resolveBattlefield(restored.state,args).nextState;
   expect(n.battleResults).toHaveLength(1);expect(n.abilityRuntime!.responseWindows.filter(w=>w.opens==='native_carmilla_bloodbath')).toHaveLength(0);
   expect(n.abilityRuntime!.effectDefeats!.filter(f=>f.sourceCardId===c.instanceId)).toHaveLength(1);
+});
+
+it('assigns Alice sacrifice in the real action phase after native Carmilla paid for round immunity',()=>{
+  const auth={persistenceSecret:'alice-action-mask',persistenceScope:'alice-action-mask'};
+  const m=createPostOpeningSession({...auth,seed:63,preserveRosterOrder:true,humanPlayerIds:humans,
+    startingMasterIds:['master.alice','master.kayneth','master.kiritsugu','master.maiya','master.gatou','master.irisviel','master.olga-marie'],
+    startingServantIds:['servant.shakespeare','servant.carmilla','servant.medea',...referenceSevenServants.slice(3)]});
+  const s=m.state;s.eventPlacements=[];s.currentSituationModifiers=[];
+  for(const p of s.players){p.locationId=p.seat===1?'miyama_town':p.seat<=3?'shinto':'magic_workshop';p.vp=10;p.mana=12;}
+  advanceAbilityPhase(s,'advance',5);s.round.prioritySeat=1;
+  const source=(def:string)=>s.cards.find(c=>c.definitionId===def)!;
+  const fire=(id:string,cardId:string,abilityId:string)=>{s.round.prioritySeat=s.players.find(p=>p.id===id)!.seat;
+    dispatch(m,id,{type:'activate_ability',cardInstanceId:cardId,abilityId});};
+  fire('p1',source('master.alice.skill.s1').instanceId,'alice.s1.deploy');
+  dispatch(m,'p1',{type:'choose_target',decisionId:s.abilityRuntime!.pendingDecision!.id,selectedIds:['shinto']});
+  advanceAbilityPhase(s,'action',5);fire('p1',source('servant.shakespeare.skill.sc-shakespeare-2').instanceId,'sc-shakespeare-2.role-reversal');
+  const medea=source('servant.medea.skill.sc-medea-np');active(m,medea.instanceId);
+  s.players[1]!.commandSpells=1;
+  fire('p3',medea.instanceId,'sc-medea-np.rule-breaker');
+  dispatch(m,'p3',{type:'choose_target',decisionId:s.abilityRuntime!.pendingDecision!.id,selectedIds:['p2']});
+  const response=m.getPlayerView('p2').legalActions.find(a=>a.type==='resolve_response'&&a.abilityId.endsWith('bloodbath-rebirth'))!;
+  expect(response).toBeDefined();dispatch(m,'p2',response);
+  expect(hasEffectDefeat(s,'p2')).toBe(false);
+  const asc=source('master.alice.skill.ascension');fire('p1',asc.instanceId,'alice.ascension.sacrifice');
+  expect(s.abilityRuntime!.effectDefeats?.filter(f=>f.sourceCardId===asc.instanceId).flatMap(f=>f.targetPlayerIds)).toContain('p2');
+  expect(hasEffectDefeat(restoreMatchSession(m.serializeSession(),auth).state,'p2')).toBe(false);
 });

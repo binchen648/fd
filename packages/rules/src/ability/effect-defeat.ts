@@ -46,19 +46,19 @@ export function hasEffectDefeat(state: GameState, playerId: string): boolean {
 
 /** Record eligible targets after producer validation, even if they currently ignore defeat. */
 export function appendRoundEffectDefeat(state: GameState, input: Omit<EffectDefeat, 'round'>, producer: 'authored_application' | 'mana_overflow'):
-    { ordinal: number; assignedTargetIds: string[]; newlyEffective: string[] } | undefined {
+    { ordinal: number; assignedTargetIds: string[]; receiptTargetIds: string[] } | undefined {
   const runtime = state.abilityRuntime;
   if (!runtime || runtime.preventEffects || !input.targetPlayerIds.length) return;
   const round = state.round.roundNumber;
   const facts = (runtime.effectDefeats ??= []);
-  const targetPlayerIds = [...new Set(input.targetPlayerIds)].filter(id => producer === 'authored_application' || !facts.some(fact =>
-    fact.round === round && fact.battlefieldId === input.battlefieldId && fact.controllerId === input.controllerId &&
-    fact.sourceCardId === input.sourceCardId && fact.sourceDefinitionId === input.sourceDefinitionId &&
-    fact.abilityId === input.abilityId && fact.targetPlayerIds.includes(id)));
-  if (!targetPlayerIds.length) return;
-  const previouslyEffective = new Set(targetPlayerIds.filter(id => hasEffectDefeat(state, id)));
-  const ordinal = facts.push({ ...input, round, targetPlayerIds });
-  return { ordinal, assignedTargetIds: targetPlayerIds, newlyEffective: targetPlayerIds.filter(id => !previouslyEffective.has(id) && hasEffectDefeat(state, id)) };
+  const repeated = (id:string) => facts.some(f=>f.round===round && f.controllerId===input.controllerId &&
+    f.sourceCardId===input.sourceCardId && f.targetPlayerIds.includes(id) &&
+    (producer==='mana_overflow' || (f.battlefieldId===input.battlefieldId && f.abilityId===input.abilityId)));
+  const targetPlayerIds=[...new Set(input.targetPlayerIds)].filter(id=>producer!=='mana_overflow'||!repeated(id));
+  if(!targetPlayerIds.length) return;
+  const receiptTargetIds=targetPlayerIds.filter(id=>!repeated(id) && !immuneToEffectDefeat(state,id,input.battlefieldId));
+  const ordinal=facts.push({...input,round,targetPlayerIds});
+  return { ordinal, assignedTargetIds:targetPlayerIds, receiptTargetIds };
 }
 
 export function effectDefeatedPlayerIds(state: GameState, battlefieldId: string): string[] {

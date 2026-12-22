@@ -10582,7 +10582,7 @@ function recordDirectEffectDefeat(s: GameState, ctx: EffectContext, battlefieldI
     sourceDefinitionId: card(s, ctx.sourceCardId).definitionId, abilityId: ctx.abilityId, targetPlayerIds,
   }, 'authored_application');
   if (!committed) return;
-  const { ordinal, newlyEffective: newlyDefeated } = committed;
+  const { ordinal, receiptTargetIds: newlyDefeated } = committed;
   for (const playerId of newlyDefeated) r.events.push({type:'effect_defeat_applied',
     playerId,controllerId:ctx.controllerId,sourceCardId:ctx.sourceCardId,abilityId:ctx.abilityId,battlefieldId});
   for (const id of committed.assignedTargetIds) offerDirectCarmillaBloodbath(s,id,ordinal);
@@ -10798,7 +10798,7 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
       delete modeState(s).alicePhantoms[p.id];
       const ids=s.players.filter(q=>q.status==='active'&&(
         sameBattlefield(s,field,q.locationId)||sameBattlefield(s,field,alicePhantom(s,q.id)?.location))).map(q=>q.id);
-      recordDirectEffectDefeat(s,ctx,field,ids.filter(id=>!immuneToEffectDefeat(s,id,field)&&!isProtectedFromEffectContext(s,ctx,id)));
+      recordDirectEffectDefeat(s,ctx,field,ids.filter(id=>!isProtectedFromEffectContext(s,ctx,id)));
       return;
     }
     case ALICE_SHARED_EFFECT:

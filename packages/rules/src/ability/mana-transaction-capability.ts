@@ -103,7 +103,7 @@ export function applyStorageManaOverflowReactions(state: GameState, recipientId:
       battlefieldId:field, controllerId, sourceCardId, sourceDefinitionId:source.definitionId,
       abilityId:ability.id, targetPlayerIds:[recipientId],
     }, 'mana_overflow');
-    if (committed?.newlyEffective.includes(recipientId)) {
+    if (committed?.receiptTargetIds.includes(recipientId)) {
       runtime.events.push({ type:'player_defeated_by_mana_overflow', playerId:recipientId, controllerId,
         sourceCardId, abilityId:ability.id, battlefieldId:field, requestedDelta:storageOverflowAmount });
     }
