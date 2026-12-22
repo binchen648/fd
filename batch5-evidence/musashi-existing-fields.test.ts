@@ -160,7 +160,7 @@ it.each([true,false])('MatchSession preserves original scoring and dispatches on
  expect(m.state.players[0]!.vp).toBe(ownVp);
  expect(m.state.abilityRuntime!.events.filter(e=>e.type==='effect_resolved'&&e.abilityId==='fixture.actual-win')).toHaveLength(0);
  expect(m.state.abilityRuntime!.events.filter(e=>e.type==='effect_resolved'&&e.abilityId==='fixture.actual-loss')).toHaveLength(use?0:1);
- expect(m.state.cards.find(c=>c.instanceId==='np')?.zone).toBe('attack_area');
+ expect(m.state.cards.find(c=>c.instanceId==='np')?.zone).toBe(use?'skill':'attack_area');
 });
 
 it.each([['yin',1],['yang',2]] as const)('first explicit True Name release selects %s once, including after prior public reveal and restore',(face,n)=>{
