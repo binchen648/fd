@@ -1,3 +1,4 @@
+import { isPresenceConcealmentDeclaration } from './presence-concealment-declaration';
 import {gravityUse,gravityAwardKey,acceptsGravityNp,npId,npAction} from './uolga-gravity-np';
 import {doumanTerrainActivated} from './uolga-apostle-terrain';
 import { GRAVITY_CHOICE, startGravity, gravityDecision, commitGravity } from './uolga-gravity-unlock';
@@ -20,7 +21,7 @@ import {
 import { PERMAFROST_EMPIRE, settlePermafrostEntryMana } from './event-permafrost-empire';
 import { recordCreationDestructionNobleUse } from './event-creation-destruction';
 import { revealProperHumanHistoryOrdinaryEvent } from './event-proper-human-history';
-import { refreshOliveSoulDrag } from './olga-olive-branch';
+import { oliveBranchSource, refreshOliveSoulDrag } from './olga-olive-branch';
 import { pushDoNativeLog } from '../do-incremental-capture';
 import { appendProcessedKey, cloneDoExecutionState, doEventsOfType, doHasProcessedEvent, pruneProcessedRound, someProcessedKeyWithPrefix } from '../do-incremental-capture';
 import { commitObservedAbilityVictoryPoints } from './definition-resource-binding-capability';
@@ -116,7 +117,8 @@ import { canUseCommanderResidue, commanderResidueUsedKey, hasCommanderResidue, i
 import { ORTLINDE_ACTION, hasActivatedOrtlindeMana, isOrtlindeManaAbility, isOrtlindeManaSource } from './ortlinde-action-mana';
 import { THRUD, THRUD_CLOSE_IDS, THRUD_TERMINAL, isThrudTerminalAbility } from './thrud-terminal-close';
 import { armShinjiBook, usesNativeBookRoute, settleShinjiBook, SHINJI_BOOK_ABILITY, SHINJI_BOOK_EFFECT } from './shinji-false-attendant-book';
-import { SHINJI_GRAIL_ABILITY, settleShinjiGrailActivation } from './shinji-grail-core';
+import { settleShinjiGrailActivation } from './shinji-grail-core';
+import { SHINJI_GRAIL_ABILITY } from './shinji-grail-core-ast';
 import {MASTER_ASCENSION_UNLOCK_EFFECT,canExecuteMasterAscensionUnlock,grantMasterAscension,isAcceptedMasterAscensionUnlockAbility} from './master-ascension-unlock-capability';
 import {SAKURA_BLACK_MUD_ABILITY, SAKURA_MASTER, hasSakuraCorruptedChalice, sakuraRankEndActivations, validSakuraBlackMud,
   SAKURA_CORROSION_ABILITY, SAKURA_CORROSION_CHOICE, sakuraCorrosionCandidates, sakuraCorrosionUseKey} from './sakura-master';
@@ -142,9 +144,9 @@ import { countActualSealUsingOpponents, recordActualSealUse, lastRulerUseAgainst
 import { isFouRescueDecision, validFouRescueHistory, validateFouRescueDecision } from './fou-elimination-rescue';
 import { addManaTransactionRoundPower, acceptedManaTransactionAbilityAtSource, containsManaTransactionPrivilegedNode, isAcceptedManaTransactionAbility, isAcceptedOpponentManaOverflowDefeatAbility, isAcceptedGrantSameLocationOpponentsManaAbility, isAcceptedLoseAllManaRoundPowerAbility, isAcceptedSelfManaOverflowPowerCloseAbility, GRANT_SAME_LOCATION_OPPONENTS_MANA_EFFECT, LOSE_ALL_MANA_ROUND_POWER_EFFECT } from './mana-transaction-capability';
 import { containsDeckRecycleReplayGrowthPrivilegedNode, isAcceptedDeckRecycleReplayGrowthAbility, isAcceptedAutomaticRecycleKeepGainCounterAbility, isAcceptedSpendCounterIgnoreBattleLossAbility, isAcceptedDiscardBasicReplayCounterAbility, isAcceptedPhysicalCardReplayGrowthAbility, sourceReplayCostStep } from './deck-recycle-replay-growth-capability';
-import { effectiveCardDefinition, dissolveTemporaryAttacks, temporaryCopySource, isClosedTemporarySource, isTemporaryContinuationAnchor, dissolvedTemporarySource, hasTemporaryCopyTarget, hasOnlyRoundHandVisibilityLifecycle } from './temporary-attacks';
+import { type TemporaryAttack, effectiveCardDefinition, dissolveTemporaryAttacks, temporaryCopySource, isClosedTemporarySource, isTemporaryContinuationAnchor, dissolvedTemporarySource, hasTemporaryCopyTarget, hasOnlyRoundHandVisibilityLifecycle } from './temporary-attacks';
 import { isCloseActiveControlledCardRequirement, isRoundPlayBonusEffect, optionalRoundPlays } from './round-play-bonus';
-import { effectDefeatedPlayerIds, hasEffectDefeat, immuneToEffectDefeat } from './effect-defeat';
+import { GRIEF_CARD, RETURN_SILENCE, returnSilenceSeatKey, isReturnSilenceTransformRecorded, appendRoundEffectDefeat, settledDefeatWitness, effectDefeatedPlayerIds, hasEffectDefeat, immuneToEffectDefeat } from './effect-defeat';
 import { acceptedAkashaBaseAbility, akashaBaseSource, akashaPermanent, akashaTemporary, akashaHasAllVessels, akashaVesselDue, initializeAkashaVessel, placeAkashaInitialOverload, putAkashaOverload, queueAkashaVessel, resolveAkashaVessel, akashaLowManaSource, akashaVesselPassiveSource, hasAkashaSkillAura, akashaHasVessel, AKASHA_S1, AKASHA_S5, AKASHA_ORIGINAL, AKASHA_S2, AKASHA_MASTER, AKASHA_FINAL, AKASHA_CLIMAX } from './akasha-vessel-base';
 import { assignedTerrainSlotIndex } from '../core/terrain-advantage';
 import { HILDR_RECALL_ABILITY, HILDR_ZONE, hildrTargetId, hildrZone, isHildrRecallAbility, hildrRecallOptions, hildrRecallZones, isHildrRecallPhysicalTarget } from './hildr-exact-recall';
@@ -249,7 +251,7 @@ import {
 import { currentDeploymentBonus } from '../core/terrain-advantage';
 import { planHigherPowerExchange } from './higher-power-exchange';
 import { deriveBattleParticipantsFromState, deriveGroupedBattleParticipantsFromState, projectCurrentPlayerPowers } from '../core/combat-resolver';
-import { WIND_ABILITY,windUsesKey,canUseWind,canFlipTengen,WHEEL_ABILITY,WHEEL_TARGET,WHEEL_EFFECT,WHEEL_CARD,hasWheel,FIRE_ABILITY,recordWheelRegularAttack,wheelFireBonus,FIRST_NORMAL_MOVE,firstNormalMoveEvent,wheelWaterAmount,wheelCount,VOID_ABILITY,voidWheelStart,wheelOptions,claimWheel,effectiveTengenFaces } from './musashi-wheels';
+import { VAJRA_CLOSE, musashiContestWin, vajraWinners, vajraWinKey, WIND_ABILITY,windUsesKey,canUseWind,canFlipTengen,WHEEL_ABILITY,WHEEL_TARGET,WHEEL_EFFECT,WHEEL_CARD,hasWheel,FIRE_ABILITY,recordWheelRegularAttack,wheelFireBonus,FIRST_NORMAL_MOVE,firstNormalMoveEvent,wheelWaterAmount,wheelCount,VOID_ABILITY,voidWheelStart,wheelOptions,claimWheel,effectiveTengenFaces } from './musashi-wheels';
 import { DANZOU, DANZOU_NATIVE_SKILLS, DANZOU_OVERCLOCK, isDanzouOverclock } from './danzou-overclock';
 import { TURNING_FORTUNE_EVENT, TURNING_FORTUNE_ACTION, fortuneAttributeMask, fortuneUseKey, fortunePowerKey, neutralEventAttackBaseRules, neutralEventManaCostAddition, neutralEventForbidsCostlessBasic, neutralEventLocksMovement, neutralEntryReceiptPrefix, eventRulePlacementByInstance, initializeEventRulePlacements, listEventRuleCandidates, moveEventRuleCandidate, moveEventRuleCandidates, type EventRuleZone } from './event-rule';
 import { applyOuterGodLifeUse, isOuterGodLifeAbilityCandidate, isOuterGodLifeAbilitySemantic, settlePendingSourceCardReturns } from './outer-god-life';
@@ -4574,6 +4576,56 @@ function highestPowerOpponents(event: AbilityEvent, controllerId: string): strin
   return opponents.filter((playerId) => snapshot.powers[playerId] === highest);
 }
 
+function stagePresenceConcealmentDefeat(s: GameState, ctx: EffectContext, event: AbilityEvent,
+  snapshot: NonNullable<ReturnType<typeof trustedBattlePowerSnapshot>>, declared = false): void {
+  const r=runtime(s);
+  const targetPlayerIds = highestPowerOpponents(event, ctx.controllerId);
+  const pending = r.pendingPresenceConcealmentDefeats ??= [];
+  if (pending.some(entry => entry.triggerEventId === event.id && entry.sourceCardId === ctx.sourceCardId &&
+      entry.abilityId === ctx.abilityId)) return;
+  const eligible = declared ? targetPlayerIds.filter(id => !isProtectedFromOpponentEffects(s,id,ctx.controllerId,event.battlefieldId as LocationId)) : targetPlayerIds;
+  penalizeDefeatTargets(s,ctx.controllerId,eligible,event.id+ctx.sourceCardId+ctx.abilityId);
+  pending.push({
+    controllerId: ctx.controllerId, sourceCardId: ctx.sourceCardId, abilityId: ctx.abilityId, triggerEventId: event.id,
+    resultId: event.resultId!, battlefieldId: event.battlefieldId!, participantIds: snapshot.participantIds,
+    participantPowers: snapshot.powers, targetPlayerIds,
+  });
+  for (const id of eligible) {
+    if (r.responseWindows.some(window => window.controllerId === id && isCarmillaBloodbathWindow(window))) continue;
+    const offer = buildCarmillaBloodbathWindow(s,id,pending.length,event.resultId);
+    if (offer) {
+      rememberCarmillaPresenceWitness(s,offer);
+      r.responseWindows.push(offer);
+    }
+  }
+}
+
+function presenceDeclarationKey(s: GameState, id: string, abilityId: string, actor: string): string {
+  return 'presence-declared:' + JSON.stringify([id, abilityId, actor, runtime(s).cardState[id]?.playedAtSequence ?? null]);
+}
+
+/** Runs after all ordinary post-power windows, before committing the formal result. */
+export function settleDeclaredPresenceConcealment(s: GameState, event: AbilityEvent): void {
+  const r=s.abilityRuntime, snapshot=trustedBattlePowerSnapshot(event);
+  if (!r || r.preventEffects || event.type!=='after_battle_power_calculated' || !snapshot ||
+      !event.battlefieldId || event.id!=='battle-power:'+s.round.roundNumber+':'+event.battlefieldId ||
+      event.resultId!=='battle-result:'+s.round.roundNumber+':'+event.battlefieldId ||
+      !doHasProcessedEvent(r.processedEvents,event.id)) return;
+  for (const source of s.cards) {
+    const controller=source.controllerPlayerId;
+    if (!snapshot.participantIds.includes(controller) || !active(s,source.instanceId) ||
+        cardTextSuppressionSource(s,source.instanceId,event.battlefieldId as LocationId)) continue;
+    for (const a of (definition(s,source.instanceId)?.abilities ?? []).filter(isPresenceConcealmentDeclaration)) {
+      const declaration=presenceDeclarationKey(s,source.instanceId,a.id,controller);
+      if (r.usedAbilities[declaration]!==s.round.roundNumber) continue;
+      // Declaration and spending its one opportunity are distinct from winning or applying defeat.
+      delete r.usedAbilities[declaration];
+      if (!controllerIsStrictSecondBattlePower(event,controller)) continue;
+      stagePresenceConcealmentDefeat(s,context(s,source.instanceId,a.id,event),event,snapshot,true);
+    }
+  }
+}
+
 export function isEventPlayerRelationCondition(c: RuleNode): boolean {
   return ['event_player_is_controller', 'event_player_is_opponent'].includes(str(c.type)) &&
     Object.keys(c).every((key) => key === 'type');
@@ -6300,6 +6352,7 @@ function canActivate(s: GameState, sourceId: string, a: AuthoringAbility, event?
   if (isVoluntaryAbilityUse(a) && amakusaOriginalLocked(s,sourceId,card(s,sourceId).controllerPlayerId)) return false;
   if (isAmakusaLinkedAbility(a.id) && !canRunAmakusaLinked(s,context(s,sourceId,a.id,event),a,id=>skillCurrentlyFaceUp(s,card(s,id)))) return false;
   if(a.id==='musashi.granted-mastery'&&playFailure(s,card(s,sourceId).controllerPlayerId,sourceId,false,true,true,false,false,true))return false;
+  if(a.id===VAJRA_CLOSE&&!musashiContestWin(s,card(s,sourceId).controllerPlayerId,event))return false;
   if(a.id===WHEEL_ABILITY&&!wheelOptions(s,sourceId,event).length)return false;
   if (a.activation.trigger === BATTLE_LOSS_WAIVER_TRIGGER && !canChooseBattleLossWaiver(s, sourceId, a, event)) return false;
   if (a.id === ROBIN_BOW_POISON && definition(s, sourceId)?.id === ROBIN_BOW_CARD) {
@@ -8475,9 +8528,11 @@ export function collectTriggeredAbilities(s: GameState, event: AbilityEvent, ope
       // The native Spear now opens only at the adjudicated per-battle result boundary.
       const nativeCuSpear = c.definitionId === 'servant.cu.skill.sc-cu-3' && a.id === CU_SPEAR_RESULT &&
         a.kind === 'optional_trigger' && a.targets.some(t => t.selector === 'frozen_battle_opponents');
-      const ordinaryMatch = nativeCuSpear ? event.type === 'after_battle_result_determined' :
+      const personalWin = (a.id===WHEEL_ABILITY || a.id===VAJRA_CLOSE) &&
+        event.type==='after_battle_result_determined' && musashiContestWin(s,c.controllerPlayerId,event);
+      const ordinaryMatch = personalWin || (nativeCuSpear ? event.type === 'after_battle_result_determined' :
         a.activation.trigger === event.type || (openingUpkeep === 'settle' && preparationUpkeep) ||
-        (!a.activation.trigger && a.kind === 'phase_action' && a.activation.opens === event.type);
+        (!a.activation.trigger && a.kind === 'phase_action' && a.activation.opens === event.type));
       if (!ordinaryMatch && event.type !== 'after_battle_ended') continue;
       const matches = (isCrowdedTerminalCloseAbility({...a}, true) || isJaguarmanTerminalCloseAbility(c.definitionId,{...a},true))
         ? event.type === 'after_battle_ended'
@@ -10292,7 +10347,7 @@ function settleMedusaOriginalEyesAtBattleStart(s: GameState): void {
         r.preventEffects) continue;
     const targetPlayerIds = s.players.filter(enemy => enemy.id !== p.id && enemy.status === 'active' &&
       presentInExactField(s, enemy.id, enemy.locationId, battlefieldId) && r.usedAbilities[MEDUSA_HISTORY_PREFIX + enemy.id] !== round &&
-      !immuneToEffectDefeat(s, enemy.id, battlefieldId) && !isProtectedFromOpponentEffects(s, enemy.id, p.id))
+      !isProtectedFromOpponentEffects(s, enemy.id, p.id))
       .map(enemy => enemy.id);
     if (targetPlayerIds.length) (r.pendingPreBattleDefeats ??= []).push({
       round, battlefieldId, controllerId: p.id, sourceCardId: c.instanceId,
@@ -10520,33 +10575,21 @@ export function settleHalfPowerDefeats(s:GameState,battlefield:LocationId,powers
     if(src.definitionId!=='servant.lishuwen.skill.sc-lishuwen-3'||src.zone!=='attack_area'||!active(s,src.instanceId)||runtime(s).cardState[src.instanceId]?.faceDown||
       !Number.isFinite(powers[actor])||runtime(s).abilityUsage['spear:'+src.instanceId+':'+actor]!==s.round.roundNumber)continue;
     const ctx=context(s,src.instanceId,ability),targets=Object.keys(powers).filter(id=>id!==actor&&Math.ceil(powers[id]!/2)===powers[actor]&&
-      !immuneToEffectDefeat(s,id,battlefield)&&!isProtectedFromEffectContext(s,ctx,id));
+      !isProtectedFromEffectContext(s,ctx,id));
     recordDirectEffectDefeat(s,ctx,battlefield,targets);
   }
 }
 function recordDirectEffectDefeat(s: GameState, ctx: EffectContext, battlefieldId: LocationId, targetPlayerIds: string[]): void {
-  if (!targetPlayerIds.length) return;
   const r = runtime(s);
-  const facts=r.effectDefeats??=[];
-  const newlyDefeated=targetPlayerIds.filter(playerId=>!facts.some(row=>row.round===s.round.roundNumber &&
-    row.battlefieldId===battlefieldId && row.controllerId===ctx.controllerId && row.sourceCardId===ctx.sourceCardId &&
-    row.abilityId===ctx.abilityId && row.targetPlayerIds.includes(playerId)));
-  const ordinal = facts.push({
-    round: s.round.roundNumber,
-    battlefieldId,
-    controllerId: ctx.controllerId,
-    sourceCardId: ctx.sourceCardId,
-    sourceDefinitionId: card(s, ctx.sourceCardId).definitionId,
-    abilityId: ctx.abilityId,
-    targetPlayerIds,
-  });
+  const committed = appendRoundEffectDefeat(s, {
+    battlefieldId, controllerId: ctx.controllerId, sourceCardId: ctx.sourceCardId,
+    sourceDefinitionId: card(s, ctx.sourceCardId).definitionId, abilityId: ctx.abilityId, targetPlayerIds,
+  }, 'authored_application');
+  if (!committed) return;
+  const { ordinal, receiptTargetIds: newlyDefeated } = committed;
   for (const playerId of newlyDefeated) r.events.push({type:'effect_defeat_applied',
     playerId,controllerId:ctx.controllerId,sourceCardId:ctx.sourceCardId,abilityId:ctx.abilityId,battlefieldId});
-  for (const id of targetPlayerIds) {
-    if (r.responseWindows.some(window => window.controllerId === id && isCarmillaBloodbathWindow(window))) continue;
-    const offer = buildCarmillaBloodbathWindow(s, id, ordinal);
-    if (offer) r.responseWindows.push(offer);
-  }
+  for (const id of committed.assignedTargetIds) offerDirectCarmillaBloodbath(s,id,ordinal);
 }
 
 export function resolveEffect(s: GameState, ctx: EffectContext, effect: RuleNode): void {
@@ -10580,6 +10623,31 @@ function commitEffectVictoryPoints(s:GameState,ctx:EffectContext,playerId:string
   return commitObservedAbilityVictoryPoints(s,{playerId,after,controllerId:ctx.controllerId,
     sourceCardId:ctx.sourceCardId,abilityId:ctx.abilityId,...(ctx.event?.id?{triggerEventId:ctx.event.id}:{}),...extra});
 }
+// Activation is not a play. Both primitives enter the attack area without
+// publishing play facts, charging a second cost or dispatching on_card_played.
+function activateTemporaryAttack(s: GameState, ctx: EffectContext, definitionId: string,
+  spec: Omit<TemporaryAttack,'sourceCardId'|'sourceDefinitionId'|'creatorPlayerId'|'abilityId'|'createdRound'>): string {
+  const id = nextId(s,'temporary-attack');
+  const {controllerId, sourceCardId, abilityId} = ctx;
+  const createdRound = s.round.roundNumber;
+  const temporaryAttack: TemporaryAttack = {
+    ...spec, sourceCardId, sourceDefinitionId:card(s,sourceCardId).definitionId,
+    creatorPlayerId:controllerId, abilityId, createdRound,
+  };
+  const instance: CardInstance = {
+    instanceId:id, definitionId, ownerPlayerId:controllerId, controllerPlayerId:controllerId,
+    zone:'attack_area', visibility:{scope:'public'}, generatedBy:sourceCardId,
+  };
+  s.cards.push(instance);
+  runtime(s).cardState[id] = {
+    active:true, faceDown:false, playedRound:createdRound, paidManaOnPlay:0,
+    ...(spec.residual ? {residual:true} : {}), temporaryAttack,
+  };
+  recordFirstActivationRound(s,id);
+  recordAttackEntry(s,instance,'activate');
+  return id;
+}
+
 function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode): void {
   if(effect.type==='record_master_directive' && rinGemDirective(effect.directive)) {
     const a=abilityDefinition(s,ctx.sourceCardId,ctx.abilityId);
@@ -10759,7 +10827,7 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
       delete modeState(s).alicePhantoms[p.id];
       const ids=s.players.filter(q=>q.status==='active'&&(
         sameBattlefield(s,field,q.locationId)||sameBattlefield(s,field,alicePhantom(s,q.id)?.location))).map(q=>q.id);
-      recordDirectEffectDefeat(s,ctx,field,ids.filter(id=>!immuneToEffectDefeat(s,id,field)&&!isProtectedFromEffectContext(s,ctx,id)));
+      recordDirectEffectDefeat(s,ctx,field,ids.filter(id=>!isProtectedFromEffectContext(s,ctx,id)));
       return;
     }
     case ALICE_SHARED_EFFECT:
@@ -11270,11 +11338,11 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
       const copySource=temporaryCopySource(s,p.id,ctx.sourceCardId,original.instanceId,ctx.abilityId);
       if(!copySource)reject('illegal_target','Copy requires a proven automatically executable canonical attack');
       const {index:copiedPlayIndex,definition:printed}=copySource;
-      const id=nextId(s,'temporary-attack');
-      s.cards.push({instanceId:id,definitionId:printed.id,ownerPlayerId:p.id,controllerPlayerId:p.id,zone:'attack_area',visibility:{scope:'public'},generatedBy:ctx.sourceCardId});
-      r.cardState[id]={active:true,faceDown:false,playedRound:s.round.roundNumber,paidManaOnPlay:0,temporaryAttack:{version:wind?3:2,sourceCardId:ctx.sourceCardId,sourceDefinitionId:card(s,ctx.sourceCardId).definitionId,creatorPlayerId:p.id,abilityId:ctx.abilityId,createdRound:s.round.roundNumber,basePower:wind?1:typeof printed.cardFace.basePower==='number'?printed.cardFace.basePower:0,attributes:structuredClone((printed.cardFace.attributes??[]) as string[]),basic:printed.cardType==='basic_attack',copiedFrom:original.instanceId,copiedPlayIndex}};
-      recordFirstActivationRound(s, id);
-      recordAttackEntry(s,card(s,id),'activate');
+      const id=activateTemporaryAttack(s,ctx,printed.id,{
+        version:wind?3:2, copiedFrom:original.instanceId, copiedPlayIndex,
+        basePower:wind?1:typeof printed.cardFace.basePower==='number'?printed.cardFace.basePower:0,
+        attributes:structuredClone((printed.cardFace.attributes??[]) as string[]), basic:printed.cardType==='basic_attack',
+      });
       if(wind){const key=windUsesKey(s.round.roundNumber,p.id);r.abilityUsage[key]=(r.abilityUsage[key]??0)+1;}
       // A copied printed formula must be consumable before this transaction is published.
       // Printed power alone applies the user-approved missing-initializer default; invalid formulas still reject atomically.
@@ -11291,11 +11359,10 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
         : Object.values(r.pack.cards).find(d=>d.cardType==='basic_attack' && d.abilities.length===0);
       if(!template)reject('invalid_state','Canonical attack template unavailable');
       for(let i=0;i<Number(effect.count);i++){
-        const id=nextId(s,'temporary-attack');
-        s.cards.push({instanceId:id,definitionId:template.id,ownerPlayerId:p.id,controllerPlayerId:p.id,zone:'attack_area',visibility:{scope:'public'},generatedBy:ctx.sourceCardId});
-        r.cardState[id]={active:true,faceDown:false,playedRound:s.round.roundNumber,paidManaOnPlay:0,...(isResidual?{residual:true}:{}),temporaryAttack:{version:1,sourceCardId:ctx.sourceCardId,sourceDefinitionId:card(s,ctx.sourceCardId).definitionId,creatorPlayerId:p.id,abilityId:ctx.abilityId,createdRound:s.round.roundNumber,basePower:Number(effect.basePower),attributes:[str(effect.attribute)],basic:effect.basic,...(isResidual?{residual:true}:{}),...(requestedCardId?{templateDefinitionId:requestedCardId}:{})}};
-      recordFirstActivationRound(s, id);
-      recordAttackEntry(s,card(s,id),'activate');
+        activateTemporaryAttack(s,ctx,template.id,{
+          version:1, basePower:Number(effect.basePower), attributes:[str(effect.attribute)], basic:effect.basic,
+          ...(isResidual?{residual:true}:{}), ...(requestedCardId?{templateDefinitionId:requestedCardId}:{}),
+        });
       }
       break;
     }
@@ -11400,7 +11467,7 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
           !sameBattlefield(s,alicePhantom(s,id)?.location,battlefieldId)))) {
         reject('illegal_target', 'Defeat target left the battlefield');
       }
-      const targetPlayerIds = ids.filter(id => !immuneToEffectDefeat(s, id, battlefieldId) && !isProtectedFromEffectContext(s,ctx,id,origin));
+      const targetPlayerIds = ids.filter(id => !isProtectedFromEffectContext(s,ctx,id,origin));
       if(s.cards.some(c=>c.controllerPlayerId===ctx.controllerId&&slayerSource(s,c,slayerPenalty)))penalizeDefeatTargets(s,ctx.controllerId,ids,nextId(s,'direct-defeat'));
       recordDirectEffectDefeat(s, ctx, battlefieldId, targetPlayerIds);
       break;
@@ -11412,29 +11479,24 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
       break;
     }
     case 'defeat_highest_power_opponents': {
+      if (isPresenceConcealmentDeclaration(a)) {
+        const source = card(s,ctx.sourceCardId);
+        if (ctx.event || phase(s)!=='combat' || source.controllerPlayerId!==ctx.controllerId ||
+            player(s,ctx.controllerId).seat!==s.round.prioritySeat || !active(s,source.instanceId) ||
+            sasakiSilenceDenies(s,ctx.controllerId,source.instanceId,a) ||
+            runtime(s).usedAbilities[phaseAbilityUseKey(s,source.instanceId,a.id)]!==s.round.roundNumber) {
+          reject('illegal_action','Presence Concealment requires a live Battle declaration');
+        }
+        r.usedAbilities[presenceDeclarationKey(s,source.instanceId,a.id,ctx.controllerId)]=s.round.roundNumber;
+        break;
+      }
       if (!isPresenceConcealmentAssassinationSemantic(a)) reject('resolution_failed', 'Unsupported Presence Concealment semantic shape');
       const event = ctx.event;
       const snapshot = trustedBattlePowerSnapshot(event);
       if (!event || event.type !== 'after_battle_power_calculated' || !event.resultId || !event.battlefieldId || !snapshot) {
         reject('invalid_event', 'Presence Concealment requires trusted pre-scoring battle identity and Power facts');
       }
-      const targetPlayerIds = highestPowerOpponents(event, ctx.controllerId);
-      penalizeDefeatTargets(s,ctx.controllerId,targetPlayerIds,event.id+ctx.sourceCardId+ctx.abilityId);
-      const pending = r.pendingPresenceConcealmentDefeats ??= [];
-      if (!pending.some((entry) => entry.triggerEventId === event.id && entry.sourceCardId === ctx.sourceCardId && entry.abilityId === ctx.abilityId)) {
-        pending.push({
-          controllerId: ctx.controllerId, sourceCardId: ctx.sourceCardId, abilityId: ctx.abilityId, triggerEventId: event.id,
-          resultId: event.resultId, battlefieldId: event.battlefieldId, participantIds: snapshot.participantIds, participantPowers: snapshot.powers, targetPlayerIds,
-        });
-        for (const id of targetPlayerIds) {
-          if (r.responseWindows.some(window=>window.controllerId===id && isCarmillaBloodbathWindow(window))) continue;
-          const offer=buildCarmillaBloodbathWindow(s,id,pending.length,event.resultId);
-          if (offer) {
-            rememberCarmillaPresenceWitness(s,offer);
-            r.responseWindows.push(offer);
-          }
-        }
-      }
+      stagePresenceConcealmentDefeat(s,ctx,event,snapshot);
       break;
     }
     case 'merge_current_location_with_moon': {
@@ -13157,7 +13219,7 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
         if (isProtectedFromOpponentEffects(s, opp.id, p.id)) continue;
         const {before,after,actualAmount:lost}=loseMana(s,opp.id,Math.max(0,opp.mana));
         recordAffectedMana(s,ctx,opp.id,before,after);
-        if (lost < threshold && !immuneToEffectDefeat(s, opp.id, battlefieldId)) {
+        if (lost < threshold) {
           defeatedIds.push(opp.id);
         }
       }
@@ -13908,8 +13970,12 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
       const deck=s.cards.filter(c=>c.ownerPlayerId===target.id && c.zone==='deck');
       const remove=deck.slice(0,Math.ceil(Number(size)/4));
       remove.forEach(c=>moveCard(s,c.instanceId,'removed_from_game'));
-      if (remove.length===deck.length && !immuneToEffectDefeat(s,target.id,field))
+      if (remove.length===deck.length) {
+        const witness=settledDefeatWitness({round:s.round.roundNumber,battlefieldId:field,controllerId:ctx.controllerId,
+          sourceCardId:ctx.sourceCardId,sourceDefinitionId:source.definitionId,abilityId:ctx.abilityId,targetPlayerIds:[target.id]});
+        if (!doHasProcessedEvent(r.processedEvents,witness)) appendProcessedKey(r.processedEvents,witness);
         recordDirectEffectDefeat(s,ctx,field,[target.id]);
+      }
       break;
     }
     case NERO_ORDER: {
@@ -17473,6 +17539,7 @@ function isPresenceConcealmentAssassinationCandidate(a: AuthoringAbility): boole
 }
 
 export function isPresenceConcealmentAssassinationSemantic(a: AuthoringAbility): boolean {
+  if (isPresenceConcealmentDeclaration(a)) return true;
   if (!isPresenceConcealmentAssassinationCandidate(a)) return false;
   const activationKeys = Object.keys(a.activation);
   const responseKeys = Object.keys(a.responseWindow);
@@ -17742,6 +17809,32 @@ function clearReturnSilenceTransformForSource(s: GameState, sourceId: string): v
   }
 }
 
+/** Mandatory transformed master effect, tied to entry into this player's combat seat. */
+export function settleReturnSilenceAtOwnerSeat(s:GameState):void {
+  const r=s.abilityRuntime, owner=s.players.find(p=>p.seat===s.round.prioritySeat && p.status==='active');
+  if(!r || r.preventEffects || s.round.activePhase!=='battle' || !owner?.locationId) return;
+  const field=groupLocation(s,owner.locationId);
+  if(!isBattlefield(s,field)||isClosedBattlefield(s,field)||s.battleResults.some(b=>b.battlefieldId===field))return;
+  for(const id of [...(r.transformedReturnSilenceSourceCardIds??[])]){
+    const src=s.cards.find(c=>c.instanceId===id && c.definitionId===GRIEF_CARD && c.controllerPlayerId===owner.id && c.ownerPlayerId===owner.id);
+    if(!src || !['field','attack_area'].includes(src.zone) || !isActiveCardSource(s,id) || r.cardState[id]?.faceDown ||
+      !definition(s,id)?.abilities.some(a=>a.id===RETURN_SILENCE && a.effects.some(e=>e.type==='return_silence_battle_start')) ||
+      !isReturnSilenceTransformRecorded(s,id,owner.id))continue;
+    const key=returnSilenceSeatKey(s.round.roundNumber,owner.seat,owner.id,field,id);
+    if(doHasProcessedEvent(r.processedEvents,key))continue;
+    const targets=s.players.filter(q=>q.status==='active' && (sameBattlefield(s,field,q.locationId) ||
+      sameBattlefield(s,field,alicePhantom(s,q.id)?.location)) &&
+      (q.id===owner.id ? !oliveBranchSource(s,owner.id) : !isProtectedFromOpponentEffects(s,q.id,owner.id,field))).map(q=>q.id);
+    appendProcessedKey(r.processedEvents,key);
+    if(targets.length){
+      appendProcessedKey(r.processedEvents,settledDefeatWitness({round:s.round.roundNumber,battlefieldId:field,
+        controllerId:owner.id,sourceCardId:id,sourceDefinitionId:src.definitionId,abilityId:RETURN_SILENCE,targetPlayerIds:targets}));
+      recordDirectEffectDefeat(s,context(s,id,RETURN_SILENCE),field,targets);
+    }
+    moveCard(s,id,'removed_from_game');r.cardState[id]!.active=false;
+    clearTransientCardTransformState(s,id);clearReturnSilenceTransformForSource(s,id);
+  }
+}
 function settleBattleLossStateTransform(s: GameState, ctx: EffectContext): void {
   const event = ctx.event;
   if (!event || event.type !== 'after_controller_loses_battle' || event.playerId !== ctx.controllerId ||
@@ -22565,6 +22658,7 @@ function processEventWithinDispatch(s: GameState, event: AbilityEvent, openingUp
     settleFujinoPainAfterBattle(s, r.pendingBattleTerminalEvent);
   }
   rememberTrustedBattleResultSnapshot(r, event);
+  for (const p of vajraWinners(s,event)) appendProcessedKey(r.processedEvents,vajraWinKey(event.id,p));
   if (event.type==='after_controller_loses_battle' && event.playerId) {
     const actor=event.playerId;
     const source=aliceNativeSource(s,actor,ALICE_LOSS);
@@ -22843,13 +22937,42 @@ export function offerCarmillaBloodbathFromManaOverflow(s: GameState, firstNewOrd
     const producer = r.pack.cards[fact.sourceDefinitionId]?.abilities.find(a => a.id === fact.abilityId);
     if (!producer || !isAcceptedOpponentManaOverflowDefeatAbility(producer)) continue;
     for (const target of fact.targetPlayerIds) {
-      if (r.responseWindows.some(w => w.controllerId === target && isCarmillaBloodbathWindow(w))) continue;
-      const offer = buildCarmillaBloodbathWindow(s, target, i+1);
-      if (offer) r.responseWindows.push(offer);
+      if (hasEffectDefeat(s,target)) offerDirectCarmillaBloodbath(s,target,i+1);
     }
   }
 }
 
+export function offerDirectCarmillaBloodbath(s: GameState, actor: string, ordinal: number): void {
+  const r = runtime(s);
+  if (r.responseWindows.some(w => w.controllerId === actor && isCarmillaBloodbathWindow(w))) return;
+  const offer = buildCarmillaBloodbathWindow(s, actor, ordinal);
+  if (!offer) return;
+  const key = 'carmilla-direct-offered:' + offer.id;
+  if (doHasProcessedEvent(r.processedEvents, key)) return;
+  appendProcessedKey(r.processedEvents, key);
+  r.responseWindows.push(offer);
+}
+
+function offerCarmillaAfterDefeatUnmasked(before: GameState, after: GameState): void {
+  if (before.round.roundNumber !== after.round.roundNumber || after.round.activePhase !== 'battle') return;
+  const prior = before.abilityRuntime?.effectDefeats;
+  const current = after.abilityRuntime?.effectDefeats;
+  if (!prior?.length || !current?.length) return;
+  const targets = new Set(prior.flatMap(f => f.targetPlayerIds));
+  for (const actor of targets) {
+    const completed = before.abilityRuntime?.responseWindows.find(w => w.controllerId === actor && isCarmillaBloodbathWindow(w));
+    const continued = completed && !after.abilityRuntime?.responseWindows.some(w => w.id === completed.id);
+    if ((!continued && hasEffectDefeat(before, actor)) || !hasEffectDefeat(after, actor)) continue;
+    for (let i = 0; i < prior.length; i++) {
+      const old = prior[i]!, fact = current[i];
+      if (!fact || !old.targetPlayerIds.includes(actor) || !fact.targetPlayerIds.includes(actor) ||
+          old.round !== fact.round || old.battlefieldId !== fact.battlefieldId ||
+          old.controllerId !== fact.controllerId || old.sourceCardId !== fact.sourceCardId ||
+          old.sourceDefinitionId !== fact.sourceDefinitionId || old.abilityId !== fact.abilityId) continue;
+      offerDirectCarmillaBloodbath(after, actor, i + 1);
+    }
+  }
+}
 function pruneCarmillaBloodbathWindows(s: GameState): void {
   const r = runtime(s);
   if (r.responseWindows.some(isCarmillaBloodbathWindow)) {
@@ -22877,6 +23000,7 @@ export function processAbilityEvent(s: GameState, event: AbilityEvent): void {
   dissolveTemporaryAttacks(copy, { expireAtRoundEnd: false });
   offerCarmillaBloodbathFromManaOverflow(copy, s.abilityRuntime?.effectDefeats?.length ?? 0);
   pruneCarmillaBloodbathWindows(copy);
+  offerCarmillaAfterDefeatUnmasked(s, copy);
   runtime(copy).revision++;
   Object.assign(s, copy);
   copyBattlefieldAttackOfferServerAuthority(copy, s);
@@ -22891,6 +23015,7 @@ export function processAbilitySystemEvent(s: GameState, label: string, event: Om
   dissolveTemporaryAttacks(copy, { expireAtRoundEnd: false });
   offerCarmillaBloodbathFromManaOverflow(copy, s.abilityRuntime?.effectDefeats?.length ?? 0);
   pruneCarmillaBloodbathWindows(copy);
+  offerCarmillaAfterDefeatUnmasked(s, copy);
   runtime(copy).revision++;
   Object.assign(s, copy);
   copyBattlefieldAttackOfferServerAuthority(copy, s);
@@ -23101,6 +23226,7 @@ export function advanceAbilityPhase(
       if(s.round.activePhase==='action')settleIndiaMilkAfterAction(copy);
       grantWitchRankBattleOpeningMana(copy);
       settleMedusaOriginalEyesAtBattleStart(copy);
+      settleReturnSilenceAtOwnerSeat(copy);
       shutenBattleStart.add(copy);
       const queued=node(modeState(copy).okitaHaoriDraw);
       delete modeState(copy).okitaHaoriDraw;
@@ -23906,6 +24032,12 @@ export function projectAbilityState(s: GameState, viewerId: string): AbilityPlay
         grantedRulesText:'现行裁定：争夺令咒共三枚，不是普通令咒；每次消耗一枚选择一项效果，同一效果可重复选择。',
       } : {}),
       ...(printedFace && temporary ? { temporaryAttack: {
+        kind: temporary.copiedFrom ? 'copy' as const : 'create' as const,
+        createdRound: temporary.createdRound,
+        expiresAt: temporary.version===4 ? 'source_inactive' as const :
+          temporary.residual ? 'until_closed' as const : 'round_end' as const,
+        ...(temporary.templateDefinitionId || (temporary.copiedFrom && !temporary.neutralSynthetic)
+          ? {artDefinitionId:c.definitionId} : {}),
         name: printedFace.name,
         ...(currentManaCost !== null ? { cost: currentManaCost } : {}),
         ...(temporaryPower !== undefined ? { basePower: temporaryPower } : {}),
@@ -23931,6 +24063,13 @@ export function projectAbilityState(s: GameState, viewerId: string): AbilityPlay
       group.push({ card: view.cards[view.cards.length - 1]!, sequence: physicalState.playedAtSequence });
       attackGroups.set(owner, group);
     }
+  }
+  // Never turn a visible temporary attack into a reference to a hidden card.
+  for (const projected of view.cards) {
+    if (!projected.temporaryAttack) continue;
+    const sourceId=r.cardState[projected.instanceId]?.temporaryAttack?.sourceCardId;
+    if (sourceId && view.cards.some(source=>source.instanceId===sourceId && source.definitionId && !source.faceDown))
+      projected.temporaryAttack.sourceCardId=sourceId;
   }
   // Only the owner sees training progress and slot pairing; revealing a school never reveals that metadata.
   const visibleCards = new Map(view.cards.filter(c=>c.ownerPlayerId===viewerId && c.definitionId!==undefined).map(c=>[c.instanceId,c]));
@@ -26643,6 +26782,7 @@ export function dispatchAbilityCommand(s: GameState, playerId: string, command: 
     drainBattleStart(copy);
     offerCarmillaBloodbathFromManaOverflow(copy, runtime(s).effectDefeats?.length ?? 0);
     pruneCarmillaBloodbathWindows(copy);
+    offerCarmillaAfterDefeatUnmasked(s, copy);
     settleDefinitionResourceAuditEvents(copy, runtime(s).events.length);
     pruneInvalidWitchEventBoosts(copy);
     drainAmorEliminations(copy);

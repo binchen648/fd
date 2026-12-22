@@ -1,3 +1,4 @@
+import { hasEffectDefeat } from '../../src/ability/effect-defeat';
 import { referenceSevenMasters, referenceSevenServants } from '../acceptance/seven-roster-test-helpers';
 import { describe, expect, it } from 'vitest';
 import * as rules from '../../src/index';
@@ -121,10 +122,13 @@ describe('A-SCA-S3-01: Scathach S3 drain engaged opponents mana to 0 and defeat 
     expect(state.players[4]!.mana).toBe(2); // p5 other battlefield untouched
 
     const defeatedIds = (state.abilityRuntime!.effectDefeats ?? []).flatMap(d => d.targetPlayerIds);
-    expect(defeatedIds).toEqual(['p3']);
+    expect(defeatedIds).toEqual(['p3','p4']);
+    expect(defeatedIds.filter(id=>hasEffectDefeat(state,id))).toEqual(['p3']);
 
     const restored = rules.restoreMatchSession(JSON.parse(JSON.stringify(session.serializeSession())), { restorePackKind: 'trusted_authoring_fixture' });
-    expect((restored.state.abilityRuntime!.effectDefeats ?? []).flatMap(d => d.targetPlayerIds)).toEqual(['p3']);
+    const restoredIds=(restored.state.abilityRuntime!.effectDefeats ?? []).flatMap(d => d.targetPlayerIds);
+    expect(restoredIds).toEqual(['p3','p4']);
+    expect(restoredIds.filter(id=>hasEffectDefeat(restored.state,id))).toEqual(['p3']);
   });
 
   it('rejects malformed manaLossThreshold in loader', () => {

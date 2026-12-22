@@ -293,26 +293,24 @@ it('counts a real direct self-play toward the same physical fee and revealed-car
 it('restores the paid immunity and ignores a subsequent native defeat assignment', () => {
  const {state}=setup();
  const sc1=add(state,SC1,'p1','skill','paid-wisdom');
- const sourceDefinition={...basic('fixture.defeat-producer',0),abilities:[{
-  id:'assign',kind:'phase_action',printedClause:'Fixture defeat producer',activation:{phase:'advance',opens:'controller_action_window'},
-  conditions:[],targets:[{id:'target',type:'player',selector:'opponents_at_same_battlefield',count:{min:1,max:1}}],
-  effects:[{type:'apply_defeat_status',targetRef:'target'}],cost:[],ruleModifiers:[],creates:[],lifecycle:{},
-  responseWindow:{order:'turn_order',passBehavior:'decline_this_window'},limit:{},visibility:{},execution:{mode:'automatic',allowedOperations:[]},
- }]};
+ const sourcePack=rules.loadAuthoringJson(rawArchive('data/authoring/servants/servant.jeanne.json'));
+ const sourceDefinition=sourcePack.cards['servant.jeanne.skill.sc-jeanne-3']!;
+ const redLotus=sourceDefinition.abilities.find(a=>a.id==='sc-jeanne-3.red-lotus')!;
  state.abilityRuntime!.pack.cards[sourceDefinition.id]=sourceDefinition;
- const opponent=add(state,sourceDefinition.id,'p2','skill','assignment-source');
- state.players[0]!.locationId='shinto'; state.players[1]!.locationId='shinto';
+ const opponent=add(state,sourceDefinition.id,'p2','attack_area'); state.players[0]!.locationId='shinto'; state.players[1]!.locationId='shinto';
  state.round.activePhase='advance';
  state.abilityRuntime!.structuredPlayerFlagsByPlayer={p1:{[COUNTER]:1}};
  activate(state,sc1,'sc-suzuka-1.ignore-defeat');
  const session=rules.createMatchSession({humanPlayerId:'p1',restorePackKind:'trusted_authoring_fixture'});
  session.state=state; session.logs=[]; session.replay=[]; session.replaySnapshots=[]; session.battleHistory=[];
  const restored=rules.restoreMatchSession(session.serializeSession(),{restorePackKind:'trusted_authoring_fixture'}).state;
- const ctx={controllerId:'p2',sourceCardId:opponent,abilityId:'assign',variables:{},selections:{target:['p1']}};
- rules.resolveEffect(restored,ctx,sourceDefinition.abilities[0]!.effects[0]!);
- expect(restored.abilityRuntime!.effectDefeats??[]).toEqual([]);
+ const ctx={controllerId:'p2',sourceCardId:opponent,abilityId:redLotus.id,variables:{},selections:{participants:['p1','p2']}};
+ rules.resolveEffect(restored,ctx,redLotus.effects[0]!);
+ expect(restored.abilityRuntime!.structuredPlayerFlagsByPlayer?.p1?.[COUNTER]).toBe(0);
+ expect(restored.abilityRuntime!.effectDefeats?.at(-1)?.targetPlayerIds).toContain('p1');
+ expect(hasEffectDefeat(restored,'p1')).toBe(false);
  rules.advanceAbilityPhase(restored,'advance',2);
- rules.resolveEffect(restored,ctx,sourceDefinition.abilities[0]!.effects[0]!);
+ rules.resolveEffect(restored,ctx,redLotus.effects[0]!);
  expect(hasEffectDefeat(restored,'p1')).toBe(true);
 });
 

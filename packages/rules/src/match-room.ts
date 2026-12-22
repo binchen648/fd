@@ -92,6 +92,10 @@ export interface RoomDirectoryEntry {
   occupiedCount: number;
   readyCount: number;
   maxSeats: number;
+  connectedHumans?: number;
+  lastActiveAt?: number;
+  emptySince?: number;
+  emptyGraceMs?: number;
 }
 
 export interface MatchRoomConfig extends MatchSessionConfig {

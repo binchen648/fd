@@ -42602,18 +42602,14 @@
         "abilities": [
           {
             "id": "sion.new-chaldea.concealment.1",
-            "kind": "optional_trigger",
+            "kind": "phase_action",
             "printedClause": "刺杀-战斗阶段：战力结算后，如果你满足以下条件，令战力最高的所有交战对手【败北】：\n1.你的战力低于战力最高的所有交战对手。\n2.没有除战力最高的交战对手外其他战力高于你的交战对手。\n3.此战斗有3名及以上的参与者。",
             "activation": {
               "phase": "combat",
-              "trigger": "after_battle_power_calculated",
+              "opens": "controller_combat_action_window",
               "requiresSourceState": "active"
             },
-            "conditions": [
-              {
-                "type": "controller_strict_second_battle_power"
-              }
-            ],
+            "conditions": [],
             "targets": [],
             "effects": [
               {
@@ -42625,7 +42621,6 @@
             "creates": [],
             "lifecycle": {},
             "responseWindow": {
-              "opens": "post_power_response",
               "order": "turn_order",
               "passBehavior": "decline_this_window"
             },
@@ -51949,18 +51944,14 @@
         "abilities": [
           {
             "id": "sc-hassan-1.presence-concealment",
-            "kind": "optional_trigger",
+            "kind": "phase_action",
             "printedClause": "刺杀-战斗阶段：战力结算后，如果你满足以下条件，令战力最高的所有交战对手【败北】：\n1.你的战力低于战力最高的所有交战对手。\n2.没有除战力最高的交战对手外其他战力高于你的交战对手。\n3.此战斗有3名及以上的参与者。",
             "activation": {
               "phase": "combat",
-              "trigger": "after_battle_power_calculated",
+              "opens": "controller_combat_action_window",
               "requiresSourceState": "active"
             },
-            "conditions": [
-              {
-                "type": "controller_strict_second_battle_power"
-              }
-            ],
+            "conditions": [],
             "targets": [],
             "effects": [
               {
@@ -51972,7 +51963,6 @@
             "creates": [],
             "lifecycle": {},
             "responseWindow": {
-              "opens": "post_power_response",
               "order": "turn_order",
               "passBehavior": "decline_this_window"
             },
@@ -55473,18 +55463,14 @@
         "abilities": [
           {
             "id": "sc-stheno-1.presence-concealment",
-            "kind": "optional_trigger",
+            "kind": "phase_action",
             "printedClause": "刺杀-战斗阶段：战力结算后，如果你满足以下条件，令战力最高的所有交战对手【败北】：\n1.你的战力低于战力最高的所有交战对手。\n2.没有除战力最高的交战对手外其他战力高于你的交战对手。\n3.此战斗有3名及以上的参与者。",
             "activation": {
               "phase": "combat",
-              "trigger": "after_battle_power_calculated",
+              "opens": "controller_combat_action_window",
               "requiresSourceState": "active"
             },
-            "conditions": [
-              {
-                "type": "controller_strict_second_battle_power"
-              }
-            ],
+            "conditions": [],
             "targets": [],
             "effects": [
               {
@@ -55496,7 +55482,6 @@
             "creates": [],
             "lifecycle": {},
             "responseWindow": {
-              "opens": "post_power_response",
               "order": "turn_order",
               "passBehavior": "decline_this_window"
             },
@@ -62316,18 +62301,14 @@
         "abilities": [
           {
             "id": "sc-kotarou-1.presence-concealment",
-            "kind": "optional_trigger",
+            "kind": "phase_action",
             "printedClause": "刺杀-战斗阶段：战力结算后，如果你满足以下条件，令战力最高的所有交战对手【败北】：\n1.你的战力低于战力最高的所有交战对手。\n2.没有除战力最高的交战对手外其他战力高于你的交战对手。\n3.此战斗有3名及以上的参与者。",
             "activation": {
               "phase": "combat",
-              "trigger": "after_battle_power_calculated",
+              "opens": "controller_combat_action_window",
               "requiresSourceState": "active"
             },
-            "conditions": [
-              {
-                "type": "controller_strict_second_battle_power"
-              }
-            ],
+            "conditions": [],
             "targets": [],
             "effects": [
               {
@@ -62339,7 +62320,6 @@
             "creates": [],
             "lifecycle": {},
             "responseWindow": {
-              "opens": "post_power_response",
               "order": "turn_order",
               "passBehavior": "decline_this_window"
             },
@@ -63625,18 +63605,14 @@
         "abilities": [
           {
             "id": "sc-hassanser-1.presence-concealment",
-            "kind": "optional_trigger",
+            "kind": "phase_action",
             "printedClause": "刺杀-战斗阶段：战力结算后，如果你满足以下条件，令战力最高的所有交战对手【败北】：\n1.你的战力低于战力最高的所有交战对手。\n2.没有除战力最高的交战对手外其他战力高于你的交战对手。\n3.此战斗有3名及以上的参与者。",
             "activation": {
               "phase": "combat",
-              "trigger": "after_battle_power_calculated",
+              "opens": "controller_combat_action_window",
               "requiresSourceState": "active"
             },
-            "conditions": [
-              {
-                "type": "controller_strict_second_battle_power"
-              }
-            ],
+            "conditions": [],
             "targets": [],
             "effects": [
               {
@@ -63648,7 +63624,6 @@
             "creates": [],
             "lifecycle": {},
             "responseWindow": {
-              "opens": "post_power_response",
               "order": "turn_order",
               "passBehavior": "decline_this_window"
             },
@@ -82709,18 +82684,14 @@
         "abilities": [
           {
             "id": "sc-corday-1.presence-concealment",
-            "kind": "optional_trigger",
+            "kind": "phase_action",
             "printedClause": "刺杀-战斗阶段：战力结算后，如果你满足以下条件，令战力最高的所有交战对手【败北】：\n1.你的战力低于战力最高的所有交战对手。\n2.没有除战力最高的交战对手外其他战力高于你的交战对手。\n3.此战斗有3名及以上的参与者。",
             "activation": {
               "phase": "combat",
-              "trigger": "after_battle_power_calculated",
+              "opens": "controller_combat_action_window",
               "requiresSourceState": "active"
             },
-            "conditions": [
-              {
-                "type": "controller_strict_second_battle_power"
-              }
-            ],
+            "conditions": [],
             "targets": [],
             "effects": [
               {
@@ -82732,7 +82703,6 @@
             "creates": [],
             "lifecycle": {},
             "responseWindow": {
-              "opens": "post_power_response",
               "order": "turn_order",
               "passBehavior": "decline_this_window"
             },
@@ -84956,18 +84926,14 @@
         "abilities": [
           {
             "id": "sc-kama-3.presence-concealment",
-            "kind": "optional_trigger",
+            "kind": "phase_action",
             "printedClause": "刺杀-战斗阶段：战力结算后，如果你满足以下条件，令战力最高的所有交战对手【败北】：\n1.你的战力低于战力最高的所有交战对手。\n2.没有除战力最高的交战对手外其他战力高于你的交战对手。\n3.此战斗有3名及以上的参与者。",
             "activation": {
               "phase": "combat",
-              "trigger": "after_battle_power_calculated",
+              "opens": "controller_combat_action_window",
               "requiresSourceState": "active"
             },
-            "conditions": [
-              {
-                "type": "controller_strict_second_battle_power"
-              }
-            ],
+            "conditions": [],
             "targets": [],
             "effects": [
               {
@@ -84979,7 +84945,6 @@
             "creates": [],
             "lifecycle": {},
             "responseWindow": {
-              "opens": "post_power_response",
               "order": "turn_order",
               "passBehavior": "decline_this_window"
             },
@@ -85604,18 +85569,14 @@
         "abilities": [
           {
             "id": "sc-danzou-3.presence-concealment",
-            "kind": "optional_trigger",
+            "kind": "phase_action",
             "printedClause": "刺杀-战斗阶段：战力结算后，如果你满足以下条件，令战力最高的所有交战对手【败北】：\n1.你的战力低于战力最高的所有交战对手。\n2.没有除战力最高的交战对手外其他战力高于你的交战对手。\n3.此战斗有3名及以上的参与者。",
             "activation": {
               "phase": "combat",
-              "trigger": "after_battle_power_calculated",
+              "opens": "controller_combat_action_window",
               "requiresSourceState": "active"
             },
-            "conditions": [
-              {
-                "type": "controller_strict_second_battle_power"
-              }
-            ],
+            "conditions": [],
             "targets": [],
             "effects": [
               {
@@ -85627,7 +85588,6 @@
             "creates": [],
             "lifecycle": {},
             "responseWindow": {
-              "opens": "post_power_response",
               "order": "turn_order",
               "passBehavior": "decline_this_window"
             },
@@ -88149,23 +88109,23 @@
                 "options": [
                   {
                     "id": "earth",
-                    "label": "地"
+                    "label": "地：控制至少两张基本威力相同的攻击时，按已获标记数增加基础地利"
                   },
                   {
                     "id": "wind",
-                    "label": "风"
+                    "label": "风：行动阶段花1魔，复制本人本回合已打出的攻击并激活，副本基本威力为1；每回合最多发动已获标记数次"
                   },
                   {
                     "id": "water",
-                    "label": "水"
+                    "label": "水：每回合首次常规移动后，按已获标记数获得魔力"
                   },
                   {
                     "id": "fire",
-                    "label": "火"
+                    "label": "火：常规出牌打出的每张攻击，按已获标记数增加威力"
                   },
                   {
                     "id": "void",
-                    "label": "空"
+                    "label": "空：每位玩家的行动阶段开始时（含自己），按已获标记数抽牌"
                   }
                 ],
                 "visibility": "owner_only"
@@ -90000,18 +89960,14 @@
         "abilities": [
           {
             "id": "sc-hassanhf-3.presence-concealment",
-            "kind": "optional_trigger",
+            "kind": "phase_action",
             "printedClause": "刺杀-战斗阶段：战力结算后，如果你满足以下条件，令战力最高的所有交战对手【败北】：\n1.你的战力低于战力最高的所有交战对手。\n2.没有除战力最高的交战对手外其他战力高于你的交战对手。\n3.此战斗有3名及以上的参与者。",
             "activation": {
               "phase": "combat",
-              "trigger": "after_battle_power_calculated",
+              "opens": "controller_combat_action_window",
               "requiresSourceState": "active"
             },
-            "conditions": [
-              {
-                "type": "controller_strict_second_battle_power"
-              }
-            ],
+            "conditions": [],
             "targets": [],
             "effects": [
               {
@@ -90023,7 +89979,6 @@
             "creates": [],
             "lifecycle": {},
             "responseWindow": {
-              "opens": "post_power_response",
               "order": "turn_order",
               "passBehavior": "decline_this_window"
             },
@@ -90815,18 +90770,14 @@
         "abilities": [
           {
             "id": "sc-izou-3.presence-concealment",
-            "kind": "optional_trigger",
+            "kind": "phase_action",
             "printedClause": "刺杀-战斗阶段：战力结算后，如果你满足以下条件，令战力最高的所有交战对手【败北】：\n1.你的战力低于战力最高的所有交战对手。\n2.没有除战力最高的交战对手外其他战力高于你的交战对手。\n3.此战斗有3名及以上的参与者。",
             "activation": {
               "phase": "combat",
-              "trigger": "after_battle_power_calculated",
+              "opens": "controller_combat_action_window",
               "requiresSourceState": "active"
             },
-            "conditions": [
-              {
-                "type": "controller_strict_second_battle_power"
-              }
-            ],
+            "conditions": [],
             "targets": [],
             "effects": [
               {
@@ -90838,7 +90789,6 @@
             "creates": [],
             "lifecycle": {},
             "responseWindow": {
-              "opens": "post_power_response",
               "order": "turn_order",
               "passBehavior": "decline_this_window"
             },
@@ -107671,11 +107621,11 @@
       "master.sion": "master.sion.command-spell",
       "master.sakura": "master.sakura.command-spell"
     },
-    "definitionHash": "29e5e33b00c5c843c50b74f9c3e95210a6f8055050843275b1e2641fb02722e3",
+    "definitionHash": "58304a0d8dcc816e7a5577e676bdaeb786bc8c5207ce6d16dbda00b142fff9db",
     "contentIdentity": {
       "packId": "fd-playtest-v1",
       "version": 1,
-      "definitionHash": "29e5e33b00c5c843c50b74f9c3e95210a6f8055050843275b1e2641fb02722e3"
+      "definitionHash": "58304a0d8dcc816e7a5577e676bdaeb786bc8c5207ce6d16dbda00b142fff9db"
     },
     "sourceMap": {
       "master.kayneth.skill.double-master": {

@@ -1,3 +1,4 @@
+import { settleReturnSilenceAtOwnerSeat } from './ability/interpreter';
 import { borrowedInTransit, isBorrowedEvent, setBorrowedInTransit, splicePhysicalEventDeck, writePhysicalEventDeck, type PhysicalDeckEvent } from './ability/borrowed-event-identity';
 import { applyShinjiGrailVpGain } from './ability/shinji-grail-core';
 import { publicEventSource } from './projection/public-event-source';
@@ -10,7 +11,8 @@ import { createLostbeltEventPile, drawLostbeltEvent, isLostbeltEventId, lostbelt
 import { STARTING_ALIEN_APOSTLES, validStartingAlienProgress, startingAlienExpansionDecision, withStartingAlienElimination } from './ability/starting-alien-god';
 import { ALIEN_GOD_MASTER, alienClimaxAtRound, settleOlgaRoundEightReplacement, settleOliveEliminationSubstitution } from './ability/olga-olive-branch';
 import { projectPublicBattleSubtotals } from './projection/battle-power-subtotals';
-import { committedEffectDefeat, committedResourceEffect, committedRoundPowerEffect } from './projection/committed-resource-effect';
+import { currentDeploymentBonus } from './core/terrain-advantage';
+import { committedTerrainEffect, committedEffectDefeat, committedResourceEffect, committedRoundPowerEffect } from './projection/committed-resource-effect';
 import { automaticAbilityReceipts, automaticEventReceipts, automaticReceipt, automaticResource, projectAutomaticFacts, sionTrainingExperienceReceipts,
   type AutomaticReceipt, type AutomaticStage } from './projection/automatic-settlement';
 import { projectOwnerDeckComposition, type OwnerDeckComposition } from './projection/owner-deck-composition';
@@ -57,7 +59,7 @@ import { isAcceptedBattlePaidCostRefundAbility } from './ability/revealed-card-m
 import { isAcceptedSelfManaOverflowPowerCloseAbility } from './ability/mana-transaction-capability';
 import { isAcceptedSpendCounterIgnoreBattleLossAbility, isAcceptedPhysicalCardReplayGrowthAbility, isAcceptedDiscardBasicReplayCounterAbility, sourceReplayCostStep } from './ability/deck-recycle-replay-growth-capability';
 import { matchesCarmillaPresenceAttackPayment } from './ability/carmilla-native-bloodbath';
-import { committedPresencePowerRows } from './core/combat-resolver';
+import { committedPresencePowerRows, settleSharedFieldDeclaredPresence } from './core/combat-resolver';
 import { projectHistoricalScoringPayload } from './core/scoring-resolver';
 import { dueRoundPlayBonuses } from './ability/round-play-bonus';
 import { dissolveTemporaryAttacks, validTemporaryAttackState, validRoundHandVisibilityState } from './ability/temporary-attacks';
@@ -3710,6 +3712,10 @@ export class MatchSession {
       ),
     };
     const hiddenChainSource = 'cardInstanceId' in command && typeof command.cardInstanceId === 'string' && !chainPreSnapshot.beforePublicCardIds.has(command.cardInstanceId);
+    const shot = command.type==='activate_ability' && command.abilityId==='support-shot.suppress' &&
+      chainPreSnapshot.beforePublicCardIds.has(command.cardInstanceId) && this.state.cards.some(c=>c.instanceId===command.cardInstanceId &&
+        c.controllerPlayerId===playerId && c.definitionId==='master.maiya.deck.support-shot') ? command : undefined;
+    const terrainBefore=shot ? currentDeploymentBonus(this.state,playerId) : undefined;
     const result = dispatchAbilityCommand(this.state, playerId, command);
     if (!result.ok) {
       if (!privateInteractionMutation) this.record('dispatch_rejected', `${playerId}:${command.type}`, {
@@ -3726,6 +3732,13 @@ export class MatchSession {
       ? { type: command.type, privateSelection: 'redacted' }
       : command as Record<string, unknown>;
     const committedEvents = result.ok ? (this.state.abilityRuntime?.events.slice(beforeEventCount) ?? []) : [];
+    // An observation for this command's resolution journal only, not a second public event or a gameplay modifier.
+    let resolutionEvents=committedEvents;
+    if(shot && terrainBefore!==undefined && committedEvents.some(e=>e.type==='effect_resolved' && e.sourceCardId===shot.cardInstanceId && e.abilityId===shot.abilityId)){
+      const after=currentDeploymentBonus(this.state,playerId);
+      if(after!==terrainBefore)resolutionEvents=[...committedEvents,{type:'support_shot_terrain_committed',abilityId:shot.abilityId,
+        sourceCardId:shot.cardInstanceId,playerId,controllerId:playerId,before:terrainBefore,after,delta:after-terrainBefore}];
+    }
     const newEvents = result.events.length ? this.withoutPrivateVisualReceipts(committedEvents) : [];
     const publicAtDispatch = (id: string | undefined) => Boolean(id && (chainPreSnapshot.beforePublicCardIds.has(id) ||
       this.state.cards.some(card => card.instanceId === id && card.visibility.scope === 'public' && this.state.abilityRuntime?.cardState[id]?.faceDown !== true)));
@@ -3754,8 +3767,8 @@ export class MatchSession {
     this.record('dispatch_ok', `${playerId}:${command.type}`, committedLog);
     let chainOutcome: ReturnType<MatchSession['updateResolutionChainAfterCommand']>;
     if (result.ok) {
-      chainOutcome = this.updateResolutionChainAfterCommand(playerId, command, committedEvents, chainPreSnapshot);
-      const journal = privateFieldSelection ? [] : publicTableJournal(this.state, playerId, command, committedEvents, chainPreSnapshot,
+      chainOutcome = this.updateResolutionChainAfterCommand(playerId, command, resolutionEvents, chainPreSnapshot);
+      const journal = privateFieldSelection ? [] : publicTableJournal(this.state, playerId, command, resolutionEvents, chainPreSnapshot,
         chainOutcome?.terminalNodes ?? [], !!(ascensionCommand || privateInteractionMutation || hiddenChainSource));
       if (journal.length) committedLog.tableJournal = journal;
       const boardReceipts=automaticEventReceipts(this.state,this.state.round.activePhase==='battle'?'battle':'action',committedEvents);
@@ -5208,7 +5221,7 @@ export class MatchSession {
       ) {
         return false;
       }
-      if ((committedResourceEffect(ev) || committedRoundPowerEffect(ev) || committedEffectDefeat(this.state,ev) ||
+      if ((committedTerrainEffect(ev) || committedResourceEffect(ev) || committedRoundPowerEffect(ev) || committedEffectDefeat(this.state,ev) ||
           ev.type==='amor_surrender_power_zeroed' && ev.abilityId==='sc-amor-3.total-surrender' && ev.playerId && ev.battlefieldId) &&
           (!currentNode.abilityId || (ev.abilityId ?? ev.sourceAbilityId)===currentNode.abilityId)) return true;
       if (isCommittedClose(ev)) return true;
@@ -7612,6 +7625,11 @@ export class MatchSession {
       if (this.state.round.activePhase !== 'battle' || this.state.abilityRuntime?.pendingDecision ||
           this.state.abilityRuntime?.responseWindows.length || this.state.abilityRuntime?.hostRequests.length) return;
     }
+    for(const {id} of executionOrder) {
+      if(!sharedFields.has(id) || resolvedBattles.some(b=>b.battlefieldId===id))continue;
+      settleSharedFieldDeclaredPresence(this.state,id);
+      if(this.state.abilityRuntime?.responseWindows.length || this.state.abilityRuntime?.pendingDecision)return;
+    }
     for (const battlefield of executionOrder) {
       if (this.state.abilityRuntime?.pendingDecision || this.state.abilityRuntime?.responseWindows.length) break;
       if (resolvedBattles.some(battle => battle.battlefieldId === battlefield.id)) continue;
@@ -8222,6 +8240,7 @@ export class MatchSession {
     const next=order.slice(current+1).find(p=>p.status==='active');
     if (!next) return false;
     this.state.round.prioritySeat = next.seat;
+    if (this.state.round.activePhase==='battle') this.resolveAutomatic(this.state,'battle',()=>settleReturnSilenceAtOwnerSeat(this.state));
     this.record('priority_changed', `priority seat ${next.seat}`);
     if (this.state.round.activePhase === 'action') {
       this.resolveAutomatic(this.state,'action',()=>processAbilityEvent(this.state, { id: `action-turn-start:${this.state.round.roundNumber}:${next.id}`, type: 'on_controller_action_turn_start', playerId: next.id }));
