@@ -67,15 +67,15 @@ describe('房间准备：事件牌池', () => {
   it('uses the original lobby room and its locked event pool in the solo Runtime', async () => {
     localStorage.setItem('fd.peripheral.settings.v1', JSON.stringify({reduceMotion:true}));
     render(<FdPeripheralApp />);
-    fireEvent.click(screen.getByRole('button',{name:/开始游戏/}));
+    fireEvent.click(screen.getByRole('button',{name:/联机大厅/}));
     fireEvent.change(screen.getByLabelText('对局模式'),{target:{value:'local_7p'}});
     fireEvent.click(screen.getByRole('button',{name:/创建房间/}));
     const picker = within(await screen.findByRole('region',{name:'事件牌池'}));
     expect(picker.getAllByRole('button')).toHaveLength(3);
     fireEvent.click(picker.getByRole('button',{name:/魔法使之夜/}));
-    expect(picker.getByText('已选 · 魔法使之夜')).toBeInTheDocument();
+    expect(await picker.findByText('已选 · 魔法使之夜')).toBeInTheDocument();
     fireEvent.click(picker.getByRole('button',{name:/盛夏/}));
-    expect(picker.getByText('已选 · 盛夏')).toBeInTheDocument();
+    expect(await picker.findByText('已选 · 盛夏')).toBeInTheDocument();
     expect(screen.getByLabelText('P2 AI 难度')).toHaveValue('standard');
     const start = vi.spyOn(MatchRoom.prototype, 'startDraft');
     fireEvent.click(screen.getByRole('button',{name:/开始抽卡选人/}));

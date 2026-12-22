@@ -1,11 +1,83 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
+import { VitePWA } from 'vite-plugin-pwa'
 import { isBuiltin } from 'node:module'
 import path from 'path'
 
 export default defineConfig({
   plugins: [
     react(),
+    VitePWA({
+      registerType: 'prompt',
+      injectRegister: false,
+      manifest: {
+        name: 'Fate/Domination',
+        short_name: 'Fate/Domination',
+        lang: 'zh-CN',
+        description: 'Fate/Domination 圣杯战争卡牌对战（支持离线单机与云端联机）',
+        start_url: './',
+        scope: './',
+        display: 'standalone',
+        orientation: 'landscape',
+        background_color: '#070a14',
+        theme_color: '#070a14',
+        icons: [
+          {
+            src: 'icons/icon-192.png',
+            sizes: '192x192',
+            type: 'image/png',
+            purpose: 'any',
+          },
+          {
+            src: 'icons/icon-512.png',
+            sizes: '512x512',
+            type: 'image/png',
+            purpose: 'any',
+          },
+          {
+            src: 'icons/icon-512.png',
+            sizes: '512x512',
+            type: 'image/png',
+            purpose: 'maskable',
+          },
+        ],
+      },
+      workbox: {
+        maximumFileSizeToCacheInBytes: 10 * 1024 * 1024,
+        globPatterns: ['**/*.{js,css,html,svg,png,woff2,ico}'],
+        globIgnores: ['assets/fd/**'],
+        cleanupOutdatedCaches: true,
+        navigateFallback: 'index.html',
+        navigateFallbackDenylist: [
+          /^\/api(\/|$)/,
+          /^\/rooms(\/|$)/,
+          /^\/event-pools(\/|$)/,
+          /^\/health(\/|$)/,
+          /^\/internal(\/|$)/,
+        ],
+        runtimeCaching: [
+          {
+            urlPattern: ({ url }) =>
+              /^\/(?:api|rooms|event-pools|health|internal)(?:\/|$)/.test(url.pathname),
+            handler: 'NetworkOnly',
+          },
+          {
+            urlPattern: ({ url }) => url.pathname.includes('/assets/fd/'),
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'fd-art-audio-v1',
+              expiration: {
+                maxEntries: 1500,
+                maxAgeSeconds: 30 * 24 * 60 * 60,
+              },
+              cacheableResponse: {
+                statuses: [0, 200],
+              },
+            },
+          },
+        ],
+      },
+    }),
     {
       name: 'reject-node-imports-in-browser-bundle',
       apply: 'build',
@@ -25,6 +97,9 @@ export default defineConfig({
   ],
   server: {
     port: 3000
+  },
+  worker: {
+    format: 'es',
   },
   build: {
     outDir: 'dist',

@@ -8,8 +8,11 @@ export interface RemoteRoomEntry {
 }
 
 const legacyParams = ['clientId', 'token', 'reconnectToken', 'http', 'ws', 'remote'];
-export const REMOTE_SEAT_KEY = 'fd.v3.remote-seat';
-const REMOTE_RETRY_KEY = 'fd.v3.retry-seat';
+export const ONLINE_STORAGE_PREFIX = 'fd:online:';
+export const REMOTE_SEAT_KEY = `${ONLINE_STORAGE_PREFIX}seat`;
+const REMOTE_RETRY_KEY = `${ONLINE_STORAGE_PREFIX}retry-seat`;
+const LEGACY_REMOTE_SEAT_KEY = 'fd.v3.remote-seat';
+const LEGACY_REMOTE_RETRY_KEY = 'fd.v3.retry-seat';
 
 function bounded(value: unknown, max: number): value is string {
   return typeof value === 'string' && value.length > 0 && value.length <= max && !/[\u0000-\u001f\u007f]/.test(value);
@@ -65,7 +68,23 @@ export function loadRemoteRoomEntry(): RemoteRoomEntry {
   const url = new URL(window.location.href);
   try {
     saved = window.sessionStorage.getItem(REMOTE_SEAT_KEY);
-    const retry = window.sessionStorage.getItem(REMOTE_RETRY_KEY);
+    if (saved === null) {
+      const legacySaved = window.sessionStorage.getItem(LEGACY_REMOTE_SEAT_KEY);
+      if (legacySaved !== null) {
+        saved = legacySaved;
+        window.sessionStorage.setItem(REMOTE_SEAT_KEY, legacySaved);
+        window.sessionStorage.removeItem(LEGACY_REMOTE_SEAT_KEY);
+      }
+    }
+    let retry = window.sessionStorage.getItem(REMOTE_RETRY_KEY);
+    if (retry === null) {
+      const legacyRetry = window.sessionStorage.getItem(LEGACY_REMOTE_RETRY_KEY);
+      if (legacyRetry !== null) {
+        retry = legacyRetry;
+        window.sessionStorage.setItem(REMOTE_RETRY_KEY, legacyRetry);
+        window.sessionStorage.removeItem(LEGACY_REMOTE_RETRY_KEY);
+      }
+    }
     if (!url.searchParams.has('remote') && retry && url.searchParams.has('roomId')) {
       const pending = planRemoteRoomEntry(url, retry);
       if (pending.credentials) return pending;
@@ -77,13 +96,18 @@ export function loadRemoteRoomEntry(): RemoteRoomEntry {
 export function saveRemoteSeat(credentials?: RoomCredentials): void {
   try {
     window.sessionStorage.removeItem(REMOTE_RETRY_KEY);
+    window.sessionStorage.removeItem(LEGACY_REMOTE_RETRY_KEY);
+    window.sessionStorage.removeItem(LEGACY_REMOTE_SEAT_KEY);
     if (credentials) window.sessionStorage.setItem(REMOTE_SEAT_KEY, JSON.stringify(credentials));
     else window.sessionStorage.removeItem(REMOTE_SEAT_KEY);
   } catch { /* A storage quota/private-mode failure must not interrupt live play. */ }
 }
 
 export function saveRemoteRetrySeat(credentials: RoomCredentials): void {
-  try { window.sessionStorage.setItem(REMOTE_RETRY_KEY, JSON.stringify(credentials)); } catch { /* Retry remains available in memory. */ }
+  try {
+    window.sessionStorage.removeItem(LEGACY_REMOTE_RETRY_KEY);
+    window.sessionStorage.setItem(REMOTE_RETRY_KEY, JSON.stringify(credentials));
+  } catch { /* Retry remains available in memory. */ }
 }
 let preparedRoomEntry: RemoteRoomEntry | undefined;
 
