@@ -1097,8 +1097,9 @@ function V3SessionTableInner({
     }
   };
 
+  const isInteractiveMatchPhase = ['preparation', 'advance', 'action', 'battle'].includes(projection.match?.phase ?? '');
   const handleEndTurn = () => {
-    if (!canSubmit() || !projection.viewer.playerId || projection.viewer.playerId !== projection.match?.priorityPlayerId ||
+    if (!canSubmit() || !isInteractiveMatchPhase || !projection.viewer.playerId || projection.viewer.playerId !== projection.match?.priorityPlayerId ||
       projection.match.view.pendingDecision || projection.match.view.responseWindow || projection.match.view.waitingLabel ||
       vm?.endTurnDisabled) return;
     if (roomSession) {
@@ -2752,23 +2753,46 @@ function V3SessionTableInner({
 
                   {locVm.events.length > 0 && (
                     <div className={`v3-event-strip ${locVm.events.length >= 2 ? 'is-dual' : 'is-single'}`}>
-                      {locVm.events.map((ev) => (
-                        <button
-                          key={ev.id}
-                          type="button"
-                          className="v3-event-banner"
-                          onClick={() => setInspectedCard(ev.card)}
-                        >
-                          <div className="v3-event-banner__thumb">
-                            {isHiddenSecretCard(ev.card) ? <TarotCardBackSvg compact /> :
-                              ev.card.imageUrl && <FdImage src={ev.card.imageUrl} alt={ev.card.name} />}
-                          </div>
-                          <div className="v3-event-banner__info">
-                            <span className="v3-event-banner__name">{isHiddenSecretCard(ev.card) ? '暗置事件' : ev.card.name}</span>
-                            <span className="v3-event-banner__vp">{!isHiddenSecretCard(ev.card) && ev.label}</span>
-                          </div>
-                        </button>
-                      ))}
+                      {locVm.events.map((ev) => {
+                        const peeked = isHiddenSecretCard(ev.card)
+                          ? fixture.peekedHiddenEvents?.find((row) => row.key === ev.id)
+                          : undefined;
+                        const displayCard: InspectableCard = peeked
+                          ? {
+                              instanceId: ev.card.instanceId,
+                              definitionId: peeked.definitionId,
+                              name: peeked.name,
+                              cardType: '事件牌',
+                              cardRole: 'public_state',
+                              ownerLabel: '牌桌（鉴识眼）',
+                              visibility: '仅本人',
+                              rulesSummaryZh: `${peeked.rulesText ?? '此版本未提供事件说明。'}\n\n【暗置事件 · 仅你可见】`,
+                              ...(peeked.imageUrl ? { imageUrl: peeked.imageUrl } : {}),
+                            }
+                          : ev.card;
+                        const hiddenBanner = !peeked && isHiddenSecretCard(ev.card);
+                        const displayName = peeked ? `${peeked.name}（暗置·仅你可见）` : hiddenBanner ? '暗置事件' : ev.card.name;
+                        const displayVp = peeked
+                          ? (peeked.poolVp === undefined ? '暗置事件' : `事件奖池 +${peeked.poolVp} 战果`)
+                          : (!hiddenBanner ? ev.label : undefined);
+                        return (
+                          <button
+                            key={ev.id}
+                            type="button"
+                            className="v3-event-banner"
+                            onClick={() => setInspectedCard(displayCard)}
+                          >
+                            <div className="v3-event-banner__thumb">
+                              {hiddenBanner ? <TarotCardBackSvg compact /> :
+                                displayCard.imageUrl && <FdImage src={displayCard.imageUrl} alt={displayCard.name} />}
+                            </div>
+                            <div className="v3-event-banner__info">
+                              <span className="v3-event-banner__name">{displayName}</span>
+                              <span className="v3-event-banner__vp">{displayVp}</span>
+                            </div>
+                          </button>
+                        );
+                      })}
                     </div>
                   )}
 
@@ -3221,7 +3245,7 @@ function V3SessionTableInner({
                 emptyRegularPlayAction={emptyRegularPlayAction}
                 cancelStagedAction={cancelStagedAction}
                 confirmStagedAction={confirmStagedAction}
-                endTurnDisabled={vm.endTurnDisabled || !viewer || priority !== viewer ||
+                endTurnDisabled={vm.endTurnDisabled || !isInteractiveMatchPhase || !viewer || priority !== viewer ||
                   Boolean(projection.match?.view.waitingLabel)}
                 endDecisionLabel={statusHint ?? vm.endDecisionLabel}
                 onDispatch={dispatchCommand}

@@ -315,4 +315,34 @@ describe('LocalRoomSession (offline 1+6 AI, privacy, save/resume, zero network)'
     const stuckAgain = runtime.stepAi();
     expect(stuckAgain.circuitBroken).toBe(true);
   });
+
+  it('advances past round_end (settle_round -> start_round) without tripping duplicateAct', () => {
+    const runtime = LocalRoomRuntime.create({
+      roomId: 'FD-LOCAL-ROUND-END',
+      roomName: '回合结束推进测试',
+      seed: 20260904,
+      hostClientId: 'local-host',
+      hostName: '测试御主',
+    });
+
+    runtime.dispatch({ type: 'client:start_draft', masterChoiceCount: 3, servantChoiceCount: 4 });
+    const draft1 = runtime.getProjection().draft?.myDraft;
+    runtime.dispatch({ type: 'client:draft_pick_master', masterId: draft1!.masterChoices[0]! });
+    const draft2 = runtime.getProjection().draft?.myDraft;
+    runtime.dispatch({ type: 'client:draft_pick_servant', servantId: draft2!.servantChoices[0]! });
+
+    const room = (runtime as unknown as { room: { session: { state: { round: { activePhase: string; roundNumber: number } } } } }).room;
+    room.session.state.round.activePhase = 'round_end';
+
+    const settleOutcome = runtime.stepAi();
+    expect(settleOutcome.acted).toBe(true);
+    expect(settleOutcome.stopped).toBe(false);
+    expect(settleOutcome.error).toBe(false);
+    expect(settleOutcome.actionType).toBe('settle_round');
+
+    const startOutcome = runtime.stepAi();
+    expect(startOutcome.acted).toBe(true);
+    expect(startOutcome.actionType).toBe('start_round');
+    expect(startOutcome.projection.match?.round).toBe(2);
+  });
 });
