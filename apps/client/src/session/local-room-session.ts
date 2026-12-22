@@ -475,6 +475,7 @@ export class LocalRoomSession implements RoomSession {
       case 'ai_step_result': {
         this.aiStepInFlight = false;
         const { outcome } = response;
+        const previousProjection = this._projection;
         this.lastAiCue = outcome.cue;
         this.lastAiActionType = outcome.actionType;
         this.emit({ type: 'ai_cue', cue: outcome.cue });
@@ -486,16 +487,21 @@ export class LocalRoomSession implements RoomSession {
             version: outcome.version,
             projection: outcome.projection,
           });
-          if (this.autoSave) {
-            this.scheduleSave(350);
-          }
         }
-        if (outcome.stopped || outcome.error || outcome.projection.status !== 'running') {
+        const paused =
+          outcome.stopped || outcome.error || outcome.projection.status !== 'running';
+        const previousMatch = previousProjection?.match;
+        const currentMatch = outcome.projection.match;
+        const phaseOrRoundChanged =
+          !!previousMatch && !!currentMatch &&
+          (previousMatch.phase !== currentMatch.phase ||
+            previousMatch.round !== currentMatch.round);
+        if (this.autoSave && (paused || phaseOrRoundChanged)) {
+          this.scheduleSave(0);
+        }
+        if (paused) {
           this.aiPausedUntilHumanAction = true;
           this.cancelAiSchedule();
-          if (this.autoSave && this.saveDirty) {
-            void this.saveCheckpoint().catch(() => {});
-          }
         } else {
           this.scheduleNextAiStep();
         }
@@ -552,9 +558,9 @@ export class LocalRoomSession implements RoomSession {
 
   private computeAiStepDelay(): number {
     if (this.fixedAiStepDelayMs !== undefined) return this.fixedAiStepDelayMs;
-    if (this.lastAiCue?.confirmed) return [520, 1400, 800][this.aiSpeed]!;
-    if (this.lastAiActionType === 'stage_attack_card') return [60, 480, 240][this.aiSpeed]!;
-    return [0, 430, 215][this.aiSpeed]!;
+    if (this.lastAiCue?.confirmed) return [260, 650, 320][this.aiSpeed]!;
+    if (this.lastAiActionType === 'stage_attack_card') return [60, 280, 140][this.aiSpeed]!;
+    return [0, 240, 120][this.aiSpeed]!;
   }
 
   private scheduleNextAiStep(): void {
@@ -589,21 +595,23 @@ export class LocalRoomSession implements RoomSession {
       this.transport.postMessage({ id: ++this.reqSeq, type: 'step_ai' });
     };
 
-    if (typeof window !== 'undefined' && typeof window.requestAnimationFrame === 'function' && this.fixedAiStepDelayMs === undefined) {
-      this.aiFrameId = window.requestAnimationFrame(() => {
-        this.aiFrameId = window.requestAnimationFrame(() => {
-          this.aiFrameId = null;
-          this.aiTimerId = setTimeout(() => {
-            this.aiTimerId = null;
-            fire();
-          }, delay);
-        });
-      });
-    } else {
+    const scheduleTimer = () => {
       this.aiTimerId = setTimeout(() => {
         this.aiTimerId = null;
         fire();
       }, delay);
+    };
+    const browserFrame =
+      typeof window !== 'undefined' &&
+      typeof window.requestAnimationFrame === 'function' &&
+      this.fixedAiStepDelayMs === undefined;
+    if (browserFrame && this.aiSpeed !== 0) {
+      this.aiFrameId = window.requestAnimationFrame(() => {
+        this.aiFrameId = null;
+        scheduleTimer();
+      });
+    } else {
+      scheduleTimer();
     }
   }
 

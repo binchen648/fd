@@ -345,4 +345,98 @@ describe('LocalRoomSession (offline 1+6 AI, privacy, save/resume, zero network)'
     expect(startOutcome.actionType).toBe('start_round');
     expect(startOutcome.projection.match?.round).toBe(2);
   });
+
+  function autosaveHarness(outcomes: Array<{ phase?: string; round?: number; acted?: boolean; stopped?: boolean }>) {
+    const { backend } = createMemoryBackend();
+    const saveStore = new LocalRoomSaveStore(backend);
+    const requests: Array<{ id: number; type: string }> = [];
+    let handler: ((response: unknown) => void) | null = null;
+    let cursor = 0;
+    let revision = 1;
+    let phase = 'action';
+    let round = 1;
+    const projection = () => ({
+      roomId: 'FD-LOCAL-AUTOSAVE',
+      roomName: '自动存档边界',
+      status: 'running',
+      viewer: { clientId: 'host', role: 'host', playerId: 'p1', isHost: true },
+      hostClientId: 'host',
+      clients: [{ id: 'host', displayName: '御主', role: 'host', connected: true }],
+      seats: [{ seat: 1, playerId: 'p1', controller: 'human', clientId: 'host', displayName: '御主', ready: true }],
+      match: { round, phase, priorityPlayerId: 'p1', view: { revision, phase, round, legalActions: [] } },
+    });
+    const transport = {
+      postMessage(req: { id: number; type: string }) {
+        requests.push(req);
+        const respond = (response: unknown) => queueMicrotask(() => handler?.(response));
+        if (req.type === 'init_create') {
+          respond({ id: req.id, type: 'ready', roomId: 'FD-LOCAL-AUTOSAVE', hostClientId: 'host', version: 1, projection: projection() });
+        } else if (req.type === 'step_ai') {
+          const next = outcomes[cursor++] ?? { acted: false, stopped: true };
+          revision += 1;
+          if (next.phase) phase = next.phase;
+          if (next.round) round = next.round;
+          respond({
+            id: req.id,
+            type: 'ai_step_result',
+            outcome: {
+              acted: next.acted ?? !next.stopped,
+              stopped: next.stopped ?? false,
+              error: false,
+              circuitBroken: false,
+              cue: null,
+              projection: projection(),
+              version: revision,
+            },
+          });
+        } else if (req.type === 'export_snapshot') {
+          respond({ id: req.id, type: 'snapshot', snapshot: { version: 1, roomId: 'FD-LOCAL-AUTOSAVE' } });
+        }
+      },
+      onMessage(next: (response: unknown) => void) { handler = next; },
+      onError() {},
+      terminate() {},
+    };
+    return { transport, requests, saveStore };
+  }
+
+  it('pauses autosave between consecutive AI steps and saves once when AI stops for human input', async () => {
+    const { transport, requests, saveStore } = autosaveHarness([
+      { acted: true, stopped: false },
+      { acted: true, stopped: false },
+      { acted: true, stopped: false },
+      { acted: false, stopped: true },
+    ]);
+    const saveSpy = vi.spyOn(saveStore, 'save');
+    const session = await createLocalRoomSession(
+      { roomId: 'FD-LOCAL-AUTOSAVE', roomName: '自动存档边界', seed: 20260904, hostClientId: 'host', hostName: '御主' },
+      { saveStore, transport: transport as never, aiStepDelayMs: 0, autoSave: true },
+    );
+    activeSessions.push(session);
+    await waitForCondition(() =>
+      requests.filter((request) => request.type === 'step_ai').length === 4 && saveSpy.mock.calls.length >= 2);
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    expect(requests.filter((request) => request.type === 'step_ai')).toHaveLength(4);
+    // Initial create checkpoint + one checkpoint when AI returns priority to the human.
+    expect(saveSpy).toHaveBeenCalledTimes(2);
+  });
+
+  it('saves an autosave checkpoint on AI phase or round transitions without saving every step', async () => {
+    const { transport, requests, saveStore } = autosaveHarness([
+      { acted: true, stopped: false, phase: 'action' },
+      { acted: true, stopped: false, phase: 'battle' },
+      { acted: false, stopped: true, phase: 'battle' },
+    ]);
+    const saveSpy = vi.spyOn(saveStore, 'save');
+    const session = await createLocalRoomSession(
+      { roomId: 'FD-LOCAL-AUTOSAVE', roomName: '自动存档边界', seed: 20260904, hostClientId: 'host', hostName: '御主' },
+      { saveStore, transport: transport as never, aiStepDelayMs: 0, autoSave: true },
+    );
+    activeSessions.push(session);
+    await waitForCondition(() =>
+      requests.filter((request) => request.type === 'step_ai').length === 3 && saveSpy.mock.calls.length >= 3);
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    // Initial checkpoint + phase transition checkpoint + final human-input checkpoint.
+    expect(saveSpy).toHaveBeenCalledTimes(3);
+  });
 });

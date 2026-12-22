@@ -179,7 +179,9 @@ export class LocalRoomRuntime {
   }
 
   exportSnapshot(): MatchRoomSnapshot {
-    return this.room.serializeRoom(true);
+    // Offline save encoding is immediate/synchronous; skip cloning the full replay history again.
+    // The snapshot still carries every signed replay checkpoint required by restore validation.
+    return this.room.serializeRoom(false);
   }
 
   dispatch(message: ClientRoomMessage): LocalRuntimeDispatchResult {
