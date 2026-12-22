@@ -1023,7 +1023,7 @@ export function FdPeripheralApp({ closedRoomNotice }: { closedRoomNotice?: strin
             </main>
             <footer className="fd-peri-menu-footer">
               <span>FD Build v1.0 · {compiled.masters.length} 御主 / {compiled.servants.length} 从者 · Phaser 4 + A-Track Runtime</span>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10, pointerEvents: 'auto' }}>
                 {pwa.canInstall && (
                   <button
                     type="button"
