@@ -103,11 +103,10 @@ export function usePwaLifecycle(): PwaLifecycleState {
     if (!deferredPrompt) return;
     try {
       await deferredPrompt.prompt();
-      const choice = await deferredPrompt.userChoice;
-      if (choice.outcome === 'accepted') {
-        setDeferredPrompt(null);
-      }
+      await deferredPrompt.userChoice;
     } catch {
+      // Ignore prompt errors; Chromium events are single-use
+    } finally {
       setDeferredPrompt(null);
     }
   }, [deferredPrompt]);
