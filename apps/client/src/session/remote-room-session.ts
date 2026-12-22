@@ -8,8 +8,10 @@ import type { MatchRoomProjection, RoomDirectoryEntry } from '@fd/rules/match-ro
 import {
   RemoteMatchRoomClient,
   createRemoteRoom,
+  isRemoteQuotaExceeded,
   joinRemoteRoom,
   listRemoteRooms,
+  remoteRoomErrorCode,
   resolveMatchServerBaseUrl,
   toMatchSocketBaseUrl,
   type RemoteRoomConnection,
@@ -22,7 +24,9 @@ import type {
 } from './room-session';
 
 export {
+  isRemoteQuotaExceeded,
   listRemoteRooms,
+  remoteRoomErrorCode,
   resolveMatchServerBaseUrl,
   toMatchSocketBaseUrl,
   type RemoteRoomConnection,
