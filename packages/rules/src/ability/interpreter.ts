@@ -145,7 +145,7 @@ import { addManaTransactionRoundPower, acceptedManaTransactionAbilityAtSource, c
 import { containsDeckRecycleReplayGrowthPrivilegedNode, isAcceptedDeckRecycleReplayGrowthAbility, isAcceptedAutomaticRecycleKeepGainCounterAbility, isAcceptedSpendCounterIgnoreBattleLossAbility, isAcceptedDiscardBasicReplayCounterAbility, isAcceptedPhysicalCardReplayGrowthAbility, sourceReplayCostStep } from './deck-recycle-replay-growth-capability';
 import { effectiveCardDefinition, dissolveTemporaryAttacks, temporaryCopySource, isClosedTemporarySource, isTemporaryContinuationAnchor, dissolvedTemporarySource, hasTemporaryCopyTarget, hasOnlyRoundHandVisibilityLifecycle } from './temporary-attacks';
 import { isCloseActiveControlledCardRequirement, isRoundPlayBonusEffect, optionalRoundPlays } from './round-play-bonus';
-import { appendRoundEffectDefeat, effectDefeatedPlayerIds, hasEffectDefeat, immuneToEffectDefeat } from './effect-defeat';
+import { appendRoundEffectDefeat, settledDefeatWitness, effectDefeatedPlayerIds, hasEffectDefeat, immuneToEffectDefeat } from './effect-defeat';
 import { acceptedAkashaBaseAbility, akashaBaseSource, akashaPermanent, akashaTemporary, akashaHasAllVessels, akashaVesselDue, initializeAkashaVessel, placeAkashaInitialOverload, putAkashaOverload, queueAkashaVessel, resolveAkashaVessel, akashaLowManaSource, akashaVesselPassiveSource, hasAkashaSkillAura, akashaHasVessel, AKASHA_S1, AKASHA_S5, AKASHA_ORIGINAL, AKASHA_S2, AKASHA_MASTER, AKASHA_FINAL, AKASHA_CLIMAX } from './akasha-vessel-base';
 import { assignedTerrainSlotIndex } from '../core/terrain-advantage';
 import { HILDR_RECALL_ABILITY, HILDR_ZONE, hildrTargetId, hildrZone, isHildrRecallAbility, hildrRecallOptions, hildrRecallZones, isHildrRecallPhysicalTarget } from './hildr-exact-recall';
@@ -10343,7 +10343,7 @@ function settleMedusaOriginalEyesAtBattleStart(s: GameState): void {
         r.preventEffects) continue;
     const targetPlayerIds = s.players.filter(enemy => enemy.id !== p.id && enemy.status === 'active' &&
       presentInExactField(s, enemy.id, enemy.locationId, battlefieldId) && r.usedAbilities[MEDUSA_HISTORY_PREFIX + enemy.id] !== round &&
-      !immuneToEffectDefeat(s, enemy.id, battlefieldId) && !isProtectedFromOpponentEffects(s, enemy.id, p.id))
+      !isProtectedFromOpponentEffects(s, enemy.id, p.id))
       .map(enemy => enemy.id);
     if (targetPlayerIds.length) (r.pendingPreBattleDefeats ??= []).push({
       round, battlefieldId, controllerId: p.id, sourceCardId: c.instanceId,
@@ -13942,8 +13942,12 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
       const deck=s.cards.filter(c=>c.ownerPlayerId===target.id && c.zone==='deck');
       const remove=deck.slice(0,Math.ceil(Number(size)/4));
       remove.forEach(c=>moveCard(s,c.instanceId,'removed_from_game'));
-      if (remove.length===deck.length && !immuneToEffectDefeat(s,target.id,field))
+      if (remove.length===deck.length) {
+        const witness=settledDefeatWitness({round:s.round.roundNumber,battlefieldId:field,controllerId:ctx.controllerId,
+          sourceCardId:ctx.sourceCardId,sourceDefinitionId:source.definitionId,abilityId:ctx.abilityId,targetPlayerIds:[target.id]});
+        if (!doHasProcessedEvent(r.processedEvents,witness)) appendProcessedKey(r.processedEvents,witness);
         recordDirectEffectDefeat(s,ctx,field,[target.id]);
+      }
       break;
     }
     case NERO_ORDER: {
@@ -22883,7 +22887,7 @@ export function offerCarmillaBloodbathFromManaOverflow(s: GameState, firstNewOrd
   }
 }
 
-function offerDirectCarmillaBloodbath(s: GameState, actor: string, ordinal: number): void {
+export function offerDirectCarmillaBloodbath(s: GameState, actor: string, ordinal: number): void {
   const r = runtime(s);
   if (r.responseWindows.some(w => w.controllerId === actor && isCarmillaBloodbathWindow(w))) return;
   const offer = buildCarmillaBloodbathWindow(s, actor, ordinal);

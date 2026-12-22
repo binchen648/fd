@@ -34,7 +34,7 @@ import { ishtarClaims, ishtarClaimSource, ISHTAR_NP, ISHTAR_CLAIM, ishtarMarker 
 import { capturePowerEchoes, isSuppressedSealPowerContribution } from '../ability/interpreter';
 import { effectiveCardDefinition } from '../ability/temporary-attacks';
 import { isUninitializedCardValue } from '../ability/interpreter';
-import { effectDefeatedPlayerIds, immuneToEffectDefeat } from '../ability/effect-defeat';
+import { commitDelayedDefeatFact, effectDefeatedPlayerIds, immuneToEffectDefeat } from '../ability/effect-defeat';
 import { matchesCarmillaPresenceAttackPayment, matchesFrozenPresencePower } from '../ability/carmilla-native-bloodbath';
 import starterPack from "../data/cards/starter-pack.json";
 import type {
@@ -51,7 +51,7 @@ import type { VisibilityState } from "../schema/visibility";
 import type { ResolverResult } from "./resolver-contracts";
 import { getLocationById } from "./map-engine";
 import { isPresenceConcealmentDeclaration } from '../ability/presence-concealment-declaration';
-import { settleDeclaredPresenceConcealment, blocksOpponentPowerReduction, withoutInvalidPendingMysticEyes, calculateCardPower, cardManaCost, classifyCardPlay, liveOngoing, subjectPlayerIds, hasActiveRuleModifier, matchingActiveRuleModifiers, processAbilityEvent, isProtectedFromOpponentEffects, protectedFromOngoingSkillUse, okitaWeaknessHandIds, revealOkitaBattleWeakness, discardRevealedOkitaBattleWeakness } from '../ability/interpreter';
+import { offerDirectCarmillaBloodbath, settleDeclaredPresenceConcealment, blocksOpponentPowerReduction, withoutInvalidPendingMysticEyes, calculateCardPower, cardManaCost, classifyCardPlay, liveOngoing, subjectPlayerIds, hasActiveRuleModifier, matchingActiveRuleModifiers, processAbilityEvent, isProtectedFromOpponentEffects, protectedFromOngoingSkillUse, okitaWeaknessHandIds, revealOkitaBattleWeakness, discardRevealedOkitaBattleWeakness } from '../ability/interpreter';
 import { isScoredEventCountVpAbility, isAcceptedRoundActiveAttackPaidCostCombatPowerAbility, isAcceptedStaticCombatRewardDistributionAbility } from '../ability/loader';
 import { roundTotalPowerAdjustment } from '../ability/outer-god-life';
 import { clearTransientCardTransformState, getEffectiveCardAttributes } from '../ability/card-instance-state';
@@ -431,6 +431,12 @@ function consumePreBattleDefeats(s: GameState, field: CombatResolutionInput['bat
   });
 }
 
+function assignPreBattleDefeats(s:GameState, entries:PendingPreBattleDefeat[], participants:Set<string>):void {
+  for(const e of entries){
+    const issued=commitDelayedDefeatFact(s,e,applicablePreBattleDefeatTargets(s,e).filter(id=>participants.has(id)));
+    if (issued) for (const id of issued.assignedTargetIds) offerDirectCarmillaBloodbath(s,id,issued.ordinal);
+  }
+}
 function applicablePreBattleDefeatTargets(s: GameState, entry: PendingPreBattleDefeat): string[] {
   // Only physical player abilities carry opponent-ability immunity. Keep the
   // recorded controller (not current card control, or the event's revealer).
@@ -1313,6 +1319,7 @@ export function resolveBattlefield(
     const matchingPendingPreBattle = allPendingPreBattle.filter((entry) =>
       entry.round === state.round.roundNumber && entry.battlefieldId === input.battlefieldId);
     const participantIds = new Set(participants.map((participant) => participant.playerId));
+    assignPreBattleDefeats(state,matchingPendingPreBattle,participantIds);
     const preBattleTargets = [...new Set([
       ...matchingPendingPreBattle.flatMap((entry) => applicablePreBattleDefeatTargets(state, entry)),
       ...effectDefeatedPlayerIds(state, input.battlefieldId),
@@ -1455,6 +1462,7 @@ export function resolveBattlefield(
       : !matchingPendingPresence.every(entry=>matchesFrozenPresencePower(entry,currentPowerRows))) {
     throw new Error('Presence Concealment frozen battle Power snapshot changed before settlement');
   }
+
   const presenceTargets = [...new Set(matchingPendingPresence.flatMap(entry => {
     const source=settlementState.cards.find(card => card.instanceId===entry.sourceCardId);
     const ability=source && settlementState.abilityRuntime?.pack.cards[source.definitionId]?.abilities.find(a => a.id===entry.abilityId);
@@ -1470,6 +1478,7 @@ export function resolveBattlefield(
   const matchingPendingPreBattle = allPendingPreBattle.filter((entry) =>
     entry.round === settlementState.round.roundNumber && entry.battlefieldId === input.battlefieldId);
   const participantIds = new Set(ranked.map((participant) => participant.playerId));
+  assignPreBattleDefeats(settlementState,matchingPendingPreBattle,participantIds);
   const preBattleTargets = [...new Set([
       ...matchingPendingPreBattle.flatMap((entry) => applicablePreBattleDefeatTargets(settlementState, entry)),
       ...effectDefeatedPlayerIds(settlementState, input.battlefieldId),
@@ -1480,6 +1489,8 @@ export function resolveBattlefield(
     ignoresBattleLossEffects(settlementState, playerId, input.battlefieldId));
   const defeatedPreBattleTargets = preBattleTargets.filter((playerId) => !ignoredPreBattleTargets.includes(playerId));
 
+  for (const e of matchingPendingPresence) commitDelayedDefeatFact(settlementState,e,e.targetPlayerIds.filter(id=>
+    !isProtectedFromOpponentEffects(settlementState,id,e.controllerId,input.battlefieldId)));
   const battleResult = buildBattleResultFromRanked(
     settlementState, input.battlefieldId, ranked, participants, defeatedPresenceTargets, defeatedPreBattleTargets);
   if (battleResult && offerBattleLossWaivers(settlementState, battleResult)) {
