@@ -1,6 +1,12 @@
 import type { MatchRoomProjection, MatchRoomSnapshot } from '@fd/rules/match-room';
 import type { ClientRoomMessage } from '@fd/rules/match-room-protocol';
-import type { LocalRoomCreateOptions, LocalRoomRuntime } from './local-room-runtime';
+import type {
+  LocalAiBatchBoundary,
+  LocalAiBatchOutcome,
+  LocalAiStepOutcome,
+  LocalRoomCreateOptions,
+  LocalRoomRuntime,
+} from './local-room-runtime';
 import {
   defaultLocalRoomSaveStore,
   type LocalRoomSaveStore,
@@ -186,6 +192,8 @@ export interface LocalRoomSessionOptions {
   /** Override step delay (ms) for deterministic fast tests. */
   aiStepDelayMs?: number;
   autoSave?: boolean;
+  /** Batch consecutive AI microsteps inside one Worker request. Defaults to true. */
+  batchAiSteps?: boolean;
 }
 
 type InitSpec =
@@ -207,6 +215,7 @@ export class LocalRoomSession implements RoomSession {
   private readonly initSpec: InitSpec;
   private readonly saveStore: LocalRoomSaveStore;
   private readonly autoSave: boolean;
+  private readonly batchAiSteps: boolean;
   private readonly customTransport?: LocalWorkerTransport;
   private readonly fixedAiStepDelayMs?: number;
   private readonly listeners = new Set<RoomSessionListener>();
@@ -235,11 +244,11 @@ export class LocalRoomSession implements RoomSession {
   private aiPausedUntilHumanAction = false;
   private lastAiCue: RoomAiCue | null = null;
   private lastAiActionType: string | undefined;
+  private lastAiBoundary: LocalAiBatchBoundary | undefined;
 
   // Draft deadline sweep & autosave debounce
   private draftTimerId: ReturnType<typeof setInterval> | null = null;
   private saveDebounceTimer: ReturnType<typeof setTimeout> | null = null;
-  private saveDirty = false;
 
   private boundVisibilityHandler: (() => void) | null = null;
   private boundPageHideHandler: (() => void) | null = null;
@@ -255,6 +264,7 @@ export class LocalRoomSession implements RoomSession {
     this.aiSpeed = options.aiSpeed ?? 1;
     this.fixedAiStepDelayMs = options.aiStepDelayMs;
     this.autoSave = options.autoSave ?? true;
+    this.batchAiSteps = options.batchAiSteps ?? true;
   }
 
   get connectionState(): RoomConnectionState {
@@ -347,7 +357,6 @@ export class LocalRoomSession implements RoomSession {
       clearTimeout(this.saveDebounceTimer);
       this.saveDebounceTimer = null;
     }
-    this.saveDirty = false;
     const snapshot = await this.requestSnapshot();
     const meta = this.buildSaveMeta(this._projection);
     await this.saveStore.save(snapshot, meta);
@@ -452,6 +461,7 @@ export class LocalRoomSession implements RoomSession {
         this._projection = result.projection;
         this.lastAiCue = null;
         this.lastAiActionType = undefined;
+        this.lastAiBoundary = undefined;
         this.emit({ type: 'ai_cue', cue: null });
         this.syncDraftTimer();
         this.emit({
@@ -473,38 +483,14 @@ export class LocalRoomSession implements RoomSession {
         return;
       }
       case 'ai_step_result': {
-        this.aiStepInFlight = false;
-        const { outcome } = response;
-        const previousProjection = this._projection;
-        this.lastAiCue = outcome.cue;
-        this.lastAiActionType = outcome.actionType;
-        this.emit({ type: 'ai_cue', cue: outcome.cue });
-        if (outcome.acted || outcome.projection.status === 'ended') {
-          this._projection = outcome.projection;
-          this.emit({
-            type: 'projection',
-            roomId: this.roomId,
-            version: outcome.version,
-            projection: outcome.projection,
-          });
-        }
-        const paused =
-          outcome.stopped || outcome.error || outcome.projection.status !== 'running';
-        const previousMatch = previousProjection?.match;
-        const currentMatch = outcome.projection.match;
-        const phaseOrRoundChanged =
-          !!previousMatch && !!currentMatch &&
-          (previousMatch.phase !== currentMatch.phase ||
-            previousMatch.round !== currentMatch.round);
-        if (this.autoSave && (paused || phaseOrRoundChanged)) {
-          this.scheduleSave(0);
-        }
-        if (paused) {
-          this.aiPausedUntilHumanAction = true;
-          this.cancelAiSchedule();
-        } else {
-          this.scheduleNextAiStep();
-        }
+        const outcome = response.outcome;
+        this.handleAiOutcome(outcome, outcome.cue ? [outcome.cue] : []);
+        return;
+      }
+      case 'ai_batch_result': {
+        const outcome = response.outcome;
+        const cues = outcome.cues ?? (outcome.cue ? [outcome.cue] : []);
+        this.handleAiOutcome(outcome, cues);
         return;
       }
       case 'draft_tick_result': {
@@ -545,6 +531,41 @@ export class LocalRoomSession implements RoomSession {
     }
   }
 
+  private handleAiOutcome(
+    outcome: LocalAiStepOutcome | LocalAiBatchOutcome,
+    cues: RoomAiCue[],
+  ): void {
+    this.aiStepInFlight = false;
+    this.lastAiCue = cues.length ? cues[cues.length - 1]! : outcome.cue;
+    this.lastAiActionType = outcome.actionType;
+    this.lastAiBoundary = 'boundary' in outcome ? outcome.boundary : undefined;
+    if (cues.length) {
+      for (const cue of cues) this.emit({ type: 'ai_cue', cue });
+    } else {
+      this.emit({ type: 'ai_cue', cue: outcome.cue });
+    }
+    if (outcome.acted || outcome.projection.status === 'ended') {
+      this._projection = outcome.projection;
+      this.emit({
+        type: 'projection',
+        roomId: this.roomId,
+        version: outcome.version,
+        projection: outcome.projection,
+      });
+    }
+    const paused =
+      outcome.stopped || outcome.error || outcome.projection.status !== 'running';
+    if (this.autoSave && paused) {
+      this.scheduleSave(0);
+    }
+    if (paused) {
+      this.aiPausedUntilHumanAction = true;
+      this.cancelAiSchedule();
+    } else {
+      this.scheduleNextAiStep();
+    }
+  }
+
   private requestSnapshot(): Promise<MatchRoomSnapshot> {
     if (!this.transport) {
       return Promise.reject(new Error('Local transport not initialized'));
@@ -556,8 +577,13 @@ export class LocalRoomSession implements RoomSession {
     });
   }
 
+  private isBatchChunkContinuation(): boolean {
+    return this.lastAiBoundary === 'max_steps' || this.lastAiBoundary === 'time_budget';
+  }
+
   private computeAiStepDelay(): number {
     if (this.fixedAiStepDelayMs !== undefined) return this.fixedAiStepDelayMs;
+    if (this.isBatchChunkContinuation()) return 0;
     if (this.lastAiCue?.confirmed) return [260, 650, 320][this.aiSpeed]!;
     if (this.lastAiActionType === 'stage_attack_card') return [60, 280, 140][this.aiSpeed]!;
     return [0, 240, 120][this.aiSpeed]!;
@@ -592,7 +618,10 @@ export class LocalRoomSession implements RoomSession {
         return;
       }
       this.aiStepInFlight = true;
-      this.transport.postMessage({ id: ++this.reqSeq, type: 'step_ai' });
+      this.transport.postMessage({
+        id: ++this.reqSeq,
+        type: this.batchAiSteps ? 'step_ai_batch' : 'step_ai',
+      });
     };
 
     const scheduleTimer = () => {
@@ -604,7 +633,8 @@ export class LocalRoomSession implements RoomSession {
     const browserFrame =
       typeof window !== 'undefined' &&
       typeof window.requestAnimationFrame === 'function' &&
-      this.fixedAiStepDelayMs === undefined;
+      this.fixedAiStepDelayMs === undefined &&
+      !this.isBatchChunkContinuation();
     if (browserFrame && this.aiSpeed !== 0) {
       this.aiFrameId = window.requestAnimationFrame(() => {
         this.aiFrameId = null;
@@ -654,7 +684,6 @@ export class LocalRoomSession implements RoomSession {
   }
 
   private scheduleSave(delayMs: number): void {
-    this.saveDirty = true;
     if (this.saveDebounceTimer !== null) {
       clearTimeout(this.saveDebounceTimer);
     }

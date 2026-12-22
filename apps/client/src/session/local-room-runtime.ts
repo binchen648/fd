@@ -12,6 +12,16 @@ import type { ClientRoomMessage } from '@fd/rules/match-room-protocol';
 import type { RoomAiCue } from './room-session';
 
 export const MAX_CONSECUTIVE_AI_NOOPS = 3;
+export const MAX_BATCH_STEPS = 32;
+export const AI_BATCH_BUDGET_MS = 120;
+
+export type LocalAiBatchBoundary =
+  | 'confirmed'
+  | 'phase_or_round'
+  | 'max_steps'
+  | 'time_budget'
+  | 'paused'
+  | 'error';
 
 const AI_PUBLIC_LABELS: Record<string, string> = {
   deploy_player: '部署',
@@ -45,6 +55,21 @@ export interface LocalAiStepOutcome {
   version: number;
 }
 
+export interface LocalAiBatchOutcome {
+  acted: boolean;
+  stopped: boolean;
+  error: boolean;
+  circuitBroken: boolean;
+  boundary: LocalAiBatchBoundary;
+  steps: number;
+  actionType?: string;
+  playerId?: string;
+  cue: RoomAiCue | null;
+  cues: RoomAiCue[];
+  projection: MatchRoomProjection;
+  version: number;
+}
+
 export type LocalRuntimeDispatchResult =
   | {
       kind: 'projection';
@@ -67,20 +92,54 @@ export type LocalRuntimeDispatchResult =
       message: string;
     };
 
-function stateFingerprint(projection: MatchRoomProjection): string {
-  const m = projection.match;
-  return JSON.stringify([
-    projection.status,
-    m?.view.revision ?? -1,
-    m?.latestVisualEventSeq ?? -1,
-    m?.round ?? 0,
-    m?.phase ?? '',
-    m?.priorityPlayerId ?? '',
-    m?.view.pendingDecision?.id ?? '',
-    m?.view.responseWindow?.id ?? '',
-    m?.logs.length ?? 0,
-    m?.logs[m.logs.length - 1]?.id ?? '',
-  ]);
+function nowMs(): number {
+  return typeof performance !== 'undefined' && typeof performance.now === 'function'
+    ? performance.now()
+    : Date.now();
+}
+
+function stateDigest(room: MatchRoom): string {
+  const session = room.session;
+  if (!session) return room.status;
+  const state = session.state;
+  const runtime = state.abilityRuntime;
+  const lastLog = session.logs[session.logs.length - 1];
+  return [
+    room.status,
+    runtime?.revision ?? -1,
+    state.round.roundNumber,
+    state.round.activePhase,
+    state.round.prioritySeat ?? -1,
+    runtime?.pendingDecision?.id ?? '',
+    runtime?.responseWindows?.[0]?.id ?? '',
+    session.logs.length,
+    lastLog?.id ?? '',
+    runtime?.events.length ?? 0,
+    runtime?.processedEvents?.length ?? 0,
+    session.replay.length,
+    session.battleHistory.length,
+  ].join('|');
+}
+
+function currentVisualSeq(room: MatchRoom): number {
+  const session = room.session as unknown as { visualEventSeq?: unknown } | undefined;
+  return typeof session?.visualEventSeq === 'number' ? session.visualEventSeq : 0;
+}
+
+function hasVisibleAiCardPlay(room: MatchRoom, beforeSeq: number, afterSeq: number): boolean {
+  const session = room.session as unknown as {
+    visualEvents?: Array<{ seq?: number; kind?: string; actorPlayerId?: string; visibility?: string }>;
+  } | undefined;
+  return (session?.visualEvents ?? []).some(
+    (event) =>
+      typeof event.seq === 'number' &&
+      event.seq > beforeSeq &&
+      event.seq <= afterSeq &&
+      event.kind === 'card_played' &&
+      !!event.actorPlayerId &&
+      event.visibility !== 'owner_only' &&
+      room.seats.some((seat) => seat.playerId === event.actorPlayerId && seat.controller === 'ai'),
+  );
 }
 
 function buildAiCue(
@@ -90,6 +149,7 @@ function buildAiCue(
   actionType: string | undefined,
   error: boolean,
   circuitBroken: boolean,
+  afterSeq = Infinity,
 ): RoomAiCue | null {
   if (circuitBroken) {
     return { label: 'AI 已暂停：触发连续空转熔断保护', error: true };
@@ -100,6 +160,7 @@ function buildAiCue(
   const played = projection.match?.recentVisualEvents?.find(
     (event) =>
       event.seq > beforeSeq &&
+      event.seq <= afterSeq &&
       event.kind === 'card_played' &&
       event.actorPlayerId &&
       projection.seats.some(
@@ -354,10 +415,10 @@ export class LocalRoomRuntime {
     }
 
     const beforeSeq = beforeProjection.match?.latestVisualEventSeq ?? 0;
-    const beforeFp = stateFingerprint(beforeProjection);
+    const beforeFp = stateDigest(this.room);
     const step = this.room.stepSoloAi(this.hostClientId);
     const afterProjection = this.getProjection();
-    const afterFp = stateFingerprint(afterProjection);
+    const afterFp = stateDigest(this.room);
 
     const terminalAiError =
       step.pauseReason === 'backend_rejection' ||
@@ -400,6 +461,183 @@ export class LocalRoomRuntime {
       playerId: step.playerId,
       cue: buildAiCue(beforeSeq, afterProjection, step.playerId, step.actionType, error, this.circuitBroken),
       projection: afterProjection,
+      version: this.version,
+    };
+  }
+
+  stepAiBatch(options: { maxSteps?: number; budgetMs?: number } = {}): LocalAiBatchOutcome {
+    const maxSteps = Math.max(1, Math.min(MAX_BATCH_STEPS, Math.floor(options.maxSteps ?? MAX_BATCH_STEPS)));
+    const budgetMs = Math.max(0, options.budgetMs ?? AI_BATCH_BUDGET_MS);
+    const startedAt = nowMs();
+    if (this.closed || this.room.status !== 'running') {
+      const projection = this.getProjection();
+      return {
+        acted: false,
+        stopped: true,
+        error: false,
+        circuitBroken: false,
+        boundary: 'paused',
+        steps: 0,
+        cue: null,
+        cues: [],
+        projection,
+        version: this.version,
+      };
+    }
+    if (this.circuitBroken) {
+      const projection = this.getProjection();
+      const cue = buildAiCue(0, projection, undefined, undefined, true, true);
+      const cues = cue ? [cue] : [];
+      return {
+        acted: false,
+        stopped: true,
+        error: true,
+        circuitBroken: true,
+        boundary: 'error',
+        steps: 0,
+        cue: cues[cues.length - 1] ?? null,
+        cues,
+        projection,
+        version: this.version,
+      };
+    }
+
+    const records: Array<{
+      beforeSeq: number;
+      afterSeq: number;
+      playerId?: string;
+      actionType?: string;
+      error: boolean;
+      circuitBroken: boolean;
+    }> = [];
+    let actedAny = false;
+    let steps = 0;
+    let stopped = false;
+    let error = false;
+    let boundary: LocalAiBatchBoundary = 'max_steps';
+    let lastActionType: string | undefined;
+    let lastPlayerId: string | undefined;
+
+    while (steps < maxSteps) {
+      if (this.closed || this.room.status !== 'running') {
+        stopped = true;
+        boundary = 'paused';
+        break;
+      }
+      if (this.circuitBroken) {
+        stopped = true;
+        error = true;
+        boundary = 'error';
+        break;
+      }
+      const beforeSeq = currentVisualSeq(this.room);
+      const beforeFp = stateDigest(this.room);
+      const beforePhase = this.room.session?.state.round.activePhase;
+      const beforeRound = this.room.session?.state.round.roundNumber;
+
+      const step = this.room.stepSoloAi(this.hostClientId);
+      steps += 1;
+      const afterSeq = currentVisualSeq(this.room);
+      const afterFp = stateDigest(this.room);
+      const afterPhase = this.room.session?.state.round.activePhase;
+      const afterRound = this.room.session?.state.round.roundNumber;
+
+      const terminalAiError =
+        step.pauseReason === 'backend_rejection' ||
+        step.pauseReason === 'no_legal_action' ||
+        step.pauseReason === 'state_loop';
+      const stateUnchanged = beforeFp === afterFp;
+      const duplicateAct = step.acted && stateUnchanged;
+      const unexpectedNoOp =
+        !step.acted &&
+        step.pauseReason !== 'human_input' &&
+        step.pauseReason !== 'match_complete' &&
+        step.pauseReason !== 'host_directive';
+
+      if (terminalAiError || duplicateAct || unexpectedNoOp) {
+        this.consecutiveNoOps += 1;
+        if (this.consecutiveNoOps >= MAX_CONSECUTIVE_AI_NOOPS || terminalAiError) {
+          this.circuitBroken = true;
+        }
+      } else if (step.acted && afterFp !== this.lastAiFingerprint) {
+        this.consecutiveNoOps = 0;
+        this.lastAiFingerprint = afterFp;
+      } else if (!step.acted) {
+        this.consecutiveNoOps = 0;
+      }
+
+      const refreshed = (step.acted && !duplicateAct) || step.pauseReason === 'match_complete';
+      if (refreshed) this.version += 1;
+      if (step.acted && !duplicateAct) actedAny = true;
+      lastActionType = step.actionType;
+      lastPlayerId = step.playerId;
+
+      const stepStopped = !step.acted || this.circuitBroken || duplicateAct;
+      const stepError = terminalAiError || this.circuitBroken;
+      records.push({
+        beforeSeq,
+        afterSeq,
+        playerId: step.playerId,
+        actionType: step.actionType,
+        error: stepError,
+        circuitBroken: this.circuitBroken,
+      });
+
+      if (stepStopped || stepError) {
+        stopped = stepStopped;
+        error = stepError;
+        boundary = stepError ? 'error' : 'paused';
+        break;
+      }
+      if (this.room.status !== 'running') {
+        stopped = true;
+        boundary = 'paused';
+        break;
+      }
+      if (hasVisibleAiCardPlay(this.room, beforeSeq, afterSeq)) {
+        boundary = 'confirmed';
+        break;
+      }
+      if (afterPhase !== beforePhase || afterRound !== beforeRound) {
+        boundary = 'phase_or_round';
+        break;
+      }
+      if (steps >= maxSteps) {
+        boundary = 'max_steps';
+        break;
+      }
+      if (nowMs() - startedAt >= budgetMs) {
+        boundary = 'time_budget';
+        break;
+      }
+    }
+
+    const projection = this.getProjection();
+    const cues = records
+      .map((record) =>
+        buildAiCue(
+          record.beforeSeq,
+          projection,
+          record.playerId,
+          record.actionType,
+          record.error,
+          record.circuitBroken,
+          record.afterSeq,
+        ),
+      )
+      .filter((cue): cue is RoomAiCue => !!cue);
+    return {
+      acted: actedAny,
+      stopped,
+      error,
+      circuitBroken: this.circuitBroken,
+      boundary,
+      steps,
+      actionType: lastActionType,
+      playerId: lastPlayerId,
+      cue: cues[cues.length - 1] ?? null,
+      cues,
+      projection,
       version: this.version,
     };
   }

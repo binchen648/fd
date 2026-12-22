@@ -410,7 +410,7 @@ describe('LocalRoomSession (offline 1+6 AI, privacy, save/resume, zero network)'
     const saveSpy = vi.spyOn(saveStore, 'save');
     const session = await createLocalRoomSession(
       { roomId: 'FD-LOCAL-AUTOSAVE', roomName: '自动存档边界', seed: 20260904, hostClientId: 'host', hostName: '御主' },
-      { saveStore, transport: transport as never, aiStepDelayMs: 0, autoSave: true },
+      { saveStore, transport: transport as never, aiStepDelayMs: 0, autoSave: true, batchAiSteps: false },
     );
     activeSessions.push(session);
     await waitForCondition(() =>
@@ -421,7 +421,7 @@ describe('LocalRoomSession (offline 1+6 AI, privacy, save/resume, zero network)'
     expect(saveSpy).toHaveBeenCalledTimes(2);
   });
 
-  it('saves an autosave checkpoint on AI phase or round transitions without saving every step', async () => {
+  it('defers autosave across AI phase transitions until priority returns to the human', async () => {
     const { transport, requests, saveStore } = autosaveHarness([
       { acted: true, stopped: false, phase: 'action' },
       { acted: true, stopped: false, phase: 'battle' },
@@ -430,13 +430,13 @@ describe('LocalRoomSession (offline 1+6 AI, privacy, save/resume, zero network)'
     const saveSpy = vi.spyOn(saveStore, 'save');
     const session = await createLocalRoomSession(
       { roomId: 'FD-LOCAL-AUTOSAVE', roomName: '自动存档边界', seed: 20260904, hostClientId: 'host', hostName: '御主' },
-      { saveStore, transport: transport as never, aiStepDelayMs: 0, autoSave: true },
+      { saveStore, transport: transport as never, aiStepDelayMs: 0, autoSave: true, batchAiSteps: false },
     );
     activeSessions.push(session);
     await waitForCondition(() =>
-      requests.filter((request) => request.type === 'step_ai').length === 3 && saveSpy.mock.calls.length >= 3);
+      requests.filter((request) => request.type === 'step_ai').length === 3 && saveSpy.mock.calls.length >= 2);
     await new Promise((resolve) => setTimeout(resolve, 10));
-    // Initial checkpoint + phase transition checkpoint + final human-input checkpoint.
-    expect(saveSpy).toHaveBeenCalledTimes(3);
+    // Initial checkpoint + final human-input checkpoint; the battle transition does not save mid-AI.
+    expect(saveSpy).toHaveBeenCalledTimes(2);
   });
 });

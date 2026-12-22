@@ -2,6 +2,7 @@ import type { MatchRoomProjection, MatchRoomSnapshot } from '@fd/rules/match-roo
 import type { ClientRoomMessage } from '@fd/rules/match-room-protocol';
 import {
   LocalRoomRuntime,
+  type LocalAiBatchOutcome,
   type LocalAiStepOutcome,
   type LocalRoomCreateOptions,
   type LocalRuntimeDispatchResult,
@@ -12,6 +13,7 @@ export type LocalWorkerRequest =
   | { id: number; type: 'init_restore'; snapshot: MatchRoomSnapshot }
   | { id: number; type: 'dispatch'; message: ClientRoomMessage }
   | { id: number; type: 'step_ai' }
+  | { id: number; type: 'step_ai_batch'; maxSteps?: number; budgetMs?: number }
   | { id: number; type: 'tick_draft'; now: number }
   | { id: number; type: 'export_snapshot' }
   | { id: number; type: 'destroy' };
@@ -28,6 +30,7 @@ export type LocalWorkerResponse =
   | { id: number; type: 'init_error'; message: string }
   | { id: number; type: 'dispatch_result'; result: LocalRuntimeDispatchResult }
   | { id: number; type: 'ai_step_result'; outcome: LocalAiStepOutcome }
+  | { id: number; type: 'ai_batch_result'; outcome: LocalAiBatchOutcome }
   | {
       id: number;
       type: 'draft_tick_result';
@@ -108,6 +111,14 @@ function handleRequest(req: LocalWorkerRequest): LocalWorkerResponse | null {
         id: req.id,
         type: 'ai_step_result',
         outcome: runtime.stepAi(),
+      };
+    }
+    case 'step_ai_batch': {
+      if (!runtime) return null;
+      return {
+        id: req.id,
+        type: 'ai_batch_result',
+        outcome: runtime.stepAiBatch({ maxSteps: req.maxSteps, budgetMs: req.budgetMs }),
       };
     }
     case 'tick_draft': {
