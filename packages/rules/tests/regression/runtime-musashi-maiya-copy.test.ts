@@ -3,7 +3,7 @@ import {createPostOpeningSession, humans, referenceSevenMasters, referenceSevenS
 import {restoreMatchSession} from '../../src/match-session';
 import {currentDeploymentBonus} from '../../src/core/terrain-advantage';
 import {advanceAbilityPhase} from '../../src/ability/interpreter';
-it('Maiya/Musashi copies her formally appended Supporting Fire, then voluntarily uses the copy',()=>{
+it.each(['original','copy'] as const)('Maiya/Musashi independently activates both Supporting Fire instances (%s first)',first=>{
  const auth={persistenceSecret:'musashi-maiya',persistenceScope:'copy'};
  let m=createPostOpeningSession({...auth,startingMasterIds:['master.maiya',...referenceSevenMasters.filter(id=>id!=='master.maiya')],startingServantIds:['servant.musashi',...referenceSevenServants.slice(1)],humanPlayerIds:humans,preserveRosterOrder:true,eventPoolId:'event-set.midsummer'});
  const s=m.state;
@@ -36,8 +36,19 @@ it('Maiya/Musashi copies her formally appended Supporting Fire, then voluntarily
  expect(currentDeploymentBonus(m.state,'p1')).toBe(3);
  expect(m.getPlayerView('p1').legalActions).toContainEqual(expect.objectContaining(ability));
  expect(m.dispatchPlayerAction('p2',ability).ok).toBe(false);
- send(ability);expect(currentDeploymentBonus(m.state,'p1')).toBe(8);expect(m.state.players[0]!.vp).toBe(vp);
- expect(m.dispatchPlayerAction('p1',ability).ok).toBe(false);
+ const original={...ability,cardInstanceId:shot.instanceId};
+ expect(original.cardInstanceId).not.toBe(ability.cardInstanceId);
+ const [one,two]=first==='original'?[original,ability]:[ability,original];
+ send(one);
+ expect(currentDeploymentBonus(m.state,'p1')).toBe(8);
+ expect(m.dispatchPlayerAction('p1',one).ok).toBe(false);
+ m=restoreMatchSession(m.serializeSession(),auth);
+ expect(m.getPlayerView('p1').legalActions).toContainEqual(expect.objectContaining(two));
+ send(two);
+ // Base additions occupy one layer before both live multipliers: (3 + 1 + 1) * 2 * 2.
+ expect(currentDeploymentBonus(m.state,'p1')).toBe(20);
+ expect(m.state.players[0]!.vp).toBe(vp);
+ expect(m.dispatchPlayerAction('p1',two).ok).toBe(false);
  advanceAbilityPhase(m.state,'round_end');
  expect(m.state.cards.some(c=>c.instanceId===copy.instanceId)).toBe(false);
 });
