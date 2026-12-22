@@ -118,7 +118,7 @@ describe('FD Peripheral UI (P1–P8) with Real MatchRoom Lobby, Disjoint Draft &
     expect(await screen.findByLabelText('抽取御主界面')).toBeTruthy();
     const masterRadios = within(screen.getByRole('radiogroup', { name: '御主候选卡' })).getAllByRole('radio');
     expect(masterRadios).toHaveLength(3);
-    expect(masterRadios[0]).toHaveFocus();
+    await waitFor(() => expect(masterRadios[0]).toHaveFocus());
     fireEvent.keyDown(masterRadios[0]!, { key: 'ArrowLeft' });
     expect(masterRadios[2]).toHaveFocus();
     expect(masterRadios[2]).toHaveAttribute('aria-checked', 'true');

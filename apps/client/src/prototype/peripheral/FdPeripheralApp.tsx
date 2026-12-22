@@ -18,6 +18,7 @@ import {
   defaultLocalRoomSaveStore,
   type LocalSaveMeta,
 } from '../../session/local-room-storage';
+import { usePwaLifecycle } from '../../pwa/usePwaLifecycle';
 import { V3SessionTable } from '../v3/V3SessionTable';
 import { loadCompiledCandidatePool } from '../v3/sandbox/roster-candidate-pool';
 import { useSystemReducedMotion } from '../v3/TableAccess';
@@ -61,6 +62,7 @@ export function FdPeripheralApp({ closedRoomNotice }: { closedRoomNotice?: strin
   const [settings, setSettings] = useState<PeripheralSettings>(() => loadPeripheralSettings());
   const systemReduceMotion = useSystemReducedMotion();
   const reduceMotion = systemReduceMotion || settings.reduceMotion;
+  const pwa = usePwaLifecycle();
   const [initialEntry, setInitialEntry] = useState(() => closedRoomNotice ? {} : (peekPreparedRoomEntry() ?? loadRemoteRoomEntry()));
   const [route, setRoute] = useState<PeripheralRoute>(closedRoomNotice || initialEntry.roomId || initialEntry.oldEntry ? 'lobby' : 'menu');
   const [previousRoute, setPreviousRoute] = useState<PeripheralRoute>('menu');
@@ -963,12 +965,55 @@ export function FdPeripheralApp({ closedRoomNotice }: { closedRoomNotice?: strin
             </main>
             <footer className="fd-peri-menu-footer">
               <span>FD Build v1.0 · {compiled.masters.length} 御主 / {compiled.servants.length} 从者 · Phaser 4 + A-Track Runtime</span>
-              <span className="fd-peri-conn-pill">
-                <span className="fd-peri-conn-dot" />
-                真实联机协议 + 本地 AI 替身已就绪
-              </span>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                {pwa.canInstall && (
+                  <button
+                    type="button"
+                    className="fd-peri-btn is-sm"
+                    onClick={() => void pwa.promptInstall()}
+                  >
+                    ⬇ 安装应用
+                  </button>
+                )}
+                <span className="fd-peri-conn-pill">
+                  <span className="fd-peri-conn-dot" />
+                  {pwa.offlineReady ? '离线引擎已就绪 · 支持断网单人' : '真实联机协议 + 本地 AI 替身已就绪'}
+                </span>
+              </div>
             </footer>
           </>
+        )}
+
+        {pwa.needRefresh && route !== 'playing' && (
+          <div
+            className="fd-peri-notice"
+            role="status"
+            style={{
+              position: 'fixed',
+              bottom: 18,
+              right: 18,
+              zIndex: 60,
+              display: 'flex',
+              alignItems: 'center',
+              gap: 10,
+            }}
+          >
+            <span>发现新版本，可安全刷新更新。</span>
+            <button
+              type="button"
+              className="fd-peri-btn is-sm is-primary"
+              onClick={() => void pwa.applyUpdate()}
+            >
+              立即刷新
+            </button>
+            <button
+              type="button"
+              className="fd-peri-btn is-sm"
+              onClick={pwa.dismissUpdate}
+            >
+              稍后
+            </button>
+          </div>
         )}
 
         {/* P2: Real Lobby (Live GET /rooms directory + Local MatchRoom) */}
