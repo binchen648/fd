@@ -586,6 +586,12 @@ export function projectRemoteRoomFixture(
       label: entry.label,
     })),
     battleEvents,
+    ...(match.peekedHiddenEvents?.length ? {
+      peekedHiddenEvents: match.peekedHiddenEvents.map((row) => ({
+        ...row,
+        imageUrl: resolveCardImageUrl({ definitionId: row.definitionId, cardType: 'event' }),
+      })),
+    } : {}),
     ...(match.currentSituation ? {situation:situationFixture(match.currentSituation)} : {}),
     finalRanking: match.finalRanking,
     ...(match.outcome ? { outcome: match.outcome } : {}),

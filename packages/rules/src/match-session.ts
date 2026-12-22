@@ -534,10 +534,21 @@ export type CurrentEventPlacementView =
   | { key: string; locationId: LocationId; visibility: 'public'; definitionId: string;
       name: string; rulesText?: string; poolVp?: number };
 
+export interface PeekedHiddenEventView {
+  key: string;
+  locationId: LocationId;
+  definitionId: string;
+  name: string;
+  rulesText?: string;
+  poolVp?: number;
+}
+
 export interface MatchClientState {
   /** Anonymous counts for the viewing player's own deck, never for other seats. */
   ownDeckComposition?: OwnerDeckComposition;
   currentEventPlacements?: CurrentEventPlacementView[];
+  /** Face-down event details projected ONLY to viewers with view_face_down_events (e.g. Waver). */
+  peekedHiddenEvents?: PeekedHiddenEventView[];
   matchId: string;
   contentPack: { id: string; version: number; definitionHash: string };
   humanPlayerId: string;
@@ -4960,7 +4971,7 @@ export class MatchSession {
       ],
       zones: this.projectZones(playerId),
       ...(ownDeckComposition ? { ownDeckComposition } : {}),
-      currentEventPlacements: this.projectCurrentEventPlacements(playerId),
+      ...this.projectCurrentEventPlacementsAndPeeks(playerId),
       ...((view.phase === 'action' && !!view.legalActions.length) || view.legalActions.some(action => ['deploy_player','normal_move','skip_normal_move'].includes(action.type))
         ? { publicRouteFacts: this.projectPublicRoundRoutes() } : {}),
       ...(currentSituation ? { currentSituation } : {}),
@@ -7986,7 +7997,10 @@ export class MatchSession {
     return [...applied, ...host].filter((entry) => entry.status === 'pending' || entry.id.startsWith('directive:'));
   }
 
-  private projectCurrentEventPlacements(viewerId: string): CurrentEventPlacementView[] {
+  private projectCurrentEventPlacementsAndPeeks(viewerId: string): {
+    currentEventPlacements: CurrentEventPlacementView[];
+    peekedHiddenEvents?: PeekedHiddenEventView[];
+  } {
     const state = this.state;
     const enabled = new Set(getEnabledLocations(state.map, state.locationConfig).map(row => row.id));
     const placeKnown = canViewFaceDownEvents(state, viewerId);
@@ -7996,22 +8010,37 @@ export class MatchSession {
       copies.set(key,value);
       return key + ':' + value;
     };
-    return state.eventPlacements.flatMap((placement): CurrentEventPlacementView[] => {
+    const peekedHiddenEvents: PeekedHiddenEventView[] = [];
+    const currentEventPlacements = state.eventPlacements.flatMap((placement): CurrentEventPlacementView[] => {
       if (!enabled.has(placement.locationId)) return [];
       const locationId = placement.locationId;
-      if (placement.visibility.scope !== 'public') {
-        // Even viewers with an explicit private peek permission receive only
-        // the anonymous back in the ordinary board projection.
-        return placeKnown ? [{key:next('hidden-event:'+state.round.roundNumber+':'+locationId),locationId,visibility:'hidden'}] : [];
-      }
       const definitionId = placement.eventCardId;
       const face = eventCardById.get(definitionId);
       const name = state.abilityRuntime?.pack.eventCatalog?.[definitionId]?.name ?? face?.name ?? definitionId;
+      if (placement.visibility.scope !== 'public') {
+        if (!placeKnown) return [];
+        const hiddenKey = next('hidden-event:'+state.round.roundNumber+':'+locationId);
+        peekedHiddenEvents.push({
+          key: hiddenKey,
+          locationId,
+          definitionId,
+          name,
+          ...(face?.printedText ? { rulesText: face.printedText } : {}),
+          ...(Number.isSafeInteger(placement.victoryPoints) ? { poolVp: effectiveEventPlacementVp(placement) } : {}),
+        });
+        // Even viewers with an explicit private peek permission receive only
+        // the anonymous back in the ordinary board projection.
+        return [{ key: hiddenKey, locationId, visibility: 'hidden' }];
+      }
       const publicKey = placement.publicRevealId ?? next('visible-event:'+state.round.roundNumber+':'+locationId+':'+definitionId);
       return [{key:publicKey,locationId,visibility:'public',definitionId,name,
         ...(face?.printedText ? {rulesText:face.printedText} : {}),
         ...(Number.isSafeInteger(placement.victoryPoints) ? {poolVp:effectiveEventPlacementVp(placement)} : {})}];
     });
+    return {
+      currentEventPlacements,
+      ...(peekedHiddenEvents.length ? { peekedHiddenEvents } : {}),
+    };
   }
 
   private publicEventNotices(): MatchDirectiveView[] {
