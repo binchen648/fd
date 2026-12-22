@@ -1,5 +1,6 @@
 import { Buffer } from 'node:buffer';
 import { createHmac, timingSafeEqual } from 'node:crypto';
+import { performance } from 'node:perf_hooks';
 import { createMatchRoom, restoreMatchRoom, type MatchRoom, type MatchRoomConfig, type MatchRoomProjection, type MatchRoomSnapshot, type PersistedRoomClient, type RoomDirectoryEntry } from '@fd/rules/match-room';
 import { validateFormalMatchEventPoolId } from '@fd/rules/match-session';
 import type { ClientRoomMessage, RoomHttpResponse, ServerRoomMessage } from '@fd/rules/match-room-protocol';
@@ -16,17 +17,26 @@ const MAX_INBOUND_BYTES = 128 * 1024;
 const MAX_JOURNAL_ROWS = 100;
 const MAX_IDENTITIES = 64;
 const AI_BEAT_MS = 280;
+const MAX_AI_STEPS_PER_ALARM = 6;
+// Wall-clock guard for the batch loop (includes synchronous SQLite latency); the hard step cap bounds CPU work.
+const AI_BATCH_TIME_BUDGET_MS = 80;
+const ALARM_ERROR_BACKOFF_MS = 10_000;
 const MIN_ALARM_DELAY_MS = 250;
 const MAX_NOOP_ALARMS = 3;
-const MAX_RETIRE_ATTEMPTS = 5;
 const HOST_GRACE_MS = 60_000;
 const EMPTY_LOBBY_GRACE_MS = 60_000;
 const EMPTY_RUNNING_GRACE_MS = 3 * 60_000;
-const DIRECTORY_HEARTBEAT_MS = 30_000;
+const DIRECTORY_HEARTBEAT_MS = 4 * 60_000;
 const IDLE_MS = 2 * 60 * 60_000;
 const END_LIFETIME_MS = 15 * 60_000;
-const RETIRE_RETRY_MS = 10_000;
 const object = (body: unknown): body is Record<string, unknown> => !!body && typeof body === 'object' && !Array.isArray(body);
+export function isStorageQuotaError(error: unknown): boolean {
+  const message = error instanceof Error ? error.message : String(error ?? '');
+  return /exceeded allowed rows written|allowed rows written|storage (?:limit|quota)|sqlite_full|too many rows written/i.test(message);
+}
+function errorMessage(error: unknown): string {
+  return (error instanceof Error ? error.message : String(error ?? '')).slice(0, 300);
+}
 type WireSocket = WebSocket & { serializeAttachment(value: unknown): void; deserializeAttachment(): unknown };
 type SocketPair = new () => { 0: WireSocket; 1: WireSocket };
 type Storage = AtomicStorage & {
@@ -65,6 +75,7 @@ interface Control extends Route {
   emptySince?: number | null;
   emptyExpires?: number | null;
   noOpAlarms?: number;
+  directorySyncAt?: number | null;
   retireAttempts?: number;
 }
 interface RoomState {
@@ -196,6 +207,7 @@ export class FdMvpRoom {
       if (expected && (expected.roomId !== this.current.control.roomId || expected.generation !== this.current.control.generation)) throw new RoomHttpError(404, 'Unknown room');
       return this.current;
     }
+    const loadStarted = performance.now();
     const row = this.readRow();
     if (!row || (expected && (expected.roomId !== row.room_id || expected.generation !== row.generation))) throw new RoomHttpError(404, 'Unknown room');
     const route = { roomId: row.room_id, generation: row.generation }, derived = this.crypto(route);
@@ -206,22 +218,27 @@ export class FdMvpRoom {
     const persistence = { persistenceSecret: derived.persistenceSecret, persistenceScope: derived.persistenceScope };
     const room = restoreMatchRoom(control.lobby, persistence, false);
     const store = new DurableRoomStore(this.ctx.storage, derived.key, derived.roomScope);
+    const initialHead = control.closed ? undefined : store.head();
     let adapter: DoIncrementalRoomAdapter | undefined;
-    if (!control.closed && store.head()) {
+    if (!control.closed && initialHead) {
       adapter = DoIncrementalRoomAdapter.open(room, store, route.generation,
         new DoArchiveReader(this.ctx.storage, derived.key, derived.roomScope));
     }
     room.restoreClients(control.clients);
     const state: RoomState = { control, room, store, key: derived.key, codec: derived.codec, ...(adapter ? {adapter} : {}) };
-    if (adapter && (store.head()?.sequence ?? 0) > control.nativeSequence) {
+    if (adapter && initialHead && initialHead.sequence > control.nativeSequence) {
       const committedAt = control.pendingNativeAt ?? control.lastCommitAt;
       this.put(state,this.attachAi(state,{...control,lastCommitAt:committedAt,pendingNativeAt:null,
-        nativeSequence:store.head()!.sequence},committedAt));
+        nativeSequence:initialHead.sequence},committedAt));
     }
     this.current = state;
+    console.log(JSON.stringify({
+      event: 'fd.do.cold_load', roomId: route.roomId, generation: route.generation,
+      historySequence: initialHead?.sequence ?? 0, loadMs: Math.round((performance.now() - loadStarted) * 10) / 10,
+      hasAdapter: !!adapter,
+    }));
     return state;
   }
-  private lastDirectorySyncAt = 0;
 
   private connectedHumanCount(state: RoomState): number {
     return state.room.clients.filter(client => this.socketFor(state, client.id)).length;
@@ -253,11 +270,13 @@ export class FdMvpRoom {
     }));
   }
   private publishDirectory(state: RoomState, now = Date.now()) {
-    this.lastDirectorySyncAt = now;
-    return this.directory(state.control, 'register', this.directoryEntry(state, now)).then(() => {}, () => {});
+    const control = { ...state.control, directorySyncAt: now };
+    this.put(state, control);
+    return this.directory(control, 'register', this.directoryEntry(state, now)).then(() => {}, () => {});
   }
   private maybeHeartbeatDirectory(state: RoomState, now = Date.now()) {
-    if (now - this.lastDirectorySyncAt < DIRECTORY_HEARTBEAT_MS) return Promise.resolve();
+    const last = state.control.directorySyncAt ?? state.control.lastCommitAt ?? now;
+    if (now - last < DIRECTORY_HEARTBEAT_MS) return Promise.resolve();
     return this.publishDirectory(state, now);
   }
   private version(state: RoomState): number { return state.control.uiEvents + (state.store.head()?.sequence ?? 0); }
@@ -308,9 +327,7 @@ export class FdMvpRoom {
     const c = state.control;
     const now = Date.now();
     if (c.closed) {
-      const attempt = Math.max(0, (c.retireAttempts ?? 1) - 1);
-      const delay = RETIRE_RETRY_MS * Math.pow(2, Math.min(attempt, MAX_RETIRE_ATTEMPTS));
-      await this.ctx.storage.setAlarm(now + delay);
+      await this.ctx.storage.deleteAlarm();
       return;
     }
     const breakerTripped = (c.noOpAlarms ?? 0) >= MAX_NOOP_ALARMS;
@@ -320,12 +337,16 @@ export class FdMvpRoom {
     const aiDeadline = !breakerTripped && c.aiAt !== null && state.room.status === 'running'
       ? [c.aiAt]
       : [];
+    const directoryDeadline = state.room.status !== 'ended' && this.connectedHumanCount(state) > 0
+      ? [((c.directorySyncAt ?? c.lastCommitAt) ?? now) + DIRECTORY_HEARTBEAT_MS]
+      : [];
     const deadlines = [
       c.humanActivity + IDLE_MS,
       ...(recoveryAt !== undefined ? [recoveryAt] : []),
       ...(c.hostExpires === null ? [] : [c.hostExpires]),
       ...(typeof c.emptyExpires === 'number' ? [c.emptyExpires] : []),
       ...(state.room.status === 'ended' ? [(c.endedAt ?? c.lastCommitAt) + END_LIFETIME_MS] : []),
+      ...directoryDeadline,
       ...draftDeadline,
       ...aiDeadline,
     ];
@@ -339,16 +360,16 @@ export class FdMvpRoom {
     return (c.hostExpires !== null && now >= c.hostExpires) || emptyExpired || now >= c.humanActivity + IDLE_MS ||
       (state.room.status === 'ended' && now >= (c.endedAt ?? c.lastCommitAt) + END_LIFETIME_MS);
   }
-  private async beginNative(state: RoomState, now: number): Promise<NativeIntent> {
-    await this.arm(state, now + AI_BEAT_MS);
+  private async beginNative(state: RoomState, now: number, scheduleRecovery = true): Promise<NativeIntent> {
+    if (scheduleRecovery) await this.arm(state, now + AI_BEAT_MS);
     const prior = {control:state.control,head:state.store.head(),room:state.room,
       session:state.room.session,adapter:state.adapter};
     this.put(state,{...prior.control,pendingNativeAt:now});
     return prior;
   }
-  private finishNative(state: RoomState, control: Control, now: number) {
+  private finishNative(state: RoomState, control: Control, now: number, armAi = true) {
     this.put(state,this.attachAi(state,{...control,nativeSequence:state.store.head()!.sequence,
-      lastCommitAt:now,pendingNativeAt:null},now));
+      lastCommitAt:now,pendingNativeAt:null},now,armAi));
   }
   private abortNative(state: RoomState, prior: NativeIntent) {
     // Keep the hot object only when the authenticated head and all native
@@ -366,8 +387,8 @@ export class FdMvpRoom {
     } catch { /* either read or restoration unavailable: reload cold */ }
     this.current=undefined;
   }
-  private attachAi(state: RoomState, control: Control, now: number): Control {
-    return { ...control, aiAt: this.canStep(state) ? (control.aiAt ?? (now+AI_BEAT_MS)) : null,
+  private attachAi(state: RoomState, control: Control, now: number, armAi = true): Control {
+    return { ...control, aiAt: armAi && this.canStep(state) ? (control.aiAt ?? (now+AI_BEAT_MS)) : null,
       endedAt: state.room.status === 'ended' ? (control.endedAt ?? now) : null };
   }
   private async create(route: Route, request: Request) {
@@ -392,13 +413,13 @@ export class FdMvpRoom {
     this.ctx.storage.sql.exec('CREATE TABLE IF NOT EXISTS fd_mvp_control (id INTEGER PRIMARY KEY CHECK(id=1), room_id TEXT NOT NULL, generation TEXT NOT NULL, data BLOB NOT NULL)');
     const now=Date.now();
     const control:Control={ ...route,lobby:room.serializeRoom(false),clients:clientsOf(room),uiEvents:1,
-      humanActivity:now,hostExpires:null,lastCommitAt:now,nativeSequence:0,pendingNativeAt:null,endedAt:null,aiAt:null,closed:false };
+      humanActivity:now,hostExpires:null,lastCommitAt:now,nativeSequence:0,pendingNativeAt:null,endedAt:null,aiAt:null,closed:false,
+      emptySince:now,emptyExpires:now+EMPTY_LOBBY_GRACE_MS,directorySyncAt:now };
     const state:RoomState={control,room,codec:derived.codec,key:derived.key,
       store:new DurableRoomStore(this.ctx.storage,derived.key,derived.roomScope)};
     this.put(state,control);
     this.current=state;
     await this.arm(state);
-    this.lastDirectorySyncAt = now;
     const registered=await this.directory(route,'register',this.directoryEntry(state,now));
     if (!registered.ok) throw new RoomHttpError(503,'Room directory unavailable');
     return Response.json(this.response(state,room.hostClientId),{status:201});
@@ -459,7 +480,7 @@ export class FdMvpRoom {
         const publicPath='/rooms/'+encodeURIComponent(route.roomId);
         const state=this.load(route);
         if (state.control.closed || this.expired(state,Date.now())) {
-          if (!state.control.closed) await this.retire(state);
+          await this.retire(state);
           throw new RoomHttpError(410,'Room closed');
         }
         if (path === publicPath+'/join' && request.method === 'POST') return await this.join(state,request);
@@ -468,6 +489,10 @@ export class FdMvpRoom {
         }
         throw new RoomHttpError(404,'Unknown room route');
       } catch (error) {
+        if (isStorageQuotaError(error)) {
+          console.error(JSON.stringify({event:'fd.do.fetch_error', code:'quota_exceeded', message:errorMessage(error)}));
+          return Response.json({code:'quota_exceeded', message:'Room service storage quota exceeded'},{status:503});
+        }
         return Response.json({code:'room_error', message:error instanceof Error ? error.message : 'Room request failed'},
           {status:error instanceof RoomHttpError ? error.status : 400});
       }
@@ -505,7 +530,7 @@ export class FdMvpRoom {
       try {
         const state=this.load(); roomId=state.room.roomId;
         if(state.control.closed || this.expired(state,Date.now())) {
-          if (!state.control.closed) await this.retire(state);
+          await this.retire(state);
           socket.close(1000,'Room closed'); return;
         }
         const {clientId,token}=this.authorize(state,socket);
@@ -585,80 +610,125 @@ export class FdMvpRoom {
   webSocketError(socket: WireSocket): Promise<void> { return this.webSocketClose(socket); }
 
   private async retire(state: RoomState): Promise<void> {
-    const attempts = (state.control.retireAttempts ?? 0) + 1;
+    const route = { roomId: state.control.roomId, generation: state.control.generation };
+    // Stop any future alarm before attempting writes that can fail under a storage quota.
+    await this.ctx.storage.deleteAlarm();
     if(!state.control.closed) {
       // Write the local tombstone before notifying any viewer. The directory
       // keeps generation identity, so no future old-token route can recreate it.
-      this.put(state,{...state.control,closed:true,aiAt:null,retireAttempts:attempts,uiEvents:state.control.uiEvents+1});
+      try {
+        this.put(state,{...state.control,closed:true,aiAt:null,uiEvents:state.control.uiEvents+1});
+      } catch (error) {
+        console.warn(JSON.stringify({
+          event:'fd.do.retire_tombstone_failed', roomId:route.roomId, generation:route.generation,
+          message:errorMessage(error),
+        }));
+      }
       for(const ws of this.ctx.getWebSockets()) {
         try {
           send(ws,{type:'server:room_event',roomId:state.room.roomId,version:this.version(state),event:'ROOM_CLOSED'});
           ws.close(1000,'ROOM_CLOSED');
         } catch { /* viewer already disconnected */ }
       }
-    } else {
-      this.put(state,{...state.control,retireAttempts:attempts});
     }
-    let removed:Response | undefined;
-    try { removed=await this.directory(state.control,'remove'); } catch { /* handled below */ }
-    if (removed?.ok || attempts > MAX_RETIRE_ATTEMPTS) {
-      await this.ctx.storage.deleteAll();
-      await this.ctx.storage.deleteAlarm();
-      this.current=undefined;
-      return;
+    try { await this.ctx.storage.deleteAll(); }
+    catch (error) {
+      console.warn(JSON.stringify({
+        event:'fd.do.retire_storage_delete_failed', roomId:route.roomId, generation:route.generation,
+        message:errorMessage(error),
+      }));
     }
-    await this.arm(state);
+    this.current=undefined;
+    try { await this.directory(route,'remove'); }
+    catch (error) {
+      console.warn(JSON.stringify({
+        event:'fd.do.retire_directory_remove_failed', roomId:route.roomId, generation:route.generation,
+        message:errorMessage(error),
+      }));
+    }
   }
   alarm(): Promise<void> {
     return this.run(async()=>{
-      let state:RoomState;
-      try{state=this.load();}catch(error){
-        if(error instanceof RoomHttpError && error.status===404){await this.ctx.storage.deleteAlarm();return;}
-        throw error;
-      }
-      const now=Date.now(), control=state.control;
-      if(control.closed || this.expired(state,now)){
-        await this.retire(state);return;
-      }
-      if(state.room.status==='draft' && typeof control.lobby.draft?.deadlineAt === 'number' && now>=control.lobby.draft.deadlineAt) {
-        let locked = false;
-        await this.preMatch(state,candidate=>{locked=candidate.autoLockExpiredDraft(now);},control.humanActivity,false);
-        if (locked && state.room.status !== 'draft') {
-          if ((state.control.noOpAlarms ?? 0) !== 0) this.put(state,{...state.control,noOpAlarms:0});
-          this.broadcast(state,'draft_expired');
+      try {
+        let state:RoomState;
+        try{state=this.load();}catch(error){
+          if(error instanceof RoomHttpError && error.status===404){await this.ctx.storage.deleteAlarm();return;}
+          throw error;
+        }
+        const now=Date.now();
+        if(state.control.closed || this.expired(state,now)){
+          await this.retire(state);return;
+        }
+        await this.maybeHeartbeatDirectory(state, now);
+        const control=state.control;
+        if(state.room.status==='draft' && typeof control.lobby.draft?.deadlineAt === 'number' && now>=control.lobby.draft.deadlineAt) {
+          let locked = false;
+          await this.preMatch(state,candidate=>{locked=candidate.autoLockExpiredDraft(now);},control.humanActivity,false);
+          if (locked && state.room.status !== 'draft') {
+            if ((state.control.noOpAlarms ?? 0) !== 0) this.put(state,{...state.control,noOpAlarms:0});
+            this.broadcast(state,'draft_expired');
+            return;
+          }
+          const noOpAlarms = (state.control.noOpAlarms ?? 0) + 1;
+          this.put(state,{...state.control,noOpAlarms});
+          await this.arm(state);
           return;
         }
-        const noOpAlarms = (state.control.noOpAlarms ?? 0) + 1;
-        this.put(state,{...state.control,noOpAlarms});
-        await this.arm(state);
-        return;
-      }
-      if(control.aiAt!==null && now>=control.aiAt){
-        if((control.noOpAlarms ?? 0) >= MAX_NOOP_ALARMS) {
-          this.put(state,{...control,aiAt:null});
-        } else if(this.canStep(state) && state.adapter && state.room.session){
-          const prior=await this.beginNative(state,now);
-          let step;
-          try {
-            const seq=state.store.head()!.sequence, revision=state.room.session.state.abilityRuntime!.revision;
-            step=state.adapter.stepAi({generation:control.generation,requestId:'ai:'+seq,expectedRevision:revision});
-            if (step && !step.duplicate) {
-              this.finishNative(state,{...prior.control,aiAt:null,noOpAlarms:0},now);
-            } else {
-              const noOpAlarms = (prior.control.noOpAlarms ?? 0) + 1;
-              this.put(state,{...prior.control,aiAt:null,noOpAlarms});
+        if(control.aiAt!==null && now>=control.aiAt){
+          if((control.noOpAlarms ?? 0) >= MAX_NOOP_ALARMS) {
+            this.put(state,{...control,aiAt:null});
+          } else if(this.canStep(state) && state.adapter && state.room.session){
+            const prior=await this.beginNative(state,now,false);
+            let steps=0, stoppedByNoAction=false;
+            const batchStarted=performance.now();
+            try {
+              for(let i=0;i<MAX_AI_STEPS_PER_ALARM;i++){
+                if(!this.canStep(state) || !state.adapter || !state.room.session){stoppedByNoAction=true;break;}
+                if(i>0 && performance.now()-batchStarted>=AI_BATCH_TIME_BUDGET_MS)break;
+                const seq=state.store.head()!.sequence, revision=state.room.session.state.abilityRuntime!.revision;
+                const step=state.adapter.stepAi({generation:control.generation,requestId:'ai:'+seq,expectedRevision:revision});
+                if(!step || step.duplicate){stoppedByNoAction=true;break;}
+                steps++;
+                if(state.room.status==='ended'){stoppedByNoAction=true;break;}
+              }
+              if(steps>0){
+                this.finishNative(state,{...prior.control,aiAt:null,noOpAlarms:0},now,!stoppedByNoAction);
+              } else {
+                const noOpAlarms = (prior.control.noOpAlarms ?? 0) + 1;
+                this.put(state,{...prior.control,aiAt:null,noOpAlarms});
+              }
+            } catch (error) { this.abortNative(state,prior); throw error; }
+            if(steps>0){
+              console.log(JSON.stringify({
+                event:'fd.do.ai_batch', roomId:state.control.roomId, generation:state.control.generation,
+                steps, batchMs:Math.round((performance.now()-batchStarted)*10)/10, stoppedByNoAction,
+              }));
+              this.broadcast(state,'command_dispatched');
+              if(state.room.status==='ended')await this.publishDirectory(state,now);
             }
-          } catch (error) { this.abortNative(state,prior); throw error; }
-          if(step && !step.duplicate){
-            this.broadcast(state,'command_dispatched');
-            if(state.room.status==='ended')await this.publishDirectory(state,now);
-            else await this.maybeHeartbeatDirectory(state,now);
+          } else {
+            this.put(state,{...control,aiAt:null});
           }
-        } else {
-          this.put(state,{...control,aiAt:null});
         }
+        await this.arm(state);
+      } catch (error) {
+        const quota = isStorageQuotaError(error);
+        const current = this.current;
+        console.error(JSON.stringify({
+          event: 'fd.do.alarm_error', roomId: current?.control.roomId ?? null,
+          generation: current?.control.generation ?? null, quota,
+          code: quota ? 'storage_quota' : 'alarm_error', message: errorMessage(error),
+        }));
+        this.current = undefined;
+        if (quota) return;
+        try {
+          const state = this.load();
+          const attempts = Math.min((state.control.noOpAlarms ?? 0) + 1, MAX_NOOP_ALARMS);
+          this.put(state,{...state.control,aiAt:null,noOpAlarms:attempts});
+          if (attempts >= MAX_NOOP_ALARMS) await this.ctx.storage.deleteAlarm();
+          else await this.arm(state, Date.now() + ALARM_ERROR_BACKOFF_MS);
+        } catch { this.current = undefined; }
       }
-      await this.arm(state);
     });
   }
 }

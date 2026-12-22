@@ -105,9 +105,42 @@ export class RemoteMatchRoomClient {
   }
 }
 
+export class RemoteRoomHttpError extends Error {
+  constructor(
+    readonly status: number,
+    readonly code: string | undefined,
+    message: string,
+  ) {
+    super(message);
+    this.name = 'RemoteRoomHttpError';
+  }
+}
+
+export function remoteRoomErrorCode(error: unknown): string | undefined {
+  return error instanceof RemoteRoomHttpError ? error.code : undefined;
+}
+
+export function isRemoteQuotaExceeded(error: unknown): boolean {
+  return remoteRoomErrorCode(error) === 'quota_exceeded';
+}
+
+async function remoteRoomHttpError(response: Response): Promise<RemoteRoomHttpError> {
+  const text = await response.text();
+  let code: string | undefined;
+  let message = text;
+  try {
+    const parsed = JSON.parse(text) as { code?: unknown; message?: unknown };
+    if (parsed && typeof parsed === 'object') {
+      if (typeof parsed.code === 'string') code = parsed.code;
+      if (typeof parsed.message === 'string' && parsed.message.trim()) message = parsed.message;
+    }
+  } catch { /* non-JSON error body */ }
+  return new RemoteRoomHttpError(response.status, code, message || `HTTP ${response.status}`);
+}
+
 export async function listRemoteRooms(httpBaseUrl: string): Promise<RoomDirectoryEntry[]> {
   const response = await fetch(`${httpBaseUrl}/rooms`, { method: 'GET' });
-  if (!response.ok) throw new Error(await response.text());
+  if (!response.ok) throw await remoteRoomHttpError(response);
   const data = (await response.json()) as RoomDirectoryHttpResponse;
   return Array.isArray(data.rooms) ? data.rooms : [];
 }
@@ -126,6 +159,6 @@ async function postJson<T>(url: string, body: unknown): Promise<T> {
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify(body),
   });
-  if (!response.ok) throw new Error(await response.text());
+  if (!response.ok) throw await remoteRoomHttpError(response);
   return response.json() as Promise<T>;
 }

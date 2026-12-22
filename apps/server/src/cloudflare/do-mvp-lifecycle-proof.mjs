@@ -143,7 +143,7 @@ try{
  const owner=dial(who),watch=dial(spectator);
  await Promise.all([owner.opened(),watch.opened()]);
  let pre=await probe(stub,'read');
- assert.equal(pre.alarm-pre.humanActivity,7200000);
+ assert(pre.alarm-pre.humanActivity>180_000 && pre.alarm-pre.humanActivity<=241_000,'connected lobby schedules low-frequency directory heartbeat (~4min)');
  const early=await message(owner,'client:request_projection');
  await mf.unsafeEvictDurableObject(scriptName,'FdMvpRoom',{id,webSockets:'hibernate'});
  // First wake is a message on the original WebSocket: no HTTP probe or reconnect in-between.
@@ -162,9 +162,10 @@ try{
  assert.equal(grace.alarm,grace.hostExpires);
  assert(grace.hostExpires>=closeBaseline+60000 && grace.hostExpires<=grace.observedAt+60000,'60s grace must start inside the observed final-close interval');
  const back=dial(who);await back.opened();const resumed=await probe(stub,'read');
- assert.equal(resumed.hostExpires,null);assert.equal(resumed.alarm-resumed.humanActivity,7200000);
+ const resumedWait=resumed.alarm-resumed.humanActivity;
+ assert.equal(resumed.hostExpires,null);assert(resumedWait>180_000 && resumedWait<=241_000,`reconnect retains active lobby heartbeat, not AI pacing, got ${resumedWait}ms`);
  const terminal=await probe(stub,'standaloneTerminalClock');assert.deepEqual(terminal,{delta:900000,before:false,at:true});
- console.log('PASS: overlapping host sockets, last host close schedules 60s; reconnect leaves 2h idle; terminal boundary (policy fixture) 15m');
+ console.log('PASS: overlapping host sockets, last host close schedules 60s; reconnect retains low-frequency active heartbeat; terminal boundary (policy fixture) 15m');
  await closeSocket(back);
  const final=await until(async()=>{const c=await probe(stub,'read');return c.hostExpires&&c;},'second host grace');
  await probe(stub,'alarmAt',{at:final.hostExpires-1});assert(await listed(who.roomId));
@@ -175,8 +176,9 @@ try{
  assert.equal(missing.status,404);assert.equal(await refusedSocket(who),404,'retired URL must not create a replacement');
  await sleep(100);assert.deepEqual(await probe(stub,'tables'),[],'retired room data must remain deleted after socket close callbacks');
  const idle=await create('idle'), c=await probe(idle.stub,'read');
- await probe(idle.stub,'alarmAt',{at:c.humanActivity+7200000-1});assert(await listed(idle.who.roomId));
- await probe(idle.stub,'alarmAt',{at:c.humanActivity+7200000});assert.equal(await listed(idle.who.roomId),false);
+ assert.equal(c.alarm-c.humanActivity,60000,'never-connected room starts its empty-lobby grace immediately');
+ await probe(idle.stub,'alarmAt',{at:c.humanActivity+60000-1});assert(await listed(idle.who.roomId));
+ await probe(idle.stub,'alarmAt',{at:c.humanActivity+60000});assert.equal(await listed(idle.who.roomId),false);
  const reused=await create('live');assert.notEqual(reused.id,id,'recreation must use a new generation');
  assert.equal(await refusedSocket(who),401,'old token on an explicitly recreated room must be denied');
  const termHost=dial(reused.who);await termHost.opened();const seedTerminal=await probe(reused.stub,'fixtureSetEnded');
