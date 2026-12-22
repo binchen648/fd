@@ -68,9 +68,9 @@ function assertSpent(session: Session, action: Activation) {
 }
 
 describe('formal action events keep their authority through signed restore', () => {
-  it('copies one printed attack via Superior Firepower and does not replay the copy', () => {
+  it('copies one printed special basic attack via Superior Firepower and does not replay the copy', () => {
     const { session, auth, ruleId } = setupEvent(SUPERIOR);
-    addCard(session, targetId, 'basic.magecraft.3', 'attack_area');
+    addCard(session, targetId, 'basic.luck', 'attack_area');
     session.state.abilityRuntime!.cardState[targetId]!.permanentPowerBonus = 7;
     const command = onlyOwnerOffer(session, SUPERIOR_COPY, ruleId);
     expect(command.eventSource?.attackInstanceId).toBe(targetId);
@@ -83,11 +83,11 @@ describe('formal action events keep their authority through signed restore', () 
     const copies = getCopies(session);
     expect(copies).toHaveLength(1);
     const copy = copies[0]!;
-    expect(copy).toMatchObject({ definitionId: 'basic.magecraft.3', ownerPlayerId: PLAYER, zone: 'attack_area' });
+    expect(copy).toMatchObject({ definitionId: 'basic.luck', ownerPlayerId: PLAYER, zone: 'attack_area' });
     expect(copy.instanceId).not.toBe(targetId);
     const restored = restoreMatchSession(session.serializeSession(), auth);
     const physical = restored.state.abilityRuntime!.cardState[copy.instanceId]!;
-    expect(physical).toMatchObject({ active: true, paidManaOnPlay: 0, temporaryAttack: { basePower: 3, copiedFrom: targetId } });
+    expect(physical).toMatchObject({ active: true, paidManaOnPlay: 0, temporaryAttack: { basePower: 4, copiedFrom: targetId, basic: true } });
     expect(physical.permanentPowerBonus).toBeUndefined();
     assertSpent(restored, command);
     expect(getCopies(restored)).toEqual(copies);
@@ -180,11 +180,27 @@ it.each([
 ])('shared gate removes the %s offer and blocks direct submission', (event, ability) => {
   const { session, ruleId } = setupEvent(event);
   addCard(session, privateId, event === SAINT ? 'basic.preparation' : 'basic.luck', 'hand');
-  addCard(session, targetId, 'basic.magecraft.3', 'attack_area');
+  addCard(session, targetId, event === SUPERIOR ? 'basic.luck' : 'basic.magecraft.3', 'attack_area');
   const command = onlyOwnerOffer(session, ability, ruleId);
   addPhaseSeal(session.state, PLAYER);
   const before = structuredClone(session.state);
   expect(offers(session, PLAYER, ability)).toEqual([]);
   expect(session.dispatchPlayerAction(PLAYER, command).ok).toBe(false);
   expect(session.state).toEqual(before);
+});
+
+it('Superior Firepower only targets special basic attacks (rejects non-special basic attacks and non-basic cards)', () => {
+  const { session, ruleId } = setupEvent(SUPERIOR);
+  addCard(session, targetId + ':mage', 'basic.magecraft.3', 'attack_area');
+  expect(offers(session, PLAYER, SUPERIOR_COPY)).toEqual([]);
+  const nonBasic = session.state.cards.find(c => c.ownerPlayerId === PLAYER && c.definitionId.includes('.skill.'));
+  if (nonBasic) {
+    nonBasic.zone = 'attack_area';
+    nonBasic.visibility = { scope: 'public' };
+    session.state.abilityRuntime!.cardState[nonBasic.instanceId] = { active: true, faceDown: false, playedRound: session.state.round.roundNumber, playedAtSequence: 101 };
+    expect(offers(session, PLAYER, SUPERIOR_COPY)).toEqual([]);
+  }
+  addCard(session, targetId, 'basic.luck', 'attack_area');
+  const cmd = onlyOwnerOffer(session, SUPERIOR_COPY, ruleId);
+  expect(cmd.eventSource?.attackInstanceId).toBe(targetId);
 });

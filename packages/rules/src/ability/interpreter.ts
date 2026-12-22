@@ -23248,8 +23248,10 @@ export function advanceAbilityPhase(
         drawCardsWithAutomaticRecycle(copy,ctx,1,[]);
       }
     }
-    if (next === 'action' && s.round.activePhase !== 'action') {
+    if (next === 'action') {
       grantNeutralActionPhaseMana(copy);
+    }
+    if (next === 'action' && s.round.activePhase !== 'action') {
       const r = runtime(copy);
       for (const p of copy.players) {
         if (!fujinoPhysicalInjury(copy,p.id,'head')) continue;
