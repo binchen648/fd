@@ -102,3 +102,15 @@ it('does not introduce direct literal moves or newborn attack entities outside t
   }
   expect(extra).toEqual([]);
 });
+import {resolveExtendedEffect} from '../../src/ability/extended-effects';
+it.each(['missing','eliminated'] as const)('does not reveal, attach or mark Maiya support after a %s target in the secondary executor',kind=>{
+  const s=createMatchSession({seed:20260909,startingMasterIds:referenceSevenMasters}).state;
+  const source=s.cards.find(c=>c.definitionId==='master.maiya.skill.military')!,r=s.abilityRuntime!;
+  const ability=r.pack.cards[source.definitionId]!.abilities.find(a=>a.id==='military.attach-support-shot')!;
+  const effect=ability.effects.find(e=>e.type==='attach_card_to_player_attack')!;
+  const target=s.players.find(p=>p.id!==source.ownerPlayerId)!;
+  if(kind==='eliminated')target.status='eliminated';
+  const before=JSON.stringify(s);
+  resolveExtendedEffect(s,source.ownerPlayerId,effect,{sourceCardId:source.instanceId,abilityId:ability.id,selections:{supported_player:[kind==='missing'?'not-a-seat':target.id]}});
+  expect(JSON.stringify(s)===before).toBe(true);
+});
