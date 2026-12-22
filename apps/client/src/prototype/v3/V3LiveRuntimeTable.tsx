@@ -19,7 +19,7 @@ export { V3CardInspector, V3CardPower, V3SessionTable, type V3LiveRuntimeTablePr
 
 const HOST_CLIENT_ID = 'host';
 const WATCHER_CLIENT_ID = 'watcher-1';
-const PLAYER_CLIENT_IDS = ['host', 'p2', 'p3', 'p4', 'p5', 'p6', 'p7'] as const;
+const PLAYER_CLIENT_IDS = ['host', 'client-2', 'client-3', 'client-4', 'client-5', 'client-6', 'client-7'] as const;
 
 function createLiveSevenPlayerRoom(
   seed = 20260905,
