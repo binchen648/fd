@@ -9,6 +9,8 @@ const MAX_RATE_KEYS = 4096;
 const MAX_CREATES = 6;
 const RATE_WINDOW = 60_000;
 const RESERVATION_TTL = 60_000;
+export const DIRECTORY_STALE_MS = 10 * 60_000;
+export const DIRECTORY_DEFAULT_EMPTY_GRACE_MS = 3 * 60_000;
 
 type RoomRow = { room_id: string; generation: string; summary: string | null };
 export interface MvpFetchBinding { fetch(request: Request): Promise<Response> }
@@ -19,8 +21,11 @@ export interface MvpNamespace {
 
 const error = (status: number, code: string, message: string) => Response.json({ code, message }, { status });
 
-function summaryFrom(value: Record<string, unknown>): RoomDirectoryEntry | undefined {
-  const { roomId, roomName, hostName, status, humanCount, occupiedCount, readyCount, maxSeats } = value;
+function summaryFrom(value: Record<string, unknown>, now: number): RoomDirectoryEntry | undefined {
+  const {
+    roomId, roomName, hostName, status, humanCount, occupiedCount, readyCount, maxSeats,
+    connectedHumans, lastActiveAt, emptySince, emptyGraceMs,
+  } = value;
   if (typeof roomId !== 'string' || !MVP_ROOM_ID.test(roomId) ||
       typeof roomName !== 'string' || roomName.length > 128 ||
       typeof hostName !== 'string' || hostName.length > 128 ||
@@ -30,7 +35,44 @@ function summaryFrom(value: Record<string, unknown>): RoomDirectoryEntry | undef
       ![humanCount, occupiedCount, readyCount, maxSeats].every(Number.isSafeInteger) ||
       maxSeats < 1 || maxSeats > 7 || occupiedCount < 0 || occupiedCount > maxSeats ||
       humanCount < 0 || humanCount > occupiedCount || readyCount < 0 || readyCount > occupiedCount) return undefined;
-  return { roomId, roomName, hostName, status, humanCount, occupiedCount, readyCount, maxSeats };
+  const resolvedConnected = typeof connectedHumans === 'number' && Number.isSafeInteger(connectedHumans) && connectedHumans >= 0
+    ? connectedHumans
+    : undefined;
+  const resolvedLastActive = typeof lastActiveAt === 'number' && Number.isSafeInteger(lastActiveAt) && lastActiveAt > 0
+    ? lastActiveAt
+    : now;
+  const resolvedEmptySince = typeof emptySince === 'number' && Number.isSafeInteger(emptySince) && emptySince > 0
+    ? emptySince
+    : undefined;
+  const resolvedEmptyGrace = typeof emptyGraceMs === 'number' && Number.isSafeInteger(emptyGraceMs) && emptyGraceMs > 0
+    ? emptyGraceMs
+    : undefined;
+  return {
+    roomId, roomName, hostName, status, humanCount, occupiedCount, readyCount, maxSeats,
+    ...(resolvedConnected !== undefined ? { connectedHumans: resolvedConnected } : {}),
+    lastActiveAt: resolvedLastActive,
+    ...(resolvedEmptySince !== undefined ? { emptySince: resolvedEmptySince } : {}),
+    ...(resolvedEmptyGrace !== undefined ? { emptyGraceMs: resolvedEmptyGrace } : {}),
+  };
+}
+
+export function isZombieDirectoryEntry(summary: Partial<RoomDirectoryEntry> | null | undefined, now: number): boolean {
+  if (!summary || typeof summary !== 'object') return true;
+  if (typeof summary.lastActiveAt !== 'number' || !Number.isSafeInteger(summary.lastActiveAt) || summary.lastActiveAt <= 0) {
+    return true;
+  }
+  if (now - summary.lastActiveAt > DIRECTORY_STALE_MS) {
+    return true;
+  }
+  if (summary.connectedHumans === 0 && typeof summary.emptySince === 'number' && Number.isSafeInteger(summary.emptySince)) {
+    const grace = typeof summary.emptyGraceMs === 'number' && Number.isSafeInteger(summary.emptyGraceMs) && summary.emptyGraceMs > 0
+      ? summary.emptyGraceMs
+      : DIRECTORY_DEFAULT_EMPTY_GRACE_MS;
+    if (now - summary.emptySince >= grace) {
+      return true;
+    }
+  }
+  return false;
 }
 
 export class FdMvpDirectory {
@@ -54,12 +96,40 @@ export class FdMvpDirectory {
     const { pathname, searchParams } = new URL(req.url);
     const sql = this.storage.sql;
     if (req.method === 'GET' && pathname === '/internal/rooms') {
-      const rows = sql.exec<RoomRow>('SELECT room_id,generation,summary FROM directory WHERE summary IS NOT NULL ORDER BY room_id LIMIT ?', MAX_ROOMS);
-      return Response.json({ rooms: Array.from(rows, row => JSON.parse(row.summary!) as RoomDirectoryEntry) });
+      const now = Date.now();
+      const rows = [...sql.exec<RoomRow>('SELECT room_id,generation,summary FROM directory WHERE summary IS NOT NULL ORDER BY room_id LIMIT ?', MAX_ROOMS)];
+      const active: RoomDirectoryEntry[] = [];
+      const stale: Array<{ roomId: string; generation: string }> = [];
+      for (const row of rows) {
+        let parsedSummary: RoomDirectoryEntry | undefined;
+        try { parsedSummary = JSON.parse(row.summary!) as RoomDirectoryEntry; } catch { parsedSummary = undefined; }
+        if (!parsedSummary || isZombieDirectoryEntry(parsedSummary, now)) {
+          stale.push({ roomId: row.room_id, generation: row.generation });
+        } else {
+          active.push(parsedSummary);
+        }
+      }
+      if (stale.length > 0) {
+        this.storage.transactionSync(() => {
+          sql.exec('DELETE FROM directory WHERE summary IS NULL AND reserved_until <= ?', now);
+          for (const item of stale) {
+            sql.exec('DELETE FROM directory WHERE room_id=? AND generation=?', item.roomId, item.generation);
+          }
+        });
+      }
+      return Response.json({ rooms: active });
     }
     if (req.method === 'GET' && pathname === '/internal/room') {
       const row = this.room(searchParams.get('roomId') ?? '');
-      return row?.summary ? Response.json({ generation: row.generation }) : error(404, 'not_found', 'Room not found');
+      if (!row?.summary) return error(404, 'not_found', 'Room not found');
+      const now = Date.now();
+      let parsedSummary: RoomDirectoryEntry | undefined;
+      try { parsedSummary = JSON.parse(row.summary) as RoomDirectoryEntry; } catch { parsedSummary = undefined; }
+      if (!parsedSummary || isZombieDirectoryEntry(parsedSummary, now)) {
+        sql.exec('DELETE FROM directory WHERE room_id=? AND generation=?', row.room_id, row.generation);
+        return error(404, 'not_found', 'Room not found');
+      }
+      return Response.json({ generation: row.generation });
     }
     if (req.method !== 'POST' || !['/internal/reserve','/internal/register','/internal/remove'].includes(pathname)) {
       return error(404, 'not_found', 'Unknown route');
@@ -84,7 +154,7 @@ export class FdMvpDirectory {
       if (pathname === '/internal/register') {
         const room = this.room(roomId);
         if (room?.generation !== generation) return error(409, 'stale_room', 'Room generation is no longer registered');
-        const summary = summaryFrom(value);
+        const summary = summaryFrom(value, now);
         if (!summary) return error(400, 'bad_request', 'Invalid room summary');
         sql.exec('UPDATE directory SET summary=? WHERE room_id=? AND generation=?', JSON.stringify(summary), roomId, generation);
         return new Response(null, { status: 204 });
