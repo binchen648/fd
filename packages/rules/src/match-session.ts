@@ -1,3 +1,4 @@
+import { settleReturnSilenceAtOwnerSeat } from './ability/interpreter';
 import { borrowedInTransit, isBorrowedEvent, setBorrowedInTransit, splicePhysicalEventDeck, writePhysicalEventDeck, type PhysicalDeckEvent } from './ability/borrowed-event-identity';
 import { applyShinjiGrailVpGain } from './ability/shinji-grail-core';
 import { publicEventSource } from './projection/public-event-source';
@@ -8222,6 +8223,7 @@ export class MatchSession {
     const next=order.slice(current+1).find(p=>p.status==='active');
     if (!next) return false;
     this.state.round.prioritySeat = next.seat;
+    if (this.state.round.activePhase==='battle') this.resolveAutomatic(this.state,'battle',()=>settleReturnSilenceAtOwnerSeat(this.state));
     this.record('priority_changed', `priority seat ${next.seat}`);
     if (this.state.round.activePhase === 'action') {
       this.resolveAutomatic(this.state,'action',()=>processAbilityEvent(this.state, { id: `action-turn-start:${this.state.round.roundNumber}:${next.id}`, type: 'on_controller_action_turn_start', playerId: next.id }));

@@ -245,6 +245,9 @@ describe('P3-B23 Olga source-bound battle-loss state transform', () => {
     expect(transformedSources(state)).toEqual([SOURCE_ID]);
     expect(state.ruleOverrides?.mustDeployToBattlefieldPlayerIds).toContain('p1');
 
+    state.round.activePhase='action';
+    state.round.prioritySeat=1;
+    rules.advanceAbilityPhase(state,'battle',state.round.roundNumber);
     const result = resolveBattlefield(state, {
       battlefieldId: 'miyama_town',
       participants: [
@@ -261,7 +264,11 @@ describe('P3-B23 Olga source-bound battle-loss state transform', () => {
     expect(next.ruleOverrides?.mustDeployToBattlefieldPlayerIds ?? []).not.toContain('p1');
 
     const replayable = structuredClone(next);
-    replayable.abilityRuntime!.processedEvents = replayable.abilityRuntime!.processedEvents.filter((id) => id !== 'battle:1:miyama_town');
+    expect(next.battleResults.at(-1)?.excludedPlayerIds).toEqual(expect.arrayContaining(['p1','p2']));
+    rules.advanceAbilityPhase(replayable,'round_end',1);
+    rules.advanceAbilityPhase(replayable,'preparation',2);
+    rules.advanceAbilityPhase(replayable,'action',2);
+    rules.advanceAbilityPhase(replayable,'battle',2);
     const ordinary = resolveBattlefield(replayable, {
       battlefieldId: 'miyama_town',
       participants: [
@@ -298,7 +305,10 @@ it('counts the actual Return Silence controller among the defeated without Olive
   const state=setup();
   rules.processAbilityEvent(state,lossEvent('olive-ruling-base-source'));
   expect(transformedSources(state)).toContain(SOURCE_ID);
-  const {nextState}=resolveBattlefield(state,{battlefieldId:'miyama_town',participants:[
+  state.round.activePhase='action';
+    state.round.prioritySeat=1;
+    rules.advanceAbilityPhase(state,'battle',state.round.roundNumber);
+    const {nextState}=resolveBattlefield(state,{battlefieldId:'miyama_town',participants:[
     {playerId:'p1',totalPower:20},{playerId:'p2',totalPower:1},
   ]});
   expect(nextState.battleResults.at(-1)?.winnerPlayerIds).toEqual([]);

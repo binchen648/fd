@@ -7,7 +7,7 @@ import { PROPER_HUMAN_HISTORY, properHumanHistoryTotalPower } from '../ability/e
 import { FAIRY_ROUND_TABLE, fairyRoundTableTotalPower } from '../ability/event-fairy-round-table';
 import { CREATION_DESTRUCTION, creationDestructionAttackBonus } from '../ability/event-creation-destruction';
 import { ETERNAL_ICE_FLAME, eternalIceFlameAttackBonus } from '../ability/event-eternal-ice-flame';
-import { ALIEN_GOD_MASTER, oliveBranchSource, registeredAlienGod } from '../ability/olga-olive-branch';
+import { ALIEN_GOD_MASTER, registeredAlienGod } from '../ability/olga-olive-branch';
 import { appendDoNativeLog, pushDoNativeLog } from '../do-incremental-capture';
 import { cloneDoExecutionState, doHasProcessedEvent, appendProcessedKey } from '../do-incremental-capture';
 import { shinjiGrailPower } from '../ability/shinji-grail-core';
@@ -34,7 +34,7 @@ import { ishtarClaims, ishtarClaimSource, ISHTAR_NP, ISHTAR_CLAIM, ishtarMarker 
 import { capturePowerEchoes, isSuppressedSealPowerContribution } from '../ability/interpreter';
 import { effectiveCardDefinition } from '../ability/temporary-attacks';
 import { isUninitializedCardValue } from '../ability/interpreter';
-import { commitDelayedDefeatFact, effectDefeatedPlayerIds, immuneToEffectDefeat } from '../ability/effect-defeat';
+import { GRIEF_CARD, returnSilenceSeatKey, commitDelayedDefeatFact, effectDefeatedPlayerIds, immuneToEffectDefeat } from '../ability/effect-defeat';
 import { matchesCarmillaPresenceAttackPayment, matchesFrozenPresencePower } from '../ability/carmilla-native-bloodbath';
 import starterPack from "../data/cards/starter-pack.json";
 import type {
@@ -54,7 +54,7 @@ import { isPresenceConcealmentDeclaration } from '../ability/presence-concealmen
 import { offerDirectCarmillaBloodbath, settleDeclaredPresenceConcealment, blocksOpponentPowerReduction, withoutInvalidPendingMysticEyes, calculateCardPower, cardManaCost, classifyCardPlay, liveOngoing, subjectPlayerIds, hasActiveRuleModifier, matchingActiveRuleModifiers, processAbilityEvent, isProtectedFromOpponentEffects, protectedFromOngoingSkillUse, okitaWeaknessHandIds, revealOkitaBattleWeakness, discardRevealedOkitaBattleWeakness } from '../ability/interpreter';
 import { isScoredEventCountVpAbility, isAcceptedRoundActiveAttackPaidCostCombatPowerAbility, isAcceptedStaticCombatRewardDistributionAbility } from '../ability/loader';
 import { roundTotalPowerAdjustment } from '../ability/outer-god-life';
-import { clearTransientCardTransformState, getEffectiveCardAttributes } from '../ability/card-instance-state';
+import { getEffectiveCardAttributes } from '../ability/card-instance-state';
 import { isClimaxRound, logicalDayForPlayer } from './rule-overrides';
 import { alicePhantom, presentInExactField } from '../ability/alice-play-and-loss';
 import {currentIndiaCycle,currentEraValue,indiaEventDefinition,indiaOpponentImmune,indiaAttribute} from '../ability/peperoncino-era-cycle';
@@ -476,17 +476,10 @@ function ignoresBattleLossEffects(state: GameState, playerId: string, battlefiel
  * 远隔操作（`basic.preparation`）：不再按卡 id 判定，改为"该玩家在此战场有一张**激活的**、
  * 且声明了指定规则名的卡"。卡面通过 `ruleModifiers` 声明，resolver 只认规则名。
  */
-function returnSilenceSources(state: GameState): Array<{ sourceCardId: string; playerId: string }> {
-  const runtime = state.abilityRuntime;
-  if (!runtime) return [];
-  return (runtime.transformedReturnSilenceSourceCardIds ?? []).flatMap((sourceCardId) => {
-    const card = state.cards.find((candidate) => candidate.instanceId === sourceCardId);
-    const sourceState = runtime.cardState[sourceCardId];
-    if (!card || !["field", "attack_area"].includes(card.zone) || sourceState?.active !== true || sourceState.faceDown) return [];
-    const hasReturnSilenceSemantic = runtime.pack.cards[card.definitionId]?.abilities.some((ability) =>
-      ability.effects.some((effect) => effect.type === "return_silence_battle_start"));
-    return hasReturnSilenceSemantic ? [{ sourceCardId, playerId: card.controllerPlayerId }] : [];
-  });
+function committedReturnSilenceSource(s:GameState, field:string) {
+  return s.cards.find(c=>c.definitionId===GRIEF_CARD && c.zone==='removed_from_game' &&
+    s.players.some(p=>p.id===c.controllerPlayerId && doHasProcessedEvent(s.abilityRuntime?.processedEvents,
+      returnSilenceSeatKey(s.round.roundNumber,p.seat,p.id,field,c.instanceId))));
 }
 
 /** 卡面声明的胜利战果加成（默认 2，取 `battle.winVpBonus` 的 value）。 */
@@ -1306,10 +1299,9 @@ export function resolveBattlefield(
   const participants = input.participants ?? deriveGroupedBattleParticipantsFromState(state,input.battlefieldId);
   const weakness=prepareOkitaWeakness(state,input,participants);
   state=weakness.state;
-  const returnSilenceSource = returnSilenceSources(state).find(({ playerId }) =>
-    state.players.some((player) => player.id === playerId && player.status === "active" && player.locationId === input.battlefieldId));
-  if (returnSilenceSource && participants.length > 1) {
-    const { playerId: returnSilenceController, sourceCardId } = returnSilenceSource;
+  const returnSilenceSource=committedReturnSilenceSource(state,input.battlefieldId);
+  if(returnSilenceSource && participants.length>1){
+    const sourceCardId=returnSilenceSource.instanceId;
     const ranked = [...participants]
       .map((participant) => applyWeaknessTotal(buildParticipantBreakdown(state,input.battlefieldId,participant),weakness.byPlayer))
       .sort((left, right) => right.effectivePower - left.effectivePower);
@@ -1330,12 +1322,7 @@ export function resolveBattlefield(
       ignoresBattleLossEffects(state, playerId, input.battlefieldId));
     const defeatedPreBattleTargets = preBattleTargets.filter((playerId) => !ignoredPreBattleTargets.includes(playerId));
 
-    // Return Silence targets everyone in this battle, including its source.
-    // The Olive Branch only removes the source's own Return Silence defeat.
-    const returnSilenceDefeats = participants.filter(({playerId})=>playerId===returnSilenceController
-      ? !oliveBranchSource(state,playerId)
-      : !ignoresBattleLossEffects(state,playerId,input.battlefieldId)).map(p=>p.playerId);
-    const defeated = new Set([...defeatedPreBattleTargets,...returnSilenceDefeats]);
+    const defeated = new Set(defeatedPreBattleTargets);
     const eligible = ranked.filter(row=>!defeated.has(row.playerId)&&!cannotWinBattleThisRound(state,row.playerId));
     const best=eligible[0]?.effectivePower;
     const winnerPlayerIds=eligible.filter(row=>row.effectivePower===best).map(row=>row.playerId);
@@ -1384,20 +1371,6 @@ export function resolveBattlefield(
         message: `${input.battlefieldId}:${playerId}`,
         payload: { playerId, battlefieldId: input.battlefieldId, roundNumber: state.round.roundNumber, sourceCardDefinitionId: 'basic.luck' },
       });
-    }
-    const source = nextState.cards.find((card) => card.instanceId === sourceCardId);
-    if (source) source.zone = "removed_from_game";
-    if (nextState.abilityRuntime?.cardState[sourceCardId]) nextState.abilityRuntime.cardState[sourceCardId]!.active = false;
-    clearTransientCardTransformState(nextState, sourceCardId);
-    if (nextState.abilityRuntime?.transformedReturnSilenceSourceCardIds) {
-      nextState.abilityRuntime.transformedReturnSilenceSourceCardIds = nextState.abilityRuntime.transformedReturnSilenceSourceCardIds
-        .filter((id) => id !== sourceCardId);
-    }
-    const hasOtherLiveTransformedSource = returnSilenceSources(nextState)
-      .some((candidate) => candidate.playerId === returnSilenceController);
-    if (!hasOtherLiveTransformedSource && nextState.ruleOverrides?.mustDeployToBattlefieldPlayerIds) {
-      nextState.ruleOverrides.mustDeployToBattlefieldPlayerIds = nextState.ruleOverrides.mustDeployToBattlefieldPlayerIds
-        .filter((id) => id !== returnSilenceController);
     }
     if (nextState.abilityRuntime && !doHasProcessedEvent(nextState.abilityRuntime.processedEvents, abilityEventId)) {
       appendProcessedKey(nextState.abilityRuntime.processedEvents, abilityEventId);

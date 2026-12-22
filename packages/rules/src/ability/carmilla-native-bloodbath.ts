@@ -109,7 +109,8 @@ export function buildCarmillaBloodbathWindow(s:GameState, actor:string, ordinal:
   const p=s.players.find(player=>player.id===actor);
   const fact=resultId ? presenceFactFor(s,actor,ordinal,resultId) : factFor(s,actor,ordinal);
   const source=sourceFor(s,actor);
-  if (!fact || !source || p?.status!=='active' || (resultId ? !groupedAt(s,p.locationId,fact.battlefieldId as LocationId) : p.locationId!==fact.battlefieldId) ||
+  if (!fact || !source || p?.status!=='active' || !groupedAt(s,p.locationId,fact.battlefieldId as LocationId) ||
+      (!resultId && s.battleResults.some(b=>groupedAt(s,b.battlefieldId,fact.battlefieldId as LocationId))) ||
       !Number.isSafeInteger(p.vp) || p.vp<CARMILLA_BLOODBATH_COST || s.abilityRuntime?.preventEffects ||
       (resultId ? immuneToEffectDefeat(s,actor,fact.battlefieldId) : !hasEffectDefeat(s,actor))) return;
   const id=responseId(s.round.roundNumber,ordinal,source.instanceId,resultId!==undefined);

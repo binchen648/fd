@@ -106,6 +106,16 @@ export function commitDelayedDefeatFact(s:GameState, entry:PendingPreBattleDefea
   if(issued) appendProcessedKey(r.processedEvents,key);
   return issued;
 }
+export const RETURN_SILENCE = 'trismegistus.return-silence';
+export const GRIEF_CARD = 'master.olga-marie.skill.trismegistus-grief';
+export function returnSilenceSeatKey(round:number, seat:number, actor:string, field:string, source:string):string {
+  return 'battle-power:'+round+':return-silence-owner-turn:'+JSON.stringify([seat,actor,field,source]);
+}
+export function isReturnSilenceTransformRecorded(s:GameState,sourceId:string,owner:string):boolean {
+  return !!s.abilityRuntime?.events.some(e=>e.type==='battle_loss_state_transformed' && e.sourceCardId===sourceId &&
+    e.playerId===owner && e.fromState==='soul_drag' && e.toState==='return_silence' && !!e.triggerEventId &&
+    !!e.battlePhaseResolutionId && !!e.battleId && !!e.resultId && !!e.battlefieldId);
+}
 export function validEffectDefeatState(state: GameState): boolean {
   if (!validCreationDestructionState(state)) return false;
   const runtime = state.abilityRuntime;
@@ -127,6 +137,12 @@ export function validEffectDefeatState(state: GameState): boolean {
     const validDissolvedSource = dissolved?.details?.definitionId === fact.sourceDefinitionId &&
       dissolved?.controllerId === fact.controllerId;
     return (!!source || validDissolvedSource) && !!producer && (
+      (fact.abilityId===RETURN_SILENCE && fact.sourceDefinitionId===GRIEF_CARD && source?.definitionId===GRIEF_CARD &&
+       source.ownerPlayerId===fact.controllerId && source.controllerPlayerId===fact.controllerId && source.zone==='removed_from_game' &&
+       producer.effects.some(e=>e.type==='return_silence_battle_start') && isReturnSilenceTransformRecorded(state,source.instanceId,fact.controllerId) &&
+       state.players.some(p=>p.id===fact.controllerId && doHasProcessedEvent(runtime?.processedEvents,
+         returnSilenceSeatKey(fact.round,p.seat,p.id,fact.battlefieldId,source.instanceId))) &&
+       doHasProcessedEvent(runtime?.processedEvents,settledDefeatWitness(fact))) ||
       (source?.definitionId===fact.sourceDefinitionId &&
        (isPresenceConcealmentDeclaration(producer) || isAcceptedPreBattleDefeatAbility(producer) ||
         (isShutenDeckFraction(producer,fact.sourceDefinitionId) && source.ownerPlayerId===fact.controllerId &&

@@ -21,7 +21,7 @@ import {
 import { PERMAFROST_EMPIRE, settlePermafrostEntryMana } from './event-permafrost-empire';
 import { recordCreationDestructionNobleUse } from './event-creation-destruction';
 import { revealProperHumanHistoryOrdinaryEvent } from './event-proper-human-history';
-import { refreshOliveSoulDrag } from './olga-olive-branch';
+import { oliveBranchSource, refreshOliveSoulDrag } from './olga-olive-branch';
 import { pushDoNativeLog } from '../do-incremental-capture';
 import { appendProcessedKey, cloneDoExecutionState, doEventsOfType, doHasProcessedEvent, pruneProcessedRound, someProcessedKeyWithPrefix } from '../do-incremental-capture';
 import { commitObservedAbilityVictoryPoints } from './definition-resource-binding-capability';
@@ -145,7 +145,7 @@ import { addManaTransactionRoundPower, acceptedManaTransactionAbilityAtSource, c
 import { containsDeckRecycleReplayGrowthPrivilegedNode, isAcceptedDeckRecycleReplayGrowthAbility, isAcceptedAutomaticRecycleKeepGainCounterAbility, isAcceptedSpendCounterIgnoreBattleLossAbility, isAcceptedDiscardBasicReplayCounterAbility, isAcceptedPhysicalCardReplayGrowthAbility, sourceReplayCostStep } from './deck-recycle-replay-growth-capability';
 import { effectiveCardDefinition, dissolveTemporaryAttacks, temporaryCopySource, isClosedTemporarySource, isTemporaryContinuationAnchor, dissolvedTemporarySource, hasTemporaryCopyTarget, hasOnlyRoundHandVisibilityLifecycle } from './temporary-attacks';
 import { isCloseActiveControlledCardRequirement, isRoundPlayBonusEffect, optionalRoundPlays } from './round-play-bonus';
-import { appendRoundEffectDefeat, settledDefeatWitness, effectDefeatedPlayerIds, hasEffectDefeat, immuneToEffectDefeat } from './effect-defeat';
+import { GRIEF_CARD, RETURN_SILENCE, returnSilenceSeatKey, isReturnSilenceTransformRecorded, appendRoundEffectDefeat, settledDefeatWitness, effectDefeatedPlayerIds, hasEffectDefeat, immuneToEffectDefeat } from './effect-defeat';
 import { acceptedAkashaBaseAbility, akashaBaseSource, akashaPermanent, akashaTemporary, akashaHasAllVessels, akashaVesselDue, initializeAkashaVessel, placeAkashaInitialOverload, putAkashaOverload, queueAkashaVessel, resolveAkashaVessel, akashaLowManaSource, akashaVesselPassiveSource, hasAkashaSkillAura, akashaHasVessel, AKASHA_S1, AKASHA_S5, AKASHA_ORIGINAL, AKASHA_S2, AKASHA_MASTER, AKASHA_FINAL, AKASHA_CLIMAX } from './akasha-vessel-base';
 import { assignedTerrainSlotIndex } from '../core/terrain-advantage';
 import { HILDR_RECALL_ABILITY, HILDR_ZONE, hildrTargetId, hildrZone, isHildrRecallAbility, hildrRecallOptions, hildrRecallZones, isHildrRecallPhysicalTarget } from './hildr-exact-recall';
@@ -17781,6 +17781,32 @@ function clearReturnSilenceTransformForSource(s: GameState, sourceId: string): v
   }
 }
 
+/** Mandatory transformed master effect, tied to entry into this player's combat seat. */
+export function settleReturnSilenceAtOwnerSeat(s:GameState):void {
+  const r=s.abilityRuntime, owner=s.players.find(p=>p.seat===s.round.prioritySeat && p.status==='active');
+  if(!r || r.preventEffects || s.round.activePhase!=='battle' || !owner?.locationId) return;
+  const field=groupLocation(s,owner.locationId);
+  if(!isBattlefield(s,field)||isClosedBattlefield(s,field)||s.battleResults.some(b=>b.battlefieldId===field))return;
+  for(const id of [...(r.transformedReturnSilenceSourceCardIds??[])]){
+    const src=s.cards.find(c=>c.instanceId===id && c.definitionId===GRIEF_CARD && c.controllerPlayerId===owner.id && c.ownerPlayerId===owner.id);
+    if(!src || !['field','attack_area'].includes(src.zone) || !isActiveCardSource(s,id) || r.cardState[id]?.faceDown ||
+      !definition(s,id)?.abilities.some(a=>a.id===RETURN_SILENCE && a.effects.some(e=>e.type==='return_silence_battle_start')) ||
+      !isReturnSilenceTransformRecorded(s,id,owner.id))continue;
+    const key=returnSilenceSeatKey(s.round.roundNumber,owner.seat,owner.id,field,id);
+    if(doHasProcessedEvent(r.processedEvents,key))continue;
+    const targets=s.players.filter(q=>q.status==='active' && (sameBattlefield(s,field,q.locationId) ||
+      sameBattlefield(s,field,alicePhantom(s,q.id)?.location)) &&
+      (q.id===owner.id ? !oliveBranchSource(s,owner.id) : !isProtectedFromOpponentEffects(s,q.id,owner.id,field))).map(q=>q.id);
+    appendProcessedKey(r.processedEvents,key);
+    if(targets.length){
+      appendProcessedKey(r.processedEvents,settledDefeatWitness({round:s.round.roundNumber,battlefieldId:field,
+        controllerId:owner.id,sourceCardId:id,sourceDefinitionId:src.definitionId,abilityId:RETURN_SILENCE,targetPlayerIds:targets}));
+      recordDirectEffectDefeat(s,context(s,id,RETURN_SILENCE),field,targets);
+    }
+    moveCard(s,id,'removed_from_game');r.cardState[id]!.active=false;
+    clearTransientCardTransformState(s,id);clearReturnSilenceTransformForSource(s,id);
+  }
+}
 function settleBattleLossStateTransform(s: GameState, ctx: EffectContext): void {
   const event = ctx.event;
   if (!event || event.type !== 'after_controller_loses_battle' || event.playerId !== ctx.controllerId ||
@@ -23171,6 +23197,7 @@ export function advanceAbilityPhase(
       if(s.round.activePhase==='action')settleIndiaMilkAfterAction(copy);
       grantWitchRankBattleOpeningMana(copy);
       settleMedusaOriginalEyesAtBattleStart(copy);
+      settleReturnSilenceAtOwnerSeat(copy);
       shutenBattleStart.add(copy);
       const queued=node(modeState(copy).okitaHaoriDraw);
       delete modeState(copy).okitaHaoriDraw;

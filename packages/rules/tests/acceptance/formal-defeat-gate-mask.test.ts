@@ -29,7 +29,7 @@ it('records the Gate of Skye defeat through already-active Luck and restores it 
   expect(restored.state.players[1]!.mana).toBe(0);
 });
 
-it('opens Carmilla once when Kiss of Death closes Luck masking Red Lotus',()=>{
+it.each(['same','merged'] as const)('opens Carmilla once before settlement when Kiss closes Luck masking Red Lotus: %s',(where)=>{
   const auth={persistenceSecret:'formal-mask-close',persistenceScope:'native-ability'};
   const m=createPostOpeningSession({...auth,seed:63,preserveRosterOrder:true,humanPlayerIds:humans,
     startingServantIds:['servant.jeanne','servant.carmilla','servant.hassanser',...referenceSevenServants.slice(3)]});
@@ -43,6 +43,11 @@ it('opens Carmilla once when Kiss of Death closes Luck masking Red Lotus',()=>{
     dispatch(m,id,{type:'activate_ability',cardInstanceId:card.instanceId,abilityId});
     return card.instanceId;
   };
+  if(where==='merged'){
+    Object.assign(s.modeState!,{moonMerge:{round:s.round.roundNumber,other:'miyama_town',source:'bounded-merge'}});
+    s.players[1]!.locationId='moon_holy_grail';
+  }
+  expect(s.battleResults).toHaveLength(0);
   const luck=play('p2','basic.luck','basic.luck.immune-to-defeat');
   const lotus=play('p1','servant.jeanne.skill.sc-jeanne-3','sc-jeanne-3.red-lotus');
   expect(s.abilityRuntime!.effectDefeats?.filter(f=>f.sourceCardId===lotus).flatMap(f=>f.targetPlayerIds)).toContain('p2');
