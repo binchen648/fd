@@ -229,6 +229,15 @@ export interface PlaytestClientFixture {
     label: string;
     cardId: string;
   }>;
+  peekedHiddenEvents?: Array<{
+    key: string;
+    locationId: string;
+    definitionId: string;
+    name: string;
+    rulesText?: string;
+    poolVp?: number;
+    imageUrl?: string;
+  }>;
   self: {
     masterName: string;
     servantName: string;

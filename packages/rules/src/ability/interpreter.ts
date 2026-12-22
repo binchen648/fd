@@ -10136,7 +10136,8 @@ function installOngoing(s: GameState, ctx: EffectContext, a: AuthoringAbility): 
       ? {installedPhase:'battle' as const}:{}),
     starts, duration, startRound: s.round.roundNumber, ...(expiresAtRound !== undefined ? { expiresAtRound } : {}),
     cleanup: str(a.lifecycle.cleanup), ruleModifiers, publicZones: [],
-    ...(isAlteraDiscountAbility(definition(s,ctx.sourceCardId)?.id,a) ? {sourceMustRemainActive:false} : {}) });
+    ...((isAlteraDiscountAbility(definition(s,ctx.sourceCardId)?.id,a) || (starts === 'next_round' && a.kind === 'phase_action'))
+      ? {sourceMustRemainActive:false} : {}) });
 }
 function syncGillesSeaAnchors(s:GameState):void {
   for (const c of s.cards) {
@@ -23248,8 +23249,10 @@ export function advanceAbilityPhase(
         drawCardsWithAutomaticRecycle(copy,ctx,1,[]);
       }
     }
-    if (next === 'action' && s.round.activePhase !== 'action') {
+    if (next === 'action') {
       grantNeutralActionPhaseMana(copy);
+    }
+    if (next === 'action' && s.round.activePhase !== 'action') {
       const r = runtime(copy);
       for (const p of copy.players) {
         if (!fujinoPhysicalInjury(copy,p.id,'head')) continue;

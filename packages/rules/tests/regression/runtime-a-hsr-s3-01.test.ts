@@ -233,6 +233,28 @@ describe('A-HSR-S3-01: Hassan of Serenity S3 double Poison Body uses and next-ro
     expect(state.players[0]!.vp).toBe(8);
   });
 
+  it('retains next-round workshop forbid after hsr-s3 returns to skill at round_end and blocks deployment mana at magic_workshop', () => {
+    const { session, state } = setup(true);
+    state.round = { roundNumber: 1, activePhase: 'battle', prioritySeat: 1 };
+    const act = session.dispatchPlayerAction('p1', { type: 'activate_ability', cardInstanceId: 'hsr-s3', abilityId: workshopForbidId });
+    expect(act.ok, JSON.stringify(act.rejection)).toBe(true);
+
+    // Simulate round_end cleanup returning hsr-s3 from attack_area to skill (active=false)
+    const s3Card = state.cards.find(c => c.instanceId === 'hsr-s3')!;
+    s3Card.zone = 'skill';
+    state.abilityRuntime!.cardState['hsr-s3']!.active = false;
+    rules.advanceAbilityPhase(state, 'round_end', 1);
+
+    // Round 2 advance phase: p2 deploys to magic_workshop -> receives 0 mana (blocked by Serenity NP)
+    rules.advanceAbilityPhase(state, 'advance', 2);
+    state.players[1]!.locationId = undefined;
+    state.round.prioritySeat = 2;
+    const manaBeforeDeploy = state.players[1]!.mana;
+    const deployRes = session.dispatchPlayerAction('p2', { type: 'deploy_player', locationId: 'magic_workshop', slotIndex: 0 });
+    expect(deployRes.ok, JSON.stringify(deployRes.rejection)).toBe(true);
+    expect(state.players[1]!.mana).toBe(manaBeforeDeploy);
+  });
+
   it('rejects malformed card.ability_uses_per_round and location.resource_gain in loader', () => {
     const bad1 = makeHassanSerS3Archive();
     delete (bad1.cards[0]!.abilities[0]!.ruleModifiers[0]!.scope as Record<string, unknown>).cardId;

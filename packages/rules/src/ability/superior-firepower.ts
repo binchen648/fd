@@ -23,7 +23,7 @@ export function superiorFirepowerTargetIds(
         card.zone !== 'attack_area' || physical?.active !== true || physical.faceDown === true) return [];
     const definition = effectiveCardDefinition(state, card.instanceId);
     if (!definition || (physical.temporaryAttack && physical.temporaryAttack.version !== 1) || !isAttack(card.instanceId) || definition.mode !== 'automatic' || definition.abilities.some(a => a.execution.mode !== 'automatic')) return [];
-    return definition.cardType === 'basic_attack' || effectiveAttributes(card.instanceId).includes('\u7279\u6b8a')
+    return definition.cardType === 'basic_attack' && effectiveAttributes(card.instanceId).includes('\u7279\u6b8a')
       ? [card.instanceId] : [];
   });
 }
@@ -78,7 +78,7 @@ export function validSuperiorFirepowerCopy(state: GameState, id: string): boolea
     e.sourceCardId === temp.sourceCardId && e.playerId === temp.creatorPlayerId && e.abilityId === SUPERIOR_COPY);
   if (receipt.length !== 1 || receipt[0]?.details?.originalId !== temp.copiedFrom ||
       receipt[0]?.details?.originalDefinitionId !== copy.definitionId ||
-      (receipt[0]?.details?.qualification !== 'special' && !(temp.basic && receipt[0]?.details?.qualification === 'basic')) ||
+      !temp.basic || receipt[0]?.details?.qualification !== 'special' ||
       receipt[0]?.details?.copy !== JSON.stringify(temp)) return false;
   const original = state.cards.find(c => c.instanceId === temp.copiedFrom);
   if (original && (original.definitionId !== copy.definitionId ||

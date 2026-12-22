@@ -906,6 +906,12 @@ export function projectSevenAuthoringSessionFixture(session: MatchSession, viewe
     ...(currentView.derivedReferenceCards ? { derivedReferenceCards: currentView.derivedReferenceCards } : {}),
     ...(projected.latestVisualEventSeq !== undefined ? { latestVisualEventSeq: projected.latestVisualEventSeq } : {}),
     ...(projected.recentVisualEvents ? { recentVisualEvents: projected.recentVisualEvents } : {}),
+    ...(projected.peekedHiddenEvents?.length ? {
+      peekedHiddenEvents: projected.peekedHiddenEvents.map((row) => ({
+        ...row,
+        imageUrl: resolveCardImageUrl({ definitionId: row.definitionId, cardType: 'event' }),
+      })),
+    } : {}),
     zones: projected.zones.map((zone) => ({
       id: zone.id,
       label: zone.label,
