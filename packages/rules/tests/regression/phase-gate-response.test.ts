@@ -33,13 +33,12 @@ function battle(sealed: boolean, owner: string, source: string) {
   const effects = structuredClone(room.state.abilityRuntime!.ongoingEffects);
   room.state.round.activePhase = 'battle';
   room.state.round.prioritySeat = 1;
-  (room as unknown as { resolveBattlePhase(): void }).resolveBattlePhase();
+  if (owner !== 'servant.hassan') (room as unknown as { resolveBattlePhase(): void }).resolveBattlePhase();
   return { room, effects };
 }
 
 it.each([
   ['servant.carmilla', CARMILLA_S1, CARMILLA_VAMPIRISM],
-  ['servant.hassan', 'servant.hassan.skill.sc-hassan-1', 'sc-hassan-1.presence-concealment'],
 ] as const)('checks %s at opening and rejects a stale confirmation without charging', (owner, source, ability) => {
   const { room: open } = battle(false, owner, source);
   const response = open.getPlayerView('p1').legalActions.find(a =>
@@ -54,4 +53,20 @@ it.each([
   expect(open.dispatchPlayerAction('p1', response).ok).toBe(false);
   expect(open.state).toEqual(before);
   expect(open.dispatchPlayerAction('p1', { type: 'decline_this_window', windowId: response.windowId }).ok).toBe(true);
+});
+
+it('offers native Hassan a Battle phase declaration only before the shared silence', () => {
+  const source = 'servant.hassan.skill.sc-hassan-1';
+  const ability = 'sc-hassan-1.presence-concealment';
+  const { room: open } = battle(false, 'servant.hassan', source);
+  const declaration = open.getPlayerView('p1').legalActions.find(a => a.type === 'activate_ability' && a.abilityId === ability);
+  expect(declaration).toBeDefined();
+  const { room: sealed, effects } = battle(true, 'servant.hassan', source);
+  expect(sealed.getPlayerView('p1').legalActions).not.toContainEqual(declaration);
+  open.state.abilityRuntime!.ongoingEffects = effects;
+  const before = structuredClone(open.state);
+  expect(open.getPlayerView('p1').legalActions).not.toContainEqual(declaration);
+  expect(open.dispatchPlayerAction('p1', declaration!).ok).toBe(false);
+  expect(open.state).toEqual(before);
+  expect(open.passPriority('p1').ok).toBe(true);
 });
