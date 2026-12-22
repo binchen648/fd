@@ -1,3 +1,4 @@
+import { hasKuzukiOutsiderWorkshopSource } from '../ability/kuzuki-outsider-workshop';
 import { commitExactManaBalance, commitQuotedManaDebit, commitResolvedManaLoss } from './mana-balance-writes';
 export { commitExactManaBalance, commitQuotedManaDebit, commitResolvedManaLoss } from './mana-balance-writes';
 import { hasSakuraCorruptedChalice } from '../ability/sakura-master';
@@ -325,7 +326,8 @@ function planManaGrant(state: GameState, playerId: string, requestedAmount: numb
   const player = state.players.find((candidate) => candidate.id === playerId);
   if (!player) throw new Error(`Unknown mana recipient: ${playerId}`);
   const before = player.mana;
-  if(hasSakuraCorruptedChalice(state,playerId))return {player,before,after:before,
+  if((options.source === 'deployment' && player.locationId === 'magic_workshop' &&
+      hasKuzukiOutsiderWorkshopSource(state,playerId)) || hasSakuraCorruptedChalice(state,playerId))return {player,before,after:before,
     effectiveRequest:0,cappedRequestAmount:0,storageOverflow:0,sourceCardId:options.sourceCardId,source:options.source};
   const effectiveRequest = akihaManaGainAmount(state,playerId,requestedAmount);
   if (!Number.isSafeInteger(effectiveRequest)) throw new Error('Effective mana grant overflows safe integer.');

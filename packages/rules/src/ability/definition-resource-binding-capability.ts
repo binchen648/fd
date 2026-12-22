@@ -312,7 +312,7 @@ function settleVpConversionEvent(state: GameState,event:SafeEvent,sink:SafeEvent
       const payment:SafeEvent={...origin,type:'mana_adjusted',playerId:controller.id,resource:'mana',
         delta:-manaLost,before:manaBefore,after:controller.mana};
       sink.push(payment);
-      commitVictoryPoints(state,{...origin,playerId:controller.id,after:controller.vp+manaLost,
+      commitVictoryPoints(state,{...origin,playerId:controller.id,after:controller.vp+manaLost,correctionCredit:'earned_from_conversion',
         semantic:'correction',eventType:'victory_points_adjusted'},sink);
       // The triggering conversion completes, then the retired media is unavailable to the next VP commit.
       settleManaCrossingEvent(state,payment,sink);

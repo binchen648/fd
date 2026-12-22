@@ -240,6 +240,7 @@ import { isCardZoneCoreDirectActionRouteCandidate, isCardZoneCoreDirectActionSem
 export { isCardZoneCoreDirectActionRouteCandidate, isCardZoneCoreDirectActionSemantic } from './card-zone-result-binding';
 import { isGameStartSkillProvisioningCandidate, isGameStartSkillProvisioningSemantic } from './game-start-skill-provisioning';
 import { isSetupCreateToSkillCandidate, isSetupCreateToSkillSemantic } from './setup-create-to-skill';
+import { KUZUKI_OPENING, isAuthoritativeKuzukiOpeningDeck } from './kuzuki-opening-deck';
 import { declaresRegularMasterAttack, hasRequiredAdditionalPlayMarker, isRequiredAdditionalPlayMarker } from './required-additional-play';
 import {
   BISHAMONTEN_SEAL_CARD, BISHAMONTEN_SEAL_GRANT, BISHAMONTEN_SEAL_TARGET, SION_RULER_GRANT, isBishamontenSealGrant, isBishamontenSealUse,
@@ -19949,6 +19950,14 @@ function executeEffects(s: GameState, ctx: EffectContext, effects: RuleNode[]): 
     emitSkillZoneEntry(s,'unlock-copy:'+JSON.stringify([source.instanceId,'master.fujino.skill.s3']));
     return;
   }
+  if (a.id===KUZUKI_OPENING) {
+    if(!isAuthoritativeKuzukiOpeningDeck(s,ctx,a) || !exactRestoreValue(effects,a.effects))
+      reject('invalid_source','Invalid Kuzuki opening deck provisioning');
+    // The authoritative game_start dispatch commits its cloned state only
+    // after both existing operations finish, before the first hand is drawn.
+    for(const effect of effects) resolveEffect(s,ctx,effect);
+    return;
+  }
   if (isSetupCreateToSkillSemantic(a)) {
     const priorIds = new Set(s.cards.map(card => card.instanceId));
     executeResolutionEffects(s, ctx, effects);
@@ -20928,7 +20937,9 @@ function executeAbilityMutable(s: GameState, ctx: EffectContext, livePhaseComman
   }
   if (containsManaTransactionPrivilegedNode(a) && !isAcceptedManaTransactionAbility(a)) reject('unsupported', 'Invalid mana transaction ability');
   if (a.execution.mode !== 'automatic') reject(a.execution.mode, 'Ability requires an adapter or host ruling');
-  if ((a.activation.trigger !== 'on_card_enters_skill_zone' && isSetupCreateToSkillCandidate(a)) && !isSetupCreateToSkillSemantic(a) && !isTriggeredSkillCopyOnAscension(a) && !trustedKiritsuguAscensionStock(s,ctx,a)) {
+  if (a.id===KUZUKI_OPENING && !isAuthoritativeKuzukiOpeningDeck(s,ctx,a))
+    reject('invalid_source','Invalid Kuzuki opening deck provisioning');
+  if ((a.activation.trigger !== 'on_card_enters_skill_zone' && isSetupCreateToSkillCandidate(a)) && a.id!==KUZUKI_OPENING && !isSetupCreateToSkillSemantic(a) && !isTriggeredSkillCopyOnAscension(a) && !trustedKiritsuguAscensionStock(s,ctx,a)) {
     reject('resolution_failed', 'Unsupported setup create-to-skill semantic shape.');
   }
   if (isResultBindingProductionBridgeRouteCandidate(a) && !isResultBindingProductionBridgeSemantic(a)) {

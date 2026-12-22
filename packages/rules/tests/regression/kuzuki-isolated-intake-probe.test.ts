@@ -1,0 +1,322 @@
+import {afterEach,expect,it,vi} from 'vitest';
+import {mkdtempSync,readFileSync,rmSync,rmdirSync,writeFileSync} from 'node:fs';
+import {join} from 'node:path';
+import {tmpdir} from 'node:os';
+import {createHash} from 'node:crypto';
+import * as deckOrder from '../../src/ability/deterministic-deck-order';
+import type {GameState} from '../../src/schema/game';
+import {compileLoadedPlaytestPack,loadPlaytestContentPack,validateLoadedPlaytestPack} from '../../../content/src/playtest-pack-loader';
+import {compileExecutableCardPack} from '../../src/ability/executable-card-pack';
+
+const master='master.kuzuki', snake=master+'.deck.snake', otherMaster='master.gatou';
+const source=master+'.skill.assassination', abilityId='kuzuki.assassination.opening-deck';
+const auth={persistenceSecret:'test-kuzuki-isolated',persistenceScope:'test-kuzuki-isolated'};
+afterEach(()=>{vi.restoreAllMocks();vi.doUnmock('../../../../data/generated/fd-playtest-v1.content-library.json');vi.resetModules();});
+
+async function fixture(malformed?:(ability:Record<string,unknown>)=>void, secondMaster='master.waver'){
+  const manifest=JSON.parse(readFileSync('data/packs/fd-playtest-v1/pack.json','utf8'));
+  expect(manifest.authoringMasterFiles.every((p:string)=>!p.includes('kuzuki')&&!p.includes('reines'))).toBe(true);
+  manifest.authoringMasterFiles.push('data/authoring-candidates/master-kuzuki/master.kuzuki.opening.json');
+  const tmp=mkdtempSync(join(tmpdir(),'fd-kuzuki-'));
+  const path=join(tmp,'pack.json');
+  const loaded=(()=>{
+    try{
+      writeFileSync(path,JSON.stringify(manifest));
+      return loadPlaytestContentPack(path,{workspaceRoot:process.cwd()});
+    } finally {
+      rmSync(path,{force:true});rmdirSync(tmp);
+    }
+  })();
+  const errors=validateLoadedPlaytestPack(loaded,{workspaceRoot:process.cwd(),sourceAssetValidation:'metadata_only'});
+  expect(errors.filter(x=>x.blocking)).toEqual([]);
+  const {library}=compileLoadedPlaytestPack(loaded,errors);
+  if(malformed) {
+    const ability=library.rules.archives.find(a=>a.id===master)!.cards.find(c=>c.id===master+'.skill.assassination')!.abilities![0]!;
+    malformed(ability as unknown as Record<string,unknown>);
+  }
+  const rules=compileExecutableCardPack(library);
+  vi.doMock('../../../../data/generated/fd-playtest-v1.content-library.json',()=>({default:{...library,rules}}));
+  const rt=await import('../../src/match-session');
+  // The comparison uses peers whose own start effects do not shuffle.
+  const startingMasterIds=[master,secondMaster,'master.celenike','master.dan','master.caren','master.bazett','master.fujino'];
+  const startingServantIds=Object.values(rules.characters).filter(c=>c.kind==='servant'&&rules.decks[c.id]?.length===12)
+    .slice(0,7).map(c=>c.id);
+  const create=(head=master)=>rt.createMatchSession({...auth,seed:1216,startingMasterIds:[head,...startingMasterIds.slice(1)],startingServantIds,preserveRosterOrder:true,
+    humanPlayerIds:['p1','p2','p3','p4','p5','p6','p7']});
+  const room=create();
+  const restore=()=>rt.restoreMatchSession(JSON.parse(JSON.stringify(room.serializeSession())),auth);
+  return {room,restore,rules,create};
+}
+
+it('adds exactly two physical dual-attribute Snakes via the native opening and restores without duplicates',async()=>{
+  const shuffle=deckOrder.shuffleOwnedDeckDeterministically;
+  const orders:Array<{owner:string; before:string[]; after:string[]; snakeCount:number; handCount:number}>=[];
+  const physical=(s:GameState,owner:string)=>s.cards.filter(c=>c.ownerPlayerId===owner&&c.zone==='deck').map(c=>c.instanceId);
+  vi.spyOn(deckOrder,'shuffleOwnedDeckDeterministically').mockImplementation((s,owner,matches)=>{
+    const before=physical(s,owner);
+    const handCount=s.cards.filter(c=>c.ownerPlayerId===owner&&c.zone==='hand').length;
+    const snakeCount=s.cards.filter(c=>c.ownerPlayerId===owner&&c.definitionId===snake&&c.zone==='deck').length;
+    shuffle(s,owner,matches);
+    orders.push({owner,before,after:physical(s,owner),snakeCount,handCount});
+  });
+  const {room,restore,rules,create}=await fixture();
+  expect(room.state.players[0]!.masterCardId).toBe(master);
+  expect(rules.cards[snake]).toMatchObject({ownerId:master,cardType:'master_deck_card',cardFace:{cost:0,basePower:5}});
+  expect(rules.cards[snake]!.cardFace.attributes).toHaveLength(2);
+  const ids=(s:typeof room)=>s.state.cards.filter(c=>c.ownerPlayerId==='p1'&&c.definitionId===snake).map(c=>c.instanceId).sort();
+  expect(ids(room)).toHaveLength(2);
+  expect(new Set(ids(room)).size).toBe(2);
+  const control=create(otherMaster);
+  const liveDeck=(s:typeof room.state,owner:string)=>s.cards.filter(c=>c.ownerPlayerId===owner&&(c.zone==='deck'||c.zone==='hand'));
+  const receipts=room.state.abilityRuntime!.events.filter(e=>e.abilityId===abilityId && e.type==='visual_card_transition_committed');
+  expect(receipts).toHaveLength(2);
+  expect(receipts.every(e=>e.visibility==='p1'&&e.fromZone==='outside_game'&&e.toZone==='deck')).toBe(true);
+  expect(orders.map(o=>[o.owner,o.snakeCount,o.handCount])).toEqual([['p1',2,0]]);
+  const order=orders[0]!;
+  expect(order.before).toHaveLength(14);
+  expect(order.before.slice(-2)).toEqual(receipts.map(e=>e.cardInstanceId));
+  const drawn=room.logs.find(e=>e.type==='cards_drawn'&&e.payload?.playerId==='p1')!.payload?.drawn;
+  expect(drawn).toEqual(order.after.slice(0,3));
+  expect(liveDeck(room.state,'p1').map(c=>c.instanceId)).toEqual(order.after);
+  const repeated=create();
+  expect(orders[1]).toEqual(order);
+  expect(liveDeck(repeated.state,'p1')).toEqual(liveDeck(room.state,'p1'));
+  expect(repeated.state.abilityRuntime!.randomState).toBe(room.state.abilityRuntime!.randomState);
+  for(const p of room.state.players.filter(p=>p.id!=='p1')) {
+    expect(liveDeck(room.state,p.id).map(c=>c.instanceId)).toEqual(liveDeck(control.state,p.id).map(c=>c.instanceId));
+  }
+  const resumed=restore();
+  expect(ids(resumed)).toEqual(ids(room));
+  expect(liveDeck(resumed.state,'p1')).toEqual(liveDeck(room.state,'p1'));
+  const {advanceAbilityPhase,executeAbility,processAbilityEvent}=await import('../../src/ability/interpreter');
+  const boot={type:'game_start' as const,id:'match-session-game-start'};
+  const sourceCardId='p1-'+source;
+  processAbilityEvent(resumed.state,boot);
+  expect(ids(resumed)).toEqual(ids(room));
+  expect(resumed.state.abilityRuntime!.randomState).toBe(room.state.abilityRuntime!.randomState);
+  expect(orders).toHaveLength(2);
+  advanceAbilityPhase(resumed.state,'action',1);
+  expect(resumed.dispatchPlayerAction('p1',{type:'activate_ability',cardInstanceId:sourceCardId,abilityId}).ok).toBe(false);
+  expect(()=>executeAbility(resumed.state,{controllerId:'p2',sourceCardId,abilityId,variables:{},selections:{},event:boot})).toThrow();
+  expect(ids(resumed)).toEqual(ids(room));
+  const ownerZones=room.state.cards.filter(c=>c.ownerPlayerId==='p1'&&['deck','hand'].includes(c.zone));
+  expect(ownerZones).toHaveLength(14);
+  for(const viewer of ['p2','spectator']){
+    const rendered=JSON.stringify(room.getClientProjection(viewer).view);
+    for(const id of ids(room))expect(rendered).not.toContain(id);
+  }
+},20000);
+
+it.each([
+  ['third copy', (a:any)=>{a.effects[0].count=3;}],
+  ['another player', (a:any)=>{a.effects[0].owner='opponent';}],
+  ['skill area', (a:any)=>{a.effects[0].to.zone='skill';}],
+  ['no shuffle', (a:any)=>{a.effects.pop();}],
+  ['extra shuffle', (a:any)=>{a.effects.push({type:'shuffle_deck'});}],
+  ['wrong order', (a:any)=>{a.effects.reverse();}],
+  ['replacement card', (a:any)=>{a.effects[0].cardId='basic.luck';}],
+])('rejects malformed opening provisioning: %s',async(_label,mutate)=>{
+  await expect(fixture(mutate as (a:Record<string,unknown>)=>void)).rejects.toThrow(/Kuzuki opening deck provisioning|Only controller ownership is supported/);
+},20000);
+it('retains the authentic overview and Snake bytes without relying on a private CHM root',()=>{
+  const folder='data/authoring-candidates/master-kuzuki/';
+  const raw=JSON.parse(readFileSync(folder+'master.kuzuki.opening.json','utf8'));
+  expect(raw.cards.slice(0,2).map((c:any)=>c.id)).toEqual([source,snake]);
+  for(const c of raw.cards.slice(0,2)){
+    const file=c.source.imagePath.split('/').at(-1);
+    expect(createHash('sha256').update(readFileSync(folder+file)).digest('hex')).toBe(c.source.imageSha256);
+  }
+});
+
+it('excludes the authentic Outsider from the native workshop deployment award only',async()=>{
+  const {room,restore,create}=await fixture();
+  const {finishOpening}=await import('../acceptance/seven-roster-test-helpers');
+  const {grantMana,previewDeploymentMana}=await import('../../src/core/rule-overrides');
+  const setup=(s:typeof room)=>{finishOpening(s);Object.assign(s.state.round,{activePhase:'advance',startingSeat:1,prioritySeat:1});for(const p of s.state.players)delete p.locationId;};
+  const workshop=(s:typeof room)=>{
+    const a=s.legalDeploymentActions('p1').find(a=>a.type==='deploy_player'&&a.locationId==='magic_workshop');
+    expect(a).toBeDefined();
+    return s.dispatchPlayerAction('p1',a!);
+  };
+  setup(room);
+  const preview={...room.state,players:room.state.players.map(p=>p.id==='p1'?{...p,locationId:'magic_workshop' as const}:p)};
+  expect(previewDeploymentMana(preview,'p1',2)).toBe(0);
+  const before=room.state.players[0]!.mana;
+  expect(workshop(room).ok).toBe(true);
+  expect(room.state.players[0]!.mana).toBe(before);
+  const award=room.logs.findLast(e=>e.type==='workshop_deployment_mana_awarded'&&e.payload?.playerId==='p1');
+  expect(award?.payload).toMatchObject({appliedManaReward:0,automaticReceipts:[]});
+  const resumed=restore();
+  expect(resumed.state.players[0]!.mana).toBe(before);
+  const control=create(otherMaster);setup(control);
+  const controlBefore=control.state.players[0]!.mana;
+  expect(workshop(control).ok).toBe(true);
+  expect(control.state.players[0]!.mana).toBeGreaterThan(controlBefore);
+  for(const source of ['event','generic','situation'] as const)expect(grantMana(resumed.state,'p1',1,{source}).actualAmount).toBe(1);
+  expect(resumed.state.players[0]!.mana).toBe(before+3);
+},30000);
+
+it('rechecks the authentic Outsider on the owner normal arrow but not on effect movement',async()=>{
+  const {room,restore}=await fixture();
+  const {finishOpening}=await import('../acceptance/seven-roster-test-helpers');
+  const {initializeActionTurns}=await import('../../src/ability/interpreter');
+  const {movePlayer}=await import('../../src/core/movement');
+  finishOpening(room);
+  Object.assign(room.state.round,{activePhase:'advance',startingSeat:1,prioritySeat:1});
+  for(const p of room.state.players)delete p.locationId;
+  const a=room.legalDeploymentActions('p1').find(a=>a.type==='deploy_player'&&a.locationId==='magic_workshop');
+  expect(a).toBeDefined();
+  const deployed=room.dispatchPlayerAction('p1',a!);
+  expect(deployed.ok,JSON.stringify(deployed.rejection)).toBe(true);
+  const resumed=restore();
+  Object.assign(resumed.state.round,{activePhase:'action',prioritySeat:1,startingSeat:1});
+  resumed.state.currentSituationModifiers=[];
+  resumed.state.eventPlacements=[];
+  initializeActionTurns(resumed.state);
+  for(const p of resumed.state.players.slice(1))p.locationId='shinto';
+  const owner=resumed.state.players[0]!;
+  const source=resumed.state.cards.find(c=>c.definitionId===master+'.skill.outsider'&&c.ownerPlayerId==='p1')!;
+  owner.mana=0;
+  const command={type:'normal_move',locationId:'miyama_town'} as const;
+  const quote=()=>resumed.getPlayerView('p1').legalActions.some(a=>a.type===command.type&&a.locationId===command.locationId);
+  expect(quote(),JSON.stringify({seat:owner.seat,round:resumed.state.round,location:owner.locationId,actions:resumed.getPlayerView('p1').legalActions,reason:movePlayer(resumed.state,{playerId:'p1',to:'miyama_town',movementKind:'normal'}).reason})).toBe(true);
+  source.zone='removed_from_game';
+  expect(quote()).toBe(false);
+  expect(resumed.dispatchPlayerAction('p1',command).ok).toBe(false);
+  expect(owner.locationId).toBe('magic_workshop');
+  source.zone='skill';
+  const state=resumed.state;
+  const normal=(playerId:string,to:'miyama_town'|'magic_workshop')=>movePlayer(state,{playerId,to,movementKind:'normal'});
+  const outsiderState=state.abilityRuntime!.cardState[source.instanceId] ??= {active:false,faceDown:false};
+  outsiderState.faceDown=true;
+  expect(normal('p1','miyama_town')).toMatchObject({moved:false,reason:'insufficient_mana'});
+  outsiderState.faceDown=false;
+  const other=state.players[1]!;
+  other.locationId='magic_workshop';other.mana=3;
+  expect(normal('p2','miyama_town')).toMatchObject({moved:true,manaSpent:1});
+  other.locationId='shinto';
+  owner.locationId='miyama_town';owner.mana=3;
+  const inWorkshop=normal('p1','magic_workshop');
+  source.zone='removed_from_game';
+  expect(normal('p1','magic_workshop')).toMatchObject({moved:inWorkshop.moved,manaSpent:inWorkshop.manaSpent});
+  source.zone='skill';
+  owner.locationId='magic_workshop';owner.mana=0;
+  const {INTIMIDATION}=await import('../../src/ability/event-movement-effects');
+  const {listEventRuleCandidates,moveEventRuleCandidates}=await import('../../src/ability/event-rule');
+  const pack=state.abilityRuntime!.pack;
+  if(!state.eventDeck.includes(INTIMIDATION))state.eventDeck.unshift(INTIMIDATION);
+  const intimidation=listEventRuleCandidates(state,pack,['event_deck']).find(c=>c.eventCardId===INTIMIDATION)!;
+  moveEventRuleCandidates(state,pack,[intimidation.token],'event_battlefield',{locationId:'miyama_town',visibility:'public'});
+  other.locationId='miyama_town';owner.mana=1;
+  expect(quote()).toBe(false);
+  owner.mana=2;
+  expect(normal('p1','miyama_town')).toMatchObject({moved:true,manaSpent:2,eventEntryManaSpent:2});
+  expect(movePlayer(state,{playerId:'p1',to:'miyama_town',movementKind:'effect'})).toMatchObject({moved:true,manaSpent:2});
+  state.eventPlacements=[];other.locationId='shinto';owner.mana=0;
+  const effect=movePlayer(resumed.state,{playerId:'p1',to:'miyama_town',movementKind:'effect'});
+  expect(effect).toMatchObject({moved:true,manaSpent:0});
+  expect(resumed.dispatchPlayerAction('p1',command).ok).toBe(true);
+  expect(resumed.state.players[0]).toMatchObject({mana:0,locationId:'miyama_town'});
+},30000);
+
+it.each([['isolated workshop',2],['another occupant',1],['Alice phantom',1],['previous gain and loss',0],['other player grants twice',0],['converted gain',0],['refund and correction only',2],['converted before receipt',1],['ordinary battle received VP',0],['inactive source',0]] as const)(
+  'settles Outsider once at the whole battle terminal: %s',async(scenario,award)=>{
+    const {room,restore}=await fixture(undefined,scenario==='Alice phantom'?'master.alice':undefined);
+    const {finishOpening}=await import('../acceptance/seven-roster-test-helpers');
+    const {commitVictoryPoints}=await import('../../src/core/victory-point-transaction');
+    finishOpening(room);
+    const s=room.state;
+    Object.assign(s.round,{roundNumber:2,activePhase:'battle',startingSeat:1,prioritySeat:1});
+    s.eventPlacements=[];s.currentSituationModifiers=[];
+    if(s.modeState)s.modeState.closedLocations=[];
+    const p=s.players[0]!;
+    for(const q of s.players){
+      q.vp=10;q.mana=6;
+      q.locationId=q.id==='p1'?(scenario==='ordinary battle received VP'?'miyama_town':'magic_workshop'):
+        scenario==='another occupant'&&q.id==='p2'?'magic_workshop':'shinto';
+    }
+    const awardCount=()=>s.abilityRuntime!.events.filter(e=>e.abilityId==='kuzuki.outsider.battle-end-vp').length;
+    if(scenario==='previous gain and loss'){
+      commitVictoryPoints(s,{playerId:p.id,after:p.vp+2,semantic:'rule'});
+      commitVictoryPoints(s,{playerId:p.id,after:p.vp-2,semantic:'ability'});
+    }
+    if(scenario==='other player grants twice'){
+      const sameField=s.players.find(q=>q.masterCardId==='master.caren')!.id;
+      for(let i=0;i<2;i++)commitVictoryPoints(s,{playerId:p.id,controllerId:sameField,after:p.vp+1,semantic:'ability'});
+      expect(s.roundVpCredits!.filter(row=>row.playerId===p.id)).toEqual([{playerId:p.id,amount:1},{playerId:p.id,amount:1}]);
+    }
+    if(scenario==='converted gain'){
+      // The actual conversion receipt stays a correction; only its authoritative credit classification differs.
+      const receipt=commitVictoryPoints(s,{playerId:p.id,after:p.vp+1,semantic:'correction',correctionCredit:'earned_from_conversion'});
+      expect(receipt.event?.details?.vpSemantic).toBe('correction');
+      expect(receipt.event).not.toHaveProperty('correctionCredit');
+      expect(restore().state.roundVpCredits).toEqual(s.roundVpCredits);
+    }
+    if(scenario==='refund and correction only'){
+      commitVictoryPoints(s,{playerId:p.id,after:p.vp+1,semantic:'refund'});
+      commitVictoryPoints(s,{playerId:p.id,after:p.vp+1,semantic:'correction'});
+      commitVictoryPoints(s,{playerId:p.id,after:p.vp,semantic:'score',emitZero:true});
+    }
+    if(scenario==='ordinary battle received VP'){
+      s.players[1]!.locationId='miyama_town';
+      const stack=s.cards.filter(c=>c.controllerPlayerId==='p1' && c.zone==='hand' &&
+        s.abilityRuntime!.pack.cards[c.definitionId]?.cardType==='basic_attack');
+      expect(stack.length).toBeGreaterThan(0);
+      const attack=stack[0]!;
+      attack.zone='attack_area';attack.visibility={scope:'public'};
+      s.abilityRuntime!.cardState[attack.instanceId]={active:true,faceDown:false,playedRound:2};
+    }
+    if(scenario==='Alice phantom'){
+      const {SOURCE,presentInExactField}=await import('../../src/ability/alice-play-and-loss');
+      const aliceSource=s.cards.find(c=>c.definitionId===SOURCE&&c.controllerPlayerId==='p2')!;
+      Object.assign(s.modeState!,{alicePhantoms:{p2:{location:'magic_workshop',source:aliceSource.instanceId,round:2}}});
+      expect(presentInExactField(s,'p2',s.players[1]!.locationId,'magic_workshop')).toBe(true);
+    }
+    if(scenario==='converted before receipt'){
+      const {commitObservedAbilityVictoryPoints}=await import('../../src/ability/definition-resource-binding-capability');
+      const caren=s.players.find(q=>q.masterCardId==='master.caren')!;
+      caren.locationId='magic_workshop';
+      const media=s.cards.find(c=>c.definitionId==='master.caren.skill.s2'&&c.controllerPlayerId===caren.id)!;
+      media.zone='skill';
+      const spell=s.cards.find(c=>c.definitionId===master+'.command-spell'&&c.controllerPlayerId==='p1')!;
+      const prior=p.vp;
+      const commit=commitObservedAbilityVictoryPoints(s,{playerId:p.id,after:prior+1,
+        sourceCardId:spell.instanceId,abilityId:'command-spell.power-victory',controllerId:p.id});
+      expect(commit.event?.details?.vpVisibleDelta).toBe('0');
+      expect(p.vp).toBe(prior);
+      expect(s.roundVpCredits!.filter(row=>row.playerId===caren.id)).toContainEqual({playerId:caren.id,amount:1});
+      expect(s.abilityRuntime!.events).toContainEqual(expect.objectContaining({playerId:caren.id,delta:1,details:expect.objectContaining({vpSemantic:'correction'})}));
+    }
+    if(scenario==='inactive source'){
+      const outsider=s.cards.find(c=>c.definitionId===master+'.skill.outsider'&&c.controllerPlayerId==='p1')!;
+      outsider.zone='removed_from_game';
+    }
+    const before=p.vp;
+    for(let step=0;step<32&&s.round.activePhase!=='round_end';step++){
+      const rt=s.abilityRuntime!;
+      const id=rt.pendingDecision?.controllerId??rt.responseWindows[0]?.controllerId??room.projectToClientState('p1').priorityPlayerId!;
+      const actions=room.getPlayerView(id).legalActions;
+      if (!rt.pendingDecision && !rt.responseWindows.length && !actions.length && room.runUntilHumanInputOrRoundEnd()==='round_end') break;
+      const target=actions.find(a=>a.type==='choose_target');
+      const decline=actions.find(a=>a.type==='decline_this_window');
+      const result=target?room.dispatchPlayerAction(id,{type:'choose_target',decisionId:target.decisionId,selectedIds:target.candidates.slice(0,target.min)})
+        :decline?room.dispatchPlayerAction(id,decline):room.passPriority(id);
+      expect(result.ok,JSON.stringify({rejection:result.rejection,id,actions,request:s.abilityRuntime!.hostRequests[0]?.id})).toBe(true);
+    }
+    expect(s.round.activePhase).toBe('round_end');
+    if(scenario==='ordinary battle received VP'){
+      expect(s.players[0]!.vp).toBeGreaterThan(before);
+      const battle=room.logs.find(e=>e.type==='battle_scored'&&e.payload?.battlefieldId==='miyama_town');
+      expect(battle?.payload?.winAwards).toContainEqual(expect.objectContaining({playerId:'p1',amount:expect.any(Number)}));
+    }else expect(s.players[0]!.vp-before).toBe(award);
+    expect(awardCount()).toBe(award?1:0);
+    if(award)expect(s.abilityRuntime!.events.find(e=>e.abilityId==='kuzuki.outsider.battle-end-vp')?.delta).toBe(award);
+    expect(room.runUntilHumanInputOrRoundEnd()).toBe('round_end');
+    expect(awardCount()).toBe(award?1:0);
+    if(scenario==='isolated workshop'){
+      const resumed=restore();
+      expect(resumed.state.players[0]!.vp).toBe(before+award);
+      expect(resumed.runUntilHumanInputOrRoundEnd()).toBe('round_end');
+      expect(resumed.state.abilityRuntime!.events.filter(e=>e.abilityId==='kuzuki.outsider.battle-end-vp')).toHaveLength(1);
+    }
+  },30000);

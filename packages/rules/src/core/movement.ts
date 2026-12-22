@@ -1,3 +1,4 @@
+import { hasKuzukiOutsiderWorkshopSource } from '../ability/kuzuki-outsider-workshop';
 import { hasSakuraCorruptedChalice } from '../ability/sakura-master';
 import { appendDoNativeLog } from '../do-incremental-capture';
 import { alicePhantom, presentInExactField } from '../ability/alice-play-and-loss';
@@ -132,7 +133,9 @@ export function movePlayer(state: GameState, input: MovePlayerInput, funding?:Am
 
   const entry=input.movementKind==='normal'?quoteAmakusaVoluntaryEntry(state,player.id,input.to,player.id):undefined;
   if(entry&&!entry.affordable)return failure(state,'insufficient_command_seals');
-  const ordinaryManaSpent=input.movementKind==="normal"?calculateMovementCost(state,path):0;
+  const departureDiscount = player.locationId === 'magic_workshop' && input.to !== player.locationId &&
+    input.movementKind === 'normal' && hasKuzukiOutsiderWorkshopSource(state,player.id) ? 1 : 0;
+  const ordinaryManaSpent=input.movementKind==='normal'?Math.max(0,calculateMovementCost(state,path)-departureDiscount):0;
   const eventEntryManaSpent=neutralIntimidationEntryFee(state,player.id,player.locationId,input.to);
   const manaSpent=hasSakuraCorruptedChalice(state,player.id)?0:ordinaryManaSpent+eventEntryManaSpent;
 

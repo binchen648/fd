@@ -182,6 +182,7 @@ import { settleShirouAvalon } from './ability/shirou-elimination-rescue';
 import type { CompiledPlaytestContentLibrary } from '@fd/content';
 import { deriveBattleParticipantsFromState, resolveBattlefield, projectCurrentPlayerPowerBreakdowns } from './core/combat-resolver';
 import { applyBattleScoring, settleReconRewardsAtPowerSettlement } from './core/scoring-resolver';
+import { settleKuzukiOutsiderBattleEnd } from './ability/kuzuki-outsider-workshop';
 import { commitVictoryPoints, HASSAN_ROUND_VP } from './core/victory-point-transaction';
 import { commitObservedAbilityVictoryPoints, settleDefinitionResourceAuditEvents } from './ability/definition-resource-binding-capability';
 import { bindAkihaBattleVpRemainder } from './ability/akiha-red-vermilion';
@@ -7820,6 +7821,7 @@ export class MatchSession {
       this.publishAutomaticEvents(this.state,'battle',eventStart);
     }
     if (this.state.round.activePhase==='battle') this.settleHassanRoundVp();
+    if (this.state.round.activePhase === 'battle') this.resolveAutomatic(this.state,'battle',()=>settleKuzukiOutsiderBattleEnd(this.state));
     if (this.state.round.activePhase !== 'cleanup') this.resolveAutomatic(this.state,'cleanup',()=>advanceAbilityPhase(this.state, 'cleanup', this.state.round.roundNumber));
     const runtime = this.state.abilityRuntime;
     if (runtime?.pendingDecision || runtime?.responseWindows.length || runtime?.hostRequests.length) return;

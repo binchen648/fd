@@ -16,6 +16,7 @@ import { CONTROLLER_LOCATION, isAkihaAscensionAttackCard, isDeathClawAbility, is
 import { isCardZoneCoreDirectActionRouteCandidate, isCardZoneCoreDirectActionSemantic } from './card-zone-result-binding';
 import { gameStartSkillProvisioningTargetDefinitionIds, isGameStartSkillProvisioningCandidate } from './game-start-skill-provisioning';
 import { isSetupCreateToSkillCandidate, isSetupCreateToSkillSemantic, isSetupCreateToSkillTargetDefinition } from './setup-create-to-skill';
+import { KUZUKI_OPENING, isKuzukiOpeningDeckDefinitions, isKuzukiOpeningDeckShape } from './kuzuki-opening-deck';
 import { declaresRegularMasterAttack, hasRequiredAdditionalPlayMarker } from './required-additional-play';
 import { sha256Hex } from './portable-sha256';
 import {
@@ -636,6 +637,12 @@ function validateAbilityResolutionDataFlow(card: ExecutableCardDefinition, cards
           card.cardType !== 'master_skill' || card.initialPlacement !== 'outside_game' || card.ascensionSkill !== true ||
           shot?.cardType !== 'master_skill' || shot.ownerId !== card.ownerId)
         throw new Error('Invalid Dessert Fanatic source or support card at '+path);
+      continue;
+    }
+    if (ability.id===KUZUKI_OPENING) {
+      const target=cards['master.kuzuki.deck.snake'];
+      if(!isKuzukiOpeningDeckShape(ability) || !isKuzukiOpeningDeckDefinitions(card,target))
+        throw new Error('Invalid Kuzuki opening deck provisioning at '+path);
       continue;
     }
     if (isSetupCreateToSkillCandidate(ability) && !isSetupCreateToSkillSemantic(ability)) {
