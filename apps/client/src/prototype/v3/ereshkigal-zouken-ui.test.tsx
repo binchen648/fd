@@ -1,5 +1,7 @@
+import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { routeTableActions } from './table-action-owners';
+import { V3PlayerStatusRail } from './f05d/V3PlayerStatusRail';
 import { projectRemoteRoomFixture } from '../../state/remote-room-fixture';
 import type { ClientAvailableAction } from '../../state/playtest-fixture-loader';
 import type { MatchRoomProjection } from '@fd/rules';
@@ -80,5 +82,29 @@ describe('Ereshkigal field ability routing & Zouken manaCap projection', () => {
     };
     const fixture = projectRemoteRoomFixture(projection)!;
     expect(fixture.players[0]?.manaCap).toBe(16);
+  });
+
+  it('renders nitocris.buried_events in V3PlayerStatusRail (including publicOnly) with event names on inspect', () => {
+    render(
+      <V3PlayerStatusRail
+        ownerPlayerId="p1"
+        publicOnly
+        rawTokens={[
+          {
+            id: 'nitocris.buried_events',
+            labelZh: '已埋葬事件',
+            stacks: 2,
+            tone: 'buff',
+            visibility: 'public',
+            cleanup: 'permanent',
+            summaryZh: '已【埋葬】2 张事件牌：《庆安礼典》(1战果)、《盛宴》(3战果)（合计 4 战果）',
+            iconKey: 'star',
+          },
+        ]}
+      />,
+    );
+    const chip = screen.getByRole('button', { name: /已埋葬事件/ });
+    fireEvent.click(chip);
+    expect(screen.getByText('已【埋葬】2 张事件牌：《庆安礼典》(1战果)、《盛宴》(3战果)（合计 4 战果）')).toBeTruthy();
   });
 });

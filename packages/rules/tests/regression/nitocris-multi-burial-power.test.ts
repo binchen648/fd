@@ -97,6 +97,16 @@ it('accumulates multiple buried events across rounds for S3 Holy Festival VP and
   s.abilityRuntime!.cardState[s3.instanceId] = { active: true, faceDown: false, playedRound: 4 };
 
   const vpBefore = game.state.players[0]!.vp;
+  const buriedTokenBefore = game.getPlayerView('p2').players.find(p => p.id === 'p1')?.tokens?.find(t => t.id === 'nitocris.buried_events');
+  expect(buriedTokenBefore).toMatchObject({
+    id: 'nitocris.buried_events',
+    labelZh: '已埋葬事件',
+    stacks: 2,
+    visibility: 'public',
+  });
+  expect(buriedTokenBefore?.summaryZh).toContain('1战果');
+  expect(buriedTokenBefore?.summaryZh).toContain('3战果');
+  expect(buriedTokenBefore?.summaryZh).toContain('合计 4 战果');
   const buried = (game.state as { modeState?: { nitocrisBuriedEvents?: Array<{ physicalId: string; printedVp: number }> } }).modeState?.nitocrisBuriedEvents;
   expect(game.dispatchPlayerAction('p1', { type: 'skip_normal_move' }).ok).toBe(true);
   const festRes = game.dispatchPlayerAction('p1', { type: 'activate_ability', cardInstanceId: s3.instanceId, abilityId: 'sc-nitocris-3.holy-festival' });
@@ -114,6 +124,7 @@ it('accumulates multiple buried events across rounds for S3 Holy Festival VP and
   expect(restoreDecision.min).toBe(0);
   expect(restoreDecision.max).toBe(2);
   expect(game.dispatchPlayerAction('p1', { type: 'choose_target', decisionId: restoreDecision.id, selectedIds: restoreDecision.candidates }).ok).toBe(true);
+  expect(game.getPlayerView('p1').players.find(p => p.id === 'p1')?.tokens?.some(t => t.id === 'nitocris.buried_events')).toBe(false);
 
   const powerAfter = projectCurrentPlayerPowerBreakdowns(game.state, ['p1']).p1!.effectivePower;
   expect(powerAfter - powerBefore).toBe(4);
