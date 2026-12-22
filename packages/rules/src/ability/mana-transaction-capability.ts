@@ -4,7 +4,7 @@ import type { LocationId } from '../schema/location';
 import type { GameState } from '../schema/game';
 import { isActiveCardSource } from '../core/card-source-state';
 import { getEnabledLocations } from '../core/map-engine';
-import { immuneToEffectDefeat } from './effect-defeat';
+import { appendRoundEffectDefeat } from './effect-defeat';
 import { isProtectedFromOpponentEffects } from './interpreter';
 import { effectiveCardDefinition } from './temporary-attacks';
 import type { AuthoringAbility } from './types';
@@ -72,7 +72,7 @@ function overflowDefeatSources(state: GameState, recipient: GameState['players']
     const field=groupLocation(state,location);
     if (closed.includes(field) || !battlefield(state,field) ||
         ![recipient.locationId,alicePhantom(state,recipient.id)?.location].some(l=>l && !closed.includes(l) && groupedAt(state,l,field)) ||
-        isProtectedFromOpponentEffects(state,recipient.id,source.controllerId,location) || immuneToEffectDefeat(state,recipient.id,field)) return [];
+        isProtectedFromOpponentEffects(state,recipient.id,source.controllerId,location)) return [];
     return [{...source,field}];
   });
 }
@@ -99,11 +99,11 @@ export function applyStorageManaOverflowReactions(state: GameState, recipientId:
 
   for (const { sourceCardId, controllerId, ability, field } of overflowDefeatSources(state,recipient)) {
     const source = state.cards.find(card => card.instanceId === sourceCardId)!;
-    const facts = (runtime.effectDefeats ??= []);
-    if (!facts.some(fact => fact.round === state.round.roundNumber && fact.sourceCardId === sourceCardId &&
-        fact.controllerId === controllerId && fact.targetPlayerIds.includes(recipientId))) {
-      facts.push({round:state.round.roundNumber, battlefieldId:field, controllerId,
-        sourceCardId, sourceDefinitionId:source.definitionId, abilityId:ability.id, targetPlayerIds:[recipientId]});
+    const committed = appendRoundEffectDefeat(state, {
+      battlefieldId:field, controllerId, sourceCardId, sourceDefinitionId:source.definitionId,
+      abilityId:ability.id, targetPlayerIds:[recipientId],
+    }, 'mana_overflow');
+    if (committed?.newlyEffective.includes(recipientId)) {
       runtime.events.push({ type:'player_defeated_by_mana_overflow', playerId:recipientId, controllerId,
         sourceCardId, abilityId:ability.id, battlefieldId:field, requestedDelta:storageOverflowAmount });
     }

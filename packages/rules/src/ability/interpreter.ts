@@ -145,7 +145,7 @@ import { addManaTransactionRoundPower, acceptedManaTransactionAbilityAtSource, c
 import { containsDeckRecycleReplayGrowthPrivilegedNode, isAcceptedDeckRecycleReplayGrowthAbility, isAcceptedAutomaticRecycleKeepGainCounterAbility, isAcceptedSpendCounterIgnoreBattleLossAbility, isAcceptedDiscardBasicReplayCounterAbility, isAcceptedPhysicalCardReplayGrowthAbility, sourceReplayCostStep } from './deck-recycle-replay-growth-capability';
 import { effectiveCardDefinition, dissolveTemporaryAttacks, temporaryCopySource, isClosedTemporarySource, isTemporaryContinuationAnchor, dissolvedTemporarySource, hasTemporaryCopyTarget, hasOnlyRoundHandVisibilityLifecycle } from './temporary-attacks';
 import { isCloseActiveControlledCardRequirement, isRoundPlayBonusEffect, optionalRoundPlays } from './round-play-bonus';
-import { effectDefeatedPlayerIds, hasEffectDefeat, immuneToEffectDefeat } from './effect-defeat';
+import { appendRoundEffectDefeat, effectDefeatedPlayerIds, hasEffectDefeat, immuneToEffectDefeat } from './effect-defeat';
 import { acceptedAkashaBaseAbility, akashaBaseSource, akashaPermanent, akashaTemporary, akashaHasAllVessels, akashaVesselDue, initializeAkashaVessel, placeAkashaInitialOverload, putAkashaOverload, queueAkashaVessel, resolveAkashaVessel, akashaLowManaSource, akashaVesselPassiveSource, hasAkashaSkillAura, akashaHasVessel, AKASHA_S1, AKASHA_S5, AKASHA_ORIGINAL, AKASHA_S2, AKASHA_MASTER, AKASHA_FINAL, AKASHA_CLIMAX } from './akasha-vessel-base';
 import { assignedTerrainSlotIndex } from '../core/terrain-advantage';
 import { HILDR_RECALL_ABILITY, HILDR_ZONE, hildrTargetId, hildrZone, isHildrRecallAbility, hildrRecallOptions, hildrRecallZones, isHildrRecallPhysicalTarget } from './hildr-exact-recall';
@@ -10571,33 +10571,21 @@ export function settleHalfPowerDefeats(s:GameState,battlefield:LocationId,powers
     if(src.definitionId!=='servant.lishuwen.skill.sc-lishuwen-3'||src.zone!=='attack_area'||!active(s,src.instanceId)||runtime(s).cardState[src.instanceId]?.faceDown||
       !Number.isFinite(powers[actor])||runtime(s).abilityUsage['spear:'+src.instanceId+':'+actor]!==s.round.roundNumber)continue;
     const ctx=context(s,src.instanceId,ability),targets=Object.keys(powers).filter(id=>id!==actor&&Math.ceil(powers[id]!/2)===powers[actor]&&
-      !immuneToEffectDefeat(s,id,battlefield)&&!isProtectedFromEffectContext(s,ctx,id));
+      !isProtectedFromEffectContext(s,ctx,id));
     recordDirectEffectDefeat(s,ctx,battlefield,targets);
   }
 }
 function recordDirectEffectDefeat(s: GameState, ctx: EffectContext, battlefieldId: LocationId, targetPlayerIds: string[]): void {
-  if (!targetPlayerIds.length) return;
   const r = runtime(s);
-  const facts=r.effectDefeats??=[];
-  const newlyDefeated=targetPlayerIds.filter(playerId=>!facts.some(row=>row.round===s.round.roundNumber &&
-    row.battlefieldId===battlefieldId && row.controllerId===ctx.controllerId && row.sourceCardId===ctx.sourceCardId &&
-    row.abilityId===ctx.abilityId && row.targetPlayerIds.includes(playerId)));
-  const ordinal = facts.push({
-    round: s.round.roundNumber,
-    battlefieldId,
-    controllerId: ctx.controllerId,
-    sourceCardId: ctx.sourceCardId,
-    sourceDefinitionId: card(s, ctx.sourceCardId).definitionId,
-    abilityId: ctx.abilityId,
-    targetPlayerIds,
-  });
+  const committed = appendRoundEffectDefeat(s, {
+    battlefieldId, controllerId: ctx.controllerId, sourceCardId: ctx.sourceCardId,
+    sourceDefinitionId: card(s, ctx.sourceCardId).definitionId, abilityId: ctx.abilityId, targetPlayerIds,
+  }, 'authored_application');
+  if (!committed) return;
+  const { ordinal, newlyEffective: newlyDefeated } = committed;
   for (const playerId of newlyDefeated) r.events.push({type:'effect_defeat_applied',
     playerId,controllerId:ctx.controllerId,sourceCardId:ctx.sourceCardId,abilityId:ctx.abilityId,battlefieldId});
-  for (const id of targetPlayerIds) {
-    if (r.responseWindows.some(window => window.controllerId === id && isCarmillaBloodbathWindow(window))) continue;
-    const offer = buildCarmillaBloodbathWindow(s, id, ordinal);
-    if (offer) r.responseWindows.push(offer);
-  }
+  for (const id of committed.assignedTargetIds) offerDirectCarmillaBloodbath(s,id,ordinal);
 }
 
 export function resolveEffect(s: GameState, ctx: EffectContext, effect: RuleNode): void {
@@ -11451,7 +11439,7 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
           !sameBattlefield(s,alicePhantom(s,id)?.location,battlefieldId)))) {
         reject('illegal_target', 'Defeat target left the battlefield');
       }
-      const targetPlayerIds = ids.filter(id => !immuneToEffectDefeat(s, id, battlefieldId) && !isProtectedFromEffectContext(s,ctx,id,origin));
+      const targetPlayerIds = ids.filter(id => !isProtectedFromEffectContext(s,ctx,id,origin));
       if(s.cards.some(c=>c.controllerPlayerId===ctx.controllerId&&slayerSource(s,c,slayerPenalty)))penalizeDefeatTargets(s,ctx.controllerId,ids,nextId(s,'direct-defeat'));
       recordDirectEffectDefeat(s, ctx, battlefieldId, targetPlayerIds);
       break;
@@ -13203,7 +13191,7 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
         if (isProtectedFromOpponentEffects(s, opp.id, p.id)) continue;
         const {before,after,actualAmount:lost}=loseMana(s,opp.id,Math.max(0,opp.mana));
         recordAffectedMana(s,ctx,opp.id,before,after);
-        if (lost < threshold && !immuneToEffectDefeat(s, opp.id, battlefieldId)) {
+        if (lost < threshold) {
           defeatedIds.push(opp.id);
         }
       }
@@ -22890,13 +22878,42 @@ export function offerCarmillaBloodbathFromManaOverflow(s: GameState, firstNewOrd
     const producer = r.pack.cards[fact.sourceDefinitionId]?.abilities.find(a => a.id === fact.abilityId);
     if (!producer || !isAcceptedOpponentManaOverflowDefeatAbility(producer)) continue;
     for (const target of fact.targetPlayerIds) {
-      if (r.responseWindows.some(w => w.controllerId === target && isCarmillaBloodbathWindow(w))) continue;
-      const offer = buildCarmillaBloodbathWindow(s, target, i+1);
-      if (offer) r.responseWindows.push(offer);
+      if (hasEffectDefeat(s,target)) offerDirectCarmillaBloodbath(s,target,i+1);
     }
   }
 }
 
+function offerDirectCarmillaBloodbath(s: GameState, actor: string, ordinal: number): void {
+  const r = runtime(s);
+  if (r.responseWindows.some(w => w.controllerId === actor && isCarmillaBloodbathWindow(w))) return;
+  const offer = buildCarmillaBloodbathWindow(s, actor, ordinal);
+  if (!offer) return;
+  const key = 'carmilla-direct-offered:' + offer.id;
+  if (doHasProcessedEvent(r.processedEvents, key)) return;
+  appendProcessedKey(r.processedEvents, key);
+  r.responseWindows.push(offer);
+}
+
+function offerCarmillaAfterDefeatUnmasked(before: GameState, after: GameState): void {
+  if (before.round.roundNumber !== after.round.roundNumber || after.round.activePhase !== 'battle') return;
+  const prior = before.abilityRuntime?.effectDefeats;
+  const current = after.abilityRuntime?.effectDefeats;
+  if (!prior?.length || !current?.length) return;
+  const targets = new Set(prior.flatMap(f => f.targetPlayerIds));
+  for (const actor of targets) {
+    const completed = before.abilityRuntime?.responseWindows.find(w => w.controllerId === actor && isCarmillaBloodbathWindow(w));
+    const continued = completed && !after.abilityRuntime?.responseWindows.some(w => w.id === completed.id);
+    if ((!continued && hasEffectDefeat(before, actor)) || !hasEffectDefeat(after, actor)) continue;
+    for (let i = 0; i < prior.length; i++) {
+      const old = prior[i]!, fact = current[i];
+      if (!fact || !old.targetPlayerIds.includes(actor) || !fact.targetPlayerIds.includes(actor) ||
+          old.round !== fact.round || old.battlefieldId !== fact.battlefieldId ||
+          old.controllerId !== fact.controllerId || old.sourceCardId !== fact.sourceCardId ||
+          old.sourceDefinitionId !== fact.sourceDefinitionId || old.abilityId !== fact.abilityId) continue;
+      offerDirectCarmillaBloodbath(after, actor, i + 1);
+    }
+  }
+}
 function pruneCarmillaBloodbathWindows(s: GameState): void {
   const r = runtime(s);
   if (r.responseWindows.some(isCarmillaBloodbathWindow)) {
@@ -22924,6 +22941,7 @@ export function processAbilityEvent(s: GameState, event: AbilityEvent): void {
   dissolveTemporaryAttacks(copy, { expireAtRoundEnd: false });
   offerCarmillaBloodbathFromManaOverflow(copy, s.abilityRuntime?.effectDefeats?.length ?? 0);
   pruneCarmillaBloodbathWindows(copy);
+  offerCarmillaAfterDefeatUnmasked(s, copy);
   runtime(copy).revision++;
   Object.assign(s, copy);
   copyBattlefieldAttackOfferServerAuthority(copy, s);
@@ -22938,6 +22956,7 @@ export function processAbilitySystemEvent(s: GameState, label: string, event: Om
   dissolveTemporaryAttacks(copy, { expireAtRoundEnd: false });
   offerCarmillaBloodbathFromManaOverflow(copy, s.abilityRuntime?.effectDefeats?.length ?? 0);
   pruneCarmillaBloodbathWindows(copy);
+  offerCarmillaAfterDefeatUnmasked(s, copy);
   runtime(copy).revision++;
   Object.assign(s, copy);
   copyBattlefieldAttackOfferServerAuthority(copy, s);
@@ -26690,6 +26709,7 @@ export function dispatchAbilityCommand(s: GameState, playerId: string, command: 
     drainBattleStart(copy);
     offerCarmillaBloodbathFromManaOverflow(copy, runtime(s).effectDefeats?.length ?? 0);
     pruneCarmillaBloodbathWindows(copy);
+    offerCarmillaAfterDefeatUnmasked(s, copy);
     settleDefinitionResourceAuditEvents(copy, runtime(s).events.length);
     pruneInvalidWitchEventBoosts(copy);
     drainAmorEliminations(copy);
