@@ -7,7 +7,8 @@ import {
 } from './do-mvp-directory';
 
 export { FdMvpDirectory };
-export { FdMvpRoom } from './do-mvp-room';
+import { FdMvpRoom, isStorageQuotaError } from './do-mvp-room';
+export { FdMvpRoom };
 
 interface Env {
   FD_MVP_ROOMS: MvpNamespace;
@@ -22,6 +23,27 @@ class HttpError extends Error {
 const bad = (message: string) => new HttpError(400, 'bad_request', message);
 const unknown = () => Response.json({ code: 'not_found', message: 'Unknown route' }, { status: 404 });
 const directory = (env: Env) => env.FD_MVP_DIRECTORY.get(env.FD_MVP_DIRECTORY.idFromName(FD_MVP_DIRECTORY_ID));
+function messageOf(error: unknown): string {
+  return (error instanceof Error ? error.message : String(error ?? '')).slice(0, 300);
+}
+function errorLog(event: string, fields: Record<string, unknown>): void {
+  console.error(JSON.stringify({ event, ...fields }));
+}
+async function guardDoResponse(response: Response): Promise<Response> {
+  if (response.status === 101) return response;
+  if (response.status >= 500) {
+    const contentType = (response.headers.get('content-type') ?? '').toLowerCase();
+    if (!contentType.includes('application/json')) {
+      let text = '';
+      try { text = await response.text(); } catch { /* platform error body unavailable */ }
+      if (/exceeded allowed rows written|allowed rows written/i.test(text)) {
+        return Response.json({ code: 'quota_exceeded', message: 'Room service storage quota exceeded' }, { status: 503 });
+      }
+      return Response.json({ code: 'service_unavailable', message: 'Room service unavailable' }, { status: 503 });
+    }
+  }
+  return response;
+}
 function directoryRequest(path: string, value?: object): Request {
   return new Request(new URL(path, 'https://directory.internal'), value === undefined ? {} : {
     method: 'POST', body: JSON.stringify(value), headers: { 'Content-Type': 'application/json' },
@@ -122,8 +144,10 @@ async function create(request: Request, env: Env, secret: string): Promise<Respo
 
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
+    let route = '';
     try {
       const { pathname } = new URL(request.url);
+      route = pathname;
       const method = request.method;
       const upgraded = request.headers.get('upgrade')?.toLowerCase() === 'websocket';
       const configured = typeof env.FD_MVP_SECRET === 'string' && /^[a-fA-F0-9]{64}$/.test(env.FD_MVP_SECRET);
@@ -137,8 +161,8 @@ export default {
         if (!configured) throw new HttpError(503, 'not_configured', 'Room storage is not configured');
         if (pathname === '/rooms') {
           if (upgraded) return unknown();
-          if (method === 'GET') return directory(env).fetch(directoryRequest('/internal/rooms'));
-          if (method === 'POST') return await create(request, env, env.FD_MVP_SECRET!);
+          if (method === 'GET') return await guardDoResponse(await directory(env).fetch(directoryRequest('/internal/rooms')));
+          if (method === 'POST') return await guardDoResponse(await create(request, env, env.FD_MVP_SECRET!));
           return unknown();
         }
         const hit = /^\/rooms\/([^/]+)(\/join)?$/.exec(pathname);
@@ -151,16 +175,21 @@ export default {
           if (!clientId || !displayName || (role !== undefined && role !== 'player' && role !== 'spectator' && role !== 'host')) throw bad('Invalid join request');
           body = { clientId, displayName, role };
         }
-        const found = await directory(env).fetch(directoryRequest('/internal/room?roomId=' + encodeURIComponent(roomId)));
+        const found = await guardDoResponse(await directory(env).fetch(directoryRequest('/internal/room?roomId=' + encodeURIComponent(roomId))));
         if (!found.ok) return found;
         const { generation } = await found.json() as { generation: string };
         const stub = env.FD_MVP_ROOMS.get(env.FD_MVP_ROOMS.idFromName(roomId + ':' + generation));
-        return await stub.fetch(roomRequest(request, roomId, generation, undefined, body));
+        return await guardDoResponse(await stub.fetch(roomRequest(request, roomId, generation, undefined, body)));
       }
       if (upgraded || pathname === '/api' || pathname.startsWith('/api/') || pathname.startsWith('/internal/')) return unknown();
       return await env.ASSETS.fetch(request);
     } catch (error) {
+      if (isStorageQuotaError(error)) {
+        errorLog('fd.worker_error', { route, code: 'quota_exceeded', message: messageOf(error) });
+        return Response.json({ code: 'quota_exceeded', message: 'Room service storage quota exceeded' }, { status: 503 });
+      }
       if (error instanceof HttpError) return Response.json({ code: error.code, message: error.message }, { status: error.status });
+      errorLog('fd.worker_error', { route, code: 'service_unavailable', message: messageOf(error) });
       return Response.json({ code: 'service_unavailable', message: 'Room service unavailable' }, { status: 503 });
     }
   },

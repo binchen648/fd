@@ -99,23 +99,10 @@ export class FdMvpDirectory {
       const now = Date.now();
       const rows = [...sql.exec<RoomRow>('SELECT room_id,generation,summary FROM directory WHERE summary IS NOT NULL ORDER BY room_id LIMIT ?', MAX_ROOMS)];
       const active: RoomDirectoryEntry[] = [];
-      const stale: Array<{ roomId: string; generation: string }> = [];
       for (const row of rows) {
         let parsedSummary: RoomDirectoryEntry | undefined;
         try { parsedSummary = JSON.parse(row.summary!) as RoomDirectoryEntry; } catch { parsedSummary = undefined; }
-        if (!parsedSummary || isZombieDirectoryEntry(parsedSummary, now)) {
-          stale.push({ roomId: row.room_id, generation: row.generation });
-        } else {
-          active.push(parsedSummary);
-        }
-      }
-      if (stale.length > 0) {
-        this.storage.transactionSync(() => {
-          sql.exec('DELETE FROM directory WHERE summary IS NULL AND reserved_until <= ?', now);
-          for (const item of stale) {
-            sql.exec('DELETE FROM directory WHERE room_id=? AND generation=?', item.roomId, item.generation);
-          }
-        });
+        if (parsedSummary && !isZombieDirectoryEntry(parsedSummary, now)) active.push(parsedSummary);
       }
       return Response.json({ rooms: active });
     }
@@ -126,7 +113,6 @@ export class FdMvpDirectory {
       let parsedSummary: RoomDirectoryEntry | undefined;
       try { parsedSummary = JSON.parse(row.summary) as RoomDirectoryEntry; } catch { parsedSummary = undefined; }
       if (!parsedSummary || isZombieDirectoryEntry(parsedSummary, now)) {
-        sql.exec('DELETE FROM directory WHERE room_id=? AND generation=?', row.room_id, row.generation);
         return error(404, 'not_found', 'Room not found');
       }
       return Response.json({ generation: row.generation });
@@ -146,8 +132,8 @@ export class FdMvpDirectory {
 
     return this.storage.transactionSync(() => {
       const now = Date.now();
-      sql.exec('DELETE FROM directory WHERE summary IS NULL AND reserved_until <= ?', now);
       if (pathname === '/internal/remove') {
+        this.cleanupDirectory(sql, now, { roomId, generation });
         sql.exec('DELETE FROM directory WHERE room_id=? AND generation=?', roomId, generation);
         return new Response(null, { status: 204 });
       }
@@ -156,12 +142,14 @@ export class FdMvpDirectory {
         if (room?.generation !== generation) return error(409, 'stale_room', 'Room generation is no longer registered');
         const summary = summaryFrom(value, now);
         if (!summary) return error(400, 'bad_request', 'Invalid room summary');
+        this.cleanupDirectory(sql, now, { roomId, generation });
         sql.exec('UPDATE directory SET summary=? WHERE room_id=? AND generation=?', JSON.stringify(summary), roomId, generation);
         return new Response(null, { status: 204 });
       }
 
       const visitor = value.visitor;
       if (typeof visitor !== 'string' || !/^[a-zA-Z0-9:._-]{1,64}$/.test(visitor)) return error(400, 'bad_request', 'Invalid create identity');
+      this.cleanupDirectory(sql, now);
       sql.exec('DELETE FROM create_limits WHERE expires_at <= ?', now);
       const limit = sql.exec<{ hits: number }>('SELECT hits FROM create_limits WHERE visitor=?', visitor)[Symbol.iterator]().next().value;
       if (limit && limit.hits >= MAX_CREATES) return error(429, 'rate_limited', 'Too many room creation requests');
@@ -172,6 +160,19 @@ export class FdMvpDirectory {
       sql.exec('INSERT INTO directory(room_id,generation,reserved_until,summary) VALUES(?,?,?,NULL)', roomId, generation, now + RESERVATION_TTL);
       return new Response(null, { status: 201 });
     });
+  }
+
+  private cleanupDirectory(sql: AtomicStorage['sql'], now: number, exclude?: { roomId: string; generation: string }): void {
+    sql.exec('DELETE FROM directory WHERE summary IS NULL AND reserved_until <= ?', now);
+    const rows = [...sql.exec<RoomRow>('SELECT room_id,generation,summary FROM directory WHERE summary IS NOT NULL')];
+    for (const row of rows) {
+      if (row.summary === null || (exclude && row.room_id === exclude.roomId && row.generation === exclude.generation)) continue;
+      let parsed: RoomDirectoryEntry | undefined;
+      try { parsed = JSON.parse(row.summary) as RoomDirectoryEntry; } catch { parsed = undefined; }
+      if (!parsed || isZombieDirectoryEntry(parsed, now)) {
+        sql.exec('DELETE FROM directory WHERE room_id=? AND generation=?', row.room_id, row.generation);
+      }
+    }
   }
 
   private room(roomId: string): RoomRow | undefined {

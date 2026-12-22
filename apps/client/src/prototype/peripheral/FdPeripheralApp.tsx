@@ -9,8 +9,10 @@ import type { RoomSession } from '../../session/room-session';
 import {
   RemoteRoomSession,
   createRemoteRoomSession,
+  isRemoteQuotaExceeded,
   joinRemoteRoomSession,
   listRemoteRooms,
+  remoteRoomErrorCode,
   resolveMatchServerBaseUrl,
   resumeRemoteRoomSession,
 } from '../../session/remote-room-session';
@@ -47,6 +49,9 @@ function statusLabelZh(status: RoomDirectoryEntry['status']): string {
 }
 
 const REJOIN_NOTICE = '旧链接或原座位已失效。请确认房间号后重新加入原房间。';
+const QUOTA_EXCEEDED_NOTICE = '今日联机额度已满，可先游玩本地离线模式。';
+const LOBBY_POLL_MS = 3000;
+const LOBBY_ERROR_BACKOFF_MS = [3000, 6000, 12000, 30000] as const;
 const AI_DIFFICULTIES = { novice: '新手', standard: '标准', advanced: '进阶' } satisfies Record<AiSeatConfig['difficulty'], string>;
 const AI_ARCHETYPES = { aggressive: '激进', builder: '发育', control: '控场', balanced: '均衡' } satisfies Record<AiArchetype, string>;
 
@@ -76,6 +81,7 @@ export function FdPeripheralApp({ closedRoomNotice }: { closedRoomNotice?: strin
   const [lobbyMode, setLobbyMode] = useState<'remote_7p' | 'local_7p'>('remote_7p');
   const [remoteServerUrl, setRemoteServerUrl] = useState(() => import.meta.env.PROD ? window.location.origin : resolveMatchServerBaseUrl());
   const [serverReachable, setServerReachable] = useState<'checking' | 'online' | 'offline'>('checking');
+  const [quotaExceeded, setQuotaExceeded] = useState(false);
   const [remoteRooms, setRemoteRooms] = useState<RoomDirectoryEntry[]>([]);
   const [playerNickname, setPlayerNickname] = useState('御主一号');
   const [customRoomName, setCustomRoomName] = useState('');
@@ -220,20 +226,26 @@ export function FdPeripheralApp({ closedRoomNotice }: { closedRoomNotice?: strin
   const roomListSequence = useRef(0);
   const roomListApplied = useRef(0);
   // Fetch real public rooms from GET /rooms when viewing Lobby in remote mode
-  const refreshRemoteRooms = useCallback(async () => {
-    if (lobbyMode !== 'remote_7p') return;
+  const refreshRemoteRooms = useCallback(async (): Promise<boolean> => {
+    if (lobbyMode !== 'remote_7p') return true;
     const sequence = ++roomListSequence.current;
     try {
       const rooms = await listRemoteRooms(remoteServerUrl);
-      if (!mountedRef.current || sequence <= roomListApplied.current) return;
+      if (!mountedRef.current || sequence <= roomListApplied.current) return true;
       roomListApplied.current = sequence;
       setRemoteRooms(rooms);
       setServerReachable('online');
-    } catch {
-      if (!mountedRef.current || sequence <= roomListApplied.current) return;
+      setQuotaExceeded(false);
+      setLobbyNotice((current) => (current === QUOTA_EXCEEDED_NOTICE ? null : current));
+      return true;
+    } catch (error) {
+      if (!mountedRef.current || sequence <= roomListApplied.current) return false;
       roomListApplied.current = sequence;
       setRemoteRooms([]);
       setServerReachable('offline');
+      setQuotaExceeded(isRemoteQuotaExceeded(error));
+      if (isRemoteQuotaExceeded(error)) setLobbyNotice(null);
+      return false;
     }
   }, [lobbyMode, remoteServerUrl]);
 
@@ -241,13 +253,47 @@ export function FdPeripheralApp({ closedRoomNotice }: { closedRoomNotice?: strin
     if (route !== 'lobby' || lobbyMode !== 'remote_7p') return undefined;
     setRemoteRooms([]);
     setServerReachable('checking');
-    void refreshRemoteRooms();
-    const timer = window.setInterval(() => {
-      void refreshRemoteRooms();
-    }, 3000);
+    setQuotaExceeded(false);
+    let cancelled = false;
+    let failures = 0;
+    let timer: number | undefined;
+    const clearTimer = () => {
+      if (timer !== undefined) {
+        window.clearTimeout(timer);
+        timer = undefined;
+      }
+    };
+    const schedule = (delay: number) => {
+      clearTimer();
+      if (cancelled || document.hidden) return;
+      timer = window.setTimeout(() => {
+        timer = undefined;
+        void poll();
+      }, delay);
+    };
+    const poll = async () => {
+      if (cancelled || document.hidden) return;
+      const ok = await refreshRemoteRooms();
+      if (cancelled || document.hidden) return;
+      if (ok) {
+        failures = 0;
+        schedule(LOBBY_POLL_MS);
+      } else {
+        failures = Math.min(failures + 1, LOBBY_ERROR_BACKOFF_MS.length);
+        schedule(LOBBY_ERROR_BACKOFF_MS[Math.min(failures - 1, LOBBY_ERROR_BACKOFF_MS.length - 1)]!);
+      }
+    };
+    const onVisibility = () => {
+      clearTimer();
+      if (!document.hidden) void poll();
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    if (!document.hidden) void poll();
     return () => {
+      cancelled = true;
+      clearTimer();
+      document.removeEventListener('visibilitychange', onVisibility);
       roomListApplied.current = roomListSequence.current;
-      window.clearInterval(timer);
     };
   }, [route, lobbyMode, refreshRemoteRooms]);
 
@@ -551,10 +597,15 @@ export function FdPeripheralApp({ closedRoomNotice }: { closedRoomNotice?: strin
       attachRemoteSession(handle.session, handle.credentials, remoteServerUrl, handle.initialProjection);
       setLobbyNotice(null);
       navigate('room_prep');
-    } catch {
+    } catch (error) {
       setLoadingLabel(null);
       setServerReachable('offline');
-      setGlobalError('disconnected');
+      if (isRemoteQuotaExceeded(error)) {
+        setQuotaExceeded(true);
+        setLobbyNotice(QUOTA_EXCEEDED_NOTICE);
+      } else {
+        setGlobalError('disconnected');
+      }
     }
   };
 
@@ -588,9 +639,16 @@ export function FdPeripheralApp({ closedRoomNotice }: { closedRoomNotice?: strin
       navigate('room_prep');
     } catch (err) {
       setLoadingLabel(null);
+      if (isRemoteQuotaExceeded(err)) {
+        setServerReachable('offline');
+        setQuotaExceeded(true);
+        setLobbyNotice(QUOTA_EXCEEDED_NOTICE);
+        return;
+      }
+      const code = remoteRoomErrorCode(err)?.toLowerCase() ?? '';
       const msg = err instanceof Error ? err.message.toLowerCase() : '';
-      if (msg.includes('full')) setGlobalError('room_full');
-      else if (msg.includes('unknown room') || msg.includes('not found') || msg.includes('404')) {
+      if (code.includes('full') || msg.includes('full')) setGlobalError('room_full');
+      else if (code === 'room_not_found' || msg.includes('unknown room') || msg.includes('not found') || msg.includes('404')) {
         setGlobalError('room_not_found');
       } else {
         setGlobalError('disconnected');
@@ -1044,6 +1102,7 @@ export function FdPeripheralApp({ closedRoomNotice }: { closedRoomNotice?: strin
                       <select className="fd-peri-select" aria-label="对局模式" value={lobbyMode}
                         onChange={(e) => {
                           setLobbyMode(e.target.value as 'local_7p' | 'remote_7p');
+                          setQuotaExceeded(false);
                           setLobbyNotice(null);
                         }}>
                         <option value="remote_7p">多人联机</option>
@@ -1161,7 +1220,14 @@ export function FdPeripheralApp({ closedRoomNotice }: { closedRoomNotice?: strin
                     </table>
                   ) : (
                     <div style={{ padding: '24px 12px', textAlign: 'center', color: '#cbd5e1', fontSize: 13 }}>
-                      {serverReachable === 'offline' ? (
+                      {quotaExceeded ? (
+                        <>
+                          {lobbyNotice !== QUOTA_EXCEEDED_NOTICE && <div>{QUOTA_EXCEEDED_NOTICE}</div>}
+                          <div style={{ marginTop: 8, fontSize: 12, color: '#94a3b8' }}>
+                            可切换到「本地单人 + AI 替身」立即开始离线对局。
+                          </div>
+                        </>
+                      ) : serverReachable === 'offline' ? (
                         <>
                           <div>暂时无法连接到联机服务器。</div>
                           <div style={{ marginTop: 8, fontSize: 12, color: '#94a3b8' }}>
