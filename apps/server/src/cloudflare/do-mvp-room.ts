@@ -1,6 +1,6 @@
 import { Buffer } from 'node:buffer';
 import { createHmac, timingSafeEqual } from 'node:crypto';
-import { createMatchRoom, restoreMatchRoom, type MatchRoom, type MatchRoomConfig, type MatchRoomProjection, type MatchRoomSnapshot, type PersistedRoomClient } from '@fd/rules/match-room';
+import { createMatchRoom, restoreMatchRoom, type MatchRoom, type MatchRoomConfig, type MatchRoomProjection, type MatchRoomSnapshot, type PersistedRoomClient, type RoomDirectoryEntry } from '@fd/rules/match-room';
 import { validateFormalMatchEventPoolId } from '@fd/rules/match-session';
 import type { ClientRoomMessage, RoomHttpResponse, ServerRoomMessage } from '@fd/rules/match-room-protocol';
 import { AuthenticatedCodec, sha256 } from './codec';
@@ -20,6 +20,9 @@ const MIN_ALARM_DELAY_MS = 250;
 const MAX_NOOP_ALARMS = 3;
 const MAX_RETIRE_ATTEMPTS = 5;
 const HOST_GRACE_MS = 60_000;
+const EMPTY_LOBBY_GRACE_MS = 60_000;
+const EMPTY_RUNNING_GRACE_MS = 3 * 60_000;
+const DIRECTORY_HEARTBEAT_MS = 30_000;
 const IDLE_MS = 2 * 60 * 60_000;
 const END_LIFETIME_MS = 15 * 60_000;
 const RETIRE_RETRY_MS = 10_000;
@@ -59,6 +62,8 @@ interface Control extends Route {
   endedAt: number | null;
   aiAt: number | null;
   closed: boolean;
+  emptySince?: number | null;
+  emptyExpires?: number | null;
   noOpAlarms?: number;
   retireAttempts?: number;
 }
@@ -216,7 +221,30 @@ export class FdMvpRoom {
     this.current = state;
     return state;
   }
-  private async directory(route: Route, path: 'register' | 'remove', summary?: ReturnType<MatchRoom['getDirectoryEntry']>) {
+  private lastDirectorySyncAt = 0;
+
+  private connectedHumanCount(state: RoomState): number {
+    return state.room.clients.filter(client => this.socketFor(state, client.id)).length;
+  }
+
+  private directoryEntry(state: RoomState, now = Date.now()): RoomDirectoryEntry {
+    const connectedHumans = this.connectedHumanCount(state);
+    const emptyExpires = state.control.emptyExpires;
+    const emptySince = state.control.emptySince;
+    return {
+      ...state.room.getDirectoryEntry(),
+      connectedHumans,
+      lastActiveAt: now,
+      ...(typeof emptyExpires === 'number' && typeof emptySince === 'number'
+        ? {
+            emptySince,
+            emptyGraceMs: state.room.status === 'running' ? EMPTY_RUNNING_GRACE_MS : EMPTY_LOBBY_GRACE_MS,
+          }
+        : {}),
+    };
+  }
+
+  private async directory(route: Route, path: 'register' | 'remove', summary?: RoomDirectoryEntry) {
     const binding = this.env.FD_MVP_DIRECTORY;
     return binding.get(binding.idFromName(DIRECTORY)).fetch(new Request('https://fd-directory.internal/internal/' + path, {
       method: 'POST', headers: {'content-type':'application/json'}, body: JSON.stringify({
@@ -224,8 +252,13 @@ export class FdMvpRoom {
       }),
     }));
   }
-  private publishDirectory(state: RoomState) {
-    return this.directory(state.control, 'register', state.room.getDirectoryEntry()).then(() => {}, () => {});
+  private publishDirectory(state: RoomState, now = Date.now()) {
+    this.lastDirectorySyncAt = now;
+    return this.directory(state.control, 'register', this.directoryEntry(state, now)).then(() => {}, () => {});
+  }
+  private maybeHeartbeatDirectory(state: RoomState, now = Date.now()) {
+    if (now - this.lastDirectorySyncAt < DIRECTORY_HEARTBEAT_MS) return Promise.resolve();
+    return this.publishDirectory(state, now);
   }
   private version(state: RoomState): number { return state.control.uiEvents + (state.store.head()?.sequence ?? 0); }
   private response(state: RoomState, clientId: string): RoomHttpResponse {
@@ -291,6 +324,7 @@ export class FdMvpRoom {
       c.humanActivity + IDLE_MS,
       ...(recoveryAt !== undefined ? [recoveryAt] : []),
       ...(c.hostExpires === null ? [] : [c.hostExpires]),
+      ...(typeof c.emptyExpires === 'number' ? [c.emptyExpires] : []),
       ...(state.room.status === 'ended' ? [(c.endedAt ?? c.lastCommitAt) + END_LIFETIME_MS] : []),
       ...draftDeadline,
       ...aiDeadline,
@@ -301,7 +335,8 @@ export class FdMvpRoom {
   }
   private expired(state: RoomState, now: number): boolean {
     const c = state.control;
-    return (c.hostExpires !== null && now >= c.hostExpires) || now >= c.humanActivity + IDLE_MS ||
+    const emptyExpired = typeof c.emptyExpires === 'number' && now >= c.emptyExpires && this.connectedHumanCount(state) === 0;
+    return (c.hostExpires !== null && now >= c.hostExpires) || emptyExpired || now >= c.humanActivity + IDLE_MS ||
       (state.room.status === 'ended' && now >= (c.endedAt ?? c.lastCommitAt) + END_LIFETIME_MS);
   }
   private async beginNative(state: RoomState, now: number): Promise<NativeIntent> {
@@ -363,7 +398,8 @@ export class FdMvpRoom {
     this.put(state,control);
     this.current=state;
     await this.arm(state);
-    const registered=await this.directory(route,'register',room.getDirectoryEntry());
+    this.lastDirectorySyncAt = now;
+    const registered=await this.directory(route,'register',this.directoryEntry(state,now));
     if (!registered.ok) throw new RoomHttpError(503,'Room directory unavailable');
     return Response.json(this.response(state,room.hostClientId),{status:201});
   }
@@ -384,6 +420,7 @@ export class FdMvpRoom {
     } catch (error) { state.room.restoreClients(old); throw error; }
     await this.arm(state);
     this.broadcast(state,'client_joined');
+    await this.publishDirectory(state);
     return Response.json(this.response(state,clientId));
   }
   private async upgrade(state: RoomState, request: Request) {
@@ -400,9 +437,11 @@ export class FdMvpRoom {
       const now=Date.now(), previous = state.control;
       const next=this.attachAi(state,{...previous, clients:clientsOf(state.room),uiEvents:previous.uiEvents+1,
         humanActivity:now, hostExpires:clientId === state.room.hostClientId ? null : previous.hostExpires,
+        emptySince:null, emptyExpires:null,
         ...(!state.room.session ? {lobby:state.room.serializeRoom(false)} : {})},now);
       this.put(state,next);
       await this.arm(state);
+      await this.publishDirectory(state,now);
       this.projection(state,peer,clientId);
       this.broadcast(state,'client_connected',undefined,undefined,peer);
       return new Response(null,{status:101,webSocket:pair[0]} as ResponseInit);
@@ -498,8 +537,11 @@ export class FdMvpRoom {
           } catch (error) { this.abortNative(state,prior); throw error; }
           await this.arm(state);
           if(outcome.duplicate) this.projection(state,socket,clientId,requestId);
-          else this.broadcast(state,'command_dispatched',socket,requestId);
-          if(state.room.status==='ended')await this.publishDirectory(state);
+          else {
+            this.broadcast(state,'command_dispatched',socket,requestId);
+            if(state.room.status==='ended') await this.publishDirectory(state,now);
+            else await this.maybeHeartbeatDirectory(state,now);
+          }
           return;
         }
         if (state.room.session) throw new Error('Unsupported command after match start');
@@ -526,11 +568,17 @@ export class FdMvpRoom {
       if(this.socketFor(state,clientId,socket))return;
       state.room.disconnect(clientId);
       const now=Date.now();
+      const connectedHumans=this.connectedHumanCount(state);
       const hostExpires=clientId===state.room.hostClientId ? now+HOST_GRACE_MS : state.control.hostExpires;
-      const next=this.attachAi(state,{...state.control,hostExpires,clients:clientsOf(state.room),uiEvents:state.control.uiEvents+1,
+      const emptyGraceMs=state.room.status==='running' ? EMPTY_RUNNING_GRACE_MS : EMPTY_LOBBY_GRACE_MS;
+      const emptySince=connectedHumans===0 ? (state.control.emptySince ?? now) : null;
+      const emptyExpires=connectedHumans===0 ? (state.control.emptyExpires ?? (now+emptyGraceMs)) : null;
+      const next=this.attachAi(state,{...state.control,hostExpires,emptySince,emptyExpires,
+        clients:clientsOf(state.room),uiEvents:state.control.uiEvents+1,
         ...(!state.room.session ? {lobby:state.room.serializeRoom(false)} : {})},now);
       this.put(state,next);
       await this.arm(state);
+      await this.publishDirectory(state,now);
       this.broadcast(state,'client_disconnected');
     }).catch(()=>{this.current=undefined;});
   }
@@ -603,7 +651,8 @@ export class FdMvpRoom {
           } catch (error) { this.abortNative(state,prior); throw error; }
           if(step && !step.duplicate){
             this.broadcast(state,'command_dispatched');
-            if(state.room.status==='ended')await this.publishDirectory(state);
+            if(state.room.status==='ended')await this.publishDirectory(state,now);
+            else await this.maybeHeartbeatDirectory(state,now);
           }
         } else {
           this.put(state,{...control,aiAt:null});

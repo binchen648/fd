@@ -46,6 +46,16 @@ const compiled = await build({
           if (url.hostname === 'fixture.invalid') {
             const body = await req.json();
             if (body.op === 'setFailRemove') { FdMvpDirectory.failRemove = Boolean(body.value); return new Response('ok'); }
+            if (body.op === 'seedZombie') {
+              this.storage.sql.exec(
+                'INSERT INTO directory(room_id,generation,reserved_until,summary) VALUES(?,?,?,?)',
+                body.roomId,
+                body.generation,
+                Date.now() + 60000,
+                JSON.stringify(body.summary),
+              );
+              return new Response('ok');
+            }
           }
           if (FdMvpDirectory.failRemove && url.pathname === '/internal/remove') {
             return new Response('simulated directory outage', { status: 503 });
@@ -89,6 +99,8 @@ const compiled = await build({
                 retireAttempts: s.control.retireAttempts ?? 0,
                 closed: s.control.closed,
                 hostExpires: s.control.hostExpires,
+                emptySince: s.control.emptySince ?? null,
+                emptyExpires: s.control.emptyExpires ?? null,
                 status: s.room.status,
                 headSeq: s.store.head()?.sequence ?? 0,
               };
@@ -291,6 +303,66 @@ try {
 
   await dirStub.fetch('https://fixture.invalid/', { method: 'POST', body: JSON.stringify({ op: 'setFailRemove', value: false }) });
   console.log('PASS 4: bounded retire retries wipe storage and deleteAlarm() with 0 lingering alarms');
+
+  // 5. Empty-room grace period: all humans disconnect -> grace alarm -> reconnect cancels recovery
+  const emptyHostCreds = await post('/rooms', { roomId: 'empty-grace-1', hostClientId: 'host-e1', emptySeats: true, seed: 20261222 });
+  const emptyRoomId = (await mf.listDurableObjectIds('FdMvpRoom', scriptName)).find(id => id !== roomId);
+  assert(emptyRoomId, 'missing empty-grace room DO');
+  const emptyStub = await roomStub(emptyRoomId);
+  let emptyHost = dial(emptyHostCreds);
+  await emptyHost.opened();
+  assert.equal((await emptyHost.sendAndWait('client:manage_bot', { action: 'fill_all' })).type, 'server:projection');
+  assert.equal((await emptyHost.sendAndWait('client:start_match')).type, 'server:projection');
+
+  // Verify directory reports connectedHumans = 1 and lastActiveAt
+  const roomsBeforeClose = await (await fetch(new URL('/rooms', url))).json();
+  const liveEntry = roomsBeforeClose.rooms.find(r => r.roomId === 'empty-grace-1');
+  assert.equal(liveEntry?.connectedHumans, 1);
+  assert(typeof liveEntry?.lastActiveAt === 'number');
+
+  // Host disconnects -> connectedHumans = 0, emptyExpires = 3 min (running), grace period keeps room listed
+  emptyHost.ws.close();
+  await until(() => emptyHost.ws.readyState === 3, 'emptyHost close');
+  await sleep(80);
+  const whileEmpty = await probe(emptyStub, 'metrics');
+  assert.equal(whileEmpty.control.aiAt, null, 'AI must stop when all humans disconnect');
+  assert(typeof whileEmpty.control.emptyExpires === 'number', 'emptyExpires must be set');
+  const roomsInGrace = await (await fetch(new URL('/rooms', url))).json();
+  const graceEntry = roomsInGrace.rooms.find(r => r.roomId === 'empty-grace-1');
+  assert.equal(graceEntry?.connectedHumans, 0);
+
+  // Reconnect within grace -> cancels emptyExpires and restores connectedHumans = 1
+  emptyHost = dial(emptyHostCreds);
+  await emptyHost.opened();
+  const afterReconnect = await probe(emptyStub, 'metrics');
+  assert.equal(afterReconnect.control.emptyExpires, null, 'reconnect must cancel emptyExpires');
+  assert.equal(afterReconnect.control.emptySince, null, 'reconnect must clear emptySince');
+  console.log('PASS 5: empty-room grace period tracks connectedHumans=0 and reconnect cancels recovery');
+
+  // 6. Disconnect again and expire emptyExpires -> room retires & directory cleans up; legacy zombies auto-purge
+  emptyHost.ws.close();
+  await until(() => emptyHost.ws.readyState === 3, 'emptyHost second close');
+  await sleep(80);
+  const secondEmpty = await probe(emptyStub, 'metrics');
+  await probe(emptyStub, 'alarmAt', { at: secondEmpty.control.emptyExpires });
+  const afterEmptyExpire = await probe(emptyStub, 'metrics');
+  assert.equal(afterEmptyExpire.scheduledAlarm, null, 'expired empty room must delete alarm');
+  assert.deepEqual(afterEmptyExpire.tables, [], 'expired empty room must wipe storage');
+
+  // Seed legacy zombie (missing lastActiveAt) and verify GET /rooms auto-purges it
+  await dirStub.fetch('https://fixture.invalid/', {
+    method: 'POST',
+    body: JSON.stringify({
+      op: 'seedZombie',
+      roomId: 'legacy-zombie-99',
+      generation: '00000000-0000-4000-8000-000000000099',
+      summary: { roomId: 'legacy-zombie-99', roomName: 'Legacy', hostName: 'Old', status: 'lobby', humanCount: 1, occupiedCount: 1, readyCount: 0, maxSeats: 7 },
+    }),
+  });
+  const roomsAfterPurge = await (await fetch(new URL('/rooms', url))).json();
+  assert.equal(roomsAfterPurge.rooms.some(r => r.roomId === 'legacy-zombie-99'), false, 'legacy zombie must be purged on GET /rooms');
+  assert.equal(roomsAfterPurge.rooms.some(r => r.roomId === 'empty-grace-1'), false, 'expired empty room must be removed from GET /rooms');
+  console.log('PASS 6: expired empty room & legacy zombie auto-purged cleanly');
 } finally {
   for (const ws of sockets) ws.terminate();
   await mf.dispose();

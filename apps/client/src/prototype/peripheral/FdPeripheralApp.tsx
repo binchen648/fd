@@ -968,6 +968,11 @@ export function FdPeripheralApp({ closedRoomNotice }: { closedRoomNotice?: strin
                               <span className={`fd-peri-badge ${room.status === 'lobby' ? 'is-cyan' : ''}`}>
                                 {statusLabelZh(room.status)}
                               </span>
+                              {room.connectedHumans === 0 && typeof room.emptySince === 'number' && (
+                                <span className="fd-peri-badge" style={{ marginLeft: 6 }} title="房主/玩家已断线，等待重连宽限期">
+                                  等待重连
+                                </span>
+                              )}
                             </td>
                             <td>
                               <button
