@@ -396,7 +396,7 @@ describe('P3-FB2-45 pre-battle defeat by current-round attack attribute', () => 
         faceDown: false,
         playedRound: state.round.roundNumber,
       };
-      state.abilityRuntime!.transformedReturnSilenceSourceCardIds = ['return-silence-source'];
+      rules.processAbilityEvent(state,{id:'owner-turn-prior-loss',type:'after_controller_loses_battle',playerId:'p1',battlePhaseResolutionId:'prior-phase',battleId:'prior-battle',resultId:'prior-result',battlefieldId:'miyama_town',battleParticipantIds:['p1','p2'],battleResult:{winners:['p2'],loserIds:['p1']}});
       // Use the printed Shakespeare unlock; normal Return Silence also defeats Olga.
       const recipient = state.players.find(player => player.id === 'p1')!;
       recipient.masterCardId = 'master.olga-marie';
@@ -409,7 +409,8 @@ describe('P3-FB2-45 pre-battle defeat by current-round attack attribute', () => 
       state.round.activePhase = 'action';
       expect(grantMasterAscension(state, { controllerId: 'p1', sourceCardId: unlockSourceId, abilityId: unlock.id, selections: {} }, unlock))
         .toBe('master-ascension:p1:master.olga-marie.skill.ascension');
-      state.round.activePhase = 'battle';
+      state.round.prioritySeat=1;
+    rules.advanceAbilityPhase(state,'battle',state.round.roundNumber);
       state.abilityRuntime!.pendingPreBattleDefeats = [{
         round: state.round.roundNumber,
         battlefieldId: 'miyama_town',

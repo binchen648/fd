@@ -258,7 +258,10 @@ describe('P3-B17 Olga first-loss ACTIVATE TO14 recertification', () => {
     target.zone = 'field';
     target.visibility = { scope: 'public' };
     session.state.abilityRuntime!.cardState[target.instanceId]!.active = true;
-    session.state.abilityRuntime!.transformedReturnSilenceSourceCardIds = [target.instanceId];
+    processAbilityEvent(session.state,{id:'owner-turn-prior-loss',type:'after_controller_loses_battle',playerId:'p4',battlePhaseResolutionId:'prior-phase',battleId:'prior-battle',resultId:'prior-result',battlefieldId:'shinto',battleParticipantIds:['p4','p3'],battleResult:{winners:['p3'],loserIds:['p4']}});
+    session.state.round.activePhase='action';
+    session.state.round.prioritySeat=4;
+    advanceAbilityPhase(session.state,'battle',session.state.round.roundNumber);
     const { resolvedBattles, freshScoringLogs } = resolveAndScoreTwoBattles(session);
     expect(session.state.cards.find(c => c.instanceId === target.instanceId)?.zone).toBe('removed_from_game');
     const bridge = battleBridge(session);
@@ -296,7 +299,10 @@ describe('P3-B17 Olga first-loss ACTIVATE TO14 recertification', () => {
     grief.zone = 'field';
     grief.visibility = { scope: 'public' };
     runtime.cardState[grief.instanceId] = { active: true, faceDown: false, playedRound: 10 };
-    runtime.transformedReturnSilenceSourceCardIds = [grief.instanceId];
+    processAbilityEvent(state,{id:'owner-turn-prior-loss',type:'after_controller_loses_battle',playerId:'p3',battlePhaseResolutionId:'prior-phase',battleId:'prior-battle',resultId:'prior-result',battlefieldId:'miyama_town',battleParticipantIds:['p3','p5'],battleResult:{winners:['p5'],loserIds:['p3']}});
+    state.round.activePhase='action';
+    state.round.prioritySeat=3;
+    advanceAbilityPhase(state,'battle',state.round.roundNumber);
     activateAttack(session, 'p5');
     for (const name of ['howl_at_moon', 'witch_on_the_holy_night']) {
       const eventCardId = 'event.witch_on_the_holy_night.' + name;

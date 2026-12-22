@@ -142,7 +142,7 @@ it('Oberon can spend already-granted abstract seals with zero mana after the par
   state.players[0]!.mana=0;
   const seal = state.abilityRuntime!.rulerSealBindings[0]!;
   const act = {type:'use_ruler_seal_binding' as const,bindingId:seal.id};
-  expect(session.getPlayerView('p1').legalActions).toContainEqual(act);
+  expect(session.getPlayerView('p1').legalActions.find(x => x.type === act.type && x.bindingId === act.bindingId)).toMatchObject({ ...act, boundPlayerId: 'p2', boundSeat: 2 });
   expect(session.dispatchPlayerAction('p1',act).ok).toBe(true);
   const use=session.getPlayerView('p1').pendingDecision!;
   expect(session.dispatchPlayerAction('p1',{type:'choose_target',decisionId:use.id,selectedIds:['lock_movement']}).ok).toBe(true);
@@ -200,7 +200,7 @@ it('shared gate blocks a direct seal before spending the binding', () => {
   state.players[0]!.mana=0;
   const seal = state.abilityRuntime!.rulerSealBindings[0]!;
   const act = {type:'use_ruler_seal_binding' as const,bindingId:seal.id};
-  expect(session.getPlayerView('p1').legalActions).toContainEqual(act);
+  expect(session.getPlayerView('p1').legalActions.find(x => x.type === act.type && x.bindingId === act.bindingId)).toMatchObject({ ...act, boundPlayerId: 'p2', boundSeat: 2 });
   expect(session.dispatchPlayerAction('p1',act).ok).toBe(true);
   addPhaseSeal(session.state, 'p1');
   const before = structuredClone(session.state);
@@ -208,6 +208,6 @@ it('shared gate blocks a direct seal before spending the binding', () => {
   expect(session.dispatchPlayerAction('p1', choice).ok).toBe(false);
   expect(session.state).toEqual(before);
   expect(session.dispatchPlayerAction('p1', { ...choice, selectedIds: [] }).ok).toBe(true);
-  expect(session.getPlayerView('p1').legalActions).not.toContainEqual(act);
+  expect(session.getPlayerView('p1').legalActions.some(x => x.type === act.type && x.bindingId === act.bindingId)).toBe(false);
   expect(session.dispatchPlayerAction('p1', act).ok).toBe(false);
 });
