@@ -1,3 +1,6 @@
+import { groupedAt } from './moon-merge';
+import type { LocationId } from '../schema/location';
+import { isPresenceConcealmentDeclaration } from './presence-concealment-declaration';
 import { doHasProcessedEvent, appendProcessedKey } from '../do-incremental-capture';
 import type { GameState } from '../schema/game';
 import type { AuthoringAbility, EffectContext, PendingPresenceConcealmentDefeat, ResponseWindow, SafeEvent } from './types';
@@ -60,13 +63,31 @@ const PRESENCE_PRODUCERS = new Map([
 
 function nativePresenceProducer(s:GameState, producerId:string) {
   const source=s.cards.find(card=>card.instanceId===producerId);
+  const r=s.abilityRuntime, formal=source && r?.pack.cards[source.definitionId]?.abilities.find(isPresenceConcealmentDeclaration);
+  if (source && r && formal) {
+    if (source.ownerPlayerId!==source.controllerPlayerId || r.cardState[producerId]?.temporaryAttack) return;
+    const owner=source.ownerPlayerId;
+    if (source.definitionId==='master.sion.skill.new-chaldea.concealment') {
+      const parent=s.cards.find(c=>c.instanceId===source.generatedBy);
+      if (formal.id!=='sion.new-chaldea.concealment.1' || parent?.definitionId!=='master.sion.skill.ascension' ||
+          parent.ownerPlayerId!==owner || r.abilityUsage['display-provision:'+parent.instanceId]!==1 ||
+          !r.events.some(e=>e.type==='card_created' && e.sourceCardId===parent.instanceId && e.playerId===owner &&
+            e.abilityId==='sion.ascension.provision' && e.cardInstanceId===producerId && e.toZone==='skill')) return;
+    } else {
+      const suffix=formal.id.split('.')[0];
+      if (source.generatedBy!==undefined || producerId!==owner+'-'+source.definitionId ||
+          !source.definitionId.endsWith('.skill.'+suffix) || !source.definitionId.startsWith('servant.')) return;
+    }
+    return {abilityId:formal.id,source};
+  }
+
   const abilityId=source && PRESENCE_PRODUCERS.get(source.definitionId);
   if (!source || !abilityId || source.generatedBy!==undefined || s.abilityRuntime?.cardState[producerId]?.temporaryAttack) return;
   // The new producer qualifies only as the controlled, originally dealt physical skill.
   if (source.definitionId===CORDAY_NATIVE_SOURCE && (source.controllerPlayerId!==source.ownerPlayerId ||
       source.instanceId!==source.ownerPlayerId+'-'+CORDAY_NATIVE_SOURCE)) return;
   return s.abilityRuntime?.pack.cards[source.definitionId]?.abilities.some(a=>a.id===abilityId &&
-    a.kind==='optional_trigger' && a.activation.trigger==='after_battle_power_calculated' &&
+    (a.kind==='optional_trigger' && a.activation.trigger==='after_battle_power_calculated') &&
     a.effects.length===1 && a.effects[0]?.type==='defeat_highest_power_opponents') ? {abilityId,source} : undefined;
 }
 
@@ -75,7 +96,7 @@ function presenceFactFor(s:GameState, actor:string, ordinal:number, resultId:str
   const r=s.abilityRuntime, pending=r?.pendingPresenceConcealmentDefeats?.[ordinal-1];
   if (!pending || pending.resultId!==resultId || pending.resultId!=='battle-result:'+s.round.roundNumber+':'+pending.battlefieldId ||
       pending.triggerEventId!=='battle-power:'+s.round.roundNumber+':'+pending.battlefieldId ||
-      !doHasProcessedEvent(r?.processedEvents, pending.triggerEventId) || !pending.targetPlayerIds.includes(actor)) return;
+      !doHasProcessedEvent(r?.processedEvents, pending.triggerEventId) || !pending.participantIds.includes(actor) || !pending.targetPlayerIds.includes(actor)) return;
   const producer=nativePresenceProducer(s,pending.sourceCardId);
   return producer?.abilityId===pending.abilityId && producer.source.controllerPlayerId===pending.controllerId ? pending : undefined;
 }
@@ -88,7 +109,7 @@ export function buildCarmillaBloodbathWindow(s:GameState, actor:string, ordinal:
   const p=s.players.find(player=>player.id===actor);
   const fact=resultId ? presenceFactFor(s,actor,ordinal,resultId) : factFor(s,actor,ordinal);
   const source=sourceFor(s,actor);
-  if (!fact || !source || p?.status!=='active' || p.locationId!==fact.battlefieldId ||
+  if (!fact || !source || p?.status!=='active' || (resultId ? !groupedAt(s,p.locationId,fact.battlefieldId as LocationId) : p.locationId!==fact.battlefieldId) ||
       !Number.isSafeInteger(p.vp) || p.vp<CARMILLA_BLOODBATH_COST || s.abilityRuntime?.preventEffects ||
       (resultId ? immuneToEffectDefeat(s,actor,fact.battlefieldId) : !hasEffectDefeat(s,actor))) return;
   const id=responseId(s.round.roundNumber,ordinal,source.instanceId,resultId!==undefined);

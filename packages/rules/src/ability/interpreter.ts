@@ -1,3 +1,4 @@
+import { isPresenceConcealmentDeclaration } from './presence-concealment-declaration';
 import {gravityUse,gravityAwardKey,acceptsGravityNp,npId,npAction} from './uolga-gravity-np';
 import {doumanTerrainActivated} from './uolga-apostle-terrain';
 import { GRAVITY_CHOICE, startGravity, gravityDecision, commitGravity } from './uolga-gravity-unlock';
@@ -4572,6 +4573,56 @@ function highestPowerOpponents(event: AbilityEvent, controllerId: string): strin
   const opponents = snapshot.participantIds.filter((playerId) => playerId !== controllerId);
   const highest = Math.max(...opponents.map((playerId) => snapshot.powers[playerId]!));
   return opponents.filter((playerId) => snapshot.powers[playerId] === highest);
+}
+
+function stagePresenceConcealmentDefeat(s: GameState, ctx: EffectContext, event: AbilityEvent,
+  snapshot: NonNullable<ReturnType<typeof trustedBattlePowerSnapshot>>, declared = false): void {
+  const r=runtime(s);
+  const targetPlayerIds = highestPowerOpponents(event, ctx.controllerId);
+  const pending = r.pendingPresenceConcealmentDefeats ??= [];
+  if (pending.some(entry => entry.triggerEventId === event.id && entry.sourceCardId === ctx.sourceCardId &&
+      entry.abilityId === ctx.abilityId)) return;
+  const eligible = declared ? targetPlayerIds.filter(id => !isProtectedFromOpponentEffects(s,id,ctx.controllerId,event.battlefieldId as LocationId)) : targetPlayerIds;
+  penalizeDefeatTargets(s,ctx.controllerId,eligible,event.id+ctx.sourceCardId+ctx.abilityId);
+  pending.push({
+    controllerId: ctx.controllerId, sourceCardId: ctx.sourceCardId, abilityId: ctx.abilityId, triggerEventId: event.id,
+    resultId: event.resultId!, battlefieldId: event.battlefieldId!, participantIds: snapshot.participantIds,
+    participantPowers: snapshot.powers, targetPlayerIds,
+  });
+  for (const id of eligible) {
+    if (r.responseWindows.some(window => window.controllerId === id && isCarmillaBloodbathWindow(window))) continue;
+    const offer = buildCarmillaBloodbathWindow(s,id,pending.length,event.resultId);
+    if (offer) {
+      rememberCarmillaPresenceWitness(s,offer);
+      r.responseWindows.push(offer);
+    }
+  }
+}
+
+function presenceDeclarationKey(s: GameState, id: string, abilityId: string, actor: string): string {
+  return 'presence-declared:' + JSON.stringify([id, abilityId, actor, runtime(s).cardState[id]?.playedAtSequence ?? null]);
+}
+
+/** Runs after all ordinary post-power windows, before committing the formal result. */
+export function settleDeclaredPresenceConcealment(s: GameState, event: AbilityEvent): void {
+  const r=s.abilityRuntime, snapshot=trustedBattlePowerSnapshot(event);
+  if (!r || r.preventEffects || event.type!=='after_battle_power_calculated' || !snapshot ||
+      !event.battlefieldId || event.id!=='battle-power:'+s.round.roundNumber+':'+event.battlefieldId ||
+      event.resultId!=='battle-result:'+s.round.roundNumber+':'+event.battlefieldId ||
+      !doHasProcessedEvent(r.processedEvents,event.id)) return;
+  for (const source of s.cards) {
+    const controller=source.controllerPlayerId;
+    if (!snapshot.participantIds.includes(controller) || !active(s,source.instanceId) ||
+        cardTextSuppressionSource(s,source.instanceId,event.battlefieldId as LocationId)) continue;
+    for (const a of (definition(s,source.instanceId)?.abilities ?? []).filter(isPresenceConcealmentDeclaration)) {
+      const declaration=presenceDeclarationKey(s,source.instanceId,a.id,controller);
+      if (r.usedAbilities[declaration]!==s.round.roundNumber) continue;
+      // Declaration and spending its one opportunity are distinct from winning or applying defeat.
+      delete r.usedAbilities[declaration];
+      if (!controllerIsStrictSecondBattlePower(event,controller)) continue;
+      stagePresenceConcealmentDefeat(s,context(s,source.instanceId,a.id,event),event,snapshot,true);
+    }
+  }
 }
 
 export function isEventPlayerRelationCondition(c: RuleNode): boolean {
@@ -11412,29 +11463,24 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
       break;
     }
     case 'defeat_highest_power_opponents': {
+      if (isPresenceConcealmentDeclaration(a)) {
+        const source = card(s,ctx.sourceCardId);
+        if (ctx.event || phase(s)!=='combat' || source.controllerPlayerId!==ctx.controllerId ||
+            player(s,ctx.controllerId).seat!==s.round.prioritySeat || !active(s,source.instanceId) ||
+            sasakiSilenceDenies(s,ctx.controllerId,source.instanceId,a) ||
+            runtime(s).usedAbilities[phaseAbilityUseKey(s,source.instanceId,a.id)]!==s.round.roundNumber) {
+          reject('illegal_action','Presence Concealment requires a live Battle declaration');
+        }
+        r.usedAbilities[presenceDeclarationKey(s,source.instanceId,a.id,ctx.controllerId)]=s.round.roundNumber;
+        break;
+      }
       if (!isPresenceConcealmentAssassinationSemantic(a)) reject('resolution_failed', 'Unsupported Presence Concealment semantic shape');
       const event = ctx.event;
       const snapshot = trustedBattlePowerSnapshot(event);
       if (!event || event.type !== 'after_battle_power_calculated' || !event.resultId || !event.battlefieldId || !snapshot) {
         reject('invalid_event', 'Presence Concealment requires trusted pre-scoring battle identity and Power facts');
       }
-      const targetPlayerIds = highestPowerOpponents(event, ctx.controllerId);
-      penalizeDefeatTargets(s,ctx.controllerId,targetPlayerIds,event.id+ctx.sourceCardId+ctx.abilityId);
-      const pending = r.pendingPresenceConcealmentDefeats ??= [];
-      if (!pending.some((entry) => entry.triggerEventId === event.id && entry.sourceCardId === ctx.sourceCardId && entry.abilityId === ctx.abilityId)) {
-        pending.push({
-          controllerId: ctx.controllerId, sourceCardId: ctx.sourceCardId, abilityId: ctx.abilityId, triggerEventId: event.id,
-          resultId: event.resultId, battlefieldId: event.battlefieldId, participantIds: snapshot.participantIds, participantPowers: snapshot.powers, targetPlayerIds,
-        });
-        for (const id of targetPlayerIds) {
-          if (r.responseWindows.some(window=>window.controllerId===id && isCarmillaBloodbathWindow(window))) continue;
-          const offer=buildCarmillaBloodbathWindow(s,id,pending.length,event.resultId);
-          if (offer) {
-            rememberCarmillaPresenceWitness(s,offer);
-            r.responseWindows.push(offer);
-          }
-        }
-      }
+      stagePresenceConcealmentDefeat(s,ctx,event,snapshot);
       break;
     }
     case 'merge_current_location_with_moon': {
@@ -17473,6 +17519,7 @@ function isPresenceConcealmentAssassinationCandidate(a: AuthoringAbility): boole
 }
 
 export function isPresenceConcealmentAssassinationSemantic(a: AuthoringAbility): boolean {
+  if (isPresenceConcealmentDeclaration(a)) return true;
   if (!isPresenceConcealmentAssassinationCandidate(a)) return false;
   const activationKeys = Object.keys(a.activation);
   const responseKeys = Object.keys(a.responseWindow);

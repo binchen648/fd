@@ -50,7 +50,8 @@ import type { LocationDefinition } from "../schema/location";
 import type { VisibilityState } from "../schema/visibility";
 import type { ResolverResult } from "./resolver-contracts";
 import { getLocationById } from "./map-engine";
-import { blocksOpponentPowerReduction, withoutInvalidPendingMysticEyes, calculateCardPower, cardManaCost, classifyCardPlay, liveOngoing, subjectPlayerIds, hasActiveRuleModifier, matchingActiveRuleModifiers, processAbilityEvent, isProtectedFromOpponentEffects, protectedFromOngoingSkillUse, okitaWeaknessHandIds, revealOkitaBattleWeakness, discardRevealedOkitaBattleWeakness } from '../ability/interpreter';
+import { isPresenceConcealmentDeclaration } from '../ability/presence-concealment-declaration';
+import { settleDeclaredPresenceConcealment, blocksOpponentPowerReduction, withoutInvalidPendingMysticEyes, calculateCardPower, cardManaCost, classifyCardPlay, liveOngoing, subjectPlayerIds, hasActiveRuleModifier, matchingActiveRuleModifiers, processAbilityEvent, isProtectedFromOpponentEffects, protectedFromOngoingSkillUse, okitaWeaknessHandIds, revealOkitaBattleWeakness, discardRevealedOkitaBattleWeakness } from '../ability/interpreter';
 import { isScoredEventCountVpAbility, isAcceptedRoundActiveAttackPaidCostCombatPowerAbility, isAcceptedStaticCombatRewardDistributionAbility } from '../ability/loader';
 import { roundTotalPowerAdjustment } from '../ability/outer-god-life';
 import { clearTransientCardTransformState, getEffectiveCardAttributes } from '../ability/card-instance-state';
@@ -1437,6 +1438,14 @@ export function resolveBattlefield(
   const currentPowerRows = ranked.map(({playerId,effectivePower}):[string,number]=>[playerId,effectivePower]);
   const currentParticipantPowers = Object.fromEntries(currentPowerRows);
   if (input.preparePowerFor) { input.preparePowerFor(currentParticipantPowers); return {nextState:{...settlementState,eventPlacements:nextPlacements},appliedLogEntries:[]}; }
+  settleDeclaredPresenceConcealment(settlementState, {
+    id: powerEventId, type: 'after_battle_power_calculated', battleId: abilityEventId, resultId,
+    battlefieldId: input.battlefieldId, battleParticipantIds: currentPowerRows.map(([id]) => id),
+    battleParticipantPowers: currentParticipantPowers,
+  });
+  if (settlementState.abilityRuntime?.responseWindows.length) {
+    return { nextState: settlementState, appliedLogEntries: [`battle_power_response_pending:${input.battlefieldId}`] };
+  }
   const allPendingPresence = settlementState.abilityRuntime?.pendingPresenceConcealmentDefeats ?? [];
   const matchingPendingPresence = allPendingPresence.filter((entry) =>
     entry.resultId === resultId && entry.battlefieldId === input.battlefieldId);
@@ -1446,7 +1455,13 @@ export function resolveBattlefield(
       : !matchingPendingPresence.every(entry=>matchesFrozenPresencePower(entry,currentPowerRows))) {
     throw new Error('Presence Concealment frozen battle Power snapshot changed before settlement');
   }
-  const presenceTargets = [...new Set(matchingPendingPresence.flatMap((entry) => entry.targetPlayerIds))];
+  const presenceTargets = [...new Set(matchingPendingPresence.flatMap(entry => {
+    const source=settlementState.cards.find(card => card.instanceId===entry.sourceCardId);
+    const ability=source && settlementState.abilityRuntime?.pack.cards[source.definitionId]?.abilities.find(a => a.id===entry.abilityId);
+    return ability && isPresenceConcealmentDeclaration(ability)
+      ? entry.targetPlayerIds.filter(id => !isProtectedFromOpponentEffects(settlementState,id,entry.controllerId,input.battlefieldId))
+      : entry.targetPlayerIds;
+  }))];
   const ignoredPresenceTargets = presenceTargets.filter((playerId) =>
     ignoresBattleLossEffects(settlementState, playerId, input.battlefieldId));
   const defeatedPresenceTargets = presenceTargets.filter((playerId) => !ignoredPresenceTargets.includes(playerId));
