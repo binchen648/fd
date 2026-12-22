@@ -1,3 +1,4 @@
+import { isActivateCardByIdTrigger } from './activate-card-by-id';
 import { acceptsMaiyaDessert, containsMaiyaDessertNode, MAIYA_SUPPORT_SHOT } from './maiya-ascension';
 import { isKiritsuguAscensionStockAbility, KIRITSUGU_ORIGIN_BULLET } from './kiritsugu-ascension';
 import { lowerWorkshopBattery } from './definition-variant-battery-capability';
@@ -730,12 +731,7 @@ function isPlaySourceCardWithCostResponseStructuralCandidate(ability: AuthoringA
   return hasFixedManaCost(ability.cost, 2) && str(ability.effects[0]?.type) === 'play_source_card';
 }
 
-function isActivateCardByIdTrigger(ability: AuthoringAbility): boolean {
-  if (ability.kind !== 'forced_trigger' || str(ability.activation.trigger) !== 'after_controller_first_loses_battle') return false;
-  if (ability.conditions.length || ability.targets.length || ability.cost.length || ability.creates.length || ability.effects.length !== 1) return false;
-  const [effect] = ability.effects;
-  return str(effect?.type) === 'activate_card_by_id' && typeof effect?.definitionId === 'string' && effect.definitionId.length > 0;
-}
+
 
 function isCloseSourceCardOnPlayedTrigger(ability: AuthoringAbility): boolean {
   if (ability.kind !== 'residual' || str(ability.activation.trigger) !== 'on_card_played' || str(ability.activation.opens) !== 'immediate') return false;

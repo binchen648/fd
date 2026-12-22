@@ -159,6 +159,14 @@ function inspectableFromProjection(card: NonNullable<MatchRoomProjection['match'
     ...projectedSionTrainingCover(card, visible),
     ...genericRulerSealInspection(card,viewerId),
     ...caulesThunderFace(card,visible,hasMatchingCatalog),
+    // The original opens on the field and closes back to the skill zone.
+    // Use only the server-authorized identity and its projected zone.
+    ...(visible && !temporary && hasMatchingCatalog && !card.faceDown && card.definitionId==='master.ryuunosuke.skill.s2' ? {
+      imageUrl:resolveCardImageUrl({definitionId:card.zone==='field' ? card.definitionId : card.definitionId+'.closed'}),
+    } : {}),
+    ...(seal && hasMatchingCatalog && card.definitionId==='master.ryuunosuke.command-spell' ? {
+      imageUrl:resolveCardImageUrl({definitionId:card.definitionId,cardType:'command_spell'}),
+    } : {}),
   };
   return applyProjectedAttributes(face, card);
 }
@@ -240,7 +248,13 @@ export function projectRemoteRoomFixture(projection: MatchRoomProjection): Playt
     }
     return true;
   });
-  const ownSkillCards = viewerId ? visibleCards.filter(card => card.ownerPlayerId === viewerId && card.zone === 'skill' &&
+  const ownSkillCards = viewerId ? visibleCards.filter(card => card.ownerPlayerId === viewerId &&
+    (card.zone === 'skill' ||
+      // This active master card has no physical battlefield slot. Keep its one
+      // authorized face in the same owner's inspectable lane when it opens.
+      (hasMatchingCatalog && card.definitionId==='master.ryuunosuke.skill.s2' &&
+        card.zone==='field' && !card.boardLocationId && card.controllerPlayerId===viewerId &&
+        card.publiclyVisible===true && card.faceDown!==true)) &&
     !card.masterAscension && !card.temporaryAttack) : [];
   const knownKind = (definitionId: string | undefined) =>
     hasMatchingCatalog && definitionId ? ruleFaces[definitionId]?.cardType ?? publishedFaces.get(definitionId)?.cardType : undefined;
