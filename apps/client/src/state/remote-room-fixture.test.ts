@@ -1101,3 +1101,32 @@ it('projects all five actual Caules Thunder variants to their authorized faces a
   expect(session.projectToClientState(other.id).view.cards.find(c=>c.instanceId===revealed.instanceId)?.caulesThunderVariant).toBe('strength');
   expect(remote(other.id).cards.find(c=>c.instanceId===revealed.instanceId)?.name).toBe('瘫痪陷阱');
 });
+
+it('names Tengen grants on visible attacks without changing the action',()=>{
+ const p=buildProjection();
+ p.match!.view.cards=[{instanceId:'two',definitionId:'card.cardb1',zone:'hand',ownerPlayerId:'p1'},
+  {instanceId:'five',definitionId:'card.cardb4',zone:'attack_area',ownerPlayerId:'p1'}];
+ p.match!.view.legalActions=[{type:'activate_ability',cardInstanceId:'two',abilityId:'musashi.granted-mastery'},
+  {type:'activate_ability',cardInstanceId:'five',abilityId:'musashi.granted-peak'}];
+ const actions=projectRemoteRoomFixture(p)!.availableActions;
+ expect(actions.map(a=>a.backendCommand)).toEqual(p.match!.view.legalActions);
+ expect(actions.map(a=>a.label)).toEqual([expect.stringContaining('极意'),expect.stringContaining('登峰')]);
+});
+
+it('uses only authorized temporary artwork, preserves provenance and distinguishes residual lifetime',()=>{
+ const p=buildProjection();
+ const artDefinitionId='servant.musashi.skill.sc-musashi-original-noble-phantasm';
+ const temporaryAttack={name:'临时复制',basePower:1,basic:false,attributes:['力量','宝具'],kind:'copy' as const,
+  createdRound:1,expiresAt:'round_end' as const,artDefinitionId};
+ p.match!.view.cards=[
+  {instanceId:'cp',definitionId:artDefinitionId,ownerPlayerId:'p1',zone:'attack_area',publiclyVisible:true,temporaryAttack,currentPower:4},
+  {instanceId:'soldier',definitionId:'servant.darius.skill.sc-darius-4',ownerPlayerId:'p1',zone:'attack_area',publiclyVisible:true,
+   temporaryAttack:{name:'不死兵',basePower:2,attributes:['特殊'],basic:false,kind:'create',expiresAt:'until_closed',createdRound:1}},
+ ];
+ const [copy,soldier]=projectRemoteRoomFixture(p)!.cards;
+ expect(copy).toMatchObject({power:1,currentPower:4,temporaryAttack});
+ expect(copy!.imageUrl).toContain(artDefinitionId);
+ expect(soldier!.rulesSummaryZh).toContain('残留');
+ expect(soldier!.rulesSummaryZh).not.toContain('回合结束时消失');
+ expect(soldier!.imageUrl).toBeUndefined();
+});

@@ -143,7 +143,7 @@ import { countActualSealUsingOpponents, recordActualSealUse, lastRulerUseAgainst
 import { isFouRescueDecision, validFouRescueHistory, validateFouRescueDecision } from './fou-elimination-rescue';
 import { addManaTransactionRoundPower, acceptedManaTransactionAbilityAtSource, containsManaTransactionPrivilegedNode, isAcceptedManaTransactionAbility, isAcceptedOpponentManaOverflowDefeatAbility, isAcceptedGrantSameLocationOpponentsManaAbility, isAcceptedLoseAllManaRoundPowerAbility, isAcceptedSelfManaOverflowPowerCloseAbility, GRANT_SAME_LOCATION_OPPONENTS_MANA_EFFECT, LOSE_ALL_MANA_ROUND_POWER_EFFECT } from './mana-transaction-capability';
 import { containsDeckRecycleReplayGrowthPrivilegedNode, isAcceptedDeckRecycleReplayGrowthAbility, isAcceptedAutomaticRecycleKeepGainCounterAbility, isAcceptedSpendCounterIgnoreBattleLossAbility, isAcceptedDiscardBasicReplayCounterAbility, isAcceptedPhysicalCardReplayGrowthAbility, sourceReplayCostStep } from './deck-recycle-replay-growth-capability';
-import { effectiveCardDefinition, dissolveTemporaryAttacks, temporaryCopySource, isClosedTemporarySource, isTemporaryContinuationAnchor, dissolvedTemporarySource, hasTemporaryCopyTarget, hasOnlyRoundHandVisibilityLifecycle } from './temporary-attacks';
+import { type TemporaryAttack, effectiveCardDefinition, dissolveTemporaryAttacks, temporaryCopySource, isClosedTemporarySource, isTemporaryContinuationAnchor, dissolvedTemporarySource, hasTemporaryCopyTarget, hasOnlyRoundHandVisibilityLifecycle } from './temporary-attacks';
 import { isCloseActiveControlledCardRequirement, isRoundPlayBonusEffect, optionalRoundPlays } from './round-play-bonus';
 import { effectDefeatedPlayerIds, hasEffectDefeat, immuneToEffectDefeat } from './effect-defeat';
 import { acceptedAkashaBaseAbility, akashaBaseSource, akashaPermanent, akashaTemporary, akashaHasAllVessels, akashaVesselDue, initializeAkashaVessel, placeAkashaInitialOverload, putAkashaOverload, queueAkashaVessel, resolveAkashaVessel, akashaLowManaSource, akashaVesselPassiveSource, hasAkashaSkillAura, akashaHasVessel, AKASHA_S1, AKASHA_S5, AKASHA_ORIGINAL, AKASHA_S2, AKASHA_MASTER, AKASHA_FINAL, AKASHA_CLIMAX } from './akasha-vessel-base';
@@ -250,7 +250,7 @@ import {
 import { currentDeploymentBonus } from '../core/terrain-advantage';
 import { planHigherPowerExchange } from './higher-power-exchange';
 import { deriveBattleParticipantsFromState, deriveGroupedBattleParticipantsFromState, projectCurrentPlayerPowers } from '../core/combat-resolver';
-import { WIND_ABILITY,windUsesKey,canUseWind,canFlipTengen,WHEEL_ABILITY,WHEEL_TARGET,WHEEL_EFFECT,WHEEL_CARD,hasWheel,FIRE_ABILITY,recordWheelRegularAttack,wheelFireBonus,FIRST_NORMAL_MOVE,firstNormalMoveEvent,wheelWaterAmount,wheelCount,VOID_ABILITY,voidWheelStart,wheelOptions,claimWheel,effectiveTengenFaces } from './musashi-wheels';
+import { VAJRA_CLOSE, musashiContestWin, vajraWinners, vajraWinKey, WIND_ABILITY,windUsesKey,canUseWind,canFlipTengen,WHEEL_ABILITY,WHEEL_TARGET,WHEEL_EFFECT,WHEEL_CARD,hasWheel,FIRE_ABILITY,recordWheelRegularAttack,wheelFireBonus,FIRST_NORMAL_MOVE,firstNormalMoveEvent,wheelWaterAmount,wheelCount,VOID_ABILITY,voidWheelStart,wheelOptions,claimWheel,effectiveTengenFaces } from './musashi-wheels';
 import { DANZOU, DANZOU_NATIVE_SKILLS, DANZOU_OVERCLOCK, isDanzouOverclock } from './danzou-overclock';
 import { TURNING_FORTUNE_EVENT, TURNING_FORTUNE_ACTION, fortuneAttributeMask, fortuneUseKey, fortunePowerKey, neutralEventAttackBaseRules, neutralEventManaCostAddition, neutralEventForbidsCostlessBasic, neutralEventLocksMovement, neutralEntryReceiptPrefix, eventRulePlacementByInstance, initializeEventRulePlacements, listEventRuleCandidates, moveEventRuleCandidate, moveEventRuleCandidates, type EventRuleZone } from './event-rule';
 import { applyOuterGodLifeUse, isOuterGodLifeAbilityCandidate, isOuterGodLifeAbilitySemantic, settlePendingSourceCardReturns } from './outer-god-life';
@@ -6301,6 +6301,7 @@ function canActivate(s: GameState, sourceId: string, a: AuthoringAbility, event?
   if (isVoluntaryAbilityUse(a) && amakusaOriginalLocked(s,sourceId,card(s,sourceId).controllerPlayerId)) return false;
   if (isAmakusaLinkedAbility(a.id) && !canRunAmakusaLinked(s,context(s,sourceId,a.id,event),a,id=>skillCurrentlyFaceUp(s,card(s,id)))) return false;
   if(a.id==='musashi.granted-mastery'&&playFailure(s,card(s,sourceId).controllerPlayerId,sourceId,false,true,true,false,false,true))return false;
+  if(a.id===VAJRA_CLOSE&&!musashiContestWin(s,card(s,sourceId).controllerPlayerId,event))return false;
   if(a.id===WHEEL_ABILITY&&!wheelOptions(s,sourceId,event).length)return false;
   if (a.activation.trigger === BATTLE_LOSS_WAIVER_TRIGGER && !canChooseBattleLossWaiver(s, sourceId, a, event)) return false;
   if (a.id === ROBIN_BOW_POISON && definition(s, sourceId)?.id === ROBIN_BOW_CARD) {
@@ -8476,9 +8477,11 @@ export function collectTriggeredAbilities(s: GameState, event: AbilityEvent, ope
       // The native Spear now opens only at the adjudicated per-battle result boundary.
       const nativeCuSpear = c.definitionId === 'servant.cu.skill.sc-cu-3' && a.id === CU_SPEAR_RESULT &&
         a.kind === 'optional_trigger' && a.targets.some(t => t.selector === 'frozen_battle_opponents');
-      const ordinaryMatch = nativeCuSpear ? event.type === 'after_battle_result_determined' :
+      const personalWin = (a.id===WHEEL_ABILITY || a.id===VAJRA_CLOSE) &&
+        event.type==='after_battle_result_determined' && musashiContestWin(s,c.controllerPlayerId,event);
+      const ordinaryMatch = personalWin || (nativeCuSpear ? event.type === 'after_battle_result_determined' :
         a.activation.trigger === event.type || (openingUpkeep === 'settle' && preparationUpkeep) ||
-        (!a.activation.trigger && a.kind === 'phase_action' && a.activation.opens === event.type);
+        (!a.activation.trigger && a.kind === 'phase_action' && a.activation.opens === event.type));
       if (!ordinaryMatch && event.type !== 'after_battle_ended') continue;
       const matches = (isCrowdedTerminalCloseAbility({...a}, true) || isJaguarmanTerminalCloseAbility(c.definitionId,{...a},true))
         ? event.type === 'after_battle_ended'
@@ -10581,6 +10584,31 @@ function commitEffectVictoryPoints(s:GameState,ctx:EffectContext,playerId:string
   return commitObservedAbilityVictoryPoints(s,{playerId,after,controllerId:ctx.controllerId,
     sourceCardId:ctx.sourceCardId,abilityId:ctx.abilityId,...(ctx.event?.id?{triggerEventId:ctx.event.id}:{}),...extra});
 }
+// Activation is not a play. Both primitives enter the attack area without
+// publishing play facts, charging a second cost or dispatching on_card_played.
+function activateTemporaryAttack(s: GameState, ctx: EffectContext, definitionId: string,
+  spec: Omit<TemporaryAttack,'sourceCardId'|'sourceDefinitionId'|'creatorPlayerId'|'abilityId'|'createdRound'>): string {
+  const id = nextId(s,'temporary-attack');
+  const {controllerId, sourceCardId, abilityId} = ctx;
+  const createdRound = s.round.roundNumber;
+  const temporaryAttack: TemporaryAttack = {
+    ...spec, sourceCardId, sourceDefinitionId:card(s,sourceCardId).definitionId,
+    creatorPlayerId:controllerId, abilityId, createdRound,
+  };
+  const instance: CardInstance = {
+    instanceId:id, definitionId, ownerPlayerId:controllerId, controllerPlayerId:controllerId,
+    zone:'attack_area', visibility:{scope:'public'}, generatedBy:sourceCardId,
+  };
+  s.cards.push(instance);
+  runtime(s).cardState[id] = {
+    active:true, faceDown:false, playedRound:createdRound, paidManaOnPlay:0,
+    ...(spec.residual ? {residual:true} : {}), temporaryAttack,
+  };
+  recordFirstActivationRound(s,id);
+  recordAttackEntry(s,instance,'activate');
+  return id;
+}
+
 function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode): void {
   if(effect.type==='record_master_directive' && rinGemDirective(effect.directive)) {
     const a=abilityDefinition(s,ctx.sourceCardId,ctx.abilityId);
@@ -11271,11 +11299,11 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
       const copySource=temporaryCopySource(s,p.id,ctx.sourceCardId,original.instanceId,ctx.abilityId);
       if(!copySource)reject('illegal_target','Copy requires a proven automatically executable canonical attack');
       const {index:copiedPlayIndex,definition:printed}=copySource;
-      const id=nextId(s,'temporary-attack');
-      s.cards.push({instanceId:id,definitionId:printed.id,ownerPlayerId:p.id,controllerPlayerId:p.id,zone:'attack_area',visibility:{scope:'public'},generatedBy:ctx.sourceCardId});
-      r.cardState[id]={active:true,faceDown:false,playedRound:s.round.roundNumber,paidManaOnPlay:0,temporaryAttack:{version:wind?3:2,sourceCardId:ctx.sourceCardId,sourceDefinitionId:card(s,ctx.sourceCardId).definitionId,creatorPlayerId:p.id,abilityId:ctx.abilityId,createdRound:s.round.roundNumber,basePower:wind?1:typeof printed.cardFace.basePower==='number'?printed.cardFace.basePower:0,attributes:structuredClone((printed.cardFace.attributes??[]) as string[]),basic:printed.cardType==='basic_attack',copiedFrom:original.instanceId,copiedPlayIndex}};
-      recordFirstActivationRound(s, id);
-      recordAttackEntry(s,card(s,id),'activate');
+      const id=activateTemporaryAttack(s,ctx,printed.id,{
+        version:wind?3:2, copiedFrom:original.instanceId, copiedPlayIndex,
+        basePower:wind?1:typeof printed.cardFace.basePower==='number'?printed.cardFace.basePower:0,
+        attributes:structuredClone((printed.cardFace.attributes??[]) as string[]), basic:printed.cardType==='basic_attack',
+      });
       if(wind){const key=windUsesKey(s.round.roundNumber,p.id);r.abilityUsage[key]=(r.abilityUsage[key]??0)+1;}
       // A copied printed formula must be consumable before this transaction is published.
       // Printed power alone applies the user-approved missing-initializer default; invalid formulas still reject atomically.
@@ -11292,11 +11320,10 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
         : Object.values(r.pack.cards).find(d=>d.cardType==='basic_attack' && d.abilities.length===0);
       if(!template)reject('invalid_state','Canonical attack template unavailable');
       for(let i=0;i<Number(effect.count);i++){
-        const id=nextId(s,'temporary-attack');
-        s.cards.push({instanceId:id,definitionId:template.id,ownerPlayerId:p.id,controllerPlayerId:p.id,zone:'attack_area',visibility:{scope:'public'},generatedBy:ctx.sourceCardId});
-        r.cardState[id]={active:true,faceDown:false,playedRound:s.round.roundNumber,paidManaOnPlay:0,...(isResidual?{residual:true}:{}),temporaryAttack:{version:1,sourceCardId:ctx.sourceCardId,sourceDefinitionId:card(s,ctx.sourceCardId).definitionId,creatorPlayerId:p.id,abilityId:ctx.abilityId,createdRound:s.round.roundNumber,basePower:Number(effect.basePower),attributes:[str(effect.attribute)],basic:effect.basic,...(isResidual?{residual:true}:{}),...(requestedCardId?{templateDefinitionId:requestedCardId}:{})}};
-      recordFirstActivationRound(s, id);
-      recordAttackEntry(s,card(s,id),'activate');
+        activateTemporaryAttack(s,ctx,template.id,{
+          version:1, basePower:Number(effect.basePower), attributes:[str(effect.attribute)], basic:effect.basic,
+          ...(isResidual?{residual:true}:{}), ...(requestedCardId?{templateDefinitionId:requestedCardId}:{}),
+        });
       }
       break;
     }
@@ -22566,6 +22593,7 @@ function processEventWithinDispatch(s: GameState, event: AbilityEvent, openingUp
     settleFujinoPainAfterBattle(s, r.pendingBattleTerminalEvent);
   }
   rememberTrustedBattleResultSnapshot(r, event);
+  for (const p of vajraWinners(s,event)) appendProcessedKey(r.processedEvents,vajraWinKey(event.id,p));
   if (event.type==='after_controller_loses_battle' && event.playerId) {
     const actor=event.playerId;
     const source=aliceNativeSource(s,actor,ALICE_LOSS);
@@ -23907,6 +23935,12 @@ export function projectAbilityState(s: GameState, viewerId: string): AbilityPlay
         grantedRulesText:'现行裁定：争夺令咒共三枚，不是普通令咒；每次消耗一枚选择一项效果，同一效果可重复选择。',
       } : {}),
       ...(printedFace && temporary ? { temporaryAttack: {
+        kind: temporary.copiedFrom ? 'copy' as const : 'create' as const,
+        createdRound: temporary.createdRound,
+        expiresAt: temporary.version===4 ? 'source_inactive' as const :
+          temporary.residual ? 'until_closed' as const : 'round_end' as const,
+        ...(temporary.templateDefinitionId || (temporary.copiedFrom && !temporary.neutralSynthetic)
+          ? {artDefinitionId:c.definitionId} : {}),
         name: printedFace.name,
         ...(currentManaCost !== null ? { cost: currentManaCost } : {}),
         ...(temporaryPower !== undefined ? { basePower: temporaryPower } : {}),
@@ -23932,6 +23966,13 @@ export function projectAbilityState(s: GameState, viewerId: string): AbilityPlay
       group.push({ card: view.cards[view.cards.length - 1]!, sequence: physicalState.playedAtSequence });
       attackGroups.set(owner, group);
     }
+  }
+  // Never turn a visible temporary attack into a reference to a hidden card.
+  for (const projected of view.cards) {
+    if (!projected.temporaryAttack) continue;
+    const sourceId=r.cardState[projected.instanceId]?.temporaryAttack?.sourceCardId;
+    if (sourceId && view.cards.some(source=>source.instanceId===sourceId && source.definitionId && !source.faceDown))
+      projected.temporaryAttack.sourceCardId=sourceId;
   }
   // Only the owner sees training progress and slot pairing; revealing a school never reveals that metadata.
   const visibleCards = new Map(view.cards.filter(c=>c.ownerPlayerId===viewerId && c.definitionId!==undefined).map(c=>[c.instanceId,c]));

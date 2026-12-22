@@ -88149,23 +88149,23 @@
                 "options": [
                   {
                     "id": "earth",
-                    "label": "地"
+                    "label": "地：控制至少两张基本威力相同的攻击时，按已获标记数增加基础地利"
                   },
                   {
                     "id": "wind",
-                    "label": "风"
+                    "label": "风：行动阶段花1魔，复制本人本回合已打出的攻击并激活，副本基本威力为1；每回合最多发动已获标记数次"
                   },
                   {
                     "id": "water",
-                    "label": "水"
+                    "label": "水：每回合首次常规移动后，按已获标记数获得魔力"
                   },
                   {
                     "id": "fire",
-                    "label": "火"
+                    "label": "火：常规出牌打出的每张攻击，按已获标记数增加威力"
                   },
                   {
                     "id": "void",
-                    "label": "空"
+                    "label": "空：每位玩家的行动阶段开始时（含自己），按已获标记数抽牌"
                   }
                 ],
                 "visibility": "owner_only"
@@ -107671,11 +107671,11 @@
       "master.sion": "master.sion.command-spell",
       "master.sakura": "master.sakura.command-spell"
     },
-    "definitionHash": "29e5e33b00c5c843c50b74f9c3e95210a6f8055050843275b1e2641fb02722e3",
+    "definitionHash": "2b017cb0901b4b2918eb8f5ef6d4e9268a5db33ac0ff9495a35cc698123b0fd2",
     "contentIdentity": {
       "packId": "fd-playtest-v1",
       "version": 1,
-      "definitionHash": "29e5e33b00c5c843c50b74f9c3e95210a6f8055050843275b1e2641fb02722e3"
+      "definitionHash": "2b017cb0901b4b2918eb8f5ef6d4e9268a5db33ac0ff9495a35cc698123b0fd2"
     },
     "sourceMap": {
       "master.kayneth.skill.double-master": {
