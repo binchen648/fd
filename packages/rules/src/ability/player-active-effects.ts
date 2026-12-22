@@ -13,6 +13,7 @@ import { brynBond } from './brynhildr-bond';
 import { immuneToEffectDefeat } from './effect-defeat';
 import { hasLiveFaceUpCardsPerRoundLimit } from './face-up-cards-per-round';
 import { effectiveTengenFaces, hasWheel, wheelCount } from './musashi-wheels';
+import { nitocrisBuriedEventsOf } from './nitocris-egyptian-magic';
 import { powerEchoState } from './power-echoes';
 import { reactionCounterValue } from './reaction-counter-capability';
 import { dueRoundPlayBonuses } from './round-play-bonus';
@@ -1021,6 +1022,26 @@ export function projectPlayerActiveEffects(
       cleanup: 'while_source_active',
       summaryZh: `誓约胜利之剑：已连续打出 ${streak} 回合，行动阶段花费 4 点魔力发动风王铁锤可获得 +${streak * 3} 威力`,
       iconKey: 'power',
+    });
+  }
+
+  const buriedEvents = nitocrisBuriedEventsOf(s, playerId);
+  if (buriedEvents.length > 0) {
+    const totalVp = buriedEvents.reduce((sum, row) => sum + (Number.isSafeInteger(row.printedVp) ? row.printedVp : 0), 0);
+    const details = buriedEvents.map((row) => {
+      const defId = row.placement.eventCardId;
+      const nameZh = r.pack.cards[defId]?.name ?? defId;
+      return `《${nameZh}》(${row.printedVp}战果)`;
+    });
+    push({
+      id: 'nitocris.buried_events',
+      labelZh: '已埋葬事件',
+      stacks: buriedEvents.length,
+      tone: 'buff',
+      visibility: 'public',
+      cleanup: 'permanent',
+      summaryZh: `已【埋葬】${buriedEvents.length} 张事件牌：${details.join('、')}（合计 ${totalVp} 战果）`,
+      iconKey: 'star',
     });
   }
 
