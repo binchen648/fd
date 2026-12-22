@@ -47,7 +47,7 @@ import { ANDERSEN_STORY, STORY_RESIDUAL, BASE_VP_RULE, BASIC_LUCK_RULE, isStoryM
 import { containsTimedGlobalResourceSuppression, isAcceptedTimedGlobalResourceSuppression } from '../core/rule-overrides';
 import { TIMED_GLOBAL_RESOURCE_SUPPRESSION } from '../core/resource-suppression-id';
 import { acceptsMaiyaDessert, containsMaiyaDessertNode, MAIYA_DESSERT_EFFECT } from './maiya-ascension';
-import { SHINJI_GRAIL_MARKER, isShinjiGrailMarker, isShinjiGrailAbility } from './shinji-grail-core';
+import { SHINJI_GRAIL_MARKER, isShinjiGrailMarker, isShinjiGrailAbility } from './shinji-grail-core-ast';
 import {MASTER_ASCENSION_UNLOCK_EFFECT,containsMasterAscensionUnlockPrivilegedNode,isAcceptedMasterAscensionUnlockAbility} from './master-ascension-unlock-capability';
 import {SAKURA_CHALICE,SAKURA_CHALICE_ABILITY,SAKURA_CHALICE_MARKER,SAKURA_CORROSION,SAKURA_CORROSION_ABILITY,SAKURA_CORROSION_MARKER} from './sakura-master';
 import { lowerWorkshopBattery,isThunderNode,exactThunder } from './definition-variant-battery-capability';
