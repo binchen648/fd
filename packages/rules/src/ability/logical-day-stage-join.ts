@@ -1,6 +1,6 @@
 import type { GameState } from '../schema/game';
 import { recordFirstActivationRound } from './first-activation-value';
-import { recordAttackEntry } from './attack-entry-facts';
+import { joinAttackArea } from './attack-entry-facts';
 
 /**
  * Finalize an independently validated logical-day stage join; the caller owns the
@@ -24,12 +24,11 @@ export function joinValidatedLogicalDayStage(
   const currentPlay = (runtime.attackPlayFacts ?? []).some(f =>
     f.round === round && f.instanceId === sourceId && f.definitionId === card.definitionId);
   const playedRound = currentPlay ? round : prev && prev.playedRound < round ? prev.playedRound : 0;
-  if (moveFromSkillToAttack(state, sourceId, 'attack_area') !== 1) return false;
+  if (joinAttackArea(state,card,{move:()=>moveFromSkillToAttack(state, sourceId, 'attack_area')}) !== 1) return false;
   const placed = state.cards.find(c => c.instanceId === sourceId);
   if (placed?.zone !== 'attack_area' || placed.visibility.scope !== 'public')
     throw new Error('Logical-day stage movement did not publish the joined card');
   state.abilityRuntime!.cardState[sourceId] = { ...prev, active: true, faceDown: false, playedRound, paidManaOnPlay: 0 };
   recordFirstActivationRound(state, sourceId);
-  recordAttackEntry(state,placed,'join');
   return true;
 }

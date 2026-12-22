@@ -1,7 +1,7 @@
 import { soulDragPrintedPower } from './olga-olive-branch';
 import { pushDoNativeLog } from '../do-incremental-capture';
 import {commitVictoryPoints} from '../core/victory-point-transaction';
-import { recordAttackEntry } from './attack-entry-facts';
+import { joinAttackArea } from './attack-entry-facts';
 import { shuffleOwnedDeckDeterministically } from './deterministic-deck-order';
 import { commitExactManaBalance, notifyManaAdjusted } from '../core/rule-overrides';
 import { alteraProtectsAttack } from './altera-tear';
@@ -276,9 +276,7 @@ export function resolveExtendedEffect(
         c.definitionId === cardId &&
         ['skill', 'hand'].includes(c.zone));
       if (!support) break;
-      support.zone = 'attack_area';
-      support.controllerPlayerId = targetPlayerId;
-      recordAttackEntry(state,support,'join');
+      joinAttackArea(state,support,{controllerId:targetPlayerId});
       support.visibility = { scope: 'public' };
       const runtime = (state as any).abilityRuntime;
       runtime.cardState[support.instanceId] = {
