@@ -254,6 +254,7 @@ export interface PlaytestClientFixture {
     masterSkills?: string[];
     commandSpells?: string[];
     ascensionSkills?: string[];
+    ownAscensionPreview?: { definitionId: string; name: string; rulesText: string; imageUrl?: string };
     masterImageUrl?: string;
     servantImageUrl?: string;
     servantDeckGuideCardId?: string;
