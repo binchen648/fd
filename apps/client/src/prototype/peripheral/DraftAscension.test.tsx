@@ -136,3 +136,24 @@ it('lets only the U-Olga candidate inspect Gravity Circle as an ascension withou
   expect(pick).toHaveBeenCalledTimes(picks);
   expect(room.getProjection('watch').draft).not.toHaveProperty('masterCatalogueHash');
 });
+
+it('the seven-seat room offers Robin by ID; his public draft summary uses the official face once', () => {
+  const target = 'servant.robin.skill.sc-robin-2';
+  for (let seed=23; seed<1023; seed++) {
+    const room=dealAt(seed);
+    room.pickDraftMaster('owner', room.getProjection('owner').draft!.myDraft!.masterChoices[0]!);
+    const draft=room.getProjection('owner').draft!;
+    if (!draft.myDraft!.servantChoices.includes('servant.robin')) continue;
+    expect(room.getProjection('watch').draft?.myDraft).toBeNull();
+    const face=pool.servants.find(s=>s.id==='servant.robin')!.cards.find(c=>c.id===target)!;
+    expect(face.printedText.split('\n')).toHaveLength(2);
+    render(page(draft));
+    fireEvent.click(screen.getByRole('radio',{name:/罗宾汉/}));
+    const item=screen.getAllByRole('listitem').find(el=>el.textContent?.includes('无貌之王'))!;
+    expect(item.querySelector('p')?.textContent).toBe(face.printedText);
+    fireEvent.click(item);
+    expect(within(screen.getByRole('dialog')).getByText(face.printedText,{normalizer:s=>s})).toBeTruthy();
+    return;
+  }
+  throw new Error('No Robin offer');
+});
