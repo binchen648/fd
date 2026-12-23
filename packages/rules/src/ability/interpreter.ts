@@ -8501,7 +8501,7 @@ function collectLegalActions(s: GameState, playerId: string): LegalAction[] {
   if (pending) {
     if (pending.controllerId !== playerId || !hasPendingDecisionReadShape(pending)) return [];
     if (sealedActivationChoice(s,pending) || unpaidPendingRulerGrant(s,pending)) return [{type:'choose_target',decisionId:pending.id,candidates:[],min:0,max:0}];
-    const projectedCandidates = pending.context.abilityId===DIVINE_OCEAN_ACTION ? (validOceanDecision(s,pending)?pending.candidates:[]) : summerExchanges[pending.context.abilityId] ? (validSummerExchangeDecision(s,pending)?pending.candidates:[]) : pending.interaction?.kind==='ruler_seal_move_v1' ? rulerSealPendingMoveCandidates(s,pending) : isBeastDecision(pending) ? (expectedChaosBeastDecision(s,pending)?.candidates??[]) : pending.target.id==='direct_ruler_seal_option' ? (directSealOffer(s,pending.context.directRulerSealId??'',playerId)?.candidates??[]) : pending.context.abilityId===SKADI_HURRICANE ? skadiHurricaneDecisionOptions(s,pending) : pending.context.abilityId===CARMILLA_TORTURE ? carmillaDarkSlots(s,pending.context) : pending.target.id === MOLAY_CLOSE_TARGET ? molayCloseOptions(s,pending.context) : pending.target.id === RYOUMA_EXTRA_PLAY ? ryoumaExtraPlayOptions(s,pending.context) : pending.target.id === RYOUMA_DRAGON_DISCARD ? ryoumaDiscardOptions(s, playerId) : isNurseryGriefDecision(pending) ? nurseryGriefPendingOptions(s, pending) : [slotRewardTarget,castlePick,slayerChoice,jinChoose,jinResolve,jinAmount].includes(str(pending.target.id)) || pending.target.id===durgaTarget || pending.target.id===hassanVarTarget || pending.interaction || pending.sharedAttackPayment || pending.amakusaDeploymentEntry || pending.skillUseGuard || isIshtarChoice(pending) || pending.target.id===BRYN_TARGET || pending.target.id===ECHO_COLLECTION_CHOICE || pending.target.id===ECHO_HUNT_CHOICE ? pending.candidates : candidates(s, pending.context, pending.target);
+    const projectedCandidates = pending.context.abilityId === MORDRED_HELM_PLAY ? mordredHelmPendingCandidates(s, pending) : pending.context.abilityId===DIVINE_OCEAN_ACTION ? (validOceanDecision(s,pending)?pending.candidates:[]) : summerExchanges[pending.context.abilityId] ? (validSummerExchangeDecision(s,pending)?pending.candidates:[]) : pending.interaction?.kind==='ruler_seal_move_v1' ? rulerSealPendingMoveCandidates(s,pending) : isBeastDecision(pending) ? (expectedChaosBeastDecision(s,pending)?.candidates??[]) : pending.target.id==='direct_ruler_seal_option' ? (directSealOffer(s,pending.context.directRulerSealId??'',playerId)?.candidates??[]) : pending.context.abilityId===SKADI_HURRICANE ? skadiHurricaneDecisionOptions(s,pending) : pending.context.abilityId===CARMILLA_TORTURE ? carmillaDarkSlots(s,pending.context) : pending.target.id === MOLAY_CLOSE_TARGET ? molayCloseOptions(s,pending.context) : pending.target.id === RYOUMA_EXTRA_PLAY ? ryoumaExtraPlayOptions(s,pending.context) : pending.target.id === RYOUMA_DRAGON_DISCARD ? ryoumaDiscardOptions(s, playerId) : isNurseryGriefDecision(pending) ? nurseryGriefPendingOptions(s, pending) : [slotRewardTarget,castlePick,slayerChoice,jinChoose,jinResolve,jinAmount].includes(str(pending.target.id)) || pending.target.id===durgaTarget || pending.target.id===hassanVarTarget || pending.interaction || pending.sharedAttackPayment || pending.amakusaDeploymentEntry || pending.skillUseGuard || isIshtarChoice(pending) || pending.target.id===BRYN_TARGET || pending.target.id===ECHO_COLLECTION_CHOICE || pending.target.id===ECHO_HUNT_CHOICE ? pending.candidates : candidates(s, pending.context, pending.target);
     return pending.controllerId === playerId
       ? [{ type: 'choose_target', decisionId: pending.id, candidates: [...projectedCandidates], min: pending.min, max: pending.max }]
       : [];
@@ -16686,11 +16686,38 @@ function mordredHelmDecisionShape(s:GameState,ctx:EffectContext,targetId?:string
   const target=mordredHelmBurstTarget(s,ctx.controllerId,targetId);
   return {target,candidates:nodes(target.options).map(option=>str(option.id))};
 }
+/** The paid-play and X stages are not ordinary zone selectors. Never expand the opening offer. */
+function mordredHelmPendingCandidates(s: GameState, d: PendingDecision): string[] {
+  const targetId = d.target.id === MORDRED_HELM_VALUE ? d.context.selections[MORDRED_HELM_TARGET]?.[0] : undefined;
+  const live = mordredHelmDecisionShape(s, d.context, targetId);
+  return live && live.target.id === d.target.id && d.controllerId === d.context.controllerId
+    ? d.candidates.filter(id => live.candidates.includes(id)) : [];
+}
 function stageMordredHelmDecision(s:GameState, ctx:EffectContext,targetId?:string) {
   const shape=mordredHelmDecisionShape(s,ctx,targetId);
   if(!shape || runtime(s).pendingDecision) reject('no_legal_target','No paid Mordred helm play is available');
   runtime(s).pendingDecision={id:nextId(s,'mordred-helm'),controllerId:ctx.controllerId,
     target:shape.target,candidates:shape.candidates,min:0,max:1,context:structuredClone(ctx),remainingEffects:[]};
+}
+export function isMordredHelmOffer(d: PendingDecision): boolean {
+  return d.context.abilityId === MORDRED_HELM_PLAY && [MORDRED_HELM_TARGET,MORDRED_HELM_VALUE].includes(str(d.target.id));
+}
+/** Only for the server-owned live decision or an authenticated current snapshot. */
+export function isOwnedMordredHelmOffer(s: GameState,d: PendingDecision): boolean {
+  if (!isMordredHelmOffer(d) || d.controllerId !== d.context.controllerId || d.interaction ||
+      d.remainingEffects.length || d.min !== 0 || d.max !== 1 || !/^mordred-helm-[1-9][0-9]*$/.test(d.id) ||
+      !d.candidates.length || new Set(d.candidates).size !== d.candidates.length) return false;
+  const source = s.cards.find(c=>c.instanceId===d.context.sourceCardId);
+  if (!source || source.ownerPlayerId!==d.controllerId || !restoredAbility(s,source.instanceId,MORDRED_HELM_PLAY) ||
+      d.context.event || Object.keys(d.context.variables).length) return false;
+  if (d.target.id === MORDRED_HELM_TARGET) return exactRestoreValue(d.target,mordredHelmCardTarget) &&
+    !Object.keys(d.context.selections).length && d.candidates.every(id=>id!==source.instanceId &&
+      s.cards.some(c=>c.instanceId===id && c.ownerPlayerId===d.controllerId));
+  const ids=d.context.selections[MORDRED_HELM_TARGET];
+  return Object.keys(d.context.selections).length===1 && ids?.length===1 &&
+    s.cards.some(c=>c.instanceId===ids[0] && c.ownerPlayerId===d.controllerId && c.definitionId===MORDRED_NP) &&
+    d.candidates.length<=11 && d.candidates.every((id,i)=>id==='mordred-helm-x:'+i) &&
+    exactStringSequence(nodes(d.target.options).map(o=>str(o.id)),d.candidates);
 }
 function validMordredHelmDecision(s:GameState,d:PendingDecision):boolean {
   const targetId=d.target.id===MORDRED_HELM_VALUE?d.context.selections[MORDRED_HELM_TARGET]?.[0]:undefined;
@@ -24673,7 +24700,7 @@ export function projectAbilityState(s: GameState, viewerId: string): AbilityPlay
       const beastChoice = isBeastDecision(d) ? view.legalActions.find(
         action => action.type === 'choose_target' && action.decisionId === d.id,
       ) : undefined;
-      const projectedCandidates = unpaidRuler ? [] : isBeastDecision(d)
+      const projectedCandidates = unpaidRuler ? [] : d.context.abilityId === MORDRED_HELM_PLAY ? mordredHelmPendingCandidates(s, d) : isBeastDecision(d)
         ? (beastChoice?.type === 'choose_target' ? beastChoice.candidates : [])
         : d.interaction?.kind==='ruler_seal_move_v1'
         ? rulerSealPendingMoveCandidates(s,d) : d.context.abilityId===SKADI_HURRICANE ? skadiHurricaneDecisionOptions(s,d) : d.context.abilityId===CARMILLA_TORTURE ? carmillaDarkSlots(s,d.context) : d.target.id === MOLAY_CLOSE_TARGET ? molayCloseOptions(s,d.context) : d.target.id === RYOUMA_EXTRA_PLAY ? ryoumaExtraPlayOptions(s,d.context) : d.target.id === RYOUMA_DRAGON_DISCARD ? ryoumaDiscardOptions(s, viewerId) : isNurseryGriefDecision(d) ? nurseryGriefPendingOptions(s, d) : d.interaction || d.sharedAttackPayment || d.amakusaDeploymentEntry || d.skillUseGuard || isIshtarChoice(d) || d.target.id===BRYN_TARGET || d.target.id===COPY_CHOICE || d.target.id===STANCE_CHOICE || d.target.id===ECHO_COLLECTION_CHOICE || d.target.id===ECHO_HUNT_CHOICE ? d.candidates : candidates(s, d.context, d.target).filter(id => d.candidates.includes(id));
@@ -25449,8 +25476,11 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
         break;
       }
       if (d.context.abilityId===MORDRED_HELM_PLAY || [MORDRED_HELM_TARGET,MORDRED_HELM_VALUE].includes(str(d.target.id))) {
-        if (!validMordredHelmDecision(s,d) || !Array.isArray(selected) || selected.length>1 ||
-            selected.some(id=>!d.candidates.includes(id))) reject('illegal_target','Choose one current helm option or cancel');
+        // The server-owned opening offer stays frozen; prices and legal cards need not.
+        const live = mordredHelmPendingCandidates(s,d);
+        if (!isOwnedMordredHelmOffer(s,d) || !Array.isArray(selected) || selected.length>1 ||
+            selected.some(id=>!live.includes(id) || sasakiSilenceDenies(s,d.controllerId,d.context.sourceCardId,
+              abilityDefinition(s,d.context.sourceCardId,MORDRED_HELM_PLAY)))) reject('illegal_target','Choose one current helm option or cancel');
         delete r.pendingDecision;
         if (!selected.length) break;
         if (d.target.id===MORDRED_HELM_VALUE) {

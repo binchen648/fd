@@ -92,7 +92,7 @@ import {
   actionTurnProgress,
   completePlayerActionTurn,
   getLegalActions,
-  isCanonicalGenericPendingDecisionForRestore, validSionAetherForRestore, resumeMandatoryMatchOpening,
+  isMordredHelmOffer, isOwnedMordredHelmOffer, isCanonicalGenericPendingDecisionForRestore, validSionAetherForRestore, resumeMandatoryMatchOpening,
   offerKaynethVolumenDraw, isKaynethVolumenDrawWindow, validKaynethVolumenWindow, kaynethCurrentOpeningCursor,
   sionMoonRestartPlan, advanceSionMoonRestart, validSionMoonRestartForRestore, validSionClassExTrainingForRestore,
   isCanonicalBattleStartQueueForRestore,
@@ -1897,7 +1897,7 @@ function roundEventSchedule(situation: MatchSituationDefinition): Array<{ locati
   return lostbeltOpeningEventSlots(situation.id) ?? [miyama, hiddenShinto, ...(situation.extraEvents ?? []).map(slot=>({...slot,extraSituationId:situation.id}))];
 }
 
-function isRestoreGameState(value: unknown, packKind: MatchSessionRestorePackKind = 'production_executable', packMemo?: RestorePackMemo): value is GameState {
+function isRestoreGameState(value: unknown, packKind: MatchSessionRestorePackKind = 'production_executable', packMemo?: RestorePackMemo, deferCurrentHelm = false): value is GameState {
   if (!isRestoreRecord(value) || typeof value.id !== 'string' || !Array.isArray(value.players) || value.players.length < 1 ||
       !value.players.every(isRestorePlayerState) || !isRestoreRecord(value.round) || !isRestoreMapDefinition(value.map) ||
       !isRestoreLocationConfig(value.locationConfig) || !Array.isArray(value.cards) || !value.cards.every(isRestoreCardInstance) ||
@@ -2352,6 +2352,7 @@ function isRestoreGameState(value: unknown, packKind: MatchSessionRestorePackKin
   if (!isCanonicalCurseGuardResume(restoredState) || !isCanonicalCurseGuardPlayQueue(restoredState) ||
       !isCanonicalCurseGuardParentContinuation(restoredState)) return false;
   if (restoredState.abilityRuntime?.pendingDecision &&
+      !(deferCurrentHelm && isMordredHelmOffer(restoredState.abilityRuntime.pendingDecision)) &&
       !isCanonicalGenericPendingDecisionForRestore(restoredState, restoredState.abilityRuntime.pendingDecision)) return false;
   return true;
 }
@@ -8467,7 +8468,7 @@ export function restoreMatchSession(
   } else if (!hasCoherentReplayRestoreEnvelope(snapshot.replay, snapshot.replaySnapshots, restorePackKind, packMemo)) {
     throw new Error('Invalid FB2-49 replay snapshot container');
   }
-  if (!isRestoreGameState(snapshot.state, restorePackKind, packMemo)) throw new Error('Invalid MatchSession state container');
+  if (!isRestoreGameState(snapshot.state, restorePackKind, packMemo, true)) throw new Error('Invalid MatchSession state container');
   if (!Array.isArray(snapshot.logs) || !snapshot.logs.every(isRestoreLogEntry) ||
       !Array.isArray(snapshot.battleHistory) || !snapshot.battleHistory.every((entry) => isRestoreBattleResult(entry)) ||
       typeof snapshot.seed !== 'number' || !Number.isFinite(snapshot.seed) || typeof snapshot.humanPlayerId !== 'string' ||
@@ -8562,6 +8563,9 @@ export function restoreMatchSession(
   )) {
     throw new Error('Invalid or missing deferred runtime state authority');
   }
+  const currentOffer = candidateState.abilityRuntime?.pendingDecision;
+  if (currentOffer && isMordredHelmOffer(currentOffer) && !isOwnedMordredHelmOffer(candidateState,currentOffer))
+    throw new Error('Invalid authenticated Mordred helm offer');
   if (!snapshot.replaySnapshots.every((entry, index) => verifyDeferredRuntimeStateSeal(
     replayDeferredAuthorityPayload(entry),
     entry.deferredRuntimeStateSeal,
