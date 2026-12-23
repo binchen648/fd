@@ -239,6 +239,53 @@ describe('match session gameplay regressions', () => {
     expect(offered()).toBe(false);
   });
 
+  it.each([3, 4])('keeps all %i declared Remote Operation entities independent through seal, restore and close', n => {
+    const room = afterKiritsuguSetup(createMatchSession({ preserveRosterOrder:true, startingMasterIds: referenceSevenMasters,
+      startingServantIds: [referenceSevenServants[0], 'servant.sasaki', ...referenceSevenServants.slice(2)], seed:20260906, humanPlayerId:'p1' }));
+    const p='p3', area='miyama_town' as const;
+    setPriority(room.state,p,'advance');
+    expect(room.dispatchPlayerAction(p,{type:'deploy_player',locationId:area}).ok).toBe(true);
+    const sealOwner=room.state.players.find(u=>u.id==='p2')!;
+    sealOwner.locationId='shinto';
+    const blade=room.state.cards.find(c=>c.controllerPlayerId==='p2' && c.definitionId==='servant.sasaki.skill.sc-sasaki-2')!;
+    blade.zone='attack_area'; blade.visibility={scope:'public'};
+    const active=()=>({active:true,faceDown:false,playedRound:room.state.round.roundNumber});
+    room.state.abilityRuntime!.cardState[blade.instanceId]=active();
+    const ids=Array.from({length:n+1},(_,i)=>'physical-remote-'+i);
+    for(const id of ids){
+      room.state.cards.push({instanceId:id,definitionId:'basic.preparation',ownerPlayerId:p,controllerPlayerId:p,zone:'attack_area',visibility:{scope:'public'}});
+      room.state.abilityRuntime!.cardState[id]=active();
+    }
+    const cmd=(id:string,phase:'action'|'battle')=>({type:'activate_ability' as const,cardInstanceId:id,
+      abilityId:phase==='action'?'basic.preparation.ranged-operation':'basic.preparation.win-bonus'});
+    setPriority(room.state,'p2','action');
+    expect(room.dispatchPlayerAction('p2',{type:'activate_ability',cardInstanceId:blade.instanceId,abilityId:'sc-sasaki-2.same-battlefield-silence'}).ok).toBe(true);
+    for(const phase of ['action','battle'] as const){
+      setPriority(room.state,p,phase);
+      for(const id of ids.slice(0,n)){
+        const a=cmd(id,phase);
+        expect(room.getPlayerView(p).legalActions).toContainEqual(a);
+        expect(room.dispatchPlayerAction(p,a).ok).toBe(true);
+        expect(room.dispatchPlayerAction(p,a).ok).toBe(false);
+      }
+    }
+    expect(room.getPlayerView(p).legalActions).toContainEqual(cmd(ids[n]!, 'battle'));
+    // A previously declared Second Blade begins affecting the player only upon sharing the battlefield.
+    room.state.players.find(u=>u.id==='p2')!.locationId=area;
+    const restored=restoreMatchSession(room.serializeSession());
+    expect(restored.getPlayerView(p).legalActions).not.toContainEqual(cmd(ids[n]!, 'battle'));
+    expect(restored.dispatchPlayerAction(p,cmd(ids[n]!, 'battle')).ok).toBe(false);
+    const check=(count:number)=>{
+      const b=resolveBattlefield(restored.state,{battlefieldId:area}).nextState.battleResults.at(-1)!;
+      expect(b.winnerPlayerIds).toContain(p);
+      expect(b.participantBreakdowns.find(r=>r.playerId===p)?.modifiers).toContainEqual(expect.objectContaining({source:'location',value:3*2**count}));
+      expect(b.vpAdjustments?.filter(r=>r.playerId===p && r.label==='basic.preparation.win_bonus').map(r=>r.delta)).toEqual([2*count]);
+    };
+    check(n);
+    restored.state.abilityRuntime!.cardState[ids[0]!]!.active=false;
+    check(n-1);
+  });
+
   it('publishes the paid Remote Operation bonus as its own public scoring reason', () => {
     const session = afterKiritsuguSetup(createMatchSession({ startingMasterIds: referenceSevenMasters, startingServantIds: referenceSevenServants, seed: 20260906, humanPlayerId: 'p1' }));
     const state = mutableState(session);
