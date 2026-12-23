@@ -15,6 +15,8 @@ export interface VictoryPointCommit {
    * - 'battle_adjusted': enforces location VP gain forbid; caller already applied battle-scoped remainder halving.
    * - 'bypass': skips gain-side forbid/halving (reserved for balance swaps such as Fou rescue). */
   gainPolicy?:VictoryPointGainPolicy;
+  /** The controller actually earned VP for mana lost; never persisted or emitted. */
+  correctionCredit?:'earned_from_conversion';
   eventType?:string;
   sourceCardId?:string;
   controllerId?:string;
@@ -43,10 +45,12 @@ function setVictoryPoints(player:{vp:number},after:number):VictoryPointProof {
 
 // Keep receipts by recipient, including equal consecutive gains. Costs and
 // refunds never offset earnings. Only a conversion corrects a prior credit.
-export function noteRoundVp(state:GameState,playerId:string,delta:number,semantic:VictoryPointSemantic):void {
+export function noteRoundVp(state:GameState,playerId:string,delta:number,semantic:VictoryPointSemantic,correctionCredit?:VictoryPointCommit['correctionCredit']):void {
   const credits=state.roundVpCredits;
   if (!credits || semantic==='cost' || semantic==='refund' || !delta) return;
-  if (delta>0) credits.push({playerId,amount:delta});
+  if (delta>0) {
+    if (semantic!=='correction' || correctionCredit==='earned_from_conversion') credits.push({playerId,amount:delta});
+  }
   else if (semantic==='correction') {
     for (let i=credits.length-1;i>=0;i--) {
       const row=credits[i]!;
@@ -63,7 +67,7 @@ export const HASSAN_ROUND_VP='servant.hassan.skill.sc-hassan-np.double-win-vp';
 export function commitVictoryPoints(
   state:GameState, input:VictoryPointCommit, sink:SafeEvent[]|undefined=state.abilityRuntime?.events,
 ): VictoryPointProof & {event?:SafeEvent} {
-  const {playerId,after,semantic,gainPolicy='standard',eventType,details,emitZero,...provenance}=input;
+  const {playerId,after,semantic,gainPolicy='standard',eventType,details,emitZero,correctionCredit,...provenance}=input;
   const player=state.players.find(entry=>entry.id===playerId);
   if (!player) throw new Error('UNKNOWN_VICTORY_POINT_PLAYER');
   let resolvedAfter=after;
@@ -75,7 +79,7 @@ export function commitVictoryPoints(
     resolvedAfter=player.vp+effectiveDelta;
   }
   const proof=setVictoryPoints(player,resolvedAfter);
-  noteRoundVp(state,playerId,proof.delta,semantic);
+  noteRoundVp(state,playerId,proof.delta,semantic,correctionCredit);
   if (!sink || (!emitZero&&proof.delta===0)) return proof;
   const event:SafeEvent={
     ...provenance,type:eventType??(semantic==='ability'?'victory_points_adjusted':'victory_points_committed'),

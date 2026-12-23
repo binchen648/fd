@@ -246,6 +246,7 @@ import { isCardZoneCoreDirectActionRouteCandidate, isCardZoneCoreDirectActionSem
 export { isCardZoneCoreDirectActionRouteCandidate, isCardZoneCoreDirectActionSemantic } from './card-zone-result-binding';
 import { isGameStartSkillProvisioningCandidate, isGameStartSkillProvisioningSemantic } from './game-start-skill-provisioning';
 import { isSetupCreateToSkillCandidate, isSetupCreateToSkillSemantic } from './setup-create-to-skill';
+import { KUZUKI_OPENING, isAuthoritativeKuzukiOpeningDeck } from './kuzuki-opening-deck';
 import { declaresRegularMasterAttack, hasRequiredAdditionalPlayMarker, isRequiredAdditionalPlayMarker } from './required-additional-play';
 import {
   BISHAMONTEN_SEAL_CARD, BISHAMONTEN_SEAL_GRANT, BISHAMONTEN_SEAL_TARGET, SION_RULER_GRANT, isBishamontenSealGrant, isBishamontenSealUse,
@@ -3229,6 +3230,29 @@ function liveRinAscension(s: GameState, playerId: string): CardInstance | undefi
   const grants = provider && r.pack.cards[provider.definitionId]?.abilities;
   if (grants?.some(isAcceptedMasterAscensionUnlockAbility)) return sword;
 }
+// An unlocked master skill is a live ability source, not a card played into an attack.
+// Use only its canonical entity and the actual grant, never an identity inferred from card text.
+function liveGrantedMasterSkill(s: GameState, owner: string): CardInstance | undefined {
+  const r = runtime(s);
+  const p = s.players.find(player => player.id === owner && player.status === 'active');
+  if (!p?.masterCardId || r.preventEffects) return;
+  const id = 'master-ascension:' + owner + ':' + p.masterCardId + '.skill.ascension';
+  const source = s.cards.find(c => c.instanceId === id && c.ownerPlayerId === owner && c.controllerPlayerId === owner &&
+    c.zone === 'skill' && c.visibility.scope === 'public');
+  if (!source?.generatedBy || !exactMasterAscensionDefinition(s, source) ||
+      !isActiveAbilitySource(s,id) || cardTextSuppressionSource(s,id)) return;
+  const grant = s.cards.find(c => c.instanceId === source.generatedBy && c.ownerPlayerId === owner);
+  return grant && r.pack.cards[grant.definitionId]?.abilities.some(isAcceptedMasterAscensionUnlockAbility) ? source : undefined;
+}
+// Validate native and granted master skill entities separately: the latter must have an authentic grant.
+export function isLiveMasterPowerSource(s: GameState, owner: string, source: CardInstance): boolean {
+  if (source.zone!=='skill' || source.ownerPlayerId!==owner || source.controllerPlayerId!==owner ||
+      runtime(s).preventEffects || !isActiveAbilitySource(s,source.instanceId) || cardTextSuppressionSource(s,source.instanceId)) return false;
+  const def=definition(s,source.instanceId,source);
+  if (def?.cardType!=='master_skill') return false;
+  if (def.initialPlacement==='outside_game') return liveGrantedMasterSkill(s,owner)?.instanceId===source.instanceId;
+  return source.generatedBy===undefined && source.instanceId===owner+'-'+source.definitionId;
+}
 function orderedCardPowerModifiers(s: GameState, source: CardInstance, battleModifiers = new Set<OngoingEffect['ruleModifiers'][number]>()) {
   const starter = s.round.startingSeat ?? 1;
   const playerOrder = (controllerId: string): number => {
@@ -3248,6 +3272,22 @@ function orderedCardPowerModifiers(s: GameState, source: CardInstance, battleMod
   const r=runtime(s), owner=source.controllerPlayerId;
   if (source.zone==='attack_area' && source.visibility.scope==='public' && definition(s,source.instanceId,source)?.cardType==='basic_attack' &&
       r.cardState[source.instanceId]?.active && !r.cardState[source.instanceId]?.faceDown) {
+    for (const masterSkill of s.cards) {
+      if (masterSkill.zone!=='skill' || masterSkill.controllerPlayerId!==owner) continue;
+      for (const ability of r.pack.cards[masterSkill.definitionId]?.abilities ?? []) {
+        if (ability.kind!=='passive' || ability.activation.trigger!=='while_active' || ability.conditions.length ||
+            ability.targets.length || ability.effects.length || ability.cost.length || ability.creates.length ||
+            ability.lifecycle.duration!=='while_card_active' || Object.keys(ability.limit).length) continue;
+        for (const mod of ability.ruleModifiers) {
+          const scope=node(mod.scope);
+          if (mod.rule!=='attack.currentPower' || mod.operation!=='add' || !Number.isSafeInteger(mod.value) ||
+              scope.controller!=='self' || scope.cardType!=='basic_attack' || typeof scope.attribute!=='string' ||
+              Object.keys(scope).length!==3 || !isLiveMasterPowerSource(s,owner,masterSkill) || !getEffectiveCardAttributes(s,source.instanceId).includes(scope.attribute)) continue;
+          modifiers.push({sourceCardId:masterSkill.instanceId,controllerId:owner,
+            definition:{id:ability.id,rule:'attack.currentPower',operation:'add',value:mod.value,scope:{controller:'self'}}});
+        }
+      }
+    }
     const sword=liveShirouSword(s,owner);
     if(sword && getEffectiveCardAttributes(s,source.instanceId).some(a=>a==='力量'||a==='迅捷'||a==='敏捷')) {
       modifiers.push({sourceCardId:sword.instanceId,controllerId:owner,
@@ -5793,6 +5833,15 @@ function activeListedCloseCards(s: GameState, controllerId: string, ids: readonl
 
 /** Shared denial contract; both action projection and dispatch use the latest state. */
 function activationContractFailure(s:GameState,sourceId:string,a:AuthoringAbility,event?:AbilityEvent):{code:string;message:string}|undefined {
+ const required = a.conditions.find(c => c.type==='source_card_in_zone' && c.accessProviderDefinitionId!==undefined);
+ if (required) {
+   const physical=card(s,sourceId), owner=physical.ownerPlayerId;
+   if (event || !owner || physical.controllerPlayerId!==owner || physical.zone!=='hand' ||
+       !(physical.visibility.scope==='public' || physical.visibility.scope==='owner_only' && physical.visibility.ownerPlayerId===owner) ||
+       runtime(s).cardState[sourceId]?.faceDown || cardTextSuppressionSource(s,sourceId) ||
+       liveGrantedMasterSkill(s,owner)?.definitionId!==required.accessProviderDefinitionId)
+     return {code:'invalid_source',message:'Hand ability requires its visible original card and live master grant'};
+ }
  if (a.id === SHIROU_SWORD_CLIMAX) {
    const r = runtime(s);
    const state = r.cardState[sourceId];
@@ -20363,6 +20412,14 @@ function executeEffects(s: GameState, ctx: EffectContext, effects: RuleNode[]): 
     emitSkillZoneEntry(s,'unlock-copy:'+JSON.stringify([source.instanceId,'master.fujino.skill.s3']));
     return;
   }
+  if (a.id===KUZUKI_OPENING) {
+    if(!isAuthoritativeKuzukiOpeningDeck(s,ctx,a) || !exactRestoreValue(effects,a.effects))
+      reject('invalid_source','Invalid Kuzuki opening deck provisioning');
+    // The authoritative game_start dispatch commits its cloned state only
+    // after both existing operations finish, before the first hand is drawn.
+    for(const effect of effects) resolveEffect(s,ctx,effect);
+    return;
+  }
   if (isSetupCreateToSkillSemantic(a)) {
     const priorIds = new Set(s.cards.map(card => card.instanceId));
     executeResolutionEffects(s, ctx, effects);
@@ -21355,7 +21412,9 @@ function executeAbilityMutable(s: GameState, ctx: EffectContext, livePhaseComman
   }
   if (containsManaTransactionPrivilegedNode(a) && !isAcceptedManaTransactionAbility(a)) reject('unsupported', 'Invalid mana transaction ability');
   if (a.execution.mode !== 'automatic') reject(a.execution.mode, 'Ability requires an adapter or host ruling');
-  if ((a.activation.trigger !== 'on_card_enters_skill_zone' && isSetupCreateToSkillCandidate(a)) && !isSetupCreateToSkillSemantic(a) && !isTriggeredSkillCopyOnAscension(a) && !trustedKiritsuguAscensionStock(s,ctx,a)) {
+  if (a.id===KUZUKI_OPENING && !isAuthoritativeKuzukiOpeningDeck(s,ctx,a))
+    reject('invalid_source','Invalid Kuzuki opening deck provisioning');
+  if ((a.activation.trigger !== 'on_card_enters_skill_zone' && isSetupCreateToSkillCandidate(a)) && a.id!==KUZUKI_OPENING && !isSetupCreateToSkillSemantic(a) && !isTriggeredSkillCopyOnAscension(a) && !trustedKiritsuguAscensionStock(s,ctx,a)) {
     reject('resolution_failed', 'Unsupported setup create-to-skill semantic shape.');
   }
   if (isResultBindingProductionBridgeRouteCandidate(a) && !isResultBindingProductionBridgeSemantic(a)) {
