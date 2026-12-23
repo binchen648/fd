@@ -100,6 +100,7 @@ import {
   isCanonicalCurseGuardPlayQueue,
   isCanonicalCurseGuardParentContinuation,
   isDeferredAbilityRuntimeProvenanceValidForRestore,
+  degradeStaleRestoredResponseWindows,
   drainAliceOutcomeChoices, openAlicePrimaryBattleChoice,
   processAbilityEvent,
   projectAbilityState,
@@ -8594,6 +8595,7 @@ export function restoreMatchSession(
     restorePackKind,
     ...(offlineReplay ? { offlineReplaySnapshots: 'none' as const } : {}),
   }, false);
+  degradeStaleRestoredResponseWindows(candidateState);
   session.installRestoredState(candidateState);
   if (!actionTurnProgress(candidateState, session.humanPlayerId)) {
     if (candidateState.round.activePhase === 'action') throw new Error('Legacy action snapshot has no action-turn continuation; restore a preparation or advance checkpoint');
