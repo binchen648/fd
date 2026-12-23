@@ -1,4 +1,4 @@
-import { referenceSevenServants } from '../acceptance/seven-roster-test-helpers';
+import { activate, fixture, playPair, referenceSevenServants } from '../acceptance/seven-roster-test-helpers';
 import { resolve } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
@@ -112,12 +112,14 @@ describe('Phase 2 golden-card compiled-content pipeline', () => {
       expiresAtRound: sword.session.state.round.roundNumber + 2,
     }));
 
-    const protection = prepareGoldenCard('servant.ereshkigal.skill.sc-ereshkigal-2', 8);
-    expect(protection.session.getPlayerView(protection.player.id).legalActions).toContainEqual(
-      expect.objectContaining({ type: 'stage_attack_card', cardInstanceId: protection.card.instanceId }),
+    const field = fixture('servant.ereshkigal.skill.sc-ereshkigal-3');
+    const protection = field.session.state.cards.find(c => c.definitionId === 'servant.ereshkigal.skill.sc-ereshkigal-2')!;
+    expect(field.session.getPlayerView(field.playerId).legalActions).not.toContainEqual(
+      expect.objectContaining({ type: 'stage_attack_card', cardInstanceId: protection.instanceId }),
     );
-    expect(confirmWithSupplement(protection).ok).toBe(true);
-    expect((protection.session.state as unknown as {
+    playPair(field.session, field.playerId, field.sourceId);
+    activate(field.session, field.playerId, field.sourceId, 'sc-ereshkigal-3.blooming-netherworld');
+    expect((field.session.state as unknown as {
       modeState?: { reversedModifierLocations?: Array<{ locationId: string }> };
     }).modeState?.reversedModifierLocations).toContainEqual(expect.objectContaining({ locationId: 'miyama_town' }));
 

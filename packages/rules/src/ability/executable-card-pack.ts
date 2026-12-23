@@ -409,7 +409,7 @@ function specialBasicDefinitions(dictionary: BasicAttackDictionary): AuthoringCa
       conditions: [{ type: 'source_card_in_zone', zone: 'attack_area' }], targets: [],
       effects: [{ type: 'terrain_multiplier', value: 2 }],
       ruleModifiers: [], cost: [], creates: [], lifecycle: {}, responseWindow: {},
-      limit: { type: 'per_round', uses: 1, scope: 'definition' }, visibility: {},
+      limit: { type: 'per_round', uses: 1 }, visibility: {},
       execution: { mode: 'automatic', allowedOperations: [] },
     }, {
       id: 'basic.preparation.win-bonus', kind: 'phase_action',
@@ -418,7 +418,7 @@ function specialBasicDefinitions(dictionary: BasicAttackDictionary): AuthoringCa
       conditions: [{ type: 'source_card_in_zone', zone: 'attack_area' }], targets: [], effects: [],
       ruleModifiers: [{ operation: 'add', rule: 'battle.winVpBonus', scope: { subject: 'controller' }, value: 2 }],
       cost: [], creates: [], lifecycle: { duration: 'this_round' }, responseWindow: {},
-      limit: { type: 'per_round', uses: 1, scope: 'definition' }, visibility: {},
+      limit: { type: 'per_round', uses: 1 }, visibility: {},
       execution: { mode: 'automatic', allowedOperations: [] },
     }] : id === 'basic.surveil' ? [{
       id: 'basic.surveil.battle-dash', kind: 'phase_action', printedClause: '行动阶段：无视交战状态，沿箭头移动至下一地点。',
