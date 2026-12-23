@@ -8576,6 +8576,8 @@ export function collectTriggeredAbilities(s: GameState, event: AbilityEvent, ope
       }
       if (event.type === 'after_player_deployed_to_location' && event.playerId !== c.controllerPlayerId &&
           !a.conditions.some(isOpponentBattlefieldEntryCondition) && !isEdisonMassProduction(c, a) && !a.targets.some(t => t.selector === MOVING_OPPONENT_AT_OTHER_NON_WORKSHOP)) continue;
+      if (event.type === 'after_controller_first_loses_battle' && isActivateCardByIdTrigger(a) &&
+          !isActiveAbilitySource(s, c.instanceId)) continue;
       if (event.type === 'after_controller_loses_battle' && isBattleLossStateTransformCandidate(a) &&
         !battleLossStateTransformTriggerEligible(s, c.instanceId)) continue;
       if (event.type === 'on_card_played' &&
@@ -21271,6 +21273,8 @@ function consumeDelayedActivations(s: GameState, event: AbilityEvent): void {
     if (!isActivateCardByIdTrigger(ability) || str(ability.effects[0]?.definitionId) !== entry.definitionId) {
       reject('resolution_failed', 'Delayed activation semantic contract changed before round end');
     }
+    // Eligibility at first loss is not a lifetime grant: the source can retire before round end.
+    if (!isActiveAbilitySource(s, source.instanceId)) continue;
     // Native Return Silence settlement permanently retires this
     // native card. First loss can be dispatched after retirement in the same battle.
     if (source.definitionId === 'master.olga-marie.skill.astronomical-science' &&
