@@ -5228,6 +5228,34 @@ function hasExactBoudicaWheelPlayLimit(d: AuthoringCard | undefined): boolean {
       a.execution.mode === 'automatic' && a.activation.trigger === 'on_use_declared' &&
       a.limit.type === 'per_game' && a.limit.scope === 'this_card' && a.limit.uses === 1);
 }
+function isSkillZoneFaceDown(s: GameState, target: CardInstance): boolean {
+  if (target.zone !== 'skill') return false;
+  const d = definition(s, target.instanceId);
+  if (!d || !['master_skill', 'servant_skill'].includes(d.cardType)) return false;
+  const r = runtime(s);
+  const face = r.cardState[target.instanceId];
+  if (face?.faceDown === true) return true;
+  if (face?.faceDown === false) return false;
+  if (d.cardType === 'master_skill') return false;
+  if (skillCurrentlyFaceUp(s, target)) return false;
+  if (isPublishedTrueNameSkillSlot(s, target) || r.revealedServants.includes(target.ownerPlayerId)) return false;
+  if ((r.cardExposureLedger ?? []).some(e => e.instanceId === target.instanceId && e.scope === 'public')) return false;
+  return true;
+}
+function isFaceDownSkillPhaseAbilityAllowed(d: AuthoringCard | undefined, a: AuthoringAbility): boolean {
+  if (!isVoluntaryAbilityUse(a) && a.kind !== 'phase_action' && a.kind !== 'optional_trigger') return true;
+  if (d?.cardFace.typeLabel === '被动' || d?.playTiming.mode === 'ability_only') return true;
+  const clause = a.printedClause ?? '';
+  return clause.includes('被动/') || clause.includes('被动：') || clause.includes('被动:');
+}
+function helenaFaceDownSkillAbilityForbidden(s: GameState, playerId: string, sourceId: string, a: AuthoringAbility): boolean {
+  if (a.kind === 'passive' && !a.activation.phase && !a.activation.opens) return false;
+  if (!isVoluntaryAbilityUse(a) && a.kind !== 'phase_action' && a.kind !== 'optional_trigger' && !a.activation.phase) return false;
+  return liveOngoing(s).some(ongoing => ongoing.ruleModifiers.some(({ controllerId, sourceCardId, definition: m }) =>
+    m.operation === 'forbid' && m.rule === 'skill_use' &&
+    classifyAcceptedSkillUseForbidModifier(m) === 'same_location_opponent_facedown_skill' &&
+    acceptedSkillUseForbidApplies(s, controllerId, sourceCardId, playerId, sourceId, m)));
+}
 function acceptedSkillUseForbidApplies(s: GameState, modifierControllerId: string, modifierSourceId: string, targetPlayerId: string, targetSourceId: string, modifier: RuleNode): boolean {
   const variant = classifyAcceptedSkillUseForbidModifier(modifier);
   if (!variant) return false;
@@ -5243,7 +5271,7 @@ function acceptedSkillUseForbidApplies(s: GameState, modifierControllerId: strin
     return targetLocation === sourceLocation && target.zone !== 'attack_area' && definitionHasStructuralTrueNameRelease(targetDefinition);
   }
   return targetPlayerId !== modifierControllerId && presentInExactField(s, targetPlayerId, targetLocation, sourceLocation) &&
-    target.zone === 'skill' && runtime(s).cardState[targetSourceId]?.faceDown === true;
+    isSkillZoneFaceDown(s, target);
 }
 /** Narrow existing normalized contract; extra phase/cost/selector semantics are not ignored. */
 function isStaticWhileActiveAttributeForbid(a: AuthoringAbility): boolean {
@@ -6654,6 +6682,9 @@ function canActivate(s: GameState, sourceId: string, a: AuthoringAbility, event?
   if (a.id === MELT_ABSORB && (event || !activeMeltAbsorbSource(s, sourceId, a))) return false;
   if (sourceForUse && isVoluntaryAbilityUse(a) && (infectedSkillUseForbidden(s, sourceForUse.controllerPlayerId, sourceId) ||
       useCategoryForbidden(s, sourceForUse.controllerPlayerId, sourceId, a))) return false;
+  if (sourceForUse && helenaFaceDownSkillAbilityForbidden(s, sourceForUse.controllerPlayerId, sourceId, a)) return false;
+  if (sourceForUse && isSkillZoneFaceDown(s, sourceForUse) && !isFaceDownSkillPhaseAbilityAllowed(definition(s, sourceId), a) &&
+      !canExecuteMasterAscensionUnlock(s, context(s, sourceId, a.id, event), a)) return false;
   if (a.id.startsWith(COPY_ACTIVATION_PREFIX) && (!isSkillCopyId(sourceId) || !sourceForUse ||
       !['skill','field','attack_area'].includes(sourceForUse.zone) || runtime(s).abilityUsage[copyUsageKey(sourceId)])) return false;
   if ((a.id===ECHO_COLLECTION || a.id===ECHO_HUNT) && (!sourceForUse ||
@@ -7025,8 +7056,9 @@ function canActivateWithAvailableValues(s: GameState, sourceId: string, a: Autho
     a.conditions.some(c => c.type === FACE_UP_OPPONENT_WON) &&
     definition(s,sourceId)?.playTiming.mode === 'ability_only' && activePassiveSkillSource(s,card(s,sourceId));
   const trainedHiddenAvenger = isPrivatelyTrainedAvengerActivation(s,card(s,sourceId),a,event);
+  const faceDownPassiveSkillUse = card(s, sourceId).zone === 'skill' && isFaceDownSkillPhaseAbilityAllowed(definition(s, sourceId), a);
   if (runtime(s).cardState[sourceId]?.faceDown && !isOwnCloseTrigger && !hiddenFaceUpBattlePassive && !innateAssassinLoss &&
-      !trainedHiddenAvenger && !canExecuteMasterAscensionUnlock(s,context(s,sourceId,a.id,event),a)) return false;
+      !trainedHiddenAvenger && !faceDownPassiveSkillUse && !canExecuteMasterAscensionUnlock(s,context(s,sourceId,a.id,event),a)) return false;
   const activationPhase = effectiveActivationPhase(s, sourceId, a);
   if (activationPhase && activationPhase !== phase(s)) return false;
   if (definition(s, sourceId)?.cardType === 'command_spell' &&
@@ -21744,6 +21776,11 @@ function executeAbilityMutable(s: GameState, ctx: EffectContext, livePhaseComman
 }
 
 function finishCommittedAbility(s: GameState, ctx: EffectContext, a: AuthoringAbility): void {
+  const committedSource = s.cards.find(c => c.instanceId === ctx.sourceCardId);
+  if (committedSource && isSkillZoneFaceDown(s, committedSource) &&
+      (isVoluntaryAbilityUse(a) || a.kind === 'phase_action' || a.kind === 'optional_trigger')) {
+    revealPositionCapabilitySource(s, ctx);
+  }
   if (a.id === MELT_ABSORB && activeMeltAbsorbSource(s, ctx.sourceCardId, a)) {
     armSkillInfection(s, ctx, runtime(s).cardState[ctx.sourceCardId]?.reversed === true);
     return;
