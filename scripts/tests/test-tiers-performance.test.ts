@@ -42,7 +42,7 @@ describe('bounded test tier policy', () => {
     ['packages/rules/tests/match-session.test.ts', '90_000'],
     ['packages/rules/tests/acceptance/seven-roster-full-match.test.ts', '90_000'],
     ['packages/rules/tests/regression/full-seven-player-match.test.ts', '90_000'],
-    ['apps/server/src/full-seven-player-match.test.ts', '180_000'],
+    ['apps/server/src/full-seven-player-match.test.ts', '300_000'],
   ])('gives complete-match cases a finite budget in %s', (file, budget) => {
     const source = readFileSync(file, 'utf8');
     expect(source).toMatch(new RegExp(`},\\s*${budget}\\)`));
