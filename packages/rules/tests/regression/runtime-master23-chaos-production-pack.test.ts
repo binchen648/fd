@@ -126,7 +126,7 @@ it('publishes native Workshop deployment draws once and never exposes the Beast 
  expect(restored.getClientProjection(p.id).recentVisualEvents?.some(e=>e.cardInstanceId===own[0]!.cardInstanceId)).toBe(false);
 });
 
-function enterBeastBattle(index:6|7,wrongOutcome=false,faceDown=false){
+function enterBeastBattle(index:6|7,wrongOutcome=false,faceDown=false,declare=true){
  let m=new MatchSession({...auth,seed:220,startingMasterIds:masters,startingServantIds:servants,humanPlayerIds:seats});
  clearOpening(m);
  const id=m.state.players.find(q=>q.masterCardId===master)!.id;
@@ -166,48 +166,35 @@ function enterBeastBattle(index:6|7,wrongOutcome=false,faceDown=false){
   m.state.abilityRuntime!.cardState['beast-result-fixture-stronger']={active:true,faceDown:false,playedRound:m.state.round.roundNumber};
  }
  advanceAbilityPhase(m.state,'battle',m.state.round.roundNumber);
+ const owner=m.state.players.find(p=>p.id===id)!;
+ if(declare && !faceDown){
+  const abilityId=index===6?'chaos.s6.giant':'chaos.s7.sacrifice';
+  m.state.round.prioritySeat=owner.seat;
+  const activate=m.getPlayerView(id).legalActions.find(a=>a.type==='activate_ability'&&a.cardInstanceId===source&&a.abilityId===abilityId);
+  if(activate)expect(m.dispatchPlayerAction(id,activate).ok).toBe(true);
+ }
  m.state.round.prioritySeat=7;
  expect(m.passPriority('p7').ok).toBe(true);
  return {m,id,foes,source};
 }
 
-it.each([[6,false],[6,true],[7,false],[7,true]] as const)('Beast S%s keeps results untouched until private acceptance=%s', (index,accept)=>{
- const {m,id,foes,source}=enterBeastBattle(index);
- const snapshot=Object.values(m.state.abilityRuntime!.trustedBattleResultSnapshots!).find(r=>r.battleParticipantIds.includes(id))!;
- expect(snapshot).toBeDefined();
- expect(index===6?snapshot.loserIds:snapshot.winners).toContain(id);
+it.each([6,7] as const)('Beast S%s auto-settles only after combat declaration', (index)=>{
+ const on=enterBeastBattle(index,false,false,true);
+ const restored=restoreMatchSession(on.m.serializeSession(),auth);
+ const off=enterBeastBattle(index,false,false,false);
  const abilityId=index===6?'chaos.s6.giant':'chaos.s7.sacrifice';
- const w=m.state.abilityRuntime!.responseWindows.find(w=>w.choices.some(c=>c.abilityId===abilityId))!;
- expect(w.controllerId).toBe(id);
- const signed=restoreMatchSession(m.serializeSession(),auth);
- expect(signed.getClientProjection(id).view.responseWindow?.id).toBe(w.id);
- expect(signed.getClientProjection(foes[0]!).view.responseWindow).toBeUndefined();
- const command={type:'resolve_response' as const,windowId:w.id,cardInstanceId:source,abilityId};
- const decline={type:'decline_this_window' as const,windowId:w.id};
- const count=()=>signed.state.cards.filter(c=>c.ownerPlayerId===id&&c.zone==='definition_side_hand').length;
- const points=()=>new Map(signed.state.players.map(p=>[p.id,p.vp]));
- const beforeCount=count(),beforePoints=points(),beforeRandom=signed.state.abilityRuntime!.randomState;
- const ctx={controllerId:id,sourceCardId:source,abilityId,event:w.event,variables:{},selections:{}};
- expect(()=>executeAbility(signed.state,ctx)).toThrow();
- expect(signed.dispatchPlayerAction(foes[0]!,command).ok).toBe(false);
- expect(signed.dispatchPlayerAction(foes[0]!,decline).ok).toBe(false);
- expect(signed.dispatchPlayerAction(id,{...command,windowId:w.id+'-forged'}).ok).toBe(false);
- expect(points()).toEqual(beforePoints);expect(count()).toBe(beforeCount);
- const beforeVisual=signed.getClientProjection(id).latestVisualEventSeq ?? 0;
- expect(signed.dispatchPlayerAction(id,accept?command:decline).ok).toBe(true);
- const transitions=(viewer:string)=>signed.getClientProjection(viewer).recentVisualEvents?.filter(e=>e.seq>beforeVisual && e.kind==='card_zone_transition') ?? [];
- const sideDraws=transitions(id).filter(e=>e.fromZone==='special_deck');
- expect(sideDraws).toHaveLength(accept&&index===6?2:0);
- expect(sideDraws.every(e=>e.toZone==='special_hand' && signed.state.cards.some(c=>c.instanceId===e.cardInstanceId && c.zone==='definition_side_hand'))).toBe(true);
- expect(transitions(foes[0]!)).toHaveLength(0);
- expect(signed.dispatchPlayerAction(id,command).ok).toBe(false);
- expect(count()).toBe(beforeCount+(accept&&index===6?2:0));
- if(!accept)expect(signed.state.abilityRuntime!.randomState).toBe(beforeRandom);
- for(const [playerId,vp] of points()){
-  const delta=accept&&index===7?(playerId===id?2:snapshot.loserIds.includes(playerId)?-2:0):0;
-  expect(vp).toBe(Math.max(0,beforePoints.get(playerId)!+delta));
+ for(const run of [on,off]){
+  expect(run.m.state.abilityRuntime!.responseWindows.some(w=>w.choices.some(c=>c.abilityId===abilityId))).toBe(false);
  }
- expect(restoreMatchSession(signed.serializeSession(),auth).state.players.map(p=>p.vp)).toEqual(signed.state.players.map(p=>p.vp));
+ const count=(run:ReturnType<typeof enterBeastBattle>)=>run.m.state.cards.filter(c=>c.ownerPlayerId===run.id&&c.zone==='definition_side_hand').length;
+ const points=(run:ReturnType<typeof enterBeastBattle>)=>new Map(run.m.state.players.map(p=>[p.id,p.vp]));
+ if(index===6) expect(count(on)).toBe(count(off)+2);
+ else {
+  const before=points(off),after=points(on),snapshot=Object.values(on.m.state.abilityRuntime!.trustedBattleResultSnapshots!).find(r=>r.battleParticipantIds.includes(on.id))!;
+  expect(after.get(on.id)).toBe(Math.max(0,before.get(on.id)!+2));
+  for(const loserId of snapshot.loserIds)expect(after.get(loserId)).toBe(Math.max(0,before.get(loserId)!-2));
+ }
+ expect(restored.state.players.map(p=>p.vp)).toEqual(on.m.state.players.map(p=>p.vp));
 });
 
 it.each([[6,true,false],[7,true,false],[6,false,true],[7,false,true]] as const)('Beast S%s opens no response for wrong result=%s, hidden source=%s',(index,wrong,hidden)=>{

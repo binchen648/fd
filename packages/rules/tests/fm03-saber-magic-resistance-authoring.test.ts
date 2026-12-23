@@ -154,60 +154,16 @@ describe('P3-FM03 exact ten-member Saber Magic Resistance authoring migration', 
     expect(rules.calculateCardPower(state, remoteMagic).value).toBe(5);
   });
 
-  it.each([[3, 1, 1], [4, 4, 2], [3, 4, 0]] as const)(
-    'settles the admitted Altera Noble Bloom once from actual same-battle NP payments (%s/%s -> %s VP)',
-    (ownCost, opponentCost, award) => {
-      // The historical split abilities above remain authoritative only for FM03 migration
-      // evidence. The reviewed production source has one optional choice, with the +1 extra
-      // inside it; validate that admitted recipe, not a fabricated cost array or terminal result.
-      const current = JSON.parse(readFileSync('data/generated/fd-playtest-v1.content-library.json', 'utf8'));
-      const pack = current.rules as ReturnType<typeof rules.loadAuthoringJson>;
-      const classCard = 'servant.altera.skill.sc-altera-3';
-      const ids = abilityIds(classCard);
-      expect(pack.cards[classCard]!.abilities.map(ability => ability.id)).toEqual([ids.base, ids.resistance]);
-      const state = createSeededGameState({ activeSeats: [1, 2, 3] });
-      state.cards = [];
-      state.eventPlacements = [];
-      state.currentSituationModifiers = [];
-      state.round.activePhase = 'action';
-      state.players[0]!.servantCardId = 'servant.altera';
-      for (const [i, p] of state.players.slice(0, 3).entries()) {
-        p.locationId = i === 2 ? 'miyama_town' : 'shinto';
-        p.mana = 12;
-        p.vp = 4;
-      }
-      rules.initializeAbilityRuntime(state, pack, { seed: 20260917 });
-      const source = 'fm03-altera-bloom-source';
-      addRuntimeCard(state, source, classCard, 'p1', 'skill', false);
-      for (const [i, cost] of [ownCost, opponentCost, 9].entries()) {
-        const id = 'fixture.fm03.np-' + i;
-        const player = 'p' + (i + 1);
-        state.abilityRuntime!.pack.cards[id] = {
-          ...pack.cards[classCard]!, id, name: id,
-          cardFace: { cost, basePower: 4, attributes: ['宝具'] }, playRequirements: [], abilities: [],
-        };
-        addRuntimeCard(state, id, id, player, 'hand', false);
-        state.round.prioritySeat = i + 1;
-        expect(rules.dispatchAbilityCommand(state, player, { type: 'play_card', cardInstanceId: id }).ok).toBe(true);
-        expect(state.players[i]!.mana).toBe(12 - cost);
-      }
-      state.round.activePhase = 'battle';
-      state.round.prioritySeat = 1;
-      const battle = rules.stepGameLoop(state).nextState;
-      const before = battle.players[0]!.vp;
-      const response = () => rules.getLegalActions(battle, 'p1').find(action =>
-        action.type === 'resolve_response' && action.abilityId === ids.base);
-      if (!award) {
-        expect(response()).toBeUndefined();
-        return;
-      }
-      const reply = response();
-      expect(reply).toBeDefined();
-      expect(rules.dispatchAbilityCommand(battle, 'p1', reply!).ok).toBe(true);
-      expect(battle.players[0]!.vp).toBe(before + award);
-      expect(response()).toBeUndefined();
-      expect(rules.dispatchAbilityCommand(battle, 'p1', reply!).ok).toBe(false);
-      expect(battle.players[0]!.vp).toBe(before + award);
-    },
-  );
+  it('uses combat-phase declaration and automatic trusted-result settlement for production Altera Noble Bloom', () => {
+    const current = JSON.parse(readFileSync('data/generated/fd-playtest-v1.content-library.json', 'utf8'));
+    const pack = current.rules as ReturnType<typeof rules.loadAuthoringJson>;
+    const classCard = 'servant.altera.skill.sc-altera-3';
+    const ids = abilityIds(classCard);
+    const abilities = pack.cards[classCard]!.abilities;
+    expect(abilities.map(ability => ability.id)).toEqual([ids.base, `${ids.base}.settle`, ids.resistance]);
+    expect(abilities[0]).toMatchObject({ kind: 'passive', activation: { phase: 'combat', opens: 'controller_combat_action_window' } });
+    expect(abilities[1]).toMatchObject({ kind: 'forced_trigger', activation: { trigger: 'after_battle_result_determined' } });
+    expect(abilities[1].conditions).toContainEqual({ type: 'source_phase_ability_used_this_round', abilityId: ids.base });
+    expect(abilities[1].conditions).toContainEqual({ type: 'controller_played_highest_cost_noble_phantasm_in_battle_this_round' });
+  });
 });

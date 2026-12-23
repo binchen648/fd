@@ -59,19 +59,35 @@ export function isBeastSourcingType(value:unknown):boolean {
 }
 export function validBeastEnvelope(source:string,a:AuthoringAbility):boolean {
   if(!a||!Array.isArray(a.effects)||!Array.isArray(a.execution?.allowedOperations)||!a.activation||!a.lifecycle||!a.limit) return false;
+  const declaration = a.kind==='phase_action' && a.effects.length===0 &&
+    a.activation.phase==='combat' && a.activation.opens==='controller_combat_action_window' &&
+    ['targets','cost','creates','ruleModifiers'].every(key=>Array.isArray((a as unknown as Record<string,unknown>)[key])&&((a as unknown as Record<string,unknown>)[key] as unknown[]).length===0) &&
+    Object.keys(a.lifecycle).length===0 && Object.keys(a.limit).length===0 &&
+    ((source===CHAOS+'.skill.s6'&&a.id===BEAST_GIANT)||(source===CHAOS+'.skill.s7'&&a.id===BEAST_SACRIFICE));
+  if(declaration) return true;
   const e=a.effects[0];
+  const giantSettlement = e?.type===GIANT && a.kind==='forced_trigger' && a.activation.trigger==='after_controller_loses_battle' &&
+    a.conditions.length===1 && a.conditions[0]?.type==='source_phase_ability_used_this_round' && a.conditions[0]?.abilityId===BEAST_GIANT &&
+    Object.keys(a.conditions[0]!).every(key=>['type','abilityId'].includes(key));
   if(a.execution.mode!=='automatic'||a.execution.allowedOperations.length||
       a.effects.length!==1||!e||(![HUNT,FEAR,SHARK,PRIMAL,BREAKER,DISASTER].includes(String(e.type))&&e.deckKey!==DECK_KEY)||
-      [a.conditions,a.targets,a.ruleModifiers,a.creates].some(xs=>!Array.isArray(xs)||xs.length)||!Array.isArray(a.cost)||(e.type!==PAY_DRAW&&a.cost.length!==0)||
+      (!giantSettlement && [a.conditions,a.targets,a.ruleModifiers,a.creates].some(xs=>!Array.isArray(xs)||xs.length))||
+      (giantSettlement && [a.targets,a.ruleModifiers,a.creates].some(xs=>!Array.isArray(xs)||xs.length))||
+      !Array.isArray(a.cost)||(e.type!==PAY_DRAW&&a.cost.length!==0)||
       Object.keys(a.lifecycle).length||Object.keys(a.limit).length) return false;
   if(e.type===DEVOUR) return source===CHAOS+'.skill.s3'&&a.id===BEAST_DEVOUR&&a.kind==='phase_action'&&a.activation.phase==='action'&&
     a.activation.opens==='controller_action_window'&&a.activation.requiresSourceState==='active'&&
     exact(e,['type','deckKey','maxDiscard','manaPerCard','suppressManaDrawObserver'])&& e.maxDiscard===3&&e.manaPerCard===2&&e.suppressManaDrawObserver===true;
   if(e.type===WATCH) return source===CHAOS+'.skill.s4'&&a.id===BEAST_WATCH&&a.kind==='residual'&&a.activation.trigger==='on_card_played'&&
     exact(e,['type','deckKey','delayRounds','drawCount','discardCount'])&&e.delayRounds===1&&e.drawCount===3&&e.discardCount===2;
-  if(e.type===GIANT) return source===CHAOS+'.skill.s6'&&a.id===BEAST_GIANT&&a.kind==='optional_trigger'&&a.activation.trigger==='after_controller_loses_battle'&&
-    a.responseWindow?.opens==='after_controller_loses_battle'&&
-    exact(e,['type','deckKey','count'])&&e.count===2;
+  if(e.type===GIANT) {
+    const settlement = a.id===BEAST_GIANT+'.settle' && a.kind==='forced_trigger' && giantSettlement;
+    const legacy = a.id===BEAST_GIANT && a.kind==='optional_trigger' &&
+      a.activation.trigger==='after_controller_loses_battle' && a.responseWindow?.opens==='after_controller_loses_battle' &&
+      Array.isArray(a.conditions) && a.conditions.length===0;
+    return source===CHAOS+'.skill.s6' && (settlement || legacy) &&
+      exact(e,['type','deckKey','count']) && e.count===2;
+  }
   if(e.type===HUNT) return source===CHAOS+'.skill.s2'&&a.id===BEAST_HUNT&&a.kind==='phase_action'&&
     a.activation.phase==='combat'&&a.activation.opens==='controller_combat_action_window'&&a.activation.requiresSourceState==='active'&&
     exact(e,['type','amountPerOpponent','requireSameBattlefield'])&&e.amountPerOpponent===1&&e.requireSameBattlefield===true;
@@ -417,7 +433,7 @@ export function validBeastCustodyForRestore(s:GameState):boolean{
   return true;
 }
 
-function activeBeastSource(s:GameState,ctx:EffectContext):CardInstance|undefined{
+export function activeBeastSource(s:GameState,ctx:EffectContext):CardInstance|undefined{
   const r=s.abilityRuntime,c=s.cards.find(q=>q.instanceId===ctx.sourceCardId);
   if(!r||!c||!provider(s,ctx.controllerId)||c.ownerPlayerId!==ctx.controllerId||c.controllerPlayerId!==ctx.controllerId||!evidence(s,c)||
      !ACTIVE.includes(c.zone)||r.cardState[c.instanceId]?.active!==true||r.cardState[c.instanceId]?.faceDown)return;

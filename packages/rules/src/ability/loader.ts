@@ -1059,6 +1059,7 @@ OPPONENT_CARD_ZONE_PROTECTION,
   'controller_at_battlefield_with_exactly_one_opponent',
   'reverse_situation_and_event_power_modifiers', 'prevent_positive_environment_attack_power', CURSE_GUARD_MARKER,
   'controller_played_highest_cost_noble_phantasm_in_battle_this_round',
+  'source_phase_ability_used_this_round',
   'controller_strict_second_battle_power', 'controller_below_battle_highest_power', 'defeat_highest_power_opponents',
   'highest_cost_noble_phantasm_cost_at_least', 'selected_count_at_least',
   'create_modifier', 'current_mana_cost_at_least', 'attribute_bonus', 'not_location_kind', 'location_kind', 'power_bonus', 'terrain_bonus', 'card_not_on_board', 'card_on_controller_battlefield', 'not_card_id',
@@ -1582,10 +1583,15 @@ export function isBattleOpponentCountReward(ability: AuthoringAbility | RuleNode
   const effects = nodes(ability.effects);
   const effect = effects[0];
   const amount = node(effect?.amount);
+  const abilityId = String(node(ability).id ?? '');
+  const baseId = abilityId.endsWith('.settle') ? abilityId.slice(0, -'.settle'.length) : abilityId;
+  const winConditions = conditions.filter(c => c.type === 'controller_won_battle' && Object.keys(c).length === 1);
+  const sourceConditions = conditions.filter(c => c.type === 'source_phase_ability_used_this_round' &&
+    c.abilityId === baseId && Object.keys(c).every(key => ['type', 'abilityId'].includes(key)));
   return isOwnedBattleWinRewardInteraction(ability) && activation.trigger === 'after_controller_wins_battle' &&
     activation.requiresSourceState === 'active' && Object.keys(activation).length === 2 &&
     !Object.keys(node(ability.limit)).length && !Object.keys(node(ability.lifecycle)).length &&
-    conditions.length === 1 && conditions[0]?.type === 'controller_won_battle' && Object.keys(conditions[0]).length === 1 &&
+    winConditions.length === 1 && sourceConditions.length <= 1 && conditions.length === winConditions.length + sourceConditions.length &&
     effects.length === 1 && effect?.type === 'adjust_victory_points' &&
     (effect.player === undefined || effect.player === 'controller') &&
     Object.keys(effect).every(key => ['type', 'player', 'amount'].includes(key)) &&
@@ -1605,12 +1611,17 @@ export function hasBattleLoserSkillSetAside(value: unknown): boolean {
 
 export function isBattleLoserSkillSetAside(ability: unknown): boolean {
   const a = node(ability), activation = node(a.activation), effects = nodes(a.effects), effect = effects[0];
+  const abilityId = str(a.id), baseId = abilityId.endsWith('.settle') ? abilityId.slice(0, -'.settle'.length) : abilityId;
+  const conditions = nodes(a.conditions);
+  const sourceGate = conditions.length === 1 && conditions[0]?.type === 'source_phase_ability_used_this_round' &&
+    conditions[0]?.abilityId === baseId && Object.keys(conditions[0]!).every(key => ['type', 'abilityId'].includes(key));
   return isOwnedBattleWinRewardInteraction(a) && node(a.execution).mode === 'automatic' &&
     (node(a.execution).allowedOperations === undefined || Array.isArray(node(a.execution).allowedOperations) &&
       (node(a.execution).allowedOperations as unknown[]).length === 0) && !node(a.execution).hostOps &&
     exactOkitaKeys(activation, ['trigger', 'requiresSourceState']) &&
     activation.trigger === 'after_controller_wins_battle' && activation.requiresSourceState === 'active' &&
-    ['conditions', 'targets', 'cost', 'creates', 'ruleModifiers', 'bindings'].every(key => nodes(a[key]).length === 0) &&
+    (conditions.length === 0 || sourceGate) &&
+    ['targets', 'cost', 'creates', 'ruleModifiers', 'bindings'].every(key => nodes(a[key]).length === 0) &&
     ['limit', 'lifecycle', 'visibility'].every(key => Object.keys(node(a[key])).length === 0) &&
     effects.length === 1 && exactOkitaKeys(effect, ['type', 'random', 'count', 'scope', 'to', 'returnWhen']) &&
     effect?.type === 'move_card' && effect.random === 'skill' && effect.count === 1 &&
@@ -2125,6 +2136,7 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
         !(n.type==='move_player' && key==='retainOriginalTerrain' && n.retainOriginalTerrain===true) &&
         !(n.type === 'inspect_target_hand_optional_return_one_to_owner_deck' && key === 'cooldown' && n.destination === 'owner_deck_top' && n.cooldown === 'next_round_after_move') &&
         !(n.type === 'create_independent_deck' && key === 'definitions') &&
+        !(n.type === 'source_phase_ability_used_this_round' && key === 'abilityId') &&
         !(n.type === TERRAIN_UPKEEP && key === 'victoryPointCost') && !(n.type === 'power_bonus' && ['starts','cleanup'].includes(key))) issue(`${path}.${key}`, 'Unmapped mechanic field', abilityId);
       if (n.type === 'power_bonus' && n.cleanup !== undefined && !isModifierOnlyRoundPower(n))
         issue(path, 'Modifier-only expiry needs additive controller round total power', abilityId);
@@ -2421,7 +2433,7 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
         issue(path, 'Named player status requires a declared automatic player target and supported duration', abilityId);
       }
       if (n.type === 'controller_won_terminal_battle' &&
-          (Object.keys(n).length !== 1 || node(nodes(raw.abilities).find(a => a.id === abilityId)?.activation).trigger !== 'after_battle_ended'))
+          (Object.keys(n).length !== 1 || !['after_battle_ended', 'after_battle_result_determined'].includes(str(node(nodes(raw.abilities).find(a => a.id === abilityId)?.activation).trigger))))
         issue(path, 'Frozen terminal winner requires a phase-terminal trigger', abilityId);
       if (n.type === 'engaged_opponent_has_higher_victory_points' && (Object.keys(n).length !== 1 || node(nodes(raw.abilities).find(a => a.id === abilityId)?.activation).phase !== 'combat')) {
         issue(path, 'Comparing an engaged opponent’s current VP requires a parameterless combat condition', abilityId);
@@ -2479,7 +2491,7 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
         (rawVarName==='beast.paid_x'&&!abilityId&&path==='cardFace.cost.formula'&&!!mappedBeastVariableFee(raw)) ||
         (rawVarName.startsWith('controller.counter.') && rawVarName.length > 'controller.counter.'.length) ||
         (rawVarName === 'battle_opponent_count' && path.startsWith('effects[') &&
-          nodes(raw.abilities).some(a => a.id === abilityId && node(a.activation).trigger === 'after_battle_ended' &&
+          nodes(raw.abilities).some(a => a.id === abilityId && ['after_battle_ended', 'after_battle_result_determined'].includes(str(node(a.activation).trigger)) &&
             nodes(a.targets).some(t => t.type === 'player' && t.selection === 'all' && t.selector === 'frozen_battle_opponents'))) ||
         (rawVarName === 'battle_opponent_count' && path === 'effects[0].amount' &&
           nodes(raw.abilities).some(ability => ability.id === abilityId && isBattleOpponentCountReward(ability)));
@@ -2968,25 +2980,37 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
         issue('effects', 'Unsupported unclaimed terrain/upkeep passive envelope', id);
       }
       for (const cost of nodes(a.cost)) if (cost.type === 'transfer_vp_to_owner' && !isExactVpTransferCost(cost)) issue('cost', 'Unsupported exact VP transfer cost shape', id);
-      const chironExchange = cardId === 'servant.chiron.skill.sc-chiron-2' &&
-        /^sc-chiron-2\.exchange\.(strength|quick|agility|magic|special|np)$/.test(id) &&
-        a.kind === 'optional_trigger' && node(a.activation).trigger === 'after_battle_result_determined';
+      if (cardId === 'servant.chiron.skill.sc-chiron-2' && /^sc-chiron-2\.exchange\.(strength|quick|agility|magic|special|np)(\.settle)?$/.test(id))
+        issue('activation', 'Legacy per-attribute Chiron exchange is replaced by the unified sc-chiron-2.exchange declaration', id);
+      const chironDeclaration = cardId === 'servant.chiron.skill.sc-chiron-2' && id === 'sc-chiron-2.exchange' &&
+        a.kind === 'phase_action' && node(a.activation).phase === 'combat' && node(a.activation).opens === 'controller_combat_action_window' &&
+        nodes(a.conditions).length === 1 && nodes(a.conditions)[0]?.type === 'source_card_in_zone' && nodes(a.conditions)[0]?.zone === 'skill' &&
+        !nodes(a.targets).length && !nodes(a.effects).length && !nodes(a.cost).length && !nodes(a.creates).length &&
+        !nodes(a.ruleModifiers).length && !Object.keys(node(a.limit)).length && !Object.keys(node(a.lifecycle)).length &&
+        !Object.keys(node(a.visibility)).length && !nodes(a.bindings).length;
+      const chironSettlement = cardId === 'servant.chiron.skill.sc-chiron-2' && id === 'sc-chiron-2.exchange.settle' &&
+        a.kind === 'forced_trigger' && node(a.activation).trigger === 'after_battle_result_determined';
+      if (cardId === 'servant.chiron.skill.sc-chiron-2' && ['sc-chiron-2.exchange','sc-chiron-2.exchange.settle'].includes(id) &&
+          !(chironDeclaration || chironSettlement)) issue('effects', 'Invalid unified Chiron exchange declaration/settlement shape', id);
       const chironTargets = nodes(a.targets);
       const chironRefs = chironTargets.map(target => str(target.id));
-      const chironAttribute = ({strength:'力量',quick:'迅捷',agility:'敏捷',magic:'魔术',special:'特殊',np:'宝具'} as Record<string,string>)[id.slice(id.lastIndexOf('.') + 1)];
+      const chironConditions = nodes(a.conditions);
       const chironEffects = nodes(a.effects);
       const reward = nodes(chironEffects[1]?.branches);
       const comparison = node(reward[0]?.if);
       const grant = nodes(reward[0]?.then);
-      const chironExchangeShape = chironExchange && chironRefs.join(',') === 'own,other' &&
+      const chironExchangeShape = chironSettlement &&
+        chironConditions.some(c => c.type === 'source_phase_ability_used_this_round' && c.abilityId === 'sc-chiron-2.exchange') &&
+        chironConditions.some(c => c.type === 'source_card_in_zone' && c.zone === 'skill') &&
+        ['own','other'].every(ref => chironConditions.some(c => c.type === 'exists_target' && c.targetRef === ref)) &&
+        chironRefs.join(',') === 'own,other' &&
         chironTargets.every((target,index) => {
           const scope = node(target.scope), count = node(target.count), constraints = nodes(target.constraints);
           const battle = constraints.find(x => x.type === 'controlled_by_battle_participant');
           return target.type === 'card_instance' && scope.zone === 'attack_area' && scope.owner === 'any' &&
             scope.controller === (index ? 'any' : 'self') && count.min === 1 && count.max === 1 &&
             battle?.type === 'controlled_by_battle_participant' && battle.value === (index ? 'opponent' : undefined) &&
-            Object.keys(battle).length === (index ? 2 : 1) && constraints.length === 5 &&
-            constraints.some(x => x.type === 'has_attribute' && x.attribute === chironAttribute) &&
+            Object.keys(battle).length === (index ? 2 : 1) && constraints.length === 4 &&
             constraints.some(x => x.type === 'card_active') &&
             constraints.some(x => x.type === 'not' && node(x.condition).type === 'card_face_down') &&
             constraints.some(x => x.type === 'not' && node(x.condition).type === 'not_card_type' && node(x.condition).cardType === 'basic_attack');
@@ -2996,7 +3020,7 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
         comparison.type === 'gt' && node(comparison.left).var === 'ownPower' && node(comparison.right).var === 'otherPower' &&
         grant.length === 1 && grant[0]?.type === 'adjust_victory_points' && grant[0]?.amount === 2 &&
         Object.keys(grant[0]).every(k => k === 'type' || k === 'amount') &&
-        node(a.limit).groupId === 'sc-chiron-2.exchange' && nodes(a.cost).length === 0 &&
+        !Object.keys(node(a.limit)).length && nodes(a.cost).length === 0 &&
         nodes(a.creates).length === 0 && nodes(a.ruleModifiers).length === 0 &&
         nodes(a.bindings).length === 2 && ['own','other'].every(ref => nodes(a.bindings).some(b => b.read === 'target.base_power' && b.targetRef === ref));
       if (JSON.stringify([a.targets,a.effects]).match(/"(controlled_by_battle_participant|exchange_cards_to_hands)"/) &&
@@ -3141,7 +3165,7 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
           issue('targets.selector', 'Deployment recipient needs an automatic set gated by the native deployment event', id);
         }
         if (target.selector === 'frozen_battle_opponents' &&
-            (target.type !== 'player' || target.selection !== 'all' || node(a.activation).trigger !== 'after_battle_ended')) {
+            (target.type !== 'player' || target.selection !== 'all' || !['after_battle_ended', 'after_battle_result_determined'].includes(str(node(a.activation).trigger)))) {
           issue('targets.selector', 'Frozen battle opponents require an automatic player set at the phase terminal', id);
         }
         const count = node(target.count); const min = Number(count.min ?? 1); const max = Number(count.max ?? 1);

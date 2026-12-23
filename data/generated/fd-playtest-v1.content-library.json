@@ -33860,13 +33860,45 @@
           },
           {
             "id": "zouken.pseudo-vampire.battle-end",
-            "kind": "optional_trigger",
+            "kind": "phase_action",
+            "printedClause": "刻印虫-战斗阶段：战斗阶段结束后，如果你赢得一场战斗，从该战斗的一名败者处吸取至多3点魔力；若该战斗没有其他玩家或你位于侦查，你获得3点魔力。",
+            "activation": {
+              "phase": "combat",
+              "opens": "controller_combat_action_window",
+              "requiresSourceState": "active"
+            },
+            "conditions": [],
+            "targets": [],
+            "effects": [],
+            "cost": [],
+            "ruleModifiers": [],
+            "creates": [],
+            "lifecycle": {},
+            "responseWindow": {
+              "order": "turn_order",
+              "passBehavior": "decline_this_window"
+            },
+            "limit": {},
+            "visibility": {},
+            "execution": {
+              "mode": "automatic",
+              "allowedOperations": []
+            }
+          },
+          {
+            "id": "zouken.pseudo-vampire.battle-end.settle",
+            "kind": "forced_trigger",
             "printedClause": "刻印虫-战斗阶段：战斗阶段结束后，如果你赢得一场战斗，从该战斗的一名败者处吸取至多3点魔力；若该战斗没有其他玩家或你位于侦查，你获得3点魔力。",
             "activation": {
               "trigger": "after_battle_ended",
               "requiresSourceState": "active"
             },
-            "conditions": [],
+            "conditions": [
+              {
+                "type": "source_phase_ability_used_this_round",
+                "abilityId": "zouken.pseudo-vampire.battle-end"
+              }
+            ],
             "targets": [],
             "effects": [
               {
@@ -33880,7 +33912,6 @@
             "creates": [],
             "lifecycle": {},
             "responseWindow": {
-              "opens": "after_battle_ended",
               "order": "turn_order",
               "passBehavior": "decline_this_window"
             },
@@ -34654,12 +34685,48 @@
           },
           {
             "id": "bazett.s1c.win-vp",
-            "kind": "optional_trigger",
+            "kind": "phase_action",
+            "printedClause": "战斗阶段：若你获胜，获得2点战果。",
+            "activation": {
+              "phase": "combat",
+              "opens": "controller_combat_action_window"
+            },
+            "conditions": [
+              {
+                "type": "logical_day_is",
+                "cycleKey": "bazett.lost-in-time",
+                "day": 2
+              }
+            ],
+            "targets": [],
+            "effects": [],
+            "cost": [],
+            "ruleModifiers": [],
+            "creates": [],
+            "lifecycle": {},
+            "responseWindow": {
+              "order": "turn_order",
+              "passBehavior": "decline_this_window"
+            },
+            "limit": {},
+            "visibility": {},
+            "execution": {
+              "mode": "automatic",
+              "allowedOperations": []
+            }
+          },
+          {
+            "id": "bazett.s1c.win-vp.settle",
+            "kind": "forced_trigger",
             "printedClause": "战斗阶段：若你获胜，获得2点战果。",
             "activation": {
               "trigger": "after_controller_wins_battle"
             },
             "conditions": [
+              {
+                "type": "source_phase_ability_used_this_round",
+                "abilityId": "bazett.s1c.win-vp"
+              },
               {
                 "type": "logical_day_is",
                 "cycleKey": "bazett.lost-in-time",
@@ -34678,7 +34745,6 @@
             "creates": [],
             "lifecycle": {},
             "responseWindow": {
-              "opens": "after_controller_wins_battle",
               "order": "turn_order",
               "passBehavior": "decline_this_window"
             },
@@ -35021,12 +35087,48 @@
           },
           {
             "id": "bazett.s5.win-vp",
-            "kind": "optional_trigger",
+            "kind": "phase_action",
+            "printedClause": "战斗阶段：若你获胜，获得3点战果。",
+            "activation": {
+              "phase": "combat",
+              "opens": "controller_combat_action_window"
+            },
+            "conditions": [
+              {
+                "type": "logical_day_is",
+                "cycleKey": "bazett.lost-in-time",
+                "day": 3
+              }
+            ],
+            "targets": [],
+            "effects": [],
+            "cost": [],
+            "ruleModifiers": [],
+            "creates": [],
+            "lifecycle": {},
+            "responseWindow": {
+              "order": "turn_order",
+              "passBehavior": "decline_this_window"
+            },
+            "limit": {},
+            "visibility": {},
+            "execution": {
+              "mode": "automatic",
+              "allowedOperations": []
+            }
+          },
+          {
+            "id": "bazett.s5.win-vp.settle",
+            "kind": "forced_trigger",
             "printedClause": "战斗阶段：若你获胜，获得3点战果。",
             "activation": {
               "trigger": "after_controller_wins_battle"
             },
             "conditions": [
+              {
+                "type": "source_phase_ability_used_this_round",
+                "abilityId": "bazett.s5.win-vp"
+              },
               {
                 "type": "logical_day_is",
                 "cycleKey": "bazett.lost-in-time",
@@ -35045,7 +35147,6 @@
             "creates": [],
             "lifecycle": {},
             "responseWindow": {
-              "opens": "after_controller_wins_battle",
               "order": "turn_order",
               "passBehavior": "decline_this_window"
             },
@@ -38469,12 +38570,43 @@
         "abilities": [
           {
             "id": "chaos.s6.giant",
-            "kind": "optional_trigger",
+            "kind": "phase_action",
+            "printedClause": "【兽】\n闭耳-战斗阶段：若你战败，抽2张【兽】。",
+            "activation": {
+              "phase": "combat",
+              "opens": "controller_combat_action_window"
+            },
+            "conditions": [],
+            "targets": [],
+            "effects": [],
+            "cost": [],
+            "ruleModifiers": [],
+            "creates": [],
+            "lifecycle": {},
+            "responseWindow": {
+              "order": "turn_order",
+              "passBehavior": "decline_this_window"
+            },
+            "limit": {},
+            "visibility": {},
+            "execution": {
+              "mode": "automatic",
+              "allowedOperations": []
+            }
+          },
+          {
+            "id": "chaos.s6.giant.settle",
+            "kind": "forced_trigger",
             "printedClause": "【兽】\n闭耳-战斗阶段：若你战败，抽2张【兽】。",
             "activation": {
               "trigger": "after_controller_loses_battle"
             },
-            "conditions": [],
+            "conditions": [
+              {
+                "type": "source_phase_ability_used_this_round",
+                "abilityId": "chaos.s6.giant"
+              }
+            ],
             "targets": [],
             "effects": [
               {
@@ -38488,7 +38620,6 @@
             "creates": [],
             "lifecycle": {},
             "responseWindow": {
-              "opens": "after_controller_loses_battle",
               "order": "turn_order",
               "passBehavior": "decline_this_window"
             },
@@ -38526,13 +38657,58 @@
         "abilities": [
           {
             "id": "chaos.s7.sacrifice",
-            "kind": "optional_trigger",
+            "kind": "phase_action",
+            "printedClause": "【兽】\n献祭-战斗阶段：若你获胜，你获得2点战果且你战斗中的败者失去2点战果。",
+            "activation": {
+              "phase": "combat",
+              "opens": "controller_combat_action_window",
+              "requiresSourceState": "active"
+            },
+            "conditions": [
+              {
+                "type": "or",
+                "conditions": [
+                  {
+                    "type": "source_card_in_zone",
+                    "zone": "attack_area"
+                  },
+                  {
+                    "type": "source_card_in_zone",
+                    "zone": "field"
+                  }
+                ]
+              }
+            ],
+            "targets": [],
+            "effects": [],
+            "cost": [],
+            "ruleModifiers": [],
+            "creates": [],
+            "lifecycle": {},
+            "responseWindow": {
+              "order": "turn_order",
+              "passBehavior": "decline_this_window"
+            },
+            "limit": {},
+            "visibility": {},
+            "execution": {
+              "mode": "automatic",
+              "allowedOperations": []
+            }
+          },
+          {
+            "id": "chaos.s7.sacrifice.settle",
+            "kind": "forced_trigger",
             "printedClause": "【兽】\n献祭-战斗阶段：若你获胜，你获得2点战果且你战斗中的败者失去2点战果。",
             "activation": {
               "trigger": "after_controller_wins_battle",
               "requiresSourceState": "active"
             },
             "conditions": [
+              {
+                "type": "source_phase_ability_used_this_round",
+                "abilityId": "chaos.s7.sacrifice"
+              },
               {
                 "type": "or",
                 "conditions": [
@@ -38581,7 +38757,6 @@
             "creates": [],
             "lifecycle": {},
             "responseWindow": {
-              "opens": "after_controller_wins_battle",
               "order": "turn_order",
               "passBehavior": "decline_this_window"
             },
@@ -41346,13 +41521,48 @@
           },
           {
             "id": "sion.s7.independent-battle",
-            "kind": "optional_trigger",
+            "kind": "phase_action",
+            "printedClause": "战斗阶段：若你赢得战斗，获得2点战果。",
+            "activation": {
+              "phase": "combat",
+              "opens": "controller_combat_action_window",
+              "requiresSourceState": "active"
+            },
+            "conditions": [],
+            "targets": [],
+            "effects": [],
+            "cost": [],
+            "ruleModifiers": [],
+            "creates": [],
+            "lifecycle": {},
+            "responseWindow": {
+              "order": "turn_order",
+              "passBehavior": "decline_this_window"
+            },
+            "limit": {},
+            "visibility": {},
+            "execution": {
+              "mode": "automatic",
+              "allowedOperations": []
+            }
+          },
+          {
+            "id": "sion.s7.independent-battle.settle",
+            "kind": "forced_trigger",
             "printedClause": "战斗阶段：若你赢得战斗，获得2点战果。",
             "activation": {
               "trigger": "after_controller_wins_battle",
               "requiresSourceState": "active"
             },
-            "conditions": [],
+            "conditions": [
+              {
+                "type": "source_phase_ability_used_this_round",
+                "abilityId": "sion.s7.independent-battle"
+              },
+              {
+                "type": "controller_won_battle"
+              }
+            ],
             "targets": [],
             "effects": [
               {
@@ -41366,7 +41576,6 @@
             "creates": [],
             "lifecycle": {},
             "responseWindow": {
-              "opens": "after_controller_wins_battle",
               "order": "turn_order",
               "passBehavior": "decline_this_window"
             },
@@ -41374,13 +41583,7 @@
             "visibility": {},
             "execution": {
               "mode": "automatic",
-              "allowedOperations": [
-                "adjust-mana",
-                "adjust-victory-points",
-                "move-card",
-                "create-status",
-                "skip-ability"
-              ]
+              "allowedOperations": []
             }
           },
           {
@@ -42963,13 +43166,42 @@
         "abilities": [
           {
             "id": "sion.new-chaldea.magic-resistance-saber.noble-bloom",
-            "kind": "optional_trigger",
+            "kind": "passive",
             "printedClause": "【宝具绽放】被动/战斗阶段：若你于本回合打出了魔耗最高的宝具攻击，获1战果。",
             "activation": {
               "phase": "combat",
+              "opens": "controller_combat_action_window"
+            },
+            "conditions": [],
+            "targets": [],
+            "effects": [],
+            "cost": [],
+            "ruleModifiers": [],
+            "creates": [],
+            "lifecycle": {},
+            "responseWindow": {
+              "order": "turn_order",
+              "passBehavior": "decline_this_window"
+            },
+            "limit": {},
+            "visibility": {},
+            "execution": {
+              "mode": "automatic",
+              "allowedOperations": []
+            }
+          },
+          {
+            "id": "sion.new-chaldea.magic-resistance-saber.noble-bloom.settle",
+            "kind": "forced_trigger",
+            "printedClause": "【宝具绽放】被动/战斗阶段：若你于本回合打出了魔耗最高的宝具攻击，获1战果。",
+            "activation": {
               "trigger": "after_battle_result_determined"
             },
             "conditions": [
+              {
+                "type": "source_phase_ability_used_this_round",
+                "abilityId": "sion.new-chaldea.magic-resistance-saber.noble-bloom"
+              },
               {
                 "type": "controller_played_highest_cost_noble_phantasm_in_battle_this_round"
               }
@@ -42987,7 +43219,6 @@
             "creates": [],
             "lifecycle": {},
             "responseWindow": {
-              "opens": "after_battle_result_determined",
               "order": "turn_order",
               "passBehavior": "decline_this_window"
             },
@@ -42995,24 +43226,21 @@
             "visibility": {},
             "execution": {
               "mode": "automatic",
-              "allowedOperations": [
-                "adjust-mana",
-                "adjust-victory-points",
-                "move-card",
-                "create-status",
-                "skip-ability"
-              ]
+              "allowedOperations": []
             }
           },
           {
             "id": "sion.new-chaldea.magic-resistance-saber.noble-bloom-extra-vp",
-            "kind": "optional_trigger",
+            "kind": "forced_trigger",
             "printedClause": "若其消耗≥4，额外获1战果。",
             "activation": {
-              "phase": "combat",
               "trigger": "after_battle_result_determined"
             },
             "conditions": [
+              {
+                "type": "source_phase_ability_used_this_round",
+                "abilityId": "sion.new-chaldea.magic-resistance-saber.noble-bloom"
+              },
               {
                 "type": "controller_played_highest_cost_noble_phantasm_in_battle_this_round"
               },
@@ -43034,7 +43262,6 @@
             "creates": [],
             "lifecycle": {},
             "responseWindow": {
-              "opens": "after_battle_result_determined",
               "order": "turn_order",
               "passBehavior": "decline_this_window"
             },
@@ -43042,13 +43269,7 @@
             "visibility": {},
             "execution": {
               "mode": "automatic",
-              "allowedOperations": [
-                "adjust-mana",
-                "adjust-victory-points",
-                "move-card",
-                "create-status",
-                "skip-ability"
-              ]
+              "allowedOperations": []
             }
           },
           {
@@ -46065,13 +46286,44 @@
           },
           {
             "id": "sc-artoriac-6.gain-vp-if-not-sole-winner",
-            "kind": "optional_trigger",
+            "kind": "phase_action",
+            "printedClause": "战斗阶段：如果你赢得战斗且不是单独获胜，获得2点战果。",
+            "activation": {
+              "phase": "combat",
+              "opens": "controller_combat_action_window",
+              "requiresSourceState": "active"
+            },
+            "conditions": [],
+            "targets": [],
+            "effects": [],
+            "cost": [],
+            "ruleModifiers": [],
+            "creates": [],
+            "lifecycle": {},
+            "responseWindow": {
+              "order": "turn_order",
+              "passBehavior": "decline_this_window"
+            },
+            "limit": {},
+            "visibility": {},
+            "execution": {
+              "mode": "automatic",
+              "allowedOperations": []
+            }
+          },
+          {
+            "id": "sc-artoriac-6.gain-vp-if-not-sole-winner.settle",
+            "kind": "forced_trigger",
             "printedClause": "战斗阶段：如果你赢得战斗且不是单独获胜，获得2点战果。",
             "activation": {
               "trigger": "after_controller_wins_battle",
               "requiresSourceState": "active"
             },
             "conditions": [
+              {
+                "type": "source_phase_ability_used_this_round",
+                "abilityId": "sc-artoriac-6.gain-vp-if-not-sole-winner"
+              },
               {
                 "type": "controller_won_battle"
               },
@@ -46095,7 +46347,6 @@
             "creates": [],
             "lifecycle": {},
             "responseWindow": {
-              "opens": "after_controller_wins_battle",
               "order": "turn_order",
               "passBehavior": "decline_this_window"
             },
@@ -46103,13 +46354,7 @@
             "visibility": {},
             "execution": {
               "mode": "automatic",
-              "allowedOperations": [
-                "adjust-mana",
-                "adjust-victory-points",
-                "move-card",
-                "create-status",
-                "skip-ability"
-              ]
+              "allowedOperations": []
             }
           }
         ],
@@ -47385,13 +47630,42 @@
         "abilities": [
           {
             "id": "sc-artoria-alt-3.noble-bloom",
-            "kind": "optional_trigger",
+            "kind": "passive",
             "printedClause": "宝具绽放-被动/战斗阶段：若你于本回合打出了你战斗中魔力消耗最高的宝具攻击，获得1点战果。",
             "activation": {
               "phase": "combat",
+              "opens": "controller_combat_action_window"
+            },
+            "conditions": [],
+            "targets": [],
+            "effects": [],
+            "cost": [],
+            "ruleModifiers": [],
+            "creates": [],
+            "lifecycle": {},
+            "responseWindow": {
+              "order": "turn_order",
+              "passBehavior": "decline_this_window"
+            },
+            "limit": {},
+            "visibility": {},
+            "execution": {
+              "mode": "automatic",
+              "allowedOperations": []
+            }
+          },
+          {
+            "id": "sc-artoria-alt-3.noble-bloom.settle",
+            "kind": "forced_trigger",
+            "printedClause": "宝具绽放-被动/战斗阶段：若你于本回合打出了你战斗中魔力消耗最高的宝具攻击，获得1点战果。",
+            "activation": {
               "trigger": "after_battle_result_determined"
             },
             "conditions": [
+              {
+                "type": "source_phase_ability_used_this_round",
+                "abilityId": "sc-artoria-alt-3.noble-bloom"
+              },
               {
                 "type": "controller_played_highest_cost_noble_phantasm_in_battle_this_round"
               }
@@ -47409,7 +47683,6 @@
             "creates": [],
             "lifecycle": {},
             "responseWindow": {
-              "opens": "after_battle_result_determined",
               "order": "turn_order",
               "passBehavior": "decline_this_window"
             },
@@ -47417,24 +47690,21 @@
             "visibility": {},
             "execution": {
               "mode": "automatic",
-              "allowedOperations": [
-                "adjust-mana",
-                "adjust-victory-points",
-                "move-card",
-                "create-status",
-                "skip-ability"
-              ]
+              "allowedOperations": []
             }
           },
           {
             "id": "sc-artoria-alt-3.noble-bloom-extra-vp",
-            "kind": "optional_trigger",
+            "kind": "forced_trigger",
             "printedClause": "若其消耗≥4，你额外获得1点战果。",
             "activation": {
-              "phase": "combat",
               "trigger": "after_battle_result_determined"
             },
             "conditions": [
+              {
+                "type": "source_phase_ability_used_this_round",
+                "abilityId": "sc-artoria-alt-3.noble-bloom"
+              },
               {
                 "type": "controller_played_highest_cost_noble_phantasm_in_battle_this_round"
               },
@@ -47456,7 +47726,6 @@
             "creates": [],
             "lifecycle": {},
             "responseWindow": {
-              "opens": "after_battle_result_determined",
               "order": "turn_order",
               "passBehavior": "decline_this_window"
             },
@@ -47464,13 +47733,7 @@
             "visibility": {},
             "execution": {
               "mode": "automatic",
-              "allowedOperations": [
-                "adjust-mana",
-                "adjust-victory-points",
-                "move-card",
-                "create-status",
-                "skip-ability"
-              ]
+              "allowedOperations": []
             }
           },
           {
@@ -56465,6 +56728,40 @@
             },
             "conditions": [],
             "targets": [],
+            "effects": [],
+            "cost": [],
+            "ruleModifiers": [],
+            "creates": [],
+            "lifecycle": {},
+            "responseWindow": {
+              "order": "turn_order",
+              "passBehavior": "decline_this_window"
+            },
+            "limit": {},
+            "visibility": {},
+            "execution": {
+              "mode": "automatic",
+              "allowedOperations": []
+            }
+          },
+          {
+            "id": "goddess-smile-win-reward.settle",
+            "kind": "forced_trigger",
+            "printedClause": "战斗阶段：若你赢得一场战斗，获得4点战果",
+            "activation": {
+              "trigger": "after_controller_wins_battle",
+              "requiresSourceState": "active"
+            },
+            "conditions": [
+              {
+                "type": "source_phase_ability_used_this_round",
+                "abilityId": "goddess-smile-win-reward"
+              },
+              {
+                "type": "controller_won_battle"
+              }
+            ],
+            "targets": [],
             "effects": [
               {
                 "type": "adjust_victory_points",
@@ -58808,14 +59105,45 @@
           },
           {
             "id": "servant.carmilla.skill.sc-carmilla-1.vampirism",
-            "kind": "optional_trigger",
+            "kind": "phase_action",
             "printedClause": "战斗阶段：从一名你战斗中的胜者处偷取2点魔力。",
             "activation": {
               "phase": "combat",
-              "trigger": "after_battle_result_determined",
+              "opens": "controller_combat_action_window",
               "requiresSourceState": "active"
             },
             "conditions": [],
+            "targets": [],
+            "effects": [],
+            "cost": [],
+            "ruleModifiers": [],
+            "creates": [],
+            "lifecycle": {},
+            "responseWindow": {
+              "order": "turn_order",
+              "passBehavior": "decline_this_window"
+            },
+            "limit": {},
+            "visibility": {},
+            "execution": {
+              "mode": "automatic",
+              "allowedOperations": []
+            }
+          },
+          {
+            "id": "servant.carmilla.skill.sc-carmilla-1.vampirism.settle",
+            "kind": "forced_trigger",
+            "printedClause": "战斗阶段：从一名你战斗中的胜者处偷取2点魔力。",
+            "activation": {
+              "trigger": "after_battle_result_determined",
+              "requiresSourceState": "active"
+            },
+            "conditions": [
+              {
+                "type": "source_phase_ability_used_this_round",
+                "abilityId": "servant.carmilla.skill.sc-carmilla-1.vampirism"
+              }
+            ],
             "targets": [
               {
                 "id": "vampirism_winner",
@@ -58845,7 +59173,6 @@
             "creates": [],
             "lifecycle": {},
             "responseWindow": {
-              "opens": "after_battle_result_determined",
               "order": "turn_order",
               "passBehavior": "decline_this_window"
             },
@@ -59009,13 +59336,45 @@
           },
           {
             "id": "servant.carmilla.skill.sc-carmilla-3.steal-weaker-loser",
-            "kind": "optional_trigger",
+            "kind": "phase_action",
+            "printedClause": "战斗阶段：战斗结束后，偷取一名合计威力低于你的你战斗中的败者3点战果。你无法偷取你使用了【拷问技术】的战斗阶段能力的玩家。",
+            "activation": {
+              "phase": "combat",
+              "opens": "controller_combat_action_window",
+              "requiresSourceState": "active"
+            },
+            "conditions": [],
+            "targets": [],
+            "effects": [],
+            "cost": [],
+            "ruleModifiers": [],
+            "creates": [],
+            "lifecycle": {},
+            "responseWindow": {
+              "order": "turn_order",
+              "passBehavior": "decline_this_window"
+            },
+            "limit": {},
+            "visibility": {},
+            "execution": {
+              "mode": "automatic",
+              "allowedOperations": []
+            }
+          },
+          {
+            "id": "servant.carmilla.skill.sc-carmilla-3.steal-weaker-loser.settle",
+            "kind": "forced_trigger",
             "printedClause": "战斗阶段：战斗结束后，偷取一名合计威力低于你的你战斗中的败者3点战果。你无法偷取你使用了【拷问技术】的战斗阶段能力的玩家。",
             "activation": {
               "trigger": "after_battle_ended",
               "requiresSourceState": "active"
             },
-            "conditions": [],
+            "conditions": [
+              {
+                "type": "source_phase_ability_used_this_round",
+                "abilityId": "servant.carmilla.skill.sc-carmilla-3.steal-weaker-loser"
+              }
+            ],
             "targets": [
               {
                 "id": "weaker_loser",
@@ -59039,7 +59398,6 @@
             "creates": [],
             "lifecycle": {},
             "responseWindow": {
-              "opens": "after_battle_ended",
               "order": "turn_order",
               "passBehavior": "decline_this_window"
             },
@@ -59047,13 +59405,7 @@
             "visibility": {},
             "execution": {
               "mode": "automatic",
-              "allowedOperations": [
-                "adjust-mana",
-                "adjust-victory-points",
-                "move-card",
-                "create-status",
-                "skip-ability"
-              ]
+              "allowedOperations": []
             }
           }
         ],
@@ -65515,13 +65867,44 @@
           },
           {
             "id": "sc-scathach-2.death-omen-victory",
-            "kind": "optional_trigger",
+            "kind": "phase_action",
+            "printedClause": "死兆-战斗阶段：若你获胜，你每有一名交战对手，便获得1点战果。",
+            "activation": {
+              "phase": "combat",
+              "opens": "controller_combat_action_window",
+              "requiresSourceState": "active"
+            },
+            "conditions": [],
+            "targets": [],
+            "effects": [],
+            "cost": [],
+            "ruleModifiers": [],
+            "creates": [],
+            "lifecycle": {},
+            "responseWindow": {
+              "order": "turn_order",
+              "passBehavior": "decline_this_window"
+            },
+            "limit": {},
+            "visibility": {},
+            "execution": {
+              "mode": "automatic",
+              "allowedOperations": []
+            }
+          },
+          {
+            "id": "sc-scathach-2.death-omen-victory.settle",
+            "kind": "forced_trigger",
             "printedClause": "死兆-战斗阶段：若你获胜，你每有一名交战对手，便获得1点战果。",
             "activation": {
               "trigger": "after_controller_wins_battle",
               "requiresSourceState": "active"
             },
             "conditions": [
+              {
+                "type": "source_phase_ability_used_this_round",
+                "abilityId": "sc-scathach-2.death-omen-victory"
+              },
               {
                 "type": "controller_won_battle"
               }
@@ -65541,7 +65924,6 @@
             "creates": [],
             "lifecycle": {},
             "responseWindow": {
-              "opens": "after_controller_wins_battle",
               "order": "turn_order",
               "passBehavior": "decline_this_window"
             },
@@ -65549,13 +65931,7 @@
             "visibility": {},
             "execution": {
               "mode": "automatic",
-              "allowedOperations": [
-                "adjust-mana",
-                "adjust-victory-points",
-                "move-card",
-                "create-status",
-                "skip-ability"
-              ]
+              "allowedOperations": []
             }
           }
         ],
@@ -65944,14 +66320,61 @@
           },
           {
             "id": "sc-scathach-1.defeat-higher-tied",
-            "kind": "optional_trigger",
+            "kind": "phase_action",
             "printedClause": "战斗阶段：战力结算后，如果与你位于同一战场的对手有两名及以上，威力高于你的玩家中不包含战力不同的，使他们【败北】。",
             "activation": {
               "phase": "combat",
+              "opens": "controller_combat_action_window",
+              "requiresSourceState": "active"
+            },
+            "conditions": [
+              {
+                "type": "gt",
+                "left": {
+                  "formulaRef": "card.storedValue",
+                  "id": "selected-mode"
+                },
+                "right": 2
+              },
+              {
+                "type": "lte",
+                "left": {
+                  "formulaRef": "card.storedValue",
+                  "id": "selected-mode"
+                },
+                "right": 3
+              }
+            ],
+            "targets": [],
+            "effects": [],
+            "cost": [],
+            "ruleModifiers": [],
+            "creates": [],
+            "lifecycle": {},
+            "responseWindow": {
+              "order": "turn_order",
+              "passBehavior": "decline_this_window"
+            },
+            "limit": {},
+            "visibility": {},
+            "execution": {
+              "mode": "automatic",
+              "allowedOperations": []
+            }
+          },
+          {
+            "id": "sc-scathach-1.defeat-higher-tied.settle",
+            "kind": "forced_trigger",
+            "printedClause": "战斗阶段：战力结算后，如果与你位于同一战场的对手有两名及以上，威力高于你的玩家中不包含战力不同的，使他们【败北】。",
+            "activation": {
               "trigger": "after_battle_power_calculated",
               "requiresSourceState": "active"
             },
             "conditions": [
+              {
+                "type": "source_phase_ability_used_this_round",
+                "abilityId": "sc-scathach-1.defeat-higher-tied"
+              },
               {
                 "type": "gt",
                 "left": {
@@ -65993,7 +66416,6 @@
             "creates": [],
             "lifecycle": {},
             "responseWindow": {
-              "opens": "post_power_response",
               "order": "turn_order",
               "passBehavior": "decline_this_window"
             },
@@ -66001,13 +66423,7 @@
             "visibility": {},
             "execution": {
               "mode": "automatic",
-              "allowedOperations": [
-                "adjust-mana",
-                "adjust-victory-points",
-                "move-card",
-                "create-status",
-                "skip-ability"
-              ]
+              "allowedOperations": []
             }
           }
         ],
@@ -68517,13 +68933,45 @@
         "abilities": [
           {
             "id": "sc-cu-3.gouging-soaring-spear",
-            "kind": "optional_trigger",
+            "kind": "phase_action",
             "printedClause": "战斗阶段：战斗阶段结束后，每与一名对手进行了战斗便获得1点战果。若你获得胜利，每名交战对手失去该数量的战果。",
             "activation": {
-              "trigger": "after_battle_ended",
+              "phase": "combat",
+              "opens": "controller_combat_action_window",
               "requiresSourceState": "active"
             },
             "conditions": [],
+            "targets": [],
+            "effects": [],
+            "cost": [],
+            "ruleModifiers": [],
+            "creates": [],
+            "lifecycle": {},
+            "responseWindow": {
+              "order": "turn_order",
+              "passBehavior": "decline_this_window"
+            },
+            "limit": {},
+            "visibility": {},
+            "execution": {
+              "mode": "automatic",
+              "allowedOperations": []
+            }
+          },
+          {
+            "id": "sc-cu-3.gouging-soaring-spear.settle",
+            "kind": "forced_trigger",
+            "printedClause": "战斗阶段：战斗阶段结束后，每与一名对手进行了战斗便获得1点战果。若你获得胜利，每名交战对手失去该数量的战果。",
+            "activation": {
+              "trigger": "after_battle_result_determined",
+              "requiresSourceState": "active"
+            },
+            "conditions": [
+              {
+                "type": "source_phase_ability_used_this_round",
+                "abilityId": "sc-cu-3.gouging-soaring-spear"
+              }
+            ],
             "targets": [
               {
                 "id": "opponents",
@@ -68577,7 +69025,6 @@
             "creates": [],
             "lifecycle": {},
             "responseWindow": {
-              "opens": "after_battle_ended",
               "order": "turn_order",
               "passBehavior": "decline_this_window"
             },
@@ -68726,158 +69173,30 @@
         "playRequirements": [],
         "abilities": [
           {
-            "id": "sc-chiron-2.exchange.strength",
-            "kind": "optional_trigger",
+            "id": "sc-chiron-2.exchange",
+            "kind": "phase_action",
             "printedClause": "被动/战斗阶段：战斗结束后，你可选择你的基础牌和一张与你战斗的对手的相同属性的基础牌；选择的2张牌互相加入对方的手牌中，若你的牌拥有更高的基本威力，获得2点战果。",
             "activation": {
-              "trigger": "after_battle_result_determined"
+              "phase": "combat",
+              "opens": "controller_combat_action_window"
             },
-            "bindings": [
-              {
-                "id": "ownPower",
-                "read": "target.base_power",
-                "targetRef": "own"
-              },
-              {
-                "id": "otherPower",
-                "read": "target.base_power",
-                "targetRef": "other"
-              }
-            ],
             "conditions": [
               {
                 "type": "source_card_in_zone",
                 "zone": "skill"
-              },
-              {
-                "type": "exists_target",
-                "targetRef": "own"
-              },
-              {
-                "type": "exists_target",
-                "targetRef": "other"
               }
             ],
-            "targets": [
-              {
-                "id": "own",
-                "type": "card_instance",
-                "scope": {
-                  "zone": "attack_area",
-                  "owner": "any",
-                  "controller": "self"
-                },
-                "count": {
-                  "min": 1,
-                  "max": 1
-                },
-                "constraints": [
-                  {
-                    "type": "controlled_by_battle_participant"
-                  },
-                  {
-                    "type": "not",
-                    "condition": {
-                      "type": "not_card_type",
-                      "cardType": "basic_attack"
-                    }
-                  },
-                  {
-                    "type": "card_active"
-                  },
-                  {
-                    "type": "not",
-                    "condition": {
-                      "type": "card_face_down"
-                    }
-                  },
-                  {
-                    "type": "has_attribute",
-                    "attribute": "力量"
-                  }
-                ]
-              },
-              {
-                "id": "other",
-                "type": "card_instance",
-                "scope": {
-                  "zone": "attack_area",
-                  "owner": "any",
-                  "controller": "any"
-                },
-                "count": {
-                  "min": 1,
-                  "max": 1
-                },
-                "constraints": [
-                  {
-                    "type": "controlled_by_battle_participant",
-                    "value": "opponent"
-                  },
-                  {
-                    "type": "not",
-                    "condition": {
-                      "type": "not_card_type",
-                      "cardType": "basic_attack"
-                    }
-                  },
-                  {
-                    "type": "card_active"
-                  },
-                  {
-                    "type": "not",
-                    "condition": {
-                      "type": "card_face_down"
-                    }
-                  },
-                  {
-                    "type": "has_attribute",
-                    "attribute": "力量"
-                  }
-                ]
-              }
-            ],
-            "effects": [
-              {
-                "type": "exchange_cards_to_hands",
-                "target": "own",
-                "targetRef": "other"
-              },
-              {
-                "type": "branch",
-                "branches": [
-                  {
-                    "if": {
-                      "type": "gt",
-                      "left": {
-                        "var": "ownPower"
-                      },
-                      "right": {
-                        "var": "otherPower"
-                      }
-                    },
-                    "then": [
-                      {
-                        "type": "adjust_victory_points",
-                        "amount": 2
-                      }
-                    ]
-                  }
-                ]
-              }
-            ],
+            "targets": [],
+            "effects": [],
             "cost": [],
             "ruleModifiers": [],
             "creates": [],
             "lifecycle": {},
             "responseWindow": {
-              "opens": "神授智慧·力量",
               "order": "turn_order",
               "passBehavior": "decline_this_window"
             },
-            "limit": {
-              "groupId": "sc-chiron-2.exchange"
-            },
+            "limit": {},
             "visibility": {},
             "execution": {
               "mode": "automatic",
@@ -68885,8 +69204,8 @@
             }
           },
           {
-            "id": "sc-chiron-2.exchange.quick",
-            "kind": "optional_trigger",
+            "id": "sc-chiron-2.exchange.settle",
+            "kind": "forced_trigger",
             "printedClause": "被动/战斗阶段：战斗结束后，你可选择你的基础牌和一张与你战斗的对手的相同属性的基础牌；选择的2张牌互相加入对方的手牌中，若你的牌拥有更高的基本威力，获得2点战果。",
             "activation": {
               "trigger": "after_battle_result_determined"
@@ -68904,6 +69223,10 @@
               }
             ],
             "conditions": [
+              {
+                "type": "source_phase_ability_used_this_round",
+                "abilityId": "sc-chiron-2.exchange"
+              },
               {
                 "type": "source_card_in_zone",
                 "zone": "skill"
@@ -68949,10 +69272,6 @@
                     "condition": {
                       "type": "card_face_down"
                     }
-                  },
-                  {
-                    "type": "has_attribute",
-                    "attribute": "迅捷"
                   }
                 ]
               },
@@ -68988,10 +69307,6 @@
                     "condition": {
                       "type": "card_face_down"
                     }
-                  },
-                  {
-                    "type": "has_attribute",
-                    "attribute": "迅捷"
                   }
                 ]
               }
@@ -69030,649 +69345,10 @@
             "creates": [],
             "lifecycle": {},
             "responseWindow": {
-              "opens": "神授智慧·迅捷",
               "order": "turn_order",
               "passBehavior": "decline_this_window"
             },
-            "limit": {
-              "groupId": "sc-chiron-2.exchange"
-            },
-            "visibility": {},
-            "execution": {
-              "mode": "automatic",
-              "allowedOperations": []
-            }
-          },
-          {
-            "id": "sc-chiron-2.exchange.agility",
-            "kind": "optional_trigger",
-            "printedClause": "被动/战斗阶段：战斗结束后，你可选择你的基础牌和一张与你战斗的对手的相同属性的基础牌；选择的2张牌互相加入对方的手牌中，若你的牌拥有更高的基本威力，获得2点战果。",
-            "activation": {
-              "trigger": "after_battle_result_determined"
-            },
-            "bindings": [
-              {
-                "id": "ownPower",
-                "read": "target.base_power",
-                "targetRef": "own"
-              },
-              {
-                "id": "otherPower",
-                "read": "target.base_power",
-                "targetRef": "other"
-              }
-            ],
-            "conditions": [
-              {
-                "type": "source_card_in_zone",
-                "zone": "skill"
-              },
-              {
-                "type": "exists_target",
-                "targetRef": "own"
-              },
-              {
-                "type": "exists_target",
-                "targetRef": "other"
-              }
-            ],
-            "targets": [
-              {
-                "id": "own",
-                "type": "card_instance",
-                "scope": {
-                  "zone": "attack_area",
-                  "owner": "any",
-                  "controller": "self"
-                },
-                "count": {
-                  "min": 1,
-                  "max": 1
-                },
-                "constraints": [
-                  {
-                    "type": "controlled_by_battle_participant"
-                  },
-                  {
-                    "type": "not",
-                    "condition": {
-                      "type": "not_card_type",
-                      "cardType": "basic_attack"
-                    }
-                  },
-                  {
-                    "type": "card_active"
-                  },
-                  {
-                    "type": "not",
-                    "condition": {
-                      "type": "card_face_down"
-                    }
-                  },
-                  {
-                    "type": "has_attribute",
-                    "attribute": "敏捷"
-                  }
-                ]
-              },
-              {
-                "id": "other",
-                "type": "card_instance",
-                "scope": {
-                  "zone": "attack_area",
-                  "owner": "any",
-                  "controller": "any"
-                },
-                "count": {
-                  "min": 1,
-                  "max": 1
-                },
-                "constraints": [
-                  {
-                    "type": "controlled_by_battle_participant",
-                    "value": "opponent"
-                  },
-                  {
-                    "type": "not",
-                    "condition": {
-                      "type": "not_card_type",
-                      "cardType": "basic_attack"
-                    }
-                  },
-                  {
-                    "type": "card_active"
-                  },
-                  {
-                    "type": "not",
-                    "condition": {
-                      "type": "card_face_down"
-                    }
-                  },
-                  {
-                    "type": "has_attribute",
-                    "attribute": "敏捷"
-                  }
-                ]
-              }
-            ],
-            "effects": [
-              {
-                "type": "exchange_cards_to_hands",
-                "target": "own",
-                "targetRef": "other"
-              },
-              {
-                "type": "branch",
-                "branches": [
-                  {
-                    "if": {
-                      "type": "gt",
-                      "left": {
-                        "var": "ownPower"
-                      },
-                      "right": {
-                        "var": "otherPower"
-                      }
-                    },
-                    "then": [
-                      {
-                        "type": "adjust_victory_points",
-                        "amount": 2
-                      }
-                    ]
-                  }
-                ]
-              }
-            ],
-            "cost": [],
-            "ruleModifiers": [],
-            "creates": [],
-            "lifecycle": {},
-            "responseWindow": {
-              "opens": "神授智慧·敏捷",
-              "order": "turn_order",
-              "passBehavior": "decline_this_window"
-            },
-            "limit": {
-              "groupId": "sc-chiron-2.exchange"
-            },
-            "visibility": {},
-            "execution": {
-              "mode": "automatic",
-              "allowedOperations": []
-            }
-          },
-          {
-            "id": "sc-chiron-2.exchange.magic",
-            "kind": "optional_trigger",
-            "printedClause": "被动/战斗阶段：战斗结束后，你可选择你的基础牌和一张与你战斗的对手的相同属性的基础牌；选择的2张牌互相加入对方的手牌中，若你的牌拥有更高的基本威力，获得2点战果。",
-            "activation": {
-              "trigger": "after_battle_result_determined"
-            },
-            "bindings": [
-              {
-                "id": "ownPower",
-                "read": "target.base_power",
-                "targetRef": "own"
-              },
-              {
-                "id": "otherPower",
-                "read": "target.base_power",
-                "targetRef": "other"
-              }
-            ],
-            "conditions": [
-              {
-                "type": "source_card_in_zone",
-                "zone": "skill"
-              },
-              {
-                "type": "exists_target",
-                "targetRef": "own"
-              },
-              {
-                "type": "exists_target",
-                "targetRef": "other"
-              }
-            ],
-            "targets": [
-              {
-                "id": "own",
-                "type": "card_instance",
-                "scope": {
-                  "zone": "attack_area",
-                  "owner": "any",
-                  "controller": "self"
-                },
-                "count": {
-                  "min": 1,
-                  "max": 1
-                },
-                "constraints": [
-                  {
-                    "type": "controlled_by_battle_participant"
-                  },
-                  {
-                    "type": "not",
-                    "condition": {
-                      "type": "not_card_type",
-                      "cardType": "basic_attack"
-                    }
-                  },
-                  {
-                    "type": "card_active"
-                  },
-                  {
-                    "type": "not",
-                    "condition": {
-                      "type": "card_face_down"
-                    }
-                  },
-                  {
-                    "type": "has_attribute",
-                    "attribute": "魔术"
-                  }
-                ]
-              },
-              {
-                "id": "other",
-                "type": "card_instance",
-                "scope": {
-                  "zone": "attack_area",
-                  "owner": "any",
-                  "controller": "any"
-                },
-                "count": {
-                  "min": 1,
-                  "max": 1
-                },
-                "constraints": [
-                  {
-                    "type": "controlled_by_battle_participant",
-                    "value": "opponent"
-                  },
-                  {
-                    "type": "not",
-                    "condition": {
-                      "type": "not_card_type",
-                      "cardType": "basic_attack"
-                    }
-                  },
-                  {
-                    "type": "card_active"
-                  },
-                  {
-                    "type": "not",
-                    "condition": {
-                      "type": "card_face_down"
-                    }
-                  },
-                  {
-                    "type": "has_attribute",
-                    "attribute": "魔术"
-                  }
-                ]
-              }
-            ],
-            "effects": [
-              {
-                "type": "exchange_cards_to_hands",
-                "target": "own",
-                "targetRef": "other"
-              },
-              {
-                "type": "branch",
-                "branches": [
-                  {
-                    "if": {
-                      "type": "gt",
-                      "left": {
-                        "var": "ownPower"
-                      },
-                      "right": {
-                        "var": "otherPower"
-                      }
-                    },
-                    "then": [
-                      {
-                        "type": "adjust_victory_points",
-                        "amount": 2
-                      }
-                    ]
-                  }
-                ]
-              }
-            ],
-            "cost": [],
-            "ruleModifiers": [],
-            "creates": [],
-            "lifecycle": {},
-            "responseWindow": {
-              "opens": "神授智慧·魔术",
-              "order": "turn_order",
-              "passBehavior": "decline_this_window"
-            },
-            "limit": {
-              "groupId": "sc-chiron-2.exchange"
-            },
-            "visibility": {},
-            "execution": {
-              "mode": "automatic",
-              "allowedOperations": []
-            }
-          },
-          {
-            "id": "sc-chiron-2.exchange.special",
-            "kind": "optional_trigger",
-            "printedClause": "被动/战斗阶段：战斗结束后，你可选择你的基础牌和一张与你战斗的对手的相同属性的基础牌；选择的2张牌互相加入对方的手牌中，若你的牌拥有更高的基本威力，获得2点战果。",
-            "activation": {
-              "trigger": "after_battle_result_determined"
-            },
-            "bindings": [
-              {
-                "id": "ownPower",
-                "read": "target.base_power",
-                "targetRef": "own"
-              },
-              {
-                "id": "otherPower",
-                "read": "target.base_power",
-                "targetRef": "other"
-              }
-            ],
-            "conditions": [
-              {
-                "type": "source_card_in_zone",
-                "zone": "skill"
-              },
-              {
-                "type": "exists_target",
-                "targetRef": "own"
-              },
-              {
-                "type": "exists_target",
-                "targetRef": "other"
-              }
-            ],
-            "targets": [
-              {
-                "id": "own",
-                "type": "card_instance",
-                "scope": {
-                  "zone": "attack_area",
-                  "owner": "any",
-                  "controller": "self"
-                },
-                "count": {
-                  "min": 1,
-                  "max": 1
-                },
-                "constraints": [
-                  {
-                    "type": "controlled_by_battle_participant"
-                  },
-                  {
-                    "type": "not",
-                    "condition": {
-                      "type": "not_card_type",
-                      "cardType": "basic_attack"
-                    }
-                  },
-                  {
-                    "type": "card_active"
-                  },
-                  {
-                    "type": "not",
-                    "condition": {
-                      "type": "card_face_down"
-                    }
-                  },
-                  {
-                    "type": "has_attribute",
-                    "attribute": "特殊"
-                  }
-                ]
-              },
-              {
-                "id": "other",
-                "type": "card_instance",
-                "scope": {
-                  "zone": "attack_area",
-                  "owner": "any",
-                  "controller": "any"
-                },
-                "count": {
-                  "min": 1,
-                  "max": 1
-                },
-                "constraints": [
-                  {
-                    "type": "controlled_by_battle_participant",
-                    "value": "opponent"
-                  },
-                  {
-                    "type": "not",
-                    "condition": {
-                      "type": "not_card_type",
-                      "cardType": "basic_attack"
-                    }
-                  },
-                  {
-                    "type": "card_active"
-                  },
-                  {
-                    "type": "not",
-                    "condition": {
-                      "type": "card_face_down"
-                    }
-                  },
-                  {
-                    "type": "has_attribute",
-                    "attribute": "特殊"
-                  }
-                ]
-              }
-            ],
-            "effects": [
-              {
-                "type": "exchange_cards_to_hands",
-                "target": "own",
-                "targetRef": "other"
-              },
-              {
-                "type": "branch",
-                "branches": [
-                  {
-                    "if": {
-                      "type": "gt",
-                      "left": {
-                        "var": "ownPower"
-                      },
-                      "right": {
-                        "var": "otherPower"
-                      }
-                    },
-                    "then": [
-                      {
-                        "type": "adjust_victory_points",
-                        "amount": 2
-                      }
-                    ]
-                  }
-                ]
-              }
-            ],
-            "cost": [],
-            "ruleModifiers": [],
-            "creates": [],
-            "lifecycle": {},
-            "responseWindow": {
-              "opens": "神授智慧·特殊",
-              "order": "turn_order",
-              "passBehavior": "decline_this_window"
-            },
-            "limit": {
-              "groupId": "sc-chiron-2.exchange"
-            },
-            "visibility": {},
-            "execution": {
-              "mode": "automatic",
-              "allowedOperations": []
-            }
-          },
-          {
-            "id": "sc-chiron-2.exchange.np",
-            "kind": "optional_trigger",
-            "printedClause": "被动/战斗阶段：战斗结束后，你可选择你的基础牌和一张与你战斗的对手的相同属性的基础牌；选择的2张牌互相加入对方的手牌中，若你的牌拥有更高的基本威力，获得2点战果。",
-            "activation": {
-              "trigger": "after_battle_result_determined"
-            },
-            "bindings": [
-              {
-                "id": "ownPower",
-                "read": "target.base_power",
-                "targetRef": "own"
-              },
-              {
-                "id": "otherPower",
-                "read": "target.base_power",
-                "targetRef": "other"
-              }
-            ],
-            "conditions": [
-              {
-                "type": "source_card_in_zone",
-                "zone": "skill"
-              },
-              {
-                "type": "exists_target",
-                "targetRef": "own"
-              },
-              {
-                "type": "exists_target",
-                "targetRef": "other"
-              }
-            ],
-            "targets": [
-              {
-                "id": "own",
-                "type": "card_instance",
-                "scope": {
-                  "zone": "attack_area",
-                  "owner": "any",
-                  "controller": "self"
-                },
-                "count": {
-                  "min": 1,
-                  "max": 1
-                },
-                "constraints": [
-                  {
-                    "type": "controlled_by_battle_participant"
-                  },
-                  {
-                    "type": "not",
-                    "condition": {
-                      "type": "not_card_type",
-                      "cardType": "basic_attack"
-                    }
-                  },
-                  {
-                    "type": "card_active"
-                  },
-                  {
-                    "type": "not",
-                    "condition": {
-                      "type": "card_face_down"
-                    }
-                  },
-                  {
-                    "type": "has_attribute",
-                    "attribute": "宝具"
-                  }
-                ]
-              },
-              {
-                "id": "other",
-                "type": "card_instance",
-                "scope": {
-                  "zone": "attack_area",
-                  "owner": "any",
-                  "controller": "any"
-                },
-                "count": {
-                  "min": 1,
-                  "max": 1
-                },
-                "constraints": [
-                  {
-                    "type": "controlled_by_battle_participant",
-                    "value": "opponent"
-                  },
-                  {
-                    "type": "not",
-                    "condition": {
-                      "type": "not_card_type",
-                      "cardType": "basic_attack"
-                    }
-                  },
-                  {
-                    "type": "card_active"
-                  },
-                  {
-                    "type": "not",
-                    "condition": {
-                      "type": "card_face_down"
-                    }
-                  },
-                  {
-                    "type": "has_attribute",
-                    "attribute": "宝具"
-                  }
-                ]
-              }
-            ],
-            "effects": [
-              {
-                "type": "exchange_cards_to_hands",
-                "target": "own",
-                "targetRef": "other"
-              },
-              {
-                "type": "branch",
-                "branches": [
-                  {
-                    "if": {
-                      "type": "gt",
-                      "left": {
-                        "var": "ownPower"
-                      },
-                      "right": {
-                        "var": "otherPower"
-                      }
-                    },
-                    "then": [
-                      {
-                        "type": "adjust_victory_points",
-                        "amount": 2
-                      }
-                    ]
-                  }
-                ]
-              }
-            ],
-            "cost": [],
-            "ruleModifiers": [],
-            "creates": [],
-            "lifecycle": {},
-            "responseWindow": {
-              "opens": "神授智慧·宝具",
-              "order": "turn_order",
-              "passBehavior": "decline_this_window"
-            },
-            "limit": {
-              "groupId": "sc-chiron-2.exchange"
-            },
+            "limit": {},
             "visibility": {},
             "execution": {
               "mode": "automatic",
@@ -70502,13 +70178,42 @@
         "abilities": [
           {
             "id": "sc-arthur-3.noble-bloom",
-            "kind": "optional_trigger",
+            "kind": "passive",
             "printedClause": "宝具绽放-被动/战斗阶段：若你于本回合打出了你战斗中魔力消耗最高的宝具攻击，获得1点战果。",
             "activation": {
               "phase": "combat",
+              "opens": "controller_combat_action_window"
+            },
+            "conditions": [],
+            "targets": [],
+            "effects": [],
+            "cost": [],
+            "ruleModifiers": [],
+            "creates": [],
+            "lifecycle": {},
+            "responseWindow": {
+              "order": "turn_order",
+              "passBehavior": "decline_this_window"
+            },
+            "limit": {},
+            "visibility": {},
+            "execution": {
+              "mode": "automatic",
+              "allowedOperations": []
+            }
+          },
+          {
+            "id": "sc-arthur-3.noble-bloom.settle",
+            "kind": "forced_trigger",
+            "printedClause": "宝具绽放-被动/战斗阶段：若你于本回合打出了你战斗中魔力消耗最高的宝具攻击，获得1点战果。",
+            "activation": {
               "trigger": "after_battle_result_determined"
             },
             "conditions": [
+              {
+                "type": "source_phase_ability_used_this_round",
+                "abilityId": "sc-arthur-3.noble-bloom"
+              },
               {
                 "type": "controller_played_highest_cost_noble_phantasm_in_battle_this_round"
               }
@@ -70526,7 +70231,6 @@
             "creates": [],
             "lifecycle": {},
             "responseWindow": {
-              "opens": "after_battle_result_determined",
               "order": "turn_order",
               "passBehavior": "decline_this_window"
             },
@@ -70534,24 +70238,21 @@
             "visibility": {},
             "execution": {
               "mode": "automatic",
-              "allowedOperations": [
-                "adjust-mana",
-                "adjust-victory-points",
-                "move-card",
-                "create-status",
-                "skip-ability"
-              ]
+              "allowedOperations": []
             }
           },
           {
             "id": "sc-arthur-3.noble-bloom-extra-vp",
-            "kind": "optional_trigger",
+            "kind": "forced_trigger",
             "printedClause": "若其消耗≥4，你额外获得1点战果。",
             "activation": {
-              "phase": "combat",
               "trigger": "after_battle_result_determined"
             },
             "conditions": [
+              {
+                "type": "source_phase_ability_used_this_round",
+                "abilityId": "sc-arthur-3.noble-bloom"
+              },
               {
                 "type": "controller_played_highest_cost_noble_phantasm_in_battle_this_round"
               },
@@ -70573,7 +70274,6 @@
             "creates": [],
             "lifecycle": {},
             "responseWindow": {
-              "opens": "after_battle_result_determined",
               "order": "turn_order",
               "passBehavior": "decline_this_window"
             },
@@ -70581,13 +70281,7 @@
             "visibility": {},
             "execution": {
               "mode": "automatic",
-              "allowedOperations": [
-                "adjust-mana",
-                "adjust-victory-points",
-                "move-card",
-                "create-status",
-                "skip-ability"
-              ]
+              "allowedOperations": []
             }
           },
           {
@@ -73467,13 +73161,42 @@
         "abilities": [
           {
             "id": "sc-saber-1.noble-bloom",
-            "kind": "optional_trigger",
+            "kind": "passive",
             "printedClause": "【宝具绽放】被动/战斗阶段：若你于本回合打出了魔耗最高的宝具攻击，获1战果。",
             "activation": {
               "phase": "combat",
+              "opens": "controller_combat_action_window"
+            },
+            "conditions": [],
+            "targets": [],
+            "effects": [],
+            "cost": [],
+            "ruleModifiers": [],
+            "creates": [],
+            "lifecycle": {},
+            "responseWindow": {
+              "order": "turn_order",
+              "passBehavior": "decline_this_window"
+            },
+            "limit": {},
+            "visibility": {},
+            "execution": {
+              "mode": "automatic",
+              "allowedOperations": []
+            }
+          },
+          {
+            "id": "sc-saber-1.noble-bloom.settle",
+            "kind": "forced_trigger",
+            "printedClause": "【宝具绽放】被动/战斗阶段：若你于本回合打出了魔耗最高的宝具攻击，获1战果。",
+            "activation": {
               "trigger": "after_battle_result_determined"
             },
             "conditions": [
+              {
+                "type": "source_phase_ability_used_this_round",
+                "abilityId": "sc-saber-1.noble-bloom"
+              },
               {
                 "type": "controller_played_highest_cost_noble_phantasm_in_battle_this_round"
               }
@@ -73491,7 +73214,6 @@
             "creates": [],
             "lifecycle": {},
             "responseWindow": {
-              "opens": "after_battle_result_determined",
               "order": "turn_order",
               "passBehavior": "decline_this_window"
             },
@@ -73499,24 +73221,21 @@
             "visibility": {},
             "execution": {
               "mode": "automatic",
-              "allowedOperations": [
-                "adjust-mana",
-                "adjust-victory-points",
-                "move-card",
-                "create-status",
-                "skip-ability"
-              ]
+              "allowedOperations": []
             }
           },
           {
             "id": "sc-saber-1.noble-bloom-extra-vp",
-            "kind": "optional_trigger",
+            "kind": "forced_trigger",
             "printedClause": "若其消耗≥4，额外获1战果。",
             "activation": {
-              "phase": "combat",
               "trigger": "after_battle_result_determined"
             },
             "conditions": [
+              {
+                "type": "source_phase_ability_used_this_round",
+                "abilityId": "sc-saber-1.noble-bloom"
+              },
               {
                 "type": "controller_played_highest_cost_noble_phantasm_in_battle_this_round"
               },
@@ -73538,7 +73257,6 @@
             "creates": [],
             "lifecycle": {},
             "responseWindow": {
-              "opens": "after_battle_result_determined",
               "order": "turn_order",
               "passBehavior": "decline_this_window"
             },
@@ -73546,13 +73264,7 @@
             "visibility": {},
             "execution": {
               "mode": "automatic",
-              "allowedOperations": [
-                "adjust-mana",
-                "adjust-victory-points",
-                "move-card",
-                "create-status",
-                "skip-ability"
-              ]
+              "allowedOperations": []
             }
           },
           {
@@ -75442,15 +75154,59 @@
         "abilities": [
           {
             "id": "sc-mordred-3.noble-bloom",
-            "kind": "optional_trigger",
+            "kind": "passive",
             "printedClause": "宝具绽放-被动/战斗阶段：若你于本回合打出了你战斗中魔力消耗最高的宝具攻击，获得1点战果。\n若其消耗≥4，你额外获得1点战果。",
             "activation": {
               "phase": "combat",
+              "opens": "controller_combat_action_window"
+            },
+            "conditions": [
+              {
+                "type": "or",
+                "conditions": [
+                  {
+                    "type": "source_card_in_zone",
+                    "zone": "hand"
+                  },
+                  {
+                    "type": "source_card_in_zone",
+                    "zone": "skill"
+                  },
+                  {
+                    "type": "source_card_in_zone",
+                    "zone": "attack_area"
+                  }
+                ]
+              }
+            ],
+            "targets": [],
+            "effects": [],
+            "cost": [],
+            "ruleModifiers": [],
+            "creates": [],
+            "lifecycle": {},
+            "responseWindow": {
+              "order": "turn_order",
+              "passBehavior": "decline_this_window"
+            },
+            "limit": {},
+            "visibility": {},
+            "execution": {
+              "mode": "automatic",
+              "allowedOperations": []
+            }
+          },
+          {
+            "id": "sc-mordred-3.noble-bloom.settle",
+            "kind": "forced_trigger",
+            "printedClause": "宝具绽放-被动/战斗阶段：若你于本回合打出了你战斗中魔力消耗最高的宝具攻击，获得1点战果。\n若其消耗≥4，你额外获得1点战果。",
+            "activation": {
               "trigger": "after_battle_result_determined"
             },
             "conditions": [
               {
-                "type": "controller_played_highest_cost_noble_phantasm_in_battle_this_round"
+                "type": "source_phase_ability_used_this_round",
+                "abilityId": "sc-mordred-3.noble-bloom"
               },
               {
                 "type": "or",
@@ -75468,6 +75224,9 @@
                     "zone": "attack_area"
                   }
                 ]
+              },
+              {
+                "type": "controller_played_highest_cost_noble_phantasm_in_battle_this_round"
               }
             ],
             "targets": [],
@@ -75505,25 +75264,14 @@
             "creates": [],
             "lifecycle": {},
             "responseWindow": {
-              "opens": "after_battle_result_determined",
               "order": "turn_order",
               "passBehavior": "decline_this_window"
             },
-            "limit": {
-              "type": "per_round",
-              "uses": 1,
-              "scope": "this_card"
-            },
+            "limit": {},
             "visibility": {},
             "execution": {
               "mode": "automatic",
-              "allowedOperations": [
-                "adjust-mana",
-                "adjust-victory-points",
-                "move-card",
-                "create-status",
-                "skip-ability"
-              ]
+              "allowedOperations": []
             }
           },
           {
@@ -80377,13 +80125,45 @@
           },
           {
             "id": "sc-diarmuid-1.set-aside",
-            "kind": "optional_trigger",
+            "kind": "phase_action",
+            "printedClause": "战斗阶段：若你赢得战斗，所有因此战败的从者随机移除一张未激活的技能牌。当你被淘汰时，他们重新获得该技能。",
+            "activation": {
+              "phase": "combat",
+              "opens": "controller_combat_action_window",
+              "requiresSourceState": "active"
+            },
+            "conditions": [],
+            "targets": [],
+            "effects": [],
+            "cost": [],
+            "ruleModifiers": [],
+            "creates": [],
+            "lifecycle": {},
+            "responseWindow": {
+              "order": "turn_order",
+              "passBehavior": "decline_this_window"
+            },
+            "limit": {},
+            "visibility": {},
+            "execution": {
+              "mode": "automatic",
+              "allowedOperations": []
+            }
+          },
+          {
+            "id": "sc-diarmuid-1.set-aside.settle",
+            "kind": "forced_trigger",
             "printedClause": "战斗阶段：若你赢得战斗，所有因此战败的从者随机移除一张未激活的技能牌。当你被淘汰时，他们重新获得该技能。",
             "activation": {
               "trigger": "after_controller_wins_battle",
               "requiresSourceState": "active"
             },
-            "conditions": [],
+            "conditions": [
+              {
+                "type": "source_phase_ability_used_this_round",
+                "abilityId": "sc-diarmuid-1.set-aside"
+              }
+            ],
             "targets": [],
             "effects": [
               {
@@ -80404,7 +80184,6 @@
             "creates": [],
             "lifecycle": {},
             "responseWindow": {
-              "opens": "after_controller_wins_battle",
               "order": "turn_order",
               "passBehavior": "decline_this_window"
             },
@@ -83918,15 +83697,59 @@
         "abilities": [
           {
             "id": "sc-bedivere-1.noble-bloom",
-            "kind": "optional_trigger",
+            "kind": "passive",
             "printedClause": "宝具绽放-被动/战斗阶段：若你于本回合打出了你战斗中魔力消耗最高的宝具攻击，获得1点战果。\n若其消耗≥4，你额外获得1点战果。",
             "activation": {
               "phase": "combat",
+              "opens": "controller_combat_action_window"
+            },
+            "conditions": [
+              {
+                "type": "or",
+                "conditions": [
+                  {
+                    "type": "source_card_in_zone",
+                    "zone": "hand"
+                  },
+                  {
+                    "type": "source_card_in_zone",
+                    "zone": "skill"
+                  },
+                  {
+                    "type": "source_card_in_zone",
+                    "zone": "attack_area"
+                  }
+                ]
+              }
+            ],
+            "targets": [],
+            "effects": [],
+            "cost": [],
+            "ruleModifiers": [],
+            "creates": [],
+            "lifecycle": {},
+            "responseWindow": {
+              "order": "turn_order",
+              "passBehavior": "decline_this_window"
+            },
+            "limit": {},
+            "visibility": {},
+            "execution": {
+              "mode": "automatic",
+              "allowedOperations": []
+            }
+          },
+          {
+            "id": "sc-bedivere-1.noble-bloom.settle",
+            "kind": "forced_trigger",
+            "printedClause": "宝具绽放-被动/战斗阶段：若你于本回合打出了你战斗中魔力消耗最高的宝具攻击，获得1点战果。\n若其消耗≥4，你额外获得1点战果。",
+            "activation": {
               "trigger": "after_battle_result_determined"
             },
             "conditions": [
               {
-                "type": "controller_played_highest_cost_noble_phantasm_in_battle_this_round"
+                "type": "source_phase_ability_used_this_round",
+                "abilityId": "sc-bedivere-1.noble-bloom"
               },
               {
                 "type": "or",
@@ -83944,6 +83767,9 @@
                     "zone": "attack_area"
                   }
                 ]
+              },
+              {
+                "type": "controller_played_highest_cost_noble_phantasm_in_battle_this_round"
               }
             ],
             "targets": [],
@@ -83981,25 +83807,14 @@
             "creates": [],
             "lifecycle": {},
             "responseWindow": {
-              "opens": "after_battle_result_determined",
               "order": "turn_order",
               "passBehavior": "decline_this_window"
             },
-            "limit": {
-              "type": "per_round",
-              "uses": 1,
-              "scope": "this_card"
-            },
+            "limit": {},
             "visibility": {},
             "execution": {
               "mode": "automatic",
-              "allowedOperations": [
-                "adjust-mana",
-                "adjust-victory-points",
-                "move-card",
-                "create-status",
-                "skip-ability"
-              ]
+              "allowedOperations": []
             }
           },
           {
@@ -84944,15 +84759,59 @@
         "abilities": [
           {
             "id": "sc-gawain-3.noble-bloom",
-            "kind": "optional_trigger",
+            "kind": "passive",
             "printedClause": "宝具绽放-被动/战斗阶段：若你于本回合打出了你战斗中魔力消耗最高的宝具攻击，获得1点战果。\n若其消耗≥4，你额外获得1点战果。",
             "activation": {
               "phase": "combat",
+              "opens": "controller_combat_action_window"
+            },
+            "conditions": [
+              {
+                "type": "or",
+                "conditions": [
+                  {
+                    "type": "source_card_in_zone",
+                    "zone": "hand"
+                  },
+                  {
+                    "type": "source_card_in_zone",
+                    "zone": "skill"
+                  },
+                  {
+                    "type": "source_card_in_zone",
+                    "zone": "attack_area"
+                  }
+                ]
+              }
+            ],
+            "targets": [],
+            "effects": [],
+            "cost": [],
+            "ruleModifiers": [],
+            "creates": [],
+            "lifecycle": {},
+            "responseWindow": {
+              "order": "turn_order",
+              "passBehavior": "decline_this_window"
+            },
+            "limit": {},
+            "visibility": {},
+            "execution": {
+              "mode": "automatic",
+              "allowedOperations": []
+            }
+          },
+          {
+            "id": "sc-gawain-3.noble-bloom.settle",
+            "kind": "forced_trigger",
+            "printedClause": "宝具绽放-被动/战斗阶段：若你于本回合打出了你战斗中魔力消耗最高的宝具攻击，获得1点战果。\n若其消耗≥4，你额外获得1点战果。",
+            "activation": {
               "trigger": "after_battle_result_determined"
             },
             "conditions": [
               {
-                "type": "controller_played_highest_cost_noble_phantasm_in_battle_this_round"
+                "type": "source_phase_ability_used_this_round",
+                "abilityId": "sc-gawain-3.noble-bloom"
               },
               {
                 "type": "or",
@@ -84970,6 +84829,9 @@
                     "zone": "attack_area"
                   }
                 ]
+              },
+              {
+                "type": "controller_played_highest_cost_noble_phantasm_in_battle_this_round"
               }
             ],
             "targets": [],
@@ -85007,25 +84869,14 @@
             "creates": [],
             "lifecycle": {},
             "responseWindow": {
-              "opens": "after_battle_result_determined",
               "order": "turn_order",
               "passBehavior": "decline_this_window"
             },
-            "limit": {
-              "type": "per_round",
-              "uses": 1,
-              "scope": "this_card"
-            },
+            "limit": {},
             "visibility": {},
             "execution": {
               "mode": "automatic",
-              "allowedOperations": [
-                "adjust-mana",
-                "adjust-victory-points",
-                "move-card",
-                "create-status",
-                "skip-ability"
-              ]
+              "allowedOperations": []
             }
           },
           {
@@ -86697,13 +86548,52 @@
         "abilities": [
           {
             "id": "sc-danzou-2.tactical-reconstruction",
-            "kind": "optional_trigger",
+            "kind": "phase_action",
+            "printedClause": "战术重构－战斗阶段：若你获胜，隐藏真名并抽4张牌。",
+            "activation": {
+              "phase": "combat",
+              "opens": "controller_combat_action_window",
+              "requiresSourceState": "active"
+            },
+            "conditions": [
+              {
+                "type": "source_owned"
+              },
+              {
+                "type": "source_card_in_zone",
+                "zone": "attack_area"
+              }
+            ],
+            "targets": [],
+            "effects": [],
+            "cost": [],
+            "ruleModifiers": [],
+            "creates": [],
+            "lifecycle": {},
+            "responseWindow": {
+              "order": "turn_order",
+              "passBehavior": "decline_this_window"
+            },
+            "limit": {},
+            "visibility": {},
+            "execution": {
+              "mode": "automatic",
+              "allowedOperations": []
+            }
+          },
+          {
+            "id": "sc-danzou-2.tactical-reconstruction.settle",
+            "kind": "forced_trigger",
             "printedClause": "战术重构－战斗阶段：若你获胜，隐藏真名并抽4张牌。",
             "activation": {
               "trigger": "after_controller_wins_battle",
               "requiresSourceState": "active"
             },
             "conditions": [
+              {
+                "type": "source_phase_ability_used_this_round",
+                "abilityId": "sc-danzou-2.tactical-reconstruction"
+              },
               {
                 "type": "source_owned"
               },
@@ -86727,7 +86617,6 @@
             "creates": [],
             "lifecycle": {},
             "responseWindow": {
-              "opens": "after_controller_wins_battle",
               "order": "turn_order",
               "passBehavior": "decline_this_window"
             },
@@ -87167,15 +87056,59 @@
         "abilities": [
           {
             "id": "sc-altera-3.noble-bloom",
-            "kind": "optional_trigger",
+            "kind": "passive",
             "printedClause": "宝具绽放-被动/战斗阶段：若你于本回合打出了你战斗中魔力消耗最高的宝具攻击，获得1点战果。\n若其消耗≥4，你额外获得1点战果。",
             "activation": {
               "phase": "combat",
+              "opens": "controller_combat_action_window"
+            },
+            "conditions": [
+              {
+                "type": "or",
+                "conditions": [
+                  {
+                    "type": "source_card_in_zone",
+                    "zone": "hand"
+                  },
+                  {
+                    "type": "source_card_in_zone",
+                    "zone": "skill"
+                  },
+                  {
+                    "type": "source_card_in_zone",
+                    "zone": "attack_area"
+                  }
+                ]
+              }
+            ],
+            "targets": [],
+            "effects": [],
+            "cost": [],
+            "ruleModifiers": [],
+            "creates": [],
+            "lifecycle": {},
+            "responseWindow": {
+              "order": "turn_order",
+              "passBehavior": "decline_this_window"
+            },
+            "limit": {},
+            "visibility": {},
+            "execution": {
+              "mode": "automatic",
+              "allowedOperations": []
+            }
+          },
+          {
+            "id": "sc-altera-3.noble-bloom.settle",
+            "kind": "forced_trigger",
+            "printedClause": "宝具绽放-被动/战斗阶段：若你于本回合打出了你战斗中魔力消耗最高的宝具攻击，获得1点战果。\n若其消耗≥4，你额外获得1点战果。",
+            "activation": {
               "trigger": "after_battle_result_determined"
             },
             "conditions": [
               {
-                "type": "controller_played_highest_cost_noble_phantasm_in_battle_this_round"
+                "type": "source_phase_ability_used_this_round",
+                "abilityId": "sc-altera-3.noble-bloom"
               },
               {
                 "type": "or",
@@ -87193,6 +87126,9 @@
                     "zone": "attack_area"
                   }
                 ]
+              },
+              {
+                "type": "controller_played_highest_cost_noble_phantasm_in_battle_this_round"
               }
             ],
             "targets": [],
@@ -87230,25 +87166,14 @@
             "creates": [],
             "lifecycle": {},
             "responseWindow": {
-              "opens": "after_battle_result_determined",
               "order": "turn_order",
               "passBehavior": "decline_this_window"
             },
-            "limit": {
-              "type": "per_round",
-              "uses": 1,
-              "scope": "this_card"
-            },
+            "limit": {},
             "visibility": {},
             "execution": {
               "mode": "automatic",
-              "allowedOperations": [
-                "adjust-mana",
-                "adjust-victory-points",
-                "move-card",
-                "create-status",
-                "skip-ability"
-              ]
+              "allowedOperations": []
             }
           },
           {
@@ -88388,13 +88313,48 @@
         "abilities": [
           {
             "id": "wounded-beast-roar-reward",
-            "kind": "residual",
+            "kind": "phase_action",
+            "printedClause": "受虐之荣光-战斗阶段：战斗后获得X点战果，X为与你交战的任意一名对手的合计威力的五分之一（向下取整）。",
+            "activation": {
+              "phase": "combat",
+              "opens": "controller_combat_action_window",
+              "requiresSourceState": "active"
+            },
+            "conditions": [
+              {
+                "type": "source_active"
+              }
+            ],
+            "targets": [],
+            "effects": [],
+            "cost": [],
+            "ruleModifiers": [],
+            "creates": [],
+            "lifecycle": {},
+            "responseWindow": {
+              "order": "turn_order",
+              "passBehavior": "decline_this_window"
+            },
+            "limit": {},
+            "visibility": {},
+            "execution": {
+              "mode": "automatic",
+              "allowedOperations": []
+            }
+          },
+          {
+            "id": "wounded-beast-roar-reward.settle",
+            "kind": "forced_trigger",
             "printedClause": "受虐之荣光-战斗阶段：战斗后获得X点战果，X为与你交战的任意一名对手的合计威力的五分之一（向下取整）。",
             "activation": {
               "trigger": "after_battle_result_determined",
               "requiresSourceState": "active"
             },
             "conditions": [
+              {
+                "type": "source_phase_ability_used_this_round",
+                "abilityId": "wounded-beast-roar-reward"
+              },
               {
                 "type": "source_active"
               },
@@ -88405,8 +88365,7 @@
             "targets": [],
             "effects": [
               {
-                "type": "combat_opponent_power_vp_reward",
-                "optional": true
+                "type": "combat_opponent_power_vp_reward"
               }
             ],
             "cost": [],
@@ -88423,13 +88382,7 @@
             "visibility": {},
             "execution": {
               "mode": "automatic",
-              "allowedOperations": [
-                "adjust-mana",
-                "adjust-victory-points",
-                "move-card",
-                "create-status",
-                "skip-ability"
-              ]
+              "allowedOperations": []
             }
           }
         ],
@@ -89853,13 +89806,44 @@
           },
           {
             "id": "sc-mechaeli-2.uncontested-win",
-            "kind": "optional_trigger",
+            "kind": "phase_action",
+            "printedClause": "战斗阶段：若你在未交战的情况下赢得战斗胜利，获得4点战果。",
+            "activation": {
+              "phase": "combat",
+              "opens": "controller_combat_action_window",
+              "requiresSourceState": "active"
+            },
+            "conditions": [],
+            "targets": [],
+            "effects": [],
+            "cost": [],
+            "ruleModifiers": [],
+            "creates": [],
+            "lifecycle": {},
+            "responseWindow": {
+              "order": "turn_order",
+              "passBehavior": "decline_this_window"
+            },
+            "limit": {},
+            "visibility": {},
+            "execution": {
+              "mode": "automatic",
+              "allowedOperations": []
+            }
+          },
+          {
+            "id": "sc-mechaeli-2.uncontested-win.settle",
+            "kind": "forced_trigger",
             "printedClause": "战斗阶段：若你在未交战的情况下赢得战斗胜利，获得4点战果。",
             "activation": {
               "trigger": "after_controller_wins_battle",
               "requiresSourceState": "active"
             },
             "conditions": [
+              {
+                "type": "source_phase_ability_used_this_round",
+                "abilityId": "sc-mechaeli-2.uncontested-win"
+              },
               {
                 "type": "controller_alone_at_battlefield"
               }
@@ -89877,7 +89861,6 @@
             "creates": [],
             "lifecycle": {},
             "responseWindow": {
-              "opens": "after_controller_wins_battle",
               "order": "turn_order",
               "passBehavior": "decline_this_window"
             },
@@ -90874,15 +90857,59 @@
         "abilities": [
           {
             "id": "sc-saitou-1.noble-bloom",
-            "kind": "optional_trigger",
+            "kind": "passive",
             "printedClause": "宝具绽放-被动/战斗阶段：若你于本回合打出了你战斗中魔力消耗最高的宝具攻击，获得1点战果。\n若其消耗≥4，你额外获得1点战果。",
             "activation": {
               "phase": "combat",
+              "opens": "controller_combat_action_window"
+            },
+            "conditions": [
+              {
+                "type": "or",
+                "conditions": [
+                  {
+                    "type": "source_card_in_zone",
+                    "zone": "hand"
+                  },
+                  {
+                    "type": "source_card_in_zone",
+                    "zone": "skill"
+                  },
+                  {
+                    "type": "source_card_in_zone",
+                    "zone": "attack_area"
+                  }
+                ]
+              }
+            ],
+            "targets": [],
+            "effects": [],
+            "cost": [],
+            "ruleModifiers": [],
+            "creates": [],
+            "lifecycle": {},
+            "responseWindow": {
+              "order": "turn_order",
+              "passBehavior": "decline_this_window"
+            },
+            "limit": {},
+            "visibility": {},
+            "execution": {
+              "mode": "automatic",
+              "allowedOperations": []
+            }
+          },
+          {
+            "id": "sc-saitou-1.noble-bloom.settle",
+            "kind": "forced_trigger",
+            "printedClause": "宝具绽放-被动/战斗阶段：若你于本回合打出了你战斗中魔力消耗最高的宝具攻击，获得1点战果。\n若其消耗≥4，你额外获得1点战果。",
+            "activation": {
               "trigger": "after_battle_result_determined"
             },
             "conditions": [
               {
-                "type": "controller_played_highest_cost_noble_phantasm_in_battle_this_round"
+                "type": "source_phase_ability_used_this_round",
+                "abilityId": "sc-saitou-1.noble-bloom"
               },
               {
                 "type": "or",
@@ -90900,6 +90927,9 @@
                     "zone": "attack_area"
                   }
                 ]
+              },
+              {
+                "type": "controller_played_highest_cost_noble_phantasm_in_battle_this_round"
               }
             ],
             "targets": [],
@@ -90937,25 +90967,14 @@
             "creates": [],
             "lifecycle": {},
             "responseWindow": {
-              "opens": "after_battle_result_determined",
               "order": "turn_order",
               "passBehavior": "decline_this_window"
             },
-            "limit": {
-              "type": "per_round",
-              "uses": 1,
-              "scope": "this_card"
-            },
+            "limit": {},
             "visibility": {},
             "execution": {
               "mode": "automatic",
-              "allowedOperations": [
-                "adjust-mana",
-                "adjust-victory-points",
-                "move-card",
-                "create-status",
-                "skip-ability"
-              ]
+              "allowedOperations": []
             }
           },
           {
@@ -92689,14 +92708,44 @@
         "abilities": [
           {
             "id": "exorcism-uncontested-win",
-            "kind": "optional_trigger",
+            "kind": "phase_action",
             "printedClause": "驱魔-战斗阶段：若你赢得一场未进行争夺战的战斗，获得等于你地利位置数的战果",
             "activation": {
               "phase": "combat",
+              "opens": "controller_combat_action_window",
+              "requiresSourceState": "active"
+            },
+            "conditions": [],
+            "targets": [],
+            "effects": [],
+            "cost": [],
+            "ruleModifiers": [],
+            "creates": [],
+            "lifecycle": {},
+            "responseWindow": {
+              "order": "turn_order",
+              "passBehavior": "decline_this_window"
+            },
+            "limit": {},
+            "visibility": {},
+            "execution": {
+              "mode": "automatic",
+              "allowedOperations": []
+            }
+          },
+          {
+            "id": "exorcism-uncontested-win.settle",
+            "kind": "forced_trigger",
+            "printedClause": "驱魔-战斗阶段：若你赢得一场未进行争夺战的战斗，获得等于你地利位置数的战果",
+            "activation": {
               "trigger": "after_controller_wins_battle",
               "requiresSourceState": "active"
             },
             "conditions": [
+              {
+                "type": "source_phase_ability_used_this_round",
+                "abilityId": "exorcism-uncontested-win"
+              },
               {
                 "type": "controller_alone_at_battlefield"
               }
@@ -92716,7 +92765,6 @@
             "creates": [],
             "lifecycle": {},
             "responseWindow": {
-              "opens": "after_controller_wins_battle",
               "order": "turn_order",
               "passBehavior": "decline_this_window"
             },
@@ -92724,13 +92772,7 @@
             "visibility": {},
             "execution": {
               "mode": "automatic",
-              "allowedOperations": [
-                "adjust-mana",
-                "adjust-victory-points",
-                "move-card",
-                "create-status",
-                "skip-ability"
-              ]
+              "allowedOperations": []
             }
           },
           {
@@ -108819,11 +108861,11 @@
       "master.goredolf": "master.goredolf.command-spell",
       "master.ryuunosuke": "master.ryuunosuke.command-spell"
     },
-    "definitionHash": "9ae0190a6f08f87f8821d8222d8a8ecfa99c85f57afa159af7637c4b6cc6652c",
+    "definitionHash": "63b38e6557c12ba888c3e464aab7ef729fe22b9600c3ab7f11848ab61d258181",
     "contentIdentity": {
       "packId": "fd-playtest-v1",
       "version": 1,
-      "definitionHash": "9ae0190a6f08f87f8821d8222d8a8ecfa99c85f57afa159af7637c4b6cc6652c"
+      "definitionHash": "63b38e6557c12ba888c3e464aab7ef729fe22b9600c3ab7f11848ab61d258181"
     },
     "sourceMap": {
       "master.kayneth.skill.double-master": {
@@ -110272,12 +110314,19 @@
         "abilityIndex": 1,
         "path": "archives[16].cards[4].abilities[1]"
       },
-      "master.zouken.skill.s4#zouken.s4.insect-body": {
+      "master.zouken.skill.s4#zouken.pseudo-vampire.battle-end.settle": {
         "archiveId": "master.zouken",
         "archiveIndex": 16,
         "cardIndex": 4,
         "abilityIndex": 2,
         "path": "archives[16].cards[4].abilities[2]"
+      },
+      "master.zouken.skill.s4#zouken.s4.insect-body": {
+        "archiveId": "master.zouken",
+        "archiveIndex": 16,
+        "cardIndex": 4,
+        "abilityIndex": 3,
+        "path": "archives[16].cards[4].abilities[3]"
       },
       "master.zouken.skill.ascension": {
         "archiveId": "master.zouken",
@@ -110425,6 +110474,13 @@
         "abilityIndex": 1,
         "path": "archives[18].cards[3].abilities[1]"
       },
+      "master.bazett.skill.s1c#bazett.s1c.win-vp.settle": {
+        "archiveId": "master.bazett",
+        "archiveIndex": 18,
+        "cardIndex": 3,
+        "abilityIndex": 2,
+        "path": "archives[18].cards[3].abilities[2]"
+      },
       "master.bazett.skill.s1d": {
         "archiveId": "master.bazett",
         "archiveIndex": 18,
@@ -110503,6 +110559,13 @@
         "cardIndex": 8,
         "abilityIndex": 1,
         "path": "archives[18].cards[8].abilities[1]"
+      },
+      "master.bazett.skill.s5#bazett.s5.win-vp.settle": {
+        "archiveId": "master.bazett",
+        "archiveIndex": 18,
+        "cardIndex": 8,
+        "abilityIndex": 2,
+        "path": "archives[18].cards[8].abilities[2]"
       },
       "master.bazett.skill.ascension": {
         "archiveId": "master.bazett",
@@ -111157,6 +111220,13 @@
         "abilityIndex": 0,
         "path": "archives[26].cards[5].abilities[0]"
       },
+      "master.chaos.skill.s6#chaos.s6.giant.settle": {
+        "archiveId": "master.chaos",
+        "archiveIndex": 26,
+        "cardIndex": 5,
+        "abilityIndex": 1,
+        "path": "archives[26].cards[5].abilities[1]"
+      },
       "master.chaos.skill.s7": {
         "archiveId": "master.chaos",
         "archiveIndex": 26,
@@ -111169,6 +111239,13 @@
         "cardIndex": 6,
         "abilityIndex": 0,
         "path": "archives[26].cards[6].abilities[0]"
+      },
+      "master.chaos.skill.s7#chaos.s7.sacrifice.settle": {
+        "archiveId": "master.chaos",
+        "archiveIndex": 26,
+        "cardIndex": 6,
+        "abilityIndex": 1,
+        "path": "archives[26].cards[6].abilities[1]"
       },
       "master.chaos.skill.s8": {
         "archiveId": "master.chaos",
@@ -111751,12 +111828,19 @@
         "abilityIndex": 1,
         "path": "archives[30].cards[7].abilities[1]"
       },
-      "master.sion.skill.s7#sion.s7.independent-loss": {
+      "master.sion.skill.s7#sion.s7.independent-battle.settle": {
         "archiveId": "master.sion",
         "archiveIndex": 30,
         "cardIndex": 7,
         "abilityIndex": 2,
         "path": "archives[30].cards[7].abilities[2]"
+      },
+      "master.sion.skill.s7#sion.s7.independent-loss": {
+        "archiveId": "master.sion",
+        "archiveIndex": 30,
+        "cardIndex": 7,
+        "abilityIndex": 3,
+        "path": "archives[30].cards[7].abilities[3]"
       },
       "master.sion.skill.s8": {
         "archiveId": "master.sion",
@@ -112022,19 +112106,26 @@
         "abilityIndex": 0,
         "path": "archives[30].cards[23].abilities[0]"
       },
-      "master.sion.skill.new-chaldea.magic-resistance-saber#sion.new-chaldea.magic-resistance-saber.noble-bloom-extra-vp": {
+      "master.sion.skill.new-chaldea.magic-resistance-saber#sion.new-chaldea.magic-resistance-saber.noble-bloom.settle": {
         "archiveId": "master.sion",
         "archiveIndex": 30,
         "cardIndex": 23,
         "abilityIndex": 1,
         "path": "archives[30].cards[23].abilities[1]"
       },
-      "master.sion.skill.new-chaldea.magic-resistance-saber#sion.new-chaldea.magic-resistance-saber.magic-resistance": {
+      "master.sion.skill.new-chaldea.magic-resistance-saber#sion.new-chaldea.magic-resistance-saber.noble-bloom-extra-vp": {
         "archiveId": "master.sion",
         "archiveIndex": 30,
         "cardIndex": 23,
         "abilityIndex": 2,
         "path": "archives[30].cards[23].abilities[2]"
+      },
+      "master.sion.skill.new-chaldea.magic-resistance-saber#sion.new-chaldea.magic-resistance-saber.magic-resistance": {
+        "archiveId": "master.sion",
+        "archiveIndex": 30,
+        "cardIndex": 23,
+        "abilityIndex": 3,
+        "path": "archives[30].cards[23].abilities[3]"
       },
       "master.rin.skill.s1": {
         "archiveId": "master.rin",
@@ -112533,6 +112624,13 @@
         "abilityIndex": 1,
         "path": "archives[36].cards[5].abilities[1]"
       },
+      "servant.artoriac.skill.sc-artoriac-6#sc-artoriac-6.gain-vp-if-not-sole-winner.settle": {
+        "archiveId": "servant.artoriac",
+        "archiveIndex": 36,
+        "cardIndex": 5,
+        "abilityIndex": 2,
+        "path": "archives[36].cards[5].abilities[2]"
+      },
       "servant.drake.skill.sc-drake-1": {
         "archiveId": "servant.drake",
         "archiveIndex": 37,
@@ -112720,19 +112818,26 @@
         "abilityIndex": 0,
         "path": "archives[39].cards[2].abilities[0]"
       },
-      "servant.artoria-alt.skill.sc-artoria-alt-3#sc-artoria-alt-3.noble-bloom-extra-vp": {
+      "servant.artoria-alt.skill.sc-artoria-alt-3#sc-artoria-alt-3.noble-bloom.settle": {
         "archiveId": "servant.artoria-alt",
         "archiveIndex": 39,
         "cardIndex": 2,
         "abilityIndex": 1,
         "path": "archives[39].cards[2].abilities[1]"
       },
-      "servant.artoria-alt.skill.sc-artoria-alt-3#sc-artoria-alt-3.magic-resistance": {
+      "servant.artoria-alt.skill.sc-artoria-alt-3#sc-artoria-alt-3.noble-bloom-extra-vp": {
         "archiveId": "servant.artoria-alt",
         "archiveIndex": 39,
         "cardIndex": 2,
         "abilityIndex": 2,
         "path": "archives[39].cards[2].abilities[2]"
+      },
+      "servant.artoria-alt.skill.sc-artoria-alt-3#sc-artoria-alt-3.magic-resistance": {
+        "archiveId": "servant.artoria-alt",
+        "archiveIndex": 39,
+        "cardIndex": 2,
+        "abilityIndex": 3,
+        "path": "archives[39].cards[2].abilities[3]"
       },
       "servant.ereshkigal.skill.sc-ereshkigal-1": {
         "archiveId": "servant.ereshkigal",
@@ -114039,6 +114144,13 @@
         "abilityIndex": 2,
         "path": "archives[58].cards[1].abilities[2]"
       },
+      "servant.stheno.skill.sc-stheno-2#goddess-smile-win-reward.settle": {
+        "archiveId": "servant.stheno",
+        "archiveIndex": 58,
+        "cardIndex": 1,
+        "abilityIndex": 3,
+        "path": "archives[58].cards[1].abilities[3]"
+      },
       "servant.stheno.skill.sc-stheno-3": {
         "archiveId": "servant.stheno",
         "archiveIndex": 58,
@@ -114463,6 +114575,13 @@
         "abilityIndex": 1,
         "path": "archives[66].cards[0].abilities[1]"
       },
+      "servant.carmilla.skill.sc-carmilla-1#servant.carmilla.skill.sc-carmilla-1.vampirism.settle": {
+        "archiveId": "servant.carmilla",
+        "archiveIndex": 66,
+        "cardIndex": 0,
+        "abilityIndex": 2,
+        "path": "archives[66].cards[0].abilities[2]"
+      },
       "servant.carmilla.skill.sc-carmilla-2": {
         "archiveId": "servant.carmilla",
         "archiveIndex": 66,
@@ -114502,6 +114621,13 @@
         "cardIndex": 2,
         "abilityIndex": 1,
         "path": "archives[66].cards[2].abilities[1]"
+      },
+      "servant.carmilla.skill.sc-carmilla-3#servant.carmilla.skill.sc-carmilla-3.steal-weaker-loser.settle": {
+        "archiveId": "servant.carmilla",
+        "archiveIndex": 66,
+        "cardIndex": 2,
+        "abilityIndex": 2,
+        "path": "archives[66].cards[2].abilities[2]"
       },
       "servant.skadi.skill.sc-skadi-1": {
         "archiveId": "servant.skadi",
@@ -115547,6 +115673,13 @@
         "abilityIndex": 2,
         "path": "archives[81].cards[0].abilities[2]"
       },
+      "servant.scathach.skill.sc-scathach-2#sc-scathach-2.death-omen-victory.settle": {
+        "archiveId": "servant.scathach",
+        "archiveIndex": 81,
+        "cardIndex": 0,
+        "abilityIndex": 3,
+        "path": "archives[81].cards[0].abilities[3]"
+      },
       "servant.scathach.skill.sc-scathach-3": {
         "archiveId": "servant.scathach",
         "archiveIndex": 81,
@@ -115600,6 +115733,13 @@
         "cardIndex": 2,
         "abilityIndex": 3,
         "path": "archives[81].cards[2].abilities[3]"
+      },
+      "servant.scathach.skill.sc-scathach-1#sc-scathach-1.defeat-higher-tied.settle": {
+        "archiveId": "servant.scathach",
+        "archiveIndex": 81,
+        "cardIndex": 2,
+        "abilityIndex": 4,
+        "path": "archives[81].cards[2].abilities[4]"
       },
       "servant.shakespeare.skill.sc-shakespeare-2": {
         "archiveId": "servant.shakespeare",
@@ -115947,6 +116087,13 @@
         "abilityIndex": 0,
         "path": "archives[87].cards[2].abilities[0]"
       },
+      "servant.cu.skill.sc-cu-3#sc-cu-3.gouging-soaring-spear.settle": {
+        "archiveId": "servant.cu",
+        "archiveIndex": 87,
+        "cardIndex": 2,
+        "abilityIndex": 1,
+        "path": "archives[87].cards[2].abilities[1]"
+      },
       "servant.chiron.skill.sc-chiron-3": {
         "archiveId": "servant.chiron",
         "archiveIndex": 88,
@@ -115973,47 +116120,19 @@
         "cardIndex": 1,
         "path": "archives[88].cards[1]"
       },
-      "servant.chiron.skill.sc-chiron-2#sc-chiron-2.exchange.strength": {
+      "servant.chiron.skill.sc-chiron-2#sc-chiron-2.exchange": {
         "archiveId": "servant.chiron",
         "archiveIndex": 88,
         "cardIndex": 1,
         "abilityIndex": 0,
         "path": "archives[88].cards[1].abilities[0]"
       },
-      "servant.chiron.skill.sc-chiron-2#sc-chiron-2.exchange.quick": {
+      "servant.chiron.skill.sc-chiron-2#sc-chiron-2.exchange.settle": {
         "archiveId": "servant.chiron",
         "archiveIndex": 88,
         "cardIndex": 1,
         "abilityIndex": 1,
         "path": "archives[88].cards[1].abilities[1]"
-      },
-      "servant.chiron.skill.sc-chiron-2#sc-chiron-2.exchange.agility": {
-        "archiveId": "servant.chiron",
-        "archiveIndex": 88,
-        "cardIndex": 1,
-        "abilityIndex": 2,
-        "path": "archives[88].cards[1].abilities[2]"
-      },
-      "servant.chiron.skill.sc-chiron-2#sc-chiron-2.exchange.magic": {
-        "archiveId": "servant.chiron",
-        "archiveIndex": 88,
-        "cardIndex": 1,
-        "abilityIndex": 3,
-        "path": "archives[88].cards[1].abilities[3]"
-      },
-      "servant.chiron.skill.sc-chiron-2#sc-chiron-2.exchange.special": {
-        "archiveId": "servant.chiron",
-        "archiveIndex": 88,
-        "cardIndex": 1,
-        "abilityIndex": 4,
-        "path": "archives[88].cards[1].abilities[4]"
-      },
-      "servant.chiron.skill.sc-chiron-2#sc-chiron-2.exchange.np": {
-        "archiveId": "servant.chiron",
-        "archiveIndex": 88,
-        "cardIndex": 1,
-        "abilityIndex": 5,
-        "path": "archives[88].cards[1].abilities[5]"
       },
       "servant.chiron.skill.sc-chiron-1": {
         "archiveId": "servant.chiron",
@@ -116115,19 +116234,26 @@
         "abilityIndex": 0,
         "path": "archives[90].cards[0].abilities[0]"
       },
-      "servant.arthur.skill.sc-arthur-3#sc-arthur-3.noble-bloom-extra-vp": {
+      "servant.arthur.skill.sc-arthur-3#sc-arthur-3.noble-bloom.settle": {
         "archiveId": "servant.arthur",
         "archiveIndex": 90,
         "cardIndex": 0,
         "abilityIndex": 1,
         "path": "archives[90].cards[0].abilities[1]"
       },
-      "servant.arthur.skill.sc-arthur-3#sc-arthur-3.magic-resistance": {
+      "servant.arthur.skill.sc-arthur-3#sc-arthur-3.noble-bloom-extra-vp": {
         "archiveId": "servant.arthur",
         "archiveIndex": 90,
         "cardIndex": 0,
         "abilityIndex": 2,
         "path": "archives[90].cards[0].abilities[2]"
+      },
+      "servant.arthur.skill.sc-arthur-3#sc-arthur-3.magic-resistance": {
+        "archiveId": "servant.arthur",
+        "archiveIndex": 90,
+        "cardIndex": 0,
+        "abilityIndex": 3,
+        "path": "archives[90].cards[0].abilities[3]"
       },
       "servant.arthur.skill.sc-arthur-2": {
         "archiveId": "servant.arthur",
@@ -116520,19 +116646,26 @@
         "abilityIndex": 0,
         "path": "archives[95].cards[0].abilities[0]"
       },
-      "servant.saber.skill.sc-saber-1#sc-saber-1.noble-bloom-extra-vp": {
+      "servant.saber.skill.sc-saber-1#sc-saber-1.noble-bloom.settle": {
         "archiveId": "servant.saber",
         "archiveIndex": 95,
         "cardIndex": 0,
         "abilityIndex": 1,
         "path": "archives[95].cards[0].abilities[1]"
       },
-      "servant.saber.skill.sc-saber-1#sc-saber-1.magic-resistance": {
+      "servant.saber.skill.sc-saber-1#sc-saber-1.noble-bloom-extra-vp": {
         "archiveId": "servant.saber",
         "archiveIndex": 95,
         "cardIndex": 0,
         "abilityIndex": 2,
         "path": "archives[95].cards[0].abilities[2]"
+      },
+      "servant.saber.skill.sc-saber-1#sc-saber-1.magic-resistance": {
+        "archiveId": "servant.saber",
+        "archiveIndex": 95,
+        "cardIndex": 0,
+        "abilityIndex": 3,
+        "path": "archives[95].cards[0].abilities[3]"
       },
       "servant.saber.skill.sc-saber-2": {
         "archiveId": "servant.saber",
@@ -116773,12 +116906,19 @@
         "abilityIndex": 0,
         "path": "archives[99].cards[0].abilities[0]"
       },
-      "servant.mordred.skill.sc-mordred-3#sc-mordred-3.magic-resistance": {
+      "servant.mordred.skill.sc-mordred-3#sc-mordred-3.noble-bloom.settle": {
         "archiveId": "servant.mordred",
         "archiveIndex": 99,
         "cardIndex": 0,
         "abilityIndex": 1,
         "path": "archives[99].cards[0].abilities[1]"
+      },
+      "servant.mordred.skill.sc-mordred-3#sc-mordred-3.magic-resistance": {
+        "archiveId": "servant.mordred",
+        "archiveIndex": 99,
+        "cardIndex": 0,
+        "abilityIndex": 2,
+        "path": "archives[99].cards[0].abilities[2]"
       },
       "servant.mordred.skill.sc-mordred-1": {
         "archiveId": "servant.mordred",
@@ -117452,6 +117592,13 @@
         "abilityIndex": 1,
         "path": "archives[110].cards[0].abilities[1]"
       },
+      "servant.diarmuid.skill.sc-diarmuid-1#sc-diarmuid-1.set-aside.settle": {
+        "archiveId": "servant.diarmuid",
+        "archiveIndex": 110,
+        "cardIndex": 0,
+        "abilityIndex": 2,
+        "path": "archives[110].cards[0].abilities[2]"
+      },
       "servant.diarmuid.skill.sc-diarmuid-2": {
         "archiveId": "servant.diarmuid",
         "archiveIndex": 110,
@@ -117959,12 +118106,19 @@
         "abilityIndex": 0,
         "path": "archives[118].cards[0].abilities[0]"
       },
-      "servant.bedivere.skill.sc-bedivere-1#sc-bedivere-1.magic-resistance": {
+      "servant.bedivere.skill.sc-bedivere-1#sc-bedivere-1.noble-bloom.settle": {
         "archiveId": "servant.bedivere",
         "archiveIndex": 118,
         "cardIndex": 0,
         "abilityIndex": 1,
         "path": "archives[118].cards[0].abilities[1]"
+      },
+      "servant.bedivere.skill.sc-bedivere-1#sc-bedivere-1.magic-resistance": {
+        "archiveId": "servant.bedivere",
+        "archiveIndex": 118,
+        "cardIndex": 0,
+        "abilityIndex": 2,
+        "path": "archives[118].cards[0].abilities[2]"
       },
       "servant.bedivere.skill.sc-bedivere-2": {
         "archiveId": "servant.bedivere",
@@ -118072,12 +118226,19 @@
         "abilityIndex": 0,
         "path": "archives[120].cards[0].abilities[0]"
       },
-      "servant.gawain.skill.sc-gawain-3#sc-gawain-3.magic-resistance": {
+      "servant.gawain.skill.sc-gawain-3#sc-gawain-3.noble-bloom.settle": {
         "archiveId": "servant.gawain",
         "archiveIndex": 120,
         "cardIndex": 0,
         "abilityIndex": 1,
         "path": "archives[120].cards[0].abilities[1]"
+      },
+      "servant.gawain.skill.sc-gawain-3#sc-gawain-3.magic-resistance": {
+        "archiveId": "servant.gawain",
+        "archiveIndex": 120,
+        "cardIndex": 0,
+        "abilityIndex": 2,
+        "path": "archives[120].cards[0].abilities[2]"
       },
       "servant.gawain.skill.sc-gawain-2": {
         "archiveId": "servant.gawain",
@@ -118306,12 +118467,19 @@
         "abilityIndex": 0,
         "path": "archives[123].cards[2].abilities[0]"
       },
-      "servant.danzou.skill.sc-danzou-2#sc-danzou-2.overclock": {
+      "servant.danzou.skill.sc-danzou-2#sc-danzou-2.tactical-reconstruction.settle": {
         "archiveId": "servant.danzou",
         "archiveIndex": 123,
         "cardIndex": 2,
         "abilityIndex": 1,
         "path": "archives[123].cards[2].abilities[1]"
+      },
+      "servant.danzou.skill.sc-danzou-2#sc-danzou-2.overclock": {
+        "archiveId": "servant.danzou",
+        "archiveIndex": 123,
+        "cardIndex": 2,
+        "abilityIndex": 2,
+        "path": "archives[123].cards[2].abilities[2]"
       },
       "servant.amakusa.skill.sc-amakusa-3": {
         "archiveId": "servant.amakusa",
@@ -118372,12 +118540,19 @@
         "abilityIndex": 0,
         "path": "archives[125].cards[0].abilities[0]"
       },
-      "servant.altera.skill.sc-altera-3#sc-altera-3.magic-resistance": {
+      "servant.altera.skill.sc-altera-3#sc-altera-3.noble-bloom.settle": {
         "archiveId": "servant.altera",
         "archiveIndex": 125,
         "cardIndex": 0,
         "abilityIndex": 1,
         "path": "archives[125].cards[0].abilities[1]"
+      },
+      "servant.altera.skill.sc-altera-3#sc-altera-3.magic-resistance": {
+        "archiveId": "servant.altera",
+        "archiveIndex": 125,
+        "cardIndex": 0,
+        "abilityIndex": 2,
+        "path": "archives[125].cards[0].abilities[2]"
       },
       "servant.altera.skill.sc-altera-1": {
         "archiveId": "servant.altera",
@@ -118564,6 +118739,13 @@
         "cardIndex": 1,
         "abilityIndex": 0,
         "path": "archives[128].cards[1].abilities[0]"
+      },
+      "servant.spartacus.skill.sc-spartacus-2#wounded-beast-roar-reward.settle": {
+        "archiveId": "servant.spartacus",
+        "archiveIndex": 128,
+        "cardIndex": 1,
+        "abilityIndex": 1,
+        "path": "archives[128].cards[1].abilities[1]"
       },
       "servant.spartacus.skill.sc-spartacus-3": {
         "archiveId": "servant.spartacus",
@@ -118788,19 +118970,26 @@
         "abilityIndex": 1,
         "path": "archives[130].cards[1].abilities[1]"
       },
-      "servant.mechaeli.skill.sc-mechaeli-2#sc-mechaeli-2.entry-power": {
+      "servant.mechaeli.skill.sc-mechaeli-2#sc-mechaeli-2.uncontested-win.settle": {
         "archiveId": "servant.mechaeli",
         "archiveIndex": 130,
         "cardIndex": 1,
         "abilityIndex": 2,
         "path": "archives[130].cards[1].abilities[2]"
       },
-      "servant.mechaeli.skill.sc-mechaeli-2#sc-mechaeli-2.deploy-power": {
+      "servant.mechaeli.skill.sc-mechaeli-2#sc-mechaeli-2.entry-power": {
         "archiveId": "servant.mechaeli",
         "archiveIndex": 130,
         "cardIndex": 1,
         "abilityIndex": 3,
         "path": "archives[130].cards[1].abilities[3]"
+      },
+      "servant.mechaeli.skill.sc-mechaeli-2#sc-mechaeli-2.deploy-power": {
+        "archiveId": "servant.mechaeli",
+        "archiveIndex": 130,
+        "cardIndex": 1,
+        "abilityIndex": 4,
+        "path": "archives[130].cards[1].abilities[4]"
       },
       "servant.mechaeli.skill.sc-mechaeli-3": {
         "archiveId": "servant.mechaeli",
@@ -118969,12 +119158,19 @@
         "abilityIndex": 0,
         "path": "archives[133].cards[0].abilities[0]"
       },
-      "servant.saitou.skill.sc-saitou-1#sc-saitou-1.magic-resistance": {
+      "servant.saitou.skill.sc-saitou-1#sc-saitou-1.noble-bloom.settle": {
         "archiveId": "servant.saitou",
         "archiveIndex": 133,
         "cardIndex": 0,
         "abilityIndex": 1,
         "path": "archives[133].cards[0].abilities[1]"
+      },
+      "servant.saitou.skill.sc-saitou-1#sc-saitou-1.magic-resistance": {
+        "archiveId": "servant.saitou",
+        "archiveIndex": 133,
+        "cardIndex": 0,
+        "abilityIndex": 2,
+        "path": "archives[133].cards[0].abilities[2]"
       },
       "servant.saitou.skill.sc-saitou-2": {
         "archiveId": "servant.saitou",
@@ -119275,12 +119471,19 @@
         "abilityIndex": 0,
         "path": "archives[138].cards[1].abilities[0]"
       },
-      "master.ciel.skill.s2#clerical-convenience": {
+      "master.ciel.skill.s2#exorcism-uncontested-win.settle": {
         "archiveId": "master.ciel",
         "archiveIndex": 138,
         "cardIndex": 1,
         "abilityIndex": 1,
         "path": "archives[138].cards[1].abilities[1]"
+      },
+      "master.ciel.skill.s2#clerical-convenience": {
+        "archiveId": "master.ciel",
+        "archiveIndex": 138,
+        "cardIndex": 1,
+        "abilityIndex": 2,
+        "path": "archives[138].cards[1].abilities[2]"
       },
       "master.shiki-ryougi.skill.s1a": {
         "archiveId": "master.shiki-ryougi",
