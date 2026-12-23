@@ -1,7 +1,7 @@
 import { soulDragPrintedPower } from './olga-olive-branch';
 import { pushDoNativeLog } from '../do-incremental-capture';
 import {commitVictoryPoints} from '../core/victory-point-transaction';
-import { recordAttackEntry } from './attack-entry-facts';
+import { joinAttackArea } from './attack-entry-facts';
 import { shuffleOwnedDeckDeterministically } from './deterministic-deck-order';
 import { commitExactManaBalance, notifyManaAdjusted } from '../core/rule-overrides';
 import { alteraProtectsAttack } from './altera-tear';
@@ -269,16 +269,14 @@ export function resolveExtendedEffect(
     }
     case 'attach_card_to_player_attack': {
       const targetPlayerId = selected(context, str(effect.target));
-      if (!targetPlayerId || targetPlayerId === controllerId) break;
+      if (!targetPlayerId || targetPlayerId === controllerId || !state.players.some(p=>p.id===targetPlayerId&&p.status==='active')) break;
       const cardId = str(effect.cardId);
       const support = state.cards.find(c =>
         c.ownerPlayerId === controllerId &&
         c.definitionId === cardId &&
         ['skill', 'hand'].includes(c.zone));
       if (!support) break;
-      support.zone = 'attack_area';
-      support.controllerPlayerId = targetPlayerId;
-      recordAttackEntry(state,support,'join');
+      if (joinAttackArea(state,support,{controllerId:targetPlayerId})!==1) break;
       support.visibility = { scope: 'public' };
       const runtime = (state as any).abilityRuntime;
       runtime.cardState[support.instanceId] = {

@@ -316,6 +316,22 @@ describe('P3-B17 Olga first-loss ACTIVATE TO14 recertification', () => {
     expect(session.state.abilityRuntime!.pendingDelayedActivations).toEqual([]);
     expect(activatedCount(session)).toBe(0);
   });
+  it('does not settle a registered first loss after its source retires, including after restore', () => {
+    const { session, astronomyInstanceId, trismegistusInstanceId } = prepareBattleSession();
+    const { resolvedBattles, freshScoringLogs } = resolveAndScoreTwoBattles(session);
+    const bridge = battleBridge(session);
+    bridge.queuePostScoringBattleEvents(resolvedBattles, freshScoringLogs, new Map());
+    bridge.flushPostScoringBattleEvents();
+    expect(session.state.abilityRuntime!.pendingDelayedActivations).toHaveLength(1);
+    session.state.cards.find(c => c.instanceId === astronomyInstanceId)!.zone = 'removed_from_game';
+    for (const match of [session, restoreMatchSession(session.serializeSession())]) {
+      advanceAbilityPhase(match.state, 'round_end', 1);
+      expect(match.state.abilityRuntime!.pendingDelayedActivations).toEqual([]);
+      expect(match.state.cards.find(c => c.instanceId === trismegistusInstanceId)?.zone).toBe('skill');
+      expect(activatedCount(match)).toBe(0);
+    }
+  });
+
   it('rejects a removed target without a native Return Silence receipt', () => {
     const { session, trismegistusInstanceId } = prepareBattleSession();
     const { resolvedBattles, freshScoringLogs } = resolveAndScoreTwoBattles(session);
