@@ -321,6 +321,15 @@ createRoot(document.getElementById('root')).render(<Screen/>);
    assert.deepEqual(failures,[]);
    console.log('Alice + Amor: all 5, servant 3, master 2, no locked ascension DOM across owner, peer, spectator');
  } else {
+ await a.locator('.v3-f05d-master-avatar-btn').click();
+ const preview=a.getByLabel('升华技预览',{exact:true});
+ await preview.waitFor();
+ const printed=JSON.parse(readFileSync('data/generated/fd-playtest-v1.content-library.json','utf8')).cards.find(c=>c.id===cardId).printedText;
+ assert.equal(await preview.locator('p').innerText(),printed);
+ await preview.locator('img').evaluate(img=>img.decode());
+ assert.equal(await preview.getByRole('button').count(),0);
+ for(const other of [b,spectator]) assert.equal(await other.evaluate(()=>window.snap.match.ownAscensionPreview),undefined);
+ await a.getByRole('button',{name:'关闭御主能力与令咒'}).click();
  await send(unlock);
  assert.equal(await hasFace(spectator),false);
  assert.equal(await spectator.locator('.table-ascension-token').count(),0);

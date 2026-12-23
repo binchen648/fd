@@ -1,3 +1,4 @@
+import { griefInspection, publishedNativeGrief } from './olga-grief-lane';
 import { applyProjectedAttributes } from './projected-attributes';
 import { caulesThunderFace } from './caules-thunder-face';
 import { projectedSionTrainingCover, projectedSionTrainingPreview, projectedSionTrainingTitle, withSionTrainingDetails } from './sion-training-display';
@@ -172,6 +173,7 @@ function inspectableFromProjection(card: NonNullable<MatchRoomProjection['match'
       imageUrl:resolveCardImageUrl({definitionId:card.definitionId,cardType:'command_spell'}),
     } : {}),
   };
+  if (hasMatchingCatalog && publishedNativeGrief(card)) face.rulesSummaryZh = griefInspection(card, face.rulesSummaryZh);
   return applyProjectedAttributes(face, card);
 }
 
@@ -256,7 +258,7 @@ export function projectRemoteRoomFixture(
     return true;
   });
   const ownSkillCards = viewerId ? visibleCards.filter(card => card.ownerPlayerId === viewerId &&
-    (card.zone === 'skill' || (hasMatchingCatalog && removedGoldenImpact(card)) ||
+    (card.zone === 'skill' || (hasMatchingCatalog && (removedGoldenImpact(card) || publishedNativeGrief(card))) ||
       // This active master card has no physical battlefield slot. Keep its one
       // authorized face in the same owner's inspectable lane when it opens.
       (hasMatchingCatalog && card.definitionId==='master.ryuunosuke.skill.s2' &&
@@ -406,11 +408,12 @@ export function projectRemoteRoomFixture(
         })(),
         publicMasterCardId: publicMasterIds.get(player.id),
         publicMasterSkillIds: match.view.cards.filter(card => hasMatchingCatalog && card.ownerPlayerId === player.id &&
-          card.zone === 'skill' && card.publiclyVisible === true && !card.faceDown && !!card.definitionId && !card.masterAscension &&
+          (card.zone === 'skill' || publishedNativeGrief(card)) && card.publiclyVisible === true && !card.faceDown && !!card.definitionId && !card.masterAscension &&
           ['master_skill','command_spell'].includes(knownKind(card.definitionId) ?? '')).map(card => card.instanceId),
         publicAscensionSkillIds: visibleCards.filter(card => card.ownerPlayerId === player.id &&
           card.publiclyVisible === true && canShowGrantedAscension(card, undefined)).map(card => card.instanceId),
         publicRevealedCardIds: visibleCards.filter(card => {
+          if (publishedNativeGrief(card)) return false;
           if (card.zone === 'skill') {
             // Runtime grants the public face. A history receipt alone never
             // opens a card and is not a prerequisite for a live public face.
@@ -472,6 +475,10 @@ export function projectRemoteRoomFixture(
       unclassifiedSkills: unknownSkillIds,
       masterSkills: skillIdsOf('master_skill'),
       commandSpells: skillIdsOf('command_spell'),
+      ...(viewerId && match.ownAscensionPreview ? { ownAscensionPreview: {
+        ...match.ownAscensionPreview,
+        ...(hasMatchingCatalog ? { imageUrl: resolveCardImageUrl({ definitionId: match.ownAscensionPreview.definitionId }) } : {}),
+      } } : {}),
       ascensionSkills: visibleCards.filter(card => card.ownerPlayerId === viewerId && canShowGrantedAscension(card, viewerId)).map(card => card.instanceId),
       ...(() => {
         const selfPlayer = match.view.players.find((player) => player.id === viewerId);

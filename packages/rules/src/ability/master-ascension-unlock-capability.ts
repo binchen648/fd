@@ -45,3 +45,27 @@ export function grantMasterAscension(state:GameState,ctx:EffectContext,a:Authori
  r.events.push({type:'card_created',playerId:pid,sourceCardId:ctx.sourceCardId,abilityId:a.id,cardInstanceId:instanceId,toZone:'skill',movedCount:1});
  return instanceId;
 }
+
+export interface OwnerAscensionPreview {
+  definitionId: string;
+  name: string;
+  rulesText: string;
+}
+
+/** An authored reference face, never an in-game grant or a usable card. */
+export function projectOwnerAscensionPreview(state: GameState, viewerId: string, printedFaces: ReadonlyMap<string, string | undefined>): OwnerAscensionPreview | undefined {
+  const owner = state.players.find(p => p.id === viewerId && p.status === 'active' &&
+    p.servantCardId === 'servant.shakespeare');
+  if (!owner) return;
+  const definitionId = owner.masterCardId + '.skill.ascension';
+  const def = state.abilityRuntime?.pack.cards[definitionId];
+  if (!def || def.id !== definitionId || def.cardType !== 'master_skill' ||
+      !('ownerId' in def) || def.ownerId !== owner.masterCardId ||
+      !('initialPlacement' in def) || def.initialPlacement !== 'outside_game' ||
+      !('mode' in def) || def.mode !== 'automatic') return;
+  // A real, closed, spent, or relocated grant is not an ungranted preview.
+  if (state.cards.some(c => c.ownerPlayerId === viewerId &&
+      (c.definitionId === definitionId || c.instanceId === 'master-ascension:' + viewerId + ':' + definitionId))) return;
+  const rulesText = printedFaces.get(definitionId);
+  if (rulesText) return { definitionId, name: def.name, rulesText };
+}

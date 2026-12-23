@@ -3755,6 +3755,16 @@ function V3SessionTableInner({
                   {selfPlayer.masterName}
                 </h3>
               </div>
+              {!isSpectator && fixture.self.ownAscensionPreview && (
+                <section aria-label="升华技预览">
+                  <strong>{fixture.self.ownAscensionPreview.name}（未解锁 · 仅检视）</strong>
+                  {fixture.self.ownAscensionPreview.imageUrl && (
+                    <img src={fixture.self.ownAscensionPreview.imageUrl} alt={fixture.self.ownAscensionPreview.name + '原图'}
+                      style={{ display: 'block', maxWidth: '180px', width: '100%' }} />
+                  )}
+                  <p style={{ whiteSpace: 'pre-line' }}>{fixture.self.ownAscensionPreview.rulesText}</p>
+                </section>
+              )}
               {[...(fixture.self.masterSkills ?? []), ...(fixture.self.commandSpells ?? [])].length === 0 ? (
                 <p style={{ margin: 0, fontSize: 13, color: '#94a3b8' }}>当前视角下暂无可显示的御主能力卡。</p>
               ) : (

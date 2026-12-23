@@ -1,7 +1,7 @@
 import { commitSealInventory } from './seal-inventory';
 import { classifyAdjustedSeals, sealReceiptSemantic } from './seal-mutation';
 import { commitObservedAbilityVictoryPoints } from './definition-resource-binding-capability';
-import { recordAttackEntry } from './attack-entry-facts';
+import { joinAttackArea } from './attack-entry-facts';
 import { hasFounder } from './zouken-seal-substitution';
 import { isPaidBattleCoVictory } from './battle-co-victory';
 import { recordFirstActivationRound } from './first-activation-value';
@@ -1980,9 +1980,7 @@ function attachCardToPlayerAttack(
     candidate.definitionId === effect.cardId &&
     candidate.zone === 'skill');
   if (!support) throw new ResolutionRuntimeError('missing_support_card', `Missing support card '${effect.cardId}'.`);
-  support.zone = 'attack_area';
-  support.controllerPlayerId = targetPlayerId;
-  recordAttackEntry(transaction.workingState,support,'join');
+  joinAttackArea(transaction.workingState,support,{controllerId:targetPlayerId});
   support.visibility = { scope: 'public' };
   if (transaction.workingState.abilityRuntime) {
     transaction.workingState.abilityRuntime.cardState[support.instanceId] = {
