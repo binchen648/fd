@@ -815,6 +815,9 @@ export function projectSevenAuthoringSessionFixture(session: MatchSession, viewe
     battleEvents,
     situation: currentSituation ? situationFixture(currentSituation) : undefined,
     self: {
+      ...(projected.ownAscensionPreview ? { ownAscensionPreview: {
+        ...projected.ownAscensionPreview, imageUrl: resolveCardImageUrl({ definitionId: projected.ownAscensionPreview.definitionId }),
+      } } : {}),
       masterName: currentMaster(selfPairing).name,
       servantName: selfPairing.servant.name,
       deck: selfDeckView,

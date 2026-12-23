@@ -458,6 +458,10 @@ export function projectRemoteRoomFixture(
       unclassifiedSkills: unknownSkillIds,
       masterSkills: skillIdsOf('master_skill'),
       commandSpells: skillIdsOf('command_spell'),
+      ...(viewerId && match.ownAscensionPreview ? { ownAscensionPreview: {
+        ...match.ownAscensionPreview,
+        ...(hasMatchingCatalog ? { imageUrl: resolveCardImageUrl({ definitionId: match.ownAscensionPreview.definitionId }) } : {}),
+      } } : {}),
       ascensionSkills: visibleCards.filter(card => card.ownerPlayerId === viewerId && canShowGrantedAscension(card, viewerId)).map(card => card.instanceId),
       ...(() => {
         const selfPlayer = match.view.players.find((player) => player.id === viewerId);

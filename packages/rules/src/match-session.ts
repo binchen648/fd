@@ -1,4 +1,5 @@
 import { settleReturnSilenceAtOwnerSeat } from './ability/interpreter';
+import { projectOwnerAscensionPreview, type OwnerAscensionPreview } from './ability/master-ascension-unlock-capability';
 import { borrowedInTransit, isBorrowedEvent, setBorrowedInTransit, splicePhysicalEventDeck, writePhysicalEventDeck, type PhysicalDeckEvent } from './ability/borrowed-event-identity';
 import { applyShinjiGrailVpGain } from './ability/shinji-grail-core';
 import { publicEventSource } from './projection/public-event-source';
@@ -546,6 +547,7 @@ export interface PeekedHiddenEventView {
 }
 
 export interface MatchClientState {
+  ownAscensionPreview?: OwnerAscensionPreview;
   /** Anonymous counts for the viewing player's own deck, never for other seats. */
   ownDeckComposition?: OwnerDeckComposition;
   currentEventPlacements?: CurrentEventPlacementView[];
@@ -636,6 +638,7 @@ type RuntimeContentLibrary = {
 
 const uncheckedContent = contentLibrary as unknown as CompiledPlaytestContentLibrary & { rules: unknown };
 assertExecutableCardPack(uncheckedContent.rules, uncheckedContent);
+const ascensionPrintedText = new Map(uncheckedContent.cards.filter(c => c.id.endsWith('.skill.ascension')).map(c => [c.id, c.printedText]));
 const runtimeContent: RuntimeContentLibrary = { pack: uncheckedContent.pack, rules: uncheckedContent.rules };
 const trustedDeferredRestoreContextByMac = new Map<string, { persistenceSecret: string; persistenceScope: string }>();
 
@@ -4956,6 +4959,7 @@ export class MatchSession {
       : this.rejection;
     const identity = this.restorePackKind === 'production_executable' ? this.state.abilityRuntime?.pack.contentIdentity : undefined;
     const currentSituation = this.projectCurrentSituation();
+    const ownAscensionPreview = projectOwnerAscensionPreview(this.state, playerId, ascensionPrintedText);
     const ownDeckComposition = projectOwnerDeckComposition(this.state, playerId);
     return {
       matchId: this.state.id,
@@ -4978,6 +4982,7 @@ export class MatchSession {
       ],
       zones: this.projectZones(playerId),
       ...(ownDeckComposition ? { ownDeckComposition } : {}),
+      ...(ownAscensionPreview ? { ownAscensionPreview } : {}),
       ...this.projectCurrentEventPlacementsAndPeeks(playerId),
       ...((view.phase === 'action' && !!view.legalActions.length) || view.legalActions.some(action => ['deploy_player','normal_move','skip_normal_move'].includes(action.type))
         ? { publicRouteFacts: this.projectPublicRoundRoutes() } : {}),

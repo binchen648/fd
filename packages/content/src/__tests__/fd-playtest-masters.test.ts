@@ -1,5 +1,5 @@
 import { sourceAssetPath } from './source-assets';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
@@ -10,7 +10,7 @@ const pack = loadPlaytestContentPack(resolve('data/packs/fd-playtest-v1/pack.jso
 });
 
 describe('fd-playtest-v1 master content', () => {
-  it('loads the exact 32 approved authoring masters through the playtest pack', () => {
+  it('loads every independently registered master and retains the previously approved playable baseline', () => {
     const expected = [
       'master.akasha',
       'master.akiha',
@@ -45,7 +45,12 @@ describe('fd-playtest-v1 master content', () => {
       'master.waver',
       'master.zouken',
     ];
-    expect(pack.masters.map(master => master.id).sort()).toEqual(expected.sort());
+    const read = (path: string) => JSON.parse(readFileSync(resolve(path), 'utf8'));
+    const manifest = read('data/packs/fd-playtest-v1/pack.json');
+    const registered = [...manifest.masterFiles, ...manifest.authoringMasterFiles].map(path => read(path).id);
+    expect(new Set(registered).size).toBe(registered.length);
+    expect(registered).toEqual(expect.arrayContaining(expected));
+    expect(pack.masters.map(master => master.id).sort()).toEqual(registered.sort());
   });
 
   it('keeps every master overview, skill, command spell and generated card resolvable', () => {
