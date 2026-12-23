@@ -5,7 +5,7 @@ import pack from '../../../../data/generated/fd-playtest-v1.content-library.json
 import { MatchSession, restoreMatchSession, listPlayableStartingMasterIds } from '../../src/match-session';
 import { MatchRoom } from '../../src/match-room';
 import { ALIEN_CLIMAX_IDS, alienClimaxAtRound, oliveBranchSource, settleOlgaRoundEightReplacement } from '../../src/ability/olga-olive-branch';
-import { advanceAbilityPhase } from '../../src/ability/interpreter';
+import { advanceAbilityPhase, processAbilityEvent } from '../../src/ability/interpreter';
 import { LOSTBELT_EVENT_IDS } from '../../src/core/alien-lostbelt-event-pile';
 import { finishOpening } from '../acceptance/seven-roster-test-helpers';
 
@@ -142,6 +142,15 @@ it.each([0,2])('R8 keeps exact remaining ordinary seals (%d) and stops old Olga 
   advanceAbilityPhase(out,'action',9);
   out.round.prioritySeat=out.players[0]!.seat;
   out.players[0]!.locationId='miyama_town';
+  // The old identity must not register its first loss, even after restoring the match.
+  const probe=restoreMatchSession(session.serializeSession()).state;
+  advanceAbilityPhase(probe,'battle',9);
+  processAbilityEvent(probe,{type:'after_controller_first_loses_battle',id:'battle-phase:9:battle:miyama_town:1:result:first-loss:p1',
+    playerId:p.id,lossOrdinal:1,battlefieldId:'miyama_town',battlePhaseResolutionId:'battle-phase:9',
+    battleId:'battle-phase:9:battle:miyama_town:1',resultId:'battle-phase:9:battle:miyama_town:1:result',
+    battleParticipantIds:[p.id,'p2'],battleResult:{winners:['p2'],loserIds:[p.id]}});
+  expect(probe.abilityRuntime?.pendingDelayedActivations??[]).toEqual([]);
+  expect(()=>advanceAbilityPhase(probe,'round_end',9)).not.toThrow();
   const grants=(restored.getPlayerView(p.id).legalActions??[]).filter(a=>a.type==='activate_ability');
   expect(grants.some(a=>oldIds.has(a.cardInstanceId))).toBe(false);
   expect(grants.some(a=>a.cardInstanceId===uSeal&&a.abilityId==='command-spell.gain-mana')).toBe(seals>0);
