@@ -9,6 +9,7 @@ import {
   resumeLocalRoomSession,
   type LocalRoomSession,
 } from './local-room-session';
+import { decodeLocalRoomSnapshot } from '../state/local-room-snapshot';
 import {
   LOCAL_SAVE_META_KEY,
   LOCAL_SAVE_SCHEMA_VERSION,
@@ -161,8 +162,14 @@ describe('LocalRoomSession (offline 1+6 AI, privacy, save/resume, zero network)'
     for (const key of map.keys()) {
       expect(key.startsWith(LOCAL_STORAGE_PREFIX)).toBe(true);
     }
+    const savedRaw = map.get(localSnapshotKey('FD-LOCAL-TEST-01'))!;
+    const savedSnapshot = decodeLocalRoomSnapshot(savedRaw);
+    expect(savedSnapshot.session?.offlineReplaySnapshots).toBe('none');
+    expect(savedSnapshot.session?.replaySnapshots).toEqual([]);
+    expect(savedSnapshot.session?.replay.length).toBeGreaterThan(0);
 
     const savedRevision = projection.match!.view.revision;
+    const savedReplayLength = savedSnapshot.session!.replay.length;
     session.destroy();
 
     const resumed = await resumeLocalRoomSession({
@@ -175,6 +182,12 @@ describe('LocalRoomSession (offline 1+6 AI, privacy, save/resume, zero network)'
     expect(resumed!.roomId).toBe('FD-LOCAL-TEST-01');
     expect(resumed!.projection?.status).toBe('running');
     expect(resumed!.projection?.match?.view.revision).toBe(savedRevision);
+
+    await resumed!.saveCheckpoint();
+    const resumedSaved = decodeLocalRoomSnapshot(map.get(localSnapshotKey('FD-LOCAL-TEST-01'))!);
+    expect(resumedSaved.session?.offlineReplaySnapshots).toBe('none');
+    expect(resumedSaved.session?.replaySnapshots).toEqual([]);
+    expect(resumedSaved.session?.replay.length).toBeGreaterThanOrEqual(savedReplayLength);
   });
 
   it('safely clears incompatible or corrupted fd:local:* saves without blocking main menu', async () => {
@@ -389,6 +402,8 @@ describe('LocalRoomSession (offline 1+6 AI, privacy, save/resume, zero network)'
               version: revision,
             },
           });
+        } else if (req.type === 'export_encoded_snapshot') {
+          respond({ id: req.id, type: 'encoded_snapshot', encoded: JSON.stringify({ version: 1, roomId: 'FD-LOCAL-AUTOSAVE' }) });
         } else if (req.type === 'export_snapshot') {
           respond({ id: req.id, type: 'snapshot', snapshot: { version: 1, roomId: 'FD-LOCAL-AUTOSAVE' } });
         }
@@ -407,7 +422,7 @@ describe('LocalRoomSession (offline 1+6 AI, privacy, save/resume, zero network)'
       { acted: true, stopped: false },
       { acted: false, stopped: true },
     ]);
-    const saveSpy = vi.spyOn(saveStore, 'save');
+    const saveSpy = vi.spyOn(saveStore, 'saveEncoded');
     const session = await createLocalRoomSession(
       { roomId: 'FD-LOCAL-AUTOSAVE', roomName: '自动存档边界', seed: 20260904, hostClientId: 'host', hostName: '御主' },
       { saveStore, transport: transport as never, aiStepDelayMs: 0, autoSave: true, batchAiSteps: false },
@@ -427,7 +442,7 @@ describe('LocalRoomSession (offline 1+6 AI, privacy, save/resume, zero network)'
       { acted: true, stopped: false, phase: 'battle' },
       { acted: false, stopped: true, phase: 'battle' },
     ]);
-    const saveSpy = vi.spyOn(saveStore, 'save');
+    const saveSpy = vi.spyOn(saveStore, 'saveEncoded');
     const session = await createLocalRoomSession(
       { roomId: 'FD-LOCAL-AUTOSAVE', roomName: '自动存档边界', seed: 20260904, hostClientId: 'host', hostName: '御主' },
       { saveStore, transport: transport as never, aiStepDelayMs: 0, autoSave: true, batchAiSteps: false },

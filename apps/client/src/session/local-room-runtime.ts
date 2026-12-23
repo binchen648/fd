@@ -208,6 +208,7 @@ export class LocalRoomRuntime {
       hostClientId: options.hostClientId,
       hostName: options.hostName,
       manualAiSteps: true,
+      offlineReplaySnapshots: 'none',
       ...(options.eventPoolId ? { eventPoolId: options.eventPoolId } : {}),
       ...(options.soloAiDifficulty
         ? { soloDefaultAiConfig: { difficulty: options.soloAiDifficulty } }

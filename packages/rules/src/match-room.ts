@@ -241,6 +241,7 @@ export class MatchRoom {
   private readonly persistenceSecret: string;
   private readonly persistenceScope: string;
   private readonly restorePackKind: NonNullable<MatchSessionConfig['restorePackKind']>;
+  private readonly offlineReplaySnapshots: 'none' | undefined;
   private readonly credentials = new Map<string, string>();
 
   constructor(config: MatchRoomConfig = {}) {
@@ -264,6 +265,7 @@ export class MatchRoom {
     this.persistenceSecret = config.persistenceSecret ?? resolveOpponentCloseToOnePersistenceSecret();
     this.persistenceScope = config.persistenceScope ?? rotateOpponentCloseToOnePersistenceScope(this.roomId);
     this.restorePackKind = config.restorePackKind ?? 'production_executable';
+    this.offlineReplaySnapshots = config.offlineReplaySnapshots === 'none' ? 'none' : undefined;
     this.clients = [{
       id: this.hostClientId,
       displayName: hostDisplayName,
@@ -606,6 +608,7 @@ export class MatchRoom {
       ...(manualAiSteps || Object.keys(aiSeatConfigs).length ? {aiSeatConfigs,manualAiSteps,autoSkipAiHostDirectives:this.initialAutoSkipAiHostDirectives}:{}),
       persistenceSecret: this.persistenceSecret,
       persistenceScope: this.persistenceScope,
+      ...(this.offlineReplaySnapshots === 'none' ? { offlineReplaySnapshots: 'none' as const } : {}),
     });
     this.status = 'running';
     if(!this.manualAiSteps) this.session.runUntilHumanInputOrStop();
@@ -901,6 +904,7 @@ export function restoreMatchRoom(
     ...(snapshot.manualAiSteps ? {manualAiSteps:true}:{}),
     ...(snapshot.autoSkipAiHostDirectives ? {autoSkipAiHostDirectives:true}:{}),
     ...(snapshot.soloDefaultAiConfig ? {soloDefaultAiConfig:snapshot.soloDefaultAiConfig}:{}),
+    ...(snapshot.session?.offlineReplaySnapshots === 'none' ? { offlineReplaySnapshots: 'none' as const } : {}),
     hostClientId: snapshot.hostClientId,
     ...persistence,
     persistenceScope,

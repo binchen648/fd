@@ -1,5 +1,6 @@
 import type { MatchRoomProjection, MatchRoomSnapshot } from '@fd/rules/match-room';
 import type { ClientRoomMessage } from '@fd/rules/match-room-protocol';
+import { encodeLocalRoomSnapshot } from '../state/local-room-snapshot';
 import type {
   LocalAiBatchBoundary,
   LocalAiBatchOutcome,
@@ -166,6 +167,25 @@ export async function createInProcessLocalTransport(): Promise<LocalWorkerTransp
             });
           }
           return;
+        case 'export_encoded_snapshot':
+          if (!runtime) {
+            deliver({ id: req.id, type: 'snapshot_error', message: '本地引擎尚未初始化' });
+            return;
+          }
+          try {
+            deliver({
+              id: req.id,
+              type: 'encoded_snapshot',
+              encoded: encodeLocalRoomSnapshot(runtime.exportSnapshot()),
+            });
+          } catch (err) {
+            deliver({
+              id: req.id,
+              type: 'snapshot_error',
+              message: err instanceof Error ? err.message : String(err),
+            });
+          }
+          return;
         case 'destroy':
           runtime = null;
           return;
@@ -234,7 +254,7 @@ export class LocalRoomSession implements RoomSession {
 
   private pendingSnapshots = new Map<
     number,
-    { resolve: (snapshot: MatchRoomSnapshot) => void; reject: (err: Error) => void }
+    { resolve: (encoded: string) => void; reject: (err: Error) => void }
   >();
 
   // AI step pacing state
@@ -357,9 +377,9 @@ export class LocalRoomSession implements RoomSession {
       clearTimeout(this.saveDebounceTimer);
       this.saveDebounceTimer = null;
     }
-    const snapshot = await this.requestSnapshot();
+    const encoded = await this.requestEncodedSnapshot();
     const meta = this.buildSaveMeta(this._projection);
-    await this.saveStore.save(snapshot, meta);
+    await this.saveStore.saveEncoded(encoded, meta);
   }
 
   destroy(): void {
@@ -471,13 +491,17 @@ export class LocalRoomSession implements RoomSession {
           version: result.version,
           projection: result.projection,
         });
-        if (this.autoSave) {
-          this.scheduleSave(150);
-        }
         if (result.projection.status === 'running') {
+          // The following AI batch will persist on its human boundary; do not pay a
+          // full-snapshot save while the continuous AI segment is about to start.
+          if (this.saveDebounceTimer !== null) {
+            clearTimeout(this.saveDebounceTimer);
+            this.saveDebounceTimer = null;
+          }
           this.aiPausedUntilHumanAction = false;
           this.scheduleNextAiStep();
         } else {
+          if (this.autoSave) this.scheduleSave(1500);
           this.cancelAiSchedule();
         }
         return;
@@ -513,11 +537,11 @@ export class LocalRoomSession implements RoomSession {
         }
         return;
       }
-      case 'snapshot': {
+      case 'encoded_snapshot': {
         const pending = this.pendingSnapshots.get(response.id);
         if (pending) {
           this.pendingSnapshots.delete(response.id);
-          pending.resolve(response.snapshot);
+          pending.resolve(response.encoded);
         }
         return;
       }
@@ -566,14 +590,14 @@ export class LocalRoomSession implements RoomSession {
     }
   }
 
-  private requestSnapshot(): Promise<MatchRoomSnapshot> {
+  private requestEncodedSnapshot(): Promise<string> {
     if (!this.transport) {
       return Promise.reject(new Error('Local transport not initialized'));
     }
     const id = ++this.reqSeq;
-    return new Promise<MatchRoomSnapshot>((resolve, reject) => {
+    return new Promise<string>((resolve, reject) => {
       this.pendingSnapshots.set(id, { resolve, reject });
-      this.transport!.postMessage({ id, type: 'export_snapshot' });
+      this.transport!.postMessage({ id, type: 'export_encoded_snapshot' });
     });
   }
 
