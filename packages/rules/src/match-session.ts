@@ -1,4 +1,5 @@
 import { settleReturnSilenceAtOwnerSeat } from './ability/interpreter';
+import { committedGoredolfResolve } from './ability/goredolf-round-commitment';
 import { projectOwnerAscensionPreview, type OwnerAscensionPreview } from './ability/master-ascension-unlock-capability';
 import { borrowedInTransit, isBorrowedEvent, setBorrowedInTransit, splicePhysicalEventDeck, writePhysicalEventDeck, type PhysicalDeckEvent } from './ability/borrowed-event-identity';
 import { applyShinjiGrailVpGain } from './ability/shinji-grail-core';
@@ -91,7 +92,7 @@ import {
   actionTurnProgress,
   completePlayerActionTurn,
   getLegalActions,
-  isCanonicalGenericPendingDecisionForRestore, validSionAetherForRestore, resumeSionOpeningTraining,
+  isMordredHelmOffer, isOwnedMordredHelmOffer, isCanonicalGenericPendingDecisionForRestore, validSionAetherForRestore, resumeMandatoryMatchOpening,
   offerKaynethVolumenDraw, isKaynethVolumenDrawWindow, validKaynethVolumenWindow, kaynethCurrentOpeningCursor,
   sionMoonRestartPlan, advanceSionMoonRestart, validSionMoonRestartForRestore, validSionClassExTrainingForRestore,
   isCanonicalBattleStartQueueForRestore,
@@ -99,6 +100,7 @@ import {
   isCanonicalCurseGuardPlayQueue,
   isCanonicalCurseGuardParentContinuation,
   isDeferredAbilityRuntimeProvenanceValidForRestore,
+  degradeStaleRestoredResponseWindows,
   drainAliceOutcomeChoices, openAlicePrimaryBattleChoice,
   processAbilityEvent,
   projectAbilityState,
@@ -1895,7 +1897,7 @@ function roundEventSchedule(situation: MatchSituationDefinition): Array<{ locati
   return lostbeltOpeningEventSlots(situation.id) ?? [miyama, hiddenShinto, ...(situation.extraEvents ?? []).map(slot=>({...slot,extraSituationId:situation.id}))];
 }
 
-function isRestoreGameState(value: unknown, packKind: MatchSessionRestorePackKind = 'production_executable', packMemo?: RestorePackMemo): value is GameState {
+function isRestoreGameState(value: unknown, packKind: MatchSessionRestorePackKind = 'production_executable', packMemo?: RestorePackMemo, deferCurrentHelm = false): value is GameState {
   if (!isRestoreRecord(value) || typeof value.id !== 'string' || !Array.isArray(value.players) || value.players.length < 1 ||
       !value.players.every(isRestorePlayerState) || !isRestoreRecord(value.round) || !isRestoreMapDefinition(value.map) ||
       !isRestoreLocationConfig(value.locationConfig) || !Array.isArray(value.cards) || !value.cards.every(isRestoreCardInstance) ||
@@ -2350,6 +2352,7 @@ function isRestoreGameState(value: unknown, packKind: MatchSessionRestorePackKin
   if (!isCanonicalCurseGuardResume(restoredState) || !isCanonicalCurseGuardPlayQueue(restoredState) ||
       !isCanonicalCurseGuardParentContinuation(restoredState)) return false;
   if (restoredState.abilityRuntime?.pendingDecision &&
+      !(deferCurrentHelm && isMordredHelmOffer(restoredState.abilityRuntime.pendingDecision)) &&
       !isCanonicalGenericPendingDecisionForRestore(restoredState, restoredState.abilityRuntime.pendingDecision)) return false;
   return true;
 }
@@ -3283,7 +3286,7 @@ function withReplayPack(state: GameState, pack: ReplayPack | null): GameState {
 }
 
 function isKnownMandatoryOpeningChoice(state:GameState): boolean {
-  const d=state.abilityRuntime?.pendingDecision;return d?.context.event?.type==='game_start' && ['magus-killer.setup','sion.s1.training'].includes(d.context.abilityId);
+  const d=state.abilityRuntime?.pendingDecision;return d?.context.event?.type==='game_start' && ['magus-killer.setup','sion.s1.training','goredolf.opening'].includes(d.context.abilityId);
 }
 function pendingMandatoryOpeningChoice(state: GameState) {
   const decision = state.abilityRuntime?.pendingDecision;
@@ -3949,7 +3952,9 @@ export class MatchSession {
       });
     const replacementLocations = this.structuralDeploymentReplacementLocations(playerId, legalLocations.map((location) => location.id));
     const mustBattlefield = this.state.ruleOverrides?.mustDeployToBattlefieldPlayerIds?.includes(playerId);
-    const filteredLocations = mustBattlefield ? legalLocations.filter((location) => location.tags.includes('battlefield')) : legalLocations;
+    const resolve=committedGoredolfResolve(this.state,playerId);
+    const filteredLocations = mustBattlefield || resolve ? legalLocations.filter(location=>location.tags.includes('battlefield') ||
+      (!!resolve && !mustBattlefield && location.id==='magic_workshop' && workshopActive(this.state,location.id))) : legalLocations;
     const candidates = replacementLocations.length
       ? filteredLocations.filter((location) => replacementLocations.includes(location.id))
       : filteredLocations;
@@ -6837,7 +6842,7 @@ export class MatchSession {
   }
 
   private startRound(round: number, targetState = this.state, startingSeat = 1): void {
-    if (round===1 && !modeStateOf(targetState).roundOpening && resumeSionOpeningTraining(targetState)) {
+    if (round===1 && !modeStateOf(targetState).roundOpening && resumeMandatoryMatchOpening(targetState)) {
       targetState.round.activePhase='round_start';
       return;
     }
@@ -8463,7 +8468,7 @@ export function restoreMatchSession(
   } else if (!hasCoherentReplayRestoreEnvelope(snapshot.replay, snapshot.replaySnapshots, restorePackKind, packMemo)) {
     throw new Error('Invalid FB2-49 replay snapshot container');
   }
-  if (!isRestoreGameState(snapshot.state, restorePackKind, packMemo)) throw new Error('Invalid MatchSession state container');
+  if (!isRestoreGameState(snapshot.state, restorePackKind, packMemo, true)) throw new Error('Invalid MatchSession state container');
   if (!Array.isArray(snapshot.logs) || !snapshot.logs.every(isRestoreLogEntry) ||
       !Array.isArray(snapshot.battleHistory) || !snapshot.battleHistory.every((entry) => isRestoreBattleResult(entry)) ||
       typeof snapshot.seed !== 'number' || !Number.isFinite(snapshot.seed) || typeof snapshot.humanPlayerId !== 'string' ||
@@ -8558,6 +8563,9 @@ export function restoreMatchSession(
   )) {
     throw new Error('Invalid or missing deferred runtime state authority');
   }
+  const currentOffer = candidateState.abilityRuntime?.pendingDecision;
+  if (currentOffer && isMordredHelmOffer(currentOffer) && !isOwnedMordredHelmOffer(candidateState,currentOffer))
+    throw new Error('Invalid authenticated Mordred helm offer');
   if (!snapshot.replaySnapshots.every((entry, index) => verifyDeferredRuntimeStateSeal(
     replayDeferredAuthorityPayload(entry),
     entry.deferredRuntimeStateSeal,
@@ -8591,6 +8599,7 @@ export function restoreMatchSession(
     restorePackKind,
     ...(offlineReplay ? { offlineReplaySnapshots: 'none' as const } : {}),
   }, false);
+  degradeStaleRestoredResponseWindows(candidateState);
   session.installRestoredState(candidateState);
   if (!actionTurnProgress(candidateState, session.humanPlayerId)) {
     if (candidateState.round.activePhase === 'action') throw new Error('Legacy action snapshot has no action-turn continuation; restore a preparation or advance checkpoint');

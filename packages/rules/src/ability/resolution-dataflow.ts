@@ -613,7 +613,7 @@ export function isResultBindingProductionBridgeRouteCandidate(ability: Authoring
 
 export function isResultBindingProductionBridgeSemantic(ability: AuthoringAbility): boolean {
   if (!isResultBindingProductionBridgeRouteCandidate(ability) || ability.execution.mode !== 'automatic') return false;
-  if (hiddenLuckBasePowerBridgeModifier(ability)) return true;
+  if (hiddenLuckBasePowerBridgeModifier(ability) || ownFistDiscardPowerBridgeModifier(ability)) return true;
   if (ability.conditions.length || ability.cost.length || ability.creates.length || ability.effects.length !== 5) return false;
   if (ability.activation.requiresSourceState !== 'active') return false;
   const firstTarget = record(ability.targets[0]);
@@ -703,6 +703,29 @@ export function hiddenLuckBasePowerBridgeModifier(input: unknown): Record<string
   return matches ? modifier : undefined;
 }
 
+export function ownFistDiscardPowerBridgeModifier(input: unknown): Record<string, unknown> | undefined {
+  const a = record(input);
+  const effects = nodeList(a.effects);
+  const target = nodeList(a.targets)[0];
+  const branch = nodeList(record(effects[1]).branches)[0];
+  const modifier = record(nodeList(record(branch).then)[0]?.modifier);
+  // Compare the full graph, not an id that could accidentally bless unrelated routes.
+  const canon = (x: unknown): unknown => Array.isArray(x) ? x.map(canon) : x && typeof x === 'object'
+    ? Object.fromEntries(Object.entries(x).sort(([k],[l]) => k.localeCompare(l)).map(([k,v]) => [k,canon(v)])) : x;
+  const same = (left: unknown, right: unknown): boolean => JSON.stringify(canon(left)) === JSON.stringify(canon(right));
+  if (a.kind !== 'phase_action' || record(a.execution).mode !== 'automatic' ||
+    !same(a.activation, {phase:'combat',opens:'controller_combat_action_window',requiresSourceState:'active'}) ||
+    [a.cost,a.conditions,a.creates,a.ruleModifiers].some(x => nodeList(x).length) ||
+    nodeList(a.targets).length !== 1 || !same(target, {
+      id:'other_fist',type:'card_instance',scope:{zone:'hand',owner:'controller',controller:'self'},count:{min:1,max:1},
+      constraints:[{type:'has_card_id',cardId:'master.goredolf.deck.fist'},{type:'not_source_card'}]
+    }) || effects.length !== 2 ||
+    !same(effects[0], {type:'move_card',target:'other_fist',from:'hand',to:{zone:'discard',owner:'controller'},bind:'discarded_fist'}) ||
+    !same(effects[1], {type:'branch',branches:[{if:{type:'gt',left:{var:'result.discarded_fist.movedCount'},right:0},
+      then:[{type:'create_modifier',modifier:{type:'power_bonus',operation:'multiply',rule:'attack.basePower',amount:2,
+        scope:{subject:'source_card'},duration:'this_round',sourceMustRemainActive:true}}]}]})) return;
+  return modifier;
+}
 function hasEffectType(effects: unknown[], wanted: string): boolean {
   return effects.some((effect) => {
     const current = record(effect);
@@ -951,7 +974,8 @@ function validateEffectReferences(
     case 'move_card':
       if (!effect.target || !(
         (effect.from === 'removed_from_game' && effect.to === 'skill' && effect.activate !== true) ||
-        (effect.from === 'attack_area' && effect.to === 'attack_area' && effect.activate === true)
+        (effect.from === 'attack_area' && effect.to === 'attack_area' && effect.activate === true) ||
+        (effect.from === 'hand' && effect.to === 'discard' && effect.target === 'other_fist' && effect.bind === 'discarded_fist' && effect.activate !== true)
       )) {
         issues.push({
           code: 'invalid_resolution_node',
@@ -1191,6 +1215,21 @@ function moveCardPrimitive(
   if (effect.type !== 'move_card') throw new ResolutionRuntimeError('primitive_type_mismatch', effect.type);
   const selectedIds = transaction.context.selections[effect.target];
   if (!selectedIds) throw new ResolutionRuntimeError('missing_selection', `Missing target selection '${effect.target}'.`);
+  if (effect.from === 'hand' && effect.to === 'discard') {
+    const ctx = transaction.context;
+    const state = transaction.workingState;
+    const source = state.cards.find(card => card.instanceId === ctx.sourceCardId);
+    const selected = state.cards.find(card => card.instanceId === selectedIds[0]);
+    const active = state.abilityRuntime?.cardState[ctx.sourceCardId];
+    if (effect.target !== 'other_fist' || effect.bind !== 'discarded_fist' || state.round.activePhase !== 'battle' ||
+      source?.definitionId !== 'master.goredolf.deck.fist' || source.ownerPlayerId !== ctx.controllerId ||
+      source.controllerPlayerId !== ctx.controllerId || source.zone !== 'attack_area' || !active?.active || active.faceDown ||
+      selectedIds.length !== 1 || !selected || selected.instanceId === source.instanceId ||
+      selected.definitionId !== source.definitionId || selected.ownerPlayerId !== ctx.controllerId ||
+      selected.controllerPlayerId !== ctx.controllerId || selected.zone !== 'hand') {
+      throw new ResolutionRuntimeError('invalid_selected_card', 'Double Fist requires an active source and another owned Fist in hand.');
+    }
+  }
   const movedCardIds: string[] = [];
   const activatedCardIds: string[] = [];
   let activatedCount = 0;

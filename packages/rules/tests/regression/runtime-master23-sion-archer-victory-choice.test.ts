@@ -29,7 +29,12 @@ function clear(m:MatchSession){
  }
  throw new Error('setup did not clear');
 }
-it.each(['accept','decline','loss'] as const)('Sion Archer EX handles actual battle outcome: %s',result=>{
+it.each([
+ ['win-declared', false, true],
+ ['win-undeclared', false, false],
+ ['loss-declared', true, true],
+ ['loss-undeclared', true, false],
+] as const)('Sion Archer EX handles actual battle outcome: %s', (_label, isLoss, declared)=>{
  let m=make();
  const owner=()=>m.state.players.find(p=>p.masterCardId==='master.sion')!;
  const pid=owner().id, enemyId=m.state.players.find(p=>p.id!==pid)!.id;
@@ -70,33 +75,40 @@ it.each(['accept','decline','loss'] as const)('Sion Archer EX handles actual bat
   command(m,id,{type:'confirm_staged_attack'});
  };
  play(pid,owner().seat,[source,hand(pid,'card.cardb1')]);
- const attack=result==='loss'?'card.cardb5':'card.cardb1';
+ const attack=isLoss?'card.cardb5':'card.cardb1';
  play(enemyId,other().seat,[hand(enemyId,attack),hand(enemyId,attack)]);
  advanceAbilityPhase(m.state,'battle',round);clear(m);
+ const preResolve=owner().vp;
+ m.state.round.prioritySeat=owner().seat;
  m=saved();
+ if(declared)command(m,pid,{type:'activate_ability',cardInstanceId:source,abilityId:victory});
+ m=saved();
+ if(isLoss)m.state.abilityRuntime!.preventEffects=true;
  (m as unknown as {resolveBattlePhase():void}).resolveBattlePhase();
  const proof=Object.values(m.state.abilityRuntime!.trustedBattleResultSnapshots??{}).find(x=>x.battlefieldId==='shinto'&&x.battlePhaseResolutionId==='battle-phase:'+round)!;
- expect(proof.winners.includes(pid)).toBe(result!=='loss');
+ expect(proof.winners.includes(pid)).toBe(!isLoss);
  const response=m.state.abilityRuntime!.responseWindows.find(w=>w.choices.some(c=>c.abilityId===victory));
- if(result==='loss'){
-  expect(response).toBeUndefined();expect(owner().vp).toBe(17);
-  m=saved();expect(owner().vp).toBe(17);
-  return;
+ expect(response).toBeUndefined();
+ expect(m.getPlayerView(pid).responseWindow).toBeUndefined();
+ expect(m.getPlayerView(pid).legalActions.some(a=>a.type==='decline_this_window'||a.type==='resolve_response')).toBe(false);
+ const award=m.state.abilityRuntime!.events.filter(e=>e.sourceCardId===source &&
+   (e.abilityId===victory+'.settle'||e.abilityId==='sion.s7.independent-loss')&&e.type==='victory_points_adjusted');
+ if(isLoss){
+   expect(award).toHaveLength(1);
+   expect(award[0]).toMatchObject({delta:-3,unpreventable:true});
+ }else if(declared){
+   expect(award).toHaveLength(1);
+   expect(award[0]?.delta).toBe(2);
+ }else{
+   expect(award).toHaveLength(0);
  }
- expect(response?.controllerId).toBe(pid);
- expect(m.getClientProjection(enemyId).view.responseWindow).toBeUndefined();
- expect(m.state.abilityRuntime!.events.filter(e=>e.sourceCardId===source&&e.abilityId===victory&&e.type==='effect_resolved')).toHaveLength(0);
- const before=owner().vp;
+ const settledVp=owner().vp;
  m=saved();
- expect(m.getClientProjection(pid).view.responseWindow?.id).toBe(response!.id);
- const click={type:'resolve_response' as const,windowId:response!.id,cardInstanceId:source,abilityId:victory};
- expect(m.dispatchPlayerAction(enemyId,click).ok).toBe(false);
- command(m,pid,result==='accept'?click:{type:'decline_this_window',windowId:response!.id});
- m=saved();
- expect(owner().vp).toBe(before+(result==='accept'?2:0));
- expect(m.dispatchPlayerAction(pid,click).ok).toBe(false);
- processAbilityEvent(m.state,response!.event);
- expect(owner().vp).toBe(before+(result==='accept'?2:0));
+ expect(owner().vp).toBe(settledVp);
+ expect(m.state.abilityRuntime!.pendingDecision).toBeUndefined();
+ // Replaying the same declaration/result cannot double-settle.
+ m.dispatchPlayerAction(pid,{type:'activate_ability',cardInstanceId:source,abilityId:victory});
+ expect(owner().vp).toBe(settledVp);
 });
 
 

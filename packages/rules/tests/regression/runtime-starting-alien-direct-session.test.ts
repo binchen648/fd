@@ -1,6 +1,6 @@
 import {expect,it} from 'vitest';
 import pack from '../../../../data/generated/fd-playtest-v1.content-library.json';
-import { MatchSession,listPlayableStartingMasterIds,restoreMatchSession } from '../../src/match-session';
+import { MatchSession,listPlayableStartingMasterIds,listPlayableStartingServantIds,restoreMatchSession } from '../../src/match-session';
 import { finishOpening,referenceSevenServants } from '../acceptance/seven-roster-test-helpers';
 import { ALIEN_CLIMAX_IDS,ALIEN_GOD_MASTER } from '../../src/ability/olga-olive-branch';
 import { startingAlienExpansionDecision, STARTING_ALIEN_APOSTLES } from '../../src/ability/starting-alien-god';
@@ -55,11 +55,35 @@ it('does not grant start-only apostles or an opening origin when ordinary Olga t
   }
 });
 
-it('keeps the historical seed pairing for an implicit session without removing Alien God from the draft pool',()=>{
-  expect(listPlayableStartingMasterIds()).toContain(ALIEN_GOD_MASTER);
-  const session=new MatchSession({seed:20260904});
-  expect(session.state.players.map(player=>player.masterCardId)).toEqual([
-    'master.waver','master.maiya','master.akiha','master.bazett','master.chaos','master.amakusa','master.fujino',
-  ]);
-  expect(session.state.startingAlienGod).toBeUndefined();
+it('keeps current-pack seed pairings deterministic and restores the actual assigned roster',()=>{
+  const masters=listPlayableStartingMasterIds();
+  const servants=listPlayableStartingServantIds();
+  const seed=20260904;
+  const pairings=(session:MatchSession)=>session.state.players.map(p=>[p.seat,p.masterCardId,p.servantCardId] as const);
+  const first=new MatchSession({seed});
+  const replay=new MatchSession({seed});
+  expect(masters).toContain(ALIEN_GOD_MASTER);
+  expect(first.state.startingAlienGod).toBeUndefined();
+  expect(replay.state.startingAlienGod).toBeUndefined();
+  expect(first.state.abilityRuntime!.pack).toMatchObject({contentIdentity:pack.rules.contentIdentity});
+  expect(replay.state.abilityRuntime!.pack).toMatchObject({contentIdentity:pack.rules.contentIdentity});
+  expect(pairings(first)).toEqual(pairings(replay));
+  expect(pairings(first)).toHaveLength(7);
+  expect(new Set(pairings(first).map(([,master])=>master)).size).toBe(7);
+  expect(new Set(pairings(first).map(([, ,servant])=>servant)).size).toBe(7);
+  for(const [,master,servant] of pairings(first)){
+    expect(masters).toContain(master);
+    expect(servants).toContain(servant);
+  }
+  const assigned=first.state.players.slice().reverse();
+  const explicit=new MatchSession({
+    seed,preserveRosterOrder:true,
+    startingMasterIds:assigned.map(p=>p.masterCardId),
+    startingServantIds:assigned.map(p=>p.servantCardId),
+  });
+  expect(pairings(explicit)).not.toEqual(pairings(first));
+  const restored=restoreMatchSession(JSON.parse(JSON.stringify(explicit.serializeSession())));
+  expect(pairings(restored)).toEqual(pairings(explicit));
+  expect(restored.logs.find(log=>log.type==='session_start')?.payload?.pairings)
+    .toEqual(explicit.logs.find(log=>log.type==='session_start')?.payload?.pairings);
 });

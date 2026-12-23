@@ -345,22 +345,42 @@ export function validLogicalDayCounterArms(s: GameState): boolean {
 
 
 
-/** The two printed day rewards use the existing result trigger and VP writer. */
 export function isBazettDayVictoryReward(definitionId: string, a: AuthoringAbility): boolean {
-  const day = definitionId === 'master.bazett.skill.s1c' && a.id === 'bazett.s1c.win-vp' ? 2 :
-    definitionId === 'master.bazett.skill.s5' && a.id === 'bazett.s5.win-vp' ? 3 : undefined;
-  const gate = a.conditions[0], reward = a.effects[0];
-  return day !== undefined && a.kind === 'optional_trigger' && a.execution.mode === 'automatic' &&
-    !a.execution.allowedOperations.length && !a.bindings?.length &&
-    a.activation.trigger === 'after_controller_wins_battle' && Object.keys(a.activation).length === 1 &&
-    a.conditions.length === 1 && !!gate && isLogicalDayCondition(gate) &&
-    gate.type === 'logical_day_is' && gate.cycleKey === 'bazett.lost-in-time' && gate.day === day &&
-    a.effects.length === 1 && !!reward && reward.type === 'adjust_victory_points' && reward.amount === day &&
-    Object.keys(reward).length === 2 && !a.targets.length && !a.cost.length && !a.creates.length &&
-    !a.ruleModifiers.length && !Object.keys(a.lifecycle).length && !Object.keys(a.limit).length &&
-    !Object.keys(a.visibility).length && Object.keys(a.responseWindow).length === 3 && a.responseWindow.opens === 'after_controller_wins_battle' &&
-    a.responseWindow.order === 'turn_order' && a.responseWindow.passBehavior === 'decline_this_window';
-}export function isLogicalDayResetEffect(n: RuleNode): boolean {
+  const day = definitionId === 'master.bazett.skill.s1c' && (a.id === 'bazett.s1c.win-vp' || a.id === 'bazett.s1c.win-vp.settle') ? 2 :
+    definitionId === 'master.bazett.skill.s5' && (a.id === 'bazett.s5.win-vp' || a.id === 'bazett.s5.win-vp.settle') ? 3 : undefined;
+  if (day === undefined || a.execution.mode !== 'automatic' || a.execution.allowedOperations.length || a.bindings?.length ||
+      a.targets.length || a.cost.length || a.creates.length || a.ruleModifiers.length ||
+      Object.keys(a.lifecycle).length || Object.keys(a.limit).length || Object.keys(a.visibility).length ||
+      !Object.keys(a.responseWindow).every(key => ['order', 'passBehavior'].includes(key)) ||
+      (a.responseWindow.order !== undefined && a.responseWindow.order !== 'turn_order') ||
+      (a.responseWindow.passBehavior !== undefined && a.responseWindow.passBehavior !== 'decline_this_window')) return false;
+  const dayGate = (c: RuleNode | undefined) => !!c && isLogicalDayCondition(c) &&
+    c.type === 'logical_day_is' && c.cycleKey === 'bazett.lost-in-time' && c.day === day;
+  const phaseGate = (c: RuleNode | undefined) => dayGate(c);
+  if (a.kind === 'phase_action') {
+    const activation = a.activation;
+    return activation.phase === 'combat' && activation.opens === 'controller_combat_action_window' &&
+      Object.keys(activation).every(key => ['phase', 'opens', 'requiresSourceState'].includes(key)) &&
+      (activation.requiresSourceState === undefined || activation.requiresSourceState === 'active') &&
+      a.conditions.length === 1 && phaseGate(a.conditions[0]) && a.effects.length === 0;
+  }
+  if (a.kind === 'forced_trigger') {
+    const baseId = a.id.slice(0, -'.settle'.length);
+    const conditions = [...a.conditions];
+    const sourceIndex = conditions.findIndex(c => c.type === 'source_phase_ability_used_this_round' && c.abilityId === baseId &&
+      Object.keys(c).every(key => ['type', 'abilityId'].includes(key)));
+    if (sourceIndex < 0) return false;
+    conditions.splice(sourceIndex, 1);
+    const reward = a.effects[0];
+    return a.activation.trigger === 'after_controller_wins_battle' &&
+      Object.keys(a.activation).every(key => ['trigger', 'requiresSourceState'].includes(key)) &&
+      (a.activation.requiresSourceState === undefined || a.activation.requiresSourceState === 'active') &&
+      conditions.length === 1 && phaseGate(conditions[0]) && a.effects.length === 1 && !!reward &&
+      reward.type === 'adjust_victory_points' && reward.amount === day && Object.keys(reward).length === 2;
+  }
+  return false;
+}
+export function isLogicalDayResetEffect(n: RuleNode): boolean {
   return n.type === 'logical_day_cycle_resolve_reset' && typeof n.cycleKey === 'string' && !!n.cycleKey &&
     Number.isSafeInteger(n.rewardVp) && Number(n.rewardVp) >= 0 &&
     Object.keys(n).every(k => ['type', 'cycleKey', 'rewardVp'].includes(k));

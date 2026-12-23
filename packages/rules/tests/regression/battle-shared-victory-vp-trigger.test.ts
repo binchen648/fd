@@ -140,6 +140,12 @@ describe('P3-B14 shared-victory VP trigger', () => {
 
   it('commits both battlefield scoring receipts before the production shared-winner +2 reward and dedupes re-entry', () => {
     const session = twoBattlefieldSharedWinnerSession();
+    const p1 = session.state.players.find((player) => player.id === 'p1')!;
+    session.state.round.prioritySeat = p1.seat;
+    const declaration = rules.getLegalActions(session.state, 'p1').find(a =>
+      a.type === 'activate_ability' && a.cardInstanceId === SOURCE_ID && a.abilityId === ABILITY_ID);
+    expect(declaration).toBeDefined();
+    expect(rules.dispatchAbilityCommand(session.state, 'p1', declaration!).ok).toBe(true);
     let scoringReceiptsAtBarrier = -1;
     let vpAtBarrier = -1;
     let vpAtSharedResultDispatch = -1;
@@ -159,23 +165,19 @@ describe('P3-B14 shared-victory VP trigger', () => {
 
     expect(scoringReceiptsAtBarrier).toBe(2);
     expect(vpAtBarrier).toBe(2);
-    expect(vpAtSharedResultDispatch).toBe(2);
-    expect(session.state.players.find((player) => player.id === 'p1')!.vp).toBe(2);
-    const response = rules.getLegalActions(session.state, 'p1').find(a =>
-      a.type === 'resolve_response' && a.abilityId === ABILITY_ID)!;
-    expect(response).toBeDefined();
-    expect(rules.dispatchAbilityCommand(session.state, 'p1', response).ok).toBe(true);
+    expect(vpAtSharedResultDispatch).toBe(4);
     expect(session.state.players.find((player) => player.id === 'p1')!.vp).toBe(4);
+    expect(session.state.abilityRuntime!.responseWindows.some(w => w.choices.some(c => c.abilityId === ABILITY_ID))).toBe(false);
     expect(session.state.abilityRuntime!.events).toContainEqual(expect.objectContaining({
-      type: 'victory_points_adjusted', playerId: 'p1', abilityId: ABILITY_ID,
+      type: 'victory_points_adjusted', playerId: 'p1', abilityId: ABILITY_ID + '.settle',
       before: 2, after: 4, delta: 2,
     }));
     const firstEventCount = session.state.abilityRuntime!.events.filter((entry) =>
-      entry.type === 'victory_points_adjusted' && entry.abilityId === ABILITY_ID).length;
+      entry.type === 'victory_points_adjusted' && entry.abilityId === ABILITY_ID + '.settle').length;
     session.state.round.activePhase = 'battle';
     resolveProductionBattle(session);
     expect(session.state.players.find((player) => player.id === 'p1')!.vp).toBe(4);
     expect(session.state.abilityRuntime!.events.filter((entry) =>
-      entry.type === 'victory_points_adjusted' && entry.abilityId === ABILITY_ID)).toHaveLength(firstEventCount);
+      entry.type === 'victory_points_adjusted' && entry.abilityId === ABILITY_ID + '.settle')).toHaveLength(firstEventCount);
   });
 });

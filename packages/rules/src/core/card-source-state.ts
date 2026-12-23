@@ -44,7 +44,10 @@ export function isActiveAbilitySource(state: GameState, cardInstanceId: string):
       state.abilityRuntime?.cardState[cardInstanceId]?.faceDown === true) return false;
   const owner = state.players.find(player => player.id === source.controllerPlayerId && player.status === 'active');
   const definition = state.abilityRuntime?.pack.cards[source.definitionId] as { cardType: string; ownerId?: string } | undefined;
-  return !!owner && definition?.cardType === 'master_skill' && definition.ownerId === owner.masterCardId;
+  // Authoring-only fixtures loaded directly have no executable ownerId; their
+  // canonical definition id still binds the skill to its owning master.
+  const ownerId = definition?.ownerId ?? (source.definitionId.startsWith(`${owner?.masterCardId ?? ''}.skill.`) ? owner?.masterCardId : undefined);
+  return !!owner && definition?.cardType === 'master_skill' && ownerId === owner.masterCardId;
 }
 
 export function evaluateCardSourceValidity(state: GameState, input: CardSourceValidityInput): CardSourceValidityResult {

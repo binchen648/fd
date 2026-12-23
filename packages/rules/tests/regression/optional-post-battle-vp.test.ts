@@ -26,15 +26,27 @@ function setup(test: Scenario, active = true, faceDown = false) {
   const pack = rules.loadAuthoringJson(JSON.parse(readFileSync('data/authoring/servants/' + test.file, 'utf8')));
   expect(pack.report).toEqual([]);
   const card = pack.cards[test.card]!;
-  expect(card.abilities.find(a => a.id === test.ability)?.kind).toBe('optional_trigger');
+  expect(card.abilities.find(a => a.id === test.ability)?.kind).toBe('phase_action');
+  expect(card.abilities.find(a => a.id === test.ability + '.settle')).toMatchObject({
+    kind: 'forced_trigger',
+    activation: { trigger: 'after_controller_wins_battle' },
+  });
   state.abilityRuntime!.pack.cards[test.card] = card;
   state.round.activePhase = 'battle';
+  state.round.prioritySeat = 1;
   const source = state.cards.find(c => c.ownerPlayerId === 'p1' && c.zone === 'hand')!;
   source.definitionId = test.card;
   source.zone = 'attack_area';
   source.visibility = faceDown ? { scope: 'owner_only', ownerPlayerId: 'p1' } : { scope: 'public' };
   state.abilityRuntime!.cardState[source.instanceId] = { active, faceDown, playedRound: state.round.roundNumber };
-  return { session, state };
+  return { session, state, source };
+}
+
+function declare(state: ReturnType<typeof setup>['state'], source: ReturnType<typeof setup>['source'], ability: string) {
+  const action = rules.getLegalActions(state, 'p1').find(entry =>
+    entry.type === 'activate_ability' && entry.cardInstanceId === source.instanceId && entry.abilityId === ability);
+  if (!action) return false;
+  return rules.dispatchAbilityCommand(state, 'p1', action).ok;
 }
 
 function result(state: ReturnType<typeof setup>['state'], winners: readonly string[]) {
@@ -51,56 +63,47 @@ function restore(session: ReturnType<typeof rules.createMatchSession>) {
 }
 
 describe.each(cases)('$ability', (test) => {
-  it.each([true, false])('offers the owner alone, survives signed restore, and settles only on acceptance (%s)', (accept) => {
-    const { session, state } = setup(test);
+  it('declares in combat, settles automatically after the shared win, and does not replay', () => {
+    const { session, state, source } = setup(test);
     const start = state.players[0]!.vp;
-    result(state, test.winners);
-    expect(state.players[0]!.vp).toBe(start);
-
+    expect(declare(state, source, test.ability)).toBe(true);
     const restored = restore(session);
-    const action = rules.getLegalActions(restored.state, 'p1').find(entry =>
-      entry.type === 'resolve_response' && entry.abilityId === test.ability)!;
-    expect(action).toBeDefined();
-    expect(rules.getLegalActions(restored.state, 'p2')).not.toContainEqual(action);
-    expect(rules.dispatchAbilityCommand(restored.state, 'p2', action).ok).toBe(false);
-    const decline = rules.getLegalActions(restored.state, 'p1').find(entry =>
-      entry.type === 'decline_this_window' && entry.windowId === action.windowId)!;
-    expect(decline).toBeDefined();
-    expect(rules.dispatchAbilityCommand(restored.state, 'p1', accept ? action : decline).ok).toBe(true);
-    expect(restored.state.players[0]!.vp).toBe(start + (accept ? test.amount : 0));
-    expect(restored.state.abilityRuntime!.events.filter(entry =>
-      entry.type === 'victory_points_adjusted' && entry.abilityId === test.ability)).toHaveLength(accept ? 1 : 0);
-
+    result(restored.state, test.winners);
+    expect(restored.state.players[0]!.vp).toBe(start + test.amount);
+    expect(restored.state.abilityRuntime!.responseWindows).toEqual([]);
+    expect(restored.state.abilityRuntime!.events).toContainEqual(expect.objectContaining({
+      type: 'victory_points_adjusted', abilityId: test.ability + '.settle', delta: test.amount,
+    }));
     const afterSettlement = restore(restored);
     result(afterSettlement.state, test.winners);
-    expect(rules.dispatchAbilityCommand(afterSettlement.state, 'p1', action).ok).toBe(false);
-    expect(afterSettlement.state.players[0]!.vp).toBe(start + (accept ? test.amount : 0));
+    expect(afterSettlement.state.players[0]!.vp).toBe(start + test.amount);
+    expect(afterSettlement.state.abilityRuntime!.events.filter(entry =>
+      entry.type === 'victory_points_adjusted' && entry.abilityId === test.ability + '.settle')).toHaveLength(1);
   });
 
-  it('does not offer rewards for a loss, an inactive or concealed source, or a standalone win', () => {
+  it('does not award without declaration, for a loss, or for an inactive or concealed source', () => {
+    const { state, source } = setup(test);
+    result(state, test.winners);
+    expect(state.players[0]!.vp).toBe(0);
+
     for (const [active, faceDown, winners] of [
       [true, false, ['p2']],
       [false, false, test.winners],
       [true, true, test.winners],
     ] as const) {
-      const { state } = setup(test, active, faceDown);
-      result(state, winners);
-      expect(rules.getLegalActions(state, 'p1').some(a => a.type === 'resolve_response' && a.abilityId === test.ability)).toBe(false);
+      const attempted = setup(test, active, faceDown);
+      if (declare(attempted.state, attempted.source, test.ability)) result(attempted.state, winners);
+      expect(rules.getLegalActions(attempted.state, 'p1').some(a => a.type === 'resolve_response' && a.abilityId === test.ability)).toBe(false);
+      expect(attempted.state.players[0]!.vp).toBe(0);
     }
-    const { state } = setup(test);
-    rules.processAbilityEvent(state, {
-      id: eventId + ':win:p1', type: 'after_controller_wins_battle', playerId: 'p1',
-      resultId: eventId, battlePhaseResolutionId: 'battle-phase:1',
-      battleId: 'battle-phase:1:battle:shinto:1', battlefieldId: 'shinto',
-      battleParticipantIds: participants, battleResult: { winners: [...test.winners], loserIds: ['p3'] },
-    });
-    expect(rules.getLegalActions(state, 'p1').some(a => a.type === 'resolve_response' && a.abilityId === test.ability)).toBe(false);
+    void source;
   });
 });
 
-it('does not offer Artoria her shared-victory reward for a sole win', () => {
+it('does not award Artoria the shared-victory reward for a sole win', () => {
   const test = cases[0];
-  const { state } = setup(test);
+  const { state, source } = setup(test);
+  expect(declare(state, source, test.ability)).toBe(true);
   result(state, ['p1']);
-  expect(rules.getLegalActions(state, 'p1').some(a => a.type === 'resolve_response' && a.abilityId === test.ability)).toBe(false);
+  expect(state.players[0]!.vp).toBe(0);
 });
