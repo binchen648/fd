@@ -19661,36 +19661,59 @@ function resolveDrawTargetPlayerIds(s: GameState, ctx: EffectContext, a: Authori
   return [];
 }
 
-const RETIRED_PHASE_DECLARATION_IDS = new Set(
-  ['strength', 'quick', 'agility', 'magic', 'special', 'np'].map(key => `sc-chiron-2.exchange.${key}`),
-);
-const MIGRATED_PHASE_DECLARATION_IDS = new Set([
-  'bazett.s1c.win-vp', 'bazett.s5.win-vp', 'chaos.s6.giant', 'chaos.s7.sacrifice',
-  'exorcism-uncontested-win', 'sion.s7.independent-battle', 'zouken.pseudo-vampire.battle-end',
-  'sc-artoriac-6.gain-vp-if-not-sole-winner',
-  'servant.carmilla.skill.sc-carmilla-1.vampirism', 'servant.carmilla.skill.sc-carmilla-3.steal-weaker-loser',
-  'sc-cu-3.gouging-soaring-spear', 'sc-danzou-2.tactical-reconstruction', 'sc-diarmuid-1.set-aside',
-  'sc-mechaeli-2.uncontested-win', 'sc-scathach-1.defeat-higher-tied', 'sc-scathach-2.death-omen-victory',
-  'goddess-smile-win-reward', 'wounded-beast-roar-reward',
-  'sc-chiron-2.exchange', ...RETIRED_PHASE_DECLARATION_IDS,
-  'sc-altera-3.noble-bloom', 'sc-arthur-3.noble-bloom', 'sc-artoria-alt-3.noble-bloom',
-  'sc-bedivere-1.noble-bloom', 'sc-gawain-3.noble-bloom', 'sc-mordred-3.noble-bloom',
-  'sc-saber-1.noble-bloom', 'sc-saitou-1.noble-bloom',
-  'sion.new-chaldea.magic-resistance-saber.noble-bloom',
-]);
+const MIGRATED_PHASE_DECLARATION_SOURCES: Readonly<Record<string, string>> = {
+  'bazett.s1c.win-vp': 'master.bazett.skill.s1c',
+  'bazett.s5.win-vp': 'master.bazett.skill.s5',
+  'chaos.s6.giant': 'master.chaos.skill.s6',
+  'chaos.s7.sacrifice': 'master.chaos.skill.s7',
+  'exorcism-uncontested-win': 'master.ciel.skill.s2',
+  'sion.s7.independent-battle': 'master.sion.skill.s7',
+  'zouken.pseudo-vampire.battle-end': 'master.zouken.skill.s4',
+  'sc-artoriac-6.gain-vp-if-not-sole-winner': 'servant.artoriac.skill.sc-artoriac-6',
+  'servant.carmilla.skill.sc-carmilla-1.vampirism': 'servant.carmilla.skill.sc-carmilla-1',
+  'servant.carmilla.skill.sc-carmilla-3.steal-weaker-loser': 'servant.carmilla.skill.sc-carmilla-3',
+  'sc-cu-3.gouging-soaring-spear': 'servant.cu.skill.sc-cu-3',
+  'sc-danzou-2.tactical-reconstruction': 'servant.danzou.skill.sc-danzou-2',
+  'sc-diarmuid-1.set-aside': 'servant.diarmuid.skill.sc-diarmuid-1',
+  'sc-mechaeli-2.uncontested-win': 'servant.mechaeli.skill.sc-mechaeli-2',
+  'sc-scathach-1.defeat-higher-tied': 'servant.scathach.skill.sc-scathach-1',
+  'sc-scathach-2.death-omen-victory': 'servant.scathach.skill.sc-scathach-2',
+  'goddess-smile-win-reward': 'servant.stheno.skill.sc-stheno-2',
+  'wounded-beast-roar-reward': 'servant.spartacus.skill.sc-spartacus-2',
+  'sc-chiron-2.exchange': 'servant.chiron.skill.sc-chiron-2',
+  'sc-chiron-2.exchange.strength': 'servant.chiron.skill.sc-chiron-2',
+  'sc-chiron-2.exchange.quick': 'servant.chiron.skill.sc-chiron-2',
+  'sc-chiron-2.exchange.agility': 'servant.chiron.skill.sc-chiron-2',
+  'sc-chiron-2.exchange.magic': 'servant.chiron.skill.sc-chiron-2',
+  'sc-chiron-2.exchange.special': 'servant.chiron.skill.sc-chiron-2',
+  'sc-chiron-2.exchange.np': 'servant.chiron.skill.sc-chiron-2',
+  'sc-altera-3.noble-bloom': 'servant.altera.skill.sc-altera-3',
+  'sc-arthur-3.noble-bloom': 'servant.arthur.skill.sc-arthur-3',
+  'sc-artoria-alt-3.noble-bloom': 'servant.artoria-alt.skill.sc-artoria-alt-3',
+  'sc-bedivere-1.noble-bloom': 'servant.bedivere.skill.sc-bedivere-1',
+  'sc-gawain-3.noble-bloom': 'servant.gawain.skill.sc-gawain-3',
+  'sc-mordred-3.noble-bloom': 'servant.mordred.skill.sc-mordred-3',
+  'sc-saber-1.noble-bloom': 'servant.saber.skill.sc-saber-1',
+  'sc-saitou-1.noble-bloom': 'servant.saitou.skill.sc-saitou-1',
+  'sion.new-chaldea.magic-resistance-saber.noble-bloom': 'master.sion.skill.new-chaldea.magic-resistance-saber',
+};
 /** Old saves may retain response windows for abilities migrated to phase declarations or forced settlements. */
 export function degradeStaleRestoredResponseWindows(s: GameState): void {
   const r = s.abilityRuntime;
   if (!r) return;
   const staleChoice = (choice: { cardInstanceId: string; abilityId: string }): boolean => {
     const id = choice.abilityId;
-    const baseId = id.endsWith('.settle') ? id.slice(0, -'.settle'.length) : id;
-    if (!MIGRATED_PHASE_DECLARATION_IDS.has(baseId)) return false;
-    const source = definition(s, choice.cardInstanceId);
+    const settle = id.endsWith('.settle');
+    const baseId = settle ? id.slice(0, -'.settle'.length) : id;
+    const sourceDefinitionId = MIGRATED_PHASE_DECLARATION_SOURCES[baseId];
+    if (!sourceDefinitionId) return false;
+    const physical = s.cards.find(source => source.instanceId === choice.cardInstanceId);
+    if (!physical || physical.definitionId !== sourceDefinitionId) return false;
+    const source = r.pack.cards[sourceDefinitionId];
     if (!source) return false;
     const a = source.abilities.find(entry => entry.id === id) ??
-      (id.endsWith('.settle') ? source.abilities.find(entry => entry.id === baseId) : undefined);
-    if (!a) return RETIRED_PHASE_DECLARATION_IDS.has(baseId);
+      (settle ? source.abilities.find(entry => entry.id === baseId) : undefined);
+    if (!a) return true;
     const kind = classifyAbilityInteraction(a).kind;
     return kind === 'phase_activation' || kind === 'automatic_trigger' || kind === 'automatic_rule';
   };

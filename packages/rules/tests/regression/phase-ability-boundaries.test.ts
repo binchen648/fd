@@ -156,6 +156,52 @@ describe('old save stale responseWindow recovery', () => {
     expect(restored.state.abilityRuntime!.usedAbilities[`${activeSource}:${ABILITY}`]).toBe(restored.state.round.roundNumber);
   });
 
+  it('keeps misattributed migrated windows for original validation instead of cleaning by ability ID alone', () => {
+    const auth = { persistenceSecret: 'misattributed-window-restore', persistenceScope: 'misattributed-window-restore' };
+    const session = createPostOpeningSession({
+      seed: 20260907, humanPlayerIds: humans, preserveRosterOrder: true,
+      startingMasterIds: [...referenceSevenMasters], startingServantIds: [...referenceSevenServants], ...auth,
+    });
+    const s = session.state;
+    const wrongSource = 'wrong-source-for-migrated-window';
+    s.cards.push({
+      instanceId: wrongSource, definitionId: 'servant.sasaki.skill.sc-sasaki-2', ownerPlayerId: 'p1',
+      controllerPlayerId: 'p1', zone: 'skill', visibility: { scope: 'owner_only', ownerPlayerId: 'p1' },
+    });
+    s.round.activePhase = 'battle';
+    s.round.prioritySeat = s.players.find(p => p.id === 'p1')!.seat;
+    const event = {
+      id: 'misattributed-window-result', type: 'after_controller_wins_battle', playerId: 'p1',
+      resultId: 'misattributed-window-result', battlePhaseResolutionId: `battle-phase:${s.round.roundNumber}`,
+      battleId: `battle-phase:${s.round.roundNumber}:battle:shinto:1`, battlefieldId: 'shinto',
+      battleParticipantIds: ['p1', 'p2'], battleResult: { winners: ['p1', 'p2'], loserIds: [] },
+    };
+    s.abilityRuntime!.responseWindows.push(
+      { id: 'misattributed-retired-window', kind: 'response', opens: 'after_battle_result_determined', controllerId: 'p1',
+        choices: [{ cardInstanceId: wrongSource, abilityId: 'sc-chiron-2.exchange.strength', controllerId: 'p1' }],
+        event, passBehavior: 'decline_this_window', order: 'turn_order' },
+      { id: 'misattributed-migrated-window', kind: 'response', opens: 'after_controller_wins_battle', controllerId: 'p1',
+        choices: [{ cardInstanceId: wrongSource, abilityId: ABILITY, controllerId: 'p1' }],
+        event, passBehavior: 'decline_this_window', order: 'turn_order' },
+    );
+    const restored = restoreMatchSession(session.serializeSession(), auth);
+    const windows = restored.state.abilityRuntime!.responseWindows;
+    expect(windows.find(w => w.id === 'misattributed-retired-window')?.choices).toEqual([
+      expect.objectContaining({ cardInstanceId: wrongSource, abilityId: 'sc-chiron-2.exchange.strength' }),
+    ]);
+    expect(windows.find(w => w.id === 'misattributed-migrated-window')?.choices).toEqual([
+      expect.objectContaining({ cardInstanceId: wrongSource, abilityId: ABILITY }),
+    ]);
+    expect(() => restored.dispatchPlayerAction('p1', {
+      type: 'resolve_response', windowId: 'misattributed-retired-window',
+      cardInstanceId: wrongSource, abilityId: 'sc-chiron-2.exchange.strength',
+    })).toThrow('Ability is not available');
+    expect(() => restored.dispatchPlayerAction('p1', {
+      type: 'resolve_response', windowId: 'misattributed-migrated-window',
+      cardInstanceId: wrongSource, abilityId: ABILITY,
+    })).toThrow('Ability is not available');
+  });
+
   it('restores an old snapshot and drops stale response windows for migrated declarations', () => {
     const auth = { persistenceSecret: 'stale-window-restore', persistenceScope: 'stale-window-restore' };
     const session = createPostOpeningSession({
