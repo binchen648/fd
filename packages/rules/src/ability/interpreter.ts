@@ -19879,6 +19879,10 @@ function executeEffects(s: GameState, ctx: EffectContext, effects: RuleNode[]): 
     }
     return;
   }
+  if (isCombatWinVpPromise(a)) {
+    runtime(s).abilityUsage[`combat-win-vp-promise:${s.round.roundNumber}:${ctx.sourceCardId}:${a.id}`] = 1;
+    return;
+  }
   if (isOptionalWinPointsReward(a)) {
     if (trustedBattleOutcome(s, ctx.event, ctx.controllerId, 'win')?.battlePhaseResolutionId === `battle-phase:${s.round.roundNumber}`)
       executeResolutionEffects(s, ctx, effects);
@@ -21721,6 +21725,34 @@ function settleRevealedBasicTerminalRemovals(s: GameState): void {
 
 
 
+function isCombatWinVpPromise(a: AuthoringAbility): boolean {
+  if (a.id !== 'goddess-smile-win-reward' || a.kind !== 'phase_action' ||
+      a.activation.phase !== 'combat' || a.activation.opens !== 'controller_combat_action_window' ||
+      a.activation.requiresSourceState !== 'active' || a.effects.length !== 1 ||
+      a.conditions.length || a.targets.length || a.cost.length || a.creates.length || a.ruleModifiers.length) return false;
+  const effect = a.effects[0]!;
+  return effect.type === 'adjust_victory_points' && effect.player === 'controller' && effect.amount === 4;
+}
+
+function settleCombatWinVpPromises(s: GameState, event: AbilityEvent): void {
+  const winnerId = event.playerId;
+  if (event.type !== 'after_controller_wins_battle' || !winnerId) return;
+  const outcome = trustedBattleOutcome(s, event, winnerId, 'win');
+  if (!outcome || outcome.battlePhaseResolutionId !== `battle-phase:${s.round.roundNumber}`) return;
+  const r = runtime(s);
+  const round = s.round.roundNumber;
+  for (const card of s.cards) {
+    if (card.controllerPlayerId !== winnerId || card.zone !== 'attack_area' || !active(s, card.instanceId)) continue;
+    const promiseKey = `combat-win-vp-promise:${round}:${card.instanceId}:goddess-smile-win-reward`;
+    const paidKey = `combat-win-vp-paid:${round}:${card.instanceId}:goddess-smile-win-reward`;
+    if (r.abilityUsage[promiseKey] !== 1 || r.abilityUsage[paidKey] === 1) continue;
+    const ability = definition(s, card.instanceId)?.abilities.find(isCombatWinVpPromise);
+    if (!ability) continue;
+    r.abilityUsage[paidKey] = 1;
+    executeResolutionEffects(s, { ...context(s, card.instanceId, ability.id), event }, ability.effects);
+  }
+}
+
 function isOptionalWinPointsReward(a: AuthoringAbility): boolean {
   if (a.kind !== 'optional_trigger' || a.activation.trigger !== 'after_controller_wins_battle' ||
       a.activation.requiresSourceState !== 'active' || a.responseWindow.opens !== 'after_controller_wins_battle' ||
@@ -22623,6 +22655,7 @@ function processEventWithinDispatch(s: GameState, event: AbilityEvent, openingUp
       revealPositionCapabilitySource(s,context(s,source.instanceId,INDIA_IMMUNITY_ABILITY,event));
   }
   if(event.type==='after_controller_wins_battle'&&event.playerId){
+    settleCombatWinVpPromises(s, event);
     const id=event.playerId,proof=trustedBattleOutcome(s,event,id,'win');
     if(proof?.battlePhaseResolutionId==='battle-phase:'+s.round.roundNumber){
       const sources=s.cards.filter(c=>c.definitionId==='master.chaos.skill.s17'&&c.ownerPlayerId===id&&c.controllerPlayerId===id);
