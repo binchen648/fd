@@ -87,3 +87,68 @@ it('Mordred cannot report a concealment transition when their name was already h
     expect(m.projectToClientState(viewer).recentVisualEvents.some(e => String(e.kind) === 'true_name_hidden')).toBe(false);
   }
 });
+
+function openBattleHelm() {
+  const { m, s, hide } = setup();
+  const src = s.cards.find(c => c.definitionId === helm && c.ownerPlayerId === 'p1')!;
+  const played = s.cards.find(c => c.ownerPlayerId === 'p1' && c.zone === 'hand')!;
+  active(m, played.instanceId);
+  s.abilityRuntime!.revealedServants.push('p1');
+  hide();
+  s.round.activePhase = 'battle';
+  s.round.prioritySeat = 1;
+  activate(m, 'p1', src.instanceId, helm + '.close-and-play');
+  return { m, src, played };
+}
+
+it.each(['hand', 'skill', 'pass'])('battle helm projects the actual private choices and settles %s', mode => {
+  const { m, src, played } = openBattleHelm();
+  const snapshot = m.state.abilityRuntime!.pendingDecision!;
+  expect(snapshot.candidates).toHaveLength(5);
+  const d = m.getPlayerView('p1').pendingDecision!;
+  expect(d.candidates).toEqual(snapshot.candidates);
+  expect(m.getPlayerView('p1').legalActions).toContainEqual(expect.objectContaining({
+    type: 'choose_target', decisionId: d.id, candidates: d.candidates, min: 0, max: 1
+  }));
+  for (const viewer of viewers.slice(1)) {
+    expect(m.getPlayerView(viewer).pendingDecision?.candidates ?? []).toEqual([]);
+    expect(m.getPlayerView(viewer).legalActions.some(a => a.type === 'choose_target')).toBe(false);
+  }
+  const opp = m.state.cards.find(c => c.ownerPlayerId === 'p2' && c.zone === 'hand')!;
+  for (const id of [src.instanceId, played.instanceId, opp.instanceId]) {
+    expect(d.candidates).not.toContain(id);
+    expect(m.dispatchPlayerAction('p1', { type: 'choose_target', decisionId: d.id, selectedIds: [id] }).ok).toBe(false);
+  }
+  const restored = restoreMatchSession(m.serializeSession(), auth);
+  expect(restored.getPlayerView('p1').pendingDecision?.candidates).toEqual(d.candidates);
+  const card = restored.state.cards.find(c => d.candidates.includes(c.instanceId) &&
+    (mode === 'skill' ? c.definitionId === clarent : c.zone === 'hand' &&
+      restored.state.abilityRuntime!.pack.cards[c.definitionId]?.cardType === 'basic_attack'))!;
+  dispatch(restored, 'p1', { type: 'choose_target', decisionId: d.id, selectedIds: mode === 'pass' ? [] : [card.instanceId] });
+  if (mode === 'skill') {
+    const pay = restored.getPlayerView('p1').pendingDecision!;
+    expect(pay.candidates).toContain('mordred-helm-x:1');
+    expect(restored.getPlayerView('p1').legalActions).toContainEqual(expect.objectContaining({ type: 'choose_target', candidates: pay.candidates }));
+    dispatch(restored, 'p1', { type: 'choose_target', decisionId: pay.id, selectedIds: ['mordred-helm-x:1'] });
+  }
+  const state = restored.state;
+  expect(state.abilityRuntime!.cardState[src.instanceId]!.active).toBe(mode === 'pass');
+  expect(state.abilityRuntime!.revealedServants.includes('p1')).toBe(mode === 'skill');
+  expect(state.players.find(p => p.id === 'p1')!.mana).toBe(mode === 'skill' ? 10 : 12);
+  if (mode !== 'pass') expect(state.cards.find(c => c.instanceId === card.instanceId)?.zone).toBe('attack_area');
+});
+
+it('battle helm filters obsolete entries without offering newly available cards', () => {
+  const { m, played } = openBattleHelm();
+  const pending = m.state.abilityRuntime!.pendingDecision!;
+  const np = m.state.cards.find(c => c.ownerPlayerId === 'p1' && c.definitionId === clarent)!;
+  expect(pending.candidates).toContain(np.instanceId);
+  m.state.players.find(p => p.id === 'p1')!.mana = 0;
+  played.zone = 'hand';
+  const d = m.getPlayerView('p1').pendingDecision!;
+  expect(d.candidates).not.toContain(np.instanceId);
+  expect(d.candidates).not.toContain(played.instanceId);
+  expect(m.getPlayerView('p1').legalActions).toContainEqual(expect.objectContaining({type: 'choose_target', candidates: d.candidates}));
+  expect(m.dispatchPlayerAction('p1', {type: 'choose_target', decisionId: d.id, selectedIds: [np.instanceId]}).ok).toBe(false);
+  expect(m.state.players.find(p => p.id === 'p1')!.mana).toBe(0);
+});
