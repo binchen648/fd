@@ -1,3 +1,4 @@
+import { griefInspection, OLGA_GRIEF_FACE, publishedNativeGrief } from './olga-grief-lane';
 import { applyProjectedAttributes } from './projected-attributes';
 import { caulesThunderFace } from './caules-thunder-face';
 import { projectedSionTrainingCover, projectedSionTrainingPreview, projectedSionTrainingTitle, withSionTrainingDetails } from './sion-training-display';
@@ -457,7 +458,7 @@ export function projectSevenAuthoringSessionFixture(session: MatchSession, viewe
   });
   const isPublicMasterReference = (card: ExecutableCard) =>
     (card.cardType === 'master_skill' || card.cardType === 'command_spell') &&
-    card.initialPlacement !== 'outside_game' && !reservedAscensionIdentity(card.id);
+    card.id !== OLGA_GRIEF_FACE && card.initialPlacement !== 'outside_game' && !reservedAscensionIdentity(card.id);
   const publicCardIds: string[] = [];
   const currentSituation = projected.currentSituation;
 
@@ -514,6 +515,7 @@ export function projectSevenAuthoringSessionFixture(session: MatchSession, viewe
       Boolean(projectedCard.definitionId),projected.contentPack?.id===contentLibrary.pack.id &&
       projected.contentPack.version===contentLibrary.pack.version && projected.contentPack.definitionHash===contentLibrary.rules.definitionHash));
     Object.assign(inspectable, projectedSionTrainingCover(projectedCard, Boolean(projectedCard?.definitionId)));
+    if (projectedCard && publishedNativeGrief(projectedCard)) inspectable.rulesSummaryZh = griefInspection(projectedCard, inspectable.rulesSummaryZh);
     const genericSeal = genericRulerSealInspection(projectedCard,viewerId);
     if (genericSeal) Object.assign(inspectable,genericSeal);
     if (projectedCard?.definitionId && projectedCard.currentPower !== undefined &&
@@ -580,9 +582,11 @@ export function projectSevenAuthoringSessionFixture(session: MatchSession, viewe
       .map(executableCard)
       .filter(isPublicMasterReference)
       .map((card) => `public-${player.id}-${card.id}`);
+    publicMasterSkillIds.push(...currentView.cards.filter(c => c.ownerPlayerId === player.id && publishedNativeGrief(c)).map(c => c.instanceId));
     const publicAscensionSkillIds = currentView.cards.filter(card => card.ownerPlayerId === player.id && card.masterAscension && card.publiclyVisible && !card.faceDown).map(card => card.instanceId);
     const publicRevealedCardIds = visiblePhysicalCards
       .filter(card => {
+        if (publishedNativeGrief(projectedCards.get(card.instanceId))) return false;
         if (card.zone === 'hand' || card.zone === 'skill') {
           const projectedCard=projectedCards.get(card.instanceId);
           const servantSkill = card.zone === 'hand' ||
@@ -832,7 +836,7 @@ export function projectSevenAuthoringSessionFixture(session: MatchSession, viewe
           !projectedCards.get(card.instanceId)?.temporaryAttack).map((card) => card.instanceId),
         ...derivedSelfSkillIds,
       ],
-      masterSkills: visiblePhysicalCards.filter((card) => card.ownerPlayerId === viewerId && card.zone === 'skill' && state.abilityRuntime?.pack.cards[card.definitionId]?.cardType === 'master_skill' &&
+      masterSkills: visiblePhysicalCards.filter((card) => card.ownerPlayerId === viewerId && (card.zone === 'skill' || publishedNativeGrief(projectedCards.get(card.instanceId))) && state.abilityRuntime?.pack.cards[card.definitionId]?.cardType === 'master_skill' &&
         !projectedCards.get(card.instanceId)?.temporaryAttack && !projectedCards.get(card.instanceId)?.masterAscension).map((card) => card.instanceId),
       commandSpells: visiblePhysicalCards.filter((card) => card.ownerPlayerId === viewerId && card.zone === 'skill' && state.abilityRuntime?.pack.cards[card.definitionId]?.cardType === 'command_spell' &&
         !projectedCards.get(card.instanceId)?.temporaryAttack).map((card) => card.instanceId),
