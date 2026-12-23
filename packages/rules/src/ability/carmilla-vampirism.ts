@@ -18,6 +18,9 @@ export function rawCarmillaVampirism() {
     execution:{mode:'automatic',allowedOperations:[]},
   };
 }
+export function isCarmillaVampirismAbilityId(id:string):boolean {
+  return id===CARMILLA_VAMPIRISM||id===CARMILLA_VAMPIRISM+'.settle';
+}
 function canon(value:unknown):unknown {
   if(Array.isArray(value))return value.map(canon);
   if(value&&typeof value==='object')return Object.fromEntries(Object.entries(value)
@@ -25,7 +28,30 @@ function canon(value:unknown):unknown {
   return value;
 }
 export function isCarmillaVampirism(a:AuthoringAbility):boolean {
-  return JSON.stringify(canon(a))===JSON.stringify(canon(rawCarmillaVampirism()));
+  if (JSON.stringify(canon(a))===JSON.stringify(canon(rawCarmillaVampirism()))) return true;
+  if (!isCarmillaVampirismAbilityId(a.id) || a.execution.mode !== 'automatic') return false;
+  const sourceGate = { type: 'source_phase_ability_used_this_round', abilityId: CARMILLA_VAMPIRISM };
+  const winnerTarget = { id: CARMILLA_WINNER, type: 'player', selector: 'all_opponents', count: { min: 1, max: 1 }, visibility: 'owner_only' };
+  const effects = [{ type: 'adjust_mana', targetRef: CARMILLA_WINNER, amount: -2 }, { type: 'adjust_mana', player: 'controller', amount: 2 }];
+  const common = a.targets.length === 0 || (a.targets.length === 1 && JSON.stringify(a.targets[0]) === JSON.stringify(winnerTarget));
+  if (!common || a.cost.length || a.creates.length || a.ruleModifiers.length || Object.keys(a.limit).length ||
+      Object.keys(a.visibility).length || Object.keys(a.lifecycle).length ||
+      !Object.keys(a.responseWindow).every(key => ['order', 'passBehavior'].includes(key))) return false;
+  if (a.id === CARMILLA_VAMPIRISM && a.kind === 'phase_action') {
+    const activation = a.activation;
+    return activation.phase === 'combat' && activation.opens === 'controller_combat_action_window' &&
+      activation.requiresSourceState === 'active' && Object.keys(activation).every(key => ['phase', 'opens', 'requiresSourceState'].includes(key)) &&
+      a.conditions.length === 0 && a.targets.length === 0 && a.effects.length === 0;
+  }
+  if (a.id === CARMILLA_VAMPIRISM + '.settle' && a.kind === 'forced_trigger') {
+    const activation = a.activation;
+    return activation.trigger === 'after_battle_result_determined' && activation.requiresSourceState === 'active' &&
+      Object.keys(activation).every(key => ['trigger', 'requiresSourceState'].includes(key)) &&
+      a.conditions.length === 1 && JSON.stringify(a.conditions[0]) === JSON.stringify(sourceGate) &&
+      a.targets.length === 1 && JSON.stringify(a.targets[0]) === JSON.stringify(winnerTarget) &&
+      a.effects.length === 2 && JSON.stringify(a.effects) === JSON.stringify(effects);
+  }
+  return false;
 }
 export function vampirismReceiptKey(s:GameState,sourceId:string,controllerId:string):string {
   return 'carmilla-vampirism:'+sourceId+':'+controllerId+':round:'+s.round.roundNumber;

@@ -80,7 +80,7 @@ describe('P3-FB2-22 recovery Ciel s2 support definition', () => {
       },
     });
     expect(card.phase3Evidence.f1ClauseSources.map((entry: any) => entry.sha256)).toEqual([EXORCISM_SHA, CLERICAL_SHA]);
-    expect(card.abilities.map((ability: any) => sha(ability.printedClause))).toEqual([EXORCISM_SHA, CLERICAL_SHA]);
+    expect(card.abilities.map((ability: any) => sha(ability.printedClause))).toEqual([EXORCISM_SHA, EXORCISM_SHA, CLERICAL_SHA]);
   });
 
   it('loads with zero adapter blockers and compiles as outside-game support without initialZone', () => {
@@ -135,14 +135,16 @@ describe('P3-FB2-22 recovery Ciel s2 support definition', () => {
     };
     expect(currentDeploymentBonus(state, 'p1')).toBe(6);
     rules.advanceAbilityPhase(state, 'battle');
+    state.round.prioritySeat = 1;
+    const declaration = rules.getLegalActions(state, 'p1').find(action =>
+      action.type === 'activate_ability' && action.abilityId === 'exorcism-uncontested-win');
+    expect(declaration, JSON.stringify(rules.getLegalActions(state, 'p1'))).toBeDefined();
+    expect(rules.dispatchAbilityCommand(state, 'p1', declaration!).ok).toBe(true);
     rules.processAbilityEvent(state, {
       id: 'ciel-uncontested-win', type: 'after_controller_wins_battle', playerId: 'p1',
       battleResult: { winners: ['p1'], loserIds: [] },
     });
-    const reward = rules.getLegalActions(state, 'p1').find(action =>
-      action.type === 'resolve_response' && action.abilityId === 'exorcism-uncontested-win');
-    expect(reward).toBeDefined();
-    expect(rules.dispatchAbilityCommand(state, 'p1', reward!).ok).toBe(true);
+    expect(rules.getLegalActions(state, 'p1').some(action => action.type === 'resolve_response' && action.abilityId === 'exorcism-uncontested-win')).toBe(false);
     expect(state.players[0]!.vp).toBe(6);
   });
 
@@ -157,6 +159,11 @@ describe('P3-FB2-22 recovery Ciel s2 support definition', () => {
       terrainAssignments: { miyama_town: ['p1', 'p2'] },
     };
     rules.advanceAbilityPhase(state, 'battle');
+    state.round.prioritySeat = 1;
+    const declaration = rules.getLegalActions(state, 'p1').find(action =>
+      action.type === 'activate_ability' && action.abilityId === 'exorcism-uncontested-win');
+    expect(declaration).toBeDefined();
+    expect(rules.dispatchAbilityCommand(state, 'p1', declaration!).ok).toBe(true);
     rules.processAbilityEvent(state, {
       id: 'ciel-contested-win', type: 'after_controller_wins_battle', playerId: 'p1',
       battleResult: { winners: ['p1'], loserIds: ['p2'] },
@@ -167,7 +174,7 @@ describe('P3-FB2-22 recovery Ciel s2 support definition', () => {
 
 
 describe('formal printed combat stage reward metadata', () => {
-  it('offers Ciel exorcism after uncontested victory without granting VP when declined', () => {
+  it('does not settle an uncontested-win reward without a combat declaration', () => {
     const state = setup();
     const source = addCiel(state);
     expect(rules.dispatchAbilityCommand(state, 'p1', { type: 'play_card', cardInstanceId: source }).ok).toBe(true);
@@ -179,13 +186,8 @@ describe('formal printed combat stage reward metadata', () => {
       id: 'ciel-voluntary-uncontested-win', type: 'after_controller_wins_battle', playerId: 'p1',
       battleResult: { winners: ['p1'], loserIds: [] },
     });
-    const response = rules.getLegalActions(state, 'p1').find(action =>
-      action.type === 'resolve_response' && action.abilityId === 'exorcism-uncontested-win');
-    expect(response).toBeDefined();
-    expect(state.players[0]!.vp).toBe(before);
-    const pass = rules.getLegalActions(state, 'p1').find(action => action.type === 'decline_this_window');
-    expect(pass).toBeDefined();
-    expect(rules.dispatchAbilityCommand(state, 'p1', pass!).ok).toBe(true);
+    expect(rules.getLegalActions(state, 'p1').some(action =>
+      action.type === 'resolve_response' && action.abilityId === 'exorcism-uncontested-win')).toBe(false);
     expect(state.players[0]!.vp).toBe(before);
   });
 });

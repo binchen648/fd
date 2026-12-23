@@ -383,12 +383,45 @@
         },
         {
           "id": "bazett.s1c.win-vp",
-          "kind": "optional_trigger",
+          "kind": "phase_action",
+          "printedClause": "战斗阶段：若你获胜，获得2点战果。",
+          "activation": {
+            "phase": "combat",
+            "opens": "controller_combat_action_window"
+          },
+          "conditions": [
+            {
+              "type": "logical_day_is",
+              "cycleKey": "bazett.lost-in-time",
+              "day": 2
+            }
+          ],
+          "targets": [],
+          "effects": [],
+          "cost": [],
+          "ruleModifiers": [],
+          "creates": [],
+          "lifecycle": {},
+          "responseWindow": {},
+          "limit": {},
+          "visibility": {},
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        },
+        {
+          "id": "bazett.s1c.win-vp.settle",
+          "kind": "forced_trigger",
           "printedClause": "战斗阶段：若你获胜，获得2点战果。",
           "activation": {
             "trigger": "after_controller_wins_battle"
           },
           "conditions": [
+            {
+              "type": "source_phase_ability_used_this_round",
+              "abilityId": "bazett.s1c.win-vp"
+            },
             {
               "type": "logical_day_is",
               "cycleKey": "bazett.lost-in-time",
@@ -406,11 +439,7 @@
           "ruleModifiers": [],
           "creates": [],
           "lifecycle": {},
-          "responseWindow": {
-            "opens": "after_controller_wins_battle",
-            "order": "turn_order",
-            "passBehavior": "decline_this_window"
-          },
+          "responseWindow": {},
           "limit": {},
           "visibility": {},
           "execution": {
@@ -788,12 +817,45 @@
         },
         {
           "id": "bazett.s5.win-vp",
-          "kind": "optional_trigger",
+          "kind": "phase_action",
+          "printedClause": "战斗阶段：若你获胜，获得3点战果。",
+          "activation": {
+            "phase": "combat",
+            "opens": "controller_combat_action_window"
+          },
+          "conditions": [
+            {
+              "type": "logical_day_is",
+              "cycleKey": "bazett.lost-in-time",
+              "day": 3
+            }
+          ],
+          "targets": [],
+          "effects": [],
+          "cost": [],
+          "ruleModifiers": [],
+          "creates": [],
+          "lifecycle": {},
+          "responseWindow": {},
+          "limit": {},
+          "visibility": {},
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        },
+        {
+          "id": "bazett.s5.win-vp.settle",
+          "kind": "forced_trigger",
           "printedClause": "战斗阶段：若你获胜，获得3点战果。",
           "activation": {
             "trigger": "after_controller_wins_battle"
           },
           "conditions": [
+            {
+              "type": "source_phase_ability_used_this_round",
+              "abilityId": "bazett.s5.win-vp"
+            },
             {
               "type": "logical_day_is",
               "cycleKey": "bazett.lost-in-time",
@@ -811,11 +873,7 @@
           "ruleModifiers": [],
           "creates": [],
           "lifecycle": {},
-          "responseWindow": {
-            "opens": "after_controller_wins_battle",
-            "order": "turn_order",
-            "passBehavior": "decline_this_window"
-          },
+          "responseWindow": {},
           "limit": {},
           "visibility": {},
           "execution": {

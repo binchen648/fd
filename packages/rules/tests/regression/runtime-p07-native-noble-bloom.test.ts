@@ -50,41 +50,18 @@ it.each([
   stage(rival,slots[opponent],oppCost);
   if(outside) stage(outside,slots['servant.medusa'],9);
   advanceAbilityPhase(state,'battle',1);
-  (table as unknown as {resolveBattlePhase:()=>void}).resolveBattlePhase();
-  let active=table;
-  let restored=false;
-  const seen:string[]=[];
   const bloom=hero===saber?'sc-saber-1.noble-bloom':'sc-artoria-alt-3.noble-bloom';
-  for(let steps=0;steps<28;steps++){
-    const r=active.state.abilityRuntime!;
-    const d=r.pendingDecision;
-    const win=r.responseWindows[0];
-    if(d){
-      dispatch(active,d.controllerId,{type:'choose_target',decisionId:d.id,selectedIds:d.candidates.slice(0,d.min)});
-      continue;
-    }
-    if(!win)break;
-    const reply=active.getPlayerView(win.controllerId).legalActions.find(a=>a.type==='resolve_response'&&
-      a.cardInstanceId===classSource&&(a.abilityId===bloom||a.abilityId===bloom+'-extra-vp'));
-    if(reply){
-      expect(win.controllerId).toBe(actor);
-      expect(win.event.battleParticipantIds).toContain(rival);
-      if(outside) expect(win.event.battleParticipantIds).not.toContain(outside);
-      if(!restored){
-        active=restoreMatchSession(active.serializeSession(),auth);
-        restored=true;
-        continue;
-      }
-      seen.push(reply.abilityId!);
-      dispatch(active,actor,{type:'resolve_response',windowId:reply.windowId!,cardInstanceId:classSource,abilityId:reply.abilityId!});
-    }else{
-      const action=active.getPlayerView(win.controllerId).legalActions.find(a=>a.type==='decline_this_window');
-      if(!action)break;
-      dispatch(active,win.controllerId,{type:'decline_this_window',windowId:win.id});
-    }
-  }
+  state.round.prioritySeat=player(actor).seat;
+  const activate=table.getPlayerView(actor).legalActions.find(a=>a.type==='activate_ability'&&
+    a.cardInstanceId===classSource&&a.abilityId===bloom);
+  expect(activate, JSON.stringify(table.getPlayerView(actor).legalActions.filter(a=>a.type==='activate_ability'))).toBeDefined();
+  dispatch(table,actor,activate!);
+  const active=restoreMatchSession(table.serializeSession(),auth);
+  (active as unknown as {resolveBattlePhase:()=>void}).resolveBattlePhase();
+  const nobleWindows=active.state.abilityRuntime!.responseWindows.filter(w=>w.choices.some(c=>
+    c.cardInstanceId===classSource&&c.abilityId.startsWith(bloom)));
+  expect(nobleWindows).toEqual([]);
   const awards=active.state.abilityRuntime!.events.filter(e=>e.sourceCardId===classSource&&e.resource==='victory_points'&&
-    (e.abilityId===bloom||e.abilityId===bloom+'-extra-vp'));
-  expect.soft(seen.length).toBe(reward);
+    (e.abilityId===bloom||e.abilityId===bloom+'.settle'||e.abilityId===bloom+'-extra-vp'));
   expect(awards.reduce((sum,e)=>sum+Number(e.delta??0),0)).toBe(reward);
 });

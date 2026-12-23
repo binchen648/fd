@@ -56,16 +56,22 @@ export function isAcceptedCombatOpponentPowerVpRewardAbility(
   if (!exactKeys(raw, [
     'id', 'kind', 'printedClause', 'markers', 'activation', 'conditions', 'targets', 'effects', 'cost', 'creates',
     'ruleModifiers', 'lifecycle', 'responseWindow', 'limit', 'visibility', 'execution',
-  ]) || raw.kind !== 'residual') return false;
+  ]) || (raw.kind !== 'residual' && raw.kind !== 'forced_trigger')) return false;
   if (!exactEmptyArray(raw, 'markers')) return false;
+  const settlement = raw.kind === 'forced_trigger';
+  const id = String(raw.id ?? ''), baseId = settlement && id.endsWith('.settle') ? id.slice(0, -'.settle'.length) : id;
+  if (settlement && !id.endsWith('.settle')) return false;
 
   const activation = node(raw.activation);
   if (!exactKeys(activation, ['trigger', 'requiresSourceState']) ||
       activation.trigger !== 'after_battle_result_determined' || activation.requiresSourceState !== 'active') return false;
 
   const conditions = nodes(raw.conditions);
-  if (conditions.length !== 2 || conditions[0]!.type !== 'source_active' || conditions[1]!.type !== 'event_location_equals_controller' ||
-      !exactKeys(conditions[0]!, ['type']) || !exactKeys(conditions[1]!, ['type'])) return false;
+  const expectedConditions = settlement
+    ? [{ type: 'source_phase_ability_used_this_round', abilityId: baseId }, { type: 'source_active' }, { type: 'event_location_equals_controller' }]
+    : [{ type: 'source_active' }, { type: 'event_location_equals_controller' }];
+  if (conditions.length !== expectedConditions.length ||
+      !expectedConditions.every((expected, index) => JSON.stringify(conditions[index]) === JSON.stringify(expected))) return false;
 
   for (const key of ['targets', 'cost', 'creates', 'ruleModifiers']) {
     if (!exactEmptyArray(raw, key)) return false;
@@ -73,10 +79,12 @@ export function isAcceptedCombatOpponentPowerVpRewardAbility(
   const effects = nodes(raw.effects);
   if (effects.length !== 1 || effects[0]!.type !== COMBAT_OPPONENT_POWER_VP_REWARD_EFFECT ||
       !exactKeys(effects[0]!, ['type', 'optional']) ||
-      (effects[0]!.optional !== undefined && effects[0]!.optional !== true)) return false;
+      (settlement ? effects[0]!.optional !== undefined : (effects[0]!.optional !== undefined && effects[0]!.optional !== true))) return false;
 
   const lifecycle = node(raw.lifecycle);
-  if (!exactKeys(lifecycle, ['duration']) || lifecycle.duration !== 'while_active') return false;
+  if (settlement) {
+    if (!(exactEmptyObject(raw, 'lifecycle') || exactKeys(lifecycle, ['duration']) && lifecycle.duration === 'while_active')) return false;
+  } else if (!exactKeys(lifecycle, ['duration']) || lifecycle.duration !== 'while_active') return false;
   for (const key of ['limit', 'visibility']) if (!exactEmptyObject(raw, key)) return false;
 
   if (form === 'authoring') {
