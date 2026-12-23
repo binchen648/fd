@@ -142,6 +142,7 @@ const strongServantAbilityIds = [
   'sc-artoria-alt-2.angra-mainyu-embrace',
   'sc-artoria-alt-2.forbid-noble-phantasm-when-low-mana',
   'sc-artoria-alt-3.noble-bloom',
+  'sc-artoria-alt-3.noble-bloom.settle',
   'sc-artoria-alt-3.noble-bloom-extra-vp',
   'sc-artoria-alt-3.magic-resistance',
   'sc-artoriac-1.true-name-release',
@@ -157,6 +158,7 @@ const strongServantAbilityIds = [
   'sc-artoriac-5.gain-mana-or-vp',
   'sc-artoriac-6.unique-passive-luck-on-win',
   'sc-artoriac-6.gain-vp-if-not-sole-winner',
+  'sc-artoriac-6.gain-vp-if-not-sole-winner.settle',
   'sc-drake-1.draw',
   'sc-drake-1.mount-summon',
   'sc-drake-2.reveal',
@@ -581,6 +583,8 @@ describe('complex servant skill regressions', () => {
     for (const player of state.players.slice(0, 3)) player.locationId = 'shinto';
     expect(play(state, destiny).ok).toBe(true);
     rules.advanceAbilityPhase(state, 'battle');
+    state.round.prioritySeat = 1;
+    expect(activate(state, destiny, 'sc-artoriac-6.gain-vp-if-not-sole-winner').ok).toBe(true);
     rules.processAbilityEvent(state, {
       id: 'battle-phase:4:battle:shinto:1:result',
       resultId: 'battle-phase:4:battle:shinto:1:result',
@@ -591,19 +595,16 @@ describe('complex servant skill regressions', () => {
       battleParticipantIds: ['p1', 'p2', 'p3'],
       battleResult: { winners: ['p1', 'p2'], loserIds: ['p3'] },
     });
-    expect(state.players[0]!.vp).toBe(4);
+    expect(state.players[0]!.vp).toBe(6);
+    expect(rules.getLegalActions(state, 'p1').some(a =>
+      a.type === 'resolve_response' && a.abilityId === 'sc-artoriac-6.gain-vp-if-not-sole-winner')).toBe(false);
     const pilgrim = rules.getLegalActions(state, 'p1').find(a =>
       a.type === 'resolve_response' && a.abilityId === 'sc-artoriac-4.unique-passive-luck-on-win');
-    expect(pilgrim?.type).toBe('resolve_response');
-    if (pilgrim?.type !== 'resolve_response') throw new Error('Expected the Pilgrim response first');
-    expect(rules.dispatchAbilityCommand(state, 'p1', {
-      type: 'decline_this_window', windowId: pilgrim.windowId,
-    }).ok).toBe(true);
-    expect(state.players[0]!.vp).toBe(4);
-    const reward = rules.getLegalActions(state, 'p1').find(a =>
-      a.type === 'resolve_response' && a.abilityId === 'sc-artoriac-6.gain-vp-if-not-sole-winner');
-    expect(reward).toBeDefined();
-    expect(rules.dispatchAbilityCommand(state, 'p1', reward!).ok).toBe(true);
+    if (pilgrim?.type === 'resolve_response') {
+      expect(rules.dispatchAbilityCommand(state, 'p1', {
+        type: 'decline_this_window', windowId: pilgrim.windowId,
+      }).ok).toBe(true);
+    }
     expect(state.players[0]!.vp).toBe(6);
   });
 
@@ -751,31 +752,18 @@ describe('complex servant skill regressions', () => {
     expect(raw.cards.flatMap((card) => card.abilities).map((ability) => ability.id)).toContain('sc-artoria-alt-1.ignore-situation-restrictions');
   });
 
-  it('keeps Artoria Alter optional noble bloom responses granting VP from tracked noble phantasm cost', () => {
+  it('keeps Artoria Alter Noble Bloom as a combat-phase declaration with no immediate VP and one use per round', () => {
     const raw = archive('data/authoring/servants/servant.artoria-alt.json');
     const state = setup(raw, { servantId: raw.id, phase: 'battle' });
     const resistance = add(state, 'servant.artoria-alt.skill.sc-artoria-alt-3', 'skill');
-    state.abilityRuntime!.noblePhantasmCostsThisRound.p1 = [{ cardId: resistance, cost: 4 }];
-
-    rules.processAbilityEvent(state, {
-      id: 'alter-noble-bloom',
-      type: 'after_battle_result_determined',
-      playerId: 'p1',
-      battleResult: { winners: ['p1'], loserIds: ['p2'] },
-    });
-
-    let action = rules.getLegalActions(state, 'p1').find((candidate) =>
-      candidate.type === 'resolve_response' &&
+    const before = state.players[0]!.vp;
+    const legal = () => rules.getLegalActions(state, 'p1').find((candidate) =>
+      candidate.type === 'activate_ability' && candidate.cardInstanceId === resistance &&
       candidate.abilityId === 'sc-artoria-alt-3.noble-bloom');
-    expect(action).toBeTruthy();
-    expect(rules.dispatchAbilityCommand(state, 'p1', action!).ok).toBe(true);
-
-    action = rules.getLegalActions(state, 'p1').find((candidate) =>
-      candidate.type === 'resolve_response' &&
-      candidate.abilityId === 'sc-artoria-alt-3.noble-bloom-extra-vp');
-    expect(action).toBeTruthy();
-    expect(rules.dispatchAbilityCommand(state, 'p1', action!).ok).toBe(true);
-    expect(state.players[0]!.vp).toBe(2);
+    expect(legal()).toBeTruthy();
+    expect(rules.dispatchAbilityCommand(state, 'p1', legal()!).ok).toBe(true);
+    expect(state.players[0]!.vp).toBe(before);
+    expect(legal()).toBeUndefined();
   });
 
   it('keeps Artoria Alter magic resistance and low-mana noble phantasm forbid automatic', () => {

@@ -9,7 +9,7 @@ function send(room:MatchSession,playerId:string,cmd:AbilityCommand) {
  const result=room.dispatchPlayerAction(playerId,cmd);
  expect(result.ok,JSON.stringify({cmd,rejection:result.rejection})).toBe(true);
 }
-function ready(servant:string,skill:string) {
+function ready(servant:string,skill:string,declare=true,beforeBattle?:(room:MatchSession,ownerId:string,opponentId:string)=>void) {
  const room=new MatchSession({...auth,seed:17,humanPlayerIds:seats,
    startingMasterIds:['master.kayneth','master.shinji','master.kiritsugu','master.maiya','master.gatou','master.irisviel','master.olga-marie'],
    startingServantIds:[servant,'servant.artoriac','servant.artoria-alt','servant.achilles','servant.drake','servant.euryale','servant.tomoe']});
@@ -44,6 +44,11 @@ function ready(servant:string,skill:string) {
  expect(room.state.abilityRuntime!.cardState[source.instanceId]).toMatchObject({active:true,faceDown:false});
  advanceAbilityPhase(room.state,'battle',room.state.round.roundNumber);
  room.state.round.startingSeat=owner.seat;room.state.round.prioritySeat=owner.seat;
+ beforeBattle?.(room,owner.id,opponent.id);
+ if(declare){
+   const abilityId=servant==='servant.cu'?'sc-cu-3.gouging-soaring-spear':'sc-diarmuid-1.set-aside';
+   send(room,owner.id,{type:'activate_ability',cardInstanceId:source.instanceId,abilityId});
+ }
  for(let n=0;n<7;n++){
    const p=room.state.players.find(p=>p.seat===room.state.round.prioritySeat)!;
    const result=room.passPriority(p.id);expect(result.ok,JSON.stringify(result.rejection)).toBe(true); if(room.state.abilityRuntime!.responseWindows.length||room.state.abilityRuntime!.pendingDecision)break;
@@ -57,48 +62,35 @@ const clauses = [
  ['servant.cu','sc-cu-3','sc-cu-3.gouging-soaring-spear'],
  ['servant.diarmuid','sc-diarmuid-1','sc-diarmuid-1.set-aside'],
 ] as const;
-it.each(clauses.flatMap(row=>[false,true].map(accept=>[...row,accept] as const)))('%s asks before applying %s (%s), confirmed=%s', (servant,skill,ability,accept)=>{
- const {room,owner,opponent}=ready(servant,skill);
+it.each(clauses.flatMap(row=>[false,true].map(declared=>[...row,declared] as const)))('%s declares in combat before applying %s (declared=%s)', (servant,skill,ability,declared)=>{
+ const {room,owner,opponent}=ready(servant,skill,declared);
  const source=room.state.cards.find(c=>c.ownerPlayerId===owner&&c.definitionId.endsWith(skill))!;
- const response=room.getPlayerView(owner).legalActions.find(a=>a.type==='resolve_response'&&a.cardInstanceId===source.instanceId&&a.abilityId===ability);
- expect(response?.type).toBe('resolve_response');
- if(response?.type!=='resolve_response') throw new Error('Missing optional response');
- const resumed=restoreMatchSession(room.serializeSession(),auth), before=[vp(resumed,owner),vp(resumed,opponent)];
- const r=resumed.state.abilityRuntime!;
- const initialRemoved=r.battleLoserSetAsideSkills?.length??0;
- const rng=r.randomState;
- expect(initialRemoved).toBe(0);
- expect(resumed.getPlayerView(opponent).legalActions.some(a=>a.type==='resolve_response'&&a.windowId===response.windowId)).toBe(false);
- const action=accept?response:{type:'decline_this_window' as const,windowId:response.windowId};
- expect(resumed.dispatchPlayerAction(opponent,action).ok).toBe(false);
- send(resumed,owner,action);
- const again=restoreMatchSession(resumed.serializeSession(),auth);
- expect(again.dispatchPlayerAction(owner,response).ok).toBe(false);
- if(servant==='servant.cu')expect([vp(again,owner),vp(again,opponent)]).toEqual([before[0]+(accept?1:0),before[1]-(accept?1:0)]);
- else expect(again.state.abilityRuntime!.battleLoserSetAsideSkills?.length??0).toBe(accept?1:0);
- if(!accept)expect(again.state.abilityRuntime!.randomState).toEqual(rng);
+ expect(room.state.abilityRuntime!.responseWindows.filter(w=>w.choices.some(c=>c.abilityId===ability))).toEqual([]);
+ if(servant==='servant.cu')expect([vp(room,owner),vp(room,opponent)]).toEqual(declared?[14,9]:[13,10]);
+ else expect(room.state.abilityRuntime!.battleLoserSetAsideSkills?.length??0).toBe(declared?1:0);
+ const resumed=restoreMatchSession(room.serializeSession(),auth);
+ if(servant==='servant.cu')expect([vp(resumed,owner),vp(resumed,opponent)]).toEqual(declared?[14,9]:[13,10]);
+ else expect(resumed.state.abilityRuntime!.battleLoserSetAsideSkills?.length??0).toBe(declared?1:0);
+ const replay=resumed.dispatchPlayerAction(owner,{type:'activate_ability',cardInstanceId:source.instanceId,abilityId:ability});
+ expect(replay.ok).toBe(false);
 });
 
 it.each([false, true])('keeps the actual pre-removal audience for a randomly sealed skill (public=%s)', wasPublic => {
- const {room,owner,opponent}=ready('servant.diarmuid','sc-diarmuid-1');
- const source=room.state.cards.find(c=>c.ownerPlayerId===owner&&c.definitionId.endsWith('sc-diarmuid-1'))!;
- const skills=room.state.cards.filter(c=>c.ownerPlayerId===opponent&&c.zone==='skill'&&room.state.abilityRuntime!.pack.cards[c.definitionId]?.cardType==='servant_skill');
- expect(skills.length).toBeGreaterThan(0);
- for(const c of skills){
-   c.visibility=wasPublic ? {scope:'public'} : {scope:'owner_only',ownerPlayerId:opponent};
-   const cs=room.state.abilityRuntime!.cardState[c.instanceId];
-   if(cs) cs.faceDown=!wasPublic;
- }
- const response=room.getPlayerView(owner).legalActions.find(a=>a.type==='resolve_response'&&a.cardInstanceId===source.instanceId&&a.abilityId==='sc-diarmuid-1.set-aside');
- if(response?.type!=='resolve_response') throw new Error('Missing optional response');
- const resumed=restoreMatchSession(room.serializeSession(),auth);
- send(resumed,owner,response);
- const target=resumed.state.abilityRuntime!.battleLoserSetAsideSkills?.[0]?.targetCardId;
+ const {room,owner,opponent}=ready('servant.diarmuid','sc-diarmuid-1',true,(setup,ownerId,opponentId)=>{
+   const skills=setup.state.cards.filter(c=>c.ownerPlayerId===opponentId&&c.zone==='skill'&&setup.state.abilityRuntime!.pack.cards[c.definitionId]?.cardType==='servant_skill');
+   expect(skills.length).toBeGreaterThan(0);
+   for(const c of skills){
+     c.visibility=wasPublic ? {scope:'public'} : {scope:'owner_only',ownerPlayerId:opponentId};
+     const cs=setup.state.abilityRuntime!.cardState[c.instanceId];
+     if(cs) cs.faceDown=!wasPublic;
+   }
+ });
+ const target=room.state.abilityRuntime!.battleLoserSetAsideSkills?.[0]?.targetCardId;
  expect(target).toBeDefined();
  if(!target) return;
- expect(resumed.state.cards.find(c=>c.instanceId===target)).toMatchObject({ownerPlayerId:opponent,zone:'removed_from_game'});
- const again=restoreMatchSession(resumed.serializeSession(),auth);
- for(const live of [resumed,again]) for(const viewer of [owner,opponent,'spectator:diarmuid']){
+ expect(room.state.cards.find(c=>c.instanceId===target)).toMatchObject({ownerPlayerId:opponent,zone:'removed_from_game'});
+ const again=restoreMatchSession(room.serializeSession(),auth);
+ for(const live of [room,again]) for(const viewer of [owner,opponent,'spectator:diarmuid']){
    const raw=JSON.stringify(live.projectToClientState(viewer));
    expect.soft(raw.includes(target),viewer).toBe(wasPublic||viewer===opponent);
  }

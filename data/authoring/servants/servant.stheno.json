@@ -249,6 +249,37 @@
           "responseWindow": {},
           "limit": {},
           "visibility": {},
+          "effects": [],
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        },
+        {
+          "id": "goddess-smile-win-reward.settle",
+          "kind": "forced_trigger",
+          "printedClause": "战斗阶段：若你赢得一场战斗，获得4点战果",
+          "activation": {
+            "trigger": "after_controller_wins_battle",
+            "requiresSourceState": "active"
+          },
+          "conditions": [
+            {
+              "type": "source_phase_ability_used_this_round",
+              "abilityId": "goddess-smile-win-reward"
+            },
+            {
+              "type": "controller_won_battle"
+            }
+          ],
+          "targets": [],
+          "cost": [],
+          "creates": [],
+          "ruleModifiers": [],
+          "lifecycle": {},
+          "responseWindow": {},
+          "limit": {},
+          "visibility": {},
           "effects": [
             {
               "type": "adjust_victory_points",
