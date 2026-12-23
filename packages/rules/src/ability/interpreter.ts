@@ -575,6 +575,18 @@ function availableCardAbilities(s: GameState, sourceId: string, activeGrantsOnly
     const luck = runtime(s).pack.cards['basic.luck']?.abilities.find(a => a.id === 'basic.luck.immune-to-defeat');
     if (luck && !list.some(a => a.id === luck.id)) list.push(luck);
   }
+  if (def?.id === 'card.x-musashi-twin-flowers') {
+    const twinCard = s.cards.find(c => c.instanceId === sourceId);
+    const yin = Number(runtime(s).cardState[sourceId]?.values?.tengen_yin ?? 0) > 0;
+    const prepAbilities = runtime(s).pack.cards['basic.preparation']?.abilities ?? [];
+    if (twinCard?.zone === 'attack_area' && active(s, sourceId) && yin && prepAbilities.length) {
+      const filtered = list.filter(a => a.id !== 'musashi.twin.remote');
+      for (const prepAbility of prepAbilities) {
+        if (!filtered.some(a => a.id === prepAbility.id)) filtered.push(prepAbility);
+      }
+      return filtered;
+    }
+  }
   if(def?.cardType==='command_spell' && moonbackActive(s,sourceId)) {
     for(let i=0;i<MOONBACK_STANDARD.length;i++) for(let j=i+1;j<MOONBACK_STANDARD.length;j++) {
       const id=MOONBACK_PAIR+MOONBACK_STANDARD[i]+'+'+MOONBACK_STANDARD[j];
@@ -3946,6 +3958,11 @@ export function announceEventPlacementReveal(s:GameState,index:number,ordinaryPo
    if(placed)announceEventPlacementReveal(s,s.eventPlacements.indexOf(placed));
  }
  if(!blankEarthIsCurrent(s)&&p.eventCardId===PERMAFROST_EMPIRE.id&&!isClosedBattlefield(s,moonEventEffectLocation(s,p.locationId))) settlePermafrostEntryMana(s,p);
+ if(p.eventCardId!==DIVINE_OCEAN.id&&p.eventCardId!==PERMAFROST_EMPIRE.id){
+   for(const recipient of s.players){
+     if(recipient.status==='active'&&recipient.locationId)settleNeutralFirstEntryManaForPlacement(s,p,recipient.id);
+   }
+ }
  if(blankEarthIsCurrent(s)&&p.publicRevealId&&!doHasProcessedEvent(r.processedEvents,p.publicRevealId)){
    processAbilityEvent(s,{id:p.publicRevealId,type:EVENT_PLACEMENT_REVEALED,revealedKind:'event',revealedId:p.eventCardId,locationId:p.locationId});
  }
@@ -4910,7 +4927,19 @@ function condition(s: GameState, ctx: EffectContext, c: RuleNode): boolean {
     case 'engaged_opponent_has_higher_victory_points':
       return phase(s) === 'combat' && !isClosedBattlefield(s, p.locationId) && (selectorPlayerIds(s, ctx, 'engaged_opponents_same_battlefield') ?? [])
         .some(id => player(s, id).vp > p.vp);
-    case 'controller_engaged_in_battle': return Array.isArray(ctx.event?.battleParticipantIds) && ctx.event.battleParticipantIds.includes(ctx.controllerId);
+    case 'controller_engaged_in_battle': {
+      const outcomes = ctx.event?.battleOutcomes;
+      if (Array.isArray(outcomes)) {
+        return outcomes.some(outcome =>
+          Array.isArray(outcome.participantPlayerIds) &&
+          outcome.participantPlayerIds.includes(ctx.controllerId) &&
+          (new Set(outcome.participantPlayerIds).size >= 2 ||
+            (isBattlefield(s, outcome.battlefieldId) && challengedEventAtController(s, ctx.controllerId))));
+      }
+      const participants = ctx.event?.battleParticipantIds;
+      return Array.isArray(participants) && participants.includes(ctx.controllerId) &&
+        (new Set(participants).size >= 2 || challengedEventAtController(s, ctx.controllerId));
+    }
     case 'card_placed_at_other_location': {
       const targetCardId = str(c.cardId);
       const currentLoc = p.locationId;
@@ -9028,7 +9057,18 @@ function turningFortuneRecycleValid(s:GameState,d:PendingDecision):boolean {
 
 function settleTurningFortune(s:GameState,ctx:EffectContext,ability:AuthoringAbility):void {
   // The existing random-hand effect samples the live hand after the draw or recycle.
+  ctx.bindings ??= {};
   resolveEffect(s,ctx,ability.effects[1]!);
+  const discardedCards=(ctx.bindings?.discarded as {affectedCards?:Array<{cardId:string}>}|undefined)?.affectedCards??[];
+  for(const entry of discardedCards){
+    const physical=s.cards.find(c=>c.instanceId===entry.cardId);
+    if(!physical||physical.zone!=='discard')continue;
+    physical.visibility={scope:'public'};
+    const cardName=runtime(s).pack.cards[physical.definitionId]?.name??physical.definitionId;
+    runtime(s).events.push({type:'random_hand_discard',playerId:ctx.controllerId,controllerId:ctx.controllerId,
+      sourceCardId:ctx.sourceCardId,abilityId:ability.id,cardInstanceId:physical.instanceId,fromZone:'hand',toZone:'discard',
+      movedCount:1,visibility:'public',details:{cardName,sourceName:'时来运转'}});
+  }
   const branches=nodes(ability.effects[2]!.branches);
   const matching=branches.find(branch=>condition(s,ctx,node(branch.if)));
   const outcome=nodes(matching?.then);
@@ -23168,29 +23208,34 @@ function resolveIndiaExpansionAt(s:GameState,ctx:EffectContext,locationId:Locati
   runtime(s).events.push({type:'india_expansion_placed',playerId:ctx.controllerId,sourceCardId:ctx.sourceCardId,details:{locationId,eventCardId,round:String(s.round.roundNumber)}});
   if(blankEarthIsCurrent(s))announceEventPlacementReveal(s,s.eventPlacements.length-1);
 }
+function settleNeutralFirstEntryManaForPlacement(s: GameState, placement: GameState['eventPlacements'][number], recipientId: string): void {
+  if (!placement.ruleInstanceId || placement.visibility.scope !== 'public') return;
+  const recipient = s.players.find(p => p.id === recipientId && p.status === 'active');
+  if (!recipient?.locationId || isClosedBattlefield(s, recipient.locationId) || !isBattlefield(s, recipient.locationId)) return;
+  const origin = moonEventEffectLocation(s, placement.locationId);
+  if (isClosedBattlefield(s, origin) || !sameBattlefield(s, recipient.locationId, origin) || !eventAffectsPlayer(s, placement, recipient.id)) return;
+  if (placement.eventCardId === DIVINE_OCEAN.id) { settleOceanEntry(s, recipient.id); return; }
+  if (placement.eventCardId === PERMAFROST_EMPIRE.id) { settlePermafrostEntryMana(s, placement, recipient.id); return; }
+  const r = runtime(s);
+  const card = r.pack.eventRules?.[placement.eventCardId];
+  if (card?.cardType !== 'event' || card.mode !== 'automatic') return;
+  for (const ability of card.abilities) {
+    const amount = neutralFirstEntryManaAmount(ability);
+    if (amount === undefined) continue;
+    const key = neutralEntryReceiptPrefix(placement.ruleInstanceId) + JSON.stringify([ability.id, recipient.id]);
+    if (r.abilityUsage[key] !== undefined) continue;
+    r.abilityUsage[key] = s.round.roundNumber;
+    grantMana(s, recipient.id, amount, { source: 'event', sourceCardId: placement.ruleInstanceId });
+  }
+}
 function settleNeutralFirstEntryMana(s: GameState, entry: AbilityEvent): void {
   if ((entry.type !== 'after_controller_enters_location' && entry.type !== 'after_player_deployed_to_location') ||
       entry.locationChanged !== true || !entry.playerId || !entry.locationId || isClosedBattlefield(s,entry.locationId) ||
       !isBattlefield(s,entry.locationId)) return;
   const recipient = s.players.find(p=>p.id===entry.playerId && p.locationId===entry.locationId && p.status==='active');
   if (!recipient) return;
-  const r = runtime(s);
   for (const placement of s.eventPlacements) {
-    if (!placement.ruleInstanceId || placement.visibility.scope !== 'public') continue;
-    const origin = moonEventEffectLocation(s,placement.locationId);
-    if (isClosedBattlefield(s,origin) || !sameBattlefield(s,entry.locationId,origin) || !eventAffectsPlayer(s,placement,recipient.id)) continue;
-    if (placement.eventCardId===DIVINE_OCEAN.id) { settleOceanEntry(s,recipient.id); continue; }
-    if (placement.eventCardId===PERMAFROST_EMPIRE.id) { settlePermafrostEntryMana(s,placement,recipient.id); continue; }
-    const card = r.pack.eventRules?.[placement.eventCardId];
-    if (card?.cardType !== 'event' || card.mode !== 'automatic') continue;
-    for (const ability of card.abilities) {
-      const amount = neutralFirstEntryManaAmount(ability);
-      if (amount === undefined) continue;
-      const key = neutralEntryReceiptPrefix(placement.ruleInstanceId) + JSON.stringify([ability.id,recipient.id]);
-      if (r.abilityUsage[key] !== undefined) continue;
-      r.abilityUsage[key] = s.round.roundNumber;
-      grantMana(s,recipient.id,amount,{source:'event'});
-    }
+    settleNeutralFirstEntryManaForPlacement(s, placement, recipient.id);
   }
 }
 
@@ -23574,12 +23619,12 @@ function processEventWithinDispatch(s: GameState, event: AbilityEvent, openingUp
       ...allParticipantIds.filter(id => !winners.includes(id)),
     ]);
     for (const id of battleNonWinners) {
-      for (const c of s.cards) {
-        if (c.controllerPlayerId === id && c.zone === 'attack_area' && active(s, c.instanceId) &&
-            r.cardState[c.instanceId]?.residualUntilBattleLoss === true) {
-          closeOwnAttack(s, id, c.instanceId,true);
-        }
-      }
+      // A single result closes only the earliest still-active copy of the granted unique effect.
+      const oldest = s.cards.filter(c => c.controllerPlayerId === id && c.zone === 'attack_area' &&
+        active(s, c.instanceId) && r.cardState[c.instanceId]?.residualUntilBattleLoss === true)
+        .sort((a, b) => (r.cardState[a.instanceId]?.playedAtSequence ?? Infinity) -
+          (r.cardState[b.instanceId]?.playedAtSequence ?? Infinity))[0];
+      if (oldest) closeOwnAttack(s, id, oldest.instanceId, true);
     }
     for (const id of losers) {
       processEvent(s, { ...event, id: `${event.id}:defeat:${id}`, type: CONTROLLER_DEFEATED_TRIGGER, playerId: id });
@@ -24300,7 +24345,7 @@ function projectCardResidualMeta(
   const hasBoardAnchor = typeof physicalState?.boardLocationId === 'string' && physicalState.boardLocationId.length > 0;
   const temporaryCommanderResidue = hasCommanderResidue(s, c);
   const timedRetention = hasTimedAttackRetention(s,c);
-  if (!hasBoardAnchor && !residualAbility && !temporaryCommanderResidue && !timedRetention) return undefined;
+  if (!hasBoardAnchor && !residualAbility && !temporaryCommanderResidue && !timedRetention && physicalState?.residualUntilBattleLoss !== true) return undefined;
   const controllerId = c.controllerPlayerId ?? c.ownerPlayerId;
   const bindingTarget: ResidualBindingTarget = hasBoardAnchor
     ? { kind: 'location', locationId: physicalState!.boardLocationId! }

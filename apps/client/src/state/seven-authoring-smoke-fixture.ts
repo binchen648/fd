@@ -360,16 +360,27 @@ function actionLabel(action: LegalAction, rawCards?: MatchSession['rawCards'], s
   if (action.type === 'cancel_staged_attack') return '取消待确认攻击';
   if (action.type === 'play_card') return action.faceDown ? '盖放此牌' : '打出此牌';
   if (action.type === 'use_ruler_seal_binding') {
-    const seat = action.boundSeat ?? state?.players.find((p) => p.id === action.boundPlayerId)?.seat;
-    return seat !== undefined ? `使用裁决者令咒（${seat}号位）` : '使用裁决者令咒';
+    const targetPlayer = state?.players.find((p) => p.id === action.boundPlayerId);
+    const seat = action.boundSeat ?? targetPlayer?.seat;
+    const master = targetPlayer?.masterCardId ? executableRules.cards[targetPlayer.masterCardId]?.name : undefined;
+    return seat !== undefined ? `使用裁决者令咒（${seat}号位${master ? ` · ${master}` : ''}）` : '使用裁决者令咒';
   }
   if (action.type === 'activate_ability') {
+    const SION_TRAINING_SCHOOL_LABEL: Readonly<Record<string, string>> = {
+      'sion.s1.train-library': '图书馆',
+      'sion.s1.train-class-ex': '食堂',
+      'sion.s1.train-moon': '食堂',
+      'sion.s1.release-cafeteria': '食堂',
+      'sion.s1.train-gym': '体育馆',
+      'sion.s1.release-gym': '体育馆',
+    };
     const sourceCard = state?.cards.find((card) => card.instanceId === action.cardInstanceId);
     const defId = sourceCard?.definitionId ?? '';
     const cardName = rawCards?.get(defId)?.name ?? state?.abilityRuntime?.pack.cards[defId]?.name;
     const clause = state?.abilityRuntime?.pack.cards[defId]?.abilities
       .find((candidate) => candidate.id === action.abilityId)?.printedClause?.trim();
-    const title = cardName ? `发动「${cardName}」` : '发动技能';
+    const school = SION_TRAINING_SCHOOL_LABEL[action.abilityId];
+    const title = cardName ? `发动「${cardName}${school ? ` · ${school}` : ''}」` : '发动技能';
     const description = clause
       ?.replace(/^【真名解放】\s*(?:<[^>]+>\s*)?/, '')
       .replace(/^(?:<[^>]+>\s*)?(?:被动\/)?(?:回合开始|准备|前哨|行动|战斗|清理)阶段(?:开始时|结束时)?[：:]\s*/, '')
