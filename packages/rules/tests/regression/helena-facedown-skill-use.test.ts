@@ -365,4 +365,205 @@ describe('Helena face-down skill use & global face-down skill rules', () => {
     expect(blockedAfterFlip.ok).toBe(false);
     expect(blockedAfterFlip.rejection?.code).toBe('play_forbidden');
   });
+
+  it('aligns skillCurrentlyFaceUp and isSkillZoneFaceDown for opening ordinary master skills', () => {
+    const state = setup();
+    addUnplayedSkill(state, 'p2-master-open', MASTER_SKILL, 'p2');
+    const card = state.cards.find((c) => c.instanceId === 'p2-master-open')!;
+    expect(rules.skillCurrentlyFaceUp(state, card)).toBe(true);
+    expect(rules.isSkillZoneFaceDown(state, card)).toBe(false);
+
+    state.abilityRuntime!.cardState['p2-master-open'] = { active: false, faceDown: true, playedRound: 0 };
+    expect(rules.skillCurrentlyFaceUp(state, card)).toBe(false);
+    expect(rules.isSkillZoneFaceDown(state, card)).toBe(true);
+  });
+
+  it('blocks real Waver Strategic Deployment (ability_only) when face-down even without Helena, and allows it when face-up', () => {
+    const waverRaw = JSON.parse(readFileSync(resolve(ROOT, 'data/authoring/masters/master.waver.playtest.json'), 'utf8'));
+    const waverPack = loadAuthoringJson(waverRaw);
+    expect(waverPack.report).toEqual([]);
+    const state = createSeededGameState({ activeSeats: [1, 2] });
+    state.cards = [];
+    state.round.activePhase = 'advance';
+    state.round.prioritySeat = state.players[0]!.seat;
+    state.players[0]!.mana = 20;
+    rules.initializeAbilityRuntime(state, { cards: waverPack.cards, events: {}, characters: {} }, { seed: 20261223 });
+    const waverDeployId = 'master.waver.skill.s2';
+    state.cards.push(
+      { instanceId: 'p1-s2', definitionId: waverDeployId, ownerPlayerId: 'p1', controllerPlayerId: 'p1', zone: 'skill', visibility: { scope: 'owner_only', ownerPlayerId: 'p1' } },
+      { instanceId: 'p1-d1', definitionId: waverDeployId, ownerPlayerId: 'p1', controllerPlayerId: 'p1', zone: 'deck', visibility: { scope: 'owner_only', ownerPlayerId: 'p1' } },
+      { instanceId: 'p1-d2', definitionId: waverDeployId, ownerPlayerId: 'p1', controllerPlayerId: 'p1', zone: 'deck', visibility: { scope: 'owner_only', ownerPlayerId: 'p1' } },
+    );
+    state.abilityRuntime!.cardState['p1-s2'] = { active: false, faceDown: true, playedRound: 0 };
+
+    expect(rules.getLegalActions(state, 'p1')).not.toContainEqual(expect.objectContaining({
+      type: 'activate_ability',
+      cardInstanceId: 'p1-s2',
+      abilityId: 'waver.strategic-deployment',
+    }));
+    const denied = rules.dispatchAbilityCommand(state, 'p1', {
+      type: 'activate_ability',
+      cardInstanceId: 'p1-s2',
+      abilityId: 'waver.strategic-deployment',
+    });
+    expect(denied.ok).toBe(false);
+    expect(state.players[0]!.mana).toBe(20);
+    expect(state.abilityRuntime!.cardState['p1-s2']?.faceDown).toBe(true);
+
+    // Default face-up ordinary master skill works in advance phase.
+    delete state.abilityRuntime!.cardState['p1-s2'];
+    const allowed = rules.dispatchAbilityCommand(state, 'p1', {
+      type: 'activate_ability',
+      cardInstanceId: 'p1-s2',
+      abilityId: 'waver.strategic-deployment',
+    });
+    expect(allowed.ok, JSON.stringify(allowed.rejection)).toBe(true);
+    expect(state.players[0]!.mana).toBe(19);
+  });
+
+  it('does not trigger or reveal non-passive forced_trigger abilities on face-down skills', () => {
+    const forcedPack = loadAuthoringJson({
+      schemaVersion: 'fd-card-authoring-v1',
+      id: 'fixture.helena.forced-trigger',
+      cards: [
+        {
+          id: 'fixture.helena.forced-skill',
+          name: '暗置强制触发技能',
+          cardType: 'servant_skill',
+          cardFace: { typeLabel: '技能', attributes: ['魔术'], cost: 0, basePower: 2 },
+          playTiming: { phase: 'action', window: 'controller_play_card_window' },
+          playRequirements: [],
+          abilities: [
+            {
+              id: 'forced-vp-loss',
+              kind: 'forced_trigger',
+              printedClause: '回合开始时：失去1点战果。',
+              activation: { trigger: 'round_start' },
+              conditions: [],
+              targets: [],
+              effects: [{ type: 'adjust_victory_points', player: 'controller', amount: -1 }],
+              cost: [],
+              creates: [],
+              ruleModifiers: [],
+              lifecycle: {},
+              responseWindow: {},
+              limit: {},
+              visibility: {},
+              execution: { mode: 'automatic' },
+            },
+          ],
+        },
+      ],
+    });
+    expect(forcedPack.report).toEqual([]);
+    const state = createSeededGameState({ activeSeats: [1, 2] });
+    state.cards = [{
+      instanceId: 'p1-forced',
+      definitionId: 'fixture.helena.forced-skill',
+      ownerPlayerId: 'p1',
+      controllerPlayerId: 'p1',
+      zone: 'skill',
+      visibility: { scope: 'owner_only', ownerPlayerId: 'p1' },
+    }];
+    state.players[0]!.vp = 5;
+    rules.initializeAbilityRuntime(state, { cards: forcedPack.cards, events: {}, characters: {} }, { seed: 20261223 });
+    state.abilityRuntime!.cardState['p1-forced'] = { active: false, faceDown: true, playedRound: 0 };
+
+    rules.processAbilityEvent(state, { id: 'probe-round-start-1', type: 'round_start' });
+    expect(state.players[0]!.vp).toBe(5);
+    expect(state.cards[0]!.visibility.scope).toBe('owner_only');
+    expect(state.abilityRuntime!.cardState['p1-forced']?.faceDown).toBe(true);
+    expect(state.abilityRuntime!.events.some((e) => e.type === 'source_card_revealed')).toBe(false);
+
+    // Once face-up, the forced_trigger executes normally.
+    state.abilityRuntime!.cardState['p1-forced'] = { active: false, faceDown: false, playedRound: 1, revealedByFaceUpPlay: true };
+    state.cards[0]!.visibility = { scope: 'public' };
+    rules.processAbilityEvent(state, { id: 'probe-round-start-2', type: 'round_start' });
+    expect(state.players[0]!.vp).toBe(4);
+  });
+
+  it('forbids phase and passive/phase abilities on Noble Phantasm skills when a Situation forbids Noble Phantasms', () => {
+    const npPack = loadAuthoringJson({
+      schemaVersion: 'fd-card-authoring-v1',
+      id: 'fixture.situation.np-forbid',
+      cards: [
+        {
+          id: 'fixture.np.passive-action',
+          name: '宝具被动行动测试牌',
+          cardType: 'servant_skill',
+          cardFace: { typeLabel: '宝具', attributes: ['宝具'], cost: 3, basePower: 5 },
+          playTiming: { phase: 'action', window: 'controller_play_card_window' },
+          playRequirements: [],
+          abilities: [
+            {
+              id: 'np.passive-action',
+              kind: 'passive',
+              printedClause: '被动/行动阶段：获得1点魔力。',
+              activation: { phase: 'action', opens: 'controller_action_window' },
+              conditions: [],
+              targets: [],
+              effects: [{ type: 'adjust_mana', player: 'controller', amount: 1 }],
+              cost: [],
+              creates: [],
+              ruleModifiers: [],
+              lifecycle: {},
+              responseWindow: {},
+              limit: {},
+              visibility: {},
+              execution: { mode: 'automatic' },
+            },
+            {
+              id: 'np.phase-action',
+              kind: 'phase_action',
+              printedClause: '行动阶段：获得1点魔力。',
+              activation: { phase: 'action', opens: 'controller_action_window', requiresSourceState: 'active' },
+              conditions: [],
+              targets: [],
+              effects: [{ type: 'adjust_mana', player: 'controller', amount: 1 }],
+              cost: [],
+              creates: [],
+              ruleModifiers: [],
+              lifecycle: {},
+              responseWindow: {},
+              limit: {},
+              visibility: {},
+              execution: { mode: 'automatic' },
+            },
+          ],
+        },
+      ],
+    });
+    expect(npPack.report).toEqual([]);
+    const state = createSeededGameState({ activeSeats: [1, 2] });
+    state.cards = [{
+      instanceId: 'p1-np',
+      definitionId: 'fixture.np.passive-action',
+      ownerPlayerId: 'p1',
+      controllerPlayerId: 'p1',
+      zone: 'attack_area',
+      visibility: { scope: 'public' },
+    }];
+    state.round.activePhase = 'action';
+    state.round.prioritySeat = state.players[0]!.seat;
+    state.players[0]!.mana = 10;
+    rules.initializeAbilityRuntime(state, { cards: npPack.cards, events: {}, characters: {} }, { seed: 20261223 });
+    state.abilityRuntime!.cardState['p1-np'] = { active: true, faceDown: false, playedRound: 1, revealedByFaceUpPlay: true };
+
+    // Install a Situation Noble Phantasm forbid (宝禁).
+    (state as unknown as { modeState: { cardPlayForbids: unknown[] } }).modeState = {
+      cardPlayForbids: [{ sourceType: 'situation', attribute: '宝具', rule: 'situation_play_forbid' }],
+    };
+
+    const actionsWhileForbidden = rules.getLegalActions(state, 'p1');
+    expect(actionsWhileForbidden.some((a) => a.type === 'activate_ability' && a.cardInstanceId === 'p1-np')).toBe(false);
+    expect(rules.dispatchAbilityCommand(state, 'p1', { type: 'activate_ability', cardInstanceId: 'p1-np', abilityId: 'np.passive-action' }).ok).toBe(false);
+    expect(rules.dispatchAbilityCommand(state, 'p1', { type: 'activate_ability', cardInstanceId: 'p1-np', abilityId: 'np.phase-action' }).ok).toBe(false);
+    expect(state.players[0]!.mana).toBe(10);
+
+    // Clear situation forbid -> both abilities become available.
+    (state as unknown as { modeState: { cardPlayForbids: unknown[] } }).modeState.cardPlayForbids = [];
+    const actionsWhenFree = rules.getLegalActions(state, 'p1');
+    expect(actionsWhenFree).toContainEqual(expect.objectContaining({ type: 'activate_ability', cardInstanceId: 'p1-np', abilityId: 'np.passive-action' }));
+    expect(actionsWhenFree).toContainEqual(expect.objectContaining({ type: 'activate_ability', cardInstanceId: 'p1-np', abilityId: 'np.phase-action' }));
+  });
 });
