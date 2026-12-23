@@ -156,7 +156,7 @@ import {
 } from './game-start-player-status-assignment';
 import { isCloseActiveControlledCardRequirement, isRoundPlayBonusEffect } from './round-play-bonus';
 import { locationIds } from '../schema/location';
-import { ARTHUR_REVEAL_FORBID, hiddenLuckBasePowerBridgeModifier, isArthurRevealForbid } from './resolution-dataflow';
+import { ARTHUR_REVEAL_FORBID, hiddenLuckBasePowerBridgeModifier, ownFistDiscardPowerBridgeModifier, isArthurRevealForbid } from './resolution-dataflow';
 
 
 import {
@@ -997,7 +997,7 @@ export function isNeroPrimordialFire(a: AuthoringAbility): boolean {
     [a.lifecycle,a.limit,a.visibility].every(record=>Object.keys(record).length===0);
 }
 
-const supportedTypes = new Set(['definition_side_deck_setup','definition_side_deck_mana_draw_rule','definition_side_deck_play_action','definition_side_deck_discard_for_mana','definition_side_deck_delayed_draw_discard','definition_side_deck_battle_loss_draw','definition_side_deck_discard_all_source_power','source_opponent_count_power','same_battlefield_definition_power_zero','definition_side_deck_one_shot_choice','definition_side_deck_unlimited_play','definition_side_deck_pay_mana_draw','defeat_engaged_definition_controller','unsealed_engaged_opponent_power_penalty','forward_move_source_power','discard_location_event_by_vp','definition_side_deck_virtual_command_seal',PERSISTENT_LOCATION_TERRAIN_REPLACE_INCREMENT_EFFECT,EFFECTIVE_LOCATION_SAME_LOCATION_RESTRICTIONS_EFFECT,RECYCLE_ACTIVE_BASIC_FOR_PRINTED_COST_MANA_EFFECT,...amakusaLinkedEffects, 'seed_attached_supply', 'play_attached_supply_definition','arm_movement_competition_suppression',
+const supportedTypes = new Set(['goredolf_declare_fist_warning','goredolf_commit_resolve','definition_side_deck_setup','definition_side_deck_mana_draw_rule','definition_side_deck_play_action','definition_side_deck_discard_for_mana','definition_side_deck_delayed_draw_discard','definition_side_deck_battle_loss_draw','definition_side_deck_discard_all_source_power','source_opponent_count_power','same_battlefield_definition_power_zero','definition_side_deck_one_shot_choice','definition_side_deck_unlimited_play','definition_side_deck_pay_mana_draw','defeat_engaged_definition_controller','unsealed_engaged_opponent_power_penalty','forward_move_source_power','discard_location_event_by_vp','definition_side_deck_virtual_command_seal',PERSISTENT_LOCATION_TERRAIN_REPLACE_INCREMENT_EFFECT,EFFECTIVE_LOCATION_SAME_LOCATION_RESTRICTIONS_EFFECT,RECYCLE_ACTIVE_BASIC_FOR_PRINTED_COST_MANA_EFFECT,...amakusaLinkedEffects, 'seed_attached_supply', 'play_attached_supply_definition','arm_movement_competition_suppression',
   WORKSHOP, TIGER,
   PROVISION_DEFINITION_SKILL_EFFECT, REMOVE_DEFINITION_SKILL_ON_FIRST_MANA_CROSSING_EFFECT,
   REACTIVE_OPPONENT_VP_MANA_CONVERSION_EFFECT, BIND_ENGAGED_OPPONENT_ROUND_RULE_EFFECT,
@@ -2915,7 +2915,7 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
       };
       walkBinds(nodes(a.effects));
       declaredResultBindings = new Set(orderedBinds);
-      permittedSourceBaseMultiplier = hiddenLuckBasePowerBridgeModifier(a);
+      permittedSourceBaseMultiplier = hiddenLuckBasePowerBridgeModifier(a) ?? ownFistDiscardPowerBridgeModifier(a);
       for (const field of ['effects', 'conditions', 'cost', 'creates']) {
         if (field === 'conditions' && terminalClose) scan(nodes(a.conditions).filter(c => !isCrowdedBattleCondition(c)), field, id);
         else scan(a[field], field, id);

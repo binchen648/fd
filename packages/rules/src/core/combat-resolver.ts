@@ -51,7 +51,7 @@ import type { VisibilityState } from "../schema/visibility";
 import type { ResolverResult } from "./resolver-contracts";
 import { getLocationById } from "./map-engine";
 import { isPresenceConcealmentDeclaration } from '../ability/presence-concealment-declaration';
-import { offerDirectCarmillaBloodbath, settleDeclaredPresenceConcealment, blocksOpponentPowerReduction, withoutInvalidPendingMysticEyes, calculateCardPower, cardManaCost, classifyCardPlay, liveOngoing, subjectPlayerIds, hasActiveRuleModifier, matchingActiveRuleModifiers, processAbilityEvent, isProtectedFromOpponentEffects, protectedFromOngoingSkillUse, okitaWeaknessHandIds, revealOkitaBattleWeakness, discardRevealedOkitaBattleWeakness } from '../ability/interpreter';
+import { ryuunosukeBlasphemerBattleEffects, settleRyuunosukeBlasphemerBattle, offerDirectCarmillaBloodbath, settleDeclaredPresenceConcealment, blocksOpponentPowerReduction, withoutInvalidPendingMysticEyes, calculateCardPower, cardManaCost, classifyCardPlay, liveOngoing, subjectPlayerIds, hasActiveRuleModifier, matchingActiveRuleModifiers, processAbilityEvent, isProtectedFromOpponentEffects, protectedFromOngoingSkillUse, okitaWeaknessHandIds, revealOkitaBattleWeakness, discardRevealedOkitaBattleWeakness } from '../ability/interpreter';
 import { isScoredEventCountVpAbility, isAcceptedRoundActiveAttackPaidCostCombatPowerAbility, isAcceptedStaticCombatRewardDistributionAbility } from '../ability/loader';
 import { roundTotalPowerAdjustment } from '../ability/outer-god-life';
 import { getEffectiveCardAttributes } from '../ability/card-instance-state';
@@ -619,8 +619,10 @@ export function getTotalPowerBreakdowns(
   state: GameState,
   participant: CombatParticipantInput,
   powerBeforeTotalModifiers = participant.totalPower,
+  paidBattleAdditions: BattleModifierBreakdown[] = [],
 ): BattleModifierBreakdown[] {
   const out: BattleModifierBreakdown[] = [];
+  out.push(...paidBattleAdditions);
   const settings: Array<{ value: number; sourceId: string; controllerId: string; order: number }> = [];
   if (!state.abilityRuntime) return out;
   const starter = state.round.startingSeat ?? 1;
@@ -680,16 +682,22 @@ function buildParticipantBreakdown(
   battlefieldId: CombatResolutionInput["battlefieldId"],
   participant: CombatParticipantInput,
 ): BattleParticipantBreakdown {
+  const blasphemer = ryuunosukeBlasphemerBattleEffects(state,battlefieldId,participant.playerId);
   const resolvedModifiers = environmentPowerBreakdowns(state,battlefieldId,participant)
     .concat(getLocationBreakdowns(state, battlefieldId, participant))
     .concat(getExternalSkillBreakdowns(participant))
-    .concat(getTerrainBreakdowns(state, battlefieldId, participant));
+    .concat(blasphemer.length ? [] : getTerrainBreakdowns(state, battlefieldId, participant));
   const grailCore = shinjiGrailPower(state, participant.playerId, battlefieldId);
   if (grailCore) resolvedModifiers.push(grailCore);
   const tigerBonus=Math.min(3,tigerCount(state,participant.playerId));
   if(tigerBonus) resolvedModifiers.push({source:'skill',label:'老虎标记',value:tigerBonus,payload:{kind:'modifier',sourceType:'skill',sourceId:'status.tiger-stamp',targetTag:'total_power'}});
   const powerBeforeTotalModifiers = resolvedModifiers.reduce((total, modifier) => total + modifier.value, participant.totalPower);
-  resolvedModifiers.push(...getTotalPowerBreakdowns(state, participant, powerBeforeTotalModifiers));
+  const paidAdditions: BattleModifierBreakdown[]=[];
+  for (const {o,value} of blasphemer) if (value && !blocksOpponentPowerReduction(state,participant.playerId,o.controllerId,0,-2*value))
+    paidAdditions.push({source:'skill',label:'渎神者',value:-2*value,payload:{kind:'modifier',
+      sourceType:'skill',sourceId:o.sourceCardId,targetTag:'total_power'}});
+  const {terrainSlotIndex:_suppressedTerrain,...withoutTerrain}=participant;
+  resolvedModifiers.push(...getTotalPowerBreakdowns(state, blasphemer.length ? withoutTerrain : participant, powerBeforeTotalModifiers,paidAdditions));
   const totalModifier = resolvedModifiers.reduce((sum, modifier) => sum + modifier.value, 0);
 
   return {
@@ -1383,6 +1391,7 @@ export function resolveBattlefield(
         payload: { winnerPlayerIds, tied, winnerPlayerId: battleResult.winnerPlayerId, loserIds, sourceCardId },
       }),
     };
+    settleRyuunosukeBlasphemerBattle(nextState,input.battlefieldId,participants.map(p=>p.playerId));
     consumePreBattleDefeats(nextState, input.battlefieldId);
     for (const playerId of defeatedPreBattleTargets) {
       pushDoNativeLog(nextState.log, {
@@ -1515,6 +1524,7 @@ export function resolveBattlefield(
       battleResults: nextBattleResults,
       log: appendDoNativeLog(settlementState.log, logEntry),
   };
+  if (battleResult) settleRyuunosukeBlasphemerBattle(nextState,input.battlefieldId,participants.map(p=>p.playerId));
   if (battleResult && nextState.abilityRuntime && !input.participants &&
       nextState.cards.some(c => c.definitionId === 'servant.chiron.skill.sc-chiron-2')) {
     const byPlayer = Object.fromEntries(participants.map(participant => [participant.playerId,

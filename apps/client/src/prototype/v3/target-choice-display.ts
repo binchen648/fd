@@ -89,6 +89,12 @@ export function targetChoiceLabel(candidate: Candidate, index: number, cards?: C
   // authoritative payload, but never the label, ID, image or private metadata.
   const face = interactionFace(card, viewer);
   if (candidate.kind === 'card') {
+    // Opening exposes only these unordered deck candidates to their chooser,
+    // not their physical faces in the general table projection.
+    const openingLabel = candidate.label?.trim();
+    if (candidate.zone === 'deck' && openingLabel && openingLabel !== candidate.id && /\p{Script=Han}/u.test(openingLabel) &&
+        authorizedChoiceAbility(win, cards, viewer) === 'goredolf.opening' &&
+        cards?.get(win?.sourceCardInstanceId ?? '')?.definitionId === 'master.goredolf.skill.s1') return openingLabel;
     // The option label may have been built from an unredacted physical ID.
     // The current viewer's face, never that label, authorizes showing a name.
     return face && face.instanceId === candidate.id && face.name !== face.instanceId &&

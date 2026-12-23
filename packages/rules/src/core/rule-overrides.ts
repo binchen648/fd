@@ -5,7 +5,7 @@ import { akihaManaGainAmount } from '../ability/akiha-red-vermilion';
 import {observeBeastManaGain} from '../ability/chaos-beast-deck';
 import { settleDefinitionResourceAuditEvents } from '../ability/definition-resource-binding-capability';
 import { roundSkillProfileSuppressed } from '../ability/round-skill-profile-capability';
-import { isProtectedFromOpponentEffects, observeSiegAscensionManaPayment, notifyAkihaBloodlustManaPaid } from '../ability/interpreter';
+import { isProtectedFromOpponentEffects, isRyuunosukeWorkshopDeploymentManaForbidden, observeSiegAscensionManaPayment, notifyAkihaBloodlustManaPaid } from '../ability/interpreter';
 import { protectsFromSkillUse, type SkillUseProtection } from '../ability/skill-use-protection';
 import { isManaGainForbiddenByActiveSourceLocationAura } from '../ability/source-location-castle';
 import { applyStorageManaOverflowReactions, collectSameLocationManaSpendRewards, hasStorageManaOverflowReaction } from '../ability/mana-transaction-capability';
@@ -325,7 +325,8 @@ function planManaGrant(state: GameState, playerId: string, requestedAmount: numb
   const player = state.players.find((candidate) => candidate.id === playerId);
   if (!player) throw new Error(`Unknown mana recipient: ${playerId}`);
   const before = player.mana;
-  if(hasSakuraCorruptedChalice(state,playerId))return {player,before,after:before,
+  if((options.source==='deployment' && isRyuunosukeWorkshopDeploymentManaForbidden(state,playerId)) ||
+      hasSakuraCorruptedChalice(state,playerId))return {player,before,after:before,
     effectiveRequest:0,cappedRequestAmount:0,storageOverflow:0,sourceCardId:options.sourceCardId,source:options.source};
   const effectiveRequest = akihaManaGainAmount(state,playerId,requestedAmount);
   if (!Number.isSafeInteger(effectiveRequest)) throw new Error('Effective mana grant overflows safe integer.');
