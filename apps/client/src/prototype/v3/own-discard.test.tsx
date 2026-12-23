@@ -6,6 +6,19 @@ import { projectSevenAuthoringSessionFixture } from '../../state/seven-authoring
 import { resolveBasicAttackFace } from '../../state/fd-asset-registry';
 import { V3OwnDiscard } from './own-discard';
 
+function completeFormalOpening(session: ReturnType<typeof createMatchSession>) {
+  afterKiritsuguSetup(session);
+  for (let n=0; n<8; n++) {
+    const d=session.state.abilityRuntime?.pendingDecision;
+    if (d?.context.abilityId!=='sion.s1.training') return session;
+    expect(d.controllerId).toBe('p2');
+    const a=session.getPlayerView(d.controllerId).legalActions.find(a=>a.type==='choose_target' && a.decisionId===d.id);
+    if(a?.type!=='choose_target'||a.candidates.length<a.min||a.max<a.min) throw new Error('No legal opening choice');
+    expect(session.dispatchPlayerAction(d.controllerId,{type:'choose_target',decisionId:d.id,selectedIds:a.candidates.slice(0,a.min)}).ok).toBe(true);
+  }
+  throw new Error('Opening did not complete');
+}
+
 describe('self discard and basic attack printed cost', () => {
   it.each(['strength','agility','magecraft'])('shows one mana on printed %s five and retains canonical basic costs', family=>{
     const legacyPrefix = ({strength:'b',agility:'q',magecraft:'a'} as const)[family as 'strength'|'agility'|'magecraft'];
@@ -26,7 +39,7 @@ describe('self discard and basic attack printed cost', () => {
     expect(screen.getByRole('button',{name:'弃牌堆 0'})).toHaveFocus();
   });
   it('shows only the supplied self discard from a real Session, with inspectable cards', () => {
-    const session=afterKiritsuguSetup(createMatchSession());
+    const session=completeFormalOpening(createMatchSession());
     const own=session.state.cards.find(c=>c.ownerPlayerId==='p1'&&c.zone==='hand')!;
     const other=session.state.cards.find(c=>c.ownerPlayerId==='p2'&&c.zone==='hand')!;
     own.zone='discard';other.zone='discard';
