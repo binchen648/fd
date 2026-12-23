@@ -208,25 +208,33 @@ describe('match session gameplay regressions', () => {
     expect(session.dispatchPlayerAction(playerId, command).ok).toBe(true);
     expect(session.dispatchPlayerAction(playerId, command).ok).toBe(false);
     const secondSource = cardInstanceId + '-copy';
-    state.cards.push({ instanceId: secondSource, definitionId: 'basic.preparation', ownerPlayerId: playerId,
+    session.state.cards.push({ instanceId: secondSource, definitionId: 'basic.preparation', ownerPlayerId: playerId,
       controllerPlayerId: playerId, zone: 'attack_area', visibility: { scope: 'public' } });
-    state.abilityRuntime!.cardState[secondSource] = { active: true, faceDown: false, playedRound: state.round.roundNumber };
+    session.state.abilityRuntime!.cardState[secondSource] = { active: true, faceDown: false, playedRound: state.round.roundNumber };
     const second = { ...command, cardInstanceId: secondSource };
-    expect(session.getPlayerView(playerId).legalActions).not.toContainEqual(second);
+    expect(session.getPlayerView(playerId).legalActions).toContainEqual(second);
+    expect(session.dispatchPlayerAction(playerId, second).ok).toBe(true);
     expect(session.dispatchPlayerAction(playerId, second).ok).toBe(false);
     const restored = restoreMatchSession(session.serializeSession());
     expect(restored.getPlayerView(playerId).legalActions).not.toContainEqual(command);
     expect(restored.dispatchPlayerAction(playerId, command).ok).toBe(false);
+    const settle = () => resolveBattlefield(restored.state, { battlefieldId: 'miyama_town' }).nextState.battleResults.at(-1)!;
+    const bonus = () => settle().vpAdjustments?.filter(row => row.label === 'basic.preparation.win_bonus').map(row => row.delta) ?? [];
+    const terrain = () => settle().participantBreakdowns.find(row => row.playerId === playerId)?.modifiers.find(row => row.source === 'location')?.value;
+    expect(terrain()).toBe(12);
+    expect(bonus()).toEqual([]);
     armRemoteOperation(restored, playerId, cardInstanceId);
-    const resultAfter = resolveBattlefield(restored.state, { battlefieldId: 'miyama_town' }).nextState.battleResults.at(-1);
-    expect(resultAfter?.participantBreakdowns.find(row => row.playerId === playerId)?.modifiers)
-      .toContainEqual(expect.objectContaining({ source: 'location', value: 6 }));
-    expect(resultAfter?.vpAdjustments?.filter(row => row.label === 'basic.preparation.win_bonus'))
-      .toEqual([expect.objectContaining({ playerId, delta: 2 })]);
+    expect(bonus()).toEqual([2]);
+    armRemoteOperation(restored, playerId, secondSource);
+    expect(bonus()).toEqual([4]);
+    expect(restored.dispatchPlayerAction(playerId,{type:'activate_ability',cardInstanceId:secondSource,abilityId:'basic.preparation.win-bonus'}).ok).toBe(false);
+    expect(bonus()).toEqual([4]);
     restored.state.abilityRuntime!.cardState[cardInstanceId]!.active = false;
-    const closedSource = resolveBattlefield(restored.state, { battlefieldId: 'miyama_town' }).nextState.battleResults.at(-1);
-    expect(closedSource?.participantBreakdowns.find(row => row.playerId === playerId)?.modifiers)
-      .toContainEqual(expect.objectContaining({ source: 'location', value: 3 }));
+    expect(terrain()).toBe(6);
+    expect(bonus()).toEqual([2]);
+    restored.state.abilityRuntime!.cardState[secondSource]!.active = false;
+    expect(terrain()).toBe(3);
+    expect(bonus()).toEqual([]);
     setPriority(state, playerId, 'battle');
     expect(offered()).toBe(false);
   });

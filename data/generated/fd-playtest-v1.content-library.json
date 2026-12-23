@@ -93684,8 +93684,7 @@
             "responseWindow": {},
             "limit": {
               "type": "per_round",
-              "uses": 1,
-              "scope": "definition"
+              "uses": 1
             },
             "visibility": {},
             "execution": {
@@ -93728,8 +93727,7 @@
             "responseWindow": {},
             "limit": {
               "type": "per_round",
-              "uses": 1,
-              "scope": "definition"
+              "uses": 1
             },
             "visibility": {},
             "execution": {
@@ -108819,11 +108817,11 @@
       "master.goredolf": "master.goredolf.command-spell",
       "master.ryuunosuke": "master.ryuunosuke.command-spell"
     },
-    "definitionHash": "9ae0190a6f08f87f8821d8222d8a8ecfa99c85f57afa159af7637c4b6cc6652c",
+    "definitionHash": "ae87e17924cc3233324201e3101895a575dca6b84e8699ffd280385d0043af16",
     "contentIdentity": {
       "packId": "fd-playtest-v1",
       "version": 1,
-      "definitionHash": "9ae0190a6f08f87f8821d8222d8a8ecfa99c85f57afa159af7637c4b6cc6652c"
+      "definitionHash": "ae87e17924cc3233324201e3101895a575dca6b84e8699ffd280385d0043af16"
     },
     "sourceMap": {
       "master.kayneth.skill.double-master": {
