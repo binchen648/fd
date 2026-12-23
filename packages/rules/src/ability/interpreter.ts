@@ -1039,7 +1039,7 @@ function isFaceUpOpponentSkillAtControllerLocation(s: GameState, controllerId: s
   const origin = player(s, controllerId).locationId;
   const opponent = s.players.find(p => p.id === candidate.controllerPlayerId);
   return candidate.zone === 'skill' &&
-    runtime(s).cardState[candidate.instanceId]?.faceDown === false &&
+    (skillCurrentlyFaceUp(s, candidate) || runtime(s).cardState[candidate.instanceId]?.faceDown === false) &&
     !!origin && !!opponent && opponent.status === 'active' && opponent.id !== controllerId && opponent.locationId === origin;
 }
 
@@ -12494,7 +12494,7 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
           }
         }
         if (effect.deactivate === true || effect.face === 'face_down') {
-          const state = runtime(s).cardState[id];
+          const state = runtime(s).cardState[id] ?? (hideOpponentSkill ? (runtime(s).cardState[id] = { active: false, faceDown: true, playedRound: 0 }) : undefined);
           if (state) { state.active = false; state.faceDown = true; delete state.values; }
           if (hideOpponentSkill) {
             physical.visibility = {scope:'owner_only',ownerPlayerId:physical.ownerPlayerId};
