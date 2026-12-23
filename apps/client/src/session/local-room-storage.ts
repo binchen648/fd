@@ -212,6 +212,10 @@ export class LocalRoomSaveStore {
   }
 
   save(snapshot: MatchRoomSnapshot, meta: Omit<LocalSaveMeta, 'schemaVersion' | 'savedAt'>): Promise<LocalSaveMeta> {
+    return this.saveEncoded(encodeLocalRoomSnapshot(snapshot), meta);
+  }
+
+  saveEncoded(encoded: string, meta: Omit<LocalSaveMeta, 'schemaVersion' | 'savedAt'>): Promise<LocalSaveMeta> {
     const fullMeta: LocalSaveMeta = {
       ...meta,
       schemaVersion: LOCAL_SAVE_SCHEMA_VERSION,
@@ -219,7 +223,6 @@ export class LocalRoomSaveStore {
     };
     return this.enqueue(async () => {
       const previousMeta = await this.readMetaInternal();
-      const encoded = encodeLocalRoomSnapshot(snapshot);
       await this.setRaw(localSnapshotKey(fullMeta.roomId), encoded);
       await this.setRaw(LOCAL_SAVE_META_KEY, JSON.stringify(fullMeta));
       if (previousMeta && previousMeta.roomId !== fullMeta.roomId) {

@@ -1,7 +1,9 @@
 import type { MatchRoomProjection, MatchRoomSnapshot } from '@fd/rules/match-room';
 import type { ClientRoomMessage } from '@fd/rules/match-room-protocol';
+import { encodeLocalRoomSnapshot } from '../state/local-room-snapshot';
 import {
   LocalRoomRuntime,
+  type LocalAiBatchOutcome,
   type LocalAiStepOutcome,
   type LocalRoomCreateOptions,
   type LocalRuntimeDispatchResult,
@@ -12,8 +14,10 @@ export type LocalWorkerRequest =
   | { id: number; type: 'init_restore'; snapshot: MatchRoomSnapshot }
   | { id: number; type: 'dispatch'; message: ClientRoomMessage }
   | { id: number; type: 'step_ai' }
+  | { id: number; type: 'step_ai_batch'; maxSteps?: number; budgetMs?: number }
   | { id: number; type: 'tick_draft'; now: number }
   | { id: number; type: 'export_snapshot' }
+  | { id: number; type: 'export_encoded_snapshot' }
   | { id: number; type: 'destroy' };
 
 export type LocalWorkerResponse =
@@ -28,6 +32,7 @@ export type LocalWorkerResponse =
   | { id: number; type: 'init_error'; message: string }
   | { id: number; type: 'dispatch_result'; result: LocalRuntimeDispatchResult }
   | { id: number; type: 'ai_step_result'; outcome: LocalAiStepOutcome }
+  | { id: number; type: 'ai_batch_result'; outcome: LocalAiBatchOutcome }
   | {
       id: number;
       type: 'draft_tick_result';
@@ -36,6 +41,7 @@ export type LocalWorkerResponse =
       version: number;
     }
   | { id: number; type: 'snapshot'; snapshot: MatchRoomSnapshot }
+  | { id: number; type: 'encoded_snapshot'; encoded: string }
   | { id: number; type: 'snapshot_error'; message: string };
 
 let runtime: LocalRoomRuntime | null = null;
@@ -110,6 +116,14 @@ function handleRequest(req: LocalWorkerRequest): LocalWorkerResponse | null {
         outcome: runtime.stepAi(),
       };
     }
+    case 'step_ai_batch': {
+      if (!runtime) return null;
+      return {
+        id: req.id,
+        type: 'ai_batch_result',
+        outcome: runtime.stepAiBatch({ maxSteps: req.maxSteps, budgetMs: req.budgetMs }),
+      };
+    }
     case 'tick_draft': {
       if (!runtime) {
         return { id: req.id, type: 'draft_tick_result', changed: false, version: 0 };
@@ -123,6 +137,24 @@ function handleRequest(req: LocalWorkerRequest): LocalWorkerResponse | null {
       }
       try {
         return { id: req.id, type: 'snapshot', snapshot: runtime.exportSnapshot() };
+      } catch (err) {
+        return {
+          id: req.id,
+          type: 'snapshot_error',
+          message: err instanceof Error ? err.message : String(err),
+        };
+      }
+    }
+    case 'export_encoded_snapshot': {
+      if (!runtime) {
+        return { id: req.id, type: 'snapshot_error', message: '本地引擎尚未初始化' };
+      }
+      try {
+        return {
+          id: req.id,
+          type: 'encoded_snapshot',
+          encoded: encodeLocalRoomSnapshot(runtime.exportSnapshot()),
+        };
       } catch (err) {
         return {
           id: req.id,

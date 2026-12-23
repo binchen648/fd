@@ -9,6 +9,7 @@ import {
   resumeLocalRoomSession,
   type LocalRoomSession,
 } from './local-room-session';
+import { decodeLocalRoomSnapshot } from '../state/local-room-snapshot';
 import {
   LOCAL_SAVE_META_KEY,
   LOCAL_SAVE_SCHEMA_VERSION,
@@ -154,15 +155,39 @@ describe('LocalRoomSession (offline 1+6 AI, privacy, save/resume, zero network)'
     );
     expect(leakedOpponentHandCards).toHaveLength(0);
 
-    // 5. Verify checkpoint persistence under fd:local:* and clean resume
+    // 5. Verify the default in-process transport really executes step_ai_batch
+    const batchSpy = vi.spyOn(LocalRoomRuntime.prototype, 'stepAiBatch');
+    try {
+      const revisionBeforeAi = projection.match!.view.revision;
+      session.dispatch({
+        type: 'client:end_turn',
+        requestId: 'req-end-prep-1',
+        expectedRevision: revisionBeforeAi,
+      });
+      await waitForCondition(() =>
+        (session.projection?.match?.view.revision ?? 0) > revisionBeforeAi &&
+        session.projection?.match?.logs.some((entry) =>
+          entry.type === 'ai_decision' && entry.message.startsWith('p2:')) === true);
+      expect(batchSpy).toHaveBeenCalled();
+    } finally {
+      batchSpy.mockRestore();
+    }
+
+    // 6. Verify checkpoint persistence under fd:local:* and clean resume
     await session.saveCheckpoint();
     expect(map.has(LOCAL_SAVE_META_KEY)).toBe(true);
     expect(map.has(localSnapshotKey('FD-LOCAL-TEST-01'))).toBe(true);
     for (const key of map.keys()) {
       expect(key.startsWith(LOCAL_STORAGE_PREFIX)).toBe(true);
     }
+    const savedRaw = map.get(localSnapshotKey('FD-LOCAL-TEST-01'))!;
+    const savedSnapshot = decodeLocalRoomSnapshot(savedRaw);
+    expect(savedSnapshot.session?.offlineReplaySnapshots).toBe('none');
+    expect(savedSnapshot.session?.replaySnapshots).toEqual([]);
+    expect(savedSnapshot.session?.replay.length).toBeGreaterThan(0);
 
-    const savedRevision = projection.match!.view.revision;
+    const savedRevision = session.projection!.match!.view.revision;
+    const savedReplayLength = savedSnapshot.session!.replay.length;
     session.destroy();
 
     const resumed = await resumeLocalRoomSession({
@@ -175,6 +200,12 @@ describe('LocalRoomSession (offline 1+6 AI, privacy, save/resume, zero network)'
     expect(resumed!.roomId).toBe('FD-LOCAL-TEST-01');
     expect(resumed!.projection?.status).toBe('running');
     expect(resumed!.projection?.match?.view.revision).toBe(savedRevision);
+
+    await resumed!.saveCheckpoint();
+    const resumedSaved = decodeLocalRoomSnapshot(map.get(localSnapshotKey('FD-LOCAL-TEST-01'))!);
+    expect(resumedSaved.session?.offlineReplaySnapshots).toBe('none');
+    expect(resumedSaved.session?.replaySnapshots).toEqual([]);
+    expect(resumedSaved.session?.replay.length).toBeGreaterThanOrEqual(savedReplayLength);
   });
 
   it('safely clears incompatible or corrupted fd:local:* saves without blocking main menu', async () => {
@@ -344,5 +375,101 @@ describe('LocalRoomSession (offline 1+6 AI, privacy, save/resume, zero network)'
     expect(startOutcome.acted).toBe(true);
     expect(startOutcome.actionType).toBe('start_round');
     expect(startOutcome.projection.match?.round).toBe(2);
+  });
+
+  function autosaveHarness(outcomes: Array<{ phase?: string; round?: number; acted?: boolean; stopped?: boolean }>) {
+    const { backend } = createMemoryBackend();
+    const saveStore = new LocalRoomSaveStore(backend);
+    const requests: Array<{ id: number; type: string }> = [];
+    let handler: ((response: unknown) => void) | null = null;
+    let cursor = 0;
+    let revision = 1;
+    let phase = 'action';
+    let round = 1;
+    const projection = () => ({
+      roomId: 'FD-LOCAL-AUTOSAVE',
+      roomName: '自动存档边界',
+      status: 'running',
+      viewer: { clientId: 'host', role: 'host', playerId: 'p1', isHost: true },
+      hostClientId: 'host',
+      clients: [{ id: 'host', displayName: '御主', role: 'host', connected: true }],
+      seats: [{ seat: 1, playerId: 'p1', controller: 'human', clientId: 'host', displayName: '御主', ready: true }],
+      match: { round, phase, priorityPlayerId: 'p1', view: { revision, phase, round, legalActions: [] } },
+    });
+    const transport = {
+      postMessage(req: { id: number; type: string }) {
+        requests.push(req);
+        const respond = (response: unknown) => queueMicrotask(() => handler?.(response));
+        if (req.type === 'init_create') {
+          respond({ id: req.id, type: 'ready', roomId: 'FD-LOCAL-AUTOSAVE', hostClientId: 'host', version: 1, projection: projection() });
+        } else if (req.type === 'step_ai') {
+          const next = outcomes[cursor++] ?? { acted: false, stopped: true };
+          revision += 1;
+          if (next.phase) phase = next.phase;
+          if (next.round) round = next.round;
+          respond({
+            id: req.id,
+            type: 'ai_step_result',
+            outcome: {
+              acted: next.acted ?? !next.stopped,
+              stopped: next.stopped ?? false,
+              error: false,
+              circuitBroken: false,
+              cue: null,
+              projection: projection(),
+              version: revision,
+            },
+          });
+        } else if (req.type === 'export_encoded_snapshot') {
+          respond({ id: req.id, type: 'encoded_snapshot', encoded: JSON.stringify({ version: 1, roomId: 'FD-LOCAL-AUTOSAVE' }) });
+        } else if (req.type === 'export_snapshot') {
+          respond({ id: req.id, type: 'snapshot', snapshot: { version: 1, roomId: 'FD-LOCAL-AUTOSAVE' } });
+        }
+      },
+      onMessage(next: (response: unknown) => void) { handler = next; },
+      onError() {},
+      terminate() {},
+    };
+    return { transport, requests, saveStore };
+  }
+
+  it('pauses autosave between consecutive AI steps and saves once when AI stops for human input', async () => {
+    const { transport, requests, saveStore } = autosaveHarness([
+      { acted: true, stopped: false },
+      { acted: true, stopped: false },
+      { acted: true, stopped: false },
+      { acted: false, stopped: true },
+    ]);
+    const saveSpy = vi.spyOn(saveStore, 'saveEncoded');
+    const session = await createLocalRoomSession(
+      { roomId: 'FD-LOCAL-AUTOSAVE', roomName: '自动存档边界', seed: 20260904, hostClientId: 'host', hostName: '御主' },
+      { saveStore, transport: transport as never, aiStepDelayMs: 0, autoSave: true, batchAiSteps: false },
+    );
+    activeSessions.push(session);
+    await waitForCondition(() =>
+      requests.filter((request) => request.type === 'step_ai').length === 4 && saveSpy.mock.calls.length >= 2);
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    expect(requests.filter((request) => request.type === 'step_ai')).toHaveLength(4);
+    // Initial create checkpoint + one checkpoint when AI returns priority to the human.
+    expect(saveSpy).toHaveBeenCalledTimes(2);
+  });
+
+  it('defers autosave across AI phase transitions until priority returns to the human', async () => {
+    const { transport, requests, saveStore } = autosaveHarness([
+      { acted: true, stopped: false, phase: 'action' },
+      { acted: true, stopped: false, phase: 'battle' },
+      { acted: false, stopped: true, phase: 'battle' },
+    ]);
+    const saveSpy = vi.spyOn(saveStore, 'saveEncoded');
+    const session = await createLocalRoomSession(
+      { roomId: 'FD-LOCAL-AUTOSAVE', roomName: '自动存档边界', seed: 20260904, hostClientId: 'host', hostName: '御主' },
+      { saveStore, transport: transport as never, aiStepDelayMs: 0, autoSave: true, batchAiSteps: false },
+    );
+    activeSessions.push(session);
+    await waitForCondition(() =>
+      requests.filter((request) => request.type === 'step_ai').length === 3 && saveSpy.mock.calls.length >= 2);
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    // Initial checkpoint + final human-input checkpoint; the battle transition does not save mid-AI.
+    expect(saveSpy).toHaveBeenCalledTimes(2);
   });
 });
