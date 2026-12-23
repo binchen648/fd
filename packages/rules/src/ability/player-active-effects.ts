@@ -7,10 +7,10 @@ import {
 } from '../core/rule-overrides';
 import type { GameState } from '../schema/game';
 type LocationId = Parameters<typeof getLocationById>[2];
-import { presentInExactField } from './alice-play-and-loss';
+import { alicePhantom, presentInExactField } from './alice-play-and-loss';
 import { currentAmakusaRole, isCurrentAmakusaVassal } from './amakusa-linked-copy';
 import { brynBond } from './brynhildr-bond';
-import { immuneToEffectDefeat } from './effect-defeat';
+import { GRIEF_CARD, RETURN_SILENCE, immuneToEffectDefeat } from './effect-defeat';
 import { hasLiveFaceUpCardsPerRoundLimit } from './face-up-cards-per-round';
 import { effectiveTengenFaces, hasWheel, wheelCount } from './musashi-wheels';
 import { nitocrisBuriedEventsOf } from './nitocris-egyptian-magic';
@@ -288,6 +288,7 @@ export function projectPlayerActiveEffects(
     });
   }
 
+  let soulDragContribution = 0;
   let roundPowerBonus =
     r.roundTotalPowerAdjustments?.round === currentRound
       ? (r.roundTotalPowerAdjustments.byPlayer[playerId] ?? 0)
@@ -304,22 +305,36 @@ export function projectPlayerActiveEffects(
         (!def.scope || def.scope.subject === 'controller')
       ) {
         roundPowerBonus += def.value;
+        if (o.abilityId === 'trismegistus.soul-drag' && mod.definition.id === 'soul_drag_power_bonus' &&
+            s.cards.some(c => c.instanceId === o.sourceCardId && c.definitionId === GRIEF_CARD &&
+              c.visibility.scope === 'public' && c.zone === 'field')) soulDragContribution += def.value;
       }
     }
   }
-  if (roundPowerBonus !== 0) {
+  if (roundPowerBonus !== 0 || soulDragContribution !== 0) {
     const sign = roundPowerBonus > 0 ? `+${roundPowerBonus}` : `${roundPowerBonus}`;
     push({
       id: 'round.total_power_bonus',
-      labelZh: roundPowerBonus > 0 ? '合计威力+' : '合计威力-',
+      labelZh: roundPowerBonus === 0 ? '合计威力' : roundPowerBonus > 0 ? '合计威力+' : '合计威力-',
       stacks: Math.abs(roundPowerBonus),
-      tone: roundPowerBonus > 0 ? 'buff' : 'debuff',
+      tone: roundPowerBonus === 0 ? 'neutral' : roundPowerBonus > 0 ? 'buff' : 'debuff',
       visibility: 'public',
       cleanup: 'expire_at_round_end',
       expiresAtRound: currentRound,
-      summaryZh: `本回合合计威力 ${sign}`,
+      summaryZh: `本回合合计威力 ${sign}` + (soulDragContribution ? `；《特里斯墨吉斯忒斯之殇》·魂离神引 +${soulDragContribution}` : ''),
       iconKey: 'power',
     });
+  }
+
+  // Use the accepted round fact, not the present zone of the retired source.
+  const griefDefeat = r.effectDefeats?.find(f => f.round === currentRound &&
+    f.abilityId === RETURN_SILENCE && f.sourceDefinitionId === GRIEF_CARD && f.targetPlayerIds.includes(playerId));
+  if (griefDefeat) {
+    const ignored = immuneToEffectDefeat(s, playerId, alicePhantom(s, playerId) ? griefDefeat.battlefieldId : targetLoc ?? griefDefeat.battlefieldId);
+    push({ id: 'olga.return_silence_defeat', labelZh: ignored ? '归寂·败北（已无视）' : '归寂·败北',
+      stacks: 1, tone: ignored ? 'neutral' : 'debuff', visibility: 'public', cleanup: 'expire_at_round_end',
+      expiresAtRound: currentRound, iconKey: 'curse',
+      summaryZh: '《特里斯墨吉斯忒斯之殇》·归寂赋予败北，持续至本回合结束。' + (ignored ? '当前无视败北。' : '') });
   }
 
   // ---------------------------------------------------------------------------

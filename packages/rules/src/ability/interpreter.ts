@@ -23950,7 +23950,11 @@ export function projectAbilityState(s: GameState, viewerId: string): AbilityPlay
         entry.definitionId === c.definitionId && entry.ownerPlayerId === c.ownerPlayerId);
     const shownSkillInZone = c.zone === 'skill' && isPhysicalSkill(s,c) && skillCurrentlyFaceUp(s,c);
     const trueNamePublic = isPublishedTrueNameSkillSlot(s,c);
-    const isPublic = aetherRevealed || handRevealed || shownSkillInZone || trueNamePublic || publishedWitherSource || publishedBitenSource || currentRevealIds.has(c.instanceId) || !privateZone &&
+    const nativeGriefInSkill = c.zone === 'skill' && c.definitionId === GRIEF_CARD &&
+      c.ownerPlayerId === c.controllerPlayerId && c.instanceId === `${c.ownerPlayerId}-${GRIEF_CARD}` &&
+      s.players.some(p => p.id === c.ownerPlayerId && p.masterCardId === 'master.olga-marie') &&
+      !r.cardState[c.instanceId]?.faceDown && !r.cardState[c.instanceId]?.temporaryAttack;
+    const isPublic = nativeGriefInSkill || aetherRevealed || handRevealed || shownSkillInZone || trueNamePublic || publishedWitherSource || publishedBitenSource || currentRevealIds.has(c.instanceId) || !privateZone &&
       (c.visibility.scope === 'public' || ongoing.some(o => o.controllerId === c.ownerPlayerId && o.publicZones.includes(c.zone)));
     const own = c.ownerPlayerId === viewerId;
     const privatelyInspected = (privatelyInspectedCardIds.has(c.instanceId) && c.zone === 'hand') ||
