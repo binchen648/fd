@@ -1,4 +1,5 @@
-import { referenceSevenMasters } from '../../../../packages/rules/tests/acceptance/seven-roster-test-helpers';
+import { projectSevenAuthoringSessionFixture } from './seven-authoring-smoke-fixture';
+import { referenceSevenServants, referenceSevenMasters } from '../../../../packages/rules/tests/acceptance/seven-roster-test-helpers';
 import { referenceOpeningMasterIds } from '../test/reference-opening-masters';
 import { finishOpening } from '../../../../packages/rules/tests/acceptance/seven-roster-test-helpers';
 import { afterKiritsuguSetup, afterRoomKiritsuguSetup } from '../../../../packages/rules/src/__tests__/kiritsugu-fixture-opening';
@@ -1157,5 +1158,21 @@ it('keeps both distinct Golden Impact slots visible only for their owner after r
     expect(f.availableActions).toEqual([]);
     expect(f.self.skills.filter(x=>x.startsWith('impact-'))).toEqual(['impact-0','impact-1']);
     for(const viewer of [{...p.viewer,playerId:'p2'},{...p.viewer,role:'spectator' as const}])expect(projectRemoteRoomFixture({...p,viewer})!.self.skills).not.toContain('impact-0');
+  }
+});
+
+it('keeps the same private, inspect-only printed ascension in local and remote V3',()=>{
+  const servants=Array.from<string>(referenceSevenServants); servants[3]='servant.shakespeare';
+  const room=createMatchRoom({seed:63,hostClientId:'seat-1',preserveRosterOrder:true,startingMasterIds:referenceSevenMasters,startingServantIds:servants});
+  for(let seat=1;seat<=7;seat++){const id='seat-'+seat;if(seat>1)room.joinRoom({clientId:id,displayName:id});room.selectSeat(id,seat);}
+  room.joinRoom({clientId:'watcher',displayName:'Watcher',role:'spectator'});
+  room.startMatch('seat-1'); finishOpening(room.session!);
+  for(const [client,player] of [['seat-4','p4'],['seat-1','p1'],['watcher','spectator:watcher']] as const){
+    const remote=projectRemoteRoomFixture(room.getProjection(client))!.self.ownAscensionPreview;
+    const local=projectSevenAuthoringSessionFixture(room.session!,player).self.ownAscensionPreview;
+    if(player==='p4'){
+      expect(remote).toMatchObject({definitionId:'master.maiya.skill.ascension',rulesText:expect.any(String),imageUrl:expect.stringMatching(/\.png$/)});
+      expect(local).toEqual(remote);
+    }else{expect(local).toBeUndefined();expect(remote).toBeUndefined();}
   }
 });
