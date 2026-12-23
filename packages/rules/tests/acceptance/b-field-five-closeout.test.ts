@@ -1,3 +1,4 @@
+import { seedAlreadyPlacedNetherworld } from './netherworld-placement-precondition';
 import { describe, expect, it } from 'vitest';
 import { advanceAbilityPhase, calculateCardPower, processAbilityEvent } from '../../src/ability/interpreter';
 import { resolveBattlefield, projectCurrentPlayerPowers } from '../../src/core/combat-resolver';
@@ -65,10 +66,10 @@ describe('B field closeout: actual Session authoring consumers', () => {
 });
 
 describe('Anchored placement actual consumers', () => {
-  it('ordinary off-battlefield play creates no deployment reward from a missing anchor or event location', () => {
+  it('an unplaced field card creates no deployment reward from a missing anchor or event location', () => {
     const f=fixture('servant.ereshkigal.skill.sc-ereshkigal-2');
     player(f.session,f.playerId).locationId='recon';player(f.session,f.playerId).mana=8;
-    playPair(f.session,f.playerId,f.sourceId);
+    rejectAtomically(f.session,f.playerId,{type:'stage_attack_card',cardInstanceId:f.sourceId});
     const before=player(f.session,f.playerId).mana;
     const other=f.session.state.players.find(p=>p.id!==f.playerId)!.id;
     processAbilityEvent(f.session.state,{id:'no-anchor-no-location',type:'after_player_deployed_to_battlefield',playerId:other});
@@ -86,8 +87,8 @@ describe('Anchored placement actual consumers', () => {
   });
   it('Bloom aggregate bonus ends when the granting source closes without changing per-card power', () => {
     const f=fixture('servant.ereshkigal.skill.sc-ereshkigal-3');
-    const protection=f.session.state.cards.find(c=>c.definitionId==='servant.ereshkigal.skill.sc-ereshkigal-2')!;
-    playPair(f.session,f.playerId,protection.instanceId);active(f.session,f.sourceId);
+    seedAlreadyPlacedNetherworld(f.session, 'miyama_town');
+    playPair(f.session,f.playerId,f.sourceId);
     const baselineClosed=structuredClone(f.session.state);baselineClosed.abilityRuntime!.cardState[f.sourceId]!.active=false;
     const expectedAfterClose=projectCurrentPlayerPowers(baselineClosed,[f.playerId])[f.playerId]!;
     const before=projectCurrentPlayerPowers(f.session.state,[f.playerId])[f.playerId]!;
