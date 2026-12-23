@@ -692,6 +692,7 @@ export function V3UnifiedSkillGrid({
               const hidden = protectedFace(card, isSpectator);
               const { actionSet } = meta;
               const hasActiveAction = actionSet.executableCount > 0;
+              const spentImpact = !hidden && !isSpectator && card.zone === 'removed_from_game' && (card.definitionId === 'servant.kintoki.skill.sc-kintoki-1' || card.definitionId === 'servant.kintoki.skill.sc-kintoki-2');
               const isMenuOpen = openMenu?.targetKey === cid;
               const isLegalTarget = Boolean(legalDecisionTargetSet?.has(cid));
               const isTargetSelected = Boolean(selectedTargetIds?.includes(cid));
@@ -706,7 +707,7 @@ export function V3UnifiedSkillGrid({
                     !hidden && meta.isNoblePhantasm ? 'is-np' : '',
                     hasActiveAction ? 'is-actionable' : 'is-quiet',
                     !hidden && meta.isPassive ? 'is-passive' : '',
-                    !hidden && meta.isExhausted ? 'is-sealed' : '',
+                    !hidden && (meta.isExhausted || spentImpact) ? 'is-sealed' : '',
                     isOverlapping && index > 0 ? 'has-depth-shadow' : '',
                     isLegalTarget ? 'is-legal-target' : '',
                     isTargetSelected ? 'is-target-selected' : '',
@@ -764,6 +765,7 @@ export function V3UnifiedSkillGrid({
                     </span>
                   )}
 
+                  {spentImpact && <div className="v3-f05d-sealed-stamp" aria-label="不可用">不可用</div>}
                   {/* Exhausted/sealed stamp overlay in place */}
                   {!hidden && meta.isExhausted && (
                     <div

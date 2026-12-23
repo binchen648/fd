@@ -44,18 +44,14 @@
       "abilities": [
         {
           "id": "sc-kotarou-1.presence-concealment",
-          "kind": "optional_trigger",
+          "kind": "phase_action",
           "printedClause": "刺杀-战斗阶段：战力结算后，如果你满足以下条件，令战力最高的所有交战对手【败北】：\n1.你的战力低于战力最高的所有交战对手。\n2.没有除战力最高的交战对手外其他战力高于你的交战对手。\n3.此战斗有3名及以上的参与者。",
           "activation": {
             "phase": "combat",
-            "trigger": "after_battle_power_calculated",
+            "opens": "controller_combat_action_window",
             "requiresSourceState": "active"
           },
-          "conditions": [
-            {
-              "type": "controller_strict_second_battle_power"
-            }
-          ],
+          "conditions": [],
           "targets": [],
           "effects": [
             {
@@ -66,11 +62,7 @@
           "creates": [],
           "ruleModifiers": [],
           "lifecycle": {},
-          "responseWindow": {
-            "opens": "post_power_response",
-            "order": "turn_order",
-            "passBehavior": "decline_this_window"
-          },
+          "responseWindow": {},
           "limit": {
             "type": "per_round",
             "uses": 1,

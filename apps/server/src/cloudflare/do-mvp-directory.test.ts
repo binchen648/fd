@@ -112,7 +112,7 @@ describe('FdMvpDirectory zombie & stale room cleanup', () => {
     ).toBe(false);
   });
 
-  it('filters and physically deletes legacy (missing lastActiveAt), stale, and expired-empty rooms on GET /internal/rooms', async () => {
+  it('filters legacy/stale/expired-empty rooms on GET without writes and purges them on write paths', async () => {
     const mem = createMemoryDirectoryStorage();
     const dir = new FdMvpDirectory({ storage: mem.storage as never });
     const now = Date.now();
@@ -190,10 +190,19 @@ describe('FdMvpDirectory zombie & stale room cleanup', () => {
     expect(res.status).toBe(200);
     const body = (await res.json()) as { rooms: Array<{ roomId: string }> };
     expect(body.rooms.map((r) => r.roomId)).toEqual(['active-room']);
-    expect([...mem.tables.directory.keys()]).toEqual(['active-room']);
+    // GET is pure read: stale rows remain for write-path cleanup.
+    expect(new Set(mem.tables.directory.keys())).toEqual(new Set(['legacy-zombie', 'stale-zombie', 'empty-expired', 'active-room']));
 
-    // GET /internal/room also returns 404 for deleted zombies
     const missing = await dir.fetch(new Request('https://fd-directory.internal/internal/room?roomId=legacy-zombie'));
     expect(missing.status).toBe(404);
+    expect(mem.tables.directory.has('legacy-zombie')).toBe(true);
+
+    // Write paths (remove) perform the stale cleanup.
+    const removed = await dir.fetch(new Request('https://fd-directory.internal/internal/remove', {
+      method: 'POST',
+      body: JSON.stringify({ roomId: 'legacy-zombie', generation: '00000000-0000-4000-8000-000000000001' }),
+    }));
+    expect(removed.status).toBe(204);
+    expect([...mem.tables.directory.keys()]).toEqual(['active-room']);
   });
 });

@@ -681,8 +681,24 @@ it('uses the live physical placements for both battlefield rows and Moon; absent
   const faces=game.projectToClientState('p1').currentEventPlacements!;
   expect(faces[faces.length-1]).toEqual({visibility:'hidden',key:expect.stringMatching(/^hidden-event:/),locationId:'shinto'});
   expect(JSON.stringify(faces)).not.toContain(hiddenId);
-  const p=buildProjection();p.match=game.projectToClientState('p1');
+  const p1ClientState = game.projectToClientState('p1');
+  expect(p1ClientState.peekedHiddenEvents).toEqual([
+    expect.objectContaining({
+      key: faces[faces.length - 1]!.key,
+      locationId: 'shinto',
+      definitionId: hiddenId,
+    }),
+  ]);
+  expect(game.projectToClientState('p2').peekedHiddenEvents).toBeUndefined();
+  const p=buildProjection();p.match=p1ClientState;
   for(const f of [projectRemoteRoomFixture(p)!,projectSevenAuthoringSessionFixture(game,'p1')]){
+    expect(f.peekedHiddenEvents).toEqual([
+      expect.objectContaining({
+        key: faces[faces.length - 1]!.key,
+        locationId: 'shinto',
+        definitionId: hiddenId,
+      }),
+    ]);
     expect(f.locations.some(place=>place.id==='moon_holy_grail')).toBe(true);
     expect(f.battleEvents?.map(event=>[event.locationId,f.cards.find(c=>c.instanceId===event.cardId)?.definitionId]))
       .toEqual([...rows.map(row=>[row.locationId,row.eventCardId]),['shinto','hidden-event']]);
@@ -1129,4 +1145,17 @@ it('uses only authorized temporary artwork, preserves provenance and distinguish
  expect(soldier!.rulesSummaryZh).toContain('残留');
  expect(soldier!.rulesSummaryZh).not.toContain('回合结束时消失');
  expect(soldier!.imageUrl).toBeUndefined();
+});
+
+it('keeps both distinct Golden Impact slots visible only for their owner after removal and recovery', () => {
+  const p=buildProjection();
+  const room=createMatchRoom({seed:11,hostClientId:'host'});room.startMatch('host');p.match!.contentPack=room.getProjection('host').match!.contentPack;
+  const defs=['servant.kintoki.skill.sc-kintoki-1','servant.kintoki.skill.sc-kintoki-2'];
+  for(const zones of [['removed_from_game','skill'],['removed_from_game','removed_from_game'],['skill','removed_from_game'],['skill','skill']] as const){
+    p.match!.view.cards=defs.map((definitionId,i)=>({definitionId,instanceId:'impact-'+i,ownerPlayerId:'p1',controllerPlayerId:'p1',zone:zones[i]!,publiclyVisible:true}));
+    const f=projectRemoteRoomFixture(p)!;
+    expect(f.availableActions).toEqual([]);
+    expect(f.self.skills.filter(x=>x.startsWith('impact-'))).toEqual(['impact-0','impact-1']);
+    for(const viewer of [{...p.viewer,playerId:'p2'},{...p.viewer,role:'spectator' as const}])expect(projectRemoteRoomFixture({...p,viewer})!.self.skills).not.toContain('impact-0');
+  }
 });

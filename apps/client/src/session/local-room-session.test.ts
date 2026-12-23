@@ -1,0 +1,475 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { MatchRoomProjection } from '@fd/rules/match-room';
+import {
+  LocalRoomRuntime,
+  MAX_CONSECUTIVE_AI_NOOPS,
+} from './local-room-runtime';
+import {
+  createLocalRoomSession,
+  resumeLocalRoomSession,
+  type LocalRoomSession,
+} from './local-room-session';
+import { decodeLocalRoomSnapshot } from '../state/local-room-snapshot';
+import {
+  LOCAL_SAVE_META_KEY,
+  LOCAL_SAVE_SCHEMA_VERSION,
+  LOCAL_STORAGE_PREFIX,
+  LocalRoomSaveStore,
+  localSnapshotKey,
+} from './local-room-storage';
+
+function createMemoryBackend() {
+  const map = new Map<string, string>();
+  const writeOrder: string[] = [];
+  return {
+    map,
+    writeOrder,
+    backend: {
+      async get(key: string) {
+        return map.get(key) ?? null;
+      },
+      async set(key: string, value: string) {
+        writeOrder.push(key);
+        map.set(key, value);
+      },
+      async remove(key: string) {
+        map.delete(key);
+      },
+    },
+  };
+}
+
+async function waitForCondition(
+  predicate: () => boolean,
+  timeoutMs = 5000,
+): Promise<void> {
+  const started = Date.now();
+  while (!predicate()) {
+    if (Date.now() - started > timeoutMs) {
+      throw new Error('Timed out waiting for local session condition');
+    }
+    await new Promise((resolve) => setTimeout(resolve, 10));
+  }
+}
+
+describe('LocalRoomSession (offline 1+6 AI, privacy, save/resume, zero network)', () => {
+  let activeSessions: LocalRoomSession[] = [];
+
+  beforeEach(() => {
+    activeSessions = [];
+    // Hard guarantee: offline mode must never call fetch or WebSocket.
+    vi.stubGlobal('fetch', () => {
+      throw new Error('Forbidden network call: fetch in local offline mode');
+    });
+    vi.stubGlobal(
+      'WebSocket',
+      class ForbiddenWebSocket {
+        constructor() {
+          throw new Error('Forbidden network call: WebSocket in local offline mode');
+        }
+      },
+    );
+  });
+
+  afterEach(() => {
+    for (const s of activeSessions) {
+      s.destroy();
+    }
+    activeSessions = [];
+    vi.unstubAllGlobals();
+  });
+
+  it('runs 1 human + 6 AI through lobby -> draft -> live match with strict hand masking and zero network I/O', async () => {
+    const { map, backend } = createMemoryBackend();
+    const saveStore = new LocalRoomSaveStore(backend);
+
+    const session = await createLocalRoomSession(
+      {
+        roomId: 'FD-LOCAL-TEST-01',
+        roomName: '离线测试房',
+        seed: 20260904,
+        hostClientId: 'local-host',
+        hostName: '测试御主',
+        soloAiDifficulty: 'standard',
+      },
+      {
+        saveStore,
+        aiStepDelayMs: 0,
+      },
+    );
+    activeSessions.push(session);
+
+    expect(session.mode).toBe('local');
+    expect(session.connectionState).toBe('connected');
+    expect(session.projection?.status).toBe('lobby');
+    expect(session.projection?.seats.filter((s) => s.controller === 'ai')).toHaveLength(6);
+    expect(session.projection?.seats.filter((s) => s.controller === 'human')).toHaveLength(1);
+
+    // 1. Start draft
+    session.dispatch({
+      type: 'client:start_draft',
+      requestId: 'req-draft-1',
+      masterChoiceCount: 3,
+      servantChoiceCount: 4,
+    });
+    await waitForCondition(() => session.projection?.status === 'draft');
+
+    const masterChoices = session.projection?.draft?.myDraft?.masterChoices ?? [];
+    expect(masterChoices.length).toBeGreaterThan(0);
+
+    // 2. Pick master
+    session.dispatch({
+      type: 'client:draft_pick_master',
+      requestId: 'req-master-1',
+      masterId: masterChoices[0]!,
+    });
+    await waitForCondition(
+      () => session.projection?.draft?.myDraft?.stage === 'pick_servant',
+    );
+
+    const servantChoices = session.projection?.draft?.myDraft?.servantChoices ?? [];
+    expect(servantChoices.length).toBeGreaterThan(0);
+
+    // 3. Pick servant -> enters running match (AI seats auto-lock)
+    session.dispatch({
+      type: 'client:draft_pick_servant',
+      requestId: 'req-servant-1',
+      servantId: servantChoices[0]!,
+    });
+    await waitForCondition(() => session.projection?.status === 'running');
+
+    // Wait for opening AI steps (if any) to settle
+    await new Promise((resolve) => setTimeout(resolve, 60));
+
+    const projection = session.projection as MatchRoomProjection;
+    expect(projection.match).not.toBeNull();
+    const viewerPlayerId = projection.viewer.playerId!;
+    expect(viewerPlayerId).toBe('p1');
+
+    // 4. Verify hand privacy masking: AI seats' private hand cards must never be visible
+    const leakedOpponentHandCards = projection.match!.view.cards.filter(
+      (card) =>
+        card.zone === 'hand' &&
+        card.ownerPlayerId !== viewerPlayerId &&
+        card.publiclyVisible !== true,
+    );
+    expect(leakedOpponentHandCards).toHaveLength(0);
+
+    // 5. Verify the default in-process transport really executes step_ai_batch
+    const batchSpy = vi.spyOn(LocalRoomRuntime.prototype, 'stepAiBatch');
+    try {
+      const revisionBeforeAi = projection.match!.view.revision;
+      session.dispatch({
+        type: 'client:end_turn',
+        requestId: 'req-end-prep-1',
+        expectedRevision: revisionBeforeAi,
+      });
+      await waitForCondition(() =>
+        (session.projection?.match?.view.revision ?? 0) > revisionBeforeAi &&
+        session.projection?.match?.logs.some((entry) =>
+          entry.type === 'ai_decision' && entry.message.startsWith('p2:')) === true);
+      expect(batchSpy).toHaveBeenCalled();
+    } finally {
+      batchSpy.mockRestore();
+    }
+
+    // 6. Verify checkpoint persistence under fd:local:* and clean resume
+    await session.saveCheckpoint();
+    expect(map.has(LOCAL_SAVE_META_KEY)).toBe(true);
+    expect(map.has(localSnapshotKey('FD-LOCAL-TEST-01'))).toBe(true);
+    for (const key of map.keys()) {
+      expect(key.startsWith(LOCAL_STORAGE_PREFIX)).toBe(true);
+    }
+    const savedRaw = map.get(localSnapshotKey('FD-LOCAL-TEST-01'))!;
+    const savedSnapshot = decodeLocalRoomSnapshot(savedRaw);
+    expect(savedSnapshot.session?.offlineReplaySnapshots).toBe('none');
+    expect(savedSnapshot.session?.replaySnapshots).toEqual([]);
+    expect(savedSnapshot.session?.replay.length).toBeGreaterThan(0);
+
+    const savedRevision = session.projection!.match!.view.revision;
+    const savedReplayLength = savedSnapshot.session!.replay.length;
+    session.destroy();
+
+    const resumed = await resumeLocalRoomSession({
+      saveStore,
+      aiStepDelayMs: 0,
+    });
+    expect(resumed).not.toBeNull();
+    activeSessions.push(resumed!);
+    expect(resumed!.mode).toBe('local');
+    expect(resumed!.roomId).toBe('FD-LOCAL-TEST-01');
+    expect(resumed!.projection?.status).toBe('running');
+    expect(resumed!.projection?.match?.view.revision).toBe(savedRevision);
+
+    await resumed!.saveCheckpoint();
+    const resumedSaved = decodeLocalRoomSnapshot(map.get(localSnapshotKey('FD-LOCAL-TEST-01'))!);
+    expect(resumedSaved.session?.offlineReplaySnapshots).toBe('none');
+    expect(resumedSaved.session?.replaySnapshots).toEqual([]);
+    expect(resumedSaved.session?.replay.length).toBeGreaterThanOrEqual(savedReplayLength);
+  });
+
+  it('safely clears incompatible or corrupted fd:local:* saves without blocking main menu', async () => {
+    const { map, backend } = createMemoryBackend();
+    const saveStore = new LocalRoomSaveStore(backend);
+
+    // Case 1: Incompatible schemaVersion in fd:local:meta
+    map.set(
+      LOCAL_SAVE_META_KEY,
+      JSON.stringify({
+        schemaVersion: LOCAL_SAVE_SCHEMA_VERSION + 99,
+        roomId: 'FD-OLD-01',
+        roomName: '旧版存档',
+        hostClientId: 'local-host',
+        hostName: '御主',
+        status: 'running',
+        savedAt: Date.now(),
+      }),
+    );
+    map.set(localSnapshotKey('FD-OLD-01'), '{"corrupt":true}');
+
+    expect(await saveStore.readMeta()).toBeNull();
+    expect(map.has(LOCAL_SAVE_META_KEY)).toBe(false);
+
+    // Case 2: Valid meta but corrupted snapshot body
+    map.set(
+      LOCAL_SAVE_META_KEY,
+      JSON.stringify({
+        schemaVersion: LOCAL_SAVE_SCHEMA_VERSION,
+        roomId: 'FD-BAD-02',
+        roomName: '损坏存档',
+        hostClientId: 'local-host',
+        hostName: '御主',
+        status: 'running',
+        savedAt: Date.now(),
+      }),
+    );
+    map.set(localSnapshotKey('FD-BAD-02'), '{not-valid-json');
+
+    const resumed = await resumeLocalRoomSession({ saveStore });
+    expect(resumed).toBeNull();
+    expect(map.has(LOCAL_SAVE_META_KEY)).toBe(false);
+    expect(map.has(localSnapshotKey('FD-BAD-02'))).toBe(false);
+  });
+
+  it('serializes concurrent save writes so newer saves are never overwritten by older ones', async () => {
+    const writtenMetas: string[] = [];
+    let delayFirst = true;
+    const storeMap = new Map<string, string>();
+    const slowFirstBackend = {
+      async get(key: string) {
+        return storeMap.get(key) ?? null;
+      },
+      async set(key: string, value: string) {
+        if (delayFirst && key.startsWith(`${LOCAL_STORAGE_PREFIX}snapshot:`)) {
+          delayFirst = false;
+          await new Promise((resolve) => setTimeout(resolve, 40));
+        }
+        storeMap.set(key, value);
+        if (key === LOCAL_SAVE_META_KEY) {
+          writtenMetas.push((JSON.parse(value) as { roomName: string }).roomName);
+        }
+      },
+      async remove(key: string) {
+        storeMap.delete(key);
+      },
+    };
+
+    const saveStore = new LocalRoomSaveStore(slowFirstBackend);
+    const runtime = LocalRoomRuntime.create({
+      roomId: 'FD-LOCAL-QUEUE',
+      roomName: '第一版',
+      seed: 20260904,
+      hostClientId: 'local-host',
+      hostName: '御主',
+    });
+    const snap = runtime.exportSnapshot();
+
+    const p1 = saveStore.save(snap, {
+      roomId: 'FD-LOCAL-QUEUE',
+      roomName: '第一版',
+      hostClientId: 'local-host',
+      hostName: '御主',
+      status: 'lobby',
+    });
+    const p2 = saveStore.save(snap, {
+      roomId: 'FD-LOCAL-QUEUE',
+      roomName: '第二版',
+      hostClientId: 'local-host',
+      hostName: '御主',
+      status: 'draft',
+    });
+
+    await Promise.all([p1, p2]);
+    expect(writtenMetas).toEqual(['第一版', '第二版']);
+    const meta = await saveStore.readMeta();
+    expect(meta?.roomName).toBe('第二版');
+    expect(meta?.status).toBe('draft');
+  });
+
+  it('trips the LocalRoomRuntime AI circuit breaker after consecutive duplicate/no-op steps', () => {
+    const runtime = LocalRoomRuntime.create({
+      roomId: 'FD-LOCAL-BREAKER',
+      roomName: '熔断测试',
+      seed: 20260904,
+      hostClientId: 'local-host',
+      hostName: '御主',
+    });
+
+    // Move room into running state
+    runtime.dispatch({ type: 'client:start_draft', masterChoiceCount: 3, servantChoiceCount: 4 });
+    const draft1 = runtime.getProjection().draft?.myDraft;
+    runtime.dispatch({ type: 'client:draft_pick_master', masterId: draft1!.masterChoices[0]! });
+    const draft2 = runtime.getProjection().draft?.myDraft;
+    runtime.dispatch({ type: 'client:draft_pick_servant', servantId: draft2!.servantChoices[0]! });
+    expect(runtime.getProjection().status).toBe('running');
+
+    // Simulate a buggy AI step that reports acted=true without changing state fingerprint
+    const internalRoom = (runtime as unknown as { room: { stepSoloAi: () => unknown } }).room;
+    vi.spyOn(internalRoom, 'stepSoloAi').mockReturnValue({
+      acted: true,
+      playerId: 'p2',
+      actionType: 'pass_turn',
+    });
+
+    for (let i = 1; i < MAX_CONSECUTIVE_AI_NOOPS; i++) {
+      const outcome = runtime.stepAi();
+      expect(outcome.circuitBroken).toBe(false);
+    }
+
+    const tripped = runtime.stepAi();
+    expect(tripped.circuitBroken).toBe(true);
+    expect(tripped.stopped).toBe(true);
+    expect(tripped.error).toBe(true);
+    expect(tripped.cue?.label).toContain('熔断');
+
+    // Human request_projection or action resets breaker on valid mutation
+    const stuckAgain = runtime.stepAi();
+    expect(stuckAgain.circuitBroken).toBe(true);
+  });
+
+  it('advances past round_end (settle_round -> start_round) without tripping duplicateAct', () => {
+    const runtime = LocalRoomRuntime.create({
+      roomId: 'FD-LOCAL-ROUND-END',
+      roomName: '回合结束推进测试',
+      seed: 20260904,
+      hostClientId: 'local-host',
+      hostName: '测试御主',
+    });
+
+    runtime.dispatch({ type: 'client:start_draft', masterChoiceCount: 3, servantChoiceCount: 4 });
+    const draft1 = runtime.getProjection().draft?.myDraft;
+    runtime.dispatch({ type: 'client:draft_pick_master', masterId: draft1!.masterChoices[0]! });
+    const draft2 = runtime.getProjection().draft?.myDraft;
+    runtime.dispatch({ type: 'client:draft_pick_servant', servantId: draft2!.servantChoices[0]! });
+
+    const room = (runtime as unknown as { room: { session: { state: { round: { activePhase: string; roundNumber: number } } } } }).room;
+    room.session.state.round.activePhase = 'round_end';
+
+    const settleOutcome = runtime.stepAi();
+    expect(settleOutcome.acted).toBe(true);
+    expect(settleOutcome.stopped).toBe(false);
+    expect(settleOutcome.error).toBe(false);
+    expect(settleOutcome.actionType).toBe('settle_round');
+
+    const startOutcome = runtime.stepAi();
+    expect(startOutcome.acted).toBe(true);
+    expect(startOutcome.actionType).toBe('start_round');
+    expect(startOutcome.projection.match?.round).toBe(2);
+  });
+
+  function autosaveHarness(outcomes: Array<{ phase?: string; round?: number; acted?: boolean; stopped?: boolean }>) {
+    const { backend } = createMemoryBackend();
+    const saveStore = new LocalRoomSaveStore(backend);
+    const requests: Array<{ id: number; type: string }> = [];
+    let handler: ((response: unknown) => void) | null = null;
+    let cursor = 0;
+    let revision = 1;
+    let phase = 'action';
+    let round = 1;
+    const projection = () => ({
+      roomId: 'FD-LOCAL-AUTOSAVE',
+      roomName: '自动存档边界',
+      status: 'running',
+      viewer: { clientId: 'host', role: 'host', playerId: 'p1', isHost: true },
+      hostClientId: 'host',
+      clients: [{ id: 'host', displayName: '御主', role: 'host', connected: true }],
+      seats: [{ seat: 1, playerId: 'p1', controller: 'human', clientId: 'host', displayName: '御主', ready: true }],
+      match: { round, phase, priorityPlayerId: 'p1', view: { revision, phase, round, legalActions: [] } },
+    });
+    const transport = {
+      postMessage(req: { id: number; type: string }) {
+        requests.push(req);
+        const respond = (response: unknown) => queueMicrotask(() => handler?.(response));
+        if (req.type === 'init_create') {
+          respond({ id: req.id, type: 'ready', roomId: 'FD-LOCAL-AUTOSAVE', hostClientId: 'host', version: 1, projection: projection() });
+        } else if (req.type === 'step_ai') {
+          const next = outcomes[cursor++] ?? { acted: false, stopped: true };
+          revision += 1;
+          if (next.phase) phase = next.phase;
+          if (next.round) round = next.round;
+          respond({
+            id: req.id,
+            type: 'ai_step_result',
+            outcome: {
+              acted: next.acted ?? !next.stopped,
+              stopped: next.stopped ?? false,
+              error: false,
+              circuitBroken: false,
+              cue: null,
+              projection: projection(),
+              version: revision,
+            },
+          });
+        } else if (req.type === 'export_encoded_snapshot') {
+          respond({ id: req.id, type: 'encoded_snapshot', encoded: JSON.stringify({ version: 1, roomId: 'FD-LOCAL-AUTOSAVE' }) });
+        } else if (req.type === 'export_snapshot') {
+          respond({ id: req.id, type: 'snapshot', snapshot: { version: 1, roomId: 'FD-LOCAL-AUTOSAVE' } });
+        }
+      },
+      onMessage(next: (response: unknown) => void) { handler = next; },
+      onError() {},
+      terminate() {},
+    };
+    return { transport, requests, saveStore };
+  }
+
+  it('pauses autosave between consecutive AI steps and saves once when AI stops for human input', async () => {
+    const { transport, requests, saveStore } = autosaveHarness([
+      { acted: true, stopped: false },
+      { acted: true, stopped: false },
+      { acted: true, stopped: false },
+      { acted: false, stopped: true },
+    ]);
+    const saveSpy = vi.spyOn(saveStore, 'saveEncoded');
+    const session = await createLocalRoomSession(
+      { roomId: 'FD-LOCAL-AUTOSAVE', roomName: '自动存档边界', seed: 20260904, hostClientId: 'host', hostName: '御主' },
+      { saveStore, transport: transport as never, aiStepDelayMs: 0, autoSave: true, batchAiSteps: false },
+    );
+    activeSessions.push(session);
+    await waitForCondition(() =>
+      requests.filter((request) => request.type === 'step_ai').length === 4 && saveSpy.mock.calls.length >= 2);
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    expect(requests.filter((request) => request.type === 'step_ai')).toHaveLength(4);
+    // Initial create checkpoint + one checkpoint when AI returns priority to the human.
+    expect(saveSpy).toHaveBeenCalledTimes(2);
+  });
+
+  it('defers autosave across AI phase transitions until priority returns to the human', async () => {
+    const { transport, requests, saveStore } = autosaveHarness([
+      { acted: true, stopped: false, phase: 'action' },
+      { acted: true, stopped: false, phase: 'battle' },
+      { acted: false, stopped: true, phase: 'battle' },
+    ]);
+    const saveSpy = vi.spyOn(saveStore, 'saveEncoded');
+    const session = await createLocalRoomSession(
+      { roomId: 'FD-LOCAL-AUTOSAVE', roomName: '自动存档边界', seed: 20260904, hostClientId: 'host', hostName: '御主' },
+      { saveStore, transport: transport as never, aiStepDelayMs: 0, autoSave: true, batchAiSteps: false },
+    );
+    activeSessions.push(session);
+    await waitForCondition(() =>
+      requests.filter((request) => request.type === 'step_ai').length === 3 && saveSpy.mock.calls.length >= 2);
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    // Initial checkpoint + final human-input checkpoint; the battle transition does not save mid-AI.
+    expect(saveSpy).toHaveBeenCalledTimes(2);
+  });
+});

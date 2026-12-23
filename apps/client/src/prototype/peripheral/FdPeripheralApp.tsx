@@ -1,21 +1,27 @@
 import { canOfferEventPool, EventPoolPicker } from './EventPoolPicker';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { AiArchetype, AiSeatConfig } from '@fd/rules/ai';
-import {
-  createMatchRoom,
-  type MatchRoom,
-  type MatchRoomProjection,
-  type RoomDirectoryEntry,
+import type {
+  MatchRoomProjection,
+  RoomDirectoryEntry,
 } from '@fd/rules/match-room';
+import type { RoomSession } from '../../session/room-session';
 import {
-  RemoteMatchRoomClient,
-  createRemoteRoom,
-  joinRemoteRoom,
+  RemoteRoomSession,
+  createRemoteRoomSession,
+  isRemoteQuotaExceeded,
+  joinRemoteRoomSession,
   listRemoteRooms,
+  remoteRoomErrorCode,
   resolveMatchServerBaseUrl,
-  toMatchSocketBaseUrl,
-} from '../../state/match-room-client';
-import { V3LiveRuntimeTable } from '../v3/V3LiveRuntimeTable';
+  resumeRemoteRoomSession,
+} from '../../session/remote-room-session';
+import {
+  defaultLocalRoomSaveStore,
+  type LocalSaveMeta,
+} from '../../session/local-room-storage';
+import { usePwaLifecycle } from '../../pwa/usePwaLifecycle';
+import { V3SessionTable } from '../v3/V3SessionTable';
 import { loadCompiledCandidatePool } from '../v3/sandbox/roster-candidate-pool';
 import { useSystemReducedMotion } from '../v3/TableAccess';
 import { PeripheralPhaserStage } from './PeripheralPhaserStage';
@@ -43,6 +49,9 @@ function statusLabelZh(status: RoomDirectoryEntry['status']): string {
 }
 
 const REJOIN_NOTICE = '旧链接或原座位已失效。请确认房间号后重新加入原房间。';
+const QUOTA_EXCEEDED_NOTICE = '今日联机额度已满，可先游玩本地离线模式。';
+const LOBBY_POLL_MS = 3000;
+const LOBBY_ERROR_BACKOFF_MS = [3000, 6000, 12000, 30000] as const;
 const AI_DIFFICULTIES = { novice: '新手', standard: '标准', advanced: '进阶' } satisfies Record<AiSeatConfig['difficulty'], string>;
 const AI_ARCHETYPES = { aggressive: '激进', builder: '发育', control: '控场', balanced: '均衡' } satisfies Record<AiArchetype, string>;
 
@@ -58,6 +67,7 @@ export function FdPeripheralApp({ closedRoomNotice }: { closedRoomNotice?: strin
   const [settings, setSettings] = useState<PeripheralSettings>(() => loadPeripheralSettings());
   const systemReduceMotion = useSystemReducedMotion();
   const reduceMotion = systemReduceMotion || settings.reduceMotion;
+  const pwa = usePwaLifecycle();
   const [initialEntry, setInitialEntry] = useState(() => closedRoomNotice ? {} : (peekPreparedRoomEntry() ?? loadRemoteRoomEntry()));
   const [route, setRoute] = useState<PeripheralRoute>(closedRoomNotice || initialEntry.roomId || initialEntry.oldEntry ? 'lobby' : 'menu');
   const [previousRoute, setPreviousRoute] = useState<PeripheralRoute>('menu');
@@ -71,6 +81,7 @@ export function FdPeripheralApp({ closedRoomNotice }: { closedRoomNotice?: strin
   const [lobbyMode, setLobbyMode] = useState<'remote_7p' | 'local_7p'>('remote_7p');
   const [remoteServerUrl, setRemoteServerUrl] = useState(() => import.meta.env.PROD ? window.location.origin : resolveMatchServerBaseUrl());
   const [serverReachable, setServerReachable] = useState<'checking' | 'online' | 'offline'>('checking');
+  const [quotaExceeded, setQuotaExceeded] = useState(false);
   const [remoteRooms, setRemoteRooms] = useState<RoomDirectoryEntry[]>([]);
   const [playerNickname, setPlayerNickname] = useState('御主一号');
   const [customRoomName, setCustomRoomName] = useState('');
@@ -81,11 +92,12 @@ export function FdPeripheralApp({ closedRoomNotice }: { closedRoomNotice?: strin
   const dissolveRequestId = useRef<string>();
   const [servantChoiceCount, setServantChoiceCount] = useState<number>(3);
 
-  // Active room engine: EITHER a real local MatchRoom OR a real RemoteMatchRoomClient WebSocket
-  const localRoomRef = useRef<MatchRoom | null>(null);
+  // Active room driver: strictly EITHER a LocalRoomSession (Web Worker) OR a RemoteRoomSession (WS/DO)
+  const sessionRef = useRef<RoomSession | null>(null);
+  const [activeSession, setActiveSession] = useState<RoomSession | null>(null);
+  const [localSaveMeta, setLocalSaveMeta] = useState<LocalSaveMeta | null>(null);
   const [retrySeat, setRetrySeat] = useState<RoomCredentials>();
   const resumeTimer = useRef<number>();
-  const remoteClientRef = useRef<RemoteMatchRoomClient | null>(null);
   const mountedRef = useRef<boolean>(true);
   const [activeMode, setActiveMode] = useState<'local_7p' | 'remote_7p' | null>(null);
   const [projection, setProjection] = useState<MatchRoomProjection | null>(null);
@@ -140,13 +152,35 @@ export function FdPeripheralApp({ closedRoomNotice }: { closedRoomNotice?: strin
     savePeripheralSettings(settings);
   }, [settings]);
 
-  const disconnectCurrentRoom = useCallback(() => {
+  const refreshLocalSaveMeta = useCallback(() => {
+    void defaultLocalRoomSaveStore.readMeta().then((meta) => {
+      if (mountedRef.current) setLocalSaveMeta(meta);
+    });
+  }, []);
+
+  useEffect(() => {
+    if (route === 'menu' || route === 'lobby') {
+      refreshLocalSaveMeta();
+    }
+  }, [route, refreshLocalSaveMeta]);
+
+  const disconnectCurrentRoom = useCallback((options?: { preserveLocalSave?: boolean }) => {
     window.clearTimeout(resumeTimer.current);
-    saveRemoteSeat();
+    const current = sessionRef.current;
+    if (current?.mode === 'remote') {
+      saveRemoteSeat();
+    }
+    if (current?.mode === 'local' && options?.preserveLocalSave) {
+      void current.saveCheckpoint?.().catch(() => {}).finally(() => {
+        current.destroy();
+        refreshLocalSaveMeta();
+      });
+    } else {
+      current?.destroy();
+    }
+    sessionRef.current = null;
+    setActiveSession(null);
     setRetrySeat(undefined);
-    remoteClientRef.current?.close();
-    remoteClientRef.current = null;
-    localRoomRef.current = null;
     setActiveMode(null);
     setProjection(null);
     setEnteredTable(false);
@@ -154,7 +188,7 @@ export function FdPeripheralApp({ closedRoomNotice }: { closedRoomNotice?: strin
     setDissolveNotice(null);
     clearPick();
     clearPoolRequest();
-  }, [clearPick, clearPoolRequest]);
+  }, [clearPick, clearPoolRequest, refreshLocalSaveMeta]);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -163,7 +197,8 @@ export function FdPeripheralApp({ closedRoomNotice }: { closedRoomNotice?: strin
       window.clearTimeout(routeTimer.current);
       window.clearTimeout(routeFadeTimer.current);
       window.clearTimeout(resumeTimer.current);
-      remoteClientRef.current?.close();
+      sessionRef.current?.destroy();
+      sessionRef.current = null;
     };
   }, []);
 
@@ -191,20 +226,26 @@ export function FdPeripheralApp({ closedRoomNotice }: { closedRoomNotice?: strin
   const roomListSequence = useRef(0);
   const roomListApplied = useRef(0);
   // Fetch real public rooms from GET /rooms when viewing Lobby in remote mode
-  const refreshRemoteRooms = useCallback(async () => {
-    if (lobbyMode !== 'remote_7p') return;
+  const refreshRemoteRooms = useCallback(async (): Promise<boolean> => {
+    if (lobbyMode !== 'remote_7p') return true;
     const sequence = ++roomListSequence.current;
     try {
       const rooms = await listRemoteRooms(remoteServerUrl);
-      if (!mountedRef.current || sequence <= roomListApplied.current) return;
+      if (!mountedRef.current || sequence <= roomListApplied.current) return true;
       roomListApplied.current = sequence;
       setRemoteRooms(rooms);
       setServerReachable('online');
-    } catch {
-      if (!mountedRef.current || sequence <= roomListApplied.current) return;
+      setQuotaExceeded(false);
+      setLobbyNotice((current) => (current === QUOTA_EXCEEDED_NOTICE ? null : current));
+      return true;
+    } catch (error) {
+      if (!mountedRef.current || sequence <= roomListApplied.current) return false;
       roomListApplied.current = sequence;
       setRemoteRooms([]);
       setServerReachable('offline');
+      setQuotaExceeded(isRemoteQuotaExceeded(error));
+      if (isRemoteQuotaExceeded(error)) setLobbyNotice(null);
+      return false;
     }
   }, [lobbyMode, remoteServerUrl]);
 
@@ -212,20 +253,54 @@ export function FdPeripheralApp({ closedRoomNotice }: { closedRoomNotice?: strin
     if (route !== 'lobby' || lobbyMode !== 'remote_7p') return undefined;
     setRemoteRooms([]);
     setServerReachable('checking');
-    void refreshRemoteRooms();
-    const timer = window.setInterval(() => {
-      void refreshRemoteRooms();
-    }, 3000);
+    setQuotaExceeded(false);
+    let cancelled = false;
+    let failures = 0;
+    let timer: number | undefined;
+    const clearTimer = () => {
+      if (timer !== undefined) {
+        window.clearTimeout(timer);
+        timer = undefined;
+      }
+    };
+    const schedule = (delay: number) => {
+      clearTimer();
+      if (cancelled || document.hidden) return;
+      timer = window.setTimeout(() => {
+        timer = undefined;
+        void poll();
+      }, delay);
+    };
+    const poll = async () => {
+      if (cancelled || document.hidden) return;
+      const ok = await refreshRemoteRooms();
+      if (cancelled || document.hidden) return;
+      if (ok) {
+        failures = 0;
+        schedule(LOBBY_POLL_MS);
+      } else {
+        failures = Math.min(failures + 1, LOBBY_ERROR_BACKOFF_MS.length);
+        schedule(LOBBY_ERROR_BACKOFF_MS[Math.min(failures - 1, LOBBY_ERROR_BACKOFF_MS.length - 1)]!);
+      }
+    };
+    const onVisibility = () => {
+      clearTimer();
+      if (!document.hidden) void poll();
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    if (!document.hidden) void poll();
     return () => {
+      cancelled = true;
+      clearTimer();
+      document.removeEventListener('visibilitychange', onVisibility);
       roomListApplied.current = roomListSequence.current;
-      window.clearInterval(timer);
     };
   }, [route, lobbyMode, refreshRemoteRooms]);
 
   // A live draft transition is the only authority for playing the very first
   // reveal. Joining an existing table or reconnecting is always a quiet baseline.
   const draftScope = useRef<string>();
-  const dealScope = JSON.stringify([projection?.roomId,projection?.viewer.clientId,remoteClientRef.current?.connectionGeneration]);
+  const dealScope = JSON.stringify([projection?.roomId, projection?.viewer.clientId, sessionRef.current?.connectionGeneration]);
   useEffect(()=>{
     if(projection?.status==='draft') draftScope.current=dealScope;
     else if(projection?.status!=='running') draftScope.current=undefined;
@@ -256,51 +331,104 @@ export function FdPeripheralApp({ closedRoomNotice }: { closedRoomNotice?: strin
     }
   }, [projection, route, enteredTable]);
 
-  // Local room draft deadline sweep
-  useEffect(() => {
-    if (activeMode !== 'local_7p' || projection?.status !== 'draft' || typeof projection.draft?.deadlineAt !== 'number') return undefined;
-    const id = window.setInterval(() => {
-      const room = localRoomRef.current;
-      if (!room) return;
-      if (room.autoLockExpiredDraft(Date.now())) {
-        setProjection(room.getProjection(room.hostClientId));
-      }
-    }, 500);
-    return () => window.clearInterval(id);
-  }, [activeMode, projection?.status, projection?.draft?.deadlineAt]);
-
-  const attachRemoteSocket = useCallback(
-    (roomId: string, clientId: string, reconnectToken: string, initialProjection: MatchRoomProjection | null) => {
+  const attachLocalSession = useCallback(
+    (session: RoomSession, resumeDirectly: boolean) => {
       window.clearTimeout(resumeTimer.current);
-      remoteClientRef.current?.close();
-      const socketBase = initialProjection ? remoteServerUrl : window.location.origin;
-      const credentials = { roomId, clientId, reconnectToken };
+      sessionRef.current?.destroy();
+      clearPoolRequest();
+      clearPick();
+      session.subscribe((event) => {
+        if (sessionRef.current !== session) return;
+        if (event.type === 'room_event' && event.event === 'ROOM_CLOSED' && event.roomId === session.roomId) {
+          window.clearTimeout(routeTimer.current);
+          window.clearTimeout(routeFadeTimer.current);
+          disconnectCurrentRoom();
+          setConfirmModal(null);
+          setLoadingLabel(null);
+          setTransitioning(false);
+          setLobbyNotice('本地房间已关闭。');
+          setRoute('lobby');
+          refreshLocalSaveMeta();
+          return;
+        }
+        const pending = pendingPool.current;
+        if (event.type === 'projection') {
+          const pick = draftRequest.current;
+          if (pick && event.projection.draft?.myDraft?.stage !== pick.stage) clearPick();
+          setProjection(event.projection);
+          if (pending) {
+            const next = event.projection.eventPool;
+            if (next?.selectedId === pending.id) clearPoolRequest();
+            else if (event.projection.status !== 'lobby' || !next?.editable) {
+              clearPoolRequest('房间设置已锁定，未应用此次选择。');
+            }
+          }
+        } else if (event.type === 'error') {
+          if (event.requestId?.startsWith('draft-pick-')) {
+            if (event.requestId === draftRequest.current?.requestId) clearPick('未能锁定，请重新选择。');
+          } else if (pending && event.requestId === pending.requestId) {
+            clearPoolRequest('房间未接受此次选择，请重试。');
+          } else if (!event.requestId?.startsWith('event-pool-')) {
+            setLobbyNotice(`本地引擎提示：${event.message}`);
+          }
+        }
+      });
+      sessionRef.current = session;
+      setActiveSession(session);
+      setActiveMode('local_7p');
+      const initial = session.projection;
+      setProjection(initial);
+      if (resumeDirectly && initial) {
+        if (initial.status === 'running' || initial.status === 'ended') {
+          setEnteredTable(true);
+          setRoute('playing');
+        } else if (initial.status === 'draft') {
+          setEnteredTable(false);
+          setRoute(initial.draft?.myDraft?.stage === 'locked' ? 'loading' : 'draft');
+        } else {
+          setEnteredTable(false);
+          setRoute('room_prep');
+        }
+      } else {
+        setEnteredTable(false);
+        navigate('room_prep');
+      }
+    },
+    [clearPick, clearPoolRequest, disconnectCurrentRoom, navigate, refreshLocalSaveMeta],
+  );
+
+  const attachRemoteSession = useCallback(
+    (
+      session: RemoteRoomSession,
+      credentials: RoomCredentials,
+      socketBase: string,
+      initialProjection: MatchRoomProjection | null,
+    ) => {
+      window.clearTimeout(resumeTimer.current);
+      sessionRef.current?.destroy();
+      const { roomId, clientId, reconnectToken } = credentials;
       setRetrySeat(undefined);
       if (!initialProjection) saveRemoteRetrySeat(credentials);
-      const client = new RemoteMatchRoomClient({
-        httpBaseUrl: socketBase,
-        wsBaseUrl: toMatchSocketBaseUrl(socketBase),
-        roomId,
-        clientId,
-        reconnectToken,
-      });
       clearPoolRequest();
       clearPick();
       let resuming = !initialProjection;
       let retainedSeat = false;
       const pauseResume = () => {
-        if (!resuming || remoteClientRef.current !== client) return;
+        if (!resuming || sessionRef.current !== session) return;
         resuming = false;
-        client.close();
-        remoteClientRef.current = null;
+        session.destroy();
+        sessionRef.current = null;
+        setActiveSession(null);
+        setActiveMode(null);
         setRetrySeat(credentials);
         setJoinRoomCode(roomId);
+        setLobbyMode('remote_7p');
         setLobbyNotice('暂时未能恢复原座位。可重试，也可确认房间号后重新加入。');
         setRoute('lobby');
       };
-      client.subscribe((msg) => {
-        if (remoteClientRef.current !== client) return;
-        if (msg.type === 'server:room_event' && msg.event === 'ROOM_CLOSED' && msg.roomId === roomId) {
+      session.subscribe((event) => {
+        if (sessionRef.current !== session) return;
+        if (event.type === 'room_event' && event.event === 'ROOM_CLOSED' && event.roomId === roomId) {
           window.clearTimeout(routeTimer.current);
           window.clearTimeout(routeFadeTimer.current);
           disconnectCurrentRoom();
@@ -312,8 +440,8 @@ export function FdPeripheralApp({ closedRoomNotice }: { closedRoomNotice?: strin
           return;
         }
         const pending = pendingPool.current;
-        if (msg.type === 'server:projection') {
-          if (msg.projection.roomId !== roomId || msg.projection.viewer.clientId !== clientId) return;
+        if (event.type === 'projection') {
+          if (event.projection.roomId !== roomId || event.projection.viewer.clientId !== clientId) return;
           if (!retainedSeat && socketBase === window.location.origin) {
             saveRemoteSeat({ roomId, clientId, reconnectToken });
             retainedSeat = true;
@@ -321,48 +449,57 @@ export function FdPeripheralApp({ closedRoomNotice }: { closedRoomNotice?: strin
           if (resuming) {
             resuming = false;
             window.clearTimeout(resumeTimer.current);
-            if (msg.projection.status === 'lobby') setRoute('room_prep');
-            else if (msg.projection.status === 'ended') {
+            if (event.projection.status === 'lobby') setRoute('room_prep');
+            else if (event.projection.status === 'ended') {
               setEnteredTable(true);
               setRoute('playing');
             } else setRoute('loading');
           }
           const pick = draftRequest.current;
-          if (pick && msg.projection.draft?.myDraft?.stage !== pick.stage) clearPick();
-          else if (pick && client.connectionGeneration !== pick.generation) clearPick('已重新连接，请重新确认选择。');
-          setProjection(msg.projection);
+          if (pick && event.projection.draft?.myDraft?.stage !== pick.stage) clearPick();
+          else if (pick && session.connectionGeneration !== pick.generation) clearPick('已重新连接，请重新确认选择。');
+          setProjection(event.projection);
           if (pending) {
-            const next = msg.projection.eventPool;
+            const next = event.projection.eventPool;
             if (next?.selectedId === pending.id) clearPoolRequest();
-            else if (msg.projection.status !== 'lobby' || !next?.editable) {
+            else if (event.projection.status !== 'lobby' || !next?.editable) {
               clearPoolRequest('房间设置已锁定，未应用此次选择。');
-            } else if (client.connectionGeneration !== pending.generation) {
+            } else if (session.connectionGeneration !== pending.generation) {
               clearPoolRequest('重新连接后未确认此次选择，请重试。');
             }
           }
-        } else if (msg.type === 'server:error') {
+        } else if (event.type === 'error') {
           if (resuming) { pauseResume(); return; }
-          if (msg.requestId && msg.requestId === dissolveRequestId.current) {
+          if (event.requestId && event.requestId === dissolveRequestId.current) {
             dissolveRequestId.current = undefined;
             setDissolveNotice('房间未能解散，请确认连接后重试。');
-          } else if (msg.requestId?.startsWith('draft-pick-')) {
-            if (msg.requestId === draftRequest.current?.requestId) clearPick('未能锁定，请重新选择。');
-          } else if (pending && msg.requestId === pending.requestId) {
+          } else if (event.requestId?.startsWith('draft-pick-')) {
+            if (event.requestId === draftRequest.current?.requestId) clearPick('未能锁定，请重新选择。');
+          } else if (pending && event.requestId === pending.requestId) {
             clearPoolRequest('房间未接受此次选择，请重试。');
-          } else if (!msg.requestId?.startsWith('event-pool-')) {
-            setLobbyNotice(`服务端提示：${msg.message}`);
+          } else if (!event.requestId?.startsWith('event-pool-')) {
+            setLobbyNotice(`服务端提示：${event.message}`);
           }
         }
       });
-      remoteClientRef.current = client;
-      client.connect();
+      sessionRef.current = session;
+      setActiveSession(session);
+      void session.connect();
       if (resuming) resumeTimer.current = window.setTimeout(pauseResume, 6000);
-      localRoomRef.current = null;
       setActiveMode('remote_7p');
       setEnteredTable(false);
       setProjection(initialProjection);
     },
-    [remoteServerUrl, clearPoolRequest, clearPick, disconnectCurrentRoom],
+    [clearPoolRequest, clearPick, disconnectCurrentRoom],
+  );
+
+  const attachRemoteSocket = useCallback(
+    (roomId: string, clientId: string, reconnectToken: string, initialProjection: MatchRoomProjection | null) => {
+      const socketBase = initialProjection ? remoteServerUrl : window.location.origin;
+      const handle = resumeRemoteRoomSession(socketBase, { roomId, clientId, reconnectToken });
+      attachRemoteSession(handle.session, handle.credentials, socketBase, initialProjection);
+    },
+    [attachRemoteSession, remoteServerUrl],
   );
 
   useEffect(() => {
@@ -382,7 +519,35 @@ export function FdPeripheralApp({ closedRoomNotice }: { closedRoomNotice?: strin
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Create real room (either real remote POST /rooms or real local MatchRoom with emptySeats: true)
+  const handleResumeLocalSave = async () => {
+    setLobbyNotice(null);
+    setLoadingLabel('正在恢复本地离线存档…');
+    try {
+      const { resumeLocalRoomSession } = await import('../../session/local-room-session');
+      const session = await resumeLocalRoomSession();
+      if (!mountedRef.current) {
+        session?.destroy();
+        return;
+      }
+      setLoadingLabel(null);
+      if (!session) {
+        setLocalSaveMeta(null);
+        setLobbyNotice('旧版或损坏的本地存档已自动清理，请开启新的离线对局。');
+        setLobbyMode('local_7p');
+        navigate('lobby');
+        return;
+      }
+      attachLocalSession(session, true);
+    } catch {
+      if (!mountedRef.current) return;
+      setLoadingLabel(null);
+      await defaultLocalRoomSaveStore.clear();
+      setLocalSaveMeta(null);
+      setLobbyNotice('本地存档恢复失败，已安全清理，请开启新的离线对局。');
+    }
+  };
+
+  // Create real room (LocalRoomSession in Web Worker OR RemoteRoomSession via POST /rooms)
   const handleCreateRoom = async () => {
     setLobbyNotice(null);
     const nick = playerNickname.trim() || '御主一号';
@@ -390,24 +555,30 @@ export function FdPeripheralApp({ closedRoomNotice }: { closedRoomNotice?: strin
 
     if (lobbyMode === 'local_7p') {
       disconnectCurrentRoom();
-      const seed = Math.floor(100000 + Math.random() * 899999);
-      const roomId = `FD-LOCAL-${String(seed).slice(-4)}`;
-      const room = createMatchRoom({
-        roomId,
-        roomName,
-        emptySeats: true,
-        seed,
-        hostClientId: 'local-host',
-        hostName: nick,
-        manualAiSteps: true,
-        soloDefaultAiConfig: {difficulty:soloAiDifficulty},
-      });
-      room.manageBotSeat('local-host','fill_all');
-      localRoomRef.current = room;
-      setActiveMode('local_7p');
-      setEnteredTable(false);
-      setProjection(room.getProjection('local-host'));
-      navigate('room_prep');
+      setLoadingLabel('正在启动本地离线引擎…');
+      try {
+        const { createLocalRoomSession } = await import('../../session/local-room-session');
+        const seed = Math.floor(100000 + Math.random() * 899999);
+        const roomId = `FD-LOCAL-${String(seed).slice(-4)}`;
+        const session = await createLocalRoomSession({
+          roomId,
+          roomName,
+          seed,
+          hostClientId: 'local-host',
+          hostName: nick,
+          soloAiDifficulty,
+        });
+        if (!mountedRef.current) {
+          session.destroy();
+          return;
+        }
+        setLoadingLabel(null);
+        attachLocalSession(session, false);
+      } catch {
+        if (!mountedRef.current) return;
+        setLoadingLabel(null);
+        setLobbyNotice('本地离线引擎启动失败，请重试。');
+      }
       return;
     }
 
@@ -415,7 +586,7 @@ export function FdPeripheralApp({ closedRoomNotice }: { closedRoomNotice?: strin
     try {
       const hostClientId = `host-${Math.random().toString(36).slice(2, 8)}`;
       const roomId = `FD-${Math.random().toString(36).slice(2, 6).toUpperCase()}`;
-      const res = await createRemoteRoom(remoteServerUrl, {
+      const handle = await createRemoteRoomSession(remoteServerUrl, {
         roomId,
         roomName,
         emptySeats: true,
@@ -423,13 +594,18 @@ export function FdPeripheralApp({ closedRoomNotice }: { closedRoomNotice?: strin
         hostName: nick,
       });
       setLoadingLabel(null);
-      attachRemoteSocket(res.roomId, res.clientId, res.reconnectToken, res.projection);
+      attachRemoteSession(handle.session, handle.credentials, remoteServerUrl, handle.initialProjection);
       setLobbyNotice(null);
       navigate('room_prep');
-    } catch {
+    } catch (error) {
       setLoadingLabel(null);
       setServerReachable('offline');
-      setGlobalError('disconnected');
+      if (isRemoteQuotaExceeded(error)) {
+        setQuotaExceeded(true);
+        setLobbyNotice(QUOTA_EXCEEDED_NOTICE);
+      } else {
+        setGlobalError('disconnected');
+      }
     }
   };
 
@@ -441,7 +617,7 @@ export function FdPeripheralApp({ closedRoomNotice }: { closedRoomNotice?: strin
       return;
     }
     if (lobbyMode === 'local_7p') {
-      if (localRoomRef.current && localRoomRef.current.roomId.toUpperCase() === code.toUpperCase()) {
+      if (sessionRef.current?.mode === 'local' && sessionRef.current.roomId.toUpperCase() === code.toUpperCase()) {
         navigate('room_prep');
         return;
       }
@@ -452,20 +628,27 @@ export function FdPeripheralApp({ closedRoomNotice }: { closedRoomNotice?: strin
     setLoadingLabel(`正在加入联机房间 ${code}…`);
     try {
       const clientId = `player-${Math.random().toString(36).slice(2, 8)}`;
-      const res = await joinRemoteRoom(remoteServerUrl, code, {
+      const handle = await joinRemoteRoomSession(remoteServerUrl, code, {
         clientId,
         displayName: playerNickname.trim() || '御主玩家',
         role: 'player',
       });
       setLoadingLabel(null);
-      attachRemoteSocket(res.roomId, res.clientId, res.reconnectToken, res.projection);
+      attachRemoteSession(handle.session, handle.credentials, remoteServerUrl, handle.initialProjection);
       setLobbyNotice(null);
       navigate('room_prep');
     } catch (err) {
       setLoadingLabel(null);
+      if (isRemoteQuotaExceeded(err)) {
+        setServerReachable('offline');
+        setQuotaExceeded(true);
+        setLobbyNotice(QUOTA_EXCEEDED_NOTICE);
+        return;
+      }
+      const code = remoteRoomErrorCode(err)?.toLowerCase() ?? '';
       const msg = err instanceof Error ? err.message.toLowerCase() : '';
-      if (msg.includes('full')) setGlobalError('room_full');
-      else if (msg.includes('unknown room') || msg.includes('not found') || msg.includes('404')) {
+      if (code.includes('full') || msg.includes('full')) setGlobalError('room_full');
+      else if (code === 'room_not_found' || msg.includes('unknown room') || msg.includes('not found') || msg.includes('404')) {
         setGlobalError('room_not_found');
       } else {
         setGlobalError('disconnected');
@@ -473,7 +656,7 @@ export function FdPeripheralApp({ closedRoomNotice }: { closedRoomNotice?: strin
     }
   };
 
-  // Unified room action helpers (work identically on Local MatchRoom & Remote WebSocket!)
+  // Unified room action helper: dispatches exclusively through the active RoomSession
   const sendRoomAction = useCallback(
     (action: {
       type: 'select_seat' | 'leave_seat' | 'set_ready' | 'manage_bot' | 'set_ai_config' | 'start_draft' | 'pick_master' | 'pick_servant';
@@ -487,70 +670,47 @@ export function FdPeripheralApp({ closedRoomNotice }: { closedRoomNotice?: strin
     }) => {
       if (action.type === 'start_draft' && pendingPool.current) return;
       setLobbyNotice(null);
-      if (activeMode === 'remote_7p' && remoteClientRef.current) {
-        const rc = remoteClientRef.current;
-        if (!rc.connected) {
-          setLobbyNotice('尚未连接到房间，请稍后重试。');
-          return;
-        }
-        if (action.type === 'select_seat' && action.seat) rc.send({ type: 'client:select_seat', seat: action.seat });
-        else if (action.type === 'leave_seat') rc.send({ type: 'client:leave_seat' });
-        else if (action.type === 'set_ready') rc.send({ type: 'client:set_ready', ready: Boolean(action.ready) });
-        else if (action.type === 'manage_bot' && action.botAction) {
-          rc.send({ type: 'client:manage_bot', action: action.botAction, ...(action.seat ? { seat: action.seat } : {}) });
-        } else if (action.type === 'set_ai_config' && action.seat && action.aiConfig) {
-          if (!rc.connected) {
-            setLobbyNotice('正在重新连接，AI 设置未保存，请重试。');
-            return;
-          }
-          rc.send({ type: 'client:set_ai_seat_config', seat: action.seat, aiConfig: action.aiConfig });
-        } else if (action.type === 'start_draft') {
-          rc.send({
-            type: 'client:start_draft',
-            masterChoiceCount: 3,
-            servantChoiceCount: action.servantChoiceCount ?? servantChoiceCount,
-          });
-        } else if (action.type === 'pick_master' || action.type === 'pick_servant') {
-          if (draftRequest.current || rc.projection?.draft?.myDraft?.stage !== action.type) return;
-          const requestId = 'draft-pick-' + (++draftSequence.current);
-          draftRequest.current = { requestId, stage: action.type, generation: rc.connectionGeneration };
-          setPendingPick(requestId);
-          if (action.type === 'pick_master' && action.masterId) {
-            rc.send({ type: 'client:draft_pick_master', requestId, masterId: action.masterId });
-          } else if (action.type === 'pick_servant' && action.servantId) {
-            rc.send({ type: 'client:draft_pick_servant', requestId, servantId: action.servantId });
-          } else clearPick('请选择一张候选卡。');
-        }
+      const session = sessionRef.current;
+      if (!session) return;
+      if (session.connectionState !== 'connected') {
+        setLobbyNotice(session.mode === 'remote' ? '尚未连接到房间，请稍后重试。' : '本地引擎准备中，请稍候。');
         return;
       }
-
-      const room = localRoomRef.current;
-      if (!room) return;
-      const cid = room.hostClientId;
-      try {
-        if (action.type === 'select_seat' && action.seat) room.selectSeat(cid, action.seat);
-        else if (action.type === 'leave_seat') room.leaveSeat(cid);
-        else if (action.type === 'set_ready') room.setSeatReady(cid, Boolean(action.ready));
-        else if (action.type === 'manage_bot' && action.botAction) {
-          room.manageBotSeat(cid, action.botAction, action.seat);
-        } else if (action.type === 'set_ai_config' && action.seat && action.aiConfig) {
-          room.setAiSeatConfig(cid, action.seat, action.aiConfig);
-        } else if (action.type === 'start_draft') {
-          room.startDraft(cid, {
-            masterChoiceCount: 3,
-            servantChoiceCount: action.servantChoiceCount ?? servantChoiceCount,
-          });
-        } else if (action.type === 'pick_master' && action.masterId) {
-          room.pickDraftMaster(cid, action.masterId);
+      if (action.type === 'select_seat' && action.seat) {
+        session.dispatch({ type: 'client:select_seat', seat: action.seat });
+      } else if (action.type === 'leave_seat') {
+        session.dispatch({ type: 'client:leave_seat' });
+      } else if (action.type === 'set_ready') {
+        session.dispatch({ type: 'client:set_ready', ready: Boolean(action.ready) });
+      } else if (action.type === 'manage_bot' && action.botAction) {
+        session.dispatch({
+          type: 'client:manage_bot',
+          action: action.botAction,
+          ...(action.seat ? { seat: action.seat } : {}),
+        });
+      } else if (action.type === 'set_ai_config' && action.seat && action.aiConfig) {
+        session.dispatch({ type: 'client:set_ai_seat_config', seat: action.seat, aiConfig: action.aiConfig });
+      } else if (action.type === 'start_draft') {
+        session.dispatch({
+          type: 'client:start_draft',
+          masterChoiceCount: 3,
+          servantChoiceCount: action.servantChoiceCount ?? servantChoiceCount,
+        });
+      } else if (action.type === 'pick_master' || action.type === 'pick_servant') {
+        if (draftRequest.current || session.projection?.draft?.myDraft?.stage !== action.type) return;
+        const requestId = 'draft-pick-' + (++draftSequence.current);
+        draftRequest.current = { requestId, stage: action.type, generation: session.connectionGeneration };
+        setPendingPick(requestId);
+        if (action.type === 'pick_master' && action.masterId) {
+          session.dispatch({ type: 'client:draft_pick_master', requestId, masterId: action.masterId });
         } else if (action.type === 'pick_servant' && action.servantId) {
-          room.pickDraftServant(cid, action.servantId);
+          session.dispatch({ type: 'client:draft_pick_servant', requestId, servantId: action.servantId });
+        } else {
+          clearPick('请选择一张候选卡。');
         }
-        setProjection(room.getProjection(cid));
-      } catch (err) {
-        setLobbyNotice(err instanceof Error ? err.message : '操作失败');
       }
     },
-    [activeMode, servantChoiceCount, clearPick],
+    [servantChoiceCount, clearPick],
   );
 
   const selectEventPool = (id: string) => {
@@ -558,27 +718,15 @@ export function FdPeripheralApp({ closedRoomNotice }: { closedRoomNotice?: strin
         pendingPool.current || !canOfferEventPool(projection.eventPool, id) ||
         projection.eventPool.selectedId === id) return;
     setPoolError(undefined);
-    if (activeMode === 'remote_7p') {
-      const client = remoteClientRef.current;
-      if (!client?.connected) {
-        setPoolError('房间连接尚未就绪，请稍后重试。');
-        return;
-      }
-      const requestId = 'event-pool-' + (++poolRequestSequence.current);
-      pendingPool.current = { id, requestId, generation: client.connectionGeneration };
-      setPendingPoolId(id);
-      client.send({ type: 'client:select_event_pool', requestId, eventPoolId: id });
+    const session = sessionRef.current;
+    if (!session || session.connectionState !== 'connected') {
+      setPoolError('房间连接尚未就绪，请稍后重试。');
       return;
     }
-
-    const room = localRoomRef.current;
-    if (!room) return;
-    try {
-      room.selectEventPool(room.hostClientId, id);
-      setProjection(room.getProjection(room.hostClientId));
-    } catch {
-      setPoolError('房间未接受此次选择，请重试。');
-    }
+    const requestId = 'event-pool-' + (++poolRequestSequence.current);
+    pendingPool.current = { id, requestId, generation: session.connectionGeneration };
+    setPendingPoolId(id);
+    session.dispatch({ type: 'client:select_event_pool', requestId, eventPoolId: id });
   };
 
   const handleEnterLiveMatch = useCallback(() => {
@@ -616,7 +764,7 @@ export function FdPeripheralApp({ closedRoomNotice }: { closedRoomNotice?: strin
 
   // Dissolving is a deliberate room-wide command, unlike leaving a seat or this view.
   const promptDissolveRoom = projection?.viewer.isHost && activeMode === 'remote_7p' ? () => {
-    const client = remoteClientRef.current;
+    const session = sessionRef.current;
     const roomId = projection.roomId;
     setConfirmModal({
       title: '解散房间',
@@ -624,47 +772,46 @@ export function FdPeripheralApp({ closedRoomNotice }: { closedRoomNotice?: strin
       confirmLabel: '确认解散',
       onConfirm: () => {
         setConfirmModal(null);
-        if (!client || client !== remoteClientRef.current || !client.connected ||
-            client.projection?.roomId !== roomId || !client.projection.viewer.isHost) {
+        if (!session || session !== sessionRef.current || session.connectionState !== 'connected' ||
+            session.projection?.roomId !== roomId || !session.projection.viewer.isHost) {
           setDissolveNotice('未连接到当前房间，无法解散。');
           return;
         }
-        const requestId = `dissolve-${client.connectionGeneration}-${++dissolveSequence.current}`;
+        const requestId = `dissolve-${session.connectionGeneration}-${++dissolveSequence.current}`;
         dissolveRequestId.current = requestId;
-        client.send({ type: 'client:dissolve_room', requestId });
+        session.dispatch({ type: 'client:dissolve_room', requestId });
         setDissolveNotice('等待服务器确认解散。');
       },
     });
   } : undefined;
 
-  // Enter live V3LiveRuntimeTable when playing!
-  if (route === 'playing' && projection) {
-    const isRemote = activeMode === 'remote_7p' && Boolean(remoteClientRef.current);
-    const soloRoom = localRoomRef.current;
+  // Enter live V3SessionTable when playing!
+  if (route === 'playing' && projection && activeSession) {
+    const isLocal = activeSession.mode === 'local';
     const returnToLobby = () => setConfirmModal({
-      title: '返回联机大厅',
-      message: '确定离开当前对局并返回外围联机大厅吗？',
+      title: isLocal ? '返回单人离线入口' : '返回联机大厅',
+      message: isLocal
+        ? '当前离线进度会自动保存在本地，确定暂时离开对局吗？'
+        : '确定离开当前对局并返回外围联机大厅吗？',
       confirmLabel: '返回大厅',
       onConfirm: () => {
         setConfirmModal(null);
-        disconnectCurrentRoom();
+        disconnectCurrentRoom({ preserveLocalSave: isLocal });
+        setLobbyMode(isLocal ? 'local_7p' : 'remote_7p');
         setRoute('lobby');
       },
     });
 
     return (
       <div className="fd-peri-play-host" style={{ position: 'relative', width: '100%', height: '100%' }}>
-        {isRemote ? (
-          <V3LiveRuntimeTable
-            remoteClient={remoteClientRef.current}
-            remoteProjection={projection} freshDeal={freshDeal}
-            sandboxMode={false}
-            onBackToLobby={returnToLobby}
-            onDissolveRoom={promptDissolveRoom}
-          />
-        ) : (
-          <V3LiveRuntimeTable soloRoom={soloRoom} freshDeal={freshDeal} onBackToLobby={returnToLobby} />
-        )}
+        <V3SessionTable
+          roomSession={activeSession}
+          sessionProjection={projection}
+          freshDeal={freshDeal}
+          sandboxMode={false}
+          onBackToLobby={returnToLobby}
+          onDissolveRoom={promptDissolveRoom}
+        />
 
         {dissolveNotice && (
           <div className="fd-peri-notice" role="status" style={{ position: 'absolute', top: 48, right: 16 }}>
@@ -713,10 +860,23 @@ export function FdPeripheralApp({ closedRoomNotice }: { closedRoomNotice?: strin
         <nav className="fd-peri-sidebar__nav">
           <button
             type="button"
-            className={`fd-peri-nav-item ${route === 'lobby' || route === 'room_prep' ? 'is-active' : ''}`}
-            onClick={() => navigate(projection && projection.status === 'lobby' ? 'room_prep' : 'lobby')}
+            className={`fd-peri-nav-item ${(route === 'lobby' || route === 'room_prep') && lobbyMode === 'local_7p' ? 'is-active' : ''}`}
+            onClick={() => {
+              setLobbyMode('local_7p');
+              navigate(projection && activeMode === 'local_7p' && projection.status === 'lobby' ? 'room_prep' : 'lobby');
+            }}
           >
-            ⚔ 联机大厅
+            ⚔ 单人离线对战
+          </button>
+          <button
+            type="button"
+            className={`fd-peri-nav-item ${(route === 'lobby' || route === 'room_prep') && lobbyMode === 'remote_7p' ? 'is-active' : ''}`}
+            onClick={() => {
+              setLobbyMode('remote_7p');
+              navigate(projection && activeMode === 'remote_7p' && projection.status === 'lobby' ? 'room_prep' : 'lobby');
+            }}
+          >
+            🌐 联机大厅
           </button>
           <button
             type="button"
@@ -796,9 +956,35 @@ export function FdPeripheralApp({ closedRoomNotice }: { closedRoomNotice?: strin
                 </div>
 
                 <nav className="fd-peri-menu-nav" aria-label="主菜单核心入口">
-                  <button type="button" className="fd-peri-btn is-primary" onClick={() => navigate('lobby')}>
-                    ⚔ 开始游戏
+                  <button
+                    type="button"
+                    className="fd-peri-btn is-primary"
+                    onClick={() => {
+                      setLobbyMode('local_7p');
+                      navigate('lobby');
+                    }}
+                  >
+                    ⚔ 单人离线对战
                   </button>
+                  <button
+                    type="button"
+                    className="fd-peri-btn is-primary"
+                    onClick={() => {
+                      setLobbyMode('remote_7p');
+                      navigate('lobby');
+                    }}
+                  >
+                    🌐 联机大厅
+                  </button>
+                  {localSaveMeta && (
+                    <button
+                      type="button"
+                      className="fd-peri-btn"
+                      onClick={() => void handleResumeLocalSave()}
+                    >
+                      ▶ 继续离线对局（{localSaveMeta.roomName}）
+                    </button>
+                  )}
                   <button
                     type="button"
                     className="fd-peri-btn fd-peri-btn--rules"
@@ -837,12 +1023,55 @@ export function FdPeripheralApp({ closedRoomNotice }: { closedRoomNotice?: strin
             </main>
             <footer className="fd-peri-menu-footer">
               <span>FD Build v1.0 · {compiled.masters.length} 御主 / {compiled.servants.length} 从者 · Phaser 4 + A-Track Runtime</span>
-              <span className="fd-peri-conn-pill">
-                <span className="fd-peri-conn-dot" />
-                真实联机协议 + 本地 AI 替身已就绪
-              </span>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10, pointerEvents: 'auto' }}>
+                {pwa.canInstall && (
+                  <button
+                    type="button"
+                    className="fd-peri-btn is-sm"
+                    onClick={() => void pwa.promptInstall()}
+                  >
+                    ⬇ 安装应用
+                  </button>
+                )}
+                <span className="fd-peri-conn-pill">
+                  <span className="fd-peri-conn-dot" />
+                  {pwa.offlineReady ? '离线引擎已就绪 · 支持断网单人' : '真实联机协议 + 本地 AI 替身已就绪'}
+                </span>
+              </div>
             </footer>
           </>
+        )}
+
+        {pwa.needRefresh && route !== 'playing' && (
+          <div
+            className="fd-peri-notice"
+            role="status"
+            style={{
+              position: 'fixed',
+              bottom: 18,
+              right: 18,
+              zIndex: 60,
+              display: 'flex',
+              alignItems: 'center',
+              gap: 10,
+            }}
+          >
+            <span>发现新版本，可安全刷新更新。</span>
+            <button
+              type="button"
+              className="fd-peri-btn is-sm is-primary"
+              onClick={() => void pwa.applyUpdate()}
+            >
+              立即刷新
+            </button>
+            <button
+              type="button"
+              className="fd-peri-btn is-sm"
+              onClick={pwa.dismissUpdate}
+            >
+              稍后
+            </button>
+          </div>
         )}
 
         {/* P2: Real Lobby (Live GET /rooms directory + Local MatchRoom) */}
@@ -873,6 +1102,7 @@ export function FdPeripheralApp({ closedRoomNotice }: { closedRoomNotice?: strin
                       <select className="fd-peri-select" aria-label="对局模式" value={lobbyMode}
                         onChange={(e) => {
                           setLobbyMode(e.target.value as 'local_7p' | 'remote_7p');
+                          setQuotaExceeded(false);
                           setLobbyNotice(null);
                         }}>
                         <option value="remote_7p">多人联机</option>
@@ -990,7 +1220,14 @@ export function FdPeripheralApp({ closedRoomNotice }: { closedRoomNotice?: strin
                     </table>
                   ) : (
                     <div style={{ padding: '24px 12px', textAlign: 'center', color: '#cbd5e1', fontSize: 13 }}>
-                      {serverReachable === 'offline' ? (
+                      {quotaExceeded ? (
+                        <>
+                          {lobbyNotice !== QUOTA_EXCEEDED_NOTICE && <div>{QUOTA_EXCEEDED_NOTICE}</div>}
+                          <div style={{ marginTop: 8, fontSize: 12, color: '#94a3b8' }}>
+                            可切换到「本地单人 + AI 替身」立即开始离线对局。
+                          </div>
+                        </>
+                      ) : serverReachable === 'offline' ? (
                         <>
                           <div>暂时无法连接到联机服务器。</div>
                           <div style={{ marginTop: 8, fontSize: 12, color: '#94a3b8' }}>
@@ -1004,18 +1241,47 @@ export function FdPeripheralApp({ closedRoomNotice }: { closedRoomNotice?: strin
                   )
                 ) : (
                   <div style={{ padding: '20px 12px', textAlign: 'center', color: '#cbd5e1', fontSize: 13 }}>
-                    {localRoomRef.current ? (
+                    {sessionRef.current?.mode === 'local' && projection ? (
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                         <div style={{ textAlign: 'left' }}>
-                          <strong style={{ color: '#f5dfb0' }}>{localRoomRef.current.roomName}</strong>
-                          <div style={{ fontSize: 11.5, color: '#94a3b8' }}>{localRoomRef.current.roomId}</div>
+                          <strong style={{ color: '#f5dfb0' }}>{projection.roomName ?? projection.roomId}</strong>
+                          <div style={{ fontSize: 11.5, color: '#94a3b8' }}>{projection.roomId} · 本地离线</div>
                         </div>
                         <button type="button" className="fd-peri-btn is-sm is-primary" onClick={() => navigate('room_prep')}>
                           回到房间
                         </button>
                       </div>
+                    ) : localSaveMeta ? (
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
+                        <div style={{ textAlign: 'left' }}>
+                          <strong style={{ color: '#f5dfb0' }}>{localSaveMeta.roomName}</strong>
+                          <div style={{ fontSize: 11.5, color: '#94a3b8' }}>
+                            {localSaveMeta.roomId} · {statusLabelZh(localSaveMeta.status)}
+                            {localSaveMeta.round ? ` · 第 ${localSaveMeta.round} 回合` : ''}
+                          </div>
+                        </div>
+                        <div style={{ display: 'flex', gap: 8 }}>
+                          <button
+                            type="button"
+                            className="fd-peri-btn is-sm is-primary"
+                            disabled={Boolean(loadingLabel)}
+                            onClick={() => void handleResumeLocalSave()}
+                          >
+                            继续存档
+                          </button>
+                          <button
+                            type="button"
+                            className="fd-peri-btn is-sm is-danger"
+                            onClick={() => {
+                              void defaultLocalRoomSaveStore.clear().then(() => setLocalSaveMeta(null));
+                            }}
+                          >
+                            清除
+                          </button>
+                        </div>
+                      </div>
                     ) : (
-                      <div>本地建房会自动补满 6 个 AI 替身，可逐席调整难度和性格，或直接开始抽卡。</div>
+                      <div>本地建房在浏览器 Worker 中运行，自动补满 6 个 AI 替身，零网络消耗。</div>
                     )}
                   </div>
                 )}
@@ -1034,7 +1300,9 @@ export function FdPeripheralApp({ closedRoomNotice }: { closedRoomNotice?: strin
                   <h1 className="fd-peri-title">{projection.roomName ?? projection.roomId}</h1>
                   <div className="fd-prep-meta">
                     <span>房间号：<b>{projection.roomId}</b></span>
-                    <span>{activeMode === 'remote_7p' ? '多人联机' : '本地单人'}</span>
+                    <span className="fd-peri-badge is-cyan" data-room-mode={activeMode === 'remote_7p' ? 'remote' : 'local'}>
+                      {activeMode === 'remote_7p' ? '云端联机' : '本地离线'}
+                    </span>
                     <span>{projection.viewer.isHost ? '你是房主' : projection.viewer.role === 'spectator' ? '旁观' : mySeat ? '你的席位 · P' + mySeat.seat : '尚未入座'}</span>
                   </div>
                 </div>
@@ -1043,14 +1311,14 @@ export function FdPeripheralApp({ closedRoomNotice }: { closedRoomNotice?: strin
                     type="button"
                     className="fd-peri-btn is-sm"
                     onClick={async () => {
-                      const current = remoteClientRef.current ?? localRoomRef.current;
+                      const current = sessionRef.current;
                       try {
                         await navigator.clipboard.writeText(projection.roomId);
-                        if (current === (remoteClientRef.current ?? localRoomRef.current) &&
-                            (remoteClientRef.current?.projection ?? localRoomRef.current)?.status === 'lobby') setLobbyNotice('已复制房间号。');
+                        if (current === sessionRef.current &&
+                            sessionRef.current?.projection?.status === 'lobby') setLobbyNotice('已复制房间号。');
                       } catch {
-                        if (current === (remoteClientRef.current ?? localRoomRef.current) &&
-                            (remoteClientRef.current?.projection ?? localRoomRef.current)?.status === 'lobby') setLobbyNotice('未能复制，请选中上方房间号手动复制。');
+                        if (current === sessionRef.current &&
+                            sessionRef.current?.projection?.status === 'lobby') setLobbyNotice('未能复制，请选中上方房间号手动复制。');
                       }
                     }}
                   >

@@ -84,6 +84,10 @@ function cardTypeLabel(zone: string): string {
   return zone;
 }
 
+function removedGoldenImpact(card: {zone: string; definitionId?: string}): boolean {
+  return card.zone === 'removed_from_game' && (card.definitionId === 'servant.kintoki.skill.sc-kintoki-1' || card.definitionId === 'servant.kintoki.skill.sc-kintoki-2');
+}
+
 function inspectableFromProjection(card: NonNullable<MatchRoomProjection['match']>['view']['cards'][number], viewerId: string | undefined, hasMatchingCatalog: boolean, attackCatalog: NumericAttackCatalog): InspectableCard {
   const visible = !!card.definitionId && (card.ownerPlayerId === viewerId || !card.faceDown);
   const temporary = visible ? card.temporaryAttack : undefined;
@@ -128,7 +132,7 @@ function inspectableFromProjection(card: NonNullable<MatchRoomProjection['match'
       masterSkillKind: 'ascension',
       imageUrl: resolveCardImageUrl({ definitionId: card.definitionId!, cardType: 'master_ascension' }),
     } : {}),
-    cardType: seal ? '令咒' : ascension ? '升华技' : cardTypeLabel(card.zone),
+    cardType: seal ? '令咒' : ascension ? '升华技' : visible && card.ownerPlayerId === viewerId && removedGoldenImpact(card) ? '已移除 · 不可用' : cardTypeLabel(card.zone),
     cardRole: !seal && (card.zone === 'hand' || card.zone === 'field' || card.zone === 'attack_area') ? 'combat_card' : 'skill_effect',
     zone: card.zone,
     ...(card.boardLocationId ? { boardLocationId: card.boardLocationId } : {}),
@@ -224,7 +228,10 @@ function resolveServantStartingDeck(
   return [...counts.values()];
 }
 
-export function projectRemoteRoomFixture(projection: MatchRoomProjection): PlaytestClientFixture | null {
+export function projectRemoteRoomFixture(
+  projection: MatchRoomProjection,
+  syncLabel = '远程同步',
+): PlaytestClientFixture | null {
   const match = projection.match;
   if (!match) return null;
   const viewerId = projection.viewer.role === 'spectator' ? undefined : projection.viewer.playerId;
@@ -240,7 +247,7 @@ export function projectRemoteRoomFixture(projection: MatchRoomProjection): Playt
     }
     return true;
   });
-  const ownSkillCards = viewerId ? visibleCards.filter(card => card.ownerPlayerId === viewerId && card.zone === 'skill' &&
+  const ownSkillCards = viewerId ? visibleCards.filter(card => card.ownerPlayerId === viewerId && (card.zone === 'skill' || (hasMatchingCatalog && removedGoldenImpact(card))) &&
     !card.masterAscension && !card.temporaryAttack) : [];
   const knownKind = (definitionId: string | undefined) =>
     hasMatchingCatalog && definitionId ? ruleFaces[definitionId]?.cardType ?? publishedFaces.get(definitionId)?.cardType : undefined;
@@ -347,7 +354,7 @@ export function projectRemoteRoomFixture(projection: MatchRoomProjection): Playt
     ...(match.view.actionTurn ? { actionTurn: match.view.actionTurn } : {}),
     match: {
       round: match.round,
-      phase: `${phaseLabels[match.phase] ?? match.phase} · 远程同步`,
+      phase: `${phaseLabels[match.phase] ?? match.phase} · ${syncLabel}`,
       priorityPlayerId: match.priorityPlayerId,
     },
     phaseTrack: phaseOrder.map((phaseId, index) => ({
@@ -372,6 +379,7 @@ export function projectRemoteRoomFixture(projection: MatchRoomProjection): Playt
         location: player.locationId ? locationLabels[player.locationId] ?? player.locationId : '未部署',
         vp: player.vp,
         mana: player.mana,
+        ...(player.manaCap !== undefined ? { manaCap: player.manaCap } : {}),
         totalPower: player.totalPower,
         ...(player.effectDefeated ? { effectDefeated: true } : {}),
         ...(player.eliminated ? { eliminated: true } : {}),
@@ -579,6 +587,12 @@ export function projectRemoteRoomFixture(projection: MatchRoomProjection): Playt
       label: entry.label,
     })),
     battleEvents,
+    ...(match.peekedHiddenEvents?.length ? {
+      peekedHiddenEvents: match.peekedHiddenEvents.map((row) => ({
+        ...row,
+        imageUrl: resolveCardImageUrl({ definitionId: row.definitionId, cardType: 'event' }),
+      })),
+    } : {}),
     ...(match.currentSituation ? {situation:situationFixture(match.currentSituation)} : {}),
     finalRanking: match.finalRanking,
     ...(match.outcome ? { outcome: match.outcome } : {}),
@@ -590,4 +604,26 @@ function occupants(playerLocations: Map<string, string | undefined>, locationId:
   return [...playerLocations.entries()]
     .filter(([, playerLocation]) => playerLocation === locationId)
     .map(([playerId]) => playerId);
+}
+
+const deckAttributeLabels: Record<string, string> = {
+  strength: '力量',
+  agility: '敏捷',
+  magecraft: '魔术',
+  luck: '幸运',
+  special: '特殊',
+};
+
+export function deckEntryLabel(entry: {
+  label?: string;
+  cardId?: string;
+  attribute: string;
+  printedValue?: string | number;
+}): string {
+  return (
+    entry.label ??
+    (entry.cardId
+      ? ruleFaces[entry.cardId]?.name ?? entry.cardId
+      : `${deckAttributeLabels[entry.attribute] ?? entry.attribute}攻击 ${entry.printedValue ?? ''}`.trim())
+  );
 }

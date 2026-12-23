@@ -1,3 +1,4 @@
+import { effectDefeatedPlayerIds } from '../../src/ability/effect-defeat';
 import { describe, expect, it } from 'vitest';
 import * as rules from '../../src/index';
 import hassan from '../../../../data/authoring/servants/servant.hassan.json';
@@ -43,16 +44,23 @@ function fixture(archive: typeof hassan | typeof stheno, nursery=false) {
   s.cards=[
     {instanceId:'blood',definitionId:blood,ownerPlayerId:'p1',controllerPlayerId:'p1',zone:'hand',visibility:{scope:'owner_only',ownerPlayerId:'p1'}},
     {instanceId:'not-the-assassin',definitionId:alternate.id,ownerPlayerId:'p3',controllerPlayerId:'p3',zone:'skill',visibility:{scope:'owner_only',ownerPlayerId:'p3'}},
-    ...[['high','fixture.power.9','p1'],['assassin',actual.id,'p2'],['low','fixture.power.1','p3']].map(([instanceId,definitionId,ownerPlayerId])=>
+    ...[['high','fixture.power.9','p1'],['p2-'+actual.id,actual.id,'p2'],['low','fixture.power.1','p3']].map(([instanceId,definitionId,ownerPlayerId])=>
       ({instanceId:instanceId!,definitionId:definitionId!,ownerPlayerId:ownerPlayerId!,controllerPlayerId:ownerPlayerId!,zone:'attack_area',visibility:{scope:'public' as const}})),
   ];
   if(nursery) s.cards.push({instanceId:'real-nursery',definitionId:nurseryS1,ownerPlayerId:'p3',controllerPlayerId:'p3',
     zone:'attack_area',visibility:{scope:'public'}});
   rules.initializeAbilityRuntime(s,pack,{seed:9});
   if(nursery) s.abilityRuntime!.cardState['real-nursery']={active:true,faceDown:false,playedRound:1};
-  for (const id of ['high','assassin','low']) s.abilityRuntime!.cardState[id]={active:true,faceDown:false,playedRound:1};
+  for (const id of ['high','p2-'+actual.id,'low']) s.abilityRuntime!.cardState[id]={active:true,faceDown:false,playedRound:1};
   room.state=s;room.logs=[];room.replay=[];room.replaySnapshots=[];room.battleHistory=[];
   return {room, abilityId:a.id};
+}
+function declarePresence(room:rules.MatchSession,abilityId:string) {
+  const strike=room.getPlayerView('p2').legalActions.find(a=>a.type==='activate_ability'&&a.abilityId===abilityId&&a.cardInstanceId==='p2-'+room.state.cards.find(c=>c.ownerPlayerId==='p2'&&c.zone==='attack_area')!.definitionId);
+  expect(strike).toBeDefined();
+  const started=room.dispatchPlayerAction('p2',strike!);
+  expect(started.ok,JSON.stringify(started.rejection)).toBe(true);
+  expect(JSON.stringify(started)).not.toContain('carmilla_bloodbath');
 }
 function roundTrip(room:rules.MatchSession) {
   return rules.restoreMatchSession(room.serializeSession(),persistence);
@@ -60,10 +68,10 @@ function roundTrip(room:rules.MatchSession) {
 describe.each([hassan,stheno])('Carmilla response to actual authored $id Presence',archive=>{
   it.each([true,false])('settles native final winner after signed private accept/decline %s',accept=>{
     let {room,abilityId}=fixture(archive);
+    const producerId='p2-'+archive.cards.find(c=>c.abilities.some(a=>a.id===abilityId))!.id;
+    room.state.round.prioritySeat=2;
+    declarePresence(room,abilityId);
     room.state=rules.resolveBattlefield(room.state,{battlefieldId}).nextState;
-    const strike=rules.getLegalActions(room.state,'p2').find(a=>a.type==='resolve_response'&&a.abilityId===abilityId);
-    expect(strike).toBeDefined();
-    expect(rules.dispatchAbilityCommand(room.state,'p2',strike!).ok).toBe(true);
     expect(room.state.abilityRuntime!.pendingPresenceConcealmentDefeats).toHaveLength(1);
     expect(room.state.battleResults).toHaveLength(0);
     expect(room.state.players[0]!.vp).toBe(3);
@@ -88,7 +96,8 @@ describe.each([hassan,stheno])('Carmilla response to actual authored $id Presenc
     expect(settled.battleResults[0]!.winnerPlayerIds).toEqual([accept?'p1':'p2']);
     expect(settled.battleResults[0]!.presenceConcealmentDefeatedPlayerIds).toEqual(accept?undefined:['p1']);
     expect(settled.abilityRuntime!.pendingPresenceConcealmentDefeats).toHaveLength(0);
-    expect(settled.abilityRuntime!.effectDefeats??[]).toHaveLength(0);
+    expect(settled.abilityRuntime!.effectDefeats).toEqual([expect.objectContaining({round:1,battlefieldId,controllerId:'p2',abilityId,sourceCardId:producerId,targetPlayerIds:['p1']})]);
+    expect(effectDefeatedPlayerIds(settled,battlefieldId)).toEqual(accept?[]:['p1']);
     room.state=settled;
     if (accept) {
       // Prove semantic restore independently of a valid HMAC and independently of the producer still being active.
@@ -97,8 +106,8 @@ describe.each([hassan,stheno])('Carmilla response to actual authored $id Presenc
       paid.details!.producerId='not-the-assassin';
       expect(()=>roundTrip(room)).toThrow();
       paid.details!.producerId=nativeProducer;
-      settled.cards.find(c=>c.instanceId==='assassin')!.zone='skill';
-      settled.abilityRuntime!.cardState.assassin!.active=false;
+      settled.cards.find(c=>c.instanceId===producerId)!.zone='skill';
+      settled.abilityRuntime!.cardState[producerId]!.active=false;
     }
     room=roundTrip(room);
     expect(room.state.battleResults[0]!.winnerPlayerIds).toEqual([accept?'p1':'p2']);
@@ -112,15 +121,11 @@ it('passes every native MatchSession battle decision, pays privately, scores, an
   let {room,abilityId}=fixture(hassan);
   room.state.round.prioritySeat=1;
   for (const id of ['p1','p2','p3']) {
+    if(id==='p2') declarePresence(room,abilityId);
     const result=room.passPriority(id);
     expect(result.ok,JSON.stringify(result.rejection)).toBe(true);
     if (id!=='p1') expect(JSON.stringify(result)).not.toContain('carmilla_bloodbath');
   }
-  const strike=room.getPlayerView('p2').legalActions.find(a=>a.type==='resolve_response'&&a.abilityId===abilityId);
-  expect(strike).toBeDefined();
-  const started=room.dispatchPlayerAction('p2',strike!);
-  expect(started.ok,JSON.stringify(started.rejection)).toBe(true);
-  expect(JSON.stringify(started)).not.toContain('carmilla_bloodbath');
   expect(JSON.stringify(room.getPlayerView('p2'))).not.toContain('bloodbath');
   expect(JSON.stringify(room.getPlayerView('spectator'))).not.toContain('bloodbath');
   room=roundTrip(room);
@@ -141,10 +146,10 @@ it('passes every native MatchSession battle decision, pays privately, scores, an
 it('restores a paid Bloodbath as historical only after the exact same-round native Nursery restart',()=>{
   let {room,abilityId}=fixture(hassan,true);
   room.state.round.prioritySeat=1;
-  for (const id of ['p1','p2','p3']) expect(room.passPriority(id).ok).toBe(true);
-  const strike=room.getPlayerView('p2').legalActions.find(a=>a.type==='resolve_response'&&a.abilityId===abilityId);
-  expect(strike).toBeDefined();
-  expect(room.dispatchPlayerAction('p2',strike!).ok).toBe(true);
+  for (const id of ['p1','p2','p3']) {
+    if(id==='p2') declarePresence(room,abilityId);
+    expect(room.passPriority(id).ok).toBe(true);
+  }
   const decision=room.getPlayerView('p1').legalActions.find(a=>a.type==='resolve_response'&&a.abilityId===CARMILLA_BLOODBATH);
   expect(decision).toBeDefined();
   expect(room.dispatchPlayerAction('p1',decision!).ok).toBe(true);
@@ -171,6 +176,6 @@ it('restores a paid Bloodbath as historical only after the exact same-round nati
   r.effectDefeatImmunityRoundByPlayer={p1:1};
   expect(()=>roundTrip(room)).toThrow(); // History cannot reassert live immunity.
   delete r.effectDefeatImmunityRoundByPlayer;
-  r.events.find(e=>e.type==='round_restarted_from_preparation')!.sourceCardId='assassin';
+  r.events.find(e=>e.type==='round_restarted_from_preparation')!.sourceCardId='p2-servant.hassan.skill.sc-hassan-1';
   expect(()=>roundTrip(room)).toThrow(); // Even a newly signed state must match the actual restart source.
 });

@@ -23,6 +23,7 @@ export * from './tools/simulate';
 export * from './projection/player-match-view';
 export * from './match-session';
 export * from './match-room';
+export * from './match-room-commands';
 export * from './match-room-hub';
 export * from './match-room-protocol';
 export * from './ability/types';
