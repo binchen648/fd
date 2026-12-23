@@ -37,6 +37,10 @@ function fixture(source: typeof helena | typeof sasaki) {
   const s = m.state;
   for (const p of s.players) p.locationId = p.id === target ? 'miyama_town' : 'magic_workshop';
   s.round = { ...s.round, roundNumber: 2, activePhase: 'advance', prioritySeat: player(m, target).seat };
+  (s as unknown as { modeState: Record<string, unknown> }).modeState = {
+    ...(s as unknown as { modeState?: Record<string, unknown> }).modeState,
+    cardPlayForbids: [],
+  };
   const origin = card(m, target, alice + '.skill.s1');
   expect(m.dispatchPlayerAction(target, { type: 'activate_ability', cardInstanceId: origin.instanceId, abilityId: 'alice.s1.deploy' }).ok).toBe(true);
   const d = s.abilityRuntime!.pendingDecision!;
