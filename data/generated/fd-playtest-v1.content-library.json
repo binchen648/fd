@@ -30827,7 +30827,8 @@
         },
         "playTiming": {
           "phase": "action",
-          "window": "controller_play_card_window"
+          "window": "controller_play_card_window",
+          "role": "regular_attack"
         },
         "playRequirements": [
           {
@@ -30905,8 +30906,8 @@
         "initialPlacement": "outside_game",
         "mode": "automatic",
         "ownerId": "master.caules",
-        "playKind": "support",
-        "destinationZone": "field"
+        "playKind": "attack",
+        "destinationZone": "attack_area"
       },
       "master.caules.skill.ascension": {
         "id": "master.caules.skill.ascension",
@@ -108850,11 +108851,11 @@
       "master.goredolf": "master.goredolf.command-spell",
       "master.ryuunosuke": "master.ryuunosuke.command-spell"
     },
-    "definitionHash": "9ae60b85155724d785a72e3c319655b0b7fdae9c44fc6b239327478c3c34033a",
+    "definitionHash": "826fcc337e03cdae6d436bb59e42807d44da401f66675508f0237c352dfee956",
     "contentIdentity": {
       "packId": "fd-playtest-v1",
       "version": 1,
-      "definitionHash": "9ae60b85155724d785a72e3c319655b0b7fdae9c44fc6b239327478c3c34033a"
+      "definitionHash": "826fcc337e03cdae6d436bb59e42807d44da401f66675508f0237c352dfee956"
     },
     "sourceMap": {
       "master.kayneth.skill.double-master": {
