@@ -693,7 +693,7 @@ it.each(['chalice','ordinary-funded','ordinary-empty'] as const)('probe: formal 
 
 it.each([true,false])('probe: formal Orion second Luck use is a fixed four-mana payment with Chalice=%s',async(cup)=>{
  const roster=[...servantRoster];roster[0]='servant.orion';
- const room=await activatedDraftChalice(roster),s=room.state,r=s.abilityRuntime!;
+ let room=await activatedDraftChalice(roster);const s=room.state,r=s.abilityRuntime!;
  r.cardState['p1-'+CORRUPTED_GRAIL]!.active=cup;
  s.players.find(p=>p.id==='p1')!.mana=cup?0:4;
  s.players.find(p=>p.id==='p1')!.locationId='miyama_town';
@@ -706,6 +706,7 @@ it.each([true,false])('probe: formal Orion second Luck use is a fixed four-mana 
  expect(cards).toHaveLength(2);
  for(const [i,c] of cards.entries()){c.definitionId=i===0?'basic.luck':'card.luck';c.zone='hand';c.visibility={scope:'owner_only',ownerPlayerId:'p1'};}
  const action={type:'activate_ability' as const,cardInstanceId:source.instanceId,abilityId:source.definitionId+'.unconditional-love'};
+ if(cup)cards.reverse();
  for(const c of cards){
   expect(room.getPlayerView('p1').legalActions).toContainEqual(expect.objectContaining(action));
   const open=room.dispatchPlayerAction('p1',action);expect(open.ok,JSON.stringify(open.rejection)).toBe(true);
@@ -716,7 +717,34 @@ it.each([true,false])('probe: formal Orion second Luck use is a fixed four-mana 
   expect(room.state.cards.find(x=>x.instanceId===c.instanceId)?.zone).toBe('attack_area');
  }
  expect(room.state.players.find(p=>p.id==='p1')?.mana).toBe(0);
+ for(const c of cards)for(const viewer of ['p1','p2','spectator'])expect(room.getPlayerView(viewer).cards.find(x=>x.instanceId===c.instanceId)?.residual).toMatchObject({isResidual:true,cleanupPolicy:'remain_active',bindingTarget:{kind:'player',playerId:'p1'}});
  expect(room.state.abilityRuntime!.manaSpentThisRound?.p1??0).toBe(cup?0:4);
+ const {restoreMatchSession}=await import('../../src/match-session');
+ if(cup)room=restoreMatchSession(room.serializeSession(),authentication);
+ for(const p of room.state.players)p.locationId=['p1','p2'].includes(p.id)?'miyama_town':'magic_workshop';
+ room.state.players.find(p=>p.id==='p1')!.vp=30;
+ const live=room.state.abilityRuntime!;
+ for(const c of room.state.cards.filter(c=>c.ownerPlayerId==='p2'&&live.pack.cards[c.definitionId]?.cardType==='basic_attack')){
+  c.zone='attack_area';c.visibility={scope:'public'};live.cardState[c.instanceId]={active:true,faceDown:false,playedRound:8};
+ }
+ room.state.round.activePhase='battle';room.state.round.prioritySeat=1;
+ (room as unknown as {resolveBattlePhase():void}).resolveBattlePhase();
+ expect(room.battleHistory.find(b=>b.battlefieldId==='miyama_town')?.winnerPlayerIds).toContain('p2');
+ expect(cards.map(c=>room.state.cards.find(x=>x.instanceId===c.instanceId)?.zone)).toEqual(['discard','attack_area']);
+ const restored=restoreMatchSession(room.serializeSession(),authentication);
+ const remaining=cards[1]!.instanceId;
+ expect(restored.state.abilityRuntime!.cardState[remaining]?.residualUntilBattleLoss).toBe(true);
+ const native=restored as unknown as {resolveBattlePhase():void;finishBattleRound():void;startRound(round:number,state:typeof s,startingSeat:number):void};
+ native.finishBattleRound();native.startRound(9,restored.state,1);
+ expect(restored.state.cards.find(c=>c.instanceId===remaining)?.zone).toBe('attack_area');
+ for(const p of restored.state.players)p.locationId=['p1','p2'].includes(p.id)?'miyama_town':'magic_workshop';
+ const later=restored.state.abilityRuntime!;
+ for(const c of restored.state.cards.filter(c=>c.ownerPlayerId==='p2'&&later.pack.cards[c.definitionId]?.cardType==='basic_attack')){
+  c.zone='attack_area';c.visibility={scope:'public'};later.cardState[c.instanceId]={active:true,faceDown:false,playedRound:9};
+ }
+ restored.state.round.activePhase='battle';restored.state.round.prioritySeat=1;
+ native.resolveBattlePhase();
+ expect(restored.state.cards.find(c=>c.instanceId===remaining)?.zone).toBe('discard');
 });
 
 it.each([true,false])('probe: Astolfo S2 prevent-close costs three, logically payable by the Chalice=%s',async(cup)=>{

@@ -23470,12 +23470,12 @@ function processEventWithinDispatch(s: GameState, event: AbilityEvent, openingUp
       ...allParticipantIds.filter(id => !winners.includes(id)),
     ]);
     for (const id of battleNonWinners) {
-      for (const c of s.cards) {
-        if (c.controllerPlayerId === id && c.zone === 'attack_area' && active(s, c.instanceId) &&
-            r.cardState[c.instanceId]?.residualUntilBattleLoss === true) {
-          closeOwnAttack(s, id, c.instanceId,true);
-        }
-      }
+      // A single result closes only the earliest still-active copy of the granted unique effect.
+      const oldest = s.cards.filter(c => c.controllerPlayerId === id && c.zone === 'attack_area' &&
+        active(s, c.instanceId) && r.cardState[c.instanceId]?.residualUntilBattleLoss === true)
+        .sort((a, b) => (r.cardState[a.instanceId]?.playedAtSequence ?? Infinity) -
+          (r.cardState[b.instanceId]?.playedAtSequence ?? Infinity))[0];
+      if (oldest) closeOwnAttack(s, id, oldest.instanceId, true);
     }
     for (const id of losers) {
       processEvent(s, { ...event, id: `${event.id}:defeat:${id}`, type: CONTROLLER_DEFEATED_TRIGGER, playerId: id });
@@ -24196,7 +24196,7 @@ function projectCardResidualMeta(
   const hasBoardAnchor = typeof physicalState?.boardLocationId === 'string' && physicalState.boardLocationId.length > 0;
   const temporaryCommanderResidue = hasCommanderResidue(s, c);
   const timedRetention = hasTimedAttackRetention(s,c);
-  if (!hasBoardAnchor && !residualAbility && !temporaryCommanderResidue && !timedRetention) return undefined;
+  if (!hasBoardAnchor && !residualAbility && !temporaryCommanderResidue && !timedRetention && physicalState?.residualUntilBattleLoss !== true) return undefined;
   const controllerId = c.controllerPlayerId ?? c.ownerPlayerId;
   const bindingTarget: ResidualBindingTarget = hasBoardAnchor
     ? { kind: 'location', locationId: physicalState!.boardLocationId! }
