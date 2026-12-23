@@ -200,6 +200,16 @@ describe('match websocket server', () => {
     const revision=session.getPlayerView('p7').revision;
     const command={type:'client:end_turn',requestId:'end-round',expectedRevision:revision};
     inbox.socket.send(JSON.stringify(command));
+    const decisionProjection=await inbox.next(m=>m.type==='server:projection'&&m.projection.match?.phase==='round_end'&&m.projection.match.view.legalActions.some(a=>a.type==='choose_target'));
+    if(decisionProjection.type!=='server:projection'||!decisionProjection.projection.match)throw new Error('Expected a round-end decision');
+    const decisionView=decisionProjection.projection.match.view;
+    const removal=decisionView.legalActions.find(a=>a.type==='choose_target'&&a.decisionId.startsWith('india-cycle-removal-'));
+    if(removal?.type!=='choose_target')throw new Error('Expected the native India removal decision');
+    expect(decisionProjection.projection.viewer.playerId).toBe('p7');
+    expect([removal.min,removal.max]).toEqual([1,1]);
+    expect(removal.candidates.length).toBeGreaterThan(0);
+    inbox.socket.send(JSON.stringify({type:'client:dispatch_command',requestId:'india-round-end',expectedRevision:decisionView.revision,
+      command:{type:'choose_target',decisionId:removal.decisionId,selectedIds:[removal.candidates[0]!]}}));
     await inbox.next(m=>m.type==='server:projection'&&m.projection.match?.round===2);
     expect(session.state.round).toMatchObject({roundNumber:2,prioritySeat:2,startingSeat:2});
     const before=session.serializeSession();
@@ -768,8 +778,19 @@ describe('match websocket server', () => {
       expect(JSON.stringify(projection)).not.toContain(host.reconnectToken);
       expect(JSON.stringify(projection)).not.toContain(playerTwo.reconnectToken);
     }
-    expect(hostPrivateCards.some(id => p2Projection.projection.match?.view.cards.some(card => card.instanceId === id))).toBe(false);
-    expect(p2PrivateCards.some(id => hostProjection.projection.match?.view.cards.some(card => card.instanceId === id))).toBe(false);
+    // Both viewers may inspect the same public native skill, but never the other seat's private cards.
+    const hostMatch=hostProjection.projection.match!, otherMatch=p2Projection.projection.match!;
+    const beast=hostMatch.view.cards.find(c=>c.ownerPlayerId==='p1'&&c.definitionId==='master.chaos.skill.s1'&&c.zone==='skill'&&c.publiclyVisible===true&&c.faceDown!==true);
+    expect(beast).toBeDefined();
+    const publicId=beast!.instanceId;
+    expect(hostPrivateCards).toContain(publicId);
+    expect(otherMatch.view.cards.find(c=>c.instanceId===publicId)).toMatchObject({definitionId:'master.chaos.skill.s1',publiclyVisible:true,zone:'skill'});
+    for(const [owner,opponent,ids] of [[hostMatch,otherMatch,hostPrivateCards],[otherMatch,hostMatch,p2PrivateCards]] as const){
+      const hand=owner.zones.find(z=>z.id==='hand')!.cardIds;
+      expect(hand.length).toBeGreaterThan(0);
+      const privateIds=new Set([...ids.filter(id=>id!==publicId),...hand,...owner.view.cards.filter(c=>ids.includes(c.instanceId)&&c.faceDown===true).map(c=>c.instanceId)]);
+      expect(opponent.view.cards.filter(c=>privateIds.has(c.instanceId))).toEqual([]);
+    }
 
     p2Socket.socket.send(JSON.stringify({ type: 'client:restore_replay', checkpointId: 'checkpoint:1' }));
     const rejection = await p2Socket.next((message) => message.type === 'server:error');
