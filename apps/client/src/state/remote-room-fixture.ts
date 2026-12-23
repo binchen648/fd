@@ -301,10 +301,21 @@ export function projectRemoteRoomFixture(
   const cardByInstance = new Map(cards.map(card => [card.instanceId, card]));
   const rulesById: Readonly<Record<string, { abilities: { id: string; printedClause?: string }[] } | undefined>>
     = contentLibrary.rules.cards;
+  const SION_TRAINING_SCHOOL_LABEL: Readonly<Record<string, string>> = {
+    'sion.s1.train-library': '图书馆',
+    'sion.s1.train-class-ex': '食堂',
+    'sion.s1.train-moon': '食堂',
+    'sion.s1.release-cafeteria': '食堂',
+    'sion.s1.train-gym': '体育馆',
+    'sion.s1.release-gym': '体育馆',
+  };
   const activationLabel = (instanceId: string, abilityId: string) => {
     const card = cardByInstance.get(instanceId);
     if (!card || card.name === '暗置卡') return '发动技能';
-    const title = card.name !== card.definitionId ? `发动「${card.name}」` : '发动技能';
+    const school = SION_TRAINING_SCHOOL_LABEL[abilityId];
+    const title = card.name !== card.definitionId
+      ? `发动「${card.name}${school ? ` · ${school}` : ''}」`
+      : '发动技能';
     if (abilityId === 'musashi.granted-mastery') return title + ' · 极意（花费2魔力打出）';
     if (abilityId === 'musashi.granted-peak') return title + ' · 登峰（花费2魔力，基本威力翻倍）';
     const clause = hasMatchingCatalog
