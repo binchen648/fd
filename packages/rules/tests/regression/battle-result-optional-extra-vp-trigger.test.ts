@@ -1,155 +1,126 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-
-import type { AuthoringAbility } from '../../src/ability/types';
 import * as rules from '../../src/index';
+import type { AuthoringAbility } from '../../src/ability/types';
 import { createSeededGameState } from '../../src/tools/seeded-state';
 
-const raw = JSON.parse(readFileSync('data/authoring/servants/servant.artoria-alt.json', 'utf8'));
-const SOURCE_ID = 'b19-artoria-alt-resistance';
-const BASE_ID = 'sc-artoria-alt-3.noble-bloom';
-const EXTRA_ID = 'sc-artoria-alt-3.noble-bloom-extra-vp';
-
-function synthetic(): AuthoringAbility {
+function legacyExtraVp(threshold = 4, amount = 1): AuthoringAbility {
   return {
-    id: 'synthetic.optional-post-result-extra-vp',
-    kind: 'optional_trigger',
-    printedClause: 'synthetic',
+    id: 'legacy.optional-extra-vp', kind: 'optional_trigger', printedClause: 'legacy',
     activation: { phase: 'combat', trigger: 'after_battle_result_determined' },
     conditions: [
       { type: 'controller_played_highest_cost_noble_phantasm_in_battle_this_round' },
-      { type: 'highest_cost_noble_phantasm_cost_at_least', value: 4 },
+      { type: 'highest_cost_noble_phantasm_cost_at_least', value: threshold },
     ],
-    targets: [], cost: [], creates: [], ruleModifiers: [], lifecycle: {},
-    responseWindow: { opens: 'after_battle_result_determined' }, limit: {}, visibility: {},
-    effects: [{ type: 'adjust_victory_points', player: 'controller', amount: 1 }],
+    targets: [], cost: [], creates: [], ruleModifiers: [], lifecycle: {}, limit: {}, visibility: {},
+    responseWindow: { opens: 'after_battle_result_determined', order: 'turn_order', passBehavior: 'decline_this_window' },
+    effects: [{ type: 'adjust_victory_points', player: 'controller', amount }],
     execution: { mode: 'automatic', allowedOperations: [] },
-  };
+  } as AuthoringAbility;
 }
 
-function setup(cost: number, archive = raw) {
+const library = JSON.parse(readFileSync('data/generated/fd-playtest-v1.content-library.json', 'utf8'));
+const legacyRaw = JSON.parse(readFileSync('data/authoring/servants/servant.artoria-alt.json', 'utf8'));
+const LEGACY_CARD = 'servant.artoria-alt.skill.sc-artoria-alt-3';
+
+function legacyState(ability: AuthoringAbility, resultId = 'b19-legacy-result') {
+  const pack = rules.loadAuthoringJson(legacyRaw);
+  pack.cards[LEGACY_CARD]!.abilities = [ability];
+  pack.cards[LEGACY_CARD]!.cardFace.attributes = ['宝具'];
   const state = createSeededGameState({ activeSeats: [1, 2] });
   state.cards = [];
   state.round.activePhase = 'battle';
-  state.players[0]!.servantCardId = archive.id;
+  state.players[0]!.servantCardId = legacyRaw.id;
   state.players[0]!.vp = 4;
-  rules.initializeAbilityRuntime(state, rules.loadAuthoringJson(archive), { seed: 1919 });
-  state.cards.push({
-    instanceId: SOURCE_ID,
-    definitionId: 'servant.artoria-alt.skill.sc-artoria-alt-3',
-    ownerPlayerId: 'p1', controllerPlayerId: 'p1', zone: 'skill',
-    visibility: { scope: 'owner_only', ownerPlayerId: 'p1' },
-  });
-  state.abilityRuntime!.noblePhantasmCostsThisRound.p1 = cost > 0 ? [{ cardId: 'b19-np', cost }] : [];
+  rules.initializeAbilityRuntime(state, pack, { seed: 1919 });
+  state.cards.push(
+    { instanceId: 'b19-legacy-source', definitionId: LEGACY_CARD, ownerPlayerId: 'p1', controllerPlayerId: 'p1',
+      zone: 'skill', visibility: { scope: 'owner_only', ownerPlayerId: 'p1' } },
+    { instanceId: 'b19-legacy-np', definitionId: LEGACY_CARD, ownerPlayerId: 'p1', controllerPlayerId: 'p1',
+      zone: 'attack_area', visibility: { scope: 'public' } },
+  );
+  const r = state.abilityRuntime!;
+  r.cardState['b19-legacy-np'] = { active: true, faceDown: false, playedRound: state.round.roundNumber, paidManaOnPlay: 5 };
+  r.attackPlayFacts = [{ instanceId: 'b19-legacy-np', definitionId: LEGACY_CARD, playerId: 'p1',
+    round: state.round.roundNumber, faceDown: false }];
+  r.trustedBattleResultSnapshots = {
+    [resultId]: {
+      battlePhaseResolutionId: 'battle-phase:1', battleId: 'battle-phase:1:battle:shinto:1', resultId,
+      battlefieldId: 'shinto', battleParticipantIds: ['p1', 'p2'], winners: ['p1'], loserIds: ['p2'],
+      battleParticipantPowers: { p1: 3, p2: 0 },
+    },
+  } as typeof r.trustedBattleResultSnapshots;
   return state;
 }
 
-function event(id = 'b19-result', participants = ['p1', 'p2']) {
+function legacyResultEvent(id = 'b19-legacy-result') {
   return {
-    id,
-    type: 'after_battle_result_determined' as const,
-    battlePhaseResolutionId: 'battle-phase:1',
-    battleId: 'battle-phase:1:battle:shinto:1',
-    resultId: id,
-    battleParticipantIds: participants,
-    battlefieldId: 'shinto',
-    battleResult: { winners: [participants[0]!], loserIds: [participants[1]!] },
+    id, type: 'after_battle_result_determined' as const,
+    battlePhaseResolutionId: 'battle-phase:1', battleId: 'battle-phase:1:battle:shinto:1',
+    resultId: id, battleParticipantIds: ['p1', 'p2'], battlefieldId: 'shinto',
+    battleResult: { winners: ['p1'], loserIds: ['p2'] },
   };
 }
 
-function action(state: ReturnType<typeof setup>, abilityId: string) {
-  return rules.getLegalActions(state, 'p1').find((candidate) =>
-    candidate.type === 'resolve_response' && candidate.abilityId === abilityId);
-}
+const splitCards = [
+  ['master.sion.skill.new-chaldea.magic-resistance-saber', 'sion.new-chaldea.magic-resistance-saber.noble-bloom'],
+  ['servant.arthur.skill.sc-arthur-3', 'sc-arthur-3.noble-bloom'],
+  ['servant.artoria-alt.skill.sc-artoria-alt-3', 'sc-artoria-alt-3.noble-bloom'],
+  ['servant.saber.skill.sc-saber-1', 'sc-saber-1.noble-bloom'],
+] as const;
 
-function decline(state: ReturnType<typeof setup>) {
-  return rules.getLegalActions(state, 'p1').find((candidate) => candidate.type === 'decline_this_window');
-}
-
-describe('P3-B19 optional post-result extra +1 VP trigger', () => {
-  it('classifies only the exact identity-free two-condition threshold semantic', () => {
-    const ability = synthetic();
-    expect(rules.isOptionalBattleResultExtraVpTriggerSemantic(ability)).toBe(true);
-    const renamed = structuredClone(ability); renamed.id = 'renamed.extra-vp';
-    expect(rules.isOptionalBattleResultExtraVpTriggerSemantic(renamed)).toBe(true);
-
-    const threshold = structuredClone(ability); threshold.conditions[1]!.value = 3;
-    expect(rules.isOptionalBattleResultExtraVpTriggerSemantic(threshold)).toBe(false);
-    const amount = structuredClone(ability); amount.effects[0]!.amount = 2;
-    expect(rules.isOptionalBattleResultExtraVpTriggerSemantic(amount)).toBe(false);
-    const extra = structuredClone(ability); extra.conditions.push({ type: 'controller_won_battle' });
-    expect(rules.isOptionalBattleResultExtraVpTriggerSemantic(extra)).toBe(false);
-    const trigger = structuredClone(ability); trigger.activation.trigger = 'after_controller_wins_battle';
-    expect(rules.isOptionalBattleResultExtraVpTriggerSemantic(trigger)).toBe(false);
-  });
-
-  it('keeps base and extra VP as two independent optional +1 responses for cost 4+', () => {
-    const state = setup(4);
-    const result = event();
-    rules.processAbilityEvent(state, result);
-
-    expect(action(state, BASE_ID)).toBeTruthy();
-    expect(state.players[0]!.vp).toBe(4);
-    expect(rules.dispatchAbilityCommand(state, 'p1', action(state, BASE_ID)!).ok).toBe(true);
-    expect(state.players[0]!.vp).toBe(5);
-
-    expect(action(state, EXTRA_ID)).toBeTruthy();
-    expect(rules.dispatchAbilityCommand(state, 'p1', action(state, EXTRA_ID)!).ok).toBe(true);
-    expect(state.players[0]!.vp).toBe(6);
-
-    const typed = state.abilityRuntime!.events.filter((entry) => entry.type === 'victory_points_adjusted');
-    expect(typed).toEqual(expect.arrayContaining([
-      expect.objectContaining({ abilityId: BASE_ID, playerId: 'p1', delta: 1 }),
-      expect.objectContaining({ abilityId: EXTRA_ID, playerId: 'p1', delta: 1 }),
-    ]));
-
-    rules.processAbilityEvent(state, result);
-    expect(action(state, BASE_ID)).toBeUndefined();
-    expect(action(state, EXTRA_ID)).toBeUndefined();
-    expect(state.players[0]!.vp).toBe(6);
-  });
-
-  it('allows declining the extra response without undoing the independently accepted base +1', () => {
-    const state = setup(4);
-    rules.processAbilityEvent(state, event('b19-decline-extra'));
-    expect(rules.dispatchAbilityCommand(state, 'p1', action(state, BASE_ID)!).ok).toBe(true);
-    expect(state.players[0]!.vp).toBe(5);
-    expect(action(state, EXTRA_ID)).toBeTruthy();
-    expect(decline(state)).toBeTruthy();
-    expect(rules.dispatchAbilityCommand(state, 'p1', decline(state)!).ok).toBe(true);
-    expect(state.players[0]!.vp).toBe(5);
-    expect(state.abilityRuntime!.events.some((entry) =>
-      entry.type === 'victory_points_adjusted' && entry.abilityId === EXTRA_ID)).toBe(false);
-  });
-
-  it('does not expose the extra response below threshold, without removing valid base B18 behavior', () => {
-    const state = setup(3);
-    rules.processAbilityEvent(state, event('b19-below-threshold'));
-    expect(action(state, BASE_ID)).toBeTruthy();
-    expect(action(state, EXTRA_ID)).toBeUndefined();
-  });
-
-  it('does not expose B19 for an unrelated battlefield and fails closed for malformed same-family threshold', () => {
-    const unrelated = setup(4);
-    rules.processAbilityEvent(unrelated, event('b19-unrelated', ['p5', 'p6']));
-    expect(action(unrelated, BASE_ID)).toBeUndefined();
-    expect(action(unrelated, EXTRA_ID)).toBeUndefined();
-
-    const malformed = structuredClone(raw);
-    const source = malformed.cards.find((card: { id: string }) => card.id === 'servant.artoria-alt.skill.sc-artoria-alt-3');
-    const ability = source.abilities.find((candidate: { id: string }) => candidate.id === EXTRA_ID);
-    ability.conditions[1].value = 5;
-    const state = setup(5, malformed);
-    rules.processAbilityEvent(state, event('b19-malformed'));
-    expect(action(state, BASE_ID)).toBeTruthy();
-    expect(rules.dispatchAbilityCommand(state, 'p1', action(state, BASE_ID)!).ok).toBe(true);
-    expect(action(state, EXTRA_ID)).toBeTruthy();
+describe('Noble Bloom extra VP auto settlement contract', () => {
+  it('fails closed atomically for a malformed same-family legacy threshold', () => {
+    const malformed = legacyExtraVp(5, 1);
+    const event = legacyResultEvent('b19-malformed-threshold');
+    const state = legacyState(malformed, event.id);
+    rules.processAbilityEvent(state, event);
+    const action = rules.getLegalActions(state, 'p1').find((candidate) =>
+      candidate.type === 'resolve_response' && candidate.abilityId === malformed.id);
+    expect(action).toBeTruthy();
     rules.projectAbilityState(state, 'p1');
     const before = JSON.stringify(state);
-    const result = rules.dispatchAbilityCommand(state, 'p1', action(state, EXTRA_ID)!);
+    const result = rules.dispatchAbilityCommand(state, 'p1', action!);
     expect(result.ok).toBe(false);
     expect(result.rejection).toMatchObject({ code: 'resolution_failed', message: 'Unsupported optional battle-result VP semantic shape' });
     expect(JSON.stringify(state)).toBe(before);
-    expect(state.players[0]!.vp).toBe(5);
+    expect(state.players[0]!.vp).toBe(4);
+    expect(state.abilityRuntime!.events.some((event) => event.type === 'victory_points_adjusted')).toBe(false);
+  });
+
+  it('keeps legacy extra-VP threshold and amount compatibility fail-closed', () => {
+    expect(rules.isOptionalBattleResultExtraVpTriggerSemantic(legacyExtraVp(4, 1))).toBe(true);
+    expect(rules.isOptionalBattleResultExtraVpTriggerSemantic(legacyExtraVp(5, 1))).toBe(false);
+    expect(rules.isOptionalBattleResultExtraVpTriggerSemantic(legacyExtraVp(4, 2))).toBe(false);
+    expect(rules.isOptionalBattleResultVpTriggerSemantic(legacyExtraVp(4, 1))).toBe(false);
+  });
+
+  it.each(splitCards)('%s settles base +1 and threshold +1 automatically, without optional responses', (cardId, baseId) => {
+    const card = library.rules.cards[cardId];
+    const settle = card.abilities.find((a: any) => a.id === `${baseId}.settle`);
+    const extra = card.abilities.find((a: any) => a.id === `${baseId}-extra-vp`);
+    expect(settle).toMatchObject({ kind: 'forced_trigger', activation: { trigger: 'after_battle_result_determined' }, responseWindow: {} });
+    expect(extra).toMatchObject({ kind: 'forced_trigger', activation: { trigger: 'after_battle_result_determined' }, responseWindow: {} });
+    for (const ability of [settle, extra]) {
+      expect(ability.conditions).toContainEqual({ type: 'source_phase_ability_used_this_round', abilityId: baseId });
+      expect(ability.conditions).toContainEqual({ type: 'controller_played_highest_cost_noble_phantasm_in_battle_this_round' });
+    }
+    expect(extra.conditions).toContainEqual({ type: 'highest_cost_noble_phantasm_cost_at_least', value: 4 });
+    for (const ability of [settle, extra]) expect(ability.effects).toEqual([{ type: 'adjust_victory_points', player: 'controller', amount: 1 }]);
+  });
+
+  it('keeps one combined branch effect for the branch-form cards', () => {
+    for (const [cardId, baseId] of [
+      ['servant.altera.skill.sc-altera-3', 'sc-altera-3.noble-bloom'],
+      ['servant.bedivere.skill.sc-bedivere-1', 'sc-bedivere-1.noble-bloom'],
+      ['servant.gawain.skill.sc-gawain-3', 'sc-gawain-3.noble-bloom'],
+      ['servant.mordred.skill.sc-mordred-3', 'sc-mordred-3.noble-bloom'],
+      ['servant.saitou.skill.sc-saitou-1', 'sc-saitou-1.noble-bloom'],
+    ] as const) {
+      const card = library.rules.cards[cardId];
+      const settle = card.abilities.find((a: any) => a.id === `${baseId}.settle`);
+      expect(settle.effects[0].type).toBe('branch');
+      expect(settle.effects[0].branches[0].if).toEqual({ type: 'highest_cost_noble_phantasm_cost_at_least', value: 4 });
+    }
   });
 });
