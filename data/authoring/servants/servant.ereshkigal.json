@@ -191,15 +191,9 @@
         "basePower": 0
       },
       "playTiming": {
-        "phase": "action",
-        "window": "controller_play_card_window"
+        "mode": "ability_only"
       },
-      "playRequirements": [
-        {
-          "type": "skill_zone_mana_at_least",
-          "value": 8
-        }
-      ],
+      "playRequirements": [],
       "abilities": [
         {
           "id": "sc-ereshkigal-2.netherworld-protection",

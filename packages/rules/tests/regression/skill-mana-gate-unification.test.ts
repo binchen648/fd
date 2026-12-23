@@ -85,12 +85,18 @@ function playSkillAndConfirm(session: ReturnType<typeof createMatchSession>, def
 }
 
 describe('Unified 8-mana skill-zone gate', () => {
+  it('Kayneth cannot turn Netherworld Protection into an attack by ignoring the mana threshold', () => {
+    const { session, getP1 } = createActionSession('master.kayneth', 'servant.ereshkigal');
+    getP1().mana = 7;
+    expect(playSkillAndConfirm(session, 'servant.ereshkigal.skill.sc-ereshkigal-2').ok).toBe(false);
+    expect(getP1().mana).toBe(7);
+  });
+
   it.each([
     { servant: 'servant.artoriac', cardId: 'servant.artoriac.skill.sc-artoriac-1', cost: 3 },
     { servant: 'servant.artoriac', cardId: 'servant.artoriac.skill.sc-artoriac-2', cost: 3 },
     { servant: 'servant.artoriac', cardId: 'servant.artoriac.skill.sc-artoriac-3', cost: 0 },
     { servant: 'servant.ereshkigal', cardId: 'servant.ereshkigal.skill.sc-ereshkigal-1', cost: 3 },
-    { servant: 'servant.ereshkigal', cardId: 'servant.ereshkigal.skill.sc-ereshkigal-2', cost: 0 },
     { servant: 'servant.ereshkigal', cardId: 'servant.ereshkigal.skill.sc-ereshkigal-3', cost: 7 },
     { servant: 'servant.kintoki', cardId: 'servant.kintoki.skill.sc-kintoki-3', cost: 5 },
   ])('Kayneth allows playing $cardId at 7 mana and still deducts actual cost $cost', ({ servant, cardId, cost }) => {

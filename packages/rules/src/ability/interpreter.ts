@@ -8550,7 +8550,7 @@ function collectLegalActions(s: GameState, playerId: string): LegalAction[] {
   if (pending) {
     if (pending.controllerId !== playerId || !hasPendingDecisionReadShape(pending)) return [];
     if (sealedActivationChoice(s,pending) || unpaidPendingRulerGrant(s,pending)) return [{type:'choose_target',decisionId:pending.id,candidates:[],min:0,max:0}];
-    const projectedCandidates = pending.context.abilityId===DIVINE_OCEAN_ACTION ? (validOceanDecision(s,pending)?pending.candidates:[]) : summerExchanges[pending.context.abilityId] ? (validSummerExchangeDecision(s,pending)?pending.candidates:[]) : pending.interaction?.kind==='ruler_seal_move_v1' ? rulerSealPendingMoveCandidates(s,pending) : isBeastDecision(pending) ? (expectedChaosBeastDecision(s,pending)?.candidates??[]) : pending.target.id==='direct_ruler_seal_option' ? (directSealOffer(s,pending.context.directRulerSealId??'',playerId)?.candidates??[]) : pending.context.abilityId===SKADI_HURRICANE ? skadiHurricaneDecisionOptions(s,pending) : pending.context.abilityId===CARMILLA_TORTURE ? carmillaDarkSlots(s,pending.context) : pending.target.id === MOLAY_CLOSE_TARGET ? molayCloseOptions(s,pending.context) : pending.target.id === RYOUMA_EXTRA_PLAY ? ryoumaExtraPlayOptions(s,pending.context) : pending.target.id === RYOUMA_DRAGON_DISCARD ? ryoumaDiscardOptions(s, playerId) : isNurseryGriefDecision(pending) ? nurseryGriefPendingOptions(s, pending) : [slotRewardTarget,castlePick,slayerChoice,jinChoose,jinResolve,jinAmount].includes(str(pending.target.id)) || pending.target.id===durgaTarget || pending.target.id===hassanVarTarget || pending.interaction || pending.sharedAttackPayment || pending.amakusaDeploymentEntry || pending.skillUseGuard || isIshtarChoice(pending) || pending.target.id===BRYN_TARGET || pending.target.id===ECHO_COLLECTION_CHOICE || pending.target.id===ECHO_HUNT_CHOICE ? pending.candidates : candidates(s, pending.context, pending.target);
+    const projectedCandidates = pending.context.abilityId === MORDRED_HELM_PLAY ? mordredHelmPendingCandidates(s, pending) : pending.context.abilityId===DIVINE_OCEAN_ACTION ? (validOceanDecision(s,pending)?pending.candidates:[]) : summerExchanges[pending.context.abilityId] ? (validSummerExchangeDecision(s,pending)?pending.candidates:[]) : pending.interaction?.kind==='ruler_seal_move_v1' ? rulerSealPendingMoveCandidates(s,pending) : isBeastDecision(pending) ? (expectedChaosBeastDecision(s,pending)?.candidates??[]) : pending.target.id==='direct_ruler_seal_option' ? (directSealOffer(s,pending.context.directRulerSealId??'',playerId)?.candidates??[]) : pending.context.abilityId===SKADI_HURRICANE ? skadiHurricaneDecisionOptions(s,pending) : pending.context.abilityId===CARMILLA_TORTURE ? carmillaDarkSlots(s,pending.context) : pending.target.id === MOLAY_CLOSE_TARGET ? molayCloseOptions(s,pending.context) : pending.target.id === RYOUMA_EXTRA_PLAY ? ryoumaExtraPlayOptions(s,pending.context) : pending.target.id === RYOUMA_DRAGON_DISCARD ? ryoumaDiscardOptions(s, playerId) : isNurseryGriefDecision(pending) ? nurseryGriefPendingOptions(s, pending) : [slotRewardTarget,castlePick,slayerChoice,jinChoose,jinResolve,jinAmount].includes(str(pending.target.id)) || pending.target.id===durgaTarget || pending.target.id===hassanVarTarget || pending.interaction || pending.sharedAttackPayment || pending.amakusaDeploymentEntry || pending.skillUseGuard || isIshtarChoice(pending) || pending.target.id===BRYN_TARGET || pending.target.id===ECHO_COLLECTION_CHOICE || pending.target.id===ECHO_HUNT_CHOICE ? pending.candidates : candidates(s, pending.context, pending.target);
     return pending.controllerId === playerId
       ? [{ type: 'choose_target', decisionId: pending.id, candidates: [...projectedCandidates], min: pending.min, max: pending.max }]
       : [];
@@ -15655,6 +15655,10 @@ function finishSakuraCorrosion(s:GameState,d:PendingDecision,selected:string[]):
 }
 
 export function isCanonicalGenericPendingDecisionForRestore(s: GameState, decision: PendingDecision): boolean {
+  if (decision.target.id === SAITOU_FLAG_CLOSE_ATTRIBUTE) {
+    const expected = saitouFlagCloseDecision(s, decision.id);
+    return !!expected && exactRestoreValue(expected, decision);
+  }
   if (decision.context.abilityId===RYUUNOSUKE_BLASPHEMER || decision.target.id===RYUUNOSUKE_BLASPHEMER_TARGET) return validRyuunosukeBlasphemerDecision(s,decision);
   if (decision.context.abilityId===RYUUNOSUKE_SIPHON || decision.target.id===RYUUNOSUKE_SIPHON_TARGET) return validRyuunosukeSiphonDecision(s,decision);
   if(decision.target.id===SAKURA_CORROSION_CHOICE||decision.context.abilityId===SAKURA_CORROSION_ABILITY){
@@ -16735,11 +16739,38 @@ function mordredHelmDecisionShape(s:GameState,ctx:EffectContext,targetId?:string
   const target=mordredHelmBurstTarget(s,ctx.controllerId,targetId);
   return {target,candidates:nodes(target.options).map(option=>str(option.id))};
 }
+/** The paid-play and X stages are not ordinary zone selectors. Never expand the opening offer. */
+function mordredHelmPendingCandidates(s: GameState, d: PendingDecision): string[] {
+  const targetId = d.target.id === MORDRED_HELM_VALUE ? d.context.selections[MORDRED_HELM_TARGET]?.[0] : undefined;
+  const live = mordredHelmDecisionShape(s, d.context, targetId);
+  return live && live.target.id === d.target.id && d.controllerId === d.context.controllerId
+    ? d.candidates.filter(id => live.candidates.includes(id)) : [];
+}
 function stageMordredHelmDecision(s:GameState, ctx:EffectContext,targetId?:string) {
   const shape=mordredHelmDecisionShape(s,ctx,targetId);
   if(!shape || runtime(s).pendingDecision) reject('no_legal_target','No paid Mordred helm play is available');
   runtime(s).pendingDecision={id:nextId(s,'mordred-helm'),controllerId:ctx.controllerId,
     target:shape.target,candidates:shape.candidates,min:0,max:1,context:structuredClone(ctx),remainingEffects:[]};
+}
+export function isMordredHelmOffer(d: PendingDecision): boolean {
+  return d.context.abilityId === MORDRED_HELM_PLAY && [MORDRED_HELM_TARGET,MORDRED_HELM_VALUE].includes(str(d.target.id));
+}
+/** Only for the server-owned live decision or an authenticated current snapshot. */
+export function isOwnedMordredHelmOffer(s: GameState,d: PendingDecision): boolean {
+  if (!isMordredHelmOffer(d) || d.controllerId !== d.context.controllerId || d.interaction ||
+      d.remainingEffects.length || d.min !== 0 || d.max !== 1 || !/^mordred-helm-[1-9][0-9]*$/.test(d.id) ||
+      !d.candidates.length || new Set(d.candidates).size !== d.candidates.length) return false;
+  const source = s.cards.find(c=>c.instanceId===d.context.sourceCardId);
+  if (!source || source.ownerPlayerId!==d.controllerId || !restoredAbility(s,source.instanceId,MORDRED_HELM_PLAY) ||
+      d.context.event || Object.keys(d.context.variables).length) return false;
+  if (d.target.id === MORDRED_HELM_TARGET) return exactRestoreValue(d.target,mordredHelmCardTarget) &&
+    !Object.keys(d.context.selections).length && d.candidates.every(id=>id!==source.instanceId &&
+      s.cards.some(c=>c.instanceId===id && c.ownerPlayerId===d.controllerId));
+  const ids=d.context.selections[MORDRED_HELM_TARGET];
+  return Object.keys(d.context.selections).length===1 && ids?.length===1 &&
+    s.cards.some(c=>c.instanceId===ids[0] && c.ownerPlayerId===d.controllerId && c.definitionId===MORDRED_NP) &&
+    d.candidates.length<=11 && d.candidates.every((id,i)=>id==='mordred-helm-x:'+i) &&
+    exactStringSequence(nodes(d.target.options).map(o=>str(o.id)),d.candidates);
 }
 function validMordredHelmDecision(s:GameState,d:PendingDecision):boolean {
   const targetId=d.target.id===MORDRED_HELM_VALUE?d.context.selections[MORDRED_HELM_TARGET]?.[0]:undefined;
@@ -16890,17 +16921,60 @@ function validIshtarCrownContinuation(s:GameState):boolean {
 }
 type HassanForcedActions={actor:string;source:string;round:number;cards:string[];done:string[]};
 const hassanVarTarget='hassan-forced-action-value';
-function saitouFlagBasic(s:GameState,id:string):boolean{
-  return definition(s,id)?.cardType==='basic_attack'&&getEffectiveCardAttributes(s,id).some(a=>a==='力量'||a==='迅捷');
+export const SAITOU_FLAG_CLOSE_ATTRIBUTE = 'saitou-flag-close-attribute';
+type SaitouFlagAttribute = '力量' | '迅捷';
+type SaitouFlagClose = { source:string; actor:string; round:number; attribute?:SaitouFlagAttribute };
+const SAITOU_FLAG_ATTRIBUTES: readonly SaitouFlagAttribute[] = ['力量','迅捷'];
+function saitouFlagBasic(s:GameState,id:string,attribute?:SaitouFlagAttribute):boolean{
+  if(definition(s,id)?.cardType!=='basic_attack')return false;
+  const attributes=getEffectiveCardAttributes(s,id);
+  if(attribute==='力量')return attributes.includes('力量');
+  if(attribute==='迅捷')return attributes.includes('迅捷')||attributes.includes('敏捷');
+  return attributes.some(a=>a==='力量'||a==='迅捷'||a==='敏捷');
+}
+function saitouFlagCloseAttributes(s:GameState,actor:string):SaitouFlagAttribute[]{
+  return SAITOU_FLAG_ATTRIBUTES.filter(attribute=>s.cards.some(c=>
+    c.zone==='attack_area'&&c.controllerPlayerId===actor&&active(s,c.instanceId)&&
+    !isCardCloseForbidden(s,c.instanceId)&&saitouFlagBasic(s,c.instanceId,attribute)));
+}
+function validSaitouFlagClose(s:GameState,q:unknown):q is SaitouFlagClose{
+  if(!q||typeof q!=='object')return false;
+  const keys=Object.keys(q).sort();
+  if(!exactRestoreValue(keys,['actor','round','source'])&&!exactRestoreValue(keys,['actor','attribute','round','source']))return false;
+  const row=q as Partial<SaitouFlagClose>;
+  return row.round===s.round.roundNumber&&typeof row.source==='string'&&typeof row.actor==='string'&&
+    (row.attribute===undefined||row.attribute==='力量'||row.attribute==='迅捷')&&
+    s.players.some(p=>p.id===row.actor)&&
+    s.cards.some(c=>c.instanceId===row.source&&definition(s,c.instanceId)?.abilities.some(a=>a.id==='sc-saitou-2.flag'));
+}
+function saitouFlagCloseDecision(s:GameState,id:string):PendingDecision|undefined{
+  const q=modeState(s).saitouFlagClose;
+  if(!/^saitou-flag-close-attribute-[1-9][0-9]*$/.test(id)||!validSaitouFlagClose(s,q)||q.attribute!==undefined)return;
+  const attributes=saitouFlagCloseAttributes(s,q.actor);
+  if(attributes.length!==2)return;
+  return {id,controllerId:q.actor,
+    target:{id:SAITOU_FLAG_CLOSE_ATTRIBUTE,type:'choice',count:{min:1,max:1},
+      options:attributes.map(attribute=>({id:attribute,label:attribute}))},
+    candidates:[...attributes],min:1,max:1,context:context(s,q.source,'sc-saitou-2.flag'),remainingEffects:[]};
 }
 function finishSaitouFlagClose(s:GameState):void{
-  const q=modeState(s).saitouFlagClose as {source:string;actor:string;round:number}|undefined;
+  const q=modeState(s).saitouFlagClose as SaitouFlagClose|undefined;
   if(!q)return;
   const r=runtime(s);if(r.pendingDecision||r.responseWindows.length||r.hostRequests.length)return;
-  if(q.round!==s.round.roundNumber || !s.cards.some(c=>c.instanceId===q.source && definition(s,c.instanceId)?.abilities.some(a=>a.id==='sc-saitou-2.flag')) ||
-     !s.players.some(p=>p.id===q.actor))reject('invalid_state','Invalid Flag close continuation');
+  if(!validSaitouFlagClose(s,q))reject('invalid_state','Invalid Flag close continuation');
+  if(q.attribute===undefined){
+    const attributes=saitouFlagCloseAttributes(s,q.actor);
+    if(!attributes.length){delete modeState(s).saitouFlagClose;return;}
+    if(attributes.length>1){
+      const decision=saitouFlagCloseDecision(s,nextId(s,'saitou-flag-close-attribute'));
+      if(!decision)reject('invalid_state','Flag close attribute choice unavailable');
+      r.pendingDecision=decision;
+      return;
+    }
+    q.attribute=attributes[0]!;
+  }
   for(const c of s.cards){
-    if(c.zone!=='attack_area'||c.controllerPlayerId!==q.actor||!active(s,c.instanceId)||!saitouFlagBasic(s,c.instanceId)||isCardCloseForbidden(s,c.instanceId))continue;
+    if(c.zone!=='attack_area'||c.controllerPlayerId!==q.actor||!active(s,c.instanceId)||!saitouFlagBasic(s,c.instanceId,q.attribute)||isCardCloseForbidden(s,c.instanceId))continue;
     closeOwnAttack(s,q.actor,c.instanceId);
     if(runtime(s).pendingDecision||runtime(s).responseWindows.length||runtime(s).hostRequests.length)return;
   }
@@ -24732,7 +24806,7 @@ export function projectAbilityState(s: GameState, viewerId: string): AbilityPlay
       const beastChoice = isBeastDecision(d) ? view.legalActions.find(
         action => action.type === 'choose_target' && action.decisionId === d.id,
       ) : undefined;
-      const projectedCandidates = unpaidRuler ? [] : isBeastDecision(d)
+      const projectedCandidates = unpaidRuler ? [] : d.context.abilityId === MORDRED_HELM_PLAY ? mordredHelmPendingCandidates(s, d) : isBeastDecision(d)
         ? (beastChoice?.type === 'choose_target' ? beastChoice.candidates : [])
         : d.interaction?.kind==='ruler_seal_move_v1'
         ? rulerSealPendingMoveCandidates(s,d) : d.context.abilityId===SKADI_HURRICANE ? skadiHurricaneDecisionOptions(s,d) : d.context.abilityId===CARMILLA_TORTURE ? carmillaDarkSlots(s,d.context) : d.target.id === MOLAY_CLOSE_TARGET ? molayCloseOptions(s,d.context) : d.target.id === RYOUMA_EXTRA_PLAY ? ryoumaExtraPlayOptions(s,d.context) : d.target.id === RYOUMA_DRAGON_DISCARD ? ryoumaDiscardOptions(s, viewerId) : isNurseryGriefDecision(d) ? nurseryGriefPendingOptions(s, d) : d.interaction || d.sharedAttackPayment || d.amakusaDeploymentEntry || d.skillUseGuard || isIshtarChoice(d) || d.target.id===BRYN_TARGET || d.target.id===COPY_CHOICE || d.target.id===STANCE_CHOICE || d.target.id===ECHO_COLLECTION_CHOICE || d.target.id===ECHO_HUNT_CHOICE ? d.candidates : candidates(s, d.context, d.target).filter(id => d.candidates.includes(id));
@@ -25260,6 +25334,17 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
           recordCopyableSkillUse(s,playerId,ctx.sourceCardId,copyUse);
         break;
       }
+      if(d.target.id===SAITOU_FLAG_CLOSE_ATTRIBUTE){
+        const expected=saitouFlagCloseDecision(s,d.id);
+        if(!expected||!exactRestoreValue(expected,d)||!Array.isArray(selected)||selected.length!==1||
+           !expected.candidates.includes(selected[0]!))reject('illegal_target','Choose Strength or Swift to close for the Flag');
+        const q=modeState(s).saitouFlagClose;
+        if(!validSaitouFlagClose(s,q)||q.attribute!==undefined)reject('invalid_state','Invalid Flag close continuation');
+        delete r.pendingDecision;
+        q.attribute=selected[0] as SaitouFlagAttribute;
+        finishSaitouFlagClose(s);
+        break;
+      }
       if (d.target.id === BATTLE_START_ORDER_TARGET) {
         const expected = battleStartOrderDecision(s,d.id);
         if (!expected || !exactRestoreValue(expected,d) || !Array.isArray(selected) ||
@@ -25508,8 +25593,11 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
         break;
       }
       if (d.context.abilityId===MORDRED_HELM_PLAY || [MORDRED_HELM_TARGET,MORDRED_HELM_VALUE].includes(str(d.target.id))) {
-        if (!validMordredHelmDecision(s,d) || !Array.isArray(selected) || selected.length>1 ||
-            selected.some(id=>!d.candidates.includes(id))) reject('illegal_target','Choose one current helm option or cancel');
+        // The server-owned opening offer stays frozen; prices and legal cards need not.
+        const live = mordredHelmPendingCandidates(s,d);
+        if (!isOwnedMordredHelmOffer(s,d) || !Array.isArray(selected) || selected.length>1 ||
+            selected.some(id=>!live.includes(id) || sasakiSilenceDenies(s,d.controllerId,d.context.sourceCardId,
+              abilityDefinition(s,d.context.sourceCardId,MORDRED_HELM_PLAY)))) reject('illegal_target','Choose one current helm option or cancel');
         delete r.pendingDecision;
         if (!selected.length) break;
         if (d.target.id===MORDRED_HELM_VALUE) {

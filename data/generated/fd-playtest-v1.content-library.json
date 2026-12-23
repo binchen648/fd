@@ -20387,9 +20387,6 @@
       "printedValue": 0,
       "printedCost": 0,
       "printedText": "位于此战场的玩家计算威力时，来自局势牌和事件牌的所有力量修正值乘以-1。每当有玩家部署于此战场时，埃列什基伽勒获得1点魔力。\n被动/行动阶段：埃列什基伽勒不受【冥界佑护】的影响。\n战斗阶段结束后将此牌放还于技能区。",
-      "timing": [
-        "action"
-      ],
       "capability": {
         "status": "HOST_ADJUDICATED",
         "hostRulingReason": "Compiled from authoring archive for product playtest display; detailed automation remains in the rules interpreter."
@@ -48397,15 +48394,9 @@
           "basePower": 0
         },
         "playTiming": {
-          "phase": "action",
-          "window": "controller_play_card_window"
+          "mode": "ability_only"
         },
-        "playRequirements": [
-          {
-            "type": "skill_zone_mana_at_least",
-            "value": 8
-          }
-        ],
+        "playRequirements": [],
         "abilities": [
           {
             "id": "sc-ereshkigal-2.netherworld-protection",
@@ -48574,8 +48565,8 @@
         ],
         "mode": "automatic",
         "ownerId": "servant.ereshkigal",
-        "playKind": "attack",
-        "destinationZone": "attack_area",
+        "playKind": "ability_only",
+        "destinationZone": "field",
         "initialZone": "skill"
       },
       "servant.ereshkigal.skill.sc-ereshkigal-3": {
@@ -94221,8 +94212,7 @@
             "responseWindow": {},
             "limit": {
               "type": "per_round",
-              "uses": 1,
-              "scope": "definition"
+              "uses": 1
             },
             "visibility": {},
             "execution": {
@@ -94265,8 +94255,7 @@
             "responseWindow": {},
             "limit": {
               "type": "per_round",
-              "uses": 1,
-              "scope": "definition"
+              "uses": 1
             },
             "visibility": {},
             "execution": {
@@ -109533,11 +109522,11 @@
       "master.ryuunosuke": "master.ryuunosuke.command-spell",
       "master.kuzuki": "master.kuzuki.command-spell"
     },
-    "definitionHash": "ceaf2507a3f4379b3608602e8fd81aa9fd73bdaa259b1eeab4179eca00a4c58f",
+    "definitionHash": "4c33985712f7add21b911a9dd2d230a654e9ad326200c6d009fbd46bbb59187e",
     "contentIdentity": {
       "packId": "fd-playtest-v1",
       "version": 1,
-      "definitionHash": "ceaf2507a3f4379b3608602e8fd81aa9fd73bdaa259b1eeab4179eca00a4c58f"
+      "definitionHash": "4c33985712f7add21b911a9dd2d230a654e9ad326200c6d009fbd46bbb59187e"
     },
     "sourceMap": {
       "master.kayneth.skill.double-master": {
