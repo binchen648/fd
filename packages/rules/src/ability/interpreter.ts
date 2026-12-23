@@ -4918,7 +4918,19 @@ function condition(s: GameState, ctx: EffectContext, c: RuleNode): boolean {
     case 'engaged_opponent_has_higher_victory_points':
       return phase(s) === 'combat' && !isClosedBattlefield(s, p.locationId) && (selectorPlayerIds(s, ctx, 'engaged_opponents_same_battlefield') ?? [])
         .some(id => player(s, id).vp > p.vp);
-    case 'controller_engaged_in_battle': return Array.isArray(ctx.event?.battleParticipantIds) && ctx.event.battleParticipantIds.includes(ctx.controllerId);
+    case 'controller_engaged_in_battle': {
+      const outcomes = ctx.event?.battleOutcomes;
+      if (Array.isArray(outcomes)) {
+        return outcomes.some(outcome =>
+          Array.isArray(outcome.participantPlayerIds) &&
+          outcome.participantPlayerIds.includes(ctx.controllerId) &&
+          (new Set(outcome.participantPlayerIds).size >= 2 ||
+            (isBattlefield(s, outcome.battlefieldId) && challengedEventAtController(s, ctx.controllerId))));
+      }
+      const participants = ctx.event?.battleParticipantIds;
+      return Array.isArray(participants) && participants.includes(ctx.controllerId) &&
+        (new Set(participants).size >= 2 || challengedEventAtController(s, ctx.controllerId));
+    }
     case 'card_placed_at_other_location': {
       const targetCardId = str(c.cardId);
       const currentLoc = p.locationId;
@@ -23550,12 +23562,12 @@ function processEventWithinDispatch(s: GameState, event: AbilityEvent, openingUp
       ...allParticipantIds.filter(id => !winners.includes(id)),
     ]);
     for (const id of battleNonWinners) {
-      for (const c of s.cards) {
-        if (c.controllerPlayerId === id && c.zone === 'attack_area' && active(s, c.instanceId) &&
-            r.cardState[c.instanceId]?.residualUntilBattleLoss === true) {
-          closeOwnAttack(s, id, c.instanceId,true);
-        }
-      }
+      // A single result closes only the earliest still-active copy of the granted unique effect.
+      const oldest = s.cards.filter(c => c.controllerPlayerId === id && c.zone === 'attack_area' &&
+        active(s, c.instanceId) && r.cardState[c.instanceId]?.residualUntilBattleLoss === true)
+        .sort((a, b) => (r.cardState[a.instanceId]?.playedAtSequence ?? Infinity) -
+          (r.cardState[b.instanceId]?.playedAtSequence ?? Infinity))[0];
+      if (oldest) closeOwnAttack(s, id, oldest.instanceId, true);
     }
     for (const id of losers) {
       processEvent(s, { ...event, id: `${event.id}:defeat:${id}`, type: CONTROLLER_DEFEATED_TRIGGER, playerId: id });
@@ -24276,7 +24288,7 @@ function projectCardResidualMeta(
   const hasBoardAnchor = typeof physicalState?.boardLocationId === 'string' && physicalState.boardLocationId.length > 0;
   const temporaryCommanderResidue = hasCommanderResidue(s, c);
   const timedRetention = hasTimedAttackRetention(s,c);
-  if (!hasBoardAnchor && !residualAbility && !temporaryCommanderResidue && !timedRetention) return undefined;
+  if (!hasBoardAnchor && !residualAbility && !temporaryCommanderResidue && !timedRetention && physicalState?.residualUntilBattleLoss !== true) return undefined;
   const controllerId = c.controllerPlayerId ?? c.ownerPlayerId;
   const bindingTarget: ResidualBindingTarget = hasBoardAnchor
     ? { kind: 'location', locationId: physicalState!.boardLocationId! }
