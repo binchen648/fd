@@ -4720,13 +4720,20 @@ function isPhysicalSkill(s: GameState, c: CardInstance): boolean {
     !isSkillCopyId(c.instanceId) && !runtime(s).cardState[c.instanceId]?.temporaryAttack;
 }
 
-// Skill face state is separate from true-name visibility or historical intel.
-function skillCurrentlyFaceUp(s: GameState, c: CardInstance): boolean {
+// Unified skill face-up gate: shared by play/activation rules, Helena lock,
+// Summer Enmatei/Pool Bar counts, all-skills-face-up triggers, and projection.
+export function skillCurrentlyFaceUp(s: GameState, c: CardInstance): boolean {
   const face = runtime(s).cardState[c.instanceId];
   if (['removed_from_game','deck','looked_cards'].includes(c.zone)) return false;
   if (['hand','discard'].includes(c.zone)) return c.visibility.scope === 'public' && face?.faceDown !== true;
-  return face?.faceDown !== true &&
-    (face?.revealedByFaceUpPlay === true || c.visibility.scope === 'public');
+  if (face?.faceDown === true) return false;
+  if (face?.revealedByFaceUpPlay === true || c.visibility.scope === 'public') return true;
+  if (c.zone === 'skill') {
+    if (isPublishedTrueNameSkillSlot(s, c) ||
+        (isOwnedNativeSkillSlot(s, c) && runtime(s).revealedServants.includes(c.ownerPlayerId))) return true;
+    if ((runtime(s).cardExposureLedger ?? []).some(e => e.instanceId === c.instanceId && e.scope === 'public')) return true;
+  }
+  return false;
 }
 
 /** Physical set of the current servant, not printed lookalikes, copies, linked or borrowed skills. */
@@ -5228,19 +5235,13 @@ function hasExactBoudicaWheelPlayLimit(d: AuthoringCard | undefined): boolean {
       a.execution.mode === 'automatic' && a.activation.trigger === 'on_use_declared' &&
       a.limit.type === 'per_game' && a.limit.scope === 'this_card' && a.limit.uses === 1);
 }
-function isSkillZoneFaceDown(s: GameState, target: CardInstance): boolean {
+export function isSkillZoneFaceDown(s: GameState, target: CardInstance): boolean {
   if (target.zone !== 'skill') return false;
   const d = definition(s, target.instanceId);
   if (!d || !['master_skill', 'servant_skill'].includes(d.cardType)) return false;
-  const r = runtime(s);
-  const face = r.cardState[target.instanceId];
-  if (face?.faceDown === true) return true;
-  if (face?.faceDown === false) return false;
-  if (d.cardType === 'master_skill') return false;
-  if (skillCurrentlyFaceUp(s, target)) return false;
-  if (isPublishedTrueNameSkillSlot(s, target) || r.revealedServants.includes(target.ownerPlayerId)) return false;
-  if ((r.cardExposureLedger ?? []).some(e => e.instanceId === target.instanceId && e.scope === 'public')) return false;
-  return true;
+  if (runtime(s).cardState[target.instanceId]?.faceDown === true) return true;
+  if (d.cardType === 'master_skill' && !target.generatedBy && d.initialPlacement !== 'outside_game') return false;
+  return !skillCurrentlyFaceUp(s, target);
 }
 function isFaceDownSkillPhaseAbilityAllowed(d: AuthoringCard | undefined, a: AuthoringAbility): boolean {
   if (!isVoluntaryAbilityUse(a) && a.kind !== 'phase_action' && a.kind !== 'optional_trigger') return true;
@@ -21778,7 +21779,8 @@ function executeAbilityMutable(s: GameState, ctx: EffectContext, livePhaseComman
 function finishCommittedAbility(s: GameState, ctx: EffectContext, a: AuthoringAbility): void {
   const committedSource = s.cards.find(c => c.instanceId === ctx.sourceCardId);
   if (committedSource && isSkillZoneFaceDown(s, committedSource) &&
-      (isVoluntaryAbilityUse(a) || a.kind === 'phase_action' || a.kind === 'optional_trigger')) {
+      ctx.event?.type !== 'game_start' && a.activation.trigger !== 'game_start' &&
+      a.kind !== 'declaration_reveal') {
     revealPositionCapabilitySource(s, ctx);
   }
   if (a.id === MELT_ABSORB && activeMeltAbsorbSource(s, ctx.sourceCardId, a)) {

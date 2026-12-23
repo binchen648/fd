@@ -74,6 +74,7 @@ it('P01-05 applies Helena to an exact shared location, not before declaration or
   expect(tokens(saved, 'aura.forbid_facedown_skill')).toHaveLength(1);
   const faceUp = structuredClone(saved.state);
   faceUp.abilityRuntime!.cardState[attack.instanceId]!.faceDown = false;
+  faceUp.abilityRuntime!.cardState[attack.instanceId]!.revealedByFaceUpPlay = true;
   expect(dispatchAbilityCommand(faceUp, target, quoted).ok).toBe(true);
   player(saved, caster).locationId = 'recon';
   expect(tokens(saved, 'aura.forbid_facedown_skill')).toHaveLength(0);

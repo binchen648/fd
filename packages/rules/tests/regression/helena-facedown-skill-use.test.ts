@@ -197,19 +197,41 @@ describe('Helena face-down skill use & global face-down skill rules', () => {
 
     const allowedMaster = rules.dispatchAbilityCommand(state, 'p2', { type: 'play_card', cardInstanceId: 'p2-master-skill' });
     expect(allowedMaster.ok, JSON.stringify(allowedMaster.rejection)).toBe(true);
+
+    // Explicitly flipped face-down master skill is blocked by Helena.
+    addUnplayedSkill(state, 'p2-master-facedown', MASTER_SKILL, 'p2');
+    state.abilityRuntime!.cardState['p2-master-facedown'] = { active: false, faceDown: true, playedRound: 0 };
+    const blockedMaster = rules.dispatchAbilityCommand(state, 'p2', { type: 'play_card', cardInstanceId: 'p2-master-facedown' });
+    expect(blockedMaster.ok).toBe(false);
+    expect(blockedMaster.rejection?.code).toBe('play_forbidden');
   });
 
   it('treats servant skills as face-up after true-name reveal or public exposure, unless explicitly flipped face-down again', () => {
     const revealed = setup();
-    addUnplayedSkill(revealed, 'p2-skill-a', SERVANT_SKILL, 'p2');
-    addUnplayedSkill(revealed, 'p2-skill-b', SERVANT_SKILL, 'p2');
+    const p2 = revealed.players.find((p) => p.id === 'p2')!;
+    p2.servantCardId = 'servant.helena';
+    const pack = revealed.abilityRuntime!.pack;
+    pack.cards['servant.helena.skill.sc-helena-1'] = { ...pack.cards[SERVANT_SKILL]!, id: 'servant.helena.skill.sc-helena-1', ownerId: 'servant.helena', initialZone: 'skill' } as typeof pack.cards[string];
+    pack.cards['servant.helena.skill.sc-helena-2'] = { ...pack.cards[SERVANT_SKILL]!, id: 'servant.helena.skill.sc-helena-2', ownerId: 'servant.helena', initialZone: 'skill' } as typeof pack.cards[string];
+    pack.characters = {
+      'servant.helena': {
+        id: 'servant.helena',
+        kind: 'servant',
+        name: '海伦娜',
+        cardIds: ['servant.helena.skill.sc-helena-1', 'servant.helena.skill.sc-helena-2', HELENA_ID],
+      },
+    };
+    const skillA = 'p2-servant.helena.skill.sc-helena-1';
+    const skillB = 'p2-servant.helena.skill.sc-helena-2';
+    addUnplayedSkill(revealed, skillA, 'servant.helena.skill.sc-helena-1', 'p2');
+    addUnplayedSkill(revealed, skillB, 'servant.helena.skill.sc-helena-2', 'p2');
     revealed.abilityRuntime!.revealedServants.push('p2');
-    revealed.abilityRuntime!.cardState['p2-skill-b'] = { active: false, faceDown: true, playedRound: 0 };
+    revealed.abilityRuntime!.cardState[skillB] = { active: false, faceDown: true, playedRound: 0 };
     activateHelena(revealed);
 
     prioritize(revealed, 'p2');
-    expect(rules.dispatchAbilityCommand(revealed, 'p2', { type: 'play_card', cardInstanceId: 'p2-skill-a' }).ok).toBe(true);
-    const flippedAgain = rules.dispatchAbilityCommand(revealed, 'p2', { type: 'play_card', cardInstanceId: 'p2-skill-b' });
+    expect(rules.dispatchAbilityCommand(revealed, 'p2', { type: 'play_card', cardInstanceId: skillA }).ok).toBe(true);
+    const flippedAgain = rules.dispatchAbilityCommand(revealed, 'p2', { type: 'play_card', cardInstanceId: skillB });
     expect(flippedAgain.ok).toBe(false);
     expect(flippedAgain.rejection?.code).toBe('play_forbidden');
 
@@ -284,5 +306,63 @@ describe('Helena face-down skill use & global face-down skill rules', () => {
     const played = rules.dispatchAbilityCommand(state, 'p2', { type: 'play_card', cardInstanceId: 'p2-plain-phase' });
     expect(played.ok, JSON.stringify(played.rejection)).toBe(true);
     expect(state.cards.find((c) => c.instanceId === 'p2-plain-phase')!.zone).toBe('attack_area');
+  });
+
+  it('keeps skills face-up even after true-name concealment, and aligns originalServantSkillFacePower with the unified gate', () => {
+    const state = setup();
+    const p2 = state.players.find((p) => p.id === 'p2')!;
+    p2.servantCardId = 'servant.helena';
+    const pack = state.abilityRuntime!.pack;
+    pack.cards['servant.helena.skill.sc-helena-1'] = { ...pack.cards[SERVANT_SKILL]!, id: 'servant.helena.skill.sc-helena-1', ownerId: 'servant.helena', initialZone: 'skill' } as typeof pack.cards[string];
+    pack.cards['servant.helena.skill.sc-helena-2'] = { ...pack.cards[SERVANT_SKILL]!, id: 'servant.helena.skill.sc-helena-2', ownerId: 'servant.helena', initialZone: 'skill' } as typeof pack.cards[string];
+    pack.cards[HELENA_ID] = { ...pack.cards[HELENA_ID]!, ownerId: 'servant.helena', initialZone: 'skill' } as typeof pack.cards[string];
+    pack.characters = {
+      'servant.helena': {
+        id: 'servant.helena',
+        kind: 'servant',
+        name: '海伦娜',
+        cardIds: ['servant.helena.skill.sc-helena-1', 'servant.helena.skill.sc-helena-2', HELENA_ID],
+      },
+    };
+    const s1 = 'p2-servant.helena.skill.sc-helena-1';
+    const s2 = 'p2-servant.helena.skill.sc-helena-2';
+    const s3 = `p2-${HELENA_ID}`;
+    addUnplayedSkill(state, s1, 'servant.helena.skill.sc-helena-1', 'p2');
+    addUnplayedSkill(state, s2, 'servant.helena.skill.sc-helena-2', 'p2');
+    addUnplayedSkill(state, s3, HELENA_ID, 'p2');
+
+    // Opening: all 3 servant skills are face-down.
+    expect(rules.originalServantSkillFacePower(state, 'p2', true)).toBe(0);
+    expect(rules.originalServantSkillFacePower(state, 'p2', false)).toBe(6);
+
+    // True-name release marks all 3 native skills as published face-up.
+    state.abilityRuntime!.revealedServants.push('p2');
+    for (const id of [s1, s2, s3]) {
+      expect(rules.skillCurrentlyFaceUp(state, state.cards.find((c) => c.instanceId === id)!)).toBe(true);
+      expect(rules.isSkillZoneFaceDown(state, state.cards.find((c) => c.instanceId === id)!)).toBe(false);
+    }
+    expect(rules.originalServantSkillFacePower(state, 'p2', true)).toBe(6);
+    expect(rules.originalServantSkillFacePower(state, 'p2', false)).toBe(0);
+
+    // Persist publication as native true-name release does, then conceal true name: skills stay face-up.
+    const flags = ((state.abilityRuntime!.structuredPlayerFlagsByPlayer ??= {})['p2'] ??= {});
+    flags['true-name-skill-public:' + JSON.stringify([s1, 'servant.helena.skill.sc-helena-1'])] = 1;
+    flags['true-name-skill-public:' + JSON.stringify([s2, 'servant.helena.skill.sc-helena-2'])] = 1;
+    flags['true-name-skill-public:' + JSON.stringify([s3, HELENA_ID])] = 1;
+    state.abilityRuntime!.revealedServants = state.abilityRuntime!.revealedServants.filter((id) => id !== 'p2');
+
+    expect(rules.originalServantSkillFacePower(state, 'p2', true)).toBe(6);
+    expect(rules.originalServantSkillFacePower(state, 'p2', false)).toBe(0);
+    activateHelena(state);
+    prioritize(state, 'p2');
+    expect(rules.dispatchAbilityCommand(state, 'p2', { type: 'play_card', cardInstanceId: s1 }).ok).toBe(true);
+
+    // Explicitly flipping one skill face-down returns only that card to face-down.
+    state.abilityRuntime!.cardState[s2] = { active: false, faceDown: true, playedRound: 0 };
+    expect(rules.originalServantSkillFacePower(state, 'p2', true)).toBe(4);
+    expect(rules.originalServantSkillFacePower(state, 'p2', false)).toBe(2);
+    const blockedAfterFlip = rules.dispatchAbilityCommand(state, 'p2', { type: 'play_card', cardInstanceId: s2 });
+    expect(blockedAfterFlip.ok).toBe(false);
+    expect(blockedAfterFlip.rejection?.code).toBe('play_forbidden');
   });
 });
