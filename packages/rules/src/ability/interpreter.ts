@@ -10134,7 +10134,8 @@ function installOngoing(s: GameState, ctx: EffectContext, a: AuthoringAbility): 
       ? {installedPhase:'battle' as const}:{}),
     starts, duration, startRound: s.round.roundNumber, ...(expiresAtRound !== undefined ? { expiresAtRound } : {}),
     cleanup: str(a.lifecycle.cleanup), ruleModifiers, publicZones: [],
-    ...(isAlteraDiscountAbility(definition(s,ctx.sourceCardId)?.id,a) ? {sourceMustRemainActive:false} : {}) });
+    ...((isAlteraDiscountAbility(definition(s,ctx.sourceCardId)?.id,a) || (starts === 'next_round' && a.kind === 'phase_action'))
+      ? {sourceMustRemainActive:false} : {}) });
 }
 function syncGillesSeaAnchors(s:GameState):void {
   for (const c of s.cards) {
@@ -19787,6 +19788,16 @@ function executeEffects(s: GameState, ctx: EffectContext, effects: RuleNode[]): 
     return;
   }
 
+  if (a.id === NITO_FESTIVAL_ABILITY) {
+    if (effects.length !== 1 || effects[0]?.type !== 'adjust_victory_points' || effects[0]?.amount !== 1 ||
+        nitocrisFestivalVp(s, ctx.sourceCardId, ctx.controllerId, a) === undefined)
+      reject('illegal_action', 'Nitocris cannot use Holy Festival now');
+    resolveEffect(s, ctx, effects[0]!);
+    installOngoing(s, ctx, a);
+    cleanupOngoing(s);
+    return;
+  }
+
   if (a.id === MORDRED_LOSS_REFUND || effects.some(effect => effect.type === MORDRED_REFUND_EFFECT)) {
     const source = card(s, ctx.sourceCardId);
     if (!isMordredLossRefund(a, source.definitionId) || effects.length !== 1 || effects[0]?.type !== MORDRED_REFUND_EFFECT)
@@ -19856,6 +19867,10 @@ function executeEffects(s: GameState, ctx: EffectContext, effects: RuleNode[]): 
           event.abilityId===a.id && event.triggerEventId===ctx.event?.id && event.delta)
         event.details={...event.details,sourceExposure:'public_scored_event_count'};
     }
+    return;
+  }
+  if (isCombatWinVpPromise(a)) {
+    runtime(s).abilityUsage[`combat-win-vp-promise:${s.round.roundNumber}:${ctx.sourceCardId}:${a.id}`] = 1;
     return;
   }
   if (isOptionalWinPointsReward(a)) {
@@ -21699,6 +21714,34 @@ function settleRevealedBasicTerminalRemovals(s: GameState): void {
 
 
 
+function isCombatWinVpPromise(a: AuthoringAbility): boolean {
+  if (a.id !== 'goddess-smile-win-reward' || a.kind !== 'phase_action' ||
+      a.activation.phase !== 'combat' || a.activation.opens !== 'controller_combat_action_window' ||
+      a.activation.requiresSourceState !== 'active' || a.effects.length !== 1 ||
+      a.conditions.length || a.targets.length || a.cost.length || a.creates.length || a.ruleModifiers.length) return false;
+  const effect = a.effects[0]!;
+  return effect.type === 'adjust_victory_points' && effect.player === 'controller' && effect.amount === 4;
+}
+
+function settleCombatWinVpPromises(s: GameState, event: AbilityEvent): void {
+  const winnerId = event.playerId;
+  if (event.type !== 'after_controller_wins_battle' || !winnerId) return;
+  const outcome = trustedBattleOutcome(s, event, winnerId, 'win');
+  if (!outcome || outcome.battlePhaseResolutionId !== `battle-phase:${s.round.roundNumber}`) return;
+  const r = runtime(s);
+  const round = s.round.roundNumber;
+  for (const card of s.cards) {
+    if (card.controllerPlayerId !== winnerId || card.zone !== 'attack_area' || !active(s, card.instanceId)) continue;
+    const promiseKey = `combat-win-vp-promise:${round}:${card.instanceId}:goddess-smile-win-reward`;
+    const paidKey = `combat-win-vp-paid:${round}:${card.instanceId}:goddess-smile-win-reward`;
+    if (r.abilityUsage[promiseKey] !== 1 || r.abilityUsage[paidKey] === 1) continue;
+    const ability = definition(s, card.instanceId)?.abilities.find(isCombatWinVpPromise);
+    if (!ability) continue;
+    r.abilityUsage[paidKey] = 1;
+    executeResolutionEffects(s, { ...context(s, card.instanceId, ability.id), event }, ability.effects);
+  }
+}
+
 function isOptionalWinPointsReward(a: AuthoringAbility): boolean {
   if (a.kind !== 'optional_trigger' || a.activation.trigger !== 'after_controller_wins_battle' ||
       a.activation.requiresSourceState !== 'active' || a.responseWindow.opens !== 'after_controller_wins_battle' ||
@@ -22601,6 +22644,7 @@ function processEventWithinDispatch(s: GameState, event: AbilityEvent, openingUp
       revealPositionCapabilitySource(s,context(s,source.instanceId,INDIA_IMMUNITY_ABILITY,event));
   }
   if(event.type==='after_controller_wins_battle'&&event.playerId){
+    settleCombatWinVpPromises(s, event);
     const id=event.playerId,proof=trustedBattleOutcome(s,event,id,'win');
     if(proof?.battlePhaseResolutionId==='battle-phase:'+s.round.roundNumber){
       const sources=s.cards.filter(c=>c.definitionId==='master.chaos.skill.s17'&&c.ownerPlayerId===id&&c.controllerPlayerId===id);
@@ -23227,8 +23271,10 @@ export function advanceAbilityPhase(
         drawCardsWithAutomaticRecycle(copy,ctx,1,[]);
       }
     }
-    if (next === 'action' && s.round.activePhase !== 'action') {
+    if (next === 'action') {
       grantNeutralActionPhaseMana(copy);
+    }
+    if (next === 'action' && s.round.activePhase !== 'action') {
       const r = runtime(copy);
       for (const p of copy.players) {
         if (!fujinoPhysicalInjury(copy,p.id,'head')) continue;

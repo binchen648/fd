@@ -258,6 +258,8 @@ export interface MatchSessionConfig {
   persistenceScope?: string;
   /** Server-owned restore context. Production defaults to canonical executable-pack validation; tests may bind an authoring fixture explicitly. Never serialized. */
   restorePackKind?: MatchSessionRestorePackKind;
+  /** Offline local rooms may keep lightweight replay metadata only; default keeps full replay snapshots. */
+  offlineReplaySnapshots?: 'none';
 }
 
 /** Server-only DO hot DTO. The rule state stays complete, but archive logs and
@@ -534,10 +536,21 @@ export type CurrentEventPlacementView =
   | { key: string; locationId: LocationId; visibility: 'public'; definitionId: string;
       name: string; rulesText?: string; poolVp?: number };
 
+export interface PeekedHiddenEventView {
+  key: string;
+  locationId: LocationId;
+  definitionId: string;
+  name: string;
+  rulesText?: string;
+  poolVp?: number;
+}
+
 export interface MatchClientState {
   /** Anonymous counts for the viewing player's own deck, never for other seats. */
   ownDeckComposition?: OwnerDeckComposition;
   currentEventPlacements?: CurrentEventPlacementView[];
+  /** Face-down event details projected ONLY to viewers with view_face_down_events (e.g. Waver). */
+  peekedHiddenEvents?: PeekedHiddenEventView[];
   matchId: string;
   contentPack: { id: string; version: number; definitionHash: string };
   humanPlayerId: string;
@@ -609,6 +622,8 @@ export interface MatchSessionSnapshot {
   recentVisualEvents?: ProjectedVisualEvent[];
   replay: MatchClientState['replay'];
   replaySnapshots: MatchReplayStateSnapshot[];
+  /** Explicit offline local save mode; bound into the current deferred authority seal. */
+  offlineReplaySnapshots?: 'none';
   battleHistory: GameState['battleResults'];
   stopReason?: MatchPauseReason;
   rejection?: DispatchResult['rejection'];
@@ -709,7 +724,7 @@ function verifyDeferredRuntimeStateSeal(
 
 function currentDeferredAuthorityPayload(input: Pick<MatchSessionSnapshot,
   'version' | 'seed' | 'humanPlayerId' | 'humanPlayerIds' | 'maxActionsPerPlayer' |
-  'state' | 'logs' | 'battleHistory' | 'stopReason' | 'rejection'>): unknown {
+  'state' | 'logs' | 'battleHistory' | 'stopReason' | 'rejection' | 'offlineReplaySnapshots'>): unknown {
   return {
     version: input.version,
     seed: input.seed,
@@ -721,6 +736,7 @@ function currentDeferredAuthorityPayload(input: Pick<MatchSessionSnapshot,
     battleHistory: input.battleHistory,
     stopReason: input.stopReason ?? null,
     rejection: input.rejection ?? null,
+    ...(input.offlineReplaySnapshots === 'none' ? { offlineReplaySnapshots: 'none' as const } : {}),
   };
 }
 
@@ -3318,6 +3334,7 @@ export class MatchSession {
   private consumedDirectiveCount = 0;
   private seenFingerprints = new Map<string, number>();
   private replayCaptureEnabled = true;
+  private readonly offlineReplaySnapshots: 'none' | undefined;
   private doIncremental = false;
   private doFrames: DoIncrementalFrame[] | undefined;
   private lastReplayPack?: { json: string; pack: ReplayPack };
@@ -3348,6 +3365,7 @@ export class MatchSession {
     this.persistenceSecret = config.persistenceSecret ?? resolveOpponentCloseToOnePersistenceSecret();
     this.persistenceScope = config.persistenceScope ?? createOpponentCloseToOnePersistenceScope();
     this.restorePackKind = config.restorePackKind ?? 'production_executable';
+    this.offlineReplaySnapshots = config.offlineReplaySnapshots === 'none' ? 'none' : undefined;
     this.aiSeatConfigs=normalizeAiSeatConfigs(config.aiSeatConfigs);
     if (Object.keys(this.aiSeatConfigs).some(id=>this.humanPlayerIds.includes(id))) throw new Error('AI rules cannot control a human seat');
     this.autoSkipAiHostDirectives=config.autoSkipAiHostDirectives===true;
@@ -4960,7 +4978,7 @@ export class MatchSession {
       ],
       zones: this.projectZones(playerId),
       ...(ownDeckComposition ? { ownDeckComposition } : {}),
-      currentEventPlacements: this.projectCurrentEventPlacements(playerId),
+      ...this.projectCurrentEventPlacementsAndPeeks(playerId),
       ...((view.phase === 'action' && !!view.legalActions.length) || view.legalActions.some(action => ['deploy_player','normal_move','skip_normal_move'].includes(action.type))
         ? { publicRouteFacts: this.projectPublicRoundRoutes() } : {}),
       ...(currentSituation ? { currentSituation } : {}),
@@ -6058,11 +6076,14 @@ export class MatchSession {
 
   /** Borrowed replay snapshots must only be read during immediate synchronous encoding. */
   serializeSession(copyReplaySnapshots = true): MatchSessionSnapshot {
+    const lightweightReplay = this.offlineReplaySnapshots === 'none';
     const authorityField = persistedOpponentCloseToOneAuthorityField(this.state, this.persistenceSecret, this.persistenceScope);
     const currentSeal = authorityField.opponentCloseToOneServerAuthority;
-    const replayEntries = replayManifestEntries(this.replaySnapshots);
-    rememberOpponentCloseToOneTrustedReplayLineage(this.persistenceScope, this.state, replayEntries);
-    const replaySensitive = hasOpponentCloseToOneReplayAuthority(currentSeal, this.replaySnapshots);
+    const replayEntries = lightweightReplay ? [] : replayManifestEntries(this.replaySnapshots);
+    if (!lightweightReplay) {
+      rememberOpponentCloseToOneTrustedReplayLineage(this.persistenceScope, this.state, replayEntries);
+    }
+    const replaySensitive = !lightweightReplay && hasOpponentCloseToOneReplayAuthority(currentSeal, this.replaySnapshots);
     const snapshot: MatchSessionSnapshot = {
       version: 1,
       seed: this.seed,
@@ -6083,7 +6104,10 @@ export class MatchSession {
       } : {}),
       logs: structuredClone(this.logs),
       replay: structuredClone(this.replay),
-      replaySnapshots: copyReplaySnapshots ? structuredClone(this.replaySnapshots) : this.replaySnapshots,
+      replaySnapshots: lightweightReplay
+        ? []
+        : copyReplaySnapshots ? structuredClone(this.replaySnapshots) : this.replaySnapshots,
+      ...(lightweightReplay ? { offlineReplaySnapshots: 'none' as const } : {}),
       battleHistory: structuredClone(this.battleHistory),
       ...(this.stopReason ? { stopReason: this.stopReason } : {}),
       ...(this.rejection ? { rejection: structuredClone(this.rejection) } : {}),
@@ -7984,7 +8008,10 @@ export class MatchSession {
     return [...applied, ...host].filter((entry) => entry.status === 'pending' || entry.id.startsWith('directive:'));
   }
 
-  private projectCurrentEventPlacements(viewerId: string): CurrentEventPlacementView[] {
+  private projectCurrentEventPlacementsAndPeeks(viewerId: string): {
+    currentEventPlacements: CurrentEventPlacementView[];
+    peekedHiddenEvents?: PeekedHiddenEventView[];
+  } {
     const state = this.state;
     const enabled = new Set(getEnabledLocations(state.map, state.locationConfig).map(row => row.id));
     const placeKnown = canViewFaceDownEvents(state, viewerId);
@@ -7994,22 +8021,37 @@ export class MatchSession {
       copies.set(key,value);
       return key + ':' + value;
     };
-    return state.eventPlacements.flatMap((placement): CurrentEventPlacementView[] => {
+    const peekedHiddenEvents: PeekedHiddenEventView[] = [];
+    const currentEventPlacements = state.eventPlacements.flatMap((placement): CurrentEventPlacementView[] => {
       if (!enabled.has(placement.locationId)) return [];
       const locationId = placement.locationId;
-      if (placement.visibility.scope !== 'public') {
-        // Even viewers with an explicit private peek permission receive only
-        // the anonymous back in the ordinary board projection.
-        return placeKnown ? [{key:next('hidden-event:'+state.round.roundNumber+':'+locationId),locationId,visibility:'hidden'}] : [];
-      }
       const definitionId = placement.eventCardId;
       const face = eventCardById.get(definitionId);
       const name = state.abilityRuntime?.pack.eventCatalog?.[definitionId]?.name ?? face?.name ?? definitionId;
+      if (placement.visibility.scope !== 'public') {
+        if (!placeKnown) return [];
+        const hiddenKey = next('hidden-event:'+state.round.roundNumber+':'+locationId);
+        peekedHiddenEvents.push({
+          key: hiddenKey,
+          locationId,
+          definitionId,
+          name,
+          ...(face?.printedText ? { rulesText: face.printedText } : {}),
+          ...(Number.isSafeInteger(placement.victoryPoints) ? { poolVp: effectiveEventPlacementVp(placement) } : {}),
+        });
+        // Even viewers with an explicit private peek permission receive only
+        // the anonymous back in the ordinary board projection.
+        return [{ key: hiddenKey, locationId, visibility: 'hidden' }];
+      }
       const publicKey = placement.publicRevealId ?? next('visible-event:'+state.round.roundNumber+':'+locationId+':'+definitionId);
       return [{key:publicKey,locationId,visibility:'public',definitionId,name,
         ...(face?.printedText ? {rulesText:face.printedText} : {}),
         ...(Number.isSafeInteger(placement.victoryPoints) ? {poolVp:effectiveEventPlacementVp(placement)} : {})}];
     });
+    return {
+      currentEventPlacements,
+      ...(peekedHiddenEvents.length ? { peekedHiddenEvents } : {}),
+    };
   }
 
   private publicEventNotices(): MatchDirectiveView[] {
@@ -8313,6 +8355,7 @@ export class MatchSession {
       this.doFrames.push({ checkpoint, hot: this.createDoHot(checkpoint.id, state) });
       return;
     }
+    if (this.offlineReplaySnapshots === 'none') return;
     this.visualEventSeqByCheckpoint.set(checkpoint.id, this.visualEventSeq);
     // Checkpoints persist JSON data. Build independent snapshots from those exact wire
     // bytes instead of cloning the entire graph and then serializing it again.
@@ -8400,10 +8443,19 @@ export function restoreMatchSession(
   inputSource: MatchSnapshotInputSource = 'in_process',
 ): MatchSession {
   if (snapshot.version !== 1) throw new Error(`Unsupported MatchSession snapshot version: ${snapshot.version}`);
+  const offlineReplay = snapshot.offlineReplaySnapshots === 'none';
+  if (snapshot.offlineReplaySnapshots !== undefined && !offlineReplay) {
+    throw new Error('Invalid offline replay snapshot mode');
+  }
   const restorePackKind = config.restorePackKind ?? 'production_executable';
   const packMemo: RestorePackMemo | undefined =
     inputSource === 'parsed_http_json' && restorePackKind === 'production_executable' ? {} : undefined;
-  if (!hasCoherentReplayRestoreEnvelope(snapshot.replay, snapshot.replaySnapshots, restorePackKind, packMemo)) {
+  if (offlineReplay) {
+    if (!Array.isArray(snapshot.replay) || !snapshot.replay.every(isRestoreReplayEntry) ||
+        !Array.isArray(snapshot.replaySnapshots) || snapshot.replaySnapshots.length !== 0) {
+      throw new Error('Invalid offline replay metadata container');
+    }
+  } else if (!hasCoherentReplayRestoreEnvelope(snapshot.replay, snapshot.replaySnapshots, restorePackKind, packMemo)) {
     throw new Error('Invalid FB2-49 replay snapshot container');
   }
   if (!isRestoreGameState(snapshot.state, restorePackKind, packMemo)) throw new Error('Invalid MatchSession state container');
@@ -8468,26 +8520,28 @@ export function restoreMatchSession(
       checkpointDigest: replayCheckpointDigest(entry, serializeObjectWithFragments(entry, fragments)),
     };
   });
-  const suppliedReplayManifest = snapshot.opponentCloseToOneReplayManifest !== undefined;
-  const omittedTrustedSensitiveReplay = hasOpponentCloseToOneOmittedTrustedReplayAuthority(persistenceScope, replayCheckpointIds);
-  if (!suppliedReplayManifest && omittedTrustedSensitiveReplay &&
-      !verifyOpponentCloseToOneTrustedReplayLineage(persistenceScope, candidateState, replayEntries)) {
-    throw new Error('Invalid FB2-49 replay checkpoint lineage');
+  if (!offlineReplay) {
+    const suppliedReplayManifest = snapshot.opponentCloseToOneReplayManifest !== undefined;
+    const omittedTrustedSensitiveReplay = hasOpponentCloseToOneOmittedTrustedReplayAuthority(persistenceScope, replayCheckpointIds);
+    if (!suppliedReplayManifest && omittedTrustedSensitiveReplay &&
+        !verifyOpponentCloseToOneTrustedReplayLineage(persistenceScope, candidateState, replayEntries)) {
+      throw new Error('Invalid FB2-49 replay checkpoint lineage');
+    }
+    if (!suppliedReplayManifest && !verifyOpponentCloseToOneTrustedReplayCheckpoints(persistenceScope, replayEntries)) {
+      throw new Error('Invalid FB2-49 replay checkpoint lineage');
+    }
+    const replaySensitive = suppliedReplayManifest || hasOpponentCloseToOneReplayAuthority(
+      snapshot.opponentCloseToOneServerAuthority,
+      snapshot.replaySnapshots,
+    ) || hasOpponentCloseToOneTrustedReplayAuthority(persistenceScope, replayCheckpointIds);
+    if (replaySensitive && !verifyOpponentCloseToOneReplayManifest(
+      candidateState,
+      replayEntries,
+      snapshot.opponentCloseToOneReplayManifest,
+      persistenceSecret,
+      persistenceScope,
+    )) throw new Error('Invalid or missing FB2-49 replay manifest');
   }
-  if (!suppliedReplayManifest && !verifyOpponentCloseToOneTrustedReplayCheckpoints(persistenceScope, replayEntries)) {
-    throw new Error('Invalid FB2-49 replay checkpoint lineage');
-  }
-  const replaySensitive = suppliedReplayManifest || hasOpponentCloseToOneReplayAuthority(
-    snapshot.opponentCloseToOneServerAuthority,
-    snapshot.replaySnapshots,
-  ) || hasOpponentCloseToOneTrustedReplayAuthority(persistenceScope, replayCheckpointIds);
-  if (replaySensitive && !verifyOpponentCloseToOneReplayManifest(
-    candidateState,
-    replayEntries,
-    snapshot.opponentCloseToOneReplayManifest,
-    persistenceSecret,
-    persistenceScope,
-  )) throw new Error('Invalid or missing FB2-49 replay manifest');
   // Preserve the dedicated FB2-49 restore error precedence above, then enforce the generic
   // host-owned state binding for every current/replay state, including snapshots that try to
   // downgrade by deleting both a continuation and its seal.
@@ -8530,6 +8584,7 @@ export function restoreMatchSession(
     persistenceSecret,
     persistenceScope,
     restorePackKind,
+    ...(offlineReplay ? { offlineReplaySnapshots: 'none' as const } : {}),
   }, false);
   session.installRestoredState(candidateState);
   if (!actionTurnProgress(candidateState, session.humanPlayerId)) {

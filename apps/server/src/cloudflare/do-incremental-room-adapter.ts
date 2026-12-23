@@ -121,6 +121,7 @@ export class DoIncrementalRoomAdapter {
     }
     const archive = emptyAppend();
     let ledger = initialLedger(), sawParent = false, expandedFrameBytes = 0;
+    const walkStarted = performance.now();
     const decodedBytes = reader.walk<HistoryRow>(loaded.head, (row, previous) => {
       if (previous.sequence === context.parent.sequence) {
         if (previous.tip !== context.parent.tip) throw new Error('Wrong durable archive parent');
@@ -154,6 +155,11 @@ export class DoIncrementalRoomAdapter {
     if (!sawParent || decodedBytes !== context.decodedBytes || expandedFrameBytes !== context.expandedFrameBytes ||
         JSON.stringify(ledger) !== JSON.stringify(context.ledger))
       throw new Error('Invalid durable ordered stream roots or byte count');
+    console.log(JSON.stringify({
+      event: 'fd.do.archive_walk', roomId: room.roomId, generation,
+      historySequence: loaded.head.sequence, walkMs: Math.round((performance.now() - walkStarted) * 10) / 10,
+      decodedBytes, expandedFrameBytes,
+    }));
     const owner = new DoIncrementalRoomAdapter(room, store, generation, context.head, ledger, decodedBytes, expandedFrameBytes);
     const session = MatchSession.openDoBoundary(hot.session, loaded.pack, archive, secret, { context, mac: archiveMac });
     room.restoreClients(hot.clients);

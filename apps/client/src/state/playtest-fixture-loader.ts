@@ -184,6 +184,7 @@ export interface PlaytestClientFixture {
     location: string;
     vp: number;
     mana: number;
+    manaCap?: number;
     totalPower?: number;
     effectDefeated?: boolean;
     eliminated?: boolean;
@@ -227,6 +228,15 @@ export interface PlaytestClientFixture {
     locationId: string;
     label: string;
     cardId: string;
+  }>;
+  peekedHiddenEvents?: Array<{
+    key: string;
+    locationId: string;
+    definitionId: string;
+    name: string;
+    rulesText?: string;
+    poolVp?: number;
+    imageUrl?: string;
   }>;
   self: {
     masterName: string;

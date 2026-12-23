@@ -68,6 +68,7 @@ const compiled = await build({
         alarmCount = 0;
         rowsWrittenTotal = 0;
         lastAlarmRowsWritten = 0;
+        aiSteps = 0;
         constructor(ctx, env) {
           const origExec = ctx.storage.sql.exec.bind(ctx.storage.sql);
           ctx.storage.sql.exec = (...args) => {
@@ -78,6 +79,19 @@ const compiled = await build({
             return cursor;
           };
           super(ctx, env);
+        }
+        load(expected) {
+          const state = super.load(expected);
+          if (state.adapter && !state.adapter.__fdStepCounted) {
+            const original = state.adapter.stepAi.bind(state.adapter);
+            state.adapter.stepAi = (request) => {
+              const result = original(request);
+              if (result && !result.duplicate) this.aiSteps += 1;
+              return result;
+            };
+            state.adapter.__fdStepCounted = true;
+          }
+          return state;
         }
         async alarm() {
           this.alarmCount += 1;
@@ -108,6 +122,7 @@ const compiled = await build({
             return Response.json({
               now: Date.now(),
               alarmCount: this.alarmCount,
+              aiSteps: this.aiSteps,
               rowsWrittenTotal: this.rowsWrittenTotal,
               lastAlarmRowsWritten: this.lastAlarmRowsWritten,
               scheduledAlarm: await storage.getAlarm(),
@@ -117,6 +132,7 @@ const compiled = await build({
           }
           if (data.op === 'resetCounters') {
             this.alarmCount = 0;
+            this.aiSteps = 0;
             this.rowsWrittenTotal = 0;
             this.lastAlarmRowsWritten = 0;
             return new Response('ok');
@@ -136,6 +152,11 @@ const compiled = await build({
             const revision = s.room.session.state.abilityRuntime.revision;
             const step = s.adapter.stepAi({ generation: s.control.generation, requestId: 'ai:' + seq, expectedRevision: revision });
             return Response.json({ seq, stepped: Boolean(step) });
+          }
+          if (data.op === 'failControlWrite') {
+            await this.queue;
+            storage.sql.exec("CREATE TRIGGER fail_fd_mvp_control BEFORE UPDATE ON fd_mvp_control BEGIN SELECT RAISE(ABORT,'Exceeded allowed rows written'); END");
+            return Response.json({ ok: true });
           }
           if (data.op === 'runAlarm') {
             await this.alarm();
@@ -252,13 +273,15 @@ try {
   const afterAi = await probe(stub, 'metrics');
   assert(afterAi.alarmCount <= 25, `unexpected high AI alarm count: ${afterAi.alarmCount}`);
   assert(afterAi.rowsWrittenTotal <= 200, `unexpected high AI rowsWritten: ${afterAi.rowsWrittenTotal}`);
-  assert(afterAi.scheduledAlarm - afterAi.now > 3_600_000, 'idle alarm should be ~2h once AI settles');
+  const nextDelay = afterAi.scheduledAlarm - afterAi.now;
+  assert(nextDelay > 180_000 && nextDelay <= 241_000, `connected lobby should schedule only a low-frequency directory heartbeat (~4min), got ${nextDelay}ms`);
 
-  // Verify idle silence: no alarms fire when no one acts
+  // Verify idle silence: no alarms fire in the short term when no one acts
   await sleep(600);
   const silentCheck = await probe(stub, 'metrics');
-  assert.equal(silentCheck.alarmCount, afterAi.alarmCount, 'alarm must stay completely silent when idle');
-  console.log(`PASS 1: 1+6 AI settled in ${afterAi.alarmCount} alarms (${afterAi.rowsWrittenTotal} rowsWritten), 0 idle alarms`);
+  assert.equal(silentCheck.alarmCount, afterAi.alarmCount, 'alarm must stay completely silent during the heartbeat interval');
+  const rowsPerStep = afterAi.aiSteps > 0 ? afterAi.rowsWrittenTotal / afterAi.aiSteps : 0;
+  console.log(`PASS 1: 1+6 AI settled in ${afterAi.alarmCount} alarms (${afterAi.rowsWrittenTotal} rowsWritten across ${afterAi.aiSteps} AI steps, ${rowsPerStep.toFixed(2)} rowsWritten/AI-step), next heartbeat in ${Math.round(nextDelay/1000)}s, 0 idle alarms`);
 
   // 2. Duplicate/no-op AI step circuit breaker (must not loop or broadcast command_dispatched)
   const framesBeforeDup = host.frames.length;
@@ -269,7 +292,8 @@ try {
   const afterNoOp = await probe(stub, 'metrics');
   assert(afterNoOp.control.noOpAlarms >= 3, `noOpAlarms should trip breaker: ${afterNoOp.control.noOpAlarms}`);
   assert.equal(afterNoOp.control.aiAt, null, 'aiAt must be cleared after no-op alarm');
-  assert(afterNoOp.scheduledAlarm - afterNoOp.now > 3_600_000, 'tripped breaker must not schedule short alarm');
+  const noOpDelay = afterNoOp.scheduledAlarm - afterNoOp.now;
+  assert(noOpDelay > 180_000 && noOpDelay <= 241_000, `tripped breaker must not schedule short AI alarm, got ${noOpDelay}ms`);
   const dupBroadcasts = host.frames.slice(framesBeforeDup).filter(f => f.type === 'server:room_event' && f.event === 'command_dispatched');
   assert.equal(dupBroadcasts.length, 0, 'no-op alarms must not spam command_dispatched WS frames');
   console.log(`PASS 2: no-op/past-deadline circuit breaker tripped cleanly (${afterNoOp.control.noOpAlarms} no-ops, 0 spam WS frames)`);
@@ -287,22 +311,20 @@ try {
   assert.equal((await probe(stub, 'metrics')).alarmCount, countOnDisconnect, '0 alarms during host grace window');
   console.log('PASS 3: host disconnect stops AI and stays silent during 60s grace');
 
-  // 4. Host dissolve wipes storage + alarm; directory outage caps retire retries and still cleans up
+  // 4. Host dissolve wipes storage + alarm immediately; directory outage must not keep room alarms alive.
   const dirNs = await mf.getDurableObjectNamespace('FD_MVP_DIRECTORY', scriptName);
   const dirStub = dirNs.get(dirNs.idFromName('fd-mvp-directory-v1'));
   await dirStub.fetch('https://fixture.invalid/', { method: 'POST', body: JSON.stringify({ op: 'setFailRemove', value: true }) });
 
-  // Trigger expiry via alarmAt -> retire() will fail directory remove up to MAX_RETIRE_ATTEMPTS (5), then force-clean
+  // Trigger expiry via alarmAt -> retire() deletes alarm + local storage first; directory stale cleanup is fallback.
   const expAt = disconnected.control.hostExpires;
-  for (let i = 0; i < 6; i++) {
-    await probe(stub, 'alarmAt', { at: expAt + i * 100_000 });
-  }
+  await probe(stub, 'alarmAt', { at: expAt });
   const postRetire = await probe(stub, 'metrics');
-  assert.equal(postRetire.scheduledAlarm, null, 'retired room must delete alarm even after directory failures');
-  assert.deepEqual(postRetire.tables, [], 'retired room must delete all SQLite tables after bounded retries');
+  assert.equal(postRetire.scheduledAlarm, null, 'retired room must delete alarm without waiting for directory remove');
+  assert.deepEqual(postRetire.tables, [], 'retired room must wipe all local SQLite tables immediately even when directory remove fails');
 
   await dirStub.fetch('https://fixture.invalid/', { method: 'POST', body: JSON.stringify({ op: 'setFailRemove', value: false }) });
-  console.log('PASS 4: bounded retire retries wipe storage and deleteAlarm() with 0 lingering alarms');
+  console.log('PASS 4: empty/expired room deletesAlarm and wipes storage immediately; directory remove failure leaves no room retry alarm');
 
   // 5. Empty-room grace period: all humans disconnect -> grace alarm -> reconnect cancels recovery
   const emptyHostCreds = await post('/rooms', { roomId: 'empty-grace-1', hostClientId: 'host-e1', emptySeats: true, seed: 20261222 });
@@ -349,7 +371,7 @@ try {
   assert.equal(afterEmptyExpire.scheduledAlarm, null, 'expired empty room must delete alarm');
   assert.deepEqual(afterEmptyExpire.tables, [], 'expired empty room must wipe storage');
 
-  // Seed legacy zombie (missing lastActiveAt) and verify GET /rooms auto-purges it
+  // Seed legacy zombie (missing lastActiveAt); GET /rooms filters it without writes (write paths do stale cleanup)
   await dirStub.fetch('https://fixture.invalid/', {
     method: 'POST',
     body: JSON.stringify({
@@ -360,9 +382,23 @@ try {
     }),
   });
   const roomsAfterPurge = await (await fetch(new URL('/rooms', url))).json();
-  assert.equal(roomsAfterPurge.rooms.some(r => r.roomId === 'legacy-zombie-99'), false, 'legacy zombie must be purged on GET /rooms');
-  assert.equal(roomsAfterPurge.rooms.some(r => r.roomId === 'empty-grace-1'), false, 'expired empty room must be removed from GET /rooms');
-  console.log('PASS 6: expired empty room & legacy zombie auto-purged cleanly');
+  assert.equal(roomsAfterPurge.rooms.some(r => r.roomId === 'legacy-zombie-99'), false, 'legacy zombie must be filtered out on GET /rooms');
+  assert.equal(roomsAfterPurge.rooms.some(r => r.roomId === 'empty-grace-1'), false, 'expired empty room must be filtered out on GET /rooms');
+  console.log('PASS 6: expired empty room & legacy zombie filtered cleanly (GET rooms is read-only)');
+
+  // 7. A quota write failure during retire must not block deleteAlarm or local cleanup.
+  const quotaBefore = new Set(await mf.listDurableObjectIds('FdMvpRoom', scriptName));
+  await post('/rooms', { roomId: 'quota-retire-1', hostClientId: 'host-q', emptySeats: true, seed: 20261223 });
+  const quotaRoomId = (await mf.listDurableObjectIds('FdMvpRoom', scriptName)).find(id => !quotaBefore.has(id));
+  assert(quotaRoomId, 'missing quota-retire room DO');
+  const quotaStub = await roomStub(quotaRoomId);
+  const quotaRead = await probe(quotaStub, 'metrics');
+  await probe(quotaStub, 'failControlWrite');
+  await probe(quotaStub, 'alarmAt', { at: quotaRead.control.emptyExpires + 1 });
+  const quotaAfter = await probe(quotaStub, 'metrics');
+  assert.equal(quotaAfter.scheduledAlarm, null, 'quota-blocked retire must still deleteAlarm');
+  assert.deepEqual(quotaAfter.tables, [], 'quota-blocked retire must still clear local storage');
+  console.log('PASS 7: quota write failure in retire cannot block deleteAlarm or local storage cleanup');
 } finally {
   for (const ws of sockets) ws.terminate();
   await mf.dispose();

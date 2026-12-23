@@ -43,6 +43,9 @@ const peekMode=(s:GameState)=>(s as GameState & {modeState?:Mode}).modeState;
 export function nitocrisBurialPending(s:GameState):NitocrisBurialOffer|undefined {
   return peekMode(s)?.nitocrisBurialPending;
 }
+export function nitocrisBuriedEventsOf(s:GameState,controllerId:string):readonly NitocrisBuriedEvent[] {
+  return (peekMode(s)?.nitocrisBuriedEvents??[]).filter(row=>row.controllerId===controllerId);
+}
 function hasWinMultiplier(s:GameState,controllerId:string):boolean {
   return s.abilityRuntime!.ongoingEffects.some(o=>o.ruleModifiers.some(m=>{
     const d=m.definition,scope=d.scope as Record<string,unknown>|undefined;

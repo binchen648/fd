@@ -214,6 +214,11 @@
   pointer-events: none;
 }
 
+.fd-peri-menu-footer button,
+.fd-peri-menu-footer .fd-peri-btn {
+  pointer-events: auto;
+}
+
 .fd-peri-conn-pill {
   display: inline-flex;
   align-items: center;
