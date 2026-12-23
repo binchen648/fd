@@ -152,3 +152,32 @@ it('battle helm filters obsolete entries without offering newly available cards'
   expect(m.dispatchPlayerAction('p1', {type: 'choose_target', decisionId: d.id, selectedIds: [np.instanceId]}).ok).toBe(false);
   expect(m.state.players.find(p => p.id === 'p1')!.mana).toBe(0);
 });
+
+it.each(['play','cancel'])('a changed balance still allows the remaining helm choice: %s', mode => {
+  const { m } = openBattleHelm();
+  const d = m.getPlayerView('p1').pendingDecision!;
+  m.state.players.find(p => p.id === 'p1')!.mana = 0;
+  const hand = m.state.cards.find(c => c.zone === 'hand' && d.candidates.includes(c.instanceId) &&
+    m.state.abilityRuntime!.pack.cards[c.definitionId]?.cardType === 'basic_attack')!;
+  expect(m.getPlayerView('p1').pendingDecision!.candidates).toContain(hand.instanceId);
+  dispatch(m, 'p1', {type: 'choose_target', decisionId: d.id, selectedIds: mode === 'play' ? [hand.instanceId] : []});
+  expect(m.state.abilityRuntime!.pendingDecision).toBeUndefined();
+  expect(m.state.players.find(p => p.id === 'p1')!.mana).toBe(0);
+});
+
+it('restores a signed changed-balance helm window without trusting altered or unsigned offers', () => {
+  const { m } = openBattleHelm();
+  m.state.players.find(p => p.id === 'p1')!.mana = 0;
+  const snap = m.serializeSession();
+  const offer = m.getPlayerView('p1').pendingDecision!;
+  const restored = restoreMatchSession(snap, auth);
+  expect(restored.getPlayerView('p1').pendingDecision!.candidates).toEqual(offer.candidates);
+  dispatch(restored, 'p1', {type:'choose_target', decisionId:offer.id,selectedIds:[]});
+  expect(restored.state.abilityRuntime!.pendingDecision).toBeUndefined();
+  const forged = structuredClone(snap);
+  forged.state.abilityRuntime!.pendingDecision!.candidates.pop();
+  expect(() => restoreMatchSession(forged, auth)).toThrow();
+  const unsigned = structuredClone(snap);
+  delete unsigned.deferredRuntimeStateSeal;
+  expect(() => restoreMatchSession(unsigned, auth)).toThrow();
+});
