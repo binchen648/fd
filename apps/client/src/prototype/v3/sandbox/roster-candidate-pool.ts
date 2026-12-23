@@ -1,5 +1,7 @@
 import contentLibrary from '../../../../../../data/generated/fd-playtest-v1.content-library.json';
 
+import { cardFaceText } from '@fd/rules/card-face-text';
+
 export interface CandidateCardSummary {
   id: string;
   name: string;
@@ -57,17 +59,13 @@ function readScalar(v: unknown): number | string | undefined {
 }
 
 function summarizeCompiledCard(c: RawRuleCard): CandidateCardSummary {
-  const clauses = (c.abilities ?? [])
-    .map((a) => a.printedClause)
-    .filter((s): s is string => Boolean(s))
-    .join('\n');
   return {
     id: c.id,
     name: c.name,
     cardType: c.cardType,
     cost: readScalar(c.cardFace?.cost),
     power: readScalar(c.cardFace?.basePower),
-    printedText: clauses || c.printedText || '',
+    printedText: cardFaceText(c, contentLibrary.rules.definitionHash),
   };
 }
 

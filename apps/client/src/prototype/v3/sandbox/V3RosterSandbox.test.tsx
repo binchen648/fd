@@ -181,3 +181,28 @@ describe('V3RosterSandbox — Candidate Pool & 7-Seat Mandatory Setup', () => {
     window.localStorage.removeItem('fd.roster-sandbox.match-snapshot.v1');
   });
 });
+
+it('uses exact published prose for every admitted draft card, including repeated-clause definitions', () => {
+  const faces=new Map(contentLibrary.cards.map(c=>[String(c.id),c.printedText]));
+  const pool=loadCompiledCandidatePool();
+  for(const roster of [...pool.servants,...pool.masters]) for(const card of roster.cards){
+    const printed=faces.get(card.id);
+    if (printed?.trim()) expect(card.printedText,card.id).toBe(printed);
+  }
+});
+
+it('local and remote V3 adapters preserve the authorized official Robin face, not hidden enemy identities', async () => {
+  const { createMatchRoom }=await import('@fd/rules/match-room');
+  const { projectRemoteRoomFixture }=await import('../../../state/remote-room-fixture');
+  const { projectSevenAuthoringSessionFixture }=await import('../../../state/seven-authoring-smoke-fixture');
+  const options={seed:23,preserveRosterOrder:true,startingServantIds:['servant.robin','servant.drake','servant.achilles','servant.artoria-alt','servant.ereshkigal','servant.tomoe','servant.kintoki']};
+  const cardId='servant.robin.skill.sc-robin-2';
+  const face=contentLibrary.cards.find(c=>c.id===cardId)!.printedText;
+  const local=createMatchSession({...options,humanPlayerId:'p1',humanPlayerIds:['p1','p2']});
+  const room=createMatchRoom({...options,hostClientId:'a'});
+  room.selectSeat('a',1);room.joinRoom({clientId:'b',displayName:'B'});room.selectSeat('b',2);
+  room.joinRoom({clientId:'w',displayName:'W',role:'spectator'});room.startMatch('a');
+  expect(projectSevenAuthoringSessionFixture(local,'p1').cards.find(c=>c.definitionId===cardId)?.rulesSummaryZh).toBe(face);
+  expect(projectRemoteRoomFixture(room.getProjection('a'))!.cards.find(c=>c.definitionId===cardId)?.rulesSummaryZh).toBe(face);
+  for (const viewer of ['b','w']) expect(projectRemoteRoomFixture(room.getProjection(viewer))!.cards.some(c=>c.definitionId===cardId)).toBe(false);
+});

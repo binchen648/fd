@@ -1,6 +1,7 @@
 import { referenceSevenMasters, referenceSevenServants } from '../acceptance/seven-roster-test-helpers';
 import { seedPaidRulerPlay } from '../acceptance/ruler-paid-play-fixture';
 import { afterKiritsuguSetup } from '../../src/__tests__/kiritsugu-fixture-opening';
+import library from '../../../../data/generated/fd-playtest-v1.content-library.json';
 import { describe, expect, it } from 'vitest';
 import * as rules from '../../src/index';
 
@@ -436,4 +437,48 @@ describe('A-F05-P1-PROJECTIONS: RFC-F05-TOKEN, RFC-F05-RESIDUAL, Battle totalPow
     expect(generalClient.interactionWindows.find(w => w.id === 'dec-general')?.targetPurpose).toBe('general_target');
     expect(basePack).toBeDefined();
   });
+});
+
+it('revealed Robin prints one official face in all granted views and never leaks it before reveal', () => {
+  const session=rules.createMatchSession({seed:23,humanPlayerIds:['p1','p2'],preserveRosterOrder:true,
+    startingServantIds:['servant.robin','servant.drake','servant.achilles','servant.artoria-alt','servant.ereshkigal','servant.tomoe','servant.kintoki']});
+  const state=session.state, owner=state.players.find(p=>p.servantCardId==='servant.robin')!.id;
+  const key='servant.robin.skill.sc-robin-2', other=state.players.find(p=>p.id!==owner)!.id;
+  const pack=(viewer:string)=>session.getPlayerView(viewer).players.find(p=>p.id===owner)?.servantPackage;
+  expect(pack(other)).toBeUndefined(); expect(pack('spectator')).toBeUndefined();
+  state.abilityRuntime!.revealedServants.push(owner);
+  for (const viewer of [owner,other,'spectator']) {
+    const view=pack(viewer)!;
+    for(const list of [view.skillCards,view.knownCardDefinitions]) expect(list.find(c=>c.id===key)!.printedText.split('\n')).toHaveLength(2);
+  }
+});
+
+it('preserves complete printed text; fallback deduplicates only identical whole nonempty clauses', async () => {
+  const {cardFaceText}=await import('../../src/projection/card-face-text');
+  const abilities=[{printedClause:'A。\nB。'},{printedClause:' '},{printedClause:'A。\nB。'},{printedClause:'A。'},{printedClause:'B。 ' } ];
+  expect(cardFaceText({id:'servant.robin.skill.sc-robin-2',abilities},'old-pack')).toBe('A。\nB。\nA。\nB。 ');
+  expect(cardFaceText({printedText:'A。\nA。',abilities})).toBe('A。\nA。');
+});
+
+it('servant-package and derived-reference prose follow the complete official faces, also for repeated rules', () => {
+  const session=rules.createMatchSession({seed:23,humanPlayerId:'p1'});
+  const state=session.state, runtime=state.abilityRuntime!;
+  const faces=new Map(library.cards.map(c=>[String(c.id),c.printedText]));
+  const seat=state.players[0]!;
+  runtime.revealedServants.push(seat.id);
+  // Isolate the definition-level reads: absence of the instance selects the legitimate derived-reference route.
+  state.cards=state.cards.filter(c=>c.ownerPlayerId!==seat.id || !['skill','field'].includes(c.zone));
+  for (const ch of Object.values(runtime.pack.characters??{}).filter(c=>c.kind==='servant')) {
+    seat.servantCardId=ch.id;
+    const view=session.getPlayerView(seat.id);
+    const pack=view.players.find(p=>p.id===seat.id)!.servantPackage!;
+    for(const card of [...pack.skillCards,...pack.knownCardDefinitions]){
+      const face=faces.get(card.id);
+      if(face?.trim()) expect(card.printedText,card.id).toBe(face);
+    }
+    for(const ref of (view.derivedReferenceCards??[]).filter(c=>c.ownerPlayerId===seat.id)){
+      const face=faces.get(ref.definitionId);
+      if(face?.trim()) expect(ref.printedText,ref.definitionId).toBe(face);
+    }
+  }
 });
