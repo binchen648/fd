@@ -696,7 +696,8 @@ function buildParticipantBreakdown(
     playerId: participant.playerId,
     basePower: participant.totalPower,
     totalModifier,
-    effectivePower: participant.totalPower + totalModifier,
+    // Keep signed modifiers for the breakdown; only the final participant total has a floor.
+    effectivePower: Math.max(0, participant.totalPower + totalModifier),
     modifiers: resolvedModifiers,
   };
 }
@@ -1149,8 +1150,10 @@ function prepareOkitaWeakness(
 }
 function applyWeaknessTotal(b:BattleParticipantBreakdown,byPlayer:Record<string,string[]>):BattleParticipantBreakdown {
   if (!Object.prototype.hasOwnProperty.call(byPlayer,b.playerId)) return b;
-  return {...b,effectivePower:0,totalModifier:-b.basePower,modifiers:[...b.modifiers,
-    { source:'skill',payload:{kind:'modifier',sourceType:'skill',sourceId:'card.x-weak',targetTag:'total_power'},label:'病弱：合计威力归零',value:-b.effectivePower }]};
+  // Override the signed subtotal, not the already-floored display value.
+  const toZero = 0 - (b.basePower + b.totalModifier);
+  return {...b,effectivePower:0,totalModifier:b.totalModifier + toZero,modifiers:[...b.modifiers,
+    { source:'skill',payload:{kind:'modifier',sourceType:'skill',sourceId:'card.x-weak',targetTag:'total_power'},label:'病弱：合计威力归零',value:toZero }]};
 }
 function finishOkitaWeakness(state:GameState,battlefieldId:string,byPlayer:Record<string,string[]>):void {
   for (const [playerId,ids] of Object.entries(byPlayer)) for(const id of ids) discardRevealedOkitaBattleWeakness(state,id,playerId);
