@@ -1,4 +1,5 @@
 import { settleReturnSilenceAtOwnerSeat } from './ability/interpreter';
+import { committedGoredolfResolve } from './ability/goredolf-round-commitment';
 import { borrowedInTransit, isBorrowedEvent, setBorrowedInTransit, splicePhysicalEventDeck, writePhysicalEventDeck, type PhysicalDeckEvent } from './ability/borrowed-event-identity';
 import { applyShinjiGrailVpGain } from './ability/shinji-grail-core';
 import { publicEventSource } from './projection/public-event-source';
@@ -90,7 +91,7 @@ import {
   actionTurnProgress,
   completePlayerActionTurn,
   getLegalActions,
-  isCanonicalGenericPendingDecisionForRestore, validSionAetherForRestore, resumeSionOpeningTraining,
+  isCanonicalGenericPendingDecisionForRestore, validSionAetherForRestore, resumeMandatoryMatchOpening,
   offerKaynethVolumenDraw, isKaynethVolumenDrawWindow, validKaynethVolumenWindow, kaynethCurrentOpeningCursor,
   sionMoonRestartPlan, advanceSionMoonRestart, validSionMoonRestartForRestore, validSionClassExTrainingForRestore,
   isCanonicalBattleStartQueueForRestore,
@@ -3280,7 +3281,7 @@ function withReplayPack(state: GameState, pack: ReplayPack | null): GameState {
 }
 
 function isKnownMandatoryOpeningChoice(state:GameState): boolean {
-  const d=state.abilityRuntime?.pendingDecision;return d?.context.event?.type==='game_start' && ['magus-killer.setup','sion.s1.training'].includes(d.context.abilityId);
+  const d=state.abilityRuntime?.pendingDecision;return d?.context.event?.type==='game_start' && ['magus-killer.setup','sion.s1.training','goredolf.opening'].includes(d.context.abilityId);
 }
 function pendingMandatoryOpeningChoice(state: GameState) {
   const decision = state.abilityRuntime?.pendingDecision;
@@ -3946,7 +3947,9 @@ export class MatchSession {
       });
     const replacementLocations = this.structuralDeploymentReplacementLocations(playerId, legalLocations.map((location) => location.id));
     const mustBattlefield = this.state.ruleOverrides?.mustDeployToBattlefieldPlayerIds?.includes(playerId);
-    const filteredLocations = mustBattlefield ? legalLocations.filter((location) => location.tags.includes('battlefield')) : legalLocations;
+    const resolve=committedGoredolfResolve(this.state,playerId);
+    const filteredLocations = mustBattlefield || resolve ? legalLocations.filter(location=>location.tags.includes('battlefield') ||
+      (!!resolve && !mustBattlefield && location.id==='magic_workshop' && workshopActive(this.state,location.id))) : legalLocations;
     const candidates = replacementLocations.length
       ? filteredLocations.filter((location) => replacementLocations.includes(location.id))
       : filteredLocations;
@@ -6832,7 +6835,7 @@ export class MatchSession {
   }
 
   private startRound(round: number, targetState = this.state, startingSeat = 1): void {
-    if (round===1 && !modeStateOf(targetState).roundOpening && resumeSionOpeningTraining(targetState)) {
+    if (round===1 && !modeStateOf(targetState).roundOpening && resumeMandatoryMatchOpening(targetState)) {
       targetState.round.activePhase='round_start';
       return;
     }

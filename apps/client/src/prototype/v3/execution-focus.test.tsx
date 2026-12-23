@@ -185,3 +185,28 @@ it('shows the projected public event response and routes the exact seat command 
  fireEvent.click(screen.getByRole('button',{name:candidate.label}));
  expect(send).toHaveBeenCalledWith(reply);
 });
+
+it('shows the opening deck candidate label only to the authorized Goredolf chooser',()=>{
+  const source:InspectableCard={...hidden,instanceId:'goredolf-source',definitionId:'master.goredolf.skill.s1',
+    name:'铁腕绅士',visibility:'public'};
+  const label='迅捷基础攻击 4';
+  const candidate={...target.candidates![0]!,zone:'deck',label};
+  const win:ClientInteractionWindow={...target,sourceCardInstanceId:source.instanceId,abilityId:'goredolf.opening',
+    candidates:[candidate]};
+  const cards=new Map([[hidden.instanceId,hidden],[source.instanceId,source]]);
+  const {rerender}=render(<V3PhaseAbilityPanel {...props} cardsById={cards} interactionWindows={[win]}/>);
+  expect(screen.getByRole('button',{name:label})).toBeInTheDocument();
+  rerender(<V3PhaseAbilityPanel {...props} cardsById={cards} interactionWindows={[win]} viewerPlayerId="p2"/>);
+  expect(screen.queryByRole('button',{name:label})).not.toBeInTheDocument();
+  rerender(<V3PhaseAbilityPanel {...props} cardsById={cards} interactionWindows={[win]} viewerPlayerId="spectator"/>);
+  expect(screen.queryByRole('button',{name:label})).not.toBeInTheDocument();
+  for(const ordinary of [
+    {...win,abilityId:'ordinary-deck-choice'},
+    {...win,candidates:[{...candidate,zone:'hand'}]},
+    {...win,candidates:[{...candidate,label:candidate.id}]},
+  ]) {
+    rerender(<V3PhaseAbilityPanel {...props} cardsById={cards} interactionWindows={[ordinary]}/>);
+    expect(screen.getByRole('button',{name:'暗置牌 1'})).toBeInTheDocument();
+    expect(screen.queryByRole('button',{name:label})).not.toBeInTheDocument();
+  }
+});

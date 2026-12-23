@@ -1,3 +1,4 @@
+import { goredolfOwnTurnMovementLocked } from '../ability/goredolf-round-commitment';
 import { hasSakuraCorruptedChalice } from '../ability/sakura-master';
 import { appendDoNativeLog } from '../do-incremental-capture';
 import { alicePhantom, presentInExactField } from '../ability/alice-play-and-loss';
@@ -113,6 +114,7 @@ export function movePlayer(state: GameState, input: MovePlayerInput, funding?:Am
     return failure(state, "not_in_action_phase");
   }
 
+  if (input.movementKind === 'normal' && goredolfOwnTurnMovementLocked(state,player.id)) return failure(state,'movement_locked');
   if ((movementLockedByPersistentRule(state, player.id) || rulerSealMovementLocked(state, player.id) || (input.movementKind === "normal" && (boundOpponentRoundMovementLocked(state,player.id) || (input.to!==player.locationId && effectiveLocationRestrictionBlocksMovement(state,player.id))))) && input.ignoreCardMovementRestrictions !== true) {
     return failure(state, "movement_locked");
   }

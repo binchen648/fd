@@ -1,3 +1,4 @@
+import { V3RyuunosukeSealArt } from './V3RyuunosukeSealArt';
 import { sionExperienceCues, type SionExperienceCue } from '../../state/sion-training-display';
 import { resolveGrailCeremony } from './grail/grail-victory';
 import { V3GrailReplayButton, V3GrailVictoryOverlay } from './grail/V3GrailVictoryOverlay';
@@ -3778,6 +3779,7 @@ function V3SessionTableInner({
                           <strong style={{ color: '#fde68a', fontSize: 13 }}>{card.name}</strong>
                           <span style={{ fontSize: 11, color: '#94a3b8' }}>{card.cardType}</span>
                         </div>
+                        <V3RyuunosukeSealArt card={card} viewerId={viewer} ownSeal={!isSpectator && (fixture.self.commandSpells ?? []).includes(cid)} />
                         <p style={{ margin: 0, fontSize: 12, color: '#e2e8f0', whiteSpace: 'pre-line', lineHeight: 1.5 }}>
                           {card.rulesSummaryZh}
                         </p>
