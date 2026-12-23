@@ -155,7 +155,25 @@ describe('LocalRoomSession (offline 1+6 AI, privacy, save/resume, zero network)'
     );
     expect(leakedOpponentHandCards).toHaveLength(0);
 
-    // 5. Verify checkpoint persistence under fd:local:* and clean resume
+    // 5. Verify the default in-process transport really executes step_ai_batch
+    const batchSpy = vi.spyOn(LocalRoomRuntime.prototype, 'stepAiBatch');
+    try {
+      const revisionBeforeAi = projection.match!.view.revision;
+      session.dispatch({
+        type: 'client:end_turn',
+        requestId: 'req-end-prep-1',
+        expectedRevision: revisionBeforeAi,
+      });
+      await waitForCondition(() =>
+        (session.projection?.match?.view.revision ?? 0) > revisionBeforeAi &&
+        session.projection?.match?.logs.some((entry) =>
+          entry.type === 'ai_decision' && entry.message.startsWith('p2:')) === true);
+      expect(batchSpy).toHaveBeenCalled();
+    } finally {
+      batchSpy.mockRestore();
+    }
+
+    // 6. Verify checkpoint persistence under fd:local:* and clean resume
     await session.saveCheckpoint();
     expect(map.has(LOCAL_SAVE_META_KEY)).toBe(true);
     expect(map.has(localSnapshotKey('FD-LOCAL-TEST-01'))).toBe(true);
@@ -168,7 +186,7 @@ describe('LocalRoomSession (offline 1+6 AI, privacy, save/resume, zero network)'
     expect(savedSnapshot.session?.replaySnapshots).toEqual([]);
     expect(savedSnapshot.session?.replay.length).toBeGreaterThan(0);
 
-    const savedRevision = projection.match!.view.revision;
+    const savedRevision = session.projection!.match!.view.revision;
     const savedReplayLength = savedSnapshot.session!.replay.length;
     session.destroy();
 

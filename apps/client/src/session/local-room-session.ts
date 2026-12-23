@@ -145,6 +145,14 @@ export async function createInProcessLocalTransport(): Promise<LocalWorkerTransp
             outcome: runtime.stepAi(),
           });
           return;
+        case 'step_ai_batch':
+          if (!runtime) return;
+          deliver({
+            id: req.id,
+            type: 'ai_batch_result',
+            outcome: runtime.stepAiBatch({ maxSteps: req.maxSteps, budgetMs: req.budgetMs }),
+          });
+          return;
         case 'tick_draft':
           if (!runtime) {
             deliver({ id: req.id, type: 'draft_tick_result', changed: false, version: 0 });
@@ -189,6 +197,10 @@ export async function createInProcessLocalTransport(): Promise<LocalWorkerTransp
         case 'destroy':
           runtime = null;
           return;
+        default: {
+          const exhaustive: never = req;
+          throw new Error(`Unsupported local worker request: ${JSON.stringify(exhaustive)}`);
+        }
       }
     },
     onMessage(handler) {
