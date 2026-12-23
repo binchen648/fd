@@ -897,6 +897,28 @@ describe('P0-A · live table guard and face selection', () => {
   }
 
 
+  it('hides field-placed Temple card from location strip once its owner is eliminated', () => {
+    const { view, match } = roomAndView();
+    const rival = match.view.players.find(player => player.id !== view.viewer.playerId)!;
+    match.view.cards.push({
+      instanceId: 'temple-elim-v3-test',
+      definitionId: 'servant.ozymandias.skill.sc-ozymandias-1',
+      ownerPlayerId: rival.id,
+      controllerPlayerId: rival.id,
+      zone: 'field',
+      boardLocationId: 'shinto',
+      publiclyVisible: true,
+    });
+    const rendered = renderRemote(view);
+    const shinto = () => screen.getByRole('region', { name: /新都/ });
+    expect(shinto()).toHaveTextContent('光辉大复合神殿');
+    const next = structuredClone(view);
+    next.match!.view.revision += 1;
+    next.match!.view.players.find(p => p.id === rival.id)!.eliminated = true;
+    rendered.project(next);
+    expect(shinto()).not.toHaveTextContent('光辉大复合神殿');
+  });
+
   it('shows unlimited mana only for seats with the exact active public Grail token', () => {
     const { view, match } = roomAndView();
     const self = match.view.players.find(player => player.id === view.viewer.playerId)!;

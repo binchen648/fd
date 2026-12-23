@@ -442,3 +442,10 @@ it('names verified terrain separately from total power in the action journal',()
  expect(journalSpeech(read(log))).toContain('地利 +5');
  expect(journalSpeech(read(log))).not.toContain('合计威力');
 });
+
+it('renders public random_hand_discard observations with discarded card names',()=>{
+ const selfLog=entry('rf-self','dispatch_ok',{tableJournal:[{kind:'random_hand_discard',actor:'p1',target:'p1',cardName:'敏捷攻击2',sourceName:'时来运转'}]});
+ const oppLog=entry('rf-opp','dispatch_ok',{tableJournal:[{kind:'random_hand_discard',actor:'p1',target:'p2',cardName:'幸运',sourceName:'疾风驰骋'}]});
+ expect(read(selfLog).map(r=>r.message)).toEqual(['随机弃置了《敏捷攻击2》（时来运转）']);
+ expect(read(oppLog).map(r=>r.message)).toEqual(['使 乙 随机弃置了《幸运》（疾风驰骋）']);
+});

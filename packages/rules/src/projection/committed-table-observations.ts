@@ -6,6 +6,7 @@ export type CommittedTableObservation =
   | { kind:'ruler_seal_spent'; actor:string; players:[string] }
   | { kind:'waver_investigation_topdeck'; actor:string; players:[string]; count:1 }
   | { kind:'cards_exchanged'; actor:string; players:[string,string]; count:1 }
+  | { kind:'random_hand_discard'; actor:string; target:string; cardName:string; sourceName?:string }
   | { kind:'reaction_counter_changed'; actor:string; deltas:[{player:string;resource:'reaction';amount:number}] };
 
 // Read only committed consequences. Never copy a selection, source instance,
@@ -35,6 +36,12 @@ export function committedTableObservation(state:GameState,event:SafeEvent):Commi
     const issuer=event.controllerId;
     if (issuer && issuer!==player && state.players.some(p=>p.id===issuer))
       return {kind:'ruler_seal_spent',actor:issuer,players:[player]};
+  }
+  if (event.type==='random_hand_discard' && event.visibility==='public' && event.movedCount===1 &&
+      typeof event.details?.cardName==='string' && event.details.cardName) {
+    const actor=event.controllerId && state.players.some(p=>p.id===event.controllerId) ? event.controllerId : player;
+    const sourceName=typeof event.details.sourceName==='string' && event.details.sourceName ? event.details.sourceName : undefined;
+    return {kind:'random_hand_discard',actor,target:player,cardName:event.details.cardName,...(sourceName?{sourceName}:{})};
   }
   if ((event.type==='reaction_counter_gained' || event.type==='reaction_counter_halved_after_battle') &&
       event.details?.counterKey==='xiangyu.reaction') {
