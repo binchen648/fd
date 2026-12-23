@@ -3511,10 +3511,11 @@ export function observeSiegAscensionManaPayment(s:GameState,payerId:string,amoun
 }
 
 export function calculateCardPower(s: GameState, sourceId: string, environmentalPower?: number | ReturnType<typeof cardBattleEnvironment>,
-  battleLocation?:LocationId, preventBaseEvent:string[]=[], trace?: CardPowerStep[]): { value: number; lines: CalculationLine[] } {
+  battleLocation?:LocationId, preventBaseEvent:string[]=[], trace?: CardPowerStep[]): { value: number; lines: CalculationLine[]; floorAdjustment?: number } {
   // Only the finished attack is bounded; signed modifiers still participate in all four layers.
-  const finish = (result: { value: number; lines: CalculationLine[] }) => {
+  const finish = (result: { value: number; lines: CalculationLine[]; floorAdjustment?: number }) => {
     if (result.value < 0) {
+      result.floorAdjustment = -result.value;
       const labelZh='最终威力下限';
       trace?.push({stage:'battle',labelZh,before:result.value,after:0});
       result.lines.push({label:labelZh,value:0});

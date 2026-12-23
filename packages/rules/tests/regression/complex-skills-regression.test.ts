@@ -1498,7 +1498,13 @@ describe('complex master and session regressions', () => {
   it('keeps Olga-Marie Chaldeas setup, rejects an unbound swap trigger, and preserves Trismegistus and command spells', () => {
     const raw = archive('data/authoring/masters/master.olga-marie.json');
     const state = setup(raw, { masterId: raw.id });
+    // The setup and first-loss gates require the real, owned master skill and its compiled setup target.
+    const formal = JSON.parse(readFileSync('data/generated/fd-playtest-v1.content-library.json','utf8')).rules.cards;
+    for (const id of ['master.olga-marie.skill.astronomical-science','master.olga-marie.skill.chaldeas']) {
+      state.abilityRuntime!.pack.cards[id] = formal[id];
+    }
     const astronomy = add(state, 'master.olga-marie.skill.astronomical-science', 'skill');
+    state.abilityRuntime!.cardState[astronomy] = {active:false,faceDown:false,playedRound:0};
     const trismegistus = add(state, 'master.olga-marie.skill.trismegistus-grief', 'skill');
     const commandSpell = add(state, 'master.olga-marie.command-spell', 'skill');
     state.players[0]!.mana = 4;

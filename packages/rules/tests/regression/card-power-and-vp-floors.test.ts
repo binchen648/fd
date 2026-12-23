@@ -38,13 +38,19 @@ it('floors only the final single attack: Blackening Curse under Nightfall counts
   moveEventRuleCandidates(s,r.pack,[candidate.token],'event_battlefield',{locationId:'shinto',visibility:'public'});
   const score=()=>projectCurrentPlayerPowerBreakdowns(s,[holder])[holder]!.effectivePower;
   const withoutCurse=score();
+  const baseWithoutCurse=projectCurrentPlayerPowerBreakdowns(s,[holder])[holder]!.basePower;
   expect(calculateCardPower(s,positive.instanceId).value).toBeGreaterThan(0);
   expose(curse);
   expect(calculateCardPower(s,curse.instanceId,0).value).toBe(1);
   expect(calculateCardPower(s,curse.instanceId).value).toBe(0);
   expect(score()).toBe(withoutCurse);
   for(const viewer of [holder,leo.controllerPlayerId,'spectator']) {
-    const attack=session.getPlayerView(viewer).cards.find(c=>c.instanceId===curse.instanceId)!;
+    const view=session.getPlayerView(viewer);
+    const total=view.battlePowerBreakdownsByPlayer![holder]!;
+    expect(total.basePower).toBe(baseWithoutCurse+1);
+    expect(total.modifiers.filter(m=>m.source==='rule')).toEqual([{source:'rule',label:'单卡威力下限',value:1}]);
+    expect(total.totalModifier+total.basePower).toBe(withoutCurse);
+    const attack=view.cards.find(c=>c.instanceId===curse.instanceId)!;
     expect(attack.currentPower).toBe(0);
     expect(attack.powerBreakdown?.at(-2)).toMatchObject({stage:'event',before:1,after:-1});
     expect(attack.powerBreakdown?.at(-1)).toEqual({stage:'battle',labelZh:'最终威力下限',before:-1,after:attack.currentPower});

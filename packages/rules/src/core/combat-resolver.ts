@@ -70,6 +70,8 @@ export interface CombatParticipantInput {
   attackTags?: string[];
   /** Physical grouping for per-attack event and situation modifiers. */
   attackCards?: Array<{ instanceId: string; tags: string[]; power?: number }>;
+  /** Positive corrections from the final single-card gate, itemized separately from action base. */
+  cardFloorAdjustments?: number[];
   externalSkillEffects?: ExternalSkillEffect[];
   terrainSlotIndex?: number;
   /** Physical terrain of the retained Alice token in this one battle, not another participant. */
@@ -684,6 +686,14 @@ function buildParticipantBreakdown(
     .concat(getLocationBreakdowns(state, battlefieldId, participant))
     .concat(getExternalSkillBreakdowns(participant))
     .concat(getTerrainBreakdowns(state, battlefieldId, participant));
+  // Separate the rule correction from both action base and the unmodified environment rows.
+  // No card identifiers are necessary in the public subtotal or its historical record.
+  if (participant.cardFloorAdjustments) for (const value of participant.cardFloorAdjustments) {
+    resolvedModifiers.push({
+      source:'rule', label:'单卡威力下限', value,
+      payload:{kind:'modifier',sourceType:'rule',sourceId:'rule.card-power-floor',targetTag:'attack_card'},
+    });
+  }
   const grailCore = shinjiGrailPower(state, participant.playerId, battlefieldId);
   if (grailCore) resolvedModifiers.push(grailCore);
   const tigerBonus=Math.min(3,tigerCount(state,participant.playerId));
@@ -759,6 +769,7 @@ export function deriveBattleParticipantsFromState(
         state.abilityRuntime!.cardState[card.instanceId]?.active &&
         state.abilityRuntime!.pack.cards[card.definitionId]) : [];
       const authoredAttackCards: NonNullable<CombatParticipantInput['attackCards']> = [];
+      let cardFloorAdjustments: number[] | undefined;
       const authoredPower = authoredAttacks.reduce((sum, card) => {
         const orbital = card.definitionId===ALTERA_TEAR && isAlteraTearCard(state.abilityRuntime!.pack.cards[card.definitionId]) &&
           state.abilityRuntime!.events.some(e=>e.type==='altera_orbital_strike_entered' && e.cardInstanceId===card.instanceId &&
@@ -769,9 +780,10 @@ export function deriveBattleParticipantsFromState(
         const context=cardBattleEnvironment(state,battlefieldId,player.id,card.instanceId,tags);
         // Environment is itemized separately at the aggregate layer; include it only once.
         const environment=context.rows.reduce((total,m)=>total+m.value,0);
-        const power=calculateCardPower(state,card.instanceId,environment,battlefieldId,context.preventBaseEvent).value;
+        const {value:power,floorAdjustment}=calculateCardPower(state,card.instanceId,environment,battlefieldId,context.preventBaseEvent);
+        if (floorAdjustment) (cardFloorAdjustments ??= []).push(floorAdjustment);
         authoredAttackCards.push({ instanceId: card.instanceId, tags, power });
-        return sum + power - environment;
+        return sum + power - environment - (floorAdjustment ?? 0);
       }, 0);
 
       const terrainSlotIndex = assignedTerrainSlotIndex(state, battlefieldId, player.id);
@@ -796,6 +808,7 @@ export function deriveBattleParticipantsFromState(
         totalPower: definitions.filter(entry => !state.abilityRuntime?.pack.cards[entry.id]).reduce((sum, entry) => sum + (entry.basePower ?? 0), 0) + authoredPower + persistentPowerAdjustment,
         attackTags: attackCards.flatMap(card => card.tags),
         ...(state.abilityRuntime ? { attackCards } : {}),
+        ...(cardFloorAdjustments ? {cardFloorAdjustments} : {}),
 
         externalSkillEffects,
       };

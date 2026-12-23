@@ -16,7 +16,7 @@ export function modifierSubtotals(rows: readonly BattleModifierBreakdown[]) {
 export function projectPublicBattleSubtotals(battle: BattleResultState): BattleResultState {
   return {...battle,participantBreakdowns:battle.participantBreakdowns.map(p=>{
     if (!Array.isArray(p.modifiers) ||
-        p.modifiers.some(m=>!m || !Number.isFinite(m.value) || !['location','skill','situation','event'].includes(m.source) ||
+        p.modifiers.some(m=>!m || !Number.isFinite(m.value) || !['location','skill','situation','event','rule'].includes(m.source) ||
           m.payload?.kind !== 'modifier' || m.payload.sourceType !== m.source || typeof m.payload.targetTag !== 'string') ||
         p.modifiers.reduce((n,m)=>n+m.value,0)!==p.totalModifier || p.basePower+p.totalModifier!==p.effectivePower)
       return p;
