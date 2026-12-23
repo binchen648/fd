@@ -29,6 +29,7 @@ import { coreEventRetainedAt } from './ability/event-core-retention';
 import { isActiveCardSource } from './core/card-source-state';
 import { createAiPublicMemory, HeuristicPolicy, type AiOwnCardFact, type AiPolicy, type AiSeatConfig } from './ai/index';
 import { selectAiDraftPair, type DraftCandidate } from './ai/draft';
+import { hasCommanderResidue } from './ability/commander-combat-residue';
 import { shouldKeepTimedAttackAtCleanup } from './ability/timed-attack-retention';
 import { isAcceptedDefinitionDeclarationDeckAbility } from './ability/definition-declaration-deck-capability';
 import {classifyIndiaRoundCleanup,commitIndiaRoundCleanup,currentIndiaCycle,currentEraValue,indiaEventCatalogue,indiaEventDefinition,optedIndiaRestoreIds} from './ability/peperoncino-era-cycle';
@@ -6633,7 +6634,7 @@ export class MatchSession {
       const abilities = (Array.isArray(definition?.abilities) ? definition.abilities : []) as Array<{ kind?: string; lifecycle?: { duration?: string; rounds?: number; cleanup?: string } }>;
       const playedRound = this.state.abilityRuntime?.cardState[card.instanceId]?.playedRound;
       const cardState = this.state.abilityRuntime?.cardState[card.instanceId];
-      const shouldRemainActive = coreEventRetainedAt(this.state,card)!==undefined || shouldKeepTimedAttackAtCleanup(this.state, card) ||
+      const shouldRemainActive = coreEventRetainedAt(this.state,card)!==undefined || shouldKeepTimedAttackAtCleanup(this.state, card) || hasCommanderResidue(this.state,card) ||
         (cardState?.active === true && (cardState?.residualUntilBattleLoss === true ||
         bazettSwordPrivileges(this.state,card.instanceId).residual)) || abilities.some((ability) => {
         if (ability.kind !== 'residual') return false;
