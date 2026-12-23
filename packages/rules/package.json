@@ -6,6 +6,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./client": "./src/client.ts",
+    "./card-face-text": "./src/projection/card-face-text.ts",
     "./ability-client": "./src/ability/client.ts",
     "./ai": "./src/ai/index.ts",
     "./ability-interpreter": "./src/ability/interpreter.ts",

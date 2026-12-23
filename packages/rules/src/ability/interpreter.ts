@@ -1,3 +1,4 @@
+import { cardFaceText } from '../projection/card-face-text';
 import { isPresenceConcealmentDeclaration } from './presence-concealment-declaration';
 import { committedGoredolfResolve, GOREDOLF_ASCENSION, GOREDOLF_RESOLVE, goredolfOwnTurnMovementLocked } from './goredolf-round-commitment';
 import { goredolfOpeningPlan, GOREDOLF_OPENING, GOREDOLF_OPENING_TARGET, isGoredolfOpeningEffect } from './goredolf-opening';
@@ -7285,8 +7286,8 @@ const NURSERY_GRIEF_SELECT_CARD = 'nursery_grief_basic_attack';
 const NURSERY_GRIEF_SELECT_PLAYER = 'nursery_grief_recipient';
 const NURSERY_GRIEF_PLAY_TEXT = '你需将一张你手中的基础攻击作为【殇】展示后洗入一名与你位于同一地点的对手的牌库中才可打出此牌。';
 
-function projectedCardPrintedText(def: { id?: string; abilities: readonly { printedClause?: string }[] }): string {
-  const joined = def.abilities.map((ability) => ability.printedClause).filter(Boolean).join('\n');
+function projectedCardPrintedText(def: { id?: string; abilities: readonly { printedClause?: string }[] }, hash?: string): string {
+  const joined = cardFaceText(def, hash);
   if (def.id === NURSERY_GRIEF_CARD && !joined.includes('作为【殇】')) {
     return joined ? `${NURSERY_GRIEF_PLAY_TEXT}\n${joined}` : NURSERY_GRIEF_PLAY_TEXT;
   }
@@ -24174,7 +24175,7 @@ export function projectAbilityState(s: GameState, viewerId: string): AbilityPlay
         definitionId: cardId,
         name: def.name,
         cardType: def.cardType,
-        printedText: projectedCardPrintedText(def),
+        printedText: projectedCardPrintedText(def, r.pack.contentIdentity?.definitionHash),
         cardFace: structuredClone(def.cardFace),
       });
     }
@@ -24221,13 +24222,13 @@ export function projectAbilityState(s: GameState, viewerId: string): AbilityPlay
             publicInformation: molayFridayActive(s,p.id) ? { ...basePublicInfo, gender: 'female' } : basePublicInfo,
             skillCards: character.cardIds.filter(cardId => r.pack.cards[cardId]?.cardType === 'servant_skill').map(cardId => ({
               id: cardId, name: r.pack.cards[cardId]!.name,
-              printedText: projectedCardPrintedText(r.pack.cards[cardId]!),
+              printedText: projectedCardPrintedText(r.pack.cards[cardId]!, r.pack.contentIdentity?.definitionHash),
               cardFace: structuredClone(r.pack.cards[cardId]!.cardFace),
             })),
             knownCardDefinitions: knownCardIds.map(cardId => {
               const def = cardId === GENERIC_RULER_SEAL_ID ? GENERIC_RULER_SEAL : r.pack.cards[cardId]!;
               return { id: cardId, name: def.name,
-                printedText: projectedCardPrintedText(def),
+                printedText: projectedCardPrintedText(def, r.pack.contentIdentity?.definitionHash),
                 cardFace: structuredClone(def.cardFace) };
             }),
           };
