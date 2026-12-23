@@ -428,6 +428,39 @@ it('Blue Magic measures current costs and offers true winners a private persiste
  expect(decline.state.players.find(p=>p.id===actor)?.mana).toBe(12);
 },RUNTIME_TIMEOUT_MS);
 
+it('preserves a legal Blue Magic reward window across signed save and restore',()=>{
+ const game=awardFixture(BLUE_MAGIC,['p1']),s=game.state,actor='p1';
+ const player=s.players.find(p=>p.id===actor)!;player.mana=12;
+ const options=s.cards.filter(c=>c.controllerPlayerId===actor&&classifyCardPlay(s.abilityRuntime!.pack.cards[c.definitionId]).playKind==='attack');
+ const large=Object.values(s.abilityRuntime!.pack.cards).find(d=>classifyCardPlay(d).playKind==='attack'&&
+   d.cardType==='servant_deck_card'&&typeof d.cardFace.cost==='number'&&d.cardFace.cost>=4)!;
+ expect(large).toBeDefined();
+ const expensive={instanceId:'blue-restore-cost-at-least-four',definitionId:large!.id,ownerPlayerId:actor,
+   controllerPlayerId:actor,zone:'hand',visibility:{scope:'owner_only' as const,ownerPlayerId:actor}};
+ s.cards.push(expensive);
+ const cheap=options.find(c=>cardManaCost(s,c.instanceId)<4)!;
+ expect(cheap).toBeDefined();
+ const placeAttack=(c:typeof expensive)=>{c.zone='attack_area';c.visibility={scope:'public'};
+   s.abilityRuntime!.cardState[c.instanceId]={active:true,faceDown:false,playedRound:s.round.roundNumber,boardLocationId:'shinto'};};
+ placeAttack(expensive);placeAttack(cheap);
+ for(let i=0;i<17&&s.abilityRuntime!.responseWindows[0]?.opens!==BLUE_MAGIC_REWARD;i++){
+   const d=s.abilityRuntime!.pendingDecision,w=s.abilityRuntime!.responseWindows[0];
+   const result=d?game.dispatchPlayerAction(d.controllerId,{type:'choose_target',decisionId:d.id,selectedIds:d.candidates.slice(0,d.min)}):
+     w?game.dispatchPlayerAction(w.controllerId,{type:'decline_this_window',windowId:w.id}):
+     game.passPriority(game.projectToClientState(actor).priorityPlayerId);
+   expect(result.rejection).toBeUndefined();
+ }
+ expect(s.abilityRuntime!.responseWindows[0]?.opens).toBe(BLUE_MAGIC_REWARD);
+ const scope={...auth,persistenceScope:auth.persistenceScope+'-control'};
+ const restored=restore(game.serializeSession(),scope);
+ expect(restored.state.abilityRuntime!.responseWindows[0]?.opens).toBe(BLUE_MAGIC_REWARD);
+ const action=getLegalActions(restored.state,actor).find(a=>a.type==='resolve_response'&&a.abilityId===BLUE_MAGIC_REWARD);
+ expect(action).toBeDefined();
+ const result=restored.dispatchPlayerAction(actor,action!);
+ expect(result.ok,JSON.stringify(result.rejection)).toBe(true);
+ expect(restored.state.abilityRuntime!.manaCaps[actor]).toBe(16);
+});
+
 function movementEvent(game:MatchSession,eventId:string,location:'shinto'|'miyama_town',visibility:'public'|'hidden_until_trigger'='public') {
  const s=game.state,pack=s.abilityRuntime!.pack;
  s.eventDeck.unshift(eventId);

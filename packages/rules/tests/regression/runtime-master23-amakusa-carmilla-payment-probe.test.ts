@@ -69,29 +69,28 @@ it('funds the actual separate-field Carmilla deployment payment only after her p
   const {quoteAmakusaMana}=await import('../../src/ability/amakusa-mana-payment');
   const {hasCarmillaVampirismReceipt}=await import('../../src/ability/carmilla-deployment-choice');
   const victim=s.players.find(p=>p.id!==member.id&&p.id!==leader.id)!;
-  addSkill(member.id,'servant.carmilla',CARMILLA_S1);
+  const vampirismSource=addSkill(member.id,'servant.carmilla',CARMILLA_S1);
   const deployment=addSkill(member.id,'servant.carmilla',CARMILLA_DEPLOYMENT_SOURCE);
   s.cards.find(c=>c.instanceId===deployment)!.zone='skill';
   s.cards.find(c=>c.instanceId===deployment)!.visibility={scope:'owner_only',ownerPlayerId:member.id};
   s.servantOwnership={...s.servantOwnership,'servant.carmilla':member.id};
   get(member.id).locationId='shinto';get(victim.id).locationId='shinto';get(victim.id).mana=2;
   get(leader.id).locationId='recon';
-  s.round.activePhase='battle';s.battleResults=[];
+  s.round.activePhase='battle';
+  s.round.prioritySeat=get(member.id).seat;
+  expect(session.dispatchPlayerAction(member.id,{type:'activate_ability',cardInstanceId:vampirismSource,abilityId:CARMILLA_VAMPIRISM}).ok).toBe(true);
+  s.battleResults=[];
   for(let i=0;i<2;i++){
     const id='carmilla-vampirism-winner-'+i;
     s.cards.push({instanceId:id,definitionId:'basic.strength.5',ownerPlayerId:victim.id,controllerPlayerId:victim.id,zone:'attack_area',visibility:{scope:'public'}});
     s.abilityRuntime!.cardState[id]={active:true,faceDown:false,playedRound:s.round.roundNumber};
   }
   (session as unknown as {resolveBattlePhase:()=>void}).resolveBattlePhase();
-  const window=s.abilityRuntime!.responseWindows.find(w=>w.controllerId===member.id&&w.choices.some(c=>c.abilityId===CARMILLA_VAMPIRISM))!;
-  expect(window).toBeDefined();
-  const action=session.dispatchPlayerAction(member.id,{type:'resolve_response',windowId:window.id,
-    cardInstanceId:window.choices.find(c=>c.abilityId===CARMILLA_VAMPIRISM)!.cardInstanceId,abilityId:CARMILLA_VAMPIRISM});
-  expect(action.ok,JSON.stringify(action.rejection)).toBe(true);
+  expect(s.abilityRuntime!.responseWindows.some(w=>w.choices.some(c=>c.abilityId===CARMILLA_VAMPIRISM))).toBe(false);
   const select=s.abilityRuntime!.pendingDecision!;
   const transfer=session.dispatchPlayerAction(member.id,{type:'choose_target',decisionId:select.id,selectedIds:[victim.id]});
   expect(transfer.ok,JSON.stringify(transfer.rejection)).toBe(true);
-  (session as unknown as {resolveBattlePhase:()=>void}).resolveBattlePhase();
+  if(s.abilityRuntime!.pendingBattleTerminalEvent)(session as unknown as {resolveBattlePhase:()=>void}).resolveBattlePhase();
   expect(s.abilityRuntime!.pendingBattleTerminalEvent).toBeUndefined();
   const {advanceAbilityPhase}=await import('../../src/ability/interpreter');
   const next=s.round.roundNumber+1;
