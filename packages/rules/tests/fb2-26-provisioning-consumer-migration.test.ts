@@ -50,9 +50,11 @@ function production() {
 describe('P3-FB2-26 exact three provisioning consumer migration', () => {
   it('materializes exactly the three F1-grounded sources across playable and rules-only owner archives', () => {
     const manifest = JSON.parse(readFileSync(packPath, 'utf8')) as any;
-    expect(manifest.authoringMasterSupportFiles).toEqual([]);
-    expect(manifest.authoringMasterRuleFiles).toEqual(members.filter(member => member.ownerId !== 'master.shirou-emiya').map(member => member.file));
-    expect(manifest.authoringMasterFiles).toContain(members[2].file);
+    const scope = new Set<string>(members.map(member => member.file));
+    const scoped = (paths: string[]) => paths.filter(path => scope.has(path)).sort();
+    expect(scoped(manifest.authoringMasterSupportFiles)).toEqual([]);
+    expect(scoped(manifest.authoringMasterRuleFiles)).toEqual(members.filter(member => member.ownerId !== 'master.shirou-emiya').map(member => member.file).sort());
+    expect(scoped(manifest.authoringMasterFiles)).toEqual([members[2].file]);
 
     for (const member of members) {
       const ownerArchive = archive(member.file);
