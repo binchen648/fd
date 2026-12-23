@@ -231,6 +231,41 @@ describe('A-DAR-S3-01: named residual temporary attacks (不死兵) and half_cei
     expect(state.cards.filter(c => c.definitionId === immortalId && state.abilityRuntime!.cardState[c.instanceId]?.active)).toHaveLength(5);
   });
 
+  it('does not close any 【不死兵】 when controller is alone at a battlefield (even if other players fought on another battlefield)', () => {
+    const { session, state } = setup();
+    state.players[0]!.locationId = 'miyama_town';
+    state.players[1]!.locationId = 'shinto';
+    expect(
+      session.dispatchPlayerAction('p1', {
+        type: 'activate_ability',
+        cardInstanceId: 'dar-s3',
+        abilityId: 'sc-darius-3.summon-immortals',
+      }).ok,
+    ).toBe(true);
+    state.round.activePhase = 'battle';
+    // Case 1: solo battlefield battleParticipantIds only contains p1.
+    rules.processAbilityEvent(state, {
+      id: 'battle-end-solo-1',
+      type: 'after_battle_ended',
+      battlefieldId: 'miyama_town',
+      battleParticipantIds: ['p1'],
+    });
+    expect(state.cards.filter(c => c.definitionId === immortalId && state.abilityRuntime!.cardState[c.instanceId]?.active)).toHaveLength(5);
+
+    // Case 2: full terminal event with battleOutcomes where p1 was solo at miyama_town while p2 & p3 engaged at shinto.
+    rules.processAbilityEvent(state, {
+      id: 'battle-phase:1:after_battle_ended',
+      type: 'after_battle_ended',
+      battlePhaseResolutionId: 'battle-phase:1',
+      battleParticipantIds: ['p1', 'p2', 'p3'],
+      battleOutcomes: [
+        { battlefieldId: 'miyama_town', participantPlayerIds: ['p1'], winnerPlayerIds: ['p1'] },
+        { battlefieldId: 'shinto', participantPlayerIds: ['p2', 'p3'], winnerPlayerIds: ['p2'] },
+      ],
+    });
+    expect(state.cards.filter(c => c.definitionId === immortalId && state.abilityRuntime!.cardState[c.instanceId]?.active)).toHaveLength(5);
+  });
+
   it('interacts with sc-darius-2 (巴比伦之门): has_card_id grants +1 power and card_close forbid prevents closing any 【不死兵】', () => {
     const { session, state } = setup();
     expect(
