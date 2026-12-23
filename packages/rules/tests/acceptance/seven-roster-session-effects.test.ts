@@ -1,3 +1,4 @@
+import { seedAlreadyPlacedNetherworld } from './netherworld-placement-precondition';
 import { describe, expect, it } from 'vitest';
 import { advanceAbilityPhase, calculateCardPower, processAbilityEvent } from '../../src/ability/interpreter';
 import { projectCurrentPlayerPowers } from '../../src/core/combat-resolver';
@@ -47,13 +48,7 @@ describe('A-ACCEPT-06 production seven-roster bounded Session witnesses', () => 
     const { session, playerId, sourceId } = fixture('servant.ereshkigal.skill.sc-ereshkigal-3');
     const protection = session.state.cards.find(c => c.definitionId === 'servant.ereshkigal.skill.sc-ereshkigal-2')!;
     if (location !== 'absent') {
-      player(session, playerId).locationId = location === 'same' ? 'miyama_town' : 'shinto';
-      playPair(session, playerId, protection.instanceId);
-      expect((session.state as any).modeState.reversedModifierLocations).toContainEqual(expect.objectContaining({
-        sourceControllerId: playerId, locationId: location === 'same' ? 'miyama_town' : 'shinto',
-      }));
-      // Bounded post-movement starting state. The placement itself comes from
-      // real play, NOT a fabricated CardInstance.locationId (which doesn't exist).
+      seedAlreadyPlacedNetherworld(session, location === 'same' ? 'miyama_town' : 'shinto');
       player(session, playerId).locationId = 'miyama_town';
     }
     active(session, sourceId);

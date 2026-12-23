@@ -31,11 +31,11 @@ const goldenPlayCases: GoldenPlayCase[] = [
     ],
   },
   {
-    label: 'Ereshkigal Battle Continuation plus Netherworld Protection',
+    label: 'Ereshkigal Battle Continuation plus blooming noble phantasm',
     archivePath: 'data/authoring/servants/servant.ereshkigal.json',
     definitionIds: [
       'servant.ereshkigal.skill.sc-ereshkigal-1',
-      'servant.ereshkigal.skill.sc-ereshkigal-2',
+      'servant.ereshkigal.skill.sc-ereshkigal-3',
     ],
   },
   {

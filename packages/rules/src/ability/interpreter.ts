@@ -15606,6 +15606,10 @@ function finishSakuraCorrosion(s:GameState,d:PendingDecision,selected:string[]):
 }
 
 export function isCanonicalGenericPendingDecisionForRestore(s: GameState, decision: PendingDecision): boolean {
+  if (decision.target.id === SAITOU_FLAG_CLOSE_ATTRIBUTE) {
+    const expected = saitouFlagCloseDecision(s, decision.id);
+    return !!expected && exactRestoreValue(expected, decision);
+  }
   if (decision.context.abilityId===RYUUNOSUKE_BLASPHEMER || decision.target.id===RYUUNOSUKE_BLASPHEMER_TARGET) return validRyuunosukeBlasphemerDecision(s,decision);
   if (decision.context.abilityId===RYUUNOSUKE_SIPHON || decision.target.id===RYUUNOSUKE_SIPHON_TARGET) return validRyuunosukeSiphonDecision(s,decision);
   if(decision.target.id===SAKURA_CORROSION_CHOICE||decision.context.abilityId===SAKURA_CORROSION_ABILITY){
@@ -16868,17 +16872,60 @@ function validIshtarCrownContinuation(s:GameState):boolean {
 }
 type HassanForcedActions={actor:string;source:string;round:number;cards:string[];done:string[]};
 const hassanVarTarget='hassan-forced-action-value';
-function saitouFlagBasic(s:GameState,id:string):boolean{
-  return definition(s,id)?.cardType==='basic_attack'&&getEffectiveCardAttributes(s,id).some(a=>a==='力量'||a==='迅捷');
+export const SAITOU_FLAG_CLOSE_ATTRIBUTE = 'saitou-flag-close-attribute';
+type SaitouFlagAttribute = '力量' | '迅捷';
+type SaitouFlagClose = { source:string; actor:string; round:number; attribute?:SaitouFlagAttribute };
+const SAITOU_FLAG_ATTRIBUTES: readonly SaitouFlagAttribute[] = ['力量','迅捷'];
+function saitouFlagBasic(s:GameState,id:string,attribute?:SaitouFlagAttribute):boolean{
+  if(definition(s,id)?.cardType!=='basic_attack')return false;
+  const attributes=getEffectiveCardAttributes(s,id);
+  if(attribute==='力量')return attributes.includes('力量');
+  if(attribute==='迅捷')return attributes.includes('迅捷')||attributes.includes('敏捷');
+  return attributes.some(a=>a==='力量'||a==='迅捷'||a==='敏捷');
+}
+function saitouFlagCloseAttributes(s:GameState,actor:string):SaitouFlagAttribute[]{
+  return SAITOU_FLAG_ATTRIBUTES.filter(attribute=>s.cards.some(c=>
+    c.zone==='attack_area'&&c.controllerPlayerId===actor&&active(s,c.instanceId)&&
+    !isCardCloseForbidden(s,c.instanceId)&&saitouFlagBasic(s,c.instanceId,attribute)));
+}
+function validSaitouFlagClose(s:GameState,q:unknown):q is SaitouFlagClose{
+  if(!q||typeof q!=='object')return false;
+  const keys=Object.keys(q).sort();
+  if(!exactRestoreValue(keys,['actor','round','source'])&&!exactRestoreValue(keys,['actor','attribute','round','source']))return false;
+  const row=q as Partial<SaitouFlagClose>;
+  return row.round===s.round.roundNumber&&typeof row.source==='string'&&typeof row.actor==='string'&&
+    (row.attribute===undefined||row.attribute==='力量'||row.attribute==='迅捷')&&
+    s.players.some(p=>p.id===row.actor)&&
+    s.cards.some(c=>c.instanceId===row.source&&definition(s,c.instanceId)?.abilities.some(a=>a.id==='sc-saitou-2.flag'));
+}
+function saitouFlagCloseDecision(s:GameState,id:string):PendingDecision|undefined{
+  const q=modeState(s).saitouFlagClose;
+  if(!/^saitou-flag-close-attribute-[1-9][0-9]*$/.test(id)||!validSaitouFlagClose(s,q)||q.attribute!==undefined)return;
+  const attributes=saitouFlagCloseAttributes(s,q.actor);
+  if(attributes.length!==2)return;
+  return {id,controllerId:q.actor,
+    target:{id:SAITOU_FLAG_CLOSE_ATTRIBUTE,type:'choice',count:{min:1,max:1},
+      options:attributes.map(attribute=>({id:attribute,label:attribute}))},
+    candidates:[...attributes],min:1,max:1,context:context(s,q.source,'sc-saitou-2.flag'),remainingEffects:[]};
 }
 function finishSaitouFlagClose(s:GameState):void{
-  const q=modeState(s).saitouFlagClose as {source:string;actor:string;round:number}|undefined;
+  const q=modeState(s).saitouFlagClose as SaitouFlagClose|undefined;
   if(!q)return;
   const r=runtime(s);if(r.pendingDecision||r.responseWindows.length||r.hostRequests.length)return;
-  if(q.round!==s.round.roundNumber || !s.cards.some(c=>c.instanceId===q.source && definition(s,c.instanceId)?.abilities.some(a=>a.id==='sc-saitou-2.flag')) ||
-     !s.players.some(p=>p.id===q.actor))reject('invalid_state','Invalid Flag close continuation');
+  if(!validSaitouFlagClose(s,q))reject('invalid_state','Invalid Flag close continuation');
+  if(q.attribute===undefined){
+    const attributes=saitouFlagCloseAttributes(s,q.actor);
+    if(!attributes.length){delete modeState(s).saitouFlagClose;return;}
+    if(attributes.length>1){
+      const decision=saitouFlagCloseDecision(s,nextId(s,'saitou-flag-close-attribute'));
+      if(!decision)reject('invalid_state','Flag close attribute choice unavailable');
+      r.pendingDecision=decision;
+      return;
+    }
+    q.attribute=attributes[0]!;
+  }
   for(const c of s.cards){
-    if(c.zone!=='attack_area'||c.controllerPlayerId!==q.actor||!active(s,c.instanceId)||!saitouFlagBasic(s,c.instanceId)||isCardCloseForbidden(s,c.instanceId))continue;
+    if(c.zone!=='attack_area'||c.controllerPlayerId!==q.actor||!active(s,c.instanceId)||!saitouFlagBasic(s,c.instanceId,q.attribute)||isCardCloseForbidden(s,c.instanceId))continue;
     closeOwnAttack(s,q.actor,c.instanceId);
     if(runtime(s).pendingDecision||runtime(s).responseWindows.length||runtime(s).hostRequests.length)return;
   }
@@ -25226,6 +25273,17 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
         executeAbility(s,ctx,true);
         if(runtime(s).usedAbilities[phaseAbilityUseKey(s,ctx.sourceCardId,ctx.abilityId)]===s.round.roundNumber)
           recordCopyableSkillUse(s,playerId,ctx.sourceCardId,copyUse);
+        break;
+      }
+      if(d.target.id===SAITOU_FLAG_CLOSE_ATTRIBUTE){
+        const expected=saitouFlagCloseDecision(s,d.id);
+        if(!expected||!exactRestoreValue(expected,d)||!Array.isArray(selected)||selected.length!==1||
+           !expected.candidates.includes(selected[0]!))reject('illegal_target','Choose Strength or Swift to close for the Flag');
+        const q=modeState(s).saitouFlagClose;
+        if(!validSaitouFlagClose(s,q)||q.attribute!==undefined)reject('invalid_state','Invalid Flag close continuation');
+        delete r.pendingDecision;
+        q.attribute=selected[0] as SaitouFlagAttribute;
+        finishSaitouFlagClose(s);
         break;
       }
       if (d.target.id === BATTLE_START_ORDER_TARGET) {
