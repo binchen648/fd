@@ -208,27 +208,82 @@ describe('match session gameplay regressions', () => {
     expect(session.dispatchPlayerAction(playerId, command).ok).toBe(true);
     expect(session.dispatchPlayerAction(playerId, command).ok).toBe(false);
     const secondSource = cardInstanceId + '-copy';
-    state.cards.push({ instanceId: secondSource, definitionId: 'basic.preparation', ownerPlayerId: playerId,
+    session.state.cards.push({ instanceId: secondSource, definitionId: 'basic.preparation', ownerPlayerId: playerId,
       controllerPlayerId: playerId, zone: 'attack_area', visibility: { scope: 'public' } });
-    state.abilityRuntime!.cardState[secondSource] = { active: true, faceDown: false, playedRound: state.round.roundNumber };
+    session.state.abilityRuntime!.cardState[secondSource] = { active: true, faceDown: false, playedRound: state.round.roundNumber };
     const second = { ...command, cardInstanceId: secondSource };
-    expect(session.getPlayerView(playerId).legalActions).not.toContainEqual(second);
+    expect(session.getPlayerView(playerId).legalActions).toContainEqual(second);
+    expect(session.dispatchPlayerAction(playerId, second).ok).toBe(true);
     expect(session.dispatchPlayerAction(playerId, second).ok).toBe(false);
     const restored = restoreMatchSession(session.serializeSession());
     expect(restored.getPlayerView(playerId).legalActions).not.toContainEqual(command);
     expect(restored.dispatchPlayerAction(playerId, command).ok).toBe(false);
+    const settle = () => resolveBattlefield(restored.state, { battlefieldId: 'miyama_town' }).nextState.battleResults.at(-1)!;
+    const bonus = () => settle().vpAdjustments?.filter(row => row.label === 'basic.preparation.win_bonus').map(row => row.delta) ?? [];
+    const terrain = () => settle().participantBreakdowns.find(row => row.playerId === playerId)?.modifiers.find(row => row.source === 'location')?.value;
+    expect(terrain()).toBe(12);
+    expect(bonus()).toEqual([]);
     armRemoteOperation(restored, playerId, cardInstanceId);
-    const resultAfter = resolveBattlefield(restored.state, { battlefieldId: 'miyama_town' }).nextState.battleResults.at(-1);
-    expect(resultAfter?.participantBreakdowns.find(row => row.playerId === playerId)?.modifiers)
-      .toContainEqual(expect.objectContaining({ source: 'location', value: 6 }));
-    expect(resultAfter?.vpAdjustments?.filter(row => row.label === 'basic.preparation.win_bonus'))
-      .toEqual([expect.objectContaining({ playerId, delta: 2 })]);
+    expect(bonus()).toEqual([2]);
+    armRemoteOperation(restored, playerId, secondSource);
+    expect(bonus()).toEqual([4]);
+    expect(restored.dispatchPlayerAction(playerId,{type:'activate_ability',cardInstanceId:secondSource,abilityId:'basic.preparation.win-bonus'}).ok).toBe(false);
+    expect(bonus()).toEqual([4]);
     restored.state.abilityRuntime!.cardState[cardInstanceId]!.active = false;
-    const closedSource = resolveBattlefield(restored.state, { battlefieldId: 'miyama_town' }).nextState.battleResults.at(-1);
-    expect(closedSource?.participantBreakdowns.find(row => row.playerId === playerId)?.modifiers)
-      .toContainEqual(expect.objectContaining({ source: 'location', value: 3 }));
+    expect(terrain()).toBe(6);
+    expect(bonus()).toEqual([2]);
+    restored.state.abilityRuntime!.cardState[secondSource]!.active = false;
+    expect(terrain()).toBe(3);
+    expect(bonus()).toEqual([]);
     setPriority(state, playerId, 'battle');
     expect(offered()).toBe(false);
+  });
+
+  it.each([3, 4])('keeps all %i declared Remote Operation entities independent through seal, restore and close', n => {
+    const room = afterKiritsuguSetup(createMatchSession({ preserveRosterOrder:true, startingMasterIds: referenceSevenMasters,
+      startingServantIds: [referenceSevenServants[0], 'servant.sasaki', ...referenceSevenServants.slice(2)], seed:20260906, humanPlayerId:'p1' }));
+    const p='p3', area='miyama_town' as const;
+    setPriority(room.state,p,'advance');
+    expect(room.dispatchPlayerAction(p,{type:'deploy_player',locationId:area}).ok).toBe(true);
+    const sealOwner=room.state.players.find(u=>u.id==='p2')!;
+    sealOwner.locationId='shinto';
+    const blade=room.state.cards.find(c=>c.controllerPlayerId==='p2' && c.definitionId==='servant.sasaki.skill.sc-sasaki-2')!;
+    blade.zone='attack_area'; blade.visibility={scope:'public'};
+    const active=()=>({active:true,faceDown:false,playedRound:room.state.round.roundNumber});
+    room.state.abilityRuntime!.cardState[blade.instanceId]=active();
+    const ids=Array.from({length:n+1},(_,i)=>'physical-remote-'+i);
+    for(const id of ids){
+      room.state.cards.push({instanceId:id,definitionId:'basic.preparation',ownerPlayerId:p,controllerPlayerId:p,zone:'attack_area',visibility:{scope:'public'}});
+      room.state.abilityRuntime!.cardState[id]=active();
+    }
+    const cmd=(id:string,phase:'action'|'battle')=>({type:'activate_ability' as const,cardInstanceId:id,
+      abilityId:phase==='action'?'basic.preparation.ranged-operation':'basic.preparation.win-bonus'});
+    setPriority(room.state,'p2','action');
+    expect(room.dispatchPlayerAction('p2',{type:'activate_ability',cardInstanceId:blade.instanceId,abilityId:'sc-sasaki-2.same-battlefield-silence'}).ok).toBe(true);
+    for(const phase of ['action','battle'] as const){
+      setPriority(room.state,p,phase);
+      for(const id of ids.slice(0,n)){
+        const a=cmd(id,phase);
+        expect(room.getPlayerView(p).legalActions).toContainEqual(a);
+        expect(room.dispatchPlayerAction(p,a).ok).toBe(true);
+        expect(room.dispatchPlayerAction(p,a).ok).toBe(false);
+      }
+    }
+    expect(room.getPlayerView(p).legalActions).toContainEqual(cmd(ids[n]!, 'battle'));
+    // A previously declared Second Blade begins affecting the player only upon sharing the battlefield.
+    room.state.players.find(u=>u.id==='p2')!.locationId=area;
+    const restored=restoreMatchSession(room.serializeSession());
+    expect(restored.getPlayerView(p).legalActions).not.toContainEqual(cmd(ids[n]!, 'battle'));
+    expect(restored.dispatchPlayerAction(p,cmd(ids[n]!, 'battle')).ok).toBe(false);
+    const check=(count:number)=>{
+      const b=resolveBattlefield(restored.state,{battlefieldId:area}).nextState.battleResults.at(-1)!;
+      expect(b.winnerPlayerIds).toContain(p);
+      expect(b.participantBreakdowns.find(r=>r.playerId===p)?.modifiers).toContainEqual(expect.objectContaining({source:'location',value:3*2**count}));
+      expect(b.vpAdjustments?.filter(r=>r.playerId===p && r.label==='basic.preparation.win_bonus').map(r=>r.delta)).toEqual([2*count]);
+    };
+    check(n);
+    restored.state.abilityRuntime!.cardState[ids[0]!]!.active=false;
+    check(n-1);
   });
 
   it('publishes the paid Remote Operation bonus as its own public scoring reason', () => {

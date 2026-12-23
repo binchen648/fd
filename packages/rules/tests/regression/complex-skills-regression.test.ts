@@ -280,6 +280,12 @@ function play(state: GameState, cardInstanceId: string) {
   return rules.dispatchAbilityCommand(state, 'p1', { type: 'play_card', cardInstanceId });
 }
 
+function placeEreshProtection(state: GameState) {
+  const noble = add(state, 'servant.ereshkigal.skill.sc-ereshkigal-3', 'skill');
+  expect(play(state, noble).ok).toBe(true);
+  expect(activate(state, noble, 'sc-ereshkigal-3.blooming-netherworld').ok).toBe(true);
+}
+
 function playFor(state: GameState, playerId: string, cardInstanceId: string, faceDown = false) {
   return rules.dispatchAbilityCommand(state, playerId, { type: 'play_card', cardInstanceId, ...(faceDown ? { faceDown } : {}) });
 }
@@ -896,8 +902,8 @@ describe('complex servant skill regressions', () => {
     }).ok).toBe(true);
     expect(state.players[0]!.locationId).toBe('shinto');
 
-    state.players[0]!.mana = 8;
-    expect(play(state, protection).ok).toBe(true);
+    state.players[0]!.mana = 15;
+    placeEreshProtection(state);
     expect((state as unknown as { modeState?: { reversedModifierLocations?: unknown[] } }).modeState?.reversedModifierLocations?.length).toBeGreaterThan(0);
 
     rules.processAbilityEvent(state, { id: 'eresh-deploy', type: 'after_player_deployed_to_battlefield', playerId: 'p1', locationId: state.players[0]!.locationId });
@@ -962,7 +968,7 @@ describe('complex servant skill regressions', () => {
       battleModifiers: [{ sourceId: 'event-test', targetTag: '魔术', value: 2 }],
     }];
 
-    expect(play(state, protection).ok).toBe(true);
+    placeEreshProtection(state);
     if(useExemption) {
       const activated=rules.dispatchAbilityCommand(state,'p1',{type:'activate_ability',cardInstanceId:protection,abilityId:'sc-ereshkigal-2.self-exempt'});
       expect(activated.ok).toBe(true);
@@ -979,27 +985,17 @@ describe('complex servant skill regressions', () => {
     expect(raw.cards.flatMap((card) => card.abilities).map((ability) => ability.id)).toContain('sc-ereshkigal-2.self-exempt');
   });
 
-  it('counts active residual cards in the attack area as attacks even when printed power is zero', () => {
+  it('does not count Netherworld Protection as an attack or contribute its attribute after placement', () => {
     const raw = archive('data/authoring/servants/servant.ereshkigal.json');
     const state = setup(raw, { servantId: raw.id });
     const protection = add(state, 'servant.ereshkigal.skill.sc-ereshkigal-2', 'skill');
     state.players[0]!.locationId = 'miyama_town';
-    state.currentSituationModifiers = [{ sourceId: 'situation-special-test', targetTag: '特殊', value: 2 }];
-
-    expect(play(state, protection).ok).toBe(true);
-    expect(state.cards.find((card) => card.instanceId === protection)).toMatchObject({
-      zone: 'attack_area',
-      visibility: { scope: 'public' },
-    });
-    const participant = rules.deriveBattleParticipantsFromState(state, 'miyama_town').find((entry) => entry.playerId === 'p1')!;
-    expect(participant.totalPower).toBe(0);
-    expect(participant.attackTags).toContain('特殊');
-    const battle = rules.resolveBattlefield(state, { battlefieldId: 'miyama_town' }).nextState.battleResults.at(-1)!;
-    // The 0/0 attack still carries its printed tag; without action activation it gets the reversed modifier,
-    // while only the final participant total is floored to zero.
-    const breakdown = battle.participantBreakdowns.find((entry) => entry.playerId === 'p1')!;
-    expect(breakdown.effectivePower).toBe(0);
-    expect(breakdown.modifiers.filter((entry) => entry.source === 'situation').map((entry) => entry.value)).toContain(-2);
+    expect(play(state, protection).ok).toBe(false);
+    placeEreshProtection(state);
+    expect(state.cards.find(c => c.instanceId === protection)).toMatchObject({ zone: 'field', visibility: { scope: 'public' } });
+    const participant = rules.deriveBattleParticipantsFromState(state, 'miyama_town').find(p => p.playerId === 'p1')!;
+    expect(participant.attackCards?.map(c => c.instanceId)).not.toContain(protection);
+    expect(participant.attackCards).toHaveLength(1); // Only the noble phantasm contributes its own tags.
   });
 
   it('keeps Kintoki low-mana Golden Impact play, true-name reveal, and per-game limit', () => {
