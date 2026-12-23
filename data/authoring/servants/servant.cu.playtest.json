@@ -252,13 +252,42 @@
       "abilities": [
         {
           "id": "sc-cu-3.gouging-soaring-spear",
-          "kind": "optional_trigger",
+          "kind": "phase_action",
           "printedClause": "战斗阶段：战斗阶段结束后，每与一名对手进行了战斗便获得1点战果。若你获得胜利，每名交战对手失去该数量的战果。",
           "activation": {
-            "trigger": "after_battle_ended",
+            "phase": "combat",
+            "opens": "controller_combat_action_window",
             "requiresSourceState": "active"
           },
           "conditions": [],
+          "targets": [],
+          "effects": [],
+          "cost": [],
+          "ruleModifiers": [],
+          "creates": [],
+          "lifecycle": {},
+          "responseWindow": {},
+          "limit": {},
+          "visibility": {},
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        },
+        {
+          "id": "sc-cu-3.gouging-soaring-spear.settle",
+          "kind": "forced_trigger",
+          "printedClause": "战斗阶段：战斗阶段结束后，每与一名对手进行了战斗便获得1点战果。若你获得胜利，每名交战对手失去该数量的战果。",
+          "activation": {
+            "trigger": "after_battle_result_determined",
+            "requiresSourceState": "active"
+          },
+          "conditions": [
+            {
+              "type": "source_phase_ability_used_this_round",
+              "abilityId": "sc-cu-3.gouging-soaring-spear"
+            }
+          ],
           "targets": [
             {
               "id": "opponents",
@@ -311,11 +340,7 @@
           "ruleModifiers": [],
           "creates": [],
           "lifecycle": {},
-          "responseWindow": {
-            "opens": "after_battle_ended",
-            "order": "turn_order",
-            "passBehavior": "decline_this_window"
-          },
+          "responseWindow": {},
           "limit": {},
           "visibility": {},
           "execution": {

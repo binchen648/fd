@@ -6,7 +6,7 @@ import { CARMILLA_S1, CARMILLA_VAMPIRISM } from '../../src/ability/carmilla-vamp
 import { createSeededGameState } from '../../src/tools/seeded-state';
 import { createMatchSession, initializeAbilityRuntime, initializeActionTurns } from '../../src/index';
 
-function battle(sealed: boolean, owner: string, source: string) {
+function battle(sealed: boolean, owner: string, source: string, resolve = true) {
   const { library } = compileLoadedPlaytestPack(loadPlaytestContentPack('data/packs/fd-playtest-v1/pack.json',
     { workspaceRoot: fileURLToPath(new URL('../../../../', import.meta.url)) }));
   const room = createMatchSession({ humanPlayerId: 'p1', humanPlayerIds: ['p1','p2','p3','p4','p5'] });
@@ -33,26 +33,27 @@ function battle(sealed: boolean, owner: string, source: string) {
   const effects = structuredClone(room.state.abilityRuntime!.ongoingEffects);
   room.state.round.activePhase = 'battle';
   room.state.round.prioritySeat = 1;
-  if (owner !== 'servant.hassan') (room as unknown as { resolveBattlePhase(): void }).resolveBattlePhase();
+  if (owner !== 'servant.hassan' && resolve) (room as unknown as { resolveBattlePhase(): void }).resolveBattlePhase();
   return { room, effects };
 }
 
 it.each([
   ['servant.carmilla', CARMILLA_S1, CARMILLA_VAMPIRISM],
-] as const)('checks %s at opening and rejects a stale confirmation without charging', (owner, source, ability) => {
-  const { room: open } = battle(false, owner, source);
-  const response = open.getPlayerView('p1').legalActions.find(a =>
-    a.type === 'resolve_response' && a.abilityId === ability);
-  if (!response || response.type !== 'resolve_response') throw Error('Missing unsealed response');
-  const { room: sealed, effects } = battle(true, owner, source);
-  expect(sealed.state.abilityRuntime!.responseWindows.flatMap(w => w.choices.map(c => c.abilityId)))
-    .not.toContain(ability);
-  open.state.abilityRuntime!.ongoingEffects = effects;
-  const before = structuredClone(open.state);
-  expect(open.getPlayerView('p1').legalActions).not.toContainEqual(response);
-  expect(open.dispatchPlayerAction('p1', response).ok).toBe(false);
-  expect(open.state).toEqual(before);
-  expect(open.dispatchPlayerAction('p1', { type: 'decline_this_window', windowId: response.windowId }).ok).toBe(true);
+] as const)('checks %s combat declaration at opening and rejects a stale activation without charging', (owner, source, ability) => {
+  const { room: open } = battle(false, owner, source, false);
+  const declaration = open.getPlayerView('p1').legalActions.find(a =>
+    a.type === 'activate_ability' && a.cardInstanceId === 'card0' && a.abilityId === ability);
+  expect(declaration).toBeDefined();
+  expect(open.dispatchPlayerAction('p1', declaration!).ok).toBe(true);
+  (open as unknown as { resolveBattlePhase(): void }).resolveBattlePhase();
+  expect(open.state.abilityRuntime!.responseWindows.flatMap(w => w.choices.map(c => c.abilityId))).not.toContain(ability);
+  const { room: sealed } = battle(true, owner, source, false);
+  const sealedDeclaration = sealed.getPlayerView('p1').legalActions.find(a =>
+    a.type === 'activate_ability' && a.cardInstanceId === 'card0' && a.abilityId === ability);
+  expect(sealedDeclaration).toBeUndefined();
+  const before = structuredClone(sealed.state);
+  expect(sealed.dispatchPlayerAction('p1', { type: 'activate_ability', cardInstanceId: 'card0', abilityId: ability }).ok).toBe(false);
+  expect(sealed.state).toEqual(before);
 });
 
 it('offers native Hassan a Battle phase declaration only before the shared silence', () => {

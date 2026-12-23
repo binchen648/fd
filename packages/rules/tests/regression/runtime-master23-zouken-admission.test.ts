@@ -68,47 +68,47 @@ function moves(room: ReturnType<typeof createMatchSession>, id: string) {
   return room.getPlayerView(id).legalActions.filter(a => a.type === 'normal_move');
 }
 
-function siphon(room: ReturnType<typeof createMatchSession>, id: string) {
-  return room.getPlayerView(id).legalActions.find(a =>
-    a.type === 'resolve_response' && a.abilityId === 'zouken.pseudo-vampire.battle-end');
+function declareSiphon(room: ReturnType<typeof createMatchSession>, id: string) {
+  const s = room.state;
+  s.round.activePhase = 'battle';
+  s.round.prioritySeat = own(room, id).seat;
+  const source = s.cards.find(c => c.ownerPlayerId === id && c.definitionId === 'master.zouken.skill.s4')!;
+  const result = room.dispatchPlayerAction(id, {
+    type: 'activate_ability', cardInstanceId: source.instanceId, abilityId: 'zouken.pseudo-vampire.battle-end',
+  });
+  expect(result.ok, JSON.stringify(result.rejection)).toBe(true);
 }
 function resolveNativeBattles(room: ReturnType<typeof createMatchSession>) {
   (room as unknown as { resolveBattlePhase(): void }).resolveBattlePhase();
 }
 
 describe('Zouken default authoring archive in seven-seat rooms', () => {
-  it('may decline Siphon without touching the selected battle or either mana pool', () => {
+  it('does not siphon without a combat declaration', () => {
     const { room, id } = createRoom();
     action(room, id, 'skipped');
     const targetIds = arrangeBattle(room, id, true);
     own(room, id).mana = 6;
     own(room, targetIds[0]!).mana = 7;
     resolveNativeBattles(room);
-    const restored = load(room), offer = siphon(restored, id)!;
-    const r=restored.state.abilityRuntime!;
-    expect(offer, JSON.stringify({windows:r.responseWindows.map(w=>({id:w.id,event:w.event,who:w.controllerId})),terminal:r.pendingBattleTerminalEvent,refund:r.battleTerminalRefundEventId,processed:r.processedEvents.slice(-8),source:restored.state.cards.find(c=>c.definitionId==='master.zouken.skill.s4')})).toBeDefined();
-    expect(restored.dispatchPlayerAction(id, { type: 'decline_this_window', windowId: offer.windowId }).ok).toBe(true);
+    const restored = load(room);
     expect(restored.state.abilityRuntime!.pendingDecision).toBeUndefined();
     expect(own(restored, id).mana).toBe(6);
     expect(own(restored, targetIds[0]!).mana).toBe(7);
-    expect(load(restored).dispatchPlayerAction(id, offer).ok).toBe(false);
   });
 
-  it.each(['recon', 'miyama_town'] as const)('only grants the no-opponent 3 mana at %s after accepting', (location) => {
-    for (const accept of [false, true]) {
+  it.each(['recon', 'miyama_town'] as const)('only grants the no-opponent 3 mana at %s after declaration', (location) => {
+    for (const declare of [false, true]) {
       const { room, id } = createRoom();
       action(room, id, 'skipped');
       for (const player of room.state.players) player.locationId = player.id === id ? location : 'magic_workshop';
       own(room, id).mana = 6;
       room.state.round.activePhase = 'battle';
+      if (declare) declareSiphon(room, id);
       resolveNativeBattles(room);
-      const restored = load(room), offer = siphon(restored, id)!;
-      expect(offer).toBeDefined();
-      expect(own(restored, id).mana).toBe(6);
-      expect(restored.dispatchPlayerAction(id, accept ? offer : { type: 'decline_this_window', windowId: offer.windowId }).ok).toBe(true);
-      expect(own(restored, id).mana).toBe(accept ? 9 : 6);
+      const restored = load(room);
+      expect(own(restored, id).mana).toBe(declare ? 9 : 6);
       expect(restored.state.abilityRuntime!.pendingDecision).toBeUndefined();
-      expect(load(restored).dispatchPlayerAction(id, offer).ok).toBe(false);
+      expect(restored.state.abilityRuntime!.responseWindows).toEqual([]);
     }
   });
 
@@ -152,6 +152,8 @@ describe('Zouken default authoring archive in seven-seat rooms', () => {
       expect(invest(control, id, 0).ok).toBe(true);
       const targetIds = arrangeBattle(paid, id, win);
       arrangeBattle(control, id, win);
+      declareSiphon(paid, id);
+      declareSiphon(control, id);
       // Invoke the same native battle terminal producer for both real seven-seat rooms.
       (paid as unknown as { resolveBattlePhase(): void }).resolveBattlePhase();
       (control as unknown as { resolveBattlePhase(): void }).resolveBattlePhase();
@@ -159,19 +161,11 @@ describe('Zouken default authoring archive in seven-seat rooms', () => {
       expect(own(paid, id).vp - own(control, id).vp).toBe(win ? 2 : 0);
       let carry = load(paid);
       if (win) {
-        const option = siphon(carry, id)!;
-        expect(option).toBeDefined();
-        expect(carry.state.abilityRuntime!.pendingDecision).toBeUndefined();
-        expect(siphon(carry, targetIds[0]!)).toBeUndefined();
-        const before = own(carry, targetIds[1]!).mana, selfBefore = own(carry, id).mana;
-        expect(carry.dispatchPlayerAction(targetIds[0]!, option).ok).toBe(false);
-        expect(carry.dispatchPlayerAction(id, option).ok).toBe(true);
-        expect(own(carry, targetIds[1]!).mana).toBe(before);
-        expect(own(carry, id).mana).toBe(selfBefore);
-        carry = load(carry);
-        const d = carry.state.abilityRuntime!.pendingDecision!;
+        expect(carry.state.abilityRuntime!.responseWindows).toEqual([]);
+        const d = carry.getPlayerView(id).pendingDecision!;
         expect(d.candidates).toEqual(expect.arrayContaining(targetIds.slice(0, 2)));
         expect(carry.getPlayerView(targetIds[0]!).pendingDecision).toBeUndefined();
+        const before = own(carry, targetIds[1]!).mana, selfBefore = own(carry, id).mana;
         const peerId = targetIds[1]!;
         const select = { type: 'choose_target' as const, decisionId: d.id, selectedIds: [peerId] };
         expect(carry.dispatchPlayerAction(peerId, select).ok).toBe(false);
@@ -179,7 +173,7 @@ describe('Zouken default authoring archive in seven-seat rooms', () => {
         expect(own(carry, peerId).mana).toBe(before - Math.min(before, 3));
         expect(own(carry, id).mana).toBe(Math.min(16, selfBefore + Math.min(before, 3)));
         expect(carry.dispatchPlayerAction(id, select).ok).toBe(false);
-      } else expect(siphon(carry, id)).toBeUndefined();
+      } else expect(carry.getPlayerView(id).pendingDecision).toBeUndefined();
       expect(own(load(carry), id).vp).toBe(own(paid, id).vp);
     }
   });
@@ -214,8 +208,7 @@ describe('Zouken default authoring archive in seven-seat rooms', () => {
 });
 it('projects Siphon debit and credit in order once with its revealed source, never private candidates',()=>{
   const {room,id}=createRoom(); action(room,id,'skipped'); const [victim]=arrangeBattle(room,id,true);
-  own(room,id).mana=6; own(room,victim!).mana=7; resolveNativeBattles(room);
-  expect(room.dispatchPlayerAction(id,siphon(room,id)!).ok).toBe(true);
+  own(room,id).mana=6; own(room,victim!).mana=7; declareSiphon(room,id); resolveNativeBattles(room);
   const d=room.state.abilityRuntime!.pendingDecision!;
   expect(room.dispatchPlayerAction(id,{type:'choose_target',decisionId:d.id,selectedIds:[victim!]}).ok).toBe(true);
   expect([own(room,id).mana,own(room,victim!).mana]).toEqual([9,4]);
@@ -229,16 +222,19 @@ it('projects Siphon debit and credit in order once with its revealed source, nev
 
 import { addPhaseSeal } from './phase-gate-fixture';
 
-it('shared gate removes the early-return Siphon response after sealing', () => {
+it('shared gate removes the Siphon declaration after sealing', () => {
   const { room, id } = createRoom();
   action(room, id, 'skipped');
   const [victim] = arrangeBattle(room, id, true);
   own(room, id).mana = 6;
   own(room, victim!).mana = 7;
-  resolveNativeBattles(room);
-  const response = siphon(room, id)!;
-  expect(response).toBeDefined();
   addPhaseSeal(room.state, id);
-  expect(siphon(room, id)).toBeUndefined();
-  expect(room.dispatchPlayerAction(id, response).ok).toBe(false);
+  const source = room.state.cards.find(c => c.ownerPlayerId === id && c.definitionId === 'master.zouken.skill.s4')!;
+  expect(room.getPlayerView(id).legalActions.some(a => a.type === 'activate_ability' &&
+    a.cardInstanceId === source.instanceId && a.abilityId === 'zouken.pseudo-vampire.battle-end')).toBe(false);
+  expect(room.dispatchPlayerAction(id, { type: 'activate_ability', cardInstanceId: source.instanceId,
+    abilityId: 'zouken.pseudo-vampire.battle-end' }).ok).toBe(false);
+  resolveNativeBattles(room);
+  expect(room.state.abilityRuntime!.pendingDecision).toBeUndefined();
+  expect(own(room, id).mana).toBe(6);
 });

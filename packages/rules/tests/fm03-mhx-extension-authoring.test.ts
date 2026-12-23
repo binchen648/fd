@@ -160,23 +160,35 @@ describe('P3 FM03 MHX Saber Magic Resistance family extension', () => {
     expect(rules.calculateCardPower(state, 'mhx-remote-magic').value).toBe(5);
   });
 
-  it('runs MHX Noble Bloom as two independent typed +1 VP responses', () => {
+  it('runs MHX Noble Bloom optional responses from trusted battle facts', () => {
     const pack = rules.loadAuthoringJson(readArchive(OWNER_ID));
     expect(pack.report).toEqual([]);
     const state = createSeededGameState({ activeSeats: [1, 2] });
     state.cards = [];
     state.round.activePhase = 'battle';
+    state.round.prioritySeat = 1;
     state.players[0]!.servantCardId = OWNER_ID;
     state.players[0]!.vp = 4;
+    state.players[0]!.locationId = 'shinto';
+    state.players[1]!.locationId = 'shinto';
     rules.initializeAbilityRuntime(state, pack, { seed: 20260919 });
     addRuntimeCard(state, 'mhx-bloom-source', CARD_ID, 'p1', 'skill', false);
-    state.abilityRuntime!.noblePhantasmCostsThisRound.p1 = [{ cardId: 'mhx-np', cost: 4 }];
+    state.abilityRuntime!.pack.cards['fixture.mhx.np'] = {
+      ...pack.cards[CARD_ID]!, id: 'fixture.mhx.np', name: 'fixture.mhx.np',
+      cardType: 'basic_attack', cardFace: { typeLabel: '宝具', attributes: ['宝具'], cost: 4, basePower: 4 },
+      playRequirements: [], abilities: [],
+    } as never;
+    addRuntimeCard(state, 'mhx-np', 'fixture.mhx.np', 'p1', 'attack_area', true);
+    state.abilityRuntime!.cardState['mhx-np']!.paidManaOnPlay = 4;
+    state.abilityRuntime!.attackPlayFacts = [{
+      instanceId: 'mhx-np', definitionId: 'fixture.mhx.np', playerId: 'p1', round: 1, faceDown: false,
+    }];
 
     rules.processAbilityEvent(state, {
       id: 'mhx-result',
       type: 'after_battle_result_determined',
-      battlePhaseResolutionId: 'mhx-phase:1',
-      battleId: 'mhx-battle:shinto:1',
+      battlePhaseResolutionId: 'battle-phase:1',
+      battleId: 'battle-phase:1:battle:shinto:1',
       resultId: 'mhx-result',
       battleParticipantIds: ['p1', 'p2'],
       battlefieldId: 'shinto',

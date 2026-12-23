@@ -44,6 +44,8 @@ function ready(servant:string,skill:string) {
  expect(room.state.abilityRuntime!.cardState[source.instanceId]).toMatchObject({active:true,faceDown:false});
  advanceAbilityPhase(room.state,'battle',room.state.round.roundNumber);
  room.state.round.startingSeat=owner.seat;room.state.round.prioritySeat=owner.seat;
+ const abilityId=servant==='servant.cu'?'sc-cu-3.gouging-soaring-spear':'sc-diarmuid-1.set-aside';
+ send(room,owner.id,{type:'activate_ability',cardInstanceId:source.instanceId,abilityId});
  for(let n=0;n<7;n++){
    const p=room.state.players.find(p=>p.seat===room.state.round.prioritySeat)!;
    const result=room.passPriority(p.id);expect(result.ok,JSON.stringify(result.rejection)).toBe(true); if(room.state.abilityRuntime!.responseWindows.length||room.state.abilityRuntime!.pendingDecision)break;
@@ -53,22 +55,15 @@ function ready(servant:string,skill:string) {
 const vp=(room:MatchSession,id:string)=>room.state.players.find(p=>p.id===id)!.vp;
 
 
-it('R07 anchors the optional Spear response to that exact frozen battlefield result, not the global terminal',()=>{
+it('R07 settles the declared Spear automatically against the authenticated battle result',()=>{
  const {room,owner,opponent}=ready('servant.cu','sc-cu-3');
  const ability='sc-cu-3.gouging-soaring-spear';
- const source=room.state.cards.find(c=>c.ownerPlayerId===owner&&c.definitionId==='servant.cu.skill.sc-cu-3')!;
- const w=room.state.abilityRuntime!.responseWindows.find(w=>w.choices.some(c=>c.cardInstanceId===source.instanceId&&c.abilityId===ability))!;
- expect(w?.event).toMatchObject({type:'after_battle_result_determined',battlefieldId:'miyama_town',
-   battleParticipantIds:expect.arrayContaining([owner,opponent])});
- expect(w.event.id).toBe(w.event.resultId);
- expect(room.state.abilityRuntime!.processedEvents).not.toContain(`battle-phase:${room.state.round.roundNumber}:after_battle_ended`);
+ expect(room.state.abilityRuntime!.responseWindows.some(w=>w.choices.some(c=>c.abilityId===ability))).toBe(false);
+ expect([vp(room,owner),vp(room,opponent)]).toEqual([14,9]);
  const reopened=restoreMatchSession(room.serializeSession(),auth);
- const before=[vp(reopened,owner),vp(reopened,opponent)];
- const cmd=reopened.getPlayerView(owner).legalActions.find(a=>a.type==='resolve_response'&&a.windowId===w.id&&a.abilityId===ability)!;
- send(reopened,owner,cmd);
- const after=restoreMatchSession(reopened.serializeSession(),auth);
- expect([vp(after,owner),vp(after,opponent)]).toEqual([before[0]+1,before[1]-1]);
- expect(after.dispatchPlayerAction(owner,cmd).ok).toBe(false);
+ expect([vp(reopened,owner),vp(reopened,opponent)]).toEqual([14,9]);
+ const source=reopened.state.cards.find(c=>c.ownerPlayerId===owner&&c.definitionId==='servant.cu.skill.sc-cu-3')!;
+ expect(reopened.dispatchPlayerAction(owner,{type:'activate_ability',cardInstanceId:source.instanceId,abilityId:ability}).ok).toBe(false);
 });
 
 it('R07 Alice with two real battlefield results chooses only one for the shared Spear',()=>{
@@ -97,6 +92,9 @@ it('R07 Alice with two real battlefield results chooses only one for the shared 
  const spear=s.cards.find(c=>c.ownerPlayerId==='p1'&&c.definitionId==='servant.cu.skill.sc-cu-3')!;
  spear.zone='attack_area';spear.visibility={scope:'public'};
  r.cardState[spear.instanceId]={active:true,faceDown:false,playedRound:2};
+ s.round.prioritySeat=player.seat;
+ send(room,'p1',{type:'activate_ability',cardInstanceId:spear.instanceId,abilityId:'sc-cu-3.gouging-soaring-spear'});
+ s.round.prioritySeat=7;
  expect(room.passPriority('p7').ok).toBe(true);
  const primary=room.state.abilityRuntime!.pendingDecision;
  expect(primary).toMatchObject({controllerId:'p1',target:{id:'alice_primary_battlefield'},min:1,max:1,
