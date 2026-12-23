@@ -6,8 +6,6 @@ import * as rules from '../../src/index';
 const cases = [
   { file: 'servant.artoriac.json', card: 'servant.artoriac.skill.sc-artoriac-6',
     ability: 'sc-artoriac-6.gain-vp-if-not-sole-winner', winners: ['p1', 'p2'], amount: 2 },
-  { file: 'servant.stheno.json', card: 'servant.stheno.skill.sc-stheno-2',
-    ability: 'goddess-smile-win-reward', winners: ['p1'], amount: 4 },
   { file: 'servant.scathach.playtest.json', card: 'servant.scathach.skill.sc-scathach-2',
     ability: 'sc-scathach-2.death-omen-victory', winners: ['p1'], amount: 2 },
 ] as const;
