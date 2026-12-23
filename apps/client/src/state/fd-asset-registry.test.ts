@@ -293,6 +293,7 @@ describe('FD asset registry', () => {
   it('projects the seven reference starting decks from the reviewed overview cards', () => {
     const session = createMatchSession({
       humanPlayerId: 'p1',
+      startingMasterIds: ['master.waver', 'master.celenike', 'master.dan', 'master.caren', 'master.bazett', 'master.fujino', 'master.kayneth'],
       startingServantIds: [...approvedAuthoringServantIds],
       seed: 20261128,
     });
