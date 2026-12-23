@@ -215,8 +215,8 @@ describe('A-ORI-S1-S2: Orion S1 post-activation basic power & same-attribute bon
     expect(restored.state.cards.find(c => c.instanceId === 'c-luck-deck')!.zone).toBe('attack_area');
     expect(restored.state.abilityRuntime!.cardState['c-luck-deck']!.active).toBe(true);
 
-    // Battle loss (even if defeat effects suppressed so loserIds is empty) closes both residual Luck cards
-    rules.processAbilityEvent(restored.state, {
+    // Battle loss (even if defeat effects suppressed so loserIds is empty) closes only the earliest residual Luck card
+    const loss: Parameters<typeof rules.processAbilityEvent>[1] = {
       id: 'battle-loss:1:p1',
       type: 'after_battle_result_determined',
       battleResult: {
@@ -231,10 +231,14 @@ describe('A-ORI-S1-S2: Orion S1 post-activation basic power & same-attribute bon
         loserIds: [],
         victoryPointsAwarded: { p2: 2 },
       },
-    });
+    };
+    rules.processAbilityEvent(restored.state, loss);
     expect(restored.state.abilityRuntime!.cardState['c-luck-hand']!.active).toBe(false);
     expect(restored.state.abilityRuntime!.cardState['c-luck-hand']!.residualUntilBattleLoss).toBeUndefined();
-    expect(restored.state.abilityRuntime!.cardState['c-luck-deck']!.active).toBe(false);
+    expect(restored.state.abilityRuntime!.cardState['c-luck-deck']!.active).toBe(true);
+    rules.processAbilityEvent(restored.state, loss);
+    expect(restored.state.abilityRuntime!.cardState['c-luck-deck']!.active).toBe(true);
+    // The separate signed seven-seat regression exercises the actual next round's loss.
   });
 
   it('rejects malformed Orion S1/S2 effects in loader', () => {
