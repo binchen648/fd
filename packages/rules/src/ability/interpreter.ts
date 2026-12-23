@@ -44,7 +44,7 @@ import { WITCH_RANK_EVENT, witchRankBattleManaGrants } from './event-witch-rank'
 import { SUPERIOR_FIREPOWER, SUPERIOR_COPY, superiorFirepowerTargetIds, createSuperiorFirepowerCopy } from './superior-firepower';
 import { ANGEL_HEART, ANGEL_GRANT, IDLE_REST, IDLE_REST_MANA, CORE_INTRUSION, CORE_RETAIN, LAST_LAUGH, LAST_REWARD, LAST_SHUFFLE, LAST_DISCARD, BLUE_MAGIC, BLUE_MAGIC_REWARD, activeExactEvents } from './event-reward-routing';
 import { WITCH_EVENT_UPGRADE, witchEventUseKey, witchPaidPowerSpec, isWitchLegacyPowerMirror, dropWitchEventBoost, commitWitchEventBoost, pruneWitchEventBoosts } from './witch-paid-event-power';
-import { ATTACK_ENTRY_RECEIPT_PREFIX, recordAttackEntry } from './attack-entry-facts';
+import { ATTACK_ENTRY_RECEIPT_PREFIX, joinAttackArea, joinGeneratedAttack, recordAttackActivation } from './attack-entry-facts';
 import { settleTerrainUpkeep } from './unclaimed-terrain-upkeep-capability';
 import { acceptsTimedRetentionAbility, hasTimedAttackRetention, installTimedAttackRetention, timedAttackRetentionCandidates, TIMED_RETENTION_EFFECT, TIMED_RETENTION_TARGET, IRISVIEL_MAGIC_ATTACK_EFFECT, KAYNETH_RETAIN_ATTACK } from './timed-attack-retention';
 import { acceptsMaiyaDessert, MAIYA_DESSERT_EFFECT, MAIYA_SUPPORT_SHOT, maiyaDessertCandidates, trustedMaiyaDessert } from './maiya-ascension';
@@ -8586,6 +8586,8 @@ export function collectTriggeredAbilities(s: GameState, event: AbilityEvent, ope
       }
       if (event.type === 'after_player_deployed_to_location' && event.playerId !== c.controllerPlayerId &&
           !a.conditions.some(isOpponentBattlefieldEntryCondition) && !isEdisonMassProduction(c, a) && !a.targets.some(t => t.selector === MOVING_OPPONENT_AT_OTHER_NON_WORKSHOP)) continue;
+      if (event.type === 'after_controller_first_loses_battle' && isActivateCardByIdTrigger(a) &&
+          !isActiveAbilitySource(s, c.instanceId)) continue;
       if (event.type === 'after_controller_loses_battle' && isBattleLossStateTransformCandidate(a) &&
         !battleLossStateTransformTriggerEligible(s, c.instanceId)) continue;
       if (event.type === 'on_card_played' &&
@@ -9132,8 +9134,7 @@ export function enterAlteraOrbitalStrike(s: GameState, locationId: string): void
         !doEventsOfType(r.events, 'card_placed').some(e=>e.type==='card_placed' && e.abilityId===ALTERA_PLACEMENT && e.playerId===owner.id &&
           e.cardInstanceId===physical.instanceId && e.details?.locationId===locationId && e.details?.round===String(cs.playedRound) &&
           s.cards.some(c=>c.instanceId===e.sourceCardId && c.definitionId===ALTERA_SWORD && c.ownerPlayerId===owner.id))) continue;
-    moveCard(s,physical.instanceId,'attack_area');
-    recordAttackEntry(s,physical,'join');
+    joinAttackArea(s,physical,{move:moveCard});
     r.events.push({type:'altera_orbital_strike_entered',playerId:owner.id,sourceCardId:physical.instanceId,
       abilityId:ALTERA_ORBITAL,cardInstanceId:physical.instanceId,fromZone:'field',toZone:'attack_area',
       details:{round:String(round),locationId}});
@@ -9481,9 +9482,8 @@ function validStarfallDecision(s: GameState, d: PendingDecision): boolean {
 function finishStarfall(s: GameState, ctx: EffectContext, destination: string): void {
   const r = runtime(s);
   const fromZone = card(s, ctx.sourceCardId).zone;
-  moveCard(s, ctx.sourceCardId, 'attack_area');
+  joinAttackArea(s,card(s,ctx.sourceCardId),{move:moveCard});
   r.cardState[ctx.sourceCardId] = { active: true, faceDown: false, playedRound: s.round.roundNumber, paidManaOnPlay: 0 };
-  recordAttackEntry(s,card(s,ctx.sourceCardId),'join');
   const debt = starfallDebt(s.round.roundNumber, ctx.sourceCardId);
   r.abilityUsage[debt] = (r.abilityUsage[debt] ?? 0) + 1;
   r.events.push({ type: 'source_card_added_to_attack_area', playerId: ctx.controllerId, sourceCardId: ctx.sourceCardId,
@@ -10655,7 +10655,7 @@ function activateTemporaryAttack(s: GameState, ctx: EffectContext, definitionId:
     ...(spec.residual ? {residual:true} : {}), temporaryAttack,
   };
   recordFirstActivationRound(s,id);
-  recordAttackEntry(s,instance,'activate');
+  recordAttackActivation(s,instance);
   return id;
 }
 
@@ -11328,9 +11328,7 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
       }
       const top = amakusaBorrowTop(s,ownerId,p.id)!;
       const attributes = getEffectiveCardAttributes(s,top.instanceId);
-      moveCard(s,top.instanceId,'attack_area');
-      top.controllerPlayerId = p.id;
-      recordAttackEntry(s,top,'join');
+      joinAttackArea(s,top,{move:moveCard,controllerId:p.id});
       r.cardState[top.instanceId] = { active:true, faceDown:false, playedRound:s.round.roundNumber };
       recordFirstActivationRound(s,top.instanceId);
       recordCardExposure(s,top.instanceId,'public',[],true);
@@ -11652,7 +11650,7 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
       moveCard(s,source.instanceId,'attack_area');
       r.cardState[source.instanceId]={active:true,faceDown:false,playedRound:s.round.roundNumber,playedAtSequence:++r.sequence};
       recordFirstActivationRound(s,source.instanceId);
-      recordAttackEntry(s,source,'activate');
+      recordAttackActivation(s,source);
       recordCardExposure(s,source.instanceId,'public',[],true);
       reveal(s,p.id);
       break;
@@ -12115,9 +12113,9 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
           c.ownerPlayerId===p.id && c.controllerPlayerId===p.id).map(c=>c.instanceId);
         for (const id of selected) {
           const to=str(node(effect.to).zone);
-          moveCard(s,id,to);
+          if (to==='attack_area') joinAttackArea(s,card(s,id),{move:moveCard});
+          else moveCard(s,id,to);
           if (to==='attack_area') {
-            recordAttackEntry(s,card(s,id),'join');
             r.cardState[id]={active:true,faceDown:false,playedRound:s.round.roundNumber,paidManaOnPlay:0};
             r.events.push({type:'source_card_added_to_attack_area',playerId:p.id,sourceCardId:source.instanceId,
               abilityId:a.id,cardInstanceId:id,fromZone:'discard',toZone:'attack_area'});
@@ -12151,9 +12149,8 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
         const hideOpponentSkill = effect.face === 'face_down' && destination === 'skill' &&
           node(a.targets.find(t => t.id === effect.target)?.scope).controller === 'opponents_same_location';
         if (hideOpponentSkill && !isFaceUpOpponentSkillAtControllerLocation(s, ctx.controllerId, physical)) continue;
-        const actualMove = physical.zone === expectedDestination ? 0 : moveCard(s,id,destination,ctx);
+        const actualMove = physical.zone === expectedDestination ? 0 : destination==='attack_area' ? joinAttackArea(s,physical,{move:moveCard,origin:ctx}) : moveCard(s,id,destination,ctx);
         moved += actualMove;
-        if (actualMove && physical.zone==='attack_area') recordAttackEntry(s,physical,'join');
         if (sumPower && actualMove > 0 && physical.zone === 'discard') basePowerSum += basePower;
         if (effect.activate === true || effect.face === 'face_up') {
           const zone = physical.zone;
@@ -12162,7 +12159,7 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
             ? (runtime(s).cardState[id] = { active: true, faceDown: false, playedRound: 0 }) : undefined);
           if (state) {
             state.active = true; state.faceDown = false; recordFirstActivationRound(s,id);
-            if (physical.zone==='attack_area' && (!wasActive || wasFaceDown)) recordAttackEntry(s,physical,'activate');
+            if (physical.zone==='attack_area' && (!wasActive || wasFaceDown)) recordAttackActivation(s,physical);
           }
           physical.visibility = { scope: 'public' };
           if (isPhysicalSkill(s,physical)) {
@@ -12881,7 +12878,7 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
       };
       placeCard.zone = 'attack_area';
       placeCard.visibility = { scope: 'public' };
-      recordAttackEntry(s,placeCard,'activate');
+      recordAttackActivation(s,placeCard);
       r.cardState[placeId] = {
         active: true,
         faceDown: false,
@@ -13108,7 +13105,7 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
       markRoundSkillUse(s,p.id,targetId);
       markSkillTurnedFaceUp(s,targetCard,false);
       recordFirstActivationRound(s, targetId);
-      recordAttackEntry(s,targetCard,'activate');
+      recordAttackActivation(s,targetCard);
       r.events.push({
         type: 'facedown_attack_activated_in_combat',
         playerId: p.id,
@@ -13457,7 +13454,7 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
       if (usedCount >= 2 && extraCost > 0) {
         payManaWithAmakusa(s,p.id,'extra-use:'+ctx.sourceCardId,extraCost);
       }
-      moveCard(s, targetId, 'attack_area');
+      joinAttackArea(s,targetCard,{move:moveCard});
       targetCard.visibility = { scope: 'public' };
       r.cardState[targetId] = {
         active: true,
@@ -13468,7 +13465,6 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
         residualUntilBattleLoss: true,
       };
       recordFirstActivationRound(s, targetId);
-      recordAttackEntry(s,targetCard,'join');
       r.events.push({
         type: 'residual_attribute_basic_added_to_attack',
         playerId: p.id,
@@ -15208,8 +15204,7 @@ function convertFujinoInjuriesToPain(s: GameState, controllerId: string, held: n
       a.instanceId.localeCompare(b.instanceId))[0];
   if (eye) {
     const fromZone = eye.zone;
-    moveCard(s, eye.instanceId, 'attack_area');
-    recordAttackEntry(s,eye,'join');
+    joinAttackArea(s,eye,{move:moveCard});
     r.cardState[eye.instanceId] = {...r.cardState[eye.instanceId], active:true, faceDown:false,
       playedRound:s.round.roundNumber, paidManaOnPlay:0};
     recordFirstActivationRound(s, eye.instanceId);
@@ -15916,7 +15911,7 @@ function settleRulerSealUse(s: GameState, ctx: EffectContext, a: AuthoringAbilit
       if (!r.pack.cards[firstOptionOverride]) reject('resolution_failed', `Ruler seal override card '${firstOptionOverride}' is not in pack`);
       binding.spent = true; binding.spentRound = s.round.roundNumber;
       const createdId = nextId(s, 'created');
-      s.cards.push({
+      joinGeneratedAttack(s,{
         instanceId: createdId,
         definitionId: firstOptionOverride,
         ownerPlayerId: ctx.controllerId,
@@ -15927,7 +15922,6 @@ function settleRulerSealUse(s: GameState, ctx: EffectContext, a: AuthoringAbilit
       });
       r.cardState[createdId] = { active: true, faceDown: false, playedRound: s.round.roundNumber };
       recordFirstActivationRound(s, createdId);
-      recordAttackEntry(s,card(s,createdId),'join');
       r.events.push({ type: 'ruler_seal_attack_added', playerId: ctx.controllerId, sourceCardId: createdId, abilityId: ctx.abilityId });
     } else if(arrow){
       const target=player(s,boundPlayerId),from=target.locationId,to=arrowMoveDestination(s,ctx.controllerId,boundPlayerId);
@@ -18581,8 +18575,7 @@ function resumeSionAether(s:GameState, remainingDraws?:number):void {
 function drawIntoFacedownAttack(s:GameState,ctx:EffectContext,count:number):void{
   drawCardsWithAutomaticRecycle(s,ctx,count,[],id=>{
     const c=card(s,id);if(c.controllerPlayerId!==ctx.controllerId||c.zone!=='hand')return;
-    moveCard(s,id,'attack_area');
-    recordAttackEntry(s,c,'join');
+    joinAttackArea(s,c,{move:moveCard});
     c.visibility={scope:'owner_only',ownerPlayerId:c.ownerPlayerId};
     // Joining the attack is not playing or activating it: no pay, declaration, skill-use or on-play trigger.
     runtime(s).cardState[id]={active:false,faceDown:true,playedRound:0};
@@ -18610,8 +18603,7 @@ function settleRepeatedMatchingDraw(s: GameState, ctx: EffectContext): void {
       return;
     }
     const matchedAttribute=getEffectiveCardAttributes(s,matchingAttack.instanceId).find(attr=>attrs.includes(attr));
-    moveCard(s,id,'attack_area');
-    recordAttackEntry(s,card(s,id),'join');
+    joinAttackArea(s,card(s,id),{move:moveCard});
     r.cardState[id]={active:true,faceDown:false,playedRound:s.round.roundNumber};
     recordFirstActivationRound(s,id);
     recordCardExposure(s,id,'public',[],true);
@@ -19647,7 +19639,7 @@ function executeEffects(s: GameState, ctx: EffectContext, effects: RuleNode[]): 
     card(s, targetId); moveCard(s, targetId, 'hand');
     const targetState = runtime(s).cardState[targetId] ??= { active: false, faceDown: false, playedRound: s.round.roundNumber };
     targetState.active = false; targetState.faceDown = false; delete targetState.paidManaOnPlay;
-    moveCard(s, source.instanceId, 'attack_area'); recordAttackEntry(s,source,'join'); source.visibility = { scope: 'public' };
+    joinAttackArea(s,source,{move:moveCard}); source.visibility = { scope: 'public' };
     sourceState.active = true; sourceState.faceDown = false; sourceState.playedRound = s.round.roundNumber; sourceState.paidManaOnPlay = 0;
     recordFirstActivationRound(s, source.instanceId);
     runtime(s).events.push({ type: 'active_definition_recalled_source_joined_without_play', playerId: ctx.controllerId,
@@ -20599,8 +20591,7 @@ function executeAbilityMutable(s: GameState, ctx: EffectContext, livePhaseComman
       r.abilityUsage['akasha:boil:'+evt.id]=1;
       for(const instance of ids){
         const originalLocation=r.cardState[instance]!.boardLocationId;
-        moveCard(s,instance,'attack_area');
-        recordAttackEntry(s,card(s,instance),'join');
+        joinAttackArea(s,card(s,instance),{move:moveCard});
         Object.assign(r.cardState[instance]!,{active:true,faceDown:false,boardLocationId:originalLocation,playedRound:s.round.roundNumber,removeAtRoundEnd:true});
         r.abilityUsage['akasha:overload-power:'+instance]=s.round.roundNumber;
         r.events.push({type:'akasha_overload_joined',playerId:id,sourceCardId:akashaSource.instanceId,abilityId:a.id,
@@ -21293,6 +21284,8 @@ function consumeDelayedActivations(s: GameState, event: AbilityEvent): void {
     if (!isActivateCardByIdTrigger(ability) || str(ability.effects[0]?.definitionId) !== entry.definitionId) {
       reject('resolution_failed', 'Delayed activation semantic contract changed before round end');
     }
+    // Eligibility at first loss is not a lifetime grant: the source can retire before round end.
+    if (!isActiveAbilitySource(s, source.instanceId)) continue;
     // Native Return Silence settlement permanently retires this
     // native card. First loss can be dispatched after retirement in the same battle.
     if (source.definitionId === 'master.olga-marie.skill.astronomical-science' &&
@@ -24399,7 +24392,7 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
           id=>entersAttackArea(s,id),id=>getEffectiveCardAttributes(s,id),()=>nextId(s,'temporary-attack'));
         if(!copy)reject('illegal_target','Superior Firepower printed attack copy no longer available');
         recordFirstActivationRound(s,copy);
-        recordAttackEntry(s,card(s,copy),'activate');
+        recordAttackActivation(s,card(s,copy));
         calculateCardPower(s,copy);
         break;
       }

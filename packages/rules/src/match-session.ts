@@ -20,7 +20,7 @@ import { projectOwnerDeckComposition, type OwnerDeckComposition } from './projec
 import { committedPublicP05SelfClose, committedPublicVolunteerSkillClose } from './projection/committed-card-close';
 import { isPrivateTableFieldChoice, ownerTableJournal, publicTableJournal } from './projection/table-journal';
 import { committedTableObservation, type CommittedTableObservation } from './projection/committed-table-observations';
-import { recordAttackEntry } from './ability/attack-entry-facts';
+import { joinAttackArea } from './ability/attack-entry-facts';
 import { initializeEventRulePlacements, neutralEventAttackBaseRules } from './ability/event-rule';
 import { projectPublicEventResponse } from './projection/public-event-response';
 import { activeExactEvents, ANGEL_HEART, ANGEL_GRANT, isActiveExactEvent, SLEEP_EVENT_AWARD, VAST_OCEAN } from './ability/event-reward-routing';
@@ -7206,8 +7206,7 @@ export class MatchSession {
       for (const id of row.deckTopInstanceIds) {
         const c = next.cards.find(x => x.instanceId === id);
         if (!c || c.zone !== 'deck' || c.ownerPlayerId !== owner.id || !runtime.pack.cards[c.definitionId]) return false;
-        c.zone = 'attack_area';
-        c.controllerPlayerId = owner.id;
+        joinAttackArea(next,c,{controllerId:owner.id});
         c.visibility = { scope: 'public' };
         clearTransientCardTransformState(next, id);
         const permanentPowerBonus = runtime.cardState[id]?.permanentPowerBonus;
@@ -7217,7 +7216,6 @@ export class MatchSession {
         };
         // Joining is not playing, but the face-up attack receives its current attributes.
         applyMorganAvalonAttackAttributes(next, id);
-        recordAttackEntry(next,c,'join');
       }
       rows.push({ playerId: owner.id, actualDebit: vpDebit.before - vpDebit.after, ids: [...row.deckTopInstanceIds] });
     }
