@@ -34,17 +34,13 @@ it('ordinary Taiga: grants the earned stamps, pays once per grant and settles he
     const grant = session.dispatchPlayerAction(pid, { type: 'activate_ability', cardInstanceId: src.instanceId, abilityId: ability });
     assert.ok(grant.ok, JSON.stringify(grant));
     owner.mana = 12;
-    owner.locationId = 'magic_workshop';
     const gained = s.cards.find(c => c.definitionId === raw.id + '.skill.ascension');
     s.modeState = { ...s.modeState, cardPlayForbids: [], closedLocations: [], actionTurns: { version: 1, round: phase.roundNumber, byPlayer: { [pid]: { movement: 'skipped', regularPlay: 'pending' } } } };
     assert.equal(workshopActive(s, 'magic_workshop'), false);
-    const staged = session.dispatchPlayerAction(pid, { type: 'stage_attack_card', cardInstanceId: gained.instanceId });
-    assert.ok(staged.ok, JSON.stringify(staged));
-    const filler = staged.view.legalActions.find(a => a.type === 'stage_attack_card' && a.faceDown === true);
-    if (filler && !staged.view.legalActions.some(a => a.type === 'confirm_staged_attack')) {
-        const secondStage = session.dispatchPlayerAction(pid, filler);
-        assert.ok(secondStage.ok, JSON.stringify(secondStage));
-    }
+    const handAttack = s.cards.find(c => c.controllerPlayerId === pid && c.zone === 'hand');
+    assert.ok(handAttack);
+    assert.ok(session.dispatchPlayerAction(pid, { type: 'stage_attack_card', cardInstanceId: gained.instanceId, faceDown: false }).ok);
+    assert.ok(session.dispatchPlayerAction(pid, { type: 'stage_attack_card', cardInstanceId: handAttack.instanceId, faceDown: false }).ok);
     const paid = session.dispatchPlayerAction(pid, { type: 'confirm_staged_attack' });
     assert.ok(paid.ok, JSON.stringify(paid));
     const opp = s.players.find(p => p.id !== pid), second = s.players.find(p => p.id !== pid && p.id !== opp.id);
