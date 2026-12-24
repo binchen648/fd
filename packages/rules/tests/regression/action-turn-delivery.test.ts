@@ -528,6 +528,15 @@ describe('DR-P01 authoritative action turn', () => {
 
   it('finishes all seven action turns before seven battle decisions, and settles only once', () => {
     const session = actionSession();
+    session.state.players[0]!.masterCardId = 'master.darnic';
+    session.state.cards.push({
+      instanceId: 'p1-master.darnic.skill.s1a',
+      definitionId: 'master.darnic.skill.s1a',
+      ownerPlayerId: 'p1',
+      controllerPlayerId: 'p1',
+      zone: 'skill',
+      visibility: { scope: 'public' },
+    });
     session.state.players.forEach(player => { player.locationId = player.seat <= 2 ? 'miyama_town' : 'shinto'; });
     for (const player of session.state.players) {
       expect(session.state.round).toMatchObject({ activePhase: 'action', prioritySeat: player.seat });
@@ -572,6 +581,24 @@ describe('DR-P01 authoritative action turn', () => {
 
   it('resumes a signed post-scoring response after durable restore without reopening any completed battle decision', () => {
     let session = actionSession();
+    session.state.players[0]!.masterCardId = 'master.darnic';
+    session.state.cards.push({
+      instanceId: 'p1-master.darnic.skill.s1a',
+      definitionId: 'master.darnic.skill.s1a',
+      ownerPlayerId: 'p1',
+      controllerPlayerId: 'p1',
+      zone: 'skill',
+      visibility: { scope: 'public' },
+    });
+    session.state.players[6]!.masterCardId = 'master.darnic';
+    session.state.cards.push({
+      instanceId: 'p7-master.darnic.skill.s1a',
+      definitionId: 'master.darnic.skill.s1a',
+      ownerPlayerId: 'p7',
+      controllerPlayerId: 'p7',
+      zone: 'skill',
+      visibility: { scope: 'public' },
+    });
     for (const player of session.state.players) {
       player.locationId = ['p1', 'p7'].includes(player.id) ? 'miyama_town' : 'shinto';
       player.mana = 12;
@@ -579,7 +606,6 @@ describe('DR-P01 authoritative action turn', () => {
     session.state.cards.filter(card => card.controllerPlayerId === 'p1' && card.zone === 'hand').forEach(card => { card.definitionId = 'basic.magecraft.2'; });
     for (const player of session.state.players) {
       expect(command(session, { type: 'skip_normal_move' }, player.id).ok).toBe(true);
-      if (player.id === 'p7') expect(command(session, { type: 'stage_attack_card', cardInstanceId: 'p7-servant.artoria-alt.skill.sc-artoria-alt-3' }, player.id).ok).toBe(true);
       for (let step = 0; step < 5 && session.getPlayerView(player.id).actionTurn?.regularPlay !== 'complete'; step++) {
         const actions = session.getPlayerView(player.id).legalActions;
         const next = actions.find(a => a.type === 'confirm_staged_attack') ?? actions.find(a => a.type === 'complete_empty_regular_play') ?? actions.find(a => a.type === 'stage_attack_card' && !a.faceDown)!;

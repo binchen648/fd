@@ -7014,6 +7014,8 @@ function canActivateWithAvailableValues(s: GameState, sourceId: string, a: Autho
     isActiveAbilitySource(s, sourceId);
   const innateAssassinLoss=a.id==='sion.s10.concealment-loss' && trainedAssassinLossSource(s,card(s,sourceId),a,event);
   const innateSakuraMud=a.id===SAKURA_BLACK_MUD_ABILITY&&validSakuraBlackMud(s,sourceId,card(s,sourceId).controllerPlayerId,a);
+  const isFujinoRepair = card(s, sourceId).definitionId === FUJINO_WARP_CARD && a.id.startsWith('fujino.s2.repair.');
+  if (isFujinoRepair && !canRepairFujinoWarp(s, sourceId, a)) return false;
   if (a.activation.requiresSourceState === 'active' && !isActiveAbilitySource(s, sourceId) && !innateKaynethRetention && !innateAssassinLoss && !innateSakuraMud &&
       !isOwnCloseTrigger && !canRepairFujinoWarp(s,sourceId,a) && !retainedAmorEliminationSource(s,sourceId,a,event) &&
       !nativeMixedSkillSource(s,sourceId,a)) return false;
