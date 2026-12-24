@@ -467,6 +467,86 @@
               }
             }
           ]
+        },
+        {
+          "id": "chaos.s5.shadow-deploy",
+          "kind": "forced_trigger",
+          "printedClause": "【兽】\n诱捕-进入你所在地点的对手-5合计威力直至回合结束。",
+          "activation": {
+            "trigger": "after_player_deployed_to_location",
+            "requiresSourceState": "active"
+          },
+          "conditions": [
+            {
+              "type": "source_owned"
+            },
+            {
+              "type": "or",
+              "conditions": [
+                {
+                  "type": "source_card_in_zone",
+                  "zone": "attack_area"
+                },
+                {
+                  "type": "source_card_in_zone",
+                  "zone": "field"
+                }
+              ]
+            },
+            {
+              "type": "event_player_is_opponent"
+            },
+            {
+              "type": "event_location_equals_controller"
+            }
+          ],
+          "targets": [
+            {
+              "id": "mover",
+              "type": "player",
+              "selector": "all_players",
+              "selection": "all",
+              "count": {
+                "min": 0,
+                "max": 1
+              },
+              "constraints": [
+                {
+                  "type": "event_player_is_controller"
+                }
+              ]
+            }
+          ],
+          "cost": [],
+          "ruleModifiers": [],
+          "creates": [],
+          "lifecycle": {},
+          "responseWindow": {
+            "order": "turn_order",
+            "passBehavior": "decline_this_window"
+          },
+          "limit": {},
+          "visibility": {},
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          },
+          "effects": [
+            {
+              "type": "create_modifier",
+              "targetRef": "mover",
+              "modifier": {
+                "type": "power_bonus",
+                "operation": "add",
+                "aggregate": "total",
+                "amount": -5,
+                "duration": "this_round",
+                "scope": {
+                  "subject": "explicit_ids"
+                }
+              }
+            }
+          ]
         }
       ],
       "verification": {

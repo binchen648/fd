@@ -181,6 +181,46 @@
           }
         },
         {
+          "id": "sc-jaguarman-2.recon-join-deploy",
+          "kind": "optional_trigger",
+          "printedClause": "被动：当你进入侦察时，可以将此牌加入攻击。",
+          "activation": {
+            "trigger": "after_player_deployed_to_location"
+          },
+          "conditions": [
+            {
+              "type": "event_player_is_controller"
+            },
+            {
+              "type": "event_location_is",
+              "locationId": "recon"
+            },
+            {
+              "type": "source_card_in_zone",
+              "zone": "skill"
+            }
+          ],
+          "effects": [
+            {
+              "type": "move_card",
+              "target": "this_card",
+              "to": {
+                "zone": "attack_area",
+                "owner": "controller"
+              },
+              "activate": true
+            }
+          ],
+          "execution": {
+            "mode": "automatic"
+          },
+          "responseWindow": {
+            "opens": "after_player_deployed_to_location",
+            "order": "turn_order",
+            "passBehavior": "decline_this_window"
+          }
+        },
+        {
           "id": "sc-jaguarman-2.close-after-opposed-combat",
           "kind": "forced_trigger",
           "printedClause": "残留：与对手战斗后，关闭此牌。",

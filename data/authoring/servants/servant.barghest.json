@@ -179,6 +179,29 @@
           }
         },
         {
+          "id": "sc-barghest-3.close-on-deploy-workshop",
+          "kind": "forced_trigger",
+          "printedClause": "残留：当你进入魔术工房时，关闭此牌。",
+          "activation": {
+            "trigger": "after_player_deployed_to_location",
+            "requiresSourceState": "active"
+          },
+          "conditions": [
+            {
+              "type": "event_location_is",
+              "locationId": "magic_workshop"
+            }
+          ],
+          "effects": [
+            {
+              "type": "close_source_card"
+            }
+          ],
+          "execution": {
+            "mode": "automatic"
+          }
+        },
+        {
           "id": "servant.barghest.skill.sc-barghest-3.action-turn-start-draw",
           "kind": "forced_trigger",
           "printedClause": "你的行动阶段开始时抽2张牌，你本回合仅可打出这2张牌。",

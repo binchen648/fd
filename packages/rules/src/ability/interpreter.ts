@@ -5117,8 +5117,10 @@ function condition(s: GameState, ctx: EffectContext, c: RuleNode): boolean {
         return reject('unsupported', 'Unsupported event-location relation condition shape');
       }
       if (isOpponentBattlefieldEntryCondition(c)) return !!ctx.event && opponentEnteredControllerBattlefield(s, ctx.controllerId, ctx.event);
-      if (ctx.abilityId === 'sc-ozymandias-2.on-opponent-entry' &&
-          ctx.event?.type === 'after_controller_enters_location') return sameBattlefield(s, p.locationId, ctx.event.locationId);
+      if ((ctx.abilityId === 'sc-ozymandias-2.on-opponent-entry' && ctx.event?.type === 'after_controller_enters_location') ||
+          (ctx.abilityId === 'sc-ozymandias-2.on-opponent-deploy' && ctx.event?.type === 'after_player_deployed_to_location')) {
+        return sameBattlefield(s, p.locationId, ctx.event.locationId);
+      }
       return eventLocationEqualsController(s, ctx.controllerId, ctx.event);
     }
     case 'player_flag_number_not_current_round': {
@@ -9050,8 +9052,12 @@ export function collectTriggeredAbilities(s: GameState, event: AbilityEvent, ope
         );
         if (!engagedThisRound) continue;
       }
+      const allowsOpponentSameLocationDeploy =
+        a.conditions.some(entry => entry.type === 'event_player_is_opponent') &&
+        a.conditions.some(entry => entry.type === 'event_location_equals_controller');
       if (event.type === 'after_player_deployed_to_location' && event.playerId !== c.controllerPlayerId &&
-          !a.conditions.some(isOpponentBattlefieldEntryCondition) && !isEdisonMassProduction(c, a) && !a.targets.some(t => t.selector === MOVING_OPPONENT_AT_OTHER_NON_WORKSHOP)) continue;
+          !a.conditions.some(isOpponentBattlefieldEntryCondition) && !allowsOpponentSameLocationDeploy &&
+          !isEdisonMassProduction(c, a) && !a.targets.some(t => t.selector === MOVING_OPPONENT_AT_OTHER_NON_WORKSHOP)) continue;
       if (event.type === 'after_controller_first_loses_battle' && isActivateCardByIdTrigger(a) &&
           !isActiveAbilitySource(s, c.instanceId)) continue;
       if (event.type === 'after_controller_loses_battle' && isBattleLossStateTransformCandidate(a) &&
@@ -12750,7 +12756,8 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
       if (!isAcceptedLocationManaTrigger(a) || !active(s, ctx.sourceCardId)) break;
       const event = ctx.event;
       const entrant = s.players.find(candidate => candidate.id === event?.playerId);
-      if (event?.type !== 'after_controller_enters_location' || event.locationChanged !== true ||
+      if ((event?.type !== 'after_controller_enters_location' && event?.type !== 'after_player_deployed_to_location') ||
+          event.locationChanged !== true ||
           !entrant || entrant.id === p.id || entrant.status !== 'active' || entrant.locationId !== event.locationId ||
           !sameBattlefield(s, p.locationId, event.locationId) ||
           isProtectedFromOpponentEffects(s, entrant.id, p.id)) break;
@@ -17840,7 +17847,7 @@ export function isDeploymentResourceRewardSemantic(a: AuthoringAbility): boolean
 
 function isResourceNumericTriggerCandidate(a: AuthoringAbility): boolean {
   return a.kind === 'forced_trigger' &&
-    str(a.activation.trigger) === 'after_controller_enters_location' &&
+    ['after_controller_enters_location', 'after_player_deployed_to_location'].includes(str(a.activation.trigger)) &&
     !!str(a.activation.eventLocationId);
 }
 

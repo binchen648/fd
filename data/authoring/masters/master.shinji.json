@@ -38,6 +38,14 @@
           "activation": { "trigger": "after_controller_enters_location", "eventLocationId": "miyama_town" },
           "effects": [{ "type": "adjust_mana", "amount": 1 }],
           "execution": { "mode": "automatic" }
+        },
+        {
+          "id": "drain-command.deploy-miyama",
+          "kind": "forced_trigger",
+          "printedClause": "进入深山町时，获得1点魔力。",
+          "activation": { "trigger": "after_player_deployed_to_location", "eventLocationId": "miyama_town" },
+          "effects": [{ "type": "adjust_mana", "amount": 1 }],
+          "execution": { "mode": "automatic" }
         }
       ],
       "evidence": [{ "type": "legacy_generated_content", "path": "D:/fd/workspaces/fate-domination-ui-redesign/src/content/generated/legacy-content.json" }]
