@@ -1,7 +1,7 @@
 import { appendDoNativeLog, pushDoNativeLog } from '../do-incremental-capture';
 import { doHasProcessedEvent } from '../do-incremental-capture';
 import { workshopActive } from '../ability/taiga-stamps';
-import { hasCivilizationRuin } from '../ability/altera-tear';
+import { drawCivilizationRuinCard, hasCivilizationRuin, isCivilizationRuinBattlefield } from '../ability/altera-tear';
 import { preEntryEngagedPlayerIds } from '../ability/event-location-equals-controller';
 import starterPack from "../data/cards/starter-pack.json";
 import type { BattleDeclarationState, GameState, PhaseName } from "../schema/game";
@@ -256,9 +256,31 @@ function runRoundStartSystems(
     nextState = applySituationAtRoundStart(nextState, situationCard).nextState;
   }
 
-  const eventDraws = (input?.eventDraws ?? getScheduledEventDrawsForRound(nextState)).filter(draw=>!hasCivilizationRuin(nextState,draw.locationId));
-  if (eventDraws.length) {
-    const placements = createRoundStartEventPlacements(nextState, eventDraws);
+  const scheduledDraws = input?.eventDraws ?? getScheduledEventDrawsForRound(nextState);
+  const eventDraws: RoundStartEventDraw[] = [];
+  const ruinPlacements: GameState['eventPlacements'] = [];
+  const ruinHost = nextState as GameState & { modeState?: Record<string, unknown> };
+  if (ruinHost.modeState) ruinHost.modeState = structuredClone(ruinHost.modeState);
+  for (const draw of scheduledDraws) {
+    if (isCivilizationRuinBattlefield(nextState, draw.locationId)) {
+      if (!hasCivilizationRuin(nextState, draw.locationId) &&
+          !ruinPlacements.some(p => p.locationId === draw.locationId)) {
+        const ruinId = drawCivilizationRuinCard(nextState);
+        if (ruinId) {
+          ruinPlacements.push({
+            locationId: draw.locationId,
+            eventCardId: ruinId,
+            visibility: { scope: 'public' },
+            victoryPoints: 4,
+          });
+        }
+      }
+      continue;
+    }
+    eventDraws.push(draw);
+  }
+  if (eventDraws.length || ruinPlacements.length) {
+    const placements = createRoundStartEventPlacements(nextState, eventDraws).concat(ruinPlacements);
 
     nextState = {
       ...nextState,

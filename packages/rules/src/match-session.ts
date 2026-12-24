@@ -46,7 +46,7 @@ import { isFaceDownRemovedCard } from './schema/card';
 import {currentMoonLocality,expireLocalizedMoonEvent} from './ability/moon-event-locality';
 import { activeMoonMerge, groupLocation } from './ability/moon-merge';
 import { alicePhantom } from './ability/alice-play-and-loss';
-import { civilizationRuin, civilizationRuins, hasCivilizationRuin } from './ability/altera-tear';
+import { civilizationRuin, civilizationRuins, discardCivilizationRuinCard, drawCivilizationRuinCard, hasCivilizationRuin, isCivilizationRuinBattlefield, markCivilizationRuinBattlefield } from './ability/altera-tear';
 import { announceEventPlacementReveal, hasActiveRuleModifier, offerUnresolvedJinAtSettlement } from './ability/interpreter';
 import { effectiveEventPlacementVp, EVENT_PLACEMENT_REVEALED } from './ability/event-challenge';
 import { powerEchoHuntBattlefields, settlePowerEchoHunts } from './ability/interpreter';
@@ -6573,7 +6573,13 @@ export class MatchSession {
     mode.deploymentLimitOnly = {};
     mode.cardPlayForbids = (Array.isArray(mode.cardPlayForbids) ? mode.cardPlayForbids : [])
       .filter(entry => (entry as { sourceType?: string }).sourceType !== 'situation');
-    this.state.eventPlacements = this.state.eventPlacements.filter(p=>civilizationRuin(p.eventCardId));
+    for (const placement of this.state.eventPlacements) {
+      if (civilizationRuin(placement.eventCardId)) {
+        markCivilizationRuinBattlefield(this.state, placement.locationId);
+        discardCivilizationRuinCard(this.state, placement.eventCardId);
+      }
+    }
+    this.state.eventPlacements = [];
     this.returnRoundEndAttachedCards();
     this.discardRoundAttackAreaCards();
     this.refreshEventForbids(this.state);
@@ -6931,7 +6937,20 @@ export class MatchSession {
       // Preserve the signed opening cursor's slot indices while skipping this draw.
       if (event.locationId === 'shinto' && event.visibility === 'hidden' && !event.extraSituationId &&
           (targetState.currentSituationCardId === 'situation.gate_of_hell' || targetState.currentSituationCardId === 'situation.heavens_cup')) continue;
-      if (hasCivilizationRuin(targetState,event.locationId)) continue;
+      if (isCivilizationRuinBattlefield(targetState, event.locationId)) {
+        if (!hasCivilizationRuin(targetState, event.locationId)) {
+          const ruinCardId = drawCivilizationRuinCard(targetState);
+          if (ruinCardId) {
+            targetState.eventPlacements.push({
+              locationId: event.locationId,
+              eventCardId: ruinCardId,
+              visibility: { scope: 'public' },
+              victoryPoints: 4,
+            });
+          }
+        }
+        continue;
+      }
       if (event.visibility === 'hidden') {
         this.placeEvent(targetState, event.locationId, 'hidden');
         continue;
