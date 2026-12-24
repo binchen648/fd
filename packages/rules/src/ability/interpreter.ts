@@ -2022,8 +2022,8 @@ function cardManaCostIncludingAuras(s: GameState, instanceId: string, gilBabylon
     const d=definition(s,instanceId);
     const akashaDiscount=d?.cardFace.cost!==undefined && ['master_skill','servant_skill'].includes(d?.cardType ?? '') &&
       hasAkashaSkillAura(s,source.controllerPlayerId) ? 1 : 0;
-    const painDiscount = d?.cardFace.cost !== undefined && ['master_skill','servant_skill'].includes(d.cardType) &&
-      (fujinoPainCount(s, source.controllerPlayerId) ?? 0) > 0 ? 1 : 0;
+    const painDiscount = d?.cardFace.cost !== undefined && ['master_skill','servant_skill'].includes(d.cardType)
+      ? (fujinoPainCount(s, source.controllerPlayerId) ?? 0) : 0;
     const currentPlayer=player(s,source.controllerPlayerId);
     const eventCost=currentPlayer.status==='active'&&currentPlayer.locationId&&
       (source.zone==='hand'||source.zone==='skill')&&classifyCardPlay(d).playKind==='attack'
@@ -5397,7 +5397,7 @@ function noblePhantasmBound(s:GameState, playerId:string, cardId:string):boolean
     s.cards.some(c=>c.instanceId===o.sourceCardId && c.definitionId===ENKIDU_CHAINS_CARD)) &&
     getEffectiveCardAttributes(s,cardId).includes('\u5b9d\u5177');
 }
-function ongoingCardPlayForbidRules(s: GameState, playerId: string, sourceId: string): string[] {
+function ongoingCardPlayForbidRules(s: GameState, playerId: string, sourceId: string, faceDown = false): string[] {
   const d = definition(s, sourceId); if (!d) return ['missing_definition'];
   const targetPlayer = player(s, playerId);
   const ongoingRules = liveOngoing(s).flatMap(ongoing => ongoing.ruleModifiers.flatMap(({ controllerId, sourceCardId, definition: m }) => {
@@ -5421,7 +5421,7 @@ function ongoingCardPlayForbidRules(s: GameState, playerId: string, sourceId: st
     }
     return [];
   }));
-  const neutralBans = d.cardType==='basic_attack' && targetPlayer.locationId &&
+  const neutralBans = !faceDown && d.cardType==='basic_attack' && targetPlayer.locationId &&
     neutralEventForbidsCostlessBasic(s,targetPlayer.locationId,playerId) && cardManaCost(s,sourceId)===0
     ? ['event_zero_mana_basic_attack'] : [];
   return staticWhileActiveSkillUseForbidRules(s, playerId, sourceId)
@@ -7097,6 +7097,8 @@ function canActivateWithAvailableValues(s: GameState, sourceId: string, a: Autho
     isActiveAbilitySource(s, sourceId);
   const innateAssassinLoss=a.id==='sion.s10.concealment-loss' && trainedAssassinLossSource(s,card(s,sourceId),a,event);
   const innateSakuraMud=a.id===SAKURA_BLACK_MUD_ABILITY&&validSakuraBlackMud(s,sourceId,card(s,sourceId).controllerPlayerId,a);
+  const isFujinoRepair = card(s, sourceId).definitionId === FUJINO_WARP_CARD && a.id.startsWith('fujino.s2.repair.');
+  if (isFujinoRepair && !canRepairFujinoWarp(s, sourceId, a)) return false;
   if (a.activation.requiresSourceState === 'active' && !isActiveAbilitySource(s, sourceId) && !innateKaynethRetention && !innateAssassinLoss && !innateSakuraMud &&
       !isOwnCloseTrigger && !canRepairFujinoWarp(s,sourceId,a) && !retainedAmorEliminationSource(s,sourceId,a,event) &&
       !nativeMixedSkillSource(s,sourceId,a)) return false;
@@ -7323,8 +7325,8 @@ function allHandFaceUpForbiddenByEffect(s: GameState, playerId: string): boolean
   const hand = s.cards.filter(c => c.controllerPlayerId === playerId && c.zone === 'hand' && entersAttackArea(s, c.instanceId));
   return hand.length > 0 && hand.every(c => {
     const d = definition(s, c.instanceId);
-    return !!d && (faceUpCardPlayLimitReached(s, playerId) || ongoingCardPlayForbidRules(s, playerId, c.instanceId).some(rule =>
-      ['situation_restrictions', 'situation_play_forbid', 'play_card_attribute'].includes(rule) && !hasPlayRuleException(d, rule)));
+    return !!d && (faceUpCardPlayLimitReached(s, playerId) || ongoingCardPlayForbidRules(s, playerId, c.instanceId, false).some(rule =>
+      ['situation_restrictions', 'situation_play_forbid', 'play_card_attribute', 'event_zero_mana_basic_attack', 'event_special_attack_forbid'].includes(rule) && !hasPlayRuleException(d, rule)));
   });
 }
 function hasAddedCombatPlayPhase(s: GameState, playerId: string, cardInstanceId: string): boolean {
@@ -8054,10 +8056,10 @@ function playFailure(s: GameState, p: string, sourceId: string, faceDown = false
   if (isSkillCopyId(sourceId) && (faceDown || runtime(s).abilityUsage[copyPlayKey(sourceId)] ||
       runtime(s).abilityUsage[copyUsageKey(sourceId)])) return 'card_limit_reached';
   if (faceDown && situationNoblePlayForbidden(s, p, sourceId)) return 'play_forbidden';
-  const forbidRules = ongoingCardPlayForbidRules(s, p, sourceId);
+  const forbidRules = ongoingCardPlayForbidRules(s, p, sourceId, faceDown);
   const faceDownAttributeException = faceDown && !ignoreTiming && !!regularTurn(s, p) && c.zone === 'hand' && allHandFaceUpForbiddenByEffect(s, p);
   if (forbidRules.some(rule => !hasPlayRuleException(d, rule) &&
-    !(faceDownAttributeException && ['situation_restrictions', 'situation_play_forbid', 'play_card_attribute'].includes(rule)))) return 'play_forbidden';
+    !(faceDownAttributeException && ['situation_restrictions', 'situation_play_forbid', 'play_card_attribute', 'event_zero_mana_basic_attack', 'event_special_attack_forbid'].includes(rule)))) return 'play_forbidden';
   if (!faceDown && faceUpCardPlayLimitReached(s, p)) return 'face_up_card_play_limit_reached';
   const seals = cardPlayCommandSealCost(d);
   if (!faceDown && seals && availablePlaySeals(s, p) < seals.amount) return 'insufficient_command_seals';
@@ -8205,13 +8207,14 @@ function regularAttackPlan(s: GameState, playerId: string, required: PlayCardAct
           if (!freeMana && cost + [...adjustments.values()].reduce((sum, adjustment) => sum + adjustment.mana, 0) > budget) return undefined;
         }
         if (batchSealCost(s, batch) > availablePlaySeals(s, playerId)) return undefined;
-        const faceUpCount = picked.filter(choice => !choice.faceDown).length + required.filter(choice => isExemptFromAttackPlayLimit(s, choice.cardInstanceId) && !choice.faceDown).length;
+        const regularFaceUpCount = picked.filter(choice => !choice.faceDown).length;
+        const faceUpCount = regularFaceUpCount + required.filter(choice => isExemptFromAttackPlayLimit(s, choice.cardInstanceId) && !choice.faceDown).length;
         if (requireFaceDown && picked.length > 0 && (!picked.some(choice=>choice.faceDown===true) ||
             (picked.length>1 && !idleAllowsAllDark && !picked.some(choice=>choice.faceDown!==true)))) return undefined;
         // If only one regular attack is legal under the restriction, it can be played dark.
         // The plan searches larger legal batches first, so a valid two-card batch is still mandatory.
         const loneRequiredDark= requireFaceDown && picked.length===1 && picked[0]!.faceDown===true;
-        if (requireFaceUp && picked.length > 0 && !faceUpCount && !loneRequiredDark || faceUpCount > 0 && faceUpCardPlayLimitReached(s, playerId, faceUpCount)) return undefined;
+        if (requireFaceUp && picked.length > 0 && !regularFaceUpCount && !loneRequiredDark || faceUpCount > 0 && faceUpCardPlayLimitReached(s, playerId, faceUpCount)) return undefined;
         return requiredPlayClosures(s, playerId, picked) ? picked : undefined;
       }
       const group = remaining[index];

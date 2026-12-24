@@ -664,18 +664,22 @@ it('Kitsy Land forbids entering and leaving by movement, but allows deployment a
  place('event.moon_holy_grail.inspiration');
  expect(cardManaCost(state,free.instanceId)).toBe(0);
  expect(free).toBeDefined();
- const canStage=(sess:MatchSession,id:string)=>sess.getPlayerView(actor).legalActions.some(a=>
-   (a.type==='stage_attack_card'||a.type==='play_card')&&a.cardInstanceId===id);
- expect(canStage(session,free.instanceId)).toBe(false);
+ const canStageFaceUp=(sess:MatchSession,id:string)=>sess.getPlayerView(actor).legalActions.some(a=>
+   (a.type==='stage_attack_card'||a.type==='play_card')&&a.cardInstanceId===id&&!a.faceDown);
+ const canStageFaceDown=(sess:MatchSession,id:string)=>sess.getPlayerView(actor).legalActions.some(a=>
+   (a.type==='stage_attack_card'||a.type==='play_card')&&a.cardInstanceId===id&&a.faceDown===true);
+ expect(canStageFaceUp(session,free.instanceId)).toBe(false);
+ expect(canStageFaceDown(session,free.instanceId)).toBe(true);
  const saved=restore(session.serializeSession(),{...auth,persistenceScope:scope});
- expect(canStage(saved,free.instanceId)).toBe(false);
+ expect(canStageFaceUp(saved,free.instanceId)).toBe(false);
+ expect(canStageFaceDown(saved,free.instanceId)).toBe(true);
  const forbidden=session.dispatchPlayerAction(actor,{type:'stage_attack_card',cardInstanceId:free.instanceId});
  expect(forbidden.ok).toBe(false);
  const paid=state.cards.find(c=>c.controllerPlayerId===actor&&c.zone==='hand'&&pack.cards[c.definitionId]?.cardType==='basic_attack'&&cardManaCost(state,c.instanceId)>0);
- if(paid)expect(canStage(session,paid.instanceId)).toBe(true);
+ if(paid)expect(canStageFaceUp(session,paid.instanceId)).toBe(true);
  const live=state.eventPlacements.find(p=>p.eventCardId==='event.witch_on_the_holy_night.kitsy_land')!;
  live.visibility={scope:'hidden_until_trigger'};
- expect(canStage(session,free.instanceId)).toBe(true);
+ expect(canStageFaceUp(session,free.instanceId)).toBe(true);
  live.visibility={scope:'public'};
  advanceAbilityPhase(state,'advance',2);
  for(const p of state.players)delete p.locationId;
