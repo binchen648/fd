@@ -18,6 +18,15 @@ import {
   localSnapshotKey,
 } from './local-room-storage';
 
+function hostOpeningCommand(projection: MatchRoomProjection) {
+  const view=projection.match!.view;
+  expect(projection.viewer.playerId).toBe('p1');
+  expect(projection.match!.priorityPlayerId).toBe('p1');
+  const a=view.legalActions.find(a=>a.type==='choose_target');
+  if(a?.type!=='choose_target'||a.min!==1||a.max!==1||!a.candidates.length) throw new Error('Missing host opening replacement');
+  return {type:'client:dispatch_command' as const,requestId:'opening-replacement',expectedRevision:view.revision,command:{type:'choose_target' as const,decisionId:a.decisionId,selectedIds:[a.candidates[0]!]}};
+}
+
 function createMemoryBackend() {
   const map = new Map<string, string>();
   const writeOrder: string[] = [];
@@ -137,6 +146,10 @@ describe('LocalRoomSession (offline 1+6 AI, privacy, save/resume, zero network)'
       servantId: servantChoices[0]!,
     });
     await waitForCondition(() => session.projection?.status === 'running');
+
+    const opening=hostOpeningCommand(session.projection!);
+    session.dispatch(opening);
+    await waitForCondition(()=> (session.projection?.match?.view.revision ?? 0)>opening.expectedRevision);
 
     // Wait for opening AI steps (if any) to settle
     await new Promise((resolve) => setTimeout(resolve, 60));
@@ -362,6 +375,7 @@ describe('LocalRoomSession (offline 1+6 AI, privacy, save/resume, zero network)'
     const draft2 = runtime.getProjection().draft?.myDraft;
     runtime.dispatch({ type: 'client:draft_pick_servant', servantId: draft2!.servantChoices[0]! });
 
+    expect(runtime.dispatch(hostOpeningCommand(runtime.getProjection())).kind).not.toBe('error');
     const room = (runtime as unknown as { room: { session: { state: { round: { activePhase: string; roundNumber: number } } } } }).room;
     room.session.state.round.activePhase = 'round_end';
 

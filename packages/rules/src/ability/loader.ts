@@ -2116,6 +2116,13 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
            Object.keys(n).some(key=>!['type','duration','scope','amount'].includes(key)))) {
         issue(path, 'Invalid opponent card-zone protection modifier', abilityId);
       }
+      const handGrant = n.type === 'source_card_in_zone' && n.accessProviderDefinitionId !== undefined;
+      const validHandGrant = handGrant && n.zone === 'hand' && n.owner === 'controller' &&
+        raw.cardType === 'master_deck_card' && node(raw.owner).type === 'master' &&
+        n.accessProviderDefinitionId === str(node(raw.owner).id) + '.skill.ascension' && Object.keys(n).length === 4 &&
+        nodes(raw.abilities).some(a => a.id === abilityId && a.kind === 'phase_action' && node(a.activation).phase === 'combat' &&
+          nodes(a.conditions).length === 1 && path === 'conditions[0]');
+      if (handGrant && !validHandGrant) issue(path, 'Granted hand ability requires the owning master ascension and a private hand source', abilityId);
       const commanderNode = containsCommanderLifecyclePrivilegedNode({ type: n.type }) || isDefinitionSetActiveCardCountAtLeastCondition(n);
       for (const key of Object.keys(n)) if (!mechanicKeys.has(key) && !(key === 'cards' && n.type === 'seed_attached_supply') &&
           !isBeastSourcingType(n) && !(['source_bound_definition_persistence_override','logical_day_definition_play_override'].includes(str(n.type)) &&
@@ -2124,7 +2131,7 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
           !(isBattleLuckCloseDrawPlayEffect(n) && ['discardAttribute', 'maxClosePerOpponent', 'excludePerGame', 'refund',
             'drawCount', 'playDrawnCard', 'immediatePlayQuota', 'actionAbilityPermission'].includes(key)) &&
           !(isRevealHandRoundPowerEffect(n) && ['minBasePower', 'perCard'].includes(key)) &&
-          !(commanderNode && ['definitionIds', 'activeOnly', 'sourceZone', 'destinationZone'].includes(key)) &&
+          !(validHandGrant && key === 'accessProviderDefinitionId') && !(commanderNode && ['definitionIds', 'activeOnly', 'sourceZone', 'destinationZone'].includes(key)) &&
           !(privateRoundNode && key === 'key') &&
           !(n.type === JOINT_OTHER_ATTACK_MODIFIER_EFFECT && key === 'manaCostIncrease') &&
           !(n.type === SAME_BATTLEFIELD_TURN_ORDER_ATTACK_EFFECT && key === 'lossVp') && !exactRecycleNode && !reactionEffect && !akihaBloodlustNode &&

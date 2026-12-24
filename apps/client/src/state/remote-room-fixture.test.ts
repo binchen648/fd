@@ -51,6 +51,13 @@ it('renders distinct server-authorized deployment destinations in the outpost ph
  for(let i=0;room.session!.state.round.activePhase==='round_start'&&i<12;i++){
   const owner=room.getProjection('seat-1').match!.priorityPlayerId;
   const client=room.getProjection('seat-1').seats.find(seat=>seat.playerId===owner)!.clientId!;
+  if(room.session!.state.abilityRuntime?.pendingDecision?.context?.abilityId==='sion.s1.training'){
+   const target=room.getProjection(client).match!.view.legalActions.find(a=>a.type==='choose_target');
+   if(!target)throw new Error('Missing Sion training target choice');
+   expect(target.min).toBe(1);
+   expect(room.dispatchClientCommand(client,{type:'choose_target',decisionId:target.decisionId,selectedIds:target.candidates.slice(0,1)}).ok).toBe(true);
+   continue;
+  }
   const action=room.getProjection(client).match!.view.legalActions.find(action=>action.type==='decline_this_window')!;
   expect(action).toBeDefined();expect(room.dispatchClientCommand(client,action).ok).toBe(true);
  }

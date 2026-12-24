@@ -7,10 +7,10 @@ import {createPostOpeningSession,referenceSevenServants,referenceSevenMasters,hu
 
 const NP='servant.hassan.skill.sc-hassan-np';
 const DOUBLE=NP+'.double-win-vp';
-function fixture(round=4,formalBenefits=false,sameField=false){
+function fixture(round=4,formalBenefits=false,sameField=false,withCaren=false){
   const room=createPostOpeningSession({seed:73,preserveRosterOrder:true,humanPlayerIds:humans,
     eventPoolId:'event-set.witch_on_the_holy_night',
-    startingMasterIds:formalBenefits?['master.rin','master.caren',...referenceSevenMasters.slice(2)]:referenceSevenMasters,
+    startingMasterIds:formalBenefits?['master.rin','master.caren',...referenceSevenMasters.slice(2)]:withCaren?['master.caren',...referenceSevenMasters.slice(1)]:referenceSevenMasters,
     startingServantIds:formalBenefits?['servant.hassan','servant.shakespeare',...referenceSevenServants.slice(2)]:['servant.hassan',...referenceSevenServants.slice(1)]});
   const s=room.state;
   Object.assign(s.round,{roundNumber:round,activePhase:'action',prioritySeat:1,startingSeat:1});
@@ -160,3 +160,24 @@ it('rejects a malformed recipient or negative gain at the signed session restore
     expect(()=>restoreMatchSession(room.serializeSession())).toThrow(/Invalid MatchSession state container/);
   }
 });
+
+it('doubles retained converted earnings but neither pure corrections nor refunds',async()=>{
+  const {room,s,source,dispatch}=fixture(4,false,false,true);
+  const p=s.players[0]!;
+  commitVictoryPoints(s,{playerId:p.id,after:p.vp+7,semantic:'correction'});
+  commitVictoryPoints(s,{playerId:p.id,after:p.vp+5,semantic:'refund'});
+  const {commitObservedAbilityVictoryPoints}=await import('../../src/ability/definition-resource-binding-capability');
+  const recipient=s.players[1]!;
+  const media=s.cards.find(c=>c.definitionId==='master.caren.skill.s2'&&c.controllerPlayerId===p.id)!;
+  media.zone='skill';
+  const seal=s.cards.find(c=>c.definitionId===recipient.masterCardId+'.command-spell'&&c.controllerPlayerId===recipient.id)!;
+  const mana=p.mana;
+  for(let i=0;i<2;i++)commitObservedAbilityVictoryPoints(s,{playerId:recipient.id,controllerId:recipient.id,after:recipient.vp+1,sourceCardId:seal.instanceId,abilityId:'command-spell.power-victory'});
+  expect(p.mana).toBe(mana-2);
+  expect(s.roundVpCredits!.filter(c=>c.playerId===p.id)).toEqual([{playerId:p.id,amount:1},{playerId:p.id,amount:1}]);
+  dispatch({type:'activate_ability',cardInstanceId:source.instanceId,abilityId:DOUBLE});
+  const resumed=restoreMatchSession(room.serializeSession());
+  terminal(resumed);
+  const facts=resumed.state.abilityRuntime!.events.filter(e=>e.abilityId===DOUBLE&&e.resource==='victory_points');
+  expect(facts.map(e=>e.delta)).toEqual([5]); // three from the contested field plus two separately earned credits
+},30000);

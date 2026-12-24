@@ -188,7 +188,8 @@ describe('match websocket server', () => {
   }
   it('crosses a seven-human round boundary and rejects stale/duplicate end-turn after reconnect', async () => {
     serverHandle=createMatchServer(); const port=await serverHandle.listen(0); const hub=serverHandle.hub;
-    const roomId='round-transition';hub.createRoom({roomId,hostClientId:'host',seed:20260904});
+    const roomId='round-transition';hub.createRoom({roomId,hostClientId:'host',seed:20260904,
+      preserveRosterOrder:true,startingMasterIds:['master.waver','master.shirou-emiya','master.sieg','master.celenike','master.amakusa','master.maiya','master.peperoncino']});
     for(let seat=1;seat<=7;seat++) {
       const id=seat===1?'host':`seat-${seat}`;
       if(seat!==1)hub.joinRoom(roomId,{clientId:id,displayName:id,role:'player'});
@@ -735,12 +736,11 @@ describe('match websocket server', () => {
     const httpBase = `http://127.0.0.1:${port}`;
     const wsBase = `ws://127.0.0.1:${port}`;
 
-    const host = await postJson<RoomHttpResponse>(`${httpBase}/rooms`, {
-      roomId: 'sync-room',
-      hostClientId: 'host-a',
-      hostName: 'Host',
-      seed: 20260905,
+    serverHandle.hub.createRoom({
+      roomId: 'sync-room', hostClientId: 'host-a', hostName: 'Host', seed: 20260905,
+      preserveRosterOrder: true, startingMasterIds: ['master.chaos','master.taiga','master.caules-yggdmillennia','master.goredolf','master.bazett','master.iliya','master.kiritsugu'],
     });
+    const host = { reconnectToken: serverHandle.hub.getRoom('sync-room').getIssuedCredential('host-a')! };
     const playerTwo = await postJson<RoomHttpResponse>(`${httpBase}/rooms/sync-room/join`, {
       clientId: 'client-2',
       displayName: 'Player 2',

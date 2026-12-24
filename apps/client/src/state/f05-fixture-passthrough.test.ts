@@ -34,9 +34,22 @@ function makeRemoteProjection(session: ReturnType<typeof createMatchSession>, vi
   };
 }
 
+function completeFormalOpening(session: ReturnType<typeof createMatchSession>) {
+  afterKiritsuguSetup(session);
+  for (let n=0; n<8; n++) {
+    const d=session.state.abilityRuntime?.pendingDecision;
+    if (d?.context.abilityId!=='goredolf.opening') return session;
+    expect(d.controllerId).toBe('p5');
+    const a=session.getPlayerView(d.controllerId).legalActions.find(a=>a.type==='choose_target' && a.decisionId===d.id);
+    if(a?.type!=='choose_target'||a.candidates.length<a.min||a.max<a.min) throw new Error('No legal opening choice');
+    expect(session.dispatchPlayerAction(d.controllerId,{type:'choose_target',decisionId:d.id,selectedIds:a.candidates.slice(0,a.min)}).ok).toBe(true);
+  }
+  throw new Error('Opening did not complete');
+}
+
 describe('F05 P0/P1 client state fixture passthrough', () => {
   it('forwards persistent exposedIntelByPlayer & ownerKnownExposure in both local and remote fixtures after re-hiding', () => {
-    const session = afterKiritsuguSetup(createMatchSession({
+    const session = completeFormalOpening(createMatchSession({
       seed: 20261203,
       humanPlayerIds: ['p1', 'p2', 'p3', 'p4', 'p5', 'p6', 'p7'],
       startingServantIds: [...LINEUP],
@@ -75,7 +88,7 @@ describe('F05 P0/P1 client state fixture passthrough', () => {
   });
 
   it('forwards playLifecycle, abilityUsageStates, abilityStates, playSummary, playDiagnostics, and tokens in local and remote fixtures', () => {
-    const session = afterKiritsuguSetup(createMatchSession({
+    const session = completeFormalOpening(createMatchSession({
       seed: 20261203,
       humanPlayerIds: ['p1', 'p2', 'p3', 'p4', 'p5', 'p6', 'p7'],
       startingServantIds: [...LINEUP],
