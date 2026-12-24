@@ -1407,7 +1407,8 @@ export function isAcceptedLocationManaTrigger(ability: AuthoringAbility): boolea
   }
   const required = ['event_player_is_opponent', 'event_location_equals_controller', 'controller_at_battlefield'];
   return effect.type === 'drain_entering_opponent_mana' && effect.amount === 2 &&
-    ability.activation.trigger === 'after_controller_enters_location' && ability.conditions.length === required.length &&
+    ['after_controller_enters_location', 'after_player_deployed_to_location'].includes(str(ability.activation.trigger)) &&
+    ability.conditions.length === required.length &&
     required.every(type => ability.conditions.some(condition => condition.type === type && Object.keys(condition).length === 1));
 }
 
@@ -2865,10 +2866,8 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
       if (activation.eventController !== undefined && !['placement_controller', 'event_player'].includes(str(activation.eventController))) {
         issue('activation.eventController', 'Unsupported event-rule controller source', id);
       }
-      const edisonWorkshop = cardId === 'servant.edison.skill.sc-edison-2' && id === 'sc-edison-2.mass-production' &&
-        activation.trigger === 'after_player_deployed_to_location' && activation.eventLocationId === 'magic_workshop';
-      if (activation.eventLocationId !== undefined && !edisonWorkshop &&
-          (!str(activation.eventLocationId) || !['after_controller_enters_location', 'after_player_deployed_to_battlefield'].includes(str(activation.trigger)))) issue('activation.eventLocationId', 'Event location requires a supported location-bearing trigger', id);
+      if (activation.eventLocationId !== undefined &&
+          (!str(activation.eventLocationId) || !['after_controller_enters_location', 'after_player_deployed_to_battlefield', 'after_player_deployed_to_location'].includes(str(activation.trigger)))) issue('activation.eventLocationId', 'Event location requires a supported location-bearing trigger', id);
       if (a.kind === 'phase_action' && !['controller_action_window', 'controller_combat_action_window'].includes(str(activation.opens))) issue('activation.opens', 'Unsupported phase action window', id);
       if (activation.step) issue('activation.step', 'Subphase step mapping is not implemented', id);
       if (!['phase_action', 'passive', 'residual', 'declaration_reveal', 'conditional_reveal', 'forced_trigger', 'optional_trigger', 'response', 'continuous_formula'].includes(str(a.kind))) issue('kind', 'Unmapped ability kind', id);
