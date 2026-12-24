@@ -54,3 +54,106 @@ describe('formal servant target and merged field regressions',()=>{
   expect(s.abilityRuntime!.effectDefeats?.flatMap(f=>f.targetPlayerIds)).toContain('p3');
  });
 });
+
+import { initializeActionTurns } from '../../src/ability/interpreter';
+import { countCommittedSkillCards } from '../../src/ability/round-skill-card-use';
+import { createPostOpeningSession, dispatch, humans, referenceSevenMasters, playPair, choose } from '../acceptance/seven-roster-test-helpers';
+
+function redSkillScenario(firstServant: 'servant.hassanhf' | 'servant.achilles' | 'servant.astolfo') {
+ const sess=createPostOpeningSession({seed:20261223,preserveRosterOrder:true,humanPlayerIds:humans,
+   startingMasterIds:[referenceSevenMasters[0],'master.caren',...referenceSevenMasters.slice(2)],
+   startingServantIds:[firstServant,'servant.shakespeare','servant.drake','servant.artoria-alt','servant.ereshkigal','servant.tomoe','servant.kintoki']});
+ const s=sess.state;
+ Object.assign(s.round,{activePhase:'action',prioritySeat:1,startingSeat:1});
+ s.eventPlacements=[];s.currentSituationModifiers=[];
+ Object.assign(s.modeState,{cardPlayForbids:[],closedLocations:[]});
+ for (const p of s.players) {p.locationId=['p1','p2','p3'].includes(p.id)?'miyama_town':'magic_workshop';p.mana=12;p.vp=20;}
+ initializeActionTurns(s);
+ const own=(owner:string,definitionId:string)=>s.cards.find(c=>c.controllerPlayerId===owner&&c.definitionId===definitionId)!;
+ const turn=(owner:string)=>{s.round.prioritySeat=s.players.find(p=>p.id===owner)!.seat;dispatch(sess,owner,{type:'skip_normal_move'});};
+ const activate=(owner:string,id:string,abilityId:string)=>dispatch(sess,owner,{type:'activate_ability',cardInstanceId:own(owner,id).instanceId,abilityId});
+ // Actual Shakespeare declaration provisions the official red-back Caren ascension AND native S3.
+ const unlock=()=>activate('p2','servant.shakespeare.skill.sc-shakespeare-2','sc-shakespeare-2.role-reversal');
+ const bind=()=>{activate('p2','master.caren.skill.s3','caren.s3.bind-opponent');choose(sess,'p2',['p1::penalty:1']);};
+ return {sess,s,own,turn,activate,unlock,bind};
+}
+
+it('Hundred Faces tracks successful physical red skill uses once, not an innate master activation',()=>{
+ const {sess,s,own,turn,activate,unlock,bind}=redSkillScenario('servant.hassanhf');
+ turn('p1');
+ playPair(sess,'p1',own('p1','servant.hassanhf.skill.sc-hassanhf-1').instanceId);
+ activate('p1','servant.hassanhf.skill.sc-hassanhf-1','sc-hassanhf-1.track');
+ expect(countCommittedSkillCards(s.abilityRuntime!.abilityUsage,s.round.roundNumber,'p1')).toBe(1);
+ turn('p2');
+ unlock();
+ expect(countCommittedSkillCards(s.abilityRuntime!.abilityUsage,s.round.roundNumber,'p2')).toBe(1);
+ bind();
+ expect.soft(countCommittedSkillCards(s.abilityRuntime!.abilityUsage,s.round.roundNumber,'p2')).toBe(1);
+ const ascension=own('p2','master.caren.skill.ascension');
+ expect(ascension.zone).toBe('skill');
+ playPair(sess,'p2',ascension.instanceId);
+ expect.soft(countCommittedSkillCards(s.abilityRuntime!.abilityUsage,s.round.roundNumber,'p2')).toBe(2);
+ turn('p3');
+ const drake=own('p3','servant.drake.skill.sc-drake-1');
+ playPair(sess,'p3',drake.instanceId);
+ expect(countCommittedSkillCards(s.abilityRuntime!.abilityUsage,s.round.roundNumber,'p3')).toBe(1);
+ const before=s.players.slice(1,3).map(p=>p.vp);
+ s.round.activePhase='round_end';
+ processAbilityEvent(s,{type:'round_end',id:'red-skill-tracking-round-end'});
+ expect.soft(s.players.slice(1,3).map((p,i)=>before[i]!-p.vp)).toEqual([3,2]);
+ processAbilityEvent(s,{type:'round_end',id:'red-skill-tracking-round-end'});
+ expect(s.players.slice(1,3).map((p,i)=>before[i]!-p.vp)).toEqual([3,2]);
+});
+
+it('Blue Sky rejects physical red-backed master and servant skill plays atomically but not native master abilities',()=>{
+ const {sess,s,own,turn,activate,unlock,bind}=redSkillScenario('servant.achilles');
+ turn('p1');
+ playPair(sess,'p1',own('p1','servant.achilles.skill.sc-achilles-2').instanceId);
+ activate('p1','servant.achilles.skill.sc-achilles-2','sc-achilles-2.blue-sky');
+ choose(sess,'p1',['forbid_skills']);
+ turn('p2');
+ unlock();
+ bind();
+ const master=own('p2','master.caren.skill.ascension');
+ const cmd={type:'stage_attack_card' as const,cardInstanceId:master.instanceId,faceDown:false};
+ expect.soft(sess.getPlayerView('p2').legalActions.some(a=>a.type==='stage_attack_card'&&a.cardInstanceId===master.instanceId&&!a.faceDown)).toBe(false);
+ const snapshot=structuredClone(s);
+ expect.soft(sess.dispatchPlayerAction('p2',cmd).ok).toBe(false);
+ expect.soft(s).toEqual(snapshot);
+ turn('p3');
+ const servant=own('p3','servant.drake.skill.sc-drake-1');
+ const servantCmd={type:'stage_attack_card' as const,cardInstanceId:servant.instanceId,faceDown:false};
+ expect(sess.getPlayerView('p3').legalActions.some(a=>a.type==='stage_attack_card'&&a.cardInstanceId===servant.instanceId&&!a.faceDown)).toBe(false);
+ expect(sess.dispatchPlayerAction('p3',servantCmd).ok).toBe(false);
+});
+
+
+it('Astolfo formal payment accepts a real red-backed target but rejects native master ability forced submission',()=>{
+ const {sess,s,own,turn,activate,unlock}=redSkillScenario('servant.astolfo');
+ turn('p1');
+ playPair(sess,'p1',own('p1','servant.astolfo.skill.sc-astolfo-3').instanceId);
+ turn('p2');
+ unlock();
+ const red=own('p2','master.caren.skill.ascension');
+ const innate=own('p2','master.caren.skill.s3');
+ expect(innate.zone).toBe('skill');
+ playPair(sess,'p2',red.instanceId);
+ Object.assign(s.round,{activePhase:'battle',prioritySeat:1});
+ activate('p1','servant.astolfo.skill.sc-astolfo-3','servant.astolfo.skill.sc-astolfo-3.casseur-de-logistille');
+ const choice=sess.getPlayerView('p1').pendingDecision!;
+ expect(choice.candidates).toContain(red.instanceId);
+ expect(choice.candidates).not.toContain(innate.instanceId);
+ const before=structuredClone(s);
+ expect(sess.dispatchPlayerAction('p1',{type:'choose_target',decisionId:choice.id,selectedIds:[innate.instanceId]}).ok).toBe(false);
+ expect(s).toEqual(before);
+ choose(sess,'p1',[red.instanceId]);
+ const pay=sess.getPlayerView('p1').pendingDecision!;
+ expect(pay.candidates).toContain('pay_alone');
+ expect(sess.getPlayerView('p1').legalActions.every(a=>a.type==='choose_target')).toBe(true);
+ for (const other of humans.slice(1)) expect(sess.getPlayerView(other).legalActions).toEqual([]);
+ const beforeMana=s.players[0]!.mana;
+ choose(sess,'p1',['pay_alone']);
+ expect(s.players[0]!.mana).toBe(beforeMana-1);
+ expect(s.cards.find(c=>c.instanceId===red.instanceId)?.zone).toBe('skill');
+ expect(s.cards.find(c=>c.instanceId===innate.instanceId)?.zone).toBe('skill');
+});

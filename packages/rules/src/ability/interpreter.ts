@@ -2808,7 +2808,7 @@ function markRoundSkillUse(s:GameState,actor:string,id:string):void {
   if((type==='servant_skill'||type==='master_skill')&&def?.referencedOptionalLocations?.includes('moon_holy_grail')&&
     s.map.locations.some(l=>l.id==='moon_holy_grail'&&l.optional)&&!s.locationConfig.enabledLocationIds.includes('moon_holy_grail'))
     s.locationConfig.enabledLocationIds=[...new Set([...getEnabledLocations(s.map,s.locationConfig).map(l=>l.id),'moon_holy_grail' as const])];
-  if(type) recordCommittedSkillCardUse(runtime(s).abilityUsage,s.round.roundNumber,actor,id,type);
+  recordCommittedSkillCardUse(runtime(s).abilityUsage,s.round.roundNumber,actor,id,def);
 }
 function recordCopyableSkillUse(s:GameState,actorId:string,originalId:string,snapshot:SkillUseSnapshot|undefined):void {
   if (!snapshot) return;
@@ -5423,7 +5423,8 @@ function ongoingCardPlayForbidRules(s: GameState, playerId: string, sourceId: st
 
     if (m.rule === 'skill_use' && acceptedSkillUseForbidApplies(s, controllerId, sourceCardId, playerId, sourceId, m)) return ['skill_use'];
     if (m.rule === 'situation_restrictions' || m.rule === 'situation_play_forbid') return [str(m.rule)];
-    if (m.rule === 'use_skill_card') return d.cardType === 'servant_skill' ? [str(m.rule)] : [];
+    if (m.rule === 'use_skill_card') return isRedSkillCard(d) &&
+      (!Array.isArray(scope.skillDefinitionIds) || scope.skillDefinitionIds.includes(d.id)) ? [str(m.rule)] : [];
     if (m.rule === 'play_card_attribute') {
       const attribute = str(m.attribute ?? scope.attribute);
       return Array.isArray(d.cardFace.attributes) && d.cardFace.attributes.includes(attribute) ? [str(m.rule)] : [];
