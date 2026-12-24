@@ -204,7 +204,7 @@ import { withPhaseReplacement, replacementId, replacementLive, replacementWasUse
 import { isActualLossPowerCandidate, lowerActualLossPower } from './actual-loss-power';
 import { isAcceptedBattlefieldPlacement, supportsAnchoredLocationPlacement, supportsBattlefieldPlacement, supportsNetherworldPlacement } from './battlefield-placement';
 import { isExactVpTransferCost } from './exact-vp-transfer';
-import {releaseTerrain,terrainIndexes,occupiedTerrainSlots,terrainSlotsWithPhantoms,normalizeTerrainState,ownedTerrainBase,retainTerrainBase,assignDeploymentTerrain} from './terrain-state';
+import {releaseTerrain,terrainIndexes,occupiedTerrainSlots,terrainSlotsWithPhantoms,normalizeTerrainState,ownedTerrainBase,retainTerrainBase,assignDeploymentTerrain,prepareDeploymentPositionExchange,commitDeploymentPositionExchange} from './terrain-state';
 import { deploymentSlots } from './deployment-hooks';
 import {MEDUSA_BELLEROPHON_CARD,MEDUSA_BELLEROPHON_ABILITY,MEDUSA_BELLEROPHON_TARGET,MEDUSA_BELLEROPHON_EFFECT,isMedusaBellerophon} from './loader';
 import { normalizeSquareAccelPlan } from './square-accel-contract';
@@ -10335,10 +10335,10 @@ function validAlicePhantomsForRestore(s:GameState):boolean {
 function settleNeutralEventLegs(s:GameState,legs:readonly MovementLeg[]):void {
   if(!applyNeutralEventLegs(s,legs))reject('insufficient_mana','Cannot pay the additional battlefield entry fee');
 }
-function recordMovementForAbilityRuntime(s: GameState, playerId: string, from: string | undefined, to: string | undefined, movementAlreadyLogged = false, exactStep = false, skipAliceMirror = false): void {
+function recordMovementForAbilityRuntime(s: GameState, playerId: string, from: string | undefined, to: string | undefined, movementAlreadyLogged = false, exactStep = false, skipAliceMirror = false, terrainAlreadyReassigned = false): void {
   if (ishtarClaim(s,playerId)) reject('illegal_target','A player off the board cannot be moved');
   if (from !== to) {
-    releaseTerrain(s,playerId);
+    if (!terrainAlreadyReassigned) releaseTerrain(s,playerId);
     syncGillesSeaAnchors(s);
     for(const placement of s.eventPlacements) if (placement.ruleInstanceId &&
       (!to || !groupedAt(s,to as LocationId,moonEventEffectLocation(s,placement.locationId))))
@@ -12283,22 +12283,31 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
     case 'exchange_if_higher_current_power': {
       const id=(ctx.selections[str(effect.target)]??[])[0];if(!id||id===p.id||!s.players.some(x=>x.id===id&&x.status==='active'))reject('illegal_target','Select another active player');
       if(isProtectedFromEffectContext(s,ctx,id))return;
+      const position=prepareDeploymentPositionExchange(s,p.id,id);
+      if(!position)return;
       const powers=projectCurrentPlayerPowers(s,[p.id,id]),plan=planHigherPowerExchange(s.players,p.id,id,pid=>powers[pid],leg=>
         !movementLockedByPersistentRule(s,leg.playerId)&&!rulerSealMovementLocked(s,leg.playerId)&&!movementLockAt(s,leg.from,leg.playerId).blocksExit&&
         !movementLockAt(s,leg.to,leg.playerId).blocksEntry&&!isClosedBattlefield(s,leg.to)&&!ishtarClaim(s,leg.playerId)&&
         canOccupyLocation({map:s.map,config:s.locationConfig,locationId:leg.to,movingPlayerId:leg.playerId,
-          occupyingPlayerIds:s.players.filter(x=>x.id!==p.id&&x.id!==id&&x.status==='active'&&x.locationId===leg.to).map(x=>x.id),...(s.ruleOverrides?{ruleOverrides:s.ruleOverrides}:{})}));
+          occupyingPlayerIds:s.players.filter(x=>x.id!==p.id&&x.id!==id&&x.status==='active'&&x.locationId===leg.to).map(x=>x.id),...(s.ruleOverrides?{ruleOverrides:s.ruleOverrides}:{})}) &&
+        (leg.playerId===p.id?position.targetSlots:position.actorSlots).every(index=>
+          deploymentSlots(s,leg.playerId,leg.to,s.map.locations.find(l=>l.id===leg.to)?.terrainBonuses?.length??0).usableSlotIndexes.includes(index)),
+        position.sameLocationDistinctPosition);
       if(plan.kind!=='exchange')return;
+      if(position.from===position.to){
+        if(!commitDeploymentPositionExchange(s,position))reject('illegal_movement','The exchanged terrain positions changed');
+        return;
+      }
       const before=plan.legs.map(leg=>preEntryEngagedPlayerIds(s,leg.from,leg.to));
       const ownLeg=plan.legs.find(leg=>leg.playerId===ctx.controllerId);
       const entry=ownLeg&&ctx.selections[str(effect.target)]?.length===1?quoteAmakusaVoluntaryEntry(s,ownLeg.playerId,ownLeg.to,ctx.controllerId):undefined;
       if(entry&&!entry.affordable)reject('insufficient_command_seals','Not enough command seals to enter this battlefield');
       const lastEntrySeal=entry?debitAmakusaVoluntaryEntry(s,entry):false;
       settleNeutralEventLegs(s,plan.legs);
-      for(const leg of plan.legs)player(s,leg.playerId).locationId=leg.to;
+      if(!commitDeploymentPositionExchange(s,position))reject('illegal_movement','The exchanged terrain positions changed');
       if(lastEntrySeal)processEvent(s,{id:nextId(s,'empty-seals-entry'),type:'after_controller_loses_all_command_seals',playerId:p.id});
       for(const [i,leg] of plan.legs.entries()){
-        recordMovementForAbilityRuntime(s,leg.playerId,leg.from,leg.to);
+        recordMovementForAbilityRuntime(s,leg.playerId,leg.from,leg.to,false,false,false,true);
         processEvent(s,{id:nextId(s,'eight-ships-entry'),type:'after_controller_enters_location',playerId:leg.playerId,locationId:leg.to,locationChanged:true,preEntryEngagedPlayerIds:before[i]!});
         processEvent(s,{id:nextId(s,'eight-ships-location'),type:'after_player_deployed_to_location',playerId:leg.playerId,locationId:leg.to});
         if(isBattlefield(s,leg.to))processEvent(s,{id:nextId(s,'eight-ships-deploy'),type:'after_player_deployed_to_battlefield',playerId:leg.playerId,locationId:leg.to});

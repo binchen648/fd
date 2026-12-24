@@ -116,3 +116,48 @@ export function resetTerrain(s: GameState): void {
   store(s).terrainAssignments = {};
   store(s).terrainStateVersion = 1;
 }
+
+/** Both characters' ordinary body positions, not personal retained terrain or phantom tokens.
+ * Preparation is pure and preserves the exact indexes rather than reselecting a free slot. */
+type DeploymentExchange = Readonly<{
+  actorId: string; targetId: string; from: LocationId; to: LocationId;
+  actorSlots: readonly number[]; targetSlots: readonly number[];
+  sameLocationDistinctPosition: boolean;
+}>;
+export function prepareDeploymentPositionExchange(s: GameState, actorId: string, targetId: string): DeploymentExchange | undefined {
+  const actor = s.players.find(p => p.id === actorId && p.status === 'active');
+  const target = s.players.find(p => p.id === targetId && p.status === 'active');
+  const from = actor?.locationId, to = target?.locationId;
+  if (!from || !to || actorId === targetId) return undefined;
+  const actorSlots = terrainIndexes(s, actorId, from), targetSlots = terrainIndexes(s, targetId, to);
+  // A two-slot deployment is a special position, not two independently moveable players.
+  // Until a multi-slot exchange is ruled, do not redistribute either player's slots.
+  if (actorSlots.length > 1 || targetSlots.length > 1) return undefined;
+  return { actorId, targetId, from, to, actorSlots, targetSlots,
+    sameLocationDistinctPosition: from === to && (actorSlots.length > 0 || targetSlots.length > 0) };
+}
+
+/** Commit both physical positions before either player's movement/deployment effects run.
+ * Callers perform the shared movement/deployment legality and payment checks first. */
+export function commitDeploymentPositionExchange(s: GameState, exchange: DeploymentExchange): boolean {
+  const live = prepareDeploymentPositionExchange(s, exchange.actorId, exchange.targetId);
+  if (!live || JSON.stringify(live) !== JSON.stringify(exchange) ||
+      (live.from === live.to && !live.sameLocationDistinctPosition)) return false;
+  const {actorId, targetId, from, to} = live;
+  const actor = s.players.find(p => p.id === actorId)!, target = s.players.find(p => p.id === targetId)!;
+  const locations = [...new Set([from, to])];
+  const swapped = locations.map(location => ({
+    location, slots: occupiedTerrainSlots(s, location).map(id => id === actorId ? targetId : id === targetId ? actorId : id),
+  }));
+  normalizeTerrainState(s);
+  if (from !== to) {
+    releaseTerrain(s, actorId);
+    releaseTerrain(s, targetId);
+  }
+  actor.locationId = to;
+  target.locationId = from;
+  for (const {location, slots} of swapped) {
+    if (slots.length) store(s).terrainAssignments![location] = slots;
+  }
+  return true;
+}
