@@ -28,11 +28,16 @@ function send(m:MatchSession,p:string,a:AbilityCommand){ const result=m.dispatch
 function lead(m:MatchSession,id:string,phase:'action'|'battle'='action'){
   Object.assign(m.state.round,{activePhase:phase,prioritySeat:m.state.players.find(p=>p.id===id)!.seat});
 }
-function play(m:MatchSession,p:string,defId:string,hidden:number){
+function play(m:MatchSession,p:string,defId:string,hidden:number,faceUp=0){
   lead(m,p);
   send(m,p,{type:'skip_normal_move'});
   const source=m.state.cards.find(c=>c.definitionId===defId&&c.controllerPlayerId===p)!;
   send(m,p,{type:'stage_attack_card',cardInstanceId:source.instanceId});
+  for(let i=0;i<faceUp;i++){
+    const a=getLegalActions(m.state,p).find(a=>a.type==='stage_attack_card'&&!a.faceDown&&a.cardInstanceId!==source.instanceId&&
+      m.state.cards.find(c=>c.instanceId===a.cardInstanceId)?.zone==='hand');
+    expect(a).toBeDefined(); send(m,p,a!);
+  }
   for(let i=0;i<hidden;i++){
     const a=getLegalActions(m.state,p).find(a=>a.type==='stage_attack_card'&&a.faceDown);
     expect(a).toBeDefined(); send(m,p,a!);
@@ -45,7 +50,7 @@ const score=(m:MatchSession,id:string)=>m.state.players.find(p=>p.id===id)!;
 
 it('J01: Poison Gas and Wither each emit the actual committed -1 VP and are not no-change',()=>{
   const m=setup(['servant.ozymandias','servant.hassanser','servant.leonidas']);
-  const source=play(m,'p2','servant.hassanser.skill.sc-hassanser-2',2);
+  const source=play(m,'p2','servant.hassanser.skill.sc-hassanser-2',1,1);
   const abilities=['sc-hassanser-2.poison-gas','sc-hassanser-2.wither'] as const;
   for(const [i,abilityId] of abilities.entries()){
     lead(m,'p2',i===0?'action':'battle');
@@ -142,7 +147,7 @@ it('2C P01: Caren counts an exact-location Alice phantom as one opponent for act
 
 it('freezes a public resource effect source face at dispatch, independently of later zone changes',()=>{
   const m=setup(['servant.ozymandias','servant.hassanser','servant.leonidas']);
-  const source=play(m,'p2','servant.hassanser.skill.sc-hassanser-2',2);
+  const source=play(m,'p2','servant.hassanser.skill.sc-hassanser-2',1,1);
   lead(m,'p2','action');send(m,'p2',{type:'activate_ability',cardInstanceId:source,abilityId:'sc-hassanser-2.poison-gas'});
   const card=m.state.cards.find(c=>c.instanceId===source)!;
   const face=m.state.abilityRuntime!.pack.cards[card.definitionId]!.name;

@@ -61,7 +61,10 @@ it('selects Fujino from the local default pool and settles injury, Pain and Warp
  const eye=find(m,'.skill.s3');
  expect(eye).toMatchObject({zone:'attack_area',visibility:{scope:'public'}});
  expect(m.state.abilityRuntime!.cardState[eye.instanceId]?.paidManaOnPlay).toBe(0);
- expect(cardManaCost(m.state,eye.instanceId)).toBe(2); // printed 3; two Pain still reduce only once
+ expect(cardManaCost(m.state,eye.instanceId)).toBe(1); // printed 3; two Pain stack -2 -> 1
+ m.state.abilityRuntime!.abilityUsage['fujino.injury-pool:' + JSON.stringify([id, 'pain'])] = 4;
+ expect(cardManaCost(m.state,eye.instanceId)).toBe(0); // printed 3; four Pain stack -4 -> clamped at 0
+ m.state.abilityRuntime!.abilityUsage['fujino.injury-pool:' + JSON.stringify([id, 'pain'])] = 2;
  const tokens=(viewer:string)=>m.getClientProjection(viewer).view.players.find(p=>p.id===id)?.tokens??[];
  expect(tokens(id)).toContainEqual(expect.objectContaining({id:'fujino.pain',stacks:2,visibility:'owner_only'}));
  expect(tokens(other).some(t=>t.id==='fujino.pain')).toBe(false);
@@ -114,4 +117,22 @@ it('privately lets Fujino decline before exposing Painless or consuming the inju
  expect(restored.dispatchPlayerAction(id,reject).ok).toBe(false);
  expect(restored.state.abilityRuntime!.pendingDecision).toBeUndefined();
  expect(snapshot(restore(restored))).toEqual(earlier);
+});
+
+it('stacks Fujino Pain skill mana cost reduction per Pain stack (clamped at 0) without discounting basic attacks', () => {
+ const m = new MatchSession({ ...auth, seed: 73, startingMasterIds: masters, startingServantIds: servants, humanPlayerIds: seats });
+ clean(m);
+ const id = m.state.players.find(p => p.masterCardId === master)!.id;
+ const eye = m.state.cards.find(c => c.ownerPlayerId === id && c.definitionId === master + '.skill.s3')!;
+ const servantSkill = m.state.cards.find(c => c.ownerPlayerId === id && m.state.abilityRuntime!.pack.cards[c.definitionId]?.cardType === 'servant_skill' &&
+  typeof m.state.abilityRuntime!.pack.cards[c.definitionId]?.cardFace.cost === 'number' &&
+  Number(m.state.abilityRuntime!.pack.cards[c.definitionId]!.cardFace.cost) >= 4)!;
+ const basic = m.state.cards.find(c => c.ownerPlayerId === id && m.state.abilityRuntime!.pack.cards[c.definitionId]?.cardType === 'basic_attack' &&
+  Number(m.state.abilityRuntime!.pack.cards[c.definitionId]!.cardFace.cost) > 0)!;
+ const baseSkillCost = Number(m.state.abilityRuntime!.pack.cards[servantSkill.definitionId]!.cardFace.cost);
+ const baseBasicCost = Number(m.state.abilityRuntime!.pack.cards[basic.definitionId]!.cardFace.cost);
+ m.state.abilityRuntime!.abilityUsage['fujino.injury-pool:' + JSON.stringify([id, 'pain'])] = 4;
+ expect(cardManaCost(m.state, eye.instanceId)).toBe(0);
+ expect(cardManaCost(m.state, servantSkill.instanceId)).toBe(Math.max(0, baseSkillCost - 4));
+ expect(cardManaCost(m.state, basic.instanceId)).toBe(baseBasicCost);
 });
