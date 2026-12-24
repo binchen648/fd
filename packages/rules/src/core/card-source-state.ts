@@ -1,4 +1,5 @@
 import type { GameState } from '../schema/game';
+import { hasRequiredAdditionalPlayMarker } from '../ability/required-additional-play';
 
 /**
  * Card Zone/source-state policy for source-bound runtime consumers.
@@ -43,10 +44,12 @@ export function isActiveAbilitySource(state: GameState, cardInstanceId: string):
   if (!source || source.zone !== 'skill' || source.ownerPlayerId !== source.controllerPlayerId ||
       state.abilityRuntime?.cardState[cardInstanceId]?.faceDown === true) return false;
   const owner = state.players.find(player => player.id === source.controllerPlayerId && player.status === 'active');
-  const definition = state.abilityRuntime?.pack.cards[source.definitionId] as { cardType: string; ownerId?: string } | undefined;
+  const definition = state.abilityRuntime?.pack.cards[source.definitionId];
+  // A master attack marked as required additional play is not an innate skill-zone source.
+  if (definition?.cardType === 'master_skill' && hasRequiredAdditionalPlayMarker(definition)) return false;
   // Authoring-only fixtures loaded directly have no executable ownerId; their
   // canonical definition id still binds the skill to its owning master.
-  const ownerId = definition?.ownerId ?? (source.definitionId.startsWith(`${owner?.masterCardId ?? ''}.skill.`) ? owner?.masterCardId : undefined);
+  const ownerId = (definition as { ownerId?: string } | undefined)?.ownerId ?? (source.definitionId.startsWith(`${owner?.masterCardId ?? ''}.skill.`) ? owner?.masterCardId : undefined);
   return !!owner && definition?.cardType === 'master_skill' && ownerId === owner.masterCardId;
 }
 
