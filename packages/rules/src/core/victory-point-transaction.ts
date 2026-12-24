@@ -78,7 +78,7 @@ export function commitVictoryPoints(
       : (gainPolicy==='battle_adjusted' ? rawDelta : akihaVictoryPointGain(state,playerId,rawDelta));
     resolvedAfter=player.vp+effectiveDelta;
   }
-  const proof=setVictoryPoints(player,resolvedAfter);
+  const proof=setVictoryPoints(player,Math.max(0,resolvedAfter));
   noteRoundVp(state,playerId,proof.delta,semantic,correctionCredit);
   if (!sink || (!emitZero&&proof.delta===0)) return proof;
   const event:SafeEvent={

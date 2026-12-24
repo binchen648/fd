@@ -30,6 +30,8 @@ it('starts seven real seats with production Caren, binds an opponent, restores t
  const use=room.dispatchPlayerAction(p.id,{type:'activate_ability',cardInstanceId:source.instanceId,abilityId:'caren.s3.bind-opponent'});expect(use.ok,JSON.stringify(use.rejection)).toBe(true);
  const reload=restoreMatchSession(room.serializeSession());const d=reload.state.abilityRuntime!.pendingDecision!;
  const choose=reload.dispatchPlayerAction(p.id,{type:'choose_target',decisionId:d.id,selectedIds:[t.id+'::penalty:4']});expect(choose.ok,JSON.stringify(choose.rejection)).toBe(true);
- expect(projectCurrentPlayerPowers(reload.state,[t.id])[t.id]).toBe(before-4);
- const restored=restoreMatchSession(reload.serializeSession());expect(projectCurrentPlayerPowers(restored.state,[t.id])[t.id]).toBe(before-4);
+ expect(before).toBe(0);
+ expect(reload.state.abilityRuntime!.roundTotalPowerAdjustments.byPlayer[t.id]).toBe(-4);
+ expect(projectCurrentPlayerPowers(reload.state,[t.id])[t.id]).toBe(0);
+ const restored=restoreMatchSession(reload.serializeSession());expect(restored.state.abilityRuntime!.roundTotalPowerAdjustments.byPlayer[t.id]).toBe(-4);expect(projectCurrentPlayerPowers(restored.state,[t.id])[t.id]).toBe(0);
 });
