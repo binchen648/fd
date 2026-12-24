@@ -70,10 +70,10 @@ describe('A-ACCEPT-06 complete seven-player integration baseline', () => {
         ...(activeAction.eventSource ? { eventSource: activeAction.eventSource } : {}),
         ...(activeAction.variableCosts?.length ? { variables: Object.fromEntries(activeAction.variableCosts.map(v => [v.name, Math.min(v.max, Math.max(v.min, 1))])) } : {}),
       };
-      else if (first.phase === 'advance' && isShinji) command = actions.find(a => a.type === 'deploy_player' && a.locationId === 'magic_workshop') as AbilityCommand | undefined ?? command;
+      else if (first.phase === 'advance' && isShinji) command = actions.find(a => a.type === 'deploy_player' && a.locationId === 'miyama_town') as AbilityCommand | undefined ?? command;
       else if (first.phase === 'action') {
         const movement = actions.find(a => a.type === 'skip_normal_move');
-        const skill = actions.find(a => a.type === 'stage_attack_card' && !a.faceDown && a.cardInstanceId.includes('skill'));
+        const skill = !isShinji ? actions.find(a => a.type === 'stage_attack_card' && !a.faceDown && a.cardInstanceId.includes('skill')) : undefined;
         command = movement as AbilityCommand | undefined ?? skill as AbilityCommand | undefined ?? command;
       }
       const entry = { round: first.round, phase: first.phase, playerId: projection.viewer.playerId!, command };

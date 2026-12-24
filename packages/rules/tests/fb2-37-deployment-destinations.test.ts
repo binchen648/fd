@@ -1,5 +1,4 @@
-import { referenceSevenMasters } from './acceptance/seven-roster-test-helpers';
-import { afterKiritsuguSetup } from '../src/__tests__/kiritsugu-fixture-opening';
+import { createPostOpeningSession } from './acceptance/seven-roster-test-helpers';
 import { describe, expect, it } from 'vitest';
 
 import * as rules from '../src/index';
@@ -50,7 +49,7 @@ function archive(a: any = ability()) {
 function installStructuralSource(zone: string = 'skill', sourceAbility: any = ability(), expectAccepted = true) {
   const pack = rules.loadAuthoringJson(archive(sourceAbility));
   if (expectAccepted) expect(pack.report).toEqual([]);
-  const session = afterKiritsuguSetup(createMatchSession({ seed: 20260920, humanPlayerId: 'p1' }));
+  const session = createPostOpeningSession({ seed: 20260920, humanPlayerId: 'p1' });
   const actor = session.state.players[0]!;
   const opponent = session.state.players[1]!;
   session.state.round.activePhase = 'advance';
@@ -164,7 +163,7 @@ describe('P3-FB2-37 exact deployment-destination replacement', () => {
   });
 
   it('preserves the existing generic legacy product bridge behavior', () => {
-    const session = afterKiritsuguSetup(createMatchSession({ seed: 20260904, startingMasterIds: referenceSevenMasters, humanPlayerId: 'p1' }));
+    const session = createPostOpeningSession({ seed: 20260904, humanPlayerId: 'p1' });
     const pairing = session.pairings.find((candidate) => candidate.master.id === 'master.kayneth')!;
     session.state.round.activePhase = 'advance';
     session.state.round.prioritySeat = pairing.seat;

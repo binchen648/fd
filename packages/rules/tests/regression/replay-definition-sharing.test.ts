@@ -4,7 +4,11 @@ import { createMatchSession, restoreMatchSession } from '../../src/match-session
 import { referenceSevenServants } from '../acceptance/seven-roster-test-helpers';
 
 it('shares only detached immutable replay definitions without changing the saved wire data', () => {
-  const session = afterKiritsuguSetup(createMatchSession({ seed: 20260914, startingServantIds: referenceSevenServants }));
+  const session = afterKiritsuguSetup(createMatchSession({
+    seed: 20260914,
+    startingMasterIds: ['master.kiritsugu', 'master.kayneth', 'master.shinji', 'master.maiya', 'master.gatou', 'master.irisviel', 'master.olga-marie'],
+    startingServantIds: referenceSevenServants,
+  }));
   expect(session.replaySnapshots.length).toBeGreaterThan(1);
   const first = session.replaySnapshots[0]!.state.abilityRuntime!.pack;
   const live = session.state.abilityRuntime!.pack;

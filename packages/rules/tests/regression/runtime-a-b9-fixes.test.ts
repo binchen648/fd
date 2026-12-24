@@ -1,4 +1,4 @@
-import { afterKiritsuguSetup } from '../../src/__tests__/kiritsugu-fixture-opening';
+import { createPostOpeningSession } from '../acceptance/seven-roster-test-helpers';
 import { describe, expect, it } from 'vitest';
 import * as rules from '../../src/index';
 
@@ -25,12 +25,12 @@ function enterActionPhase(session: rules.MatchSession, playerId: string) {
 
 describe('A-B9-FIXES reproduction (B9-02, B9-05, B9-06, B9-07)', () => {
   it('B9-02: regular two-card batch containing Alter Ego (他人格) must NOT trigger Alter Ego on its same-batch partner, while subsequent effect-played card CAN trigger it', () => {
-    const session = afterKiritsuguSetup(rules.createMatchSession({
+    const session = createPostOpeningSession({
       seed: 20261201,
       startingServantIds: testPool,
       humanPlayerId: 'p1',
       humanPlayerIds: ['p1', 'p2'],
-    }));
+    });
     const state = session.state;
     const p1 = state.players.find(p => p.servantCardId === 'servant.muramasa')!;
     const p2 = state.players.find(p => p.id !== p1.id)!;
@@ -71,12 +71,12 @@ describe('A-B9-FIXES reproduction (B9-02, B9-05, B9-06, B9-07)', () => {
   });
 
   it('B9-05 & B9-06: Xiangyu arm-matrix emits visible event, stays single-use per round, and settles opponent skill/seal/move reaction counter with visible event', () => {
-    const session = afterKiritsuguSetup(rules.createMatchSession({
+    const session = createPostOpeningSession({
       seed: 20261201,
       startingServantIds: testPool,
       humanPlayerId: 'p1',
       humanPlayerIds: ['p1', 'p2'],
-    }));
+    });
     const state = session.state;
     const p1 = state.players.find(p => p.servantCardId === 'servant.xiangyu')!;
     const p2 = state.players.find(p => p.id !== p1.id)!;
@@ -119,12 +119,12 @@ describe('A-B9-FIXES reproduction (B9-02, B9-05, B9-06, B9-07)', () => {
   });
 
   it('B9-07: Hokusai sc-hokusai-1.swap-in-foreigner diagnostic in real MatchSession', () => {
-    const session = afterKiritsuguSetup(rules.createMatchSession({
+    const session = createPostOpeningSession({
       seed: 20261201,
       startingServantIds: testPool,
       humanPlayerId: 'p1',
       humanPlayerIds: ['p1', 'p2'],
-    }));
+    });
     const state = session.state;
     const p1 = state.players.find(p => p.servantCardId === 'servant.hokusai')!;
     const p2 = state.players.find(p => p.id !== p1.id)!;
@@ -184,9 +184,9 @@ describe('A-B9-FIXES reproduction (B9-02, B9-05, B9-06, B9-07)', () => {
 });
 
 it('J05 exposes the actual Xiang Yu end-turn Reaction collection in journal and visuals', () => {
-  const session=afterKiritsuguSetup(rules.createMatchSession({
+  const session=createPostOpeningSession({
     seed:20261201,startingServantIds:testPool,humanPlayerId:'p1',humanPlayerIds:['p1','p2'],
-  }));
+  });
   const state=session.state;
   const owner=state.players.find(p=>p.servantCardId==='servant.xiangyu')!;
   const rival=state.players.find(p=>p.id!==owner.id)!;

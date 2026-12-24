@@ -35,6 +35,10 @@ function pass(session: Session, preservedCardId?: string): void {
       expect(session.dispatchPlayerAction(priority.id, next!).ok).toBe(true);
     }
   }
+  if (session.state.round.activePhase === 'round_end') {
+    session.runUntilHumanInputOrStop();
+    return;
+  }
   const result = session.passPriority(priority.id);
   if (!result.ok && result.rejection?.code === 'battle_settling') {
     session.runUntilHumanInputOrStop();
@@ -74,6 +78,7 @@ function fixture() {
   // Settlement may continue through round_end before yielding the next decision.
   for (let step = 0; step < 60 && session.state.round.roundNumber < 2; step++) pass(session, replacement.instanceId);
   expect(session.state.round.roundNumber).toBe(2);
+  finishOpening(session);
   reach(session, playerId, 'action');
   return { session, playerId, sourceId, targetId: replacement.instanceId };
 }

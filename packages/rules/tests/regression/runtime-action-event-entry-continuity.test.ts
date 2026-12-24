@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { afterKiritsuguSetup } from '../../src/__tests__/kiritsugu-fixture-opening';
+import { createPostOpeningSession } from '../acceptance/seven-roster-test-helpers';
 import { neutralEventPowerAdds, TURNING_FORTUNE_ACTION } from '../../src/ability/event-rule';
 import { advanceAbilityPhase } from '../../src/ability/interpreter';
 import { SUPERIOR_COPY } from '../../src/ability/superior-firepower';
@@ -22,8 +22,8 @@ const privateId = 'continuity-private-special';
 function setupEvent(eventId: string) {
   const auth = { persistenceSecret: 'native-action-event-continuity', persistenceScope: eventId };
   const eventPoolId = eventId.startsWith('event.midsummer.') ? 'event-set.midsummer' : 'event-set.moon_holy_grail';
-  const session = afterKiritsuguSetup(createMatchSession({ ...auth, seed: 73, humanPlayerIds: HUMAN_SEATS,
-    startingServantIds: SERVANTS, eventPoolId }));
+  const session = createPostOpeningSession({ ...auth, seed: 73, humanPlayerIds: HUMAN_SEATS,
+    startingServantIds: SERVANTS, eventPoolId });
   const state = session.state;
   state.eventPlacements = [];
   state.currentSituationModifiers = [];

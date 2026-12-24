@@ -88,23 +88,22 @@ function win(session: ReturnType<typeof fixture>, round: number) {
   Object.assign(s, { modeState: { actionTurns: { version: 1, round, byPlayer: {} }, terrainAssignments: { miyama_town: ['p1'] } } });
   expect(session.dispatchPlayerAction('p1', { type: 'skip_normal_move' }).rejection).toBeUndefined();
   expect(session.dispatchPlayerAction('p1', { type: 'stage_attack_card', cardInstanceId: shot(round), faceDown: false }).rejection).toBeUndefined();
+  if (round === 7) expect(session.dispatchPlayerAction('p1', { type: 'stage_attack_card', cardInstanceId: cielSource, faceDown: false }).rejection).toBeUndefined();
   expect(session.dispatchPlayerAction('p1', { type: 'confirm_staged_attack' }).rejection).toBeUndefined();
-  if (round === 7) expect(session.dispatchPlayerAction('p1', { type: 'play_card', cardInstanceId: cielSource, faceDown: false }).rejection).toBeUndefined();
   expect(s.players[0]!.mana).toBe(round === 7 ? 3 : 4);
   advanceAbilityPhase(s, 'battle', round);
   s.round.prioritySeat = 1;
   const vpBefore = s.players[0]!.vp;
   const terrain = currentDeploymentBonus(s, 'p1');
+  if (round === 7) {
+    const declare = session.getPlayerView('p1').legalActions.find(action =>
+      action.type === 'activate_ability' && action.abilityId === 'exorcism-uncontested-win');
+    expect(declare).toBeDefined();
+    expect(session.dispatchPlayerAction('p1', declare!).ok).toBe(true);
+  }
   expect(session.passPriority('p1').ok).toBe(true);
   expect(session.passPriority('p2').ok).toBe(true);
-  let reason = session.runUntilHumanInputOrRoundEnd();
-  if (round === 7) {
-    const reply = session.getPlayerView('p1').legalActions.find(action =>
-      action.type === 'resolve_response' && action.abilityId === 'exorcism-uncontested-win');
-    expect(reply).toBeDefined();
-    expect(session.dispatchPlayerAction('p1', reply!).ok).toBe(true);
-    reason = session.runUntilHumanInputOrRoundEnd();
-  }
+  const reason = session.runUntilHumanInputOrRoundEnd();
   expect(session.battleHistory.filter(b => b.battlefieldId === 'miyama_town').at(-1)?.winnerPlayerIds).toEqual(['p1']);
   if (round === 7) {
     expect(terrain).toBeGreaterThan(0);
@@ -129,7 +128,7 @@ describe('Morgan bounded alternate match outcome', () => {
     expect(session.state.cards.find(c => c.instanceId === shot(7))?.zone).toBe('removed_from_game');
     expect(session.state.abilityRuntime!.events.find(e => e.type === MORGAN_IDEAL_RECEIPT && e.cardInstanceId === shot(7)))
       .toMatchObject({ details: { basis: 'avalon', definitionId: magicId, round: '7' } });
-    const exorcism = session.state.abilityRuntime!.events.filter(e => e.abilityId === 'exorcism-uncontested-win');
+    const exorcism = session.state.abilityRuntime!.events.filter(e => e.abilityId === 'exorcism-uncontested-win.settle');
     expect(exorcism).not.toEqual([]);
     expect(exorcism).toContainEqual(expect.objectContaining({ playerId: 'p1', type: 'effect_resolved' }));
 
