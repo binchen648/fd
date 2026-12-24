@@ -102,7 +102,7 @@ import { BRYN_BOND, BRYN_TARGET, brynSource, brynCandidates, brynBond, latchBryn
 import { DECLARE_ECHO_COLLECTION, DECLARE_ECHO_HUNT, ECHO_COLLECTION, ECHO_HUNT, ECHO_COLLECTION_CHOICE, ECHO_HUNT_CHOICE, ECHO_CREATED, ECHO_HUNT_SETTLED, ECHO_ARMED, isPowerEchoAbility, powerEchoState, type PowerEchoState } from './power-echoes';
 import { SKILL_COPY_CARD, SKILL_COPY, SKILL_COPY_EFFECT, SKILL_COPY_CREATED, USE_STANCE_CARD, USE_STANCE,
   USE_STANCE_EFFECT, USE_CATEGORY_RULE, STANCE_OPTIONS, COPY_ACTIVATION_PREFIX, isSkillCopyId,
-  copyUsageKey, copyPlayKey, isCopyableSkill, isUseCategory, validSharedSkillNode } from './skill-copy-stance';
+  copyUsageKey, copyPlayKey, isRedSkillCard, isCopyableSkill, isUseCategory, validSharedSkillNode } from './skill-copy-stance';
 import { advanceSkillUseProtection, createSkillUseProtection, protectsFromSkillUse, readSkillUseProtectionDecision,
   type PendingSkillUseProtection, type SkillUseProtectionCommand } from './skill-use-protection';
 import { beforeAmorSurrenderPower, commitAmorSurrenderPower } from './amor-surrender-feedback';
@@ -2920,7 +2920,7 @@ function settleSkillInfections(s: GameState, event: AbilityEvent): void {
         isProtectedFromOpponentEffects(s, targetId, e.controllerId)) continue;
     const candidates = s.cards.filter(c => c.zone === 'skill' && c.ownerPlayerId === targetId &&
         c.controllerPlayerId === targetId && !protectedOpponentCard(s, c, e.controllerId))
-      .filter(c => ['servant_skill', 'master_skill'].includes(definition(s, c.instanceId)?.cardType ?? ''))
+      .filter(c => isRedSkillCard(definition(s, c.instanceId)))
       .map(c => c.instanceId).sort();
     const [selected] = pickRandom(s, candidates, 1);
     if (!selected) continue;
@@ -19530,7 +19530,7 @@ function sameLocationCloseableSkillCandidates(s: GameState, ctx: EffectContext, 
     const c = s.cards.find(entry => entry.instanceId === id);
     if (!c || c.zone !== 'attack_area' || !active(s, id) || r.cardState[id]?.faceDown || isCardCloseForbidden(s, id, controller.id)) return false;
     const def = definition(s, id);
-    if (!['servant_skill', 'master_skill'].includes(def?.cardType ?? '')) return false;
+    if (!isRedSkillCard(def)) return false;
     if (!publiclyCloseableSkillAtSourceField(s,c,controller.id)) return false;
     const loan = astolfoAmakusaQuote(s, controller.id, ctx.sourceCardId, ctx.abilityId);
     const extraMana = loan && player(s, loan.leaderId).mana > maxHelperManaPerPlayer ? 1 : 0;
