@@ -1200,3 +1200,24 @@ it('keeps the same private, inspect-only printed ascension in local and remote V
     }else{expect(local).toBeUndefined();expect(remote).toBeUndefined();}
   }
 });
+
+it('labels Sion training actions with specific Chaldea school names',()=>{
+  const projection=buildProjection();
+  const room=createMatchRoom({seed:8832,hostClientId:'sion-label-test'});
+  room.selectSeat('sion-label-test',1);
+  room.startMatch('sion-label-test');
+  const match=projection.match!;
+  match.contentPack=room.getProjection('sion-label-test').match!.contentPack;
+  match.view.cards=[{instanceId:'sion-s1',definitionId:'master.sion.skill.s1',ownerPlayerId:'p1',controllerPlayerId:'p1',zone:'skill',publiclyVisible:true}];
+  match.view.legalActions=[
+    {type:'activate_ability',cardInstanceId:'sion-s1',abilityId:'sion.s1.train-library'},
+    {type:'activate_ability',cardInstanceId:'sion-s1',abilityId:'sion.s1.release-cafeteria'},
+    {type:'activate_ability',cardInstanceId:'sion-s1',abilityId:'sion.s1.train-gym'},
+  ];
+  const fixture=projectRemoteRoomFixture(projection)!;
+  expect(fixture.availableActions.map(a=>a.label)).toEqual([
+    expect.stringContaining('实战训练 · 图书馆'),
+    expect.stringContaining('实战训练 · 食堂'),
+    expect.stringContaining('实战训练 · 体育馆'),
+  ]);
+});
