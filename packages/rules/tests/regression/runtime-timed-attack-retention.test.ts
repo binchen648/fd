@@ -221,15 +221,21 @@ it.each(['skill','hand'] as const)('formal Life Grant is unavailable before actu
 },30000);
 it('formal Life Grant is available only after real confirmed play; a restored active source gains magic and power',()=>{
   const {room,id}=formalLifeGrant();
+  const face=room.state.abilityRuntime!.pack.cards['master.irisviel.skill.ascension']!.cardFace;
+  expect(face).toMatchObject({typeLabel:'魔术',attributes:['魔术'],cost:2,basePower:4});
   const target=playFormalLifeGrant(room,id);lifeBattle(room);
   const restored=restoreMatchSession(room.serializeSession(),formalAuth);
   const s=restored.state,cmd=lifeCommand(id);
   expect(restored.getPlayerView('p1').legalActions).toContainEqual(expect.objectContaining(cmd));
   const before=calculateCardPower(s,target).value;
+  const sourceBefore=calculateCardPower(s,id).value;
+  expect(getEffectiveCardAttributes(s,id)).toEqual(['魔术']);
   const result=restored.dispatchPlayerAction('p1',cmd);
   expect(result.ok,JSON.stringify(result.rejection)).toBe(true);
   expect(getEffectiveCardAttributes(s,target)).toContain('魔术');
   expect(calculateCardPower(s,target).value).toBe(before+1);
+  expect(getEffectiveCardAttributes(s,id)).toEqual(['魔术']);
+  expect(calculateCardPower(s,id).value).toBe(sourceBefore+1);
 },30000);
 it.each(['inactive','facedown','discard'] as const)('rejects the previously played formal Life Grant on %s source state',condition=>{
   const {room,id}=formalLifeGrant();playFormalLifeGrant(room,id);lifeBattle(room);
