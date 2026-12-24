@@ -196,7 +196,9 @@ describe('servant.molay runtime contract (Gate B)', () => {
     });
     expect(penRes.ok, JSON.stringify(penRes.rejection)).toBe(true);
     const afterPenView = session.projectToClientState(molay.id).view;
-    expect(afterPenView.players.find((p) => p.id === peer.id)!.totalPower).toBe(peerPowerBefore - 5);
+    expect(peerPowerBefore).toBe(0);
+    expect(afterPenView.battlePowerBreakdownsByPlayer![peer.id]!.modifiers).toContainEqual(expect.objectContaining({source:'skill',value:-5}));
+    expect(afterPenView.players.find((p) => p.id === peer.id)!.totalPower).toBe(0);
     expect(afterPenView.players.find((p) => p.id === molay.id)!.totalPower).toBe(molayPowerBefore);
   });
 
