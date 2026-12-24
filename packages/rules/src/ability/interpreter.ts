@@ -1,3 +1,4 @@
+import { skillCurrentlyFaceUp as querySkillCurrentlyFaceUp, isSkillZoneFaceDown as queryIsSkillZoneFaceDown, isFaceUpOpponentSkillAtControllerLocation as queryIsFaceUpOpponentSkillAtControllerLocation, type VisibilityReads } from './visibility';
 import { cardFaceText } from '../projection/card-face-text';
 import { isPresenceConcealmentDeclaration } from './presence-concealment-declaration';
 import { committedGoredolfResolve, GOREDOLF_ASCENSION, GOREDOLF_RESOLVE, goredolfOwnTurnMovementLocked } from './goredolf-round-commitment';
@@ -1048,12 +1049,10 @@ function carmillaTortureCombatVictims(s: GameState, controllerId: string): Set<s
   }));
 }
 
+const visibilityReads: VisibilityReads = { runtime, definition, player };
+
 function isFaceUpOpponentSkillAtControllerLocation(s: GameState, controllerId: string, candidate: CardInstance): boolean {
-  const origin = player(s, controllerId).locationId;
-  const opponent = s.players.find(p => p.id === candidate.controllerPlayerId);
-  return candidate.zone === 'skill' &&
-    skillCurrentlyFaceUp(s, candidate) &&
-    !!origin && !!opponent && opponent.status === 'active' && opponent.id !== controllerId && opponent.locationId === origin;
+  return queryIsFaceUpOpponentSkillAtControllerLocation(s, controllerId, candidate, visibilityReads);
 }
 
 function constraint(s: GameState, ctx: EffectContext, candidate: CardInstance, c: RuleNode): boolean {
@@ -4752,19 +4751,7 @@ function isPhysicalSkill(s: GameState, c: CardInstance): boolean {
 // Unified skill face-up gate: shared by play/activation rules, Helena lock,
 // Summer Enmatei/Pool Bar counts, all-skills-face-up triggers, and projection.
 export function skillCurrentlyFaceUp(s: GameState, c: CardInstance): boolean {
-  const face = runtime(s).cardState[c.instanceId];
-  if (['removed_from_game','deck','looked_cards'].includes(c.zone)) return false;
-  if (['hand','discard'].includes(c.zone)) return c.visibility.scope === 'public' && face?.faceDown !== true;
-  if (face?.faceDown === true) return false;
-  if (face?.revealedByFaceUpPlay === true || c.visibility.scope === 'public') return true;
-  if (c.zone === 'skill') {
-    const d = definition(s, c.instanceId);
-    if (d?.cardType === 'master_skill' && d.initialPlacement !== 'outside_game') return true;
-    if (isPublishedTrueNameSkillSlot(s, c) ||
-        (isOwnedNativeSkillSlot(s, c) && runtime(s).revealedServants.includes(c.ownerPlayerId))) return true;
-    if ((runtime(s).cardExposureLedger ?? []).some(e => e.instanceId === c.instanceId && e.scope === 'public')) return true;
-  }
-  return false;
+  return querySkillCurrentlyFaceUp(s, c, visibilityReads);
 }
 
 /** Physical set of the current servant, not printed lookalikes, copies, linked or borrowed skills. */
@@ -5279,10 +5266,7 @@ function hasExactBoudicaWheelPlayLimit(d: AuthoringCard | undefined): boolean {
       a.limit.type === 'per_game' && a.limit.scope === 'this_card' && a.limit.uses === 1);
 }
 export function isSkillZoneFaceDown(s: GameState, target: CardInstance): boolean {
-  if (target.zone !== 'skill') return false;
-  const d = definition(s, target.instanceId);
-  if (!d || !['master_skill', 'servant_skill'].includes(d.cardType)) return false;
-  return !skillCurrentlyFaceUp(s, target);
+  return queryIsSkillZoneFaceDown(s, target, visibilityReads);
 }
 function isFaceDownSkillPhaseAbilityAllowed(s: GameState, source: CardInstance, a: AuthoringAbility): boolean {
   // Unpublished native passive slots are eligible without ordinary play.
