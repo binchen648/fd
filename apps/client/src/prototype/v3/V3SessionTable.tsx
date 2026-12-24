@@ -2817,10 +2817,16 @@ function V3SessionTableInner({
 
                   {/* Placed Location Skill / Field Cards + Zone 3 Location Residuals */}
                   {(() => {
-                    const fieldCards = fixture.cards.filter(
-                      (c) => c.zone === 'field' && c.boardLocationId === loc.id,
-                    );
-                    const zone3Residuals = partitionedResiduals.zone3ByLocationId.get(loc.id) ?? [];
+                    const fieldCards = fixture.cards.filter((c) => {
+                      if (c.zone !== 'field' || c.boardLocationId !== loc.id) return false;
+                      const ownerId = c.ownerLabel === '你' ? selfPlayer.id : c.ownerLabel;
+                      const owner = playersById.get(ownerId);
+                      return !owner?.eliminated;
+                    });
+                    const zone3Residuals = (partitionedResiduals.zone3ByLocationId.get(loc.id) ?? []).filter((rc) => {
+                      const ownerId = rc.residual?.controllerPlayerId ?? (rc.ownerLabel === '你' ? selfPlayer.id : rc.ownerLabel);
+                      return !playersById.get(ownerId)?.eliminated;
+                    });
                     if (fieldCards.length === 0 && zone3Residuals.length === 0) return null;
                     return (
                       <>

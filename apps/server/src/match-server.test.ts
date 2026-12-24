@@ -28,6 +28,10 @@ function prepareGoldenTransportRoom() {
   const room = hub.getRoom(roomId);
   const state = room.session!.state;
   state.round = { roundNumber: 4, activePhase: 'battle', prioritySeat: 1 };
+  (state as unknown as { modeState?: Record<string, unknown> }).modeState = {
+    ...(state as unknown as { modeState?: Record<string, unknown> }).modeState,
+    cardPlayForbids: [],
+  };
   state.abilityRuntime!.hostRequests = [];
   state.abilityRuntime!.responseWindows = [];
   delete state.abilityRuntime!.pendingDecision;
@@ -120,7 +124,7 @@ function createServerFb249State() {
   state.players[0]!.locationId = 'miyama_town';
   state.players[1]!.locationId = 'miyama_town';
   initializeAbilityRuntime(state, loaded, { seed: 4901 });
-  state.abilityRuntime!.cardState[FB249_SOURCE_ID] = { active: false, faceDown: false, playedRound: state.round.roundNumber };
+  state.abilityRuntime!.cardState[FB249_SOURCE_ID] = { active: false, faceDown: false, playedRound: state.round.roundNumber, revealedByFaceUpPlay: true };
   state.abilityRuntime!.cardState['server-p2-a'] = { active: true, faceDown: false, playedRound: state.round.roundNumber };
   state.abilityRuntime!.cardState['server-p2-b'] = { active: true, faceDown: false, playedRound: state.round.roundNumber };
   return state;
