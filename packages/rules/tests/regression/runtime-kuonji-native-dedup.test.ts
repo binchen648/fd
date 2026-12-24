@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { afterKiritsuguSetup } from '../../src/__tests__/kiritsugu-fixture-opening';
+import { createPostOpeningSession } from '../acceptance/seven-roster-test-helpers';
 import { neutralEventPowerAdds } from '../../src/ability/event-rule';
 import { advanceAbilityPhase } from '../../src/ability/interpreter';
 import { projectCurrentPlayerPowerBreakdowns, resolveBattlefield } from '../../src/core/combat-resolver';
@@ -19,8 +19,8 @@ type Session = ReturnType<typeof createMatchSession>;
 type State = Session['state'];
 
 function fixture(eventId?: string) {
-  const session = afterKiritsuguSetup(createMatchSession({ ...auth, seed: 73, humanPlayerIds,
-    startingServantIds: HEROES, eventPoolId: 'event-set.witch_on_the_holy_night' }));
+  const session = createPostOpeningSession({ ...auth, seed: 73, humanPlayerIds,
+    startingServantIds: HEROES, eventPoolId: 'event-set.witch_on_the_holy_night' });
   const state = session.state;
   state.eventPlacements = [];
   state.currentSituationModifiers = [];
