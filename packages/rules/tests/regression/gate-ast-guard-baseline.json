@@ -1640,42 +1640,42 @@
     "reason": "Helena全技能明置与翻面消费使用宽泛物理卡型谓词；与红背口径区别待独立裁定，冻结而非认定已合法。"
   },
   {
-    "file": "ability/interpreter.ts",
+    "file": "ability/visibility.ts",
     "function": "skillCurrentlyFaceUp",
     "normalizedExpression": "face ?. faceDown !== true",
     "category": "face-state",
     "count": 1,
-    "baselineLine": 4757,
+    "baselineLine": 18,
     "status": "verified_allow",
     "reason": "共享明置门禁本体：手牌/弃牌另要求公开"
   },
   {
-    "file": "ability/interpreter.ts",
+    "file": "ability/visibility.ts",
     "function": "skillCurrentlyFaceUp",
     "normalizedExpression": "face ?. faceDown === true",
     "category": "face-state",
     "count": 1,
-    "baselineLine": 4758,
+    "baselineLine": 19,
     "status": "verified_allow",
     "reason": "共享明置门禁本体：真实暗置优先否决"
   },
   {
-    "file": "ability/interpreter.ts",
+    "file": "ability/visibility.ts",
     "function": "skillCurrentlyFaceUp",
     "normalizedExpression": "face ?. revealedByFaceUpPlay === true",
     "category": "face-state",
     "count": 1,
-    "baselineLine": 4759,
+    "baselineLine": 20,
     "status": "verified_allow",
     "reason": "共享明置门禁本体：真实正面出牌见证"
   },
   {
-    "file": "ability/interpreter.ts",
+    "file": "ability/visibility.ts",
     "function": "skillCurrentlyFaceUp",
     "normalizedExpression": "d ?. cardType === 'master_skill'",
     "category": "red-skill",
     "count": 1,
-    "baselineLine": 4762,
+    "baselineLine": 23,
     "status": "verified_allow",
     "reason": "共享明置门禁本体：原生御主技能规则正面，不等同对手公开"
   },
@@ -1800,12 +1800,12 @@
     "reason": "hasExactBoudicaWheelPlayLimit：既有类型比较/成员查询，尚未逐条核实是红背资格、物理区域管理、来源专属、编译验证还是别的语义；保留精确冻结记录，不视为合法或漏洞。"
   },
   {
-    "file": "ability/interpreter.ts",
+    "file": "ability/visibility.ts",
     "function": "isSkillZoneFaceDown",
     "normalizedExpression": "[ 'master_skill' , 'servant_skill' ] . includes ( d . cardType )",
     "category": "red-skill",
     "count": 1,
-    "baselineLine": 5284,
+    "baselineLine": 35,
     "status": "verified_allow",
     "reason": "仅检查技能区的物理卡型，再调用共享明置门禁；不作红背资格"
   },
