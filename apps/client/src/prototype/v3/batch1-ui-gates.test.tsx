@@ -20,25 +20,38 @@ describe('Batch 1 UI gates: #3 labels, #7 solo spotlight, #10 handCount', () => 
     const soloSeat: V3SeatView = {
       id: 'p1',
       seat: 1,
-      masterName: '你',
-      servantName: '宫本武藏',
+      displayName: '玩家 1',
       isSelf: true,
-      location: 'shinto',
-      mana: 6,
+      isPriority: false,
+      masterName: '你',
+      masterImageUrl: '',
+      servantRevealed: true,
+      servantName: '宫本武藏',
       vp: 0,
-      commandSpells: 3,
+      mana: 6,
+      maxMana: 12,
+      commandSpellsRemaining: 3,
+      commandSpellsMax: 3,
+      handCount: 4,
+      deckCount: 8,
+      discardCount: 0,
+      locationId: 'shinto',
       eliminated: false,
-      totalPower: { kind: 'known', value: 5 },
+      dataSource: 'PRODUCTION',
     };
     const shinto: V3LocationView = {
       id: 'shinto',
       name: '新都',
-      subtitle: '主战场',
+      subtitleEn: 'Shinto',
+      isBattlefield: true,
+      isSatelliteDomain: false,
+      isEngagedBattle: false,
+      imageUrl: '',
+      capacityMax: null,
       contestVp: 3,
       residentIds: ['p1'],
       events: [],
-      terrainSlots: [],
-      closed: false,
+      dataSource: 'PRODUCTION',
     };
 
     const { rerender } = render(
@@ -53,10 +66,17 @@ describe('Batch 1 UI gates: #3 labels, #7 solo spotlight, #10 handCount', () => 
     );
     expect(screen.getByText(/单人战场无竞争战果/)).toBeTruthy();
 
-    const oppSeat: V3SeatView = { ...soloSeat, id: 'p2', seat: 2, isSelf: false, masterName: '对手' };
+    const oppSeat: V3SeatView = {
+      ...soloSeat,
+      id: 'p2',
+      seat: 2,
+      displayName: '玩家 2',
+      isSelf: false,
+      masterName: '对手',
+    };
     rerender(
       <V3CombatSpotlight
-        location={{ ...shinto, residentIds: ['p1', 'p2'] }}
+        location={{ ...shinto, isEngagedBattle: true, residentIds: ['p1', 'p2'] }}
         seatsById={new Map([['p1', soloSeat], ['p2', oppSeat]])}
         publicCardsByPlayer={{ p1: [], p2: [] }}
         viewerId="p1"
@@ -124,19 +144,18 @@ describe('Batch 1 UI gates: #3 labels, #7 solo spotlight, #10 handCount', () => 
             },
           ],
           legalActions: [],
-          playableCards: [],
           abilityStates: [],
-          events: [],
         },
       },
     };
 
     const fixture = projectRemoteRoomFixture(projection);
-    expect(fixture.players).toHaveLength(7);
+    expect(fixture).not.toBeNull();
+    expect(fixture!.players).toHaveLength(7);
     for (let i = 0; i < 7; i++) {
-      expect(fixture.players[i]?.handCount).toBe(i + 1);
-      expect('hand' in fixture.players[i]!).toBe(false);
+      expect(fixture!.players[i]?.handCount).toBe(i + 1);
+      expect('hand' in fixture!.players[i]!).toBe(false);
     }
-    expect(fixture.self.hand).toEqual(['p1-hand-1']);
+    expect(fixture!.self.hand).toEqual(['p1-hand-1']);
   });
 });
