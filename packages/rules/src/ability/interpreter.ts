@@ -6233,6 +6233,8 @@ function paySkadiRune(s:GameState,ctx:EffectContext,pair:string[],route:UnifiedS
      !claimSkadiRuneUse(r.abilityUsage,round,ctx.controllerId,route))
     reject('illegal_target','Selected Skadi rune is no longer legal');
   payManaWithAmakusa(s,ctx.controllerId,'skadi-rune:'+route,SKADI_RUNE_ACTION_COST);
+  // The native rune is committed only after payment succeeds; disclose its actual source.
+  revealPositionCapabilitySource(s,ctx);
   r.usedAbilities[ctx.sourceCardId+':'+ctx.abilityId]=round;
   const phaseKey='phase_action:'+round+':'+ctx.sourceCardId+':'+ctx.abilityId;
   r.abilityUsage[phaseKey]=(r.abilityUsage[phaseKey]??0)+1;
