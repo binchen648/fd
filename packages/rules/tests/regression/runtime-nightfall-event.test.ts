@@ -1,3 +1,4 @@
+import { applyBattleScoring } from '../../src/core/scoring-resolver';
 import {createMatchSession as create,restoreMatchSession as restore} from '../../src/match-session';
 import { grantMana } from '../../src/core/rule-overrides';
 import { situationById, type MatchSituationDefinition } from '../../src/core/match-situations';
@@ -23,10 +24,10 @@ const entryCases=[
  ['happy-drive','surprise','敏捷','迅捷'],['like-a-bird','phantasmal-species','力量','力量'],['twin-tails','robin','魔术','魔术'],
 ] as const;
 
-function fixture(scope:string){
+function fixture(scope:string, secondServant='servant.drake'){
  const session=create({...auth,persistenceScope:scope,seed:73,
   startingMasterIds:['master.kayneth','master.shinji','master.kiritsugu','master.maiya','master.gatou','master.irisviel','master.olga-marie'],
-  startingServantIds:['servant.artoriac','servant.drake','servant.achilles','servant.artoria-alt','servant.ereshkigal','servant.tomoe','servant.kintoki'],
+  startingServantIds:['servant.artoriac',secondServant,'servant.achilles','servant.artoria-alt','servant.ereshkigal','servant.tomoe','servant.kintoki'],
   humanPlayerIds:['p1','p2','p3','p4','p5','p6','p7']});
  const state=session.state;
  for(let i=0;i<12;i++){
@@ -212,13 +213,13 @@ it('Kuonji grants once per entrant after actual deployment and resets only when 
    .recordEventPlacement(state,kuonji,'miyama_town','public');
  const physicalId=live(state).ruleInstanceId;
  expect(physicalId).toEqual(expect.any(String));
- expect(mana(state,'p2')).toBe(3);
+ expect(mana(state,'p2')).toBe(4);
  state.round.prioritySeat=state.players.find(p=>p.id==='p1')!.seat;
  const cmd=session.dispatchPlayerCommand('p1',{type:'deploy_player',locationId:'miyama_town'});
  expect(cmd.ok,JSON.stringify(cmd.rejection)).toBe(true);
  expect(mana(state,'p1')).toBe(4);
  const receipts=(s:MatchSession['state'])=>Object.keys(s.abilityRuntime!.abilityUsage).filter(key=>key.startsWith('neutral-first-entry:'));
- expect(receipts(state),JSON.stringify({event:live(state),logs:session.logs.slice(-5)})).toHaveLength(1);
+ expect(receipts(state),JSON.stringify({event:live(state),logs:session.logs.slice(-5)})).toHaveLength(2);
  const saved=restore(session.serializeSession(),{...auth,persistenceScope:scope}).state;
  expect(receipts(saved)).toEqual(receipts(state));
  expect(live(saved).ruleInstanceId).toBe(physicalId);
@@ -230,9 +231,9 @@ it('Kuonji grants once per entrant after actual deployment and resets only when 
  expect(receipts(saved)).toEqual(receipts(control));
  expect(mana(saved,'p1'),JSON.stringify({newEvents:saved.abilityRuntime!.events.slice(-8),oldEvents:control.abilityRuntime!.events.slice(-8)})).toBe(mana(control,'p1'));
  entry(saved,'p2','kuonji-second-player-stays',false);
- expect(mana(saved,'p2')).toBe(3);
+ expect(mana(saved,'p2')).toBe(4);
  entry(saved,'p2','kuonji-wrong-location',true,'shinto');
- expect(mana(saved,'p2')).toBe(3);
+ expect(mana(saved,'p2')).toBe(4);
  entry(saved,'p2','kuonji-second-player-first-entry');
  expect(mana(saved,'p2')).toBe(4);
  const active=listEventRuleCandidates(saved,pack,['event_battlefield']).find(r=>r.eventCardId===kuonji)!;
@@ -342,7 +343,8 @@ it('Seaside Corner Racer zeros only the slot and its no-slot penalty applies eve
  expect(assignedTerrainSlotIndex(state,'shinto','p1')).toBe(0);
  expect(assignedTerrainSlotIndex(state,'shinto','p2')).toBeUndefined();
  expect(terrainBonusAt(state,'shinto','p1',0)).toBe(2);
- expect(current.p2!.effectivePower).toBe(base.p2!.effectivePower-3);
+ expect(base.p2!.effectivePower).toBe(0);
+ expect(current.p2).toMatchObject({effectivePower:0,totalModifier:-3});
  expect(current.p3).toEqual(base.p3);
  const loaded=restore(session.serializeSession(),{...auth,persistenceScope:scope});
  expect(assignedTerrainSlotIndex(loaded.state,'shinto','p1')).toBe(0);
@@ -352,6 +354,48 @@ it('Seaside Corner Racer zeros only the slot and its no-slot penalty applies eve
  expect(rows(state).p2!.effectivePower).toBe(base.p2!.effectivePower);
  expect(terrainBonusAt(state,'shinto','p1',0)).toBeGreaterThan(2);
 });
+
+it('floors final power across viewers and resolves a real zero tie without hiding the event penalty',()=>{
+ const {state,session,numeric,place}=basePowerFixture('racer-final-zero');
+ Object.assign(state.modeState!,{terrainAssignments:{shinto:['p1',null]}});
+ const hidden=numeric.filter(c=>c.controllerPlayerId==='p2'&&state.abilityRuntime!.pack.cards[c.definitionId]?.cardType==='basic_attack').slice(0,2);
+ expect(hidden).toHaveLength(2);
+ for(const c of hidden){
+  c.zone='attack_area';c.visibility={scope:'owner_only',ownerPlayerId:'p2'};
+  state.abilityRuntime!.cardState[c.instanceId]={active:true,faceDown:true,playedRound:state.round.roundNumber};
+ }
+ const racer=place('event.midsummer.seaside_corner_racer');
+ for(const viewer of ['p2','p1','spectator:power-floor']){
+  const {view}=session.projectToClientState(viewer);
+  expect(view.players.find(p=>p.id==='p2')?.totalPower).toBe(0);
+  const b=view.battlePowerBreakdownsByPlayer?.p2;
+  expect(b).toMatchObject({basePower:0,totalModifier:-3,effectivePower:0});
+  expect(b?.modifiers).toContainEqual(expect.objectContaining({source:'event',label:racer.eventCardId+'.no-slot-penalty.modifier',value:-3}));
+ }
+ const battle=resolveBattlefield(state,{battlefieldId:'shinto'}).nextState;
+ const result=battle.battleResults.at(-1);
+ expect(result).toMatchObject({tied:true,margin:0});
+ expect(result?.winnerPlayerIds.slice().sort()).toEqual(['p1','p2']);
+ expect(result?.participantBreakdowns.map(b=>b.effectivePower)).toEqual([0,0]);
+ const scored=applyBattleScoring(battle).nextState;
+ const gains=['p1','p2'].map(id=>scored.players.find(p=>p.id===id)!.vp-battle.players.find(p=>p.id===id)!.vp);
+ expect(gains[0]).toBeGreaterThan(0);
+ expect(gains[1]).toBe(gains[0]);
+});
+it('applies the floor after all adjustments, without erasing the penalty on a five-power attack',()=>{
+ const {state,numeric,put,place,original}=basePowerFixture('racer-final-positive');
+ const hit=numeric.find(c=>c.controllerPlayerId==='p2'&&original(c.definitionId)===5)!;
+ expect(hit).toBeDefined();
+ place('event.midsummer.seaside_corner_racer');
+ const bonus=place('event.moon_holy_grail.unmatched');
+ // The real +4 no-active-basic effect offsets -3 before the lower bound is applied.
+ expect(rows(state).p2).toMatchObject({basePower:0,effectivePower:1,totalModifier:1});
+ bonus.visibility={scope:'hidden_until_trigger'};
+ put(hit);
+ expect(rows(state).p2).toMatchObject({basePower:5,effectivePower:2,totalModifier:-3});
+ expect(resolveBattlefield(state,{battlefieldId:'shinto'}).nextState.battleResults.at(-1)?.participantBreakdowns.find(b=>b.playerId==='p2')?.effectivePower).toBe(2);
+});
+
 it('Clock Tower adds current-round capped situation and event mana to occupied base terrain only',()=>{
  const scope='clock-tower-mana';const {state,session}=fixture(scope);
  const pack=state.abilityRuntime!.pack;
@@ -481,8 +525,8 @@ it('a committed real regular attack qualifies but staging alone does not',()=>{
  state.abilityRuntime!.cardState[selection.cardInstanceId]!.attributeOverrides=['力量'];
  expect(value()).toContain(3);
 });
-function basePowerFixture(scope:string) {
- const {state,session}=fixture(scope);
+function basePowerFixture(scope:string, secondServant?:string) {
+ const {state,session}=fixture(scope,secondServant);
  const r=state.abilityRuntime!;
  state.eventPlacements=[];
  for(const c of state.cards.filter(c=>c.zone==='attack_area')) {
@@ -659,4 +703,21 @@ it('Goddess Transformation follows the live cross-field leader and gives tied le
    .filter(m=>m.label.startsWith(event.eventCardId+'.')).map(m=>m.value)).toEqual([12]);
  event.visibility={scope:'hidden_until_trigger'};
  expect(value(state,'p1')).toEqual([]);
+});
+it('balances the real Okita Weakness override against a negative Seaside Corner Racer subtotal',()=>{
+ const {state,place}=basePowerFixture('okita-seaside-final-floor','servant.okita');
+ Object.assign(state.modeState!,{terrainAssignments:{shinto:['p1',null]}});
+ const weak=state.cards.find(c=>c.ownerPlayerId==='p2' && c.definitionId==='card.x-weak');
+ expect(weak).toBeDefined();
+ weak!.zone='hand';
+ place('event.midsummer.seaside_corner_racer');
+ const settled=resolveBattlefield(state,{battlefieldId:'shinto'}).nextState;
+ const battle=settled.battleResults.at(-1)!;
+ const b=battle.participantBreakdowns.find(row=>row.playerId==='p2')!;
+ expect(b).toMatchObject({basePower:0,effectivePower:0});
+ expect(b.modifiers.filter(m=>m.source==='event').map(m=>m.value)).toContain(-3);
+ expect(b.modifiers.reduce((sum,m)=>sum+m.value,0)).toBe(b.totalModifier);
+ expect(b.modifiers.find(m=>m.payload?.sourceId==='card.x-weak')?.value).toBe(3);
+ expect(battle.tied).toBe(true);
+ expect(settled.cards.find(c=>c.instanceId===weak!.instanceId)?.zone).toBe('discard');
 });
