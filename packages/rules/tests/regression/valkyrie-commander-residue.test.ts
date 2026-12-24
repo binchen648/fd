@@ -51,7 +51,7 @@ function enterCombat(session:ReturnType<typeof setup>){
   }
   expect(session.state.round.activePhase).toBe('battle');
 }
-it('chooses one shared Combat clause per controller, projects it publicly only when visible, and does not carry to next round',()=>{
+it('chooses one shared Combat clause per controller, projects it publicly only when visible, and keeps the chosen physical attack for one cleanup',()=>{
   const session=setup();
   expect(use(session,'p1','o',ORTLINDE).ok).toBe(false);
   enterCombat(session);
@@ -60,7 +60,7 @@ it('chooses one shared Combat clause per controller, projects it publicly only w
   const picked=use(session,'p1','o',ORTLINDE);expect(picked.ok,JSON.stringify(picked.rejection)).toBe(true);
   for(const [instance,definition] of [['h',HILDR],['t',THRUD],['o',ORTLINDE]])expect(use(session,'p1',instance!,definition!).ok).toBe(false);
   expect(use(session,'p1','borrowed',ORTLINDE).ok).toBe(false);
-  expect(session.getPlayerView('p2').cards.find(c=>c.instanceId==='o')?.residual).toMatchObject({isResidual:true,cleanupPolicy:'discard_at_round_end'});
+  expect(session.getPlayerView('p2').cards.find(c=>c.instanceId==='o')?.residual).toMatchObject({isResidual:true,cleanupPolicy:'expire_after_duration'});
   expect(session.getPlayerView('p2').cards.some(c=>c.instanceId==='dark')).toBe(false);
   const restored=rules.restoreMatchSession(session.serializeSession(),{restorePackKind:'trusted_authoring_fixture'});
   expect(hasCommanderResidue(restored.state,restored.state.cards.find(c=>c.instanceId==='o')!)).toBe(true);
@@ -71,7 +71,7 @@ it('chooses one shared Combat clause per controller, projects it publicly only w
   expect(restored.passPriority('p2').ok).toBe(true);
   expect(restored.passPriority('p3').ok).toBe(true);
   expect(restored.runUntilHumanInputOrRoundEnd()).toBe('round_end');
-  expect(restored.state.cards.find(c=>c.instanceId==='o')?.zone).toBe('discard');
+  expect(restored.state.cards.find(c=>c.instanceId==='o')?.zone).toBe('attack_area');
   expect(restored.getPlayerView('p1').cards.find(c=>c.instanceId==='o')?.residual).toBeUndefined();
   expect(restored.state.abilityRuntime!.events.filter(e=>e.type==='commander_temporary_residual').map(e=>e.playerId)).toEqual(['p1','p2']);
 });

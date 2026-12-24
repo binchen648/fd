@@ -136,6 +136,23 @@ export function resolveExtendedEffect(
             if (runtimeCard) runtimeCard.faceDown = false;
             discardedIds.push(card.instanceId);
             discardedCards.push(card);
+            const srcId = sourceCardId(context);
+            const srcCard = srcId ? state.cards.find(c => c.instanceId === srcId) : undefined;
+            const sourceName = srcCard ? state.abilityRuntime?.pack.cards[srcCard.definitionId]?.name : undefined;
+            const cardName = state.abilityRuntime?.pack.cards[card.definitionId]?.name ?? card.definitionId;
+            state.abilityRuntime?.events.push({
+              type: 'random_hand_discard',
+              playerId: opponent.id,
+              controllerId,
+              ...(srcId ? { sourceCardId: srcId } : {}),
+              ...(abilityId(context) ? { abilityId: abilityId(context) } : {}),
+              cardInstanceId: card.instanceId,
+              fromZone: 'hand',
+              toZone: 'discard',
+              movedCount: 1,
+              visibility: 'public',
+              details: { cardName, ...(sourceName ? { sourceName } : {}) },
+            });
           }
         }
         if (discardedCards.length > 0) affected.push(opponent.id);

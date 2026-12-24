@@ -215,8 +215,8 @@ describe('A-ORI-S1-S2: Orion S1 post-activation basic power & same-attribute bon
     expect(restored.state.cards.find(c => c.instanceId === 'c-luck-deck')!.zone).toBe('attack_area');
     expect(restored.state.abilityRuntime!.cardState['c-luck-deck']!.active).toBe(true);
 
-    // Battle loss (even if defeat effects suppressed so loserIds is empty) closes both residual Luck cards
-    rules.processAbilityEvent(restored.state, {
+    // Battle loss (even if defeat effects suppressed so loserIds is empty) closes only the earliest residual Luck card
+    const loss: Parameters<typeof rules.processAbilityEvent>[1] = {
       id: 'battle-loss:1:p1',
       type: 'after_battle_result_determined',
       battleResult: {
@@ -231,10 +231,14 @@ describe('A-ORI-S1-S2: Orion S1 post-activation basic power & same-attribute bon
         loserIds: [],
         victoryPointsAwarded: { p2: 2 },
       },
-    });
+    };
+    rules.processAbilityEvent(restored.state, loss);
     expect(restored.state.abilityRuntime!.cardState['c-luck-hand']!.active).toBe(false);
     expect(restored.state.abilityRuntime!.cardState['c-luck-hand']!.residualUntilBattleLoss).toBeUndefined();
-    expect(restored.state.abilityRuntime!.cardState['c-luck-deck']!.active).toBe(false);
+    expect(restored.state.abilityRuntime!.cardState['c-luck-deck']!.active).toBe(true);
+    rules.processAbilityEvent(restored.state, loss);
+    expect(restored.state.abilityRuntime!.cardState['c-luck-deck']!.active).toBe(true);
+    // The separate signed seven-seat regression exercises the actual next round's loss.
   });
 
   it('rejects malformed Orion S1/S2 effects in loader', () => {
@@ -246,4 +250,113 @@ describe('A-ORI-S1-S2: Orion S1 post-activation basic power & same-attribute bon
     (bad2.cards[1]!.abilities[0]!.effects[0] as Record<string, unknown>).attribute = '';
     expect(rules.loadAuthoringJson(bad2).report.length).toBeGreaterThan(0);
   });
+
+  it.each([true, false])(
+    'formal Orion second Luck use closes only earliest grant per battle loss, projects residual to all views, and survives restore + round boundary (Chalice=%s)',
+    async (cup) => {
+      const { createMatchSession, restoreMatchSession } = await import('../../src/match-session');
+      const { hasSakuraCorruptedChalice } = await import('../../src/ability/sakura-master');
+      const SAKURA = 'master.sakura';
+      const CORRUPTED_GRAIL = SAKURA + '.skill.s4';
+      const masterRoster = [SAKURA, 'master.kayneth', 'master.bazett', 'master.kiritsugu', 'master.shinji', 'master.gatou', 'master.irisviel'];
+      const servantRoster = ['servant.orion', 'servant.sasaki', 'servant.drake', 'servant.achilles', 'servant.artoria-alt', 'servant.ereshkigal', 'servant.tomoe'];
+      const seats = ['p1', 'p2', 'p3', 'p4', 'p5', 'p6', 'p7'];
+      const authentication = { persistenceSecret: 'official-orion-regression', persistenceScope: 'official-orion-regression' };
+      let room = createMatchSession({ ...authentication, seed: 72, preserveRosterOrder: true, humanPlayerIds: seats, startingMasterIds: masterRoster, startingServantIds: servantRoster });
+      for (let i = 0; i < 40; i++) {
+        const { pendingDecision: d, responseWindows: [w] } = room.state.abilityRuntime!;
+        if (!d && !w) break;
+        const result = d
+          ? room.dispatchPlayerCommand(d.controllerId, { type: 'choose_target', decisionId: d.id, selectedIds: d.candidates.slice(0, d.min) })
+          : room.dispatchPlayerCommand(w!.controllerId, { type: 'decline_this_window', windowId: w!.id });
+        expect(result.ok, JSON.stringify(result.rejection)).toBe(true);
+      }
+      const s = room.state;
+      s.round.activePhase = 'cleanup';
+      s.round.roundNumber = 8;
+      for (const p of s.players) p.vp = p.id === 'p1' ? 1 : 5;
+      rules.advanceAbilityPhase(s, 'round_end', 8);
+      expect(hasSakuraCorruptedChalice(s, 'p1')).toBe(true);
+      const r = s.abilityRuntime!;
+
+      r.cardState['p1-' + CORRUPTED_GRAIL]!.active = cup;
+      s.players.find(p => p.id === 'p1')!.mana = cup ? 0 : 4;
+      s.players.find(p => p.id === 'p1')!.locationId = 'miyama_town';
+      s.round.activePhase = 'action';
+      s.round.prioritySeat = 1;
+      s.eventPlacements = [];
+      s.currentSituationModifiers = [];
+      s.modeState = { ...s.modeState, cardPlayForbids: [], closedLocations: [], terrainAssignments: {}, actionTurns: { version: 1, round: 8, byPlayer: { p1: { movement: 'skipped', regularPlay: 'complete' } } } };
+
+      const source = s.cards.find(c => c.ownerPlayerId === 'p1' && c.definitionId === 'servant.orion.skill.sc-orion-2')!;
+      source.zone = 'attack_area';
+      source.visibility = { scope: 'public' };
+      r.cardState[source.instanceId] = { active: true, faceDown: false, playedRound: 8, revealedByFaceUpPlay: true };
+      const cards = s.cards.filter(c => c.ownerPlayerId === 'p1' && ['hand', 'deck'].includes(c.zone) && r.pack.cards[c.definitionId]?.cardType === 'basic_attack').slice(0, 2);
+      expect(cards).toHaveLength(2);
+      for (const [i, c] of cards.entries()) {
+        c.definitionId = i === 0 ? 'basic.luck' : 'card.luck';
+        c.zone = 'hand';
+        c.visibility = { scope: 'owner_only', ownerPlayerId: 'p1' };
+      }
+      const action = { type: 'activate_ability' as const, cardInstanceId: source.instanceId, abilityId: source.definitionId + '.unconditional-love' };
+      if (cup) cards.reverse();
+      for (const c of cards) {
+        expect(room.getPlayerView('p1').legalActions).toContainEqual(expect.objectContaining(action));
+        const open = room.dispatchPlayerAction('p1', action);
+        expect(open.ok, JSON.stringify(open.rejection)).toBe(true);
+        const d = room.state.abilityRuntime!.pendingDecision!;
+        expect(d?.candidates).toContain(c.instanceId);
+        const result = room.dispatchPlayerAction('p1', { type: 'choose_target', decisionId: d.id, selectedIds: [c.instanceId] });
+        expect(result.ok, JSON.stringify(result.rejection)).toBe(true);
+        expect(room.state.cards.find(x => x.instanceId === c.instanceId)?.zone).toBe('attack_area');
+      }
+      expect(room.state.players.find(p => p.id === 'p1')?.mana).toBe(0);
+      for (const c of cards) {
+        for (const viewer of ['p1', 'p2', 'spectator']) {
+          expect(room.getPlayerView(viewer).cards.find(x => x.instanceId === c.instanceId)?.residual).toMatchObject({
+            isResidual: true,
+            cleanupPolicy: 'remain_active',
+            bindingTarget: { kind: 'player', playerId: 'p1' },
+          });
+        }
+      }
+      expect(room.state.abilityRuntime!.manaSpentThisRound?.p1 ?? 0).toBe(cup ? 0 : 4);
+      if (cup) room = restoreMatchSession(room.serializeSession(), authentication);
+
+      for (const p of room.state.players) p.locationId = ['p1', 'p2'].includes(p.id) ? 'miyama_town' : 'magic_workshop';
+      room.state.players.find(p => p.id === 'p1')!.vp = 30;
+      const live = room.state.abilityRuntime!;
+      for (const c of room.state.cards.filter(c => c.ownerPlayerId === 'p2' && live.pack.cards[c.definitionId]?.cardType === 'basic_attack')) {
+        c.zone = 'attack_area';
+        c.visibility = { scope: 'public' };
+        live.cardState[c.instanceId] = { active: true, faceDown: false, playedRound: 8 };
+      }
+      room.state.round.activePhase = 'battle';
+      room.state.round.prioritySeat = 1;
+      (room as unknown as { resolveBattlePhase(): void }).resolveBattlePhase();
+      expect(room.battleHistory.find(b => b.battlefieldId === 'miyama_town')?.winnerPlayerIds).toContain('p2');
+      expect(cards.map(c => room.state.cards.find(x => x.instanceId === c.instanceId)?.zone)).toEqual(['discard', 'attack_area']);
+
+      const restored = restoreMatchSession(room.serializeSession(), authentication);
+      const remaining = cards[1]!.instanceId;
+      expect(restored.state.abilityRuntime!.cardState[remaining]?.residualUntilBattleLoss).toBe(true);
+      const native = restored as unknown as { resolveBattlePhase(): void; finishBattleRound(): void; startRound(round: number, state: typeof s, startingSeat: number): void };
+      native.finishBattleRound();
+      native.startRound(9, restored.state, 1);
+      expect(restored.state.cards.find(c => c.instanceId === remaining)?.zone).toBe('attack_area');
+
+      for (const p of restored.state.players) p.locationId = ['p1', 'p2'].includes(p.id) ? 'miyama_town' : 'magic_workshop';
+      const later = restored.state.abilityRuntime!;
+      for (const c of restored.state.cards.filter(c => c.ownerPlayerId === 'p2' && later.pack.cards[c.definitionId]?.cardType === 'basic_attack')) {
+        c.zone = 'attack_area';
+        c.visibility = { scope: 'public' };
+        later.cardState[c.instanceId] = { active: true, faceDown: false, playedRound: 9 };
+      }
+      restored.state.round.activePhase = 'battle';
+      restored.state.round.prioritySeat = 1;
+      native.resolveBattlePhase();
+      expect(restored.state.cards.find(c => c.instanceId === remaining)?.zone).toBe('discard');
+    },
+  );
 });

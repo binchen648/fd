@@ -1975,7 +1975,8 @@
       },
       "playTiming": {
         "phase": "action",
-        "window": "controller_play_card_window"
+        "window": "controller_play_card_window",
+        "role": "regular_attack"
       },
       "playRequirements": [
         {
@@ -2042,7 +2043,8 @@
       },
       "playTiming": {
         "phase": "action",
-        "window": "controller_play_card_window"
+        "window": "controller_play_card_window",
+        "role": "regular_attack"
       },
       "playRequirements": [
         {
@@ -2130,7 +2132,8 @@
       },
       "playTiming": {
         "phase": "action",
-        "window": "controller_play_card_window"
+        "window": "controller_play_card_window",
+        "role": "regular_attack"
       },
       "playRequirements": [
         {
@@ -2219,7 +2222,8 @@
       },
       "playTiming": {
         "phase": "action",
-        "window": "controller_play_card_window"
+        "window": "controller_play_card_window",
+        "role": "regular_attack"
       },
       "playRequirements": [
         {
@@ -2281,7 +2285,8 @@
       },
       "playTiming": {
         "phase": "action",
-        "window": "controller_play_card_window"
+        "window": "controller_play_card_window",
+        "role": "regular_attack"
       },
       "playRequirements": [],
       "abilities": [
@@ -2333,7 +2338,8 @@
       },
       "playTiming": {
         "phase": "action",
-        "window": "controller_play_card_window"
+        "window": "controller_play_card_window",
+        "role": "regular_attack"
       },
       "playRequirements": [
         {
