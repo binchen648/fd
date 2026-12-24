@@ -11298,7 +11298,7 @@
       "relatedEventSetIds": [
         "event-set.moon_holy_grail"
       ],
-      "printedText": "此战场的玩家获得“行动阶段：创造并激活一张你控制的基础／特殊攻击的临时复制直至你失去此效果。”",
+      "printedText": "此战场的玩家获得“行动阶段：创造并激活一张你控制的基础特殊攻击的临时复制直至你失去此效果。”",
       "capability": {
         "status": "FULL"
       },
@@ -11313,7 +11313,7 @@
           "type": "temporary_attack_copy_request",
           "timing": "action_phase",
           "recipient": "players_at_this_battlefield",
-          "eligibleSource": "controlled_basic_or_special_attack",
+          "eligibleSource": "controlled_basic_special_attack",
           "activation": "immediate",
           "usesPerPlayerPerRound": 1,
           "duration": "until_effect_lost",
@@ -109113,11 +109113,11 @@
       "master.goredolf": "master.goredolf.command-spell",
       "master.ryuunosuke": "master.ryuunosuke.command-spell"
     },
-    "definitionHash": "9d1bc549d4ec868c3fb6e3cb47c57ed965e6b28b1932e151e70c83a3e30f10f6",
+    "definitionHash": "0584e2a719e9a802206470ea4fa311dae4b399379d891cc1c52c95f47365099f",
     "contentIdentity": {
       "packId": "fd-playtest-v1",
       "version": 1,
-      "definitionHash": "9d1bc549d4ec868c3fb6e3cb47c57ed965e6b28b1932e151e70c83a3e30f10f6"
+      "definitionHash": "0584e2a719e9a802206470ea4fa311dae4b399379d891cc1c52c95f47365099f"
     },
     "sourceMap": {
       "master.kayneth.skill.double-master": {

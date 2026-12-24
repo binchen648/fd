@@ -22949,28 +22949,10 @@ export function readSaberExcaliburVictory(s: GameState) {
   return {playerId:owner.id,sourceCardId:source.instanceId,battlefieldId:outcome.battlefieldId,resultId:v.resultId};
 }
 
-function isCielExorcismResponse(s: GameState, choice: { cardInstanceId: string; abilityId: string }): boolean {
-  if (!['exorcism-uncontested-win', 'exorcism-uncontested-win.settle'].includes(choice.abilityId) ||
-      s.cards.find(c => c.instanceId === choice.cardInstanceId)?.definitionId !== 'master.ciel.skill.s2') return false;
-  const a = abilityDefinition(s, choice.cardInstanceId, choice.abilityId);
-  const [effect] = a.effects;
-  const effectOk = a.effects.length === 1 && effect?.type === 'adjust_victory_points' && effect.player === 'controller' &&
-    Object.keys(effect).every(key => ['type', 'player', 'amount'].includes(key)) &&
-    JSON.stringify(effect.amount) === '{"var":"controller.deployment_bonus"}';
-  if (!effectOk || a.cost.length || a.targets.length || a.creates.length || a.ruleModifiers.length) return false;
-  if (a.kind === 'optional_trigger') return a.activation.phase === 'combat' && a.activation.trigger === 'after_controller_wins_battle';
-  if (a.kind === 'forced_trigger' && choice.abilityId === 'exorcism-uncontested-win.settle')
-    return a.activation.trigger === 'after_controller_wins_battle' &&
-      a.conditions.some(c => c.type === 'source_phase_ability_used_this_round' && c.abilityId === 'exorcism-uncontested-win') &&
-      a.conditions.some(c => c.type === 'controller_alone_at_battlefield');
-  return false;
-}
-
 function settleMorganAfterCielResponse(s: GameState, w: ResponseWindow): void {
   const r = runtime(s);
   if (w.event.type !== 'after_controller_wins_battle' || r.responseWindows.length ||
-      r.pendingDecision || r.hostRequests.length || !w.choices.length ||
-      !w.choices.every(choice => isCielExorcismResponse(s, choice))) return;
+      r.pendingDecision || r.hostRequests.length || !w.choices.length) return;
   settleMorganIdealNativeWin(s, w.event);
 }
 
@@ -23749,9 +23731,7 @@ function processEventWithinDispatch(s: GameState, event: AbilityEvent, openingUp
     !(t.abilityId==='zouken.pseudo-vampire.round-end'&&s.cards.some(c=>c.instanceId===t.cardInstanceId&&c.definitionId==='master.zouken.skill.s4')));
 
   const settleMorganAfterCompatibleTriggers = triggerEvent.type === 'after_controller_wins_battle' &&
-    !!triggerEvent.playerId && !!morganIdealNativeSource(s, triggerEvent.playerId) &&
-    !collectTriggeredEventRuleAbilities(s, event).length && triggered.every(t =>
-      t.controllerId === triggerEvent.playerId && isCielExorcismResponse(s, t));
+    !!triggerEvent.playerId && !!morganIdealNativeSource(s, triggerEvent.playerId);
   const splitBattleStart = event.type === 'controller_combat_action_window' && shutenBattleStart.has(s);
   if (splitBattleStart) {
     // Board-situation transitions precede this player/event dispatcher.

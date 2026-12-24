@@ -256,10 +256,10 @@ export function readMorganIdealOutcome(s: GameState): MorganIdealOutcome | undef
     const ids = removed.get(playerId) ?? new Set<string>();
     removed.set(playerId, ids);
     ids.add(e.cardInstanceId!);
-    if (ids.size === 7 && !winning.has(playerId)) winning.set(playerId, Number(e.details!.round));
+    if (ids.size >= 7 && !winning.has(playerId)) winning.set(playerId, Number(e.details!.round));
   }
   if (winning.size !== 1) return;
   const [playerId, round] = winning.entries().next().value!;
-  if (round !== s.round.roundNumber) return;
+  if (round > s.round.roundNumber) return;
   return { kind: 'winner', round, winnerPlayerId: playerId, tiedTopPlayerIds: [], reason: 'morgan_ideal' };
 }
