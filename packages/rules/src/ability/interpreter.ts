@@ -24350,7 +24350,7 @@ function projectCardResidualMeta(
   const bindingTarget: ResidualBindingTarget = hasBoardAnchor
     ? { kind: 'location', locationId: physicalState!.boardLocationId! }
     : { kind: 'player', playerId: controllerId };
-  const rawCleanup = timedRetention ? 'expire_after_duration' : temporaryCommanderResidue ? 'discard_at_round_end' : str(residualAbility?.lifecycle?.cleanup);
+  const rawCleanup = timedRetention || temporaryCommanderResidue ? 'expire_after_duration' : str(residualAbility?.lifecycle?.cleanup);
   const cleanupPolicy: ProjectedResidualMeta['cleanupPolicy'] =
     rawCleanup === 'expire_after_duration' || rawCleanup === 'close_at_round_end' || rawCleanup === 'discard_at_round_end' || rawCleanup === 'manual'
       ? rawCleanup

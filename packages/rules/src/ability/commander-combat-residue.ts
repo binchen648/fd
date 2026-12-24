@@ -39,7 +39,7 @@ export function canUseCommanderResidue(s:GameState,card:CardInstance,a:Authoring
 }
 export function hasCommanderResidue(s:GameState,card:CardInstance):boolean {
   const r=s.abilityRuntime;
-  if(!r || card.zone!=='attack_area' || !isActiveCardSource(s,card.instanceId)) return false;
+  if(!r || s.round.activePhase==='round_end' || card.zone!=='attack_area' || !isActiveCardSource(s,card.instanceId)) return false;
   const definition=r.pack.cards[card.definitionId], round=s.round.roundNumber;
   return definition?.abilities.some(a=>isExactCommanderResidue(s,card,a) &&
     r.ongoingEffects.some(o=>o.id===card.instanceId+':'+a.id && o.abilityId===a.id && o.sourceCardId===card.instanceId &&
