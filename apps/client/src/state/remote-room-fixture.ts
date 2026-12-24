@@ -438,6 +438,7 @@ export function projectRemoteRoomFixture(
             : (card.controllerPlayerId ?? card.ownerPlayerId) === player.id && ['field', 'attack_area'].includes(card.zone);
         }).map(card => card.instanceId),
         attackAreaCardIds: attackIds(match.view.cards, player.id),
+        handCount: player.handCount,
         ...(player.tokens !== undefined ? { tokens: player.tokens } : {}),
         ...(match.view.battlePowerBreakdownsByPlayer?.[player.id]
           ? { battlePowerBreakdown: match.view.battlePowerBreakdownsByPlayer[player.id] }

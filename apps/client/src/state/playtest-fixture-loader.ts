@@ -199,6 +199,7 @@ export interface PlaytestClientFixture {
     publicAscensionSkillIds?: string[];
     publicRevealedCardIds?: string[];
     attackAreaCardIds?: string[];
+    handCount?: number;
     tokens?: AbilityViewPlayer['tokens'];
     battlePowerBreakdown?: NonNullable<AbilityView['battlePowerBreakdownsByPlayer']>[string];
   }>;

@@ -378,6 +378,22 @@
   font-size: 11px;
   color: var(--v3-mana-glow);
   font-weight: 600;
+  white-space: nowrap;
+}
+
+.v3-opp-capsule__hand {
+  font-size: 10px;
+  color: #cbd5e1;
+  font-weight: 600;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.v3-opp-capsule .v3-medallion-power {
+  font-size: 11px;
+  padding: 0 4px;
+  line-height: 1.25;
+  flex-shrink: 0;
 }
 
 .v3-opp-capsule__seals {

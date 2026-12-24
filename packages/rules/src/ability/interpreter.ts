@@ -11149,7 +11149,7 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
   if (isAmakusaLinkedEffect(effect.type)) {
     const src=card(s,ctx.sourceCardId);
     if (!canRunAmakusaLinked(s,ctx,a,id=>skillCurrentlyFaceUp(s,card(s,id)))) reject('illegal_action','Amakusa source or target is unavailable');
-    if (!skillCurrentlyFaceUp(s,src)) {
+    if (!skillCurrentlyFaceUp(s,src) || src.visibility.scope!=='public') {
       src.visibility={scope:'public'};
       recordCardExposure(s,src.instanceId,'public',[],true);
       r.events.push({type:'source_card_revealed',playerId:p.id,sourceCardId:src.instanceId,abilityId:a.id});
