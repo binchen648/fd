@@ -8,7 +8,7 @@
       "id": "event.moon_holy_grail.superior_firepower",
       "name": "优势火力学说",
       "cardType": "event",
-      "printedText": "此战场的玩家获得“行动阶段：创造并激活一张你控制的基础／特殊攻击的临时复制直至你失去此效果。”",
+      "printedText": "此战场的玩家获得“行动阶段：创造并激活一张你控制的基础特殊攻击的临时复制直至你失去此效果。”",
       "source": {
         "htmPath": "chm-extract/月之圣杯.htm",
         "imagePath": "chm-extract/图包/ScreenShot_2025-10-27_205441_186.png",

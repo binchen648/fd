@@ -4,7 +4,7 @@ import ciel from '../../../../data/authoring/masters/master.ciel.json';
 import { describe, expect, it } from 'vitest';
 import { advanceAbilityPhase, createMatchSession, initializeAbilityRuntime, loadAuthoringJson, restoreMatchSession } from '../../src/index';
 import { createSeededGameState } from '../../src/tools/seeded-state';
-import { MORGAN_IDEAL, MORGAN_IDEAL_MARKER, MORGAN_IDEAL_PRINT, MORGAN_IDEAL_RECEIPT } from '../../src/ability/morgan-ideal-removals';
+import { MORGAN_IDEAL, MORGAN_IDEAL_MARKER, MORGAN_IDEAL_PRINT, MORGAN_IDEAL_RECEIPT, readMorganIdealOutcome } from '../../src/ability/morgan-ideal-removals';
 
 import { MORGAN_AVALON, MORGAN_AVALON_ABILITY, MORGAN_AVALON_PRINT } from '../../src/ability/morgan-avalon-advance';
 
@@ -130,7 +130,9 @@ describe('Morgan bounded alternate match outcome', () => {
       .toMatchObject({ details: { basis: 'avalon', definitionId: magicId, round: '7' } });
     const exorcism = session.state.abilityRuntime!.events.filter(e => e.abilityId === 'exorcism-uncontested-win.settle');
     expect(exorcism).not.toEqual([]);
-    expect(exorcism).toContainEqual(expect.objectContaining({ playerId: 'p1', type: 'effect_resolved' }));
+    expect(exorcism).toContainEqual(expect.objectContaining({
+      playerId: 'p1', abilityId: 'exorcism-uncontested-win.settle', type: 'effect_resolved',
+    }));
 
     expect(session.logs.filter(l => l.type === 'final_scoring')).toHaveLength(1);
     expect(session.replaySnapshots.at(-1)?.stopReason).toBe('match_complete');
@@ -223,4 +225,36 @@ it.each([true, false])('residual NP after signed restore depends on its original
     expect(result).toEqual([]);
     expect(physical.zone).toBe('skill');
   }
+});
+
+it('still awards Morgan ideal victory on later rounds after 7th/8th removals', () => {
+  const session = fixture(true);
+  for (let round = 1; round <= 6; round++) expect(win(session, round)).toBe('round_end');
+  // 7th removal on round 7 (without needing Ciel) and advancing to round 8 still yields morgan_ideal.
+  const s = session.state;
+  advanceAbilityPhase(s, 'advance', 7);
+  s.round.prioritySeat = 1;
+  s.players[0]!.commandSpells = 1;
+  expect(session.dispatchPlayerAction('p1', { type: 'activate_ability', cardInstanceId: avalonSource,
+    abilityId: MORGAN_AVALON_ABILITY }).rejection).toBeUndefined();
+  advanceAbilityPhase(s, 'action', 7);
+  s.round.prioritySeat = 1;
+  s.battleResults = []; s.eventPlacements = []; s.currentSituationModifiers = [];
+  Object.assign(s.players[0]!, { mana: 5, locationId: 'miyama_town' });
+  Object.assign(s.players[1]!, { locationId: 'shinto' });
+  s.cards.find(c => c.instanceId === shot(7))!.zone = 'hand';
+  Object.assign(s, { modeState: { actionTurns: { version: 1, round: 7, byPlayer: {} }, terrainAssignments: { miyama_town: ['p1'] } } });
+  expect(session.dispatchPlayerAction('p1', { type: 'skip_normal_move' }).rejection).toBeUndefined();
+  expect(session.dispatchPlayerAction('p1', { type: 'stage_attack_card', cardInstanceId: shot(7), faceDown: false }).rejection).toBeUndefined();
+  expect(session.dispatchPlayerAction('p1', { type: 'confirm_staged_attack' }).rejection).toBeUndefined();
+  advanceAbilityPhase(s, 'battle', 7);
+  s.round.prioritySeat = 1;
+  expect(session.passPriority('p1').ok).toBe(true);
+  expect(session.passPriority('p2').ok).toBe(true);
+  expect(session.runUntilHumanInputOrRoundEnd()).toBe('match_complete');
+  expect(session.state.abilityRuntime!.events.filter(e => e.type === MORGAN_IDEAL_RECEIPT)).toHaveLength(7);
+  s.round.roundNumber = 8;
+  expect(readMorganIdealOutcome(s)).toEqual({
+    kind: 'winner', reason: 'morgan_ideal', winnerPlayerId: 'p1', round: 7, tiedTopPlayerIds: [],
+  });
 });
