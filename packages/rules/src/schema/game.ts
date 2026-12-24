@@ -80,7 +80,7 @@ export interface VpAdjustment {
 }
 
 export interface BattleModifierBreakdown {
-  source: "situation" | "event" | "location" | "skill";
+  source: "situation" | "event" | "location" | "skill" | "rule";
   label: string;
   value: number;
   payload: BattleModifierPayload;

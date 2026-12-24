@@ -3553,7 +3553,18 @@ export function observeSiegAscensionManaPayment(s:GameState,payerId:string,amoun
 }
 
 export function calculateCardPower(s: GameState, sourceId: string, environmentalPower?: number | ReturnType<typeof cardBattleEnvironment>,
-  battleLocation?:LocationId, preventBaseEvent:string[]=[], trace?: CardPowerStep[]): { value: number; lines: CalculationLine[] } {
+  battleLocation?:LocationId, preventBaseEvent:string[]=[], trace?: CardPowerStep[]): { value: number; lines: CalculationLine[]; floorAdjustment?: number } {
+  // Only the finished attack is bounded; signed modifiers still participate in all four layers.
+  const finish = (result: { value: number; lines: CalculationLine[]; floorAdjustment?: number }) => {
+    if (result.value < 0) {
+      result.floorAdjustment = -result.value;
+      const labelZh='最终威力下限';
+      trace?.push({stage:'battle',labelZh,before:result.value,after:0});
+      result.lines.push({label:labelZh,value:0});
+      result.value=0;
+    }
+    return result;
+  };
   if (runtime(s).cardState[sourceId]?.faceDown) return { value: 0, lines: [{ label: '暗置攻击无伤害结算', value: 0 }] };
   const source = card(s, sourceId); const d = definition(s, sourceId);
   // Rule-side queries (comparisons, copying an attack's final power) use the same live battlefield as settlement.
@@ -3566,7 +3577,7 @@ export function calculateCardPower(s: GameState, sourceId: string, environmental
   }
   const persistentLock = roundSkillProfileSuppressed(s,source.controllerPlayerId,'gentle_penalties') ? undefined : s.ruleOverrides?.masterSkillPowerLockIfSituationForbidsByPlayer?.[source.controllerPlayerId];
   if (d?.cardType === 'master_skill' && persistentLock && situationForbidsAttribute(s, persistentLock.attribute)) {
-    return { value: persistentLock.value, lines: [{ label: 'persistent_situation_attribute_power_lock', value: persistentLock.value }] };
+    return finish({ value: persistentLock.value, lines: [{ label: 'persistent_situation_attribute_power_lock', value: persistentLock.value }] });
   }
   const battleModifiers = new Set<OngoingEffect['ruleModifiers'][number]>();
   const modifiers = orderedCardPowerModifiers(s, source,battleModifiers);
@@ -3749,7 +3760,7 @@ export function calculateCardPower(s: GameState, sourceId: string, environmental
     result.lines.push({ label: str(m.printedClause) || str(m.id), value: result.value });
   }
   applyCombatGrowth();
-  return result;
+  return finish(result);
 }
 
 function lockedBattlefieldIdsForMovement(s: GameState, playerId: string): Set<string> {
@@ -6720,9 +6731,11 @@ function canActivate(s: GameState, sourceId: string, a: AuthoringAbility, event?
     definition(s, sourceId)?.playTiming.mode === 'ability_only' && activePassiveSkillSource(s, sourceForUse);
   const innateAssassinLossAtGate = !!sourceForUse && a.id === 'sion.s10.concealment-loss' && trainedAssassinLossSource(s, sourceForUse, a, event);
   const trainedHiddenAvengerAtGate = !!sourceForUse && isPrivatelyTrainedAvengerActivation(s, sourceForUse, a, event);
+  const isUnlockedCarenBind = !!sourceForUse && definition(s, sourceId)?.id === 'master.caren.skill.s3' &&
+    a.id === 'caren.s3.bind-opponent' && runtime(s).cardState[sourceId]?.faceDown !== true;
   if (sourceForUse && isSkillZoneFaceDown(s, sourceForUse) && !isFaceDownSkillPhaseAbilityAllowed(a) &&
       !isOwnCloseTriggerAtGate && !hiddenFaceUpBattlePassiveAtGate && !innateAssassinLossAtGate &&
-      !trainedHiddenAvengerAtGate && !canExecuteMasterAscensionUnlock(s, context(s, sourceId, a.id, event), a)) return false;
+      !trainedHiddenAvengerAtGate && !isUnlockedCarenBind && !canExecuteMasterAscensionUnlock(s, context(s, sourceId, a.id, event), a)) return false;
   if (a.id.startsWith(COPY_ACTIVATION_PREFIX) && (!isSkillCopyId(sourceId) || !sourceForUse ||
       !['skill','field','attack_area'].includes(sourceForUse.zone) || runtime(s).abilityUsage[copyUsageKey(sourceId)])) return false;
   if ((a.id===ECHO_COLLECTION || a.id===ECHO_HUNT) && (!sourceForUse ||
@@ -20675,7 +20688,8 @@ function executeEffects(s: GameState, ctx: EffectContext, effects: RuleNode[]): 
       const choices = candidates(s, ctx, target);
       const count = node(target.count);
       if (choices.length < Number(count.min ?? 1)) reject('no_legal_target', 'No legal target remains');
-      if (choices.length > Number(count.max ?? 1)) reject('invalid_count', 'All-player targets exceed the declared bound');
+      // An automatic all-target set has no implicit one-player ceiling.
+      if (count.max !== undefined && choices.length > Number(count.max)) reject('invalid_count', 'All-player targets exceed the declared bound');
       ctx.selections[targetRef] = choices;
     }
     // This is only the existing selected-card primitive in a committed, top-level

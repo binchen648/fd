@@ -76,10 +76,22 @@ it('uses only enough cheap Riding cards to turn promoted agility into a real win
   expect(q).toMatchObject({reasonCode:'battle.riding-play',command:{type:'choose_target',selectedIds:['cheap-colour']}});
   send(s,me.id,q.command as AbilityCommand);
   expect(s.getPlayerView(me.id).cards.find(c=>c.instanceId==='less-colour')?.zone).toBe('hand');
-  expect(projectCurrentPlayerPowers(state,[me.id,rival.id])).toMatchObject({[me.id]:9,[rival.id]:8});
+  for (const viewer of [me.id,rival.id,'spectator:public']) {
+    const row=s.getPlayerView(viewer).battlePowerBreakdownsByPlayer![me.id]!;
+    expect(row).toMatchObject({basePower:8,totalModifier:2,effectivePower:10,abilityModifier:0,otherModifier:2});
+    expect(row.modifiers.filter(m=>m.source==='event').map(m=>m.value).sort()).toEqual([-1,1,1]);
+    expect(row.modifiers.filter(m=>m.source==='rule')).toEqual([{source:'rule',label:'单卡威力下限',value:1}]);
+  }
+  expect(projectCurrentPlayerPowers(state,[me.id,rival.id])).toMatchObject({[me.id]:10,[rival.id]:8});
   settle(s);
   expect(s.battleHistory.find(b=>b.battlefieldId==='shinto')?.winnerPlayerIds).toEqual([me.id]);
   expect(before(s,me.id).mana).toBe(5);
+  for (const viewer of [me.id,rival.id,'spectator:public']) {
+    const history=s.projectToClientState(viewer).battleBreakdowns.find(b=>b.battlefieldId==='shinto')!;
+    const row=history.participantBreakdowns.find(p=>p.playerId===me.id)!;
+    expect(row).toMatchObject({basePower:8,effectivePower:10,totalModifier:2,abilityModifier:0,otherModifier:2});
+    expect(row.modifiers.filter(m=>m.source==='rule')).toMatchObject([{label:'单卡威力下限',value:1}]);
+  }
 });
 
 it.each([{early:true,gap:-3},{early:false,gap:3}])('saves seals when ahead, but stacks exactly two to cross the late cutoff (%j)',({early,gap})=>{

@@ -87,14 +87,15 @@ describe('Nobunaga S2 production card: one combat activation covers both clauses
     const restored = restore(session);
     expect(restored.dispatchPlayerAction('p1', activation).ok).toBe(false);
     const state = restored.state;
+    expect(rules.calculateCardPower(state, 'zero').value).toBe(0);
     expect(rules.calculateCardPower(state, 'two').value).toBe(0);
     expect(rules.calculateCardPower(state, 'residual').value).toBe(0);
     expect(rules.calculateCardPower(state, 'magecraft').value).toBe(2);
     expect(rules.calculateCardPower(state, 'remote').value).toBe(2);
     calculateBattle(state);
-    expect(state.abilityRuntime!.effectDefeats?.map(effect => [effect.sourceCardId, effect.targetPlayerIds])).toEqual([[source, ['p3']]]);
+    expect(state.abilityRuntime!.effectDefeats?.map(effect => [effect.sourceCardId, effect.targetPlayerIds])).toEqual([[source, ['p2','p3']]]);
     expect(state.abilityRuntime!.responseWindows).toEqual([]);
     calculateBattle(state);
-    expect(state.abilityRuntime!.effectDefeats?.map(effect => [effect.sourceCardId, effect.targetPlayerIds])).toEqual([[source, ['p3']]]);
+    expect(state.abilityRuntime!.effectDefeats?.map(effect => [effect.sourceCardId, effect.targetPlayerIds])).toEqual([[source, ['p2','p3']]]);
   });
 });
