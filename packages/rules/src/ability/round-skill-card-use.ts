@@ -1,9 +1,12 @@
+import { isRedSkillCard } from './skill-copy-stance';
+import type { AuthoringCard } from './types';
+
 /** Record only an already committed play or successful voluntary activation.
  * Call inside the dispatch transaction, never while proposing/staging a choice.
  * Store the last round per (actor, physical instance), not one row per activation.
  */
-export function recordCommittedSkillCardUse(usage:Record<string,number>,round:number,actor:string,instance:string,cardType:string):void {
-  if (cardType!=='servant_skill' && cardType!=='master_skill') return;
+export function recordCommittedSkillCardUse(usage:Record<string,number>,round:number,actor:string,instance:string,card:AuthoringCard | undefined):void {
+  if (!isRedSkillCard(card)) return;
   usage[actorPrefix(actor)+JSON.stringify(instance)]=round;
 }
 function actorPrefix(actor:string):string { return 'round-skill-use:'+JSON.stringify(actor)+':'; }
