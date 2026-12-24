@@ -1,6 +1,8 @@
 import { expect, it } from 'vitest';
-import { advanceAbilityPhase } from '../../src/ability/interpreter';
+import { createHash } from 'node:crypto';
+import { advanceAbilityPhase, skillCurrentlyFaceUp } from '../../src/ability/interpreter';
 import type { AbilityCommand } from '../../src/ability/types';
+import { initializeActionTurns } from '../../src/index';
 import { MatchSession, restoreMatchSession } from '../../src/match-session';
 import { createMatchRoom, restoreMatchRoom } from '../../src/match-room';
 
@@ -131,8 +133,20 @@ function openOlcottPayment() {
   const source=state.cards.find(c=>c.ownerPlayerId==='p1'&&c.definitionId==='servant.helena.skill.sc-helena-1')!;
   const target=state.cards.find(c=>c.ownerPlayerId==='p2'&&c.definitionId==='servant.diarmuid.skill.sc-diarmuid-3')!;
   for(const p of state.players) {p.locationId='shinto';p.mana=12;}
-  target.visibility={scope:'owner_only',ownerPlayerId:'p2'};
-  rt.cardState[target.instanceId]={ active:false,faceDown:false,playedRound:1 };
+  // Publish the real native skill through Diarmuid's true-name release, not a raw face flag.
+  state.eventPlacements=[];state.currentSituationModifiers=[];
+  Object.assign(state.round,{prioritySeat:2,startingSeat:2});
+  initializeActionTurns(state);
+  const release=state.cards.find(c=>c.ownerPlayerId==='p2'&&c.definitionId==='servant.diarmuid.skill.sc-diarmuid-2')!;
+  const buddy=state.cards.find(c=>c.ownerPlayerId==='p2'&&c.zone==='hand'&&rt.pack.cards[c.definitionId]?.cardType==='basic_attack')!;
+  apply(room,'p2',{type:'skip_normal_move'});
+  apply(room,'p2',{type:'stage_attack_card',cardInstanceId:release.instanceId});
+  apply(room,'p2',{type:'stage_attack_card',cardInstanceId:buddy.instanceId,faceDown:true});
+  apply(room,'p2',{type:'confirm_staged_attack'});
+  expect(state.abilityRuntime!.revealedServants).toContain('p2');
+  expect(skillCurrentlyFaceUp(state,state.cards.find(c=>c.instanceId===target.instanceId)!)).toBe(true);
+  Object.assign(state.round,{prioritySeat:1,startingSeat:1});
+  initializeActionTurns(state);
   const payment=state.cards.find(c=>c.ownerPlayerId==='p1' && c.definitionId==='card.cardb2')!;
   payment.zone='hand';
   apply(room,'p1',{type:'activate_ability',cardInstanceId:source.instanceId,abilityId:'sc-helena-1.olcott'});
@@ -169,7 +183,7 @@ it('keeps Olcott receipt identity, order and audience through pending and settle
     expect(branch.getPlayerView('p1').pendingDecision?.id).toBe(choice.id);
     for(const viewer of viewers.slice(1)) {
       expect(raw(branch,viewer)).not.toContain(choice.id);
-      if(viewer!=='p2') expect(raw(branch,viewer)).not.toContain(target.instanceId);
+      expect(branch.getPlayerView(viewer).cards.find(c=>c.instanceId===target.instanceId)?.definitionId).toBe(target.definitionId);
     }
   }
 
@@ -209,4 +223,67 @@ it('keeps Olcott receipt identity, order and audience through pending and settle
       expect(raw(branch,viewer)).not.toContain(choice.id);
     }
   }
+});
+
+it.each(['candidates','private projection','forged submission'] as const)('Olcott rejects the unpublished Sion library target: %s', check => {
+  const room=new MatchSession({seed:17,preserveRosterOrder:true,humanPlayerIds:seats,
+    startingMasterIds:['master.waver','master.sion','master.kayneth','master.shinji','master.kiritsugu','master.maiya','master.gatou'],
+    startingServantIds:['servant.helena','servant.diarmuid','servant.artoriac','servant.jaguarman','servant.angra','servant.enkidu','servant.gil']});
+  const state=room.state;
+  for(let n=0;n<50;n++) {
+    const {pendingDecision:d,responseWindows:[w]}=state.abilityRuntime!;
+    if(!d&&!w)break;
+    if(d) apply(room,d.controllerId,{type:'choose_target',decisionId:d.id,selectedIds:d.candidates.slice(0,d.min)});
+    else apply(room,w!.controllerId,{type:'decline_this_window',windowId:w!.id});
+  }
+  const rt=()=>state.abilityRuntime!;
+  const library=state.cards.find(c=>c.ownerPlayerId==='p2'&&c.definitionId==='master.sion.skill.s2')!;
+  const targetId=rt().cardState[library.instanceId]!.trainingCover!.coveredInstanceId;
+  const target=state.cards.find(c=>c.instanceId===targetId)!;
+  const core=state.cards.find(c=>c.ownerPlayerId==='p2'&&c.definitionId==='master.sion.skill.s1')!;
+  state.currentSituationModifiers=[];state.eventPlacements=[];
+  for(const p of state.players){p.locationId='shinto';p.mana=12;}
+  Object.assign(state.round,{roundNumber:2,activePhase:'preparation',prioritySeat:2,startingSeat:2});
+  apply(room,'p2',{type:'activate_ability',cardInstanceId:core.instanceId,abilityId:'sion.s1.train-library'});
+  expect(state.cards.find(c=>c.instanceId===library.instanceId)?.zone).toBe('removed_from_game');
+  expect(target.visibility.scope).toBe('owner_only');
+  expect(rt().cardState[targetId]?.faceDown).toBe(false);
+  expect(skillCurrentlyFaceUp(state,target)).toBe(false);
+  expect(rt().revealedServants).not.toContain('p2');
+  // Real positive comparison: another player's true-name release publishes the remaining native slots.
+  Object.assign(state.round,{activePhase:'action',prioritySeat:3,startingSeat:3});
+  initializeActionTurns(state);
+  const release=state.cards.find(c=>c.ownerPlayerId==='p3'&&c.definitionId==='servant.artoriac.skill.sc-artoriac-1')!;
+  const buddy=state.cards.find(c=>c.ownerPlayerId==='p3'&&c.zone==='hand'&&rt().pack.cards[c.definitionId]?.cardType==='basic_attack')!;
+  apply(room,'p3',{type:'skip_normal_move'});
+  apply(room,'p3',{type:'stage_attack_card',cardInstanceId:release.instanceId});
+  apply(room,'p3',{type:'stage_attack_card',cardInstanceId:buddy.instanceId,faceDown:true});
+  apply(room,'p3',{type:'confirm_staged_attack'});
+  expect(rt().revealedServants).toContain('p3');
+  const publicTarget=state.cards.find(c=>c.ownerPlayerId==='p3'&&c.zone==='skill'&&rt().pack.cards[c.definitionId]?.cardType==='servant_skill'&&skillCurrentlyFaceUp(state,c))!;
+  expect(publicTarget).toBeDefined();
+  Object.assign(state.round,{activePhase:'action',prioritySeat:1,startingSeat:1});
+  initializeActionTurns(state);
+  const source=state.cards.find(c=>c.ownerPlayerId==='p1'&&c.definitionId==='servant.helena.skill.sc-helena-1')!;
+  const payment=state.cards.find(c=>c.ownerPlayerId==='p1'&&c.definitionId==='card.cardb2')!;
+  payment.zone='hand';
+  apply(room,'p1',{type:'activate_ability',cardInstanceId:source.instanceId,abilityId:'sc-helena-1.olcott'});
+  const first=room.getPlayerView('p1').pendingDecision!;
+  apply(room,'p1',{type:'choose_target',decisionId:first.id,selectedIds:[payment.instanceId]});
+  const pending=room.getPlayerView('p1').pendingDecision!;
+  expect(pending.candidates).toContain(publicTarget.instanceId);
+  if(check==='candidates') expect(pending.candidates).not.toContain(targetId);
+  if(check==='private projection') {
+    for(const viewer of ['p1','p3','spectator:olcott']) expect(JSON.stringify(room.projectToClientState(viewer))).not.toContain(targetId);
+    expect(room.getPlayerView('p2').cards.find(c=>c.instanceId===targetId)?.definitionId).toBe(target.definitionId);
+  }
+  if(check==='forged submission') {
+    const snapshot=()=>createHash('sha256').update(JSON.stringify(state)).digest('hex');
+    const before=snapshot();
+    expect(room.dispatchPlayerAction('p1',{type:'choose_target',decisionId:pending.id,selectedIds:[targetId]}).ok).toBe(false);
+    expect(snapshot()).toBe(before);
+  }
+  apply(room,'p1',{type:'choose_target',decisionId:pending.id,selectedIds:[publicTarget.instanceId]});
+  expect(state.abilityRuntime!.cardState[publicTarget.instanceId]?.faceDown).toBe(true);
+  expect(state.abilityRuntime!.cardState[targetId]?.faceDown).toBe(false);
 });
