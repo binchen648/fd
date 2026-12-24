@@ -15,6 +15,7 @@ export function planHigherPowerExchange(
   players: readonly Seat[], actorId: string, targetId: string,
   readPower: (id: string) => number | undefined,
   canMove: (leg: ExchangeLeg) => boolean,
+  sameLocationDistinctPosition = false,
 ): Plan {
   const actor = players.find(p => p.id === actorId && p.status === 'active');
   const target = players.find(p => p.id === targetId && p.status === 'active');
@@ -25,7 +26,7 @@ export function planHigherPowerExchange(
   if (ownPower <= otherPower) return {kind: 'unchanged', reason: 'not_higher'};
   const from = actor.locationId, to = target.locationId;
   if (!from || !to) return {kind: 'invalid', reason: 'location'};
-  if (from === to) return {kind: 'unchanged', reason: 'same_location'};
+  if (from === to && !sameLocationDistinctPosition) return {kind: 'unchanged', reason: 'same_location'};
   const legs = [{playerId: actorId, from, to}, {playerId: targetId, from: to, to: from}] as const;
   if (!legs.every(canMove)) return {kind: 'unchanged', reason: 'blocked'};
   return {kind: 'exchange', legs};

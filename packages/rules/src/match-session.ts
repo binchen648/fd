@@ -94,7 +94,7 @@ import {
   actionTurnProgress,
   completePlayerActionTurn,
   getLegalActions,
-  isMordredHelmOffer, isOwnedMordredHelmOffer, isCanonicalGenericPendingDecisionForRestore, validSionAetherForRestore, resumeMandatoryMatchOpening,
+  castleReplayChoiceLabel, isMordredHelmOffer, isOwnedMordredHelmOffer, isCanonicalGenericPendingDecisionForRestore, validSionAetherForRestore, resumeMandatoryMatchOpening,
   offerKaynethVolumenDraw, isKaynethVolumenDrawWindow, validKaynethVolumenWindow, kaynethCurrentOpeningCursor,
   sionMoonRestartPlan, advanceSionMoonRestart, validSionMoonRestartForRestore, validSionClassExTrainingForRestore,
   isCanonicalBattleStartQueueForRestore,
@@ -2972,6 +2972,7 @@ function formatFallbackChoiceOptionLabelZh(
   state?: GameState,
   viewerId?: string,
 ): string {
+  if (targetId === 'castle-repeat-choice') return state&&viewerId?castleReplayChoiceLabel(state,id,viewerId)??'能力选项已失效':'能力选项已失效';
   if (targetId === 'ruler_seal_option' || targetId === 'direct_ruler_seal_option') {
     if (id === 'move') {
       if (state && viewerId && hasActiveRuleModifier(state, viewerId, 'ruler_seal.first_option_add_attack_card', 'set')) {

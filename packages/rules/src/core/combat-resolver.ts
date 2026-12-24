@@ -495,11 +495,10 @@ function declaredWinVpBonus(
   const sourceIds = new Set(state.cards.filter(card => card.controllerPlayerId === playerId && card.zone === 'attack_area' &&
     runtime.cardState[card.instanceId]?.active === true && !runtime.cardState[card.instanceId]?.faceDown).map(card => card.instanceId));
   let total: number | undefined;
-  // Read at most one applicable reward per physical source.
-  for (const id of sourceIds) {
-    const { value: modifier } = matchingActiveRuleModifiers(state, playerId, 'battle.winVpBonus', 'add',
-      { requireActivation: true, sourceIds: new Set([id]) }).next();
-    if (!modifier) continue;
+  // Each independently installed eligible invocation contributes once; ordinary
+  // activation remains once per source and all contributions require a live attack.
+  for (const modifier of matchingActiveRuleModifiers(state, playerId, 'battle.winVpBonus', 'add',
+    { requireActivation: true, sourceIds, uniquePhaseInvocations: true })) {
     const value = Number(modifier.value ?? 2);
     total = (total ?? 0) + (Number.isFinite(value) ? value : 2);
   }
