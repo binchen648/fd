@@ -160,7 +160,8 @@ import { acceptedAkashaBaseAbility, akashaBaseSource, akashaPermanent, akashaTem
 import { assignedTerrainSlotIndex } from '../core/terrain-advantage';
 import { HILDR_RECALL_ABILITY, HILDR_ZONE, hildrTargetId, hildrZone, isHildrRecallAbility, hildrRecallOptions, hildrRecallZones, isHildrRecallPhysicalTarget } from './hildr-exact-recall';
 import {
-  clearTemporaryServantConcealmentPrior, concealServantForRound, expireTemporaryServantConcealment, hasTemporaryServantConcealment,
+  clearTemporaryServantConcealmentPrior, concealServantForRound, expireTemporaryServantConcealment, blocksServantRevealByConcealment,
+  classifyServantTrueNameHide, completeServantRevealThroughConcealment,
   isPublishedTrueNameSkillSlot, publishTrueNameSkillSlots,
   REVEAL_SELECTED_HAND_FOR_PRINTED_POWER, isAcceptedSelectedHandPowerAbility,
   isAcceptedRevealHandRoundPowerAbility, isRevealHandRoundPowerEffect, isSameLocationAbilityImmunity,
@@ -1339,7 +1340,7 @@ export function isProtectedFromOpponentEffects(s: GameState, protectedPlayerId: 
     if (isSameLocationAbilityImmunity(definition)) {
       const source = s.players.find(entry => entry.id === sourceControllerId);
       const target = s.players.find(entry => entry.id === protectedPlayerId);
-      return controllerId === protectedPlayerId && hasTemporaryServantConcealment(s, protectedPlayerId) &&
+      return controllerId === protectedPlayerId && blocksServantRevealByConcealment(s, protectedPlayerId) &&
         (sourceField!==undefined
           ? presentInExactField(s,protectedPlayerId,target?.locationId,sourceField)
           : !!target?.locationId && target.locationId===source?.locationId);
@@ -10733,8 +10734,9 @@ function cleanupOngoing(s: GameState): void {
 }
 function reveal(s: GameState, controllerId: string, options: { suppressTriggers?: boolean } = {}): void {
   const r = runtime(s);
-  if (r.revealedServants.includes(controllerId) || hasTemporaryServantConcealment(s,controllerId) ||
+  if (r.revealedServants.includes(controllerId) || blocksServantRevealByConcealment(s,controllerId) ||
       commitArthurServantRevealBlock(s,controllerId)) return;
+  completeServantRevealThroughConcealment(s,controllerId);
   r.revealedServants.push(controllerId); r.events.push({ type: 'servant_package_revealed', playerId: controllerId });
   publishTrueNameSkillSlots(s,controllerId);
   if (!options.suppressTriggers) processEvent(s, {id:nextId(s,'servant-package-revealed'),type:'servant_package_revealed',playerId:controllerId});
@@ -11732,9 +11734,14 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
       r.events.push({ type: 'servant_true_name_temporarily_hidden', playerId: p.id, sourceCardId: ctx.sourceCardId, abilityId: a.id });
       break;
     case 'hide_servant_true_name': {
+      const mode = classifyServantTrueNameHide(effect);
+      if (!mode) reject('unsupported', 'Invalid servant true-name concealment effect');
       const wasRevealed = r.revealedServants.includes(p.id);
-      r.revealedServants = r.revealedServants.filter(id => id !== p.id);
-      clearTemporaryServantConcealmentPrior(s, p.id);
+      if (mode === 'until_round_end') concealServantForRound(s, p.id, 'allow');
+      else {
+        r.revealedServants = r.revealedServants.filter(id => id !== p.id);
+        clearTemporaryServantConcealmentPrior(s, p.id);
+      }
       r.events.push({ type: 'servant_true_name_hidden', playerId: p.id, sourceCardId: ctx.sourceCardId, abilityId: a.id,
         ...(wasRevealed ? {details:{transition:'revealed_to_hidden'}} : {}),
       });

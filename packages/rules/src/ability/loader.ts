@@ -976,7 +976,7 @@ export function declaredStoredCardValueIds(card: RuleNode): Set<string> {
 
 import {
   REVEAL_SELECTED_HAND_FOR_PRINTED_POWER, isAcceptedSelectedHandPowerAbility,
-  containsOwnerSelfNode, containsRevealHandRoundPowerEffect, isAcceptedRevealHandRoundPowerAbility, isRevealHandRoundPowerEffect,
+  containsOwnerSelfNode, containsInvalidServantTrueNameHide, containsRevealHandRoundPowerEffect, isAcceptedRevealHandRoundPowerAbility, isRevealHandRoundPowerEffect,
   isSameLocationAbilityImmunity, isSourcePlayVpLossAbility, isTemporaryConcealmentAbility, REVEAL_HAND_ROUND_POWER_EFFECT,
   SOURCE_PLAY_VP_LOSS, TEMPORARY_SERVANT_CONCEALMENT,
 } from './owner-self-mechanics';
@@ -3047,10 +3047,10 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
       const bitenDualSource = isKagetoraBitenDualSource(cardId, raw, a);
       const danzouOverclock = isDanzouOverclock(cardId, a);
       if (id === DANZOU_OVERCLOCK && !danzouOverclock) issue('effects', 'Invalid Overclock extra-play contract', id);
+      if (containsInvalidServantTrueNameHide(a.effects) || containsInvalidServantTrueNameHide(a.creates)) {
+        issue('effects', 'hide_servant_true_name accepts only type or duration until_round_end', id);
+      }
       for (const effect of nodes(a.effects)) {
-        if (effect.type === 'hide_servant_true_name' && !Object.keys(effect).every(k => k === 'type')) {
-          issue('effects', 'hide_servant_true_name accepts no extra fields', id);
-        }
         if (effect.type === 'activate_source_skill_and_gain_first_activation_round_vp' && !Object.keys(effect).every(k => k === 'type')) {
           issue('effects', 'activate_source_skill_and_gain_first_activation_round_vp accepts no extra fields', id);
         }
