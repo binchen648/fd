@@ -8776,6 +8776,8 @@ function collectLegalActions(s: GameState, playerId: string): LegalAction[] {
       const interaction = classifyAbilityInteraction(a);
       if (interaction.kind !== 'phase_activation' || effectiveActivationPhase(s, c.instanceId, a) !== phase(s) ||
           (s.round.prioritySeat !== p.seat && !approvedAdvanceGroup(a)) || !canActivate(s, c.instanceId, a)) continue;
+      // A played-attack effect uses the physical source gate, just like its resolver.
+      if (a.effects.some(e => e.type === IRISVIEL_MAGIC_ATTACK_EFFECT) && !isActiveCardSource(s, c.instanceId)) continue;
       // Match stageOpponentCloseToOne before offering an unplayed source to the client or AI.
       if (isAcceptedOpponentCloseToOneAbility(a, 'compiled')) {
         const sourceState = runtime(s).cardState[c.instanceId];
