@@ -76,3 +76,27 @@ it('ships effect-bearing Chinese labels for each official Six Wheels award optio
  expect(JSON.stringify(gain)).toContain('unowned_wheel');
  for(const label of ["地：控制至少两张基本威力相同的攻击时，按已获标记数增加基础地利","风：行动阶段花1魔，复制本人本回合已打出的攻击并激活，副本基本威力为1；每回合最多发动已获标记数次","水：每回合首次常规移动后，按已获标记数获得魔力","火：常规出牌打出的每张攻击，按已获标记数增加威力","空：每位玩家的行动阶段开始时（含自己），按已获标记数抽牌"])expect(JSON.stringify(gain)).toContain(label);
 });
+it('distinguishes an unpublished native Six Wheels slot from an actually face-down source',()=>{
+ const m=createPostOpeningSession({startingMasterIds:['master.maiya',...referenceSevenMasters.filter(id=>id!=='master.maiya')],startingServantIds:['servant.musashi',...referenceSevenServants.slice(1)],humanPlayerIds:humans,preserveRosterOrder:true,eventPoolId:'event-set.midsummer'});
+ const s=m.state; Object.assign(s.round,{activePhase:'action',prioritySeat:1});
+ s.eventPlacements=[];s.currentSituationModifiers=[]; Object.assign(s.modeState!,{cardPlayForbids:[],closedLocations:[]});
+ Object.assign(s.players[0]!,{mana:25,locationId:'shinto'});
+ s.abilityRuntime!.structuredPlayerFlagsByPlayer={p1:{musashiWheelMask:2}};
+ const own=s.cards.filter(c=>c.ownerPlayerId==='p1');
+ const shot=own.find(c=>c.definitionId==='master.maiya.deck.support-shot')!;
+ const wheel=own.find(c=>c.definitionId.endsWith('.sc-musashi-six-wheels'))!;
+ const cards=own.filter(c=>c.definitionId==='card.cardb1'||c.definitionId==='card.cardb3').slice(0,2);
+ for(const c of cards)c.zone='hand';
+ const send=(cmd:Parameters<typeof m.dispatchPlayerAction>[1])=>expect(m.dispatchPlayerAction('p1',cmd).ok).toBe(true);
+ send({type:'skip_normal_move'});for(const c of [cards[0]!,shot,cards[1]!])send({type:'stage_attack_card',cardInstanceId:c.instanceId});
+ send({type:'confirm_staged_attack'});
+ const command={type:'activate_ability' as const,cardInstanceId:wheel.instanceId,abilityId:'sc-musashi-six-wheels.wind'};
+ expect(wheel.visibility.scope).toBe('owner_only');
+ s.abilityRuntime!.cardState[wheel.instanceId]={active:false,faceDown:true,playedRound:1};
+ expect(m.getPlayerView('p1').legalActions).not.toContainEqual(expect.objectContaining(command));
+ expect(m.dispatchPlayerAction('p1',command).ok).toBe(false);
+ delete s.abilityRuntime!.cardState[wheel.instanceId];
+ expect(m.getPlayerView('p1').legalActions).toContainEqual(expect.objectContaining(command));
+ send(command);
+ expect(m.getPlayerView('p1').pendingDecision?.candidates).toContain(shot.instanceId);
+});

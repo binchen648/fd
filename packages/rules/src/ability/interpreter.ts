@@ -30,6 +30,7 @@ import { oliveBranchSource, refreshOliveSoulDrag } from './olga-olive-branch';
 import { pushDoNativeLog } from '../do-incremental-capture';
 import { appendProcessedKey, cloneDoExecutionState, doEventsOfType, doHasProcessedEvent, pruneProcessedRound, someProcessedKeyWithPrefix } from '../do-incremental-capture';
 import { commitObservedAbilityVictoryPoints } from './definition-resource-binding-capability';
+import { committedResourceEffect } from '../projection/committed-resource-effect';
 import { commitVictoryPoints } from '../core/victory-point-transaction';
 import { beginCarmillaPresenceAttackPayment, rememberCarmillaPresenceAttackPayment, matchesFrozenPresencePower } from './carmilla-native-bloodbath';
 import { situationById } from '../core/match-situations';
@@ -5283,7 +5284,14 @@ export function isSkillZoneFaceDown(s: GameState, target: CardInstance): boolean
   if (!d || !['master_skill', 'servant_skill'].includes(d.cardType)) return false;
   return !skillCurrentlyFaceUp(s, target);
 }
-function isFaceDownSkillPhaseAbilityAllowed(a: AuthoringAbility): boolean {
+function isFaceDownSkillPhaseAbilityAllowed(s: GameState, source: CardInstance, a: AuthoringAbility): boolean {
+  // Unpublished native passive slots are eligible without ordinary play.
+  // Native-slot validation rejects physical face-down and borrowed sources.
+  const d = definition(s, source.instanceId);
+  if (isOwnedNativeSkillSlot(s, source) && d?.playTiming.mode === 'ability_only' &&
+      d.cardFace.typeLabel === '\u88ab\u52a8' && a.activation.requiresSourceState !== 'active' &&
+      a.execution.mode === 'automatic' &&
+      classifyAbilityInteraction(a).kind !== 'unsupported') return true;
   if (a.kind === 'passive' && !a.activation.phase && !a.activation.opens) return true;
   if (a.activation.trigger === 'game_start' || a.activation.trigger === 'after_master_ascension_unlocked' ||
       a.activation.trigger === 'on_card_enters_skill_zone' ||
@@ -6737,7 +6745,7 @@ function canActivate(s: GameState, sourceId: string, a: AuthoringAbility, event?
   const isUnlockedMasterAscensionAtGate = !!sourceForUse && sourceForUse.zone === 'skill' &&
     definition(s, sourceId)?.cardType === 'master_skill' &&
     runtime(s).cardState[sourceId]?.faceDown !== true;
-  if (sourceForUse && isSkillZoneFaceDown(s, sourceForUse) && !isFaceDownSkillPhaseAbilityAllowed(a) &&
+  if (sourceForUse && isSkillZoneFaceDown(s, sourceForUse) && !isFaceDownSkillPhaseAbilityAllowed(s, sourceForUse, a) &&
       !isOwnCloseTriggerAtGate && !hiddenFaceUpBattlePassiveAtGate && !innateAssassinLossAtGate &&
       !trainedHiddenAvengerAtGate && !isUnlockedCarenBind && !isUnlockedMasterAscensionAtGate &&
       !canExecuteMasterAscensionUnlock(s, context(s, sourceId, a.id, event), a)) return false;
@@ -7116,7 +7124,7 @@ function canActivateWithAvailableValues(s: GameState, sourceId: string, a: Autho
     a.conditions.some(c => c.type === FACE_UP_OPPONENT_WON) &&
     definition(s,sourceId)?.playTiming.mode === 'ability_only' && activePassiveSkillSource(s,card(s,sourceId));
   const trainedHiddenAvenger = isPrivatelyTrainedAvengerActivation(s,card(s,sourceId),a,event);
-  const faceDownPassiveSkillUse = card(s, sourceId).zone === 'skill' && isFaceDownSkillPhaseAbilityAllowed(a);
+  const faceDownPassiveSkillUse = card(s, sourceId).zone === 'skill' && isFaceDownSkillPhaseAbilityAllowed(s, card(s, sourceId), a);
   if (runtime(s).cardState[sourceId]?.faceDown && !isOwnCloseTrigger && !hiddenFaceUpBattlePassive && !innateAssassinLoss &&
       !trainedHiddenAvenger && !faceDownPassiveSkillUse && !canExecuteMasterAscensionUnlock(s,context(s,sourceId,a.id,event),a)) return false;
   const activationPhase = effectiveActivationPhase(s, sourceId, a);
@@ -20471,15 +20479,18 @@ function executeEffects(s: GameState, ctx: EffectContext, effects: RuleNode[]): 
     const amount = numeric(s,ctx,effects[0]!.amount);
     const before = player(s,ctx.controllerId).vp;
     if (!Number.isSafeInteger(before+amount) || Math.max(0,before+amount) === before || (amount > 0 && isLocationResourceGainForbidden(s,ctx.controllerId,'vp'))) return;
-    recordCardExposure(s,source.instanceId,'public',[],true);
+
     const eventStart=runtime(s).events.length;
     resolveEffect(s,ctx,{...effects[0],amount});
     // This effect explicitly publishes its own source at settlement. Preserve
     // that permission on the exact nonzero receipt; do not expose the hand slot.
     for (const event of runtime(s).events.slice(eventStart)) {
       if (event.type==='victory_points_adjusted' && event.sourceCardId===source.instanceId &&
-          event.abilityId===a.id && event.triggerEventId===ctx.event?.id && event.delta)
+          event.abilityId===a.id && event.triggerEventId===ctx.event?.id &&
+          committedResourceEffect(event)?.resource==='victory_points') {
+        recordCardExposure(s,source.instanceId,'public',[],true);
         event.details={...event.details,sourceExposure:'public_scored_event_count'};
+      }
     }
     return;
   }
@@ -21869,8 +21880,8 @@ function finishCommittedAbility(s: GameState, ctx: EffectContext, a: AuthoringAb
   const committedSource = s.cards.find(c => c.instanceId === ctx.sourceCardId);
   const clause = a.printedClause ?? '';
   const shouldRevealOnFaceDownSkillUse = isVoluntaryAbilityUse(a) || a.kind === 'phase_action' || a.kind === 'optional_trigger' ||
-    (a.kind === 'forced_trigger' && (clause.includes('被动/') || clause.includes('被动：') || clause.includes('被动:') ||
-      (committedSource?.zone === 'skill' && definition(s, committedSource.instanceId)?.cardType === 'master_skill')));
+    (a.kind === 'forced_trigger' && definition(s, ctx.sourceCardId)?.cardType === 'servant_skill' &&
+      (clause.includes('\u88ab\u52a8/') || clause.includes('\u88ab\u52a8\uff1a') || clause.includes('\u88ab\u52a8:')));
   if (committedSource && (isSkillZoneFaceDown(s, committedSource) ||
       (committedSource.zone === 'skill' && committedSource.visibility.scope !== 'public' &&
        definition(s, committedSource.instanceId)?.cardType === 'master_skill' &&
@@ -21879,7 +21890,7 @@ function finishCommittedAbility(s: GameState, ctx: EffectContext, a: AuthoringAb
       ctx.event?.type !== 'game_start' && a.activation.trigger !== 'game_start' &&
       a.activation.trigger !== 'after_master_ascension_unlocked' && a.activation.trigger !== 'on_source_card_closed' &&
       a.id !== 'sion.s10.concealment-loss' && a.kind !== 'declaration_reveal' &&
-      !hasRevealSourceCardEffect(a.effects) &&
+      !hasRevealSourceCardEffect(a.effects) && !isScoredEventCountVpAbility(a) &&
       !isPrivatelyTrainedAvengerActivation(s, committedSource, a, ctx.event) &&
       !canExecuteMasterAscensionUnlock(s, ctx, a)) {
     revealPositionCapabilitySource(s, ctx);
@@ -27047,7 +27058,7 @@ function playBatch(s: GameState, playerId: string, choices: BabylonPlay[], quota
     }
   }
   const smallGrail = currentIliyaSmallGrail(s, playerId);
-  if (smallGrail && !skillCurrentlyFaceUp(s, smallGrail) && !waiveManaCost && choices.some(c =>
+  if (smallGrail && smallGrail.visibility.scope !== 'public' && !waiveManaCost && choices.some(c =>
     !c.faceDown && entersAttackArea(s,c.cardInstanceId) && !roundTableBeachWaivesPlayMana(s,c.cardInstanceId) && quotePlay(s,c) <
     cardManaCostIncludingAuras(s,c.cardInstanceId,babylonOption(c)?.attributes.length,true))) {
     revealPositionCapabilitySource(s, context(s, smallGrail.instanceId, ILIYA_SMALL_GRAIL_COST));
