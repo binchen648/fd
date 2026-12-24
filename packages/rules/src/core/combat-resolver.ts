@@ -733,19 +733,9 @@ function buildParticipantBreakdown(
       sourceType:'skill',sourceId:o.sourceCardId,targetTag:'total_power'}});
   const {terrainSlotIndex:_suppressedTerrain,...withoutTerrain}=participant;
   resolvedModifiers.push(...getTotalPowerBreakdowns(state, blasphemer.length ? withoutTerrain : participant, powerBeforeTotalModifiers,paidAdditions));
-  const rawTotalModifier = resolvedModifiers.reduce((sum, modifier) => sum + modifier.value, 0);
-  const rawTotal = participant.totalPower + rawTotalModifier;
-  if (rawTotal < 0) {
-    resolvedModifiers.push({
-      source: 'rule',
-      label: '合计威力保底归零',
-      value: -rawTotal,
-      payload: { kind: 'modifier', sourceType: 'rule', sourceId: 'rule.total-power-floor', targetTag: 'total_power' },
-    });
-  }
   const totalModifier = resolvedModifiers.reduce((sum, modifier) => sum + modifier.value, 0);
-  const effectivePower = participant.totalPower + totalModifier;
-  if (effectivePower < 0 || !Number.isSafeInteger(effectivePower)) {
+  const effectivePower = Math.max(0, participant.totalPower + totalModifier);
+  if (!Number.isSafeInteger(effectivePower)) {
     throw new Error(`Power conservation violated for ${participant.playerId}`);
   }
 
@@ -753,6 +743,7 @@ function buildParticipantBreakdown(
     playerId: participant.playerId,
     basePower: participant.totalPower,
     totalModifier,
+    // Keep signed modifiers for the breakdown; only the final participant total has a floor.
     effectivePower,
     modifiers: resolvedModifiers,
   };

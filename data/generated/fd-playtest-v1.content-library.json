@@ -45664,20 +45664,7 @@
               }
             ],
             "cost": [],
-            "ruleModifiers": [
-              {
-                "id": "x-power-from-luck-in-discard",
-                "printedClause": "X为你弃牌堆中幸运牌的数量×5（至多为15）。",
-                "operation": "set",
-                "rule": "card.currentPower",
-                "scope": {
-                  "object": "source_card"
-                },
-                "value": {
-                  "formulaRef": "cardFace.basePower"
-                }
-              }
-            ],
+            "ruleModifiers": [],
             "creates": [],
             "lifecycle": {
               "starts": "immediate",
@@ -108863,11 +108850,11 @@
       "master.goredolf": "master.goredolf.command-spell",
       "master.ryuunosuke": "master.ryuunosuke.command-spell"
     },
-    "definitionHash": "a5b37fbac1529a5d9f89508436f42fd96a4b2b3d98b4c9ce7ba5b7542b410d8f",
+    "definitionHash": "e4b4cd67e95d9e799e1ce6aa84e4d8004f5edfa9a888d4f73ef57533946bddf6",
     "contentIdentity": {
       "packId": "fd-playtest-v1",
       "version": 1,
-      "definitionHash": "a5b37fbac1529a5d9f89508436f42fd96a4b2b3d98b4c9ce7ba5b7542b410d8f"
+      "definitionHash": "e4b4cd67e95d9e799e1ce6aa84e4d8004f5edfa9a888d4f73ef57533946bddf6"
     },
     "sourceMap": {
       "master.kayneth.skill.double-master": {
