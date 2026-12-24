@@ -32,7 +32,8 @@ import { selectAiDraftPair, type DraftCandidate } from './ai/draft';
 import { shouldKeepTimedAttackAtCleanup } from './ability/timed-attack-retention';
 import { isAcceptedDefinitionDeclarationDeckAbility } from './ability/definition-declaration-deck-capability';
 import {classifyIndiaRoundCleanup,commitIndiaRoundCleanup,currentIndiaCycle,currentEraValue,indiaEventCatalogue,indiaEventDefinition,optedIndiaRestoreIds} from './ability/peperoncino-era-cycle';
-import {emperorResidueActive, returnBeastToDiscard, validBeastCustodyForRestore} from './ability/chaos-beast-deck';
+import {emperorResidueActive, isBeastPoolCard, returnBeastToDiscard, validBeastCustodyForRestore} from './ability/chaos-beast-deck';
+import { isAmakusaEventPowerInitializer } from './ability/event-removal-power';
 import { isAcceptedOriginStillnessPrintedCostAbility } from './ability/origin-stillness-printed-cost-capability';
 import { workshopActive } from './ability/taiga-stamps';
 import { situationById, climaxSituations, nonClimaxSituations, type MatchSituationDefinition } from './core/match-situations';
@@ -6639,17 +6640,19 @@ export class MatchSession {
       const abilities = (Array.isArray(definition?.abilities) ? definition.abilities : []) as Array<{ kind?: string; lifecycle?: { duration?: string; rounds?: number; cleanup?: string } }>;
       const playedRound = this.state.abilityRuntime?.cardState[card.instanceId]?.playedRound;
       const cardState = this.state.abilityRuntime?.cardState[card.instanceId];
-      const shouldRemainActive = coreEventRetainedAt(this.state,card)!==undefined || shouldKeepTimedAttackAtCleanup(this.state, card) ||
+      const isBeast = isBeastPoolCard(this.state, card);
+      const shouldRemainActive = !isBeast && (coreEventRetainedAt(this.state,card)!==undefined || shouldKeepTimedAttackAtCleanup(this.state, card) ||
         (cardState?.active === true && (cardState?.residualUntilBattleLoss === true ||
         bazettSwordPrivileges(this.state,card.instanceId).residual)) || abilities.some((ability) => {
         if (ability.kind !== 'residual') return false;
+        if (isAmakusaEventPowerInitializer(card.definitionId, ability)) return false;
         const cleanup = String(ability.lifecycle?.cleanup ?? '');
         if (!['discard_at_round_end', 'close_at_round_end'].includes(cleanup)) return true;
         if (ability.lifecycle?.duration === 'round_count' && Number.isInteger(ability.lifecycle.rounds) && Number(ability.lifecycle.rounds) >= 2 && playedRound !== undefined) {
           return this.state.round.roundNumber < playedRound + Number(ability.lifecycle.rounds) - 1;
         }
         return false;
-      });
+      }));
       if (cardState?.attributeOverrideExpiresAtRound === this.state.round.roundNumber) {
         delete cardState.attributeOverrides;
         delete cardState.attributeOverrideExpiresAtRound;

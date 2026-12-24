@@ -34,10 +34,18 @@ it('ordinary Taiga: grants the earned stamps, pays once per grant and settles he
     const grant = session.dispatchPlayerAction(pid, { type: 'activate_ability', cardInstanceId: src.instanceId, abilityId: ability });
     assert.ok(grant.ok, JSON.stringify(grant));
     owner.mana = 12;
+    owner.locationId = 'magic_workshop';
     const gained = s.cards.find(c => c.definitionId === raw.id + '.skill.ascension');
     s.modeState = { ...s.modeState, cardPlayForbids: [], closedLocations: [], actionTurns: { version: 1, round: phase.roundNumber, byPlayer: { [pid]: { movement: 'skipped', regularPlay: 'pending' } } } };
     assert.equal(workshopActive(s, 'magic_workshop'), false);
-    const paid = session.dispatchPlayerAction(pid, { type: 'play_card', cardInstanceId: gained.instanceId });
+    const staged = session.dispatchPlayerAction(pid, { type: 'stage_attack_card', cardInstanceId: gained.instanceId });
+    assert.ok(staged.ok, JSON.stringify(staged));
+    const filler = staged.view.legalActions.find(a => a.type === 'stage_attack_card' && a.faceDown === true);
+    if (filler && !staged.view.legalActions.some(a => a.type === 'confirm_staged_attack')) {
+        const secondStage = session.dispatchPlayerAction(pid, filler);
+        assert.ok(secondStage.ok, JSON.stringify(secondStage));
+    }
+    const paid = session.dispatchPlayerAction(pid, { type: 'confirm_staged_attack' });
     assert.ok(paid.ok, JSON.stringify(paid));
     const opp = s.players.find(p => p.id !== pid), second = s.players.find(p => p.id !== pid && p.id !== opp.id);
     for (const p of s.players)
@@ -58,7 +66,7 @@ it('ordinary Taiga: grants the earned stamps, pays once per grant and settles he
     const asc = s.cards.find(c => c.definitionId === 'master.taiga.skill.ascension');
     assert.ok(asc);
     const W = { workshopActive };
-    assert.equal(asc.zone, 'field');
+    assert.equal(asc.zone, 'attack_area');
     assert.equal(W.workshopActive(s, 'magic_workshop'), true);
     assert.equal(W.workshopActive(s, 'recon'), false);
     s.currentSituationCardId = 'situation.heavens_cup';
