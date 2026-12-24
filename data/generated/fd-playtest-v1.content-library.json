@@ -4911,9 +4911,9 @@
             "copies": 1
           },
           {
-            "entryType": "basic",
-            "attribute": "agility",
-            "printedValue": 2,
+            "entryType": "named",
+            "attribute": "special",
+            "cardId": "basic.preparation",
             "copies": 1
           },
           {
@@ -4955,9 +4955,9 @@
         ],
         "attributeCounts": {
           "strength": 2,
-          "agility": 4,
+          "agility": 3,
           "magecraft": 4,
-          "special": 2
+          "special": 3
         }
       },
       "skillCardIds": [
@@ -107613,7 +107613,7 @@
       "servant.hokusai": [
         "card.cardb1",
         "card.cardb2",
-        "card.cardq2",
+        "basic.preparation",
         "card.cardq3",
         "card.cardq3",
         "card.cardq4",
@@ -108863,11 +108863,11 @@
       "master.goredolf": "master.goredolf.command-spell",
       "master.ryuunosuke": "master.ryuunosuke.command-spell"
     },
-    "definitionHash": "a5b37fbac1529a5d9f89508436f42fd96a4b2b3d98b4c9ce7ba5b7542b410d8f",
+    "definitionHash": "65a0783c7825c021c39710929fa47b3a8e180adaf762b830df7ce160982cbebc",
     "contentIdentity": {
       "packId": "fd-playtest-v1",
       "version": 1,
-      "definitionHash": "a5b37fbac1529a5d9f89508436f42fd96a4b2b3d98b4c9ce7ba5b7542b410d8f"
+      "definitionHash": "65a0783c7825c021c39710929fa47b3a8e180adaf762b830df7ce160982cbebc"
     },
     "sourceMap": {
       "master.kayneth.skill.double-master": {
