@@ -627,18 +627,21 @@ function totalPowerModifierLabel(
   state: GameState,
   participantId: string,
   sourceCardId: string,
-  controllerId: string,
-  delta: number,
+  value: number,
 ): string {
   const sourceCard = state.cards.find((card) => card.instanceId === sourceCardId);
+  const ongoingController = state.abilityRuntime?.ongoingEffects.find(
+    (entry) => entry.sourceCardId === sourceCardId,
+  )?.ruleModifiers.find((m) => m.definition.rule === 'battle.totalPower')?.controllerId;
+  const controllerId = ongoingController ?? sourceCard?.controllerPlayerId ?? sourceCard?.ownerPlayerId;
   const cardType = sourceCard ? state.abilityRuntime?.pack.cards[sourceCard.definitionId]?.cardType : undefined;
   if ((cardType === 'command_spell' || sourceCardId.endsWith('.command-spell')) && controllerId === participantId) {
-    return delta >= 0 ? 'total_power.command_spell' : 'total_power.command_spell_debuff';
+    return value >= 0 ? 'total_power.command_spell' : 'total_power.command_spell_debuff';
   }
   if (controllerId === participantId) {
-    return delta >= 0 ? 'total_power.self_buff' : 'total_power.self_debuff';
+    return value >= 0 ? 'total_power.self_buff' : 'total_power.self_debuff';
   }
-  return delta >= 0 ? 'total_power.other_buff' : 'total_power.other_debuff';
+  return value >= 0 ? 'total_power.other_buff' : 'total_power.other_debuff';
 }
 
 export function getTotalPowerBreakdowns(
@@ -678,7 +681,7 @@ export function getTotalPowerBreakdowns(
       if (blocksOpponentPowerReduction(state,participant.playerId,modifier.controllerId,0,raw)) continue;
       out.push({
         source: "skill",
-        label: totalPowerModifierLabel(state, participant.playerId, ongoing.sourceCardId, modifier.controllerId, raw),
+        label: `${ongoing.sourceCardId}.total_power`,
         value: raw,
         payload: {
           kind: "modifier",
@@ -692,11 +695,10 @@ export function getTotalPowerBreakdowns(
   let currentPower = out.reduce((total, modifier) => total + modifier.value, powerBeforeTotalModifiers);
   for (const setting of settings.sort((left, right) => left.order - right.order)) {
     if (blocksOpponentPowerReduction(state,participant.playerId,setting.controllerId,currentPower,setting.value)) continue;
-    const delta = setting.value - currentPower;
     out.push({
       source: "skill",
-      label: totalPowerModifierLabel(state, participant.playerId, setting.sourceId, setting.controllerId, delta),
-      value: delta,
+      label: `${setting.sourceId}.total_power`,
+      value: setting.value - currentPower,
       payload: { kind: "modifier", sourceType: "skill", sourceId: `${setting.sourceId}.total_power`, targetTag: "total_power" },
     });
     currentPower = setting.value;
@@ -733,27 +735,14 @@ function buildParticipantBreakdown(
       sourceType:'skill',sourceId:o.sourceCardId,targetTag:'total_power'}});
   const {terrainSlotIndex:_suppressedTerrain,...withoutTerrain}=participant;
   resolvedModifiers.push(...getTotalPowerBreakdowns(state, blasphemer.length ? withoutTerrain : participant, powerBeforeTotalModifiers,paidAdditions));
-  const rawTotalModifier = resolvedModifiers.reduce((sum, modifier) => sum + modifier.value, 0);
-  const rawTotal = participant.totalPower + rawTotalModifier;
-  if (rawTotal < 0) {
-    resolvedModifiers.push({
-      source: 'rule',
-      label: '合计威力保底归零',
-      value: -rawTotal,
-      payload: { kind: 'modifier', sourceType: 'rule', sourceId: 'rule.total-power-floor', targetTag: 'total_power' },
-    });
-  }
   const totalModifier = resolvedModifiers.reduce((sum, modifier) => sum + modifier.value, 0);
-  const effectivePower = participant.totalPower + totalModifier;
-  if (effectivePower < 0 || !Number.isSafeInteger(effectivePower)) {
-    throw new Error(`Power conservation violated for ${participant.playerId}`);
-  }
 
   return {
     playerId: participant.playerId,
     basePower: participant.totalPower,
     totalModifier,
-    effectivePower,
+    // Keep signed modifiers for the breakdown; only the final participant total has a floor.
+    effectivePower: Math.max(0, participant.totalPower + totalModifier),
     modifiers: resolvedModifiers,
   };
 }
@@ -884,7 +873,14 @@ export function projectCurrentPlayerPowerBreakdowns(
           ...modifierSubtotals(b.modifiers),
           totalModifier: b.totalModifier,
           effectivePower: b.effectivePower,
-          modifiers: b.modifiers.map(m => ({ source: m.source, label: m.label, value: m.value })),
+          modifiers: b.modifiers.map(m => ({
+            source: m.source,
+            label: m.label,
+            ...(m.payload?.targetTag === 'total_power' && m.label.endsWith('.total_power')
+              ? { displayLabel: totalPowerModifierLabel(state, player.id, m.label.slice(0, -'.total_power'.length), m.value) }
+              : {}),
+            value: m.value,
+          })),
         };
       }
     } catch (error) {

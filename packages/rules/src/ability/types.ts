@@ -852,7 +852,7 @@ export interface BattlePowerBreakdownProjection extends BattlePowerSubtotals {
   basePower: number;
   totalModifier: number;
   effectivePower: number;
-  modifiers: Array<{ source: string; label: string; value: number }>;
+  modifiers: Array<{ source: string; label: string; displayLabel?: string; value: number }>;
 }
 export interface DerivedReferenceCardView {
   ownerPlayerId: PlayerId;
