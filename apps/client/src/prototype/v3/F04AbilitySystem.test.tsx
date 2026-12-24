@@ -69,6 +69,7 @@ function buildF04TestFixtureArchive() {
           {
             id: 'skill-passive-action-vp',
             kind: 'passive',
+            printedClause: '被动/行动阶段：消耗2点魔力，获得1点VP。',
             activation: {
               phase: 'action',
               opens: 'controller_action_window',
@@ -146,6 +147,7 @@ function buildF04TestFixtureArchive() {
           {
             id: 'variable-pay-x-vp',
             kind: 'passive',
+            printedClause: '被动/行动阶段：支付X点魔力（1~3），获得1点VP。',
             activation: {
               phase: 'action',
               opens: 'controller_action_window',
