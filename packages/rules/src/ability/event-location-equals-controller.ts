@@ -36,7 +36,7 @@ export function eventLocationEqualsController(
   controllerId: PlayerId,
   event: AbilityEvent | undefined,
 ): boolean {
-  if (!event || event.type !== MOVEMENT_EVENT_TYPE ||
+  if (!event || (event.type !== MOVEMENT_EVENT_TYPE && event.type !== 'after_player_deployed_to_location') ||
       typeof event.locationId !== 'string' || event.locationId.length === 0) return false;
 
   const controller = state.players.find((player) => player.id === controllerId);

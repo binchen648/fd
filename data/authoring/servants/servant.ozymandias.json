@@ -118,6 +118,35 @@
           }
         },
         {
+          "id": "sc-ozymandias-2.on-opponent-deploy",
+          "kind": "forced_trigger",
+          "printedClause": "残留：当你的对手进入你所在的战场时，失去2点魔力。",
+          "activation": {
+            "trigger": "after_player_deployed_to_location",
+            "requiresSourceState": "active"
+          },
+          "conditions": [
+            {
+              "type": "event_player_is_opponent"
+            },
+            {
+              "type": "event_location_equals_controller"
+            },
+            {
+              "type": "controller_at_battlefield"
+            }
+          ],
+          "effects": [
+            {
+              "type": "drain_entering_opponent_mana",
+              "amount": 2
+            }
+          ],
+          "execution": {
+            "mode": "automatic"
+          }
+        },
+        {
           "id": "sc-ozymandias-2.on-battle-loss",
           "kind": "forced_trigger",
           "printedClause": "当你战败时，与你位于同一地点的所有玩家获得3点魔力，然后关闭此牌。",

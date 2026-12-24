@@ -26926,6 +26926,43 @@
                 "skip-ability"
               ]
             }
+          },
+          {
+            "id": "drain-command.deploy-miyama",
+            "kind": "forced_trigger",
+            "printedClause": "进入深山町时，获得1点魔力。",
+            "activation": {
+              "trigger": "after_player_deployed_to_location",
+              "eventLocationId": "miyama_town"
+            },
+            "conditions": [],
+            "targets": [],
+            "effects": [
+              {
+                "type": "adjust_mana",
+                "amount": 1
+              }
+            ],
+            "cost": [],
+            "ruleModifiers": [],
+            "creates": [],
+            "lifecycle": {},
+            "responseWindow": {
+              "order": "turn_order",
+              "passBehavior": "decline_this_window"
+            },
+            "limit": {},
+            "visibility": {},
+            "execution": {
+              "mode": "automatic",
+              "allowedOperations": [
+                "adjust-mana",
+                "adjust-victory-points",
+                "move-card",
+                "create-status",
+                "skip-ability"
+              ]
+            }
           }
         ],
         "mode": "automatic",
@@ -38475,6 +38512,86 @@
             "printedClause": "【兽】\n诱捕-进入你所在地点的对手-5合计威力直至回合结束。",
             "activation": {
               "trigger": "after_controller_enters_location",
+              "requiresSourceState": "active"
+            },
+            "conditions": [
+              {
+                "type": "source_owned"
+              },
+              {
+                "type": "or",
+                "conditions": [
+                  {
+                    "type": "source_card_in_zone",
+                    "zone": "attack_area"
+                  },
+                  {
+                    "type": "source_card_in_zone",
+                    "zone": "field"
+                  }
+                ]
+              },
+              {
+                "type": "event_player_is_opponent"
+              },
+              {
+                "type": "event_location_equals_controller"
+              }
+            ],
+            "targets": [
+              {
+                "id": "mover",
+                "type": "player",
+                "selector": "all_players",
+                "selection": "all",
+                "count": {
+                  "min": 0,
+                  "max": 1
+                },
+                "constraints": [
+                  {
+                    "type": "event_player_is_controller"
+                  }
+                ]
+              }
+            ],
+            "effects": [
+              {
+                "type": "create_modifier",
+                "targetRef": "mover",
+                "modifier": {
+                  "type": "power_bonus",
+                  "operation": "add",
+                  "aggregate": "total",
+                  "amount": -5,
+                  "duration": "this_round",
+                  "scope": {
+                    "subject": "explicit_ids"
+                  }
+                }
+              }
+            ],
+            "cost": [],
+            "ruleModifiers": [],
+            "creates": [],
+            "lifecycle": {},
+            "responseWindow": {
+              "order": "turn_order",
+              "passBehavior": "decline_this_window"
+            },
+            "limit": {},
+            "visibility": {},
+            "execution": {
+              "mode": "automatic",
+              "allowedOperations": []
+            }
+          },
+          {
+            "id": "chaos.s5.shadow-deploy",
+            "kind": "forced_trigger",
+            "printedClause": "【兽】\n诱捕-进入你所在地点的对手-5合计威力直至回合结束。",
+            "activation": {
+              "trigger": "after_player_deployed_to_location",
               "requiresSourceState": "active"
             },
             "conditions": [
@@ -52204,6 +52321,47 @@
             }
           },
           {
+            "id": "sc-barghest-3.close-on-deploy-workshop",
+            "kind": "forced_trigger",
+            "printedClause": "残留：当你进入魔术工房时，关闭此牌。",
+            "activation": {
+              "trigger": "after_player_deployed_to_location",
+              "requiresSourceState": "active"
+            },
+            "conditions": [
+              {
+                "type": "event_location_is",
+                "locationId": "magic_workshop"
+              }
+            ],
+            "targets": [],
+            "effects": [
+              {
+                "type": "close_source_card"
+              }
+            ],
+            "cost": [],
+            "ruleModifiers": [],
+            "creates": [],
+            "lifecycle": {},
+            "responseWindow": {
+              "order": "turn_order",
+              "passBehavior": "decline_this_window"
+            },
+            "limit": {},
+            "visibility": {},
+            "execution": {
+              "mode": "automatic",
+              "allowedOperations": [
+                "adjust-mana",
+                "adjust-victory-points",
+                "move-card",
+                "create-status",
+                "skip-ability"
+              ]
+            }
+          },
+          {
             "id": "servant.barghest.skill.sc-barghest-3.action-turn-start-draw",
             "kind": "forced_trigger",
             "printedClause": "你的行动阶段开始时抽2张牌，你本回合仅可打出这2张牌。",
@@ -55418,6 +55576,53 @@
             "printedClause": "残留：当你的对手进入你所在的战场时，失去2点魔力。",
             "activation": {
               "trigger": "after_controller_enters_location",
+              "requiresSourceState": "active"
+            },
+            "conditions": [
+              {
+                "type": "event_player_is_opponent"
+              },
+              {
+                "type": "event_location_equals_controller"
+              },
+              {
+                "type": "controller_at_battlefield"
+              }
+            ],
+            "targets": [],
+            "effects": [
+              {
+                "type": "drain_entering_opponent_mana",
+                "amount": 2
+              }
+            ],
+            "cost": [],
+            "ruleModifiers": [],
+            "creates": [],
+            "lifecycle": {},
+            "responseWindow": {
+              "order": "turn_order",
+              "passBehavior": "decline_this_window"
+            },
+            "limit": {},
+            "visibility": {},
+            "execution": {
+              "mode": "automatic",
+              "allowedOperations": [
+                "adjust-mana",
+                "adjust-victory-points",
+                "move-card",
+                "create-status",
+                "skip-ability"
+              ]
+            }
+          },
+          {
+            "id": "sc-ozymandias-2.on-opponent-deploy",
+            "kind": "forced_trigger",
+            "printedClause": "残留：当你的对手进入你所在的战场时，失去2点魔力。",
+            "activation": {
+              "trigger": "after_player_deployed_to_location",
               "requiresSourceState": "active"
             },
             "conditions": [
@@ -82486,6 +82691,60 @@
             }
           },
           {
+            "id": "sc-jaguarman-2.recon-join-deploy",
+            "kind": "optional_trigger",
+            "printedClause": "被动：当你进入侦察时，可以将此牌加入攻击。",
+            "activation": {
+              "trigger": "after_player_deployed_to_location"
+            },
+            "conditions": [
+              {
+                "type": "event_player_is_controller"
+              },
+              {
+                "type": "event_location_is",
+                "locationId": "recon"
+              },
+              {
+                "type": "source_card_in_zone",
+                "zone": "skill"
+              }
+            ],
+            "targets": [],
+            "effects": [
+              {
+                "type": "move_card",
+                "target": "this_card",
+                "to": {
+                  "zone": "attack_area",
+                  "owner": "controller"
+                },
+                "activate": true
+              }
+            ],
+            "cost": [],
+            "ruleModifiers": [],
+            "creates": [],
+            "lifecycle": {},
+            "responseWindow": {
+              "opens": "after_player_deployed_to_location",
+              "order": "turn_order",
+              "passBehavior": "decline_this_window"
+            },
+            "limit": {},
+            "visibility": {},
+            "execution": {
+              "mode": "automatic",
+              "allowedOperations": [
+                "adjust-mana",
+                "adjust-victory-points",
+                "move-card",
+                "create-status",
+                "skip-ability"
+              ]
+            }
+          },
+          {
             "id": "sc-jaguarman-2.close-after-opposed-combat",
             "kind": "forced_trigger",
             "printedClause": "残留：与对手战斗后，关闭此牌。",
@@ -108854,11 +109113,11 @@
       "master.goredolf": "master.goredolf.command-spell",
       "master.ryuunosuke": "master.ryuunosuke.command-spell"
     },
-    "definitionHash": "cb198039de4bc0c41724d310e4dbbf9b425516700419431cf1e30c1d3974b5b7",
+    "definitionHash": "9d1bc549d4ec868c3fb6e3cb47c57ed965e6b28b1932e151e70c83a3e30f10f6",
     "contentIdentity": {
       "packId": "fd-playtest-v1",
       "version": 1,
-      "definitionHash": "cb198039de4bc0c41724d310e4dbbf9b425516700419431cf1e30c1d3974b5b7"
+      "definitionHash": "9d1bc549d4ec868c3fb6e3cb47c57ed965e6b28b1932e151e70c83a3e30f10f6"
     },
     "sourceMap": {
       "master.kayneth.skill.double-master": {
@@ -108999,6 +109258,13 @@
         "cardIndex": 0,
         "abilityIndex": 0,
         "path": "archives[1].cards[0].abilities[0]"
+      },
+      "master.shinji.skill.drain-command#drain-command.deploy-miyama": {
+        "archiveId": "master.shinji",
+        "archiveIndex": 1,
+        "cardIndex": 0,
+        "abilityIndex": 1,
+        "path": "archives[1].cards[0].abilities[1]"
       },
       "master.shinji.skill.useless-person": {
         "archiveId": "master.shinji",
@@ -111199,6 +111465,13 @@
         "cardIndex": 4,
         "abilityIndex": 0,
         "path": "archives[26].cards[4].abilities[0]"
+      },
+      "master.chaos.skill.s5#chaos.s5.shadow-deploy": {
+        "archiveId": "master.chaos",
+        "archiveIndex": 26,
+        "cardIndex": 4,
+        "abilityIndex": 1,
+        "path": "archives[26].cards[4].abilities[1]"
       },
       "master.chaos.skill.s6": {
         "archiveId": "master.chaos",
@@ -113435,19 +113708,26 @@
         "abilityIndex": 0,
         "path": "archives[48].cards[1].abilities[0]"
       },
-      "servant.barghest.skill.sc-barghest-3#servant.barghest.skill.sc-barghest-3.action-turn-start-draw": {
+      "servant.barghest.skill.sc-barghest-3#sc-barghest-3.close-on-deploy-workshop": {
         "archiveId": "servant.barghest",
         "archiveIndex": 48,
         "cardIndex": 1,
         "abilityIndex": 1,
         "path": "archives[48].cards[1].abilities[1]"
       },
-      "servant.barghest.skill.sc-barghest-3#servant.barghest.skill.sc-barghest-3.discard-non-special-play-skill": {
+      "servant.barghest.skill.sc-barghest-3#servant.barghest.skill.sc-barghest-3.action-turn-start-draw": {
         "archiveId": "servant.barghest",
         "archiveIndex": 48,
         "cardIndex": 1,
         "abilityIndex": 2,
         "path": "archives[48].cards[1].abilities[2]"
+      },
+      "servant.barghest.skill.sc-barghest-3#servant.barghest.skill.sc-barghest-3.discard-non-special-play-skill": {
+        "archiveId": "servant.barghest",
+        "archiveIndex": 48,
+        "cardIndex": 1,
+        "abilityIndex": 3,
+        "path": "archives[48].cards[1].abilities[3]"
       },
       "servant.barghest.skill.sc-barghest-1": {
         "archiveId": "servant.barghest",
@@ -113909,12 +114189,19 @@
         "abilityIndex": 2,
         "path": "archives[55].cards[0].abilities[2]"
       },
-      "servant.ozymandias.skill.sc-ozymandias-2#sc-ozymandias-2.on-battle-loss": {
+      "servant.ozymandias.skill.sc-ozymandias-2#sc-ozymandias-2.on-opponent-deploy": {
         "archiveId": "servant.ozymandias",
         "archiveIndex": 55,
         "cardIndex": 0,
         "abilityIndex": 3,
         "path": "archives[55].cards[0].abilities[3]"
+      },
+      "servant.ozymandias.skill.sc-ozymandias-2#sc-ozymandias-2.on-battle-loss": {
+        "archiveId": "servant.ozymandias",
+        "archiveIndex": 55,
+        "cardIndex": 0,
+        "abilityIndex": 4,
+        "path": "archives[55].cards[0].abilities[4]"
       },
       "servant.ozymandias.skill.sc-ozymandias-1": {
         "archiveId": "servant.ozymandias",
@@ -117905,26 +118192,33 @@
         "abilityIndex": 0,
         "path": "archives[115].cards[1].abilities[0]"
       },
-      "servant.jaguarman.skill.sc-jaguarman-2#sc-jaguarman-2.close-after-opposed-combat": {
+      "servant.jaguarman.skill.sc-jaguarman-2#sc-jaguarman-2.recon-join-deploy": {
         "archiveId": "servant.jaguarman",
         "archiveIndex": 115,
         "cardIndex": 1,
         "abilityIndex": 1,
         "path": "archives[115].cards[1].abilities[1]"
       },
-      "servant.jaguarman.skill.sc-jaguarman-2#sc-jaguarman-2.moved-or-redeployed-power": {
+      "servant.jaguarman.skill.sc-jaguarman-2#sc-jaguarman-2.close-after-opposed-combat": {
         "archiveId": "servant.jaguarman",
         "archiveIndex": 115,
         "cardIndex": 1,
         "abilityIndex": 2,
         "path": "archives[115].cards[1].abilities[2]"
       },
-      "servant.jaguarman.skill.sc-jaguarman-2#sc-jaguarman-2.residual-lifecycle": {
+      "servant.jaguarman.skill.sc-jaguarman-2#sc-jaguarman-2.moved-or-redeployed-power": {
         "archiveId": "servant.jaguarman",
         "archiveIndex": 115,
         "cardIndex": 1,
         "abilityIndex": 3,
         "path": "archives[115].cards[1].abilities[3]"
+      },
+      "servant.jaguarman.skill.sc-jaguarman-2#sc-jaguarman-2.residual-lifecycle": {
+        "archiveId": "servant.jaguarman",
+        "archiveIndex": 115,
+        "cardIndex": 1,
+        "abilityIndex": 4,
+        "path": "archives[115].cards[1].abilities[4]"
       },
       "servant.jaguarman.skill.sc-jaguarman-3": {
         "archiveId": "servant.jaguarman",
