@@ -106,6 +106,8 @@ describe('A-F05-P0-PROJECTIONS: RFC-F05-PLAY, RFC-F05-ABILITY, RFC-F05-EXPOSURE'
     expect(session.dispatchPlayerAction('p1', { type: 'cancel_staged_attack' }).ok).toBe(true);
 
     // Activate per_game ability -> usageState becomes exhausted_for_match and survives next round
+    // Model an already disclosed skill at the action boundary; the earlier private projection remains unmodified.
+    state.cards.find(c=>c.instanceId==='p1-skill')!.visibility={scope:'public'};
     const act = session.dispatchPlayerAction('p1', { type: 'activate_ability', cardInstanceId: 'p1-skill', abilityId: 'once-per-game-skill.action' });
     expect(act.ok, JSON.stringify(act.rejection)).toBe(true);
     rules.advanceAbilityPhase(state, 'action', 2);

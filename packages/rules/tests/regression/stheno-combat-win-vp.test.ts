@@ -18,6 +18,7 @@ function setupSthenoBattle() {
     startingServantIds: ['servant.stheno', 'servant.artoriac', 'servant.drake', 'servant.achilles', 'servant.artoria-alt', 'servant.ereshkigal', 'servant.tomoe'],
   }));
   const s = session.state;
+  s.modeState={...s.modeState,cardPlayForbids:[]};
   const sthenoPlayer = s.players.find(p => p.servantCardId === 'servant.stheno')!;
   const opponent = s.players.find(p => p.id !== sthenoPlayer.id)!;
   sthenoPlayer.locationId = 'shinto';

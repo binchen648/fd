@@ -82,7 +82,7 @@ function archive() {
 
 function addInstance(state: GameState, instanceId: string, definitionId: string, playerId: string, zone: string) {
   state.cards.push({ instanceId, definitionId, ownerPlayerId: playerId, controllerPlayerId: playerId, zone,
-    visibility: zone === 'field' ? { scope: 'public' } : { scope: 'owner_only', ownerPlayerId: playerId } } as any);
+    visibility: zone === 'field' || zone === 'skill' ? { scope: 'public' } : { scope: 'owner_only', ownerPlayerId: playerId } } as any);
 }
 
 function setup() {

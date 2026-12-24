@@ -17,7 +17,7 @@ it.each(cases)('projects committed public feedback from $servant, not its privat
   const source=state.cards.find(c=>c.definitionId===scenario.definition && c.controllerPlayerId===me.id)!;
   expect(source).toBeDefined();
   state.round.activePhase='battle';state.round.prioritySeat=me.seat;
-  state.eventPlacements=[];state.currentSituationModifiers=[];
+  state.eventPlacements=[];state.currentSituationModifiers=[];state.modeState={...state.modeState,cardPlayForbids:[]};
   for(const p of state.players) p.locationId=p===me||p===subject?'miyama_town':'magic_workshop';
   source.zone='attack_area';source.visibility={scope:'public'};
   state.abilityRuntime!.cardState[source.instanceId]={active:true,faceDown:false,playedRound:state.round.roundNumber};

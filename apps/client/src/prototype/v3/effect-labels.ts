@@ -22,6 +22,12 @@ export function effectText(text: string, fallback: string): string {
 
 const sources = new Map(Object.entries({
   skill:'技能修正', situation:'局势修正', event:'事件修正', location:'地点修正',
+  'total_power.command_spell':'令咒加战',
+  'total_power.command_spell_debuff':'令咒减战',
+  'total_power.self_buff':'自身效果加战',
+  'total_power.self_debuff':'自身效果减战',
+  'total_power.other_buff':'他人效果加战',
+  'total_power.other_debuff':'他人效果减战',
 }));
 
 export function modifierLabel(label: string, source?: string) {

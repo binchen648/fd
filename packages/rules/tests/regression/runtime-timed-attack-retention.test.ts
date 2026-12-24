@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { referenceSevenMasters, referenceSevenServants } from '../acceptance/seven-roster-test-helpers';
+import { createPostOpeningSession, humans, referenceSevenMasters, referenceSevenServants } from '../acceptance/seven-roster-test-helpers';
 import { createMatchSession, restoreMatchSession } from '../../src/match-session';
 import { loadAuthoringJson } from '../../src/ability/loader';
 import { getEffectiveCardAttributes } from '../../src/ability/card-instance-state';
@@ -7,10 +7,10 @@ import irisviel from '../../../../data/authoring-candidates/master-legacy-ascens
 import kaynethPartial from '../../../../data/authoring-candidates/master-legacy-ascensions/master.kayneth.ascension.card.json';
 
 import {
-  hasTimedAttackRetention, installTimedAttackRetention, IRISVIEL_RETAIN_ATTACK, KAYNETH_RETAIN_ATTACK,
+  hasTimedAttackRetention, installTimedAttackRetention, IRISVIEL_RETAIN_ATTACK, IRISVIEL_MAGIC_ATTACK, KAYNETH_RETAIN_ATTACK,
   shouldKeepTimedAttackAtCleanup, timedAttackRetentionCandidates,
 } from '../../src/ability/timed-attack-retention';
-import { advanceAbilityPhase, initializeAbilityRuntime, projectAbilityState } from '../../src/ability/interpreter';
+import { advanceAbilityPhase, calculateCardPower, initializeAbilityRuntime, initializeActionTurns, projectAbilityState } from '../../src/ability/interpreter';
 
 function setup(abilityId: string) {
   const masterId = abilityId === IRISVIEL_RETAIN_ATTACK ? 'master.irisviel' : 'master.kayneth';
@@ -167,3 +167,82 @@ it.each(['hidden', 'foreign-controller', 'discarded', 'altered-clause-shape'] as
   advanceAbilityPhase(state, 'cleanup');
   expect(state.abilityRuntime!.responseWindows.flatMap(w => w.choices).some(r => r.cardInstanceId === src)).toBe(false);
 });
+
+// Unmodified production pack, real Shakespeare unlock, then real attack play.
+const formalAuth = {persistenceSecret:'irisviel-active-source',persistenceScope:'formal-irisviel'};
+function formalLifeGrant() {
+  const room=createPostOpeningSession({...formalAuth,seed:63,preserveRosterOrder:true,humanPlayerIds:humans,
+    startingMasterIds:['master.irisviel','master.shinji','master.kiritsugu','master.maiya','master.kayneth','master.gatou','master.olga-marie'],
+    startingServantIds:['servant.shakespeare',...referenceSevenServants.slice(1)]});
+  const s=room.state;
+  s.eventPlacements=[];s.currentSituationModifiers=[];
+  Object.assign(s.modeState!,{cardPlayForbids:[],closedLocations:[]});
+  for(const p of s.players){p.locationId=p.seat<=2?'miyama_town':'shinto';p.mana=12;}
+  advanceAbilityPhase(s,'action',2);s.round.prioritySeat=1;initializeActionTurns(s);
+  const unlock=s.cards.find(c=>c.ownerPlayerId==='p1'&&c.definitionId==='servant.shakespeare.skill.sc-shakespeare-2')!;
+  const use=room.dispatchPlayerAction('p1',{type:'activate_ability',cardInstanceId:unlock.instanceId,abilityId:'sc-shakespeare-2.role-reversal'});
+  expect(use.ok,JSON.stringify(use.rejection)).toBe(true);
+  const source=s.cards.find(c=>c.ownerPlayerId==='p1'&&c.definitionId==='master.irisviel.skill.ascension')!;
+  expect(source).toMatchObject({zone:'skill',generatedBy:unlock.instanceId,visibility:{scope:'owner_only',ownerPlayerId:'p1'}});
+  expect(s.abilityRuntime!.cardState[source.instanceId]).toMatchObject({active:false,faceDown:false});
+  return {room,id:source.instanceId};
+}
+type LifeRoom=ReturnType<typeof formalLifeGrant>['room'];
+const lifeCommand=(id:string)=>({type:'activate_ability' as const,cardInstanceId:id,abilityId:IRISVIEL_MAGIC_ATTACK});
+function lifeBattle(room:LifeRoom) {advanceAbilityPhase(room.state,'battle',2);room.state.round.prioritySeat=1;}
+function checkUnavailableLifeGrant(room:LifeRoom,id:string){
+  const cmd=lifeCommand(id);
+  const offered=room.getPlayerView('p1').legalActions.some(a=>a.type==='activate_ability'&&a.cardInstanceId===id&&a.abilityId===cmd.abilityId);
+  const before=JSON.stringify(room.state);
+  const result=room.dispatchPlayerAction('p1',cmd);
+  expect({offered,accepted:result.ok}).toEqual({offered:false,accepted:false});
+  expect(JSON.stringify(room.state)).toBe(before);
+}
+function playFormalLifeGrant(room:LifeRoom,id:string){
+  const s=room.state;
+  const basic=s.cards.find(c=>c.ownerPlayerId==='p1'&&c.zone==='hand'&&s.abilityRuntime!.pack.cards[c.definitionId]?.cardType==='basic_attack')!;
+  expect(basic).toBeDefined();
+  const send=(cmd:Parameters<LifeRoom['dispatchPlayerAction']>[1])=>{
+    const r=room.dispatchPlayerAction('p1',cmd);expect(r.ok,JSON.stringify(r.rejection)).toBe(true);
+  };
+  send({type:'skip_normal_move'});
+  for(const cardInstanceId of [id,basic.instanceId])send({type:'stage_attack_card',cardInstanceId});
+  send({type:'confirm_staged_attack'});
+  expect(s.cards.find(c=>c.instanceId===id)).toMatchObject({zone:'attack_area',visibility:{scope:'public'}});
+  expect(s.abilityRuntime!.cardState[id]).toMatchObject({active:true,faceDown:false});
+  expect(s.abilityRuntime!.attackPlayFacts?.some(f=>f.instanceId===id&&!f.faceDown)).toBe(true);
+  return basic.instanceId;
+}
+it.each(['skill','hand'] as const)('formal Life Grant is unavailable before actual play from %s, including forced submission',zone=>{
+  const {room,id}=formalLifeGrant();
+  // Hand is a bounded zone variant of the real generated instance, not a fabricated card.
+  room.state.cards.find(c=>c.instanceId===id)!.zone=zone;
+  lifeBattle(room);checkUnavailableLifeGrant(room,id);
+},30000);
+it('formal Life Grant is available only after real confirmed play; a restored active source gains magic and power',()=>{
+  const {room,id}=formalLifeGrant();
+  const face=room.state.abilityRuntime!.pack.cards['master.irisviel.skill.ascension']!.cardFace;
+  expect(face).toMatchObject({typeLabel:'魔术',attributes:['魔术'],cost:2,basePower:4});
+  const target=playFormalLifeGrant(room,id);lifeBattle(room);
+  const restored=restoreMatchSession(room.serializeSession(),formalAuth);
+  const s=restored.state,cmd=lifeCommand(id);
+  expect(restored.getPlayerView('p1').legalActions).toContainEqual(expect.objectContaining(cmd));
+  const before=calculateCardPower(s,target).value;
+  const sourceBefore=calculateCardPower(s,id).value;
+  expect(getEffectiveCardAttributes(s,id)).toEqual(['魔术']);
+  const result=restored.dispatchPlayerAction('p1',cmd);
+  expect(result.ok,JSON.stringify(result.rejection)).toBe(true);
+  expect(getEffectiveCardAttributes(s,target)).toContain('魔术');
+  expect(calculateCardPower(s,target).value).toBe(before+1);
+  expect(getEffectiveCardAttributes(s,id)).toEqual(['魔术']);
+  expect(calculateCardPower(s,id).value).toBe(sourceBefore+1);
+},30000);
+it.each(['inactive','facedown','discard'] as const)('rejects the previously played formal Life Grant on %s source state',condition=>{
+  const {room,id}=formalLifeGrant();playFormalLifeGrant(room,id);lifeBattle(room);
+  // Bounded stale-command case after a genuine play; test source-state gate directly.
+  const cs=room.state.abilityRuntime!.cardState[id]!;
+  if(condition==='inactive')cs.active=false;
+  if(condition==='facedown')cs.faceDown=true;
+  if(condition==='discard'){cs.active=false;room.state.cards.find(c=>c.instanceId===id)!.zone='discard';}
+  checkUnavailableLifeGrant(room,id);
+},30000);

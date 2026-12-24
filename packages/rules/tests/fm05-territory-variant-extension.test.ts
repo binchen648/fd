@@ -52,8 +52,8 @@ function setup(ownerId = 'servant.gilles', cardId = 'servant.gilles.skill.sc-gil
     definitionId: cardId,
     ownerPlayerId: 'p1',
     controllerPlayerId: 'p1',
-    zone: 'skill',
-    visibility: { scope: 'owner_only', ownerPlayerId: 'p1' },
+    zone: 'attack_area',
+    visibility: { scope: 'public' },
   });
   state.abilityRuntime!.cardState[sourceId] = {
     active: true,

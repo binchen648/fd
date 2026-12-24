@@ -1,6 +1,6 @@
-import { referenceSevenMasters, referenceSevenServants } from '../acceptance/seven-roster-test-helpers';
+import { createPostOpeningSession, humans, referenceSevenMasters, referenceSevenServants } from '../acceptance/seven-roster-test-helpers';
 import { describe, expect, it } from 'vitest';
-import { createMatchSession } from '../../src/match-session';
+import { createMatchSession, restoreMatchSession } from '../../src/match-session';
 import { loadAuthoringJson } from '../../src/ability/loader';
 import { initializeAbilityRuntime, resolveEffect, advanceAbilityPhase, playAbilityCardBatch } from '../../src/ability/interpreter';
 import { restoreTrustedAuthoringFixtureSession } from '../trusted-authoring-fixture';
@@ -20,7 +20,7 @@ function setup(endWindow=false,copy=false){
  s.round.activePhase='advance';s.round.prioritySeat=1;
  for(const c of s.cards)if(c.controllerPlayerId==='p1'&&c.zone==='hand')c.zone='deck';
  const face='basic.strength.3';expect(s.abilityRuntime!.pack.cards[face]).toBeDefined();
- s.cards.push({instanceId:'hand-host',definitionId:'fixture.hand-host',ownerPlayerId:'p1',controllerPlayerId:'p1',zone:'skill',visibility:{scope:'owner_only',ownerPlayerId:'p1'}});
+ s.cards.push({instanceId:'hand-host',definitionId:'fixture.hand-host',ownerPlayerId:'p1',controllerPlayerId:'p1',zone:'skill',visibility:{scope:'public'}});
  s.abilityRuntime!.cardState['hand-host']={active:false,faceDown:false,playedRound:1};
  for(const id of ['visible-hand-0','visible-hand-1'])s.cards.push({instanceId:id,definitionId:face,ownerPlayerId:'p1',controllerPlayerId:'p1',zone:'hand',visibility:{scope:'owner_only',ownerPlayerId:'p1'}});
  s.cards.unshift({instanceId:'future-hand',definitionId:face,ownerPlayerId:'p1',controllerPlayerId:'p1',zone:'deck',visibility:{scope:'owner_only',ownerPlayerId:'p1'}});
@@ -35,7 +35,7 @@ describe('HAND-001 live current-round hand visibility',()=>{
   const session=setup();expect(publicHand(session)).toEqual([]);expect(activate(session).ok).toBe(true);
   for(const viewer of ['p1','p2','observer'])expect(publicHand(session,viewer)).toEqual(expect.arrayContaining(['visible-hand-0','visible-hand-1']));
   expect(session.getPlayerView('p2').cards.find(c=>c.instanceId==='visible-hand-0')).toMatchObject({publiclyVisible:true});
-  expect(session.getPlayerView('p2').cards.some(c=>c.instanceId==='hand-host')).toBe(false);
+  expect(session.getPlayerView('p2').cards.some(c=>c.instanceId==='hand-host')).toBe(true);
   expect(session.state.cards.find(c=>c.instanceId==='visible-hand-0')!.visibility.scope).toBe('owner_only');
  });
  it('reveals later native draws without changing physical visibility or other players private hands/decks',()=>{
@@ -120,4 +120,26 @@ describe('HAND-001 live current-round hand visibility',()=>{
  it.each([{owner:'any'},{zone:'deck'},{visibility:'owner_only'}])('rejects unsupported hand-visibility extension %j',change=>{
   const pack=raw();Object.assign(pack.cards[0]!.abilities[0]!.effects[0]!,change);expect(loadAuthoringJson(pack).report.length).toBeGreaterThan(0);
  });
+});
+
+
+it('publishes the actual Okita source when its legitimate hand-publicity ability commits, without exposing private deck cards',()=>{
+ const auth={persistenceSecret:'hand-visibility-okita',persistenceScope:'formal-source'};
+ const session=createPostOpeningSession({...auth,seed:20260907,preserveRosterOrder:true,startingServantIds:['servant.okita',...referenceSevenServants.slice(1)],humanPlayerIds:humans});
+ const s=session.state;
+ Object.assign(s.round,{activePhase:'advance',prioritySeat:1});s.eventPlacements=[];s.currentSituationModifiers=[];
+ s.modeState={...s.modeState,cardPlayForbids:[]};
+ const c=s.cards.find(c=>c.ownerPlayerId==='p1'&&c.definitionId==='servant.okita.skill.sc-okita-3')!;
+ const hand=s.cards.filter(c=>c.ownerPlayerId==='p1'&&c.zone==='hand').map(c=>c.instanceId);
+ const deck=s.cards.find(c=>c.ownerPlayerId==='p1'&&c.zone==='deck')!;
+ expect(hand.length).toBeGreaterThan(0);
+ expect(c.visibility.scope).toBe('owner_only');
+ expect(session.getPlayerView('p2').cards.some(x=>x.instanceId===c.instanceId)).toBe(false);
+ const result=session.dispatchPlayerAction('p1',{type:'activate_ability',cardInstanceId:c.instanceId,abilityId:'sc-okita-3.oath-haori'});
+ expect(result.ok,JSON.stringify(result.rejection)).toBe(true);
+ for(const room of [session,restoreMatchSession(session.serializeSession(),auth)])for(const viewer of ['p2','observer']){
+  expect(room.getPlayerView(viewer).cards.find(x=>x.instanceId===c.instanceId)?.publiclyVisible).toBe(true);
+  expect(publicHand(room,viewer)).toEqual(expect.arrayContaining(hand));
+  expect(room.getPlayerView(viewer).cards.some(x=>x.instanceId===deck.instanceId)).toBe(false);
+ }
 });

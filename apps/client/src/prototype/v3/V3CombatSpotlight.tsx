@@ -53,7 +53,7 @@ export function V3CombatSpotlight({
               {location.name} · {participants.length} 名参战者
             </h3>
             <span className="v3-spotlight-meta">
-              事件池 +{eventVpTotal} 战果 · 竞争战果 +{location.contestVp ?? 0} 战果
+              事件池 +{eventVpTotal} 战果 · {participants.length > 1 ? `竞争战果 +${location.contestVp ?? 0} 战果` : '单人战场无竞争战果'}
             </span>
           </div>
           <button

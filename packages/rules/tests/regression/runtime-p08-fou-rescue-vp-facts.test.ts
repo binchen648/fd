@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { createPostOpeningSession, dispatch, humans, referenceSevenMasters, referenceSevenServants } from '../acceptance/seven-roster-test-helpers';
+import { createPostOpeningSession, dispatch, humans, referenceSevenMasters, referenceSevenServants, playPair } from '../acceptance/seven-roster-test-helpers';
 import { restoreMatchSession } from '../../src/match-session';
 import { fouSharedWinners } from '../../src/ability/fou-elimination-rescue';
 import type { AutomaticFact } from '../../src/projection/automatic-settlement';
@@ -62,4 +62,45 @@ it.each(['swap','equal','self','decline'] as const)('Fou formal rescue records o
         expect.objectContaining({playerId,audience:'public',change:{kind:'resource',resource:'vp',...movement}}))));
     }
   }
+});
+import { advanceAbilityPhase, initializeActionTurns, cardManaCost, calculateCardPower } from '../../src/ability/interpreter';
+import { controllerSpentCommandSealThisRound, fouReturnedSkill, fouTuningCount } from '../../src/ability/permanent-skill-tuning-capability';
+
+it('Beast Mark offers only a real returned red skill, not its native Fou ability cards',()=>{
+ const table=createPostOpeningSession({preserveRosterOrder:true,seed:20261223,humanPlayerIds:humans,
+   startingMasterIds:['master.fou',...referenceSevenMasters.slice(1)],
+   startingServantIds:['servant.drake','servant.shakespeare',...referenceSevenServants.slice(2)]});
+ const s=table.state;
+ Object.assign(s.round,{activePhase:'action',prioritySeat:1,startingSeat:1});
+ s.eventPlacements=[];s.currentSituationModifiers=[];
+ Object.assign(s.modeState,{cardPlayForbids:[],closedLocations:[]});
+ const owner=s.players[0]!;
+ owner.mana=12;owner.locationId='miyama_town';
+ initializeActionTurns(s);
+ const source=s.cards.find(c=>c.controllerPlayerId===owner.id&&c.definitionId==='master.fou.skill.s1')!;
+ const red=s.cards.find(c=>c.controllerPlayerId===owner.id&&c.definitionId==='servant.drake.skill.sc-drake-1')!;
+ const seal=s.cards.find(c=>c.controllerPlayerId===owner.id&&c.definitionId==='master.fou.command-spell')!;
+ dispatch(table,owner.id,{type:'skip_normal_move'});
+ dispatch(table,owner.id,{type:'activate_ability',cardInstanceId:seal.instanceId,abilityId:'command-spell.power-victory'});
+ expect(controllerSpentCommandSealThisRound(s,owner.id)).toBe(true);
+ playPair(table,owner.id,red.instanceId);
+ expect(s.cards.find(c=>c.instanceId===red.instanceId)?.zone).toBe('attack_area');
+ // Invoke the existing production cleanup; no synthetic return receipts or fake skill zones.
+ (table as unknown as {discardRoundAttackAreaCards():void}).discardRoundAttackAreaCards();
+ expect(fouReturnedSkill(s,red.instanceId,owner.id)).toBe(true);
+ expect(fouReturnedSkill(s,source.instanceId,owner.id)).toBe(false);
+ advanceAbilityPhase(s,'round_end',s.round.roundNumber);
+ const decision=s.abilityRuntime!.pendingDecision!;
+ expect(decision.context.abilityId).toBe('fou.mark-of-beast');
+ expect(decision.candidates).toEqual([red.instanceId]);
+ const before=structuredClone(s);
+ expect(table.dispatchPlayerAction(owner.id,{type:'choose_target',decisionId:decision.id,selectedIds:[source.instanceId]}).ok).toBe(false);
+ expect(s).toEqual(before);
+ expect(cardManaCost(s,red.instanceId)).toBe(3);
+ expect(calculateCardPower(s,red.instanceId,0).value).toBe(0);
+ dispatch(table,owner.id,{type:'choose_target',decisionId:decision.id,selectedIds:[red.instanceId]});
+ expect(cardManaCost(s,red.instanceId)).toBe(2);
+ expect(calculateCardPower(s,red.instanceId,0).value).toBe(1);
+ expect(fouTuningCount(s,red.instanceId)).toBe(1);
+ expect(fouTuningCount(s,source.instanceId)).toBe(0);
 });

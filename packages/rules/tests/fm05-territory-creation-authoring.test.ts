@@ -62,8 +62,8 @@ function setup(ownerId = 'servant.anastasia', cardId = 'servant.anastasia.skill.
     definitionId: cardId,
     ownerPlayerId: 'p1',
     controllerPlayerId: 'p1',
-    zone: 'skill',
-    visibility: { scope: 'owner_only', ownerPlayerId: 'p1' },
+    zone: 'attack_area',
+    visibility: { scope: 'public' },
   });
   state.abilityRuntime!.cardState[sourceId] = {
     active: true, faceDown: false, playedRound: state.round.roundNumber,

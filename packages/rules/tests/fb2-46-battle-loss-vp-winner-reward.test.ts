@@ -64,7 +64,7 @@ function setup(): GameState {
     ownerPlayerId: 'p1',
     controllerPlayerId: 'p1',
     zone: 'skill',
-    visibility: { scope: 'owner_only', ownerPlayerId: 'p1' },
+    visibility: { scope: 'public' },
   }];
   rules.initializeAbilityRuntime(state, pack, { seed: 4601 });
   return state;

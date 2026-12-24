@@ -149,6 +149,7 @@ describe('Hijikata law of sincerity on canonical committed plays', () => {
       state.abilityRuntime!.cardState[card.instanceId]={active:true,faceDown:false,playedRound:state.round.roundNumber};
     }
     other.definitionId='fixture.law.agility';
+    find(state,'harmony')!.visibility={scope:'public'};
     processAbilityEvent(state,{id:'harmony-end',type:'after_controller_action_turn_ended',playerId:'p1'});
     expect(find(state,'harmony')?.zone).toBe('removed_from_game');
     expect(find(state,'flag')?.zone).toBe('skill');
