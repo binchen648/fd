@@ -247,3 +247,19 @@ it('Benkei S2 copy-ban only forbids copied instances, lasts this round, and S3 n
   actionTurn(remote, locked);
   act(remote, locked)(tryCopy);
 });
+
+it('Benkei S3 never copies master card ability_only skills, while still allowing costless/powerless red SKILL cards', async () => {
+  const { isCopyableSkill } = await import('../../src/ability/skill-copy-stance');
+  const { s, p, act, copied, actionTurn } = board();
+  const kayneth = s.players.find(pl => pl.masterCardId === 'master.kayneth' && pl.id !== p.id)!;
+  kayneth.locationId = 'shinto';
+  const alchemist = s.cards.find(c => c.controllerPlayerId === kayneth.id && c.definitionId === 'master.kayneth.skill.alchemist')!;
+  expect(isCopyableSkill(s.abilityRuntime!.pack.cards['master.kayneth.skill.alchemist'])).toBe(false);
+  expect(isCopyableSkill(s.abilityRuntime!.pack.cards['servant.ozymandias.skill.sc-ozymandias-1'])).toBe(true);
+  expect(isCopyableSkill(s.abilityRuntime!.pack.cards['master.ciel.skill.s1a'])).toBe(true);
+
+  actionTurn(kayneth);
+  act(kayneth)({ type: 'activate_ability', cardInstanceId: alchemist.instanceId, abilityId: 'alchemist.draw-volumen' });
+  expect(s.abilityRuntime!.pendingDecision).toBeUndefined();
+  expect(copied()).toHaveLength(0);
+});

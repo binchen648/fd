@@ -442,6 +442,7 @@ export interface ProjectedVisualEvent {
     | 'true_name_revealed'
     | 'true_name_hidden'
     | 'waver_investigation_topdeck'
+    | 'random_hand_discard'
     | 'cards_exchanged'
     | 'ruler_seal_spent'
     | 'reaction_counter_changed'
@@ -3043,7 +3044,12 @@ function labelCandidate(state: GameState, id: string, targetId?: string, viewerI
   const card = state.cards.find((candidate) => candidate.instanceId === id);
   if (card) return { id, label: state.abilityRuntime?.pack.cards[card.definitionId]?.name ?? card.definitionId, kind: 'card', zone: card.zone };
   const player = state.players.find((candidate) => candidate.id === id);
-  if (player) return { id, label: `Seat ${player.seat}`, kind: 'player' };
+  if (player) {
+    const masterName = player.masterCardId
+      ? state.abilityRuntime?.pack.cards[player.masterCardId]?.name
+      : undefined;
+    return { id, label: masterName ? `${player.seat}号位 · ${masterName}` : `${player.seat}号位`, kind: 'player' };
+  }
   const location = state.map.locations.find((candidate) => candidate.id === id);
   if (location) return { id, label: location.displayName, kind: 'location' };
   return { id, label: formatFallbackChoiceOptionLabelZh(id, targetId, state, viewerId), kind: 'option' };
@@ -5605,7 +5611,7 @@ export class MatchSession {
   private emitCommittedTableObservation(observation:CommittedTableObservation):void {
     const locationId=this.state.players.find(p=>p.id===observation.actor)?.locationId;
     this.emitVisualEvent({kind:observation.kind,actorPlayerId:observation.actor,
-      targetPlayerIds:'players' in observation?observation.players:[observation.actor],
+      targetPlayerIds:'players' in observation?observation.players:observation.kind==='random_hand_discard'?[observation.target]:[observation.actor],
       ...('count' in observation?{count:observation.count}:{}),
       ...(observation.kind==='reaction_counter_changed'?{delta:observation.deltas[0].amount}:{}),
       ...(locationId?{locationId}:{}),visibility:'public'});

@@ -37,6 +37,10 @@ function fixture(source: typeof helena | typeof sasaki) {
   const s = m.state;
   for (const p of s.players) p.locationId = p.id === target ? 'miyama_town' : 'magic_workshop';
   s.round = { ...s.round, roundNumber: 2, activePhase: 'advance', prioritySeat: player(m, target).seat };
+  (s as unknown as { modeState: Record<string, unknown> }).modeState = {
+    ...(s as unknown as { modeState?: Record<string, unknown> }).modeState,
+    cardPlayForbids: [],
+  };
   const origin = card(m, target, alice + '.skill.s1');
   expect(m.dispatchPlayerAction(target, { type: 'activate_ability', cardInstanceId: origin.instanceId, abilityId: 'alice.s1.deploy' }).ok).toBe(true);
   const d = s.abilityRuntime!.pendingDecision!;
@@ -74,6 +78,7 @@ it('P01-05 applies Helena to an exact shared location, not before declaration or
   expect(tokens(saved, 'aura.forbid_facedown_skill')).toHaveLength(1);
   const faceUp = structuredClone(saved.state);
   faceUp.abilityRuntime!.cardState[attack.instanceId]!.faceDown = false;
+  faceUp.abilityRuntime!.cardState[attack.instanceId]!.revealedByFaceUpPlay = true;
   expect(dispatchAbilityCommand(faceUp, target, quoted).ok).toBe(true);
   player(saved, caster).locationId = 'recon';
   expect(tokens(saved, 'aura.forbid_facedown_skill')).toHaveLength(0);

@@ -7,7 +7,7 @@ import { GUERRILLA_TACTICS, GUERRILLA_STEAL, MERGED_VORTEX, VORTEX_ENTRY_POWER, 
 import { roundTotalPowerAdjustment } from '../src/ability/outer-god-life';
 import { movePlayer } from '../src/core/movement';
 import { WITCH_EVENT_UPGRADE } from '../src/ability/witch-paid-event-power';
-import { advanceAbilityPhase, getLegalActions, classifyCardPlay, cardManaCost, projectAbilityState } from '../src/ability/interpreter';
+import { advanceAbilityPhase, announceEventPlacementReveal, getLegalActions, classifyCardPlay, cardManaCost, projectAbilityState } from '../src/ability/interpreter';
 import { listEventRuleCandidates,moveEventRuleCandidate,moveEventRuleCandidates, TURNING_FORTUNE_EVENT, TURNING_FORTUNE_ACTION, fortuneAttributeMask, neutralEventPowerAdds } from '../src/ability/event-rule';
 import { WITCH_RANK_EVENT,WITCH_RANK_POWER } from '../src/ability/event-witch-rank';
 import { coreEventRetainedAt } from '../src/ability/event-core-retention';
@@ -942,4 +942,64 @@ it.each(['none','shared','native'] as const)('Last Laugh preserves and retires o
  (game as unknown as {discardRoundSituationAndEvents():void}).discardRoundSituationAndEvents();
  expect(sameNames()+(state.eventDiscardPile??[]).filter(card=>card.eventCardId===LAST_LAUGH).length).toBe(1);
  expect(state.eventOutsideGame).toEqual([LAST_LAUGH]);
+},RUNTIME_TIMEOUT_MS);
+
+it('grants Kuonji Mansion first-entry mana when revealed face-up over deployed players and on subsequent movement',()=>{
+ const game=fixture(false), s=game.state, rt=s.abilityRuntime!;
+ const kuonji='event.witch_on_the_holy_night.kuonji_mansion';
+ const p1=s.players.find(p=>p.id==='p1')!, p2=s.players.find(p=>p.id==='p2')!;
+ p1.locationId='shinto'; p1.mana=0;
+ p2.locationId='miyama_town'; p2.mana=2;
+ s.eventPlacements=[];
+ s.eventDeck.unshift(kuonji);
+ const entry=listEventRuleCandidates(s,rt.pack,['event_deck']).find(c=>c.eventCardId===kuonji)!;
+ moveEventRuleCandidates(s,rt.pack,[entry.token],'event_battlefield',{locationId:'shinto',visibility:'hidden_until_trigger'});
+ const placement=s.eventPlacements.find(e=>e.eventCardId===kuonji)!;
+ expect(p1.mana).toBe(0);
+ placement.visibility={scope:'public'};
+ announceEventPlacementReveal(s,s.eventPlacements.indexOf(placement));
+ expect(p1.mana).toBe(1);
+ // Revealing again does not re-grant mana to the same player.
+ announceEventPlacementReveal(s,s.eventPlacements.indexOf(placement));
+ expect(p1.mana).toBe(1);
+ // Moving into Shinto grants mana once to p2 (cost 2, gain 1 -> remaining 1).
+ advanceAbilityPhase(s,'action');
+ rt.responseWindows=[];
+ s.round.prioritySeat=p2.seat;
+ rt.actionTurn={round:s.round.roundNumber,playerId:p2.id,movement:'pending',regularPlay:'pending'};
+ expect(game.dispatchPlayerAction(p2.id,{type:'normal_move',locationId:'shinto'}).ok).toBe(true);
+ expect(p2.mana).toBe(2);
+},RUNTIME_TIMEOUT_MS);
+
+it('logs public random_hand_discard observation for Turning Fortune',()=>{
+ const game=fixture(false), s=game.state, rt=s.abilityRuntime!;
+ advanceAbilityPhase(s,'action');
+ const actor=s.players.find(p=>p.id==='p1')!;
+ actor.locationId='shinto'; s.round.prioritySeat=actor.seat;
+ s.eventPlacements=[];
+ s.eventDeck.unshift(TURNING_FORTUNE_EVENT);
+ const entry=listEventRuleCandidates(s,rt.pack,['event_deck']).find(c=>c.eventCardId===TURNING_FORTUNE_EVENT)!;
+ moveEventRuleCandidates(s,rt.pack,[entry.token],'event_battlefield',{locationId:'shinto',visibility:'public'});
+ const tfAction=getLegalActions(s,actor.id).find(a=>a.type==='activate_ability'&&a.abilityId===TURNING_FORTUNE_ACTION)!;
+ expect(game.dispatchPlayerAction(actor.id,tfAction).ok).toBe(true);
+ const obs=game.projectToClientState('spectator:journal').logs.flatMap(log=>
+   Array.isArray(log.payload?.tableJournal) ? log.payload.tableJournal : []);
+ expect(obs.some((row:Record<string,unknown>)=>row.kind==='random_hand_discard'&&row.sourceName==='时来运转'&&typeof row.cardName==='string')).toBe(true);
+},RUNTIME_TIMEOUT_MS);
+
+it('grants Twin Flowers with tengen_yin full Remote Operation battle win-bonus (+2 VP)',()=>{
+ const game=fixture(false,'servant.musashi'), s=game.state, rt=s.abilityRuntime!;
+ const actor=s.players.find(p=>p.id==='p1')!;
+ actor.locationId='shinto';
+ const twinId='test-twin-flowers-yin';
+ s.cards.push({instanceId:twinId,definitionId:'card.x-musashi-twin-flowers',ownerPlayerId:actor.id,controllerPlayerId:actor.id,
+   zone:'attack_area',visibility:{scope:'public'}});
+ rt.cardState[twinId]={active:true,faceDown:false,playedRound:s.round.roundNumber,values:{tengen_yin:1}};
+ advanceAbilityPhase(s,'battle');
+ s.round.prioritySeat=actor.seat;
+ const winBonusAction=getLegalActions(s,actor.id).find(a=>a.type==='activate_ability'&&a.cardInstanceId===twinId&&a.abilityId==='basic.preparation.win-bonus');
+ expect(winBonusAction).toBeDefined();
+ expect(game.dispatchPlayerAction(actor.id,winBonusAction!).ok).toBe(true);
+ const battleResult=resolveBattlefield(s,{battlefieldId:'shinto'}).nextState.battleResults.at(-1);
+ expect(battleResult?.vpAdjustments).toContainEqual(expect.objectContaining({playerId:actor.id,delta:2,label:'basic.preparation.win_bonus'}));
 },RUNTIME_TIMEOUT_MS);
