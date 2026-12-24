@@ -6731,9 +6731,11 @@ function canActivate(s: GameState, sourceId: string, a: AuthoringAbility, event?
     definition(s, sourceId)?.playTiming.mode === 'ability_only' && activePassiveSkillSource(s, sourceForUse);
   const innateAssassinLossAtGate = !!sourceForUse && a.id === 'sion.s10.concealment-loss' && trainedAssassinLossSource(s, sourceForUse, a, event);
   const trainedHiddenAvengerAtGate = !!sourceForUse && isPrivatelyTrainedAvengerActivation(s, sourceForUse, a, event);
+  const isUnlockedCarenBind = !!sourceForUse && definition(s, sourceId)?.id === 'master.caren.skill.s3' &&
+    a.id === 'caren.s3.bind-opponent' && runtime(s).cardState[sourceId]?.faceDown !== true;
   if (sourceForUse && isSkillZoneFaceDown(s, sourceForUse) && !isFaceDownSkillPhaseAbilityAllowed(a) &&
       !isOwnCloseTriggerAtGate && !hiddenFaceUpBattlePassiveAtGate && !innateAssassinLossAtGate &&
-      !trainedHiddenAvengerAtGate && !canExecuteMasterAscensionUnlock(s, context(s, sourceId, a.id, event), a)) return false;
+      !trainedHiddenAvengerAtGate && !isUnlockedCarenBind && !canExecuteMasterAscensionUnlock(s, context(s, sourceId, a.id, event), a)) return false;
   if (a.id.startsWith(COPY_ACTIVATION_PREFIX) && (!isSkillCopyId(sourceId) || !sourceForUse ||
       !['skill','field','attack_area'].includes(sourceForUse.zone) || runtime(s).abilityUsage[copyUsageKey(sourceId)])) return false;
   if ((a.id===ECHO_COLLECTION || a.id===ECHO_HUNT) && (!sourceForUse ||

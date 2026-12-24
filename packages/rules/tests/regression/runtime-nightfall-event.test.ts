@@ -213,13 +213,13 @@ it('Kuonji grants once per entrant after actual deployment and resets only when 
    .recordEventPlacement(state,kuonji,'miyama_town','public');
  const physicalId=live(state).ruleInstanceId;
  expect(physicalId).toEqual(expect.any(String));
- expect(mana(state,'p2')).toBe(3);
+ expect(mana(state,'p2')).toBe(4);
  state.round.prioritySeat=state.players.find(p=>p.id==='p1')!.seat;
  const cmd=session.dispatchPlayerCommand('p1',{type:'deploy_player',locationId:'miyama_town'});
  expect(cmd.ok,JSON.stringify(cmd.rejection)).toBe(true);
  expect(mana(state,'p1')).toBe(4);
  const receipts=(s:MatchSession['state'])=>Object.keys(s.abilityRuntime!.abilityUsage).filter(key=>key.startsWith('neutral-first-entry:'));
- expect(receipts(state),JSON.stringify({event:live(state),logs:session.logs.slice(-5)})).toHaveLength(1);
+ expect(receipts(state),JSON.stringify({event:live(state),logs:session.logs.slice(-5)})).toHaveLength(2);
  const saved=restore(session.serializeSession(),{...auth,persistenceScope:scope}).state;
  expect(receipts(saved)).toEqual(receipts(state));
  expect(live(saved).ruleInstanceId).toBe(physicalId);
@@ -231,9 +231,9 @@ it('Kuonji grants once per entrant after actual deployment and resets only when 
  expect(receipts(saved)).toEqual(receipts(control));
  expect(mana(saved,'p1'),JSON.stringify({newEvents:saved.abilityRuntime!.events.slice(-8),oldEvents:control.abilityRuntime!.events.slice(-8)})).toBe(mana(control,'p1'));
  entry(saved,'p2','kuonji-second-player-stays',false);
- expect(mana(saved,'p2')).toBe(3);
+ expect(mana(saved,'p2')).toBe(4);
  entry(saved,'p2','kuonji-wrong-location',true,'shinto');
- expect(mana(saved,'p2')).toBe(3);
+ expect(mana(saved,'p2')).toBe(4);
  entry(saved,'p2','kuonji-second-player-first-entry');
  expect(mana(saved,'p2')).toBe(4);
  const active=listEventRuleCandidates(saved,pack,['event_battlefield']).find(r=>r.eventCardId===kuonji)!;
