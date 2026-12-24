@@ -69,7 +69,7 @@ function setup(): GameState {
   loaded.cards[RESIDUAL_DEF] = compiledCard(RESIDUAL_DEF, 'servant_attack', true);
   loaded.cards[PROTECTED_DEF] = compiledCard(PROTECTED_DEF);
   const state = createSeededGameState({ activeSeats: [1, 2, 3, 4] });
-  state.cards = [{ instanceId: SOURCE_ID, definitionId: SOURCE_DEF, ownerPlayerId: 'p1', controllerPlayerId: 'p1', zone: 'skill', visibility: { scope: 'owner_only', ownerPlayerId: 'p1' } }];
+  state.cards = [{ instanceId: SOURCE_ID, definitionId: SOURCE_DEF, ownerPlayerId: 'p1', controllerPlayerId: 'p1', zone: 'skill', visibility: { scope: 'public' } }];
   state.round.activePhase = 'battle';
   state.round.prioritySeat = state.players[0]!.seat;
   state.players[0]!.locationId = 'miyama_town';
