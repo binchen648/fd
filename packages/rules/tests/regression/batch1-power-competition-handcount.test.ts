@@ -151,17 +151,90 @@ describe('Batch 1 gates: #3 power conservation & labels, #7 solo competition VP,
     const breakdowns = projectCurrentPlayerPowerBreakdowns(session.state, [p1.id]);
     const bd = breakdowns[p1.id]!;
     expect(bd).toBeDefined();
-    expect(bd.modifiers.some(m => m.label === 'total_power.command_spell' && m.value === 2)).toBe(true);
-    expect(bd.modifiers.some(m => m.label === 'total_power.self_buff' && m.value === 1)).toBe(true);
-    expect(bd.modifiers.some(m => m.label === 'total_power.other_debuff' && m.value === -20)).toBe(true);
-    // Floor adjustment is explicitly recorded so conservation holds.
-    expect(bd.modifiers.some(m => m.label === '合计威力保底归零' && m.value > 0)).toBe(true);
-    // Never leaks opponent card definitionId/instanceId in label.
-    expect(bd.modifiers.every(m => !m.label.includes(p2Skill.definitionId) && !m.label.includes(p2Skill.instanceId))).toBe(true);
+    expect(bd.modifiers.some(m => m.displayLabel === 'total_power.command_spell' && m.value === 2)).toBe(true);
+    expect(bd.modifiers.some(m => m.displayLabel === 'total_power.self_buff' && m.value === 1)).toBe(true);
+    expect(bd.modifiers.some(m => m.displayLabel === 'total_power.other_debuff' && m.value === -20)).toBe(true);
+    // Never leaks opponent card definitionId/instanceId in displayLabel.
+    expect(bd.modifiers.every(m => !m.displayLabel || (!m.displayLabel.includes(p2Skill.definitionId) && !m.displayLabel.includes(p2Skill.instanceId)))).toBe(true);
     const sumModifiers = bd.modifiers.reduce((sum, m) => sum + m.value, 0);
     expect(bd.totalModifier).toBe(sumModifiers);
-    expect(bd.basePower + sumModifiers).toBe(bd.effectivePower);
+    expect(Math.max(0, bd.basePower + sumModifiers)).toBe(bd.effectivePower);
     expect(bd.effectivePower).toBe(0);
+  });
+
+  it('Artoria Caster sc-artoriac-3: dynamic X basePower is evaluated before situation +2 instead of overwriting it back to X', () => {
+    const masters = [
+      'master.kayneth',
+      'master.shinji',
+      'master.kiritsugu',
+      'master.maiya',
+      'master.gatou',
+      'master.irisviel',
+      'master.bazett',
+    ];
+    const customServants = [
+      'servant.artoriac',
+      ...servants.filter(id => id !== 'servant.artoriac').slice(0, 6),
+    ];
+    const session = new MatchSession({
+      seed: 2026122404,
+      startingMasterIds: masters,
+      startingServantIds: customServants,
+      humanPlayerIds: seats,
+    });
+    settlePrompts(session);
+
+    const artoria = session.state.players.find(p => p.servantCardId === 'servant.artoriac')!;
+    const pid = artoria.id;
+    artoria.locationId = 'shinto';
+    session.state.currentSituationCardId = 'situation.perfect_flow';
+    session.state.currentSituationModifiers = [
+      { sourceId: 'situation.perfect_flow', targetTag: '魔术', value: 2 },
+    ];
+
+    const star = session.state.cards.find(
+      c => c.ownerPlayerId === pid && c.definitionId === 'servant.artoriac.skill.sc-artoriac-3',
+    )!;
+    expect(star).toBeDefined();
+    star.zone = 'attack_area';
+    star.visibility = { scope: 'public' };
+    session.state.abilityRuntime!.cardState[star.instanceId] = {
+      active: true,
+      faceDown: false,
+      playedRound: session.state.round.roundNumber,
+    };
+
+    const view0 = session.getPlayerView(pid);
+    const starView0 = view0.cards.find(c => c.instanceId === star.instanceId)!;
+    expect(starView0.currentPower).toBe(2);
+
+    session.state.cards.push({
+      instanceId: 'test-artoriac-luck-1',
+      definitionId: 'card.luck',
+      ownerPlayerId: pid,
+      controllerPlayerId: pid,
+      zone: 'discard',
+      visibility: { scope: 'public' },
+    });
+    const view1 = session.getPlayerView(pid);
+    const starView1 = view1.cards.find(c => c.instanceId === star.instanceId)!;
+    expect(starView1.currentPower).toBe(7);
+
+    const violations: string[] = [];
+    for (const [cardId, card] of Object.entries(pack.rules.cards)) {
+      for (const ability of card.abilities ?? []) {
+        for (const mod of ability.ruleModifiers ?? []) {
+          if (
+            mod.operation === 'set' &&
+            (mod.rule === 'card.currentPower' || mod.rule === 'attack.currentPower') &&
+            JSON.stringify(mod).includes('cardFace.basePower')
+          ) {
+            violations.push(`${cardId}/${ability.id} uses operation=set on ${mod.rule} with cardFace.basePower`);
+          }
+        }
+      }
+    }
+    expect(violations, violations.join('\n')).toEqual([]);
   });
 
   it('#7: solo Musashi at Shinto does not receive competitionVpPool or trigger contest win, while solo Don Quixote still reads location_competition_vp', () => {

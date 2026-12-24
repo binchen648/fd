@@ -2068,7 +2068,7 @@ function V3SessionTableInner({
           totalModifier: bd?.totalModifier,
           effectivePower: bd?.effectivePower,
           modifiers: bd?.modifiers?.map((m) => ({
-            label: modifierLabel(m.label, m.source),
+            label: modifierLabel(m.displayLabel ?? m.label, m.source),
             value: m.value,
           })),
           effectDefeated: Boolean(p.effectDefeated),
@@ -2405,7 +2405,7 @@ function V3SessionTableInner({
                         modifier={bd?.totalModifier}
                         detail={bd && [
                           `基础 ${bd.basePower}`,
-                          ...bd.modifiers.map(m => `${modifierLabel(m.label, m.source)} ${m.value >= 0 ? '+' : ''}${m.value}`),
+                          ...bd.modifiers.map(m => `${modifierLabel(m.displayLabel ?? m.label, m.source)} ${m.value >= 0 ? '+' : ''}${m.value}`),
                           `合计 ${bd.effectivePower}`,
                         ].join(' · ')}
                       />
@@ -2925,7 +2925,7 @@ function V3SessionTableInner({
                                     detail={breakdownsByPlayer[p.id] && [
                                       `基础 ${breakdownsByPlayer[p.id]!.basePower}`,
                                       ...(board?.terrain?.some(slot=>slot.occupantId===p.id && slot.contribution===0) ? ['地利 · 当前未计入'] : []),
-                                      ...breakdownsByPlayer[p.id]!.modifiers.map(m => `${modifierLabel(m.label, m.source)} ${m.value >= 0 ? '+' : ''}${m.value}`),
+                                      ...breakdownsByPlayer[p.id]!.modifiers.map(m => `${modifierLabel(m.displayLabel ?? m.label, m.source)} ${m.value >= 0 ? '+' : ''}${m.value}`),
                                       `合计 ${p.totalPower}`,
                                     ].join(' · ')} />
                                 )}
@@ -4024,7 +4024,7 @@ function V3SessionTableInner({
                         ) : (
                           bd.modifiers.map((m, idx) => (
                             <span key={idx} className="v3-token-chip is-neutral">
-                              {modifierLabel(m.label, m.source)} {m.value >= 0 ? `+${m.value}` : m.value}
+                              {modifierLabel(m.displayLabel ?? m.label, m.source)} {m.value >= 0 ? `+${m.value}` : m.value}
                             </span>
                           ))
                         )}

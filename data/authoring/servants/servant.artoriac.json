@@ -547,20 +547,7 @@
               "visibility": "public"
             }
           ],
-          "ruleModifiers": [
-            {
-              "id": "x-power-from-luck-in-discard",
-              "printedClause": "X为你弃牌堆中幸运牌的数量×5（至多为15）。",
-              "operation": "set",
-              "rule": "card.currentPower",
-              "scope": {
-                "object": "source_card"
-              },
-              "value": {
-                "formulaRef": "cardFace.basePower"
-              }
-            }
-          ],
+          "ruleModifiers": [],
           "execution": {
             "mode": "automatic",
             "implementation": "packages/rules/src/ability/interpreter.ts",
