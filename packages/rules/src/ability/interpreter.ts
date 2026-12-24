@@ -25011,12 +25011,15 @@ export function projectAbilityState(s: GameState, viewerId: string): AbilityPlay
   if (d) {
     if (d.controllerId === viewerId) {
       const unpaidRuler = sealedActivationChoice(s,d) || unpaidPendingRulerGrant(s,d);
-      // Beast choices use their own validation, not ordinary card-instance targeting.
-      const beastChoice = isBeastDecision(d) ? view.legalActions.find(
+      // Server-owned synthetic choices use their own validation, not ordinary
+      // card-instance targeting. Consume the same owner-only legal action.
+      const usesOwnerLegalChoice = isBeastDecision(d) ||
+        [slayerChoice, jinChoose, jinResolve, jinAmount].includes(str(d.target.id));
+      const ownerChoice = usesOwnerLegalChoice ? view.legalActions.find(
         action => action.type === 'choose_target' && action.decisionId === d.id,
       ) : undefined;
-      const projectedCandidates = unpaidRuler ? [] : d.target.id===castlePick ? castlePendingCandidates(s,d) : d.context.abilityId === MORDRED_HELM_PLAY ? mordredHelmPendingCandidates(s, d) : isBeastDecision(d)
-        ? (beastChoice?.type === 'choose_target' ? beastChoice.candidates : [])
+      const projectedCandidates = unpaidRuler ? [] : d.target.id===castlePick ? castlePendingCandidates(s,d) : d.context.abilityId === MORDRED_HELM_PLAY ? mordredHelmPendingCandidates(s, d) : usesOwnerLegalChoice
+        ? (ownerChoice?.type === 'choose_target' ? ownerChoice.candidates : [])
         : d.interaction?.kind==='ruler_seal_move_v1'
         ? rulerSealPendingMoveCandidates(s,d) : d.context.abilityId===SKADI_HURRICANE ? skadiHurricaneDecisionOptions(s,d) : d.context.abilityId===CARMILLA_TORTURE ? carmillaDarkSlots(s,d.context) : d.target.id === MOLAY_CLOSE_TARGET ? molayCloseOptions(s,d.context) : d.target.id === RYOUMA_EXTRA_PLAY ? ryoumaExtraPlayOptions(s,d.context) : d.target.id === RYOUMA_DRAGON_DISCARD ? ryoumaDiscardOptions(s, viewerId) : isNurseryGriefDecision(d) ? nurseryGriefPendingOptions(s, d) : d.interaction || d.sharedAttackPayment || d.amakusaDeploymentEntry || d.skillUseGuard || isIshtarChoice(d) || d.target.id===BRYN_TARGET || d.target.id===COPY_CHOICE || d.target.id===STANCE_CHOICE || d.target.id===ECHO_COLLECTION_CHOICE || d.target.id===ECHO_HUNT_CHOICE ? d.candidates : candidates(s, d.context, d.target).filter(id => d.candidates.includes(id));
       const playBudget = pendingPlayBudget(s, d, projectedCandidates);
