@@ -1693,28 +1693,59 @@ function originForNamedBoar(s:GameState,source:CardInstance): RuleNode {
   return node(namedServantForMeltCopy(s,source,ATALANTA_SERVANT)==='servant.meltryllis'
     ? m?.meltOpeningOrigin : m?.atalantaOpeningOrigin);
 }
-function atalantaOpenBoar(s: GameState, playerId:string): CardInstance|undefined {
+/** Use the original physical attack only through the certified temporary copy play fact. */
+function atalantaAttackOrigin(s:GameState,c:CardInstance):CardInstance|undefined {
+  const r=runtime(s), temporary=r.cardState[c.instanceId]?.temporaryAttack;
+  if (!temporary) return c;
+  if (temporary.version!==2 || temporary.createdRound!==s.round.roundNumber ||
+      !temporary.copiedFrom || !Number.isSafeInteger(temporary.copiedPlayIndex) ||
+      c.generatedBy!==temporary.sourceCardId || c.ownerPlayerId!==temporary.creatorPlayerId ||
+      c.controllerPlayerId!==temporary.creatorPlayerId || !isActiveCardSource(s,c.instanceId)) return;
+  const source=s.cards.find(card=>card.instanceId===temporary.sourceCardId);
+  const dissolved=source?undefined:dissolvedTemporarySource(s,temporary.sourceCardId);
+  if (source ? source.definitionId!==temporary.sourceDefinitionId :
+      dissolved?.details?.definitionId!==temporary.sourceDefinitionId || dissolved?.controllerId!==temporary.creatorPlayerId) return;
+  const producer=r.pack.cards[temporary.sourceDefinitionId]?.abilities.find(a=>a.id===temporary.abilityId);
+  if (!hasTemporaryCopyTarget(producer,'attack')) return;
+  const copied=temporaryCopySource(s,temporary.creatorPlayerId,temporary.sourceCardId,temporary.copiedFrom,
+    temporary.abilityId,temporary.copiedPlayIndex);
+  if (!copied || copied.definition.id!==c.definitionId || copied.index!==temporary.copiedPlayIndex ||
+      temporary.basic!==(copied.definition.cardType==='basic_attack') ||
+      temporary.basePower!==(typeof copied.definition.cardFace.basePower==='number'?copied.definition.cardFace.basePower:0) ||
+      JSON.stringify(temporary.attributes)!==JSON.stringify(copied.definition.cardFace.attributes??[])) return;
+  return s.cards.find(card=>card.instanceId===temporary.copiedFrom);
+}
+function atalantaOpenBoar(s: GameState, playerId:string): CardInstance[] {
   const actor=s.players.find(p=>p.id===playerId && p.status==='active');
-  if (!actor || ![ATALANTA_SERVANT,'servant.meltryllis'].includes(actor.servantCardId ?? '')) return;
+  if (!actor || ![ATALANTA_SERVANT,'servant.meltryllis'].includes(actor.servantCardId ?? '')) return [];
   const mode=(s as GameState & {modeState?:Record<string,unknown>}).modeState;
   const origin=actor.servantCardId===ATALANTA_SERVANT?mode?.atalantaOpeningOrigin:mode?.meltOpeningOrigin;
-  if (node(origin).playerId!==playerId) return;
-  return s.cards.find(c=>{
+  if (node(origin).playerId!==playerId) return [];
+  return s.cards.filter(c=>{
     if (c.definitionId!==ATALANTA_BOAR || c.controllerPlayerId!==playerId ||
         !['attack_area','field'].includes(c.zone) || !active(s,c.instanceId) ||
         runtime(s).cardState[c.instanceId]?.faceDown ||
         !definition(s,c.instanceId)?.abilities.some(a=>isAtalantaBoarResidual(a,ATALANTA_BOAR))) return false;
-    const named=namedServantForMeltCopy(s,c,ATALANTA_SERVANT), origin=originForNamedBoar(s,c);
+    const original=atalantaAttackOrigin(s,c);
+    if (!original) return false;
+    const named=namedServantForMeltCopy(s,original,ATALANTA_SERVANT), origin=originForNamedBoar(s,original);
     return actor.servantCardId===named && origin.playerId===playerId &&
-      (named==='servant.meltryllis' || node(origin.cards)[c.instanceId]===ATALANTA_BOAR);
+      (named==='servant.meltryllis' || node(origin.cards)[original.instanceId]===ATALANTA_BOAR);
   });
 }
-function isAtalantaBoostedAttack(s:GameState,c:CardInstance):boolean {
-  if (c.definitionId===ATALANTA_BOAR || !entersAttackArea(s,c.instanceId)) return false;
-  const boar=atalantaOpenBoar(s,c.controllerPlayerId);
-  if (!boar) return false;
-  const origin=originForNamedBoar(s,boar);
-  return origin.playerId===c.controllerPlayerId && Object.prototype.hasOwnProperty.call(node(origin.cards),c.instanceId);
+function isAtalantaBoostedAttack(s:GameState,c:CardInstance):number {
+  if (!entersAttackArea(s,c.instanceId)) return 0;
+  const original=atalantaAttackOrigin(s,c);
+  if (!original) return 0;
+  const boars=atalantaOpenBoar(s,c.controllerPlayerId);
+  return boars.filter(boar=>{
+    const source=atalantaAttackOrigin(s,boar);
+    if (!source) return false;
+    const origin=originForNamedBoar(s,source);
+    return boar.instanceId!==c.instanceId && origin.playerId===c.controllerPlayerId &&
+      (Object.prototype.hasOwnProperty.call(node(origin.cards),original.instanceId) ||
+        boars.some(candidate=>candidate.instanceId===c.instanceId));
+  }).length;
 }
 const ILIYA_SMALL_GRAIL = 'master.iliya.skill.s3';
 const ILIYA_SMALL_GRAIL_COST = 'iliya.small-grail';
@@ -2024,7 +2055,10 @@ function cardManaCostIncludingAuras(s: GameState, instanceId: string, gilBabylon
     const permanentReplayCost = (runtime(s).cardPlayCountByInstance?.[instanceId] ?? 0) * replayCostStep;
     const lanceGrowth = donLanceHasGrowth(s, source) ? runtime(s).cardState[instanceId]?.permanentPowerBonus ?? 0 : 0;
     const base = rawCost + replayGrowth + cuGrowth + permanentReplayCost + lanceGrowth + 2 * arthurExcaliburRemovals(s,instanceId).length + (entersAttackArea(s,instanceId) && molayFridayActive(s,source.controllerPlayerId) ? 3 : 0);
-    const atalantaPrintedPower = isAtalantaBoostedAttack(s,source) ? printedCardPower(s,instanceId).value : 0;
+    const atalantaCount = isAtalantaBoostedAttack(s,source);
+    const atalantaPrintedPower = atalantaCount ? atalantaCount * evaluateFormulaWithCopyPowerDefault(
+      {formulaRef:'cardFace.basePower'},s,source.controllerPlayerId,instanceId,{},{},
+      !!runtime(s).cardState[instanceId]?.temporaryAttack?.copiedFrom).value : 0;
     const boostedBase = Math.max(0, base - trainingReduction) + atalantaPrintedPower;
     const d=definition(s,instanceId);
     const akashaDiscount=d?.cardFace.cost!==undefined && ['master_skill','servant_skill'].includes(d?.cardType ?? '') &&
@@ -3375,9 +3409,10 @@ function printedCardPower(s: GameState, instanceId: string, useEventBase=false, 
 function baseCardPower(s: GameState, sourceId: string, modifiers = orderedCardPowerModifiers(s, card(s, sourceId)), castleMultiplier = sourceLocationBasicAttackBasePowerMultiplier(s, sourceId), battleLocation?:LocationId, preventBaseEvent:string[]=[]): { value: number; lines: CalculationLine[] } {
   const source = card(s, sourceId);
   const result = printedCardPower(s, sourceId,true,battleLocation,preventBaseEvent);
-  if (isAtalantaBoostedAttack(s,source)) {
-    result.value += 4;
-    result.lines.push({label:'神罚的野猪：基本威力 +4',value:result.value});
+  const atalantaCount = isAtalantaBoostedAttack(s,source);
+  if (atalantaCount) {
+    result.value += 4 * atalantaCount;
+    result.lines.push({label:`神罚的野猪：基本威力 +${4 * atalantaCount}`,value:result.value});
   }
   if (runtime(s).cardState[sourceId]?.reactionMovementBasePowerDoubled && active(s, sourceId)) {
     result.value *= 2;
@@ -3589,7 +3624,7 @@ export function calculateCardPower(s: GameState, sourceId: string, environmental
   const battleModifiers = new Set<OngoingEffect['ruleModifiers'][number]>();
   const modifiers = orderedCardPowerModifiers(s, source,battleModifiers);
   const castleMultiplier = sourceLocationBasicAttackBasePowerMultiplier(s, sourceId);
-  const multipliesBase = !!peakAffects(s,source) || isAtalantaBoostedAttack(s,source) || castleMultiplier !== 1 ||
+  const multipliesBase = !!peakAffects(s,source) || isAtalantaBoostedAttack(s,source) > 0 || castleMultiplier !== 1 ||
     (runtime(s).cardState[sourceId]?.reactionMovementBasePowerDoubled === true && active(s, sourceId)) || runtime(s).cardState[sourceId]?.removeAfterBattleRound === s.round.roundNumber || modifiers.some(modifier => (modifier.sourceCardId === sourceId && modifier.definition.rule === 'attack.basePower') ||
       (modifier.controllerId === source.controllerPlayerId && modifier.definition.rule === BASE_POWER_WHERE_RULE));
   if (typeof environmentalPower!=='number') preventBaseEvent=environmentalPower.preventBaseEvent;
@@ -6870,7 +6905,7 @@ function canActivate(s: GameState, sourceId: string, a: AuthoringAbility, event?
   if (a.id === MORDRED_HELM_PLAY &&
       (event || !mordredHelmReady(s, sourceId, a) || !mordredHelmCandidates(s, sourceId).length)) return false;
   if (a.kind==='phase_action' && definition(s,sourceId)?.id===ATALANTA_INDEPENDENT &&
-      atalantaOpenBoar(s,card(s,sourceId).controllerPlayerId)) return false;
+      atalantaOpenBoar(s,card(s,sourceId).controllerPlayerId).length > 0) return false;
   if ((a.kind==='phase_action' || (a.kind==='passive' && a.activation.phase) || isVoluntaryAbilityUse(a)) &&
       (noblePhantasmBound(s,card(s,sourceId).controllerPlayerId,sourceId) ||
        situationNoblePlayForbidden(s, card(s, sourceId).controllerPlayerId, sourceId))) return false;
@@ -8142,7 +8177,7 @@ function playFailure(s: GameState, p: string, sourceId: string, faceDown = false
   if (SION_TRAINING_CARDS.includes(c.definitionId)) return 'activation_only';
   if (isNurseryGriefSource(s, sourceId) && (faceDown || phase(s) !== 'action' ||
       !nurseryGriefBasicOptions(s, p, []).length || !nurseryGriefRecipientOptions(s, p).length)) return 'play_requirement';
-  if (d.id===ATALANTA_INDEPENDENT && atalantaOpenBoar(s,p)) return 'play_forbidden';
+  if (d.id===ATALANTA_INDEPENDENT && atalantaOpenBoar(s,p).length > 0) return 'play_forbidden';
   if (d.id===ATALANTA_BOAR && d.abilities.some(a=>isAtalantaBoarResidual(a,d.id)) &&
       (faceDown || originForNamedBoar(s,c).playerId !== p)) return 'play_requirement';
   if (isGilBabylonSource(s, sourceId) && (faceDown || phase(s) !== 'action' || ignoreTiming)) return 'play_requirement';
