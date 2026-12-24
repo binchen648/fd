@@ -30498,7 +30498,8 @@
         },
         "playTiming": {
           "phase": "action",
-          "window": "controller_play_card_window"
+          "window": "controller_play_card_window",
+          "role": "regular_attack"
         },
         "playRequirements": [
           {
@@ -30596,8 +30597,8 @@
         "ascensionSkill": true,
         "mode": "automatic",
         "ownerId": "master.darnic",
-        "playKind": "support",
-        "destinationZone": "field"
+        "playKind": "attack",
+        "destinationZone": "attack_area"
       },
       "master.caules.skill.s1": {
         "id": "master.caules.skill.s1",
@@ -30949,7 +30950,8 @@
         },
         "playTiming": {
           "phase": "action",
-          "window": "controller_play_card_window"
+          "window": "controller_play_card_window",
+          "role": "regular_attack"
         },
         "playRequirements": [
           {
@@ -31027,8 +31029,8 @@
         "initialPlacement": "outside_game",
         "mode": "automatic",
         "ownerId": "master.caules",
-        "playKind": "support",
-        "destinationZone": "field"
+        "playKind": "attack",
+        "destinationZone": "attack_area"
       },
       "master.caules.skill.ascension": {
         "id": "master.caules.skill.ascension",
@@ -31380,7 +31382,8 @@
         },
         "playTiming": {
           "phase": "action",
-          "window": "controller_play_card_window"
+          "window": "controller_play_card_window",
+          "role": "regular_attack"
         },
         "playRequirements": [
           {
@@ -31456,8 +31459,8 @@
         "ascensionSkill": true,
         "mode": "automatic",
         "ownerId": "master.caren",
-        "playKind": "support",
-        "destinationZone": "field"
+        "playKind": "attack",
+        "destinationZone": "attack_area"
       },
       "master.celenike.skill.s1": {
         "id": "master.celenike.skill.s1",
@@ -31616,7 +31619,8 @@
         },
         "playTiming": {
           "phase": "action",
-          "window": "controller_play_card_window"
+          "window": "controller_play_card_window",
+          "role": "regular_attack"
         },
         "playRequirements": [
           {
@@ -31663,8 +31667,8 @@
         "ascensionSkill": true,
         "mode": "automatic",
         "ownerId": "master.celenike",
-        "playKind": "support",
-        "destinationZone": "field"
+        "playKind": "attack",
+        "destinationZone": "attack_area"
       },
       "master.taiga.skill.s1": {
         "id": "master.taiga.skill.s1",
@@ -31796,7 +31800,8 @@
         },
         "playTiming": {
           "phase": "action",
-          "window": "controller_play_card_window"
+          "window": "controller_play_card_window",
+          "role": "regular_attack"
         },
         "playRequirements": [
           {
@@ -31839,8 +31844,8 @@
         "ascensionSkill": true,
         "mode": "automatic",
         "ownerId": "master.taiga",
-        "playKind": "support",
-        "destinationZone": "field"
+        "playKind": "attack",
+        "destinationZone": "attack_area"
       },
       "master.waver.skill.ascension": {
         "id": "master.waver.skill.ascension",
@@ -40759,7 +40764,8 @@
         },
         "playTiming": {
           "phase": "action",
-          "window": "controller_play_card_window"
+          "window": "controller_play_card_window",
+          "role": "regular_attack"
         },
         "playRequirements": [
           {
@@ -40831,8 +40837,8 @@
         "initialPlacement": "outside_game",
         "mode": "automatic",
         "ownerId": "master.alice",
-        "playKind": "support",
-        "destinationZone": "field"
+        "playKind": "attack",
+        "destinationZone": "attack_area"
       },
       "master.sion.skill.ascension": {
         "id": "master.sion.skill.ascension",
@@ -42793,7 +42799,8 @@
         },
         "playTiming": {
           "phase": "action",
-          "window": "controller_play_card_window"
+          "window": "controller_play_card_window",
+          "role": "regular_attack"
         },
         "playRequirements": [
           {
@@ -42863,8 +42870,8 @@
         "initialPlacement": "outside_game",
         "mode": "automatic",
         "ownerId": "master.sion",
-        "playKind": "support",
-        "destinationZone": "field"
+        "playKind": "attack",
+        "destinationZone": "attack_area"
       },
       "master.sion.skill.new-chaldea.independent-action": {
         "id": "master.sion.skill.new-chaldea.independent-action",
@@ -42880,7 +42887,8 @@
         },
         "playTiming": {
           "phase": "action",
-          "window": "controller_play_card_window"
+          "window": "controller_play_card_window",
+          "role": "regular_attack"
         },
         "playRequirements": [
           {
@@ -42986,8 +42994,8 @@
         "initialPlacement": "outside_game",
         "mode": "automatic",
         "ownerId": "master.sion",
-        "playKind": "support",
-        "destinationZone": "field"
+        "playKind": "attack",
+        "destinationZone": "attack_area"
       },
       "master.sion.skill.new-chaldea.riding": {
         "id": "master.sion.skill.new-chaldea.riding",
@@ -43003,7 +43011,8 @@
         },
         "playTiming": {
           "phase": "action",
-          "window": "controller_play_card_window"
+          "window": "controller_play_card_window",
+          "role": "regular_attack"
         },
         "playRequirements": [
           {
@@ -43116,8 +43125,8 @@
         "initialPlacement": "outside_game",
         "mode": "automatic",
         "ownerId": "master.sion",
-        "playKind": "support",
-        "destinationZone": "field"
+        "playKind": "attack",
+        "destinationZone": "attack_area"
       },
       "master.sion.skill.new-chaldea.concealment": {
         "id": "master.sion.skill.new-chaldea.concealment",
@@ -43133,7 +43142,8 @@
         },
         "playTiming": {
           "phase": "action",
-          "window": "controller_play_card_window"
+          "window": "controller_play_card_window",
+          "role": "regular_attack"
         },
         "playRequirements": [
           {
@@ -43187,8 +43197,8 @@
         "initialPlacement": "outside_game",
         "mode": "automatic",
         "ownerId": "master.sion",
-        "playKind": "support",
-        "destinationZone": "field"
+        "playKind": "attack",
+        "destinationZone": "attack_area"
       },
       "master.sion.skill.new-chaldea.berserker": {
         "id": "master.sion.skill.new-chaldea.berserker",
@@ -43204,7 +43214,8 @@
         },
         "playTiming": {
           "phase": "action",
-          "window": "controller_play_card_window"
+          "window": "controller_play_card_window",
+          "role": "regular_attack"
         },
         "playRequirements": [],
         "abilities": [
@@ -43257,8 +43268,8 @@
         "initialPlacement": "outside_game",
         "mode": "automatic",
         "ownerId": "master.sion",
-        "playKind": "support",
-        "destinationZone": "field"
+        "playKind": "attack",
+        "destinationZone": "attack_area"
       },
       "master.sion.skill.new-chaldea.magic-resistance-saber": {
         "id": "master.sion.skill.new-chaldea.magic-resistance-saber",
@@ -43274,7 +43285,8 @@
         },
         "playTiming": {
           "phase": "action",
-          "window": "controller_play_card_window"
+          "window": "controller_play_card_window",
+          "role": "regular_attack"
         },
         "playRequirements": [
           {
@@ -43450,8 +43462,8 @@
         "initialPlacement": "outside_game",
         "mode": "automatic",
         "ownerId": "master.sion",
-        "playKind": "support",
-        "destinationZone": "field"
+        "playKind": "attack",
+        "destinationZone": "attack_area"
       },
       "master.rin.skill.s1": {
         "id": "master.rin.skill.s1",
@@ -93183,7 +93195,8 @@
         },
         "playTiming": {
           "phase": "action",
-          "window": "controller_play_card_window"
+          "window": "controller_play_card_window",
+          "role": "regular_attack"
         },
         "playRequirements": [
           {
@@ -93309,8 +93322,8 @@
         "initialPlacement": "outside_game",
         "mode": "automatic",
         "ownerId": "master.ciel",
-        "playKind": "support",
-        "destinationZone": "field"
+        "playKind": "attack",
+        "destinationZone": "attack_area"
       },
       "master.shiki-ryougi.skill.s1a": {
         "id": "master.shiki-ryougi.skill.s1a",
@@ -109522,11 +109535,11 @@
       "master.ryuunosuke": "master.ryuunosuke.command-spell",
       "master.kuzuki": "master.kuzuki.command-spell"
     },
-    "definitionHash": "4c33985712f7add21b911a9dd2d230a654e9ad326200c6d009fbd46bbb59187e",
+    "definitionHash": "6bb2ff25504ee2888f82618293097f22cb1cb3356f7a43cf05ed61aa26d5f9b2",
     "contentIdentity": {
       "packId": "fd-playtest-v1",
       "version": 1,
-      "definitionHash": "4c33985712f7add21b911a9dd2d230a654e9ad326200c6d009fbd46bbb59187e"
+      "definitionHash": "6bb2ff25504ee2888f82618293097f22cb1cb3356f7a43cf05ed61aa26d5f9b2"
     },
     "sourceMap": {
       "master.kayneth.skill.double-master": {
