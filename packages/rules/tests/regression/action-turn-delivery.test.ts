@@ -428,6 +428,60 @@ describe('DR-P01 authoritative action turn', () => {
     expect(session.state.abilityRuntime!.events.some(e => e.type === 'hand_revealed_for_regular_play')).toBe(false);
   });
 
+  it('requires at least one face-up regular card on a battlefield even when an exempt additional card is played face-up', () => {
+    const session = createMatchSession({
+      seed: 20260905,
+      humanPlayerIds: ['p1', 'p2', 'p3', 'p4', 'p5', 'p6', 'p7'],
+      startingMasterIds: ['master.shirou-emiya', 'master.kayneth', 'master.shinji', 'master.kiritsugu', 'master.maiya', 'master.gatou', 'master.irisviel'],
+      startingServantIds: ['servant.artoriac', 'servant.drake', 'servant.achilles', 'servant.artoria-alt', 'servant.ereshkigal', 'servant.tomoe', 'servant.kintoki'],
+      preserveRosterOrder: true,
+    });
+    session.state.eventPlacements = [];
+    session.state.currentSituationModifiers = [];
+    session.state.players[0]!.locationId = 'miyama_town';
+    session.state.players[0]!.mana = 10;
+    session.state.round.activePhase = 'action';
+    session.state.round.prioritySeat = 1;
+    const hand = session.state.cards.filter(c => c.ownerPlayerId === 'p1' && c.zone === 'hand');
+    const twinSwords = session.state.cards.find(c => c.ownerPlayerId === 'p1' && c.definitionId === 'card.derived.master.shirou-emiya.ganjiang-moye')!;
+    expect(twinSwords).toBeDefined();
+    expect(command(session, { type: 'skip_normal_move' }).ok).toBe(true);
+    expect(command(session, { type: 'stage_attack_card', cardInstanceId: hand[0]!.instanceId, faceDown: true }).ok).toBe(true);
+    // Second regular card cannot also be face-down on a battlefield.
+    rejectAtomically(session, { type: 'stage_attack_card', cardInstanceId: hand[1]!.instanceId, faceDown: true });
+    // Even if an exempt additional-play card is staged face-up, two regular cards still cannot both be face-down.
+    expect(command(session, { type: 'stage_attack_card', cardInstanceId: twinSwords.instanceId }).ok).toBe(true);
+    rejectAtomically(session, { type: 'stage_attack_card', cardInstanceId: hand[1]!.instanceId, faceDown: true });
+    // Staging the second regular card face-up succeeds.
+    expect(command(session, { type: 'stage_attack_card', cardInstanceId: hand[1]!.instanceId }).ok).toBe(true);
+    expect(command(session, { type: 'confirm_staged_attack' }).ok).toBe(true);
+  });
+
+  it('allows face-down play of 0-cost basic attacks under Kitsy Land and reveals hand when all hand cards are 0-cost basics', () => {
+    const session = actionSession();
+    session.state.players[0]!.locationId = 'shinto';
+    session.state.eventPlacements = [{
+      eventCardId: 'event.witch_on_the_holy_night.kitsy_land',
+      locationId: 'shinto',
+      visibility: { scope: 'public' },
+      ruleInstanceId: 'kitsy-land-test',
+    }];
+    const hand = session.state.cards.filter(c => c.ownerPlayerId === 'p1' && c.zone === 'hand');
+    const zeroBasicDef = Object.values(session.state.abilityRuntime!.pack.cards)
+      .find(d => d.cardType === 'basic_attack' && d.cardFace.cost === 0)!;
+    expect(zeroBasicDef).toBeDefined();
+    hand.forEach(c => { c.definitionId = zeroBasicDef.id; });
+    expect(command(session, { type: 'skip_normal_move' }).ok).toBe(true);
+    // Face-up play is forbidden by Kitsy Land, but all-face-up-forbidden fallback allows two face-down plays with hand reveal.
+    rejectAtomically(session, { type: 'stage_attack_card', cardInstanceId: hand[0]!.instanceId });
+    playPair(session, true);
+    expect(session.state.abilityRuntime!.events).toContainEqual({
+      type: 'hand_revealed_for_regular_play',
+      playerId: 'p1',
+      revealedCards: hand.map(c => ({ instanceId: c.instanceId, definitionId: c.definitionId })),
+    });
+  });
+
   it('keeps hidden Shinto event identity, reward and modifiers out of every player and spectator projection until revelation', () => {
     const session = createMatchSession({ seed: 20260904, humanPlayerIds: ['p1', 'p2', 'p3', 'p4', 'p5', 'p6', 'p7'] });
     const hidden = session.state.eventPlacements.find(event => event.locationId === 'shinto')!;
@@ -474,6 +528,15 @@ describe('DR-P01 authoritative action turn', () => {
 
   it('finishes all seven action turns before seven battle decisions, and settles only once', () => {
     const session = actionSession();
+    session.state.players[0]!.masterCardId = 'master.darnic';
+    session.state.cards.push({
+      instanceId: 'p1-master.darnic.skill.s1a',
+      definitionId: 'master.darnic.skill.s1a',
+      ownerPlayerId: 'p1',
+      controllerPlayerId: 'p1',
+      zone: 'skill',
+      visibility: { scope: 'public' },
+    });
     session.state.players.forEach(player => { player.locationId = player.seat <= 2 ? 'miyama_town' : 'shinto'; });
     for (const player of session.state.players) {
       expect(session.state.round).toMatchObject({ activePhase: 'action', prioritySeat: player.seat });
@@ -518,6 +581,24 @@ describe('DR-P01 authoritative action turn', () => {
 
   it('resumes a signed post-scoring response after durable restore without reopening any completed battle decision', () => {
     let session = actionSession();
+    session.state.players[0]!.masterCardId = 'master.darnic';
+    session.state.cards.push({
+      instanceId: 'p1-master.darnic.skill.s1a',
+      definitionId: 'master.darnic.skill.s1a',
+      ownerPlayerId: 'p1',
+      controllerPlayerId: 'p1',
+      zone: 'skill',
+      visibility: { scope: 'public' },
+    });
+    session.state.players[6]!.masterCardId = 'master.darnic';
+    session.state.cards.push({
+      instanceId: 'p7-master.darnic.skill.s1a',
+      definitionId: 'master.darnic.skill.s1a',
+      ownerPlayerId: 'p7',
+      controllerPlayerId: 'p7',
+      zone: 'skill',
+      visibility: { scope: 'public' },
+    });
     for (const player of session.state.players) {
       player.locationId = ['p1', 'p7'].includes(player.id) ? 'miyama_town' : 'shinto';
       player.mana = 12;
@@ -525,7 +606,6 @@ describe('DR-P01 authoritative action turn', () => {
     session.state.cards.filter(card => card.controllerPlayerId === 'p1' && card.zone === 'hand').forEach(card => { card.definitionId = 'basic.magecraft.2'; });
     for (const player of session.state.players) {
       expect(command(session, { type: 'skip_normal_move' }, player.id).ok).toBe(true);
-      if (player.id === 'p7') expect(command(session, { type: 'stage_attack_card', cardInstanceId: 'p7-servant.artoria-alt.skill.sc-artoria-alt-3' }, player.id).ok).toBe(true);
       for (let step = 0; step < 5 && session.getPlayerView(player.id).actionTurn?.regularPlay !== 'complete'; step++) {
         const actions = session.getPlayerView(player.id).legalActions;
         const next = actions.find(a => a.type === 'confirm_staged_attack') ?? actions.find(a => a.type === 'complete_empty_regular_play') ?? actions.find(a => a.type === 'stage_attack_card' && !a.faceDown)!;
