@@ -59,7 +59,7 @@ import { ALICE_TAX, ALICE_LOSS, ALICE_DEPLOY, ALICE_MIRROR, ALICE_DEPLOY_EFFECT,
 import { effectiveMovementMap, isFujinoWarpAbility, canRepairFujinoWarp, FUJINO_WARP_CARD, FUJINO_WARP_ACTIVATE } from './fujino-movement-warp';
 import { isFujinoInjuryDraw, FUJINO_INJURY_SOURCE, FUJINO_INJURY_ABILITY, FUJINO_INJURY_TARGET, FUJINO_INJURIES, fujinoInjuryKey, fujinoPhysicalInjury, fujinoPainCount, fujinoInjurySource } from './fujino-injury-draw';
 import { isTriggeredSkillCopyOnAscension, copySkillFromPublicAscensionGrant } from './fujino-ascension-copy';
-import {BEAST_DEVOUR, BEAST_WATCH, BEAST_GIANT, BEAST_SACRIFICE, BEAST_999, BEAST_HUNT, BEAST_FEAR, BEAST_SCRAMBLE, BEAST_SCRAMBLE_TARGET, BEAST_SHARK, BEAST_PRIMAL, BEAST_SHARK_TARGET, BEAST_BREAKER, BEAST_DISASTER, BEAST_X_TARGET, BEAST_X_ACTION_TARGET, BEAST_EMPEROR, activeBeastSource, openEmperorSeal, noteEmperorActualUse, closeEmperorAtActionEnd, paidBeastVariableFee, beastChooseX, BEAST_ASCENSION, BEAST_UNLIMITED, BEAST_PAY_DRAW, canPayBeastAscension, activeScrambleAbility, scrambleDecision, consumeScramble, drawBeasts, projectContestSeals, settleBeast999, BEAST_DEVOUR_TARGET, BEAST_WATCH_TARGET, beastDiscardDecision, commitBeastDiscard, scheduleBeastWatch, startBeastWatchPreparation, canSettleBeastBattleLoss, settleBeastBattleLoss, beastPlayCandidates, beastDecision, commitBeastPlay, expectedBeastDecision, isBeastDecision, isBeastDeckZone, isBeastPoolCard, isBeastAttackDefinition, isBeastSourcingType, returnBeastToDiscard, setupBeastPool, validBeastEnvelope} from './chaos-beast-deck';
+import {BEAST_DEVOUR, BEAST_WATCH, BEAST_GIANT, BEAST_SACRIFICE, BEAST_999, BEAST_HUNT, BEAST_FEAR, BEAST_SCRAMBLE, BEAST_SCRAMBLE_TARGET, BEAST_SHARK, BEAST_PRIMAL, BEAST_SHARK_TARGET, BEAST_BREAKER, BEAST_DISASTER, BEAST_X_TARGET, BEAST_X_ACTION_TARGET, BEAST_EMPEROR, activeBeastSource, emperorResidueActive, openEmperorSeal, noteEmperorActualUse, closeEmperorAtActionEnd, paidBeastVariableFee, beastChooseX, BEAST_ASCENSION, BEAST_UNLIMITED, BEAST_PAY_DRAW, canPayBeastAscension, activeScrambleAbility, scrambleDecision, consumeScramble, drawBeasts, projectContestSeals, settleBeast999, BEAST_DEVOUR_TARGET, BEAST_WATCH_TARGET, beastDiscardDecision, commitBeastDiscard, scheduleBeastWatch, startBeastWatchPreparation, canSettleBeastBattleLoss, settleBeastBattleLoss, beastPlayCandidates, beastDecision, commitBeastPlay, expectedBeastDecision, isBeastDecision, isBeastDeckZone, isBeastPoolCard, isBeastAttackDefinition, isBeastSourcingType, returnBeastToDiscard, setupBeastPool, validBeastEnvelope} from './chaos-beast-deck';
 import { canExecutePersistentLocationTerrainEffect, containsPersistentLocationTerrainPrivilegedNode, isAcceptedPersistentLocationTerrainAbility, isPersistentLocationTerrainRuntimeProvenanceValidForRestore, resolvePersistentLocationTerrainEffect } from './persistent-location-terrain-capability';
 import { containsEffectiveLocationRestrictionPrivilegedNode, effectiveLocationRestrictionBlocksMovement, effectiveLocationRestrictionRequiresFaceDownStandardAttack, isAcceptedEffectiveLocationRestrictionAbility, isEffectiveLocationRestrictionRuntimeProvenanceValidForRestore, isPlayerAtEffectiveLocationKind } from './effective-location-restriction-capability';
 import { containsOriginStillnessPrintedCostPrivilegedNode, isAcceptedOriginStillnessPrintedCostAbility, originStillnessEligibleActiveBasicIds, originStillnessPrintedManaGain } from './origin-stillness-printed-cost-capability';
@@ -24349,11 +24349,14 @@ function projectCardResidualMeta(
   c: GameState['cards'][number],
 ): ProjectedResidualMeta | undefined {
   if (!['field', 'attack_area'].includes(c.zone)) return undefined;
+  if (isBeastPoolCard(s, c) && !emperorResidueActive(s, c)) return undefined;
   const r = runtime(s);
   const physicalState = r.cardState[c.instanceId];
   const def = definition(s, c.instanceId);
   const residualAbility = def?.abilities.find(a =>
-    a.kind === 'residual' && !['discard_at_round_end', 'close_at_round_end'].includes(str(a.lifecycle?.cleanup)));
+    a.kind === 'residual' &&
+    !isAmakusaEventPowerInitializer(c.definitionId, a) &&
+    !['discard_at_round_end', 'close_at_round_end'].includes(str(a.lifecycle?.cleanup)));
   const hasBoardAnchor = typeof physicalState?.boardLocationId === 'string' && physicalState.boardLocationId.length > 0;
   const temporaryCommanderResidue = hasCommanderResidue(s, c);
   const timedRetention = hasTimedAttackRetention(s,c);

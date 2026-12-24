@@ -92700,7 +92700,8 @@
         },
         "playTiming": {
           "phase": "action",
-          "window": "controller_play_card_window"
+          "window": "controller_play_card_window",
+          "role": "regular_attack"
         },
         "playRequirements": [
           {
@@ -92826,8 +92827,8 @@
         "initialPlacement": "outside_game",
         "mode": "automatic",
         "ownerId": "master.ciel",
-        "playKind": "support",
-        "destinationZone": "field"
+        "playKind": "attack",
+        "destinationZone": "attack_area"
       },
       "master.shiki-ryougi.skill.s1a": {
         "id": "master.shiki-ryougi.skill.s1a",
@@ -108862,11 +108863,11 @@
       "master.goredolf": "master.goredolf.command-spell",
       "master.ryuunosuke": "master.ryuunosuke.command-spell"
     },
-    "definitionHash": "070029ff07d86eb1382dd58114c478e5f06dabef551e66b1d97cb0e2c38bbe8b",
+    "definitionHash": "a5b37fbac1529a5d9f89508436f42fd96a4b2b3d98b4c9ce7ba5b7542b410d8f",
     "contentIdentity": {
       "packId": "fd-playtest-v1",
       "version": 1,
-      "definitionHash": "070029ff07d86eb1382dd58114c478e5f06dabef551e66b1d97cb0e2c38bbe8b"
+      "definitionHash": "a5b37fbac1529a5d9f89508436f42fd96a4b2b3d98b4c9ce7ba5b7542b410d8f"
     },
     "sourceMap": {
       "master.kayneth.skill.double-master": {
