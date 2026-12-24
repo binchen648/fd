@@ -14832,6 +14832,14 @@ function findPendingTargetRestoreSpec(
     }
     if (effect.type === 'branch') {
       const branches = nodes(effect.branches);
+      // A confirmed preceding play must commit before a conditional optional play
+      // can collect its own targets against the updated hand and mana balance.
+      const hasSelectedPlayPrefix = effects.slice(0, index).some(previous =>
+        previous.type === 'play_selected_cards' && (ctx.selections[str(previous.target)]?.length ?? 0) > 0);
+      if (hasSelectedPlayPrefix && branches.some(branch => nodes(branch.then ?? branch.else).some(next =>
+        next.type === 'play_selected_cards' && a.targets.some(target =>
+          target.id === next.target && Number(node(target.count).min ?? 1) === 0 &&
+          !Object.prototype.hasOwnProperty.call(ctx.selections, str(target.id)))))) return undefined;
       const selectedIndex = branches.findIndex(branch => branch.else !== undefined || condition(s, ctx, node(branch.if)));
       const branch = branches[selectedIndex];
       const traceStart = ctx.branchTrace?.length ?? 0;
