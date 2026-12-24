@@ -14935,6 +14935,10 @@
       "id": "master.irisviel.skill.ascension",
       "name": "生命赋予",
       "cardType": "master_skill",
+      "attribute": "magecraft",
+      "attributes": [
+        "magecraft"
+      ],
       "printedValue": 4,
       "printedCost": 2,
       "printedText": "将此牌加入到你的技能区\n你每回合只能使用此攻击的其中一项能力。\n行动阶段：本回合的一张基础攻击可以保持激活至下回合结束。\n战斗阶段：你的攻击获得魔术属性并且威力+1。",
@@ -28517,9 +28521,9 @@
         "name": "生命赋予",
         "cardType": "master_skill",
         "cardFace": {
-          "typeLabel": "迅捷",
+          "typeLabel": "魔术",
           "attributes": [
-            "迅捷"
+            "魔术"
           ],
           "cost": 2,
           "basePower": 4
@@ -108863,11 +108867,11 @@
       "master.goredolf": "master.goredolf.command-spell",
       "master.ryuunosuke": "master.ryuunosuke.command-spell"
     },
-    "definitionHash": "a5b37fbac1529a5d9f89508436f42fd96a4b2b3d98b4c9ce7ba5b7542b410d8f",
+    "definitionHash": "6f1c12bcfe65fb66c5e2eeada7e40b00176cfb6ea7262eb3b78c16abf34aa9cf",
     "contentIdentity": {
       "packId": "fd-playtest-v1",
       "version": 1,
-      "definitionHash": "a5b37fbac1529a5d9f89508436f42fd96a4b2b3d98b4c9ce7ba5b7542b410d8f"
+      "definitionHash": "6f1c12bcfe65fb66c5e2eeada7e40b00176cfb6ea7262eb3b78c16abf34aa9cf"
     },
     "sourceMap": {
       "master.kayneth.skill.double-master": {

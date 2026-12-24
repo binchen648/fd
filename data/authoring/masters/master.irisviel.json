@@ -130,9 +130,9 @@
       "ascensionSkill": true,
       "printedText": "将此牌加入到你的技能区\n你每回合只能使用此攻击的其中一项能力。\n行动阶段：本回合的一张基础攻击可以保持激活至下回合结束。\n战斗阶段：你的攻击获得魔术属性并且威力+1。",
       "cardFace": {
-        "typeLabel": "迅捷",
+        "typeLabel": "魔术",
         "attributes": [
-          "迅捷"
+          "魔术"
         ],
         "cost": 2,
         "basePower": 4
