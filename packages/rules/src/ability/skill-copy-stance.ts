@@ -30,9 +30,13 @@ export function validSharedSkillNode(cardId:string,a:AuthoringAbility,e:RuleNode
 export const SKILL_COPY_CREATED = 'copied_phase_skill_created';
 export const copyUsageKey=(id:string)=>'copied-skill-activation:'+id;
 export const copyPlayKey=(id:string)=>'copied-skill-play:'+id;
+/** Matches physical red-back SKILL cards (all servant skills and non-ability_only master skill cards), excluding master card innate ability_only skills. */
+export function isRedSkillCard(card: AuthoringCard | undefined):card is AuthoringCard {
+  return !!card && (card.cardType==='servant_skill' ||
+    (card.cardType==='master_skill' && card.playTiming?.mode!=='ability_only'));
+}
 export function isCopyableSkill(card: AuthoringCard | undefined):card is AuthoringCard {
-  return !!card && ['servant_skill','master_skill'].includes(card.cardType) &&
-    card.mode==='automatic' && card.id!==SKILL_COPY_CARD;
+  return isRedSkillCard(card) && card.mode==='automatic' && card.id!==SKILL_COPY_CARD;
 }
 export function copiedSkillDefinition(original: AuthoringCard, instanceId:string):AuthoringCard {
   const phaseModes = new Map<string,boolean>();

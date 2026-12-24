@@ -59,7 +59,7 @@ import { ALICE_TAX, ALICE_LOSS, ALICE_DEPLOY, ALICE_MIRROR, ALICE_DEPLOY_EFFECT,
 import { effectiveMovementMap, isFujinoWarpAbility, canRepairFujinoWarp, FUJINO_WARP_CARD, FUJINO_WARP_ACTIVATE } from './fujino-movement-warp';
 import { isFujinoInjuryDraw, FUJINO_INJURY_SOURCE, FUJINO_INJURY_ABILITY, FUJINO_INJURY_TARGET, FUJINO_INJURIES, fujinoInjuryKey, fujinoPhysicalInjury, fujinoPainCount, fujinoInjurySource } from './fujino-injury-draw';
 import { isTriggeredSkillCopyOnAscension, copySkillFromPublicAscensionGrant } from './fujino-ascension-copy';
-import {BEAST_DEVOUR, BEAST_WATCH, BEAST_GIANT, BEAST_SACRIFICE, BEAST_999, BEAST_HUNT, BEAST_FEAR, BEAST_SCRAMBLE, BEAST_SCRAMBLE_TARGET, BEAST_SHARK, BEAST_PRIMAL, BEAST_SHARK_TARGET, BEAST_BREAKER, BEAST_DISASTER, BEAST_X_TARGET, BEAST_X_ACTION_TARGET, BEAST_EMPEROR, activeBeastSource, openEmperorSeal, noteEmperorActualUse, closeEmperorAtActionEnd, paidBeastVariableFee, beastChooseX, BEAST_ASCENSION, BEAST_UNLIMITED, BEAST_PAY_DRAW, canPayBeastAscension, activeScrambleAbility, scrambleDecision, consumeScramble, drawBeasts, projectContestSeals, settleBeast999, BEAST_DEVOUR_TARGET, BEAST_WATCH_TARGET, beastDiscardDecision, commitBeastDiscard, scheduleBeastWatch, startBeastWatchPreparation, canSettleBeastBattleLoss, settleBeastBattleLoss, beastPlayCandidates, beastDecision, commitBeastPlay, expectedBeastDecision, isBeastDecision, isBeastDeckZone, isBeastPoolCard, isBeastAttackDefinition, isBeastSourcingType, returnBeastToDiscard, setupBeastPool, validBeastEnvelope} from './chaos-beast-deck';
+import {BEAST_DEVOUR, BEAST_WATCH, BEAST_GIANT, BEAST_SACRIFICE, BEAST_999, BEAST_HUNT, BEAST_FEAR, BEAST_SCRAMBLE, BEAST_SCRAMBLE_TARGET, BEAST_SHARK, BEAST_PRIMAL, BEAST_SHARK_TARGET, BEAST_BREAKER, BEAST_DISASTER, BEAST_X_TARGET, BEAST_X_ACTION_TARGET, BEAST_EMPEROR, activeBeastSource, emperorResidueActive, openEmperorSeal, noteEmperorActualUse, closeEmperorAtActionEnd, paidBeastVariableFee, beastChooseX, BEAST_ASCENSION, BEAST_UNLIMITED, BEAST_PAY_DRAW, canPayBeastAscension, activeScrambleAbility, scrambleDecision, consumeScramble, drawBeasts, projectContestSeals, settleBeast999, BEAST_DEVOUR_TARGET, BEAST_WATCH_TARGET, beastDiscardDecision, commitBeastDiscard, scheduleBeastWatch, startBeastWatchPreparation, canSettleBeastBattleLoss, settleBeastBattleLoss, beastPlayCandidates, beastDecision, commitBeastPlay, expectedBeastDecision, isBeastDecision, isBeastDeckZone, isBeastPoolCard, isBeastAttackDefinition, isBeastSourcingType, returnBeastToDiscard, setupBeastPool, validBeastEnvelope} from './chaos-beast-deck';
 import { canExecutePersistentLocationTerrainEffect, containsPersistentLocationTerrainPrivilegedNode, isAcceptedPersistentLocationTerrainAbility, isPersistentLocationTerrainRuntimeProvenanceValidForRestore, resolvePersistentLocationTerrainEffect } from './persistent-location-terrain-capability';
 import { containsEffectiveLocationRestrictionPrivilegedNode, effectiveLocationRestrictionBlocksMovement, effectiveLocationRestrictionRequiresFaceDownStandardAttack, isAcceptedEffectiveLocationRestrictionAbility, isEffectiveLocationRestrictionRuntimeProvenanceValidForRestore, isPlayerAtEffectiveLocationKind } from './effective-location-restriction-capability';
 import { containsOriginStillnessPrintedCostPrivilegedNode, isAcceptedOriginStillnessPrintedCostAbility, originStillnessEligibleActiveBasicIds, originStillnessPrintedManaGain } from './origin-stillness-printed-cost-capability';
@@ -102,7 +102,7 @@ import { BRYN_BOND, BRYN_TARGET, brynSource, brynCandidates, brynBond, latchBryn
 import { DECLARE_ECHO_COLLECTION, DECLARE_ECHO_HUNT, ECHO_COLLECTION, ECHO_HUNT, ECHO_COLLECTION_CHOICE, ECHO_HUNT_CHOICE, ECHO_CREATED, ECHO_HUNT_SETTLED, ECHO_ARMED, isPowerEchoAbility, powerEchoState, type PowerEchoState } from './power-echoes';
 import { SKILL_COPY_CARD, SKILL_COPY, SKILL_COPY_EFFECT, SKILL_COPY_CREATED, USE_STANCE_CARD, USE_STANCE,
   USE_STANCE_EFFECT, USE_CATEGORY_RULE, STANCE_OPTIONS, COPY_ACTIVATION_PREFIX, isSkillCopyId,
-  copyUsageKey, copyPlayKey, isCopyableSkill, isUseCategory, validSharedSkillNode } from './skill-copy-stance';
+  copyUsageKey, copyPlayKey, isRedSkillCard, isCopyableSkill, isUseCategory, validSharedSkillNode } from './skill-copy-stance';
 import { advanceSkillUseProtection, createSkillUseProtection, protectsFromSkillUse, readSkillUseProtectionDecision,
   type PendingSkillUseProtection, type SkillUseProtectionCommand } from './skill-use-protection';
 import { beforeAmorSurrenderPower, commitAmorSurrenderPower } from './amor-surrender-feedback';
@@ -575,6 +575,18 @@ function availableCardAbilities(s: GameState, sourceId: string, activeGrantsOnly
     const luck = runtime(s).pack.cards['basic.luck']?.abilities.find(a => a.id === 'basic.luck.immune-to-defeat');
     if (luck && !list.some(a => a.id === luck.id)) list.push(luck);
   }
+  if (def?.id === 'card.x-musashi-twin-flowers') {
+    const twinCard = s.cards.find(c => c.instanceId === sourceId);
+    const yin = Number(runtime(s).cardState[sourceId]?.values?.tengen_yin ?? 0) > 0;
+    const prepAbilities = runtime(s).pack.cards['basic.preparation']?.abilities ?? [];
+    if (twinCard?.zone === 'attack_area' && active(s, sourceId) && yin && prepAbilities.length) {
+      const filtered = list.filter(a => a.id !== 'musashi.twin.remote');
+      for (const prepAbility of prepAbilities) {
+        if (!filtered.some(a => a.id === prepAbility.id)) filtered.push(prepAbility);
+      }
+      return filtered;
+    }
+  }
   if(def?.cardType==='command_spell' && moonbackActive(s,sourceId)) {
     for(let i=0;i<MOONBACK_STANDARD.length;i++) for(let j=i+1;j<MOONBACK_STANDARD.length;j++) {
       const id=MOONBACK_PAIR+MOONBACK_STANDARD[i]+'+'+MOONBACK_STANDARD[j];
@@ -1039,7 +1051,7 @@ function isFaceUpOpponentSkillAtControllerLocation(s: GameState, controllerId: s
   const origin = player(s, controllerId).locationId;
   const opponent = s.players.find(p => p.id === candidate.controllerPlayerId);
   return candidate.zone === 'skill' &&
-    runtime(s).cardState[candidate.instanceId]?.faceDown === false &&
+    (skillCurrentlyFaceUp(s, candidate) || runtime(s).cardState[candidate.instanceId]?.faceDown === false) &&
     !!origin && !!opponent && opponent.status === 'active' && opponent.id !== controllerId && opponent.locationId === origin;
 }
 
@@ -2908,7 +2920,7 @@ function settleSkillInfections(s: GameState, event: AbilityEvent): void {
         isProtectedFromOpponentEffects(s, targetId, e.controllerId)) continue;
     const candidates = s.cards.filter(c => c.zone === 'skill' && c.ownerPlayerId === targetId &&
         c.controllerPlayerId === targetId && !protectedOpponentCard(s, c, e.controllerId))
-      .filter(c => ['servant_skill', 'master_skill'].includes(definition(s, c.instanceId)?.cardType ?? ''))
+      .filter(c => isRedSkillCard(definition(s, c.instanceId)))
       .map(c => c.instanceId).sort();
     const [selected] = pickRandom(s, candidates, 1);
     if (!selected) continue;
@@ -3946,6 +3958,11 @@ export function announceEventPlacementReveal(s:GameState,index:number,ordinaryPo
    if(placed)announceEventPlacementReveal(s,s.eventPlacements.indexOf(placed));
  }
  if(!blankEarthIsCurrent(s)&&p.eventCardId===PERMAFROST_EMPIRE.id&&!isClosedBattlefield(s,moonEventEffectLocation(s,p.locationId))) settlePermafrostEntryMana(s,p);
+ if(p.eventCardId!==DIVINE_OCEAN.id&&p.eventCardId!==PERMAFROST_EMPIRE.id){
+   for(const recipient of s.players){
+     if(recipient.status==='active'&&recipient.locationId)settleNeutralFirstEntryManaForPlacement(s,p,recipient.id);
+   }
+ }
  if(blankEarthIsCurrent(s)&&p.publicRevealId&&!doHasProcessedEvent(r.processedEvents,p.publicRevealId)){
    processAbilityEvent(s,{id:p.publicRevealId,type:EVENT_PLACEMENT_REVEALED,revealedKind:'event',revealedId:p.eventCardId,locationId:p.locationId});
  }
@@ -4720,13 +4737,22 @@ function isPhysicalSkill(s: GameState, c: CardInstance): boolean {
     !isSkillCopyId(c.instanceId) && !runtime(s).cardState[c.instanceId]?.temporaryAttack;
 }
 
-// Skill face state is separate from true-name visibility or historical intel.
-function skillCurrentlyFaceUp(s: GameState, c: CardInstance): boolean {
+// Unified skill face-up gate: shared by play/activation rules, Helena lock,
+// Summer Enmatei/Pool Bar counts, all-skills-face-up triggers, and projection.
+export function skillCurrentlyFaceUp(s: GameState, c: CardInstance): boolean {
   const face = runtime(s).cardState[c.instanceId];
   if (['removed_from_game','deck','looked_cards'].includes(c.zone)) return false;
   if (['hand','discard'].includes(c.zone)) return c.visibility.scope === 'public' && face?.faceDown !== true;
-  return face?.faceDown !== true &&
-    (face?.revealedByFaceUpPlay === true || c.visibility.scope === 'public');
+  if (face?.faceDown === true) return false;
+  if (face?.revealedByFaceUpPlay === true || c.visibility.scope === 'public') return true;
+  if (c.zone === 'skill') {
+    const d = definition(s, c.instanceId);
+    if (d?.cardType === 'master_skill' && d.initialPlacement !== 'outside_game') return true;
+    if (isPublishedTrueNameSkillSlot(s, c) ||
+        (isOwnedNativeSkillSlot(s, c) && runtime(s).revealedServants.includes(c.ownerPlayerId))) return true;
+    if ((runtime(s).cardExposureLedger ?? []).some(e => e.instanceId === c.instanceId && e.scope === 'public')) return true;
+  }
+  return false;
 }
 
 /** Physical set of the current servant, not printed lookalikes, copies, linked or borrowed skills. */
@@ -4901,7 +4927,19 @@ function condition(s: GameState, ctx: EffectContext, c: RuleNode): boolean {
     case 'engaged_opponent_has_higher_victory_points':
       return phase(s) === 'combat' && !isClosedBattlefield(s, p.locationId) && (selectorPlayerIds(s, ctx, 'engaged_opponents_same_battlefield') ?? [])
         .some(id => player(s, id).vp > p.vp);
-    case 'controller_engaged_in_battle': return Array.isArray(ctx.event?.battleParticipantIds) && ctx.event.battleParticipantIds.includes(ctx.controllerId);
+    case 'controller_engaged_in_battle': {
+      const outcomes = ctx.event?.battleOutcomes;
+      if (Array.isArray(outcomes)) {
+        return outcomes.some(outcome =>
+          Array.isArray(outcome.participantPlayerIds) &&
+          outcome.participantPlayerIds.includes(ctx.controllerId) &&
+          (new Set(outcome.participantPlayerIds).size >= 2 ||
+            (isBattlefield(s, outcome.battlefieldId) && challengedEventAtController(s, ctx.controllerId))));
+      }
+      const participants = ctx.event?.battleParticipantIds;
+      return Array.isArray(participants) && participants.includes(ctx.controllerId) &&
+        (new Set(participants).size >= 2 || challengedEventAtController(s, ctx.controllerId));
+    }
     case 'card_placed_at_other_location': {
       const targetCardId = str(c.cardId);
       const currentLoc = p.locationId;
@@ -5228,6 +5266,27 @@ function hasExactBoudicaWheelPlayLimit(d: AuthoringCard | undefined): boolean {
       a.execution.mode === 'automatic' && a.activation.trigger === 'on_use_declared' &&
       a.limit.type === 'per_game' && a.limit.scope === 'this_card' && a.limit.uses === 1);
 }
+export function isSkillZoneFaceDown(s: GameState, target: CardInstance): boolean {
+  if (target.zone !== 'skill') return false;
+  const d = definition(s, target.instanceId);
+  if (!d || !['master_skill', 'servant_skill'].includes(d.cardType)) return false;
+  return !skillCurrentlyFaceUp(s, target);
+}
+function isFaceDownSkillPhaseAbilityAllowed(a: AuthoringAbility): boolean {
+  if (a.kind === 'passive' && !a.activation.phase && !a.activation.opens) return true;
+  if (a.activation.trigger === 'game_start' || a.activation.trigger === 'after_master_ascension_unlocked' ||
+      a.kind === 'declaration_reveal' || isAcceptedReactionCounterCapabilityAbility(a)) return true;
+  const clause = a.printedClause ?? '';
+  return clause.includes('被动/') || clause.includes('被动：') || clause.includes('被动:');
+}
+function helenaFaceDownSkillAbilityForbidden(s: GameState, playerId: string, sourceId: string, a: AuthoringAbility): boolean {
+  if (a.kind === 'passive' && !a.activation.phase && !a.activation.opens) return false;
+  if (!isVoluntaryAbilityUse(a) && a.kind !== 'phase_action' && a.kind !== 'optional_trigger' && !a.activation.phase) return false;
+  return liveOngoing(s).some(ongoing => ongoing.ruleModifiers.some(({ controllerId, sourceCardId, definition: m }) =>
+    m.operation === 'forbid' && m.rule === 'skill_use' &&
+    classifyAcceptedSkillUseForbidModifier(m) === 'same_location_opponent_facedown_skill' &&
+    acceptedSkillUseForbidApplies(s, controllerId, sourceCardId, playerId, sourceId, m)));
+}
 function acceptedSkillUseForbidApplies(s: GameState, modifierControllerId: string, modifierSourceId: string, targetPlayerId: string, targetSourceId: string, modifier: RuleNode): boolean {
   const variant = classifyAcceptedSkillUseForbidModifier(modifier);
   if (!variant) return false;
@@ -5243,7 +5302,7 @@ function acceptedSkillUseForbidApplies(s: GameState, modifierControllerId: strin
     return targetLocation === sourceLocation && target.zone !== 'attack_area' && definitionHasStructuralTrueNameRelease(targetDefinition);
   }
   return targetPlayerId !== modifierControllerId && presentInExactField(s, targetPlayerId, targetLocation, sourceLocation) &&
-    target.zone === 'skill' && runtime(s).cardState[targetSourceId]?.faceDown === true;
+    isSkillZoneFaceDown(s, target);
 }
 /** Narrow existing normalized contract; extra phase/cost/selector semantics are not ignored. */
 function isStaticWhileActiveAttributeForbid(a: AuthoringAbility): boolean {
@@ -6654,6 +6713,16 @@ function canActivate(s: GameState, sourceId: string, a: AuthoringAbility, event?
   if (a.id === MELT_ABSORB && (event || !activeMeltAbsorbSource(s, sourceId, a))) return false;
   if (sourceForUse && isVoluntaryAbilityUse(a) && (infectedSkillUseForbidden(s, sourceForUse.controllerPlayerId, sourceId) ||
       useCategoryForbidden(s, sourceForUse.controllerPlayerId, sourceId, a))) return false;
+  if (sourceForUse && helenaFaceDownSkillAbilityForbidden(s, sourceForUse.controllerPlayerId, sourceId, a)) return false;
+  const isOwnCloseTriggerAtGate = event?.type === 'on_source_card_closed' && event.sourceCardId === sourceId && a.activation.trigger === 'on_source_card_closed';
+  const hiddenFaceUpBattlePassiveAtGate = !!sourceForUse && a.kind === 'forced_trigger' && event?.type === 'after_controller_wins_battle' &&
+    a.conditions.some(c => c.type === FACE_UP_OPPONENT_WON) &&
+    definition(s, sourceId)?.playTiming.mode === 'ability_only' && activePassiveSkillSource(s, sourceForUse);
+  const innateAssassinLossAtGate = !!sourceForUse && a.id === 'sion.s10.concealment-loss' && trainedAssassinLossSource(s, sourceForUse, a, event);
+  const trainedHiddenAvengerAtGate = !!sourceForUse && isPrivatelyTrainedAvengerActivation(s, sourceForUse, a, event);
+  if (sourceForUse && isSkillZoneFaceDown(s, sourceForUse) && !isFaceDownSkillPhaseAbilityAllowed(a) &&
+      !isOwnCloseTriggerAtGate && !hiddenFaceUpBattlePassiveAtGate && !innateAssassinLossAtGate &&
+      !trainedHiddenAvengerAtGate && !canExecuteMasterAscensionUnlock(s, context(s, sourceId, a.id, event), a)) return false;
   if (a.id.startsWith(COPY_ACTIVATION_PREFIX) && (!isSkillCopyId(sourceId) || !sourceForUse ||
       !['skill','field','attack_area'].includes(sourceForUse.zone) || runtime(s).abilityUsage[copyUsageKey(sourceId)])) return false;
   if ((a.id===ECHO_COLLECTION || a.id===ECHO_HUNT) && (!sourceForUse ||
@@ -6683,8 +6752,9 @@ function canActivate(s: GameState, sourceId: string, a: AuthoringAbility, event?
       (event || !mordredHelmReady(s, sourceId, a) || !mordredHelmCandidates(s, sourceId).length)) return false;
   if (a.kind==='phase_action' && definition(s,sourceId)?.id===ATALANTA_INDEPENDENT &&
       atalantaOpenBoar(s,card(s,sourceId).controllerPlayerId)) return false;
-  if ((a.kind==='phase_action' || (a.kind==='passive' && a.activation.phase)) &&
-      noblePhantasmBound(s,card(s,sourceId).controllerPlayerId,sourceId)) return false;
+  if ((a.kind==='phase_action' || (a.kind==='passive' && a.activation.phase) || isVoluntaryAbilityUse(a)) &&
+      (noblePhantasmBound(s,card(s,sourceId).controllerPlayerId,sourceId) ||
+       situationNoblePlayForbidden(s, card(s, sourceId).controllerPlayerId, sourceId))) return false;
   if (a.id===ENKIDU_CHAINS_ABILITY) {
     const c=card(s,sourceId), p=player(s,c.controllerPlayerId);
     if (!isEnkiduChains(a,c.definitionId) || !isBattlefield(s,p.locationId) || isClosedBattlefield(s,p.locationId) ||
@@ -7025,8 +7095,9 @@ function canActivateWithAvailableValues(s: GameState, sourceId: string, a: Autho
     a.conditions.some(c => c.type === FACE_UP_OPPONENT_WON) &&
     definition(s,sourceId)?.playTiming.mode === 'ability_only' && activePassiveSkillSource(s,card(s,sourceId));
   const trainedHiddenAvenger = isPrivatelyTrainedAvengerActivation(s,card(s,sourceId),a,event);
+  const faceDownPassiveSkillUse = card(s, sourceId).zone === 'skill' && isFaceDownSkillPhaseAbilityAllowed(a);
   if (runtime(s).cardState[sourceId]?.faceDown && !isOwnCloseTrigger && !hiddenFaceUpBattlePassive && !innateAssassinLoss &&
-      !trainedHiddenAvenger && !canExecuteMasterAscensionUnlock(s,context(s,sourceId,a.id,event),a)) return false;
+      !trainedHiddenAvenger && !faceDownPassiveSkillUse && !canExecuteMasterAscensionUnlock(s,context(s,sourceId,a.id,event),a)) return false;
   const activationPhase = effectiveActivationPhase(s, sourceId, a);
   if (activationPhase && activationPhase !== phase(s)) return false;
   if (definition(s, sourceId)?.cardType === 'command_spell' &&
@@ -8986,7 +9057,18 @@ function turningFortuneRecycleValid(s:GameState,d:PendingDecision):boolean {
 
 function settleTurningFortune(s:GameState,ctx:EffectContext,ability:AuthoringAbility):void {
   // The existing random-hand effect samples the live hand after the draw or recycle.
+  ctx.bindings ??= {};
   resolveEffect(s,ctx,ability.effects[1]!);
+  const discardedCards=(ctx.bindings?.discarded as {affectedCards?:Array<{cardId:string}>}|undefined)?.affectedCards??[];
+  for(const entry of discardedCards){
+    const physical=s.cards.find(c=>c.instanceId===entry.cardId);
+    if(!physical||physical.zone!=='discard')continue;
+    physical.visibility={scope:'public'};
+    const cardName=runtime(s).pack.cards[physical.definitionId]?.name??physical.definitionId;
+    runtime(s).events.push({type:'random_hand_discard',playerId:ctx.controllerId,controllerId:ctx.controllerId,
+      sourceCardId:ctx.sourceCardId,abilityId:ability.id,cardInstanceId:physical.instanceId,fromZone:'hand',toZone:'discard',
+      movedCount:1,visibility:'public',details:{cardName,sourceName:'时来运转'}});
+  }
   const branches=nodes(ability.effects[2]!.branches);
   const matching=branches.find(branch=>condition(s,ctx,node(branch.if)));
   const outcome=nodes(matching?.then);
@@ -12461,7 +12543,7 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
           }
         }
         if (effect.deactivate === true || effect.face === 'face_down') {
-          const state = runtime(s).cardState[id];
+          const state = runtime(s).cardState[id] ?? (hideOpponentSkill ? (runtime(s).cardState[id] = { active: false, faceDown: true, playedRound: 0 }) : undefined);
           if (state) { state.active = false; state.faceDown = true; delete state.values; }
           if (hideOpponentSkill) {
             physical.visibility = {scope:'owner_only',ownerPlayerId:physical.ownerPlayerId};
@@ -19448,7 +19530,7 @@ function sameLocationCloseableSkillCandidates(s: GameState, ctx: EffectContext, 
     const c = s.cards.find(entry => entry.instanceId === id);
     if (!c || c.zone !== 'attack_area' || !active(s, id) || r.cardState[id]?.faceDown || isCardCloseForbidden(s, id, controller.id)) return false;
     const def = definition(s, id);
-    if (!['servant_skill', 'master_skill'].includes(def?.cardType ?? '')) return false;
+    if (!isRedSkillCard(def)) return false;
     if (!publiclyCloseableSkillAtSourceField(s,c,controller.id)) return false;
     const loan = astolfoAmakusaQuote(s, controller.id, ctx.sourceCardId, ctx.abilityId);
     const extraMana = loan && player(s, loan.leaderId).mana > maxHelperManaPerPlayer ? 1 : 0;
@@ -20938,12 +21020,15 @@ function recordAffectedMana(s:GameState,ctx:EffectContext,id:string,before:numbe
     details:{receiptId:'mana:'+s.round.roundNumber+':'+r.revision+':'+r.events.length}});
 }
 function revealPositionCapabilitySource(s:GameState,ctx:EffectContext):void {
-  const source=card(s,ctx.sourceCardId); if(skillCurrentlyFaceUp(s,source))return;
+  const source=card(s,ctx.sourceCardId);
+  const prev = runtime(s).cardState[source.instanceId];
+  if(source.visibility.scope==='public' && prev?.revealedByFaceUpPlay===true && prev.faceDown!==true)return;
+  const wasFaceUp = skillCurrentlyFaceUp(s, source);
   source.visibility={scope:'public'};
   const cs=runtime(s).cardState[source.instanceId]??={active:false,faceDown:false,playedRound:0};
   cs.faceDown=false; cs.revealedByFaceUpPlay=true;
   recordCardExposure(s,source.instanceId,'public',[],true);
-  markSkillTurnedFaceUp(s,source,false);
+  markSkillTurnedFaceUp(s,source,wasFaceUp);
   runtime(s).events.push({type:'source_card_revealed',playerId:ctx.controllerId,sourceCardId:source.instanceId,abilityId:ctx.abilityId});
 }
 function revealAkashaVesselPassive(s:GameState,id:string,vessel:1|2|3|undefined):void {
@@ -21744,6 +21829,18 @@ function executeAbilityMutable(s: GameState, ctx: EffectContext, livePhaseComman
 }
 
 function finishCommittedAbility(s: GameState, ctx: EffectContext, a: AuthoringAbility): void {
+  const committedSource = s.cards.find(c => c.instanceId === ctx.sourceCardId);
+  const clause = a.printedClause ?? '';
+  const shouldRevealOnFaceDownSkillUse = isVoluntaryAbilityUse(a) || a.kind === 'phase_action' || a.kind === 'optional_trigger' ||
+    (a.kind === 'forced_trigger' && (clause.includes('被动/') || clause.includes('被动：') || clause.includes('被动:')));
+  if (committedSource && isSkillZoneFaceDown(s, committedSource) && shouldRevealOnFaceDownSkillUse &&
+      ctx.event?.type !== 'game_start' && a.activation.trigger !== 'game_start' &&
+      a.activation.trigger !== 'after_master_ascension_unlocked' && a.activation.trigger !== 'on_source_card_closed' &&
+      a.id !== 'sion.s10.concealment-loss' && a.kind !== 'declaration_reveal' &&
+      !isPrivatelyTrainedAvengerActivation(s, committedSource, a, ctx.event) &&
+      !canExecuteMasterAscensionUnlock(s, ctx, a)) {
+    revealPositionCapabilitySource(s, ctx);
+  }
   if (a.id === MELT_ABSORB && activeMeltAbsorbSource(s, ctx.sourceCardId, a)) {
     armSkillInfection(s, ctx, runtime(s).cardState[ctx.sourceCardId]?.reversed === true);
     return;
@@ -23111,29 +23208,34 @@ function resolveIndiaExpansionAt(s:GameState,ctx:EffectContext,locationId:Locati
   runtime(s).events.push({type:'india_expansion_placed',playerId:ctx.controllerId,sourceCardId:ctx.sourceCardId,details:{locationId,eventCardId,round:String(s.round.roundNumber)}});
   if(blankEarthIsCurrent(s))announceEventPlacementReveal(s,s.eventPlacements.length-1);
 }
+function settleNeutralFirstEntryManaForPlacement(s: GameState, placement: GameState['eventPlacements'][number], recipientId: string): void {
+  if (!placement.ruleInstanceId || placement.visibility.scope !== 'public') return;
+  const recipient = s.players.find(p => p.id === recipientId && p.status === 'active');
+  if (!recipient?.locationId || isClosedBattlefield(s, recipient.locationId) || !isBattlefield(s, recipient.locationId)) return;
+  const origin = moonEventEffectLocation(s, placement.locationId);
+  if (isClosedBattlefield(s, origin) || !sameBattlefield(s, recipient.locationId, origin) || !eventAffectsPlayer(s, placement, recipient.id)) return;
+  if (placement.eventCardId === DIVINE_OCEAN.id) { settleOceanEntry(s, recipient.id); return; }
+  if (placement.eventCardId === PERMAFROST_EMPIRE.id) { settlePermafrostEntryMana(s, placement, recipient.id); return; }
+  const r = runtime(s);
+  const card = r.pack.eventRules?.[placement.eventCardId];
+  if (card?.cardType !== 'event' || card.mode !== 'automatic') return;
+  for (const ability of card.abilities) {
+    const amount = neutralFirstEntryManaAmount(ability);
+    if (amount === undefined) continue;
+    const key = neutralEntryReceiptPrefix(placement.ruleInstanceId) + JSON.stringify([ability.id, recipient.id]);
+    if (r.abilityUsage[key] !== undefined) continue;
+    r.abilityUsage[key] = s.round.roundNumber;
+    grantMana(s, recipient.id, amount, { source: 'event', sourceCardId: placement.ruleInstanceId });
+  }
+}
 function settleNeutralFirstEntryMana(s: GameState, entry: AbilityEvent): void {
   if ((entry.type !== 'after_controller_enters_location' && entry.type !== 'after_player_deployed_to_location') ||
       entry.locationChanged !== true || !entry.playerId || !entry.locationId || isClosedBattlefield(s,entry.locationId) ||
       !isBattlefield(s,entry.locationId)) return;
   const recipient = s.players.find(p=>p.id===entry.playerId && p.locationId===entry.locationId && p.status==='active');
   if (!recipient) return;
-  const r = runtime(s);
   for (const placement of s.eventPlacements) {
-    if (!placement.ruleInstanceId || placement.visibility.scope !== 'public') continue;
-    const origin = moonEventEffectLocation(s,placement.locationId);
-    if (isClosedBattlefield(s,origin) || !sameBattlefield(s,entry.locationId,origin) || !eventAffectsPlayer(s,placement,recipient.id)) continue;
-    if (placement.eventCardId===DIVINE_OCEAN.id) { settleOceanEntry(s,recipient.id); continue; }
-    if (placement.eventCardId===PERMAFROST_EMPIRE.id) { settlePermafrostEntryMana(s,placement,recipient.id); continue; }
-    const card = r.pack.eventRules?.[placement.eventCardId];
-    if (card?.cardType !== 'event' || card.mode !== 'automatic') continue;
-    for (const ability of card.abilities) {
-      const amount = neutralFirstEntryManaAmount(ability);
-      if (amount === undefined) continue;
-      const key = neutralEntryReceiptPrefix(placement.ruleInstanceId) + JSON.stringify([ability.id,recipient.id]);
-      if (r.abilityUsage[key] !== undefined) continue;
-      r.abilityUsage[key] = s.round.roundNumber;
-      grantMana(s,recipient.id,amount,{source:'event'});
-    }
+    settleNeutralFirstEntryManaForPlacement(s, placement, recipient.id);
   }
 }
 
@@ -23517,12 +23619,12 @@ function processEventWithinDispatch(s: GameState, event: AbilityEvent, openingUp
       ...allParticipantIds.filter(id => !winners.includes(id)),
     ]);
     for (const id of battleNonWinners) {
-      for (const c of s.cards) {
-        if (c.controllerPlayerId === id && c.zone === 'attack_area' && active(s, c.instanceId) &&
-            r.cardState[c.instanceId]?.residualUntilBattleLoss === true) {
-          closeOwnAttack(s, id, c.instanceId,true);
-        }
-      }
+      // A single result closes only the earliest still-active copy of the granted unique effect.
+      const oldest = s.cards.filter(c => c.controllerPlayerId === id && c.zone === 'attack_area' &&
+        active(s, c.instanceId) && r.cardState[c.instanceId]?.residualUntilBattleLoss === true)
+        .sort((a, b) => (r.cardState[a.instanceId]?.playedAtSequence ?? Infinity) -
+          (r.cardState[b.instanceId]?.playedAtSequence ?? Infinity))[0];
+      if (oldest) closeOwnAttack(s, id, oldest.instanceId, true);
     }
     for (const id of losers) {
       processEvent(s, { ...event, id: `${event.id}:defeat:${id}`, type: CONTROLLER_DEFEATED_TRIGGER, playerId: id });
@@ -24235,20 +24337,23 @@ function projectCardResidualMeta(
   c: GameState['cards'][number],
 ): ProjectedResidualMeta | undefined {
   if (!['field', 'attack_area'].includes(c.zone)) return undefined;
+  if (isBeastPoolCard(s, c) && !emperorResidueActive(s, c)) return undefined;
   const r = runtime(s);
   const physicalState = r.cardState[c.instanceId];
   const def = definition(s, c.instanceId);
   const residualAbility = def?.abilities.find(a =>
-    a.kind === 'residual' && !['discard_at_round_end', 'close_at_round_end'].includes(str(a.lifecycle?.cleanup)));
+    a.kind === 'residual' &&
+    !isAmakusaEventPowerInitializer(c.definitionId, a) &&
+    !['discard_at_round_end', 'close_at_round_end'].includes(str(a.lifecycle?.cleanup)));
   const hasBoardAnchor = typeof physicalState?.boardLocationId === 'string' && physicalState.boardLocationId.length > 0;
   const temporaryCommanderResidue = hasCommanderResidue(s, c);
   const timedRetention = hasTimedAttackRetention(s,c);
-  if (!hasBoardAnchor && !residualAbility && !temporaryCommanderResidue && !timedRetention) return undefined;
+  if (!hasBoardAnchor && !residualAbility && !temporaryCommanderResidue && !timedRetention && physicalState?.residualUntilBattleLoss !== true) return undefined;
   const controllerId = c.controllerPlayerId ?? c.ownerPlayerId;
   const bindingTarget: ResidualBindingTarget = hasBoardAnchor
     ? { kind: 'location', locationId: physicalState!.boardLocationId! }
     : { kind: 'player', playerId: controllerId };
-  const rawCleanup = timedRetention ? 'expire_after_duration' : temporaryCommanderResidue ? 'discard_at_round_end' : str(residualAbility?.lifecycle?.cleanup);
+  const rawCleanup = timedRetention || temporaryCommanderResidue ? 'expire_after_duration' : str(residualAbility?.lifecycle?.cleanup);
   const cleanupPolicy: ProjectedResidualMeta['cleanupPolicy'] =
     rawCleanup === 'expire_after_duration' || rawCleanup === 'close_at_round_end' || rawCleanup === 'discard_at_round_end' || rawCleanup === 'manual'
       ? rawCleanup
@@ -24517,7 +24622,10 @@ export function projectAbilityState(s: GameState, viewerId: string): AbilityPlay
     const publishedBitenSource = ['hand','skill'].includes(c.zone) && c.definitionId === BITEN_AFTER_MOVE_CARD &&
       (r.cardExposureLedger ?? []).some(entry => entry.scope === 'public' && entry.instanceId === c.instanceId &&
         entry.definitionId === c.definitionId && entry.ownerPlayerId === c.ownerPlayerId);
-    const shownSkillInZone = c.zone === 'skill' && isPhysicalSkill(s,c) && skillCurrentlyFaceUp(s,c);
+    const shownSkillInZone = c.zone === 'skill' && isPhysicalSkill(s,c) && skillCurrentlyFaceUp(s,c) &&
+      (definition(s,c.instanceId)?.cardType !== 'master_skill' || c.visibility.scope === 'public' ||
+       !!r.cardState[c.instanceId]?.revealedByFaceUpPlay ||
+       (r.cardExposureLedger ?? []).some(e => e.instanceId === c.instanceId && e.scope === 'public'));
     const trueNamePublic = isPublishedTrueNameSkillSlot(s,c);
     const nativeGriefInSkill = c.zone === 'skill' && c.definitionId === GRIEF_CARD &&
       c.ownerPlayerId === c.controllerPlayerId && c.instanceId === `${c.ownerPlayerId}-${GRIEF_CARD}` &&

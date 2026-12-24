@@ -174,6 +174,17 @@ export function journalRows(log: MatchSessionLogEntry, ctx: JournalContext): Row
         return [{...identity,type:'ability_ruler_seal_spent',category:'ability',targets,
           message:'耗用 1 枚裁决者令咒 · 涉及 '+targets[0]!.label}];
       }
+      if (kind==='random_hand_discard') {
+        const target=players([f.target])[0];
+        const cardName=typeof f.cardName==='string'&&f.cardName?f.cardName:undefined;
+        if (!target || !cardName) return [];
+        const source=typeof f.sourceName==='string'&&f.sourceName?`（${f.sourceName}）`:'';
+        const message=target.id===actor.id
+          ? `随机弃置了《${cardName}》${source}`
+          : `使 ${target.label} 随机弃置了《${cardName}》${source}`;
+        return [{...identity,type:'ability_random_hand_discard',category:'ability',
+          ...(target.id===actor.id?{}:{targets:[target]}),message}];
+      }
       if (kind==='reaction_counter_changed') {
         const changes=list(f.deltas);
         if (changes.length!==1 || !changes[0] || typeof changes[0]!=='object') return [];

@@ -422,7 +422,8 @@ const source = {
       },
       "playTiming": {
         "phase": "action",
-        "window": "controller_play_card_window"
+        "window": "controller_play_card_window",
+        "role": "regular_attack"
       },
       "abilities": [
         {
@@ -670,5 +671,26 @@ for(let i=0;i<24;i++){const state=session.state,rt=state.abilityRuntime!,d=rt.pe
     const thunder=session.state.cards.find(c=>c.generatedBy===physical.instanceId && c.definitionId===m.id+'.skill.s3')!;
     expect(thunder.zone).toBe('skill');expect(session.state.abilityRuntime!.cardState[thunder.instanceId]!.faceDown).toBe(true);
     expect(JSON.stringify(session.getClientProjection(other.id).view)).not.toContain(thunder.instanceId);
+    expect(rules.cards[thunder.definitionId]).toMatchObject({ playKind: 'attack', destinationZone: 'attack_area' });
+
+    // Playing Hanging Thunder in action phase routes to attack_area as a regular attack with 6 power.
+    session.state.round.activePhase='action';
+    session.state.round.prioritySeat=owner.seat;
+    owner.locationId='shinto';
+    owner.mana=6;
+    const { initializeActionTurns } = await import('../../src/ability/interpreter');
+    initializeActionTurns(session.state);
+    expect(session.dispatchPlayerAction(owner.id,{type:'skip_normal_move'}).ok).toBe(true);
+    const stageThunder=session.dispatchPlayerAction(owner.id,{type:'stage_attack_card',cardInstanceId:thunder.instanceId,faceDown:false});
+    expect(stageThunder.ok,JSON.stringify(stageThunder.rejection)).toBe(true);
+    const basicInHand=session.state.cards.find(c=>c.controllerPlayerId===owner.id && c.zone==='hand')!;
+    const stageBasic=session.dispatchPlayerAction(owner.id,{type:'stage_attack_card',cardInstanceId:basicInHand.instanceId,faceDown:false});
+    expect(stageBasic.ok,JSON.stringify(stageBasic.rejection)).toBe(true);
+    const commit=session.dispatchPlayerAction(owner.id,{type:'confirm_staged_attack'});
+    expect(commit.ok,JSON.stringify(commit.rejection)).toBe(true);
+    const playedThunder=session.state.cards.find(c=>c.instanceId===thunder.instanceId)!;
+    expect(playedThunder.zone).toBe('attack_area');
+    expect(session.state.abilityRuntime!.cardState[thunder.instanceId]?.active).toBe(true);
+    expect(session.getClientProjection(owner.id).view.cards.find(c=>c.instanceId===thunder.instanceId)?.currentPower).toBe(6);
   });
 });
