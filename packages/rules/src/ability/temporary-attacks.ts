@@ -272,13 +272,14 @@ export function validTemporaryAttackState(state: GameState): boolean {
 }
 
 /** Reuse the admitted canonical printed definition; never copy mutable instance buffs or counters. */
-export function temporaryCopySource(state: GameState, controllerId: string, sourceId: string, instanceId: string,abilityId?:string): { index: number; definition: AuthoringCard } | undefined {
+export function temporaryCopySource(state: GameState, controllerId: string, sourceId: string, instanceId: string,abilityId?:string,exactPlayIndex?:number): { index: number; definition: AuthoringCard } | undefined {
   const runtime = state.abilityRuntime;
   if (!runtime || sourceId === instanceId || runtime.cardState[instanceId]?.temporaryAttack || !state.cards.some(card => card.instanceId === instanceId)) return;
   const wind=abilityId===WIND_ABILITY;
   if(wind && (!canUseWind(state,sourceId,abilityId,controllerId) || !state.cards.some(c=>c.instanceId===instanceId && ['attack_area','field','discard','skill','hand','removed_from_game'].includes(c.zone) && c.visibility.scope==='public') || runtime.cardState[instanceId]?.faceDown===true))return;
   let index = -1;
   (runtime.attackPlayFacts ?? []).forEach((fact, position) => {
+    if (exactPlayIndex !== undefined && position !== exactPlayIndex) return;
     if (fact.instanceId === instanceId && fact.playerId === controllerId && fact.round === state.round.roundNumber && !fact.faceDown) index = position;
   });
   const fact = runtime.attackPlayFacts?.[index];
