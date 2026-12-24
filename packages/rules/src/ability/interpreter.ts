@@ -24240,10 +24240,11 @@ function originalAkihaBloodline(s: GameState, playerId: string, instanceId: stri
     !cardTextSuppressionSource(s,instanceId);
 }
 function revealAkihaBloodline(s: GameState, source: CardInstance, abilityId: string): void {
-  if (source.visibility.scope === 'public' && skillCurrentlyFaceUp(s,source)) return;
+  const wasFaceUp = skillCurrentlyFaceUp(s,source);
+  if (source.visibility.scope === 'public' && wasFaceUp) return;
   source.visibility = {scope:'public'};
   recordCardExposure(s,source.instanceId,'public',[],true);
-  markSkillTurnedFaceUp(s,source,false);
+  markSkillTurnedFaceUp(s,source,wasFaceUp);
   runtime(s).events.push({type:'source_card_revealed',playerId:source.controllerPlayerId,sourceCardId:source.instanceId,abilityId});
 }
 function akihaThresholdSource(s: GameState, id: PlayerId): CardInstance | undefined {

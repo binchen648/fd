@@ -690,3 +690,33 @@ it('counts a signed Spartacus selection as the same battle reward, not an indepe
   expect(restored.dispatchPlayerAction(id,act).ok).toBe(false);
   expect(restored.state.players.find(p=>p.id===id)?.vp).toBe(1);
 });
+
+it('formal Akiha first public disclosure of an already face-up skill is not a turn-face-up fact',async()=>{
+  const rt=await import('../../src/match-session');
+  const rules=await import('../../src/ability/interpreter');
+  const session=rt.createMatchSession({...auth,seed:72,startingMasterIds:[MASTER,'master.kayneth','master.shinji','master.kiritsugu','master.maiya','master.gatou','master.irisviel'],
+    startingServantIds:['servant.artoriac','servant.drake','servant.achilles','servant.artoria-alt','servant.ereshkigal','servant.tomoe','servant.kintoki'],humanPlayerIds:['p1','p2','p3','p4','p5','p6','p7']});
+  const s=session.state;
+  for(let i=0;i<24;i++){
+    const r=s.abilityRuntime!,d=r.pendingDecision,w=r.responseWindows[0];
+    if(!d&&!w)break;
+    const action=d?session.dispatchPlayerAction(d.controllerId,{type:'choose_target',decisionId:d.id,selectedIds:d.candidates.slice(0,d.min)}):
+      session.dispatchPlayerAction(w!.controllerId,{type:'decline_this_window',windowId:w!.id});
+    expect(action.ok,JSON.stringify(action.rejection)).toBe(true);
+  }
+  const actor=s.players.find(p=>p.masterCardId===MASTER)!,id=actor.id;
+  s.round.activePhase='action';s.round.prioritySeat=actor.seat;
+  actor.locationId='miyama_town';actor.mana=8;
+  s.currentSituationModifiers=[];s.eventPlacements=[];
+  s.modeState={...s.modeState,currentSituationIsClimax:false,closedLocations:[],actionTurns:{version:1,round:s.round.roundNumber,
+    byPlayer:{[id]:{movement:'pending',regularPlay:'pending'}}},terrainStateVersion:1,terrainAssignments:{miyama_town:[id,null]}};
+  const source=s.cards.find(c=>c.ownerPlayerId===id&&c.definitionId===HIDDEN)!;
+  expect(source.visibility.scope).toBe('owner_only');
+  expect(rules.skillCurrentlyFaceUp(s,source)).toBe(true);
+  const key='skill-last-turned-face-up:'+id, before=s.abilityRuntime!.usedAbilities[key];
+  expect(before).not.toBe(s.round.roundNumber);
+  rules.notifyAkihaBloodlustManaPaid(s,id,1);
+  expect(s.cards.find(c=>c.instanceId===source.instanceId)!.visibility.scope).toBe('public');
+  expect(s.abilityRuntime!.usedAbilities[key]).toBe(before);
+  expect(s.abilityRuntime!.cardExposureLedger?.some(e=>e.scope==='public'&&e.instanceId===source.instanceId)).toBe(true);
+});

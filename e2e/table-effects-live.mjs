@@ -15,7 +15,7 @@ const server=createMatchServer(), port=await server.listen(0);
 const id='duel';
 const chainResponse=scenario==='chain-response';
 const response=['response','decline'].includes(scenario);
-server.hub.createRoom({roomId:id,hostClientId:'host-interaction',seed:20260904,startingMasterIds:['master.kayneth','master.shinji','master.kiritsugu','master.maiya','master.gatou','master.irisviel','master.olga-marie'],startingServantIds:['servant.artoriac',response?'servant.artoria-alt':'servant.drake','servant.achilles',response?'servant.drake':'servant.artoria-alt','servant.ereshkigal','servant.tomoe','servant.kintoki']});
+server.hub.createRoom({roomId:id,hostClientId:'host-interaction',seed:20260904,startingMasterIds:['master.kayneth','master.shinji','master.kiritsugu','master.maiya',response?'master.darnic':'master.gatou','master.irisviel','master.olga-marie'],startingServantIds:['servant.artoriac',response?'servant.artoria-alt':'servant.drake','servant.achilles',response?'servant.drake':'servant.artoria-alt','servant.ereshkigal','servant.tomoe','servant.kintoki']});
 const room=server.hub.getRoom(id);
     room.joinRoom({ clientId: 'observer-interaction', displayName: 'Interaction Observer', role: 'player' });
     room.selectSeat('host-interaction', 1);
@@ -65,8 +65,7 @@ if(chainResponse){
  send({type:'confirm_staged_attack'});
  const paid=session.state.abilityRuntime.cardState[npId]?.paidManaOnPlay;
  assert(Number.isSafeInteger(paid)&&paid>=0&&paid<4,'the fixture must earn exactly the base Noble Bloom point');
- actor.masterCardId='master.darnic';
- state.cards.push({instanceId:actor.id+'-master.darnic.skill.s1a',definitionId:'master.darnic.skill.s1a',ownerPlayerId:actor.id,controllerPlayerId:actor.id,zone:'skill',visibility:{scope:'public'}});
+ assert.equal(actor.masterCardId,'master.darnic','the response actor must be dealt the real master at opening');
  advanceAbilityPhase(session.state,'battle',session.state.round.roundNumber);
  session.resolveBattlePhase();
  assert(actions().some(a=>a.type==='resolve_response'&&a.abilityId==='darnic.s1a.soul-eater-win'),
