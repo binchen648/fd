@@ -9,7 +9,7 @@ it.each([['hassan','sc-hassan-1','presence-concealment'],['medusa','sc-medusa-2'
   const auth={persistenceSecret:'delayed-fact',persistenceScope:'delayed-fact-rule'};
   const m=createPostOpeningSession({...auth,seed:63,preserveRosterOrder:true,humanPlayerIds:humans,
     startingServantIds:['servant.'+who,'servant.drake',...referenceSevenServants.slice(2)]});
-  const s=m.state;s.eventPlacements=[];s.currentSituationModifiers=[];
+  const s=m.state;s.eventPlacements=[];s.currentSituationModifiers=[];s.modeState={...s.modeState,cardPlayForbids:[]};
   for(const p of s.players){p.locationId=p.seat<=3?'miyama_town':'magic_workshop';p.mana=10;}
   const def='servant.'+who+'.skill.'+suffix, c=s.cards.find(c=>c.definitionId===def)!;
   const lucky=s.cards.find(c=>c.ownerPlayerId==='p2'&&c.definitionId==='basic.luck')!;
@@ -42,7 +42,7 @@ it.each([['robin','sc-robin-3','poison'],['shuten','sc-shuten-3','bone-collector
   const auth={persistenceSecret:'formal-conditional-defeat',persistenceScope:who};
   const m=createPostOpeningSession({...auth,seed:63,preserveRosterOrder:true,humanPlayerIds:humans,
     startingServantIds:['servant.'+who,'servant.drake',...referenceSevenServants.slice(2)]});
-  const s=m.state;s.eventPlacements=[];s.currentSituationModifiers=[];
+  const s=m.state;s.eventPlacements=[];s.currentSituationModifiers=[];s.modeState={...s.modeState,cardPlayForbids:[]};
   for(const p of s.players){p.locationId=p.seat<=2?'miyama_town':'magic_workshop';p.mana=10;}
   const card=s.cards.find(c=>c.definitionId==='servant.'+who+'.skill.'+suffix)!;
   const luck=s.cards.find(c=>c.ownerPlayerId==='p2'&&c.definitionId==='basic.luck')!;
@@ -62,7 +62,7 @@ it('pauses actual Mystic Eyes settlement for native Carmilla and does not replay
   const auth={persistenceSecret:'formal-eyes-response',persistenceScope:'formal-eyes-response'};
   const m=createPostOpeningSession({...auth,seed:63,preserveRosterOrder:true,humanPlayerIds:humans,
     startingServantIds:['servant.medusa','servant.carmilla',...referenceSevenServants.slice(2)]});
-  const s=m.state;s.eventPlacements=[];s.currentSituationModifiers=[];
+  const s=m.state;s.eventPlacements=[];s.currentSituationModifiers=[];s.modeState={...s.modeState,cardPlayForbids:[]};
   for(const p of s.players){p.locationId=p.seat<=3?'miyama_town':'magic_workshop';p.mana=12;p.vp=10;}
   advanceAbilityPhase(s,'action',7);
   const c=s.cards.find(c=>c.definitionId==='servant.medusa.skill.sc-medusa-2')!;
@@ -85,7 +85,7 @@ it('assigns Alice sacrifice in the real action phase after native Carmilla paid 
   const m=createPostOpeningSession({...auth,seed:63,preserveRosterOrder:true,humanPlayerIds:humans,
     startingMasterIds:['master.alice','master.kayneth','master.kiritsugu','master.maiya','master.gatou','master.irisviel','master.olga-marie'],
     startingServantIds:['servant.shakespeare','servant.carmilla','servant.medea',...referenceSevenServants.slice(3)]});
-  const s=m.state;s.eventPlacements=[];s.currentSituationModifiers=[];
+  const s=m.state;s.eventPlacements=[];s.currentSituationModifiers=[];s.modeState={...s.modeState,cardPlayForbids:[]};
   for(const p of s.players){p.locationId=p.seat===1?'miyama_town':p.seat<=3?'shinto':'magic_workshop';p.vp=10;p.mana=12;}
   advanceAbilityPhase(s,'advance',5);s.round.prioritySeat=1;
   const source=(def:string)=>s.cards.find(c=>c.definitionId===def)!;

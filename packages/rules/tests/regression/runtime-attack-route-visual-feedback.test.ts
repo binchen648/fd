@@ -12,7 +12,7 @@ function fixture(definitionId:string, phase:'action'|'battle'='action') {
   const s=session.state;
   const r=s.abilityRuntime!;
   r.hostRequests=[];r.responseWindows=[];delete r.pendingDecision;
-  s.eventPlacements=[];s.currentSituationModifiers=[];
+  s.eventPlacements=[];s.currentSituationModifiers=[];s.modeState={...s.modeState,cardPlayForbids:[]};
   const source=s.cards.find(c=>c.definitionId===definitionId)!;
   const actor=s.players.find(p=>p.id===source.controllerPlayerId)!;
   for(const p of s.players)p.locationId='shinto';

@@ -257,7 +257,7 @@ function setup(p1Location: 'miyama_town' | 'shinto' | 'magic_workshop' = 'miyama
   state.players[2]!.locationId = originToMiyama;
 
   state.cards = [
-    { instanceId: 'ozy-s1', definitionId: ozyS1Id, ownerPlayerId: 'p1', controllerPlayerId: 'p1', zone: 'skill', visibility: { scope: 'owner_only', ownerPlayerId: 'p1' } },
+    { instanceId: 'ozy-s1', definitionId: ozyS1Id, ownerPlayerId: 'p1', controllerPlayerId: 'p1', zone: 'skill', visibility: { scope: 'public' } },
     { instanceId: 'ozy-s3', definitionId: ozyS3Id, ownerPlayerId: 'p1', controllerPlayerId: 'p1', zone: 'skill', visibility: { scope: 'owner_only', ownerPlayerId: 'p1' } },
     { instanceId: 'p1-atk-1', definitionId: 'fixture.basic.free', ownerPlayerId: 'p1', controllerPlayerId: 'p1', zone: 'hand', visibility: { scope: 'owner_only', ownerPlayerId: 'p1' } },
     { instanceId: 'p1-atk-2', definitionId: 'fixture.basic.free', ownerPlayerId: 'p1', controllerPlayerId: 'p1', zone: 'hand', visibility: { scope: 'owner_only', ownerPlayerId: 'p1' } },

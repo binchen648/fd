@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import * as rules from '../../src/index';
 import type { CardInstance } from '../../src/schema/card';
 import { createSeededGameState } from '../../src/tools/seeded-state';
+import { createPostOpeningSession, humans, referenceSevenServants } from '../acceptance/seven-roster-test-helpers';
 
 const library = JSON.parse(readFileSync(new URL('../../../../data/generated/fd-playtest-v1.content-library.json', import.meta.url), 'utf8'));
 const gated = [
@@ -103,12 +104,35 @@ describe('compiled skill-zone gate vs direct addition', () => {
     expect(s.abilityRuntime!.attackPlayFacts?.some(f => f.instanceId === 'source') ?? false).toBe(false);
   });
   it('lets Pretender join below eight when the true-name event occurs', () => {
-    const s = setup(pretender, 0);
-    expect(tryStage(s).ok).toBe(false);
-    rules.processAbilityEvent(s, { id: 'verified-pretender-native-reveal', type: 'on_true_name_revealed', playerId: 'p1' });
-    expect(s.cards.find(c => c.instanceId === 'source')?.zone).toBe('attack_area');
+    const below = setup(pretender, 0);
+    expect(tryStage(below).ok).toBe(false);
+    // Actual native true-name release and a real temple surcharge preserve the
+    // zero-balance edge: S1 costs 5+3, the ordinary basic partner costs zero.
+    const room = createPostOpeningSession({seed:20260907,preserveRosterOrder:true,humanPlayerIds:humans,
+      startingServantIds:['servant.oberon','servant.ozymandias',...referenceSevenServants.slice(2)]});
+    const s = room.state;
+    s.eventPlacements=[];s.currentSituationModifiers=[];s.modeState={...s.modeState,cardPlayForbids:[],closedLocations:[]};
+    for(const p of s.players)p.locationId='shinto';
+    s.players[0]!.mana=8;s.players[1]!.mana=8;
+    rules.advanceAbilityPhase(s,'action',2);s.round.prioritySeat=2;rules.initializeActionTurns(s);
+    const send=(playerId:string,command:Parameters<typeof room.dispatchPlayerAction>[1])=>{
+      const result=room.dispatchPlayerAction(playerId,command);expect(result.ok,JSON.stringify(result.rejection)).toBe(true);
+    };
+    const temple=s.cards.find(c=>c.ownerPlayerId==='p2'&&c.definitionId==='servant.ozymandias.skill.sc-ozymandias-1')!;
+    send('p2',{type:'activate_ability',cardInstanceId:temple.instanceId,abilityId:'servant.ozymandias.skill.sc-ozymandias-1.place-temple'});
+    s.round.prioritySeat=1;
+    const source=s.cards.find(c=>c.ownerPlayerId==='p1'&&c.definitionId===pretender)!;
+    const np=s.cards.find(c=>c.ownerPlayerId==='p1'&&c.definitionId==='servant.oberon.skill.sc-oberon-1')!;
+    const partner=s.cards.find(c=>c.ownerPlayerId==='p1'&&['hand','deck'].includes(c.zone)&&c.definitionId==='card.cardb1')!;
+    partner.zone='hand';partner.visibility={scope:'owner_only',ownerPlayerId:'p1'};
+    expect(source.zone).toBe('skill');expect(rules.cardManaCost(s,np.instanceId)).toBe(8);
+    send('p1',{type:'skip_normal_move'});
+    send('p1',{type:'stage_attack_card',cardInstanceId:np.instanceId,faceDown:false});
+    send('p1',{type:'stage_attack_card',cardInstanceId:partner.instanceId,faceDown:false});
+    send('p1',{type:'confirm_staged_attack'});
+    expect(s.cards.find(c => c.instanceId === source.instanceId)?.zone).toBe('attack_area');
     expect(s.players[0]!.mana).toBe(0);
-    expect(s.abilityRuntime!.attackPlayFacts?.some(f => f.instanceId === 'source') ?? false).toBe(false);
+    expect(s.abilityRuntime!.attackPlayFacts?.some(f => f.instanceId === source.instanceId) ?? false).toBe(false);
   });
 });
 

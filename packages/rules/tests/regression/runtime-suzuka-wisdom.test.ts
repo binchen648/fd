@@ -95,6 +95,7 @@ describe('B16 Suzuka source, runtime and candidate boundary', () => {
     const draw = { id:'formal.suzuka.draw', name:'draw', cardType:'servant_skill', owner:{type:'servant',id:ROOT}, cardFace:{typeLabel:'fixture',attributes:[],cost:0,basePower:0}, playTiming:{phase:'action',window:'controller_play_card_window'}, playRequirements:[], abilities:[{ id:'draw-one', kind:'phase_action', printedClause:'draw', activation:{phase:'action',opens:'controller_action_window'}, conditions:[],targets:[],effects:[{type:'draw_cards',count:1}],cost:[],ruleModifiers:[],creates:[],lifecycle:{},responseWindow:{order:'turn_order',passBehavior:'decline_this_window'},limit:{},visibility:{},execution:{mode:'automatic',allowedOperations:[]} }] } as any;
     (state.abilityRuntime!.pack as any).cards[draw.id] = draw;
     const drawSource = add(state, draw.id, 'p1', 'skill', 'draw-source');
+    state.cards.find(c=>c.instanceId===drawSource)!.visibility={scope:'public'};
     const discard = [1,2,3,4].map((i) => add(state, `formal.suzuka.basic.${i}`, 'p1', 'discard', `discard-${i}`));
     activate(state, drawSource, 'draw-one');
     expect(state.abilityRuntime!.pendingDecision?.interaction).toMatchObject({ kind:'automatic_recycle_keep_v1', counterKey:COUNTER });

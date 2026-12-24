@@ -147,6 +147,7 @@ it('keeps Gatou’s actual command-spell protection specific to opponents, not a
     startingServantIds:[referenceSevenServants[0],'servant.nitocris',...referenceSevenServants.slice(2)],humanPlayerIds:humans});
   finishOpening(session);
   const state=session.state;
+  state.modeState={...state.modeState,cardPlayForbids:[]};
   const [gatou, actor, control]=state.players;
   const last=state.players.at(-1)!;
   gatou!.locationId='miyama_town';

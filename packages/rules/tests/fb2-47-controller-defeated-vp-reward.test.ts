@@ -100,7 +100,7 @@ function addRewardSource(state: GameState, playerId: string): string {
     ownerPlayerId: playerId,
     controllerPlayerId: playerId,
     zone: 'skill',
-    visibility: { scope: 'owner_only', ownerPlayerId: playerId },
+    visibility: { scope: 'public' },
   });
   return instanceId;
 }
