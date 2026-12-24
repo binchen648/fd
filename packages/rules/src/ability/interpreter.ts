@@ -1052,7 +1052,7 @@ function isFaceUpOpponentSkillAtControllerLocation(s: GameState, controllerId: s
   const origin = player(s, controllerId).locationId;
   const opponent = s.players.find(p => p.id === candidate.controllerPlayerId);
   return candidate.zone === 'skill' &&
-    (skillCurrentlyFaceUp(s, candidate) || runtime(s).cardState[candidate.instanceId]?.faceDown === false) &&
+    skillCurrentlyFaceUp(s, candidate) &&
     !!origin && !!opponent && opponent.status === 'active' && opponent.id !== controllerId && opponent.locationId === origin;
 }
 
