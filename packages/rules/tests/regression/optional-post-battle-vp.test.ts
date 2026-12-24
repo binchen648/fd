@@ -33,6 +33,7 @@ function setup(test: Scenario, active = true, faceDown = false) {
   });
   state.abilityRuntime!.pack.cards[test.card] = card;
   state.round.activePhase = 'battle';
+  state.modeState={...state.modeState,cardPlayForbids:[]};
   state.round.prioritySeat = 1;
   const source = state.cards.find(c => c.ownerPlayerId === 'p1' && c.zone === 'hand')!;
   source.definitionId = test.card;

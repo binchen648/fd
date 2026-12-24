@@ -173,6 +173,7 @@ describe('P3 FM03 MHX Saber Magic Resistance family extension', () => {
     state.players[1]!.locationId = 'shinto';
     rules.initializeAbilityRuntime(state, pack, { seed: 20260919 });
     addRuntimeCard(state, 'mhx-bloom-source', CARD_ID, 'p1', 'skill', false);
+    state.cards.find(c=>c.instanceId==='mhx-bloom-source')!.visibility={scope:'public'};
     state.abilityRuntime!.pack.cards['fixture.mhx.np'] = {
       ...pack.cards[CARD_ID]!, id: 'fixture.mhx.np', name: 'fixture.mhx.np',
       cardType: 'basic_attack', cardFace: { typeLabel: '宝具', attributes: ['宝具'], cost: 4, basePower: 4 },

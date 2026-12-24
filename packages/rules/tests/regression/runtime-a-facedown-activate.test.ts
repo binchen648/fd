@@ -342,7 +342,7 @@ describe('A-FACEDOWN-ACTIVATE: Leonidas S3, Kotarou S2/S3, Hijikata S2/S3 primit
   it('Hijikata S3: detects distinct-attribute basic attacks, removes source skill, replaces all hand cards with 2 out-of-game Berserker cards, and survives restore', () => {
     const { session, state } = setup();
     state.cards = [
-      { instanceId: 'c-hij-s3', definitionId: hijS3Id, ownerPlayerId: 'p1', controllerPlayerId: 'p1', zone: 'skill', visibility: { scope: 'owner_only', ownerPlayerId: 'p1' } },
+      { instanceId: 'c-hij-s3', definitionId: hijS3Id, ownerPlayerId: 'p1', controllerPlayerId: 'p1', zone: 'skill', visibility: { scope: 'public' } },
       { instanceId: 'c-atk-str', definitionId: 'fixture.basic.str.p5', ownerPlayerId: 'p1', controllerPlayerId: 'p1', zone: 'attack_area', visibility: { scope: 'public' } },
       { instanceId: 'c-atk-qck', definitionId: 'fixture.basic.qck.p3', ownerPlayerId: 'p1', controllerPlayerId: 'p1', zone: 'attack_area', visibility: { scope: 'public' } },
       { instanceId: 'c-old-hand', definitionId: 'fixture.basic.str.p5', ownerPlayerId: 'p1', controllerPlayerId: 'p1', zone: 'hand', visibility: { scope: 'owner_only', ownerPlayerId: 'p1' } },

@@ -143,6 +143,7 @@ const closeAbility = {
 function setupClose(count: number, opponentCount = 1) {
   const session = afterKiritsuguSetup(createMatchSession({ ...persistence, seed: 20260904, humanPlayerId: 'p1', humanPlayerIds: ['p1', 'p2'] }));
   const { state } = session;
+  state.modeState={...state.modeState,cardPlayForbids:[]};
   state.round.activePhase = 'battle';
   state.round.prioritySeat = state.players[0]!.seat;
   for (const [index, player] of state.players.entries()) {

@@ -139,7 +139,7 @@ describe('A-ORI-S1-S2: Orion S1 post-activation basic power & same-attribute bon
   it('S1 boosts only basic attacks played AFTER activation (+2) and grants +3 battle.totalPower on regular play of >=2 same-attribute attacks (survives restore)', () => {
     const { session, state } = setup();
     state.cards = [
-      { instanceId: 'c-ori-s1', definitionId: oriS1Id, ownerPlayerId: 'p1', controllerPlayerId: 'p1', zone: 'skill', visibility: { scope: 'owner_only', ownerPlayerId: 'p1' } },
+      { instanceId: 'c-ori-s1', definitionId: oriS1Id, ownerPlayerId: 'p1', controllerPlayerId: 'p1', zone: 'skill', visibility: { scope: 'public' } },
       { instanceId: 'c-pre-basic', definitionId: 'fixture.basic.str.p4', ownerPlayerId: 'p1', controllerPlayerId: 'p1', zone: 'attack_area', visibility: { scope: 'public' } },
       { instanceId: 'c-post-1', definitionId: 'fixture.basic.str.p4', ownerPlayerId: 'p1', controllerPlayerId: 'p1', zone: 'hand', visibility: { scope: 'owner_only', ownerPlayerId: 'p1' } },
       { instanceId: 'c-post-2', definitionId: 'fixture.basic.str.p4', ownerPlayerId: 'p1', controllerPlayerId: 'p1', zone: 'hand', visibility: { scope: 'owner_only', ownerPlayerId: 'p1' } },
