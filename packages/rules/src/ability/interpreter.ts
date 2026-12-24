@@ -1264,7 +1264,14 @@ function hasTerrainAt(s: GameState, playerId: string, locationId: string | undef
  * Used by rule consumers that live outside the interpreter (combat resolver, exemption checks).
  */
 export function* matchingActiveRuleModifiers(s: GameState, playerId: string, rule: string, operation: string,
-  options: { requireActivation?: boolean; sourceIds?: ReadonlySet<string>; battleLocation?: LocationId } = {}): Generator<RuleNode> {
+  options: { requireActivation?: boolean; sourceIds?: ReadonlySet<string>; battleLocation?: LocationId; uniquePhaseInvocations?: boolean } = {}): Generator<RuleNode> {
+  const seen=new Set<string>();
+  const firstInvocation=(sourceId:string,ongoing?:OngoingEffect):boolean=>{
+    if(!options.uniquePhaseInvocations)return true;
+    const key=ongoing&&recordedRepeatInvocationKey(s,ongoing)||'ordinary:'+sourceId;
+    if(seen.has(key))return false;
+    seen.add(key);return true;
+  };
   const applies = (controllerId: string, sourceCardId: string, abilityId: string, definition: RuleNode): boolean => {
     if (str(definition.rule) !== rule || str(definition.operation) !== operation) return false;
     const scope = node(definition.scope);
@@ -1287,7 +1294,7 @@ export function* matchingActiveRuleModifiers(s: GameState, playerId: string, rul
           cardTextSuppressionSource(s, ongoing.sourceCardId, options.battleLocation)) continue;
     }
     for (const modifier of ongoing.ruleModifiers) {
-      if (applies(modifier.controllerId, ongoing.sourceCardId, ongoing.abilityId, modifier.definition)) yield modifier.definition;
+      if (applies(modifier.controllerId, ongoing.sourceCardId, ongoing.abilityId, modifier.definition)&&firstInvocation(ongoing.sourceCardId,ongoing)) yield modifier.definition;
     }
   }
   for (const card of s.cards) {
@@ -1305,7 +1312,7 @@ export function* matchingActiveRuleModifiers(s: GameState, playerId: string, rul
         ability.execution.mode !== 'automatic' || !active(s, card.instanceId) ||
         !ability.conditions.every(entry => condition(s, { controllerId: card.controllerPlayerId, sourceCardId: card.instanceId, abilityId: ability.id, selections: {}, variables: {} }, entry)))) continue;
       for (const modifier of ability.ruleModifiers) {
-        if (applies(card.controllerPlayerId, card.instanceId, ability.id, modifier as unknown as RuleNode)) yield modifier as unknown as RuleNode;
+        if (applies(card.controllerPlayerId, card.instanceId, ability.id, modifier as unknown as RuleNode)&&firstInvocation(card.instanceId)) yield modifier as unknown as RuleNode;
       }
     }
   }
@@ -5562,9 +5569,46 @@ function definitionSetActiveCountCondition(s: GameState, ctx: EffectContext, val
 const castleReplay='sc-ushiwakamaru-2.replay',castlePick='castle-repeat-choice',castleDef='servant.ushiwakamaru.skill.sc-ushiwakamaru-2';
 type CastleLeg={source:string;ability:string;actor:string;round:number;castle:string};
 const castlePreview=new WeakMap<GameState,CastleLeg>();
-function repeating(s:GameState,src:string,aid:string):boolean{
-  const q=castlePreview.get(s)??(s as GameState & {modeState?:{castleRepeating?:CastleLeg}}).modeState?.castleRepeating;
-  return !!q&&q.round===s.round.roundNumber&&q.source===src&&q.ability===aid&&aid!==castleReplay;
+type InvocationPolicy = {kind:'ordinary'} | {kind:'authorized_repeat'; key:string; committed:boolean};
+/** One policy for declaration, execution, counts and committed receipt/effect identities.
+ * Preview scope never supplies a committed receipt; ordinary callers retain their exact old keys. */
+function resolveInvocationPolicy(s:GameState,src:string,aid:string):InvocationPolicy {
+  const preview=castlePreview.get(s);
+  const q=preview??(s as GameState & {modeState?:{castleRepeating?:CastleLeg}}).modeState?.castleRepeating;
+  if(!q||q.round!==s.round.roundNumber||q.source!==src||q.ability!==aid||aid===castleReplay||
+      !s.cards.some(c=>c.instanceId===src&&c.controllerPlayerId===q.actor)||
+      !s.cards.some(c=>c.instanceId===q.castle&&c.definitionId===castleDef&&c.controllerPlayerId===q.actor)||
+      (!preview&&runtime(s).abilityUsage['castle-group:'+q.actor]!==q.round))return {kind:'ordinary'};
+  return {kind:'authorized_repeat',key:'castle-invocation:'+JSON.stringify([q.round,q.actor,q.castle,src,aid]),committed:!preview};
+}
+function repeating(s:GameState,src:string,aid:string):boolean {
+  return resolveInvocationPolicy(s,src,aid).kind==='authorized_repeat';
+}
+function committedRepeatKey(s:GameState,src:string,aid:string):string|undefined {
+  const policy=resolveInvocationPolicy(s,src,aid);
+  return policy.kind==='authorized_repeat'&&policy.committed?policy.key:undefined;
+}
+/** Read a persisted committed repeat installation independently of a live choice scope.
+ * Ordinary duplicate source rows retain the pre-existing one-per-source reward treatment. */
+function recordedRepeatInvocationKey(s:GameState,ongoing:OngoingEffect):string|undefined {
+  const prefix='castle-invocation:';
+  if(!ongoing.id.startsWith(prefix))return undefined;
+  try {
+    const row:unknown=JSON.parse(ongoing.id.slice(prefix.length));
+    if(!Array.isArray(row)||row.length!==5)return undefined;
+    const [round,actor,castle,source,ability]=row;
+    if(round!==ongoing.startRound||actor!==ongoing.controllerId||source!==ongoing.sourceCardId||ability!==ongoing.abilityId||
+        typeof castle!=='string'||typeof actor!=='string'||typeof ability!=='string'||ability===castleReplay||
+        ongoing.id!==prefix+JSON.stringify(row)||
+        runtime(s).abilityUsage['castle-group:'+actor]!==round||
+        !s.cards.some(c=>c.instanceId===castle&&c.definitionId===castleDef)||
+        runtime(s).usedAbilities[phaseAbilityUseKey(s,castle,castleReplay)]!==round)return undefined;
+    return ongoing.id;
+  }catch{return undefined;}
+}
+function repeatableAttackAbility(a:AuthoringAbility):boolean {
+  return classifyAbilityInteraction(a).kind==='phase_activation'&&['action','combat'].includes(str(a.activation.phase))&&
+    a.id!==castleReplay&&!a.effects.some(effect=>effect.type==='repeat_committed_attack_ability');
 }
 const castleHistory=(actor:string,source:string,aid:string)=>'castle-used:'+JSON.stringify([actor,source,aid]);
 function noteCastleAction(s:GameState,prior:GameState,actor:string,src:string,aid:string):void{
@@ -5577,26 +5621,86 @@ function castleChoices(s:GameState,src:string,actor:string):string[]{
   if(phase(s)!=='combat'||castlePreview.has(s))return [];
   const ids:string[]=[],r=runtime(s);
   for(const c of s.cards){
-    if(c.controllerPlayerId!==actor||c.zone!=='attack_area'||!active(s,c.instanceId)||r.cardState[c.instanceId]?.faceDown||!isAttack(definition(s,c.instanceId)))continue;
+    if(c.controllerPlayerId!==actor||c.zone!=='attack_area'||!active(s,c.instanceId)||r.cardState[c.instanceId]?.faceDown||classifyCardPlay(definition(s,c.instanceId)).playKind!=='attack')continue;
     for(const a of definition(s,c.instanceId)?.abilities??[]){
-      if(a.kind!=='phase_action'||a.id===castleReplay||!['action','combat'].includes(str(a.activation.phase))||r.abilityUsage[castleHistory(actor,c.instanceId,a.id)]!==s.round.roundNumber)continue;
+      if(!repeatableAttackAbility(a))continue;
       castlePreview.set(s,{source:c.instanceId,ability:a.id,actor,round:s.round.roundNumber,castle:src});
       try{
         const ctx=context(s,c.instanceId,a.id);if(!canActivate(s,c.instanceId,a)||!hasMandatoryTargetAvailability(s,ctx,a))continue;
-        const variable=a.cost.find(x=>x.type==='pay_mana'&&typeof node(x.amount).var==='string');
-        if(!variable){if(hasAvailableManaForFixedCosts(s,ctx,a))ids.push(JSON.stringify([c.instanceId,a.id]));continue;}
-        const name=str(node(variable.amount).var),integer=nodes(node(variable.amount).constraints).find(x=>x.type==='integer');
-        for(let n=Number(integer?.min??0);n<=Math.min(player(s,actor).mana,Number(integer?.max??player(s,actor).mana));n++)ids.push(JSON.stringify([c.instanceId,a.id,name,n]));
+        const variables=a.cost.filter(x=>['pay_mana','pay_victory_points'].includes(str(x.type))&&typeof node(x.amount).var==='string');
+        if(!variables.length){
+          const fixed=resolvedSealCosts(s,actor,c.instanceId,fixedResourceCosts(a.cost));
+          if(hasAvailableManaForFixedCosts(s,ctx,a)&&(!hasFixedResourceCosts(a.cost)||(!!fixed&&canPayFixedResourceCosts(s,actor,fixed))))ids.push(JSON.stringify([c.instanceId,a.id]));
+          continue;
+        }
+        const names=[...new Set(variables.map(cost=>str(node(cost.amount).var)))];
+        if(names.length!==1)continue; // the existing choice contract carries one authored variable
+        const name=names[0]!,variable=variables[0]!,integer=nodes(node(variable.amount).constraints).find(x=>x.type==='integer');
+        const balance=variable.type==='pay_victory_points'?player(s,actor).vp:player(s,actor).mana;
+        for(let n=Number(integer?.min??0);n<=Math.min(balance,Number(integer?.max??balance));n++){
+          const selected={...ctx,variables:{[name]:n}};
+          const mana=a.cost.filter(cost=>cost.type==='pay_mana').map(cost=>abilityManaCost(s,selected,cost));
+          const validMana=mana.every(value=>Number.isSafeInteger(value)&&value>=0&&value<=player(s,actor).mana)&&mana.reduce((sum,value)=>sum+value,0)<=player(s,actor).mana;
+          const validConstraints=variables.every(cost=>nodes(node(cost.amount).constraints).every(rule=>rule.type==='integer'?
+            n>=Number(rule.min??0)&&(rule.max===undefined||n<=Number(rule.max)):rule.type!=='lte'||condition(s,selected,rule)));
+          const fixed=resolvedSealCosts(s,actor,c.instanceId,fixedResourceCosts(a.cost,selected.variables));
+          if(validMana&&validConstraints&&(!hasFixedResourceCosts(a.cost)||(!!fixed&&canPayFixedResourceCosts(s,actor,fixed)))&&hasMandatoryTargetAvailability(s,selected,a))
+            ids.push(JSON.stringify([c.instanceId,a.id,name,n]));
+        }
       }finally{castlePreview.delete(s);}
     }
   }
   return ids;
 }
+const castleTarget={id:castlePick,type:'choice',count:{min:1,max:1}};
 function castleDecision(s:GameState,ctx:EffectContext,id:string):PendingDecision|undefined{
   const src=s.cards.find(c=>c.instanceId===ctx.sourceCardId&&c.definitionId===castleDef&&c.controllerPlayerId===ctx.controllerId&&c.zone==='attack_area'&&active(s,c.instanceId));
-  if(!src||ctx.abilityId!==castleReplay||runtime(s).cardState[src.instanceId]?.faceDown)return;
+  const ability=src&&definition(s,src.instanceId)?.abilities.find(a=>a.id===castleReplay);
+  if(!src||!ability||ctx.abilityId!==castleReplay||runtime(s).cardState[src.instanceId]?.faceDown||
+      runtime(s).preventEffects||cardTextSuppressionSource(s,src.instanceId)||sasakiSilenceDenies(s,ctx.controllerId,src.instanceId,ability))return;
   const ids=castleChoices(s,src.instanceId,ctx.controllerId);if(!ids.length)return;
-  return {id,controllerId:ctx.controllerId,target:{id:castlePick,type:'choice',count:{min:1,max:1}},min:1,max:1,candidates:ids,context:ctx,remainingEffects:[]};
+  return {id,controllerId:ctx.controllerId,target:castleTarget,min:1,max:1,candidates:ids,context:ctx,remainingEffects:[]};
+}
+function parseCastleChoice(id:string):[string,string,string?,number?]|undefined {
+  try {
+    const row:unknown=JSON.parse(id);
+    if(!Array.isArray(row)||![2,4].includes(row.length)||typeof row[0]!=='string'||typeof row[1]!=='string'||
+        (row.length===4&&(typeof row[2]!=='string'||!Number.isSafeInteger(row[3])||row[3]<0)))return;
+    return row as [string,string,string?,number?];
+  } catch{return undefined;}
+}
+function validCastleOfferShape(s:GameState,d:PendingDecision):boolean {
+  if(d.context.abilityId!==castleReplay||d.controllerId!==d.context.controllerId||
+      !/^castle-repeat-[1-9][0-9]*$/.test(d.id)||runtime(s).abilityUsage['castle-group:'+d.controllerId]!==s.round.roundNumber||
+      d.context.event||Object.keys(d.context.variables).length||Object.keys(d.context.selections).length||
+      !exactRestoreValue({id:d.id,controllerId:d.controllerId,target:castleTarget,min:1,max:1,candidates:d.candidates,context:d.context,remainingEffects:[]},d)||
+      !d.candidates.length||new Set(d.candidates).size!==d.candidates.length)return false;
+  const source=s.cards.find(c=>c.instanceId===d.context.sourceCardId);
+  if(!source||source.definitionId!==castleDef||
+      runtime(s).usedAbilities[phaseAbilityUseKey(s,source.instanceId,castleReplay)]!==s.round.roundNumber)return false;
+  return d.candidates.every(id=>{
+    const row=parseCastleChoice(id);
+    if(!row||!s.cards.some(c=>c.instanceId===row[0]))return false;
+    const def=definition(s,row[0]);
+    const ability=def?.abilities.find(a=>a.id===row[1]);
+    return !!ability&&repeatableAttackAbility(ability)&&classifyCardPlay(def).playKind==='attack';
+  });
+}
+function castlePendingCandidates(s:GameState,d:PendingDecision):string[] {
+  if(!validCastleOfferShape(s,d))return [];
+  const live=castleDecision(s,d.context,d.id);
+  return live?d.candidates.filter(id=>live.candidates.includes(id)):[];
+}
+/** Only the current decision owner receives labels for already-projected choices. */
+export function castleReplayChoiceLabel(s:GameState,id:string,viewerId:string):string|undefined {
+  const d=runtime(s).pendingDecision;
+  if(!d||d.target.id!==castlePick||d.controllerId!==viewerId||!d.candidates.includes(id))return;
+  const row=parseCastleChoice(id);if(!row)return;
+  const source=s.cards.find(c=>c.instanceId===row[0]&&c.controllerPlayerId===viewerId);
+  if(!source)return;
+  const def=definition(s,source.instanceId),ability=def?.abilities.find(a=>a.id===row[1]);
+  if(!def||!ability||!repeatableAttackAbility(ability))return;
+  return def.name+'：'+ability.printedClause+(row.length===4?'（支付 '+row[3]+' 点'+(ability.cost.some(c=>c.type==='pay_victory_points'&&node(c.amount).var===row[2])?'战果':'魔力')+'）':'');
 }
 function effectiveActivationPhase(s: GameState, sourceId: string, a: AuthoringAbility): string {
   const basePhase = str(a.activation.phase);
@@ -5693,6 +5797,8 @@ function debitFixedResourceBalances(s: GameState, controllerId: string, costs: r
 }
 
 function fixedResourceCostKey(s: GameState, ctx: EffectContext): string | undefined {
+  const repeat=committedRepeatKey(s,ctx.sourceCardId,ctx.abilityId);
+  if(repeat)return 'cost:'+repeat;
   const uses = runtime(s).abilityUsage[`phase_action:${s.round.roundNumber}:${ctx.sourceCardId}:${ctx.abilityId}`];
   return Number.isSafeInteger(uses) && Number(uses) > 0
     ? `cost:${s.round.roundNumber}:${ctx.controllerId}:${ctx.sourceCardId}:${ctx.abilityId}:${uses}` : undefined;
@@ -8589,9 +8695,10 @@ function collectLegalActions(s: GameState, playerId: string): LegalAction[] {
   if (pending) {
     if (pending.controllerId !== playerId || !hasPendingDecisionReadShape(pending)) return [];
     if (sealedActivationChoice(s,pending) || unpaidPendingRulerGrant(s,pending)) return [{type:'choose_target',decisionId:pending.id,candidates:[],min:0,max:0}];
-    const projectedCandidates = pending.context.abilityId === MORDRED_HELM_PLAY ? mordredHelmPendingCandidates(s, pending) : pending.context.abilityId===DIVINE_OCEAN_ACTION ? (validOceanDecision(s,pending)?pending.candidates:[]) : summerExchanges[pending.context.abilityId] ? (validSummerExchangeDecision(s,pending)?pending.candidates:[]) : pending.interaction?.kind==='ruler_seal_move_v1' ? rulerSealPendingMoveCandidates(s,pending) : isBeastDecision(pending) ? (expectedChaosBeastDecision(s,pending)?.candidates??[]) : pending.target.id==='direct_ruler_seal_option' ? (directSealOffer(s,pending.context.directRulerSealId??'',playerId)?.candidates??[]) : pending.context.abilityId===SKADI_HURRICANE ? skadiHurricaneDecisionOptions(s,pending) : pending.context.abilityId===CARMILLA_TORTURE ? carmillaDarkSlots(s,pending.context) : pending.target.id === MOLAY_CLOSE_TARGET ? molayCloseOptions(s,pending.context) : pending.target.id === RYOUMA_EXTRA_PLAY ? ryoumaExtraPlayOptions(s,pending.context) : pending.target.id === RYOUMA_DRAGON_DISCARD ? ryoumaDiscardOptions(s, playerId) : isNurseryGriefDecision(pending) ? nurseryGriefPendingOptions(s, pending) : [slotRewardTarget,castlePick,slayerChoice,jinChoose,jinResolve,jinAmount].includes(str(pending.target.id)) || pending.target.id===durgaTarget || pending.target.id===hassanVarTarget || pending.interaction || pending.sharedAttackPayment || pending.amakusaDeploymentEntry || pending.skillUseGuard || isIshtarChoice(pending) || pending.target.id===BRYN_TARGET || pending.target.id===ECHO_COLLECTION_CHOICE || pending.target.id===ECHO_HUNT_CHOICE ? pending.candidates : candidates(s, pending.context, pending.target);
+    const projectedCandidates = pending.target.id===castlePick ? castlePendingCandidates(s,pending) : pending.context.abilityId === MORDRED_HELM_PLAY ? mordredHelmPendingCandidates(s, pending) : pending.context.abilityId===DIVINE_OCEAN_ACTION ? (validOceanDecision(s,pending)?pending.candidates:[]) : summerExchanges[pending.context.abilityId] ? (validSummerExchangeDecision(s,pending)?pending.candidates:[]) : pending.interaction?.kind==='ruler_seal_move_v1' ? rulerSealPendingMoveCandidates(s,pending) : isBeastDecision(pending) ? (expectedChaosBeastDecision(s,pending)?.candidates??[]) : pending.target.id==='direct_ruler_seal_option' ? (directSealOffer(s,pending.context.directRulerSealId??'',playerId)?.candidates??[]) : pending.context.abilityId===SKADI_HURRICANE ? skadiHurricaneDecisionOptions(s,pending) : pending.context.abilityId===CARMILLA_TORTURE ? carmillaDarkSlots(s,pending.context) : pending.target.id === MOLAY_CLOSE_TARGET ? molayCloseOptions(s,pending.context) : pending.target.id === RYOUMA_EXTRA_PLAY ? ryoumaExtraPlayOptions(s,pending.context) : pending.target.id === RYOUMA_DRAGON_DISCARD ? ryoumaDiscardOptions(s, playerId) : isNurseryGriefDecision(pending) ? nurseryGriefPendingOptions(s, pending) : [slotRewardTarget,slayerChoice,jinChoose,jinResolve,jinAmount].includes(str(pending.target.id)) || pending.target.id===durgaTarget || pending.target.id===hassanVarTarget || pending.interaction || pending.sharedAttackPayment || pending.amakusaDeploymentEntry || pending.skillUseGuard || isIshtarChoice(pending) || pending.target.id===BRYN_TARGET || pending.target.id===ECHO_COLLECTION_CHOICE || pending.target.id===ECHO_HUNT_CHOICE ? pending.candidates : candidates(s, pending.context, pending.target);
+    const expiredCastle=pending.target.id===castlePick&&!projectedCandidates.length&&validCastleOfferShape(s,pending);
     return pending.controllerId === playerId
-      ? [{ type: 'choose_target', decisionId: pending.id, candidates: [...projectedCandidates], min: pending.min, max: pending.max }]
+      ? [{ type: 'choose_target', decisionId: pending.id, candidates: [...projectedCandidates], min: expiredCastle?0:pending.min, max: expiredCastle?0:pending.max }]
       : [];
   }
   const window = r.responseWindows[0];
@@ -10496,7 +10603,7 @@ function installOngoing(s: GameState, ctx: EffectContext, a: AuthoringAbility): 
   }
   const key = a.activation.trigger === 'on_engaged_opponent_eliminated' && ctx.event?.id
     ? `${ctx.sourceCardId}:${a.id}:${ctx.event.id}`
-    : phaseAbilityUseKey(s, ctx.sourceCardId, a.id);
+    : committedRepeatKey(s,ctx.sourceCardId,a.id)??phaseAbilityUseKey(s, ctx.sourceCardId, a.id);
   if (r.ongoingEffects.some(o => o.id === key)) return;
   const starts: 'immediate' | 'next_round' = str(a.lifecycle.starts) === 'next_round' || duration === 'next_round' ? 'next_round' : 'immediate';
   const effectiveStart = starts === 'next_round' ? s.round.roundNumber + 1 : s.round.roundNumber;
@@ -15791,7 +15898,7 @@ export function isCanonicalGenericPendingDecisionForRestore(s: GameState, decisi
   }
   if (isIshtarChoice(decision)) return validIshtarChoice(s,decision);
   if(decision.target.id===slotRewardTarget){const expected=slotDecision(s,decision.context,decision.id);return /^bb-slot-[1-9][0-9]*$/.test(decision.id)&&!!expected&&exactRestoreValue(expected,decision);}
-  if(decision.target.id===castlePick){const expected=castleDecision(s,decision.context,decision.id);return /^castle-repeat-[1-9][0-9]*$/.test(decision.id)&&!!expected&&exactRestoreValue(expected,decision);}
+  if(decision.target.id===castlePick)return validCastleOfferShape(s,decision);
   if(decision.target.id===slayerChoice){const q=(modeState(s).izouDepartures as IzouLeave[]|undefined)?.[0];return !!q&&/^izou-departure-[1-9][0-9]*$/.test(decision.id)&&exactRestoreValue(makeSlayerChoice(s,q,decision.id),decision);}
   if([jinChoose,jinResolve,jinAmount].includes(str(decision.target.id))){const expected=jinOptions(s,decision.context,str(decision.target.id),decision.id);return /^li-jin-[1-9][0-9]*$/.test(decision.id)&&!!expected&&exactRestoreValue(expected,decision);}
   if(decision.target.id===durgaTarget){const q=modeState(s).durgaChoice as DurgaChoice;return validDurga(s,q)&&/^durga-keep-[1-9][0-9]*$/.test(decision.id)&&exactRestoreValue(durgaDecision(s,q,decision.id),decision);}
@@ -21793,7 +21900,7 @@ function executeAbilityMutable(s: GameState, ctx: EffectContext, livePhaseComman
 
   // Check usage limits
   const limitType = str(a.limit?.type);
-  if ((limitType === 'per_game' || limitType === 'per_round') && abilityLimitReached(s, ctx.sourceCardId, a)) {
+  if (!repeating(s,ctx.sourceCardId,a.id) && (limitType === 'per_game' || limitType === 'per_round') && abilityLimitReached(s, ctx.sourceCardId, a)) {
     reject('ability_limit_reached', 'Ability has been used the maximum number of times this game');
   }
 
@@ -24908,7 +25015,7 @@ export function projectAbilityState(s: GameState, viewerId: string): AbilityPlay
       const beastChoice = isBeastDecision(d) ? view.legalActions.find(
         action => action.type === 'choose_target' && action.decisionId === d.id,
       ) : undefined;
-      const projectedCandidates = unpaidRuler ? [] : d.context.abilityId === MORDRED_HELM_PLAY ? mordredHelmPendingCandidates(s, d) : isBeastDecision(d)
+      const projectedCandidates = unpaidRuler ? [] : d.target.id===castlePick ? castlePendingCandidates(s,d) : d.context.abilityId === MORDRED_HELM_PLAY ? mordredHelmPendingCandidates(s, d) : isBeastDecision(d)
         ? (beastChoice?.type === 'choose_target' ? beastChoice.candidates : [])
         : d.interaction?.kind==='ruler_seal_move_v1'
         ? rulerSealPendingMoveCandidates(s,d) : d.context.abilityId===SKADI_HURRICANE ? skadiHurricaneDecisionOptions(s,d) : d.context.abilityId===CARMILLA_TORTURE ? carmillaDarkSlots(s,d.context) : d.target.id === MOLAY_CLOSE_TARGET ? molayCloseOptions(s,d.context) : d.target.id === RYOUMA_EXTRA_PLAY ? ryoumaExtraPlayOptions(s,d.context) : d.target.id === RYOUMA_DRAGON_DISCARD ? ryoumaDiscardOptions(s, viewerId) : isNurseryGriefDecision(d) ? nurseryGriefPendingOptions(s, d) : d.interaction || d.sharedAttackPayment || d.amakusaDeploymentEntry || d.skillUseGuard || isIshtarChoice(d) || d.target.id===BRYN_TARGET || d.target.id===COPY_CHOICE || d.target.id===STANCE_CHOICE || d.target.id===ECHO_COLLECTION_CHOICE || d.target.id===ECHO_HUNT_CHOICE ? d.candidates : candidates(s, d.context, d.target).filter(id => d.candidates.includes(id));
@@ -24926,7 +25033,8 @@ export function projectAbilityState(s: GameState, viewerId: string): AbilityPlay
       const trainingCoverName = schoolId && d.context.abilityId==='sion.s1.training' &&
         revealSource?.definitionId==='master.sion.skill.s1' && revealSource.ownerPlayerId===viewerId &&
         revealSource.controllerPlayerId===viewerId ? r.pack.cards[schoolId]?.name : undefined;
-      view.pendingDecision = { id: d.id, candidates: [...projectedCandidates], min: unpaidRuler ? 0 : d.min, max: unpaidRuler ? 0 : d.max,
+      const expiredCastle=d.target.id===castlePick&&!projectedCandidates.length&&validCastleOfferShape(s,d);
+      view.pendingDecision = { id: d.id, candidates: [...projectedCandidates], min: unpaidRuler||expiredCastle ? 0 : d.min, max: unpaidRuler||expiredCastle ? 0 : d.max,
         targetPurpose,
         ...(playBudget ? { playBudget } : {}),
         ...(trainingCoverName ? { trainingCoverName } : {}),
@@ -25620,9 +25728,16 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
         slotAdvance(s,d.context);break;
       }
       if(d.target.id===castlePick){
-        const expected=castleDecision(s,d.context,d.id);
-        if(!expected||!exactRestoreValue(expected,d)||selected.length!==1||!d.candidates.includes(selected[0]!))reject('illegal_target','Choose your physically committed attack ability');
-        const [source,aid,name,value]=JSON.parse(selected[0]!) as [string,string,string?,number?];delete r.pendingDecision;
+        const live=castlePendingCandidates(s,d);
+        if(!selected.length&&!live.length&&validCastleOfferShape(s,d)){
+          // A genuinely declared unique ability whose entire offer became invalid
+          // ends without refund or another use. A live offer is still mandatory.
+          delete r.pendingDecision;
+          break;
+        }
+        const row=selected.length===1&&live.includes(selected[0]!)?parseCastleChoice(selected[0]!):undefined;
+        if(!row)reject('illegal_target','Choose a current eligible attack ability');
+        const [source,aid,name,value]=row;delete r.pendingDecision;
         modeState(s).castleRepeating={source,ability:aid,actor:playerId,round:s.round.roundNumber,castle:d.context.sourceCardId};
         dispatch(s,playerId,{type:'activate_ability',cardInstanceId:source,abilityId:aid,...(name?{variables:{[name]:value!}}:{})});
         break;
