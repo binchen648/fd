@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { restoreMatchSession } from '../../src/match-session';
-import { createPostOpeningSession as createMatchSession, finishOpening } from '../acceptance/seven-roster-test-helpers';
+import { createPostOpeningSession as createMatchSession, finishOpening, referenceSevenMasters, referenceSevenServants } from '../acceptance/seven-roster-test-helpers';
 import { createMatchRoom, restoreMatchRoom } from '../../src/match-room';
 import { createMatchRoomHub } from '../../src/match-room-hub';
 
@@ -169,7 +169,7 @@ describe('A-ROUND-02 standard product round transitions', () => {
     expect(final.state.round.roundNumber).toBe(11);
   });
   it('host replay restore of the automatic round-end checkpoint resumes the room', () => {
-    const room=createMatchRoom({hostClientId:'host',seed:20260904});
+    const room=createMatchRoom({hostClientId:'host',seed:20260904,startingMasterIds:referenceSevenMasters,startingServantIds:referenceSevenServants});
     for(let seat=1;seat<=7;seat++){const id=seat===1?'host':`seat-${seat}`;if(seat!==1)room.joinRoom({clientId:id,displayName:id,role:'player'});room.selectSeat(id,seat);}
     room.startMatch('host');const s=room.session!;finishOpening(s);
     Object.assign(s.state.round,{roundNumber:1,activePhase:'battle',prioritySeat:7,startingSeat:1});
@@ -181,7 +181,7 @@ describe('A-ROUND-02 standard product round transitions', () => {
     expect(room.getProjection('host').match).toMatchObject({round:2,phase:'preparation',priorityPlayerId:'p2'});
   });
   it('continues a signed durable round-end save from the old product room flow', () => {
-    const room=createMatchRoom({roomId:'durable-boundary',hostClientId:'host',seed:20260904});
+    const room=createMatchRoom({roomId:'durable-boundary',hostClientId:'host',seed:20260904,startingMasterIds:referenceSevenMasters,startingServantIds:referenceSevenServants});
     for(let seat=1;seat<=7;seat++){const id=seat===1?'host':`seat-${seat}`;if(seat!==1)room.joinRoom({clientId:id,displayName:id,role:'player'});room.selectSeat(id,seat);}
     room.startMatch('host');const s=room.session!;finishOpening(s);
     Object.assign(s.state.round,{roundNumber:1,activePhase:'battle',prioritySeat:7,startingSeat:1});
@@ -197,7 +197,7 @@ describe('A-ROUND-02 standard product round transitions', () => {
     expect(hub.getRoom(room.roomId).getProjection('host').match).toMatchObject({round:2,phase:'preparation',priorityPlayerId:'p2'});
   });
   it('does not append a duplicate pause or slide established history when restoring an already paused opening', () => {
-    const room=createMatchRoom({roomId:'durable-open-paused',hostClientId:'host',seed:20260906});
+    const room=createMatchRoom({roomId:'durable-open-paused',hostClientId:'host',seed:20260906,startingMasterIds:referenceSevenMasters,startingServantIds:referenceSevenServants});
     room.selectSeat('host',1);
     room.startMatch('host');
     const s=room.session!; finishOpening(s);
@@ -214,9 +214,10 @@ describe('A-ROUND-02 standard product round transitions', () => {
     expect(restored.session!.logs).toEqual(signed.session!.logs);
   });
   it('room existing end-turn command crosses the boundary to the next human seat', () => {
-    const room=createMatchRoom({hostClientId:'host',seed:20260904});
+    const room=createMatchRoom({hostClientId:'host',seed:20260904,startingMasterIds:referenceSevenMasters,startingServantIds:referenceSevenServants});
     room.selectSeat('host',7); room.startMatch('host');
     const s=room.session!; s.humanPlayerIds.splice(0,s.humanPlayerIds.length,...humans);
+    finishOpening(s);
     Object.assign(s.state.round,{roundNumber:1,activePhase:'battle',prioritySeat:7,startingSeat:1});
     s.state.abilityRuntime!.responseWindows=[];s.state.abilityRuntime!.hostRequests=[];delete s.state.abilityRuntime!.pendingDecision;
     s.state.players.forEach(p=>delete p.locationId);

@@ -1,4 +1,5 @@
 import { seedPaidRulerPlay } from '../acceptance/ruler-paid-play-fixture';
+import { finishOpening, referenceSevenMasters } from '../acceptance/seven-roster-test-helpers';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { compileLoadedPlaytestPack, loadPlaytestContentPack } from '../../../content/src/index';
@@ -59,7 +60,7 @@ describe('B-line full production closure on 4d97cf08 + 27fb3f95 + 1cc034d8', () 
     expect(loadAuthoringJson(stheno).report).toEqual([]);
     const sth2 = stheno.cards.find((c: { id: string }) => c.id === 'servant.stheno.skill.sc-stheno-2');
     expect(sth2.printedText).toContain('获得4点战果');
-    const winReward = sth2.abilities.find((a: { id: string }) => a.id === 'goddess-smile-win-reward');
+    const winReward = sth2.abilities.find((a: { id: string }) => a.id === 'goddess-smile-win-reward.settle');
     expect(winReward.effects[0].amount).toBe(4);
   });
 
@@ -128,10 +129,12 @@ describe('B-line full production closure on 4d97cf08 + 27fb3f95 + 1cc034d8', () 
   it('verifies Oberon S2 first-activation X power & B9-04 Euryale divine-core.remote requires action declaration', () => {
     const pack = compiledPack();
     const session = createMatchSession({
+      startingMasterIds: referenceSevenMasters,
       startingServantIds: ['oberon', 'euryale', 'tesla', 'ibaraki', 'hokusai', 'stheno', 'ozymandias'].map(s => `servant.${s}`),
       humanPlayerIds: ['p1', 'p2', 'p3', 'p4', 'p5', 'p6', 'p7'],
       seed: 20261201,
     });
+    finishOpening(session);
     const state = session.state;
     state.abilityRuntime!.pack = pack;
 

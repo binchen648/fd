@@ -247,19 +247,23 @@ it.each([true,false])('probe: formal Carmilla against a same-field winner with a
  p1.mana=6;p2.mana=3;p1.locationId=p2.locationId='shinto';
  if(!cup)s.abilityRuntime!.cardState['p1-'+CORRUPTED_GRAIL]!.active=false;
  s.round.activePhase='battle';s.round.prioritySeat=2;s.eventPlacements=[];s.currentSituationModifiers=[];
- (room as unknown as {resolveBattlePhase():void}).resolveBattlePhase();
- expect(room.battleHistory.find(b=>b.battlefieldId==='shinto')?.winnerPlayerIds).toContain('p1');
- const offer=room.getPlayerView('p2').legalActions.find(a=>a.type==='resolve_response'&&a.abilityId==='servant.carmilla.skill.sc-carmilla-1.vampirism');
+ const preOffer=room.getPlayerView('p2').legalActions.find(a=>a.type==='activate_ability'&&a.abilityId==='servant.carmilla.skill.sc-carmilla-1.vampirism');
  const balance=()=>s.players.filter(p=>p.id==='p1'||p.id==='p2').map(p=>p.mana);
  const before=balance(),beforeSpend=structuredClone(s.abilityRuntime!.manaSpentThisRound);
  if(cup){
-  expect(offer).toBeUndefined();
+  if(preOffer)expect(room.dispatchPlayerCommand('p2',preOffer).ok).toBe(true);
+  (room as unknown as {resolveBattlePhase():void}).resolveBattlePhase();
+  expect(room.battleHistory.find(b=>b.battlefieldId==='shinto')?.winnerPlayerIds).toContain('p1');
+  expect(s.abilityRuntime!.pendingDecision).toBeUndefined();
   expect(balance()).toEqual(before);
   expect(s.abilityRuntime!.events.filter(e=>e.type==='carmilla_vampirism_mana_transferred')).toHaveLength(0);
  }else{
-  expect(offer).toBeDefined();
-  expect(room.dispatchPlayerCommand('p2',offer!).ok).toBe(true);
+  expect(preOffer).toBeDefined();
+  expect(room.dispatchPlayerCommand('p2',preOffer!).ok).toBe(true);
+  (room as unknown as {resolveBattlePhase():void}).resolveBattlePhase();
+  expect(room.battleHistory.find(b=>b.battlefieldId==='shinto')?.winnerPlayerIds).toContain('p1');
   const d=s.abilityRuntime!.pendingDecision!;
+  expect(d).toBeDefined();
   expect(room.dispatchPlayerCommand('p2',{type:'choose_target',decisionId:d.id,selectedIds:['p1']}).ok).toBe(true);
   expect(balance()).toEqual([before[0]!-2,before[1]!+2]);
   expect(s.abilityRuntime!.events.filter(e=>e.type==='carmilla_vampirism_mana_transferred')).toHaveLength(1);
@@ -361,19 +365,20 @@ it.each([true,false])('probe: native Zouken transfer when selected donor is unde
  expect(attack).toBeDefined();
  attack!.definitionId='card.cardb5';attack!.zone='attack_area';attack!.visibility={scope:'public'};
  r.cardState[attack!.instanceId]={active:true,faceDown:false,playedRound:s.round.roundNumber};
- (room as unknown as {resolveBattlePhase():void}).resolveBattlePhase();
- const offer=room.getPlayerView('p2').legalActions.find(a=>a.type==='resolve_response'&&a.abilityId==='zouken.pseudo-vampire.battle-end');
+ const offer=room.getPlayerView('p2').legalActions.find(a=>a.type==='activate_ability'&&a.abilityId==='zouken.pseudo-vampire.battle-end');
  expect(offer).toBeDefined();
  const accept=room.dispatchPlayerAction('p2',offer!);
  expect(accept.ok,JSON.stringify(accept.rejection)).toBe(true);
+ (room as unknown as {resolveBattlePhase():void}).resolveBattlePhase();
  const d=room.state.abilityRuntime!.pendingDecision!;
+ expect(d).toBeDefined();
  expect(d.candidates).toContain(donorId);
  const before=room.state.abilityRuntime!.events.length;
  const select={type:'choose_target' as const,decisionId:d.id,selectedIds:[donorId]};
  const result=room.dispatchPlayerAction('p2',select);
  expect(result.ok,JSON.stringify(result.rejection)).toBe(true);
  expect([mana(donorId),mana('p2')]).toEqual(cup?[7,6]:[4,9]);
- const deltas=room.state.abilityRuntime!.events.slice(before).filter(e=>e.type==='affected_mana_committed'&&e.abilityId==='zouken.pseudo-vampire.battle-end');
+ const deltas=room.state.abilityRuntime!.events.slice(before).filter(e=>e.type==='affected_mana_committed'&&['zouken.pseudo-vampire.battle-end','zouken.pseudo-vampire.battle-end.settle'].includes(e.abilityId??''));
  expect(deltas.map(e=>e.delta)).toEqual(cup?[]:[-3,3]);
  expect(room.dispatchPlayerAction('p2',select).ok).toBe(false);
 });
@@ -541,11 +546,12 @@ it.each([[true,false],[false,false],[true,true]] as const)('probe: Carmilla earn
  s.round={...s.round,roundNumber:8,activePhase:'battle',prioritySeat:1,startingSeat:1};s.eventPlacements=[];s.currentSituationModifiers=[];
  for(const c of [first,second]){c.zone='attack_area';c.visibility={scope:'public'};
   s.abilityRuntime!.cardState[c.instanceId]={active:true,faceDown:false,playedRound:8};}
- (room as unknown as {resolveBattlePhase():void}).resolveBattlePhase();
- const offer=room.getPlayerView('p1').legalActions.find(a=>a.type==='resolve_response'&&a.abilityId==='servant.carmilla.skill.sc-carmilla-1.vampirism');
+ const offer=room.getPlayerView('p1').legalActions.find(a=>a.type==='activate_ability'&&a.abilityId==='servant.carmilla.skill.sc-carmilla-1.vampirism');
  expect(offer).toBeDefined();
  expect(room.dispatchPlayerAction('p1',offer!).ok).toBe(true);
+ (room as unknown as {resolveBattlePhase():void}).resolveBattlePhase();
  const vamp=room.state.abilityRuntime!.pendingDecision!;
+ expect(vamp).toBeDefined();
  expect(room.dispatchPlayerAction('p1',{type:'choose_target',decisionId:vamp.id,selectedIds:['p2']}).ok).toBe(true);
  if(cold){
   const native=room as unknown as {resolveBattlePhase():void;startNextRound():boolean;finalizeStandardRoundEnd():void};

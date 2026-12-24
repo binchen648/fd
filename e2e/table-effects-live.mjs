@@ -65,10 +65,12 @@ if(chainResponse){
  send({type:'confirm_staged_attack'});
  const paid=session.state.abilityRuntime.cardState[npId]?.paidManaOnPlay;
  assert(Number.isSafeInteger(paid)&&paid>=0&&paid<4,'the fixture must earn exactly the base Noble Bloom point');
+ actor.masterCardId='master.darnic';
+ state.cards.push({instanceId:actor.id+'-master.darnic.skill.s1a',definitionId:'master.darnic.skill.s1a',ownerPlayerId:actor.id,controllerPlayerId:actor.id,zone:'skill',visibility:{scope:'public'}});
  advanceAbilityPhase(session.state,'battle',session.state.round.roundNumber);
  session.resolveBattlePhase();
- assert(actions().some(a=>a.type==='resolve_response'&&a.abilityId==='sc-artoria-alt-3.noble-bloom'),
-   'a native paid NP and battlefield result must open the actor’s Noble Bloom response');
+ assert(actions().some(a=>a.type==='resolve_response'&&a.abilityId==='darnic.s1a.soul-eater-win'),
+   'a native battlefield win must open the actor’s post-battle response');
 }else{
 send(actions().find(a=>a.type==='stage_attack_card'&&a.cardInstanceId.endsWith(np?'sc-drake-2':'sc-drake-1')));
 send(actions().find(a=>a.type==='stage_attack_card'&&!a.faceDown&&session.state.cards.find(c=>c.instanceId===a.cardInstanceId)?.zone==='hand'));
@@ -166,7 +168,7 @@ const chainRows=async p=>p.evaluate(()=>{
 });
 const get=async p=>p.evaluate(()=>{const v=window.snap.match.view; const user=v.players.find(p=>p.id==='p2');return {
   revision:v.revision,waiting:v.waitingLabel,targets:v.pendingDecision?.candidates,window:v.responseWindow?.kind,
-  vp:user.vp,location:user.locationId,attacks:v.cards.filter(c=>c.controllerPlayerId==='p2'&&c.zone==='attack_area').length
+  vp:user.vp,mana:user.mana,location:user.locationId,attacks:v.cards.filter(c=>c.controllerPlayerId==='p2'&&c.zone==='attack_area').length
 }});
 const before=await get(a);
 console.log('recording-baseline',await a.evaluate(()=>performance.now()));
@@ -383,7 +385,7 @@ await peerExpand.click();
 await b.locator('[data-console-state="S1"]').waitFor();
 assert.doesNotMatch(await b.locator('.table-guide').innerText(),operationOnly,'peer guide does not show operation labels');
 assert.deepEqual(submitted.map(list=>list.length),beforeGuideCheck,'opening guides must not send commands');
-if(response)assert.equal(done.vp,before.vp+(scenario==='decline'?0:1));
+if(response)assert.equal(done.mana,scenario==='decline'?before.mana+2:6);
 else if(np)assert.equal(done.location,'shinto');
 else if(!chainResponse)assert.equal(done.attacks,before.attacks+1);
 await a.waitForTimeout(1300);

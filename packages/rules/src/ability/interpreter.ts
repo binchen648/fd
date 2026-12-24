@@ -5286,6 +5286,7 @@ export function isSkillZoneFaceDown(s: GameState, target: CardInstance): boolean
 function isFaceDownSkillPhaseAbilityAllowed(a: AuthoringAbility): boolean {
   if (a.kind === 'passive' && !a.activation.phase && !a.activation.opens) return true;
   if (a.activation.trigger === 'game_start' || a.activation.trigger === 'after_master_ascension_unlocked' ||
+      a.activation.trigger === 'on_card_enters_skill_zone' ||
       a.kind === 'declaration_reveal' || isAcceptedReactionCounterCapabilityAbility(a)) return true;
   const clause = a.printedClause ?? '';
   return clause.includes('被动/') || clause.includes('被动：') || clause.includes('被动:');
@@ -6733,9 +6734,13 @@ function canActivate(s: GameState, sourceId: string, a: AuthoringAbility, event?
   const trainedHiddenAvengerAtGate = !!sourceForUse && isPrivatelyTrainedAvengerActivation(s, sourceForUse, a, event);
   const isUnlockedCarenBind = !!sourceForUse && definition(s, sourceId)?.id === 'master.caren.skill.s3' &&
     a.id === 'caren.s3.bind-opponent' && runtime(s).cardState[sourceId]?.faceDown !== true;
+  const isUnlockedMasterAscensionAtGate = !!sourceForUse && sourceForUse.zone === 'skill' &&
+    definition(s, sourceId)?.cardType === 'master_skill' &&
+    runtime(s).cardState[sourceId]?.faceDown !== true;
   if (sourceForUse && isSkillZoneFaceDown(s, sourceForUse) && !isFaceDownSkillPhaseAbilityAllowed(a) &&
       !isOwnCloseTriggerAtGate && !hiddenFaceUpBattlePassiveAtGate && !innateAssassinLossAtGate &&
-      !trainedHiddenAvengerAtGate && !isUnlockedCarenBind && !canExecuteMasterAscensionUnlock(s, context(s, sourceId, a.id, event), a)) return false;
+      !trainedHiddenAvengerAtGate && !isUnlockedCarenBind && !isUnlockedMasterAscensionAtGate &&
+      !canExecuteMasterAscensionUnlock(s, context(s, sourceId, a.id, event), a)) return false;
   if (a.id.startsWith(COPY_ACTIVATION_PREFIX) && (!isSkillCopyId(sourceId) || !sourceForUse ||
       !['skill','field','attack_area'].includes(sourceForUse.zone) || runtime(s).abilityUsage[copyUsageKey(sourceId)])) return false;
   if ((a.id===ECHO_COLLECTION || a.id===ECHO_HUNT) && (!sourceForUse ||
@@ -7092,6 +7097,7 @@ function canActivateWithAvailableValues(s: GameState, sourceId: string, a: Autho
   if (isOuterGodLifeAbilityCandidate(a) && !isOuterGodLifeAbilitySemantic(a)) return false;
   if (hasControllerMasterSkillDefinitionReturnCandidate(a)) return false;
   const isOwnCloseTrigger = event?.type === 'on_source_card_closed' && event.sourceCardId === sourceId && a.activation.trigger === 'on_source_card_closed';
+  if (a.id === KAYNETH_RETAIN_ATTACK && !acceptsTimedRetentionAbility(card(s, sourceId).definitionId, a)) return false;
   const innateKaynethRetention = a.id === KAYNETH_RETAIN_ATTACK &&
     acceptsTimedRetentionAbility(card(s, sourceId).definitionId, a) &&
     isActiveAbilitySource(s, sourceId);
@@ -19889,10 +19895,11 @@ export function degradeStaleRestoredResponseWindows(s: GameState): void {
     const kind = classifyAbilityInteraction(a).kind;
     return kind === 'phase_activation' || kind === 'automatic_trigger' || kind === 'automatic_rule';
   };
-  for (const window of r.responseWindows) {
+  r.responseWindows = r.responseWindows.filter(window => {
+    const before = window.choices.length;
     window.choices = window.choices.filter(choice => !staleChoice(choice));
-  }
-  r.responseWindows = r.responseWindows.filter(window => window.choices.length > 0);
+    return before === 0 || window.choices.length > 0;
+  });
 }
 
 export function isCanonicalCurseGuardParentContinuation(s:GameState):boolean {
@@ -21845,15 +21852,34 @@ function executeAbilityMutable(s: GameState, ctx: EffectContext, livePhaseComman
   finishCommittedAbility(s,ctx,a);
 }
 
+function hasRevealSourceCardEffect(nodes: readonly RuleNode[]): boolean {
+  for (const eff of nodes) {
+    if (eff.type === 'reveal_source_card') return true;
+    if (eff.type === 'branch' && Array.isArray(eff.branches)) {
+      for (const b of eff.branches as Array<{ then?: readonly RuleNode[]; else?: readonly RuleNode[] }>) {
+        if (b.then && hasRevealSourceCardEffect(b.then)) return true;
+        if (b.else && hasRevealSourceCardEffect(b.else)) return true;
+      }
+    }
+  }
+  return false;
+}
+
 function finishCommittedAbility(s: GameState, ctx: EffectContext, a: AuthoringAbility): void {
   const committedSource = s.cards.find(c => c.instanceId === ctx.sourceCardId);
   const clause = a.printedClause ?? '';
   const shouldRevealOnFaceDownSkillUse = isVoluntaryAbilityUse(a) || a.kind === 'phase_action' || a.kind === 'optional_trigger' ||
-    (a.kind === 'forced_trigger' && (clause.includes('被动/') || clause.includes('被动：') || clause.includes('被动:')));
-  if (committedSource && isSkillZoneFaceDown(s, committedSource) && shouldRevealOnFaceDownSkillUse &&
+    (a.kind === 'forced_trigger' && (clause.includes('被动/') || clause.includes('被动：') || clause.includes('被动:') ||
+      (committedSource?.zone === 'skill' && definition(s, committedSource.instanceId)?.cardType === 'master_skill')));
+  if (committedSource && (isSkillZoneFaceDown(s, committedSource) ||
+      (committedSource.zone === 'skill' && committedSource.visibility.scope !== 'public' &&
+       definition(s, committedSource.instanceId)?.cardType === 'master_skill' &&
+       runtime(s).cardState[committedSource.instanceId]?.faceDown !== true)) &&
+      shouldRevealOnFaceDownSkillUse &&
       ctx.event?.type !== 'game_start' && a.activation.trigger !== 'game_start' &&
       a.activation.trigger !== 'after_master_ascension_unlocked' && a.activation.trigger !== 'on_source_card_closed' &&
       a.id !== 'sion.s10.concealment-loss' && a.kind !== 'declaration_reveal' &&
+      !hasRevealSourceCardEffect(a.effects) &&
       !isPrivatelyTrainedAvengerActivation(s, committedSource, a, ctx.event) &&
       !canExecuteMasterAscensionUnlock(s, ctx, a)) {
     revealPositionCapabilitySource(s, ctx);
@@ -24214,7 +24240,7 @@ function originalAkihaBloodline(s: GameState, playerId: string, instanceId: stri
     !cardTextSuppressionSource(s,instanceId);
 }
 function revealAkihaBloodline(s: GameState, source: CardInstance, abilityId: string): void {
-  if (skillCurrentlyFaceUp(s,source)) return;
+  if (source.visibility.scope === 'public' && skillCurrentlyFaceUp(s,source)) return;
   source.visibility = {scope:'public'};
   recordCardExposure(s,source.instanceId,'public',[],true);
   markSkillTurnedFaceUp(s,source,false);

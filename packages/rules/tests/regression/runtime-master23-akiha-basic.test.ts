@@ -47,8 +47,8 @@ async function fixture(ruler=false, nero=false, loan=false, responseProbe=false,
   const rt=await import('../../src/match-session');
   const interpreter=await import('../../src/ability/interpreter');
   const chars=Object.values(pack.characters);
-  const mids=[MASTER,...chars.filter(x=>x.kind==='master' && x.id!==MASTER && !['master.amakusa','master.bazett'].includes(x.id)).slice(0,6).map(x=>x.id)];
-  let sids=chars.filter(x=>x.kind==='servant'&&pack.decks[x.id]?.length===12).slice(0,7).map(x=>x.id);
+  const mids=[MASTER,'master.kayneth','master.shinji','master.kiritsugu','master.maiya','master.gatou','master.irisviel'];
+  let sids=['servant.artoriac','servant.drake','servant.achilles','servant.artoria-alt','servant.ereshkigal','servant.tomoe','servant.kintoki'];
   if (spartacus) sids=['servant.spartacus',...sids.filter(id=>id!=='servant.spartacus').slice(0,6)];
   if (carmilla) sids=['servant.carmilla',...sids.filter(id=>id!=='servant.carmilla').slice(0,6)];
   if (ascend) sids=['servant.shakespeare',...sids.filter(id=>id!=='servant.shakespeare').slice(0,6)];
@@ -634,10 +634,10 @@ it('settles Carmilla real one-way theft: victim loses 3, Red Vermilion receives 
   const source=s.cards.find(c=>c.definitionId==='servant.carmilla.skill.sc-carmilla-3'&&c.ownerPlayerId===id)!;
   expect(source).toBeDefined();source.zone='attack_area';source.visibility={scope:'public'};
   r.cardState[source.instanceId]={active:true,faceDown:false,playedRound:s.round.roundNumber};
-  (session as unknown as {resolveBattlePhase:()=>void}).resolveBattlePhase();
   const name='servant.carmilla.skill.sc-carmilla-3.steal-weaker-loser';
-  const window=s.abilityRuntime!.responseWindows.find(w=>w.controllerId===id&&w.choices.some(c=>c.abilityId===name));
-  if(window){const used=session.dispatchPlayerAction(id,{type:'resolve_response',windowId:window.id,cardInstanceId:source.instanceId,abilityId:name});expect(used.ok,JSON.stringify(used.rejection)).toBe(true);}
+  const declare=session.getPlayerView(id).legalActions.find(a=>a.type==='activate_ability'&&a.abilityId===name);
+  if(declare)expect(session.dispatchPlayerAction(id,declare).ok).toBe(true);
+  (session as unknown as {resolveBattlePhase:()=>void}).resolveBattlePhase();
   const choice=s.abilityRuntime!.pendingDecision!;
   expect(choice?.candidates).toContain(victim);
   const recovered=rt.restoreMatchSession(session.serializeSession(),auth);
@@ -660,7 +660,8 @@ it('counts a signed Spartacus selection as the same battle reward, not an indepe
   s.round.activePhase='battle';s.battleResults=[];s.currentSituationModifiers=[];
   const r=s.abilityRuntime!;r.hostRequests=[];r.responseWindows=[];r.pendingPostBattleEvents=[];delete r.pendingDecision;
   const foe=s.players.find(p=>p.id!==id)!.id;
-  for(const p of s.players){p.vp=0;p.locationId=p.id===id||p.id===foe?'shinto':'magic_workshop';}
+  const foe2=s.players.find(p=>p.id!==id&&p.id!==foe)!.id;
+  for(const p of s.players){p.vp=0;p.locationId=[id,foe,foe2].includes(p.id)?'shinto':'magic_workshop';}
   const site=s.map.locations.find(x=>x.id==='shinto')!;
   s.map={...s.map,locations:s.map.locations.map(x=>x.id===site.id?
     {...site,rewardHooks:[],vpRewardRules:{...site.vpRewardRules,battle:0,competition:0}} as typeof site:x)};
@@ -668,7 +669,10 @@ it('counts a signed Spartacus selection as the same battle reward, not an indepe
   const skill=s.cards.find(c=>c.ownerPlayerId===id&&c.definitionId==='servant.spartacus.skill.sc-spartacus-2')!;
   expect(skill).toBeDefined();skill.zone='attack_area';skill.visibility={scope:'public'};
   r.cardState[skill.instanceId]={active:true,faceDown:false,playedRound:s.round.roundNumber};
-  r.roundTotalPowerAdjustments.byPlayer[id]=11;r.roundTotalPowerAdjustments.byPlayer[foe]=5;
+  s.round.prioritySeat=owner().seat;
+  r.roundTotalPowerAdjustments.byPlayer[id]=11;r.roundTotalPowerAdjustments.byPlayer[foe]=5;r.roundTotalPowerAdjustments.byPlayer[foe2]=5;
+  const declare=session.getPlayerView(id).legalActions.find(a=>a.type==='activate_ability'&&a.abilityId==='wounded-beast-roar-reward');
+  if(declare)expect(session.dispatchPlayerAction(id,declare).ok).toBe(true);
   (session as unknown as {resolveBattlePhase:()=>void}).resolveBattlePhase();
   const choice=s.abilityRuntime!.pendingDecision!;
   expect(choice?.interaction?.kind).toBe('combat_opponent_power_vp_reward_v1');

@@ -204,6 +204,7 @@ describe('P3-FB2-02 deployment resource reward', () => {
     state.players[0]!.mana = 4;
     rules.initializeAbilityRuntime(state, pack, { seed: 20260917 });
     const sourceId = 'eresh-protection-source';
+    const nobleId = 'eresh-noble-source';
     state.cards.push({
       instanceId: sourceId,
       definitionId: 'servant.ereshkigal.skill.sc-ereshkigal-2',
@@ -211,13 +212,21 @@ describe('P3-FB2-02 deployment resource reward', () => {
       controllerPlayerId: 'p1',
       zone: 'skill',
       visibility: { scope: 'public' },
+    }, {
+      instanceId: nobleId,
+      definitionId: 'servant.ereshkigal.skill.sc-ereshkigal-3',
+      ownerPlayerId: 'p1',
+      controllerPlayerId: 'p1',
+      zone: 'skill',
+      visibility: { scope: 'public' },
     });
-    // Establish the actual field and anchor by normal play, rather than an unanchored active flag.
+    // Establish the actual field and anchor via the blooming-netherworld ability rather than ordinary play.
     state.round.activePhase = 'action';
     state.round.prioritySeat = state.players[0]!.seat;
     state.players[0]!.locationId = 'shinto';
     state.players[0]!.mana = 8;
-    expect(rules.dispatchAbilityCommand(state,'p1',{type:'play_card',cardInstanceId:sourceId}).ok).toBe(true);
+    expect(rules.dispatchAbilityCommand(state,'p1',{type:'play_card',cardInstanceId:nobleId}).ok).toBe(true);
+    expect(rules.dispatchAbilityCommand(state,'p1',{type:'activate_ability',cardInstanceId:nobleId,abilityId:'sc-ereshkigal-3.blooming-netherworld'}).ok).toBe(true);
     state.players[0]!.mana = 4;
 
     const ereshAbility = pack.cards['servant.ereshkigal.skill.sc-ereshkigal-2']!.abilities

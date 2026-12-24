@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { afterKiritsuguSetup } from '../../src/__tests__/kiritsugu-fixture-opening';
+import { createPostOpeningSession } from '../acceptance/seven-roster-test-helpers';
 import { advanceAbilityPhase } from '../../src/ability/interpreter';
 import { neutralEventPowerAdds } from '../../src/ability/event-rule';
 import { WITCH_EVENT_UPGRADE, witchPaidPowerSpec } from '../../src/ability/witch-paid-event-power';
@@ -20,8 +20,8 @@ function choose(session: Session, command: Parameters<Session['dispatchPlayerAct
 }
 
 function nativeFixture(slug: string, attackPrefix: string, hiddenAtActionStart = false) {
-  const session = afterKiritsuguSetup(createMatchSession({ ...auth, seed: 73, humanPlayerIds, startingServantIds,
-    eventPoolId: 'event-set.witch_on_the_holy_night' }));
+  const session = createPostOpeningSession({ ...auth, seed: 73, humanPlayerIds,
+    startingServantIds, eventPoolId: 'event-set.witch_on_the_holy_night' });
   const state = session.state;
   const player = state.players.find(participant => participant.id === 'p1')!;
   const location = hiddenAtActionStart ? 'shinto' : 'miyama_town';

@@ -1,4 +1,5 @@
 import { expect, it } from 'vitest';
+import { referenceSevenMasters, referenceSevenServants } from '../acceptance/seven-roster-test-helpers';
 import { createMatchSession, restoreMatchSession } from '../../src/match-session';
 import { loadAuthoringJson } from '../../src/ability/loader';
 import { getEffectiveCardAttributes } from '../../src/ability/card-instance-state';
@@ -14,7 +15,7 @@ import { advanceAbilityPhase, initializeAbilityRuntime, projectAbilityState } fr
 function setup(abilityId: string) {
   const masterId = abilityId === IRISVIEL_RETAIN_ATTACK ? 'master.irisviel' : 'master.kayneth';
   const action = abilityId === IRISVIEL_RETAIN_ATTACK;
-  const room = createMatchSession({ seed: 72, humanPlayerIds: ['p1','p2','p3','p4','p5','p6','p7'], restorePackKind: 'trusted_authoring_fixture' });
+  const room = createMatchSession({ seed: 72, startingMasterIds: referenceSevenMasters, startingServantIds: referenceSevenServants, humanPlayerIds: ['p1','p2','p3','p4','p5','p6','p7'], restorePackKind: 'trusted_authoring_fixture' });
   const state=room.state, p=state.players[0]!, foreign=state.players[1]!;
   p.masterCardId=masterId;
   state.round.activePhase=action?'action':'cleanup';

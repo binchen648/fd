@@ -37,6 +37,7 @@ try {
     state.players[0].locationId='miyama_town';
     state.round.activePhase='action';state.round.prioritySeat=1;
     state.eventPlacements=[];state.currentSituationModifiers=[];
+  state.modeState={...state.modeState,closedLocations:[],cardPlayForbids:[]};
     state.modeState={...state.modeState,closedLocations:[],cardPlayForbids:[],
       actionTurns:{version:1,round:state.round.roundNumber,byPlayer:{p1:{movement:'skipped',regularPlay:'pending'}}}};
     const bard=state.cards.find(c=>c.definitionId==='servant.shakespeare.skill.sc-shakespeare-2'&&c.controllerPlayerId==='p1');
@@ -52,6 +53,7 @@ try {
   assert(source);
   state.round.activePhase='battle';state.round.prioritySeat=1;
   state.eventPlacements=[];state.currentSituationModifiers=[];
+  state.modeState={...state.modeState,closedLocations:[],cardPlayForbids:[]};
   for(const p of state.players) p.locationId=['p1','p2'].includes(p.id)?'miyama_town':'magic_workshop';
   source.zone='attack_area';source.visibility={scope:'public'};
   state.abilityRuntime.cardState[source.instanceId]={active:true,faceDown:false,playedRound:state.round.roundNumber};
