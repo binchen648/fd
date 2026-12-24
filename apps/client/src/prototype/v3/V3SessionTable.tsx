@@ -2399,22 +2399,24 @@ function V3SessionTableInner({
                       {p.isSelf ? '你 · ' : ''}{p.masterName}
                     </button> : <span className="v3-opp-capsule__name" title={p.masterName}>{p.isSelf ? '你 · ' : ''}{p.masterName}</span>}
                     {power !== null && (
-                      <span
-                        className="v3-opp-capsule__power"
-                        title={bd ? `行动基础 ${bd.basePower} / 战斗修正 ${bd.totalModifier >= 0 ? `+${bd.totalModifier}` : bd.totalModifier} / 最终 ${bd.effectivePower}` : undefined}
-                      >
-                        威{power}
-                        {bd && bd.totalModifier !== 0 && (
-                          <small className={`v3-power-delta ${bd.totalModifier > 0 ? 'is-pos' : 'is-neg'}`}>
-                            {bd.totalModifier > 0 ? `+${bd.totalModifier}` : bd.totalModifier}
-                          </small>
-                        )}
-                      </span>
+                      <TablePower
+                        key={`${projection.match?.matchId ?? 'm'}-seat-${p.id}`}
+                        value={power}
+                        modifier={bd?.totalModifier}
+                        detail={bd && [
+                          `基础 ${bd.basePower}`,
+                          ...bd.modifiers.map(m => `${modifierLabel(m.label, m.source)} ${m.value >= 0 ? '+' : ''}${m.value}`),
+                          `合计 ${bd.effectivePower}`,
+                        ].join(' · ')}
+                      />
                     )}
                   </div>
                   <div className="v3-opp-capsule__mana-row">
                     <span className="v3-opp-capsule__vp-inline" title="战果">战果 <V3PresentedResourceNumber value={p.vp} cue={presentedResourceCues(playedEffects,p.id).VP} /></span>
                     <span className="v3-opp-capsule__mana-num" title="魔力">✦ {hasPublicUnlimitedMana(p.tokens) ? <PublicUnlimitedMana /> : <V3PresentedResourceNumber value={p.mana} cue={presentedResourceCues(playedEffects,p.id).MANA} />}</span>
+                    {!p.isSelf && p.handCount !== undefined && (
+                      <span className="v3-opp-capsule__hand" title={`剩余手牌 ${p.handCount} 张`}>手牌 {p.handCount}</span>
+                    )}
                   </div>
                   <div className="v3-opp-capsule__seals" title={`令咒 ${p.commandSpells}`}>
                     {Array.from({ length: 3 }, (_, idx) => (
