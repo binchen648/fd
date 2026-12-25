@@ -1,7 +1,7 @@
 /* Whisper-thin Obsidian Room Header + Off-Canvas Slide-Down Remote Lobby */
 .room-strip {
   position: relative;
-  z-index: 95;
+  z-index: var(--v3-z-top-hud, 45);
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
   gap: 8px;

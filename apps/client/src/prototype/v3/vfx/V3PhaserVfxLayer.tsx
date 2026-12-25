@@ -317,8 +317,8 @@ export const V3PhaserVfxLayer = forwardRef<PhaserVfxHandle>(function V3PhaserVfx
         position: 'fixed',
         inset: 0,
         pointerEvents: 'none',
-        zIndex: 1250,
-        overflow: 'hidden',
+        zIndex: 'var(--v3-z-vfx, 52)' as unknown as number,
+        overflow: 'clip',
       }}
     />
   );

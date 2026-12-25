@@ -468,7 +468,7 @@
 .v3-f05b-popover {
   position: absolute;
   right: 0;
-  z-index: var(--v3-z-popover, 80);
+  z-index: var(--v3-z-popover, 75);
   min-width: 220px;
   max-width: 290px;
   padding: 8px 10px;

@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import type { InspectableCard } from '../../state/playtest-fixture-loader';
 import { interactionFace } from './target-choice-display';
 import type { Terminal } from './table-visual-stream';
+import { viewportRectToStageRect, type RectLike } from './vfx/stage-coords';
 
 export const visibleEffectFace = (card?:InspectableCard, viewer?:string) => card && interactionFace(card, viewer) &&
   card.name !== '暗置卡' && card.name !== card.definitionId && card.name !== card.instanceId ? card : undefined;
@@ -13,7 +14,7 @@ export function confirmedEffect(event: Terminal) {
 }
 
 export function exactEffectHits(outcomes: readonly Terminal[], cards: ReadonlyMap<string,InspectableCard>,
-  previousPublicAnchors?: Pick<ReadonlyMap<string,DOMRect>,'has'>, viewerPlayerId?:string) {
+  previousPublicAnchors?: Pick<ReadonlyMap<string,unknown>,'has'>, viewerPlayerId?:string) {
   const seen = new Set<string>();
   return outcomes.flatMap(event => {
     const outcome = confirmedEffect(event);
@@ -40,9 +41,9 @@ export function TableEffectCues({outcomes,cards,speed,viewerPlayerId}: {
   cards:ReadonlyMap<string,InspectableCard>;
   speed:number;
 }) {
-  const [hits,setHits] = useState<Array<ReturnType<typeof exactEffectHits>[number] & {rect:DOMRect}>>([]);
-  const previous = useRef(new Map<string,DOMRect>());
-  const departed = useRef(new Map<string,{rect:DOMRect;until:number}>());
+  const [hits,setHits] = useState<Array<ReturnType<typeof exactEffectHits>[number] & {rect:RectLike}>>([]);
+  const previous = useRef(new Map<string,RectLike>());
+  const departed = useRef(new Map<string,{rect:RectLike;until:number}>());
   useLayoutEffect(()=>{
     if (!speed) {
       previous.current.clear();
@@ -59,11 +60,11 @@ export function TableEffectCues({outcomes,cards,speed,viewerPlayerId}: {
     // Capture only public physical cards. A committed close can remove or turn
     // the target face down in the same paint; show the cue at its last visible spot,
     // not at an opaque substitute or an identifier that was never visible.
-    const publicRects = new Map<string,DOMRect>();
+    const publicRects = new Map<string,RectLike>();
     for (const el of table.querySelectorAll('[data-card-id]')) {
       const id=el.getAttribute('data-card-id');
       if(id && cards.get(id)?.visibility==='公开' && visibleEffectFace(cards.get(id), viewerPlayerId) && visible(el))
-        publicRects.set(id,el.getBoundingClientRect());
+        publicRects.set(id,viewportRectToStageRect(el.getBoundingClientRect()));
     }
     const now=performance.now();
     for (const [id,position] of departed.current) if (position.until < now || publicRects.has(id)) departed.current.delete(id);
@@ -75,7 +76,7 @@ export function TableEffectCues({outcomes,cards,speed,viewerPlayerId}: {
       const el = mayResolveMountedFace
         ? [...table.querySelectorAll('['+attr+']')].find(n=>n.getAttribute(attr)===value&&visible(n))
         : undefined;
-      const rect = el ? el.getBoundingClientRect() : hit.kind === 'card' ? departed.current.get(hit.id)?.rect : undefined;
+      const rect = el ? viewportRectToStageRect(el.getBoundingClientRect()) : hit.kind === 'card' ? departed.current.get(hit.id)?.rect : undefined;
       return rect ? [{...hit,rect}] : [];
     });
     previous.current = publicRects;

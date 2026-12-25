@@ -291,7 +291,7 @@ dialog.v3-grail {
   position: fixed;
   right: 16px;
   bottom: 16px;
-  z-index: 9400;
+  z-index: var(--v3-z-system-overlay, 94);
   padding: 7px 14px;
   border: 1px solid #e8c46a;
   border-radius: 999px;

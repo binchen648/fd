@@ -154,6 +154,7 @@ export function MobileLandscapeShell({ children }: { children: ReactNode }) {
       <div
         className="fd-mobile-stage"
         data-mobile-scaled={layout.isScaledLandscape ? 'true' : 'false'}
+        data-mobile-scale={String(layout.scale)}
         style={stageStyle}
       >
         {children}

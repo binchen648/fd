@@ -499,7 +499,7 @@
   position: absolute;
   bottom: calc(100% + 6px);
   left: 0;
-  z-index: var(--v3-z-popover, 80);
+  z-index: var(--v3-z-popover, 75);
   min-width: 220px;
   max-width: 320px;
   padding: 8px 10px;
@@ -1154,7 +1154,7 @@
 /* ---------- Read-Only Hover High-Res Card Preview Overlay ---------- */
 .v3-f05d-hover-preview {
   position: fixed;
-  z-index: 95;
+  z-index: var(--v3-z-card-preview, 65);
   pointer-events: none;
   display: grid;
   grid-template-columns: 146px minmax(0, 1fr);
@@ -1354,10 +1354,10 @@
   filter: none;
 }
 
-/* Portal-rendered Card-Anchored Multi-Action Menu (z-index 96) */
+/* Portal-rendered Card-Anchored Multi-Action Menu (unified --v3-z-menu token) */
 .v3-f05d-action-menu {
   position: fixed;
-  z-index: 96;
+  z-index: var(--v3-z-menu, 80);
   border-radius: 8px;
   border: 1px solid rgba(215, 180, 106, 0.82);
   background: linear-gradient(180deg, rgba(18, 22, 36, 0.98), rgba(9, 12, 22, 0.99));
@@ -1474,10 +1474,46 @@
   width: 100%;
   justify-content: flex-start;
   overflow-x: auto;
-  overflow-y: visible;
+  overflow-y: clip;
   scrollbar-width: none;
-  padding-top: 14px;
-  margin-top: -14px;
+  padding-top: 28px;
+  padding-bottom: 4px;
+  margin-top: -28px;
+}
+
+.v3-f05d-hand-area__header {
+  position: absolute;
+  top: -15px;
+  left: 6px;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: rgba(10, 14, 26, 0.86);
+  border: 1px solid rgba(201, 164, 92, 0.34);
+  font-size: 10px;
+  font-weight: 700;
+  color: #e6d8b4;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+
+/* 1440x760 wide-short laptop guard: keep full-hand & skill cards vertically contained */
+@media (max-height: 780px) {
+  .v3-f05d-bottom-shell {
+    padding-top: 3px;
+    padding-bottom: 3px;
+  }
+  .v3-f05d-skill-card.is-vertical-card {
+    max-height: calc(var(--v3-bottom-h, 174px) - 34px);
+  }
+  .v3-f05d-hand-track.is-scrollable,
+  .v3-f05d-skill-fan__track.is-scrollable {
+    padding-top: 20px;
+    margin-top: -20px;
+  }
 }
 
 .v3-f05d-hand-track.is-scrollable::-webkit-scrollbar,
