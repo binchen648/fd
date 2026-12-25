@@ -6759,6 +6759,8 @@ export function settleRyuunosukeBlasphemerBattle(s:GameState,field:LocationId,pa
   }
 }
 function canActivate(s: GameState, sourceId: string, a: AuthoringAbility, event?: AbilityEvent): boolean {
+  const sourceCard = s.cards.find(c => c.instanceId === sourceId);
+  if (sourceCard && (sourceCard.zone === 'removed_from_game' || sourceCard.zone === 'outside_game')) return false;
   if (a.id==='goredolf.warning' || a.effects.some(e=>e.type==='goredolf_declare_fist_warning')) {
     const source=card(s,sourceId);
     if (!goredolfFistWarningBattlefield(s,source,a,source.controllerPlayerId,event)) return false;
@@ -9051,6 +9053,7 @@ type OpeningUpkeepBoundary = 'defer' | 'settle';
 export function collectTriggeredAbilities(s: GameState, event: AbilityEvent, openingUpkeep?: OpeningUpkeepBoundary): TriggeredAbility[] {
   const found: TriggeredAbility[] = [];
   for (const c of s.cards) {
+    if (c.zone === 'removed_from_game' || c.zone === 'outside_game') continue;
     if (!battleEventControllerEligibleAfterScoring(s, event, c.controllerPlayerId)) continue;
     const sourceDefinition = definition(s, c.instanceId, c);
     for (const a of (sourceDefinition?.cardType==='command_spell' ? availableCardAbilities(s,c.instanceId) : sourceDefinition?.abilities) ?? []) {
