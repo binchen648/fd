@@ -164,7 +164,7 @@ export function resolveExtendedEffect(
           flags: {
             lacks_luck_or_agility: discardedCards.every((card, index) =>
               !matchesLuckName(state,card.instanceId,card.definitionId) &&
-              !(cards[index]?.attributes ?? []).some(attribute => attribute === '幸运' || attribute === '敏捷')),
+              !(cards[index]?.attributes ?? []).some(attribute => attribute === '幸运' || attribute === '敏捷' || attribute === '迅捷')),
           },
         });
       }

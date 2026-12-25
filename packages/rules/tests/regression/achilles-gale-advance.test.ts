@@ -66,7 +66,34 @@ describe('Achilles Gale Advance', () => {
       { playerId: protectedOpponent.id, totalPower: 5 },
     ] });
     const powers = Object.fromEntries(result.nextState.battleResults.at(-1)!.participantBreakdowns!.map(p => [p.playerId, p.effectivePower]));
-    expect(powers).toMatchObject({ [empty.id]: 0, [ordinary.id]: 0, [luck.id]: 4, [agility.id]: 3, [quick.id]: 0, [protectedOpponent.id]: 5 });
+    expect(powers).toMatchObject({ [empty.id]: 0, [ordinary.id]: 0, [luck.id]: 4, [agility.id]: 3, [quick.id]: 6, [protectedOpponent.id]: 5 });
+  });
+
+  it('treats production swift basic attack (card.cardq3) as agility when discarded by Gale Advance', () => {
+    const { session, state, achilles, agility, command, battlefieldId } = setup();
+    state.round.activePhase = 'battle';
+    // Replace the opponent's hand with the actual production Agility Attack 4 (attributes: ["迅捷"]).
+    state.cards = state.cards.filter(c => !(c.ownerPlayerId === agility.id && c.zone === 'hand'));
+    state.cards.push({
+      instanceId: 'swift-basic-q3',
+      definitionId: 'card.cardq3',
+      ownerPlayerId: agility.id,
+      controllerPlayerId: agility.id,
+      zone: 'hand',
+      visibility: { scope: 'owner_only', ownerPlayerId: agility.id },
+    });
+    expect(state.abilityRuntime!.pack.cards['card.cardq3']?.cardFace.attributes).toContain('迅捷');
+    expect(session.dispatchPlayerCommand(achilles.id, command).ok).toBe(true);
+    expect(state.cards.find(c => c.instanceId === 'swift-basic-q3')!.zone).toBe('discard');
+    const result = resolveBattlefield(state, {
+      battlefieldId,
+      participants: [
+        { playerId: achilles.id, totalPower: 1 },
+        { playerId: agility.id, totalPower: 6 },
+      ],
+    });
+    const powers = Object.fromEntries(result.nextState.battleResults.at(-1)!.participantBreakdowns!.map(p => [p.playerId, p.effectivePower]));
+    expect(powers[agility.id]).toBe(6);
   });
 
   it('withholds the action after true-name reveal or when the source is outside its usable zones', () => {
