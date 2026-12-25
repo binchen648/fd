@@ -60,7 +60,12 @@
         "phase": "action",
         "window": "controller_play_card_window"
       },
-      "playRequirements": [],
+      "playRequirements": [
+        {
+          "type": "skill_zone_mana_at_least",
+          "value": 8
+        }
+      ],
       "abilities": [
         {
           "id": "uolga.muramasa.single-play",
@@ -127,7 +132,12 @@
         "window": "controller_play_card_window",
         "role": "regular_attack"
       },
-      "playRequirements": [],
+      "playRequirements": [
+        {
+          "type": "skill_zone_mana_at_least",
+          "value": 8
+        }
+      ],
       "abilities": [
         {
           "id": "uolga.rasputin.single-play",
@@ -244,7 +254,12 @@
         "window": "controller_play_card_window",
         "role": "regular_attack"
       },
-      "playRequirements": [],
+      "playRequirements": [
+        {
+          "type": "skill_zone_mana_at_least",
+          "value": 8
+        }
+      ],
       "abilities": [
         {
           "id": "uolga.douman.single-play",
@@ -396,7 +411,12 @@
         "phase": "action",
         "window": "controller_play_card_window"
       },
-      "playRequirements": [],
+      "playRequirements": [
+        {
+          "type": "skill_zone_mana_at_least",
+          "value": 8
+        }
+      ],
       "abilities": [
         {
           "id": "uolga.np-muramasa.ignore-situation",
@@ -499,7 +519,12 @@
         "window": "controller_play_card_window",
         "role": "regular_attack"
       },
-      "playRequirements": [],
+      "playRequirements": [
+        {
+          "type": "skill_zone_mana_at_least",
+          "value": 8
+        }
+      ],
       "abilities": [
         {
           "id": "uolga.np-rasputin.ignore-situation",
@@ -629,7 +654,12 @@
         "window": "controller_play_card_window",
         "role": "regular_attack"
       },
-      "playRequirements": [],
+      "playRequirements": [
+        {
+          "type": "skill_zone_mana_at_least",
+          "value": 8
+        }
+      ],
       "abilities": [
         {
           "id": "uolga.np-douman.ignore-situation",
