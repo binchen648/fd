@@ -193,7 +193,7 @@ html:has(.v3-table-root[data-log]) {
   gap: 7px;
   padding-inline: clamp(7px, .62vw, 12px);
   border-radius: 0;
-  cursor: default;
+  cursor: pointer;
 }
 .v3-table-root[data-log] .v3-opp-capsule:not(.is-priority, .is-defeated, .is-eliminated, .is-self-seat, .is-f06a-trace-highlight) {
   border-color: transparent;
@@ -664,4 +664,28 @@ button.is-picked .table-choice-number, button[aria-pressed="true"] .table-choice
     animation: table-receipt-appear .2s ease-out both;
   }
   @keyframes table-receipt-appear { from { opacity: .55; transform: translateY(3px) } }
+}
+
+.v3-intel-power-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+.v3-intel-power-cell {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 5px 8px;
+  border-radius: 6px;
+  background: rgba(15, 23, 42, 0.72);
+  border: 1px solid rgba(148, 163, 184, 0.24);
+  font-size: 12px;
+}
+.v3-intel-power-cell__label {
+  color: #cbd5e1;
+}
+.v3-intel-power-cell__value {
+  color: #f8fafc;
+  font-variant-numeric: tabular-nums;
 }
