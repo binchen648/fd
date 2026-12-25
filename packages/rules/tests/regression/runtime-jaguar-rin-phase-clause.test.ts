@@ -1,4 +1,7 @@
 import { expect, it } from 'vitest';
+import generated from '../../../../data/generated/fd-playtest-v1.content-library.json';
+import { sha256Hex } from '../../src/ability/portable-sha256';
+import type { ExecutableCardPack } from '../../src/ability/executable-card-pack';
 import { advanceAbilityPhase, initializeActionTurns, processAbilityEvent } from '../../src/ability/interpreter';
 import { restoreMatchSession } from '../../src/match-session';
 import { createPostOpeningSession, dispatch, humans, player, referenceSevenMasters, referenceSevenServants, playPair, choose, type Session } from '../acceptance/seven-roster-test-helpers';
@@ -11,10 +14,10 @@ const sword = 'master.rin.skill.ascension';
 const gain = 'rin.ascension.gain-spent-mana';
 const removal = 'rin.ascension.remove-after-battle';
 
-function room(rin:boolean, adjacent:boolean) {
+function room(rin:boolean, adjacent:boolean, legacy=false) {
   const servant = rin ? 'servant.shakespeare' : 'servant.jaguarman';
   const master = rin ? 'master.rin' : referenceSevenMasters[0];
-  const m = createPostOpeningSession({...auth, seed:20261225, preserveRosterOrder:true, humanPlayerIds:humans,
+  const m = createPostOpeningSession({...auth, ...(legacy ? {offlineReplaySnapshots:'none' as const} : {}), seed:20261225, preserveRosterOrder:true, humanPlayerIds:humans,
     startingMasterIds:[master,...referenceSevenMasters.filter(id=>id!==master).slice(0,6)],
     startingServantIds:[servant,'servant.sasaki','servant.astolfo',...referenceSevenServants.filter(id=>id!==servant).slice(0,4)]});
   const s=m.state;
@@ -213,4 +216,47 @@ it.each([false,true])('native retired action settles at most once, and an alread
   processAbilityEvent(m.state,{id:'battle-phase:3:after_battle_ended',type:'after_battle_ended',battlePhaseResolutionId:'battle-phase:3'});
   expect(penaltyRows(m,id)).toEqual(rows);
   expect(m.state.abilityRuntime!.events.some(e=>e.type==='source_card_removed_from_game'&&e.sourceCardId===id&&e.abilityId===removal)).toBe(false);
+});
+// Reconstruct the historical executable payload by reversing just the two
+// authored condition additions. Recompute its identity normally, not by
+// weakening verification or registering a test-only restore pack kind.
+function legacyPack(m:Session, malformed=false) {
+  const p=structuredClone(m.state.abilityRuntime!.pack) as ExecutableCardPack;
+  for(const [id,ability] of [[claw,penalty],[sword,removal]]){
+    const terminal=p.cards[id]!.abilities.find(a=>a.id===ability)!;
+    terminal.conditions=[];
+    if(malformed)terminal.execution.allowedOperations.push('skip-ability');
+  }
+  const canonical=(value:unknown):unknown=>Array.isArray(value)?value.map(canonical):
+    value&&typeof value==='object'?Object.fromEntries(Object.entries(value).sort(([a],[b])=>a.localeCompare(b)).map(([k,v])=>[k,canonical(v)])):value;
+  const {pack,dictionaries,masters,servants,cards,eventSets}=generated;
+  p.definitionHash=sha256Hex(JSON.stringify(canonical({schemaVersion:p.schemaVersion,pack,
+    presentation:{dictionaries,masters,servants,cards,eventSets},cards:p.cards,
+    ...(p.eventRules&&Object.keys(p.eventRules).length?{eventRules:p.eventRules}:{}),
+    ...(p.eventCatalog&&Object.keys(p.eventCatalog).length?{eventCatalog:p.eventCatalog}:{}),
+    characters:p.characters,decks:p.decks,fallbackCommandSpells:p.fallbackCommandSpells})));
+  p.contentIdentity.definitionHash=p.definitionHash;
+  m.state.abilityRuntime!.pack=p;
+  return p;
+}
+it.each([false,true].flatMap(rin=>['undeclared','declared','closed','malformed'].map(mode=>({rin,mode}))))('authenticated legacy terminal preserves embedded definition ($rin, $mode)',({rin,mode})=>{
+  let {m,id}=room(rin,!rin,true);
+  if(mode!=='undeclared'){
+    activate(m,id,rin?gain:pull);
+    if(!rin)choose(m,'p1',['p3']);
+    if(mode==='closed')actualAstolfoClose(m,id);
+  }else if(!rin)player(m,'p3').locationId='miyama_town';
+  const embedded=legacyPack(m,mode==='malformed');
+  expect(embedded.definitionHash).not.toBe(generated.rules.definitionHash);
+  const snapshot=m.serializeSession();
+  m=restoreMatchSession(snapshot,auth);
+  expect(m.state.abilityRuntime!.pack).toEqual(embedded);
+  realBattle(m);
+  const expected=mode==='declared'||mode==='closed';
+  if(rin)expect(m.state.abilityRuntime!.events.filter(e=>e.type==='source_card_removed_from_game'&&e.sourceCardId===id&&e.abilityId===removal)).toHaveLength(expected?1:0);
+  else expect(penaltyRows(m,id).some(e=>e.playerId==='p2'&&e.delta===-2)).toBe(expected);
+  expect(m.state.abilityRuntime!.pack).toEqual(embedded);
+  const rows=m.state.abilityRuntime!.events.filter(e=>e.sourceCardId===id&&(e.abilityId===penalty||e.abilityId===removal));
+  processAbilityEvent(m.state,{id:'battle-phase:3:after_battle_ended',type:'after_battle_ended',battlePhaseResolutionId:'battle-phase:3'});
+  expect(m.state.abilityRuntime!.events.filter(e=>e.sourceCardId===id&&(e.abilityId===penalty||e.abilityId===removal))).toEqual(rows);
 });
