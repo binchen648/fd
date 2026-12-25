@@ -182,7 +182,7 @@ import {
   rememberBattlefieldAttackOfferProgressAuthority, rememberBattlefieldAttackOfferCompletedAuthority,
   retireBattlefieldAttackOfferAuthority, retireBattlefieldAttackOfferAuthorityBeforeRound,
 } from './battlefield-attack-offer-authority';
-import type { PendingBattlefieldAttackOfferTransaction } from './types';
+import type { PendingBattlefieldAttackOfferTransaction, PendingVolunteerMana } from './types';
 import {
   RECALL_ACTIVE_DEFINITION_AND_JOIN_SOURCE_EFFECT,
   containsCommanderLifecyclePrivilegedNode,
@@ -8924,7 +8924,9 @@ function collectLegalActions(s: GameState, playerId: string): LegalAction[] {
     if (pending.controllerId !== playerId || !hasPendingDecisionReadShape(pending)) return [];
     if (isRoundEndHandLimitDecision(pending)) return validateRoundEndHandLimitDecision(s,pending,orderedRoundPlayers(s))
       ? [{type:'choose_target',decisionId:pending.id,candidates:[...pending.candidates],min:pending.min,max:pending.max}] : [];
-    if (sealedActivationChoice(s,pending) || unpaidPendingRulerGrant(s,pending) || staleRestrictedSkillExchange(s,pending)) return [{type:'choose_target',decisionId:pending.id,candidates:[],min:0,max:0}];
+    if (sealedActivationChoice(s,pending) || unpaidPendingRulerGrant(s,pending) || staleRestrictedSkillExchange(s,pending) ||
+        staleVolunteerCloseDecision(s,pending)) return [{type:'choose_target',decisionId:pending.id,candidates:[],min:0,max:0}];
+    if(firstVolunteerCloseDecision(pending))return [{type:'choose_target',decisionId:pending.id,candidates:firstVolunteerCloseTargets(s,pending),min:pending.min,max:pending.max}];
     const projectedCandidates = pending.target.id===castlePick ? castlePendingCandidates(s,pending) : pending.context.abilityId === MORDRED_HELM_PLAY ? mordredHelmPendingCandidates(s, pending) : pending.context.abilityId===DIVINE_OCEAN_ACTION ? (validOceanDecision(s,pending)?pending.candidates:[]) : summerExchanges[pending.context.abilityId] ? (validSummerExchangeDecision(s,pending)?pending.candidates:[]) : pending.interaction?.kind==='ruler_seal_move_v1' ? rulerSealPendingMoveCandidates(s,pending) : isBeastDecision(pending) ? (expectedChaosBeastDecision(s,pending)?.candidates??[]) : pending.target.id==='direct_ruler_seal_option' ? (directSealOffer(s,pending.context.directRulerSealId??'',playerId)?.candidates??[]) : pending.context.abilityId===SKADI_HURRICANE ? skadiHurricaneDecisionOptions(s,pending) : pending.context.abilityId===CARMILLA_TORTURE ? carmillaDarkSlots(s,pending.context) : pending.target.id === MOLAY_CLOSE_TARGET ? molayCloseOptions(s,pending.context) : pending.target.id === RYOUMA_EXTRA_PLAY ? ryoumaExtraPlayOptions(s,pending.context) : pending.target.id === RYOUMA_DRAGON_DISCARD ? ryoumaDiscardOptions(s, playerId) : isNurseryGriefDecision(pending) ? nurseryGriefPendingOptions(s, pending) : [slotRewardTarget,slayerChoice,jinChoose,jinResolve,jinAmount].includes(str(pending.target.id)) || pending.target.id===durgaTarget || pending.target.id===hassanVarTarget || pending.interaction || pending.sharedAttackPayment || pending.amakusaDeploymentEntry || pending.skillUseGuard || isIshtarChoice(pending) || pending.target.id===BRYN_TARGET || pending.target.id===ECHO_COLLECTION_CHOICE || pending.target.id===ECHO_HUNT_CHOICE ? pending.candidates : pending.context.abilityId===BARGHEST_SWAP ? barghestPendingAllowed(s,pending) : candidates(s, pending.context, pending.target);
     const expiredCastle=pending.target.id===castlePick&&!projectedCandidates.length&&validCastleOfferShape(s,pending);
     return pending.controllerId === playerId
@@ -13942,10 +13944,8 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
       const targetId = ctx.selections[targetRef]?.[0];
       if (!targetId) reject('invalid_target', 'close_same_location_skill_with_volunteer_mana requires target skill card');
       const targetCard = card(s, targetId);
-      const targetDef = definition(s, targetId);
       if (targetCard.zone !== 'attack_area' || !active(s, targetId) || r.cardState[targetId]?.faceDown ||
           isCardCloseForbidden(s, targetId, p.id) ||
-          !['servant_skill', 'master_skill'].includes(targetDef?.cardType ?? '') ||
           !publiclyCloseableSkillAtSourceField(s,targetCard,p.id)) {
         reject('invalid_target', 'Target must be an active same-location closeable skill card');
       }
@@ -13955,14 +13955,7 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
       const eligibleHelpers = s.players
         .filter(pl => pl.status === 'active' && pl.id !== p.id && pl.mana >= 1 && !hasSakuraCorruptedChalice(s,pl.id))
         .map(pl => pl.id);
-      const usesChalice=hasSakuraCorruptedChalice(s,p.id);
-      if (usesChalice || totalCost === 0 || eligibleHelpers.length === 0) {
-        if (!usesChalice && p.mana < totalCost) reject('insufficient_mana', 'Insufficient mana to close selected skill card');
-        if (totalCost > 0) spendMana(s, p.id, totalCost);
-        commitVolunteerFundedSkillClose(s, targetCard, p.id, ctx.sourceCardId, ctx.abilityId);
-        break;
-      }
-      r.pendingVolunteerMana = {
+      const tx:PendingVolunteerMana = {
         sourceCardId: ctx.sourceCardId,
         abilityId: ctx.abilityId,
         controllerId: p.id,
@@ -13973,6 +13966,15 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
         queue: p.mana >= totalCost ? [p.id, ...eligibleHelpers] : eligibleHelpers,
         pledgedHelpers: [],
       };
+      if (!volunteerManaContinuationLive(s,ctx,tx)) reject('invalid_target','Volunteer skill close is no longer eligible');
+      const usesChalice=hasSakuraCorruptedChalice(s,p.id);
+      if (usesChalice || totalCost === 0 || eligibleHelpers.length === 0) {
+        if (!usesChalice && p.mana < totalCost) reject('insufficient_mana', 'Insufficient mana to close selected skill card');
+        if (totalCost > 0) spendMana(s, p.id, totalCost);
+        commitVolunteerFundedSkillClose(s, targetCard, p.id, ctx.sourceCardId, ctx.abilityId);
+        break;
+      }
+      r.pendingVolunteerMana = tx;
       stageNextVolunteerManaChoice(s, ctx);
       break;
     }
@@ -15651,6 +15653,18 @@ export function isDeferredAbilityRuntimeProvenanceValidForRestore(s: GameState):
     if(r.responseWindows.some(w=>w.opens===WHITEOUT_RESPONSE&&!whiteoutWindowSource(s,w))) return false;
     if(r.responseWindows.some(w=>(w.opens===CORE_RETAIN||w.opens===LAST_REWARD||w.opens===ANGEL_GRANT)&&!eventWinnerWindowValid(s,w)))return false;
     if (!validFouTuningForRestore(s) || !validFouRescueHistory(s)) return false;
+    const volunteer = r.pendingVolunteerMana, decision = r.pendingDecision, vm = decision?.interaction;
+    if (volunteer || vm?.kind==='volunteer_mana_choice_v1') {
+      if (!volunteer || !decision || vm?.kind!=='volunteer_mana_choice_v1' ||
+          vm.sourceCardInstanceId!==volunteer.sourceCardId || vm.abilityId!==volunteer.abilityId ||
+          vm.controllerId!==volunteer.controllerId || vm.targetCardId!==volunteer.targetCardId ||
+          vm.maxHelperManaPerPlayer!==volunteer.maxHelperManaPerPlayer || vm.helperRewardVp!==volunteer.helperRewardVp ||
+          !['volunteer_mana_option',volunteerFinalPaymentTarget].includes(str(decision.target.id)) || vm.createdRevision!==r.revision || vm.continuationRef!==`${decision.id}:continuation` ||
+          vm.helperPlayerId!==decision.controllerId ||
+          (decision.target.id===volunteerFinalPaymentTarget ? volunteer.queue.length!==0 || decision.controllerId!==volunteer.controllerId :
+            volunteer.queue[0]!==decision.controllerId) ||
+          !volunteerManaContinuationLive(s,decision.context,volunteer)) return false;
+    }
     const loans = r.amakusaDeckLoans;
     if (loans !== undefined && (!Array.isArray(loans) || new Set(loans.map(loan => loan.borrowedId)).size !== loans.length ||
       !loans.every(loan => {
@@ -16495,6 +16509,7 @@ export function isCanonicalGenericPendingDecisionForRestore(s: GameState, decisi
       sameSuzukaIds(interaction.candidateIds, candidates) && sameSuzukaIds(decision.candidates, candidates);
   }
   if (interaction) return true;
+  if(firstVolunteerCloseDecision(decision) && staleVolunteerCloseDecision(s,decision))return false;
   try {
     if (decision.controllerId !== decision.context.controllerId) return false;
     const source = restoredPhysicalSource(s, decision.context.sourceCardId);
@@ -20168,7 +20183,7 @@ function commitVolunteerFundedSkillClose(
 function publiclyCloseableSkillAtSourceField(s:GameState,target:CardInstance,controllerId:string):boolean {
   const field=player(s,controllerId).locationId;
   const opponent=player(s,target.controllerPlayerId);
-  return !!field && target.visibility.scope==='public' && opponent.status==='active' &&
+  return !!field && isRedSkillCard(definition(s,target.instanceId)) && target.visibility.scope==='public' && opponent.status==='active' &&
     presentInExactField(s,opponent.id,opponent.locationId,field) &&
     (opponent.id===controllerId || !isProtectedFromOpponentEffects(s,opponent.id,controllerId,field));
 }
@@ -20182,8 +20197,6 @@ function sameLocationCloseableSkillCandidates(s: GameState, ctx: EffectContext, 
   return candidates(s, ctx, target).filter(id => {
     const c = s.cards.find(entry => entry.instanceId === id);
     if (!c || c.zone !== 'attack_area' || !active(s, id) || r.cardState[id]?.faceDown || isCardCloseForbidden(s, id, controller.id)) return false;
-    const def = definition(s, id);
-    if (!isRedSkillCard(def)) return false;
     if (!publiclyCloseableSkillAtSourceField(s,c,controller.id)) return false;
     const loan = astolfoAmakusaQuote(s, controller.id, ctx.sourceCardId, ctx.abilityId);
     const extraMana = loan && player(s, loan.leaderId).mana > maxHelperManaPerPlayer ? 1 : 0;
@@ -20232,10 +20245,56 @@ function stageVolunteerManaDecision(s: GameState, ctx: EffectContext, decisionOw
   };
 }
 
+/** The choice and funding windows are still unpaid. Recheck the same source
+ * restrictions as its live phase declaration, without charging its use twice. */
+function volunteerCloseSource(s: GameState, ctx: EffectContext): { ability:AuthoringAbility; effect:RuleNode }|undefined {
+  const actor=ctx.controllerId, sourceId=ctx.sourceCardId;
+  if (phase(s)!=='combat' || !phaseSourceActive(s,sourceId,actor)) return undefined;
+  const ability=availableCardAbilities(s,sourceId).find(a=>a.id===ctx.abilityId);
+  const effect=ability?.effects.find(e=>e.type==='close_same_location_skill_with_volunteer_mana');
+  if (!effect || ability?.kind!=='phase_action' || effectiveActivationPhase(s,sourceId,ability)!=='combat' ||
+      cardTextSuppressionSource(s,sourceId) || sasakiSilenceDenies(s,actor,sourceId,ability) ||
+      amakusaOriginalLocked(s,sourceId,actor) || infectedSkillUseForbidden(s,actor,sourceId) ||
+      useCategoryForbidden(s,actor,sourceId,ability) || helenaFaceDownSkillAbilityForbidden(s,actor,sourceId,ability) ||
+      !ability.conditions.every(c=>condition(s,ctx,c))) return undefined;
+  return {ability,effect};
+}
+function firstVolunteerCloseDecision(d:PendingDecision):boolean {
+  return !d.interaction && ((d.context.abilityId==='servant.astolfo.skill.sc-astolfo-3.casseur-de-logistille' && d.target.id==='same_loc_skill') ||
+    d.remainingEffects.some(e=>e.type==='close_same_location_skill_with_volunteer_mana' && e.target===d.target.id));
+}
+function firstVolunteerCloseTargets(s:GameState,d:PendingDecision):string[] {
+  const spec=volunteerCloseSource(s,d.context);
+  const target=spec?.ability.targets.find(t=>t.id===spec.effect.target);
+  return spec && target && exactRestoreValue(target,d.target)
+    ? sameLocationCloseableSkillCandidates(s,d.context,target,Number(spec.effect.maxHelperManaPerPlayer??1)).filter(id=>d.candidates.includes(id)) : [];
+}
+function staleVolunteerCloseDecision(s:GameState,d:PendingDecision):boolean {
+  if(firstVolunteerCloseDecision(d))return !firstVolunteerCloseTargets(s,d).length;
+  if(d.interaction?.kind!=='volunteer_mana_choice_v1')return false;
+  const tx=runtime(s).pendingVolunteerMana;
+  return !tx || !volunteerManaContinuationLive(s,d.context,tx);
+}
+
+/** Every payment continuation must still refer to this live declaration. */
+function volunteerManaContinuationLive(s: GameState, ctx: EffectContext, tx: PendingVolunteerMana): boolean {
+  if (ctx.sourceCardId !== tx.sourceCardId || ctx.abilityId !== tx.abilityId || ctx.controllerId !== tx.controllerId) return false;
+  const effect=volunteerCloseSource(s,ctx)?.effect;
+  if (!effect || !exactRestoreValue(ctx.selections[str(effect.target)],[tx.targetCardId]) ||
+      tx.maxHelperManaPerPlayer!==Number(effect.maxHelperManaPerPlayer??1) ||
+      tx.helperRewardVp!==Number(effect.helperRewardVp??1)) return false;
+  const target = s.cards.find(c=>c.instanceId===tx.targetCardId);
+  return !!target && target.zone==='attack_area' && isActiveCardSource(s,target.instanceId) &&
+    !isCardCloseForbidden(s,target.instanceId,tx.controllerId) &&
+    publiclyCloseableSkillAtSourceField(s,target,tx.controllerId) &&
+    cardManaCost(s,target.instanceId)===tx.totalCost;
+}
+
 function stageNextVolunteerManaChoice(s: GameState, ctx: EffectContext, fundingChoice?: string, expectedShare?: number): void {
   const r = runtime(s);
   const tx = r.pendingVolunteerMana;
   if (!tx) return;
+  if (!volunteerManaContinuationLive(s,ctx,tx)) reject('invalid_target','Volunteer skill close is no longer eligible');
   while (tx.queue.length > 0 && tx.pledgedHelpers.length * tx.maxHelperManaPerPlayer < tx.totalCost) {
     const helperId = tx.queue[0]!;
     const isControllerOptIn = helperId === tx.controllerId;
@@ -25634,10 +25693,10 @@ export function projectAbilityState(s: GameState, viewerId: string): AbilityPlay
   if (activeChain) view.activeChain = activeChain;
   if (d) {
     if (d.controllerId === viewerId) {
-      const unpaidRuler = sealedActivationChoice(s,d) || unpaidPendingRulerGrant(s,d) || staleRestrictedSkillExchange(s,d);
+      const unpaidRuler = sealedActivationChoice(s,d) || unpaidPendingRulerGrant(s,d) || staleRestrictedSkillExchange(s,d) || staleVolunteerCloseDecision(s,d);
       // Server-owned synthetic choices use their own validation, not ordinary
       // card-instance targeting. Consume the same owner-only legal action.
-      const usesOwnerLegalChoice = isRoundEndHandLimitDecision(d) || isBeastDecision(d) ||
+      const usesOwnerLegalChoice = isRoundEndHandLimitDecision(d) || isBeastDecision(d) || firstVolunteerCloseDecision(d) ||
         d.context.abilityId===DIVINE_OCEAN_ACTION ||
         [slayerChoice, jinChoose, jinResolve, jinAmount].includes(str(d.target.id));
       const ownerChoice = usesOwnerLegalChoice ? view.legalActions.find(
@@ -26007,6 +26066,14 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
         if(selected.length)reject('invalid_target','This unpaid exchange can only be cancelled');
         refundUncommittedBarghestSwap(s,d);delete r.pendingDecision;break;
       }
+      if (staleVolunteerCloseDecision(s,d)) {
+        if(selected.length)reject('invalid_target','This unpaid skill close can only be cancelled');
+        if(d.interaction?.kind==='volunteer_mana_choice_v1')delete r.pendingVolunteerMana;
+        delete r.pendingDecision;
+        break;
+      }
+      if(firstVolunteerCloseDecision(d) && selected.some(id=>!firstVolunteerCloseTargets(s,d).includes(id)))
+        reject('invalid_target','Target skill is no longer eligible');
       if (sealedActivationChoice(s,d)) {
         if (uncommittedPhaseChoice(s, d)) {
           // Empty selection cancels. Do not execute a zero-target activation.
@@ -27177,13 +27244,16 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
           const finalFunding = d.target.id === volunteerFinalPaymentTarget;
           const head = finalFunding && tx?.queue.length === 0 ? tx.controllerId : tx?.queue[0];
           if (!tx || head !== meta.helperPlayerId || playerId !== meta.helperPlayerId || d.controllerId !== meta.helperPlayerId ||
-              meta.createdRevision !== r.revision || meta.continuationRef !== `${d.id}:continuation` ||
+              meta.controllerId!==tx.controllerId || meta.sourceCardInstanceId!==tx.sourceCardId || meta.abilityId!==tx.abilityId ||
+              meta.targetCardId!==tx.targetCardId || meta.maxHelperManaPerPlayer!==tx.maxHelperManaPerPlayer || meta.helperRewardVp!==tx.helperRewardVp ||
+              !['volunteer_mana_option',volunteerFinalPaymentTarget].includes(str(d.target.id)) || meta.createdRevision !== r.revision || meta.continuationRef !== `${d.id}:continuation` ||
               !Array.isArray(selected) || selected.length !== 1 || !d.candidates.includes(selected[0]!)) {
             reject('resolution_failed', 'Corrupt or stale volunteer-mana interaction state');
           }
           const targetCard = s.cards.find(entry => entry.instanceId === tx.targetCardId);
           if (!targetCard || targetCard.zone !== 'attack_area' || !active(s, targetCard.instanceId) ||
-              r.cardState[targetCard.instanceId]?.faceDown || isCardCloseForbidden(s, targetCard.instanceId, tx.controllerId)) {
+              r.cardState[targetCard.instanceId]?.faceDown || isCardCloseForbidden(s, targetCard.instanceId, tx.controllerId) ||
+              !volunteerManaContinuationLive(s,d.context,tx)) {
             reject('invalid_target', 'Target skill is no longer active in attack_area');
           }
           const choice = selected[0]!;

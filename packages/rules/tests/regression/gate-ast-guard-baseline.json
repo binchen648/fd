@@ -3312,16 +3312,6 @@
   {
     "file": "ability/interpreter.ts",
     "function": "resolveEffectMutable",
-    "normalizedExpression": "[ 'servant_skill' , 'master_skill' ] . includes ( targetDef ?. cardType ?? '' )",
-    "category": "red-skill",
-    "count": 1,
-    "baselineLine": 13367,
-    "status": "legacy_debt",
-    "reason": "PR2已记录Astolfo提交端宽卡型谓词，正式候选先过红背门禁且无非红背合法可达；冻结结构债不猜修。"
-  },
-  {
-    "file": "ability/interpreter.ts",
-    "function": "resolveEffectMutable",
     "normalizedExpression": "cDef ?. cardType === 'servant_skill'",
     "category": "red-skill",
     "count": 1,
@@ -5348,26 +5338,6 @@
     "baselineLine": 19,
     "status": "verified_allow",
     "reason": "原生从者实体资格：身份/正式cardIds/initialZone/来源全复核，非红背通用资格"
-  },
-  {
-    "file": "ability/permanent-skill-tuning-capability.ts",
-    "function": "isSkill",
-    "normalizedExpression": "type === 'servant_skill'",
-    "category": "red-skill",
-    "count": 1,
-    "baselineLine": 106,
-    "status": "legacy_debt",
-    "reason": "PR2记录的旧宽卡型谓词：正式非红背返回当前未发现可达路径；待后续按来源授权收口"
-  },
-  {
-    "file": "ability/permanent-skill-tuning-capability.ts",
-    "function": "isSkill",
-    "normalizedExpression": "type === 'master_skill'",
-    "category": "red-skill",
-    "count": 1,
-    "baselineLine": 106,
-    "status": "legacy_debt",
-    "reason": "PR2记录的旧宽卡型谓词：正式非红背返回当前未发现可达路径；待后续按来源授权收口"
   },
   {
     "file": "ability/phase-replacement.ts",
