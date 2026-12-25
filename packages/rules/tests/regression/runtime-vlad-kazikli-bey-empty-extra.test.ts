@@ -1,3 +1,4 @@
+import { refreshDerivedCardPlayForbids } from '../../src/ability/color-token';
 import { expect, it } from 'vitest';
 import { advanceAbilityPhase, initializeActionTurns } from '../../src/ability/interpreter';
 import { restoreMatchSession } from '../../src/match-session';
@@ -21,6 +22,7 @@ function fixture(terrain: boolean, paidExtra = false, initialMana = 12) {
   // Bounded round-two action state, official roster, seed and naturally drawn opening hand.
   s.eventPlacements = []; s.currentSituationModifiers = [];
   Object.assign(s.modeState!, { cardPlayForbids: [], closedLocations: [] });
+  s.currentSituationCardId='situation.turning_point';delete s.currentSituationColorToken; refreshDerivedCardPlayForbids(s);
   for (const p of s.players) { p.locationId = p.seat <= 2 ? 'shinto' : 'magic_workshop'; p.mana = initialMana; }
   advanceAbilityPhase(s, 'action', 2);
   s.round.prioritySeat = 1;

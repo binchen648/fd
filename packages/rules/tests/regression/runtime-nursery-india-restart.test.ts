@@ -1,3 +1,4 @@
+import { refreshDerivedCardPlayForbids } from '../../src/ability/color-token';
 import { expect,it } from 'vitest';
 import { createPostOpeningSession, humans, referenceSevenServants, referenceSevenMasters, playPair, dispatch } from '../acceptance/seven-roster-test-helpers';
 import { advanceAbilityPhase } from '../../src/ability/interpreter';
@@ -22,6 +23,7 @@ function residualFixture(servant='servant.nursery', definition=sourceDefinition,
   owner!.mana=20;owner!.locationId=location;
   state.eventPlacements=[];state.currentSituationModifiers=[];
   Object.assign(state.modeState!,{cardPlayForbids:[],closedLocations:[]});
+  state.currentSituationCardId='situation.turning_point';delete state.currentSituationColorToken; refreshDerivedCardPlayForbids(state);
   dispatch(session,owner!.id,{type:'skip_normal_move'});
   playPair(session,owner!.id,source.instanceId);
   expect(state.abilityRuntime!.cardState[source.instanceId]).toMatchObject({active:true,faceDown:false,playedRound:1,paidManaOnPlay:state.abilityRuntime!.pack.cards[definition]!.cardFace.cost});
