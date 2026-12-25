@@ -19,7 +19,7 @@ it.each([
   [saber,'servant.iskandar',true,8,8,2],
   [alter,'servant.iskandar',false,2,8,0],
   [alter,'servant.kintoki',true,2,0,1],
-] as const)('%s Noble Bloom compares actual paid NPs inside this trusted battle (%s; remote high card: %s)',
+] as const)('%s Noble Bloom compares actual paid NPs immediately inside the current battle (%s; remote high card: %s)',
   (hero,opponent,remote,ownCost,oppCost,reward)=>{
   // Formal card art: servant.saber.skill.sc-saber-1.png and servant.artoria-alt.skill.sc-artoria-alt-3.png:
   // 你战斗中魔力消耗最高 (with the extra point at four), not the actor's own maximum across the round.
@@ -54,8 +54,15 @@ it.each([
   state.round.prioritySeat=player(actor).seat;
   const activate=table.getPlayerView(actor).legalActions.find(a=>a.type==='activate_ability'&&
     a.cardInstanceId===classSource&&a.abilityId===bloom);
-  expect(activate, JSON.stringify(table.getPlayerView(actor).legalActions.filter(a=>a.type==='activate_ability'))).toBeDefined();
-  dispatch(table,actor,activate!);
+  const before=player(actor).vp;
+  if(reward) {
+    expect(activate, JSON.stringify(table.getPlayerView(actor).legalActions.filter(a=>a.type==='activate_ability'))).toBeDefined();
+    dispatch(table,actor,activate!);
+  } else {
+    expect(activate).toBeUndefined();
+    expect(table.dispatchPlayerAction(actor,{type:'activate_ability',cardInstanceId:classSource,abilityId:bloom}).ok).toBe(false);
+  }
+  expect(table.state.players.find(p=>p.id===actor)!.vp).toBe(before+reward);
   const active=restoreMatchSession(table.serializeSession(),auth);
   (active as unknown as {resolveBattlePhase:()=>void}).resolveBattlePhase();
   const nobleWindows=active.state.abilityRuntime!.responseWindows.filter(w=>w.choices.some(c=>
