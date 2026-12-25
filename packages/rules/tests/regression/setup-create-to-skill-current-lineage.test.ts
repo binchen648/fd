@@ -41,7 +41,7 @@ describe('P3 setup create-to-skill current-lineage alignment', () => {
     expect(created[0]).toMatchObject({
       controllerPlayerId: playerId,
       zone: 'skill',
-      visibility: { scope: 'owner_only', ownerPlayerId: playerId },
+      visibility: { scope: 'public' },
       generatedBy: source.instanceId,
     });
     expect(current.state.abilityRuntime!.events).toContainEqual(expect.objectContaining({
@@ -108,7 +108,7 @@ describe('P3 setup create-to-skill current-lineage alignment', () => {
     expect(JSON.stringify(current.state)).toBe(before);
   });
 
-  it.each(['duplicate', 'wrong-owner', 'coordinated-identity', 'public', 'active', 'face-down', 'future-round', 'missing-card-state'] as const)('rejects non-canonical existing setup material (%s) atomically', (variant) => {
+  it.each(['duplicate', 'wrong-owner', 'coordinated-identity', 'owner-only', 'active', 'face-down', 'future-round', 'missing-card-state'] as const)('rejects non-canonical existing setup material (%s) atomically', (variant) => {
     const current = session();
     const { playerId } = setupSource(current, 'master.shinji', 'master.shinji.skill.useless-person');
     const created = current.state.cards.find((card) => card.ownerPlayerId === playerId && card.definitionId === 'master.shinji.skill.false-attendant-book')!;
@@ -123,8 +123,8 @@ describe('P3 setup create-to-skill current-lineage alignment', () => {
       created.ownerPlayerId = foreignPlayerId;
       created.controllerPlayerId = foreignPlayerId;
       created.generatedBy = 'unrelated-source';
-    } else if (variant === 'public') {
-      created.visibility = { scope: 'public' };
+    } else if (variant === 'owner-only') {
+      created.visibility = { scope: 'owner_only', ownerPlayerId: playerId };
     } else if (variant === 'active') {
       current.state.abilityRuntime!.cardState[created.instanceId]!.active = true;
     } else if (variant === 'face-down') {

@@ -36,7 +36,7 @@ export function copySkillFromPublicAscensionGrant(s: GameState, ctx: EffectConte
       x.effects.some(e=>e.type==='provision_skill_cards' && Array.isArray(e.targetDefinitionIds)&&e.targetDefinitionIds.includes(targetId))));
   const usage='unlock-created-skill:'+JSON.stringify([source.instanceId,a.id]); if(!printedTarget || r.abilityUsage[usage])return false;
   const id='unlock-copy:'+JSON.stringify([source.instanceId,targetId]); if(s.cards.some(c=>c.instanceId===id))return false;
-  s.cards.push({instanceId:id,definitionId:targetId,ownerPlayerId:actor.id,controllerPlayerId:actor.id,zone:'skill',visibility:{scope:'owner_only',ownerPlayerId:actor.id},generatedBy:source.instanceId});
+  s.cards.push({instanceId:id,definitionId:targetId,ownerPlayerId:actor.id,controllerPlayerId:actor.id,zone:'skill',visibility:{scope:'public'},generatedBy:source.instanceId});
   r.cardState[id]={active:false,faceDown:false,playedRound:s.round.roundNumber};r.abilityUsage[usage]=1;
   r.events.push({type:'card_created',playerId:actor.id,sourceCardId:source.instanceId,abilityId:a.id,cardInstanceId:id,toZone:'skill',movedCount:1});
   return true;

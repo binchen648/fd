@@ -1543,7 +1543,7 @@ function createCard(
     ownerPlayerId: transaction.context.controllerId,
     controllerPlayerId: transaction.context.controllerId,
     zone: 'skill',
-    visibility: { scope: 'owner_only', ownerPlayerId: transaction.context.controllerId },
+    visibility: { scope: 'public' },
     generatedBy: transaction.context.sourceCardId,
   });
   runtime.cardState[instanceId] = {
@@ -1590,9 +1590,8 @@ function isCanonicalSetupSkillCard(
     card.controllerPlayerId !== controllerId ||
     card.zone !== 'skill' ||
     card.generatedBy !== sourceCardId ||
-    Object.keys(card.visibility).length !== 2 ||
-    card.visibility.scope !== 'owner_only' ||
-    card.visibility.ownerPlayerId !== controllerId) return false;
+    Object.keys(card.visibility).length !== 1 ||
+    card.visibility.scope !== 'public') return false;
 
   return isCanonicalSetupCardState(runtime, card.instanceId, currentRound);
 }

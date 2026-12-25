@@ -39,7 +39,7 @@ it('real Shakespeare unlock offers 0–3 private one-for-one exchanges; restore 
  const generated=settled.state.cards.find(c=>c.definitionId===U+'.skill.np-muramasa'&&c.zone==='skill')!;
  expect(JSON.stringify(settled.getClientProjection('p1'))).toContain(generated.instanceId);
  for(const viewer of ['p2','spectator:gravity']){
-   const serialized=JSON.stringify(settled.getClientProjection(viewer));expect(serialized).not.toContain(generated.instanceId);expect(serialized).not.toContain(skill.instanceId);
+   const serialized=JSON.stringify(settled.getClientProjection(viewer));expect(serialized).toContain(generated.instanceId);expect(serialized).not.toContain(skill.instanceId);
  }
 });
 it('can keep all six cards; R9 unlock is refused',()=>{

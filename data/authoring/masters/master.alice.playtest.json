@@ -296,7 +296,8 @@
           "printedClause": "行动阶段：将幻影爱丽丝从桌面移除，使所有与她位于同一地点的玩家【败北】。",
           "activation": {
             "phase": "action",
-            "opens": "controller_action_window"
+            "opens": "controller_action_window",
+            "requiresSourceState": "active"
           },
           "conditions": [],
           "targets": [],

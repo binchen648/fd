@@ -62,7 +62,8 @@ export function isRinAscensionGainSpent(a: AuthoringAbility): boolean {
   const [effect] = a.effects;
   return a.id === RIN_ASCENSION_GAIN_SPENT && a.kind === 'phase_action' &&
     a.activation.phase === 'action' && a.activation.opens === 'controller_action_window' &&
-    Object.keys(a.activation).length === 2 &&
+    a.activation.requiresSourceState === 'active' &&
+    Object.keys(a.activation).length === 3 &&
     a.effects.length === 1 && effect?.type === RIN_ASCENSION_GAIN_SPENT_EFFECT && Object.keys(effect).length === 1 &&
     a.limit.type === 'per_round' && a.limit.scope === 'this_card' && a.limit.uses === 1 && Object.keys(a.limit).length === 3 &&
     emptyAscensionMeta(a);

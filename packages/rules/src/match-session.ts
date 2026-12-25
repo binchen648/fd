@@ -6342,7 +6342,7 @@ export class MatchSession {
             ownerPlayerId: pairing.playerId,
             controllerPlayerId: pairing.playerId,
             zone: zoneName,
-            visibility: visibleScope(zoneName, pairing.playerId),
+            visibility: openingApostle ? { scope: 'public' } : visibleScope(zoneName, pairing.playerId),
           });
         }
       }
