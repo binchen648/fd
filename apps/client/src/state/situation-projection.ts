@@ -7,7 +7,8 @@ export function inspectableSituation(situation:CurrentSituationView):Inspectable
  return {instanceId:`situation-${situation.id}`,definitionId:situation.id,name:situation.name,
   cardType:'局势牌',cardRole:'public_state',ownerLabel:'公共区域',visibility:'公开',
   rulesSummaryZh:situation.rulesText,imageUrl:resolveCardImageUrl({definitionId:situation.id,cardType:'situation'}),
-  revealPolicy:'回合开始公开',effectTiming:'本回合',sourceLabel:'当前局势'};
+  revealPolicy:'回合开始公开',effectTiming:'本回合',sourceLabel:'当前局势',
+  ...(situation.colorTokenAttribute ? {colorTokenAttribute:situation.colorTokenAttribute} : {})};
 }
 export function situationFixture(situation:CurrentSituationView):NonNullable<PlaytestClientFixture['situation']> {
  return {cardId:`situation-${situation.id}`,effectText:situation.rulesText,manaRecovery:situation.manaRecovery,

@@ -15,7 +15,8 @@ export function projectCurrentBoardEvents(placements: MatchClientState['currentE
       cards.push({instanceId:cardId,definitionId:row.definitionId,name:row.name,
         cardType:'事件牌',cardRole:'public_state',ownerLabel:'牌桌',visibility:'公开',
         rulesSummaryZh:row.rulesText??'此版本未提供事件说明。',
-        imageUrl:resolveCardImageUrl({definitionId:row.definitionId,cardType:'event'})});
+        imageUrl:resolveCardImageUrl({definitionId:row.definitionId,cardType:'event'}),
+        ...(row.colorTokenAttribute ? {colorTokenAttribute:row.colorTokenAttribute} : {})});
       battleEvents.push({id:row.key,locationId:row.locationId,cardId,label:row.poolVp===undefined?'公开事件':`事件奖池 +${row.poolVp} 战果`});
     }
   }
