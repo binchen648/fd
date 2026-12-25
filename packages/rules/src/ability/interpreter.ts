@@ -9091,9 +9091,41 @@ function abilitySourceZoneEligible(s: GameState, source: CardInstance, a: Author
     return !!r.pendingBattleTerminalEvent && exactRestoreValue(event, r.pendingBattleTerminalEvent) &&
       angraVergSourceValid(s, context(s, source.instanceId, a.id, event));
   }
+  if (roundEndDispatchInProgress.has(s) && committedGoldenArrowReward(s, source, a, event)) return true;
   return committedRoundEndManaPromise(s, source, a, authored, event);
 }
 
+// Golden Arrow commits the end-of-round reward in combat. Retirement cannot
+// revoke that declaration, but it cannot open a fresh action on the source either.
+function committedGoldenArrowReward(s: GameState, source: CardInstance, a: AuthoringAbility,
+    event?: AbilityEvent): boolean {
+  const authored = runtime(s).pack.cards[source.definitionId]?.abilities;
+  if (!authored?.some(ability => exactRestoreValue(ability, a)) || source.zone === 'outside_game' ||
+      a.kind !== 'forced_trigger' || a.execution.mode !== 'automatic' || !isArrowGrant(a) || !event || event.type !== 'round_end' || phase(s) !== 'round_end' ||
+      !/^phase-[1-9][0-9]*$/.test(event.id) || !exactRestoreValue(event, { id: event.id, type: 'round_end' }) ||
+      !doHasProcessedEvent(runtime(s).processedEvents, event.id) ||
+      !exactRestoreValue(a.activation, { trigger: 'round_end' }) ||
+      !exactRestoreValue(a.conditions, [{ type: 'armed_ruler_seal_winner_available' }]) ||
+      !exactRestoreValue(a.targets, [{ id: 'winner', type: 'player', selector: 'ruler_use_history_winning_opponents', count: { min: 1, max: 1 } }]) ||
+      !exactRestoreValue(a.effects, [{ type: 'grant_winner_ruler_seal', target: 'winner' }]) ||
+      a.cost.length || a.creates.length || a.ruleModifiers.length || Object.keys(a.lifecycle).length ||
+      Object.keys(a.limit).length || str(a.responseWindow.opens)) return false;
+  const declaration = authored.find(ability => ability.id === 'sc-amor-2.arm-round-end');
+  if (!declaration || declaration.kind !== 'phase_action' || declaration.execution.mode !== 'automatic' ||
+      !exactRestoreValue(declaration.activation, { phase: 'combat', opens: 'controller_combat_action_window', requiresSourceState: 'active' }) ||
+      !exactRestoreValue(declaration.effects, [{ type: 'arm_winner_ruler_seal' }]) ||
+      declaration.conditions.length || declaration.targets.length || declaration.cost.length || declaration.creates.length ||
+      declaration.ruleModifiers.length || Object.keys(declaration.lifecycle).length || Object.keys(declaration.limit).length ||
+      str(declaration.responseWindow.opens)) return false;
+  const r = runtime(s), round = s.round.roundNumber;
+  const ctx = context(s, source.instanceId, a.id, event);
+  return r.usedAbilities[arrowArmKey(ctx)] === round &&
+    r.usedAbilities[phaseAbilityUseKey(s, source.instanceId, declaration.id)] === round &&
+    (r.abilityUsage[`phase_action:${round}:${source.instanceId}:${declaration.id}`] ?? 0) > 0 &&
+    !r.rulerSealBindings.some(binding => binding.sourceCardId === source.instanceId && binding.abilityId === a.id &&
+      binding.issuerPlayerId === ctx.controllerId && binding.grantedRound === round) &&
+    arrowWinners(s, ctx.controllerId).length > 0;
+}
 // The printed promise is a specific three-clause authored contract: a native
 // Advance declaration, an actual-play receipt, and a once-only round-end debt.
 // Follow its same-card references and existing ledgers, never character IDs.
@@ -13313,7 +13345,9 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
     }
     case 'grant_winner_ruler_seal': {
       const id=ctx.selections[str(effect.target)]?.[0],a=abilityDefinition(s,ctx.sourceCardId,ctx.abilityId);
-      if(!isArrowGrant(a)||!id||!condition(s,ctx,{type:'armed_ruler_seal_winner_available'})||!arrowWinners(s,ctx.controllerId).includes(id))
+      const source=card(s,ctx.sourceCardId);
+      if(!roundEndDispatchInProgress.has(s)||source.controllerPlayerId!==ctx.controllerId||
+          !committedGoldenArrowReward(s,source,a,ctx.event)||!id||!arrowWinners(s,ctx.controllerId).includes(id))
         reject('illegal_target','No armed Golden Arrow or qualifying battle winner');
       delete r.usedAbilities[arrowArmKey(ctx)];ensureRulerSealUseCardForIssuer(s,ctx.controllerId);
       r.rulerSealBindings.push({id:nextId(s,'ruler-seal'),issuerPlayerId:ctx.controllerId,boundPlayerId:id,sourceCardId:ctx.sourceCardId,abilityId:a.id,grantedRound:s.round.roundNumber,spent:false});
@@ -16212,6 +16246,8 @@ export function isCanonicalGenericPendingDecisionForRestore(s: GameState, decisi
           eventSource.definitionId !== placement.eventCardId || eventSource.locationId !== placement.locationId) return false;
     }
     const ability = restoredAbility(s, decision.context.sourceCardId, decision.context.abilityId);
+    if (decision.context.abilityId === 'sc-amor-2.reward-at-end' &&
+        (!source || !ability || !committedGoldenArrowReward(s, source, ability, decision.context.event))) return false;
     if (ability && !validHandRevealBindings(s, decision.context, ability, true)) return false;
     if (!ability || !convergenceSourceAvailable(s, decision.context.sourceCardId, ability) || !contextVariablesBelongToAbility(ability, decision.context) ||
         !inputVariableCalculationsMatch(s, ability, decision.context)) return false;
