@@ -67,8 +67,10 @@ it.each([false,true])('uses a real seven-seat Shakespeare unlock; existing seal 
     const expected=!corrected||target.id===p.id?before.get(target.id)!:Math.max(0,before.get(target.id)!-2);
     expect((target as {commandSpells?:number}).commandSpells).toBe(expected);
   }
-  expect(s.cards.find(c=>c.instanceId===created.instanceId)?.visibility.scope).toBe(corrected?'public':'owner_only');
-  if(corrected)expect(s.abilityRuntime!.events.some(e=>e.type==='source_card_revealed'&&e.sourceCardId===created.instanceId&&e.abilityId===seal.id)).toBe(true);
+  expect(s.cards.find(c=>c.instanceId===created.instanceId)?.visibility.scope).toBe('public');
+  const sealReceipt=s.abilityRuntime!.events.filter(e=>e.type==='effect_resolved'&&e.sourceCardId===created.instanceId&&e.abilityId===seal.id&&e.playerId===p.id);
+    expect(sealReceipt).toHaveLength(corrected?2:0); // Native reveal clause + actual forced seal adjustment.
+  expect(s.abilityRuntime!.abilityUsage[created.instanceId+':'+seal.id]??0).toBe(corrected?1:0);
   const after=s.players.map(p=>(p as {commandSpells?:number}).commandSpells);
   expect(session!.dispatchPlayerAction(p.id,activation).ok).toBe(false);
   expect(s.players.map(p=>(p as {commandSpells?:number}).commandSpells)).toEqual(after);

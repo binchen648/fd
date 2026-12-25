@@ -72,8 +72,10 @@ it('reuses real unlock, then actual public Shakespeare S3 play; applies exactly 
   expect(events.findIndex(e=>e.type==='source_card_revealed'&&e.sourceCardId===s2.instanceId)).toBeLessThan(events.findIndex(e=>e.type==='card_created'&&e.cardInstanceId===created.instanceId));
   expect(s.abilityRuntime!.processedEvents.some(e=>e.includes('master-ascension-unlocked'))).toBe(true);
   expect(s3.visibility.scope).not.toBe('public');
-  expect(created.visibility.scope).toBe('owner_only');
+  expect(created.visibility.scope).toBe('public');
+  for(const viewer of [s.players.find(q=>q.id!==p.id)!.id,'spectator:ascension'])expect(session!.getClientProjection(viewer).view.cards.some(c=>c.instanceId===created.instanceId)).toBe(true);
   const before=calculateCardPower(s,basic.instanceId).value;
+  expect(calculateCardPower(s,basic.instanceId).lines.some(l=>l.label==='amakusa.ascension.applause')).toBe(false);
   const cheap=s.cards.filter(x=>x.ownerPlayerId===p.id&&pack.cards[x.definitionId]?.cardType==='basic_attack').slice(0,2);
   expect(cheap).toHaveLength(2);for(const x of cheap)x.zone='hand';
   const second=session!.dispatchPlayerAction(p.id,{type:'stage_attack_card',cardInstanceId:cheap[1]!.instanceId});expect(second.ok,JSON.stringify(second.rejection)).toBe(true);
@@ -84,10 +86,12 @@ it('reuses real unlock, then actual public Shakespeare S3 play; applies exactly 
   expect(s.abilityRuntime!.cardState[s3.instanceId]).toMatchObject({active:true,faceDown:false,paidManaOnPlay:6});
   const applause = 'amakusa.ascension.applause';
   expect(s.cards.find(c=>c.instanceId===created.instanceId)?.visibility.scope).toBe('public');
-  const settledEvents=s.abilityRuntime!.events;
-  const reveal = settledEvents.find(e=>e.type==='source_card_revealed' && e.sourceCardId===created.instanceId);
-  expect(reveal).toMatchObject({abilityId:applause,triggerEventId:expect.any(String)});
-  expect(settledEvents.findIndex(e=>e.type==='card_created' && e.cardInstanceId===created.instanceId)).toBeLessThan(settledEvents.indexOf(reveal!));
+  // Visibility was granted already. The actual face-up Shakespeare S3 play,
+  // not a redundant reveal receipt, is the authoritative bonus condition.
+  expect(s.abilityRuntime!.attackPlayFacts).toContainEqual(expect.objectContaining({
+    instanceId:s3.instanceId,definitionId:s3.definitionId,playerId:p.id,round:s.round.roundNumber,faceDown:false
+  }));
+  expect(calculateCardPower(s,basic.instanceId).lines.some(l=>l.label===applause)).toBe(true);
   expect(calculateCardPower(s,basic.instanceId).value).toBe(before+4);
   expect(calculateCardPower(s,s3.instanceId).lines.some(l=>l.label===applause)).toBe(false);
   const opponentBasic=s.cards.find(x=>x.ownerPlayerId!==p.id&&pack.cards[x.definitionId]?.cardType==='basic_attack')!;

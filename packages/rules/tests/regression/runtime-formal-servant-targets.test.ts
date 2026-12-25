@@ -157,3 +157,48 @@ it('Astolfo formal payment accepts a real red-backed target but rejects native m
  expect(s.cards.find(c=>c.instanceId===red.instanceId)?.zone).toBe('skill');
  expect(s.cards.find(c=>c.instanceId===innate.instanceId)?.zone).toBe('skill');
 });
+
+it.each([false, true])('Hundred Faces combat recon checks actual occupancy (occupied=%s)', occupied => {
+ const {sess,s,own,turn}=redSkillScenario('servant.hassanhf');
+ s.players[1]!.locationId=occupied?'recon':'shinto';
+ const source=own('p1','servant.hassanhf.skill.sc-hassanhf-2');
+ turn('p1');
+ playPair(sess,'p1',source.instanceId);
+ s.round.activePhase='battle';s.round.prioritySeat=1;
+ const player=s.players[0]!;
+ player.mana=8;
+ // Seed the additional dark card a previous legal additional-attack effect could leave.
+ // The source and first extra attack above still use regular formal staging.
+ const second=s.cards.find(card=>card.controllerPlayerId==='p1'&&card.zone==='deck'&&card.definitionId.startsWith('basic.')&&s.abilityRuntime!.pack.cards[card.definitionId]?.cardFace.basePower!==undefined)!;
+ expect(second).toBeDefined();
+ second.zone='attack_area';
+ second.visibility={scope:'owner_only',ownerPlayerId:'p1'};
+ s.abilityRuntime!.cardState[second.instanceId]={active:false,faceDown:true,playedRound:s.round.roundNumber};
+ const pair={type:'activate_ability',cardInstanceId:source.instanceId,abilityId:'sc-hassanhf-2.activate-two'} as const;
+ const recon={type:'activate_ability', cardInstanceId:source.instanceId, abilityId:'sc-hassanhf-2.recon'} as const;
+ const offered=()=>sess.getPlayerView('p1').legalActions;
+ if(occupied){
+  const before=structuredClone(sess.state);
+  expect(sess.dispatchPlayerAction('p1',recon).ok).toBe(false);
+  expect(sess.state).toEqual(before);
+  expect(sess.getPlayerView('p1').pendingDecision).toBeUndefined();
+  expect(offered()).not.toContainEqual(recon);
+  expect(offered()).toContainEqual(pair);
+  dispatch(sess,'p1',pair);
+  const pending=sess.getPlayerView('p1').pendingDecision!;
+  expect(pending.candidates).toHaveLength(2);
+  expect(pending.candidates).toContain(second.instanceId);
+  choose(sess,'p1',pending.candidates);
+  expect(sess.state.abilityRuntime!.usedAbilities['hassan:phantasm:'+source.instanceId]).toBe(s.round.roundNumber);
+  expect(sess.state.abilityRuntime!.cardState[second.instanceId]?.faceDown).toBe(false);
+  expect(sess.dispatchPlayerAction('p1',recon).ok).toBe(false);
+ }else{
+  expect(offered()).toContainEqual(recon);
+  dispatch(sess,'p1',recon);
+  expect(sess.state.players[0]!.locationId).toBe('recon');
+  expect(sess.state.players[0]!.mana).toBe(10);
+  expect(offered()).not.toContainEqual(recon);
+  expect(offered()).not.toContainEqual(pair);
+  expect(sess.dispatchPlayerAction('p1',pair).ok).toBe(false);
+ }
+});

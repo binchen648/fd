@@ -5166,7 +5166,12 @@ function condition(s: GameState, ctx: EffectContext, c: RuleNode): boolean {
       if(!['sc-hassanhf-2.recon','sc-hassanhf-2.activate-two'].includes(ctx.abilityId) || phase(s)!=='combat' ||
         runtime(s).usedAbilities['hassan:phantasm:'+ctx.sourceCardId]===s.round.roundNumber)return false;
       if(ctx.abilityId==='sc-hassanhf-2.recon')return !!p.locationId && p.locationId!=='recon' && !!literalLocationId(s,'recon') &&
-        !movementLockAt(s,'recon',p.id).blocksEntry && !movementLockAt(s,p.locationId,p.id).blocksExit && !isMovementEdgeForbidden(s,p.id,p.locationId,'recon');
+        !movementLockAt(s,'recon',p.id).blocksEntry && !movementLockAt(s,p.locationId,p.id).blocksExit && !isMovementEdgeForbidden(s,p.id,p.locationId,'recon') &&
+        canOccupyLocationInState(s,{
+          map:s.map,config:s.locationConfig,locationId:'recon',movingPlayerId:p.id,
+          occupyingPlayerIds:s.players.filter(candidate=>candidate.id!==p.id&&candidate.status==='active'&&presentInExactField(s,candidate.id,candidate.locationId,'recon')).map(candidate=>candidate.id),
+          ...(s.ruleOverrides?{ruleOverrides:s.ruleOverrides}:{})
+        });
       const costs=s.cards.filter(x=>x.controllerPlayerId===p.id&&x.zone==='attack_area'&&runtime(s).cardState[x.instanceId]?.faceDown)
         .map(x=>cardManaCost(s,x.instanceId)).sort((a,b)=>a-b);
       return costs.length>=2 && costs[0]!+costs[1]!<=p.mana;

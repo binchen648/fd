@@ -331,11 +331,20 @@ createRoot(document.getElementById('root')).render(<Screen/>);
  for(const other of [b,spectator]) assert.equal(await other.evaluate(()=>window.snap.match.ownAscensionPreview),undefined);
  await a.getByRole('button',{name:'关闭御主能力与令咒'}).click();
  await send(unlock);
- assert.equal(await hasFace(spectator),false);
+ // Public on actual grant, while the actionable ascension control and use pulse
+ // remain restricted to its owner and require a committed use.
+ for(const page of [a,b,spectator]) {
+   assert.equal(await hasFace(page),true);
+   assert.equal(await page.evaluate(()=>window.pulses),0);
+ }
+ for(const page of [b,spectator]) assert.equal(await page.evaluate(id=>{
+   const card=window.snap.match.view.cards.find(c=>c.definitionId===id);
+   return window.snap.match.view.legalActions.some(action=>action.cardInstanceId===card.instanceId);
+ },cardId),false);
  assert.equal(await spectator.locator('.table-ascension-token').count(),0);
  const ready=a.getByRole('button',{name:/查看升华技 豪快战意，可发动/});
  try { await ready.waitFor({timeout:6000}); } catch(e) { console.error(await a.evaluate(id=>({error:window.auditError,who:window.snap.viewer,face:window.snap.match.view.cards.find(c=>c.definitionId===id),skill:document.querySelector('.table-ascension-slot')?.innerHTML,actions:window.snap.match.view.legalActions,rev:window.snap.match.view.revision,waiting:window.snap.match.view.waitingLabel}),cardId));throw e; }
- assert.equal(await hasFace(a),true);assert.equal(await hasFace(b),false);
+ assert.equal(await hasFace(a),true);assert.equal(await hasFace(b),true);
  assert.equal(await a.evaluate(()=>window.pulses),0);
  await ready.click();
  const inspect=a.getByRole('dialog',{name:'检视卡牌：豪快战意'});
@@ -343,7 +352,7 @@ createRoot(document.getElementById('root')).render(<Screen/>);
  assert.match(await inspect.textContent(),/令咒/);
  mkdirSync('artifacts/table-p1-ascension',{recursive:true});
  await a.screenshot({path:'artifacts/table-p1-ascension/owner-ready.png'});
- await b.screenshot({path:'artifacts/table-p1-ascension/peer-private.png'});
+ await b.screenshot({path:'artifacts/table-p1-ascension/peer-public-ready.png'});
  await a.getByRole('button',{name:'关闭卡牌检视'}).click();
  const basic=state.cards.find(c=>c.ownerPlayerId===owner.id&&c.zone==='hand'&&state.abilityRuntime.pack.cards[c.definitionId]?.cardType==='basic_attack');
  assert(basic);
@@ -359,6 +368,6 @@ createRoot(document.getElementById('root')).render(<Screen/>);
  assert.equal(await b.evaluate(()=>window.pulses),0,'A newly public face alone is not a spectator activation receipt');
  await a.screenshot({path:'artifacts/table-p1-ascension/owner-consumed.png'});
  assert.deepEqual(failures,[]);
- console.log('Gatou/Shakespeare via real WebSockets: absent -> private ready -> inspect printed rules -> staged (no pulse) -> confirmed used (one pulse), peer redaction -> public face');
+ console.log('Gatou/Shakespeare via real WebSockets: absent -> public ready (owner-only command) -> inspect printed rules -> staged (no pulse) -> confirmed used (one pulse), no peer activation receipt');
  }
 } finally { await browser?.close();await vite?.close();await server.close(); }
