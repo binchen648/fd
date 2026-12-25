@@ -23,6 +23,7 @@ function nativeFixture(slug: string, attackPrefix: string, hiddenAtActionStart =
   const session = createPostOpeningSession({ ...auth, seed: 73, humanPlayerIds,
     startingServantIds, eventPoolId: 'event-set.witch_on_the_holy_night' });
   const state = session.state;
+  if (hiddenAtActionStart) advanceAbilityPhase(state, 'advance', state.round.roundNumber, undefined, 'advance_entry');
   const player = state.players.find(participant => participant.id === 'p1')!;
   const location = hiddenAtActionStart ? 'shinto' : 'miyama_town';
   for (const participant of state.players) participant.locationId = participant.id === player.id ? location : 'magic_workshop';
@@ -41,7 +42,14 @@ function nativeFixture(slug: string, attackPrefix: string, hiddenAtActionStart =
   if (hiddenAtActionStart) {
     expect(state.eventPlacements[0]?.visibility.scope).toBe('hidden_until_trigger');
     expect(session.getClientProjection('spectator:witch').view.legalActions).toEqual([]);
+    advanceAbilityPhase(state, 'action', state.round.roundNumber, undefined, 'action_reveal_entry');
     runtime.finishActionReveal();
+    // Action entry now exposes the real Chaldeas response; keep the drawn event.
+    const olga = state.players.find(participant => participant.masterCardId === 'master.olga-marie')!;
+    const decline = session.getPlayerView(olga.id).legalActions.find(action => action.type === 'decline_this_window');
+    expect(decline).toBeDefined();
+    const result = session.dispatchPlayerAction(olga.id, decline!);
+    expect(result.ok, JSON.stringify(result.rejection)).toBe(true);
   } else advanceAbilityPhase(state, 'action');
   state.round.prioritySeat = player.seat;
   let placed = state.eventPlacements.find(row => row.eventCardId === eventId)!;

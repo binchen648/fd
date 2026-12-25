@@ -33,13 +33,15 @@ it('ordinary Taiga: grants the earned stamps, pays once per grant and settles he
     phase.prioritySeat = owner.seat;
     const grant = session.dispatchPlayerAction(pid, { type: 'activate_ability', cardInstanceId: src.instanceId, abilityId: ability });
     assert.ok(grant.ok, JSON.stringify(grant));
-    owner.mana = 12;
+    // The committed grant replaces the player objects; fund the current player.
+    s.players.find(p => p.id === pid)!.mana = 12;
     const gained = s.cards.find(c => c.definitionId === raw.id + '.skill.ascension');
     s.modeState = { ...s.modeState, cardPlayForbids: [], closedLocations: [], actionTurns: { version: 1, round: phase.roundNumber, byPlayer: { [pid]: { movement: 'skipped', regularPlay: 'pending' } } } };
     assert.equal(workshopActive(s, 'magic_workshop'), false);
     const handAttack = s.cards.find(c => c.controllerPlayerId === pid && c.zone === 'hand');
     assert.ok(handAttack);
-    assert.ok(session.dispatchPlayerAction(pid, { type: 'stage_attack_card', cardInstanceId: gained.instanceId, faceDown: false }).ok);
+    const staged = session.dispatchPlayerAction(pid, { type: 'stage_attack_card', cardInstanceId: gained.instanceId, faceDown: false });
+    assert.ok(staged.ok, JSON.stringify(staged.rejection));
     assert.ok(session.dispatchPlayerAction(pid, { type: 'stage_attack_card', cardInstanceId: handAttack.instanceId, faceDown: false }).ok);
     const paid = session.dispatchPlayerAction(pid, { type: 'confirm_staged_attack' });
     assert.ok(paid.ok, JSON.stringify(paid));
@@ -66,7 +68,7 @@ it('ordinary Taiga: grants the earned stamps, pays once per grant and settles he
     assert.equal(W.workshopActive(s, 'magic_workshop'), true);
     assert.equal(W.workshopActive(s, 'recon'), false);
     s.currentSituationCardId = 'situation.heavens_cup';
-    const vp = owner.vp;
+    const vp = s.players.find(p => p.id === pid)!.vp;
     s.round.activePhase = 'battle';
     s.round.prioritySeat = 7;
     const res = session.passPriority('p7');

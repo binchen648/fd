@@ -281,6 +281,7 @@ it('publishes Barghest’s native action-opening draw without leaking the two dr
   s.round.activePhase='advance';s.round.prioritySeat=owner.seat;s.round.startingSeat=owner.seat;
   const hand=()=>session.state.cards.filter(c=>c.ownerPlayerId===owner.id&&c.zone==='hand');
   const prior=new Set(hand().map(c=>c.instanceId));
+  rules.advanceAbilityPhase(s,'action',s.round.roundNumber,undefined,'action_reveal_entry');
   (session as unknown as {finishActionReveal():void}).finishActionReveal();
   const after=hand().filter(c=>!prior.has(c.instanceId));
   expect(after).toHaveLength(2);
