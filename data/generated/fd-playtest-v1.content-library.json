@@ -52399,11 +52399,8 @@
                     "type": "in_restricted_drawn_pool"
                   },
                   {
-                    "type": "not",
-                    "condition": {
-                      "type": "has_attribute",
-                      "attribute": "特殊"
-                    }
+                    "type": "has_attribute",
+                    "attribute": "特殊"
                   }
                 ]
               },
@@ -108756,11 +108753,11 @@
       "master.goredolf": "master.goredolf.command-spell",
       "master.ryuunosuke": "master.ryuunosuke.command-spell"
     },
-    "definitionHash": "874765e71ad84b8ed204f929ae996349ffd865810da5c296d2860dc705d4144f",
+    "definitionHash": "e3671fd35f6bad65c94cfa4eac364f30afc44867cef05fc101e38d1e126f3c6c",
     "contentIdentity": {
       "packId": "fd-playtest-v1",
       "version": 1,
-      "definitionHash": "874765e71ad84b8ed204f929ae996349ffd865810da5c296d2860dc705d4144f"
+      "definitionHash": "e3671fd35f6bad65c94cfa4eac364f30afc44867cef05fc101e38d1e126f3c6c"
     },
     "sourceMap": {
       "master.kayneth.skill.double-master": {
