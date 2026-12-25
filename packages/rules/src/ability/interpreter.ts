@@ -9368,7 +9368,7 @@ export function ordinaryRedSkillSourceEligible(s:GameState, source:CardInstance,
       a.effects.some(e=>e.type==='activate_source_skill_and_gain_first_activation_round_vp')) return true;
   // An unopened temporary grant must still expire; ordinary unplayed skills
   // cannot use this lifecycle route.
-  if (source.zone==='skill' && event.type==='round_end' && a.activation.trigger===event.type &&
+  if ((source.zone==='skill' || source.zone==='discard') && event.type==='round_end' && a.activation.trigger===event.type &&
       a.kind==='forced_trigger' && isSiegBalmung(s,id) &&
       exactRestoreValue(a.effects,[{type:'move_card',target:'this_card',to:{zone:'removed_from_game'}}])) return true;
   // The accepted law is an existing explicit skill/hand exception, not a
