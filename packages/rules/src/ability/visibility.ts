@@ -1,6 +1,6 @@
 import type { GameState } from '../schema/game';
 import type { CardInstance } from '../schema/card';
-import type { AbilityRuntime, AuthoringCard } from './types';
+import type { AbilityRuntime, AuthoringCard, BoundCardInfo } from './types';
 import { isOwnedNativeSkillSlot, isPublishedTrueNameSkillSlot } from './owner-self-mechanics';
 
 // Read the authoritative runtime, effective definition and players through the
@@ -23,7 +23,7 @@ export function skillCurrentlyFaceUp(s: GameState, c: CardInstance, reads: Visib
     if (d?.cardType === 'master_skill' && d.initialPlacement !== 'outside_game') return true;
     if (isPublishedTrueNameSkillSlot(s, c) ||
         (isOwnedNativeSkillSlot(s, c) && runtime(s).revealedServants.includes(c.ownerPlayerId))) return true;
-    if ((runtime(s).cardExposureLedger ?? []).some(e => e.instanceId === c.instanceId && e.scope === 'public')) return true;
+    if ((runtime(s).cardExposureLedger ?? []).some(e => e.instanceId === c.instanceId && e.definitionId === c.definitionId && e.ownerPlayerId === c.ownerPlayerId && e.scope === 'public')) return true;
   }
   return false;
 }
@@ -43,4 +43,30 @@ export function isFaceUpOpponentSkillAtControllerLocation(s: GameState, controll
   return candidate.zone === 'skill' &&
     skillCurrentlyFaceUp(s, candidate, reads) &&
     !!origin && !!opponent && opponent.status === 'active' && opponent.id !== controllerId && opponent.locationId === origin;
+}
+
+/** Snapshot only an already-authorized current face. The instance id remains an
+ * internal result reference; it is not a grant to render a private identity. */
+export function snapshotBoundCardInfo(s: GameState, instanceId: string, faceVisible: boolean): BoundCardInfo {
+  if (!faceVisible) return { cardId: instanceId, redacted: true };
+  const card = s.cards.find(entry => entry.instanceId === instanceId);
+  const definition = card && s.abilityRuntime?.pack.cards[card.definitionId];
+  if (!definition) return { cardId: instanceId, redacted: true };
+  return { cardId: instanceId, attributes: Array.isArray(definition.cardFace.attributes) ? definition.cardFace.attributes.map(String) : [], cardType: String(definition.cardType) };
+}
+
+/** Extended random-discard resolution first moves the actual card into a public,
+ * face-up discard. This rule fact needs no private pending-menu authority, but
+ * still uses the common physical face-up predicate before taking its snapshot. */
+export function boundPublicDiscardInfo(s: GameState, _controllerId: string, id: string): BoundCardInfo {
+  const c = s.cards.find(entry => entry.instanceId === id);
+  const reads: VisibilityReads = {
+    runtime: state => state.abilityRuntime!,
+    definition: (state, instanceId) => {
+      const card = state.cards.find(entry => entry.instanceId === instanceId);
+      return card && state.abilityRuntime?.pack.cards[card.definitionId];
+    },
+    player: (state, playerId) => state.players.find(entry => entry.id === playerId)!,
+  };
+  return snapshotBoundCardInfo(s, id, !!c && c.zone === 'discard' && !!s.abilityRuntime && skillCurrentlyFaceUp(s, c, reads));
 }

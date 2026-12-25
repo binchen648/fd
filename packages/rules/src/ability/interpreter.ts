@@ -235,7 +235,7 @@ import { isStoredModeGate } from './stored-mode-gate';
 import { SHIROU_SWORD, SHIROU_SWORD_CLIMAX, SHIROU_SWORD_AURA, isShirouSwordAura } from './shirou-golden-sword';
 import { SHIROU_MASTER } from './shirou-elimination-rescue';
 import { commitQuotedManaDebit, commitResolvedManaLoss, applyTimedGlobalResourceSuppression, expireTimedGlobalResourceSuppression, isAcceptedTimedGlobalResourceSuppression, isTimedGlobalResourceSuppressionValidForRestore, timedResourceSuppressed, TIMED_GLOBAL_RESOURCE_SUPPRESSION, canViewOpponentDiscard, commandSpellPhaseOverride, grantMana, grantMordredBurstLossRefund, isLocationResourceGainForbidden, isClimaxRound, manaGrantHasEffect, notifyManaAdjusted, notifyManaSpent, canTransferManaUnderBalancePolicy, debitManaPayment, holdsAtLeastMana, loseMana, quoteOwnManaPayment, spendMana, ignoresSituationPlayForbid, installGameStartRuleOverride, installRulerSealMovementLock, isExactGameStartRuleOverrideEffect, movementLockedByPersistentRule, persistentExtraAttackAllowance, rulerSealMovementLocked, situationForbidsAttribute } from '../core/rule-overrides';
-import { boundCardInfo } from './binding-cards';
+import { snapshotBoundCardInfo } from './visibility';
 import { cleanupStatuses, hasPlayerStatus, installStatus } from './status';
 import { movementLockAt } from './movement-locks';
 import { projectPlayerActiveEffects } from './player-active-effects';
@@ -1461,7 +1461,14 @@ function recordBinding(ctx: EffectContext, effect: RuleNode, affectedCount: numb
   const entry: EffectResultBinding = { effectType: str(effect.type), affectedCount, affectedPlayerIds };
   if (affectedCardIds.length) {
     entry.affectedCardIds = affectedCardIds;
-    entry.affectedCards = s ? affectedCardIds.map(id => boundCardInfo(s, ctx.controllerId, id)) : affectedCardIds.map(id => ({ cardId: id, redacted: true }));
+    if (s) {
+      const audience = currentCardAudience(s, ctx.controllerId);
+      entry.affectedCards = affectedCardIds.map(id => {
+        const card = s.cards.find(entry => entry.instanceId === id);
+        const access = card && audience.read(card);
+        return snapshotBoundCardInfo(s, id, Boolean(access && !access.hidden));
+      });
+    } else entry.affectedCards = affectedCardIds.map(id => ({ cardId: id, redacted: true }));
   }
   (ctx.bindings ??= {})[bindingId] = entry;
   ctx.variables[bindingId] = affectedCount;
@@ -25169,6 +25176,84 @@ function projectResolutionChainForViewer(
   };
 }
 
+/** Current card/face authority for one audience. Build once for a projection or binding
+ * batch; exposure history alone never grants access to a current private zone or new face. */
+function currentCardAudience(s: GameState, viewerId: string, ongoing = liveOngoing(s)) {
+  const r = runtime(s);
+  const d = hasPendingDecisionReadShape(r.pendingDecision) ? r.pendingDecision : undefined;
+  const revealContext = d && !d.interaction ? d.context : undefined;
+  const revealAbility = revealContext && definition(s, revealContext.sourceCardId)?.abilities.find(ability => ability.id === revealContext.abilityId);
+  const revealSource = revealContext && s.cards.find(candidate => candidate.instanceId === revealContext.sourceCardId);
+  const currentRevealIds = new Set(d && revealAbility && revealSource?.controllerPlayerId === d.controllerId &&
+    (revealAbility.activation.requiresSourceState !== 'active' || active(s, revealSource.instanceId)) &&
+    validHandRevealBindings(s, d.context, revealAbility, true)
+    ? pendingRevealedHands(s, d).filter(entry => !isProtectedFromOpponentEffects(s, entry.ownerPlayerId, d.controllerId))
+      .map(entry => entry.cardId) : []);
+  // A returned face-up skill may still be stored with owner-only visibility.
+  const sameLocationSkillChoices = new Set(d && d.controllerId === viewerId &&
+    node(d.target.scope).controller === 'opponents_same_location' && node(d.target.scope).zone === 'skill'
+    ? candidates(s, d.context, d.target).filter(id => d.candidates.includes(id)) : []);
+  const privatelyInspectedCardIds = new Set(
+    d?.interaction?.kind === 'same_battlefield_private_hand_return_v1' && d.controllerId === viewerId ? d.candidates : [],
+  );
+  const crownDeckCandidates = new Set(d && d.controllerId === viewerId && d.context.abilityId === CROWN_REWARD &&
+    revealSource && revealAbility && crownBattleSource(s,revealSource,revealAbility) &&
+    trustedBattleOutcome(s,d.context.event,viewerId,'win')?.battlePhaseResolutionId === `battle-phase:${s.round.roundNumber}`
+    ? candidates(s,d.context,d.target).filter(id => d.candidates.includes(id)) : []);
+  const ownDeckDecisionCandidates = new Set(
+    d && d.controllerId === viewerId
+      ? d.candidates.filter((id) => {
+          const deckCard = s.cards.find((entry) => entry.instanceId === id);
+          return deckCard?.zone === 'deck' && deckCard.ownerPlayerId === viewerId;
+        })
+      : [],
+  );
+  const mayInspectOpponentDiscard = canViewOpponentDiscard(s,viewerId);
+  function read(c: CardInstance) {
+    if (c.zone === 'independent_deck' || (isBeastDeckZone(c.zone) && (c.ownerPlayerId!==viewerId || c.zone==='definition_side_deck'))) return undefined;
+    if ((c.zone === 'deck' && !crownDeckCandidates.has(c.instanceId) && !ownDeckDecisionCandidates.has(c.instanceId)) || isFaceDownRemovedCard(c) || isClosedTemporarySource(s, c.instanceId)) return undefined;
+    const privateZone = ['hand', 'skill', 'looked_cards', 'deck'].includes(c.zone);
+    const aetherRevealed=['hand','attack_area'].includes(c.zone) && c.visibility.revealReason==='sion-aether:'+s.round.roundNumber;
+    const handRevealed = c.zone === 'hand' && ongoing.some(effect =>
+      effect.controllerId === c.ownerPlayerId && effect.publicZones.includes('hand'));
+    // The historical intel UI needs the face for this already published
+    // physical skill. Private or unshown skill cards remain absent.
+    const publishedWitherSource = c.zone === 'skill' && c.definitionId === 'servant.hassanser.skill.sc-hassanser-2' &&
+      (r.cardExposureLedger ?? []).some(entry => entry.scope === 'public' && entry.instanceId === c.instanceId &&
+        entry.definitionId === c.definitionId && entry.ownerPlayerId === c.ownerPlayerId);
+    const publishedBitenSource = ['hand','skill'].includes(c.zone) && c.definitionId === BITEN_AFTER_MOVE_CARD &&
+      (r.cardExposureLedger ?? []).some(entry => entry.scope === 'public' && entry.instanceId === c.instanceId &&
+        entry.definitionId === c.definitionId && entry.ownerPlayerId === c.ownerPlayerId);
+    const shownSkillInZone = c.zone === 'skill' && isPhysicalSkill(s,c) && skillCurrentlyFaceUp(s,c) &&
+      (definition(s,c.instanceId)?.cardType !== 'master_skill' || c.visibility.scope === 'public' ||
+       !!r.cardState[c.instanceId]?.revealedByFaceUpPlay ||
+       (r.cardExposureLedger ?? []).some(e => e.instanceId === c.instanceId && e.definitionId === c.definitionId && e.ownerPlayerId === c.ownerPlayerId && e.scope === 'public'));
+    const trueNamePublic = isPublishedTrueNameSkillSlot(s,c);
+    const nativeGriefInSkill = c.zone === 'skill' && c.definitionId === GRIEF_CARD &&
+      c.ownerPlayerId === c.controllerPlayerId && c.instanceId === `${c.ownerPlayerId}-${GRIEF_CARD}` &&
+      s.players.some(p => p.id === c.ownerPlayerId && p.masterCardId === 'master.olga-marie') &&
+      !r.cardState[c.instanceId]?.faceDown && !r.cardState[c.instanceId]?.temporaryAttack;
+    const isPublic = nativeGriefInSkill || aetherRevealed || handRevealed || shownSkillInZone || trueNamePublic || publishedWitherSource || publishedBitenSource || currentRevealIds.has(c.instanceId) || Boolean(activeCardColorToken(s, c.instanceId)) || !privateZone &&
+      (c.visibility.scope === 'public' || ongoing.some(o => o.controllerId === c.ownerPlayerId && o.publicZones.includes(c.zone)));
+    const own = c.ownerPlayerId === viewerId;
+    const privatelyInspected = (privatelyInspectedCardIds.has(c.instanceId) && c.zone === 'hand') ||
+      sameLocationSkillChoices.has(c.instanceId) || (mayInspectOpponentDiscard && !own && c.zone === 'discard');
+    if (!own && !privatelyInspected && !isPublic && !['field', 'attack_area'].includes(c.zone)) return undefined;
+    const physicalState = runtime(s).cardState[c.instanceId];
+    const faceDown = !aetherRevealed && !handRevealed && physicalState?.faceDown;
+    const hidden = !own && !privatelyInspected && (!isPublic || faceDown);
+    return { own, isPublic, privatelyInspected, trueNamePublic, physicalState, audienceDark: faceDown, hidden };
+  }
+  return { read, revealSource };
+}
+
+/** Rule-internal result snapshot uses the same current audience authority as the projection. */
+export function boundCardInfo(s: GameState, viewerId: string, instanceId: string): ReturnType<typeof snapshotBoundCardInfo> {
+  const c = s.cards.find(card => card.instanceId === instanceId);
+  const access = c && s.abilityRuntime && currentCardAudience(s, viewerId).read(c);
+  return snapshotBoundCardInfo(s, instanceId, Boolean(access && !access.hidden));
+}
+
 export function projectAbilityState(s: GameState, viewerId: string): AbilityPlayerView {
   const r = runtime(s); const ongoing = liveOngoing(s); const exists = s.players.some(p => p.id === viewerId);
   const staged = Object.entries(peekStagedAttacks(s))
@@ -25309,69 +25394,14 @@ export function projectAbilityState(s: GameState, viewerId: string): AbilityPlay
         });
       }) } : {}) };
   const d = hasPendingDecisionReadShape(r.pendingDecision) ? r.pendingDecision : undefined;
-  const revealContext = d && !d.interaction ? d.context : undefined;
-  const revealAbility = revealContext && definition(s, revealContext.sourceCardId)?.abilities.find(ability => ability.id === revealContext.abilityId);
-  const revealSource = revealContext && s.cards.find(candidate => candidate.instanceId === revealContext.sourceCardId);
-  const currentRevealIds = new Set(d && revealAbility && revealSource?.controllerPlayerId === d.controllerId &&
-    (revealAbility.activation.requiresSourceState !== 'active' || active(s, revealSource.instanceId)) &&
-    validHandRevealBindings(s, d.context, revealAbility, true)
-    ? pendingRevealedHands(s, d).filter(entry => !isProtectedFromOpponentEffects(s, entry.ownerPlayerId, d.controllerId))
-      .map(entry => entry.cardId) : []);
-  // A returned face-up skill may still be stored with owner-only visibility.
-  const sameLocationSkillChoices = new Set(d && d.controllerId === viewerId &&
-    node(d.target.scope).controller === 'opponents_same_location' && node(d.target.scope).zone === 'skill'
-    ? candidates(s, d.context, d.target).filter(id => d.candidates.includes(id)) : []);
+  const audience = currentCardAudience(s, viewerId, ongoing);
+  const { revealSource } = audience;
   const recentHandReveal = lastHandReveal(s);
   if (recentHandReveal) view.lastHandReveal = recentHandReveal;
-  const privatelyInspectedCardIds = new Set(
-    d?.interaction?.kind === 'same_battlefield_private_hand_return_v1' && d.controllerId === viewerId ? d.candidates : [],
-  );
-  const crownDeckCandidates = new Set(d && d.controllerId === viewerId && d.context.abilityId === CROWN_REWARD &&
-    revealSource && revealAbility && crownBattleSource(s,revealSource,revealAbility) &&
-    trustedBattleOutcome(s,d.context.event,viewerId,'win')?.battlePhaseResolutionId === `battle-phase:${s.round.roundNumber}`
-    ? candidates(s,d.context,d.target).filter(id => d.candidates.includes(id)) : []);
-  const ownDeckDecisionCandidates = new Set(
-    d && d.controllerId === viewerId
-      ? d.candidates.filter((id) => {
-          const deckCard = s.cards.find((entry) => entry.instanceId === id);
-          return deckCard?.zone === 'deck' && deckCard.ownerPlayerId === viewerId;
-        })
-      : [],
-  );
-  const mayInspectOpponentDiscard = canViewOpponentDiscard(s,viewerId);
   for (const c of s.cards) {
-    if (c.zone === 'independent_deck' || (isBeastDeckZone(c.zone) && (c.ownerPlayerId!==viewerId || c.zone==='definition_side_deck'))) continue;
-    if ((c.zone === 'deck' && !crownDeckCandidates.has(c.instanceId) && !ownDeckDecisionCandidates.has(c.instanceId)) || isFaceDownRemovedCard(c) || isClosedTemporarySource(s, c.instanceId)) continue;
-    const privateZone = ['hand', 'skill', 'looked_cards', 'deck'].includes(c.zone);
-    const aetherRevealed=['hand','attack_area'].includes(c.zone) && c.visibility.revealReason==='sion-aether:'+s.round.roundNumber;
-    const handRevealed = c.zone === 'hand' && ongoing.some(effect =>
-      effect.controllerId === c.ownerPlayerId && effect.publicZones.includes('hand'));
-    // The historical intel UI needs the face for this already published
-    // physical skill. Private or unshown skill cards remain absent.
-    const publishedWitherSource = c.zone === 'skill' && c.definitionId === 'servant.hassanser.skill.sc-hassanser-2' &&
-      (r.cardExposureLedger ?? []).some(entry => entry.scope === 'public' && entry.instanceId === c.instanceId &&
-        entry.definitionId === c.definitionId && entry.ownerPlayerId === c.ownerPlayerId);
-    const publishedBitenSource = ['hand','skill'].includes(c.zone) && c.definitionId === BITEN_AFTER_MOVE_CARD &&
-      (r.cardExposureLedger ?? []).some(entry => entry.scope === 'public' && entry.instanceId === c.instanceId &&
-        entry.definitionId === c.definitionId && entry.ownerPlayerId === c.ownerPlayerId);
-    const shownSkillInZone = c.zone === 'skill' && isPhysicalSkill(s,c) && skillCurrentlyFaceUp(s,c) &&
-      (definition(s,c.instanceId)?.cardType !== 'master_skill' || c.visibility.scope === 'public' ||
-       !!r.cardState[c.instanceId]?.revealedByFaceUpPlay ||
-       (r.cardExposureLedger ?? []).some(e => e.instanceId === c.instanceId && e.scope === 'public'));
-    const trueNamePublic = isPublishedTrueNameSkillSlot(s,c);
-    const nativeGriefInSkill = c.zone === 'skill' && c.definitionId === GRIEF_CARD &&
-      c.ownerPlayerId === c.controllerPlayerId && c.instanceId === `${c.ownerPlayerId}-${GRIEF_CARD}` &&
-      s.players.some(p => p.id === c.ownerPlayerId && p.masterCardId === 'master.olga-marie') &&
-      !r.cardState[c.instanceId]?.faceDown && !r.cardState[c.instanceId]?.temporaryAttack;
-    const isPublic = nativeGriefInSkill || aetherRevealed || handRevealed || shownSkillInZone || trueNamePublic || publishedWitherSource || publishedBitenSource || currentRevealIds.has(c.instanceId) || Boolean(activeCardColorToken(s, c.instanceId)) || !privateZone &&
-      (c.visibility.scope === 'public' || ongoing.some(o => o.controllerId === c.ownerPlayerId && o.publicZones.includes(c.zone)));
-    const own = c.ownerPlayerId === viewerId;
-    const privatelyInspected = (privatelyInspectedCardIds.has(c.instanceId) && c.zone === 'hand') ||
-      sameLocationSkillChoices.has(c.instanceId) || (mayInspectOpponentDiscard && !own && c.zone === 'discard');
-    if (!own && !privatelyInspected && !isPublic && !['field', 'attack_area'].includes(c.zone)) continue;
-    const physicalState = runtime(s).cardState[c.instanceId];
-    const faceDown = !aetherRevealed && !handRevealed && physicalState?.faceDown;
-    const hidden = !own && !privatelyInspected && (!isPublic || faceDown);
+    const access = audience.read(c);
+    if (!access) continue;
+    const { own, isPublic, privatelyInspected, trueNamePublic, physicalState, audienceDark, hidden } = access;
     // Opaque battlefield slot ids do not reveal definition ids embedded in legacy instance ids.
     let currentManaCost: number | null = null;
     if (!hidden && !isBeastPoolCard(s,c)) {
@@ -25395,7 +25425,7 @@ export function projectAbilityState(s: GameState, viewerId: string): AbilityPlay
     }
     // A private grant is visible only to its owner until the native rules reveal it.
     // Identifying copies by name or by the optional legacy authoring flag would be incorrect.
-    const ascension = !hidden && !faceDown && (own || isPublic) ? exactMasterAscensionDefinition(s,c) : undefined;
+    const ascension = !hidden && !audienceDark && (own || isPublic) ? exactMasterAscensionDefinition(s,c) : undefined;
     const masterAscension = ascension?.cardType === 'master_skill' && ascension.initialPlacement === 'outside_game'
       ? { name: ascension.name, printedText: ascension.abilities.map(a => a.printedClause).filter(Boolean).join('\n') }
       : undefined;
@@ -25420,7 +25450,7 @@ export function projectAbilityState(s: GameState, viewerId: string): AbilityPlay
     let powerBreakdown: CardPowerStep[] | undefined;
     if (!hidden && ['field', 'attack_area', 'hand', 'skill'].includes(c.zone)) {
       try {
-        const inPlay=c.zone==='attack_area' && isPublic && !faceDown && active(s,c.instanceId) &&
+        const inPlay=c.zone==='attack_area' && isPublic && !audienceDark && active(s,c.instanceId) &&
           classifyCardPlay(effectiveCardDefinition(s,c.instanceId)).playKind==='attack';
         const loc=inPlay ? player(s,c.controllerPlayerId).locationId : undefined;
         const environment=loc ? cardBattleEnvironment(s,loc,c.controllerPlayerId,c.instanceId) : 0;
@@ -25470,7 +25500,7 @@ export function projectAbilityState(s: GameState, viewerId: string): AbilityPlay
     const seal = !hidden && (own || isPublic) ? r.pack.cards[c.definitionId] : undefined;
     const commandSpell = seal?.cardType === 'command_spell'
       ? { name: seal.name, rulesText: seal.abilities.map(a => a.printedClause).filter(Boolean).join('\n') } : undefined;
-    const caulesRecord = !hidden && (own || isPublic&&!faceDown) && c.definitionId==='master.caules.skill.s3'
+    const caulesRecord = !hidden && (own || isPublic&&!audienceDark) && c.definitionId==='master.caules.skill.s3'
       ? r.definitionSkillVariants?.[c.instanceId] : undefined;
     const caulesVariant = caulesRecord?.controllerId===c.ownerPlayerId && caulesRecord.definitionId===c.definitionId
       ? caulesRecord.variantId : undefined;
@@ -25518,7 +25548,7 @@ export function projectAbilityState(s: GameState, viewerId: string): AbilityPlay
         ...(temporaryText ? { printedText: temporaryText } : {}),
       } } : {}),
       ...(!hidden && ['field','attack_area'].includes(c.zone) && physicalState?.boardLocationId ? {boardLocationId:physicalState.boardLocationId} : {}),
-      ...(faceDown ? { faceDown: true } : {}),
+      ...(audienceDark ? { faceDown: true } : {}),
       ...(!hidden && physicalState?.reversed ? { reversed: true } : {}),
       ...(!hidden && (() => {
         const eff = getEffectiveCardAttributes(s, c.instanceId);
