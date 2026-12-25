@@ -2503,13 +2503,6 @@ function V3SessionTableInner({
                   <div className="v3-opp-capsule__mana-row">
                     <span className="v3-opp-capsule__vp-inline" title="战果">战果 <V3PresentedResourceNumber value={p.vp} cue={presentedResourceCues(playedEffects,p.id).VP} /></span>
                     <span className="v3-opp-capsule__mana-num" title="魔力">✦ {hasPublicUnlimitedMana(p.tokens) ? <PublicUnlimitedMana /> : <V3PresentedResourceNumber value={p.mana} cue={presentedResourceCues(playedEffects,p.id).MANA} />}</span>
-                    <span
-                      className="v3-opp-capsule__pile-slot"
-                      data-seat-pile-slot={p.id}
-                      title={`手牌 ${p.handCount ?? (p.isSelf ? handIds.length : '—')} · 牌库 ${p.deckCount ?? (p.isSelf ? (fixture.self.deck?.remaining ?? '—') : '—')}`}
-                    >
-                      手牌 {p.handCount ?? (p.isSelf ? handIds.length : '—')} · 牌库 {p.deckCount ?? (p.isSelf ? (fixture.self.deck?.remaining ?? '—') : '—')}
-                    </span>
                   </div>
                   <div className="v3-opp-capsule__seals" title={`令咒 ${p.commandSpells}`}>
                     {Array.from({ length: 3 }, (_, idx) => (
@@ -2531,6 +2524,13 @@ function V3SessionTableInner({
                           : shownPriority===p.id && !p.effectDefeated && <span className="v3-opp-capsule__self-pill">行动中</span>}
                       </>
                     )}
+                  </div>
+                  <div
+                    className="v3-opp-capsule__pile-slot"
+                    data-seat-pile-slot={p.id}
+                    title={`手牌 ${p.handCount ?? (p.isSelf ? handIds.length : '—')} · 牌库 ${p.deckCount ?? (p.isSelf ? (fixture.self.deck?.remaining ?? '—') : '—')}`}
+                  >
+                    手牌 {p.handCount ?? (p.isSelf ? handIds.length : '—')} · 牌库 {p.deckCount ?? (p.isSelf ? (fixture.self.deck?.remaining ?? '—') : '—')}
                   </div>
                   <div className="v3-f05b-seat-extras">
                     <V3SeatPublicTokenStrip
