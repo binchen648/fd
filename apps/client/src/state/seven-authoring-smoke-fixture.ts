@@ -358,6 +358,7 @@ function actionLabel(action: LegalAction, rawCards?: MatchSession['rawCards'], s
   if (action.type === 'stage_attack_card') return action.faceDown ? '加入待确认盖放' : '加入待确认攻击';
   if (action.type === 'confirm_staged_attack') return '确认打出攻击区';
   if (action.type === 'cancel_staged_attack') return '取消待确认攻击';
+  if (action.type === 'undo_last_action') return action.labelZh ?? (action.mode === 'cancel_decision' ? '取消本次发动' : '撤回上一步');
   if (action.type === 'play_card') return action.faceDown ? '盖放此牌' : '打出此牌';
   if (action.type === 'use_ruler_seal_binding') {
     const targetPlayer = state?.players.find((p) => p.id === action.boundPlayerId);
@@ -404,7 +405,9 @@ function mapLegalAction(action: LegalAction, index: number, ownerPlayerId: strin
     ? { type: 'choose_target' as const, decisionId: action.decisionId, selectedIds: action.candidates.slice(0, action.min) }
     : action.type === 'use_ruler_seal_binding'
       ? { type: 'use_ruler_seal_binding' as const, bindingId: action.bindingId }
-      : action;
+      : action.type === 'undo_last_action'
+        ? { type: 'undo_last_action' as const }
+        : action;
   const sourceCard = 'cardInstanceId' in action
     ? state?.cards.find((card) => card.instanceId === action.cardInstanceId)
     : undefined;
@@ -416,7 +419,7 @@ function mapLegalAction(action: LegalAction, index: number, ownerPlayerId: strin
     actionId: `${action.type}:${index}`,
     kind: action.type === 'normal_move' ? 'move' : action.type === 'deploy_player'
       ? 'deploy'
-      : action.type === 'confirm_staged_attack' || action.type === 'cancel_staged_attack'
+      : action.type === 'confirm_staged_attack' || action.type === 'cancel_staged_attack' || action.type === 'undo_last_action'
         ? 'pass'
       : action.type === 'play_card' || action.type === 'stage_attack_card' || action.type === 'activate_ability'
         ? 'play_card'

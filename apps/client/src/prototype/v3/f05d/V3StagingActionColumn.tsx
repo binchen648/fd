@@ -18,9 +18,12 @@ export function V3StagingActionColumn({
   isSpectator,
   decisionTitle,
   hasPendingDecisionOrResponse,
+  pendingSelectedCount = 0,
+  onClearPendingSelection,
   skipMoveAction,
   emptyRegularPlayAction,
   cancelStagedAction,
+  undoLastAction,
   confirmStagedAction,
   endTurnDisabled,
   endDecisionLabel,
@@ -43,9 +46,12 @@ export function V3StagingActionColumn({
   isSpectator: boolean;
   decisionTitle: string;
   hasPendingDecisionOrResponse: boolean;
+  pendingSelectedCount?: number;
+  onClearPendingSelection?: () => void;
   skipMoveAction?: ClientAvailableAction;
   emptyRegularPlayAction?: ClientAvailableAction;
   cancelStagedAction?: ClientAvailableAction;
+  undoLastAction?: ClientAvailableAction;
   confirmStagedAction?: ClientAvailableAction;
   endTurnDisabled: boolean;
   endDecisionLabel: string;
@@ -77,15 +83,36 @@ export function V3StagingActionColumn({
         />
       </div>
 
-      {(skipMoveAction || emptyRegularPlayAction || (!isSpectator && cancelStagedAction)) && (
+      {(skipMoveAction || emptyRegularPlayAction || (!isSpectator && cancelStagedAction) || (!isSpectator && undoLastAction) || (!isSpectator && hasPendingDecisionOrResponse && pendingSelectedCount > 0 && onClearPendingSelection)) && (
         <div className="v3-f05d-staging-secondary">
           {!isSpectator && cancelStagedAction && (
             <button
               type="button"
-              className="v3-f05d-sec-btn"
+              className="v3-f05d-sec-btn is-undo"
+              data-testid="v3-undo-staged-btn"
               onClick={() => onDispatch(cancelStagedAction)}
             >
-              撤回暂存
+              ↩ 撤回暂存
+            </button>
+          )}
+          {!isSpectator && undoLastAction && (
+            <button
+              type="button"
+              className="v3-f05d-sec-btn is-undo"
+              data-testid="v3-undo-last-action-btn"
+              onClick={() => onDispatch(undoLastAction)}
+            >
+              ↩ {undoLastAction.label}
+            </button>
+          )}
+          {!isSpectator && hasPendingDecisionOrResponse && pendingSelectedCount > 0 && onClearPendingSelection && (
+            <button
+              type="button"
+              className="v3-f05d-sec-btn is-undo"
+              data-testid="v3-dock-undo-selection-btn"
+              onClick={onClearPendingSelection}
+            >
+              ↩ 撤回已选（{pendingSelectedCount}）
             </button>
           )}
           {skipMoveAction && (

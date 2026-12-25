@@ -334,6 +334,22 @@
   color: #f8fafc;
 }
 
+.v3-f05d-sec-btn.is-undo {
+  height: 26px;
+  border-color: rgba(245, 158, 11, 0.85);
+  background: linear-gradient(180deg, rgba(120, 53, 15, 0.9), rgba(69, 26, 3, 0.94));
+  color: #fef3c7;
+  font-size: 11.5px;
+  font-weight: 700;
+  box-shadow: 0 0 0 1px rgba(245, 158, 11, 0.28);
+}
+
+.v3-f05d-sec-btn.is-undo:hover {
+  border-color: #fbbf24;
+  background: linear-gradient(180deg, rgba(146, 64, 14, 0.95), rgba(92, 34, 6, 0.96));
+  color: #fffbeb;
+}
+
 .v3-f05d-staging-cta {
   display: flex;
   align-items: center;
