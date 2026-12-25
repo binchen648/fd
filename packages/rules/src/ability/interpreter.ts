@@ -151,6 +151,7 @@ import { applyFouTuning, canRunFouTuning, controllerSpentCommandSealThisRound, f
 } from './permanent-skill-tuning-capability';
 import { countActualSealUsingOpponents, recordActualSealUse, lastRulerUseAgainst, actualSealUsedThisRound } from './actual-seal-use';
 import { isFouRescueDecision, validFouRescueHistory, validateFouRescueDecision } from './fou-elimination-rescue';
+import { isRoundEndHandLimitDecision, validateRoundEndHandLimitDecision, validRoundEndHandLimitSelection } from './round-end-hand-limit';
 import { addManaTransactionRoundPower, acceptedManaTransactionAbilityAtSource, containsManaTransactionPrivilegedNode, isAcceptedManaTransactionAbility, isAcceptedOpponentManaOverflowDefeatAbility, isAcceptedGrantSameLocationOpponentsManaAbility, isAcceptedLoseAllManaRoundPowerAbility, isAcceptedSelfManaOverflowPowerCloseAbility, GRANT_SAME_LOCATION_OPPONENTS_MANA_EFFECT, LOSE_ALL_MANA_ROUND_POWER_EFFECT } from './mana-transaction-capability';
 import { containsDeckRecycleReplayGrowthPrivilegedNode, isAcceptedDeckRecycleReplayGrowthAbility, isAcceptedAutomaticRecycleKeepGainCounterAbility, isAcceptedSpendCounterIgnoreBattleLossAbility, isAcceptedDiscardBasicReplayCounterAbility, isAcceptedPhysicalCardReplayGrowthAbility, sourceReplayCostStep } from './deck-recycle-replay-growth-capability';
 import { type TemporaryAttack, effectiveCardDefinition, dissolveTemporaryAttacks, temporaryCopySource, isClosedTemporarySource, isTemporaryContinuationAnchor, dissolvedTemporarySource, hasTemporaryCopyTarget, hasOnlyRoundHandVisibilityLifecycle } from './temporary-attacks';
@@ -8708,6 +8709,8 @@ function collectLegalActions(s: GameState, playerId: string): LegalAction[] {
   const pending = r.pendingDecision;
   if (pending) {
     if (pending.controllerId !== playerId || !hasPendingDecisionReadShape(pending)) return [];
+    if (isRoundEndHandLimitDecision(pending)) return validateRoundEndHandLimitDecision(s,pending,orderedRoundPlayers(s))
+      ? [{type:'choose_target',decisionId:pending.id,candidates:[...pending.candidates],min:pending.min,max:pending.max}] : [];
     if (sealedActivationChoice(s,pending) || unpaidPendingRulerGrant(s,pending)) return [{type:'choose_target',decisionId:pending.id,candidates:[],min:0,max:0}];
     const projectedCandidates = pending.target.id===castlePick ? castlePendingCandidates(s,pending) : pending.context.abilityId === MORDRED_HELM_PLAY ? mordredHelmPendingCandidates(s, pending) : pending.context.abilityId===DIVINE_OCEAN_ACTION ? (validOceanDecision(s,pending)?pending.candidates:[]) : summerExchanges[pending.context.abilityId] ? (validSummerExchangeDecision(s,pending)?pending.candidates:[]) : pending.interaction?.kind==='ruler_seal_move_v1' ? rulerSealPendingMoveCandidates(s,pending) : isBeastDecision(pending) ? (expectedChaosBeastDecision(s,pending)?.candidates??[]) : pending.target.id==='direct_ruler_seal_option' ? (directSealOffer(s,pending.context.directRulerSealId??'',playerId)?.candidates??[]) : pending.context.abilityId===SKADI_HURRICANE ? skadiHurricaneDecisionOptions(s,pending) : pending.context.abilityId===CARMILLA_TORTURE ? carmillaDarkSlots(s,pending.context) : pending.target.id === MOLAY_CLOSE_TARGET ? molayCloseOptions(s,pending.context) : pending.target.id === RYOUMA_EXTRA_PLAY ? ryoumaExtraPlayOptions(s,pending.context) : pending.target.id === RYOUMA_DRAGON_DISCARD ? ryoumaDiscardOptions(s, playerId) : isNurseryGriefDecision(pending) ? nurseryGriefPendingOptions(s, pending) : [slotRewardTarget,slayerChoice,jinChoose,jinResolve,jinAmount].includes(str(pending.target.id)) || pending.target.id===durgaTarget || pending.target.id===hassanVarTarget || pending.interaction || pending.sharedAttackPayment || pending.amakusaDeploymentEntry || pending.skillUseGuard || isIshtarChoice(pending) || pending.target.id===BRYN_TARGET || pending.target.id===ECHO_COLLECTION_CHOICE || pending.target.id===ECHO_HUNT_CHOICE ? pending.candidates : candidates(s, pending.context, pending.target);
     const expiredCastle=pending.target.id===castlePick&&!projectedCandidates.length&&validCastleOfferShape(s,pending);
@@ -9602,6 +9605,16 @@ function moveCard(s: GameState, id: string, zone: string, origin?: { sourceCardI
 
   return moved;
 }
+export function commitRoundEndHandDiscard(s: GameState, actor: string, decisionId: string, selected: readonly string[]): boolean {
+  if (!validRoundEndHandLimitSelection(s,actor,decisionId,selected,orderedRoundPlayers(s))) return false;
+  for (const id of selected) {
+    if (moveCard(s,id,'discard') !== 1 || card(s,id).zone !== 'discard') reject('resolution_failed','Required hand discard did not move');
+  }
+  delete runtime(s).pendingDecision;
+  runtime(s).revision++;
+  return true;
+}
+
 /** A4 = 进入技能区：技能卡进入技能区是一次可观测的状态迁移（开局已在技能区同样算一次进入）。 */
 export function enterSkillZone(s: GameState, cardInstanceId: string): void {
   if (card(s, cardInstanceId).zone !== 'skill') reject('invalid_zone', 'Card is not in the skill zone');
@@ -15857,6 +15870,7 @@ function finishSakuraCorrosion(s:GameState,d:PendingDecision,selected:string[]):
 }
 
 export function isCanonicalGenericPendingDecisionForRestore(s: GameState, decision: PendingDecision): boolean {
+  if (isRoundEndHandLimitDecision(decision)) return validateRoundEndHandLimitDecision(s,decision,orderedRoundPlayers(s));
   if (decision.target.id === SAITOU_FLAG_CLOSE_ATTRIBUTE) {
     const expected = saitouFlagCloseDecision(s, decision.id);
     return !!expected && exactRestoreValue(expected, decision);
@@ -25002,7 +25016,7 @@ export function projectAbilityState(s: GameState, viewerId: string): AbilityPlay
       const unpaidRuler = sealedActivationChoice(s,d) || unpaidPendingRulerGrant(s,d);
       // Server-owned synthetic choices use their own validation, not ordinary
       // card-instance targeting. Consume the same owner-only legal action.
-      const usesOwnerLegalChoice = isBeastDecision(d) ||
+      const usesOwnerLegalChoice = isRoundEndHandLimitDecision(d) || isBeastDecision(d) ||
         [slayerChoice, jinChoose, jinResolve, jinAmount].includes(str(d.target.id));
       const ownerChoice = usesOwnerLegalChoice ? view.legalActions.find(
         action => action.type === 'choose_target' && action.decisionId === d.id,
@@ -25340,6 +25354,7 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
       const d = r.pendingDecision;
       if (!d || d.controllerId !== playerId || d.id !== command.decisionId) reject('illegal_decision', 'Decision is not available');
       if (!hasPendingDecisionReadShape(d)) reject('resolution_failed', 'Corrupt pending decision metadata');
+      if (isRoundEndHandLimitDecision(d)) reject('illegal_decision','Round hand discard is settled by the match session');
       if (isFouRescueDecision(d)) reject('illegal_decision','Elimination rescue is settled by the match session');
       if (d.context.abilityId === 'sc-valkyrie-2.forward-action' || d.context.abilityId === 'sc-valkyrie-2.forward-combat') {
         const source = restoredPhysicalSource(s, d.context.sourceCardId);
