@@ -30,7 +30,8 @@ function providers(s: GameState, ownerId: string, type: string) {
   if (!owner || !s.abilityRuntime) return [];
   return s.cards.flatMap(source => {
     const definition = s.abilityRuntime!.pack.cards[source.definitionId] as ExecutableCardDefinition | undefined;
-    if (source.ownerPlayerId !== ownerId || source.controllerPlayerId !== ownerId || !isActiveAbilitySource(s, source.instanceId) ||
+    if (source.ownerPlayerId !== ownerId || source.controllerPlayerId !== ownerId ||
+        !isActiveAbilitySource(s, source.instanceId, { allowPlayableSkillZonePassive: true }) ||
         definition?.cardType !== 'master_skill' ||
         definition.ownerId !== owner.masterCardId) return [];
     return definition.abilities.filter(a => isTerrainCapability(a) && a.effects[0]!.type === type)

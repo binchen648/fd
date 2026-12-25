@@ -18,23 +18,9 @@ const definitions = Object.values(pack.cards).filter((def): def is ExecutableCar
 const masterSkills = definitions.filter(def => def.cardType === 'master_skill');
 const servantSkills = definitions.filter(def => def.cardType === 'servant_skill');
 
-// This is a ceiling on known broad skill-zone eligibility, not an assertion
-// that these attacks ought to be usable in that zone, nor a list of proven bugs.
-// Ability-specific submission/effect gates (e.g. Life Grant) remain distinct.
-// A narrower predicate is allowed immediately; stale ceiling entries should be
-// removed in the reviewed change that retires them, rather than re-enabled.
-const knownOrdinaryAttackDebt = new Set([
-  'master.akiha.skill.ascension','master.alice.skill.ascension','master.bazett.skill.s2',
-  'master.caren.skill.ascension','master.caules.skill.s3','master.celenike.skill.ascension',
-  ...Array.from({length:15},(_,i)=>'master.chaos.skill.s'+(i+2)),
-  'master.darnic.skill.ascension','master.gatou.skill.ascension',
-  'master.irisviel.skill.ascension','master.rin.skill.ascension','master.rin.skill.gandr',
-  'master.ryuunosuke.skill.ascension','master.shirou-emiya.skill.ascension','master.sieg.skill.s2',
-  ...['battle-continuation','berserker','concealment','independent-action','magic-resistance-saber','riding'].map(k=>'master.sion.skill.new-chaldea.'+k),
-  ...[5,6,7,8,9,10,11,12,16,17].map(i=>'master.sion.skill.s'+i),
-  'master.taiga.skill.ascension','master.u-olga-marie.skill.apostle-douman',
-  'master.u-olga-marie.skill.apostle-rasputin','master.u-olga-marie.skill.np-douman','master.u-olga-marie.skill.np-rasputin',
-]);
+// All 50 former ordinary playable master_skill attacks have been retired:
+// playable master_skill cards now require physical activation via isActiveCardSource.
+const knownOrdinaryAttackDebt = new Set<string>([]);
 
 function matrixState(){
   const s=createSeededGameState({activeSeats:[1,2]});
