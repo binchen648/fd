@@ -103,28 +103,12 @@ describe('Noble Bloom phase declaration contract', () => {
     expect(rules.isOptionalBattleResultExtraVpTriggerSemantic(wrongThreshold)).toBe(false);
   });
 
-  it.each(cards)('%s declares in combat and settles after the trusted battle result without a response window', (cardId, abilityId) => {
-    const card = library.rules.cards[cardId];
-    const declaration = card.abilities.find((a: any) => a.id === abilityId);
-    expect(declaration).toMatchObject({
-      kind: 'passive',
-      activation: { phase: 'combat', opens: 'controller_combat_action_window' },
-      effects: [],
-      responseWindow: {},
-    });
-    expect(declaration.conditions.some((c: any) => /noble_phantasm|highest_cost|won_battle/.test(String(c.type)))).toBe(false);
-    const settlement = (card.abilities as any[]).filter(a =>
-      a.id === `${abilityId}.settle` || a.id === `${abilityId}-extra-vp`);
-    expect(settlement.length).toBeGreaterThan(0);
-    for (const settle of settlement) {
-      expect(settle).toMatchObject({
-        kind: 'forced_trigger',
-        activation: { trigger: 'after_battle_result_determined' },
-        responseWindow: {},
-      });
-      expect(settle.conditions.some((c: any) => c.type === 'source_phase_ability_used_this_round' && c.abilityId === abilityId)).toBe(true);
-      expect(settle.conditions.some((c: any) => c.type === 'controller_played_highest_cost_noble_phantasm_in_battle_this_round')).toBe(true);
-    }
-    expect(card.abilities.some((a: any) => a.id.startsWith(abilityId) && a.kind === 'optional_trigger')).toBe(false);
+  it.each(cards)('%s resolves immediately in combat without a result window', (cardId, abilityId) => {
+    const card=library.rules.cards[cardId];
+    const declaration=card.abilities.find((a:any)=>a.id===abilityId);
+    expect(declaration).toMatchObject({kind:'passive',activation:{phase:'combat',opens:'controller_combat_action_window'},responseWindow:{}});
+    expect(declaration.conditions).toContainEqual({type:'controller_played_highest_cost_noble_phantasm_in_battle_this_round'});
+    expect(declaration.effects[0].type).toBe('branch');
+    expect(card.abilities.filter((a:any)=>a.id.startsWith(abilityId))).toEqual([declaration]);
   });
 });

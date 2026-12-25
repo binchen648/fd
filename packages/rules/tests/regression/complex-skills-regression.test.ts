@@ -142,8 +142,6 @@ const strongServantAbilityIds = [
   'sc-artoria-alt-2.angra-mainyu-embrace',
   'sc-artoria-alt-2.forbid-noble-phantasm-when-low-mana',
   'sc-artoria-alt-3.noble-bloom',
-  'sc-artoria-alt-3.noble-bloom.settle',
-  'sc-artoria-alt-3.noble-bloom-extra-vp',
   'sc-artoria-alt-3.magic-resistance',
   'sc-artoriac-1.true-name-release',
   'sc-artoriac-1.residual-special-power-bonus',
@@ -753,7 +751,7 @@ describe('complex servant skill regressions', () => {
     expect(raw.cards.flatMap((card) => card.abilities).map((ability) => ability.id)).toContain('sc-artoria-alt-1.ignore-situation-restrictions');
   });
 
-  it('keeps Artoria Alter Noble Bloom as a combat-phase declaration with no immediate VP and one use per round', () => {
+  it('rejects Artoria Alter Noble Bloom without a genuine qualifying NP', () => {
     const raw = archive('data/authoring/servants/servant.artoria-alt.json');
     const state = setup(raw, { servantId: raw.id, phase: 'battle' });
     const resistance = add(state, 'servant.artoria-alt.skill.sc-artoria-alt-3', 'skill');
@@ -761,8 +759,8 @@ describe('complex servant skill regressions', () => {
     const legal = () => rules.getLegalActions(state, 'p1').find((candidate) =>
       candidate.type === 'activate_ability' && candidate.cardInstanceId === resistance &&
       candidate.abilityId === 'sc-artoria-alt-3.noble-bloom');
-    expect(legal()).toBeTruthy();
-    expect(rules.dispatchAbilityCommand(state, 'p1', legal()!).ok).toBe(true);
+    expect(legal()).toBeUndefined();
+    expect(activate(state,resistance,'sc-artoria-alt-3.noble-bloom').ok).toBe(false);
     expect(state.players[0]!.vp).toBe(before);
     expect(legal()).toBeUndefined();
   });

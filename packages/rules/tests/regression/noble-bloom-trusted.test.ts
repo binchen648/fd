@@ -1,4 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import { listEventRuleCandidates, moveEventRuleCandidates } from '../../src/ability/event-rule';
+import { WITCH_RANK_EVENT, WITCH_RANK_POWER } from '../../src/ability/event-witch-rank';
+import { resolveBattlefield } from '../../src/core/combat-resolver';
 import { advanceAbilityPhase } from '../../src/ability/interpreter';
 import { createMatchSession, restoreMatchSession } from '../../src/match-session';
 import { humans, referenceSevenMasters, type Session } from '../acceptance/seven-roster-test-helpers';
@@ -40,7 +43,7 @@ function finishOpening(table: Session) {
   }
 }
 
-function setup(c: BloomCase, options: { opponent?: { servant: string; np: string }; remote?: { np: string } } = {}) {
+function setup(c: BloomCase, options: { opponent?: { servant: string; np: string }; remote?: { np: string }; phantom?: boolean } = {}) {
   const masters = c.master ? [c.master, ...referenceSevenMasters.slice(1)] : referenceSevenMasters;
   const opponentServant = options.opponent?.servant ?? (c.key === 'sion-support' ? 'servant.medusa' : 'servant.iskandar');
   const otherServants = ['servant.artoria-alt', 'servant.medusa', 'servant.iskandar', 'servant.kintoki', 'servant.tomoe', 'servant.achilles', 'servant.ereshkigal', 'servant.drake']
@@ -50,6 +53,7 @@ function setup(c: BloomCase, options: { opponent?: { servant: string; np: string
     seed: 7331,
     humanPlayerIds: humans,
     startingMasterIds: masters,
+    ...(options.phantom ? {preserveRosterOrder:true} : {}),
     startingServantIds: [c.servant, opponentServant, ...otherServants].slice(0, 7),
   });
   finishOpening(table);
@@ -97,6 +101,15 @@ function setup(c: BloomCase, options: { opponent?: { servant: string; np: string
     send(who, { type: 'stage_attack_card', cardInstanceId: supplement!.cardInstanceId, faceDown: !!supplement!.faceDown });
     send(who, { type: 'confirm_staged_attack' });
   };
+  if(options.phantom) {
+    advanceAbilityPhase(state,'advance',1);
+    state.round.prioritySeat=state.players.find(p=>p.id===actor.id)!.seat;
+    const source=state.cards.find(card=>card.ownerPlayerId===actor.id&&card.definitionId==='master.alice.skill.s1')!;
+    send(actor.id,{type:'activate_ability',cardInstanceId:source.instanceId,abilityId:'alice.s1.deploy'});
+    const d=state.abilityRuntime!.pendingDecision!;
+    expect(d.candidates).toContain('shinto');
+    send(actor.id,{type:'choose_target',decisionId:d.id,selectedIds:['shinto']});
+  }
   advanceAbilityPhase(state, 'action', 1);
   stage(actor.id, c.np);
   if (options.opponent) stage(rival.id, options.opponent.np);
@@ -117,18 +130,29 @@ function activateAndResolve(c: BloomCase, options: Parameters<typeof setup>[1] =
   const before = ctx.state.players.find(p => p.id === ctx.actorId)!.vp;
   const action = ctx.table.getPlayerView(ctx.actorId).legalActions.find(a =>
     a.type === 'activate_ability' && a.cardInstanceId === ctx.classSource && a.abilityId === c.ability);
-  expect(action, JSON.stringify(ctx.table.getPlayerView(ctx.actorId).legalActions)).toBeDefined();
-  ctx.send(ctx.actorId, action as never);
-  expect(ctx.state.players.find(p => p.id === ctx.actorId)!.vp).toBe(before);
+  const expected=options.opponent ? 0 : c.reward;
+  if(expected) {
+    expect(action, JSON.stringify(ctx.table.getPlayerView(ctx.actorId).legalActions)).toBeDefined();
+    ctx.send(ctx.actorId, action as never);
+    expect(ctx.table.state.players.find(p=>p.id===ctx.actorId)!.vp).toBe(before+expected);
+  } else {
+    expect(action).toBeUndefined();
+    const rejection=ctx.table.dispatchPlayerAction(ctx.actorId,{type:'activate_ability',cardInstanceId:ctx.classSource,abilityId:c.ability});
+    expect(rejection.ok).toBe(false);
+    expect(ctx.table.state.players.find(p=>p.id===ctx.actorId)!.vp).toBe(before);
+  }
+  expect(nobleBloomAward(ctx.table.state, ctx.classSource)).toBe(expected);
   expect(ctx.table.getPlayerView(ctx.actorId).legalActions.some(a =>
     a.type === 'activate_ability' && a.cardInstanceId === ctx.classSource && a.abilityId === c.ability)).toBe(false);
   const restored = restoreMatchSession(ctx.table.serializeSession(), persistence);
+  expect(nobleBloomAward(restored.state,ctx.classSource)).toBe(expected);
+  expect(restored.dispatchPlayerAction(ctx.actorId,{type:'activate_ability',cardInstanceId:ctx.classSource,abilityId:c.ability}).ok).toBe(false);
   (restored as unknown as { resolveBattlePhase(): void }).resolveBattlePhase();
   return { ...ctx, restored, before };
 }
 
-describe('Noble Bloom unified combat declaration and trusted battle result', () => {
-  it.each(cases)('$key declares in combat and auto-awards after the trusted battle result', (c) => {
+describe('Noble Bloom immediate combat activation and trusted battle result', () => {
+  it.each(cases)('$key awards immediately in combat and never again after the trusted battle result', (c) => {
     const { restored, classSource } = activateAndResolve(c);
     expect(nobleBloomAward(restored.state, classSource)).toBe(c.reward);
     expect(restored.state.abilityRuntime!.responseWindows.filter(w => w.choices.some(choice =>
@@ -168,4 +192,68 @@ describe('Noble Bloom unified combat declaration and trusted battle result', () 
     advanceAbilityPhase(state, 'preparation', 2);
     expect(state.abilityRuntime!.noblePhantasmCostsThisRound).toEqual({});
   });
+});
+
+// Official events read current VP during combat and freeze only the final result.
+it.each([WITCH_RANK_EVENT,'event.moon_holy_grail.goddess_transformation'])('recalculates %s after a real Noble Bloom award',eventId=>{
+  const c=cases[6]!; const ctx=setup(c);
+  const {table,actorId,rivalId,classSource}=ctx;
+  const state=table.state;
+  for(const p of state.players){
+    p.vp=p.id===actorId?1:p.id===rivalId?2:10;
+    // Keep mana below the cap to observe the one-time opening grant.
+    p.mana=4;
+  }
+  state.eventDeck.unshift(eventId);
+  const pack=state.abilityRuntime!.pack;
+  const entry=listEventRuleCandidates(state,pack,['event_deck']).find(e=>e.eventCardId===eventId)!;
+  expect(entry).toBeDefined();
+  moveEventRuleCandidates(state,pack,[entry.token],'event_battlefield',{locationId:'miyama_town',visibility:'public'});
+  const manaBefore=state.players.find(p=>p.id===actorId)!.mana;
+  advanceAbilityPhase(state,'battle',1);
+  state.round.prioritySeat=state.players.find(p=>p.id===actorId)!.seat;
+  const witch=eventId===WITCH_RANK_EVENT;
+  const modifiers=(t:Session)=>t.getPlayerView(actorId).battlePowerBreakdownsByPlayer![actorId]!.modifiers;
+  const power=(t:Session)=>modifiers(t).filter(m=>witch?m.label===WITCH_RANK_POWER:m.source==='event'&&m.label.startsWith(eventId+'.')).reduce((sum,m)=>sum+m.value,0);
+  const terrain=(t:Session)=>modifiers(t).filter(m=>m.label.endsWith('.base_terrain_bonus')).reduce((sum,m)=>sum+m.value,0);
+  expect(power(table)).toBe(witch?3:9);
+  if(witch) expect(terrain(table)).toBe(3);
+  const manaAfterStart=table.state.players.find(p=>p.id===actorId)!.mana;
+  if(witch)expect(manaAfterStart).toBe(manaBefore+3);
+  ctx.send(actorId,{type:'activate_ability',cardInstanceId:classSource,abilityId:c.ability});
+  expect(nobleBloomAward(table.state,classSource)).toBe(2);
+  expect(power(table)).toBe(witch?2:7);
+  if(witch)expect(terrain(table)).toBe(2);
+  expect(table.state.players.find(p=>p.id===actorId)!.mana).toBe(manaAfterStart);
+  const restored=restoreMatchSession(table.serializeSession(),persistence);
+  expect(power(restored)).toBe(witch?2:7);
+  expect(restored.state.players.find(p=>p.id===actorId)!.mana).toBe(manaAfterStart);
+  const final=resolveBattlefield(restored.state,{battlefieldId:'miyama_town'}).nextState.battleResults.at(-1)!;
+  expect(final.participantBreakdowns.find(p=>p.playerId===actorId)!.modifiers.filter(m=>witch?m.label===WITCH_RANK_POWER:m.label.startsWith(eventId+'.')).reduce((sum,m)=>sum+m.value,0)).toBe(witch?2:7);
+});
+
+it.each([false,true])('Alice resolves one qualifying battlefield, including a phantom-only result (%s)',phantomOnly=>{
+  const c={...cases[1]!,master:'master.alice'};
+  const ctx=setup(c,{phantom:true,...(phantomOnly?{opponent:{servant:'servant.iskandar',np:'servant.iskandar.skill.sc-iskandar-np'}}:{})});
+  const {table,actorId,classSource}=ctx;
+  advanceAbilityPhase(table.state,'battle',1);
+  table.state.round.prioritySeat=table.state.players.find(p=>p.id===actorId)!.seat;
+  const command={type:'activate_ability' as const,cardInstanceId:classSource,abilityId:c.ability};
+  expect(table.getPlayerView(actorId).legalActions).toContainEqual(expect.objectContaining(command));
+  ctx.send(actorId,command);
+  if(phantomOnly) {
+    expect(table.state.abilityRuntime!.pendingDecision).toBeUndefined();
+    expect(nobleBloomAward(table.state,classSource)).toBe(2);
+  } else {
+    const d=table.state.abilityRuntime!.pendingDecision!;
+    expect(d.target.id).toBe('alice_ability_battlefield');
+    expect(d.candidates).toEqual(['miyama_town','shinto']);
+    expect(nobleBloomAward(table.state,classSource)).toBe(0);
+    const restored=restoreMatchSession(table.serializeSession(),persistence);
+    const choose={type:'choose_target' as const,decisionId:d.id,selectedIds:['shinto']};
+    expect(restored.dispatchPlayerAction(actorId,choose).ok).toBe(true);
+    expect(nobleBloomAward(restored.state,classSource)).toBe(2);
+    expect(restored.dispatchPlayerAction(actorId,command).ok).toBe(false);
+    expect(nobleBloomAward(restored.state,classSource)).toBe(2);
+  }
 });

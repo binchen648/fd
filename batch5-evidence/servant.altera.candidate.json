@@ -113,62 +113,12 @@
                   "zone": "attack_area"
                 }
               ]
-            }
-          ],
-          "limit": {},
-          "effects": [],
-          "execution": {
-            "mode": "automatic",
-            "allowedOperations": []
-          },
-          "targets": [],
-          "cost": [],
-          "creates": [],
-          "ruleModifiers": [],
-          "lifecycle": {},
-          "visibility": {}
-        },
-        {
-          "id": "sc-altera-3.noble-bloom.settle",
-          "kind": "forced_trigger",
-          "printedClause": "宝具绽放-被动/战斗阶段：若你于本回合打出了你战斗中魔力消耗最高的宝具攻击，获得1点战果。\n若其消耗≥4，你额外获得1点战果。",
-          "activation": {
-            "trigger": "after_battle_result_determined"
-          },
-          "conditions": [
-            {
-              "type": "source_phase_ability_used_this_round",
-              "abilityId": "sc-altera-3.noble-bloom"
-            },
-            {
-              "type": "or",
-              "conditions": [
-                {
-                  "type": "source_card_in_zone",
-                  "zone": "hand"
-                },
-                {
-                  "type": "source_card_in_zone",
-                  "zone": "skill"
-                },
-                {
-                  "type": "source_card_in_zone",
-                  "zone": "attack_area"
-                }
-              ]
             },
             {
               "type": "controller_played_highest_cost_noble_phantasm_in_battle_this_round"
             }
           ],
-          "targets": [],
-          "cost": [],
-          "creates": [],
-          "ruleModifiers": [],
-          "lifecycle": {},
-          "responseWindow": {},
           "limit": {},
-          "visibility": {},
           "effects": [
             {
               "type": "branch",
@@ -201,7 +151,13 @@
           "execution": {
             "mode": "automatic",
             "allowedOperations": []
-          }
+          },
+          "targets": [],
+          "cost": [],
+          "creates": [],
+          "ruleModifiers": [],
+          "lifecycle": {},
+          "visibility": {}
         },
         {
           "id": "sc-altera-3.magic-resistance",

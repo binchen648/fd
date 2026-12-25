@@ -4597,13 +4597,35 @@ function nobleBloomBattleHighestPaidNp(s: GameState, actor: string, event: Abili
       proof.battleId !== event.battleId || proof.battlefieldId !== event.battlefieldId ||
       proof.resultId !== event.resultId || !doHasProcessedEvent(r.processedEvents, proof.resultId) ||
       !proof.battleParticipantIds.includes(actor)) return undefined;
-  return highestOwnPaidNpAtBattle(s, actor, proof);
+  return highestOwnPaidNpAtBattle(s, actor, nobleBloomTrustedParticipants(s, proof));
 }
-function highestOwnPaidNpAtBattle(s:GameState,actor:string,proof:NonNullable<AbilityRuntime['trustedBattleResultSnapshots']>[string]):number|undefined {
-  const r=runtime(s),round=s.round.roundNumber,terminal=r.pendingBattleTerminalEvent;
+
+function nobleBloomTrustedParticipants(s:GameState,proof:NonNullable<AbilityRuntime['trustedBattleResultSnapshots']>[string]):Set<string> {
+  const terminal=runtime(s).pendingBattleTerminalEvent;
   const battle = terminal?.battlePhaseResolutionId === proof.battlePhaseResolutionId && terminal?.resultIds?.includes(proof.resultId)
     ? terminal.battleOutcomes?.find(row => row.battlefieldId === proof.battlefieldId) : undefined;
-  const participants = new Set(battle?.participantPlayerIds ?? proof.battleParticipantIds);
+  return new Set(battle?.participantPlayerIds ?? proof.battleParticipantIds);
+}
+
+function nobleBloomHighestPaidNp(s:GameState,ctx:EffectContext):number|undefined {
+  // Legacy triggers require trusted results; live declarations use the current battlefield.
+  if(ctx.event) return nobleBloomBattleHighestPaidNp(s,ctx.controllerId,ctx.event);
+  const a=definition(s,ctx.sourceCardId)?.abilities.find(entry=>entry.id===ctx.abilityId);
+  if(!a || phase(s)!=='combat' || classifyAbilityInteraction(a).kind!=='phase_activation' ||
+      !a.conditions.some(c=>c.type==='controller_played_highest_cost_noble_phantasm_in_battle_this_round')) return undefined;
+  const origins=ctx.aliceLocationId ? [ctx.aliceLocationId] : aliceOriginsForAbility(s,ctx.controllerId,a);
+  const contexts=origins.length ? origins.map(location=>({...ctx,aliceLocationId:location})) : [ctx];
+  let highest: number|undefined;
+  for(const scoped of contexts) {
+    const participants=new Set(selectorPlayerIds(s,scoped,'battle_participants_at_current_battlefield')??[]);
+    const paid=highestOwnPaidNpAtBattle(s,ctx.controllerId,participants);
+    if(paid!==undefined)highest=highest===undefined?paid:Math.max(highest,paid);
+  }
+  return highest;
+}
+
+function highestOwnPaidNpAtBattle(s:GameState,actor:string,participants:ReadonlySet<string>):number|undefined {
+  const r=runtime(s),round=s.round.roundNumber;
   if (!participants.has(actor)) return undefined;
   let highest = -1, own = -1;
   for (const instance of s.cards) {
@@ -5214,9 +5236,9 @@ function condition(s: GameState, ctx: EffectContext, c: RuleNode): boolean {
     case 'selected_count_at_least': return (ctx.selections[str(c.targetRef)] ?? []).length >= Number(c.value ?? 1);
     case 'choice_is': return (ctx.selections[str(c.choiceId)] ?? []).includes(str(c.value));
     case 'controller_played_highest_cost_noble_phantasm_in_battle_this_round':
-      return nobleBloomBattleHighestPaidNp(s, ctx.controllerId, ctx.event) !== undefined;
+      return nobleBloomHighestPaidNp(s, ctx) !== undefined;
     case 'highest_cost_noble_phantasm_cost_at_least': {
-      const cost = nobleBloomBattleHighestPaidNp(s, ctx.controllerId, ctx.event);
+      const cost = nobleBloomHighestPaidNp(s, ctx);
       return cost !== undefined && cost >= Number(c.value ?? 0);
     }
     case 'source_phase_ability_used_this_round': {
@@ -10168,6 +10190,8 @@ function aliceArrowMove(a:AuthoringAbility):boolean {
     nodes(target.constraints).some(c=>c.type==='reachable_along_arrows'&&c.maxSteps===1);
 }
 function aliceSupportsLocationChoice(a:AuthoringAbility|undefined):boolean {
+  if(a && classifyAbilityInteraction(a).kind==='phase_activation' && a.execution.mode==='automatic' &&
+      a.conditions.some(c=>c.type==='controller_played_highest_cost_noble_phantasm_in_battle_this_round')) return true;
   return a?.kind==='phase_action' && a.execution.mode==='automatic' &&
     (a.id==='basic.luck.immune-to-defeat' || aliceArrowMove(a) || a.targets.some(t=>t.type==='player' && (alicePhaseLocationSelectors.has(str(t.selector)) ||
       nodes(t.constraints).some(c=>c.type==='same_battlefield_as_controller'))));
@@ -10312,7 +10336,7 @@ function aliceBloomPaid(s:GameState,actor:string,evt:AbilityEvent|undefined):num
   if(!proof||evt?.id!==proof.resultId||evt.type!=='after_battle_result_determined'||
      evt.battleId!==proof.battleId||evt.battlefieldId!==proof.battlefieldId||
      evt.battlePhaseResolutionId!==proof.battlePhaseResolutionId||!doHasProcessedEvent(r.processedEvents, proof.resultId))return undefined;
-  return highestOwnPaidNpAtBattle(s,actor,proof);
+  return highestOwnPaidNpAtBattle(s,actor,nobleBloomTrustedParticipants(s,proof));
 }
 function aliceOutcomeProof(s:GameState,row:AliceOutcomeChoice,evt:AbilityEvent):boolean {
   const a=restoredAbility(s,row.source,row.ability),r=runtime(s);

@@ -43342,41 +43342,12 @@
           {
             "id": "sion.new-chaldea.magic-resistance-saber.noble-bloom",
             "kind": "passive",
-            "printedClause": "【宝具绽放】被动/战斗阶段：若你于本回合打出了魔耗最高的宝具攻击，获1战果。",
+            "printedClause": "【宝具绽放】被动/战斗阶段：若你于本回合打出了魔耗最高的宝具攻击，获1战果。\n若其消耗≥4，额外获1战果。",
             "activation": {
               "phase": "combat",
               "opens": "controller_combat_action_window"
             },
-            "conditions": [],
-            "targets": [],
-            "effects": [],
-            "cost": [],
-            "ruleModifiers": [],
-            "creates": [],
-            "lifecycle": {},
-            "responseWindow": {
-              "order": "turn_order",
-              "passBehavior": "decline_this_window"
-            },
-            "limit": {},
-            "visibility": {},
-            "execution": {
-              "mode": "automatic",
-              "allowedOperations": []
-            }
-          },
-          {
-            "id": "sion.new-chaldea.magic-resistance-saber.noble-bloom.settle",
-            "kind": "forced_trigger",
-            "printedClause": "【宝具绽放】被动/战斗阶段：若你于本回合打出了魔耗最高的宝具攻击，获1战果。",
-            "activation": {
-              "trigger": "after_battle_result_determined"
-            },
             "conditions": [
-              {
-                "type": "source_phase_ability_used_this_round",
-                "abilityId": "sion.new-chaldea.magic-resistance-saber.noble-bloom"
-              },
               {
                 "type": "controller_played_highest_cost_noble_phantasm_in_battle_this_round"
               }
@@ -43384,52 +43355,31 @@
             "targets": [],
             "effects": [
               {
-                "type": "adjust_victory_points",
-                "player": "controller",
-                "amount": 1
-              }
-            ],
-            "cost": [],
-            "ruleModifiers": [],
-            "creates": [],
-            "lifecycle": {},
-            "responseWindow": {
-              "order": "turn_order",
-              "passBehavior": "decline_this_window"
-            },
-            "limit": {},
-            "visibility": {},
-            "execution": {
-              "mode": "automatic",
-              "allowedOperations": []
-            }
-          },
-          {
-            "id": "sion.new-chaldea.magic-resistance-saber.noble-bloom-extra-vp",
-            "kind": "forced_trigger",
-            "printedClause": "若其消耗≥4，额外获1战果。",
-            "activation": {
-              "trigger": "after_battle_result_determined"
-            },
-            "conditions": [
-              {
-                "type": "source_phase_ability_used_this_round",
-                "abilityId": "sion.new-chaldea.magic-resistance-saber.noble-bloom"
-              },
-              {
-                "type": "controller_played_highest_cost_noble_phantasm_in_battle_this_round"
-              },
-              {
-                "type": "highest_cost_noble_phantasm_cost_at_least",
-                "value": 4
-              }
-            ],
-            "targets": [],
-            "effects": [
-              {
-                "type": "adjust_victory_points",
-                "player": "controller",
-                "amount": 1
+                "type": "branch",
+                "branches": [
+                  {
+                    "if": {
+                      "type": "highest_cost_noble_phantasm_cost_at_least",
+                      "value": 4
+                    },
+                    "then": [
+                      {
+                        "type": "adjust_victory_points",
+                        "player": "controller",
+                        "amount": 2
+                      }
+                    ]
+                  },
+                  {
+                    "else": [
+                      {
+                        "type": "adjust_victory_points",
+                        "player": "controller",
+                        "amount": 1
+                      }
+                    ]
+                  }
+                ]
               }
             ],
             "cost": [],
@@ -47798,41 +47748,12 @@
           {
             "id": "sc-artoria-alt-3.noble-bloom",
             "kind": "passive",
-            "printedClause": "宝具绽放-被动/战斗阶段：若你于本回合打出了你战斗中魔力消耗最高的宝具攻击，获得1点战果。",
+            "printedClause": "宝具绽放-被动/战斗阶段：若你于本回合打出了你战斗中魔力消耗最高的宝具攻击，获得1点战果。\n若其消耗≥4，你额外获得1点战果。",
             "activation": {
               "phase": "combat",
               "opens": "controller_combat_action_window"
             },
-            "conditions": [],
-            "targets": [],
-            "effects": [],
-            "cost": [],
-            "ruleModifiers": [],
-            "creates": [],
-            "lifecycle": {},
-            "responseWindow": {
-              "order": "turn_order",
-              "passBehavior": "decline_this_window"
-            },
-            "limit": {},
-            "visibility": {},
-            "execution": {
-              "mode": "automatic",
-              "allowedOperations": []
-            }
-          },
-          {
-            "id": "sc-artoria-alt-3.noble-bloom.settle",
-            "kind": "forced_trigger",
-            "printedClause": "宝具绽放-被动/战斗阶段：若你于本回合打出了你战斗中魔力消耗最高的宝具攻击，获得1点战果。",
-            "activation": {
-              "trigger": "after_battle_result_determined"
-            },
             "conditions": [
-              {
-                "type": "source_phase_ability_used_this_round",
-                "abilityId": "sc-artoria-alt-3.noble-bloom"
-              },
               {
                 "type": "controller_played_highest_cost_noble_phantasm_in_battle_this_round"
               }
@@ -47840,52 +47761,31 @@
             "targets": [],
             "effects": [
               {
-                "type": "adjust_victory_points",
-                "player": "controller",
-                "amount": 1
-              }
-            ],
-            "cost": [],
-            "ruleModifiers": [],
-            "creates": [],
-            "lifecycle": {},
-            "responseWindow": {
-              "order": "turn_order",
-              "passBehavior": "decline_this_window"
-            },
-            "limit": {},
-            "visibility": {},
-            "execution": {
-              "mode": "automatic",
-              "allowedOperations": []
-            }
-          },
-          {
-            "id": "sc-artoria-alt-3.noble-bloom-extra-vp",
-            "kind": "forced_trigger",
-            "printedClause": "若其消耗≥4，你额外获得1点战果。",
-            "activation": {
-              "trigger": "after_battle_result_determined"
-            },
-            "conditions": [
-              {
-                "type": "source_phase_ability_used_this_round",
-                "abilityId": "sc-artoria-alt-3.noble-bloom"
-              },
-              {
-                "type": "controller_played_highest_cost_noble_phantasm_in_battle_this_round"
-              },
-              {
-                "type": "highest_cost_noble_phantasm_cost_at_least",
-                "value": 4
-              }
-            ],
-            "targets": [],
-            "effects": [
-              {
-                "type": "adjust_victory_points",
-                "player": "controller",
-                "amount": 1
+                "type": "branch",
+                "branches": [
+                  {
+                    "if": {
+                      "type": "highest_cost_noble_phantasm_cost_at_least",
+                      "value": 4
+                    },
+                    "then": [
+                      {
+                        "type": "adjust_victory_points",
+                        "player": "controller",
+                        "amount": 2
+                      }
+                    ]
+                  },
+                  {
+                    "else": [
+                      {
+                        "type": "adjust_victory_points",
+                        "player": "controller",
+                        "amount": 1
+                      }
+                    ]
+                  }
+                ]
               }
             ],
             "cost": [],
@@ -70428,41 +70328,12 @@
           {
             "id": "sc-arthur-3.noble-bloom",
             "kind": "passive",
-            "printedClause": "宝具绽放-被动/战斗阶段：若你于本回合打出了你战斗中魔力消耗最高的宝具攻击，获得1点战果。",
+            "printedClause": "宝具绽放-被动/战斗阶段：若你于本回合打出了你战斗中魔力消耗最高的宝具攻击，获得1点战果。\n若其消耗≥4，你额外获得1点战果。",
             "activation": {
               "phase": "combat",
               "opens": "controller_combat_action_window"
             },
-            "conditions": [],
-            "targets": [],
-            "effects": [],
-            "cost": [],
-            "ruleModifiers": [],
-            "creates": [],
-            "lifecycle": {},
-            "responseWindow": {
-              "order": "turn_order",
-              "passBehavior": "decline_this_window"
-            },
-            "limit": {},
-            "visibility": {},
-            "execution": {
-              "mode": "automatic",
-              "allowedOperations": []
-            }
-          },
-          {
-            "id": "sc-arthur-3.noble-bloom.settle",
-            "kind": "forced_trigger",
-            "printedClause": "宝具绽放-被动/战斗阶段：若你于本回合打出了你战斗中魔力消耗最高的宝具攻击，获得1点战果。",
-            "activation": {
-              "trigger": "after_battle_result_determined"
-            },
             "conditions": [
-              {
-                "type": "source_phase_ability_used_this_round",
-                "abilityId": "sc-arthur-3.noble-bloom"
-              },
               {
                 "type": "controller_played_highest_cost_noble_phantasm_in_battle_this_round"
               }
@@ -70470,52 +70341,31 @@
             "targets": [],
             "effects": [
               {
-                "type": "adjust_victory_points",
-                "player": "controller",
-                "amount": 1
-              }
-            ],
-            "cost": [],
-            "ruleModifiers": [],
-            "creates": [],
-            "lifecycle": {},
-            "responseWindow": {
-              "order": "turn_order",
-              "passBehavior": "decline_this_window"
-            },
-            "limit": {},
-            "visibility": {},
-            "execution": {
-              "mode": "automatic",
-              "allowedOperations": []
-            }
-          },
-          {
-            "id": "sc-arthur-3.noble-bloom-extra-vp",
-            "kind": "forced_trigger",
-            "printedClause": "若其消耗≥4，你额外获得1点战果。",
-            "activation": {
-              "trigger": "after_battle_result_determined"
-            },
-            "conditions": [
-              {
-                "type": "source_phase_ability_used_this_round",
-                "abilityId": "sc-arthur-3.noble-bloom"
-              },
-              {
-                "type": "controller_played_highest_cost_noble_phantasm_in_battle_this_round"
-              },
-              {
-                "type": "highest_cost_noble_phantasm_cost_at_least",
-                "value": 4
-              }
-            ],
-            "targets": [],
-            "effects": [
-              {
-                "type": "adjust_victory_points",
-                "player": "controller",
-                "amount": 1
+                "type": "branch",
+                "branches": [
+                  {
+                    "if": {
+                      "type": "highest_cost_noble_phantasm_cost_at_least",
+                      "value": 4
+                    },
+                    "then": [
+                      {
+                        "type": "adjust_victory_points",
+                        "player": "controller",
+                        "amount": 2
+                      }
+                    ]
+                  },
+                  {
+                    "else": [
+                      {
+                        "type": "adjust_victory_points",
+                        "player": "controller",
+                        "amount": 1
+                      }
+                    ]
+                  }
+                ]
               }
             ],
             "cost": [],
@@ -73411,41 +73261,12 @@
           {
             "id": "sc-saber-1.noble-bloom",
             "kind": "passive",
-            "printedClause": "【宝具绽放】被动/战斗阶段：若你于本回合打出了魔耗最高的宝具攻击，获1战果。",
+            "printedClause": "【宝具绽放】被动/战斗阶段：若你于本回合打出了魔耗最高的宝具攻击，获1战果。\n若其消耗≥4，额外获1战果。",
             "activation": {
               "phase": "combat",
               "opens": "controller_combat_action_window"
             },
-            "conditions": [],
-            "targets": [],
-            "effects": [],
-            "cost": [],
-            "ruleModifiers": [],
-            "creates": [],
-            "lifecycle": {},
-            "responseWindow": {
-              "order": "turn_order",
-              "passBehavior": "decline_this_window"
-            },
-            "limit": {},
-            "visibility": {},
-            "execution": {
-              "mode": "automatic",
-              "allowedOperations": []
-            }
-          },
-          {
-            "id": "sc-saber-1.noble-bloom.settle",
-            "kind": "forced_trigger",
-            "printedClause": "【宝具绽放】被动/战斗阶段：若你于本回合打出了魔耗最高的宝具攻击，获1战果。",
-            "activation": {
-              "trigger": "after_battle_result_determined"
-            },
             "conditions": [
-              {
-                "type": "source_phase_ability_used_this_round",
-                "abilityId": "sc-saber-1.noble-bloom"
-              },
               {
                 "type": "controller_played_highest_cost_noble_phantasm_in_battle_this_round"
               }
@@ -73453,52 +73274,31 @@
             "targets": [],
             "effects": [
               {
-                "type": "adjust_victory_points",
-                "player": "controller",
-                "amount": 1
-              }
-            ],
-            "cost": [],
-            "ruleModifiers": [],
-            "creates": [],
-            "lifecycle": {},
-            "responseWindow": {
-              "order": "turn_order",
-              "passBehavior": "decline_this_window"
-            },
-            "limit": {},
-            "visibility": {},
-            "execution": {
-              "mode": "automatic",
-              "allowedOperations": []
-            }
-          },
-          {
-            "id": "sc-saber-1.noble-bloom-extra-vp",
-            "kind": "forced_trigger",
-            "printedClause": "若其消耗≥4，额外获1战果。",
-            "activation": {
-              "trigger": "after_battle_result_determined"
-            },
-            "conditions": [
-              {
-                "type": "source_phase_ability_used_this_round",
-                "abilityId": "sc-saber-1.noble-bloom"
-              },
-              {
-                "type": "controller_played_highest_cost_noble_phantasm_in_battle_this_round"
-              },
-              {
-                "type": "highest_cost_noble_phantasm_cost_at_least",
-                "value": 4
-              }
-            ],
-            "targets": [],
-            "effects": [
-              {
-                "type": "adjust_victory_points",
-                "player": "controller",
-                "amount": 1
+                "type": "branch",
+                "branches": [
+                  {
+                    "if": {
+                      "type": "highest_cost_noble_phantasm_cost_at_least",
+                      "value": 4
+                    },
+                    "then": [
+                      {
+                        "type": "adjust_victory_points",
+                        "player": "controller",
+                        "amount": 2
+                      }
+                    ]
+                  },
+                  {
+                    "else": [
+                      {
+                        "type": "adjust_victory_points",
+                        "player": "controller",
+                        "amount": 1
+                      }
+                    ]
+                  }
+                ]
               }
             ],
             "cost": [],
@@ -75410,53 +75210,6 @@
               "opens": "controller_combat_action_window"
             },
             "conditions": [
-              {
-                "type": "or",
-                "conditions": [
-                  {
-                    "type": "source_card_in_zone",
-                    "zone": "hand"
-                  },
-                  {
-                    "type": "source_card_in_zone",
-                    "zone": "skill"
-                  },
-                  {
-                    "type": "source_card_in_zone",
-                    "zone": "attack_area"
-                  }
-                ]
-              }
-            ],
-            "targets": [],
-            "effects": [],
-            "cost": [],
-            "ruleModifiers": [],
-            "creates": [],
-            "lifecycle": {},
-            "responseWindow": {
-              "order": "turn_order",
-              "passBehavior": "decline_this_window"
-            },
-            "limit": {},
-            "visibility": {},
-            "execution": {
-              "mode": "automatic",
-              "allowedOperations": []
-            }
-          },
-          {
-            "id": "sc-mordred-3.noble-bloom.settle",
-            "kind": "forced_trigger",
-            "printedClause": "宝具绽放-被动/战斗阶段：若你于本回合打出了你战斗中魔力消耗最高的宝具攻击，获得1点战果。\n若其消耗≥4，你额外获得1点战果。",
-            "activation": {
-              "trigger": "after_battle_result_determined"
-            },
-            "conditions": [
-              {
-                "type": "source_phase_ability_used_this_round",
-                "abilityId": "sc-mordred-3.noble-bloom"
-              },
               {
                 "type": "or",
                 "conditions": [
@@ -84023,53 +83776,6 @@
                     "zone": "attack_area"
                   }
                 ]
-              }
-            ],
-            "targets": [],
-            "effects": [],
-            "cost": [],
-            "ruleModifiers": [],
-            "creates": [],
-            "lifecycle": {},
-            "responseWindow": {
-              "order": "turn_order",
-              "passBehavior": "decline_this_window"
-            },
-            "limit": {},
-            "visibility": {},
-            "execution": {
-              "mode": "automatic",
-              "allowedOperations": []
-            }
-          },
-          {
-            "id": "sc-bedivere-1.noble-bloom.settle",
-            "kind": "forced_trigger",
-            "printedClause": "宝具绽放-被动/战斗阶段：若你于本回合打出了你战斗中魔力消耗最高的宝具攻击，获得1点战果。\n若其消耗≥4，你额外获得1点战果。",
-            "activation": {
-              "trigger": "after_battle_result_determined"
-            },
-            "conditions": [
-              {
-                "type": "source_phase_ability_used_this_round",
-                "abilityId": "sc-bedivere-1.noble-bloom"
-              },
-              {
-                "type": "or",
-                "conditions": [
-                  {
-                    "type": "source_card_in_zone",
-                    "zone": "hand"
-                  },
-                  {
-                    "type": "source_card_in_zone",
-                    "zone": "skill"
-                  },
-                  {
-                    "type": "source_card_in_zone",
-                    "zone": "attack_area"
-                  }
-                ]
               },
               {
                 "type": "controller_played_highest_cost_noble_phantasm_in_battle_this_round"
@@ -85069,53 +84775,6 @@
               "opens": "controller_combat_action_window"
             },
             "conditions": [
-              {
-                "type": "or",
-                "conditions": [
-                  {
-                    "type": "source_card_in_zone",
-                    "zone": "hand"
-                  },
-                  {
-                    "type": "source_card_in_zone",
-                    "zone": "skill"
-                  },
-                  {
-                    "type": "source_card_in_zone",
-                    "zone": "attack_area"
-                  }
-                ]
-              }
-            ],
-            "targets": [],
-            "effects": [],
-            "cost": [],
-            "ruleModifiers": [],
-            "creates": [],
-            "lifecycle": {},
-            "responseWindow": {
-              "order": "turn_order",
-              "passBehavior": "decline_this_window"
-            },
-            "limit": {},
-            "visibility": {},
-            "execution": {
-              "mode": "automatic",
-              "allowedOperations": []
-            }
-          },
-          {
-            "id": "sc-gawain-3.noble-bloom.settle",
-            "kind": "forced_trigger",
-            "printedClause": "宝具绽放-被动/战斗阶段：若你于本回合打出了你战斗中魔力消耗最高的宝具攻击，获得1点战果。\n若其消耗≥4，你额外获得1点战果。",
-            "activation": {
-              "trigger": "after_battle_result_determined"
-            },
-            "conditions": [
-              {
-                "type": "source_phase_ability_used_this_round",
-                "abilityId": "sc-gawain-3.noble-bloom"
-              },
               {
                 "type": "or",
                 "conditions": [
@@ -87366,53 +87025,6 @@
               "opens": "controller_combat_action_window"
             },
             "conditions": [
-              {
-                "type": "or",
-                "conditions": [
-                  {
-                    "type": "source_card_in_zone",
-                    "zone": "hand"
-                  },
-                  {
-                    "type": "source_card_in_zone",
-                    "zone": "skill"
-                  },
-                  {
-                    "type": "source_card_in_zone",
-                    "zone": "attack_area"
-                  }
-                ]
-              }
-            ],
-            "targets": [],
-            "effects": [],
-            "cost": [],
-            "ruleModifiers": [],
-            "creates": [],
-            "lifecycle": {},
-            "responseWindow": {
-              "order": "turn_order",
-              "passBehavior": "decline_this_window"
-            },
-            "limit": {},
-            "visibility": {},
-            "execution": {
-              "mode": "automatic",
-              "allowedOperations": []
-            }
-          },
-          {
-            "id": "sc-altera-3.noble-bloom.settle",
-            "kind": "forced_trigger",
-            "printedClause": "宝具绽放-被动/战斗阶段：若你于本回合打出了你战斗中魔力消耗最高的宝具攻击，获得1点战果。\n若其消耗≥4，你额外获得1点战果。",
-            "activation": {
-              "trigger": "after_battle_result_determined"
-            },
-            "conditions": [
-              {
-                "type": "source_phase_ability_used_this_round",
-                "abilityId": "sc-altera-3.noble-bloom"
-              },
               {
                 "type": "or",
                 "conditions": [
@@ -91167,53 +90779,6 @@
               "opens": "controller_combat_action_window"
             },
             "conditions": [
-              {
-                "type": "or",
-                "conditions": [
-                  {
-                    "type": "source_card_in_zone",
-                    "zone": "hand"
-                  },
-                  {
-                    "type": "source_card_in_zone",
-                    "zone": "skill"
-                  },
-                  {
-                    "type": "source_card_in_zone",
-                    "zone": "attack_area"
-                  }
-                ]
-              }
-            ],
-            "targets": [],
-            "effects": [],
-            "cost": [],
-            "ruleModifiers": [],
-            "creates": [],
-            "lifecycle": {},
-            "responseWindow": {
-              "order": "turn_order",
-              "passBehavior": "decline_this_window"
-            },
-            "limit": {},
-            "visibility": {},
-            "execution": {
-              "mode": "automatic",
-              "allowedOperations": []
-            }
-          },
-          {
-            "id": "sc-saitou-1.noble-bloom.settle",
-            "kind": "forced_trigger",
-            "printedClause": "宝具绽放-被动/战斗阶段：若你于本回合打出了你战斗中魔力消耗最高的宝具攻击，获得1点战果。\n若其消耗≥4，你额外获得1点战果。",
-            "activation": {
-              "trigger": "after_battle_result_determined"
-            },
-            "conditions": [
-              {
-                "type": "source_phase_ability_used_this_round",
-                "abilityId": "sc-saitou-1.noble-bloom"
-              },
               {
                 "type": "or",
                 "conditions": [
@@ -109163,11 +108728,11 @@
       "master.goredolf": "master.goredolf.command-spell",
       "master.ryuunosuke": "master.ryuunosuke.command-spell"
     },
-    "definitionHash": "189d85ab3f6c738d6ad0b469ee498d0ab07885cd8b4e23c0975f5df5c4396461",
+    "definitionHash": "ec766328653f5817389fb29e23ead8896668c89edb34bde79d3576822a2a7680",
     "contentIdentity": {
       "packId": "fd-playtest-v1",
       "version": 1,
-      "definitionHash": "189d85ab3f6c738d6ad0b469ee498d0ab07885cd8b4e23c0975f5df5c4396461"
+      "definitionHash": "ec766328653f5817389fb29e23ead8896668c89edb34bde79d3576822a2a7680"
     },
     "sourceMap": {
       "master.kayneth.skill.double-master": {
@@ -112422,26 +111987,12 @@
         "abilityIndex": 0,
         "path": "archives[30].cards[23].abilities[0]"
       },
-      "master.sion.skill.new-chaldea.magic-resistance-saber#sion.new-chaldea.magic-resistance-saber.noble-bloom.settle": {
+      "master.sion.skill.new-chaldea.magic-resistance-saber#sion.new-chaldea.magic-resistance-saber.magic-resistance": {
         "archiveId": "master.sion",
         "archiveIndex": 30,
         "cardIndex": 23,
         "abilityIndex": 1,
         "path": "archives[30].cards[23].abilities[1]"
-      },
-      "master.sion.skill.new-chaldea.magic-resistance-saber#sion.new-chaldea.magic-resistance-saber.noble-bloom-extra-vp": {
-        "archiveId": "master.sion",
-        "archiveIndex": 30,
-        "cardIndex": 23,
-        "abilityIndex": 2,
-        "path": "archives[30].cards[23].abilities[2]"
-      },
-      "master.sion.skill.new-chaldea.magic-resistance-saber#sion.new-chaldea.magic-resistance-saber.magic-resistance": {
-        "archiveId": "master.sion",
-        "archiveIndex": 30,
-        "cardIndex": 23,
-        "abilityIndex": 3,
-        "path": "archives[30].cards[23].abilities[3]"
       },
       "master.rin.skill.s1": {
         "archiveId": "master.rin",
@@ -113134,26 +112685,12 @@
         "abilityIndex": 0,
         "path": "archives[39].cards[2].abilities[0]"
       },
-      "servant.artoria-alt.skill.sc-artoria-alt-3#sc-artoria-alt-3.noble-bloom.settle": {
+      "servant.artoria-alt.skill.sc-artoria-alt-3#sc-artoria-alt-3.magic-resistance": {
         "archiveId": "servant.artoria-alt",
         "archiveIndex": 39,
         "cardIndex": 2,
         "abilityIndex": 1,
         "path": "archives[39].cards[2].abilities[1]"
-      },
-      "servant.artoria-alt.skill.sc-artoria-alt-3#sc-artoria-alt-3.noble-bloom-extra-vp": {
-        "archiveId": "servant.artoria-alt",
-        "archiveIndex": 39,
-        "cardIndex": 2,
-        "abilityIndex": 2,
-        "path": "archives[39].cards[2].abilities[2]"
-      },
-      "servant.artoria-alt.skill.sc-artoria-alt-3#sc-artoria-alt-3.magic-resistance": {
-        "archiveId": "servant.artoria-alt",
-        "archiveIndex": 39,
-        "cardIndex": 2,
-        "abilityIndex": 3,
-        "path": "archives[39].cards[2].abilities[3]"
       },
       "servant.ereshkigal.skill.sc-ereshkigal-1": {
         "archiveId": "servant.ereshkigal",
@@ -116564,26 +116101,12 @@
         "abilityIndex": 0,
         "path": "archives[90].cards[0].abilities[0]"
       },
-      "servant.arthur.skill.sc-arthur-3#sc-arthur-3.noble-bloom.settle": {
+      "servant.arthur.skill.sc-arthur-3#sc-arthur-3.magic-resistance": {
         "archiveId": "servant.arthur",
         "archiveIndex": 90,
         "cardIndex": 0,
         "abilityIndex": 1,
         "path": "archives[90].cards[0].abilities[1]"
-      },
-      "servant.arthur.skill.sc-arthur-3#sc-arthur-3.noble-bloom-extra-vp": {
-        "archiveId": "servant.arthur",
-        "archiveIndex": 90,
-        "cardIndex": 0,
-        "abilityIndex": 2,
-        "path": "archives[90].cards[0].abilities[2]"
-      },
-      "servant.arthur.skill.sc-arthur-3#sc-arthur-3.magic-resistance": {
-        "archiveId": "servant.arthur",
-        "archiveIndex": 90,
-        "cardIndex": 0,
-        "abilityIndex": 3,
-        "path": "archives[90].cards[0].abilities[3]"
       },
       "servant.arthur.skill.sc-arthur-2": {
         "archiveId": "servant.arthur",
@@ -116976,26 +116499,12 @@
         "abilityIndex": 0,
         "path": "archives[95].cards[0].abilities[0]"
       },
-      "servant.saber.skill.sc-saber-1#sc-saber-1.noble-bloom.settle": {
+      "servant.saber.skill.sc-saber-1#sc-saber-1.magic-resistance": {
         "archiveId": "servant.saber",
         "archiveIndex": 95,
         "cardIndex": 0,
         "abilityIndex": 1,
         "path": "archives[95].cards[0].abilities[1]"
-      },
-      "servant.saber.skill.sc-saber-1#sc-saber-1.noble-bloom-extra-vp": {
-        "archiveId": "servant.saber",
-        "archiveIndex": 95,
-        "cardIndex": 0,
-        "abilityIndex": 2,
-        "path": "archives[95].cards[0].abilities[2]"
-      },
-      "servant.saber.skill.sc-saber-1#sc-saber-1.magic-resistance": {
-        "archiveId": "servant.saber",
-        "archiveIndex": 95,
-        "cardIndex": 0,
-        "abilityIndex": 3,
-        "path": "archives[95].cards[0].abilities[3]"
       },
       "servant.saber.skill.sc-saber-2": {
         "archiveId": "servant.saber",
@@ -117236,19 +116745,12 @@
         "abilityIndex": 0,
         "path": "archives[99].cards[0].abilities[0]"
       },
-      "servant.mordred.skill.sc-mordred-3#sc-mordred-3.noble-bloom.settle": {
+      "servant.mordred.skill.sc-mordred-3#sc-mordred-3.magic-resistance": {
         "archiveId": "servant.mordred",
         "archiveIndex": 99,
         "cardIndex": 0,
         "abilityIndex": 1,
         "path": "archives[99].cards[0].abilities[1]"
-      },
-      "servant.mordred.skill.sc-mordred-3#sc-mordred-3.magic-resistance": {
-        "archiveId": "servant.mordred",
-        "archiveIndex": 99,
-        "cardIndex": 0,
-        "abilityIndex": 2,
-        "path": "archives[99].cards[0].abilities[2]"
       },
       "servant.mordred.skill.sc-mordred-1": {
         "archiveId": "servant.mordred",
@@ -118443,19 +117945,12 @@
         "abilityIndex": 0,
         "path": "archives[118].cards[0].abilities[0]"
       },
-      "servant.bedivere.skill.sc-bedivere-1#sc-bedivere-1.noble-bloom.settle": {
+      "servant.bedivere.skill.sc-bedivere-1#sc-bedivere-1.magic-resistance": {
         "archiveId": "servant.bedivere",
         "archiveIndex": 118,
         "cardIndex": 0,
         "abilityIndex": 1,
         "path": "archives[118].cards[0].abilities[1]"
-      },
-      "servant.bedivere.skill.sc-bedivere-1#sc-bedivere-1.magic-resistance": {
-        "archiveId": "servant.bedivere",
-        "archiveIndex": 118,
-        "cardIndex": 0,
-        "abilityIndex": 2,
-        "path": "archives[118].cards[0].abilities[2]"
       },
       "servant.bedivere.skill.sc-bedivere-2": {
         "archiveId": "servant.bedivere",
@@ -118563,19 +118058,12 @@
         "abilityIndex": 0,
         "path": "archives[120].cards[0].abilities[0]"
       },
-      "servant.gawain.skill.sc-gawain-3#sc-gawain-3.noble-bloom.settle": {
+      "servant.gawain.skill.sc-gawain-3#sc-gawain-3.magic-resistance": {
         "archiveId": "servant.gawain",
         "archiveIndex": 120,
         "cardIndex": 0,
         "abilityIndex": 1,
         "path": "archives[120].cards[0].abilities[1]"
-      },
-      "servant.gawain.skill.sc-gawain-3#sc-gawain-3.magic-resistance": {
-        "archiveId": "servant.gawain",
-        "archiveIndex": 120,
-        "cardIndex": 0,
-        "abilityIndex": 2,
-        "path": "archives[120].cards[0].abilities[2]"
       },
       "servant.gawain.skill.sc-gawain-2": {
         "archiveId": "servant.gawain",
@@ -118877,19 +118365,12 @@
         "abilityIndex": 0,
         "path": "archives[125].cards[0].abilities[0]"
       },
-      "servant.altera.skill.sc-altera-3#sc-altera-3.noble-bloom.settle": {
+      "servant.altera.skill.sc-altera-3#sc-altera-3.magic-resistance": {
         "archiveId": "servant.altera",
         "archiveIndex": 125,
         "cardIndex": 0,
         "abilityIndex": 1,
         "path": "archives[125].cards[0].abilities[1]"
-      },
-      "servant.altera.skill.sc-altera-3#sc-altera-3.magic-resistance": {
-        "archiveId": "servant.altera",
-        "archiveIndex": 125,
-        "cardIndex": 0,
-        "abilityIndex": 2,
-        "path": "archives[125].cards[0].abilities[2]"
       },
       "servant.altera.skill.sc-altera-1": {
         "archiveId": "servant.altera",
@@ -119495,19 +118976,12 @@
         "abilityIndex": 0,
         "path": "archives[133].cards[0].abilities[0]"
       },
-      "servant.saitou.skill.sc-saitou-1#sc-saitou-1.noble-bloom.settle": {
+      "servant.saitou.skill.sc-saitou-1#sc-saitou-1.magic-resistance": {
         "archiveId": "servant.saitou",
         "archiveIndex": 133,
         "cardIndex": 0,
         "abilityIndex": 1,
         "path": "archives[133].cards[0].abilities[1]"
-      },
-      "servant.saitou.skill.sc-saitou-1#sc-saitou-1.magic-resistance": {
-        "archiveId": "servant.saitou",
-        "archiveIndex": 133,
-        "cardIndex": 0,
-        "abilityIndex": 2,
-        "path": "archives[133].cards[0].abilities[2]"
       },
       "servant.saitou.skill.sc-saitou-2": {
         "archiveId": "servant.saitou",
