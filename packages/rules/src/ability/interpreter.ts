@@ -9087,6 +9087,10 @@ function abilitySourceZoneEligible(s: GameState, source: CardInstance, a: Author
       hasCommittedFaceUpAttackPlayFact(s, source);
   }
   if (isPlayedThrudTerminal(s, source, a, event)) return true;
+  if (isAngraVergTerminalAbility(a)) {
+    return !!r.pendingBattleTerminalEvent && exactRestoreValue(event, r.pendingBattleTerminalEvent) &&
+      angraVergSourceValid(s, context(s, source.instanceId, a.id, event));
+  }
   return committedRoundEndManaPromise(s, source, a, authored, event);
 }
 
@@ -13290,7 +13294,8 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
       break;
     }
     case 'angra_verg_discard_at_battle_end': {
-      if (angraVergSourceValid(s, ctx) && r.pendingBattleTerminalEvent?.id === ctx.event?.id) {
+      if (angraVergSourceValid(s, ctx) && r.pendingBattleTerminalEvent?.id === ctx.event?.id &&
+          !angraVergDiscardReceipt(s,ctx)) {
         (r.pendingAngraVergSettlements ??= []).push(structuredClone(ctx));
       }
       break;
@@ -22568,19 +22573,48 @@ const ANGRA_VERG = 'sc-angra-1.verg-settlement';
 const ANGRA_DISCARD = 'angra-verg-discard';
 const ANGRA_WINNER = 'angra-verg-winner';
 
+function isAngraVergTerminalAbility(a: AuthoringAbility): boolean {
+  return a.id===ANGRA_VERG && a.kind==='forced_trigger' && a.execution.mode==='automatic' &&
+    exactRestoreValue(a.activation,{trigger:'after_battle_ended'}) &&
+    exactRestoreValue(a.effects,[{type:'angra_verg_discard_at_battle_end'}]);
+}
+
+// MatchSession stages every result from the single post-scoring phase barrier.
+// Once the terminal event is consumed, its complete result set is witnessed by
+// the same-round processed trusted result snapshots, not a stored choice payload.
+function angraVergTerminalResults(s:GameState,ctx:EffectContext) {
+  const r=runtime(s), phaseId='battle-phase:'+s.round.roundNumber;
+  const ids=ctx.event?.resultIds;
+  if (!Array.isArray(ids) || new Set(ids).size!==ids.length) return;
+  const facts=Object.entries(r.trustedBattleResultSnapshots??{}).filter(([,fact])=>fact.battlePhaseResolutionId===phaseId);
+  if (facts.some(([id,fact])=>id!==fact.resultId || !doHasProcessedEvent(r.processedEvents,id)) ||
+      ids.length!==facts.length || facts.some(([id])=>!ids.includes(id))) return;
+  return facts.map(([,fact])=>fact);
+}
+
 function angraVergSourceValid(s: GameState, ctx: EffectContext): boolean {
   const r=runtime(s);
   const source=s.cards.find(c=>c.instanceId===ctx.sourceCardId);
   const p=s.players.find(p=>p.id===ctx.controllerId);
-  const phaseId='battle-phase:'+s.round.roundNumber;
-  return Boolean(source && p?.status==='active' && p.servantCardId===namedServantForMeltCopy(s,source,'servant.angra') &&
-    source.definitionId==='servant.angra.skill.sc-angra-1' &&
+  const phaseId='battle-phase:'+s.round.roundNumber, arm='sc-angra-1.arm-for-battle-end';
+  // The declaration ledger survives closing and removal. The retired-source
+  // path is only for the authored physical Angra, never a new copied identity.
+  if (!source || source.zone==='outside_game' || !p || p.status!=='active' ||
+      p.servantCardId!==namedServantForMeltCopy(s,source,'servant.angra') ||
+      (source.zone==='removed_from_game' && (p.servantCardId!=='servant.angra' ||
+        (r.abilityUsage[`phase_action:${s.round.roundNumber}:${source.instanceId}:${arm}`] ?? 0) <= 0))) return false;
+  return source.definitionId==='servant.angra.skill.sc-angra-1' &&
     source.ownerPlayerId===p.id && source.controllerPlayerId===p.id &&
-    ctx.abilityId===ANGRA_VERG && definition(s,source.instanceId)?.abilities.some(a=>a.id===ANGRA_VERG &&
-      a.effects.length===1 && a.effects[0]?.type==='angra_verg_discard_at_battle_end') &&
-    r.usedAbilities[phaseAbilityUseKey(s,source.instanceId,'sc-angra-1.arm-for-battle-end')]===s.round.roundNumber &&
+    ctx.abilityId===ANGRA_VERG && definition(s,source.instanceId)?.abilities.some(isAngraVergTerminalAbility)===true &&
+    r.usedAbilities[phaseAbilityUseKey(s,source.instanceId,arm)]===s.round.roundNumber &&
     ctx.event?.type==='after_battle_ended' && ctx.event.id===phaseId+':after_battle_ended' &&
-    ctx.event.battlePhaseResolutionId===phaseId && doHasProcessedEvent(r.processedEvents, ctx.event.id));
+    ctx.event.battlePhaseResolutionId===phaseId && r.battleTerminalRefundEventId===ctx.event.id &&
+    doHasProcessedEvent(r.processedEvents, ctx.event.id) && angraVergTerminalResults(s,ctx)!==undefined;
+}
+
+function angraVergDiscardReceipt(s: GameState,ctx:EffectContext) {
+  return [...runtime(s).events].reverse().find(e=>e.type==='angra_verg_cards_discarded' &&
+    e.sourceCardId===ctx.sourceCardId && e.playerId===ctx.controllerId && node(e.details).round===String(s.round.roundNumber));
 }
 
 function angraVergHand(s: GameState, ctx: EffectContext): string[] {
@@ -22589,12 +22623,9 @@ function angraVergHand(s: GameState, ctx: EffectContext): string[] {
 }
 
 function angraVergWinners(s: GameState, ctx: EffectContext): string[] {
-  const r=runtime(s);
   const winners=new Set<string>();
-  for (const id of ctx.event?.resultIds ?? []) {
-    const fact=r.trustedBattleResultSnapshots?.[id];
-    if (!fact || !doHasProcessedEvent(r.processedEvents, id) || fact.battlePhaseResolutionId!==ctx.event?.battlePhaseResolutionId ||
-        !fact.battleParticipantIds.includes(ctx.controllerId) || !fact.loserIds.includes(ctx.controllerId) ||
+  for (const fact of angraVergTerminalResults(s,ctx)??[]) {
+    if (!fact.battleParticipantIds.includes(ctx.controllerId) || !fact.loserIds.includes(ctx.controllerId) ||
         fact.winners.includes(ctx.controllerId)) continue;
     for (const winner of fact.winners) if (winner!==ctx.controllerId && fact.battleParticipantIds.includes(winner))
       winners.add(winner);
@@ -22628,7 +22659,7 @@ function openNextAngraVerg(s: GameState): void {
   const r=runtime(s);
   while (!r.pendingDecision && !r.responseWindows.length && !r.hostRequests.length && r.pendingAngraVergSettlements?.length) {
     const ctx=r.pendingAngraVergSettlements.shift()!;
-    if (!angraVergSourceValid(s,ctx) || r.preventEffects) continue;
+    if (!angraVergSourceValid(s,ctx) || angraVergDiscardReceipt(s,ctx) || r.preventEffects) continue;
     const hand=angraVergHand(s,ctx);
     if (hand.length>4) angraVergDecision(s,ctx,ANGRA_DISCARD,hand,4,4);
     else angraVergDiscard(s,ctx,hand);
@@ -22641,7 +22672,7 @@ export function validAngraVergState(s: GameState): boolean {
   if (!r) return true;
   const queued=r.pendingAngraVergSettlements ?? [];
   if (new Set(queued.map(x=>x.sourceCardId)).size!==queued.length ||
-      !queued.every(c=>angraVergSourceValid(s,c) && !Object.keys(c.selections).length && !Object.keys(c.variables).length)) return false;
+      !queued.every(c=>angraVergSourceValid(s,c) && !angraVergDiscardReceipt(s,c) && !Object.keys(c.selections).length && !Object.keys(c.variables).length)) return false;
   const d=r.pendingDecision;
   if (!d || ![ANGRA_DISCARD,ANGRA_WINNER].includes(str(d.target.id))) return true;
   const ctx=d.context,discard=d.target.id===ANGRA_DISCARD;
@@ -22651,10 +22682,9 @@ export function validAngraVergState(s: GameState): boolean {
       !d.id.startsWith(String(d.target.id)+'-') || Object.keys(ctx.variables).length) return false;
   const legal=discard?angraVergHand(s,ctx):angraVergWinners(s,ctx);
   if (d.candidates.length!==legal.length || d.candidates.some((id,i)=>id!==legal[i])) return false;
-  if (discard) return !Object.keys(ctx.selections).length && legal.length>4;
+  if (discard) return !angraVergDiscardReceipt(s,ctx) && !Object.keys(ctx.selections).length && legal.length>4;
   const remaining=ctx.selections.angraRemaining;
-  const receipt=[...r.events].reverse().find(e=>e.type==='angra_verg_cards_discarded' && e.sourceCardId===ctx.sourceCardId &&
-    e.playerId===ctx.controllerId && node(e.details).round===String(s.round.roundNumber));
+  const receipt=angraVergDiscardReceipt(s,ctx);
   const encoded=node(receipt?.details).avengerIds;
   let actual:unknown;
   try { actual=typeof encoded==='string'?JSON.parse(encoded):null; } catch { return false; }
