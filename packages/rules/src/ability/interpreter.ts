@@ -201,7 +201,7 @@ import {
   expireBattleCloseDrawPlayAuthorityBeforeRound,
 } from './battle-close-draw-play-authority';
 import type { PendingBattleCloseDrawPlayTransaction } from './types';
-import { CHALDEAS_SWAP, maySwapMatchReveal } from './chaldeas-reveal';
+import { CHALDEAS_SWAP, matchReveal, maySwapMatchReveal } from './chaldeas-reveal';
 import { handRevealContractIssue, isRevealedHandCard, matchesRevealedHandInstance, pendingRevealedHands, validHandRevealBindings, lastHandReveal } from './revealed-hand-play';
 import { approvedAdvanceGroup, isApprovedAdvanceGroupEffect } from './advance-group-play';
 import { withPhaseReplacement, replacementId, replacementLive, replacementWasUsed, actionEndTemplate, validPhaseTemplateState, phaseSourceActive } from './phase-replacement';
@@ -23994,10 +23994,33 @@ function grantNeutralActionPhaseMana(s: GameState): void {
 
 export function advanceAbilityPhase(
   s: GameState, next: PhaseName, round = s.round.roundNumber, openingUpkeep?: OpeningUpkeepBoundary,
+  boundary?: 'advance_entry' | 'action_reveal_entry' | 'action_reveal_settle',
 ): void {
   const r = runtime(s);
   if (r.pendingDecision || r.responseWindows.length || r.hostRequests.length || battleDrawnPhaseWindow(s) || sionMoonRestartPlan(s)) reject('pending_resolution', 'Resolve the current decision before advancing');
   if (!Number.isInteger(round) || round < s.round.roundNumber) reject('invalid_round', 'Round cannot move backwards');
+  // Only the real session handoff can enter action before its hidden event reveal.
+  // Do not run phase effects until that reveal and its response have settled.
+  if (boundary) {
+    if (round !== s.round.roundNumber || openingUpkeep !== undefined ||
+        (boundary === 'advance_entry' && (s.round.activePhase !== 'preparation' || next !== 'advance')) ||
+        (boundary === 'action_reveal_entry' && (s.round.activePhase !== 'advance' || next !== 'action')) ||
+        (boundary === 'action_reveal_settle' && (s.round.activePhase !== 'action' || next !== 'action')))
+      reject('invalid_phase', 'Invalid session phase boundary');
+    if (boundary === 'action_reveal_entry') {
+      const first = orderedRoundPlayers({...s,round:{...s.round,activePhase:next}})[0];
+      if (!first) reject('invalid_phase', 'No active action player');
+      s.round.activePhase = next; s.round.prioritySeat = first.seat;
+      return;
+    }
+    if (boundary === 'action_reveal_settle') {
+      const reveal = matchReveal(s);
+      if ((reveal?.kind==='event' && reveal.placementIndex!==undefined) ||
+          s.eventPlacements.some(p=>p.locationId==='shinto' && p.visibility.scope==='hidden_until_trigger'))
+        reject('pending_resolution', 'Reveal the action event before settling phase entry');
+      if (r.abilityUsage['action-reveal-settled'] === round) return;
+    }
+  }
   const copy = cloneGameStateSharingPack(s);
   copyBattlefieldAttackOfferServerAuthority(s, copy);
   copyBattleCloseDrawPlayServerAuthority(s, copy);
@@ -24093,6 +24116,8 @@ export function advanceAbilityPhase(
   }
   if (round > s.round.roundNumber) cleanupDefinitionResourceBindingRoundState(copy, round);
   copy.round.activePhase = next; copy.round.roundNumber = round;
+  if (boundary === 'advance_entry') copy.round.prioritySeat = orderedRoundPlayers(copy)[0]!.seat;
+  if (boundary === 'action_reveal_settle') runtime(copy).abilityUsage['action-reveal-settled'] = round;
   if (round > s.round.roundNumber) {
     delete runtime(copy).effectDefeats;
     for (const arm of Object.values(runtime(copy).logicalDayCounterArms ?? {}))
@@ -24129,7 +24154,7 @@ export function advanceAbilityPhase(
     if (next === 'action') {
       grantNeutralActionPhaseMana(copy);
     }
-    if (next === 'action' && s.round.activePhase !== 'action') {
+    if (next === 'action' && (s.round.activePhase !== 'action' || boundary === 'action_reveal_settle')) {
       const r = runtime(copy);
       for (const p of copy.players) {
         if (!fujinoPhysicalInjury(copy,p.id,'head')) continue;

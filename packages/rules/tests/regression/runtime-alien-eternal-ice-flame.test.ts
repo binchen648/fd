@@ -47,3 +47,25 @@ it('uses +4 only for the authenticated Alien God role, and a hidden source stays
   state.eventPlacements[0]!.visibility={scope:'hidden_until_trigger'};
   expect(env()).toEqual([]);
 });
+
+it('grants Eternal Ice Flame bonus to production swift basic attack (card.cardq3)', () => {
+  const { state, player } = fixture();
+  const swiftId = 'card.cardq3';
+  const def = state.abilityRuntime!.pack.cards[swiftId]!;
+  expect(def.cardFace.attributes).toEqual(['迅捷']);
+  state.cards.push({
+    instanceId: swiftId,
+    definitionId: swiftId,
+    ownerPlayerId: player.id,
+    controllerPlayerId: player.id,
+    zone: 'attack_area',
+    visibility: { scope: 'public' },
+  });
+  state.abilityRuntime!.cardState[swiftId] = { active: true, faceDown: false, playedRound: state.round.roundNumber };
+
+  const env = () => cardBattleEnvironment(state, 'miyama_town', player.id, swiftId).rows.filter(row => row.payload?.sourceId === eventId);
+  expect(env()).toMatchObject([{ value: 2, eventDisclosure: { definitionId: eventId, placementLocationId: 'miyama_town', name: '无间冰焰世纪' } }]);
+
+  player.masterCardId = 'master.u-olga-marie';
+  expect(env()).toMatchObject([{ value: 4 }]);
+});

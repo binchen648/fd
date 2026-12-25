@@ -7,7 +7,7 @@ export const ETERNAL_ICE_FLAME = {
   printedReward: 4,
 } as const;
 
-const printedAttributes = new Set(['力量', '敏捷', '魔术']);
+const printedAttributes = new Set(['力量', '敏捷', '迅捷', '魔术']);
 
 export function eternalIceFlameAttackBonus(state: GameState, playerId: string, tags: readonly string[]): number {
   if (!tags.some(tag => printedAttributes.has(tag))) return 0;
