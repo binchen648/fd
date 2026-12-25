@@ -93006,7 +93006,7 @@
         "playRequirements": [
           {
             "type": "skill_zone_mana_at_least",
-            "value": 8
+            "value": 0
           }
         ],
         "abilities": [
@@ -109163,11 +109163,11 @@
       "master.goredolf": "master.goredolf.command-spell",
       "master.ryuunosuke": "master.ryuunosuke.command-spell"
     },
-    "definitionHash": "c598e7498e7015aa1028e02e5a442f9ab5d5d7412a193fba99cae9244aa2724f",
+    "definitionHash": "189d85ab3f6c738d6ad0b469ee498d0ab07885cd8b4e23c0975f5df5c4396461",
     "contentIdentity": {
       "packId": "fd-playtest-v1",
       "version": 1,
-      "definitionHash": "c598e7498e7015aa1028e02e5a442f9ab5d5d7412a193fba99cae9244aa2724f"
+      "definitionHash": "189d85ab3f6c738d6ad0b469ee498d0ab07885cd8b4e23c0975f5df5c4396461"
     },
     "sourceMap": {
       "master.kayneth.skill.double-master": {
