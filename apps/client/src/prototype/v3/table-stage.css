@@ -35,6 +35,8 @@ html:has(.v3-table-root[data-log]) {
 .v3-table-root[data-log] .v3-battlefield-stage {
   grid-area: 2 / 1;
   min-width: 0;
+  min-height: 0;
+  overflow: hidden;
   gap: var(--v3-row-gap);
 }
 /* Fixed hit markers must not create a flex row between the HUD and the map. */
@@ -47,14 +49,14 @@ html:has(.v3-table-root[data-log]) {
 .v3-table-root[data-log] .v3-stage-top-overlay {
   position: absolute;
   z-index: var(--v3-z-banner, 30);
-  top: 4px;
+  top: 0;
   left: 50%;
   transform: translateX(-50%);
   width: min(94%, 760px);
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 4px;
+  gap: 2px;
   pointer-events: none;
 }
 .v3-table-root[data-log] .v3-stage-top-overlay :is(button, a, summary, [tabindex], .v3-broadcast-pill) {
@@ -82,15 +84,15 @@ html:has(.v3-table-root[data-log]) {
   pointer-events: none;
 }
 .v3-opp-capsule__pile-slot {
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-  min-width: 74px;
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 10px;
+  font-size: 9.5px;
+  line-height: 1.15;
   color: #cbd5e1;
   font-variant-numeric: tabular-nums;
-  flex-shrink: 0;
 }
 .v3-table-root[data-log] .v3-stage-messages > * { flex-shrink: 0 }
 .v3-table-root[data-log] .v3-stage-messages :is(button, a, summary, [tabindex]) { pointer-events: auto }
