@@ -844,6 +844,15 @@ export function V3UnifiedSkillGrid({
                       {hidden ? '暗置卡牌' : card.name}
                     </button>
 
+                    {!hidden && !card.ownFaceDownSkill && card.colorTokenAttribute && (
+                      <span
+                        className="v3-color-token-badge"
+                        data-attribute={card.colorTokenAttribute}
+                        title={`【颜色】标记：${card.colorTokenAttribute}`}
+                      >
+                        颜色·{card.colorTokenAttribute}
+                      </span>
+                    )}
                     {!hidden && card.ownFaceDownSkill && <small className="v3-f05d-vcard__private-face">暗置·仅自己可见</small>}
                     {hasActiveAction && (
                       <div className="v3-f05d-vcard__actions">

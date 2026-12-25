@@ -82,20 +82,25 @@ it.each(['not-played','wrong-round','face-down','no-grant','no-receipt','no-cost
 });
 
 
-it('does not treat a real dark play later turned face up as a face-up play after restore',()=>{
+it('rejects dark staging and does not treat a historical dark fact as face-up after restore',()=>{
  const {session,s,unlock,grant}=setup();
  activate(session,'p1',grant,unlock.id);
  const row=s.cards.find(c=>c.definitionId===sword)!;
  const id=row.instanceId;
  const dark=session.getPlayerView('p1').legalActions.find(a=>a.type==='stage_attack_card'&&a.cardInstanceId===id&&a.faceDown);
- expect(dark,'ordinary dark staging must be legal in this production fixture').toBeDefined();
- dispatch(session,'p1',dark!);
+ expect(dark).toBeUndefined();
+ const before=JSON.stringify(s.abilityRuntime!.attackPlayFacts);
+ expect(session.dispatchPlayerAction('p1',{type:'stage_attack_card',cardInstanceId:id,faceDown:true}).ok).toBe(false);
+ expect(JSON.stringify(s.abilityRuntime!.attackPlayFacts)).toBe(before);
+ dispatch(session,'p1',{type:'stage_attack_card',cardInstanceId:id});
  dispatch(session,'p1',{type:'stage_attack_card',cardInstanceId:'ordinary'});
  dispatch(session,'p1',{type:'confirm_staged_attack'});
  const r=s.abilityRuntime!, facts=r.attackPlayFacts!;
  const play=facts.slice().reverse().find(f=>f.instanceId===id)!;
- expect(play).toMatchObject({round:s.round.roundNumber,playerId:'p1',definitionId:sword,faceDown:true});
- // Model a reveal, not a second play: the fact must remain dark even when current visibility and active state change.
+ expect(play).toMatchObject({round:s.round.roundNumber,playerId:'p1',definitionId:sword,faceDown:false});
+ // Bounded signed historical fixture: current rules prohibit dark staging. An older dark play fact
+ // must nevertheless never become a face-up play merely because the current card was exposed.
+ play.faceDown=true;
  r.cardState[id]!.faceDown=false;
  r.cardState[id]!.active=true;
  s.cards.find(c=>c.instanceId===id)!.visibility={scope:'public'};

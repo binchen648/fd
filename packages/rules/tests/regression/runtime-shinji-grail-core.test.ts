@@ -48,16 +48,19 @@ function setBattle(session: ReturnType<typeof setup>, battlefield: 'miyama_town'
   return projectAbilityFieldPower(session.state, battlefield, ['p1', 'p2']).get('p1');
 }
 
-it('only reveals and enables first-servant Grail Core after R8 ends, removing the Book without granting 8 VP', () => {
+it('publishes Grail Core immediately but only enables first-servant Grail Core after R8 ends, removing the Book without granting 8 VP', () => {
   const session = setup();
   expect(core(session)).toBeUndefined();
   const before = player(session, 'p1').vp;
   unlock(session);
-  expect(core(session)).toMatchObject({ zone: 'skill', visibility: { scope: 'owner_only', ownerPlayerId: 'p1' } });
+  expect(core(session)).toMatchObject({ zone: 'skill', visibility: { scope: 'public' } });
+  const activated=core(session)!.instanceId+':grail-core-activated';
+  expect(session.state.abilityRuntime!.abilityUsage[activated]).toBeUndefined();
   expect(book(session)?.zone).toBe('skill');
   expect(player(session, 'p1').vp).toBe(before);
-  expect(JSON.stringify(session.getClientProjection('p2').view)).not.toContain(cardId);
+  for(const viewer of ['p2','spectator:grail'])expect(session.getClientProjection(viewer).view.cards.some(c=>c.definitionId===cardId)).toBe(true);
   closeRound8(session);
+  expect(session.state.abilityRuntime!.abilityUsage[activated]).toBe(8);
   expect(core(session)).toMatchObject({ zone: 'skill', visibility: { scope: 'public' } });
   expect(book(session)?.zone).toBe('removed_from_game');
   expect(player(session, 'p1').vp).toBe(before);
@@ -74,9 +77,12 @@ it('does not activate when Shakespeare has departed by the end of R8', () => {
   unlock(session);
   player(session, 'p1').servantCardId = referenceSevenServants[0];
   closeRound8(session);
-  expect(core(session)?.visibility.scope).toBe('owner_only');
+  expect(core(session)?.visibility.scope).toBe('public');
+  expect(session.state.abilityRuntime!.abilityUsage[core(session)!.instanceId+':grail-core-activated']).toBeUndefined();
   expect(book(session)?.zone).toBe('skill');
   expect(player(session, 'p1').vp).toBe(10);
+  const restored=restoreMatchSession(session.serializeSession(),auth);
+  expect(setBattle(restored,'miyama_town')).toBe(0);
 });
 
 it('uses the +8 branch once for a replacement Shakespeare unlocked after R8', () => {

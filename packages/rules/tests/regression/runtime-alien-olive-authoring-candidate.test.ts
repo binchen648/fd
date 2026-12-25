@@ -32,5 +32,7 @@ it('keeps the authenticated Olive Branch consistent with formal play and grants 
   expect(oliveBranchSource(state,player.id)).toMatchObject({generatedBy:source.instanceId,zone:'skill'});
   expect(session.dispatchPlayerAction(player.id,command).ok).toBe(false);
   expect(state.cards.filter(card=>card.definitionId===id)).toHaveLength(1);
-  expect(JSON.stringify(session.getClientProjection('spectator:olive-fixture'))).not.toContain('master-ascension:'+player.id+':'+id);
+  const granted='master-ascension:'+player.id+':'+id;
+  for(const viewer of [player.id,state.players.find(p=>p.id!==player.id)!.id,'spectator:olive-fixture'])
+    expect(session.getClientProjection(viewer).view.cards.some(c=>c.instanceId===granted&&c.definitionId===id)).toBe(true);
 });

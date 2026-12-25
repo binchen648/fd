@@ -83,7 +83,7 @@ it.each(['unlock-first', 'situation-first'])('ends the real seven-seat match wit
   expect(restored.runUntilHumanInputOrRoundEnd()).toBe('match_complete');
   expect(restored.serializeSession().logs.filter(log => log.type === 'final_scoring')).toHaveLength(1);
 });
-it.each(['hidden', 'face-down', 'eliminated', 'discard', 'false-authority', 'unpublished-situation'])(
+it.each(['hidden', 'face-down', 'eliminated', 'discard', 'false-authority', 'unpublished-situation', 'creation-only', 'missing-use', 'incomplete-effects', 'duplicate-effects', 'wrong-grant'])(
   'does not issue a co-win with %s authority', mode => {
     const session = fixture(), s = session.state, pid = actor(session).id;
     if (mode === 'false-authority') {
@@ -99,6 +99,21 @@ it.each(['hidden', 'face-down', 'eliminated', 'discard', 'false-authority', 'unp
       if (mode === 'face-down') s.abilityRuntime!.cardState[src.instanceId]!.faceDown = true;
       if (mode === 'eliminated') actor(session).status = 'eliminated';
       if (mode === 'discard') src.zone = 'discard';
+      const r=s.abilityRuntime!;
+      const complete=(e:typeof r.events[number])=>e.type==='effect_resolved'&&e.sourceCardId===src.instanceId&&e.abilityId==='iliya.third-magic';
+      if (mode === 'creation-only') r.events=r.events.filter(e=>!complete(e));
+      if (mode === 'missing-use') delete r.abilityUsage[src.instanceId+':iliya.third-magic'];
+      if (mode === 'incomplete-effects') {
+        const missing=r.events.findIndex(complete);
+        expect(missing).toBeGreaterThanOrEqual(0);r.events.splice(missing,1);
+      }
+      if (mode === 'duplicate-effects') {
+        const receipt=r.events.find(complete)!;expect(receipt).toBeDefined();r.events.push({...receipt});
+      }
+      if (mode === 'wrong-grant') {
+        const creation=r.events.find(e=>e.type==='card_created'&&e.cardInstanceId===src.instanceId)!;
+        creation.abilityId='forged-unlock';
+      }
     }
     if (mode === 'unpublished-situation') s.currentSituationCardId = CUP;
     else startHeaven(session);
@@ -106,6 +121,20 @@ it.each(['hidden', 'face-down', 'eliminated', 'discard', 'false-authority', 'unp
     expect(session.serializeSession().logs.filter(log => log.type === 'final_scoring')).toHaveLength(0);
   },
 );
+
+it('preserves actual completed Third Magic through Shakespeare departure and a signed restore',()=>{
+  const session=fixture();activate(session);
+  const s=session.state,pid=actor(session).id,src=s.cards.find(c=>c.definitionId===ASCENSION)!;
+  expect(s.abilityRuntime!.abilityUsage[src.instanceId+':iliya.third-magic']).toBe(1);
+  // Bounded replacement state: the original physical unlock producer has left,
+  // but its previously completed native grant and immutable execution history persist.
+  actor(session).servantCardId='servant.artoriac';
+  s.cards.find(c=>c.instanceId===src.generatedBy)!.zone='removed_from_game';
+  const restored=restoreMatchSession(session.serializeSession(),auth);
+  startHeaven(restored);
+  expect(outcome(restored)).toMatchObject({kind:'co_winners',reason:'iliya_heavens_cup'});
+  expect(outcome(restoreMatchSession(restored.serializeSession(),auth))).toEqual(outcome(restored));
+});
 
 it.each([true,false])('uses the original Heavenly Garment and the real previous-round elimination (%s same field)', same => {
   const m = fixture(), s = m.state, pid = actor(m).id;

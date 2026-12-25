@@ -178,25 +178,25 @@ describe('Zouken default authoring archive in seven-seat rooms', () => {
     }
   });
 
-  it('shows the original ascension only when a legal movement depends on ignoring engagement', () => {
+  it('publishes the ascension on grant but still requires a legal movement to ignore engagement', () => {
     const { room, id } = createRoom();
     const self = own(room, id), peer = room.state.players.find(p => p.id !== id)!;
     self.locationId = peer.locationId = 'miyama_town';
     action(room, id, 'pending');
     expect(moves(room, id)).toHaveLength(0);
     const granted = unlock(room, id);
-    expect(granted.visibility.scope).toBe('owner_only');
+    expect(granted.visibility.scope).toBe('public');
     const candidate = moves(room, id)[0]!;
     expect(candidate).toBeDefined();
     const implicit = room.dispatchPlayerAction(id, { type: 'normal_move', locationId: 'miyama_town' });
     expect(implicit.ok).toBe(false);
-    expect(room.state.cards.find(c => c.instanceId === granted.instanceId)?.visibility.scope).toBe('owner_only');
+    expect(room.state.cards.find(c => c.instanceId === granted.instanceId)?.visibility.scope).toBe('public');
 
     const ordinary = load(room);
     for (const other of ordinary.state.players.filter(p => p.id !== id)) other.locationId = 'recon';
     const available = moves(ordinary, id)[0]!;
     expect(ordinary.dispatchPlayerAction(id, { type: 'normal_move', locationId: available.locationId }).ok).toBe(true);
-    expect(ordinary.state.cards.find(c => c.instanceId === granted.instanceId)?.visibility.scope).toBe('owner_only');
+    expect(ordinary.state.cards.find(c => c.instanceId === granted.instanceId)?.visibility.scope).toBe('public');
 
     const paid = room.dispatchPlayerAction(id, { type: 'normal_move', locationId: candidate.locationId });
     expect(paid.ok, JSON.stringify(paid.rejection)).toBe(true);

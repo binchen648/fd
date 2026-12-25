@@ -87,7 +87,7 @@ it.each([
     state.round.startingSeat = 2;
     state.round.prioritySeat = 3;
   }
-  state.players.forEach((p, i) => { p.locationId = i < 3 ? 'miyama_town' : 'recon'; p.mana = i ? 0 : 8; });
+  state.players.forEach((p, i) => { p.locationId = i < 3 ? 'miyama_town' : moves ? 'magic_workshop' : 'recon'; p.mana = i ? 0 : 8; });
   initializeAbilityRuntime(state, pack, { seed: 475 });
   function add(definitionId: string, owner: string, zone: CardInstance['zone'], active = false) {
     const instanceId = `${definitionId}:${owner}:${state.cards.length}`;
@@ -186,6 +186,16 @@ it.each([
   const window = runtime().responseWindows[0]!;
   expect(window).toBeDefined();
   roundTrip();
+  if (moves) {
+    const occupied = restoreMatchSession(session.serializeSession(), restoreOptions);
+    occupied.state.players[3]!.locationId = 'recon';
+    expect(occupied.dispatchPlayerAction('p2', { type: 'resolve_response', windowId: window.id, cardInstanceId: drawn, abilityId: RESPONSE }).ok).toBe(true);
+    const blocked = occupied.state.abilityRuntime!.pendingDecision!;
+    const before = structuredClone(occupied.state);
+    const result = occupied.dispatchPlayerAction('p2', { type: 'choose_target', decisionId: blocked.id, selectedIds: ['continue'] });
+    expect(result.rejection?.code).toBe('illegal_target');
+    expect(occupied.state).toEqual(before);
+  }
   act('p2', { type: 'resolve_response', windowId: window.id, cardInstanceId: drawn, abilityId: RESPONSE });
   expect(runtime().pendingDecision?.candidates).toEqual(['continue']);
   roundTrip();

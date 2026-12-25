@@ -1,17 +1,18 @@
 import {expect,it} from 'vitest';
 import pack from '../../../../data/generated/fd-playtest-v1.content-library.json';
 import {projectCurrentPlayerPowers} from '../../src/core/combat-resolver';
-import {advanceAbilityPhase,getLegalActions} from '../../src/ability/interpreter';
+import {advanceAbilityPhase,getLegalActions,processAbilityEvent} from '../../src/ability/interpreter';
 import type {AbilityCommand} from '../../src/ability/types';
 import {MatchSession,restoreMatchSession} from '../../src/match-session';
+import {doHasProcessedEvent} from '../../src/do-incremental-capture';
 
 const auth={persistenceSecret:'amor-caren-receipt',persistenceScope:'amor-caren-receipt'};
 const sourceLove='servant.amor.skill.sc-amor-3';
 const sourceCaren='master.caren.skill.s3';
 const clients=[...Array(7)].map((_,i)=>'p'+(i+1));
-function setup(roles:string[],secondMaster='master.bazett') {
+function setup(roles:string[],secondMaster='master.bazett',seed=17) {
   const extra=Object.entries(pack.rules.decks).filter(([id,d])=>d.length===12&&!roles.includes(id)).slice(0,7-roles.length).map(([id])=>id);
-  const m=new MatchSession({...auth, seed:17,preserveRosterOrder:true,humanPlayerIds:clients,
+  const m=new MatchSession({...auth, seed,preserveRosterOrder:true,humanPlayerIds:clients,
     startingMasterIds:['master.alice',secondMaster,'master.kayneth','master.shinji','master.kiritsugu','master.maiya','master.gatou'],
     startingServantIds:[...roles,...extra]});
   for (let i=0;i<24;i++) {
@@ -163,4 +164,89 @@ it('Alice only can recover a private confirmed Tesla mana receipt, with no place
   expect(privateMana(m,'p1')).toHaveLength(1);
   const resumed=restoreMatchSession(m.serializeSession(),auth);
   expect(privateMana(resumed,'p1')).toEqual(privateMana(m,'p1'));
+});
+
+const arrow='servant.amor.skill.sc-amor-2';
+const reward='sc-amor-2.reward-at-end';
+function arrowMatch(seed=17, declared=true, spent=true) {
+  const m=setup(['servant.astolfo','servant.amor','servant.diarmuid'],'master.bazett',seed);
+  for(const p of m.state.players){p.mana=25;p.locationId=['p1','p2','p3'].includes(p.id)?'miyama_town':'recon';}
+  play(m,'p2',['servant.amor.skill.sc-amor-1',arrow]);
+  issuer(m,'p2','servant.amor.skill.sc-amor-1');
+  if(spent){
+    const seal=m.state.abilityRuntime!.rulerSealBindings.find(b=>b.boundPlayerId==='p3')!;
+    send(m,'p2',{type:'use_ruler_seal_binding',bindingId:seal.id});
+    const d=m.state.abilityRuntime!.pendingDecision!;
+    send(m,'p2',{type:'choose_target',decisionId:d.id,selectedIds:['lock_movement']});
+  }
+  play(m,'p1',['servant.astolfo.skill.sc-astolfo-3',':dark']);
+  play(m,'p3',['servant.diarmuid.skill.sc-diarmuid-1',':dark']);
+  lead(m,'p2','battle');
+  if(declared)use(m,'p2','sc-amor-2.arm-round-end');
+  lead(m,'p1','battle');
+  use(m,'p1','servant.astolfo.skill.sc-astolfo-3.casseur-de-logistille');
+  const d=m.state.abilityRuntime!.pendingDecision!;
+  const id=card(m,'p2',arrow);
+  send(m,'p1',{type:'choose_target',decisionId:d.id,selectedIds:[id]});
+  while(m.state.abilityRuntime!.pendingDecision){
+    const x=m.state.abilityRuntime!.pendingDecision!;
+    const pick=x.candidates.includes('pay_alone')?'pay_alone':x.candidates.includes('decline')?'decline':x.candidates[0];
+    expect(pick).toBeDefined();send(m,x.controllerId,{type:'choose_target',decisionId:x.id,selectedIds:[pick!]});
+  }
+  expect(m.state.cards.find(c=>c.instanceId===id)?.zone).toBe('skill');
+  lead(m,'p3','battle'); use(m,'p3','sc-diarmuid-1.set-aside');
+  return {m,id};
+}
+function settleArrow(m:MatchSession) { (m as unknown as {resolveBattlePhase():void}).resolveBattlePhase(); }
+
+it.each([17,18])('committed Golden Arrow grants one qualifying winner after battle (seed %s)',seed=>{
+  const {m,id}=arrowMatch(seed); settleArrow(m);
+  expect(m.state.cards.find(c=>c.instanceId===id)?.zone).toBe(seed===17?'removed_from_game':'skill');
+  const d=m.state.abilityRuntime!.pendingDecision!;
+  expect(d?.context.abilityId).toBe(reward);
+  expect(d.candidates).toEqual(['p3']);
+  expect(m.getPlayerView('p2').pendingDecision?.candidates).toEqual(['p3']);
+  for(const viewer of ['p1','p3','spectator:arrow'])expect(m.getPlayerView(viewer).pendingDecision).toBeUndefined();
+  const restored=restoreMatchSession(m.serializeSession(),auth);
+  const cmd={type:'choose_target',decisionId:d.id,selectedIds:['p3']} as const satisfies AbilityCommand;
+  expect(restored.dispatchPlayerAction('p2',{...cmd,selectedIds:['p1']}).ok).toBe(false);
+  expect(restored.dispatchPlayerAction('p1',{...cmd}).ok).toBe(false);
+  send(restored,'p2',{...cmd});
+  expect(restored.state.abilityRuntime!.rulerSealBindings.filter(b=>b.abilityId===reward)).toEqual([
+    expect.objectContaining({issuerPlayerId:'p2',boundPlayerId:'p3',sourceCardId:id,spent:false})]);
+  expect(restored.dispatchPlayerAction('p2',{...cmd}).ok).toBe(false);
+});
+it.each(['not-declared','no-seal','forged-arm','outside-game'] as const)('Golden Arrow never starts a new reward from retirement (%s)', mode=>{
+  const {m,id}=arrowMatch(17,mode!=='not-declared'&&mode!=='forged-arm',mode!=='no-seal');
+  const r=m.state.abilityRuntime!;
+  if(mode==='forged-arm')r.usedAbilities[JSON.stringify(['ruler_reward_at_end',id,'p2'])]=m.state.round.roundNumber;
+  if(mode==='outside-game')m.state.cards.find(c=>c.instanceId===id)!.zone='outside_game';
+  settleArrow(m);
+  expect(m.state.abilityRuntime!.pendingDecision?.context.abilityId).not.toBe(reward);
+  expect(m.state.abilityRuntime!.rulerSealBindings.some(b=>b.abilityId===reward)).toBe(false);
+  const fresh={type:'activate_ability',cardInstanceId:id,abilityId:'sc-amor-2.arm-round-end'} as const;
+  expect(getLegalActions(m.state,'p2')).not.toContainEqual(fresh);
+  expect(m.dispatchPlayerAction('p2',fresh).ok).toBe(false);
+  processAbilityEvent(m.state,{id:'forged-round-end',type:'round_end'});
+  expect(m.state.abilityRuntime!.pendingDecision?.context.abilityId).not.toBe(reward);
+});
+it.each(['outside','arm-missing','declaration-missing','phase-event-forged','earlier-processed-phase','winner-missing','past-round'] as const)('Golden Arrow rejects an invalid historical pending decision atomically (%s)', mode=>{
+  const {m,id}=arrowMatch(); settleArrow(m);
+  const r=m.state.abilityRuntime!, d=r.pendingDecision!;
+  expect(d.context.abilityId).toBe(reward);
+  if(mode==='outside')m.state.cards.find(c=>c.instanceId===id)!.zone='outside_game';
+  if(mode==='arm-missing')delete r.usedAbilities[JSON.stringify(['ruler_reward_at_end',id,'p2'])];
+  if(mode==='declaration-missing')delete r.usedAbilities[`${id}:sc-amor-2.arm-round-end`];
+  if(mode==='phase-event-forged')d.context.event={id:'phase-999999',type:'round_end'};
+  if(mode==='earlier-processed-phase'){
+    expect(d.context.event?.id).toBe('phase-34');
+    expect(doHasProcessedEvent(r.processedEvents,'phase-7')).toBe(true);
+    d.context.event={id:'phase-7',type:'round_end'};
+  }
+  if(mode==='winner-missing')r.trustedBattleResultSnapshots={};
+  if(mode==='past-round')m.state.round.roundNumber++;
+  const before=structuredClone({seals:r.rulerSealBindings,players:m.state.players,decision:d});
+  expect(m.dispatchPlayerAction('p2',{type:'choose_target',decisionId:d.id,selectedIds:['p3']}).ok).toBe(false);
+  expect({seals:m.state.abilityRuntime!.rulerSealBindings,players:m.state.players,decision:m.state.abilityRuntime!.pendingDecision}).toEqual(before);
+  expect(()=>restoreMatchSession(m.serializeSession(),auth)).toThrow();
 });

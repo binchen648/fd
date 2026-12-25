@@ -100,8 +100,9 @@ describe('P3-FB2-26 non-playable master mixed rule archive', () => {
     expect(created).toHaveLength(1);
     expect(created[0]).toMatchObject({
       ownerPlayerId: 'p1', controllerPlayerId: 'p1', zone: 'skill',
-      visibility: { scope: 'owner_only', ownerPlayerId: 'p1' }, generatedBy: 'synthetic-rule-source-instance',
+      visibility: { scope: 'public' }, generatedBy: 'synthetic-rule-source-instance',
     });
+    expect(state.abilityRuntime!.cardState[created[0]!.instanceId]).toMatchObject({active:false,faceDown:false});
     expect(state.abilityRuntime!.events).toContainEqual(expect.objectContaining({
       type: 'card_created', sourceCardId: 'synthetic-rule-source-instance',
       abilityId: 'synthetic.game-start-provision', cardInstanceId: created[0]!.instanceId,

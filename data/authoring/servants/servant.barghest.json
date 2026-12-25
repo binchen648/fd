@@ -256,11 +256,8 @@
                   "type": "in_restricted_drawn_pool"
                 },
                 {
-                  "type": "not",
-                  "condition": {
-                    "type": "has_attribute",
-                    "attribute": "特殊"
-                  }
+                  "type": "has_attribute",
+                  "attribute": "特殊"
                 }
               ]
             },

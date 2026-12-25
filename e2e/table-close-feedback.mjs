@@ -108,10 +108,32 @@ createRoot(document.getElementById('root')).render(<Screen/>)
     return p;
   }));
   const [owner,observer]=pages;
+  async function assertConfirmInDecisionRail() {
+    const confirm=owner.getByRole('button',{name:'确认选择',exact:true}).first();
+    const viewport=owner.viewportSize();
+    for(const size of [{width:1280,height:720},{width:1440,height:760},viewport]) {
+      await owner.setViewportSize(size);
+      await confirm.scrollIntoViewIfNeeded();
+      const layout=await confirm.evaluate(button=>{
+        const rect=element=>{const r=element.getBoundingClientRect();return {left:r.left,top:r.top,right:r.right,bottom:r.bottom};};
+        const rail=button.closest('.v3-right-log');
+        const dock=document.querySelector('.v3-bottom-dock');
+        const top=document.querySelector('.v3-top-bar');
+        const bounds=button.getBoundingClientRect();
+        const hit=document.elementFromPoint(bounds.x+bounds.width/2,bounds.y+bounds.height/2);
+        return {button:rect(button),rail:rect(rail),dock:rect(dock),top:rect(top),hitClass:hit?.className,
+          acceptsPointer:hit===button||button.contains(hit)};
+      });
+      assert(layout.rail.top>=layout.top.bottom && layout.button.bottom<=layout.dock.top &&
+        layout.rail.bottom<=layout.dock.top && layout.acceptsPointer,
+        `Decision confirmation must remain in the rail above the bottom dock at ${size.width}x${size.height}: ${JSON.stringify(layout)}`);
+    }
+  }
   await observer.waitForFunction(()=>!!window.snap?.match?.view);
   if(fou) {
     assert.equal(await observer.evaluate(()=>!!window.snap.match.view.pendingDecision),false);
     await owner.locator('.v3-ability-candidates button').first().click();
+    await assertConfirmInDecisionRail();
     await owner.getByRole('button',{name:'确认选择',exact:true}).first().click();
     await owner.waitForFunction(seq=>(window.snap?.match?.recentVisualEvents??[]).filter(e=>
       e.seq>seq && e.kind==='master_ascension_used' && e.abilityId==='fou.force-of-providence').length===1,seq);
@@ -127,6 +149,7 @@ createRoot(document.getElementById('root')).render(<Screen/>)
   assert.equal(await observer.evaluate(()=>!!window.snap.match.view.pendingDecision),false);
   assert.equal(await observer.locator('.chain-exact-hit').count(),0);
   await owner.locator('.v3-ability-candidates button').first().click();
+  await assertConfirmInDecisionRail();
   await owner.getByRole('button',{name:'确认选择',exact:true}).first().click();
   for(const p of pages) {
     await p.waitForFunction(seq=>window.snap?.match?.recentVisualEvents?.some(event=>

@@ -41,8 +41,12 @@ export function isRinOpeningAbility(rootId: string, cardId: string, a: Authoring
     Object.entries(a.responseWindow).every(([k,v])=>(k==='order'&&v==='turn_order')||(k==='passBehavior'&&v==='decline_this_window'));
 }
 
-function emptyAscensionMeta(a: AuthoringAbility): boolean {
-  return !a.conditions.length && !a.targets.length && !a.cost.length && !a.creates.length &&
+function emptyAscensionMeta(a: AuthoringAbility, sourcePhase?: string): boolean {
+  const [condition] = a.conditions;
+  const conditionsMatch = sourcePhase === undefined ? !a.conditions.length :
+    a.conditions.length === 1 && condition?.type === 'source_phase_ability_used_this_round' &&
+    condition.abilityId === sourcePhase && Object.keys(condition).length === 2;
+  return conditionsMatch && !a.targets.length && !a.cost.length && !a.creates.length &&
     !a.ruleModifiers.length && !a.bindings?.length &&
     [a.lifecycle, a.visibility].every(value => Object.keys(value).length === 0) &&
     Object.entries(a.responseWindow).every(([key, value]) =>
@@ -74,7 +78,7 @@ export function isRinAscensionRemove(a: AuthoringAbility): boolean {
   return a.id === RIN_ASCENSION_REMOVE && a.kind === 'forced_trigger' &&
     a.activation.trigger === 'after_battle_ended' && Object.keys(a.activation).length === 1 &&
     a.effects.length === 1 && effect?.type === RIN_ASCENSION_REMOVE_EFFECT && Object.keys(effect).length === 1 &&
-    Object.keys(a.limit).length === 0 && emptyAscensionMeta(a);
+    Object.keys(a.limit).length === 0 && emptyAscensionMeta(a, RIN_ASCENSION_GAIN_SPENT);
 }
 
 export function rinOpeningSource(s:GameState, playerId:string, sourceId:string, a:AuthoringAbility) {

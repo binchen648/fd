@@ -343,6 +343,12 @@
           "activation": {
             "trigger": "after_battle_ended"
           },
+          "conditions": [
+            {
+              "type": "source_phase_ability_used_this_round",
+              "abilityId": "rin.ascension.gain-spent-mana"
+            }
+          ],
           "effects": [
             {
               "type": "rin_ascension_remove_after_battle"

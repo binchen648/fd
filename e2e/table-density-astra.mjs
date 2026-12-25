@@ -206,7 +206,7 @@ try {
       await fan.locator('.v3-mini-pub-card').first().focus();
       if(!await fan.locator('.v3-mini-pub-card').first().evaluate(el=>el === document.activeElement))throw Error('No keyboard focus');
       await p.locator('.v3-medallion-unit:has(.v3-public-cards) .v3-medallion-core-btn').first().click({timeout:2500});
-      const panel=p.locator('.table-inspect-fan');
+      const panel=p.locator('.table-inspect-fan').filter({has:p.locator('.table-inspect-back')});
       if(await panel.locator('.table-inspect-back').count()!==1)throw Error('hidden back');
       await panel.screenshot({path:out+'inspect-'+n+'-'+width+'.png',timeout:3000});
       await p.keyboard.press('Escape');

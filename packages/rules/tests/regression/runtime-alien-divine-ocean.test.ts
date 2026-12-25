@@ -1,3 +1,4 @@
+import { createAiPublicMemory, HeuristicPolicy } from '../../src/ai';
 import { resolveBattlefield } from '../../src/core/combat-resolver';
 import { expect,it } from 'vitest';
 import { advanceAbilityPhase, isCanonicalGenericPendingDecisionForRestore, processAbilityEvent } from '../../src/ability/interpreter';
@@ -85,4 +86,62 @@ it('grants actual U entry +3 once and validates an immutable pending continuatio
   incoherent.context.variables.oceanPower=4;
   expect(isCanonicalGenericPendingDecisionForRestore(cold,incoherent)).toBe(false);
   expect(isCanonicalGenericPendingDecisionForRestore(cold,d)).toBe(false);
+});
+it('publishes both affordable Divine Ocean choice windows through the formal viewer projection',()=>{
+  const session=createPostOpeningSession({seed:31,humanPlayerIds:humans,preserveRosterOrder:true});
+  const state=session.state;
+  expect(state.abilityRuntime!.pack.eventRules?.[id]?.abilities).toEqual(expect.arrayContaining([expect.objectContaining({id:abilityId})]));
+  advanceAbilityPhase(state,'action',10);
+  state.round.prioritySeat=state.players[0]!.seat;
+  const actor=state.players[0]!;
+  actor.locationId='miyama_town';actor.mana=2;
+  state.eventPlacements=[{eventCardId:id,locationId:'miyama_town',visibility:{scope:'public'},ruleInstanceId:sourceId}];
+  const offer=session.getPlayerView(actor.id).legalActions.find(a=>a.type==='activate_ability'&&a.abilityId===abilityId);
+  expect(offer).toMatchObject({eventSource:{name:'神代巨神海洋',locationId:'miyama_town'}});
+  expect(session.dispatchPlayerAction(actor.id,offer!).ok).toBe(true);
+  const first=session.getPlayerView(actor.id).pendingDecision!;
+  expect(first.candidates).toEqual(['power:0','power:1','power:2','power:3']);
+  const window=session.getClientProjection(actor.id).interactionWindows.find(w=>w.id===first.id);
+  expect(window?.candidates?.map(row=>row.id)).toEqual(first.candidates);
+  expect(window?.candidates?.map(row=>row.label)).toEqual(['不兑换','消耗 3 遗产，合计威力 +1','消耗 6 遗产，合计威力 +2','消耗 9 遗产，合计威力 +3']);
+  const action=session.getPlayerView(actor.id).legalActions.find(a=>a.type==='choose_target'&&a.decisionId===first.id);
+  expect(action?.candidates).toEqual(first.candidates);
+  expect(session.dispatchPlayerAction(actor.id,{type:'choose_target',decisionId:first.id,selectedIds:['power:1']}).ok).toBe(true);
+  const second=session.getPlayerView(actor.id).pendingDecision!;
+  expect(second.candidates).toEqual(['mana:0','mana:1']);
+  expect(session.getClientProjection(actor.id).interactionWindows.find(w=>w.id===second.id)?.candidates?.map(row=>row.label)).toEqual(['不兑换','消耗 4 遗产，获得 1 魔力']);
+  const token=(viewer:string)=>session.getPlayerView(viewer).players.find(p=>p.id===actor.id)?.tokens?.find(t=>t.id==='lostbelt.divine-ocean.legacy');
+  // Stage-one choice must not change the actual inventory ahead of commit.
+  for(const viewer of [actor.id,'p2','spectator:test'])expect(token(viewer)?.stacks).toBe(9);
+  expect(session.getPlayerView('p2').pendingDecision).toBeUndefined();
+  expect(session.dispatchPlayerAction(actor.id,{type:'choose_target',decisionId:second.id,selectedIds:['mana:1']}).ok).toBe(true);
+  for(const viewer of [actor.id,'p2','spectator:test'])expect(token(viewer)?.stacks).toBe(2);
+  expect(session.state.players[0]!.mana).toBe(3);
+  expect(session.getPlayerView(actor.id).pendingDecision).toBeUndefined();
+});
+
+it('AI consumes the same projected Divine Ocean choices without stalling',()=>{
+  const session=createPostOpeningSession({seed:31,humanPlayerIds:humans,preserveRosterOrder:true});
+  const state=session.state;
+  advanceAbilityPhase(state,'action',10);
+  const actor=state.players[0]!;
+  state.round.prioritySeat=actor.seat;
+  actor.locationId='miyama_town';actor.mana=2;
+  state.eventPlacements=[{eventCardId:id,locationId:'miyama_town',visibility:{scope:'public'},ruleInstanceId:sourceId}];
+  expect(session.dispatchPlayerAction(actor.id,{type:'activate_ability',cardInstanceId:sourceId,abilityId}).ok).toBe(true);
+  for(let stage=0;stage<2;stage++){
+    const pending=state.abilityRuntime!.pendingDecision!;
+    expect(isCanonicalGenericPendingDecisionForRestore(state,pending)).toBe(true);
+    const matchView=session.getClientProjection(actor.id);
+    const command=new HeuristicPolicy().decide({playerId:actor.id,seat:actor.seat,seed:31,view:matchView.view,matchView,
+      config:{difficulty:'standard'},memory:createAiPublicMemory(matchView)}).command;
+    expect(command.type).toBe('choose_target');
+    if(command.type!=='choose_target')throw Error('Ocean must resolve through an authorized choice');
+    expect(command.decisionId).toBe(pending.id);
+    expect(command.selectedIds).toHaveLength(1);
+    expect(pending.candidates).toContain(command.selectedIds[0]);
+    expect(session.dispatchPlayerAction(actor.id,command).ok).toBe(true);
+  }
+  expect(session.getPlayerView(actor.id).pendingDecision).toBeUndefined();
+  expect(session.dispatchPlayerAction(actor.id,{type:'activate_ability',cardInstanceId:sourceId,abilityId}).ok).toBe(false);
 });
