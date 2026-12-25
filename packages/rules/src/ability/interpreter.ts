@@ -206,7 +206,7 @@ import { handRevealContractIssue, isRevealedHandCard, matchesRevealedHandInstanc
 import { approvedAdvanceGroup, isApprovedAdvanceGroupEffect } from './advance-group-play';
 import { withPhaseReplacement, replacementId, replacementLive, replacementWasUsed, actionEndTemplate, validPhaseTemplateState, phaseSourceActive } from './phase-replacement';
 import { isActualLossPowerCandidate, lowerActualLossPower } from './actual-loss-power';
-import { isAcceptedBattlefieldPlacement, supportsAnchoredLocationPlacement, supportsBattlefieldPlacement, supportsNetherworldPlacement } from './battlefield-placement';
+import { isAcceptedBattlefieldPlacement, legacyNetherworldReturnCondition, NETHERWORLD_RETURN, supportsAnchoredLocationPlacement, supportsBattlefieldPlacement, supportsNetherworldPlacement } from './battlefield-placement';
 import { isExactVpTransferCost } from './exact-vp-transfer';
 import {releaseTerrain,terrainIndexes,occupiedTerrainSlots,terrainSlotsWithPhantoms,normalizeTerrainState,ownedTerrainBase,retainTerrainBase,assignDeploymentTerrain,prepareDeploymentPositionExchange,commitDeploymentPositionExchange} from './terrain-state';
 import { deploymentSlots } from './deployment-hooks';
@@ -7409,6 +7409,12 @@ function canActivateWithAvailableValues(s: GameState, sourceId: string, a: Autho
     const skillT = a.targets.find(t => t.id === str(eff.target));
     const maxHelper = eff.maxHelperManaPerPlayer === undefined ? 1 : Number(eff.maxHelperManaPerPlayer);
     if (!skillT || sameLocationCloseableSkillCandidates(s, activationContext, skillT, maxHelper).length === 0) return false;
+  }
+  if (a.id === NETHERWORLD_RETURN && a.conditions.length === 0) {
+    const source = card(s, sourceId);
+    const declared = legacyNetherworldReturnCondition(definition(s, sourceId));
+    if (!declared || source.ownerPlayerId !== source.controllerPlayerId ||
+        player(s, source.controllerPlayerId).servantCardId !== 'servant.ereshkigal' || !condition(s, activationContext, declared)) return false;
   }
   if (!a.conditions.every(c => condition(s, activationContext, c))) return false;
   if (a.cost.some(cost => cost.type === 'pay_mana' && node(cost.amount).formulaRef === 'card.currentManaCost')) {
@@ -18762,7 +18768,12 @@ function battleEndSourceReturnTriggerEligible(s: GameState, sourceId: string): b
 export function isBattleEndSourceReturnSemantic(a: AuthoringAbility): boolean {
   if (!isBattleEndSourceReturnCandidate(a)) return false;
   if (str(a.activation.phase) !== 'combat' || str(a.activation.opens) || str(a.activation.requiresSourceState)) return false;
-  if (a.conditions.length !== 0 || a.targets.length !== 0 || a.cost.length !== 0 || a.creates.length !== 0 || a.ruleModifiers.length !== 0) return false;
+  // A delayed clause can be tied to an actual declaration on this same source.
+  // The normal condition evaluator reads the per-instance phase-use ledger.
+  const sourceGate = a.conditions.length === 1 && str(a.conditions[0]?.type) === 'source_phase_ability_used_this_round' &&
+    typeof a.conditions[0]?.abilityId === 'string' && a.conditions[0]!.abilityId.length > 0 &&
+    Object.keys(a.conditions[0]!).every(key => ['type', 'abilityId'].includes(key));
+  if ((a.conditions.length !== 0 && !sourceGate) || a.targets.length !== 0 || a.cost.length !== 0 || a.creates.length !== 0 || a.ruleModifiers.length !== 0) return false;
   if (Object.keys(a.lifecycle).length !== 0 || str(a.responseWindow.opens) || Object.keys(a.limit).length !== 0) return false;
   const effect = a.effects[0]!;
   const destination = node(effect.to);

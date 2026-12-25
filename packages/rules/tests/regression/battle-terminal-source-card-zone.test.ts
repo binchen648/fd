@@ -37,7 +37,17 @@ function manualState(zone: 'field' | 'attack_area' | 'discard' = 'attack_area') 
     visibility: zone === 'discard' ? { scope: 'owner_only', ownerPlayerId: 'p1' } : { scope: 'public' },
   });
   state.abilityRuntime!.cardState[SOURCE_ID] = { active: zone !== 'discard', faceDown: false, playedRound: state.round.roundNumber };
+  if (zone !== 'discard') declareExemption(state);
   return state;
+}
+
+function declareExemption(state: ReturnType<typeof createSeededGameState>): void {
+  state.round.activePhase = 'action';
+  state.round.prioritySeat = state.players.find(p => p.id === 'p1')!.seat;
+  expect(rules.dispatchAbilityCommand(state, 'p1', {
+    type: 'activate_ability', cardInstanceId: SOURCE_ID, abilityId: 'sc-ereshkigal-2.self-exempt',
+  }).ok).toBe(true);
+  state.round.activePhase = 'battle';
 }
 
 function terminalEvent(id = 'battle-phase:1:after_battle_ended') {
@@ -88,6 +98,7 @@ function productionSession() {
   addAttack('b15-opponent-2', 'basic.strength.2', 'p2');
   addAttack('b15-second-5', 'basic.strength.2', 'p5');
   addAttack('b15-second-6', 'basic.strength.5', 'p6');
+  declareExemption(state);
   return session;
 }
 
@@ -107,6 +118,10 @@ describe('P3-B15 phase-terminal source-card Card Zone runtime', () => {
     expect(rules.isBattleEndSourceReturnSemantic(wrongDestination)).toBe(false);
     const extra = structuredClone(ability); extra.conditions.push({ type: 'controller_won_battle' });
     expect(rules.isBattleEndSourceReturnSemantic(extra)).toBe(false);
+    const gated = structuredClone(ability); gated.conditions.push({ type: 'source_phase_ability_used_this_round', abilityId: 'declared-action' });
+    expect(rules.isBattleEndSourceReturnSemantic(gated)).toBe(true);
+    gated.conditions[0]!.abilityId = '';
+    expect(rules.isBattleEndSourceReturnSemantic(gated)).toBe(false);
   });
 
   it('moves the source to owner skill through typed Card Zone and dedupes the stable terminal event', () => {

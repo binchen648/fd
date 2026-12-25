@@ -27,7 +27,7 @@ test('returns Eresh source at the battle terminal before cleanup and preserves i
   await expect(page.getByLabel('远程对局房间')).toContainText('running');
   await expect(page.getByRole('button', { name: '结束行动', exact: true })).toBeVisible();
   await expect.poll(() => latestMatch(projections)?.priorityPlayerId).toBe(ereshPlayerId);
-  await expect.poll(() => zoneOf(projections, ereshInstanceId)).toBe('attack_area');
+  await expect.poll(() => zoneOf(projections, ereshInstanceId)).toBe('field');
 
   const beforeRevision = latestMatch(projections)!.view.revision;
   const staleEndTurn: ClientRoomMessage = { type: 'client:end_turn', expectedRevision: beforeRevision };
@@ -115,6 +115,15 @@ function buildSnapshot(roomId: string): MatchRoomSnapshot {
       state.abilityRuntime.cardState[instanceId] = { active: true, faceDown: false, playedRound: 1 };
     };
     addAttack(${JSON.stringify(ereshInstanceId)}, ${JSON.stringify(ereshDefinitionId)}, ${JSON.stringify(ereshPlayerId)});
+    // A bounded placed-field fixture, not an ordinary attack. Commit the optional
+    // action through the real command before signing the snapshot.
+    const protection = state.cards.find(c => c.instanceId === ${JSON.stringify(ereshInstanceId)});
+    protection.zone = 'field';
+    state.abilityRuntime.cardState[protection.instanceId].boardLocationId = 'miyama_town';
+    const declared = session.dispatchPlayerAction(${JSON.stringify(ereshPlayerId)}, {
+      type:'activate_ability', cardInstanceId:protection.instanceId, abilityId:'sc-ereshkigal-2.self-exempt',
+    });
+    if (!declared.ok) throw new Error(JSON.stringify(declared.rejection));
     addAttack('b15-opponent-2', 'basic.strength.5', 'p2');
     addAttack('b15-second-5', 'basic.strength.2', 'p5');
     addAttack('b15-second-6', 'basic.strength.5', 'p6');

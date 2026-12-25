@@ -48067,7 +48067,7 @@
           {
             "id": "sc-ereshkigal-2.self-exempt",
             "kind": "phase_action",
-            "printedClause": "被动/行动阶段：埃列什基伽勒不受【冥界佑护】的影响。",
+            "printedClause": "被动/行动阶段：埃列什基伽勒不受【冥界佑护】的影响。战斗阶段结束后将此牌放还于技能区。",
             "activation": {
               "phase": "action",
               "opens": "controller_action_window",
@@ -48117,7 +48117,12 @@
               "phase": "combat",
               "trigger": "after_battle_ended"
             },
-            "conditions": [],
+            "conditions": [
+              {
+                "type": "source_phase_ability_used_this_round",
+                "abilityId": "sc-ereshkigal-2.self-exempt"
+              }
+            ],
             "targets": [],
             "effects": [
               {
@@ -108741,11 +108746,11 @@
       "master.goredolf": "master.goredolf.command-spell",
       "master.ryuunosuke": "master.ryuunosuke.command-spell"
     },
-    "definitionHash": "7d1e06a8dd03a9e4748f02635a3704857d1f02c6172994f6c1cd4fec47471ff5",
+    "definitionHash": "bbc46a4c20daa9c6ce0e7920b4ecad4811297f21a27fd72d90233c8c8aff70b4",
     "contentIdentity": {
       "packId": "fd-playtest-v1",
       "version": 1,
-      "definitionHash": "7d1e06a8dd03a9e4748f02635a3704857d1f02c6172994f6c1cd4fec47471ff5"
+      "definitionHash": "bbc46a4c20daa9c6ce0e7920b4ecad4811297f21a27fd72d90233c8c8aff70b4"
     },
     "sourceMap": {
       "master.kayneth.skill.double-master": {
