@@ -9,6 +9,7 @@ import { FUJINO_INJURY_SOURCE, fujinoInjuryKey } from '../../src/ability/fujino-
 import { createSeededGameState } from '../../src/tools/seeded-state';
 import { grantMana } from '../../src/core/rule-overrides';
 import { situationById } from '../../src/core/match-situations';
+import { markBorrowedEvent, readPhysicalEventDeck, writePhysicalEventDeck } from '../../src/ability/borrowed-event-identity';
 import { matchReveal } from '../../src/ability/chaldeas-reveal';
 
 const library = JSON.parse(
@@ -299,5 +300,37 @@ it('actually swaps Chaldeas with a legitimate deck-bottom Clock Tower before any
   expect(resumed.eventPlacements.find(p=>p.locationId==='shinto')).toMatchObject({eventCardId:bottom,victoryPoints:3,visibility:{scope:'public'}});
   expect(matchReveal(resumed)).toBeUndefined();
   expect(resumed.players[0]!.mana).toBe(3);
+  expect(injuries(resumed)).toHaveLength(1);
+});
+it.each(['ordinary','borrowed-bottom','borrowed-placement'] as const)('keeps physical same-definition reveal identities distinct (%s)',(kind)=>{
+  const s=injuredRoundStart(true);
+  const placement=s.eventPlacements.find(p=>p.locationId==='shinto')!;
+  const borrowedId='event-rule-physical-borrowed';
+  // Bounded existing borrowed occurrence, created using the same public identity writer as Proper Human History.
+  // The subsequent swap and reveal are the actual native response and core entry; no natural borrow chain is claimed.
+  if(kind!=='ordinary')markBorrowedEvent(s,borrowedId);
+  if(kind==='borrowed-placement')placement.ruleInstanceId=borrowedId;
+  writePhysicalEventDeck(s,[{eventCardId:winter,...(kind==='borrowed-bottom'?{ruleInstanceId:borrowedId}:{})}]);
+  const opened=stepGameLoop(s).nextState;
+  const swap=getLegalActions(opened,'p2').find(a=>a.type==='resolve_response'&&a.abilityId==='chaldeas.swap-before-resolve')!;
+  expect(swap).toBeDefined();
+  expect(dispatchAbilityCommand(opened,'p2',swap).ok).toBe(true);
+  const resumed=stepGameLoop(opened).nextState;
+  const visible=resumed.eventPlacements.find(p=>p.locationId==='shinto')!;
+  expect(visible).toMatchObject({eventCardId:winter,visibility:{scope:'public'}});
+  const deck=readPhysicalEventDeck(resumed);
+  expect(deck).toHaveLength(1);
+  expect(deck[0]?.eventCardId).toBe(winter);
+  if(kind==='borrowed-bottom'){
+    expect(visible.ruleInstanceId).toBe(borrowedId);
+    expect(deck[0]?.ruleInstanceId).toBeUndefined();
+  }else if(kind==='borrowed-placement'){
+    expect(visible.ruleInstanceId).toBeDefined();
+    expect(visible.ruleInstanceId).not.toBe(borrowedId);
+    expect(deck[0]?.ruleInstanceId).toBe(borrowedId);
+  }else{
+    expect(visible.ruleInstanceId).toBeDefined();
+    expect(deck[0]?.ruleInstanceId).toBeUndefined();
+  }
   expect(injuries(resumed)).toHaveLength(1);
 });

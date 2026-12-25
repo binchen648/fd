@@ -510,6 +510,10 @@ function finishCoreActionReveal(state:GameState):boolean {
           ...(isBorrowedEvent(state,borrowedId)?{ruleInstanceId:borrowedId}:{}),
           ...(metadata?.printedReward!==undefined?{victoryPoints:metadata.printedReward}:{}),
           ...(metadata?.battleModifiers?.length?{battleModifiers:structuredClone(metadata.battleModifiers)}:{})};
+      // A same-definition swap still exchanges physical occurrences. Borrowed identity
+      // follows the revealed occurrence, never the definition or former board slot.
+      if (isBorrowedEvent(state,borrowedId)) placement.ruleInstanceId=borrowedId;
+      else if (isBorrowedEvent(state,placement.ruleInstanceId)) delete placement.ruleInstanceId;
       state.eventPlacements[index]=placement;
       initializeEventRulePlacements(state,state.abilityRuntime!.pack);
       pushDoNativeLog(state.log,{type:'event_revealed',message:'shinto action start reveal',
