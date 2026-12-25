@@ -167,6 +167,14 @@ describe('P3-FB2-09 any-location-except-workshop movement', () => {
     expect(result.ok).toBe(false);
     expect(result.rejection?.code).toBe('illegal_target');
     expect(JSON.stringify(state)).toBe(before);
+    const next = rules.projectAbilityState(state, 'p1').pendingDecision!;
+    expect(next.id).toBe(decision.id);
+    expect(next.candidates).toContain('shinto');
+    expect(rules.dispatchAbilityCommand(state, 'p1', {
+      type: 'choose_target', decisionId: next.id, selectedIds: ['shinto'],
+    }).ok).toBe(true);
+    expect(state.players[0]!.locationId).toBe('shinto');
+    expect(rules.projectAbilityState(state, 'p1').pendingDecision).toBeUndefined();
   });
 
   it('respects disabled locations and an active movement lock before exposing the action', () => {

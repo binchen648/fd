@@ -34,7 +34,8 @@ const applicablePlacement = (state: GameState) => state.eventPlacements.find(p =
 /** No source card identity needs to be persisted: only that the player legally used a Noble Phantasm. */
 export function recordCreationDestructionNobleUse(state: GameState, playerId: string, tags: readonly string[]): void {
   const r = state.abilityRuntime;
-  if (!r || state.round.activePhase !== 'action' || !tags.includes('宝具') ||
+  if (!r || !['round_start', 'preparation', 'advance', 'action'].includes(state.round.activePhase) ||
+      r.creationDestructionOutcome || !tags.includes('宝具') ||
       (!state.lostbeltEventPile && !applicablePlacement(state))) return;
   const used = r.creationDestructionNobleUsers ??= [];
   if (!used.includes(playerId)) used.push(playerId);
@@ -75,9 +76,15 @@ export function validCreationDestructionState(state: GameState): boolean {
       typeof outcome.placementId !== 'string' || outcome.round !== state.round.roundNumber ||
       !uniquePlayers(outcome.targetPlayerIds) || outcome.targetPlayerIds.some(id => users?.includes(id))) return false;
   if (!state.map.locations.some(loc => loc.id === outcome.battlefieldId && loc.tags.includes('battlefield'))) return false;
-  // A current source may move after settlement: do not alter a committed loss from live placement visibility.
-  return !!r?.pack.eventCatalog?.[CREATION_DESTRUCTION.id] && !!r.events.some(event => event.type===DEFEAT_COMMITTED &&
-    event.roundNumber===outcome.round && event.battlefieldId===outcome.battlefieldId &&
-    event.details?.eventId===CREATION_DESTRUCTION.id && event.details.placementId===outcome.placementId &&
-    event.details.targetPlayerIds===JSON.stringify(outcome.targetPlayerIds));
+  // A current source may move after settlement. The receipt must belong to the current
+  // attempt, not an aborted attempt of this same round retained in public history.
+  if (!r?.pack.eventCatalog?.[CREATION_DESTRUCTION.id]) return false;
+  for (let index=r.events.length-1; index>=0; index--) {
+    const event=r.events[index]!;
+    if (event.type==='round_restarted_from_preparation') return false;
+    if (event.type===DEFEAT_COMMITTED && event.roundNumber===outcome.round)
+      return event.battlefieldId===outcome.battlefieldId && event.details?.eventId===CREATION_DESTRUCTION.id &&
+        event.details.placementId===outcome.placementId && event.details.targetPlayerIds===JSON.stringify(outcome.targetPlayerIds);
+  }
+  return false;
 }

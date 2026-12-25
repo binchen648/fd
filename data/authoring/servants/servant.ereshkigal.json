@@ -239,7 +239,7 @@
         {
           "id": "sc-ereshkigal-2.self-exempt",
           "kind": "phase_action",
-          "printedClause": "被动/行动阶段：埃列什基伽勒不受【冥界佑护】的影响。",
+          "printedClause": "被动/行动阶段：埃列什基伽勒不受【冥界佑护】的影响。战斗阶段结束后将此牌放还于技能区。",
           "activation": {
             "phase": "action",
             "opens": "controller_action_window",
@@ -271,6 +271,12 @@
             "phase": "combat",
             "trigger": "after_battle_ended"
           },
+          "conditions": [
+            {
+              "type": "source_phase_ability_used_this_round",
+              "abilityId": "sc-ereshkigal-2.self-exempt"
+            }
+          ],
           "effects": [
             {
               "type": "move_card",

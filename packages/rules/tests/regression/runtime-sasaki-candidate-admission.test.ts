@@ -163,6 +163,9 @@ it('silence does not suppress an authored forced battle trigger and a new contro
   s.round.activePhase = 'action';
   s.round.prioritySeat = owner.seat;
   initializeActionTurns(s);
+  s.round.prioritySeat = eresh.seat;
+  expect(room.dispatchPlayerAction(eresh.id, { type: 'activate_ability', cardInstanceId: forced.instanceId, abilityId: 'sc-ereshkigal-2.self-exempt' }).ok).toBe(true);
+  s.round.prioritySeat = owner.seat;
   const command = { type: 'activate_ability' as const, cardInstanceId: second.instanceId, abilityId: silenceId };
   expect(room.dispatchPlayerAction(owner.id, command).ok).toBe(true);
   expect(s.abilityRuntime!.revealedServants).not.toContain(owner.id);

@@ -115,7 +115,7 @@ function open(tie=false, legacy=false, many=false, round=1, starter=1, restart: 
   put(forbiddenDiscard,'p2','basic.strength.5','discard');
   if(tie)put('tezcat-test:prior-opponent-attack','p2','basic.strength.5','attack_area');
   if(nativeDraw) {
-    put('tezcat-test:stheno-source','p2','servant.stheno.skill.sc-stheno-3','field');
+    put('tezcat-test:stheno-source','p2','servant.stheno.skill.sc-stheno-3','attack_area');
     s.cards.at(-1)!.visibility={scope:'public'};
     s.abilityRuntime!.cardState['tezcat-test:stheno-source']={active:true,faceDown:false,playedRound:round};
     put('tezcat-test:stheno-luck','p2','basic.luck','hand');

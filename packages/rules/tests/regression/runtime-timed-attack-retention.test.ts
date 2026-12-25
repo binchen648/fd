@@ -183,7 +183,7 @@ function formalLifeGrant() {
   const use=room.dispatchPlayerAction('p1',{type:'activate_ability',cardInstanceId:unlock.instanceId,abilityId:'sc-shakespeare-2.role-reversal'});
   expect(use.ok,JSON.stringify(use.rejection)).toBe(true);
   const source=s.cards.find(c=>c.ownerPlayerId==='p1'&&c.definitionId==='master.irisviel.skill.ascension')!;
-  expect(source).toMatchObject({zone:'skill',generatedBy:unlock.instanceId,visibility:{scope:'owner_only',ownerPlayerId:'p1'}});
+  expect(source).toMatchObject({zone:'skill',generatedBy:unlock.instanceId,visibility:{scope:'public'}});
   expect(s.abilityRuntime!.cardState[source.instanceId]).toMatchObject({active:false,faceDown:false});
   return {room,id:source.instanceId};
 }

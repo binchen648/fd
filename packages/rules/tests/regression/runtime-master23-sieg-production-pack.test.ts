@@ -41,7 +41,7 @@ const dragon=(session,owner)=>cmd(session,owner,{type:'activate_ability',cardIns
 
 it('settles real matching-location mana against each opposing player once', () => {
  let {session,owner,opponents:[p2,p3,p4]}=create();
- unlock(session,owner);A.equal(source(session,owner,ASC).visibility.scope,'owner_only');
+ unlock(session,owner);A.equal(source(session,owner,ASC).visibility.scope,'public');
  player(session,owner).locationId='magic_workshop';
  for(const id of [p2,p3])player(session,id).locationId='magic_workshop';
  player(session,p4).locationId='shinto';
@@ -64,7 +64,9 @@ it('settles real matching-location mana against each opposing player once', () =
  A.equal(player(session,owner).commandSpells,4);A.equal(rewardEvents(session).length,1);
  A.equal(source(session,owner,ASC).visibility.scope,'public');
  const events=session.state.abilityRuntime.events;
- A.ok(events.findIndex(x=>x.abilityId===ASC+'.galvanism'&&x.type==='source_card_revealed')<events.findIndex(x=>x.abilityId===ASC+'.galvanism'&&x.type==='command_seals_adjusted'));
+ const grantIndex=events.findIndex(x=>x.type==='card_created'&&x.cardInstanceId===source(session,owner,ASC).instanceId&&x.playerId===owner);
+ const rewardIndex=events.findIndex(x=>x.abilityId===ASC+'.galvanism'&&x.type==='command_seals_adjusted'&&x.sourceCardId===source(session,owner,ASC).instanceId);
+ A.ok(grantIndex>=0&&rewardIndex>grantIndex);
  session=restoreMatchSession(session.serializeSession(),auth);
  A.equal(player(session,owner).commandSpells,4);
  player(session,p2).locationId='magic_workshop';spend(p2,4);A.equal(player(session,owner).commandSpells,4);
