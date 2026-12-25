@@ -13692,7 +13692,9 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
         const usedBoardTokens = new Set<string>();
         if (s.currentSituationColorToken) usedBoardTokens.add(normalizeColorTokenAttribute(s.currentSituationColorToken) ?? s.currentSituationColorToken);
         for (const ep of s.eventPlacements) {
-          if (ep.colorTokenAttribute) usedBoardTokens.add(normalizeColorTokenAttribute(ep.colorTokenAttribute) ?? ep.colorTokenAttribute);
+          if (ep.visibility.scope === 'public' && ep.colorTokenAttribute) {
+            usedBoardTokens.add(normalizeColorTokenAttribute(ep.colorTokenAttribute) ?? ep.colorTokenAttribute);
+          }
         }
         for (const c of s.cards) {
           const tok = activeCardColorToken(s, c.instanceId);
@@ -25283,7 +25285,10 @@ export function projectAbilityState(s: GameState, viewerId: string): AbilityPlay
         const activeToken = activeCardColorToken(s, c.instanceId);
         return physicalState?.attributeOverrides !== undefined || activeToken !== undefined || eff.length !== printed.length || eff.some((a, i) => a !== printed[i]);
       })() ? { attributeOverrides: getEffectiveCardAttributes(s,c.instanceId) } : {}),
-      ...(!hidden && activeCardColorToken(s, c.instanceId) ? { colorTokenAttribute: activeCardColorToken(s, c.instanceId) } : {}),
+      ...(() => {
+        const projectedColorToken = !hidden ? activeCardColorToken(s, c.instanceId) : undefined;
+        return projectedColorToken ? { colorTokenAttribute: projectedColorToken } : {};
+      })(),
       ...(!hidden && physicalState?.declaredAttribute !== undefined && (own || physicalState.declaredAttributeRevealed === true)
         ? { declaredAttribute: physicalState.declaredAttribute } : {}) });
 
