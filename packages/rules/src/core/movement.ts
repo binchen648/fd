@@ -150,7 +150,8 @@ export function movePlayer(state: GameState, input: MovePlayerInput, funding?:Am
     .filter((entry) => entry.id !== player.id && entry.status === "active" && presentInExactField(state,entry.id,entry.locationId,input.to))
     .map((entry) => entry.id);
 
-  const occupancyAllowed = canOccupyLocationInState(state, {
+  // This is the same physical player; staying in place adds no resident.
+  const occupancyAllowed = input.to === player.locationId || canOccupyLocationInState(state, {
     map: state.map,
     config: state.locationConfig,
     locationId: input.to,

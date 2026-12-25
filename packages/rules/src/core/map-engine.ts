@@ -1,3 +1,4 @@
+import { presentInExactField } from "../ability/alice-play-and-loss";
 import type { GameState, RuleOverrideState } from "../schema/game";
 import type {
   LocationDefinition,
@@ -49,14 +50,24 @@ export function situationLocationCapacity(state: GameState, locationId: Location
   return mode?.deploymentLimitOnly?.[locationId];
 }
 
-/** Live entry gate. Staying in one's existing location does not add a resident. */
+/** Workshop capacity counts distinct live players, including an existing phantom presence.
+ * Other locations retain the caller's established occupancy semantics.
+ */
 export function canOccupyLocationInState(state: GameState, input: OccupancyCheckInput): boolean {
-  if (input.movingPlayerId && state.players.some(p => p.id === input.movingPlayerId && p.locationId === input.locationId)) {
-    return !!getLocationById(input.map, input.config, input.locationId);
+  let occupyingPlayerIds = input.occupyingPlayerIds;
+  if (input.locationId === "magic_workshop") {
+    const residents = state.players.filter(p => p.status === "active" &&
+      presentInExactField(state, p.id, p.locationId, input.locationId));
+    // Two presences of the same player use a single player place, so joining one's
+    // own existing workshop presence cannot increase occupancy.
+    if (input.movingPlayerId && residents.some(p => p.id === input.movingPlayerId)) {
+      return !!getLocationById(input.map, input.config, input.locationId);
+    }
+    occupyingPlayerIds = residents.filter(p => p.id !== input.movingPlayerId).map(p => p.id);
   }
   const limit = situationLocationCapacity(state, input.locationId);
-  if (limit !== undefined && input.occupyingPlayerIds.length >= limit) return false;
-  return canOccupyLocation(input);
+  if (limit !== undefined && occupyingPlayerIds.length >= limit) return false;
+  return canOccupyLocation({ ...input, occupyingPlayerIds });
 }
 
 export function canOccupyLocation(input: OccupancyCheckInput): boolean {
