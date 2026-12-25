@@ -4,7 +4,8 @@ import { loadAuthoringJson } from '../../src/ability/loader';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { classifyCardPlay, initializeAbilityRuntime, skillCurrentlyFaceUp } from '../../src/ability/interpreter';
-import { assertExecutableCardPack } from '../../src/ability/executable-card-pack';
+import { assertExecutableCardPack, compileExecutableCardPack } from '../../src/ability/executable-card-pack';
+import { compileLoadedPlaytestPack, loadPlaytestContentPack } from '@fd/content';
 import { hasRequiredAdditionalPlayMarker } from '../../src/ability/required-additional-play';
 import { isRedSkillCard } from '../../src/ability/skill-copy-stance';
 import { isOwnedNativeMasterPolicySlot, isOwnedNativeSkillSlot, publishTrueNameSkillSlots } from '../../src/ability/owner-self-mechanics';
@@ -176,9 +177,14 @@ describe('Formal pack shared gate contracts (static definition/state matrix, not
 // The old authenticated definition stays readable only with its exact ability
 // fingerprint and owner, not because its display text happens to say passive.
 it('preserves all 44 approved native skill policies and exact historical compatibility',()=>{
-  const actual=Object.values(pack.cards).flatMap(def=>def.abilities.filter(a=>a.sourceEligibility!==undefined).map(a=>[def.id,def.ownerId,a.id]));
-  expect(actual.sort()).toEqual(LEGACY_NATIVE_SKILL_SOURCE_POLICIES.map(([id,owner,aid])=>[id,owner,aid]).sort());
-  expect(actual).toHaveLength(44);
+  expect(LEGACY_NATIVE_SKILL_SOURCE_POLICIES).toHaveLength(44);
+  expect(new Set(LEGACY_NATIVE_SKILL_SOURCE_POLICIES.map(([id,owner,aid])=>JSON.stringify([id,owner,aid]))).size).toBe(44);
+  // Future authored policies need the same structural contract, not a historical fingerprint.
+  for(const def of Object.values(pack.cards))for(const ability of def.abilities){
+    if(ability.sourceEligibility===undefined)continue;
+    expect(validNativeSkillSourceEligibility(def.cardType,ability),ability.id).toBe(true);
+    expect(hasNativeSkillSourceEligibility(def,ability,false),ability.id).toBe(true);
+  }
   for(const [id,owner,aid,fingerprint] of LEGACY_NATIVE_SKILL_SOURCE_POLICIES){
     const def=pack.cards[id]!, ability=def.abilities.find(a=>a.id===aid)!;
     expect(validNativeSkillSourceEligibility(def.cardType,ability),aid).toBe(true);
@@ -214,6 +220,15 @@ it('qualifies a future explicitly declared original master skill slot without a 
     def.abilities.some(a=>a.kind==='phase_action'&&a.activation.requiresSourceState===undefined&&a.execution.mode==='automatic'))!;
   expect(original).toBeDefined();
   const def=structuredClone(original), ability=def.abilities.find(a=>a.kind==='phase_action'&&a.activation.requiresSourceState===undefined&&a.execution.mode==='automatic')!;
+  const input=compileLoadedPlaytestPack(loadPlaytestContentPack('data/packs/fd-playtest-v1/pack.json',{workspaceRoot:process.cwd()})).library;
+  const archive=input.rules.archives.find(a=>a.id===def.ownerId)!;
+  const authored=archive.cards.find(c=>c.id===def.id)!.abilities.find(a=>a.id===ability.id)!;
+  expect(authored.sourceEligibility).toBeUndefined();
+  authored.sourceEligibility={kind:'native_skill_or_active'};
+  expect(loadAuthoringJson(archive).report).toEqual([]);
+  const compiled=compileExecutableCardPack(input).cards[def.id]!.abilities.find(a=>a.id===ability.id)!;
+  expect(compiled.sourceEligibility).toEqual(authored.sourceEligibility);
+  expect(LEGACY_NATIVE_SKILL_SOURCE_POLICIES.some(([id,,aid])=>id===def.id&&aid===ability.id)).toBe(false);
   const {s,r,p,setup}=matrixState();const {c,face}=setup(def);
   // A standalone controlled authoring fixture, using a real master roster,
   // declared metadata and original physical instance identity (not a grant).
