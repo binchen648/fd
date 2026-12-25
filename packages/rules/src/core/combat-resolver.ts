@@ -505,24 +505,14 @@ function declaredWinVpBonus(
   return total;
 }
 
-function isLegacyCombatCard(state: GameState, card: GameState["cards"][number]): boolean {
+function isLegacyCombatCard(card: GameState["cards"][number]): boolean {
   if (card.zone !== "field") return false;
   const legacyDefinition = starterPack.servants.find((entry) => entry.id === card.definitionId);
-  if (legacyDefinition) return legacyDefinition.type === "servant_attack";
-  return isAuthoredLegacyAttack(state, card);
+  return legacyDefinition?.type === "servant_attack";
 }
 
-function isAuthoredLegacyAttack(state: GameState, card: GameState["cards"][number]): boolean {
-  const definition = state.abilityRuntime?.pack.cards[card.definitionId];
-  if (!definition) return false;
-  const attributes = definition.cardFace.attributes;
-  const hasPowerFormula = typeof definition.cardFace.basePower === "object" && definition.cardFace.basePower !== null;
-  return ["servant_deck_card", "servant_attack", "basic_attack", "master_deck_card"].includes(definition.cardType) ||
-    ((Number(definition.cardFace.basePower ?? 0) > 0 || hasPowerFormula) && Array.isArray(attributes) && attributes.length > 0);
-}
-
-function isCombatCardZone(state: GameState, card: GameState["cards"][number]): boolean {
-  return card.zone === "attack_area" || isLegacyCombatCard(state, card);
+function isCombatCardZone(card: GameState["cards"][number]): boolean {
+  return card.zone === "attack_area" || isLegacyCombatCard(card);
 }
 
 
@@ -756,7 +746,7 @@ export function deriveBattleParticipantsFromState(
       (requestedPlayerIds === undefined || requestedPlayerIds.includes(player.id)))
     .map((player) => {
       const publicAttackCards = state.cards.filter((card) => {
-        if (card.controllerPlayerId !== player.id || !isCombatCardZone(state, card)) {
+        if (card.controllerPlayerId !== player.id || !isCombatCardZone(card)) {
           return false;
         }
 
@@ -799,7 +789,7 @@ export function deriveBattleParticipantsFromState(
       );
       const externalSkillEffects = publicSkillEffects.concat(temporaryBattleSkillEffects);
       const authoredAttacks = state.abilityRuntime ? state.cards.filter(card =>
-        card.controllerPlayerId === player.id && isCombatCardZone(state, card) &&
+        card.controllerPlayerId === player.id && isCombatCardZone(card) &&
         state.abilityRuntime!.cardState[card.instanceId]?.active &&
         state.abilityRuntime!.pack.cards[card.definitionId]) : [];
       const authoredAttackCards: NonNullable<CombatParticipantInput['attackCards']> = [];
