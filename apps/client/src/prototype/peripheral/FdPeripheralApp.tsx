@@ -1023,7 +1023,7 @@ export function FdPeripheralApp({ closedRoomNotice }: { closedRoomNotice?: strin
             </main>
             <footer className="fd-peri-menu-footer">
               <span>FD Build v1.0 · {compiled.masters.length} 御主 / {compiled.servants.length} 从者 · Phaser 4 + A-Track Runtime</span>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 10, pointerEvents: 'auto' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10, pointerEvents: 'auto', flexWrap: 'wrap', justifyContent: 'flex-end' }}>
                 {pwa.canInstall && (
                   <button
                     type="button"
@@ -1033,6 +1033,40 @@ export function FdPeripheralApp({ closedRoomNotice }: { closedRoomNotice?: strin
                     ⬇ 安装应用
                   </button>
                 )}
+                <button
+                  type="button"
+                  className={`fd-peri-btn is-sm${pwa.needRefresh || pwa.updateCheckStatus === 'available' ? ' is-primary' : ''}`}
+                  disabled={pwa.updateCheckStatus === 'checking'}
+                  data-testid="menu-check-update-btn"
+                  title={
+                    pwa.needRefresh || pwa.updateCheckStatus === 'available'
+                      ? '检测到新版本，点击立即刷新更新'
+                      : '检查是否有新版游戏资源可更新'
+                  }
+                  onClick={() => {
+                    if (
+                      pwa.needRefresh ||
+                      pwa.updateCheckStatus === 'available' ||
+                      pwa.updateCheckStatus === 'unsupported'
+                    ) {
+                      void pwa.applyUpdate();
+                    } else {
+                      void pwa.checkForUpdates();
+                    }
+                  }}
+                >
+                  {pwa.needRefresh || pwa.updateCheckStatus === 'available'
+                    ? '✨ 发现新版本 · 立即更新'
+                    : pwa.updateCheckStatus === 'checking'
+                      ? '↻ 正在检查更新…'
+                      : pwa.updateCheckStatus === 'up_to_date'
+                        ? '✓ 已是最新版本'
+                        : pwa.updateCheckStatus === 'error'
+                          ? '⚠ 检查失败 · 重试'
+                          : pwa.updateCheckStatus === 'unsupported'
+                            ? '↻ 刷新获取新版'
+                            : '↻ 检查更新'}
+                </button>
                 <span className="fd-peri-conn-pill">
                   <span className="fd-peri-conn-dot" />
                   {pwa.offlineReady ? '离线引擎已就绪 · 支持断网单人' : '真实联机协议 + 本地 AI 替身已就绪'}
