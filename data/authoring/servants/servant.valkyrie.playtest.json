@@ -307,6 +307,7 @@
         },
         {
           "id": "sc-valkyrie-2.steel-shield",
+          "sourceEligibility": { "kind": "native_skill_or_active" },
           "kind": "phase_action",
           "printedClause": "钢铁之盾-被动/战斗阶段：支付此牌的魔力消耗，将一张你激活的【指挥官】加入手牌，并将此牌加入攻击。",
           "activation": {

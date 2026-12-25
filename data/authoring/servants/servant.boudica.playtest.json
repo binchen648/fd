@@ -570,6 +570,7 @@
         },
         {
           "id": "servant.boudica.skill.sc-boudica-2.discard-luck-and-power",
+          "sourceEligibility": { "kind": "native_skill_or_active" },
           "kind": "passive",
           "printedClause": "被动/前哨阶段：弃置一张【幸运】，抽一张牌。本回合获得5点合计威力，若你本回合赢得战斗，每有一名回合顺位在你之后的玩家便获得1点战果，若你没有赢得战斗，失去2点战果。",
           "activation": {

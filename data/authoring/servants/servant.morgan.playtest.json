@@ -134,6 +134,7 @@
       "abilities": [
         {
           "id": "servant.morgan.skill.sc-morgan-2.advance-veil",
+          "sourceEligibility": { "kind": "native_skill_or_active" },
           "kind": "phase_action",
           "printedClause": "被动/前哨阶段：花费一枚令咒或裁决者令咒，本回合摩根成为【狂战士】且她的魔术攻击与【远隔操作】获得宝具属性和+3威力。",
           "activation": {

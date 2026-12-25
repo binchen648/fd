@@ -129,6 +129,7 @@ B 线执行原则（2026-11-08 用户明确要求）：每次优先处理已 JSO
 | `kind` | 是 | enum | 见 §2.1。决定「什么时候能被调用」与「需不需要触发事件」 |
 | `printedClause` | 建议 | string | 印文原句，逐字抄，用于对表与 lint；不参与执行 |
 | `activation` | 是 | object | `phase` / `opens` / `trigger` / `requiresSourceState`，见 §2.2 |
+| `sourceEligibility` | 否 | `{ kind: 'native_skill_or_active' }`；仅明确原生未激活技能区能力，合法来源、时点、阶段封禁及费用仍独立验证 |
 | `conditions` | 否 | RuleNode[] | 全部为真才可激活；**纯静态条件写这里，动态条件写进 effects 的 `branch`** |
 | `targets` | 否 | Target[] | 见 §4。effects 里用 `targetRef` 引用其 `id` |
 | `effects` | 是 | RuleNode[] | 按序执行，见 §3 |
@@ -164,6 +165,14 @@ B 线执行原则（2026-11-08 用户明确要求）：每次优先处理已 JSO
 | `requiresSourceState` | 只有 `active` |
 
 `trigger` 全表：`on_use_declared`、`on_card_played`、`controller_action_window`、`controller_combat_action_window`、`after_battle_result_determined`、`after_controller_wins_battle`、`after_controller_gains_victory`、`when_formula_condition_met`、`after_controller_loses_battle`、`while_active`、`when_power_calculation_applied`、`after_battle_ended`、`after_player_deployed_to_battlefield`、`when_play_requirements_checked`、`game_start`、`after_controller_enters_location`、`after_controller_loses_all_command_seals`、`round_end`、`after_controller_first_loses_battle`、`on_card_enters_skill_zone`、`before_situation_or_event_resolves`、`when_movement_options_requested`、`after_player_deployed_to_location`。
+
+`sourceEligibility` 放在能力对象顶层，不写入 `activation`。一般御主原生 `ability_only`、常规攻击及纯被动沿用原有门禁；只在印文明确允许未打出/未激活即可发动的技能区能力声明此字段。该字段只允许真实本人的原生技能槽（从者或御主）、或另有已验证创建/训练授权的特殊来源；单纯物理翻暗不取消此资格，借用、复制或伪造槽位不因此取得资格。它不把技能激活成攻击，不改变主动/自动语义，不豁免同地点暗置技能禁用、阶段能力封锁、属性/宝具禁止、时点、次数、目标或费用。需先激活的普通能力保持 `requiresSourceState:'active'`。
+
+- 原生阶段能力节选：`{"kind":"phase_action","activation":{"phase":"action","opens":"controller_action_window"},"sourceEligibility":{"kind":"native_skill_or_active"}}`。
+- 原生条件触发节选：`{"kind":"forced_trigger","activation":{"trigger":"after_controller_defeated"},"sourceEligibility":{"kind":"native_skill_or_active"}}`；只按真实触发结算，不生成主动按钮。
+- 普通已激活阶段能力节选：`{"kind":"phase_action","activation":{"phase":"combat","opens":"controller_combat_action_window","requiresSourceState":"active"}}`，不声明 `sourceEligibility`。
+
+编译合同：`sourceEligibility` 仅接受上述精确结构（未知值/额外键拒绝），只用于 `automatic` 的技能定义与真实阶段/强制或可选触发能力，不能与 `requiresSourceState` 并存。编译必须保留此字段；未通过 Loader 或 executable 结构校验不得准入。历史已签牌包保留原身份和内容，无字段兼容仅认已核实的旧定义、归属与精确能力指纹，不依赖显示文案。
 
 ### 2.3 `execution.mode`
 

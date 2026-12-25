@@ -590,6 +590,7 @@
         },
         {
           "id": "akasha.s6.boil",
+          "sourceEligibility": { "kind": "native_skill_or_active" },
           "kind": "optional_trigger",
           "printedClause": "沸腾-被动：当你部署于地利位置时，你可以选择将所有此地点的【过负荷】加入你的攻击或不加入，若加入，令它们获得+2威力。",
           "activation": {

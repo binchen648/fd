@@ -177,6 +177,7 @@
       "abilities": [
         {
           "id": "sc-molay-2.friday-defeat",
+          "sourceEligibility": { "kind": "native_skill_or_active" },
           "kind": "forced_trigger",
           "printedClause": "被动：当你作为降临者战败时，你【真名解放】并激活此牌。",
           "activation": {

@@ -66,6 +66,7 @@
       "abilities": [
         {
           "id": "sc-skadi-1.advance-draw-shuffle-two",
+          "sourceEligibility": { "kind": "native_skill_or_active" },
           "kind": "phase_action",
           "printedClause": "被动/前哨阶段：花费1点魔力，抽一张牌，然后将2张手牌洗回牌库。",
           "activation": {
@@ -137,6 +138,7 @@
         },
         {
           "id": "sc-skadi-1.staged-rune-choice",
+          "sourceEligibility": { "kind": "native_skill_or_active" },
           "kind": "phase_action",
           "printedClause": "被动/行动阶段：花费3点魔力，分别选择你本回合打出的2张基础攻击的一种属性，根据其属性组合获得【原初之卢恩】的相应效果。",
           "activation": {

@@ -358,6 +358,7 @@
         },
         {
           "id": "sc-jeanne-2.luck-power",
+          "sourceEligibility": { "kind": "native_skill_or_active" },
           "kind": "passive",
           "printedClause": "被动/战斗阶段：场上每有一张正面表示的【幸运】牌，便获得合计威力+2。",
           "activation": {

@@ -190,6 +190,7 @@
         },
         {
           "id": "sc-kagetora-2.after-move",
+          "sourceEligibility": { "kind": "native_skill_or_active" },
           "kind": "optional_trigger",
           "printedClause": "被动：当你移动之后，你可以打出一张攻击。",
           "activation": {

@@ -382,6 +382,7 @@
         },
         {
           "id": "sc-enkidu-1.discard-top",
+          "sourceEligibility": { "kind": "native_skill_or_active" },
           "kind": "phase_action",
           "printedClause": "被动/行动阶段：从此牌上的牌堆顶部弃置任意张牌，你激活的攻击获得所有被弃置牌的属性。",
           "activation": {

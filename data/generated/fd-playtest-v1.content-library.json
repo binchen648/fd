@@ -36400,6 +36400,9 @@
             "activation": {
               "trigger": "after_player_deployed_to_battlefield"
             },
+            "sourceEligibility": {
+              "kind": "native_skill_or_active"
+            },
             "conditions": [],
             "targets": [],
             "effects": [
@@ -41336,6 +41339,9 @@
               "phase": "combat",
               "opens": "controller_combat_action_window"
             },
+            "sourceEligibility": {
+              "kind": "native_skill_or_active"
+            },
             "conditions": [],
             "targets": [],
             "effects": [
@@ -42471,6 +42477,9 @@
               "phase": "action",
               "opens": "controller_action_window"
             },
+            "sourceEligibility": {
+              "kind": "native_skill_or_active"
+            },
             "conditions": [
               {
                 "type": "exists_target",
@@ -42554,6 +42563,9 @@
               "phase": "advance",
               "opens": "controller_action_window"
             },
+            "sourceEligibility": {
+              "kind": "native_skill_or_active"
+            },
             "conditions": [],
             "targets": [
               {
@@ -42619,6 +42631,9 @@
             "activation": {
               "phase": "combat",
               "opens": "controller_combat_action_window"
+            },
+            "sourceEligibility": {
+              "kind": "native_skill_or_active"
             },
             "conditions": [],
             "targets": [],
@@ -43358,6 +43373,9 @@
             "activation": {
               "phase": "combat",
               "opens": "controller_combat_action_window"
+            },
+            "sourceEligibility": {
+              "kind": "native_skill_or_active"
             },
             "conditions": [
               {
@@ -46998,6 +47016,9 @@
             "activation": {
               "trigger": "after_controller_loses_battle"
             },
+            "sourceEligibility": {
+              "kind": "native_skill_or_active"
+            },
             "conditions": [],
             "targets": [],
             "effects": [
@@ -47035,6 +47056,9 @@
             "activation": {
               "phase": "combat",
               "opens": "controller_combat_action_window"
+            },
+            "sourceEligibility": {
+              "kind": "native_skill_or_active"
             },
             "conditions": [
               {
@@ -47770,6 +47794,9 @@
             "activation": {
               "phase": "combat",
               "opens": "controller_combat_action_window"
+            },
+            "sourceEligibility": {
+              "kind": "native_skill_or_active"
             },
             "conditions": [
               {
@@ -49856,6 +49883,9 @@
               "opens": "controller_action_window",
               "ignorePriority": true
             },
+            "sourceEligibility": {
+              "kind": "native_skill_or_active"
+            },
             "conditions": [
               {
                 "type": "or",
@@ -51727,6 +51757,9 @@
             "activation": {
               "phase": "combat",
               "opens": "controller_combat_action_window"
+            },
+            "sourceEligibility": {
+              "kind": "native_skill_or_active"
             },
             "conditions": [
               {
@@ -56434,6 +56467,9 @@
             "activation": {
               "trigger": "round_start"
             },
+            "sourceEligibility": {
+              "kind": "native_skill_or_active"
+            },
             "conditions": [
               {
                 "type": "source_revealed"
@@ -56558,6 +56594,9 @@
             "printedClause": "诅咒-被动：此牌展示后，每个回合开始时失去1点战果。",
             "activation": {
               "trigger": "round_start"
+            },
+            "sourceEligibility": {
+              "kind": "native_skill_or_active"
             },
             "conditions": [
               {
@@ -57971,6 +58010,9 @@
             "activation": {
               "phase": "action",
               "opens": "controller_action_window"
+            },
+            "sourceEligibility": {
+              "kind": "native_skill_or_active"
             },
             "conditions": [],
             "targets": [],
@@ -59605,6 +59647,9 @@
               "phase": "advance",
               "opens": "controller_action_window"
             },
+            "sourceEligibility": {
+              "kind": "native_skill_or_active"
+            },
             "conditions": [
               {
                 "type": "gt",
@@ -59685,6 +59730,9 @@
             "activation": {
               "phase": "action",
               "opens": "controller_action_window"
+            },
+            "sourceEligibility": {
+              "kind": "native_skill_or_active"
             },
             "conditions": [],
             "targets": [],
@@ -60454,6 +60502,9 @@
             "activation": {
               "phase": "combat",
               "opens": "controller_combat_action_window"
+            },
+            "sourceEligibility": {
+              "kind": "native_skill_or_active"
             },
             "conditions": [
               {
@@ -61761,6 +61812,9 @@
               "phase": "advance",
               "opens": "controller_action_window"
             },
+            "sourceEligibility": {
+              "kind": "native_skill_or_active"
+            },
             "conditions": [],
             "targets": [],
             "effects": [],
@@ -62418,6 +62472,9 @@
             "printedClause": "被动：当你作为降临者战败时，你【真名解放】并激活此牌。",
             "activation": {
               "trigger": "after_controller_loses_battle"
+            },
+            "sourceEligibility": {
+              "kind": "native_skill_or_active"
             },
             "conditions": [],
             "targets": [],
@@ -63411,6 +63468,9 @@
               "phase": "action",
               "trigger": "on_card_played"
             },
+            "sourceEligibility": {
+              "kind": "native_skill_or_active"
+            },
             "conditions": [],
             "targets": [],
             "effects": [
@@ -63557,6 +63617,9 @@
             "activation": {
               "phase": "action",
               "trigger": "on_card_played"
+            },
+            "sourceEligibility": {
+              "kind": "native_skill_or_active"
             },
             "conditions": [],
             "targets": [],
@@ -65335,6 +65398,9 @@
               "phase": "combat",
               "opens": "controller_combat_action_window"
             },
+            "sourceEligibility": {
+              "kind": "native_skill_or_active"
+            },
             "conditions": [
               {
                 "type": "controller_at_battlefield"
@@ -66901,6 +66967,9 @@
             "printedClause": "被动：当你被【败北】时，获得3点战果",
             "activation": {
               "trigger": "after_controller_defeated"
+            },
+            "sourceEligibility": {
+              "kind": "native_skill_or_active"
             },
             "conditions": [
               {
@@ -69274,6 +69343,9 @@
               "phase": "combat",
               "opens": "controller_combat_action_window"
             },
+            "sourceEligibility": {
+              "kind": "native_skill_or_active"
+            },
             "conditions": [
               {
                 "type": "source_card_in_zone",
@@ -69887,6 +69959,9 @@
               "phase": "action",
               "opens": "controller_action_window"
             },
+            "sourceEligibility": {
+              "kind": "native_skill_or_active"
+            },
             "conditions": [
               {
                 "type": "source_card_in_zone",
@@ -70352,6 +70427,9 @@
             "activation": {
               "phase": "combat",
               "opens": "controller_combat_action_window"
+            },
+            "sourceEligibility": {
+              "kind": "native_skill_or_active"
             },
             "conditions": [
               {
@@ -72041,6 +72119,9 @@
               "phase": "advance",
               "opens": "controller_action_window"
             },
+            "sourceEligibility": {
+              "kind": "native_skill_or_active"
+            },
             "conditions": [],
             "targets": [
               {
@@ -73285,6 +73366,9 @@
             "activation": {
               "phase": "combat",
               "opens": "controller_combat_action_window"
+            },
+            "sourceEligibility": {
+              "kind": "native_skill_or_active"
             },
             "conditions": [
               {
@@ -75229,6 +75313,9 @@
               "phase": "combat",
               "opens": "controller_combat_action_window"
             },
+            "sourceEligibility": {
+              "kind": "native_skill_or_active"
+            },
             "conditions": [
               {
                 "type": "or",
@@ -75933,6 +76020,9 @@
             "activation": {
               "phase": "action",
               "opens": "controller_action_window"
+            },
+            "sourceEligibility": {
+              "kind": "native_skill_or_active"
             },
             "conditions": [],
             "targets": [
@@ -77509,6 +77599,9 @@
               "phase": "advance",
               "opens": "controller_action_window"
             },
+            "sourceEligibility": {
+              "kind": "native_skill_or_active"
+            },
             "conditions": [
               {
                 "type": "source_owned"
@@ -77991,6 +78084,9 @@
             "activation": {
               "phase": "advance",
               "opens": "controller_action_window"
+            },
+            "sourceEligibility": {
+              "kind": "native_skill_or_active"
             },
             "conditions": [
               {
@@ -82466,6 +82562,9 @@
             "activation": {
               "trigger": "after_controller_enters_location"
             },
+            "sourceEligibility": {
+              "kind": "native_skill_or_active"
+            },
             "conditions": [
               {
                 "type": "event_player_is_controller"
@@ -82519,6 +82618,9 @@
             "printedClause": "被动：当你进入侦察时，可以将此牌加入攻击。",
             "activation": {
               "trigger": "after_player_deployed_to_location"
+            },
+            "sourceEligibility": {
+              "kind": "native_skill_or_active"
             },
             "conditions": [
               {
@@ -83084,6 +83186,9 @@
             "printedClause": "被动：当你移动之后，你可以打出一张攻击。",
             "activation": {
               "trigger": "after_controller_enters_location"
+            },
+            "sourceEligibility": {
+              "kind": "native_skill_or_active"
             },
             "conditions": [],
             "targets": [
@@ -83784,6 +83889,9 @@
               "phase": "combat",
               "opens": "controller_combat_action_window"
             },
+            "sourceEligibility": {
+              "kind": "native_skill_or_active"
+            },
             "conditions": [
               {
                 "type": "or",
@@ -84073,6 +84181,9 @@
               "phase": "action",
               "opens": "controller_action_window"
             },
+            "sourceEligibility": {
+              "kind": "native_skill_or_active"
+            },
             "conditions": [
               {
                 "type": "source_owned"
@@ -84162,6 +84273,9 @@
             "printedClause": "一闪即逝-被动：每当你的弃牌堆被洗回牌堆时，本局游戏你的合计威力便-1。",
             "activation": {
               "trigger": "after_controller_discard_recycled"
+            },
+            "sourceEligibility": {
+              "kind": "native_skill_or_active"
             },
             "conditions": [],
             "targets": [],
@@ -84799,6 +84913,9 @@
               "phase": "combat",
               "opens": "controller_combat_action_window"
             },
+            "sourceEligibility": {
+              "kind": "native_skill_or_active"
+            },
             "conditions": [
               {
                 "type": "or",
@@ -84998,6 +85115,9 @@
               "phase": "advance",
               "opens": "controller_action_window"
             },
+            "sourceEligibility": {
+              "kind": "native_skill_or_active"
+            },
             "conditions": [
               {
                 "type": "source_owned"
@@ -85189,6 +85309,9 @@
             "printedClause": "挑战-被动：当一张事件牌被展示后，你可以弃置一张与其提到的属性对应的手牌。若你如此做，被【挑战】的事件牌获得获得+3战果。",
             "activation": {
               "trigger": "after_event_placement_revealed"
+            },
+            "sourceEligibility": {
+              "kind": "native_skill_or_active"
             },
             "conditions": [
               {
@@ -87049,6 +87172,9 @@
               "phase": "combat",
               "opens": "controller_combat_action_window"
             },
+            "sourceEligibility": {
+              "kind": "native_skill_or_active"
+            },
             "conditions": [
               {
                 "type": "or",
@@ -87210,6 +87336,9 @@
             "activation": {
               "phase": "action",
               "opens": "controller_action_window"
+            },
+            "sourceEligibility": {
+              "kind": "native_skill_or_active"
             },
             "conditions": [],
             "targets": [],
@@ -90802,6 +90931,9 @@
             "activation": {
               "phase": "combat",
               "opens": "controller_combat_action_window"
+            },
+            "sourceEligibility": {
+              "kind": "native_skill_or_active"
             },
             "conditions": [
               {
@@ -108753,11 +108885,11 @@
       "master.goredolf": "master.goredolf.command-spell",
       "master.ryuunosuke": "master.ryuunosuke.command-spell"
     },
-    "definitionHash": "e3671fd35f6bad65c94cfa4eac364f30afc44867cef05fc101e38d1e126f3c6c",
+    "definitionHash": "bdb98cad58412c3f0deb5986c61c1b76f0857517ab7e7247357e1f1e70465934",
     "contentIdentity": {
       "packId": "fd-playtest-v1",
       "version": 1,
-      "definitionHash": "e3671fd35f6bad65c94cfa4eac364f30afc44867cef05fc101e38d1e126f3c6c"
+      "definitionHash": "bdb98cad58412c3f0deb5986c61c1b76f0857517ab7e7247357e1f1e70465934"
     },
     "sourceMap": {
       "master.kayneth.skill.double-master": {

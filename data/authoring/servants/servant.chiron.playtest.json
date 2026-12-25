@@ -93,6 +93,7 @@
             "allowedOperations": []
           },
           "id": "sc-chiron-3.add-to-attack",
+          "sourceEligibility": { "kind": "native_skill_or_active" },
           "kind": "passive",
           "printedClause": "被动/战斗阶段：支付此牌的魔力消耗，将之加入你的攻击中。",
           "activation": {

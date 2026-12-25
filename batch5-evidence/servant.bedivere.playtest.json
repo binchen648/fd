@@ -44,6 +44,7 @@
       "abilities": [
         {
           "id": "sc-bedivere-1.noble-bloom",
+          "sourceEligibility": { "kind": "native_skill_or_active" },
           "kind": "passive",
           "printedClause": "宝具绽放-被动/战斗阶段：若你于本回合打出了你战斗中魔力消耗最高的宝具攻击，获得1点战果。\n若其消耗≥4，你额外获得1点战果。",
           "activation": {
@@ -360,6 +361,7 @@
       "abilities": [
         {
           "id": "sc-bedivere-3.grip-the-sword",
+          "sourceEligibility": { "kind": "native_skill_or_active" },
           "kind": "phase_action",
           "printedClause": "紧握其剑-被动/行动阶段：将你剩余的牌堆从游戏中移除（至少2张牌），然后将此牌加入你的攻击。",
           "activation": {
@@ -434,6 +436,7 @@
         },
         {
           "id": "sc-bedivere-3.fleeting",
+          "sourceEligibility": { "kind": "native_skill_or_active" },
           "kind": "forced_trigger",
           "printedClause": "一闪即逝-被动：每当你的弃牌堆被洗回牌堆时，本局游戏你的合计威力便-1。",
           "activation": {

@@ -1,3 +1,4 @@
+import { hasNativeSkillSourceEligibility } from './native-skill-source-policy';
 import type { AuthoringAbility, ExecutableCardDefinition, RuleNode } from './types';
 import type { CardInstance } from '../schema/card';
 import type { GameState } from '../schema/game';
@@ -8,10 +9,10 @@ function trueNameSkillPublicationKey(card: CardInstance): string {
   return 'true-name-skill-public:' + JSON.stringify([card.instanceId,card.definitionId]);
 }
 
-export function isOwnedNativeSkillSlot(state: GameState, card: CardInstance): boolean {
+export function isOwnedNativeSkillSlot(state: GameState, card: CardInstance, qualification: 'publication'|'identity' = 'publication'): boolean {
   const r=state.abilityRuntime;
   if (!r || card.zone!=='skill' || card.ownerPlayerId!==card.controllerPlayerId ||
-      r.cardState[card.instanceId]?.faceDown===true) return false;
+      (r.cardState[card.instanceId]?.faceDown===true && qualification==='publication')) return false;
   const owner = state.players.find(p=>p.id===card.ownerPlayerId);
   const servant = owner && r.pack.characters?.[owner.servantCardId];
   const def = r.pack.cards[card.definitionId] as ExecutableCardDefinition | undefined;
@@ -20,6 +21,29 @@ export function isOwnedNativeSkillSlot(state: GameState, card: CardInstance): bo
   if (card.instanceId===owner!.id+'-'+card.definitionId && !card.generatedBy) return true;
   return !!card.generatedBy && /^servant-replace-skill-[1-9][0-9]*$/.test(card.instanceId) &&
     r.events.some(e=>e.type==='servant_replaced' && e.playerId===owner!.id && e.sourceCardId===card.generatedBy);
+}
+
+/** Identity alone says nothing about public inspection, attack activation or
+ * a stage prohibition. It remains true when Olcott flips the original slot. */
+export function isOwnedNativeSkillIdentity(state: GameState, card: CardInstance): boolean {
+  return isOwnedNativeSkillSlot(state,card,'identity');
+}
+
+/** The explicitly declared master policy may use its own original dealt skill
+ * slot even when physically flipped. Created/trained/outside-game slots need
+ * their separate producer evidence; neither borrowed cards nor command spells
+ * inherit this qualification. */
+export function isOwnedNativeMasterPolicySlot(state:GameState,card:CardInstance,ability:AuthoringAbility):boolean {
+  const r=state.abilityRuntime;
+  if (!r || card.zone!=='skill' || card.ownerPlayerId!==card.controllerPlayerId || card.generatedBy ||
+      r.cardState[card.instanceId]?.temporaryAttack) return false;
+  const owner=state.players.find(p=>p.id===card.ownerPlayerId && p.status==='active');
+  const master=owner&&r.pack.characters?.[owner.masterCardId];
+  const def=r.pack.cards[card.definitionId] as ExecutableCardDefinition|undefined;
+  return !!owner && master?.kind==='master' && master.cardIds.includes(card.definitionId) &&
+    def?.ownerId===master.id && def.cardType===`${master.kind}_skill` && def.initialZone==='skill' &&
+    def.initialPlacement!=='outside_game' && card.instanceId===owner.id+'-'+def.id &&
+    hasNativeSkillSourceEligibility(def,ability,r.pack.schemaVersion==='fd-executable-card-pack-v1');
 }
 
 /** Called only after a true-name gateway has actually published the servant. */

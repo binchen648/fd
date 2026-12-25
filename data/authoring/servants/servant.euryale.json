@@ -668,6 +668,7 @@
             "allowedOperations": []
           },
           "id": "sc-euryale-2.prelude",
+          "sourceEligibility": { "kind": "native_skill_or_active" },
           "kind": "passive",
           "printedClause": "被动/前哨阶段：无视回合顺位限制打出此牌与【单独行动】，并将其激活能力更改为：“行动阶段：你的行动阶段结束时，若你位于战场，你获得3点战果。”",
           "activation": {

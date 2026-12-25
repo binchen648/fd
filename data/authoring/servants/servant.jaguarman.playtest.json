@@ -142,6 +142,7 @@
       "abilities": [
         {
           "id": "sc-jaguarman-2.recon-join",
+          "sourceEligibility": { "kind": "native_skill_or_active" },
           "kind": "optional_trigger",
           "printedClause": "被动：当你进入侦察时，可以将此牌加入攻击。",
           "activation": {
@@ -182,6 +183,7 @@
         },
         {
           "id": "sc-jaguarman-2.recon-join-deploy",
+          "sourceEligibility": { "kind": "native_skill_or_active" },
           "kind": "optional_trigger",
           "printedClause": "被动：当你进入侦察时，可以将此牌加入攻击。",
           "activation": {

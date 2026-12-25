@@ -404,6 +404,7 @@
         },
         {
           "id": "sc-xiangyu-3.gain-reaction",
+          "sourceEligibility": { "kind": "native_skill_or_active" },
           "kind": "phase_action",
           "printedClause": "【真名解放】被动/行动阶段：花费1点魔力，获得2个【反应】。",
           "activation": {

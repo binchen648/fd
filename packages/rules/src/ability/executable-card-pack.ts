@@ -1,3 +1,4 @@
+import { validNativeSkillSourceEligibility } from './native-skill-source-policy';
 import { isActivateCardByIdTrigger } from './activate-card-by-id';
 import { acceptsMaiyaDessert, containsMaiyaDessertNode, MAIYA_SUPPORT_SHOT } from './maiya-ascension';
 import { isKiritsuguAscensionStockAbility, KIRITSUGU_ORIGIN_BULLET } from './kiritsugu-ascension';
@@ -305,6 +306,12 @@ export function assertExecutableCardPack(value: unknown, content: ContentIdentit
       if (!executable.cards[cardId]) throw new Error(`${character.id} references missing card ${cardId}`);
     }
   }
+  for (const definition of Object.values(executable.cards)) {
+    for (const ability of definition.abilities) {
+      if (ability.sourceEligibility!==undefined && !validNativeSkillSourceEligibility(definition.cardType,ability))
+        throw new Error('Invalid executable source eligibility: '+definition.id+':'+ability.id);
+    }
+  }
   const actualHash = hashDefinitions(identityPayload(content, {
     schemaVersion: executable.schemaVersion,
     cards: executable.cards,
@@ -388,6 +395,8 @@ function validateSemanticSurvival(rawCard: Record<string, unknown>, compiledCard
       const empty = ['conditions', 'targets', 'effects', 'ruleModifiers', 'creates'].includes(field) ? [] : {};
       assertSemanticSubset(rawAbility[field] ?? empty, compiledAbility[field as keyof AuthoringAbility], `${abilityPath}.${field}`);
     }
+    if (rawAbility.sourceEligibility !== undefined)
+      assertSemanticSubset(rawAbility.sourceEligibility,compiledAbility.sourceEligibility,`${abilityPath}.sourceEligibility`);
     const rawCost = Array.isArray(rawAbility.cost) ? rawAbility.cost : rawAbility.cost ? [rawAbility.cost] : [];
     assertSemanticSubset(rawCost, compiledAbility.cost, `${abilityPath}.cost`);
     const execution = node(rawAbility.execution);

@@ -46,6 +46,7 @@
       "abilities": [
         {
           "id": "fool-defeat-reward",
+          "sourceEligibility": { "kind": "native_skill_or_active" },
           "kind": "forced_trigger",
           "printedClause": "被动：当你被【败北】时，获得3点战果",
           "activation": {

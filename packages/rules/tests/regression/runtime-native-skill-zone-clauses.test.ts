@@ -103,3 +103,23 @@ it.each([
  source.zone='skill';s.round.activePhase=phase==='action'?'battle':'action';
  expect(action(session,id)).toBeUndefined();
 });
+
+it.each([
+ ['servant.ereshkigal','sc-ereshkigal-2.self-exempt','action'],
+ ['servant.kotarou','sc-kotarou-3.offer-stratagem','action'],
+ ['servant.bradamante','sc-bradamante-3.prevent-positive-environment','battle'],
+ ['servant.danzou','sc-danzou-2.overclock','action'],
+] as const)('%s may still declare its exact native mixed clause when physically flipped but not prohibited', (servant,id,phase)=>{
+ const {session,s,run}=setup(servant,phase);
+ const command=action(session,id);
+ if(command?.type!=='activate_ability')throw new Error('Missing control action');
+ const source=s.cards.find(c=>c.instanceId===command.cardInstanceId)!;
+ // Bounded outcome of the real Olcott operation tested independently: the
+ // original physical slot has been turned dark, without Helena's prohibition.
+ source.visibility={scope:'owner_only',ownerPlayerId:'p1'};
+ s.abilityRuntime!.cardState[source.instanceId]={active:false,faceDown:true,playedRound:0};
+ expect(action(session,id)).toEqual(command);
+ run('p1',command);
+ expect(source.zone).toBe('skill');
+ expect(s.abilityRuntime!.usedAbilities[`${source.instanceId}:${id}`]).toBe(s.round.roundNumber);
+});

@@ -257,6 +257,7 @@
       "abilities": [
         {
           "id": "sc-ryouma-2.double-strength",
+          "sourceEligibility": { "kind": "native_skill_or_active" },
           "kind": "optional_trigger",
           "printedClause": "与子成说-被动：若你打出了恰好两张力量攻击，你可以打出一张魔术或迅捷牌。",
           "activation": {
@@ -386,6 +387,7 @@
       "abilities": [
         {
           "id": "sc-ryouma-3.double-agility",
+          "sourceEligibility": { "kind": "native_skill_or_active" },
           "kind": "optional_trigger",
           "printedClause": "死生契阔-被动：若你打出了恰好两张迅捷攻击，你可以打出一张力量或特殊牌。",
           "activation": {
