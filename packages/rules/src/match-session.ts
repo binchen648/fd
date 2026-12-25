@@ -1,3 +1,8 @@
+import {
+  COLOR_TOKEN_SITUATION_TARGET, decodeColorTokenEventTarget,
+  isColorTokenReplaceableAttribute, mapReplaceableAttribute, mapReplaceableAttributes,
+  refreshDerivedCardPlayForbids,
+} from './ability/color-token';
 import { settleReturnSilenceAtOwnerSeat } from './ability/interpreter';
 import { committedGoredolfResolve } from './ability/goredolf-round-commitment';
 import { projectOwnerAscensionPreview, type OwnerAscensionPreview } from './ability/master-ascension-unlock-capability';
@@ -518,6 +523,7 @@ export interface CurrentSituationView {
   rulesText: string;
   manaRecovery: number;
   effects: SituationEffectView[];
+  colorTokenAttribute?: string;
 }
 
 export interface IliyaHeavensCupOutcome {
@@ -543,7 +549,7 @@ export interface PublicRoundRouteFacts {
 export type CurrentEventPlacementView =
   | { key: string; locationId: LocationId; visibility: 'hidden' }
   | { key: string; locationId: LocationId; visibility: 'public'; definitionId: string;
-      name: string; rulesText?: string; poolVp?: number };
+      name: string; rulesText?: string; poolVp?: number; colorTokenAttribute?: string };
 
 export interface PeekedHiddenEventView {
   key: string;
@@ -1192,6 +1198,8 @@ function isRestoreCardRuntimeState(value: unknown): boolean {
     (value.reversed === undefined || typeof value.reversed === 'boolean') &&
     (value.attributeOverrides === undefined || isRestoreStringArray(value.attributeOverrides)) &&
     (value.attributeOverrideExpiresAtRound === undefined || isRestoreSafeInteger(value.attributeOverrideExpiresAtRound, 1)) &&
+    (value.colorTokenAttribute === undefined || (typeof value.colorTokenAttribute === 'string' && isColorTokenReplaceableAttribute(value.colorTokenAttribute))) &&
+    (value.colorTokenExpiresAtRound === undefined || isRestoreSafeInteger(value.colorTokenExpiresAtRound, 1)) &&
     (value.sourceLocationBasicBasePowerMultiplier === undefined || isRestoreSourceLocationPower(value.sourceLocationBasicBasePowerMultiplier)) &&
     (value.reactionMovementBasePowerDoubled === undefined || value.reactionMovementBasePowerDoubled === true) &&
     (value.revealedByFaceUpPlay === undefined || value.revealedByFaceUpPlay === true) &&
@@ -1558,7 +1566,8 @@ function isRestoreEventPlacement(value: unknown, locationIds: Set<string>, playe
       (value.ruleInstanceId !== undefined && typeof value.ruleInstanceId !== 'string') ||
       (value.ruleControllerPlayerId !== undefined && (typeof value.ruleControllerPlayerId !== 'string' || !playerIds.has(value.ruleControllerPlayerId))) ||
       (value.victoryPoints !== undefined && (typeof value.victoryPoints !== 'number' || !Number.isFinite(value.victoryPoints))) ||
-      (value.battleModifiers !== undefined && (!Array.isArray(value.battleModifiers) || !value.battleModifiers.every(isRestoreRecord)))) return false;
+      (value.battleModifiers !== undefined && (!Array.isArray(value.battleModifiers) || !value.battleModifiers.every(isRestoreRecord))) ||
+      (value.colorTokenAttribute !== undefined && (typeof value.colorTokenAttribute !== 'string' || !isColorTokenReplaceableAttribute(value.colorTokenAttribute)))) return false;
   return true;
 }
 
@@ -2050,6 +2059,8 @@ function isRestoreGameState(value: unknown, packKind: MatchSessionRestorePackKin
   }
   const pendingColorTokens = cardRuntime.pendingColorTokenAssignments;
   if (pendingColorTokens !== undefined) {
+    const isValidColorTokenTargetId = (id: string): boolean =>
+      instanceIds.has(id) || id === COLOR_TOKEN_SITUATION_TARGET || decodeColorTokenEventTarget(id) !== undefined;
     if (!isRestoreRecord(pendingColorTokens) ||
         typeof pendingColorTokens.sourceCardId !== 'string' || !instanceIds.has(pendingColorTokens.sourceCardId) ||
         typeof pendingColorTokens.abilityId !== 'string' ||
@@ -2057,8 +2068,8 @@ function isRestoreGameState(value: unknown, packKind: MatchSessionRestorePackKin
         !isRestoreSafeInteger(pendingColorTokens.remainingAssignments, 0) ||
         !isRestoreStringArray(pendingColorTokens.availableAttributes) ||
         !isRestoreStringArray(pendingColorTokens.assignedCardIds) ||
-        !pendingColorTokens.assignedCardIds.every(id => instanceIds.has(id)) ||
-        (pendingColorTokens.pendingCardId !== undefined && (typeof pendingColorTokens.pendingCardId !== 'string' || !instanceIds.has(pendingColorTokens.pendingCardId)))) {
+        !pendingColorTokens.assignedCardIds.every(isValidColorTokenTargetId) ||
+        (pendingColorTokens.pendingCardId !== undefined && (typeof pendingColorTokens.pendingCardId !== 'string' || !isValidColorTokenTargetId(pendingColorTokens.pendingCardId)))) {
       return false;
     }
   }
@@ -2215,6 +2226,7 @@ function isRestoreGameState(value: unknown, packKind: MatchSessionRestorePackKin
   }
   if (value.currentSituationCardId !== undefined && typeof value.currentSituationCardId !== 'string') return false;
   if (value.currentSituationModifiers !== undefined && (!Array.isArray(value.currentSituationModifiers) || !value.currentSituationModifiers.every(isRestoreRecord))) return false;
+  if (value.currentSituationColorToken !== undefined && (typeof value.currentSituationColorToken !== 'string' || !isColorTokenReplaceableAttribute(value.currentSituationColorToken))) return false;
 
   if (!value.eventPlacements.every((entry) => isRestoreEventPlacement(entry, locationIds, playerIds, eventIds))) return false;
   const activeLostbeltIds = (value.eventPlacements as Array<{eventCardId:string}>).map(p => p.eventCardId).filter(isLostbeltEventId);
@@ -3067,6 +3079,30 @@ function labelCandidate(state: GameState, id: string, targetId?: string, viewerI
   }
   const location = state.map.locations.find((candidate) => candidate.id === id);
   if (location) return { id, label: location.displayName, kind: 'location' };
+  if (id === COLOR_TOKEN_SITUATION_TARGET) {
+    const sit = state.currentSituationCardId ? situationById.get(state.currentSituationCardId) : undefined;
+    return { id, label: sit ? `当前局势：${sit.name}` : '当前局势', kind: 'option' };
+  }
+  const eventTarget = decodeColorTokenEventTarget(id);
+  if (eventTarget) {
+    const placement = state.eventPlacements[eventTarget.index];
+    if (placement && placement.eventCardId === eventTarget.eventCardId && placement.visibility.scope === 'public') {
+      const zhLocations: Partial<Record<LocationId, string>> = {
+        miyama_town: '深山町',
+        shinto: '新都',
+        magic_workshop: '魔术工房',
+        recon: '侦察',
+        moon_holy_grail: '月之圣杯',
+      };
+      const locName = zhLocations[placement.locationId]
+        ?? state.map.locations.find((l) => l.id === placement.locationId)?.displayName
+        ?? placement.locationId;
+      const evName = state.abilityRuntime?.pack.eventCatalog?.[placement.eventCardId]?.name
+        ?? eventCardById.get(placement.eventCardId)?.name
+        ?? placement.eventCardId;
+      return { id, label: `事件（${locName}）：${evName}`, kind: 'option' };
+    }
+  }
   return { id, label: formatFallbackChoiceOptionLabelZh(id, targetId, state, viewerId), kind: 'option' };
 }
 
@@ -6459,6 +6495,7 @@ export class MatchSession {
   private applySituation(targetState: GameState, resolvedSituation: MatchSituationDefinition): void {
     targetState.currentSituationCardId = resolvedSituation.id;
     delete targetState.currentSituationModifiers;
+    delete targetState.currentSituationColorToken;
     if (resolvedSituation.battleModifiers) targetState.currentSituationModifiers = resolvedSituation.battleModifiers;
     const receipts:AutomaticReceipt[]=[];
     const eventStart=targetState.abilityRuntime?.events.length ?? 0;
@@ -6487,12 +6524,7 @@ export class MatchSession {
 
   private applySituationModeState(targetState: GameState, situation: MatchSituationDefinition): void {
     const modeState = modeStateOf(targetState);
-    modeState.cardPlayForbids = (situation.forbidAttributes ?? []).map((attribute) => ({
-      sourceId: situation.id,
-      sourceType: 'situation',
-      attribute,
-      rule: 'situation_play_forbid',
-    }));
+    refreshDerivedCardPlayForbids(targetState, eventForbiddenAttributes);
     // The printed power effects on the base Situation deck apply in the two cities.
     refreshSituationPowerScope(targetState);
     modeState.closedLocations = situation.closedLocations ?? [];
@@ -6556,19 +6588,7 @@ export class MatchSession {
 
   private refreshEventForbids(targetState: GameState): void {
     const modeState = modeStateOf(targetState);
-    const situationForbids = Array.isArray(modeState.cardPlayForbids)
-      ? modeState.cardPlayForbids.filter((entry) => (entry as { sourceType?: string }).sourceType === 'situation')
-      : [];
-    const eventForbids = targetState.eventPlacements
-      .filter((placement) => placement.visibility.scope === 'public')
-      .flatMap((placement) => eventForbiddenAttributes(placement.eventCardId).map((attribute) => ({
-        sourceId: placement.eventCardId,
-        sourceType: 'event',
-        locationId: placement.locationId,
-        attribute,
-        rule: 'play_card_attribute',
-      })));
-    modeState.cardPlayForbids = situationForbids.concat(eventForbids);
+    refreshDerivedCardPlayForbids(targetState, eventForbiddenAttributes);
     // Diagnostic snapshot only. Legality/execution derive from authoritative placements.
     modeState.movementLocks = movementLocks(targetState);
     // Unaccepted D5 effects remain on the existing host-adjudication notice path.
@@ -6604,12 +6624,15 @@ export class MatchSession {
     });
     delete this.state.currentSituationCardId;
     delete this.state.currentSituationModifiers;
+    delete this.state.currentSituationColorToken;
+    for (const placement of this.state.eventPlacements) {
+      delete placement.colorTokenAttribute;
+    }
     refreshSituationPowerScope(this.state);
     const mode = modeStateOf(this.state);
     mode.closedLocations = [];
     mode.deploymentLimitOnly = {};
-    mode.cardPlayForbids = (Array.isArray(mode.cardPlayForbids) ? mode.cardPlayForbids : [])
-      .filter(entry => (entry as { sourceType?: string }).sourceType !== 'situation');
+    refreshDerivedCardPlayForbids(this.state, eventForbiddenAttributes);
     for (const placement of this.state.eventPlacements) {
       if (civilizationRuin(placement.eventCardId)) {
         markCivilizationRuinBattlefield(this.state, placement.locationId);
@@ -6700,6 +6723,10 @@ export class MatchSession {
       if (cardState?.attributeOverrideExpiresAtRound === this.state.round.roundNumber) {
         delete cardState.attributeOverrides;
         delete cardState.attributeOverrideExpiresAtRound;
+      }
+      if (cardState?.colorTokenExpiresAtRound === this.state.round.roundNumber) {
+        delete cardState.colorTokenAttribute;
+        delete cardState.colorTokenExpiresAtRound;
       }
       const closedOrdinaryGolem = cardState?.active === false && cardState.faceDown === true &&
         (abilities.some(ability => isGolemCloseAbility(card.definitionId,ability)) ||
@@ -7959,7 +7986,7 @@ export class MatchSession {
         if (event.visibility.scope !== 'public' || event.locationId !== loc.id) continue;
         for (const rule of event.battleModifiers ?? []) {
           if ((rule.condition === 'has_attribute' || rule.condition === 'lacks_attribute') && Number.isFinite(rule.value))
-            publicCardPower.push({ targetTag: rule.targetTag, value: rule.value, condition: rule.condition });
+            publicCardPower.push({ targetTag: mapReplaceableAttribute(rule.targetTag, event.colorTokenAttribute), value: rule.value, condition: rule.condition });
         }
         const vp = event.victoryPoints ?? state.abilityRuntime?.pack.eventCatalog?.[event.eventCardId]?.printedReward ??
           eventVictoryPoints(event.eventCardId);
@@ -7988,14 +8015,16 @@ export class MatchSession {
       effects.push({ id: situation.id + ':' + key, sourceId: situation.id, label, detail, kind, status });
     if (situation.mana > 0) add('mana', `牌面回蓝 +${situation.mana}`,
       `回合开始时所有在场玩家获得 ${situation.mana} 点魔力；实际获得量按个人上限和能力结算。`, 'resource', 'resolved');
+    const sitColorToken = this.state.currentSituationColorToken;
     for (const rule of situation.battleModifiers ?? []) {
       const total = rule.condition === 'has_repeated_attribute' && rule.targetTag === 'same_attribute';
-      const attribute = rule.targetTag === '敏捷' ? '迅捷' : rule.targetTag;
+      const mappedTag = mapReplaceableAttribute(rule.targetTag, sitColorToken);
+      const attribute = mappedTag === '敏捷' ? '迅捷' : mappedTag;
       add('power', total ? `共有属性 · 合计威力 +${rule.value}` : `${attribute}攻击 +${rule.value}`,
         total ? '位于深山町或新都，且所有有效攻击至少有一种共同属性时，合计威力加成一次。'
           : `本回合深山町和新都的每张${attribute}攻击获得威力 +${rule.value}。`, 'power', 'active');
     }
-    for (const attribute of situation.forbidAttributes ?? []) add('forbid:' + attribute, `${attribute}禁用`,
+    for (const attribute of mapReplaceableAttributes(situation.forbidAttributes ?? [], sitColorToken)) add('forbid:' + attribute, `${attribute}禁用`,
       `本回合禁止使用${attribute}；明确无视局势禁令的能力仍按其规则执行。`, 'restriction', 'active');
     for (const location of situation.closedLocations ?? []) {
       const name = labels[location] ?? location;
@@ -8008,7 +8037,14 @@ export class MatchSession {
     for (const event of situation.extraEvents ?? []) extras.set(event.locationId, (extras.get(event.locationId) ?? 0) + 1);
     for (const [location, count] of extras) add('event:' + location, `${labels[location] ?? location}明置事件 +${count}`,
       '回合开始时额外放置；不改变每回合通常放置的基础事件。', 'event', (this.state as GameState & {modeState?:Record<string,unknown>}).modeState?.roundOpening ? 'pending' : 'resolved');
-    return { id: situation.id, name: situation.name, rulesText: situation.desc, manaRecovery: situation.mana, effects };
+    return {
+      id: situation.id,
+      name: situation.name,
+      rulesText: situation.desc,
+      manaRecovery: situation.mana,
+      effects,
+      ...(sitColorToken ? { colorTokenAttribute: sitColorToken } : {}),
+    };
   }
 
   private projectZones(playerId: string): MatchZoneProjection[] {
@@ -8122,7 +8158,8 @@ export class MatchSession {
       const publicKey = placement.publicRevealId ?? next('visible-event:'+state.round.roundNumber+':'+locationId+':'+definitionId);
       return [{key:publicKey,locationId,visibility:'public',definitionId,name,
         ...(face?.printedText ? {rulesText:face.printedText} : {}),
-        ...(Number.isSafeInteger(placement.victoryPoints) ? {poolVp:effectiveEventPlacementVp(placement)} : {})}];
+        ...(Number.isSafeInteger(placement.victoryPoints) ? {poolVp:effectiveEventPlacementVp(placement)} : {}),
+        ...(placement.colorTokenAttribute ? {colorTokenAttribute:placement.colorTokenAttribute} : {})}];
     });
     return {
       currentEventPlacements,

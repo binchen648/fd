@@ -8,6 +8,7 @@ import { groupedAt } from './moon-merge';
 import { dropWitchEventBoost, hasWitchEventBoost, isNativeEventPowerMirror, witchPaidPowerSpec } from './witch-paid-event-power';
 import { hasCurrentRoundAttackEntry } from './attack-entry-facts';
 import { moonEventEffectLocation } from './moon-event-locality';
+import { mapReplaceableAttribute, refreshDerivedCardPlayForbids, sameColorTokenAttribute } from './color-token';
 import { situationById } from '../core/match-situations';
 import type { GameState, EventDiscardState, EventPlacementState } from '../schema/game';
 import type { LocationId } from '../schema/location';
@@ -186,22 +187,8 @@ function placementVisibility(options: MoveEventRuleOptions, prior: EventPlacemen
   return prior?.visibility ? structuredClone(prior.visibility) : { scope: 'public' };
 }
 
-function refreshEventForbids(state: GameState, pack: AbilityDefinitionPack): void {
-  const carrier = state as unknown as { modeState?: { cardPlayForbids?: Array<Record<string, unknown>> } };
-  carrier.modeState ??= {};
-  const preserved = Array.isArray(carrier.modeState.cardPlayForbids)
-    ? carrier.modeState.cardPlayForbids.filter((entry) => entry.sourceType !== 'event')
-    : [];
-  const eventForbids = state.eventPlacements
-    .filter((placement) => placement.visibility.scope === 'public')
-    .flatMap((placement) => (pack.eventCatalog?.[placement.eventCardId]?.forbiddenAttributes ?? []).map((attribute) => ({
-      sourceId: placement.eventCardId,
-      sourceType: 'event',
-      locationId: placement.locationId,
-      attribute,
-      rule: 'play_card_attribute',
-    })));
-  carrier.modeState.cardPlayForbids = [...preserved, ...eventForbids];
+function refreshEventForbids(state: GameState, _pack: AbilityDefinitionPack): void {
+  refreshDerivedCardPlayForbids(state);
 }
 
 function removeResolvedSources(state: GameState, resolved: ResolvedEventCandidate[]): void {
@@ -346,11 +333,13 @@ export function neutralEventPowerAdds(state: GameState, placement: EventPlacemen
     value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : {};
   const exact = (value: Record<string, unknown>, ...keys: string[]) =>
     Object.keys(value).length === keys.length && keys.every(key => Object.prototype.hasOwnProperty.call(value,key));
-  const canonical = (tag: string) => tag === '迅捷' ? '敏捷' : tag;
   const matchesAttribute = (tags: readonly string[], value: unknown): boolean => {
     const filter = asNode(value);
     if (filter.type === 'has_attribute' && exact(filter, 'type','attribute') &&
-        typeof filter.attribute === 'string') return tags.some(tag => canonical(tag) === canonical(filter.attribute as string));
+        typeof filter.attribute === 'string') {
+      const targetAttr = mapReplaceableAttribute(filter.attribute as string, placement.colorTokenAttribute);
+      return tags.some(tag => sameColorTokenAttribute(tag, targetAttr));
+    }
     if (filter.type !== 'or' || !exact(filter,'type','conditions') ||
         !Array.isArray(filter.conditions) || !filter.conditions.length) return false;
     const attributes = filter.conditions.map(asNode);

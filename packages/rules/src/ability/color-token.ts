@@ -1,0 +1,166 @@
+import { isActiveCardSource } from '../core/card-source-state';
+import { situationById } from '../core/match-situations';
+import type { EventPlacementState, GameState } from '../schema/game';
+
+export const COLOR_TOKEN_CANONICAL_ATTRIBUTES = ['力量', '迅捷', '魔术', '特殊', '宝具'] as const;
+export type ColorTokenAttribute = (typeof COLOR_TOKEN_CANONICAL_ATTRIBUTES)[number];
+
+export const COLOR_TOKEN_SITUATION_TARGET = 'situation:current';
+export const COLOR_TOKEN_EVENT_PREFIX = 'event_placement:';
+
+const ATTRIBUTE_ALIAS_TO_CANONICAL: Record<string, ColorTokenAttribute> = {
+  力量: '力量',
+  迅捷: '迅捷',
+  敏捷: '迅捷',
+  魔术: '魔术',
+  魔法: '魔术',
+  特殊: '特殊',
+  宝具: '宝具',
+};
+
+/** Normalize any of the 5 printable FD attributes (including 敏捷/迅捷, 魔法/魔术 aliases) to canonical form. */
+export function normalizeColorTokenAttribute(attr: string): ColorTokenAttribute | undefined {
+  return ATTRIBUTE_ALIAS_TO_CANONICAL[attr];
+}
+
+/** Single shared predicate: whether a tag is one of the 5 attributes replaceable by a Hokusai 【颜色】 token. */
+export function isColorTokenReplaceableAttribute(attr: string): boolean {
+  return normalizeColorTokenAttribute(attr) !== undefined;
+}
+
+/** Alias-aware attribute comparison (敏捷 === 迅捷, 魔法 === 魔术). */
+export function sameColorTokenAttribute(a: string, b: string): boolean {
+  const na = normalizeColorTokenAttribute(a);
+  const nb = normalizeColorTokenAttribute(b);
+  return na !== undefined && nb !== undefined ? na === nb : a === b;
+}
+
+/** Map a single attribute tag if replaceable and a color token is active; otherwise return unchanged. */
+export function mapReplaceableAttribute(attr: string, colorToken?: string): string {
+  if (!colorToken) return attr;
+  const canonical = normalizeColorTokenAttribute(colorToken);
+  if (!canonical || !isColorTokenReplaceableAttribute(attr)) return attr;
+  return canonical;
+}
+
+/** Map all replaceable attributes in a list through a color token and deduplicate (preserving non-replaceable tags). */
+export function mapReplaceableAttributes(attrs: readonly string[], colorToken?: string): string[] {
+  if (!colorToken) return [...attrs];
+  const out: string[] = [];
+  for (const attr of attrs) {
+    const mapped = mapReplaceableAttribute(attr, colorToken);
+    if (!out.some((existing) => sameColorTokenAttribute(existing, mapped))) {
+      out.push(mapped);
+    }
+  }
+  return out;
+}
+
+/** Read an active color token on a physical card (CardInstance), respecting zone, visibility, and round expiry. */
+export function activeCardColorToken(state: GameState, cardInstanceId: string | undefined): ColorTokenAttribute | undefined {
+  if (!cardInstanceId) return undefined;
+  const cs = state.abilityRuntime?.cardState[cardInstanceId];
+  if (!cs?.colorTokenAttribute) return undefined;
+  if (cs.colorTokenExpiresAtRound !== undefined && cs.colorTokenExpiresAtRound < state.round.roundNumber) {
+    return undefined;
+  }
+  const physical = state.cards.find((c) => c.instanceId === cardInstanceId);
+  if (!physical) return undefined;
+  if (physical.zone === 'attack_area' || physical.zone === 'field') {
+    if (!isActiveCardSource(state, cardInstanceId)) return undefined;
+  } else if (physical.zone === 'skill') {
+    if (physical.visibility.scope !== 'public') return undefined;
+  } else {
+    return undefined;
+  }
+  return normalizeColorTokenAttribute(cs.colorTokenAttribute);
+}
+
+/**
+ * Dynamic source-attribute resolver for AST conditions, rule modifiers, and card effects:
+ * if `sourceCardId` carries an active 【颜色】 token and `printedAttr` is replaceable,
+ * returns the normalized color token attribute; otherwise returns `printedAttr` unchanged.
+ */
+export function effectiveSourceAttribute(
+  state: GameState,
+  sourceCardId: string | undefined,
+  printedAttr: string,
+): string {
+  const token = activeCardColorToken(state, sourceCardId);
+  return mapReplaceableAttribute(printedAttr, token);
+}
+
+export function encodeColorTokenEventTarget(index: number, placement: Pick<EventPlacementState, 'eventCardId'>): string {
+  return `${COLOR_TOKEN_EVENT_PREFIX}${index}:${placement.eventCardId}`;
+}
+
+export function decodeColorTokenEventTarget(targetId: string): { index: number; eventCardId: string } | undefined {
+  if (!targetId.startsWith(COLOR_TOKEN_EVENT_PREFIX)) return undefined;
+  const rest = targetId.slice(COLOR_TOKEN_EVENT_PREFIX.length);
+  const sep = rest.indexOf(':');
+  if (sep <= 0) return undefined;
+  const index = Number(rest.slice(0, sep));
+  const eventCardId = rest.slice(sep + 1);
+  if (!Number.isSafeInteger(index) || index < 0 || !eventCardId) return undefined;
+  return { index, eventCardId };
+}
+
+/**
+ * Single shared refresh entrypoint for derived `modeState.cardPlayForbids`.
+ * Preserves all non-situation, non-event entries (e.g. skill / ongoing forbids),
+ * and rebuilds situation + public-event forbids dynamically through any active colorTokenAttribute.
+ */
+export function refreshDerivedCardPlayForbids(
+  state: GameState,
+  legacyEventForbids?: (eventCardId: string) => readonly string[],
+): void {
+  const carrier = state as unknown as {
+    modeState?: { cardPlayForbids?: Array<Record<string, unknown>> };
+  };
+  carrier.modeState ??= {};
+  const existing = Array.isArray(carrier.modeState.cardPlayForbids)
+    ? carrier.modeState.cardPlayForbids
+    : [];
+  const preserved = existing.filter(
+    (entry) => entry.sourceType !== 'situation' && entry.sourceType !== 'event',
+  );
+
+  const situation = state.currentSituationCardId
+    ? situationById.get(state.currentSituationCardId)
+    : undefined;
+  const situationForbids = situation?.forbidAttributes?.length
+    ? mapReplaceableAttributes(situation.forbidAttributes, state.currentSituationColorToken).map((attribute) => ({
+        sourceId: situation.id,
+        sourceType: 'situation',
+        attribute,
+        rule: 'situation_play_forbid',
+      }))
+    : [];
+
+  const packCatalog = state.abilityRuntime?.pack.eventCatalog;
+  const eventForbids: Array<Record<string, unknown>> = [];
+  for (const placement of state.eventPlacements) {
+    if (placement.visibility.scope !== 'public') continue;
+    const raw: string[] = [];
+    for (const attr of packCatalog?.[placement.eventCardId]?.forbiddenAttributes ?? []) {
+      if (!raw.some((e) => sameColorTokenAttribute(e, attr))) raw.push(attr);
+    }
+    if (legacyEventForbids) {
+      for (const attr of legacyEventForbids(placement.eventCardId)) {
+        if (!raw.some((e) => sameColorTokenAttribute(e, attr))) raw.push(attr);
+      }
+    }
+    if (!raw.length) continue;
+    for (const attribute of mapReplaceableAttributes(raw, placement.colorTokenAttribute)) {
+      eventForbids.push({
+        sourceId: placement.eventCardId,
+        sourceType: 'event',
+        locationId: placement.locationId,
+        attribute,
+        rule: 'play_card_attribute',
+      });
+    }
+  }
+
+  carrier.modeState.cardPlayForbids = [...preserved, ...situationForbids, ...eventForbids];
+}

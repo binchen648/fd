@@ -103,6 +103,7 @@ export interface InspectableCard {
   trainingCover?: import('./sion-training-display').SionTrainingCoverDisplay;
   ownerKnownExposure?: AbilityViewCard['ownerKnownExposure'];
   tokens?: AbilityViewCard['tokens'];
+  colorTokenAttribute?: string;
   residual?: AbilityViewCard['residual'];
   removedForCounterKey?: string;
 }

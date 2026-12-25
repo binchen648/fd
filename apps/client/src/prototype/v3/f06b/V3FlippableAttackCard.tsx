@@ -114,8 +114,9 @@ export function V3FlippableAttackCard({
 
   const printed = typeof card?.power === 'string' && /^-?\d+$/.test(card.power)
     ? Number(card.power) : card?.power;
-  const current = vis === 'public' && shownFace === 'front' && front && card?.printedAttributes
-    ? card.keywords?.join('/') || '无属性' : undefined;
+  const colorToken = vis === 'public' && shownFace === 'front' && front ? card?.colorTokenAttribute : undefined;
+  const current = colorToken ?? (vis === 'public' && shownFace === 'front' && front && card?.printedAttributes
+    ? card.keywords?.join('/') || '无属性' : undefined);
   const power = vis === 'public' && shownFace === 'front'
     ? front?.power ?? (typeof printed === 'number' ? printed : undefined)
     : undefined;
@@ -215,7 +216,15 @@ export function V3FlippableAttackCard({
     >
       {choice}
       <div className="v3-f06b-attack-card__inner">
-        {current && <span className="v3-attribute-badge" data-attribute={current}>{current}</span>}
+        {current && (
+          <span
+            className={`v3-attribute-badge${colorToken ? ' is-color-token' : ''}`}
+            data-attribute={current}
+            title={colorToken ? `【颜色】标记：${colorToken}` : undefined}
+          >
+            {colorToken ? `颜色·${colorToken}` : current}
+          </span>
+        )}
         {shownFace === 'front' && front?.artUrl ? (
           <FdImage src={front.artUrl} alt={front.name} className="v3-mini-pub-card__art" />
         ) : isOwnerFaceDown && front?.artUrl ? (

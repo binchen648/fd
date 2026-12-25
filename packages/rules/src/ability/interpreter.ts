@@ -225,6 +225,11 @@ import {
 } from './interaction-gateway';
 import { checkExtendedCondition, resolveExtendedEffect } from './extended-effects';
 import { hasBattleLoserSkillSetAside, isBattleLoserSkillSetAside } from './loader';
+import {
+  activeCardColorToken, COLOR_TOKEN_SITUATION_TARGET, decodeColorTokenEventTarget,
+  effectiveSourceAttribute, encodeColorTokenEventTarget, normalizeColorTokenAttribute,
+  refreshDerivedCardPlayForbids, sameColorTokenAttribute,
+} from './color-token';
 import { clearTransientCardTransformState, getEffectiveCardAttributes, isStoredCardValueId } from './card-instance-state';
 import { isStoredModeGate } from './stored-mode-gate';
 import { SHIROU_SWORD, SHIROU_SWORD_CLIMAX, SHIROU_SWORD_AURA, isShirouSwordAura } from './shirou-golden-sword';
@@ -1093,7 +1098,10 @@ function constraint(s: GameState, ctx: EffectContext, candidate: CardInstance, c
       const own=s.cards.filter(v=>v.controllerPlayerId===ctx.controllerId&&visibleAttack(v));
       return own.length>0&&calculateCardPower(s,candidate.instanceId).value>Math.max(...own.map(v=>calculateCardPower(s,v.instanceId).value));
     }
-    case 'has_attribute': return getEffectiveCardAttributes(s, candidate.instanceId).includes(str(c.attribute));
+    case 'has_attribute': {
+      const want = effectiveSourceAttribute(s, ctx.sourceCardId, str(c.attribute));
+      return getEffectiveCardAttributes(s, candidate.instanceId).some((attr) => sameColorTokenAttribute(attr, want));
+    }
     case 'card_used_ability_in_phase': {
       if (!isAcceptedUsedPhaseAbilityConstraint(c)) return false;
       const phases = (c.phases as string[]);
@@ -2745,7 +2753,8 @@ export function cardTextSuppressionSource(s: GameState, targetId: string, battle
         const scope = node(m.scope);
         if (!s.cards.some(companion => companion.definitionId === scope.activeCompanion &&
           companion.controllerPlayerId === owner.id && isActiveCardSource(s,companion.instanceId))) continue;
-        if (!getEffectiveCardAttributes(s,targetId,battleLocation).includes(str(scope.attribute)) ||
+        const suppressAttr = effectiveSourceAttribute(s, source.instanceId, str(scope.attribute));
+        if (!getEffectiveCardAttributes(s,targetId,battleLocation).some(attr => sameColorTokenAttribute(attr, suppressAttr)) ||
             isProtectedFromOpponentEffects(s,affected.id,owner.id) || protectedOpponentCard(s,target,owner.id)) continue;
         return { card: source, abilityId: a.id };
       }
@@ -2808,9 +2817,10 @@ export function blocksOpponentPowerReduction(s: GameState, playerId: string, sou
     if (controllerId !== playerId || m.rule !== 'opponent_power_reduction' || m.operation !== 'forbid') return false;
     const scope = node(m.scope);
     if (!attack) return scope.powerRule === 'battle.totalPower';
+    const protectAttr = effectiveSourceAttribute(s, o.sourceCardId, str(scope.attribute));
     return scope.powerRule === 'attack.currentPower' && isAttack(effectiveCardDefinition(s,attack.instanceId)) &&
       attack.zone === 'attack_area' && isActiveCardSource(s,attack.instanceId) &&
-      getEffectiveCardAttributes(s,attack.instanceId).includes(str(scope.attribute));
+      getEffectiveCardAttributes(s,attack.instanceId).some(attr => sameColorTokenAttribute(attr, protectAttr));
   }));
 }
 
@@ -5505,7 +5515,7 @@ function ongoingCardPlayForbidRules(s: GameState, playerId: string, sourceId: st
     neutralEventForbidsCostlessBasic(s,targetPlayer.locationId,playerId) && cardManaCost(s,sourceId)===0
     ? ['event_zero_mana_basic_attack'] : [];
   return staticWhileActiveSkillUseForbidRules(s, playerId, sourceId)
-    .concat(ongoingRules, matchCardPlayForbidRules(s, playerId, d), neutralBans,
+    .concat(ongoingRules, matchCardPlayForbidRules(s, playerId, d, undefined, sourceId), neutralBans,
       targetPlayer.locationId && classifyCardPlay(d).playKind==='attack' &&
         getEffectiveCardAttributes(s,sourceId).includes('特殊') &&
         neutralEventBansSpecialAttack(s,targetPlayer.locationId,playerId) ? ['event_special_attack_forbid'] : []);
@@ -5535,23 +5545,24 @@ function neutralEventAllowsSituationNoble(s: GameState, locationId: LocationId |
     });
   });
 }
-function matchCardPlayForbidRules(s: GameState, playerId: string, d: AuthoringCard, situationAttribute?: string): string[] {
+function matchCardPlayForbidRules(s: GameState, playerId: string, d: AuthoringCard, situationAttribute?: string, cardInstanceId?: string): string[] {
   type Forbid = { sourceType?: string; locationId?: string; attribute?: string; rule?: string };
   const entries = (s as unknown as { modeState?: { cardPlayForbids?: Forbid[] } }).modeState?.cardPlayForbids;
   if (!Array.isArray(entries)) return [];
   const locationId = player(s, playerId).locationId;
+  const effectiveAttrs = cardInstanceId ? getEffectiveCardAttributes(s, cardInstanceId) : (Array.isArray(d.cardFace.attributes) ? d.cardFace.attributes : []);
   return entries.flatMap(entry => {
-    if (situationAttribute !== undefined && (entry.sourceType !== 'situation' || entry.attribute !== situationAttribute)) return [];
+    if (situationAttribute !== undefined && (entry.sourceType !== 'situation' || !entry.attribute || !sameColorTokenAttribute(entry.attribute, situationAttribute))) return [];
     if (entry.locationId && entry.locationId !== locationId) return [];
-    if (!entry.attribute || !Array.isArray(d.cardFace.attributes) || !d.cardFace.attributes.includes(entry.attribute)) return [];
+    if (!entry.attribute || !effectiveAttrs.some(attr => sameColorTokenAttribute(attr, entry.attribute!))) return [];
     if (entry.sourceType === 'situation' && (ignoresSituationPlayForbid(s, playerId, entry.attribute) ||
-        (entry.attribute === '宝具' && classifyCardPlay(d).playKind === 'attack' && neutralEventAllowsSituationNoble(s, locationId, playerId)))) return [];
+        (sameColorTokenAttribute(entry.attribute, '宝具') && classifyCardPlay(d).playKind === 'attack' && neutralEventAllowsSituationNoble(s, locationId, playerId)))) return [];
     return [entry.rule ?? (entry.sourceType === 'situation' ? 'situation_play_forbid' : 'play_card_attribute')];
   });
 }
 function situationNoblePlayForbidden(s: GameState, playerId: string, cardId: string): boolean {
   const d = definition(s, cardId);
-  return !!d && matchCardPlayForbidRules(s, playerId, d, '\u5b9d\u5177').some(rule => !hasPlayRuleException(d, rule));
+  return !!d && matchCardPlayForbidRules(s, playerId, d, '\u5b9d\u5177', cardId).some(rule => !hasPlayRuleException(d, rule));
 }
 function combatFacedownAttackOptions(s: GameState, ctx: EffectContext, target: RuleNode, effect: RuleNode): string[] {
   const mana = player(s, ctx.controllerId).mana;
@@ -13671,18 +13682,34 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
       break;
     }
     case 'override_card_attributes_until_round_end': {
-      const attrs = Array.isArray(effect.attributes) ? effect.attributes.filter((x): x is string => typeof x === 'string' && x.length > 0) : [];
+      const attrs = Array.isArray(effect.attributes)
+        ? effect.attributes
+            .filter((x): x is string => typeof x === 'string' && x.length > 0)
+            .map((x) => normalizeColorTokenAttribute(x) ?? x)
+        : [];
       const maxAssignments = effect.maxAssignments === undefined ? 3 : Number(effect.maxAssignments);
       if (attrs.length > 0 && maxAssignments >= 1) {
-        r.pendingColorTokenAssignments = {
-          sourceCardId: ctx.sourceCardId,
-          abilityId: ctx.abilityId,
-          controllerId: p.id,
-          remainingAssignments: maxAssignments,
-          availableAttributes: [...new Set(attrs)],
-          assignedCardIds: [],
-        };
-        stageNextColorTokenChoice(s, ctx);
+        const usedBoardTokens = new Set<string>();
+        if (s.currentSituationColorToken) usedBoardTokens.add(normalizeColorTokenAttribute(s.currentSituationColorToken) ?? s.currentSituationColorToken);
+        for (const ep of s.eventPlacements) {
+          if (ep.colorTokenAttribute) usedBoardTokens.add(normalizeColorTokenAttribute(ep.colorTokenAttribute) ?? ep.colorTokenAttribute);
+        }
+        for (const c of s.cards) {
+          const tok = activeCardColorToken(s, c.instanceId);
+          if (tok) usedBoardTokens.add(tok);
+        }
+        const uniqueAvailable = [...new Set(attrs)].filter((a) => !usedBoardTokens.has(a));
+        if (uniqueAvailable.length > 0) {
+          r.pendingColorTokenAssignments = {
+            sourceCardId: ctx.sourceCardId,
+            abilityId: ctx.abilityId,
+            controllerId: p.id,
+            remainingAssignments: maxAssignments,
+            availableAttributes: uniqueAvailable,
+            assignedCardIds: [],
+          };
+          stageNextColorTokenChoice(s, ctx);
+        }
       }
       break;
     }
@@ -19828,9 +19855,21 @@ function stageNextColorTokenChoice(s: GameState, ctx: EffectContext): void {
     };
     return;
   }
-  const eligibleCards = s.cards
-    .filter(c => c.zone === 'attack_area' && active(s, c.instanceId) && !r.cardState[c.instanceId]?.faceDown && !tx.assignedCardIds.includes(c.instanceId))
+  const eligibleAttackCards = s.cards
+    .filter(c => c.zone === 'attack_area' && isActiveCardSource(s, c.instanceId) && !tx.assignedCardIds.includes(c.instanceId))
     .map(c => c.instanceId);
+  const eligibleSkillCards = s.cards
+    .filter(c => c.zone === 'skill' && skillCurrentlyFaceUp(s, c) && c.visibility.scope === 'public' && !tx.assignedCardIds.includes(c.instanceId))
+    .map(c => c.instanceId);
+  const eligibleEvents = s.eventPlacements.flatMap((placement, index) => {
+    if (placement.visibility.scope !== 'public') return [];
+    const encoded = encodeColorTokenEventTarget(index, placement);
+    return tx.assignedCardIds.includes(encoded) ? [] : [encoded];
+  });
+  const eligibleSituation = s.currentSituationCardId && !tx.assignedCardIds.includes(COLOR_TOKEN_SITUATION_TARGET)
+    ? [COLOR_TOKEN_SITUATION_TARGET]
+    : [];
+  const eligibleCards = [...eligibleAttackCards, ...eligibleSkillCards, ...eligibleEvents, ...eligibleSituation];
   if (eligibleCards.length === 0) {
     delete r.pendingColorTokenAssignments;
     return;
@@ -24127,6 +24166,7 @@ export function processAbilityEvent(s: GameState, event: AbilityEvent): void {
   offerCarmillaAfterDefeatUnmasked(s, copy);
   runtime(copy).revision++;
   Object.assign(s, copy);
+  if (copy.currentSituationColorToken === undefined) delete s.currentSituationColorToken;
   copyBattlefieldAttackOfferServerAuthority(copy, s);
   copyBattleCloseDrawPlayServerAuthority(copy, s);
 }
@@ -24142,6 +24182,7 @@ export function processAbilitySystemEvent(s: GameState, label: string, event: Om
   offerCarmillaAfterDefeatUnmasked(s, copy);
   runtime(copy).revision++;
   Object.assign(s, copy);
+  if (copy.currentSituationColorToken === undefined) delete s.currentSituationColorToken;
   copyBattlefieldAttackOfferServerAuthority(copy, s);
   copyBattleCloseDrawPlayServerAuthority(copy, s);
 }
@@ -24335,7 +24376,20 @@ export function advanceAbilityPhase(
         delete cs.attributeOverrides;
         delete cs.attributeOverrideExpiresAtRound;
       }
+      if (cs.colorTokenExpiresAtRound !== undefined && cs.colorTokenExpiresAtRound < round) {
+        delete cs.colorTokenAttribute;
+        delete cs.colorTokenExpiresAtRound;
+      }
     }
+    if (copy.currentSituationColorToken !== undefined) {
+      delete copy.currentSituationColorToken;
+    }
+    for (const placement of copy.eventPlacements) {
+      if (placement.colorTokenAttribute !== undefined) {
+        delete placement.colorTokenAttribute;
+      }
+    }
+    refreshDerivedCardPlayForbids(copy);
     delete runtime(copy).battleTerminalRefundEventId;
     for (const physical of Object.values(runtime(copy).cardState)) {
       delete physical.manaOverflowCloseAfterBattle;
@@ -24439,6 +24493,7 @@ export function advanceAbilityPhase(
   }
   runtime(copy).revision++;
   Object.assign(s, copy);
+  if (copy.currentSituationColorToken === undefined) delete s.currentSituationColorToken;
   copyBattlefieldAttackOfferServerAuthority(copy, s);
   copyBattleCloseDrawPlayServerAuthority(copy, s);
 }
@@ -25223,8 +25278,10 @@ export function projectAbilityState(s: GameState, viewerId: string): AbilityPlay
         const eff = getEffectiveCardAttributes(s, c.instanceId);
         const rawPrinted = definition(s, c.instanceId)?.cardFace.attributes;
         const printed = Array.isArray(rawPrinted) ? rawPrinted.filter((a): a is string => typeof a === 'string') : [];
-        return physicalState?.attributeOverrides !== undefined || eff.length !== printed.length || eff.some((a, i) => a !== printed[i]);
+        const activeToken = activeCardColorToken(s, c.instanceId);
+        return physicalState?.attributeOverrides !== undefined || activeToken !== undefined || eff.length !== printed.length || eff.some((a, i) => a !== printed[i]);
       })() ? { attributeOverrides: getEffectiveCardAttributes(s,c.instanceId) } : {}),
+      ...(!hidden && activeCardColorToken(s, c.instanceId) ? { colorTokenAttribute: activeCardColorToken(s, c.instanceId) } : {}),
       ...(!hidden && physicalState?.declaredAttribute !== undefined && (own || physicalState.declaredAttributeRevealed === true)
         ? { declaredAttribute: physicalState.declaredAttribute } : {}) });
 
@@ -26770,12 +26827,36 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
           }
           if (meta.step === 'choose_attribute' && tx.pendingCardId && tx.availableAttributes.includes(choice)) {
             const targetId = tx.pendingCardId;
-            r.cardState[targetId] = {
-              ...(r.cardState[targetId] ?? { active: true, faceDown: false, playedRound: s.round.roundNumber }),
-              attributeOverrides: [choice],
-              attributeOverrideExpiresAtRound: s.round.roundNumber,
-            };
-            tx.availableAttributes = tx.availableAttributes.filter(a => a !== choice);
+            const normalizedChoice = normalizeColorTokenAttribute(choice) ?? choice;
+            if (targetId === COLOR_TOKEN_SITUATION_TARGET) {
+              if (!s.currentSituationCardId) reject('invalid_target', 'No active situation card for color token');
+              s.currentSituationColorToken = normalizedChoice;
+              refreshDerivedCardPlayForbids(s);
+            } else {
+              const eventTarget = decodeColorTokenEventTarget(targetId);
+              if (eventTarget) {
+                const placement = s.eventPlacements[eventTarget.index];
+                if (!placement || placement.eventCardId !== eventTarget.eventCardId || placement.visibility.scope !== 'public') {
+                  reject('invalid_target', 'Target event placement is no longer publicly visible');
+                }
+                placement.colorTokenAttribute = normalizedChoice;
+                refreshDerivedCardPlayForbids(s);
+              } else {
+                const targetCard = s.cards.find(entry => entry.instanceId === targetId);
+                const validAttack = targetCard?.zone === 'attack_area' && isActiveCardSource(s, targetId);
+                const validSkill = targetCard?.zone === 'skill' && skillCurrentlyFaceUp(s, targetCard) && targetCard.visibility.scope === 'public';
+                if (!targetCard || (!validAttack && !validSkill)) {
+                  reject('invalid_target', 'Target card is no longer face-up and eligible for color token');
+                }
+                const prev = r.cardState[targetId];
+                r.cardState[targetId] = {
+                  ...(prev ?? { active: targetCard.zone === 'attack_area', faceDown: false, playedRound: s.round.roundNumber }),
+                  colorTokenAttribute: normalizedChoice,
+                  colorTokenExpiresAtRound: s.round.roundNumber,
+                };
+              }
+            }
+            tx.availableAttributes = tx.availableAttributes.filter(a => !sameColorTokenAttribute(a, normalizedChoice));
             tx.assignedCardIds.push(targetId);
             tx.remainingAssignments -= 1;
             delete tx.pendingCardId;

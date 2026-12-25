@@ -54,6 +54,7 @@ import { isPresenceConcealmentDeclaration } from '../ability/presence-concealmen
 import { ryuunosukeBlasphemerBattleEffects, settleRyuunosukeBlasphemerBattle, offerDirectCarmillaBloodbath, settleDeclaredPresenceConcealment, blocksOpponentPowerReduction, withoutInvalidPendingMysticEyes, calculateCardPower, cardManaCost, classifyCardPlay, liveOngoing, subjectPlayerIds, hasActiveRuleModifier, matchingActiveRuleModifiers, processAbilityEvent, isProtectedFromOpponentEffects, protectedFromOngoingSkillUse, okitaWeaknessHandIds, revealOkitaBattleWeakness, discardRevealedOkitaBattleWeakness } from '../ability/interpreter';
 import { isScoredEventCountVpAbility, isAcceptedRoundActiveAttackPaidCostCombatPowerAbility, isAcceptedStaticCombatRewardDistributionAbility } from '../ability/loader';
 import { roundTotalPowerAdjustment } from '../ability/outer-god-life';
+import { isColorTokenReplaceableAttribute, mapReplaceableAttribute, sameColorTokenAttribute } from '../ability/color-token';
 import { getEffectiveCardAttributes } from '../ability/card-instance-state';
 import { isClimaxRound, logicalDayForPlayer } from './rule-overrides';
 import { alicePhantom, presentInExactField } from '../ability/alice-play-and-loss';
@@ -151,8 +152,7 @@ function getRuleBreakdowns(
     ? physicalCards.flatMap(card => [...new Set(card.tags)])
     : (participant.attackTags ?? []);
   const matches = (tags: string[], rule: CombatModifierRule): boolean => {
-    const canonicalTag = (tag: string) => tag === '迅捷' ? '敏捷' : tag;
-    const hasAttribute = tags.some(tag => canonicalTag(tag) === canonicalTag(rule.targetTag));
+    const hasAttribute = tags.some(tag => sameColorTokenAttribute(tag, rule.targetTag));
     return rule.condition === 'lacks_attribute' ? !hasAttribute : hasAttribute;
   };
   return rules.flatMap(rule => {
@@ -186,7 +186,7 @@ function getSituationBreakdowns(
   const mode = modeState(state);
   const locations = mode.situationPowerLocations;
   const locationId = state.players.find(player => player.id === participant.playerId)?.locationId;
-  const rules = state.currentSituationModifiers?.filter(rule => {
+  const rawRules = state.currentSituationModifiers?.filter(rule => {
     const total = rule.condition === 'has_repeated_attribute' && rule.targetTag === 'same_attribute';
     if (total && !includeTotalModifiers) return false;
     // Bind native-deck location metadata to its source; generic resolver replacements
@@ -194,7 +194,37 @@ function getSituationBreakdowns(
     return rule.sourceId !== mode.situationPowerSourceId || !Array.isArray(locations) ||
       locations.includes(total ? locationId : battlefieldId);
   });
+  const rules = mapCombatModifierRulesByColorToken(rawRules, state.currentSituationColorToken);
   return getRuleBreakdowns("situation", rules, participant, shielded);
+}
+
+function stableRuleConditionKey(condition: unknown): string {
+  if (condition === undefined || condition === null) return '';
+  if (typeof condition !== 'object') return String(condition);
+  if (Array.isArray(condition)) return `[${condition.map(stableRuleConditionKey).join(',')}]`;
+  const rec = condition as Record<string, unknown>;
+  return `{${Object.keys(rec).sort().map(k => `${JSON.stringify(k)}:${stableRuleConditionKey(rec[k])}`).join(',')}}`;
+}
+
+function mapCombatModifierRulesByColorToken(
+  rules: CombatModifierRule[] | undefined,
+  colorToken: string | undefined,
+): CombatModifierRule[] | undefined {
+  if (!rules?.length || !colorToken) return rules;
+  const out: CombatModifierRule[] = [];
+  const remappedSeen = new Set<string>();
+  for (const rule of rules) {
+    if (!isColorTokenReplaceableAttribute(rule.targetTag)) {
+      out.push(rule);
+      continue;
+    }
+    const targetTag = mapReplaceableAttribute(rule.targetTag, colorToken);
+    const dedupeKey = `${rule.sourceId}\0${targetTag}\0${stableRuleConditionKey(rule.condition)}\0${rule.value}`;
+    if (remappedSeen.has(dedupeKey)) continue;
+    remappedSeen.add(dedupeKey);
+    out.push({ ...rule, targetTag });
+  }
+  return out;
 }
 
 function getEventBreakdowns(
@@ -226,26 +256,28 @@ function getEventBreakdowns(
     const india=indiaEventDefinition(placement.eventCardId);
     const cycle=currentIndiaCycle(state), suit=india&&indiaAttribute(india.kind), x=cycle&&currentEraValue(cycle);
     if(india){
-      if(suit && x!==undefined && placement.visibility.scope==='public' && !indiaOpponentImmune(state,participant.playerId)){
+      const effectiveSuit = suit ? mapReplaceableAttribute(suit, placement.colorTokenAttribute) : undefined;
+      if(effectiveSuit && x!==undefined && placement.visibility.scope==='public' && !indiaOpponentImmune(state,participant.playerId)){
         const attackCards=participant.attackCards?.filter(card=>state.abilityRuntime?.attackPlayFacts?.some(f=>
           f.instanceId===card.instanceId&&f.playerId===participant.playerId&&f.round===state.round.roundNumber&&f.regularHand===true&&!f.faceDown))??[];
-        append(...getRuleBreakdowns('event',[{sourceId:placement.eventCardId,targetTag:suit,value:x,condition:'has_attribute'}],
+        append(...getRuleBreakdowns('event',[{sourceId:placement.eventCardId,targetTag:effectiveSuit,value:x,condition:'has_attribute'}],
           {...participant,attackCards},shielded));
       }
       continue;
     }
     const ruin=civilizationRuin(placement.eventCardId);
     if (ruin && placement.visibility.scope==='public') {
+      const effectiveRuinAttr = mapReplaceableAttribute(ruin.attribute, placement.colorTokenAttribute);
       const attackCards=participant.attackCards?.filter(c=>{
         const physical=state.cards.find(p=>p.instanceId===c.instanceId);
         const printed=physical && state.abilityRuntime?.pack.cards[physical.definitionId]?.cardFace.basePower;
         return typeof printed==='number' && printed>=5;
       }) ?? [];
-      append(...getRuleBreakdowns('event',[{sourceId:placement.eventCardId,targetTag:ruin.attribute,
+      append(...getRuleBreakdowns('event',[{sourceId:placement.eventCardId,targetTag:effectiveRuinAttr,
         value:4,condition:'has_attribute'}],{...participant,attackCards},shielded));
     } else {
       if (!nativeLostbeltAttack && !isNativeEventPowerMirror(state, placement)) {
-        append(...getRuleBreakdowns("event", placement.battleModifiers, participant, shielded));
+        append(...getRuleBreakdowns("event", mapCombatModifierRulesByColorToken(placement.battleModifiers, placement.colorTokenAttribute), participant, shielded));
       }
       if (includeTotalModifiers && placement.visibility.scope === 'public') {
         const rows = neutralEventUnoccupiedTerrainTotalPower(state,placement);
