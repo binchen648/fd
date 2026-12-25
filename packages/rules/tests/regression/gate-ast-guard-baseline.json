@@ -130,16 +130,6 @@
     "reason": "supportsAnchoredLocationPlacement：既有类型比较/成员查询，尚未逐条核实是红背资格、物理区域管理、来源专属、编译验证还是别的语义；保留精确冻结记录，不视为合法或漏洞。"
   },
   {
-    "file": "ability/binding-cards.ts",
-    "function": "boundCardInfo",
-    "normalizedExpression": "runtime ?. cardState ?. [ instanceId ] ?. faceDown === true",
-    "category": "face-state",
-    "count": 1,
-    "baselineLine": 13,
-    "status": "legacy_debt",
-    "reason": "待核已知明暗/受众结构：publicZone与raw标志不等于真实visibility；尚未证明实际外泄，冻结而非豁免"
-  },
-  {
     "file": "ability/card-instance-state.ts",
     "function": "getEffectiveCardAttributes",
     "normalizedExpression": "runtime . cardState [ source . instanceId ] ?. faceDown",
@@ -4391,7 +4381,7 @@
   },
   {
     "file": "ability/interpreter.ts",
-    "function": "projectAbilityState",
+    "function": "currentCardAudience.read",
     "normalizedExpression": "definition ( s , c . instanceId ) ?. cardType !== 'master_skill'",
     "category": "red-skill",
     "count": 1,
@@ -4401,7 +4391,7 @@
   },
   {
     "file": "ability/interpreter.ts",
-    "function": "projectAbilityState",
+    "function": "currentCardAudience.read",
     "normalizedExpression": "! ! r . cardState [ c . instanceId ] ?. revealedByFaceUpPlay",
     "category": "face-state",
     "count": 1,
@@ -4411,7 +4401,7 @@
   },
   {
     "file": "ability/interpreter.ts",
-    "function": "projectAbilityState",
+    "function": "currentCardAudience.read",
     "normalizedExpression": "! r . cardState [ c . instanceId ] ?. faceDown",
     "category": "face-state",
     "count": 1,
@@ -4421,7 +4411,7 @@
   },
   {
     "file": "ability/interpreter.ts",
-    "function": "projectAbilityState",
+    "function": "currentCardAudience.read",
     "normalizedExpression": "physicalState ?. faceDown",
     "category": "face-state",
     "count": 1,
