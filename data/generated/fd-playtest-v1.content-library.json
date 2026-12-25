@@ -15248,7 +15248,7 @@
       "cardType": "master_skill",
       "printedValue": 0,
       "printedCost": 2,
-      "printedText": "迅捷属性，2魔耗2需0威力。此牌需追加打出。压制-行动阶段：若你不是久宇舞弥，你需向其支付2点战果使用此效果。获得+1基础地利后，翻倍你的地利。",
+      "printedText": "迅捷属性，2魔耗8需0威力。此牌需追加打出。压制-行动阶段：若你不是久宇舞弥，你需向其支付2点战果使用此效果。获得+1基础地利后，翻倍你的地利。",
       "timing": [
         "action"
       ],
@@ -15267,7 +15267,7 @@
       "id": "master.maiya.overview",
       "name": "久宇舞弥",
       "cardType": "master_overview",
-      "printedText": "军旅: 你拥有【援护射击】。前哨阶段：若你不位于战场，花费2点魔力，将【援护射击】加入一名其他玩家的攻击，回合结束时令其返回你的技能区。若如此做，你本回合无法成为战斗的胜者。\n援护射击: 迅捷属性，2魔耗2需0威力。此牌需追加打出。压制-行动阶段：若你不是久宇舞弥，你需向其支付2点战果使用此效果。获得+1基础地利后，翻倍你的地利。\n甜品狂热者: 解锁此技能后，立即从手牌、牌库和弃牌堆移除所有魔术牌，每以此法移除一张魔术牌，你获得2点魔力。然后将游戏外的一张【射击】加入你的技能区。",
+      "printedText": "军旅: 你拥有【援护射击】。前哨阶段：若你不位于战场，花费2点魔力，将【援护射击】加入一名其他玩家的攻击，回合结束时令其返回你的技能区。若如此做，你本回合无法成为战斗的胜者。\n援护射击: 迅捷属性，2魔耗8需0威力。此牌需追加打出。压制-行动阶段：若你不是久宇舞弥，你需向其支付2点战果使用此效果。获得+1基础地利后，翻倍你的地利。\n甜品狂热者: 解锁此技能后，立即从手牌、牌库和弃牌堆移除所有魔术牌，每以此法移除一张魔术牌，你获得2点魔力。然后将游戏外的一张【射击】加入你的技能区。",
       "capability": {
         "status": "FULL"
       },
@@ -27845,7 +27845,12 @@
           "phase": "action",
           "window": "controller_play_card_window"
         },
-        "playRequirements": [],
+        "playRequirements": [
+          {
+            "type": "skill_zone_mana_at_least",
+            "value": 8
+          }
+        ],
         "abilities": [
           {
             "id": "support-shot.append-only",
@@ -29266,7 +29271,12 @@
           "phase": "action",
           "window": "controller_play_card_window"
         },
-        "playRequirements": [],
+        "playRequirements": [
+          {
+            "type": "skill_zone_mana_at_least",
+            "value": 8
+          }
+        ],
         "abilities": [
           {
             "id": "uolga.muramasa.single-play",
@@ -29362,7 +29372,12 @@
           "window": "controller_play_card_window",
           "role": "regular_attack"
         },
-        "playRequirements": [],
+        "playRequirements": [
+          {
+            "type": "skill_zone_mana_at_least",
+            "value": 8
+          }
+        ],
         "abilities": [
           {
             "id": "uolga.rasputin.single-play",
@@ -29526,7 +29541,12 @@
           "window": "controller_play_card_window",
           "role": "regular_attack"
         },
-        "playRequirements": [],
+        "playRequirements": [
+          {
+            "type": "skill_zone_mana_at_least",
+            "value": 8
+          }
+        ],
         "abilities": [
           {
             "id": "uolga.douman.single-play",
@@ -29735,7 +29755,12 @@
           "phase": "action",
           "window": "controller_play_card_window"
         },
-        "playRequirements": [],
+        "playRequirements": [
+          {
+            "type": "skill_zone_mana_at_least",
+            "value": 8
+          }
+        ],
         "abilities": [
           {
             "id": "uolga.np-muramasa.ignore-situation",
@@ -29886,7 +29911,12 @@
           "window": "controller_play_card_window",
           "role": "regular_attack"
         },
-        "playRequirements": [],
+        "playRequirements": [
+          {
+            "type": "skill_zone_mana_at_least",
+            "value": 8
+          }
+        ],
         "abilities": [
           {
             "id": "uolga.np-rasputin.ignore-situation",
@@ -30059,7 +30089,12 @@
           "window": "controller_play_card_window",
           "role": "regular_attack"
         },
-        "playRequirements": [],
+        "playRequirements": [
+          {
+            "type": "skill_zone_mana_at_least",
+            "value": 8
+          }
+        ],
         "abilities": [
           {
             "id": "uolga.np-douman.ignore-situation",
@@ -30875,7 +30910,7 @@
         "playRequirements": [
           {
             "type": "skill_zone_mana_at_least",
-            "value": 3
+            "value": 8
           }
         ],
         "abilities": [
@@ -31544,7 +31579,7 @@
         "playRequirements": [
           {
             "type": "skill_zone_mana_at_least",
-            "value": 6
+            "value": 8
           }
         ],
         "abilities": [
@@ -31725,7 +31760,7 @@
         "playRequirements": [
           {
             "type": "skill_zone_mana_at_least",
-            "value": 5
+            "value": 8
           }
         ],
         "abilities": [
@@ -32344,7 +32379,7 @@
         "playRequirements": [
           {
             "type": "skill_zone_mana_at_least",
-            "value": 5
+            "value": 8
           }
         ],
         "abilities": [
@@ -33081,7 +33116,7 @@
         "playRequirements": [
           {
             "type": "skill_zone_mana_at_least",
-            "value": 1
+            "value": 8
           }
         ],
         "abilities": [
@@ -33291,7 +33326,12 @@
           "phase": "action",
           "window": "controller_play_card_window"
         },
-        "playRequirements": [],
+        "playRequirements": [
+          {
+            "type": "skill_zone_mana_at_least",
+            "value": 8
+          }
+        ],
         "abilities": [
           {
             "id": "fiore.clever-mind.append-only",
@@ -38129,7 +38169,7 @@
         "playRequirements": [
           {
             "type": "skill_zone_mana_at_least",
-            "value": 3
+            "value": 8
           }
         ],
         "abilities": [
@@ -39909,7 +39949,7 @@
         "playRequirements": [
           {
             "type": "skill_zone_mana_at_least",
-            "value": 3
+            "value": 8
           }
         ],
         "abilities": [
@@ -40769,7 +40809,7 @@
         "playRequirements": [
           {
             "type": "skill_zone_mana_at_least",
-            "value": 5
+            "value": 8
           }
         ],
         "abilities": [
@@ -42707,7 +42747,12 @@
           "window": "controller_play_card_window",
           "role": "regular_attack"
         },
-        "playRequirements": [],
+        "playRequirements": [
+          {
+            "type": "skill_zone_mana_at_least",
+            "value": 8
+          }
+        ],
         "abilities": [
           {
             "id": "sion.s17.aether",
@@ -43761,7 +43806,12 @@
           "window": "controller_play_card_window",
           "role": "regular_attack"
         },
-        "playRequirements": [],
+        "playRequirements": [
+          {
+            "type": "skill_zone_mana_at_least",
+            "value": 8
+          }
+        ],
         "abilities": [
           {
             "id": "rin.ascension.power-aura",
@@ -92956,7 +93006,7 @@
         "playRequirements": [
           {
             "type": "skill_zone_mana_at_least",
-            "value": 0
+            "value": 8
           }
         ],
         "abilities": [
@@ -109113,11 +109163,11 @@
       "master.goredolf": "master.goredolf.command-spell",
       "master.ryuunosuke": "master.ryuunosuke.command-spell"
     },
-    "definitionHash": "0584e2a719e9a802206470ea4fa311dae4b399379d891cc1c52c95f47365099f",
+    "definitionHash": "c598e7498e7015aa1028e02e5a442f9ab5d5d7412a193fba99cae9244aa2724f",
     "contentIdentity": {
       "packId": "fd-playtest-v1",
       "version": 1,
-      "definitionHash": "0584e2a719e9a802206470ea4fa311dae4b399379d891cc1c52c95f47365099f"
+      "definitionHash": "c598e7498e7015aa1028e02e5a442f9ab5d5d7412a193fba99cae9244aa2724f"
     },
     "sourceMap": {
       "master.kayneth.skill.double-master": {

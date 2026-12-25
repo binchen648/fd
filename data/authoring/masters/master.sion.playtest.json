@@ -1897,7 +1897,12 @@
         "window": "controller_play_card_window",
         "role": "regular_attack"
       },
-      "playRequirements": [],
+      "playRequirements": [
+        {
+          "type": "skill_zone_mana_at_least",
+          "value": 8
+        }
+      ],
       "abilities": [
         {
           "id": "sion.s17.aether",

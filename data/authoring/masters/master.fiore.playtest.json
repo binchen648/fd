@@ -646,7 +646,7 @@
       "playRequirements": [
         {
           "type": "skill_zone_mana_at_least",
-          "value": 1
+          "value": 8
         }
       ],
       "abilities": [
@@ -869,7 +869,12 @@
         "phase": "action",
         "window": "controller_play_card_window"
       },
-      "playRequirements": [],
+      "playRequirements": [
+        {
+          "type": "skill_zone_mana_at_least",
+          "value": 8
+        }
+      ],
       "abilities": [
         {
           "id": "fiore.clever-mind.append-only",
