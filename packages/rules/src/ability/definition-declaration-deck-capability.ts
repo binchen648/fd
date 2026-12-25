@@ -2,6 +2,7 @@ import { doHasProcessedEvent } from '../do-incremental-capture';
 import type { GameState } from '../schema/game';
 import { commitQuotedManaDebit, grantMana } from '../core/rule-overrides';
 import { getEffectiveCardAttributes } from './card-instance-state';
+import { effectiveCardDefinition } from './temporary-attacks';
 import { shuffleOwnedDeckDeterministically } from './deterministic-deck-order';
 import type { AuthoringAbility, AuthoringCard, EffectContext, ExecutableCardDefinition, RuleNode } from './types';
 
@@ -297,7 +298,7 @@ export function resolveDefinitionDeclarationDeckEffect(state: GameState, ctx: Ef
     const sourceState = r.cardState[ctx.sourceCardId]!; const attribute = sourceState.declaredAttribute!; const locationId = player.locationId!;
     for (const target of state.cards) {
       const targetPlayer = state.players.find((entry) => entry.id === target.controllerPlayerId);
-      const targetState = r.cardState[target.instanceId]; const definition = r.pack.cards[target.definitionId];
+      const targetState = r.cardState[target.instanceId]; const definition = effectiveCardDefinition(state, target.instanceId);
       if (!targetPlayer || targetPlayer.id === ctx.controllerId || targetPlayer.status !== 'active' || targetPlayer.locationId !== locationId ||
           target.zone !== 'attack_area' || targetState?.active !== true || targetState.faceDown === true || definition?.cardType !== 'basic_attack' ||
           !getEffectiveCardAttributes(state, target.instanceId).includes(attribute)) continue;

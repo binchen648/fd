@@ -1,4 +1,4 @@
-import type { RuleOverrideState } from "../schema/game";
+import type { GameState, RuleOverrideState } from "../schema/game";
 import type {
   LocationDefinition,
   LocationId,
@@ -41,6 +41,22 @@ export function getLocationById(
   locationId: LocationId,
 ): LocationDefinition | undefined {
   return getEnabledLocations(map, config).find((location) => location.id === locationId);
+}
+
+/** The current situation uses the same maximum for deployment and entry. */
+export function situationLocationCapacity(state: GameState, locationId: LocationId): number | undefined {
+  const mode = (state as GameState & { modeState?: { deploymentLimitOnly?: Partial<Record<LocationId, number>> } }).modeState;
+  return mode?.deploymentLimitOnly?.[locationId];
+}
+
+/** Live entry gate. Staying in one's existing location does not add a resident. */
+export function canOccupyLocationInState(state: GameState, input: OccupancyCheckInput): boolean {
+  if (input.movingPlayerId && state.players.some(p => p.id === input.movingPlayerId && p.locationId === input.locationId)) {
+    return !!getLocationById(input.map, input.config, input.locationId);
+  }
+  const limit = situationLocationCapacity(state, input.locationId);
+  if (limit !== undefined && input.occupyingPlayerIds.length >= limit) return false;
+  return canOccupyLocation(input);
 }
 
 export function canOccupyLocation(input: OccupancyCheckInput): boolean {

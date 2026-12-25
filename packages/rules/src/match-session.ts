@@ -195,7 +195,7 @@ import { commitVictoryPoints, HASSAN_ROUND_VP } from './core/victory-point-trans
 import { commitObservedAbilityVictoryPoints, settleDefinitionResourceAuditEvents } from './ability/definition-resource-binding-capability';
 import { bindAkihaBattleVpRemainder } from './ability/akiha-red-vermilion';
 import { neutralIntimidationEntryFee } from './ability/event-movement-effects';
-import { canOccupyLocation, getEnabledLocations } from './core/map-engine';
+import { canOccupyLocationInState, getEnabledLocations } from './core/map-engine';
 import { timedResourceSuppressed, canViewFaceDownEvents, canViewOpponentDiscard, debitManaPayment, grantMana, notifyManaAdjusted, notifyManaSpent, quoteOwnManaPayment, rulerSealMovementLocked, spendMana } from './core/rule-overrides';
 import { createSeededGameState } from './tools/seeded-state';
 import { projectBoardLocations } from './projection/board-locations';
@@ -3070,10 +3070,6 @@ function labelCandidate(state: GameState, id: string, targetId?: string, viewerI
   return { id, label: formatFallbackChoiceOptionLabelZh(id, targetId, state, viewerId), kind: 'option' };
 }
 
-function deploymentLimitFor(state: GameState, locationId: LocationId): number | undefined {
-  return (modeStateOf(state).deploymentLimitOnly as Partial<Record<LocationId, number>> | undefined)?.[locationId];
-}
-
 function terrainSlotCount(state: GameState, locationId: LocationId): number {
   return getEnabledLocations(state.map, state.locationConfig)
     .find((location) => location.id === locationId)?.terrainBonuses?.length ?? 0;
@@ -3975,12 +3971,10 @@ export class MatchSession {
         const occupyingPlayerIds = this.state.players
           .filter((candidate) => candidate.id !== playerId && candidate.status === 'active' && candidate.locationId === location.id)
           .map((candidate) => candidate.id);
-        const deploymentLimit = deploymentLimitFor(this.state, location.id);
-        if (deploymentLimit !== undefined && occupyingPlayerIds.length >= deploymentLimit) return false;
         if (location.id === 'magic_workshop' && fujinoPhysicalInjury(this.state,playerId,'stomach') &&
             workshopSlotForDeployment(this.state,playerId) < 0) return false;
         if (location.tags.includes('battlefield') && !stomachAllowsBattlefieldDeployment(this.state,playerId,location.id)) return false;
-        return canOccupyLocation({
+        return canOccupyLocationInState(this.state, {
           map: this.state.map,
           config: this.state.locationConfig,
           locationId: location.id,
@@ -7012,12 +7006,10 @@ export class MatchSession {
       const recipient=targetState.players.find(p=>p.id===playerId)!;
       const occupants=targetState.players.filter(p=>p.id!==playerId&&p.status==='active'&&p.locationId===locationId).map(p=>p.id);
       const location=getEnabledLocations(targetState.map,targetState.locationConfig).find(l=>l.id===locationId);
-      const limit=deploymentLimitFor(targetState,locationId);
       if (!location?.tags.includes('battlefield') || recipient.locationId || rulerSealMovementLocked(targetState,playerId) ||
           ((modeStateOf(targetState).closedLocations as LocationId[] | undefined) ?? []).includes(locationId) ||
-          (limit!==undefined && occupants.length>=limit) ||
           !stomachAllowsBattlefieldDeployment(targetState,playerId,locationId) ||
-          !canOccupyLocation({map:targetState.map,config:targetState.locationConfig,locationId,movingPlayerId:playerId,
+          !canOccupyLocationInState(targetState, {map:targetState.map,config:targetState.locationConfig,locationId,movingPlayerId:playerId,
             occupyingPlayerIds:occupants,...(targetState.ruleOverrides?{ruleOverrides:targetState.ruleOverrides}:{})})) continue;
       const entryManaCost=neutralIntimidationEntryFee(targetState,playerId,recipient.locationId,locationId);
       if(recipient.mana<entryManaCost)continue;
