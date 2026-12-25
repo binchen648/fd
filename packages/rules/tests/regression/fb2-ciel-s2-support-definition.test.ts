@@ -20,7 +20,7 @@ function sha(text: string): string {
 function archive(): Archive {
   return JSON.parse(readFileSync('data/authoring/masters/master.ciel.json', 'utf8'));
 }
-function setup(): GameState {
+function setup(pack = rules.loadAuthoringJson(archive())): GameState {
   const raw = archive();
   const state = createSeededGameState();
   state.cards = [];
@@ -29,7 +29,7 @@ function setup(): GameState {
   state.players[0]!.masterCardId = raw.id;
   state.players[0]!.mana = 1;
   state.players[0]!.locationId = 'recon';
-  rules.initializeAbilityRuntime(state, rules.loadAuthoringJson(raw), { seed: 42 });
+  rules.initializeAbilityRuntime(state, pack, { seed: 42 });
   return state;
 }
 function addCiel(state: GameState): string {
@@ -96,6 +96,28 @@ describe('P3-FB2-22 recovery Ciel s2 support definition', () => {
     const instanceId = addCiel(state);
     const result = rules.dispatchAbilityCommand(state, 'p1', { type: 'play_card', cardInstanceId: instanceId });
     expect(result.ok).toBe(true);
+    expect(state.players[0]!.mana).toBe(0);
+    expect(state.abilityRuntime!.cardState[instanceId]).toMatchObject({ active: true, faceDown: false });
+  });
+
+  it('honors the printed low-mana exception for face-up play in the compiled production pack, but not at zero mana', () => {
+    const pack = JSON.parse(readFileSync('data/generated/fd-playtest-v1.content-library.json', 'utf8')).rules;
+    const state = setup(pack);
+    const instanceId = addCiel(state);
+    state.players[0]!.mana = 0;
+    expect(rules.getLegalActions(state, 'p1').some(action =>
+      action.type === 'play_card' && action.cardInstanceId === instanceId && !action.faceDown)).toBe(false);
+    // Snapshot after querying legal actions, which initializes modeState lazily.
+    const before = sha(JSON.stringify(state));
+    const rejected = rules.dispatchAbilityCommand(state, 'p1', { type: 'play_card', cardInstanceId: instanceId, faceDown: false });
+    expect(rejected.ok).toBe(false);
+    expect(rejected.rejection?.code).toBe('insufficient_mana');
+    expect(sha(JSON.stringify(state))).toBe(before);
+
+    state.players[0]!.mana = 1;
+    expect(rules.getLegalActions(state, 'p1').some(action =>
+      action.type === 'play_card' && action.cardInstanceId === instanceId && !action.faceDown)).toBe(true);
+    expect(rules.dispatchAbilityCommand(state, 'p1', { type: 'play_card', cardInstanceId: instanceId, faceDown: false }).ok).toBe(true);
     expect(state.players[0]!.mana).toBe(0);
     expect(state.abilityRuntime!.cardState[instanceId]).toMatchObject({ active: true, faceDown: false });
   });

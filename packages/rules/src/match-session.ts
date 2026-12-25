@@ -4906,16 +4906,13 @@ export class MatchSession {
     if (interactivePhases.includes(this.state.round.activePhase)) {
       if (this.advanceToNextActiveSeat()) return;
       if (this.state.round.activePhase === 'preparation') {
-        this.state.round.activePhase = 'advance';
-        this.state.round.prioritySeat = this.roundSeatOrder()[0]!.seat;
-        this.resolveAutomatic(this.state,'preparation',()=>advanceAbilityPhase(this.state, 'advance', this.state.round.roundNumber));
+        this.resolveAutomatic(this.state,'preparation',()=>advanceAbilityPhase(this.state, 'advance', this.state.round.roundNumber, undefined, 'advance_entry'));
         this.record('phase_started', `round ${this.state.round.roundNumber} advance phase`);
         return;
       }
       if (this.state.round.activePhase === 'advance') {
         this.resolveAutomatic(this.state,'deployment',()=>settleAdvanceEndLocationDiscards(this.state));
-        this.state.round.activePhase = 'action';
-        this.state.round.prioritySeat = this.roundSeatOrder()[0]!.seat;
+        advanceAbilityPhase(this.state, 'action', this.state.round.roundNumber, undefined, 'action_reveal_entry');
         this.finishActionReveal();
         return;
       }
@@ -6520,6 +6517,7 @@ export class MatchSession {
 
   private finishActionReveal(): void {
     const state = this.state;
+    if (this.logs.some(entry=>entry.round===state.round.roundNumber && entry.phase==='action' && entry.type==='phase_started')) return;
     const pending = matchReveal(state);
     if (pending?.kind === 'event' && pending.placementIndex !== undefined) {
       const previous = state.eventPlacements[pending.placementIndex];
@@ -6538,7 +6536,7 @@ export class MatchSession {
       if (this.hasPendingInteraction(state)) { modeStateOf(state).challengeOpeningResume=true; return; }
     }
     this.refreshEventForbids(state);
-    this.resolveAutomatic(state,'action',()=>advanceAbilityPhase(state, 'action', state.round.roundNumber));
+    this.resolveAutomatic(state,'action',()=>advanceAbilityPhase(state, 'action', state.round.roundNumber, undefined, 'action_reveal_settle'));
     this.record('phase_started', `round ${state.round.roundNumber} action phase`);
     const firstActionPlayer = this.priorityPlayer();
     if (firstActionPlayer) {
