@@ -494,7 +494,7 @@ describe('MatchSession semi-auto runtime', () => {
       player.locationId = 'recon';
     }
     const p1Attack = session.state.cards.find((card) => card.ownerPlayerId === 'p1' && card.definitionId === 'servant.tomoe.skill.sc-tomoe-2')!;
-    p1Attack.zone = 'field';
+    p1Attack.zone = 'attack_area';
     p1Attack.visibility = { scope: 'public' };
     session.state.abilityRuntime!.cardState[p1Attack.instanceId] = { active: true, faceDown: false, playedRound: 1 };
 
@@ -555,7 +555,7 @@ describe('MatchSession semi-auto runtime', () => {
     session.state.eventPlacements = [];
     session.state.players.find((player) => player.id === 'p6')!.locationId = 'miyama_town';
     for (const card of session.state.cards.filter((card) => card.ownerPlayerId === 'p6' && ['servant.kintoki.skill.sc-kintoki-1', 'servant.kintoki.skill.sc-kintoki-2'].includes(card.definitionId))) {
-      card.zone = 'field';
+      card.zone = 'attack_area';
       card.visibility = { scope: 'public' };
       session.state.abilityRuntime!.cardState[card.instanceId] = { active: true, faceDown: false, playedRound: 1 };
     }
