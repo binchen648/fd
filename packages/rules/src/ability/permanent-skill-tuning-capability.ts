@@ -1,5 +1,6 @@
 import { doEventsOfType, doHasProcessedEvent } from '../do-incremental-capture';
 import { actualSealUsedThisRound } from './actual-seal-use';
+import { isRedSkillCard } from './skill-copy-stance';
 import type { GameState } from '../schema/game';
 import type { KnownEffectResult } from './resolution-dataflow';
 import type { AbilityEvent, AuthoringAbility, EffectContext, RuleNode } from './types';
@@ -102,8 +103,7 @@ export function controllerSpentCommandSealThisRound(state: GameState, playerId: 
     ));
 }
 function isSkill(state: GameState, definitionId: string): boolean {
-  const type = state.abilityRuntime?.pack.cards[definitionId]?.cardType;
-  return type === 'servant_skill' || type === 'master_skill';
+  return isRedSkillCard(state.abilityRuntime?.pack.cards[definitionId]);
 }
 export function recordFouSkillReturn(state: GameState, instanceId: string, fromZone: string, knownReturn = false): void {
   const r = state.abilityRuntime;
