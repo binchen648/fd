@@ -93,10 +93,30 @@ export class RemoteMatchRoomClient {
   }
 
   send(message: ClientRoomMessage): void {
-    if (!this.connected || this.socket?.readyState !== 1) return;
+    const emitLocalError = (code: string, text: string) => {
+      const errorMessage: ServerRoomMessage = {
+        type: 'server:error',
+        ...(message.requestId ? { requestId: message.requestId } : {}),
+        roomId: this.connection.roomId,
+        code,
+        message: text,
+      };
+      for (const listener of this.listeners) listener(errorMessage);
+    };
+    if (!this.connected || this.socket?.readyState !== 1) {
+      emitLocalError('TRANSPORT_NOT_READY', '连接未就绪，请稍后重试');
+      return;
+    }
     if ((message.type === 'client:dispatch_command' || message.type === 'client:end_turn')
-      && (!Number.isSafeInteger(message.expectedRevision) || message.expectedRevision < 0)) return;
-    this.socket?.send(JSON.stringify(message));
+      && (!Number.isSafeInteger(message.expectedRevision) || message.expectedRevision < 0)) {
+      emitLocalError('INVALID_EXPECTED_REVISION', '对局版本无效，请等待状态同步');
+      return;
+    }
+    try {
+      this.socket.send(JSON.stringify(message));
+    } catch {
+      emitLocalError('TRANSPORT_SEND_FAILED', '发送指令失败，请重试');
+    }
   }
 
   subscribe(listener: RemoteRoomListener): () => void {

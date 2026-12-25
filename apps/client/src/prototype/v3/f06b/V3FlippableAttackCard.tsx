@@ -32,6 +32,7 @@ export function V3FlippableAttackCard({
   motion = true,
   settlementLabel,
   onInspect,
+  onToggleTarget,
 }: {
   cardId: string;
   card: InspectableCard | undefined;
@@ -43,6 +44,7 @@ export function V3FlippableAttackCard({
   motion?: boolean;
   settlementLabel?: '已发动' | '未发动' | '已提交' | '已放弃' | '不可用';
   onInspect?: (card: InspectableCard) => void;
+  onToggleTarget?: (cardId: string) => void;
 }) {
   const prefersReduced = usePrefersReducedMotion();
   const reduced = !motion || prefersReduced;
@@ -137,8 +139,36 @@ export function V3FlippableAttackCard({
     .filter(Boolean)
     .join(' ');
 
+  const isTargetSelectionMode = choiceIndex >= 0 && Boolean(onToggleTarget);
+
   // Privacy: hidden opponent cards render as non-inspectable static card back (no private DOM/ARIA)
+  // except in explicit target-selection mode where they act as an anonymous target toggle button.
   if (isHiddenFaceDown) {
+    if (isTargetSelectionMode && onToggleTarget) {
+      return (
+        <button
+          type="button"
+          data-card-id={cardId}
+          className={classes}
+          data-f06b-face="back"
+          data-f06b-phase={phase}
+          data-choice={choiceState}
+          aria-pressed={choiceSelected}
+          onClick={(e) => {
+            e.stopPropagation();
+            onToggleTarget(cardId);
+          }}
+          title="本轮战场出牌：暗置卡 · 点击选中目标"
+          aria-label="本轮战场出牌：暗置卡 · 点击选中目标"
+        >
+          {choice}
+          <div className="v3-f06b-attack-card__inner">
+            <TarotCardBackSvg compact />
+            <span className="v3-mini-pub-card__tag">暗</span>
+          </div>
+        </button>
+      );
+    }
     return (
       <div
         className={classes}
@@ -157,7 +187,12 @@ export function V3FlippableAttackCard({
     );
   }
 
-  const label = [ariaLabel, powerLabel, current && '当前属性 ' + current].filter(Boolean).join(' · ');
+  const label = [
+    ariaLabel,
+    powerLabel,
+    current && '当前属性 ' + current,
+    isTargetSelectionMode && (choiceSelected ? '已选中为目标' : '点击选中目标'),
+  ].filter(Boolean).join(' · ');
   return (
     <button
       type="button"
@@ -165,9 +200,14 @@ export function V3FlippableAttackCard({
       data-f06b-face={shownFace}
       data-f06b-phase={phase}
       data-choice={choiceState}
+      aria-pressed={isTargetSelectionMode ? choiceSelected : undefined}
       className={classes}
       onClick={(e) => {
         e.stopPropagation();
+        if (isTargetSelectionMode && onToggleTarget) {
+          onToggleTarget(cardId);
+          return;
+        }
         if (card && onInspect) onInspect(card);
       }}
       title={label}

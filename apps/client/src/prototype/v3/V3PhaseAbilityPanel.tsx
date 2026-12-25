@@ -341,6 +341,31 @@ export function V3PhaseAbilityPanel({
         const max = win.max ?? choose?.maxTargets;
         const bounds = min !== undefined && max !== undefined && min !== max ? min + '–' + max : max ?? min;
         const responses = actions.filter(a => a.backendCommand?.type === 'resolve_response');
+        const playBudget = win.playBudget;
+        const compositePrefix = (id: string) => {
+          const sep = id.indexOf('::');
+          return sep > 0 ? id.slice(0, sep) : undefined;
+        };
+        const hasCompositeExclusivity = Boolean(
+          win.candidates && win.candidates.some(c => compositePrefix(c.id) !== undefined) &&
+          new Set(win.candidates.map(c => compositePrefix(c.id)).filter(Boolean)).size <
+          win.candidates.filter(c => compositePrefix(c.id) !== undefined).length,
+        );
+        const selectedPrefixes = hasCompositeExclusivity
+          ? selectedIds.map(compositePrefix).filter((p): p is string => p !== undefined)
+          : [];
+        const hasDuplicateCompositePrefix = new Set(selectedPrefixes).size !== selectedPrefixes.length;
+        const hasUnquotedSelection = Boolean(
+          playBudget && selectedIds.some(id => typeof playBudget.costs[id] !== 'number' || !Number.isFinite(playBudget.costs[id])),
+        );
+        const usedBudget = playBudget
+          ? selectedIds.reduce((sum, id) => {
+              const cost = playBudget.costs[id];
+              return typeof cost === 'number' && Number.isFinite(cost) ? sum + cost : sum;
+            }, 0)
+          : 0;
+        const remainingBudget = playBudget ? playBudget.mana - usedBudget : Infinity;
+        const exceedsBudget = Boolean(playBudget && (hasUnquotedSelection || usedBudget > playBudget.mana));
         return (
           <div
             key={win.id}
@@ -371,7 +396,12 @@ export function V3PhaseAbilityPanel({
               {isSubmitting ? '已提交，等待确认…' : canSelect
                 ? '已选 ' + selectedIds.length + (bounds !== undefined ? ' / ' + bounds : '')
                 : responses.length ? '可响应 · ' + responses.length + ' 项' : null}
-              {!isSubmitting && win.currentMana !== undefined && <span>　当前魔力 {win.currentMana}</span>}
+              {!isSubmitting && playBudget && (
+                <span data-play-budget-status="true">
+                  　魔力预算 {usedBudget} / {playBudget.mana}（剩余 {Math.max(0, remainingBudget)}）
+                </span>
+              )}
+              {!isSubmitting && !playBudget && win.currentMana !== undefined && <span>　当前魔力 {win.currentMana}</span>}
             </div>
             {alterEgo && canSelect && <p>选择最终属性，可多选。勾选的保留或获得；未勾选的移除。<br/>
               力量、迅捷、魔术中最终保留：{selectedIds.filter(id => ['力量','迅捷','魔术'].includes(id)).join('、') || '无'}
@@ -389,17 +419,43 @@ export function V3PhaseAbilityPanel({
                   const picked = selectedIds.includes(cand.id);
                   const label = labels[index]!;
                   const repeated = labels.some((other, i) => i !== index && other === label);
+                  const candCost = playBudget ? playBudget.costs[cand.id] : undefined;
+                  const unquoted = Boolean(playBudget && (typeof candCost !== 'number' || !Number.isFinite(candCost)));
+                  const candPrefix = hasCompositeExclusivity ? compositePrefix(cand.id) : undefined;
+                  const replacesSamePrefix = Boolean(candPrefix && selectedPrefixes.includes(candPrefix));
+                  const replacedCost = playBudget
+                    ? max === 1
+                      ? usedBudget
+                      : replacesSamePrefix
+                        ? selectedIds.reduce(
+                            (sum, id) =>
+                              compositePrefix(id) === candPrefix && typeof playBudget.costs[id] === 'number'
+                                ? sum + playBudget.costs[id]!
+                                : sum,
+                            0,
+                          )
+                        : 0
+                    : 0;
+                  const overBudget = Boolean(
+                    playBudget && !picked && !unquoted && (candCost as number) > remainingBudget + replacedCost,
+                  );
+                  const atMax = !picked && max !== undefined && max !== 1 && selectedIds.length >= max && !replacesSamePrefix;
+                  const maxZero = !picked && max === 0;
+                  const costSuffix = playBudget ? (unquoted ? ' · 无报价' : ` · ${candCost} 魔`) : '';
+                  const ariaBase = repeated ? label + '（选项 ' + (index + 1) + '）' : label;
                   return (
                     <button
                       key={cand.id}
                       type="button"
                       className={`v3-cand-chip ${picked ? 'is-picked' : ''}`}
-                      disabled={isSubmitting || (!picked && max !== undefined && max !== 1 && selectedIds.length >= max)}
+                      disabled={isSubmitting || maxZero || atMax || (!picked && (unquoted || overBudget))}
                       onClick={() => toggleCandidate(win.id, cand.id, max ?? 1)}
-                      aria-label={repeated ? label + '（选项 ' + (index + 1) + '）' : label}
+                      aria-label={ariaBase + costSuffix}
                       aria-pressed={picked}
                     >
-                      <span className="table-choice-number" aria-hidden="true">{index + 1}</span>{label}
+                      <span className="table-choice-number" aria-hidden="true">{index + 1}</span>
+                      {label}
+                      {costSuffix && <span className="v3-cand-chip__cost">{costSuffix}</span>}
                     </button>
                   );
                 })}
@@ -412,7 +468,8 @@ export function V3PhaseAbilityPanel({
                 const minTargets = win.min ?? act.minTargets ?? 1;
                 const maxTargets = win.max ?? act.maxTargets ?? Infinity;
                 const disabled = isChooseTarget && (selectedIds.length < minTargets || selectedIds.length > maxTargets ||
-                  selectedIds.some(id => !win.candidates?.some(c => c.id === id)));
+                  selectedIds.some(id => !win.candidates?.some(c => c.id === id)) ||
+                  exceedsBudget || hasDuplicateCompositePrefix);
                 const cmd = act.backendCommand;
                 const actingId = cmd && 'cardInstanceId' in cmd ? cmd.cardInstanceId : act.sourceCardInstanceId;
                 const actingCard = actingId && (!act.sourceCardInstanceId || actingId === act.sourceCardInstanceId)

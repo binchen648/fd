@@ -522,6 +522,7 @@ export function projectRemoteRoomFixture(
         : action.type === 'skip_normal_move' ? '不进行常规移动'
         : action.type === 'complete_empty_regular_play' ? '不出牌 · 完成常规出牌'
         : action.type === 'stage_attack_card' ? action.faceDown ? '加入待确认盖放' : '加入待确认攻击'
+        : action.type === 'play_card' ? (action.faceDown ? '暗置打出' : '打出此牌')
         : action.type === 'confirm_staged_attack' ? '确认打出攻击区'
           : action.type === 'cancel_staged_attack' ? '取消待确认攻击'
             : action.type === 'use_ruler_seal_binding' ? (() => {
@@ -535,7 +536,7 @@ export function projectRemoteRoomFixture(
             : action.type === 'resolve_response' && action.abilityId === 'chaldeas.swap-before-resolve' ? '与牌堆底调换'
               : action.type === 'decline_this_window' && match.pendingReveal ? '保留揭示牌'
               : action.type === 'resolve_response' ? '发动响应'
-              : action.type === 'decline_this_window' ? '放弃响应' : action.type,
+              : action.type === 'decline_this_window' ? '放弃响应' : String((action as { type: string }).type),
       sourceCardInstanceId: 'cardInstanceId' in action ? action.cardInstanceId : undefined,
       targetId: 'candidates' in action ? action.candidates[0] : undefined,
       targetCandidates: 'candidates' in action ? action.candidates : undefined,
@@ -573,7 +574,8 @@ export function projectRemoteRoomFixture(
           : action.type === 'confirm_staged_attack' || action.type === 'cancel_staged_attack' ? 'pass'
             : 'respond',
         ownerPlayerId: window.controllerId,
-        label: action.type === 'stage_attack_card' ? '加入待确认攻击'
+        label: action.type === 'stage_attack_card' ? (action.faceDown ? '加入待确认盖放' : '加入待确认攻击')
+          : action.type === 'play_card' ? (action.faceDown ? '暗置打出' : '打出此牌')
           : action.type === 'confirm_staged_attack' ? '确认打出攻击区'
             : action.type === 'cancel_staged_attack' ? '取消待确认攻击'
               : action.type === 'use_ruler_seal_binding' ? (() => {
@@ -587,7 +589,7 @@ export function projectRemoteRoomFixture(
               : action.type === 'resolve_response' && action.abilityId === 'chaldeas.swap-before-resolve' ? '与牌堆底调换'
                 : action.type === 'decline_this_window' && match.pendingReveal ? '保留揭示牌'
               : action.type === 'resolve_response' ? '发动响应'
-              : action.type === 'decline_this_window' ? '放弃响应' : action.type,
+              : action.type === 'decline_this_window' ? '放弃响应' : String((action as { type: string }).type),
         targetId: 'candidates' in action ? action.candidates[0] : undefined,
         targetCandidates: 'candidates' in action ? action.candidates : undefined,
         minTargets: 'min' in action ? action.min : undefined,
