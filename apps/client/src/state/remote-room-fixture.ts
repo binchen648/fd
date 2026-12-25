@@ -516,7 +516,7 @@ export function projectRemoteRoomFixture(
     availableActions: match.view.legalActions.filter(actionAllowed).map((action, index): ClientAvailableAction => ({
       actionId: `${action.type}:${index}`,
       kind: action.type === 'deploy_player' ? 'deploy' : action.type === 'normal_move' ? 'move' : action.type === 'play_card' || action.type === 'stage_attack_card' || action.type === 'activate_ability' ? 'play_card'
-        : action.type === 'confirm_staged_attack' || action.type === 'cancel_staged_attack' ? 'pass'
+        : action.type === 'confirm_staged_attack' || action.type === 'cancel_staged_attack' || action.type === 'undo_last_action' ? 'pass'
           : 'respond',
       ownerPlayerId: viewerId ?? '',
       label: action.type === 'deploy_player' ? `部署至 ${locationLabels[action.locationId] ?? action.locationId}${action.terrainBid !== undefined ? ` · ${action.terrainBid} 战果` : ''}` : action.type === 'normal_move' ? `常规移动至 ${locationLabels[action.locationId] ?? action.locationId} · ${action.manaCost} 魔力`
@@ -526,6 +526,7 @@ export function projectRemoteRoomFixture(
         : action.type === 'play_card' ? (action.faceDown ? '暗置打出' : '打出此牌')
         : action.type === 'confirm_staged_attack' ? '确认打出攻击区'
           : action.type === 'cancel_staged_attack' ? '取消待确认攻击'
+          : action.type === 'undo_last_action' ? (action.labelZh ?? (action.mode === 'cancel_decision' ? '取消本次发动' : '撤回上一步'))
             : action.type === 'use_ruler_seal_binding' ? (() => {
                 const targetPlayer = match.view.players.find((p) => p.id === action.boundPlayerId);
                 const seat = action.boundSeat ?? targetPlayer?.seat;
@@ -547,7 +548,9 @@ export function projectRemoteRoomFixture(
         ? { type: 'choose_target', decisionId: action.decisionId, selectedIds: [] }
         : action.type === 'use_ruler_seal_binding'
           ? { type: 'use_ruler_seal_binding', bindingId: action.bindingId }
-          : action,
+          : action.type === 'undo_last_action'
+            ? { type: 'undo_last_action' }
+            : action,
     })),
     ...(match.view.activeChain ? { activeChain: match.view.activeChain } : {}),
     interactionWindows: match.interactionWindows.map((window) => ({
@@ -572,13 +575,14 @@ export function projectRemoteRoomFixture(
       actions: window.legalActions.filter(actionAllowed).map((action, index) => ({
         actionId: `${window.id}:${index}`,
         kind: action.type === 'play_card' || action.type === 'stage_attack_card' || action.type === 'activate_ability' ? 'play_card'
-          : action.type === 'confirm_staged_attack' || action.type === 'cancel_staged_attack' ? 'pass'
+          : action.type === 'confirm_staged_attack' || action.type === 'cancel_staged_attack' || action.type === 'undo_last_action' ? 'pass'
             : 'respond',
         ownerPlayerId: window.controllerId,
         label: action.type === 'stage_attack_card' ? (action.faceDown ? '加入待确认盖放' : '加入待确认攻击')
           : action.type === 'play_card' ? (action.faceDown ? '暗置打出' : '打出此牌')
           : action.type === 'confirm_staged_attack' ? '确认打出攻击区'
             : action.type === 'cancel_staged_attack' ? '取消待确认攻击'
+            : action.type === 'undo_last_action' ? (action.labelZh ?? (action.mode === 'cancel_decision' ? '取消本次发动' : '撤回上一步'))
               : action.type === 'use_ruler_seal_binding' ? (() => {
                   const targetPlayer = match.view.players.find((p) => p.id === action.boundPlayerId);
                   const seat = action.boundSeat ?? targetPlayer?.seat;
@@ -599,7 +603,9 @@ export function projectRemoteRoomFixture(
           ? { type: 'choose_target', decisionId: action.decisionId, selectedIds: [] }
           : action.type === 'use_ruler_seal_binding'
             ? { type: 'use_ruler_seal_binding', bindingId: action.bindingId }
-            : action,
+            : action.type === 'undo_last_action'
+              ? { type: 'undo_last_action' }
+              : action,
       })),
     })),
     directives: match.directives,

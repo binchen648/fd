@@ -885,6 +885,11 @@ export interface NormalMoveAction { type: 'normal_move'; locationId: string; man
 export interface UseRulerSealBindingAction { type:'use_ruler_seal_binding'; bindingId:string; boundPlayerId?:string; boundSeat?:number }
 export interface SkipNormalMoveAction { type: 'skip_normal_move' }
 export interface CompleteEmptyRegularPlayAction { type: 'complete_empty_regular_play' }
+export interface UndoLastActionAction {
+  type: 'undo_last_action';
+  mode?: 'cancel_decision' | 'undo_step';
+  labelZh?: string;
+}
 export interface ActionTurnProgress {
   movement: 'pending' | 'moved' | 'skipped';
   regularPlay: 'pending' | 'complete';
@@ -893,11 +898,11 @@ export interface ActionTurnState { version: 1; round: number; byPlayer: Record<s
 
 export type LegalAction = PlayCardAction | StageAttackCardAction | ConfirmStagedAttackAction | CancelStagedAttackAction |
   ActivateAbilityAction | ChooseTargetAction | ResolveResponseAction | DeclineWindowAction | DeployPlayerAction |
-  NormalMoveAction | SkipNormalMoveAction | CompleteEmptyRegularPlayAction | UseRulerSealBindingAction;
+  NormalMoveAction | SkipNormalMoveAction | CompleteEmptyRegularPlayAction | UseRulerSealBindingAction | UndoLastActionAction;
 export type AbilityCommand = PlayCardAction | (ActivateAbilityAction & { variables?: Record<string, number> }) |
   { type: 'choose_target'; decisionId: string; selectedIds: string[] } | ResolveResponseAction | DeclineWindowAction |
   { type: 'pass'; windowId: string } | DeployPlayerAction | StageAttackCardAction | ConfirmStagedAttackAction | CancelStagedAttackAction |
-  NormalMoveAction | SkipNormalMoveAction | CompleteEmptyRegularPlayAction | UseRulerSealBindingAction;
+  NormalMoveAction | SkipNormalMoveAction | CompleteEmptyRegularPlayAction | UseRulerSealBindingAction | { type: 'undo_last_action' };
 
 /**
  * Runtime node lifecycle statuses:

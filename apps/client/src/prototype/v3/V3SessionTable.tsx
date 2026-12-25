@@ -503,6 +503,14 @@ function V3SessionTableInner({
   } | null>(null);
   const suppressNextClickRef = useRef<boolean>(false);
   const [intelSeatPlayerId, setIntelSeatPlayerId] = useState<string | null>(null);
+  const [pendingEndTurnConfirm, setPendingEndTurnConfirm] = useState<{
+    phaseLabel: string;
+    abilityLabels: string[];
+  } | null>(null);
+  const [pendingCommandSpellConfirm, setPendingCommandSpellConfirm] = useState<{
+    action: ClientAvailableAction;
+    flightOverride?: { fromRect?: CardFlightRect | null; toRect?: CardFlightRect | null };
+  } | null>(null);
   const [vpNoticeBanner, setVpNoticeBanner] = useState<string | null>(null);
   const [shieldNoticeBanner, setShieldNoticeBanner] = useState<string | null>(null);
   const [defeatNoticeBanner, setDefeatNoticeBanner] = useState<string | null>(null);
@@ -759,6 +767,8 @@ function V3SessionTableInner({
     setTacticFocus(undefined);
     setSelectedBattlefieldId(null);
     setTraceHighlight(null);
+    setPendingEndTurnConfirm(null);
+    setPendingCommandSpellConfirm(null);
   }, [panelScope]);
   const prevFocusKeyRef = useRef(focusKey);
   React.useLayoutEffect(() => {
@@ -915,6 +925,10 @@ function V3SessionTableInner({
   };
 
   const interactionScope = projectedInteractionScope(projection, activeConnectionGeneration);
+  React.useLayoutEffect(() => {
+    setPendingEndTurnConfirm(null);
+    setPendingCommandSpellConfirm(null);
+  }, [interactionScope]);
   const liveScope = useRef(interactionScope);
   const lastRemoteAction = useRef<{requestId:string; scope:string; cardId?:string} | null>(null);
   const submitTimeoutRef = useRef<number | null>(null);
@@ -994,7 +1008,7 @@ function V3SessionTableInner({
     return requestId;
   };
 
-  const dispatchCommand = (
+  const commitDispatchCommand = (
     action: ClientAvailableAction,
     flightOverride?: { fromRect?: CardFlightRect | null; toRect?: CardFlightRect | null },
   ) => {
@@ -1178,7 +1192,26 @@ function V3SessionTableInner({
   };
 
   const isInteractiveMatchPhase = ['preparation', 'advance', 'action', 'battle'].includes(projection.match?.phase ?? '');
-  const handleEndTurn = () => {
+  const dispatchCommand = (
+    action: ClientAvailableAction,
+    flightOverride?: { fromRect?: CardFlightRect | null; toRect?: CardFlightRect | null },
+  ) => {
+    if (!action.backendCommand || !projection.viewer.playerId) return;
+    if (!canSubmit() || projection.viewer.playerId !== action.ownerPlayerId) return;
+    const cmd = action.backendCommand;
+    const isStandardCommandSpell =
+      !isSpectator &&
+      cmd.type === 'activate_ability' &&
+      'cardInstanceId' in cmd &&
+      Boolean(fixture?.self.commandSpells?.includes(cmd.cardInstanceId));
+    if (isStandardCommandSpell) {
+      setPendingCommandSpellConfirm({ action, flightOverride });
+      return;
+    }
+    commitDispatchCommand(action, flightOverride);
+  };
+
+  const commitEndTurn = () => {
     if (!canSubmit() || !isInteractiveMatchPhase || !projection.viewer.playerId || projection.viewer.playerId !== projection.match?.priorityPlayerId ||
       projection.match.view.pendingDecision || projection.match.view.responseWindow || projection.match.view.waitingLabel ||
       vm?.endTurnDisabled) return;
@@ -1206,6 +1239,27 @@ function V3SessionTableInner({
     }
     setRevision((v) => v + 1);
     onLegacyRoomRevision?.();
+  };
+
+  const handleEndTurn = (availableAbilityLabels: readonly string[] = []) => {
+    if (!canSubmit() || !isInteractiveMatchPhase || !projection.viewer.playerId || projection.viewer.playerId !== projection.match?.priorityPlayerId ||
+      projection.match.view.pendingDecision || projection.match.view.responseWindow || projection.match.view.waitingLabel ||
+      vm?.endTurnDisabled) return;
+    const phase = projection.match?.phase;
+    if (
+      !isSpectator &&
+      (phase === 'advance' || phase === 'action' || phase === 'battle') &&
+      availableAbilityLabels.length > 0
+    ) {
+      const phaseLabel =
+        phase === 'advance' ? '前哨阶段' : phase === 'battle' ? '战斗阶段' : '行动阶段';
+      setPendingEndTurnConfirm({
+        phaseLabel,
+        abilityLabels: [...availableAbilityLabels],
+      });
+      return;
+    }
+    commitEndTurn();
   };
 
   const handleConsumeDirective = (directiveId: string) => {
@@ -1932,6 +1986,14 @@ function V3SessionTableInner({
     });
   };
 
+  const clearDecisionCandidates = (windowId: string) => {
+    if (lastRemoteAction.current || isResyncingRef.current) return;
+    setSelectedTargetsByWindow((prev) => {
+      if (!(prev[windowId]?.length)) return prev;
+      return { ...prev, [windowId]: [] };
+    });
+  };
+
   const stagedIds = fixture.self.stagedAttackArea ?? [];
   const stagedCards = stagedIds.map(id => vm.cardsById.get(id)).filter((card): card is InspectableCard => !!card);
   const slotKindById = new Map((fixture.self.stagedAttackEntries ?? []).map((e) => [e.cardInstanceId, e.slotKind]));
@@ -1995,6 +2057,9 @@ function V3SessionTableInner({
   );
   const cancelStagedAction = owners.standard.find(
     (a) => a.backendCommand?.type === 'cancel_staged_attack',
+  );
+  const undoLastAction = owners.standard.find(
+    (a) => a.backendCommand?.type === 'undo_last_action',
   );
   const skipMoveAction = owners.standard.find(
     (a) => a.backendCommand?.type === 'skip_normal_move',
@@ -3263,6 +3328,8 @@ function V3SessionTableInner({
                     responseSourceCardId={responseSourceCardId}
                     selectedTargetsByWindow={selectedTargetsByWindow}
                     onToggleCandidate={toggleDecisionCandidate}
+                    onClearCandidates={clearDecisionCandidates}
+                    cancelDecisionAction={owners.windows.length > 0 ? undoLastAction : undefined}
                     onDispatchAction={dispatchCommand}
                     onInspectCard={(card) => setInspectedCard(card)}
                   />
@@ -3365,15 +3432,42 @@ function V3SessionTableInner({
                 isSpectator={isSpectator}
                 decisionTitle={vm.decisionTitle}
                 hasPendingDecisionOrResponse={hasPendingDecisionOrResponse}
+                pendingSelectedCount={
+                  primaryTargetWindow
+                    ? (selectedTargetsByWindow[primaryTargetWindow.id]?.length ?? 0)
+                    : 0
+                }
+                onClearPendingSelection={
+                  primaryTargetWindow
+                    ? () => clearDecisionCandidates(primaryTargetWindow.id)
+                    : undefined
+                }
                 skipMoveAction={skipMoveAction}
                 emptyRegularPlayAction={emptyRegularPlayAction}
                 cancelStagedAction={cancelStagedAction}
+                undoLastAction={undoLastAction}
                 confirmStagedAction={confirmStagedAction}
                 endTurnDisabled={vm.endTurnDisabled || !isInteractiveMatchPhase || !viewer || priority !== viewer ||
                   Boolean(projection.match?.view.waitingLabel)}
                 endDecisionLabel={statusHint ?? vm.endDecisionLabel}
                 onDispatch={dispatchCommand}
-                onEndTurn={handleEndTurn}
+                onEndTurn={() => {
+                  const sealIds = new Set(fixture.self.commandSpells ?? []);
+                  const phaseAbilityLabels = [
+                    ...owners.phase,
+                    ...owners.skills,
+                    ...owners.residual,
+                    ...owners.special,
+                  ]
+                    .filter((act) => {
+                      const cmd = act.backendCommand;
+                      if (!cmd || cmd.type !== 'activate_ability') return false;
+                      if ('cardInstanceId' in cmd && sealIds.has(cmd.cardInstanceId)) return false;
+                      return true;
+                    })
+                    .map((act) => act.label);
+                  handleEndTurn(phaseAbilityLabels);
+                }}
                 onFocusPhasePanel={openDecision}
               />
 
@@ -4222,6 +4316,115 @@ function V3SessionTableInner({
           </TableDialog>
         );
       })()}
+
+      {pendingEndTurnConfirm && (
+        <TableDialog label="确认结束当前阶段" close={() => setPendingEndTurnConfirm(null)}>
+          <div
+            className="v3-inspector-card"
+            style={{ maxWidth: 440, gridTemplateColumns: '1fr', padding: 20 }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <button
+              type="button"
+              className="v3-inspector-card__close"
+              onClick={() => setPendingEndTurnConfirm(null)}
+              aria-label="返回继续操作"
+            >
+              ✕
+            </button>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+              <h3 style={{ margin: 0, color: '#fff8e7' }}>
+                确认直接结束{pendingEndTurnConfirm.phaseLabel}？
+              </h3>
+              <p style={{ margin: 0, fontSize: 13, color: '#cbd5e1', lineHeight: 1.5 }}>
+                当前仍有 <strong>{pendingEndTurnConfirm.abilityLabels.length}</strong> 项可发动的阶段能力尚未触发：
+              </p>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                {pendingEndTurnConfirm.abilityLabels.slice(0, 3).map((label, idx) => (
+                  <span key={idx} className="v3-token-chip is-neutral">
+                    {label}
+                  </span>
+                ))}
+                {pendingEndTurnConfirm.abilityLabels.length > 3 && (
+                  <span className="v3-token-chip is-neutral">
+                    等共 {pendingEndTurnConfirm.abilityLabels.length} 项
+                  </span>
+                )}
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 6 }}>
+                <button
+                  type="button"
+                  className="v3-wb-btn is-undo"
+                  onClick={() => {
+                    setPendingEndTurnConfirm(null);
+                    setRightCollapsed(false);
+                  }}
+                >
+                  ↩ 返回继续操作
+                </button>
+                <button
+                  type="button"
+                  className="v3-wb-btn is-primary"
+                  onClick={() => {
+                    setPendingEndTurnConfirm(null);
+                    commitEndTurn();
+                  }}
+                >
+                  仍然结束
+                </button>
+              </div>
+            </div>
+          </div>
+        </TableDialog>
+      )}
+
+      {pendingCommandSpellConfirm && (
+        <TableDialog label="确认使用令咒" close={() => setPendingCommandSpellConfirm(null)}>
+          <div
+            className="v3-inspector-card"
+            style={{ maxWidth: 440, gridTemplateColumns: '1fr', padding: 20 }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <button
+              type="button"
+              className="v3-inspector-card__close"
+              onClick={() => setPendingCommandSpellConfirm(null)}
+              aria-label="撤回取消使用令咒"
+            >
+              ✕
+            </button>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+              <h3 style={{ margin: 0, color: '#fff8e7' }}>确认发动令咒？</h3>
+              <p style={{ margin: 0, fontSize: 13, color: '#cbd5e1', lineHeight: 1.5 }}>
+                即将发动：<strong>{pendingCommandSpellConfirm.action.label}</strong>
+              </p>
+              <p style={{ margin: 0, fontSize: 12, color: '#fbbf24' }}>
+                此操作将消耗 1 划令咒（不可逆），确认要立即发动吗？
+              </p>
+              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 6 }}>
+                <button
+                  type="button"
+                  className="v3-wb-btn is-undo"
+                  onClick={() => setPendingCommandSpellConfirm(null)}
+                >
+                  ↩ 撤回取消
+                </button>
+                <button
+                  type="button"
+                  className="v3-wb-btn is-primary"
+                  onClick={() => {
+                    const pending = pendingCommandSpellConfirm;
+                    setPendingCommandSpellConfirm(null);
+                    commitDispatchCommand(pending.action, pending.flightOverride);
+                  }}
+                >
+                  确认发动令咒
+                </button>
+              </div>
+            </div>
+          </div>
+        </TableDialog>
+      )}
 
       {ceremony && grailStage === 'open' && (
         <V3GrailVictoryOverlay ceremony={ceremony} reduceMotion={reduceMotion} speed={vfxSpeed}
