@@ -8235,7 +8235,7 @@ function playFailure(s: GameState, p: string, sourceId: string, faceDown = false
   if (hasLegacyAppendOnlyMarker && (!allowRequiredAdditionalPlay || !requiredAdditionalPlay)) return 'append_only';
   const grantedCombatPlay = !faceDown && phase(s) === 'combat' && hasAddedCombatPlayPhase(s, p, sourceId);
   if (!ignoreTiming && ((phase(s) !== d.playTiming.phase && !grantedCombatPlay) || s.round.prioritySeat !== player(s, p).seat)) return 'illegal_timing';
-  if (faceDown && (!isAttack(d) || (d.cardType === 'servant_skill' && !allowsFaceDownSkillPlay(s, p, c.definitionId)))) return 'illegal_face_down';
+  if (faceDown && (!isAttack(d) || (isRedSkillCard(d) && !allowsFaceDownSkillPlay(s, p, c.definitionId)))) return 'illegal_face_down';
   if (infectedSkillUseForbidden(s, p, sourceId) || noblePhantasmBound(s,p,sourceId) || useCategoryForbidden(s,p,sourceId)) return 'play_forbidden';
   if (isSkillCopyId(sourceId) && (faceDown || runtime(s).abilityUsage[copyPlayKey(sourceId)] ||
       runtime(s).abilityUsage[copyUsageKey(sourceId)])) return 'card_limit_reached';
