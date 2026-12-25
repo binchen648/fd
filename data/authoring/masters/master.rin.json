@@ -318,7 +318,8 @@
           "printedClause": "行动阶段：获得本回合所有玩家花费的魔力。",
           "activation": {
             "phase": "action",
-            "opens": "controller_action_window"
+            "opens": "controller_action_window",
+            "requiresSourceState": "active"
           },
           "effects": [
             {

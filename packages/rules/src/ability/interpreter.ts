@@ -6789,7 +6789,8 @@ function canActivate(s: GameState, sourceId: string, a: AuthoringAbility, event?
   }
   if (a.id === RIN_ASCENSION_GAIN_SPENT && isRinAscensionGainSpent(a)) {
     const source = card(s, sourceId);
-    return !event && phase(s) === 'action' && liveRinAscension(s, source.controllerPlayerId)?.instanceId === sourceId &&
+    return !event && phase(s) === 'action' && isActiveCardSource(s, sourceId) &&
+      liveRinAscension(s, source.controllerPlayerId)?.instanceId === sourceId &&
       runtime(s).usedAbilities[phaseAbilityUseKey(s, sourceId, a.id)] !== s.round.roundNumber;
   }
   if (a.id === TEZCAT_S2_ABILITY_ID) {
@@ -7431,8 +7432,8 @@ export function isGameStartRuleOverrideSemantic(a: AuthoringAbility): boolean {
 function provisionedSkillCardIsValid(s: GameState, instance: CardInstance, controllerId: string): boolean {
   const state = runtime(s).cardState[instance.instanceId];
   return instance.ownerPlayerId === controllerId && instance.controllerPlayerId === controllerId &&
-    instance.zone === 'skill' && instance.visibility.scope === 'owner_only' &&
-    instance.visibility.ownerPlayerId === controllerId && state?.active !== true && state?.faceDown !== true;
+    instance.zone === 'skill' && instance.visibility.scope === 'public' &&
+    state?.active !== true && state?.faceDown !== true;
 }
 
 function gameStartSkillProvisioningPreflight(s: GameState, sourceId: string, a: AuthoringAbility): boolean {
@@ -7470,7 +7471,7 @@ function installProvisionedCards(s:GameState,ctx:EffectContext,a:AuthoringAbilit
     const instanceId = nextId(s, 'provisioned-skill');
     s.cards.push({
       instanceId, definitionId, ownerPlayerId: ctx.controllerId, controllerPlayerId: ctx.controllerId,
-      zone: 'skill', visibility: { scope: 'owner_only', ownerPlayerId: ctx.controllerId }, generatedBy: ctx.sourceCardId,
+      zone: 'skill', visibility: { scope: 'public' }, generatedBy: ctx.sourceCardId,
     });
     runtime(s).cardState[instanceId] = { active: false, faceDown: false, playedRound: s.round.roundNumber };
     runtime(s).events.push({
@@ -11752,12 +11753,12 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
           ascension.ownerPlayerId===p.id && ascension.controllerPlayerId===p.id && ascension.zone==='skill' &&
           definition(s,granted)?.abilities.some(entry=>entry.id==='sion.ascension.provision' &&
             entry.activation.trigger==='after_source_public_display' && entry.execution.mode==='automatic')) {
-        const wasFaceUp=skillCurrentlyFaceUp(s,ascension);
+        const alreadyProvisioned = r.abilityUsage['display-provision:' + granted] === 1;
         ascension.visibility={scope:'public'};
         r.cardState[granted]!.faceDown=false;
         recordCardExposure(s,granted,'public',[],true);
-        if (!wasFaceUp) r.events.push({type:'source_card_revealed',playerId:p.id,sourceCardId:granted,abilityId:'sion.ascension.provision'});
-        markSkillTurnedFaceUp(s,ascension,wasFaceUp);
+        if (!alreadyProvisioned) r.events.push({type:'source_card_revealed',playerId:p.id,sourceCardId:granted,abilityId:'sion.ascension.provision'});
+        markSkillTurnedFaceUp(s,ascension,alreadyProvisioned);
       }
       const ascensionDef=definition(s,granted);
       if (ascensionDef?.id===SHIROU_SWORD && p.masterCardId===SHIROU_MASTER && ascensionDef.abilities.some(isShirouSwordAura))
@@ -14280,8 +14281,13 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
       const created: string[] = [];
       for (let index = 0; index < copies; index += 1) {
         const id = nextId(s, 'created');
-        s.cards.push({ instanceId: id, definitionId: str(effect.cardId), ownerPlayerId: p.id, controllerPlayerId: p.id,
-          zone, visibility: { scope: 'owner_only', ownerPlayerId: p.id }, generatedBy: ctx.sourceCardId });
+        const createdDefId = str(effect.cardId);
+        const createdDef = r.pack.cards[createdDefId];
+        const publicMasterSkill = zone === 'skill' && !!createdDef &&
+          'ownerId' in createdDef && typeof createdDef.ownerId === 'string' && createdDef.ownerId.startsWith('master.');
+        s.cards.push({ instanceId: id, definitionId: createdDefId, ownerPlayerId: p.id, controllerPlayerId: p.id,
+          zone, visibility: publicMasterSkill ? { scope: 'public' } : { scope: 'owner_only', ownerPlayerId: p.id }, generatedBy: ctx.sourceCardId });
+        if (publicMasterSkill) r.cardState[id] = { active: false, faceDown: false, playedRound: s.round.roundNumber };
         r.events.push({
           type: 'visual_card_transition_committed',
           playerId: p.id,
@@ -21718,7 +21724,8 @@ function executeAbilityMutable(s: GameState, ctx: EffectContext, livePhaseComman
 
   if (a.id === RIN_ASCENSION_GAIN_SPENT && isRinAscensionGainSpent(a)) {
     const r = runtime(s);
-    if (!livePhaseCommand || ctx.event || phase(s) !== 'action' || liveRinAscension(s, ctx.controllerId)?.instanceId !== ctx.sourceCardId ||
+    if (!livePhaseCommand || ctx.event || phase(s) !== 'action' || !isActiveCardSource(s, ctx.sourceCardId) ||
+        liveRinAscension(s, ctx.controllerId)?.instanceId !== ctx.sourceCardId ||
         r.usedAbilities[phaseAbilityUseKey(s, ctx.sourceCardId, a.id)] === s.round.roundNumber)
       reject('illegal_action', 'Jeweled Sword mana gain is not available');
     r.usedAbilities[phaseAbilityUseKey(s, ctx.sourceCardId, a.id)] = s.round.roundNumber;

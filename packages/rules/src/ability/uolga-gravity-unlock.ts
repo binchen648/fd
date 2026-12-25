@@ -42,7 +42,7 @@ function available(s:GameState,pid:string){
 function create(s:GameState,pid:string,id:string,source:string,enter:(id:string)=>void){
  const r=s.abilityRuntime!,instanceId='gravity:'+pid+':'+id;
  if(!r.pack.cards[id]||s.cards.some(c=>c.instanceId===instanceId)) throw new Error('Invalid Gravity Circle outside-game grant');
- s.cards.push({instanceId,definitionId:id,ownerPlayerId:pid,controllerPlayerId:pid,zone:'skill',visibility:{scope:'owner_only',ownerPlayerId:pid},generatedBy:source});
+ s.cards.push({instanceId,definitionId:id,ownerPlayerId:pid,controllerPlayerId:pid,zone:'skill',visibility:{scope:'public'},generatedBy:source});
  r.cardState[instanceId]={active:false,faceDown:false,playedRound:s.round.roundNumber};
  r.events.push({type:'card_created',playerId:pid,sourceCardId:source,abilityId:ability,visibility:pid,cardInstanceId:instanceId,toZone:'skill',movedCount:1});
  r.events.push({type:'visual_card_transition_committed',playerId:pid,visibility:pid,sourceCardId:source,abilityId:ability,

@@ -13359,6 +13359,9 @@
       "printedValue": 5,
       "printedCost": 0,
       "printedText": "（此牌于第三天加入你的技能区）\n被动/行动阶段：将此牌加入攻击。\n战斗阶段：若你获胜，获得3点战果。",
+      "timing": [
+        "action"
+      ],
       "capability": {
         "status": "HOST_ADJUDICATED",
         "hostRulingReason": "Compiled from authoring archive for product playtest display; detailed automation remains in the rules interpreter."
@@ -35126,9 +35129,16 @@
           "basePower": 5
         },
         "playTiming": {
-          "mode": "ability_only"
+          "phase": "action",
+          "window": "controller_play_card_window",
+          "role": "regular_attack"
         },
-        "playRequirements": [],
+        "playRequirements": [
+          {
+            "type": "skill_zone_mana_at_least",
+            "value": 8
+          }
+        ],
         "abilities": [
           {
             "id": "bazett.s5.join",
@@ -35174,7 +35184,8 @@
             "printedClause": "战斗阶段：若你获胜，获得3点战果。",
             "activation": {
               "phase": "combat",
-              "opens": "controller_combat_action_window"
+              "opens": "controller_combat_action_window",
+              "requiresSourceState": "active"
             },
             "conditions": [
               {
@@ -35244,8 +35255,8 @@
         "initialPlacement": "outside_game",
         "mode": "automatic",
         "ownerId": "master.bazett",
-        "playKind": "ability_only",
-        "destinationZone": "field"
+        "playKind": "attack",
+        "destinationZone": "attack_area"
       },
       "master.bazett.skill.ascension": {
         "id": "master.bazett.skill.ascension",
@@ -40847,7 +40858,8 @@
             "printedClause": "行动阶段：将幻影爱丽丝从桌面移除，使所有与她位于同一地点的玩家【败北】。",
             "activation": {
               "phase": "action",
-              "opens": "controller_action_window"
+              "opens": "controller_action_window",
+              "requiresSourceState": "active"
             },
             "conditions": [],
             "targets": [],
@@ -43798,7 +43810,8 @@
             "printedClause": "行动阶段：获得本回合所有玩家花费的魔力。",
             "activation": {
               "phase": "action",
-              "opens": "controller_action_window"
+              "opens": "controller_action_window",
+              "requiresSourceState": "active"
             },
             "conditions": [],
             "targets": [],
@@ -108728,11 +108741,11 @@
       "master.goredolf": "master.goredolf.command-spell",
       "master.ryuunosuke": "master.ryuunosuke.command-spell"
     },
-    "definitionHash": "ec766328653f5817389fb29e23ead8896668c89edb34bde79d3576822a2a7680",
+    "definitionHash": "7d1e06a8dd03a9e4748f02635a3704857d1f02c6172994f6c1cd4fec47471ff5",
     "contentIdentity": {
       "packId": "fd-playtest-v1",
       "version": 1,
-      "definitionHash": "ec766328653f5817389fb29e23ead8896668c89edb34bde79d3576822a2a7680"
+      "definitionHash": "7d1e06a8dd03a9e4748f02635a3704857d1f02c6172994f6c1cd4fec47471ff5"
     },
     "sourceMap": {
       "master.kayneth.skill.double-master": {

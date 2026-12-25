@@ -165,14 +165,12 @@ describe('Rin production mechanics', () => {
     s.state.abilityRuntime!.cardState[magicBasic.instanceId] = { active: true, faceDown: false, playedRound: 1 };
     expect(calculateCardPower(s.state, magicBasic.instanceId, 0, 'shinto').value).toBe(baseMagicPower + 2);
 
-    // Action ability gains all mana spent this round across all players.
+    // Unplayed Jeweled Sword in skill zone cannot activate its action ability.
     s.state.abilityRuntime!.manaSpentThisRound = { [owner]: 2, p2: 3 };
-    const manaBefore = getPlayer(s).mana;
-    const gainRes = s.dispatchPlayerAction(owner, { type: 'activate_ability', cardInstanceId: ascId, abilityId: RIN_ASCENSION_GAIN_SPENT });
-    expect(gainRes.ok, JSON.stringify(gainRes.rejection)).toBe(true);
-    expect(getPlayer(s).mana).toBe(manaBefore + 5);
+    expect(s.dispatchPlayerAction(owner, { type: 'activate_ability', cardInstanceId: ascId, abilityId: RIN_ASCENSION_GAIN_SPENT }).ok).toBe(false);
 
-    // Play Jeweled Sword into attack_area (0 cost, 6 power), then after_battle_ended removes it from game.
+    // Play Jeweled Sword into attack_area (0 cost, 6 power), then activate action ability and remove after battle.
+    getPlayer(s).mana = 8;
     expect(s.dispatchPlayerAction(owner, { type: 'skip_normal_move' }).ok).toBe(true);
     const stageSword = s.dispatchPlayerAction(owner, { type: 'stage_attack_card', cardInstanceId: ascId });
     expect(stageSword.ok, JSON.stringify(stageSword.rejection)).toBe(true);
@@ -183,6 +181,14 @@ describe('Rin production mechanics', () => {
     expect(playSword.ok, JSON.stringify(playSword.rejection)).toBe(true);
     expect(getCard(s, ascId).zone).toBe('attack_area');
     expect(calculateCardPower(s.state, ascId, 0, 'shinto').value).toBe(6);
+
+    // Action ability gains all mana spent this round across all players once active in attack_area.
+    getPlayer(s).mana = 5;
+    s.state.abilityRuntime!.manaSpentThisRound = { [owner]: 2, p2: 3 };
+    const manaBefore = getPlayer(s).mana;
+    const gainRes = s.dispatchPlayerAction(owner, { type: 'activate_ability', cardInstanceId: ascId, abilityId: RIN_ASCENSION_GAIN_SPENT });
+    expect(gainRes.ok, JSON.stringify(gainRes.rejection)).toBe(true);
+    expect(getPlayer(s).mana).toBe(manaBefore + 5);
 
     fireBattleEnded(s, 1);
     expect(getCard(s, ascId).zone).toBe('removed_from_game');

@@ -40,7 +40,7 @@ export function canExecuteMasterAscensionUnlock(state:GameState,ctx:EffectContex
 export function grantMasterAscension(state:GameState,ctx:EffectContext,a:AuthoringAbility):string|undefined{
  if(!canExecuteMasterAscensionUnlock(state,ctx,a))return;
  const pid=ctx.controllerId,id=state.players.find(p=>p.id===pid)!.masterCardId+'.skill.ascension',instanceId='master-ascension:'+pid+':'+id;
- state.cards.push({instanceId,definitionId:id,ownerPlayerId:pid,controllerPlayerId:pid,zone:'skill',visibility:{scope:'owner_only',ownerPlayerId:pid},generatedBy:ctx.sourceCardId});
+ state.cards.push({instanceId,definitionId:id,ownerPlayerId:pid,controllerPlayerId:pid,zone:'skill',visibility:{scope:'public'},generatedBy:ctx.sourceCardId});
  const r=runtime(state);r.cardState[instanceId]={active:false,faceDown:false,playedRound:state.round.roundNumber};
  r.events.push({type:'card_created',playerId:pid,sourceCardId:ctx.sourceCardId,abilityId:a.id,cardInstanceId:instanceId,toZone:'skill',movedCount:1});
  return instanceId;

@@ -146,7 +146,7 @@ describe('P3-FB2-26 exact three provisioning consumer migration', () => {
     expect(created).toHaveLength(1);
     expect(created[0]).toMatchObject({
       ownerPlayerId: 'p1', controllerPlayerId: 'p1', zone: 'skill', generatedBy: sourceInstanceId,
-      visibility: { scope: 'owner_only', ownerPlayerId: 'p1' },
+      visibility: { scope: 'public' },
     });
     const createdEvents = state.abilityRuntime!.events.filter((entry) =>
       entry.type === 'card_created' && entry.cardInstanceId === created[0]!.instanceId);

@@ -101,7 +101,7 @@ it('assigns Alice sacrifice in the real action phase after native Carmilla paid 
   const response=m.getPlayerView('p2').legalActions.find(a=>a.type==='resolve_response'&&a.abilityId.endsWith('bloodbath-rebirth'))!;
   expect(response).toBeDefined();dispatch(m,'p2',response);
   expect(hasEffectDefeat(s,'p2')).toBe(false);
-  const asc=source('master.alice.skill.ascension');fire('p1',asc.instanceId,'alice.ascension.sacrifice');
+  const asc=source('master.alice.skill.ascension');active(m,asc.instanceId);fire('p1',asc.instanceId,'alice.ascension.sacrifice');
   expect(s.abilityRuntime!.effectDefeats?.filter(f=>f.sourceCardId===asc.instanceId).flatMap(f=>f.targetPlayerIds)).toContain('p2');
   expect(hasEffectDefeat(restoreMatchSession(m.serializeSession(),auth).state,'p2')).toBe(false);
 });

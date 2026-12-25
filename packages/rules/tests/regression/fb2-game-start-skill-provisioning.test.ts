@@ -65,7 +65,7 @@ describe('P3-FB2-15 identity-free game-start skill provisioning', () => {
     const [created] = provisioned(state, TARGET_ONE);
     expect(created).toMatchObject({
       definitionId: TARGET_ONE, ownerPlayerId: 'p1', controllerPlayerId: 'p1', zone: 'skill',
-      visibility: { scope: 'owner_only', ownerPlayerId: 'p1' }, generatedBy: 'source-instance',
+      visibility: { scope: 'public' }, generatedBy: 'source-instance',
     });
     expect(state.abilityRuntime!.cardState[created!.instanceId]).toMatchObject({ active: false, faceDown: false });
     expect(state.abilityRuntime!.events).toContainEqual(expect.objectContaining({ type: 'card_created', cardInstanceId: created!.instanceId }));
@@ -82,7 +82,7 @@ describe('P3-FB2-15 identity-free game-start skill provisioning', () => {
     const state = setup(setupAbility([TARGET_ONE, TARGET_TWO]));
     state.cards.push({
       instanceId: 'retained-target', definitionId: TARGET_ONE, ownerPlayerId: 'p1', controllerPlayerId: 'p1', zone: 'skill',
-      visibility: { scope: 'owner_only', ownerPlayerId: 'p1' },
+      visibility: { scope: 'public' },
     });
     start(state);
     const beforeReplay = JSON.stringify(state.cards);

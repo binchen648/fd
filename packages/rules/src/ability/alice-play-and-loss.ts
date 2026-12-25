@@ -1,5 +1,6 @@
 import type { LocationId } from '../schema/location';
 import type { GameState } from '../schema/game';
+import { isActiveCardSource } from '../core/card-source-state';
 import type { AuthoringAbility } from './types';
 
 export const SOURCE = 'master.alice.skill.s1';
@@ -65,7 +66,7 @@ export function isAliceSecondaryAbility(a:AuthoringAbility|undefined,source:stri
   if(e.presenceKey!=='alice.phantom'||Object.keys(e).length!==2)return false;
   if(source===ALICE_ASCENSION&&a.id===ALICE_SACRIFICE)
     return a.kind==='phase_action'&&a.activation.phase==='action'&&a.activation.opens==='controller_action_window'&&
-      Object.keys(a.activation).length===2&&e.type===ALICE_SACRIFICE_EFFECT;
+      a.activation.requiresSourceState==='active'&&Object.keys(a.activation).length===3&&e.type===ALICE_SACRIFICE_EFFECT;
   const passive=a.kind==='passive'&&!Object.keys(a.activation).length;
   return passive && (source===ALICE_ASCENSION&&a.id===ALICE_TERRAIN&&e.type===ALICE_TERRAIN_EFFECT ||
     source==='master.alice.skill.s2'&&a.id==='alice.s2.shared-player'&&e.type===ALICE_SHARED_EFFECT);
@@ -76,7 +77,10 @@ export function aliceAscensionSource(s:GameState,id:string,abilityId:string) {
   if(!isAliceSecondaryAbility(a,ALICE_ASCENSION)||
     !s.players.some(p=>p.id===id&&p.status==='active'&&p.masterCardId==='master.alice'))return undefined;
   return s.cards.find(c=>c.instanceId==='master-ascension:'+id+':'+ALICE_ASCENSION&&c.definitionId===ALICE_ASCENSION&&
-    c.ownerPlayerId===id&&c.controllerPlayerId===id&&c.zone==='skill'&&!!c.generatedBy&&r?.cardState[c.instanceId]?.faceDown!==true);
+    c.ownerPlayerId===id&&c.controllerPlayerId===id&&!!c.generatedBy&&
+    (abilityId===ALICE_SACRIFICE
+      ? isActiveCardSource(s,c.instanceId)
+      : (c.zone==='skill'&&r?.cardState[c.instanceId]?.faceDown!==true)||isActiveCardSource(s,c.instanceId)));
 }
 export type AlicePhantom = { location: LocationId; source: string; round: number; terrainSlot?: number };
 export function alicePhantom(s:GameState,id:string):AlicePhantom|undefined {
