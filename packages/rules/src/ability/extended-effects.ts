@@ -21,7 +21,7 @@ import { recordFirstActivationRound } from './first-activation-value';
 import type { GameState } from '../schema/game';
 import type { AbilityEvent, RuleNode } from './types';
 import { str } from './loader';
-import { currentMatchDeckBottom, swapMatchReveal } from './chaldeas-reveal';
+import { currentMatchDeckBottom, isChaldeasClimaxRound, swapMatchReveal } from './chaldeas-reveal';
 import { clearTransientCardTransformState } from './card-instance-state';
 import { boundCardInfo } from './binding-cards';
 import { installStatus } from './status';
@@ -359,6 +359,7 @@ export function resolveExtendedEffect(
       break;
     }
     case 'look_at_match_deck_bottoms': {
+      if (isChaldeasClimaxRound(state)) break;
       const deckKinds = Array.isArray(effect.deckKinds) ? effect.deckKinds.map(String) : ['situation', 'event'];
       const looked: Record<string, string | undefined> = {};
       if (deckKinds.includes('situation')) looked.situation = currentMatchDeckBottom(state, 'situation');
@@ -388,7 +389,8 @@ export function resolveExtendedEffect(
       const source = state.cards.find(card => card.instanceId === sourceCardId(context));
       const activation = source && runtime?.cardState[source.instanceId];
       if (!runtime || !source || !['field', 'attack_area'].includes(source.zone) ||
-          activation?.active !== true || activation.faceDown === true) break;
+          activation?.active !== true || activation.faceDown === true ||
+          runtime.transformedReturnSilenceSourceCardIds?.includes(source.instanceId)) break;
       const activationRound = activation.playedRound;
       if (!Number.isSafeInteger(activationRound) || activationRound! < 1 || activationRound! > state.round.roundNumber) {
         throw new Error('Soul Drag requires a valid activation round');

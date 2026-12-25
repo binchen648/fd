@@ -156,6 +156,37 @@ describe('Batch 1: Choice delivery, privacy boundaries, budget & deadlock guards
     expect(btnC2).not.toBeDisabled();
   });
 
+  it('accepts a zero-cost mandatory play at zero mana and still blocks a positive-cost alternative', () => {
+    const free = makeCard({ instanceId:'free', name:'Free attack', ownerLabel:'p1' });
+    const paid = makeCard({ instanceId:'paid', name:'Paid attack', ownerLabel:'p1' });
+    const action:ClientAvailableAction={actionId:'choose:zero',kind:'respond',ownerPlayerId:'p1',
+      label:'Confirm choice',minTargets:1,maxTargets:1,
+      backendCommand:{type:'choose_target',decisionId:'zero-budget',selectedIds:[]}};
+    const win:ClientInteractionWindow={id:'zero-budget',kind:'target',title:'Select attack',controllerId:'p1',min:1,max:1,
+      playBudget:{mana:0,costs:{free:0,paid:1}},actions:[action],
+      candidates:[{id:'free',label:'Free attack',kind:'card',zone:'hand'},{id:'paid',label:'Paid attack',kind:'card',zone:'hand'}]};
+    const dispatch=vi.fn();
+    const Wrapper=()=>{
+      const [selected,setSelected]=React.useState<Record<string,string[]>>({});
+      return <V3PhaseAbilityPanel phaseLabel="Action" viewerPlayerId="p1" interactionWindows={[win]}
+        availableActions={[action]} cardsById={new Map([[free.instanceId,free],[paid.instanceId,paid]])}
+        cardZoneLabelById={new Map()} selectedTargetsByWindow={selected} isSubmitting={false}
+        onToggleCandidate={(wid,cid)=>setSelected({[wid]:[cid]})} onDispatchAction={dispatch} onInspectCard={vi.fn()} />;
+    };
+    render(<Wrapper/>);
+    const freeButton=screen.getByRole('button',{name:/Free attack/});
+    expect(freeButton).not.toBeDisabled();
+    expect(screen.getByRole('button',{name:/Paid attack/})).toBeDisabled();
+    const confirm=screen.getByRole('button',{name:/Confirm choice|确认选择/});
+    expect(confirm).toBeDisabled();
+    fireEvent.click(freeButton);
+    expect(confirm).not.toBeDisabled();
+    fireEvent.click(confirm);
+    expect(dispatch).toHaveBeenCalledWith(expect.objectContaining({
+      backendCommand:{type:'choose_target',decisionId:'zero-budget',selectedIds:['free']},
+    }));
+  });
+
   it('enforces card::zone composite exclusivity in V3PhaseAbilityPanel and blocks duplicate prefixes', () => {
     const chooseAction: ClientAvailableAction = {
       actionId: 'choose:0',
