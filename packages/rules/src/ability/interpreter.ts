@@ -88,7 +88,7 @@ import { recordCommittedSkillCardUse, countCommittedSkillCards } from './round-s
 import { modeState, actionTurnProgress, writeActionTurn, extraAttackPlayAllowance, currentRoundMovementLogs } from './round-ledgers';
 export { initializeActionTurns, actionTurnProgress } from './round-ledgers';
 import { namedServantForMeltCopy } from './meltryllis-copy-origin';
-import { ALTERA, ALTERA_SWORD, ALTERA_TEAR, ALTERA_PLACEMENT, ALTERA_ORBITAL, civilizationRuins, civilizationRuin, hasCivilizationRuin, isAlteraTearCard, isAlteraPlacement, ALTERA_SKILL_IDS, isAlteraDiscountAbility, isAlteraDiscountModifier, alteraProtectsAttack } from './altera-tear';
+import { ALTERA, ALTERA_SWORD, ALTERA_TEAR, ALTERA_PLACEMENT, ALTERA_ORBITAL, civilizationRuin, hasCivilizationRuin, isAlteraTearCard, isAlteraPlacement, ALTERA_SKILL_IDS, isAlteraDiscountAbility, isAlteraDiscountModifier, alteraProtectsAttack, markCivilizationRuinBattlefield, drawCivilizationRuinCard } from './altera-tear';
 import { AKIHA_BATTLE_VP_REMAINDER_PREFIX, AKIHA_TRANSFORMED_ROUND, akihaVictoryPointGain, isAkihaRedVermilion, settleAkihaBattleVpReward } from './akiha-red-vermilion';
 import { AKIHA_ASCENSION, AKIHA_ASCENSION_CARD, AKIHA_BLOODLUST_ACTION, AKIHA_BLOODLUST_DECAY, AKIHA_BLOODLUST_MANA, AKIHA_BLOODLUST_TOKEN, AKIHA_BLOODLUST_THRESHOLDS, AKIHA_BLOODLUST_TRANSFORM, AKIHA_MANA_PAYMENT, isAkihaAscensionAttackCard, isAkihaBloodlustAbility } from './loader';
 import { amakusaLinkedCandidates, amakusaOriginalLocked, canRunAmakusaLinked, commitAmakusaCopyUse, currentAmakusaCopies, isAmakusaLinkedAbility, isAmakusaLinkedEffect, runAmakusaLinked, settleAmakusaReward, validAmakusaCopyProvenance } from './amakusa-linked-copy';
@@ -9647,8 +9647,9 @@ function settleCivilizationRuins(s: GameState,event: AbilityEvent): void {
     if (!physical || physical.zone==='removed_from_game' || !location ||
         !isAlteraTearCard(r.pack.cards[physical.definitionId]) || physical.ownerPlayerId!==receipt.playerId) continue;
     moveCard(s,physical.instanceId,'removed_from_game');
+    markCivilizationRuinBattlefield(s,location);
     if (hasCivilizationRuin(s,location)) continue;
-    const [eventCardId]=pickRandom(s,Object.keys(civilizationRuins).filter(id=>!s.eventPlacements.some(p=>p.eventCardId===id)),1);
+    const eventCardId=drawCivilizationRuinCard(s);
     if (!eventCardId) continue;
     const replaced=s.eventPlacements.filter(e=>e.locationId===location);
     // Only the replaced location is affected. Normal cards from here may still circulate elsewhere.
@@ -15201,12 +15202,12 @@ export function isDeferredAbilityRuntimeProvenanceValidForRestore(s: GameState):
     }
     const ruinPlacements=s.eventPlacements.filter(e=>civilizationRuin(e.eventCardId));
     const ruinReceipts=doEventsOfType(r.events, 'altera_civilization_ruin_installed').filter(e=>e.type==='altera_civilization_ruin_installed');
-    if (ruinPlacements.length!==ruinReceipts.length ||
+    if (ruinPlacements.length > ruinReceipts.length ||
         new Set(ruinPlacements.map(e=>e.eventCardId)).size!==ruinPlacements.length ||
         new Set(ruinPlacements.map(e=>e.locationId)).size!==ruinPlacements.length ||
         [...(s.eventDeck??[]),...(s.eventOutsideGame??[]),...(s.eventDiscardPile??[]).map(e=>e.eventCardId)].some(civilizationRuin) ||
         !ruinPlacements.every(p=>p.visibility.scope==='public' && p.victoryPoints===4 && !p.battleModifiers &&
-          isBattlefield(s,p.locationId) && ruinReceipts.some(e=>e.details?.locationId===p.locationId && e.details?.eventCardId===p.eventCardId &&
+          isBattlefield(s,p.locationId) && ruinReceipts.some(e=>e.details?.locationId===p.locationId &&
             e.abilityId===ALTERA_ORBITAL && s.cards.some(c=>c.instanceId===e.sourceCardId && c.definitionId===ALTERA_TEAR &&
               c.ownerPlayerId===e.playerId && c.zone==='removed_from_game' && isAlteraTearCard(r.pack.cards[c.definitionId])) &&
             doEventsOfType(r.events, 'altera_orbital_strike_entered').some(q=>q.type==='altera_orbital_strike_entered' && q.sourceCardId===e.sourceCardId &&
