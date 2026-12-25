@@ -1408,7 +1408,7 @@
   position: fixed;
   inset: 0;
   pointer-events: none;
-  z-index: 999;
+  z-index: var(--v3-z-vfx, 52);
 }
 
 .bp-drag-ghost {

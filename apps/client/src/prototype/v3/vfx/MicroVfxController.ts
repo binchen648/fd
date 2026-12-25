@@ -87,6 +87,7 @@ export interface MicroVfxSnapshot {
 type SnapshotListener = (snapshot: MicroVfxSnapshot) => void;
 
 const MAX_SEEN_EVENT_IDS = 512;
+export const MAX_ACTIVE_MICRO_VFX_ITEMS = 24;
 
 export const MICRO_VFX_DURATIONS = {
   playFlightMs: 340,
@@ -249,7 +250,11 @@ export class MicroVfxController {
   }
 
   private pushItem(item: MicroVfxOverlayItem & {presentationPace?: number}, durationMs: number): void {
-    this.items = [...this.items, item];
+    const next = [...this.items, item];
+    this.items =
+      next.length > MAX_ACTIVE_MICRO_VFX_ITEMS
+        ? next.slice(next.length - MAX_ACTIVE_MICRO_VFX_ITEMS)
+        : next;
     this.emitSnapshot();
     this.schedule(() => {
       this.items = this.items.filter((entry) => entry.id !== item.id);

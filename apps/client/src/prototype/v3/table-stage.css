@@ -42,10 +42,32 @@ html:has(.v3-table-root[data-log]) {
 .v3-table-root[data-log] .v3-stage-status { display: contents }
 .v3-table-root[data-log] .v3-stage-status > :empty { display: none }
 /* Dynamic prompts and receipts cannot shrink the battlefield. The public
-   situation strip remains in flow; the transient controls overlay the map. */
+   situation strip remains in flow; the transient controls overlay the map
+   directly below the 7-seat bar and above the battlefield with pass-through blank area. */
+.v3-table-root[data-log] .v3-stage-top-overlay {
+  position: absolute;
+  z-index: var(--v3-z-banner, 30);
+  top: 4px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(94%, 760px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  pointer-events: none;
+}
+.v3-table-root[data-log] .v3-stage-top-overlay :is(button, a, summary, [tabindex], .v3-broadcast-pill) {
+  pointer-events: auto;
+}
+.v3-table-root[data-log] .v3-stage-top-overlay .v3-broadcast-strip {
+  margin-inline-start: 0;
+  max-width: 100%;
+  justify-content: center;
+}
 .v3-table-root[data-log] .v3-stage-messages {
   position: absolute;
-  z-index: calc(var(--v3-z-action-log) + 1);
+  z-index: var(--v3-z-banner, 30);
   bottom: 6px;
   left: 50%;
   transform: translateX(-50%);
@@ -58,6 +80,17 @@ html:has(.v3-table-root[data-log]) {
   flex-direction: column;
   gap: 4px;
   pointer-events: none;
+}
+.v3-opp-capsule__pile-slot {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  min-width: 74px;
+  white-space: nowrap;
+  font-size: 10px;
+  color: #cbd5e1;
+  font-variant-numeric: tabular-nums;
+  flex-shrink: 0;
 }
 .v3-table-root[data-log] .v3-stage-messages > * { flex-shrink: 0 }
 .v3-table-root[data-log] .v3-stage-messages :is(button, a, summary, [tabindex]) { pointer-events: auto }
@@ -102,7 +135,8 @@ html:has(.v3-table-root[data-log]) {
 }
 .v3-table-root[data-log] .v3-right-log.is-collapsed {
   position: absolute;
-  top: 2px;
+  top: max(2px, env(safe-area-inset-top));
+  right: max(var(--v3-pad-x), env(safe-area-inset-right));
   z-index: calc(var(--v3-z-top-hud) + 1);
   backdrop-filter: none;
 }

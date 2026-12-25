@@ -1,6 +1,7 @@
 import { tokenValue } from './f05b-types';
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import { vfxDispatcher } from '../vfx/VfxDispatcher';
+import { viewportRectToStageRect } from '../vfx/stage-coords';
 import {
   filterCardAttachedTokens,
   filterPublicTokens,
@@ -126,7 +127,7 @@ export function useTokenPopIds(
               eventId: `buff:${ownerPlayerId ?? 'local'}:${tk.id}:${prevCount}->${tk.stacks}:${Date.now()}`,
               playerId: ownerPlayerId,
               tokenId: tk.id,
-              targetRect: { left: rect.left, top: rect.top, width: rect.width, height: rect.height },
+              targetRect: viewportRectToStageRect(rect),
               prevStacks: prevCount,
               nextStacks: tk.stacks,
               tone: tk.tone,

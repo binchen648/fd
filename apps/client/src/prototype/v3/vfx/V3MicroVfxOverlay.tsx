@@ -1,4 +1,4 @@
-import { useEffect, useState, type CSSProperties } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import {
   MICRO_VFX_DURATIONS,
   microVfxController,
@@ -6,6 +6,7 @@ import {
   type MicroVfxRect,
   type MicroVfxSnapshot,
 } from './MicroVfxController';
+import { clampBezierPoints, getStageTransform } from './stage-coords';
 import './micro-vfx.css';
 
 interface CometGeometry {
@@ -16,7 +17,11 @@ interface CometGeometry {
   ey: number;
 }
 
-function buildCometGeometry(fromRect: MicroVfxRect, toRect: MicroVfxRect): CometGeometry {
+export function buildCometGeometry(
+  fromRect: MicroVfxRect,
+  toRect: MicroVfxRect,
+  bounds: { width: number; height: number } = { width: 1920, height: 1080 },
+): CometGeometry {
   const sx = fromRect.left + fromRect.width / 2;
   const sy = fromRect.top + fromRect.height / 2;
   const ex = toRect.left + toRect.width / 2;
@@ -24,12 +29,13 @@ function buildCometGeometry(fromRect: MicroVfxRect, toRect: MicroVfxRect): Comet
   const mx = (sx + ex) / 2;
   const arcLift = Math.max(44, Math.min(120, Math.hypot(ex - sx, ey - sy) * 0.24));
   const cy = Math.min(sy, ey) - arcLift;
+  const clamped = clampBezierPoints({ x1: sx, y1: sy, cx: mx, cy, x2: ex, y2: ey }, bounds, 8);
   return {
-    d: `M ${sx.toFixed(1)} ${sy.toFixed(1)} Q ${mx.toFixed(1)} ${cy.toFixed(1)} ${ex.toFixed(1)} ${ey.toFixed(1)}`,
-    sx,
-    sy,
-    ex,
-    ey,
+    d: `M ${clamped.x1.toFixed(1)} ${clamped.y1.toFixed(1)} Q ${clamped.cx.toFixed(1)} ${clamped.cy.toFixed(1)} ${clamped.x2.toFixed(1)} ${clamped.y2.toFixed(1)}`,
+    sx: clamped.x1,
+    sy: clamped.y1,
+    ex: clamped.x2,
+    ey: clamped.y2,
   };
 }
 
@@ -44,11 +50,37 @@ export function V3MicroVfxOverlay({
 }: {
   controller?: MicroVfxController;
 }) {
+  const overlayRef = useRef<HTMLDivElement | null>(null);
   const [snapshot, setSnapshot] = useState<MicroVfxSnapshot>(() => controller.getSnapshot());
+  const [stageBounds, setStageBounds] = useState<{ width: number; height: number }>(() => {
+    const t = getStageTransform();
+    return { width: t.logicalWidth, height: t.logicalHeight };
+  });
 
   useEffect(() => {
     return controller.subscribe(setSnapshot);
   }, [controller]);
+
+  useEffect(() => {
+    const syncBounds = () => {
+      const el = overlayRef.current;
+      if (el && el.clientWidth > 0 && el.clientHeight > 0) {
+        setStageBounds({ width: el.clientWidth, height: el.clientHeight });
+        return;
+      }
+      const t = getStageTransform();
+      setStageBounds({ width: t.logicalWidth, height: t.logicalHeight });
+    };
+    syncBounds();
+    const el = overlayRef.current;
+    const ro = typeof ResizeObserver === 'function' && el ? new ResizeObserver(syncBounds) : null;
+    if (ro && el) ro.observe(el);
+    window.addEventListener('resize', syncBounds);
+    return () => {
+      ro?.disconnect();
+      window.removeEventListener('resize', syncBounds);
+    };
+  }, []);
 
   const speedScale = snapshot.speed > 0 ? Number((1 / snapshot.speed).toFixed(3)) : 0;
   const overlayStyle = {
@@ -58,6 +90,7 @@ export function V3MicroVfxOverlay({
   if (snapshot.items.length === 0) {
     return (
       <div
+        ref={overlayRef}
         className="fd-vfx-overlay"
         aria-hidden="true"
         data-vfx-count="0"
@@ -80,6 +113,7 @@ export function V3MicroVfxOverlay({
 
   return (
     <div
+      ref={overlayRef}
       className="fd-vfx-overlay"
       aria-hidden="true"
       data-vfx-count={snapshot.items.length}
@@ -91,12 +125,12 @@ export function V3MicroVfxOverlay({
       {comets.length > 0 && (
         <svg
           className="fd-vfx-comet-svg"
-          viewBox={`0 0 ${typeof window !== 'undefined' ? window.innerWidth : 1920} ${typeof window !== 'undefined' ? window.innerHeight : 1080}`}
+          viewBox={`0 0 ${stageBounds.width} ${stageBounds.height}`}
           preserveAspectRatio="none"
         >
           <defs>
             {comets.map((item, idx) => {
-              const geom = buildCometGeometry(item.fromRect, item.toRect);
+              const geom = buildCometGeometry(item.fromRect, item.toRect, stageBounds);
               const gradId = `fd-comet-grad-${idx}-${item.id.replace(/[^a-zA-Z0-9_-]/g, '')}`;
               return (
                 <linearGradient
@@ -117,7 +151,7 @@ export function V3MicroVfxOverlay({
             })}
           </defs>
           {comets.map((item, idx) => {
-            const geom = buildCometGeometry(item.fromRect, item.toRect);
+            const geom = buildCometGeometry(item.fromRect, item.toRect, stageBounds);
             const gradId = `fd-comet-grad-${idx}-${item.id.replace(/[^a-zA-Z0-9_-]/g, '')}`;
             return (
               <g key={item.id} data-vfx-kind="comet" data-vfx-event-id={item.eventId} style={paced(item.presentationPace)}>
@@ -167,13 +201,13 @@ export function V3MicroVfxOverlay({
       {directionalArcs.length > 0 && (
         <svg
           className="fd-vfx-comet-svg"
-          viewBox={`0 0 ${typeof window !== 'undefined' ? window.innerWidth : 1920} ${typeof window !== 'undefined' ? window.innerHeight : 1080}`}
+          viewBox={`0 0 ${stageBounds.width} ${stageBounds.height}`}
           preserveAspectRatio="none"
         >
           {directionalArcs.map((item) => {
             const isCrimson = item.kind === 'command_spell_burst';
             const isGold = item.kind === 'skill_burst' && item.tone === 'gold';
-            const geom = buildCometGeometry(item.sourceRect, item.destinationRect);
+            const geom = buildCometGeometry(item.sourceRect, item.destinationRect, stageBounds);
             return (
               <g
                 key={`arc:${item.id}`}

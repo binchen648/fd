@@ -632,6 +632,8 @@ export function projectSevenAuthoringSessionFixture(session: MatchSession, viewe
       ...(projectedPlayer?.effectDefeated ? { effectDefeated: true } : {}),
       ...(projectedPlayer?.eliminated || player.status === 'eliminated' ? { eliminated: true } : {}),
       commandSpells: (player as { commandSpells?: number }).commandSpells ?? 3,
+      ...(typeof projectedPlayer?.handCount === 'number' ? { handCount: projectedPlayer.handCount } : {}),
+      ...(typeof projectedPlayer?.deckCount === 'number' ? { deckCount: projectedPlayer.deckCount } : {}),
       isSelf: player.id === viewerId,
       masterImageUrl: resolveEntityImageUrl('master', currentMaster(pairing).id),
       servantImageUrl: resolveEntityImageUrl('servant', pairing.servant.id),
