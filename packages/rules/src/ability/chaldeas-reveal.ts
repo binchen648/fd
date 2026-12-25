@@ -3,6 +3,7 @@ import { borrowedInTransit, setBorrowedInTransit, splicePhysicalEventDeck } from
 import type { GameState } from '../schema/game';
 import type { LocationId } from '../schema/location';
 import type { AbilityEvent } from './types';
+import { modeState } from './round-ledgers';
 
 const fixedClimax = new Set(['situation.fate_night', 'situation.gate_of_hell', 'situation.heavens_cup', ...ALIEN_CLIMAX_IDS]);
 export const CHALDEAS_REVEAL = 'before_situation_or_event_resolves';
@@ -63,6 +64,60 @@ export function matchReveal(state: GameState): MatchReveal | undefined {
   return (state as GameState & { modeState?: { matchReveal?: MatchReveal } }).modeState?.matchReveal;
 }
 
+type RevealTarget = { kind: 'situation' } | { kind: 'event'; locationId: LocationId; placementIndex?: number };
+export function hasRevealInteraction(state: GameState): boolean {
+  const runtime = state.abilityRuntime;
+  return !!(runtime?.pendingDecision || runtime?.responseWindows.length || runtime?.hostRequests.length);
+}
+
+/** Both Session and offline phase entry use the same native before-reveal window. */
+export function openChaldeasReveal(state: GameState, originalId: string, target: RevealTarget,
+  borrowedId: string | undefined, canRespond: (playerId: string) => boolean,
+  processRevealEvent: (state: GameState, event: AbilityEvent) => void): boolean {
+  const controller = state.players.find(player => player.masterCardId === 'master.olga-marie' && canRespond(player.id));
+  if (!controller) return false;
+  const source = chaldeasSource(state, controller.id, CHALDEAS_SWAP);
+  const bottomId = currentMatchDeckBottom(state, target.kind);
+  const round = state.round.roundNumber;
+  if (!source || !bottomId ||
+      (state.abilityRuntime?.abilityUsage[`${source.instanceId}:${CHALDEAS_SWAP}:round:${round}`] ?? 0) > 0) return false;
+  const eventId = `chaldeas-reveal:${round}:${state.abilityRuntime!.sequence + 1}:${state.abilityRuntime!.revision}`;
+  modeState(state).matchReveal = { ...target, eventId, round, originalId, bottomId, controllerId: controller.id,
+    sourceId: source.instanceId, chosenId: originalId } satisfies MatchReveal;
+  if(target.kind==='event')setBorrowedInTransit(state,eventId,borrowedId);
+  processRevealEvent(state, { id: eventId, type: CHALDEAS_REVEAL, playerId: controller.id,
+    revealedKind: target.kind, revealedId: originalId, ...(target.kind === 'event' ? { locationId: target.locationId } : {}) });
+  if (hasRevealInteraction(state)) return true;
+  setBorrowedInTransit(state,eventId);
+  delete modeState(state).matchReveal;
+  return false;
+}
+
+/** Finish the exact already-opened reveal, or reveal one physical Shinto occurrence at a time. */
+export function continueActionReveals(state: GameState, callbacks: {
+  open: (originalId:string,target:RevealTarget,borrowedId?:string)=>boolean;
+  reveal: (eventCardId:string,locationId:LocationId,placementIndex:number,borrowedId?:string)=>void;
+}): 'complete'|'before_reveal'|'after_reveal' {
+  const pending = matchReveal(state);
+  if (pending?.kind === 'event' && pending.placementIndex !== undefined) {
+    if (hasRevealInteraction(state)) return 'before_reveal';
+    const previous = state.eventPlacements[pending.placementIndex];
+    if (previous?.eventCardId === pending.originalId && previous.locationId === pending.locationId && previous.visibility.scope === 'hidden_until_trigger') {
+      callbacks.reveal(pending.chosenId,pending.locationId,pending.placementIndex,borrowedInTransit(state,pending.eventId));
+    }
+    setBorrowedInTransit(state,pending.eventId);
+    delete modeState(state).matchReveal;
+  }
+  if (hasRevealInteraction(state)) return 'after_reveal';
+  for (const [index,placement] of state.eventPlacements.entries()) {
+    if (placement.locationId !== 'shinto' || placement.visibility.scope !== 'hidden_until_trigger') continue;
+    if (callbacks.open(placement.eventCardId,{kind:'event',locationId:placement.locationId,placementIndex:index},placement.ruleInstanceId))
+      return 'before_reveal';
+    callbacks.reveal(placement.eventCardId,placement.locationId,index,placement.ruleInstanceId);
+    if (hasRevealInteraction(state)) return 'after_reveal';
+  }
+  return 'complete';
+}
 export function maySwapMatchReveal(state: GameState, sourceId: string, event?: AbilityEvent): boolean {
   const reveal = matchReveal(state);
   if (!reveal || !event || event.type !== CHALDEAS_REVEAL || event.id !== reveal.eventId ||

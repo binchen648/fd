@@ -6,7 +6,7 @@ import type { SituationCardRuntime } from "../core/situation-engine";
 
 import { resolveBattlefield } from "../core/combat-resolver";
 import { resolveEffectsForWindow } from "../core/effect-resolver";
-import { stepGameLoop } from "../core/game-loop";
+import { stepGameLoop, type GameLoopResult } from "../core/game-loop";
 import { applyBattleScoring, applyEliminationAndThresholdLog, countActivePlayers } from "../core/scoring-resolver";
 import { applySituationAtRoundStart } from "../core/situation-engine";
 
@@ -29,6 +29,7 @@ export interface SimulationFrame {
   activePhase: PhaseName;
   activePlayers: number;
   appliedLogEntries: string[];
+  pauseReason?: GameLoopResult['pauseReason'];
 }
 
 export interface SimulationInput {
@@ -47,7 +48,7 @@ export function simulateSeededMatch(input: SimulationInput): SimulationResult {
   let state = input.initialState;
   const frames: SimulationFrame[] = [];
 
-  input.steps.forEach((step, index) => {
+  for (const [index,step] of input.steps.entries()) {
     const result = applySimulationStep(state, step);
     state = result.nextState;
     frames.push({
@@ -57,8 +58,10 @@ export function simulateSeededMatch(input: SimulationInput): SimulationResult {
       activePhase: state.round.activePhase,
       activePlayers: countActivePlayers(state),
       appliedLogEntries: result.appliedLogEntries,
+      ...(result.pauseReason?{pauseReason:result.pauseReason}:{}),
     });
-  });
+    if(result.pauseReason)break;
+  }
 
   return {
     seed: input.seed,
@@ -70,12 +73,13 @@ export function simulateSeededMatch(input: SimulationInput): SimulationResult {
 export function applySimulationStep(
   state: GameState,
   step: SimulationStep,
-): { nextState: GameState; appliedLogEntries: string[] } {
+): { nextState: GameState; appliedLogEntries: string[]; pauseReason?:GameLoopResult['pauseReason'] } {
   switch (step.type) {
     case "step_phase": {
       const result = stepGameLoop(state);
       return {
         nextState: result.nextState,
+        ...(result.pauseReason?{pauseReason:result.pauseReason}:{}),
         appliedLogEntries: [`phase:${result.transition.from}->${result.transition.to}`],
       };
     }
