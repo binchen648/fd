@@ -6760,7 +6760,7 @@ export function settleRyuunosukeBlasphemerBattle(s:GameState,field:LocationId,pa
 }
 function canActivate(s: GameState, sourceId: string, a: AuthoringAbility, event?: AbilityEvent): boolean {
   const sourceCard = s.cards.find(c => c.instanceId === sourceId);
-  if (sourceCard && (sourceCard.zone === 'removed_from_game' || sourceCard.zone === 'outside_game')) return false;
+  if (sourceCard && !abilitySourceZoneEligible(s, sourceCard, a, event)) return false;
   if (a.id==='goredolf.warning' || a.effects.some(e=>e.type==='goredolf_declare_fist_warning')) {
     const source=card(s,sourceId);
     if (!goredolfFistWarningBattlefield(s,source,a,source.controllerPlayerId,event)) return false;
@@ -7299,7 +7299,9 @@ function canActivateWithAvailableValues(s: GameState, sourceId: string, a: Autho
   const trainedHiddenAvenger = isPrivatelyTrainedAvengerActivation(s,card(s,sourceId),a,event);
   const faceDownPassiveSkillUse = card(s, sourceId).zone === 'skill' && isFaceDownSkillPhaseAbilityAllowed(s, card(s, sourceId), a);
   if (runtime(s).cardState[sourceId]?.faceDown && !isOwnCloseTrigger && !hiddenFaceUpBattlePassive && !innateAssassinLoss &&
-      !trainedHiddenAvenger && !faceDownPassiveSkillUse && !canExecuteMasterAscensionUnlock(s,context(s,sourceId,a.id,event),a)) return false;
+      !trainedHiddenAvenger && !faceDownPassiveSkillUse &&
+      !(card(s, sourceId).zone === 'removed_from_game' && abilitySourceZoneEligible(s, card(s, sourceId), a, event)) &&
+      !canExecuteMasterAscensionUnlock(s,context(s,sourceId,a.id,event),a)) return false;
   const activationPhase = effectiveActivationPhase(s, sourceId, a);
   if (activationPhase && activationPhase !== phase(s)) return false;
   if (definition(s, sourceId)?.cardType === 'command_spell' &&
@@ -9055,15 +9057,84 @@ function isPlayedThrudTerminal(s: GameState, source: CardInstance, a: AuthoringA
       r.abilityUsage[thrudRetriggerKey(s, source)] === 1);
 }
 
+// Validate the complete immutable attack play record, including the original
+// face chosen at play. Its only optional field is regularHand (signed runtime contract).
+// A removed card's current face flag is not historical play evidence.
+function hasCommittedFaceUpAttackPlayFact(s: GameState, source: CardInstance): boolean {
+  const played = { instanceId: source.instanceId, definitionId: source.definitionId,
+    playerId: source.controllerPlayerId, round: s.round.roundNumber, faceDown: false };
+  return (runtime(s).attackPlayFacts ?? []).some(fact =>
+    exactRestoreValue(fact, played) || exactRestoreValue(fact, { ...played, regularHand: true }));
+}
+
+// A retired source cannot start a new ability. The only exceptions here settle
+// an already committed, exact authored obligation at its own terminal boundary.
+function abilitySourceZoneEligible(s: GameState, source: CardInstance, a: AuthoringAbility, event?: AbilityEvent): boolean {
+  if (source.zone === 'outside_game') return false;
+  if (source.zone !== 'removed_from_game') return true;
+  if (!event || a.kind !== 'forced_trigger' || a.execution.mode !== 'automatic') return false;
+  const r = runtime(s), round = s.round.roundNumber;
+  const authored = r.pack.cards[source.definitionId]?.abilities;
+  if (!authored?.some(ability => exactRestoreValue(ability, a))) return false;
+  if (isBattleLossUnpreventableVpTriggerSemantic(a)) {
+    const loss = trustedBattleOutcome(s, event, source.controllerPlayerId, 'lose');
+    return loss?.battlePhaseResolutionId === `battle-phase:${round}` &&
+      doHasProcessedEvent(r.processedEvents, loss.resultId) &&
+      r.usedAbilities[`${source.instanceId}:${a.id}`] !== round && !abilityLimitReached(s, source.instanceId, a) &&
+      r.cardState[source.instanceId]?.playedRound === round &&
+      hasCommittedFaceUpAttackPlayFact(s, source);
+  }
+  if (isPlayedThrudTerminal(s, source, a, event)) return true;
+  return committedRoundEndManaPromise(s, source, a, authored, event);
+}
+
+// The printed promise is a specific three-clause authored contract: a native
+// Advance declaration, an actual-play receipt, and a once-only round-end debt.
+// Follow its same-card references and existing ledgers, never character IDs.
+function committedRoundEndManaPromise(s: GameState, source: CardInstance, a: AuthoringAbility,
+    authored: readonly AuthoringAbility[], event: AbilityEvent): boolean {
+  if (event.type !== 'round_end' || phase(s) !== 'round_end' || !roundEndDispatchInProgress.has(s) ||
+      source.ownerPlayerId !== source.controllerPlayerId || !exactRestoreValue(a.activation, { trigger: 'round_end' }) ||
+      a.conditions.length !== 3 || a.targets.length || a.cost.length || a.creates.length || a.ruleModifiers.length ||
+      Object.keys(a.lifecycle).length || str(a.responseWindow.opens) ||
+      !exactRestoreValue(a.limit, { type: 'per_round', scope: 'this_card', uses: 1 }) || abilityLimitReached(s, source.instanceId, a) ||
+      !exactRestoreValue(a.effects, [{ type: 'adjust_mana', amount: { op: 'multiply', args: [-1, { var: 'controller.availableMana' }] } }])) return false;
+  const declarationId = str(node(a.conditions[1]?.left).id), playId = str(node(a.conditions[2]?.left).id);
+  if (!declarationId || !playId || declarationId === playId || !exactRestoreValue(a.conditions, [
+    { type: 'source_owned' }, { type: 'gt', left: { formulaRef: 'ability.usesThisRound', id: declarationId }, right: 0 },
+    { type: 'lte', left: { formulaRef: 'ability.usesThisRound', id: playId }, right: 0 },
+  ])) return false;
+  const declaration = authored.find(ability => ability.id === declarationId), play = authored.find(ability => ability.id === playId);
+  const perRound = { type: 'per_round', scope: 'this_card', uses: 1 };
+  if (!declaration || !play || declaration.kind !== 'phase_action' || play.kind !== 'forced_trigger' ||
+      declaration.execution.mode !== 'automatic' || play.execution.mode !== 'automatic' ||
+      !exactRestoreValue(declaration.activation, { phase: 'advance', opens: 'controller_action_window' }) ||
+      !exactRestoreValue(declaration.limit, perRound) || !exactRestoreValue(play.limit, perRound) ||
+      !exactRestoreValue(declaration.conditions, [{ type: 'source_owned' }, { type: 'source_card_in_zone', zone: 'skill' }, { type: 'controller_at_battlefield' }]) ||
+      !exactRestoreValue(declaration.effects, [{ type: 'adjust_mana', amount: 3 },
+        { type: 'create_modifier', modifier: { type: 'power_bonus', aggregate: 'total', operation: 'add', amount: 3, duration: 'this_round', scope: { subject: 'controller' } } }]) ||
+      !exactRestoreValue(play.activation, { trigger: 'on_card_played' }) ||
+      !exactRestoreValue(play.conditions, [{ type: 'source_owned' }]) || !exactRestoreValue(play.effects, [{ type: 'adjust_mana', amount: 0 }]) ||
+      [declaration, play].some(ability => ability.targets.length || ability.cost.length || ability.creates.length || ability.ruleModifiers.length ||
+        Object.keys(ability.lifecycle).length || str(ability.responseWindow.opens))) return false;
+  const r = runtime(s), round = s.round.roundNumber, id = source.instanceId;
+  return r.usedAbilities[phaseAbilityUseKey(s, id, declarationId)] === round &&
+    r.abilityUsage[abilityUsageKey(s, id, declaration, 'per_round')] === 1 &&
+    (r.abilityUsage[abilityUsageKey(s, id, play, 'per_round')] ?? 0) === 0 &&
+    !(r.attackPlayFacts ?? []).some(fact => fact.instanceId === id && fact.definitionId === source.definitionId &&
+      fact.playerId === source.controllerPlayerId && fact.round === round);
+}
+
 type OpeningUpkeepBoundary = 'defer' | 'settle';
 
 export function collectTriggeredAbilities(s: GameState, event: AbilityEvent, openingUpkeep?: OpeningUpkeepBoundary): TriggeredAbility[] {
   const found: TriggeredAbility[] = [];
   for (const c of s.cards) {
-    if (c.zone === 'removed_from_game' || c.zone === 'outside_game') continue;
-    if (!battleEventControllerEligibleAfterScoring(s, event, c.controllerPlayerId)) continue;
     const sourceDefinition = definition(s, c.instanceId, c);
+    let controllerEligible: boolean | undefined;
     for (const a of (sourceDefinition?.cardType==='command_spell' ? availableCardAbilities(s,c.instanceId) : sourceDefinition?.abilities) ?? []) {
+      if (!abilitySourceZoneEligible(s, c, a, event)) continue;
+      if (!(controllerEligible ??= battleEventControllerEligibleAfterScoring(s, event, c.controllerPlayerId))) continue;
       if (a.activation.trigger === 'after_player_deployed_to_battlefield' && supportsBattlefieldPlacement(sourceDefinition)) {
         const anchor = runtime(s).cardState[c.instanceId]?.boardLocationId;
         if (anchor && isBattlefield(s,anchor) && event.type === 'after_player_deployed_to_battlefield' && active(s,c.instanceId) &&
