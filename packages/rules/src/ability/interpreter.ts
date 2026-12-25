@@ -24222,6 +24222,12 @@ export function advanceAbilityPhase(
       settleMedusaOriginalEyesAtBattleStart(copy);
       settleReturnSilenceAtOwnerSeat(copy);
       shutenBattleStart.add(copy);
+      for (const location of getEnabledLocations(copy.map, copy.locationConfig)) {
+        if (!isBattlefield(copy, location.id)) continue;
+        if (copy.players.filter(p => p.status === 'active' && presentInExactField(copy, p.id, p.locationId, location.id)).length > 1) {
+          enterAlteraOrbitalStrike(copy, location.id);
+        }
+      }
       const queued=node(modeState(copy).okitaHaoriDraw);
       delete modeState(copy).okitaHaoriDraw;
       for (const [p,entry] of Object.entries(queued)) {
