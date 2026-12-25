@@ -23,9 +23,15 @@ import { assignInitialPlayerLocations, movePlayer } from "./movement";
 import { resolveBattlefield } from "./combat-resolver";
 import { resolveEffectsForWindow } from "./effect-resolver";
 import { getEnabledLocations } from "./map-engine";
-import { copyBattleCloseDrawPlayServerAuthority, expireBattleCloseDrawPlayAuthorityBeforeRound } from '../ability/battle-close-draw-play-authority';
-import { advanceAbilityPhase, battleDrawnPhaseWindow, processAbilityEvent, processAbilitySystemEvent, recordBattlefieldEncounters, sionMoonRestartPlan } from '../ability/interpreter';
+import { copyBattleCloseDrawPlayServerAuthority, isBattleCloseDrawPlayServerAuthorityConsistent } from '../ability/battle-close-draw-play-authority';
+import { copyBattlefieldAttackOfferServerAuthority, isBattlefieldAttackOfferServerAuthorityConsistent } from '../ability/battlefield-attack-offer-authority';
+import { copyOpponentCloseToOneServerAuthority, getOpponentCloseToOneServerAuthority } from '../ability/opponent-close-to-one-authority';
+import { advanceAbilityPhase, announceEventPlacementReveal, battleDrawnPhaseWindow, cloneGameStateSharingPack, processAbilityEvent, processAbilitySystemEvent, recordBattlefieldEncounters, sionMoonRestartPlan } from '../ability/interpreter';
 import { flushBattleTerminalEvent, stageBattleTerminalEvent } from '../ability/battle-terminal';
+import { continueActionReveals, openChaldeasReveal } from '../ability/chaldeas-reveal';
+import { initializeEventRulePlacements } from '../ability/event-rule';
+import { isBorrowedEvent } from '../ability/borrowed-event-identity';
+import { refreshDerivedCardPlayForbids } from '../ability/color-token';
 
 function hasPendingAbilityResolution(state: GameState): boolean {
   return !!state.abilityRuntime && (!!state.abilityRuntime.pendingDecision || state.abilityRuntime.responseWindows.length > 0 || state.abilityRuntime.hostRequests.length > 0 || !!battleDrawnPhaseWindow(state) || !!sionMoonRestartPlan(state));
@@ -33,6 +39,8 @@ function hasPendingAbilityResolution(state: GameState): boolean {
 
 export interface GameLoopResult {
   nextState: GameState;
+  /** Resolve the exposed ability window on nextState before resuming this step. */
+  pauseReason?: 'ability_resolution' | 'action_reveal';
   transition: {
     from: PhaseName;
     to: PhaseName;
@@ -441,12 +449,15 @@ function runBattlePhase(state: GameState): GameState {
       ...nextState,
       effectStack: nonBattleDeferredEffects.concat(applicableBattleEffects, battleEffectStack),
     };
+    copyLoopAuthorities(nextState,stateWithBattleEffects);
     const afterEffects = resolveEffectsForWindow(stateWithBattleEffects, "battle").nextState;
-
-    return resolveBattlefield(afterEffects, {
+    carryLoopAuthorities(stateWithBattleEffects,afterEffects);
+    const resolved=resolveBattlefield(afterEffects, {
       battlefieldId: location.id,
       revealHiddenEvents: true,
     }).nextState;
+    carryLoopAuthorities(afterEffects,resolved);
+    return resolved;
   }, flushed);
 
   const cleanedState: GameState = {
@@ -454,6 +465,7 @@ function runBattlePhase(state: GameState): GameState {
     battleDeclarations: hasPendingAbilityResolution(resolvedState) ? resolvedState.battleDeclarations ?? [] : [],
     effectStack: resolvedState.effectStack.filter((item) => item.effect.timing !== "battle"),
   };
+  copyLoopAuthorities(resolvedState,cleanedState);
   if (hasPendingAbilityResolution(cleanedState)) return cleanedState;
 
   const resolvedBattles = structuredClone(cleanedState.battleResults);
@@ -462,23 +474,85 @@ function runBattlePhase(state: GameState): GameState {
     return flushPostScoringBattleResultEvents(cleanedState);
   }
   const scoredState = applyBattleScoring(cleanedState).nextState;
+  carryLoopAuthorities(cleanedState,scoredState);
   queuePostScoringBattleResultEvents(scoredState, resolvedBattles);
   return flushPostScoringBattleResultEvents(scoredState);
 }
 
 function runCleanupPhase(state: GameState): GameState {
   const scoredState = state.battleResults.length > 0 ? applyBattleScoring(state).nextState : state;
-  return {
-    ...scoredState,
-    battleSkillEffects: [],
-  };
+  carryLoopAuthorities(state,scoredState);
+  const cleaned={...scoredState,battleSkillEffects:[]};
+  copyLoopAuthorities(scoredState,cleaned);
+  return cleaned;
 }
 
+const coreActionReveal = 'core-action-reveal-entry';
+const coreActionRevealComplete = 'core-action-reveal-complete';
+const coreMovePending = 'core-action-move-pending';
+
+function coreActionRevealPending(state:GameState):boolean {
+  const usage=state.abilityRuntime?.abilityUsage, round=state.round.roundNumber;
+  return state.round.activePhase==='action'&&usage?.[coreActionReveal]===round&&usage[coreActionRevealComplete]!==round;
+}
+
+function finishCoreActionReveal(state:GameState):boolean {
+  const round=state.round.roundNumber;
+  initializeEventRulePlacements(state,state.abilityRuntime!.pack);
+  const status=continueActionReveals(state,{
+    open:(id,target,borrowedId)=>openChaldeasReveal(state,id,target,borrowedId,()=>true,processAbilityEvent),
+    reveal:(id,location,index,borrowedId)=>{
+      const prior=state.eventPlacements[index]!;
+      const metadata=state.abilityRuntime!.pack.eventCatalog?.[id];
+      const placement:GameState['eventPlacements'][number]=id===prior.eventCardId
+        ? {...prior,visibility:{scope:'public',revealReason:'action_start'}}
+        : {eventCardId:id,locationId:location,visibility:{scope:'public',revealReason:'action_start'},
+          ...(isBorrowedEvent(state,borrowedId)?{ruleInstanceId:borrowedId}:{}),
+          ...(metadata?.printedReward!==undefined?{victoryPoints:metadata.printedReward}:{}),
+          ...(metadata?.battleModifiers?.length?{battleModifiers:structuredClone(metadata.battleModifiers)}:{})};
+      state.eventPlacements[index]=placement;
+      initializeEventRulePlacements(state,state.abilityRuntime!.pack);
+      pushDoNativeLog(state.log,{type:'event_revealed',message:'shinto action start reveal',
+        payload:{locationId:location,count:1,placement:structuredClone(placement)}});
+      announceEventPlacementReveal(state,index);
+    },
+  });
+  if(status!=='complete')return false;
+  refreshDerivedCardPlayForbids(state);
+  advanceAbilityPhase(state,'action',round,undefined,'action_reveal_settle');
+  if(hasPendingAbilityResolution(state))return false;
+  const first=state.players.find(p=>p.status==='active'&&p.seat===state.round.prioritySeat);
+  if(first)processAbilityEvent(state,{id:`action-turn-start:${round}:${first.id}`,type:'on_controller_action_turn_start',playerId:first.id});
+  state.abilityRuntime!.abilityUsage[coreActionRevealComplete]=round;
+  return !hasPendingAbilityResolution(state);
+}
+
+function copyLoopAuthorities(from:GameState,to:GameState):void {
+  if(from===to)return;
+  copyBattleCloseDrawPlayServerAuthority(from,to);
+  copyBattlefieldAttackOfferServerAuthority(from,to);
+  copyOpponentCloseToOneServerAuthority(from,to);
+}
+// Resolvers may have established or retired authority on their own returned state.
+// Never replace authority that already matches the live transaction.
+function carryLoopAuthorities(from:GameState,to:GameState):void {
+  if(from===to)return;
+  if(!isBattleCloseDrawPlayServerAuthorityConsistent(to))copyBattleCloseDrawPlayServerAuthority(from,to);
+  if(!isBattlefieldAttackOfferServerAuthorityConsistent(to))copyBattlefieldAttackOfferServerAuthority(from,to);
+  if(to.abilityRuntime?.pendingOpponentCloseToOne?.length&&!getOpponentCloseToOneServerAuthority(to))copyOpponentCloseToOneServerAuthority(from,to);
+}
 export function stepGameLoop(
   state: GameState,
   input?: GameLoopInput,
 ): GameLoopResult {
-  if (hasPendingAbilityResolution(state)) return { nextState: state, transition: { from: state.round.activePhase, to: state.round.activePhase } };
+  if (hasPendingAbilityResolution(state)) return { nextState: state, transition: { from: state.round.activePhase, to: state.round.activePhase },
+    pauseReason:coreActionRevealPending(state)?'action_reveal':'ability_resolution' };
+  if(coreActionRevealPending(state)){
+    const resumed=cloneGameStateSharingPack(state);
+    copyLoopAuthorities(state,resumed);
+    const complete=finishCoreActionReveal(resumed);
+    return {nextState:resumed,transition:{from:'action',to:'action'},...(!complete?{pauseReason:'action_reveal' as const}:{})};
+  }
   const transition = buildTransition(state.round.activePhase);
   const roundNumber =
     transition.to === "round_start"
@@ -489,8 +563,7 @@ export function stepGameLoop(
     ...state,
     round: {
       ...state.round,
-      roundNumber,
-      activePhase: transition.to,
+      ...(!state.abilityRuntime ? {roundNumber,activePhase:transition.to} : {}),
     },
     log: appendDoNativeLog(state.log, {
       type: "phase_transition",
@@ -498,13 +571,43 @@ export function stepGameLoop(
     }),
   };
 
+  copyLoopAuthorities(state,nextState);
   if (transition.to === "round_start") {
+    if (nextState.abilityRuntime) {
+      // The shared phase owner must see the old round before new opening grants.
+      advanceAbilityPhase(nextState,'round_start',roundNumber,undefined,'round_start_entry');
+    }
+    const entered = nextState;
     nextState = runRoundStartSystems(nextState, input);
     const { nextState: afterPlacement } = assignInitialPlayerLocations(nextState);
     nextState = afterPlacement;
+    if (nextState.abilityRuntime) {
+      carryLoopAuthorities(entered,nextState);
+      refreshDerivedCardPlayForbids(nextState);
+      advanceAbilityPhase(nextState,'round_start',roundNumber,undefined,'round_start_settle');
+      const locations = new Set(nextState.players.map(player => player.locationId));
+      for (const location of locations) recordBattlefieldEncounters(nextState, location);
+    }
+    return {nextState,transition,...(hasPendingAbilityResolution(nextState)?{pauseReason:'ability_resolution' as const}:{})};
   }
 
-  if (state.round.activePhase === "action" && input?.action?.type === "move") {
+  if (state.round.activePhase==='advance' && transition.to==='action' && nextState.abilityRuntime) {
+    const entered=cloneGameStateSharingPack(nextState);
+    copyLoopAuthorities(nextState,entered);
+    advanceAbilityPhase(entered,'action',roundNumber,undefined,'action_reveal_entry');
+    entered.abilityRuntime!.abilityUsage[coreActionReveal]=roundNumber;
+    const complete=finishCoreActionReveal(entered);
+    return {nextState:entered,transition,...(!complete?{pauseReason:'action_reveal' as const}:{})};
+  }
+  const resumeMove=state.round.activePhase==='action'&&state.abilityRuntime?.abilityUsage[coreMovePending]===roundNumber;
+  if(resumeMove){
+    // Only finish the already committed action. Ignore any replayed or new action payload.
+    const previous=nextState;
+    nextState=cloneGameStateSharingPack(previous);
+    copyLoopAuthorities(previous,nextState);
+    delete nextState.abilityRuntime!.abilityUsage[coreMovePending];
+  }
+  if (!resumeMove && state.round.activePhase === "action" && input?.action?.type === "move") {
     const movingPlayerId = input.action.playerId;
     const origin = state.players.find(player => player.id === movingPlayerId)?.locationId;
     const preEntry = preEntryEngagedPlayerIds(state, origin, input.action.to);
@@ -514,6 +617,7 @@ export function stepGameLoop(
       movementKind: input.action.movementKind,
     });
     nextState = movement.nextState;
+    copyLoopAuthorities(state,nextState);
     if (movement.moved && nextState.abilityRuntime) {
       if(movement.lastEntrySealSpent)processAbilitySystemEvent(nextState,'empty-seals-entry',{type:'after_controller_loses_all_command_seals',playerId:movingPlayerId});
       processAbilitySystemEvent(nextState, 'enter-location', {
@@ -524,88 +628,93 @@ export function stepGameLoop(
         locationChanged: origin !== input.action.to,
       });
     }
+    if(movement.moved&&hasPendingAbilityResolution(nextState)){
+      nextState.abilityRuntime!.abilityUsage[coreMovePending]=roundNumber;
+      return {nextState,transition:{from:'action',to:'action'},pauseReason:'ability_resolution'};
+    }
+    const previous=nextState;
     nextState = {
-      ...nextState,
+      ...previous,
       round: {
         ...nextState.round,
-        roundNumber,
-        activePhase: transition.to,
+        ...(!nextState.abilityRuntime ? {roundNumber,activePhase:transition.to} : {}),
       },
       log: appendDoNativeLog(nextState.log, {
         type: "phase_transition",
         message: `${transition.from} -> ${transition.to}`,
       }),
     };
+    copyLoopAuthorities(previous,nextState);
   }
 
-  if (state.round.activePhase === "action" && input?.action?.type === "play") {
+  if (!resumeMove && state.round.activePhase === "action" && input?.action?.type === "play") {
     nextState = playServantCardPair(state, {
       playerId: input.action.playerId,
       cardInstanceIds: input.action.cardInstanceIds,
       revealedCardInstanceIds: input.action.revealedCardInstanceIds,
     }).nextState;
+    carryLoopAuthorities(state,nextState);
+    const previous=nextState;
     nextState = {
-      ...nextState,
+      ...previous,
       round: {
         ...nextState.round,
-        roundNumber,
-        activePhase: transition.to,
+        ...(!nextState.abilityRuntime ? {roundNumber,activePhase:transition.to} : {}),
       },
       log: appendDoNativeLog(nextState.log, {
         type: "phase_transition",
         message: `${transition.from} -> ${transition.to}`,
       }),
     };
+    copyLoopAuthorities(previous,nextState);
   }
 
   if (state.round.activePhase === "battle") {
     nextState = runBattlePhase(state);
     if (hasPendingAbilityResolution(nextState)) {
-      if (nextState !== state) copyBattleCloseDrawPlayServerAuthority(state, nextState);
-      return { nextState, transition: { from: 'battle', to: 'battle' } };
+      return { nextState, transition: { from: 'battle', to: 'battle' }, pauseReason:'ability_resolution' };
     }
+    const previous=nextState;
     nextState = {
-      ...nextState,
+      ...previous,
       round: {
         ...nextState.round,
-        roundNumber,
-        activePhase: transition.to,
+        ...(!nextState.abilityRuntime ? {roundNumber,activePhase:transition.to} : {}),
       },
       log: appendDoNativeLog(nextState.log, {
         type: "phase_transition",
         message: `${transition.from} -> ${transition.to}`,
       }),
     };
+    copyLoopAuthorities(previous,nextState);
   }
 
   if (state.round.activePhase === "cleanup") {
     nextState = runCleanupPhase(state);
+    const previous=nextState;
     nextState = {
-      ...nextState,
+      ...previous,
       round: {
         ...nextState.round,
-        roundNumber,
-        activePhase: transition.to,
+        ...(!nextState.abilityRuntime ? {roundNumber,activePhase:transition.to} : {}),
       },
       log: appendDoNativeLog(nextState.log, {
         type: "phase_transition",
         message: `${transition.from} -> ${transition.to}`,
       }),
     };
+    copyLoopAuthorities(previous,nextState);
   }
 
-  if (nextState !== state) copyBattleCloseDrawPlayServerAuthority(state, nextState);
   if (nextState.abilityRuntime) {
-    advanceAbilityPhase(nextState, nextState.round.activePhase, nextState.round.roundNumber);
-    if (roundNumber > state.round.roundNumber) {
-      expireBattleCloseDrawPlayAuthorityBeforeRound(nextState, roundNumber);
-      delete nextState.abilityRuntime.battlefieldEncountersThisRound;
-      const locations = new Set(nextState.players.map(player => player.locationId));
-      for (const location of locations) recordBattlefieldEncounters(nextState, location);
-    }
+    if (state.round.activePhase==='preparation'&&transition.to==='advance')
+      advanceAbilityPhase(nextState,'advance',roundNumber,undefined,'advance_entry');
+    else advanceAbilityPhase(nextState,transition.to,roundNumber);
+
   }
   return {
     nextState,
     transition,
+    ...(hasPendingAbilityResolution(nextState)?{pauseReason:'ability_resolution' as const}:{}),
   };
 }

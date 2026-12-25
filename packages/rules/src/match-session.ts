@@ -77,7 +77,7 @@ import { dissolveTemporaryAttacks, validTemporaryAttackState, validRoundHandVisi
 import { validAkashaBaseState } from './ability/akasha-vessel-base';
 import { immuneToEffectDefeat, validEffectDefeatState } from './ability/effect-defeat';
 import { expireTemporaryServantConcealment, isSourcePlayVpLossAbility } from './ability/owner-self-mechanics';
-import { CHALDEAS_REVEAL, CHALDEAS_SWAP, chaldeasSource, currentMatchDeckBottom, isChaldeasClimaxRound, matchReveal, ordinarySituationDeck, type MatchReveal } from './ability/chaldeas-reveal';
+import { CHALDEAS_REVEAL, CHALDEAS_SWAP, chaldeasSource, continueActionReveals, currentMatchDeckBottom, isChaldeasClimaxRound, matchReveal, openChaldeasReveal, ordinarySituationDeck } from './ability/chaldeas-reveal';
 import { movementLocks } from './ability/movement-locks';
 import {assignDeploymentTerrain,normalizeTerrainState,releaseTerrain} from './ability/terrain-state';
 import { resolveStandardRoundEnd, type StandardMatchOutcome } from './core/elimination-resolver';
@@ -7090,44 +7090,19 @@ export class MatchSession {
 
   private openMatchReveal(state: GameState, originalId: string,
     target: { kind: 'situation' } | { kind: 'event'; locationId: LocationId; placementIndex?: number }, borrowedId?:string): boolean {
-    const controller = state.players.find(player => player.masterCardId === 'master.olga-marie' && this.isHumanPlayer(player.id));
-    if (!controller) return false;
-    const source = chaldeasSource(state, controller.id, CHALDEAS_SWAP);
-    const bottomId = currentMatchDeckBottom(state, target.kind);
-    const round = state.round.roundNumber;
-    if (!source || !bottomId ||
-        (state.abilityRuntime?.abilityUsage[`${source.instanceId}:${CHALDEAS_SWAP}:round:${round}`] ?? 0) > 0) return false;
-    const eventId = `chaldeas-reveal:${round}:${state.abilityRuntime!.sequence + 1}:${state.abilityRuntime!.revision}`;
-    modeStateOf(state).matchReveal = { ...target, eventId, round, originalId, bottomId, controllerId: controller.id,
-      sourceId: source.instanceId, chosenId: originalId } satisfies MatchReveal;
-    if(target.kind==='event')setBorrowedInTransit(state,eventId,borrowedId);
-    processAbilityEvent(state, { id: eventId, type: CHALDEAS_REVEAL, playerId: controller.id,
-      revealedKind: target.kind, revealedId: originalId, ...(target.kind === 'event' ? { locationId: target.locationId } : {}) });
-    if (this.hasPendingInteraction(state)) return true;
-    setBorrowedInTransit(state,eventId);
-    delete modeStateOf(state).matchReveal;
-    return false;
+    return openChaldeasReveal(state,originalId,target,borrowedId,id=>this.isHumanPlayer(id),processAbilityEvent);
   }
 
   private finishActionReveal(): void {
     const state = this.state;
     if (this.logs.some(entry=>entry.round===state.round.roundNumber && entry.phase==='action' && entry.type==='phase_started')) return;
-    const pending = matchReveal(state);
-    if (pending?.kind === 'event' && pending.placementIndex !== undefined) {
-      const previous = state.eventPlacements[pending.placementIndex];
-      if (previous?.eventCardId === pending.originalId && previous.locationId === pending.locationId && previous.visibility.scope === 'hidden_until_trigger') {
-        this.recordEventPlacement(state, pending.chosenId, pending.locationId, 'public', pending.placementIndex, undefined,
-          borrowedInTransit(state,pending.eventId));
-      }
-      setBorrowedInTransit(state,pending.eventId);
-      delete modeStateOf(state).matchReveal;
-    }
-    if (this.hasPendingInteraction(state)) { modeStateOf(state).challengeOpeningResume=true; return; }
-    for (const [index, placement] of state.eventPlacements.entries()) {
-      if (placement.locationId !== 'shinto' || placement.visibility.scope !== 'hidden_until_trigger') continue;
-      if (this.openMatchReveal(state, placement.eventCardId, { kind: 'event', locationId: placement.locationId, placementIndex: index }, placement.ruleInstanceId)) return;
-      this.recordEventPlacement(state, placement.eventCardId, placement.locationId, 'public', index, undefined, placement.ruleInstanceId);
-      if (this.hasPendingInteraction(state)) { modeStateOf(state).challengeOpeningResume=true; return; }
+    const revealStatus=continueActionReveals(state,{
+      open:(id,target,borrowedId)=>this.openMatchReveal(state,id,target,borrowedId),
+      reveal:(id,location,index,borrowedId)=>this.recordEventPlacement(state,id,location,'public',index,undefined,borrowedId),
+    });
+    if(revealStatus!=='complete'){
+      if(revealStatus==='after_reveal')modeStateOf(state).challengeOpeningResume=true;
+      return;
     }
     this.refreshEventForbids(state);
     this.resolveAutomatic(state,'action',()=>advanceAbilityPhase(state, 'action', state.round.roundNumber, undefined, 'action_reveal_settle'));

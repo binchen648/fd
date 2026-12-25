@@ -24525,7 +24525,7 @@ function grantNeutralActionPhaseMana(s: GameState): void {
 
 export function advanceAbilityPhase(
   s: GameState, next: PhaseName, round = s.round.roundNumber, openingUpkeep?: OpeningUpkeepBoundary,
-  boundary?: 'advance_entry' | 'action_reveal_entry' | 'action_reveal_settle',
+  boundary?: 'advance_entry' | 'action_reveal_entry' | 'action_reveal_settle' | 'round_start_entry' | 'round_start_settle',
 ): void {
   const r = runtime(s);
   if (r.pendingDecision || r.responseWindows.length || r.hostRequests.length || battleDrawnPhaseWindow(s) || sionMoonRestartPlan(s)) reject('pending_resolution', 'Resolve the current decision before advancing');
@@ -24533,11 +24533,14 @@ export function advanceAbilityPhase(
   // Only the real session handoff can enter action before its hidden event reveal.
   // Do not run phase effects until that reveal and its response have settled.
   if (boundary) {
-    if (round !== s.round.roundNumber || openingUpkeep !== undefined ||
+    if (openingUpkeep !== undefined ||
+        (boundary === 'round_start_entry' ? (s.round.activePhase !== 'round_end' || next !== 'round_start' || round !== s.round.roundNumber+1) : round !== s.round.roundNumber) ||
+        (boundary === 'round_start_settle' && (s.round.activePhase !== 'round_start' || next !== 'round_start' || r.abilityUsage['round-start-entered']!==round)) ||
         (boundary === 'advance_entry' && (s.round.activePhase !== 'preparation' || next !== 'advance')) ||
         (boundary === 'action_reveal_entry' && (s.round.activePhase !== 'advance' || next !== 'action')) ||
         (boundary === 'action_reveal_settle' && (s.round.activePhase !== 'action' || next !== 'action')))
       reject('invalid_phase', 'Invalid session phase boundary');
+    if (boundary === 'round_start_settle' && r.abilityUsage['round-start-settled']===round) return;
     if (boundary === 'action_reveal_entry') {
       const first = orderedRoundPlayers({...s,round:{...s.round,activePhase:next}})[0];
       if (!first) reject('invalid_phase', 'No active action player');
@@ -24662,6 +24665,8 @@ export function advanceAbilityPhase(
   copy.round.activePhase = next; copy.round.roundNumber = round;
   if (boundary === 'advance_entry') copy.round.prioritySeat = orderedRoundPlayers(copy)[0]!.seat;
   if (boundary === 'action_reveal_settle') runtime(copy).abilityUsage['action-reveal-settled'] = round;
+  if (boundary === 'round_start_entry') runtime(copy).abilityUsage['round-start-entered']=round;
+  if (boundary === 'round_start_settle') runtime(copy).abilityUsage['round-start-settled']=round;
   if (round > s.round.roundNumber) {
     delete runtime(copy).effectDefeats;
     for (const arm of Object.values(runtime(copy).logicalDayCounterArms ?? {}))
@@ -24674,6 +24679,16 @@ export function advanceAbilityPhase(
   try {
     cleanupOngoing(copy);
     cleanupStatuses(copy);
+    if (boundary === 'round_start_entry') {
+      // The offline round-start systems must run after old-round retirement, before opening hooks.
+      dissolveTemporaryAttacks(copy);
+      runtime(copy).revision++;
+      Object.assign(s,copy);
+      if(copy.currentSituationColorToken===undefined)delete s.currentSituationColorToken;
+      copyBattlefieldAttackOfferServerAuthority(copy,s);
+      copyBattleCloseDrawPlayServerAuthority(copy,s);
+      return;
+    }
     if (next === 'round_start' || round > s.round.roundNumber) {
       processEvent(copy, {id: `round-start:${round}`, type: 'round_start'}, openingUpkeep === 'defer' ? openingUpkeep : undefined);
       openAkashaClimaxChoice(copy);
@@ -28118,7 +28133,7 @@ function playBatch(s: GameState, playerId: string, choices: BabylonPlay[], quota
  * without deep-cloning the read-only content Pack (`abilityRuntime.pack`).
  * All mutable state and runtime fields are still freshly deep-cloned.
  */
-function cloneGameStateSharingPack(s: GameState): GameState {
+export function cloneGameStateSharingPack(s: GameState): GameState {
   const durable = cloneDoExecutionState(s);
   if (durable) return durable;
   const rt = s.abilityRuntime;
