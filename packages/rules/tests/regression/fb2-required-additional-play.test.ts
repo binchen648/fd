@@ -188,10 +188,17 @@ describe('P3-FB2-16 required additional-play marker', () => {
   });
 
   it('keeps aggregate payment atomic when an additional card makes the batch unaffordable', () => {
-    const state = setup();
-    state.players[0]!.mana = 3;
-    const first = add(state, NORMAL_1);
-    const second = add(state, NORMAL_2);
+    // Use real Drake/Maiya cards: the NP and basic attack alone cost 8,
+    // Support Shot meets its 8-mana gate but makes the total 10.
+    const pack = JSON.parse(readFileSync('data/generated/fd-playtest-v1.content-library.json', 'utf8')).rules;
+    const state = createSeededGameState();
+    state.cards = [];
+    state.round.activePhase = 'action';
+    state.round.prioritySeat = state.players[0]!.seat;
+    Object.assign(state.players[0]!, { masterCardId: 'master.maiya', servantCardId: 'servant.drake', mana: 8, locationId: 'recon' });
+    rules.initializeAbilityRuntime(state, pack, { seed: 42 });
+    const first = add(state, 'servant.drake.skill.sc-drake-2', 'skill');
+    const second = add(state, 'basic.surveil');
     const additional = add(state, SUPPORT_ID, 'skill');
     const before = JSON.stringify(state);
 

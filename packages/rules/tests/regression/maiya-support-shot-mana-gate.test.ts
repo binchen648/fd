@@ -83,7 +83,7 @@ describe('Maiya Support Shot 8-mana skill-zone gate', () => {
     expect(attached).toBeDefined();
   });
 
-  it('enforces skill_zone_mana_at_least: 8 on Maiya Support Shot and all 18 audited master skill cards in the compiled pack', () => {
+  it('enforces skill_zone_mana_at_least: 8 on Maiya Support Shot and the 17 other audited master skill cards in the compiled pack', () => {
     const lib = JSON.parse(readFileSync('data/generated/fd-playtest-v1.content-library.json', 'utf8'));
     const auditedIds = [
       'master.maiya.deck.support-shot',
@@ -104,12 +104,15 @@ describe('Maiya Support Shot 8-mana skill-zone gate', () => {
       'master.u-olga-marie.skill.np-douman',
       'master.sion.skill.s17',
       'master.rin.skill.ascension',
-      'master.ciel.skill.s2',
     ];
     for (const id of auditedIds) {
       const card = lib.rules.cards[id];
       expect(card, id).toBeDefined();
       expect(card.playRequirements, id).toContainEqual({ type: 'skill_zone_mana_at_least', value: 8 });
     }
+    // Ciel's printed low-mana exception is not part of the general 8-mana gate.
+    const ciel = lib.rules.cards['master.ciel.skill.s2'];
+    expect(ciel.playRequirements).toEqual([{ type: 'skill_zone_mana_at_least', value: 0 }]);
+    expect(ciel.cardFace.cost).toBe(1);
   });
 });
