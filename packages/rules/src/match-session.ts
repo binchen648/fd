@@ -4066,7 +4066,7 @@ export class MatchSession {
       if(carmilla.pending?.issuerId===playerId) {
         const pending=carmilla.pending;
         const candidates=pending.manaPayment
-          ? [pending.manaPayment.lenderId,AMAKUSA_MANA_SELF,AMAKUSA_MANA_CANCEL]
+          ? this.carmillaDeploymentPaymentCandidates(pending)
           : [CARMILLA_DEPLOYMENT_DECLINE,...this.carmillaDeploymentLocations(pending.victimId).map(location=>CARMILLA_DEPLOYMENT_OPTION+location)];
         view.pendingDecision={id:pending.id, candidates, min:1, max:1, template:'target',
           sourceCardInstanceId:pending.sourceInstanceId, abilityId:pending.manaPayment?AMAKUSA_MANA_ABILITY:CARMILLA_DEPLOYMENT_ABILITY,
@@ -4162,6 +4162,20 @@ export class MatchSession {
     });
     if(sources.length!==1) return;
     return {issuer,source:sources[0]!};
+  }
+
+  private carmillaDeploymentPaymentCandidates(pending:NonNullable<CarmillaDeploymentAuthority['pending']>):string[] {
+    const payment=pending.manaPayment!;
+    const issuer=this.carmillaDeploymentIssuer(pending.victimId);
+    if(!issuer || issuer.source.instanceId!==pending.sourceInstanceId ||
+        !this.carmillaDeploymentLocations(pending.victimId).includes(payment.locationId)) return [AMAKUSA_MANA_CANCEL];
+    const ownQuote=quoteOwnManaPayment(this.state,pending.issuerId,2);
+    const live=ownQuote===0 ? undefined : quoteAmakusaMana(this.state,pending.issuerId);
+    return [
+      ...(live?.leaderId===payment.lenderId && live.sourceId===payment.fundingSourceId && issuer.issuer.mana>=1 ? [payment.lenderId] : []),
+      ...(ownQuote!==undefined ? [AMAKUSA_MANA_SELF] : []),
+      AMAKUSA_MANA_CANCEL,
+    ];
   }
 
   private openCarmillaDeploymentOffer(victimId:string):boolean {
@@ -4962,11 +4976,13 @@ export class MatchSession {
         id:r.id,label:eventCardById.get(r.cardId)?.name??r.cardId,kind:'option' as const,
       })),
     }] : []) : carmillaPending ? (view.pendingDecision ? [{
-        id:view.pendingDecision.id, kind:'target' as const, title:'拷问技术：花费 2 魔力选定部署地点',
+        id:view.pendingDecision.id, kind:'target' as const, title:carmillaPending.manaPayment ? '借用魔力：选择支付方式' : '拷问技术：花费 2 魔力选定部署地点',
         controllerId:carmillaPending.issuerId, sourceCardInstanceId:carmillaPending.sourceInstanceId,
-        abilityId:CARMILLA_DEPLOYMENT_ABILITY, min:1, max:1, template:'target' as const,
+        abilityId:carmillaPending.manaPayment ? AMAKUSA_MANA_ABILITY : CARMILLA_DEPLOYMENT_ABILITY, min:1, max:1, template:'target' as const,
         visibility:'owner_only' as const,cancelPolicy:'forbidden' as const,createdRevision:view.revision,legalActions:view.legalActions,
-        candidates:view.pendingDecision.candidates.map(id=>id===CARMILLA_DEPLOYMENT_DECLINE
+        candidates:view.pendingDecision.candidates.map(id=>carmillaPending.manaPayment
+          ? {id,label:id===AMAKUSA_MANA_SELF ? '自己支付' : id===AMAKUSA_MANA_CANCEL ? '取消支付' : '借天草 1 点魔力',kind:'option' as const}
+          : id===CARMILLA_DEPLOYMENT_DECLINE
           ? {id,label:'不发动',kind:'option' as const}
           : {...labelCandidate(this.state,id.slice(CARMILLA_DEPLOYMENT_OPTION.length)),id}),
       }] : []) : tezcat?.collection || tezcat?.blocker
