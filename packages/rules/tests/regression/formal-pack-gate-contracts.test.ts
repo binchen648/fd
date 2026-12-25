@@ -3,7 +3,7 @@ import { LEGACY_NATIVE_SKILL_SOURCE_POLICIES } from '../../src/ability/native-sk
 import { loadAuthoringJson } from '../../src/ability/loader';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { classifyCardPlay, initializeAbilityRuntime, skillCurrentlyFaceUp } from '../../src/ability/interpreter';
+import { classifyCardPlay, initializeAbilityRuntime, skillCurrentlyFaceUp, ordinaryRedSkillSourceEligible, classifyAbilityInteraction } from '../../src/ability/interpreter';
 import { assertExecutableCardPack, compileExecutableCardPack } from '../../src/ability/executable-card-pack';
 import { compileLoadedPlaytestPack, loadPlaytestContentPack } from '@fd/content';
 import { hasRequiredAdditionalPlayMarker } from '../../src/ability/required-additional-play';
@@ -245,4 +245,47 @@ it('qualifies a future explicitly declared original master skill slot without a 
   c.zone='attack_area';expect(isOwnedNativeMasterPolicySlot(s,c,ability)).toBe(false);c.zone='skill';
   const declaredOwner=def.ownerId;def.ownerId='master.fou';expect(isOwnedNativeMasterPolicySlot(s,c,ability)).toBe(false);def.ownerId=declaredOwner;
   delete ability.sourceEligibility;expect(isOwnedNativeMasterPolicySlot(s,c,ability)).toBe(false);
+});
+
+
+// Each actual production definition traverses the same source admission used
+// by candidate/trigger collection. This static matrix supplements (not replaces)
+// the real MatchSession round, trigger, payment, and signed-restore regressions.
+it('ordinary playable red skills default to physical activation, never a public face or stale playedRound',()=>{
+  const {s,setup}=matrixState();
+  const classified=new Set<string>();
+  let ordinary=0,implicitActions=0,automaticDefaults=0;
+  for(const def of Object.values(pack.cards)){
+    const {c,face}=setup(def);
+    classified.add(def.id);
+    const red=def.cardType==='servant_skill' || (def.cardType==='master_skill' && def.playKind!=='ability_only');
+    const playable=def.playKind==='attack' || def.playKind==='support';
+    if(red && playable) ordinary++;
+    c.visibility={scope:'public'}; // Includes a prior public face, not a play.
+    c.zone='skill';
+    const actions=def.abilities.filter(a=>classifyAbilityInteraction(a).kind==='phase_activation');
+    for(const a of def.abilities){
+      if(!red || !playable) {
+        expect(ordinaryRedSkillSourceEligible(s,c,a),def.id+':'+a.id+' not an ordinary red-play gate').toBe(true);
+        continue;
+      }
+      if(a.activation.requiresSourceState!=='active' && !hasNativeSkillSourceEligibility(def,a,true) && actions.includes(a)){
+        // Bazett's self-join requires the actual live day state, absent here.
+        expect(ordinaryRedSkillSourceEligible(s,c,a),def.id+':'+a.id+' stale public skill').toBe(false);
+        implicitActions++;
+      }
+      if(a.kind==='forced_trigger' && a.activation.requiresSourceState!=='active' && !hasNativeSkillSourceEligibility(def,a,true) &&
+          !['game_start','after_master_ascension_unlocked','on_card_enters_skill_zone'].includes(String(a.activation.trigger))){
+        expect(ordinaryRedSkillSourceEligible(s,c,a),def.id+':'+a.id+' no committed event').toBe(false);
+        automaticDefaults++;
+      }
+      c.zone=def.destinationZone; face.active=true;
+      expect(ordinaryRedSkillSourceEligible(s,c,a),def.id+':'+a.id+' actual active source').toBe(true);
+      c.zone='skill';face.active=false;
+    }
+  }
+  expect(classified.size).toBe(Object.keys(pack.cards).length);
+  expect(ordinary).toBeGreaterThan(0);
+  expect(implicitActions).toBeGreaterThan(0);
+  expect(automaticDefaults).toBeGreaterThan(0);
 });

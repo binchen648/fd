@@ -5509,7 +5509,7 @@ function isFaceDownSkillPhaseAbilityAllowed(s: GameState, source: CardInstance, 
   if (a.kind === 'passive' && !a.activation.phase && !a.activation.opens) return true;
   if (a.activation.trigger === 'game_start' || a.activation.trigger === 'after_master_ascension_unlocked' ||
       a.activation.trigger === 'on_card_enters_skill_zone' ||
-      a.kind === 'declaration_reveal' || isAcceptedReactionCounterCapabilityAbility(a)) return true;
+      a.kind === 'declaration_reveal' || (isAcceptedReactionCounterCapabilityAbility(a) && !isAcceptedMovedSourceDoubleAbility(a))) return true;
   // These are already exact, scoped runtime capabilities, not generic passive
   // text. Keep their existing trigger, provenance and active prerequisites.
   if (nativeMixedSkillSource(s,source.instanceId,a) || retainedAmorEliminationSource(s,source.instanceId,a,event) ||
@@ -6045,6 +6045,7 @@ function payFixedAbilityResources(s: GameState, ctx: EffectContext, a: Authoring
   if (!costs || a.kind !== 'phase_action' || fixedResourcePaymentState(s, ctx, a) !== 'unpaid') reject('invalid_cost', 'Invalid fixed resource payment continuation');
   if (sasakiSilenceDenies(s, ctx.controllerId, ctx.sourceCardId, a) ||
       source.controllerPlayerId !== ctx.controllerId || !masterAbilitySourceAvailable(s, ctx.sourceCardId, a, ctx.event) ||
+      !ordinaryRedSkillSourceEligible(s,source,a,ctx.event) ||
       (runtime(s).cardState[ctx.sourceCardId]?.faceDown && !isPrivatelyTrainedAvengerActivation(s,source,a,ctx.event)) ||
       (a.activation.requiresSourceState === 'active' && !isActiveAbilitySource(s, ctx.sourceCardId)) ||
       effectiveActivationPhase(s, ctx.sourceCardId, a) !== phase(s) || !a.conditions.every(c => condition(s, ctx, c))) {
@@ -6913,6 +6914,7 @@ function canActivate(s: GameState, sourceId: string, a: AuthoringAbility, event?
   const sourceCard = s.cards.find(c => c.instanceId === sourceId);
   if (sourceCard && !abilitySourceZoneEligible(s, sourceCard, a, event)) return false;
   const committedPhaseTerminal = !!sourceCard && !!phaseClauseDeclaration(s,sourceCard,a);
+  if (sourceCard && !committedPhaseTerminal && !ordinaryRedSkillSourceEligible(s,sourceCard,a,event)) return false;
   if (a.id==='goredolf.warning' || a.effects.some(e=>e.type==='goredolf_declare_fist_warning')) {
     const source=card(s,sourceId);
     if (!goredolfFistWarningBattlefield(s,source,a,source.controllerPlayerId,event)) return false;
@@ -7073,6 +7075,7 @@ function canActivate(s: GameState, sourceId: string, a: AuthoringAbility, event?
   if (sourceForUse && !committedPhaseTerminal && isSkillZoneFaceDown(s, sourceForUse) && !isFaceDownSkillPhaseAbilityAllowed(s, sourceForUse, a,event) &&
       !isOwnCloseTriggerAtGate && !hiddenFaceUpBattlePassiveAtGate && !innateAssassinLossAtGate &&
       !trainedHiddenAvengerAtGate && !isUnlockedCarenBind && !isUnlockedMasterAscensionAtGate &&
+      !(event && committedEstablishedAbilitySource(s,sourceForUse,a,event)) &&
       !canExecuteMasterAscensionUnlock(s, context(s, sourceId, a.id, event), a)) return false;
   if (a.id.startsWith(COPY_ACTIVATION_PREFIX) && (!isSkillCopyId(sourceId) || !sourceForUse ||
       !['skill','field','attack_area'].includes(sourceForUse.zone) || runtime(s).abilityUsage[copyUsageKey(sourceId)])) return false;
@@ -7458,6 +7461,7 @@ function canActivateWithAvailableValues(s: GameState, sourceId: string, a: Autho
   const faceDownPassiveSkillUse = card(s, sourceId).zone === 'skill' && isFaceDownSkillPhaseAbilityAllowed(s, card(s, sourceId), a,event);
   if (runtime(s).cardState[sourceId]?.faceDown && !committedPhaseTerminal && !isOwnCloseTrigger && !hiddenFaceUpBattlePassive && !innateAssassinLoss &&
       !trainedHiddenAvenger && !faceDownPassiveSkillUse &&
+      !(event && committedEstablishedAbilitySource(s,card(s,sourceId),a,event)) &&
       !(card(s, sourceId).zone === 'removed_from_game' && abilitySourceZoneEligible(s, card(s, sourceId), a, event)) &&
       !committedOzyTempleReturn(s,card(s,sourceId),a,event) &&
       !canExecuteMasterAscensionUnlock(s,context(s,sourceId,a.id,event),a)) return false;
@@ -9331,6 +9335,65 @@ function committedOzyTempleReturn(s:GameState, source:CardInstance, a:AuthoringA
     doHasProcessedEvent(r.processedEvents,event.id) && hasCommittedFaceUpAttackPlayFact(s,source);
 }
 
+// Source admission is independent of physical/public visibility. A playable red
+// SKILL is dormant until it is actually in its active physical area, except for
+// authored native uses, source lifecycle entry, or a previously committed fact.
+// Do not reapply this start gate while executing an already-opened continuation.
+export function ordinaryRedSkillSourceEligible(s:GameState, source:CardInstance, a:AuthoringAbility,
+    event?:AbilityEvent):boolean {
+  // Explicit active declarations already use the shared active-source policy and
+  // its narrow native/mixed exceptions in canActivateWithAvailableValues.
+  if (a.activation.requiresSourceState==='active') return true;
+  const d=definition(s,source.instanceId,source);
+  if (!isRedSkillCard(d)) return true;
+  const {playKind}=classifyCardPlay(d);
+  if (playKind!=='attack' && playKind!=='support') return true;
+  if (isActiveCardSource(s,source.instanceId)) return true;
+  if (source.zone==='skill' && isFaceDownSkillPhaseAbilityAllowed(s,source,a,event)) return true;
+  // These existing continuous and pre-play declaration readers do not represent
+  // opening an ordinary active attack ability.
+  if ((a.kind==='passive' && !a.activation.phase && !a.activation.opens &&
+      (!a.activation.trigger || ['while_active','when_play_requirements_checked'].includes(String(a.activation.trigger)))) ||
+      a.kind==='declaration_reveal') return true;
+  if (!event) return isLogicalDayJoinAbility(a) && logicalDayJoinAvailable(s,source.instanceId,a,source.controllerPlayerId);
+  const id=source.instanceId,ctx=context(s,id,a.id,event), round=s.round.roundNumber;
+  const ownPlay=event.type==='on_card_played' && event.sourceCardId===id && event.playerId===source.controllerPlayerId;
+  // Multiple clauses may be committed by the same play even if an earlier one
+  // closes its source. The actual play event is not a new phase action.
+  if (ownPlay && a.activation.trigger==='on_card_played' ||
+      event.type==='on_source_card_closed' && event.sourceCardId===id && a.activation.trigger===event.type) return true;
+  if (a.activation.trigger===event.type && event.type==='on_true_name_revealed' &&
+      event.playerId===source.controllerPlayerId && source.ownerPlayerId===source.controllerPlayerId &&
+      source.zone==='skill' && hasFirstActivationRoundInitializer(d) &&
+      a.effects.some(e=>e.type==='activate_source_skill_and_gain_first_activation_round_vp')) return true;
+  // An unopened temporary grant must still expire; ordinary unplayed skills
+  // cannot use this lifecycle route.
+  if (source.zone==='skill' && event.type==='round_end' && a.activation.trigger===event.type &&
+      a.kind==='forced_trigger' && isSiegBalmung(s,id) &&
+      exactRestoreValue(a.effects,[{type:'move_card',target:'this_card',to:{zone:'removed_from_game'}}])) return true;
+  // The accepted law is an existing explicit skill/hand exception, not a
+  // generic permission to run an inactive combat source.
+  if (event.type==='after_controller_action_turn_ended' && event.playerId===source.controllerPlayerId &&
+      a.activation.trigger===event.type) {
+    const law=hijikataHarmonyLaw(s,source.controllerPlayerId);
+    if (law?.source.instanceId===id && law.abilityId===a.id) return true;
+  }
+  // Use the same authoritative post-commit gates as retired sources. In
+  // particular a returned skill is no reason to cancel a legally committed
+  // end-of-battle loss, refund, or round-end promise.
+  if (committedEstablishedAbilitySource(s,source,a,event)) return true;
+  // A separately authored settlement with no explicit current-active
+  // requirement consumes the corresponding committed phase-use fact.
+  if (a.kind==='forced_trigger' && a.activation.trigger===event.type &&
+      (event.type==='after_controller_wins_battle' || event.type==='after_controller_loses_battle') &&
+      trustedBattleOutcome(s,event,source.controllerPlayerId,event.type==='after_controller_wins_battle'?'win':'lose')?.battlePhaseResolutionId==='battle-phase:'+round &&
+      !!event.resultId && doHasProcessedEvent(runtime(s).processedEvents,event.resultId) &&
+      a.conditions.some(c=>(c.type==='source_phase_ability_used_this_round' && typeof c.abilityId==='string' &&
+        Object.keys(c).length===2 && (runtime(s).abilityUsage[['phase_action',round,id,c.abilityId].join(':')]??0)>0 ||
+        c.type==='source_terrain_tripled_this_round') && condition(s,ctx,c))) return true;
+  return false;
+}
+
 // A retired source cannot start a new ability. The only exceptions here settle
 // an already committed, exact authored obligation at its own terminal boundary.
 function abilitySourceZoneEligible(s: GameState, source: CardInstance, a: AuthoringAbility, event?: AbilityEvent): boolean {
@@ -9338,6 +9401,10 @@ function abilitySourceZoneEligible(s: GameState, source: CardInstance, a: Author
   if (source.zone === 'outside_game') return false;
   if (a.id === DEATH_CLAW_VP || a.id === RIN_ASCENSION_REMOVE) return committedPhaseClauseTerminal(s,source,a,event);
   if (source.zone !== 'removed_from_game') return true;
+  return committedEstablishedAbilitySource(s,source,a,event);
+}
+
+function committedEstablishedAbilitySource(s:GameState,source:CardInstance,a:AuthoringAbility,event?:AbilityEvent):boolean {
   if (!event || a.kind !== 'forced_trigger' || a.execution.mode !== 'automatic') return false;
   const r = runtime(s), round = s.round.roundNumber;
   const authored = r.pack.cards[source.definitionId]?.abilities;
@@ -9444,14 +9511,16 @@ export function collectTriggeredAbilities(s: GameState, event: AbilityEvent, ope
       if (a.activation.trigger === 'after_player_deployed_to_battlefield' && supportsBattlefieldPlacement(sourceDefinition)) {
         const anchor = runtime(s).cardState[c.instanceId]?.boardLocationId;
         if (anchor && isBattlefield(s,anchor) && event.type === 'after_player_deployed_to_battlefield' && active(s,c.instanceId) &&
-            anchor === event.locationId) found.push({cardInstanceId:c.instanceId,abilityId:a.id,controllerId:c.controllerPlayerId});
+            anchor === event.locationId && ordinaryRedSkillSourceEligible(s,c,a,event))
+          found.push({cardInstanceId:c.instanceId,abilityId:a.id,controllerId:c.controllerPlayerId});
         continue;
       }
       if (isScoredEventCountVpAbility(a) && (!['hand','skill'].includes(c.zone) ||
           c.ownerPlayerId !== c.controllerPlayerId || !trustedScoredEventCountOutcome(s,event,c.controllerPlayerId))) continue;
       if (a.id === AMAKUSA_APPLAUSE_ABILITY) {
         if (event.type === 'on_card_played' && event.sourceCardId && c.visibility.scope !== 'public' &&
-            legalAmakusaApplauseAscension(s, c) && hasLivePublicShakespeareApplause(s, event.sourceCardId))
+            legalAmakusaApplauseAscension(s, c) && hasLivePublicShakespeareApplause(s, event.sourceCardId) &&
+            ordinaryRedSkillSourceEligible(s,c,a,event))
           found.push({ cardInstanceId:c.instanceId, abilityId:a.id, controllerId:c.controllerPlayerId });
         continue;
       }
@@ -21545,6 +21614,9 @@ function preflightFaceUpEffectPlaysAfterPreEffectMutations(
 }
 export function executeAbility(s: GameState, ctx: EffectContext, livePhaseCommand = false, liveResponseCommand = false): void {
   const a = abilityDefinition(s, ctx.sourceCardId, ctx.abilityId);
+  const source = s.cards.find(c=>c.instanceId===ctx.sourceCardId);
+  if ((livePhaseCommand || liveResponseCommand) && source && !ordinaryRedSkillSourceEligible(s,source,a,ctx.event))
+    reject('illegal_action','Playable red skill needs an eligible active or native source');
   if (liveResponseCommand && sasakiSilenceDenies(s, ctx.controllerId, ctx.sourceCardId, a))
     reject('ability_forbidden_by_sasaki', 'The response is sealed');
   if (a.kind==='optional_trigger' && (a.id===BEAST_GIANT || a.id===BEAST_SACRIFICE) && !liveResponseCommand)

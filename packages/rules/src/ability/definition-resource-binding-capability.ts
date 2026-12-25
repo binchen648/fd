@@ -1,3 +1,6 @@
+import { isActiveCardSource } from '../core/card-source-state';
+import { isRedSkillCard } from './skill-copy-stance';
+import { isAcceptedMasterAscensionUnlockAbility } from './master-ascension-unlock-capability';
 import { commitResolvedManaLoss } from '../core/mana-balance-writes';
 import { commitVictoryPoints,type VictoryPointCommit } from '../core/victory-point-transaction';
 import { observeShinjiGrailVpReceipt } from './shinji-grail-core';
@@ -86,9 +89,12 @@ function sourceProvider(state: GameState, sourceCardId: string, abilityId: strin
   const source = state.cards.find((entry) => entry.instanceId === sourceCardId); if (!source) return undefined;
   const def = runtime(state).pack.cards[source.definitionId]; if (!def || def.cardType !== 'master_skill') return undefined;
   const controller = state.players.find((entry) => entry.id === source.controllerPlayerId && entry.status === 'active');
-  if (!controller || source.ownerPlayerId !== controller.id || !source.definitionId.startsWith(`${controller.masterCardId}.skill.`) || source.zone !== 'skill') return undefined;
+  if (!controller || source.ownerPlayerId !== controller.id || !source.definitionId.startsWith(`${controller.masterCardId}.skill.`)) return undefined;
   const stateEntry = runtime(state).cardState[source.instanceId]; if (stateEntry?.faceDown === true) return undefined;
   const ability = def.abilities.find((entry) => entry.id === abilityId); if (!ability || !isAcceptedDefinitionResourceBindingAbility(ability)) return undefined;
+  // Provisioning belongs to the original skill-zone grant. The independent
+  // ordinary winner reward belongs only to a physically active source.
+  if (winnerRewardAbility(ability) && isRedSkillCard(def) ? !isActiveCardSource(state,sourceCardId) : source.zone !== 'skill') return undefined;
   return { source, ability, controllerId: controller.id };
 }
 function persistedBoundProvider(state: GameState, sourceCardId: string, abilityId: string): { source: GameState['cards'][number]; ability: AuthoringAbility; controllerId: PlayerId } | undefined {
@@ -101,14 +107,39 @@ function persistedBoundProvider(state: GameState, sourceCardId: string, abilityI
   const ability = def.abilities.find((entry) => entry.id === abilityId); if (!ability || !bindAbility(ability)) return undefined;
   return { source, ability, controllerId: controller.id };
 }
+// A real unlock and subsequent formal play can move the provider away from its
+// original skill zone. Keep its historical grant only with the exact source,
+// producer receipt, and owned provisioned definition, not a mutable zone flag.
+function activeAscensionProvisionWitness(state:GameState, source:GameState['cards'][number],
+    ability:AuthoringAbility, controller:GameState['players'][number]):boolean {
+  const r=runtime(state), def=r.pack.cards[source.definitionId];
+  if (!isActiveCardSource(state,source.instanceId) || source.zone!=='attack_area' ||
+      ability.activation.trigger!=='after_master_ascension_unlocked' || !provisionAbility(ability) ||
+      !def || !('ownerId' in def) || def.ownerId!==controller.masterCardId ||
+      def.id!==controller.masterCardId+'.skill.ascension' || def.initialPlacement!=='outside_game' ||
+      source.instanceId!=='master-ascension:'+controller.id+':'+source.definitionId || !source.generatedBy) return false;
+  const producer=state.cards.find(c=>c.instanceId===source.generatedBy && c.ownerPlayerId===controller.id);
+  const producerDef=producer && r.pack.cards[producer.definitionId];
+  if (!producer || !producerDef || !('ownerId' in producerDef) ||
+      producerDef.ownerId!==controller.servantCardId || producer.instanceId!==controller.id+'-'+producer.definitionId ||
+      !r.pack.characters?.[controller.servantCardId]?.cardIds.includes(producer.definitionId)) return false;
+  if (!r.events.some(e=>e.type==='card_created' && e.playerId===controller.id &&
+      e.sourceCardId===producer.instanceId && e.cardInstanceId===source.instanceId && e.toZone==='skill' &&
+      e.movedCount===1 && producerDef.abilities.some(a=>a.id===e.abilityId && isAcceptedMasterAscensionUnlockAbility(a)))) return false;
+  const target=String(ability.effects[0]?.definitionId);
+  if (state.cards.filter(c=>c.ownerPlayerId===controller.id && c.definitionId===target).length!==1) return false;
+  return (r.attackPlayFacts??[]).some(f=>f.instanceId===source.instanceId &&
+    f.definitionId===source.definitionId && f.playerId===controller.id && f.round===state.round.roundNumber);
+}
+
 function persistedProvisionProvider(state: GameState, sourceCardId: string, abilityId: string): { source: GameState['cards'][number]; ability: AuthoringAbility; controllerId: PlayerId } | undefined {
   const source = state.cards.find((entry) => entry.instanceId === sourceCardId); if (!source) return undefined;
   const def = runtime(state).pack.cards[source.definitionId]; if (!def || def.cardType !== 'master_skill') return undefined;
   const controller = state.players.find((entry) => entry.id === source.controllerPlayerId);
-  if (!controller || source.ownerPlayerId !== controller.id || !source.definitionId.startsWith(`${controller.masterCardId}.skill.`) ||
-      !['skill', 'field'].includes(source.zone)) return undefined;
+  if (!controller || source.ownerPlayerId !== controller.id || !source.definitionId.startsWith(`${controller.masterCardId}.skill.`)) return undefined;
   const stateEntry = runtime(state).cardState[source.instanceId]; if (stateEntry?.faceDown === true) return undefined;
   const ability = def.abilities.find((entry) => entry.id === abilityId); if (!ability || !provisionAbility(ability)) return undefined;
+  if (!['skill', 'field'].includes(source.zone) && !activeAscensionProvisionWitness(state,source,ability,controller)) return undefined;
   return { source, ability, controllerId: controller.id };
 }
 function providers(state: GameState, predicate: (ability: AuthoringAbility) => boolean): Array<{ sourceCardId: string; ability: AuthoringAbility; controllerId: PlayerId }> {
