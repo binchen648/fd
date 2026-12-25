@@ -171,3 +171,64 @@ it('does not record non-Noble-Phantasm use or a later combat use retroactively',
   recordCreationDestructionNobleUse(state,ownerId,['宝具']);
   expect(state.abilityRuntime!.creationDestructionNobleUsers).toBeUndefined();
 });
+it.each([false,true])('only confirmed face-up Leonidas Noble Phantasm avoids India; later paid activation cannot change the defeat (%s)',faceDown=>{
+  const session=createPostOpeningSession({seed:31,humanPlayerIds:humans,preserveRosterOrder:true,
+    startingMasterIds:['master.kayneth','master.u-olga-marie',...referenceSevenMasters.filter(id=>id!=='master.kayneth').slice(0,5)],
+    startingServantIds:['servant.leonidas',...referenceSevenServants.slice(1)]});
+  const state=session.state,[owner,alien]=state.players;
+  const attack=state.cards.find(c=>c.ownerPlayerId===owner!.id&&c.definitionId==='servant.leonidas.skill.sc-leonidas-2')!;
+  const activation=state.cards.find(c=>c.ownerPlayerId===owner!.id&&c.definitionId==='servant.leonidas.skill.sc-leonidas-3')!;
+  state.lostbeltEventPile={version:1,remaining:[eventId,...LOSTBELT_EVENT_IDS.filter(id=>id!==eventId)],drawn:[]};
+  revealIndia(session);
+  state.currentSituationModifiers=[];
+  state.round.activePhase='action';state.round.prioritySeat=owner!.seat;
+  owner!.locationId=alien!.locationId=location;owner!.mana=20;
+  for(const p of state.players.slice(2)){p.status='eliminated';delete p.locationId;}
+  Object.assign(state.modeState!,{cardPlayForbids:[],closedLocations:[]});
+  dispatch(session,owner!.id,{type:'skip_normal_move'});
+  if(faceDown){
+    dispatch(session,owner!.id,{type:'stage_attack_card',cardInstanceId:activation.instanceId});
+    const dark={type:'stage_attack_card' as const,cardInstanceId:attack.instanceId,faceDown:true};
+    expect(session.getPlayerView(owner!.id).legalActions).toContainEqual(dark);
+    dispatch(session,owner!.id,dark);
+  }else{
+    dispatch(session,owner!.id,{type:'stage_attack_card',cardInstanceId:attack.instanceId});
+    const supplement=session.getPlayerView(owner!.id).legalActions.find(a=>a.type==='stage_attack_card'&&a.faceDown)!;
+    dispatch(session,owner!.id,supplement);
+  }
+  expect(state.abilityRuntime!.creationDestructionNobleUsers).toBeUndefined();
+  dispatch(session,owner!.id,{type:'confirm_staged_attack'});
+  expect(state.abilityRuntime!.cardState[attack.instanceId]).toMatchObject({active:!faceDown,faceDown,paidManaOnPlay:faceDown?0:2});
+  expect(state.abilityRuntime!.creationDestructionNobleUsers??[]).toEqual(faceDown?[]:[owner!.id]);
+  const resumed=restoreMatchSession(session.serializeSession());
+  actionEnd(resumed);
+  expect(hasEffectDefeat(resumed.state,owner!.id)).toBe(faceDown);
+  expect(hasEffectDefeat(resumed.state,alien!.id)).toBe(false);
+  if(!faceDown)return;
+  const committed=structuredClone(resumed.state.abilityRuntime!.creationDestructionOutcome);
+  const battle=restoreMatchSession(resumed.serializeSession());
+  battle.state.round.prioritySeat=battle.state.players[0]!.seat;
+  const command={type:'activate_ability' as const,cardInstanceId:activation.instanceId,abilityId:'servant.leonidas.skill.sc-leonidas-3.activate-3x'};
+  const player=battle.state.players[0]!;
+  player.mana=5;
+  const before=structuredClone(battle.state);
+  expect(battle.dispatchPlayerAction(owner!.id,command).ok).toBe(false);
+  expect(battle.state).toEqual(before);
+  player.mana=20;
+  expect(battle.getPlayerView(owner!.id).legalActions).toContainEqual(command);
+  dispatch(battle,owner!.id,command);
+  const pending=battle.getPlayerView(owner!.id).pendingDecision!;
+  expect(pending.candidates).toEqual([attack.instanceId]);
+  expect(battle.state.abilityRuntime!.creationDestructionNobleUsers).toBeUndefined();
+  const mid=restoreMatchSession(battle.serializeSession());
+  const mana=mid.state.players[0]!.mana;
+  dispatch(mid,owner!.id,{type:'choose_target',decisionId:pending.id,selectedIds:[attack.instanceId]});
+  expect(mid.state.players[0]!.mana).toBe(mana-6);
+  expect(mid.state.abilityRuntime!.cardState[attack.instanceId]).toMatchObject({active:true,faceDown:false});
+  expect(mid.state.abilityRuntime!.creationDestructionNobleUsers).toBeUndefined();
+  expect(mid.state.abilityRuntime!.creationDestructionOutcome).toEqual(committed);
+  const final=restoreMatchSession(mid.serializeSession());
+  expect(hasEffectDefeat(final.state,owner!.id)).toBe(true);
+  expect(final.state.abilityRuntime!.creationDestructionOutcome).toEqual(committed);
+  expect(final.state.abilityRuntime!.events.filter(e=>e.type==='facedown_attack_activated_in_combat'&&e.cardInstanceId===attack.instanceId)).toHaveLength(1);
+});

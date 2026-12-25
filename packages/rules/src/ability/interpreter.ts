@@ -13936,6 +13936,10 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
       markSkillTurnedFaceUp(s,targetCard,false);
       recordFirstActivationRound(s, targetId);
       recordAttackActivation(s,targetCard);
+      // Only the paid, now face-up activation is a use. The shared event writer
+      // never retroactively changes an already resolved action-end defeat.
+      if (s.lostbeltEventPile || s.eventPlacements.some(p=>p.eventCardId.startsWith('event.alien_god.')))
+        recordCreationDestructionNobleUse(s,p.id,getEffectiveCardAttributes(s,targetId));
       r.events.push({
         type: 'facedown_attack_activated_in_combat',
         playerId: p.id,
@@ -19779,7 +19783,7 @@ export function recordMasterAscensionUsage(s: GameState, instanceId: string, pla
 }
 
 function recordPhysicalCardPlayCount(s: GameState, instanceId: string, faceDown: boolean): void {
-  if (s.lostbeltEventPile || s.eventPlacements.some(p=>p.eventCardId.startsWith('event.alien_god.')))
+  if (!faceDown && (s.lostbeltEventPile || s.eventPlacements.some(p=>p.eventCardId.startsWith('event.alien_god.'))))
     recordCreationDestructionNobleUse(s,card(s,instanceId).controllerPlayerId,getEffectiveCardAttributes(s,instanceId));
   if (!faceDown && instanceId.startsWith('master-ascension:')) {
     const played = card(s,instanceId);
