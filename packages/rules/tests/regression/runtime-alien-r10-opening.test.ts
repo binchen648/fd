@@ -63,3 +63,31 @@ it.each(['expand','skip'] as const)('before the R10 dedicated draw: owner choose
     expect(publicExpansions()).toHaveLength(1);
   }
 });
+
+it('real R10 Ocean two-stage decision is signed and resumable without extra legacy',()=>{
+  let session=beforeFirstDedicatedDraw();
+  const opening=session.state.abilityRuntime!.pendingDecision!;
+  expect(session.dispatchPlayerAction('p2',{type:'choose_target',decisionId:opening.id,selectedIds:['skip']}).ok).toBe(true);
+  const s=session.state, actor=s.players[1]!;
+  const placement=s.eventPlacements.find(row=>row.eventCardId==='event.alien_god.divine_ocean')!;
+  expect(placement).toBeDefined();
+  s.round.activePhase='advance';s.round.prioritySeat=actor.seat;
+  expect(session.dispatchPlayerAction(actor.id,{type:'deploy_player',locationId:placement.locationId}).ok).toBe(true);
+  // Native event source/instance now exists in the original signed R10 flow.
+  placement.visibility={scope:'public'};
+  advanceAbilityPhase(s,'action',10);s.round.prioritySeat=actor.seat;
+  const command={type:'activate_ability' as const,cardInstanceId:placement.ruleInstanceId!,abilityId:'event.alien_god.divine_ocean.exchange-legacy'};
+  expect(session.dispatchPlayerAction(actor.id,command).ok).toBe(true);
+  for(const selectedId of ['power:1','mana:1']){
+    const prior=session.getPlayerView(actor.id).pendingDecision!;
+    session=restoreMatchSession(session.serializeSession());
+    expect(session.getPlayerView(actor.id).pendingDecision).toEqual(prior);
+    expect(session.dispatchPlayerAction(actor.id,{type:'choose_target',decisionId:prior.id,selectedIds:[selectedId]}).ok).toBe(true);
+  }
+  expect(session.getPlayerView(actor.id).pendingDecision).toBeUndefined();
+  const balance=()=>session.state.abilityRuntime!.structuredPlayerFlagsByPlayer![actor.id]!['lostbelt.divine-ocean.legacy'];
+  expect(balance()).toBe(2);
+  session=restoreMatchSession(session.serializeSession());
+  expect(balance()).toBe(2);
+  expect(session.dispatchPlayerAction(actor.id,command).ok).toBe(false);
+});

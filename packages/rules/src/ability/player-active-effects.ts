@@ -859,6 +859,15 @@ export function projectPlayerActiveEffects(
   }
 
   // Suzuka 【才智】
+  const divineLegacy = hooks.structuredCounterValue(s, playerId, 'lostbelt.divine-ocean.legacy');
+  if (divineLegacy > 0) {
+    push({
+      id: 'lostbelt.divine-ocean.legacy', labelZh: '神之遗产', stacks: divineLegacy,
+      tone: 'neutral', visibility: 'public', cleanup: 'permanent', iconKey: 'star',
+      summaryZh: '神代巨神海洋：行动阶段按事件能力支付。每3个换1点合计威力（上限3），每4个换1点魔力。',
+    });
+  }
+
   const suzukaWisdom = hooks.structuredCounterValue(s, playerId, 'servant.suzuka:wisdom');
   if (suzukaWisdom > 0) {
     push({

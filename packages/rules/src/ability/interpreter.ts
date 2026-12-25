@@ -25381,6 +25381,7 @@ export function projectAbilityState(s: GameState, viewerId: string): AbilityPlay
       // Server-owned synthetic choices use their own validation, not ordinary
       // card-instance targeting. Consume the same owner-only legal action.
       const usesOwnerLegalChoice = isRoundEndHandLimitDecision(d) || isBeastDecision(d) ||
+        d.context.abilityId===DIVINE_OCEAN_ACTION ||
         [slayerChoice, jinChoose, jinResolve, jinAmount].includes(str(d.target.id));
       const ownerChoice = usesOwnerLegalChoice ? view.legalActions.find(
         action => action.type === 'choose_target' && action.decisionId === d.id,
