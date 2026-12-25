@@ -160,28 +160,26 @@ export function resolveF05DSkillDisplayMeta(
 
   // --- Authoritative Mana Cost (missing != 0; real 0 on playable cards preserved; X formulas preserved) ---
   const authoritativeCost = resolveAuthoritativeCardManaCost(card);
+  const hasPrintedZeroCost =
+    card.cost === 0 || (typeof card.cost === 'string' && card.cost.trim() === '0');
+  const showZeroCost = !isAbilityOnly && !isPassive && (isCombatPlayable || hasPrintedZeroCost);
   let manaCostLabel: string | null = null;
   if (card.cardRole !== 'public_state') {
     if (typeof authoritativeCost === 'number' && authoritativeCost > 0) {
       manaCostLabel = `费 ${authoritativeCost}`;
     } else if (hasExplicitFormula(authoritativeCost ?? card.cost)) {
       manaCostLabel = `费 ${String(authoritativeCost ?? card.cost).trim()}`;
-    } else if (
-      authoritativeCost === 0 &&
-      !isPassive &&
-      !isAbilityOnly &&
-      isCombatPlayable
-    ) {
+    } else if (authoritativeCost === 0 && showZeroCost) {
       manaCostLabel = '费 0';
     }
   }
 
   // --- Authoritative Power (missing != 0; dynamic currentPower & X formulas preserved) ---
   let powerLabel: string | null = null;
-  // The remote skill zone can lack playKind. A 「宝具」-only face still has an
-  // authored 0, but the mere tag doesn't prove a stat (Runtime can default to 0).
-  const hasPrintedZero=card.power===0 || typeof card.power==='string' && card.power.trim()==='0';
-  const showZeroPower=!isAbilityOnly && !isPassive && (isCombatPlayable || isNoblePhantasm && hasPrintedZero);
+  // The remote skill zone can lack playKind. An authored printed 0 on a
+  // non-ability-only card still represents a real 0 stat (missing stays hidden).
+  const hasPrintedZero = card.power === 0 || (typeof card.power === 'string' && card.power.trim() === '0');
+  const showZeroPower = !isAbilityOnly && !isPassive && (isCombatPlayable || hasPrintedZero);
   if (card.cardRole !== 'public_state') {
     if (typeof card.currentPower==='number' && Number.isFinite(card.currentPower) && (card.currentPower !== 0 || showZeroPower)) {
       powerLabel = `威 ${card.currentPower}`;

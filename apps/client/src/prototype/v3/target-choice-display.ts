@@ -1,15 +1,43 @@
-import type { ClientInteractionWindow, InspectableCard } from '../../state/playtest-fixture-loader';
+import {
+  KNOWN_CARD_VISIBILITIES,
+  type ClientInteractionWindow,
+  type InspectableCard,
+  type InspectableCardVisibility,
+} from '../../state/playtest-fixture-loader';
 import { isHiddenSecretCard } from './f05d/f05d-card-meta';
 
 type Candidate = NonNullable<ClientInteractionWindow['candidates']>[number];
 type Cards = ReadonlyMap<string, InspectableCard>;
 
-// "仅本人" is emitted by the current viewer's projection, not a client-side
-// guess based on seat or character labels. It is never a spectator face.
+function isKnownCardVisibility(value: string): value is InspectableCardVisibility {
+  return (KNOWN_CARD_VISIBILITIES as readonly string[]).includes(value);
+}
+
+function isVisibilityAllowedForViewer(visibility: InspectableCardVisibility, viewer?: string): boolean {
+  switch (visibility) {
+    case '公开':
+    case 'public':
+      return true;
+    case '仅本人':
+    case 'owner_only':
+    case '获准查看':
+      return Boolean(viewer);
+    case '暗置':
+    case '背面暗置':
+    case 'hidden':
+      return false;
+    default: {
+      const exhaustive: never = visibility;
+      return exhaustive;
+    }
+  }
+}
+
+// "仅本人" / "获准查看" are emitted by the current viewer's projection, never a
+// client-side guess or a spectator face.
 export function interactionFace(card?: InspectableCard, viewer?: string) {
-  if (!card || isHiddenSecretCard(card)) return undefined;
-  if (card.visibility === '公开' || card.visibility === 'public') return card;
-  return viewer && (card.visibility === '仅本人' || card.visibility === 'owner_only') ? card : undefined;
+  if (!card || isHiddenSecretCard(card) || !isKnownCardVisibility(card.visibility)) return undefined;
+  return isVisibilityAllowedForViewer(card.visibility, viewer) ? card : undefined;
 }
 
 function isContestSealWindow(win: Pick<ClientInteractionWindow,'id'|'controllerId'>|undefined, viewer?:string) {
