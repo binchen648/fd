@@ -204,8 +204,9 @@ const strongMasterAbilityIds = [
   'volumen.boiling-blood',
   'kayneth.ascension.retain-attacks',
   'kayneth.ascension.reveal-volumen',
-  // Shinji (4)
+  // Shinji (5)
   'drain-command.enter-miyama',
+  'drain-command.deploy-miyama',
   'useless-person.setup',
   'clown.lose-command-seal',
   'false-attendant-book.first-empty-seals',

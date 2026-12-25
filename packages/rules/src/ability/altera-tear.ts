@@ -14,6 +14,9 @@ export const civilizationRuins = {
   'event.civilization-ruins.temple': { name:'被摧毁的庙宇', attribute:'魔术' },
 } as const;
 
+export type CivilizationRuinId = keyof typeof civilizationRuins;
+export const CIVILIZATION_RUIN_IDS = Object.keys(civilizationRuins) as CivilizationRuinId[];
+
 export function civilizationRuin(id: string) {
   return Object.prototype.hasOwnProperty.call(civilizationRuins,id)
     ? civilizationRuins[id as keyof typeof civilizationRuins] : undefined;
@@ -21,6 +24,79 @@ export function civilizationRuin(id: string) {
 
 export function hasCivilizationRuin(s: GameState, locationId: string): boolean {
   return s.eventPlacements.some(e=>e.locationId===locationId && !!civilizationRuin(e.eventCardId));
+}
+
+type CivilizationRuinModeState = {
+  civilizationRuinBattlefields?: string[];
+  civilizationRuinDeck?: CivilizationRuinId[];
+  civilizationRuinDiscardPile?: CivilizationRuinId[];
+};
+
+function ruinModeState(s: GameState): CivilizationRuinModeState {
+  const host = s as GameState & { modeState?: CivilizationRuinModeState };
+  if (!host.modeState || typeof host.modeState !== 'object') host.modeState = {};
+  return host.modeState;
+}
+
+function ensureCivilizationRuinPiles(s: GameState): {
+  deck: CivilizationRuinId[];
+  discard: CivilizationRuinId[];
+} {
+  const mode = ruinModeState(s);
+  const onBoard = new Set(s.eventPlacements.map(p => p.eventCardId).filter(id => !!civilizationRuin(id)));
+  if (!Array.isArray(mode.civilizationRuinDeck)) {
+    mode.civilizationRuinDeck = CIVILIZATION_RUIN_IDS.filter(id => !onBoard.has(id));
+  }
+  if (!Array.isArray(mode.civilizationRuinDiscardPile)) {
+    mode.civilizationRuinDiscardPile = [];
+  }
+  return { deck: mode.civilizationRuinDeck, discard: mode.civilizationRuinDiscardPile };
+}
+
+function pickRandomCivilizationRuin(s: GameState, pool: CivilizationRuinId[]): CivilizationRuinId | undefined {
+  if (!pool.length) return undefined;
+  const r = s.abilityRuntime;
+  if (!r || typeof r.randomState !== 'number') return pool[0];
+  let x = r.randomState;
+  x ^= x << 13;
+  x ^= x >>> 17;
+  x ^= x << 5;
+  r.randomState = x >>> 0;
+  return pool[Math.floor((r.randomState / 0x100000000) * pool.length)];
+}
+
+export function markCivilizationRuinBattlefield(s: GameState, locationId: string): void {
+  const mode = ruinModeState(s);
+  const list = Array.isArray(mode.civilizationRuinBattlefields) ? mode.civilizationRuinBattlefields : [];
+  if (!list.includes(locationId)) mode.civilizationRuinBattlefields = [...list, locationId];
+}
+
+export function isCivilizationRuinBattlefield(s: GameState, locationId: string): boolean {
+  const mode = (s as GameState & { modeState?: CivilizationRuinModeState }).modeState;
+  return (Array.isArray(mode?.civilizationRuinBattlefields) && mode.civilizationRuinBattlefields.includes(locationId)) ||
+    hasCivilizationRuin(s, locationId);
+}
+
+export function discardCivilizationRuinCard(s: GameState, eventCardId: string): void {
+  if (!civilizationRuin(eventCardId)) return;
+  const { deck, discard } = ensureCivilizationRuinPiles(s);
+  const id = eventCardId as CivilizationRuinId;
+  if (!deck.includes(id) && !discard.includes(id)) discard.push(id);
+}
+
+export function drawCivilizationRuinCard(s: GameState): CivilizationRuinId | undefined {
+  const { deck, discard } = ensureCivilizationRuinPiles(s);
+  const onBoard = new Set(s.eventPlacements.map(p => p.eventCardId).filter(id => !!civilizationRuin(id)));
+  if (deck.length === 0 && discard.length > 0) {
+    const recycled = discard.splice(0, discard.length).filter(id => !onBoard.has(id));
+    deck.push(...recycled);
+  }
+  const available = deck.filter(id => !onBoard.has(id));
+  const drawn = pickRandomCivilizationRuin(s, available);
+  if (!drawn) return undefined;
+  const idx = deck.indexOf(drawn);
+  if (idx >= 0) deck.splice(idx, 1);
+  return drawn;
 }
 
 export function isAlteraTearCard(card: AuthoringCard | undefined): boolean {

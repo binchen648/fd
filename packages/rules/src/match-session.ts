@@ -46,7 +46,7 @@ import { isFaceDownRemovedCard } from './schema/card';
 import {currentMoonLocality,expireLocalizedMoonEvent} from './ability/moon-event-locality';
 import { activeMoonMerge, groupLocation } from './ability/moon-merge';
 import { alicePhantom } from './ability/alice-play-and-loss';
-import { civilizationRuin, civilizationRuins, hasCivilizationRuin } from './ability/altera-tear';
+import { civilizationRuin, civilizationRuins, discardCivilizationRuinCard, drawCivilizationRuinCard, hasCivilizationRuin, isCivilizationRuinBattlefield, markCivilizationRuinBattlefield } from './ability/altera-tear';
 import { announceEventPlacementReveal, hasActiveRuleModifier, offerUnresolvedJinAtSettlement } from './ability/interpreter';
 import { effectiveEventPlacementVp, EVENT_PLACEMENT_REVEALED } from './ability/event-challenge';
 import { powerEchoHuntBattlefields, settlePowerEchoHunts } from './ability/interpreter';
@@ -66,6 +66,8 @@ import { matchesCarmillaPresenceAttackPayment } from './ability/carmilla-native-
 import { committedPresencePowerRows, settleSharedFieldDeclaredPresence } from './core/combat-resolver';
 import { projectHistoricalScoringPayload } from './core/scoring-resolver';
 import { dueRoundPlayBonuses } from './ability/round-play-bonus';
+import { isRoundEndHandLimitDecision, stageRoundEndHandLimit } from './ability/round-end-hand-limit';
+import { commitRoundEndHandDiscard } from './ability/interpreter';
 import { dissolveTemporaryAttacks, validTemporaryAttackState, validRoundHandVisibilityState } from './ability/temporary-attacks';
 import { validAkashaBaseState } from './ability/akasha-vessel-base';
 import { immuneToEffectDefeat, validEffectDefeatState } from './ability/effect-defeat';
@@ -3143,7 +3145,7 @@ function projectInteractionWindows(state: GameState, viewerId: string, view: Abi
     windows.push({
       id: view.pendingDecision.id,
       kind: 'target',
-      title: skadiTitle ?? (isAmakusaEntryChoice ? '神仆：是否支付令咒进入天草所在战场？' : isMolayClose ? '如此漫长的巡礼之旅：选择关闭此牌或一张【领域外生命】' : isSaitouFlagClose ? '诚之旗：选择要关闭的基础攻击属性（力量或迅捷）' : isNurseryGriefCard ? '炸脖龙：选择一张手中的基础攻击作为【殇】' : isNurseryGriefRecipient ? '炸脖龙：选择一名同地点对手将【殇】洗入其牌库' : isEchoHunt ? '妖精吸血：选择分身' : isEchoCollection ? '妖精的精美收藏：选择对手' : isCopyChoice && typeof lawOrder?.target.label==='string' ? lawOrder.target.label : isStanceChoice ? '仁王立姿：选择本回合禁用项' : isBitenPayment ? '毗天八相车悬之阵：选择如何支付攻击魔力' : isGilBabylon ? '巴比伦之门：选择属性与魔力消耗' : isIskandar ? (lawOrder?.target.id==='iskandar-discard-event'?'神威车轮：选择要弃置的事件':'神威车轮：选择要明置的事件') : isHijikataOrder ? '同时违反法度：选择先结算哪一条' : isMorganPayment ? '来自止境：选择支付一枚令咒' : isNitocrisRestore ? '选择要放回战场的事件牌' : isCurseGuard ?
+      title: skadiTitle ?? (isRoundEndHandLimitDecision(lawOrder) ? '回合结束：弃置超出手牌上限的牌' : isAmakusaEntryChoice ? '神仆：是否支付令咒进入天草所在战场？' : isMolayClose ? '如此漫长的巡礼之旅：选择关闭此牌或一张【领域外生命】' : isSaitouFlagClose ? '诚之旗：选择要关闭的基础攻击属性（力量或迅捷）' : isNurseryGriefCard ? '炸脖龙：选择一张手中的基础攻击作为【殇】' : isNurseryGriefRecipient ? '炸脖龙：选择一名同地点对手将【殇】洗入其牌库' : isEchoHunt ? '妖精吸血：选择分身' : isEchoCollection ? '妖精的精美收藏：选择对手' : isCopyChoice && typeof lawOrder?.target.label==='string' ? lawOrder.target.label : isStanceChoice ? '仁王立姿：选择本回合禁用项' : isBitenPayment ? '毗天八相车悬之阵：选择如何支付攻击魔力' : isGilBabylon ? '巴比伦之门：选择属性与魔力消耗' : isIskandar ? (lawOrder?.target.id==='iskandar-discard-event'?'神威车轮：选择要弃置的事件':'神威车轮：选择要明置的事件') : isHijikataOrder ? '同时违反法度：选择先结算哪一条' : isMorganPayment ? '来自止境：选择支付一枚令咒' : isNitocrisRestore ? '选择要放回战场的事件牌' : isCurseGuard ?
         (lawOrder.skillUseGuard?.stage === 'offer' ? '诅咒守卫：是否发动' : '诅咒守卫：是否支付 2 点魔力') : '选择目标'),
       controllerId: viewerId,
       min: view.pendingDecision.min,
@@ -3669,6 +3671,7 @@ export class MatchSession {
   dispatchPlayerAction(playerId: string, command: AbilityCommand): DispatchResult {
     if (this.standardOutcome()) return { ok:false, view:this.projectAbilityView(playerId), events:[], calculations:[],
       rejection:{code:'match_complete',message:'The match has ended'} };
+    if (isRoundEndHandLimitDecision(this.state.abilityRuntime?.pendingDecision)) return this.submitRoundEndHandDiscard(playerId,command);
     if (isFouRescueDecision(this.state.abilityRuntime?.pendingDecision)) return this.submitFouRescue(playerId,command);
     if (nitocrisBurialPending(this.state) || (command?.type==='choose_target' && command.decisionId?.startsWith(NITO_MAGIC_CHOICE))) return this.submitNitocrisBurial(playerId,command);
     if (carmillaDeploymentAuthority(this.state)?.pending ||
@@ -4421,7 +4424,7 @@ export class MatchSession {
       const willOfferCarmilla=action.type==='deploy_player' &&
         !carmillaDeploymentAuthority(this.state)?.handled.includes(playerId) &&
         this.carmillaDeploymentIssuer(playerId);
-      this.record('ai_decision', `${playerId}:${action.type}`, willOfferCarmilla || (action.type === 'choose_target' && isPrivateTableFieldChoice(this.state.abilityRuntime?.pendingDecision)) ? {type:action.type} : action as unknown as Record<string, unknown>);
+      this.record('ai_decision', `${playerId}:${action.type}`, willOfferCarmilla || (action.type === 'choose_target' && (isRoundEndHandLimitDecision(this.state.abilityRuntime?.pendingDecision) || isPrivateTableFieldChoice(this.state.abilityRuntime?.pendingDecision))) ? {type:action.type} : action as unknown as Record<string, unknown>);
       const result = this.dispatchPlayerAction(playerId, legalActionToCommand(action));
       if (!result.ok) return this.pause('backend_rejection');
       const windowPause = this.autoResolveNonInteractiveWindows();
@@ -4449,7 +4452,7 @@ export class MatchSession {
       if (this.isHumanPlayer(owner.id)) return 'human_input';
       const action = chooseAiAction(getLegalActions(this.state, owner.id));
       if (!action) return 'no_legal_action';
-      this.record('ai_decision', `${owner.id}:${action.type}`, action.type === 'choose_target' && isPrivateTableFieldChoice(this.state.abilityRuntime?.pendingDecision) ? {type:action.type} : action as unknown as Record<string, unknown>);
+      this.record('ai_decision', `${owner.id}:${action.type}`, action.type === 'choose_target' && (isRoundEndHandLimitDecision(this.state.abilityRuntime?.pendingDecision) || isPrivateTableFieldChoice(this.state.abilityRuntime?.pendingDecision)) ? {type:action.type} : action as unknown as Record<string, unknown>);
       const result = this.dispatchPlayerAction(owner.id, legalActionToCommand(action));
       if (!result.ok) return 'backend_rejection';
     }
@@ -4774,7 +4777,7 @@ export class MatchSession {
       }
       if (this.state.round.activePhase === 'round_end') {
         this.finalizeStandardRoundEnd();
-        if (isFouRescueDecision(this.state.abilityRuntime?.pendingDecision)) continue;
+        if (isFouRescueDecision(this.state.abilityRuntime?.pendingDecision) || isRoundEndHandLimitDecision(this.state.abilityRuntime?.pendingDecision)) continue;
         return this.pause(this.standardOutcome() ? 'match_complete' : 'round_end');
       }
       if (this.state.round.activePhase === 'round_start') { this.startRound(this.state.round.roundNumber, this.state, this.state.round.startingSeat ?? 1); continue; }
@@ -6599,7 +6602,13 @@ export class MatchSession {
     mode.deploymentLimitOnly = {};
     mode.cardPlayForbids = (Array.isArray(mode.cardPlayForbids) ? mode.cardPlayForbids : [])
       .filter(entry => (entry as { sourceType?: string }).sourceType !== 'situation');
-    this.state.eventPlacements = this.state.eventPlacements.filter(p=>civilizationRuin(p.eventCardId));
+    for (const placement of this.state.eventPlacements) {
+      if (civilizationRuin(placement.eventCardId)) {
+        markCivilizationRuinBattlefield(this.state, placement.locationId);
+        discardCivilizationRuinCard(this.state, placement.eventCardId);
+      }
+    }
+    this.state.eventPlacements = [];
     this.returnRoundEndAttachedCards();
     this.discardRoundAttackAreaCards();
     this.refreshEventForbids(this.state);
@@ -6957,7 +6966,20 @@ export class MatchSession {
       // Preserve the signed opening cursor's slot indices while skipping this draw.
       if (event.locationId === 'shinto' && event.visibility === 'hidden' && !event.extraSituationId &&
           (targetState.currentSituationCardId === 'situation.gate_of_hell' || targetState.currentSituationCardId === 'situation.heavens_cup')) continue;
-      if (hasCivilizationRuin(targetState,event.locationId)) continue;
+      if (isCivilizationRuinBattlefield(targetState, event.locationId)) {
+        if (!hasCivilizationRuin(targetState, event.locationId)) {
+          const ruinCardId = drawCivilizationRuinCard(targetState);
+          if (ruinCardId) {
+            targetState.eventPlacements.push({
+              locationId: event.locationId,
+              eventCardId: ruinCardId,
+              visibility: { scope: 'public' },
+              victoryPoints: 4,
+            });
+          }
+        }
+        continue;
+      }
       if (event.visibility === 'hidden') {
         this.placeEvent(targetState, event.locationId, 'hidden');
         continue;
@@ -8201,6 +8223,27 @@ export class MatchSession {
     return receipt?.payload?.outcome ? structuredClone(receipt.payload.outcome) as MatchClientState['outcome'] : undefined;
   }
 
+  private submitRoundEndHandDiscard(playerId: string, command: AbilityCommand): DispatchResult {
+    const reject=(code:string):DispatchResult=>({ok:false,view:this.projectAbilityView(playerId),events:[],calculations:[],
+      rejection:{code,message:'That mandatory hand discard is unavailable'}});
+    if (command?.type !== 'choose_target') return reject('illegal_decision');
+    const next = (this.doIncremental ? cloneDoExecutionState(this.state,true) : undefined) ?? structuredClone(this.state);
+    const prior=this.state, logStart=this.logs.length, eventStart=prior.abilityRuntime!.events.length;
+    try {
+      if (!commitRoundEndHandDiscard(next,playerId,command.decisionId,command.selectedIds)) return reject('illegal_target');
+      this.state=next;
+      this.record('round_end_hand_limit_discarded','round end: hand limit discard',{playerId,count:command.selectedIds.length});
+      this.finalizeStandardRoundEnd();
+    } catch {
+      this.state=prior;
+      this.logs.length=logStart;
+      return reject('resolution_failed');
+    }
+    this.checkpoint('round end: hand limit discard');
+    return {ok:true,view:this.projectAbilityView(playerId),
+      events:this.withoutPrivateVisualReceipts(this.state.abilityRuntime!.events.slice(eventStart)),calculations:[]};
+  }
+
   private submitFouRescue(playerId: string, command: AbilityCommand): DispatchResult {
     const reject = (code:string): DispatchResult => ({ok:false,view:this.projectAbilityView(playerId),
       rejection:{code,message:'That private elimination rescue choice is unavailable'},events:[],calculations:[]});
@@ -8228,6 +8271,7 @@ export class MatchSession {
       runtime?.hostRequests.length || runtime?.pendingPostBattleEvents?.length) return;
     const round = this.state.round.roundNumber;
     if (this.logs.some(entry => entry.type === 'standard_round_end_resolved' && entry.round === round)) return;
+    if (stageRoundEndHandLimit(this.state,orderedRoundPlayers(this.state))) return;
     const hasDedicatedLostbeltRules = LOSTBELT_EVENT_IDS.every(id => eventCardById.has(id) &&
       runtime?.pack.eventCatalog?.[id] && runtime?.pack.eventRules?.[id]);
     const oliveReplacement = resumeFouRescue || !hasDedicatedLostbeltRules ? undefined :

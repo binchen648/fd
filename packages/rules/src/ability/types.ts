@@ -432,6 +432,8 @@ export interface SharedAttackPaymentContinuation {
   amakusaEntryActorId?: PlayerId;
 }
 export interface PendingDecision {
+  /** Server rule continuation without a source card. */
+  roundEndHandLimit?: { round: number };
   sharedAttackPayment?: SharedAttackPaymentContinuation;
   amakusaDeploymentEntry?: { locationId:string; round:number; terrainBid?:number };
   skillUseGuard?: PendingSkillUseProtection;

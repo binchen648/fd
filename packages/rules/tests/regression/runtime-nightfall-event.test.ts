@@ -24,9 +24,13 @@ const entryCases=[
  ['happy-drive','surprise','敏捷','迅捷'],['like-a-bird','phantasmal-species','力量','力量'],['twin-tails','robin','魔术','魔术'],
 ] as const;
 
-function fixture(scope:string, secondServant='servant.drake'){
+function fixture(
+  scope:string,
+  secondServant='servant.drake',
+  startingMasterIds=['master.kayneth','master.shinji','master.kiritsugu','master.maiya','master.gatou','master.irisviel','master.olga-marie'],
+){
  const session=create({...auth,persistenceScope:scope,seed:73,
-  startingMasterIds:['master.kayneth','master.shinji','master.kiritsugu','master.maiya','master.gatou','master.irisviel','master.olga-marie'],
+  startingMasterIds,
   startingServantIds:['servant.artoriac',secondServant,'servant.achilles','servant.artoria-alt','servant.ereshkigal','servant.tomoe','servant.kintoki'],
   humanPlayerIds:['p1','p2','p3','p4','p5','p6','p7']});
  const state=session.state;
@@ -199,7 +203,7 @@ it('Winter Morning grants actual mana once at global action start, including aft
  expect(mana(state)).toEqual([3,11,3,3,3,3,3]);
 });
 it('Kuonji grants once per entrant after actual deployment and resets only when the event enters again',()=>{
- const scope='kuonji-first-entry';const {state,session}=fixture(scope);
+ const scope='kuonji-first-entry';const {state,session}=fixture(scope,'servant.drake',['master.kayneth','master.bazett','master.kiritsugu','master.maiya','master.gatou','master.irisviel','master.olga-marie']);
  const kuonji='event.witch_on_the_holy_night.kuonji_mansion';
  const pack=state.abilityRuntime!.pack;
  const mana=(s:MatchSession['state'],id:string)=>s.players.find(p=>p.id===id)!.mana;
