@@ -742,6 +742,47 @@ function uncommittedPhaseChoice(s: GameState, d: PendingDecision): boolean {
     (isBeastDecision(d) && [BEAST_SCRAMBLE, BEAST_DEVOUR, BEAST_BREAKER, BEAST_DISASTER, BEAST_SHARK].includes(d.context.abilityId));
 }
 
+function barghestPendingAllowed(s:GameState,d:PendingDecision):string[] {
+  return candidates(s,d.context,d.target).filter(id=>d.candidates.includes(id));
+}
+
+function refundUncommittedBarghestSwap(s:GameState,d:PendingDecision):void {
+  const ctx=d.context,a=definition(s,ctx.sourceCardId)?.abilities.find(a=>a.id===ctx.abilityId);
+  if(!barghestSwapShape(s,ctx,a))return;
+  const r=runtime(s), key=abilityUsageKey(s,ctx.sourceCardId,a!,'per_round');
+  const phaseKey='phase_action:'+s.round.roundNumber+':'+ctx.sourceCardId+':'+ctx.abilityId;
+  const usedKey=phaseAbilityUseKey(s,ctx.sourceCardId,ctx.abilityId);
+  const count=r.abilityUsage[key];
+  // Both charged counters must agree on this round's existing obligation. Never erase past successful uses.
+  if(!Number.isSafeInteger(count) || count!<1 || count!>2 || r.abilityUsage[phaseKey]!==count ||
+      r.usedAbilities[usedKey]!==s.round.roundNumber)return;
+  if(count===1){delete r.abilityUsage[key];delete r.abilityUsage[phaseKey];delete r.usedAbilities[usedKey];}
+  else{r.abilityUsage[key]=count!-1;r.abilityUsage[phaseKey]=count!-1;}
+}
+
+function barghestSwapSourceAvailable(s:GameState,ctx:EffectContext,a:AuthoringAbility):boolean {
+  const actor=ctx.controllerId,sourceId=ctx.sourceCardId;
+  return phaseSourceActive(s,sourceId,actor) && phase(s)==='action' && s.round.prioritySeat===player(s,actor).seat &&
+    !sasakiSilenceDenies(s,actor,sourceId,a) && !amakusaOriginalLocked(s,sourceId,actor) &&
+    !infectedSkillUseForbidden(s,actor,sourceId) && !useCategoryForbidden(s,actor,sourceId,a) &&
+    !helenaFaceDownSkillAbilityForbidden(s,actor,sourceId,a);
+}
+
+function staleRestrictedSkillExchange(s:GameState,d:PendingDecision):boolean {
+  if(d.context.abilityId!==BARGHEST_SWAP)return false;
+  const ctx=d.context,a=definition(s,ctx.sourceCardId)?.abilities.find(a=>a.id===ctx.abilityId);
+  if(!barghestSwapShape(s,ctx,a) || ![BARGHEST_DRAW_TARGET,BARGHEST_SKILL_TARGET].includes(str(d.target.id)))return false;
+  if(!barghestSwapSourceAvailable(s,ctx,a!))return true;
+  const fresh={...ctx,selections:{...ctx.selections}};
+  for(const ref of [BARGHEST_DRAW_TARGET,BARGHEST_SKILL_TARGET])delete fresh.selections[ref];
+  return [BARGHEST_DRAW_TARGET,BARGHEST_SKILL_TARGET].some(ref=>{
+    const ids=candidates(s,fresh,a!.targets.find(t=>t.id===ref)!);
+    if(ref===d.target.id)return !ids.some(id=>d.candidates.includes(id));
+    const selected=ctx.selections[ref];
+    return selected?.length ? !selected.every(id=>ids.includes(id)) : !ids.length;
+  });
+}
+
 function sealedActivationChoice(s: GameState, d: PendingDecision): boolean {
   if (uncommittedPhaseChoice(s, d)) {
     const { sourceCardId, abilityId } = d.context;
@@ -4249,6 +4290,59 @@ function sionAbyssOptions(s: GameState, ctx: EffectContext): string[] {
   return [...(actor.locationId?['local']:[]),...(actor.mana>=2?['all']:[])];
 }
 
+const BARGHEST_SOURCE='servant.barghest.skill.sc-barghest-3';
+const BARGHEST_SWAP=BARGHEST_SOURCE+'.discard-non-special-play-skill';
+const BARGHEST_DRAW_TARGET='drawn_non_special'; // signed historical target id
+const BARGHEST_SKILL_TARGET='skill_to_play';
+const legacyBarghestRestoreReads=new WeakSet<GameState>();
+
+function barghestSwapShape(s:GameState,ctx:EffectContext,a:AuthoringAbility|undefined): 'legacy'|'current'|undefined {
+  if(ctx.abilityId!==BARGHEST_SWAP)return;
+  const source=s.cards.find(c=>c.instanceId===ctx.sourceCardId),def=source&&definition(s,source.instanceId);
+  if(source?.definitionId!==BARGHEST_SOURCE || source.generatedBy || !isRedSkillCard(def) ||
+      !('ownerId' in def) || def.ownerId!=='servant.barghest' || classifyCardPlay(def).playKind!=='attack' ||
+      player(s,ctx.controllerId).servantCardId!=='servant.barghest' ||
+      source.ownerPlayerId!==ctx.controllerId || source.controllerPlayerId!==ctx.controllerId || !a || a.id!==BARGHEST_SWAP ||
+      a.kind!=='phase_action' || a.execution.mode!=='automatic' || a.conditions.length || a.cost.length || a.creates.length ||
+      a.ruleModifiers.length || Object.keys(a.lifecycle).length || Object.keys(a.visibility).length ||
+      a.printedClause!=='你可以弃置以此效果抽取的✖特殊牌来打出一张你的技能牌（每弃置一张便可打出一张），以此法打出的技能魔力消耗-2。' ||
+      !exactRestoreValue(a.responseWindow,{order:'turn_order',passBehavior:'decline_this_window'}) ||
+      !exactRestoreValue(a.execution,{mode:'automatic',allowedOperations:['adjust-mana','adjust-victory-points','move-card','create-status','skip-ability']}) ||
+      !exactRestoreValue(a.activation,{phase:'action',opens:'controller_action_window',requiresSourceState:'active'}) ||
+      !exactRestoreValue(a.limit,{type:'per_round',uses:2,scope:'this_card'}) ||
+      !exactRestoreValue(a.effects,[{type:'discard_restricted_draw_to_play_skill',discardTarget:BARGHEST_DRAW_TARGET,skillTarget:BARGHEST_SKILL_TARGET,manaDiscount:2}]) ||
+      a.targets.length!==2 ||
+      !exactRestoreValue(a.targets[1],{id:BARGHEST_SKILL_TARGET,type:'card_instance',scope:{zone:'skill',owner:'controller',controller:'self'},count:{min:1,max:1},constraints:[]})) return;
+  const draw=(constraints:RuleNode[])=>({id:BARGHEST_DRAW_TARGET,type:'card_instance',scope:{zone:'hand',owner:'controller',controller:'self'},count:{min:1,max:1},constraints});
+  const special={type:'has_attribute',attribute:'特殊'};
+  if(exactRestoreValue(a.targets[0],draw([{type:'in_restricted_drawn_pool'},special])))return 'current';
+  if(exactRestoreValue(a.targets[0],draw([{type:'in_restricted_drawn_pool'},{type:'not',condition:special}])))return 'legacy';
+}
+
+function barghestExchangedCardKey(ctx:EffectContext,cardId:string):string {
+  return 'barghest-exchanged:'+ctx.sourceCardId+':'+ctx.controllerId+':'+cardId;
+}
+
+function barghestDrawnCardAvailable(s:GameState,ctx:EffectContext,c:CardInstance):boolean {
+  const entry=runtime(s).restrictedActionTurnPlayByPlayer?.[ctx.controllerId];
+  return entry?.round===s.round.roundNumber && entry.sourceCardId===ctx.sourceCardId &&
+    entry.abilityId===BARGHEST_SOURCE+'.action-turn-start-draw' && entry.allowedCardIds.includes(c.instanceId) &&
+    runtime(s).abilityUsage[barghestExchangedCardKey(ctx,c.instanceId)]!==s.round.roundNumber &&
+    c.ownerPlayerId===ctx.controllerId && c.controllerPlayerId===ctx.controllerId && c.zone==='hand' &&
+    getEffectiveCardAttributes(s,c.instanceId).includes('特殊');
+}
+
+function restrictedSwapSkillAvailable(s:GameState,ctx:EffectContext,c:CardInstance,discount:number):boolean {
+  const owner=ctx.controllerId,def=definition(s,c.instanceId);
+  if(c.ownerPlayerId!==owner || c.controllerPlayerId!==owner || c.zone!=='skill' ||
+      !isRedSkillCard(def) || !Number.isSafeInteger(discount) || discount<0 || faceUpCardPlayLimitReached(s,owner,1) ||
+      playFailure(s,owner,c.instanceId,false,true,true,true,false,true,false,['skill'],true) ||
+      def.playTiming.phase!==phase(s) || isSiegBalmung(s,c.instanceId) ||
+      !cardsCanPlayInAuthoredBatch(s,[c.instanceId]) || batchSealCost(s,[{type:'play_card',cardInstanceId:c.instanceId}])>availablePlaySeals(s,owner)) return false;
+  const quoted=fixedPlayPaymentQuote(s,owner,Math.max(0,quotePlay(s,{type:'play_card',cardInstanceId:c.instanceId})-discount));
+  return player(s,owner).mana+availableManaPaymentCredit(s,owner)>=bitenPlanningCost(s,owner,c.instanceId,quoted);
+}
+
 function candidates(s: GameState, ctx: EffectContext, target: RuleNode): string[] {
   if (target.id===GOREDOLF_OPENING_TARGET && ctx.abilityId===GOREDOLF_OPENING) return goredolfOpeningPlan(s,ctx)?.candidates ?? [];
   if (target.id === ANGRA_DISCARD || target.id === ANGRA_WINNER) {
@@ -4554,6 +4648,11 @@ function candidates(s: GameState, ctx: EffectContext, target: RuleNode): string[
     debitFixedResourceBalances(effectPlayState, ctx.controllerId, costs);
   }
   const restrictedSkillSwapEffect = ability?.effects.find(e => e.type === 'discard_restricted_draw_to_play_skill' && str(e.skillTarget) === str(target.id));
+  const swap = barghestSwapShape(s,ctx,ability);
+  const legacyRead=swap==='legacy' && legacyBarghestRestoreReads.has(s);
+  if (ctx.abilityId===BARGHEST_SWAP && !swap) return [];
+  const targetConstraints=swap && !legacyRead && target.id===BARGHEST_DRAW_TARGET
+    ? [{type:'in_restricted_drawn_pool'},{type:'has_attribute',attribute:'特殊'}] : nodes(target.constraints);
   const restrictedSkillDiscount = restrictedSkillSwapEffect
     ? (restrictedSkillSwapEffect.manaDiscount === undefined ? 2 : Number(restrictedSkillSwapEffect.manaDiscount))
     : 0;
@@ -4587,11 +4686,13 @@ function candidates(s: GameState, ctx: EffectContext, target: RuleNode): string[
     zones.includes(c.zone) &&
     ((ctx.abilityId===DANZOU_OVERCLOCK && target.id==='danzou-skills' && !!playSelectedEffect &&
       player(s,ctx.controllerId).servantCardId==='servant.meltryllis') ||
-      nodes(target.constraints).every(x => constraint(s, ctx, c, x))) &&
+      targetConstraints.every(x => constraint(s, ctx, c, x))) &&
     (!faceDownEffectTarget || faceDownEffectPlayFailure(s, ctx.controllerId, c.instanceId) === undefined) &&
     (!playSelectedEffect || faceDownEffectTarget || canPlaySelectedEffectCard(s, ctx, playSelectedEffect, c.instanceId)) &&
-    (!restrictedSkillSwapEffect || (playFailure(s, ctx.controllerId, c.instanceId, false, true, true, true, false, true, false, ['skill'], true) === undefined &&
-      Math.max(0, cardPlayManaCost(s, c.instanceId) - restrictedSkillDiscount) <= player(s, ctx.controllerId).mana))).map(c => c.instanceId);
+    (!swap || legacyRead || target.id!==BARGHEST_DRAW_TARGET || barghestDrawnCardAvailable(s,ctx,c)) &&
+    (!restrictedSkillSwapEffect || (!legacyRead && swap ? restrictedSwapSkillAvailable(s,ctx,c,restrictedSkillDiscount) :
+      (playFailure(s, ctx.controllerId, c.instanceId, false, true, true, true, false, true, false, ['skill'], true) === undefined &&
+       Math.max(0, cardPlayManaCost(s, c.instanceId) - restrictedSkillDiscount) <= player(s, ctx.controllerId).mana)))).map(c => c.instanceId);
   // Reveal replacement choices without revealing the draw order.
   return ability?.effects.some(e => e.type === 'replace_card_in_deck' && e.target === target.id)
     ? matchingIds.sort() : matchingIds;
@@ -8816,8 +8917,8 @@ function collectLegalActions(s: GameState, playerId: string): LegalAction[] {
     if (pending.controllerId !== playerId || !hasPendingDecisionReadShape(pending)) return [];
     if (isRoundEndHandLimitDecision(pending)) return validateRoundEndHandLimitDecision(s,pending,orderedRoundPlayers(s))
       ? [{type:'choose_target',decisionId:pending.id,candidates:[...pending.candidates],min:pending.min,max:pending.max}] : [];
-    if (sealedActivationChoice(s,pending) || unpaidPendingRulerGrant(s,pending)) return [{type:'choose_target',decisionId:pending.id,candidates:[],min:0,max:0}];
-    const projectedCandidates = pending.target.id===castlePick ? castlePendingCandidates(s,pending) : pending.context.abilityId === MORDRED_HELM_PLAY ? mordredHelmPendingCandidates(s, pending) : pending.context.abilityId===DIVINE_OCEAN_ACTION ? (validOceanDecision(s,pending)?pending.candidates:[]) : summerExchanges[pending.context.abilityId] ? (validSummerExchangeDecision(s,pending)?pending.candidates:[]) : pending.interaction?.kind==='ruler_seal_move_v1' ? rulerSealPendingMoveCandidates(s,pending) : isBeastDecision(pending) ? (expectedChaosBeastDecision(s,pending)?.candidates??[]) : pending.target.id==='direct_ruler_seal_option' ? (directSealOffer(s,pending.context.directRulerSealId??'',playerId)?.candidates??[]) : pending.context.abilityId===SKADI_HURRICANE ? skadiHurricaneDecisionOptions(s,pending) : pending.context.abilityId===CARMILLA_TORTURE ? carmillaDarkSlots(s,pending.context) : pending.target.id === MOLAY_CLOSE_TARGET ? molayCloseOptions(s,pending.context) : pending.target.id === RYOUMA_EXTRA_PLAY ? ryoumaExtraPlayOptions(s,pending.context) : pending.target.id === RYOUMA_DRAGON_DISCARD ? ryoumaDiscardOptions(s, playerId) : isNurseryGriefDecision(pending) ? nurseryGriefPendingOptions(s, pending) : [slotRewardTarget,slayerChoice,jinChoose,jinResolve,jinAmount].includes(str(pending.target.id)) || pending.target.id===durgaTarget || pending.target.id===hassanVarTarget || pending.interaction || pending.sharedAttackPayment || pending.amakusaDeploymentEntry || pending.skillUseGuard || isIshtarChoice(pending) || pending.target.id===BRYN_TARGET || pending.target.id===ECHO_COLLECTION_CHOICE || pending.target.id===ECHO_HUNT_CHOICE ? pending.candidates : candidates(s, pending.context, pending.target);
+    if (sealedActivationChoice(s,pending) || unpaidPendingRulerGrant(s,pending) || staleRestrictedSkillExchange(s,pending)) return [{type:'choose_target',decisionId:pending.id,candidates:[],min:0,max:0}];
+    const projectedCandidates = pending.target.id===castlePick ? castlePendingCandidates(s,pending) : pending.context.abilityId === MORDRED_HELM_PLAY ? mordredHelmPendingCandidates(s, pending) : pending.context.abilityId===DIVINE_OCEAN_ACTION ? (validOceanDecision(s,pending)?pending.candidates:[]) : summerExchanges[pending.context.abilityId] ? (validSummerExchangeDecision(s,pending)?pending.candidates:[]) : pending.interaction?.kind==='ruler_seal_move_v1' ? rulerSealPendingMoveCandidates(s,pending) : isBeastDecision(pending) ? (expectedChaosBeastDecision(s,pending)?.candidates??[]) : pending.target.id==='direct_ruler_seal_option' ? (directSealOffer(s,pending.context.directRulerSealId??'',playerId)?.candidates??[]) : pending.context.abilityId===SKADI_HURRICANE ? skadiHurricaneDecisionOptions(s,pending) : pending.context.abilityId===CARMILLA_TORTURE ? carmillaDarkSlots(s,pending.context) : pending.target.id === MOLAY_CLOSE_TARGET ? molayCloseOptions(s,pending.context) : pending.target.id === RYOUMA_EXTRA_PLAY ? ryoumaExtraPlayOptions(s,pending.context) : pending.target.id === RYOUMA_DRAGON_DISCARD ? ryoumaDiscardOptions(s, playerId) : isNurseryGriefDecision(pending) ? nurseryGriefPendingOptions(s, pending) : [slotRewardTarget,slayerChoice,jinChoose,jinResolve,jinAmount].includes(str(pending.target.id)) || pending.target.id===durgaTarget || pending.target.id===hassanVarTarget || pending.interaction || pending.sharedAttackPayment || pending.amakusaDeploymentEntry || pending.skillUseGuard || isIshtarChoice(pending) || pending.target.id===BRYN_TARGET || pending.target.id===ECHO_COLLECTION_CHOICE || pending.target.id===ECHO_HUNT_CHOICE ? pending.candidates : pending.context.abilityId===BARGHEST_SWAP ? barghestPendingAllowed(s,pending) : candidates(s, pending.context, pending.target);
     const expiredCastle=pending.target.id===castlePick&&!projectedCandidates.length&&validCastleOfferShape(s,pending);
     return pending.controllerId === playerId
       ? [{ type: 'choose_target', decisionId: pending.id, candidates: [...projectedCandidates], min: expiredCastle?0:pending.min, max: expiredCastle?0:pending.max }]
@@ -12605,21 +12706,17 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
       if (!entry || entry.round !== s.round.roundNumber || !discardId || !skillId) {
         reject('invalid_target', 'Restricted draw skill swap requires an active draw pool and valid targets');
       }
-      const discardCard = card(s, discardId);
-      if (discardCard.controllerPlayerId !== p.id || discardCard.zone !== 'hand' ||
-          !entry.allowedCardIds.includes(discardId) || getEffectiveCardAttributes(s, discardId).includes('特殊')) {
-        reject('invalid_target', 'Discarded card must be a non-特殊 card drawn by the restricted draw effect');
-      }
-      const skillCard = card(s, skillId);
-      if (skillCard.controllerPlayerId !== p.id || skillCard.zone !== 'skill') {
-        reject('invalid_target', 'Selected skill card must be in controller skill zone');
-      }
-      const failure = playFailure(s, p.id, skillId, false, true, true, true, false, true, false, ['skill'], true);
-      if (failure) reject(failure, 'Selected skill card cannot be played');
-      const discountedCost = Math.max(0, cardPlayManaCost(s, skillId) - discount);
-      if (discountedCost > p.mana) reject('insufficient_mana', 'Cannot pay discounted skill mana cost');
+      const ability=definition(s,ctx.sourceCardId)?.abilities.find(a=>a.id===ctx.abilityId);
+      const fresh={...ctx,selections:{...ctx.selections}};
+      delete fresh.selections[str(effect.discardTarget)];delete fresh.selections[str(effect.skillTarget)];
+      if(!barghestSwapShape(s,ctx,ability) || !barghestSwapSourceAvailable(s,ctx,ability!) ||
+          !candidates(s,fresh,ability!.targets[0]!).includes(discardId) ||
+          !candidates(s,fresh,ability!.targets[1]!).includes(skillId))
+        reject('invalid_target','The selected restricted draw and red-backed skill must both remain legal before either moves');
       moveCard(s, discardId, 'discard');
       playBatch(s, p.id, [{ type: 'play_card', cardInstanceId: skillId }], 'effect', false, false, ['skill'], true, discount);
+      // Commit the entity only after the existing atomic play succeeds; do not remove its normal hand-play permission.
+      runtime(s).abilityUsage[barghestExchangedCardKey(ctx,discardId)] = s.round.roundNumber;
       break;
     }
     case 'play_selected_cards': playSelectedAbilityCards(s,ctx,effect); break;
@@ -16419,10 +16516,18 @@ export function isCanonicalGenericPendingDecisionForRestore(s: GameState, decisi
     const canonicalEffects = [...ability.effects, ...ability.creates];
     if (decision.context.sourceCloseApplied && !isTemporaryContinuationAnchor(s, decision.context.sourceCardId)) return false;
     if (!runtimeContinuationSequenceMatches(s, decision.context, canonicalEffects, decision.remainingEffects)) return false;
-    const expected = findPendingTargetRestoreSpec(s, structuredClone(decision.context), ability, decision.remainingEffects);
-    return !!expected && decision.min === expected.min && decision.max === expected.max &&
-      exactRestoreValue(decision.target, expected.target) && exactRestoreValue(decision.candidates, expected.candidates) &&
-      exactRestoreValue(decision.remainingEffects, expected.remainingEffects);
+    const matches = (expected: PendingTargetRestoreSpec|undefined)=>!!expected && decision.min===expected.min && decision.max===expected.max &&
+      exactRestoreValue(decision.target,expected.target) && exactRestoreValue(decision.candidates,expected.candidates) &&
+      exactRestoreValue(decision.remainingEffects,expected.remainingEffects);
+    const historicalBarghest=barghestSwapShape(s,decision.context,ability)==='legacy';
+    try{if(matches(findPendingTargetRestoreSpec(s,structuredClone(decision.context),ability,decision.remainingEffects)))return true;}
+    catch(error){if(!historicalBarghest)throw error;}
+    // Authenticate an old pending menu exactly as it was generated, without changing
+    // the embedded pack, snapshot, or live play eligibility. It may now only cancel.
+    if(!historicalBarghest)return false;
+    legacyBarghestRestoreReads.add(s);
+    try{return matches(findPendingTargetRestoreSpec(s,structuredClone(decision.context),ability,decision.remainingEffects));}
+    finally{legacyBarghestRestoreReads.delete(s);}
   } catch {
     return false;
   }
@@ -25480,7 +25585,7 @@ export function projectAbilityState(s: GameState, viewerId: string): AbilityPlay
   if (activeChain) view.activeChain = activeChain;
   if (d) {
     if (d.controllerId === viewerId) {
-      const unpaidRuler = sealedActivationChoice(s,d) || unpaidPendingRulerGrant(s,d);
+      const unpaidRuler = sealedActivationChoice(s,d) || unpaidPendingRulerGrant(s,d) || staleRestrictedSkillExchange(s,d);
       // Server-owned synthetic choices use their own validation, not ordinary
       // card-instance targeting. Consume the same owner-only legal action.
       const usesOwnerLegalChoice = isRoundEndHandLimitDecision(d) || isBeastDecision(d) ||
@@ -25849,6 +25954,10 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
         finishSakuraCorrosion(s,d,selected);
         break;
       }
+      if(staleRestrictedSkillExchange(s,d)){
+        if(selected.length)reject('invalid_target','This unpaid exchange can only be cancelled');
+        refundUncommittedBarghestSwap(s,d);delete r.pendingDecision;break;
+      }
       if (sealedActivationChoice(s,d)) {
         if (uncommittedPhaseChoice(s, d)) {
           // Empty selection cancels. Do not execute a zero-target activation.
@@ -25861,6 +25970,7 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
           break;
         }
       }
+
       const unpaidRuler = unpaidPendingRulerGrant(s,d);
       if (unpaidRuler) {
         if (selected.length) reject('invalid_source','This unplayed Ruler grant can only be cancelled');
@@ -27295,7 +27405,7 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
             reject('illegal_action','Seal source, resources or movement state changed before selection');
           }
         }
-        const allowed = candidates(s, d.context, d.target);
+        const allowed = d.context.abilityId===BARGHEST_SWAP ? barghestPendingAllowed(s,d) : candidates(s, d.context, d.target);
         if (!Array.isArray(selected) || selected.length < d.min || selected.length > d.max || new Set(selected).size !== selected.length || selected.some(id => !allowed.includes(id))) reject('illegal_target', 'Selected targets are not legal');
       }
       if (d.remainingEffects[0]?.type === 'exchange_cards_to_hands' && selected.length === 0) {
