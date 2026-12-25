@@ -907,6 +907,7 @@ describe('complex servant skill regressions', () => {
 
     rules.processAbilityEvent(state, { id: 'eresh-deploy', type: 'after_player_deployed_to_battlefield', playerId: 'p1', locationId: state.players[0]!.locationId });
     expect(state.players[0]!.mana).toBe(9);
+    expect(activate(state, protection, 'sc-ereshkigal-2.self-exempt').ok).toBe(true);
     rules.advanceAbilityPhase(state, 'battle');
     rules.processAbilityEvent(state, { id: 'eresh-battle-end', type: 'after_battle_ended', playerId: 'p1' });
     expect(state.cards.find((card) => card.instanceId === protection)!.zone).toBe('skill');

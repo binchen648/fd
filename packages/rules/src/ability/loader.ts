@@ -1441,20 +1441,23 @@ export const CONTROLLER_LOCATION = 'controller.location';
 export function isDeathClawAbility(sourceId: string, value: unknown): boolean {
   const a = node(value), activation = node(a.activation), [target] = nodes(a.targets), [effect] = nodes(a.effects);
   if (sourceId !== DEATH_CLAW || node(a.execution).mode !== 'automatic' ||
-      ['conditions','cost','creates','ruleModifiers','bindings','markers'].some(key => nodes(a[key]).length) ||
+      ['cost','creates','ruleModifiers','bindings','markers'].some(key => nodes(a[key]).length) ||
       ['lifecycle','limit','visibility'].some(key => Object.keys(node(a[key])).length) ||
       node(a.responseWindow).opens || !target || !effect || nodes(a.targets).length !== 1 ||
       nodes(a.effects).length !== 1 || target.type !== 'player' || effect.targetRef !== target.id ||
       activation.requiresSourceState !== 'active' || Object.keys(effect).length !== 3) return false;
   if (a.id === DEATH_CLAW_PULL) {
     const count = node(target.count);
-    return a.kind === 'phase_action' && activation.phase === 'action' &&
+    return nodes(a.conditions).length === 0 && a.kind === 'phase_action' && activation.phase === 'action' &&
       activation.opens === 'controller_action_window' && Object.keys(activation).length === 3 &&
       target.id === 'opponent' && target.selector === ADJACENT_UNENGAGED_OPPONENTS &&
       Object.keys(target).length === 4 && Object.keys(count).length === 2 && count.min === 0 && count.max === 1 &&
       effect.type === 'move_player' && effect.to === CONTROLLER_LOCATION;
   }
-  return a.id === DEATH_CLAW_VP && a.kind === 'forced_trigger' && activation.trigger === 'after_battle_ended' &&
+  const [condition] = nodes(a.conditions);
+  return nodes(a.conditions).length === 1 && condition?.type === 'source_phase_ability_used_this_round' &&
+    condition.abilityId === DEATH_CLAW_PULL && Object.keys(condition).length === 2 &&
+    a.id === DEATH_CLAW_VP && a.kind === 'forced_trigger' && activation.trigger === 'after_battle_ended' &&
     Object.keys(activation).length === 2 && target.id === 'opponents' &&
     Object.keys(target).length === 4 && target.selector === BATTLE_OPPONENTS_BELOW_POWER && target.powerBelow === 12 &&
     effect.type === 'adjust_victory_points' && effect.amount === -2;

@@ -1,4 +1,4 @@
-import { referenceSevenServants } from '../acceptance/seven-roster-test-helpers';
+import { createPostOpeningSession, humans, dispatch, referenceSevenServants } from '../acceptance/seven-roster-test-helpers';
 import { describe, expect, it } from 'vitest';
 import * as rules from '../../src/index';
 
@@ -336,36 +336,36 @@ describe('A-OZY-S1-S3: Ozymandias S1 placement/aura/lock & S3 other-location/ret
   });
 
   it('allows S3 additionalPlay alongside 2 regular attacks when S1 is at another location, returns S1 to skill after battle, and passes restore', () => {
-    const { session, state } = setup('miyama_town');
-    expect(session.dispatchPlayerAction('p1', { type: 'activate_ability', cardInstanceId: 'ozy-s1', abilityId: placeAbilityId }).ok).toBe(true);
-    state.players[0]!.locationId = 'shinto';
+    const session=createPostOpeningSession({seed:20261126,preserveRosterOrder:true,humanPlayerIds:humans,
+      startingServantIds:['servant.ozymandias',...referenceSevenServants.slice(1)]});
+    const state=session.state;
+    Object.assign(state.round,{activePhase:'action',prioritySeat:1,startingSeat:1});
+    state.eventPlacements=[];state.currentSituationModifiers=[];
+    for(const p of state.players){p.locationId=p.id==='p1'?'miyama_town':'magic_workshop';p.mana=12;p.vp=20;}
+    rules.initializeActionTurns(state);
+    const templeId=state.cards.find(c=>c.ownerPlayerId==='p1'&&c.definitionId===ozyS1Id)!.instanceId;
+    const cannonId=state.cards.find(c=>c.ownerPlayerId==='p1'&&c.definitionId===ozyS3Id)!.instanceId;
+    dispatch(session,'p1',{type:'skip_normal_move'});
+    dispatch(session,'p1',{type:'activate_ability',cardInstanceId:templeId,abilityId:placeAbilityId});
+    state.players[0]!.locationId='shinto';
 
-    // Play 2 regular attacks + S3 (additionalPlay: true) in the same round!
-    rules.playAbilityCardBatch(state, 'p1', [
-      { cardInstanceId: 'p1-atk-1' },
-      { cardInstanceId: 'p1-atk-2' },
-      { cardInstanceId: 'ozy-s3' },
-    ]);
-    expect(state.cards.find(c => c.instanceId === 'ozy-s3')?.zone).toBe('attack_area');
-    expect(state.abilityRuntime!.cardState['ozy-s3']?.active).toBe(true);
+    for(let i=0;i<2;i++){
+      const basic=session.getPlayerView('p1').legalActions.find(a=>a.type==='stage_attack_card'&&state.cards.some(c=>c.instanceId===a.cardInstanceId&&c.zone==='hand')&&!!a.faceDown===!!i);
+      expect(basic).toBeDefined();dispatch(session,'p1',basic!);
+    }
+    dispatch(session,'p1',{type:'stage_attack_card',cardInstanceId:cannonId});
+    dispatch(session,'p1',{type:'confirm_staged_attack'});
+    expect(state.cards.find(c => c.instanceId === cannonId)?.zone).toBe('attack_area');
+    expect(state.abilityRuntime!.cardState[cannonId]?.active).toBe(true);
 
-    // After battle ends -> S1 returns from field to skill and loses boardLocationId
-    state.round.activePhase = 'battle';
-    rules.processAbilityEvent(state, {
-      id: 'ozy-battle-end-1',
-      type: 'after_battle_ended',
-      battlefieldId: 'shinto',
-      battleParticipantIds: ['p1', 'p3'],
-    });
-    expect(state.cards.find(c => c.instanceId === 'ozy-s1')?.zone).toBe('skill');
-    expect(state.abilityRuntime!.cardState['ozy-s1']?.active).toBe(false);
-    expect(state.abilityRuntime!.cardState['ozy-s1']?.boardLocationId).toBeUndefined();
+    state.round.activePhase='battle';
+    (session as unknown as {resolveBattlePhase():void}).resolveBattlePhase();
+    expect(state.cards.find(c => c.instanceId === templeId)?.zone).toBe('skill');
+    expect(state.abilityRuntime!.cardState[templeId]?.active).toBe(false);
+    expect(state.abilityRuntime!.cardState[templeId]?.boardLocationId).toBeUndefined();
 
-    // Restore roundtrip succeeds
-    const restored = rules.restoreMatchSession(JSON.parse(JSON.stringify(session.serializeSession())), {
-      restorePackKind: 'trusted_authoring_fixture',
-    });
-    expect(restored.state.cards.find(c => c.instanceId === 'ozy-s1')?.zone).toBe('skill');
+    const restored = rules.restoreMatchSession(JSON.parse(JSON.stringify(session.serializeSession())));
+    expect(restored.state.cards.find(c => c.instanceId === templeId)?.zone).toBe('skill');
   });
 
   it('closes S3 immediately when played alone without S1 placed at another location (both unplaced and same-location)', () => {
