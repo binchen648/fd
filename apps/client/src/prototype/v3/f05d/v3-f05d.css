@@ -601,6 +601,7 @@
 }
 
 .v3-f05d-hand-area {
+  position: relative;
   flex: 1;
   min-width: 0;
   display: flex;
@@ -1483,7 +1484,7 @@
 
 .v3-f05d-hand-area__header {
   position: absolute;
-  top: -15px;
+  top: 2px;
   left: 6px;
   z-index: 2;
   display: inline-flex;
@@ -1491,7 +1492,7 @@
   gap: 6px;
   padding: 1px 7px;
   border-radius: 999px;
-  background: rgba(10, 14, 26, 0.86);
+  background: rgba(10, 14, 26, 0.88);
   border: 1px solid rgba(201, 164, 92, 0.34);
   font-size: 10px;
   font-weight: 700;
@@ -1505,6 +1506,21 @@
   .v3-f05d-bottom-shell {
     padding-top: 3px;
     padding-bottom: 3px;
+  }
+  .v3-f05d-staging-col {
+    padding: 4px 6px;
+    gap: 3px;
+  }
+  .v3-f05d-staging-body {
+    gap: 3px;
+  }
+  .v3-f05d-staging-body .v3-commit-slot {
+    min-height: 22px;
+    padding: 2px 5px;
+    font-size: 10.5px;
+  }
+  .v3-f05d-primary-btn {
+    height: 26px;
   }
   .v3-f05d-skill-card.is-vertical-card {
     max-height: calc(var(--v3-bottom-h, 174px) - 34px);
