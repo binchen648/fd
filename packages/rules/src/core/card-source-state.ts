@@ -37,6 +37,29 @@ export function isActiveCardSource(state: GameState, cardInstanceId: string): bo
   return !!source && (source.zone === 'field' || source.zone === 'attack_area') && sourceState?.active === true && sourceState.faceDown !== true;
 }
 
+type MasterSkillSourceDefinition = {
+  cardType?: string;
+  ownerId?: string;
+  playKind?: string;
+  destinationZone?: string;
+  playTiming?: { mode?: string; phase?: string; role?: string };
+};
+
+/**
+ * Playable master skills (attacks or field-deployed supports) must enter
+ * `attack_area`/`field` as active physical sources instead of inheriting
+ * innate skill-zone eligibility.
+ */
+function requiresPhysicalPlayToActivate(definition: Parameters<typeof hasRequiredAdditionalPlayMarker>[0]): boolean {
+  if (hasRequiredAdditionalPlayMarker(definition)) return true;
+  const typed = definition as MasterSkillSourceDefinition | undefined;
+  if (!typed) return false;
+  if (typed.playKind === 'attack' || typed.playKind === 'support') return true;
+  if (typed.destinationZone === 'attack_area') return true;
+  const timing = typed.playTiming;
+  return timing?.mode === 'attack' || timing?.role === 'regular_attack' || typeof timing?.phase === 'string';
+}
+
 /** Rule 11.1: an owned master ability in its skill zone needs no ordinary play. */
 export function isActiveAbilitySource(state: GameState, cardInstanceId: string): boolean {
   if (isActiveCardSource(state, cardInstanceId)) return true;
@@ -45,8 +68,8 @@ export function isActiveAbilitySource(state: GameState, cardInstanceId: string):
       state.abilityRuntime?.cardState[cardInstanceId]?.faceDown === true) return false;
   const owner = state.players.find(player => player.id === source.controllerPlayerId && player.status === 'active');
   const definition = state.abilityRuntime?.pack.cards[source.definitionId];
-  // A master attack marked as required additional play is not an innate skill-zone source.
-  if (definition?.cardType === 'master_skill' && hasRequiredAdditionalPlayMarker(definition)) return false;
+  // A playable master skill (attack or field support) is not an innate skill-zone source.
+  if (definition?.cardType === 'master_skill' && requiresPhysicalPlayToActivate(definition)) return false;
   // Authoring-only fixtures loaded directly have no executable ownerId; their
   // canonical definition id still binds the skill to its owning master.
   const ownerId = (definition as { ownerId?: string } | undefined)?.ownerId ?? (source.definitionId.startsWith(`${owner?.masterCardId ?? ''}.skill.`) ? owner?.masterCardId : undefined);
