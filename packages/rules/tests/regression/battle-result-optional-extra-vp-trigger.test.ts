@@ -69,7 +69,7 @@ const splitCards = [
   ['servant.saber.skill.sc-saber-1', 'sc-saber-1.noble-bloom'],
 ] as const;
 
-describe('Noble Bloom extra VP auto settlement contract', () => {
+describe('Noble Bloom immediate extra VP contract', () => {
   it('fails closed atomically for a malformed same-family legacy threshold', () => {
     const malformed = legacyExtraVp(5, 1);
     const event = legacyResultEvent('b19-malformed-threshold');
@@ -95,18 +95,14 @@ describe('Noble Bloom extra VP auto settlement contract', () => {
     expect(rules.isOptionalBattleResultVpTriggerSemantic(legacyExtraVp(4, 1))).toBe(false);
   });
 
-  it.each(splitCards)('%s settles base +1 and threshold +1 automatically, without optional responses', (cardId, baseId) => {
-    const card = library.rules.cards[cardId];
-    const settle = card.abilities.find((a: any) => a.id === `${baseId}.settle`);
-    const extra = card.abilities.find((a: any) => a.id === `${baseId}-extra-vp`);
-    expect(settle).toMatchObject({ kind: 'forced_trigger', activation: { trigger: 'after_battle_result_determined' }, responseWindow: {} });
-    expect(extra).toMatchObject({ kind: 'forced_trigger', activation: { trigger: 'after_battle_result_determined' }, responseWindow: {} });
-    for (const ability of [settle, extra]) {
-      expect(ability.conditions).toContainEqual({ type: 'source_phase_ability_used_this_round', abilityId: baseId });
-      expect(ability.conditions).toContainEqual({ type: 'controller_played_highest_cost_noble_phantasm_in_battle_this_round' });
-    }
-    expect(extra.conditions).toContainEqual({ type: 'highest_cost_noble_phantasm_cost_at_least', value: 4 });
-    for (const ability of [settle, extra]) expect(ability.effects).toEqual([{ type: 'adjust_victory_points', player: 'controller', amount: 1 }]);
+  it.each(splitCards)('%s uses a single immediate threshold branch', (cardId, baseId) => {
+    const card=library.rules.cards[cardId];
+    const bloom=card.abilities.find((a:any)=>a.id===baseId);
+    expect(bloom.effects).toEqual([{type:'branch',branches:[
+      {if:{type:'highest_cost_noble_phantasm_cost_at_least',value:4},then:[{type:'adjust_victory_points',player:'controller',amount:2}]},
+      {else:[{type:'adjust_victory_points',player:'controller',amount:1}]},
+    ]}]);
+    expect(card.abilities.filter((a:any)=>a.id.startsWith(baseId))).toEqual([bloom]);
   });
 
   it('keeps one combined branch effect for the branch-form cards', () => {
@@ -118,7 +114,7 @@ describe('Noble Bloom extra VP auto settlement contract', () => {
       ['servant.saitou.skill.sc-saitou-1', 'sc-saitou-1.noble-bloom'],
     ] as const) {
       const card = library.rules.cards[cardId];
-      const settle = card.abilities.find((a: any) => a.id === `${baseId}.settle`);
+      const settle = card.abilities.find((a: any) => a.id === baseId);
       expect(settle.effects[0].type).toBe('branch');
       expect(settle.effects[0].branches[0].if).toEqual({ type: 'highest_cost_noble_phantasm_cost_at_least', value: 4 });
     }

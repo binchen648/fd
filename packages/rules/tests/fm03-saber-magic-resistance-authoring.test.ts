@@ -154,16 +154,15 @@ describe('P3-FM03 exact ten-member Saber Magic Resistance authoring migration', 
     expect(rules.calculateCardPower(state, remoteMagic).value).toBe(5);
   });
 
-  it('uses combat-phase declaration and automatic trusted-result settlement for production Altera Noble Bloom', () => {
+  it('uses an immediate combat declaration for production Altera Noble Bloom', () => {
     const current = JSON.parse(readFileSync('data/generated/fd-playtest-v1.content-library.json', 'utf8'));
     const pack = current.rules as ReturnType<typeof rules.loadAuthoringJson>;
     const classCard = 'servant.altera.skill.sc-altera-3';
     const ids = abilityIds(classCard);
     const abilities = pack.cards[classCard]!.abilities;
-    expect(abilities.map(ability => ability.id)).toEqual([ids.base, `${ids.base}.settle`, ids.resistance]);
+    expect(abilities.map(ability => ability.id)).toEqual([ids.base, ids.resistance]);
     expect(abilities[0]).toMatchObject({ kind: 'passive', activation: { phase: 'combat', opens: 'controller_combat_action_window' } });
-    expect(abilities[1]).toMatchObject({ kind: 'forced_trigger', activation: { trigger: 'after_battle_result_determined' } });
-    expect(abilities[1].conditions).toContainEqual({ type: 'source_phase_ability_used_this_round', abilityId: ids.base });
-    expect(abilities[1].conditions).toContainEqual({ type: 'controller_played_highest_cost_noble_phantasm_in_battle_this_round' });
+    expect(abilities[0].conditions).toContainEqual({ type: 'controller_played_highest_cost_noble_phantasm_in_battle_this_round' });
+    expect(abilities[0].effects[0]!.type).toBe('branch');
   });
 });
