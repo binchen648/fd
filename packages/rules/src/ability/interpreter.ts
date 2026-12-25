@@ -13868,6 +13868,8 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
       delete r.battleTerminalRefundEventId;
       delete r.effectDefeatImmunityRoundByPlayer;
       delete r.effectDefeats;
+      delete r.creationDestructionNobleUsers;
+      delete r.creationDestructionOutcome;
       r.manaGainedThisRound = { round: curRound, byPlayer: {} };
       r.playCounters = { round: curRound, cardsPlayedByPlayer: {}, faceUpCardsPlayedByPlayer: {}, attacksDeclaredByPlayer: {} };
       for (const cs of Object.values(r.cardState)) {
@@ -28029,7 +28031,9 @@ export function dispatchAbilityCommand(s: GameState, playerId: string, command: 
         const commit = (cardId: string, abilityId: string) => {
           if (abilityId===SUPERIOR_COPY || abilityId===ANGEL_GRANT || abilityId===CORE_RETAIN || abilityId===LAST_SHUFFLE || abilityId===LAST_DISCARD || abilityId===BLUE_MAGIC_REWARD || abilityId===TURNING_FORTUNE_ACTION || abilityId===WITCH_EVENT_UPGRADE || summerExchanges[abilityId]) return;
           markRoundSkillUse(copy, commandActor, cardId);
-          if (copy.lostbeltEventPile || copy.eventPlacements.some(p=>p.eventCardId.startsWith('event.alien_god.')))
+          // A battle command that restarts the round is not a preparation-phase Noble Phantasm use.
+          if (copy.round.activePhase===s.round.activePhase && copy.round.roundNumber===s.round.roundNumber &&
+              (copy.lostbeltEventPile || copy.eventPlacements.some(p=>p.eventCardId.startsWith('event.alien_god.'))))
             recordCreationDestructionNobleUse(copy,commandActor,getEffectiveCardAttributes(copy,cardId));
           noteCastleAction(copy, s, commandActor, cardId, abilityId);
         };
