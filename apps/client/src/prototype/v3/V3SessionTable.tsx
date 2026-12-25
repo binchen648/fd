@@ -151,6 +151,7 @@ export function V3CardPower({card}: {card: InspectableCard}) {
 
 export function V3CardInspector({
   cardId,
+  previewCard,
   fromIntel = false,
   cardsById,
   onClose,
@@ -158,14 +159,15 @@ export function V3CardInspector({
   locationLabelById,
 }: {
   cardId?: string;
+  previewCard?: InspectableCard;
   fromIntel?: boolean;
   cardsById: ReadonlyMap<string, InspectableCard>;
   onClose: () => void;
   playerLabelById?: ReadonlyMap<string, string>;
   locationLabelById?: ReadonlyMap<string, string>;
 }) {
-  const card = cardId ? cardsById.get(cardId) : undefined;
-  useEffect(() => { if (cardId && !card) onClose(); }, [cardId, card, onClose]);
+  const card = previewCard ?? (cardId ? cardsById.get(cardId) : undefined);
+  useEffect(() => { if ((cardId || previewCard) && !card) onClose(); }, [cardId, previewCard, card, onClose]);
   if (!card) return null;
   const hidden = isHiddenSecretCard(card);
   const powerBreakdown = !hidden ? card.powerBreakdown : undefined;
@@ -4084,6 +4086,18 @@ function V3SessionTableInner({
       <V3CardInspector
         fromIntel={!!intelSeatPlayerId}
         cardId={inspectedCard?.instanceId}
+        previewCard={
+          inspectedCard &&
+          !isHiddenSecretCard(inspectedCard) &&
+          vm.cardsById.get(inspectedCard.instanceId)?.definitionId === 'hidden-event' &&
+          fixture.peekedHiddenEvents?.some(
+            (row) =>
+              `board-placement:${row.key}` === inspectedCard.instanceId ||
+              row.key === inspectedCard.instanceId,
+          )
+            ? inspectedCard
+            : undefined
+        }
         cardsById={vm.cardsById}
         onClose={() => setInspectedCard(null)}
         playerLabelById={playerLabelById}
