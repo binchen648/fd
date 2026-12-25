@@ -280,4 +280,35 @@ describe('Skadi shared published rune table and usage authority',()=>{
     expect(claimSkadiRuneUse(usage,1,'p2','hurricane')).toBe(true);
     expect(claimSkadiRuneUse(usage,2,'p1','hurricane')).toBe(true);
   });
+
+  it('projects clear Chinese titles and option descriptions across Skadi rune and face prompts',()=>{
+    const {r,ids}=setup();
+    playPair(r,ids);
+    // Grant an extra attribute to the first card so skadi_rune_branch offers both 飓风 and 冰冻.
+    r.state.abilityRuntime!.cardState[ids[0]!]!.attributeOverrides=['迅捷','魔术'];
+    expect(launch(r).ok).toBe(true);
+    const pairWin=r.projectToClientState('p1').interactionWindows[0]!;
+    expect(pairWin.title).toContain('大神的睿智');
+    expect(pairWin.title).toContain('基础攻击');
+    expect(choose(r,ids).ok).toBe(true);
+    const branchWin=r.projectToClientState('p1').interactionWindows[0]!;
+    expect(branchWin.title).toContain('原初之卢恩');
+    expect(branchWin.candidates.map(c=>c.label)).toEqual([
+      '飓风 · 打出一张攻击',
+      '永冻（冰冻）· 同地点其他玩家失去 2 点魔力',
+    ]);
+    expect(choose(r,['飓风']).ok).toBe(true);
+    const cardWin=r.projectToClientState('p1').interactionWindows[0]!;
+    expect(cardWin.title).toContain('原初之卢恩·飓风');
+    const cardToPlay=cardWin.candidates[0]!.id;
+    expect(choose(r,[cardToPlay]).ok).toBe(true);
+    const faceWin=r.projectToClientState('p1').interactionWindows[0]!;
+    expect(faceWin.title).toContain('打出方式');
+    expect(faceWin.candidates).toEqual([
+      {id:'明置',label:'明置打出',kind:'option'},
+      {id:'暗置',label:'暗置打出',kind:'option'},
+    ]);
+    expect(choose(r,['明置']).ok).toBe(true);
+    expect(r.projectToClientState('p1').interactionWindows).toEqual([]);
+  });
 });

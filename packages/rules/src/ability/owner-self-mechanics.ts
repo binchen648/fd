@@ -45,6 +45,23 @@ export const SAME_LOCATION_ABILITY_IMMUNITY = 'other_player_ability_effect';
 
 const concealmentRound = '__fd_servant_concealment_round';
 const previouslyRevealed = '__fd_servant_concealment_reveal_prior';
+const concealmentAllowsReveal = '__fd_servant_concealment_allows_reveal';
+type ConcealmentRevealPolicy = 'block' | 'allow';
+
+/** A bare hide is permanent; the exact printed duration opts into temporary hiding. */
+export function classifyServantTrueNameHide(effect: RuleNode): 'permanent' | 'until_round_end' | undefined {
+  if (effect.type !== 'hide_servant_true_name') return undefined;
+  if (Object.keys(effect).length === 1) return 'permanent';
+  if (Object.keys(effect).length === 2 && effect.duration === 'until_round_end') return 'until_round_end';
+  return undefined;
+}
+export function containsInvalidServantTrueNameHide(value: unknown): boolean {
+  if (Array.isArray(value)) return value.some(containsInvalidServantTrueNameHide);
+  if (!value || typeof value !== 'object') return false;
+  const node = value as RuleNode;
+  if (node.type === 'hide_servant_true_name') return !classifyServantTrueNameHide(node);
+  return Object.values(node).some(containsInvalidServantTrueNameHide);
+}
 
 function closedEnvelope(ability: AuthoringAbility): boolean {
   return ability.conditions.length === 0 && ability.targets.length === 0 && ability.cost.length === 0 &&
@@ -58,12 +75,35 @@ export function hasTemporaryServantConcealment(state: GameState, playerId: strin
   return state.abilityRuntime?.structuredPlayerFlagsByPlayer?.[playerId]?.[concealmentRound] === state.round.roundNumber;
 }
 
-export function concealServantForRound(state: GameState, playerId: string): void {
+/** Special concealment that also forbids true-name release (including legacy saves). */
+export function blocksServantRevealByConcealment(state: GameState, playerId: string): boolean {
+  return hasTemporaryServantConcealment(state, playerId) &&
+    state.abilityRuntime?.structuredPlayerFlagsByPlayer?.[playerId]?.[concealmentAllowsReveal] !== 1;
+}
+
+export function concealServantForRound(state: GameState, playerId: string, revealPolicy: ConcealmentRevealPolicy = 'block'): void {
   const r = state.abilityRuntime!;
   const flags = ((r.structuredPlayerFlagsByPlayer ??= {})[playerId] ??= {});
-  if (!hasTemporaryServantConcealment(state, playerId)) flags[previouslyRevealed] = Number(r.revealedServants.includes(playerId));
+  const alreadyConcealed = hasTemporaryServantConcealment(state, playerId);
+  if (!alreadyConcealed) {
+    flags[previouslyRevealed] = Number(r.revealedServants.includes(playerId));
+    if (revealPolicy === 'allow') flags[concealmentAllowsReveal] = 1;
+    else delete flags[concealmentAllowsReveal];
+  } else if (revealPolicy === 'block') {
+    // Preserve the original public state; never weaken an existing blocking concealment.
+    delete flags[concealmentAllowsReveal];
+  }
   flags[concealmentRound] = state.round.roundNumber;
   r.revealedServants = r.revealedServants.filter(id => id !== playerId);
+}
+
+/** A legal release ends ordinary temporary hiding; blocking concealment cannot reach this commit. */
+export function completeServantRevealThroughConcealment(state: GameState, playerId: string): void {
+  if (!hasTemporaryServantConcealment(state, playerId) || blocksServantRevealByConcealment(state, playerId)) return;
+  const flags = state.abilityRuntime!.structuredPlayerFlagsByPlayer![playerId]!;
+  delete flags[concealmentRound];
+  delete flags[previouslyRevealed];
+  delete flags[concealmentAllowsReveal];
 }
 
 export function clearTemporaryServantConcealmentPrior(state: GameState, playerId: string): void {
@@ -80,6 +120,7 @@ export function expireTemporaryServantConcealment(state: GameState): void {
     if (flags[previouslyRevealed] === 1 && !r.revealedServants.includes(playerId)) r.revealedServants.push(playerId);
     delete flags[concealmentRound];
     delete flags[previouslyRevealed];
+    delete flags[concealmentAllowsReveal];
   }
 }
 
