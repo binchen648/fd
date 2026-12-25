@@ -23,7 +23,7 @@ import type { AbilityEvent, RuleNode } from './types';
 import { str } from './loader';
 import { currentMatchDeckBottom, isChaldeasClimaxRound, swapMatchReveal } from './chaldeas-reveal';
 import { clearTransientCardTransformState } from './card-instance-state';
-import { boundCardInfo } from './binding-cards';
+import { boundPublicDiscardInfo as boundCardInfo } from './visibility';
 import { installStatus } from './status';
 
 
