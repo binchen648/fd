@@ -370,7 +370,7 @@ describe('FD asset registry', () => {
     expect(supportShot).toMatchObject({
       name: '援护射击',
       cardType: '御主技能',
-      visibility: '仅本人',
+      visibility: '公开',
     });
   });
 

@@ -273,7 +273,8 @@ export function logicalDayJoinAvailable(s: GameState, sourceId: string, a: Autho
   const owner = s.players.find(p => p.id === controllerId);
   const cycle = liveLogicalDayCycle(s, controllerId, String(a.effects[0]!.cycleKey));
   if (!source || !def || !owner || !cycle || cycle.awake || source.zone !== 'skill' || source.ownerPlayerId !== owner.id ||
-      source.controllerPlayerId !== owner.id || def.ownerId !== owner.masterCardId || !isActiveAbilitySource(s, sourceId) ||
+      source.controllerPlayerId !== owner.id || def.ownerId !== owner.masterCardId ||
+      !isActiveAbilitySource(s, sourceId, { allowPlayableSkillZonePassive: true }) ||
       !logicalDayConditionMatches(s, controllerId, a.conditions[0]!)) return false;
   const init = s.abilityRuntime!.pack.cards[cycle.sourceDefinitionId]!.abilities.find(a => a.id === cycle.sourceAbilityId)!.effects[0]!;
   return init.stageDefinitionId === source.definitionId && init.stageDay === a.effects[0]!.day && source.generatedBy === cycle.sourceCardId;

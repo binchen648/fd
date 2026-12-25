@@ -3934,7 +3934,7 @@ function hasPayableFierceMarchPair(s:GameState,ctx:EffectContext,effect:RuleNode
     const adjustments=jointAttackAdjustments(s,batch);
     const total=ids.reduce((sum,id)=>sum+Math.max(0,cardPlayManaCost(s,id)+(adjustments.get(id)?.mana??0)-
       fierceMarchDiscount(s,ctx,effect,id)),0);
-    if(total<=player(s,ctx.controllerId).mana)return true;
+    if(quoteOwnManaPayment(s,ctx.controllerId,total)!==undefined)return true;
   }
   return false;
 }
@@ -3977,7 +3977,7 @@ function canPlaySelectedEffectCard(s: GameState, ctx: EffectContext, effect: Rul
   const failure = playFailure(s, ctx.controllerId, instanceId, effect.face === 'face_down', true, true, true, false, discount > 0,
     false, selectedEffectPlayZones(abilityDefinition(s, ctx.sourceCardId, ctx.abilityId),effect.target), false, isOverclock);
   if (failure) return false;
-  return discount === 0 || Math.max(0, cardPlayManaCost(s, instanceId) - discount) <= player(s, ctx.controllerId).mana;
+  return discount === 0 || quoteOwnManaPayment(s,ctx.controllerId,Math.max(0,cardPlayManaCost(s,instanceId)-discount))!==undefined;
 }
 
 function carmillaVampirismCandidates(s: GameState, ctx: EffectContext): string[] {
@@ -6789,7 +6789,8 @@ function canActivate(s: GameState, sourceId: string, a: AuthoringAbility, event?
   }
   if (a.id === RIN_ASCENSION_GAIN_SPENT && isRinAscensionGainSpent(a)) {
     const source = card(s, sourceId);
-    return !event && phase(s) === 'action' && liveRinAscension(s, source.controllerPlayerId)?.instanceId === sourceId &&
+    return !event && phase(s) === 'action' && isActiveCardSource(s, sourceId) &&
+      liveRinAscension(s, source.controllerPlayerId)?.instanceId === sourceId &&
       runtime(s).usedAbilities[phaseAbilityUseKey(s, sourceId, a.id)] !== s.round.roundNumber;
   }
   if (a.id === TEZCAT_S2_ABILITY_ID) {
@@ -7431,8 +7432,8 @@ export function isGameStartRuleOverrideSemantic(a: AuthoringAbility): boolean {
 function provisionedSkillCardIsValid(s: GameState, instance: CardInstance, controllerId: string): boolean {
   const state = runtime(s).cardState[instance.instanceId];
   return instance.ownerPlayerId === controllerId && instance.controllerPlayerId === controllerId &&
-    instance.zone === 'skill' && instance.visibility.scope === 'owner_only' &&
-    instance.visibility.ownerPlayerId === controllerId && state?.active !== true && state?.faceDown !== true;
+    instance.zone === 'skill' && instance.visibility.scope === 'public' &&
+    state?.active !== true && state?.faceDown !== true;
 }
 
 function gameStartSkillProvisioningPreflight(s: GameState, sourceId: string, a: AuthoringAbility): boolean {
@@ -7470,7 +7471,7 @@ function installProvisionedCards(s:GameState,ctx:EffectContext,a:AuthoringAbilit
     const instanceId = nextId(s, 'provisioned-skill');
     s.cards.push({
       instanceId, definitionId, ownerPlayerId: ctx.controllerId, controllerPlayerId: ctx.controllerId,
-      zone: 'skill', visibility: { scope: 'owner_only', ownerPlayerId: ctx.controllerId }, generatedBy: ctx.sourceCardId,
+      zone: 'skill', visibility: { scope: 'public' }, generatedBy: ctx.sourceCardId,
     });
     runtime(s).cardState[instanceId] = { active: false, faceDown: false, playedRound: s.round.roundNumber };
     runtime(s).events.push({
@@ -7917,6 +7918,12 @@ function roundTableBeachWaivesPlayMana(s: GameState, id: string): boolean {
 
 function cardPlayManaCost(s: GameState, id: string, babylonX?: number): number {
   return roundTableBeachWaivesPlayMana(s,id) ? 0 : cardManaCost(s,id,babylonX);
+}
+
+/** Fixed play payment after discounts; retain an unaffordable quote for selection/aggregate validation. */
+function fixedPlayPaymentQuote(s:GameState,playerId:string,quoted:number):number {
+  if (!Number.isSafeInteger(quoted) || quoted<0) reject('invalid_cost','Invalid fixed play payment quote');
+  return quoteOwnManaPayment(s,playerId,quoted) ?? quoted;
 }
 
 function quotePlay(s: GameState, play: BabylonPlay): number {
@@ -11752,12 +11759,12 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
           ascension.ownerPlayerId===p.id && ascension.controllerPlayerId===p.id && ascension.zone==='skill' &&
           definition(s,granted)?.abilities.some(entry=>entry.id==='sion.ascension.provision' &&
             entry.activation.trigger==='after_source_public_display' && entry.execution.mode==='automatic')) {
-        const wasFaceUp=skillCurrentlyFaceUp(s,ascension);
+        const alreadyProvisioned = r.abilityUsage['display-provision:' + granted] === 1;
         ascension.visibility={scope:'public'};
         r.cardState[granted]!.faceDown=false;
         recordCardExposure(s,granted,'public',[],true);
-        if (!wasFaceUp) r.events.push({type:'source_card_revealed',playerId:p.id,sourceCardId:granted,abilityId:'sion.ascension.provision'});
-        markSkillTurnedFaceUp(s,ascension,wasFaceUp);
+        if (!alreadyProvisioned) r.events.push({type:'source_card_revealed',playerId:p.id,sourceCardId:granted,abilityId:'sion.ascension.provision'});
+        markSkillTurnedFaceUp(s,ascension,alreadyProvisioned);
       }
       const ascensionDef=definition(s,granted);
       if (ascensionDef?.id===SHIROU_SWORD && p.masterCardId===SHIROU_MASTER && ascensionDef.abilities.some(isShirouSwordAura))
@@ -14280,8 +14287,13 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
       const created: string[] = [];
       for (let index = 0; index < copies; index += 1) {
         const id = nextId(s, 'created');
-        s.cards.push({ instanceId: id, definitionId: str(effect.cardId), ownerPlayerId: p.id, controllerPlayerId: p.id,
-          zone, visibility: { scope: 'owner_only', ownerPlayerId: p.id }, generatedBy: ctx.sourceCardId });
+        const createdDefId = str(effect.cardId);
+        const createdDef = r.pack.cards[createdDefId];
+        const publicMasterSkill = zone === 'skill' && !!createdDef &&
+          'ownerId' in createdDef && typeof createdDef.ownerId === 'string' && createdDef.ownerId.startsWith('master.');
+        s.cards.push({ instanceId: id, definitionId: createdDefId, ownerPlayerId: p.id, controllerPlayerId: p.id,
+          zone, visibility: publicMasterSkill ? { scope: 'public' } : { scope: 'owner_only', ownerPlayerId: p.id }, generatedBy: ctx.sourceCardId });
+        if (publicMasterSkill) r.cardState[id] = { active: false, faceDown: false, playedRound: s.round.roundNumber };
         r.events.push({
           type: 'visual_card_transition_committed',
           playerId: p.id,
@@ -15151,10 +15163,17 @@ function pendingPlayBudget(s: GameState, pending: PendingDecision, choices: stri
   if (pending.interaction?.kind === 'discard_basic_replay_choice_v1') {
     return {
       mana: player(s, pending.controllerId).mana,
-      costs: Object.fromEntries(choices.map(id => [id, cardManaCost(s, id)])),
+      costs: Object.fromEntries(choices.flatMap(id => {
+        try { return [[id,fixedPlayPaymentQuote(s,pending.controllerId,cardManaCost(s,id))] as const]; }
+        catch { return []; }
+      })),
     };
   }
-  if (pending.interaction || !Array.isArray(pending.remainingEffects)) return undefined;
+  // The typed optional hand-play window normally permits server-side shared
+  // payments. Publish an own-mana budget here only when the live Chalice
+  // guarantees zero payment, rather than restricting other controllers.
+  if ((pending.interaction && (pending.interaction.kind !== 'private_optional_hand_play_v1' ||
+      !hasSakuraCorruptedChalice(s,pending.controllerId))) || !Array.isArray(pending.remainingEffects)) return undefined;
   const first = pending.remainingEffects[0];
   if (pending.target.type !== 'card_instance' || !['play_selected_cards', 'play_revealed_card', 'play_card_group',
       RECALL_ACTIVE_DEFINITION_AND_JOIN_SOURCE_EFFECT].includes(str(first?.type)) ||
@@ -15169,6 +15188,7 @@ function pendingPlayBudget(s: GameState, pending: PendingDecision, choices: stri
         card(preview, id).controllerPlayerId = pending.controllerId;
         costs[id] = cardPlayManaCost(preview, id);
       } else costs[id] = first!.face === 'face_down' ? 0 : Math.max(0, cardPlayManaCost(s, id) - fierceMarchDiscount(s, pending.context, first, id));
+      costs[id] = fixedPlayPaymentQuote(s,pending.controllerId,costs[id]!);
     } catch { /* Missing quotes remain absent so clients cannot confirm them. */ }
   }
   return { mana: player(s, pending.controllerId).mana, costs };
@@ -21718,7 +21738,8 @@ function executeAbilityMutable(s: GameState, ctx: EffectContext, livePhaseComman
 
   if (a.id === RIN_ASCENSION_GAIN_SPENT && isRinAscensionGainSpent(a)) {
     const r = runtime(s);
-    if (!livePhaseCommand || ctx.event || phase(s) !== 'action' || liveRinAscension(s, ctx.controllerId)?.instanceId !== ctx.sourceCardId ||
+    if (!livePhaseCommand || ctx.event || phase(s) !== 'action' || !isActiveCardSource(s, ctx.sourceCardId) ||
+        liveRinAscension(s, ctx.controllerId)?.instanceId !== ctx.sourceCardId ||
         r.usedAbilities[phaseAbilityUseKey(s, ctx.sourceCardId, a.id)] === s.round.roundNumber)
       reject('illegal_action', 'Jeweled Sword mana gain is not available');
     r.usedAbilities[phaseAbilityUseKey(s, ctx.sourceCardId, a.id)] = s.round.roundNumber;
@@ -24208,6 +24229,12 @@ export function advanceAbilityPhase(
       settleMedusaOriginalEyesAtBattleStart(copy);
       settleReturnSilenceAtOwnerSeat(copy);
       shutenBattleStart.add(copy);
+      for (const location of getEnabledLocations(copy.map, copy.locationConfig)) {
+        if (!isBattlefield(copy, location.id)) continue;
+        if (copy.players.filter(p => p.status === 'active' && presentInExactField(copy, p.id, p.locationId, location.id)).length > 1) {
+          enterAlteraOrbitalStrike(copy, location.id);
+        }
+      }
       const queued=node(modeState(copy).okitaHaoriDraw);
       delete modeState(copy).okitaHaoriDraw;
       for (const [p,entry] of Object.entries(queued)) {
@@ -24905,6 +24932,8 @@ export function projectAbilityState(s: GameState, viewerId: string): AbilityPlay
           const choice = peekStagedAttacks(s)[viewerId]?.find(play=>play.cardInstanceId===c.instanceId);
           if (choice && babylonOption(choice)) currentManaCost = quotePlay(s,choice);
         }
+        if (own && currentManaCost !== null && ['hand','skill'].includes(c.zone))
+          currentManaCost = fixedPlayPaymentQuote(s,c.controllerPlayerId,currentManaCost);
       } catch { /* Unavailable cost is explicit, never free. */ }
     }
     const temporary = physicalState?.temporaryAttack;
@@ -27198,7 +27227,7 @@ function playBatch(s: GameState, playerId: string, choices: BabylonPlay[], quota
     if (failure) reject(failure, 'Card cannot be played in this batch');
     const quotedMana = freeBalmung ? 0 : quotePlay(s,c) + (c.faceDown ? 0 : jointAdjustments.get(c.cardInstanceId)?.mana ?? 0);
     quotedManaByCard.set(c.cardInstanceId, quotedMana);
-    let paidMana = freeSakuraMana || waiveManaCost || freeBalmung ? 0 : Math.max(0, quotedMana - discount);
+    let paidMana = waiveManaCost || freeBalmung ? 0 : fixedPlayPaymentQuote(s,playerId,Math.max(0, quotedMana - discount));
     if (!Number.isSafeInteger(paidMana) || paidMana < 0) reject('invalid_cost', 'Card paid mana provenance must be a nonnegative safe integer');
     if (paymentSource && paymentTxn && !c.faceDown && paidMana > 0 && entersAttackArea(s,c.cardInstanceId)) {
       const share = bitenShareAmount(paidMana);

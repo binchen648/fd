@@ -129,9 +129,11 @@ it.each(['wins','loses','never played'] as const)('Gatou recovers exactly one se
   expect(ownProjection.recentVisualEvents?.some(e=>e.kind==='master_ascension_used')).toBe(false);
   const ownFace = ownProjection.view.cards.find(c=>c.instanceId===asc.instanceId);
   expect(ownFace?.masterAscension).toEqual(expect.objectContaining({name:expect.any(String),printedText:expect.stringContaining('令咒')}));
-  expect(ownFace?.publiclyVisible).toBe(false);
+  expect(ownFace?.publiclyVisible).toBe(true);
   for (const viewer of [opponent.id,'spectator:projection-test']) {
-    expect(room.projectToClientState(viewer).view.cards.some(c=>c.instanceId===asc.instanceId || c.definitionId===ascensionDefinition)).toBe(false);
+    const projected = room.projectToClientState(viewer).view.cards.find(c=>c.instanceId===asc.instanceId);
+    expect(projected?.definitionId).toBe(ascensionDefinition);
+    expect(projected?.publiclyVisible).toBe(true);
   }
   expect(room.projectToClientState(owner.id).view.legalActions).toEqual(expect.arrayContaining([
     expect.objectContaining({type:'stage_attack_card',cardInstanceId:asc.instanceId}),

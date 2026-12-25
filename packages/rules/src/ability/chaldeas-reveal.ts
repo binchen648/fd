@@ -1,11 +1,17 @@
+import { ALIEN_CLIMAX_IDS } from '../core/alien-climax-ids';
 import { borrowedInTransit, setBorrowedInTransit, splicePhysicalEventDeck } from './borrowed-event-identity';
 import type { GameState } from '../schema/game';
 import type { LocationId } from '../schema/location';
 import type { AbilityEvent } from './types';
 
-const fixedClimax = new Set(['situation.fate_night', 'situation.gate_of_hell', 'situation.heavens_cup']);
+const fixedClimax = new Set(['situation.fate_night', 'situation.gate_of_hell', 'situation.heavens_cup', ...ALIEN_CLIMAX_IDS]);
 export const CHALDEAS_REVEAL = 'before_situation_or_event_resolves';
 export const CHALDEAS_SWAP = 'chaldeas.swap-before-resolve';
+
+export function isChaldeasClimaxRound(state: GameState): boolean {
+  return state.round.roundNumber >= 9 ||
+    (state.currentSituationCardId !== undefined && fixedClimax.has(state.currentSituationCardId));
+}
 
 export type MatchReveal = {
   eventId: string;

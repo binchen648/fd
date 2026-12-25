@@ -18,6 +18,7 @@ import { clearTransientCardTransformState } from './card-instance-state';
 import { isCardCloseForbidden } from './card-close-forbid';
 import {hasSakuraCorruptedChalice} from './sakura-master';
 import { timedResourceSuppressed, grantMana, isLocationResourceGainForbidden, loseMana, setManaBalance, spendMana } from '../core/rule-overrides';
+import { resolveExtendedEffect } from './extended-effects';
 import { isSetupCreateToSkillSemantic, isSetupCreateToSkillTargetDefinition } from './setup-create-to-skill';
 
 export type EffectExecutionStatus = 'applied' | 'no_op';
@@ -1542,7 +1543,7 @@ function createCard(
     ownerPlayerId: transaction.context.controllerId,
     controllerPlayerId: transaction.context.controllerId,
     zone: 'skill',
-    visibility: { scope: 'owner_only', ownerPlayerId: transaction.context.controllerId },
+    visibility: { scope: 'public' },
     generatedBy: transaction.context.sourceCardId,
   });
   runtime.cardState[instanceId] = {
@@ -1589,9 +1590,8 @@ function isCanonicalSetupSkillCard(
     card.controllerPlayerId !== controllerId ||
     card.zone !== 'skill' ||
     card.generatedBy !== sourceCardId ||
-    Object.keys(card.visibility).length !== 2 ||
-    card.visibility.scope !== 'owner_only' ||
-    card.visibility.ownerPlayerId !== controllerId) return false;
+    Object.keys(card.visibility).length !== 1 ||
+    card.visibility.scope !== 'public') return false;
 
   return isCanonicalSetupCardState(runtime, card.instanceId, currentRound);
 }
@@ -2068,6 +2068,18 @@ function activateCardById(
       playedRound: transaction.workingState.round.roundNumber,
     };
     recordFirstActivationRound(transaction.workingState, target.instanceId);
+    const targetDef = runtime.pack.cards[target.definitionId];
+    for (const ability of targetDef?.abilities ?? []) {
+      if (ability.kind !== 'passive' || ability.activation.trigger !== 'while_active') continue;
+      for (const eff of ability.effects) {
+        if (eff.type === 'soul_drag_power_bonus') {
+          resolveExtendedEffect(transaction.workingState, transaction.context.controllerId, eff, {
+            sourceCardId: target.instanceId,
+            abilityId: ability.id,
+          });
+        }
+      }
+    }
   }
   const eventId = `${transaction.context.resolutionId}.${effect.id}.card_activated`;
   transaction.emittedEvents.push({
