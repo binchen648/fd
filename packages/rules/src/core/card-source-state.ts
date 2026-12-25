@@ -61,15 +61,20 @@ function requiresPhysicalPlayToActivate(definition: Parameters<typeof hasRequire
 }
 
 /** Rule 11.1: an owned master ability in its skill zone needs no ordinary play. */
-export function isActiveAbilitySource(state: GameState, cardInstanceId: string): boolean {
+export function isActiveAbilitySource(
+  state: GameState,
+  cardInstanceId: string,
+  options?: { allowPlayableSkillZonePassive?: boolean },
+): boolean {
   if (isActiveCardSource(state, cardInstanceId)) return true;
   const source = state.cards.find(card => card.instanceId === cardInstanceId);
   if (!source || source.zone !== 'skill' || source.ownerPlayerId !== source.controllerPlayerId ||
       state.abilityRuntime?.cardState[cardInstanceId]?.faceDown === true) return false;
   const owner = state.players.find(player => player.id === source.controllerPlayerId && player.status === 'active');
   const definition = state.abilityRuntime?.pack.cards[source.definitionId];
-  // A playable master skill (attack or field support) is not an innate skill-zone source.
-  if (definition?.cardType === 'master_skill' && requiresPhysicalPlayToActivate(definition)) return false;
+  // A playable master skill (attack or field support) is not an innate skill-zone source
+  // unless an explicit mixed-card passive consumer opts into skill-zone passive eligibility.
+  if (definition?.cardType === 'master_skill' && !options?.allowPlayableSkillZonePassive && requiresPhysicalPlayToActivate(definition)) return false;
   // Authoring-only fixtures loaded directly have no executable ownerId; their
   // canonical definition id still binds the skill to its owning master.
   const ownerId = (definition as { ownerId?: string } | undefined)?.ownerId ?? (source.definitionId.startsWith(`${owner?.masterCardId ?? ''}.skill.`) ? owner?.masterCardId : undefined);

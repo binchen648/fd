@@ -3233,7 +3233,7 @@ function liveShirouSword(s: GameState, playerId: string): CardInstance | undefin
   const sword = s.cards.find(c=>c.instanceId===swordId && c.definitionId===SHIROU_SWORD &&
     c.ownerPlayerId===playerId && c.controllerPlayerId===playerId &&
     ['skill','attack_area'].includes(c.zone) && c.visibility.scope==='public');
-  if (!sword?.generatedBy || !(sword.zone === 'skill' ? skillCurrentlyFaceUp(s, sword) : isActiveCardSource(s, swordId)) || cardTextSuppressionSource(s,swordId) ||
+  if (!sword?.generatedBy || !isActiveAbilitySource(s, swordId, { allowPlayableSkillZonePassive: true }) || cardTextSuppressionSource(s,swordId) ||
       !exactMasterAscensionDefinition(s,sword)?.abilities.some(isShirouSwordAura)) return;
   const provider=s.cards.find(c=>c.instanceId===sword.generatedBy && c.ownerPlayerId===playerId);
   const grants = provider && r.pack.cards[provider.definitionId]?.abilities;
@@ -3246,7 +3246,7 @@ function liveRinAscension(s: GameState, playerId: string): CardInstance | undefi
   const sword = s.cards.find(c => c.instanceId === swordId && c.definitionId === RIN_ASCENSION &&
     c.ownerPlayerId === playerId && c.controllerPlayerId === playerId &&
     ['skill', 'attack_area'].includes(c.zone));
-  if (!sword?.generatedBy || !(sword.zone === 'skill' ? skillCurrentlyFaceUp(s, sword) : isActiveCardSource(s, swordId)) || cardTextSuppressionSource(s, swordId) ||
+  if (!sword?.generatedBy || !isActiveAbilitySource(s, swordId, { allowPlayableSkillZonePassive: true }) || cardTextSuppressionSource(s, swordId) ||
       !exactMasterAscensionDefinition(s, sword)?.abilities.some(isRinAscensionAura)) return;
   const provider = s.cards.find(c => c.instanceId === sword.generatedBy && c.ownerPlayerId === playerId);
   const grants = provider && r.pack.cards[provider.definitionId]?.abilities;

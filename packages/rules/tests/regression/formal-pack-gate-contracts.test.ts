@@ -18,7 +18,7 @@ const definitions = Object.values(pack.cards).filter((def): def is ExecutableCar
 const masterSkills = definitions.filter(def => def.cardType === 'master_skill');
 const servantSkills = definitions.filter(def => def.cardType === 'servant_skill');
 
-// All 51 former ordinary playable master_skill attacks have been retired:
+// All 50 former ordinary playable master_skill attacks have been retired:
 // playable master_skill cards now require physical activation via isActiveCardSource.
 const knownOrdinaryAttackDebt = new Set<string>([]);
 

@@ -4,7 +4,9 @@ import {
   advanceAbilityPhase,
   calculateCardPower,
   initializeAbilityRuntime,
+  processAbilityEvent,
 } from '../../src/ability/interpreter';
+import { currentDeploymentBonus } from '../../src/core/terrain-advantage';
 import { assertExecutableCardPack } from '../../src/ability/executable-card-pack';
 import { isActiveAbilitySource, isActiveCardSource } from '../../src/core/card-source-state';
 import { createSeededGameState } from '../../src/tools/seeded-state';
@@ -250,9 +252,33 @@ describe('BUG-005 / #860: tighten isActiveAbilitySource for playable master_skil
     });
     expect(res.ok, JSON.stringify(res.rejection)).toBe(true);
 
-    // Closed -> rejected
-    s.abilityRuntime!.cardState[ascId]!.active = false;
-    expect(isActiveAbilitySource(s, ascId)).toBe(false);
+    // Closed / face-down / discarded -> all rejected in session
+    const latestState = session.state;
+    const latestCard = latestState.cards.find((c) => c.instanceId === ascId)!;
+    latestState.abilityRuntime!.cardState[ascId]!.active = false;
+    expect(isActiveAbilitySource(latestState, ascId)).toBe(false);
+    expect(
+      session.dispatchPlayerAction('p1', {
+        type: 'activate_ability',
+        cardInstanceId: ascId,
+        abilityId: 'irisviel.ascension.magic-power',
+      }).ok,
+    ).toBe(false);
+
+    latestState.abilityRuntime!.cardState[ascId]!.active = true;
+    latestState.abilityRuntime!.cardState[ascId]!.faceDown = true;
+    expect(isActiveAbilitySource(latestState, ascId)).toBe(false);
+    expect(
+      session.dispatchPlayerAction('p1', {
+        type: 'activate_ability',
+        cardInstanceId: ascId,
+        abilityId: 'irisviel.ascension.magic-power',
+      }).ok,
+    ).toBe(false);
+
+    latestState.abilityRuntime!.cardState[ascId]!.faceDown = false;
+    latestCard.zone = 'discard';
+    expect(isActiveAbilitySource(latestState, ascId)).toBe(false);
     expect(
       session.dispatchPlayerAction('p1', {
         type: 'activate_ability',
@@ -454,5 +480,139 @@ describe('BUG-005 / #860: tighten isActiveAbilitySource for playable master_skil
         abilityId: 'shirou.golden-sword.climax',
       }).ok,
     ).toBe(false);
+  });
+
+  it('preserves Darnic Old Acquaintance skill-zone passive while requiring real play for air-support', () => {
+    const session = createActionSession('master.darnic');
+    const s = session.state;
+    const r = s.abilityRuntime!;
+    const provider = 'servant.shakespeare.skill.sc-shakespeare-2';
+    const grant = s.cards.find((c) => c.definitionId === provider && c.ownerPlayerId === 'p1')!.instanceId;
+    const unlock = r.pack.cards[provider]!.abilities.find((a) =>
+      a.effects.some((e) => e.type === 'unlock_controller_master_ascension'),
+    )!;
+    Object.assign(s.modeState!, { terrainAssignments: { shinto: ['p1', 'p2'] } });
+    dispatch(session, 'p1', { type: 'skip_normal_move' });
+    activate(session, 'p1', grant, unlock.id);
+
+    const unlockedState = session.state;
+    const asc = unlockedState.cards.find((c) => c.definitionId === 'master.darnic.skill.ascension' && c.ownerPlayerId === 'p1')!;
+    expect(asc.zone).toBe('skill');
+    expect(isActiveAbilitySource(unlockedState, asc.instanceId)).toBe(false);
+
+    // 1. Air Support (phase_action doubling terrain) is REJECTED while unplayed in skill zone
+    expect(
+      session
+        .getPlayerView('p1')
+        .legalActions.some(
+          (a) =>
+            a.type === 'activate_ability' &&
+            a.cardInstanceId === asc.instanceId &&
+            a.abilityId === 'darnic.ascension.air-support',
+        ),
+    ).toBe(false);
+    expect(
+      session.dispatchPlayerAction('p1', {
+        type: 'activate_ability',
+        cardInstanceId: asc.instanceId,
+        abilityId: 'darnic.ascension.air-support',
+      }).ok,
+    ).toBe(false);
+
+    // 2. Scorched Earth (passive) STILL triggers while unlocked in skill zone
+    const opp = () => unlockedState.players.find((p) => p.id === 'p2')!;
+    opp().vp = 3;
+    unlockedState.round.prioritySeat = opp().seat;
+    processAbilityEvent(unlockedState, { id: 'darnic-skill-upkeep', type: 'on_controller_action_turn_start', playerId: opp().id });
+    expect(opp().vp).toBe(1);
+
+    // 3. Face-down in skill zone suppresses Scorched Earth passive
+    unlockedState.abilityRuntime!.cardState[asc.instanceId] = { active: false, faceDown: true, playedRound: unlockedState.round.roundNumber };
+    opp().vp = 3;
+    processAbilityEvent(unlockedState, { id: 'darnic-dark-upkeep', type: 'on_controller_action_turn_start', playerId: opp().id });
+    expect(opp().vp).toBe(3);
+    unlockedState.abilityRuntime!.cardState[asc.instanceId]!.faceDown = false;
+
+    // 4. Real play via stage_attack_card + confirm_staged_attack enables Air Support and doubles terrain
+    unlockedState.round.prioritySeat = player(session, 'p1').seat;
+    const buddy = unlockedState.cards.find((c) => c.controllerPlayerId === 'p1' && c.zone === 'hand')!;
+    player(session, 'p1').mana = 20;
+    dispatch(session, 'p1', { type: 'stage_attack_card', cardInstanceId: asc.instanceId, faceDown: false });
+    dispatch(session, 'p1', { type: 'stage_attack_card', cardInstanceId: buddy.instanceId, faceDown: true });
+    dispatch(session, 'p1', { type: 'confirm_staged_attack' });
+    const playedState = session.state;
+    expect(playedState.cards.find((c) => c.instanceId === asc.instanceId)?.zone).toBe('attack_area');
+    expect(isActiveAbilitySource(playedState, asc.instanceId)).toBe(true);
+
+    const terrainBefore = currentDeploymentBonus(playedState, 'p1');
+    expect(terrainBefore).toBeGreaterThan(0);
+    const airRes = session.dispatchPlayerAction('p1', {
+      type: 'activate_ability',
+      cardInstanceId: asc.instanceId,
+      abilityId: 'darnic.ascension.air-support',
+    });
+    expect(airRes.ok, JSON.stringify(airRes.rejection)).toBe(true);
+    expect(currentDeploymentBonus(session.state, 'p1')).toBe(terrainBefore * 2);
+
+    // 5. Discarded suppresses Scorched Earth passive
+    const afterAirState = session.state;
+    afterAirState.cards.find((c) => c.instanceId === asc.instanceId)!.zone = 'discard';
+    const oppAfter = player(session, 'p2');
+    oppAfter.vp = 3;
+    afterAirState.round.prioritySeat = oppAfter.seat;
+    processAbilityEvent(afterAirState, { id: 'darnic-discard-upkeep', type: 'on_controller_action_turn_start', playerId: oppAfter.id });
+    expect(oppAfter.vp).toBe(3);
+  });
+
+  it('enforces four-state boundary on Rin Jeweled Sword passive aura (skill closed/dark/discard/field)', () => {
+    const session = createActionSession('master.rin');
+    const s = session.state;
+    const r = s.abilityRuntime!;
+    const provider = 'servant.shakespeare.skill.sc-shakespeare-2';
+    const grant = s.cards.find((c) => c.definitionId === provider && c.ownerPlayerId === 'p1')!.instanceId;
+    const unlock = r.pack.cards[provider]!.abilities.find((a) =>
+      a.effects.some((e) => e.type === 'unlock_controller_master_ascension'),
+    )!;
+    s.cards.push({
+      instanceId: 'p1-magic-basic',
+      definitionId: 'basic.magecraft.2',
+      ownerPlayerId: 'p1',
+      controllerPlayerId: 'p1',
+      zone: 'attack_area',
+      visibility: { scope: 'public' },
+    });
+    r.cardState['p1-magic-basic'] = { active: true, faceDown: false, playedRound: 1 };
+    const basePower = calculateCardPower(s, 'p1-magic-basic').value;
+
+    dispatch(session, 'p1', { type: 'skip_normal_move' });
+    activate(session, 'p1', grant, unlock.id);
+    const curState = session.state;
+    const curRuntime = curState.abilityRuntime!;
+    const sword = curState.cards.find((c) => c.definitionId === 'master.rin.skill.ascension' && c.ownerPlayerId === 'p1')!;
+    expect(sword.zone).toBe('skill');
+    expect(isActiveAbilitySource(curState, sword.instanceId)).toBe(false);
+
+    // skill + active: false + face-up -> passive aura +2 active
+    curRuntime.cardState[sword.instanceId] = { active: false, faceDown: false, playedRound: 1 };
+    expect(calculateCardPower(curState, 'p1-magic-basic').value).toBe(basePower + 2);
+
+    // skill + faceDown: true -> aura suppressed
+    curRuntime.cardState[sword.instanceId]!.faceDown = true;
+    expect(calculateCardPower(curState, 'p1-magic-basic').value).toBe(basePower);
+    curRuntime.cardState[sword.instanceId]!.faceDown = false;
+
+    // field -> aura suppressed
+    sword.zone = 'field';
+    curRuntime.cardState[sword.instanceId]!.active = true;
+    expect(calculateCardPower(curState, 'p1-magic-basic').value).toBe(basePower);
+
+    // discard -> aura suppressed
+    sword.zone = 'discard';
+    expect(calculateCardPower(curState, 'p1-magic-basic').value).toBe(basePower);
+
+    // attack_area + active: true -> aura active again
+    sword.zone = 'attack_area';
+    curRuntime.cardState[sword.instanceId] = { active: true, faceDown: false, playedRound: 1 };
+    expect(calculateCardPower(curState, 'p1-magic-basic').value).toBe(basePower + 2);
   });
 });
