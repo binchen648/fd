@@ -1,4 +1,5 @@
 import { brynMultiplier } from './brynhildr-bond';
+import { activeCardColorToken, mapReplaceableAttributes, sameColorTokenAttribute } from './color-token';
 import { retainedAttackAttributes, retainedSionTerritoryValues } from './interpreter';
 import { conditionalRevealedSourceAttributes } from './revealed-card-mechanics';
 import { isActiveCardSource } from '../core/card-source-state';
@@ -13,10 +14,24 @@ export function getEffectiveCardAttributes(state: GameState, cardInstanceId: str
   if (!card) return [];
   const runtime = state.abilityRuntime;
   const override = runtime?.cardState[cardInstanceId]?.attributeOverrides;
+  const colorToken = activeCardColorToken(state, cardInstanceId);
 
-  const printed = effectiveCardDefinition(state, cardInstanceId)?.cardFace.attributes;
-  const attributes = override ?? printed;
-  const base = Array.isArray(attributes) ? attributes.filter((attribute): attribute is string => typeof attribute === 'string') : [];
+  const printedRaw = effectiveCardDefinition(state, cardInstanceId)?.cardFace.attributes;
+  const printed = Array.isArray(printedRaw) ? printedRaw.filter((attribute): attribute is string => typeof attribute === 'string') : [];
+  let base: string[];
+  if (colorToken) {
+    const replacedPrinted = mapReplaceableAttributes(printed, colorToken);
+    const extraGranted = Array.isArray(override)
+      ? override.filter(
+          (attr): attr is string =>
+            typeof attr === 'string' && !printed.some((p) => sameColorTokenAttribute(attr, p)),
+        )
+      : [];
+    base = [...replacedPrinted, ...extraGranted];
+  } else {
+    const attributes = override ?? printed;
+    base = Array.isArray(attributes) ? attributes.filter((attribute): attribute is string => typeof attribute === 'string') : [];
+  }
   const gained = (runtime?.ongoingEffects ?? []).filter(o => o.sourceCardId === cardInstanceId &&
     o.sourceMustRemainActive === true && isActiveCardSource(state,cardInstanceId) &&
     (o.expiresAtRound === undefined || state.round.roundNumber < o.expiresAtRound)).flatMap(o => o.ruleModifiers)
@@ -64,6 +79,8 @@ export function clearTransientCardTransformState(state: GameState, cardInstanceI
   if (!cardState) return;
   delete cardState.reversed;
   delete cardState.attributeOverrides;
+  delete cardState.colorTokenAttribute;
+  delete cardState.colorTokenExpiresAtRound;
   const retained = retainedSionTerritoryValues(state, cardInstanceId);
   if (retained) cardState.values = retained;
   else delete cardState.values;

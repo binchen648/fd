@@ -3931,16 +3931,6 @@
   },
   {
     "file": "ability/interpreter.ts",
-    "function": "stageNextColorTokenChoice",
-    "normalizedExpression": "! r . cardState [ c . instanceId ] ?. faceDown",
-    "category": "face-state",
-    "count": 1,
-    "baselineLine": 19498,
-    "status": "legacy_baseline",
-    "reason": "stageNextColorTokenChoice：既有布尔/比较读口，尚未逐条核实物理攻击态、技能区规则明置、公开权限或旧恢复语义的区分；保留精确冻结记录，不视为合法或漏洞。"
-  },
-  {
-    "file": "ability/interpreter.ts",
     "function": "commitVolunteerFundedSkillClose",
     "normalizedExpression": "! runtime ( s ) . cardState [ target . instanceId ] ?. faceDown",
     "category": "face-state",

@@ -57,6 +57,8 @@ export interface EventPlacementState {
   victoryPoints?: number;
   visibility: VisibilityState;
   battleModifiers?: CombatModifierRule[];
+  /** Current-round Hokusai 【颜色】 token attribute override on this public event placement. */
+  colorTokenAttribute?: string;
 }
 
 export interface EventDiscardState {
@@ -67,6 +69,8 @@ export interface EventDiscardState {
   victoryPoints?: number;
   visibility: VisibilityState;
   battleModifiers?: CombatModifierRule[];
+  /** Current-round Hokusai 【颜色】 token attribute override on this public event placement. */
+  colorTokenAttribute?: string;
 }
 
 
@@ -228,6 +232,8 @@ export interface GameState {
   burnedSituationCardIds?: string[];
   currentSituationCardId?: string;
   currentSituationModifiers?: CombatModifierRule[];
+  /** Current-round Hokusai 【颜色】 token attribute override on the active situation card. */
+  currentSituationColorToken?: string;
   eventPlacements: EventPlacementState[];
   /** Physical events removed by an ability, retained for later deck recycling. */
   eventDiscardPile?: EventDiscardState[];

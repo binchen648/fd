@@ -537,6 +537,9 @@ export interface CardRuntimeState {
   boardLocationId?: string;
   reversed?: boolean; attributeOverrides?: string[];
   attributeOverrideExpiresAtRound?: number;
+  /** Current-round Hokusai 【颜色】 token attribute override (replaces printed attributes). */
+  colorTokenAttribute?: string;
+  colorTokenExpiresAtRound?: number;
   revealedByFaceUpPlay?: true;
   reactionMovementBasePowerDoubled?: true;
   sourceLocationBasicBasePowerMultiplier?: { controllerId: string; attribute: '力量' | '迅捷' | '魔术' | '特殊'; multiplier: 2; round: number };
@@ -989,7 +992,7 @@ export interface AbilityPlayerView {
   /** Owner-only reserve; separate from ordinary command spells. */
   contestSeals?: { remaining: number; max: number };
   players: { id: PlayerId; seat: number; mana: number; manaCap: number; vp: number; commandSpells?: number; effectDefeated?: boolean; eliminated?: boolean; locationId?: string; totalPower?: number; masterCardId: string; handCount: number; deckCount: number; initialDeckSize?: number; servantPackage?: ServantPackage; tokens?: ProjectedToken[] }[];
-  cards: { instanceId: string; attackOrder?: number; isNoblePhantasm?: true; definitionId?: string; ownerPlayerId: PlayerId; controllerPlayerId?: PlayerId; zone: string; caulesThunderVariant?: 'strength' | 'agility' | 'magic' | 'special' | 'typeless'; masterAscension?: { name: string; printedText: string }; publiclyVisible?: boolean; currentManaCost?: number | null; currentPower?: number; powerBreakdown?: CardPowerStep[]; faceDown?: boolean; reversed?: boolean; declaredAttribute?: string; attributeOverrides?: string[]; boardLocationId?: string; commandSpell?: { name: string; rulesText: string }; effectiveName?: string; grantedRulesText?: string; temporaryAttack?: {
+  cards: { instanceId: string; attackOrder?: number; isNoblePhantasm?: true; definitionId?: string; ownerPlayerId: PlayerId; controllerPlayerId?: PlayerId; zone: string; caulesThunderVariant?: 'strength' | 'agility' | 'magic' | 'special' | 'typeless'; masterAscension?: { name: string; printedText: string }; publiclyVisible?: boolean; currentManaCost?: number | null; currentPower?: number; powerBreakdown?: CardPowerStep[]; faceDown?: boolean; reversed?: boolean; declaredAttribute?: string; attributeOverrides?: string[]; colorTokenAttribute?: string; boardLocationId?: string; commandSpell?: { name: string; rulesText: string }; effectiveName?: string; grantedRulesText?: string; temporaryAttack?: {
     kind?: 'create' | 'copy';
     createdRound?: number;
     expiresAt?: 'round_end' | 'until_closed' | 'source_inactive';

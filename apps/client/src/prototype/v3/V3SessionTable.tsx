@@ -2428,6 +2428,15 @@ function V3SessionTableInner({
               <div className="v3-situation-card-btn__scrim" />
               <span className="v3-situation-card-btn__title">{vm.situation.card.name}</span>
               <span className="v3-situation-card-btn__tag">+{vm.situation.manaRecovery} 魔力</span>
+              {vm.situation.card.colorTokenAttribute && (
+                <span
+                  className="v3-color-token-badge"
+                  data-attribute={vm.situation.card.colorTokenAttribute}
+                  title={`【颜色】标记：${vm.situation.card.colorTokenAttribute}`}
+                >
+                  颜色·{vm.situation.card.colorTokenAttribute}
+                </span>
+              )}
             </button>
           )}
         </div>
@@ -2902,6 +2911,15 @@ function V3SessionTableInner({
                             <div className="v3-event-banner__info">
                               <span className="v3-event-banner__name">{displayName}</span>
                               <span className="v3-event-banner__vp">{displayVp}</span>
+                              {!hiddenBanner && ev.card.colorTokenAttribute && (
+                                <span
+                                  className="v3-color-token-badge"
+                                  data-attribute={ev.card.colorTokenAttribute}
+                                  title={`【颜色】标记：${ev.card.colorTokenAttribute}`}
+                                >
+                                  颜色·{ev.card.colorTokenAttribute}
+                                </span>
+                              )}
                             </div>
                           </button>
                         );
