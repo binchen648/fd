@@ -59,6 +59,7 @@ export function evaluateAction(ctx: Context, action: Action): Choice | undefined
     case 'confirm_staged_attack': return choice(100, 'action.confirm');
     case 'complete_empty_regular_play': return choice(100, 'action.empty');
     case 'cancel_staged_attack': return choice(-100, 'action.cancel');
+    case 'undo_last_action': return undefined;
     case 'skip_normal_move': return choice(locationScore(ctx, self.locationId ?? '', false) + 0.5, 'action.hold');
     case 'use_ruler_seal_binding': return { command: { type: 'use_ruler_seal_binding', bindingId: action.bindingId }, score: ctx.rivals.length && ctx.gap >= 0 ? 1 : -1, reasonCode: 'action.seal' };
     case 'activate_ability': return ability(ctx, action);

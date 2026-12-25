@@ -8898,7 +8898,7 @@ function sealedCommand(s: GameState, actor: string, action: LegalAction | Abilit
     }
     case 'play_card': case 'stage_attack_card': case 'confirm_staged_attack': case 'cancel_staged_attack':
     case 'normal_move': case 'skip_normal_move': case 'complete_empty_regular_play': case 'deploy_player':
-    case 'pass': case 'decline_this_window':
+    case 'pass': case 'decline_this_window': case 'undo_last_action':
       return false;
     default:
       action satisfies never;
@@ -22341,11 +22341,15 @@ function executeAbilityMutable(s: GameState, ctx: EffectContext, livePhaseComman
   }
   if (containsDefinitionDeclarationDeckPrivilegedNode(a)) {
     if (!isAcceptedDefinitionDeclarationDeckAbility(a)) reject('resolution_failed', 'Unsupported definition declaration/deck semantic');
+    const pending = findPendingTarget(s, ctx, a, a.effects);
     if (a.kind === 'optional_trigger') {
       if (!canExecuteDefinitionDeclarationDeckEffect(s,ctx,a)) reject('illegal_action','Deployment opportunity is no longer available');
-      revealPositionCapabilitySource(s,ctx);
+      const src = card(s, ctx.sourceCardId);
+      const alreadyPublicFaceUp = src.visibility.scope === 'public' && skillCurrentlyFaceUp(s, src);
+      if (!pending || !alreadyPublicFaceUp) {
+        revealPositionCapabilitySource(s,ctx);
+      }
     }
-    const pending = findPendingTarget(s, ctx, a, a.effects);
     if (pending) { runtime(s).pendingDecision = pending; return; }
     if (!resolveDefinitionDeclarationDeckEffect(s, ctx, a)) reject('resolution_failed', 'Definition declaration/deck resolution failed');
     return;

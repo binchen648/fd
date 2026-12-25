@@ -295,6 +295,12 @@ export function recoverDoProcessedArchive(updates: readonly DoProcessedUpdate[])
   return reconstructDoProcessedKeys(batches());
 }
 
+export function doProcessedMutationCount(processedEvents: string[]): number {
+  const native = radixStates.get(processedEvents);
+  if (native?.candidate) return native.candidate.archiveOps().length;
+  return processedKeyCount(processedEvents);
+}
+
 /** Cleanup legitimately prunes some active idempotence keys, but that never
  * deletes past records from the archive. Record an explicit replacement only
  * if the active array was replaced by the engine. */

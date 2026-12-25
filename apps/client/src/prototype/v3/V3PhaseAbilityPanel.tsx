@@ -61,6 +61,8 @@ export interface V3PhaseAbilityPanelProps {
   responseSourceCardId?: string;
   selectedTargetsByWindow?: Record<string, string[]>;
   onToggleCandidate?: (windowId: string, candidateId: string, max?: number) => void;
+  onClearCandidates?: (windowId: string) => void;
+  cancelDecisionAction?: ClientAvailableAction;
   onDispatchAction: (action: ClientAvailableAction) => void;
   onInspectCard: (card: InspectableCard) => void;
 }
@@ -90,6 +92,8 @@ export function V3PhaseAbilityPanel({
   responseSourceCardId,
   selectedTargetsByWindow: controlledTargets,
   onToggleCandidate,
+  onClearCandidates,
+  cancelDecisionAction,
   onDispatchAction,
   onInspectCard,
 }: V3PhaseAbilityPanelProps) {
@@ -463,6 +467,34 @@ export function V3PhaseAbilityPanel({
             )}
 
             <div className="v3-ability-window__actions">
+              {cancelDecisionAction && (
+                <button
+                  type="button"
+                  className="v3-wb-btn is-undo"
+                  data-testid="v3-cancel-decision-btn"
+                  disabled={isSubmitting}
+                  onClick={() => onDispatchAction(cancelDecisionAction)}
+                >
+                  ↩ {cancelDecisionAction.label}
+                </button>
+              )}
+              {choose && selectedIds.length > 0 && (
+                <button
+                  type="button"
+                  className="v3-wb-btn is-undo"
+                  data-testid="v3-undo-selection-btn"
+                  disabled={isSubmitting}
+                  onClick={() => {
+                    if (onClearCandidates) {
+                      onClearCandidates(win.id);
+                    } else {
+                      setInternalSelectedTargets((prev) => ({ ...prev, [win.id]: [] }));
+                    }
+                  }}
+                >
+                  ↩ 撤回已选（{selectedIds.length}）
+                </button>
+              )}
               {actions.filter(act=>!shroud || act!==choose).map((act) => {
                 const isChooseTarget = act.backendCommand?.type === 'choose_target';
                 const minTargets = win.min ?? act.minTargets ?? 1;

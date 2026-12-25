@@ -144,7 +144,7 @@ import {
   type OpponentCloseToOneServerAuthoritySeal,
 } from './ability/opponent-close-to-one-authority';
 import { hmacSha256Hex, sha256Hex } from './ability/portable-sha256';
-import { captureDoProcessedUpdate, cloneDoExecutionState, commitDoExecutionLedger, doHasProcessedEvent, hasDoStageHistory, installDoProcessedArchive, ownedDoArchiveRows, processedKeyCount, recoverDoProcessedArchive, stageAppendOnly, useDoProcessedCandidate, type DoProcessedUpdate } from './do-incremental-capture';
+import { captureDoProcessedUpdate, cloneDoExecutionState, commitDoExecutionLedger, doHasProcessedEvent, doProcessedMutationCount, hasDoStageHistory, installDoProcessedArchive, ownedDoArchiveRows, processedKeyCount, recoverDoProcessedArchive, stageAppendOnly, useDoProcessedCandidate, type DoProcessedUpdate } from './do-incremental-capture';
 import {
   isBattleCloseDrawPlayServerAuthorityConsistent,
   copyBattleCloseDrawPlayServerAuthority,
@@ -277,6 +277,19 @@ export interface MatchSessionConfig {
 
 /** Server-only DO hot DTO. The rule state stays complete, but archive logs and
  * replay snapshots live exclusively in authenticated append records. */
+export interface SafeUndoCheckpointRecord {
+  playerId: string;
+  round: number;
+  phase: PhaseName;
+  mode: 'cancel_decision' | 'undo_step';
+  labelZh: string;
+  decisionId?: string;
+  visualEventCount: number;
+  actionLogIds: string[];
+  state: GameState;
+  expectedRevisionAfterAction: number;
+}
+
 export interface DoIncrementalHotBoundary {
   format: 'fd-do-native-hot-v2';
   config: Pick<MatchSessionConfig, 'seed' | 'eventPoolId' | 'humanPlayerId' | 'humanPlayerIds'
@@ -300,6 +313,7 @@ export interface DoIncrementalHotBoundary {
   closeFacts?: ReturnType<typeof exportDoCloseToOneFacts>;
   offerFacts?: ReturnType<typeof exportDoBattlefieldAttackOfferFacts>;
   drawFacts?: ReturnType<typeof exportDoBattleCloseDrawPlayFacts>;
+  safeUndoCheckpoint?: SafeUndoCheckpointRecord;
   mac: string;
 }
 export interface DoIncrementalHistory {
@@ -643,6 +657,7 @@ export interface MatchSessionSnapshot {
   battleHistory: GameState['battleResults'];
   stopReason?: MatchPauseReason;
   rejection?: DispatchResult['rejection'];
+  safeUndoCheckpoint?: SafeUndoCheckpointRecord;
 }
 
 type RuntimeContentLibrary = {
@@ -739,9 +754,41 @@ function verifyDeferredRuntimeStateSeal(
     );
 }
 
+function isRestoreSafeUndoCheckpointMeta(value: unknown): value is SafeUndoCheckpointRecord {
+  if (!isRestoreRecord(value)) return false;
+  return (
+    typeof value.playerId === 'string' &&
+    isRestoreSafeInteger(value.round, 1) &&
+    typeof value.phase === 'string' &&
+    ['preparation', 'advance', 'action', 'battle'].includes(value.phase) &&
+    (value.mode === 'cancel_decision' || value.mode === 'undo_step') &&
+    typeof value.labelZh === 'string' &&
+    (value.decisionId === undefined || typeof value.decisionId === 'string') &&
+    isRestoreSafeInteger(value.visualEventCount, 0) &&
+    isRestoreStringArray(value.actionLogIds) &&
+    isRestoreSafeInteger(value.expectedRevisionAfterAction, 0) &&
+    isRestoreRecord(value.state)
+  );
+}
+
+function collectCancelledLogIds(logs: readonly MatchSessionLogEntry[]): Set<string> {
+  const ids = new Set<string>();
+  for (const entry of logs) {
+    if (entry.type === 'decision_cancelled' || entry.type === 'action_undone') {
+      const list = entry.payload?.cancelledLogIds;
+      if (Array.isArray(list)) {
+        for (const id of list) {
+          if (typeof id === 'string') ids.add(id);
+        }
+      }
+    }
+  }
+  return ids;
+}
+
 function currentDeferredAuthorityPayload(input: Pick<MatchSessionSnapshot,
   'version' | 'seed' | 'humanPlayerId' | 'humanPlayerIds' | 'maxActionsPerPlayer' |
-  'state' | 'logs' | 'battleHistory' | 'stopReason' | 'rejection' | 'offlineReplaySnapshots'>): unknown {
+  'state' | 'logs' | 'battleHistory' | 'stopReason' | 'rejection' | 'offlineReplaySnapshots' | 'safeUndoCheckpoint'>): unknown {
   return {
     version: input.version,
     seed: input.seed,
@@ -754,6 +801,7 @@ function currentDeferredAuthorityPayload(input: Pick<MatchSessionSnapshot,
     stopReason: input.stopReason ?? null,
     rejection: input.rejection ?? null,
     ...(input.offlineReplaySnapshots === 'none' ? { offlineReplaySnapshots: 'none' as const } : {}),
+    ...(input.safeUndoCheckpoint ? { safeUndoCheckpoint: input.safeUndoCheckpoint } : {}),
   };
 }
 
@@ -3418,6 +3466,8 @@ export class MatchSession {
   private visualEvents: ProjectedVisualEvent[] = [];
   private visualEventSeq = 0;
   private cardMovementEventCursor = 0;
+  private safeUndoCheckpoint: SafeUndoCheckpointRecord | null = null;
+  private cancelledLogIds = new Set<string>();
   private visualEventSeqByCheckpoint = new Map<string, number>();
   private currentVisualChainMeta: {
     chainId: string;
@@ -3524,6 +3574,8 @@ export class MatchSession {
     candidate.visualEvents = structuredClone(this.visualEvents);
     candidate.visualEventSeq = this.visualEventSeq;
     candidate.cardMovementEventCursor = this.cardMovementEventCursor;
+    candidate.safeUndoCheckpoint = this.safeUndoCheckpoint;
+    candidate.cancelledLogIds = new Set(this.cancelledLogIds);
     candidate.doIncremental = true;
     const frames: DoIncrementalFrame[] = [];
     candidate.doFrames = frames;
@@ -3588,6 +3640,23 @@ export class MatchSession {
     thinState.log = [];
     thinState.abilityRuntime!.events = [];
     thinState.abilityRuntime!.processedEvents = [];
+    const thinSafeUndo: SafeUndoCheckpointRecord | undefined =
+      state === this.state && this.safeUndoCheckpoint && this.canUndoLastAction(this.safeUndoCheckpoint.playerId)
+        ? (() => {
+            const cp = this.safeUndoCheckpoint!;
+            const cpThin = withReplayPack(cp.state, null);
+            cpThin.log = [];
+            if (cpThin.abilityRuntime) {
+              cpThin.abilityRuntime.events = [];
+              cpThin.abilityRuntime.processedEvents = [];
+            }
+            return {
+              ...cp,
+              actionLogIds: cp.actionLogIds.slice(),
+              state: structuredClone(cpThin),
+            };
+          })()
+        : undefined;
     const data: Omit<DoIncrementalHotBoundary, 'mac'> = {
       format: 'fd-do-native-hot-v2', config: this.doConfig(), state: structuredClone(thinState),
       scope: this.persistenceScope, checkpointId, logCount: this.logs.length, replayCount: this.replay.length,
@@ -3599,6 +3668,7 @@ export class MatchSession {
       ...(this.stopReason ? { stopReason: this.stopReason } : {}),
       ...(this.rejection ? { rejection: structuredClone(this.rejection) } : {}),
       ...(closeFacts ? { closeFacts } : {}), ...(offerFacts ? { offerFacts } : {}), ...(drawFacts ? { drawFacts } : {}),
+      ...(thinSafeUndo ? { safeUndoCheckpoint: thinSafeUndo } : {}),
     };
     return { ...data, mac: hmacSha256Hex(this.persistenceSecret, JSON.stringify(['fd-do/native-hot/v2', data])) };
   }
@@ -3642,11 +3712,39 @@ export class MatchSession {
     if (!validateDoCloseToOneFacts(state, hot.closeFacts)
       || !validateDoBattlefieldAttackOfferFacts(state, hot.offerFacts)
       || !validateDoBattleCloseDrawPlayFacts(state, hot.drawFacts)) throw new Error('Invalid durable pending authority');
+    let restoredSafeUndo: SafeUndoCheckpointRecord | null = null;
+    if (hot.safeUndoCheckpoint !== undefined) {
+      if (
+        !isRestoreSafeUndoCheckpointMeta(hot.safeUndoCheckpoint) ||
+        !hot.safeUndoCheckpoint.state.abilityRuntime ||
+        hot.safeUndoCheckpoint.state.abilityRuntime.pack !== null ||
+        hot.safeUndoCheckpoint.state.log.length !== 0 ||
+        hot.safeUndoCheckpoint.state.abilityRuntime.events.length !== 0 ||
+        hot.safeUndoCheckpoint.state.abilityRuntime.processedEvents.length !== 0
+      ) {
+        throw new Error('Invalid durable safe undo checkpoint');
+      }
+      const cpState = structuredClone(hot.safeUndoCheckpoint.state);
+      cpState.abilityRuntime!.pack = pack as ReplayPack;
+      cpState.abilityRuntime!.events = archive.runtimeEvents;
+      cpState.log = archive.nativeLogs;
+      cpState.abilityRuntime!.processedEvents = processedEvents;
+      if (!isRestoreGameState(cpState, 'production_executable')) {
+        throw new Error('Invalid durable safe undo state');
+      }
+      restoredSafeUndo = {
+        ...hot.safeUndoCheckpoint,
+        actionLogIds: hot.safeUndoCheckpoint.actionLogIds.slice(),
+        state: cpState,
+      };
+    }
     const session = new MatchSession({ ...hot.config, persistenceSecret }, false, { [DO_PREPARED_STATE]: state });
     installDoCloseToOneFacts(state, hot.closeFacts);
     installDoBattlefieldAttackOfferFacts(state, hot.offerFacts);
     installDoBattleCloseDrawPlayFacts(state, hot.drawFacts);
     session.logs = ownedDoArchiveRows(archive.logs);
+    session.cancelledLogIds = collectCancelledLogIds(session.logs);
+    session.safeUndoCheckpoint = restoredSafeUndo;
     session.replay = ownedDoArchiveRows(archive.replay);
     session.battleHistory = ownedDoArchiveRows(archive.battles);
     session.doPreviouslyLost = new Set(archive.battles.flatMap(battle => session.battleLoserIds(battle)));
@@ -3700,9 +3798,443 @@ export class MatchSession {
     );
   }
 
+  private deckOrderSignature(state: GameState): string {
+    return state.cards
+      .filter((c) => c.zone === 'deck')
+      .map((c) => `${c.ownerPlayerId}:${c.instanceId}`)
+      .join(',');
+  }
+
+  private isInformationLeakEvent(
+    ev: { type: string; playerId?: string; sourceCardId?: string; cardInstanceId?: string },
+    playerId: string,
+    command: AbilityCommand,
+    sourceCardAlreadyPublic: boolean,
+  ): boolean {
+    const lower = ev.type.toLowerCase();
+    // Only exempt exact 'source_card_revealed' for a card that was ALREADY public & face-up
+    // before this command ran (never exempt general reveal events or face-down->public flips).
+    const ownSourceId = 'cardInstanceId' in command ? command.cardInstanceId : undefined;
+    if (
+      ev.type === 'source_card_revealed' &&
+      sourceCardAlreadyPublic &&
+      ownSourceId &&
+      ev.sourceCardId === ownSourceId &&
+      (!ev.playerId || ev.playerId === playerId)
+    ) {
+      return false;
+    }
+    return (
+      lower.includes('draw') ||
+      lower.includes('shuffle') ||
+      lower.includes('reveal') ||
+      lower.includes('peek') ||
+      lower.includes('inspect') ||
+      lower.includes('random') ||
+      lower.includes('look') ||
+      lower === 'deck_rebuilt'
+    );
+  }
+
+  private allCardsVisibilitySignature(state: GameState): string {
+    const cardState = state.abilityRuntime?.cardState;
+    return state.cards
+      .map((c) => `${c.instanceId}:${c.zone}:${c.visibility.scope}:${cardState?.[c.instanceId]?.faceDown ? 1 : 0}`)
+      .join('|');
+  }
+
+  private exposureLedgerSignature(state: GameState, ignoreAlreadyPublicSourceId?: string): string {
+    return JSON.stringify(
+      (state.abilityRuntime?.cardExposureLedger ?? []).filter(
+        (e) => !ignoreAlreadyPublicSourceId || e.instanceId !== ignoreAlreadyPublicSourceId,
+      ),
+    );
+  }
+
+  private decisionRevealsPrivateCards(playerId: string): boolean {
+    const d = this.state.abilityRuntime?.pendingDecision;
+    if (!d) return false;
+    const kind = d.interaction?.kind;
+    if (
+      kind === 'same_battlefield_private_hand_return_v1' ||
+      kind === 'automatic_recycle_keep_v1' ||
+      d.context.abilityId === 'waver.investigation'
+    ) {
+      return true;
+    }
+    for (const candId of d.candidates) {
+      const card = this.state.cards.find((c) => c.instanceId === candId);
+      if (!card) continue;
+      if (card.zone === 'deck' || card.zone === 'looked_cards') {
+        return true;
+      }
+      if (card.ownerPlayerId !== playerId && card.zone === 'hand') {
+        return true;
+      }
+      if (
+        card.ownerPlayerId !== playerId &&
+        (card.zone === 'skill' || card.zone === 'attack_area' || card.zone === 'field') &&
+        (card.visibility.scope !== 'public' || this.state.abilityRuntime?.cardState[card.instanceId]?.faceDown === true)
+      ) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  private safeUndoLabelForCommand(command: AbilityCommand, mode: 'cancel_decision' | 'undo_step'): string {
+    if (mode === 'cancel_decision') return '取消本次发动';
+    switch (command.type) {
+      case 'play_card':
+      case 'confirm_staged_attack':
+      case 'complete_empty_regular_play':
+        return '撤回出牌';
+      case 'normal_move':
+      case 'skip_normal_move':
+      case 'deploy_player':
+        return '撤回移动';
+      case 'activate_ability':
+        return '撤回发动';
+      default:
+        return '撤回上一步';
+    }
+  }
+
+  private captureSafeUndoBaseline(playerId: string, command: AbilityCommand) {
+    if (
+      this.aiStepping ||
+      !this.isHumanPlayer(playerId) ||
+      !command ||
+      typeof command !== 'object' ||
+      command.type === 'undo_last_action'
+    ) {
+      return undefined;
+    }
+    const phase = this.state.round.activePhase;
+    if (!['preparation', 'advance', 'action', 'battle'].includes(phase)) return undefined;
+    const runtime = this.state.abilityRuntime;
+    if (!runtime || runtime.pendingDecision) return undefined;
+    if (
+      (runtime.pendingOpponentCloseToOne?.length ?? 0) > 0 ||
+      runtime.pendingBattleCloseDrawPlayTransaction ||
+      runtime.pendingBattlefieldAttackOfferTransaction
+    ) {
+      return undefined;
+    }
+
+    const isResolveResponse = command.type === 'resolve_response';
+    if (isResolveResponse) {
+      if (runtime.responseWindows[0]?.controllerId !== playerId) return undefined;
+    } else {
+      if (this.priorityPlayer()?.id !== playerId) return undefined;
+      if (runtime.responseWindows.length > 0) return undefined;
+      if (
+        ![
+          'activate_ability',
+          'play_card',
+          'confirm_staged_attack',
+          'normal_move',
+          'skip_normal_move',
+          'complete_empty_regular_play',
+          'deploy_player',
+        ].includes(command.type)
+      ) {
+        return undefined;
+      }
+    }
+    if (
+      this.standardOutcome() ||
+      this.battleSettlementInProgress() ||
+      nitocrisBurialPending(this.state) ||
+      carmillaDeploymentAuthority(this.state)?.pending ||
+      tezcatS2Mode(this.state)?.collection ||
+      sionMoonRestartPlan(this.state) ||
+      matchReveal(this.state)
+    ) {
+      return undefined;
+    }
+    const ownSourceId = 'cardInstanceId' in command ? command.cardInstanceId : undefined;
+    const ownSourceCard = ownSourceId ? this.state.cards.find((c) => c.instanceId === ownSourceId) : undefined;
+    const sourceCardAlreadyPublic = Boolean(
+      ownSourceCard &&
+        ownSourceCard.ownerPlayerId === playerId &&
+        ownSourceCard.visibility.scope === 'public' &&
+        runtime.cardState[ownSourceCard.instanceId]?.faceDown !== true,
+    );
+    const snapshot =
+      (this.doIncremental ? cloneDoExecutionState(this.state, true) : undefined) ??
+      structuredClone(this.state);
+    copyOpponentCloseToOneServerAuthority(this.state, snapshot);
+    copyBattlefieldAttackOfferServerAuthority(this.state, snapshot);
+    copyBattleCloseDrawPlayServerAuthority(this.state, snapshot);
+    return {
+      playerId,
+      round: this.state.round.roundNumber,
+      phase,
+      fromResponseWindow: isResolveResponse,
+      sourceCardAlreadyPublic,
+      ignoreExposureId: sourceCardAlreadyPublic ? ownSourceId : undefined,
+      eventCount: runtime.events.length,
+      nativeLogCount: this.state.log.length,
+      sessionLogCount: this.logs.length,
+      processedMutationCount: this.doIncremental ? doProcessedMutationCount(runtime.processedEvents) : undefined,
+      exposureSnapshot: this.exposureLedgerSignature(this.state, sourceCardAlreadyPublic ? ownSourceId : undefined),
+      hiddenEventCount: this.state.eventPlacements.filter((e) => e.visibility.scope !== 'public').length,
+      revealedServantCount: Object.keys(runtime.revealedServants ?? {}).length,
+      battleResultsCount: this.state.battleResults.length,
+      randomState: runtime.randomState,
+      deckSignature: this.deckOrderSignature(this.state),
+      allCardsVisibility: this.allCardsVisibilitySignature(this.state),
+      visualEventCount: this.visualEvents.length,
+      state: snapshot,
+    };
+  }
+
+  private finalizeSafeUndoCheckpoint(
+    playerId: string,
+    command: AbilityCommand,
+    baseline: ReturnType<MatchSession['captureSafeUndoBaseline']>,
+    result: DispatchResult,
+  ): void {
+    if (!result.ok) return;
+    if (!baseline) {
+      this.safeUndoCheckpoint = null;
+      return;
+    }
+    const runtime = this.state.abilityRuntime;
+    const isCancelDecision = Boolean(
+      runtime?.pendingDecision && runtime.pendingDecision.controllerId === playerId,
+    );
+    // For resolve_response (e.g., clicking "发动响应" on Baghdad Battery), only offer
+    // cancel_decision when it opened a target/option window for this player.
+    if (baseline.fromResponseWindow && !isCancelDecision) {
+      this.safeUndoCheckpoint = null;
+      return;
+    }
+    if (
+      !runtime ||
+      this.standardOutcome() ||
+      this.battleSettlementInProgress() ||
+      this.state.round.roundNumber !== baseline.round ||
+      this.state.round.activePhase !== baseline.phase ||
+      (!isCancelDecision && this.priorityPlayer()?.id !== playerId) ||
+      (!isCancelDecision && runtime.responseWindows.length > 0) ||
+      runtime.hostRequests.length > 0 ||
+      (runtime.pendingPostBattleEvents?.length ?? 0) > 0 ||
+      (runtime.pendingOpponentCloseToOne?.length ?? 0) > 0 ||
+      runtime.pendingBattleCloseDrawPlayTransaction ||
+      runtime.pendingBattlefieldAttackOfferTransaction ||
+      this.state.battleResults.length !== baseline.battleResultsCount ||
+      nitocrisBurialPending(this.state) ||
+      carmillaDeploymentAuthority(this.state)?.pending ||
+      tezcatS2Mode(this.state)?.collection ||
+      sionMoonRestartPlan(this.state) ||
+      matchReveal(this.state)
+    ) {
+      this.safeUndoCheckpoint = null;
+      return;
+    }
+    if (runtime.pendingDecision && runtime.pendingDecision.controllerId !== playerId) {
+      this.safeUndoCheckpoint = null;
+      return;
+    }
+    const newEvents = runtime.events.slice(baseline.eventCount);
+    const leakedByEvent = newEvents.some((ev) =>
+      this.isInformationLeakEvent(ev, playerId, command, baseline.sourceCardAlreadyPublic),
+    );
+    const exposureChanged =
+      this.exposureLedgerSignature(this.state, baseline.ignoreExposureId) !== baseline.exposureSnapshot;
+    const hiddenEventsChanged =
+      this.state.eventPlacements.filter((e) => e.visibility.scope !== 'public').length !== baseline.hiddenEventCount;
+    const servantRevealed =
+      Object.keys(runtime.revealedServants ?? {}).length !== baseline.revealedServantCount;
+    const deckChanged = this.deckOrderSignature(this.state) !== baseline.deckSignature;
+    const randomConsumed = runtime.randomState !== baseline.randomState;
+    const visibilityChanged =
+      this.allCardsVisibilitySignature(this.state) !== baseline.allCardsVisibility;
+    if (
+      leakedByEvent ||
+      exposureChanged ||
+      hiddenEventsChanged ||
+      servantRevealed ||
+      deckChanged ||
+      randomConsumed ||
+      visibilityChanged ||
+      this.decisionRevealsPrivateCards(playerId)
+    ) {
+      this.safeUndoCheckpoint = null;
+      return;
+    }
+    const mode: 'cancel_decision' | 'undo_step' = isCancelDecision ? 'cancel_decision' : 'undo_step';
+    const newSessionLogs = this.logs.slice(baseline.sessionLogCount);
+    const hasSettledTableLog = newSessionLogs.some((entry) => {
+      if (
+        entry.type === 'player_deployed' ||
+        entry.type === 'deployment_bid_paid' ||
+        entry.type === 'workshop_deployment_mana_awarded' ||
+        entry.type === 'automatic_settlement'
+      ) {
+        return true;
+      }
+      if (entry.type === 'dispatch_ok' && entry.payload) {
+        const p = entry.payload;
+        const ownerFacts = (p.ownerTableJournal as { facts?: unknown } | undefined)?.facts;
+        const affected = p.affectedTableJournal as Record<string, unknown> | undefined;
+        return (
+          (Array.isArray(p.tableJournal) && p.tableJournal.length > 0) ||
+          (Array.isArray(ownerFacts) && ownerFacts.length > 0) ||
+          (Array.isArray(p.automaticReceipts) && p.automaticReceipts.length > 0) ||
+          (affected !== undefined &&
+            typeof affected === 'object' &&
+            Object.values(affected).some((list) => Array.isArray(list) && list.length > 0))
+        );
+      }
+      return false;
+    });
+    if (
+      mode === 'undo_step' &&
+      (runtime.events.length !== baseline.eventCount ||
+        this.state.log.length !== baseline.nativeLogCount ||
+        hasSettledTableLog)
+    ) {
+      this.safeUndoCheckpoint = null;
+      return;
+    }
+    if (
+      this.doIncremental &&
+      (runtime.events.length !== baseline.eventCount ||
+        this.state.log.length !== baseline.nativeLogCount ||
+        doProcessedMutationCount(runtime.processedEvents) !== baseline.processedMutationCount)
+    ) {
+      this.safeUndoCheckpoint = null;
+      return;
+    }
+    this.safeUndoCheckpoint = {
+      playerId,
+      round: baseline.round,
+      phase: baseline.phase,
+      mode,
+      labelZh: this.safeUndoLabelForCommand(command, mode),
+      ...(runtime.pendingDecision ? { decisionId: runtime.pendingDecision.id } : {}),
+      visualEventCount: baseline.visualEventCount,
+      actionLogIds: newSessionLogs.map((entry) => entry.id),
+      state: baseline.state,
+      expectedRevisionAfterAction: runtime.revision,
+    };
+  }
+
+  private canUndoLastAction(playerId: string): boolean {
+    const cp = this.safeUndoCheckpoint;
+    const runtime = this.state.abilityRuntime;
+    if (!cp || !runtime) return false;
+    if (
+      cp.playerId !== playerId ||
+      cp.round !== this.state.round.roundNumber ||
+      cp.phase !== this.state.round.activePhase ||
+      cp.expectedRevisionAfterAction !== runtime.revision ||
+      this.standardOutcome() ||
+      this.battleSettlementInProgress() ||
+      runtime.hostRequests.length > 0
+    ) {
+      return false;
+    }
+    if (cp.mode === 'cancel_decision') {
+      return Boolean(
+        runtime.pendingDecision &&
+        runtime.pendingDecision.id === cp.decisionId &&
+        runtime.pendingDecision.controllerId === playerId,
+      );
+    }
+    return (
+      this.priorityPlayer()?.id === playerId &&
+      runtime.responseWindows.length === 0 &&
+      !runtime.pendingDecision
+    );
+  }
+
+  private executeUndoLastAction(playerId: string): DispatchResult {
+    if (!this.canUndoLastAction(playerId)) {
+      return {
+        ok: false,
+        view: this.projectAbilityView(playerId),
+        events: [],
+        calculations: [],
+        rejection: { code: 'undo_unavailable', message: '当前操作已无法撤回' },
+      };
+    }
+    const cp = this.safeUndoCheckpoint!;
+    const currentRevision = this.state.abilityRuntime?.revision ?? 0;
+    const restored =
+      (this.doIncremental ? cloneDoExecutionState(cp.state, true) : undefined) ??
+      structuredClone(cp.state);
+    if (restored.abilityRuntime) {
+      if (this.doIncremental && this.state.abilityRuntime) {
+        // Safe because DO mode only creates a checkpoint when events/log/processedEvents are unchanged
+        restored.abilityRuntime.events = this.state.abilityRuntime.events;
+        restored.log = this.state.log;
+        restored.abilityRuntime.processedEvents = this.state.abilityRuntime.processedEvents;
+      }
+      copyOpponentCloseToOneServerAuthority(cp.state, restored);
+      synchronizeOpponentCloseToOneCurrentTrust(restored, this.persistenceScope);
+      copyBattlefieldAttackOfferServerAuthority(cp.state, restored);
+      copyBattleCloseDrawPlayServerAuthority(cp.state, restored);
+      restored.abilityRuntime.revision = currentRevision + 1;
+      this.cardMovementEventCursor = Math.min(
+        this.cardMovementEventCursor,
+        restored.abilityRuntime.events.length,
+      );
+    }
+    this.safeUndoCheckpoint = null;
+    this.rejection = undefined;
+    this.visualEvents = this.visualEvents.slice(0, cp.visualEventCount);
+    this.state = restored;
+    for (const id of cp.actionLogIds) {
+      this.cancelledLogIds.add(id);
+    }
+    this.record(
+      cp.mode === 'cancel_decision' ? 'decision_cancelled' : 'action_undone',
+      `${playerId}:${cp.labelZh}`,
+      {
+        playerId,
+        mode: cp.mode,
+        labelZh: cp.labelZh,
+        ...(cp.actionLogIds.length ? { cancelledLogIds: cp.actionLogIds } : {}),
+      },
+    );
+    this.checkpoint(cp.mode === 'cancel_decision' ? 'decision cancelled' : 'action undone');
+    return {
+      ok: true,
+      view: this.projectAbilityView(playerId),
+      events: [],
+      calculations: [],
+    };
+  }
+
   dispatchPlayerAction(playerId: string, command: AbilityCommand): DispatchResult {
     if (this.standardOutcome()) return { ok:false, view:this.projectAbilityView(playerId), events:[], calculations:[],
       rejection:{code:'match_complete',message:'The match has ended'} };
+    if (command?.type === 'undo_last_action') {
+      if (Object.keys(command).some((k) => k !== 'type')) {
+        return {
+          ok: false,
+          view: this.projectAbilityView(playerId),
+          events: [],
+          calculations: [],
+          rejection: { code: 'invalid_command', message: 'Invalid undo_last_action command payload' },
+        };
+      }
+      return this.executeUndoLastAction(playerId);
+    }
+    const undoBaseline = this.captureSafeUndoBaseline(playerId, command);
+    const result = this.dispatchPlayerActionCore(playerId, command);
+    this.finalizeSafeUndoCheckpoint(playerId, command, undoBaseline, result);
+    if (result.ok) {
+      return { ...result, view: this.projectAbilityView(playerId) };
+    }
+    return result;
+  }
+
+  private dispatchPlayerActionCore(playerId: string, command: AbilityCommand): DispatchResult {
     if (isRoundEndHandLimitDecision(this.state.abilityRuntime?.pendingDecision)) return this.submitRoundEndHandDiscard(playerId,command);
     if (isFouRescueDecision(this.state.abilityRuntime?.pendingDecision)) return this.submitFouRescue(playerId,command);
     if (nitocrisBurialPending(this.state) || (command?.type==='choose_target' && command.decisionId?.startsWith(NITO_MAGIC_CHOICE))) return this.submitNitocrisBurial(playerId,command);
@@ -4125,8 +4657,12 @@ export class MatchSession {
     }
     const view = this.projectSessionView(nativeView);
     const deploymentActions = this.legalDeploymentActions(playerId);
-    return deploymentActions.length
-      ? { ...view, legalActions: [...deploymentActions, ...view.legalActions] }
+    const undoActions: LegalAction[] =
+      this.canUndoLastAction(playerId) && this.safeUndoCheckpoint
+        ? [{ type: 'undo_last_action', mode: this.safeUndoCheckpoint.mode, labelZh: this.safeUndoCheckpoint.labelZh }]
+        : [];
+    return deploymentActions.length || undoActions.length
+      ? { ...view, legalActions: [...deploymentActions, ...view.legalActions, ...undoActions] }
       : view;
   }
 
@@ -4928,6 +5464,7 @@ export class MatchSession {
 
   advanceToNextDecision(): void {
     if (this.standardOutcome()) return;
+    this.safeUndoCheckpoint = null;
     if(nitocrisBurialPending(this.state))return;
     if (carmillaDeploymentAuthority(this.state)?.pending || carmillaDeploymentAuthority(this.state)?.locked ||
         this.state.abilityRuntime?.pendingDecision || this.state.abilityRuntime?.responseWindows.length || this.pendingHostDirectives().length || battleDrawnPhaseWindow(this.state)) return;
@@ -5955,7 +6492,9 @@ export class MatchSession {
   }
 
   private recentTableLogs(viewerId:string):MatchSessionLogEntry[] {
-    const lastRaw=this.logs.slice(-80);
+    const cancelledIds = this.cancelledLogIds;
+    const notCancelled = (entry: MatchSessionLogEntry) => !cancelledIds.has(entry.id);
+    const lastRaw=this.logs.slice(-80).filter(notCancelled);
     const reset=(entry:MatchSessionLogEntry)=>entry.type==='replay_restored'||entry.type==='round_restarted';
     if (lastRaw.some(reset)) return lastRaw;
     // A reconnect still gets its last 80 diagnostics, plus a bounded near-term history of
@@ -5965,10 +6504,11 @@ export class MatchSession {
     const tableKinds=new Set(['battle_resolved','battle_scored','recon_reward_scored','event_placed','event_revealed',
       'situation_applied','player_deployed','deployment_bid_paid','nitocris_event_buried','reaction_counter_changed',
       'automatic_settlement','cards_drawn','round_cards_discarded','standard_round_end_resolved']);
-    const first=Math.max(0,this.logs.length-lastRaw.length-4096);
-    for (let i=this.logs.length-lastRaw.length-1;i>=first&&backfill.length<120;i--) {
+    const first=Math.max(0,this.logs.length-80-4096);
+    for (let i=this.logs.length-80-1;i>=first&&backfill.length<120;i--) {
       const entry=this.logs[i]!;
       if (entry.round<minRound || reset(entry)) break;
+      if (cancelledIds.has(entry.id)) continue;
       const ownerHistory=entry.payload?.ownerTableJournal as {viewerId?:unknown;facts?:unknown}|undefined;
       if (entry.type==='dispatch_ok' && (
           Array.isArray(entry.payload?.tableJournal)&&entry.payload.tableJournal.length>0 ||
@@ -6203,6 +6743,9 @@ export class MatchSession {
       battleHistory: structuredClone(this.battleHistory),
       ...(this.stopReason ? { stopReason: this.stopReason } : {}),
       ...(this.rejection ? { rejection: structuredClone(this.rejection) } : {}),
+      ...(this.safeUndoCheckpoint && this.canUndoLastAction(this.safeUndoCheckpoint.playerId)
+        ? { safeUndoCheckpoint: structuredClone(this.safeUndoCheckpoint) }
+        : {}),
     };
     return {
       ...snapshot,
@@ -6215,6 +6758,7 @@ export class MatchSession {
   }
 
   consumeDirective(id: string): boolean {
+    this.safeUndoCheckpoint = null;
     const outcome = this.standardOutcome();
     if (outcome?.reason === 'morgan_ideal' || outcome?.reason === 'saber_excalibur' ||
         outcome?.reason === 'alien_fantasy_tree' || outcome?.kind === 'co_winners') return false;
@@ -6241,8 +6785,15 @@ export class MatchSession {
     return true;
   }
 
+  installRestoredSafeUndoMetadata(logs: readonly MatchSessionLogEntry[], checkpoint?: SafeUndoCheckpointRecord): void {
+    this.cancelledLogIds = collectCancelledLogIds(logs);
+    this.safeUndoCheckpoint = checkpoint ? structuredClone(checkpoint) : null;
+  }
+
   /** Install executable metadata only after the caller has validated the saved state. */
   installRestoredState(state: GameState): void {
+    this.safeUndoCheckpoint = null;
+    this.cancelledLogIds.clear();
     this.state = state;
     this.cardMovementEventCursor = state.abilityRuntime?.events.length ?? 0;
     this.visualEvents = [];
@@ -6290,6 +6841,7 @@ export class MatchSession {
     this.installRestoredState(candidateState);
     if (!actionTurnProgress(this.state, this.humanPlayerId)) initializeActionTurns(this.state);
     this.logs = candidateLogs;
+    this.cancelledLogIds = collectCancelledLogIds(this.logs);
     // B1: Restore exact checkpoint visualEventSeq independently of logs.length (preserve v1 wire snapshot bytes).
     const savedVisualSeq = this.visualEventSeqByCheckpoint.get(checkpointId);
     if (savedVisualSeq !== undefined) {
@@ -8624,6 +9176,9 @@ export function restoreMatchSession(
       !Number.isSafeInteger(snapshot.maxActionsPerPlayer) || snapshot.maxActionsPerPlayer < 1 ||
       (snapshot.stopReason !== undefined && (typeof snapshot.stopReason !== 'string' || !validPauseReasons.has(snapshot.stopReason))) ||
       (snapshot.rejection !== undefined && !isRestoreRejection(snapshot.rejection)) ||
+      (snapshot.safeUndoCheckpoint !== undefined &&
+        (!isRestoreSafeUndoCheckpointMeta(snapshot.safeUndoCheckpoint) ||
+          !isRestoreGameState(snapshot.safeUndoCheckpoint.state, restorePackKind, packMemo, true))) ||
       !isRestoreDeferredBattleProvenance(snapshot.state, snapshot.battleHistory, snapshot.logs)) {
     throw new Error('Invalid MatchSession snapshot container');
   }
@@ -8752,6 +9307,7 @@ export function restoreMatchSession(
     initializeActionTurns(candidateState);
   }
   session.logs = structuredClone(snapshot.logs);
+  session.installRestoredSafeUndoMetadata(session.logs, snapshot.safeUndoCheckpoint);
   session.replay = structuredClone(snapshot.replay);
   session.installRestoredReplaySnapshots(snapshot.replaySnapshots);
   session.battleHistory = structuredClone(snapshot.battleHistory);

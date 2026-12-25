@@ -36,7 +36,7 @@ function evaluate(ctx: Context, offer: LegalAction, compareRoutes: boolean): Cho
 
 /** A pass is a Session operation, not an interpreter response or a way around mandatory play. */
 function offers({ view, playerId, config }: AiDecisionInput) {
-  const all = view.legalActions;
+  const all = view.legalActions.filter(a => a.type !== 'undo_last_action');
   const targets = all.filter(a => a.type === 'choose_target');
   if (view.pendingDecision || targets.length) return { mandatory: true, actions: targets };
   if (view.responseWindow || all.some(a => a.type === 'resolve_response' || a.type === 'decline_this_window')) {
