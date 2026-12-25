@@ -400,10 +400,19 @@ function V3SessionTableInner({
   const [autoFollowPriority, setAutoFollowPriority] = useState<boolean>(
     !sandboxMode && !isSoloMode && !isTransportDriven,
   );
-  const [tableNotice, setTableNotice] = useState<{ kind: 'local' | 'command_rejection'; message: string } | null>(null);
-  const commandRejection = tableNotice?.kind === 'command_rejection' ? tableNotice.message : undefined;
+  const [tableNotice, setTableNotice] = useState<{ kind: 'local'; message: string } | null>(null);
+  const [commandRejectionNotice, setCommandRejectionNotice] = useState<{ id: number; message: string } | null>(null);
+  const rejectionSeqRef = useRef(0);
+  const commandRejection = commandRejectionNotice?.message;
   const setCommandRejection = (message: string | null) =>
-    setTableNotice(message === null ? null : { kind: 'command_rejection', message });
+    setCommandRejectionNotice(message === null ? null : { id: ++rejectionSeqRef.current, message });
+  useEffect(() => {
+    if (!commandRejectionNotice) return;
+    const timer = window.setTimeout(() => {
+      setCommandRejectionNotice((current) => (current?.id === commandRejectionNotice.id ? null : current));
+    }, 4500);
+    return () => window.clearTimeout(timer);
+  }, [commandRejectionNotice]);
   const [revision, setRevision] = useState<number>(0);
   const tabPanelId = React.useId();
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -685,7 +694,12 @@ function V3SessionTableInner({
     if (!fixture || !vm) return;
     const selfPlayer = fixture.players.find((p) => p.isSelf) ?? fixture.players[0]!;
     const partitionedResiduals = partitionResidualCards(fixture.cards, selfPlayer.id);
-    const skillCards = new Set([...fixture.self.skills, ...(fixture.self.masterSkills ?? []), ...(fixture.self.unclassifiedSkills ?? []), ...(fixture.self.ascensionSkills ?? [])].filter(id => {
+    const skillCards = new Set([
+      ...fixture.self.skills,
+      ...(fixture.self.masterSkills ?? []),
+      ...(fixture.self.unclassifiedSkills ?? []),
+      ...(fixture.self.ascensionSkills ?? []).filter(id => vm.cardsById.get(id)?.zone === 'skill'),
+    ].filter(id => {
       const card = vm.cardsById.get(id);
       return card && card.cardType !== '衍生说明' && !isCardExhaustedForMatch(card);
     }));
@@ -725,6 +739,7 @@ function V3SessionTableInner({
   React.useLayoutEffect(() => {
     setCardFeedback(null);
     setSettlementBadge(null);
+    setCommandRejection(null);
     setInspectedCard(null);
     setIntelSeatPlayerId(null);
     setSpecialDeckModalOpen(false);
@@ -734,6 +749,14 @@ function V3SessionTableInner({
     setSelectedBattlefieldId(null);
     setTraceHighlight(null);
   }, [panelScope]);
+  const prevFocusKeyRef = useRef(focusKey);
+  React.useLayoutEffect(() => {
+    const prev = prevFocusKeyRef.current;
+    prevFocusKeyRef.current = focusKey;
+    if (focusKey && focusKey !== prev) {
+      setCommandRejection(null);
+    }
+  }, [focusKey]);
   const [playedCues,setPlayedCues]=useState<{scope:string; effects:readonly PresentationEffect[]}>();
   const playedEffects=playedCues?.scope===visualScope ? playedCues.effects : [];
   const playedSources=playedCues?.scope===visualScope ? playedCues.effects.flatMap(e=>e.source?[e.source]:[]) : [];
@@ -883,16 +906,52 @@ function V3SessionTableInner({
   const interactionScope = projectedInteractionScope(projection, activeConnectionGeneration);
   const liveScope = useRef(interactionScope);
   const lastRemoteAction = useRef<{requestId:string; scope:string; cardId?:string} | null>(null);
-  React.useLayoutEffect(() => {
-    liveScope.current = interactionScope;
+  const submitTimeoutRef = useRef<number | null>(null);
+  const isResyncingRef = useRef(false);
+  const resyncTimeoutRef = useRef<number | null>(null);
+  const clearSubmitLock = (expectedRequestId?: string) => {
+    if (expectedRequestId && lastRemoteAction.current?.requestId !== expectedRequestId) return;
+    if (submitTimeoutRef.current !== null) {
+      window.clearTimeout(submitTimeoutRef.current);
+      submitTimeoutRef.current = null;
+    }
     lastRemoteAction.current = null;
     setIsSubmitting(false);
-    setTableNotice(current => current?.kind === 'command_rejection' ? null : current);
+  };
+  const clearResyncLock = () => {
+    if (resyncTimeoutRef.current !== null) {
+      window.clearTimeout(resyncTimeoutRef.current);
+      resyncTimeoutRef.current = null;
+    }
+    isResyncingRef.current = false;
+  };
+  const triggerRevisionResync = () => {
+    if (isResyncingRef.current) return;
+    isResyncingRef.current = true;
+    const syncRequestId = 'resync-' + Date.now() + '-' + ++localUiEventSeqRef.current;
+    if (roomSession) {
+      roomSession.dispatch({ type: 'client:request_projection', requestId: syncRequestId });
+    } else if (remoteClient) {
+      remoteClient.send({ type: 'client:request_projection', requestId: syncRequestId });
+    }
+    resyncTimeoutRef.current = window.setTimeout(() => {
+      isResyncingRef.current = false;
+      resyncTimeoutRef.current = null;
+    }, 5000);
+  };
+  React.useLayoutEffect(() => {
+    liveScope.current = interactionScope;
+    clearSubmitLock();
+    clearResyncLock();
     setSelectedTargetsByWindow({});
     setModePopoverCardId(null);
     setPickedCard(null);
     pointerDownRef.current = null;
   }, [interactionScope, remoteClient, roomSession, panelScope]);
+  useEffect(() => () => {
+    clearSubmitLock();
+    clearResyncLock();
+  }, []);
 
   const canSubmit = () => projection.status === 'running' && projection.viewer.role !== 'spectator' &&
     liveScope.current === interactionScope && Boolean(projection.match);
@@ -905,6 +964,10 @@ function V3SessionTableInner({
       setCommandRejection(roomSession?.mode === 'local' ? '本地引擎准备中，请稍候' : '连接恢复后请重新操作');
       return;
     }
+    if (isResyncingRef.current) {
+      setCommandRejection('正在同步最新对局状态，请稍候');
+      return;
+    }
     const latestProjection = roomSession ? roomSession.projection : remoteClient?.projection;
     if (!canSubmit() || lastRemoteAction.current ||
         (latestProjection && projectedInteractionScope(latestProjection, activeConnectionGeneration) !== interactionScope)) return;
@@ -912,6 +975,11 @@ function V3SessionTableInner({
     lastRemoteAction.current = { requestId, scope: interactionScope, cardId };
     setIsSubmitting(true);
     setCommandRejection(null);
+    submitTimeoutRef.current = window.setTimeout(() => {
+      if (lastRemoteAction.current?.requestId !== requestId) return;
+      clearSubmitLock(requestId);
+      setCommandRejection('请求超时，请确认网络状态后重试');
+    }, 8000);
     return requestId;
   };
 
@@ -952,7 +1020,6 @@ function V3SessionTableInner({
       if (!requestId) return;
       const expectedRevision = projection.match?.view.revision ?? 0;
       roomSession.dispatch({ type: 'client:dispatch_command', requestId, command: cmd, expectedRevision });
-      setCommandRejection(null);
       return;
     }
 
@@ -961,7 +1028,6 @@ function V3SessionTableInner({
       if (!requestId) return;
       const expectedRevision = projection.match?.view.revision ?? 0;
       remoteClient.send({ type: 'client:dispatch_command', requestId, command: cmd, expectedRevision });
-      setCommandRejection(null);
       return;
     }
 
@@ -1110,7 +1176,6 @@ function V3SessionTableInner({
       if (!requestId) return;
       const expectedRevision = projection.match?.view.revision ?? 0;
       roomSession.dispatch({ type: 'client:end_turn', requestId, expectedRevision });
-      setCommandRejection(null);
       return;
     }
     if (isRemoteMode && remoteClient) {
@@ -1118,7 +1183,6 @@ function V3SessionTableInner({
       if (!requestId) return;
       const expectedRevision = projection.match?.view.revision ?? 0;
       remoteClient.send({ type: 'client:end_turn', requestId, expectedRevision });
-      setCommandRejection(null);
       return;
     }
     if (!room) return;
@@ -1140,14 +1204,12 @@ function V3SessionTableInner({
       const requestId = beginRemoteSubmission();
       if (!requestId) return;
       roomSession.dispatch({ type: 'client:consume_directive', requestId, directiveId });
-      setCommandRejection(null);
       return;
     }
     if (isRemoteMode && remoteClient) {
       const requestId = beginRemoteSubmission();
       if (!requestId) return;
       remoteClient.send({ type: 'client:consume_directive', requestId, directiveId });
-      setCommandRejection(null);
       return;
     }
     if (!room) return;
@@ -1229,6 +1291,9 @@ function V3SessionTableInner({
         setSessionAiCue(event.cue);
         return;
       }
+      if (event.type === 'projection') {
+        clearResyncLock();
+      }
       const pending = lastRemoteAction.current;
       if (
         !pending ||
@@ -1239,9 +1304,11 @@ function V3SessionTableInner({
       ) {
         return;
       }
-      lastRemoteAction.current = null;
-      setIsSubmitting(false);
+      clearSubmitLock(pending.requestId);
       if (event.type !== 'error') return;
+      if (event.code === 'REVISION_MISMATCH') {
+        triggerRevisionResync();
+      }
       setCommandRejection(event.message);
       if (pending.cardId) setCardFeedback({ cardId: pending.cardId, message: event.message });
       emitSettlementBadge('不可用', { cardId: pending.cardId, reason: event.message });
@@ -1249,12 +1316,17 @@ function V3SessionTableInner({
   }, [roomSession]);
 
   useEffect(() => remoteClient?.subscribe(message => {
+    if (message.type === 'server:projection') {
+      clearResyncLock();
+    }
     const pending = lastRemoteAction.current;
     if (!pending || pending.scope !== liveScope.current || message.type === 'server:room_event' ||
         message.requestId !== pending.requestId) return;
-    lastRemoteAction.current = null;
-    setIsSubmitting(false);
+    clearSubmitLock(pending.requestId);
     if (message.type !== 'server:error') return;
+    if (message.code === 'REVISION_MISMATCH') {
+      triggerRevisionResync();
+    }
     setCommandRejection(message.message);
     if (pending.cardId) setCardFeedback({cardId: pending.cardId, message:message.message});
     emitSettlementBadge('不可用', {cardId:pending.cardId, reason:message.message});
@@ -1832,14 +1904,19 @@ function V3SessionTableInner({
   const legalDecisionTargetSet = new Set<string>(activePendingDecision?.candidates ?? []);
 
   const toggleDecisionCandidate = (windowId: string, candidateId: string, max = 1) => {
-    if (lastRemoteAction.current) return;
+    if (lastRemoteAction.current || isResyncingRef.current) return;
     setSelectedTargetsByWindow((prev) => {
       const current = prev[windowId] ?? [];
-      const next = current.includes(candidateId)
-        ? current.filter((id) => id !== candidateId)
-        : max <= 1
-          ? [candidateId]
-          : [...current, candidateId].slice(0, max);
+      if (current.includes(candidateId)) {
+        return { ...prev, [windowId]: current.filter((id) => id !== candidateId) };
+      }
+      if (max <= 0) return prev;
+      const sep = candidateId.indexOf('::');
+      const prefix = sep > 0 ? candidateId.slice(0, sep + 2) : undefined;
+      const base = prefix ? current.filter((id) => !id.startsWith(prefix)) : current;
+      const next = max === 1
+        ? [candidateId]
+        : [...base, candidateId].slice(0, max);
       return { ...prev, [windowId]: next };
     });
   };
@@ -2839,7 +2916,9 @@ function V3SessionTableInner({
                             {fieldCards.map((fc) => {
                               const isFaceDown = isHiddenSecretCard(fc) || fc.name === '暗置卡';
                               const fieldAction = [...owners.phase, ...owners.residual].find(
-                                (a) => a.sourceCardInstanceId === fc.instanceId && a.backendCommand?.type === 'activate_ability',
+                                (a) => a.sourceCardInstanceId === fc.instanceId &&
+                                  a.backendCommand?.type === 'activate_ability' &&
+                                  !a.backendCommand.variableCosts?.length,
                               );
                               return (
                                 <div key={fc.instanceId} className="v3-location-field-chip">
@@ -2959,6 +3038,11 @@ function V3SessionTableInner({
                                       motion={vfxSpeedScale > 0}
                                       settlementLabel={cardBadge?.label}
                                       onInspect={(inspected) => setInspectedCard(inspected)}
+                                      onToggleTarget={
+                                        primaryTargetWindow && legalDecisionTargetSet.has(cid)
+                                          ? (id) => toggleDecisionCandidate(primaryTargetWindow.id, id, primaryTargetWindow.max ?? 1)
+                                          : undefined
+                                      }
                                     />
                                   );
                                 })}

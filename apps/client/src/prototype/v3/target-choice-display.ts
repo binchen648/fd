@@ -117,12 +117,20 @@ export function targetChoiceLabel(candidate: Candidate, index: number, cards?: C
   // authoritative payload, but never the label, ID, image or private metadata.
   const face = interactionFace(card, viewer);
   if (candidate.kind === 'card') {
+    const rawLabel = candidate.label?.trim();
+    const isAuthorizedController = !!viewer && win?.controllerId === viewer;
+    const isSafeChineseLabel = !!rawLabel && rawLabel !== candidate.id && /\p{Script=Han}/u.test(rawLabel) &&
+      rawLabel !== '暗置卡' && rawLabel !== '暗置牌';
     // Opening exposes only these unordered deck candidates to their chooser,
-    // not their physical faces in the general table projection.
-    const openingLabel = candidate.label?.trim();
-    if (candidate.zone === 'deck' && openingLabel && openingLabel !== candidate.id && /\p{Script=Han}/u.test(openingLabel) &&
+    // even when a hidden placeholder exists in table cards.
+    if (candidate.zone === 'deck' && isSafeChineseLabel &&
         authorizedChoiceAbility(win, cards, viewer) === 'goredolf.opening' &&
-        cards?.get(win?.sourceCardInstanceId ?? '')?.definitionId === 'master.goredolf.skill.s1') return openingLabel;
+        cards?.get(win?.sourceCardInstanceId ?? '')?.definitionId === 'master.goredolf.skill.s1') return rawLabel;
+    // Non-table zones (independent_deck auction / definition_side_deck)
+    // are omitted from general table view.cards; trust server label only when the card is absent
+    // from table cards and the current viewer is the authorized decision controller.
+    if (!card && isAuthorizedController && isSafeChineseLabel &&
+        (candidate.zone === 'independent_deck' || candidate.zone === 'definition_side_deck')) return rawLabel;
     // The option label may have been built from an unredacted physical ID.
     // The current viewer's face, never that label, authorizes showing a name.
     return face && face.instanceId === candidate.id && face.name !== face.instanceId &&
@@ -137,7 +145,16 @@ export function targetChoiceLabel(candidate: Candidate, index: number, cards?: C
     if (specific) return specific;
   }
   const label = candidate.label?.trim();
-  return !label || label === candidate.id ? '选项 ' + (index + 1) : label;
+  if (!label) return '选项 ' + (index + 1);
+  if (label === candidate.id) {
+    const canShowChineseOption =
+      (!win?.controllerId || (!!viewer && win.controllerId === viewer)) &&
+      (!win?.sourceCardInstanceId || Boolean(interactionFace(cards?.get(win.sourceCardInstanceId), viewer)));
+    return canShowChineseOption && /^[\p{Script=Han}]+(?:[·、/\s-][\p{Script=Han}]+)*$/u.test(label)
+      ? label
+      : '选项 ' + (index + 1);
+  }
+  return label;
 }
 
 // A receipt may retain private presentation strings after its physical source
