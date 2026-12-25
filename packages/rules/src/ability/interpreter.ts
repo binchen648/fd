@@ -237,7 +237,7 @@ import { projectPlayerActiveEffects } from './player-active-effects';
 import {initializeEraCycle,prepareEraCycle,currentEraValue,qualifiesForExpansion,takeExpansion,currentIndiaCycle,publicIndiaId,printedIndiaSlotId,indiaAgeForRound,indiaEventDefinition,indiaAttribute,indiaOpponentImmune,INDIA_IMMUNITY_ABILITY,INDIA_JUDGMENT_ABILITY,INDIA_MILK_ABILITY,cycleDefinitions,INDIA_REMOVAL_ABILITY,INDIA_VOID_ABILITY,INDIA_FORCE_ABILITY,INDIA_REMOVAL_EFFECT,INDIA_FORCE_EFFECT,isIndiaEventMarker} from './peperoncino-era-cycle';
 import {isIndiaCycleInstall,isIndiaCycleRemoval,isIndiaForceExpansion} from './loader';
 
-import { OKITA_HAORI, OKITA_HAORI_ABILITY, OKITA_WEAKNESS, isBattleWinnerForecast, isAdvanceEndLocationDiscard, isOkitaHaoriSchedule, isOkitaSincerityFlag, isOkitaWeaknessRules, ATALANTA_BOAR, ATALANTA_INDEPENDENT, ATALANTA_SERVANT, isAtalantaBoarResidual, GIL_BABYLON_ATTRIBUTES, GIL_BABYLON_CHOICE as BABYLON_CHOICE, isGilBabylonChoiceCost } from './loader';
+import { OKITA_HAORI, OKITA_HAORI_ABILITY, OKITA_WEAKNESS, isBattleWinnerForecast, isAdvanceEndLocationDiscard, isOkitaHaoriSchedule, isOkitaSincerityFlag, isOkitaWeaknessRules, ATALANTA_BOAR, ATALANTA_SERVANT, isAtalantaBoarResidual, GIL_BABYLON_ATTRIBUTES, GIL_BABYLON_CHOICE as BABYLON_CHOICE, isGilBabylonChoiceCost } from './loader';
 import { ENKIDU_ENUMA, ENKIDU_ENUMA_OPTION, ENKIDU_ENUMA_COMPANION, ENKIDU_ENUMA_DOUBLE, ENKIDU_ENUMA_LOCK, isEnkiduEnuma } from './loader';
 import { ENKIDU_ARMAMENT_CARD, ENKIDU_ARMAMENT_HAND, ENKIDU_ARMAMENT_STACK, ENKIDU_ARMAMENT_STACK_EFFECT, ENKIDU_ARMAMENT_DISCARD, ENKIDU_ARMAMENT_PREFIX, ENKIDU_ARMAMENT_DISCARD_EFFECT, isEnkiduArmamentDiscard, isEnkiduArmamentStack } from './loader';
 
@@ -1033,6 +1033,40 @@ function isFaceUpOpponentSkillAtControllerLocation(s: GameState, controllerId: s
   return queryIsFaceUpOpponentSkillAtControllerLocation(s, controllerId, candidate, visibilityReads);
 }
 
+const SION_NEW_CHALDEA_INDEPENDENT = 'master.sion.skill.new-chaldea.independent-action';
+const SION_NEW_CHALDEA_CONCEALMENT = 'master.sion.skill.new-chaldea.concealment';
+const SION_NEW_CHALDEA_BERSERKER = 'master.sion.skill.new-chaldea.berserker';
+
+function isIndependentActionCard(s: GameState, candidate: CardInstance): boolean {
+  const def = definition(s, candidate.instanceId);
+  return candidate.definitionId === SION_ARCHER_EX ||
+    candidate.definitionId === SION_NEW_CHALDEA_INDEPENDENT ||
+    (commonClassSkillDefinitionIds.has(candidate.definitionId) &&
+      (def?.name === '单独行动' || (typeof def?.name === 'string' && def.name.startsWith('单独行动（'))));
+}
+
+function isBerserkerNamedCard(_s: GameState, candidate: CardInstance): boolean {
+  return candidate.definitionId === 'card.x-berserker' ||
+    candidate.definitionId === SION_BERSERKER_EX ||
+    candidate.definitionId === SION_NEW_CHALDEA_BERSERKER;
+}
+
+function isPresenceConcealmentCard(s: GameState, candidate: CardInstance): boolean {
+  const def = definition(s, candidate.instanceId);
+  return candidate.definitionId === 'servant.kotarou.skill.sc-kotarou-1' ||
+    candidate.definitionId === SION_ASSASSIN_EX ||
+    candidate.definitionId === SION_NEW_CHALDEA_CONCEALMENT ||
+    (commonClassSkillDefinitionIds.has(candidate.definitionId) &&
+      (def?.name === '气息遮断' || (typeof def?.name === 'string' && def.name.startsWith('气息遮断（'))));
+}
+
+function matchesCardIdOrAlias(s: GameState, candidate: CardInstance, cardId: string): boolean {
+  if (candidate.definitionId === cardId) return true;
+  if (LUCK_IDS.includes(cardId) && hasStoryLuck(s, candidate.instanceId)) return true;
+  if (cardId === 'servant.euryale.skill.sc-euryale-1' && isIndependentActionCard(s, candidate)) return true;
+  return false;
+}
+
 function constraint(s: GameState, ctx: EffectContext, candidate: CardInstance, c: RuleNode): boolean {
   const d = runtime(s).pack.cards[candidate.definitionId];
   switch (c.type) {
@@ -1045,10 +1079,8 @@ function constraint(s: GameState, ctx: EffectContext, candidate: CardInstance, c
       try { return baseCardPower(s, candidate.instanceId).value <= Number(c.value); }
       catch (error) { if (error instanceof RuleRejection && error.code === 'uninitialized_card_value') return false; throw error; }
     }
-    case 'has_card_id': return candidate.definitionId === c.cardId ||
-      (LUCK_IDS.includes(str(c.cardId)) && hasStoryLuck(s,candidate.instanceId));
-    case 'not_card_id': return candidate.definitionId !== c.cardId &&
-      !(LUCK_IDS.includes(str(c.cardId)) && hasStoryLuck(s,candidate.instanceId));
+    case 'has_card_id': return matchesCardIdOrAlias(s, candidate, str(c.cardId));
+    case 'not_card_id': return !matchesCardIdOrAlias(s, candidate, str(c.cardId));
     case 'distinct_battle_attack_name_from_previous': {
       const v=modeState(s).izouSwords?.[ctx.sourceCardId];
       return candidate.zone==='attack_area'&&active(s,candidate.instanceId)&&!runtime(s).cardState[candidate.instanceId]?.faceDown&&isAttack(d)&&
@@ -3884,7 +3916,8 @@ function fierceMarchDiscount(s: GameState, ctx: EffectContext, effect: RuleNode 
       ability.effects.length !== 2 || ability.effects[0]?.type !== 'draw_cards' ||
       ability.effects[0]?.count !== 1 || ability.effects[1]?.type !== 'play_selected_cards' ||
       ability.effects[1]?.target !== 'play-cards' || ability.effects[1]?.face === 'face_down') return 0;
-  return s.cards.find(entry => entry.instanceId === instanceId)?.definitionId === 'card.x-berserker' ? 1 : 0;
+  const targetCard = s.cards.find(entry => entry.instanceId === instanceId);
+  return targetCard && isBerserkerNamedCard(s, targetCard) ? 1 : 0;
 }
 
 /** Printed "play two" is not optional when a legal pair can be paid. */
@@ -4922,9 +4955,16 @@ function condition(s: GameState, ctx: EffectContext, c: RuleNode): boolean {
           runtime(s).battleTerminalRefundEventId !== expected) return false;
       return s.cards.some(physical => {
         if (physical.controllerPlayerId !== p.id || physical.ownerPlayerId !== p.id ||
-            physical.definitionId !== 'servant.kotarou.skill.sc-kotarou-1') return false;
-        const ability = definition(s, physical.instanceId)?.abilities.find(a => a.id === 'sc-kotarou-1.presence-concealment');
-        return !!ability && (runtime(s).abilityUsage[abilityUsageKey(s, physical.instanceId, ability, 'per_round')] ?? 0) > 0;
+            !isPresenceConcealmentCard(s, physical)) return false;
+        const abilities = definition(s, physical.instanceId)?.abilities ?? [];
+        const r = runtime(s);
+        return abilities.some(ability =>
+          (ability.id === 'sc-kotarou-1.presence-concealment' ||
+            ability.id === 'sion.new-chaldea.concealment.1' ||
+            ability.id === 'sion.s10.execution') &&
+          ((r.abilityUsage[abilityUsageKey(s, physical.instanceId, ability, 'per_round')] ?? 0) > 0 ||
+            r.usedAbilities[phaseAbilityUseKey(s, physical.instanceId, ability.id)] === s.round.roundNumber),
+        );
       });
     }
     case 'edison_wfd_has_battle_magic': {
@@ -6884,7 +6924,7 @@ function canActivate(s: GameState, sourceId: string, a: AuthoringAbility, event?
 
   if (a.id === MORDRED_HELM_PLAY &&
       (event || !mordredHelmReady(s, sourceId, a) || !mordredHelmCandidates(s, sourceId).length)) return false;
-  if (a.kind==='phase_action' && definition(s,sourceId)?.id===ATALANTA_INDEPENDENT &&
+  if (a.kind==='phase_action' && isIndependentActionCard(s, card(s, sourceId)) &&
       atalantaOpenBoar(s,card(s,sourceId).controllerPlayerId).length > 0) return false;
   if ((a.kind==='phase_action' || (a.kind==='passive' && a.activation.phase) || isVoluntaryAbilityUse(a)) &&
       (noblePhantasmBound(s,card(s,sourceId).controllerPlayerId,sourceId) ||
@@ -8157,7 +8197,7 @@ function playFailure(s: GameState, p: string, sourceId: string, faceDown = false
   if (SION_TRAINING_CARDS.includes(c.definitionId)) return 'activation_only';
   if (isNurseryGriefSource(s, sourceId) && (faceDown || phase(s) !== 'action' ||
       !nurseryGriefBasicOptions(s, p, []).length || !nurseryGriefRecipientOptions(s, p).length)) return 'play_requirement';
-  if (d.id===ATALANTA_INDEPENDENT && atalantaOpenBoar(s,p).length > 0) return 'play_forbidden';
+  if (isIndependentActionCard(s, c) && atalantaOpenBoar(s,p).length > 0) return 'play_forbidden';
   if (d.id===ATALANTA_BOAR && d.abilities.some(a=>isAtalantaBoarResidual(a,d.id)) &&
       (faceDown || originForNamedBoar(s,c).playerId !== p)) return 'play_requirement';
   if (isGilBabylonSource(s, sourceId) && (faceDown || phase(s) !== 'action' || ignoreTiming)) return 'play_requirement';
