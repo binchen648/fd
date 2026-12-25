@@ -7302,7 +7302,7 @@ function canActivateWithAvailableValues(s: GameState, sourceId: string, a: Autho
   if (isFujinoRepair && !canRepairFujinoWarp(s, sourceId, a)) return false;
   if (a.activation.requiresSourceState === 'active' && !committedPhaseTerminal && !isActiveAbilitySource(s, sourceId) && !innateKaynethRetention && !innateAssassinLoss && !innateSakuraMud &&
       !isOwnCloseTrigger && !canRepairFujinoWarp(s,sourceId,a) && !retainedAmorEliminationSource(s,sourceId,a,event) &&
-      !nativeMixedSkillSource(s,sourceId,a)) return false;
+      !nativeMixedSkillSource(s,sourceId,a) && !committedOzyTempleReturn(s,card(s,sourceId),a,event)) return false;
   if (isAcceptedPreBattleDefeatAbility(a, 'compiled')) {
     const controller = player(s, card(s, sourceId).controllerPlayerId);
     if (controller.status !== 'active' || !isBattlefield(s, controller.locationId)) return false;
@@ -7315,6 +7315,7 @@ function canActivateWithAvailableValues(s: GameState, sourceId: string, a: Autho
   if (runtime(s).cardState[sourceId]?.faceDown && !committedPhaseTerminal && !isOwnCloseTrigger && !hiddenFaceUpBattlePassive && !innateAssassinLoss &&
       !trainedHiddenAvenger && !faceDownPassiveSkillUse &&
       !(card(s, sourceId).zone === 'removed_from_game' && abilitySourceZoneEligible(s, card(s, sourceId), a, event)) &&
+      !committedOzyTempleReturn(s,card(s,sourceId),a,event) &&
       !canExecuteMasterAscensionUnlock(s,context(s,sourceId,a.id,event),a)) return false;
   const activationPhase = effectiveActivationPhase(s, sourceId, a);
   if (activationPhase && activationPhase !== phase(s)) return false;
@@ -9157,9 +9158,37 @@ function committedPhaseClauseTerminal(s: GameState, source: CardInstance, a: Aut
   return owner.masterCardId === RIN && !!exactMasterAscensionDefinition(s,source) && !!provider &&
     !!r.pack.cards[provider.definitionId]?.abilities.some(isAcceptedMasterAscensionUnlockAbility);
 }
+const OZY_TEMPLE = 'servant.ozymandias.skill.sc-ozymandias-1';
+const OZY_CANNON = 'servant.ozymandias.skill.sc-ozymandias-3';
+const OZY_RETURN_TEMPLE = OZY_CANNON + '.return-temple-after-battle';
+
+/** The printed terminal obligation survives a closed source, but only a real
+ * public play of this physical card and the authoritative terminal can arm it. */
+function committedOzyTempleReturn(s:GameState, source:CardInstance, a:AuthoringAbility, event?:AbilityEvent):boolean {
+  const r=runtime(s), phaseId='battle-phase:'+s.round.roundNumber, def=r.pack.cards[OZY_CANNON];
+  return source.definitionId===OZY_CANNON && source.ownerPlayerId===source.controllerPlayerId &&
+    source.zone!=='outside_game' && phase(s)==='combat' && a.id===OZY_RETURN_TEMPLE && a.kind==='forced_trigger' &&
+    isRedSkillCard(def) && def.id===OZY_CANNON && 'ownerId' in def && def.ownerId==='servant.ozymandias' && def.abilities.some(ability=>exactRestoreValue(ability,a)) &&
+    a.execution.mode==='automatic' &&
+    exactRestoreValue(a.activation,{phase:'combat',trigger:'after_battle_ended',requiresSourceState:'active'}) &&
+    !a.conditions.length && !a.cost.length && !a.creates.length && !a.ruleModifiers.length &&
+    !Object.keys(a.lifecycle).length && !Object.keys(a.limit).length && !Object.keys(a.visibility).length &&
+    exactRestoreValue(a.responseWindow,{order:'turn_order',passBehavior:'decline_this_window'}) &&
+    exactRestoreValue(a.targets,[{id:'placed_temple',type:'card_instance',selection:'all',
+      scope:{zone:'field',owner:'controller',controller:'self'},count:{min:0,max:1},
+      constraints:[{type:'has_card_id',cardId:OZY_TEMPLE}]}]) &&
+    exactRestoreValue(a.effects,[{type:'move_card',target:'placed_temple',to:{zone:'skill',owner:'controller'}}]) &&
+    player(s,source.controllerPlayerId).servantCardId==='servant.ozymandias' &&
+    event?.type==='after_battle_ended' && event.id===phaseId+':after_battle_ended' &&
+    event.battlePhaseResolutionId===phaseId && r.pendingBattleTerminalEvent!==undefined &&
+    exactRestoreValue(event,r.pendingBattleTerminalEvent) && r.battleTerminalRefundEventId===event.id &&
+    doHasProcessedEvent(r.processedEvents,event.id) && hasCommittedFaceUpAttackPlayFact(s,source);
+}
+
 // A retired source cannot start a new ability. The only exceptions here settle
 // an already committed, exact authored obligation at its own terminal boundary.
 function abilitySourceZoneEligible(s: GameState, source: CardInstance, a: AuthoringAbility, event?: AbilityEvent): boolean {
+  if (a.id===OZY_RETURN_TEMPLE) return committedOzyTempleReturn(s,source,a,event);
   if (source.zone === 'outside_game') return false;
   if (a.id === DEATH_CLAW_VP || a.id === RIN_ASCENSION_REMOVE) return committedPhaseClauseTerminal(s,source,a,event);
   if (source.zone !== 'removed_from_game') return true;
@@ -21576,6 +21605,10 @@ function akashaKenpoQuote(s:GameState,sourceId:string,a:AuthoringAbility):{cards
 }
 function executeAbilityMutable(s: GameState, ctx: EffectContext, livePhaseCommand: boolean): void {
   const a = abilityDefinition(s, ctx.sourceCardId, ctx.abilityId);
+  if(a.id===OZY_RETURN_TEMPLE && (livePhaseCommand ||
+      ctx.controllerId!==card(s,ctx.sourceCardId).controllerPlayerId ||
+      !committedOzyTempleReturn(s,card(s,ctx.sourceCardId),a,ctx.event)))
+    reject('illegal_action','Temple return requires the committed Cannon play and real battle terminal');
   if (a.id===RYUUNOSUKE_BLASPHEMER) {
     if (!livePhaseCommand || runtime(s).pendingDecision) reject('illegal_action','Blasphemer requires a live owner action');
     const offer=ryuunosukeBlasphemerDecision(s,ctx,nextId(s,RYUUNOSUKE_BLASPHEMER_TARGET));
