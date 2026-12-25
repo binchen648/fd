@@ -210,16 +210,19 @@ describe('FD Peripheral UI (P1–P8) with Real MatchRoom Lobby, Disjoint Draft &
     fireEvent.click(rulesBtn);
     expect(screen.getByLabelText('规则与玩法说明')).toBeTruthy();
     expect(screen.getByRole('heading', { name: '一、游戏流程与获胜条件' })).toBeTruthy();
+    expect(screen.getByText(/当前 2 号位轮转为下回合 1 号位/)).toBeTruthy();
     expect(container.textContent).not.toContain('VP');
 
     fireEvent.click(screen.getByRole('tab', { name: /获取战果/ }));
     expect(screen.getByRole('heading', { name: '二、如何获得战果' })).toBeTruthy();
+    expect(screen.getByText(/① 侦查 → ② 深山町 → ③ 新都/)).toBeTruthy();
     expect(screen.getByText(/向上取整（基础战果池 ÷ 胜者人数）/)).toBeTruthy();
     expect(container.textContent).not.toContain('VP');
 
     fireEvent.click(screen.getByRole('tab', { name: /四大地点/ }));
     expect(screen.getByRole('heading', { name: '三、游戏版图与四大地点介绍' })).toBeTruthy();
     expect(screen.getByRole('group', { name: '游戏版图与四大地点路线' })).toBeTruthy();
+    expect(screen.getByText(/仅为版图区块编号/)).toBeTruthy();
     expect(screen.getByAltText('魔术工房 版图')).toBeTruthy();
     expect(screen.getByAltText('深山町 版图')).toBeTruthy();
     expect(screen.getByAltText('新都 版图')).toBeTruthy();
@@ -235,6 +238,9 @@ describe('FD Peripheral UI (P1–P8) with Real MatchRoom Lobby, Disjoint Draft &
     fireEvent.click(screen.getByRole('tab', { name: /特殊规则/ }));
     expect(screen.getByRole('heading', { name: '五、特殊规则与新手必看注意事项' })).toBeTruthy();
     expect(screen.getByText(/【败北】不等于退场或淘汰/)).toBeTruthy();
+    expect(screen.getByText(/12 张基础牌库/)).toBeTruthy();
+    expect(screen.getByText(/御主身份与自带能力默认明置公开/)).toBeTruthy();
+    expect(container.textContent).not.toContain('VP');
 
     fireEvent.click(screen.getByRole('tab', { name: /实战思路/ }));
     expect(screen.getByRole('heading', { name: '六、实战思路与新手心得' })).toBeTruthy();
@@ -244,7 +250,15 @@ describe('FD Peripheral UI (P1–P8) with Real MatchRoom Lobby, Disjoint Draft &
     fireEvent.click(screen.getByRole('tab', { name: /桌面操作/ }));
     expect(screen.getByRole('heading', { name: '七、真实桌面键位与必按操作顺序' })).toBeTruthy();
     expect(screen.getByRole('img', { name: '真实游戏桌面六大区域键位分布图' })).toBeTruthy();
+    expect(screen.getByRole('group', { name: '桌面操作实操范例' })).toBeTruthy();
     expect(screen.getByText(/必须先表态是否常规移动才能开始打牌/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /放错牌了：撤回暂存重选/ }));
+    expect(screen.getByText(/实操范例：放错牌了：撤回暂存重选/)).toBeTruthy();
+    expect(screen.getByText(/暂存槽立即清空，卡牌退回原来的手牌区或技能区/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /3 操作 \/ 日志栏/ }));
+    expect(screen.getByText(/③ 右上角「操作 \/ 日志栏」/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /7 技能区/ }));
+    expect(screen.getByText(/⑦ 右下：技能区（从者 \/ 御主 \/ 升华技）/)).toBeTruthy();
     expect(container.textContent).not.toContain('VP');
 
     fireEvent.click(screen.getByRole('button', { name: /看懂了，立即开始游戏/ }));
