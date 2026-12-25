@@ -4,6 +4,7 @@ import {projectCurrentPlayerPowers} from '../../src/core/combat-resolver';
 import {advanceAbilityPhase,getLegalActions,processAbilityEvent} from '../../src/ability/interpreter';
 import type {AbilityCommand} from '../../src/ability/types';
 import {MatchSession,restoreMatchSession} from '../../src/match-session';
+import {doHasProcessedEvent} from '../../src/do-incremental-capture';
 
 const auth={persistenceSecret:'amor-caren-receipt',persistenceScope:'amor-caren-receipt'};
 const sourceLove='servant.amor.skill.sc-amor-3';
@@ -229,7 +230,7 @@ it.each(['not-declared','no-seal','forged-arm','outside-game'] as const)('Golden
   processAbilityEvent(m.state,{id:'forged-round-end',type:'round_end'});
   expect(m.state.abilityRuntime!.pendingDecision?.context.abilityId).not.toBe(reward);
 });
-it.each(['outside','arm-missing','declaration-missing','phase-event-forged','winner-missing','past-round'] as const)('Golden Arrow rejects an invalid historical pending decision atomically (%s)', mode=>{
+it.each(['outside','arm-missing','declaration-missing','phase-event-forged','earlier-processed-phase','winner-missing','past-round'] as const)('Golden Arrow rejects an invalid historical pending decision atomically (%s)', mode=>{
   const {m,id}=arrowMatch(); settleArrow(m);
   const r=m.state.abilityRuntime!, d=r.pendingDecision!;
   expect(d.context.abilityId).toBe(reward);
@@ -237,6 +238,11 @@ it.each(['outside','arm-missing','declaration-missing','phase-event-forged','win
   if(mode==='arm-missing')delete r.usedAbilities[JSON.stringify(['ruler_reward_at_end',id,'p2'])];
   if(mode==='declaration-missing')delete r.usedAbilities[`${id}:sc-amor-2.arm-round-end`];
   if(mode==='phase-event-forged')d.context.event={id:'phase-999999',type:'round_end'};
+  if(mode==='earlier-processed-phase'){
+    expect(d.context.event?.id).toBe('phase-34');
+    expect(doHasProcessedEvent(r.processedEvents,'phase-7')).toBe(true);
+    d.context.event={id:'phase-7',type:'round_end'};
+  }
   if(mode==='winner-missing')r.trustedBattleResultSnapshots={};
   if(mode==='past-round')m.state.round.roundNumber++;
   const before=structuredClone({seals:r.rulerSealBindings,players:m.state.players,decision:d});

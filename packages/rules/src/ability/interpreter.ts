@@ -9104,6 +9104,10 @@ function committedGoldenArrowReward(s: GameState, source: CardInstance, a: Autho
       a.kind !== 'forced_trigger' || a.execution.mode !== 'automatic' || !isArrowGrant(a) || !event || event.type !== 'round_end' || phase(s) !== 'round_end' ||
       !/^phase-[1-9][0-9]*$/.test(event.id) || !exactRestoreValue(event, { id: event.id, type: 'round_end' }) ||
       !doHasProcessedEvent(runtime(s).processedEvents, event.id) ||
+      // advanceAbilityPhase alone emits monotonic phase roots and cannot advance
+      // while this decision is pending. A prior processed phase is not this round-end.
+      someProcessedKeyWithPrefix(runtime(s).processedEvents, 'phase-', id =>
+        /^phase-[1-9][0-9]*$/.test(id) && Number(id.slice(6)) > Number(event.id.slice(6))) ||
       !exactRestoreValue(a.activation, { trigger: 'round_end' }) ||
       !exactRestoreValue(a.conditions, [{ type: 'armed_ruler_seal_winner_available' }]) ||
       !exactRestoreValue(a.targets, [{ id: 'winner', type: 'player', selector: 'ruler_use_history_winning_opponents', count: { min: 1, max: 1 } }]) ||
