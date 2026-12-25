@@ -72,7 +72,7 @@ import { dissolveTemporaryAttacks, validTemporaryAttackState, validRoundHandVisi
 import { validAkashaBaseState } from './ability/akasha-vessel-base';
 import { immuneToEffectDefeat, validEffectDefeatState } from './ability/effect-defeat';
 import { expireTemporaryServantConcealment, isSourcePlayVpLossAbility } from './ability/owner-self-mechanics';
-import { CHALDEAS_REVEAL, CHALDEAS_SWAP, chaldeasSource, currentMatchDeckBottom, matchReveal, ordinarySituationDeck, type MatchReveal } from './ability/chaldeas-reveal';
+import { CHALDEAS_REVEAL, CHALDEAS_SWAP, chaldeasSource, currentMatchDeckBottom, isChaldeasClimaxRound, matchReveal, ordinarySituationDeck, type MatchReveal } from './ability/chaldeas-reveal';
 import { movementLocks } from './ability/movement-locks';
 import {assignDeploymentTerrain,normalizeTerrainState,releaseTerrain} from './ability/terrain-state';
 import { resolveStandardRoundEnd, type StandardMatchOutcome } from './core/elimination-resolver';
@@ -8026,7 +8026,7 @@ export class MatchSession {
       .map((card) => card.id);
     const own = (zoneName: string) => (card: GameState['cards'][number]) => card.ownerPlayerId === playerId && card.zone === zoneName;
     const mayViewHiddenEvents = canViewFaceDownEvents(s, playerId);
-    const mayPeekBottoms = !!chaldeasSource(s, playerId, 'chaldeas.peek-bottoms');
+    const mayPeekBottoms = !isChaldeasClimaxRound(s) && !!chaldeasSource(s, playerId, 'chaldeas.peek-bottoms');
     const eventDeck = s.eventDeck ?? [];
     const situationDeck = ordinarySituationDeck(s);
     const eventBottomId = mayPeekBottoms ? currentMatchDeckBottom(s, 'event') : undefined;
