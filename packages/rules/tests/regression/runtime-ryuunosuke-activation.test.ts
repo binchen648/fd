@@ -329,7 +329,8 @@ it('admits the canonical master and ordinary seal into a seven-seat room and pre
   for(const clientId of ['seat-2','watcher']){
     const view=hub.project(roomId,clientId).match!.view;
     expect(view.cards.some(c=>c.definitionId===RYUUNOSUKE+'.skill.ascension')).toBe(false);
-    expect(view.cards.some(c=>c.definitionId===RYUUNOSUKE_ART && c.zone==='skill')).toBe(false);
+    expect(view.cards.filter(c=>c.definitionId===RYUUNOSUKE_ART && c.zone==='skill')).toHaveLength(1);
+    expect(view.legalActions.some(a=>'cardInstanceId' in a&&a.cardInstanceId===p1.view.cards.find(c=>c.definitionId===RYUUNOSUKE_ART)?.instanceId)).toBe(false);
   }
   hub.restoreRoom(roomId,JSON.parse(JSON.stringify(room.serializeRoom())));
   const after=hub.project(roomId,'seat-1').match!;

@@ -42,15 +42,16 @@ function finish(s:Session){
 }
 
 describe('Rin printed opening and first-round non-use',()=>{
-  it('creates exactly ten distinct owner-only gems once, and native signed reopening retains identities',()=>{
+  it('creates exactly ten distinct public, unactivated gems once, and native signed reopening retains identities',()=>{
     const s=start();
     expect(gems(s)).toHaveLength(10);
     const ids=gems(s).map(c=>c.instanceId);
     expect(new Set(ids).size).toBe(10);
     expect(gems(s).every(c=>c.zone==='skill' && c.ownerPlayerId===owner && c.controllerPlayerId===owner &&
-      c.generatedBy===owner+'-'+RIN_GEM_RULE && c.visibility.scope==='owner_only')).toBe(true);
+      c.generatedBy===owner+'-'+RIN_GEM_RULE && c.visibility.scope==='public' &&
+      s.state.abilityRuntime!.cardState[c.instanceId]?.active===false)).toBe(true);
     expect(s.projectToClientState(owner).view.cards.filter(c=>ids.includes(c.instanceId))).toHaveLength(10);
-    expect(s.projectToClientState('p2').view.cards.some(c=>ids.includes(c.instanceId))).toBe(false);
+    for(const viewer of ['p2','spectator:rin-gems'])expect(s.projectToClientState(viewer).view.cards.filter(c=>ids.includes(c.instanceId))).toHaveLength(10);
     const saved=s.serializeSession();
     expect(saved.deferredRuntimeStateSeal?.mac).toEqual(expect.any(String));
     const restored=restoreMatchSession(saved,auth);

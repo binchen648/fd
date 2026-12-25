@@ -8181,11 +8181,27 @@ export class MatchSession {
     if (!src || !def || !('ownerId' in def) || def.ownerId !== 'master.iliya' || def.initialPlacement !== 'outside_game' ||
         !def.abilities.some(a => a.id === 'iliya.third-magic.heavens-cup' && a.kind === 'passive' &&
           a.activation.trigger === 'while_active' && a.execution.mode === 'automatic') ||
-        r.cardState[src.instanceId]?.faceDown === true || r.cardState[src.instanceId]?.revealedByFaceUpPlay !== true ||
-        !r.events.some(entry => entry.type === 'card_created' && entry.cardInstanceId === src.instanceId &&
-          entry.playerId === iliya.id && entry.sourceCardId === src.generatedBy && entry.toZone === 'skill') ||
-        !r.events.some(entry => entry.type === 'source_card_revealed' && entry.sourceCardId === src.instanceId &&
-          entry.playerId === iliya.id && entry.abilityId === 'iliya.third-magic')) return undefined;
+        r.cardState[src.instanceId]?.faceDown === true || r.cardState[src.instanceId]?.revealedByFaceUpPlay !== true) return undefined;
+    const grant = state.cards.find(c => c.instanceId === src.generatedBy && c.definitionId === 'servant.shakespeare.skill.sc-shakespeare-2');
+    const thirdMagic = def.abilities.find(a => a.id === 'iliya.third-magic' && a.kind === 'forced_trigger' &&
+      a.activation.trigger === 'after_master_ascension_unlocked' && a.execution.mode === 'automatic' &&
+      a.limit.type === 'per_game' && a.limit.scope === 'this_card' && a.limit.uses === 1);
+    if (!grant || !thirdMagic || r.abilityUsage[src.instanceId + ':' + thirdMagic.id] !== 1) return undefined;
+    const grants = r.events.flatMap((entry,index) => entry.type === 'card_created' && entry.cardInstanceId === src.instanceId
+      ? [index] : []);
+    const created = grants.length === 1 ? r.events[grants[0]!] : undefined;
+    if (!created || created.playerId !== iliya.id || created.sourceCardId !== grant.instanceId ||
+        created.abilityId !== 'sc-shakespeare-2.role-reversal' || created.toZone !== 'skill' || created.movedCount !== 1) return undefined;
+    // Public grant is not activation. The native once-only automatic Third Magic
+    // program emits one ordered effect receipt per clause after creation. Legacy
+    // reveal receipts were incidental to the old private grant; identical private
+    // removal receipts have no separate effect ID and are witnessed by ordered
+    // history positions plus the per-game execution ledger.
+    const completed = r.events.flatMap((entry,index) => entry.type === 'effect_resolved' &&
+      entry.sourceCardId === src.instanceId && entry.abilityId === thirdMagic.id ? [{entry,index}] : []);
+    if (completed.length !== thirdMagic.effects.length || completed.some(({entry,index},position) =>
+        index <= grants[0]! || entry.playerId !== iliya.id ||
+        entry.visibility !== (thirdMagic.effects[position]?.type === 'move_card' ? iliya.id : undefined))) return undefined;
     const winnerPlayerIds = state.players.filter(p => p.status === 'active').sort((a,b) => a.seat-b.seat).map(p => p.id);
     return { kind:'co_winners', reason:'iliya_heavens_cup', round, winnerPlayerIds };
   }
