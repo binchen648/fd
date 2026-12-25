@@ -54,7 +54,7 @@ import { isPresenceConcealmentDeclaration } from '../ability/presence-concealmen
 import { ryuunosukeBlasphemerBattleEffects, settleRyuunosukeBlasphemerBattle, offerDirectCarmillaBloodbath, settleDeclaredPresenceConcealment, blocksOpponentPowerReduction, withoutInvalidPendingMysticEyes, calculateCardPower, cardManaCost, classifyCardPlay, liveOngoing, subjectPlayerIds, hasActiveRuleModifier, matchingActiveRuleModifiers, processAbilityEvent, isProtectedFromOpponentEffects, protectedFromOngoingSkillUse, okitaWeaknessHandIds, revealOkitaBattleWeakness, discardRevealedOkitaBattleWeakness } from '../ability/interpreter';
 import { isScoredEventCountVpAbility, isAcceptedRoundActiveAttackPaidCostCombatPowerAbility, isAcceptedStaticCombatRewardDistributionAbility } from '../ability/loader';
 import { roundTotalPowerAdjustment } from '../ability/outer-god-life';
-import { isColorTokenReplaceableAttribute, mapReplaceableAttribute, sameColorTokenAttribute } from '../ability/color-token';
+import { mapCombatModifierRulesByColorToken, mapReplaceableAttribute, sameColorTokenAttribute } from '../ability/color-token';
 import { getEffectiveCardAttributes } from '../ability/card-instance-state';
 import { isClimaxRound, logicalDayForPlayer } from './rule-overrides';
 import { alicePhantom, presentInExactField } from '../ability/alice-play-and-loss';
@@ -196,35 +196,6 @@ function getSituationBreakdowns(
   });
   const rules = mapCombatModifierRulesByColorToken(rawRules, state.currentSituationColorToken);
   return getRuleBreakdowns("situation", rules, participant, shielded);
-}
-
-function stableRuleConditionKey(condition: unknown): string {
-  if (condition === undefined || condition === null) return '';
-  if (typeof condition !== 'object') return String(condition);
-  if (Array.isArray(condition)) return `[${condition.map(stableRuleConditionKey).join(',')}]`;
-  const rec = condition as Record<string, unknown>;
-  return `{${Object.keys(rec).sort().map(k => `${JSON.stringify(k)}:${stableRuleConditionKey(rec[k])}`).join(',')}}`;
-}
-
-function mapCombatModifierRulesByColorToken(
-  rules: CombatModifierRule[] | undefined,
-  colorToken: string | undefined,
-): CombatModifierRule[] | undefined {
-  if (!rules?.length || !colorToken) return rules;
-  const out: CombatModifierRule[] = [];
-  const remappedSeen = new Set<string>();
-  for (const rule of rules) {
-    if (!isColorTokenReplaceableAttribute(rule.targetTag)) {
-      out.push(rule);
-      continue;
-    }
-    const targetTag = mapReplaceableAttribute(rule.targetTag, colorToken);
-    const dedupeKey = `${rule.sourceId}\0${targetTag}\0${stableRuleConditionKey(rule.condition)}\0${rule.value}`;
-    if (remappedSeen.has(dedupeKey)) continue;
-    remappedSeen.add(dedupeKey);
-    out.push({ ...rule, targetTag });
-  }
-  return out;
 }
 
 function getEventBreakdowns(

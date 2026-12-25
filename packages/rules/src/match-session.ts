@@ -1,7 +1,7 @@
 import {
   COLOR_TOKEN_SITUATION_TARGET, decodeColorTokenEventTarget,
-  isColorTokenReplaceableAttribute, mapReplaceableAttribute, mapReplaceableAttributes,
-  refreshDerivedCardPlayForbids,
+  isColorTokenReplaceableAttribute, mapCombatModifierRulesByColorToken,
+  mapReplaceableAttributes, refreshDerivedCardPlayForbids,
 } from './ability/color-token';
 import { settleReturnSilenceAtOwnerSeat } from './ability/interpreter';
 import { committedGoredolfResolve } from './ability/goredolf-round-commitment';
@@ -6628,6 +6628,12 @@ export class MatchSession {
     for (const placement of this.state.eventPlacements) {
       delete placement.colorTokenAttribute;
     }
+    for (const cs of Object.values(this.state.abilityRuntime?.cardState ?? {})) {
+      if (cs.colorTokenExpiresAtRound === this.state.round.roundNumber) {
+        delete cs.colorTokenAttribute;
+        delete cs.colorTokenExpiresAtRound;
+      }
+    }
     refreshSituationPowerScope(this.state);
     const mode = modeStateOf(this.state);
     mode.closedLocations = [];
@@ -7984,9 +7990,9 @@ export class MatchSession {
       let incomplete = boardHasUnrevealed && loc.tags.includes('battlefield');
       for (const event of state.eventPlacements) {
         if (event.visibility.scope !== 'public' || event.locationId !== loc.id) continue;
-        for (const rule of event.battleModifiers ?? []) {
+        for (const rule of mapCombatModifierRulesByColorToken(event.battleModifiers, event.colorTokenAttribute) ?? []) {
           if ((rule.condition === 'has_attribute' || rule.condition === 'lacks_attribute') && Number.isFinite(rule.value))
-            publicCardPower.push({ targetTag: mapReplaceableAttribute(rule.targetTag, event.colorTokenAttribute), value: rule.value, condition: rule.condition });
+            publicCardPower.push({ targetTag: rule.targetTag, value: rule.value, condition: rule.condition });
         }
         const vp = event.victoryPoints ?? state.abilityRuntime?.pack.eventCatalog?.[event.eventCardId]?.printedReward ??
           eventVictoryPoints(event.eventCardId);
@@ -8016,10 +8022,9 @@ export class MatchSession {
     if (situation.mana > 0) add('mana', `牌面回蓝 +${situation.mana}`,
       `回合开始时所有在场玩家获得 ${situation.mana} 点魔力；实际获得量按个人上限和能力结算。`, 'resource', 'resolved');
     const sitColorToken = this.state.currentSituationColorToken;
-    for (const rule of situation.battleModifiers ?? []) {
+    for (const rule of mapCombatModifierRulesByColorToken(situation.battleModifiers, sitColorToken) ?? []) {
       const total = rule.condition === 'has_repeated_attribute' && rule.targetTag === 'same_attribute';
-      const mappedTag = mapReplaceableAttribute(rule.targetTag, sitColorToken);
-      const attribute = mappedTag === '敏捷' ? '迅捷' : mappedTag;
+      const attribute = rule.targetTag === '敏捷' ? '迅捷' : rule.targetTag;
       add('power', total ? `共有属性 · 合计威力 +${rule.value}` : `${attribute}攻击 +${rule.value}`,
         total ? '位于深山町或新都，且所有有效攻击至少有一种共同属性时，合计威力加成一次。'
           : `本回合深山町和新都的每张${attribute}攻击获得威力 +${rule.value}。`, 'power', 'active');

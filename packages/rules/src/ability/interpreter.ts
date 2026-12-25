@@ -227,8 +227,8 @@ import { checkExtendedCondition, resolveExtendedEffect } from './extended-effect
 import { hasBattleLoserSkillSetAside, isBattleLoserSkillSetAside } from './loader';
 import {
   activeCardColorToken, COLOR_TOKEN_SITUATION_TARGET, decodeColorTokenEventTarget,
-  effectiveSourceAttribute, encodeColorTokenEventTarget, normalizeColorTokenAttribute,
-  refreshDerivedCardPlayForbids, sameColorTokenAttribute,
+  effectiveSourceAttribute, encodeColorTokenEventTarget, isFaceUpSkillCardForColorToken,
+  normalizeColorTokenAttribute, refreshDerivedCardPlayForbids, sameColorTokenAttribute,
 } from './color-token';
 import { clearTransientCardTransformState, getEffectiveCardAttributes, isStoredCardValueId } from './card-instance-state';
 import { isStoredModeGate } from './stored-mode-gate';
@@ -19856,17 +19856,19 @@ function stageNextColorTokenChoice(s: GameState, ctx: EffectContext): void {
     return;
   }
   const eligibleAttackCards = s.cards
-    .filter(c => c.zone === 'attack_area' && isActiveCardSource(s, c.instanceId) && !tx.assignedCardIds.includes(c.instanceId))
+    .filter(c => c.zone === 'attack_area' && isActiveCardSource(s, c.instanceId) &&
+      !activeCardColorToken(s, c.instanceId) && !tx.assignedCardIds.includes(c.instanceId))
     .map(c => c.instanceId);
   const eligibleSkillCards = s.cards
-    .filter(c => c.zone === 'skill' && skillCurrentlyFaceUp(s, c) && c.visibility.scope === 'public' && !tx.assignedCardIds.includes(c.instanceId))
+    .filter(c => isFaceUpSkillCardForColorToken(s, c) &&
+      !activeCardColorToken(s, c.instanceId) && !tx.assignedCardIds.includes(c.instanceId))
     .map(c => c.instanceId);
   const eligibleEvents = s.eventPlacements.flatMap((placement, index) => {
-    if (placement.visibility.scope !== 'public') return [];
+    if (placement.visibility.scope !== 'public' || placement.colorTokenAttribute) return [];
     const encoded = encodeColorTokenEventTarget(index, placement);
     return tx.assignedCardIds.includes(encoded) ? [] : [encoded];
   });
-  const eligibleSituation = s.currentSituationCardId && !tx.assignedCardIds.includes(COLOR_TOKEN_SITUATION_TARGET)
+  const eligibleSituation = s.currentSituationCardId && !s.currentSituationColorToken && !tx.assignedCardIds.includes(COLOR_TOKEN_SITUATION_TARGET)
     ? [COLOR_TOKEN_SITUATION_TARGET]
     : [];
   const eligibleCards = [...eligibleAttackCards, ...eligibleSkillCards, ...eligibleEvents, ...eligibleSituation];
@@ -25117,7 +25119,7 @@ export function projectAbilityState(s: GameState, viewerId: string): AbilityPlay
       c.ownerPlayerId === c.controllerPlayerId && c.instanceId === `${c.ownerPlayerId}-${GRIEF_CARD}` &&
       s.players.some(p => p.id === c.ownerPlayerId && p.masterCardId === 'master.olga-marie') &&
       !r.cardState[c.instanceId]?.faceDown && !r.cardState[c.instanceId]?.temporaryAttack;
-    const isPublic = nativeGriefInSkill || aetherRevealed || handRevealed || shownSkillInZone || trueNamePublic || publishedWitherSource || publishedBitenSource || currentRevealIds.has(c.instanceId) || !privateZone &&
+    const isPublic = nativeGriefInSkill || aetherRevealed || handRevealed || shownSkillInZone || trueNamePublic || publishedWitherSource || publishedBitenSource || currentRevealIds.has(c.instanceId) || Boolean(activeCardColorToken(s, c.instanceId)) || !privateZone &&
       (c.visibility.scope === 'public' || ongoing.some(o => o.controllerId === c.ownerPlayerId && o.publicZones.includes(c.zone)));
     const own = c.ownerPlayerId === viewerId;
     const privatelyInspected = (privatelyInspectedCardIds.has(c.instanceId) && c.zone === 'hand') ||
@@ -26829,23 +26831,23 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
             const targetId = tx.pendingCardId;
             const normalizedChoice = normalizeColorTokenAttribute(choice) ?? choice;
             if (targetId === COLOR_TOKEN_SITUATION_TARGET) {
-              if (!s.currentSituationCardId) reject('invalid_target', 'No active situation card for color token');
+              if (!s.currentSituationCardId || s.currentSituationColorToken) reject('invalid_target', 'No untagged active situation card for color token');
               s.currentSituationColorToken = normalizedChoice;
               refreshDerivedCardPlayForbids(s);
             } else {
               const eventTarget = decodeColorTokenEventTarget(targetId);
               if (eventTarget) {
                 const placement = s.eventPlacements[eventTarget.index];
-                if (!placement || placement.eventCardId !== eventTarget.eventCardId || placement.visibility.scope !== 'public') {
-                  reject('invalid_target', 'Target event placement is no longer publicly visible');
+                if (!placement || placement.eventCardId !== eventTarget.eventCardId || placement.visibility.scope !== 'public' || placement.colorTokenAttribute) {
+                  reject('invalid_target', 'Target event placement is no longer publicly visible or already has a color token');
                 }
                 placement.colorTokenAttribute = normalizedChoice;
                 refreshDerivedCardPlayForbids(s);
               } else {
                 const targetCard = s.cards.find(entry => entry.instanceId === targetId);
                 const validAttack = targetCard?.zone === 'attack_area' && isActiveCardSource(s, targetId);
-                const validSkill = targetCard?.zone === 'skill' && skillCurrentlyFaceUp(s, targetCard) && targetCard.visibility.scope === 'public';
-                if (!targetCard || (!validAttack && !validSkill)) {
+                const validSkill = !!targetCard && isFaceUpSkillCardForColorToken(s, targetCard);
+                if (!targetCard || (!validAttack && !validSkill) || activeCardColorToken(s, targetId)) {
                   reject('invalid_target', 'Target card is no longer face-up and eligible for color token');
                 }
                 const prev = r.cardState[targetId];

@@ -1,6 +1,9 @@
 import { isActiveCardSource } from '../core/card-source-state';
 import { situationById } from '../core/match-situations';
+import type { CardInstance } from '../schema/card';
+import type { CombatModifierRule } from '../schema/effect';
 import type { EventPlacementState, GameState } from '../schema/game';
+import { skillCurrentlyFaceUp as querySkillCurrentlyFaceUp } from './visibility';
 
 export const COLOR_TOKEN_CANONICAL_ATTRIBUTES = ['力量', '迅捷', '魔术', '特殊', '宝具'] as const;
 export type ColorTokenAttribute = (typeof COLOR_TOKEN_CANONICAL_ATTRIBUTES)[number];
@@ -56,7 +59,57 @@ export function mapReplaceableAttributes(attrs: readonly string[], colorToken?: 
   return out;
 }
 
-/** Read an active color token on a physical card (CardInstance), respecting zone, visibility, and round expiry. */
+/** Authoritative check for whether a skill-zone card is publicly face-up (master/servant/ascension skill, excluding command spells & face-down cards). */
+export function isFaceUpSkillCardForColorToken(state: GameState, card: CardInstance): boolean {
+  const runtime = state.abilityRuntime;
+  if (!runtime || card.zone !== 'skill') return false;
+  const def = runtime.pack.cards[card.definitionId];
+  if (!def || def.cardType === 'command_spell') return false;
+  return querySkillCurrentlyFaceUp(state, card, {
+    runtime: (s) => s.abilityRuntime!,
+    definition: (s, id) => {
+      const found = s.cards.find((entry) => entry.instanceId === id);
+      return found ? s.abilityRuntime?.pack.cards[found.definitionId] : undefined;
+    },
+    player: (s, id) => {
+      const found = s.players.find((entry) => entry.id === id);
+      if (!found) throw new Error(`Unknown player: ${id}`);
+      return found;
+    },
+  });
+}
+
+function stableRuleConditionKey(condition: unknown): string {
+  if (condition === undefined || condition === null) return '';
+  if (typeof condition !== 'object') return String(condition);
+  if (Array.isArray(condition)) return `[${condition.map(stableRuleConditionKey).join(',')}]`;
+  const rec = condition as Record<string, unknown>;
+  return `{${Object.keys(rec).sort().map((k) => `${JSON.stringify(k)}:${stableRuleConditionKey(rec[k])}`).join(',')}}`;
+}
+
+/** Map combat modifier rules through a color token and deduplicate only remapped replaceable rules. */
+export function mapCombatModifierRulesByColorToken(
+  rules: CombatModifierRule[] | undefined,
+  colorToken: string | undefined,
+): CombatModifierRule[] | undefined {
+  if (!rules?.length || !colorToken) return rules;
+  const out: CombatModifierRule[] = [];
+  const remappedSeen = new Set<string>();
+  for (const rule of rules) {
+    if (!isColorTokenReplaceableAttribute(rule.targetTag)) {
+      out.push(rule);
+      continue;
+    }
+    const targetTag = mapReplaceableAttribute(rule.targetTag, colorToken);
+    const dedupeKey = `${rule.sourceId}\0${targetTag}\0${stableRuleConditionKey(rule.condition)}\0${rule.value}`;
+    if (remappedSeen.has(dedupeKey)) continue;
+    remappedSeen.add(dedupeKey);
+    out.push({ ...rule, targetTag });
+  }
+  return out;
+}
+
+/** Read an active color token on a physical card (CardInstance), respecting zone, face-up visibility, and round expiry. */
 export function activeCardColorToken(state: GameState, cardInstanceId: string | undefined): ColorTokenAttribute | undefined {
   if (!cardInstanceId) return undefined;
   const cs = state.abilityRuntime?.cardState[cardInstanceId];
@@ -69,7 +122,7 @@ export function activeCardColorToken(state: GameState, cardInstanceId: string | 
   if (physical.zone === 'attack_area' || physical.zone === 'field') {
     if (!isActiveCardSource(state, cardInstanceId)) return undefined;
   } else if (physical.zone === 'skill') {
-    if (physical.visibility.scope !== 'public') return undefined;
+    if (!isFaceUpSkillCardForColorToken(state, physical)) return undefined;
   } else {
     return undefined;
   }

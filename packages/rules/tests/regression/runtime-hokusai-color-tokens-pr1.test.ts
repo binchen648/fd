@@ -78,14 +78,22 @@ describe('Hokusai 森罗万象 PR 1: 4-category face-up targets, event/situation
     faceDownAttack.visibility = { scope: 'owner_only', ownerPlayerId: p2.id };
     state.abilityRuntime!.cardState[faceDownAttack.instanceId] = { active: true, faceDown: true, playedRound: state.round.roundNumber };
 
-    // 2. Public face-up skill card (p2 master skill) + hidden/owner-only skill card (must be excluded)
-    const p2Skills = state.cards.filter(c => c.ownerPlayerId === p2.id && c.zone === 'skill');
-    const publicSkill = p2Skills[0]!;
-    const hiddenSkill = p2Skills[1]!;
-    publicSkill.visibility = { scope: 'public' };
-    state.abilityRuntime!.cardState[publicSkill.instanceId] = { active: false, faceDown: false, playedRound: 1 };
-    hiddenSkill.visibility = { scope: 'owner_only', ownerPlayerId: p2.id };
-    state.abilityRuntime!.cardState[hiddenSkill.instanceId] = { active: false, faceDown: true, playedRound: 1 };
+    // 2. Real match skill visibility (DO NOT mutate visibility.scope to 'public'):
+    //    - p2 default master_skill (owner_only in state, face-up by rule) MUST be eligible
+    //    - p2 unrevealed servant_skill MUST be excluded
+    //    - p2 command_spell MUST be excluded
+    const p2MasterSkill = state.cards.find(c =>
+      c.ownerPlayerId === p2.id && c.zone === 'skill' &&
+      state.abilityRuntime?.pack.cards[c.definitionId]?.cardType === 'master_skill')!;
+    const p2ServantSkill = state.cards.find(c =>
+      c.ownerPlayerId === p2.id && c.zone === 'skill' &&
+      state.abilityRuntime?.pack.cards[c.definitionId]?.cardType === 'servant_skill')!;
+    const p2CommandSpell = state.cards.find(c =>
+      c.ownerPlayerId === p2.id && c.zone === 'skill' &&
+      state.abilityRuntime?.pack.cards[c.definitionId]?.cardType === 'command_spell')!;
+    expect(p2MasterSkill.visibility.scope).toBe('owner_only');
+    const publicSkill = p2MasterSkill;
+    const hiddenSkill = p2ServantSkill;
 
     // 3. One public event + one hidden event (must be excluded)
     state.eventPlacements = [
@@ -124,6 +132,7 @@ describe('Hokusai 森罗万象 PR 1: 4-category face-up targets, event/situation
     expect(d1.candidates).toContain(COLOR_TOKEN_SITUATION_TARGET);
     expect(d1.candidates).not.toContain(faceDownAttack.instanceId);
     expect(d1.candidates).not.toContain(hiddenSkill.instanceId);
+    expect(d1.candidates).not.toContain(p2CommandSpell.instanceId);
     expect(d1.candidates).not.toContain(hiddenEventTarget);
 
     // Check projected Chinese labels for event & situation candidates
@@ -169,16 +178,48 @@ describe('Hokusai 森罗万象 PR 1: 4-category face-up targets, event/situation
     expect(effectiveSourceAttribute(restoredMid.state, publicSkill.instanceId, '力量')).toBe('宝具');
 
     const midClient = restoredMid.projectToClientState(p1.id);
-    expect(midClient.currentSituation?.colorTokenAttribute).toBe('力量');
-    expect(midClient.currentSituation?.effects.some(e => e.label.includes('力量攻击 +1'))).toBe(true);
-    expect(midClient.currentSituation?.effects.some(e => e.label.includes('力量禁用'))).toBe(true);
-    expect(midClient.currentEventPlacements?.find(e => e.visibility === 'public')?.colorTokenAttribute).toBe('魔术');
-    expect(midClient.view.cards.find(c => c.instanceId === publicSkill.instanceId)?.colorTokenAttribute).toBe('宝具');
+    const oppClient = restoredMid.projectToClientState(p2.id);
+    const thirdSeatClient = restoredMid.projectToClientState(restoredMid.state.players[2]!.id);
+    for (const view of [midClient, oppClient, thirdSeatClient]) {
+      expect(view.currentSituation?.colorTokenAttribute).toBe('力量');
+      expect(view.currentSituation?.effects.some(e => e.label.includes('力量攻击 +1'))).toBe(true);
+      expect(view.currentSituation?.effects.some(e => e.label.includes('力量禁用'))).toBe(true);
+      expect(view.currentEventPlacements?.find(e => e.visibility === 'public')?.colorTokenAttribute).toBe('魔术');
+      expect(view.view.cards.find(c => c.instanceId === publicSkill.instanceId)?.colorTokenAttribute).toBe('宝具');
+      expect(view.view.cards.find(c => c.instanceId === hiddenSkill.instanceId)?.colorTokenAttribute).toBeUndefined();
+    }
 
-    // Face-down / zone-leave clears card color token immediately
+    // Same-round re-activation (e.g., via copied/reset ability use) excludes already-tagged targets AND already-used color tokens (B2)
+    delete restoredMid.state.abilityRuntime!.usedAbilities[`${s2.instanceId}:${HOKUSAI_S2_ABILITY}`];
+    const react = restoredMid.dispatchPlayerAction(p1.id, {
+      type: 'activate_ability',
+      cardInstanceId: s2.instanceId,
+      abilityId: HOKUSAI_S2_ABILITY,
+    });
+    expect(react.ok, JSON.stringify(react.rejection)).toBe(true);
+    const dReCard = restoredMid.state.abilityRuntime!.pendingDecision!;
+    expect(dReCard.candidates).not.toContain(COLOR_TOKEN_SITUATION_TARGET);
+    expect(dReCard.candidates).not.toContain(publicEventTarget);
+    expect(dReCard.candidates).not.toContain(publicSkill.instanceId);
+    expect(dReCard.candidates).toContain(faceUpAttack.instanceId);
+    expect(restoredMid.dispatchPlayerAction(p1.id, { type: 'choose_target', decisionId: dReCard.id, selectedIds: [faceUpAttack.instanceId] }).ok).toBe(true);
+    const dReAttr = restoredMid.state.abilityRuntime!.pendingDecision!;
+    expect(dReAttr.candidates).not.toContain('力量');
+    expect(dReAttr.candidates).not.toContain('魔术');
+    expect(dReAttr.candidates).not.toContain('宝具');
+    expect(dReAttr.candidates).toEqual(['迅捷', '特殊']);
+    expect(restoredMid.dispatchPlayerAction(p1.id, { type: 'choose_target', decisionId: dReAttr.id, selectedIds: ['迅捷'] }).ok).toBe(true);
+    const dReDone = restoredMid.state.abilityRuntime!.pendingDecision!;
+    expect(restoredMid.dispatchPlayerAction(p1.id, { type: 'choose_target', decisionId: dReDone.id, selectedIds: ['done'] }).ok).toBe(true);
+
+    // Flipping a tagged skill card face-down IMMEDIATELY deactivates its color token even before clearTransientCardTransformState (B1)
+    restoredMid.state.abilityRuntime!.cardState[publicSkill.instanceId]!.faceDown = true;
+    expect(effectiveSourceAttribute(restoredMid.state, publicSkill.instanceId, '力量')).toBe('力量');
+    expect(restoredMid.projectToClientState(p2.id).view.cards.find(c => c.instanceId === publicSkill.instanceId)?.colorTokenAttribute).toBeUndefined();
+
+    // Face-down / zone-leave cleanup removes stored fields cleanly
     clearTransientCardTransformState(restoredMid.state, publicSkill.instanceId);
     expect(restoredMid.state.abilityRuntime!.cardState[publicSkill.instanceId]?.colorTokenAttribute).toBeUndefined();
-    expect(effectiveSourceAttribute(restoredMid.state, publicSkill.instanceId, '力量')).toBe('力量');
 
     // Round-end rollover clears situation & event color tokens and refreshes forbids
     advanceAbilityPhase(restoredMid.state, 'round_start', restoredMid.state.round.roundNumber + 1);
