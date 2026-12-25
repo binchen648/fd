@@ -2747,12 +2747,21 @@ function V3SessionTableInner({
             const isBfSelected = selectedBattlefieldId === loc.id;
             const isBfTraced = traceHighlight?.locationId === loc.id;
             const settledSummary = settledSummaryByLocId.get(loc.id);
-            const optionIndex = primaryTargetWindow?.candidates?.findIndex(c => c.kind === 'location' && c.id === loc.id) ?? -1;
-            const selectable = optionIndex >= 0;
-            const selected = primaryTargetWindow && selectedTargetsByWindow[primaryTargetWindow.id]?.includes(loc.id);
+            const optionIndex =
+              primaryTargetWindow?.candidates?.findIndex(
+                (c) => c.kind === 'location' && (c.id === loc.id || c.id === `carmilla-deployment:${loc.id}`),
+              ) ?? -1;
+            const locationCandidateId =
+              optionIndex >= 0 ? primaryTargetWindow?.candidates?.[optionIndex]?.id : undefined;
+            const selectable = optionIndex >= 0 && Boolean(locationCandidateId);
+            const selected = Boolean(
+              primaryTargetWindow &&
+              locationCandidateId &&
+              selectedTargetsByWindow[primaryTargetWindow.id]?.includes(locationCandidateId),
+            );
             const activateLocation = () => {
-              if (selectable && primaryTargetWindow) {
-                toggleDecisionCandidate(primaryTargetWindow.id, loc.id, primaryTargetWindow.max);
+              if (selectable && primaryTargetWindow && locationCandidateId) {
+                toggleDecisionCandidate(primaryTargetWindow.id, locationCandidateId, primaryTargetWindow.max);
                 return;
               }
               setSelectedBattlefieldId(isBfSelected ? null : loc.id);
