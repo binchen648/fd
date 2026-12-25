@@ -1,10 +1,14 @@
+import { hasNativeSkillSourceEligibility, nativeSkillAbilityFingerprint, validNativeSkillSourceEligibility } from '../../src/ability/native-skill-source-policy';
+import { LEGACY_NATIVE_SKILL_SOURCE_POLICIES } from '../../src/ability/native-skill-source-policy-legacy';
+import { loadAuthoringJson } from '../../src/ability/loader';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { classifyCardPlay, initializeAbilityRuntime, skillCurrentlyFaceUp } from '../../src/ability/interpreter';
-import { assertExecutableCardPack } from '../../src/ability/executable-card-pack';
+import { assertExecutableCardPack, compileExecutableCardPack } from '../../src/ability/executable-card-pack';
+import { compileLoadedPlaytestPack, loadPlaytestContentPack } from '@fd/content';
 import { hasRequiredAdditionalPlayMarker } from '../../src/ability/required-additional-play';
 import { isRedSkillCard } from '../../src/ability/skill-copy-stance';
-import { isOwnedNativeSkillSlot, publishTrueNameSkillSlots } from '../../src/ability/owner-self-mechanics';
+import { isOwnedNativeMasterPolicySlot, isOwnedNativeSkillSlot, publishTrueNameSkillSlots } from '../../src/ability/owner-self-mechanics';
 import { isActiveAbilitySource, isActiveCardSource } from '../../src/core/card-source-state';
 import { createSeededGameState } from '../../src/tools/seeded-state';
 import type { ExecutableCardDefinition } from '../../src/ability/types';
@@ -167,4 +171,78 @@ describe('Formal pack shared gate contracts (static definition/state matrix, not
       expect(skillCurrentlyFaceUp(s,c),def.id+' removed').toBe(false);
     }
   });
+});
+
+// Each approved native source policy is explicit in the actual executable pack.
+// The old authenticated definition stays readable only with its exact ability
+// fingerprint and owner, not because its display text happens to say passive.
+it('preserves all 44 approved native skill policies and exact historical compatibility',()=>{
+  expect(LEGACY_NATIVE_SKILL_SOURCE_POLICIES).toHaveLength(44);
+  expect(new Set(LEGACY_NATIVE_SKILL_SOURCE_POLICIES.map(([id,owner,aid])=>JSON.stringify([id,owner,aid]))).size).toBe(44);
+  // Future authored policies need the same structural contract, not a historical fingerprint.
+  for(const def of Object.values(pack.cards))for(const ability of def.abilities){
+    if(ability.sourceEligibility===undefined)continue;
+    expect(validNativeSkillSourceEligibility(def.cardType,ability),ability.id).toBe(true);
+    expect(hasNativeSkillSourceEligibility(def,ability,false),ability.id).toBe(true);
+  }
+  for(const [id,owner,aid,fingerprint] of LEGACY_NATIVE_SKILL_SOURCE_POLICIES){
+    const def=pack.cards[id]!, ability=def.abilities.find(a=>a.id===aid)!;
+    expect(validNativeSkillSourceEligibility(def.cardType,ability),aid).toBe(true);
+    expect(hasNativeSkillSourceEligibility(def,ability,true),aid).toBe(true);
+    const old=structuredClone(def), historical=old.abilities.find(a=>a.id===aid)!;
+    delete historical.sourceEligibility;
+    expect(old.ownerId).toBe(owner);
+    expect(nativeSkillAbilityFingerprint(historical),aid).toBe(fingerprint);
+    expect(hasNativeSkillSourceEligibility(old,historical,true),aid).toBe(true);
+    expect(hasNativeSkillSourceEligibility(old,historical,false),aid).toBe(false);
+    historical.printedClause+=' ';
+    expect(hasNativeSkillSourceEligibility(old,historical,true),aid+' mutated old').toBe(false);
+    const ordinary=structuredClone(ability);ordinary.activation.requiresSourceState='active';
+    expect(validNativeSkillSourceEligibility(def.cardType,ordinary),aid+' cannot bypass active').toBe(false);
+  }
+  const jeanne=pack.cards['servant.jeanne.skill.sc-jeanne-2']!.abilities.find(a=>a.id==='sc-jeanne-2.luck-play')!;
+  expect(jeanne.sourceEligibility).toBeUndefined();expect(jeanne.activation.requiresSourceState).toBe('active');
+});
+it('rejects malformed source eligibility declarations instead of silently dropping them',()=>{
+  const raw=JSON.parse(readFileSync(new URL('../../../../data/authoring/servants/servant.hassanser.playtest.json',import.meta.url),'utf8'));
+  const find=(input:typeof raw)=>input.cards.find((c:{id:string})=>c.id==='servant.hassanser.skill.sc-hassanser-2').abilities.find((a:{id:string})=>a.id==='sc-hassanser-2.wither');
+  expect(loadAuthoringJson(raw).report).toEqual([]);
+  for(const policy of [true,{kind:'native_skill_or_active',bypass:true},{kind:'unknown'}]){
+    const forged=structuredClone(raw);find(forged).sourceEligibility=policy;
+    expect(loadAuthoringJson(forged).report.some(e=>e.abilityId==='sc-hassanser-2.wither'&&e.path==='sourceEligibility')).toBe(true);
+  }
+  const active=structuredClone(raw);find(active).activation.requiresSourceState='active';
+  expect(loadAuthoringJson(active).report.some(e=>e.abilityId==='sc-hassanser-2.wither'&&e.path==='sourceEligibility')).toBe(true);
+});
+
+it('qualifies a future explicitly declared original master skill slot without a per-master exception',()=>{
+  const original=masterSkills.find(def=>def.initialZone==='skill' && def.initialPlacement!=='outside_game' &&
+    def.abilities.some(a=>a.kind==='phase_action'&&a.activation.requiresSourceState===undefined&&a.execution.mode==='automatic'))!;
+  expect(original).toBeDefined();
+  const def=structuredClone(original), ability=def.abilities.find(a=>a.kind==='phase_action'&&a.activation.requiresSourceState===undefined&&a.execution.mode==='automatic')!;
+  const input=compileLoadedPlaytestPack(loadPlaytestContentPack('data/packs/fd-playtest-v1/pack.json',{workspaceRoot:process.cwd()})).library;
+  const archive=input.rules.archives.find(a=>a.id===def.ownerId)!;
+  const authored=archive.cards.find(c=>c.id===def.id)!.abilities.find(a=>a.id===ability.id)!;
+  expect(authored.sourceEligibility).toBeUndefined();
+  authored.sourceEligibility={kind:'native_skill_or_active'};
+  expect(loadAuthoringJson(archive).report).toEqual([]);
+  const compiled=compileExecutableCardPack(input).cards[def.id]!.abilities.find(a=>a.id===ability.id)!;
+  expect(compiled.sourceEligibility).toEqual(authored.sourceEligibility);
+  expect(LEGACY_NATIVE_SKILL_SOURCE_POLICIES.some(([id,,aid])=>id===def.id&&aid===ability.id)).toBe(false);
+  const {s,r,p,setup}=matrixState();const {c,face}=setup(def);
+  // A standalone controlled authoring fixture, using a real master roster,
+  // declared metadata and original physical instance identity (not a grant).
+  ability.sourceEligibility={kind:'native_skill_or_active'};
+  r.pack={...r.pack,cards:{...r.pack.cards,[def.id]:def}};
+  face.faceDown=true;
+  expect(isOwnedNativeMasterPolicySlot(s,c,ability)).toBe(true);
+  expect(skillCurrentlyFaceUp(s,c)).toBe(false);
+  c.controllerPlayerId='p2';expect(isOwnedNativeMasterPolicySlot(s,c,ability)).toBe(false);c.controllerPlayerId=p.id;
+  c.ownerPlayerId='p2';expect(isOwnedNativeMasterPolicySlot(s,c,ability)).toBe(false);c.ownerPlayerId=p.id;
+  c.generatedBy='forged-grant';expect(isOwnedNativeMasterPolicySlot(s,c,ability)).toBe(false);delete c.generatedBy;
+  const nativeId=c.instanceId;c.instanceId='copied-master-card';expect(isOwnedNativeMasterPolicySlot(s,c,ability)).toBe(false);c.instanceId=nativeId;
+  def.initialPlacement='outside_game';expect(isOwnedNativeMasterPolicySlot(s,c,ability)).toBe(false);delete def.initialPlacement;
+  c.zone='attack_area';expect(isOwnedNativeMasterPolicySlot(s,c,ability)).toBe(false);c.zone='skill';
+  const declaredOwner=def.ownerId;def.ownerId='master.fou';expect(isOwnedNativeMasterPolicySlot(s,c,ability)).toBe(false);def.ownerId=declaredOwner;
+  delete ability.sourceEligibility;expect(isOwnedNativeMasterPolicySlot(s,c,ability)).toBe(false);
 });

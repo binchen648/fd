@@ -1501,16 +1501,6 @@
   },
   {
     "file": "ability/interpreter.ts",
-    "function": "validOverclockSource",
-    "normalizedExpression": "! runtime ( s ) . cardState [ sourceId ] ?. faceDown",
-    "category": "face-state",
-    "count": 1,
-    "baselineLine": 3897,
-    "status": "legacy_baseline",
-    "reason": "validOverclockSource：既有布尔/比较读口，尚未逐条核实物理攻击态、技能区规则明置、公开权限或旧恢复语义的区分；保留精确冻结记录，不视为合法或漏洞。"
-  },
-  {
-    "file": "ability/interpreter.ts",
     "function": "overclockPlayableSkill",
     "normalizedExpression": "definition ( s , instanceId ) ?. cardType === 'servant_skill'",
     "category": "red-skill",
@@ -1818,36 +1808,6 @@
     "baselineLine": 5292,
     "status": "verified_allow",
     "reason": "原生被动入口在完整原生实体及phase语义检查内读正式被动标签"
-  },
-  {
-    "file": "ability/interpreter.ts",
-    "function": "isFaceDownSkillPhaseAbilityAllowed",
-    "normalizedExpression": "clause . includes ( '被动/' )",
-    "category": "passive-source",
-    "count": 1,
-    "baselineLine": 5300,
-    "status": "legacy_debt",
-    "reason": "既有印文被动标签兼容分支；需单独核定其与显式物理暗置和原生资格边界，不在守卫PR修改。"
-  },
-  {
-    "file": "ability/interpreter.ts",
-    "function": "isFaceDownSkillPhaseAbilityAllowed",
-    "normalizedExpression": "clause . includes ( '被动：' )",
-    "category": "passive-source",
-    "count": 1,
-    "baselineLine": 5300,
-    "status": "legacy_debt",
-    "reason": "既有印文被动标签兼容分支；需单独核定其与显式物理暗置和原生资格边界，不在守卫PR修改。"
-  },
-  {
-    "file": "ability/interpreter.ts",
-    "function": "isFaceDownSkillPhaseAbilityAllowed",
-    "normalizedExpression": "clause . includes ( '被动:' )",
-    "category": "passive-source",
-    "count": 1,
-    "baselineLine": 5300,
-    "status": "legacy_debt",
-    "reason": "既有印文被动标签兼容分支；需单独核定其与显式物理暗置和原生资格边界，不在守卫PR修改。"
   },
   {
     "file": "ability/interpreter.ts",
@@ -6158,5 +6118,15 @@
     "baselineLine": 18850,
     "status": "legacy_baseline",
     "reason": "executeResolutionEffects.playSourceCard 解构命令faceDown参数；实际出牌分支非技能区明置判断，调用链未逐项核证，冻结不宣称已核合法。"
+  },
+  {
+    "file": "ability/native-skill-source-policy.ts",
+    "function": "validNativeSkillSourceEligibility",
+    "normalizedExpression": "[ 'servant_skill' , 'master_skill' ] . includes ( cardType )",
+    "category": "red-skill",
+    "count": 1,
+    "baselineLine": 21,
+    "status": "verified_allow",
+    "reason": "用户23:50明确准许：此处仅校验sourceEligibility作者声明的技能定义类型，包括合法非红背御主ability-only，非复制/出牌/关牌等红背资格。原生实体、归属、活跃与禁用仍由实际来源门禁独立验证。"
   }
 ]

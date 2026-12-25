@@ -35,6 +35,7 @@
       "abilities": [
         {
           "id": "sc-avicebron-1.scout-numerology",
+          "sourceEligibility": { "kind": "native_skill_or_active" },
           "kind": "phase_action",
           "printedClause": "被动/前哨阶段：弃置2张魔术基础牌或远隔操作以获得2点魔力。",
           "activation": {

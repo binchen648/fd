@@ -89,6 +89,7 @@
       "abilities": [
         {
           "id": "sc-arthur-3.noble-bloom",
+          "sourceEligibility": { "kind": "native_skill_or_active" },
           "kind": "passive",
           "printedClause": "宝具绽放-被动/战斗阶段：若你于本回合打出了你战斗中魔力消耗最高的宝具攻击，获得1点战果。\n若其消耗≥4，你额外获得1点战果。",
           "activation": {

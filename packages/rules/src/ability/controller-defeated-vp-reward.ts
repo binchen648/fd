@@ -1,3 +1,4 @@
+import { isNativeSkillSourceEligibility } from './native-skill-source-policy';
 import { doHasProcessedEvent } from '../do-incremental-capture';
 import type { GameState } from '../schema/game';
 import { getEnabledLocations } from '../core/map-engine';
@@ -57,8 +58,8 @@ export function isAcceptedControllerDefeatedVpRewardAbility(
   const raw = ability as RuleNode;
   if (!exactKeys(raw, [
     'id', 'kind', 'printedClause', 'markers', 'activation', 'conditions', 'targets', 'effects', 'cost', 'creates',
-    'ruleModifiers', 'lifecycle', 'responseWindow', 'limit', 'visibility', 'execution',
-  ]) || raw.kind !== 'forced_trigger') return false;
+    'ruleModifiers', 'lifecycle', 'responseWindow', 'limit', 'visibility', 'execution', 'sourceEligibility',
+  ]) || raw.kind !== 'forced_trigger' || (raw.sourceEligibility!==undefined && !isNativeSkillSourceEligibility(raw.sourceEligibility))) return false;
   if (!exactEmptyArray(raw, 'markers')) return false;
 
   const activation = node(raw.activation);

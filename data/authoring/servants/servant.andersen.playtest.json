@@ -806,6 +806,7 @@
         },
         {
           "id": "sc-andersen-3.scout-watch",
+          "sourceEligibility": { "kind": "native_skill_or_active" },
           "kind": "phase_action",
           "printedClause": "被动/前哨阶段：花费1点魔力，选择一名对手。若其本回合战败，你获得2点战果。",
           "activation": {

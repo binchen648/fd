@@ -89,6 +89,7 @@
       "abilities": [
         {
           "id": "sc-altera-3.noble-bloom",
+          "sourceEligibility": { "kind": "native_skill_or_active" },
           "kind": "passive",
           "printedClause": "宝具绽放-被动/战斗阶段：若你于本回合打出了你战斗中魔力消耗最高的宝具攻击，获得1点战果。\n若其消耗≥4，你额外获得1点战果。",
           "activation": {
@@ -238,6 +239,7 @@
       "abilities": [
         {
           "id": "sc-altera-1.current-event-discount",
+          "sourceEligibility": { "kind": "native_skill_or_active" },
           "kind": "phase_action",
           "printedClause": "被动/行动阶段：阿蒂拉的技能牌减少等于你所在战场正面战果最高的事件牌的战果数的魔力消耗。",
           "activation": {

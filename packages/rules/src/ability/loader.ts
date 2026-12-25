@@ -1,3 +1,4 @@
+import { isNativeSkillSourceEligibility, validNativeSkillSourceEligibility } from './native-skill-source-policy';
 import {gravityNpActions,acceptsGravityNp} from './uolga-gravity-np';
 import { isRinGemAbility, rinGemDirective } from './rin-gem';
 import { isRinOpeningAbility, rinOpeningDirective } from './rin-opening';
@@ -2835,7 +2836,7 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
         issue('effects','Unsupported Forest moved or redeployed multiplier shape',id);
       const abilityKeys = new Set(['id', 'kind', 'printedClause', 'markers', 'activation', 'conditions', 'targets', 'effects', 'cost',
         'ruleModifiers', 'creates', 'lifecycle', 'responseWindow', 'limit', 'visibility', 'execution', 'copies', 'transforms',
-        'bindings']);
+        'bindings', 'sourceEligibility']);
       for (const key of Object.keys(a)) if (!abilityKeys.has(key)) issue(key, 'Unmapped ability field', id);
       const execution = node(a.execution); const mode = str(execution.mode || 'automatic');
       if (!['automatic', 'host_adjudicated', 'unsupported', 'text_unconfirmed'].includes(mode)) issue('execution.mode', 'Invalid execution mode', id);
@@ -3535,6 +3536,7 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
       if (Array.isArray(requested) && requested.some(op => !hostOperations.includes(op as typeof hostOperations[number]))) issue('execution.hostOps', 'Operation outside the host allowlist', id);
       if (mode !== 'automatic') issue('execution.mode', str(execution.reason) || mode, id, mode as ExecutionMode);
       const candidateAbility: AuthoringAbility = { id, kind: str(a.kind), printedClause: str(a.printedClause), activation,
+        ...(isNativeSkillSourceEligibility(a.sourceEligibility) ? {sourceEligibility:a.sourceEligibility} : {}),
         ...(nodes(a.bindings).length ? {
           bindings: nodes(a.bindings).map(entry => ({ id: str(entry.id), read: str(entry.read), ...(entry.read === 'target.base_power' ? { targetRef: str(entry.targetRef) } : {}), ...(entry.readAt ? { readAt: str(entry.readAt) } : {}) })),
         } : {}),
@@ -3544,6 +3546,8 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
         ruleModifiers: nodes(a.ruleModifiers), creates: nodes(a.creates), lifecycle,
         responseWindow: { ...response, order: 'turn_order', passBehavior: 'decline_this_window' },
         limit, visibility: node(a.visibility), execution: { mode: mode as ExecutionMode, allowedOperations: allowed } };
+      if (a.sourceEligibility !== undefined && !validNativeSkillSourceEligibility(str(raw.cardType),candidateAbility))
+        issue('sourceEligibility', 'Native skill source eligibility requires the exact policy, automatic phase/event use and no active prerequisite', id);
       if (containsPersistentLocationTerrainPrivilegedNode(candidateAbility) && !isAcceptedPersistentLocationTerrainAbility(candidateAbility)) issue('persistentLocationTerrain.gateway','Requires exact persistent terrain semantic',id);
       if (containsEffectiveLocationRestrictionPrivilegedNode(candidateAbility) && !isAcceptedEffectiveLocationRestrictionAbility(candidateAbility)) issue('effectiveLocationRestriction.gateway','Requires exact effective location restriction semantic',id);
       if (containsOriginStillnessPrintedCostPrivilegedNode(candidateAbility) && !isAcceptedOriginStillnessPrintedCostAbility(candidateAbility)) issue('originStillness.gateway','Requires exact printed-cost recycle semantic',id);

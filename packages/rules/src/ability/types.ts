@@ -1,3 +1,4 @@
+import type { NativeSkillSourceEligibility } from './native-skill-source-policy';
 import type { PendingSkillUseProtection, SkillUseIdentity, SkillUseProtection } from './skill-use-protection';
 import type { TemporaryAttack } from './temporary-attacks';
 import type { EffectDefeat } from './effect-defeat';
@@ -30,6 +31,7 @@ export interface ResolutionSnapshot { id: string; read: string }
 export interface AuthoringAbility {
   /** Resolution-start value snapshots, read before any effect mutates state. */
   bindings?: ResolutionSnapshot[];
+  sourceEligibility?: NativeSkillSourceEligibility;
   id: string; kind: string; printedClause: string; activation: RuleNode;
   conditions: RuleNode[]; targets: RuleNode[]; effects: RuleNode[]; cost: RuleNode[];
   ruleModifiers: RuleNode[]; creates: RuleNode[]; lifecycle: RuleNode;

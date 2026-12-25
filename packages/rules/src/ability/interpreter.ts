@@ -1,3 +1,4 @@
+import { hasNativeSkillSourceEligibility } from './native-skill-source-policy';
 import { skillCurrentlyFaceUp as querySkillCurrentlyFaceUp, isSkillZoneFaceDown as queryIsSkillZoneFaceDown, isFaceUpOpponentSkillAtControllerLocation as queryIsFaceUpOpponentSkillAtControllerLocation, type VisibilityReads } from './visibility';
 import { cardFaceText } from '../projection/card-face-text';
 import { isPresenceConcealmentDeclaration } from './presence-concealment-declaration';
@@ -168,7 +169,7 @@ import {
   isAcceptedRevealHandRoundPowerAbility, isRevealHandRoundPowerEffect, isSameLocationAbilityImmunity,
   isSourcePlayVpLossAbility, isTemporaryConcealmentAbility, REVEAL_HAND_ROUND_POWER_EFFECT, SOURCE_PLAY_VP_LOSS,
   TEMPORARY_SERVANT_CONCEALMENT,
-  isOwnedNativeSkillSlot,
+  isOwnedNativeSkillSlot, isOwnedNativeSkillIdentity, isOwnedNativeMasterPolicySlot,
 } from './owner-self-mechanics';
 import {
   CARD_PLAY_COMMAND_SEAL_COST_EFFECT, DEFEAT_ALL_ENGAGED_OPPONENTS_EFFECT, JOINT_OTHER_ATTACK_MODIFIER_EFFECT,
@@ -4004,7 +4005,7 @@ function validOverclockSource(s: GameState, sourceId: string, a: AuthoringAbilit
   return ((source.zone==='attack_area' && active(s,sourceId)) || nativeMixedSkillSource(s,sourceId,a)) && source.ownerPlayerId === controllerId &&
     source.controllerPlayerId === controllerId && phase(s) === 'action' && actor.servantCardId === named &&
     (named !== DANZOU || source.generatedBy === undefined && !isSkillCopyId(sourceId)) &&
-    !runtime(s).cardState[sourceId]?.temporaryAttack && !runtime(s).cardState[sourceId]?.faceDown &&
+    !runtime(s).cardState[sourceId]?.temporaryAttack &&
     isDanzouOverclock(source.definitionId, a);
 }
 function overclockPlayableSkill(s: GameState, ctx: EffectContext, instanceId: string): boolean {
@@ -5477,11 +5478,31 @@ function hasExactBoudicaWheelPlayLimit(d: AuthoringCard | undefined): boolean {
 export function isSkillZoneFaceDown(s: GameState, target: CardInstance): boolean {
   return queryIsSkillZoneFaceDown(s, target, visibilityReads);
 }
-function isFaceDownSkillPhaseAbilityAllowed(s: GameState, source: CardInstance, a: AuthoringAbility): boolean {
-  // Unpublished native passive slots are eligible without ordinary play.
-  // Native-slot validation rejects physical face-down and borrowed sources.
+/** Existing trained/created master sources do not share servant starting-slot IDs. */
+function verifiedNativeMasterSkillSource(s:GameState,source:CardInstance,a:AuthoringAbility,event?:AbilityEvent):boolean {
+  if (source.zone!=='skill' || source.ownerPlayerId!==source.controllerPlayerId) return false;
+  const owner=player(s,source.controllerPlayerId),r=runtime(s);
+  if (owner.status!=='active' || r.cardState[source.instanceId]?.temporaryAttack) return false;
+  if (isOwnedNativeMasterPolicySlot(s,source,a)) return true;
+  if (a.id===SION_CAFETERIA_MANA) return sionCafeteriaReady(s,source);
+  if (isPrivatelyTrainedAvengerActivation(s,source,a,event)) return true;
+  if (a.id===SION_MOON_RESTART) return !!sionMoonRestartSource(s,source.instanceId);
+  if (a.id==='akasha.s6.boil') return akashaBoilCandidates(s,source.instanceId,owner.id,event).length>0;
+  if (a.id!=='sion.new-chaldea.magic-resistance-saber.noble-bloom' || owner.masterCardId!=='master.sion' ||
+      source.definitionId!=='master.sion.skill.new-chaldea.magic-resistance-saber') return false;
+  const parent=s.cards.find(c=>c.instanceId===source.generatedBy);
+  return parent?.definitionId==='master.sion.skill.ascension' && parent.ownerPlayerId===owner.id &&
+    r.abilityUsage['display-provision:'+parent.instanceId]===1 &&
+    r.events.some(e=>e.type==='card_created' && e.sourceCardId===parent.instanceId && e.playerId===owner.id &&
+      e.abilityId==='sion.ascension.provision' && e.cardInstanceId===source.instanceId && e.toZone==='skill');
+}
+function isFaceDownSkillPhaseAbilityAllowed(s: GameState, source: CardInstance, a: AuthoringAbility, event?:AbilityEvent): boolean {
+  // An original skill's identity survives a legal physical flip. Helena's
+  // location prohibition remains independent and is checked before this gate.
   const d = definition(s, source.instanceId);
-  if (isOwnedNativeSkillSlot(s, source) && d?.playTiming.mode === 'ability_only' &&
+  const native=isOwnedNativeSkillIdentity(s,source) && player(s,source.controllerPlayerId).status==='active' &&
+    !runtime(s).cardState[source.instanceId]?.temporaryAttack;
+  if (native && d?.playTiming.mode === 'ability_only' &&
       d.cardFace.typeLabel === '\u88ab\u52a8' && a.activation.requiresSourceState !== 'active' &&
       a.execution.mode === 'automatic' &&
       classifyAbilityInteraction(a).kind !== 'unsupported') return true;
@@ -5489,8 +5510,12 @@ function isFaceDownSkillPhaseAbilityAllowed(s: GameState, source: CardInstance, 
   if (a.activation.trigger === 'game_start' || a.activation.trigger === 'after_master_ascension_unlocked' ||
       a.activation.trigger === 'on_card_enters_skill_zone' ||
       a.kind === 'declaration_reveal' || isAcceptedReactionCounterCapabilityAbility(a)) return true;
-  const clause = a.printedClause ?? '';
-  return clause.includes('被动/') || clause.includes('被动：') || clause.includes('被动:');
+  // These are already exact, scoped runtime capabilities, not generic passive
+  // text. Keep their existing trigger, provenance and active prerequisites.
+  if (nativeMixedSkillSource(s,source.instanceId,a) || retainedAmorEliminationSource(s,source.instanceId,a,event) ||
+      (a.id===SION_LIBRARY_GAIN && !!event && sionLibraryReleaseMatches(s,source,event))) return true;
+  if (!hasNativeSkillSourceEligibility(d,a,runtime(s).pack.schemaVersion==='fd-executable-card-pack-v1')) return false;
+  return native || verifiedNativeMasterSkillSource(s,source,a,event);
 }
 function helenaFaceDownSkillAbilityForbidden(s: GameState, playerId: string, sourceId: string, a: AuthoringAbility): boolean {
   if (a.kind === 'passive' && !a.activation.phase && !a.activation.opens) return false;
@@ -7045,7 +7070,7 @@ function canActivate(s: GameState, sourceId: string, a: AuthoringAbility, event?
   const isUnlockedMasterAscensionAtGate = !!sourceForUse && sourceForUse.zone === 'skill' &&
     definition(s, sourceId)?.cardType === 'master_skill' &&
     runtime(s).cardState[sourceId]?.faceDown !== true;
-  if (sourceForUse && !committedPhaseTerminal && isSkillZoneFaceDown(s, sourceForUse) && !isFaceDownSkillPhaseAbilityAllowed(s, sourceForUse, a) &&
+  if (sourceForUse && !committedPhaseTerminal && isSkillZoneFaceDown(s, sourceForUse) && !isFaceDownSkillPhaseAbilityAllowed(s, sourceForUse, a,event) &&
       !isOwnCloseTriggerAtGate && !hiddenFaceUpBattlePassiveAtGate && !innateAssassinLossAtGate &&
       !trainedHiddenAvengerAtGate && !isUnlockedCarenBind && !isUnlockedMasterAscensionAtGate &&
       !canExecuteMasterAscensionUnlock(s, context(s, sourceId, a.id, event), a)) return false;
@@ -7194,7 +7219,7 @@ function executeReactionCounterCapability(s: GameState, ctx: EffectContext, a: A
 // their original face in the skill zone. Never bypass other phase gates.
 function nativeMixedSkillSource(s:GameState,sourceId:string,a:AuthoringAbility):boolean {
   const source=s.cards.find(c=>c.instanceId===sourceId);
-  if (!source || !isOwnedNativeSkillSlot(s,source) || a.kind!=='phase_action' ||
+  if (!source || !isOwnedNativeSkillIdentity(s,source) || a.kind!=='phase_action' ||
       !s.players.some(p=>p.id===source.controllerPlayerId&&p.status==='active')) return false;
   if (source.definitionId==='servant.ereshkigal.skill.sc-ereshkigal-2')
     return a.id==='sc-ereshkigal-2.self-exempt' && supportsNetherworldPlacement(definition(s,sourceId));
@@ -7430,7 +7455,7 @@ function canActivateWithAvailableValues(s: GameState, sourceId: string, a: Autho
     a.conditions.some(c => c.type === FACE_UP_OPPONENT_WON) &&
     definition(s,sourceId)?.playTiming.mode === 'ability_only' && activePassiveSkillSource(s,card(s,sourceId));
   const trainedHiddenAvenger = isPrivatelyTrainedAvengerActivation(s,card(s,sourceId),a,event);
-  const faceDownPassiveSkillUse = card(s, sourceId).zone === 'skill' && isFaceDownSkillPhaseAbilityAllowed(s, card(s, sourceId), a);
+  const faceDownPassiveSkillUse = card(s, sourceId).zone === 'skill' && isFaceDownSkillPhaseAbilityAllowed(s, card(s, sourceId), a,event);
   if (runtime(s).cardState[sourceId]?.faceDown && !committedPhaseTerminal && !isOwnCloseTrigger && !hiddenFaceUpBattlePassive && !innateAssassinLoss &&
       !trainedHiddenAvenger && !faceDownPassiveSkillUse &&
       !(card(s, sourceId).zone === 'removed_from_game' && abilitySourceZoneEligible(s, card(s, sourceId), a, event)) &&

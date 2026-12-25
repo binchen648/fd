@@ -82,6 +82,7 @@
         },
         {
           "id": "sc-sitonai-1.combination-join",
+          "sourceEligibility": { "kind": "native_skill_or_active" },
           "kind": "passive",
           "printedClause": "被动/行动阶段：如果你激活的攻击中只包含了一张力量及一张魔术属性，则你可以支付3点魔力将此卡加入到你的攻击中。",
           "activation": {

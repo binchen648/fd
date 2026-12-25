@@ -124,6 +124,7 @@
         },
         {
           "id": "sc-sigurd-1.curse",
+          "sourceEligibility": { "kind": "native_skill_or_active" },
           "kind": "forced_trigger",
           "printedClause": "诅咒-被动：此牌展示后，每个回合开始时失去1点战果。",
           "activation": {
@@ -261,6 +262,7 @@
       "abilities": [
         {
           "id": "sc-sigurd-2.curse",
+          "sourceEligibility": { "kind": "native_skill_or_active" },
           "kind": "forced_trigger",
           "printedClause": "诅咒-被动：此牌展示后，每个回合开始时失去1点战果。",
           "activation": {

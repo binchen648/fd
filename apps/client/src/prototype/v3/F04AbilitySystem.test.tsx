@@ -68,6 +68,7 @@ function buildF04TestFixtureArchive() {
         abilities: [
           {
             id: 'skill-passive-action-vp',
+            sourceEligibility: { kind: 'native_skill_or_active' },
             kind: 'passive',
             printedClause: '被动/行动阶段：消耗2点魔力，获得1点VP。',
             activation: {
@@ -146,6 +147,7 @@ function buildF04TestFixtureArchive() {
         abilities: [
           {
             id: 'variable-pay-x-vp',
+            sourceEligibility: { kind: 'native_skill_or_active' },
             kind: 'passive',
             printedClause: '被动/行动阶段：支付X点魔力（1~3），获得1点VP。',
             activation: {
@@ -196,6 +198,22 @@ function setupRuntimeState(options?: {
 
   const pack = loadAuthoringJson(buildF04TestFixtureArchive());
   initializeAbilityRuntime(state, pack);
+  // The two native-stage fixtures represent original owned servant skill slots,
+  // not arbitrary cards placed into the skill zone. Match the runtime contract.
+  const nativeSkillIds = ['f04.skill-passive-action', 'f04.variable-mana-phase'];
+  if (options?.extraCards?.some(card => nativeSkillIds.includes(card.definitionId))) {
+    const runtimePack = state.abilityRuntime!.pack;
+    p1.servantCardId = 'test.f04.ability-fixture';
+    (runtimePack.characters ??= {})[p1.servantCardId] = {
+      id: p1.servantCardId, kind: 'servant', name: 'F04 native skill fixture',
+      publicInformation: {}, cardIds: nativeSkillIds,
+    };
+    for (const id of nativeSkillIds) {
+      runtimePack.cards[id] = {
+        ...runtimePack.cards[id]!, ownerId: p1.servantCardId, initialZone: 'skill',
+      } as typeof runtimePack.cards[string];
+    }
+  }
   return { state, pack };
 }
 
@@ -292,7 +310,7 @@ describe('F04 Ability System — Real A-Track Runtime & UI Integration (T01 ~ T1
       p1Mana: 4, // < 8 mana! Play gate blocks play_card, but activate_ability must succeed
       extraCards: [
         {
-          instanceId: 'c-skill-1',
+          instanceId: 'p1-f04.skill-passive-action',
           definitionId: 'f04.skill-passive-action',
           ownerPlayerId: 'p1',
           controllerPlayerId: 'p1',
@@ -303,21 +321,21 @@ describe('F04 Ability System — Real A-Track Runtime & UI Integration (T01 ~ T1
 
     const legal = getLegalActions(state, 'p1');
     // Cannot play_card because mana < 8
-    expect(legal.some((a) => a.type === 'play_card' && a.cardInstanceId === 'c-skill-1')).toBe(false);
+    expect(legal.some((a) => a.type === 'play_card' && a.cardInstanceId === 'p1-f04.skill-passive-action')).toBe(false);
     // CAN activate_ability because mana (4) >= ability's own cost (2)
     expect(
-      legal.some((a) => a.type === 'activate_ability' && a.cardInstanceId === 'c-skill-1'),
+      legal.some((a) => a.type === 'activate_ability' && a.cardInstanceId === 'p1-f04.skill-passive-action'),
     ).toBe(true);
 
     const res = dispatchAbilityCommand(state, 'p1', {
       type: 'activate_ability',
-      cardInstanceId: 'c-skill-1',
+      cardInstanceId: 'p1-f04.skill-passive-action',
       abilityId: 'skill-passive-action-vp',
     });
     expect(res.ok).toBe(true);
     expect(state.players.find((p) => p.id === 'p1')!.mana).toBe(2);
     expect(state.players.find((p) => p.id === 'p1')!.vp).toBe(1);
-    expect(state.cards.find((c) => c.instanceId === 'c-skill-1')!.zone).toBe('skill');
+    expect(state.cards.find((c) => c.instanceId === 'p1-f04.skill-passive-action')!.zone).toBe('skill');
 
     // T03 negative: when mana = 1 (< own cost 2), activate_ability is NOT legal
     const { state: lowManaState } = setupRuntimeState({
@@ -325,7 +343,7 @@ describe('F04 Ability System — Real A-Track Runtime & UI Integration (T01 ~ T1
       p1Mana: 1,
       extraCards: [
         {
-          instanceId: 'c-skill-low',
+          instanceId: 'p1-f04.skill-passive-action',
           definitionId: 'f04.skill-passive-action',
           ownerPlayerId: 'p1',
           controllerPlayerId: 'p1',
@@ -335,7 +353,7 @@ describe('F04 Ability System — Real A-Track Runtime & UI Integration (T01 ~ T1
     });
     expect(
       getLegalActions(lowManaState, 'p1').some(
-        (a) => a.type === 'activate_ability' && a.cardInstanceId === 'c-skill-low',
+        (a) => a.type === 'activate_ability' && a.cardInstanceId === 'p1-f04.skill-passive-action',
       ),
     ).toBe(false);
   });
@@ -499,7 +517,7 @@ describe('F04 Ability System — Real A-Track Runtime & UI Integration (T01 ~ T1
       p1Mana: 5,
       extraCards: [
         {
-          instanceId: 'c-var-1',
+          instanceId: 'p1-f04.variable-mana-phase',
           definitionId: 'f04.variable-mana-phase',
           ownerPlayerId: 'p1',
           controllerPlayerId: 'p1',
@@ -508,7 +526,7 @@ describe('F04 Ability System — Real A-Track Runtime & UI Integration (T01 ~ T1
       ],
     });
     const varLegal = getLegalActions(state, 'p1').find(
-      (a) => a.type === 'activate_ability' && a.cardInstanceId === 'c-var-1',
+      (a) => a.type === 'activate_ability' && a.cardInstanceId === 'p1-f04.variable-mana-phase',
     );
     expect(varLegal).toBeDefined();
 
@@ -518,25 +536,25 @@ describe('F04 Ability System — Real A-Track Runtime & UI Integration (T01 ~ T1
         phaseLabel="行动阶段"
         availableActions={[
           {
-            actionId: 'activate:c-var-1',
+            actionId: 'activate:p1-f04.variable-mana-phase',
             kind: 'play_card',
             ownerPlayerId: 'p1',
             label: '可变支付 X',
-            sourceCardInstanceId: 'c-var-1',
+            sourceCardInstanceId: 'p1-f04.variable-mana-phase',
             backendCommand: {
               type: 'activate_ability',
-              cardInstanceId: 'c-var-1',
+              cardInstanceId: 'p1-f04.variable-mana-phase',
               abilityId: 'variable-pay-x-vp',
               variableCosts: [{ name: 'X', min: 1, max: 3 }],
             },
           },
         ]}
         interactionWindows={[]}
-        cardsById={new Map([['c-var-1', {
-          instanceId: 'c-var-1', definitionId: 'f04.variable-mana-phase', name: '可变支付',
+        cardsById={new Map([['p1-f04.variable-mana-phase', {
+          instanceId: 'p1-f04.variable-mana-phase', definitionId: 'f04.variable-mana-phase', name: '可变支付',
           cardType: '技能牌', ownerLabel: '1 号位', visibility: '公开', rulesSummaryZh: '投入 X 魔力',
         }]])}
-        cardZoneLabelById={new Map([['c-var-1', '技能区·未激活']])}
+        cardZoneLabelById={new Map([['p1-f04.variable-mana-phase', '技能区·未激活']])}
         onDispatchAction={onDispatchVar}
         onInspectCard={() => {}}
       />,
@@ -556,7 +574,7 @@ describe('F04 Ability System — Real A-Track Runtime & UI Integration (T01 ~ T1
 
     const runtimeRes = dispatchAbilityCommand(state, 'p1', {
       type: 'activate_ability',
-      cardInstanceId: 'c-var-1',
+      cardInstanceId: 'p1-f04.variable-mana-phase',
       abilityId: 'variable-pay-x-vp',
       variables: { X: 3 },
     });

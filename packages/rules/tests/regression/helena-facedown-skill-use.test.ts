@@ -54,6 +54,7 @@ function runtimePack() {
           {
             id: 'passive-action-mana',
             kind: 'phase_action',
+            sourceEligibility: {kind:'native_skill_or_active'},
             printedClause: '被动/行动阶段：获得1点魔力。',
             activation: { phase: 'action', opens: 'controller_action_window' },
             conditions: [],
@@ -169,6 +170,18 @@ function addUnplayedSkill(state: GameState, instanceId: string, definitionId: st
   });
 }
 
+/** Match the actual native skill identity contract, without weakening the gate. */
+function addNativePassiveFixture(state:GameState) {
+  const pack=state.abilityRuntime!.pack, owner=state.players.find(p=>p.id==='p2')!;
+  const def=pack.cards[PASSIVE_PHASE_SKILL]!;
+  pack.cards[PASSIVE_PHASE_SKILL]={...def,ownerId:owner.servantCardId,initialZone:'skill'} as typeof pack.cards[string];
+  (pack.characters??={})[owner.servantCardId]={id:owner.servantCardId,kind:'servant',name:'fixture native servant',
+    publicInformation:{},cardIds:[PASSIVE_PHASE_SKILL]};
+  const id=owner.id+'-'+PASSIVE_PHASE_SKILL;
+  addUnplayedSkill(state,id,PASSIVE_PHASE_SKILL,owner.id);
+  return id;
+}
+
 function activateHelena(state: GameState) {
   state.round.prioritySeat = state.players.find((p) => p.id === 'p1')!.seat;
   const res = rules.dispatchAbilityCommand(state, 'p1', {
@@ -246,36 +259,36 @@ describe('Helena face-down skill use & global face-down skill rules', () => {
 
   it('blocks phase abilities on face-down skills under Helena, turns skill face-up when activated freely, and preserves pure passives', () => {
     const free = setup();
-    addUnplayedSkill(free, 'p2-passive-phase', PASSIVE_PHASE_SKILL, 'p2');
+    const passiveId=addNativePassiveFixture(free);
     prioritize(free, 'p2');
     expect(rules.getLegalActions(free, 'p2')).toContainEqual(expect.objectContaining({
       type: 'activate_ability',
-      cardInstanceId: 'p2-passive-phase',
+      cardInstanceId: passiveId,
       abilityId: 'passive-action-mana',
     }));
     const freeAct = rules.dispatchAbilityCommand(free, 'p2', {
       type: 'activate_ability',
-      cardInstanceId: 'p2-passive-phase',
+      cardInstanceId: passiveId,
       abilityId: 'passive-action-mana',
     });
     expect(freeAct.ok, JSON.stringify(freeAct.rejection)).toBe(true);
-    expect(free.cards.find((c) => c.instanceId === 'p2-passive-phase')!.visibility.scope).toBe('public');
-    expect(free.abilityRuntime!.cardState['p2-passive-phase']?.faceDown).toBe(false);
+    expect(free.cards.find((c) => c.instanceId === passiveId)!.visibility.scope).toBe('public');
+    expect(free.abilityRuntime!.cardState[passiveId]?.faceDown).toBe(false);
 
     const locked = setup();
-    addUnplayedSkill(locked, 'p2-passive-phase', PASSIVE_PHASE_SKILL, 'p2');
+    expect(addNativePassiveFixture(locked)).toBe(passiveId);
     addUnplayedSkill(locked, 'p2-pure-passive', PURE_PASSIVE_SKILL, 'p2');
     activateHelena(locked);
     prioritize(locked, 'p2');
 
     expect(rules.getLegalActions(locked, 'p2')).not.toContainEqual(expect.objectContaining({
       type: 'activate_ability',
-      cardInstanceId: 'p2-passive-phase',
+      cardInstanceId: passiveId,
       abilityId: 'passive-action-mana',
     }));
     const denied = rules.dispatchAbilityCommand(locked, 'p2', {
       type: 'activate_ability',
-      cardInstanceId: 'p2-passive-phase',
+      cardInstanceId: passiveId,
       abilityId: 'passive-action-mana',
     });
     expect(denied.ok).toBe(false);
