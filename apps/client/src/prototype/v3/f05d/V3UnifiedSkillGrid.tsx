@@ -1,4 +1,5 @@
 import { V3CardTokenCornerBadge } from '../f05b/V3TokenSystem';
+import { clampMenuPosition } from '../vfx/stage-coords';
 import { menuKey, tabKey, scrollBehaviorFor } from '../TableAccess';
 import { interactionFace } from '../target-choice-display';
 import { submitAttrs } from '../table-action-owners';
@@ -234,11 +235,38 @@ export function V3UnifiedSkillGrid({
       if (target?.closest('[data-f05d-menu-trigger="true"]')) return;
       setOpenMenu(null);
     };
+    const syncMenuAnchor = () => {
+      const anchor = menuReturn.current;
+      if (!anchor || !anchor.isConnected) {
+        setOpenMenu(null);
+        return;
+      }
+      const rect = anchor.getBoundingClientRect();
+      if (rect.width === 0 && rect.height === 0) return;
+      setOpenMenu((prev) =>
+        prev
+          ? {
+              ...prev,
+              anchorRect: {
+                left: rect.left,
+                top: rect.top,
+                right: rect.right,
+                bottom: rect.bottom,
+              },
+            }
+          : null,
+      );
+    };
+    const scrollEl = fanScrollRef.current;
     window.addEventListener('keydown', onKeyDown);
     window.addEventListener('pointerdown', onPointerDown);
+    window.addEventListener('resize', syncMenuAnchor);
+    scrollEl?.addEventListener('scroll', syncMenuAnchor, { passive: true });
     return () => {
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('pointerdown', onPointerDown);
+      window.removeEventListener('resize', syncMenuAnchor);
+      scrollEl?.removeEventListener('scroll', syncMenuAnchor);
     };
   }, [openMenu]);
 
@@ -883,21 +911,21 @@ export function V3UnifiedSkillGrid({
         )}
       </div>
 
-      {/* Portal-Rendered Card-Anchored Multi-Action Menu (z-index 96, never clipped by siblings) */}
+      {/* Portal-Rendered Card-Anchored Multi-Action Menu (unified --v3-z-menu token, never clipped by siblings) */}
       {openMenu && activeMenuData && typeof document !== 'undefined' &&
         createPortal(
           (() => {
             const hidden = isHiddenSecretCard(activeMenuData.card);
             const vw = typeof window !== 'undefined' ? window.innerWidth : 1920;
+            const vh = typeof window !== 'undefined' ? window.innerHeight : 1080;
             const menuW = 224;
-            const margin = 10;
-            const left = Math.max(
-              margin,
-              Math.min(vw - menuW - margin, openMenu.anchorRect.left + (openMenu.anchorRect.right - openMenu.anchorRect.left) / 2 - menuW / 2),
-            );
-            const bottom = Math.max(
-              margin,
-              (typeof window !== 'undefined' ? window.innerHeight : 1080) - openMenu.anchorRect.top + 8,
+            const estimatedH = Math.min(320, 48 + activeMenuData.actions.length * 38);
+            const placed = clampMenuPosition(
+              openMenu.anchorRect,
+              { width: menuW, height: estimatedH },
+              { width: vw, height: vh },
+              10,
+              8,
             );
             return (
               <div
@@ -907,7 +935,7 @@ export function V3UnifiedSkillGrid({
                 role="menu"
                 aria-label={`${activeMenuData.title} 可用操作`}
                 data-f05d-action-menu="true"
-                style={{ left: `${Math.round(left)}px`, bottom: `${Math.round(bottom)}px`, width: `${menuW}px`, maxHeight: Math.max(96, window.innerHeight - bottom - margin) }}
+                style={{ left: `${placed.left}px`, top: `${placed.top}px`, width: `${menuW}px`, maxHeight: `${placed.maxHeight}px` }}
               >
                 <div className="v3-f05d-action-menu__head">
                   <span className="v3-f05d-action-menu__title">{activeMenuData.title}</span>

@@ -213,6 +213,7 @@ export interface PlaytestClientFixture {
     publicRevealedCardIds?: string[];
     attackAreaCardIds?: string[];
     handCount?: number;
+    deckCount?: number;
     tokens?: AbilityViewPlayer['tokens'];
     battlePowerBreakdown?: NonNullable<AbilityView['battlePowerBreakdownsByPlayer']>[string];
   }>;

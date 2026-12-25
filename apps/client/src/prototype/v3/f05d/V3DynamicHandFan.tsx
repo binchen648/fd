@@ -109,6 +109,9 @@ export function V3DynamicHandFan({
       data-f05d-hand-overlap={metrics.overlapPx}
       data-f05d-scroll-degraded={metrics.isScrollDegraded ? 'true' : 'false'}
     >
+      <div className="v3-f05d-hand-area__header" data-f05d-hand-header="true">
+        手牌 {cardCount}
+      </div>
       {metrics.isScrollDegraded && (
         <button
           type="button"

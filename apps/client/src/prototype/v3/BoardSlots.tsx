@@ -147,58 +147,70 @@ export function BoardTravel({scale,revision}:{scale:number;revision?:number}){
   const flights=useRef(new Set<Animation>());
   useEffect(()=>()=>{for(const animation of flights.current)animation.cancel()},[]);
   useEffect(()=>{
-    const root=marker.current?.closest('.v3-table-root');
-    if(!root)return;
-    const before=previous.current;
-    const seats=new Map<string,{place:string;rect:DOMRect}>();
-    previous.current={revision,seats};
-    const reset=!scale||!before||(revision??0)<(before.revision??0);
-    if(reset)for(const animation of flights.current)animation.cancel();
-    const fly=(element:HTMLElement,keyframes:Keyframe[],delay=0,remove=false)=>{
-      const a=element.animate(keyframes,{duration:550*scale,delay:delay*scale,easing:'ease-out',fill:'backwards'});
-      flights.current.add(a);
-      a.onfinish=a.oncancel=()=>{flights.current.delete(a);if(remove)element.remove()};
-    };
-    for(const seat of Array.from(root.querySelectorAll<HTMLElement>('.v3-medallion-unit[data-seat-link]'))){
-      const id=seat.dataset.seatLink!;
-      const area=seat.closest<HTMLElement>('[data-location-id]')!;
-      const token=Array.from(area.querySelectorAll<HTMLElement>('.slot-token')).find(x=>x.dataset.seatLink===id);
-      const avatar=seat.querySelector<HTMLElement>('.v3-medallion-ring')!;
-      const rect=(token??avatar).getBoundingClientRect();
-      const place=area.dataset.locationId!;
-      seats.set(id,{place,rect});
-      const old=before?.seats.get(id);
-      if(reset||old?.place===place||!avatar.animate)continue;
-      const player=Array.from(root.querySelectorAll<HTMLElement>('[data-vfx-anchor]')).find(el=>el.dataset.vfxAnchor==='player:'+id);
-      const from=old?.rect??player?.getBoundingClientRect();
-      if(!from)continue;
-      if(old){
-        const release=document.createElement('i');
-        release.style.cssText='position:fixed;pointer-events:none;border:1px solid #ffe2aa;border-radius:50%;width:28px;height:28px;z-index:4998;left:'+(from.x+from.width/2-14)+'px;top:'+(from.y+from.height/2-14)+'px';
-        document.body.append(release);
-        fly(release,[{opacity:1},{opacity:0,transform:'scale(1.8)'}],0,true);
-      }
-      const dx=from.x+from.width/2-rect.x-rect.width/2,dy=from.y+from.height/2-rect.y-rect.height/2;
-      const image=avatar.querySelector('img');
-      if(image){
-        const icon=image.cloneNode(false) as HTMLImageElement;
-        icon.alt='';
-        icon.style.cssText='position:fixed;pointer-events:none;border:2px solid #f1cc76;border-radius:50%;width:34px;height:34px;z-index:5000;object-fit:cover;left:'+(rect.x+rect.width/2-17)+'px;top:'+(rect.y+rect.height/2-17)+'px';
-        document.body.append(icon);
-        fly(icon,[{transform:'translate('+dx+'px,'+dy+'px)'},{transform:'translate(0,0)'}],0,true);
-      }
-      fly(token??avatar,[{boxShadow:'0 0 0 1px #ffe08b'},{boxShadow:'0 0 0 15px transparent'}],380);
-      if(token?.dataset.mana && Number(token.dataset.mana)>0 && !old && player){
-        const to=(player.querySelector('.v3-opp-capsule__mana-num')??player).getBoundingClientRect();
-        for(let i=0;i<3;i++){
-          const spark=document.createElement('i');
-          spark.style.cssText='position:fixed;pointer-events:none;background:#aafaff;box-shadow:0 0 8px cyan;border-radius:50%;width:5px;height:5px;z-index:4999;left:'+(rect.x+rect.width/2)+'px;top:'+rect.y+'px';
-          document.body.append(spark);
-          fly(spark,[{opacity:0},{opacity:1,offset:.2},{transform:'translate('+(to.x+to.width/2-rect.x-rect.width/2)+'px,'+(to.y+to.height/2-rect.y)+'px)'}],450+i*60,true);
+    let rafId: number | null = null;
+    const run = () => {
+      rafId = null;
+      const root=marker.current?.closest('.v3-table-root');
+      if(!root)return;
+      const before=previous.current;
+      const seats=new Map<string,{place:string;rect:DOMRect}>();
+      previous.current={revision,seats};
+      const reset=!scale||!before||(revision??0)<(before.revision??0);
+      if(reset)for(const animation of flights.current)animation.cancel();
+      const fly=(element:HTMLElement,keyframes:Keyframe[],delay=0,remove=false)=>{
+        const a=element.animate(keyframes,{duration:550*scale,delay:delay*scale,easing:'ease-out',fill:'backwards'});
+        flights.current.add(a);
+        a.onfinish=a.oncancel=()=>{flights.current.delete(a);if(remove)element.remove()};
+      };
+      for(const seat of Array.from(root.querySelectorAll<HTMLElement>('.v3-medallion-unit[data-seat-link]'))){
+        const id=seat.dataset.seatLink!;
+        const area=seat.closest<HTMLElement>('[data-location-id]')!;
+        const token=Array.from(area.querySelectorAll<HTMLElement>('.slot-token')).find(x=>x.dataset.seatLink===id);
+        const avatar=seat.querySelector<HTMLElement>('.v3-medallion-ring')!;
+        const rect=(token??avatar).getBoundingClientRect();
+        const place=area.dataset.locationId!;
+        seats.set(id,{place,rect});
+        const old=before?.seats.get(id);
+        if(reset||old?.place===place||!avatar.animate)continue;
+        const player=Array.from(root.querySelectorAll<HTMLElement>('[data-vfx-anchor]')).find(el=>el.dataset.vfxAnchor==='player:'+id);
+        const from=old?.rect??player?.getBoundingClientRect();
+        if(!from)continue;
+        if(old){
+          const release=document.createElement('i');
+          release.style.cssText='position:fixed;pointer-events:none;border:1px solid #ffe2aa;border-radius:50%;width:28px;height:28px;z-index:var(--v3-z-vfx,52);left:'+(from.x+from.width/2-14)+'px;top:'+(from.y+from.height/2-14)+'px';
+          document.body.append(release);
+          fly(release,[{opacity:1},{opacity:0,transform:'scale(1.8)'}],0,true);
+        }
+        const dx=from.x+from.width/2-rect.x-rect.width/2,dy=from.y+from.height/2-rect.y-rect.height/2;
+        const image=avatar.querySelector('img');
+        if(image){
+          const icon=image.cloneNode(false) as HTMLImageElement;
+          icon.alt='';
+          icon.style.cssText='position:fixed;pointer-events:none;border:2px solid #f1cc76;border-radius:50%;width:34px;height:34px;z-index:var(--v3-z-vfx,52);object-fit:cover;left:'+(rect.x+rect.width/2-17)+'px;top:'+(rect.y+rect.height/2-17)+'px';
+          document.body.append(icon);
+          fly(icon,[{transform:'translate('+dx+'px,'+dy+'px)'},{transform:'translate(0,0)'}],0,true);
+        }
+        fly(token??avatar,[{boxShadow:'0 0 0 1px #ffe08b'},{boxShadow:'0 0 0 15px transparent'}],380);
+        if(token?.dataset.mana && Number(token.dataset.mana)>0 && !old && player){
+          const to=(player.querySelector('.v3-opp-capsule__mana-num')??player).getBoundingClientRect();
+          for(let i=0;i<3;i++){
+            const spark=document.createElement('i');
+            spark.style.cssText='position:fixed;pointer-events:none;background:#aafaff;box-shadow:0 0 8px cyan;border-radius:50%;width:5px;height:5px;z-index:var(--v3-z-vfx,52);left:'+(rect.x+rect.width/2)+'px;top:'+rect.y+'px';
+            document.body.append(spark);
+            fly(spark,[{opacity:0},{opacity:1,offset:.2},{transform:'translate('+(to.x+to.width/2-rect.x-rect.width/2)+'px,'+(to.y+to.height/2-rect.y)+'px)'}],450+i*60,true);
+          }
         }
       }
+    };
+    if (typeof requestAnimationFrame === 'function') {
+      rafId = requestAnimationFrame(run);
+      return () => {
+        if (rafId !== null) cancelAnimationFrame(rafId);
+      };
     }
-  });
+    run();
+    return undefined;
+  },[scale,revision]);
   return <span hidden ref={marker}/>;
 }
 
@@ -209,7 +221,7 @@ export function rewardFlight(from:HTMLElement,to:HTMLElement,amount:number,scale
   badge.textContent='+'+amount+' 战果';
   badge.setAttribute('aria-hidden','true');
   badge.dataset.locationAward = 'true';
-  badge.style.cssText='position:fixed;pointer-events:none;color:#ffe49e;background:#2a2118;border:1px solid #cfad66;border-radius:10px;padding:2px 6px;z-index:4900;left:'+a.x+'px;top:'+a.y+'px';
+  badge.style.cssText='position:fixed;pointer-events:none;color:#ffe49e;background:#2a2118;border:1px solid #cfad66;border-radius:10px;padding:2px 6px;z-index:var(--v3-z-vfx,52);left:'+a.x+'px;top:'+a.y+'px';
   document.body.append(badge);
   const fx=badge.animate([{opacity:1},{opacity:1,offset:.8},{opacity:0,transform:'translate('+(b.x-a.x)+'px,'+(b.y-a.y)+'px)'}],{duration:710*scale,easing:'ease-in'});
   fx.onfinish=fx.oncancel=()=>badge.remove();

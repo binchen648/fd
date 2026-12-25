@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { animationManager, type AnimationManager } from './AnimationManager';
+import { clampBezierPoints, getStageTransform, viewportRectToStageRect } from './stage-coords';
 import type {
   AnimationSettings,
   CardFlightVfxItem,
@@ -51,18 +52,22 @@ function getAnchorCenter(selector: string): { x: number; y: number } | null {
   if (typeof document === 'undefined') return null;
   const el = document.querySelector(selector);
   if (!el) return null;
-  const rect = el.getBoundingClientRect();
-  if (rect.width === 0 && rect.height === 0) return null;
+  const raw = el.getBoundingClientRect();
+  if (raw.width === 0 && raw.height === 0) return null;
+  const rect = viewportRectToStageRect(raw);
   return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
 }
 
-function getAnchorRect(selector: string): DOMRect | null {
+function getAnchorRect(selector: string): { left: number; top: number; width: number; height: number } | null {
   if (typeof document === 'undefined') return null;
   const el = document.querySelector(selector);
   if (!el) return null;
-  const rect = el.getBoundingClientRect();
-  return rect.width > 0 && rect.height > 0 ? rect : null;
+  const raw = el.getBoundingClientRect();
+  return raw.width > 0 && raw.height > 0 ? viewportRectToStageRect(raw) : null;
 }
+
+const MAX_CAUSAL_ARCS = 12;
+const MAX_AOE_HALOS = 12;
 
 /**
  * Non-blocking VFX overlay layer (`pointer-events: none`, unified z-index `var(--v3-z-micro-vfx, 52)`).
@@ -73,6 +78,11 @@ export function V3VfxOverlay({
 }: {
   manager?: AnimationManager;
 } = {}) {
+  const layerRef = useRef<HTMLDivElement | null>(null);
+  const [stageBounds, setStageBounds] = useState<{ width: number; height: number }>(() => {
+    const t = getStageTransform();
+    return { width: t.logicalWidth, height: t.logicalHeight };
+  });
   const [settings, setSettings] = useState<AnimationSettings>(() => manager.getSettings());
   const [floaters, setFloaters] = useState<MergedResourceFloater[]>([]);
   const [activeCutIn, setActiveCutIn] = useState<TrueNameCutInItem | null>(null);
@@ -82,6 +92,27 @@ export function V3VfxOverlay({
   const [aoeHalos, setAoeHalos] = useState<MeasuredRect[]>([]);
   const [skillFeedbacks, setSkillFeedbacks] = useState<SkillEffectFeedbackItem[]>([]);
   const [cardFlights, setCardFlights] = useState<CardFlightVfxItem[]>([]);
+
+  useEffect(() => {
+    const syncBounds = () => {
+      const el = layerRef.current;
+      if (el && el.clientWidth > 0 && el.clientHeight > 0) {
+        setStageBounds({ width: el.clientWidth, height: el.clientHeight });
+        return;
+      }
+      const t = getStageTransform();
+      setStageBounds({ width: t.logicalWidth, height: t.logicalHeight });
+    };
+    syncBounds();
+    const el = layerRef.current;
+    const ro = typeof ResizeObserver === 'function' && el ? new ResizeObserver(syncBounds) : null;
+    if (ro && el) ro.observe(el);
+    window.addEventListener('resize', syncBounds);
+    return () => {
+      ro?.disconnect();
+      window.removeEventListener('resize', syncBounds);
+    };
+  }, []);
 
   useEffect(() => {
     const timers = new Set<ReturnType<typeof setTimeout>>();
@@ -151,25 +182,39 @@ export function V3VfxOverlay({
           ...(link.targetLocationId ? [`[data-location-id="${link.targetLocationId}"]`] : []),
         ];
         const newArcs: MeasuredArc[] = [];
+        const stageEl = layerRef.current;
+        const stage = getStageTransform();
+        const bounds =
+          stageEl && stageEl.clientWidth > 0 && stageEl.clientHeight > 0
+            ? { width: stageEl.clientWidth, height: stageEl.clientHeight }
+            : { width: stage.logicalWidth, height: stage.logicalHeight };
         targetSelectors.forEach((sel, idx) => {
           const dst = getAnchorCenter(sel);
           if (!dst) return;
           const mx = (src.x + dst.x) / 2;
           const my = Math.min(src.y, dst.y) - 56;
+          const clamped = clampBezierPoints(
+            { x1: src.x, y1: src.y, cx: mx, cy: my, x2: dst.x, y2: dst.y },
+            bounds,
+            8,
+          );
           newArcs.push({
             id: `${link.id}:arc:${idx}`,
-            x1: src.x,
-            y1: src.y,
-            cx: mx,
-            cy: my,
-            x2: dst.x,
-            y2: dst.y,
+            x1: clamped.x1,
+            y1: clamped.y1,
+            cx: clamped.cx,
+            cy: clamped.cy,
+            x2: clamped.x2,
+            y2: clamped.y2,
             tone: link.tone,
           });
         });
 
         if (newArcs.length > 0) {
-          setCausalArcs((prev) => [...prev, ...newArcs]);
+          setCausalArcs((prev) => {
+            const next = [...prev, ...newArcs];
+            return next.length > MAX_CAUSAL_ARCS ? next.slice(next.length - MAX_CAUSAL_ARCS) : next;
+          });
           schedule(() => {
             const ids = new Set(newArcs.map((a) => a.id));
             setCausalArcs((prev) => prev.filter((a) => !ids.has(a.id)));
@@ -210,7 +255,10 @@ export function V3VfxOverlay({
       }
 
       if (rects.length > 0) {
-        setAoeHalos((prev) => [...prev, ...rects]);
+        setAoeHalos((prev) => {
+          const next = [...prev, ...rects];
+          return next.length > MAX_AOE_HALOS ? next.slice(next.length - MAX_AOE_HALOS) : next;
+        });
         schedule(() => {
           const ids = new Set(rects.map((r) => r.id));
           setAoeHalos((prev) => prev.filter((r) => !ids.has(r.id)));
@@ -282,6 +330,7 @@ export function V3VfxOverlay({
 
   return (
     <div
+      ref={layerRef}
       className="v3-vfx-layer"
       aria-hidden="true"
       data-vfx-speed={settings.speed}
@@ -330,7 +379,11 @@ export function V3VfxOverlay({
 
       {/* Batch 3 Tier 1: Single-Target SVG Energy Arcs */}
       {causalArcs.length > 0 && (
-        <svg className="v3-vfx-causal-svg">
+        <svg
+          className="v3-vfx-causal-svg"
+          viewBox={`0 0 ${stageBounds.width} ${stageBounds.height}`}
+          preserveAspectRatio="none"
+        >
           {causalArcs.map((arc) => {
             const palette = TONE_COLORS[arc.tone];
             const d = `M ${arc.x1} ${arc.y1} Q ${arc.cx} ${arc.cy} ${arc.x2} ${arc.y2}`;

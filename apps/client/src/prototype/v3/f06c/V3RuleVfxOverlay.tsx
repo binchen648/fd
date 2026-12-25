@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { F06CRuleVfxPulse } from './f06c-rule-vfx';
+import { measureStageRect } from '../vfx/stage-coords';
 import './v3-f06c-rule-vfx.css';
 
 interface AnchoredBox {
@@ -15,12 +16,7 @@ interface ActiveOverlayItem {
 }
 
 function measureAnchor(selector: string): AnchoredBox | null {
-  if (typeof document === 'undefined') return null;
-  const el = document.querySelector(selector);
-  if (!el) return null;
-  const r = el.getBoundingClientRect();
-  if (r.width === 0 && r.height === 0) return null;
-  return { left: r.left, top: r.top, width: r.width, height: r.height };
+  return measureStageRect(selector);
 }
 
 function resolvePulseBoxes(pulse: F06CRuleVfxPulse): AnchoredBox[] {

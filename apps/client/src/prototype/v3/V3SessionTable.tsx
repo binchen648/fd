@@ -116,6 +116,12 @@ import {
   computeBoardFlowDiff,
   type BoardFlowSnapshot,
 } from './vfx/board-flow-vfx';
+import {
+  clampDragPreviewPosition,
+  clampMenuPosition,
+  measureStageRect,
+  viewportRectToStageRect,
+} from './vfx/stage-coords';
 
 // Host directives may be consumed without incrementing the ability revision.
 // A same-revision broadcast by another client is not an acknowledgement.
@@ -272,14 +278,26 @@ function HandCardMenu({ anchor, floating, label, close, dismiss, children }: {
         dismiss(null);
         return;
       }
-      const edge = 8;
-      const width = popup.offsetWidth;
-      const height = popup.offsetHeight;
-      const gutter = 6;
-      const above = cardRect.top - height - gutter;
-      const top = above >= edge ? above : cardRect.bottom + gutter;
-      popup.style.left = `${Math.max(edge, Math.min((left + right - width) / 2, window.innerWidth - width - edge))}px`;
-      popup.style.top = `${Math.max(edge, Math.min(top, window.innerHeight - height - edge))}px`;
+      const placed = clampMenuPosition(
+        {
+          left,
+          right,
+          top: cardRect.top,
+          bottom: cardRect.bottom,
+        },
+        {
+          width: popup.offsetWidth || 120,
+          height: popup.offsetHeight || 96,
+        },
+        {
+          width: window.innerWidth,
+          height: window.innerHeight,
+        },
+        8,
+        6,
+      );
+      popup.style.left = `${placed.left}px`;
+      popup.style.top = `${placed.top}px`;
     };
     place();
     popup.style.visibility = 'visible';
@@ -635,14 +653,7 @@ function V3SessionTableInner({
     }
   };
 
-  const measureElementRect = (selector: string): CardFlightRect | null => {
-    if (typeof document === 'undefined') return null;
-    const el = document.querySelector(selector);
-    if (!el) return null;
-    const r = el.getBoundingClientRect();
-    if (r.width === 0 && r.height === 0) return null;
-    return { left: r.left, top: r.top, width: r.width, height: r.height };
-  };
+  const measureElementRect = (selector: string): CardFlightRect | null => measureStageRect(selector);
 
   const clearTransientInteractionState = () => {
     // Undo/restore may retain the same room, viewer, revision and visual cursor.
@@ -1625,13 +1636,13 @@ function V3SessionTableInner({
           cancelPreview: true,
           isFaceDown: !pickedCard.canFaceUp && pickedCard.canFaceDown,
           label: pickedCard.canFaceUp ? pickedCard.cardName : undefined,
-          fromRect: {
+          fromRect: viewportRectToStageRect({
             left: pickedCard.pointerX - pickedCard.originRect.width / 2,
             top: pickedCard.pointerY - pickedCard.originRect.height / 2,
             width: pickedCard.originRect.width,
             height: pickedCard.originRect.height,
-          },
-          toRect: pickedCard.originRect,
+          }),
+          toRect: viewportRectToStageRect(pickedCard.originRect),
         });
         setPickedCard(null);
         pointerDownRef.current = null;
@@ -1652,7 +1663,7 @@ function V3SessionTableInner({
           const modeAttr = zone.getAttribute('data-drop-mode');
           const mode: 'face_up' | 'face_down' = modeAttr === 'face_down' ? 'face_down' : 'face_up';
           const r = zone.getBoundingClientRect();
-          return { mode, rect: { left: r.left, top: r.top, width: r.width, height: r.height } };
+          return { mode, rect: viewportRectToStageRect(r) };
         }
       }
       return null;
@@ -1692,12 +1703,12 @@ function V3SessionTableInner({
       if (!pickedCard?.isDragging) return;
 
       const hit = findDropTarget(e.clientX, e.clientY);
-      const currentRect: CardFlightRect = {
+      const currentRect: CardFlightRect = viewportRectToStageRect({
         left: e.clientX - start.originRect.width / 2,
         top: e.clientY - start.originRect.height / 2,
         width: start.originRect.width,
         height: start.originRect.height,
-      };
+      });
       setPickedCard(null);
 
       if (hit && vm) {
@@ -1720,7 +1731,7 @@ function V3SessionTableInner({
         isFaceDown: !start.canFaceUp && start.canFaceDown,
         label: start.canFaceUp ? start.cardName : undefined,
         fromRect: currentRect,
-        toRect: start.originRect,
+        toRect: viewportRectToStageRect(start.originRect),
       });
     };
 
@@ -2235,7 +2246,6 @@ function V3SessionTableInner({
       <BoardTravel key={panelScope+fixture.match.round} scale={vfxSpeedScale} revision={projection.match?.view.revision}/>
       {/* Top micro control strip: Live Runtime Client/Spectator Switcher */}
       <div className="v3-proto-switcher" role="toolbar" aria-label="F04 真实 Runtime 对局控制栏">
-        {!situation && broadcast}
         {rejection && (rightCollapsed || rightTab !== 'abilities') && (
           <span className="table-rejection" role="alert" title={rejection}>无法行动：{rejection}</span>
         )}
@@ -2493,9 +2503,13 @@ function V3SessionTableInner({
                   <div className="v3-opp-capsule__mana-row">
                     <span className="v3-opp-capsule__vp-inline" title="战果">战果 <V3PresentedResourceNumber value={p.vp} cue={presentedResourceCues(playedEffects,p.id).VP} /></span>
                     <span className="v3-opp-capsule__mana-num" title="魔力">✦ {hasPublicUnlimitedMana(p.tokens) ? <PublicUnlimitedMana /> : <V3PresentedResourceNumber value={p.mana} cue={presentedResourceCues(playedEffects,p.id).MANA} />}</span>
-                    {!p.isSelf && p.handCount !== undefined && (
-                      <span className="v3-opp-capsule__hand" title={`剩余手牌 ${p.handCount} 张`}>手牌 {p.handCount}</span>
-                    )}
+                    <span
+                      className="v3-opp-capsule__pile-slot"
+                      data-seat-pile-slot={p.id}
+                      title={`手牌 ${p.handCount ?? (p.isSelf ? handIds.length : '—')} · 牌库 ${p.deckCount ?? (p.isSelf ? (fixture.self.deck?.remaining ?? '—') : '—')}`}
+                    >
+                      手牌 {p.handCount ?? (p.isSelf ? handIds.length : '—')} · 牌库 {p.deckCount ?? (p.isSelf ? (fixture.self.deck?.remaining ?? '—') : '—')}
+                    </span>
                   </div>
                   <div className="v3-opp-capsule__seals" title={`令咒 ${p.commandSpells}`}>
                     {Array.from({ length: 3 }, (_, idx) => (
@@ -2652,8 +2666,13 @@ function V3SessionTableInner({
         </div>}
         <div className="v3-stage-status">
           <div>
-            {situation && <SituationEffectBar card={situation.card} effects={situation.effects} onInspect={setInspectedCard} broadcast={broadcast}/>}
+            {situation && <SituationEffectBar card={situation.card} effects={situation.effects} onInspect={setInspectedCard} />}
           </div>
+          {broadcast && (
+            <div className="v3-stage-top-overlay" data-stage-top-overlay="true">
+              {broadcast}
+            </div>
+          )}
           <div className="v3-stage-messages">
             {f06aPendingModel && (
               <V3PendingDecisionBar
@@ -3327,7 +3346,7 @@ function V3SessionTableInner({
                   if (!pickedCard) return;
                   const choices = resolveDropChoices(owners.standard, pickedCard.cardId, mode);
                   const chosen = choices.length === 1 ? choices[0] : undefined;
-                  const fromRect = pickedCard.originRect;
+                  const fromRect = viewportRectToStageRect(pickedCard.originRect);
                   setPickedCard(null);
                   setModePopoverCardId(null);
                   if (chosen) dispatchCommand(chosen, { fromRect });
@@ -4188,23 +4207,39 @@ function V3SessionTableInner({
         locationLabelById={locationLabelById}
       />
 
-      {/* F05-01: Non-blocking Drag Preview (pointer-events: none, local viewer only) */}
-      {pickedCard?.isDragging && (
-        <div
-          className={`v3-drag-card-preview ${pickedCard.hoveredDropMode === 'face_down' ? 'is-face-down' : ''}`}
-          aria-hidden="true"
-          style={{
-            left: `${pickedCard.pointerX - pickedCard.originRect.width / 2}px`,
-            top: `${pickedCard.pointerY - pickedCard.originRect.height / 2}px`,
-            width: `${pickedCard.originRect.width}px`,
-            height: `${pickedCard.originRect.height}px`,
-          }}
-        >
-          <span className="v3-drag-card-preview__name">
-            {pickedCard.hoveredDropMode === 'face_down' ? '暗置入槽' : pickedCard.cardName}
-          </span>
-        </div>
-      )}
+      {/* F05-01: Non-blocking Drag Preview in top-level Portal (never double-scaled under .fd-mobile-stage) */}
+      {pickedCard?.isDragging && typeof document !== 'undefined' &&
+        createPortal(
+          (() => {
+            const vw = typeof window !== 'undefined' ? window.innerWidth : 1920;
+            const vh = typeof window !== 'undefined' ? window.innerHeight : 1080;
+            const clamped = clampDragPreviewPosition(
+              pickedCard.pointerX,
+              pickedCard.pointerY,
+              { width: pickedCard.originRect.width, height: pickedCard.originRect.height },
+              { width: vw, height: vh },
+              6,
+            );
+            return (
+              <div
+                className={`v3-drag-card-preview ${pickedCard.hoveredDropMode === 'face_down' ? 'is-face-down' : ''}`}
+                aria-hidden="true"
+                data-drag-preview-portal="true"
+                style={{
+                  left: `${clamped.left}px`,
+                  top: `${clamped.top}px`,
+                  width: `${pickedCard.originRect.width}px`,
+                  height: `${pickedCard.originRect.height}px`,
+                }}
+              >
+                <span className="v3-drag-card-preview__name">
+                  {pickedCard.hoveredDropMode === 'face_down' ? '暗置入槽' : pickedCard.cardName}
+                </span>
+              </div>
+            );
+          })(),
+          document.body,
+        )}
 
       {/* Non-blocking VFX Layer (pointer-events: none; Phaser disabled for F05-C) */}
       <V3VfxOverlay />
