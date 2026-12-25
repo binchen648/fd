@@ -34,7 +34,7 @@ function exact(left: unknown, right: unknown): boolean {
     left.length === right.length && left.every((v,i)=>exact(v,right[i]));
   if (left && right && typeof left==='object' && typeof right==='object') {
     const a=left as Record<string,unknown>, b=right as Record<string,unknown>;
-    return Object.keys(a).length===Object.keys(b).length && Object.keys(a).every(k=>Object.hasOwn(b,k)&&exact(a[k],b[k]));
+    return Object.keys(a).length===Object.keys(b).length && Object.keys(a).every(k=>Object.prototype.hasOwnProperty.call(b,k)&&exact(a[k],b[k]));
   }
   return Object.is(left,right);
 }
