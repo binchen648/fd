@@ -13,6 +13,28 @@ const kinds = new Map([
 function amount(n: number) { return (n > 0 ? '+' : '') + n; }
 const list = (value: unknown): unknown[] => Array.isArray(value) ? value : [];
 
+function fallbackAutomaticResourceSource(
+  source: Record<string, unknown>,
+  owner?: { id: string; label: string },
+): string {
+  switch (source.kind) {
+    case 'event':
+      return '事件效果';
+    case 'situation':
+      return '局势效果';
+    case 'location':
+      return '地点效果';
+    case 'command_spell':
+      return owner ? `${owner.label}的令咒` : '令咒效果';
+    case 'ability':
+      return owner ? `${owner.label}的能力` : '玩家能力';
+    case 'rule':
+      return '规则结算';
+    default:
+      return '';
+  }
+}
+
 /** Only explicitly superseded, viewer-visible legacy receipts are replaced. */
 export function replacedAutomaticReceipts(logs:readonly {type:string;payload?:Record<string,unknown>}[]): Set<string> {
   const replaced = new Set<string>();
@@ -78,7 +100,9 @@ export function automaticJournalRows(log: MatchSessionLogEntry, ctx: JournalCont
       if (label && typeof before === 'number' && typeof after === 'number' && typeof delta === 'number' &&
           [before,after,delta].every(Number.isSafeInteger) && delta !== 0 && after-before === delta) {
         const silent = source.kind==='situation' && resource==='mana' && delta>0;
-        row = {...identity,type:'automatic_resource',category:'resource',message:title+label+' '+amount(delta),silent,
+        const fallbackSource = sourceTitle ? '' : fallbackAutomaticResourceSource(source, owner);
+        const resourceTitle = title || (fallbackSource ? `${fallbackSource} · ` : '');
+        row = {...identity,type:'automatic_resource',category:'resource',message:resourceTitle+label+' '+amount(delta),silent,
           ...(f.stage==='scoring' && source.kind==='score' && resource==='vp' ? {award:delta,abilityLabel:sourceTitle||undefined} : {})};
       }
     } else if (change.kind === 'sion_experience') {

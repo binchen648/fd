@@ -38,3 +38,172 @@ export function modifierLabel(label: string, source?: string) {
     : sources.get(key) ?? effectText(key || fallback, fallback);
   return reversed ? name + '（反转）' : name;
 }
+
+export type PowerBreakdownCategoryKey =
+  | 'base'
+  | 'terrain'
+  | 'event'
+  | 'situation'
+  | 'ability'
+  | 'command_spell';
+
+export interface PowerBreakdownItem {
+  label: string;
+  value: number;
+  source?: string;
+}
+
+export interface PowerBreakdownCategory {
+  key: PowerBreakdownCategoryKey;
+  label: string;
+  total: number;
+  items: readonly PowerBreakdownItem[];
+}
+
+export interface SixCategoryPowerBreakdown {
+  basePower: number;
+  totalModifier: number;
+  effectivePower: number;
+  categories: readonly PowerBreakdownCategory[];
+  detailLines: readonly string[];
+}
+
+export interface PowerBreakdownInput {
+  basePower: number;
+  totalModifier: number;
+  effectivePower: number;
+  modifiers: readonly {
+    source?: string;
+    label: string;
+    displayLabel?: string;
+    value: number;
+  }[];
+}
+
+const POWER_CATEGORY_META: ReadonlyArray<{ key: PowerBreakdownCategoryKey; label: string }> = [
+  { key: 'base', label: '基础威力' },
+  { key: 'terrain', label: '地利' },
+  { key: 'event', label: '事件修正' },
+  { key: 'situation', label: '局势修正' },
+  { key: 'ability', label: '玩家能力' },
+  { key: 'command_spell', label: '令咒' },
+];
+
+export function classifyPowerModifierCategory(
+  label: string,
+  source?: string,
+  displayLabel?: string,
+): Exclude<PowerBreakdownCategoryKey, 'base'> {
+  const key = label.replace(/\.reversed$/, '');
+  const displayKey = (displayLabel ?? '').replace(/\.reversed$/, '');
+  if (
+    source === 'command_spell' ||
+    /^total_power\.command_spell(?:$|[_.-])/.test(displayKey) ||
+    /^total_power\.command_spell(?:$|[_.-])/.test(key)
+  ) {
+    return 'command_spell';
+  }
+  if (
+    source === 'location' ||
+    /(?:^|\.)terrain_\d+$/.test(key) ||
+    /(?:^|\.)terrain_\d+$/.test(displayKey) ||
+    key === 'terrain_bonus' ||
+    key === 'terrain' ||
+    displayKey === 'terrain_bonus' ||
+    displayKey === 'terrain'
+  ) {
+    return 'terrain';
+  }
+  if (source === 'event') return 'event';
+  if (source === 'situation') return 'situation';
+  return 'ability';
+}
+
+function formatSignedNumber(n: number): string {
+  return n >= 0 ? `+${n}` : `${n}`;
+}
+
+function sanitizeDetailSegment(text: string): string {
+  return text.replace(/ · /g, '·');
+}
+
+/**
+ * Classifies authoritative server BattlePowerBreakdownProjection modifiers into the
+ * 6 canonical display categories without ever recalculating effectivePower.
+ */
+export function formatSixCategoryPowerBreakdown(
+  bd: PowerBreakdownInput,
+  options?: {
+    terrainExcluded?: boolean;
+    effectivePowerOverride?: number;
+  },
+): SixCategoryPowerBreakdown {
+  const buckets = new Map<PowerBreakdownCategoryKey, PowerBreakdownItem[]>(
+    POWER_CATEGORY_META.map(({ key }) => [key, []]),
+  );
+
+  for (const m of bd.modifiers) {
+    const category = classifyPowerModifierCategory(m.label, m.source, m.displayLabel);
+    const displayText = sanitizeDetailSegment(modifierLabel(m.displayLabel ?? m.label, m.source));
+    buckets.get(category)!.push({
+      label: displayText,
+      value: m.value,
+      source: m.source,
+    });
+  }
+
+  const categories: PowerBreakdownCategory[] = POWER_CATEGORY_META.map(({ key, label }) => {
+    if (key === 'base') {
+      return {
+        key,
+        label,
+        total: bd.basePower,
+        items: [],
+      };
+    }
+    const items = buckets.get(key) ?? [];
+    const total = items.reduce((sum, item) => sum + item.value, 0);
+    return {
+      key,
+      label,
+      total,
+      items,
+    };
+  });
+
+  const effectivePower = options?.effectivePowerOverride ?? bd.effectivePower;
+  const detailLines: string[] = [`基础威力 ${bd.basePower}`];
+  for (const cat of categories) {
+    if (cat.key === 'base') continue;
+    if (cat.key === 'terrain' && options?.terrainExcluded && cat.items.length === 0) {
+      detailLines.push('地利 0（当前未计入）');
+      continue;
+    }
+    if (cat.items.length === 0) continue;
+    const itemSummary = cat.items
+      .map((item) => `${item.label} ${formatSignedNumber(item.value)}`)
+      .join('、');
+    const isRedundantSingle =
+      cat.items.length === 1 && cat.items[0]!.label === cat.label;
+    const suffix =
+      cat.key === 'terrain' && options?.terrainExcluded
+        ? '（当前未计入）'
+        : isRedundantSingle
+          ? ''
+          : `（${itemSummary}）`;
+    const formattedTotal =
+      cat.key === 'terrain' && options?.terrainExcluded && cat.total === 0
+        ? '0'
+        : formatSignedNumber(cat.total);
+    detailLines.push(`${cat.label} ${formattedTotal}${suffix}`);
+  }
+  detailLines.push(`合计 ${effectivePower}`);
+
+  return {
+    basePower: bd.basePower,
+    totalModifier: bd.totalModifier,
+    effectivePower,
+    categories,
+    detailLines,
+  };
+}

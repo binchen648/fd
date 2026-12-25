@@ -2,7 +2,7 @@ import { V3RyuunosukeSealArt } from './V3RyuunosukeSealArt';
 import { sionExperienceCues, type SionExperienceCue } from '../../state/sion-training-display';
 import { resolveGrailCeremony } from './grail/grail-victory';
 import { V3GrailReplayButton, V3GrailVictoryOverlay } from './grail/V3GrailVictoryOverlay';
-import { modifierLabel } from './effect-labels';
+import { formatSixCategoryPowerBreakdown, modifierLabel } from './effect-labels';
 import { BroadcastStrip, settlementText } from './BroadcastStrip';
 import { useJournalHistory } from './f06a/useJournalHistory';
 import { JournalTicker } from './f06a/JournalTicker';
@@ -2450,6 +2450,13 @@ function V3SessionTableInner({
                 key={p.id}
                 role="listitem"
                 data-vfx-anchor={`player:${p.id}`}
+                data-intel-trigger={p.id}
+                title={`点击查看 ${p.isSelf ? '你' : p.masterName} 的公开情报与技能区明置牌`}
+                onClick={(event) => {
+                  const target = event.target as HTMLElement | null;
+                  if (target?.closest('button, a, input, select, textarea, [role="dialog"]')) return;
+                  setIntelSeatPlayerId(p.id);
+                }}
                 className={[
                   'v3-opp-capsule',
                   p.isSelf ? 'is-self-seat' : '',
@@ -2492,11 +2499,7 @@ function V3SessionTableInner({
                         key={`${projection.match?.matchId ?? 'm'}-seat-${p.id}`}
                         value={power}
                         modifier={bd?.totalModifier}
-                        detail={bd && [
-                          `基础 ${bd.basePower}`,
-                          ...bd.modifiers.map(m => `${modifierLabel(m.displayLabel ?? m.label, m.source)} ${m.value >= 0 ? '+' : ''}${m.value}`),
-                          `合计 ${bd.effectivePower}`,
-                        ].join(' · ')}
+                        detail={bd ? formatSixCategoryPowerBreakdown(bd).detailLines.join(' · ') : undefined}
                       />
                     )}
                   </div>
@@ -3022,12 +3025,10 @@ function V3SessionTableInner({
                                 {p.totalPower !== undefined && (
                                   <TablePower key={projection.match?.matchId} value={p.totalPower}
                                     modifier={breakdownsByPlayer[p.id]?.totalModifier}
-                                    detail={breakdownsByPlayer[p.id] && [
-                                      `基础 ${breakdownsByPlayer[p.id]!.basePower}`,
-                                      ...(board?.terrain?.some(slot=>slot.occupantId===p.id && slot.contribution===0) ? ['地利 · 当前未计入'] : []),
-                                      ...breakdownsByPlayer[p.id]!.modifiers.map(m => `${modifierLabel(m.displayLabel ?? m.label, m.source)} ${m.value >= 0 ? '+' : ''}${m.value}`),
-                                      `合计 ${p.totalPower}`,
-                                    ].join(' · ')} />
+                                    detail={breakdownsByPlayer[p.id] ? formatSixCategoryPowerBreakdown(breakdownsByPlayer[p.id]!, {
+                                      terrainExcluded: Boolean(board?.terrain?.some(slot => slot.occupantId === p.id && slot.contribution === 0)),
+                                      effectivePowerOverride: p.totalPower,
+                                    }).detailLines.join(' · ') : undefined} />
                                 )}
                               </div>
                               {p.totalPower === undefined && count > 0 && <span className="v3-power-unknown" title="等待威力结算">威 —</span>}
@@ -3936,6 +3937,26 @@ function V3SessionTableInner({
         });
         const nirvana = availableMasterSkills.find(card=>card.definitionId===PEPE_NIRVANA);
         if(nirvana&&!publicAscensions.some(card=>card.definitionId===PEPE_NIRVANA))publicAscensions.push(nirvana);
+        const publicSkillEntries: Array<{ card: InspectableCard; kindLabel: string }> = [];
+        const seenPublicSkillIds = new Set<string>();
+        const pushPublicSkill = (card: InspectableCard, kindLabel: string) => {
+          if (seenPublicSkillIds.has(card.instanceId)) return;
+          if (isHiddenSecretCard(card) || card.visibility !== '公开') return;
+          seenPublicSkillIds.add(card.instanceId);
+          publicSkillEntries.push({ card, kindLabel });
+        };
+        for (const card of publicMasterSkills) {
+          pushPublicSkill(card, card.cardType === '令咒' ? '令咒' : '御主技能');
+        }
+        for (const card of publicAscensions) {
+          pushPublicSkill(card, '升华技');
+        }
+        for (const card of otherPublicCards) {
+          if (card.zone === 'skill') {
+            pushPublicSkill(card, card.cardType === '御主技能' || card.cardType === '御主礼装' ? '御主技能' : '从者技能');
+          }
+        }
+        const nonSkillPublicCards = otherPublicCards.filter((card) => !seenPublicSkillIds.has(card.instanceId));
         const canSeeServantName = Boolean(intelPlayer.servantRevealed || intelPlayer.isSelf);
         return (
           <TableDialog label="当期公开情报档案" close={() => setIntelSeatPlayerId(null)}>
@@ -4028,15 +4049,39 @@ function V3SessionTableInner({
                   )}
                 </div>
 
-                <div>
+                <div data-intel-section="public-skills">
                   <div style={{ fontSize: 12, fontWeight: 700, color: '#fde68a', marginBottom: 6 }}>
-                    当期其他已公开卡牌（{otherPublicCards.length} 张）
+                    技能区已明置技能牌（{publicSkillEntries.length} 张 · 含御主红背技能与从者技能）
                   </div>
-                  {otherPublicCards.length === 0 ? (
-                    <p style={{ margin: 0, fontSize: 12, color: '#94a3b8' }}>当前无其他公开状态卡牌。</p>
+                  {publicSkillEntries.length === 0 ? (
+                    <p style={{ margin: 0, fontSize: 12, color: '#94a3b8' }}>当前技能区尚无已明置的公开技能牌。</p>
                   ) : (
+                    <div className="table-inspect-fan">
+                      {publicSkillEntries.map(({ card, kindLabel }) => (
+                        <button
+                          key={card.instanceId}
+                          type="button"
+                          className="table-inspect-card"
+                          onClick={() => {
+                            setInspectedCard(card);
+                          }}
+                        >
+                          {card.imageUrl && <FdImage src={card.imageUrl} alt="" />}
+                          <strong>{card.name}</strong>
+                          <small>{kindLabel}</small>
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                {nonSkillPublicCards.length > 0 && (
+                  <div>
+                    <div style={{ fontSize: 12, fontWeight: 700, color: '#cbd5e1', marginBottom: 6 }}>
+                      当期其他已公开卡牌（{nonSkillPublicCards.length} 张）
+                    </div>
                     <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-                      {otherPublicCards.map((card) => (
+                      {nonSkillPublicCards.map((card) => (
                         <button
                           key={card.instanceId}
                           type="button"
@@ -4046,38 +4091,6 @@ function V3SessionTableInner({
                           }}
                         >
                           {card.name}（{card.cardType}）
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                </div>
-
-                {publicAscensions.length > 0 && (
-                  <div>
-                    <h4>公开升华技</h4>
-                    {publicAscensions.map(card => (
-                      <button key={card.instanceId} type="button" className="v3-wb-btn is-secondary"
-                        onClick={() => { setInspectedCard(card); }}>{card.name}</button>
-                    ))}
-                  </div>
-                )}
-
-                {publicMasterSkills.length > 0 && (
-                  <div>
-                    <div style={{ fontSize: 12, fontWeight: 700, color: '#cbd5e1', marginBottom: 6 }}>
-                      公开御主技能与令咒（{publicMasterSkills.length}）
-                    </div>
-                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-                      {publicMasterSkills.map((card) => (
-                        <button
-                          key={card.instanceId}
-                          type="button"
-                          className="v3-wb-btn is-secondary"
-                          onClick={() => {
-                            setInspectedCard(card);
-                          }}
-                        >
-                          {card.name}
                         </button>
                       ))}
                     </div>
@@ -4118,12 +4131,36 @@ function V3SessionTableInner({
                 {(() => {
                   const bd = breakdownsByPlayer[intelPlayer.id];
                   if (!bd) return null;
+                  const terrainExcluded = Object.values(projection.match?.view.boardLocations ?? {}).some(
+                    (b) => b?.terrain?.some((slot) => slot.occupantId === intelPlayer.id && slot.contribution === 0),
+                  );
+                  const sixCat = formatSixCategoryPowerBreakdown(bd, { terrainExcluded });
                   return (
-                    <div>
+                    <div data-intel-section="power-breakdown">
                       <div style={{ fontSize: 12, fontWeight: 700, color: '#86efac', marginBottom: 6 }}>
-                        合计威力分解（基础 {bd.basePower} · 修正 {bd.totalModifier >= 0 ? '+' : ''}{bd.totalModifier} → 合计 {bd.effectivePower}）
+                        合计威力六分类明细（基础 {sixCat.basePower} · 修正 {sixCat.totalModifier >= 0 ? '+' : ''}{sixCat.totalModifier} → 合计 {sixCat.effectivePower}）
                       </div>
-                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, fontSize: 12, color: '#e2e8f0' }}>
+                      <div className="v3-intel-power-grid">
+                        {sixCat.categories.map((cat) => (
+                          <div key={cat.key} className="v3-intel-power-cell" data-power-category={cat.key}>
+                            <span className="v3-intel-power-cell__label">
+                              {cat.label}{cat.key === 'terrain' && terrainExcluded ? '（未计入）' : ''}
+                            </span>
+                            <strong className="v3-intel-power-cell__value">
+                              {cat.key === 'base'
+                                ? cat.total
+                                : cat.items.length === 0
+                                  ? '0'
+                                  : cat.key === 'terrain' && terrainExcluded && cat.total === 0
+                                    ? '0'
+                                    : cat.total >= 0
+                                      ? `+${cat.total}`
+                                      : `${cat.total}`}
+                            </strong>
+                          </div>
+                        ))}
+                      </div>
+                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, fontSize: 12, color: '#e2e8f0', marginTop: 8 }}>
                         {bd.modifiers.length === 0 ? (
                           <span>{bd.totalModifier === 0 ? '无阶段修正' : '暂无修正明细'}</span>
                         ) : (
@@ -4192,12 +4229,16 @@ function V3SessionTableInner({
         previewCard={
           inspectedCard &&
           !isHiddenSecretCard(inspectedCard) &&
-          vm.cardsById.get(inspectedCard.instanceId)?.definitionId === 'hidden-event' &&
-          fixture.peekedHiddenEvents?.some(
-            (row) =>
-              `board-placement:${row.key}` === inspectedCard.instanceId ||
-              row.key === inspectedCard.instanceId,
-          )
+          ((vm.cardsById.get(inspectedCard.instanceId)?.definitionId === 'hidden-event' &&
+            fixture.peekedHiddenEvents?.some(
+              (row) =>
+                `board-placement:${row.key}` === inspectedCard.instanceId ||
+                row.key === inspectedCard.instanceId,
+            )) ||
+            ((inspectedCard.instanceId === 'role-card-servant' ||
+              inspectedCard.instanceId === 'role-card-master') &&
+              !vm.cardsById.has(inspectedCard.instanceId) &&
+              !(isSpectator && inspectedCard.visibility === '仅本人')))
             ? inspectedCard
             : undefined
         }
