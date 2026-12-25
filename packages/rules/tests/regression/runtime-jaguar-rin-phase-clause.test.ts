@@ -1,0 +1,216 @@
+import { expect, it } from 'vitest';
+import { advanceAbilityPhase, initializeActionTurns, processAbilityEvent } from '../../src/ability/interpreter';
+import { restoreMatchSession } from '../../src/match-session';
+import { createPostOpeningSession, dispatch, humans, player, referenceSevenMasters, referenceSevenServants, playPair, choose, type Session } from '../acceptance/seven-roster-test-helpers';
+
+const auth = { persistenceSecret:'jaguar-rin-phase-clause', persistenceScope:'jaguar-rin-phase-clause' };
+const claw = 'servant.jaguarman.skill.sc-jaguarman-3';
+const pull = 'sc-jaguarman-3.pull';
+const penalty = 'sc-jaguarman-3.battle-end-vp';
+const sword = 'master.rin.skill.ascension';
+const gain = 'rin.ascension.gain-spent-mana';
+const removal = 'rin.ascension.remove-after-battle';
+
+function room(rin:boolean, adjacent:boolean) {
+  const servant = rin ? 'servant.shakespeare' : 'servant.jaguarman';
+  const master = rin ? 'master.rin' : referenceSevenMasters[0];
+  const m = createPostOpeningSession({...auth, seed:20261225, preserveRosterOrder:true, humanPlayerIds:humans,
+    startingMasterIds:[master,...referenceSevenMasters.filter(id=>id!==master).slice(0,6)],
+    startingServantIds:[servant,'servant.sasaki','servant.astolfo',...referenceSevenServants.filter(id=>id!==servant).slice(0,4)]});
+  const s=m.state;
+  Object.assign(s.round,{roundNumber:3,activePhase:'action',prioritySeat:1,startingSeat:1});
+  s.eventPlacements=[]; s.currentSituationModifiers=[];
+  Object.assign(s.modeState!,{cardPlayForbids:[],closedLocations:[],currentSituationIsClimax:false,terrainAssignments:{}});
+  for(const p of s.players){p.locationId=adjacent&&p.id==='p3'?'shinto':'miyama_town';p.mana=20;p.vp=20;}
+  initializeActionTurns(s);
+  if(rin){
+    const provider=s.cards.find(c=>c.ownerPlayerId==='p1'&&c.zone==='skill'&&s.abilityRuntime!.pack.cards[c.definitionId]?.abilities.some(a=>a.effects.some(e=>e.type==='unlock_controller_master_ascension')))!
+    const ability=s.abilityRuntime!.pack.cards[provider.definitionId]!.abilities.find(a=>a.effects.some(e=>e.type==='unlock_controller_master_ascension'))!;
+    dispatch(m,'p1',{type:'activate_ability',cardInstanceId:provider.instanceId,abilityId:ability.id});
+  }
+  const id=s.cards.find(c=>c.ownerPlayerId==='p1'&&c.definitionId===(rin?sword:claw))!.instanceId;
+  dispatch(m,'p1',{type:'skip_normal_move'});playPair(m,'p1',id);
+  expect(s.cards.find(c=>c.instanceId===id)?.zone).toBe('attack_area');
+  return {m,id};
+}
+function realBattle(m:Session) {
+  m.state.round.activePhase='battle';
+  (m as unknown as {resolveBattlePhase():void}).resolveBattlePhase();
+}
+function sourceUsed(m:Session,id:string,abilityId:string){return m.state.abilityRuntime!.usedAbilities[`${id}:${abilityId}`]===m.state.round.roundNumber;}
+function activate(m:Session,id:string,abilityId:string){dispatch(m,'p1',{type:'activate_ability',cardInstanceId:id,abilityId});}
+function silence(m:Session){
+  const s=m.state, c=s.cards.find(c=>c.ownerPlayerId==='p2'&&c.definitionId==='servant.sasaki.skill.sc-sasaki-2')!;
+  // Bounded fixture: the real Second Blade is already face-up. Its actual phase declaration writes the silence receipt.
+  c.zone='attack_area';c.visibility={scope:'public'};s.abilityRuntime!.cardState[c.instanceId]={active:true,faceDown:false,playedRound:s.round.roundNumber};
+  s.round.prioritySeat=2;dispatch(m,'p2',{type:'activate_ability',cardInstanceId:c.instanceId,abilityId:'sc-sasaki-2.same-battlefield-silence'});s.round.prioritySeat=1;
+}
+function closeSource(m:Session,id:string){
+  const source=m.state.cards.find(c=>c.instanceId===id)!;
+  source.zone='skill';m.state.abilityRuntime!.cardState[id]!.active=false;
+}
+function penaltyRows(m:Session,id:string){return m.state.abilityRuntime!.events.filter(e=>e.type==='victory_points_adjusted'&&e.sourceCardId===id&&e.abilityId===penalty);}
+
+it.each(['undeclared','pull','choose-none','no-target','closed-before','silenced-before','previous-round'] as const)('Jaguarman same action clause: %s',mode=>{
+  let {m,id}=room(false,['pull','choose-none','previous-round'].includes(mode));
+  if(mode==='closed-before')closeSource(m,id);
+  if(mode==='silenced-before')silence(m);
+  const expected=['pull','choose-none','no-target'].includes(mode);
+  if(expected||mode==='previous-round'){
+    expect(m.getPlayerView('p1').legalActions).toContainEqual({type:'activate_ability',cardInstanceId:id,abilityId:pull});
+    activate(m,id,pull);
+    const d=m.state.abilityRuntime!.pendingDecision!;
+    expect(d.min).toBe(0);
+    if(mode==='no-target'){
+      expect(d.candidates).toEqual([]);
+      expect(m.getPlayerView('p1').legalActions.some(action=>action.type==='choose_target'&&action.decisionId===d.id&&action.min===0&&action.candidates.length===0)).toBe(true);
+    }
+    else expect(d.candidates).toContain('p3');
+    m=restoreMatchSession(m.serializeSession(),auth);
+    expect(()=>advanceAbilityPhase(m.state,'battle')).toThrow();
+    const before=structuredClone(m.state);
+    expect(m.dispatchPlayerAction('p2',{type:'choose_target',decisionId:d.id,selectedIds:[]}).ok).toBe(false);
+    expect(m.dispatchPlayerAction('p1',{type:'choose_target',decisionId:d.id,selectedIds:['p1']}).ok).toBe(false);
+    expect(m.state).toEqual(before);
+    choose(m,'p1',mode==='pull'?['p3']:[]);
+    expect(m.dispatchPlayerAction('p1',{type:'choose_target',decisionId:d.id,selectedIds:[]}).ok).toBe(false);
+    expect(m.state.abilityRuntime!.pendingDecision).toBeUndefined();
+    expect(player(m,'p3').locationId).toBe(mode==='pull'||mode==='no-target'?'miyama_town':'shinto');
+    expect(sourceUsed(m,id,pull)).toBe(true);
+    // The unpulled seat enters the common field later in its own action turn; this bounded
+    // battle fixture avoids an unrelated single-player event selection before terminal scoring.
+    if(mode!=='pull'&&mode!=='no-target')player(m,'p3').locationId='miyama_town';
+    if(mode==='previous-round')m.state.round.roundNumber++;
+  }else if(mode!=='undeclared'){
+    const command={type:'activate_ability',cardInstanceId:id,abilityId:pull} as const;
+    expect(m.getPlayerView('p1').legalActions).not.toContainEqual(command);
+    expect(m.dispatchPlayerAction('p1',command).ok).toBe(false);
+  }
+  expect(sourceUsed(m,id,pull)).toBe(expected);
+  if(mode!=='previous-round')m=restoreMatchSession(m.serializeSession(),auth);
+  realBattle(m);
+  const rows=penaltyRows(m,id);
+  if(expected)expect(rows).toContainEqual(expect.objectContaining({playerId:'p2',delta:-2}));
+  else expect(rows).toEqual([]);
+});
+
+it.each(['undeclared','declared','closed-before','silenced-before','previous-round'] as const)('Rin same action clause: %s',mode=>{
+  let {m,id}=room(true,false);
+  if(mode==='closed-before')closeSource(m,id);
+  if(mode==='silenced-before')silence(m);
+  const expected=mode==='declared';
+  if(expected||mode==='previous-round'){
+    const p=player(m,'p1');p.mana=4;
+    m.state.abilityRuntime!.manaSpentThisRound={p1:2,p2:3};
+    activate(m,id,gain);
+    expect(player(m,'p1').mana).toBe(9);
+    expect(sourceUsed(m,id,gain)).toBe(true);
+    if(mode==='previous-round')m.state.round.roundNumber++;
+  }else if(mode!=='undeclared'){
+    const command={type:'activate_ability',cardInstanceId:id,abilityId:gain} as const;
+    expect(m.getPlayerView('p1').legalActions).not.toContainEqual(command);
+    expect(m.dispatchPlayerAction('p1',command).ok).toBe(false);
+  }
+  expect(sourceUsed(m,id,gain)).toBe(expected);
+  if(mode!=='previous-round')m=restoreMatchSession(m.serializeSession(),auth);
+  realBattle(m);
+  expect(m.state.abilityRuntime!.events.some(e=>e.type==='source_card_removed_from_game'&&e.sourceCardId===id&&e.abilityId===removal)).toBe(expected);
+  expect(m.state.cards.find(c=>c.instanceId===id)?.zone==='removed_from_game').toBe(expected);
+});
+
+it('Jaguarman cannot declare this clause from the workshop even if the attack was played',()=>{
+  const {m,id}=room(false,false);
+  player(m,'p1').locationId='magic_workshop';
+  const command={type:'activate_ability',cardInstanceId:id,abilityId:pull} as const;
+  expect(m.getPlayerView('p1').legalActions).not.toContainEqual(command);
+  const before=structuredClone(m.state);
+  expect(m.dispatchPlayerAction('p1',command).ok).toBe(false);
+  expect(m.state).toEqual(before);
+  expect(sourceUsed(m,id,pull)).toBe(false);
+});
+function actualAstolfoClose(m:Session,id:string){
+  const s=m.state, c=s.cards.find(c=>c.ownerPlayerId==='p3'&&c.definitionId==='servant.astolfo.skill.sc-astolfo-3')!;
+  // Same bounded already-played source fixture as the existing Second Blade test;
+  // the controller actually declares the close, chooses the card and pays the fee.
+  c.zone='attack_area';c.visibility={scope:'public'};s.abilityRuntime!.cardState[c.instanceId]={active:true,faceDown:false,playedRound:s.round.roundNumber};
+  s.round.activePhase='battle';s.round.prioritySeat=3;
+  dispatch(m,'p3',{type:'activate_ability',cardInstanceId:c.instanceId,abilityId:'servant.astolfo.skill.sc-astolfo-3.casseur-de-logistille'});
+  expect(m.state.abilityRuntime!.pendingDecision?.candidates).toContain(id);
+  choose(m,'p3',[id]);
+  for(let i=0;i<12&&m.state.abilityRuntime!.pendingDecision;i++){
+    const d=m.state.abilityRuntime!.pendingDecision!;
+    const selected=d.candidates.includes('pay_alone')?'pay_alone':d.candidates.includes('decline')?'decline':d.candidates[0];
+    expect(selected).toBeDefined();choose(m,d.controllerId,[selected!]);
+  }
+  expect(m.state.abilityRuntime!.pendingDecision).toBeUndefined();
+  expect(m.state.cards.find(c=>c.instanceId===id)?.zone).toBe('skill');
+  expect(m.state.abilityRuntime!.cardState[id]?.active).toBe(false);
+}
+
+it.each([false,true])('committed action survives real Astolfo closing and signed restore (Rin=%s)',rin=>{
+  let {m,id}=room(rin,false);
+  activate(m,id,rin?gain:pull);
+  if(!rin)choose(m,'p1',[]);
+  expect(sourceUsed(m,id,rin?gain:pull)).toBe(true);
+  actualAstolfoClose(m,id);
+  m=restoreMatchSession(m.serializeSession(),auth);
+  realBattle(m);
+  if(rin){
+    expect(m.state.cards.find(c=>c.instanceId===id)?.zone).toBe('removed_from_game');
+    expect(m.state.abilityRuntime!.events.filter(e=>e.type==='source_card_removed_from_game'&&e.sourceCardId===id&&e.abilityId===removal)).toHaveLength(1);
+  }else{
+    expect(m.state.cards.find(c=>c.instanceId===id)?.zone).toBe('skill');
+    expect(penaltyRows(m,id)).toContainEqual(expect.objectContaining({playerId:'p2',delta:-2}));
+  }
+  expect(m.state.abilityRuntime!.cardState[id]?.active).toBe(false);
+});
+it.each([false,true])('later Second Blade does not erase the committed action (Rin=%s)',rin=>{
+  const {m,id}=room(rin,false);
+  activate(m,id,rin?gain:pull);
+  if(!rin)choose(m,'p1',[]);
+  silence(m);
+  realBattle(m);
+  if(rin)expect(m.state.cards.find(c=>c.instanceId===id)?.zone).toBe('removed_from_game');
+  else expect(penaltyRows(m,id)).toContainEqual(expect.objectContaining({playerId:'p2',delta:-2}));
+});
+
+it.each([false,true])('a different controller cannot appropriate a closed declaration (Rin=%s)',rin=>{
+  const {m,id}=room(rin,false);
+  activate(m,id,rin?gain:pull);
+  if(!rin)choose(m,'p1',[]);
+  actualAstolfoClose(m,id);
+  // Bounded negative fixture: ownership has not changed, but the old phase ledger
+  // is now attached to a different controller. It cannot prove that controller used it.
+  m.state.cards.find(c=>c.instanceId===id)!.controllerPlayerId='p2';
+  realBattle(m);
+  expect(penaltyRows(m,id)).toEqual([]);
+  expect(m.state.abilityRuntime!.events.some(e=>e.type==='source_card_removed_from_game'&&e.sourceCardId===id&&e.abilityId===removal)).toBe(false);
+});
+
+it.each([false,true])('native declared terminal never starts from outside_game (Rin=%s)',rin=>{
+  const {m,id}=room(rin,false);
+  activate(m,id,rin?gain:pull);
+  if(!rin)choose(m,'p1',[]);
+  actualAstolfoClose(m,id);
+  m.state.cards.find(c=>c.instanceId===id)!.zone='outside_game';
+  realBattle(m);
+  expect(penaltyRows(m,id)).toEqual([]);
+  expect(m.state.abilityRuntime!.events.some(e=>e.type==='source_card_removed_from_game'&&e.sourceCardId===id&&e.abilityId===removal)).toBe(false);
+});
+
+it.each([false,true])('native retired action settles at most once, and an already removed Sword does not move again (Rin=%s)',rin=>{
+  const {m,id}=room(rin,false);
+  activate(m,id,rin?gain:pull);
+  if(!rin)choose(m,'p1',[]);
+  actualAstolfoClose(m,id);
+  // Bounded removal fixture: another legitimate terminal effect has already
+  // retired the physical card. The Sword's own move must not fire a second receipt.
+  m.state.cards.find(c=>c.instanceId===id)!.zone='removed_from_game';
+  realBattle(m);
+  const rows=penaltyRows(m,id);
+  if(rin)expect(m.state.abilityRuntime!.events.some(e=>e.type==='source_card_removed_from_game'&&e.sourceCardId===id&&e.abilityId===removal)).toBe(false);
+  else expect(rows).toContainEqual(expect.objectContaining({playerId:'p2',delta:-2}));
+  processAbilityEvent(m.state,{id:'battle-phase:3:after_battle_ended',type:'after_battle_ended',battlePhaseResolutionId:'battle-phase:3'});
+  expect(penaltyRows(m,id)).toEqual(rows);
+  expect(m.state.abilityRuntime!.events.some(e=>e.type==='source_card_removed_from_game'&&e.sourceCardId===id&&e.abilityId===removal)).toBe(false);
+});

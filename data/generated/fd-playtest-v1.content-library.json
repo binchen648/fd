@@ -43846,7 +43846,12 @@
             "activation": {
               "trigger": "after_battle_ended"
             },
-            "conditions": [],
+            "conditions": [
+              {
+                "type": "source_phase_ability_used_this_round",
+                "abilityId": "rin.ascension.gain-spent-mana"
+              }
+            ],
             "targets": [],
             "effects": [
               {
@@ -82820,7 +82825,12 @@
               "trigger": "after_battle_ended",
               "requiresSourceState": "active"
             },
-            "conditions": [],
+            "conditions": [
+              {
+                "type": "source_phase_ability_used_this_round",
+                "abilityId": "sc-jaguarman-3.pull"
+              }
+            ],
             "targets": [
               {
                 "id": "opponents",
@@ -108746,11 +108756,11 @@
       "master.goredolf": "master.goredolf.command-spell",
       "master.ryuunosuke": "master.ryuunosuke.command-spell"
     },
-    "definitionHash": "bbc46a4c20daa9c6ce0e7920b4ecad4811297f21a27fd72d90233c8c8aff70b4",
+    "definitionHash": "874765e71ad84b8ed204f929ae996349ffd865810da5c296d2860dc705d4144f",
     "contentIdentity": {
       "packId": "fd-playtest-v1",
       "version": 1,
-      "definitionHash": "bbc46a4c20daa9c6ce0e7920b4ecad4811297f21a27fd72d90233c8c8aff70b4"
+      "definitionHash": "874765e71ad84b8ed204f929ae996349ffd865810da5c296d2860dc705d4144f"
     },
     "sourceMap": {
       "master.kayneth.skill.double-master": {

@@ -396,6 +396,12 @@
             "trigger": "after_battle_ended",
             "requiresSourceState": "active"
           },
+          "conditions": [
+            {
+              "type": "source_phase_ability_used_this_round",
+              "abilityId": "sc-jaguarman-3.pull"
+            }
+          ],
           "targets": [
             {
               "id": "opponents",
