@@ -24209,7 +24209,7 @@ export function advanceAbilityPhase(
       settleReturnSilenceAtOwnerSeat(copy);
       shutenBattleStart.add(copy);
       for (const location of getEnabledLocations(copy.map, copy.locationConfig)) {
-        if (!location.tags.includes('battlefield')) continue;
+        if (!isBattlefield(copy, location.id)) continue;
         if (copy.players.filter(p => p.status === 'active' && presentInExactField(copy, p.id, p.locationId, location.id)).length > 1) {
           enterAlteraOrbitalStrike(copy, location.id);
         }

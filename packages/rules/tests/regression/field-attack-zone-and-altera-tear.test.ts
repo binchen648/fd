@@ -177,6 +177,11 @@ describe('Field-zone attack eligibility & Altera Tear battle-start entry', () =>
     expect(settledState.cards.find((c) => c.instanceId === tearId)!.zone).toBe('removed_from_game');
     expect(isCivilizationRuinBattlefield(settledState, 'miyama_town')).toBe(true);
     expect(
+      settledState.abilityRuntime!.events.filter(
+        (e) => e.type === 'altera_orbital_strike_entered' && e.cardInstanceId === tearId && e.details?.round === '2',
+      ),
+    ).toHaveLength(1);
+    expect(
       settledState.abilityRuntime!.events.some(
         (e) => e.type === 'altera_civilization_ruin_installed' && e.details?.locationId === 'miyama_town',
       ),
