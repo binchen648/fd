@@ -2571,16 +2571,6 @@
   },
   {
     "file": "ability/interpreter.ts",
-    "function": "playFailure",
-    "normalizedExpression": "d . cardType === 'servant_skill'",
-    "category": "red-skill",
-    "count": 1,
-    "baselineLine": 8071,
-    "status": "legacy_baseline",
-    "reason": "playFailure：既有类型比较/成员查询，尚未逐条核实是红背资格、物理区域管理、来源专属、编译验证还是别的语义；保留精确冻结记录，不视为合法或漏洞。"
-  },
-  {
-    "file": "ability/interpreter.ts",
     "function": "regularAttackPlan",
     "normalizedExpression": "! ! option . faceDown",
     "category": "face-state",
