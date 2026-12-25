@@ -85,8 +85,10 @@ import { groupLocation } from './moon-merge';
 import {moonEventEffectLocation} from './moon-event-locality';
 import { groupedAt } from './moon-merge';
 import { recordCommittedSkillCardUse, countCommittedSkillCards } from './round-skill-card-use';
+import { modeState, actionTurnProgress, writeActionTurn, extraAttackPlayAllowance, currentRoundMovementLogs } from './round-ledgers';
+export { initializeActionTurns, actionTurnProgress } from './round-ledgers';
 import { namedServantForMeltCopy } from './meltryllis-copy-origin';
-import { ALTERA, ALTERA_SWORD, ALTERA_TEAR, ALTERA_PLACEMENT, ALTERA_ORBITAL, civilizationRuins, civilizationRuin, hasCivilizationRuin, isAlteraTearCard, isAlteraPlacement, ALTERA_SKILL_IDS, isAlteraDiscountAbility, isAlteraDiscountModifier, alteraProtectsAttack } from './altera-tear';
+import { ALTERA, ALTERA_SWORD, ALTERA_TEAR, ALTERA_PLACEMENT, ALTERA_ORBITAL, civilizationRuin, hasCivilizationRuin, isAlteraTearCard, isAlteraPlacement, ALTERA_SKILL_IDS, isAlteraDiscountAbility, isAlteraDiscountModifier, alteraProtectsAttack, markCivilizationRuinBattlefield, drawCivilizationRuinCard } from './altera-tear';
 import { AKIHA_BATTLE_VP_REMAINDER_PREFIX, AKIHA_TRANSFORMED_ROUND, akihaVictoryPointGain, isAkihaRedVermilion, settleAkihaBattleVpReward } from './akiha-red-vermilion';
 import { AKIHA_ASCENSION, AKIHA_ASCENSION_CARD, AKIHA_BLOODLUST_ACTION, AKIHA_BLOODLUST_DECAY, AKIHA_BLOODLUST_MANA, AKIHA_BLOODLUST_TOKEN, AKIHA_BLOODLUST_THRESHOLDS, AKIHA_BLOODLUST_TRANSFORM, AKIHA_MANA_PAYMENT, isAkihaAscensionAttackCard, isAkihaBloodlustAbility } from './loader';
 import { amakusaLinkedCandidates, amakusaOriginalLocked, canRunAmakusaLinked, commitAmakusaCopyUse, currentAmakusaCopies, isAmakusaLinkedAbility, isAmakusaLinkedEffect, runAmakusaLinked, settleAmakusaReward, validAmakusaCopyProvenance } from './amakusa-linked-copy';
@@ -149,6 +151,7 @@ import { applyFouTuning, canRunFouTuning, controllerSpentCommandSealThisRound, f
 } from './permanent-skill-tuning-capability';
 import { countActualSealUsingOpponents, recordActualSealUse, lastRulerUseAgainst, actualSealUsedThisRound } from './actual-seal-use';
 import { isFouRescueDecision, validFouRescueHistory, validateFouRescueDecision } from './fou-elimination-rescue';
+import { isRoundEndHandLimitDecision, validateRoundEndHandLimitDecision, validRoundEndHandLimitSelection } from './round-end-hand-limit';
 import { addManaTransactionRoundPower, acceptedManaTransactionAbilityAtSource, containsManaTransactionPrivilegedNode, isAcceptedManaTransactionAbility, isAcceptedOpponentManaOverflowDefeatAbility, isAcceptedGrantSameLocationOpponentsManaAbility, isAcceptedLoseAllManaRoundPowerAbility, isAcceptedSelfManaOverflowPowerCloseAbility, GRANT_SAME_LOCATION_OPPONENTS_MANA_EFFECT, LOSE_ALL_MANA_ROUND_POWER_EFFECT } from './mana-transaction-capability';
 import { containsDeckRecycleReplayGrowthPrivilegedNode, isAcceptedDeckRecycleReplayGrowthAbility, isAcceptedAutomaticRecycleKeepGainCounterAbility, isAcceptedSpendCounterIgnoreBattleLossAbility, isAcceptedDiscardBasicReplayCounterAbility, isAcceptedPhysicalCardReplayGrowthAbility, sourceReplayCostStep } from './deck-recycle-replay-growth-capability';
 import { type TemporaryAttack, effectiveCardDefinition, dissolveTemporaryAttacks, temporaryCopySource, isClosedTemporarySource, isTemporaryContinuationAnchor, dissolvedTemporarySource, hasTemporaryCopyTarget, hasOnlyRoundHandVisibilityLifecycle } from './temporary-attacks';
@@ -158,7 +161,8 @@ import { acceptedAkashaBaseAbility, akashaBaseSource, akashaPermanent, akashaTem
 import { assignedTerrainSlotIndex } from '../core/terrain-advantage';
 import { HILDR_RECALL_ABILITY, HILDR_ZONE, hildrTargetId, hildrZone, isHildrRecallAbility, hildrRecallOptions, hildrRecallZones, isHildrRecallPhysicalTarget } from './hildr-exact-recall';
 import {
-  clearTemporaryServantConcealmentPrior, concealServantForRound, expireTemporaryServantConcealment, hasTemporaryServantConcealment,
+  clearTemporaryServantConcealmentPrior, concealServantForRound, expireTemporaryServantConcealment, blocksServantRevealByConcealment,
+  classifyServantTrueNameHide, completeServantRevealThroughConcealment,
   isPublishedTrueNameSkillSlot, publishTrueNameSkillSlots,
   REVEAL_SELECTED_HAND_FOR_PRINTED_POWER, isAcceptedSelectedHandPowerAbility,
   isAcceptedRevealHandRoundPowerAbility, isRevealHandRoundPowerEffect, isSameLocationAbilityImmunity,
@@ -339,7 +343,7 @@ import type {
   AbilityInteractionClassification,
   PlayCardAction,
   BattleCloseDrawPlayReward, PlayerId, RevealedHandCard,
-  ActionTurnState, ActionTurnProgress,
+  ActionTurnProgress,
   CardPlayLifecycleState, AbilityUsageLifecycleState, ProjectedAbilityState,
   ProjectedExposedCardEntry,
   ProjectedToken, ProjectedResidualMeta, ResidualBindingTarget,
@@ -360,11 +364,6 @@ function reject(code: string, message: string): never { throw new RuleRejection(
 function runtime(s: GameState): AbilityRuntime {
   if (!s.abilityRuntime) reject('not_initialized', 'Ability runtime is not initialized');
   return s.abilityRuntime;
-}
-function modeState(s: GameState): Record<string, any> {
-  const carrier = s as unknown as { modeState?: Record<string, any> };
-  carrier.modeState ??= {};
-  return carrier.modeState;
 }
 type NeroRoundOrder={round:number; playerId:string; sourceId:string; position:'first'|'last'};
 function readNeroRoundOrder(s:GameState):NeroRoundOrder|undefined {
@@ -391,21 +390,6 @@ function stagedAttacks(s: GameState): Record<string, BabylonPlay[]> {
   const store = modeState(s);
   store.stagedAttacks ??= {};
   return store.stagedAttacks;
-}
-/** Session-owned continuation, carried by the existing authenticated state envelope. */
-export function initializeActionTurns(s: GameState): void {
-  modeState(s).actionTurns = { version: 1, round: s.round.roundNumber, byPlayer: {} } satisfies ActionTurnState;
-}
-export function actionTurnProgress(s: GameState, playerId: string): ActionTurnProgress | undefined {
-  const turns = modeState(s).actionTurns as ActionTurnState | undefined;
-  if (!turns) return undefined;
-  return turns.round === s.round.roundNumber && turns.byPlayer[playerId]
-    ? { ...turns.byPlayer[playerId]! } : { movement: 'pending', regularPlay: 'pending' };
-}
-function writeActionTurn(s: GameState, playerId: string, progress: ActionTurnProgress): void {
-  const turns = modeState(s).actionTurns as ActionTurnState;
-  if (turns.round !== s.round.roundNumber) { turns.round = s.round.roundNumber; turns.byPlayer = {}; }
-  turns.byPlayer[playerId] = progress;
 }
 function regularTurn(s: GameState, playerId: string): ActionTurnProgress | undefined {
   return s.round.activePhase === 'action' ? actionTurnProgress(s, playerId) : undefined;
@@ -849,12 +833,6 @@ function attacksDeclaredThisRound(s: GameState, playerId: string): number {
   const r = runtime(s);
   if (r.playRulesVersion === 'legacy-v0') return legacyAttackAreaCardsPlayedThisRound(s, playerId);
   return r.playCounters?.round === s.round.roundNumber ? r.playCounters.attacksDeclaredByPlayer[playerId] ?? 0 : 0;
-}
-function extraAttackPlayAllowance(s: GameState, playerId: string): number {
-  const entries = modeState(s).extraAttackPlaysThisRound;
-  if (!entries || typeof entries !== 'object') return 0;
-  const value = (entries as Record<string, unknown>)[playerId];
-  return Number.isSafeInteger(value) && Number(value) > 0 ? Number(value) : 0;
 }
 function attackPlayAllowance(s: GameState, playerId: string): number {
   const normalAttackCount = runtime(s).playRulesVersion === 'legacy-v0' ? 1 : 2;
@@ -1363,7 +1341,7 @@ export function isProtectedFromOpponentEffects(s: GameState, protectedPlayerId: 
     if (isSameLocationAbilityImmunity(definition)) {
       const source = s.players.find(entry => entry.id === sourceControllerId);
       const target = s.players.find(entry => entry.id === protectedPlayerId);
-      return controllerId === protectedPlayerId && hasTemporaryServantConcealment(s, protectedPlayerId) &&
+      return controllerId === protectedPlayerId && blocksServantRevealByConcealment(s, protectedPlayerId) &&
         (sourceField!==undefined
           ? presentInExactField(s,protectedPlayerId,target?.locationId,sourceField)
           : !!target?.locationId && target.locationId===source?.locationId);
@@ -8731,6 +8709,8 @@ function collectLegalActions(s: GameState, playerId: string): LegalAction[] {
   const pending = r.pendingDecision;
   if (pending) {
     if (pending.controllerId !== playerId || !hasPendingDecisionReadShape(pending)) return [];
+    if (isRoundEndHandLimitDecision(pending)) return validateRoundEndHandLimitDecision(s,pending,orderedRoundPlayers(s))
+      ? [{type:'choose_target',decisionId:pending.id,candidates:[...pending.candidates],min:pending.min,max:pending.max}] : [];
     if (sealedActivationChoice(s,pending) || unpaidPendingRulerGrant(s,pending)) return [{type:'choose_target',decisionId:pending.id,candidates:[],min:0,max:0}];
     const projectedCandidates = pending.target.id===castlePick ? castlePendingCandidates(s,pending) : pending.context.abilityId === MORDRED_HELM_PLAY ? mordredHelmPendingCandidates(s, pending) : pending.context.abilityId===DIVINE_OCEAN_ACTION ? (validOceanDecision(s,pending)?pending.candidates:[]) : summerExchanges[pending.context.abilityId] ? (validSummerExchangeDecision(s,pending)?pending.candidates:[]) : pending.interaction?.kind==='ruler_seal_move_v1' ? rulerSealPendingMoveCandidates(s,pending) : isBeastDecision(pending) ? (expectedChaosBeastDecision(s,pending)?.candidates??[]) : pending.target.id==='direct_ruler_seal_option' ? (directSealOffer(s,pending.context.directRulerSealId??'',playerId)?.candidates??[]) : pending.context.abilityId===SKADI_HURRICANE ? skadiHurricaneDecisionOptions(s,pending) : pending.context.abilityId===CARMILLA_TORTURE ? carmillaDarkSlots(s,pending.context) : pending.target.id === MOLAY_CLOSE_TARGET ? molayCloseOptions(s,pending.context) : pending.target.id === RYOUMA_EXTRA_PLAY ? ryoumaExtraPlayOptions(s,pending.context) : pending.target.id === RYOUMA_DRAGON_DISCARD ? ryoumaDiscardOptions(s, playerId) : isNurseryGriefDecision(pending) ? nurseryGriefPendingOptions(s, pending) : [slotRewardTarget,slayerChoice,jinChoose,jinResolve,jinAmount].includes(str(pending.target.id)) || pending.target.id===durgaTarget || pending.target.id===hassanVarTarget || pending.interaction || pending.sharedAttackPayment || pending.amakusaDeploymentEntry || pending.skillUseGuard || isIshtarChoice(pending) || pending.target.id===BRYN_TARGET || pending.target.id===ECHO_COLLECTION_CHOICE || pending.target.id===ECHO_HUNT_CHOICE ? pending.candidates : candidates(s, pending.context, pending.target);
     const expiredCastle=pending.target.id===castlePick&&!projectedCandidates.length&&validCastleOfferShape(s,pending);
@@ -9625,6 +9605,16 @@ function moveCard(s: GameState, id: string, zone: string, origin?: { sourceCardI
 
   return moved;
 }
+export function commitRoundEndHandDiscard(s: GameState, actor: string, decisionId: string, selected: readonly string[]): boolean {
+  if (!validRoundEndHandLimitSelection(s,actor,decisionId,selected,orderedRoundPlayers(s))) return false;
+  for (const id of selected) {
+    if (moveCard(s,id,'discard') !== 1 || card(s,id).zone !== 'discard') reject('resolution_failed','Required hand discard did not move');
+  }
+  delete runtime(s).pendingDecision;
+  runtime(s).revision++;
+  return true;
+}
+
 /** A4 = 进入技能区：技能卡进入技能区是一次可观测的状态迁移（开局已在技能区同样算一次进入）。 */
 export function enterSkillZone(s: GameState, cardInstanceId: string): void {
   if (card(s, cardInstanceId).zone !== 'skill') reject('invalid_zone', 'Card is not in the skill zone');
@@ -9671,8 +9661,9 @@ function settleCivilizationRuins(s: GameState,event: AbilityEvent): void {
     if (!physical || physical.zone==='removed_from_game' || !location ||
         !isAlteraTearCard(r.pack.cards[physical.definitionId]) || physical.ownerPlayerId!==receipt.playerId) continue;
     moveCard(s,physical.instanceId,'removed_from_game');
+    markCivilizationRuinBattlefield(s,location);
     if (hasCivilizationRuin(s,location)) continue;
-    const [eventCardId]=pickRandom(s,Object.keys(civilizationRuins).filter(id=>!s.eventPlacements.some(p=>p.eventCardId===id)),1);
+    const eventCardId=drawCivilizationRuinCard(s);
     if (!eventCardId) continue;
     const replaced=s.eventPlacements.filter(e=>e.locationId===location);
     // Only the replaced location is affected. Normal cards from here may still circulate elsewhere.
@@ -10756,8 +10747,9 @@ function cleanupOngoing(s: GameState): void {
 }
 function reveal(s: GameState, controllerId: string, options: { suppressTriggers?: boolean } = {}): void {
   const r = runtime(s);
-  if (r.revealedServants.includes(controllerId) || hasTemporaryServantConcealment(s,controllerId) ||
+  if (r.revealedServants.includes(controllerId) || blocksServantRevealByConcealment(s,controllerId) ||
       commitArthurServantRevealBlock(s,controllerId)) return;
+  completeServantRevealThroughConcealment(s,controllerId);
   r.revealedServants.push(controllerId); r.events.push({ type: 'servant_package_revealed', playerId: controllerId });
   publishTrueNameSkillSlots(s,controllerId);
   if (!options.suppressTriggers) processEvent(s, {id:nextId(s,'servant-package-revealed'),type:'servant_package_revealed',playerId:controllerId});
@@ -11755,9 +11747,14 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
       r.events.push({ type: 'servant_true_name_temporarily_hidden', playerId: p.id, sourceCardId: ctx.sourceCardId, abilityId: a.id });
       break;
     case 'hide_servant_true_name': {
+      const mode = classifyServantTrueNameHide(effect);
+      if (!mode) reject('unsupported', 'Invalid servant true-name concealment effect');
       const wasRevealed = r.revealedServants.includes(p.id);
-      r.revealedServants = r.revealedServants.filter(id => id !== p.id);
-      clearTemporaryServantConcealmentPrior(s, p.id);
+      if (mode === 'until_round_end') concealServantForRound(s, p.id, 'allow');
+      else {
+        r.revealedServants = r.revealedServants.filter(id => id !== p.id);
+        clearTemporaryServantConcealmentPrior(s, p.id);
+      }
       r.events.push({ type: 'servant_true_name_hidden', playerId: p.id, sourceCardId: ctx.sourceCardId, abilityId: a.id,
         ...(wasRevealed ? {details:{transition:'revealed_to_hidden'}} : {}),
       });
@@ -15225,12 +15222,12 @@ export function isDeferredAbilityRuntimeProvenanceValidForRestore(s: GameState):
     }
     const ruinPlacements=s.eventPlacements.filter(e=>civilizationRuin(e.eventCardId));
     const ruinReceipts=doEventsOfType(r.events, 'altera_civilization_ruin_installed').filter(e=>e.type==='altera_civilization_ruin_installed');
-    if (ruinPlacements.length!==ruinReceipts.length ||
+    if (ruinPlacements.length > ruinReceipts.length ||
         new Set(ruinPlacements.map(e=>e.eventCardId)).size!==ruinPlacements.length ||
         new Set(ruinPlacements.map(e=>e.locationId)).size!==ruinPlacements.length ||
         [...(s.eventDeck??[]),...(s.eventOutsideGame??[]),...(s.eventDiscardPile??[]).map(e=>e.eventCardId)].some(civilizationRuin) ||
         !ruinPlacements.every(p=>p.visibility.scope==='public' && p.victoryPoints===4 && !p.battleModifiers &&
-          isBattlefield(s,p.locationId) && ruinReceipts.some(e=>e.details?.locationId===p.locationId && e.details?.eventCardId===p.eventCardId &&
+          isBattlefield(s,p.locationId) && ruinReceipts.some(e=>e.details?.locationId===p.locationId &&
             e.abilityId===ALTERA_ORBITAL && s.cards.some(c=>c.instanceId===e.sourceCardId && c.definitionId===ALTERA_TEAR &&
               c.ownerPlayerId===e.playerId && c.zone==='removed_from_game' && isAlteraTearCard(r.pack.cards[c.definitionId])) &&
             doEventsOfType(r.events, 'altera_orbital_strike_entered').some(q=>q.type==='altera_orbital_strike_entered' && q.sourceCardId===e.sourceCardId &&
@@ -15873,6 +15870,7 @@ function finishSakuraCorrosion(s:GameState,d:PendingDecision,selected:string[]):
 }
 
 export function isCanonicalGenericPendingDecisionForRestore(s: GameState, decision: PendingDecision): boolean {
+  if (isRoundEndHandLimitDecision(decision)) return validateRoundEndHandLimitDecision(s,decision,orderedRoundPlayers(s));
   if (decision.target.id === SAITOU_FLAG_CLOSE_ATTRIBUTE) {
     const expected = saitouFlagCloseDecision(s, decision.id);
     return !!expected && exactRestoreValue(expected, decision);
@@ -18353,31 +18351,6 @@ export function isBattleEndMobilePlayersRewardSemantic(a: AuthoringAbility): boo
   }
   if (effect.type !== 'record_master_directive' || str(effect.directive) !== 'gatou_battle_end_mobile_players_reward') return false;
   return Object.keys(effect).every((key) => ['type', 'directive', 'id', 'printedClause'].includes(key));
-}
-
-function currentRoundMovementLogs(s: GameState, requireRealMove = false): Array<{ playerId: string; to: string }> {
-  let boundary = 0;
-  for (let index = s.log.length - 1; index >= 0; index -= 1) {
-    const entry = s.log[index]!;
-    if (entry.type === 'phase_transition' && entry.message.endsWith('-> round_start')) {
-      boundary = index + 1;
-      break;
-    }
-  }
-  const results: Array<{ playerId: string; to: string }> = [];
-  for (const entry of s.log.slice(boundary)) {
-    if (entry.type !== 'movement') continue;
-    const payload = entry.payload ?? {};
-    const payloadRound = typeof payload.roundNumber === 'number' ? payload.roundNumber : undefined;
-    if (payloadRound !== undefined && payloadRound !== s.round.roundNumber) continue;
-    if (requireRealMove && ((payloadRound === undefined && boundary === 0) ||
-        (payload.movementKind !== 'normal' && payload.movementKind !== 'effect') ||
-        typeof payload.from !== 'string' || !payload.from || payload.from === payload.to)) continue;
-    const playerId = typeof payload.playerId === 'string' ? payload.playerId : '';
-    const to = typeof payload.to === 'string' ? payload.to : '';
-    if (playerId && to) results.push({ playerId, to });
-  }
-  return results;
 }
 
 function settleBattleEndMobilePlayersReward(s: GameState, ctx: EffectContext): void {
@@ -25043,7 +25016,7 @@ export function projectAbilityState(s: GameState, viewerId: string): AbilityPlay
       const unpaidRuler = sealedActivationChoice(s,d) || unpaidPendingRulerGrant(s,d);
       // Server-owned synthetic choices use their own validation, not ordinary
       // card-instance targeting. Consume the same owner-only legal action.
-      const usesOwnerLegalChoice = isBeastDecision(d) ||
+      const usesOwnerLegalChoice = isRoundEndHandLimitDecision(d) || isBeastDecision(d) ||
         [slayerChoice, jinChoose, jinResolve, jinAmount].includes(str(d.target.id));
       const ownerChoice = usesOwnerLegalChoice ? view.legalActions.find(
         action => action.type === 'choose_target' && action.decisionId === d.id,
@@ -25381,6 +25354,7 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
       const d = r.pendingDecision;
       if (!d || d.controllerId !== playerId || d.id !== command.decisionId) reject('illegal_decision', 'Decision is not available');
       if (!hasPendingDecisionReadShape(d)) reject('resolution_failed', 'Corrupt pending decision metadata');
+      if (isRoundEndHandLimitDecision(d)) reject('illegal_decision','Round hand discard is settled by the match session');
       if (isFouRescueDecision(d)) reject('illegal_decision','Elimination rescue is settled by the match session');
       if (d.context.abilityId === 'sc-valkyrie-2.forward-action' || d.context.abilityId === 'sc-valkyrie-2.forward-combat') {
         const source = restoredPhysicalSource(s, d.context.sourceCardId);

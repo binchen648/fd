@@ -7,7 +7,7 @@ import { isPaidBattleCoVictory } from './battle-co-victory';
 import { recordFirstActivationRound } from './first-activation-value';
 import {releaseTerrain} from './terrain-state';
 import { recordCardExposure, selectorPlayerIds } from './interpreter';
-import { hasTemporaryServantConcealment, publishTrueNameSkillSlots, isOwnedNativeSkillSlot } from './owner-self-mechanics';
+import { blocksServantRevealByConcealment, completeServantRevealThroughConcealment, publishTrueNameSkillSlots, isOwnedNativeSkillSlot } from './owner-self-mechanics';
 import type { GameState, PlayerState } from '../schema/game';
 import { cloneDoExecutionState } from '../do-incremental-capture';
 import type { LocationId } from '../schema/location';
@@ -1808,7 +1808,7 @@ function revealServantPackage(
   const abilityRuntime = transaction.workingState.abilityRuntime;
   if (!abilityRuntime) throw new ResolutionRuntimeError('missing_ability_runtime', 'Ability runtime is missing.');
   if (abilityRuntime.revealedServants.includes(transaction.context.controllerId) ||
-      hasTemporaryServantConcealment(transaction.workingState, transaction.context.controllerId) ||
+      blocksServantRevealByConcealment(transaction.workingState, transaction.context.controllerId) ||
       commitArthurServantRevealBlock(transaction.workingState, transaction.context.controllerId)) {
     return {
       effectId: effect.id,
@@ -1819,6 +1819,7 @@ function revealServantPackage(
       emittedEventIds: [],
     };
   }
+  completeServantRevealThroughConcealment(transaction.workingState,transaction.context.controllerId);
   abilityRuntime.revealedServants.push(transaction.context.controllerId);
   publishTrueNameSkillSlots(transaction.workingState,transaction.context.controllerId);
   const eventId = `${transaction.context.resolutionId}.${effect.id}.servant_package_revealed`;

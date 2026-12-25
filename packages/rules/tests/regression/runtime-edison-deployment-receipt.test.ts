@@ -16,6 +16,7 @@ it.each([
 ] as const)('records Mass Production actual mana at $place from $input (suppressed: $suppressed)',
   ({place,input,suppressed,final,ownerMana})=>{
   const session=createPostOpeningSession({...auth,seed:23122,humanPlayerIds:humans,preserveRosterOrder:true,
+    startingMasterIds:['master.kayneth','master.bazett','master.kiritsugu','master.maiya','master.gatou','master.irisviel','master.olga-marie'],
     startingServantIds:['servant.edison',...referenceSevenServants.slice(1)]});
   const s=session.state,owner=s.players[0]!,entrant=s.players[1]!;
   for (const p of s.players) p.locationId='shinto';
