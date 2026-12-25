@@ -3,7 +3,7 @@ import type { GameState } from '../schema/game';
 import type { LocationId, LocationDefinition } from '../schema/location';
 import type { AbilityPlayerView, DeployPlayerAction } from '../ability/types';
 import type { MatchSessionLogEntry } from '../match-session';
-import { canOccupyLocation, getEnabledLocations } from '../core/map-engine';
+import { canOccupyLocationInState, getEnabledLocations, situationLocationCapacity } from '../core/map-engine';
 import { isClimaxRound, previewDeploymentMana } from '../core/rule-overrides';
 import { deploymentSlots, stomachAllowsBattlefieldDeployment } from '../ability/deployment-hooks';
 import { fujinoPhysicalInjury } from '../ability/fujino-injury-draw';
@@ -170,8 +170,7 @@ export function projectBoardLocations(s: GameState, view: AbilityPlayerView, vie
   const actor = s.players.find(p => p.id === viewerId && p.status === 'active');
   const deployments = view.legalActions.filter((a): a is DeployPlayerAction => a.type === 'deploy_player');
   const moving = view.legalActions.some(a => a.type === 'skip_normal_move');
-  const mode = (s as GameState & { modeState?: { closedLocations?: LocationId[];
-    deploymentLimitOnly?: Partial<Record<LocationId, number>> } }).modeState;
+  const mode = (s as GameState & { modeState?: { closedLocations?: LocationId[] } }).modeState;
   const closed = mode?.closedLocations ?? [];
   const sources = s.eventPlacements.flatMap(placement=>publicEventSource(s,placement)??[]);
   const incomplete = s.eventPlacements.some(p => p.visibility.scope !== 'public');
@@ -193,7 +192,7 @@ export function projectBoardLocations(s: GameState, view: AbilityPlayerView, vie
       if (totals.size) row.phantomPowerByPlayerId = Object.fromEntries(totals);
     }
     result[id] = row;
-    const limit = mode?.deploymentLimitOnly?.[id];
+    const limit = situationLocationCapacity(s,id);
     if (limit !== undefined) row.deploymentLimit = limit;
     if (s.currentSituationCardId) {
       if (row.closed) effects.push({ kind: 'closed', sourceId: s.currentSituationCardId });
@@ -238,7 +237,7 @@ export function projectBoardLocations(s: GameState, view: AbilityPlayerView, vie
       const residents = s.players.filter(p => p.id !== viewerId && p.status === 'active' && p.locationId === id);
       const noSlot = id === 'magic_workshop' ? !!fujinoPhysicalInjury(s, viewerId, 'stomach') && index < 0 :
         location.tags.includes('battlefield') && !stomachAllowsBattlefieldDeployment(s, viewerId, id);
-      const full = (limit !== undefined && residents.length >= limit) || !canOccupyLocation({
+      const full = !canOccupyLocationInState(s, {
         map: s.map, config: s.locationConfig, locationId: id, movingPlayerId: viewerId,
         occupyingPlayerIds: residents.map(p => p.id), ...(s.ruleOverrides ? {ruleOverrides:s.ruleOverrides} : {}),
       });

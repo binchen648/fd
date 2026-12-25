@@ -16,7 +16,7 @@ import { cloneDoExecutionRuntime, cloneDoExecutionState } from '../do-incrementa
 import type { GameState } from "../schema/game";
 import type { LocationId, MapDefinition, MatchLocationConfig } from "../schema/location";
 
-import { canOccupyLocation, getLocationById } from "./map-engine";
+import { canOccupyLocationInState, getLocationById } from "./map-engine";
 import { movementLockedByPersistentRule, observeReducedManaSpend, rulerSealMovementLocked } from "./rule-overrides";
 
 const STARTING_LOCATION_BY_SEAT: Record<number, LocationId> = {
@@ -150,7 +150,8 @@ export function movePlayer(state: GameState, input: MovePlayerInput, funding?:Am
     .filter((entry) => entry.id !== player.id && entry.status === "active" && presentInExactField(state,entry.id,entry.locationId,input.to))
     .map((entry) => entry.id);
 
-  const occupancyAllowed = canOccupyLocation({
+  // This is the same physical player; staying in place adds no resident.
+  const occupancyAllowed = input.to === player.locationId || canOccupyLocationInState(state, {
     map: state.map,
     config: state.locationConfig,
     locationId: input.to,

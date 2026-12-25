@@ -130,7 +130,9 @@ html:has(.v3-table-root[data-log]) {
    must not resize the map. The actionable copy is in the temporary panel. */
 .v3-table-root[data-log-docked="false"] .v3-right-log:not(.is-collapsed) {
   position: absolute;
-  grid-area: 2 / 1;
+  /* Absolute grid items need explicit end lines: auto ends use the root
+     padding edge and would place the decision controls across the dock. */
+  grid-area: 2 / 1 / 3 / 2;
   inset: auto 0 0 auto;
   width: var(--v3-log-w);
   height: min(74%, 480px);

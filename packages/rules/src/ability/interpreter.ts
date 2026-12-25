@@ -216,7 +216,7 @@ import { EACH_VERIFIED_WIN_SEAL, normalizeSealPlan } from './seal-runtime-contra
 import type { GameState, PhaseName } from '../schema/game';
 import { isFaceDownRemovedCard, type CardInstance } from '../schema/card';
 import type { LocationId } from '../schema/location';
-import { canOccupyLocation, getEnabledLocations, getLocationById } from '../core/map-engine';
+import { canOccupyLocation, canOccupyLocationInState, getEnabledLocations, getLocationById } from '../core/map-engine';
 import { movePlayer } from '../core/movement';
 import { ACTIVE_CARD_SOURCE_VALIDITY_POLICY_ID, evaluateCardSourceValidity, isActiveCardSource, isActiveAbilitySource } from '../core/card-source-state';
 import {
@@ -4064,7 +4064,7 @@ function chaosScrambleMoves(s:GameState,id:string):LocationId[]{
   if(locked.has(from))return [];
   return locations.filter(l=>l.id!==from&&(origin.movementLinks.includes(l.id)||l.movementLinks.includes(from))&&
     !isClosedBattlefield(s,l.id)&&!locked.has(l.id)&&!isMovementEdgeForbidden(s,id,from,l.id)&&!movementLockAt(s,l.id,id).blocksEntry&&
-    canOccupyLocation({map:s.map,config:s.locationConfig,locationId:l.id,movingPlayerId:id,
+    canOccupyLocationInState(s, {map:s.map,config:s.locationConfig,locationId:l.id,movingPlayerId:id,
       occupyingPlayerIds:s.players.filter(q=>q.id!==id&&q.status==='active'&&q.locationId===l.id).map(q=>q.id),
       ...(s.ruleOverrides?{ruleOverrides:s.ruleOverrides}:{})})&&quoteAmakusaVoluntaryEntry(s,id,l.id,id)?.affordable!==false).map(l=>l.id);
 }
@@ -4108,7 +4108,7 @@ function beastXActionDecision(s:GameState,ctx:EffectContext,id:string):PendingDe
         for(const to of getLocationById(effectiveMovementMap(s),s.locationConfig,here.id as LocationId)?.movementLinks??[]){
           if(seen.has(to)||!lib.some(l=>l.id===to)||isClosedBattlefield(s,to)||locked.has(to)||
              isMovementEdgeForbidden(s,p.id,here.id,to)||movementLockAt(s,to,p.id).blocksEntry||
-             !canOccupyLocation({map:s.map,config:s.locationConfig,locationId:to,movingPlayerId:p.id,
+             !canOccupyLocationInState(s, {map:s.map,config:s.locationConfig,locationId:to,movingPlayerId:p.id,
                occupyingPlayerIds:s.players.filter(q=>q.id!==p.id&&q.status==='active'&&q.locationId===to).map(q=>q.id),
                ...(s.ruleOverrides?{ruleOverrides:s.ruleOverrides}:{})}))continue;
           seen.add(to);queue.push({id:to,distance:here.distance+1});
@@ -4140,7 +4140,7 @@ function forcedArrowDestinations(s:GameState, id:string):LocationId[] {
  const locked=lockedBattlefieldIdsForMovement(s,id);
  if(locked.has(from))return [];
  return getReachableLocationsAlongArrows(s,from,1,id).filter(to=>!isClosedBattlefield(s,to)&&!locked.has(to)&&
-   !movementLockAt(s,to,id).blocksEntry&&canOccupyLocation({map:s.map,config:s.locationConfig,locationId:to,movingPlayerId:id,
+   !movementLockAt(s,to,id).blocksEntry&&canOccupyLocationInState(s, {map:s.map,config:s.locationConfig,locationId:to,movingPlayerId:id,
      occupyingPlayerIds:s.players.filter(q=>q.id!==id&&q.status==='active'&&q.locationId===to).map(q=>q.id),
      ...(s.ruleOverrides?{ruleOverrides:s.ruleOverrides}:{})}));
 }
@@ -4224,9 +4224,7 @@ function sionHuntDestinations(s: GameState, ctx: EffectContext): LocationId[] {
     if (to==='recon') return actor.mana>=1 && movePlayer(s,{playerId:actor.id,to,movementKind:'effect'}).moved;
     if (!location.tags.includes('battlefield')) return false;
     const occupyingPlayerIds=s.players.filter(p=>p.id!==actor.id&&p.status==='active'&&p.locationId===to).map(p=>p.id);
-    const limit=(modeState(s).deploymentLimitOnly as Partial<Record<LocationId,number>>|undefined)?.[to];
-    return (limit===undefined || occupyingPlayerIds.length<limit) &&
-      canOccupyLocation({map:s.map,config:s.locationConfig,locationId:to,movingPlayerId:actor.id,occupyingPlayerIds,
+    return canOccupyLocationInState(s, {map:s.map,config:s.locationConfig,locationId:to,movingPlayerId:actor.id,occupyingPlayerIds,
         ...(s.ruleOverrides?{ruleOverrides:s.ruleOverrides}:{})});
   }).map(location=>location.id);
 }
@@ -4499,7 +4497,7 @@ function candidates(s: GameState, ctx: EffectContext, target: RuleNode): string[
           : s.ruleOverrides
         : ignoresEngagement ? { engagedPlayerIds: [] as string[] } : undefined;
       const closed = new Set(Array.isArray(modeState(s).closedLocations) ? (modeState(s).closedLocations as string[]) : []);
-      return enabled.filter(l => l.id !== from && !closed.has(l.id) && !locked.has(l.id) && !isMovementEdgeForbidden(s, ctx.controllerId, from, l.id) && !movementLockAt(s, l.id, ctx.controllerId).blocksEntry && constraints.every(c => locationConstraint(l, c)) && canOccupyLocation({
+      return enabled.filter(l => l.id !== from && !closed.has(l.id) && !locked.has(l.id) && !isMovementEdgeForbidden(s, ctx.controllerId, from, l.id) && !movementLockAt(s, l.id, ctx.controllerId).blocksEntry && constraints.every(c => locationConstraint(l, c)) && canOccupyLocationInState(s, {
         map: s.map, config: s.locationConfig, locationId: l.id, movingPlayerId: ctx.controllerId,
         occupyingPlayerIds: s.players.filter(p => p.status === 'active' && p.id !== ctx.controllerId && p.locationId === l.id).map(p => p.id),
         ...(overrides ? { ruleOverrides: overrides } : {}),
@@ -4519,7 +4517,11 @@ function candidates(s: GameState, ctx: EffectContext, target: RuleNode): string[
         if (movementLockAt(s, id, ctx.controllerId).blocksEntry) return false;
         if(ctx.aliceLocationId&&(!aliceCanOccupy(s,ctx.controllerId,id)||
           quoteAmakusaVoluntaryEntry(s,ctx.controllerId,id,ctx.controllerId)?.affordable===false))return false;
-        return !l.occupancyLimit || s.players.filter(p => p.status === 'active' && p.id !== ctx.controllerId && p.locationId === id).length < l.occupancyLimit;
+        return canOccupyLocationInState(s, {
+          map:s.map,config:s.locationConfig,locationId:id,movingPlayerId:ctx.controllerId,
+          occupyingPlayerIds:s.players.filter(p=>p.status==='active'&&p.id!==ctx.controllerId&&p.locationId===id).map(p=>p.id),
+          ...(s.ruleOverrides?{ruleOverrides:s.ruleOverrides}:{})
+        });
       });
   }
   const basePowerMatches = target.selector === 'same_base_power_non_residual_attacks'
@@ -6998,7 +7000,7 @@ function reactionMoveDestination(s: GameState, controllerId: string, direction: 
     if (!locations.some(location => location.id === target) || locked.has(target) || closed?.includes(target) ||
         isMovementEdgeForbidden(s, controllerId, from, target) || movementLockAt(s, target, controllerId).blocksEntry) return false;
     const occupants = s.players.filter(entry => entry.status === 'active' && entry.id !== controllerId && entry.locationId === target).map(entry => entry.id);
-    return canOccupyLocation({map: s.map, config: s.locationConfig, locationId: target,
+    return canOccupyLocationInState(s, {map: s.map, config: s.locationConfig, locationId: target,
       movingPlayerId: controllerId, occupyingPlayerIds: occupants, ...(s.ruleOverrides ? {ruleOverrides: s.ruleOverrides} : {})});
   });
 }
@@ -10524,7 +10526,7 @@ function aliceOccupyingPlayers(s:GameState,location:LocationId,except:string,gro
     (matches(p.locationId)||matches(alicePhantom(s,p.id)?.location))).map(p=>p.id);
 }
 function aliceCanOccupy(s:GameState,id:string,to:LocationId):boolean {
-  return !isClosedBattlefield(s,to)&&canOccupyLocation({map:s.map,config:s.locationConfig,
+  return !isClosedBattlefield(s,to)&&canOccupyLocationInState(s, {map:s.map,config:s.locationConfig,
     locationId:to,movingPlayerId:id,occupyingPlayerIds:aliceOccupyingPlayers(s,to,id),
     ...(s.ruleOverrides?{ruleOverrides:s.ruleOverrides}:{})});
 }
@@ -10920,7 +10922,7 @@ function bellerophonOptions(s:GameState,ctx:EffectContext,a:AuthoringAbility) {
     if (isClosedBattlefield(s,dest) || (same&&!field) || quoteAmakusaVoluntaryEntry(s,p.id,dest,ctx.controllerId)?.affordable===false) continue;
     if (!same && (locked.has(from)||locked.has(dest)||movementLockedByPersistentRule(s,p.id)||rulerSealMovementLocked(s,p.id)||
         movementLockAt(s,from,p.id).blocksExit||movementLockAt(s,dest,p.id).blocksEntry||
-        isMovementEdgeForbidden(s,p.id,from,dest)||!canOccupyLocation({
+        isMovementEdgeForbidden(s,p.id,from,dest)||!canOccupyLocationInState(s, {
           map:s.map,config:s.locationConfig,locationId:dest,movingPlayerId:p.id,
           occupyingPlayerIds:s.players.filter(other=>other.status==='active'&&other.locationId===dest&&other.id!==p.id).map(other=>other.id),
           ...(s.ruleOverrides?{ruleOverrides:s.ruleOverrides}:{}),
@@ -11216,7 +11218,7 @@ function canMoveEncounteredOpponent(s: GameState, controllerId: string, target: 
       movementLockedByPersistentRule(s, target.id) || rulerSealMovementLocked(s, target.id) ||
       isMovementEdgeForbidden(s, target.id, target.locationId, destination) ||
       movementLockAt(s, destination, target.id).blocksEntry || movementLockAt(s, target.locationId, target.id).blocksExit) return false;
-  return canOccupyLocation({ map: s.map, config: s.locationConfig, locationId: destination,
+  return canOccupyLocationInState(s, { map: s.map, config: s.locationConfig, locationId: destination,
     movingPlayerId: target.id, occupyingPlayerIds: s.players.filter(candidate =>
       candidate.id !== target.id && candidate.status === 'active' && candidate.locationId === destination).map(candidate => candidate.id),
     ...(s.ruleOverrides ? { ruleOverrides: s.ruleOverrides } : {}) });
@@ -12578,6 +12580,7 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
       const powers=projectCurrentPlayerPowers(s,[p.id,id]),plan=planHigherPowerExchange(s.players,p.id,id,pid=>powers[pid],leg=>
         !movementLockedByPersistentRule(s,leg.playerId)&&!rulerSealMovementLocked(s,leg.playerId)&&!movementLockAt(s,leg.from,leg.playerId).blocksExit&&
         !movementLockAt(s,leg.to,leg.playerId).blocksEntry&&!isClosedBattlefield(s,leg.to)&&!ishtarClaim(s,leg.playerId)&&
+        // This atomic two-resident exchange adds no occupant to either destination.
         canOccupyLocation({map:s.map,config:s.locationConfig,locationId:leg.to,movingPlayerId:leg.playerId,
           occupyingPlayerIds:s.players.filter(x=>x.id!==p.id&&x.id!==id&&x.status==='active'&&x.locationId===leg.to).map(x=>x.id),...(s.ruleOverrides?{ruleOverrides:s.ruleOverrides}:{})}) &&
         (leg.playerId===p.id?position.targetSlots:position.actorSlots).every(index=>
@@ -14233,6 +14236,11 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
             isMovementEdgeForbidden(s, mover.id, from, destination)) {
           reject('movement_locked', 'An event or card modifier forbids movement along this edge');
         }
+        if (from!==destination && !canOccupyLocationInState(s,{
+          map:s.map,config:s.locationConfig,locationId:destination as LocationId,movingPlayerId:mover.id,
+          occupyingPlayerIds:s.players.filter(p=>p.id!==mover.id&&p.status==='active'&&presentInExactField(s,p.id,p.locationId,destination as LocationId)).map(p=>p.id),
+          ...(s.ruleOverrides?{ruleOverrides:s.ruleOverrides}:{})
+        })) reject('illegal_target','Movement destination is no longer occupiable');
         const preEntry = preEntryEngagedPlayerIds(s, from, destination);
         const retained=effect.retainOriginalTerrain===true&&from&&from!==destination?ownedTerrainBase(s,mover.id,from):undefined;
         const ownVoluntary = mover.id===ctx.controllerId && isVoluntaryAbilityUse(a);
@@ -16419,7 +16427,7 @@ function rulerSealMoveOptions(s: GameState, boundPlayerId: string, ability: Auth
   return ((ability.effects[0]?.moveDestinations ?? []) as LocationId[]).filter(to =>
     to !== from && enabled.includes(to) && !locked.has(to) &&
     !movementLockAt(s, to, boundPlayerId).blocksEntry && !isMovementEdgeForbidden(s, boundPlayerId, from, to) &&
-    canOccupyLocation({map: s.map, config: s.locationConfig, locationId: to, movingPlayerId: boundPlayerId,
+    canOccupyLocationInState(s, {map: s.map, config: s.locationConfig, locationId: to, movingPlayerId: boundPlayerId,
       occupyingPlayerIds: s.players.filter(p => p.id !== boundPlayerId && p.status === 'active' && p.locationId === to).map(p => p.id),
       ...(s.ruleOverrides ? {ruleOverrides: s.ruleOverrides} : {})}));
 }
@@ -16477,7 +16485,7 @@ function arrowMoveDestination(s:GameState,issuer:string,bound:string):LocationId
   const locked=lockedBattlefieldIdsForMovement(s,bound);
   if (locked.has(from)||locked.has(to)||isMovementEdgeForbidden(s,bound,from,to)) return undefined;
   const occupyingPlayerIds=s.players.filter(p=>p.id!==bound && p.status==='active' && p.locationId===to).map(p=>p.id);
-  return canOccupyLocation({map:s.map,config:s.locationConfig,locationId:to,movingPlayerId:bound,occupyingPlayerIds,
+  return canOccupyLocationInState(s, {map:s.map,config:s.locationConfig,locationId:to,movingPlayerId:bound,occupyingPlayerIds,
     ...(s.ruleOverrides?{ruleOverrides:s.ruleOverrides}:{})})?to:undefined;
 }
 function rulerSealMoveOverride(s: GameState, controllerId: PlayerId): string | undefined {
@@ -26632,7 +26640,7 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
           if (movementLockedLocations.has(from) || movementLockedLocations.has(to) ||
               isMovementEdgeForbidden(s, meta.boundPlayerId, from, to)) reject('movement_locked', 'Card movement restriction blocks the Ruler seal move');
           const occupyingPlayerIds = s.players.filter((candidate) => candidate.id !== meta.boundPlayerId && candidate.status === 'active' && candidate.locationId === to).map((candidate) => candidate.id);
-          if (!canOccupyLocation({ map: s.map, config: s.locationConfig, locationId: to, movingPlayerId: meta.boundPlayerId, occupyingPlayerIds,
+          if (!canOccupyLocationInState(s, { map: s.map, config: s.locationConfig, locationId: to, movingPlayerId: meta.boundPlayerId, occupyingPlayerIds,
             ...(s.ruleOverrides ? { ruleOverrides: s.ruleOverrides } : {}) })) reject('illegal_target', 'Ruler seal movement destination is not occupiable');
           delete r.pendingDecision;
           commitRulerSealEntry(s,meta.boundPlayerId,from,to);

@@ -1,4 +1,5 @@
-import type { RuleOverrideState } from "../schema/game";
+import { presentInExactField } from "../ability/alice-play-and-loss";
+import type { GameState, RuleOverrideState } from "../schema/game";
 import type {
   LocationDefinition,
   LocationId,
@@ -41,6 +42,32 @@ export function getLocationById(
   locationId: LocationId,
 ): LocationDefinition | undefined {
   return getEnabledLocations(map, config).find((location) => location.id === locationId);
+}
+
+/** The current situation uses the same maximum for deployment and entry. */
+export function situationLocationCapacity(state: GameState, locationId: LocationId): number | undefined {
+  const mode = (state as GameState & { modeState?: { deploymentLimitOnly?: Partial<Record<LocationId, number>> } }).modeState;
+  return mode?.deploymentLimitOnly?.[locationId];
+}
+
+/** Workshop capacity counts distinct live players, including an existing phantom presence.
+ * Other locations retain the caller's established occupancy semantics.
+ */
+export function canOccupyLocationInState(state: GameState, input: OccupancyCheckInput): boolean {
+  let occupyingPlayerIds = input.occupyingPlayerIds;
+  if (input.locationId === "magic_workshop") {
+    const residents = state.players.filter(p => p.status === "active" &&
+      presentInExactField(state, p.id, p.locationId, input.locationId));
+    // Two presences of the same player use a single player place, so joining one's
+    // own existing workshop presence cannot increase occupancy.
+    if (input.movingPlayerId && residents.some(p => p.id === input.movingPlayerId)) {
+      return !!getLocationById(input.map, input.config, input.locationId);
+    }
+    occupyingPlayerIds = residents.filter(p => p.id !== input.movingPlayerId).map(p => p.id);
+  }
+  const limit = situationLocationCapacity(state, input.locationId);
+  if (limit !== undefined && occupyingPlayerIds.length >= limit) return false;
+  return canOccupyLocation({ ...input, occupyingPlayerIds });
 }
 
 export function canOccupyLocation(input: OccupancyCheckInput): boolean {

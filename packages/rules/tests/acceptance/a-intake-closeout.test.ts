@@ -85,7 +85,8 @@ describe('Current seven-roster registration audit (not execution credit)', () =>
       'master.shinji/master.shinji.skill.ascension/shinji.ascension.grail-core',
     ];
     expect(identities).toEqual(expect.arrayContaining(restoredAscensions));
-    expect(identities.filter((id: string) => !restoredAscensions.includes(id))).toHaveLength(105);
+    // Artoria Alter noble bloom now uses the shared settlement; its two former ability IDs retired.
+    expect(identities.filter((id: string) => !restoredAscensions.includes(id))).toHaveLength(103);
     expect(identities).toEqual(expect.arrayContaining(["master.kayneth/master.kayneth.deck.volumen-hydrargyrum-alt/volumen.extra-play","master.kayneth/master.kayneth.deck.volumen-hydrargyrum-alt/volumen.tracking","master.kayneth/master.kayneth.deck.volumen-hydrargyrum-zero/volumen.extra-play","master.kayneth/master.kayneth.deck.volumen-hydrargyrum-zero/volumen.boiling-blood","master.kiritsugu/master.kiritsugu.skill.ascension/kiritsugu.ascension.cold-blooded-killer","master.gatou/master.gatou.skill.ascension/gatou.ascension.win-recovery","master.irisviel/master.irisviel.skill.ascension/irisviel.ascension.retain-basic","master.irisviel/master.irisviel.skill.ascension/irisviel.ascension.magic-power"]));
     expect(new Set(identities).size).toBe(identities.length);
     const runtime = createMatchSession({ startingServantIds: referenceSevenServants, seed: 20260907 }).state.abilityRuntime!;
