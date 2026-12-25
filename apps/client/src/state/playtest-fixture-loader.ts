@@ -53,6 +53,19 @@ export interface ServantDeckView {
   currentEntries?: DeckEntryView[];
 }
 
+export const KNOWN_CARD_VISIBILITIES = [
+  '公开',
+  'public',
+  '仅本人',
+  'owner_only',
+  '获准查看',
+  '暗置',
+  '背面暗置',
+  'hidden',
+] as const;
+
+export type InspectableCardVisibility = (typeof KNOWN_CARD_VISIBILITIES)[number];
+
 export interface InspectableCard {
   temporaryAttack?: AbilityViewCard['temporaryAttack'];
   ownFaceDownSkill?: true;
@@ -62,7 +75,7 @@ export interface InspectableCard {
   cardType: string;
   cardRole?: 'combat_card' | 'skill_effect' | 'public_state';
   ownerLabel: string;
-  visibility: string;
+  visibility: InspectableCardVisibility | (string & {});
   rulesSummaryZh: string;
   imageUrl?: string;
   cost?: number | string;
@@ -363,7 +376,7 @@ function cardFromDefinition(
   definitionId: string,
   instanceId: string,
   ownerLabel: string,
-  visibility: string,
+  visibility: InspectableCardVisibility,
 ): InspectableCard {
   const definition = library.cards.find((card) => card.id === definitionId);
   if (!definition) {

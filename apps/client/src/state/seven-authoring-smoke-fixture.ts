@@ -500,8 +500,11 @@ export function projectSevenAuthoringSessionFixture(session: MatchSession, viewe
     const publicNow = ['hand','skill'].includes(cardState.zone)
       ? !!projectedCard?.definitionId && projectedCard.publiclyVisible === true && !projectedCard.faceDown
       : cardState.visibility.scope === 'public';
-    if (!publicNow && cardState.ownerPlayerId !== viewerId) continue;
-    const visibility = publicNow ? '公开' : '仅本人';
+    const grantedPeek = !publicNow && cardState.ownerPlayerId !== viewerId
+      && Boolean(projectedCard?.definitionId && !projectedCard.faceDown);
+    if (!publicNow && !grantedPeek && cardState.ownerPlayerId !== viewerId) continue;
+    const visibility: import('./playtest-fixture-loader').InspectableCardVisibility =
+      publicNow ? '公开' : grantedPeek ? '获准查看' : '仅本人';
     if (face) {
       cards.push({
         instanceId: cardState.instanceId,

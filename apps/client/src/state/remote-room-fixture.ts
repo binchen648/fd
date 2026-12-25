@@ -139,7 +139,7 @@ function inspectableFromProjection(card: NonNullable<MatchRoomProjection['match'
     ...(card.boardLocationId ? { boardLocationId: card.boardLocationId } : {}),
     ...(visible && privateCard && card.faceDown && card.zone === 'skill' ? { ownFaceDownSkill: true as const } : {}),
     ownerLabel: card.ownerPlayerId === viewerId ? '你' : card.ownerPlayerId,
-    visibility: privateCard ? '仅本人' : grantedPeek ? '获准查看' : visible ? '公开' : '暗置',
+    visibility: (privateCard ? '仅本人' : grantedPeek ? '获准查看' : visible ? '公开' : '暗置') satisfies import('./playtest-fixture-loader').InspectableCardVisibility,
     rulesSummaryZh: visible ? [
       seal?.rulesText || (ascension && published?.printedText) || ascension?.printedText || (basic ? numericAttackSummary(basic, attackCatalog) : published?.printedText) ||
         (namedBasic && !temporary ? [...new Set(namedBasic.abilities.map(ability => ability.printedClause).filter(Boolean))].join('\n') : undefined),
