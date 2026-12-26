@@ -1,4 +1,5 @@
 import { initializeActionTurns } from '../../src/index';
+import { cardTextSuppressionSource } from '../../src/ability/interpreter';
 import {expect,it} from 'vitest';
 import pack from '../../../../data/generated/fd-playtest-v1.content-library.json';
 import {createMatchSession,restoreMatchSession,type MatchSession} from '../../src/match-session';
@@ -222,3 +223,21 @@ it('records only a same-location first True Name release while Library remains a
  expect(sionXpFacts(room,pid)).toEqual(facts);
  for(const v of [artoriac.id,another.id,'spectator']) expect(sionXpFacts(room,v)).toEqual([]);
 },20_000);
+
+it('preserves restored physical training suppression and rechecks the live school pairing',()=>{
+ const {room,owner,covers}=createSionCovers();
+ const restored=restoreMatchSession(room.serializeSession(),sionCoverAuth);
+ const s=restored.state;
+ const school=s.cards.find(c=>c.instanceId===covers[0]!.instanceId)!;
+ const target=s.abilityRuntime!.cardState[school.instanceId]!.trainingCover!.coveredInstanceId;
+ const read=()=>cardTextSuppressionSource(s,target)?.card.instanceId;
+ expect(read()).toBe(school.instanceId);
+ restored.getClientProjection(owner.id);
+ const zone=school.zone;
+ school.zone='removed_from_game';
+ expect(read()).toBeUndefined();
+ restored.getClientProjection('spectator:perf');
+ school.zone=zone;
+ expect(read()).toBe(school.instanceId);
+ expect(cardTextSuppressionSource(s,school.instanceId)).toBeUndefined();
+});

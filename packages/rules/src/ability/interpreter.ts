@@ -1363,9 +1363,16 @@ export function* matchingActiveRuleModifiers(s: GameState, playerId: string, rul
     if (options.sourceIds && !options.sourceIds.has(card.instanceId)) continue;
     if (!['skill', 'field', 'attack_area'].includes(card.zone)) continue;
     if (runtime(s).cardState[card.instanceId]?.faceDown === true) continue;
-    if (cardTextSuppressionSource(s, card.instanceId,options.battleLocation)) continue;
     const cardDefinition = runtime(s).pack.cards[card.definitionId];
-    for (const ability of cardDefinition?.abilities ?? []) {
+    const abilities = cardDefinition?.abilities ?? [];
+    // This is only an authored-shape prefilter. Every possible match still goes
+    // through the same live suppression, activation, scope and condition checks.
+    const ownDefeatIgnore = rule === 'immune_to_defeat' && operation === 'add' && card.controllerPlayerId === playerId;
+    if (!abilities.some(ability => ability.ruleModifiers.some(modifier =>
+      str(modifier.rule) === rule && str(modifier.operation) === operation) ||
+      (ownDefeatIgnore && isActiveDefeatIgnoreAbility({...ability}, true)))) continue;
+    if (cardTextSuppressionSource(s, card.instanceId,options.battleLocation)) continue;
+    for (const ability of abilities) {
       if (rule === 'immune_to_defeat' && operation === 'add' && card.controllerPlayerId === playerId &&
           active(s, card.instanceId) && isActiveDefeatIgnoreAbility({...ability}, true)) {
         yield {...ability.ruleModifiers[0], rule, operation};
@@ -2254,9 +2261,9 @@ function modifierControllerApplies(s: GameState, modifierControllerId: string, s
 /** Read only physical identity and persistent pairing; never recurse through an effective ability. */
 const SION_TRAINING_CARDS = ['master.sion.skill.s2','master.sion.skill.s3','master.sion.skill.s4'];
 
-function physicalTrainingCover(s:GameState,targetId:string):CardInstance|undefined {
-  const r=s.abilityRuntime,target=s.cards.find(c=>c.instanceId===targetId);
-  if(!r||!target||target.zone!=='skill')return undefined;
+function physicalTrainingCover(s:GameState,targetId:string,target=s.cards.find(c=>c.instanceId===targetId)):CardInstance|undefined {
+  const r=s.abilityRuntime;
+  if(!r||!target||target.zone!=='skill'||!(r.pack.cards[target.definitionId]?.cardType==='servant_skill'))return undefined;
   return s.cards.find(c=>{
     if(c.zone!=='skill'||!SION_TRAINING_CARDS.includes(c.definitionId))return false;
     const link=r.cardState[c.instanceId]?.trainingCover;
@@ -2264,8 +2271,7 @@ function physicalTrainingCover(s:GameState,targetId:string):CardInstance|undefin
        c.ownerPlayerId!==link.controllerId||c.controllerPlayerId!==link.controllerId||target.ownerPlayerId!==link.controllerId||
        c.generatedBy!==link.sourceInstanceId)return false;
     const origin=s.cards.find(x=>x.instanceId===link.sourceInstanceId);
-    return origin?.ownerPlayerId===link.controllerId && origin.definitionId==='master.sion.skill.s1' &&
-      r.pack.cards[target.definitionId]?.cardType==='servant_skill';
+    return origin?.ownerPlayerId===link.controllerId && origin.definitionId==='master.sion.skill.s1';
   });
 }
 const SION_GYM_CARD = 'master.sion.skill.s4';
@@ -2773,7 +2779,7 @@ function sionLibraryForTraining(s: GameState, origin: CardInstance): CardInstanc
 export function cardTextSuppressionSource(s: GameState, targetId: string, battleLocation?: LocationId): { card: CardInstance; abilityId: string } | undefined {
   if (!s.abilityRuntime) return undefined;
   const target = s.cards.find(c => c.instanceId === targetId);
-  const cover=physicalTrainingCover(s,targetId);if(cover)return {card:cover,abilityId:"sion.s1.training"};
+  const cover=target&&physicalTrainingCover(s,targetId,target);if(cover)return {card:cover,abilityId:"sion.s1.training"};
   const peak=target&&peakAffects(s,target);if(peak)return {card:peak,abilityId:'sc-lishuwen-1.peak'};
   if (!target || target.zone !== 'attack_area' || !isActiveCardSource(s,targetId)) return undefined;
   const targetDef = effectiveCardDefinition(s,targetId);
@@ -2781,10 +2787,13 @@ export function cardTextSuppressionSource(s: GameState, targetId: string, battle
   const affected = s.players.find(p => p.id === target.controllerPlayerId && p.status === 'active');
   if (!affected?.locationId) return undefined;
   for (const source of s.cards) {
-    if (source.controllerPlayerId === affected.id || !['hand','skill','field','attack_area'].includes(source.zone) ||
-        (source.zone==='skill' && physicalTrainingCover(s,source.instanceId))) continue;
+    if (source.controllerPlayerId === affected.id || !['hand','skill','field','attack_area'].includes(source.zone)) continue;
     const def = s.abilityRuntime.pack.cards[source.definitionId];
-    if (!def) continue;
+    // Non-suppressing definitions cannot affect this target. Do the expensive
+    // physical/live checks only for authored suppressors, in original card order.
+    if (!def?.abilities.some(a => a.kind === 'passive' && a.execution.mode === 'automatic' &&
+        a.ruleModifiers.some(m => m.rule === 'card.textEffects' && m.operation === 'forbid'))) continue;
+    if (source.zone==='skill' && physicalTrainingCover(s,source.instanceId)) continue;
     const sourceState = s.abilityRuntime.cardState[source.instanceId];
     if (sourceState?.faceDown || (source.zone === 'field' || source.zone === 'attack_area') && !isActiveCardSource(s,source.instanceId)) continue;
     const owner = s.players.find(p => p.id === source.controllerPlayerId && p.status === 'active');

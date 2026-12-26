@@ -90,12 +90,13 @@ const expectedServantDeckEntries: Record<string, string[]> = {
     'named:basic.preparation:2',
   ],
   'servant.kintoki': [
+    'basic:strength:2:1',
     'basic:strength:3:1',
-    'basic:strength:4:1',
-    'named:card.cardb5:strength:7:4',
-    'basic:agility:3:2',
+    'basic:strength:5:2',
+    'named:card.cardb5:strength:7:2',
+    'basic:agility:2:2',
+    'basic:agility:4:1',
     'basic:agility:5:1',
-    'named:card.cardq5:agility:7:1',
     'named:basic.luck:2',
   ],
   'servant.tomoe': [

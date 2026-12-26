@@ -159,3 +159,29 @@ it('projects Siren attack discount only at the source card location, matching ha
   expect(cardManaCost(s,attack.instanceId)).toBe(1);
   expect(projected()).toBe(false);
 });
+
+it('reads text-loss source and companion from the current state on every projection',()=>{
+  const {m,s,alice,source,live}=setup(anastasia);
+  const companion=live(source.id,'servant.anastasia.skill.sc-anastasia-1',shinto);
+  const obscurer=live(source.id,'servant.anastasia.skill.sc-anastasia-2',shinto);
+  // Use an existing physical non-skill special attack from the official deck.
+  const target=s.cards.find(c=>c.ownerPlayerId===alice.id &&
+    ['basic_attack','servant_deck_card','servant_attack','master_deck_card'].includes(s.abilityRuntime!.pack.cards[c.definitionId]?.cardType ?? '') &&
+    getEffectiveCardAttributes(s,c.instanceId).includes('特殊'))!;
+  expect(target).toBeDefined();
+  live(alice.id,target.definitionId,shinto);
+  const read=()=>cardTextSuppressionSource(s,target.instanceId,shinto)?.card.instanceId;
+  expect(read()).toBe(obscurer.instanceId);
+  m.getClientProjection(alice.id);
+  s.abilityRuntime!.cardState[companion.instanceId]!.active=false;
+  expect(read()).toBeUndefined();
+  m.getClientProjection(source.id);
+  s.abilityRuntime!.cardState[companion.instanceId]!.active=true;
+  expect(read()).toBe(obscurer.instanceId);
+  s.abilityRuntime!.cardState[obscurer.instanceId]!.faceDown=true;
+  expect(read()).toBeUndefined();
+  m.getClientProjection('spectator:perf');
+  s.abilityRuntime!.cardState[obscurer.instanceId]!.faceDown=false;
+  expect(read()).toBe(obscurer.instanceId);
+  expect(cardTextSuppressionSource(s,target.instanceId,miyama)).toBeUndefined();
+});
