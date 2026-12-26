@@ -1,6 +1,7 @@
 import { doHasProcessedEvent } from '../do-incremental-capture';
 import type { GameState } from '../schema/game';
 import type { AuthoringAbility, EffectContext, RuleNode } from './types';
+import { effectiveSourceAttribute, sameColorTokenAttribute } from './color-token';
 import { isAcceptedMasterAscensionUnlockAbility } from './master-ascension-unlock-capability';
 
 export const MAIYA_ASCENSION = 'master.maiya.skill.ascension';
@@ -48,10 +49,12 @@ export function trustedMaiyaDessert(s: GameState, ctx: EffectContext, a: Authori
     !s.cards.some(c => c.generatedBy === host.instanceId && c.definitionId === MAIYA_SUPPORT_SHOT);
 }
 
-export function maiyaDessertCandidates(s: GameState, playerId: string) {
+export function maiyaDessertCandidates(s: GameState, playerId: string, sourceCardId?: string) {
+  const targetAttr = effectiveSourceAttribute(s, sourceCardId, '魔术');
   return s.cards.filter(c => {
     const attributes = s.abilityRuntime?.pack.cards[c.definitionId]?.cardFace.attributes;
     return c.ownerPlayerId === playerId && c.controllerPlayerId === playerId &&
-      ['hand','deck','discard'].includes(c.zone) && Array.isArray(attributes) && attributes.includes('魔术');
+      ['hand','deck','discard'].includes(c.zone) && Array.isArray(attributes) &&
+      attributes.some(attr => sameColorTokenAttribute(attr, targetAttr));
   });
 }

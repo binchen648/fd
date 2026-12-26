@@ -38,7 +38,7 @@ import { beginCarmillaPresenceAttackPayment, rememberCarmillaPresenceAttackPayme
 import { situationById } from '../core/match-situations';
 import { cardBattleEnvironment, committedPresencePowerRows } from '../core/combat-resolver';
 import { ROUND_TABLE_BEACH, commonClassSkillDefinitionIds } from './round-table-beach';
-import { applyNeutralEventLegs, neutralIntimidationEntryFee, neutralEventBansSpecialAttack, neutralEventVortexLocksExit, type MovementLeg } from './event-movement-effects';
+import { applyNeutralEventLegs, neutralEventBansAttackAttributes, neutralIntimidationEntryFee, neutralEventVortexLocksExit, type MovementLeg } from './event-movement-effects';
 import type {
   InternalResolutionChainState,
   ProjectedResolutionChain,
@@ -227,9 +227,9 @@ import {
 import { checkExtendedCondition, resolveExtendedEffect } from './extended-effects';
 import { hasBattleLoserSkillSetAside, isBattleLoserSkillSetAside } from './loader';
 import {
-  activeCardColorToken, COLOR_TOKEN_SITUATION_TARGET, decodeColorTokenEventTarget,
+  activeCardColorToken, anyCardAttrMatchesSource, cardMatchesSourceAttribute, COLOR_TOKEN_SITUATION_TARGET, decodeColorTokenEventTarget,
   effectiveSourceAttribute, encodeColorTokenEventTarget, isFaceUpSkillCardForColorToken,
-  normalizeColorTokenAttribute, refreshDerivedCardPlayForbids, sameColorTokenAttribute,
+  mapReplaceableAttribute, normalizeColorTokenAttribute, placementMatchesAttribute, refreshDerivedCardPlayForbids, sameColorTokenAttribute,
 } from './color-token';
 import { clearTransientCardTransformState, getEffectiveCardAttributes, isStoredCardValueId } from './card-instance-state';
 import { isStoredModeGate } from './stored-mode-gate';
@@ -3367,7 +3367,7 @@ function orderedCardPowerModifiers(s: GameState, source: CardInstance, battleMod
   if (source.zone==='attack_area' && source.visibility.scope==='public' && definition(s,source.instanceId,source)?.cardType==='basic_attack' &&
       r.cardState[source.instanceId]?.active && !r.cardState[source.instanceId]?.faceDown) {
     const sword=liveShirouSword(s,owner);
-    if(sword && getEffectiveCardAttributes(s,source.instanceId).some(a=>a==='力量'||a==='迅捷'||a==='敏捷')) {
+    if(sword && anyCardAttrMatchesSource(s,sword.instanceId,getEffectiveCardAttributes(s,source.instanceId),['力量','迅捷'])) {
       modifiers.push({sourceCardId:sword.instanceId,controllerId:owner,
         definition:{id:SHIROU_SWORD_AURA,rule:'attack.currentPower',operation:'add',value:2,scope:{controller:'self'}}});
     }
@@ -3395,15 +3395,13 @@ function orderedCardPowerModifiers(s: GameState, source: CardInstance, battleMod
   }
   if (source.zone === 'attack_area' && source.visibility.scope === 'public' && r.cardState[source.instanceId]?.active && !r.cardState[source.instanceId]?.faceDown) {
     const def = definition(s, source.instanceId, source);
-    if ((def?.cardType === 'basic_attack' && getEffectiveCardAttributes(s, source.instanceId).includes('魔术')) || source.definitionId === RIN_GANDR) {
-      const rinSword = liveRinAscension(s, owner);
-      if (rinSword) {
-        modifiers.push({
-          sourceCardId: rinSword.instanceId,
-          controllerId: owner,
-          definition: { id: RIN_ASCENSION_AURA, rule: 'attack.currentPower', operation: 'add', value: 2, scope: { controller: 'self' } },
-        });
-      }
+    const rinSword = liveRinAscension(s, owner);
+    if (rinSword && ((def?.cardType === 'basic_attack' && cardMatchesSourceAttribute(s, rinSword.instanceId, getEffectiveCardAttributes(s, source.instanceId), '魔术')) || source.definitionId === RIN_GANDR)) {
+      modifiers.push({
+        sourceCardId: rinSword.instanceId,
+        controllerId: owner,
+        definition: { id: RIN_ASCENSION_AURA, rule: 'attack.currentPower', operation: 'add', value: 2, scope: { controller: 'self' } },
+      });
     }
   }
   if(source.zone==='attack_area'&&active(s,source.instanceId)&&!r.cardState[source.instanceId]?.faceDown&&isAttack(definition(s,source.instanceId))){
@@ -4339,7 +4337,7 @@ function barghestDrawnCardAvailable(s:GameState,ctx:EffectContext,c:CardInstance
     entry.abilityId===BARGHEST_SOURCE+'.action-turn-start-draw' && entry.allowedCardIds.includes(c.instanceId) &&
     runtime(s).abilityUsage[barghestExchangedCardKey(ctx,c.instanceId)]!==s.round.roundNumber &&
     c.ownerPlayerId===ctx.controllerId && c.controllerPlayerId===ctx.controllerId && c.zone==='hand' &&
-    getEffectiveCardAttributes(s,c.instanceId).includes('特殊');
+    cardMatchesSourceAttribute(s,ctx.sourceCardId,getEffectiveCardAttributes(s,c.instanceId),'特殊');
 }
 
 function restrictedSwapSkillAvailable(s:GameState,ctx:EffectContext,c:CardInstance,discount:number):boolean {
@@ -4662,7 +4660,7 @@ function candidates(s: GameState, ctx: EffectContext, target: RuleNode): string[
   const legacyRead=swap==='legacy' && legacyBarghestRestoreReads.has(s);
   if (ctx.abilityId===BARGHEST_SWAP && !swap) return [];
   const targetConstraints=swap && !legacyRead && target.id===BARGHEST_DRAW_TARGET
-    ? [{type:'in_restricted_drawn_pool'},{type:'has_attribute',attribute:'特殊'}] : nodes(target.constraints);
+    ? [{type:'in_restricted_drawn_pool'},{type:'has_attribute',attribute:effectiveSourceAttribute(s,ctx.sourceCardId,'特殊')}] : nodes(target.constraints);
   const restrictedSkillDiscount = restrictedSkillSwapEffect
     ? (restrictedSkillSwapEffect.manaDiscount === undefined ? 2 : Number(restrictedSkillSwapEffect.manaDiscount))
     : 0;
@@ -5124,7 +5122,7 @@ function condition(s: GameState, ctx: EffectContext, c: RuleNode): boolean {
         battle.participantPlayerIds?.includes(p.id) && s.cards.some(attack =>
           attack.zone === 'attack_area' && battle.participantPlayerIds?.includes(attack.controllerPlayerId) &&
           active(s, attack.instanceId) && !runtime(s).cardState[attack.instanceId]?.faceDown &&
-          isAttack(definition(s, attack.instanceId)) && getEffectiveCardAttributes(s, attack.instanceId).includes('魔术')));
+          isAttack(definition(s, attack.instanceId)) && cardMatchesSourceAttribute(s, source.instanceId, getEffectiveCardAttributes(s, attack.instanceId), '魔术')));
     }
     case CONTROLLER_CHALLENGED_EVENT_HERE:
       return phase(s) === 'combat' && isBattlefield(s,p.locationId) && !isClosedBattlefield(s,p.locationId) && challengedEventAtController(s,p.id);
@@ -5657,17 +5655,17 @@ function ongoingCardPlayForbidRules(s: GameState, playerId: string, sourceId: st
   return staticWhileActiveSkillUseForbidRules(s, playerId, sourceId)
     .concat(ongoingRules, matchCardPlayForbidRules(s, playerId, d, undefined, sourceId), neutralBans,
       targetPlayer.locationId && classifyCardPlay(d).playKind==='attack' &&
-        getEffectiveCardAttributes(s,sourceId).includes('特殊') &&
-        neutralEventBansSpecialAttack(s,targetPlayer.locationId,playerId) ? ['event_special_attack_forbid'] : []);
+        neutralEventBansAttackAttributes(s,targetPlayer.locationId,playerId,getEffectiveCardAttributes(s,sourceId)) ? ['event_special_attack_forbid'] : []);
 }
 /** A face-up neutral event may exempt NP attacks from a situation restriction,
  * without writing player-wide overrides or weakening restrictions from other sources. */
-function neutralEventAllowsSituationNoble(s: GameState, locationId: LocationId | undefined,playerId:string): boolean {
+function neutralEventAllowsSituationNoble(s: GameState, locationId: LocationId | undefined, playerId: string, forbiddenAttribute = '宝具'): boolean {
   if (!locationId || isClosedBattlefield(s, locationId)) return false;
   return s.eventPlacements.some(placement => {
     const origin = moonEventEffectLocation(s, placement.locationId);
     if (placement.visibility.scope !== 'public' || isClosedBattlefield(s, origin) ||
         !sameBattlefield(s, origin, locationId) || !eventAffectsPlayer(s,placement,playerId)) return false;
+    if (!sameColorTokenAttribute(mapReplaceableAttribute('宝具', placement.colorTokenAttribute), forbiddenAttribute)) return false;
     const d = runtime(s).pack.eventRules?.[placement.eventCardId];
     return d?.cardType === 'event' && d.mode === 'automatic' && d.abilities.some(a => {
       const m = a.ruleModifiers[0]; const scope = node(m?.scope); const filters = nodes(scope.constraints);
@@ -5696,7 +5694,7 @@ function matchCardPlayForbidRules(s: GameState, playerId: string, d: AuthoringCa
     if (entry.locationId && entry.locationId !== locationId) return [];
     if (!entry.attribute || !effectiveAttrs.some(attr => sameColorTokenAttribute(attr, entry.attribute!))) return [];
     if (entry.sourceType === 'situation' && (ignoresSituationPlayForbid(s, playerId, entry.attribute) ||
-        (sameColorTokenAttribute(entry.attribute, '宝具') && classifyCardPlay(d).playKind === 'attack' && neutralEventAllowsSituationNoble(s, locationId, playerId)))) return [];
+        (classifyCardPlay(d).playKind === 'attack' && neutralEventAllowsSituationNoble(s, locationId, playerId, entry.attribute)))) return [];
     return [entry.rule ?? (entry.sourceType === 'situation' ? 'situation_play_forbid' : 'play_card_attribute')];
   });
 }
@@ -6676,7 +6674,7 @@ function bradamanteRingQuotes(s: GameState, ctx: EffectContext, ability: Authori
   return Object.fromEntries(s.cards.flatMap(c => {
     if (c.instanceId === source.instanceId || c.zone !== 'attack_area' || !participants.has(c.controllerPlayerId) ||
         !active(s,c.instanceId) || runtime(s).cardState[c.instanceId]?.faceDown ||
-        !isAttack(definition(s,c.instanceId)) || !getEffectiveCardAttributes(s,c.instanceId).includes('魔术') ||
+        !isAttack(definition(s,c.instanceId)) || !cardMatchesSourceAttribute(s,source.instanceId,getEffectiveCardAttributes(s,c.instanceId),'魔术') ||
         isProtectedFromOpponentEffects(s,c.controllerPlayerId,owner.id) || isCardCloseForbidden(s,c.instanceId,owner.id)) return [];
     try {
       const price = cardManaCost(s,c.instanceId);
@@ -9652,7 +9650,7 @@ function witchEventUpgradeCandidates(s:GameState,sourceId:string,actor:string):s
     const cs=rt.cardState[c.instanceId];
     return c.controllerPlayerId===actor && c.zone==='attack_area' && c.visibility.scope==='public' &&
       cs?.active && !cs.faceDown && (!cs.boardLocationId || groupedAt(s,cs.boardLocationId as LocationId,field)) &&
-      classifyCardPlay(definition(s,c.instanceId)).playKind==='attack' && spec.matches(getEffectiveCardAttributes(s,c.instanceId)) &&
+      classifyCardPlay(definition(s,c.instanceId)).playKind==='attack' && placementMatchesAttribute(placement,getEffectiveCardAttributes(s,c.instanceId),spec.attribute) &&
       rt.abilityUsage[witchEventUseKey(sourceId,c.instanceId)]!==s.round.roundNumber;
   }).map(c=>c.instanceId);
 }
@@ -11205,9 +11203,10 @@ function pruneInvalidWitchEventBoosts(s:GameState):void {
        c.controllerPlayerId!==actor||c.zone!=='attack_area'||c.visibility.scope!=='public'||
        !cs?.active||cs.faceDown) return false;
     const field=moonEventEffectLocation(s,placement.locationId);
+    const witchSpec = witchPaidPowerSpec(runtime(s).pack.eventRules?.[placement.eventCardId]);
     return !closed.includes(field)&&!closed.includes(p.locationId)&&groupedAt(s,p.locationId,field)&&
       (!cs.boardLocationId||groupedAt(s,cs.boardLocationId as LocationId,field)) &&
-      witchPaidPowerSpec(runtime(s).pack.eventRules?.[placement.eventCardId])?.matches(getEffectiveCardAttributes(s,attackId))===true;
+      !!witchSpec && placementMatchesAttribute(placement,getEffectiveCardAttributes(s,attackId),witchSpec.attribute);
   });
 }
 function cleanupOngoing(s: GameState): void {
@@ -12179,7 +12178,7 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
       if (Object.keys(effect).length !== 1 || !trustedMaiyaDessert(s,ctx,a))
         reject('invalid_event','Dessert Fanatic requires the native ascension unlock');
       let removed = 0;
-      for (const candidate of maiyaDessertCandidates(s,p.id)) {
+      for (const candidate of maiyaDessertCandidates(s,p.id,ctx.sourceCardId)) {
         if (moveCard(s,candidate.instanceId,'removed_from_game',{
           sourceCardId:ctx.sourceCardId,abilityId:ctx.abilityId,preservePrivateExile:true,
         }) && candidate.zone === 'removed_from_game') removed++;
@@ -13993,7 +13992,7 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
           starts:'immediate',duration:'this_round',startRound:round,expiresAtRound:round+1,
           cleanup:'expire_after_duration',sourceMustRemainActive:true,publicZones:[],
           ruleModifiers:[
-            {sourceCardId:receiver.instanceId,controllerId:p.id,definition:{rule:'card.attributes',operation:'add',scope,attributes:['魔术']}},
+            {sourceCardId:receiver.instanceId,controllerId:p.id,definition:{rule:'card.attributes',operation:'add',scope,attributes:[effectiveSourceAttribute(s,source.instanceId,'魔术')]}},
             {sourceCardId:receiver.instanceId,controllerId:p.id,definition:{rule:'card.currentPower',operation:'add',scope,value:1}},
           ]});
       }
@@ -18443,7 +18442,7 @@ function sourcePlayBasicAttackDrawEventScopeMatches(s: GameState, event: Ability
     (conditionType === 'played_with_basic_attack' ? played.cardType === 'basic_attack'
       : s.cards.some((card) => card.instanceId === played.instanceId && card.controllerPlayerId === controllerId &&
           card.zone === 'attack_area' && entersAttackArea(s, played.instanceId) &&
-          getEffectiveCardAttributes(s, played.instanceId).includes('魔术'))));
+          cardMatchesSourceAttribute(s, sourceCardId, getEffectiveCardAttributes(s, played.instanceId), '魔术'))));
   return sourcePlayedFaceUp && companion;
 }
 
@@ -26730,7 +26729,7 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
             new Set(selected).size !== selected.length || selected.some(id => !d.candidates.includes(id))) {
           reject('illegal_target','Invalid Dragon Wrath hand discards');
         }
-        const power = 2 * selected.filter(id => getEffectiveCardAttributes(s,id).includes('力量')).length;
+        const power = 2 * selected.filter(id => cardMatchesSourceAttribute(s, d.context.sourceCardId, getEffectiveCardAttributes(s, id), '力量')).length;
         delete r.pendingDecision;
         for (const id of selected) moveCard(s,id,'discard');
         if (power) {

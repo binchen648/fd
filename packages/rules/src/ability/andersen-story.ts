@@ -1,4 +1,5 @@
 import { crownSource } from './ishtar-claim';
+import { cardMatchesSourceAttribute } from './color-token';
 import { getEffectiveCardAttributes } from './card-instance-state';
 import type { GameState } from '../schema/game';
 import { isActiveCardSource } from '../core/card-source-state';
@@ -36,8 +37,9 @@ export function hasStoryLuck(state: GameState, instanceId: string): boolean {
 export function hasCrownLuck(state: GameState, instanceId: string):boolean {
   if (!state.abilityRuntime?.pack.cards['servant.ishtar.skill.sc-ishtar-1']) return false;
   const c=state.cards.find(card=>card.instanceId===instanceId);
-  return !!c && c.ownerPlayerId===c.controllerPlayerId && !!crownSource(state,c.controllerPlayerId) &&
-    !state.abilityRuntime.cardState[instanceId]?.faceDown && getEffectiveCardAttributes(state,instanceId).includes('特殊');
+  const crown = c && c.ownerPlayerId===c.controllerPlayerId ? crownSource(state,c.controllerPlayerId) : undefined;
+  return !!c && !!crown && !state.abilityRuntime.cardState[instanceId]?.faceDown &&
+    cardMatchesSourceAttribute(state, crown.instanceId, getEffectiveCardAttributes(state,instanceId), '特殊');
 }
 
 export function matchesLuckName(state: GameState, instanceId: string, definitionId: string): boolean {
