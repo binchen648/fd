@@ -5,6 +5,8 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
+  pull_request_review:
+    types: [submitted, dismissed]
 
 permissions:
   contents: read
@@ -14,16 +16,168 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  test:
+  # Approval-bearing policy evaluation never runs candidate scripts or dependencies.
+  gate-policy:
+    if: github.event_name != 'push' && github.event.pull_request.base.ref == 'main'
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    permissions:
+      contents: read
+      pull-requests: read
+      issues: read
     steps:
       - uses: actions/checkout@v4
         with:
+          ref: ${{ github.event.pull_request.base.sha }}
           fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Verify Git ancestry and evaluate trusted policy
+        id: policy
+        shell: bash
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          set -euo pipefail
+          [[ "$BASE_SHA" =~ ^[0-9a-f]{40}$ && "$HEAD_SHA" =~ ^[0-9a-f]{40}$ && "$PR_NUMBER" =~ ^[1-9][0-9]*$ ]]
+          [[ "$(git rev-parse HEAD)" == "$BASE_SHA" ]]
+          git fetch --no-tags origin "+refs/pull/$PR_NUMBER/head:refs/remotes/origin/gate-policy-head"
+          [[ "$(git rev-parse refs/remotes/origin/gate-policy-head)" == "$HEAD_SHA" ]]
+          [[ "$(git rev-parse --is-shallow-repository)" == false ]]
+          merge_base="$(git merge-base --all "$BASE_SHA" "$HEAD_SHA")"
+          [[ "$merge_base" =~ ^[0-9a-f]{40}$ ]]
+          echo "Gate ancestry: base=$BASE_SHA merge-base=$merge_base candidate=$HEAD_SHA"
+          policy_path=scripts/testing/gate-baseline-diff.mjs
+          # Candidate may update protected policy only through the repository's
+          # independent review rules; it may not delete or symlink these entry points.
+          for required in "$policy_path" scripts/testing/gate-approval.mjs; do
+            [[ "$(git ls-tree "$HEAD_SHA" -- "$required")" =~ ^100(644|755)[[:space:]]blob[[:space:]] ]]
+          done
+          if [[ ! -f "$policy_path" ]]; then
+            [[ -z "$(git log --full-history -1 --format=%H "$BASE_SHA" -- "$policy_path")" ]]
+            # One-time bootstrap: cannot execute the new policy from the PR.
+            # A bootstrap containing runtime or existing gate changes MUST fail.
+            git diff --exit-code "$merge_base" "$HEAD_SHA" -- packages/rules/src packages/rules/tests/regression/gate-ast-guard.ts packages/rules/tests/regression/gate-ast-guard.test.ts packages/rules/tests/regression/gate-ast-guard-baseline.json
+            echo "Bootstrap: protected runtime and existing AST guard unchanged; require independent policy review before merge."
+            echo "approval_required=true" >> "$GITHUB_OUTPUT"
+            echo "bootstrap=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          # Move proof may need TypeScript; install exclusively from trusted base
+          # lockfile, with lifecycle scripts disabled.
+          if ! git diff --quiet "$merge_base" "$HEAD_SHA" -- packages/rules/tests/regression/gate-ast-guard-baseline.json; then
+            npm ci --ignore-scripts --prefer-offline --no-audit --no-fund
+          fi
+          set +e
+          node scripts/testing/gate-baseline-diff.mjs "$BASE_SHA" "$HEAD_SHA"
+          result=$?
+          set -e
+          case "$result" in
+            0) approval_required=false ;;
+            2) approval_required=true ;;
+            *) echo "::error::Gate baseline differential policy failed (exit $result)"; exit 1 ;;
+          esac
+          # Policy changes themselves require external approval. The baseline JSON
+          # is intentionally NOT in this list: proven moves do not need reapproval.
+          if ! git diff --quiet "$merge_base" "$HEAD_SHA" -- .github scripts/testing scripts/tests/gate-baseline-diff.test.ts package.json package-lock.json vitest.config.ts packages/rules/tests/regression/gate-ast-guard.ts packages/rules/tests/regression/gate-ast-guard.test.ts packages/rules/tests/regression/formal-pack-gate-contracts.test.ts 'packages/rules/tests/regression/*writer-boundary.test.ts' packages/rules/tests/regression/victory-point-gate-guard.test.ts; then
+            approval_required=true
+          fi
+          echo "approval_required=$approval_required" >> "$GITHUB_OUTPUT"
+      # Only needed on the first installation. Never loads candidate files.
+      # The workflow itself MUST be independently inspected before bootstrap merge.
+      - name: Require explicit owner approval for initial governance bootstrap
+        if: steps.policy.outputs.bootstrap == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          GATE_ALLOW_REVIEWERS: ${{ vars.GATE_ALLOW_REVIEWERS }}
+        run: |
+          node --input-type=module <<'NODE'
+          const { GITHUB_REPOSITORY: repo, GH_TOKEN: token, HEAD_SHA: head, PR_NUMBER: number, GATE_ALLOW_REVIEWERS = '' } = process.env;
+          if (!/^[a-z0-9-]+\/[a-z0-9_.-]+$/i.test(repo) || !/^[0-9a-f]{40}$/.test(head) || !/^[1-9][0-9]*$/.test(number) || !token) throw Error('Invalid bootstrap context');
+          const owner = repo.split('/')[0].toLowerCase();
+          const trusted = new Set([owner, ...GATE_ALLOW_REVIEWERS.split(',').map(x => x.trim().toLowerCase()).filter(Boolean)]);
+          const get = async path => {
+            const result = await fetch('https://api.github.com/repos/' + repo + path, {
+              redirect: 'error', headers: { Authorization: 'Bearer ' + token, Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' },
+            });
+            if (!result.ok) throw Error('Bootstrap GitHub approval evidence unavailable: HTTP ' + result.status);
+            return result.json();
+          };
+          const verifyPR = async () => {
+            const pr = await get('/pulls/' + number);
+            if (pr.state !== 'open' || pr.head.sha !== head || pr.base.ref !== 'main' || pr.base.repo.full_name.toLowerCase() !== repo.toLowerCase()) throw Error('Bootstrap PR changed; rerun');
+            if (pr.base.repo.owner?.login?.toLowerCase() !== owner || !Number.isSafeInteger(pr.base.repo.owner.id) || pr.base.repo.owner.id < 1) throw Error('Missing verified repository owner identity');
+            return pr;
+          };
+          const all = async path => {
+            const result = [];
+            for (let page = 1; page <= 100; ++page) {
+              const rows = await get(path + '?per_page=100&page=' + page);
+              if (!Array.isArray(rows)) throw Error('Invalid approval response');
+              result.push(...rows);
+              if (rows.length < 100) return result;
+            }
+            throw Error('Approval history exceeded pagination limit');
+          };
+          const pr = await verifyPR();
+          const latest = new Map();
+          for (const r of await all('/pulls/' + number + '/reviews')) {
+            const who = r.user?.login?.toLowerCase();
+            if (!trusted.has(who) || who === pr.user.login.toLowerCase() || r.user.type !== 'User' || !['APPROVED', 'CHANGES_REQUESTED', 'DISMISSED'].includes(r.state)) continue;
+            if (!Number.isFinite(Date.parse(r.submitted_at)) || !Number.isSafeInteger(r.id)) throw Error('Invalid review evidence');
+            const prev = latest.get(who);
+            if (!prev || Date.parse(r.submitted_at) > Date.parse(prev.submitted_at) || (r.submitted_at === prev.submitted_at && r.id > prev.id)) latest.set(who, r);
+          }
+          if ([...latest.values()].some(r => r.commit_id === head && ['CHANGES_REQUESTED', 'DISMISSED'].includes(r.state))) throw Error('Trusted reviewer veto on bootstrap candidate');
+          const comments = await all('/issues/' + number + '/comments');
+          const approved = comments.some(c => c.user?.type === 'User' && c.user.login.toLowerCase() === owner && c.user.id === pr.base.repo.owner.id && c.author_association === 'OWNER' && c.body?.trim() === '/gate-approve ' + head && c.created_at === c.updated_at && Number.isFinite(Date.parse(c.created_at)));
+          if ((await verifyPR()).base.repo.owner.id !== pr.base.repo.owner.id) throw Error('Repository owner identity changed; rerun');
+          if (!approved) throw Error('Bootstrap requires repository owner to independently inspect exact head then post /gate-approve ' + head + ' in this PR and rerun. Agents must never post this approval.');
+          console.log('Exact-head bootstrap owner approval verified.');
+          NODE
+      - name: Verify independent approval of exact candidate SHA
+        if: steps.policy.outputs.approval_required == 'true' && steps.policy.outputs.bootstrap != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GATE_ALLOW_REVIEWERS: ${{ vars.GATE_ALLOW_REVIEWERS }}
+        run: node scripts/testing/gate-approval.mjs
+
+  test:
+    needs: gate-policy
+    if: always() && (github.event_name == 'push' || github.event.pull_request.base.ref == 'main')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Require successful PR differential gate
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          POLICY_RESULT: ${{ needs.gate-policy.result }}
+        run: |
+          if [[ "$EVENT_NAME" != push && "$POLICY_RESULT" != success ]]; then
+            echo "::error::PR gate policy did not succeed: $POLICY_RESULT"
+            exit 1
+          fi
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Match tested merge commit to the policy inputs
+        if: github.event_name != 'push'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          [[ "$(git show --no-patch --format=%P HEAD)" == "$BASE_SHA $HEAD_SHA" ]]
       - uses: ./.github/actions/prepare-ci
       - run: npm run test:tiers:check
-      - run: node --test scripts/testing/test-affected.test.mjs
+      - run: node --test scripts/testing/test-affected.test.mjs scripts/testing/gate-approval.test.mjs scripts/testing/gate-baseline-git.test.mjs
       - run: npm run test:fast
       - run: mv artifacts/test-performance/root.json artifacts/test-performance/fast.json
       - name: Test affected areas

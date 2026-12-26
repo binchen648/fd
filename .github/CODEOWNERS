@@ -1,0 +1,13 @@
+# Policy integrity. Enable required CODEOWNER reviews for main in repository
+# branch protection/rulesets; this declaration alone does not enforce approval.
+/.github/ @binchen648
+/scripts/testing/ @binchen648
+/packages/rules/tests/regression/gate-ast-guard.ts @binchen648
+/packages/rules/tests/regression/gate-ast-guard.test.ts @binchen648
+/packages/rules/tests/regression/formal-pack-gate-contracts.test.ts @binchen648
+/packages/rules/tests/regression/*writer-boundary.test.ts @binchen648
+/packages/rules/tests/regression/victory-point-gate-guard.test.ts @binchen648
+/package.json @binchen648
+/package-lock.json @binchen648
+/vitest.config.ts @binchen648
+/scripts/tests/gate-baseline-diff.test.ts @binchen648
