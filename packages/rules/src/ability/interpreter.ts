@@ -311,6 +311,8 @@ import {
   installOpponentCloseToOneServerAuthority,
 } from './opponent-close-to-one-authority';
 import { copyFreshStateAuthorities } from './fresh-state-authorities';
+import { hasCommittedPhaseDeclarationMarker, hasOwnedFormalPhaseObligationPlay, readCommittedPhaseObligationEvidence,
+  type CommittedPhaseDeclarationId } from './committed-phase-obligation-evidence';
 import {
   currentRoundCombatWinAbsent,
   isAcceptedCurrentRoundCombatWinAbsenceCondition,
@@ -5371,7 +5373,9 @@ function condition(s: GameState, ctx: EffectContext, c: RuleNode): boolean {
       const abilityId = str(c.abilityId);
       const ability = definition(s, ctx.sourceCardId)?.abilities.find(entry => entry.id === abilityId);
       return !!ability && classifyAbilityInteraction(ability).kind === 'phase_activation' &&
-        runtime(s).usedAbilities[phaseAbilityUseKey(s, ctx.sourceCardId, abilityId)] === s.round.roundNumber;
+        (abilityId === DEATH_CLAW_PULL || abilityId === RIN_ASCENSION_GAIN_SPENT
+          ? hasCommittedPhaseDeclarationMarker(runtime(s),s.round.roundNumber,ctx.sourceCardId,abilityId)
+          : runtime(s).usedAbilities[phaseAbilityUseKey(s, ctx.sourceCardId, abilityId)] === s.round.roundNumber);
     }
     case 'gt': case 'lte': {
       const left = typeof c.left === 'string' ? { var: c.left } : c.left;
@@ -6945,7 +6949,7 @@ function canActivate(s: GameState, sourceId: string, a: AuthoringAbility, event?
     const source = card(s, sourceId);
     return !event && phase(s) === 'action' && isActiveCardSource(s, sourceId) &&
       liveRinAscension(s, source.controllerPlayerId)?.instanceId === sourceId &&
-      runtime(s).usedAbilities[phaseAbilityUseKey(s, sourceId, a.id)] !== s.round.roundNumber;
+      !hasCommittedPhaseDeclarationMarker(runtime(s),s.round.roundNumber,sourceId,RIN_ASCENSION_GAIN_SPENT);
   }
   if (a.id === TEZCAT_S2_ABILITY_ID) {
     const c=card(s,sourceId), controller=player(s,c.controllerPlayerId), r=runtime(s);
@@ -9238,7 +9242,7 @@ function hasCommittedFaceUpAttackPlayFact(s: GameState, source: CardInstance): b
 
 // Live phase sources retain their existing eligibility. Retired native attacks
 // need the same instance, controller, formal play and phase declaration receipts.
-function phaseClauseDeclaration(s: GameState, source: CardInstance, a: AuthoringAbility): string | undefined {
+function phaseClauseDeclaration(s: GameState, source: CardInstance, a: AuthoringAbility): CommittedPhaseDeclarationId | undefined {
   if (a.id === DEATH_CLAW_VP && isDeathClawAbility(source.definitionId, a)) return DEATH_CLAW_PULL;
   if (source.definitionId === RIN_ASCENSION && isRinAscensionRemove(a)) return RIN_ASCENSION_GAIN_SPENT;
   // Historical executable packs are authenticated and retained by restore. Accept
@@ -9251,7 +9255,7 @@ function phaseClauseDeclaration(s: GameState, source: CardInstance, a: Authoring
   if (!isRedSkillCard(authored) || authored.playKind !== 'attack' || authored.destinationZone !== 'attack_area' ||
       !authored.abilities.some(ability => exactRestoreValue(a, ability))) return undefined;
   const owner = player(s,source.ownerPlayerId);
-  if (source.ownerPlayerId !== source.controllerPlayerId || !hasCommittedFaceUpAttackPlayFact(s,source)) return undefined;
+  if (!hasOwnedFormalPhaseObligationPlay(source,()=>hasCommittedFaceUpAttackPlayFact(s,source))) return undefined;
   const historicalMeta = { kind:'forced_trigger', conditions:[], cost:[], ruleModifiers:[], creates:[], lifecycle:{},
     responseWindow:{order:'turn_order',passBehavior:'decline_this_window'}, limit:{}, visibility:{} };
   const identity = {id:authored.id,ownerId:authored.ownerId,cardType:authored.cardType};
@@ -9289,17 +9293,17 @@ function committedPhaseClauseTerminal(s: GameState, source: CardInstance, a: Aut
       !event || event.type !== 'after_battle_ended' || event.id !== `${phaseId}:after_battle_ended` ||
       event.battlePhaseResolutionId !== phaseId || phase(s) !== 'combat' ||
       !r.pendingBattleTerminalEvent || !exactRestoreValue(event, r.pendingBattleTerminalEvent) ||
-      r.battleTerminalRefundEventId !== event.id || !doHasProcessedEvent(r.processedEvents,event.id) ||
-      r.usedAbilities[`${source.instanceId}:${a.id}`] === round ||
+      r.battleTerminalRefundEventId !== event.id || !doHasProcessedEvent(r.processedEvents,event.id)) return false;
+  const evidence = readCommittedPhaseObligationEvidence(r,round,source,declarationId);
+  if (evidence.settledThisRound ||
       !condition(s,context(s,source.instanceId,a.id,event),{type:'source_phase_ability_used_this_round',abilityId:declarationId}) ||
-      (a.id===DEATH_CLAW_VP && !((r.abilityUsage[`phase_action:${round}:${source.instanceId}:${declarationId}`] ?? 0) > 0)) ||
-      (r.pendingDecision?.context.sourceCardId === source.instanceId && r.pendingDecision.context.abilityId === declarationId)) return false;
-  const played = (r.attackPlayFacts ?? []).filter(f => f.instanceId === source.instanceId && f.round === round);
-  if (played.length && !played.some(f => f.playerId === source.controllerPlayerId && f.definitionId === source.definitionId)) return false;
-  if (a.id === RIN_ASCENSION_REMOVE && source.ownerPlayerId !== source.controllerPlayerId) return false;
+      (a.id===DEATH_CLAW_VP && !(evidence.declaration.phaseActionCount > 0)) ||
+      evidence.declaration.selectionPending) return false;
+  if (!evidence.playIdentityConsistent) return false;
+  if (a.id === RIN_ASCENSION_REMOVE && !evidence.controllerIsOwner) return false;
   if (source.zone === 'attack_area' && isActiveAbilitySource(s, source.instanceId)) return true;
-  if (!['skill','attack_area','removed_from_game'].includes(source.zone) || source.ownerPlayerId !== source.controllerPlayerId ||
-      !hasCommittedFaceUpAttackPlayFact(s,source)) return false;
+  if (!['skill','attack_area','removed_from_game'].includes(source.zone) ||
+      !hasOwnedFormalPhaseObligationPlay(source,()=>hasCommittedFaceUpAttackPlayFact(s,source))) return false;
   const owner = player(s,source.ownerPlayerId);
   if (a.id === DEATH_CLAW_VP) return owner.servantCardId === 'servant.jaguarman' && !source.generatedBy;
   const provider = s.cards.find(c => c.instanceId === source.generatedBy && c.ownerPlayerId === owner.id);
@@ -11558,7 +11562,7 @@ function aliceDeathClawDecision(s:GameState,ctx:EffectContext,id:string):Pending
   if(!source||!a||!isDeathClawAbility(source.definitionId,a)||source.zone!=='attack_area'||source.visibility.scope!=='public'||
      !active(s,source.instanceId)||runtime(s).cardState[source.instanceId]?.faceDown!==false||
      noblePhantasmBound(s,ctx.controllerId,source.instanceId)||
-     runtime(s).usedAbilities[phaseAbilityUseKey(s,source.instanceId,a.id)]!==s.round.roundNumber)return;
+     !hasCommittedPhaseDeclarationMarker(runtime(s),s.round.roundNumber,source.instanceId,DEATH_CLAW_PULL))return;
   const ref=str(a.targets[0]!.id), chosen=ctx.selections[ref];
   if(!Array.isArray(chosen)||chosen.length!==1||!chosen[0])return;
   const target=s.players.find(p=>p.id===chosen[0]&&p.status==='active');
@@ -22310,7 +22314,7 @@ function executeAbilityMutable(s: GameState, ctx: EffectContext, livePhaseComman
     const r = runtime(s);
     if (!livePhaseCommand || ctx.event || phase(s) !== 'action' || !isActiveCardSource(s, ctx.sourceCardId) ||
         liveRinAscension(s, ctx.controllerId)?.instanceId !== ctx.sourceCardId ||
-        r.usedAbilities[phaseAbilityUseKey(s, ctx.sourceCardId, a.id)] === s.round.roundNumber)
+        hasCommittedPhaseDeclarationMarker(r,s.round.roundNumber,ctx.sourceCardId,RIN_ASCENSION_GAIN_SPENT))
       reject('illegal_action', 'Jeweled Sword mana gain is not available');
     r.usedAbilities[phaseAbilityUseKey(s, ctx.sourceCardId, a.id)] = s.round.roundNumber;
     const totalSpent = Object.values(r.manaSpentThisRound ?? {}).reduce((sum, n) => sum + (Number.isSafeInteger(n) && n > 0 ? n : 0), 0);
