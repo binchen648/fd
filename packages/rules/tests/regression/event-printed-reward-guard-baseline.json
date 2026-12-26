@@ -1,0 +1,132 @@
+[
+  {
+    "file": "ability/event-printed-reward.ts",
+    "function": "getEventPrintedReward",
+    "normalizedExpression": "catalog [ eventCardId ] ?. printedReward",
+    "category": "raw-event-printed-reward-read",
+    "baselineLine": 35,
+    "count": 1,
+    "status": "verified_allow",
+    "reason": "Central fixed/variable/unknown definition registry, after family and own-catalog identity checks."
+  },
+  {
+    "file": "ability/event-rule.ts",
+    "function": "moveEventRuleCandidates",
+    "normalizedExpression": "metadata . printedReward",
+    "category": "raw-event-printed-reward-read",
+    "baselineLine": 263,
+    "count": 4,
+    "status": "verified_allow",
+    "reason": "Existing physical event move writer: two reads in discard placement and two in battlefield placement, preserving prior placement victoryPoints before initializing a missing field from catalog metadata. Not a printed-value eligibility decision."
+  },
+  {
+    "file": "ability/executable-card-pack.ts",
+    "function": "assertEventRuleArchive",
+    "normalizedExpression": "face . printedReward",
+    "category": "raw-event-printed-reward-read",
+    "baselineLine": 223,
+    "count": 3,
+    "status": "verified_allow",
+    "reason": "Raw authoring face schema validation: optional printed metadata must be a nonnegative safe integer before catalog compilation."
+  },
+  {
+    "file": "ability/executable-card-pack.ts",
+    "function": "eventCatalogFromContent",
+    "normalizedExpression": "card . printedReward",
+    "category": "raw-event-printed-reward-read",
+    "baselineLine": 931,
+    "count": 2,
+    "status": "verified_allow",
+    "reason": "Copying immutable content-card face metadata into the executable event catalog, not applying a game effect."
+  },
+  {
+    "file": "ability/executable-card-pack.ts",
+    "function": "eventCatalogFromContent",
+    "normalizedExpression": "face . printedReward",
+    "category": "raw-event-printed-reward-read",
+    "baselineLine": 951,
+    "count": 2,
+    "status": "verified_allow",
+    "reason": "Copying registered authoring face metadata into the executable event catalog after schema validation, not applying a game effect."
+  },
+  {
+    "file": "ability/interpreter.ts",
+    "function": "dispatch",
+    "normalizedExpression": "entry ?. printedReward",
+    "category": "raw-event-printed-reward-read",
+    "baselineLine": 26220,
+    "count": 1,
+    "status": "verified_allow",
+    "reason": "Initial victoryPoints presence check when the already selected India Judgment original event leaves the physical ordinary deck and is placed. Not a printed-value eligibility or settlement query."
+  },
+  {
+    "file": "ability/interpreter.ts",
+    "function": "dispatch",
+    "normalizedExpression": "entry . printedReward",
+    "category": "raw-event-printed-reward-read",
+    "baselineLine": 26220,
+    "count": 1,
+    "status": "verified_allow",
+    "reason": "Initial victoryPoints write from the same selected original event's ordinary catalog metadata within the existing India Judgment placement transaction."
+  },
+  {
+    "file": "core/game-loop.ts",
+    "function": "finishCoreActionReveal.reveal",
+    "normalizedExpression": "metadata ?. printedReward",
+    "category": "raw-event-printed-reward-read",
+    "baselineLine": 511,
+    "count": 1,
+    "status": "verified_allow",
+    "reason": "Initial revealed event placement metadata in the existing offline core action-reveal path; presence check, not an ability reward comparison."
+  },
+  {
+    "file": "core/game-loop.ts",
+    "function": "finishCoreActionReveal.reveal",
+    "normalizedExpression": "metadata . printedReward",
+    "category": "raw-event-printed-reward-read",
+    "baselineLine": 511,
+    "count": 1,
+    "status": "verified_allow",
+    "reason": "Initial revealed event placement metadata in the existing offline core action-reveal path; assignment after the presence check."
+  },
+  {
+    "file": "match-session.ts",
+    "function": "revealCardDetails",
+    "normalizedExpression": "card . printedReward",
+    "category": "raw-event-printed-reward-read",
+    "baselineLine": 2835,
+    "count": 2,
+    "status": "verified_allow",
+    "reason": "Source-face label formatting from the already supplied reveal card, not battle scoring or eligibility."
+  },
+  {
+    "file": "match-session.ts",
+    "function": "eventVictoryPoints",
+    "normalizedExpression": "ETERNAL_ICE_FLAME . printedReward",
+    "category": "raw-event-printed-reward-read",
+    "baselineLine": 2890,
+    "count": 1,
+    "status": "verified_allow",
+    "reason": "Existing immutable event-face metadata lookup for MatchSession recordEventPlacement initialization and public route display fallback. This exact special-definition read is not an alternative ability comparison entry."
+  },
+  {
+    "file": "match-session.ts",
+    "function": "eventVictoryPoints",
+    "normalizedExpression": "eventCardById . get ( eventCardId ) ?. printedReward",
+    "category": "raw-event-printed-reward-read",
+    "baselineLine": 2890,
+    "count": 1,
+    "status": "verified_allow",
+    "reason": "Existing immutable content-card metadata lookup for MatchSession placement initialization and public route display fallback, not a general printed-value runtime rule."
+  },
+  {
+    "file": "match-session.ts",
+    "function": "MatchSession.projectPublicRoundRoutes",
+    "normalizedExpression": "state . abilityRuntime ?. pack . eventCatalog ?. [ event . eventCardId ] ?. printedReward",
+    "category": "raw-event-printed-reward-read",
+    "baselineLine": 8526,
+    "count": 1,
+    "status": "verified_allow",
+    "reason": "Existing public-only same-location route estimate after authoritative placement victoryPoints precedence; a display fallback, not a scored battle reward, affected-player gate or actual credit."
+  }
+]

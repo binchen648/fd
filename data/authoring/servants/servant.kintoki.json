@@ -47,39 +47,39 @@
   ],
   "deck": [
     {
-      "cardId": "card.cardb2",
+      "cardId": "card.cardb1",
       "count": 1,
-      "source": "overview_image_reviewed_2026-09-06"
+      "source": "owner_ruling_2026-12-26"
     },
     {
-      "cardId": "card.cardb3",
+      "cardId": "card.cardb2",
       "count": 1,
-      "source": "overview_image_reviewed_2026-09-06"
+      "source": "owner_ruling_2026-12-26"
+    },
+    {
+      "cardId": "card.cardb4",
+      "count": 2,
+      "source": "owner_ruling_2026-12-26"
     },
     {
       "cardId": "card.cardb5",
-      "count": 4,
-      "source": "overview_image_reviewed_2026-09-06"
+      "count": 2,
+      "source": "owner_ruling_2026-12-26"
     },
     {
-      "cardId": "card.cardq2",
-      "count": 1,
-      "source": "overview_image_reviewed_2026-09-06"
+      "cardId": "card.cardq1",
+      "count": 2,
+      "source": "owner_ruling_2026-12-26"
     },
     {
-      "cardId": "card.cardq2",
+      "cardId": "card.cardq3",
       "count": 1,
-      "source": "overview_image_reviewed_2026-09-06"
+      "source": "owner_ruling_2026-12-26"
     },
     {
       "cardId": "card.cardq4",
       "count": 1,
-      "source": "overview_image_reviewed_2026-09-06"
-    },
-    {
-      "cardId": "card.cardq5",
-      "count": 1,
-      "source": "overview_image_reviewed_2026-09-06"
+      "source": "owner_ruling_2026-12-26"
     },
     {
       "cardId": "card.cardluck",
