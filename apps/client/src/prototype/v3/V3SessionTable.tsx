@@ -2687,12 +2687,14 @@ function V3SessionTableInner({
                         }}
                         onFocus={() => setHoveredIntelSeatId(p.id)}
                         onBlur={() => setHoveredIntelSeatId((curr) => (curr === p.id ? null : curr))}
-                        aria-label={`查看 ${p.isSelf ? '你' : p.masterName} 的情报档案，公开情报 ${intelCount} 条`}
-                        title={
-                          p.servantRevealed
-                            ? `已真名解放：${p.servantName}${formatServantTraitsZh(p.servantClass, p.servantGender) ? `（${formatServantTraitsZh(p.servantClass, p.servantGender)}）` : ''} · 情报 ${intelCount}`
-                            : `从者真名未公开 · 情报 ${intelCount}`
-                        }
+                        aria-label={hasSeatTargetGroup
+                          ? `筛选 ${p.isSelf ? '你' : p.masterName} 的候选目标`
+                          : `查看 ${p.isSelf ? '你' : p.masterName} 的情报档案，公开情报 ${intelCount} 条`}
+                        title={hasSeatTargetGroup
+                          ? `筛选 ${p.isSelf ? '你' : p.masterName} 的候选目标`
+                          : (p.servantRevealed
+                              ? `已真名解放：${p.servantName}${formatServantTraitsZh(p.servantClass, p.servantGender) ? `（${formatServantTraitsZh(p.servantClass, p.servantGender)}）` : ''} · 情报 ${intelCount}`
+                              : `从者真名未公开 · 情报 ${intelCount}`)}
                       >
                         {p.servantRevealed && p.servantImageUrl ? (
                           <FdImage

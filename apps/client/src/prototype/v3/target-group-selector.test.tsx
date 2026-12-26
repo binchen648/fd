@@ -154,8 +154,18 @@ describe('V3 target group selector (PR 3)', () => {
 
     const oppCapsule = container.querySelector<HTMLElement>(`.v3-opp-capsule[data-intel-trigger="${opp.id}"]`)!;
     const oppTarot = oppCapsule.querySelector<HTMLButtonElement>('.v3-opp-capsule__tarot')!;
+    const nonGroupCapsule = container.querySelector<HTMLElement>(
+      `.v3-opp-capsule[data-intel-trigger="${match.view.players.find(p => p.id !== selfId && p.id !== opp.id)!.id}"]`,
+    )!;
+    const nonGroupTarot = nonGroupCapsule.querySelector<HTMLButtonElement>('.v3-opp-capsule__tarot')!;
     expect(oppCapsule.classList.contains('is-target-group-selectable')).toBe(true);
     expect(oppTarot.classList.contains('is-target-group-selectable')).toBe(true);
+    expect(oppTarot.getAttribute('aria-label')).toContain('筛选');
+    expect(oppTarot.getAttribute('aria-label')).toContain('候选目标');
+    expect(oppTarot.getAttribute('title')).toContain('筛选');
+    expect(nonGroupTarot.classList.contains('is-target-group-selectable')).toBe(false);
+    expect(nonGroupTarot.getAttribute('aria-label')).toContain('情报档案');
+    expect(nonGroupTarot.getAttribute('title')).toContain('情报');
     expect(container.querySelectorAll('.v3-cand-chip')).toHaveLength(3);
 
     // Clicking .v3-opp-capsule filters panel to opp's group and activates breathing highlight
