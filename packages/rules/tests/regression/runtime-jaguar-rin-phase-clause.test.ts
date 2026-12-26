@@ -2,7 +2,7 @@ import { expect, it } from 'vitest';
 import generated from '../../../../data/generated/fd-playtest-v1.content-library.json';
 import { sha256Hex } from '../../src/ability/portable-sha256';
 import type { ExecutableCardPack } from '../../src/ability/executable-card-pack';
-import { advanceAbilityPhase, initializeActionTurns, processAbilityEvent } from '../../src/ability/interpreter';
+import { advanceAbilityPhase, cardManaCost, cloneGameStateSharingPack, collectTriggeredAbilities, dispatchAbilityCommand, getLegalActions, initializeActionTurns, processAbilityEvent } from '../../src/ability/interpreter';
 import { restoreMatchSession } from '../../src/match-session';
 import { createPostOpeningSession, dispatch, humans, player, referenceSevenMasters, referenceSevenServants, playPair, choose, type Session } from '../acceptance/seven-roster-test-helpers';
 
@@ -260,3 +260,123 @@ it.each([false,true].flatMap(rin=>['undeclared','declared','closed','malformed']
   processAbilityEvent(m.state,{id:'battle-phase:3:after_battle_ended',type:'after_battle_ended',battlePhaseResolutionId:'battle-phase:3'});
   expect(m.state.abilityRuntime!.events.filter(e=>e.sourceCardId===id&&(e.abilityId===penalty||e.abilityId===removal))).toEqual(rows);
 });
+
+
+it.each([false,true].flatMap(rin=>[false,true].map(declared=>({rin,declared}))))(
+  'formal play, paid close, signed terminal and next-round obligation contract ($rin, $declared)',
+  ({rin,declared})=>{
+    let {m,id}=room(rin,false);
+    const round=m.state.round.roundNumber;
+    const declaration=rin?gain:pull, terminal=rin?removal:penalty;
+    const declarationCommand={type:'activate_ability',cardInstanceId:id,abilityId:declaration} as const;
+    expect(m.getPlayerView('p1').legalActions).toContainEqual(declarationCommand);
+    if(declared) {
+      activate(m,id,declaration);
+      if(!rin)choose(m,'p1',[]);
+    }
+    const declarationUses=()=>m.state.abilityRuntime!.abilityUsage[
+      `phase_action:${round}:${id}:${declaration}`]??0;
+    expect(sourceUsed(m,id,declaration)).toBe(declared);
+    // Death Claw's existing terminal gate consumes both ledgers; the Sword's
+    // native declaration consumes usedAbilities instead. Preserve the exact
+    // recorded count across restore without inventing a second Sword ledger.
+    const phaseUsesAtDeclaration=declarationUses();
+    if(!rin)expect(phaseUsesAtDeclaration).toBe(declared?1:0);
+    const sourcePlay=m.state.abilityRuntime!.attackPlayFacts!.find(f=>f.instanceId===id&&f.round===round);
+    expect(sourcePlay).toMatchObject({instanceId:id,definitionId:rin?sword:claw,playerId:'p1',round,faceDown:false});
+
+    // Unlike the bounded already-played close-source fixture above, Astolfo
+    // also pays and plays a real two-card batch in this test.
+    const closer=m.state.cards.find(c=>c.ownerPlayerId==='p3'&&
+      c.definitionId==='servant.astolfo.skill.sc-astolfo-3')!;
+    m.state.round.prioritySeat=3;
+    dispatch(m,'p3',{type:'skip_normal_move'});
+    playPair(m,'p3',closer.instanceId);
+    const closerPlay=m.state.abilityRuntime!.attackPlayFacts!.find(f=>f.instanceId===closer.instanceId&&f.round===round);
+    expect(closerPlay).toMatchObject({instanceId:closer.instanceId,definitionId:closer.definitionId,playerId:'p3',round,faceDown:false});
+
+    advanceAbilityPhase(m.state,'battle');
+    m.state.round.prioritySeat=3;
+    const closeAbility='servant.astolfo.skill.sc-astolfo-3.casseur-de-logistille';
+    const closeCommand={type:'activate_ability',cardInstanceId:closer.instanceId,abilityId:closeAbility} as const;
+    expect(m.getPlayerView('p3').legalActions).toContainEqual(closeCommand);
+    // The actual shared quote is the selected target's cost: the Death Claw
+    // costs 5 here; the Jeweled Sword costs 0 and must not incur a charge.
+    const fee=cardManaCost(m.state,id);
+    expect(fee).toBe(rin?0:5);
+    const payerBeforeClose=player(m,'p3').mana;
+    const spentBeforeClose=m.state.abilityRuntime!.manaSpentThisRound?.p3??0;
+    dispatch(m,'p3',closeCommand);
+    expect(m.state.abilityRuntime!.pendingDecision?.candidates).toContain(id);
+    choose(m,'p3',[id]);
+    for(let i=0;i<12&&m.state.abilityRuntime!.pendingDecision;i++){
+      const d=m.state.abilityRuntime!.pendingDecision!;
+      const selected=d.candidates.includes('pay_alone')?'pay_alone':d.candidates.includes('decline')?'decline':d.candidates[0];
+      expect(selected).toBeDefined();choose(m,d.controllerId,[selected!]);
+    }
+    expect(m.state.abilityRuntime!.pendingDecision).toBeUndefined();
+    expect(payerBeforeClose-player(m,'p3').mana).toBe(fee);
+    expect((m.state.abilityRuntime!.manaSpentThisRound?.p3??0)-spentBeforeClose).toBe(fee);
+    expect(m.state.cards.find(c=>c.instanceId===id)?.zone).toBe('skill');
+    expect(m.state.abilityRuntime!.cardState[id]?.active).toBe(false);
+    expect(sourceUsed(m,id,declaration)).toBe(declared);
+
+    // Query and submit from an isolated action-window branch; the live battle
+    // remains unchanged. Even an unspent phase ability cannot start anew on
+    // the closed source, while its committed continuation remains available.
+    const closedBranch=cloneGameStateSharingPack(m.state);
+    Object.assign(closedBranch.round,{activePhase:'action',prioritySeat:1});
+    expect(getLegalActions(closedBranch,'p1')).not.toContainEqual(declarationCommand);
+    const beforeRejectedDeclaration=structuredClone(closedBranch);
+    expect(dispatchAbilityCommand(closedBranch,'p1',declarationCommand).ok).toBe(false);
+    expect(closedBranch).toEqual(beforeRejectedDeclaration);
+
+    const terminalEvent={id:`battle-phase:${round}:after_battle_ended`,type:'after_battle_ended',
+      battlePhaseResolutionId:`battle-phase:${round}`} as const;
+    const rows=()=>m.state.abilityRuntime!.events.filter(e=>e.abilityId===terminal&&e.sourceCardId===id&&
+      e.type===(rin?'source_card_removed_from_game':'victory_points_adjusted'));
+    // The phase declaration is not a license to settle in an arbitrary query
+    // before the actual authoritative battle terminal.
+    expect(collectTriggeredAbilities(m.state,terminalEvent).some(a=>a.cardInstanceId===id&&a.abilityId===terminal)).toBe(false);
+    expect(rows()).toHaveLength(0);
+    const beforeTerminal=m.serializeSession();
+    expect(beforeTerminal.deferredRuntimeStateSeal).toBeDefined();
+    m=restoreMatchSession(beforeTerminal,auth);
+    expect(sourceUsed(m,id,declaration)).toBe(declared);
+    expect(declarationUses()).toBe(phaseUsesAtDeclaration);
+    expect(m.state.abilityRuntime!.attackPlayFacts).toContainEqual(sourcePlay);
+    expect(m.state.abilityRuntime!.attackPlayFacts).toContainEqual(closerPlay);
+    realBattle(m);
+    expect(sourceUsed(m,id,terminal)).toBe(declared);
+    if(!declared)expect(rows()).toHaveLength(0);
+    else if(rin)expect(rows()).toHaveLength(1);
+    else {
+      expect(rows().filter(e=>e.playerId==='p2')).toEqual([expect.objectContaining({delta:-2})]);
+      expect(new Set(rows().map(e=>e.playerId)).size).toBe(rows().length);
+    }
+    const settledRows=structuredClone(rows());
+    const settledZone=rin&&declared?'removed_from_game':'skill';
+    expect(m.state.cards.find(c=>c.instanceId===id)?.zone).toBe(settledZone);
+    const afterTerminal=m.serializeSession();
+    expect(afterTerminal.deferredRuntimeStateSeal).toBeDefined();
+    m=restoreMatchSession(afterTerminal,auth);
+    expect(rows()).toEqual(settledRows);
+    processAbilityEvent(m.state,terminalEvent);
+    expect(rows()).toEqual(settledRows);
+
+    // Handle only ordinary hand-limit cleanup if it is required; no unrelated
+    // decisions are silently passed or replayed. Use the actual Session round
+    // advancement rather than manually incrementing roundNumber.
+    for(let i=0;i<7&&m.state.abilityRuntime!.pendingDecision?.roundEndHandLimit;i++){
+      const d=m.state.abilityRuntime!.pendingDecision!;
+      choose(m,d.controllerId,d.candidates.slice(0,d.min));
+    }
+    expect(m.state.abilityRuntime!.pendingDecision).toBeUndefined();
+    m.runUntilHumanInputOrStop();
+    expect(m.state.round.roundNumber).toBe(round+1);
+    expect(sourceUsed(m,id,declaration)).toBe(false);
+    expect(sourceUsed(m,id,terminal)).toBe(false);
+    expect(m.state.cards.find(c=>c.instanceId===id)?.zone).toBe(settledZone);
+    expect(rows()).toEqual(settledRows);
+  },
+);
