@@ -140,6 +140,9 @@ describe('Hokusai 森罗万象 PR 1: 4-category face-up targets, event/situation
     const win = clientView.interactionWindows.find(w => w.id === d1.id)!;
     expect(win.candidates?.find(c => c.id === COLOR_TOKEN_SITUATION_TARGET)?.label).toBe('当前局势：安哥拉·曼纽的实质');
     expect(win.candidates?.find(c => c.id === publicEventTarget)?.label).toBe('事件（深山町）：寸土不让');
+    expect(win.candidates?.find(c => c.id === COLOR_TOKEN_SITUATION_TARGET)).toMatchObject({ groupKey: 'situation', groupLabel: '当前局势' });
+    expect(win.candidates?.find(c => c.id === publicEventTarget)).toMatchObject({ groupKey: 'events', groupLabel: '公开事件' });
+    expect(win.candidates?.find(c => c.id === publicSkill.instanceId)?.groupKey).toMatch(/^player:/);
 
     // Token 1 -> current situation = 力量
     expect(session.dispatchPlayerAction(p1.id, { type: 'choose_target', decisionId: d1.id, selectedIds: [COLOR_TOKEN_SITUATION_TARGET] }).ok).toBe(true);

@@ -1967,6 +1967,16 @@ function V3SessionTableInner({
   const sourceId = activePendingDecision?.sourceCardInstanceId ?? primaryTargetWindow?.sourceCardInstanceId ?? responseWindow?.sourceCardInstanceId;
   const responseSourceCardId = sourceId ? interactionFace(vm.cardsById.get(sourceId), viewer)?.instanceId : undefined;
   const legalDecisionTargetSet = new Set<string>(activePendingDecision?.candidates ?? []);
+  const [activeTargetGroupKey, setActiveTargetGroupKey] = React.useState<string | null>(null);
+  const targetGroupKeys = React.useMemo(() => {
+    const cands = primaryTargetWindow?.candidates ?? [];
+    if (!cands.some(c => Boolean(c.groupKey))) return new Set<string>();
+    const keys = new Set(cands.map(c => c.groupKey ?? 'other'));
+    return keys.size >= 2 ? keys : new Set<string>();
+  }, [primaryTargetWindow]);
+  React.useEffect(() => {
+    setActiveTargetGroupKey(null);
+  }, [primaryTargetWindow?.id, visualScope]);
 
   const toggleDecisionCandidate = (windowId: string, candidateId: string, max = 1) => {
     if (lastRemoteAction.current || isResyncingRef.current) return;
@@ -2520,16 +2530,26 @@ function V3SessionTableInner({
             const zone1Residuals = !p.isSelf
               ? (partitionedResiduals.zone1ByPlayerId.get(p.id) ?? [])
               : [];
+            const seatGroupKey = `player:${p.id}`;
+            const hasSeatTargetGroup = Boolean(primaryTargetWindow && targetGroupKeys.has(seatGroupKey));
+            const isSeatTargetGroupActive = hasSeatTargetGroup && activeTargetGroupKey === seatGroupKey;
             return (
               <div
                 key={p.id}
                 role="listitem"
                 data-vfx-anchor={`player:${p.id}`}
                 data-intel-trigger={p.id}
-                title={`点击查看 ${p.isSelf ? '你' : p.masterName} 的公开情报与技能区明置牌`}
+                data-target-group-key={hasSeatTargetGroup ? seatGroupKey : undefined}
+                title={hasSeatTargetGroup
+                  ? `点击筛选 ${p.isSelf ? '你' : p.masterName} 的可选目标`
+                  : `点击查看 ${p.isSelf ? '你' : p.masterName} 的公开情报与技能区明置牌`}
                 onClick={(event) => {
                   const target = event.target as HTMLElement | null;
                   if (target?.closest('button, a, input, select, textarea, [role="dialog"]')) return;
+                  if (hasSeatTargetGroup) {
+                    setActiveTargetGroupKey(prev => (prev === seatGroupKey ? null : seatGroupKey));
+                    return;
+                  }
                   setIntelSeatPlayerId(p.id);
                 }}
                 className={[
@@ -2539,6 +2559,8 @@ function V3SessionTableInner({
                   p.effectDefeated ? 'is-defeated' : '',
                   p.eliminated ? 'is-eliminated' : '',
                   traceHighlight?.playerId === p.id ? 'is-f06a-trace-highlight' : '',
+                  hasSeatTargetGroup ? 'is-target-group-selectable' : '',
+                  isSeatTargetGroupActive ? 'is-target-group-active' : '',
                 ]
                   .filter(Boolean)
                   .join(' ')}
@@ -2655,8 +2677,14 @@ function V3SessionTableInner({
                     >
                       <button
                         type="button"
-                        className={`v3-opp-capsule__tarot ${p.servantRevealed ? 'is-revealed' : 'is-hidden'} ${isSweeping ? 'is-intel-sweep' : ''}`}
-                        onClick={() => setIntelSeatPlayerId(p.id)}
+                        className={`v3-opp-capsule__tarot ${p.servantRevealed ? 'is-revealed' : 'is-hidden'} ${isSweeping ? 'is-intel-sweep' : ''} ${hasSeatTargetGroup ? 'is-target-group-selectable' : ''} ${isSeatTargetGroupActive ? 'is-target-group-active' : ''}`}
+                        onClick={() => {
+                          if (hasSeatTargetGroup) {
+                            setActiveTargetGroupKey(prev => (prev === seatGroupKey ? null : seatGroupKey));
+                            return;
+                          }
+                          setIntelSeatPlayerId(p.id);
+                        }}
                         onFocus={() => setHoveredIntelSeatId(p.id)}
                         onBlur={() => setHoveredIntelSeatId((curr) => (curr === p.id ? null : curr))}
                         aria-label={`查看 ${p.isSelf ? '你' : p.masterName} 的情报档案，公开情报 ${intelCount} 条`}
@@ -3346,6 +3374,8 @@ function V3SessionTableInner({
                     isSpectator={isSpectator}
                     responseSourceCardId={responseSourceCardId}
                     selectedTargetsByWindow={selectedTargetsByWindow}
+                    activeTargetGroupKey={activeTargetGroupKey}
+                    onSelectTargetGroup={setActiveTargetGroupKey}
                     onToggleCandidate={toggleDecisionCandidate}
                     onClearCandidates={clearDecisionCandidates}
                     cancelDecisionAction={owners.windows.length > 0 ? undoLastAction : undefined}
