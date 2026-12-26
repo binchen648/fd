@@ -13954,6 +13954,7 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
       if (placeCard.zone !== 'hand' || placeCard.controllerPlayerId !== p.id) {
         reject('invalid_target', 'Placed card must be in controller hand');
       }
+      const targetControllerId = removeCard.controllerPlayerId;
       const cost = cardManaCost(s, removeId);
       if (cost > 0) payManaWithAmakusa(s,p.id,'remove-selected-attack:'+ctx.sourceCardId,cost);
       const returnZone: 'skill' | 'discard' = (removeDef?.cardType === 'servant_skill' || removeDef?.cardType === 'master_skill') ? 'skill' : 'discard';
@@ -13966,6 +13967,7 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
         temporaryRemovedUntilRoundEnd: { round: s.round.roundNumber, returnZone },
       };
       placeCard.zone = 'attack_area';
+      placeCard.controllerPlayerId = targetControllerId;
       placeCard.visibility = { scope: 'public' };
       recordAttackActivation(s,placeCard);
       r.cardState[placeId] = {
