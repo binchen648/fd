@@ -205,6 +205,7 @@ export class LocalRoomRuntime {
       roomName: options.roomName,
       emptySeats: true,
       seed: options.seed,
+      randomizeInitialSeats: true,
       hostClientId: options.hostClientId,
       hostName: options.hostName,
       manualAiSteps: true,

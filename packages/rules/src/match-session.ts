@@ -14,7 +14,7 @@ import { PERMAFROST_EMPIRE, permafrostTargets } from './ability/event-permafrost
 import { CREATION_DESTRUCTION, settleCreationDestructionActionEnd } from './ability/event-creation-destruction';
 import { ETERNAL_ICE_FLAME } from './ability/event-eternal-ice-flame';
 import { PROPER_HUMAN_HISTORY, removeProperHumanHistoryBorrowedEvents } from './ability/event-proper-human-history';
-import { createLostbeltEventPile, drawLostbeltEvent, isLostbeltEventId, lostbeltOpeningEventSlots, LOSTBELT_EVENT_IDS, validLostbeltEventPile } from './core/alien-lostbelt-event-pile';
+import { createLostbeltEventPile, drawLostbeltEvent, isLostbeltEventId, lostbeltOpeningEventSlots, LOSTBELT_EVENT_IDS, recordLostbeltDeparture, releaseIndiaRockForNitocrisBurial, validLostbeltEventPile } from './core/alien-lostbelt-event-pile';
 import { STARTING_ALIEN_APOSTLES, validStartingAlienProgress, startingAlienExpansionDecision, withStartingAlienElimination } from './ability/starting-alien-god';
 import { ALIEN_GOD_MASTER, alienClimaxAtRound, settleOlgaRoundEightReplacement, settleOliveEliminationSubstitution } from './ability/olga-olive-branch';
 import { projectPublicBattleSubtotals } from './projection/battle-power-subtotals';
@@ -256,8 +256,10 @@ export interface MatchSessionConfig {
   startingMasterIds?: readonly string[];
   /** Server-selected seven playable servants; omitted uses the release pool. */
   startingServantIds?: readonly string[];
-  /** When true, bind startingMasterIds[i] and startingServantIds[i] directly to seat i+1 without shuffling. */
+  /** When true, bind startingMasterIds[i] and startingServantIds[i] directly to the original participant p(i+1). */
   preserveRosterOrder?: boolean;
+  /** Production room genesis only. Assign game seats independently of participant identity, roster and deck RNG. */
+  randomizeInitialSeats?: boolean;
   humanPlayerId?: string;
   humanPlayerIds?: string[];
   maxActionsPerPlayer?: number;
@@ -3550,6 +3552,7 @@ export class MatchSession {
       config.startingServantIds,
       config.startingMasterIds,
       config.preserveRosterOrder === true,
+      config.randomizeInitialSeats === true,
     );
     this.state = built.state;
     this.pairings = built.pairings;
@@ -6904,6 +6907,7 @@ export class MatchSession {
     startingServantIds?: readonly string[],
     startingMasterIds?: readonly string[],
     preserveRosterOrder = false,
+    randomizeInitialSeats = false,
   ): { state: GameState; pairings: MatchSession['pairings']; rawCards: MatchSession['rawCards'] } {
     const resolvedMasters = startingMasters(startingMasterIds);
     const masters =
@@ -7001,6 +7005,19 @@ export class MatchSession {
       }
       if (atalantaOpening) modeStateOf(state).atalantaOpeningOrigin = {playerId:pairing.playerId,cards:atalantaOpening};
       if (meltOpening) modeStateOf(state).meltOpeningOrigin = {playerId:pairing.playerId,cards:meltOpening};
+    }
+    // Keep original physical participant IDs, character choices and deck order.
+    // Only game seats use this separate seed domain, before any opening effects
+    // query round order. The signed state retains this permutation for the match.
+    if (randomizeInitialSeats) {
+      const gameSeats = shuffle(pairings.map(pairing => pairing.seat), this.seed ^ 0x53454154);
+      for (const [index, pairing] of pairings.entries()) {
+        const seat = gameSeats[index]!;
+        pairing.seat = seat;
+        state.players.find(player => player.id === pairing.playerId)!.seat = seat;
+      }
+      pairings.sort((a,b)=>a.seat-b.seat);
+      state.players.sort((a,b)=>a.seat-b.seat);
     }
     state.roundVpCredits=[];
     initializeAbilityRuntime(state, pack, { seed: this.seed });
@@ -7176,7 +7193,13 @@ export class MatchSession {
     const returning = ordinary.filter((placement) => !indiaCleanup?.discardPlacements.has(placement)&&eventReturnsToDeck(placement.eventCardId)).map((placement) => placement.eventCardId);
     const discarding = ordinary.filter((placement) => indiaCleanup?.discardPlacements.has(placement)||!eventReturnsToDeck(placement.eventCardId));
     this.state.eventDiscardPile = [...(this.state.eventDiscardPile ?? []), ...discarding];
-    if(india && indiaCleanup)commitIndiaRoundCleanup(india,this.state.round.roundNumber,indiaCleanup.removed,indiaCleanup.actualDiscard);
+    if(india && indiaCleanup){
+      // Only the dedicated Rock replacements arrive in these classified sets;
+      // ordinary events retain their existing transfer/size path.
+      recordLostbeltDeparture(this.state,[...indiaCleanup.removePlacements],'removed');
+      recordLostbeltDeparture(this.state,[...indiaCleanup.discardPlacements],'discarded');
+      commitIndiaRoundCleanup(india,this.state.round.roundNumber,indiaCleanup.removed,indiaCleanup.actualDiscard);
+    }
     this.state.eventDeck = [...(this.state.eventDeck ?? []), ...returning];
     const cleanedEvents=this.state.eventPlacements.filter(p=>!civilizationRuin(p.eventCardId));
     const cleanup:AutomaticReceipt[]=cleanedEvents.length+borrowedRemoved ? [automaticReceipt('cleanup',{kind:'rule',id:'round_end.event_cleanup'},'board',
@@ -8122,13 +8145,16 @@ export class MatchSession {
       label: 'nitocris.egyptian_magic' });
     const mana=grantMana(tx,playerId,row.vp,{source:'generic'});
     const mode=nitocrisMode(tx);
-    (mode.nitocrisBuriedEvents??=[]).push({physicalId:row.id,controllerId:playerId,sourceId:fresh.sourceId,
-      round:fresh.round,printedVp:row.vp,placement});
+    const buried={physicalId:row.id,controllerId:playerId,sourceId:fresh.sourceId,
+      round:fresh.round,printedVp:row.vp,placement};
+    (mode.nitocrisBuriedEvents??=[]).push(buried);
+    const rockReleased=releaseIndiaRockForNitocrisBurial(tx,buried);
     delete mode.nitocrisBurialPending;
     tx.abilityRuntime!.revision++;
     const resultEvent:SafeEvent={type:'nitocris_event_buried',playerId,sourceCardId:fresh.sourceId,abilityId:NITO_MAGIC_ABILITY,
       battlefieldId:fresh.battlefieldId,resource:'mana',requestedDelta:row.vp,delta:mana.actualAmount,
-      details:{eventCardId:row.cardId,physicalId:row.id,printedVp:String(row.vp),ownVpReduction:String(row.ownVpReduction)}};
+      details:{eventCardId:row.cardId,physicalId:row.id,printedVp:String(row.vp),ownVpReduction:String(row.ownVpReduction),
+        ...(rockReleased?{ruleInstanceId:placement.ruleInstanceId!,round:String(fresh.round)}:{})}};
     tx.abilityRuntime!.events.push(resultEvent);
     this.state=tx;
     const source={kind:'ability',id:NITO_MAGIC_ABILITY,name:'埃及魔术'};

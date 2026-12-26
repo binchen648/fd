@@ -10,7 +10,7 @@ import {doumanTerrainActivated} from './uolga-apostle-terrain';
 import { GRAVITY_CHOICE, startGravity, gravityDecision, commitGravity } from './uolga-gravity-unlock';
 import { STARTING_ALIEN_EXPANSION, startingAlienExpansionDecision, commitStartingAlienExpansion } from './starting-alien-god';
 import { preDrawExpansionDecision, PRE_DRAW_EXPANSION, expansionOfferKey } from './lostbelt-predraw-expansion';
-import { discardBattlefieldEvents } from '../core/alien-lostbelt-event-pile';
+import { canHoldIndiaRockLostbelt, canPlaceIndiaRockLostbelt, discardBattlefieldEvents, indiaDedicatedRockSlot, isLostbeltEventId, recordLostbeltDeparture } from '../core/alien-lostbelt-event-pile';
 import { blankEarthIsCurrent, commitWhiteoutResponse, eventAffectsPlayer, offerWhiteoutResponse, whiteoutWindowSource, WHITEOUT_RESPONSE } from './alien-blank-earth';
 import { DIVINE_OCEAN, DIVINE_OCEAN_ACTION, finishOceanAction, oceanCanActivate, oceanDecision, openOceanAction, settleOceanEntry, stageOceanPower } from './event-divine-ocean';
 import { recordMountainAdvanceDeployment } from './event-interstellar-mountain-range';
@@ -95,6 +95,7 @@ import { AMAKUSA_BORROW_ABILITY, AMAKUSA_BORROW_EFFECT, isAmakusaBorrowAbility }
 import { AMAKUSA_EVENT_POWER_VALUE, EVENT_PRINTED_VP_SUM, isAmakusaEventPowerInitializer, isAmakusaEventPrintedPower } from './event-removal-power';
 import { BATTLE_LOSS_WAIVER_EFFECT, BATTLE_LOSS_WAIVER_RECEIPT, BATTLE_LOSS_WAIVER_TRIGGER, battleLossWaiverEventId, isBattleLossWaiverAbility, isHighestPowerBattleLoser } from './battle-loss-waiver';
 import { effectiveEventPlacementVp, BASE_POWER_WHERE_RULE, CONTROLLER_CHALLENGED_EVENT_HERE, EVENT_CHALLENGE, EVENT_PLACEMENT_REVEALED, challengedEventAtController, isControllerBasePowerMultiplier } from './event-challenge';
+import { getEventPrintedReward } from './event-printed-reward';
 import { ARM_BATTLE_CO_VICTORY, BATTLE_CO_VICTORY_RULE, isPaidBattleCoVictory } from './battle-co-victory';
 import { isMeltAbsorb, MELT_ABSORB, MELT_ABSORB_CARD, MOVING_OPPONENT_AT_OTHER_NON_WORKSHOP,
   isSourceCardValuePresenceCondition, isStoredValueChoiceOptionGate, isModifierOnlyRoundPower } from './loader';
@@ -269,7 +270,7 @@ import { planHigherPowerExchange } from './higher-power-exchange';
 import { deriveBattleParticipantsFromState, deriveGroupedBattleParticipantsFromState, projectCurrentPlayerPowers } from '../core/combat-resolver';
 import { VAJRA_CLOSE, musashiContestWin, vajraWinners, vajraWinKey, WIND_ABILITY,windUsesKey,canUseWind,canFlipTengen,WHEEL_ABILITY,WHEEL_TARGET,WHEEL_EFFECT,WHEEL_CARD,hasWheel,FIRE_ABILITY,recordWheelRegularAttack,wheelFireBonus,FIRST_NORMAL_MOVE,firstNormalMoveEvent,wheelWaterAmount,wheelCount,VOID_ABILITY,voidWheelStart,wheelOptions,claimWheel,effectiveTengenFaces } from './musashi-wheels';
 import { DANZOU, DANZOU_NATIVE_SKILLS, DANZOU_OVERCLOCK, isDanzouOverclock } from './danzou-overclock';
-import { TURNING_FORTUNE_EVENT, TURNING_FORTUNE_ACTION, fortuneAttributeMask, fortuneUseKey, fortunePowerKey, neutralEventAttackBaseRules, neutralEventManaCostAddition, neutralEventForbidsCostlessBasic, neutralEventLocksMovement, neutralEntryReceiptPrefix, eventRulePlacementByInstance, initializeEventRulePlacements, listEventRuleCandidates, moveEventRuleCandidate, moveEventRuleCandidates, type EventRuleZone } from './event-rule';
+import { TURNING_FORTUNE_EVENT, TURNING_FORTUNE_ACTION, fortuneAttributeMask, fortuneUseKey, fortunePowerKey, neutralEventAttackBaseRules, neutralEventManaCostAddition, neutralEventForbidsCostlessBasic, neutralEventLocksMovement, neutralEntryReceiptPrefix, eventRulePlacementByInstance, initializeEventRulePlacements, listEventRuleCandidates, holdIndiaRockLostbeltPlacement, moveEventRuleCandidate, moveEventRuleCandidates, type EventRuleZone } from './event-rule';
 import { applyOuterGodLifeUse, isOuterGodLifeAbilityCandidate, isOuterGodLifeAbilitySemantic, settlePendingSourceCardReturns } from './outer-god-life';
 import { classifyAcceptedSkillUseForbidModifier, definitionHasStructuralTrueNameRelease, isAcceptedStaticWhileActiveSkillUseForbidAbility } from './skill-use-forbid';
 import { isBoudicaOpponentCloseForbidden, isCardCloseForbidden } from './card-close-forbid';
@@ -4106,7 +4107,8 @@ export function announceEventPlacementReveal(s:GameState,index:number,ordinaryPo
  const id=draw?.eventCardId;
  if(!id)return;
  const definition=r.pack.eventCatalog?.[id], event=indiaEventDefinition(id);
- const victoryPoints=definition?.printedReward??(event?currentEraValue(india):undefined);
+ const printed=getEventPrintedReward(r.pack,id);
+ const victoryPoints=printed.kind==='fixed'?printed.value:printed.kind==='variable'&&event?currentEraValue(india):undefined;
  s.eventPlacements.push({eventCardId:id,locationId:p.locationId,...(draw?.ruleInstanceId?{ruleInstanceId:draw.ruleInstanceId}:{}),visibility:{scope:'public'},battleModifiers:definition?.battleModifiers??[],
     ...(victoryPoints===undefined?{}:{victoryPoints})});
  r.eventRuleZoneRevision++;
@@ -6829,7 +6831,8 @@ function ryuunosukeBlasphemerCandidates(s:GameState,ctx:EffectContext) {
   if (!loc || !isBattlefield(s,loc) || isClosedBattlefield(s,loc) || protectedOpposingBattlefieldEvent(s,loc,ctx.controllerId)) return [];
   const liveMana=native.actor.mana+availableManaPaymentCredit(s,native.actor.id);
   return listEventRuleCandidates(s,r.pack,['event_battlefield']).flatMap(row=>{
-    const printed=r.pack.eventCatalog?.[row.eventCardId]?.printedReward;
+    const reward=getEventPrintedReward(r.pack,row.eventCardId);
+    const printed=reward.kind==='fixed'?reward.value:undefined;
     if (row.locationId!==loc || !row.ruleInstanceId || typeof printed!=='number' || printed<0 || !Number.isSafeInteger(2*printed) ||
         (!hasSakuraCorruptedChalice(s,native.actor.id) && 2*printed>liveMana)) return [];
     const placement=eventRulePlacementByInstance(s,row.ruleInstanceId);
@@ -6887,10 +6890,17 @@ export function ryuunosukeBlasphemerBattleEffects(s:GameState,field:LocationId,t
         isProtectedFromOpponentEffects(s,targetId,o.controllerId)) return [];
     const mod=o.ruleModifiers[0]!, scope=node(mod.definition.scope);
     const value=mod.definition.value;
-    return mod.definition.rule==='ryuunosuke.blasphemer.paid' && typeof scope.locationId==='string' &&
-      typeof scope.eventRuleInstanceId==='string' && typeof scope.eventCardId==='string' &&
-      typeof value==='number' && value>=0 && Number.isSafeInteger(value*2) &&
-      r.pack.eventCatalog?.[scope.eventCardId]?.printedReward===value &&
+    if (mod.definition.rule!=='ryuunosuke.blasphemer.paid' || typeof scope.locationId!=='string' ||
+        typeof scope.eventRuleInstanceId!=='string' || typeof scope.eventCardId!=='string' ||
+        typeof value!=='number' || value<0 || !Number.isSafeInteger(value*2)) return [];
+    // The historical paid event is no longer on the field. Retain the
+    // catalog/ruin boundary of the original physical selection, not the
+    // broader set of identities the printed-value query can describe.
+    const catalog=r.pack.eventCatalog;
+    if (!catalog || !Object.prototype.hasOwnProperty.call(catalog,scope.eventCardId) ||
+        civilizationRuin(scope.eventCardId)) return [];
+    const reward=getEventPrintedReward(r.pack,scope.eventCardId);
+    return reward.kind==='fixed' && reward.value===value &&
       groupedAt(s,scope.locationId as LocationId,field) ? [{o,value}] : [];
   });
 }
@@ -8952,6 +8962,8 @@ function collectLegalActions(s: GameState, playerId: string): LegalAction[] {
   const pending = r.pendingDecision;
   if (pending) {
     if (pending.controllerId !== playerId || !hasPendingDecisionReadShape(pending)) return [];
+    if(pending.target.id===indiaRockTakeTarget||pending.target.id===indiaRockReplaceTarget)
+      return validIndiaRockDecision(s,pending)?[{type:'choose_target',decisionId:pending.id,candidates:[...pending.candidates],min:pending.min,max:pending.max}]:[];
     if (isRoundEndHandLimitDecision(pending)) return validateRoundEndHandLimitDecision(s,pending,orderedRoundPlayers(s))
       ? [{type:'choose_target',decisionId:pending.id,candidates:[...pending.candidates],min:pending.min,max:pending.max}] : [];
     if (sealedActivationChoice(s,pending) || unpaidPendingRulerGrant(s,pending) || staleRestrictedSkillExchange(s,pending) ||
@@ -12640,11 +12652,11 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
         const allowed = listEventRuleCandidates(s,r.pack,['event_battlefield'],{faceUpBattlefieldOnly:true})
           .filter(candidate => !protectedOpposingBattlefieldEvent(s,candidate.locationId,p.id));
         const printed = (id: string): number => {
-          const reward = r.pack.eventCatalog?.[id]?.printedReward;
-          if (typeof reward !== 'number' || !Number.isSafeInteger(reward) || reward < 0) {
+          const reward = getEventPrintedReward(r.pack,id);
+          if (reward.kind !== 'fixed') {
             reject('missing_event_vp', 'Event removal requires a valid catalog printed reward');
           }
-          return reward;
+          return reward.value;
         };
         for (const candidate of allowed) printed(candidate.eventCardId);
         const moved = allowed.length ? moveEventRuleCandidates(s,r.pack,allowed.map(candidate => candidate.token),'event_outside_game') : [];
@@ -16444,6 +16456,7 @@ function finishSakuraCorrosion(s:GameState,d:PendingDecision,selected:string[]):
 }
 
 export function isCanonicalGenericPendingDecisionForRestore(s: GameState, decision: PendingDecision): boolean {
+  if(decision.indiaRockTake!==undefined&&decision.target.id!==indiaRockTakeTarget)return false;
   if (isRoundEndHandLimitDecision(decision)) return validateRoundEndHandLimitDecision(s,decision,orderedRoundPlayers(s));
   if (decision.target.id === SAITOU_FLAG_CLOSE_ATTRIBUTE) {
     const expected = saitouFlagCloseDecision(s, decision.id);
@@ -21720,7 +21733,9 @@ function finishNitocrisRestoration(s: GameState, d: PendingDecision, selected: s
   const amount = rows.reduce((sum, row) => sum + row.printedVp, 0);
   for (const row of rows) {
     const placement = { ...structuredClone(row.placement), locationId: quote.battlefield };
+    const releasedRock=indiaDedicatedRockSlot(s,placement)?.releasedByNitocrisBurial;
     s.eventPlacements.push(placement);
+    if(releasedRock)r.eventRuleZoneRevision++;
     if (blankEarthIsCurrent(s) && placement.visibility.scope === 'public') {
       // A new public appearance of the same physical event, not a replay of the buried reveal.
       delete placement.publicRevealId;
@@ -21728,7 +21743,8 @@ function finishNitocrisRestoration(s: GameState, d: PendingDecision, selected: s
     }
     r.events.push({ type: 'nitocris_buried_event_restored', playerId: ctx.controllerId, sourceCardId: ctx.sourceCardId,
       abilityId: ctx.abilityId, battlefieldId: quote.battlefield,
-      details: { eventCardId: row.placement.eventCardId, physicalId: row.physicalId, printedVp: String(row.printedVp) } });
+      details: { eventCardId: row.placement.eventCardId, physicalId: row.physicalId, printedVp: String(row.printedVp),
+        ...(releasedRock?{ruleInstanceId:placement.ruleInstanceId!,round:String(s.round.roundNumber)}:{}) } });
   }
   if (amount) installCreatedPowerModifier(s, ctx, { type: 'create_modifier', modifier: {
      type: 'power_bonus', operation: 'add', aggregate: 'total', amount,
@@ -23887,6 +23903,12 @@ export function isCanonicalBattleStartQueueForRestore(s: GameState): boolean {
 
 const indiaRemovalTarget='india_remove_cycle_event';
 const indiaRockTakeTarget='india_rock_field_event',indiaRockReplaceTarget='india_rock_replace_slot';
+function indiaRockAbsorbReward(s:GameState,p:GameState['eventPlacements'][number]):number|undefined{
+  const printed=getEventPrintedReward(runtime(s).pack,p.eventCardId);
+  const points=p.victoryPoints??(printed.kind==='fixed'?printed.value:undefined);
+  if(isLostbeltEventId(p.eventCardId)&&(points===undefined||!Number.isSafeInteger(points)||points<0||!Number.isSafeInteger(2*points)))return;
+  return points;
+}
 function indiaRockDecision(s:GameState,ctx:EffectContext,targetId:string,id:string):PendingDecision|undefined{
   const cycle=currentIndiaCycle(s),r=runtime(s),source=restoredPhysicalSource(s,ctx.sourceCardId,ctx.controllerId);
   const a=source&&restoredAbility(s,source.instanceId,ctx.abilityId);
@@ -23895,15 +23917,20 @@ function indiaRockDecision(s:GameState,ctx:EffectContext,targetId:string,id:stri
     source.ownerPlayerId!==ctx.controllerId||!a||!isIndiaCycleInstall(a,source.definitionId)||
     ctx.eventSource||ctx.bindings||ctx.branchTrace||Object.keys(ctx.variables).length||Object.keys(ctx.selections).length)return;
   let options:Array<{id:string;label:string}>=[],min=1;
+  let indiaRockTake:PendingDecision['indiaRockTake'];
   if(targetId===indiaRockTakeTarget){
     const rock=cycle.cards.find(c=>c.kind==='rock'&&c.zone==='removed'&&c.round===round&&c.locationId===event.locationId);
     if(!rock||cycle.rockReserve||cycle.entryRound!==round||event.playerId!==cycle.controllerId||
        !['after_controller_enters_location','after_player_deployed_to_location'].includes(event.type))return;
+    const sources:NonNullable<PendingDecision['indiaRockTake']>['sources']=[];
     options=s.eventPlacements.flatMap((p,i)=>{
       const definition=r.pack.eventCatalog?.[p.eventCardId];
       if(p.locationId!==event.locationId||!definition||indiaEventDefinition(p.eventCardId))return [];
+      if(isLostbeltEventId(p.eventCardId)&&(!canHoldIndiaRockLostbelt(s,p)||indiaRockAbsorbReward(s,p)===undefined))return [];
+      sources.push({index:i,eventCardId:p.eventCardId,...(p.ruleInstanceId?{ruleInstanceId:p.ruleInstanceId}:{})});
       return [{id:'india-rock-board:'+i,label:p.visibility.scope==='public'?definition.name??p.eventCardId:'\u6697\u7f6e\u4e8b\u4ef6\u724c '+(i+1)}];
     });
+    indiaRockTake={revision:r.eventRuleZoneRevision,sources};
   }else if(targetId===indiaRockReplaceTarget){
     if(event.type!=='round_start'||event.id!=='round-start:'+round||phase(s)!=='round_start'||
       !cycle.rockReserve||indiaAgeForRound(round)<=cycle.age)return;
@@ -23911,11 +23938,17 @@ function indiaRockDecision(s:GameState,ctx:EffectContext,targetId:string,id:stri
     options=cycle.cards.filter(c=>c.zone==='cycle'&&c.kind!=='rock').map(c=>({id:printedIndiaSlotId(c),label:indiaEventDefinition(printedIndiaSlotId(c))!.name}));
   }
   return options.length?{id,controllerId:ctx.controllerId,context:structuredClone(ctx),remainingEffects:[],
+    ...(indiaRockTake?{indiaRockTake}:{}),
     candidates:options.map(x=>x.id),min,max:1,target:{id:targetId,type:'choice',count:{min,max:1},options}}:undefined;
 }
 function validIndiaRockDecision(s:GameState,d:PendingDecision):boolean{
   const expected=/^india-rock-[1-9][0-9]*$/.test(d.id)&&indiaRockDecision(s,d.context,str(d.target.id),d.id);
-  return !!expected&&exactRestoreValue(expected,d);
+  if(!expected)return false;
+  // Older ordinary-only offers are compatible with their original signed shape.
+  // No absent physical binding is reconstructed for a dedicated Lostbelt card.
+  if(d.indiaRockTake===undefined&&expected.indiaRockTake&&!expected.indiaRockTake.sources.some(source=>isLostbeltEventId(source.eventCardId)))
+    delete expected.indiaRockTake;
+  return exactRestoreValue(expected,d);
 }
 const indiaJudgmentTarget='india_judgment_event';
 function indiaJudgmentDecision(s:GameState,id:string):PendingDecision|undefined {
@@ -24051,7 +24084,10 @@ function resolveIndiaExpansionAt(s:GameState,ctx:EffectContext,locationId:Locati
   const points=drawn.replacement?2*drawn.replacement.printedVp:value==='X'?currentEraValue(st):value;
   if(points===undefined)reject('invalid_event','Indian event requires an established age');
   const eventDefinition=drawn.replacement?r.pack.eventCatalog?.[eventCardId]:undefined;
+  if(drawn.replacement&&isLostbeltEventId(eventCardId)&&!canPlaceIndiaRockLostbelt(s,drawn.replacement))
+    reject('invalid_event','Invalid dedicated Rock replacement');
   s.eventPlacements.push({locationId,eventCardId,visibility:{scope:'public'},victoryPoints:points,
+    ...(drawn.replacement?.ruleInstanceId?{ruleInstanceId:drawn.replacement.ruleInstanceId}:{}),
     ...(eventDefinition?.battleModifiers?.length?{battleModifiers:eventDefinition.battleModifiers}:{})});
   runtime(s).eventRuleZoneRevision++;
   runtime(s).events.push({type:'india_expansion_placed',playerId:ctx.controllerId,sourceCardId:ctx.sourceCardId,details:{locationId,eventCardId,round:String(s.round.roundNumber)}});
@@ -25704,7 +25740,7 @@ export function projectAbilityState(s: GameState, viewerId: string): AbilityPlay
       // Server-owned synthetic choices use their own validation, not ordinary
       // card-instance targeting. Consume the same owner-only legal action.
       const usesOwnerLegalChoice = isRoundEndHandLimitDecision(d) || isBeastDecision(d) || firstVolunteerCloseDecision(d) ||
-        d.context.abilityId===DIVINE_OCEAN_ACTION ||
+        d.context.abilityId===DIVINE_OCEAN_ACTION || d.target.id===indiaRockTakeTarget || d.target.id===indiaRockReplaceTarget ||
         [slayerChoice, jinChoose, jinResolve, jinAmount].includes(str(d.target.id));
       const ownerChoice = usesOwnerLegalChoice ? view.legalActions.find(
         action => action.type === 'choose_target' && action.decisionId === d.id,
@@ -26173,11 +26209,18 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
         const cycle=currentIndiaCycle(s)!;
         delete r.pendingDecision;
         if(d.target.id===indiaRockTakeTarget){
-          const index=Number(selected[0]!.slice('india-rock-board:'.length));
-          const [event]=s.eventPlacements.splice(index,1);
-          const def=r.pack.eventCatalog![event!.eventCardId]!;
-          cycle.rockReserve={eventCardId:event!.eventCardId,printedVp:event!.victoryPoints??def.printedReward??0,round:s.round.roundNumber};
-          r.eventRuleZoneRevision++;
+          const index=Number(selected[0]!.split(':')[1]);
+          const event=s.eventPlacements[index]!;
+          const dedicated=isLostbeltEventId(event.eventCardId);
+          const points=indiaRockAbsorbReward(s,event);
+          if(dedicated){
+            if(points===undefined)reject('invalid_event','Dedicated Rock requires a known reward');
+            holdIndiaRockLostbeltPlacement(s,r.pack,event,points!);
+          }else{
+            s.eventPlacements.splice(index,1);
+            r.eventRuleZoneRevision++;
+            cycle.rockReserve={eventCardId:event.eventCardId,printedVp:points??0,round:s.round.roundNumber};
+          }
           r.events.push({type:'india_rock_event_removed',playerId,sourceCardId:d.context.sourceCardId,
             battlefieldId:event!.locationId,details:{round:String(s.round.roundNumber)}});
         }else{
@@ -26222,6 +26265,7 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
         const st=currentIndiaCycle(s)!, chosen=st.cards.find(c=>c.zone==='cycle'&&publicIndiaId(c)===selected[0])!;
         delete r.pendingDecision;
         revealPositionCapabilitySource(s,d.context);
+        if(chosen.replacement?.ruleInstanceId)recordLostbeltDeparture(s,[chosen.replacement],'removed');
         chosen.zone='removed';
         if(d.context.abilityId===INDIA_VOID_ABILITY){
           const ctx=d.context,p=player(s,ctx.controllerId);

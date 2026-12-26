@@ -372,6 +372,7 @@ export function createMatchServer(input: {
         const projection = hub.createRoom({
           roomId: resolveMatchRoomId(body),
           seed: body.seed ?? randomInt(1, 2 ** 32),
+          randomizeInitialSeats: true,
           ...(body.eventPoolId !== undefined ? { eventPoolId: validateFormalMatchEventPoolId(body.eventPoolId) } : {}),
           ...(body.roomName ? { roomName: body.roomName } : {}),
           ...(body.emptySeats !== undefined ? { emptySeats: body.emptySeats } : {}),
@@ -407,6 +408,13 @@ export function createMatchServer(input: {
         if (!body.snapshot.session && room.eventPoolId !== LEGACY_IMPLICIT_EVENT_POOL_ID) {
           validateFormalMatchEventPoolId(body.snapshot.eventPoolId === undefined
             ? LEGACY_IMPLICIT_EVENT_POOL_ID : body.snapshot.eventPoolId);
+        }
+        // A host's unsigned lobby snapshot cannot replace the room's launch policy.
+        // Running snapshots keep their authenticated engine seating unchanged.
+        if (!body.snapshot.session &&
+            ((body.snapshot.randomizeInitialSeats !== undefined && typeof body.snapshot.randomizeInitialSeats !== 'boolean') ||
+             (body.snapshot.randomizeInitialSeats === true) !== room.randomizesInitialSeatsOnLaunch)) {
+          throw new Error('Restored initial seat policy does not match the server-owned room');
         }
         // readBody returns this untouched graph directly from JSON.parse.
         const projection = hub.restoreRoom(roomPath.roomId, body.snapshot, 'parsed_http_json');

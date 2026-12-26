@@ -135,6 +135,8 @@ it('durably restores seven real identities and rejects stale/duplicate commands 
     c.ws.send(JSON.stringify({ type: 'client:select_seat', seat }));
     await c.next(m => m.type === 'server:projection' && m.projection.viewer.playerId === `p${seat}`); c.ws.close();
   }
+  const lobbySeats = server.hub.project('restart', 's1').seats.map(({ seat, playerId, clientId }) => ({ seat, playerId, clientId }));
+  expect(lobbySeats).toEqual(credentials.map((credential, index) => ({ seat: index + 1, playerId: `p${index + 1}`, clientId: credential.clientId })));
   const host = credentials[0]; const c = await connect(port, host.clientId, host.reconnectToken);
   c.ws.send(JSON.stringify({ type: 'client:start_match' }));
   await c.next(m => m.type === 'server:projection' && m.projection.status === 'running');
@@ -156,19 +158,44 @@ it('durably restores seven real identities and rejects stale/duplicate commands 
     responder.ws.close();
   }
   expect(server.hub.project('restart', 's1').match!.phase).toBe('preparation');
-  const before = server.hub.project('restart', 's1').match!;
+  const beforeProjection = server.hub.project('restart', 's1');
+  const before = beforeProjection.match!;
+  const beforeSeats = beforeProjection.seats.map(({ seat, playerId, clientId }) => ({ seat, playerId, clientId }));
+  const roster = (roomHub: typeof server.hub) => roomHub.getRoom('restart').session!.state.players.map(({ id, seat, masterCardId, servantCardId }) => ({ id, seat, masterCardId, servantCardId }));
+  const beforeRoster = roster(server.hub);
+  expect(beforeSeats.map(s => s.seat)).toEqual([1, 2, 3, 4, 5, 6, 7]);
+  expect(beforeSeats.every(s => lobbySeats.some(lobby => lobby.playerId === s.playerId && lobby.clientId === s.clientId))).toBe(true);
+  expect(new Set(beforeSeats.map(s => s.playerId)).size).toBe(7);
+  expect(beforeSeats.map(({ playerId, seat }) => ({ playerId, seat }))).toEqual(beforeRoster.map(({ id, seat }) => ({ playerId: id, seat })).sort((a, b) => a.seat - b.seat));
+  expect(beforeSeats).not.toEqual(lobbySeats);
+  expect(beforeProjection.viewer).toMatchObject({ clientId: 's1', playerId: 'p1', isHost: true });
   await server.close(); servers.splice(servers.indexOf(server), 1);
   const restored = start(file); const newPort = await restored.listen();
   expect(restored.hub.hasRoom('restart')).toBe(true);
-  expect(restored.hub.project('restart', 's1').seats.map(s => s.clientId)).toEqual(credentials.map(c => c.clientId));
-  const after = restored.hub.project('restart', 's1').match!;
+  const afterProjection = restored.hub.project('restart', 's1');
+  expect(afterProjection.seats.map(({ seat, playerId, clientId }) => ({ seat, playerId, clientId }))).toEqual(beforeSeats);
+  expect(roster(restored.hub)).toEqual(beforeRoster);
+  expect(afterProjection.viewer).toEqual(beforeProjection.viewer);
+  for (const credential of credentials) {
+    expect(restored.hub.getRoom('restart').getIssuedCredential(credential.clientId)).toBe(credential.reconnectToken);
+  }
+  const after = afterProjection.match!;
   expect(after.round).toBe(before.round); expect(after.phase).toBe(before.phase);
   expect(after.view.legalActions).toEqual(before.view.legalActions);
   expect(restored.hub.project('restart', 's1').clients.every(c => !c.connected)).toBe(true);
   await expect(connect(newPort, host.clientId, 'wrong-token')).rejects.toThrow('401');
   await expect(connect(newPort, 's2', host.reconnectToken)).rejects.toThrow('401');
-  const socket = await connect(newPort, host.clientId, host.reconnectToken);
-  const revision = restored.hub.project('restart', 's1').match!.view.revision;
+  expect(after.priorityPlayerId).toBe(before.priorityPlayerId);
+  expect(after.priorityPlayerId).not.toBe('p1');
+  const actorSeat = beforeSeats.find(seat => seat.playerId === after.priorityPlayerId)!;
+  const actor = credentials.find(credential => credential.clientId === actorSeat.clientId)!;
+  const hostSocket = await connect(newPort, host.clientId, host.reconnectToken);
+  const revision = restored.hub.project('restart', actor.clientId).match!.view.revision;
+  hostSocket.ws.send(JSON.stringify({ type: 'client:end_turn', expectedRevision: revision, requestId: 'wrong-priority' }));
+  await hostSocket.next(m => m.type === 'server:error' && m.requestId === 'wrong-priority');
+  expect(restored.hub.project('restart', actor.clientId).match!.view.revision).toBe(revision);
+  hostSocket.ws.close();
+  const socket = await connect(newPort, actor.clientId, actor.reconnectToken);
   socket.ws.send(JSON.stringify({ type: 'client:end_turn', expectedRevision: revision, requestId: 'accepted' }));
   await socket.next(m => m.type === 'server:projection' && m.projection.match.view.revision > revision);
   const accepted = structuredClone(restored.hub.serialize());

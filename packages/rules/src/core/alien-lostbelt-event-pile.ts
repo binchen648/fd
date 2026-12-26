@@ -1,4 +1,6 @@
 import type { GameState } from '../schema/game';
+import type { EraCycleState } from '../ability/peperoncino-era-cycle';
+import type { NitocrisBuriedEvent } from '../ability/nitocris-egyptian-magic';
 import { ALIEN_CLIMAX_IDS } from '../ability/olga-olive-branch';
 
 export const LOSTBELT_EVENT_IDS = [
@@ -68,6 +70,59 @@ export function isLostbeltEventId(id: string): boolean {
   return knownIds.has(id);
 }
 
+/** An Indian Rock reserve/slot is the transient holder, not a second terminal pile. */
+function indiaCycle(state:GameState): EraCycleState|undefined {
+  return (state as GameState & {modeState?:{indiaEraCycle?:EraCycleState}}).modeState?.indiaEraCycle;
+}
+export function indiaDedicatedRockSlot(state:GameState, source:{eventCardId:string;ruleInstanceId?:string}) {
+  if(!isLostbeltEventId(source.eventCardId)||!source.ruleInstanceId)return;
+  return indiaCycle(state)?.cards.find(c=>c.replacement?.eventCardId===source.eventCardId&&c.replacement?.ruleInstanceId===source.ruleInstanceId);
+}
+export function canHoldIndiaRockLostbelt(state:GameState,source:{eventCardId:string;ruleInstanceId?:string}):boolean {
+  const pile=state.lostbeltEventPile,cycle=indiaCycle(state);
+  return isLostbeltEventId(source.eventCardId)&&!!source.ruleInstanceId&&validLostbeltEventPile(pile)&&
+    pile.drawn.includes(source.eventCardId)&&
+    ![...(pile.removed??[]),...(pile.discarded??[])].some(c=>c.eventCardId===source.eventCardId||c.ruleInstanceId===source.ruleInstanceId)&&
+    state.eventPlacements.filter(c=>c.eventCardId===source.eventCardId||c.ruleInstanceId===source.ruleInstanceId).length===1&&
+    state.eventPlacements.some(c=>c.eventCardId===source.eventCardId&&c.ruleInstanceId===source.ruleInstanceId)&&
+    !(state.eventDiscardPile??[]).some(c=>c.eventCardId===source.eventCardId||c.ruleInstanceId===source.ruleInstanceId)&&
+    !(state.eventDeck??[]).includes(source.eventCardId)&&!(state.eventOutsideGame??[]).includes(source.eventCardId)&&
+    !!cycle&&!cycle.rockReserve&&!cycle.cards.some(c=>c.replacement?.eventCardId===source.eventCardId||c.replacement?.ruleInstanceId===source.ruleInstanceId);
+}
+/** The selected dedicated physical card enters the sole existing India holder. */
+export function holdIndiaRockLostbelt(state:GameState,source:GameState['eventPlacements'][number],points:number):void {
+  if(!state.eventPlacements.includes(source)||!canHoldIndiaRockLostbelt(state,source)||
+    !Number.isSafeInteger(points)||points<0||!Number.isSafeInteger(2*points))throw new Error('Invalid dedicated Rock event source');
+  indiaCycle(state)!.rockReserve={eventCardId:source.eventCardId,ruleInstanceId:source.ruleInstanceId!,printedVp:points,round:state.round.roundNumber};
+  state.eventPlacements.splice(state.eventPlacements.indexOf(source),1);
+}
+export function canPlaceIndiaRockLostbelt(state:GameState,source:{eventCardId:string;ruleInstanceId?:string}):boolean {
+  const pile=state.lostbeltEventPile,slot=indiaDedicatedRockSlot(state,source);
+  return !!source.ruleInstanceId&&!!slot&&slot.zone==='field'&&slot.round===state.round.roundNumber&&
+    validLostbeltEventPile(pile)&&pile.drawn.includes(source.eventCardId)&&
+    ![...(pile.removed??[]),...(pile.discarded??[]),...state.eventPlacements,...(state.eventDiscardPile??[])]
+      .some(c=>c.eventCardId===source.eventCardId||c.ruleInstanceId===source.ruleInstanceId)&&
+    !(state.eventDeck??[]).includes(source.eventCardId)&&!(state.eventOutsideGame??[]).includes(source.eventCardId);
+}
+
+/** A committed Egyptian burial takes the physical card away from this
+ * expansion; it is neither a dedicated discard/exile nor an Indian Size gain. */
+export function releaseIndiaRockForNitocrisBurial(state:GameState,row:NitocrisBuriedEvent):boolean{
+  const slot=indiaDedicatedRockSlot(state,row.placement);
+  if(!slot)return false;
+  const held=(state as GameState & {modeState?:{nitocrisBuriedEvents?:NitocrisBuriedEvent[]}}).modeState?.nitocrisBuriedEvents;
+  if(!held?.includes(row)||row.round!==state.round.roundNumber||row.printedVp!==0||row.placement.victoryPoints!==0||
+     (slot.releasedByNitocrisBurial ? slot.zone!=='removed' : slot.zone!=='field'||slot.round!==row.round))
+    throw new Error('Invalid committed Rock burial transfer');
+  if(!slot.releasedByNitocrisBurial){
+    slot.releasedByNitocrisBurial={physicalId:row.physicalId,round:row.round};
+    slot.zone='removed';
+    delete slot.locationId;
+  }
+  state.abilityRuntime!.eventRuleZoneRevision++;
+  return true;
+}
+
 /** Validate the whole batch before transferring physical cards to their dedicated terminal zone. */
 export function recordLostbeltDeparture(
   state: GameState, sources: readonly {eventCardId: string; ruleInstanceId?: string}[], zone: 'removed' | 'discarded',
@@ -81,11 +136,27 @@ export function recordLostbeltDeparture(
   for (const card of cards) {
     if (!pile?.drawn.includes(card.eventCardId) || !card.ruleInstanceId ||
         ids.has(card.eventCardId) || entities.has(card.ruleInstanceId)) throw new Error('Absent or previously retired Lostbelt event');
+    const cycle=indiaCycle(state),reserved=cycle?.rockReserve;
+    const slot=cycle?.cards.find(c=>c.replacement?.eventCardId===card.eventCardId||c.replacement?.ruleInstanceId===card.ruleInstanceId);
+    if((reserved?.eventCardId===card.eventCardId||reserved?.ruleInstanceId===card.ruleInstanceId)||
+      (slot&&(slot.replacement?.eventCardId!==card.eventCardId||slot.replacement?.ruleInstanceId!==card.ruleInstanceId||
+        (slot.zone==='cycle' ? zone!=='removed' : (!slot.releasedByNitocrisBurial&&slot.zone!=='field')||!state.eventPlacements.some(
+          p=>p.eventCardId===card.eventCardId&&p.ruleInstanceId===card.ruleInstanceId)))))
+      throw new Error('Invalid Rock Lostbelt terminal source');
     ids.add(card.eventCardId);
     entities.add(card.ruleInstanceId);
     entries.push({eventCardId: card.eventCardId, ruleInstanceId: card.ruleInstanceId});
   }
   (pile![zone] ??= []).push(...entries);
+  // Only a physical Rock replacement leaves its Indian slot with the dedicated
+  // card. Size is earned exactly once if this round's expansion enters discard.
+  for(const entry of entries){
+    const slot=indiaDedicatedRockSlot(state,entry),cycle=indiaCycle(state);
+    if(!cycle||!slot||!['cycle','field'].includes(slot.zone))continue;
+    if(zone==='discarded'&&slot.zone==='field'&&slot.round===state.round.roundNumber)cycle.size++;
+    slot.zone=zone==='discarded'?'discard':'removed';
+    delete slot.locationId;
+  }
 }
 
 export function discardBattlefieldEvents(state: GameState, cards: GameState['eventPlacements']): void {
