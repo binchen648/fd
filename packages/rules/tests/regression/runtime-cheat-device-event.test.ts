@@ -1,3 +1,4 @@
+import { refreshDerivedCardPlayForbids } from '../../src/ability/color-token';
 import contentLibrary from '../../../../data/generated/fd-playtest-v1.content-library.json';
 import {createMatchSession as create,restoreMatchSession as restore} from '../../src/match-session';
 import {expect,it} from 'vitest';
@@ -26,8 +27,13 @@ function game(scope:string){
  s.eventPlacements=[];
  s.round.activePhase='action';s.round.prioritySeat=s.players.find(p=>p.id===actor)!.seat;
  for(const p of s.players){p.locationId=p.id===actor?'shinto':'magic_workshop';p.mana=12;}
- Object.assign(s.modeState!,{cardPlayForbids:[{sourceId:'situation.angra_mainyu_shadow',sourceType:'situation',attribute:'宝具'}],closedLocations:[]});
+ // Use the authoritative situation, not a cache entry that refresh would discard.
+ s.currentSituationCardId='situation.angra_mainyu_shadow';delete s.currentSituationColorToken;
+ s.currentSituationModifiers=[{sourceId:s.currentSituationCardId,targetTag:'敏捷',value:1}];
+ Object.assign(s.modeState!,{cardPlayForbids:[],closedLocations:[]});
+ refreshDerivedCardPlayForbids(s);
  expect(session.dispatchPlayerAction(actor,{type:'skip_normal_move'}).ok).toBe(true);
+ expect(listed(session,actor,np.instanceId)).toBe(false);
  const rt=s.abilityRuntime!;
  if(!s.eventDeck.includes(id))s.eventDeck.unshift(id);
  const row=listEventRuleCandidates(s,rt.pack,['event_deck']).find(x=>x.eventCardId===id)!;
@@ -54,8 +60,18 @@ it('cancels only a situation ban while the neutral event is live in this battlef
  const event=s.eventPlacements[0]!;
  event.visibility={scope:'hidden_until_trigger'};expect(listed(restored,actor,cardInstanceId)).toBe(false);
  event.visibility={scope:'public'};expect(listed(restored,actor,cardInstanceId)).toBe(true);
- (s.modeState!.cardPlayForbids as unknown[]).push({sourceId:'event.other',sourceType:'event',locationId:'shinto',attribute:'宝具'});
+ // A real neutral-event restriction, with an already-assigned color token, is not a situation ban.
+ const otherBanId='event.waxing_moon_ritual.vengeful_spirit_barrier';
+ if(!s.eventDeck.includes(otherBanId))s.eventDeck.unshift(otherBanId);
+ const pack=s.abilityRuntime!.pack;
+ const otherRow=listEventRuleCandidates(s,pack,['event_deck']).find(x=>x.eventCardId===otherBanId)!;
+ moveEventRuleCandidates(s,pack,[otherRow.token],'event_battlefield',{locationId:'shinto',visibility:'public'});
+ const otherBan=s.eventPlacements.find(x=>x.eventCardId===otherBanId)!;
+ expect(pack.eventCatalog?.[otherBanId]?.forbiddenAttributes).toContain('特殊');
+ otherBan.colorTokenAttribute='宝具';
+ refreshDerivedCardPlayForbids(s);
  expect(listed(restored,actor,cardInstanceId)).toBe(false);
- (s.modeState!.cardPlayForbids as unknown[]).pop();
+ otherBan.visibility={scope:'hidden_until_trigger'};refreshDerivedCardPlayForbids(s);
+ expect(listed(restored,actor,cardInstanceId)).toBe(true);
  expect(restored.dispatchPlayerAction(actor,{type:'stage_attack_card',cardInstanceId}).ok).toBe(true);
 });

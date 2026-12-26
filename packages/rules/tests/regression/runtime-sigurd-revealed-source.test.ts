@@ -22,6 +22,18 @@ it('strictly compiles all three frozen B18 Sigurd skills and their deck', () => 
   const {archive, pack} = compileSigurd();
   expect(pack.characters['servant.sigurd']?.cardIds).toEqual(archive.cards.map((card: {id: string}) => card.id));
   expect(pack.decks['servant.sigurd']).toHaveLength(12);
+  const {library: production} = compileLoadedPlaytestPack(loadPlaytestContentPack('data/packs/fd-playtest-v1/pack.json', {
+    workspaceRoot: process.cwd(),
+  }));
+  const productionPack = compileExecutableCardPack(production);
+  for (const [id, abilityId] of [
+    ['servant.sigurd.skill.sc-sigurd-1', 'sc-sigurd-1.curse'],
+    ['servant.sigurd.skill.sc-sigurd-2', 'sc-sigurd-2.curse'],
+  ]) {
+    const eligibility = productionPack.cards[id]!.abilities.find(a => a.id === abilityId)?.sourceEligibility;
+    expect(eligibility).toEqual({kind: 'native_skill_or_active'});
+    expect(pack.cards[id]!.abilities.find(a => a.id === abilityId)?.sourceEligibility).toEqual(eligibility);
+  }
 });
 
 const GRAM = 'servant.sigurd.skill.sc-sigurd-1';
@@ -62,14 +74,17 @@ function play(state: State, id: string, actor = 'p1') {
 }
 
 it('retains a physical reveal after closure, charges the next round once and adds owned attributes', () => {
-  const state = setup(['gram', GRAM, 'p1', 'skill'], ['ridill', RIDILL, 'p1', 'skill'], ['other', RIDILL, 'p2', 'skill']);
-  const base = getEffectiveCardAttributes(state, 'ridill');
-  play(state, 'gram');
-  const gram = state.cards.find(card => card.instanceId === 'gram')!;
+  const gramId = 'p1-' + GRAM, ridillId = 'p1-' + RIDILL, otherId = 'p2-' + RIDILL;
+  const state = setup([gramId, GRAM, 'p1', 'skill'], [ridillId, RIDILL, 'p1', 'skill'], [otherId, RIDILL, 'p2', 'skill']);
+  state.players[0]!.servantCardId = 'servant.sigurd';
+  state.players[1]!.servantCardId = 'servant.sigurd';
+  const base = getEffectiveCardAttributes(state, ridillId);
+  play(state, gramId);
+  const gram = state.cards.find(card => card.instanceId === gramId)!;
   gram.zone = 'skill';
-  state.abilityRuntime!.cardState.gram!.active = false;
-  expect(getEffectiveCardAttributes(state, 'ridill').length).toBeGreaterThan(base.length);
-  expect(getEffectiveCardAttributes(state, 'other')).toEqual(base);
+  state.abilityRuntime!.cardState[gramId]!.active = false;
+  expect(getEffectiveCardAttributes(state, ridillId).length).toBeGreaterThan(base.length);
+  expect(getEffectiveCardAttributes(state, otherId)).toEqual(base);
   rules.advanceAbilityPhase(state, 'round_start', 2);
   rules.advanceAbilityPhase(state, 'preparation', 2);
   expect(state.players[0]!.vp).toBe(4);

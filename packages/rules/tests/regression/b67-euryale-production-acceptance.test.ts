@@ -1,3 +1,4 @@
+import { refreshDerivedCardPlayForbids } from '../../src/ability/color-token';
 import { referenceSevenMasters } from '../acceptance/seven-roster-test-helpers';
 import { afterKiritsuguSetup } from '../../src/__tests__/kiritsugu-fixture-opening';
 import { referenceSevenServants } from '../acceptance/seven-roster-test-helpers';
@@ -29,6 +30,7 @@ function productionSession(seed=20260904):MatchSession {
  session.state.eventPlacements=[];
  session.state.currentSituationModifiers=[];
  session.state.modeState={...session.state.modeState,masterDirectives:[],cardPlayForbids:[],closedLocations:[],eventBattleRules:[],participationEvents:[],terrainAssignments:{}};
+ session.state.currentSituationCardId='situation.turning_point';delete session.state.currentSituationColorToken; refreshDerivedCardPlayForbids(session.state);
  expect(session.state.abilityRuntime!.pack.contentIdentity).toEqual({packId:contentLibrary.pack.id,version:contentLibrary.pack.version,definitionHash:rules.definitionHash});
  expect(session.state.abilityRuntime!.pack.cards[skill1]).toEqual(rules.cards[skill1]);
  expect(rules.characters[role]!.cardIds).toEqual([skill1,skill3,skill2,core]);

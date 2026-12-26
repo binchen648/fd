@@ -120,7 +120,17 @@ describe('Anchored placement actual consumers', () => {
     expect(player(restored,f.playerId).mana).toBe(9);
     processAbilityEvent(restored.state,{id:'placement-deploy',type:'after_player_deployed_to_battlefield',playerId:other,locationId:'miyama_town'});
     expect(player(restored,f.playerId).mana).toBe(9);
-    const ended = restoreMatchSession(restored.serializeSession());
+    // Both branches begin at the same restored field placement. Only the
+    // controller's explicit action-phase declaration schedules the return.
+    const absentDeclaration = restoreMatchSession(restored.serializeSession());
+    absentDeclaration.state.round.activePhase = 'battle';
+    processAbilityEvent(absentDeclaration.state,{id:'placement-end-no-declaration',type:'after_battle_ended',battlePhaseResolutionId:'bounded-placement-terminal',battleOutcomes:[],battleParticipantIds:absentDeclaration.state.players.map(p=>p.id)});
+    expect(absentDeclaration.state.cards.find(c => c.instanceId === source.instanceId)!.zone).toBe('field');
+    expect(absentDeclaration.state.abilityRuntime!.cardState[source.instanceId]!.boardLocationId).toBe('miyama_town');
+    const declared = restoreMatchSession(restored.serializeSession());
+    declared.state.round.prioritySeat = player(declared,f.playerId).seat;
+    activate(declared,f.playerId,source.instanceId,'sc-ereshkigal-2.self-exempt');
+    const ended = restoreMatchSession(declared.serializeSession());
     ended.state.round.activePhase = 'battle';
     processAbilityEvent(ended.state,{id:'placement-end',type:'after_battle_ended',battlePhaseResolutionId:'bounded-placement-terminal',battleOutcomes:[],battleParticipantIds:ended.state.players.map(p=>p.id)});
     expect(ended.state.cards.find(c => c.instanceId === source.instanceId)!.zone).toBe('skill');

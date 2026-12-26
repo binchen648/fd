@@ -1,3 +1,4 @@
+import { refreshDerivedCardPlayForbids } from '../../src/ability/color-token';
 import { expect, it } from 'vitest';
 import { advanceAbilityPhase } from '../../src/ability/interpreter';
 import { hasEffectDefeat } from '../../src/ability/effect-defeat';
@@ -12,6 +13,7 @@ it('records the Gate of Skye defeat through already-active Luck and restores it 
   const luck=s.cards.find(c=>c.ownerPlayerId==='p2'&&c.definitionId==='basic.luck')!;
   expect(source).toBeDefined();expect(luck).toBeDefined();
   s.eventPlacements=[];s.currentSituationModifiers=[];s.modeState={...s.modeState,cardPlayForbids:[]};
+  s.currentSituationCardId='situation.turning_point';delete s.currentSituationColorToken; refreshDerivedCardPlayForbids(s);
   for(const p of s.players){p.locationId=p.seat<=2?'shinto':'magic_workshop';p.mana=4;}
   active(room,source.instanceId);active(room,luck.instanceId);
   advanceAbilityPhase(s,'battle',4);
@@ -34,6 +36,7 @@ it.each(['same','merged'] as const)('opens Carmilla once before settlement when 
   const m=createPostOpeningSession({...auth,seed:63,preserveRosterOrder:true,humanPlayerIds:humans,
     startingServantIds:['servant.jeanne','servant.carmilla','servant.hassanser',...referenceSevenServants.slice(3)]});
   const s=m.state;s.eventPlacements=[];s.currentSituationModifiers=[];s.modeState={...s.modeState,cardPlayForbids:[]};
+  s.currentSituationCardId='situation.turning_point';delete s.currentSituationColorToken; refreshDerivedCardPlayForbids(s);
   for(const p of s.players){p.locationId=p.seat<=3?'miyama_town':'magic_workshop';p.mana=12;p.vp=10;}
   advanceAbilityPhase(s,'battle',7);
   const play=(id:string,source:string,abilityId:string)=>{
@@ -72,6 +75,7 @@ it('keeps two masked assignments distinct when Carmilla loses Luck',()=>{
   const m=createPostOpeningSession({...auth,seed:63,preserveRosterOrder:true,humanPlayerIds:humans,
     startingServantIds:['servant.jeanne','servant.carmilla','servant.hassanser','servant.scathach',...referenceSevenServants.slice(4)]});
   const s=m.state;s.eventPlacements=[];s.currentSituationModifiers=[];s.modeState={...s.modeState,cardPlayForbids:[]};
+  s.currentSituationCardId='situation.turning_point';delete s.currentSituationColorToken; refreshDerivedCardPlayForbids(s);
   for(const p of s.players){p.locationId=p.seat<=4?'miyama_town':'magic_workshop';p.mana=4;p.vp=10;}
   advanceAbilityPhase(s,'battle',7);
   const declare=(id:string,source:string,abilityId:string)=>{
@@ -97,6 +101,7 @@ it('preserves both effective receipts for two distinct formal sources, without n
   const m=createPostOpeningSession({seed:63,preserveRosterOrder:true,humanPlayerIds:humans,
     startingServantIds:['servant.jeanne','servant.drake','servant.scathach',...referenceSevenServants.slice(3)]});
   const s=m.state;s.eventPlacements=[];s.currentSituationModifiers=[];s.modeState={...s.modeState,cardPlayForbids:[]};
+  s.currentSituationCardId='situation.turning_point';delete s.currentSituationColorToken; refreshDerivedCardPlayForbids(s);
   for(const q of s.players){q.locationId=q.seat<=3?'miyama_town':'magic_workshop';q.mana=4;}
   advanceAbilityPhase(s,'battle',4);
   const sources=[['p1','servant.jeanne.skill.sc-jeanne-3','sc-jeanne-3.red-lotus'],
@@ -111,7 +116,8 @@ it('retains one Tesla overflow fact when the same source and target change battl
   const {applyStorageManaOverflowReactions}=await import('../../src/ability/mana-transaction-capability');
   const m=createPostOpeningSession({seed:63,preserveRosterOrder:true,humanPlayerIds:humans,
     startingServantIds:['servant.tesla','servant.drake',...referenceSevenServants.slice(2)]});
-  const s=m.state;s.eventPlacements=[];s.currentSituationModifiers=[];s.modeState={...s.modeState,cardPlayForbids:[]};advanceAbilityPhase(s,'battle',4);
+  const s=m.state;s.eventPlacements=[];s.currentSituationModifiers=[];s.modeState={...s.modeState,cardPlayForbids:[]};
+  s.currentSituationCardId='situation.turning_point';delete s.currentSituationColorToken; refreshDerivedCardPlayForbids(s);advanceAbilityPhase(s,'battle',4);
   const source=s.cards.find(c=>c.ownerPlayerId==='p1'&&c.definitionId==='servant.tesla.skill.sc-tesla-2')!;active(m,source.instanceId);
   for(const field of ['miyama_town','shinto'] as const){
     s.players[0]!.locationId=field;s.players[1]!.locationId=field;
