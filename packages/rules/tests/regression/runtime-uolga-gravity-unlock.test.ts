@@ -47,14 +47,24 @@ it('can keep all six cards; R9 unlock is refused',()=>{
  expect(s.cards.filter(c=>STARTING_ALIEN_APOSTLES.includes(c.definitionId)&&c.zone==='skill')).toHaveLength(3);
  expect(setup(9).unlock().ok).toBe(false);
 });
-it('non-starting controlled pre-climax unlock grants all three once and takes only proven contest wins',()=>{
+it('non-starting controlled pre-climax unlock grants all three once and counts proven contest and solo wins, not losses',()=>{
  const {s,g,unlock}=setup(4,false);s.situationDeck=climaxSituations.map(c=>c.id);
  for(const [i,ids,winners] of [[1,['p1','p2'],['p1','p2']],[2,['p1'],['p1']],[3,['p1','p2'],['p2']]] as const){
  const phase='battle-phase:3',battleId=phase+':battle:miyama_town:'+i,resultId=battleId+':result';
  processAbilityEvent(s,{id:resultId,type:'after_battle_result_determined',battlePhaseResolutionId:phase,battleId,resultId,battlefieldId:'miyama_town',battleParticipantIds:[...ids],battleResult:{winners:[...winners],loserIds:ids.filter(x=>!(winners as readonly string[]).includes(x))}});
  }
  expect(unlock().ok).toBe(true);expect(s.cards.filter(c=>STARTING_ALIEN_APOSTLES.includes(c.definitionId)&&c.zone==='skill')).toHaveLength(3);
- choose(g,ALIEN_CLIMAX_IDS[2]);expect(s.situationDeck?.at(-1)).toBe(ALIEN_CLIMAX_IDS[2]);expect(alienClimaxAtRound(s,11,situationById)).toBe(ALIEN_CLIMAX_IDS[2]);expect(alienClimaxAtRound(s,9,situationById)).toBeUndefined();expect(s.abilityRuntime!.pendingDecision).toBeUndefined();
+ choose(g,ALIEN_CLIMAX_IDS[2]);expect(s.situationDeck?.at(-1)).toBe(ALIEN_CLIMAX_IDS[2]);expect(alienClimaxAtRound(s,11,situationById)).toBe(ALIEN_CLIMAX_IDS[2]);expect(alienClimaxAtRound(s,9,situationById)).toBeUndefined();
+ // A proven solo win is still a battle win (§12.4.5); the losing third battle is not.
+ const second=s.abilityRuntime!.pendingDecision!;
+ expect(second.candidates).not.toContain(ALIEN_CLIMAX_IDS[2]);
+ expect(second.candidates).toContain(ALIEN_CLIMAX_IDS[0]);
+ const restored=restoreMatchSession(g.serializeSession());
+ choose(restored,ALIEN_CLIMAX_IDS[0]);
+ expect(alienClimaxAtRound(restored.state,11,situationById)).toBe(ALIEN_CLIMAX_IDS[2]);
+ expect(alienClimaxAtRound(restored.state,9,situationById)).toBe(ALIEN_CLIMAX_IDS[0]);
+ expect(alienClimaxAtRound(restored.state,10,situationById)).toBeUndefined();
+ expect(restored.state.abilityRuntime!.pendingDecision).toBeUndefined();
 });
 it.each(['field','attack_area'] as const)('exchanges three distinct original pairs, keeps facedown %s or private discard private, and cannot replay',hiddenZone=>{
  const {g,s,unlock}=setup();expect(unlock().ok).toBe(true);
