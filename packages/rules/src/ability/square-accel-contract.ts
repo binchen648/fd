@@ -1,5 +1,5 @@
 import type {AuthoringAbility,RuleNode} from './types';
-import {node} from './loader';
+import {node} from './authoring-value-readers';
 const only=(n:RuleNode,ks:string[])=>Object.keys(n).every(k=>ks.includes(k));
 const eq=(a:unknown,b:unknown):boolean=>JSON.stringify(a)===JSON.stringify(b);
 const one=(v:unknown)=>v===1||(node(v).min===1&&node(v).max===1&&only(node(v),['min','max']));

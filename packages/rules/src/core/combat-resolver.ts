@@ -63,7 +63,8 @@ import { assignedTerrainSlotIndex, terrainContributionAt } from './terrain-advan
 import { phantomTerrainIndex } from '../ability/terrain-state';
 import { isStatusActive } from '../ability/status';
 import { isOwnedNativeSkillSlot } from '../ability/owner-self-mechanics';
-import { node, nodes, BRADAMANTE_SHIELD_CARD, isBradamanteShieldEnvironment, bradamanteShieldCommitKey } from '../ability/loader';
+import { BRADAMANTE_SHIELD_CARD, isBradamanteShieldEnvironment, bradamanteShieldCommitKey } from '../ability/loader';
+import { node, nodes } from '../ability/authoring-value-readers';
 
 export interface CombatParticipantInput {
   playerId: string;

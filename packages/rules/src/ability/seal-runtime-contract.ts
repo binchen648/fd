@@ -1,5 +1,5 @@
 import {hostOperations,type AuthoringAbility,type RuleNode} from './types';
-import {node,nodes,str} from './loader';
+import {node,nodes,str} from './authoring-value-readers';
 
 export const EACH_VERIFIED_WIN_SEAL = 'normalized_command_spell_each_victory';
 const only=(n:RuleNode,keys:string[])=>Object.keys(n).every(k=>keys.includes(k));
