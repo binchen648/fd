@@ -278,7 +278,7 @@ it('offers the keep choice during the Session round-opening draw and restores be
   expect(restored.state.abilityRuntime!.structuredPlayerFlagsByPlayer?.p1?.[COUNTER]).toBe(1);
 });
 
-it('counts a real direct self-play toward the same physical fee and revealed-card power', () => {
+it('counts a normal staged play toward the same physical fee and revealed-card power', () => {
  const {state}=setup();
  const sc3=add(state,SC3,'p1','hand','direct-growth');
  const partner=add(state,'formal.suzuka.basic.3','p1','hand','direct-partner');
@@ -292,6 +292,29 @@ it('counts a real direct self-play toward the same physical fee and revealed-car
  expect(state.players[0]!.mana).toBe(mana);
  expect(rules.cardManaCost(state,sc3)).toBe(1);
  expect(rules.calculateCardPower(state,sc3).value).toBe(6);
+});
+
+it('requires a legal public source and preserves the internal direct-play writer growth contract', () => {
+ const {state}=setup();
+ const sc3=add(state,SC3,'p1','hand','direct-writer-growth');
+ add(state,'formal.suzuka.basic.4','p1','deck','top-power-four');
+ // Fixture-only effect: the public ability gate must reject an unplayed red attack.
+ const directAbility={id:'test-self-play',kind:'phase_action',printedClause:'Fixture only',activation:{phase:'action',opens:'controller_action_window'},
+  conditions:[],targets:[],effects:[{type:'play_source_card',face:'face_up'}],cost:[],ruleModifiers:[],creates:[],lifecycle:{},
+  responseWindow:{order:'turn_order',passBehavior:'decline_this_window'},limit:{},visibility:{},execution:{mode:'automatic',allowedOperations:[]}};
+ state.abilityRuntime!.pack.cards[SC3]!.abilities.push(directAbility as never);
+ const mana=state.players[0]!.mana;
+ const rejected=rules.dispatchAbilityCommand(state,'p1',{type:'activate_ability',cardInstanceId:sc3,abilityId:directAbility.id});
+ expect(rejected.ok).toBe(false);
+ expect(state.cards.find(card=>card.instanceId===sc3)?.zone).toBe('hand');
+ expect(state.players[0]!.mana).toBe(mana);
+ // Unit contract for the internal writer, not a claim that this synthetic activation is legal.
+ rules.resolveEffect(state,{controllerId:'p1',sourceCardId:sc3,abilityId:directAbility.id,variables:{},selections:{}},directAbility.effects[0]!);
+ expect(state.cards.find(card=>card.instanceId===sc3)).toMatchObject({zone:'attack_area',visibility:{scope:'public'}});
+ expect(state.players[0]!.mana).toBe(mana);
+ expect(rules.cardManaCost(state,sc3)).toBe(1);
+ expect(rules.calculateCardPower(state,sc3).value).toBe(6);
+ expect(state.abilityRuntime!.attackPlayFacts?.filter(fact=>fact.instanceId===sc3)).toEqual([expect.objectContaining({instanceId:sc3,playerId:'p1',faceDown:false})]);
 });
 
 it('restores the paid immunity and ignores a subsequent native defeat assignment', () => {
