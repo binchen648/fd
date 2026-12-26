@@ -4,22 +4,40 @@ import { createRequire } from 'node:module';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-const manifest = 'packages/rules/tests/regression/gate-ast-guard-baseline.json';
-const categories = ['face-state', 'red-skill', 'passive-source'];
-const statuses = ['verified_allow', 'legacy_baseline', 'legacy_debt'];
+// Keep policy schemas separate: a classification in one guard can never be
+// imported as an allowance for another. The default retains #913 semantics.
+const policies = {
+  'gate-ast': {
+    manifest: 'packages/rules/tests/regression/gate-ast-guard-baseline.json',
+    categories: ['face-state', 'red-skill', 'passive-source'],
+    statuses: ['verified_allow', 'legacy_baseline', 'legacy_debt'],
+    scanner: '../../packages/rules/tests/regression/gate-ast-guard.ts',
+    scan: 'scanSource',
+  },
+  'color-token-attribute': {
+    manifest: 'packages/rules/tests/regression/color-token-attribute-guard-baseline.json',
+    categories: ['hardcoded-attribute-predicate', 'raw-attribute-membership'],
+    statuses: ['printed_identity', 'deferred_topic', 'non_card_constant'],
+    scanner: '../../packages/rules/tests/regression/color-token-attribute-guard.ts',
+    scan: 'scanAttributeSource',
+    abilityOnly: true,
+  },
+};
 const tuple = (...parts) => JSON.stringify(parts);
 const location = r => tuple(r.file, r.function, r.normalizedExpression, r.category);
 const describe = r => r.file + ' / ' + r.function + ' / ' + r.category + ' / ' + r.normalizedExpression;
 const details = r => JSON.stringify({ file:r.file, function:r.function, normalizedExpression:r.normalizedExpression,
   category:r.category, status:r.status, count:r.count, reason:r.reason });
 const keys = new Set(['file', 'function', 'normalizedExpression', 'category', 'count', 'baselineLine', 'status', 'reason']);
-function index(rows) {
+function index(rows, { categories, statuses, abilityOnly = false }) {
   if (!Array.isArray(rows)) throw Error('Invalid baseline: expected array');
   const entries = new Map();
   for (const r of rows) {
     if (!r || Object.keys(r).some(k => !keys.has(k)) ||
         !['file','function','normalizedExpression','reason'].every(k => typeof r[k] === 'string' && r[k].trim()) ||
-        !/^(ability|core)\/(?:[\w-]+\/)*[\w.-]+\.ts$/.test(r.file) ||
+        (abilityOnly
+          ? !/^ability\/(?:[\w.-]+\/)*[\w.-]+\.ts$/.test(r.file) || r.file.split('/').some(part => part === '..' || part === '.')
+          : !/^(ability|core)\/(?:[\w-]+\/)*[\w.-]+\.ts$/.test(r.file)) ||
         !Number.isSafeInteger(r.count) || r.count < 1 || !statuses.includes(r.status) || !categories.includes(r.category) ||
         (r.baselineLine !== undefined && (!Number.isSafeInteger(r.baselineLine) || r.baselineLine < 1))) {
       throw Error('Invalid baseline entry: ' + JSON.stringify(r));
@@ -31,15 +49,24 @@ function index(rows) {
   return entries;
 }
 
-export function compareBaselines(before, after, provesMove = () => false) {
-  const old = index(before), now = index(after);
+export function compareBaselines(before, after, provesMove = () => false, policyName = 'gate-ast') {
+  if (!Object.hasOwn(policies, policyName)) throw Error('Unknown baseline policy: ' + policyName);
+  const policy = policies[policyName];
+  const color = policyName === 'color-token-attribute';
+  const old = index(before, policy), now = index(after, policy);
   const removed = [...old.values()].filter(r => !now.has(location(r)));
   const added = [...now.values()].filter(r => !old.has(location(r)));
   const errors = [], approvals = [], moves = [];
   for (const [k, r] of now) {
     const p = old.get(k);
     if (!p) continue;
-    if (p.status !== r.status && r.status !== 'verified_allow')
+    if (color) {
+      // Deferred debt is frozen: only shrink/removal and proven one-to-one
+      // relocation are permitted. Printed identity/non-card classifications
+      // may change only with independent exact-head approval.
+      if (p.status !== r.status || r.count > p.count || p.reason !== r.reason)
+        (r.status === 'deferred_topic' ? errors : approvals).push('Color attribute classification or count changed: ' + details(p) + ' -> ' + details(r));
+    } else if (p.status !== r.status && r.status !== 'verified_allow')
       errors.push('Forbidden status transfer: ' + p.status + ' -> ' + r.status + ': ' + describe(r));
     else if (p.status !== r.status || r.count > p.count)
       (r.status === 'verified_allow' ? approvals : errors).push('Promotion or count growth: ' + details(r) + ' (' + p.count + ' -> ' + r.count + ')');
@@ -53,7 +80,7 @@ export function compareBaselines(before, after, provesMove = () => false) {
     // No pooled allowances. In particular, a partial decrease at an existing site is not a move.
     const matches = removed.filter(p => p.normalizedExpression === r.normalizedExpression &&
       p.category === r.category && p.status === r.status &&
-      p.count === r.count && provesMove(p, r));
+      p.count === r.count && (!color || p.reason === r.reason) && provesMove(p, r));
     pairings.set(r, matches);
   }
   for (const [r, matches] of pairings) {
@@ -61,7 +88,7 @@ export function compareBaselines(before, after, provesMove = () => false) {
     if (p && matches.length === 1 && [...pairings.values()].filter(items => items.includes(p)).length === 1) {
       moves.push(describe(p) + ' -> ' + describe(r) + ' (x' + r.count + ', unchanged declaration, reason: ' + p.reason + ' -> ' + r.reason + ')');
     } else {
-      (r.status === 'verified_allow' ? approvals : errors).push('New or unproven ' + r.status + ': ' + details(r));
+      ((color ? r.status !== 'deferred_topic' : r.status === 'verified_allow') ? approvals : errors).push('New or unproven ' + r.status + ': ' + details(r));
     }
   }
   return { errors, approvals, moves };
@@ -140,29 +167,35 @@ function compareGit(base, head) {
     if (!/^100(?:644|755) blob [\da-f]{40}\t/.test(meta)) throw Error('Not a regular file: ' + path);
     return git('cat-file', 'blob', sha + ':' + path);
   };
-  const rows = sha => {
-    const text = read(sha, manifest);
-    if (text === null) throw Error('Missing baseline: ' + sha);
-    return JSON.parse(text);
-  };
-  const cache = new Map();
-  function evidence(side, file) {
-    const k = tuple(side, file);
-    if (!cache.has(k)) {
-      const source = read(side === 'before' ? start : head, 'packages/rules/src/' + file);
-      const require = createRequire(import.meta.url); // trusted policy checkout only
-      const { scanSource } = require('../../packages/rules/tests/regression/gate-ast-guard.ts');
-      const counts = new Map();
-      for (const hit of source === null ? [] : scanSource(file, source)) {
-        const id = location(hit); counts.set(id, (counts.get(id) ?? 0) + 1);
+  const result = { errors: [], approvals: [], moves: [] };
+  for (const [name, policy] of Object.entries(policies)) {
+    const rows = sha => {
+      const text = read(sha, policy.manifest);
+      if (text === null) throw Error('Missing baseline: ' + policy.manifest + ' at ' + sha);
+      return JSON.parse(text);
+    };
+    const cache = new Map();
+    function evidence(side, file) {
+      const k = tuple(side, file);
+      if (!cache.has(k)) {
+        const source = read(side === 'before' ? start : head, 'packages/rules/src/' + file);
+        const require = createRequire(import.meta.url); // trusted policy checkout only
+        const scanSource = require(policy.scanner)[policy.scan];
+        const counts = new Map();
+        for (const hit of source === null ? [] : scanSource(file, source)) {
+          const id = location(hit); counts.set(id, (counts.get(id) ?? 0) + 1);
+        }
+        cache.set(k, { declarations:declarationWitness(require('typescript'), source, file), counts });
       }
-      cache.set(k, { declarations:declarationWitness(require('typescript'), source, file), counts });
+      return cache.get(k);
     }
-    return cache.get(k);
+    const witness = matchWitness((s, f) => evidence(s, f).declarations,
+      (s, r) => evidence(s, r.file).counts.get(location(r)) ?? 0);
+    const compared = compareBaselines(rows(start), rows(head), witness, name);
+    for (const key of Object.keys(result))
+      result[key].push(...compared[key].map(message => '[' + name + '] ' + message));
   }
-  const witness = matchWitness((s, f) => evidence(s, f).declarations,
-    (s, r) => evidence(s, r.file).counts.get(location(r)) ?? 0);
-  return compareBaselines(rows(start), rows(head), witness);
+  return result;
 }
 
 if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.meta.url) {

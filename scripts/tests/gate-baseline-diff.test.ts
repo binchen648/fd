@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import ts from 'typescript';
 import { scanSource } from '../../packages/rules/tests/regression/gate-ast-guard';
+import { scanAttributeSource } from '../../packages/rules/tests/regression/color-token-attribute-guard';
 import { compareBaselines, declarationWitness, matchWitness } from '../testing/gate-baseline-diff.mjs';
 
 const row = (extra = {}) => ({
@@ -81,5 +82,65 @@ describe('gate baseline differential (offline, no Git, network, credentials or g
     const gate = (dest:string) => proof({[a]:arrow},{[b]:dest})(row(),row(next));
     expect(gate('export const newFn = (c: Card) => !c.faceDown;')).toBe(true);
     expect(gate('export const newFn = (c: Other) => !c.faceDown;')).toBe(false);
+  });
+});
+
+describe('color-token attribute manifest differential (independent schema)', () => {
+  const name = 'color-token-attribute';
+  const source = 'function oldFn(card: Card) { return card.cardFace.attributes.includes("\\u9b54\\u672f"); }';
+  // Use the real scanner when constructing both the key and move witness.
+  const program = source.replace('\\u9b54\\u672f', '\u9b54\u672f');
+  const hit = scanAttributeSource(a,program)[0]!;
+  const colorRow = (extra = {}) => ({ file: hit.file, function: hit.function,
+    normalizedExpression: hit.normalizedExpression, category: hit.category, status: 'deferred_topic',
+    reason:'known deferred topic', count:1, ...extra });
+  const check = (before: any[], after: any[], witness = () => false) => compareBaselines(before,after,witness,name);
+  it('allows exact removals, count decrease and line churn; freezes debt and requires approval for identity additions or growth', () => {
+    const oldRow=colorRow({count:2});
+    expect(check([oldRow],[colorRow({baselineLine:900})])).toEqual({errors:[], approvals:[], moves:[]});
+    expect(check([oldRow],[])).toEqual({errors:[], approvals:[], moves:[]});
+    for (const status of ['printed_identity','deferred_topic','non_card_constant']) {
+      const r=colorRow({status});
+      for (const [before,after] of [[[],[r]],[[r],[{...r,count:2}]]]) {
+        const result=check(before,after);
+        const deferred = status === 'deferred_topic';
+        expect(result.errors).toHaveLength(deferred ? 1 : 0);
+        expect(result.approvals).toHaveLength(deferred ? 0 : 1);
+      }
+    }
+    expect(check([colorRow()],[colorRow({status:'printed_identity'})]).approvals).toHaveLength(1);
+    expect(check([colorRow({status:'printed_identity'})],[colorRow()]).errors).toHaveLength(1);
+    expect(check([colorRow()],[colorRow({reason:'rewritten debt reason'})]).errors).toHaveLength(1);
+    const printed = colorRow({status:'printed_identity'});
+    expect(check([printed],[{...printed,reason:'rewritten classification'}]).approvals).toHaveLength(1);
+  });
+  it('rejects forged status/category, cross-guard schema, duplicates and category transfer', () => {
+    for (const malformed of [colorRow({status:'verified_allow'}), colorRow({category:'face-state'}),
+      colorRow({count:0}),colorRow({approvedBy:'owner'}),colorRow({status:'fake'}),colorRow({file:'core/not-scanned.ts'}),colorRow({file:'ability/../outside.ts'})]) {
+      expect(() => check([], [malformed])).toThrow();
+      expect(() => check([malformed], [])).toThrow();
+    }
+    expect(() => compareBaselines([], [colorRow()])).toThrow();
+    expect(() => check([colorRow(), colorRow()], [])).toThrow(/Duplicate/);
+    expect(check([colorRow()], [colorRow({category:'raw-attribute-membership'})]).errors).toContainEqual(expect.stringContaining('gate category transfer'));
+  });
+  it('allows only proven one-to-one relocation without renewed approval; never pools reduced debt', () => {
+    const relocated=program.replace('oldFn','newFn');
+    const witness=matchWitness((side:string,file:string) => declarationWitness(ts,
+      side==='before' ? (file===a ? program : null) : (file===b ? relocated : null),file),
+      (side:string,r:ReturnType<typeof colorRow>) => scanAttributeSource(r.file,
+        side==='before' ? (r.file===a ? program : '') : (r.file===b ? relocated : '')).filter(h =>
+          h.function===r.function && h.category===r.category && h.normalizedExpression===r.normalizedExpression).length);
+    for (const status of ['printed_identity','deferred_topic','non_card_constant']) {
+      const result=check([colorRow({status})],[colorRow({...next,status})],witness);
+      expect(result.errors).toEqual([]); expect(result.approvals).toEqual([]); expect(result.moves).toHaveLength(1);
+    }
+    expect(check([colorRow()],[colorRow({...next,reason:'rewritten debt'})],witness).errors).toHaveLength(1);
+    const printed = colorRow({status:'printed_identity'});
+    expect(check([printed],[{...printed,...next,reason:'rewritten identity'}],witness).approvals).toHaveLength(1);
+    const changed=check([colorRow()],[colorRow({...next,status:'printed_identity'})],witness);
+    expect(changed.approvals).toHaveLength(1); expect(changed.moves).toEqual([]);
+    expect(check([colorRow({count:2})],[colorRow(),colorRow(next)],witness).errors).toHaveLength(1);
+    expect(check([colorRow()],[colorRow(next)],()=>false).errors).toHaveLength(1);
   });
 });
