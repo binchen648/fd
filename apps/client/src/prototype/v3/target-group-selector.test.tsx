@@ -217,14 +217,23 @@ describe('V3 target group selector (PR 3)', () => {
         colorTokenAttribute: '魔术',
       },
       {
+        key: 'pub-ev-same-def-other-loc',
+        locationId: 'magic_workshop',
+        visibility: 'public',
+        definitionId: 'event.moon_holy_grail.stand_firm',
+        name: '寸土不让',
+        poolVp: 1,
+      },
+      {
         key: 'hid-ev-1',
         locationId: 'shinto',
         visibility: 'hidden',
       },
     ];
 
+    const selfSkillId = match.view.cards.find(c => c.ownerPlayerId === selfId && c.zone === 'skill')?.instanceId;
     const pubEvCandidate = 'event_placement:0:event.moon_holy_grail.stand_firm';
-    const candidates = ['situation:current', pubEvCandidate];
+    const candidates = ['situation:current', pubEvCandidate, ...(selfSkillId ? [selfSkillId] : [])];
     const chooseLegal = {
       type: 'choose_target' as const,
       decisionId: '4zone-dec:1:1',
@@ -245,6 +254,7 @@ describe('V3 target group selector (PR 3)', () => {
         candidates: [
           { id: 'situation:current', label: '当前局势：安哥拉·曼纽的实质', kind: 'option', groupKey: 'situation', groupLabel: '当前局势' },
           { id: pubEvCandidate, label: '事件（深山町）：寸土不让', kind: 'option', groupKey: 'events', groupLabel: '公开事件' },
+          ...(selfSkillId ? [{ id: selfSkillId, label: '己方技能', kind: 'card' as const, groupKey: `player:${selfId}`, groupLabel: '1号位 · 你' }] : []),
         ],
         legalActions: [chooseLegal],
       },
@@ -273,19 +283,29 @@ describe('V3 target group selector (PR 3)', () => {
     expect(sitBtn.getAttribute('data-choice')).toBe('selected');
     expect(sitBtn.classList.contains('is-target-group-active')).toBe(true);
 
-    // 2. Public event banner is selectable and has badge; hidden event banner is NOT selectable
-    const eventBanners = Array.from(container.querySelectorAll<HTMLButtonElement>('.v3-event-banner'));
-    const pubBanner = eventBanners.find(b => b.textContent?.includes('寸土不让'))!;
-    const hidBanner = eventBanners.find(b => b.textContent?.includes('暗置事件'))!;
-    expect(pubBanner.classList.contains('is-target-group-selectable')).toBe(true);
-    expect(pubBanner.getAttribute('data-choice')).toBe('legal');
-    expect(pubBanner.querySelector('.v3-color-token-badge')?.textContent).toBe('颜色·魔术');
+    // 2. Public event banner at miyama_town is selectable; same-definition event at magic_workshop and hidden event at shinto are NOT selectable
+    const miyamaBanner = container.querySelector<HTMLButtonElement>('.v3-loc-card[data-location-id="miyama_town"] .v3-event-banner')!;
+    const workshopBanner = container.querySelector<HTMLButtonElement>('.v3-loc-card[data-location-id="magic_workshop"] .v3-event-banner')!;
+    const hidBanner = container.querySelector<HTMLButtonElement>('.v3-loc-card[data-location-id="shinto"] .v3-event-banner')!;
+    expect(miyamaBanner.classList.contains('is-target-group-selectable')).toBe(true);
+    expect(miyamaBanner.getAttribute('data-choice')).toBe('legal');
+    expect(miyamaBanner.querySelector('.v3-color-token-badge')?.textContent).toBe('颜色·魔术');
+    expect(workshopBanner.classList.contains('is-target-group-selectable')).toBe(false);
+    expect(workshopBanner.getAttribute('data-choice')).toBeNull();
     expect(hidBanner.classList.contains('is-target-group-selectable')).toBe(false);
     expect(hidBanner.getAttribute('data-choice')).toBeNull();
 
     // Clicking public event banner selects it (replacing situation since max=1)
-    fireEvent.click(pubBanner);
-    expect(pubBanner.getAttribute('data-choice')).toBe('selected');
+    fireEvent.click(miyamaBanner);
+    expect(miyamaBanner.getAttribute('data-choice')).toBe('selected');
     expect(sitBtn.getAttribute('data-choice')).toBe('legal');
+
+    // 3. Own visible skill card in V3UnifiedSkillGrid exposes data-choice="legal"
+    if (selfSkillId) {
+      const skillEl = container.querySelector<HTMLElement>(`.v3-f05d-skill-card[data-f05d-skill-card="${selfSkillId}"]`);
+      if (skillEl) {
+        expect(skillEl.getAttribute('data-choice')).toBe('legal');
+      }
+    }
   });
 });

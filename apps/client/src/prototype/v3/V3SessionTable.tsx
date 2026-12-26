@@ -3019,13 +3019,16 @@ function V3SessionTableInner({
                         const displayVp = peeked
                           ? (peeked.poolVp === undefined ? '暗置事件' : `事件奖池 +${peeked.poolVp} 战果`)
                           : (!hiddenBanner ? ev.label : undefined);
-                        const evMatches = !hiddenBanner && primaryTargetWindow?.candidates
-                          ? primaryTargetWindow.candidates.filter(c =>
+                        const evCand = !isHiddenSecretCard(ev.card) && primaryTargetWindow?.candidates
+                          ? (primaryTargetWindow.candidates.find(c =>
                               legalDecisionTargetSet.has(c.id) &&
-                              (c.id === ev.id || c.id === ev.card.instanceId ||
-                                (c.id.startsWith('event_placement:') && c.id.endsWith(':' + ev.card.definitionId))))
-                          : [];
-                        const evCand = evMatches.find(c => c.label.includes(loc.name)) ?? evMatches[0];
+                              (c.id === ev.id || c.id === ev.card.instanceId)) ??
+                            primaryTargetWindow.candidates.find(c =>
+                              legalDecisionTargetSet.has(c.id) &&
+                              c.id.startsWith('event_placement:') &&
+                              c.id.endsWith(':' + ev.card.definitionId) &&
+                              c.label.includes(loc.name)))
+                          : undefined;
                         const isEvSelectable = Boolean(primaryTargetWindow && evCand);
                         const isEvSelected = Boolean(isEvSelectable && selectedTargetsByWindow[primaryTargetWindow!.id]?.includes(evCand!.id));
                         const isEvActive = isEvSelected || Boolean(isEvSelectable && activeTargetGroupKey === 'events');

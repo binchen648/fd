@@ -722,8 +722,8 @@ export function V3UnifiedSkillGrid({
               const hasActiveAction = actionSet.executableCount > 0;
               const spentImpact = !hidden && !isSpectator && card.zone === 'removed_from_game' && (card.definitionId === 'servant.kintoki.skill.sc-kintoki-1' || card.definitionId === 'servant.kintoki.skill.sc-kintoki-2');
               const isMenuOpen = openMenu?.targetKey === cid;
-              const isLegalTarget = Boolean(legalDecisionTargetSet?.has(cid));
-              const isTargetSelected = Boolean(selectedTargetIds?.includes(cid));
+              const isLegalTarget = !hidden && Boolean(legalDecisionTargetSet?.has(cid));
+              const isTargetSelected = !hidden && Boolean(selectedTargetIds?.includes(cid));
 
               return (
                 <article
@@ -750,7 +750,7 @@ export function V3UnifiedSkillGrid({
                     zIndex: isMenuOpen ? 45 : 5 + index,
                   }}
                   data-f05d-skill-card={hidden ? undefined : cid}
-                  data-choice={isTargetSelected ? 'selected' : isLegalTarget ? 'legal' : undefined}
+                  data-choice={hidden ? undefined : isTargetSelected ? 'selected' : isLegalTarget ? 'legal' : undefined}
                   data-f05d-skill-group={group}
                   data-f05d-skill-passive={hidden ? undefined : meta.isPassive ? 'true' : 'false'}
                   data-f05d-skill-sealed={hidden ? undefined : meta.isExhausted ? 'true' : 'false'}
