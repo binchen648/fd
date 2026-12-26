@@ -1,4 +1,4 @@
-import { isLostbeltEventId, recordLostbeltDeparture } from '../core/alien-lostbelt-event-pile';
+import { holdIndiaRockLostbelt, indiaDedicatedRockSlot, isLostbeltEventId, recordLostbeltDeparture } from '../core/alien-lostbelt-event-pile';
 import {eventAffectsPlayer} from './alien-blank-earth';
 import { readPhysicalEventDeck, splicePhysicalEventDeck } from './borrowed-event-identity';
 import { effectiveCardDefinition } from './temporary-attacks';
@@ -211,6 +211,15 @@ export function fortuneAttributeMask(tags: readonly string[]): number {
 
 export const neutralEntryReceiptPrefix = (instanceId: string) => 'neutral-first-entry:' + instanceId + ':';
 
+/** Rock's temporary hold is not a terminal dedication nor a generic new destination. */
+export function holdIndiaRockLostbeltPlacement(state:GameState,pack:AbilityDefinitionPack,source:EventPlacementState,points:number):void {
+  eventMetadata(pack,source.eventCardId);
+  holdIndiaRockLostbelt(state,source,points);
+  dropWitchEventBoost(state,{placement:source.ruleInstanceId!});
+  runtime(state).eventRuleZoneRevision++;
+  refreshEventForbids(state,pack);
+}
+
 export function moveEventRuleCandidates(
   state: GameState,
   pack: AbilityDefinitionPack,
@@ -221,6 +230,10 @@ export function moveEventRuleCandidates(
   if (!tokens.length || new Set(tokens).size !== tokens.length) throw new Error('Event-rule move requires one or more distinct selections');
   const resolved = tokens.map((token) => resolveCandidate(state, pack, token));
   validateDestination(state, destination, options);
+  // A dedicated Rock replacement may move on the board or enter its terminal
+  // Lostbelt zones, never the ordinary draw/discard inventory.
+  if(destination==='event_deck'&&resolved.some(({candidate})=>indiaDedicatedRockSlot(state,candidate)))
+    throw new Error('Dedicated Rock replacement cannot enter the ordinary event deck');
   const battlefieldLocations = destination === 'event_battlefield'
     ? resolved.map((entry) => battlefieldDestinationLocation(state, entry, options))
     : [];

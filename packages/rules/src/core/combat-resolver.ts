@@ -23,6 +23,7 @@ import {moonEventEffectLocation} from '../ability/moon-event-locality';
 import { ALTERA_TEAR, alteraProtectsAttack, civilizationRuin, isAlteraTearCard } from '../ability/altera-tear';
 import { BATTLE_LOSS_WAIVER_TRIGGER, BATTLE_LOSS_WAIVER_RECEIPT, battleLossWaiverEventId, isBattleLossWaiverAbility } from '../ability/battle-loss-waiver';
 import { effectiveEventPlacementVp } from '../ability/event-challenge';
+import { collectBattleEventRewardFacts } from '../ability/event-printed-reward';
 import { LAST_LAUGH, POOL_BAR, SUMMER_ENMATEI, ORIGINAL_SERVANT_FACE_POWER, isActiveExactEvent, OCEAN_POWER_MARKER, oceanRankPower, oceanSoleWinnerAward, sleepEventAwards, SLEEP_EVENT_AWARD } from '../ability/event-reward-routing';
 import { witchRankPower, WITCH_RANK_POWER } from '../ability/event-witch-rank';
 import { neutralEventPowerAdds, neutralEventOmitsTerrainPower, neutralEventUnoccupiedTerrainTotalPower, neutralEventAttackBaseRules, neutralEventNoActiveBasicPower, neutralEventVpLeaderGapPower } from '../ability/event-rule';
@@ -1089,11 +1090,8 @@ function buildBattleResultFromRanked(
   const eventVpPool = domestic ? 0 : getBattleVpReward(state, battlefieldId, location);
   const pack = state.abilityRuntime?.pack;
   const battleEventPrintedVp = pack && Object.values(pack.cards).some(c => c.abilities.some(isScoredEventCountVpAbility))
-    ? state.eventPlacements.flatMap(placement => {
-      if (!groupedAt(state,placement.locationId,battlefieldId) || !Number.isSafeInteger(placement.victoryPoints)) return [];
-      const printed = civilizationRuin(placement.eventCardId) ? 4 : pack.eventCatalog?.[placement.eventCardId]?.printedReward;
-      return typeof printed === 'number' && Number.isSafeInteger(printed) && printed >= 0 ? [printed] : [];
-    })
+    ? collectBattleEventRewardFacts(state, battlefieldId).flatMap(({ printed }) =>
+      printed.kind === 'fixed' ? [printed.value] : [])
     : undefined;
   const hasCompetitionReward = ranked.length > 1 &&
     location?.rewardHooks.includes("competition_rewards") === true &&
