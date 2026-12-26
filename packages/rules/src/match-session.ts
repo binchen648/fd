@@ -256,8 +256,10 @@ export interface MatchSessionConfig {
   startingMasterIds?: readonly string[];
   /** Server-selected seven playable servants; omitted uses the release pool. */
   startingServantIds?: readonly string[];
-  /** When true, bind startingMasterIds[i] and startingServantIds[i] directly to seat i+1 without shuffling. */
+  /** When true, bind startingMasterIds[i] and startingServantIds[i] directly to the original participant p(i+1). */
   preserveRosterOrder?: boolean;
+  /** Production room genesis only. Assign game seats independently of participant identity, roster and deck RNG. */
+  randomizeInitialSeats?: boolean;
   humanPlayerId?: string;
   humanPlayerIds?: string[];
   maxActionsPerPlayer?: number;
@@ -3512,6 +3514,7 @@ export class MatchSession {
       config.startingServantIds,
       config.startingMasterIds,
       config.preserveRosterOrder === true,
+      config.randomizeInitialSeats === true,
     );
     this.state = built.state;
     this.pairings = built.pairings;
@@ -6866,6 +6869,7 @@ export class MatchSession {
     startingServantIds?: readonly string[],
     startingMasterIds?: readonly string[],
     preserveRosterOrder = false,
+    randomizeInitialSeats = false,
   ): { state: GameState; pairings: MatchSession['pairings']; rawCards: MatchSession['rawCards'] } {
     const resolvedMasters = startingMasters(startingMasterIds);
     const masters =
@@ -6963,6 +6967,19 @@ export class MatchSession {
       }
       if (atalantaOpening) modeStateOf(state).atalantaOpeningOrigin = {playerId:pairing.playerId,cards:atalantaOpening};
       if (meltOpening) modeStateOf(state).meltOpeningOrigin = {playerId:pairing.playerId,cards:meltOpening};
+    }
+    // Keep original physical participant IDs, character choices and deck order.
+    // Only game seats use this separate seed domain, before any opening effects
+    // query round order. The signed state retains this permutation for the match.
+    if (randomizeInitialSeats) {
+      const gameSeats = shuffle(pairings.map(pairing => pairing.seat), this.seed ^ 0x53454154);
+      for (const [index, pairing] of pairings.entries()) {
+        const seat = gameSeats[index]!;
+        pairing.seat = seat;
+        state.players.find(player => player.id === pairing.playerId)!.seat = seat;
+      }
+      pairings.sort((a,b)=>a.seat-b.seat);
+      state.players.sort((a,b)=>a.seat-b.seat);
     }
     state.roundVpCredits=[];
     initializeAbilityRuntime(state, pack, { seed: this.seed });

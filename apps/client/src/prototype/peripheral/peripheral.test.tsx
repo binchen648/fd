@@ -153,12 +153,15 @@ describe('FD Peripheral UI (P1–P8) with Real MatchRoom Lobby, Disjoint Draft &
     expect(loadingSeats).toHaveLength(7);
     expect(screen.getByRole('progressbar', { name: '已锁定席位' })).toHaveAttribute('aria-valuenow', '7');
 
-    // Strict True-Name Privacy check: P1 shows own Servant, P2..P7 MUST show "未知从者" / "真名隐藏"
-    expect(loadingSeats[0]!.getAttribute('aria-label')).toContain('本家');
-    expect(loadingSeats[0]!.getAttribute('aria-label')).not.toContain('真名隐藏');
-    for (let i = 1; i < 7; i++) {
-      expect(loadingSeats[i]!.getAttribute('aria-label')).toContain('从者真名隐藏');
-      expect(loadingSeats[i]!.textContent).toContain('未知从者');
+    // The viewer can be any game seat; their own Servant is visible and all six opponents stay hidden.
+    const ownSeats = loadingSeats.filter(seat => seat.getAttribute('aria-label')?.includes('本家'));
+    expect(ownSeats).toHaveLength(1);
+    expect(ownSeats[0]!.getAttribute('aria-label')).not.toContain('真名隐藏');
+    const otherSeats = loadingSeats.filter(seat => seat !== ownSeats[0]);
+    expect(otherSeats).toHaveLength(6);
+    for (const seat of otherSeats) {
+      expect(seat.getAttribute('aria-label')).toContain('从者真名隐藏');
+      expect(seat.textContent).toContain('未知从者');
     }
 
     // Enter live V3LiveRuntimeTable
