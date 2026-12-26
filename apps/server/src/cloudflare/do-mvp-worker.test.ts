@@ -74,4 +74,33 @@ describe('FdMvpWorker DO error guard', () => {
     expect(response.headers.get('content-type')).toContain('text/html');
     await expect(response.text()).resolves.toContain('asset error');
   });
+
+  it('returns 503 maintenance HTML before routing, ASSETS, or DO calls when MAINTENANCE_MODE is true', async () => {
+    const directory = vi.fn(async () => new Response('directory unused', { status: 200 }));
+    const room = vi.fn(async () => new Response('room unused', { status: 200 }));
+    const assets = vi.fn(async () => new Response('assets unused', { status: 200 }));
+    const env = { ...makeEnv(directory, room, assets), MAINTENANCE_MODE: 'true' };
+
+    for (const url of ['https://fd.test/', 'https://fd.test/rooms', 'https://fd.test/api/health']) {
+      const response = await callWorker(new Request(url), env);
+      expect(response.status).toBe(503);
+      expect(response.headers.get('content-type')).toBe('text/html; charset=utf-8');
+      expect(response.headers.get('cache-control')).toBe('no-store');
+      await expect(response.text()).resolves.toContain('Fate/Domination 临时维护中');
+    }
+    expect(directory).not.toHaveBeenCalled();
+    expect(room).not.toHaveBeenCalled();
+    expect(assets).not.toHaveBeenCalled();
+  });
+});
+
+it('keeps the shipped game entry available with the repository deployment defaults', async () => {
+  const {readFileSync} = await import('node:fs');
+  const config = readFileSync(new URL('../../../../wrangler.toml',import.meta.url),'utf8');
+  const mode = /^MAINTENANCE_MODE\s*=\s*"([^"]+)"/m.exec(config)?.[1];
+  const assets = vi.fn(async () => new Response('game entry'));
+  const env = {...makeEnv(vi.fn(),vi.fn(),assets), MAINTENANCE_MODE:mode};
+  const response = await callWorker(new Request('https://fd.test/'),env);
+  expect(response.status).toBe(200);
+  expect(await response.text()).toBe('game entry');
 });

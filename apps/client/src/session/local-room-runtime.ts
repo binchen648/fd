@@ -1,15 +1,26 @@
-import type { AiSeatConfig } from '@fd/rules/ai';
+import {
+  validatePlayerHabitProfile,
+  type AiSeatConfig,
+  type PlayerHabitProfileV1,
+  type TelemetryMatchMode,
+} from '@fd/rules/ai';
 import {
   applyMatchRoomLobbyCommand,
   createMatchRoom,
   restoreMatchRoom,
+  validateRoomAiSeatConfig,
   type MatchRoom,
   type MatchRoomConfig,
   type MatchRoomProjection,
   type MatchRoomSnapshot,
 } from '@fd/rules/match-room';
 import type { ClientRoomMessage } from '@fd/rules/match-room-protocol';
+import {
+  LocalTraceRecorder,
+  type LocalTelemetryEvent,
+} from './local-trace-recorder';
 import type { RoomAiCue } from './room-session';
+import type { TelemetryDraftRecord } from './telemetry-storage';
 
 export const MAX_CONSECUTIVE_AI_NOOPS = 3;
 export const MAX_BATCH_STEPS = 32;
@@ -33,6 +44,16 @@ const AI_PUBLIC_LABELS: Record<string, string> = {
   pass_turn: '结束行动',
 };
 
+export interface LocalRoomTelemetryOptions {
+  enabled: boolean;
+  playerStyleId: string;
+  mode?: TelemetryMatchMode;
+}
+
+export interface LocalRoomTelemetryRestoreOptions extends LocalRoomTelemetryOptions {
+  draft?: TelemetryDraftRecord | null;
+}
+
 export interface LocalRoomCreateOptions {
   roomId: string;
   roomName: string;
@@ -41,6 +62,8 @@ export interface LocalRoomCreateOptions {
   hostName: string;
   eventPoolId?: string;
   soloAiDifficulty?: AiSeatConfig['difficulty'];
+  soloAiHabitProfile?: PlayerHabitProfileV1;
+  telemetry?: LocalRoomTelemetryOptions;
 }
 
 export interface LocalAiStepOutcome {
@@ -193,13 +216,37 @@ export class LocalRoomRuntime {
   private consecutiveNoOps = 0;
   private circuitBroken = false;
   private lastAiFingerprint: string | null = null;
+  private recorder: LocalTraceRecorder | null = null;
 
-  private constructor(room: MatchRoom) {
+  private constructor(room: MatchRoom, recorder: LocalTraceRecorder | null = null) {
     this.room = room;
     this.hostClientId = room.hostClientId;
+    this.recorder = recorder;
   }
 
   static create(options: LocalRoomCreateOptions): LocalRoomRuntime {
+    const difficulty = options.soloAiDifficulty ?? 'standard';
+    let soloDefaultAiConfig: AiSeatConfig | undefined = options.soloAiDifficulty
+      ? { difficulty: options.soloAiDifficulty }
+      : undefined;
+
+    if (options.soloAiHabitProfile !== undefined) {
+      const profileCheck = validatePlayerHabitProfile(options.soloAiHabitProfile);
+      if (profileCheck.ok) {
+        try {
+          soloDefaultAiConfig = validateRoomAiSeatConfig(
+            { difficulty, habitProfile: profileCheck.value },
+            { allowInlineHabitProfile: true },
+          );
+        } catch {
+          // Safely fall back to default AI if inline habit profile fails validation
+          soloDefaultAiConfig = { difficulty };
+        }
+      } else {
+        soloDefaultAiConfig = { difficulty };
+      }
+    }
+
     const config: MatchRoomConfig = {
       roomId: options.roomId,
       roomName: options.roomName,
@@ -211,18 +258,43 @@ export class LocalRoomRuntime {
       manualAiSteps: true,
       offlineReplaySnapshots: 'none',
       ...(options.eventPoolId ? { eventPoolId: options.eventPoolId } : {}),
-      ...(options.soloAiDifficulty
-        ? { soloDefaultAiConfig: { difficulty: options.soloAiDifficulty } }
-        : {}),
+      ...(soloDefaultAiConfig ? { soloDefaultAiConfig } : {}),
     };
-    const room = createMatchRoom(config);
+    const room = createMatchRoom(config, 'local_offline');
     room.manageBotSeat(options.hostClientId, 'fill_all');
-    return new LocalRoomRuntime(room);
+    const recorder = options.telemetry?.enabled
+      ? new LocalTraceRecorder({
+          enabled: true,
+          roomId: options.roomId,
+          playerStyleId: options.telemetry.playerStyleId,
+          mode: options.telemetry.mode ?? 'offline_ai',
+        })
+      : null;
+    return new LocalRoomRuntime(room, recorder);
   }
 
-  static restore(snapshot: MatchRoomSnapshot): LocalRoomRuntime {
-    const room = restoreMatchRoom(snapshot, {}, true, 'in_process');
-    return new LocalRoomRuntime(room);
+  static restore(
+    snapshot: MatchRoomSnapshot,
+    telemetry?: LocalRoomTelemetryRestoreOptions,
+  ): LocalRoomRuntime {
+    const room = restoreMatchRoom(snapshot, {}, true, 'in_process', 'local_offline');
+    const recorder = telemetry?.enabled
+      ? new LocalTraceRecorder({
+          enabled: true,
+          roomId: room.roomId,
+          playerStyleId: telemetry.playerStyleId,
+          mode: telemetry.mode ?? 'offline_ai',
+        })
+      : null;
+    const runtime = new LocalRoomRuntime(room, recorder);
+    if (recorder) {
+      recorder.restoreFromDraft(telemetry?.draft, runtime.getProjection());
+    }
+    return runtime;
+  }
+
+  drainTelemetryEvents(): LocalTelemetryEvent[] {
+    return this.recorder ? this.recorder.drainEvents() : [];
   }
 
   get roomId(): string {
@@ -242,6 +314,8 @@ export class LocalRoomRuntime {
   }
 
   exportSnapshot(): MatchRoomSnapshot {
+    // Emit sidecar telemetry draft on save without touching MatchRoomSnapshot.
+    this.recorder?.emitDraftSnapshot();
     // Offline save encoding is immediate/synchronous; skip cloning the full replay history again.
     // The snapshot still carries every signed replay checkpoint required by restore validation.
     return this.room.serializeRoom(false);
@@ -287,12 +361,16 @@ export class LocalRoomRuntime {
         case 'client:draft_pick_master':
         case 'client:draft_pick_servant':
           applyMatchRoomLobbyCommand(this.room, this.hostClientId, message);
+          if (message.type === 'client:draft_pick_servant') {
+            this.recorder?.recordOwnDraftPick(message.servantId);
+          }
           break;
         case 'client:start_match':
           this.room.startMatch(this.hostClientId);
           break;
         case 'client:dispatch_command': {
-          const currentRevision = this.getProjection().match?.view.revision ?? 0;
+          const beforeProjection = this.getProjection();
+          const currentRevision = beforeProjection.match?.view.revision ?? 0;
           if (message.expectedRevision !== currentRevision) {
             return {
               kind: 'error',
@@ -302,6 +380,7 @@ export class LocalRoomRuntime {
               message: `Revision mismatch: expected ${message.expectedRevision}, actual ${currentRevision}`,
             };
           }
+          const preCapture = this.recorder?.captureBeforeCommand(beforeProjection, message.command) ?? null;
           const result = this.room.dispatchClientCommand(this.hostClientId, message.command);
           if (!result.ok) {
             return {
@@ -312,10 +391,12 @@ export class LocalRoomRuntime {
               message: result.rejection?.message ?? '操作被规则引擎拒绝',
             };
           }
+          this.recorder?.commitAfterCommand(preCapture, this.getProjection());
           break;
         }
         case 'client:end_turn': {
-          const currentRevision = this.getProjection().match?.view.revision ?? 0;
+          const beforeProjection = this.getProjection();
+          const currentRevision = beforeProjection.match?.view.revision ?? 0;
           if (message.expectedRevision !== currentRevision) {
             return {
               kind: 'error',
@@ -325,6 +406,7 @@ export class LocalRoomRuntime {
               message: `Revision mismatch: expected ${message.expectedRevision}, actual ${currentRevision}`,
             };
           }
+          const preCapture = this.recorder?.captureBeforeCommand(beforeProjection, { type: 'pass_turn' }) ?? null;
           const result = this.room.endClientTurn(this.hostClientId);
           if (!result.ok) {
             return {
@@ -335,6 +417,7 @@ export class LocalRoomRuntime {
               message: result.rejection?.message ?? '当前无法结束行动',
             };
           }
+          this.recorder?.commitAfterCommand(preCapture, this.getProjection());
           break;
         }
         case 'client:consume_directive':
@@ -417,9 +500,11 @@ export class LocalRoomRuntime {
     }
 
     const beforeSeq = beforeProjection.match?.latestVisualEventSeq ?? 0;
+    const beforeRound = beforeProjection.match?.round;
     const beforeFp = stateDigest(this.room);
     const step = this.room.stepSoloAi(this.hostClientId);
     const afterProjection = this.getProjection();
+    this.recorder?.observeProjection(afterProjection, Date.now(), beforeRound);
     const afterFp = stateDigest(this.room);
 
     const terminalAiError =
@@ -504,6 +589,7 @@ export class LocalRoomRuntime {
       };
     }
 
+    const batchRound = this.room.session?.state.round.roundNumber;
     const records: Array<{
       beforeSeq: number;
       afterSeq: number;
@@ -615,6 +701,7 @@ export class LocalRoomRuntime {
     }
 
     const projection = this.getProjection();
+    this.recorder?.observeProjection(projection, Date.now(), batchRound);
     const cues = records
       .map((record) =>
         buildAiCue(

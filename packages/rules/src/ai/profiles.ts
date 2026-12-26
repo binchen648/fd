@@ -1,3 +1,4 @@
+import { mergeHabitStyleOverrides } from './habit-bias';
 import type { AiArchetype, AiSeatConfig, StrategicIntent, StrategyProfile } from './types';
 
 export function defaultArchetype(servantClass = ''): AiArchetype {
@@ -18,12 +19,13 @@ const styles: Record<AiArchetype, Partial<StrategyProfile>> = {
 
 export function strategyProfile(config: AiSeatConfig, servantClass?: string): StrategyProfile {
   const level = config.difficulty;
-  return {
+  const base: StrategyProfile = {
     aggression: 1, manaConservation: 1, vpGreed: 1, leaderTargeting: level === 'advanced' ? 1.4 : 1,
     responseReadiness: level === 'advanced' ? 1.25 : 1, bluffFaceDown: 0.45, riskTolerance: 1,
     noiseLevel: level === 'novice' ? 1.8 : level === 'standard' ? 0.16 : 0.001,
     ...styles[config.archetype ?? defaultArchetype(servantClass)],
   };
+  return mergeHabitStyleOverrides(base, config);
 }
 
 export function mergeIntent(profile: StrategyProfile, intent?: StrategicIntent): StrategyProfile {

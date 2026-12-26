@@ -1,4 +1,11 @@
-import { useState } from 'react';
+import { manageCloudTraces, flushTelemetryOutbox } from '../../session/telemetry-uploader';
+import { useEffect, useState } from 'react';
+import { defaultExportSink } from '../../session/telemetry-sink';
+import {
+  defaultTelemetryStorage,
+  MAX_OUTBOX_TRACES,
+  type TelemetrySettingsRecord,
+} from '../../session/telemetry-storage';
 import type { AnimationSpeed } from '../v3/vfx/vfx-types';
 import {
   DEFAULT_PERIPHERAL_SETTINGS,
@@ -23,6 +30,78 @@ export function PeripheralSettingsPage({
   const [isFullscreen, setIsFullscreen] = useState<boolean>(
     () => typeof document !== 'undefined' && Boolean(document.fullscreenElement),
   );
+  const [savingConsent, setSavingConsent] = useState(false);
+  const [telemetrySettings, setTelemetrySettings] = useState<TelemetrySettingsRecord | null>(null);
+  const [outboxCount, setOutboxCount] = useState<number>(0);
+  const [habitMatches, setHabitMatches] = useState<number>(0);
+
+  useEffect(() => {
+    let active = true;
+    void (async () => {
+      const [ts, count, profile] = await Promise.all([
+        defaultTelemetryStorage.loadSettings(),
+        defaultTelemetryStorage.countOutbox(),
+        defaultTelemetryStorage.loadHabitProfile(),
+      ]);
+      if (!active) return;
+      setTelemetrySettings(ts);
+      setOutboxCount(count);
+      setHabitMatches(profile?.sampleMatches ?? 0);
+    })();
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const handleToggleTelemetry = async (
+    field: 'localRecordEnabled' | 'remoteUploadEnabled' | 'onlineRecordEnabled' | 'onlineUploadEnabled',
+    checked: boolean,
+  ) => {
+    setSavingConsent(true);
+    const next = await defaultTelemetryStorage.saveSettings({ [field]: checked });
+    setTelemetrySettings(next);
+    setSavingConsent(false);
+    if (checked && (field === 'remoteUploadEnabled' || field === 'onlineUploadEnabled')) {
+      void flushTelemetryOutbox({});
+    }
+  };
+
+  const handleResetTelemetryProfile = async () => {
+    setSavingConsent(true);
+    const next = await defaultTelemetryStorage.resetIdentityAndProfile();
+    setTelemetrySettings(next);
+    setSavingConsent(false);
+    setHabitMatches(0);
+    setSavedToast('已重置匿名 ID 与个人玩法画像。');
+    window.setTimeout(() => setSavedToast(null), 2400);
+  };
+
+  const [cloudMessage, setCloudMessage] = useState('');
+  const manageCloud = async (method: 'GET' | 'DELETE') => {
+    if (method === 'DELETE' && !window.confirm('删除本浏览器凭证对应的全部云端原始战报并关闭上传？本地战报和画像保留，再次开启上传会发送尚未上传的战报。')) return;
+    setSavingConsent(true);
+    try {
+      const count = await manageCloudTraces(method);
+      setCloudMessage(count === null ? '本浏览器没有可用的云端管理凭证。'
+        : method === 'GET' ? `云端有效战报共 ${count} 局。` : '已关闭上传，云端剩余 0 局。');
+    } catch {
+      setCloudMessage('未取得云端确认，请检查网络和浏览器存储后重试。');
+    } finally {
+      setTelemetrySettings(await defaultTelemetryStorage.loadSettings());
+      setSavingConsent(false);
+    }
+  };
+
+  const handleExportTraces = async (scope: 'offline' | 'online') => {
+    const mode = scope === 'offline' ? '离线' : '线上';
+    const res = await defaultExportSink.downloadTracesFile(undefined, scope);
+    setSavedToast(
+      res.exported > 0
+        ? `已导出 ${res.exported} 局${mode}战报（${res.filename}）。`
+        : `当前暂无可导出的完结${mode}战报。`,
+    );
+    window.setTimeout(() => setSavedToast(null), 2400);
+  };
 
   const handleSave = () => {
     onSave(draft);
@@ -150,6 +229,68 @@ export function PeripheralSettingsPage({
             </button>
           </div>
         </section>
+
+        <fieldset disabled={!telemetrySettings || savingConsent}
+          style={{ display: 'flex', flexDirection: 'column', gap: 12, border: 0, margin: 0, padding: 0, minWidth: 0 }}>
+          <h2 style={{ margin: 0, fontSize: 16, color: '#f4d892' }}>AI 玩法学习与战报</h2>
+          <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, cursor: 'pointer' }}>
+            <input
+              type="checkbox"
+              aria-label="记录本地离线对局以拟合个人风格"
+              checked={telemetrySettings?.localRecordEnabled ?? true}
+              onChange={(e) => void handleToggleTelemetry('localRecordEnabled', e.target.checked)}
+            />
+            <span>记录本地离线对局以拟合个人风格（已拟合 {habitMatches} 局）</span>
+          </label>
+          <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, cursor: 'pointer' }}>
+            <input
+              type="checkbox"
+              aria-label="允许上传离线战报以优化 AI"
+              checked={telemetrySettings?.remoteUploadEnabled ?? false}
+              onChange={(e) => void handleToggleTelemetry('remoteUploadEnabled', e.target.checked)}
+            />
+            <span>允许上传离线战报以优化 AI</span>
+          </label>
+          <label>
+            <input type="checkbox" checked={telemetrySettings?.onlineRecordEnabled === true}
+              onChange={e => void handleToggleTelemetry('onlineRecordEnabled', e.target.checked)} />
+            记录我的线上玩法，供本机 AI 学习
+          </label>
+          <label>
+            <input type="checkbox" checked={telemetrySettings?.onlineUploadEnabled === true}
+              disabled={!telemetrySettings?.onlineRecordEnabled}
+              onChange={e => void handleToggleTelemetry('onlineUploadEnabled', e.target.checked)} />
+            允许上传我的线上战报以优化 AI
+          </label>
+          <p style={{margin:0,fontSize:13,lineHeight:1.6}}>
+            这些开关在本浏览器立即保存。离线记录设置从下次建房或读档生效。本机两类待传战报合计 {outboxCount} / {MAX_OUTBOX_TRACES} 局，可分别导出 .fdtrace.json。仅记录本机真人席位的选择、可见局势和结果，涵盖线上人机、多人及混合房。观战不记录。
+            启用上传后会发送本机对应的待传战报及随机风格编号。关闭后停止后续上传，已上传的数据不会自动删除。重置编号会关闭两类上传并清空个人画像，旧战报仍可手动导出。
+          </p>
+
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center', marginTop: 4 }}>
+            <button
+              type="button"
+              className="fd-peri-btn is-sm"
+              onClick={() => void handleExportTraces('offline')}
+            >
+              导出离线战报
+            </button>
+            <button type="button" className="fd-peri-btn is-sm" onClick={() => void handleExportTraces('online')}>
+              导出线上战报
+            </button>
+            <button
+              type="button"
+              className="fd-peri-btn is-sm"
+              onClick={() => void handleResetTelemetryProfile()}
+            >
+              重置匿名 ID 与个人画像
+            </button>
+            <button type="button" className="fd-peri-btn is-sm" onClick={() => void manageCloud('GET')}>查看云端数量</button>
+            <button type="button" className="fd-peri-btn is-sm" onClick={() => void manageCloud('DELETE')}>删除云端战报</button>
+          </div>
+          <small>云端战报自接收起保留 90 天，到期停止导出，按小时清理。删除覆盖本浏览器凭证下两种模式和重置编号前的记录，不追溯已发布的汇总。清除浏览器数据会丢失删除凭证。</small>
+          <span role="status">{cloudMessage}</span>
+        </fieldset>
       </div>
 
       <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 12 }}>

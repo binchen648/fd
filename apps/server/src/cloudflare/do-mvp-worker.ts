@@ -9,11 +9,13 @@ import {
 export { FdMvpDirectory };
 import { FdMvpRoom, isStorageQuotaError } from './do-mvp-room';
 export { FdMvpRoom };
+import { purgeExpiredTelemetry, handleTelemetryRequest, type TelemetryEnv } from './telemetry-routes';
 
-interface Env {
+interface Env extends TelemetryEnv {
   FD_MVP_ROOMS: MvpNamespace;
   FD_MVP_DIRECTORY: MvpNamespace;
   FD_MVP_SECRET?: string;
+  MAINTENANCE_MODE?: string;
   ASSETS: MvpFetchBinding;
 }
 
@@ -143,7 +145,61 @@ async function create(request: Request, env: Env, secret: string): Promise<Respo
 }
 
 export default {
+  async scheduled(_event: unknown, env: Env) {
+    if (env.TELEMETRY_DB) await purgeExpiredTelemetry(env.TELEMETRY_DB);
+  },
   async fetch(request: Request, env: Env): Promise<Response> {
+    // Telemetry routes bypass Durable Objects and remain active even during MAINTENANCE_MODE.
+    const telemetryResponse = await handleTelemetryRequest(request, env);
+    if (telemetryResponse) return telemetryResponse;
+
+    if (env.MAINTENANCE_MODE === "true") {
+      const html = `<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Fate/Domination 维护中</title>
+  <style>
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: grid;
+      place-items: center;
+      background: #0c0e14;
+      color: #e6d5b8;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      text-align: center;
+      padding: 24px;
+    }
+    .card {
+      max-width: 460px;
+      border: 1px solid rgba(212, 175, 55, 0.35);
+      border-radius: 12px;
+      padding: 36px 28px;
+      background: rgba(20, 24, 36, 0.85);
+    }
+    h1 { font-size: 22px; margin: 0 0 12px; color: #f0d78c; }
+    p { font-size: 14px; line-height: 1.7; margin: 0; color: #c7cbd6; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>Fate/Domination 临时维护中</h1>
+    <p>正在集中修复规则与结算问题，暂缓开放游玩。<br/>修复完成后将第一时间恢复，感谢等待。</p>
+  </div>
+</body>
+</html>`;
+
+      return new Response(html, {
+        status: 503,
+        headers: {
+          "content-type": "text/html; charset=utf-8",
+          "cache-control": "no-store",
+        },
+      });
+    }
+
     let route = '';
     try {
       const { pathname } = new URL(request.url);

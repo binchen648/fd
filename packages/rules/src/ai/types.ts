@@ -1,9 +1,17 @@
 import type { AbilityCommand, AbilityPlayerView } from '../ability/types';
 import type { MatchClientState } from '../match-session';
+import type { PlayerHabitProfileV1 } from './telemetry-types';
 
 export type AiDifficulty = 'novice' | 'standard' | 'advanced';
 export type AiArchetype = 'aggressive' | 'builder' | 'control' | 'balanced';
-export interface AiSeatConfig { difficulty: AiDifficulty; archetype?: AiArchetype }
+export interface AiSeatConfig {
+  difficulty: AiDifficulty;
+  archetype?: AiArchetype;
+  personaId?: string;
+  playbookId?: string;
+  habitProfile?: PlayerHabitProfileV1;
+  styleOverrides?: Partial<StrategyProfile>;
+}
 export interface StrategyProfile {
   aggression: number;
   manaConservation: number;
