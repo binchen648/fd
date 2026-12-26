@@ -419,7 +419,7 @@ export interface MatchInteractionWindow {
   currentMana?: number;
   variableCosts?: Array<{ name: string; min: number; max: number }>;
   /** locationId is optional presentation metadata; id remains the exact submission token. */
-  candidates?: Array<{ id: string; label: string; kind: 'card' | 'player' | 'location' | 'option'; zone?: string; locationId?: string }>;
+  candidates?: Array<{ id: string; label: string; kind: 'card' | 'player' | 'location' | 'option'; zone?: string; locationId?: string; groupKey?: string; groupLabel?: string }>;
   legalActions: LegalAction[];
   targetPurpose?: 'card_token_attachment' | 'general_target';
   template?: 'target';
@@ -3118,21 +3118,52 @@ function formatFallbackChoiceOptionLabelZh(
   return commonLabels[id] ?? id;
 }
 
-function labelCandidate(state: GameState, id: string, targetId?: string, viewerId?: string): { id: string; label: string; kind: 'card' | 'player' | 'location' | 'option'; zone?: string } {
+function labelCandidate(state: GameState, id: string, targetId?: string, viewerId?: string): { id: string; label: string; kind: 'card' | 'player' | 'location' | 'option'; zone?: string; groupKey?: string; groupLabel?: string } {
   const card = state.cards.find((candidate) => candidate.instanceId === id);
-  if (card) return { id, label: state.abilityRuntime?.pack.cards[card.definitionId]?.name ?? card.definitionId, kind: 'card', zone: card.zone };
+  if (card) {
+    const isOwn = card.ownerPlayerId === viewerId;
+    const isPublicBoard = !state.abilityRuntime?.cardState[id]?.faceDown &&
+      (card.visibility?.scope === 'public' || card.zone === 'attack_area' || card.zone === 'skill');
+    let groupKey: string | undefined;
+    let groupLabel: string | undefined;
+    if (isOwn || isPublicBoard) {
+      const owner = state.players.find((candidate) => candidate.id === card.ownerPlayerId);
+      if (owner) {
+        const masterName = owner.masterCardId
+          ? state.abilityRuntime?.pack.cards[owner.masterCardId]?.name
+          : undefined;
+        groupKey = `player:${owner.id}`;
+        groupLabel = owner.id === viewerId
+          ? `${owner.seat}号位 · 你`
+          : masterName ? `${owner.seat}号位 · ${masterName}` : `${owner.seat}号位`;
+      }
+    }
+    return {
+      id,
+      label: state.abilityRuntime?.pack.cards[card.definitionId]?.name ?? card.definitionId,
+      kind: 'card',
+      zone: card.zone,
+      ...(groupKey && groupLabel ? { groupKey, groupLabel } : {}),
+    };
+  }
   const player = state.players.find((candidate) => candidate.id === id);
   if (player) {
     const masterName = player.masterCardId
       ? state.abilityRuntime?.pack.cards[player.masterCardId]?.name
       : undefined;
-    return { id, label: masterName ? `${player.seat}号位 · ${masterName}` : `${player.seat}号位`, kind: 'player' };
+    return {
+      id,
+      label: masterName ? `${player.seat}号位 · ${masterName}` : `${player.seat}号位`,
+      kind: 'player',
+      groupKey: 'players',
+      groupLabel: '御主席位',
+    };
   }
   const location = state.map.locations.find((candidate) => candidate.id === id);
-  if (location) return { id, label: location.displayName, kind: 'location' };
+  if (location) return { id, label: location.displayName, kind: 'location', groupKey: 'locations', groupLabel: '地点' };
   if (id === COLOR_TOKEN_SITUATION_TARGET) {
     const sit = state.currentSituationCardId ? situationById.get(state.currentSituationCardId) : undefined;
-    return { id, label: sit ? `当前局势：${sit.name}` : '当前局势', kind: 'option' };
+    return { id, label: sit ? `当前局势：${sit.name}` : '当前局势', kind: 'option', groupKey: 'situation', groupLabel: '当前局势' };
   }
   const eventTarget = decodeColorTokenEventTarget(id);
   if (eventTarget) {
@@ -3151,7 +3182,7 @@ function labelCandidate(state: GameState, id: string, targetId?: string, viewerI
       const evName = state.abilityRuntime?.pack.eventCatalog?.[placement.eventCardId]?.name
         ?? eventCardById.get(placement.eventCardId)?.name
         ?? placement.eventCardId;
-      return { id, label: `事件（${locName}）：${evName}`, kind: 'option' };
+      return { id, label: `事件（${locName}）：${evName}`, kind: 'option', groupKey: 'events', groupLabel: '公开事件' };
     }
   }
   return { id, label: formatFallbackChoiceOptionLabelZh(id, targetId, state, viewerId), kind: 'option' };
@@ -3243,7 +3274,14 @@ function projectInteractionWindows(state: GameState, viewerId: string, view: Abi
           }
         }
         const option = options.find(entry => entry !== null && typeof entry === 'object' && entry.id === id && typeof entry.label === 'string' && entry.label.trim().length > 0);
-        return option ? { id, label: option.label as string, kind: 'option' as const } : labelCandidate(state, id, decisionTargetId, viewerId);
+        return option ? {
+          id,
+          label: option.label as string,
+          kind: 'option' as const,
+          ...(typeof option.groupKey === 'string' && typeof option.groupLabel === 'string'
+            ? { groupKey: option.groupKey, groupLabel: option.groupLabel }
+            : {}),
+        } : labelCandidate(state, id, decisionTargetId, viewerId);
       }),
       legalActions: view.legalActions.filter((action) => action.type === 'choose_target'),
       ...(view.pendingDecision.targetPurpose ? { targetPurpose: view.pendingDecision.targetPurpose } : {}),

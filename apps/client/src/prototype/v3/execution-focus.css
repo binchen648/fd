@@ -80,3 +80,56 @@
   background: #5b4018;
   color: #ffedc4;
 }
+
+.v3-target-group-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-bottom: 6px;
+}
+.v3-target-group-tab {
+  border: 1px solid #6fa9bc66;
+  background: rgba(18, 35, 53, 0.85);
+  color: #cbe9f4;
+  border-radius: 6px;
+  padding: 2px 8px;
+  font-size: 11px;
+  line-height: 1.4;
+  cursor: pointer;
+}
+.v3-target-group-tab.is-active {
+  border-color: #f3ca74;
+  background: #62451c99;
+  color: #ffe9ab;
+}
+.v3-target-group-tab.has-picked:not(.is-active) {
+  border-color: #8ad6ee;
+  color: #e6f8ff;
+}
+
+@keyframes v3-target-group-breathe {
+  0%, 100% {
+    box-shadow: 0 0 0 1px rgba(147, 221, 236, 0.45), 0 0 8px rgba(119, 207, 236, 0.25);
+  }
+  50% {
+    box-shadow: 0 0 0 2px rgba(243, 202, 116, 0.85), 0 0 14px rgba(243, 202, 116, 0.45);
+  }
+}
+
+.v3-opp-capsule.is-target-group-selectable,
+.v3-opp-capsule__tarot.is-target-group-selectable {
+  outline: 1px solid #93ddec;
+  animation: v3-target-group-breathe 2.2s ease-in-out infinite;
+  cursor: pointer;
+}
+.v3-opp-capsule.is-target-group-active,
+.v3-opp-capsule__tarot.is-target-group-active {
+  outline: 2px solid #f3ca74;
+  box-shadow: 0 0 0 2px rgba(243, 202, 116, 0.65), 0 0 14px rgba(243, 202, 116, 0.4);
+}
+@media (prefers-reduced-motion: reduce) {
+  .v3-opp-capsule.is-target-group-selectable,
+  .v3-opp-capsule__tarot.is-target-group-selectable {
+    animation: none;
+  }
+}
