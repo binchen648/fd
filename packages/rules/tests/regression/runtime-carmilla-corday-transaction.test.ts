@@ -38,7 +38,7 @@ function fixture(activeBlood: boolean) {
   const basics = (owner: string, power: number, count = 1) => s.cards.filter(c => c.ownerPlayerId === owner &&
     r.pack.cards[c.definitionId]?.cardType === 'basic_attack' && r.pack.cards[c.definitionId]?.cardFace.basePower === power).slice(0, count);
   const bloodSource = card('p1', blood), knife = card('p3', corday);
-  const high = basics('p1', 5)[0]!, peers = basics('p2', 3, 2);
+  const high = basics('p1', 5)[0]!, peers = [...basics('p2', 2, 1), ...basics('p2', 4, 1)];
   const regions = [activeBlood ? [] : [high, ...basics('p1', 4)], peers, [knife, ...basics('p3', 2)]];
   for (const [i, active] of regions.entries()) {
     for (const c of s.cards.filter(c => c.ownerPlayerId === 'p' + (i + 1))) {
