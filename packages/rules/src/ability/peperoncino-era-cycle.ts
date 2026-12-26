@@ -1,8 +1,9 @@
 import type { GameState } from '../schema/game';
 import { eventAffectsPlayer } from './alien-blank-earth';
-import type { AbilityEvent,AuthoringAbility,RuleNode } from './types';
+import type { AbilityEvent,AuthoringAbility,RuleNode,SafeEvent } from './types';
 import type { LocationId } from '../schema/location';
 import { getEnabledLocations } from '../core/map-engine';
+import { isLostbeltEventId, validLostbeltEventPile } from '../core/alien-lostbelt-event-pile';
 
 // Public face text from master.peperoncino.skill.s4 in the authoring archive.
 // Keep the print (including X) separate from the event's current reward/effect.
@@ -16,8 +17,8 @@ export const cycleDefinitions = {
  milk:{copies:1,vp:2,printedText:"行动阶段结束时，此战场所有未使用宝具的玩家【败北】。"},
 } as const;
 export type IndiaKind=keyof typeof cycleDefinitions;
-type RockEvent={eventCardId:string;printedVp:number;round:number};
-type CycleCard={instanceId:string;kind:IndiaKind;zone:'reserve'|'cycle'|'field'|'discard'|'removed';round?:number;locationId?:string;replacement?:RockEvent};
+type RockEvent={eventCardId:string;printedVp:number;round:number;ruleInstanceId?:string};
+type CycleCard={instanceId:string;kind:IndiaKind;zone:'reserve'|'cycle'|'field'|'discard'|'removed';round?:number;locationId?:string;replacement?:RockEvent;releasedByNitocrisBurial?:{physicalId:string;round:number}};
 export interface EraCycleState {controllerId:string;age:number;size:number;cards:CycleCard[];entryRound?:number;rockReserve?:RockEvent}
 export const indiaNames:Record<IndiaKind,string>={lotus:'\u83b2\u6c60',hunting:'\u730e\u573a',survey:'\u5b9e\u5730\u8003\u5bdf',rock:'\u795e\u4e4b\u7a7a\u5ca9',town:'\u8870\u8d25\u7684\u57ce\u9547',plain:'\u51cb\u96f6\u7684\u5e73\u539f',milk:'\u4e73\u6d77'};
 const pools:readonly IndiaKind[][]=[['lotus','hunting','survey','rock'],['lotus','hunting','survey'],['plain','town'],['milk'],[]];
@@ -112,7 +113,7 @@ export function liveIndiaPlacement(s:GameState,eventCardId:string,_locationId:Lo
  return card&&{...def,card,cycle:st};
 }
 /** The round-end producer passes the authoritative already-scored winner sets and the real pending discard list. */
-export function classifyIndiaRoundCleanup<T extends {eventCardId:string;locationId:string;victoryPoints?:number}>(
+export function classifyIndiaRoundCleanup<T extends {eventCardId:string;locationId:string;victoryPoints?:number;ruleInstanceId?:string}>(
   st:EraCycleState, round:number, recon:boolean, placements:readonly T[],
   battles:readonly {battlefieldId:string;winnerPlayerIds:readonly string[]}[]){
  const removePlacements=new Set<T>(), discardPlacements=new Set<T>();
@@ -120,8 +121,10 @@ export function classifyIndiaRoundCleanup<T extends {eventCardId:string;location
  for(const c of st.cards){
   if(c.zone!=='field'||c.round!==round)continue;
   // Expansion appends its physical placement. Another card with the same ordinary print is not this slot.
-  const e=[...placements].reverse().find(e=>e.eventCardId===publicIndiaId(c)&&e.locationId===c.locationId&&
-    (!c.replacement||e.victoryPoints===2*c.replacement.printedVp));
+  const e=c.replacement?.ruleInstanceId
+    ? placements.find(e=>e.eventCardId===c.replacement!.eventCardId&&e.ruleInstanceId===c.replacement!.ruleInstanceId)
+    : [...placements].reverse().find(e=>e.eventCardId===publicIndiaId(c)&&e.locationId===c.locationId&&
+        (!c.replacement||e.victoryPoints===2*c.replacement.printedVp));
   if(!e)continue;
   const wonHere=battles.some(b=>b.battlefieldId===e.locationId&&b.winnerPlayerIds.includes(st.controllerId));
   const plainException=c.kind==='plain'&&!c.replacement&&(recon||battles.some(b=>b.battlefieldId!==e.locationId&&b.winnerPlayerIds.includes(st.controllerId)));
@@ -144,25 +147,100 @@ export function optedIndiaRestoreIds(value:unknown):string[]|undefined{
  if(!raw)return ms?.indiaEraCycle===undefined?[]:undefined;
  if(!state||!raw.controllerId||typeof raw.controllerId!=='string'||!Array.isArray(raw.cards)||!Number.isSafeInteger(raw.size)||Number(raw.size)<0||
    !Number.isInteger(raw.age)||Number(raw.age)<1||Number(raw.age)>5||!Array.isArray(state.players)||!Array.isArray(state.cards))return;
- const owner=raw.controllerId;
+ const owner=raw.controllerId,players=state.players,nativeCards=state.cards;
  if(state.players.filter(p=>obj(p)?.id===owner&&obj(p)?.masterCardId==='master.peperoncino').length!==1||
     state.cards.filter(c=>obj(c)?.ownerPlayerId===owner&&obj(c)?.definitionId==='master.peperoncino.skill.s1').length!==1)return;
  const expected=initializeEraCycle(owner).cards,ids=new Set<string>(),physical=new Set<string>();
  const runtime=obj(state.abilityRuntime), eventCatalog=obj(obj(runtime?.pack)?.eventCatalog);
  const validRockEvent=(value:unknown)=>{const ev=obj(value);
-  return !!ev&&Object.keys(ev).length===3&&typeof ev.eventCardId==='string'&&!!obj(eventCatalog?.[ev.eventCardId])&&
+  return !!ev&&typeof ev.eventCardId==='string'&&!!obj(eventCatalog?.[ev.eventCardId])&&
+    (isLostbeltEventId(ev.eventCardId)
+      ? Object.keys(ev).length===4&&typeof ev.ruleInstanceId==='string'&&!!ev.ruleInstanceId&&Number.isSafeInteger(2*Number(ev.printedVp))
+      : Object.keys(ev).length===3&&ev.ruleInstanceId===undefined)&&
     !indiaEventDefinition(ev.eventCardId)&&Number.isSafeInteger(ev.printedVp)&&Number(ev.printedVp)>=0&&
     Number.isSafeInteger(ev.round)&&Number(ev.round)>=1&&Number(ev.round)<=Number(obj(state.round)?.roundNumber);};
  if(raw.rockReserve!==undefined&&!validRockEvent(raw.rockReserve))return;
  const fields=Array.isArray(state.eventPlacements)?state.eventPlacements:[],discard=Array.isArray(state.eventDiscardPile)?state.eventDiscardPile:[],deck=Array.isArray(state.eventDeck)?state.eventDeck:[];
+ // A dedicated card is either held by the Rock, genuinely placed, or retired.
+ // Legacy ordinary replacements retain their original definition-only contract.
+ function validDedicatedRock(value:unknown,zone:unknown,cardRound?:unknown,release?:unknown):boolean{
+  const ev=obj(value);if(!ev||typeof ev.eventCardId!=='string'||!isLostbeltEventId(ev.eventCardId))return true;
+  const pile=state!.lostbeltEventPile;
+  if(!validLostbeltEventPile(pile)||!pile.drawn.includes(ev.eventCardId))return false;
+  const matches=(x:unknown)=>obj(x)?.eventCardId===ev.eventCardId||obj(x)?.ruleInstanceId===ev.ruleInstanceId;
+  const exact=(x:unknown)=>obj(x)?.eventCardId===ev.eventCardId&&obj(x)?.ruleInstanceId===ev.ruleInstanceId;
+  const placed=fields.filter(matches),removed=(pile.removed??[]).filter(matches),retired=(pile.discarded??[]).filter(matches);
+  if(discard.some(matches)||deck.includes(ev.eventCardId)||
+     (Array.isArray(state!.eventOutsideGame)&&state!.eventOutsideGame.includes(ev.eventCardId)))return false;
+  const burialRows=Array.isArray(ms?.nitocrisBuriedEvents)?ms.nitocrisBuriedEvents:[];
+  const held=burialRows.filter(row=>matches(obj(row)?.placement));
+  if(release!==undefined){
+   // The old India slot is now terminal only for India. Actual possession
+   // belongs to the existing Egyptian burial/restore/ordinary dedicated lifecycle.
+   const mark=obj(release),currentRound=Number(obj(state!.round)?.roundNumber);
+   if(zone!=='removed'||ev.printedVp!==0||!mark||Object.keys(mark).length!==2||typeof mark.physicalId!=='string'||!mark.physicalId||
+      !Number.isSafeInteger(mark.round)||mark.round!==cardRound||Number(mark.round)>currentRound)return false;
+   if(!Array.isArray(runtime?.events))return false;
+   // Restore has reattached the full authenticated event archive. Read its
+   // append order; a reported round is a validation field, never a sort key.
+   const events=runtime.events as SafeEvent[];
+   const history=events.filter(e=>(e.type==='nitocris_event_buried'||e.type==='nitocris_buried_event_restored')&&
+     (e.details?.ruleInstanceId===ev.ruleInstanceId||e.details?.physicalId===mark.physicalId||
+      (e.details?.eventCardId===ev.eventCardId&&Number(e.details?.round)>=Number(mark.round))));
+   let current:SafeEvent|undefined,previousRound=0;
+   const seenBurials=new Set<string>();
+   for(const [index,e] of history.entries()){
+    const isBurial=e.type==='nitocris_event_buried',round=Number(e.details?.round),actor=e.playerId;
+    const def='servant.nitocris.skill.sc-nitocris-'+(isBurial?'1':'2');
+    const ability=isBurial?'sc-nitocris-1.egyptian-magic':'sc-nitocris-2.return-buried-events';
+    if(!actor||e.abilityId!==ability||e.sourceCardId!==actor+'-'+def||
+       !players.some(p=>obj(p)?.id===actor)||
+       !nativeCards.some(c=>obj(c)?.instanceId===e.sourceCardId&&obj(c)?.definitionId===def&&obj(c)?.generatedBy===undefined)||
+       !Number.isSafeInteger(round)||round<=previousRound||round>currentRound||
+       e.details?.eventCardId!==ev.eventCardId||e.details?.ruleInstanceId!==ev.ruleInstanceId||
+       e.details?.printedVp!=='0'||!e.details?.physicalId)return false;
+    if(isBurial){
+      if(current||seenBurials.has(e.details.physicalId)||(index===0&&(e.details.physicalId!==mark.physicalId||round!==mark.round)))return false;
+      seenBurials.add(e.details.physicalId);current=e;
+    }else{
+      if(!current||e.details.physicalId!==current.details?.physicalId||actor!==current.playerId)return false;
+      current=undefined;
+    }
+    previousRound=round;
+   }
+   if(!history.length)return false;
+   if(current){
+    const row=obj(held[0]),placement=obj(row?.placement);
+    return !!row&&!placed.length&&!removed.length&&!retired.length&&held.length===1&&exact(placement)&&
+      row?.physicalId===current.details?.physicalId&&row.controllerId===current.playerId&&row.sourceId===current.sourceCardId&&
+      row.round===Number(current.details?.round)&&row.printedVp===0&&placement?.victoryPoints===0&&obj(placement.visibility)?.scope==='public';
+   }
+   // After a real S2 return, ordinary dedicated cleanup may keep only drawn;
+   // it must never reattach that card to the historical Indian slot.
+   const owners=placed.length+removed.length+retired.length;
+   return !held.length&&owners<=1&&
+     [...placed,...removed,...retired].every(exact)&&(!placed.length||obj(placed[0])?.victoryPoints===0)&&
+     (owners===1||currentRound>previousRound||obj(state!.round)?.activePhase==='round_end');
+  }
+  if(held.length)return false;
+  if(zone==='field')return placed.length===1&&exact(placed[0])&&!removed.length&&!retired.length&&
+    obj(placed[0])?.victoryPoints===2*Number(ev.printedVp)&&cardRound===obj(state!.round)?.roundNumber;
+  if(zone==='discard')return !placed.length&&!removed.length&&retired.length===1&&exact(retired[0]);
+  if(zone==='removed')return !placed.length&&!retired.length&&removed.length===1&&exact(removed[0]);
+  return !placed.length&&!removed.length&&!retired.length;
+ }
+ if(raw.rockReserve!==undefined&&!validDedicatedRock(raw.rockReserve,'held'))return;
  if(raw.cards.length!==expected.length||raw.cards.filter(c=>obj(c)?.replacement!==undefined).length>1||
     raw.rockReserve!==undefined&&raw.cards.some(c=>obj(c)?.replacement!==undefined))return;
  for(const value of raw.cards){const c=obj(value);
   if(!c || typeof c.instanceId!=='string' || physical.has(c.instanceId) || !expected.some(t=>t.instanceId===c.instanceId&&t.kind===c.kind) ||
     !['reserve','cycle','field','discard','removed'].includes(String(c.zone)))return;
   physical.add(c.instanceId);
+  if(c.releasedByNitocrisBurial!==undefined&&(typeof obj(c.replacement)?.ruleInstanceId!=='string'||c.zone!=='removed'||c.locationId!==undefined))return;
   if(c.replacement!==undefined&&(!validRockEvent(c.replacement)||['reserve'].includes(String(c.zone))||c.kind==='rock'))return;
   if(c.replacement!==undefined){
+   if(!validDedicatedRock(c.replacement,c.zone,c.round,c.releasedByNitocrisBurial))return;
+   if(typeof obj(c.replacement)?.ruleInstanceId==='string')continue;
    // Ordinary event IDs identify definitions, not physical cards; the same printed event may also be in the ordinary deck.
    if(c.zone==='field'&&(!fields.some(x=>obj(x)?.eventCardId===obj(c.replacement)?.eventCardId&&
        obj(x)?.locationId===c.locationId&&obj(x)?.victoryPoints===2*Number(obj(c.replacement)?.printedVp))||

@@ -438,6 +438,8 @@ export interface PendingDecision {
   roundEndHandLimit?: { round: number };
   sharedAttackPayment?: SharedAttackPaymentContinuation;
   amakusaDeploymentEntry?: { locationId:string; round:number; terrainBid?:number };
+  /** Private Rock candidate facts; projected choice IDs intentionally reveal only board indices. */
+  indiaRockTake?: { revision:number; sources:Array<{index:number;eventCardId:string;ruleInstanceId?:string}> };
   skillUseGuard?: PendingSkillUseProtection;
   id: string; controllerId: PlayerId; target: RuleNode; candidates: string[];
   min: number; max: number; context: EffectContext; remainingEffects: RuleNode[];
