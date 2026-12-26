@@ -21,7 +21,7 @@ const definitions=[
  ['card.cardb5','servant.ibaraki',false,3,7],
  ['card.cardb6','servant.ibaraki',false,5,9],
  ['card.carda5','servant.ibaraki',false,3,7],
- ['card.cardq5','servant.kintoki',false,3,7],
+ ['card.cardq5','servant.xiangyu',false,3,7],
  ['card.x-berserker','servant.ibaraki',false,0,8],
  ['basic.preparation','servant.ereshkigal',true,1,2],
  ['basic.surveil','servant.achilles',true,1,3],

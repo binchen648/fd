@@ -50,7 +50,7 @@ it.each([true,false])('counts actual ordinary-seal victory VP toward the next re
   s.round.prioritySeat=player(actor).seat;
   if(paid) for(let i=0;i<2;i++) dispatch(table,actor,{type:'activate_ability',cardInstanceId:seal,abilityId:'command-spell.power-victory'});
   pair(actor,['card.cardb2','card.cardb1'],true);
-  pair(rival,[paid?'card.cardb5':'card.cardb2','card.cardq2'],true);
+  pair(rival,[paid?'card.cardb5':'card.cardb2','card.cardq1'],true);
   battle();
   const receipts=s.abilityRuntime!.events.filter(e=>e.type==='command_spell_victory_reward'&&e.playerId===actor);
   expect(receipts).toHaveLength(paid?2:0);
