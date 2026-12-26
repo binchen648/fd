@@ -176,6 +176,11 @@
   font-weight: 700;
   color: #f4f7ff;
   line-height: 1.15;
+  min-width: 0;
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .v3-situation-card-btn__tag {

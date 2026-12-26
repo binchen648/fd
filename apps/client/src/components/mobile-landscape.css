@@ -37,24 +37,25 @@
   display: block;
 }
 
-/* Compact floating fullscreen / landscape lock button (mobile only, top-left away from right rail toggle) */
+/* Compact floating fullscreen / landscape lock button (mobile only, top-right gap left of right rail toggle) */
 .fd-mobile-fs-btn {
   position: fixed;
-  top: max(4px, env(safe-area-inset-top));
-  left: max(8px, env(safe-area-inset-left));
+  top: max(2px, env(safe-area-inset-top));
+  right: max(124px, calc(env(safe-area-inset-right) + 124px));
+  left: auto;
   z-index: var(--v3-z-system-overlay, 94);
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 4px;
+  gap: 3px;
   min-width: 44px;
-  min-height: 32px;
-  padding: 4px 10px;
+  min-height: 20px;
+  padding: 2px 8px;
   border-radius: 999px;
   border: 1px solid rgba(228, 186, 96, 0.36);
   background: rgba(8, 11, 22, 0.78);
   color: #f4e2b8;
-  font-size: 11px;
+  font-size: 10px;
   font-weight: 600;
   line-height: 1.2;
   letter-spacing: 0.02em;
@@ -63,6 +64,11 @@
   cursor: pointer;
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
+}
+.fd-mobile-fs-btn::after {
+  content: '';
+  position: absolute;
+  inset: -6px -4px;
 }
 
 .fd-mobile-fs-btn:active {

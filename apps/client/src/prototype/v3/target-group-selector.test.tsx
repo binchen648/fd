@@ -180,4 +180,132 @@ describe('V3 target group selector (PR 3)', () => {
     expect(oppCapsule.classList.contains('is-target-group-active')).toBe(false);
     expect(container.querySelectorAll('.v3-cand-chip')).toHaveLength(3);
   });
+
+  it('highlights situation card and public event banner as selectable targets without highlighting hidden events', () => {
+    const room = createMatchRoom({
+      roomId: 'ROOM-4ZONE-HIGHLIGHT',
+      hostClientId: 'host',
+      hostName: '房主',
+      seed: 20261226,
+    });
+    room.selectSeat('host', 1);
+    room.manageBotSeat('host', 'fill_all');
+    room.startMatch('host');
+    const view = structuredClone(room.getProjection('host'));
+    const match = view.match!;
+    const selfId = view.viewer.playerId!;
+    match.priorityPlayerId = selfId;
+    match.phase = 'action';
+    match.directives = [];
+
+    match.currentSituation = {
+      id: 'situation.angra_mainyu_substance',
+      name: '安哥拉·曼纽的实质',
+      rulesText: '魔术+1',
+      manaRecovery: 1,
+      effects: [],
+      colorTokenAttribute: '力量',
+    };
+    match.currentEventPlacements = [
+      {
+        key: 'pub-ev-1',
+        locationId: 'miyama_town',
+        visibility: 'public',
+        definitionId: 'event.moon_holy_grail.stand_firm',
+        name: '寸土不让',
+        poolVp: 2,
+        colorTokenAttribute: '魔术',
+      },
+      {
+        key: 'pub-ev-same-def-other-loc',
+        locationId: 'magic_workshop',
+        visibility: 'public',
+        definitionId: 'event.moon_holy_grail.stand_firm',
+        name: '寸土不让',
+        poolVp: 1,
+      },
+      {
+        key: 'hid-ev-1',
+        locationId: 'shinto',
+        visibility: 'hidden',
+      },
+    ];
+
+    const selfSkillId = match.view.cards.find(c => c.ownerPlayerId === selfId && c.zone === 'skill')?.instanceId;
+    const pubEvCandidate = 'event_placement:0:event.moon_holy_grail.stand_firm';
+    const candidates = ['situation:current', pubEvCandidate, ...(selfSkillId ? [selfSkillId] : [])];
+    const chooseLegal = {
+      type: 'choose_target' as const,
+      decisionId: '4zone-dec:1:1',
+      min: 1,
+      max: 1,
+      candidates,
+    };
+    match.view.legalActions = [chooseLegal];
+    match.view.pendingDecision = { id: chooseLegal.decisionId, min: 1, max: 1, candidates };
+    match.interactionWindows = [
+      {
+        id: chooseLegal.decisionId,
+        kind: 'target',
+        title: '森罗万象：选择目标',
+        controllerId: selfId,
+        min: 1,
+        max: 1,
+        candidates: [
+          { id: 'situation:current', label: '当前局势：安哥拉·曼纽的实质', kind: 'option', groupKey: 'situation', groupLabel: '当前局势' },
+          { id: pubEvCandidate, label: '事件（深山町）：寸土不让', kind: 'option', groupKey: 'events', groupLabel: '公开事件' },
+          ...(selfSkillId ? [{ id: selfSkillId, label: '己方技能', kind: 'card' as const, groupKey: `player:${selfId}`, groupLabel: '1号位 · 你' }] : []),
+        ],
+        legalActions: [chooseLegal],
+      },
+    ];
+
+    const client = new RemoteMatchRoomClient({
+      clientId: 'host',
+      reconnectToken: '',
+      roomId: view.roomId,
+      httpBaseUrl: '',
+      wsBaseUrl: '',
+    });
+    client.connected = true;
+    client.projection = view;
+    vi.spyOn(client, 'subscribe').mockImplementation(() => () => {});
+
+    const { container } = render(<V3LiveRuntimeTable remoteProjection={view} remoteClient={client} />);
+
+    // 1. Situation button is selectable, has badge, and clicking toggles selection
+    const sitBtn = container.querySelector<HTMLButtonElement>('.v3-situation-card-btn')!;
+    expect(sitBtn.classList.contains('is-target-group-selectable')).toBe(true);
+    expect(sitBtn.getAttribute('data-choice')).toBe('legal');
+    expect(sitBtn.querySelector('.v3-color-token-badge')?.textContent).toBe('颜色·力量');
+
+    fireEvent.click(sitBtn);
+    expect(sitBtn.getAttribute('data-choice')).toBe('selected');
+    expect(sitBtn.classList.contains('is-target-group-active')).toBe(true);
+
+    // 2. Public event banner at miyama_town is selectable; same-definition event at magic_workshop and hidden event at shinto are NOT selectable
+    const miyamaBanner = container.querySelector<HTMLButtonElement>('.v3-loc-card[data-location-id="miyama_town"] .v3-event-banner')!;
+    const workshopBanner = container.querySelector<HTMLButtonElement>('.v3-loc-card[data-location-id="magic_workshop"] .v3-event-banner')!;
+    const hidBanner = container.querySelector<HTMLButtonElement>('.v3-loc-card[data-location-id="shinto"] .v3-event-banner')!;
+    expect(miyamaBanner.classList.contains('is-target-group-selectable')).toBe(true);
+    expect(miyamaBanner.getAttribute('data-choice')).toBe('legal');
+    expect(miyamaBanner.querySelector('.v3-color-token-badge')?.textContent).toBe('颜色·魔术');
+    expect(workshopBanner.classList.contains('is-target-group-selectable')).toBe(false);
+    expect(workshopBanner.getAttribute('data-choice')).toBeNull();
+    expect(hidBanner.classList.contains('is-target-group-selectable')).toBe(false);
+    expect(hidBanner.getAttribute('data-choice')).toBeNull();
+
+    // Clicking public event banner selects it (replacing situation since max=1)
+    fireEvent.click(miyamaBanner);
+    expect(miyamaBanner.getAttribute('data-choice')).toBe('selected');
+    expect(sitBtn.getAttribute('data-choice')).toBe('legal');
+
+    // 3. Own visible skill card in V3UnifiedSkillGrid exposes data-choice="legal"
+    if (selfSkillId) {
+      const skillEl = container.querySelector<HTMLElement>(`.v3-f05d-skill-card[data-f05d-skill-card="${selfSkillId}"]`);
+      if (skillEl) {
+        expect(skillEl.getAttribute('data-choice')).toBe('legal');
+      }
+    }
+  });
 });

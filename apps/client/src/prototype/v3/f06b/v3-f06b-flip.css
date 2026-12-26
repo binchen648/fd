@@ -183,6 +183,9 @@
   line-height: 1.3;
   letter-spacing: 0.02em;
   white-space: nowrap;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
   z-index: 3;
 }
 .v3-color-token-badge[data-attribute="力量"] { --ink: #ff998a; }
