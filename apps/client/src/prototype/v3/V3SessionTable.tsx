@@ -2399,6 +2399,7 @@ function V3SessionTableInner({
         >
           {reduceMotion ? '已减少动态' : '减少动态'}
         </button>
+        <a className="v3-proto-switcher__btn" href="?rules=flow" target="_blank" rel="noopener noreferrer" title="在新标签页查看规则">规则 ↗</a>
         {onBackToLobby && <button type="button" className="v3-proto-switcher__btn" onClick={onBackToLobby}>返回大厅</button>}
         {onDissolveRoom && <button type="button" className="v3-proto-switcher__btn" onClick={onDissolveRoom}>解散房间</button>}
         {sandboxMode && (

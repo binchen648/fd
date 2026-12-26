@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { PeripheralRulesPage } from './PeripheralRulesPage';
 import { FdPeripheralApp } from './FdPeripheralApp';
 import { loadRealCodexEntries } from './peripheral-store';
 import { loadCompiledCandidatePool } from '../v3/sandbox/roster-candidate-pool';
@@ -321,5 +322,53 @@ describe('remote room closure', () => {
       vi.unstubAllGlobals();
       if(before===null) localStorage.removeItem(key); else localStorage.setItem(key,before);
     }
+  });
+});
+
+describe('规则手册', () => {
+  function openBook() {
+    sessionStorage.removeItem('fd.handbook.v1');
+    return render(<PeripheralRulesPage onBack={vi.fn()} onStartGame={vi.fn()} />);
+  }
+
+  it('keeps excluded terrain and independent penalties separate', () => {
+    const { container } = openBook();
+    expect(screen.getAllByRole('tab')).toHaveLength(12);
+    fireEvent.click(screen.getByRole('tab', {name:/威力与结算/}));
+    const total = () => container.querySelector('.hb-scores span:last-child b')?.textContent;
+    expect(total()).toBe('14');
+    fireEvent.click(screen.getByRole('button', { name:'归家之路' }));
+    expect(total()).toBe('11');
+    fireEvent.click(screen.getByRole('button',{name:'独立减益 −1'}));
+    expect(total()).toBe('13');
+  });
+
+  it('opens the matching definition and remembers the last chapter', () => {
+    const book = openBook();
+    const search = screen.getByRole('searchbox');
+    fireEvent.change(search,{target:{value:'残留'}});
+    fireEvent.keyDown(search,{key:'Enter'});
+    expect(book.container.querySelector('details[open] summary')?.textContent).toBe('残留');
+    book.container.querySelector('details[open]')?.removeAttribute('open');
+    fireEvent.change(search,{target:{value:'残留'}});
+    fireEvent.keyDown(search,{key:'Enter'});
+    expect(book.container.querySelector('details[open] summary')?.textContent).toBe('残留');
+    book.unmount();
+    render(<PeripheralRulesPage onBack={vi.fn()} />);
+    expect(screen.getByRole('tab',{selected:true}).textContent).toContain('关键词百科');
+  });
+
+  it('distinguishes forced hidden play from voluntary hidden play', () => {
+    openBook();
+    fireEvent.click(screen.getByRole('tab',{name:/出牌与能力/}));
+    expect(screen.getByText(/先向所有玩家展示手牌，再尽可能暗置/)).toBeTruthy();
+  });
+
+  it('protects tied players at the cutoff', () => {
+    openBook();
+    fireEvent.click(screen.getByRole('tab',{name:/获取战果/}));
+    expect(screen.getByText(/5 人存活 · 你存活/)).toBeTruthy();
+    fireEvent.change(screen.getByRole('slider'), {target:{value:'11'}});
+    expect(screen.getByText(/4 人存活 · 你淘汰/)).toBeTruthy();
   });
 });
