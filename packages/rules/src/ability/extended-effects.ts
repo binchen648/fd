@@ -20,7 +20,7 @@ import { recordFirstActivationRound } from './first-activation-value';
 
 import type { GameState } from '../schema/game';
 import type { AbilityEvent, RuleNode } from './types';
-import { str } from './loader';
+import { str } from './authoring-value-readers';
 import { currentMatchDeckBottom, isChaldeasClimaxRound, swapMatchReveal } from './chaldeas-reveal';
 import { clearTransientCardTransformState } from './card-instance-state';
 import { boundPublicDiscardInfo as boundCardInfo } from './visibility';

@@ -1,5 +1,5 @@
 import type { AuthoringPack, ExecutionMode } from './types';
-import { node, nodes, str } from './loader';
+import { node, nodes, str } from './authoring-value-readers';
 
 /** Mapping capability is not evidence of application/UI integration. Preserve unresolved authoring context. */
 export function buildAuthoringAdapterReport(pack: AuthoringPack, archive: unknown, source: string) {
