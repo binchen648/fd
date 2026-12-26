@@ -203,7 +203,7 @@ import type { PendingBattleCloseDrawPlayTransaction } from './types';
 import { CHALDEAS_SWAP, matchReveal, maySwapMatchReveal } from './chaldeas-reveal';
 import { handRevealContractIssue, isRevealedHandCard, matchesRevealedHandInstance, pendingRevealedHands, validHandRevealBindings, lastHandReveal } from './revealed-hand-play';
 import { approvedAdvanceGroup, isApprovedAdvanceGroupEffect } from './advance-group-play';
-import { withPhaseReplacement, replacementId, replacementLive, replacementWasUsed, actionEndTemplate, validPhaseTemplateState, phaseSourceActive } from './phase-replacement';
+import { withPhaseReplacement, replacementId, replacementLive, replacementWasUsed, actionEndTemplate, validPhaseTemplateState, phaseSourceActive, findPhaseReplacementForAbility } from './phase-replacement';
 import { isActualLossPowerCandidate, lowerActualLossPower } from './actual-loss-power';
 import { isAcceptedBattlefieldPlacement, legacyNetherworldReturnCondition, NETHERWORLD_RETURN, supportsAnchoredLocationPlacement, supportsBattlefieldPlacement, supportsNetherworldPlacement } from './battlefield-placement';
 import { isExactVpTransferCost } from './exact-vp-transfer';
@@ -7366,7 +7366,7 @@ function canActivateWithAvailableValues(s: GameState, sourceId: string, a: Autho
     if (source.ownerPlayerId !== source.controllerPlayerId ||
         !soleOpponentAttackCloseTarget(s, source.controllerPlayerId)) return false;
   }
-  if (a.kind === 'phase_action' && replacementWasUsed(s, sourceId, a.activation.phase)) return false;
+  if (a.kind === 'phase_action' && replacementWasUsed(s, sourceId, a.activation.phase, a.id)) return false;
   if (a.effects.some(effect => effect.type === 'schedule_at_player_action_end') &&
       runtime(s).playerActionEnds?.[card(s, sourceId).controllerPlayerId] === s.round.roundNumber) return false;
   if (a.id === CHALDEAS_SWAP && !maySwapMatchReveal(s, sourceId, event)) return false;
@@ -24609,7 +24609,7 @@ export function completePlayerActionTurn(s: GameState, playerId: string): { ok: 
     (r.playerActionEnds ??= {})[playerId] = copy.round.roundNumber;
     for (const entry of due) {
       const ctx = entry.context;
-      const replacement = r.phaseAbilityReplacements?.find(candidate => candidate.id === ctx.abilityId && candidate.targetCardId === ctx.sourceCardId);
+      const replacement = findPhaseReplacementForAbility(copy, ctx.sourceCardId, ctx.abilityId);
       if (!phaseSourceActive(copy, ctx.sourceCardId, playerId) || (replacement && !replacementLive(copy, replacement))) continue;
       const template = actionEndTemplate(copy, ctx);
       if (!template) reject('invalid_state', 'Action-end template is missing');
