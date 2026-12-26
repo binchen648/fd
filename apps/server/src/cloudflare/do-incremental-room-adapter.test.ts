@@ -35,11 +35,11 @@ afterEach(() => {
   for (const db of dbs.splice(0)) db.close();
 });
 
-function loadRoom() {
+function loadRoom(seed = 20260907,randomizeInitialSeats = false) {
   const host = 'only-human', generation = 'generation-one', roomId = 'native-do-probe';
   const persistenceSecret = createOpponentCloseToOnePersistenceSecret();
   const config = {
-    roomId, hostClientId: host, seed: 20260907, manualAiSteps: true, emptySeats: true,
+    roomId, hostClientId: host, seed, manualAiSteps: true, emptySeats: true, ...(randomizeInitialSeats ? {randomizeInitialSeats:true} : {}),
     autoSkipAiHostDirectives: true, soloDefaultAiConfig: { difficulty: 'standard' as const }, persistenceSecret,
     startingMasterIds: ['master.kayneth','master.waver','master.irisviel','master.kiritsugu','master.olga-marie','master.maiya','master.gatou'],
     startingServantIds: ['servant.artoriac','servant.drake','servant.artoria-alt','servant.achilles','servant.tomoe','servant.kintoki','servant.ereshkigal'],
@@ -55,6 +55,25 @@ function loadRoom() {
 }
 
 describe('private local incremental runtime adapter', () => {
+  it('retains randomized game seats and lobby credentials through a native durable cold open', () => {
+    const {room,host,config,generation,watcher,store,key,storage}=loadRoom(4,true);
+    const expected=Object.fromEntries(room.session!.state.players.map(p=>[p.id,p.seat]));
+    expect(expected.p1).toBe(6);
+    const adapter=DoIncrementalRoomAdapter.initialize(room,store,generation);
+    const token=room.getIssuedCredential(host);
+    const before=adapter.project(generation,host,token);
+    const cold=createMatchRoom({...config,randomizeInitialSeats:false});
+    const reopened=DoIncrementalRoomAdapter.open(cold,store,generation,new DoArchiveReader(storage,key,config.roomId));
+    const after=reopened.project(generation,host,token);
+    expect(after.viewer.playerId).toBe('p1');
+    expect(Object.fromEntries(after.seats.map(s=>[s.playerId,s.seat]))).toEqual(expected);
+    expect(Object.fromEntries(after.match!.view.players.map(p=>[p.id,p.seat]))).toEqual(expected);
+    expect(after).toEqual(before);
+    const observer=reopened.project(generation,watcher.id,watcher.reconnectToken);
+    expect(observer.viewer.playerId).toBeUndefined();
+    expect(Object.fromEntries(observer.seats.map(s=>[s.playerId,s.seat]))).toEqual(expected);
+  });
+
   it('compacts exact checkpoint bytes and rejects false length or digest before restore', () => {
     const frame = { checkpoint: { id: 'checkpoint:8', label: '回合结算' }, state: { cards: Array.from({ length: 150 }, (_,i) => ({ id: i, marks: ['paid','public'] })) } };
     const encoded = compactCheckpointFrame(frame);

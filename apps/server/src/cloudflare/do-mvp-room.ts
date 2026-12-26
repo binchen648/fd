@@ -402,6 +402,7 @@ export class FdMvpRoom {
     const hostName=textField(body.hostName,'host name',100,true);
     const input: MatchRoomConfig = {
       roomId:route.roomId, seed, manualAiSteps:true, autoSkipAiHostDirectives:true,
+      randomizeInitialSeats:true,
       soloDefaultAiConfig:{difficulty:'standard'},
       persistenceSecret:derived.persistenceSecret, persistenceScope:derived.persistenceScope,
       ...(roomName !== undefined ? {roomName} : {}), ...(hostClientId !== undefined ? {hostClientId} : {}),

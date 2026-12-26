@@ -140,6 +140,8 @@ export interface MatchRoomSnapshot {
   startingMasterIds?: readonly string[];
   startingServantIds?: readonly string[];
   preserveRosterOrder?: boolean;
+  /** Saved for fresh lobbies/drafts; never causes a restored match to reassign seats. */
+  randomizeInitialSeats?: boolean;
   manualAiSteps?: boolean;
   autoSkipAiHostDirectives?: boolean;
   soloDefaultAiConfig?: AiSeatConfig;
@@ -224,6 +226,9 @@ export class MatchRoom {
   private startingMasterIds: readonly string[] | undefined;
   private startingServantIds: readonly string[] | undefined;
   private preserveRosterOrder: boolean;
+  private readonly randomizeInitialSeats: boolean;
+  /** Server-owned launch policy; used to validate unsigned lobby/draft imports. */
+  get randomizesInitialSeatsOnLaunch(): boolean { return this.randomizeInitialSeats; }
   private readonly requestedManualSteps: boolean;
   private serverSoloPacing = false;
   get manualAiSteps(): boolean { return this.session?.manualAiSteps ?? this.requestedManualSteps; }
@@ -253,6 +258,7 @@ export class MatchRoom {
     this.startingMasterIds = config.startingMasterIds?.slice();
     this.startingServantIds = config.startingServantIds?.slice();
     this.preserveRosterOrder = config.preserveRosterOrder === true;
+    this.randomizeInitialSeats = config.randomizeInitialSeats === true;
     this.requestedManualSteps = config.manualAiSteps===true;
     this.soloDefaultAiConfig = config.soloDefaultAiConfig ? validateRoomAiSeatConfig(config.soloDefaultAiConfig) : undefined;
     this.initialAutoSkipAiHostDirectives=config.autoSkipAiHostDirectives===true;
@@ -603,6 +609,7 @@ export class MatchRoom {
       ...(this.startingMasterIds ? { startingMasterIds: this.startingMasterIds } : {}),
       ...(this.startingServantIds ? { startingServantIds: this.startingServantIds } : {}),
       ...(this.preserveRosterOrder ? { preserveRosterOrder: true } : {}),
+      ...(this.randomizeInitialSeats ? { randomizeInitialSeats: true } : {}),
       humanPlayerId: primaryHuman,
       humanPlayerIds: humanPlayerIds.length ? humanPlayerIds : [primaryHuman],
       ...(manualAiSteps || Object.keys(aiSeatConfigs).length ? {aiSeatConfigs,manualAiSteps,autoSkipAiHostDirectives:this.initialAutoSkipAiHostDirectives}:{}),
@@ -743,6 +750,17 @@ export class MatchRoom {
         myDraft: own ? structuredClone(own) : null,
       };
     }
+    // Lobby seats bind credentials and roster selections to participant IDs.
+    // Once a match exists, publish the engine's actual seating without mutating
+    // that stable lobby mapping (the host and AI still control the same IDs).
+    const projectedSeats = structuredClone(this.seats);
+    if (this.session) {
+      for (const seat of projectedSeats) {
+        const gameSeat = this.session.state.players.find(p=>p.id===seat.playerId)?.seat;
+        if (gameSeat !== undefined) seat.seat = gameSeat;
+      }
+      projectedSeats.sort((a,b)=>a.seat-b.seat);
+    }
     return {
       roomId: this.roomId,
       roomName: this.roomName,
@@ -755,7 +773,7 @@ export class MatchRoom {
       },
       hostClientId: this.hostClientId,
       clients: this.clients.map(({ id, displayName, role, connected }) => ({ id, displayName, role, connected })),
-      seats: structuredClone(this.seats),
+      seats: projectedSeats,
       draft: draftProjection,
       eventPool: { selectedId: this.selectedEventPoolId, editable: this.status === 'lobby' && clientId === this.hostClientId, options: listMatchEventPools() },
       match: this.session ? this.session.projectToClientState(viewerId) : null,
@@ -784,6 +802,7 @@ export class MatchRoom {
       ...(this.startingMasterIds ? { startingMasterIds: this.startingMasterIds.slice() } : {}),
       ...(this.startingServantIds ? { startingServantIds: this.startingServantIds.slice() } : {}),
       ...(this.preserveRosterOrder ? { preserveRosterOrder: true } : {}),
+      ...(this.randomizeInitialSeats ? { randomizeInitialSeats: true } : {}),
       ...(this.manualAiSteps ? {manualAiSteps:true}:{}),
       ...(this.initialAutoSkipAiHostDirectives ? {autoSkipAiHostDirectives:true}:{}),
       ...(this.soloDefaultAiConfig ? {soloDefaultAiConfig:{...this.soloDefaultAiConfig}}:{}),
@@ -901,6 +920,7 @@ export function restoreMatchRoom(
     ...(snapshot.startingMasterIds !== undefined ? { startingMasterIds: snapshot.startingMasterIds } : {}),
     ...(snapshot.startingServantIds !== undefined ? { startingServantIds: snapshot.startingServantIds } : {}),
     ...(snapshot.preserveRosterOrder ? { preserveRosterOrder: true } : {}),
+    ...(snapshot.randomizeInitialSeats === true ? { randomizeInitialSeats: true } : {}),
     ...(snapshot.manualAiSteps ? {manualAiSteps:true}:{}),
     ...(snapshot.autoSkipAiHostDirectives ? {autoSkipAiHostDirectives:true}:{}),
     ...(snapshot.soloDefaultAiConfig ? {soloDefaultAiConfig:snapshot.soloDefaultAiConfig}:{}),
