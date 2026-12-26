@@ -1,0 +1,29 @@
+# AST 基线差分门禁
+
+本门禁比较 **Git 中的两份已提交清单**，不读取工作树里的 JSON，也不固定某次审计的数量。它与 `gate-ast-guard.test.ts` 分工：后者检查当前源码的实际命中是否与当前清单逐项匹配；差分检查防止同一 PR 同时放宽源码和清单。
+
+| 改动 | 结果 |
+| --- | --- |
+| 删除旧债、降低同键 count、仅动行号 | 通过 |
+| 新增或扩张 `legacy_baseline` / `legacy_debt`、在两种历史状态之间改名、跨门禁类别转移同一判定 | 拒绝；别处删掉同样多的条目也不能抵消 |
+| 已证明的一对一纯搬家，包括已批准的 `verified_allow` | 通过。报告逐项列旧位置 → 新位置、数量和理由 |
+| 新增 `verified_allow`、从历史条目升级、增加已批准次数，或无法证明是原批准项的迁移 | 必须有 PR diff 之外、精确到本次 HEAD 的 GitHub 审批凭据；不接受 PR 填 `approvedBy` |
+
+**搬家证据。** 首先按表达式、门禁类别、状态和数量配对，候选不唯一不得自动消费；同一删除不能抵两处新增。再读两端源码：用可信基线的 AST 扫描器核实原位置的实际命中 N→0、新位置 0→N，允许旧位置保留不再含原判定的透传包装；整个顶层函数或单一 const 箭头声明的 TypeScript 记号相同，`outer.inner` 等嵌套键还须保留相同的相对嵌套路径（允许改声明名、添加 export 和改变排版/注释）。同名、相同表达式或行号接近都不是证明。模块级搬家仅接受原文件完整内容原样迁移。复杂包装、移动和改实现混合时不猜：拆成先纯搬家后改行为。该判定**不是**跨模块依赖或业务行为等价证明，仍需正常评审、测试。
+
+**本地。** `npm run test:fast` 的纯策略合同在内存运行，不联网、不依赖远端引用。本地复核真实提交使用：
+
+```sh
+git fetch origin main
+node scripts/testing/gate-baseline-diff.mjs "$(git rev-parse origin/main)" "$(git rev-parse HEAD)"
+node --test scripts/testing/gate-baseline-git.test.mjs scripts/testing/gate-approval.test.mjs
+```
+
+CLI 退出码：0 无需新增批准；1 违规、格式/对象/历史无效或无法证明符合历史债约束；2 清单有需要独立审批的变更。浅克隆、不可用 SHA、无共同祖先或不唯一 merge-base 一律失败，无网络时可跑内存自测但不要把它当 Git 差分通过。
+
+**CI。** `Test / test` 对 main 的 PR 依赖独立只读的 `gate-policy`。该 job 完整检出事件 base、从 GitHub 获取实际 PR head 并核对 SHA；用 base 版脚本读取唯一 merge-base 与候选 HEAD 的 blobs，不执行候选代码。需要 TypeScript 时只从基线锁文件安装且禁用生命周期脚本。新增授权或改动守卫、差分脚本、CI 等治理路径时，从 GitHub API 核验当前 PR 及两种外部证据之一：非 PR 作者的仓库所有者或显式配置的受信协作者，对当前 HEAD 给出有效 APPROVED；或仓库所有者在该 PR 留下未编辑的精确单行 `/gate-approve <完整 HEAD SHA>`。普通评论、标签和 PR 内字段均无效。更换 HEAD 后须重新审批；可信审核者针对当前 HEAD 的拒绝或撤销不能靠评论覆盖。main push 仍跑原有快检；**真实差分仅作 PR 合入前门禁**，不是事后用 `before` 充当 merge-base。
+
+**维护者上线步骤（不由本 PR 变更设置）。**
+1. 在 main 保留 required `build`、`test`、过期审批失效；打开“Require review from Code Owners”并将治理路径交给可独立复核的维护者，或改用独立受保护的 required workflow。CODEOWNERS 本身不会启动保护，required check 同名也不能阻止 PR 改写 workflow。
+2. 若 PR 经常由仓库所有者创建，指定可独立审核的协作者并授予治理文件的 CODEOWNER 资格；如需接受其白名单审批，在 GitHub **Settings → Actions → Variables** 配置 `GATE_ALLOW_REVIEWERS`（逗号分隔的 GitHub 登录名）。单仓主模式也可以在独立检查 exact HEAD 后，亲自写入上述专用评论；这是仓主授权，不是假装另一个人做了复审。评论不会自动启动检查，请手工重新运行失败的 Test。评论是对单次 SHA 的授权；编辑或删除不会让已经通过的 required check 即时失效。撤销时先暂停合并，再重跑门禁或推送新 SHA；要求持续强制二人复核时应使用 GitHub 保护规则。不要让自动化代人创建批准。
+3. 首次上线时，基线没有比较器，bootstrap 只允许现有运行时、AST 扫描器、基线清单及原守卫测试保持不变；它不会从候选检出新脚本自证。首次引入的 CI 本身仍待审；必须由仓主审阅治理文件、手工发出上述当前 HEAD 专用评论，并重新运行 Test，没有凭据则红灯。后续 PR 才运行已入主线的可信比较器。GitHub 身份本身不能分辨操作账户的是人还是共用同一凭证的 Agent，应隔离审批凭证。
