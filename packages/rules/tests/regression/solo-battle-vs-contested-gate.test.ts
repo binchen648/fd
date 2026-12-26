@@ -516,13 +516,15 @@ describe('Solo battle vs contested battle gate (§12.4.5)', () => {
     expect(p1.vp).toBe(5);
   });
 
-  it('11. Controls: solo battle still yields 0 competition VP and never triggers contested-only or engaged-only effects', () => {
+  it('11. Controls: solo battle yields 0 competition VP, while an opponent with Defeat still counts as contested (competition VP > 0)', () => {
     const session = createCleanSession();
     const s = session.state;
     const p1 = player(session, 'p1');
+    const p2 = player(session, 'p2');
     p1.locationId = 'miyama_town';
+    p2.locationId = 'miyama_town';
     for (const p of s.players) {
-      if (p.id !== 'p1') p.locationId = 'recon';
+      if (p.id !== 'p1' && p.id !== 'p2') p.locationId = 'recon';
     }
     s.eventPlacements = [
       {
@@ -532,12 +534,38 @@ describe('Solo battle vs contested battle gate (§12.4.5)', () => {
         battleModifiers: [],
       },
     ];
-    const resolved = resolveBattlefield(s, {
+    // True solo -> 0 competition VP
+    p2.locationId = 'recon';
+    const soloResolved = resolveBattlefield(s, {
       battlefieldId: 'miyama_town',
       participants: [{ playerId: 'p1', totalPower: 5 }],
     }).nextState;
-    const result = resolved.battleResults.at(-1)!;
-    expect(result.competitionVpPool).toBe(0);
+    expect(soloResolved.battleResults.at(-1)!.competitionVpPool).toBe(0);
+
+    // Opponent present at miyama_town but assigned Defeat -> still contested, competitionVpPool === 2
+    p2.locationId = 'miyama_town';
+    s.abilityRuntime!.pendingPreBattleDefeats = [
+      {
+        id: 'defeat-p2-control',
+        round: s.round.roundNumber,
+        battlefieldId: 'miyama_town',
+        sourceCardId: 'control-source',
+        abilityId: 'control-ability',
+        controllerId: 'p1',
+        targetPlayerIds: ['p2'],
+      },
+    ];
+    const defeatedOpponentResolved = resolveBattlefield(s, {
+      battlefieldId: 'miyama_town',
+      participants: [
+        { playerId: 'p1', totalPower: 5 },
+        { playerId: 'p2', totalPower: 20 },
+      ],
+    }).nextState;
+    const contestedResult = defeatedOpponentResolved.battleResults.at(-1)!;
+    expect(contestedResult.winnerPlayerIds).toEqual(['p1']);
+    expect(contestedResult.excludedPlayerIds).toContain('p2');
+    expect(contestedResult.competitionVpPool).toBe(2);
   });
 
   it('12. Offline core/game-loop runBattlePhase resolves a solo battlefield and awards event VP without competition VP', () => {

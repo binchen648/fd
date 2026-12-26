@@ -266,8 +266,8 @@ function settleBattleAtLocation(
   // 计算事件牌战果
   const eventCardReward = getEventCardReward(nextState, location);
 
-  // 计算竞争战果（至少有1名对手与胜利者进行战斗）
-  const competitionReward = eligibleParticipants.length > 1 
+  // 计算竞争战果（只要存在对手即加入竞争战果，对手被赋予【败北】仍算参加竞争）
+  const competitionReward = battleParticipants.length > 1
     ? getCompetitionReward(location)
     : 0;
 
