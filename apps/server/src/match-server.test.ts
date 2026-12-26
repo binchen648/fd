@@ -115,7 +115,7 @@ function createServerFb249State() {
   } as any;
   const state = createSeededGameState({ activeSeats: [1, 2] });
   state.cards = [
-    { instanceId: FB249_SOURCE_ID, definitionId: FB249_SOURCE_DEF, ownerPlayerId: 'p1', controllerPlayerId: 'p1', zone: 'skill', visibility: { scope: 'owner_only', ownerPlayerId: 'p1' } },
+    { instanceId: FB249_SOURCE_ID, definitionId: FB249_SOURCE_DEF, ownerPlayerId: 'p1', controllerPlayerId: 'p1', zone: 'attack_area', visibility: { scope: 'public' } },
     { instanceId: 'server-p2-a', definitionId: FB249_ATTACK_DEF, ownerPlayerId: 'p2', controllerPlayerId: 'p2', zone: 'attack_area', visibility: { scope: 'public' } },
     { instanceId: 'server-p2-b', definitionId: FB249_ATTACK_DEF, ownerPlayerId: 'p2', controllerPlayerId: 'p2', zone: 'attack_area', visibility: { scope: 'public' } },
   ];
@@ -124,7 +124,7 @@ function createServerFb249State() {
   state.players[0]!.locationId = 'miyama_town';
   state.players[1]!.locationId = 'miyama_town';
   initializeAbilityRuntime(state, loaded, { seed: 4901 });
-  state.abilityRuntime!.cardState[FB249_SOURCE_ID] = { active: false, faceDown: false, playedRound: state.round.roundNumber, revealedByFaceUpPlay: true };
+  state.abilityRuntime!.cardState[FB249_SOURCE_ID] = { active: true, faceDown: false, playedRound: state.round.roundNumber, revealedByFaceUpPlay: true };
   state.abilityRuntime!.cardState['server-p2-a'] = { active: true, faceDown: false, playedRound: state.round.roundNumber };
   state.abilityRuntime!.cardState['server-p2-b'] = { active: true, faceDown: false, playedRound: state.round.roundNumber };
   return state;

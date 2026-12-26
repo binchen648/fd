@@ -69,7 +69,7 @@ function setup(): GameState {
   loaded.cards[RESIDUAL_DEF] = compiledCard(RESIDUAL_DEF, 'servant_attack', true);
   loaded.cards[PROTECTED_DEF] = compiledCard(PROTECTED_DEF);
   const state = createSeededGameState({ activeSeats: [1, 2, 3, 4] });
-  state.cards = [{ instanceId: SOURCE_ID, definitionId: SOURCE_DEF, ownerPlayerId: 'p1', controllerPlayerId: 'p1', zone: 'skill', visibility: { scope: 'public' } }];
+  state.cards = [{ instanceId: SOURCE_ID, definitionId: SOURCE_DEF, ownerPlayerId: 'p1', controllerPlayerId: 'p1', zone: 'attack_area', visibility: { scope: 'public' } }];
   state.round.activePhase = 'battle';
   state.round.prioritySeat = state.players[0]!.seat;
   state.players[0]!.locationId = 'miyama_town';
@@ -77,7 +77,7 @@ function setup(): GameState {
   state.players[2]!.locationId = 'miyama_town';
   state.players[3]!.locationId = 'shinto';
   rules.initializeAbilityRuntime(state, loaded, { seed: 4901 });
-  state.abilityRuntime!.cardState[SOURCE_ID] = { active: false, faceDown: false, playedRound: state.round.roundNumber };
+  state.abilityRuntime!.cardState[SOURCE_ID] = { active: true, faceDown: false, playedRound: state.round.roundNumber };
   return state;
 }
 
