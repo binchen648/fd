@@ -63,3 +63,11 @@ CLI 退出码：0 无需新增批准；1 违规、格式/对象/历史无效或�
 | temporary-attacks.ts | validTemporaryAttackState | 236 | 1 | `attributes . includes ( temporary . attributes [ 0 ] ! )` |
 
 **既有分类风险（只记录，未重分类）。** 旧 `printed_identity` 中五处直接调用 `getEffectiveCardAttributes`：`useCategoryForbidden:3066`、`noblePhantasmBound:5583/5598`、`settleBazettCounter:22843`、`projectAbilityState:25516`，实为动态属性读口；须后续逐项核印文和消费者决定是否迁移或调整分类，不能将该标签视为永久语义背书。本次原条目保持原状。
+
+## 事件印刷战果读取：独立第三份清单
+
+- 规则端统一查询：`getEventPrintedReward(pack, eventCardId)`（`packages/rules/src/ability/event-printed-reward.ts`），返回 fixed（含真正印刷 0）、variable（印刷 X）或 unknown。它不等于牌实体的有效战果、战果池或结算后的实得战果。原始事件定义编译、既有物理放置初始化和纯已公开展示出口的直接元数据读取只按精确登记保留。
+- `event-printed-reward-guard.test.ts` 在 test:fast 本地检查 `rules/src` 生产 TypeScript（排除测试/声明文件），包括普通、可选属性访问、字面/单文件可静态绑定的括号键、解构读取及绑定别名；不执行游戏，不扫描字符串中的业务代码，也不声称可以推断跨文件任意动态计算属性。读取键按文件、完整函数名、规范化表达式、分类精确计数。新增、多计、重复或过期登记失败，并指出替代入口。
+- 基于 #930 已合入的主线重新扫描：13 个精确注册键/21 次出现，均为 `verified_allow`，即中央读取、编译校验、既有物理事件数值初始化及公开展示；原候选的 2 个 `legacy_debt`（自然印度额外抽取数值与空岩替换记录）已由 #930 清除，现为 0。此治理候选未修改规则行为或旧两份门禁基线，不将印刷 X 当 0。
+- 第三份 `event-printed-reward-guard-baseline.json` 分类独立；历史债禁止增长/新增/理由重写，仅允许删除、缩减或同分类同理由的精确完整函数 1:1 搬运。新增/增长/提升 verified_allow 或修改已验证理由需要外部独立的 exact HEAD 权威审批，候选清单里的自证字段无效。三份清单均由受信 base 上的 Git merge-base 比较器读取不可变 blob；新策略采用后，如果分支的 merge-base 还未有第三清单或其头删除清单，直接失败并要求按新 main 更新，不用空清单冒充旧基线。
+- **首次采用**：运行时根因修复 A1/A2 应先独立验收，再从其合入基线启用治理 A3。第一次启用时，现有受信 base 的旧双策略仍执行；本候选的新比较器不能给自己 bootstrap 放行。A3 变更受保护扫描器、自测、测试分层、Git 比较器与 workflow 等路径，必须由外部维护者对确切候选 HEAD 独立审批；本地静态匹配与临时 Git 测试不构成实际 GitHub 审批。新策略合入后才由受信 base 运行第三份差分。CODEOWNERS 文件不等同于已启用仓库必需审核设置，不能自称已获实际保护或审批。

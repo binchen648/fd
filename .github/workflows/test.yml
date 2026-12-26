@@ -94,9 +94,17 @@ jobs:
             color_adoption=true
           fi
           # COLOR-ADOPTION-END
+          printed_manifest=packages/rules/tests/regression/event-printed-reward-guard-baseline.json
+          # Once the new policy is present on the trusted base, all three
+          # gate artifacts must remain regular files at the exact PR head.
+          if grep -Fq "$printed_manifest" "$policy_path"; then
+            for required in "$printed_manifest" packages/rules/tests/regression/event-printed-reward-guard.ts packages/rules/tests/regression/event-printed-reward-guard.test.ts; do
+              [[ "$(git ls-tree "$HEAD_SHA" -- "$required")" =~ ^100(644|755)[[:space:]]blob[[:space:]] ]]
+            done
+          fi
           # Move proof may need TypeScript; install exclusively from trusted base
           # lockfile, with lifecycle scripts disabled.
-          if ! git diff --quiet "$merge_base" "$HEAD_SHA" -- packages/rules/tests/regression/gate-ast-guard-baseline.json "$color_manifest"; then
+          if ! git diff --quiet "$merge_base" "$HEAD_SHA" -- packages/rules/tests/regression/gate-ast-guard-baseline.json "$color_manifest" "$printed_manifest"; then
             npm ci --ignore-scripts --prefer-offline --no-audit --no-fund
           fi
           set +e
@@ -110,7 +118,7 @@ jobs:
           esac
           # Policy changes themselves require external approval. The baseline JSON
           # is intentionally NOT in this list: proven moves do not need reapproval.
-          if ! git diff --quiet "$merge_base" "$HEAD_SHA" -- .github scripts/testing scripts/tests/gate-baseline-diff.test.ts package.json package-lock.json vitest.config.ts packages/rules/tests/regression/gate-ast-guard.ts packages/rules/tests/regression/gate-ast-guard.test.ts packages/rules/tests/regression/color-token-attribute-guard.ts packages/rules/tests/regression/color-token-attribute-guard.test.ts packages/rules/tests/regression/formal-pack-gate-contracts.test.ts 'packages/rules/tests/regression/*writer-boundary.test.ts' packages/rules/tests/regression/victory-point-gate-guard.test.ts; then
+          if ! git diff --quiet "$merge_base" "$HEAD_SHA" -- .github scripts/testing scripts/tests/gate-baseline-diff.test.ts package.json package-lock.json vitest.config.ts packages/rules/tests/regression/gate-ast-guard.ts packages/rules/tests/regression/gate-ast-guard.test.ts packages/rules/tests/regression/color-token-attribute-guard.ts packages/rules/tests/regression/color-token-attribute-guard.test.ts packages/rules/tests/regression/event-printed-reward-guard.ts packages/rules/tests/regression/event-printed-reward-guard.test.ts packages/rules/tests/regression/formal-pack-gate-contracts.test.ts 'packages/rules/tests/regression/*writer-boundary.test.ts' packages/rules/tests/regression/victory-point-gate-guard.test.ts; then
             approval_required=true
           fi
           if [[ "$color_adoption" == true ]]; then
