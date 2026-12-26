@@ -4,6 +4,8 @@
 /scripts/testing/ @binchen648
 /packages/rules/tests/regression/gate-ast-guard.ts @binchen648
 /packages/rules/tests/regression/gate-ast-guard.test.ts @binchen648
+/packages/rules/tests/regression/color-token-attribute-guard.ts @binchen648
+/packages/rules/tests/regression/color-token-attribute-guard.test.ts @binchen648
 /packages/rules/tests/regression/formal-pack-gate-contracts.test.ts @binchen648
 /packages/rules/tests/regression/*writer-boundary.test.ts @binchen648
 /packages/rules/tests/regression/victory-point-gate-guard.test.ts @binchen648

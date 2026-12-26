@@ -1,7 +1,7 @@
 import ts from 'typescript';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
-import { normalize } from './gate-ast-guard';
+import { normalize } from './gate-ast-guard.ts';
 
 export type AttrGuardCategory = 'hardcoded-attribute-predicate' | 'raw-attribute-membership';
 export type AttrGuardStatus = 'printed_identity' | 'deferred_topic' | 'non_card_constant';
@@ -25,17 +25,6 @@ const COMPARISONS = new Set([
   ts.SyntaxKind.EqualsEqualsEqualsToken,
   ts.SyntaxKind.ExclamationEqualsToken,
   ts.SyntaxKind.ExclamationEqualsEqualsToken,
-]);
-const SAFE_COLOR_TOKEN_HELPERS = new Set([
-  'sameColorTokenAttribute',
-  'effectiveSourceAttribute',
-  'cardMatchesSourceAttribute',
-  'anyCardAttrMatchesSource',
-  'placementMatchesAttribute',
-  'mapReplaceableAttribute',
-  'mapReplaceableAttributes',
-  'isColorTokenReplaceableAttribute',
-  'normalizeColorTokenAttribute',
 ]);
 const EXCLUDED_FILES = new Set(['loader.ts', 'executable-card-pack.ts', 'color-token.ts']);
 
@@ -106,48 +95,66 @@ function isObjectIsCall(node: ts.CallExpression): boolean {
   );
 }
 
-function insideSafeHelperCall(node: ts.Node): boolean {
-  for (let p: ts.Node | undefined = node.parent; p; p = p.parent) {
-    if (ts.isCallExpression(p) && ts.isIdentifier(p.expression) && SAFE_COLOR_TOKEN_HELPERS.has(p.expression.text)) {
-      return true;
-    }
-  }
-  return false;
+type StaticAliases = ReadonlyMap<ts.Symbol, readonly string[]>;
+type SymbolLookup = (identifier: ts.Identifier) => ts.Symbol | undefined;
+
+// Bind lexical names in a single in-memory file. Do not resolve external
+// imports/libraries or execute runtime code simply to identify aliases.
+function symbolLookup(file: string, source: ts.SourceFile): SymbolLookup {
+  const program = ts.createProgram([file], { noLib: true, noResolve: true }, {
+    getSourceFile: (name) => name === file ? source : undefined,
+    getDefaultLibFileName: () => '',
+    writeFile: () => {},
+    getCurrentDirectory: () => '',
+    getDirectories: () => [],
+    fileExists: (name) => name === file,
+    readFile: (name) => name === file ? source.text : undefined,
+    getCanonicalFileName: (name) => name,
+    useCaseSensitiveFileNames: () => true,
+    getNewLine: () => '\n',
+  });
+  const checker = program.getTypeChecker();
+  return (identifier) => checker.getSymbolAtLocation(identifier);
 }
 
-type StaticAliases = ReadonlyMap<string, ReadonlyMap<string, readonly string[]>>;
-
-function staticValues(node: ts.Node, values: StaticAliases): string[] {
+function staticValues(node: ts.Node, values: StaticAliases, lookup: SymbolLookup): string[] {
   const n = unwrap(node);
   const direct = literal(n);
   if (direct !== undefined) return [direct];
-  if (ts.isIdentifier(n)) return [...(values.get(n.text)?.get(enclosingFunction(n)) ?? [])];
-  if (ts.isArrayLiteralExpression(n)) return n.elements.flatMap((el) => staticValues(el, values));
+  if (ts.isIdentifier(n)) {
+    const symbol = lookup(n);
+    return symbol ? [...(values.get(symbol) ?? [])] : [];
+  }
+  if (ts.isArrayLiteralExpression(n)) return n.elements.flatMap((el) => staticValues(el, values, lookup));
   if (ts.isNewExpression(n) && ts.isIdentifier(n.expression) && n.expression.text === 'Set' && n.arguments?.length === 1) {
-    return staticValues(n.arguments[0]!, values);
+    return staticValues(n.arguments[0]!, values, lookup);
   }
   return [];
 }
 
-function comparedAttrLiterals(node: ts.Node, aliases: StaticAliases): string[] {
+function comparedAttrLiterals(node: ts.Node, aliases: StaticAliases, lookup: SymbolLookup): string[] {
   if (ts.isBinaryExpression(node) && COMPARISONS.has(node.operatorToken.kind)) {
-    return [...staticValues(node.left, aliases), ...staticValues(node.right, aliases)];
+    return [...staticValues(node.left, aliases, lookup), ...staticValues(node.right, aliases, lookup)];
   }
-  if (ts.isCaseClause(node)) return staticValues(node.expression, aliases);
+  if (ts.isCaseClause(node)) return staticValues(node.expression, aliases, lookup);
   if (ts.isCallExpression(node)) {
-    if (isObjectIsCall(node)) return node.arguments.flatMap((arg) => staticValues(arg, aliases));
+    if (isObjectIsCall(node)) return node.arguments.flatMap((arg) => staticValues(arg, aliases, lookup));
     const call = unwrap(node.expression);
     if (ts.isPropertyAccessExpression(call) || ts.isElementAccessExpression(call)) {
       const op = member(call);
       if (!['includes', 'some', 'has', 'indexOf'].includes(op ?? '')) return [];
-      return [...staticValues(call.expression, aliases), ...node.arguments.flatMap((arg) => staticValues(arg, aliases))];
+      return [...staticValues(call.expression, aliases, lookup), ...node.arguments.flatMap((arg) => staticValues(arg, aliases, lookup))];
     }
   }
   return [];
 }
 
-function isRawAttributeCollectionAccess(node: ts.Node): boolean {
+function isRawAttributeCollectionAccess(node: ts.Node, aliases: ReadonlySet<ts.Symbol>, lookup: SymbolLookup): boolean {
   const n = unwrap(node);
+  if (ts.isIdentifier(n)) {
+    const symbol = lookup(n);
+    return symbol !== undefined && aliases.has(symbol);
+  }
   if (ts.isCallExpression(n) && ts.isIdentifier(n.expression) && n.expression.text === 'getEffectiveCardAttributes') {
     return true;
   }
@@ -156,6 +163,7 @@ function isRawAttributeCollectionAccess(node: ts.Node): boolean {
 
 export function scanAttributeSource(file: string, text: string): AttrFinding[] {
   const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
+  const lookup = symbolLookup(file, source);
   const result: AttrFinding[] = [];
   const seen = new Set<string>();
 
@@ -174,27 +182,29 @@ export function scanAttributeSource(file: string, text: string): AttrFinding[] {
   };
   collect(source);
 
-  const literalAliases = new Map<string, Map<string, string[]>>();
+  const literalAliases = new Map<ts.Symbol, string[]>();
+  const rawCollections = new Set<ts.Symbol>();
+  // Conservative union across assignments to the same lexical binding, never
+  // across a shadowing parameter or block-local declaration.
   let changed = true;
   while (changed) {
     changed = false;
     for (const declaration of declarations) {
-      const scope = enclosingFunction(declaration);
-      const rememberLiterals = (name: string, items: readonly string[]) => {
-        if (items.length === 0) return;
-        const scopes = literalAliases.get(name) ?? new Map<string, string[]>();
-        const old = scopes.get(scope) ?? [];
-        const all = [...new Set([...old, ...items])];
-        if (all.length !== old.length) {
-          scopes.set(scope, all);
-          literalAliases.set(name, scopes);
-          changed = true;
-        }
-      };
       const name = ts.isBinaryExpression(declaration) ? declaration.left : declaration.name;
       const initializer = ts.isBinaryExpression(declaration) ? declaration.right : declaration.initializer;
-      if (ts.isIdentifier(name) && initializer) {
-        rememberLiterals(name.text, staticValues(initializer, literalAliases));
+      if (!ts.isIdentifier(name) || !initializer) continue;
+      const symbol = lookup(name);
+      if (!symbol) continue;
+      const items = staticValues(initializer, literalAliases, lookup);
+      const old = literalAliases.get(symbol) ?? [];
+      const all = [...new Set([...old, ...items])];
+      if (all.length !== old.length) {
+        literalAliases.set(symbol, all);
+        changed = true;
+      }
+      if (!rawCollections.has(symbol) && isRawAttributeCollectionAccess(initializer, rawCollections, lookup)) {
+        rawCollections.add(symbol);
+        changed = true;
       }
     }
   }
@@ -218,27 +228,24 @@ export function scanAttributeSource(file: string, text: string): AttrFinding[] {
   };
 
   const visit = (node: ts.Node) => {
-    if (!insideSafeHelperCall(node)) {
-      if (ts.isBinaryExpression(node) || ts.isCaseClause(node) || ts.isCallExpression(node)) {
-        const vals = comparedAttrLiterals(node, literalAliases);
-        if (vals.some((v) => FD_ATTRIBUTES.has(v))) {
-          add(node, 'hardcoded-attribute-predicate');
-        } else if (ts.isCallExpression(node)) {
-          const call = unwrap(node.expression);
-          if (
-            (ts.isPropertyAccessExpression(call) || ts.isElementAccessExpression(call)) &&
-            member(call) === 'includes' &&
-            isRawAttributeCollectionAccess(call.expression) &&
-            node.arguments.length === 1 &&
-            !ts.isStringLiteralLike(unwrap(node.arguments[0]!))
-          ) {
-            // Literal-free raw attribute comparison (e.g. getEffectiveCardAttributes(s, id).includes(attrVar))
-            const fnText = node.getText(source);
-            if (!fnText.includes('sameColorTokenAttribute')) {
-              add(node, 'raw-attribute-membership');
-            }
-          }
-        }
+    // Shared calls are valid, but their argument subexpressions are still
+    // inspected. Comments and ancestor helper names grant no exemption.
+    if (ts.isBinaryExpression(node) || ts.isCaseClause(node) || ts.isCallExpression(node)) {
+      // A raw collection and nonliteral membership argument is the more
+      // specific category even when lexical alias resolution knows that value.
+      // Direct literal predicates keep their hardcoded category.
+      const call = ts.isCallExpression(node) ? unwrap(node.expression) : undefined;
+      if (
+        ts.isCallExpression(node) && call &&
+        (ts.isPropertyAccessExpression(call) || ts.isElementAccessExpression(call)) &&
+        member(call) === 'includes' &&
+        isRawAttributeCollectionAccess(call.expression, rawCollections, lookup) &&
+        node.arguments.length === 1 &&
+        !ts.isStringLiteralLike(unwrap(node.arguments[0]!))
+      ) {
+        add(node, 'raw-attribute-membership');
+      } else if (comparedAttrLiterals(node, literalAliases, lookup).some((v) => FD_ATTRIBUTES.has(v))) {
+        add(node, 'hardcoded-attribute-predicate');
       }
     }
     ts.forEachChild(node, visit);
@@ -263,18 +270,32 @@ export function scanAbilityAttributeRuntime(root: string): AttrFinding[] {
 const key = (item: Pick<AttrFinding, 'file' | 'function' | 'normalizedExpression' | 'category'>) =>
   `${item.file}\0${item.function}\0${item.normalizedExpression}\0${item.category}`;
 
+const ENTRY_KEYS = new Set(['file', 'function', 'normalizedExpression', 'category', 'count', 'baselineLine', 'status', 'reason']);
+const VALID_CATEGORIES: readonly AttrGuardCategory[] = ['hardcoded-attribute-predicate', 'raw-attribute-membership'];
+const VALID_STATUSES: readonly AttrGuardStatus[] = ['printed_identity', 'deferred_topic', 'non_card_constant'];
+function validEntry(entry: AttrBaselineEntry): boolean {
+  return !!entry && Object.keys(entry).every(k => ENTRY_KEYS.has(k)) &&
+    [entry.file, entry.function, entry.normalizedExpression, entry.reason].every(v => typeof v === 'string' && !!v.trim()) &&
+    /^ability\/(?:[\w.-]+\/)*[\w.-]+\.ts$/.test(entry.file) && !entry.file.split('/').some(part => part === '..' || part === '.') &&
+    VALID_CATEGORIES.includes(entry.category) && VALID_STATUSES.includes(entry.status) &&
+    Number.isSafeInteger(entry.count) && entry.count > 0 &&
+    (entry.baselineLine === undefined || (Number.isSafeInteger(entry.baselineLine) && entry.baselineLine > 0));
+}
+
 export function compareAttributeGuard(findings: readonly AttrFinding[], baseline: readonly AttrBaselineEntry[]): string[] {
   const errors: string[] = [];
+  if (!Array.isArray(baseline)) return ['颜色门禁白名单必须是数组'];
   const counts = new Map<string, number>();
   const entryByKey = new Map<string, AttrBaselineEntry>();
 
   for (const entry of baseline) {
+    if (!validEntry(entry)) {
+      errors.push('Invalid color-token baseline identity, status, count or reason: ' + JSON.stringify(entry));
+      continue;
+    }
     const k = key(entry);
     if (entryByKey.has(k)) {
       errors.push(`白名单重复登记：${entry.file} / ${entry.function} / ${entry.normalizedExpression}`);
-    }
-    if (!entry.reason.trim()) {
-      errors.push(`白名单缺少理由：${entry.file} / ${entry.function} / ${entry.normalizedExpression}`);
     }
     entryByKey.set(k, entry);
   }
@@ -299,7 +320,7 @@ export function compareAttributeGuard(findings: readonly AttrFinding[], baseline
     }
   }
 
-  for (const entry of baseline) {
+  for (const entry of entryByKey.values()) {
     const actual = foundCounts.get(key(entry)) ?? 0;
     if (actual < entry.count) {
       errors.push(
