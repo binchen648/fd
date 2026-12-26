@@ -2,13 +2,14 @@ name = "fate-domination"
 main = "apps/server/src/cloudflare/do-mvp-worker.ts"
 compatibility_date = "2026-06-01"
 compatibility_flags = ["nodejs_compat"]
-workers_dev = true
+workers_dev = false
 
 [assets]
 directory = "./apps/client/dist"
 binding = "ASSETS"
 not_found_handling = "single-page-application"
-run_worker_first = ["/rooms", "/rooms/*", "/event-pools", "/api", "/api/*", "/health", "/internal/*"]
+# run_worker_first = ["/rooms", "/rooms/*", "/event-pools", "/api", "/api/*", "/health", "/internal/*"]
+run_worker_first = true
 
 [observability]
 enabled = true
@@ -32,6 +33,24 @@ new_sqlite_classes = ["FdMvpRoom", "FdMvpDirectory"]
 [alias]
 "@fd/rules/match-room" = "./packages/rules/src/match-room.ts"
 "@fd/rules/match-session" = "./packages/rules/src/match-session.ts"
+"@fd/rules/ai" = "./packages/rules/src/ai/index.ts"
 "@fd/content" = "./packages/content/dist/index.js"
 "@fd/content/rules" = "./packages/content/dist/rules-api.js"
 "@fd/game-contracts" = "./packages/game-contracts/dist/index.js"
+
+[vars]
+MAINTENANCE_MODE = "false"
+
+[[d1_databases]]
+binding = "TELEMETRY_DB"
+database_name = "fd-telemetry"
+database_id = "af878692-b229-4820-82f4-6f965ca683d1"
+migrations_dir = "apps/server/src/cloudflare/migrations"
+
+[triggers]
+crons = ["17 * * * *"]
+
+[[ratelimits]]
+name = "TELEMETRY_LIMIT"
+namespace_id = "20261227"
+simple = { limit = 60, period = 60 }

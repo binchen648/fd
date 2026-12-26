@@ -1,3 +1,4 @@
+import { validatePlayerHabitProfile } from './ai/telemetry-types';
 import {
   COLOR_TOKEN_SITUATION_TARGET, decodeColorTokenEventTarget,
   isColorTokenReplaceableAttribute, mapCombatModifierRulesByColorToken,
@@ -265,6 +266,8 @@ export interface MatchSessionConfig {
   maxActionsPerPlayer?: number;
   aiPolicy?: AiPolicy;
   aiSeatConfigs?: Record<string,AiSeatConfig>;
+  /** Set by the offline adapter. Never infer from stepping mode or snapshot contents. */
+  localHabits?: boolean;
   autoSkipAiHostDirectives?: boolean;
   manualAiSteps?: boolean;
   /** Server/local-host persistence secret; never serialized inside MatchSessionSnapshot. */
@@ -373,7 +376,7 @@ export interface AiStepResult {
   dialogue?: string;
 }
 
-function normalizeAiSeatConfigs(value: unknown): Record<string,AiSeatConfig> {
+function normalizeAiSeatConfigs(value: unknown, localHabits = false): Record<string,AiSeatConfig> {
   const out: Record<string,AiSeatConfig> = {};
   if (value === undefined) return out;
   if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('Invalid AI seat settings');
@@ -382,7 +385,14 @@ function normalizeAiSeatConfigs(value: unknown): Record<string,AiSeatConfig> {
     const {difficulty,archetype}=raw as AiSeatConfig;
     if (!['novice','standard','advanced'].includes(difficulty) ||
         (archetype !== undefined && !['aggressive','builder','control','balanced'].includes(archetype))) throw new Error('Invalid AI seat setting');
-    out[id]={difficulty,...(archetype ? {archetype} : {})};
+    const {habitProfile} = raw as AiSeatConfig;
+    if (habitProfile !== undefined) {
+      const checked = validatePlayerHabitProfile(habitProfile);
+      if (!localHabits || !checked.ok) throw new Error('Invalid inline AI habitProfile');
+      out[id]={difficulty,...(archetype ? {archetype} : {}),habitProfile:checked.value};
+    } else {
+      out[id]={difficulty,...(archetype ? {archetype} : {})};
+    }
   }
   return out;
 }
@@ -3534,7 +3544,7 @@ export class MatchSession {
     this.persistenceScope = config.persistenceScope ?? createOpponentCloseToOnePersistenceScope();
     this.restorePackKind = config.restorePackKind ?? 'production_executable';
     this.offlineReplaySnapshots = config.offlineReplaySnapshots === 'none' ? 'none' : undefined;
-    this.aiSeatConfigs=normalizeAiSeatConfigs(config.aiSeatConfigs);
+    this.aiSeatConfigs=normalizeAiSeatConfigs(config.aiSeatConfigs, config.localHabits === true);
     if (Object.keys(this.aiSeatConfigs).some(id=>this.humanPlayerIds.includes(id))) throw new Error('AI rules cannot control a human seat');
     this.autoSkipAiHostDirectives=config.autoSkipAiHostDirectives===true;
     this.manualAiSteps=config.manualAiSteps===true;
@@ -9190,6 +9200,7 @@ export function restoreMatchSession(
   config: Pick<MatchSessionConfig, 'persistenceSecret' | 'persistenceScope' | 'restorePackKind'> = {},
   reconcileReplayTrust = true,
   inputSource: MatchSnapshotInputSource = 'in_process',
+  environment?: 'local_offline',
 ): MatchSession {
   if (snapshot.version !== 1) throw new Error(`Unsupported MatchSession snapshot version: ${snapshot.version}`);
   const offlineReplay = snapshot.offlineReplaySnapshots === 'none';
@@ -9332,7 +9343,8 @@ export function restoreMatchSession(
   const latestAiToggle=[...snapshot.logs].reverse().find(entry=>entry.type==='solo_ai_host_skip_changed')?.payload?.enabled;
   const session = new MatchSession({
     seed: snapshot.seed, eventPoolId,
-    ...(soloAiSeatConfigs !== undefined ? {aiSeatConfigs:normalizeAiSeatConfigs(soloAiSeatConfigs),autoSkipAiHostDirectives:typeof latestAiToggle==='boolean' ? latestAiToggle : opening?.soloAiSkipHost===true,manualAiSteps:opening?.soloAiManual===true} : {}),
+    localHabits: environment === 'local_offline',
+    ...(soloAiSeatConfigs !== undefined ? {aiSeatConfigs:soloAiSeatConfigs as Record<string,AiSeatConfig>,autoSkipAiHostDirectives:typeof latestAiToggle==='boolean' ? latestAiToggle : opening?.soloAiSkipHost===true,manualAiSteps:opening?.soloAiManual===true} : {}),
     humanPlayerId: snapshot.humanPlayerId,
     humanPlayerIds: snapshot.humanPlayerIds ?? [snapshot.humanPlayerId],
     maxActionsPerPlayer: snapshot.maxActionsPerPlayer,

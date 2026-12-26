@@ -7,13 +7,18 @@ import type {
   LocalAiStepOutcome,
   LocalRoomCreateOptions,
   LocalRoomRuntime,
+  LocalRoomTelemetryRestoreOptions,
 } from './local-room-runtime';
+import type { LocalTelemetryEvent } from './local-trace-recorder';
 import {
   defaultLocalRoomSaveStore,
   type LocalRoomSaveStore,
   type LocalSaveMeta,
 } from './local-room-storage';
 import type { LocalWorkerRequest, LocalWorkerResponse } from './local-room.worker';
+import { defaultOutboxSink, type TraceSink } from './telemetry-sink';
+import { defaultTelemetryStorage, type LocalTelemetryStorage } from './telemetry-storage';
+import { flushTelemetryOutbox } from './telemetry-uploader';
 import type {
   LocalAiSpeed,
   RoomAiCue,
@@ -98,7 +103,7 @@ export async function createInProcessLocalTransport(): Promise<LocalWorkerTransp
           return;
         case 'init_restore':
           try {
-            runtime = RuntimeCtor.restore(req.snapshot);
+            runtime = RuntimeCtor.restore(req.snapshot, req.telemetry);
             deliver({
               id: req.id,
               type: 'ready',
@@ -131,27 +136,42 @@ export async function createInProcessLocalTransport(): Promise<LocalWorkerTransp
             });
             return;
           }
-          deliver({
-            id: req.id,
-            type: 'dispatch_result',
-            result: runtime.dispatch(req.message),
-          });
+          {
+            const result = runtime.dispatch(req.message);
+            const telemetryEvents = runtime.drainTelemetryEvents();
+            deliver({
+              id: req.id,
+              type: 'dispatch_result',
+              result,
+              ...(telemetryEvents.length > 0 ? { telemetryEvents } : {}),
+            });
+          }
           return;
         case 'step_ai':
           if (!runtime) return;
-          deliver({
-            id: req.id,
-            type: 'ai_step_result',
-            outcome: runtime.stepAi(),
-          });
+          {
+            const outcome = runtime.stepAi();
+            const telemetryEvents = runtime.drainTelemetryEvents();
+            deliver({
+              id: req.id,
+              type: 'ai_step_result',
+              outcome,
+              ...(telemetryEvents.length > 0 ? { telemetryEvents } : {}),
+            });
+          }
           return;
         case 'step_ai_batch':
           if (!runtime) return;
-          deliver({
-            id: req.id,
-            type: 'ai_batch_result',
-            outcome: runtime.stepAiBatch({ maxSteps: req.maxSteps, budgetMs: req.budgetMs }),
-          });
+          {
+            const outcome = runtime.stepAiBatch({ maxSteps: req.maxSteps, budgetMs: req.budgetMs });
+            const telemetryEvents = runtime.drainTelemetryEvents();
+            deliver({
+              id: req.id,
+              type: 'ai_batch_result',
+              outcome,
+              ...(telemetryEvents.length > 0 ? { telemetryEvents } : {}),
+            });
+          }
           return;
         case 'tick_draft':
           if (!runtime) {
@@ -181,10 +201,13 @@ export async function createInProcessLocalTransport(): Promise<LocalWorkerTransp
             return;
           }
           try {
+            const encoded = encodeLocalRoomSnapshot(runtime.exportSnapshot());
+            const telemetryEvents = runtime.drainTelemetryEvents();
             deliver({
               id: req.id,
               type: 'encoded_snapshot',
-              encoded: encodeLocalRoomSnapshot(runtime.exportSnapshot()),
+              encoded,
+              ...(telemetryEvents.length > 0 ? { telemetryEvents } : {}),
             });
           } catch (err) {
             deliver({
@@ -219,6 +242,8 @@ export async function createInProcessLocalTransport(): Promise<LocalWorkerTransp
 
 export interface LocalRoomSessionOptions {
   saveStore?: LocalRoomSaveStore;
+  telemetryStorage?: LocalTelemetryStorage;
+  outboxSink?: TraceSink;
   transport?: LocalWorkerTransport;
   aiSpeed?: LocalAiSpeed;
   /** Override step delay (ms) for deterministic fast tests. */
@@ -230,7 +255,7 @@ export interface LocalRoomSessionOptions {
 
 type InitSpec =
   | { kind: 'create'; options: LocalRoomCreateOptions }
-  | { kind: 'restore'; snapshot: MatchRoomSnapshot };
+  | { kind: 'restore'; snapshot: MatchRoomSnapshot; telemetry?: LocalRoomTelemetryRestoreOptions };
 
 /**
  * Local offline room driver.
@@ -246,6 +271,8 @@ export class LocalRoomSession implements RoomSession {
 
   private readonly initSpec: InitSpec;
   private readonly saveStore: LocalRoomSaveStore;
+  private readonly telemetryStorage: LocalTelemetryStorage;
+  private readonly outboxSink: TraceSink;
   private readonly autoSave: boolean;
   private readonly batchAiSteps: boolean;
   private readonly customTransport?: LocalWorkerTransport;
@@ -292,6 +319,8 @@ export class LocalRoomSession implements RoomSession {
     this.clientId =
       initSpec.kind === 'create' ? initSpec.options.hostClientId : initSpec.snapshot.hostClientId;
     this.saveStore = options.saveStore ?? defaultLocalRoomSaveStore;
+    this.telemetryStorage = options.telemetryStorage ?? defaultTelemetryStorage;
+    this.outboxSink = options.outboxSink ?? defaultOutboxSink;
     this.customTransport = options.transport;
     this.aiSpeed = options.aiSpeed ?? 1;
     this.fixedAiStepDelayMs = options.aiStepDelayMs;
@@ -349,7 +378,12 @@ export class LocalRoomSession implements RoomSession {
     if (this.initSpec.kind === 'create') {
       this.transport.postMessage({ id, type: 'init_create', options: this.initSpec.options });
     } else {
-      this.transport.postMessage({ id, type: 'init_restore', snapshot: this.initSpec.snapshot });
+      this.transport.postMessage({
+        id,
+        type: 'init_restore',
+        snapshot: this.initSpec.snapshot,
+        ...(this.initSpec.telemetry ? { telemetry: this.initSpec.telemetry } : {}),
+      });
     }
 
     return this.connectPromise;
@@ -462,6 +496,7 @@ export class LocalRoomSession implements RoomSession {
         return;
       }
       case 'dispatch_result': {
+        this.processTelemetryEvents(response.telemetryEvents);
         const { result } = response;
         if (result.kind === 'error') {
           this.emit({
@@ -519,11 +554,13 @@ export class LocalRoomSession implements RoomSession {
         return;
       }
       case 'ai_step_result': {
+        this.processTelemetryEvents(response.telemetryEvents);
         const outcome = response.outcome;
         this.handleAiOutcome(outcome, outcome.cue ? [outcome.cue] : []);
         return;
       }
       case 'ai_batch_result': {
+        this.processTelemetryEvents(response.telemetryEvents);
         const outcome = response.outcome;
         const cues = outcome.cues ?? (outcome.cue ? [outcome.cue] : []);
         this.handleAiOutcome(outcome, cues);
@@ -550,6 +587,7 @@ export class LocalRoomSession implements RoomSession {
         return;
       }
       case 'encoded_snapshot': {
+        this.processTelemetryEvents(response.telemetryEvents);
         const pending = this.pendingSnapshots.get(response.id);
         if (pending) {
           this.pendingSnapshots.delete(response.id);
@@ -791,6 +829,24 @@ export class LocalRoomSession implements RoomSession {
     });
   }
 
+  private telemetryQueue = Promise.resolve();
+
+  private processTelemetryEvents(events?: LocalTelemetryEvent[]): void {
+    if (!events || events.length === 0) return;
+    this.telemetryQueue = this.telemetryQueue.then(async () => {
+      for (const ev of events) {
+        const settings = await this.telemetryStorage.loadSettings();
+        const trace = ev.kind === 'draft' ? ev.draft.trace : ev.trace;
+        if (!settings.localRecordEnabled || settings.playerStyleId !== trace.playerStyleId) continue;
+        if (ev.kind === 'draft') {
+          await this.telemetryStorage.saveDraft(ev.draft);
+        } else if (await this.outboxSink.writeCompletedTrace(ev.trace, ev.draftKey)) {
+          void flushTelemetryOutbox({ storage: this.telemetryStorage });
+        }
+      }
+    }).catch(() => {});
+  }
+
   private emit(event: RoomSessionEvent): void {
     for (const listener of this.listeners) {
       listener(event);
@@ -802,9 +858,28 @@ export async function createLocalRoomSession(
   createOptions: LocalRoomCreateOptions,
   sessionOptions: LocalRoomSessionOptions = {},
 ): Promise<LocalRoomSession> {
+  const telemetryStorage = sessionOptions.telemetryStorage ?? defaultTelemetryStorage;
+  let enrichedOptions = createOptions;
+  if (!createOptions.telemetry) {
+    try {
+      const settings = await telemetryStorage.loadSettings();
+      // Starting a new match on this roomId discards any stale draft for the same key
+      await telemetryStorage.deleteDraft(createOptions.roomId);
+      enrichedOptions = {
+        ...createOptions,
+        telemetry: {
+          enabled: settings.localRecordEnabled,
+          playerStyleId: settings.playerStyleId,
+          mode: 'offline_ai',
+        },
+      };
+    } catch {
+      // Never block local room creation if telemetry storage fails
+    }
+  }
   const session = new LocalRoomSession(
-    { kind: 'create', options: createOptions },
-    sessionOptions,
+    { kind: 'create', options: enrichedOptions },
+    { ...sessionOptions, telemetryStorage },
   );
   await session.connect();
   return session;
@@ -814,11 +889,27 @@ export async function resumeLocalRoomSession(
   sessionOptions: LocalRoomSessionOptions = {},
 ): Promise<LocalRoomSession | null> {
   const saveStore = sessionOptions.saveStore ?? defaultLocalRoomSaveStore;
+  const telemetryStorage = sessionOptions.telemetryStorage ?? defaultTelemetryStorage;
   const loaded = await saveStore.load();
   if (!loaded) return null;
+  let telemetryRestore: LocalRoomTelemetryRestoreOptions | undefined;
+  try {
+    const settings = await telemetryStorage.loadSettings();
+    const draft = settings.localRecordEnabled
+      ? await telemetryStorage.loadDraft(loaded.snapshot.roomId)
+      : null;
+    telemetryRestore = {
+      enabled: settings.localRecordEnabled,
+      playerStyleId: settings.playerStyleId,
+      mode: 'offline_ai',
+      draft: draft?.trace.playerStyleId === settings.playerStyleId ? draft : null,
+    };
+  } catch {
+    telemetryRestore = undefined;
+  }
   const session = new LocalRoomSession(
-    { kind: 'restore', snapshot: loaded.snapshot },
-    { ...sessionOptions, saveStore },
+    { kind: 'restore', snapshot: loaded.snapshot, telemetry: telemetryRestore },
+    { ...sessionOptions, saveStore, telemetryStorage },
   );
   try {
     await session.connect();

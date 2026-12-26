@@ -1,3 +1,4 @@
+import { RemoteTelemetry } from '../session/remote-telemetry';
 import type {
   ClientRoomMessage,
   CreateRoomHttpRequest,
@@ -47,9 +48,13 @@ export class RemoteMatchRoomClient {
   private retryAttempt = 0;
   private stopped = true;
 
-  constructor(private connection: RemoteRoomConnection) {}
+  private readonly telemetry: RemoteTelemetry;
+  constructor(private connection: RemoteRoomConnection) {
+    this.telemetry = new RemoteTelemetry(connection.roomId, connection.clientId);
+  }
 
   connect(): void {
+    this.telemetry.disconnect();
     this.stopped = false;
     clearTimeout(this.retryTimer);
     const previous = this.socket;
@@ -79,11 +84,13 @@ export class RemoteMatchRoomClient {
         this.connected = true;
         this.retryAttempt = 0;
       }
+      this.telemetry.receive(message);
       for (const listener of this.listeners) listener(message);
     });
   }
 
   close(): void {
+    this.telemetry.disconnect();
     this.stopped = true;
     clearTimeout(this.retryTimer);
     this.connected = false;
@@ -113,7 +120,12 @@ export class RemoteMatchRoomClient {
       return;
     }
     try {
-      this.socket.send(JSON.stringify(message));
+      const outbound = !message.requestId && typeof globalThis.crypto?.randomUUID === 'function' &&
+        (message.type === 'client:draft_pick_servant' || message.type === 'client:dispatch_command' ||
+          message.type === 'client:end_turn')
+        ? { ...message, requestId: globalThis.crypto.randomUUID() } : message;
+      this.socket.send(JSON.stringify(outbound));
+      this.telemetry.sent(outbound);
     } catch {
       emitLocalError('TRANSPORT_SEND_FAILED', '发送指令失败，请重试');
     }

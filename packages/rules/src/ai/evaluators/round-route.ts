@@ -2,6 +2,7 @@ import type { LegalAction } from '../../ability/types';
 import { resolveStandardRoundEnd } from '../../core/elimination-resolver';
 import type { LocationId } from '../../schema/location';
 import type { Choice, Context } from '../context';
+import { computeRouteHabitBias } from '../habit-bias';
 import { isIndependentActionSafeLocation, safeIndependentActionMana } from './class-scoring';
 import { projectedAttackPower } from './deploy';
 import { battleRiskWeights, battleSealOpportunityCost, exposedInvestmentCost, laterPressureCount, manaOpportunityCost, ownBattleSealAllowance, predictRivalPower, requiresLateSurvivalReason, visibleAttackPower } from './battle-pressure';
@@ -148,6 +149,7 @@ export function assessRoundRoute(ctx: Context, route: Route, localScore: number)
 
   const resources = location === 'magic_workshop' && route.type === 'deploy_player'
     ? Math.min(4+workshopSources,self.manaCap-self.mana)*0.9*weights.manaConservation : 0;
+  const routeHabitBias = computeRouteHabitBias(ctx, location, mana, ownBase, fighting);
   const evaluate = (line:HandLine & {skillVp?:number},seals:number) => {
     const safe=forecast(-1,line,seals), likely=forecast(0,line,seals), upside=forecast(1,line,seals);
     const [a,b,c]=battleRiskWeights(laterThreats);
@@ -157,7 +159,7 @@ export function assessRoundRoute(ctx: Context, route: Route, localScore: number)
     const pressureScore=(safe.success ? 4 : 0) + (likely.success ? 2 : 0) + (upside.success ? 1 : 0);
     const cost=manaOpportunityCost(ctx,mana+line.mana)+battleSealOpportunityCost(ctx,seals);
     const utility=gain*1.35*weights.vpGreed + resources - cost - exposedInvestmentCost(laterThreats,winChance,cost)
-      + Math.max(-8,Math.min(8,localScore))*0.12;
+      + Math.max(-8,Math.min(8,localScore))*0.12 + routeHabitBias;
     const deficit=(safe.deficit+2*likely.deficit+upside.deficit)/4;
     // A safe Independent Action route that clears all three forecasts does
     // not need a battle win. Keep it above speculative combat utility and

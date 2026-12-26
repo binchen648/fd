@@ -6,12 +6,14 @@ import {
   type LocalAiBatchOutcome,
   type LocalAiStepOutcome,
   type LocalRoomCreateOptions,
+  type LocalRoomTelemetryRestoreOptions,
   type LocalRuntimeDispatchResult,
 } from './local-room-runtime';
+import type { LocalTelemetryEvent } from './local-trace-recorder';
 
 export type LocalWorkerRequest =
   | { id: number; type: 'init_create'; options: LocalRoomCreateOptions }
-  | { id: number; type: 'init_restore'; snapshot: MatchRoomSnapshot }
+  | { id: number; type: 'init_restore'; snapshot: MatchRoomSnapshot; telemetry?: LocalRoomTelemetryRestoreOptions }
   | { id: number; type: 'dispatch'; message: ClientRoomMessage }
   | { id: number; type: 'step_ai' }
   | { id: number; type: 'step_ai_batch'; maxSteps?: number; budgetMs?: number }
@@ -30,9 +32,9 @@ export type LocalWorkerResponse =
       projection: MatchRoomProjection;
     }
   | { id: number; type: 'init_error'; message: string }
-  | { id: number; type: 'dispatch_result'; result: LocalRuntimeDispatchResult }
-  | { id: number; type: 'ai_step_result'; outcome: LocalAiStepOutcome }
-  | { id: number; type: 'ai_batch_result'; outcome: LocalAiBatchOutcome }
+  | { id: number; type: 'dispatch_result'; result: LocalRuntimeDispatchResult; telemetryEvents?: LocalTelemetryEvent[] }
+  | { id: number; type: 'ai_step_result'; outcome: LocalAiStepOutcome; telemetryEvents?: LocalTelemetryEvent[] }
+  | { id: number; type: 'ai_batch_result'; outcome: LocalAiBatchOutcome; telemetryEvents?: LocalTelemetryEvent[] }
   | {
       id: number;
       type: 'draft_tick_result';
@@ -40,8 +42,8 @@ export type LocalWorkerResponse =
       projection?: MatchRoomProjection;
       version: number;
     }
-  | { id: number; type: 'snapshot'; snapshot: MatchRoomSnapshot }
-  | { id: number; type: 'encoded_snapshot'; encoded: string }
+  | { id: number; type: 'snapshot'; snapshot: MatchRoomSnapshot; telemetryEvents?: LocalTelemetryEvent[] }
+  | { id: number; type: 'encoded_snapshot'; encoded: string; telemetryEvents?: LocalTelemetryEvent[] }
   | { id: number; type: 'snapshot_error'; message: string };
 
 let runtime: LocalRoomRuntime | null = null;
@@ -70,7 +72,7 @@ function handleRequest(req: LocalWorkerRequest): LocalWorkerResponse | null {
     }
     case 'init_restore': {
       try {
-        runtime = LocalRoomRuntime.restore(req.snapshot);
+        runtime = LocalRoomRuntime.restore(req.snapshot, req.telemetry);
         return {
           id: req.id,
           type: 'ready',
@@ -102,26 +104,35 @@ function handleRequest(req: LocalWorkerRequest): LocalWorkerResponse | null {
           },
         };
       }
+      const result = runtime.dispatch(req.message);
+      const telemetryEvents = runtime.drainTelemetryEvents();
       return {
         id: req.id,
         type: 'dispatch_result',
-        result: runtime.dispatch(req.message),
+        result,
+        ...(telemetryEvents.length > 0 ? { telemetryEvents } : {}),
       };
     }
     case 'step_ai': {
       if (!runtime) return null;
+      const outcome = runtime.stepAi();
+      const telemetryEvents = runtime.drainTelemetryEvents();
       return {
         id: req.id,
         type: 'ai_step_result',
-        outcome: runtime.stepAi(),
+        outcome,
+        ...(telemetryEvents.length > 0 ? { telemetryEvents } : {}),
       };
     }
     case 'step_ai_batch': {
       if (!runtime) return null;
+      const outcome = runtime.stepAiBatch({ maxSteps: req.maxSteps, budgetMs: req.budgetMs });
+      const telemetryEvents = runtime.drainTelemetryEvents();
       return {
         id: req.id,
         type: 'ai_batch_result',
-        outcome: runtime.stepAiBatch({ maxSteps: req.maxSteps, budgetMs: req.budgetMs }),
+        outcome,
+        ...(telemetryEvents.length > 0 ? { telemetryEvents } : {}),
       };
     }
     case 'tick_draft': {
@@ -150,10 +161,13 @@ function handleRequest(req: LocalWorkerRequest): LocalWorkerResponse | null {
         return { id: req.id, type: 'snapshot_error', message: '本地引擎尚未初始化' };
       }
       try {
+        const encoded = encodeLocalRoomSnapshot(runtime.exportSnapshot());
+        const telemetryEvents = runtime.drainTelemetryEvents();
         return {
           id: req.id,
           type: 'encoded_snapshot',
-          encoded: encodeLocalRoomSnapshot(runtime.exportSnapshot()),
+          encoded,
+          ...(telemetryEvents.length > 0 ? { telemetryEvents } : {}),
         };
       } catch (err) {
         return {

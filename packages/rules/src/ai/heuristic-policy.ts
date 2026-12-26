@@ -14,6 +14,8 @@ import { evaluatePresenceResponse, matchPresencePower } from './evaluators/prese
 import { evaluateTarget } from './evaluators/target';
 import { evaluateAlternateRulerUse, evaluateRulerTarget, evaluateRulerUse } from './evaluators/ruler-seal';
 import { createAiRandom } from './prng';
+import { computeActionHabitBias, computeRouteHabitBias } from './habit-bias';
+import { deriveRecentOwnActionKeys } from './telemetry-codec';
 import type { AiDecisionInput, AiDecisionResult, AiPolicy } from './types';
 
 function evaluate(ctx: Context, offer: LegalAction, compareRoutes: boolean): Choice | undefined {
@@ -108,6 +110,10 @@ export class HeuristicPolicy implements AiPolicy {
     if(legalHowl&&feasible(ctx,legalHowl,howl))return howl;
     const tactic = matchPresencePower(ctx,actions) ?? preferColourBurst(ctx,actions) ?? preferRegularBattlePlay(ctx,actions);
     const compareRoutes = canCompareRoundRoutes(ctx,actions);
+    const hasHabitGuidance = Boolean(input.config.habitProfile || input.config.playbookId);
+    const recentOwnKeys = hasHabitGuidance
+      ? deriveRecentOwnActionKeys(input.view, input.matchView, input.playerId)
+      : undefined;
     let best: Choice | undefined;
     for (const offer of actions) {
       const next = tactic?.command === offer ? tactic : evaluate(ctx, offer, compareRoutes);
@@ -119,7 +125,14 @@ export class HeuristicPolicy implements AiPolicy {
           const cost=offer.type==='normal_move' ? offer.manaCost??0 : deploying ? offer.entryManaCost??0 : 0;
           next.score+=positionBias(ctx,location,deploying,next.reasonCode.startsWith('route.'))
             +roundPlan(ctx,location,deploying,cost);
+          if (hasHabitGuidance && !next.reasonCode.startsWith('route.')) {
+            const fighting = location === 'miyama_town' || location === 'shinto';
+            next.score += computeRouteHabitBias(ctx, location, cost, ctx.self.totalPower ?? 0, fighting);
+          }
         }
+      }
+      if (hasHabitGuidance && next.score > -100) {
+        next.score += computeActionHabitBias(ctx, offer, recentOwnKeys);
       }
       next.score += (random() * 2 - 1) * ctx.weights.noiseLevel;
       if (!best || next.score > best.score) best = next;

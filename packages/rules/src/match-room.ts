@@ -1,4 +1,5 @@
 import type { AiSeatConfig } from './ai/types';
+import { validatePlayerHabitProfile, validateStyleOverrides } from './ai/telemetry-types';
 import contentLibrary from '../../../data/generated/fd-playtest-v1.content-library.json';
 import {
   createMatchSession,
@@ -117,7 +118,7 @@ export interface MatchRoomProjection {
   roomId: string;
   roomName?: string;
   status: RoomStatus;
-  viewer: { clientId: string; role: RoomClientRole; playerId?: string; isHost: boolean };
+  viewer: { telemetryTraceId?: string; clientId: string; role: RoomClientRole; playerId?: string; isHost: boolean };
   hostClientId: string;
   clients: RoomClient[];
   seats: RoomSeat[];
@@ -128,6 +129,7 @@ export interface MatchRoomProjection {
 }
 
 export interface MatchRoomSnapshot {
+  telemetrySeatIds?: string[];
   version: 1;
   roomId: string;
   roomName?: string;
@@ -204,16 +206,96 @@ function seededShuffle<T>(items: readonly T[], seed: number): T[] {
   return result;
 }
 
-function validateRoomAiSeatConfig(value: unknown): AiSeatConfig {
-  if(!value || typeof value!=='object' || Array.isArray(value)) throw new Error('Invalid bot settings');
-  const {difficulty,archetype}=value as AiSeatConfig;
-  if(!['novice','standard','advanced'].includes(difficulty) ||
-      (archetype!==undefined && !['aggressive','builder','control','balanced'].includes(archetype))) throw new Error('Invalid bot settings');
-  return {difficulty,...(archetype ? {archetype} : {})};
+const SAFE_AI_IDENTIFIER = /^[a-zA-Z0-9._-]{1,128}$/;
+
+function botConfigError(location: string, reason: string, fix: string): Error {
+  return new Error(`Invalid bot settings: [违规位置] ${location} | [禁止原因] ${reason} | [推荐替代] ${fix}`);
+}
+
+export function validateRoomAiSeatConfig(
+  value: unknown,
+  options?: { allowInlineHabitProfile?: boolean },
+): AiSeatConfig {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) {
+    throw botConfigError('aiConfig', '配置必须为非空对象', '传入包含 difficulty 的有效 AiSeatConfig 对象');
+  }
+  const raw = value as Record<string, unknown>;
+  const difficulty = raw.difficulty;
+  const archetype = raw.archetype;
+  if (typeof difficulty !== 'string' || !['novice', 'standard', 'advanced'].includes(difficulty)) {
+    throw botConfigError('aiConfig.difficulty', '难度值不在允许集合内', '使用 novice | standard | advanced');
+  }
+  if (
+    archetype !== undefined &&
+    (typeof archetype !== 'string' || !['aggressive', 'builder', 'control', 'balanced'].includes(archetype))
+  ) {
+    throw botConfigError('aiConfig.archetype', '流派值不在允许集合内', '使用 aggressive | builder | control | balanced 或省略');
+  }
+
+  const result: AiSeatConfig = {
+    difficulty: difficulty as AiSeatConfig['difficulty'],
+    ...(archetype ? { archetype: archetype as NonNullable<AiSeatConfig['archetype']> } : {}),
+  };
+
+  if (raw.personaId !== undefined) {
+    if (typeof raw.personaId !== 'string' || !SAFE_AI_IDENTIFIER.test(raw.personaId)) {
+      throw botConfigError(
+        'aiConfig.personaId',
+        'personaId 必须为 1–128 位安全标识符（仅字母、数字、.、_、-）',
+        '传入合法的已注册 personaId 或省略该字段',
+      );
+    }
+    result.personaId = raw.personaId;
+  }
+
+  if (raw.playbookId !== undefined) {
+    if (typeof raw.playbookId !== 'string' || !SAFE_AI_IDENTIFIER.test(raw.playbookId)) {
+      throw botConfigError(
+        'aiConfig.playbookId',
+        'playbookId 必须为 1–128 位安全标识符（仅字母、数字、.、_、-）',
+        '传入合法的已注册 playbookId 或省略该字段',
+      );
+    }
+    result.playbookId = raw.playbookId;
+  }
+
+  if (raw.styleOverrides !== undefined) {
+    const check = validateStyleOverrides(raw.styleOverrides);
+    if (!check.ok) {
+      throw botConfigError(
+        'aiConfig.styleOverrides',
+        check.error,
+        '仅传入合法的 8 维策略键且数值严格在 [0, 2] 有限区间内',
+      );
+    }
+    result.styleOverrides = check.value;
+  }
+
+  if (raw.habitProfile !== undefined) {
+    if (options?.allowInlineHabitProfile !== true) {
+      throw botConfigError(
+        'aiConfig.habitProfile',
+        '联机/默认房间禁止内联完整 habitProfile 以防配置体积膨胀与反序列化攻击面扩大',
+        '线上请改用已注册的 personaId / playbookId；本地离线房间请显式传入 { allowInlineHabitProfile: true }',
+      );
+    }
+    const check = validatePlayerHabitProfile(raw.habitProfile);
+    if (!check.ok) {
+      throw botConfigError(
+        'aiConfig.habitProfile',
+        check.error,
+        '确保 habitProfile 通过 validatePlayerHabitProfile 且不超过上限（cardPlayBias<=60, locationPreference<=16, comboHabits<=20, preferredPairings<=20）',
+      );
+    }
+    result.habitProfile = check.value;
+  }
+
+  return result;
 }
 
 export class MatchRoom {
   readonly roomId: string;
+  private readonly telemetrySeatIds?: string[];
   readonly roomName: string;
   readonly seed: number;
   private selectedEventPoolId: string;
@@ -249,7 +331,10 @@ export class MatchRoom {
   private readonly offlineReplaySnapshots: 'none' | undefined;
   private readonly credentials = new Map<string, string>();
 
-  constructor(config: MatchRoomConfig = {}) {
+  constructor(config: MatchRoomConfig = {}, private readonly localHabits = false, traceIds?: string[]) {
+    if (traceIds?.length === 7 && new Set(traceIds).size === 7 && traceIds.every(id=>/^trace-[0-9a-f-]{36}$/.test(id))) {
+      this.telemetrySeatIds = [...traceIds];
+    }
     this.roomId = resolveMatchRoomId(config);
     this.seed = config.seed ?? 20260904;
     this.selectedEventPoolId = validateMatchEventPoolId(config.eventPoolId === undefined ? DEFAULT_EVENT_POOL_ID : config.eventPoolId);
@@ -260,7 +345,10 @@ export class MatchRoom {
     this.preserveRosterOrder = config.preserveRosterOrder === true;
     this.randomizeInitialSeats = config.randomizeInitialSeats === true;
     this.requestedManualSteps = config.manualAiSteps===true;
-    this.soloDefaultAiConfig = config.soloDefaultAiConfig ? validateRoomAiSeatConfig(config.soloDefaultAiConfig) : undefined;
+    const allowInlineHabitProfile = this.localHabits;
+    this.soloDefaultAiConfig = config.soloDefaultAiConfig
+      ? validateRoomAiSeatConfig(config.soloDefaultAiConfig, { allowInlineHabitProfile })
+      : undefined;
     this.initialAutoSkipAiHostDirectives=config.autoSkipAiHostDirectives===true;
     this.hostClientId = config.hostClientId ?? 'host';
     const hostDisplayName = config.hostName ?? '房主';
@@ -423,7 +511,9 @@ export class MatchRoom {
     if(this.status!=='lobby')throw new Error('Bot settings are locked after the lobby');
     const seat=this.seats.find(s=>s.seat===seatNumber && s.controller==='ai');
     if(!seat)throw new Error('Bot settings require an AI seat');
-    seat.aiConfig=validateRoomAiSeatConfig(config);
+    seat.aiConfig = validateRoomAiSeatConfig(config, {
+      allowInlineHabitProfile: this.localHabits,
+    });
   }
 
   stepSoloAi(clientId:string):AiStepResult {
@@ -610,6 +700,7 @@ export class MatchRoom {
       ...(this.startingServantIds ? { startingServantIds: this.startingServantIds } : {}),
       ...(this.preserveRosterOrder ? { preserveRosterOrder: true } : {}),
       ...(this.randomizeInitialSeats ? { randomizeInitialSeats: true } : {}),
+      localHabits: this.localHabits,
       humanPlayerId: primaryHuman,
       humanPlayerIds: humanPlayerIds.length ? humanPlayerIds : [primaryHuman],
       ...(manualAiSteps || Object.keys(aiSeatConfigs).length ? {aiSeatConfigs,manualAiSteps,autoSkipAiHostDirectives:this.initialAutoSkipAiHostDirectives}:{}),
@@ -769,6 +860,9 @@ export class MatchRoom {
         clientId,
         role: client.role,
         ...(controlledSeat ? { playerId: controlledSeat.playerId } : {}),
+        ...(controlledSeat?.controller === 'human' && client.role !== 'spectator' && this.telemetrySeatIds &&
+          (this.session || this.status === 'draft')
+          ? { telemetryTraceId: this.telemetrySeatIds[controlledSeat.seat - 1] } : {}),
         isHost: clientId === this.hostClientId,
       },
       hostClientId: this.hostClientId,
@@ -791,6 +885,7 @@ export class MatchRoom {
   serializeRoom(copyReplaySnapshots = true): MatchRoomSnapshot {
     return {
       version: 1,
+      ...(this.telemetrySeatIds ? {telemetrySeatIds:[...this.telemetrySeatIds]} : {}),
       roomId: this.roomId,
       roomName: this.roomName,
       hostClientId: this.hostClientId,
@@ -822,8 +917,12 @@ export class MatchRoom {
   }
 }
 
-export function createMatchRoom(config?: MatchRoomConfig): MatchRoom {
-  return new MatchRoom(config);
+export function createMatchRoom(config?: MatchRoomConfig, environment?: 'local_offline'): MatchRoom {
+  // Opaque per-seat keys survive reconnects without exposing a room, player or credential.
+  const local = environment === 'local_offline';
+  const ids = !local && globalThis.crypto?.randomUUID
+    ? Array.from({length:7}, () => 'trace-' + globalThis.crypto.randomUUID()) : undefined;
+  return new MatchRoom(config, local, ids);
 }
 
 export { applyMatchRoomLobbyCommand } from './match-room-commands';
@@ -908,6 +1007,7 @@ export function restoreMatchRoom(
   persistence: Pick<MatchSessionConfig, 'persistenceSecret' | 'persistenceScope' | 'restorePackKind'> = {},
   reconcileReplayTrust = true,
   inputSource: MatchSnapshotInputSource = 'in_process',
+  environment?: 'local_offline',
 ): MatchRoom {
   if (snapshot.version !== 1) throw new Error(`Unsupported MatchRoom snapshot version: ${snapshot.version}`);
   const persistenceScope = persistence.persistenceScope ?? resolveOpponentCloseToOnePersistenceScope(snapshot.roomId);
@@ -928,11 +1028,11 @@ export function restoreMatchRoom(
     hostClientId: snapshot.hostClientId,
     ...persistence,
     persistenceScope,
-  });
+  }, environment === 'local_offline', snapshot.telemetrySeatIds);
   const persistenceContext = room.getPersistenceContext();
   room.restoreClients(snapshot.clients);
   const restoredSession = snapshot.session
-    ? restoreMatchSession(snapshot.session, persistenceContext, false, inputSource)
+    ? restoreMatchSession(snapshot.session, persistenceContext, false, inputSource, environment)
     : undefined;
   if (restoredSession && restoredSession.eventPoolId !== eventPoolId) {
     throw new Error('Restored event pool does not match the authenticated match selection');
@@ -984,9 +1084,10 @@ export function restoreMatchRoom(
   if(restoredSession && restoredSession.manualAiSteps!==room.manualAiSteps)throw new Error('Restored AI stepping mode does not match signed session');
   room.status = snapshot.status;
   room.seats = structuredClone(snapshot.seats);
+  const allowInlineHabitProfile = environment === 'local_offline';
   for(const seat of room.seats) if(seat.aiConfig){
     if(seat.controller!=='ai')delete seat.aiConfig;
-    else seat.aiConfig=validateRoomAiSeatConfig(seat.aiConfig);
+    else seat.aiConfig=validateRoomAiSeatConfig(seat.aiConfig, { allowInlineHabitProfile });
   }
   if (snapshot.draft) {
     (room as unknown as { draftState: MatchRoomSnapshot['draft'] }).draftState = structuredClone(snapshot.draft);

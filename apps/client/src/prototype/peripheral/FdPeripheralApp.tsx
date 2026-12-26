@@ -1,6 +1,8 @@
 import { canOfferEventPool, EventPoolPicker } from './EventPoolPicker';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { AiArchetype, AiSeatConfig } from '@fd/rules/ai';
+import { validatePlayerHabitProfile, type AiArchetype, type AiSeatConfig } from '@fd/rules/ai';
+import { defaultTelemetryStorage } from '../../session/telemetry-storage';
+import { flushTelemetryOutbox } from '../../session/telemetry-uploader';
 import type {
   MatchRoomProjection,
   RoomDirectoryEntry,
@@ -78,6 +80,7 @@ export function FdPeripheralApp({ closedRoomNotice }: { closedRoomNotice?: strin
 
   // Lobby state
   const [soloAiDifficulty, setSoloAiDifficulty] = useState<'novice'|'standard'|'advanced'>('standard');
+  const [useHabitAi, setUseHabitAi] = useState<boolean>(false);
   const [lobbyMode, setLobbyMode] = useState<'remote_7p' | 'local_7p'>('remote_7p');
   const [remoteServerUrl, setRemoteServerUrl] = useState(() => import.meta.env.PROD ? window.location.origin : resolveMatchServerBaseUrl());
   const [serverReachable, setServerReachable] = useState<'checking' | 'online' | 'offline'>('checking');
@@ -102,6 +105,17 @@ export function FdPeripheralApp({ closedRoomNotice }: { closedRoomNotice?: strin
   const [activeMode, setActiveMode] = useState<'local_7p' | 'remote_7p' | null>(null);
   const [projection, setProjection] = useState<MatchRoomProjection | null>(null);
   const [enteredTable, setEnteredTable] = useState<boolean>(false);
+
+  useEffect(() => {
+    void flushTelemetryOutbox();
+    const onOnline = () => {
+      void flushTelemetryOutbox();
+    };
+    window.addEventListener('online', onOnline);
+    return () => {
+      window.removeEventListener('online', onOnline);
+    };
+  }, []);
 
   // A pending selection is display-only. The projection alone selects a pool.
   const pendingPool = useRef<{ id: string; requestId: string; generation: number } | null>(null);
@@ -560,6 +574,16 @@ export function FdPeripheralApp({ closedRoomNotice }: { closedRoomNotice?: strin
         const { createLocalRoomSession } = await import('../../session/local-room-session');
         const seed = Math.floor(100000 + Math.random() * 899999);
         const roomId = `FD-LOCAL-${String(seed).slice(-4)}`;
+        let soloAiHabitProfile;
+        if (useHabitAi) {
+          const loadedProfile = await defaultTelemetryStorage.loadHabitProfile();
+          if (loadedProfile) {
+            const check = validatePlayerHabitProfile(loadedProfile);
+            if (check.ok) {
+              soloAiHabitProfile = check.value;
+            }
+          }
+        }
         const session = await createLocalRoomSession({
           roomId,
           roomName,
@@ -567,6 +591,7 @@ export function FdPeripheralApp({ closedRoomNotice }: { closedRoomNotice?: strin
           hostClientId: 'local-host',
           hostName: nick,
           soloAiDifficulty,
+          ...(soloAiHabitProfile ? { soloAiHabitProfile } : {}),
         });
         if (!mountedRef.current) {
           session.destroy();
@@ -1143,15 +1168,26 @@ export function FdPeripheralApp({ closedRoomNotice }: { closedRoomNotice?: strin
                         <option value="local_7p">本地单人 + AI 替身</option>
                       </select>
                       {lobbyMode === 'local_7p' && (
-                        <label>
-                          AI 难度
-                          <select className="fd-peri-select" aria-label="AI 难度" value={soloAiDifficulty}
-                            onChange={(e) => setSoloAiDifficulty(e.target.value as AiSeatConfig['difficulty'])}>
-                            {Object.entries(AI_DIFFICULTIES).map(([value, label]) => (
-                              <option key={value} value={value}>{label}</option>
-                            ))}
-                          </select>
-                        </label>
+                        <>
+                          <label>
+                            AI 难度
+                            <select className="fd-peri-select" aria-label="AI 难度" value={soloAiDifficulty}
+                              onChange={(e) => setSoloAiDifficulty(e.target.value as AiSeatConfig['difficulty'])}>
+                              {Object.entries(AI_DIFFICULTIES).map(([value, label]) => (
+                                <option key={value} value={value}>{label}</option>
+                              ))}
+                            </select>
+                          </label>
+                          <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13, cursor: 'pointer' }}>
+                            <input
+                              type="checkbox"
+                              aria-label="启用我的玩法习惯 AI"
+                              checked={useHabitAi}
+                              onChange={(e) => setUseHabitAi(e.target.checked)}
+                            />
+                            <span>启用我的玩法习惯 AI（无画像时自动回退默认 AI）</span>
+                          </label>
+                        </>
                       )}
                       {import.meta.env.DEV && lobbyMode === 'remote_7p' && (
                         <label>
