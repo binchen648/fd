@@ -37,6 +37,12 @@ describe('Kiritsugu game-start Origin Bullet replacement', () => {
 
     const restored = restoreMatchSession(JSON.parse(JSON.stringify(session.serializeSession())));
     expect(restored.projectToClientState(owner).view.pendingDecision?.id).toBe(window.id);
+    for (const viewer of [other, 'spectator:check']) {
+      const view = restored.projectToClientState(viewer);
+      expect(view.view.pendingDecision).toBeUndefined();
+      expect(view.interactionWindows.some(w => w.id === window.id)).toBe(false);
+      expect(JSON.stringify(view)).not.toContain(chosen);
+    }
     expect(restored.dispatchPlayerAction(owner, submit([chosen])).ok).toBe(true);
     expect(restored.state.cards.filter(c => c.ownerPlayerId === owner && ['deck','hand'].includes(c.zone))).toHaveLength(12);
     expect(restored.state.cards.filter(c => c.ownerPlayerId === owner && c.definitionId === bullet)).toMatchObject([
@@ -47,6 +53,12 @@ describe('Kiritsugu game-start Origin Bullet replacement', () => {
 
     const completed = restoreMatchSession(JSON.parse(JSON.stringify(restored.serializeSession())));
     expect(completed.projectToClientState(owner).view.pendingDecision?.id).not.toBe(window.id);
+    for (const viewer of [other, 'spectator:check']) {
+      const view = completed.projectToClientState(viewer);
+      expect(view.view.pendingDecision?.id).not.toBe(window.id);
+      expect(view.interactionWindows.some(w => w.id === window.id)).toBe(false);
+      expect(JSON.stringify(view)).not.toContain(chosen);
+    }
     finishOpening(completed);
     advanceAbilityPhase(completed.state, 'preparation', 2);
     processAbilityEvent(completed.state, {id:'duplicate-opening-check', type:'game_start'});
