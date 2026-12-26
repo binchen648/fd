@@ -1,4 +1,5 @@
 import {eventAffectsPlayer} from './alien-blank-earth';
+import { placementMatchesAttribute } from './color-token';
 import {commitVictoryPoints} from '../core/victory-point-transaction';
 import type { GameState } from '../schema/game';
 import type { LocationId } from '../schema/location';
@@ -20,6 +21,21 @@ export function neutralEventVortexLocksExit(s:GameState,location:LocationId,play
 
 export function neutralEventBansSpecialAttack(s:GameState,location:LocationId,playerId?:string):boolean {
   return [INTIMIDATION,POOL_BAR,SUMMER_ENMATEI].some(id=>activeExactEvents(s,location,id,playerId).length>0);
+}
+
+/** Dynamic check for whether any active public event at `location` forbids an attack carrying `attackAttributes` (respecting placement colorTokenAttribute). */
+export function neutralEventBansAttackAttributes(
+  s: GameState,
+  location: LocationId,
+  playerId: string | undefined,
+  attackAttributes: readonly string[],
+): boolean {
+  for (const id of [INTIMIDATION, POOL_BAR, SUMMER_ENMATEI]) {
+    for (const placement of activeExactEvents(s, location, id, playerId)) {
+      if (placementMatchesAttribute(placement, attackAttributes, '特殊')) return true;
+    }
+  }
+  return false;
 }
 
 export function neutralIntimidationEntryFee(s:GameState,playerId:string,from:string|undefined,to:string|undefined):number {
