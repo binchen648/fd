@@ -1,9 +1,10 @@
 import { refreshDerivedCardPlayForbids } from '../../src/ability/color-token';
 import { expect, it } from 'vitest';
-import { advanceAbilityPhase } from '../../src/ability/interpreter';
+import { advanceAbilityPhase, projectAbilityState } from '../../src/ability/interpreter';
+import { resolveBattlefield } from '../../src/core/combat-resolver';
 import { hasEffectDefeat } from '../../src/ability/effect-defeat';
 import { restoreMatchSession } from '../../src/match-session';
-import { active, createPostOpeningSession, dispatch, humans, referenceSevenServants } from './seven-roster-test-helpers';
+import { active, createPostOpeningSession, dispatch, humans, referenceSevenMasters, referenceSevenServants } from './seven-roster-test-helpers';
 
 it('records the Gate of Skye defeat through already-active Luck and restores it after closure',()=>{
   const auth={persistenceSecret:'defeat-mask-real-cards',persistenceScope:'defeat-mask-real-cards'};
@@ -26,9 +27,38 @@ it('records the Gate of Skye defeat through already-active Luck and restores it 
   expect(s.abilityRuntime!.effectDefeats?.filter(f=>f.sourceCardId===source.instanceId).flatMap(f=>f.targetPlayerIds)??[]).toEqual(['p2']);
   const restored=restoreMatchSession(room.serializeSession(),auth);
   expect(hasEffectDefeat(restored.state,'p2')).toBe(false);
+  const viewers=['p2','p1','spectator:defeat-status'];
+  const tokens=(viewer:string)=>restored.getClientProjection(viewer).view.players.find(p=>p.id==='p2')!.tokens??[];
+  for(const viewer of viewers) {
+    expect(tokens(viewer).filter(t=>t.id==='status.effect_defeat')).toEqual([]);
+    expect(tokens(viewer)).toContainEqual(expect.objectContaining({id:'guard.immune_defeat',tone:'buff'}));
+  }
   restored.state.abilityRuntime!.cardState[luck.instanceId]!.active=false;
   expect(hasEffectDefeat(restored.state,'p2')).toBe(true);
   expect(restored.state.players[1]!.mana).toBe(0);
+  for(const viewer of viewers) {
+    const player=restored.getClientProjection(viewer).view.players.find(p=>p.id==='p2')!;
+    expect(player.effectDefeated).toBe(true);
+    const status=tokens(viewer).filter(t=>t.id==='status.effect_defeat');
+    expect(status).toEqual([expect.objectContaining({labelZh:'败北',stacks:1,tone:'debuff',visibility:'public',cleanup:'expire_at_round_end',expiresAtRound:4,iconKey:'curse'})]);
+    // The public status is real; its token must never expose raw physical/ability IDs.
+    expect(JSON.stringify(status)).not.toContain(source.instanceId);
+    expect(JSON.stringify(status)).not.toContain(source.definitionId);
+  }
+  // An already established assignment survives the source being hidden; the
+  // public token never repurposes its now-private definition as a source label.
+  const hidden=restored.state.cards.find(c=>c.instanceId===source.instanceId)!;
+  const hiddenName=restored.state.abilityRuntime!.pack.cards[hidden.definitionId]!.name;
+  hidden.zone='hand';hidden.visibility={scope:'owner_only',ownerPlayerId:hidden.ownerPlayerId};
+  restored.state.abilityRuntime!.cardState[hidden.instanceId]!.faceDown=true;
+  for(const viewer of viewers) {
+    const status=tokens(viewer).filter(t=>t.id==='status.effect_defeat');
+    expect(status).toHaveLength(1);
+    expect(JSON.stringify(status)).not.toContain(hiddenName);
+    expect(JSON.stringify(status)).not.toContain(hidden.instanceId);
+  }
+  advanceAbilityPhase(restored.state,'round_start',5);
+  for(const viewer of viewers)expect(tokens(viewer).filter(t=>t.id==='status.effect_defeat')).toEqual([]);
 });
 
 it.each(['same','merged'] as const)('opens Carmilla once before settlement when Kiss closes Luck masking Red Lotus: %s',(where)=>{
@@ -110,6 +140,11 @@ it('preserves both effective receipts for two distinct formal sources, without n
     dispatch(m,id!,{type:'activate_ability',cardInstanceId:c.instanceId,abilityId:abilityId!});return c.instanceId;
   });
   expect(s.abilityRuntime!.events.filter(e=>e.type==='effect_defeat_applied'&&e.playerId==='p2').map(e=>e.sourceCardId)).toEqual(sources);
+  for(const viewer of ['p2','p1','spectator:multiple-defeats']) {
+    const player=m.getClientProjection(viewer).view.players.find(p=>p.id==='p2')!;
+    expect(player.effectDefeated).toBe(true);
+    expect((player.tokens??[]).filter(t=>t.id==='status.effect_defeat')).toEqual([expect.objectContaining({tone:'debuff',stacks:1})]);
+  }
 });
 
 it('retains one Tesla overflow fact when the same source and target change battlefields',async()=>{
@@ -125,4 +160,43 @@ it('retains one Tesla overflow fact when the same source and target change battl
   }
   expect(s.abilityRuntime!.effectDefeats?.filter(f=>f.sourceCardId===source.instanceId).map(f=>f.battlefieldId)).toEqual(['miyama_town']);
   expect(s.abilityRuntime!.events.filter(e=>e.sourceCardId===source.instanceId&&e.type==='player_defeated_by_mana_overflow')).toHaveLength(1);
+});
+
+
+it('does not infer an assigned-defeat token from ordinary loss or a solo zero reward',()=>{
+  const m=createPostOpeningSession({seed:63,preserveRosterOrder:true,humanPlayerIds:humans});
+  const s=m.state;s.eventPlacements=[];s.currentSituationModifiers=[];s.modeState={...s.modeState,cardPlayForbids:[]};
+  s.currentSituationCardId='situation.turning_point';delete s.currentSituationColorToken;refreshDerivedCardPlayForbids(s);
+  for(const p of s.players)p.locationId=p.seat<=2?'miyama_town':'magic_workshop';
+  advanceAbilityPhase(s,'battle',4);
+  const normal=resolveBattlefield(s,{battlefieldId:'miyama_town',participants:[{playerId:'p1',totalPower:9},{playerId:'p2',totalPower:1}]}).nextState;
+  expect(normal.battleResults.at(-1)?.winnerPlayerIds).toEqual(['p1']);
+  const read=(state:typeof s, pid:string)=>projectAbilityState(state,pid).players.find(p=>p.id===pid)!;
+  expect(read(normal,'p2').effectDefeated).not.toBe(true);
+  expect((read(normal,'p2').tokens??[]).some(t=>t.id==='status.effect_defeat')).toBe(false);
+  s.players[1]!.locationId='magic_workshop';
+  const solo=resolveBattlefield(s,{battlefieldId:'miyama_town',participants:[{playerId:'p1',totalPower:1}]}).nextState;
+  expect(solo.battleResults.at(-1)?.winnerPlayerIds).toEqual(['p1']);
+  expect(solo.battleResults.at(-1)?.competitionVpPool).toBe(0);
+  expect(read(solo,'p1').effectDefeated).not.toBe(true);
+  expect((read(solo,'p1').tokens??[]).some(t=>t.id==='status.effect_defeat')).toBe(false);
+
+  // Actual Taiga domestic-workshop rule has neither event nor competition VP
+  // when alone. Use its real granted physical skill, not a synthetic result.
+  const workshop=createPostOpeningSession({seed:63,preserveRosterOrder:true,humanPlayerIds:humans,
+    startingMasterIds:['master.taiga',...referenceSevenMasters.slice(1)],
+    startingServantIds:['servant.shakespeare',...referenceSevenServants.slice(1)]});
+  const w=workshop.state;
+  advanceAbilityPhase(w,'action',4);w.round.prioritySeat=1;
+  const teacher=w.cards.find(c=>c.ownerPlayerId==='p1'&&c.definitionId==='servant.shakespeare.skill.sc-shakespeare-2')!;
+  dispatch(workshop,'p1',{type:'activate_ability',cardInstanceId:teacher.instanceId,abilityId:'sc-shakespeare-2.role-reversal'});
+  const granted=w.cards.find(c=>c.ownerPlayerId==='p1'&&c.definitionId==='master.taiga.skill.ascension')!;
+  expect(granted).toBeDefined();active(workshop,granted.instanceId);
+  w.eventPlacements=[];w.currentSituationModifiers=[];w.currentSituationCardId='situation.turning_point';
+  for(const p of w.players)p.locationId=p.id==='p1'?'magic_workshop':'recon';
+  advanceAbilityPhase(w,'battle');
+  const zero=resolveBattlefield(w,{battlefieldId:'magic_workshop',participants:[{playerId:'p1',totalPower:1}]}).nextState;
+  expect(zero.battleResults.at(-1)).toMatchObject({winnerPlayerIds:['p1'],vpReward:0,competitionVpPool:0,baseVpPerWinner:0});
+  expect(read(zero,'p1').effectDefeated).not.toBe(true);
+  expect((read(zero,'p1').tokens??[]).some(t=>t.id==='status.effect_defeat')).toBe(false);
 });

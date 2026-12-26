@@ -25210,7 +25210,7 @@ export function notifyAkihaBloodlustManaPaid(s: GameState, payer: string, amount
   revealAkihaThresholdSource(s,payer);
 }
 
-function projectPlayerTokens(s: GameState, playerId: PlayerId, viewerId?: PlayerId): ProjectedToken[] | undefined {
+function projectPlayerTokens(s: GameState, playerId: PlayerId, viewerId: PlayerId | undefined, effectDefeated: boolean): ProjectedToken[] | undefined {
   const tokens = [...(projectPlayerActiveEffects(
     s,
     playerId,
@@ -25226,6 +25226,7 @@ function projectPlayerTokens(s: GameState, playerId: PlayerId, viewerId?: Player
       inferTokenIconKey,
     },
     viewerId,
+    effectDefeated,
   ) ?? [])];
   const india = currentIndiaCycle(s);
   if (india?.controllerId === playerId && india.age >= 1 && s.players.some(p => p.id === playerId && p.status === 'active') &&
@@ -25485,9 +25486,10 @@ export function projectAbilityState(s: GameState, viewerId: string): AbilityPlay
           };
         }
       }
-      const playerTokens = projectPlayerTokens(s, p.id, viewerId);
+      const effectDefeated = hasEffectDefeat(s, p.id);
+      const playerTokens = projectPlayerTokens(s, p.id, viewerId, effectDefeated);
       return { id: p.id, seat: p.seat, mana: p.mana, manaCap: r.manaCaps[p.id] ?? 12, vp: p.vp, commandSpells: Number((p as unknown as { commandSpells?: number }).commandSpells ?? 3), masterCardId: p.masterCardId,
-        ...(hasEffectDefeat(s, p.id) ? { effectDefeated: true } : {}),
+        ...(effectDefeated ? { effectDefeated: true } : {}),
         ...(p.status === 'eliminated' ? { eliminated: true } : {}),
         ...(p.locationId ? { locationId: p.locationId } : {}), handCount: handCounts.get(p.id) ?? 0,
         deckCount: deckCounts.get(p.id) ?? 0,

@@ -10,7 +10,8 @@ type LocationId = Parameters<typeof getLocationById>[2];
 import { alicePhantom, presentInExactField } from './alice-play-and-loss';
 import { currentAmakusaRole, isCurrentAmakusaVassal } from './amakusa-linked-copy';
 import { brynBond } from './brynhildr-bond';
-import { GRIEF_CARD, RETURN_SILENCE, immuneToEffectDefeat } from './effect-defeat';
+import { GRIEF_CARD, RETURN_SILENCE, hasEffectDefeat, immuneToEffectDefeat } from './effect-defeat';
+import { CREATION_DESTRUCTION } from './event-creation-destruction';
 import { hasLiveFaceUpCardsPerRoundLimit } from './face-up-cards-per-round';
 import { effectiveTengenFaces, hasWheel, wheelCount } from './musashi-wheels';
 import { nitocrisBuriedEventsOf } from './nitocris-egyptian-magic';
@@ -208,6 +209,7 @@ export function projectPlayerActiveEffects(
   playerId: PlayerId,
   hooks: PlayerActiveEffectHooks,
   viewerId?: PlayerId,
+  effectDefeated = hasEffectDefeat(s, playerId),
 ): ProjectedToken[] | undefined {
   const r = s.abilityRuntime;
   if (!r) return undefined;
@@ -326,10 +328,28 @@ export function projectPlayerActiveEffects(
     });
   }
 
-  // Use the accepted round fact, not the present zone of the retired source.
-  const griefDefeat = r.effectDefeats?.find(f => f.round === currentRound &&
-    f.abilityId === RETURN_SILENCE && f.sourceDefinitionId === GRIEF_CARD && f.targetPlayerIds.includes(playerId));
-  if (griefDefeat) {
+  // The same authoritative boolean drives the avatar and this rail. Never
+  // infer an assignment from a battle result, zero power or zero reward.
+  const assignedDefeats = r.effectDefeats?.filter(f => f.round === currentRound && f.targetPlayerIds.includes(playerId));
+  const griefDefeat = assignedDefeats?.find(f => f.abilityId === RETURN_SILENCE && f.sourceDefinitionId === GRIEF_CARD);
+  const playerAbilityDefeat = assignedDefeats?.some(f => f.abilityId !== RETURN_SILENCE || f.sourceDefinitionId !== GRIEF_CARD);
+  const creation = r.creationDestructionOutcome;
+  const creationDefeat = creation?.round === currentRound && creation.targetPlayerIds.includes(playerId);
+  if (effectDefeated && (playerAbilityDefeat || creationDefeat)) {
+    // These are assigned-source categories, not new result receipts. The event
+    // producer requires a public placement; generic ability facts do not prove
+    // historical public disclosure of the source card. Keep those anonymous.
+    const sources = [
+      ...(playerAbilityDefeat ? ['玩家能力'] : []),
+      ...(creationDefeat ? [`《${CREATION_DESTRUCTION.name}》`] : []),
+      ...(griefDefeat ? ['《特里斯墨吉斯忒斯之殇》·归寂'] : []),
+    ];
+    push({ id: 'status.effect_defeat', labelZh: '败北', stacks: 1, tone: 'debuff', visibility: 'public',
+      cleanup: 'expire_at_round_end', expiresAtRound: currentRound, iconKey: 'curse',
+      summaryZh: `本回合赋予来源：${sources.join('、')}；当前处于【败北】状态，持续至本回合结束。` });
+  } else if (griefDefeat) {
+    // Keep the existing special neutral display for Return Silence only. A
+    // simultaneous effective general assignment uses the single red token above.
     const ignored = immuneToEffectDefeat(s, playerId, alicePhantom(s, playerId) ? griefDefeat.battlefieldId : targetLoc ?? griefDefeat.battlefieldId);
     push({ id: 'olga.return_silence_defeat', labelZh: ignored ? '归寂·败北（已无视）' : '归寂·败北',
       stacks: 1, tone: ignored ? 'neutral' : 'debuff', visibility: 'public', cleanup: 'expire_at_round_end',

@@ -60,3 +60,15 @@ describe('P1-02 status inspection', () => {
     expect(container.innerHTML).not.toMatch(/hidden-id|私有创伤|不公开的效果/);
   });
 });
+
+
+it('prioritizes the authoritative red defeat status ahead of unrelated counters without inventing a token',()=>{
+  const marks=[{...counter,id:'mark.a'},{...counter,id:'mark.b'},{...counter,id:'mark.c'}];
+  const defeat={id:'status.effect_defeat',labelZh:'败北',stacks:1,tone:'debuff',visibility:'public',cleanup:'expire_at_round_end',expiresAtRound:4,summaryZh:'玩家能力赋予败北',iconKey:'curse'};
+  const {container,rerender}=render(<V3PlayerStatusRail rawTokens={[...marks,defeat]} maxVisible={2}/>);
+  expect(container.querySelector('[data-token-id="status.effect_defeat"]')).toHaveAttribute('data-token-tone','debuff');
+  rerender(<V3SeatPublicTokenStrip playerLabel="对手" rawTokens={[...marks,defeat]} maxVisible={2}/>);
+  expect(container.querySelector('[data-token-id="status.effect_defeat"]')).not.toBeNull();
+  rerender(<V3SeatPublicTokenStrip playerLabel="对手" rawTokens={marks} maxVisible={2}/>);
+  expect(container.querySelector('[data-token-id="status.effect_defeat"]')).toBeNull();
+});
