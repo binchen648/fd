@@ -89,6 +89,13 @@ it.each([1,2])('uses actual positive previous S1 transfer %s, then charges 2 onc
   expect(offered).toMatchObject({abilityId:CARMILLA_DEPLOYMENT_ABILITY,visibility:'owner_only'});
   expect(offered.candidates).toContain(CARMILLA_DEPLOYMENT_OPTION+'miyama_town');
   expect(offered.candidates).not.toContain(CARMILLA_DEPLOYMENT_OPTION+'recon');
+  const projected=room.getProjection('p1').match!.interactionWindows.find(w=>w.id===offered.id)!;
+  expect(projected.candidates?.map(c=>c.id)).toEqual(offered.candidates);
+  expect(projected.candidates?.find(c=>c.id===CARMILLA_DEPLOYMENT_DECLINE)).not.toHaveProperty('locationId');
+  for (const candidate of projected.candidates!.filter(c=>c.id!==CARMILLA_DEPLOYMENT_DECLINE)) {
+    expect(candidate.kind).toBe('location');
+    expect(candidate).toHaveProperty('locationId',candidate.id.slice(CARMILLA_DEPLOYMENT_OPTION.length));
+  }
   for(const player of ['p2','p3','watch']) {
     expect(room.getProjection(player).match!.view.pendingDecision).toBeUndefined();
     expect(room.getProjection(player).match!.interactionWindows).toEqual([]);
@@ -97,6 +104,8 @@ it.each([1,2])('uses actual positive previous S1 transfer %s, then charges 2 onc
   }
   const restored=rejoin(room);
   expect(restored.getProjection('p1').match!.view.pendingDecision?.id).toBe(offered.id);
+  expect(restored.getProjection('p1').match!.interactionWindows.find(w=>w.id===offered.id)?.candidates).toEqual(projected.candidates);
+  expect(choose(restored,'p1',offered.id,'miyama_town').ok).toBe(false);
   const selected=CARMILLA_DEPLOYMENT_OPTION+'miyama_town';
   expect(choose(restored,'p2',offered.id,selected).ok).toBe(false);
   expect(choose(restored,'p1',offered.id,CARMILLA_DEPLOYMENT_OPTION+'recon').ok).toBe(false);

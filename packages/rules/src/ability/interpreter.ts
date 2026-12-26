@@ -6897,7 +6897,7 @@ export function ryuunosukeBlasphemerBattleEffects(s:GameState,field:LocationId,t
 
 /** Only the actual result path calls this; ranking previews never alter inventory. */
 export function settleRyuunosukeBlasphemerBattle(s:GameState,field:LocationId,participants:readonly string[]):void {
-  if (!s.abilityRuntime || participants.length<2) return;
+  if (!s.abilityRuntime || participants.length<1) return;
   const r=s.abilityRuntime, round=s.round.roundNumber;
   for (const targetId of participants) {
     for (const {o,value} of ryuunosukeBlasphemerBattleEffects(s,field,targetId)) {
@@ -15029,7 +15029,7 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
           source.zone!=='attack_area' || !active(s,source.instanceId) || r.cardState[source.instanceId]?.faceDown ||
           source.controllerPlayerId!==p.id || !isBattlefield(s,p.locationId) || isClosedBattlefield(s,p.locationId)) break;
       const participants=selectorPlayerIds(s,ctx,'battle_participants_at_current_battlefield')??[];
-      if (participants.length<2) break;
+      if (participants.length<1) break;
       const cardIds=s.cards.filter(c=>participants.includes(c.controllerPlayerId) &&
         !isProtectedFromOpponentEffects(s,c.controllerPlayerId,p.id) && c.zone==='attack_area' &&
         definition(s,c.instanceId)?.cardType==='basic_attack' && active(s,c.instanceId) &&
@@ -23343,7 +23343,7 @@ function settleIdleRestBattleMana(s:GameState,e:AbilityEvent):void {
     r.preventEffects||!r.pack.eventRules?.[IDLE_REST]||!r.pendingBattleTerminalEvent?.resultIds?.includes(e.resultId)||
     e.battlePhaseResolutionId!=='battle-phase:'+s.round.roundNumber)return;
   const actual=r.pendingBattleTerminalEvent.battleOutcomes?.find(x=>x.battlefieldId===field)?.participantPlayerIds??[];
-  if(actual.length<2)return;
+  if(actual.length<1)return;
   for(const placement of activeExactEvents(s,field,IDLE_REST)){
     for(const id of new Set(actual)){
       const player=s.players.find(p=>p.id===id&&p.status==='active');
@@ -24338,7 +24338,7 @@ function processEventWithinDispatch(s: GameState, event: AbilityEvent, openingUp
   if(isAkihaBattleTerminal(s,event)){
     const round=s.round.roundNumber;
     const participants=new Set(Object.values(r.trustedBattleResultSnapshots??{}).filter(b=>
-      b.battlePhaseResolutionId===event.battlePhaseResolutionId&&b.battleParticipantIds.length>1).flatMap(b=>b.battleParticipantIds));
+      b.battlePhaseResolutionId===event.battlePhaseResolutionId&&b.battleParticipantIds.length>0).flatMap(b=>b.battleParticipantIds));
     for(const src of s.cards){
       if(src.definitionId!==npId('douman'))continue;
       const key=gravityUse(round,src.instanceId,src.controllerPlayerId);
@@ -24636,7 +24636,7 @@ function grantWitchRankBattleOpeningMana(s:GameState,resumeSource?:string):void 
   for(const field of fields){
     if(isClosedBattlefield(s,field))continue;
     const participants=[...new Set(deriveGroupedBattleParticipantsFromState(s,field).map(p=>p.playerId))];
-    if(participants.length<2)continue;
+    if(participants.length<1)continue;
     for(const p of [...s.eventPlacements]){
       if(resumeSource||p.eventCardId!==WITCH_RANK_EVENT||!p.ruleInstanceId||p.visibility.scope!=='hidden_until_trigger'||
         isClosedBattlefield(s,moonEventEffectLocation(s,p.locationId))||!groupedAt(s,moonEventEffectLocation(s,p.locationId),field))continue;
@@ -24858,7 +24858,7 @@ export function advanceAbilityPhase(
       shutenBattleStart.add(copy);
       for (const location of getEnabledLocations(copy.map, copy.locationConfig)) {
         if (!isBattlefield(copy, location.id)) continue;
-        if (copy.players.filter(p => p.status === 'active' && presentInExactField(copy, p.id, p.locationId, location.id)).length > 1) {
+        if (copy.players.some(p => p.status === 'active' && presentInExactField(copy, p.id, p.locationId, location.id))) {
           enterAlteraOrbitalStrike(copy, location.id);
         }
       }

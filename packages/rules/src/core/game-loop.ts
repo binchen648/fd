@@ -429,7 +429,7 @@ function runBattlePhase(state: GameState): GameState {
       (player) => player.status === "active" && player.locationId === location.id,
     );
 
-    return activeOccupants.length >= 2;
+    return activeOccupants.length >= 1;
   });
 
   const resolvedState = contestedBattlefields.reduce((nextState, location) => {

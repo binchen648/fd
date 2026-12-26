@@ -146,7 +146,7 @@ export interface ClientInteractionWindow {
   currentMana?: number;
   playBudget?: NonNullable<MatchClientState['view']['pendingDecision']>['playBudget'];
   variableCosts?: Array<{ name: string; min: number; max: number }>;
-  candidates?: Array<{ id: string; label: string; kind: 'card' | 'player' | 'location' | 'option'; zone?: string }>;
+  candidates?: MatchClientState['interactionWindows'][number]['candidates'];
   targetPurpose?: 'card_token_attachment' | 'general_target';
   actions: ClientAvailableAction[];
 }

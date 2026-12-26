@@ -119,6 +119,7 @@ it('projects actual Carmilla deployment funding as private, currently payable ch
       ...(allowSelf?[{id:AMAKUSA_MANA_SELF,kind:'option',label:'自己支付'}]:[]),
       {id:AMAKUSA_MANA_CANCEL,kind:'option',label:'取消支付'},
     ]);
+    expect(window!.candidates.every(c=>c.locationId===undefined)).toBe(true);
     expect(window!.legalActions).toEqual([{type:'choose_target',decisionId:payment.id,candidates:window!.candidates.map(c=>c.id),min:1,max:1}]);
   };
   checkWindow(session,member.id);
@@ -142,6 +143,7 @@ it('projects actual Carmilla deployment funding as private, currently payable ch
   const afterCancel=cancel.projectToClientState(member.id).interactionWindows[0]!;
   expect(afterCancel.abilityId).toBe(CARMILLA_DEPLOYMENT_ABILITY);
   expect(afterCancel.candidates.some(c=>c.id===CARMILLA_DEPLOYMENT_OPTION+'miyama_town'&&c.kind==='location')).toBe(true);
+  expect(afterCancel.candidates.find(c=>c.id===CARMILLA_DEPLOYMENT_OPTION+'miyama_town')).toHaveProperty('locationId','miyama_town');
   expect(cancel.state.players.find(p=>p.id===member.id)!.mana).toBe(1);
   expect(cancel.state.players.find(p=>p.id===leader.id)!.mana).toBe(3);
   const stale=rt.restoreMatchSession(saved,auth);

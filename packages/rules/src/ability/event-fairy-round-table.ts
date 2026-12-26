@@ -14,10 +14,10 @@ export function fairyRoundTableTotalPower(state: GameState, playerId: string): n
   return target?.masterCardId === ALIEN_GOD_MASTER && registeredAlienGod(state) ? 3 : 0;
 }
 
-/** After an actual fight, even the losing eligible participant receives the printed award. */
+/** After a battle (including solo presence per §12.4.5), even the losing eligible participant receives the printed award. */
 export function fairyRoundTableBattleRecipients(state: GameState, battle: GameState['battleResults'][number]) {
   const participants=[...new Set(battle.participantBreakdowns.map(row=>row.playerId))];
-  if (participants.length<2) return [];
+  if (participants.length<1) return [];
   return state.eventPlacements.flatMap(placement=>{
     if (placement.eventCardId!==FAIRY_ROUND_TABLE.id || placement.visibility.scope!=='public' ||
         !placement.ruleInstanceId || !groupedAt(state,moonEventEffectLocation(state,placement.locationId),battle.battlefieldId)) return [];
