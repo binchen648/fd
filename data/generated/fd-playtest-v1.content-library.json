@@ -5789,37 +5789,43 @@
           {
             "entryType": "basic",
             "attribute": "strength",
+            "printedValue": 1,
+            "copies": 1
+          },
+          {
+            "entryType": "basic",
+            "attribute": "strength",
             "printedValue": 2,
             "copies": 1
           },
           {
             "entryType": "basic",
             "attribute": "strength",
-            "printedValue": 3,
-            "copies": 1
+            "printedValue": 4,
+            "copies": 2
           },
           {
             "entryType": "basic",
             "attribute": "strength",
             "printedValue": 5,
-            "copies": 4
-          },
-          {
-            "entryType": "basic",
-            "attribute": "agility",
-            "printedValue": 2,
             "copies": 2
           },
           {
             "entryType": "basic",
             "attribute": "agility",
-            "printedValue": 4,
+            "printedValue": 1,
+            "copies": 2
+          },
+          {
+            "entryType": "basic",
+            "attribute": "agility",
+            "printedValue": 3,
             "copies": 1
           },
           {
             "entryType": "basic",
             "attribute": "agility",
-            "printedValue": 5,
+            "printedValue": 4,
             "copies": 1
           },
           {
@@ -107507,16 +107513,16 @@
         "basic.preparation"
       ],
       "servant.kintoki": [
+        "card.cardb1",
         "card.cardb2",
-        "card.cardb3",
+        "card.cardb4",
+        "card.cardb4",
         "card.cardb5",
         "card.cardb5",
-        "card.cardb5",
-        "card.cardb5",
-        "card.cardq2",
-        "card.cardq2",
+        "card.cardq1",
+        "card.cardq1",
+        "card.cardq3",
         "card.cardq4",
-        "card.cardq5",
         "basic.luck",
         "basic.luck"
       ],
@@ -108885,11 +108891,11 @@
       "master.goredolf": "master.goredolf.command-spell",
       "master.ryuunosuke": "master.ryuunosuke.command-spell"
     },
-    "definitionHash": "bdb98cad58412c3f0deb5986c61c1b76f0857517ab7e7247357e1f1e70465934",
+    "definitionHash": "8e8732bf102b9abbaaaa4d22daccca17600601213581beaf693d5baa4aad7f53",
     "contentIdentity": {
       "packId": "fd-playtest-v1",
       "version": 1,
-      "definitionHash": "bdb98cad58412c3f0deb5986c61c1b76f0857517ab7e7247357e1f1e70465934"
+      "definitionHash": "8e8732bf102b9abbaaaa4d22daccca17600601213581beaf693d5baa4aad7f53"
     },
     "sourceMap": {
       "master.kayneth.skill.double-master": {
