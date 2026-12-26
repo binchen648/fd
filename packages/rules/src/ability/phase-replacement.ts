@@ -44,9 +44,27 @@ export function phaseSourceActive(s:GameState,id:string,controllerId:string):boo
 export function replacementLive(s:GameState,r:PhaseAbilityReplacement):boolean{
  return r.round===s.round.roundNumber&&!!replacementTemplate(s,r)&&phaseSourceActive(s,r.sourceCardId,r.controllerId)&&phaseSourceActive(s,r.targetCardId,r.controllerId);
 }
-export function replacementAbility(s:GameState,r:PhaseAbilityReplacement):AuthoringAbility|undefined{
+const REPLACEMENT_SLOT_SEP='#';
+function canonicalPhaseActions(s:GameState,targetCardId:string):AuthoringAbility[]{
+ const physical=s.cards.find(c=>c.instanceId===targetCardId);
+ const base=physical&&s.abilityRuntime?.pack.cards[physical.definitionId];
+ return base?base.abilities.filter(a=>a.kind==='phase_action'):[];
+}
+export function replacementSlotId(r:PhaseAbilityReplacement,originalAbility:AuthoringAbility,index:number):string{
+ return index===0?r.id:`${r.id}${REPLACEMENT_SLOT_SEP}${originalAbility.id}`;
+}
+export function findPhaseReplacementForAbility(s:GameState,targetCardId:string,abilityId:string):PhaseAbilityReplacement|undefined{
+ const replacements=s.abilityRuntime?.phaseAbilityReplacements;
+ if(!replacements?.length)return undefined;
+ const exact=replacements.find(r=>r.targetCardId===targetCardId&&r.id===abilityId);
+ if(exact)return exact;
+ const phaseActions=canonicalPhaseActions(s,targetCardId);
+ return replacements.find(r=>r.targetCardId===targetCardId&&
+   phaseActions.some((orig,index)=>index>0&&replacementSlotId(r,orig,index)===abilityId));
+}
+export function replacementAbility(s:GameState,r:PhaseAbilityReplacement,id=r.id):AuthoringAbility|undefined{
  const template=replacementTemplate(s,r);if(!template||!effectList(template.then))return;
- return {id:r.id,kind:'phase_action',printedClause:'行动阶段：执行已替换的主动能力。',activation:{phase:template.phase,opens:'controller_action_window',requiresSourceState:'active'},
+ return {id,kind:'phase_action',printedClause:'行动阶段：执行已替换的主动能力。',activation:{phase:template.phase,opens:'controller_action_window',requiresSourceState:'active'},
   conditions:[],targets:[],cost:[],effects:template.then,creates:[],ruleModifiers:[],lifecycle:{},responseWindow:{},limit:{},visibility:{},execution:{mode:'automatic',allowedOperations:[]}};
 }
 /** Definitions stay immutable; only this instance reads an active template overlay. */
@@ -55,16 +73,37 @@ export function withPhaseReplacement(s:GameState,id:string,base:AuthoringCard|un
  const replacements=s.abilityRuntime?.phaseAbilityReplacements;
  if(!replacements?.length)return base;
  const r=[...replacements].reverse().find(r=>r.targetCardId===id&&replacementLive(s,r));
- const generated=r&&replacementAbility(s,r);if(!generated)return base;
- return {...base,abilities:[...base.abilities.filter(a=>a.kind!=='phase_action'||a.activation.phase!==generated.activation.phase),generated]};
+ if(!r)return base;
+ const phaseActions=base.abilities.filter(a=>a.kind==='phase_action');
+ if(!phaseActions.length)return base;
+ const generated=phaseActions.map((orig,index)=>replacementAbility(s,r,replacementSlotId(r,orig,index))).filter((a):a is AuthoringAbility=>!!a);
+ if(!generated.length)return base;
+ return {...base,abilities:[...base.abilities.filter(a=>a.kind!=='phase_action'),...generated]};
 }
-export function replacementWasUsed(s:GameState,targetId:string,phase:unknown):boolean{
- return (s.abilityRuntime?.phaseAbilityReplacements??[]).some(r=>r.round===s.round.roundNumber&&r.targetCardId===targetId&&replacementTemplate(s,r)?.phase===phase&&s.abilityRuntime!.usedAbilities[`${targetId}:${r.id}`]===r.round);
+export function replacementWasUsed(s:GameState,targetId:string,phase:unknown,abilityId?:string):boolean{
+ const replacements=s.abilityRuntime?.phaseAbilityReplacements;
+ if(!replacements?.length)return false;
+ if(abilityId!==undefined){
+  if(findPhaseReplacementForAbility(s,targetId,abilityId))return false;
+  const phaseActions=canonicalPhaseActions(s,targetId);
+  const index=phaseActions.findIndex(orig=>orig.id===abilityId);
+  if(index>=0){
+   const orig=phaseActions[index]!;
+   return replacements.some(r=>r.round===s.round.roundNumber&&r.targetCardId===targetId&&
+     s.abilityRuntime!.usedAbilities[`${targetId}:${replacementSlotId(r,orig,index)}`]===r.round);
+  }
+ }
+ const phaseActions=canonicalPhaseActions(s,targetId);
+ return replacements.some(r=>{
+  if(r.round!==s.round.roundNumber||r.targetCardId!==targetId||replacementTemplate(s,r)?.phase!==phase)return false;
+  const slotIds=phaseActions.length?phaseActions.map((orig,index)=>replacementSlotId(r,orig,index)):[r.id];
+  return slotIds.some(slotId=>s.abilityRuntime!.usedAbilities[`${targetId}:${slotId}`]===r.round);
+ });
 }
 export function actionEndTemplate(s:GameState,ctx:EffectContext):RuleNode|undefined{
- const r=s.abilityRuntime?.phaseAbilityReplacements?.find(r=>r.id===ctx.abilityId&&r.targetCardId===ctx.sourceCardId);
+ const r=findPhaseReplacementForAbility(s,ctx.sourceCardId,ctx.abilityId);
  const physical=s.cards.find(c=>c.instanceId===ctx.sourceCardId);
- const a=r?replacementAbility(s,r):physical&&s.abilityRuntime?.pack.cards[physical.definitionId]?.abilities.find(a=>a.id===ctx.abilityId);
+ const a=r?replacementAbility(s,r,ctx.abilityId):physical&&s.abilityRuntime?.pack.cards[physical.definitionId]?.abilities.find(a=>a.id===ctx.abilityId);
  if(!a||phaseTemplateIssue(a))return;
  const schedules=a.effects.filter(e=>e.type==='schedule_at_player_action_end');return schedules.length===1?schedules[0]:undefined;
 }
