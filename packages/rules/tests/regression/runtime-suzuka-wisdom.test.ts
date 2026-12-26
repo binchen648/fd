@@ -36,13 +36,15 @@ function add(state: GameState, definitionId: string, owner: string, zone: string
   state.abilityRuntime!.cardState[instanceId] = { active: ['field','attack_area'].includes(zone), faceDown: false, playedRound: state.round.roundNumber };
   return instanceId;
 }
-function setup(path = ARCHIVE) {
-  const loaded = pack(path);
-  for (let i = 1; i <= 8; i++) loaded.cards[`formal.suzuka.basic.${i}`] = basic(`formal.suzuka.basic.${i}`, i % 3, i === 4 ? 4 : 2);
+function setup() {
+  const library = compileLoadedPlaytestPack(loadPlaytestContentPack('data/packs/fd-playtest-v1/pack.json', { workspaceRoot: process.cwd() })).library;
+  const compiled = compileExecutableCardPack(library);
+  for (let i = 1; i <= 8; i++) (compiled.cards as Record<string, any>)[`formal.suzuka.basic.${i}`] = basic(`formal.suzuka.basic.${i}`, i % 3, i === 4 ? 4 : 2);
   const state = createSeededGameState({ activeSeats: [1,2] });
   state.cards = []; state.round.activePhase = 'action'; state.round.prioritySeat = 1; state.players[0]!.mana = 30;
-  rules.initializeAbilityRuntime(state, loaded, { seed: 20260929 });
-  return { state, loaded };
+  state.players[0]!.servantCardId = ROOT;
+  rules.initializeAbilityRuntime(state, compiled, { seed: 20260929 });
+  return { state, loaded: compiled };
 }
 function activate(state: GameState, source: string, abilityId: string) {
   const out = rules.dispatchAbilityCommand(state, 'p1', { type: 'activate_ability', cardInstanceId: source, abilityId });
@@ -91,10 +93,10 @@ describe('B16 Suzuka source, runtime and candidate boundary', () => {
 
   it('runs sc1 automatic recycle keep choice, gains Wisdom, and spends it for current-round defeat suppression', () => {
     const { state } = setup();
-    const sc1 = add(state, SC1, 'p1', 'skill', 'suzuka-sc1');
+    const sc1 = add(state, SC1, 'p1', 'skill', `p1-${SC1}`);
     const draw = { id:'formal.suzuka.draw', name:'draw', cardType:'servant_skill', owner:{type:'servant',id:ROOT}, cardFace:{typeLabel:'fixture',attributes:[],cost:0,basePower:0}, playTiming:{phase:'action',window:'controller_play_card_window'}, playRequirements:[], abilities:[{ id:'draw-one', kind:'phase_action', printedClause:'draw', activation:{phase:'action',opens:'controller_action_window'}, conditions:[],targets:[],effects:[{type:'draw_cards',count:1}],cost:[],ruleModifiers:[],creates:[],lifecycle:{},responseWindow:{order:'turn_order',passBehavior:'decline_this_window'},limit:{},visibility:{},execution:{mode:'automatic',allowedOperations:[]} }] } as any;
     (state.abilityRuntime!.pack as any).cards[draw.id] = draw;
-    const drawSource = add(state, draw.id, 'p1', 'skill', 'draw-source');
+    const drawSource = add(state, draw.id, 'p1', 'attack_area', 'draw-source');
     state.cards.find(c=>c.instanceId===drawSource)!.visibility={scope:'public'};
     const discard = [1,2,3,4].map((i) => add(state, `formal.suzuka.basic.${i}`, 'p1', 'discard', `discard-${i}`));
     activate(state, drawSource, 'draw-one');
@@ -276,24 +278,48 @@ it('offers the keep choice during the Session round-opening draw and restores be
   expect(restored.state.abilityRuntime!.structuredPlayerFlagsByPlayer?.p1?.[COUNTER]).toBe(1);
 });
 
-it('counts a real direct self-play toward the same physical fee and revealed-card power', () => {
+it('counts a normal staged play toward the same physical fee and revealed-card power', () => {
  const {state}=setup();
  const sc3=add(state,SC3,'p1','hand','direct-growth');
+ const partner=add(state,'formal.suzuka.basic.3','p1','hand','direct-partner');
  add(state,'formal.suzuka.basic.4','p1','deck','top-power-four');
- const drawAbility={id:'test-self-play',kind:'phase_action',printedClause:'Fixture only',activation:{phase:'action',opens:'controller_action_window'},
-  conditions:[],targets:[],effects:[{type:'play_source_card',face:'face_up'}],cost:[],ruleModifiers:[],creates:[],lifecycle:{},
-  responseWindow:{order:'turn_order',passBehavior:'decline_this_window'},limit:{},visibility:{},execution:{mode:'automatic',allowedOperations:[]}};
- state.abilityRuntime!.pack.cards[SC3]!.abilities.push(drawAbility as never);
+ rules.initializeActionTurns(state);
  const mana=state.players[0]!.mana;
- activate(state,sc3,'test-self-play');
+ expect(rules.dispatchAbilityCommand(state,'p1',{type:'skip_normal_move'}).ok).toBe(true);
+ expect(rules.dispatchAbilityCommand(state,'p1',{type:'stage_attack_card',cardInstanceId:sc3,faceDown:false}).ok).toBe(true);
+ expect(rules.dispatchAbilityCommand(state,'p1',{type:'stage_attack_card',cardInstanceId:partner,faceDown:true}).ok).toBe(true);
+ expect(rules.dispatchAbilityCommand(state,'p1',{type:'confirm_staged_attack'}).ok).toBe(true);
  expect(state.players[0]!.mana).toBe(mana);
  expect(rules.cardManaCost(state,sc3)).toBe(1);
  expect(rules.calculateCardPower(state,sc3).value).toBe(6);
 });
 
+it('requires a legal public source and preserves the internal direct-play writer growth contract', () => {
+ const {state}=setup();
+ const sc3=add(state,SC3,'p1','hand','direct-writer-growth');
+ add(state,'formal.suzuka.basic.4','p1','deck','top-power-four');
+ // Fixture-only effect: the public ability gate must reject an unplayed red attack.
+ const directAbility={id:'test-self-play',kind:'phase_action',printedClause:'Fixture only',activation:{phase:'action',opens:'controller_action_window'},
+  conditions:[],targets:[],effects:[{type:'play_source_card',face:'face_up'}],cost:[],ruleModifiers:[],creates:[],lifecycle:{},
+  responseWindow:{order:'turn_order',passBehavior:'decline_this_window'},limit:{},visibility:{},execution:{mode:'automatic',allowedOperations:[]}};
+ state.abilityRuntime!.pack.cards[SC3]!.abilities.push(directAbility as never);
+ const mana=state.players[0]!.mana;
+ const rejected=rules.dispatchAbilityCommand(state,'p1',{type:'activate_ability',cardInstanceId:sc3,abilityId:directAbility.id});
+ expect(rejected.ok).toBe(false);
+ expect(state.cards.find(card=>card.instanceId===sc3)?.zone).toBe('hand');
+ expect(state.players[0]!.mana).toBe(mana);
+ // Unit contract for the internal writer, not a claim that this synthetic activation is legal.
+ rules.resolveEffect(state,{controllerId:'p1',sourceCardId:sc3,abilityId:directAbility.id,variables:{},selections:{}},directAbility.effects[0]!);
+ expect(state.cards.find(card=>card.instanceId===sc3)).toMatchObject({zone:'attack_area',visibility:{scope:'public'}});
+ expect(state.players[0]!.mana).toBe(mana);
+ expect(rules.cardManaCost(state,sc3)).toBe(1);
+ expect(rules.calculateCardPower(state,sc3).value).toBe(6);
+ expect(state.abilityRuntime!.attackPlayFacts?.filter(fact=>fact.instanceId===sc3)).toEqual([expect.objectContaining({instanceId:sc3,playerId:'p1',faceDown:false})]);
+});
+
 it('restores the paid immunity and ignores a subsequent native defeat assignment', () => {
  const {state}=setup();
- const sc1=add(state,SC1,'p1','skill','paid-wisdom');
+ const sc1=add(state,SC1,'p1','skill',`p1-${SC1}`);
  const sourcePack=rules.loadAuthoringJson(rawArchive('data/authoring/servants/servant.jeanne.json'));
  const sourceDefinition=sourcePack.cards['servant.jeanne.skill.sc-jeanne-3']!;
  const redLotus=sourceDefinition.abilities.find(a=>a.id==='sc-jeanne-3.red-lotus')!;

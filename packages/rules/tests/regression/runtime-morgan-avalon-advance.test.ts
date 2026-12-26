@@ -17,17 +17,17 @@ function fixture(seals=2) {
   const pack=rules.loadAuthoringJson(candidate);
   expect(pack.report).toEqual([]);
   s.cards=[
-    {instanceId:'avalon',definitionId:candidate.cards[1]!.id,ownerPlayerId:'p1',controllerPlayerId:'p1',zone:'skill',visibility:{scope:'owner_only',ownerPlayerId:'p1'}},
+    {instanceId:`p1-${candidate.cards[1]!.id}`,definitionId:candidate.cards[1]!.id,ownerPlayerId:'p1',controllerPlayerId:'p1',zone:'skill',visibility:{scope:'owner_only',ownerPlayerId:'p1'}},
     ...[['magic','card.carda1','p1'],['distant','basic.preparation','p1'],['strength','card.cardb1','p1'],['enemy-magic','card.carda1','p2']].map(([instanceId,definitionId,actor])=>({
       instanceId:instanceId!,definitionId:definitionId!,ownerPlayerId:actor!,controllerPlayerId:actor!,zone:'hand',visibility:{scope:'owner_only' as const,ownerPlayerId:actor!},
     })),
   ];
-  rules.initializeAbilityRuntime(s,{...base,cards:{...base.cards,...pack.cards},characters:{...base.characters,
+  rules.initializeAbilityRuntime(s,{...base,cards:{...base.cards,...pack.cards,[candidate.cards[1]!.id]:{...base.cards[candidate.cards[1]!.id],...pack.cards[candidate.cards[1]!.id],initialZone:'skill' as const,ownerId:'servant.morgan'}},characters:{...base.characters,
     'servant.morgan':{id:'servant.morgan',name:'Morgan',class:'Ruler',kind:'servant',cardIds:[candidate.cards[1]!.id],publicInformation:{}}}}, {seed:19});
   room.state=s;room.logs=[];room.replay=[];room.replaySnapshots=[];room.battleHistory=[];
   return room;
 }
-const activate={type:'activate_ability',cardInstanceId:'avalon',abilityId} as const;
+const activate={type:'activate_ability',cardInstanceId:`p1-${candidate.cards[1]!.id}`,abilityId} as const;
 const mayActivate=(s:rules.MatchSession['state'],actor='p1')=>rules.getLegalActions(s,actor).some(a=>a.type==='activate_ability'&&a.abilityId===abilityId);
 describe('Morgan ordinary-seal Advance transformation',()=>{
  it('authorizes only the correct phase/owner with one seal, shows only source and safely restores the changed class state',()=>{
@@ -40,7 +40,7 @@ describe('Morgan ordinary-seal Advance transformation',()=>{
    expect(mayActivate(room.state)).toBe(false);
    expect(room.dispatchPlayerAction('p1',activate).ok).toBe(false);
    expect(morganAvalonActive(room.state,'p1')).toBe(true);
-   expect(room.state.abilityRuntime!.cardExposureLedger?.find(e=>e.instanceId==='avalon')?.scope).toBe('public');
+   expect(room.state.abilityRuntime!.cardExposureLedger?.find(e=>e.instanceId===`p1-${candidate.cards[1]!.id}`)?.scope).toBe('public');
    expect(room.getPlayerView('p2').players[0]?.servantPackage).toBeUndefined();
    expect(room.state.abilityRuntime!.revealedServants).not.toContain('p1');
    room=rules.restoreMatchSession(room.serializeSession(),persistence);

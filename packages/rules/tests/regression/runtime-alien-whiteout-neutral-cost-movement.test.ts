@@ -64,7 +64,7 @@ it.each(['p1','p2'])('an event-immune Gawain still spends his own card to challe
   const pack=s.abilityRuntime!.pack;
   const number=Object.values(pack.cards).find(d=>d.abilities.some(a=>a.id==='sc-gawain-1.challenge'))!;
   expect(number).toBeDefined();
-  for(const [id,def,zone] of [['number',number.id,'skill'],['strength-pay','card.cardb3','hand']] as const){
+  for(const [id,def,zone] of [[`p1-${number.id}`,number.id,'skill'],['strength-pay','card.cardb3','hand']] as const){
     s.cards.push({instanceId:id,definitionId:def,ownerPlayerId:'p1',controllerPlayerId:'p1',zone,visibility:{scope:'owner_only',ownerPlayerId:'p1'}});
     s.abilityRuntime!.cardState[id]={active:false,faceDown:false};
   }

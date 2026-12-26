@@ -489,7 +489,8 @@ describe('Helena face-down skill use & global face-down skill rules', () => {
     expect(state.abilityRuntime!.events.some((e) => e.type === 'source_card_revealed')).toBe(false);
 
     // Once face-up, the forced_trigger executes normally.
-    state.abilityRuntime!.cardState['p1-forced'] = { active: false, faceDown: false, playedRound: 1, revealedByFaceUpPlay: true };
+    state.abilityRuntime!.cardState['p1-forced'] = { active: true, faceDown: false, playedRound: 1, revealedByFaceUpPlay: true };
+    state.cards[0]!.zone = 'attack_area';
     state.cards[0]!.visibility = { scope: 'public' };
     rules.processAbilityEvent(state, { id: 'probe-round-start-2', type: 'round_start' });
     expect(state.players[0]!.vp).toBe(4);

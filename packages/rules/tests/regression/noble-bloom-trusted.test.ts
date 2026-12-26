@@ -29,7 +29,7 @@ const cases: BloomCase[] = [
   { key: 'mordred', servant: 'servant.mordred', np: 'servant.mordred.skill.sc-mordred-2', cost: 1, ability: 'sc-mordred-3.noble-bloom', reward: 1, classDefinition: 'servant.mordred.skill.sc-mordred-3' },
   { key: 'saber', servant: 'servant.saber', np: 'servant.saber.skill.sc-saber-np', cost: 8, ability: 'sc-saber-1.noble-bloom', reward: 2, classDefinition: 'servant.saber.skill.sc-saber-1' },
   { key: 'saitou', servant: 'servant.saitou', np: 'servant.saitou.skill.sc-saitou-2', cost: 3, ability: 'sc-saitou-1.noble-bloom', reward: 1, classDefinition: 'servant.saitou.skill.sc-saitou-1' },
-  { key: 'sion-support', master: 'master.sion', servant: 'servant.saber', np: 'servant.saber.skill.sc-saber-np', cost: 8, ability: 'sion.new-chaldea.magic-resistance-saber.noble-bloom', reward: 2, support: true },
+  { key: 'sion-support', master: 'master.sion', servant: 'servant.shakespeare', np: 'servant.shakespeare.skill.sc-shakespeare-3', cost: 6, ability: 'sion.new-chaldea.magic-resistance-saber.noble-bloom', reward: 2, support: true },
 ];
 
 function finishOpening(table: Session) {
@@ -53,7 +53,7 @@ function setup(c: BloomCase, options: { opponent?: { servant: string; np: string
     seed: 7331,
     humanPlayerIds: humans,
     startingMasterIds: masters,
-    ...(options.phantom ? {preserveRosterOrder:true} : {}),
+    ...(options.phantom || c.support ? {preserveRosterOrder:true} : {}),
     startingServantIds: [c.servant, opponentServant, ...otherServants].slice(0, 7),
   });
   finishOpening(table);
@@ -62,24 +62,9 @@ function setup(c: BloomCase, options: { opponent?: { servant: string; np: string
   const rival = state.players.find(p => p.servantCardId === opponentServant)!;
   const outside = state.players.find(p => p.servantCardId === 'servant.medusa' && p.id !== rival.id && p.id !== actor.id)
     ?? state.players.find(p => p.id !== actor.id && p.id !== rival.id)!;
-  let classSource: string;
-  if (c.support) {
-    const support = {
-      instanceId: `${actor.id}-master.sion.skill.new-chaldea.magic-resistance-saber`,
-      definitionId: 'master.sion.skill.new-chaldea.magic-resistance-saber',
-      ownerPlayerId: actor.id,
-      controllerPlayerId: actor.id,
-      zone: 'skill' as const,
-      visibility: { scope: 'owner_only' as const, ownerPlayerId: actor.id },
-    };
-    state.cards.push(support);
-    state.abilityRuntime!.cardState[support.instanceId] = { active: false, faceDown: false, playedRound: 1 };
-    classSource = support.instanceId;
-  } else {
-    classSource = state.cards.find(card => card.ownerPlayerId === actor.id && card.definitionId === c.classDefinition)!.instanceId;
-  }
   state.eventPlacements = [];
   state.currentSituationModifiers = [];
+  if (state.modeState) state.modeState.cardPlayForbids = [];
   for (const p of state.players) {
     p.mana = 50;
     p.locationId = p.id === actor.id || p.id === rival.id ? 'miyama_town' : p.id === outside.id ? 'shinto' : 'magic_workshop';
@@ -88,14 +73,46 @@ function setup(c: BloomCase, options: { opponent?: { servant: string; np: string
     const result = table.dispatchPlayerAction(who, cmd as never);
     expect(result.ok, JSON.stringify({ cmd, rejection: result.rejection })).toBe(true);
   };
+  let classSource: string;
+  if (c.support) {
+    const sionCore = state.cards.find(card => card.ownerPlayerId === actor.id && card.definitionId === 'master.sion.skill.s1')!;
+    state.round.activePhase = 'preparation';
+    state.round.prioritySeat = actor.seat;
+    send(actor.id, { type: 'activate_ability', cardInstanceId: sionCore.instanceId, abilityId: 'sion.s1.train-library' });
+    send(actor.id, { type: 'activate_ability', cardInstanceId: sionCore.instanceId, abilityId: 'sion.s1.release-cafeteria' });
+    send(actor.id, { type: 'activate_ability', cardInstanceId: sionCore.instanceId, abilityId: 'sion.s1.release-gym' });
+    advanceAbilityPhase(state, 'action', 1);
+    state.round.prioritySeat = actor.seat;
+    const unlockSource = state.cards.find(card => card.ownerPlayerId === actor.id && card.zone === 'skill'
+      && state.abilityRuntime!.pack.cards[card.definitionId]?.abilities.some(a => a.effects.some(e => e.type === 'unlock_controller_master_ascension')))!;
+    const unlockAbility = state.abilityRuntime!.pack.cards[unlockSource.definitionId]!.abilities.find(a => a.effects.some(e => e.type === 'unlock_controller_master_ascension'))!;
+    send(actor.id, { type: 'activate_ability', cardInstanceId: unlockSource.instanceId, abilityId: unlockAbility.id });
+    const support = state.cards.find(card => card.ownerPlayerId === actor.id && card.definitionId === 'master.sion.skill.new-chaldea.magic-resistance-saber' && card.zone === 'skill')!;
+    expect(support).toBeDefined();
+    classSource = support.instanceId;
+  } else {
+    classSource = state.cards.find(card => card.ownerPlayerId === actor.id && card.definitionId === c.classDefinition)!.instanceId;
+  }
   const stage = (who: string, definition: string) => {
     const src = state.cards.find(card => card.ownerPlayerId === who && card.definitionId === definition)!;
     expect(src, definition).toBeDefined();
     state.round.prioritySeat = state.players.find(p => p.id === who)!.seat;
     send(who, { type: 'skip_normal_move' });
+    if (c.support && who === actor.id) {
+      const handCards = table.getPlayerView(who).legalActions.filter(a =>
+        a.type === 'stage_attack_card' && a.cardInstanceId !== src.instanceId
+        && a.faceDown && state.cards.some(card => card.instanceId === a.cardInstanceId && card.zone === 'hand'));
+      expect(handCards.length).toBeGreaterThanOrEqual(2);
+      send(who, { type: 'stage_attack_card', cardInstanceId: handCards[0]!.cardInstanceId, faceDown: true });
+      send(who, { type: 'stage_attack_card', cardInstanceId: handCards[1]!.cardInstanceId, faceDown: false });
+      send(who, { type: 'stage_attack_card', cardInstanceId: src.instanceId, faceDown: false });
+      send(who, { type: 'confirm_staged_attack' });
+      return;
+    }
     send(who, { type: 'stage_attack_card', cardInstanceId: src.instanceId, faceDown: false });
     const legal = table.getPlayerView(who).legalActions.filter(a => a.type === 'stage_attack_card');
-    const supplement = legal.find(a => a.faceDown)
+    const supplement = legal.find(a => a.faceDown && a.cardInstanceId !== src.instanceId && state.cards.some(c => c.instanceId === a.cardInstanceId && c.zone === 'hand'))
+      ?? legal.find(a => a.faceDown && a.cardInstanceId !== src.instanceId)
       ?? legal.find(a => a.cardInstanceId !== src.instanceId && !a.faceDown);
     expect(supplement, JSON.stringify(legal)).toBeDefined();
     send(who, { type: 'stage_attack_card', cardInstanceId: supplement!.cardInstanceId, faceDown: !!supplement!.faceDown });
@@ -110,7 +127,7 @@ function setup(c: BloomCase, options: { opponent?: { servant: string; np: string
     expect(d.candidates).toContain('shinto');
     send(actor.id,{type:'choose_target',decisionId:d.id,selectedIds:['shinto']});
   }
-  advanceAbilityPhase(state, 'action', 1);
+  if (!c.support) advanceAbilityPhase(state, 'action', 1);
   stage(actor.id, c.np);
   if (options.opponent) stage(rival.id, options.opponent.np);
   if (options.remote) stage(outside.id, options.remote.np);
@@ -153,7 +170,10 @@ function activateAndResolve(c: BloomCase, options: Parameters<typeof setup>[1] =
 
 describe('Noble Bloom immediate combat activation and trusted battle result', () => {
   it.each(cases)('$key awards immediately in combat and never again after the trusted battle result', (c) => {
-    const { restored, classSource } = activateAndResolve(c);
+    const { state, actorId, restored, classSource } = activateAndResolve(c);
+    if (c.support) {
+      expect(state.abilityRuntime!.noblePhantasmCostsThisRound[actorId]).toEqual([expect.objectContaining({ cost: c.cost })]);
+    }
     expect(nobleBloomAward(restored.state, classSource)).toBe(c.reward);
     expect(restored.state.abilityRuntime!.responseWindows.filter(w => w.choices.some(choice =>
       choice.cardInstanceId === classSource && choice.abilityId.startsWith(c.ability)))).toEqual([]);
@@ -174,8 +194,10 @@ describe('Noble Bloom immediate combat activation and trusted battle result', ()
   });
 
   it('does not score for Sion 对魔力 when an opponent has a higher-cost Noble Phantasm', () => {
-    const c = cases[8]!; // Sion support, own saber NP cost 8
-    const { restored, classSource } = activateAndResolve(c, { opponent: { servant: 'servant.medusa', np: 'servant.medusa.skill.sc-medusa-np' } });
+    const c = cases[8]!; // Sion support, own Shakespeare NP cost 6 vs opponent Medusa NP cost 9
+    const { state, actorId, rivalId, restored, classSource } = activateAndResolve(c, { opponent: { servant: 'servant.medusa', np: 'servant.medusa.skill.sc-medusa-np' } });
+    expect(state.abilityRuntime!.noblePhantasmCostsThisRound[actorId]).toEqual([expect.objectContaining({ cost: 6 })]);
+    expect(state.abilityRuntime!.noblePhantasmCostsThisRound[rivalId]).toEqual([expect.objectContaining({ cost: 9 })]);
     expect(nobleBloomAward(restored.state, classSource)).toBe(0);
   });
 

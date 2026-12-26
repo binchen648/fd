@@ -24699,7 +24699,8 @@
       "cardType": "servant_skill",
       "attribute": "magecraft",
       "attributes": [
-        "magecraft"
+        "magecraft",
+        "special"
       ],
       "printedValue": 1,
       "printedCost": 6,
@@ -66755,7 +66756,8 @@
         "cardFace": {
           "typeLabel": "魔术/宝具",
           "attributes": [
-            "魔术"
+            "魔术",
+            "宝具"
           ],
           "cost": 6,
           "basePower": 1
@@ -108885,11 +108887,11 @@
       "master.goredolf": "master.goredolf.command-spell",
       "master.ryuunosuke": "master.ryuunosuke.command-spell"
     },
-    "definitionHash": "bdb98cad58412c3f0deb5986c61c1b76f0857517ab7e7247357e1f1e70465934",
+    "definitionHash": "c3aa3015646919b14783102071e672ad191321622730802d8008b9f89b2e4552",
     "contentIdentity": {
       "packId": "fd-playtest-v1",
       "version": 1,
-      "definitionHash": "bdb98cad58412c3f0deb5986c61c1b76f0857517ab7e7247357e1f1e70465934"
+      "definitionHash": "c3aa3015646919b14783102071e672ad191321622730802d8008b9f89b2e4552"
     },
     "sourceMap": {
       "master.kayneth.skill.double-master": {

@@ -15,8 +15,8 @@ function outcomeAbility(condition: RuleNode): AuthoringAbility {
 function setup(condition: RuleNode) {
   const state = createSeededGameState({ activeSeats: [1, 2, 3] });
   state.cards = [{
-    instanceId: 'source', definitionId: 'skill.source', ownerPlayerId: 'p1', controllerPlayerId: 'p1', zone: 'skill',
-    visibility: { scope: 'owner_only', ownerPlayerId: 'p1' },
+    instanceId: 'source', definitionId: 'skill.source', ownerPlayerId: 'p1', controllerPlayerId: 'p1', zone: 'field',
+    visibility: { scope: 'public' },
   }];
   const card: ExecutableCardDefinition = {
     id: 'skill.source', name: 'synthetic', cardType: 'master_skill', ownerId: 'master.synthetic',
@@ -25,6 +25,7 @@ function setup(condition: RuleNode) {
   };
   const pack: AbilityDefinitionPack = { cards: { [card.id]: card } };
   rules.initializeAbilityRuntime(state, pack, { seed: 20260919 });
+  state.abilityRuntime!.cardState['source'] = { active: true, faceDown: false, playedRound: state.round.roundNumber };
   return state;
 }
 

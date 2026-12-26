@@ -153,7 +153,8 @@
       "cardFace": {
         "typeLabel": "魔术/宝具",
         "attributes": [
-          "魔术"
+          "魔术",
+          "宝具"
         ],
         "cost": 6,
         "basePower": 1

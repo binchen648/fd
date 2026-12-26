@@ -34,10 +34,10 @@ function manualState() {
     definitionId: CARD_ID,
     ownerPlayerId: 'p1',
     controllerPlayerId: 'p1',
-    zone: 'skill',
-    visibility: { scope: 'owner_only', ownerPlayerId: 'p1' },
+    zone: 'attack_area',
+    visibility: { scope: 'public' },
   });
-  state.abilityRuntime!.cardState[SOURCE_ID] = { active: false, faceDown: false, playedRound: state.round.roundNumber };
+  state.abilityRuntime!.cardState[SOURCE_ID] = { active: true, faceDown: false, playedRound: state.round.roundNumber };
   return state;
 }
 

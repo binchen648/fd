@@ -92,14 +92,15 @@ function stateWith(packValue = pack()): GameState {
   state.players[1]!.locationId = 'shinto';
   state.cards = [{
     instanceId: 'event-operator-source', definitionId: SOURCE,
-    ownerPlayerId: 'p1', controllerPlayerId: 'p1', zone: 'skill',
-    visibility: { scope: 'owner_only', ownerPlayerId: 'p1' },
+    ownerPlayerId: 'p1', controllerPlayerId: 'p1', zone: 'field',
+    visibility: { scope: 'public' },
   }];
   state.eventDeck = [];
   state.eventOutsideGame = [];
   state.eventDiscardPile = [];
   state.eventPlacements = [];
   rules.initializeAbilityRuntime(state, packValue, { seed: 20260919 });
+  state.abilityRuntime!.cardState['event-operator-source'] = { active: true, faceDown: false, playedRound: state.round.roundNumber };
   return state;
 }
 

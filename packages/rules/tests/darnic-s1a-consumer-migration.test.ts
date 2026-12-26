@@ -10,7 +10,7 @@ import { createSeededGameState } from '../src/tools/seeded-state';
 const ROOT = resolve('.');
 const OWNER = 'master.darnic';
 const ID = 'master.darnic.skill.s1a';
-const SOURCE = 'darnic-soul-eater-source';
+const SOURCE = `p1-${ID}`;
 const TEXT = '当你赢得一场战斗后，你可以将你的魔力设为4点。\n回合结束时，若你的魔力小于等于2，失去2点战果。';
 const TEXT_SHA = '088a6c3e26174bb98ead15d585dc8cc408d6925acd3b0405dd4f62ab1c10653e';
 const WIN_CLAUSE = '当你赢得一场战斗后，你可以将你的魔力设为4点。';
@@ -27,8 +27,9 @@ function rawArchive(): any {
 }
 
 function setup() {
-  const pack = rules.loadAuthoringJson(rawArchive());
-  expect(pack.report).toEqual([]);
+  const authoringPack = rules.loadAuthoringJson(rawArchive());
+  expect(authoringPack.report).toEqual([]);
+  const pack = rules.createMatchSession({ seed: 20260920 }).state.abilityRuntime!.pack;
   const state = createSeededGameState({ activeSeats: [1, 2] });
   state.cards.push({
     instanceId: SOURCE,
@@ -125,7 +126,7 @@ describe('P3 S R93 Darnic s1a consumer migration', () => {
     });
     const legal = rules.getLegalActions(state, 'p1');
     const response = legal.find((action) => action.type === 'resolve_response');
-    expect(response).toMatchObject({ type: 'resolve_response', cardInstanceId: SOURCE, abilityId: 'soul-eater-win-set-mana' });
+    expect(response).toMatchObject({ type: 'resolve_response', cardInstanceId: SOURCE, abilityId: 'darnic.s1a.soul-eater-win' });
     expect(rules.dispatchAbilityCommand(state, 'p1', response!)).toMatchObject({ ok: true });
     expect(state.players[0]!.mana).toBe(4);
     expect(state.abilityRuntime!.responseWindows).toEqual([]);

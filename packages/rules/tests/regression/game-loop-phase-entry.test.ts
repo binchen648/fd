@@ -245,8 +245,8 @@ it.each(['same','different-move','different-play'] as const)('returns the actual
   s.round={roundNumber:2,activePhase:'action',prioritySeat:1};
   s.players[0]!.servantCardId='servant.jaguarman';s.players[0]!.locationId='magic_workshop';s.players[0]!.mana=20;
   s.players[1]!.locationId='shinto';
-  const id='p1-jaguar-s2';s.cards.push({instanceId:id,definitionId:'servant.jaguarman.skill.sc-jaguarman-2',ownerPlayerId:'p1',controllerPlayerId:'p1',zone:'skill',visibility:{scope:'public'}});
-  s.abilityRuntime!.cardState[id]={active:true,faceDown:false,playedRound:2};
+  const id='p1-servant.jaguarman.skill.sc-jaguarman-2';s.cards.push({instanceId:id,definitionId:'servant.jaguarman.skill.sc-jaguarman-2',ownerPlayerId:'p1',controllerPlayerId:'p1',zone:'skill',visibility:{scope:'owner_only',ownerPlayerId:'p1'}});
+  s.abilityRuntime!.cardState[id]={active:false,faceDown:false,playedRound:0};
   const input={action:{type:'move' as const,playerId:'p1',to:'recon' as const,movementKind:'normal' as const}};
   const moved=stepGameLoop(s,input);
   expect(moved.transition).toEqual({from:'action',to:'action'});

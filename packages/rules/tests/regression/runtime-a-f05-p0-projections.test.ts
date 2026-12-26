@@ -105,9 +105,10 @@ describe('A-F05-P0-PROJECTIONS: RFC-F05-PLAY, RFC-F05-ABILITY, RFC-F05-EXPOSURE'
     expect(stagedView.cards.find(c => c.instanceId === 'p1-add')?.requiredAdditionalPlay).toBe(true);
     expect(session.dispatchPlayerAction('p1', { type: 'cancel_staged_attack' }).ok).toBe(true);
 
-    // Activate per_game ability -> usageState becomes exhausted_for_match and survives next round
-    // Model an already disclosed skill at the action boundary; the earlier private projection remains unmodified.
-    state.cards.find(c=>c.instanceId==='p1-skill')!.visibility={scope:'public'};
+    // Play p1-skill face-up in action phase, then activate per_game ability -> usageState becomes exhausted_for_match and survives next round
+    expect(session.dispatchPlayerAction('p1', { type: 'stage_attack_card', cardInstanceId: 'p1-skill', faceDown: false }).ok).toBe(true);
+    expect(session.dispatchPlayerAction('p1', { type: 'stage_attack_card', cardInstanceId: 'p1-basic', faceDown: false }).ok).toBe(true);
+    expect(session.dispatchPlayerAction('p1', { type: 'confirm_staged_attack' }).ok).toBe(true);
     const act = session.dispatchPlayerAction('p1', { type: 'activate_ability', cardInstanceId: 'p1-skill', abilityId: 'once-per-game-skill.action' });
     expect(act.ok, JSON.stringify(act.rejection)).toBe(true);
     rules.advanceAbilityPhase(state, 'action', 2);
