@@ -570,7 +570,7 @@ export function projectRemoteRoomFixture(
       currentMana: window.currentMana,
       playBudget: match.view.pendingDecision?.id === window.id ? match.view.pendingDecision.playBudget : undefined,
       variableCosts: window.variableCosts,
-      candidates: window.candidates?.map(c=>c.kind === 'location' ? {...c,label:locationLabels[c.id] ?? c.label} : c),
+      candidates: window.candidates?.map(c=>c.kind === 'location' ? {...c,label:locationLabels[c.locationId ?? c.id] ?? c.label} : c),
       ...(window.targetPurpose ? { targetPurpose: window.targetPurpose } : {}),
       actions: window.legalActions.filter(actionAllowed).map((action, index) => ({
         actionId: `${window.id}:${index}`,

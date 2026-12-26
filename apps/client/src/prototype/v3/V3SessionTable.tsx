@@ -53,7 +53,7 @@ import {
 import { ActionGuide, effectHistory } from './ActionGuide';
 import { V3OpponentDiscard } from './opponent-discard';
 import { FEEDBACK_MS, isConsoleFeedback, useOperationPanel } from './useOperationPanel';
-import { interactionFace, interactionTitle } from './target-choice-display';
+import { interactionFace, interactionTitle, isLocationCandidateFor } from './target-choice-display';
 import { TableVisualStream, visibleTerminals, isTerminal, type TerminalReceipt } from './table-visual-stream';
 import { TableEffectCues, confirmedEffect } from './TableEffectCues';
 import { TableOutcomes, TableChain, tableWaitLabel } from './TableChain';
@@ -2823,7 +2823,7 @@ function V3SessionTableInner({
             const settledSummary = settledSummaryByLocId.get(loc.id);
             const optionIndex =
               primaryTargetWindow?.candidates?.findIndex(
-                (c) => c.kind === 'location' && (c.id === loc.id || c.id === `carmilla-deployment:${loc.id}`),
+                (c) => isLocationCandidateFor(c, loc.id),
               ) ?? -1;
             const locationCandidateId =
               optionIndex >= 0 ? primaryTargetWindow?.candidates?.[optionIndex]?.id : undefined;
