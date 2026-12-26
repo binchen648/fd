@@ -261,23 +261,48 @@ describe('A-HOK-S1-S2: Hokusai S1 all-attributes Foreigner + temp remove/place &
     expect(state.cards.find(c => c.instanceId === 'c-opp-skill')!.zone).toBe('removed_from_game');
     expect(state.abilityRuntime!.cardState['c-opp-skill']?.temporaryRemovedUntilRoundEnd).toEqual({ round: 1, returnZone: 'skill' });
 
-    // c-for-hand placed into attack_area active -> now has ALL 5 attributes via S1 passive (and in projection, F2)!
-    expect(state.cards.find(c => c.instanceId === 'c-for-hand')!.zone).toBe('attack_area');
+    // c-for-hand placed into the removed attack's controller (p2) attack_area, while keeping ownerPlayerId = p1
+    const placedForeigner = state.cards.find(c => c.instanceId === 'c-for-hand')!;
+    expect(placedForeigner.zone).toBe('attack_area');
+    expect(placedForeigner.ownerPlayerId).toBe('p1');
+    expect(placedForeigner.controllerPlayerId).toBe('p2');
     expect(state.abilityRuntime!.cardState['c-for-hand']?.active).toBe(true);
-    expect(rules.getEffectiveCardAttributes(state, 'c-for-hand').sort()).toEqual(['力量', '宝具', '特殊', '迅捷', '魔术'].sort());
-    const projectedForeigner = rules.projectAbilityState(state, 'p1').cards.find(c => c.instanceId === 'c-for-hand');
-    expect(projectedForeigner?.attributeOverrides?.slice().sort()).toEqual(['力量', '宝具', '特殊', '迅捷', '魔术'].sort());
+    expect(rules.projectAbilityState(state, 'p2').cards.find(c => c.instanceId === 'c-for-hand')?.controllerPlayerId).toBe('p2');
 
-    // Restore roundtrip preserves temporaryRemovedUntilRoundEnd and all-attributes passive
+    // Restore roundtrip preserves temporaryRemovedUntilRoundEnd and opponent attack placement
     const restored = rules.restoreMatchSession(JSON.parse(JSON.stringify(session.serializeSession())), {
       restorePackKind: 'trusted_authoring_fixture',
     });
-    expect(rules.getEffectiveCardAttributes(restored.state, 'c-for-hand').sort()).toEqual(['力量', '宝具', '特殊', '迅捷', '魔术'].sort());
+    const restoredForeigner = restored.state.cards.find(c => c.instanceId === 'c-for-hand')!;
+    expect(restoredForeigner.controllerPlayerId).toBe('p2');
+    expect(restoredForeigner.ownerPlayerId).toBe('p1');
 
-    // Round-end cleanup restores c-opp-skill back to p2's skill zone
+    // Round-end cleanup restores c-opp-skill back to p2's skill zone and returns c-for-hand back to p1
     (restored as unknown as { discardRoundAttackAreaCards(): void }).discardRoundAttackAreaCards();
     expect(restored.state.cards.find(c => c.instanceId === 'c-opp-skill')!.zone).toBe('skill');
     expect(restored.state.abilityRuntime!.cardState['c-opp-skill']?.temporaryRemovedUntilRoundEnd).toBeUndefined();
+    expect(restoredForeigner.zone).toBe('discard');
+    expect(restoredForeigner.controllerPlayerId).toBe('p1');
+    expect(restoredForeigner.ownerPlayerId).toBe('p1');
+  });
+
+  it('S1: when replacing own attack, Foreigner enters own attack_area and gains all 5 attributes via S1 passive', () => {
+    const { session, state } = setup(5, true);
+
+    const act = session.dispatchPlayerAction('p1', { type: 'activate_ability', cardInstanceId: 'p1-servant.hokusai.skill.sc-hokusai-1', abilityId: `${hokS1Id}.swap-in-foreigner` });
+    expect(act.ok, JSON.stringify(act.rejection)).toBe(true);
+    const d1 = state.abilityRuntime!.pendingDecision!;
+    expect(session.dispatchPlayerAction('p1', { type: 'choose_target', decisionId: d1.id, selectedIds: ['c-hok-s2'] }).ok).toBe(true);
+    const d2 = state.abilityRuntime!.pendingDecision!;
+    expect(session.dispatchPlayerAction('p1', { type: 'choose_target', decisionId: d2.id, selectedIds: ['c-for-hand'] }).ok).toBe(true);
+
+    const placedForeigner = state.cards.find(c => c.instanceId === 'c-for-hand')!;
+    expect(placedForeigner.zone).toBe('attack_area');
+    expect(placedForeigner.ownerPlayerId).toBe('p1');
+    expect(placedForeigner.controllerPlayerId).toBe('p1');
+    expect(rules.getEffectiveCardAttributes(state, 'c-for-hand').sort()).toEqual(['力量', '宝具', '特殊', '迅捷', '魔术'].sort());
+    const projectedForeigner = rules.projectAbilityState(state, 'p1').cards.find(c => c.instanceId === 'c-for-hand');
+    expect(projectedForeigner?.attributeOverrides?.slice().sort()).toEqual(['力量', '宝具', '特殊', '迅捷', '魔术'].sort());
   });
 
   it('S1: blocks activation when no Foreigner is in hand', () => {
