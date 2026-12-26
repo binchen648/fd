@@ -742,7 +742,7 @@ it('Idle Rest legally plays two dark attacks and grants only still-dark actual p
  expect(s.abilityRuntime!.events.filter(e=>e.sourceCardId===event.ruleInstanceId&&e.type==='mana_adjusted').every(e=>!e.cardInstanceId)).toBe(true);
 },RUNTIME_TIMEOUT_MS);
 
-it('Witch on the Holy Night reveals a contested hidden event at battle opening and applies rank to both power layers and mana',()=>{
+it('Witch on the Holy Night reveals a hidden event at battle opening (including solo battle) and keeps empty battlefields hidden',()=>{
  const {game,s,p}=cityMoveFixture(),actor=p.id;
  p.locationId='shinto';p.vp=0;p.mana=4;
  const second=s.players.find(x=>x.id==='p2')!;second.locationId='shinto';second.vp=0;second.mana=4;
@@ -754,10 +754,10 @@ it('Witch on the Holy Night reveals a contested hidden event at battle opening a
  expect(projectCurrentPlayerPowerBreakdowns(s,[actor])[actor]?.modifiers.some(m=>m.label===WITCH_RANK_POWER)).toBe(false);
  advanceAbilityPhase(s,'battle');
  expect(s.eventPlacements.find(x=>x.ruleInstanceId===id)?.visibility.scope).toBe('public');
- expect(s.eventPlacements.find(x=>x.locationId==='miyama_town')?.visibility.scope).toBe('hidden_until_trigger');
+ expect(s.eventPlacements.find(x=>x.locationId==='miyama_town')?.visibility.scope).toBe('public');
  expect(s.players.find(p=>p.id===actor)?.mana).toBe(7);
  expect(s.players.find(p=>p.id==='p2')?.mana).toBe(7);
- expect(s.players.find(p=>p.id==='p3')?.mana).toBe(4);
+ expect(s.players.find(p=>p.id==='p3')?.mana).toBe(5);
  const mods=projectCurrentPlayerPowerBreakdowns(s,[actor])[actor]!.modifiers;
  expect(mods.find(m=>m.label===WITCH_RANK_POWER)?.value).toBe(3);
  expect(mods.filter(m=>m.label.endsWith('.base_terrain_bonus')).reduce((sum,m)=>sum+m.value,0)).toBe(3);

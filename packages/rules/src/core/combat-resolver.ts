@@ -1367,7 +1367,7 @@ export function resolveBattlefield(
     if (state.abilityRuntime?.responseWindows.length || state.abilityRuntime?.pendingDecision || state.abilityRuntime?.hostRequests.length)
       return {nextState:state,appliedLogEntries:[]};
   }
-  if (!input.participants && state.players.filter(p=>p.status==='active' && presentInExactField(state,p.id,p.locationId,input.battlefieldId)).length>1) {
+  if (!input.participants && state.players.some(p=>p.status==='active' && presentInExactField(state,p.id,p.locationId,input.battlefieldId))) {
     enterAlteraOrbitalStrike(state,input.battlefieldId);
     if (state.abilityRuntime?.responseWindows.length || state.abilityRuntime?.pendingDecision || state.abilityRuntime?.hostRequests.length)
       return {nextState:state,appliedLogEntries:[]};

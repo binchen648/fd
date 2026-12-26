@@ -21,7 +21,7 @@ export function witchRankTerrain(state: GameState, field: LocationId, playerId: 
   return activeExactEvents(state, field, WITCH_RANK_EVENT, playerId).length * witchRankAmount(state, playerId);
 }
 export function witchRankBattleManaGrants(state: GameState, field: LocationId, participantIds: readonly string[]) {
-  if (new Set(participantIds).size < 2) return [];
+  if (new Set(participantIds).size < 1) return [];
   return activeExactEvents(state, field, WITCH_RANK_EVENT).flatMap(source =>
     state.players.flatMap(p => {
       if (p.status !== 'active' || !participantIds.includes(p.id) || !eventAffectsPlayer(state,source,p.id)) return [];

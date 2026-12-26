@@ -29,7 +29,7 @@ it('adds the printed +3 to the authenticated Alien God total once, not to indivi
   expect(eventRows()).toEqual([[alien!.id,[]],[ordinary!.id,[]]]);
 });
 
-it('selects a real battle participant even if they lost, but never an uncontested visitor', async () => {
+it('selects a real battle participant even if they lost or fought solo (§12.4.5)', async () => {
   const { fairyRoundTableBattleRecipients }=await import('../../src/ability/event-fairy-round-table');
   const state=createPostOpeningSession({seed:31,humanPlayerIds:humans,preserveRosterOrder:true}).state;
   const [alien,opponent]=state.players;
@@ -47,7 +47,7 @@ it('selects a real battle participant even if they lost, but never an unconteste
   const solo=resolveBattlefield(state,{battlefieldId:'miyama_town',participants:[
     {playerId:alien!.id,totalPower:10},
   ]}).nextState.battleResults.at(-1)!;
-  expect(fairyRoundTableBattleRecipients(state,solo)).toEqual([]);
+  expect(fairyRoundTableBattleRecipients(state,solo)).toEqual([{playerId:alien!.id,placementId:'printed-event-fixture'}]);
   state.eventPlacements[0]!.visibility={scope:'hidden_until_trigger'};
   expect(fairyRoundTableBattleRecipients(state,battle)).toEqual([]);
 });
