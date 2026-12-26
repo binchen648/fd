@@ -310,6 +310,7 @@ import {
   getOpponentCloseToOneServerAuthority,
   installOpponentCloseToOneServerAuthority,
 } from './opponent-close-to-one-authority';
+import { copyFreshStateAuthorities } from './fresh-state-authorities';
 import {
   currentRoundCombatWinAbsent,
   isAcceptedCurrentRoundCombatWinAbsenceCondition,
@@ -9172,9 +9173,7 @@ export function resolveMandatoryCombatManaGrants(s: GameState, playerId: string)
     definition(s, source.instanceId)?.abilities.some(ability =>
       isMandatoryCombatManaGrant(source.definitionId, ability)))) return true;
   const copy=cloneGameStateSharingPack(s);
-  copyOpponentCloseToOneServerAuthority(s,copy);
-  copyBattlefieldAttackOfferServerAuthority(s,copy);
-  copyBattleCloseDrawPlayServerAuthority(s,copy);
+  copyFreshStateAuthorities(s,copy);
   let resolved=false;
   try {
     for (const legal of getLegalActions(copy,playerId)) {
@@ -28428,9 +28427,7 @@ function validBitenPaymentDecision(s: GameState, d: PendingDecision): boolean {
 /** Transactional mutation of server state; only a safe DTO is returned, even on rejection. */
 export function dispatchAbilityCommand(s: GameState, playerId: string, command: AbilityCommand): DispatchResult {
   const before = runtime(s).events.length; const beforeCalculations = runtime(s).calculations.length; const copy = cloneGameStateSharingPack(s);
-  copyOpponentCloseToOneServerAuthority(s, copy);
-  copyBattlefieldAttackOfferServerAuthority(s, copy);
-  copyBattleCloseDrawPlayServerAuthority(s, copy);
+  copyFreshStateAuthorities(s, copy);
   const resumesRoundEnd = copy.round.activePhase === 'round_end';
   let continuation: ShareContinuation | undefined;
   let txn: ShareTransaction | undefined;
