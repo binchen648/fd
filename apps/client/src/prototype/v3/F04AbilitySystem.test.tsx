@@ -105,7 +105,7 @@ function buildF04TestFixtureArchive() {
         name: '纯被动触发卡（TEST_FIXTURE）',
         cardType: 'master_skill',
         printedText: '被动：进入行动阶段时自动获得1点魔力。',
-        playTiming: { phase: 'action', window: 'controller_play_card_window' },
+        playTiming: { mode: 'ability_only' },
         cardFace: {},
         abilities: [
           {
@@ -415,7 +415,7 @@ describe('F04 Ability System — Real A-Track Runtime & UI Integration (T01 ~ T1
           definitionId: 'f04.pure-passive-trigger',
           ownerPlayerId: 'p1',
           controllerPlayerId: 'p1',
-          zone: 'master',
+          zone: 'skill',
           visibility: { scope: 'public' },
         },
       ],
