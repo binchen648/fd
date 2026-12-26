@@ -750,6 +750,7 @@ export function V3UnifiedSkillGrid({
                     zIndex: isMenuOpen ? 45 : 5 + index,
                   }}
                   data-f05d-skill-card={hidden ? undefined : cid}
+                  data-choice={isTargetSelected ? 'selected' : isLegalTarget ? 'legal' : undefined}
                   data-f05d-skill-group={group}
                   data-f05d-skill-passive={hidden ? undefined : meta.isPassive ? 'true' : 'false'}
                   data-f05d-skill-sealed={hidden ? undefined : meta.isExhausted ? 'true' : 'false'}

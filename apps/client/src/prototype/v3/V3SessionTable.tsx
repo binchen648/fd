@@ -2488,33 +2488,59 @@ function V3SessionTableInner({
             <span key={vm.phase} className="v3-round-pennant__phase">{vm.phase.slice(0, 4)}</span>
           </div>
           <PublicRulerSealGuide players={fixture.players} />
-          {vm.situation && !isHiddenSecretCard(vm.situation.card) && (
-            <button
-              type="button"
-              className="v3-situation-card-btn"
-              onClick={() => setInspectedCard(vm.situation!.card)}
-            >
-              {vm.situation.card.imageUrl && (
-                <FdImage
-                  src={vm.situation.card.imageUrl}
-                  alt={vm.situation.card.name}
-                  className="v3-situation-card-btn__art"
-                />
-              )}
-              <div className="v3-situation-card-btn__scrim" />
-              <span className="v3-situation-card-btn__title">{vm.situation.card.name}</span>
-              <span className="v3-situation-card-btn__tag">+{vm.situation.manaRecovery} 魔力</span>
-              {vm.situation.card.colorTokenAttribute && (
-                <span
-                  className="v3-color-token-badge"
-                  data-attribute={vm.situation.card.colorTokenAttribute}
-                  title={`【颜色】标记：${vm.situation.card.colorTokenAttribute}`}
-                >
-                  颜色·{vm.situation.card.colorTokenAttribute}
-                </span>
-              )}
-            </button>
-          )}
+          {vm.situation && !isHiddenSecretCard(vm.situation.card) && (() => {
+            const sitCand = primaryTargetWindow?.candidates?.find(
+              c => (c.id === 'situation:current' || c.groupKey === 'situation') && legalDecisionTargetSet.has(c.id),
+            );
+            const isSitSelectable = Boolean(primaryTargetWindow && sitCand);
+            const isSitSelected = Boolean(isSitSelectable && selectedTargetsByWindow[primaryTargetWindow!.id]?.includes(sitCand!.id));
+            const isSitActive = isSitSelected || Boolean(isSitSelectable && activeTargetGroupKey === 'situation');
+            return (
+              <button
+                type="button"
+                className={[
+                  'v3-situation-card-btn',
+                  isSitSelectable ? 'is-target-group-selectable' : '',
+                  isSitActive ? 'is-target-group-active' : '',
+                ].filter(Boolean).join(' ')}
+                data-choice={isSitSelected ? 'selected' : isSitSelectable ? 'legal' : undefined}
+                aria-pressed={isSitSelectable ? isSitSelected : undefined}
+                aria-label={isSitSelectable
+                  ? `${isSitSelected ? '取消选择' : '选择'}当前局势：${vm.situation.card.name}`
+                  : `查看当前局势：${vm.situation.card.name}`}
+                title={isSitSelectable
+                  ? `点击${isSitSelected ? '取消选择' : '选择'}当前局势：${vm.situation.card.name}`
+                  : `${vm.situation.card.name}（+${vm.situation.manaRecovery} 魔力）`}
+                onClick={() => {
+                  if (isSitSelectable && primaryTargetWindow && sitCand) {
+                    toggleDecisionCandidate(primaryTargetWindow.id, sitCand.id, primaryTargetWindow.max ?? 1);
+                    return;
+                  }
+                  setInspectedCard(vm.situation!.card);
+                }}
+              >
+                {vm.situation.card.imageUrl && (
+                  <FdImage
+                    src={vm.situation.card.imageUrl}
+                    alt={vm.situation.card.name}
+                    className="v3-situation-card-btn__art"
+                  />
+                )}
+                <div className="v3-situation-card-btn__scrim" />
+                <span className="v3-situation-card-btn__title">{vm.situation.card.name}</span>
+                <span className="v3-situation-card-btn__tag">+{vm.situation.manaRecovery} 魔力</span>
+                {vm.situation.card.colorTokenAttribute && (
+                  <span
+                    className="v3-color-token-badge"
+                    data-attribute={vm.situation.card.colorTokenAttribute}
+                    title={`【颜色】标记：${vm.situation.card.colorTokenAttribute}`}
+                  >
+                    颜色·{vm.situation.card.colorTokenAttribute}
+                  </span>
+                )}
+              </button>
+            );
+          })()}
         </div>
 
         <div className="v3-opponent-strip is-seven-seats" role="list" aria-label="七人御主席位">
@@ -2993,12 +3019,37 @@ function V3SessionTableInner({
                         const displayVp = peeked
                           ? (peeked.poolVp === undefined ? '暗置事件' : `事件奖池 +${peeked.poolVp} 战果`)
                           : (!hiddenBanner ? ev.label : undefined);
+                        const evMatches = !hiddenBanner && primaryTargetWindow?.candidates
+                          ? primaryTargetWindow.candidates.filter(c =>
+                              legalDecisionTargetSet.has(c.id) &&
+                              (c.id === ev.id || c.id === ev.card.instanceId ||
+                                (c.id.startsWith('event_placement:') && c.id.endsWith(':' + ev.card.definitionId))))
+                          : [];
+                        const evCand = evMatches.find(c => c.label.includes(loc.name)) ?? evMatches[0];
+                        const isEvSelectable = Boolean(primaryTargetWindow && evCand);
+                        const isEvSelected = Boolean(isEvSelectable && selectedTargetsByWindow[primaryTargetWindow!.id]?.includes(evCand!.id));
+                        const isEvActive = isEvSelected || Boolean(isEvSelectable && activeTargetGroupKey === 'events');
                         return (
                           <button
                             key={ev.id}
                             type="button"
-                            className="v3-event-banner"
-                            onClick={() => setInspectedCard(displayCard)}
+                            className={[
+                              'v3-event-banner',
+                              isEvSelectable ? 'is-target-group-selectable' : '',
+                              isEvActive ? 'is-target-group-active' : '',
+                            ].filter(Boolean).join(' ')}
+                            data-choice={isEvSelected ? 'selected' : isEvSelectable ? 'legal' : undefined}
+                            aria-pressed={isEvSelectable ? isEvSelected : undefined}
+                            aria-label={isEvSelectable
+                              ? `${isEvSelected ? '取消选择' : '选择'}公开事件：${displayName}`
+                              : `查看事件：${displayName}`}
+                            onClick={() => {
+                              if (isEvSelectable && primaryTargetWindow && evCand) {
+                                toggleDecisionCandidate(primaryTargetWindow.id, evCand.id, primaryTargetWindow.max ?? 1);
+                                return;
+                              }
+                              setInspectedCard(displayCard);
+                            }}
                           >
                             <div className="v3-event-banner__thumb">
                               {hiddenBanner ? <TarotCardBackSvg compact /> :

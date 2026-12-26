@@ -180,4 +180,112 @@ describe('V3 target group selector (PR 3)', () => {
     expect(oppCapsule.classList.contains('is-target-group-active')).toBe(false);
     expect(container.querySelectorAll('.v3-cand-chip')).toHaveLength(3);
   });
+
+  it('highlights situation card and public event banner as selectable targets without highlighting hidden events', () => {
+    const room = createMatchRoom({
+      roomId: 'ROOM-4ZONE-HIGHLIGHT',
+      hostClientId: 'host',
+      hostName: '房主',
+      seed: 20261226,
+    });
+    room.selectSeat('host', 1);
+    room.manageBotSeat('host', 'fill_all');
+    room.startMatch('host');
+    const view = structuredClone(room.getProjection('host'));
+    const match = view.match!;
+    const selfId = view.viewer.playerId!;
+    match.priorityPlayerId = selfId;
+    match.phase = 'action';
+    match.directives = [];
+
+    match.currentSituation = {
+      id: 'situation.angra_mainyu_substance',
+      name: '安哥拉·曼纽的实质',
+      rulesText: '魔术+1',
+      manaRecovery: 1,
+      effects: [],
+      colorTokenAttribute: '力量',
+    };
+    match.currentEventPlacements = [
+      {
+        key: 'pub-ev-1',
+        locationId: 'miyama_town',
+        visibility: 'public',
+        definitionId: 'event.moon_holy_grail.stand_firm',
+        name: '寸土不让',
+        poolVp: 2,
+        colorTokenAttribute: '魔术',
+      },
+      {
+        key: 'hid-ev-1',
+        locationId: 'shinto',
+        visibility: 'hidden',
+      },
+    ];
+
+    const pubEvCandidate = 'event_placement:0:event.moon_holy_grail.stand_firm';
+    const candidates = ['situation:current', pubEvCandidate];
+    const chooseLegal = {
+      type: 'choose_target' as const,
+      decisionId: '4zone-dec:1:1',
+      min: 1,
+      max: 1,
+      candidates,
+    };
+    match.view.legalActions = [chooseLegal];
+    match.view.pendingDecision = { id: chooseLegal.decisionId, min: 1, max: 1, candidates };
+    match.interactionWindows = [
+      {
+        id: chooseLegal.decisionId,
+        kind: 'target',
+        title: '森罗万象：选择目标',
+        controllerId: selfId,
+        min: 1,
+        max: 1,
+        candidates: [
+          { id: 'situation:current', label: '当前局势：安哥拉·曼纽的实质', kind: 'option', groupKey: 'situation', groupLabel: '当前局势' },
+          { id: pubEvCandidate, label: '事件（深山町）：寸土不让', kind: 'option', groupKey: 'events', groupLabel: '公开事件' },
+        ],
+        legalActions: [chooseLegal],
+      },
+    ];
+
+    const client = new RemoteMatchRoomClient({
+      clientId: 'host',
+      reconnectToken: '',
+      roomId: view.roomId,
+      httpBaseUrl: '',
+      wsBaseUrl: '',
+    });
+    client.connected = true;
+    client.projection = view;
+    vi.spyOn(client, 'subscribe').mockImplementation(() => () => {});
+
+    const { container } = render(<V3LiveRuntimeTable remoteProjection={view} remoteClient={client} />);
+
+    // 1. Situation button is selectable, has badge, and clicking toggles selection
+    const sitBtn = container.querySelector<HTMLButtonElement>('.v3-situation-card-btn')!;
+    expect(sitBtn.classList.contains('is-target-group-selectable')).toBe(true);
+    expect(sitBtn.getAttribute('data-choice')).toBe('legal');
+    expect(sitBtn.querySelector('.v3-color-token-badge')?.textContent).toBe('颜色·力量');
+
+    fireEvent.click(sitBtn);
+    expect(sitBtn.getAttribute('data-choice')).toBe('selected');
+    expect(sitBtn.classList.contains('is-target-group-active')).toBe(true);
+
+    // 2. Public event banner is selectable and has badge; hidden event banner is NOT selectable
+    const eventBanners = Array.from(container.querySelectorAll<HTMLButtonElement>('.v3-event-banner'));
+    const pubBanner = eventBanners.find(b => b.textContent?.includes('寸土不让'))!;
+    const hidBanner = eventBanners.find(b => b.textContent?.includes('暗置事件'))!;
+    expect(pubBanner.classList.contains('is-target-group-selectable')).toBe(true);
+    expect(pubBanner.getAttribute('data-choice')).toBe('legal');
+    expect(pubBanner.querySelector('.v3-color-token-badge')?.textContent).toBe('颜色·魔术');
+    expect(hidBanner.classList.contains('is-target-group-selectable')).toBe(false);
+    expect(hidBanner.getAttribute('data-choice')).toBeNull();
+
+    // Clicking public event banner selects it (replacing situation since max=1)
+    fireEvent.click(pubBanner);
+    expect(pubBanner.getAttribute('data-choice')).toBe('selected');
+    expect(sitBtn.getAttribute('data-choice')).toBe('legal');
+  });
 });
