@@ -394,3 +394,123 @@ describe('private local incremental runtime adapter', () => {
     expect(cold.session!.state.abilityRuntime!.hostRequests).toEqual([]);
     expect(cold.session!.logs.filter(l=>l.type==='directive_consumed')).toHaveLength(2);
   });
+
+describe('native Baghdad Battery cancellation at the cold DO boundary', () => {
+  it('reopens the signed pending choice, cancels privately, and settles a reactivated choice exactly once', () => {
+    const roomId = 'baghdad-native-cold-probe', host = 'only-human', other = 'other';
+    const generation = 'baghdad-generation-one';
+    const config = {
+      roomId, hostClientId: host, seed: 73, preserveRosterOrder: true, manualAiSteps: true, emptySeats: true,
+      autoSkipAiHostDirectives: true, soloDefaultAiConfig: { difficulty: 'standard' as const },
+      persistenceSecret: createOpponentCloseToOnePersistenceSecret(),
+      startingMasterIds: ['master.caules-yggdmillennia','master.kayneth','master.waver','master.irisviel','master.kiritsugu','master.olga-marie','master.maiya'],
+      startingServantIds: ['servant.artoriac','servant.drake','servant.artoria-alt','servant.achilles','servant.tomoe','servant.kintoki','servant.ereshkigal'],
+    };
+    const room = createMatchRoom(config);
+    room.selectSeat(host, 1);
+    const opponent = room.joinRoom({ clientId: other, displayName: 'Other', role: 'player' });
+    room.selectSeat(other, 2);
+    room.manageBotSeat(host, 'fill_all');
+    const watcher = room.joinRoom({ clientId: 'observer', displayName: 'Watcher', role: 'spectator' });
+    room.startMatch(host);
+    const db = new DatabaseSync(':memory:'); dbs.push(db);
+    const storage = sqliteStorage(db), key = new Uint8Array(32).fill(17);
+    const store = new DurableRoomStore(storage, key, roomId);
+    const adapter = DoIncrementalRoomAdapter.initialize(room, store, generation);
+    const actor = room.getProjection(host).viewer.playerId!;
+    expect(room.session!.state.players.find(p => p.id === actor)!.masterCardId).toBe('master.caules-yggdmillennia');
+    const request = (live: typeof room, action: Parameters<DoIncrementalRoomAdapter['submit']>[0]['action'],
+      requestId: string, who = host) => ({
+      generation, clientId: who, reconnectToken: live.getIssuedCredential(who), requestId,
+      expectedRevision: live.session!.state.abilityRuntime!.revision, action,
+    });
+    const batteryResponse = (live: typeof room) => live.session!.getPlayerView(actor).legalActions.find(
+      a => a.type === 'resolve_response' && a.abilityId === 'caules-yggdmillennia.s2.battery');
+    const canCancel = (view: RoomView) => view.match!.view.legalActions.some(
+      a => a.type === 'undo_last_action' && a.mode === 'cancel_decision');
+    const wire = (view: RoomView) => JSON.parse(JSON.stringify(view));
+
+    // Reach the actual first deployment through native commands and AI scheduling.
+    // No hand, phase, response window, source flag or archive mutations.
+    for (let i = 0; i < 45 && !batteryResponse(room); i++) {
+      if (adapter.stepAi({ generation, expectedRevision: room.session!.state.abilityRuntime!.revision, requestId: 'ai-' + i })) continue;
+      const match = room.getProjection(host).match!;
+      const who = [host, other].find(id => room.getProjection(id).match!.view.legalActions.some(
+        a => ['choose_target', 'decline_this_window', 'deploy_player'].includes(a.type))) ??
+        (match.priorityPlayerId === actor ? host : other);
+      const acts = room.getProjection(who).match!.view.legalActions;
+      const pick = acts.find(a => a.type === 'choose_target');
+      const command = pick ? { type: 'choose_target' as const, decisionId: pick.decisionId, selectedIds: pick.candidates.slice(0, pick.min) } :
+        acts.find(a => a.type === 'decline_this_window') ??
+        acts.find(a => a.type === 'deploy_player' && a.locationId === 'magic_workshop') ??
+        acts.find(a => a.type === 'deploy_player');
+      adapter.submit(request(room, command ? { kind: 'command', command: command as Command } : { kind: 'end_turn' }, 'human-' + i, who));
+    }
+    const resolve = batteryResponse(room);
+    expect(resolve).toBeDefined();
+    const state = room.session!.state;
+    const battery = state.cards.find(c => c.ownerPlayerId === actor && c.definitionId === 'master.caules-yggdmillennia.skill.s2')!;
+    expect(battery.visibility.scope).toBe('public');
+    expect(state.abilityRuntime!.cardState[battery.instanceId]?.revealedByFaceUpPlay).not.toBe(true);
+    const mana = state.players.find(p => p.id === actor)!.mana;
+    const events = state.abilityRuntime!.events.length;
+    const priorLogIds = new Set(room.session!.logs.map(l => l.id));
+    adapter.submit(request(room, { kind: 'command', command: resolve! as Command }, 'battery-activation'));
+    const cancelledIds = room.session!.logs.filter(l => !priorLogIds.has(l.id)).map(l => l.id);
+    expect(cancelledIds.length).toBeGreaterThan(0);
+    expect(room.session!.state.abilityRuntime!.events).toHaveLength(events);
+    expect(room.session!.state.abilityRuntime!.pendingDecision?.candidates).toEqual(['gain_mana','ignore_defeat']);
+
+    const viewers = [host, other, watcher.id];
+    const before = viewers.map(id => wire(room.getProjection(id)));
+    expect(canCancel(room.getProjection(host))).toBe(true);
+    expect(room.getProjection(host).match!.view.pendingDecision?.candidates).toEqual(['gain_mana','ignore_defeat']);
+    for (const id of [other, watcher.id]) {
+      const view = room.getProjection(id);
+      expect(canCancel(view)).toBe(false);
+      expect(view.match!.interactionWindows).toEqual([]);
+      expect(view.match!.view.pendingDecision).toBeUndefined();
+    }
+
+    // New room/service, authenticated archive walk and MatchSession.openDoBoundary.
+    // Compare public transport JSON, not transient own-properties with value undefined.
+    const cold = createMatchRoom(config);
+    const reopened = DoIncrementalRoomAdapter.open(cold, new DurableRoomStore(storage, key, roomId),
+      generation, new DoArchiveReader(storage, key, roomId));
+    const tokens = [room.getIssuedCredential(host), opponent.reconnectToken, watcher.reconnectToken];
+    expect(viewers.map((id, i) => wire(reopened.project(generation, id, tokens[i]!)))).toEqual(before);
+    expect(canCancel(cold.getProjection(host))).toBe(true);
+    expect(cold.session!.state.abilityRuntime!.pendingDecision?.candidates).toEqual(['gain_mana','ignore_defeat']);
+    const priorHead = store.head();
+    expect(() => reopened.submit(request(cold, { kind: 'command', command: { type: 'undo_last_action' } }, 'wrong-player', other))).toThrow();
+    expect(() => reopened.submit(request(cold, { kind: 'command', command: { type: 'undo_last_action' } }, 'wrong-viewer', watcher.id))).toThrow();
+    expect(store.head()).toEqual(priorHead);
+    const undo = request(cold, { kind: 'command', command: { type: 'undo_last_action' } }, 'battery-undo');
+    const undone = reopened.submit(undo);
+    expect(reopened.submit(undo)).toEqual({ ...undone, duplicate: true });
+    expect(cold.session!.state.abilityRuntime!.pendingDecision).toBeUndefined();
+    expect(cold.session!.state.players.find(p => p.id === actor)!.mana).toBe(mana);
+    expect(cold.session!.state.abilityRuntime!.events).toHaveLength(events);
+    for (const id of viewers) {
+      expect(cold.getProjection(id).match!.logs.some(l => cancelledIds.includes(l.id))).toBe(false);
+    }
+
+    const restoredResolve = batteryResponse(cold);
+    expect(restoredResolve).toBeDefined();
+    reopened.submit(request(cold, { kind: 'command', command: restoredResolve! as Command }, 'battery-reactivate'));
+    const decision = cold.session!.state.abilityRuntime!.pendingDecision!;
+    const gain = request(cold, { kind: 'command', command: { type: 'choose_target', decisionId: decision.id, selectedIds: ['gain_mana'] } }, 'battery-gain');
+    const gained = reopened.submit(gain);
+    expect(reopened.submit(gain)).toEqual({ ...gained, duplicate: true });
+    expect(cold.session!.state.players.find(p => p.id === actor)!.mana).toBe(mana + 1);
+    expect(cold.session!.state.abilityRuntime!.pendingDecision).toBeUndefined();
+
+    const coldAgain = createMatchRoom(config);
+    const reopenedAgain = DoIncrementalRoomAdapter.open(coldAgain, new DurableRoomStore(storage, key, roomId),
+      generation, new DoArchiveReader(storage, key, roomId));
+    expect(reopenedAgain.submit(gain)).toEqual({ ...gained, duplicate: true });
+    expect(coldAgain.session!.state.players.find(p => p.id === actor)!.mana).toBe(mana + 1);
+    expect(coldAgain.session!.state.abilityRuntime!.pendingDecision).toBeUndefined();
+    for (const id of viewers) expect(coldAgain.getProjection(id).match!.logs.some(l => cancelledIds.includes(l.id))).toBe(false);
+  }, 30_000);
+});
