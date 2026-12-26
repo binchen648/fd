@@ -2,7 +2,7 @@ import { expect,it } from 'vitest';
 import {createPostOpeningSession, humans, referenceSevenMasters, referenceSevenServants} from '../acceptance/seven-roster-test-helpers';
 import {restoreMatchSession} from '../../src/match-session';
 import {currentDeploymentBonus} from '../../src/core/terrain-advantage';
-import {advanceAbilityPhase} from '../../src/ability/interpreter';
+import {advanceAbilityPhase,initializeActionTurns} from '../../src/ability/interpreter';
 it.each(['original','copy'] as const)('Maiya/Musashi independently activates both Supporting Fire instances (%s first)',first=>{
  const auth={persistenceSecret:'musashi-maiya',persistenceScope:'copy'};
  let m=createPostOpeningSession({...auth,startingMasterIds:['master.maiya',...referenceSevenMasters.filter(id=>id!=='master.maiya')],startingServantIds:['servant.musashi',...referenceSevenServants.slice(1)],humanPlayerIds:humans,preserveRosterOrder:true,eventPoolId:'event-set.midsummer'});
@@ -112,4 +112,79 @@ it('allows a native Six Wheels phase ability before publication or while physica
  const copy=s.cards.find(c=>c.generatedBy===wheel.instanceId)!;
  expect(copy).toMatchObject({definitionId:shot.definitionId,zone:'attack_area'});
  expect(s.abilityRuntime!.cardState[copy.instanceId]?.temporaryAttack).toMatchObject({basePower:1});
+});
+
+// Bounded phase/card availability fixture using actual production definitions and
+// the physical original 12-card deck. Tengen is earned by real paid NP play and
+// the native first-True-Name decision, not an injected tengenFace or fake receipt.
+it.each(['yin','yang'] as const)('Twin Flowers captures the native %s choice at real play and never lends combat ability outside its active attack',face=>{
+ const auth={persistenceSecret:'twin-flowers-source-boundary',persistenceScope:'twin-flowers-'+face};
+ const m=createPostOpeningSession({...auth,startingMasterIds:['master.waver',...referenceSevenMasters.slice(1)],
+   startingServantIds:['servant.musashi',...referenceSevenServants.slice(1)],humanPlayerIds:humans,
+   preserveRosterOrder:true,seed:20261226,eventPoolId:'event-set.midsummer'});
+ const prepareAction=()=>{
+   const s=m.state;
+   Object.assign(s.round,{activePhase:'action',prioritySeat:1,startingSeat:1});
+   s.eventPlacements=[];s.currentSituationModifiers=[];
+   Object.assign(s.modeState!,{cardPlayForbids:[],closedLocations:[],terrainAssignments:{shinto:['p1']}});
+   Object.assign(s.players[0]!,{mana:12,locationId:'shinto'});
+   for(const p of s.players.slice(1))p.locationId='magic_workshop';
+   initializeActionTurns(s);
+ };
+ const send=(command:Parameters<typeof m.dispatchPlayerAction>[1])=>{
+   const result=m.dispatchPlayerAction('p1',command);
+   expect(result.ok,JSON.stringify([command,result.rejection])).toBe(true);
+ };
+ const play=(sourceId:string)=>{
+   send({type:'skip_normal_move'});
+   send({type:'stage_attack_card',cardInstanceId:sourceId,faceDown:false});
+   const supplement=m.getPlayerView('p1').legalActions.find(action=>action.type==='stage_attack_card'&&action.faceDown);
+   expect(supplement).toBeDefined();
+   send(supplement!);
+   send({type:'confirm_staged_attack'});
+ };
+ prepareAction();
+ const np=m.state.cards.find(c=>c.ownerPlayerId==='p1'&&c.definitionId==='servant.musashi.skill.sc-musashi-original-noble-phantasm')!;
+ expect(np).toBeDefined();
+ play(np.instanceId);
+ const choice=m.getPlayerView('p1').pendingDecision!;
+ expect(choice.candidates).toEqual(['yin','yang']);
+ expect(m.getPlayerView('p2').pendingDecision).toBeUndefined();
+ send({type:'choose_target',decisionId:choice.id,selectedIds:[face]});
+ expect(m.state.abilityRuntime!.structuredPlayerFlagsByPlayer?.p1?.tengenFace).toBe(face==='yin'?1:2);
+ advanceAbilityPhase(m.state,'preparation',2);
+ prepareAction();
+ const twin=m.state.cards.find(c=>c.ownerPlayerId==='p1'&&c.definitionId==='card.x-musashi-twin-flowers'&&['deck','hand'].includes(c.zone))!;
+ expect(twin).toBeDefined();
+ // Reposition the original card in a bounded hand fixture; no draw, created-card
+ // or historical play fact is fabricated. The next normal play pays normally.
+ twin.zone='hand';twin.visibility={scope:'owner_only',ownerPlayerId:'p1'};
+ const twinID=twin.instanceId;
+ play(twinID);
+ expect(m.state.cards.find(c=>c.instanceId===twinID)?.zone).toBe('attack_area');
+ expect(m.state.abilityRuntime!.cardState[twinID]).toMatchObject({active:true,faceDown:false,values:{tengen_yin:face==='yin'?1:0}});
+ advanceAbilityPhase(m.state,'battle');m.state.round.prioritySeat=1;
+ const command={type:'activate_ability' as const,cardInstanceId:twinID,abilityId:'basic.preparation.win-bonus'};
+ const offered=(match:typeof m)=>match.getPlayerView('p1').legalActions.some(a=>a.type==='activate_ability'&&a.cardInstanceId===twinID&&a.abilityId===command.abilityId);
+ const reject=(match:typeof m)=>{
+   expect(offered(match)).toBe(false);
+   const before=structuredClone(match.state);
+   expect(match.dispatchPlayerAction('p1',command).ok).toBe(false);
+   expect(match.state).toEqual(before);
+ };
+ const saved=m.serializeSession();
+ const current=restoreMatchSession(saved,auth);
+ expect(offered(current)).toBe(face==='yin');
+ if(face==='yang'){reject(current);return;}
+ // Structural stale-source probes only: the same genuine played ID and held
+ // yin are retained, but the card is no longer active or no longer an attack.
+ // Neither probe asserts a fabricated close/move receipt or restores corruption.
+ const closed=restoreMatchSession(saved,auth);
+ closed.state.abilityRuntime!.cardState[twinID]!.active=false;
+ reject(closed);
+ const left=restoreMatchSession(saved,auth);
+ left.state.cards.find(c=>c.instanceId===twinID)!.zone='discard';
+ reject(left);
+ expect(current.dispatchPlayerAction('p1',command).ok).toBe(true);
+ reject(current);
 });

@@ -3045,8 +3045,8 @@ function V3SessionTableInner({
                   {(() => {
                     const fieldCards = fixture.cards.filter((c) => {
                       if (c.zone !== 'field' || c.boardLocationId !== loc.id) return false;
-                      const ownerId = c.ownerLabel === '你' ? selfPlayer.id : c.ownerLabel;
-                      const owner = playersById.get(ownerId);
+                      const ownerId = projection.match?.view.cards.find(card => card.instanceId === c.instanceId)?.ownerPlayerId;
+                      const owner = ownerId === undefined ? undefined : playersById.get(ownerId);
                       return !owner?.eliminated;
                     });
                     const zone3Residuals = (partitionedResiduals.zone3ByLocationId.get(loc.id) ?? []).filter((rc) => {

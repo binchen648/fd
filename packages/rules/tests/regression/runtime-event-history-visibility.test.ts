@@ -58,10 +58,14 @@ function setup(branch: string) {
   const originalLog = shintoPlacementLog(room);
   expect(originalLog.message).toContain(original);
   expect(body(room, peeker).zones.find(zone => zone.id === 'event_placements')?.cardIds).toContain(original);
+  expect(body(room, peeker).peekedHiddenEvents).toContainEqual(expect.objectContaining({
+    definitionId: original, locationId: 'shinto', key: expect.any(String),
+  }));
   for (const clientId of [opponent, watcher]) {
     const snapshot = room.getProjection(clientId);
     expect(JSON.stringify(snapshot)).not.toContain(original);
     expect(snapshot.match!.pendingReveal).toBeUndefined();
+    expect(snapshot.match!.peekedHiddenEvents).toBeUndefined();
   }
 
   // Same bounded phase entry as the existing Chaldeas acceptance suite. The placement
@@ -109,6 +113,7 @@ it('keeps the historical dark placement private after a real Chaldeas replacemen
         expect(JSON.stringify(snapshot).includes(original)).toBe(false);
       }
       expect(match.pendingReveal).toBeUndefined();
+      expect(match.peekedHiddenEvents?.some(row => row.locationId === 'shinto') ?? false).toBe(false);
       expect(match.logs.filter(entry => entry.type === 'event_drawn').every(entry => entry.message === 'event drawn')).toBe(true);
       expect(match.currentEventPlacements).toContainEqual(expect.objectContaining({ definitionId: replacement, visibility: 'public' }));
       expect(match.logs.find(entry => entry.id === actualReveal.id)?.payload).toMatchObject({
@@ -128,7 +133,7 @@ it('keeps the historical dark placement private after a real Chaldeas replacemen
 });
 
 it('preserves the real public reveal without changing the earlier dark placement receipt', () => {
-  const { room, actor, opponent, original, originalLog } = setup('keep');
+  const { room, actor, peeker, opponent, original, originalLog } = setup('keep');
   const command = body(room, actor).view.legalActions.find(action => action.type === 'decline_this_window');
   expect(command).toBeDefined();
   expect(room.dispatchClientCommand(actor, command!).ok).toBe(true);
@@ -139,6 +144,18 @@ it('preserves the real public reveal without changing the earlier dark placement
       placement: { eventCardId: original, visibility: { scope: 'public' } },
     });
     expect(view.currentEventPlacements).toContainEqual(expect.objectContaining({ definitionId: original, visibility: 'public' }));
+  }
+
+  // The peeker's private row clears on actual reveal, including signed reconnect.
+  const postReveal = restoreMatchRoom(room.serializeRoom(), room.getPersistenceContext());
+  for (const candidate of [room, postReveal]) {
+    for (const clientId of [peeker, opponent, watcher]) {
+      const view = body(candidate, clientId);
+      expect(view.peekedHiddenEvents?.some(row => row.locationId === 'shinto') ?? false).toBe(false);
+      expect(view.currentEventPlacements).toContainEqual(expect.objectContaining({
+        definitionId: original, locationId: 'shinto', visibility: 'public',
+      }));
+    }
   }
 
   // Hold the original committed receipt fixed and introduce a later dark copy to
