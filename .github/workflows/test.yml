@@ -67,9 +67,36 @@ jobs:
             echo "bootstrap=true" >> "$GITHUB_OUTPUT"
             exit 0
           fi
+          # First adoption only: 21 exact new keys / 23 occurrences separately
+          # authorized for the hardened color scanner. The old trusted #913
+          # comparator still runs. Once the trusted base contains the new policy,
+          # this branch is unreachable; future deferred debt growth hard-fails.
+          # COLOR-ADOPTION-BEGIN
+          color_manifest=packages/rules/tests/regression/color-token-attribute-guard-baseline.json
+          color_adoption=false
+          if ! grep -Fq "$color_manifest" "$policy_path" && ! git diff --quiet "$merge_base" "$HEAD_SHA" -- "$color_manifest"; then
+            # Pin the old trusted comparator and both immutable manifest blobs.
+            # No candidate script is executed to obtain this exception.
+            [[ "$(git rev-parse "$BASE_SHA:$policy_path")" == 97fd30626721be5177fecdbba9e212e2d8661414 ]]
+            [[ "$(git rev-parse "$BASE_SHA:$color_manifest")" == 3ea98b439e64e607d3a0cbd8f53ab0759bd2b609 ]]
+            [[ "$(git rev-parse "$merge_base:$color_manifest")" == 3ea98b439e64e607d3a0cbd8f53ab0759bd2b609 ]]
+            [[ "$(git rev-parse "$HEAD_SHA:$color_manifest")" == 27d43565e3048be9735b2cb7b61aef21e9b0a4d9 ]]
+            for revision in "$BASE_SHA" "$merge_base" "$HEAD_SHA"; do
+              [[ "$(git ls-tree "$revision" -- "$color_manifest")" =~ ^100(644|755)[[:space:]]blob[[:space:]] ]]
+            done
+            changed_paths="$(git diff --name-only --no-renames "$merge_base" "$HEAD_SHA")"
+            while IFS= read -r path; do
+              case "$path" in
+                .github/CODEOWNERS|.github/workflows/test.yml|packages/rules/tests/regression/color-token-attribute-guard.ts|packages/rules/tests/regression/color-token-attribute-guard.test.ts|packages/rules/tests/regression/color-token-attribute-guard-baseline.json|scripts/testing/gate-baseline-diff.mjs|scripts/testing/gate-baseline-git.test.mjs|scripts/tests/gate-baseline-diff.test.ts|docs/engineering/gate-baseline-differential.md) ;;
+                *) echo "::error::Unauthorized file in first color policy adoption: $path"; exit 1 ;;
+              esac
+            done <<< "$changed_paths"
+            color_adoption=true
+          fi
+          # COLOR-ADOPTION-END
           # Move proof may need TypeScript; install exclusively from trusted base
           # lockfile, with lifecycle scripts disabled.
-          if ! git diff --quiet "$merge_base" "$HEAD_SHA" -- packages/rules/tests/regression/gate-ast-guard-baseline.json; then
+          if ! git diff --quiet "$merge_base" "$HEAD_SHA" -- packages/rules/tests/regression/gate-ast-guard-baseline.json "$color_manifest"; then
             npm ci --ignore-scripts --prefer-offline --no-audit --no-fund
           fi
           set +e
@@ -83,7 +110,11 @@ jobs:
           esac
           # Policy changes themselves require external approval. The baseline JSON
           # is intentionally NOT in this list: proven moves do not need reapproval.
-          if ! git diff --quiet "$merge_base" "$HEAD_SHA" -- .github scripts/testing scripts/tests/gate-baseline-diff.test.ts package.json package-lock.json vitest.config.ts packages/rules/tests/regression/gate-ast-guard.ts packages/rules/tests/regression/gate-ast-guard.test.ts packages/rules/tests/regression/formal-pack-gate-contracts.test.ts 'packages/rules/tests/regression/*writer-boundary.test.ts' packages/rules/tests/regression/victory-point-gate-guard.test.ts; then
+          if ! git diff --quiet "$merge_base" "$HEAD_SHA" -- .github scripts/testing scripts/tests/gate-baseline-diff.test.ts package.json package-lock.json vitest.config.ts packages/rules/tests/regression/gate-ast-guard.ts packages/rules/tests/regression/gate-ast-guard.test.ts packages/rules/tests/regression/color-token-attribute-guard.ts packages/rules/tests/regression/color-token-attribute-guard.test.ts packages/rules/tests/regression/formal-pack-gate-contracts.test.ts 'packages/rules/tests/regression/*writer-boundary.test.ts' packages/rules/tests/regression/victory-point-gate-guard.test.ts; then
+            approval_required=true
+          fi
+          if [[ "$color_adoption" == true ]]; then
+            echo "First color policy adoption: independently review exact authorized manifest and candidate SHA."
             approval_required=true
           fi
           echo "approval_required=$approval_required" >> "$GITHUB_OUTPUT"

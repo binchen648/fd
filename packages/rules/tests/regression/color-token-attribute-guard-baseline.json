@@ -838,5 +838,215 @@
     "baselineLine": 23,
     "status": "printed_identity",
     "reason": "印刷身份或能力语义识别器，必须保持原始定义校验，不能随【颜色】标记改写。"
+  },
+  {
+    "file": "ability/definition-declaration-deck-capability.ts",
+    "function": "validateDeclaredAttributePlay",
+    "normalizedExpression": "( DECLARED_ATTRIBUTE_OPTIONS as readonly string [ ] ) . includes ( declaredAttribute )",
+    "category": "hardcoded-attribute-predicate",
+    "count": 1,
+    "baselineLine": 215,
+    "status": "deferred_topic",
+    "reason": "2026-12-26 #912 后守卫补漏：结构历史待审（已存在，非永久允许）。御主声明候选的允许值域校验；待核是否只承担定义级枚举约束。"
+  },
+  {
+    "file": "ability/definition-declaration-deck-capability.ts",
+    "function": "definitionDeclarationDeckRuntimeValidForRestore",
+    "normalizedExpression": "( DECLARED_ATTRIBUTE_OPTIONS as readonly string [ ] ) . includes ( value )",
+    "category": "hardcoded-attribute-predicate",
+    "count": 1,
+    "baselineLine": 365,
+    "status": "deferred_topic",
+    "reason": "2026-12-26 #912 后守卫补漏：结构历史待审（已存在，非永久允许）。读档声明历史中允许值域校验；待核历史事实与动态属性边界。"
+  },
+  {
+    "file": "ability/definition-declaration-deck-capability.ts",
+    "function": "definitionDeclarationDeckRuntimeValidForRestore",
+    "normalizedExpression": "( DECLARED_ATTRIBUTE_OPTIONS as readonly string [ ] ) . includes ( cardState . declaredAttribute )",
+    "category": "hardcoded-attribute-predicate",
+    "count": 1,
+    "baselineLine": 375,
+    "status": "deferred_topic",
+    "reason": "2026-12-26 #912 后守卫补漏：结构历史待审（已存在，非永久允许）。读档单卡声明字段允许值域校验；待核声明值的来源合同。"
+  },
+  {
+    "file": "ability/definition-variant-battery-capability.ts",
+    "function": "validThunder",
+    "normalizedExpression": "specs . some ( ( [ i , attr ] ) => i === v . variantId && attr === v . attribute )",
+    "category": "hardcoded-attribute-predicate",
+    "count": 1,
+    "baselineLine": 79,
+    "status": "deferred_topic",
+    "reason": "2026-12-26 #912 后守卫补漏：结构历史待审（已存在，非永久允许）。读档雷击变体编号及属性规格配对校验；待核签档定义域。"
+  },
+  {
+    "file": "ability/definition-variant-battery-capability.ts",
+    "function": "thunderBlocks",
+    "normalizedExpression": "attrs . includes ( v . attribute )",
+    "category": "raw-attribute-membership",
+    "count": 1,
+    "baselineLine": 91,
+    "status": "deferred_topic",
+    "reason": "2026-12-26 #912 后守卫补漏：动态历史待审（已存在，非永久允许）。考列斯雷击对实际攻击属性的阻止判断；待核动态替换与迅捷/敏捷归一合同。"
+  },
+  {
+    "file": "ability/event-eternal-ice-flame.ts",
+    "function": "eternalIceFlameAttackBonus",
+    "normalizedExpression": "printedAttributes . has ( tag )",
+    "category": "hardcoded-attribute-predicate",
+    "count": 1,
+    "baselineLine": 13,
+    "status": "deferred_topic",
+    "reason": "2026-12-26 #912 后守卫补漏：动态历史待审（已存在，非永久允许）。无间冰焰世纪事件依据传入攻击标签的增威门槛；待核颜色改写后标签与印文口径。"
+  },
+  {
+    "file": "ability/interpreter.ts",
+    "function": "sasakiSilenceSource",
+    "normalizedExpression": "d . cardFace . attributes [ 0 ] === SASAKI_AGILITY",
+    "category": "hardcoded-attribute-predicate",
+    "count": 1,
+    "baselineLine": 690,
+    "status": "deferred_topic",
+    "reason": "2026-12-26 #912 后守卫补漏：结构历史待审（已存在，非永久允许）。佐佐木静默源正式牌面身份的属性字段校验；待核该读口仅验证来源身份。"
+  },
+  {
+    "file": "ability/interpreter.ts",
+    "function": "isPlayableSasakiTripleBlade",
+    "normalizedExpression": "d . cardFace . attributes [ 0 ] === SASAKI_AGILITY",
+    "category": "hardcoded-attribute-predicate",
+    "count": 1,
+    "baselineLine": 814,
+    "status": "deferred_topic",
+    "reason": "2026-12-26 #912 后守卫补漏：结构历史待审（已存在，非永久允许）。佐佐木燕返追加来源正式牌面属性校验；待核不参与当前动态属性判定。"
+  },
+  {
+    "file": "ability/interpreter.ts",
+    "function": "chironExchangeCandidates",
+    "normalizedExpression": "ownAttributes . includes ( attribute )",
+    "category": "raw-attribute-membership",
+    "count": 2,
+    "baselineLine": 4793,
+    "status": "deferred_topic",
+    "reason": "2026-12-26 #912 后守卫补漏：动态历史待审（已存在，非永久允许）。喀戎同属性交换的本人/对方候选两处动态匹配；待核颜色归一及候选与提交一致性。 同键两处：4793、4800。"
+  },
+  {
+    "file": "ability/interpreter.ts",
+    "function": "hijikataDistinctBasicAttacks",
+    "normalizedExpression": "attrsB . includes ( attr )",
+    "category": "raw-attribute-membership",
+    "count": 1,
+    "baselineLine": 9819,
+    "status": "deferred_topic",
+    "reason": "2026-12-26 #912 后守卫补漏：动态历史待审（已存在，非永久允许）。土方异属性基础攻击组合的实际属性比较；待核别名归一及颜色改写。"
+  },
+  {
+    "file": "ability/interpreter.ts",
+    "function": "tracksMedusaOriginalEyes",
+    "normalizedExpression": "preBattleDefeatAttribute ( a ) === MEDUSA_SPECIAL",
+    "category": "hardcoded-attribute-predicate",
+    "count": 1,
+    "baselineLine": 11352,
+    "status": "deferred_topic",
+    "reason": "2026-12-26 #912 后守卫补漏：结构历史待审（已存在，非永久允许）。美杜莎魔眼原始能力条件形状识别；待核与实际动态目标匹配的分界。"
+  },
+  {
+    "file": "ability/interpreter.ts",
+    "function": "recordMedusaSpecialEntry",
+    "normalizedExpression": "attrs . includes ( MEDUSA_SPECIAL )",
+    "category": "hardcoded-attribute-predicate",
+    "count": 1,
+    "baselineLine": 11366,
+    "status": "deferred_topic",
+    "reason": "2026-12-26 #912 后守卫补漏：动态历史待审（已存在，非永久允许）。美杜莎特殊属性攻击入场历史，读取覆盖/临时/牌面链；待核动态属性与入场事实。"
+  },
+  {
+    "file": "ability/interpreter.ts",
+    "function": "armMedusaOriginalEyes",
+    "normalizedExpression": "preBattleDefeatAttribute ( a ) !== MEDUSA_SPECIAL",
+    "category": "hardcoded-attribute-predicate",
+    "count": 1,
+    "baselineLine": 11376,
+    "status": "deferred_topic",
+    "reason": "2026-12-26 #912 后守卫补漏：结构历史待审（已存在，非永久允许）。美杜莎魔眼成立来源的原能力条件形状守卫；待核不得当作动态属性判断的豁免。"
+  },
+  {
+    "file": "ability/interpreter.ts",
+    "function": "resolveEffectMutable",
+    "normalizedExpression": "secondAttributes . includes ( attribute )",
+    "category": "raw-attribute-membership",
+    "count": 1,
+    "baselineLine": 13527,
+    "status": "deferred_topic",
+    "reason": "2026-12-26 #912 后守卫补漏：动态历史待审（已存在，非永久允许）。喀戎同属性交换实际提交重检；待核与两处候选使用同一属性匹配语义。"
+  },
+  {
+    "file": "ability/interpreter.ts",
+    "function": "resolveEffectMutable",
+    "normalizedExpression": "cardAttrs . includes ( attr )",
+    "category": "raw-attribute-membership",
+    "count": 1,
+    "baselineLine": 13735,
+    "status": "deferred_topic",
+    "reason": "2026-12-26 #912 后守卫补漏：动态历史待审（已存在，非永久允许）。同场对手关攻击/消耗魔力分支的属性筛选；待核来源与目标动态属性一致性。"
+  },
+  {
+    "file": "ability/interpreter.ts",
+    "function": "applyAlterEgoTransform",
+    "normalizedExpression": "( ALTER_EGO_MUTABLE_ATTRIBUTES as readonly string [ ] ) . includes ( attribute )",
+    "category": "hardcoded-attribute-predicate",
+    "count": 1,
+    "baselineLine": 18743,
+    "status": "deferred_topic",
+    "reason": "2026-12-26 #912 后守卫补漏：结构历史待审（已存在，非永久允许）。Alter Ego 变换时允许选择的属性枚举；待核它属于固定参数域而非实际属性匹配。"
+  },
+  {
+    "file": "ability/interpreter.ts",
+    "function": "settleRepeatedMatchingDraw",
+    "normalizedExpression": "attrs . includes ( attr )",
+    "category": "raw-attribute-membership",
+    "count": 2,
+    "baselineLine": 19861,
+    "status": "deferred_topic",
+    "reason": "2026-12-26 #912 后守卫补漏：动态历史待审（已存在，非永久允许）。反复同属性抽牌：匹配攻击与选定命中属性两处；待核动态替换/别名及回执一致性。 同键两处：19861、19869。"
+  },
+  {
+    "file": "ability/interpreter.ts",
+    "function": "dispatch",
+    "normalizedExpression": "ALTER_EGO_MUTABLE_ATTRIBUTES . some ( ( attribute ) => ! d . candidates . includes ( attribute ) )",
+    "category": "hardcoded-attribute-predicate",
+    "count": 1,
+    "baselineLine": 27516,
+    "status": "deferred_topic",
+    "reason": "2026-12-26 #912 后守卫补漏：结构历史待审（已存在，非永久允许）。Alter Ego 待选快照候选集合完整性检查；待核固定选项域。"
+  },
+  {
+    "file": "ability/source-location-castle.ts",
+    "function": "isExactAttributeChoiceTarget",
+    "normalizedExpression": "SOURCE_LOCATION_BASE_POWER_ATTRIBUTES . includes ( record . id as SourceLocationBasePowerAttribute )",
+    "category": "hardcoded-attribute-predicate",
+    "count": 1,
+    "baselineLine": 57,
+    "status": "deferred_topic",
+    "reason": "2026-12-26 #912 后守卫补漏：结构历史待审（已存在，非永久允许）。来源地点基础威力能力属性选项合法形状；待核静态候选域。"
+  },
+  {
+    "file": "ability/source-location-castle.ts",
+    "function": "sourceLocationBasicAttackBasePowerMultiplier",
+    "normalizedExpression": "SOURCE_LOCATION_BASE_POWER_ATTRIBUTES . includes ( modifier . attribute )",
+    "category": "hardcoded-attribute-predicate",
+    "count": 1,
+    "baselineLine": 123,
+    "status": "deferred_topic",
+    "reason": "2026-12-26 #912 后守卫补漏：结构历史待审（已存在，非永久允许）。已安装基础威力倍率修饰属性域校验；待核与下游实际属性匹配独立。"
+  },
+  {
+    "file": "ability/temporary-attacks.ts",
+    "function": "validTemporaryAttackState",
+    "normalizedExpression": "attributes . includes ( temporary . attributes [ 0 ] ! )",
+    "category": "hardcoded-attribute-predicate",
+    "count": 1,
+    "baselineLine": 236,
+    "status": "deferred_topic",
+    "reason": "2026-12-26 #912 后守卫补漏：结构历史待审（已存在，非永久允许）。旧版临时攻击快照属性字段合法域；待核恢复格式与实际有效属性分界。"
   }
 ]
