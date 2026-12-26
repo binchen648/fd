@@ -54,6 +54,7 @@ function makeHokusaiArchive() {
           {
             ...common,
             id: `${hokS1Id}.swap-in-foreigner`,
+            sourceEligibility: { kind: 'native_skill_or_active' },
             kind: 'phase_action',
             printedClause: '被动/行动阶段：支付一张激活的非<每局游戏限一次>的攻击的魔力消耗，将其移除游戏直至本回合结束，并将你手牌中的一张【领域外生命】放置入场。',
             activation: { phase: 'action', opens: 'controller_action_window' },
@@ -194,7 +195,7 @@ function setup(p1Mana = 5, withHandForeigner = true) {
   });
 
   state.cards = [
-    { instanceId: 'c-hok-s1', definitionId: hokS1Id, ownerPlayerId: 'p1', controllerPlayerId: 'p1', zone: 'skill', visibility: { scope: 'owner_only', ownerPlayerId: 'p1' } },
+    { instanceId: 'p1-servant.hokusai.skill.sc-hokusai-1', definitionId: hokS1Id, ownerPlayerId: 'p1', controllerPlayerId: 'p1', zone: 'skill', visibility: { scope: 'owner_only', ownerPlayerId: 'p1' } },
     { instanceId: 'c-hok-s2', definitionId: hokS2Id, ownerPlayerId: 'p1', controllerPlayerId: 'p1', zone: 'attack_area', visibility: { scope: 'public' } },
     ...(withHandForeigner ? [{ instanceId: 'c-for-hand', definitionId: foreignerId, ownerPlayerId: 'p1', controllerPlayerId: 'p1', zone: 'hand' as const, visibility: { scope: 'owner_only' as const, ownerPlayerId: 'p1' } }] : []),
     { instanceId: 'c-opp-skill', definitionId: 'fixture.opp.skill.cost2', ownerPlayerId: 'p2', controllerPlayerId: 'p2', zone: 'attack_area', visibility: { scope: 'public' } },
@@ -202,9 +203,22 @@ function setup(p1Mana = 5, withHandForeigner = true) {
     { instanceId: 'c-opp-qck', definitionId: 'fixture.opp.basic.qck', ownerPlayerId: 'p2', controllerPlayerId: 'p2', zone: 'attack_area', visibility: { scope: 'public' } },
   ];
 
+  state.players[0]!.servantCardId = 'servant.hokusai';
   delete state.abilityRuntime;
-  rules.initializeAbilityRuntime(state, { ...basePack, cards: { ...basePack.cards, ...loaded.cards } });
-  state.abilityRuntime!.cardState['c-hok-s1'] = { active: false, faceDown: false, playedRound: 0 };
+  rules.initializeAbilityRuntime(state, {
+    ...basePack,
+    cards: {
+      ...basePack.cards,
+      ...loaded.cards,
+      [hokS1Id]: {
+        ...basePack.cards[hokS1Id],
+        ...loaded.cards[hokS1Id],
+        initialZone: 'skill' as const,
+        ownerId: 'servant.hokusai',
+      },
+    },
+  });
+  state.abilityRuntime!.cardState['p1-servant.hokusai.skill.sc-hokusai-1'] = { active: false, faceDown: false, playedRound: 0 };
   state.abilityRuntime!.cardState['c-hok-s2'] = { active: true, faceDown: false, playedRound: 1, paidManaOnPlay: 3, revealedByFaceUpPlay: true };
   state.abilityRuntime!.cardState['c-opp-skill'] = { active: true, faceDown: false, playedRound: 1, paidManaOnPlay: 2, revealedByFaceUpPlay: true };
   state.abilityRuntime!.cardState['c-opp-pergame'] = { active: true, faceDown: false, playedRound: 1, paidManaOnPlay: 3, revealedByFaceUpPlay: true };
@@ -222,7 +236,7 @@ describe('A-HOK-S1-S2: Hokusai S1 all-attributes Foreigner + temp remove/place &
     expect(rules.getEffectiveCardAttributes(state, 'c-for-hand')).toEqual(['特殊']);
 
     // Activate S1 swap-in-foreigner
-    const act = session.dispatchPlayerAction('p1', { type: 'activate_ability', cardInstanceId: 'c-hok-s1', abilityId: `${hokS1Id}.swap-in-foreigner` });
+    const act = session.dispatchPlayerAction('p1', { type: 'activate_ability', cardInstanceId: 'p1-servant.hokusai.skill.sc-hokusai-1', abilityId: `${hokS1Id}.swap-in-foreigner` });
     expect(act.ok, JSON.stringify(act.rejection)).toBe(true);
 
     // Step 1: choose removable_attack — c-opp-pergame must NOT be a legal candidate (both state and projection, F3)!
@@ -268,7 +282,7 @@ describe('A-HOK-S1-S2: Hokusai S1 all-attributes Foreigner + temp remove/place &
 
   it('S1: blocks activation when no Foreigner is in hand', () => {
     const { session } = setup(5, false);
-    const act = session.dispatchPlayerAction('p1', { type: 'activate_ability', cardInstanceId: 'c-hok-s1', abilityId: `${hokS1Id}.swap-in-foreigner` });
+    const act = session.dispatchPlayerAction('p1', { type: 'activate_ability', cardInstanceId: 'p1-servant.hokusai.skill.sc-hokusai-1', abilityId: `${hokS1Id}.swap-in-foreigner` });
     expect(act.ok).toBe(false);
   });
 

@@ -59,9 +59,10 @@ function prepare(mana = 3, ability = fixedDrawAbility()) {
     definitionId,
     ownerPlayerId: player.id,
     controllerPlayerId: player.id,
-    zone: 'skill',
-    visibility: { scope: 'owner_only', ownerPlayerId: player.id },
+    zone: 'field',
+    visibility: { scope: 'public' },
   });
+  session.state.abilityRuntime!.cardState[sourceId] = { active: true, faceDown: false, playedRound: session.state.round.roundNumber };
   return { session, player };
 }
 

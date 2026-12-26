@@ -34,6 +34,7 @@ function makeOrionArchive() {
           {
             ...common,
             id: `${oriS1Id}.moon-hunter`,
+            sourceEligibility: { kind: 'native_skill_or_active' },
             kind: 'phase_action',
             printedClause: '你发动此效果后打出的基础攻击+2威力。同时，若你在常规打牌时打出了至少两张具有相同属性的攻击，+3合计威力。',
             activation: { phase: 'action', opens: 'controller_action_window' },
@@ -128,8 +129,21 @@ function setup() {
     p.mana = 6;
     p.vp = 3;
   });
+  state.players[0]!.servantCardId = 'servant.orion';
   delete state.abilityRuntime;
-  rules.initializeAbilityRuntime(state, { ...basePack, cards: { ...basePack.cards, ...loaded.cards } });
+  rules.initializeAbilityRuntime(state, {
+    ...basePack,
+    cards: {
+      ...basePack.cards,
+      ...loaded.cards,
+      [oriS1Id]: {
+        ...basePack.cards[oriS1Id],
+        ...loaded.cards[oriS1Id],
+        initialZone: 'skill' as const,
+        ownerId: 'servant.orion',
+      },
+    },
+  });
   state.abilityRuntime!.revision = prevRev;
   state.round = { roundNumber: 1, activePhase: 'action', prioritySeat: 1 };
   return { session, state };
@@ -139,18 +153,18 @@ describe('A-ORI-S1-S2: Orion S1 post-activation basic power & same-attribute bon
   it('S1 boosts only basic attacks played AFTER activation (+2) and grants +3 battle.totalPower on regular play of >=2 same-attribute attacks (survives restore)', () => {
     const { session, state } = setup();
     state.cards = [
-      { instanceId: 'c-ori-s1', definitionId: oriS1Id, ownerPlayerId: 'p1', controllerPlayerId: 'p1', zone: 'skill', visibility: { scope: 'public' } },
+      { instanceId: 'p1-servant.orion.skill.sc-orion-1', definitionId: oriS1Id, ownerPlayerId: 'p1', controllerPlayerId: 'p1', zone: 'skill', visibility: { scope: 'public' } },
       { instanceId: 'c-pre-basic', definitionId: 'fixture.basic.str.p4', ownerPlayerId: 'p1', controllerPlayerId: 'p1', zone: 'attack_area', visibility: { scope: 'public' } },
       { instanceId: 'c-post-1', definitionId: 'fixture.basic.str.p4', ownerPlayerId: 'p1', controllerPlayerId: 'p1', zone: 'hand', visibility: { scope: 'owner_only', ownerPlayerId: 'p1' } },
       { instanceId: 'c-post-2', definitionId: 'fixture.basic.str.p4', ownerPlayerId: 'p1', controllerPlayerId: 'p1', zone: 'hand', visibility: { scope: 'owner_only', ownerPlayerId: 'p1' } },
     ];
-    state.abilityRuntime!.cardState['c-ori-s1'] = { active: false, faceDown: false, playedRound: 0 };
+    state.abilityRuntime!.cardState['p1-servant.orion.skill.sc-orion-1'] = { active: false, faceDown: false, playedRound: 0 };
     state.abilityRuntime!.cardState['c-pre-basic'] = { active: true, faceDown: false, playedRound: 1, playedAtSequence: 0, revealedByFaceUpPlay: true };
     state.abilityRuntime!.cardState['c-post-1'] = { active: false, faceDown: false, playedRound: 0 };
     state.abilityRuntime!.cardState['c-post-2'] = { active: false, faceDown: false, playedRound: 0 };
 
     // Activate Orion S1 first
-    expect(session.dispatchPlayerAction('p1', { type: 'activate_ability', cardInstanceId: 'c-ori-s1', abilityId: `${oriS1Id}.moon-hunter` }).ok).toBe(true);
+    expect(session.dispatchPlayerAction('p1', { type: 'activate_ability', cardInstanceId: 'p1-servant.orion.skill.sc-orion-1', abilityId: `${oriS1Id}.moon-hunter` }).ok).toBe(true);
     // Pre-activation basic attack gets NO +2 bonus
     expect(rules.calculateCardPower(state, 'c-pre-basic').value).toBe(4);
 

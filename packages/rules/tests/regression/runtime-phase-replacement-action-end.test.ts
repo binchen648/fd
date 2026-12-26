@@ -6,10 +6,17 @@ import {loadAuthoringJson} from '../../src/ability/loader';
 import {initializeAbilityRuntime,initializeActionTurns,advanceAbilityPhase,executeAbility} from '../../src/ability/interpreter';
 import {restoreTrustedAuthoringFixtureSession} from '../trusted-authoring-fixture';
 const archive=JSON.parse(readFileSync('packages/rules/tests/fixtures/b-euryale-771ae323.json','utf8'));
-const src='sirens',target='independent',prelude='sc-euryale-2.prelude';
+const src='p1-servant.euryale.skill.sc-euryale-2',target='p1-servant.euryale.skill.sc-euryale-1',prelude='sc-euryale-2.prelude';
 function setup(mutate?:(raw:any)=>void){
- const session=createMatchSession({seed:20260907,startingMasterIds:referenceSevenMasters,startingServantIds:referenceSevenServants}),s=session.state,canonical=s.abilityRuntime!.pack,raw=structuredClone(archive);mutate?.(raw);const loaded=loadAuthoringJson(raw);expect(loaded.report).toEqual([]);
- delete s.abilityRuntime;initializeAbilityRuntime(s,{...canonical,cards:{...canonical.cards,...loaded.cards}});advanceAbilityPhase(s,'advance');s.round.prioritySeat=2;
+ const session=createMatchSession({seed:20260907,startingMasterIds:referenceSevenMasters,startingServantIds:referenceSevenServants}),s=session.state,canonical=s.abilityRuntime!.pack,raw=structuredClone(archive);
+ mutate?.(raw);const loaded=loadAuthoringJson(raw);expect(loaded.report).toEqual([]);
+ const s2=loaded.cards['servant.euryale.skill.sc-euryale-2']!,s1=loaded.cards['servant.euryale.skill.sc-euryale-1']!;
+ s2.abilities=s2.abilities.map(a=>a.id===prelude?{...a,sourceEligibility:{kind:'native_skill_or_active'}}:a);
+ delete s.abilityRuntime;initializeAbilityRuntime(s,{...canonical,cards:{...canonical.cards,...loaded.cards,
+  'servant.euryale.skill.sc-euryale-2':{...canonical.cards['servant.euryale.skill.sc-euryale-2'],...s2,initialZone:'skill' as const,ownerId:'servant.euryale'},
+  'servant.euryale.skill.sc-euryale-1':{...canonical.cards['servant.euryale.skill.sc-euryale-1'],...s1,initialZone:'skill' as const,ownerId:'servant.euryale'}}});
+ advanceAbilityPhase(s,'advance');s.round.prioritySeat=2;
+ s.players[0]!.servantCardId='servant.euryale';
  s.eventPlacements=[];s.currentSituationModifiers=[];
  for(const p of s.players){p.mana=10;p.vp=0;p.locationId='magic_workshop';}
  for(const c of s.cards)if(c.controllerPlayerId==='p1'&&['hand','skill'].includes(c.zone))c.zone='deck';

@@ -49,7 +49,7 @@ describe('A-F05-P2-VFX-EVENTS: RFC-F05-VFX-EVENT monotonic seq, defeat timing, i
     state.players[0]!.mana = 12;
     state.players[0]!.locationId = 'miyama_town';
     state.cards = [
-      { instanceId: 'hok-s1', definitionId: 'servant.hokusai.skill.sc-hokusai-1', ownerPlayerId: 'p1', controllerPlayerId: 'p1', zone: 'skill', visibility: { scope: 'owner_only', ownerPlayerId: 'p1' } },
+      { instanceId: 'p1-servant.hokusai.skill.sc-hokusai-1', definitionId: 'servant.hokusai.skill.sc-hokusai-1', ownerPlayerId: 'p1', controllerPlayerId: 'p1', zone: 'skill', visibility: { scope: 'owner_only', ownerPlayerId: 'p1' } },
       { instanceId: 'hok-s2', definitionId: 'servant.hokusai.skill.sc-hokusai-2', ownerPlayerId: 'p1', controllerPlayerId: 'p1', zone: 'attack_area', visibility: { scope: 'public' } },
       { instanceId: 'hok-s4', definitionId: 'servant.hokusai.skill.sc-hokusai-4', ownerPlayerId: 'p1', controllerPlayerId: 'p1', zone: 'hand', visibility: { scope: 'owner_only', ownerPlayerId: 'p1' } },
     ];
@@ -60,7 +60,7 @@ describe('A-F05-P2-VFX-EVENTS: RFC-F05-VFX-EVENT monotonic seq, defeat timing, i
     state.modeState = { actionTurns: { version: 1, round: 1, byPlayer: { p1: { movement: 'skipped', regularPlay: 'complete' } } } };
 
     const swapAbilityId = basePack.cards['servant.hokusai.skill.sc-hokusai-1']!.abilities.find(a => a.kind === 'phase_action')!.id;
-    const act = session.dispatchPlayerAction('p1', { type: 'activate_ability', cardInstanceId: 'hok-s1', abilityId: swapAbilityId });
+    const act = session.dispatchPlayerAction('p1', { type: 'activate_ability', cardInstanceId: 'p1-servant.hokusai.skill.sc-hokusai-1', abilityId: swapAbilityId });
     expect(act.ok, JSON.stringify(act.rejection)).toBe(true);
 
     // Select hok-s2 (active attack) then hok-s4 (Outer God Life in hand)

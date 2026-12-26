@@ -35,6 +35,7 @@ function makeOzyArchive() {
           {
             ...common,
             id: placeAbilityId,
+            sourceEligibility: { kind: 'native_skill_or_active' },
             kind: 'phase_action',
             printedClause: '行动阶段：花费4点魔力，将此牌放置于你所在的地点。',
             activation: { phase: 'action', opens: 'controller_action_window' },
@@ -257,7 +258,7 @@ function setup(p1Location: 'miyama_town' | 'shinto' | 'magic_workshop' = 'miyama
   state.players[2]!.locationId = originToMiyama;
 
   state.cards = [
-    { instanceId: 'ozy-s1', definitionId: ozyS1Id, ownerPlayerId: 'p1', controllerPlayerId: 'p1', zone: 'skill', visibility: { scope: 'public' } },
+    { instanceId: 'p1-servant.ozymandias.skill.sc-ozymandias-1', definitionId: ozyS1Id, ownerPlayerId: 'p1', controllerPlayerId: 'p1', zone: 'skill', visibility: { scope: 'public' } },
     { instanceId: 'ozy-s3', definitionId: ozyS3Id, ownerPlayerId: 'p1', controllerPlayerId: 'p1', zone: 'skill', visibility: { scope: 'owner_only', ownerPlayerId: 'p1' } },
     { instanceId: 'p1-atk-1', definitionId: 'fixture.basic.free', ownerPlayerId: 'p1', controllerPlayerId: 'p1', zone: 'hand', visibility: { scope: 'owner_only', ownerPlayerId: 'p1' } },
     { instanceId: 'p1-atk-2', definitionId: 'fixture.basic.free', ownerPlayerId: 'p1', controllerPlayerId: 'p1', zone: 'hand', visibility: { scope: 'owner_only', ownerPlayerId: 'p1' } },
@@ -267,8 +268,21 @@ function setup(p1Location: 'miyama_town' | 'shinto' | 'magic_workshop' = 'miyama
     { instanceId: 'p2-str4', definitionId: 'fixture.strength.cost4', ownerPlayerId: 'p2', controllerPlayerId: 'p2', zone: 'hand', visibility: { scope: 'owner_only', ownerPlayerId: 'p2' } },
   ];
 
+  state.players[0]!.servantCardId = 'servant.ozymandias';
   delete state.abilityRuntime;
-  rules.initializeAbilityRuntime(state, { ...basePack, cards: { ...basePack.cards, ...loaded.cards } });
+  rules.initializeAbilityRuntime(state, {
+    ...basePack,
+    cards: {
+      ...basePack.cards,
+      ...loaded.cards,
+      [ozyS1Id]: {
+        ...basePack.cards[ozyS1Id],
+        ...loaded.cards[ozyS1Id],
+        initialZone: 'skill' as const,
+        ownerId: 'servant.ozymandias',
+      },
+    },
+  });
   state.round = { roundNumber: 1, activePhase: 'action', prioritySeat: 1 };
   state.modeState = {};
   return { session, state };
@@ -279,13 +293,13 @@ describe('A-OZY-S1-S3: Ozymandias S1 placement/aura/lock & S3 other-location/ret
     const { session, state } = setup('miyama_town');
     const place = session.dispatchPlayerAction('p1', {
       type: 'activate_ability',
-      cardInstanceId: 'ozy-s1',
+      cardInstanceId: 'p1-servant.ozymandias.skill.sc-ozymandias-1',
       abilityId: placeAbilityId,
     });
     expect(place.ok, JSON.stringify(place.rejection)).toBe(true);
     expect(state.players[0]!.mana).toBe(8);
-    expect(state.cards.find(c => c.instanceId === 'ozy-s1')?.zone).toBe('field');
-    expect(state.abilityRuntime!.cardState['ozy-s1']).toMatchObject({ active: true, boardLocationId: 'miyama_town' });
+    expect(state.cards.find(c => c.instanceId === 'p1-servant.ozymandias.skill.sc-ozymandias-1')?.zone).toBe('field');
+    expect(state.abilityRuntime!.cardState['p1-servant.ozymandias.skill.sc-ozymandias-1']).toMatchObject({ active: true, boardLocationId: 'miyama_town' });
 
     // Mana tax at battlefield: 4+3=7, 10+3->12 cap, 13 stays 13, 力量 stays 4
     expect(rules.cardManaCost(state, 'p2-spec4')).toBe(7);
@@ -302,7 +316,7 @@ describe('A-OZY-S1-S3: Ozymandias S1 placement/aura/lock & S3 other-location/ret
     const restoredPlaced = rules.restoreMatchSession(JSON.parse(JSON.stringify(session.serializeSession())), {
       restorePackKind: 'trusted_authoring_fixture',
     });
-    expect(restoredPlaced.state.abilityRuntime!.cardState['ozy-s1']).toMatchObject({ active: true, boardLocationId: 'miyama_town' });
+    expect(restoredPlaced.state.abilityRuntime!.cardState['p1-servant.ozymandias.skill.sc-ozymandias-1']).toMatchObject({ active: true, boardLocationId: 'miyama_town' });
     expect(rules.cardManaCost(restoredPlaced.state, 'p2-spec4')).toBe(7);
     expect(rules.cardManaCost(restoredPlaced.state, 'p2-np10')).toBe(12);
     expect(rules.getLegalActions(restoredPlaced.state, 'p3').some(a => a.type === 'normal_move' && a.locationId === 'miyama_town')).toBe(false);
@@ -320,11 +334,11 @@ describe('A-OZY-S1-S3: Ozymandias S1 placement/aura/lock & S3 other-location/ret
     state.players[1]!.locationId = 'magic_workshop';
     const place = session.dispatchPlayerAction('p1', {
       type: 'activate_ability',
-      cardInstanceId: 'ozy-s1',
+      cardInstanceId: 'p1-servant.ozymandias.skill.sc-ozymandias-1',
       abilityId: placeAbilityId,
     });
     expect(place.ok, JSON.stringify(place.rejection)).toBe(true);
-    expect(state.abilityRuntime!.cardState['ozy-s1']?.boardLocationId).toBe('magic_workshop');
+    expect(state.abilityRuntime!.cardState['p1-servant.ozymandias.skill.sc-ozymandias-1']?.boardLocationId).toBe('magic_workshop');
     // Not a battlefield -> opponents_at_same_battlefield tax does not apply
     expect(rules.cardManaCost(state, 'p2-spec4')).toBe(4);
     // Movement lock blocks opponent leaving magic_workshop, but allows controller (p1) to leave!
@@ -377,7 +391,7 @@ describe('A-OZY-S1-S3: Ozymandias S1 placement/aura/lock & S3 other-location/ret
 
     // Case B: S1 placed at the SAME location as p1 -> not "another location" -> closes S3
     const sameLoc = setup('miyama_town');
-    expect(sameLoc.session.dispatchPlayerAction('p1', { type: 'activate_ability', cardInstanceId: 'ozy-s1', abilityId: placeAbilityId }).ok).toBe(true);
+    expect(sameLoc.session.dispatchPlayerAction('p1', { type: 'activate_ability', cardInstanceId: 'p1-servant.ozymandias.skill.sc-ozymandias-1', abilityId: placeAbilityId }).ok).toBe(true);
     rules.playAbilityCardBatch(sameLoc.state, 'p1', [{ cardInstanceId: 'ozy-s3' }]);
     expect(sameLoc.state.cards.find(c => c.instanceId === 'ozy-s3')?.zone).toBe('skill');
     expect(sameLoc.state.abilityRuntime!.cardState['ozy-s3']?.active).toBe(false);
@@ -386,7 +400,7 @@ describe('A-OZY-S1-S3: Ozymandias S1 placement/aura/lock & S3 other-location/ret
   it('supports additionalPlay: true cleanly in real MatchSession action turns (2+S3, 1+S3, 1 alone, 0+S3 solo, and does not unlock append_only)', () => {
     // 1) 2 ordinary attacks + S3 staged & confirmed in a real action turn
     const s2 = setup('miyama_town');
-    expect(s2.session.dispatchPlayerAction('p1', { type: 'activate_ability', cardInstanceId: 'ozy-s1', abilityId: placeAbilityId }).ok).toBe(true);
+    expect(s2.session.dispatchPlayerAction('p1', { type: 'activate_ability', cardInstanceId: 'p1-servant.ozymandias.skill.sc-ozymandias-1', abilityId: placeAbilityId }).ok).toBe(true);
     s2.state.players[0]!.locationId = 'shinto';
     s2.state.modeState = { actionTurns: { round: 1, byPlayer: { p1: { movement: 'moved', regularPlay: 'pending' } } } };
     expect(s2.session.dispatchPlayerAction('p1', { type: 'stage_attack_card', cardInstanceId: 'p1-atk-1' }).ok).toBe(true);
@@ -398,7 +412,7 @@ describe('A-OZY-S1-S3: Ozymandias S1 placement/aura/lock & S3 other-location/ret
 
     // 2) 1 ordinary attack + S3: both [atk1, ozy-s3] staged AND [atk1] alone succeed (no deadlock!)
     const s1a = setup('miyama_town');
-    expect(s1a.session.dispatchPlayerAction('p1', { type: 'activate_ability', cardInstanceId: 'ozy-s1', abilityId: placeAbilityId }).ok).toBe(true);
+    expect(s1a.session.dispatchPlayerAction('p1', { type: 'activate_ability', cardInstanceId: 'p1-servant.ozymandias.skill.sc-ozymandias-1', abilityId: placeAbilityId }).ok).toBe(true);
     s1a.state.players[0]!.locationId = 'shinto';
     s1a.state.cards = s1a.state.cards.filter(c => c.instanceId !== 'p1-atk-2');
     s1a.state.modeState = { actionTurns: { round: 1, byPlayer: { p1: { movement: 'moved', regularPlay: 'pending' } } } };
@@ -407,7 +421,7 @@ describe('A-OZY-S1-S3: Ozymandias S1 placement/aura/lock & S3 other-location/ret
     expect(s1a.session.dispatchPlayerAction('p1', { type: 'confirm_staged_attack' }).ok).toBe(true);
 
     const s1b = setup('miyama_town');
-    expect(s1b.session.dispatchPlayerAction('p1', { type: 'activate_ability', cardInstanceId: 'ozy-s1', abilityId: placeAbilityId }).ok).toBe(true);
+    expect(s1b.session.dispatchPlayerAction('p1', { type: 'activate_ability', cardInstanceId: 'p1-servant.ozymandias.skill.sc-ozymandias-1', abilityId: placeAbilityId }).ok).toBe(true);
     s1b.state.players[0]!.locationId = 'shinto';
     s1b.state.cards = s1b.state.cards.filter(c => c.instanceId !== 'p1-atk-2');
     s1b.state.modeState = { actionTurns: { round: 1, byPlayer: { p1: { movement: 'moved', regularPlay: 'pending' } } } };
@@ -415,7 +429,7 @@ describe('A-OZY-S1-S3: Ozymandias S1 placement/aura/lock & S3 other-location/ret
 
     // 3) 0 ordinary attacks + S3 played alone via play_card in a real action turn
     const s0 = setup('miyama_town');
-    expect(s0.session.dispatchPlayerAction('p1', { type: 'activate_ability', cardInstanceId: 'ozy-s1', abilityId: placeAbilityId }).ok).toBe(true);
+    expect(s0.session.dispatchPlayerAction('p1', { type: 'activate_ability', cardInstanceId: 'p1-servant.ozymandias.skill.sc-ozymandias-1', abilityId: placeAbilityId }).ok).toBe(true);
     s0.state.players[0]!.locationId = 'shinto';
     s0.state.cards = s0.state.cards.filter(c => c.instanceId !== 'p1-atk-1' && c.instanceId !== 'p1-atk-2');
     s0.state.modeState = { actionTurns: { round: 1, byPlayer: { p1: { movement: 'moved', regularPlay: 'pending' } } } };
@@ -425,7 +439,7 @@ describe('A-OZY-S1-S3: Ozymandias S1 placement/aura/lock & S3 other-location/ret
 
     // 4) Staging S3 alone does NOT unlock an append_only_rule card
     const sAppend = setup('miyama_town');
-    expect(sAppend.session.dispatchPlayerAction('p1', { type: 'activate_ability', cardInstanceId: 'ozy-s1', abilityId: placeAbilityId }).ok).toBe(true);
+    expect(sAppend.session.dispatchPlayerAction('p1', { type: 'activate_ability', cardInstanceId: 'p1-servant.ozymandias.skill.sc-ozymandias-1', abilityId: placeAbilityId }).ok).toBe(true);
     sAppend.state.players[0]!.locationId = 'shinto';
     sAppend.state.cards = sAppend.state.cards.filter(c => c.instanceId !== 'p1-atk-1' && c.instanceId !== 'p1-atk-2');
     sAppend.state.cards.push({

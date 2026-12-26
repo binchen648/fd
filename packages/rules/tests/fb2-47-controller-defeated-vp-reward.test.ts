@@ -99,9 +99,10 @@ function addRewardSource(state: GameState, playerId: string): string {
     definitionId: CARD_ID,
     ownerPlayerId: playerId,
     controllerPlayerId: playerId,
-    zone: 'skill',
+    zone: 'attack_area',
     visibility: { scope: 'public' },
   });
+  state.abilityRuntime!.cardState[instanceId] = { active: true, faceDown: false, playedRound: state.round.roundNumber };
   return instanceId;
 }
 

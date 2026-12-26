@@ -627,14 +627,25 @@ describe('complex servant skill regressions', () => {
   it('keeps Achilles hidden-name combat action discarding an engaged opponent hand card', () => {
     const raw = archive('data/authoring/servants/servant.achilles.json');
     const state = setup(raw, { servantId: raw.id });
-    const heel = add(state, 'servant.achilles.skill.sc-achilles-1', 'skill');
+    delete state.abilityRuntime;
+    rules.initializeAbilityRuntime(state, rules.createMatchSession({ seed: 42 }).state.abilityRuntime!.pack, { seed: 42 });
+    const heelId = 'p1-servant.achilles.skill.sc-achilles-1';
+    state.cards.push({
+      instanceId: heelId,
+      definitionId: 'servant.achilles.skill.sc-achilles-1',
+      ownerPlayerId: 'p1',
+      controllerPlayerId: 'p1',
+      zone: 'skill',
+      visibility: { scope: 'owner_only', ownerPlayerId: 'p1' },
+    });
+    state.abilityRuntime!.cardState[heelId] = { active: false, faceDown: false, playedRound: 0 };
     const opponentHand = add(state, 'fixture.opponent-secret', 'hand', 'p2');
     state.players[0]!.locationId = 'miyama_town';
     state.players[1]!.locationId = 'miyama_town';
 
-    expect(play(state, heel).ok).toBe(false);
+    expect(play(state, heelId).ok).toBe(false);
     rules.advanceAbilityPhase(state, 'battle');
-    expect(activate(state, heel, 'sc-achilles-1.gale-advance').ok).toBe(true);
+    expect(activate(state, heelId, 'sc-achilles-1.gale-advance').ok).toBe(true);
 
     expect(state.cards.find((card) => card.instanceId === opponentHand)).toMatchObject({
       zone: 'discard',
@@ -667,7 +678,18 @@ describe('complex servant skill regressions', () => {
   it('keeps Achilles defeat reveal and hero duel movement lock plus terrain immunity', () => {
     const raw = archive('data/authoring/servants/servant.achilles.json');
     const state = setup(raw, { servantId: raw.id });
-    const heel = add(state, 'servant.achilles.skill.sc-achilles-1', 'skill');
+    delete state.abilityRuntime;
+    rules.initializeAbilityRuntime(state, rules.createMatchSession({ seed: 42 }).state.abilityRuntime!.pack, { seed: 42 });
+    const heelId = 'p1-servant.achilles.skill.sc-achilles-1';
+    state.cards.push({
+      instanceId: heelId,
+      definitionId: 'servant.achilles.skill.sc-achilles-1',
+      ownerPlayerId: 'p1',
+      controllerPlayerId: 'p1',
+      zone: 'skill',
+      visibility: { scope: 'owner_only', ownerPlayerId: 'p1' },
+    });
+    state.abilityRuntime!.cardState[heelId] = { active: false, faceDown: false, playedRound: 0 };
     const duel = add(state, 'servant.achilles.skill.sc-achilles-3', 'skill');
     state.players[0]!.locationId = 'miyama_town';
     state.players[1]!.locationId = 'miyama_town';

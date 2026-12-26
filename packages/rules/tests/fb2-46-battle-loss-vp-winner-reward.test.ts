@@ -63,10 +63,11 @@ function setup(): GameState {
     definitionId: CARD_ID,
     ownerPlayerId: 'p1',
     controllerPlayerId: 'p1',
-    zone: 'skill',
+    zone: 'attack_area',
     visibility: { scope: 'public' },
   }];
   rules.initializeAbilityRuntime(state, pack, { seed: 4601 });
+  state.abilityRuntime!.cardState['fb2-46-source'] = { active: true, faceDown: false, playedRound: state.round.roundNumber };
   return state;
 }
 

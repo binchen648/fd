@@ -30,8 +30,8 @@ function setup(condition: RuleNode) {
     definitionId: 'skill.source',
     ownerPlayerId: 'p1',
     controllerPlayerId: 'p1',
-    zone: 'skill',
-    visibility: { scope: 'owner_only', ownerPlayerId: 'p1' },
+    zone: 'field',
+    visibility: { scope: 'public' },
   }];
   const card: ExecutableCardDefinition = {
     id: 'skill.source',
@@ -48,6 +48,7 @@ function setup(condition: RuleNode) {
   };
   const pack: AbilityDefinitionPack = { cards: { [card.id]: card } };
   rules.initializeAbilityRuntime(state, pack, { seed: 20260919 });
+  state.abilityRuntime!.cardState['source'] = { active: true, faceDown: false, playedRound: state.round.roundNumber };
   return state;
 }
 

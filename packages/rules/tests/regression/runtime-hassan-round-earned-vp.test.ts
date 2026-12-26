@@ -7,7 +7,7 @@ import {createPostOpeningSession,referenceSevenServants,referenceSevenMasters,hu
 
 const NP='servant.hassan.skill.sc-hassan-np';
 const DOUBLE=NP+'.double-win-vp';
-function fixture(round=4,formalBenefits=false,sameField=false){
+function fixture(round=4,formalBenefits=false,sameField=false,playCarenAscension=true){
   const room=createPostOpeningSession({seed:73,preserveRosterOrder:true,humanPlayerIds:humans,
     eventPoolId:'event-set.witch_on_the_holy_night',
     startingMasterIds:formalBenefits?['master.rin','master.caren',...referenceSevenMasters.slice(2)]:referenceSevenMasters,
@@ -32,7 +32,17 @@ function fixture(round=4,formalBenefits=false,sameField=false){
     const unlockSource=s.cards.find(c=>c.controllerPlayerId==='p2' && c.zone==='skill' && s.abilityRuntime!.pack.cards[c.definitionId]?.abilities.some(a=>a.effects.some(e=>e.type==='unlock_controller_master_ascension')))!;
     const unlock=s.abilityRuntime!.pack.cards[unlockSource.definitionId]!.abilities.find(a=>a.effects.some(e=>e.type==='unlock_controller_master_ascension'))!;
     dispatch({type:'activate_ability',cardInstanceId:unlockSource.instanceId,abilityId:unlock.id},'p2');
-    expect(s.cards.some(c=>c.definitionId==='master.caren.skill.ascension'&&c.controllerPlayerId==='p2'&&c.zone==='skill')).toBe(true);
+    const carenAscension=s.cards.find(c=>c.definitionId==='master.caren.skill.ascension'&&c.controllerPlayerId==='p2'&&c.zone==='skill');
+    expect(carenAscension).toBeDefined();
+    if(playCarenAscension){
+      dispatch({type:'skip_normal_move'},'p2');
+      dispatch({type:'stage_attack_card',cardInstanceId:carenAscension!.instanceId,faceDown:false},'p2');
+      const p2Hand=room.getPlayerView('p2').legalActions.find(a=>a.type==='stage_attack_card'&&s.cards.some(c=>c.instanceId===a.cardInstanceId&&c.zone==='hand'));
+      expect(p2Hand).toBeDefined();
+      dispatch({...p2Hand!,faceDown:true},'p2');
+      dispatch({type:'confirm_staged_attack'},'p2');
+      expect(s.cards.find(c=>c.instanceId===carenAscension!.instanceId)?.zone).toBe('attack_area');
+    }
     s.round.prioritySeat=1;
     const eventId='event.witch_on_the_holy_night.howl_at_moon';
     if(!s.eventDeck.includes(eventId))s.eventDeck.unshift(eventId);
@@ -42,10 +52,16 @@ function fixture(round=4,formalBenefits=false,sameField=false){
     expect(s.eventPlacements.find(p=>p.eventCardId===eventId)?.victoryPoints).toBe(3);
     const seal=s.cards.find(c=>c.definitionId==='master.rin.command-spell'&&c.controllerPlayerId==='p1')!;
     for(let i=0;i<2;i++)dispatch({type:'activate_ability',cardInstanceId:seal.instanceId,abilityId:'command-spell.power-victory'});
+    if(sameField&&playCarenAscension){
+      s.players[0]!.mana=20;
+      const gem=s.cards.find(c=>c.controllerPlayerId==='p1'&&c.definitionId==='master.rin.skill.gem'&&c.zone==='skill')!;
+      dispatch({type:'activate_ability',cardInstanceId:gem.instanceId,abilityId:'rin.gem.gandr'});
+    }
   }
   dispatch({type:'skip_normal_move'});
   dispatch({type:'stage_attack_card',cardInstanceId:source.instanceId,faceDown:false});
-  const hand=room.getPlayerView('p1').legalActions.find(a=>a.type==='stage_attack_card'&&s.cards.some(c=>c.instanceId===a.cardInstanceId&&c.zone==='hand'));
+  const hassan1=sameField&&playCarenAscension?s.cards.find(c=>c.definitionId==='servant.hassan.skill.sc-hassan-1'&&c.ownerPlayerId==='p1'):undefined;
+  const hand=hassan1?{type:'stage_attack_card' as const,cardInstanceId:hassan1.instanceId,faceDown:false}:room.getPlayerView('p1').legalActions.find(a=>a.type==='stage_attack_card'&&s.cards.some(c=>c.instanceId===a.cardInstanceId&&c.zone==='hand'));
   expect(hand).toBeDefined();
   dispatch(hand!);
   dispatch({type:'confirm_staged_attack'});
@@ -109,6 +125,12 @@ it('uses retained credits after Caren reductions and applies her conversion to t
   dispatch({type:'activate_ability',cardInstanceId:source.instanceId,abilityId:DOUBLE});
   terminal(room);
   expect(s.players[0]!.vp-10).toBe(9+4);
+});
+it('does not trigger caren.ascension.love-mark when Caren ascension is only unlocked in skill zone and not played',()=>{
+  const {room,s}=fixture(4,true,false,false);
+  terminal(room);
+  const gained=s.abilityRuntime!.events.filter(e=>e.playerId==='p1'&&e.resource==='victory_points'&&Number(e.delta)>0);
+  expect(gained.find(e=>e.abilityId==='caren.ascension.love-mark')).toBeUndefined();
 });
 it('preserves positive credits through spending and restore; no award for an uncontested field',()=>{
   for (const alone of [false,true]){

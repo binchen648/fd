@@ -21,6 +21,7 @@ describe('A-PROD-PASSIVE-TIMING (B9-01, B9-09, PASSIVE-SOURCE-ACTIVE-01/02)', ()
           abilities: [
             {
               id: 'great-river-ogre-rampage',
+              sourceEligibility: { kind: 'native_skill_or_active' },
               kind: 'phase_action',
               printedClause: '熯天炽地-被动/行动阶段：你的战斗中，本回合打出的激活攻击魔力消耗总和最高的玩家+6合计威力。',
               activation: { phase: 'action', opens: 'controller_action_window' },
@@ -66,11 +67,23 @@ describe('A-PROD-PASSIVE-TIMING (B9-01, B9-09, PASSIVE-SOURCE-ACTIVE-01/02)', ()
     state.players[1]!.locationId = 'miyama_town';
     state.players[0]!.mana = 5;
     state.cards = [
-      { instanceId: 'iba-s1', definitionId: 'servant.ibaraki.skill.sc-ibaraki-1', ownerPlayerId: 'p1', controllerPlayerId: 'p1', zone: 'skill', visibility: { scope: 'owner_only', ownerPlayerId: 'p1' } },
+      { instanceId: 'p1-servant.ibaraki.skill.sc-ibaraki-1', definitionId: 'servant.ibaraki.skill.sc-ibaraki-1', ownerPlayerId: 'p1', controllerPlayerId: 'p1', zone: 'skill', visibility: { scope: 'owner_only', ownerPlayerId: 'p1' } },
       { instanceId: 'p1-atk', definitionId: 'basic.surveil', ownerPlayerId: 'p1', controllerPlayerId: 'p1', zone: 'attack_area', visibility: { scope: 'public' } },
     ];
     delete state.abilityRuntime;
-    rules.initializeAbilityRuntime(state, { ...basePack, cards: { ...basePack.cards, ...loaded.cards } });
+    rules.initializeAbilityRuntime(state, {
+      ...basePack,
+      cards: {
+        ...basePack.cards,
+        ...loaded.cards,
+        'servant.ibaraki.skill.sc-ibaraki-1': {
+          ...basePack.cards['servant.ibaraki.skill.sc-ibaraki-1'],
+          ...loaded.cards['servant.ibaraki.skill.sc-ibaraki-1'],
+          initialZone: 'skill' as const,
+          ownerId: 'servant.ibaraki',
+        },
+      },
+    });
     state.abilityRuntime!.cardState['p1-atk'] = { active: true, faceDown: false, playedRound: 1, paidManaOnPlay: 2 };
     state.round = { roundNumber: 1, activePhase: 'action', prioritySeat: 1, startingSeat: 1 };
     state.modeState = { actionTurns: { version: 1, round: 1, byPlayer: { p1: { movement: 'skipped', regularPlay: 'complete' } } } };
@@ -80,7 +93,7 @@ describe('A-PROD-PASSIVE-TIMING (B9-01, B9-09, PASSIVE-SOURCE-ACTIVE-01/02)', ()
     expect(powerBefore).toBe(3); // basic.surveil basePower=3, no +6 yet
 
     // Declare sc-ibaraki-1 in action phase from skill zone -> now +6 applies!
-    const act = session.dispatchPlayerAction('p1', { type: 'activate_ability', cardInstanceId: 'iba-s1', abilityId: 'great-river-ogre-rampage' });
+    const act = session.dispatchPlayerAction('p1', { type: 'activate_ability', cardInstanceId: 'p1-servant.ibaraki.skill.sc-ibaraki-1', abilityId: 'great-river-ogre-rampage' });
     expect(act.ok, JSON.stringify(act.rejection)).toBe(true);
     const powerAfter = session.getPlayerView('p1').players.find(p => p.id === 'p1')?.totalPower;
     expect(powerAfter).toBe(9); // 3 + 6

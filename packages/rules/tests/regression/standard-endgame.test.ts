@@ -120,9 +120,8 @@ it('uses an actual seventh battle pass and authoritative Miyama result to break 
 it('applies real compiled Darnic round-end VP loss before choosing the round8 cutoff', () => {
  const session=ending(8);session.state.round.activePhase='battle';
  session.state.players.forEach(p=>delete p.locationId);
- const source='endgame-darnic';const definitionId='master.darnic.skill.s1a';
- const authored=loadAuthoringJson(JSON.parse(readFileSync('data/authoring/masters/master.darnic.json','utf8')));
- session.state.abilityRuntime!.pack.cards[definitionId]=authored.cards[definitionId]!;session.state.players[3]!.masterCardId='master.darnic';
+ const source=`p4-${'master.darnic.skill.s1a'}`;const definitionId='master.darnic.skill.s1a';
+ session.state.players[3]!.masterCardId='master.darnic';
  session.state.cards.push({instanceId:source,definitionId,ownerPlayerId:'p4',controllerPlayerId:'p4',zone:'skill',visibility:{scope:'public'}});
  session.state.players[3]!.mana=0;
  for(const p of session.state.players) expect(session.passPriority(p.id).ok).toBe(true);
@@ -138,8 +137,9 @@ it('suspends the actual round-end trigger, signs/restores its pending window, th
  const def=structuredClone(authored.cards['master.darnic.skill.s1a']!);
  // Explicit trusted-authoring test variant: exercise pausable round-end scheduling, not a production Darnic migration claim.
  def.abilities=def.abilities.filter(a=>a.activation.trigger==='round_end');def.abilities[0]!.kind='optional_trigger';
- session.state.abilityRuntime!.pack.cards[def.id]=def;
- session.state.cards.push({instanceId:'optional-end-source',definitionId:def.id,ownerPlayerId:'p4',controllerPlayerId:'p4',zone:'skill',visibility:{scope:'public'}});
+ const baseDef=session.state.abilityRuntime!.pack.cards[def.id];
+ session.state.abilityRuntime!.pack.cards[def.id]={...baseDef,...def,initialZone:'skill' as const,ownerId:'master.darnic'};
+ session.state.cards.push({instanceId:`p4-${def.id}`,definitionId:def.id,ownerPlayerId:'p4',controllerPlayerId:'p4',zone:'skill',visibility:{scope:'public'}});
  session.state.players[3]!.masterCardId='master.darnic';session.state.players[3]!.mana=0;
  for(const p of session.state.players)expect(session.passPriority(p.id).ok).toBe(true);
  expect(session.state.round.activePhase).toBe('round_end');expect(session.state.abilityRuntime!.responseWindows).toHaveLength(1);

@@ -9,6 +9,7 @@ import type { GameState } from '../../src/schema/game';
 
 const archive = readFileSync(new URL('../fixtures/b20-valkyrie.json', import.meta.url), 'utf8');
 const skill = (n: number) => 'servant.valkyrie.skill.sc-valkyrie-' + n;
+const skillInstance = (n: number) => 'p1-' + skill(n);
 const commanders = ['ortlinde', 'hildr', 'thrud'].map(name => 'card.x-commander' + name);
 
 function setup(phase: GameState['round']['activePhase']) {
@@ -21,16 +22,19 @@ function setup(phase: GameState['round']['activePhase']) {
   state.cards = [];
   session.state = state;
   session.logs = []; session.replay = []; session.replaySnapshots = []; session.battleHistory = [];
-  initializeAbilityRuntime(state, loadAuthoringJson(archive));
+  const source = loadPlaytestContentPack('data/packs/fd-playtest-v1/pack.json', { workspaceRoot: process.cwd() });
+  const compiled = compileExecutableCardPack(compileLoadedPlaytestPack(source).library);
+  initializeAbilityRuntime(state, compiled);
   initializeActionTurns(state);
   return session;
 }
 
 function put(state: GameState, id: string, zone: 'skill' | 'attack_area' | 'removed_from_game' | 'discard' | 'deck') {
   const active = zone === 'attack_area';
-  state.cards.push({ instanceId: id, definitionId: id, zone, ownerPlayerId: 'p1', controllerPlayerId: 'p1',
+  const instanceId = id.startsWith('servant.valkyrie.skill.') ? 'p1-' + id : id;
+  state.cards.push({ instanceId, definitionId: id, zone, ownerPlayerId: 'p1', controllerPlayerId: 'p1',
     visibility: active ? { scope: 'public' } : { scope: 'owner_only', ownerPlayerId: 'p1' } });
-  state.abilityRuntime!.cardState[id] = { active, faceDown: false, playedRound: state.round.roundNumber };
+  state.abilityRuntime!.cardState[instanceId] = { active, faceDown: false, playedRound: state.round.roundNumber };
 }
 
 function activation(cardInstanceId: string, abilityId: string) {
@@ -72,13 +76,13 @@ describe('Valkyrie frozen authoring Runtime', () => {
       put(session.state, commanders[index]!, zone);
     }
     const before = structuredClone(session.state);
-    expect(getLegalActions(session.state, 'p1').some(action => action.type === 'play_card' && action.cardInstanceId === skill(1))).toBe(false);
-    expect(session.dispatchPlayerAction('p1', { type: 'play_card', cardInstanceId: skill(1) }).ok).toBe(false);
+    expect(getLegalActions(session.state, 'p1').some(action => action.type === 'play_card' && action.cardInstanceId === skillInstance(1))).toBe(false);
+    expect(session.dispatchPlayerAction('p1', { type: 'play_card', cardInstanceId: skillInstance(1) }).ok).toBe(false);
     expect(session.state).toEqual(before);
 
     session.state.round.activePhase = 'advance';
     session.state.players[0]!.mana = 1;
-    const start = activation(skill(1), 'sc-valkyrie-1.maiden-descent');
+    const start = activation(skillInstance(1), 'sc-valkyrie-1.maiden-descent');
     const opened = session.dispatchPlayerAction('p1', start);
     expect(opened, JSON.stringify(opened.rejection)).toMatchObject({ ok: true });
     const restored = restoreMatchSession(session.serializeSession(), { restorePackKind: 'trusted_authoring_fixture' });
@@ -109,8 +113,8 @@ describe('Valkyrie frozen authoring Runtime', () => {
     const state = session.state;
     put(state, skill(2), 'skill');
     put(state, commanders[0]!, 'attack_area');
-    const start = activation(skill(2), 'sc-valkyrie-2.steel-shield');
-    const cost = cardManaCost(state, skill(2));
+    const start = activation(skillInstance(2), 'sc-valkyrie-2.steel-shield');
+    const cost = cardManaCost(state, skillInstance(2));
     expect(cost).toBeGreaterThan(0);
     state.players[0]!.mana = cost - 1;
     expect(session.dispatchPlayerAction('p1', start).ok).toBe(false);
@@ -145,11 +149,11 @@ describe('Valkyrie frozen authoring Runtime', () => {
     commanders.forEach(id => put(state, id, 'attack_area'));
     state.abilityRuntime!.cardState[commanders[1]!]!.faceDown = true;
     const starting = commanders.map(id => calculateCardPower(state, id).value);
-    const command = activation(skill(3), 'false-gungnir-retrigger-commanders');
+    const command = activation(skillInstance(3), 'false-gungnir-retrigger-commanders');
     expect(session.dispatchPlayerAction('p1', command).ok).toBe(false);
     state.cards[0]!.zone = 'attack_area';
     state.cards[0]!.visibility = { scope: 'public' };
-    state.abilityRuntime!.cardState[skill(3)]!.active = true;
+    state.abilityRuntime!.cardState[skillInstance(3)]!.active = true;
     const result = session.dispatchPlayerAction('p1', command);
     expect(result, JSON.stringify(result.rejection)).toMatchObject({ ok: true });
     expect(commanders.map((id, i) => calculateCardPower(state, id).value - starting[i]!)).toEqual([2, 0, 6]);

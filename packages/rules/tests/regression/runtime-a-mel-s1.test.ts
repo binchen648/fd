@@ -45,6 +45,7 @@ function makeMelusineArchive() {
           {
             ...common,
             id: melAbilityId,
+            sourceEligibility: { kind: 'native_skill_or_active' },
             kind: 'forced_trigger',
             printedClause: '被动：此效果无法被复制或盗用，当梅柳齐娜战败时，展示此牌。若她战败时此牌已被展示，将你的从者梅柳齐娜替换为阿尔比恩之骸并【真名解放】。',
             activation: { trigger: 'after_controller_loses_battle' },
@@ -222,7 +223,7 @@ function setup(p1ServantId = 'servant.melusine', p1SkillOwnerId: 'p1' | 'p2' = '
 
   state.cards = [
     {
-      instanceId: 'c-mel-s1',
+      instanceId: 'p1-servant.melusine.skill.sc-melusine-1',
       definitionId: melS1Id,
       ownerPlayerId: p1SkillOwnerId,
       controllerPlayerId: 'p1',
@@ -302,10 +303,22 @@ function setup(p1ServantId = 'servant.melusine', p1SkillOwnerId: 'p1' | 'p2' = '
       visibility: { scope: 'public' },
     },
   ];
-  const mergedPack = { ...basePack, cards: { ...basePack.cards, ...loaded.cards } };
+  const mergedPack = {
+    ...basePack,
+    cards: {
+      ...basePack.cards,
+      ...loaded.cards,
+      [melS1Id]: {
+        ...basePack.cards[melS1Id],
+        ...loaded.cards[melS1Id],
+        initialZone: 'skill' as const,
+        ownerId: 'servant.melusine',
+      },
+    },
+  };
   delete state.abilityRuntime;
   rules.initializeAbilityRuntime(state, mergedPack);
-  state.abilityRuntime!.cardState['c-mel-s1'] = { active: false, faceDown: false, playedRound: 0 };
+  state.abilityRuntime!.cardState['p1-servant.melusine.skill.sc-melusine-1'] = { active: false, faceDown: false, playedRound: 0 };
   state.abilityRuntime!.cardState['c-mel-s2'] = { active: false, faceDown: false, playedRound: 0 };
   state.abilityRuntime!.cardState['c-p1-atk'] = { active: true, faceDown: false, playedRound: 1, paidManaOnPlay: 0, revealedByFaceUpPlay: true };
   state.abilityRuntime!.cardState['c-p1-master-atk'] = { active: true, faceDown: false, playedRound: 1, paidManaOnPlay: 1, revealedByFaceUpPlay: true };
@@ -342,19 +355,19 @@ describe('A-MEL-S1-01 Melusine S1 Horizon of Light -> Albion replacement', () =>
     // 1st defeat: reveal sc-melusine-1, servant remains Melusine
     triggerDefeatBattle(state, 1);
 
-    const melS1 = state.cards.find(c => c.instanceId === 'c-mel-s1')!;
+    const melS1 = state.cards.find(c => c.instanceId === 'p1-servant.melusine.skill.sc-melusine-1')!;
     expect(melS1.visibility).toEqual({ scope: 'public' });
-    expect(state.abilityRuntime!.cardState['c-mel-s1']?.revealedByFaceUpPlay).toBe(true);
+    expect(state.abilityRuntime!.cardState['p1-servant.melusine.skill.sc-melusine-1']?.revealedByFaceUpPlay).toBe(true);
     expect(state.players[0]!.servantCardId).toBe('servant.melusine');
     expect(state.abilityRuntime!.revealedServants).not.toContain('p1');
-    expect(state.abilityRuntime!.events.some(e => e.type === 'source_card_revealed' && e.sourceCardId === 'c-mel-s1')).toBe(true);
+    expect(state.abilityRuntime!.events.some(e => e.type === 'source_card_revealed' && e.sourceCardId === 'p1-servant.melusine.skill.sc-melusine-1')).toBe(true);
 
     // Restore roundtrip after 1st defeat preserves revealed state
     const restoredAfterFirst = rules.restoreMatchSession(JSON.parse(JSON.stringify(session.serializeSession())), {
       restorePackKind: 'trusted_authoring_fixture',
     });
     const state2 = restoredAfterFirst.state;
-    expect(state2.abilityRuntime!.cardState['c-mel-s1']?.revealedByFaceUpPlay).toBe(true);
+    expect(state2.abilityRuntime!.cardState['p1-servant.melusine.skill.sc-melusine-1']?.revealedByFaceUpPlay).toBe(true);
 
     // 2nd defeat while already revealed: replace Melusine with Albion & reveal true name
     const manaBeforeReplace = state2.players[0]!.mana;
@@ -369,7 +382,7 @@ describe('A-MEL-S1-01 Melusine S1 Horizon of Light -> Albion replacement', () =>
     expect(state2.abilityRuntime!.cardState['c-p1-atk']?.removeAtRoundEnd).toBe(true);
 
     // Old Melusine skills removed
-    expect(state2.cards.find(c => c.instanceId === 'c-mel-s1')!.zone).toBe('removed_from_game');
+    expect(state2.cards.find(c => c.instanceId === 'p1-servant.melusine.skill.sc-melusine-1')!.zone).toBe('removed_from_game');
     expect(state2.cards.find(c => c.instanceId === 'c-mel-s2')!.zone).toBe('removed_from_game');
 
     // New Albion skills provisioned into skill zone
@@ -415,12 +428,12 @@ describe('A-MEL-S1-01 Melusine S1 Horizon of Light -> Albion replacement', () =>
     // Copied onto another servant
     const copied = setup('servant.artoria', 'p1');
     triggerDefeatBattle(copied.state, 1);
-    expect(copied.state.abilityRuntime!.cardState['c-mel-s1']?.revealedByFaceUpPlay).toBeUndefined();
+    expect(copied.state.abilityRuntime!.cardState['p1-servant.melusine.skill.sc-melusine-1']?.revealedByFaceUpPlay).toBeUndefined();
     expect(copied.state.players[0]!.servantCardId).toBe('servant.artoria');
 
     // Stolen from another owner
     const stolen = setup('servant.melusine', 'p2');
-    stolen.state.abilityRuntime!.cardState['c-mel-s1']!.revealedByFaceUpPlay = true;
+    stolen.state.abilityRuntime!.cardState['p1-servant.melusine.skill.sc-melusine-1']!.revealedByFaceUpPlay = true;
     triggerDefeatBattle(stolen.state, 1);
     expect(stolen.state.players[0]!.servantCardId).toBe('servant.melusine');
   });

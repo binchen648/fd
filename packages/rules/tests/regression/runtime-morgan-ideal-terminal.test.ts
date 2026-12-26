@@ -12,7 +12,7 @@ const persistence = { persistenceSecret: 'morgan-s1-targeted-fixture', persisten
   restorePackKind: 'trusted_authoring_fixture' as const };
 const definitionId = 'fixture.morgan.ordinary-printed-np';
 const source = 'morgan-source';
-const avalonSource = 'avalon-source';
+const avalonSource = `p1-${MORGAN_AVALON}`;
 const magicId = 'fixture.morgan.new-avalon-np';
 const cielS2 = 'master.ciel.skill.s2';
 const cielSource = 'ciel-s2-physical';
@@ -35,13 +35,15 @@ function fixture(marker: boolean) {
         playTiming: timing, abilities: [] },
       { id: magicId, name: 'Magic converted by Avalon', cardType: 'basic_attack', cardFace: { cost: 1, basePower: 10, attributes: ['魔术'] },
         playTiming: timing, abilities: [] },
-      { id: MORGAN_AVALON, name: '来自止境', cardType: 'servant_skill', cardFace: { attributes: ['宝具'] },
-        playTiming: { mode: 'ability_only' }, abilities: [{ id: MORGAN_AVALON_ABILITY, kind: 'phase_action',
+      { id: MORGAN_AVALON, name: '来自止境', cardType: 'servant_skill', owner: { type: 'servant', id: 'servant.morgan' }, cardFace: { attributes: ['宝具'] },
+        playTiming: { mode: 'ability_only' }, abilities: [{ id: MORGAN_AVALON_ABILITY, sourceEligibility: { kind: 'native_skill_or_active' }, kind: 'phase_action',
           printedClause: MORGAN_AVALON_PRINT, activation: { phase: 'advance', opens: 'controller_action_window' },
           lifecycle: { duration: 'this_round' }, effects: [], execution: { mode: 'automatic' } }] },
     ],
   });
   expect(pack.report).toEqual([]);
+  pack.cards[MORGAN_AVALON] = { ...pack.cards[MORGAN_AVALON]!, initialZone: 'skill', ownerId: 'servant.morgan' };
+  pack.characters = { ...pack.characters, 'servant.morgan': { id: 'servant.morgan', name: 'Morgan', class: 'Berserker', kind: 'servant', cardIds: [MORGAN_AVALON], publicInformation: {} } };
   pack.cards[cielS2] = loadAuthoringJson(ciel).cards[cielS2]!;
   state.cards = [
     { instanceId: source, definitionId: MORGAN_IDEAL, ownerPlayerId: 'p1', controllerPlayerId: 'p1',

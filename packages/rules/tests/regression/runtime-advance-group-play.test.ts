@@ -5,7 +5,7 @@ import {loadAuthoringJson} from '../../src/ability/loader';
 import {initializeAbilityRuntime,advanceAbilityPhase,executeAbility} from '../../src/ability/interpreter';
 import {restoreTrustedAuthoringFixtureSession} from '../trusted-authoring-fixture';
 const frozen=JSON.parse(readFileSync('packages/rules/tests/fixtures/b-euryale-771ae323.json','utf8'));
-const src='group-source',target='group-companion',aid='sc-euryale-2.prelude';
+const src='p7-servant.euryale.skill.sc-euryale-2',target='p7-servant.euryale.skill.sc-euryale-1',aid='sc-euryale-2.prelude';
 function raw(){
  const source=structuredClone(frozen.cards.find((c:any)=>c.id.endsWith('sc-euryale-2')));
  const companion=structuredClone(frozen.cards.find((c:any)=>c.id.endsWith('sc-euryale-1')));
@@ -15,12 +15,22 @@ function raw(){
  return {schemaVersion:'fd-card-authoring-v1',id:'fixture.group-component',name:'group component',cards:[source,companion]};
 }
 function setup(mana=10,zone='skill',mutate?:(p:ReturnType<typeof raw>)=>void){
- const session=createMatchSession({seed:20260907}),s=session.state,canonical=s.abilityRuntime!.pack,pack=raw();mutate?.(pack);
- const loaded=loadAuthoringJson(pack);expect(loaded.report).toEqual([]);delete s.abilityRuntime;initializeAbilityRuntime(s,{...canonical,cards:{...canonical.cards,...loaded.cards}});
+ const session=createMatchSession({seed:20260907}),s=session.state,canonical=s.abilityRuntime!.pack;
+ if(mutate){
+  const pack=raw();mutate(pack);const loaded=loadAuthoringJson(pack);expect(loaded.report).toEqual([]);
+  const s2=loaded.cards['servant.euryale.skill.sc-euryale-2']!,s1=loaded.cards['servant.euryale.skill.sc-euryale-1']!;
+  s2.abilities=s2.abilities.map(a=>a.id===aid?{...a,sourceEligibility:{kind:'native_skill_or_active'}}:a);
+  delete s.abilityRuntime;initializeAbilityRuntime(s,{...canonical,cards:{...canonical.cards,...loaded.cards,
+   'servant.euryale.skill.sc-euryale-2':{...canonical.cards['servant.euryale.skill.sc-euryale-2'],...s2,initialZone:'skill' as const,ownerId:'servant.euryale'},
+   'servant.euryale.skill.sc-euryale-1':{...canonical.cards['servant.euryale.skill.sc-euryale-1'],...s1,initialZone:'skill' as const,ownerId:'servant.euryale'}}});
+ } else {
+  delete s.abilityRuntime;initializeAbilityRuntime(s,canonical);
+ }
  advanceAbilityPhase(s,'advance');s.round.prioritySeat=1;s.eventPlacements=[];s.currentSituationModifiers=[];
- for(const p of s.players){p.locationId='magic_workshop';p.mana=10;}s.players.find(p=>p.id==='p7')!.mana=mana;
+ for(const p of s.players){p.locationId='magic_workshop';p.mana=10;}
+ const p7=s.players.find(p=>p.id==='p7')!;p7.mana=mana;p7.servantCardId='servant.euryale';
  for(const c of s.cards)if(c.controllerPlayerId==='p7'&&['hand','skill'].includes(c.zone))c.zone='deck';
- s.cards.push({instanceId:src,definitionId:pack.cards[0].id,ownerPlayerId:'p7',controllerPlayerId:'p7',zone,visibility:{scope:'owner_only',ownerPlayerId:'p7'}},{instanceId:target,definitionId:pack.cards[1].id,ownerPlayerId:'p7',controllerPlayerId:'p7',zone,visibility:{scope:'owner_only',ownerPlayerId:'p7'}});
+ s.cards.push({instanceId:src,definitionId:'servant.euryale.skill.sc-euryale-2',ownerPlayerId:'p7',controllerPlayerId:'p7',zone,visibility:{scope:'owner_only',ownerPlayerId:'p7'}},{instanceId:target,definitionId:'servant.euryale.skill.sc-euryale-1',ownerPlayerId:'p7',controllerPlayerId:'p7',zone,visibility:{scope:'owner_only',ownerPlayerId:'p7'}});
  for(const id of [src,target])s.abilityRuntime!.cardState[id]={active:false,faceDown:false,playedRound:0};return session;
 }
 const action=(s:ReturnType<typeof setup>)=>s.dispatchPlayerAction('p7',{type:'activate_ability',cardInstanceId:src,abilityId:aid});

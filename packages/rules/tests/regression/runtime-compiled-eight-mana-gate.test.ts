@@ -95,13 +95,15 @@ describe('compiled skill-zone gate vs direct addition', () => {
   });
   it('lets Bedivere directly join at 0 mana without opening the ordinary play inlet', () => {
     const s = setup(bedivere, 0);
-    expect(tryStage(s).ok).toBe(false);
+    const bedivereId = `p1-${bedivere}`;
+    s.cards.find(c => c.instanceId === 'source')!.instanceId = bedivereId;
+    expect(rules.dispatchAbilityCommand(s, 'p1', { type: 'stage_attack_card', cardInstanceId: bedivereId, faceDown: false }).ok).toBe(false);
     s.cards.push(physical('top1', 'card.cardb1', 'deck'), physical('top2', 'card.cardb1', 'deck'));
-    expect(rules.dispatchAbilityCommand(s, 'p1', { type: 'activate_ability', cardInstanceId: 'source',
+    expect(rules.dispatchAbilityCommand(s, 'p1', { type: 'activate_ability', cardInstanceId: bedivereId,
       abilityId: 'sc-bedivere-3.grip-the-sword' }).ok).toBe(true);
-    expect(s.cards.find(c => c.instanceId === 'source')?.zone).toBe('attack_area');
+    expect(s.cards.find(c => c.instanceId === bedivereId)?.zone).toBe('attack_area');
     expect(s.players[0]!.mana).toBe(0);
-    expect(s.abilityRuntime!.attackPlayFacts?.some(f => f.instanceId === 'source') ?? false).toBe(false);
+    expect(s.abilityRuntime!.attackPlayFacts?.some(f => f.instanceId === bedivereId) ?? false).toBe(false);
   });
   it('lets Pretender join below eight when the true-name event occurs', () => {
     const below = setup(pretender, 0);
