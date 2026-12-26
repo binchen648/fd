@@ -9,6 +9,14 @@ import { isHiddenSecretCard } from './f05d/f05d-card-meta';
 type Candidate = NonNullable<ClientInteractionWindow['candidates']>[number];
 type Cards = ReadonlyMap<string, InspectableCard>;
 
+/** Match board display locations without interpreting or rewriting the submission id. */
+export function isLocationCandidateFor(candidate: Candidate, locationId: string): boolean {
+  if (candidate.kind !== 'location') return false;
+  if (candidate.locationId !== undefined) return candidate.locationId === locationId;
+  // Compatibility for ordinary and Carmilla location candidates in old projections.
+  return candidate.id === locationId || candidate.id === `carmilla-deployment:${locationId}`;
+}
+
 function isKnownCardVisibility(value: string): value is InspectableCardVisibility {
   return (KNOWN_CARD_VISIBILITIES as readonly string[]).includes(value);
 }

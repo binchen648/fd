@@ -416,7 +416,8 @@ export interface MatchInteractionWindow {
   max?: number;
   currentMana?: number;
   variableCosts?: Array<{ name: string; min: number; max: number }>;
-  candidates?: Array<{ id: string; label: string; kind: 'card' | 'player' | 'location' | 'option'; zone?: string }>;
+  /** locationId is optional presentation metadata; id remains the exact submission token. */
+  candidates?: Array<{ id: string; label: string; kind: 'card' | 'player' | 'location' | 'option'; zone?: string; locationId?: string }>;
   legalActions: LegalAction[];
   targetPurpose?: 'card_token_attachment' | 'general_target';
   template?: 'target';
@@ -5551,7 +5552,8 @@ export class MatchSession {
           ? {id,label:id===AMAKUSA_MANA_SELF ? '自己支付' : id===AMAKUSA_MANA_CANCEL ? '取消支付' : '借天草 1 点魔力',kind:'option' as const}
           : id===CARMILLA_DEPLOYMENT_DECLINE
           ? {id,label:'不发动',kind:'option' as const}
-          : {...labelCandidate(this.state,id.slice(CARMILLA_DEPLOYMENT_OPTION.length)),id}),
+          : {...labelCandidate(this.state,id.slice(CARMILLA_DEPLOYMENT_OPTION.length)),id,
+            locationId:id.slice(CARMILLA_DEPLOYMENT_OPTION.length)}),
       }] : []) : tezcat?.collection || tezcat?.blocker
       ? (view.pendingDecision ? [{
           id: view.pendingDecision.id, kind: 'target' as const, title: '斗争的魅力：秘密选择战果',
