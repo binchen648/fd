@@ -1,4 +1,4 @@
-import { node, str } from './loader';
+import { node, str } from './authoring-value-readers';
 import type { AuthoringAbility } from './types';
 
 export function isCardZoneCoreDirectActionRouteCandidate(ability: AuthoringAbility): boolean {

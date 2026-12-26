@@ -1,3 +1,4 @@
+import { node, nodes, str } from './authoring-value-readers';
 import { isNativeSkillSourceEligibility, validNativeSkillSourceEligibility } from './native-skill-source-policy';
 import {gravityNpActions,acceptsGravityNp} from './uolga-gravity-np';
 import { isRinGemAbility, rinGemDirective } from './rin-gem';
@@ -178,10 +179,8 @@ REVEAL_SECRET_DECLARATIONS_EFFECT
 } from './definition-declaration-deck-ids';
 import { containsDefinitionDeclarationDeckPrivilegedNode, isAcceptedDefinitionDeclarationDeckAbility } from './definition-declaration-deck-capability';
 
-export function node(value: unknown): RuleNode {
-  return value !== null && typeof value === 'object' && !Array.isArray(value) ? value as RuleNode : {};
-}
-export function nodes(value: unknown): RuleNode[] { return Array.isArray(value) ? value.map(node) : []; }
+export { node, nodes, str } from './authoring-value-readers';
+
 /** A choice option currently supports the typed moved-this-round gate. */
 export const MOVING_OPPONENT_AT_OTHER_NON_WORKSHOP = 'moving_opponent_at_other_non_workshop';
 export function isSourceCardValuePresenceCondition(c: RuleNode): boolean {
@@ -238,8 +237,6 @@ export function isAcceptedEncounterDiscardPowerAbility(ability: AuthoringAbility
     ability.conditions.length === 1 && gate?.type === 'exists_target' && gate.targetRef === target.id &&
     Object.keys(gate).length === 2 && ability.creates.length === 0 && ability.ruleModifiers.length === 0;
 }
-
-export function str(value: unknown): string { return typeof value === 'string' ? value : ''; }
 
 /** Only the signed printed turn-cost arithmetic is admitted at this boundary. */
 function validPrintedRoundCost(expression: unknown, depth = 0): boolean {

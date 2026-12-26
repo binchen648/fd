@@ -14,7 +14,8 @@ import type {
   CompiledPlaytestContentLibrary,
 } from '@fd/content';
 
-import { CONTROLLER_LOCATION, isAkihaAscensionAttackCard, isDeathClawAbility, isScoredEventCountVpAbility, hasBattleLoserSkillSetAside, isBattleLoserSkillSetAside, loadAuthoringJson, node, nodes, str } from './loader';
+import { CONTROLLER_LOCATION, isAkihaAscensionAttackCard, isDeathClawAbility, isScoredEventCountVpAbility, hasBattleLoserSkillSetAside, isBattleLoserSkillSetAside, loadAuthoringJson } from './loader';
+import { node, nodes, str } from './authoring-value-readers';
 import { isCardZoneCoreDirectActionRouteCandidate, isCardZoneCoreDirectActionSemantic } from './card-zone-result-binding';
 import { gameStartSkillProvisioningTargetDefinitionIds, isGameStartSkillProvisioningCandidate } from './game-start-skill-provisioning';
 import { isSetupCreateToSkillCandidate, isSetupCreateToSkillSemantic, isSetupCreateToSkillTargetDefinition } from './setup-create-to-skill';
