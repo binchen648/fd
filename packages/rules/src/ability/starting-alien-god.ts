@@ -37,7 +37,7 @@ export function startingAlienExpansionDecision(s:GameState):PendingDecision|unde
     const participants=new Set(b.battleParticipantIds);
     if (origin.expandedBattleIds.includes(id)||id!==b.resultId||id!==b.battleId+':result'||b.battlePhaseResolutionId!==phase||
       !b.battleId.startsWith(prefix)||!/^[1-9][0-9]*$/.test(b.battleId.slice(prefix.length))||
-      !s.map.locations.some(x=>x.id===b.battlefieldId)||participants.size<2||!participants.has(origin.playerId)||
+      !s.map.locations.some(x=>x.id===b.battlefieldId)||participants.size<1||!participants.has(origin.playerId)||
       !b.winners.includes(origin.playerId)||![...participants].every(x=>s.players.some(p=>p.id===x)))continue;
     return {id:'starting-alien-expansion:'+id,controllerId:origin.playerId,min:1,max:1,candidates:options.map(o=>o.id),
       target:{id:STARTING_ALIEN_EXPANSION,type:'choice',count:{min:1,max:1},options},

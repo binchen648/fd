@@ -37,7 +37,7 @@ it.each(['sole','co-winner','solo','lost','wrong-round'] as const)('reads curren
   // Bounded test uses the real scoring result and the same trusted runtime consumer
   // the Session queue uses. It does not enable the unreleased Lostbelt mode.
   processAbilityEvent(actual,event);
-  expect(fantasyTreeWinnerEvidence(actual)?.winnerPlayerId).toBe(['sole','co-winner'].includes(branch)?actor.id:undefined);
+  expect(fantasyTreeWinnerEvidence(actual)?.winnerPlayerId).toBe(['sole','co-winner','solo'].includes(branch)?actor.id:undefined);
 });
 it('publishes the committed Fantasy Tree winner ahead of VP and restores the outcome without a second score',()=>{
   const session=createPostOpeningSession({seed:17,humanPlayerIds:humans,preserveRosterOrder:true,

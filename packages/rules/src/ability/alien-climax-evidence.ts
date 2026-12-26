@@ -3,7 +3,7 @@ import { ALIEN_CLIMAX_IDS, ALIEN_GOD_MASTER, registeredAlienGod } from './olga-o
 
 export interface FantasyTreeWinnerEvidence { winnerPlayerId:string; resultId:string }
 
-/** Consumes settled post-scoring evidence only, not battle previews, VP totals or solo presence. */
+/** Consumes settled post-scoring evidence only, not battle previews or VP totals. */
 export function fantasyTreeWinnerEvidence(state:GameState, cleanedSituationId?:string):FantasyTreeWinnerEvidence|undefined {
   if(state.round.roundNumber!==11||state.round.activePhase!=='round_end'||(state.currentSituationCardId ?? cleanedSituationId)!==ALIEN_CLIMAX_IDS[2]||
     !registeredAlienGod(state))return;
@@ -16,7 +16,7 @@ export function fantasyTreeWinnerEvidence(state:GameState, cleanedSituationId?:s
       !result.battleId.startsWith(prefix) || !/^[1-9][0-9]*$/.test(result.battleId.slice(prefix.length)) ||
       !state.map.locations.some(row=>row.id===result.battlefieldId))continue;
     const participants=new Set(result.battleParticipantIds);
-    if(participants.size>=2&&participants.has(alien.id)&&result.winners.includes(alien.id)&&
+    if(participants.size>=1&&participants.has(alien.id)&&result.winners.includes(alien.id)&&
       [...participants].every(id=>state.players.some(player=>player.id===id)))
       return {winnerPlayerId:alien.id,resultId:result.resultId};
   }

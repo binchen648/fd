@@ -27,7 +27,7 @@ function contestWins(s:GameState,pid:string) {
    const prefix=b.battlePhaseResolutionId+':battle:'+b.battlefieldId+':';
    return !!m&&Number(m[1])<=s.round.roundNumber&&id===b.resultId&&id===b.battleId+':result'&&b.battleId.startsWith(prefix)&&
    /^[1-9][0-9]*$/.test(b.battleId.slice(prefix.length))&&s.map.locations.some(x=>x.id===b.battlefieldId)&&
-   new Set(b.battleParticipantIds).size>=2&&b.battleParticipantIds.includes(pid)&&b.winners.includes(pid);
+   new Set(b.battleParticipantIds).size>=1&&b.battleParticipantIds.includes(pid)&&b.winners.includes(pid);
  }).length;
 }
 function available(s:GameState,pid:string){
