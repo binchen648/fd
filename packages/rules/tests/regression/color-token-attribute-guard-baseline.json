@@ -1,0 +1,842 @@
+[
+  {
+    "file": "ability/altera-tear.ts",
+    "function": "isAlteraTearCard",
+    "normalizedExpression": "card . cardFace . attributes [ 0 ] === '宝具'",
+    "category": "hardcoded-attribute-predicate",
+    "count": 1,
+    "baselineLine": 105,
+    "status": "printed_identity",
+    "reason": "印刷身份或能力语义识别器，必须保持原始定义校验，不能随【颜色】标记改写。"
+  },
+  {
+    "file": "ability/andersen-story.ts",
+    "function": "hasStoryLuck",
+    "normalizedExpression": "def . cardFace . attributes . includes ( '特殊' )",
+    "category": "hardcoded-attribute-predicate",
+    "count": 1,
+    "baselineLine": 34,
+    "status": "printed_identity",
+    "reason": "印刷身份或能力语义识别器，必须保持原始定义校验，不能随【颜色】标记改写。"
+  },
+  {
+    "file": "ability/card-instance-state.ts",
+    "function": "getEffectiveCardAttributes",
+    "normalizedExpression": "a !== '迅捷'",
+    "category": "hardcoded-attribute-predicate",
+    "count": 1,
+    "baselineLine": 65,
+    "status": "deferred_topic",
+    "reason": "留待 PR2 后续多分支/历史时点/独立裁定专题核定（如卢恩、摩根、考列斯、夏日交换、多分支冲突、已提交事实、布伦希尔德、吉尔）。"
+  },
+  {
+    "file": "ability/carmilla-deployment-choice.ts",
+    "function": "isCarmillaDeploymentSource",
+    "normalizedExpression": "definition . cardFace . attributes [ 0 ] !== '魔术'",
+    "category": "hardcoded-attribute-predicate",
+    "count": 1,
+    "baselineLine": 29,
+    "status": "printed_identity",
+    "reason": "印刷身份或能力语义识别器，必须保持原始定义校验，不能随【颜色】标记改写。"
+  },
+  {
+    "file": "ability/carmilla-native-bloodbath.ts",
+    "function": "isNativeBloodbath",
+    "normalizedExpression": "d . cardFace . attributes [ 0 ] === '力量'",
+    "category": "hardcoded-attribute-predicate",
+    "count": 1,
+    "baselineLine": 39,
+    "status": "printed_identity",
+    "reason": "印刷身份或能力语义识别器，必须保持原始定义校验，不能随【颜色】标记改写。"
+  },
+  {
+    "file": "ability/definition-declaration-deck-capability.ts",
+    "function": "resolveDefinitionDeclarationDeckEffect",
+    "normalizedExpression": "getEffectiveCardAttributes ( state , target . instanceId ) . includes ( attribute )",
+    "category": "raw-attribute-membership",
+    "count": 1,
+    "baselineLine": 304,
+    "status": "deferred_topic",
+    "reason": "留待 PR2 后续多分支/历史时点/独立裁定专题核定（如卢恩、摩根、考列斯、夏日交换、多分支冲突、已提交事实、布伦希尔德、吉尔）。"
+  },
+  {
+    "file": "ability/definition-variant-battery-capability.ts",
+    "function": "lowerWorkshopBattery",
+    "normalizedExpression": "e . enhancedAttribute !== '魔术'",
+    "category": "hardcoded-attribute-predicate",
+    "count": 1,
+    "baselineLine": 19,
+    "status": "printed_identity",
+    "reason": "印刷身份或能力语义识别器，必须保持原始定义校验，不能随【颜色】标记改写。"
+  },
+  {
+    "file": "ability/definition-variant-battery-capability.ts",
+    "function": "exactThunder",
+    "normalizedExpression": "e . enhancedAttribute === '魔术'",
+    "category": "hardcoded-attribute-predicate",
+    "count": 1,
+    "baselineLine": 52,
+    "status": "printed_identity",
+    "reason": "印刷身份或能力语义识别器，必须保持原始定义校验，不能随【颜色】标记改写。"
+  },
+  {
+    "file": "ability/event-creation-destruction.ts",
+    "function": "creationDestructionAttackBonus",
+    "normalizedExpression": "tags . includes ( '特殊' )",
+    "category": "hardcoded-attribute-predicate",
+    "count": 1,
+    "baselineLine": 15,
+    "status": "deferred_topic",
+    "reason": "留待 PR2 后续多分支/历史时点/独立裁定专题核定（如卢恩、摩根、考列斯、夏日交换、多分支冲突、已提交事实、布伦希尔德、吉尔）。"
+  },
+  {
+    "file": "ability/event-creation-destruction.ts",
+    "function": "recordCreationDestructionNobleUse",
+    "normalizedExpression": "tags . includes ( '宝具' )",
+    "category": "hardcoded-attribute-predicate",
+    "count": 1,
+    "baselineLine": 38,
+    "status": "deferred_topic",
+    "reason": "留待 PR2 后续多分支/历史时点/独立裁定专题核定（如卢恩、摩根、考列斯、夏日交换、多分支冲突、已提交事实、布伦希尔德、吉尔）。"
+  },
+  {
+    "file": "ability/extended-effects.ts",
+    "function": "resolveExtendedEffect",
+    "normalizedExpression": "attribute === '敏捷'",
+    "category": "hardcoded-attribute-predicate",
+    "count": 1,
+    "baselineLine": 167,
+    "status": "deferred_topic",
+    "reason": "留待 PR2 后续多分支/历史时点/独立裁定专题核定（如卢恩、摩根、考列斯、夏日交换、多分支冲突、已提交事实、布伦希尔德、吉尔）。"
+  },
+  {
+    "file": "ability/extended-effects.ts",
+    "function": "resolveExtendedEffect",
+    "normalizedExpression": "attribute === '迅捷'",
+    "category": "hardcoded-attribute-predicate",
+    "count": 1,
+    "baselineLine": 167,
+    "status": "deferred_topic",
+    "reason": "留待 PR2 后续多分支/历史时点/独立裁定专题核定（如卢恩、摩根、考列斯、夏日交换、多分支冲突、已提交事实、布伦希尔德、吉尔）。"
+  },
+  {
+    "file": "ability/interaction-gateway.ts",
+    "function": "isMeltStrengthCapAbility",
+    "normalizedExpression": "constraints [ 0 ] ! . attribute === '力量'",
+    "category": "hardcoded-attribute-predicate",
+    "count": 1,
+    "baselineLine": 62,
+    "status": "printed_identity",
+    "reason": "印刷身份或能力语义识别器，必须保持原始定义校验，不能随【颜色】标记改写。"
+  },
+  {
+    "file": "ability/interpreter.ts",
+    "function": "sasakiAppendBatchAllowed",
+    "normalizedExpression": "getEffectiveCardAttributes ( s , c . cardInstanceId ) . includes ( SASAKI_AGILITY )",
+    "category": "raw-attribute-membership",
+    "count": 1,
+    "baselineLine": 827,
+    "status": "deferred_topic",
+    "reason": "留待 PR2 后续多分支/历史时点/独立裁定专题核定（如卢恩、摩根、考列斯、夏日交换、多分支冲突、已提交事实、布伦希尔德、吉尔）。"
+  },
+  {
+    "file": "ability/interpreter.ts",
+    "function": "retainedAttackAttributes",
+    "normalizedExpression": "( m . attributes as string [ ] ) . includes ( attribute )",
+    "category": "raw-attribute-membership",
+    "count": 1,
+    "baselineLine": 2852,
+    "status": "deferred_topic",
+    "reason": "留待 PR2 后续多分支/历史时点/独立裁定专题核定（如卢恩、摩根、考列斯、夏日交换、多分支冲突、已提交事实、布伦希尔德、吉尔）。"
+  },
+  {
+    "file": "ability/interpreter.ts",
+    "function": "useCategoryForbidden",
+    "normalizedExpression": "getEffectiveCardAttributes ( s , sourceId ) . includes ( '宝具' )",
+    "category": "hardcoded-attribute-predicate",
+    "count": 1,
+    "baselineLine": 3066,
+    "status": "printed_identity",
+    "reason": "全局规则级宝具/牌面属性判定或展示标记，保持既有规则语义。"
+  },
+  {
+    "file": "ability/interpreter.ts",
+    "function": "activeBasicDefinitions",
+    "normalizedExpression": "getEffectiveCardAttributes ( s , c . instanceId ) . includes ( attribute )",
+    "category": "raw-attribute-membership",
+    "count": 1,
+    "baselineLine": 3292,
+    "status": "deferred_topic",
+    "reason": "留待 PR2 后续多分支/历史时点/独立裁定专题核定（如卢恩、摩根、考列斯、夏日交换、多分支冲突、已提交事实、布伦希尔德、吉尔）。"
+  },
+  {
+    "file": "ability/interpreter.ts",
+    "function": "orderedCardPowerModifiers",
+    "normalizedExpression": "getEffectiveCardAttributes ( s , source . instanceId ) . includes ( attr )",
+    "category": "raw-attribute-membership",
+    "count": 1,
+    "baselineLine": 3383,
+    "status": "deferred_topic",
+    "reason": "留待 PR2 后续多分支/历史时点/独立裁定专题核定（如卢恩、摩根、考列斯、夏日交换、多分支冲突、已提交事实、布伦希尔德、吉尔）。"
+  },
+  {
+    "file": "ability/interpreter.ts",
+    "function": "applyMorganAvalonAttackAttributes",
+    "normalizedExpression": "attributes . includes ( '宝具' )",
+    "category": "hardcoded-attribute-predicate",
+    "count": 1,
+    "baselineLine": 3537,
+    "status": "deferred_topic",
+    "reason": "留待 PR2 后续多分支/历史时点/独立裁定专题核定（如卢恩、摩根、考列斯、夏日交换、多分支冲突、已提交事实、布伦希尔德、吉尔）。"
+  },
+  {
+    "file": "ability/interpreter.ts",
+    "function": "calculateCardPower",
+    "normalizedExpression": "getEffectiveCardAttributes ( s , sourceId ) . includes ( '\\u529b\\u91cf' )",
+    "category": "hardcoded-attribute-predicate",
+    "count": 1,
+    "baselineLine": 3736,
+    "status": "deferred_topic",
+    "reason": "留待 PR2 后续多分支/历史时点/独立裁定专题核定（如卢恩、摩根、考列斯、夏日交换、多分支冲突、已提交事实、布伦希尔德、吉尔）。"
+  },
+  {
+    "file": "ability/interpreter.ts",
+    "function": "highestOwnPaidNpAtBattle",
+    "normalizedExpression": "getEffectiveCardAttributes ( s , instance . instanceId ) . includes ( '宝具' )",
+    "category": "hardcoded-attribute-predicate",
+    "count": 1,
+    "baselineLine": 4756,
+    "status": "deferred_topic",
+    "reason": "留待 PR2 后续多分支/历史时点/独立裁定专题核定（如卢恩、摩根、考列斯、夏日交换、多分支冲突、已提交事实、布伦希尔德、吉尔）。"
+  },
+  {
+    "file": "ability/interpreter.ts",
+    "function": "condition",
+    "normalizedExpression": "getEffectiveCardAttributes ( s , played . instanceId ) . includes ( str ( c . attribute ) )",
+    "category": "raw-attribute-membership",
+    "count": 1,
+    "baselineLine": 5170,
+    "status": "deferred_topic",
+    "reason": "留待 PR2 后续多分支/历史时点/独立裁定专题核定（如卢恩、摩根、考列斯、夏日交换、多分支冲突、已提交事实、布伦希尔德、吉尔）。"
+  },
+  {
+    "file": "ability/interpreter.ts",
+    "function": "staticWhileActiveSkillUseForbidRules",
+    "normalizedExpression": "targetDefinition . cardFace . attributes . includes ( str ( scope . attribute ) )",
+    "category": "raw-attribute-membership",
+    "count": 1,
+    "baselineLine": 5567,
+    "status": "printed_identity",
+    "reason": "印刷身份或能力语义识别器，必须保持原始定义校验，不能随【颜色】标记改写。"
+  },
+  {
+    "file": "ability/interpreter.ts",
+    "function": "noblePhantasmBound",
+    "normalizedExpression": "getEffectiveCardAttributes ( s , cardId ) . includes ( '宝具' )",
+    "category": "hardcoded-attribute-predicate",
+    "count": 1,
+    "baselineLine": 5583,
+    "status": "printed_identity",
+    "reason": "全局规则级宝具/牌面属性判定或展示标记，保持既有规则语义。"
+  },
+  {
+    "file": "ability/interpreter.ts",
+    "function": "noblePhantasmBound",
+    "normalizedExpression": "getEffectiveCardAttributes ( s , cardId ) . includes ( '\\u5b9d\\u5177' )",
+    "category": "hardcoded-attribute-predicate",
+    "count": 1,
+    "baselineLine": 5598,
+    "status": "printed_identity",
+    "reason": "全局规则级宝具/牌面属性判定或展示标记，保持既有规则语义。"
+  },
+  {
+    "file": "ability/interpreter.ts",
+    "function": "ongoingCardPlayForbidRules",
+    "normalizedExpression": "d . cardFace . attributes . includes ( attribute )",
+    "category": "raw-attribute-membership",
+    "count": 1,
+    "baselineLine": 5621,
+    "status": "printed_identity",
+    "reason": "印刷身份或能力语义识别器，必须保持原始定义校验，不能随【颜色】标记改写。"
+  },
+  {
+    "file": "ability/interpreter.ts",
+    "function": "neutralEventAllowsSituationNoble",
+    "normalizedExpression": "filters [ 0 ] . attribute === '宝具'",
+    "category": "hardcoded-attribute-predicate",
+    "count": 1,
+    "baselineLine": 5654,
+    "status": "deferred_topic",
+    "reason": "留待 PR2 后续多分支/历史时点/独立裁定专题核定（如卢恩、摩根、考列斯、夏日交换、多分支冲突、已提交事实、布伦希尔德、吉尔）。"
+  },
+  {
+    "file": "ability/interpreter.ts",
+    "function": "skadiHurricanePairFacts",
+    "normalizedExpression": "a === '迅捷'",
+    "category": "hardcoded-attribute-predicate",
+    "count": 1,
+    "baselineLine": 6411,
+    "status": "deferred_topic",
+    "reason": "留待 PR2 后续多分支/历史时点/独立裁定专题核定（如卢恩、摩根、考列斯、夏日交换、多分支冲突、已提交事实、布伦希尔德、吉尔）。"
+  },
+  {
+    "file": "ability/interpreter.ts",
+    "function": "skadiHurricanePairFacts",
+    "normalizedExpression": "a === '魔术'",
+    "category": "hardcoded-attribute-predicate",
+    "count": 1,
+    "baselineLine": 6411,
+    "status": "deferred_topic",
+    "reason": "留待 PR2 后续多分支/历史时点/独立裁定专题核定（如卢恩、摩根、考列斯、夏日交换、多分支冲突、已提交事实、布伦希尔德、吉尔）。"
+  },
+  {
+    "file": "ability/interpreter.ts",
+    "function": "skadiHurricanePairFacts",
+    "normalizedExpression": "a === '特殊'",
+    "category": "hardcoded-attribute-predicate",
+    "count": 1,
+    "baselineLine": 6411,
+    "status": "deferred_topic",
+    "reason": "留待 PR2 后续多分支/历史时点/独立裁定专题核定（如卢恩、摩根、考列斯、夏日交换、多分支冲突、已提交事实、布伦希尔德、吉尔）。"
+  },
+  {
+    "file": "ability/interpreter.ts",
+    "function": "siegBalmungCounter",
+    "normalizedExpression": "getEffectiveCardAttributes ( s , row . instanceId ) . includes ( '\\u8fc5\\u6377' )",
+    "category": "hardcoded-attribute-predicate",
+    "count": 1,
+    "baselineLine": 8113,
+    "status": "deferred_topic",
+    "reason": "留待 PR2 后续多分支/历史时点/独立裁定专题核定（如卢恩、摩根、考列斯、夏日交换、多分支冲突、已提交事实、布伦希尔德、吉尔）。"
+  },
+  {
+    "file": "ability/interpreter.ts",
+    "function": "ryoumaBatchMatches",
+    "normalizedExpression": "getEffectiveCardAttributes ( s , entry . instanceId ) . includes ( attr )",
+    "category": "raw-attribute-membership",
+    "count": 1,
+    "baselineLine": 8320,
+    "status": "deferred_topic",
+    "reason": "留待 PR2 后续多分支/历史时点/独立裁定专题核定（如卢恩、摩根、考列斯、夏日交换、多分支冲突、已提交事实、布伦希尔德、吉尔）。"
+  },
+  {
+    "file": "ability/interpreter.ts",
+    "function": "summerExchangeCandidates",
+    "normalizedExpression": "getEffectiveCardAttributes ( s , c . instanceId ) . includes ( '特殊' )",
+    "category": "hardcoded-attribute-predicate",
+    "count": 1,
+    "baselineLine": 9580,
+    "status": "deferred_topic",
+    "reason": "留待 PR2 后续多分支/历史时点/独立裁定专题核定（如卢恩、摩根、考列斯、夏日交换、多分支冲突、已提交事实、布伦希尔德、吉尔）。"
+  },
+  {
+    "file": "ability/interpreter.ts",
+    "function": "nativeStarfall",
+    "normalizedExpression": "def . cardFace . attributes [ 0 ] !== '特殊'",
+    "category": "hardcoded-attribute-predicate",
+    "count": 1,
+    "baselineLine": 10369,
+    "status": "printed_identity",
+    "reason": "印刷身份或能力语义识别器，必须保持原始定义校验，不能随【颜色】标记改写。"
+  },
+  {
+    "file": "ability/interpreter.ts",
+    "function": "exactAlbionCalamity",
+    "normalizedExpression": "def . cardFace . attributes [ 0 ] !== '宝具'",
+    "category": "hardcoded-attribute-predicate",
+    "count": 1,
+    "baselineLine": 10449,
+    "status": "printed_identity",
+    "reason": "印刷身份或能力语义识别器，必须保持原始定义校验，不能随【颜色】标记改写。"
+  },
+  {
+    "file": "ability/interpreter.ts",
+    "function": "playerHasRoundAttackWithAttribute",
+    "normalizedExpression": "d . cardFace . attributes . includes ( attribute )",
+    "category": "raw-attribute-membership",
+    "count": 1,
+    "baselineLine": 11310,
+    "status": "printed_identity",
+    "reason": "印刷身份或能力语义识别器，必须保持原始定义校验，不能随【颜色】标记改写。"
+  },
+  {
+    "file": "ability/interpreter.ts",
+    "function": "resolveEffectMutable",
+    "normalizedExpression": "[ '力量' , '迅捷' , '魔术' , '特殊' ] . includes ( str ( effect . attribute ) )",
+    "category": "hardcoded-attribute-predicate",
+    "count": 1,
+    "baselineLine": 12302,
+    "status": "deferred_topic",
+    "reason": "留待 PR2 后续多分支/历史时点/独立裁定专题核定（如卢恩、摩根、考列斯、夏日交换、多分支冲突、已提交事实、布伦希尔德、吉尔）。"
+  },
+  {
+    "file": "ability/interpreter.ts",
+    "function": "resolveEffectMutable",
+    "normalizedExpression": "attrs . includes ( '特殊' )",
+    "category": "hardcoded-attribute-predicate",
+    "count": 1,
+    "baselineLine": 12490,
+    "status": "deferred_topic",
+    "reason": "留待 PR2 后续多分支/历史时点/独立裁定专题核定（如卢恩、摩根、考列斯、夏日交换、多分支冲突、已提交事实、布伦希尔德、吉尔）。"
+  },
+  {
+    "file": "ability/interpreter.ts",
+    "function": "resolveEffectMutable",
+    "normalizedExpression": "attrs . includes ( '魔术' )",
+    "category": "hardcoded-attribute-predicate",
+    "count": 1,
+    "baselineLine": 12490,
+    "status": "deferred_topic",
+    "reason": "留待 PR2 后续多分支/历史时点/独立裁定专题核定（如卢恩、摩根、考列斯、夏日交换、多分支冲突、已提交事实、布伦希尔德、吉尔）。"
+  },
+  {
+    "file": "ability/interpreter.ts",
+    "function": "resolveEffectMutable",
+    "normalizedExpression": "attrs . includes ( '迅捷' )",
+    "category": "hardcoded-attribute-predicate",
+    "count": 1,
+    "baselineLine": 12490,
+    "status": "deferred_topic",
+    "reason": "留待 PR2 后续多分支/历史时点/独立裁定专题核定（如卢恩、摩根、考列斯、夏日交换、多分支冲突、已提交事实、布伦希尔德、吉尔）。"
+  },
+  {
+    "file": "ability/interpreter.ts",
+    "function": "resolveEffectMutable",
+    "normalizedExpression": "attrs . includes ( '力量' )",
+    "category": "hardcoded-attribute-predicate",
+    "count": 1,
+    "baselineLine": 12490,
+    "status": "deferred_topic",
+    "reason": "留待 PR2 后续多分支/历史时点/独立裁定专题核定（如卢恩、摩根、考列斯、夏日交换、多分支冲突、已提交事实、布伦希尔德、吉尔）。"
+  },
+  {
+    "file": "ability/interpreter.ts",
+    "function": "resolveEffectMutable",
+    "normalizedExpression": "getEffectiveCardAttributes ( s , c . instanceId ) . includes ( '特殊' )",
+    "category": "hardcoded-attribute-predicate",
+    "count": 1,
+    "baselineLine": 12603,
+    "status": "deferred_topic",
+    "reason": "留待 PR2 后续多分支/历史时点/独立裁定专题核定（如卢恩、摩根、考列斯、夏日交换、多分支冲突、已提交事实、布伦希尔德、吉尔）。"
+  },
+  {
+    "file": "ability/interpreter.ts",
+    "function": "resolveEffectMutable",
+    "normalizedExpression": "[ '迅捷' , '力量' ] . includes ( attr )",
+    "category": "hardcoded-attribute-predicate",
+    "count": 1,
+    "baselineLine": 12912,
+    "status": "deferred_topic",
+    "reason": "留待 PR2 后续多分支/历史时点/独立裁定专题核定（如卢恩、摩根、考列斯、夏日交换、多分支冲突、已提交事实、布伦希尔德、吉尔）。"
+  },
+  {
+    "file": "ability/interpreter.ts",
+    "function": "resolveEffectMutable.matches",
+    "normalizedExpression": "getEffectiveCardAttributes ( s , c . instanceId ) . includes ( attr )",
+    "category": "raw-attribute-membership",
+    "count": 1,
+    "baselineLine": 14328,
+    "status": "deferred_topic",
+    "reason": "留待 PR2 后续多分支/历史时点/独立裁定专题核定（如卢恩、摩根、考列斯、夏日交换、多分支冲突、已提交事实、布伦希尔德、吉尔）。"
+  },
+  {
+    "file": "ability/interpreter.ts",
+    "function": "resolveEffectMutable.matches",
+    "normalizedExpression": "legacy . cardFace . attributes . includes ( attr )",
+    "category": "raw-attribute-membership",
+    "count": 1,
+    "baselineLine": 14332,
+    "status": "printed_identity",
+    "reason": "印刷身份或能力语义识别器，必须保持原始定义校验，不能随【颜色】标记改写。"
+  },
+  {
+    "file": "ability/interpreter.ts",
+    "function": "resolveEffectMutable",
+    "normalizedExpression": "[ '力量' , '迅捷' , '魔术' , '特殊' , '宝具' ] . includes ( attr [ 0 ] ! )",
+    "category": "hardcoded-attribute-predicate",
+    "count": 1,
+    "baselineLine": 14583,
+    "status": "non_card_constant",
+    "reason": "参数校验或别名规范化常量，不涉目标牌属性覆写。"
+  },
+  {
+    "file": "ability/interpreter.ts",
+    "function": "resolveEffectMutable",
+    "normalizedExpression": "getEffectiveCardAttributes ( s , c . instanceId ) . includes ( attr [ 0 ] ! )",
+    "category": "raw-attribute-membership",
+    "count": 1,
+    "baselineLine": 14590,
+    "status": "deferred_topic",
+    "reason": "留待 PR2 后续多分支/历史时点/独立裁定专题核定（如卢恩、摩根、考列斯、夏日交换、多分支冲突、已提交事实、布伦希尔德、吉尔）。"
+  },
+  {
+    "file": "ability/interpreter.ts",
+    "function": "saitouFlagBasic",
+    "normalizedExpression": "attribute === '力量'",
+    "category": "hardcoded-attribute-predicate",
+    "count": 1,
+    "baselineLine": 17622,
+    "status": "deferred_topic",
+    "reason": "留待 PR2 后续多分支/历史时点/独立裁定专题核定（如卢恩、摩根、考列斯、夏日交换、多分支冲突、已提交事实、布伦希尔德、吉尔）。"
+  },
+  {
+    "file": "ability/interpreter.ts",
+    "function": "saitouFlagBasic",
+    "normalizedExpression": "attributes . includes ( '力量' )",
+    "category": "hardcoded-attribute-predicate",
+    "count": 1,
+    "baselineLine": 17622,
+    "status": "deferred_topic",
+    "reason": "留待 PR2 后续多分支/历史时点/独立裁定专题核定（如卢恩、摩根、考列斯、夏日交换、多分支冲突、已提交事实、布伦希尔德、吉尔）。"
+  },
+  {
+    "file": "ability/interpreter.ts",
+    "function": "saitouFlagBasic",
+    "normalizedExpression": "attribute === '迅捷'",
+    "category": "hardcoded-attribute-predicate",
+    "count": 1,
+    "baselineLine": 17623,
+    "status": "deferred_topic",
+    "reason": "留待 PR2 后续多分支/历史时点/独立裁定专题核定（如卢恩、摩根、考列斯、夏日交换、多分支冲突、已提交事实、布伦希尔德、吉尔）。"
+  },
+  {
+    "file": "ability/interpreter.ts",
+    "function": "saitouFlagBasic",
+    "normalizedExpression": "attributes . includes ( '迅捷' )",
+    "category": "hardcoded-attribute-predicate",
+    "count": 1,
+    "baselineLine": 17623,
+    "status": "deferred_topic",
+    "reason": "留待 PR2 后续多分支/历史时点/独立裁定专题核定（如卢恩、摩根、考列斯、夏日交换、多分支冲突、已提交事实、布伦希尔德、吉尔）。"
+  },
+  {
+    "file": "ability/interpreter.ts",
+    "function": "saitouFlagBasic",
+    "normalizedExpression": "attributes . includes ( '敏捷' )",
+    "category": "hardcoded-attribute-predicate",
+    "count": 1,
+    "baselineLine": 17623,
+    "status": "deferred_topic",
+    "reason": "留待 PR2 后续多分支/历史时点/独立裁定专题核定（如卢恩、摩根、考列斯、夏日交换、多分支冲突、已提交事实、布伦希尔德、吉尔）。"
+  },
+  {
+    "file": "ability/interpreter.ts",
+    "function": "saitouFlagBasic",
+    "normalizedExpression": "a === '力量'",
+    "category": "hardcoded-attribute-predicate",
+    "count": 1,
+    "baselineLine": 17624,
+    "status": "deferred_topic",
+    "reason": "留待 PR2 后续多分支/历史时点/独立裁定专题核定（如卢恩、摩根、考列斯、夏日交换、多分支冲突、已提交事实、布伦希尔德、吉尔）。"
+  },
+  {
+    "file": "ability/interpreter.ts",
+    "function": "saitouFlagBasic",
+    "normalizedExpression": "a === '迅捷'",
+    "category": "hardcoded-attribute-predicate",
+    "count": 1,
+    "baselineLine": 17624,
+    "status": "deferred_topic",
+    "reason": "留待 PR2 后续多分支/历史时点/独立裁定专题核定（如卢恩、摩根、考列斯、夏日交换、多分支冲突、已提交事实、布伦希尔德、吉尔）。"
+  },
+  {
+    "file": "ability/interpreter.ts",
+    "function": "saitouFlagBasic",
+    "normalizedExpression": "a === '敏捷'",
+    "category": "hardcoded-attribute-predicate",
+    "count": 1,
+    "baselineLine": 17624,
+    "status": "deferred_topic",
+    "reason": "留待 PR2 后续多分支/历史时点/独立裁定专题核定（如卢恩、摩根、考列斯、夏日交换、多分支冲突、已提交事实、布伦希尔德、吉尔）。"
+  },
+  {
+    "file": "ability/interpreter.ts",
+    "function": "validSaitouFlagClose",
+    "normalizedExpression": "row . attribute === '力量'",
+    "category": "hardcoded-attribute-predicate",
+    "count": 1,
+    "baselineLine": 17637,
+    "status": "deferred_topic",
+    "reason": "留待 PR2 后续多分支/历史时点/独立裁定专题核定（如卢恩、摩根、考列斯、夏日交换、多分支冲突、已提交事实、布伦希尔德、吉尔）。"
+  },
+  {
+    "file": "ability/interpreter.ts",
+    "function": "validSaitouFlagClose",
+    "normalizedExpression": "row . attribute === '迅捷'",
+    "category": "hardcoded-attribute-predicate",
+    "count": 1,
+    "baselineLine": 17637,
+    "status": "deferred_topic",
+    "reason": "留待 PR2 后续多分支/历史时点/独立裁定专题核定（如卢恩、摩根、考列斯、夏日交换、多分支冲突、已提交事实、布伦希尔德、吉尔）。"
+  },
+  {
+    "file": "ability/interpreter.ts",
+    "function": "matchesResidualAttributeBasic",
+    "normalizedExpression": "d . cardFace . attributes . includes ( attr )",
+    "category": "raw-attribute-membership",
+    "count": 1,
+    "baselineLine": 17742,
+    "status": "printed_identity",
+    "reason": "印刷身份或能力语义识别器，必须保持原始定义校验，不能随【颜色】标记改写。"
+  },
+  {
+    "file": "ability/interpreter.ts",
+    "function": "isSourcePlayBasicAttackDrawTriggerSemantic",
+    "normalizedExpression": "str ( conditionNode . attribute ) === '魔术'",
+    "category": "hardcoded-attribute-predicate",
+    "count": 1,
+    "baselineLine": 18318,
+    "status": "printed_identity",
+    "reason": "印刷身份或能力语义识别器，必须保持原始定义校验，不能随【颜色】标记改写。"
+  },
+  {
+    "file": "ability/interpreter.ts",
+    "function": "isMagicResistancePowerModifierSemantic",
+    "normalizedExpression": "c0 ?. attribute !== '力量'",
+    "category": "hardcoded-attribute-predicate",
+    "count": 1,
+    "baselineLine": 18428,
+    "status": "printed_identity",
+    "reason": "印刷身份或能力语义识别器，必须保持原始定义校验，不能随【颜色】标记改写。"
+  },
+  {
+    "file": "ability/interpreter.ts",
+    "function": "isMagicResistancePowerModifierSemantic",
+    "normalizedExpression": "str ( node ( c0 . condition ) . attribute ) === '魔术'",
+    "category": "hardcoded-attribute-predicate",
+    "count": 1,
+    "baselineLine": 18431,
+    "status": "printed_identity",
+    "reason": "印刷身份或能力语义识别器，必须保持原始定义校验，不能随【颜色】标记改写。"
+  },
+  {
+    "file": "ability/interpreter.ts",
+    "function": "isMagicResistancePowerModifierSemantic",
+    "normalizedExpression": "str ( c0 ! . attribute ) === '魔术'",
+    "category": "hardcoded-attribute-predicate",
+    "count": 1,
+    "baselineLine": 18434,
+    "status": "printed_identity",
+    "reason": "印刷身份或能力语义识别器，必须保持原始定义校验，不能随【颜色】标记改写。"
+  },
+  {
+    "file": "ability/interpreter.ts",
+    "function": "isMagicResistancePowerModifierSemantic",
+    "normalizedExpression": "str ( c0 ! . attribute ) === '力量'",
+    "category": "hardcoded-attribute-predicate",
+    "count": 1,
+    "baselineLine": 18438,
+    "status": "printed_identity",
+    "reason": "印刷身份或能力语义识别器，必须保持原始定义校验，不能随【颜色】标记改写。"
+  },
+  {
+    "file": "ability/interpreter.ts",
+    "function": "isCloseSourceCardOnPlayedTrigger",
+    "normalizedExpression": "str ( condition . attribute ) === '宝具'",
+    "category": "hardcoded-attribute-predicate",
+    "count": 1,
+    "baselineLine": 19193,
+    "status": "printed_identity",
+    "reason": "印刷身份或能力语义识别器，必须保持原始定义校验，不能随【颜色】标记改写。"
+  },
+  {
+    "file": "ability/interpreter.ts",
+    "function": "executeEffects",
+    "normalizedExpression": "attr !== '宝具'",
+    "category": "hardcoded-attribute-predicate",
+    "count": 1,
+    "baselineLine": 20731,
+    "status": "deferred_topic",
+    "reason": "留待 PR2 后续多分支/历史时点/独立裁定专题核定（如卢恩、摩根、考列斯、夏日交换、多分支冲突、已提交事实、布伦希尔德、吉尔）。"
+  },
+  {
+    "file": "ability/interpreter.ts",
+    "function": "executeEffects",
+    "normalizedExpression": "attr === '魔术'",
+    "category": "hardcoded-attribute-predicate",
+    "count": 1,
+    "baselineLine": 20744,
+    "status": "deferred_topic",
+    "reason": "留待 PR2 后续多分支/历史时点/独立裁定专题核定（如卢恩、摩根、考列斯、夏日交换、多分支冲突、已提交事实、布伦希尔德、吉尔）。"
+  },
+  {
+    "file": "ability/interpreter.ts",
+    "function": "settleBazettCounter",
+    "normalizedExpression": "getEffectiveCardAttributes ( s , event . sourceCardId ! ) . includes ( '\\u5b9d\\u5177' )",
+    "category": "hardcoded-attribute-predicate",
+    "count": 1,
+    "baselineLine": 22843,
+    "status": "printed_identity",
+    "reason": "全局规则级宝具/牌面属性判定或展示标记，保持既有规则语义。"
+  },
+  {
+    "file": "ability/interpreter.ts",
+    "function": "projectAbilityState",
+    "normalizedExpression": "getEffectiveCardAttributes ( s , c . instanceId ) . includes ( '宝具' )",
+    "category": "hardcoded-attribute-predicate",
+    "count": 1,
+    "baselineLine": 25516,
+    "status": "printed_identity",
+    "reason": "全局规则级宝具/牌面属性判定或展示标记，保持既有规则语义。"
+  },
+  {
+    "file": "ability/interpreter.ts",
+    "function": "playBatch",
+    "normalizedExpression": "attributes . includes ( '宝具' )",
+    "category": "hardcoded-attribute-predicate",
+    "count": 1,
+    "baselineLine": 27983,
+    "status": "printed_identity",
+    "reason": "全局规则级宝具/牌面属性判定或展示标记，保持既有规则语义。"
+  },
+  {
+    "file": "ability/logical-day-cycle.ts",
+    "function": "isLogicalDayCounterEffect",
+    "normalizedExpression": "n . attribute === '\\u5b9d\\u5177'",
+    "category": "hardcoded-attribute-predicate",
+    "count": 1,
+    "baselineLine": 293,
+    "status": "printed_identity",
+    "reason": "印刷身份或能力语义识别器，必须保持原始定义校验，不能随【颜色】标记改写。"
+  },
+  {
+    "file": "ability/morgan-avalon-advance.ts",
+    "function": "authenticSource",
+    "normalizedExpression": "d . cardFace . attributes [ 0 ] !== '宝具'",
+    "category": "hardcoded-attribute-predicate",
+    "count": 1,
+    "baselineLine": 29,
+    "status": "printed_identity",
+    "reason": "印刷身份或能力语义识别器，必须保持原始定义校验，不能随【颜色】标记改写。"
+  },
+  {
+    "file": "ability/morgan-avalon-advance.ts",
+    "function": "morganAvalonQualifyingAttack",
+    "normalizedExpression": "current . includes ( '魔术' )",
+    "category": "hardcoded-attribute-predicate",
+    "count": 1,
+    "baselineLine": 117,
+    "status": "deferred_topic",
+    "reason": "留待 PR2 后续多分支/历史时点/独立裁定专题核定（如卢恩、摩根、考列斯、夏日交换、多分支冲突、已提交事实、布伦希尔德、吉尔）。"
+  },
+  {
+    "file": "ability/morgan-ideal-removals.ts",
+    "function": "morganIdealNativeSource",
+    "normalizedExpression": "d . cardFace . attributes [ 0 ] !== '魔术'",
+    "category": "hardcoded-attribute-predicate",
+    "count": 1,
+    "baselineLine": 28,
+    "status": "printed_identity",
+    "reason": "印刷身份或能力语义识别器，必须保持原始定义校验，不能随【颜色】标记改写。"
+  },
+  {
+    "file": "ability/morgan-ideal-removals.ts",
+    "function": "isPrintedNP",
+    "normalizedExpression": "attributes . includes ( '宝具' )",
+    "category": "hardcoded-attribute-predicate",
+    "count": 1,
+    "baselineLine": 38,
+    "status": "printed_identity",
+    "reason": "印刷身份或能力语义识别器，必须保持原始定义校验，不能随【颜色】标记改写。"
+  },
+  {
+    "file": "ability/morgan-ideal-removals.ts",
+    "function": "isAvalonNPDefinition",
+    "normalizedExpression": "attributes . includes ( '魔术' )",
+    "category": "hardcoded-attribute-predicate",
+    "count": 1,
+    "baselineLine": 43,
+    "status": "printed_identity",
+    "reason": "印刷身份或能力语义识别器，必须保持原始定义校验，不能随【颜色】标记改写。"
+  },
+  {
+    "file": "ability/morgan-ideal-removals.ts",
+    "function": "deferMorganJoinedNoblePhantasm",
+    "normalizedExpression": "getEffectiveCardAttributes ( s , cardId ) . includes ( '宝具' )",
+    "category": "hardcoded-attribute-predicate",
+    "count": 1,
+    "baselineLine": 126,
+    "status": "deferred_topic",
+    "reason": "留待 PR2 后续多分支/历史时点/独立裁定专题核定（如卢恩、摩根、考列斯、夏日交换、多分支冲突、已提交事实、布伦希尔德、吉尔）。"
+  },
+  {
+    "file": "ability/morgan-ideal-removals.ts",
+    "function": "morganCurrentActivatedNoblePhantasms",
+    "normalizedExpression": "getEffectiveCardAttributes ( s , c . instanceId ) . includes ( '宝具' )",
+    "category": "hardcoded-attribute-predicate",
+    "count": 1,
+    "baselineLine": 155,
+    "status": "deferred_topic",
+    "reason": "留待 PR2 后续多分支/历史时点/独立裁定专题核定（如卢恩、摩根、考列斯、夏日交换、多分支冲突、已提交事实、布伦希尔德、吉尔）。"
+  },
+  {
+    "file": "ability/revealed-card-mechanics.ts",
+    "function": "isConditionalAttributeGrantEffect",
+    "normalizedExpression": "[ '力量' , '迅捷' , '魔术' , '特殊' , '宝具' ] . includes ( String ( value . attribute ) )",
+    "category": "hardcoded-attribute-predicate",
+    "count": 1,
+    "baselineLine": 24,
+    "status": "printed_identity",
+    "reason": "印刷身份或能力语义识别器，必须保持原始定义校验，不能随【颜色】标记改写。"
+  },
+  {
+    "file": "ability/source-location-castle.ts",
+    "function": "sourceLocationBasicAttackBasePowerMultiplier",
+    "normalizedExpression": "attribute === '敏捷'",
+    "category": "hardcoded-attribute-predicate",
+    "count": 1,
+    "baselineLine": 129,
+    "status": "non_card_constant",
+    "reason": "参数校验或别名规范化常量，不涉目标牌属性覆写。"
+  },
+  {
+    "file": "ability/superior-firepower.ts",
+    "function": "superiorFirepowerTargetIds",
+    "normalizedExpression": "effectiveAttributes ( card . instanceId ) . includes ( '\\u7279\\u6b8a' )",
+    "category": "hardcoded-attribute-predicate",
+    "count": 1,
+    "baselineLine": 26,
+    "status": "deferred_topic",
+    "reason": "留待 PR2 后续多分支/历史时点/独立裁定专题核定（如卢恩、摩根、考列斯、夏日交换、多分支冲突、已提交事实、布伦希尔德、吉尔）。"
+  },
+  {
+    "file": "ability/superior-firepower.ts",
+    "function": "createSuperiorFirepowerCopy",
+    "normalizedExpression": "effectiveAttributes ( originalId ) . includes ( '\\u7279\\u6b8a' )",
+    "category": "hardcoded-attribute-predicate",
+    "count": 1,
+    "baselineLine": 49,
+    "status": "deferred_topic",
+    "reason": "留待 PR2 后续多分支/历史时点/独立裁定专题核定（如卢恩、摩根、考列斯、夏日交换、多分支冲突、已提交事实、布伦希尔德、吉尔）。"
+  },
+  {
+    "file": "ability/tezcat-secret-battle-plan.ts",
+    "function": "isTezcatS2SessionSource",
+    "normalizedExpression": "card . cardFace . attributes [ 0 ] !== '力量'",
+    "category": "hardcoded-attribute-predicate",
+    "count": 1,
+    "baselineLine": 17,
+    "status": "printed_identity",
+    "reason": "印刷身份或能力语义识别器，必须保持原始定义校验，不能随【颜色】标记改写。"
+  },
+  {
+    "file": "ability/witch-paid-event-power.ts",
+    "function": "canonical",
+    "normalizedExpression": "s === '迅捷'",
+    "category": "hardcoded-attribute-predicate",
+    "count": 1,
+    "baselineLine": 10,
+    "status": "printed_identity",
+    "reason": "印刷身份或能力语义识别器，必须保持原始定义校验，不能随【颜色】标记改写。"
+  },
+  {
+    "file": "ability/witch-paid-event-power.ts",
+    "function": "witchPaidPowerSpec",
+    "normalizedExpression": "attribute === '敏捷'",
+    "category": "hardcoded-attribute-predicate",
+    "count": 1,
+    "baselineLine": 23,
+    "status": "printed_identity",
+    "reason": "印刷身份或能力语义识别器，必须保持原始定义校验，不能随【颜色】标记改写。"
+  }
+]

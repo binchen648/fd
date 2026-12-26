@@ -143,6 +143,50 @@ export function effectiveSourceAttribute(
   return mapReplaceableAttribute(printedAttr, token);
 }
 
+/** Zero-allocation check: whether any attribute in `targetAttrs` matches `printedAttr` after resolving `sourceCardId`'s color token once. */
+export function cardMatchesSourceAttribute(
+  state: GameState,
+  sourceCardId: string | undefined,
+  targetAttrs: readonly string[],
+  printedAttr: string,
+): boolean {
+  const expected = effectiveSourceAttribute(state, sourceCardId, printedAttr);
+  for (let i = 0; i < targetAttrs.length; i++) {
+    if (sameColorTokenAttribute(targetAttrs[i]!, expected)) return true;
+  }
+  return false;
+}
+
+/** Zero-allocation check: whether any attribute in `targetAttrs` matches any of `printedAttrs` after resolving `sourceCardId`'s color token once. */
+export function anyCardAttrMatchesSource(
+  state: GameState,
+  sourceCardId: string | undefined,
+  targetAttrs: readonly string[],
+  printedAttrs: readonly string[],
+): boolean {
+  const token = activeCardColorToken(state, sourceCardId);
+  for (let j = 0; j < printedAttrs.length; j++) {
+    const expected = mapReplaceableAttribute(printedAttrs[j]!, token);
+    for (let i = 0; i < targetAttrs.length; i++) {
+      if (sameColorTokenAttribute(targetAttrs[i]!, expected)) return true;
+    }
+  }
+  return false;
+}
+
+/** Zero-allocation check: whether any attribute in `targetAttrs` matches `printedAttr` after resolving an event placement's color token. */
+export function placementMatchesAttribute(
+  placement: Pick<EventPlacementState, 'colorTokenAttribute'>,
+  targetAttrs: readonly string[],
+  printedAttr: string,
+): boolean {
+  const expected = mapReplaceableAttribute(printedAttr, placement.colorTokenAttribute);
+  for (let i = 0; i < targetAttrs.length; i++) {
+    if (sameColorTokenAttribute(targetAttrs[i]!, expected)) return true;
+  }
+  return false;
+}
+
 export function encodeColorTokenEventTarget(index: number, placement: Pick<EventPlacementState, 'eventCardId'>): string {
   return `${COLOR_TOKEN_EVENT_PREFIX}${index}:${placement.eventCardId}`;
 }
