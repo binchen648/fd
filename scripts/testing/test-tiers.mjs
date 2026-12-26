@@ -14,6 +14,7 @@ const fast = [
   'scripts/tests/gate-baseline-diff.test.ts',
   'packages/rules/tests/regression/gate-ast-guard.test.ts',
   'packages/rules/tests/regression/color-token-attribute-guard.test.ts',
+  'packages/rules/tests/regression/event-printed-reward-guard.test.ts',
   'packages/rules/tests/regression/formal-pack-gate-contracts.test.ts',
   'packages/rules/tests/regression/deferred-cost-gate.test.ts',
   'packages/rules/tests/regression/seal-mutation-categories.test.ts',

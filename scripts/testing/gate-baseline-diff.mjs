@@ -22,6 +22,14 @@ const policies = {
     scan: 'scanAttributeSource',
     abilityOnly: true,
   },
+  'event-printed-reward': {
+    manifest: 'packages/rules/tests/regression/event-printed-reward-guard-baseline.json',
+    categories: ['raw-event-printed-reward-read'],
+    statuses: ['verified_allow', 'legacy_debt'],
+    scanner: '../../packages/rules/tests/regression/event-printed-reward-guard.ts',
+    scan: 'scanEventPrintedRewardSource',
+    allRuntime: true,
+  },
 };
 const tuple = (...parts) => JSON.stringify(parts);
 const location = r => tuple(r.file, r.function, r.normalizedExpression, r.category);
@@ -29,13 +37,17 @@ const describe = r => r.file + ' / ' + r.function + ' / ' + r.category + ' / ' +
 const details = r => JSON.stringify({ file:r.file, function:r.function, normalizedExpression:r.normalizedExpression,
   category:r.category, status:r.status, count:r.count, reason:r.reason });
 const keys = new Set(['file', 'function', 'normalizedExpression', 'category', 'count', 'baselineLine', 'status', 'reason']);
-function index(rows, { categories, statuses, abilityOnly = false }) {
+function index(rows, { categories, statuses, abilityOnly = false, allRuntime = false }) {
   if (!Array.isArray(rows)) throw Error('Invalid baseline: expected array');
   const entries = new Map();
   for (const r of rows) {
     if (!r || Object.keys(r).some(k => !keys.has(k)) ||
         !['file','function','normalizedExpression','reason'].every(k => typeof r[k] === 'string' && r[k].trim()) ||
-        (abilityOnly
+        (allRuntime
+          ? !/^(?:[\w.-]+\/)*[\w.-]+\.ts$/.test(r.file) ||
+            r.file.split('/').some(part => ['..','.','__tests__','tests'].includes(part)) ||
+            /\.(?:d|test|spec)\.ts$/.test(r.file)
+          : abilityOnly
           ? !/^ability\/(?:[\w.-]+\/)*[\w.-]+\.ts$/.test(r.file) || r.file.split('/').some(part => part === '..' || part === '.')
           : !/^(ability|core)\/(?:[\w-]+\/)*[\w.-]+\.ts$/.test(r.file)) ||
         !Number.isSafeInteger(r.count) || r.count < 1 || !statuses.includes(r.status) || !categories.includes(r.category) ||
@@ -53,6 +65,7 @@ export function compareBaselines(before, after, provesMove = () => false, policy
   if (!Object.hasOwn(policies, policyName)) throw Error('Unknown baseline policy: ' + policyName);
   const policy = policies[policyName];
   const color = policyName === 'color-token-attribute';
+  const printed = policyName === 'event-printed-reward';
   const old = index(before, policy), now = index(after, policy);
   const removed = [...old.values()].filter(r => !now.has(location(r)));
   const added = [...now.values()].filter(r => !old.has(location(r)));
@@ -60,12 +73,13 @@ export function compareBaselines(before, after, provesMove = () => false, policy
   for (const [k, r] of now) {
     const p = old.get(k);
     if (!p) continue;
-    if (color) {
+    if (color || printed) {
       // Deferred debt is frozen: only shrink/removal and proven one-to-one
-      // relocation are permitted. Printed identity/non-card classifications
-      // may change only with independent exact-head approval.
+      // relocation are permitted. Verified classifications may change only
+      // with independent exact-head approval.
       if (p.status !== r.status || r.count > p.count || p.reason !== r.reason)
-        (r.status === 'deferred_topic' ? errors : approvals).push('Color attribute classification or count changed: ' + details(p) + ' -> ' + details(r));
+        (r.status === (color ? 'deferred_topic' : 'legacy_debt') ? errors : approvals).push(
+          (color ? 'Color attribute' : 'Event printed reward') + ' classification or count changed: ' + details(p) + ' -> ' + details(r));
     } else if (p.status !== r.status && r.status !== 'verified_allow')
       errors.push('Forbidden status transfer: ' + p.status + ' -> ' + r.status + ': ' + describe(r));
     else if (p.status !== r.status || r.count > p.count)
@@ -80,7 +94,7 @@ export function compareBaselines(before, after, provesMove = () => false, policy
     // No pooled allowances. In particular, a partial decrease at an existing site is not a move.
     const matches = removed.filter(p => p.normalizedExpression === r.normalizedExpression &&
       p.category === r.category && p.status === r.status &&
-      p.count === r.count && (!color || p.reason === r.reason) && provesMove(p, r));
+      p.count === r.count && (!(color || printed) || p.reason === r.reason) && provesMove(p, r));
     pairings.set(r, matches);
   }
   for (const [r, matches] of pairings) {

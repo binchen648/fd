@@ -10,6 +10,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const cli = fileURLToPath(new URL('./gate-baseline-diff.mjs', import.meta.url));
 const manifest = 'packages/rules/tests/regression/gate-ast-guard-baseline.json';
 const colorManifest = 'packages/rules/tests/regression/color-token-attribute-guard-baseline.json';
+const printedManifest = 'packages/rules/tests/regression/event-printed-reward-guard-baseline.json';
 const row = { file:'ability/old.ts', function:'oldGate', category:'face-state', normalizedExpression:'! c . faceDown',
   status:'legacy_debt', reason:'old physical check', count:1 };
 const verified = { ...row, file:'ability/new.ts', status:'verified_allow' };
@@ -26,6 +27,7 @@ test('actual merge-base, immutable Git objects, move proof, shallow and unavaila
   git('init','-q','-b','main');
   const oldPath='packages/rules/src/ability/old.ts', newPath='packages/rules/src/ability/new.ts';
   write(colorManifest,'[]');
+  write(printedManifest,'[]');
   write(oldPath,'function oldGate(c: Card) {return !c.faceDown;}\n');
   const fork = commit([row]);
   git('checkout','-qb','candidate');
@@ -101,6 +103,46 @@ test('actual merge-base, immutable Git objects, move proof, shallow and unavaila
   assert.equal(run(repo,forged,forged).status,1); // malformed old data must not grandfather itself
   git('rm','--',colorManifest);
   const missing=commit([]); assert.equal(run(repo,colorHead,missing).status,1);
+  // Third policy must be checked from immutable Git objects just like the
+  // original policies. Fixtures above explicitly carry an empty third manifest.
+  git('checkout','-qb','printed-reward-policy',fork);
+  const rewardSource='function oldGate(c: Card) {return c.printedReward;}';
+  const reward={...row,category:'raw-event-printed-reward-read',
+    normalizedExpression:'c . printedReward',status:'legacy_debt'};
+  write(oldPath,rewardSource);
+  write(printedManifest,JSON.stringify([reward]));
+  const rewardBase=commit([]);
+  const newDebt=run(repo,fork,rewardBase);
+  assert.equal(newDebt.status,1,newDebt.stderr);
+  assert.match(newDebt.stderr,/event-printed-reward.*legacy_debt/);
+
+  renameSync(join(repo,oldPath),join(repo,newPath));
+  write(newPath,'export '+rewardSource.replace('oldGate','newGate'));
+  const movedReward={...reward,file:'ability/new.ts',function:'newGate'};
+  write(printedManifest,JSON.stringify([movedReward]));
+  const rewardHead=commit([]);
+  const rewardMove=run(repo,rewardBase,rewardHead);
+  assert.equal(rewardMove.status,0,rewardMove.stderr);
+  assert.match(rewardMove.stdout,/MOVE:.*event-printed-reward.*oldGate.*newGate/);
+
+  write(printedManifest,JSON.stringify([{...movedReward,count:2}]));
+  const rewardGrowth=commit([]);
+  assert.equal(run(repo,rewardHead,rewardGrowth).status,1);
+  write(printedManifest,JSON.stringify([{...movedReward,status:'verified_allow'}]));
+  const rewardApproved=commit([]);
+  const promotion=run(repo,rewardHead,rewardApproved);
+  assert.equal(promotion.status,2);
+  assert.match(promotion.stderr,/event-printed-reward.*verified_allow/);
+
+  write(printedManifest,JSON.stringify([{...movedReward,status:'printed_identity'}]));
+  const rewardCrossPolicy=commit([]);
+  assert.equal(run(repo,rewardHead,rewardCrossPolicy).status,1);
+  git('rm','--',printedManifest);
+  const rewardMissing=commit([]);
+  assert.equal(run(repo,rewardHead,rewardMissing).status,1);
+  const noOldManifest=run(repo,rewardMissing,rewardMissing);
+  assert.equal(noOldManifest.status,1);
+  assert.match(noOldManifest.stderr,/Missing baseline:.*event-printed-reward/);
   git('checkout','--orphan','unrelated-history');
   write('unrelated','independent root');
   const isolated=commit([dest]);

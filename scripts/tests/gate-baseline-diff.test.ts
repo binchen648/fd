@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import ts from 'typescript';
 import { scanSource } from '../../packages/rules/tests/regression/gate-ast-guard';
 import { scanAttributeSource } from '../../packages/rules/tests/regression/color-token-attribute-guard';
+import { scanEventPrintedRewardSource } from '../../packages/rules/tests/regression/event-printed-reward-guard';
 import { compareBaselines, declarationWitness, matchWitness } from '../testing/gate-baseline-diff.mjs';
 
 const row = (extra = {}) => ({
@@ -142,5 +143,59 @@ describe('color-token attribute manifest differential (independent schema)', () 
     expect(changed.approvals).toHaveLength(1); expect(changed.moves).toEqual([]);
     expect(check([colorRow({count:2})],[colorRow(),colorRow(next)],witness).errors).toHaveLength(1);
     expect(check([colorRow()],[colorRow(next)],()=>false).errors).toHaveLength(1);
+  });
+});
+
+describe('event printed-reward manifest differential (independent schema)',()=>{
+  const name='event-printed-reward';
+  const source='function oldFn(entry: Event) { return entry.printedReward; }';
+  const hit=scanEventPrintedRewardSource(a,source)[0]!;
+  const printedRow=(extra={})=>({
+    file:hit.file,function:hit.function,normalizedExpression:hit.normalizedExpression,category:hit.category,
+    status:'legacy_debt',reason:'reviewed deferred read',count:1,...extra,
+  });
+  const check=(before:any[],after:any[],witness=()=>false)=>compareBaselines(before,after,witness,name);
+
+  it('allows exact shrink/removal and line churn; never grows or relabels debt without authority',()=>{
+    const original=printedRow({file:'match-session.ts',count:2});
+    expect(check([original],[{...original,count:1,baselineLine:100}])).toEqual({errors:[],approvals:[],moves:[]});
+    expect(check([original],[])).toEqual({errors:[],approvals:[],moves:[]});
+    expect(check([],[original]).errors).toHaveLength(1);
+    expect(check([original],[{...original,count:3}]).errors).toHaveLength(1);
+    expect(check([original],[{...original,reason:'rewritten debt'}]).errors).toHaveLength(1);
+    expect(check([original],[{...original,status:'verified_allow'}]).approvals).toHaveLength(1);
+  });
+
+  it('requires independent exact-head approval for new/growing/changed verified entries',()=>{
+    const verified=printedRow({status:'verified_allow'});
+    for(const [before,after] of [[[],[verified]],[[verified],[{...verified,count:2}]],[[verified],[{...verified,reason:'new scope'}]]]){
+      const result=check(before,after);
+      expect(result.errors).toEqual([]);expect(result.approvals).toHaveLength(1);
+    }
+    expect(check([verified],[{...verified,status:'legacy_debt'}]).errors).toHaveLength(1);
+  });
+
+  it('rejects other policy statuses, self-certification, duplicate keys and non-production paths',()=>{
+    for(const bad of [printedRow({status:'legacy_baseline'}),printedRow({status:'printed_identity'}),
+      printedRow({category:'face-state'}),printedRow({approvedBy:'self'}),printedRow({count:0}),
+      printedRow({file:'../outside.ts'}),printedRow({file:'ability/__tests__/fixture.ts'}),printedRow({file:'core/a.test.ts'})]){
+      expect(()=>check([],[bad])).toThrow();
+    }
+    expect(()=>check([printedRow(),printedRow()],[])).toThrow(/Duplicate/);
+    expect(()=>compareBaselines([],[printedRow()])).toThrow();
+  });
+
+  it('proves an exact AST and full-declaration one-to-one move, not a same-expression laundering',()=>{
+    const from=printedRow(), dest=printedRow({...next});
+    const move=source.replace('oldFn','newFn');
+    const witness=(destination:string)=>{
+      const texts=[{[a]:source},{[b]:destination}];
+      return matchWitness((side:string,file:string)=>declarationWitness(ts,texts[side==='before'?0:1]?.[file]??null,file),
+        (side:string,r:typeof from)=>scanEventPrintedRewardSource(r.file,texts[side==='before'?0:1]?.[r.file]??'')
+          .filter(h=>h.function===r.function&&h.category===r.category&&h.normalizedExpression===r.normalizedExpression).length);
+    };
+    expect(check([from],[dest],witness(move))).toMatchObject({errors:[],approvals:[],moves:[expect.any(String)]});
+    expect(check([from],[dest],witness(move.replace('return','audit(entry); return'))).errors).toHaveLength(1);
+    expect(check([from],[{...dest,reason:'changed'}],witness(move)).errors).toHaveLength(1);
   });
 });
