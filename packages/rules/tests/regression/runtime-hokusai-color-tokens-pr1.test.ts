@@ -140,6 +140,9 @@ describe('Hokusai 森罗万象 PR 1: 4-category face-up targets, event/situation
     const win = clientView.interactionWindows.find(w => w.id === d1.id)!;
     expect(win.candidates?.find(c => c.id === COLOR_TOKEN_SITUATION_TARGET)?.label).toBe('当前局势：安哥拉·曼纽的实质');
     expect(win.candidates?.find(c => c.id === publicEventTarget)?.label).toBe('事件（深山町）：寸土不让');
+    expect(win.candidates?.find(c => c.id === COLOR_TOKEN_SITUATION_TARGET)).toMatchObject({ groupKey: 'situation', groupLabel: '当前局势' });
+    expect(win.candidates?.find(c => c.id === publicEventTarget)).toMatchObject({ groupKey: 'events', groupLabel: '公开事件' });
+    expect(win.candidates?.find(c => c.id === publicSkill.instanceId)?.groupKey).toMatch(/^player:/);
 
     // Token 1 -> current situation = 力量
     expect(session.dispatchPlayerAction(p1.id, { type: 'choose_target', decisionId: d1.id, selectedIds: [COLOR_TOKEN_SITUATION_TARGET] }).ok).toBe(true);
@@ -435,5 +438,73 @@ describe('Hokusai 森罗万象 PR 1: 4-category face-up targets, event/situation
 
     // calculateCardPower remains safe with colorTokenAttribute
     expect(calculateCardPower(state, s2.instanceId).value).toBeGreaterThanOrEqual(0);
+  });
+
+  it('does not attach groupKey/groupLabel or leak card identity for opponent hidden hand, face-down board, or unrevealed skill cards', () => {
+    const session = createMatchSession({
+      seed: 20261226,
+      preserveRosterOrder: true,
+      startingMasterIds: [...referenceSevenMasters],
+      startingServantIds: [
+        'servant.hokusai',
+        'servant.achilles',
+        'servant.ibaraki',
+        'servant.billy',
+        'servant.ozymandias',
+        'servant.suzuka',
+        'servant.tomoe',
+      ],
+      humanPlayerIds: [...humans],
+    });
+    finishOpening(session);
+    const state = session.state;
+    const p1 = state.players[0]!;
+    const p2 = state.players[1]!;
+
+    const ownHand = state.cards.find(c => c.ownerPlayerId === p1.id && c.zone === 'hand')!;
+    const oppHand = state.cards.find(c => c.ownerPlayerId === p2.id && c.zone === 'hand')!;
+    const oppFaceDownBoard = state.cards.find(c => c.ownerPlayerId === p2.id && c.zone === 'deck')!;
+    oppFaceDownBoard.zone = 'attack_area';
+    oppFaceDownBoard.visibility = { scope: 'owner_only', ownerPlayerId: p2.id };
+    state.abilityRuntime!.cardState[oppFaceDownBoard.instanceId] = { active: true, faceDown: true };
+
+    const oppUnrevealedSkill = state.cards.find(c => c.ownerPlayerId === p2.id && c.zone === 'skill')!;
+    oppUnrevealedSkill.visibility = { scope: 'owner_only', ownerPlayerId: p2.id };
+    state.abilityRuntime!.cardState[oppUnrevealedSkill.instanceId] = { active: false, faceDown: true };
+
+    const oppPublicBoard = state.cards.find(c => c.ownerPlayerId === p2.id && c.zone === 'deck' && c.instanceId !== oppFaceDownBoard.instanceId)!;
+    oppPublicBoard.zone = 'attack_area';
+    oppPublicBoard.visibility = { scope: 'public' };
+    state.abilityRuntime!.cardState[oppPublicBoard.instanceId] = { active: true, faceDown: false };
+
+    const candidates = [ownHand.instanceId, oppHand.instanceId, oppFaceDownBoard.instanceId, oppUnrevealedSkill.instanceId, oppPublicBoard.instanceId];
+    state.abilityRuntime!.pendingDecision = {
+      id: 'privacy-group-check-1',
+      controllerId: p1.id,
+      target: { id: 'privacy_target', type: 'card', count: 1 },
+      candidates,
+      min: 1,
+      max: 1,
+      interaction: { kind: 'card_choice' } as never,
+      remainingEffects: [],
+      context: { controllerId: p1.id, sourceCardId: ownHand.instanceId, abilityId: 'privacy.check', variables: {}, selections: {} },
+    };
+
+    const view = session.projectToClientState(p1.id);
+    const win = view.interactionWindows.find(w => w.id === 'privacy-group-check-1')!;
+    const byId = new Map((win.candidates ?? []).map(c => [c.id, c]));
+
+    // Own hand and opponent public face-up board card get player:<id> groupKey/groupLabel
+    expect(byId.get(ownHand.instanceId)?.groupKey).toBe(`player:${p1.id}`);
+    expect(byId.get(ownHand.instanceId)?.groupLabel).toContain('你');
+    expect(byId.get(oppPublicBoard.instanceId)?.groupKey).toBe(`player:${p2.id}`);
+
+    // Opponent hidden hand, face-down board, and unrevealed skill MUST NOT leak groupKey/groupLabel
+    for (const hiddenId of [oppHand.instanceId, oppFaceDownBoard.instanceId, oppUnrevealedSkill.instanceId]) {
+      const cand = byId.get(hiddenId);
+      expect(cand).toBeDefined();
+      expect(cand?.groupKey).toBeUndefined();
+      expect(cand?.groupLabel).toBeUndefined();
+    }
   });
 });

@@ -60,6 +60,8 @@ export interface V3PhaseAbilityPanelProps {
   onLocateTactic?: (entry: TacticEntry) => void;
   responseSourceCardId?: string;
   selectedTargetsByWindow?: Record<string, string[]>;
+  activeTargetGroupKey?: string | null;
+  onSelectTargetGroup?: (groupKey: string | null) => void;
   onToggleCandidate?: (windowId: string, candidateId: string, max?: number) => void;
   onClearCandidates?: (windowId: string) => void;
   cancelDecisionAction?: ClientAvailableAction;
@@ -91,6 +93,8 @@ export function V3PhaseAbilityPanel({
   onLocateTactic,
   responseSourceCardId,
   selectedTargetsByWindow: controlledTargets,
+  activeTargetGroupKey: controlledTargetGroupKey,
+  onSelectTargetGroup,
   onToggleCandidate,
   onClearCandidates,
   cancelDecisionAction,
@@ -102,6 +106,9 @@ export function V3PhaseAbilityPanel({
   >({});
   const [internalSelectedTargets, setInternalSelectedTargets] = useState<
     Record<string, string[]>
+  >({});
+  const [internalGroupByWindow, setInternalGroupByWindow] = useState<
+    Record<string, string | null>
   >({});
   const selectedTargetsByWindow = controlledTargets ?? internalSelectedTargets;
 
@@ -417,54 +424,109 @@ export function V3PhaseAbilityPanel({
                   onDispatchAction({...choose,backendCommand:{...choose.backendCommand,selectedIds:[id]}});
                 }
               }} />}
-            {!shroud && canSelect && win.candidates && win.candidates.length > 0 && (
-              <div className="v3-ability-candidates">
-                {win.candidates.map((cand, index) => {
-                  const picked = selectedIds.includes(cand.id);
-                  const label = labels[index]!;
-                  const repeated = labels.some((other, i) => i !== index && other === label);
-                  const candCost = playBudget ? playBudget.costs[cand.id] : undefined;
-                  const unquoted = Boolean(playBudget && (typeof candCost !== 'number' || !Number.isFinite(candCost)));
-                  const candPrefix = hasCompositeExclusivity ? compositePrefix(cand.id) : undefined;
-                  const replacesSamePrefix = Boolean(candPrefix && selectedPrefixes.includes(candPrefix));
-                  const replacedCost = playBudget
-                    ? max === 1
-                      ? usedBudget
-                      : replacesSamePrefix
-                        ? selectedIds.reduce(
-                            (sum, id) =>
-                              compositePrefix(id) === candPrefix && typeof playBudget.costs[id] === 'number'
-                                ? sum + playBudget.costs[id]!
-                                : sum,
-                            0,
-                          )
-                        : 0
-                    : 0;
-                  const overBudget = Boolean(
-                    playBudget && !picked && !unquoted && (candCost as number) > remainingBudget + replacedCost,
-                  );
-                  const atMax = !picked && max !== undefined && max !== 1 && selectedIds.length >= max && !replacesSamePrefix;
-                  const maxZero = !picked && max === 0;
-                  const costSuffix = playBudget ? (unquoted ? ' · 无报价' : ` · ${candCost} 魔`) : '';
-                  const ariaBase = repeated ? label + '（选项 ' + (index + 1) + '）' : label;
-                  return (
-                    <button
-                      key={cand.id}
-                      type="button"
-                      className={`v3-cand-chip ${picked ? 'is-picked' : ''}`}
-                      disabled={isSubmitting || maxZero || atMax || (!picked && (unquoted || overBudget))}
-                      onClick={() => toggleCandidate(win.id, cand.id, max ?? 1)}
-                      aria-label={ariaBase + costSuffix}
-                      aria-pressed={picked}
-                    >
-                      <span className="table-choice-number" aria-hidden="true">{index + 1}</span>
-                      {label}
-                      {costSuffix && <span className="v3-cand-chip__cost">{costSuffix}</span>}
-                    </button>
-                  );
-                })}
-              </div>
-            )}
+            {!shroud && canSelect && win.candidates && win.candidates.length > 0 && (() => {
+              const groupMap = new Map<string, { key: string; label: string; count: number; pickedCount: number }>();
+              for (const cand of win.candidates) {
+                const gKey = cand.groupKey ?? 'other';
+                const gLabel = cand.groupLabel ?? '其他';
+                const prev = groupMap.get(gKey);
+                const isPicked = selectedIds.includes(cand.id) ? 1 : 0;
+                if (prev) {
+                  prev.count++;
+                  prev.pickedCount += isPicked;
+                } else {
+                  groupMap.set(gKey, { key: gKey, label: gLabel, count: 1, pickedCount: isPicked });
+                }
+              }
+              const hasExplicitGroups = win.candidates.some(c => Boolean(c.groupKey));
+              const targetGroups = hasExplicitGroups && groupMap.size >= 2 ? [...groupMap.values()] : [];
+              const rawGroupKey = controlledTargetGroupKey !== undefined
+                ? controlledTargetGroupKey
+                : (internalGroupByWindow[win.id] ?? null);
+              const activeGroupKey = rawGroupKey && groupMap.has(rawGroupKey) ? rawGroupKey : null;
+              const selectGroup = (nextKey: string | null) => {
+                if (onSelectTargetGroup) onSelectTargetGroup(nextKey);
+                else setInternalGroupByWindow(prev => ({ ...prev, [win.id]: nextKey }));
+              };
+              return (
+                <>
+                  {targetGroups.length >= 2 && (
+                    <div className="v3-target-group-tabs" role="tablist" aria-label="目标分组">
+                      <button
+                        type="button"
+                        role="tab"
+                        className={`v3-target-group-tab ${activeGroupKey === null ? 'is-active' : ''}`}
+                        aria-selected={activeGroupKey === null}
+                        data-group-key="all"
+                        onClick={() => selectGroup(null)}
+                      >
+                        全部 ({win.candidates.length})
+                      </button>
+                      {targetGroups.map((g) => (
+                        <button
+                          key={g.key}
+                          type="button"
+                          role="tab"
+                          className={`v3-target-group-tab ${activeGroupKey === g.key ? 'is-active' : ''} ${g.pickedCount > 0 ? 'has-picked' : ''}`}
+                          aria-selected={activeGroupKey === g.key}
+                          data-group-key={g.key}
+                          onClick={() => selectGroup(activeGroupKey === g.key ? null : g.key)}
+                        >
+                          {g.label} ({g.count}){g.pickedCount > 0 ? ` · 已选${g.pickedCount}` : ''}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                  <div className="v3-ability-candidates">
+                    {win.candidates.map((cand, index) => {
+                      if (activeGroupKey !== null && (cand.groupKey ?? 'other') !== activeGroupKey) return null;
+                      const picked = selectedIds.includes(cand.id);
+                      const label = labels[index]!;
+                      const repeated = labels.some((other, i) => i !== index && other === label);
+                      const candCost = playBudget ? playBudget.costs[cand.id] : undefined;
+                      const unquoted = Boolean(playBudget && (typeof candCost !== 'number' || !Number.isFinite(candCost)));
+                      const candPrefix = hasCompositeExclusivity ? compositePrefix(cand.id) : undefined;
+                      const replacesSamePrefix = Boolean(candPrefix && selectedPrefixes.includes(candPrefix));
+                      const replacedCost = playBudget
+                        ? max === 1
+                          ? usedBudget
+                          : replacesSamePrefix
+                            ? selectedIds.reduce(
+                                (sum, id) =>
+                                  compositePrefix(id) === candPrefix && typeof playBudget.costs[id] === 'number'
+                                    ? sum + playBudget.costs[id]!
+                                    : sum,
+                                0,
+                              )
+                            : 0
+                        : 0;
+                      const overBudget = Boolean(
+                        playBudget && !picked && !unquoted && (candCost as number) > remainingBudget + replacedCost,
+                      );
+                      const atMax = !picked && max !== undefined && max !== 1 && selectedIds.length >= max && !replacesSamePrefix;
+                      const maxZero = !picked && max === 0;
+                      const costSuffix = playBudget ? (unquoted ? ' · 无报价' : ` · ${candCost} 魔`) : '';
+                      const ariaBase = repeated ? label + '（选项 ' + (index + 1) + '）' : label;
+                      return (
+                        <button
+                          key={cand.id}
+                          type="button"
+                          className={`v3-cand-chip ${picked ? 'is-picked' : ''}`}
+                          disabled={isSubmitting || maxZero || atMax || (!picked && (unquoted || overBudget))}
+                          onClick={() => toggleCandidate(win.id, cand.id, max ?? 1)}
+                          aria-label={ariaBase + costSuffix}
+                          aria-pressed={picked}
+                        >
+                          <span className="table-choice-number" aria-hidden="true">{index + 1}</span>
+                          {label}
+                          {costSuffix && <span className="v3-cand-chip__cost">{costSuffix}</span>}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </>
+              );
+            })()}
 
             <div className="v3-ability-window__actions">
               {cancelDecisionAction && (
