@@ -170,6 +170,9 @@ it('keeps Gatou’s actual command-spell protection specific to opponents, not a
   session.advanceToNextDecision();
   const projected=session.getPlayerView(gatou!.id).players.find(player=>player.id===gatou!.id);
   expect(projected?.effectDefeated).toBe(true);
+  const status=(pid:string,viewer:string)=>(session.getClientProjection(viewer).view.players.find(p=>p.id===pid)?.tokens??[]).filter(t=>t.id==='status.effect_defeat');
+  const viewers=[gatou!.id,actor!.id,'spectator:neutral-defeat'];
+  for(const viewer of viewers)expect(status(gatou!.id,viewer)).toEqual([expect.objectContaining({labelZh:'败北',tone:'debuff',visibility:'public',stacks:1,summaryZh:expect.stringContaining('创世灭亡轮回')})]);
   const source=state.cards.find(card=>card.ownerPlayerId===actor!.id && card.definitionId==='servant.nitocris.skill.sc-nitocris-2')!;
   expect(source).toBeDefined();
   source.zone='attack_area';
@@ -181,4 +184,9 @@ it('keeps Gatou’s actual command-spell protection specific to opponents, not a
   const fact=state.abilityRuntime!.effectDefeats?.find(entry=>entry.sourceCardId===source.instanceId);
   expect(fact?.targetPlayerIds).toContain(control!.id);
   expect(fact?.targetPlayerIds).not.toContain(gatou!.id);
+  for(const viewer of viewers) {
+    expect(status(gatou!.id,viewer)).toEqual([expect.objectContaining({tone:'debuff',summaryZh:expect.stringContaining('创世灭亡轮回')})]);
+    expect(status(gatou!.id,viewer)[0]!.summaryZh).not.toContain('玩家能力');
+    expect(status(control!.id,viewer)).toEqual([expect.objectContaining({stacks:1,tone:'debuff',summaryZh:expect.stringContaining('玩家能力')})]);
+  }
 });
