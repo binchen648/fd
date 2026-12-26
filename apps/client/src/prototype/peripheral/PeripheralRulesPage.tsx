@@ -1,7 +1,10 @@
-import { useState } from 'react';
+import { definitions, questions } from './handbook-data';
+import { Lesson, Timeline, Standings, VictoryExamples } from './HandbookLessons';
+import './handbook.css';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { resolvePublicAssetUrl } from './peripheral-store';
 
-export type RulesSectionId = 'flow' | 'vp' | 'locations' | 'command_spells' | 'special' | 'strategy' | 'controls';
+export type RulesSectionId = 'flow' | 'vp' | 'locations' | 'command_spells' | 'special' | 'strategy' | 'controls' | 'setup' | 'play' | 'power' | 'terms' | 'faq';
 export type BoardLocationId = 'magic_workshop' | 'miyama_town' | 'shinto' | 'recon';
 
 interface RulesTabMeta {
@@ -19,6 +22,12 @@ const RULES_TABS: readonly RulesTabMeta[] = [
   { id: 'special', index: '05', label: '特殊规则', shortTitle: '【败北】等特殊注意事项' },
   { id: 'strategy', index: '06', label: '实战思路', shortTitle: '攒魔跑分与顺位博弈心得' },
   { id: 'controls', index: '07', label: '桌面操作', shortTitle: '真实桌面键位与操作顺序' },
+  { id: 'setup', index: '08', label: '开局与资源', shortTitle: '御主、从者、魔力与选角' },
+  { id: 'play', index: '09', label: '出牌与能力', shortTitle: '常规出牌、八魔力与响应' },
+  { id: 'power', index: '10', label: '威力与结算', shortTitle: '地利、归家之路与合计威力' },
+  { id: 'terms', index: '11', label: '关键词百科', shortTitle: '能力与状态词典' },
+  { id: 'faq', index: '12', label: '常见问题', shortTitle: '实战答疑' },
+
 ];
 
 interface BoardLocationGuide {
@@ -83,14 +92,68 @@ const BOARD_LOCATIONS: readonly BoardLocationGuide[] = [
  * Beginner-friendly Rules & How-to-Play Guide (`route === 'rules'`).
  * All rules text aligns strictly with `docs/rules/FD-Game-Rules-Final.md`.
  */
+const sectionTopics: Partial<Record<RulesSectionId,string>> = {
+  flow:'淘汰线 同分保护 圣杯溢出 提前胜利 共同捧杯 回合结束 摩根 伊莉雅 誓约胜利之剑 前哨 准备 行动 战斗',
+  vp:'竞争战果 事件奖池 平分 向上取整 并列 独占 侦查 淘汰线演练',
+  locations:'魔术工房 深山町 新都 侦查 路费 部署 常规移动 地利位',
+  command_spells:'魔力补给 战斗强化 强制移动 特殊令咒 代价',
+  special:'败北 交战 效果移动 真名 暗置 免疫',
+  controls:'操作日志 按键 确认打出 暂存 手牌 跳过移动',
+  strategy:'八蓝 顺位 前置位 后置位',
+  setup:'初始 起始 3X 购点 圣晶石 召唤 局势 牌库 手牌上限',
+  play:'技能攻击 8 魔力 追加打出 支付费用 前哨 被动 暗置',
+  power:'基本威力 当前威力 翻倍 减益',
+};
+const searchRows = [
+  ...RULES_TABS.map(t=>({id:t.id,title:t.label,text:t.shortTitle+(sectionTopics[t.id] ?? ""),entry:''})),
+  ...definitions.map(([title,text])=>({id:'terms' as const,title,text,entry:title})),
+  ...questions.map(([title,text])=>({id:'faq' as const,title,text,entry:title})),
+];
+const bookmark = 'fd.handbook.v1';
+function readPosition() {
+  try { return sessionStorage.getItem(bookmark)?.split('|') ?? []; } catch { return []; }
+}
+
 export function PeripheralRulesPage({
   onBack,
   onStartGame,
 }: {
   onBack: () => void;
-  onStartGame: () => void;
+  onStartGame?: () => void;
 }) {
-  const [activeTab, setActiveTab] = useState<RulesSectionId>('flow');
+  const [saved] = useState(readPosition);
+  const [requested] = useState(()=>new URLSearchParams(window.location.search).get('rules'));
+  const [activeTab, select] = useState<RulesSectionId>(()=>RULES_TABS.find(t=>t.id===(requested || saved[0]))?.id ?? 'flow');
+  const [lookup,setLookup] = useState(0);
+  const [entry,setEntry] = useState('');
+  const [query,setQuery] = useState('');
+  const [advanced,setAdvanced] = useState(saved[2]==='true');
+  const panel = useRef<HTMLElement>(null);
+  const first = useRef(true);
+  const keyword = query.trim().toLowerCase();
+  const results = keyword ? searchRows.filter(row=>(row.title+row.text).toLowerCase().includes(keyword))
+    .sort((a,b)=>Number(b.title.includes(keyword))-Number(a.title.includes(keyword))) : [];
+  function setActiveTab(id:RulesSectionId, term='') {
+    select(id);
+    setEntry(term);
+    if(term) setLookup(previous=>previous+1);
+    setQuery('');
+
+    if(panel.current) panel.current.scrollTop=0;
+    panel.current?.focus({preventScroll:true});
+  }
+  useLayoutEffect(()=>{
+    if(requested) window.history.replaceState(window.history.state,'','?rules='+activeTab);
+    const el = panel.current!;
+    if(first.current && (!requested || requested===saved[0])) el.scrollTop = Number(saved[1]) || 0;
+    first.current = false;
+    function remember() {
+      try {sessionStorage.setItem(bookmark,[activeTab,el.scrollTop,advanced].join('|'));} catch { /* private browsing */ }
+    }
+    remember();
+    el.addEventListener('scroll',remember);
+    return ()=>el.removeEventListener('scroll',remember);
+  },[activeTab,advanced,requested]);
   const [selectedLocId, setSelectedLocId] = useState<BoardLocationId>('magic_workshop');
   const currentIdx = RULES_TABS.findIndex((t) => t.id === activeTab);
   const prevTab = currentIdx > 0 ? RULES_TABS[currentIdx - 1] : undefined;
@@ -104,25 +167,28 @@ export function PeripheralRulesPage({
           <span className="fd-peri-rec-badge is-inline">新手推荐阅读</span>
         </div>
         <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-          <button type="button" className="fd-peri-btn is-sm is-primary" onClick={onStartGame}>
+          {onStartGame && <button type="button" className="fd-peri-btn is-sm is-primary" onClick={onStartGame}>
             ⚔ 前往大厅开始游戏
-          </button>
+          </button>}
           <button type="button" className="fd-peri-btn is-sm" onClick={onBack}>
-            返回
+            {onStartGame ? '返回' : '返回主菜单'}
           </button>
         </div>
       </div>
 
-      <div className="fd-rules-tldr" role="note">
-        <strong>✦ 新手 30 秒速览：</strong>
-        <span>
-          每局共 <strong>11 回合</strong>，每回合依次经历「准备 → 白天部署 → 夜晚移动与出牌 → 战斗能力 → 战力结算」。
-          第 <strong>8 / 9 / 10</strong> 回合末淘汰落后玩家（保留前 4 / 3 / 2 名），第 <strong>11</strong> 回合末
-          <strong>战果最高者捧起圣杯</strong>！
-        </span>
-      </div>
-
-      <div className="fd-rules-tabs" role="tablist" aria-label="规则章节目录">
+      <div className="hb-layout">
+        <aside>
+          <input type="search" placeholder="搜索规则或关键词" aria-label="搜索规则" value={query}
+            onChange={e=>setQuery(e.target.value)}
+            onKeyDown={e=>{
+              if(e.key==='Escape'){e.stopPropagation();setQuery('');}
+              if(e.key==='Enter' && results[0]) setActiveTab(results[0].id,results[0].entry);
+            }}/>
+          {query.trim() && <div className="hb-results">
+            <small role="status">{results.length ? '找到 '+results.length+' 项' : '暂无匹配，试试「地利」'}</small>
+            {results.map(row=><button type="button" key={row.id+row.title} onClick={()=>setActiveTab(row.id,row.entry)}>{row.title}</button>)}
+          </div>}
+      <div className="fd-rules-tabs" hidden={!!query.trim()} role="tablist" aria-orientation="vertical" aria-label="规则章节目录">
         {RULES_TABS.map((tab) => {
           const selected = tab.id === activeTab;
           return (
@@ -132,6 +198,16 @@ export function PeripheralRulesPage({
               role="tab"
               id={`rules-tab-${tab.id}`}
               aria-selected={selected}
+              tabIndex={selected?0:-1}
+              onKeyDown={e=>{
+                if(!['ArrowDown','ArrowUp','Home','End'].includes(e.key)) return;
+                e.preventDefault();
+                const n=RULES_TABS.length;
+                const id=RULES_TABS[e.key==='Home'?0:e.key==='End'?n-1:(currentIdx+(e.key==='ArrowDown'?1:n-1))%n].id;
+                select(id); setEntry('');
+                document.getElementById('rules-tab-'+id)?.focus();
+                if(panel.current) panel.current.scrollTop=0;
+              }}
               aria-controls={`rules-panel-${tab.id}`}
               className={`fd-rules-tab ${selected ? 'is-active' : ''}`}
               onClick={() => setActiveTab(tab.id)}
@@ -143,23 +219,44 @@ export function PeripheralRulesPage({
         })}
       </div>
 
-      <section
+        </aside>
+      <section ref={panel} tabIndex={-1}
         className="fd-peri-panel fd-rules-content"
         role="tabpanel"
         id={`rules-panel-${activeTab}`}
         aria-labelledby={`rules-tab-${activeTab}`}
       >
+        <div className="hb-top">
+          <span>圣杯战争　／　规则手册　·　1.1.0</span>
+          <div className="hb-options">
+            <button type="button" aria-pressed={!advanced} onClick={()=>setAdvanced(false)}>新手</button>
+            <button type="button" aria-pressed={advanced} onClick={()=>setAdvanced(true)}>进阶</button>
+            {onStartGame && <a href={'?rules='+activeTab} target="_blank" rel="noopener noreferrer">独立阅读 ↗</a>}
+          </div>
+        </div>
+        {activeTab==='flow' && <div className="hb-cover" style={{backgroundImage:'linear-gradient(95deg,#091425 8%,#102034bb 55%,transparent),url('+resolvePublicAssetUrl('assets/fd/locations/miyama.png')+')'}}>
+          <small>新手 30 秒速览</small><h2>争夺战果，捧起圣杯</h2>
+          <p>第 8、9、10 回合末至少保留前 4、3、2 名，同分受保护。<br/>第 11 回合末比较战果，特殊胜利可提前结束对局。</p>
+          <button type="button" onClick={()=>setActiveTab('setup')}>从开局学起 →</button>
+        </div>}
+        {advanced && <div className="hb-options hb-terms">
+          {definitions.filter(([title])=>['地利','败北','交战','暗置','残留','响应','真名解放','合计威力'].includes(title)).map(([title,text])=>
+            <button type="button" key={title} onClick={()=>setActiveTab('terms',title)}>{title}<span role="tooltip">{text}</span></button>)}
+        </div>}
+        {advanced && <p className="hb-note">进阶查阅　·　悬停或聚焦上方词条查看释义。具体牌文明确改变通用规则时，按牌文处理。</p>}
+        <Lesson key={activeTab+lookup} id={activeTab} entry={entry}/>
         {activeTab === 'flow' && (
           <div className="fd-rules-section">
             <h2 className="fd-rules-section__title">一、游戏流程与获胜条件</h2>
             <p className="fd-rules-lead">
               《Fate Domination》基础支持 <strong>3–7 名玩家</strong>（当前线上为 7 席圣杯战争，可用 AI 替身补齐）。
-              全游戏共 <strong>11 个回合</strong>，每一回合代表圣杯战争的一天；所有玩家在各阶段按当前回合顺位轮流行动，
+              通常最多进行 <strong>11 个回合</strong>，每一回合代表圣杯战争的一天；需要轮流行动时，按当前顺位依次处理，
               全员完成后再进入下一阶段。
             </p>
 
             <h3 className="fd-rules-subtitle">每回合 6 步流程</h3>
-            <ol className="fd-rules-timeline">
+            <Timeline/>
+            <details open={advanced}><summary>每个阶段的详细步骤</summary><ol className="fd-rules-timeline">
               <li>
                 <span className="fd-rules-step-tag">1. 准备阶段</span>
                 <p>
@@ -194,10 +291,10 @@ export function PeripheralRulesPage({
               <li>
                 <span className="fd-rules-step-tag">6. 回合结束与淘汰</span>
                 <p>
-                  结算「战斗后 / 回合结束时」效果 → 御主离场并清理非残留牌、解除本回合持续状态（含【败北】）→ 到达指定回合时进行淘汰或最终捧杯裁定 → 顺位轮转。
+                  处理战斗后效果 → 御主离场、弃置局势与事件、保留合法残留并清理其余牌 → 处理回合结束时效果 → 本回合效果（含【败北】）到期→ 到达指定回合时进行淘汰或最终捧杯裁定 → 顺位轮转。
                 </p>
               </li>
-            </ol>
+            </ol></details>
 
             <h3 className="fd-rules-subtitle">淘汰线与最终获胜（捧杯条件）</h3>
             <div className="fd-rules-grid is-two">
@@ -216,10 +313,11 @@ export function PeripheralRulesPage({
                   <li><strong>战果最高者</strong>直接捧起圣杯获胜。</li>
                   <li>若最高分平局：平局者中本回合赢得<strong>深山町</strong>战斗者胜出。</li>
                   <li>若仍无唯一胜者：触发<strong>圣杯溢出</strong>，本局无人捧杯。</li>
-                  <li>注：少数特殊卡牌（如摩根理想乡、誓约胜利之剑、伊莉雅天之杯）可触发提前胜利或共同捧杯。</li>
+                  <li>特殊胜利依牌文判定。有的能提前获胜，有的只在第 11 回合生效，也有共同胜利。</li>
                 </ul>
               </article>
             </div>
+            <VictoryExamples/>
           </div>
         )}
 
@@ -249,7 +347,7 @@ export function PeripheralRulesPage({
                 </p>
                 <ul>
                   <li><strong>有对手竞争</strong>：赢得全部事件牌战果 + 该战场竞争战果（深山町 +2 / 新都 +3）。</li>
-                  <li><strong>独身占场</strong>：若战场只有你 1 人，自动胜出并拿走事件牌战果，但不触发竞争战果。</li>
+                  <li><strong>独身占场</strong>：若战场只有你 1 人，符合胜利条件时拿走事件牌战果，但不触发竞争战果。</li>
                   <li><strong>平分示例</strong>：深山町事件合计 3 战果 + 竞争 2 战果 = 5 战果，若 2 人并列胜出，则每人获得 <code>⌈5 ÷ 2⌉ = 3 战果</code>。</li>
                 </ul>
               </article>
@@ -348,7 +446,7 @@ export function PeripheralRulesPage({
                 </div>
                 <ul>
                   <li>版图左中战场。事件牌在<strong>准备阶段即明置</strong>，情报透明，方便提前评估是否值得争夺。</li>
-                  <li>前哨部署可依次占据 <strong>+3 / +1 地利位</strong>（结算时仍留在原位才计入合计威力）。</li>
+                  <li>前哨部署可依次占据 <strong>+3 / +1 地利位</strong>（结算时仍占据原位通常才计入合计威力，禁止计入地利时除外）。</li>
                   <li>存在对手时竞争战果 <strong>+2 战果</strong>；<strong>第 11 回合最高战果平局时由深山町胜者裁定捧杯</strong>。</li>
                 </ul>
               </article>
@@ -360,7 +458,7 @@ export function PeripheralRulesPage({
                 </div>
                 <ul>
                   <li>版图右中战场。事件牌准备阶段<strong>暗置</strong>，直到<strong>行动阶段开始时才翻开</strong>，收益上限更高。</li>
-                  <li>前哨部署同样提供 <strong>+3 / +1 地利位</strong>。</li>
+                  <li>前哨部署同样提供 <strong>+3 / +1 地利位</strong>，结算时仍占据原位通常才计入，另有效果时依其文字。</li>
                   <li>存在对手时竞争战果高达 <strong>+3 战果</strong>（全场最高）。</li>
                 </ul>
               </article>
@@ -371,7 +469,7 @@ export function PeripheralRulesPage({
                   <span className="fd-rules-pill">非战场 · 上限 1 人</span>
                 </div>
                 <ul>
-                  <li>版图最右侧。<strong>前哨阶段不能直接部署于侦查</strong>，只能在行动阶段通过移动进入（且空位仅有 1 席）。</li>
+                  <li>版图最右侧。<strong>前哨阶段不能直接部署于侦查</strong>，通常在行动阶段通过移动进入（且空位仅有 1 席）。</li>
                   <li>战力结算开始时直接获得 <strong>+2 战果</strong>，不参与战场拼点。</li>
                 </ul>
               </article>
@@ -379,7 +477,7 @@ export function PeripheralRulesPage({
 
             <div className="fd-rules-tip">
               <strong>移动关键提醒：</strong>
-              后移进入魔术工房或战场<strong>不会</strong>补领部署魔力或地利位；若你在战场与至少一名对手同处（即处于<strong>交战状态</strong>），
+              后续移动进入魔术工房或战场<strong>不会</strong>补领部署魔力或地利位；若你在战场与至少一名对手同处（即处于<strong>交战状态</strong>），
               则不能进行常规移动，但仍可通过令咒强制移动或卡牌「效果移动」脱身。
             </div>
           </div>
@@ -389,7 +487,7 @@ export function PeripheralRulesPage({
           <div className="fd-rules-section">
             <h2 className="fd-rules-section__title">四、令咒说明</h2>
             <p className="fd-rules-lead">
-              每名玩家开局通常拥有 <strong>3 枚令咒</strong>。每枚令咒<strong>全局仅限使用 1 次</strong>（用完即消耗），
+              以令咒支付其他能力的代价时，不会同时触发基础效果。特殊令咒的来源、用途与时机以对应文字为准。每名玩家开局通常拥有 <strong>3 枚令咒</strong>。每枚令咒<strong>全局仅限使用 1 次</strong>（用完即消耗），
               不进入手牌或牌库。基础规则下<strong>没有每回合限用 1 枚的限制</strong>——只要时点合法，同一行动阶段可以连续使用多枚令咒。
             </p>
 
@@ -404,7 +502,7 @@ export function PeripheralRulesPage({
                 <h4>✦ 1. 魔力补给</h4>
                 <p className="fd-rules-big-stat">+4 魔力</p>
                 <p>
-                  立即恢复 <strong>4 点魔力</strong>（仍受自身魔力上限约束）。适合紧急凑齐高费攻击、跨区移动路费，或达到 8 魔力技能区出牌门槛。
+                  立即恢复 <strong>4 点魔力</strong>（仍受自身魔力上限约束）。适合紧急凑齐高费攻击、跨区移动路费，或达到 8 魔力技能区攻击的通常门槛。
                 </p>
               </article>
 
@@ -445,7 +543,7 @@ export function PeripheralRulesPage({
                 <li>
                   <strong>回合末自动解除（支持整回合免疫）：</strong>
                   【败北】在战力结算与「战斗后」期间保持生效，
-                  <strong>直到本回合结束效果处理完成后自动解除</strong>，下回合照常继续参与圣杯战争；若本回合获得「无视败北」「免疫败北」等效果，则整个回合都不受败北影响。
+                  <strong>直到本回合结束效果处理完成后自动解除</strong>，下回合照常继续参与圣杯战争。免疫按来源与期限生效，来源失效后需重新判断。
                   <br />
                   <small style={{ color: '#fde68a' }}>
                     备注：「不受他人能力影响」可以不受其他玩家打出的败北效果影响，但若因事件牌等中立事物带有败北效果，则无法免疫。
@@ -459,8 +557,8 @@ export function PeripheralRulesPage({
                 <h4>🃏 明置、暗置与技能区 8 魔力门槛</h4>
                 <ul>
                   <li>常规出牌通常同批打出 <strong>2 张攻击牌</strong>，所有明置牌同时支付总魔力（不可中途用令咒补费）。</li>
-                  <li><strong>位于战场时至少 1 张必须明置</strong>；位于魔术工房或侦查时可全暗置。</li>
-                  <li><strong>暗置牌</strong>不付魔力、不计威力、不算激活攻击（但满足条件的 <code>被动：</code> 仍会触发）。</li>
+                  <li><strong>位于战场时通常至少 1 张必须明置</strong>；位于魔术工房或侦查时可全暗置。若效果导致手牌均无法打出或均不能明置，先公开手牌，再尽可能暗置，详见「出牌与能力」。</li>
+                  <li><strong>暗置牌</strong>仍算使用，通常不能暗置技能牌。暗置不付魔力、不计威力、不算激活攻击（但满足条件的 <code>被动：</code> 仍会触发）。</li>
                   <li>从<strong>技能区</strong>打出技能攻击，通常须在开始出牌前持有 <strong>≥ 8 点魔力</strong>（出牌门槛，随后照常支付该牌魔力消耗）。</li>
                 </ul>
               </article>
@@ -468,7 +566,7 @@ export function PeripheralRulesPage({
               <article className="fd-rules-card">
                 <h4>🎭 真名保密与公开情报</h4>
                 <ul>
-                  <li>每名玩家的<strong>从者真名与手牌</strong>默认隐藏，只有通过真名解放、宝具打出或特殊窥探效果才会公开。</li>
+                  <li>每名玩家的<strong>从者真名与手牌</strong>默认隐藏，使用带【真名解放】的牌会展示从者概览与全部技能。私下查看仅对获准者可见，不会自动公开。</li>
                   <li>界面中所有未公开的对手从者均会严格保密，你可通过其御主、魔力消耗与已公开技能进行心理博弈。</li>
                 </ul>
               </article>
@@ -476,8 +574,8 @@ export function PeripheralRulesPage({
               <article className="fd-rules-card">
                 <h4>⚔ 交战状态与效果移动</h4>
                 <ul>
-                  <li>只要战场上有至少 1 名对手，你即自动进入<strong>交战状态</strong>，无法进行常规移动。</li>
-                  <li>写明「移动至… / 沿（逆）箭头移动 X 步」的卡牌效果及令咒强制移动属于<strong>效果移动</strong>，不付基础路费且无视交战，但仍受终点容量与高潮封锁限制。</li>
+                  <li>只要你所在的战场有至少 1 名对手，你即自动进入<strong>交战状态</strong>，无法进行常规移动。</li>
+                  <li>写明「移动至… / 沿（逆）箭头移动 X 步」的卡牌效果及令咒强制移动属于<strong>效果移动</strong>，不付基础路费且无视交战，但仍受终点容量与明确的进入限制。</li>
                 </ul>
               </article>
 
@@ -509,16 +607,16 @@ export function PeripheralRulesPage({
                     <strong> 8 点以上（简称“八蓝”）</strong>。
                   </li>
                   <li>
-                    一旦手握八蓝以上，就能解锁<strong>技能区出牌门槛</strong>并负担高费强力攻击；此时再挑合适的战场（深山町 / 新都）全力打战力、抢事件池与竞争战果（简称<strong>“跑分”</strong>）。
+                    达到八点魔力通常满足<strong>技能区攻击的门槛</strong>，还需另行核对整批费用；此时再挑合适的战场（深山町 / 新都）全力打战力、抢事件池与竞争战果（简称<strong>“跑分”</strong>）。
                   </li>
                 </ul>
               </article>
 
               <article className="fd-rules-card is-gold">
-                <h4>⚖ 行动结束即定型：前后置位的核心博弈</h4>
+                <h4>⚖ 行动后仍有变数：前后置位的核心博弈</h4>
                 <ul>
                   <li>
-                    <strong>行动阶段结束后，基本上就不再能打牌了</strong>，各战场的合计威力已经基本定型（战斗阶段通常只剩少量战斗能力微调）。
+                    <strong>行动结束后常规出牌已完成</strong>，战斗阶段的能力仍可能关闭攻击、改变威力，甚至逆转胜负。
                   </li>
                   <li>
                     因此，<strong>后置位（靠后行动的玩家）</strong>能先看清前置位已经亮出来的战力与位置，再决定是进场争夺、换战场偷鸡，还是去<strong>侦查</strong>稳拿 +2 战果，后手打架占很大优势。
@@ -603,14 +701,14 @@ export function PeripheralRulesPage({
             <h3 className="fd-rules-subtitle">新手必看：4 个最容易卡住的操作顺序</h3>
             <div className="fd-rules-grid is-two">
               <article className="fd-rules-card is-gold">
-                <h4>1. 前哨阶段：先在中央版图点选部署地点</h4>
+                <h4>1. 前哨阶段：在中央版图点选部署地点</h4>
                 <p>
-                  轮到你前哨部署时，手牌还不能打出——先在<strong>中央版图（区域 2）</strong>直接点击「魔术工房 / 深山町 / 新都」之一完成部署。
+                  轮到你前哨部署时，可以先使用满足条件的前哨能力，也可在<strong>中央版图（区域 2）</strong>直接点击「魔术工房 / 深山町 / 新都」之一完成部署。
                 </p>
               </article>
 
               <article className="fd-rules-card is-gold">
-                <h4>2. 行动阶段第一步：必须先点「移动」或「不进行常规移动」</h4>
+                <h4>2. 常规出牌之前：先点「移动」或「不进行常规移动」</h4>
                 <p>
                   进入自己的行动阶段时，<strong>必须先表态是否常规移动才能开始打牌</strong>：要么在<strong>中央版图（区域 2）</strong>点向右的高亮地点，要么在<strong>右侧操作栏（区域 3）</strong>点击「不进行常规移动 / 跳过移动」。
                 </p>
@@ -626,13 +724,15 @@ export function PeripheralRulesPage({
               <article className="fd-rules-card">
                 <h4>4. 等待他人操作 & 响应 / 选目标弹窗</h4>
                 <p>
-                  若右侧顶部提示「等待 XXX 操作」，说明当前是其他玩家回合；若弹出<strong>选择目标或响应窗口</strong>，需先在右侧操作栏（区域 3）完成选择或点放弃，流程才会继续推进。
+                  若右侧顶部提示「等待 XXX 操作」，说明当前是其他玩家回合；若弹出<strong>选择目标或响应窗口</strong>，需先在右侧操作栏（区域 3）完成选择或在允许时点放弃，流程才会继续推进。
                 </p>
               </article>
             </div>
           </div>
         )}
 
+        {activeTab==='vp' && <Standings/>}
+        {activeTab==='controls' && onStartGame && <button type="button" className="fd-peri-btn" onClick={onStartGame}>⚔ 看懂了，立即开始游戏</button>}
         <footer className="fd-rules-footer">
           <div>
             {prevTab && (
@@ -650,13 +750,14 @@ export function PeripheralRulesPage({
                 下一章：{nextTab.label} →
               </button>
             ) : (
-              <button type="button" className="fd-peri-btn is-sm is-primary" onClick={onStartGame}>
-                ⚔ 看懂了，立即开始游戏
+              <button type="button" className="fd-peri-btn is-sm is-primary" onClick={onStartGame ?? onBack}>
+                {onStartGame ? '⚔ 看懂了，立即开始游戏' : '返回主菜单'}
               </button>
             )}
           </div>
         </footer>
       </section>
+      </div>
     </main>
   );
 }

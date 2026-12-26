@@ -1,4 +1,5 @@
 import { lazy, Suspense } from 'react';
+import { PeripheralRulesPage } from './prototype/peripheral/PeripheralRulesPage';
 import { FdPeripheralApp } from './prototype/peripheral/FdPeripheralApp';
 import { MobileLandscapeShell } from './components/MobileLandscapeShell';
 // The old table imported these shared document resets as a side effect. V3 needs
@@ -29,7 +30,11 @@ export default function App() {
   }
   return (
     <MobileLandscapeShell>
-      <FdPeripheralApp />
+      {new URLSearchParams(window.location.search).has('rules')
+        ? <div className="fd-peri-shell hb-standalone">
+            <PeripheralRulesPage onBack={()=>window.location.assign(window.location.pathname)} />
+          </div>
+        : <FdPeripheralApp />}
     </MobileLandscapeShell>
   );
 }
