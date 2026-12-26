@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import pack from '../../../../data/generated/fd-playtest-v1.content-library.json';
-import { MatchSession } from '../../src/match-session';
+import { MatchSession, restoreMatchSession } from '../../src/match-session';
 import {
   advanceAbilityPhase,
   completePlayerActionTurn,
@@ -135,20 +135,226 @@ describe('Sion EX & New Chaldea class-skill name aliases', () => {
     expect(state.cards.find(c => c.instanceId === siren.instanceId)!.zone).toBe('attack_area');
     expect(state.cards.find(c => c.instanceId === skill3.instanceId)!.zone).toBe('attack_area');
 
-    // Verify 单独行动 EX's action ability was replaced by the 3-VP battlefield action-end reward
+    // Verify BOTH of 单独行动 EX's active abilities (action + combat) were replaced by the 3-VP action-end reward (+6 VP total),
+    // its original combat phase ability is no longer available in battle, and its forced battle-loss -3 VP trigger remains intact.
     const liveActor = state.players.find(p => p.id === actor.id)!;
     liveActor.locationId = 'shinto';
     const vpBefore = liveActor.vp;
     advanceAbilityPhase(state, 'action', 3);
     initializeActionTurns(state);
     state.round.prioritySeat = liveActor.seat;
-    const replacement = session
+    const replacements = session
       .getPlayerView(actor.id)
-      .legalActions.find(a => a.type === 'activate_ability' && a.cardInstanceId === skill3.instanceId);
-    expect(replacement).toBeDefined();
-    expect(session.dispatchPlayerAction(actor.id, replacement!).ok).toBe(true);
+      .legalActions.filter(a => a.type === 'activate_ability' && a.cardInstanceId === skill3.instanceId);
+    expect(replacements).toHaveLength(2);
+    for (const replacement of replacements) {
+      expect(session.dispatchPlayerAction(actor.id, replacement).ok).toBe(true);
+    }
+    expect(
+      session
+        .getPlayerView(actor.id)
+        .legalActions.some(a => a.type === 'activate_ability' && a.cardInstanceId === skill3.instanceId),
+    ).toBe(false);
     completePlayerActionTurn(state, actor.id);
-    expect(state.players.find(p => p.id === actor.id)!.vp).toBe(vpBefore + 3);
+    expect(state.players.find(p => p.id === actor.id)!.vp).toBe(vpBefore + 6);
+
+    // Original combat ability (sion.s7.independent-battle) was replaced and is NOT available in battle,
+    // while forced trigger sion.s7.independent-loss (-3 VP on battle loss) is preserved.
+    advanceAbilityPhase(state, 'battle', 3);
+    state.round.prioritySeat = liveActor.seat;
+    expect(
+      session
+        .getPlayerView(actor.id)
+        .legalActions.some(a => a.type === 'activate_ability' && a.cardInstanceId === skill3.instanceId),
+    ).toBe(false);
+    const rival = state.players.find(p => p.id !== actor.id)!;
+    for (const p of state.players) {
+      p.locationId = p.id === actor.id || p.id === rival.id ? 'shinto' : 'magic_workshop';
+    }
+    for (const n of [1, 2, 3]) {
+      const atkId = `siren-ex-rival-atk-${n}`;
+      state.cards.push({
+        instanceId: atkId,
+        definitionId: 'basic.strength.5',
+        ownerPlayerId: rival.id,
+        controllerPlayerId: rival.id,
+        zone: 'attack_area',
+        visibility: { scope: 'public' },
+      });
+      state.abilityRuntime!.cardState[atkId] = { active: true, faceDown: false, playedRound: 3 };
+    }
+    const vpBeforeLoss = state.players.find(p => p.id === actor.id)!.vp;
+    (session as unknown as { resolveBattlePhase(): void }).resolveBattlePhase();
+    expect(state.players.find(p => p.id === actor.id)!.vp).toBe(vpBeforeLoss - 3);
+  });
+
+  it('1b. Multi-slot replacement on 单独行动 EX survives signed restore and enforces per-slot fallback when 塞壬之歌 closes', () => {
+    const setupReplacedEx = () => {
+      const session = new MatchSession({
+        ...AUTH,
+        seed: 20261225,
+        startingMasterIds: MASTERS,
+        startingServantIds: buildServantRoster('servant.euryale'),
+        humanPlayerIds: SEATS,
+        preserveRosterOrder: true,
+      });
+      for (let i = 0; i < 40; i++) {
+        const rt = session.state.abilityRuntime!;
+        if (rt.pendingDecision) {
+          const d = rt.pendingDecision;
+          const preferSkill3 = d.candidates.find(id =>
+            session.state.cards.some(c => c.instanceId === id && c.definitionId === 'servant.euryale.skill.sc-euryale-3'),
+          );
+          const selectedIds = preferSkill3 ? [preferSkill3] : d.candidates.slice(0, d.min);
+          expect(session.dispatchPlayerAction(d.controllerId, { type: 'choose_target', decisionId: d.id, selectedIds }).ok).toBe(true);
+        } else if (rt.responseWindows.length > 0) {
+          const w = rt.responseWindows[0]!;
+          expect(session.dispatchPlayerAction(w.controllerId, { type: 'decline_this_window', windowId: w.id }).ok).toBe(true);
+        } else {
+          break;
+        }
+      }
+      const state = session.state;
+      state.eventPlacements = [];
+      delete state.currentSituationCardId;
+      state.currentSituationModifiers = [];
+      if (state.modeState) {
+        (state.modeState as Record<string, unknown>).cardPlayForbids = [];
+      }
+      const actor = state.players.find(p => p.servantCardId === 'servant.euryale')!;
+      const school = state.cards.find(c => c.ownerPlayerId === actor.id && c.definitionId === 'master.sion.skill.s3')!;
+      // Remove non-cafeteria training covers so 塞壬之歌 (sc-euryale-2) is uncovered.
+      for (const c of state.cards) {
+        if (c.instanceId !== school.instanceId && state.abilityRuntime!.cardState[c.instanceId]?.trainingCover) {
+          c.zone = 'removed_from_game';
+          delete state.abilityRuntime!.cardState[c.instanceId]!.trainingCover;
+        }
+      }
+      const origin = school.generatedBy!;
+      const skill3Id = state.abilityRuntime!.cardState[school.instanceId]!.trainingCover!.coveredInstanceId;
+      for (let round = 1; round <= 2; round++) {
+        advanceAbilityPhase(state, 'battle', round);
+        for (const p of state.players) {
+          p.locationId = 'shinto';
+          p.mana = 5;
+        }
+        state.round.prioritySeat = actor.seat;
+        expect(
+          session.dispatchPlayerAction(actor.id, {
+            type: 'activate_ability',
+            cardInstanceId: school.instanceId,
+            abilityId: 'sion.s3.cafeteria',
+          }).ok,
+        ).toBe(true);
+        advanceAbilityPhase(state, 'preparation', round + 1);
+        state.round.prioritySeat = actor.seat;
+      }
+      expect(
+        session.dispatchPlayerAction(actor.id, {
+          type: 'activate_ability',
+          cardInstanceId: origin,
+          abilityId: 'sion.s1.train-class-ex',
+        }).ok,
+      ).toBe(true);
+      const skill3 = state.cards.find(c => c.instanceId === skill3Id)!;
+      expect(skill3.definitionId).toBe('master.sion.skill.s7');
+      const siren = state.cards.find(
+        c => c.ownerPlayerId === actor.id && c.definitionId === 'servant.euryale.skill.sc-euryale-2',
+      )!;
+      state.players.find(p => p.id === actor.id)!.mana = 12;
+      advanceAbilityPhase(state, 'advance', 3);
+      state.round.prioritySeat = state.players.find(p => p.id !== actor.id)!.seat;
+      const preludeRes = session.dispatchPlayerAction(actor.id, {
+        type: 'activate_ability',
+        cardInstanceId: siren.instanceId,
+        abilityId: 'sc-euryale-2.prelude',
+      });
+      expect(preludeRes.ok, JSON.stringify(preludeRes.rejection)).toBe(true);
+      const decision = state.abilityRuntime!.pendingDecision!;
+      expect(
+        session.dispatchPlayerAction(actor.id, {
+          type: 'choose_target',
+          decisionId: decision.id,
+          selectedIds: [skill3.instanceId],
+        }).ok,
+      ).toBe(true);
+      const liveActor = state.players.find(p => p.id === actor.id)!;
+      liveActor.locationId = 'shinto';
+      advanceAbilityPhase(state, 'action', 3);
+      initializeActionTurns(state);
+      state.round.prioritySeat = liveActor.seat;
+      return { session, state, actor: liveActor, siren, skill3 };
+    };
+
+    // (a) Signed snapshot restore preserves both declared replacement slots and settles +6 VP at turn end.
+    {
+      const { session, state, actor, skill3 } = setupReplacedEx();
+      const vpBefore = state.players.find(p => p.id === actor.id)!.vp;
+      const replacements = session
+        .getPlayerView(actor.id)
+        .legalActions.filter(a => a.type === 'activate_ability' && a.cardInstanceId === skill3.instanceId);
+      expect(replacements).toHaveLength(2);
+      for (const replacement of replacements) {
+        expect(session.dispatchPlayerAction(actor.id, replacement).ok).toBe(true);
+      }
+      const restored = restoreMatchSession(session.serializeSession(), AUTH);
+      expect(completePlayerActionTurn(restored.state, actor.id).ok).toBe(true);
+      expect(restored.state.players.find(p => p.id === actor.id)!.vp).toBe(vpBefore + 6);
+    }
+
+    // (b) Closing 塞壬之歌 after declaring only slot 0 invalidates its promise (+0 VP), blocks original action fallback,
+    //     and keeps unused original combat ability (sion.s7.independent-battle) available in battle.
+    {
+      const { session, state, actor, siren, skill3 } = setupReplacedEx();
+      const vpBefore = state.players.find(p => p.id === actor.id)!.vp;
+      const replacements = session
+        .getPlayerView(actor.id)
+        .legalActions.filter(a => a.type === 'activate_ability' && a.cardInstanceId === skill3.instanceId);
+      expect(replacements).toHaveLength(2);
+      expect(session.dispatchPlayerAction(actor.id, replacements[0]!).ok).toBe(true);
+      state.abilityRuntime!.cardState[siren.instanceId]!.active = false;
+      expect(
+        session
+          .getPlayerView(actor.id)
+          .legalActions.some(a => a.type === 'activate_ability' && a.cardInstanceId === skill3.instanceId),
+      ).toBe(false);
+      expect(completePlayerActionTurn(state, actor.id).ok).toBe(true);
+      expect(state.players.find(p => p.id === actor.id)!.vp).toBe(vpBefore);
+
+      advanceAbilityPhase(state, 'battle', 3);
+      state.round.prioritySeat = actor.seat;
+      expect(
+        session
+          .getPlayerView(actor.id)
+          .legalActions.some(
+            a => a.type === 'activate_ability' && a.cardInstanceId === skill3.instanceId && a.abilityId === 'sion.s7.independent-battle',
+          ),
+      ).toBe(true);
+    }
+
+    // (c) Closing 塞壬之歌 after declaring BOTH slots invalidates both promises (+0 VP) and blocks both original fallbacks.
+    {
+      const { session, state, actor, siren, skill3 } = setupReplacedEx();
+      const vpBefore = state.players.find(p => p.id === actor.id)!.vp;
+      const replacements = session
+        .getPlayerView(actor.id)
+        .legalActions.filter(a => a.type === 'activate_ability' && a.cardInstanceId === skill3.instanceId);
+      expect(replacements).toHaveLength(2);
+      for (const replacement of replacements) {
+        expect(session.dispatchPlayerAction(actor.id, replacement).ok).toBe(true);
+      }
+      state.abilityRuntime!.cardState[siren.instanceId]!.active = false;
+      expect(completePlayerActionTurn(state, actor.id).ok).toBe(true);
+      expect(state.players.find(p => p.id === actor.id)!.vp).toBe(vpBefore);
+
+      advanceAbilityPhase(state, 'battle', 3);
+      state.round.prioritySeat = actor.seat;
+      expect(
+        session
+          .getPlayerView(actor.id)
+          .legalActions.some(a => a.type === 'activate_ability' && a.cardInstanceId === skill3.instanceId),
+      ).toBe(false);
+    }
   });
 
   it('2. Atalanta 神罚的野猪 (sc-atalanta-1) also forbids playing 单独行动 EX and 新迦勒底 单独行动', () => {
