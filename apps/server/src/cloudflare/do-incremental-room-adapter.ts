@@ -15,6 +15,7 @@ type Receipt = { generation: string; revision: number; historyRows: number; logi
 type Committed = { sequence: number; duplicate: boolean; result: Receipt };
 type Status = MatchRoom['status'];
 type HotRoom = {
+  telemetrySeatIds?: string[];
   roomId: string; generation: string; status: Status;
   clients: Parameters<MatchRoom['restoreClients']>[0]; seats: MatchRoom['seats'];
   session: DoIncrementalHotBoundary;
@@ -162,6 +163,7 @@ export class DoIncrementalRoomAdapter {
     }));
     const owner = new DoIncrementalRoomAdapter(room, store, generation, context.head, ledger, decodedBytes, expandedFrameBytes);
     const session = MatchSession.openDoBoundary(hot.session, loaded.pack, archive, secret, { context, mac: archiveMac });
+    room.restoreTelemetrySeats(hot.telemetrySeatIds);
     room.restoreClients(hot.clients);
     room.seats = structuredClone(hot.seats);
     room.status = hot.status;
@@ -202,6 +204,7 @@ export class DoIncrementalRoomAdapter {
 
   private wrap(session: DoIncrementalHotBoundary, status: Status): HotRoom {
     return {
+      ...this.room.telemetrySnapshot(),
       roomId: this.room.roomId, generation: this.generation, status, session,
       clients: this.room.clients.map(client => ({ ...client, reconnectToken: this.room.getIssuedCredential(client.id) })),
       seats: structuredClone(this.room.seats),

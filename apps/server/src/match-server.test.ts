@@ -265,7 +265,14 @@ describe('match websocket server', () => {
     }
     const move = { type: 'client:dispatch_command', requestId: 'move', expectedRevision: revision, command: { type: 'normal_move', locationId: 'recon', manaCost: 0 } };
     inbox.socket.send(JSON.stringify(move));
-    await inbox.next(message => message.type === 'server:projection' && message.projection.match?.view.actionTurn?.movement === 'moved');
+    const moved = await inbox.next(message => message.type === 'server:projection' && message.projection.match?.view.actionTurn?.movement === 'moved');
+    expect(moved).toMatchObject({requestId:'move'});
+    const traceId = room.getProjection(room.hostClientId).viewer.telemetryTraceId;
+    expect(traceId).toBeTruthy();
+    expect(room.serializeRoom().telemetrySeatIds).toContain(traceId);
+    const second = room.getProjection('human-2');
+    expect(second.viewer.telemetryTraceId).toBeTruthy();
+    expect(JSON.stringify(second)).not.toContain(traceId!);
     expect(session.state.players[0]!.mana).toBe(5);
     const stable = session.getState();
     inbox.socket.send(JSON.stringify({ ...move, requestId: 'replayed-move' }));
@@ -279,6 +286,7 @@ describe('match websocket server', () => {
     expect(rejected.status).toBe(400);
     expect(hub.getRoom(room.roomId)).toBe(room);
     const restored = await postJson<RoomHttpResponse>(base, restoreRequest(snapshot));
+    expect(restored.projection.viewer.telemetryTraceId).toBe(traceId);
     expect(restored.projection.match?.view.actionTurn).toEqual({ movement: 'moved', regularPlay: 'pending' });
     const reconnected = await connectSocket(wsUrl);
     const projected = await reconnected.next(message => message.type === 'server:projection');
