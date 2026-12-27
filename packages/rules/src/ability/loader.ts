@@ -128,7 +128,9 @@ import { BOUDICA_CLOSE_PROTECTION, isBoudicaOpponentCloseProtection, isAcceptedC
 import { isAcceptedStaticFaceUpCardsPerRoundAbility } from './face-up-cards-per-round';
 import { isAcceptedLowerVpLoneBattlefieldDeploymentAbility } from './deployment-destinations';
 import { isAcceptedCurrentRoundCombatLossAbsenceCondition } from './current-round-combat-loss-condition';
-import { isAcceptedCurrentRoundCombatWinAbsenceCondition } from './current-round-combat-win-condition';
+import { JUDGMENT_CARD, JUDGMENT_EFFECT, isJudgmentAbility, isJudgmentCardContract } from './leonardo-judgment-contract';
+import { isAcceptedCurrentRoundCombatWinAbsenceCondition, PRIOR_BATTLE_WINS_CONDITION, BORN_KING_CARD, isAcceptedBornKingAbility } from './current-round-combat-win-condition';
+import { EVENT_REWARD_COMPONENT_RULE, IMPERIAL_BEARING, isImperialBearingAbility } from './event-reward-component-bonus';
 import { isAcceptedPreEntryEngagementCondition, isAcceptedEventLocationEqualsControllerCondition } from './event-location-equals-controller';
 import { isAcceptedPreBattleDefeatAbility, isPreBattleDefeatCandidate } from './pre-battle-defeat';
 import {
@@ -1114,7 +1116,7 @@ OPPONENT_CARD_ZONE_PROTECTION,
   'activate_source_skill_and_gain_first_activation_round_vp',
   // CBT-POST-BATTLE: POOL40 combat settlement primitives
   'steal_vp', 'active_opponents_count_equals',
-  'musashi_wind_ready', 'musashi_tengen_can_flip', 'controller_lost_battle_last_round', 'angra_verg_discard_at_battle_end',
+  'musashi_wind_ready', 'musashi_tengen_can_flip', 'controller_lost_battle_last_round', JUDGMENT_EFFECT, PRIOR_BATTLE_WINS_CONDITION, 'angra_verg_discard_at_battle_end',
   // AST-S2-01: per-card opponent binary choice (close+refund or pay mana to prevent)
   'close_engaged_opponent_attacks_with_pay_or_refund',
   // MEL-S1-01: reveal passive source card and replace controller servant package
@@ -1912,6 +1914,13 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
       report.push({ cardId, ...(abilityId ? { abilityId } : {}), path, status, reason,
         suggestedImplementation: 'Add a validated handler and behavioral tests for this field before enabling automation.' });
     };
+    if (cardId === BORN_KING_CARD && (raw.abilities.length !== 3 ||
+        raw.abilities.filter(a => isAcceptedBornKingAbility(a, cardId)).length !== 2 ||
+        raw.abilities.filter(a => isImperialBearingAbility(a,cardId)).length !== 1 ||
+        new Set(nodes(raw.abilities).map(a => a.id)).size !== 3)) {
+      issue('abilities', 'Prior consecutive wins require exactly the two distinct Born King round-start modifiers and the exact Imperial Bearing component marker');
+    }
+    if(cardId===JUDGMENT_CARD&&!isJudgmentCardContract(raw))issue('abilities','Final Judgment requires the exact declaration and terminal pair');
     // B-EXPRESSION-AST-SPEC: arity / depth / budget validation for every formula node.
     const formulaArity: Record<string, { min: number; max: number }> = {
       const: { min: 0, max: 1 }, var: { min: 0, max: 0 }, add: { min: 1, max: 64 }, multiply: { min: 1, max: 64 },
@@ -2628,6 +2637,15 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
         }
       }
       if (n.type === 'base_power_at_most' && (typeof n.value !== 'number' || !Number.isFinite(n.value))) issue(`${path}.value`, 'Base power bound must be finite', abilityId);
+      if(n.type===JUDGMENT_EFFECT&&(path!=='effects[0]'||!isJudgmentAbility(nodes(raw.abilities).find(a=>a.id===abilityId),cardId,'settle'))) {
+        issue(path,'Final Judgment requires the exact frozen post-scoring terminal',abilityId);
+      }
+      if (n.type === PRIOR_BATTLE_WINS_CONDITION) {
+        const ability = nodes(raw.abilities).find(a => a.id === abilityId);
+        if (path !== 'conditions[0]' || !isAcceptedBornKingAbility(ability, cardId)) {
+          issue(path, 'Prior consecutive wins require the exact Born King round-start condition', abilityId);
+        }
+      }
       if (n.type === 'controller_lost_battle_last_round' && (cardId !== 'servant.angra.skill.sc-angra-2' ||
           abilityId !== 'sc-angra-2.eternal-binding' || Object.keys(n).length !== 1)) {
         issue(path, 'Previous-round loss requires the exact Eternal Binding route', abilityId);
@@ -3187,6 +3205,8 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
       if (id === BRADAMANTE_RING_CLOSE && !isBradamanteRingClose(cardId,a))
         issue('effects', 'Unsupported exact current-target mana close contract', id);
       const acceptedStaticCombatRewardDistribution = isAcceptedStaticCombatRewardDistributionAbility(a);
+      const acceptedImperialBearing=isImperialBearingAbility(a,cardId);
+      if(id===IMPERIAL_BEARING&&!acceptedImperialBearing)issue('ruleModifiers','Unsupported exact Imperial Bearing component marker',id);
       const acceptedPaidCostCombatPower = isAcceptedRoundActiveAttackPaidCostCombatPowerAbility(a);
       const acceptedDeploymentDestinationReplacement = isAcceptedLowerVpLoneBattlefieldDeploymentAbility(a);
       const acceptedFaceUpCardsPerRound = isAcceptedStaticFaceUpCardsPerRoundAbility(a, 'authoring');
@@ -3270,6 +3290,7 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
              Array.isArray(baseFilter.value) && baseFilter.value.length===2 && baseFilter.value[0]===4 && baseFilter.value[1]===5));
         const ruleSupported = isNeutralEventBase || (isSoloPlayRule(m) && soloPlay) || (isDefeatIgnoreRule(m) && defeatIgnore) || (ruleModifierRules as readonly string[]).includes(str(m.rule)) || ['attack.currentPower', 'card.currentPower', 'effect_prevention', 'battlefield', 'terrain_and_external_effects', 'use_skill_card', 'play_card_attribute', 'enter_or_leave_current_battlefield', 'terrain_and_external_effects_for_controller_and_opponents', 'terrain_and_external_servant_or_npc_effects', 'situation_restrictions', 'situation_play_forbid', 'skill_zone_mana_requirement', 'skill_zone_mana_at_least', 'netherworld_protection'].includes(str(m.rule)) ||
           (acceptedRewardModifier && m.rule === 'combat_reward_distribution') ||
+          (acceptedImperialBearing && m.rule === EVENT_REWARD_COMPONENT_RULE) ||
           (acceptedPaidCostModifier && m.rule === 'combat_power') ||
           (acceptedDeploymentModifier && m.rule === 'deployment_destinations') ||
           (acceptedSkillUseForbid !== undefined && m.rule === 'skill_use') ||

@@ -81,9 +81,14 @@ it('restores the exact old authenticated policy-free embedded pack without rewri
     characters:old.characters,decks:old.decks,fallbackCommandSpells:old.fallbackCommandSpells})));
   old.contentIdentity.definitionHash=old.definitionHash;
   m.state.abilityRuntime!.pack=old;
+  // A live opening witness cannot authorize an unrelated historical pack.
+  expect(()=>restoreMatchSession(m.serializeSession(),auth)).toThrow(/Invalid MatchSession state container/);
+  // This specific old policy-free schema predates opening membership.
+  delete m.state.abilityRuntime!.openingDeckMembership;
   realOlcott(m,id);
   m=restoreMatchSession(m.serializeSession(),auth);
   expect(m.state.abilityRuntime!.pack).toEqual(old);
+  expect(m.state.abilityRuntime!.openingDeckMembership).toBeUndefined();
   m.state.round.activePhase='battle';m.state.round.prioritySeat=2;
   expect(m.getPlayerView('p2').legalActions).toContainEqual(action(id));dispatch(m,'p2',action(id));
   expect(m.state.abilityRuntime!.pack).toEqual(old);

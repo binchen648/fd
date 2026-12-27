@@ -3,7 +3,7 @@ import type { LocationId } from '../schema/location';
 import type { AbilityDefinitionPack } from './types';
 import { civilizationRuin } from './altera-tear';
 import { cycleDefinitions, indiaEventDefinition } from './peperoncino-era-cycle';
-import { effectiveEventPlacementVp } from './event-challenge';
+import { eventPoolComponentAmount } from './event-reward-component-bonus';
 import { groupedAt } from './moon-merge';
 
 export type EventPrintedReward =
@@ -40,7 +40,7 @@ export interface BattleEventRewardFact {
    * definition ID or an identifier for any public projection. */
   placementIndex: number;
   printed: EventPrintedReward;
-  /** Placement value plus challenges only (not climax/pool fallback, allocation or actual award). */
+  /** Effective placement pool including current physical-pool modifiers (not climax, fallback, allocation or actual award). */
   placementEffectiveVp: number;
 }
 
@@ -57,7 +57,7 @@ export function collectBattleEventRewardFacts(
       ? [{
           placementIndex,
           printed: getEventPrintedReward(pack, placement.eventCardId),
-          placementEffectiveVp: effectiveEventPlacementVp(placement),
+          placementEffectiveVp: eventPoolComponentAmount(state,placement),
         }]
       : []);
 }
