@@ -7,8 +7,9 @@ import {
   initializeActionTurns,
 } from '../../src/ability/interpreter';
 import { getEffectiveCardAttributes } from '../../src/ability/card-instance-state';
-import { morganAvalonQualifyingAttack } from '../../src/ability/morgan-avalon-advance';
+import { MORGAN_AVALON_ABILITY, morganAvalonQualifyingAttack } from '../../src/ability/morgan-avalon-advance';
 import {
+  MORGAN_IDEAL,
   MORGAN_IDEAL_MARKER,
   MORGAN_IDEAL_RECEIPT,
   morganCurrentActivatedNoblePhantasms,
@@ -617,5 +618,132 @@ describe('Hokusai color token Group B: Morgan Avalon (3A), Caules Ascension (4A)
     expect(restored.state.cards.find(c => c.instanceId === handStr.instanceId)?.zone).toBe('removed_from_game');
     expect(restored.state.cards.some(c =>
       c.ownerPlayerId === p1.id && c.zone === 'hand' && c.definitionId === 'basic.preparation' && c.instanceId !== handSpec.instanceId)).toBe(true);
+  });
+
+  it('3A genuine post-battle cross-round restore: dyed-魔术 printed-non-魔术 attack wins real battle, triggers Ideal removal, advances round, and restores without synthetic facts', () => {
+    const auth = {
+      persistenceSecret: 'hokusai-group-b-cross-round-restore',
+      persistenceScope: 'hokusai-group-b-cross-round-restore',
+    };
+    const room = createMatchSession({
+      seed: 20261227,
+      preserveRosterOrder: true,
+      startingMasterIds: [...referenceSevenMasters],
+      startingServantIds: [
+        'servant.morgan',
+        'servant.carmilla',
+        'servant.achilles',
+        'servant.ibaraki',
+        'servant.billy',
+        'servant.ozymandias',
+        'servant.suzuka',
+      ],
+      humanPlayerIds: [...humans],
+      persistenceSecret: auth.persistenceSecret,
+      persistenceScope: auth.persistenceScope,
+    });
+    finishOpening(room);
+    clearOpeningForPhase(room, 'advance');
+    const s = room.state;
+    const morgan = s.players.find(p => p.servantCardId === 'servant.morgan')!;
+    const opponent = s.players.find(p => p.servantCardId === 'servant.carmilla')!;
+    const round = s.round.roundNumber;
+
+    // 1. Advance phase: Morgan activates Avalon
+    s.round.prioritySeat = morgan.seat;
+    const avalonAction = room.getPlayerView(morgan.id).legalActions.find(
+      a => a.type === 'activate_ability' && a.abilityId === MORGAN_AVALON_ABILITY,
+    );
+    expect(avalonAction).toBeDefined();
+    expect(room.dispatchPlayerAction(morgan.id, avalonAction!).ok).toBe(true);
+
+    // 2. Find a printed non-魔术, non-宝具 basic attack for Morgan
+    const dyedBasic = s.cards.find(c => {
+      if (c.ownerPlayerId !== morgan.id || !['hand', 'deck'].includes(c.zone)) return false;
+      const def = s.abilityRuntime!.pack.cards[c.definitionId];
+      if (!def || def.cardType !== 'basic_attack') return false;
+      const attrs = def.cardFace.attributes as string[];
+      return !attrs.includes('魔术') && !attrs.includes('宝具');
+    })!;
+    expect(dyedBasic).toBeDefined();
+    dyedBasic.zone = 'hand';
+    dyedBasic.visibility = { scope: 'owner_only', ownerPlayerId: morgan.id };
+
+    const ideal = s.cards.find(c => c.ownerPlayerId === morgan.id && c.definitionId === MORGAN_IDEAL)!;
+    expect(ideal).toBeDefined();
+
+    // Pick a weak basic attack for opponent so Morgan wins cleanly
+    const oppBasic = s.cards.filter(c => {
+      if (c.ownerPlayerId !== opponent.id || !['hand', 'deck'].includes(c.zone)) return false;
+      return s.abilityRuntime!.pack.cards[c.definitionId]?.cardType === 'basic_attack';
+    }).sort((a, b) =>
+      Number(s.abilityRuntime!.pack.cards[a.definitionId]!.cardFace.basePower) -
+      Number(s.abilityRuntime!.pack.cards[b.definitionId]!.cardFace.basePower),
+    )[0]!;
+    oppBasic.zone = 'hand';
+    oppBasic.visibility = { scope: 'owner_only', ownerPlayerId: opponent.id };
+    const oppSkill = s.cards.find(c => c.ownerPlayerId === opponent.id && c.definitionId === 'servant.carmilla.skill.sc-carmilla-2')!;
+
+    // 3. Action phase: move Morgan + opponent to miyama_town, stage & confirm real attacks
+    advanceAbilityPhase(s, 'action', round);
+    s.eventPlacements = [];
+    s.currentSituationModifiers = [];
+    for (const p of s.players) {
+      p.locationId = [morgan.id, opponent.id].includes(p.id) ? 'miyama_town' : 'magic_workshop';
+      p.mana = 24;
+    }
+    initializeActionTurns(s);
+
+    s.round.prioritySeat = morgan.seat;
+    expect(room.dispatchPlayerAction(morgan.id, { type: 'skip_normal_move' }).ok).toBe(true);
+    expect(room.dispatchPlayerAction(morgan.id, { type: 'stage_attack_card', cardInstanceId: ideal.instanceId, faceDown: false }).ok).toBe(true);
+    expect(room.dispatchPlayerAction(morgan.id, { type: 'stage_attack_card', cardInstanceId: dyedBasic.instanceId, faceDown: false }).ok).toBe(true);
+    expect(room.dispatchPlayerAction(morgan.id, { type: 'confirm_staged_attack' }).ok).toBe(true);
+
+    // Dye Morgan's face-up attack_area card to 魔术 -> Avalon qualifies it and grants 宝具
+    s.abilityRuntime!.cardState[dyedBasic.instanceId] = {
+      ...s.abilityRuntime!.cardState[dyedBasic.instanceId]!,
+      colorTokenAttribute: '魔术',
+      colorTokenExpiresAtRound: round,
+    };
+    applyMorganAvalonAttackAttributes(s, dyedBasic.instanceId);
+
+    expect(s.abilityRuntime!.cardState[dyedBasic.instanceId]?.avalonGrantedAttribute).toBe('宝具');
+    expect(getEffectiveCardAttributes(s, dyedBasic.instanceId)).toContain('宝具');
+
+    s.round.prioritySeat = opponent.seat;
+    expect(room.dispatchPlayerAction(opponent.id, { type: 'skip_normal_move' }).ok).toBe(true);
+    expect(room.dispatchPlayerAction(opponent.id, { type: 'stage_attack_card', cardInstanceId: oppSkill.instanceId, faceDown: false }).ok).toBe(true);
+    expect(room.dispatchPlayerAction(opponent.id, { type: 'stage_attack_card', cardInstanceId: oppBasic.instanceId, faceDown: false }).ok).toBe(true);
+    expect(room.dispatchPlayerAction(opponent.id, { type: 'confirm_staged_attack' }).ok).toBe(true);
+
+    // 4. Battle phase: pass priority until battle resolves and round ends
+    advanceAbilityPhase(s, 'battle', round);
+    for (let i = 0; i < 7 && s.round.activePhase === 'battle'; i++) {
+      const participant = s.players.find(p => p.seat === s.round.prioritySeat)!;
+      const pass = room.passPriority(participant.id);
+      expect(pass.ok, JSON.stringify(pass.rejection)).toBe(true);
+    }
+    if (s.round.activePhase === 'battle') {
+      expect(room.runUntilHumanInputOrRoundEnd()).toBe('round_end');
+    }
+
+    expect(room.battleHistory.find(b => b.battlefieldId === 'miyama_town')?.winnerPlayerIds).toEqual([morgan.id]);
+    const receipts = s.abilityRuntime!.events.filter(e => e.type === MORGAN_IDEAL_RECEIPT);
+    expect(receipts.some(e => e.cardInstanceId === ideal.instanceId && e.details?.basis === 'avalon')).toBe(true);
+    expect(receipts.some(e => e.cardInstanceId === dyedBasic.instanceId && e.details?.basis === 'avalon')).toBe(true);
+    expect(s.cards.find(c => c.instanceId === ideal.instanceId)?.zone).toBe('removed_from_game');
+    expect(s.cards.find(c => c.instanceId === dyedBasic.instanceId)?.zone).toBe('removed_from_game');
+
+    // 5. Advance to next round (clears round attackPlayFacts, colorTokenAttribute, avalonGrantedAttribute) and restore
+    advanceAbilityPhase(s, 'round_start', round + 1);
+    expect(s.round.roundNumber).toBe(round + 1);
+    expect((s.abilityRuntime!.attackPlayFacts ?? []).filter(f => f.round === round)).toHaveLength(0);
+    expect(s.abilityRuntime!.cardState[dyedBasic.instanceId]?.colorTokenAttribute).toBeUndefined();
+    expect(s.abilityRuntime!.cardState[dyedBasic.instanceId]?.avalonGrantedAttribute).toBeUndefined();
+
+    const restored = restoreMatchSession(room.serializeSession(), auth);
+    expect(validateMorganIdealRemovalHistory(restored.state)).toBe(true);
+    expect(restored.state.abilityRuntime!.events.filter(e => e.type === MORGAN_IDEAL_RECEIPT)).toEqual(receipts);
   });
 });
