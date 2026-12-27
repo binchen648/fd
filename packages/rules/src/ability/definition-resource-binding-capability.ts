@@ -336,14 +336,14 @@ function settleVpConversionEvent(state: GameState,event:SafeEvent,sink:SafeEvent
     const gain = Number(event.delta); const corrected = Math.floor(gain / 2); const prevented = gain - corrected; if (prevented <= 0) continue;
     const origin={controllerId:provider.controllerId,sourceCardId:provider.sourceCardId,abilityId:provider.ability.id,
       visibility:provider.controllerId};
-    commitVictoryPoints(state,{...origin,playerId:recipient.id,after:Math.max(0,recipient.vp-prevented),
+    commitVictoryPoints(state,{...origin,playerId:recipient.id,after:Math.max(0,recipient.vp-prevented),correctionCredit:'remove_converted_credit',
       semantic:'correction',eventType:'victory_points_adjusted'},sink);
     const manaBefore=controller.mana, manaLost=commitResolvedManaLoss(controller,prevented);
     if (manaLost>0) {
       const payment:SafeEvent={...origin,type:'mana_adjusted',playerId:controller.id,resource:'mana',
         delta:-manaLost,before:manaBefore,after:controller.mana};
       sink.push(payment);
-      commitVictoryPoints(state,{...origin,playerId:controller.id,after:controller.vp+manaLost,
+      commitVictoryPoints(state,{...origin,playerId:controller.id,after:controller.vp+manaLost,correctionCredit:'earned_from_conversion',
         semantic:'correction',eventType:'victory_points_adjusted'},sink);
       // The triggering conversion completes, then the retired media is unavailable to the next VP commit.
       settleManaCrossingEvent(state,payment,sink);

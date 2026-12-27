@@ -258,6 +258,11 @@ import { isCardZoneCoreDirectActionRouteCandidate, isCardZoneCoreDirectActionSem
 export { isCardZoneCoreDirectActionRouteCandidate, isCardZoneCoreDirectActionSemantic } from './card-zone-result-binding';
 import { isGameStartSkillProvisioningCandidate, isGameStartSkillProvisioningSemantic } from './game-start-skill-provisioning';
 import { isSetupCreateToSkillCandidate, isSetupCreateToSkillSemantic } from './setup-create-to-skill';
+import { isOpeningDeckProvisionCandidate, isOpeningDeckProvision, KUZUKI_ASC, KUZUKI_PURGE, isKuzukiHandGrantCandidate, isKuzukiQuick } from './kuzuki-contracts';
+import { trustedOpeningDeckProvision } from './kuzuki-opening-deck';
+import { kuzukiHandGrantAvailable, trustedKuzukiPurge } from './kuzuki-granted-abilities';
+import { liveGrantedMasterSource } from './native-master-granted-source';
+import { nativeKuzukiOutsiderSource } from './kuzuki-outsider-workshop';
 import { declaresRegularMasterAttack, hasRequiredAdditionalPlayMarker, isRequiredAdditionalPlayMarker } from './required-additional-play';
 import {
   BISHAMONTEN_SEAL_CARD, BISHAMONTEN_SEAL_GRANT, BISHAMONTEN_SEAL_TARGET, SION_RULER_GRANT, isBishamontenSealGrant, isBishamontenSealUse,
@@ -3364,6 +3369,10 @@ function liveRinAscension(s: GameState, playerId: string): CardInstance | undefi
   const grants = provider && r.pack.cards[provider.definitionId]?.abilities;
   if (grants?.some(isAcceptedMasterAscensionUnlockAbility)) return sword;
 }
+export function hasKuzukiOutsiderWorkshopSource(s:GameState,playerId:string):boolean {
+  const id=nativeKuzukiOutsiderSource(s,playerId);
+  return !!id&&!cardTextSuppressionSource(s,id);
+}
 function orderedCardPowerModifiers(s: GameState, source: CardInstance, battleModifiers = new Set<OngoingEffect['ruleModifiers'][number]>()) {
   const starter = s.round.startingSeat ?? 1;
   const playerOrder = (controllerId: string): number => {
@@ -3383,6 +3392,12 @@ function orderedCardPowerModifiers(s: GameState, source: CardInstance, battleMod
   const r=runtime(s), owner=source.controllerPlayerId;
   if (source.zone==='attack_area' && source.visibility.scope==='public' && definition(s,source.instanceId,source)?.cardType==='basic_attack' &&
       r.cardState[source.instanceId]?.active && !r.cardState[source.instanceId]?.faceDown) {
+    const breathing=liveGrantedMasterSource(s,owner,KUZUKI_ASC,isKuzukiQuick);
+    if(breathing&&!cardTextSuppressionSource(s,breathing.instanceId)&&
+      cardMatchesSourceAttribute(s,breathing.instanceId,getEffectiveCardAttributes(s,source.instanceId),'迅捷')) {
+      modifiers.push({sourceCardId:breathing.instanceId,controllerId:owner,
+        definition:{id:'kuzuki.perfect-breathing.quick',rule:'attack.currentPower',operation:'add',value:3,scope:{controller:'self'}}});
+    }
     const sword=liveShirouSword(s,owner);
     if(sword && anyCardAttrMatchesSource(s,sword.instanceId,getEffectiveCardAttributes(s,source.instanceId),['力量','迅捷'])) {
       modifiers.push({sourceCardId:sword.instanceId,controllerId:owner,
@@ -5198,6 +5213,10 @@ function condition(s: GameState, ctx: EffectContext, c: RuleNode): boolean {
       return getEffectiveCardAttributes(s, played.instanceId).includes(str(c.attribute));
     }) ?? false;
     case 'controller_mana_at_least': case 'min_mana': return p.mana >= Number(c.value);
+    case 'requires_provider': {
+      const provider=kuzukiHandGrantAvailable(s,ctx,abilityDefinition(s,ctx.sourceCardId,ctx.abilityId));
+      return !!provider&&!cardTextSuppressionSource(s,provider.instanceId)&&!cardTextSuppressionSource(s,ctx.sourceCardId);
+    }
     case 'source_card_in_zone': return card(s, ctx.sourceCardId).zone === c.zone || (c.zone === 'field' && card(s, ctx.sourceCardId).zone === 'attack_area') ||
       (c.zone==='attack_area' && ctx.abilityId===DANZOU_OVERCLOCK &&
         nativeMixedSkillSource(s,ctx.sourceCardId,abilityDefinition(s,ctx.sourceCardId,ctx.abilityId))) ||
@@ -6204,6 +6223,15 @@ function activeListedCloseCards(s: GameState, controllerId: string, ids: readonl
 
 /** Shared denial contract; both action projection and dispatch use the latest state. */
 function activationContractFailure(s:GameState,sourceId:string,a:AuthoringAbility,event?:AbilityEvent):{code:string;message:string}|undefined {
+ if(isOpeningDeckProvisionCandidate(a)&&!trustedOpeningDeckProvision(s,context(s,sourceId,a.id,event),a))
+   return {code:'invalid_source',message:'Invalid opening deck provisioning'};
+ if(a.id===KUZUKI_PURGE&&!trustedKuzukiPurge(s,context(s,sourceId,a.id,event),a))
+   return {code:'invalid_source',message:'Kuzuki purge requires the real ascension unlock'};
+ if(isKuzukiHandGrantCandidate(a)) {
+   const provider=kuzukiHandGrantAvailable(s,context(s,sourceId,a.id,event),a);
+   if(!provider||cardTextSuppressionSource(s,provider.instanceId)||cardTextSuppressionSource(s,sourceId))
+     return {code:'invalid_source',message:'Granted hand ability requires the authentic owned hand card and live provider'};
+ }
  if (a.id === SHIROU_SWORD_CLIMAX) {
    const r = runtime(s);
    const state = r.cardState[sourceId];
@@ -11682,6 +11710,10 @@ function recordDirectEffectDefeat(s: GameState, ctx: EffectContext, battlefieldI
 }
 
 export function resolveEffect(s: GameState, ctx: EffectContext, effect: RuleNode): void {
+  if (effect.type==='create_card'||effect.type==='shuffle_deck') {
+    const opening=definition(s,ctx.sourceCardId)?.abilities.find(a=>a.id===ctx.abilityId);
+    if(opening&&isOpeningDeckProvisionCandidate(opening)) reject('illegal_action','Opening deck effects must commit together at game start');
+  }
   const before = tracksMedusaOriginalEyes(s) ? medusaAttackEntries(s) : undefined;
   resolveEffectMutable(s, ctx, effect);
   if (before) for (const [instanceId, controllerId] of medusaAttackEntries(s)) {
@@ -21500,6 +21532,13 @@ function executeEffects(s: GameState, ctx: EffectContext, effects: RuleNode[]): 
     emitSkillZoneEntry(s,'unlock-copy:'+JSON.stringify([source.instanceId,'master.fujino.skill.s3']));
     return;
   }
+  if (isOpeningDeckProvisionCandidate(a)) {
+    if(!trustedOpeningDeckProvision(s,ctx,a)||!exactRestoreValue(effects,a.effects))
+      reject('invalid_source','Invalid opening deck provisioning');
+    // Game-start event commits the complete create+shuffle together. These effects do not join an attack.
+    for(const effect of effects) resolveEffectMutable(s,ctx,effect);
+    return;
+  }
   if (isSetupCreateToSkillSemantic(a)) {
     const priorIds = new Set(s.cards.map(card => card.instanceId));
     executeResolutionEffects(s, ctx, effects);
@@ -21995,6 +22034,14 @@ function akashaKenpoQuote(s:GameState,sourceId:string,a:AuthoringAbility):{cards
 }
 function executeAbilityMutable(s: GameState, ctx: EffectContext, livePhaseCommand: boolean): void {
   const a = abilityDefinition(s, ctx.sourceCardId, ctx.abilityId);
+  if(isOpeningDeckProvisionCandidate(a)&&(!trustedOpeningDeckProvision(s,ctx,a)||livePhaseCommand)) reject('invalid_source','Invalid opening deck provisioning');
+  if(a.id===KUZUKI_PURGE&&(!trustedKuzukiPurge(s,ctx,a)||livePhaseCommand)) reject('invalid_source','Invalid Kuzuki ascension unlock');
+  if(isKuzukiHandGrantCandidate(a)) {
+    const provider=kuzukiHandGrantAvailable(s,ctx,a);
+    if(!livePhaseCommand||!provider||cardTextSuppressionSource(s,provider.instanceId)||cardTextSuppressionSource(s,ctx.sourceCardId)||
+      !canActivate(s,ctx.sourceCardId,a)||s.round.prioritySeat!==player(s,ctx.controllerId).seat)
+      reject('illegal_action','Granted hand ability requires a current legal combat action');
+  }
   if(a.id===OZY_RETURN_TEMPLE && (livePhaseCommand ||
       ctx.controllerId!==card(s,ctx.sourceCardId).controllerPlayerId ||
       !committedOzyTempleReturn(s,card(s,ctx.sourceCardId),a,ctx.event)))
@@ -22513,7 +22560,7 @@ function executeAbilityMutable(s: GameState, ctx: EffectContext, livePhaseComman
   }
   if (containsManaTransactionPrivilegedNode(a) && !isAcceptedManaTransactionAbility(a)) reject('unsupported', 'Invalid mana transaction ability');
   if (a.execution.mode !== 'automatic') reject(a.execution.mode, 'Ability requires an adapter or host ruling');
-  if ((a.activation.trigger !== 'on_card_enters_skill_zone' && isSetupCreateToSkillCandidate(a)) && !isSetupCreateToSkillSemantic(a) && !isTriggeredSkillCopyOnAscension(a) && !trustedKiritsuguAscensionStock(s,ctx,a)) {
+  if ((a.activation.trigger !== 'on_card_enters_skill_zone' && isSetupCreateToSkillCandidate(a)) && !isOpeningDeckProvision(a) && !isSetupCreateToSkillSemantic(a) && !isTriggeredSkillCopyOnAscension(a) && !trustedKiritsuguAscensionStock(s,ctx,a)) {
     reject('resolution_failed', 'Unsupported setup create-to-skill semantic shape.');
   }
   if (isResultBindingProductionBridgeRouteCandidate(a) && !isResultBindingProductionBridgeSemantic(a)) {
