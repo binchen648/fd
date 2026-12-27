@@ -3390,13 +3390,14 @@ function orderedCardPowerModifiers(s: GameState, source: CardInstance, battleMod
   }
   if(source.zone==='attack_area' && active(s,source.instanceId) && !r.cardState[source.instanceId]?.faceDown && isAttack(definition(s,source.instanceId))){
     for(const src of s.cards.filter(c=>c.definitionId==='servant.saitou.skill.sc-saitou-3'&&c.controllerPlayerId!==owner)){
-      for(const attr of ['迅捷','力量']){
+      for(const printedAttr of ['迅捷','力量']){
+        const attr = effectiveSourceAttribute(s, src.instanceId, printedAttr);
         if(r.abilityUsage['unmatched-basic:'+src.instanceId+':'+src.controllerPlayerId+':'+attr]!==s.round.roundNumber) continue;
-        if(!getEffectiveCardAttributes(s,source.instanceId).includes(attr) ||
+        if(!cardMatchesSourceAttribute(s, src.instanceId, getEffectiveCardAttributes(s,source.instanceId), printedAttr) ||
           !selectorPlayerIds(s,context(s,src.instanceId,''),'engaged_opponents_same_battlefield')?.includes(owner)) continue;
         const mine=activeBasicDefinitions(s,src.controllerPlayerId,attr),theirs=activeBasicDefinitions(s,owner,attr);
         if(!mine.size||[...theirs].some(id=>mine.has(id)))continue;
-        const modifier: OngoingEffect['ruleModifiers'][number] = {sourceCardId:src.instanceId,controllerId:src.controllerPlayerId,definition:{id:'unmatched-basic-'+attr,rule:'attack.currentPower',operation:'set',value:0,scope:{object:'attack_card',controller:'engaged_opponents_same_battlefield'}}};
+        const modifier: OngoingEffect['ruleModifiers'][number] = {sourceCardId:src.instanceId,controllerId:src.controllerPlayerId,definition:{id:'unmatched-basic-'+printedAttr,rule:'attack.currentPower',operation:'set',value:0,scope:{object:'attack_card',controller:'engaged_opponents_same_battlefield'}}};
         modifiers.push(modifier);
         battleModifiers.add(modifier);
       }
@@ -6406,9 +6407,15 @@ function skadiJourneyLocations(s:GameState,ctx:EffectContext):string[] {
   if(movementLockedByPersistentRule(s,ctx.controllerId) || rulerSealMovementLocked(s,ctx.controllerId)) return [];
   return candidates(s,ctx,SKADI_RUNE_TRAVEL);
 }
+function skadiRuneS2ColorToken(s:GameState,controllerId:string):string|undefined {
+  const s2=s.cards.find(c=>c.ownerPlayerId===controllerId && c.controllerPlayerId===controllerId &&
+    c.definitionId==='servant.skadi.skill.sc-skadi-2' && c.zone!=='removed_from_game');
+  return s2 ? activeCardColorToken(s,s2.instanceId) : undefined;
+}
 function skadiRuneLabels(s:GameState,ctx:EffectContext,pair:readonly string[]):string[] {
   if(quoteOwnManaPayment(s,ctx.controllerId,SKADI_RUNE_ACTION_COST)===undefined)return [];
-  const routes=availableSkadiRunes(skadiHurricanePairFacts(s,ctx),pair);
+  const s2Color=skadiRuneS2ColorToken(s,ctx.controllerId);
+  const routes=availableSkadiRunes(skadiHurricanePairFacts(s,ctx),pair,s2Color);
   const labels:string[]=[];
   if(routes.includes('far-journey') && skadiJourneyLocations(s,ctx).length)labels.push('远行');
   if(routes.includes('hurricane')){
@@ -6442,13 +6449,17 @@ function isSkadiHurricaneSource(s:GameState,ctx:EffectContext):boolean {
 // A genuine face-up play remains a play after closure; read live attributes when choosing.
 function skadiHurricanePairFacts(s:GameState,ctx:EffectContext):Map<string,readonly string[]> {
   const r=runtime(s), facts=new Map<string,readonly string[]>();
+  const s2Color=skadiRuneS2ColorToken(s,ctx.controllerId);
   for(const f of r.attackPlayFacts??[]){
     const c=s.cards.find(c=>c.instanceId===f.instanceId);
     if(f.playerId!==ctx.controllerId || f.round!==s.round.roundNumber || f.faceDown ||
       c?.definitionId!==f.definitionId || c.ownerPlayerId!==ctx.controllerId ||
       c.controllerPlayerId!==ctx.controllerId ||
       definition(s,c.instanceId)?.cardType!=='basic_attack') continue;
-    const attrs=getEffectiveCardAttributes(s,c.instanceId).filter(a=>a==='迅捷' || a==='魔术' || a==='特殊');
+    const rawAttrs=getEffectiveCardAttributes(s,c.instanceId);
+    const attrs=s2Color
+      ? rawAttrs.filter(a=>sameColorTokenAttribute(a,s2Color))
+      : rawAttrs.filter(a=>sameColorTokenAttribute(a,'迅捷') || sameColorTokenAttribute(a,'魔术') || sameColorTokenAttribute(a,'特殊'));
     if(attrs.length) facts.set(c.instanceId,attrs);
   }
   return facts;
@@ -6552,7 +6563,7 @@ function validSkadiHurricaneDecision(s:GameState,d:PendingDecision):boolean {
   if(d.min!==1 || d.max!==1 || pair?.length!==2) return false;
   if(exactRestoreValue(d.target,SKADI_RUNE_BRANCH)) return unused && !receipt && keys===1 && options.length>1;
   if(receipt!==1) return false;
-  const available=availableSkadiRunes(skadiHurricanePairFacts(s,ctx),pair);
+  const available=availableSkadiRunes(skadiHurricanePairFacts(s,ctx),pair,skadiRuneS2ColorToken(s,ctx.controllerId));
   if(exactRestoreValue(d.target,SKADI_RUNE_TRAVEL)) return keys===1 && available.includes('far-journey') &&
     hasSkadiRuneUse(usage,round,ctx.controllerId,'far-journey');
   if(!available.includes('hurricane') || !hasSkadiRuneUse(usage,round,ctx.controllerId,'hurricane'))return false;
@@ -8368,7 +8379,7 @@ function ryoumaBatchMatches(s:GameState,ctx:EffectContext, attr:string, basicOnl
     s.cards.some(c=>c.instanceId===entry.instanceId && c.controllerPlayerId===ctx.controllerId && c.zone==='attack_area') &&
     active(s,entry.instanceId) && runtime(s).cardState[entry.instanceId]?.playedRound===s.round.roundNumber &&
     (basicOnly ? definition(s,entry.instanceId)?.cardType==='basic_attack' : isAttack(definition(s,entry.instanceId))) &&
-    getEffectiveCardAttributes(s,entry.instanceId).includes(attr)).map(entry=>entry.instanceId);
+    cardMatchesSourceAttribute(s,ctx.sourceCardId,getEffectiveCardAttributes(s,entry.instanceId),attr)).map(entry=>entry.instanceId);
   return new Set(ids).size===ids.length && ids[ids.length - 1]===event.sourceCardId ? ids : [];
 }
 function ryoumaExtraPlayOptions(s:GameState,ctx:EffectContext):string[] {
@@ -8379,7 +8390,7 @@ function ryoumaExtraPlayOptions(s:GameState,ctx:EffectContext):string[] {
       !['skill','attack_area'].includes(card(s,ctx.sourceCardId).zone) ||
       ryoumaBatchMatches(s,ctx,blade?'力量':'迅捷').length!==2) return [];
   return s.cards.filter(c=>c.controllerPlayerId===ctx.controllerId && ['hand','skill'].includes(c.zone) &&
-    entersAttackArea(s,c.instanceId) && getEffectiveCardAttributes(s,c.instanceId).some(attr=>allowed.includes(attr)) &&
+    entersAttackArea(s,c.instanceId) && anyCardAttrMatchesSource(s,ctx.sourceCardId,getEffectiveCardAttributes(s,c.instanceId),allowed) &&
     !isNurseryGriefSource(s,c.instanceId) && !playFailure(s,ctx.controllerId,c.instanceId,false,true,true,true))
     .map(c=>c.instanceId).sort();
 }
@@ -12604,8 +12615,19 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
       const allowed=ids.filter(id=>!isProtectedFromEffectContext(s,ctx,id)&&!protectedOpponentCardZone(s,id,ctx.controllerId,'hand'));
       const bindings:NonNullable<EffectContext['bindings']>={};
       resolveExtendedEffect(s,ctx.controllerId,{type:'opponents_random_discard',count:1,bind:'slot'},{sourceCardId:ctx.sourceCardId,abilityId:ctx.abilityId,discardOpponentIds:allowed,bindings});
-      const queue:SlotReward[]=[];for(const info of bindings.slot?.affectedCards??[]){
-        const attrs=info.attributes??[];if(attrs.includes('特殊'))queue.push('choice');else if(attrs.includes('魔术'))queue.push('mana');else if(attrs.includes('迅捷'))queue.push('move');else if(attrs.includes('力量'))queue.push('power');
+      const queue:SlotReward[]=[];
+      const slotColor=activeCardColorToken(s,ctx.sourceCardId);
+      for(const info of bindings.slot?.affectedCards??[]){
+        const attrs=info.attributes??[];
+        if(slotColor){
+          // Per ruling 2A: when BB slot source is dyed, all 4 printed branches map to slotColor and trigger independently.
+          if(attrs.some(a=>sameColorTokenAttribute(a,slotColor)))queue.push('choice','mana','move','power');
+        }else{
+          if(attrs.some(a=>sameColorTokenAttribute(a,'特殊')))queue.push('choice');
+          else if(attrs.some(a=>sameColorTokenAttribute(a,'魔术')))queue.push('mana');
+          else if(attrs.some(a=>sameColorTokenAttribute(a,'迅捷')))queue.push('move');
+          else if(attrs.some(a=>sameColorTokenAttribute(a,'力量')))queue.push('power');
+        }
       }
       modeState(s).bbSlotRoll={actor:p.id,source:ctx.sourceCardId,round:s.round.roundNumber,queue,won:[]};slotAdvance(s,ctx);break;
     }
@@ -13027,7 +13049,8 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
       const q:DurgaChoice={actor:p.id,source:ctx.sourceCardId,round:s.round.roundNumber,order:s.players.filter(x=>x.status==='active').map(x=>x.id),chosen:[],index:0};modeState(s).durgaChoice=q;nextDurga(s,q);return;}
     case 'zero_unmatched_basic_attribute_attacks': {
       const attr=str(effect.attribute);
-      if(!['迅捷','力量'].includes(attr)||!activeBasicDefinitions(s,ctx.controllerId,attr).size) reject('invalid_state','A controlled matching basic is required');
+      const allowedSaitouAttrs = SAITOU_FLAG_ATTRIBUTES.map(a => effectiveSourceAttribute(s, ctx.sourceCardId, a));
+      if(!allowedSaitouAttrs.some(a => sameColorTokenAttribute(a, attr)) || !activeBasicDefinitions(s,ctx.controllerId,attr).size) reject('invalid_state','A controlled matching basic is required');
       runtime(s).abilityUsage['unmatched-basic:'+ctx.sourceCardId+':'+ctx.controllerId+':'+attr]=s.round.roundNumber;
       return;
     }
@@ -13037,7 +13060,7 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
         !exactRestoreValue(bound.affectedPlayerIds,[p.id]))reject('invalid_state','The Flag needs its own bound hand reveal');
       const revealed=bound.revealedCards??[];
       for(const x of revealed)recordCardExposure(s,x.cardId,'public',[],true);
-      const ids=revealed.filter(x=>x.ownerPlayerId===p.id&&x.controllerPlayerId===p.id&&s.cards.some(c=>c.instanceId===x.cardId&&c.zone==='hand')&&saitouFlagBasic(s,x.cardId)).map(x=>x.cardId);
+      const ids=revealed.filter(x=>x.ownerPlayerId===p.id&&x.controllerPlayerId===p.id&&s.cards.some(c=>c.instanceId===x.cardId&&c.zone==='hand')&&saitouFlagBasic(s,x.cardId,undefined,ctx.sourceCardId)).map(x=>x.cardId);
       if(ids.length)playBatch(s,p.id,ids.map(cardInstanceId=>({type:'play_card',cardInstanceId})),'effect',true);
       modeState(s).saitouFlagClose={source:ctx.sourceCardId,actor:p.id,round:s.round.roundNumber};finishSaitouFlagClose(s);return;
     }
@@ -17747,35 +17770,43 @@ function validIshtarCrownContinuation(s:GameState):boolean {
 type HassanForcedActions={actor:string;source:string;round:number;cards:string[];done:string[]};
 const hassanVarTarget='hassan-forced-action-value';
 export const SAITOU_FLAG_CLOSE_ATTRIBUTE = 'saitou-flag-close-attribute';
-type SaitouFlagAttribute = '力量' | '迅捷';
+type SaitouFlagAttribute = string;
 type SaitouFlagClose = { source:string; actor:string; round:number; attribute?:SaitouFlagAttribute };
-const SAITOU_FLAG_ATTRIBUTES: readonly SaitouFlagAttribute[] = ['力量','迅捷'];
-function saitouFlagBasic(s:GameState,id:string,attribute?:SaitouFlagAttribute):boolean{
+const SAITOU_FLAG_ATTRIBUTES: readonly string[] = ['力量','迅捷'];
+function saitouFlagEffectiveAttributes(s:GameState, sourceCardId?:string):string[] {
+  const out: string[] = [];
+  for (const attr of SAITOU_FLAG_ATTRIBUTES) {
+    const mapped = effectiveSourceAttribute(s, sourceCardId, attr);
+    if (!out.some(existing => sameColorTokenAttribute(existing, mapped))) out.push(mapped);
+  }
+  return out;
+}
+function saitouFlagBasic(s:GameState,id:string,attribute?:SaitouFlagAttribute,sourceCardId?:string):boolean{
   if(definition(s,id)?.cardType!=='basic_attack')return false;
   const attributes=getEffectiveCardAttributes(s,id);
-  if(attribute==='力量')return attributes.includes('力量');
-  if(attribute==='迅捷')return attributes.includes('迅捷')||attributes.includes('敏捷');
-  return attributes.some(a=>a==='力量'||a==='迅捷'||a==='敏捷');
+  if(attribute!==undefined)return attributes.some(a=>sameColorTokenAttribute(a,attribute));
+  return anyCardAttrMatchesSource(s,sourceCardId,attributes,SAITOU_FLAG_ATTRIBUTES);
 }
-function saitouFlagCloseAttributes(s:GameState,actor:string):SaitouFlagAttribute[]{
-  return SAITOU_FLAG_ATTRIBUTES.filter(attribute=>s.cards.some(c=>
+function saitouFlagCloseAttributes(s:GameState,actor:string,sourceCardId?:string):SaitouFlagAttribute[]{
+  return saitouFlagEffectiveAttributes(s,sourceCardId).filter(attribute=>s.cards.some(c=>
     c.zone==='attack_area'&&c.controllerPlayerId===actor&&active(s,c.instanceId)&&
-    !isCardCloseForbidden(s,c.instanceId)&&saitouFlagBasic(s,c.instanceId,attribute)));
+    !isCardCloseForbidden(s,c.instanceId)&&saitouFlagBasic(s,c.instanceId,attribute,sourceCardId)));
 }
 function validSaitouFlagClose(s:GameState,q:unknown):q is SaitouFlagClose{
   if(!q||typeof q!=='object')return false;
   const keys=Object.keys(q).sort();
   if(!exactRestoreValue(keys,['actor','round','source'])&&!exactRestoreValue(keys,['actor','attribute','round','source']))return false;
   const row=q as Partial<SaitouFlagClose>;
-  return row.round===s.round.roundNumber&&typeof row.source==='string'&&typeof row.actor==='string'&&
-    (row.attribute===undefined||row.attribute==='力量'||row.attribute==='迅捷')&&
+  if(row.round!==s.round.roundNumber||typeof row.source!=='string'||typeof row.actor!=='string')return false;
+  const allowed=saitouFlagEffectiveAttributes(s,row.source);
+  return (row.attribute===undefined||allowed.some(a=>sameColorTokenAttribute(a,row.attribute!)))&&
     s.players.some(p=>p.id===row.actor)&&
     s.cards.some(c=>c.instanceId===row.source&&definition(s,c.instanceId)?.abilities.some(a=>a.id==='sc-saitou-2.flag'));
 }
 function saitouFlagCloseDecision(s:GameState,id:string):PendingDecision|undefined{
   const q=modeState(s).saitouFlagClose;
   if(!/^saitou-flag-close-attribute-[1-9][0-9]*$/.test(id)||!validSaitouFlagClose(s,q)||q.attribute!==undefined)return;
-  const attributes=saitouFlagCloseAttributes(s,q.actor);
+  const attributes=saitouFlagCloseAttributes(s,q.actor,q.source);
   if(attributes.length!==2)return;
   return {id,controllerId:q.actor,
     target:{id:SAITOU_FLAG_CLOSE_ATTRIBUTE,type:'choice',count:{min:1,max:1},
@@ -17788,7 +17819,7 @@ function finishSaitouFlagClose(s:GameState):void{
   const r=runtime(s);if(r.pendingDecision||r.responseWindows.length||r.hostRequests.length)return;
   if(!validSaitouFlagClose(s,q))reject('invalid_state','Invalid Flag close continuation');
   if(q.attribute===undefined){
-    const attributes=saitouFlagCloseAttributes(s,q.actor);
+    const attributes=saitouFlagCloseAttributes(s,q.actor,q.source);
     if(!attributes.length){delete modeState(s).saitouFlagClose;return;}
     if(attributes.length>1){
       const decision=saitouFlagCloseDecision(s,nextId(s,'saitou-flag-close-attribute'));
@@ -17799,7 +17830,7 @@ function finishSaitouFlagClose(s:GameState):void{
     q.attribute=attributes[0]!;
   }
   for(const c of s.cards){
-    if(c.zone!=='attack_area'||c.controllerPlayerId!==q.actor||!active(s,c.instanceId)||!saitouFlagBasic(s,c.instanceId,q.attribute)||isCardCloseForbidden(s,c.instanceId))continue;
+    if(c.zone!=='attack_area'||c.controllerPlayerId!==q.actor||!active(s,c.instanceId)||!saitouFlagBasic(s,c.instanceId,q.attribute,q.source)||isCardCloseForbidden(s,c.instanceId))continue;
     closeOwnAttack(s,q.actor,c.instanceId);
     if(runtime(s).pendingDecision||runtime(s).responseWindows.length||runtime(s).hostRequests.length)return;
   }
