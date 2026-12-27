@@ -1,4 +1,4 @@
-import { afterKiritsuguSetup } from '../../src/__tests__/kiritsugu-fixture-opening';
+import { createHistoricalFixtureSession } from "../acceptance/seven-roster-test-helpers";
 import { resolve } from 'node:path';
 
 import { compileLoadedPlaytestPack, loadPlaytestContentPack } from '@fd/content';
@@ -16,38 +16,23 @@ function installGoldenFixture() {
   const loaded = loadPlaytestContentPack(packPath, { workspaceRoot });
   const library = compileLoadedPlaytestPack(loaded).library;
   const executable = compileExecutableCardPack(library);
-  const session = afterKiritsuguSetup(createMatchSession({ seed: 20260912, humanPlayerId: 'p1', humanPlayerIds: ['p1', 'p2'] }));
+  const session = createHistoricalFixtureSession({ seed: 20260912, humanPlayerId: 'p1', humanPlayerIds: ['p1', 'p2'],
+    startingMasterIds: ['master.kayneth','master.waver','master.irisviel','master.sieg','master.olga-marie','master.maiya','master.gatou'],
+    startingServantIds: ['servant.kintoki','servant.artoriac','servant.achilles','servant.drake','servant.artoria-alt','servant.tomoe','servant.ereshkigal'], preserveRosterOrder: true });
   const runtime = session.state.abilityRuntime!;
-  const sourceInstanceId = 'p1-golden-eater-b11';
-  const firstTargetInstanceId = 'p1-golden-impact-1-removed';
-  const secondTargetInstanceId = 'p1-golden-impact-2-removed';
+  const sourceInstanceId = 'p1-'+goldenCardId;
+  const firstTargetInstanceId = 'p1-servant.kintoki.skill.sc-kintoki-1';
+  const secondTargetInstanceId = 'p1-servant.kintoki.skill.sc-kintoki-2';
 
   session.state.round = { roundNumber: 4, activePhase: 'battle', prioritySeat: 1 };
   session.state.players.find((player) => player.id === 'p1')!.locationId = 'miyama_town';
   session.state.players.find((player) => player.id === 'p1')!.mana = 12;
   runtime.pack.cards[goldenCardId] = executable.cards[goldenCardId]!;
-  session.state.cards.push({
-    instanceId: sourceInstanceId,
-    definitionId: goldenCardId,
-    ownerPlayerId: 'p1',
-    controllerPlayerId: 'p1',
-    zone: 'attack_area',
-    visibility: { scope: 'public' },
-  }, {
-    instanceId: firstTargetInstanceId,
-    definitionId: 'servant.kintoki.skill.sc-kintoki-1',
-    ownerPlayerId: 'p1',
-    controllerPlayerId: 'p1',
-    zone: 'removed_from_game',
-    visibility: { scope: 'public' },
-  }, {
-    instanceId: secondTargetInstanceId,
-    definitionId: 'servant.kintoki.skill.sc-kintoki-2',
-    ownerPlayerId: 'p1',
-    controllerPlayerId: 'p1',
-    zone: 'removed_from_game',
-    visibility: { scope: 'public' },
-  });
+  for (const [id,zone] of [[sourceInstanceId,'attack_area'],[firstTargetInstanceId,'removed_from_game'],[secondTargetInstanceId,'removed_from_game']] as const) {
+    const physical=session.state.cards.find(c=>c.instanceId===id)!;
+    expect(physical).toBeDefined();
+    physical.zone=zone;physical.visibility={scope:'public'};
+  }
   runtime.cardState[sourceInstanceId] = { active: true, faceDown: false, playedRound: 4 };
   runtime.cardState[firstTargetInstanceId] = { active: false, faceDown: false, playedRound: 1 };
   runtime.cardState[secondTargetInstanceId] = { active: false, faceDown: false, playedRound: 1 };

@@ -1,6 +1,6 @@
+import { createHistoricalFixtureSession } from "../acceptance/seven-roster-test-helpers";
 import { expect, it } from 'vitest';
 import { createMatchSession, restoreMatchSession } from '../../src/match-session';
-import { afterKiritsuguSetup } from '../../src/__tests__/kiritsugu-fixture-opening';
 import { advanceAbilityPhase, initializeAbilityRuntime, initializeActionTurns, projectAbilityState } from '../../src/ability/interpreter';
 import { getEffectiveCardAttributes } from '../../src/ability/card-instance-state';
 
@@ -10,12 +10,12 @@ const skills = ['1', '2', '3'].map(n => hero + '.skill.sc-emiya-alt-' + n);
 const cfg = { persistenceSecret: 'b4-emiya-alt-executable', persistenceScope: 'b4:emiya-alt-executable' };
 
 function setup(discardCount = 0, secondBasic = false) {
-  const m = afterKiritsuguSetup(createMatchSession({
+  const m = createHistoricalFixtureSession({
     seed: 20261207,
     humanPlayerIds: seats,
     startingServantIds: [hero, 'servant.kagetora', 'servant.jaguarman', 'servant.diarmuid', 'servant.angra', 'servant.enkidu', 'servant.gil'],
     ...cfg,
-  }));
+  });
   const s = m.state;
   const p = s.players.find(player => player.servantCardId === hero)!;
   const other = s.players.find(player => player.id !== p.id)!;

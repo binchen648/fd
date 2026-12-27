@@ -1,3 +1,4 @@
+import { faceDownAttackActivationForbidden } from "../src/ability/interpreter";
 import { PROPER_HUMAN_HISTORY, revealProperHumanHistoryOrdinaryEvent } from '../src/ability/event-proper-human-history';
 import {createMatchSession as create,restoreMatchSession as restore} from '../src/match-session';
 import contentLibrary from '../../../data/generated/fd-playtest-v1.content-library.json';
@@ -531,7 +532,7 @@ it('Merged Vortex snapshots only the occupants before actual arrival, forbids de
  expect(roundTotalPowerAdjustment(saved,p.id)).toBe(0);
 },RUNTIME_TIMEOUT_MS);
 
-it('Intimidation bans special attacks even face down and leaves ordinary attacks alone',()=>{
+it('Intimidation bans special attack use, permits dark placement, and leaves ordinary attacks alone',()=>{
  const {game,s,p}=cityMoveFixture();
  const ordinary=s.cards.find(c=>c.controllerPlayerId===p.id&&c.zone==='hand'&&
    classifyCardPlay(s.abilityRuntime!.pack.cards[c.definitionId]).playKind==='attack')!;
@@ -543,9 +544,15 @@ it('Intimidation bans special attacks even face down and leaves ordinary attacks
  const stage=(id:string)=>getLegalActions(s,p.id).filter(a=>a.type==='stage_attack_card'&&a.cardInstanceId===id);
  expect(stage(special.instanceId).length).toBeGreaterThan(0);
  movementEvent(game,INTIMIDATION,'miyama_town');
- expect(stage(special.instanceId)).toEqual([]);
+ expect(stage(special.instanceId)).toEqual([{type:'stage_attack_card',cardInstanceId:special.instanceId,faceDown:true}]);
  expect(stage(ordinary.instanceId).length).toBeGreaterThan(0);
- expect(game.dispatchPlayerAction(p.id,{type:'stage_attack_card',cardInstanceId:special.instanceId,faceDown:true}).ok).toBe(false);
+ expect(game.dispatchPlayerAction(p.id,{type:'stage_attack_card',cardInstanceId:special.instanceId,faceDown:false}).ok).toBe(false);
+ expect(game.dispatchPlayerAction(p.id,{type:'stage_attack_card',cardInstanceId:special.instanceId,faceDown:true}).ok).toBe(true);
+ const supplement=stage(ordinary.instanceId)[0]!;
+ expect(game.dispatchPlayerAction(p.id,supplement).ok).toBe(true);
+ expect(game.dispatchPlayerAction(p.id,{type:'confirm_staged_attack'}).ok).toBe(true);
+ expect(s.abilityRuntime!.cardState[special.instanceId]).toMatchObject({active:false,faceDown:true});
+ expect(faceDownAttackActivationForbidden(s,p.id,special.instanceId)).toBe(true);
 },RUNTIME_TIMEOUT_MS);
 
 for(const [id,faceUp] of [[POOL_BAR,false],[SUMMER_ENMATEI,true]] as const){
@@ -586,7 +593,14 @@ for(const [id,faceUp] of [[POOL_BAR,false],[SUMMER_ENMATEI,true]] as const){
    expect(resolveBattlefield(battle,{battlefieldId:'miyama_town'}).nextState.battleResults.at(-1)?.participantBreakdowns
     .find(p1=>p1.playerId===p.id)?.modifiers.find(row=>row.label===marker)?.value).toBe(4);
    expect(loaded.dispatchPlayerAction(p.id,{type:'skip_normal_move'}).ok).toBe(true);
-   expect(getLegalActions(loaded.state,p.id).some(a=>a.type==='stage_attack_card'&&a.cardInstanceId===special.instanceId)).toBe(false);
+   expect(getLegalActions(loaded.state,p.id).filter(a=>a.type==='stage_attack_card'&&a.cardInstanceId===special.instanceId)).toEqual([{type:'stage_attack_card',cardInstanceId:special.instanceId,faceDown:true}]);
+   const supplement=getLegalActions(loaded.state,p.id).find(a=>a.type==='stage_attack_card'&&a.cardInstanceId!==special.instanceId)!;
+   expect(loaded.dispatchPlayerAction(p.id,{type:'stage_attack_card',cardInstanceId:special.instanceId,faceDown:false}).ok).toBe(false);
+   expect(loaded.dispatchPlayerAction(p.id,{type:'stage_attack_card',cardInstanceId:special.instanceId,faceDown:true}).ok).toBe(true);
+   expect(loaded.dispatchPlayerAction(p.id,supplement).ok).toBe(true);
+   expect(loaded.dispatchPlayerAction(p.id,{type:'confirm_staged_attack'}).ok).toBe(true);
+   expect(loaded.state.abilityRuntime!.cardState[special.instanceId]).toMatchObject({active:false,faceDown:true});
+   expect(faceDownAttackActivationForbidden(loaded.state,p.id,special.instanceId)).toBe(true);
    // Bounded legitimate replacement provenance: a new servant's native skill counts,
    // but the old servant's still-present records and the separately granted copy do not.
    const current=s.players.find(x=>x.id===p.id)!;
