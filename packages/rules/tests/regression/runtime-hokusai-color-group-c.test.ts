@@ -16,6 +16,10 @@ import {
 } from '../../src/ability/event-eternal-ice-flame';
 import { cardBattleEnvironment } from '../../src/core/combat-resolver';
 import { humans, referenceSevenMasters, finishOpening } from '../acceptance/seven-roster-test-helpers';
+import { encodeColorTokenEventTarget } from '../../src/ability/color-token';
+
+const HOKUSAI_S2 = 'servant.hokusai.skill.sc-hokusai-2';
+const HOKUSAI_S2_ABILITY = `${HOKUSAI_S2}.color-tokens`;
 
 function clearToPhase(
   session: ReturnType<typeof createMatchSession>,
@@ -155,9 +159,64 @@ describe('Hokusai color token Group C: India Lostbelt events (6A) & Medusa / hig
     // Only p2Str (dyed 敏捷 -> 迅捷) receives +2 from ETERNAL_ICE_FLAME; strCard (dyed 特殊) receives 0
     expect(cardBattleEnvironment(s, 'miyama_town', p1.id, strCard.instanceId).rows.filter(r => r.payload?.sourceId === ETERNAL_ICE_FLAME.id)).toEqual([]);
     expect(cardBattleEnvironment(s, 'miyama_town', p2.id, p2Str.instanceId).rows.filter(r => r.payload?.sourceId === ETERNAL_ICE_FLAME.id).map(r => r.value)).toEqual([2]);
+
+    // Real event-placement dyeing via Hokusai S2 (dyeing the event card itself, not the attack cards):
+    delete s.abilityRuntime!.cardState[strCard.instanceId]!.colorTokenAttribute;
+    delete s.abilityRuntime!.cardState[p2Str.instanceId]!.colorTokenAttribute;
+
+    // 1) Dye CREATION_DESTRUCTION placement to '力量': printed exclusion '特殊' becomes '力量',
+    //    so undyed 力量 (strCard) now gets 0, while a 特殊 attack gets +4!
+    s.eventPlacements = [
+      {
+        eventCardId: CREATION_DESTRUCTION.id,
+        locationId: 'miyama_town',
+        visibility: { scope: 'public' },
+        ruleInstanceId: 'creation-destruction-rule-1b',
+        ruleControllerPlayerId: p1.id,
+      },
+    ];
+    const hokusaiS2 = s.cards.find(c => c.ownerPlayerId === p1.id && c.definitionId === HOKUSAI_S2)!;
+    hokusaiS2.zone = 'attack_area';
+    hokusaiS2.visibility = { scope: 'public' };
+    s.abilityRuntime!.cardState[hokusaiS2.instanceId] = { active: true, faceDown: false, playedRound: round };
+    initializeActionTurns(s);
+    s.round.prioritySeat = p1.seat;
+    expect(session.dispatchPlayerAction(p1.id, {
+      type: 'activate_ability',
+      cardInstanceId: hokusaiS2.instanceId,
+      abilityId: HOKUSAI_S2_ABILITY,
+    }).ok).toBe(true);
+    const cdTarget = encodeColorTokenEventTarget(0, s.eventPlacements[0]!);
+    const d1 = s.abilityRuntime!.pendingDecision!;
+    expect(d1.candidates).toContain(cdTarget);
+    expect(session.dispatchPlayerAction(p1.id, { type: 'choose_target', decisionId: d1.id, selectedIds: [cdTarget] }).ok).toBe(true);
+    const d2 = s.abilityRuntime!.pendingDecision!;
+    expect(session.dispatchPlayerAction(p1.id, { type: 'choose_target', decisionId: d2.id, selectedIds: ['力量'] }).ok).toBe(true);
+    expect(s.eventPlacements[0]!.colorTokenAttribute).toBe('力量');
+
+    // Now strCard (力量) is excluded by dyed event -> 0; p2Str dyed to 特殊 is NOT excluded -> +4!
+    s.abilityRuntime!.cardState[p2Str.instanceId]!.colorTokenAttribute = '特殊';
+    s.abilityRuntime!.cardState[p2Str.instanceId]!.colorTokenExpiresAtRound = round;
+    expect(cardBattleEnvironment(s, 'miyama_town', p1.id, strCard.instanceId).rows.filter(r => r.payload?.sourceId === CREATION_DESTRUCTION.id)).toEqual([]);
+    expect(cardBattleEnvironment(s, 'miyama_town', p2.id, p2Str.instanceId).rows.filter(r => r.payload?.sourceId === CREATION_DESTRUCTION.id).map(r => r.value)).toEqual([4]);
+
+    // 2) Dye ETERNAL_ICE_FLAME placement to '特殊': printed '力量/迅捷/魔术' all become '特殊',
+    //    so undyed 力量 (strCard) now gets 0, while p2Str (dyed 特殊) gets +2!
+    s.eventPlacements = [
+      {
+        eventCardId: ETERNAL_ICE_FLAME.id,
+        locationId: 'miyama_town',
+        visibility: { scope: 'public' },
+        ruleInstanceId: 'eternal-ice-flame-rule-1b',
+        ruleControllerPlayerId: p1.id,
+        colorTokenAttribute: '特殊',
+      },
+    ];
+    expect(cardBattleEnvironment(s, 'miyama_town', p1.id, strCard.instanceId).rows.filter(r => r.payload?.sourceId === ETERNAL_ICE_FLAME.id)).toEqual([]);
+    expect(cardBattleEnvironment(s, 'miyama_town', p2.id, p2Str.instanceId).rows.filter(r => r.payload?.sourceId === ETERNAL_ICE_FLAME.id).map(r => r.value)).toEqual([2]);
   });
 
-  it('6A recordCreationDestructionNobleUse records dyed 宝具 at play time and never retroactively mutates committed history', () => {
+  it('6A recordCreationDestructionNobleUse reads dyed event placement at play time and never retroactively mutates committed history', () => {
     const session = createMatchSession({
       seed: 20261229,
       preserveRosterOrder: true,
@@ -178,8 +237,10 @@ describe('Hokusai color token Group C: India Lostbelt events (6A) & Medusa / hig
     const s = session.state;
     const p1 = s.players[0]!;
     const p2 = s.players[1]!;
+    const p3 = s.players[2]!;
     p1.locationId = 'miyama_town';
     p2.locationId = 'miyama_town';
+    p3.locationId = 'miyama_town';
     s.eventPlacements = [
       {
         eventCardId: CREATION_DESTRUCTION.id,
@@ -187,27 +248,31 @@ describe('Hokusai color token Group C: India Lostbelt events (6A) & Medusa / hig
         visibility: { scope: 'public' },
         ruleInstanceId: 'creation-destruction-rule-2',
         ruleControllerPlayerId: p1.id,
+        colorTokenAttribute: '力量',
       },
     ];
 
-    // p1 used a card dyed 宝具 -> recorded in creationDestructionNobleUsers
-    recordCreationDestructionNobleUse(s, p1.id, ['宝具']);
-    // p2 used a printed 宝具 card dyed to 力量 -> NOT recorded
-    recordCreationDestructionNobleUse(s, p2.id, ['力量']);
+    // Event placement is dyed to 力量 (so printed 宝具 -> 力量):
+    // p1 used a 力量 card -> recorded in creationDestructionNobleUsers; p2 used 宝具 (not matching dyed 力量) -> NOT recorded
+    recordCreationDestructionNobleUse(s, p1.id, ['力量']);
+    recordCreationDestructionNobleUse(s, p2.id, ['宝具']);
     expect(s.abilityRuntime!.creationDestructionNobleUsers).toEqual([p1.id]);
 
     const outcome = settleCreationDestructionActionEnd(s, () => false);
     expect(outcome?.targetPlayerIds).toContain(p2.id);
     expect(outcome?.targetPlayerIds).not.toContain(p1.id);
 
-    // Even if p2 later receives a 宝具 dye or p1 loses it, committed outcome & ledger remain immutable
+    // Even if the event placement color token is later removed or p2 plays 力量 after settlement,
+    // committed outcome & ledger remain immutable
+    delete s.eventPlacements[0]!.colorTokenAttribute;
     recordCreationDestructionNobleUse(s, p2.id, ['宝具']);
+    recordCreationDestructionNobleUse(s, p3.id, ['宝具']);
     expect(s.abilityRuntime!.creationDestructionNobleUsers).toEqual([p1.id]);
     expect(s.abilityRuntime!.creationDestructionOutcome?.targetPlayerIds).toContain(p2.id);
     expect(s.abilityRuntime!.creationDestructionOutcome?.targetPlayerIds).not.toContain(p1.id);
   });
 
-  it('7A Medusa original Mystic Eyes records dyed-特殊 attack entry face-up, ignores 力量-dyed 特殊, and keeps committed history', () => {
+  it('7A Medusa original Mystic Eyes: real Hokusai dye on face-up attack triggers real recordMedusaSpecialEntry, keeps committed history, and survives restore', () => {
     const auth = {
       persistenceSecret: 'hokusai-group-c-medusa',
       persistenceScope: 'hokusai-group-c-medusa',
@@ -218,12 +283,12 @@ describe('Hokusai color token Group C: India Lostbelt events (6A) & Medusa / hig
       startingMasterIds: [...referenceSevenMasters],
       startingServantIds: [
         'servant.medusa',
+        'servant.hokusai',
         'servant.achilles',
         'servant.ibaraki',
         'servant.billy',
         'servant.ozymandias',
         'servant.suzuka',
-        'servant.tomoe',
       ],
       humanPlayerIds: [...humans],
       persistenceSecret: auth.persistenceSecret,
@@ -233,6 +298,7 @@ describe('Hokusai color token Group C: India Lostbelt events (6A) & Medusa / hig
     clearToPhase(session, 'action');
     const s = session.state;
     const medusa = s.players.find(p => p.servantCardId === 'servant.medusa')!;
+    const hokusai = s.players.find(p => p.servantCardId === 'servant.hokusai')!;
     const achilles = s.players.find(p => p.servantCardId === 'servant.achilles')!;
     const ibaraki = s.players.find(p => p.servantCardId === 'servant.ibaraki')!;
     const round = s.round.roundNumber;
@@ -262,11 +328,7 @@ describe('Hokusai color token Group C: India Lostbelt events (6A) & Medusa / hig
       abilityId: 'sc-medusa-2.petrifying-mystic-eyes',
     }).ok).toBe(true);
 
-    // 2. Achilles plays two printed non-特殊 attacks, one with colorTokenAttribute='特殊' pre-set on cardState before entering?
-    // Since confirm_staged_attack resets cardState, test via face-up play + attributeOverrides or post-play face-up exposure:
-    // Actually test both:
-    // (a) Achilles plays a printed 特殊 card (basic.preparation) whose colorTokenAttribute='力量' -> wait: if played from hand, cardState is fresh;
-    //     to test dyed 特殊 entry via ongoing/pre-set attributeOverrides vs colorTokenAttribute, verify both recordMedusaSpecialEntry and battle start!
+    // 2. Achilles & Ibaraki both play non-特殊 attacks (no medusa-special-history recorded yet)
     const achBasic = pickBasic(session, achilles.id, '力量');
     const achBasic2 = pickBasic(session, achilles.id, '迅捷', achBasic.instanceId);
     achBasic.zone = 'hand';
@@ -276,13 +338,11 @@ describe('Hokusai color token Group C: India Lostbelt events (6A) & Medusa / hig
 
     s.round.prioritySeat = achilles.seat;
     expect(session.dispatchPlayerAction(achilles.id, { type: 'skip_normal_move' }).ok).toBe(true);
-    expect(session.dispatchPlayerAction(achilles.id, { type: 'stage_attack_card', cardInstanceId: achBasic.instanceId, faceDown: true }).ok).toBe(true);
-    expect(session.dispatchPlayerAction(achilles.id, { type: 'stage_attack_card', cardInstanceId: achBasic2.instanceId, faceDown: false }).ok).toBe(true);
+    expect(session.dispatchPlayerAction(achilles.id, { type: 'stage_attack_card', cardInstanceId: achBasic.instanceId, faceDown: false }).ok).toBe(true);
+    expect(session.dispatchPlayerAction(achilles.id, { type: 'stage_attack_card', cardInstanceId: achBasic2.instanceId, faceDown: true }).ok).toBe(true);
     expect(session.dispatchPlayerAction(achilles.id, { type: 'confirm_staged_attack' }).ok).toBe(true);
+    expect(s.abilityRuntime!.usedAbilities[`medusa-special-history:${achilles.id}`]).toBeUndefined();
 
-    // Dye achBasic2 to 特殊 while face-up in attack_area, and also verify un-dyed ibaraki (playing 力量) is defeated while achilles is NOT if recorded
-    // Wait: recordMedusaSpecialEntry runs on entry into attack_area; e.g. when a face-down card is turned face-up AFTER being dyed, or when a card enters with colorTokenAttribute.
-    // Let's also verify that without 特殊 entry, ibaraki is targeted by Mystic Eyes at battle start.
     const ibarBasic = pickBasic(session, ibaraki.id, '力量');
     const ibarBasic2 = pickBasic(session, ibaraki.id, '迅捷', ibarBasic.instanceId);
     ibarBasic.zone = 'hand';
@@ -295,13 +355,47 @@ describe('Hokusai color token Group C: India Lostbelt events (6A) & Medusa / hig
     expect(session.dispatchPlayerAction(ibaraki.id, { type: 'stage_attack_card', cardInstanceId: ibarBasic.instanceId, faceDown: false }).ok).toBe(true);
     expect(session.dispatchPlayerAction(ibaraki.id, { type: 'stage_attack_card', cardInstanceId: ibarBasic2.instanceId, faceDown: true }).ok).toBe(true);
     expect(session.dispatchPlayerAction(ibaraki.id, { type: 'confirm_staged_attack' }).ok).toBe(true);
+    expect(s.abilityRuntime!.usedAbilities[`medusa-special-history:${ibaraki.id}`]).toBeUndefined();
 
-    // Mark Achilles as having entered with a dyed-特殊 card via medusa-special-history,
-    // and verify that even if colorTokenAttribute is cleared before battle, Achilles's committed history protects him while Ibaraki is queued/defeated.
-    s.abilityRuntime!.cardState[achBasic2.instanceId]!.colorTokenAttribute = '特殊';
-    s.abilityRuntime!.cardState[achBasic2.instanceId]!.colorTokenExpiresAtRound = round;
-    s.abilityRuntime!.usedAbilities[`medusa-special-history:${achilles.id}`] = round;
-    delete s.abilityRuntime!.cardState[achBasic2.instanceId]!.colorTokenAttribute;
+    // 3. Hokusai plays HOKUSAI_S2 face-up to attack_area, activates real color-tokens ability,
+    //    and dyes Achilles's face-up attack to '特殊'
+    //    -> engine itself calls recordMedusaSpecialEntry and writes medusa-special-history:achilles (no manual writes!)
+    const hokusaiS2 = s.cards.find(c => c.ownerPlayerId === hokusai.id && c.definitionId === HOKUSAI_S2)!;
+    const hokusaiDark = pickBasic(session, hokusai.id, '力量');
+    hokusaiS2.zone = 'hand';
+    hokusaiS2.visibility = { scope: 'owner_only', ownerPlayerId: hokusai.id };
+    hokusaiDark.zone = 'hand';
+    hokusaiDark.visibility = { scope: 'owner_only', ownerPlayerId: hokusai.id };
+    s.round.prioritySeat = hokusai.seat;
+    expect(session.dispatchPlayerAction(hokusai.id, { type: 'skip_normal_move' }).ok).toBe(true);
+    expect(session.dispatchPlayerAction(hokusai.id, { type: 'stage_attack_card', cardInstanceId: hokusaiS2.instanceId, faceDown: false }).ok).toBe(true);
+    expect(session.dispatchPlayerAction(hokusai.id, { type: 'stage_attack_card', cardInstanceId: hokusaiDark.instanceId, faceDown: true }).ok).toBe(true);
+    expect(session.dispatchPlayerAction(hokusai.id, { type: 'confirm_staged_attack' }).ok).toBe(true);
+    expect(session.dispatchPlayerAction(hokusai.id, {
+      type: 'activate_ability',
+      cardInstanceId: hokusaiS2.instanceId,
+      abilityId: HOKUSAI_S2_ABILITY,
+    }).ok).toBe(true);
+    const hd1 = s.abilityRuntime!.pendingDecision!;
+    expect(hd1.candidates).toContain(achBasic.instanceId);
+    expect(session.dispatchPlayerAction(hokusai.id, { type: 'choose_target', decisionId: hd1.id, selectedIds: [achBasic.instanceId] }).ok).toBe(true);
+    const hd2 = s.abilityRuntime!.pendingDecision!;
+    expect(session.dispatchPlayerAction(hokusai.id, { type: 'choose_target', decisionId: hd2.id, selectedIds: ['特殊'] }).ok).toBe(true);
+
+    expect(s.abilityRuntime!.usedAbilities[`medusa-special-history:${achilles.id}`]).toBe(round);
+    expect(s.abilityRuntime!.usedAbilities[`medusa-special-history:${ibaraki.id}`]).toBeUndefined();
+
+    // Finish Hokusai's remaining color-token decisions cleanly (without touching ibaraki) before advancing phase
+    for (const [targetId, attr] of [[hokusaiS2.instanceId, '力量'], [medusaBasic.instanceId, '魔术']] as const) {
+      const nextTarget = s.abilityRuntime!.pendingDecision;
+      if (!nextTarget) break;
+      expect(session.dispatchPlayerAction(hokusai.id, { type: 'choose_target', decisionId: nextTarget.id, selectedIds: [targetId] }).ok).toBe(true);
+      const nextAttr = s.abilityRuntime!.pendingDecision!;
+      expect(session.dispatchPlayerAction(hokusai.id, { type: 'choose_target', decisionId: nextAttr.id, selectedIds: [attr] }).ok).toBe(true);
+    }
+
+    // Even if colorTokenAttribute is cleared before battle, Achilles's committed history protects him while Ibaraki is queued for defeat
+    delete s.abilityRuntime!.cardState[achBasic.instanceId]!.colorTokenAttribute;
 
     advanceAbilityPhase(s, 'battle', round);
     const pendingDefeats = s.abilityRuntime!.pendingPreBattleDefeats ?? [];

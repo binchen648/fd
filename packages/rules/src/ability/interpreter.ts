@@ -27701,6 +27701,9 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
                   colorTokenAttribute: normalizedChoice,
                   colorTokenExpiresAtRound: s.round.roundNumber,
                 };
+                if (validAttack && tracksMedusaOriginalEyes(s)) {
+                  recordMedusaSpecialEntry(s, targetId, targetCard.controllerPlayerId);
+                }
               }
             }
             tx.availableAttributes = tx.availableAttributes.filter(a => !sameColorTokenAttribute(a, normalizedChoice));
