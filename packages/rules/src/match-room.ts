@@ -295,7 +295,7 @@ export function validateRoomAiSeatConfig(
 
 export class MatchRoom {
   readonly roomId: string;
-  private readonly telemetrySeatIds?: string[];
+  private telemetrySeatIds: string[] | undefined;
   readonly roomName: string;
   readonly seed: number;
   private selectedEventPoolId: string;
@@ -332,9 +332,7 @@ export class MatchRoom {
   private readonly credentials = new Map<string, string>();
 
   constructor(config: MatchRoomConfig = {}, private readonly localHabits = false, traceIds?: string[]) {
-    if (traceIds?.length === 7 && new Set(traceIds).size === 7 && traceIds.every(id=>/^trace-[0-9a-f-]{36}$/.test(id))) {
-      this.telemetrySeatIds = [...traceIds];
-    }
+    this.restoreTelemetrySeats(traceIds);
     this.roomId = resolveMatchRoomId(config);
     this.seed = config.seed ?? 20260904;
     this.selectedEventPoolId = validateMatchEventPoolId(config.eventPoolId === undefined ? DEFAULT_EVENT_POOL_ID : config.eventPoolId);
@@ -400,6 +398,16 @@ export class MatchRoom {
     if (typeof token !== 'string' || !/^reconnect-v2-[0-9a-f]{64}$/.test(token)
       || this.credentials.get(clientId) !== token) throw new Error('Invalid reconnect token for client');
     this.requireClient(clientId);
+  }
+
+  telemetrySnapshot(): Pick<MatchRoomSnapshot, 'telemetrySeatIds'> {
+    return this.telemetrySeatIds ? {telemetrySeatIds:[...this.telemetrySeatIds]} : {};
+  }
+
+  restoreTelemetrySeats(ids: string[] | undefined): void {
+    // A cold-open shell has unrelated fresh IDs. Old signed snapshots must stay untracked.
+    this.telemetrySeatIds = Array.isArray(ids) && ids.length === 7 && new Set(ids).size === 7 &&
+      ids.every(id => typeof id === 'string' && /^trace-[0-9a-f-]{36}$/.test(id)) ? [...ids] : undefined;
   }
 
   restoreClients(clients: PersistedRoomClient[]): void {
@@ -885,7 +893,7 @@ export class MatchRoom {
   serializeRoom(copyReplaySnapshots = true): MatchRoomSnapshot {
     return {
       version: 1,
-      ...(this.telemetrySeatIds ? {telemetrySeatIds:[...this.telemetrySeatIds]} : {}),
+      ...this.telemetrySnapshot(),
       roomId: this.roomId,
       roomName: this.roomName,
       hostClientId: this.hostClientId,

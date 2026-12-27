@@ -283,6 +283,36 @@ export class LocalTelemetryStorage {
   private readonly primary: TelemetryStorageBackend | null;
   private readonly fallback: TelemetryStorageBackend;
   private useFallback = false;
+  private uploadPaused = false;
+
+  // Require both the IDB settings and a browser-local grant. Remove the grant
+  // first so even a failed IDB revocation stays closed after reload.
+  private grant(settings: TelemetrySettingsRecord): string {
+    return JSON.stringify([settings.playerStyleId, settings.remoteUploadEnabled, settings.onlineUploadEnabled === true]);
+  }
+
+  private async persistConsent(next: TelemetrySettingsRecord): Promise<void> {
+    this.uploadPaused = true;
+    const key = 'fd:local:telemetry-upload-grant';
+    let cleared = false;
+    try {
+      localStorage.removeItem(key);
+      cleared = true;
+    } catch { /* Still try to persist an opt-out if browser storage is blocked. */ }
+    if (!this.primary || this.useFallback) throw new Error('Persistent settings unavailable');
+    const uploading = next.remoteUploadEnabled || next.onlineUploadEnabled;
+    if (uploading && !cleared) throw new Error('Browser storage unavailable');
+    await this.primary.put(STORE_PROFILE, next);
+    if (uploading) localStorage.setItem(key, this.grant(next));
+    this.uploadPaused = false;
+  }
+
+  private hasUploadGrant(settings: TelemetrySettingsRecord): boolean {
+    if (this.uploadPaused || this.useFallback) return false;
+    try {
+      return localStorage.getItem('fd:local:telemetry-upload-grant') === this.grant(settings);
+    } catch { return false; }
+  }
 
   constructor(backend?: TelemetryStorageBackend) {
     this.fallback = createMemoryTelemetryBackend();
@@ -473,7 +503,8 @@ export class LocalTelemetryStorage {
         typeof existing.localRecordEnabled === 'boolean' &&
         typeof existing.remoteUploadEnabled === 'boolean'
       ) {
-        return existing;
+        return this.hasUploadGrant(existing) ? existing :
+          {...existing, remoteUploadEnabled:false, onlineUploadEnabled:false};
       }
       const fresh = defaults();
       await b.put(STORE_PROFILE, fresh);
@@ -494,7 +525,7 @@ export class LocalTelemetryStorage {
       onlineUploadEnabled: (patch.onlineRecordEnabled ?? current.onlineRecordEnabled === true)
         && (patch.onlineUploadEnabled ?? current.onlineUploadEnabled === true),
     };
-    await this.safeOp((b) => b.put(STORE_PROFILE, next), undefined);
+    await this.persistConsent(next);
     return next;
   }
 
@@ -534,10 +565,8 @@ export class LocalTelemetryStorage {
       onlineRecordEnabled: false,
       onlineUploadEnabled: false,
     };
-    await this.safeOp(async (b) => {
-      await b.put(STORE_PROFILE, next);
-      await b.delete(STORE_PROFILE, 'habit_profile');
-    }, undefined);
+    await this.persistConsent(next);
+    await this.primary!.delete(STORE_PROFILE, 'habit_profile');
     return next;
   }
 }

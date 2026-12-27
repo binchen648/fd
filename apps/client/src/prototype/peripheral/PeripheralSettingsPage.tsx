@@ -58,22 +58,34 @@ export function PeripheralSettingsPage({
     checked: boolean,
   ) => {
     setSavingConsent(true);
-    const next = await defaultTelemetryStorage.saveSettings({ [field]: checked });
-    setTelemetrySettings(next);
-    setSavingConsent(false);
-    if (checked && (field === 'remoteUploadEnabled' || field === 'onlineUploadEnabled')) {
-      void flushTelemetryOutbox({});
+    try {
+      const next = await defaultTelemetryStorage.saveSettings({ [field]: checked });
+      setTelemetrySettings(next);
+      setCloudMessage('');
+      if (checked && (field === 'remoteUploadEnabled' || field === 'onlineUploadEnabled')) {
+        void flushTelemetryOutbox({});
+      }
+    } catch {
+      setTelemetrySettings(await defaultTelemetryStorage.loadSettings());
+      setCloudMessage('设置保存失败，当前页面已暂停上传。请检查浏览器存储，恢复后重新确认设置。');
+    } finally {
+      setSavingConsent(false);
     }
   };
 
   const handleResetTelemetryProfile = async () => {
     setSavingConsent(true);
-    const next = await defaultTelemetryStorage.resetIdentityAndProfile();
-    setTelemetrySettings(next);
-    setSavingConsent(false);
-    setHabitMatches(0);
-    setSavedToast('已重置匿名 ID 与个人玩法画像。');
-    window.setTimeout(() => setSavedToast(null), 2400);
+    try {
+      setTelemetrySettings(await defaultTelemetryStorage.resetIdentityAndProfile());
+      setHabitMatches(0);
+      setSavedToast('已重置匿名 ID 与个人玩法画像。');
+      window.setTimeout(() => setSavedToast(null), 2400);
+    } catch {
+      setTelemetrySettings(await defaultTelemetryStorage.loadSettings());
+      setCloudMessage('重置未完成，请检查浏览器存储后重试。');
+    } finally {
+      setSavingConsent(false);
+    }
   };
 
   const [cloudMessage, setCloudMessage] = useState('');

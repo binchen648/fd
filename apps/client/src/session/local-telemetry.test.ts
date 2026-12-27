@@ -729,3 +729,19 @@ it('persists the deletion credential independently of the style and uploads only
   expect(digest).not.toBe(key);
   expect(JSON.stringify(await storage.loadSettings())).not.toContain(key!);
 });
+
+it('blocks both upload modes on failed revocation even after a reload', async () => {
+  const db = createMemoryTelemetryBackend();
+  const storage = new LocalTelemetryStorage(db);
+  const settings = await storage.saveSettings({remoteUploadEnabled:true, onlineRecordEnabled:true, onlineUploadEnabled:true});
+  await storage.putOutboxTrace({...makeValidTrace('pending'),playerStyleId:settings.playerStyleId});
+  const broken = vi.spyOn(db,'put').mockRejectedValue(new Error('write denied'));
+  await expect.soft(storage.saveSettings({remoteUploadEnabled:false})).rejects.toThrow();
+  broken.mockRestore();
+  const send = vi.fn(async()=>Response.json({acceptedIds:['pending']}));
+  for (const client of [storage, new LocalTelemetryStorage(db)]) {
+    await flushTelemetryOutbox({storage:client,isOnline:()=>true,fetchImpl:send});
+    expect.soft(await client.loadSettings()).toMatchObject({remoteUploadEnabled:false,onlineUploadEnabled:false});
+  }
+  expect(send).not.toHaveBeenCalled();
+});
