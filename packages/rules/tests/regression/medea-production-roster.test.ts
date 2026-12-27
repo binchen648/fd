@@ -2,7 +2,7 @@ import { cardManaCost, calculateCardPower } from '../../src/ability/interpreter'
 import { describe, expect, it } from 'vitest';
 import library from '../../../../data/generated/fd-playtest-v1.content-library.json';
 import { createMatchSession, restoreMatchSession } from '../../src/match-session';
-import { referenceSevenServants } from '../acceptance/seven-roster-test-helpers';
+import { finishOpening, referenceSevenMasters, referenceSevenServants } from '../acceptance/seven-roster-test-helpers';
 
 const medea = 'servant.medea';
 
@@ -12,9 +12,12 @@ describe('Medea in the generated production roster', () => {
 
     const session = createMatchSession({
       seed: 20261126,
+      preserveRosterOrder: true,
+      startingMasterIds: referenceSevenMasters,
       startingServantIds: fixedRoster,
     });
     expect(session.state.players.map(player => player.servantCardId).sort()).toEqual([...fixedRoster].sort());
+    finishOpening(session);
     const owner = session.state.players.find(player => player.servantCardId === medea)!;
     const cards = session.state.cards.filter(card => card.ownerPlayerId === owner.id);
     const skillIds = ['1', '2', 'np'].map(id => `${medea}.skill.sc-medea-${id}`);
@@ -26,7 +29,7 @@ describe('Medea in the generated production roster', () => {
     expect(restored.state.players.find(player => player.id === owner.id)?.servantCardId).toBe(medea);
   });
   it.each([[1, 14], [4, 8], [7, 2], [8, 0]])('uses B114 Construction cost and printed power in round %i', (round, expectedCost) => {
-    const session = createMatchSession({ startingServantIds: referenceSevenServants.map(id => id === 'servant.artoria-alt' ? medea : id) });
+    const session = createMatchSession({ startingMasterIds:referenceSevenMasters, preserveRosterOrder:true, startingServantIds: referenceSevenServants.map(id => id === 'servant.artoria-alt' ? medea : id) });
     const source = session.state.cards.find(card => card.definitionId === 'servant.medea.skill.sc-medea-2')!;
     session.state.round.roundNumber = round;
     expect(cardManaCost(session.state, source.instanceId)).toBe(expectedCost);

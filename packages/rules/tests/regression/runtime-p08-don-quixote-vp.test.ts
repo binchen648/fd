@@ -1,3 +1,4 @@
+import { finishOpening } from '../acceptance/seven-roster-test-helpers';
 import { expect,it } from 'vitest';
 import { createMatchSession,restoreMatchSession } from '../../src/match-session';
 import type { MatchSession } from '../../src/match-session';
@@ -12,16 +13,10 @@ it.each([['keian_ceremony',1,2],['resistance',4,-2],['banquet',3,0]] as const)(
   'P08 Don Quixote publishes the actual Adventure VP delta and only its legally exposed source (%s)',
   (eventId,printed,delta)=>{
     const m=createMatchSession({...auth,seed:20261206,preserveRosterOrder:true,
+      startingMasterIds:['master.akiha','master.ryuunosuke','master.alice','master.olga-marie','master.caules-yggdmillennia','master.fou','master.waver'],
       startingServantIds:['servant.donquixote','servant.artoriac','servant.drake','servant.achilles','servant.ereshkigal','servant.tomoe','servant.kintoki'],
       humanPlayerIds:['p1','p2','p3','p4','p5','p6','p7']});
-    for(let i=0;i<28;i++){
-      const {pendingDecision:d,responseWindows:[w]}=m.state.abilityRuntime!;
-      if(!d&&!w)break;
-      const command=d?{type:'choose_target' as const,decisionId:d.id,selectedIds:d.candidates.slice(0,d.min)}:
-        {type:'decline_this_window' as const,windowId:w!.id};
-      const out=m.dispatchPlayerAction(d?.controllerId??w!.controllerId,command);
-      expect(out.ok,JSON.stringify(out.rejection)).toBe(true);
-    }
+    finishOpening(m);
     const s=m.state;
     const source=s.cards.find(c=>c.ownerPlayerId==='p1'&&c.definitionId===skill)!;
     expect(source.zone).toBe('skill');

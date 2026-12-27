@@ -58,10 +58,11 @@ function fixedOptions(arg, trustedRoster) {
   return fixed.size === 2;
 }
 function isSharedImplementation(file, node, target) {
-  // Only these two exported helpers can construct default or intentionally random fixtures.
-  if (file !== HELPER || target !== 'createMatchSession') return false;
+  // Only these exact shared implementations construct default or deliberately random fixtures.
+  if (file !== HELPER) return false;
   for (let p = node.parent; p; p = p.parent)
-    if (ts.isFunctionDeclaration(p) && p.name) return helperFunctions.has(p.name.text);
+    if (ts.isFunctionDeclaration(p) && p.name) return target === 'createMatchSession'
+      ? helperFunctions.has(p.name.text) : target === 'createMatchRoom' && p.name.text === 'draftOfferingMaster';
   return false;
 }
 export function scanFixtureSource(file, code) {

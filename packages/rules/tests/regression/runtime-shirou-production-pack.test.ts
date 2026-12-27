@@ -1,4 +1,4 @@
-import { createPostOpeningSession, dispatch, humans, player, referenceSevenMasters } from '../acceptance/seven-roster-test-helpers';
+import { createPostOpeningSession, createRandomRosterSession, dispatch, humans, player, referenceSevenMasters } from '../acceptance/seven-roster-test-helpers';
 import { expect,it } from 'vitest';
 import content from '../../../../data/generated/fd-playtest-v1.content-library.json';
 import { createMatchSession,restoreMatchSession } from '../../src/match-session';
@@ -13,13 +13,17 @@ it.each(['event-set.moon_holy_grail','event-set.witch_on_the_holy_night','event-
  expect(profile[0]?.initialMana).toBe(2);
  expect(content.rules.fallbackCommandSpells[master]).toBeUndefined();
  expect((content.rules.cards as Record<string, { cardType?: string }>)[seal]?.cardType).toBe('command_spell');
- let g: ReturnType<typeof createMatchSession> | undefined;
- for (let seed = 1; seed <= 200; seed++) {
-  const candidate = createMatchSession({...auth,eventPoolId,seed,humanPlayerIds:['p1']});
-  if (candidate.state.players[0]?.masterCardId === master) { g = candidate; break; }
+ // Eligibility still uses the real production random roster; the seal and VP
+ // scenario uses the historical exact seed/seat roster, not today's random pool.
+ let drawn=false;
+ for(let seed=1;seed<=200;seed++){
+  const candidate=createRandomRosterSession({...auth,eventPoolId,seed,humanPlayerIds:['p1']});
+  if(candidate.state.players[0]?.masterCardId===master){drawn=true;break;}
  }
- expect(g).toBeDefined();
- g = g!;
+ expect(drawn).toBe(true);
+ const g=createMatchSession({...auth,eventPoolId,seed:25,preserveRosterOrder:true,humanPlayerIds:['p1'],
+   startingMasterIds:[master,'master.alice','master.sieg','master.iliya','master.araya','master.zouken','master.akiha'],
+   startingServantIds:['servant.boudica','servant.carmilla','servant.achilles','servant.brynhildr','servant.kinggil','servant.angra','servant.ishtar']});
  expect(g.pairings).toHaveLength(7);
  expect(new Set(g.pairings.map(p=>p.master.id)).size).toBe(7);
  expect(g.state.players[0]?.masterCardId).toBe(master);

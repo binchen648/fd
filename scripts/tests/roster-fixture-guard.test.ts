@@ -25,6 +25,12 @@ describe('fixed-roster fixture contract', () => {
       createRandomRosterSession({seed:9}); finishOpening(session);`)).toEqual([]);
     expect(scan(`createMatchSession({startingMasterIds: undefined, startingServantIds: servants})`)).toHaveLength(1);
   });
+  it('allows bounded real draft construction only in the exact shared helper, not a same-named local wrapper', () => {
+    const code = "function draftOfferingMaster() { return createMatchRoom({seed:1,emptySeats:true}); }";
+    expect(scanFixtureSource('packages/rules/tests/acceptance/seven-roster-test-helpers.ts',code)).toEqual([]);
+    expect(scan(code)).toHaveLength(1);
+    expect(scanFixtureSource('packages/rules/tests/acceptance/seven-roster-test-helpers.ts',"function arbitrary() { return createMatchRoom({seed:1}); }")).toHaveLength(1);
+  });
   it('rejects incomplete legacy opening helpers', () => {
     expect(scan(`afterKiritsuguSetup(session); afterRoomKiritsuguSetup(room);`).map(h=>h.category))
       .toEqual(['partial-opening','partial-opening']);

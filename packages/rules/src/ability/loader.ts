@@ -1,3 +1,5 @@
+import { isTokiomiBurnCandidate, validTokiomiBurnAbility, TOKIOMI_BURN_AWARD, TOKIOMI_BURN_UPGRADE } from './tokiomi-burn-contracts';
+import { isPublicToolCandidate, publicToolOperation } from './tokiomi-contracts';
 import { isOpeningDeckProvisionCandidate, isOpeningDeckProvisionForSource } from './kuzuki-contracts';
 import { KUZUKI_ASC, KUZUKI_GRANT, KUZUKI_PURGE, KUZUKI_QUICK, KUZUKI_SNAKE, isKuzukiHandGrantCandidate, isKuzukiHandGrant, isKuzukiGrantPolicy, isKuzukiPurge, isKuzukiQuick, isKuzukiProviderCondition } from './kuzuki-contracts';
 import { node, nodes, str } from './authoring-value-readers';
@@ -1078,7 +1080,7 @@ OPPONENT_CARD_ZONE_PROTECTION,
   'controller_used_command_spell_this_round',
 
   // Phase 3A resolution/data-flow infrastructure
-  'provision_on_public_display','bind_training_cover','sion_moon_restart','sion_train_moon','sion_train_class_ex','sion_release_low_experience','sion_territory_tick','sion_territory_reward','sion_hunt_destination','sion_berserk_remove','sion_abyss_discard','sion_aether_resolution','sion_temporary_ruler_seal','sion_gym_basic_power','sion_gym_experience','sion_gym_train','sion_cafeteria_mana','sion_library_gain','sion_library_train', 'remove_advantage_position', 'noop', 'fail_invariant', 'install_rule_override', 'provision_skill_cards',
+  'provision_on_public_display','bind_training_cover','sion_moon_restart','sion_train_moon','sion_train_class_ex','sion_release_low_experience','sion_territory_tick','sion_territory_reward','sion_hunt_destination','sion_berserk_remove','sion_abyss_discard','sion_aether_resolution','sion_temporary_ruler_seal','sion_gym_basic_power','sion_gym_experience','sion_gym_train','sion_cafeteria_mana','sion_library_gain','sion_library_train', 'remove_advantage_position', 'noop', 'fail_invariant', 'install_rule_override', 'provision_skill_cards', 'public_tool_v1', TOKIOMI_BURN_AWARD, TOKIOMI_BURN_UPGRADE,
   // FB2-27 Ruler seal relationship subsystem
   'share_attack_mana_cost', 'grant_ruler_seals', 'ruler_copy_steal_guard', 'use_ruler_seal', 'move_to_recon_gain_if_moved','unspent_combat_alternative','draw_into_facedown_attack','mark_colocated_opponents','arm_winner_ruler_seal','grant_winner_ruler_seal','armed_ruler_seal_winner_available','transfer_held_ruler_seals', 'eliminated_event_player_holds_ruler_seals', 'held_ruler_seals_at_least', 'least_ruler_binding_count', 'bound_by_controller_ruler_seal',
   // FB2-28 event-rule executable bridge
@@ -2126,7 +2128,8 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
         issue(path, 'Invalid opponent card-zone protection modifier', abilityId);
       }
       const commanderNode = containsCommanderLifecyclePrivilegedNode({ type: n.type }) || isDefinitionSetActiveCardCountAtLeastCondition(n);
-      for (const key of Object.keys(n)) if (!mechanicKeys.has(key) && !(key === 'cards' && n.type === 'seed_attached_supply') &&
+      for (const key of Object.keys(n)) if (!mechanicKeys.has(key) &&
+          !(n.type===TOKIOMI_BURN_UPGRADE&&['costBonus','powerBonus','penaltyPerMark','removeManaCost'].includes(key)) && !(key === 'cards' && n.type === 'seed_attached_supply') &&
           !isBeastSourcingType(n) && !(['source_bound_definition_persistence_override','logical_day_definition_play_override'].includes(str(n.type)) &&
             ['targetDefinitionId','cycleKey','day','requirementType','requirementValue','ignorePerGamePlayLimit','grantResidual'].includes(key)) &&
           !isLogicalDayAwakenEffect(n) && !isLogicalDayAwakeSettlementEffect(n) && !isLogicalDayInitializer(n) && !isLogicalDayBoundaryEffect(n) && !isLogicalDayResetEffect(n) && !isLogicalDayJoinEffect(n) && !isLogicalDayCounterEffect(n) && !isLogicalDayCondition(n) &&
@@ -3550,6 +3553,10 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
         ruleModifiers: nodes(a.ruleModifiers), creates: nodes(a.creates), lifecycle,
         responseWindow: { ...response, order: 'turn_order', passBehavior: 'decline_this_window' },
         limit, visibility: node(a.visibility), execution: { mode: mode as ExecutionMode, allowedOperations: allowed } };
+      if (isTokiomiBurnCandidate(candidateAbility) && !validTokiomiBurnAbility(candidateAbility,cardId))
+        issue('effects', 'Invalid exact Tokiomi Burn source or ability', id);
+      if (isPublicToolCandidate(candidateAbility) && !publicToolOperation(candidateAbility,cardId))
+        issue('publicTool.gateway','Invalid exact public tool declaration',id);
       if (isOpeningDeckProvisionCandidate(candidateAbility) && !isOpeningDeckProvisionForSource(candidateAbility,cardId))
         issue('openingDeck.gateway','Invalid Kuzuki opening deck provisioning shape',id);
       if (isKuzukiHandGrantCandidate(candidateAbility) && (cardId!==KUZUKI_SNAKE || !isKuzukiHandGrant(candidateAbility)))

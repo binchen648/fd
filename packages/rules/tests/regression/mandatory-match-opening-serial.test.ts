@@ -16,7 +16,11 @@ const bullet='master.kiritsugu.deck.origin-bullet';
 const gameStart={id:'match-session-game-start',type:'game_start'} as const;
 
 function fixture(reverse: boolean, train: boolean, automatic=false) {
-  const room=createMatchSession({seed:17,humanPlayerIds:['p1','p2','p3','p4','p5','p6','p7']});
+  const room=createMatchSession({seed:17,preserveRosterOrder:true,
+    // The exact historical seed roster supplies the pre-fixture genesis state and native p3 skill set.
+    startingMasterIds:['master.waver','master.bazett','master.shinji','master.zouken','master.olga-marie','master.fou','master.kiritsugu'],
+    startingServantIds:['servant.bradamante','servant.musashi','servant.cu','servant.corday','servant.emiya-alt','servant.okita','servant.melusine'],
+    humanPlayerIds:['p1','p2','p3','p4','p5','p6','p7']});
   const s=room.state;
   const pack=s.abilityRuntime!.pack;
   const {cards}=loadAuthoringJson({...archive,cards:[archive.cards[0],archive.cards[2]]});
