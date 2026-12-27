@@ -3390,9 +3390,11 @@ function orderedCardPowerModifiers(s: GameState, source: CardInstance, battleMod
   }
   if(source.zone==='attack_area' && active(s,source.instanceId) && !r.cardState[source.instanceId]?.faceDown && isAttack(definition(s,source.instanceId))){
     for(const src of s.cards.filter(c=>c.definitionId==='servant.saitou.skill.sc-saitou-3'&&c.controllerPlayerId!==owner)){
-      for(const attr of saitouFlagEffectiveAttributes(s, src.instanceId)){
-        if(r.abilityUsage['unmatched-basic:'+src.instanceId+':'+src.controllerPlayerId+':'+attr]!==s.round.roundNumber) continue;
-        if(!getEffectiveCardAttributes(s,source.instanceId).some(a => sameColorTokenAttribute(a, attr)) ||
+      const prefix='unmatched-basic:'+src.instanceId+':'+src.controllerPlayerId+':';
+      for(const [usageKey,usageRound] of Object.entries(r.abilityUsage)){
+        if(usageRound!==s.round.roundNumber||!usageKey.startsWith(prefix)) continue;
+        const attr=usageKey.slice(prefix.length);
+        if(!attr||!getEffectiveCardAttributes(s,source.instanceId).some(a => sameColorTokenAttribute(a, attr)) ||
           !selectorPlayerIds(s,context(s,src.instanceId,''),'engaged_opponents_same_battlefield')?.includes(owner)) continue;
         const mine=activeBasicDefinitions(s,src.controllerPlayerId,attr),theirs=activeBasicDefinitions(s,owner,attr);
         if(!mine.size||[...theirs].some(id=>mine.has(id)))continue;
@@ -4265,7 +4267,9 @@ function slotAdvance(s:GameState,ctx:EffectContext):void{
   if(reward==='mana')resolveEffect(s,ctx,{type:'adjust_mana',amount:1});
   else {const power=r.roundTotalPowerAdjustments;if(power.round!==s.round.roundNumber)reject('invalid_state','Round power adjustment ledger is stale');power.byPlayer[row.actor]=(power.byPlayer[row.actor]??0)+2;}
  }
- if(row.won.length===3&&row.won.every(v=>v===row.won[0]))resolveEffect(s,ctx,{type:'adjust_victory_points',amount:3});
+ const rewardCounts=new Map<SlotReward,number>();
+ for(const v of row.won)rewardCounts.set(v,(rewardCounts.get(v)??0)+1);
+ if([...rewardCounts.values()].some(n=>n>=3))resolveEffect(s,ctx,{type:'adjust_victory_points',amount:3});
  delete modeState(s).bbSlotRoll;
 }
 function moonEventPairs(s:GameState,ctx:EffectContext):string[]{

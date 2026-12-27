@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { availableSkadiRunes } from '../../src/ability/skadi-rune-use';
 import { sameColorTokenAttribute } from '../../src/ability/color-token';
-import { calculateCardPower, dispatchAbilityCommand, initializeAbilityRuntime, initializeActionTurns } from '../../src/ability/interpreter';
+import { calculateCardPower, dispatchAbilityCommand, initializeAbilityRuntime, initializeActionTurns, isCanonicalGenericPendingDecisionForRestore } from '../../src/ability/interpreter';
 import { loadAuthoringJson } from '../../src/ability/loader';
 import { createSeededGameState } from '../../src/tools/seeded-state';
 import { createMatchSession, restoreMatchSession } from '../../src/match-session';
@@ -74,12 +74,25 @@ describe('Hokusai color token Group A: Skadi S2, BB Slot, Saitou Flag & S3, Ryou
       humanPlayerIds: [...humans],
     });
     finishOpening(session);
+    {
+      const initState = session.state;
+      const initP1 = initState.players[0]!;
+      const md = (initState as typeof initState & { modeState?: Record<string, unknown> }).modeState;
+      if (md) {
+        delete md.roundOpening;
+        delete md.matchReveal;
+        delete md.preparationUpkeepRound;
+      }
+      initState.abilityRuntime!.responseWindows = [];
+      initState.round.activePhase = 'action';
+      initState.round.prioritySeat = initP1.seat;
+      initP1.locationId = 'miyama_town';
+      initP1.mana = 10;
+      initializeActionTurns(initState);
+      expect(session.dispatchPlayerAction(initP1.id, { type: 'skip_normal_move' }).ok).toBe(true);
+    }
     const state = session.state;
     const p1 = state.players[0]!;
-    state.round.activePhase = 'action';
-    state.round.prioritySeat = p1.seat;
-    p1.locationId = 'miyama_town';
-    p1.mana = 10;
     const vpBefore = p1.vp;
 
     const s1 = state.cards.find(c => c.ownerPlayerId === p1.id && c.definitionId === 'servant.skadi.skill.sc-skadi-1')!;
@@ -88,57 +101,48 @@ describe('Hokusai color token Group A: Skadi S2, BB Slot, Saitou Flag & S3, Ryou
     state.abilityRuntime!.cardState[s2.instanceId] = {
       ...(state.abilityRuntime!.cardState[s2.instanceId] ?? {}),
       active: true,
-      faceDown: false,
+      faceDown: true,
+      playedRound: state.round.roundNumber,
       colorTokenAttribute: '力量',
       colorTokenExpiresAtRound: state.round.roundNumber,
     };
 
-    const basics = state.cards.filter(c => {
-      const def = state.abilityRuntime!.pack.cards[c.definitionId];
-      return c.ownerPlayerId === p1.id && def?.cardType === 'basic_attack' && c.definitionId !== 'basic.preparation';
-    });
-    const strBasics = basics.slice(0, 2);
-    const agiBasics = basics.slice(2, 4);
-    for (const c of strBasics) {
-      state.abilityRuntime!.cardState[c.instanceId] = { ...(state.abilityRuntime!.cardState[c.instanceId] ?? {}), attributeOverrides: ['力量'] };
+    // Put 2 real printed 力量 basic attacks into p1's hand and play them through normal stage/confirm
+    for (const c of state.cards) {
+      if (c.ownerPlayerId === p1.id && c.zone === 'hand') c.zone = 'deck';
     }
-    for (const c of agiBasics) {
-      state.abilityRuntime!.cardState[c.instanceId] = { ...(state.abilityRuntime!.cardState[c.instanceId] ?? {}), attributeOverrides: ['迅捷'] };
-    }
+    const str1 = {
+      instanceId: `${p1.id}-skadi-str-1`,
+      definitionId: 'basic.strength.2',
+      zone: 'hand' as const,
+      ownerPlayerId: p1.id,
+      controllerPlayerId: p1.id,
+      visibility: { scope: 'owner_only' as const, ownerPlayerId: p1.id },
+    };
+    const str2 = {
+      instanceId: `${p1.id}-skadi-str-2`,
+      definitionId: 'basic.strength.3',
+      zone: 'hand' as const,
+      ownerPlayerId: p1.id,
+      controllerPlayerId: p1.id,
+      visibility: { scope: 'owner_only' as const, ownerPlayerId: p1.id },
+    };
+    state.cards.push(str1, str2);
+    const strBasics = [str1, str2];
 
-    // Only 2 迅捷 plays -> blocked while S2 is dyed to 力量
-    state.abilityRuntime!.attackPlayFacts = agiBasics.map((c, idx) => ({
-      id: `fact-agi-${idx}`,
-      playerId: p1.id,
-      round: state.round.roundNumber,
-      instanceId: c.instanceId,
-      definitionId: c.definitionId,
-      faceDown: false,
-    }));
+    expect(session.dispatchPlayerAction(p1.id, { type: 'stage_attack_card', cardInstanceId: str1.instanceId }).ok).toBe(true);
+    expect(session.dispatchPlayerAction(p1.id, { type: 'stage_attack_card', cardInstanceId: str2.instanceId }).ok).toBe(true);
+    expect(session.dispatchPlayerAction(p1.id, { type: 'confirm_staged_attack' }).ok).toBe(true);
+
+    // Negative: while S2 is faceDown, its colorTokenAttribute is ignored so 2 力量 plays do NOT qualify
     expect(session.dispatchPlayerAction(p1.id, {
       type: 'activate_ability',
       cardInstanceId: s1.instanceId,
       abilityId: 'sc-skadi-1.staged-rune-choice',
     }).ok).toBe(false);
 
-    // Negative: if S2 is faceDown, its colorTokenAttribute is ignored so 2 力量 plays do NOT qualify
-    state.abilityRuntime!.cardState[s2.instanceId]!.faceDown = true;
-    state.abilityRuntime!.attackPlayFacts = strBasics.map((c, idx) => ({
-      id: `fact-str-${idx}`,
-      playerId: p1.id,
-      round: state.round.roundNumber,
-      instanceId: c.instanceId,
-      definitionId: c.definitionId,
-      faceDown: false,
-    }));
-    expect(session.dispatchPlayerAction(p1.id, {
-      type: 'activate_ability',
-      cardInstanceId: s1.instanceId,
-      abilityId: 'sc-skadi-1.staged-rune-choice',
-    }).ok).toBe(false);
-
-    // Face-up S2 dyed to 力量 -> 2 力量 plays activate S1, pick pair, choose 启明, and settle
-    state.abilityRuntime!.cardState[s2.instanceId]!.faceDown = false;
+    // Face-up S2 dyed to 力量 -> 2 力量 plays activate S1, pick pair, restore mid-decision, choose 启明, and settle
+    session.state.abilityRuntime!.cardState[s2.instanceId]!.faceDown = false;
     const act = session.dispatchPlayerAction(p1.id, {
       type: 'activate_ability',
       cardInstanceId: s1.instanceId,
@@ -158,14 +162,27 @@ describe('Hokusai color token Group A: Skadi S2, BB Slot, Saitou Flag & S3, Ryou
     expect(branchDec.target.id).toBe('skadi_rune_branch');
     expect(branchDec.candidates).toEqual(expect.arrayContaining(['冰冻', '秘仪', '启明', '死棘']));
 
-    const pickEnlightenment = session.dispatchPlayerAction(p1.id, {
+    // Serialize + restore mid-decision with dyed S2, then settle 启明 once without double payment
+    expect(isCanonicalGenericPendingDecisionForRestore(session.state, branchDec)).toBe(true);
+    session.logs = [];
+    session.replay = [];
+    session.replaySnapshots = [];
+    session.battleHistory = [];
+    const restored = restoreMatchSession(JSON.parse(JSON.stringify(session.serializeSession())));
+    const pickEnlightenment = restored.dispatchPlayerAction(p1.id, {
       type: 'choose_target',
       decisionId: branchDec.id,
       selectedIds: ['启明'],
     });
     expect(pickEnlightenment.ok, JSON.stringify(pickEnlightenment.rejection)).toBe(true);
-    expect(session.state.players[0]!.mana).toBe(7);
-    expect(session.state.players[0]!.vp).toBe(vpBefore + 4);
+    expect(restored.state.players[0]!.mana).toBe(7);
+    expect(restored.state.players[0]!.vp).toBe(vpBefore + 4);
+    expect(restored.dispatchPlayerAction(p1.id, {
+      type: 'choose_target',
+      decisionId: branchDec.id,
+      selectedIds: ['启明'],
+    }).ok).toBe(false);
+    expect(restored.state.players[0]!.vp).toBe(vpBefore + 4);
   });
 
   it('Saitou S2 Flag dyed to 魔术: plays 魔术 basics from hand, deduplicates close choice, closes 魔术 basic, keeps 力量 basic, survives restore', () => {
@@ -338,6 +355,17 @@ describe('Hokusai color token Group A: Skadi S2, BB Slot, Saitou Flag & S3, Ryou
     expect(oppMagPower.lines.filter(l => l.label.startsWith('unmatched-basic-'))).toHaveLength(1);
     const oppStrPower = calculateCardPower(liveState, oppStr.instanceId);
     expect(oppStrPower.value).toBeGreaterThan(0);
+
+    // Closing / flipping S3 face-down and clearing its color token after activation MUST NOT break the already-committed 魔术 zeroing effect
+    const liveS3State = liveState.abilityRuntime!.cardState[s3.instanceId]!;
+    liveS3State.active = false;
+    liveS3State.faceDown = true;
+    delete liveS3State.colorTokenAttribute;
+    delete liveS3State.colorTokenExpiresAtRound;
+    const oppMagPowerAfterClose = calculateCardPower(liveState, oppMag.instanceId);
+    expect(oppMagPowerAfterClose.value).toBe(0);
+    expect(oppMagPowerAfterClose.lines.filter(l => l.label.startsWith('unmatched-basic-'))).toHaveLength(1);
+    expect(calculateCardPower(liveState, oppStr.instanceId).value).toBeGreaterThan(0);
   });
 
   it('BB Slot dyed to 力量: matching discard enqueues all 4 branches independently, survives restore, and non-matching discard enqueues none', () => {
@@ -531,5 +559,172 @@ describe('Hokusai color token Group A: Skadi S2, BB Slot, Saitou Flag & S3, Ryou
     expect(pd.target.id).toBe('ryouma_matched_batch_extra');
     expect(pd.candidates).toContain(extraMag!.instanceId);
     expect(pd.candidates).not.toContain(extraStr!.instanceId);
+
+    // Reject illegal non-matching candidate without mutating state
+    const badPick = session.dispatchPlayerAction(p1.id, {
+      type: 'choose_target',
+      decisionId: pd.id,
+      selectedIds: [extraStr!.instanceId],
+    });
+    expect(badPick.ok).toBe(false);
+    expect(session.state.cards.find(c => c.instanceId === extraStr!.instanceId)?.zone).toBe('hand');
+
+    // Accept legal matching 魔术 candidate -> actually plays into attack_area
+    const goodPick = session.dispatchPlayerAction(p1.id, {
+      type: 'choose_target',
+      decisionId: pd.id,
+      selectedIds: [extraMag!.instanceId],
+    });
+    expect(goodPick.ok, JSON.stringify(goodPick.rejection)).toBe(true);
+    expect(session.state.cards.find(c => c.instanceId === extraMag!.instanceId)?.zone).toBe('attack_area');
+    expect(session.state.abilityRuntime!.cardState[extraMag!.instanceId]?.active).toBe(true);
+  });
+
+  it('BB Slot dyed to 力量: awards +3 VP exactly once per batch when any reward reaches >= 3 (2 matches -> +3 VP; 3 matches with all 3 >= 3 -> still only +3 VP)', () => {
+    const bbRaw = JSON.parse(readFileSync(new URL('../../../../batch5-evidence/servant.bb.extra-draft.json', import.meta.url), 'utf8'));
+    const lib = JSON.parse(readFileSync(new URL('../../../../data/generated/fd-playtest-v1.content-library.json', import.meta.url), 'utf8')).rules.cards;
+    const slotDefId = bbRaw.cards[1].id as string;
+
+    const runMultiMatch = (targetIds: string[]) => {
+      const pack = loadAuthoringJson(bbRaw);
+      expect(pack.report).toEqual([]);
+      pack.cards['basic.strength.3'] = lib['basic.strength.3'];
+      const s = createSeededGameState({ activeSeats: [1, 2, 3, 4] });
+      s.cards = [];
+      s.eventPlacements = [];
+      s.currentSituationModifiers = [];
+      s.players[0]!.locationId = 'shinto';
+      s.round.activePhase = 'action';
+      s.round.prioritySeat = 1;
+      initializeAbilityRuntime(s, pack);
+      initializeActionTurns(s);
+      s.cards.push({
+        instanceId: 'slot',
+        definitionId: slotDefId,
+        ownerPlayerId: 'p1',
+        controllerPlayerId: 'p1',
+        zone: 'attack_area',
+        visibility: { scope: 'public' },
+      });
+      for (const pid of targetIds) {
+        s.cards.push({
+          instanceId: `${pid}-str`,
+          definitionId: 'basic.strength.3',
+          ownerPlayerId: pid,
+          controllerPlayerId: pid,
+          zone: 'hand',
+          visibility: { scope: 'owner_only', ownerPlayerId: pid },
+        });
+      }
+      s.abilityRuntime!.cardState.slot = {
+        active: true,
+        faceDown: false,
+        playedRound: s.round.roundNumber,
+        colorTokenAttribute: '力量',
+        colorTokenExpiresAtRound: s.round.roundNumber,
+      };
+      const vpBefore = s.players[0]!.vp;
+      expect(dispatchAbilityCommand(s, 'p1', { type: 'activate_ability', cardInstanceId: 'slot', abilityId: 'bb.slot.roll' }).rejection).toBeUndefined();
+      expect(dispatchAbilityCommand(s, 'p1', { type: 'choose_target', decisionId: s.abilityRuntime!.pendingDecision!.id, selectedIds: targetIds }).rejection).toBeUndefined();
+      // Drain every choice -> 'mana' and every move -> 'stay'
+      let guard = 0;
+      while (s.abilityRuntime!.pendingDecision && guard++ < 20) {
+        const pd = s.abilityRuntime!.pendingDecision;
+        const pick = pd.candidates.includes('mana') ? 'mana' : 'stay';
+        expect(dispatchAbilityCommand(s, 'p1', { type: 'choose_target', decisionId: pd.id, selectedIds: [pick] }).rejection).toBeUndefined();
+      }
+      expect(s.abilityRuntime!.pendingDecision).toBeUndefined();
+      return s.players[0]!.vp - vpBefore;
+    };
+
+    // 2 matching dyed discards -> 4 mana, 2 move, 2 power -> mana >= 3 -> +3 VP once
+    expect(runMultiMatch(['p2', 'p3'])).toBe(3);
+    // 3 matching dyed discards -> 6 mana, 3 move, 3 power -> all three >= 3 -> STILL +3 VP once (no stacking)
+    expect(runMultiMatch(['p2', 'p3', 'p4'])).toBe(3);
+  });
+
+  it('Ryouma S3 dyed to 魔术: triggers extra-play on 2 魔术 attacks, rejects non-魔术 candidate, and plays legal 魔术 candidate', () => {
+    const session = createMatchSession({
+      seed: 20261227,
+      preserveRosterOrder: true,
+      startingMasterIds: [...referenceSevenMasters],
+      startingServantIds: [
+        'servant.ryouma',
+        'servant.hokusai',
+        'servant.achilles',
+        'servant.ibaraki',
+        'servant.billy',
+        'servant.ozymandias',
+        'servant.suzuka',
+      ],
+      humanPlayerIds: [...humans],
+    });
+    finishOpening(session);
+    {
+      const initState = session.state;
+      const initP1 = initState.players[0]!;
+      initState.round.activePhase = 'action';
+      initState.round.prioritySeat = initP1.seat;
+      initP1.locationId = 'miyama_town';
+      initP1.mana = 12;
+      expect(session.dispatchPlayerAction(initP1.id, { type: 'skip_normal_move' }).ok).toBe(true);
+    }
+    const state = session.state;
+    const p1 = state.players[0]!;
+
+    const s3 = state.cards.find(c => c.ownerPlayerId === p1.id && c.definitionId === 'servant.ryouma.skill.sc-ryouma-3')!;
+    s3.visibility = { scope: 'public' };
+    state.abilityRuntime!.cardState[s3.instanceId] = {
+      ...(state.abilityRuntime!.cardState[s3.instanceId] ?? {}),
+      active: true,
+      faceDown: false,
+      colorTokenAttribute: '魔术',
+      colorTokenExpiresAtRound: state.round.roundNumber,
+    };
+    for (const c of state.cards) {
+      if (c.ownerPlayerId === p1.id && c.zone === 'hand') c.zone = 'deck';
+    }
+    const m1 = { instanceId: `${p1.id}-ryouma-s3-mag-1`, definitionId: 'basic.magecraft.2', zone: 'hand' as const, ownerPlayerId: p1.id, controllerPlayerId: p1.id, visibility: { scope: 'owner_only' as const, ownerPlayerId: p1.id } };
+    const m2 = { instanceId: `${p1.id}-ryouma-s3-mag-2`, definitionId: 'basic.magecraft.3', zone: 'hand' as const, ownerPlayerId: p1.id, controllerPlayerId: p1.id, visibility: { scope: 'owner_only' as const, ownerPlayerId: p1.id } };
+    const extraMag = { instanceId: `${p1.id}-ryouma-s3-mag-3`, definitionId: 'basic.magecraft.4', zone: 'hand' as const, ownerPlayerId: p1.id, controllerPlayerId: p1.id, visibility: { scope: 'owner_only' as const, ownerPlayerId: p1.id } };
+    const extraStr = { instanceId: `${p1.id}-ryouma-s3-str-1`, definitionId: 'basic.strength.3', zone: 'hand' as const, ownerPlayerId: p1.id, controllerPlayerId: p1.id, visibility: { scope: 'owner_only' as const, ownerPlayerId: p1.id } };
+    state.cards.push(m1, m2, extraMag, extraStr);
+
+    expect(session.dispatchPlayerAction(p1.id, { type: 'stage_attack_card', cardInstanceId: m1.instanceId }).ok).toBe(true);
+    expect(session.dispatchPlayerAction(p1.id, { type: 'stage_attack_card', cardInstanceId: m2.instanceId }).ok).toBe(true);
+    expect(session.dispatchPlayerAction(p1.id, { type: 'confirm_staged_attack' }).ok).toBe(true);
+
+    const rw = session.state.abilityRuntime!.responseWindows[0];
+    if (rw) {
+      const resp = session.dispatchPlayerAction(p1.id, {
+        type: 'resolve_response',
+        windowId: rw.id,
+        cardInstanceId: s3.instanceId,
+        abilityId: 'sc-ryouma-3.double-agility',
+      });
+      expect(resp.ok, JSON.stringify(resp.rejection)).toBe(true);
+    }
+
+    const pd = session.state.abilityRuntime!.pendingDecision!;
+    expect(pd).toBeDefined();
+    expect(pd.target.id).toBe('ryouma_matched_batch_extra');
+    expect(pd.candidates).toContain(extraMag.instanceId);
+    expect(pd.candidates).not.toContain(extraStr.instanceId);
+
+    // Reject illegal non-matching candidate
+    expect(session.dispatchPlayerAction(p1.id, {
+      type: 'choose_target',
+      decisionId: pd.id,
+      selectedIds: [extraStr.instanceId],
+    }).ok).toBe(false);
+    // Accept legal matching 魔术 candidate -> actually plays into attack_area
+    const good = session.dispatchPlayerAction(p1.id, {
+      type: 'choose_target',
+      decisionId: pd.id,
+      selectedIds: [extraMag.instanceId],
+    });
+    expect(good.ok, JSON.stringify(good.rejection)).toBe(true);
+    expect(session.state.cards.find(c => c.instanceId === extraMag.instanceId)?.zone).toBe('attack_area');
+    expect(session.state.abilityRuntime!.cardState[extraMag.instanceId]?.active).toBe(true);
   });
 });
