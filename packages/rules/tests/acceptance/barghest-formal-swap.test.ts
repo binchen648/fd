@@ -1,12 +1,12 @@
+import { createHistoricalFixtureSession } from "./seven-roster-test-helpers";
 import { advanceAbilityPhase } from '../../src/ability/interpreter';
 import { hasSakuraCorruptedChalice } from '../../src/ability/sakura-master';
 import { createAiPublicMemory, HeuristicPolicy } from '../../src/ai';
 import { referenceSevenMasters } from './seven-roster-test-helpers';
 import { expect, it } from 'vitest';
 import { createMatchSession,restoreMatchSession } from '../../src/match-session';
-import { afterKiritsuguSetup } from '../../src/__tests__/kiritsugu-fixture-opening';
 function setup(mana:number,both=false,kayneth=false,chalice=false) {
- const m=afterKiritsuguSetup(createMatchSession({...(kayneth?{startingMasterIds:referenceSevenMasters,preserveRosterOrder:true}:{}),startingServantIds:['servant.barghest','servant.artoriac','servant.drake','servant.achilles','servant.tomoe','servant.kintoki','servant.euryale'],seed:20260907,humanPlayerId:'p1',humanPlayerIds:['p1','p2']}));
+ const m=createHistoricalFixtureSession({...(kayneth?{startingMasterIds:referenceSevenMasters,preserveRosterOrder:true}:{}),startingServantIds:['servant.barghest','servant.artoriac','servant.drake','servant.achilles','servant.tomoe','servant.kintoki','servant.euryale'],seed:20260907,humanPlayerId:'p1',humanPlayerIds:['p1','p2']});
  const s=m.state;
  if(chalice){
    expect(s.players[0]!.masterCardId).toBe('master.sakura');

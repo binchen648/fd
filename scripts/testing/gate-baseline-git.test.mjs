@@ -11,6 +11,8 @@ const cli = fileURLToPath(new URL('./gate-baseline-diff.mjs', import.meta.url));
 const manifest = 'packages/rules/tests/regression/gate-ast-guard-baseline.json';
 const colorManifest = 'packages/rules/tests/regression/color-token-attribute-guard-baseline.json';
 const printedManifest = 'packages/rules/tests/regression/event-printed-reward-guard-baseline.json';
+const fixtureManifest = 'scripts/tests/roster-fixture-guard-baseline.json';
+const fixtureRow = {file:'packages/rules/tests/example.test.ts',scope:'old scenario',category:'unfixed-roster',expression:'createMatchSession ( { seed : 1 } )',count:1,baselineLine:1};
 const row = { file:'ability/old.ts', function:'oldGate', category:'face-state', normalizedExpression:'! c . faceDown',
   status:'legacy_debt', reason:'old physical check', count:1 };
 const verified = { ...row, file:'ability/new.ts', status:'verified_allow' };
@@ -28,6 +30,7 @@ test('actual merge-base, immutable Git objects, move proof, shallow and unavaila
   const oldPath='packages/rules/src/ability/old.ts', newPath='packages/rules/src/ability/new.ts';
   write(colorManifest,'[]');
   write(printedManifest,'[]');
+  write(fixtureManifest, JSON.stringify([fixtureRow]));
   write(oldPath,'function oldGate(c: Card) {return !c.faceDown;}\n');
   const fork = commit([row]);
   git('checkout','-qb','candidate');
@@ -143,6 +146,20 @@ test('actual merge-base, immutable Git objects, move proof, shallow and unavaila
   const noOldManifest=run(repo,rewardMissing,rewardMissing);
   assert.equal(noOldManifest.status,1);
   assert.match(noOldManifest.stderr,/Missing baseline:.*event-printed-reward/);
+  // Fixture inventory debt may shrink, but no new callsite or increased count.
+  git('checkout','-qb','fixture-roster-policy',fork);
+  write(fixtureManifest,'[]');
+  const fixtureShrink=commit([]);
+  assert.equal(run(repo,fork,fixtureShrink).status,0);
+  write(fixtureManifest,JSON.stringify([{...fixtureRow,count:2}]));
+  const fixtureGrowth=commit([]);
+  assert.equal(run(repo,fork,fixtureGrowth).status,1);
+  assert.match(run(repo,fork,fixtureGrowth).stderr,/roster-fixture.*only decrease/);
+  write(fixtureManifest,JSON.stringify([{...fixtureRow,scope:'new scenario'}]));
+  const fixtureReplacement=commit([]);
+  assert.equal(run(repo,fork,fixtureReplacement).status,1);
+  git('rm','--',fixtureManifest);
+  assert.equal(run(repo,fork,commit([])).status,1);
   git('checkout','--orphan','unrelated-history');
   write('unrelated','independent root');
   const isolated=commit([dest]);

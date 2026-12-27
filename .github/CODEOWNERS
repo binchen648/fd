@@ -15,3 +15,7 @@
 /package-lock.json @binchen648
 /vitest.config.ts @binchen648
 /scripts/tests/gate-baseline-diff.test.ts @binchen648
+/scripts/tests/roster-fixture-guard.test.ts @binchen648
+/packages/rules/tests/acceptance/seven-roster-test-helpers.ts @binchen648
+/e2e/support/fixed-roster-fixture.ts @binchen648
+/packages/rules/tests/ai/roster-coverage.test.ts @binchen648

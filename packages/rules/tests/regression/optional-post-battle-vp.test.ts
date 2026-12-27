@@ -1,6 +1,6 @@
+import { createHistoricalFixtureSession } from "../acceptance/seven-roster-test-helpers";
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { afterKiritsuguSetup } from '../../src/__tests__/kiritsugu-fixture-opening';
 import * as rules from '../../src/index';
 
 const cases = [
@@ -19,9 +19,9 @@ const eventId = 'battle-phase:1:battle:shinto:1:result';
 const participants = ['p1', 'p2', 'p3'];
 
 function setup(test: Scenario, active = true, faceDown = false) {
-  const session = afterKiritsuguSetup(rules.createMatchSession({
+  const session = createHistoricalFixtureSession({
     ...persistence, seed: 20260904, humanPlayerId: 'p1', humanPlayerIds: ['p1', 'p2'],
-  }));
+  });
   const { state } = session;
   const pack = rules.loadAuthoringJson(JSON.parse(readFileSync('data/authoring/servants/' + test.file, 'utf8')));
   expect(pack.report).toEqual([]);

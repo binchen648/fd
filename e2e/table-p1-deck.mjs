@@ -1,3 +1,4 @@
+import {historicalFixtureRoster,finishOpeningMatchRoom} from './support/fixed-roster-fixture.ts';
 import assert from 'node:assert/strict';
 import {createMatchServer} from '../apps/server/src/match-server.ts';
 import {createServer} from 'vite';
@@ -7,12 +8,13 @@ import {chromium} from 'playwright';
 const server = createMatchServer();
 const port = await server.listen(0);
 const id = 'p1-deck-audit';
-server.hub.createRoom({roomId:id,hostClientId:'owner',seed:20260904});
+server.hub.createRoom(historicalFixtureRoster({roomId:id,hostClientId:'owner',seed:20260904}));
 const room = server.hub.getRoom(id);
 room.joinRoom({clientId:'peer',displayName:'Peer',role:'player'});
 room.selectSeat('owner',1);
 room.selectSeat('peer',2);
 room.startMatch('owner');
+finishOpeningMatchRoom(room);
 const vite = await createServer({root:'apps/client', server:{host:'127.0.0.1',port:5297,strictPort:true},
   plugins:[{name:'p1-deck-audit',enforce:'pre',transform(_src,path){
     if(path.endsWith('/src/main.tsx')) return `
