@@ -248,9 +248,14 @@ it.each([false,true].flatMap(rin=>['undeclared','declared','closed','malformed']
   }else if(!rin)player(m,'p3').locationId='miyama_town';
   const embedded=legacyPack(m,mode==='malformed');
   expect(embedded.definitionHash).not.toBe(generated.rules.definitionHash);
+  // This deliberately replaced pack must not inherit a current opening witness.
+  expect(()=>restoreMatchSession(m.serializeSession(),auth)).toThrow(/Invalid MatchSession state container/);
+  // Reconstruct only this explicit historical pre-membership save; never rebind its witness.
+  delete m.state.abilityRuntime!.openingDeckMembership;
   const snapshot=m.serializeSession();
   m=restoreMatchSession(snapshot,auth);
   expect(m.state.abilityRuntime!.pack).toEqual(embedded);
+  expect(m.state.abilityRuntime!.openingDeckMembership).toBeUndefined();
   realBattle(m);
   const expected=mode==='declared'||mode==='closed';
   if(rin)expect(m.state.abilityRuntime!.events.filter(e=>e.type==='source_card_removed_from_game'&&e.sourceCardId===id&&e.abilityId===removal)).toHaveLength(expected?1:0);
