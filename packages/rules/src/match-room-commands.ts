@@ -1,3 +1,4 @@
+import { DRAFT_MODES, SAINT_QUARTZ_PURCHASE_OPTIONS, type DraftMode, type SaintQuartzPurchaseOption } from './core/saint-quartz';
 import type { MatchRoom } from './match-room';
 import type { ClientRoomMessage } from './match-room-protocol';
 
@@ -61,11 +62,15 @@ export function applyMatchRoomLobbyCommand(
       room.setAiSeatConfig(clientId, message.seat, message.aiConfig);
       return;
     case 'client:start_draft': {
-      const { masterChoiceCount, servantChoiceCount, durationMs } = message;
+      const { mode, masterChoiceCount, servantChoiceCount, durationMs } = message;
+      if (mode !== undefined && (typeof mode !== 'string' || !DRAFT_MODES.includes(mode as DraftMode))) {
+        throw new Error('Invalid draft mode');
+      }
       assertOptionalDraftNumber(masterChoiceCount, 'masterChoiceCount');
       assertOptionalDraftNumber(servantChoiceCount, 'servantChoiceCount');
       assertOptionalDraftNumber(durationMs, 'durationMs');
       room.startDraft(clientId, {
+        ...(mode === undefined ? {} : { mode }),
         ...(masterChoiceCount === undefined ? {} : { masterChoiceCount }),
         ...(servantChoiceCount === undefined ? {} : { servantChoiceCount }),
         ...(durationMs === undefined ? {} : { durationMs }),
@@ -75,6 +80,12 @@ export function applyMatchRoomLobbyCommand(
     case 'client:draft_pick_master':
       assertId(message.masterId, 'master id');
       room.pickDraftMaster(clientId, message.masterId);
+      return;
+    case 'client:buy_saint_quartz_option':
+      if (typeof message.option !== 'string' || !SAINT_QUARTZ_PURCHASE_OPTIONS.includes(message.option as SaintQuartzPurchaseOption)) {
+        throw new Error('Invalid Saint Quartz purchase option');
+      }
+      room.buySaintQuartzOption(clientId, message.option);
       return;
     case 'client:draft_pick_servant':
       assertId(message.servantId, 'servant id');

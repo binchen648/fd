@@ -30,3 +30,13 @@ it('keeps the notice readable on hover and keyboard focus, then clears it', () =
   expect(clear).toHaveBeenCalledTimes(1);
   expect(clear).toHaveBeenCalledWith(null);
 });
+
+it('announces a consumed forbidden blind activation only to its projected actor',()=>{
+  const log={round:1,type:'dispatch_ok',payload:{tableJournal:[
+    {kind:'resolution',actor:'p1',privateAbility:'facedown_activation_forbidden'},
+  ]}};
+  const text=settlementText([log],new Map(),'p1');
+  expect(text).toContain('\u7981\u6b62\u6fc0\u6d3b');expect(text).toContain('\u5df2\u6d88\u8017');
+  expect(settlementText([log],new Map(),'p2')).toBe('');
+  expect(settlementText([log],new Map())).toBe('');
+});

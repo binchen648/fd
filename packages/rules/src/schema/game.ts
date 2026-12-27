@@ -26,6 +26,8 @@ export interface PlayerState {
   servantCardId: string;
   locationId?: LocationId;
   vp: number;
+  /** Elimination-only tiebreak/survival buffer from 3X Saint Quartz; never affects in-game VP checks. */
+  pseudoVp?: number;
   mana: number;
   eliminationOrder?: number;
 }

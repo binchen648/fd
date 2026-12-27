@@ -1427,7 +1427,7 @@ function V3SessionTableInner({
     const freshLogs = match.logs.slice(index + 1);
     const schoolChanges = sionExperienceCues(freshLogs, projection.viewer.playerId);
     if (schoolChanges.size) setSionExperience(schoolChanges);
-    const notice = settlementText(freshLogs, new Map(vm.locations.map(({location}) => [location.id, location.name])));
+    const notice = settlementText(freshLogs, new Map(vm.locations.map(({location}) => [location.id, location.name])), projection.viewer.playerId);
     if (notice) setSettlement(notice);
     for (const log of freshLogs) {
       for(const award of locationAwards(log))queuedPresentation.current.push({receiptId:log.id,reward:award});

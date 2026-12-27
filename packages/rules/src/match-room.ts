@@ -1,5 +1,14 @@
 import type { AiSeatConfig } from './ai/types';
 import { validatePlayerHabitProfile, validateStyleOverrides } from './ai/telemetry-types';
+import {
+  DRAFT_MODES,
+  emptySaintQuartzPurchases,
+  getMasterSaintQuartz,
+  nextSaintQuartzOptionCost,
+  type DraftMode,
+  type SaintQuartzPurchaseCounts,
+  type SaintQuartzPurchaseOption,
+} from './core/saint-quartz';
 import contentLibrary from '../../../data/generated/fd-playtest-v1.content-library.json';
 import {
   createMatchSession,
@@ -62,6 +71,8 @@ export interface RoomDraftSeatPrivate {
   servantChoices: string[];
   lockedMasterId?: string;
   lockedServantId?: string;
+  saintQuartz?: number;
+  purchased?: SaintQuartzPurchaseCounts;
 }
 
 export interface RoomDraftSeatPublic {
@@ -76,8 +87,10 @@ export interface RoomDraftSeatPublic {
 export interface RoomDraftProjection {
   /** Catalogue compatibility only, never unlocks a card. Omitted on older rooms and after master lock. */
   masterCatalogueHash?: string;
+  mode?: DraftMode;
   masterChoiceCount: number;
   servantChoiceCount: number;
+  remainingServantPoolCount?: number;
   deadlineAt: number | null;
   lockedCount: number;
   seats: RoomDraftSeatPublic[];
@@ -141,6 +154,8 @@ export interface MatchRoomSnapshot {
   seats: RoomSeat[];
   startingMasterIds?: readonly string[];
   startingServantIds?: readonly string[];
+  startingBonusManaByPlayerId?: Record<string, number>;
+  startingPseudoVpByPlayerId?: Record<string, number>;
   preserveRosterOrder?: boolean;
   /** Saved for fresh lobbies/drafts; never causes a restored match to reassign seats. */
   randomizeInitialSeats?: boolean;
@@ -148,8 +163,10 @@ export interface MatchRoomSnapshot {
   autoSkipAiHostDirectives?: boolean;
   soloDefaultAiConfig?: AiSeatConfig;
   draft?: {
+    mode?: DraftMode;
     masterChoiceCount: number;
     servantChoiceCount: number;
+    remainingServantPool?: string[];
     deadlineAt: number | null;
     seats: RoomDraftSeatPrivate[];
   };
@@ -307,6 +324,8 @@ export class MatchRoom {
   session: MatchSession | undefined;
   private startingMasterIds: readonly string[] | undefined;
   private startingServantIds: readonly string[] | undefined;
+  private startingBonusManaByPlayerId: Record<string, number> | undefined;
+  private startingPseudoVpByPlayerId: Record<string, number> | undefined;
   private preserveRosterOrder: boolean;
   private readonly randomizeInitialSeats: boolean;
   /** Server-owned launch policy; used to validate unsigned lobby/draft imports. */
@@ -320,8 +339,10 @@ export class MatchRoom {
   private readonly soloDefaultAiConfig: AiSeatConfig | undefined;
   private readonly initialAutoSkipAiHostDirectives: boolean;
   private draftState: {
+    mode?: DraftMode;
     masterChoiceCount: number;
     servantChoiceCount: number;
+    remainingServantPool?: string[];
     deadlineAt: number | null;
     seats: RoomDraftSeatPrivate[];
   } | null = null;
@@ -340,6 +361,8 @@ export class MatchRoom {
     if (config.startingServantIds !== undefined) validateStartingServantIds(config.startingServantIds);
     this.startingMasterIds = config.startingMasterIds?.slice();
     this.startingServantIds = config.startingServantIds?.slice();
+    this.startingBonusManaByPlayerId = config.startingBonusManaByPlayerId ? { ...config.startingBonusManaByPlayerId } : undefined;
+    this.startingPseudoVpByPlayerId = config.startingPseudoVpByPlayerId ? { ...config.startingPseudoVpByPlayerId } : undefined;
     this.preserveRosterOrder = config.preserveRosterOrder === true;
     this.randomizeInitialSeats = config.randomizeInitialSeats === true;
     this.requestedManualSteps = config.manualAiSteps===true;
@@ -551,7 +574,7 @@ export class MatchRoom {
 
   startDraft(
     clientId: string,
-    options: { masterChoiceCount?: number; servantChoiceCount?: number; durationMs?: number } = {},
+    options: { mode?: DraftMode; masterChoiceCount?: number; servantChoiceCount?: number; durationMs?: number } = {},
   ): void {
     this.requireHost(clientId);
     if (this.status !== 'lobby') throw new Error('Draft can only be started from the lobby');
@@ -564,8 +587,12 @@ export class MatchRoom {
       throw new Error(`尚有空席（P${emptySeat.seat}），请等待玩家加入或添加 AI 替身补齐 7 席`);
     }
 
+    const mode: DraftMode = options.mode ?? 'classic';
+    if (!DRAFT_MODES.includes(mode)) {
+      throw new Error('Invalid draft mode');
+    }
     const rawMasterCount = options.masterChoiceCount ?? 3;
-    const rawServantCount = options.servantChoiceCount ?? 3;
+    const rawServantCount = options.servantChoiceCount ?? (mode === 'saint_quartz_3x' ? 1 : 3);
     const rawDurationMs = options.durationMs ?? 120_000;
     if (
       typeof rawMasterCount !== 'number' || !Number.isFinite(rawMasterCount) ||
@@ -576,7 +603,9 @@ export class MatchRoom {
     }
 
     const masterChoiceCount = Math.max(1, Math.min(4, Math.floor(rawMasterCount)));
-    const servantChoiceCount = Math.max(3, Math.min(5, Math.floor(rawServantCount)));
+    const servantChoiceCount = mode === 'saint_quartz_3x'
+      ? 1
+      : Math.max(3, Math.min(5, Math.floor(rawServantCount)));
     const timed = this.seats.filter(seat => seat.controller === 'human').length >= 2;
 
     const allMasters = seededShuffle(listPlayableStartingMasterIds(), this.seed ^ 0x517cc1b7);
@@ -588,19 +617,67 @@ export class MatchRoom {
       throw new Error('Not enough playable servants for disjoint 7-seat draft');
     }
 
+    const remainingServantPool = mode === 'saint_quartz_3x' ? allServants.slice(7 * servantChoiceCount) : undefined;
     const draftSeats: RoomDraftSeatPrivate[] = this.seats.map((seat, idx) => {
       const masterChoices = allMasters.slice(idx * masterChoiceCount, (idx + 1) * masterChoiceCount);
       const servantChoices = allServants.slice(idx * servantChoiceCount, (idx + 1) * servantChoiceCount);
       if (seat.controller === 'ai') {
-        const pair=chooseAiStartingPair(masterChoices,servantChoices,seat.aiConfig??this.soloDefaultAiConfig??{difficulty:'standard'});
+        const aiConfig = seat.aiConfig ?? this.soloDefaultAiConfig ?? { difficulty: 'standard' };
+        if (mode === 'saint_quartz_3x') {
+          const bestMaster = masterChoices
+            .slice()
+            .sort((a, b) => getMasterSaintQuartz(b) - getMasterSaintQuartz(a))[0] ?? masterChoices[0]!;
+          let saintQuartz = getMasterSaintQuartz(bestMaster);
+          const purchased = emptySaintQuartzPurchases();
+          while (true) {
+            const extraCost = nextSaintQuartzOptionCost(purchased, 'extra_servant');
+            if (
+              purchased.extra_servant < 2 &&
+              saintQuartz >= extraCost &&
+              remainingServantPool &&
+              remainingServantPool.length > 0
+            ) {
+              saintQuartz -= extraCost;
+              purchased.extra_servant += 1;
+              servantChoices.push(remainingServantPool.shift()!);
+              continue;
+            }
+            const manaCost = nextSaintQuartzOptionCost(purchased, 'extra_mana');
+            const vpCost = nextSaintQuartzOptionCost(purchased, 'pseudo_vp');
+            if (saintQuartz >= manaCost && (manaCost <= vpCost || saintQuartz < vpCost)) {
+              saintQuartz -= manaCost;
+              purchased.extra_mana += 1;
+              continue;
+            }
+            if (saintQuartz >= vpCost) {
+              saintQuartz -= vpCost;
+              purchased.pseudo_vp += 1;
+              continue;
+            }
+            break;
+          }
+          const pair = chooseAiStartingPair([bestMaster], servantChoices, aiConfig);
+          return {
+            seat: seat.seat,
+            playerId: seat.playerId,
+            stage: 'locked',
+            masterChoices,
+            servantChoices,
+            lockedMasterId: bestMaster,
+            lockedServantId: pair?.servantId ?? servantChoices[0]!,
+            saintQuartz,
+            purchased,
+          };
+        }
+        const pair = chooseAiStartingPair(masterChoices, servantChoices, aiConfig);
         return {
           seat: seat.seat,
           playerId: seat.playerId,
           stage: 'locked',
           masterChoices,
           servantChoices,
-          lockedMasterId: pair?.masterId??masterChoices[0]!,
-          lockedServantId: pair?.servantId??servantChoices[0]!,
+          lockedMasterId: pair?.masterId ?? masterChoices[0]!,
+          lockedServantId: pair?.servantId ?? servantChoices[0]!,
         };
       }
       return {
@@ -609,10 +686,12 @@ export class MatchRoom {
         stage: 'pick_master',
         masterChoices,
         servantChoices,
+        ...(mode === 'saint_quartz_3x' ? { purchased: emptySaintQuartzPurchases() } : {}),
       };
     });
 
     this.draftState = {
+      ...(mode === 'saint_quartz_3x' && remainingServantPool ? { mode, remainingServantPool } : {}),
       masterChoiceCount,
       servantChoiceCount,
       deadlineAt: timed ? Date.now() + 120_000 : null,
@@ -645,6 +724,40 @@ export class MatchRoom {
     }
     draftSeat.lockedMasterId = masterId;
     draftSeat.stage = 'pick_servant';
+    if (this.draftState.mode === 'saint_quartz_3x') {
+      draftSeat.saintQuartz = getMasterSaintQuartz(masterId);
+      draftSeat.purchased ??= emptySaintQuartzPurchases();
+    }
+  }
+
+  buySaintQuartzOption(clientId: string, option: SaintQuartzPurchaseOption): void {
+    if (this.status !== 'draft' || !this.draftState) throw new Error('Room is not in draft phase');
+    if (this.draftState.mode !== 'saint_quartz_3x') {
+      throw new Error('Saint Quartz purchasing is only available in 3X mode');
+    }
+    this.requireClient(clientId);
+    const seat = this.seats.find((s) => s.clientId === clientId);
+    if (!seat) throw new Error('Client does not control a seat');
+    const draftSeat = this.draftState.seats.find((s) => s.seat === seat.seat);
+    if (!draftSeat) throw new Error('Missing draft seat state');
+    if (draftSeat.stage !== 'pick_servant' || !draftSeat.lockedMasterId) {
+      throw new Error('Must lock a master before spending Saint Quartz');
+    }
+    const purchased = (draftSeat.purchased ??= emptySaintQuartzPurchases());
+    const cost = nextSaintQuartzOptionCost(purchased, option);
+    const balance = draftSeat.saintQuartz ?? 0;
+    if (balance < cost) {
+      throw new Error('Insufficient Saint Quartz');
+    }
+    if (option === 'extra_servant') {
+      const pool = this.draftState.remainingServantPool;
+      if (!pool || pool.length === 0) {
+        throw new Error('No remaining servants in pool');
+      }
+      draftSeat.servantChoices.push(pool.shift()!);
+    }
+    draftSeat.saintQuartz = balance - cost;
+    purchased[option] += 1;
   }
 
   pickDraftServant(clientId: string, servantId: string): void {
@@ -685,6 +798,19 @@ export class MatchRoom {
     const ordered = this.draftState.seats.slice().sort((a, b) => a.seat - b.seat);
     this.startingMasterIds = ordered.map((s) => s.lockedMasterId!);
     this.startingServantIds = ordered.map((s) => s.lockedServantId!);
+    if (this.draftState.mode === 'saint_quartz_3x') {
+      const bonusMana: Record<string, number> = {};
+      const pseudoVp: Record<string, number> = {};
+      for (const s of ordered) {
+        if ((s.purchased?.extra_mana ?? 0) > 0) bonusMana[s.playerId] = s.purchased!.extra_mana;
+        if ((s.purchased?.pseudo_vp ?? 0) > 0) pseudoVp[s.playerId] = s.purchased!.pseudo_vp;
+      }
+      this.startingBonusManaByPlayerId = Object.keys(bonusMana).length ? bonusMana : undefined;
+      this.startingPseudoVpByPlayerId = Object.keys(pseudoVp).length ? pseudoVp : undefined;
+    } else {
+      this.startingBonusManaByPlayerId = undefined;
+      this.startingPseudoVpByPlayerId = undefined;
+    }
     this.preserveRosterOrder = true;
     this.draftState = null;
     this.launchMatchSession();
@@ -706,6 +832,8 @@ export class MatchRoom {
       eventPoolId: this.selectedEventPoolId,
       ...(this.startingMasterIds ? { startingMasterIds: this.startingMasterIds } : {}),
       ...(this.startingServantIds ? { startingServantIds: this.startingServantIds } : {}),
+      ...(this.startingBonusManaByPlayerId ? { startingBonusManaByPlayerId: this.startingBonusManaByPlayerId } : {}),
+      ...(this.startingPseudoVpByPlayerId ? { startingPseudoVpByPlayerId: this.startingPseudoVpByPlayerId } : {}),
       ...(this.preserveRosterOrder ? { preserveRosterOrder: true } : {}),
       ...(this.randomizeInitialSeats ? { randomizeInitialSeats: true } : {}),
       localHabits: this.localHabits,
@@ -841,8 +969,10 @@ export class MatchRoom {
         : null;
       draftProjection = {
         ...(own?.stage === 'pick_master' ? { masterCatalogueHash: contentLibrary.rules.definitionHash } : {}),
+        ...(this.draftState.mode ? { mode: this.draftState.mode } : {}),
         masterChoiceCount: this.draftState.masterChoiceCount,
         servantChoiceCount: this.draftState.servantChoiceCount,
+        ...(this.draftState.remainingServantPool ? { remainingServantPoolCount: this.draftState.remainingServantPool.length } : {}),
         deadlineAt: this.draftState.deadlineAt,
         lockedCount: this.draftState.seats.filter((ds) => ds.stage === 'locked').length,
         seats: publicSeats,
@@ -904,6 +1034,8 @@ export class MatchRoom {
       seats: structuredClone(this.seats),
       ...(this.startingMasterIds ? { startingMasterIds: this.startingMasterIds.slice() } : {}),
       ...(this.startingServantIds ? { startingServantIds: this.startingServantIds.slice() } : {}),
+      ...(this.startingBonusManaByPlayerId ? { startingBonusManaByPlayerId: { ...this.startingBonusManaByPlayerId } } : {}),
+      ...(this.startingPseudoVpByPlayerId ? { startingPseudoVpByPlayerId: { ...this.startingPseudoVpByPlayerId } } : {}),
       ...(this.preserveRosterOrder ? { preserveRosterOrder: true } : {}),
       ...(this.randomizeInitialSeats ? { randomizeInitialSeats: true } : {}),
       ...(this.manualAiSteps ? {manualAiSteps:true}:{}),
@@ -953,10 +1085,14 @@ function validateDraftSnapshot(status: RoomStatus, draft: MatchRoomSnapshot['dra
     return;
   }
   if (!draft || typeof draft !== 'object') throw new Error('Missing draft state for room in draft status');
-  const { masterChoiceCount, servantChoiceCount, deadlineAt, seats } = draft;
+  const { mode, masterChoiceCount, servantChoiceCount, remainingServantPool, deadlineAt, seats } = draft;
+  const resolvedMode: DraftMode = mode ?? 'classic';
   if (
+    !DRAFT_MODES.includes(resolvedMode) ||
     typeof masterChoiceCount !== 'number' || !Number.isInteger(masterChoiceCount) || masterChoiceCount < 1 || masterChoiceCount > 4 ||
-    typeof servantChoiceCount !== 'number' || !Number.isInteger(servantChoiceCount) || servantChoiceCount < 3 || servantChoiceCount > 5 ||
+    typeof servantChoiceCount !== 'number' || !Number.isInteger(servantChoiceCount) ||
+    (resolvedMode === 'classic' ? (servantChoiceCount < 3 || servantChoiceCount > 5) : servantChoiceCount !== 1) ||
+    (remainingServantPool !== undefined && !Array.isArray(remainingServantPool)) ||
     (deadlineAt !== null && (typeof deadlineAt !== 'number' || !Number.isFinite(deadlineAt))) ||
     !Array.isArray(seats) || seats.length !== 7
   ) {
@@ -968,15 +1104,32 @@ function validateDraftSnapshot(status: RoomStatus, draft: MatchRoomSnapshot['dra
   const seenMasters = new Set<string>();
   const seenServants = new Set<string>();
   for (const s of seats) {
+    const validServantCount = resolvedMode === 'saint_quartz_3x'
+      ? Array.isArray(s?.servantChoices) && s.servantChoices.length >= 1
+      : Array.isArray(s?.servantChoices) && s.servantChoices.length === servantChoiceCount;
     if (
       !s || typeof s !== 'object' ||
       typeof s.seat !== 'number' || !Number.isInteger(s.seat) || s.seat < 1 || s.seat > 7 || seenSeats.has(s.seat) ||
       s.playerId !== `p${s.seat}` ||
       !['pick_master', 'pick_servant', 'locked'].includes(s.stage) ||
       !Array.isArray(s.masterChoices) || s.masterChoices.length !== masterChoiceCount ||
-      !Array.isArray(s.servantChoices) || s.servantChoices.length !== servantChoiceCount
+      !validServantCount
     ) {
       throw new Error('Malformed draft seat in snapshot');
+    }
+    if (s.saintQuartz !== undefined && (!Number.isSafeInteger(s.saintQuartz) || s.saintQuartz < 0)) {
+      throw new Error('Invalid Saint Quartz balance in draft snapshot');
+    }
+    if (s.purchased !== undefined) {
+      const p = s.purchased;
+      if (
+        !p || typeof p !== 'object' ||
+        !Number.isSafeInteger(p.extra_servant) || p.extra_servant < 0 ||
+        !Number.isSafeInteger(p.extra_mana) || p.extra_mana < 0 ||
+        !Number.isSafeInteger(p.pseudo_vp) || p.pseudo_vp < 0
+      ) {
+        throw new Error('Invalid Saint Quartz purchase record in draft snapshot');
+      }
     }
     seenSeats.add(s.seat);
     for (const mid of s.masterChoices) {
@@ -1008,6 +1161,14 @@ function validateDraftSnapshot(status: RoomStatus, draft: MatchRoomSnapshot['dra
       }
     }
   }
+  if (remainingServantPool !== undefined) {
+    for (const sid of remainingServantPool) {
+      if (typeof sid !== 'string' || !playableServants.has(sid) || seenServants.has(sid)) {
+        throw new Error('Invalid or duplicate servant in remaining draft pool');
+      }
+      seenServants.add(sid);
+    }
+  }
 }
 
 export function restoreMatchRoom(
@@ -1027,6 +1188,8 @@ export function restoreMatchRoom(
     eventPoolId,
     ...(snapshot.startingMasterIds !== undefined ? { startingMasterIds: snapshot.startingMasterIds } : {}),
     ...(snapshot.startingServantIds !== undefined ? { startingServantIds: snapshot.startingServantIds } : {}),
+    ...(snapshot.startingBonusManaByPlayerId !== undefined ? { startingBonusManaByPlayerId: snapshot.startingBonusManaByPlayerId } : {}),
+    ...(snapshot.startingPseudoVpByPlayerId !== undefined ? { startingPseudoVpByPlayerId: snapshot.startingPseudoVpByPlayerId } : {}),
     ...(snapshot.preserveRosterOrder ? { preserveRosterOrder: true } : {}),
     ...(snapshot.randomizeInitialSeats === true ? { randomizeInitialSeats: true } : {}),
     ...(snapshot.manualAiSteps ? {manualAiSteps:true}:{}),

@@ -11,6 +11,7 @@ const fast = [
   'packages/rules/tests/regression/mana-balance-writer-boundary.test.ts',
   'packages/rules/tests/regression/victory-point-gate-guard.test.ts',
   'packages/rules/tests/regression/attack-join-writer-boundary.test.ts',
+  'packages/rules/tests/regression/facedown-attack-activation-gate.test.ts',
   'scripts/tests/gate-baseline-diff.test.ts',
   'packages/rules/tests/regression/gate-ast-guard.test.ts',
   'packages/rules/tests/regression/color-token-attribute-guard.test.ts',

@@ -9,6 +9,7 @@ import {
   type RoomDirectoryEntry,
 } from './match-room';
 import type { AbilityCommand, DispatchResult } from './ability/types';
+import type { DraftMode, SaintQuartzPurchaseOption } from './core/saint-quartz';
 import type { MatchSnapshotInputSource } from './match-session';
 import { revokeOpponentCloseToOnePersistenceTrust } from './ability/opponent-close-to-one-authority';
 
@@ -107,7 +108,7 @@ export class MatchRoomHub {
   startDraft(
     roomId: string,
     clientId: string,
-    options?: { masterChoiceCount?: number; servantChoiceCount?: number; durationMs?: number },
+    options?: { mode?: DraftMode; masterChoiceCount?: number; servantChoiceCount?: number; durationMs?: number },
   ): MatchRoomProjection {
     const room = this.getRoom(roomId);
     room.startDraft(clientId, options);
@@ -123,6 +124,13 @@ export class MatchRoomHub {
   pickDraftMaster(roomId: string, clientId: string, masterId: string): MatchRoomProjection {
     const room = this.getRoom(roomId);
     room.pickDraftMaster(clientId, masterId);
+    this.bump(roomId, 'draft_updated');
+    return room.getProjection(clientId);
+  }
+
+  buySaintQuartzOption(roomId: string, clientId: string, option: SaintQuartzPurchaseOption): MatchRoomProjection {
+    const room = this.getRoom(roomId);
+    room.buySaintQuartzOption(clientId, option);
     this.bump(roomId, 'draft_updated');
     return room.getProjection(clientId);
   }

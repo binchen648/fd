@@ -6,7 +6,7 @@ import { hasFounder } from './zouken-seal-substitution';
 import { isPaidBattleCoVictory } from './battle-co-victory';
 import { recordFirstActivationRound } from './first-activation-value';
 import {releaseTerrain} from './terrain-state';
-import { recordCardExposure, selectorPlayerIds } from './interpreter';
+import { faceDownAttackActivationForbidden, recordCardExposure, selectorPlayerIds } from './interpreter';
 import { blocksServantRevealByConcealment, completeServantRevealThroughConcealment, publishTrueNameSkillSlots, isOwnedNativeSkillSlot } from './owner-self-mechanics';
 import type { GameState, PlayerState } from '../schema/game';
 import { cloneDoExecutionState } from '../do-incremental-capture';
@@ -1246,6 +1246,9 @@ function moveCardPrimitive(
     const cardState = transaction.workingState.abilityRuntime?.cardState[cardInstanceId];
     if (effect.activate && (effect.to !== 'attack_area' || !cardState || !cardState.faceDown || cardState.active)) {
       throw new ResolutionRuntimeError('invalid_activation_target', `Selected card '${cardInstanceId}' cannot be activated from its current state.`);
+    }
+    if (effect.activate && faceDownAttackActivationForbidden(transaction.workingState, selected.controllerPlayerId, cardInstanceId)) {
+      throw new ResolutionRuntimeError('play_forbidden', 'Current rules forbid activating this face-down attack.');
     }
     moveCardInstance(transaction, cardInstanceId, effect.to);
     if (fromZone !== effect.to) movedCardIds.push(cardInstanceId);

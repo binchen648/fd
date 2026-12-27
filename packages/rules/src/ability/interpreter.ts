@@ -1079,9 +1079,11 @@ function carmillaTortureCombatVictims(s: GameState, controllerId: string): Set<s
     const victimId = event.details?.affectedControllerId;
     const source = event.sourceCardId && s.cards.find(c => c.instanceId === event.sourceCardId);
     const target = event.cardInstanceId && s.cards.find(c => c.instanceId === event.cardInstanceId);
-    if (event.type !== 'carmilla_torture_combat_resolved' || event.playerId !== controllerId ||
+    const denied = event.type === 'carmilla_torture_combat_blocked' && event.visibility === controllerId &&
+      event.details?.reason === 'facedown_activation_forbidden' && !event.cardInstanceId;
+    if ((!denied && event.type !== 'carmilla_torture_combat_resolved') || event.playerId !== controllerId ||
         event.abilityId !== CARMILLA_TORTURE_COMBAT || event.details?.round !== round ||
-        !source || source.definitionId !== 'servant.carmilla.skill.sc-carmilla-2' || !target ||
+        !source || source.definitionId !== 'servant.carmilla.skill.sc-carmilla-2' || (!denied && !target) ||
         !victimId || victimId === controllerId || !s.players.some(p => p.id === victimId) ||
         !definition(s, source.instanceId)?.abilities.some(a => a.id === CARMILLA_TORTURE_COMBAT &&
           a.kind === 'phase_action' && a.activation.phase === 'combat')) return [];
@@ -4709,7 +4711,9 @@ function candidates(s: GameState, ctx: EffectContext, target: RuleNode): string[
     : undefined;
   const revealBinding = typeof target.targetsFromBinding === 'string' ? ctx.bindings?.[target.targetsFromBinding] : undefined;
   const group = ability && approvedAdvanceGroup(ability);
+  const activatesFacedown = !!ability && effectActivatesFacedownTarget(ability.effects, str(target.id));
   const matchingIds = s.cards.filter(c =>
+    (!activatesFacedown || !faceDownAttackActivationForbidden(s, c.controllerPlayerId, c.instanceId)) &&
     !protectedOpponentCard(s,c,ctx.controllerId) &&
     !isClosedTemporarySource(s, c.instanceId) &&
     (!hasTemporaryCopyTarget(ability, target.id) ||
@@ -5699,9 +5703,8 @@ function ongoingCardPlayForbidRules(s: GameState, playerId: string, sourceId: st
     neutralEventForbidsCostlessBasic(s,targetPlayer.locationId,playerId) && cardManaCost(s,sourceId)===0
     ? ['event_zero_mana_basic_attack'] : [];
   return staticWhileActiveSkillUseForbidRules(s, playerId, sourceId)
-    .concat(ongoingRules, matchCardPlayForbidRules(s, playerId, d, undefined, sourceId), neutralBans,
-      targetPlayer.locationId && classifyCardPlay(d).playKind==='attack' &&
-        neutralEventBansAttackAttributes(s,targetPlayer.locationId,playerId,getEffectiveCardAttributes(s,sourceId)) ? ['event_special_attack_forbid'] : []);
+    .concat(ongoingRules, matchCardPlayForbidRules(s, playerId, d, undefined, sourceId, 'non_attack_event'), neutralBans,
+      faceDown ? [] : eventAttackAttributeUseForbidRules(s, playerId, sourceId));
 }
 /** A face-up neutral event may exempt NP attacks from a situation restriction,
  * without writing player-wide overrides or weakening restrictions from other sources. */
@@ -5729,13 +5732,16 @@ function neutralEventAllowsSituationNoble(s: GameState, locationId: LocationId |
     });
   });
 }
-function matchCardPlayForbidRules(s: GameState, playerId: string, d: AuthoringCard, situationAttribute?: string, cardInstanceId?: string): string[] {
+function matchCardPlayForbidRules(s: GameState, playerId: string, d: AuthoringCard, situationAttribute?: string, cardInstanceId?: string,
+  eventScope: 'all' | 'only_event' | 'non_attack_event' = 'all'): string[] {
   type Forbid = { sourceType?: string; locationId?: string; attribute?: string; rule?: string };
   const entries = (s as unknown as { modeState?: { cardPlayForbids?: Forbid[] } }).modeState?.cardPlayForbids;
   if (!Array.isArray(entries)) return [];
   const locationId = player(s, playerId).locationId;
   const effectiveAttrs = cardInstanceId ? getEffectiveCardAttributes(s, cardInstanceId) : (Array.isArray(d.cardFace.attributes) ? d.cardFace.attributes : []);
   return entries.flatMap(entry => {
+    if (eventScope === 'only_event' && entry.sourceType !== 'event') return [];
+    if (eventScope === 'non_attack_event' && entry.sourceType === 'event' && classifyCardPlay(d).playKind === 'attack') return [];
     if (situationAttribute !== undefined && (entry.sourceType !== 'situation' || !entry.attribute || !sameColorTokenAttribute(entry.attribute, situationAttribute))) return [];
     if (entry.locationId && entry.locationId !== locationId) return [];
     if (!entry.attribute || !effectiveAttrs.some(attr => sameColorTokenAttribute(attr, entry.attribute!))) return [];
@@ -5748,10 +5754,40 @@ function situationNoblePlayForbidden(s: GameState, playerId: string, cardId: str
   const d = definition(s, cardId);
   return !!d && matchCardPlayForbidRules(s, playerId, d, '\u5b9d\u5177', cardId).some(rule => !hasPlayRuleException(d, rule));
 }
+/** Attribute bans from public events govern using an attack, not placing it face down.
+ * The same read is used by face-up plays and the later activation of hidden attacks. */
+function eventAttackAttributeUseForbidRules(s: GameState, playerId: string, cardId: string): string[] {
+  const d = definition(s, cardId);
+  if (!d || classifyCardPlay(d).playKind !== 'attack') return [];
+  const location = player(s, playerId).locationId;
+  return matchCardPlayForbidRules(s, playerId, d, undefined, cardId, 'only_event')
+    .concat(location && neutralEventBansAttackAttributes(s, location, playerId, getEffectiveCardAttributes(s, cardId))
+      ? ['event_special_attack_forbid'] : []);
+}
+
+/** Only a hidden attack already in the attack area can use this gate. It neither
+ * pays the activation cost nor starts a new play transaction/consumes play quota. */
+export function faceDownAttackActivationForbidden(s: GameState, playerId: string, cardId: string): boolean {
+  const c = s.cards.find(entry => entry.instanceId === cardId);
+  const d = c && definition(s, cardId);
+  if (!c || !d || c.zone !== 'attack_area' || isActiveCardSource(s, cardId) || skillCurrentlyFaceUp(s, c) ||
+      classifyCardPlay(d).playKind !== 'attack') return false;
+  return situationNoblePlayForbidden(s, playerId, cardId) ||
+    eventAttackAttributeUseForbidRules(s, playerId, cardId).some(rule => !hasPlayRuleException(d, rule));
+}
+
+function effectActivatesFacedownTarget(effects: readonly RuleNode[], targetId: string): boolean {
+  return effects.some(effect =>
+    (effect.target === targetId && (effect.type === 'activate_facedown_attack_in_combat' ||
+      (effect.type === 'move_card' && node(effect.to).zone === 'attack_area' && (effect.activate === true || effect.face === 'face_up')))) ||
+    (effect.type === 'branch' && nodes(effect.branches).some(branch =>
+      effectActivatesFacedownTarget(nodes(branch.then), targetId) || effectActivatesFacedownTarget(nodes(branch.else), targetId))));
+}
+
 function combatFacedownAttackOptions(s: GameState, ctx: EffectContext, target: RuleNode, effect: RuleNode): string[] {
   const mana = player(s, ctx.controllerId).mana;
   const affordable = candidates(s, ctx, target).filter(id => {
-    if (situationNoblePlayForbidden(s, ctx.controllerId, id)) return false;
+    if (faceDownAttackActivationForbidden(s, ctx.controllerId, id)) return false;
     const due = effect.fixedManaCost !== undefined ? Number(effect.fixedManaCost) : cardManaCost(s, id) * Number(effect.costMultiplier);
     return due <= mana;
   });
@@ -6366,6 +6402,19 @@ function chooseCarmillaTorture(s:GameState,d:PendingDecision,chosen:string[]):vo
   const c=s.cards[Number(chosen[0]!.slice('hidden-field-'.length))]!;
   const target=r.cardState[c.instanceId]!;
   const previousController=c.controllerPlayerId;
+  const isBasic=definition(s,c.instanceId)?.cardType==='basic_attack';
+  // Blind choice is committed before checking the private attack's effective
+  // attribute. Do not filter slots or permit retry based on hidden information.
+  r.usedAbilities[d.context.sourceCardId+':'+CARMILLA_TORTURE]=s.round.roundNumber;
+  const phaseUse='phase_action:'+s.round.roundNumber+':'+d.context.sourceCardId+':'+CARMILLA_TORTURE;
+  r.abilityUsage[phaseUse]=(r.abilityUsage[phaseUse]??0)+1;
+  if (faceDownAttackActivationForbidden(s, previousController, c.instanceId) ||
+      (isBasic && faceDownAttackActivationForbidden(s, d.controllerId, c.instanceId))) {
+    r.events.push({type:'carmilla_torture_combat_blocked',playerId:d.controllerId,visibility:d.controllerId,
+      sourceCardId:d.context.sourceCardId,abilityId:CARMILLA_TORTURE,
+      details:{round:String(s.round.roundNumber),affectedControllerId:previousController,reason:'facedown_activation_forbidden'}});
+    return;
+  }
   target.active=true;
   target.faceDown=false;
   delete target.facedownActivatedInCombatRound;
@@ -6374,13 +6423,10 @@ function chooseCarmillaTorture(s:GameState,d:PendingDecision,chosen:string[]):vo
   c.visibility={scope:'public'};
   recordCardExposure(s,c.instanceId,'public',[],true);
   recordFirstActivationRound(s,c.instanceId);
-  if (definition(s,c.instanceId)?.cardType==='basic_attack') {
+  if (isBasic) {
     c.controllerPlayerId=d.controllerId;
     r.abilityUsage[carmillaLease(s.round.roundNumber,c.instanceId)]=1;
   }
-  r.usedAbilities[d.context.sourceCardId+':'+CARMILLA_TORTURE]=s.round.roundNumber;
-  const phaseUse='phase_action:'+s.round.roundNumber+':'+d.context.sourceCardId+':'+CARMILLA_TORTURE;
-  r.abilityUsage[phaseUse]=(r.abilityUsage[phaseUse]??0)+1;
   r.events.push({type:'carmilla_torture_combat_resolved',playerId:d.controllerId,
     sourceCardId:d.context.sourceCardId,abilityId:CARMILLA_TORTURE,cardInstanceId:c.instanceId,
     details:{round:String(s.round.roundNumber),affectedControllerId:previousController}});
@@ -12365,6 +12411,7 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
       if (source.controllerPlayerId !== p.id || !['skill', 'field', 'attack_area'].includes(source.zone)) {
         reject('invalid_target', 'Source skill must be controlled by controller in skill or attack_area');
       }
+      if (faceDownAttackActivationForbidden(s, p.id, ctx.sourceCardId)) break;
       const wasActive = active(s, ctx.sourceCardId);
       if (source.zone !== 'attack_area') {
         moveCard(s, ctx.sourceCardId, 'attack_area');
@@ -13306,6 +13353,9 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
         const hideOpponentSkill = effect.face === 'face_down' && destination === 'skill' &&
           node(a.targets.find(t => t.id === effect.target)?.scope).controller === 'opponents_same_location';
         if (hideOpponentSkill && !isFaceUpOpponentSkillAtControllerLocation(s, ctx.controllerId, physical)) continue;
+        if (destination === 'attack_area' && (effect.activate === true || effect.face === 'face_up') &&
+            faceDownAttackActivationForbidden(s, physical.controllerPlayerId, id))
+          reject('play_forbidden', 'Current rules forbid activating this face-down attack');
         const actualMove = physical.zone === expectedDestination ? 0 : destination==='attack_area' ? joinAttackArea(s,physical,{move:moveCard,origin:ctx}) : moveCard(s,id,destination,ctx);
         moved += actualMove;
         if (sumPower && actualMove > 0 && physical.zone === 'discard') basePowerSum += basePower;
@@ -14256,7 +14306,7 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
         if(ctx.abilityId!=='sc-hassanhf-2.activate-two'||!condition(s,ctx,{type:'unspent_combat_alternative',branch:'activate_pair'})||
           ids.length!==2||new Set(ids).size!==2||ids.some(id=>{const selected=card(s,id);return selected.controllerPlayerId!==p.id||selected.zone!=='attack_area'||!r.cardState[id]?.faceDown;})||
           ids.reduce((sum,id)=>sum+cardManaCost(s,id),0)>p.mana) reject('illegal_target','Two distinct payable face-down attacks are required');
-        if (ids.some(id => situationNoblePlayForbidden(s, p.id, id))) reject('play_forbidden', 'Current Situation forbids the face-down Noble Phantasm');
+        if (ids.some(id => faceDownAttackActivationForbidden(s, p.id, id))) reject('play_forbidden', 'Current rules forbid activating a face-down attack');
         for(const id of ids)resolveEffect(s,{...ctx,selections:{...ctx.selections,[ref]:[id]}},{type:'activate_facedown_attack_in_combat',target:ref,costMultiplier:1,actionAbilityUses:1});
         r.usedAbilities['hassan:phantasm:'+ctx.sourceCardId]=s.round.roundNumber;
         modeState(s).hassanForcedActions={actor:p.id,source:ctx.sourceCardId,round:s.round.roundNumber,cards:[...ids],done:[]};
@@ -14270,7 +14320,7 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
       if (targetCard.zone !== 'attack_area' || targetCard.controllerPlayerId !== p.id || !cs?.faceDown) {
         reject('invalid_target', 'Target must be a controller face-down card in attack_area');
       }
-      if (situationNoblePlayForbidden(s, p.id, targetId)) reject('play_forbidden', 'Current Situation forbids the face-down Noble Phantasm');
+      if (faceDownAttackActivationForbidden(s, p.id, targetId)) reject('play_forbidden', 'Current rules forbid activating this face-down attack');
       const manaDue = effect.fixedManaCost !== undefined
         ? Number(effect.fixedManaCost)
         : cardManaCost(s, targetId) * Number(effect.costMultiplier);
@@ -14321,6 +14371,9 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
         const cards = stratagemsByPlayer.get(pl.id) ?? [];
         let total = 0;
         for (const c of cards) {
+          // Forbidden hidden Stratagems contribute no power; the final discard
+          // still handles every selected Stratagem as printed.
+          if (faceDownAttackActivationForbidden(s, pl.id, c.instanceId)) continue;
           c.visibility = { scope: 'public' };
           r.cardState[c.instanceId] = { ...r.cardState[c.instanceId]!, active: true, faceDown: false };
           markSkillTurnedFaceUp(s,c,false);
@@ -21216,6 +21269,8 @@ function executeEffects(s: GameState, ctx: EffectContext, effects: RuleNode[]): 
     if (pending) { runtime(s).pendingDecision=pending; return; }
     const closeId=ctx.selections[squarePlan.closeTarget]?.[0],bulletId=ctx.selections[squarePlan.activateTarget]?.[0];
     if (!closeId || !bulletId || closeId===bulletId) reject('illegal_target','Square Accel requires two distinct attacks');
+    if (faceDownAttackActivationForbidden(s, ctx.controllerId, bulletId))
+      reject('play_forbidden', 'Current rules forbid activating this face-down attack');
     closeOwnAttack(s,ctx.controllerId,closeId);
     const bullet=card(s,bulletId);const state=runtime(s).cardState[bulletId]!;
     state.active=true;state.faceDown=false;bullet.visibility={scope:'public'};
@@ -25589,7 +25644,7 @@ export function projectAbilityState(s: GameState, viewerId: string): AbilityPlay
       }
       const effectDefeated = hasEffectDefeat(s, p.id);
       const playerTokens = projectPlayerTokens(s, p.id, viewerId, effectDefeated);
-      return { id: p.id, seat: p.seat, mana: p.mana, manaCap: r.manaCaps[p.id] ?? 12, vp: p.vp, commandSpells: Number((p as unknown as { commandSpells?: number }).commandSpells ?? 3), masterCardId: p.masterCardId,
+      return { id: p.id, seat: p.seat, mana: p.mana, manaCap: r.manaCaps[p.id] ?? 12, vp: p.vp, ...(p.pseudoVp ? { pseudoVp: p.pseudoVp } : {}), commandSpells: Number((p as unknown as { commandSpells?: number }).commandSpells ?? 3), masterCardId: p.masterCardId,
         ...(effectDefeated ? { effectDefeated: true } : {}),
         ...(p.status === 'eliminated' ? { eliminated: true } : {}),
         ...(p.locationId ? { locationId: p.locationId } : {}), handCount: handCounts.get(p.id) ?? 0,

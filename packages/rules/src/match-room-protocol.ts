@@ -1,4 +1,5 @@
 import type { AbilityCommand } from './ability/types';
+import type { DraftMode, SaintQuartzPurchaseOption } from './core/saint-quartz';
 import type { MatchEventPoolSummary } from './match-session';
 import type { AiSeatConfig } from './ai/types';
 import type { MatchRoomProjection, MatchRoomSnapshot, RoomDirectoryEntry } from './match-room';
@@ -11,8 +12,9 @@ export type ClientRoomMessage =
   | { type: 'client:manage_bot'; requestId?: string; action: 'add' | 'remove' | 'fill_all'; seat?: number }
   | { type: 'client:select_event_pool'; requestId?: string; eventPoolId: string }
   | { type: 'client:set_ai_seat_config'; requestId?: string; seat: number; aiConfig: AiSeatConfig }
-  | { type: 'client:start_draft'; requestId?: string; masterChoiceCount?: number; servantChoiceCount?: number; durationMs?: number }
+  | { type: 'client:start_draft'; requestId?: string; mode?: DraftMode; masterChoiceCount?: number; servantChoiceCount?: number; durationMs?: number }
   | { type: 'client:draft_pick_master'; requestId?: string; masterId: string }
+  | { type: 'client:buy_saint_quartz_option'; requestId?: string; option: SaintQuartzPurchaseOption }
   | { type: 'client:draft_pick_servant'; requestId?: string; servantId: string }
   | { type: 'client:start_match'; requestId?: string }
   | { type: 'client:end_turn'; requestId?: string; expectedRevision: number }

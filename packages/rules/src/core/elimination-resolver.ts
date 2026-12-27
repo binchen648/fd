@@ -4,21 +4,25 @@ export type StandardMatchOutcome =
 
 /** Canonical sections14.2/14.3. Call only after end-of-round effects have finished. */
 export function resolveStandardRoundEnd(
-  players: readonly { id: string; vp: number; status: 'active' | 'eliminated' }[],
+  players: readonly { id: string; vp: number; pseudoVp?: number; status: 'active' | 'eliminated' }[],
   round: number,
   miyamaWinnerIds: readonly string[] = [],
 ): { round: number; eliminatedPlayerIds: string[]; cutoffVp?: number; outcome?: StandardMatchOutcome } {
   if (!Number.isSafeInteger(round) || round < 1 || round > 11 ||
     new Set(players.map(p => p.id)).size !== players.length ||
-    players.some(p => !p.id || !Number.isSafeInteger(p.vp) || p.vp < 0 || !['active','eliminated'].includes(p.status)) ||
+    players.some(p => !p.id || !Number.isSafeInteger(p.vp) || p.vp < 0 ||
+      (p.pseudoVp !== undefined && (!Number.isSafeInteger(p.pseudoVp) || p.pseudoVp < 0)) ||
+      !['active','eliminated'].includes(p.status)) ||
     new Set(miyamaWinnerIds).size !== miyamaWinnerIds.length || miyamaWinnerIds.some(id => !players.some(p => p.id === id))) {
     throw new Error('Invalid standard round-end input');
   }
   const active = players.filter(p => p.status === 'active');
   const keep = ({ 8: 4, 9: 3, 10: 2 } as Record<number,number>)[round];
   if (keep && active.length > keep) {
-    const cutoffVp = [...active].sort((a,b) => b.vp-a.vp)[keep-1]!.vp;
-    return { round, cutoffVp, eliminatedPlayerIds: active.filter(p => p.vp < cutoffVp).map(p => p.id) };
+    const effectiveEliminationVp = (p: { vp: number; pseudoVp?: number }) => p.vp + (p.pseudoVp ?? 0);
+    const cutoffPlayer = [...active].sort((a,b) => effectiveEliminationVp(b) - effectiveEliminationVp(a))[keep-1]!;
+    const cutoffVp = effectiveEliminationVp(cutoffPlayer);
+    return { round, cutoffVp, eliminatedPlayerIds: active.filter(p => effectiveEliminationVp(p) < cutoffVp).map(p => p.id) };
   }
   if (round !== 11) return { round, eliminatedPlayerIds: [] };
   const highest = Math.max(...active.map(p=>p.vp));
