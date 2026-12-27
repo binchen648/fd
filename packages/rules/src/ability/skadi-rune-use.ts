@@ -1,3 +1,5 @@
+import { mapReplaceableAttribute, sameColorTokenAttribute } from './color-token';
+
 /** Skadi S1 action is one shared usage surface. S2 only supplies the printed rune table. */
 export const SKADI_RUNE_ACTION_COST = 3;
 export type SkadiRune = 'far-journey'|'hurricane'|'death-thorn'|'freeze'|'mystic'|'enlightenment';
@@ -12,12 +14,20 @@ const RULES: readonly [string,string,SkadiRune][] = [
 
 export const skadiRuneUseKey = (round:number,actor:string) => 'phase_action:'+round+':skadi-rune:'+actor;
 
-export function availableSkadiRunes(facts:ReadonlyMap<string,readonly string[]>,ids:readonly string[]):SkadiRune[] {
+export function availableSkadiRunes(
+  facts:ReadonlyMap<string,readonly string[]>,
+  ids:readonly string[],
+  s2ColorToken?: string,
+):SkadiRune[] {
   if(ids.length!==2 || ids[0]===ids[1])return [];
   const first=facts.get(ids[0]!), second=facts.get(ids[1]!);
   if(!first || !second)return [];
-  return RULES.filter(([a,b])=>first.includes(a)&&second.includes(b)||first.includes(b)&&second.includes(a))
-    .map(([, ,rune])=>rune);
+  const has = (attrs: readonly string[], target: string) => attrs.some(x => sameColorTokenAttribute(x, target));
+  return RULES.filter(([rawA, rawB]) => {
+    const a = mapReplaceableAttribute(rawA, s2ColorToken);
+    const b = mapReplaceableAttribute(rawB, s2ColorToken);
+    return (has(first, a) && has(second, b)) || (has(first, b) && has(second, a));
+  }).map(([, , rune]) => rune);
 }
 
 export function skadiRuneUnused(usage:Readonly<Record<string,number>>,round:number,actor:string):boolean {

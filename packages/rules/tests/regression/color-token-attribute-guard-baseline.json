@@ -161,26 +161,6 @@
   },
   {
     "file": "ability/interpreter.ts",
-    "function": "activeBasicDefinitions",
-    "normalizedExpression": "getEffectiveCardAttributes ( s , c . instanceId ) . includes ( attribute )",
-    "category": "raw-attribute-membership",
-    "count": 1,
-    "baselineLine": 3292,
-    "status": "deferred_topic",
-    "reason": "留待 PR2 后续多分支/历史时点/独立裁定专题核定（如卢恩、摩根、考列斯、夏日交换、多分支冲突、已提交事实、布伦希尔德、吉尔）。"
-  },
-  {
-    "file": "ability/interpreter.ts",
-    "function": "orderedCardPowerModifiers",
-    "normalizedExpression": "getEffectiveCardAttributes ( s , source . instanceId ) . includes ( attr )",
-    "category": "raw-attribute-membership",
-    "count": 1,
-    "baselineLine": 3383,
-    "status": "deferred_topic",
-    "reason": "留待 PR2 后续多分支/历史时点/独立裁定专题核定（如卢恩、摩根、考列斯、夏日交换、多分支冲突、已提交事实、布伦希尔德、吉尔）。"
-  },
-  {
-    "file": "ability/interpreter.ts",
     "function": "applyMorganAvalonAttackAttributes",
     "normalizedExpression": "attributes . includes ( '宝具' )",
     "category": "hardcoded-attribute-predicate",
@@ -271,51 +251,11 @@
   },
   {
     "file": "ability/interpreter.ts",
-    "function": "skadiHurricanePairFacts",
-    "normalizedExpression": "a === '迅捷'",
-    "category": "hardcoded-attribute-predicate",
-    "count": 1,
-    "baselineLine": 6411,
-    "status": "deferred_topic",
-    "reason": "留待 PR2 后续多分支/历史时点/独立裁定专题核定（如卢恩、摩根、考列斯、夏日交换、多分支冲突、已提交事实、布伦希尔德、吉尔）。"
-  },
-  {
-    "file": "ability/interpreter.ts",
-    "function": "skadiHurricanePairFacts",
-    "normalizedExpression": "a === '魔术'",
-    "category": "hardcoded-attribute-predicate",
-    "count": 1,
-    "baselineLine": 6411,
-    "status": "deferred_topic",
-    "reason": "留待 PR2 后续多分支/历史时点/独立裁定专题核定（如卢恩、摩根、考列斯、夏日交换、多分支冲突、已提交事实、布伦希尔德、吉尔）。"
-  },
-  {
-    "file": "ability/interpreter.ts",
-    "function": "skadiHurricanePairFacts",
-    "normalizedExpression": "a === '特殊'",
-    "category": "hardcoded-attribute-predicate",
-    "count": 1,
-    "baselineLine": 6411,
-    "status": "deferred_topic",
-    "reason": "留待 PR2 后续多分支/历史时点/独立裁定专题核定（如卢恩、摩根、考列斯、夏日交换、多分支冲突、已提交事实、布伦希尔德、吉尔）。"
-  },
-  {
-    "file": "ability/interpreter.ts",
     "function": "siegBalmungCounter",
     "normalizedExpression": "getEffectiveCardAttributes ( s , row . instanceId ) . includes ( '\\u8fc5\\u6377' )",
     "category": "hardcoded-attribute-predicate",
     "count": 1,
     "baselineLine": 8113,
-    "status": "deferred_topic",
-    "reason": "留待 PR2 后续多分支/历史时点/独立裁定专题核定（如卢恩、摩根、考列斯、夏日交换、多分支冲突、已提交事实、布伦希尔德、吉尔）。"
-  },
-  {
-    "file": "ability/interpreter.ts",
-    "function": "ryoumaBatchMatches",
-    "normalizedExpression": "getEffectiveCardAttributes ( s , entry . instanceId ) . includes ( attr )",
-    "category": "raw-attribute-membership",
-    "count": 1,
-    "baselineLine": 8320,
     "status": "deferred_topic",
     "reason": "留待 PR2 后续多分支/历史时点/独立裁定专题核定（如卢恩、摩根、考列斯、夏日交换、多分支冲突、已提交事实、布伦希尔德、吉尔）。"
   },
@@ -372,60 +312,10 @@
   {
     "file": "ability/interpreter.ts",
     "function": "resolveEffectMutable",
-    "normalizedExpression": "attrs . includes ( '特殊' )",
-    "category": "hardcoded-attribute-predicate",
-    "count": 1,
-    "baselineLine": 12490,
-    "status": "deferred_topic",
-    "reason": "留待 PR2 后续多分支/历史时点/独立裁定专题核定（如卢恩、摩根、考列斯、夏日交换、多分支冲突、已提交事实、布伦希尔德、吉尔）。"
-  },
-  {
-    "file": "ability/interpreter.ts",
-    "function": "resolveEffectMutable",
-    "normalizedExpression": "attrs . includes ( '魔术' )",
-    "category": "hardcoded-attribute-predicate",
-    "count": 1,
-    "baselineLine": 12490,
-    "status": "deferred_topic",
-    "reason": "留待 PR2 后续多分支/历史时点/独立裁定专题核定（如卢恩、摩根、考列斯、夏日交换、多分支冲突、已提交事实、布伦希尔德、吉尔）。"
-  },
-  {
-    "file": "ability/interpreter.ts",
-    "function": "resolveEffectMutable",
-    "normalizedExpression": "attrs . includes ( '迅捷' )",
-    "category": "hardcoded-attribute-predicate",
-    "count": 1,
-    "baselineLine": 12490,
-    "status": "deferred_topic",
-    "reason": "留待 PR2 后续多分支/历史时点/独立裁定专题核定（如卢恩、摩根、考列斯、夏日交换、多分支冲突、已提交事实、布伦希尔德、吉尔）。"
-  },
-  {
-    "file": "ability/interpreter.ts",
-    "function": "resolveEffectMutable",
-    "normalizedExpression": "attrs . includes ( '力量' )",
-    "category": "hardcoded-attribute-predicate",
-    "count": 1,
-    "baselineLine": 12490,
-    "status": "deferred_topic",
-    "reason": "留待 PR2 后续多分支/历史时点/独立裁定专题核定（如卢恩、摩根、考列斯、夏日交换、多分支冲突、已提交事实、布伦希尔德、吉尔）。"
-  },
-  {
-    "file": "ability/interpreter.ts",
-    "function": "resolveEffectMutable",
     "normalizedExpression": "getEffectiveCardAttributes ( s , c . instanceId ) . includes ( '特殊' )",
     "category": "hardcoded-attribute-predicate",
     "count": 1,
     "baselineLine": 12603,
-    "status": "deferred_topic",
-    "reason": "留待 PR2 后续多分支/历史时点/独立裁定专题核定（如卢恩、摩根、考列斯、夏日交换、多分支冲突、已提交事实、布伦希尔德、吉尔）。"
-  },
-  {
-    "file": "ability/interpreter.ts",
-    "function": "resolveEffectMutable",
-    "normalizedExpression": "[ '迅捷' , '力量' ] . includes ( attr )",
-    "category": "hardcoded-attribute-predicate",
-    "count": 1,
-    "baselineLine": 12912,
     "status": "deferred_topic",
     "reason": "留待 PR2 后续多分支/历史时点/独立裁定专题核定（如卢恩、摩根、考列斯、夏日交换、多分支冲突、已提交事实、布伦希尔德、吉尔）。"
   },
@@ -466,106 +356,6 @@
     "category": "raw-attribute-membership",
     "count": 1,
     "baselineLine": 14590,
-    "status": "deferred_topic",
-    "reason": "留待 PR2 后续多分支/历史时点/独立裁定专题核定（如卢恩、摩根、考列斯、夏日交换、多分支冲突、已提交事实、布伦希尔德、吉尔）。"
-  },
-  {
-    "file": "ability/interpreter.ts",
-    "function": "saitouFlagBasic",
-    "normalizedExpression": "attribute === '力量'",
-    "category": "hardcoded-attribute-predicate",
-    "count": 1,
-    "baselineLine": 17622,
-    "status": "deferred_topic",
-    "reason": "留待 PR2 后续多分支/历史时点/独立裁定专题核定（如卢恩、摩根、考列斯、夏日交换、多分支冲突、已提交事实、布伦希尔德、吉尔）。"
-  },
-  {
-    "file": "ability/interpreter.ts",
-    "function": "saitouFlagBasic",
-    "normalizedExpression": "attributes . includes ( '力量' )",
-    "category": "hardcoded-attribute-predicate",
-    "count": 1,
-    "baselineLine": 17622,
-    "status": "deferred_topic",
-    "reason": "留待 PR2 后续多分支/历史时点/独立裁定专题核定（如卢恩、摩根、考列斯、夏日交换、多分支冲突、已提交事实、布伦希尔德、吉尔）。"
-  },
-  {
-    "file": "ability/interpreter.ts",
-    "function": "saitouFlagBasic",
-    "normalizedExpression": "attribute === '迅捷'",
-    "category": "hardcoded-attribute-predicate",
-    "count": 1,
-    "baselineLine": 17623,
-    "status": "deferred_topic",
-    "reason": "留待 PR2 后续多分支/历史时点/独立裁定专题核定（如卢恩、摩根、考列斯、夏日交换、多分支冲突、已提交事实、布伦希尔德、吉尔）。"
-  },
-  {
-    "file": "ability/interpreter.ts",
-    "function": "saitouFlagBasic",
-    "normalizedExpression": "attributes . includes ( '迅捷' )",
-    "category": "hardcoded-attribute-predicate",
-    "count": 1,
-    "baselineLine": 17623,
-    "status": "deferred_topic",
-    "reason": "留待 PR2 后续多分支/历史时点/独立裁定专题核定（如卢恩、摩根、考列斯、夏日交换、多分支冲突、已提交事实、布伦希尔德、吉尔）。"
-  },
-  {
-    "file": "ability/interpreter.ts",
-    "function": "saitouFlagBasic",
-    "normalizedExpression": "attributes . includes ( '敏捷' )",
-    "category": "hardcoded-attribute-predicate",
-    "count": 1,
-    "baselineLine": 17623,
-    "status": "deferred_topic",
-    "reason": "留待 PR2 后续多分支/历史时点/独立裁定专题核定（如卢恩、摩根、考列斯、夏日交换、多分支冲突、已提交事实、布伦希尔德、吉尔）。"
-  },
-  {
-    "file": "ability/interpreter.ts",
-    "function": "saitouFlagBasic",
-    "normalizedExpression": "a === '力量'",
-    "category": "hardcoded-attribute-predicate",
-    "count": 1,
-    "baselineLine": 17624,
-    "status": "deferred_topic",
-    "reason": "留待 PR2 后续多分支/历史时点/独立裁定专题核定（如卢恩、摩根、考列斯、夏日交换、多分支冲突、已提交事实、布伦希尔德、吉尔）。"
-  },
-  {
-    "file": "ability/interpreter.ts",
-    "function": "saitouFlagBasic",
-    "normalizedExpression": "a === '迅捷'",
-    "category": "hardcoded-attribute-predicate",
-    "count": 1,
-    "baselineLine": 17624,
-    "status": "deferred_topic",
-    "reason": "留待 PR2 后续多分支/历史时点/独立裁定专题核定（如卢恩、摩根、考列斯、夏日交换、多分支冲突、已提交事实、布伦希尔德、吉尔）。"
-  },
-  {
-    "file": "ability/interpreter.ts",
-    "function": "saitouFlagBasic",
-    "normalizedExpression": "a === '敏捷'",
-    "category": "hardcoded-attribute-predicate",
-    "count": 1,
-    "baselineLine": 17624,
-    "status": "deferred_topic",
-    "reason": "留待 PR2 后续多分支/历史时点/独立裁定专题核定（如卢恩、摩根、考列斯、夏日交换、多分支冲突、已提交事实、布伦希尔德、吉尔）。"
-  },
-  {
-    "file": "ability/interpreter.ts",
-    "function": "validSaitouFlagClose",
-    "normalizedExpression": "row . attribute === '力量'",
-    "category": "hardcoded-attribute-predicate",
-    "count": 1,
-    "baselineLine": 17637,
-    "status": "deferred_topic",
-    "reason": "留待 PR2 后续多分支/历史时点/独立裁定专题核定（如卢恩、摩根、考列斯、夏日交换、多分支冲突、已提交事实、布伦希尔德、吉尔）。"
-  },
-  {
-    "file": "ability/interpreter.ts",
-    "function": "validSaitouFlagClose",
-    "normalizedExpression": "row . attribute === '迅捷'",
-    "category": "hardcoded-attribute-predicate",
-    "count": 1,
-    "baselineLine": 17637,
     "status": "deferred_topic",
     "reason": "留待 PR2 后续多分支/历史时点/独立裁定专题核定（如卢恩、摩根、考列斯、夏日交换、多分支冲突、已提交事实、布伦希尔德、吉尔）。"
   },
