@@ -52,6 +52,48 @@ async function waitForCondition(
   }
 }
 
+function openingCommand(projection: MatchRoomProjection) {
+  const actions = projection.match?.view.legalActions ?? [];
+  const target = actions.find((action) => action.type === 'choose_target');
+  return target
+    ? { type: 'choose_target' as const, decisionId: target.decisionId, selectedIds: target.candidates.slice(0, target.min) }
+    : actions.find((action) => action.type === 'decline_this_window');
+}
+
+// The seeded roster can change when a master is admitted. Finish genuine
+// game-start choices through the same owner/AI dispatch paths as a live room.
+async function finishLocalSessionOpening(session: LocalRoomSession): Promise<void> {
+  for (let step = 0; step < 12; step++) {
+    await waitForCondition(() => {
+      const p = session.projection;
+      return !!p?.match && p.match.priorityPlayerId === p.viewer.playerId &&
+        (p.match.phase === 'preparation' || (p.match.phase === 'round_start' && !!openingCommand(p)));
+    });
+    const p = session.projection!;
+    if (p.match!.phase === 'preparation') return;
+    const command = openingCommand(p);
+    expect(command, 'human opening must provide a legal choice or decline').toBeDefined();
+    const revision = p.match!.view.revision;
+    session.dispatch({ type: 'client:dispatch_command', requestId: `opening-${step}`, expectedRevision: revision, command: command! });
+    await waitForCondition(() => (session.projection?.match?.view.revision ?? 0) > revision);
+  }
+  throw new Error('Local session did not finish its real opening choices');
+}
+
+function finishLocalRuntimeOpening(runtime: LocalRoomRuntime): void {
+  for (let step = 0; runtime.getProjection().match?.phase === 'round_start' && step < 12; step++) {
+    const p = runtime.getProjection();
+    if (p.match!.priorityPlayerId === p.viewer.playerId) {
+      const command = openingCommand(p);
+      expect(command, 'human opening must provide a legal choice or decline').toBeDefined();
+      expect(runtime.dispatch({ type: 'client:dispatch_command', expectedRevision: p.match!.view.revision, command: command! }).kind).toBe('projection');
+    } else {
+      expect(runtime.stepAi().acted, 'AI opening must make a real legal step').toBe(true);
+    }
+  }
+  expect(runtime.getProjection().match?.phase).toBe('preparation');
+}
+
 describe('LocalRoomSession (offline 1+6 AI, privacy, save/resume, zero network)', () => {
   let activeSessions: LocalRoomSession[] = [];
 
@@ -138,8 +180,8 @@ describe('LocalRoomSession (offline 1+6 AI, privacy, save/resume, zero network)'
     });
     await waitForCondition(() => session.projection?.status === 'running');
 
-    // Wait for opening AI steps (if any) to settle
-    await new Promise((resolve) => setTimeout(resolve, 60));
+    // The host must resolve any mandatory opening before ending preparation.
+    await finishLocalSessionOpening(session);
 
     const projection = session.projection as MatchRoomProjection;
     expect(projection.match).not.toBeNull();
@@ -159,6 +201,8 @@ describe('LocalRoomSession (offline 1+6 AI, privacy, save/resume, zero network)'
     const batchSpy = vi.spyOn(LocalRoomRuntime.prototype, 'stepAiBatch');
     try {
       const revisionBeforeAi = projection.match!.view.revision;
+      const priorLogIds = new Set(projection.match!.logs.map((entry) => entry.id));
+      const aiIds = projection.seats.filter((seat) => seat.controller === 'ai').map((seat) => seat.playerId);
       session.dispatch({
         type: 'client:end_turn',
         requestId: 'req-end-prep-1',
@@ -167,7 +211,8 @@ describe('LocalRoomSession (offline 1+6 AI, privacy, save/resume, zero network)'
       await waitForCondition(() =>
         (session.projection?.match?.view.revision ?? 0) > revisionBeforeAi &&
         session.projection?.match?.logs.some((entry) =>
-          entry.type === 'ai_decision' && entry.message.startsWith('p2:')) === true);
+          entry.type === 'ai_decision' && !priorLogIds.has(entry.id) &&
+          aiIds.some((id) => id !== viewerPlayerId && entry.message.startsWith(`${id}:`))) === true);
       expect(batchSpy).toHaveBeenCalled();
     } finally {
       batchSpy.mockRestore();
@@ -362,6 +407,7 @@ describe('LocalRoomSession (offline 1+6 AI, privacy, save/resume, zero network)'
     const draft2 = runtime.getProjection().draft?.myDraft;
     runtime.dispatch({ type: 'client:draft_pick_servant', servantId: draft2!.servantChoices[0]! });
 
+    finishLocalRuntimeOpening(runtime);
     const room = (runtime as unknown as { room: { session: { state: { round: { activePhase: string; roundNumber: number } } } } }).room;
     room.session.state.round.activePhase = 'round_end';
 

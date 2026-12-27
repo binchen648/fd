@@ -51,9 +51,14 @@ it('renders distinct server-authorized deployment destinations in the outpost ph
  for(let i=0;room.session!.state.round.activePhase==='round_start'&&i<12;i++){
   const owner=room.getProjection('seat-1').match!.priorityPlayerId;
   const client=room.getProjection('seat-1').seats.find(seat=>seat.playerId===owner)!.clientId!;
-  const action=room.getProjection(client).match!.view.legalActions.find(action=>action.type==='decline_this_window')!;
-  expect(action).toBeDefined();expect(room.dispatchClientCommand(client,action).ok).toBe(true);
+  const actions=room.getProjection(client).match!.view.legalActions;
+  const target=actions.find(action=>action.type==='choose_target');
+  const action=target?{type:'choose_target' as const,decisionId:target.decisionId,selectedIds:target.candidates.slice(0,target.min)}:
+   actions.find(action=>action.type==='decline_this_window');
+  expect(action,'opening must have a real target selection or decline').toBeDefined();
+  expect(room.dispatchClientCommand(client,action!).ok).toBe(true);
  }
+ expect(room.session!.state.round.activePhase).toBe('preparation');
  for(let seat=1;seat<=7;seat++)expect(room.endClientTurn(`seat-${seat}`).ok).toBe(true);
  const projection=room.getProjection('seat-1'),fixture=projectRemoteRoomFixture(projection)!;
  const actions=fixture.availableActions.filter(a=>a.backendCommand?.type==='deploy_player');
