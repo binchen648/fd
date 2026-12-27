@@ -25,6 +25,7 @@ describe('3X Saint Quartz draft & pseudo-VP elimination', () => {
     expect(getMasterSaintQuartz('master.shirou-emiya')).toBe(4);
     expect(getMasterSaintQuartz('master.kuzuki')).toBe(6);
     expect(getMasterSaintQuartz('master.tokiomi')).toBe(1);
+    expect(getMasterSaintQuartz('master.leonardo')).toBe(5);
     expect(getMasterSaintQuartz('master.unknown-fallback')).toBe(4);
   });
 
@@ -38,6 +39,15 @@ describe('3X Saint Quartz draft & pseudo-VP elimination', () => {
     });
     room.buySaintQuartzOption('host', 'extra_mana');
     expect(room.getProjection('host').draft!.myDraft!.saintQuartz).toBe(5);
+  });
+
+  it('awards Leonardo five Saint Quartz when a player locks him in a real 3X draft', () => {
+    const room = draftOfferingMaster('master.leonardo');
+    expect(room.getProjection('host').draft!.myDraft!.masterChoices).toContain('master.leonardo');
+    room.pickDraftMaster('host', 'master.leonardo');
+    expect(room.getProjection('host').draft!.myDraft).toMatchObject({ lockedMasterId: 'master.leonardo', saintQuartz: 5 });
+    room.buySaintQuartzOption('host', 'extra_mana');
+    expect(room.getProjection('host').draft!.myDraft!.saintQuartz).toBe(4);
   });
 
   it('awards Tokiomi one Saint Quartz when a player locks him in a real 3X draft', () => {

@@ -3,6 +3,7 @@ import type { AbilityPlayerView, ResponseWindow } from '../ability/types';
 import type { GameState } from '../schema/game';
 import type { LocationId } from '../schema/location';
 import { activeExactEvents, ANGEL_GRANT, ANGEL_HEART, CORE_INTRUSION, CORE_RETAIN, LAST_LAUGH, LAST_REWARD, LAST_SHUFFLE, LAST_DISCARD, BLUE_MAGIC, BLUE_MAGIC_REWARD } from '../ability/event-reward-routing';
+import { blueMagicWindowAmount } from '../ability/event-reward-component-bonus';
 import { publicEventSource } from './public-event-source';
 
 const windows = new Map([
@@ -47,7 +48,8 @@ export function projectPublicEventResponse(s:GameState, view:AbilityPlayerView, 
       if(a.abilityId===LAST_SHUFFLE)label='洗回事件牌库';
       if(a.abilityId===LAST_DISCARD)label='弃置此事件牌';
     } else if(w.opens===BLUE_MAGIC_REWARD && a.abilityId===BLUE_MAGIC_REWARD && a.cardInstanceId===source){
-      label='魔力上限 +4，恢复 4 魔力';
+      const amount=blueMagicWindowAmount(s,w);
+      if(amount!==undefined)label='魔力上限 +'+amount+'，恢复 '+amount+' 魔力';
     }
     return label?[{id:a.cardInstanceId+':'+a.abilityId,kind:'option' as const,label,publicEventResponse:true as const}]:[];
   });

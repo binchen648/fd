@@ -1,6 +1,8 @@
 import { getEnabledLocations } from '../core/map-engine';
 import type { GameState, EventPlacementState } from '../schema/game';
 import type { AuthoringAbility } from './types';
+import { effectiveEventPlacementVp } from './event-challenge';
+import { eventPoolComponentAmount } from './event-reward-component-bonus';
 
 export const NITO_MAGIC_CARD='servant.nitocris.skill.sc-nitocris-1';
 export const NITO_MAGIC_ABILITY='sc-nitocris-1.egyptian-magic';
@@ -25,7 +27,7 @@ function canon(v:unknown):unknown {
 export const exactNitocrisMagic=(a:AuthoringAbility):boolean =>
   JSON.stringify(canon(a))===JSON.stringify(canon(rawNitocrisMagic()));
 
-type ChoiceRow={id:string;index:number;cardId:string;vp:number;ownVpReduction:number};
+type ChoiceRow={id:string;index:number;cardId:string;vp:number;effectiveVp?:number;ownVpReduction:number};
 export interface NitocrisBurialOffer {
   id:string;round:number;controllerId:string;sourceId:string;battlefieldId:string;rows:ChoiceRow[];
 }
@@ -86,9 +88,15 @@ export function makeNitocrisBurialOffer(s:GameState,printedVp:(id:string)=>numbe
     const id=NITO_MAGIC_CHOICE+round+':'+battle.battlefieldId+':'+controller.id;
     const rows=s.eventPlacements.flatMap((p,index)=>{
       const vp=printedVp(p.eventCardId);
-      return p.locationId===battle.battlefieldId&&p.visibility.scope==='public'&&typeof vp==='number'&&
-        Number.isSafeInteger(vp)&&vp>=0&&vp===p.victoryPoints&&vp<=eventPool
-        ? [{id:id+':'+index,index,cardId:p.eventCardId,vp,ownVpReduction:base-individualReward(pool-vp)}] : [];
+      if(p.locationId!==battle.battlefieldId||p.visibility.scope!=='public'||typeof vp!=='number'||
+         !Number.isSafeInteger(vp)||vp<0||vp!==p.victoryPoints||vp>eventPool)return [];
+      // Keep the physical printed value as burial identity. Only the new
+      // effective printed-pool increment converts with this card; do not
+      // fold independent challenge or event-text rewards into the burial.
+      const effectiveVp=vp+eventPoolComponentAmount(s,p)-effectiveEventPlacementVp(p);
+      if(!Number.isSafeInteger(effectiveVp)||effectiveVp<vp||effectiveVp>eventPool)return [];
+      return [{id:id+':'+index,index,cardId:p.eventCardId,vp,
+        ...(effectiveVp!==vp?{effectiveVp}:{}),ownVpReduction:base-individualReward(pool-effectiveVp)}];
     });
     if(rows.length)return {id,round,controllerId:controller.id,sourceId:source.instanceId,battlefieldId:battle.battlefieldId,rows};
   }
