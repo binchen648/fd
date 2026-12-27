@@ -349,8 +349,8 @@ function getEventBreakdowns(
         if (nativeLostbeltAttack) {
           if (placement.visibility.scope === 'public') for (const attack of live) {
             const tags=getEffectiveCardAttributes(state,attack.instanceId,battlefieldId);
-            const value=placement.eventCardId===ETERNAL_ICE_FLAME.id ? eternalIceFlameAttackBonus(state,controller.id,tags) :
-              creationDestructionAttackBonus(state,controller.id,attack.instanceId,tags);
+            const value=placement.eventCardId===ETERNAL_ICE_FLAME.id ? eternalIceFlameAttackBonus(state,controller.id,tags,placement) :
+              creationDestructionAttackBonus(state,controller.id,attack.instanceId,tags,placement);
             if (value) append({source:'event',label:placement.eventCardId,value,
               payload:{kind:'modifier',sourceType:'event',sourceId:placement.eventCardId,targetTag:'attack_card'},
               ...(shielded?.has(attack.instanceId) ? {attackInstanceId:attack.instanceId} : {})});

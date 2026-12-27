@@ -4894,7 +4894,7 @@ function highestOwnPaidNpAtBattle(s:GameState,actor:string,participants:Readonly
         typeof paid !== 'number' || !Number.isSafeInteger(paid) || paid < 0 ||
         !r.attackPlayFacts?.some(fact => fact.round === round && fact.instanceId === instance.instanceId &&
           fact.playerId === instance.controllerPlayerId && !fact.faceDown) ||
-        !getEffectiveCardAttributes(s,instance.instanceId).includes('宝具')) continue;
+        !getEffectiveCardAttributes(s,instance.instanceId).some(attr => sameColorTokenAttribute(attr, '宝具'))) continue;
     highest = Math.max(highest,paid);
     if (instance.controllerPlayerId === actor) own = Math.max(own,paid);
   }
@@ -11746,7 +11746,7 @@ const MEDUSA_ARM_PREFIX = 'medusa-eyes-arm:';
 const MEDUSA_SPECIAL = '特殊';
 function tracksMedusaOriginalEyes(s: GameState): boolean {
   return runtime(s).pack.cards[MEDUSA_EYES_CARD]?.abilities.some(a =>
-    a.id === MEDUSA_EYES_ORIGINAL && preBattleDefeatAttribute(a) === MEDUSA_SPECIAL) === true;
+    a.id === MEDUSA_EYES_ORIGINAL && sameColorTokenAttribute(preBattleDefeatAttribute(a) ?? '', MEDUSA_SPECIAL)) === true;
 }
 function medusaAttackEntries(s: GameState): Map<string, string> {
   const r = runtime(s);
@@ -11759,8 +11759,8 @@ function recordMedusaSpecialEntry(s: GameState, instanceId: string, controllerId
   if (c?.zone !== 'attack_area' || c.controllerPlayerId !== controllerId || c.visibility.scope !== 'public' ||
       physical?.active !== true || physical.faceDown ||
       (!entersAttackArea(s, instanceId) && !physical.temporaryAttack)) return;
-  const attrs = physical.attributeOverrides ?? physical.temporaryAttack?.attributes ?? definition(s, instanceId)?.cardFace.attributes;
-  if (Array.isArray(attrs) && attrs.includes(MEDUSA_SPECIAL))
+  const attrs = getEffectiveCardAttributes(s, instanceId);
+  if (attrs.some(attr => sameColorTokenAttribute(attr, MEDUSA_SPECIAL)))
     r.usedAbilities[MEDUSA_HISTORY_PREFIX + controllerId] = s.round.roundNumber;
 }
 function medusaEyesArmKey(c: CardInstance): string {
@@ -11770,7 +11770,8 @@ function armMedusaOriginalEyes(s: GameState, ctx: EffectContext, a: AuthoringAbi
   const c = card(s, ctx.sourceCardId), p = player(s, ctx.controllerId);
   if (c.definitionId !== MEDUSA_EYES_CARD || c.ownerPlayerId !== p.id || c.controllerPlayerId !== p.id ||
       p.servantCardId !== namedServantForMeltCopy(s, c, 'servant.medusa') || phase(s) !== 'action' ||
-      c.zone !== 'attack_area' || !active(s, c.instanceId) || preBattleDefeatAttribute(a) !== MEDUSA_SPECIAL)
+      c.zone !== 'attack_area' || !active(s, c.instanceId) ||
+      !sameColorTokenAttribute(preBattleDefeatAttribute(a) ?? '', MEDUSA_SPECIAL))
     reject('illegal_action', 'Original Mystic Eyes require Medusa’s own active attack');
   runtime(s).usedAbilities[medusaEyesArmKey(c)] = s.round.roundNumber;
 }
@@ -27801,6 +27802,9 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
                   if (c.zone === 'attack_area' && morganAvalonActive(s, c.controllerPlayerId)) {
                     applyMorganAvalonAttackAttributes(s, c.instanceId);
                   }
+                }
+                if (validAttack && tracksMedusaOriginalEyes(s)) {
+                  recordMedusaSpecialEntry(s, targetId, targetCard.controllerPlayerId);
                 }
               }
             }

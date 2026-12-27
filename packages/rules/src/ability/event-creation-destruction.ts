@@ -1,9 +1,10 @@
 import { ALIEN_GOD_MASTER, registeredAlienGod } from './olga-olive-branch';
 import { alicePhantom } from './alice-play-and-loss';
+import { placementMatchesAttribute } from './color-token';
 import { groupedAt, groupLocation } from './moon-merge';
 import { moonEventEffectLocation } from './moon-event-locality';
 import type { LocationId } from '../schema/location';
-import type { GameState } from '../schema/game';
+import type { EventPlacementState, GameState } from '../schema/game';
 
 export const CREATION_DESTRUCTION = {
   id: 'event.alien_god.creation_destruction_cycle',
@@ -11,8 +12,17 @@ export const CREATION_DESTRUCTION = {
   printedReward: 4,
 } as const;
 
-export function creationDestructionAttackBonus(state: GameState, playerId: string, instanceId: string, tags: readonly string[]): number {
-  if (tags.includes('特殊')) return 0;
+export function creationDestructionAttackBonus(
+  state: GameState,
+  playerId: string,
+  instanceId: string,
+  tags: readonly string[],
+  placement?: Pick<EventPlacementState, 'colorTokenAttribute'>,
+): number {
+  const targetPlacement = placement ??
+    state.eventPlacements.find(p => p && p.eventCardId === CREATION_DESTRUCTION.id && p.visibility.scope === 'public') ??
+    {};
+  if (placementMatchesAttribute(targetPlacement, tags, '特殊')) return 0;
   const matchingPlay = state.abilityRuntime?.attackPlayFacts?.some(fact =>
     fact.instanceId === instanceId && fact.playerId === playerId && fact.round === state.round.roundNumber && fact.regularHand === true);
   return matchingPlay ? 4 : 0;
@@ -34,9 +44,13 @@ const applicablePlacement = (state: GameState) => state.eventPlacements.find(p =
 /** No source card identity needs to be persisted: only that the player legally used a Noble Phantasm. */
 export function recordCreationDestructionNobleUse(state: GameState, playerId: string, tags: readonly string[]): void {
   const r = state.abilityRuntime;
+  const source = applicablePlacement(state);
+  const colorPlacement = source ??
+    state.eventPlacements.find(p => p && p.eventCardId === CREATION_DESTRUCTION.id && p.visibility.scope === 'public') ??
+    {};
   if (!r || !['round_start', 'preparation', 'advance', 'action'].includes(state.round.activePhase) ||
-      r.creationDestructionOutcome || !tags.includes('宝具') ||
-      (!state.lostbeltEventPile && !applicablePlacement(state))) return;
+      r.creationDestructionOutcome || (!state.lostbeltEventPile && !source) ||
+      !placementMatchesAttribute(colorPlacement, tags, '宝具')) return;
   const used = r.creationDestructionNobleUsers ??= [];
   if (!used.includes(playerId)) used.push(playerId);
 }
