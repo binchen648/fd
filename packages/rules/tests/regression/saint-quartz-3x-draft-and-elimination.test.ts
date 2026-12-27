@@ -14,21 +14,22 @@ import { createSeededGameState } from '../../src/tools/seeded-state';
 import { humans, referenceSevenMasters, referenceSevenServants } from '../acceptance/seven-roster-test-helpers';
 
 describe('3X Saint Quartz draft & pseudo-VP elimination', () => {
-  it('covers all 37 production masters with the exact owner-specified ratings', () => {
+  it('covers all 38 production masters with the exact owner-specified ratings', () => {
     const productionMasterIds = contentLibrary.masters.map((m) => m.id).sort();
     expect(Object.keys(MASTER_SAINT_QUARTZ_RATING).sort()).toEqual(productionMasterIds);
-    expect(productionMasterIds).toHaveLength(37);
+    expect(productionMasterIds).toHaveLength(38);
     expect(getMasterSaintQuartz('master.taiga')).toBe(10);
     expect(getMasterSaintQuartz('master.shinji')).toBe(0);
     expect(getMasterSaintQuartz('master.kayneth')).toBe(2);
     expect(getMasterSaintQuartz('master.alice')).toBe(7);
     expect(getMasterSaintQuartz('master.shirou-emiya')).toBe(4);
     expect(getMasterSaintQuartz('master.kuzuki')).toBe(6);
+    expect(getMasterSaintQuartz('master.tokiomi')).toBe(1);
     expect(getMasterSaintQuartz('master.unknown-fallback')).toBe(4);
   });
 
   it('awards Kuzuki six Saint Quartz when a player locks him in a real 3X draft', () => {
-    const room = createMatchRoom({ seed: 20261241, hostClientId: 'host', emptySeats: true });
+    const room = createMatchRoom({ seed: 20261227, hostClientId: 'host', emptySeats: true });
     room.manageBotSeat('host', 'fill_all');
     room.startDraft('host', { mode: 'saint_quartz_3x' });
     expect(room.getProjection('host').draft!.myDraft!.masterChoices).toContain('master.kuzuki');
@@ -39,6 +40,23 @@ describe('3X Saint Quartz draft & pseudo-VP elimination', () => {
     });
     room.buySaintQuartzOption('host', 'extra_mana');
     expect(room.getProjection('host').draft!.myDraft!.saintQuartz).toBe(5);
+  });
+
+  it('awards Tokiomi one Saint Quartz when a player locks him in a real 3X draft', () => {
+    const room = createMatchRoom({ seed: 20261254, hostClientId: 'host', emptySeats: true });
+    room.manageBotSeat('host', 'fill_all');
+    room.startDraft('host', { mode: 'saint_quartz_3x' });
+    expect(room.getProjection('host').draft!.myDraft!.masterChoices).toContain('master.tokiomi');
+    room.pickDraftMaster('host', 'master.tokiomi');
+    expect(room.getProjection('host').draft!.myDraft).toMatchObject({
+      lockedMasterId: 'master.tokiomi',
+      saintQuartz: 1,
+    });
+    room.buySaintQuartzOption('host', 'extra_mana');
+    expect(room.getProjection('host').draft!.myDraft!.saintQuartz).toBe(0);
+    const before = room.serializeRoom();
+    expect(() => room.buySaintQuartzOption('host', 'extra_mana')).toThrow(/Insufficient Saint Quartz/);
+    expect(room.serializeRoom()).toEqual(before);
   });
 
   it('keeps classic mode intact and rejects Saint Quartz purchases in classic mode', () => {

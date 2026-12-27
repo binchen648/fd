@@ -1,3 +1,7 @@
+import { isTokiomiBurnRemovalDecision } from './ability/tokiomi-burn';
+import { projectTokiomiBurnOptions } from './ability/interpreter';
+import { PUBLIC_TOOL_TARGET, publicToolDecisionStage } from './ability/tokiomi-public-tools';
+import { armOpeningDeckMembership, finalizeOpeningDeckMembership, isOpeningDeckMembershipShape, validateOpeningDeckMembership } from './ability/opening-deck-members';
 import { validatePlayerHabitProfile } from './ai/telemetry-types';
 import {
   COLOR_TOKEN_SITUATION_TARGET, decodeColorTokenEventTarget,
@@ -1506,6 +1510,7 @@ function isRestoreRoundSkillProfileTerrainActivationState(value: unknown): boole
     isRestoreSafeInteger(value.ordinal, 1) && typeof value.locationId === 'string';
 }
 function isRestoreAbilityRuntimeBoundary(value: unknown, packKind: MatchSessionRestorePackKind, packMemo?: RestorePackMemo): boolean {
+  if (isRestoreRecord(value) && !isOpeningDeckMembershipShape(value.openingDeckMembership)) return false;
   if (!isRestoreRecord(value)) return false;
   if (value.pendingBattleCloseDrawPlayTransaction !== undefined && !isRestoreBattleCloseDrawPlayTransaction(value.pendingBattleCloseDrawPlayTransaction)) return false;
   if (value.battleCloseDrawImmediatePlayHistory !== undefined && (!Array.isArray(value.battleCloseDrawImmediatePlayHistory) ||
@@ -2359,6 +2364,13 @@ function isRestoreGameState(value: unknown, packKind: MatchSessionRestorePackKin
   if (value.ruleOverrides !== undefined && !isRestoreRuleOverrides(value.ruleOverrides, playerIds, locationIds)) return false;
   if (!value.effectStack.every((entry) => isRestoreEffectStackItem(entry, playerIds))) return false;
   const restoredState = value as unknown as GameState;
+  const membershipOpening = (restoredState as GameState & {modeState?:Record<string,unknown>}).modeState?.roundOpening;
+  const unfinishedMembershipOpening = !membershipOpening
+    ? pendingMandatoryOpeningChoice(restoredState) !== undefined
+    : isRestoreRecord(membershipOpening) && membershipOpening.drawCursor === 0 && membershipOpening.nextEvent === 0 &&
+      !!(restoredState.abilityRuntime?.pendingDecision || restoredState.abilityRuntime?.responseWindows.length ||
+        restoredState.abilityRuntime?.hostRequests.length);
+  if (!validateOpeningDeckMembership(restoredState,unfinishedMembershipOpening)) return false;
   if (!validSionMoonRestartForRestore(restoredState) || !validSionClassExTrainingForRestore(restoredState)) return false;
   try {
     normalizeTerrainState({
@@ -3135,7 +3147,12 @@ function formatFallbackChoiceOptionLabelZh(
   return commonLabels[id] ?? id;
 }
 
-function labelCandidate(state: GameState, id: string, targetId?: string, viewerId?: string): { id: string; label: string; kind: 'card' | 'player' | 'location' | 'option'; zone?: string; groupKey?: string; groupLabel?: string } {
+function labelCandidate(state: GameState, id: string, targetId?: string, viewerId?: string): { id: string; label: string; kind: 'card' | 'player' | 'location' | 'option'; zone?: string; locationId?:string; groupKey?: string; groupLabel?: string } {
+  if(targetId===PUBLIC_TOOL_TARGET+'meter'){
+    const [locationId,raw]=id.split(':'),index=Number(raw),location=state.map.locations.find(l=>l.id===locationId);
+    if(location&&Number.isSafeInteger(index)&&index>=0&&location.terrainBonuses?.[index]!==undefined)
+      return {id,label:location.displayName+' · 地利 '+location.terrainBonuses[index]+' · 格 '+(index+1),kind:'option',locationId:location.id};
+  }
   const card = state.cards.find((candidate) => candidate.instanceId === id);
   if (card) {
     const isOwn = card.ownerPlayerId === viewerId;
@@ -3271,12 +3288,13 @@ function projectInteractionWindows(state: GameState, viewerId: string, view: Abi
             ? '通往死亡满溢的魔境之门：选择一种属性'
             : undefined)
       : undefined;
-    const options = ownSkillChoice && Array.isArray(lawOrder?.target.options) ? lawOrder.target.options : [];
+    const burnChoice=ownSkillChoice&&isTokiomiBurnRemovalDecision(lawOrder);
+    const options = burnChoice?projectTokiomiBurnOptions(state,lawOrder!):ownSkillChoice && Array.isArray(lawOrder?.target.options) ? lawOrder.target.options : [];
     const decisionTargetId = ownSkillChoice ? String(lawOrder?.target.id ?? '') : undefined;
     windows.push({
       id: view.pendingDecision.id,
       kind: 'target',
-      title: skadiTitle ?? (isRoundEndHandLimitDecision(lawOrder) ? '回合结束：弃置超出手牌上限的牌' : isAmakusaEntryChoice ? '神仆：是否支付令咒进入天草所在战场？' : isMolayClose ? '如此漫长的巡礼之旅：选择关闭此牌或一张【领域外生命】' : isSaitouFlagClose ? '诚之旗：选择要关闭的基础攻击属性（力量或迅捷）' : isNurseryGriefCard ? '炸脖龙：选择一张手中的基础攻击作为【殇】' : isNurseryGriefRecipient ? '炸脖龙：选择一名同地点对手将【殇】洗入其牌库' : isEchoHunt ? '妖精吸血：选择分身' : isEchoCollection ? '妖精的精美收藏：选择对手' : isCopyChoice && typeof lawOrder?.target.label==='string' ? lawOrder.target.label : isStanceChoice ? '仁王立姿：选择本回合禁用项' : isBitenPayment ? '毗天八相车悬之阵：选择如何支付攻击魔力' : isGilBabylon ? '巴比伦之门：选择属性与魔力消耗' : isIskandar ? (lawOrder?.target.id==='iskandar-discard-event'?'神威车轮：选择要弃置的事件':'神威车轮：选择要明置的事件') : isHijikataOrder ? '同时违反法度：选择先结算哪一条' : isMorganPayment ? '来自止境：选择支付一枚令咒' : isNitocrisRestore ? '选择要放回战场的事件牌' : isCurseGuard ?
+      title: burnChoice?'燃烧：双暗置攻击后移除一枚标记':(lawOrder&&publicToolDecisionStage(lawOrder.id)?({sword:'水银剑：选择已打出的基础攻击',meter:'魔力计：选择当前战场空闲地利格','book-first':'魔导书：选择第一张弃置手牌','book-second':'魔导书：选择第二张弃置手牌','book-search':'魔导书：从自己的开局牌库中选一张加入手牌','book-owner-discard':'魔导书：时臣选择弃置一张手牌'} as const)[publicToolDecisionStage(lawOrder.id)!]:undefined) ?? skadiTitle ?? (isRoundEndHandLimitDecision(lawOrder) ? '回合结束：弃置超出手牌上限的牌' : isAmakusaEntryChoice ? '神仆：是否支付令咒进入天草所在战场？' : isMolayClose ? '如此漫长的巡礼之旅：选择关闭此牌或一张【领域外生命】' : isSaitouFlagClose ? '诚之旗：选择要关闭的基础攻击属性（力量或迅捷）' : isNurseryGriefCard ? '炸脖龙：选择一张手中的基础攻击作为【殇】' : isNurseryGriefRecipient ? '炸脖龙：选择一名同地点对手将【殇】洗入其牌库' : isEchoHunt ? '妖精吸血：选择分身' : isEchoCollection ? '妖精的精美收藏：选择对手' : isCopyChoice && typeof lawOrder?.target.label==='string' ? lawOrder.target.label : isStanceChoice ? '仁王立姿：选择本回合禁用项' : isBitenPayment ? '毗天八相车悬之阵：选择如何支付攻击魔力' : isGilBabylon ? '巴比伦之门：选择属性与魔力消耗' : isIskandar ? (lawOrder?.target.id==='iskandar-discard-event'?'神威车轮：选择要弃置的事件':'神威车轮：选择要明置的事件') : isHijikataOrder ? '同时违反法度：选择先结算哪一条' : isMorganPayment ? '来自止境：选择支付一枚令咒' : isNitocrisRestore ? '选择要放回战场的事件牌' : isCurseGuard ?
         (lawOrder.skillUseGuard?.stage === 'offer' ? '诅咒守卫：是否发动' : '诅咒守卫：是否支付 2 点魔力') : '选择目标'),
       controllerId: viewerId,
       min: view.pendingDecision.min,
@@ -7042,6 +7060,7 @@ export class MatchSession {
     }
     state.roundVpCredits=[];
     initializeAbilityRuntime(state, pack, { seed: this.seed });
+    armOpeningDeckMembership(state);
     initializeActionTurns(state);
     processAbilityEvent(state, { id: 'match-session-game-start', type: 'game_start' });
     if (startingBonusManaByPlayerId || startingPseudoVpByPlayerId) {
@@ -7583,6 +7602,7 @@ export class MatchSession {
     }
     if (opening.drawCursor !== undefined) {
       if (this.hasPendingInteraction(targetState)) return;
+      if (round === 1 && opening.drawCursor === 0) finalizeOpeningDeckMembership(targetState);
       const drawOrder = targetState.players.filter(player => player.status === 'active').sort((a, b) =>
         Number(a.seat < startingSeat) - Number(b.seat < startingSeat) || a.seat - b.seat);
       while (opening.drawCursor < drawOrder.length * 2) {

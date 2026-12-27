@@ -146,6 +146,31 @@ function validPair(s:GameState,e:SafeEvent){
     provider.definitionId===root+'.skill.s1a'&&provider.ownerPlayerId===p.id&&provider.controllerPlayerId===p.id&&
     original.ownerPlayerId===e.details?.owner&&def?.cardType==='servant_skill';
 }
+/** A historical copied-source witness, independent of whether the copied card
+ * is currently active or has already expired. Do not treat the instance prefix
+ * or the current relationship as authority for a past successful use. */
+export function isHistoricalAmakusaCopiedSource(s:GameState,actor:string,sourceId:string,definitionId:string,round:number,beforeIndex:number):boolean{
+  const r=s.abilityRuntime;
+  if(!r||!sourceId.startsWith(copyPrefix))return false;
+  const created=doEventsOfType(r.events,pairType).filter(e=>e.type===pairType&&e.cardInstanceId===sourceId);
+  const consumed=doEventsOfType(r.events,usedType).filter(e=>e.type===usedType&&e.sourceCardId===sourceId);
+  const pair=created[0],use=consumed[0];
+  if(created.length!==1||consumed.length!==1||!pair||!use||!validPair(s,pair)||pair.playerId!==actor||
+    pair.visibility!==actor||pair.details?.round!==String(round)||use.playerId!==actor||use.abilityId!==copy||
+    use.cardInstanceId!==pair.details.original||use.details?.round!==String(round)||
+    !eq(Object.keys(pair).sort(),['type','playerId','sourceCardId','abilityId','cardInstanceId','visibility','details'].sort())||
+    !eq(Object.keys(pair.details).sort(),['original','owner','round'].sort())||
+    !eq(Object.keys(use).sort(),['type','playerId','sourceCardId','abilityId','cardInstanceId','details'].sort())||
+    !eq(Object.keys(use.details).sort(),['round']))return false;
+  const physical=s.cards.find(c=>c.instanceId===sourceId),original=s.cards.find(c=>c.instanceId===pair.details!.original);
+  const originalOwner=s.players.find(p=>p.id===pair.details!.owner),provider=s.cards.find(c=>c.instanceId===pair.sourceCardId);
+  const def=r.pack.cards[definitionId];
+  const createdIndex=r.events.indexOf(pair),usedIndex=r.events.indexOf(use);
+  return physical?.definitionId===definitionId&&original?.definitionId===definitionId&&
+    original.instanceId===original.ownerPlayerId+'-'+definitionId&&!original.generatedBy&&!r.cardState[original.instanceId]?.temporaryAttack&&
+    !!originalOwner&&!!def&&'ownerId' in def&&def.ownerId===originalOwner.servantCardId&&provider?.instanceId===actor+'-'+root+'.skill.s1a'&&!provider.generatedBy&&
+    createdIndex>=0&&usedIndex>createdIndex&&beforeIndex>usedIndex;
+}
 export function amakusaOriginalLocked(s:GameState,id:string,owner:string):boolean{
   return s.round.activePhase!=='round_end'&&pairs(s).some(e=>e.details?.original===id&&e.details.owner===owner&&used(s,e.cardInstanceId));
 }

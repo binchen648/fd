@@ -47,6 +47,7 @@ export const MASTER_SAINT_QUARTZ_RATING: Readonly<Record<string, number>> = {
   'master.shirou-emiya': 4,
   // Roster additions
   'master.kuzuki': 6,
+  'master.tokiomi': 1,
 };
 
 export function getMasterSaintQuartz(masterId: string): number {

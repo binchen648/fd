@@ -1,3 +1,5 @@
+import { tokiomiBurnPower } from '../ability/interpreter';
+import { TOKIOMI_BURN_KEY } from '../ability/tokiomi-burn-contracts';
 import {rewardBlockSources} from '../ability/uolga-gravity-np';
 import { blankEarthIsCurrent, eventAffectsPlayer } from '../ability/alien-blank-earth';
 import { DIVINE_OCEAN, oceanGrantedPower } from '../ability/event-divine-ocean';
@@ -686,6 +688,8 @@ export function getTotalPowerBreakdowns(
       });
     }
   }
+  const burn=tokiomiBurnPower(state,participant.playerId);
+  if(burn)out.push({source:'skill',label:'燃烧',value:burn,payload:{kind:'modifier',sourceType:'skill',sourceId:TOKIOMI_BURN_KEY,targetTag:'total_power'}});
   let currentPower = out.reduce((total, modifier) => total + modifier.value, powerBeforeTotalModifiers);
   for (const setting of settings.sort((left, right) => left.order - right.order)) {
     if (blocksOpponentPowerReduction(state,participant.playerId,setting.controllerId,currentPower,setting.value)) continue;

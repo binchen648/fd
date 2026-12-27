@@ -2,7 +2,7 @@
   "schemaVersion": "fd-playtest-evidence-report-v1",
   "packId": "fd-playtest-v1",
   "summary": {
-    "masters": 37,
+    "masters": 38,
     "servants": 102,
     "events": 80,
     "blockingIssues": 0
@@ -4567,6 +4567,127 @@
       "htmPath": "chm-extract/藤村大河.htm",
       "imagePath": "apps/client/public/assets/fd/real/chm-used/masters/master-taiga/00.png",
       "imageIndex": 2,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "master.tokiomi",
+      "displayName": "远坂时臣",
+      "entityKind": "master",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/远坂时臣.htm",
+      "imagePath": "apps/client/public/assets/fd/real/chm-used/masters/master-tokiomi/00.png",
+      "imageIndex": 0,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "master.tokiomi.command-spell",
+      "displayName": "令咒",
+      "entityKind": "command_spell",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/远坂时臣.htm",
+      "imagePath": "apps/client/public/assets/fd/real/chm-used/masters/master-tokiomi/07.png",
+      "imageIndex": 8,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "master.tokiomi.overview",
+      "displayName": "远坂时臣",
+      "entityKind": "master_overview",
+      "capabilityStatus": "FULL",
+      "htmPath": "chm-extract/远坂时臣.htm",
+      "imagePath": "apps/client/public/assets/fd/real/chm-used/masters/master-tokiomi/00.png",
+      "imageIndex": 0,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "master.tokiomi.skill.ascension",
+      "displayName": "赫须绅士的令印",
+      "entityKind": "master_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/远坂时臣.htm",
+      "imagePath": "apps/client/public/assets/fd/real/chm-used/masters/master-tokiomi/07.png",
+      "imageIndex": 9,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "master.tokiomi.skill.elementalist",
+      "displayName": "元素使",
+      "entityKind": "master_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/远坂时臣.htm",
+      "imagePath": "apps/client/public/assets/fd/real/chm-used/masters/master-tokiomi/00.png",
+      "imageIndex": 1,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "master.tokiomi.skill.fire-blast",
+      "displayName": "火炎弹",
+      "entityKind": "master_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/远坂时臣.htm",
+      "imagePath": "apps/client/public/assets/fd/real/chm-used/masters/master-tokiomi/02.png",
+      "imageIndex": 3,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "master.tokiomi.skill.teacher",
+      "displayName": "粗心导师",
+      "entityKind": "master_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/远坂时臣.htm",
+      "imagePath": "apps/client/public/assets/fd/real/chm-used/masters/master-tokiomi/01.png",
+      "imageIndex": 2,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "master.tokiomi.tool.gem",
+      "displayName": "宝石",
+      "entityKind": "master_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/远坂时臣.htm",
+      "imagePath": "apps/client/public/assets/fd/real/chm-used/masters/master-tokiomi/05.png",
+      "imageIndex": 6,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "master.tokiomi.tool.grimoire",
+      "displayName": "魔导书",
+      "entityKind": "master_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/远坂时臣.htm",
+      "imagePath": "apps/client/public/assets/fd/real/chm-used/masters/master-tokiomi/04.png",
+      "imageIndex": 5,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "master.tokiomi.tool.mana-meter",
+      "displayName": "魔力计",
+      "entityKind": "master_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/远坂时臣.htm",
+      "imagePath": "apps/client/public/assets/fd/real/chm-used/masters/master-tokiomi/06.png",
+      "imageIndex": 7,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "master.tokiomi.tool.silver-sword",
+      "displayName": "水银剑",
+      "entityKind": "master_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/远坂时臣.htm",
+      "imagePath": "apps/client/public/assets/fd/real/chm-used/masters/master-tokiomi/03.png",
+      "imageIndex": 4,
       "reviewedAgainstImage": true,
       "issueCodes": []
     },
