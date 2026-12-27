@@ -3,7 +3,7 @@
   "packId": "fd-playtest-v1",
   "summary": {
     "masters": 38,
-    "servants": 102,
+    "servants": 103,
     "events": 80,
     "blockingIssues": 0
   },
@@ -6060,6 +6060,84 @@
       "htmPath": "chm-extract/巴格斯特.htm",
       "imagePath": "chm-extract/图包/ScreenShot_2025-10-31_212704_165.png",
       "imageIndex": 2,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
+      "entityId": "servant.bb",
+      "displayName": "B.B.",
+      "entityKind": "servant",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/B.B..htm",
+      "imagePath": "chm-extract/图包/ScreenShot_2025-11-02_123054_861.png",
+      "imageIndex": 0,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
+      "entityId": "servant.bb.deck.x-mooncancer",
+      "displayName": "月之癌",
+      "entityKind": "generated",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/B.B..htm",
+      "imagePath": "chm-extract/图包/ScreenShot_2025-11-02_123050_005.png",
+      "imageIndex": 4,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
+      "entityId": "servant.bb.overview",
+      "displayName": "B.B.",
+      "entityKind": "servant_overview",
+      "capabilityStatus": "FULL",
+      "htmPath": "chm-extract/B.B..htm",
+      "imagePath": "chm-extract/图包/ScreenShot_2025-11-02_123054_861.png",
+      "imageIndex": 0,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
+      "entityId": "servant.bb.skill.sc-bb-1",
+      "displayName": "权限访问",
+      "entityKind": "servant_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/B.B..htm",
+      "imagePath": "chm-extract/图包/ScreenShot_2025-11-02_123108_893.png",
+      "imageIndex": 1,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
+      "entityId": "servant.bb.skill.sc-bb-2",
+      "displayName": "B.B.老虎机",
+      "entityKind": "servant_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/B.B..htm",
+      "imagePath": "chm-extract/图包/ScreenShot_2025-11-02_123104_173.png",
+      "imageIndex": 2,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
+      "entityId": "servant.bb.skill.sc-bb-3",
+      "displayName": "C.C.C.",
+      "entityKind": "servant_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/B.B..htm",
+      "imagePath": "chm-extract/图包/ScreenShot_2025-11-02_123059_477.png",
+      "imageIndex": 3,
       "reviewedAgainstImage": true,
       "issueCodes": [
         "SOURCE_ASSET_UNVERIFIED"
@@ -14454,6 +14532,48 @@
       "code": "SOURCE_ASSET_UNVERIFIED",
       "message": "servant.barghest.skill.sc-barghest-3 source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-10-31_212704_165.png",
       "entityId": "servant.barghest.skill.sc-barghest-3",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "servant.bb source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-11-02_123054_861.png",
+      "entityId": "servant.bb",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "servant.bb.deck.x-mooncancer source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-11-02_123050_005.png",
+      "entityId": "servant.bb.deck.x-mooncancer",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "servant.bb.overview source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-11-02_123054_861.png",
+      "entityId": "servant.bb.overview",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "servant.bb.skill.sc-bb-1 source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-11-02_123108_893.png",
+      "entityId": "servant.bb.skill.sc-bb-1",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "servant.bb.skill.sc-bb-2 source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-11-02_123104_173.png",
+      "entityId": "servant.bb.skill.sc-bb-2",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "servant.bb.skill.sc-bb-3 source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-11-02_123059_477.png",
+      "entityId": "servant.bb.skill.sc-bb-3",
       "field": "source.imagePath",
       "blocking": false
     },

@@ -85,6 +85,7 @@ import {
   type AttackVisibilitySnapshot,
 } from './f06b/f06b-card-fx-bridge';
 import { V3FlippableAttackCard } from './f06b/V3FlippableAttackCard';
+import { V3EventDiscard } from './event-discard';
 import { hasPublicUnlimitedMana, PublicUnlimitedMana } from './PublicUnlimitedMana';
 import { V3MasterCoreColumn } from './f05d/V3MasterCoreColumn';
 import { V3StagingActionColumn } from './f05d/V3StagingActionColumn';
@@ -2541,6 +2542,11 @@ function V3SessionTableInner({
               </button>
             );
           })()}
+          <V3EventDiscard
+            cardIds={projection.match?.zones?.find(z => z.id === 'event_discard')?.cardIds ?? []}
+            cardsById={vm.cardsById}
+            onInspect={setInspectedCard}
+          />
         </div>
 
         <div className="v3-opponent-strip is-seven-seats" role="list" aria-label="七人御主席位">

@@ -448,17 +448,18 @@ export function projectRemoteRoomFixture(
     }),
     locations: [
       ...(match.view.boardLocations?.moon_holy_grail || match.view.terrainSlots?.moon_holy_grail ? [{
-        id:'moon_holy_grail', imageUrl:withBaseAssetUrl(MOON_CELL_BACKGROUND_URL), name:'月之圣杯', subtitle:'独立战场', mapArea:'MOON CELL',
+        id:'moon_holy_grail', imageUrl:withBaseAssetUrl(MOON_CELL_BACKGROUND_URL), name:'月之圣杯', subtitle:'独立战场 · 公开事件', mapArea:'MOON CELL',
         occupants:occupants(playerLocations,'moon_holy_grail'),
         ...(match.view.terrainSlots?.moon_holy_grail ? {
           terrainSlots:match.view.terrainSlots.moon_holy_grail.bonuses,
           terrainOccupants:match.view.terrainSlots.moon_holy_grail.occupants,
         } : {}),
+        contestVp: match.view.boardLocations?.moon_holy_grail?.printedVp?.competition ?? 3,
       }] : []),
       { id: 'magic_workshop', imageUrl: withBaseAssetUrl('/assets/fd/locations/workshop.png'), name: '魔术工房', subtitle: '远程同步', occupants: occupants(playerLocations, 'magic_workshop'), mapArea: 'A2', capacityLabel: '1', workshopManaSlots: [2, 1, 1, 1], moveCostToNext: 1 },
-      { id: 'miyama_town', imageUrl: withBaseAssetUrl('/assets/fd/locations/miyama.png'), name: '深山町', subtitle: '远程同步', occupants: occupants(playerLocations, 'miyama_town'), mapArea: 'B2', terrainSlots: match.view.terrainSlots?.miyama_town?.bonuses ?? [3, 1], terrainOccupants: match.view.terrainSlots?.miyama_town?.occupants, contestVp: 2, moveCostToNext: 2 },
-      { id: 'recon', imageUrl: withBaseAssetUrl('/assets/fd/locations/recon.png'), name: '侦察', subtitle: '远程同步', occupants: occupants(playerLocations, 'recon'), mapArea: 'G', capacityLabel: '1', reconVp: 2 },
-      { id: 'shinto', imageUrl: withBaseAssetUrl('/assets/fd/locations/shinto.png'), name: '新都', subtitle: '远程同步', occupants: occupants(playerLocations, 'shinto'), mapArea: 'B3', terrainSlots: match.view.terrainSlots?.shinto?.bonuses ?? [3, 1], terrainOccupants: match.view.terrainSlots?.shinto?.occupants, contestVp: 3, moveCostToNext: 2 },
+      { id: 'miyama_town', imageUrl: withBaseAssetUrl('/assets/fd/locations/miyama.png'), name: '深山町', subtitle: '远程同步', occupants: occupants(playerLocations, 'miyama_town'), mapArea: 'B2', terrainSlots: match.view.terrainSlots?.miyama_town?.bonuses ?? [3, 1], terrainOccupants: match.view.terrainSlots?.miyama_town?.occupants, contestVp: match.view.boardLocations?.miyama_town?.printedVp?.competition ?? 2, moveCostToNext: 2 },
+      { id: 'recon', imageUrl: withBaseAssetUrl('/assets/fd/locations/recon.png'), name: '侦察', subtitle: '远程同步', occupants: occupants(playerLocations, 'recon'), mapArea: 'G', capacityLabel: '1', reconVp: match.view.boardLocations?.recon?.printedVp?.recon ?? 2 },
+      { id: 'shinto', imageUrl: withBaseAssetUrl('/assets/fd/locations/shinto.png'), name: '新都', subtitle: '远程同步', occupants: occupants(playerLocations, 'shinto'), mapArea: 'B3', terrainSlots: match.view.terrainSlots?.shinto?.bonuses ?? [3, 1], terrainOccupants: match.view.terrainSlots?.shinto?.occupants, contestVp: match.view.boardLocations?.shinto?.printedVp?.competition ?? 3, moveCostToNext: 2 },
     ],
     self: {
       masterName: masterName(match.view.players.find((player) => player.id === viewerId)?.masterCardId ?? '观战'),

@@ -3921,7 +3921,7 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
       issue('cardFace.semanticCategory', 'Outer-God-Life relational abilities require semanticCategory=outer_god_life');
     }
     const refs=raw.referencedOptionalLocations;
-    const validMoonRefs=Array.isArray(refs)&&refs.length===1&&refs[0]==='moon_holy_grail'&&['servant_skill','master_skill'].includes(str(raw.cardType));
+    const validMoonRefs=Array.isArray(refs)&&refs.length===1&&refs[0]==='moon_holy_grail'&&(['servant_skill','master_skill'].includes(str(raw.cardType))||str(raw.cardType)==='servant_deck_card');
     if(refs!==undefined&&!validMoonRefs)issue('referencedOptionalLocations','Expected one supported optional location on a skill card');
     cards[cardId] = { ...(validMoonRefs?{referencedOptionalLocations:['moon_holy_grail'] as const}:{}), id: cardId, name: str(raw.name), cardType: str(raw.cardType), cardFace: weakness
       ? {...face,zoneMoveReplacement:raw.zoneMoveReplacement,combatHandRule:raw.combatHandRule}

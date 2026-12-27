@@ -785,9 +785,10 @@ export function projectSevenAuthoringSessionFixture(session: MatchSession, viewe
     players,
     locations: [
       ...(currentView.terrainSlots?.moon_holy_grail ? [{
-        id:'moon_holy_grail', imageUrl:withBaseAssetUrl(MOON_CELL_BACKGROUND_URL), name:'月之圣杯',subtitle:'独立战场',mapArea:'MOON CELL',
+        id:'moon_holy_grail', imageUrl:withBaseAssetUrl(MOON_CELL_BACKGROUND_URL), name:'月之圣杯',subtitle:'独立战场 · 公开事件',mapArea:'MOON CELL',
         occupants:occupants('moon_holy_grail'),terrainSlots:currentView.terrainSlots.moon_holy_grail.bonuses,
         terrainOccupants:currentView.terrainSlots.moon_holy_grail.occupants,
+        contestVp: currentView.boardLocations?.moon_holy_grail?.printedVp?.competition ?? 3,
       }] : []),
       {
         id: 'magic_workshop',
