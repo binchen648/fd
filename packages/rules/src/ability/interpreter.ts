@@ -3301,7 +3301,7 @@ function isPowerEchoRestoreValid(s:GameState):boolean {
 function activeBasicDefinitions(s: GameState, owner: string, attribute: string): Set<string> {
   return new Set(s.cards.filter(c=>c.controllerPlayerId===owner && c.zone==='attack_area' && active(s,c.instanceId) &&
     !runtime(s).cardState[c.instanceId]?.faceDown && definition(s,c.instanceId)?.cardType==='basic_attack' &&
-    getEffectiveCardAttributes(s,c.instanceId).includes(attribute)).map(c=>c.definitionId));
+    getEffectiveCardAttributes(s,c.instanceId).some(a => sameColorTokenAttribute(a, attribute))).map(c=>c.definitionId));
 }
 type DurgaChoice={actor:string;source:string;round:number;order:string[];chosen:string[];index:number};
 const durgaTarget='durga-protected-attack',durgaRev='sc-passionlip-3.reversed',durgaId='servant.passionlip.skill.sc-passionlip-3';
@@ -3390,14 +3390,13 @@ function orderedCardPowerModifiers(s: GameState, source: CardInstance, battleMod
   }
   if(source.zone==='attack_area' && active(s,source.instanceId) && !r.cardState[source.instanceId]?.faceDown && isAttack(definition(s,source.instanceId))){
     for(const src of s.cards.filter(c=>c.definitionId==='servant.saitou.skill.sc-saitou-3'&&c.controllerPlayerId!==owner)){
-      for(const printedAttr of ['迅捷','力量']){
-        const attr = effectiveSourceAttribute(s, src.instanceId, printedAttr);
+      for(const attr of saitouFlagEffectiveAttributes(s, src.instanceId)){
         if(r.abilityUsage['unmatched-basic:'+src.instanceId+':'+src.controllerPlayerId+':'+attr]!==s.round.roundNumber) continue;
-        if(!cardMatchesSourceAttribute(s, src.instanceId, getEffectiveCardAttributes(s,source.instanceId), printedAttr) ||
+        if(!getEffectiveCardAttributes(s,source.instanceId).some(a => sameColorTokenAttribute(a, attr)) ||
           !selectorPlayerIds(s,context(s,src.instanceId,''),'engaged_opponents_same_battlefield')?.includes(owner)) continue;
         const mine=activeBasicDefinitions(s,src.controllerPlayerId,attr),theirs=activeBasicDefinitions(s,owner,attr);
         if(!mine.size||[...theirs].some(id=>mine.has(id)))continue;
-        const modifier: OngoingEffect['ruleModifiers'][number] = {sourceCardId:src.instanceId,controllerId:src.controllerPlayerId,definition:{id:'unmatched-basic-'+printedAttr,rule:'attack.currentPower',operation:'set',value:0,scope:{object:'attack_card',controller:'engaged_opponents_same_battlefield'}}};
+        const modifier: OngoingEffect['ruleModifiers'][number] = {sourceCardId:src.instanceId,controllerId:src.controllerPlayerId,definition:{id:'unmatched-basic-'+attr,rule:'attack.currentPower',operation:'set',value:0,scope:{object:'attack_card',controller:'engaged_opponents_same_battlefield'}}};
         modifiers.push(modifier);
         battleModifiers.add(modifier);
       }
@@ -5042,7 +5041,10 @@ function condition(s: GameState, ctx: EffectContext, c: RuleNode): boolean {
     case 'moon_event_available':return !!p.locationId&&!!getLocationById(s.map,s.locationConfig,'moon_holy_grail')&&
       s.eventPlacements.some(e=>e.locationId==='moon_holy_grail')&&!protectedOpposingBattlefieldEvent(s,'moon_holy_grail',p.id);
     case 'baji_inactive':return !activeBaji(s,ctx.controllerId);
-    case 'controller_has_active_basic_attribute': return activeBasicDefinitions(s,ctx.controllerId,str(c.attribute)).size>0;
+    case 'controller_has_active_basic_attribute': {
+      const effectiveAttr = effectiveSourceAttribute(s, ctx.sourceCardId, str(c.attribute));
+      return activeBasicDefinitions(s, ctx.controllerId, effectiveAttr).size > 0;
+    }
     case 'all_in_game_skills_face_up':
       return ctx.event?.type === ALL_SKILLS_FACE_UP_TRIGGER &&
         activePassiveSkillSource(s,card(s,ctx.sourceCardId)) && allInGameSkillsFaceUp(s);
@@ -13048,10 +13050,12 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
     case 'each_player_preserves_attack': { if(ctx.abilityId!==durgaRev||!r.cardState[ctx.sourceCardId]?.reversed||modeState(s).durgaChoice)reject('illegal_action','Reversed armor required');
       const q:DurgaChoice={actor:p.id,source:ctx.sourceCardId,round:s.round.roundNumber,order:s.players.filter(x=>x.status==='active').map(x=>x.id),chosen:[],index:0};modeState(s).durgaChoice=q;nextDurga(s,q);return;}
     case 'zero_unmatched_basic_attribute_attacks': {
-      const attr=str(effect.attribute);
-      const allowedSaitouAttrs = SAITOU_FLAG_ATTRIBUTES.map(a => effectiveSourceAttribute(s, ctx.sourceCardId, a));
-      if(!allowedSaitouAttrs.some(a => sameColorTokenAttribute(a, attr)) || !activeBasicDefinitions(s,ctx.controllerId,attr).size) reject('invalid_state','A controlled matching basic is required');
-      runtime(s).abilityUsage['unmatched-basic:'+ctx.sourceCardId+':'+ctx.controllerId+':'+attr]=s.round.roundNumber;
+      const rawAttr=str(effect.attribute);
+      const effectiveAttr = effectiveSourceAttribute(s, ctx.sourceCardId, rawAttr);
+      if((!cardMatchesSourceAttribute(s, ctx.sourceCardId, [effectiveAttr], '力量') &&
+          !cardMatchesSourceAttribute(s, ctx.sourceCardId, [effectiveAttr], '迅捷')) ||
+          !activeBasicDefinitions(s,ctx.controllerId,effectiveAttr).size) reject('invalid_state','A controlled matching basic is required');
+      runtime(s).abilityUsage['unmatched-basic:'+ctx.sourceCardId+':'+ctx.controllerId+':'+effectiveAttr]=s.round.roundNumber;
       return;
     }
     case 'play_shown_matching_basics_then_close': {

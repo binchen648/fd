@@ -161,16 +161,6 @@
   },
   {
     "file": "ability/interpreter.ts",
-    "function": "activeBasicDefinitions",
-    "normalizedExpression": "getEffectiveCardAttributes ( s , c . instanceId ) . includes ( attribute )",
-    "category": "raw-attribute-membership",
-    "count": 1,
-    "baselineLine": 3292,
-    "status": "deferred_topic",
-    "reason": "留待 PR2 后续多分支/历史时点/独立裁定专题核定（如卢恩、摩根、考列斯、夏日交换、多分支冲突、已提交事实、布伦希尔德、吉尔）。"
-  },
-  {
-    "file": "ability/interpreter.ts",
     "function": "applyMorganAvalonAttackAttributes",
     "normalizedExpression": "attributes . includes ( '宝具' )",
     "category": "hardcoded-attribute-predicate",
