@@ -165,6 +165,60 @@ function quote(ctx: Context, location: string | undefined, pick: Pick) {
   return { power: projectedAttackPower(ctx, c, location), mana: c.currentManaCost };
 }
 
+/** Compare confirmation with one optional, genuinely offered ordinary hand attack.
+ * For now only the owner-visible native basic face is safe to classify as an
+ * ordinary candidate; do not infer the quota of additional skills or special payments. */
+function preferOptionalBasicAttack(ctx: Context, field: Field, actions: readonly LegalAction[], staged: readonly (PlayCardAction & {slotKind?: 'ordinary' | 'additional'})[], remaining: number): Choice | undefined {
+  // Additional spending requires a known current battlefield, not a speculative opponent hand.
+  if (!field.foes.length || field.reward.eventVpIncomplete || field.laterThreats > 0 ||
+      field.foes.some(p => p.totalPower === undefined || !Number.isFinite(p.totalPower)) || remaining <= 2 || staged.length < 2 ||
+      staged.length >= remaining || staged.some(p => p.slotKind !== 'ordinary') ||
+      !actions.some(a => a.type === 'confirm_staged_attack')) return;
+  const { view, ownCardFacts } = ctx.input;
+  const candidates = actions.filter((a): a is StageAttackCardAction => {
+    if (a.type !== 'stage_attack_card' || a.faceDown || a.declaredAttribute || !ownCardFacts?.[a.cardInstanceId]?.basic ||
+        staged.some(p => p.cardInstanceId === a.cardInstanceId)) return false;
+    const c = ctx.cards.get(a.cardInstanceId);
+    return !!c && c.zone === 'hand' && !!c.definitionId && !c.faceDown && !c.temporaryAttack && !c.grantedRulesText &&
+      !c.requiredAdditionalPlay && c.ownerPlayerId === ctx.self.id && c.controllerPlayerId === ctx.self.id &&
+      !!view.playDiagnostics?.some(d => d.cardInstanceId === a.cardInstanceId && !d.faceDown &&
+        d.playKind === 'attack' && d.destinationZone === 'attack_area');
+  });
+  // Bounded one-step selection, never construct a speculative multi-card offer.
+  if (!candidates.length || candidates.length > 24) return;
+  const quotes = staged.map(p => quote(ctx, field.location, p));
+  if (quotes.some(q => !q || !Number.isFinite(q.power))) return;
+  const paid = quotes.reduce((sum,q) => sum + q!.mana, 0);
+  if (paid > ctx.self.mana) return;
+  const power = quotes.reduce((sum,q) => sum + q!.power, field.base(ctx.self));
+  const independent = staged.filter(p => !p.faceDown && independentActionId(ctx.cards.get(p.cardInstanceId),ctx.self.id)).length;
+  const sealAllowance = ownBattleSealAllowance(ctx,true);
+  const before = bestSealContinuation(ctx,field,power,sealAllowance,independent);
+  const netValue = (forecast: PlayForecast, mana: number) => {
+    const cost = manaOpportunityCost(ctx,mana);
+    return forecast.score - cost - exposedInvestmentCost(field.laterThreats,forecast.winChance,cost);
+  };
+  const baseline = netValue(before,paid);
+  const epsilon = 1e-6;
+  let best: { action: StageAttackCardAction; objective: number; value: number } | undefined;
+  for (const action of candidates) {
+    const q = quote(ctx,field.location,action);
+    if (!q || !Number.isFinite(q.power) || q.power <= 0 || paid + q.mana > ctx.self.mana) continue;
+    const after = bestSealContinuation(ctx,field,power+q.power,sealAllowance,independent);
+    // Do not spend an optional card merely to improve a nominal power tie-break.
+    // The expected game result (or saved battle-seal cost) must improve.
+    const objectiveGain = after.objectiveChance > before.objectiveChance + epsilon;
+    if (after.objectiveChance + epsilon < before.objectiveChance || (!objectiveGain && after.score <= before.score + epsilon)) continue;
+    const handValue = Math.min(60,Math.max(0,ctx.cards.get(action.cardInstanceId)?.currentPower ?? 0))*0.035;
+    const value = netValue(after,paid+q.mana) - handValue;
+    if (!objectiveGain && value <= baseline + epsilon) continue;
+    if (!best || after.objectiveChance > best.objective + epsilon ||
+        (Math.abs(after.objectiveChance-best.objective) <= epsilon && value > best.value + epsilon))
+      best = { action, objective:after.objectiveChance, value };
+  }
+  return best ? { command:best.action, reasonCode:'battle.optional-ordinary-play', score:120 } : undefined;
+}
+
 /** Rank one offered step by bounded two-slot continuations. The engine revalidates every next step. */
 export function preferRegularBattlePlay(ctx: Context, actions: readonly LegalAction[]): Choice | undefined {
   const field = battlefield(ctx);
@@ -173,10 +227,11 @@ export function preferRegularBattlePlay(ctx: Context, actions: readonly LegalAct
   const turn = view.actionTurn;
   const plays = view.playSummary;
   const safe = !ctx.novice && !view.extraPlayerPresences?.length && isIndependentActionSafeLocation(self.locationId);
-  if ((!field && !safe) || self.effectDefeated || turn?.regularPlay !== 'pending' || turn.movement === 'pending' || !plays ||
-      plays.attackAllowance - plays.attacksDeclaredThisRound !== 2) return;
+  if ((!field && !safe) || self.effectDefeated || turn?.regularPlay !== 'pending' || turn.movement === 'pending' || !plays) return;
   const staged = view.stagedAttacks?.find(s => s.playerId === self.id)?.cards ?? [];
-  if (staged.length > 2 || staged.some(p => p.slotKind === 'additional')) return;
+  const remaining = plays.attackAllowance - plays.attacksDeclaredThisRound;
+  if (remaining > 2 && field) return preferOptionalBasicAttack(ctx,field,actions,staged,remaining);
+  if (remaining !== 2 || staged.length > 2 || staged.some(p => p.slotKind === 'additional')) return;
   // Append-only offers can appear beside ordinary follow-ups after the first
   // staging. They do not fill either ordinary slot and need a separate quote.
   const stages = actions.filter((a): a is StageAttackCardAction => a.type === 'stage_attack_card' &&
