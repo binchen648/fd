@@ -98,7 +98,14 @@ it('blocks the optional self-exemption at the shared phase gate after Sasaki dec
 it.each([ [false,false], [true,false], [false,true], [true,true] ] as const)('returns Protection only after its own confirmed exemption (%s), historical definition=%s, including signed restore', (useExemption, historical) => {
   const { session, playerId, sourceId } = fixture('servant.ereshkigal.skill.sc-ereshkigal-3');
   const id = session.state.cards.find(c => c.definitionId === protectionId)!.instanceId;
-  if (historical) session.state.abilityRuntime!.pack = previousProtectionPack();
+  if (historical) {
+    const runtime=session.state.abilityRuntime!;
+    runtime.pack=previousProtectionPack();
+    // A current opening witness must reject a replacement pack. This scenario
+    // specifically reconstructs the authenticated historical, pre-membership schema.
+    expect(()=>restoreMatchSession(session.serializeSession())).toThrow(/Invalid MatchSession state container/);
+    delete runtime.openingDeckMembership;
+  }
   playPair(session, playerId, sourceId);
   activate(session, playerId, sourceId, 'sc-ereshkigal-3.blooming-netherworld');
   const abilityId = 'sc-ereshkigal-2.self-exempt';
@@ -116,6 +123,8 @@ it.each([ [false,false], [true,false], [false,true], [true,true] ] as const)('re
   const snapshot = session.serializeSession();
   const restored = restoreMatchSession(snapshot);
   expect(restored.state.abilityRuntime!.pack).toEqual(snapshot.state.abilityRuntime!.pack);
+  expect(restored.state.abilityRuntime!.openingDeckMembership).toEqual(snapshot.state.abilityRuntime!.openingDeckMembership);
+  if(historical)expect(restored.state.abilityRuntime!.openingDeckMembership).toBeUndefined();
   const changed = structuredClone(snapshot);
   changed.state.abilityRuntime!.usedAbilities['tampered-eresh-audit'] = 1;
   expect(() => restoreMatchSession(changed)).toThrow();
