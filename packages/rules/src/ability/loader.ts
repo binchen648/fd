@@ -1,3 +1,5 @@
+import { isOpeningDeckProvisionCandidate, isOpeningDeckProvisionForSource } from './kuzuki-contracts';
+import { KUZUKI_ASC, KUZUKI_GRANT, KUZUKI_PURGE, KUZUKI_QUICK, KUZUKI_SNAKE, isKuzukiHandGrantCandidate, isKuzukiHandGrant, isKuzukiGrantPolicy, isKuzukiPurge, isKuzukiQuick, isKuzukiProviderCondition } from './kuzuki-contracts';
 import { node, nodes, str } from './authoring-value-readers';
 import { isNativeSkillSourceEligibility, validNativeSkillSourceEligibility } from './native-skill-source-policy';
 import {gravityNpActions,acceptsGravityNp} from './uolga-gravity-np';
@@ -1978,6 +1980,11 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
       if (Array.isArray(value)) { value.forEach((v, i) => scan(v, `${path}[${i}]`, abilityId)); return; }
       if (!value || typeof value !== 'object') return;
       const n = node(value);
+      if (n.type==='requires_provider') {
+        if(path!=='conditions[0]' || cardId!==KUZUKI_SNAKE || !isKuzukiProviderCondition(n))
+          issue(path,'Granted hand ability requires exact owner, provider and hand eligibility',abilityId);
+        return;
+      }
       if (path==='effects[0]' && str(n.type).startsWith('vessel_cycle_') && nodes(raw.abilities).some(ability =>
           ability.id===abilityId && acceptedAkashaBaseAbility(cardId,ability as unknown as AuthoringAbility))) return;
       if(isThunderNode(n)){
@@ -3543,6 +3550,13 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
         ruleModifiers: nodes(a.ruleModifiers), creates: nodes(a.creates), lifecycle,
         responseWindow: { ...response, order: 'turn_order', passBehavior: 'decline_this_window' },
         limit, visibility: node(a.visibility), execution: { mode: mode as ExecutionMode, allowedOperations: allowed } };
+      if (isOpeningDeckProvisionCandidate(candidateAbility) && !isOpeningDeckProvisionForSource(candidateAbility,cardId))
+        issue('openingDeck.gateway','Invalid Kuzuki opening deck provisioning shape',id);
+      if (isKuzukiHandGrantCandidate(candidateAbility) && (cardId!==KUZUKI_SNAKE || !isKuzukiHandGrant(candidateAbility)))
+        issue('requires_provider','Granted hand ability requires exact source and provider',id);
+      if ([KUZUKI_GRANT,KUZUKI_PURGE,KUZUKI_QUICK].includes(id) && (cardId!==KUZUKI_ASC ||
+        !(isKuzukiGrantPolicy(candidateAbility)||isKuzukiPurge(candidateAbility)||isKuzukiQuick(candidateAbility))))
+        issue('kuzukiAscension.gateway','Invalid Kuzuki ascension grant or effect',id);
       if (a.sourceEligibility !== undefined && !validNativeSkillSourceEligibility(str(raw.cardType),candidateAbility))
         issue('sourceEligibility', 'Native skill source eligibility requires the exact policy, automatic phase/event use and no active prerequisite', id);
       if (containsPersistentLocationTerrainPrivilegedNode(candidateAbility) && !isAcceptedPersistentLocationTerrainAbility(candidateAbility)) issue('persistentLocationTerrain.gateway','Requires exact persistent terrain semantic',id);

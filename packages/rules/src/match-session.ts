@@ -199,6 +199,8 @@ import { deriveBattleParticipantsFromState, resolveBattlefield, projectCurrentPl
 import { applyBattleScoring, settleReconRewardsAtPowerSettlement } from './core/scoring-resolver';
 import { commitVictoryPoints, HASSAN_ROUND_VP } from './core/victory-point-transaction';
 import { commitObservedAbilityVictoryPoints, settleDefinitionResourceAuditEvents } from './ability/definition-resource-binding-capability';
+import { settleKuzukiOutsiderBattleEnd } from './ability/kuzuki-outsider-workshop';
+import { cardTextSuppressionSource as kuzukiSourceSuppression } from './ability/interpreter';
 import { bindAkihaBattleVpRemainder } from './ability/akiha-red-vermilion';
 import { neutralIntimidationEntryFee } from './ability/event-movement-effects';
 import { canOccupyLocationInState, getEnabledLocations } from './core/map-engine';
@@ -8581,6 +8583,7 @@ export class MatchSession {
       this.publishAutomaticEvents(this.state,'battle',eventStart);
     }
     if (this.state.round.activePhase==='battle') this.settleHassanRoundVp();
+    if (this.state.round.activePhase==='battle') this.resolveAutomatic(this.state,'battle',()=>settleKuzukiOutsiderBattleEnd(this.state,kuzukiSourceSuppression,commitObservedAbilityVictoryPoints));
     if (this.state.round.activePhase !== 'cleanup') this.resolveAutomatic(this.state,'cleanup',()=>advanceAbilityPhase(this.state, 'cleanup', this.state.round.roundNumber));
     const runtime = this.state.abilityRuntime;
     if (runtime?.pendingDecision || runtime?.responseWindows.length || runtime?.hostRequests.length) return;
