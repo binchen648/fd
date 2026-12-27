@@ -87,6 +87,10 @@ describe('A-TABLE-PROJECTION-P0: attackOrder, isNoblePhantasm, response source, 
   it('tracks public source -> response window -> resolve_response -> settlement with distinct source vs response cards, stable opaque IDs, terminal chain_node_updated, and checkpoint rollback', () => {
     const session = rules.createMatchSession({
       seed: 20261215,
+      preserveRosterOrder: true,
+      // Original checkpoint starts at visual sequence 0, not a different master's opening effect.
+      startingMasterIds: ['master.celenike','master.shirou-emiya','master.goredolf','master.dan','master.iliya','master.kiritsugu','master.fou'],
+      startingServantIds: ['servant.sasaki','servant.brynhildr','servant.atalanta','servant.euryale','servant.hassan','servant.stheno','servant.arthur'],
       humanPlayerId: 'p1',
       humanPlayerIds: ['p1', 'p2'],
       restorePackKind: 'production_executable',
