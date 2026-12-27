@@ -249,7 +249,7 @@ export function createMatchServer(input: {
     }
   };
 
-  const broadcastRoom = (roomId: string, event: string, actorProjection?: MatchRoomProjection) => {
+  const broadcastRoom = (roomId: string, event: string, actorProjection?: MatchRoomProjection, ack?: { socket: WebSocket; requestId: string | undefined }) => {
     let projectionCount = 0, totalProjectionBytes = 0, maxProjectionBytes = 0;
     for (const clientSocket of sockets) {
       if (clientSocket.roomId !== roomId || clientSocket.socket.readyState !== WebSocket.OPEN) continue;
@@ -266,6 +266,7 @@ export function createMatchServer(input: {
         roomId,
         version: hub.version(roomId),
         projection,
+        ...(ack?.socket === clientSocket.socket && ack.requestId ? { requestId:ack.requestId } : {}),
       }, !!input.onActionProfile);
       projectionCount++;
       totalProjectionBytes += bytes;
@@ -283,17 +284,17 @@ export function createMatchServer(input: {
   // Costs are measured before the callback. Do not leak recipient state or let
   // an observation callback interfere with an already committed action.
   const persistAndBroadcast = (roomId: string, event: string, engineStart: number,
-    actorProjection?: MatchRoomProjection, action = event) => {
+    actorProjection?: MatchRoomProjection, action = event, ack?: { socket: WebSocket; requestId: string | undefined }) => {
     const profile = input.onActionProfile;
     if (!profile) {
       persist();
-      broadcastRoom(roomId, event, actorProjection);
+      broadcastRoom(roomId, event, actorProjection, ack);
       return;
     }
     const persistStart = performance.now();
     const storage = persist(true);
     const broadcastStart = performance.now();
-    const bytes = broadcastRoom(roomId, event, actorProjection);
+    const bytes = broadcastRoom(roomId, event, actorProjection, ack);
     const broadcastEnd = performance.now();
     try {
       profile({
@@ -501,7 +502,7 @@ export function createMatchServer(input: {
         const start = input.onActionProfile ? performance.now() : 0;
         const actorProjection = handleClientMessage(hub, roomId, clientId, message);
         persistAndBroadcast(roomId, message.type, start, actorProjection,
-          message.type === 'client:dispatch_command' ? message.command.type : message.type);
+          message.type === 'client:dispatch_command' ? message.command.type : message.type, { socket,requestId:message.requestId });
         if (message.type === 'client:restore_replay') cancelBeat(roomId);
         if (['client:start_draft','client:draft_pick_servant','client:start_match','client:end_turn',
              'client:dispatch_command','client:consume_directive','client:restore_replay'].includes(message.type)) schedule(room);
