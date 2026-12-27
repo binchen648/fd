@@ -120,7 +120,8 @@ export class RemoteMatchRoomClient {
       return;
     }
     try {
-      const outbound = !message.requestId && typeof globalThis.crypto?.randomUUID === 'function' &&
+      const outbound = this.projection?.viewer?.telemetryTraceId && !message.requestId &&
+        typeof globalThis.crypto?.randomUUID === 'function' &&
         (message.type === 'client:draft_pick_servant' || message.type === 'client:dispatch_command' ||
           message.type === 'client:end_turn')
         ? { ...message, requestId: globalThis.crypto.randomUUID() } : message;

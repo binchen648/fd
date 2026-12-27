@@ -2,14 +2,13 @@ name = "fate-domination"
 main = "apps/server/src/cloudflare/do-mvp-worker.ts"
 compatibility_date = "2026-06-01"
 compatibility_flags = ["nodejs_compat"]
-workers_dev = false
+workers_dev = true
 
 [assets]
 directory = "./apps/client/dist"
 binding = "ASSETS"
 not_found_handling = "single-page-application"
-# run_worker_first = ["/rooms", "/rooms/*", "/event-pools", "/api", "/api/*", "/health", "/internal/*"]
-run_worker_first = true
+run_worker_first = ["/rooms", "/rooms/*", "/event-pools", "/api", "/api/*", "/health", "/internal/*"]
 
 [observability]
 enabled = true

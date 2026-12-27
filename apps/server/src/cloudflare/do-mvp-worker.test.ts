@@ -97,6 +97,7 @@ describe('FdMvpWorker DO error guard', () => {
 it('keeps the shipped game entry available with the repository deployment defaults', async () => {
   const {readFileSync} = await import('node:fs');
   const config = readFileSync(new URL('../../../../wrangler.toml',import.meta.url),'utf8');
+  expect.soft(config).toMatch(/^workers_dev\s*=\s*true/m);
   const mode = /^MAINTENANCE_MODE\s*=\s*"([^"]+)"/m.exec(config)?.[1];
   const assets = vi.fn(async () => new Response('game entry'));
   const env = {...makeEnv(vi.fn(),vi.fn(),assets), MAINTENANCE_MODE:mode};

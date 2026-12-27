@@ -70,6 +70,27 @@ describe('RemoteRoomSession (cloud multiplayer isolation & backward compatibilit
     vi.unstubAllGlobals();
   });
 
+  it('adds missing request IDs only for rooms advertising a private trace ID', async () => {
+    const session = new RemoteRoomSession({
+      httpBaseUrl:'https://example.test', wsBaseUrl:'wss://example.test',
+      roomId:'room', clientId:'me', reconnectToken:'test-token',
+    });
+    await session.connect();
+    const socket = FakeSocket.instances[0]!;
+    const projection = makeStubProjection('room','me');
+    const message = {type:'client:end_turn' as const,expectedRevision:2};
+    socket.emitMessage({type:'server:projection',roomId:'room',version:1,projection});
+    session.dispatch(message);
+    expect.soft(JSON.parse(socket.sent[0]!)).toEqual(message);
+    projection.viewer.telemetryTraceId = 'trace-12345678-1234-1234-1234-123456789012';
+    socket.emitMessage({type:'server:projection',roomId:'room',version:2,projection});
+    session.dispatch(message);
+    session.dispatch({...message, requestId:'caller'});
+    expect(JSON.parse(socket.sent[1]!)).toEqual({...message,requestId:expect.any(String)});
+    expect(JSON.parse(socket.sent[2]!)).toEqual({...message,requestId:'caller'});
+    session.destroy();
+  });
+
   it('sends player intents, consumes server projections, and reconnects without downgrading to local', async () => {
     const session = new RemoteRoomSession({
       httpBaseUrl: 'https://example.test',
