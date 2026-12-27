@@ -1,5 +1,6 @@
 import { canOfferEventPool, EventPoolPicker } from './EventPoolPicker';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import type { DraftMode, SaintQuartzPurchaseOption } from '@fd/rules/core/saint-quartz';
 import { validatePlayerHabitProfile, type AiArchetype, type AiSeatConfig } from '@fd/rules/ai';
 import { defaultTelemetryStorage } from '../../session/telemetry-storage';
 import { flushTelemetryOutbox } from '../../session/telemetry-uploader';
@@ -94,6 +95,7 @@ export function FdPeripheralApp({ closedRoomNotice }: { closedRoomNotice?: strin
   const dissolveSequence = useRef(0);
   const dissolveRequestId = useRef<string>();
   const [servantChoiceCount, setServantChoiceCount] = useState<number>(3);
+  const [draftMode, setDraftMode] = useState<DraftMode>('saint_quartz_3x');
 
   // Active room driver: strictly EITHER a LocalRoomSession (Web Worker) OR a RemoteRoomSession (WS/DO)
   const sessionRef = useRef<RoomSession | null>(null);
@@ -390,6 +392,7 @@ export function FdPeripheralApp({ closedRoomNotice }: { closedRoomNotice?: strin
       sessionRef.current = session;
       setActiveSession(session);
       setActiveMode('local_7p');
+      setDraftMode('classic');
       const initial = session.projection;
       setProjection(initial);
       if (resumeDirectly && initial) {
@@ -501,6 +504,7 @@ export function FdPeripheralApp({ closedRoomNotice }: { closedRoomNotice?: strin
       void session.connect();
       if (resuming) resumeTimer.current = window.setTimeout(pauseResume, 6000);
       setActiveMode('remote_7p');
+      setDraftMode('saint_quartz_3x');
       setEnteredTable(false);
       setProjection(initialProjection);
     },
@@ -684,7 +688,7 @@ export function FdPeripheralApp({ closedRoomNotice }: { closedRoomNotice?: strin
   // Unified room action helper: dispatches exclusively through the active RoomSession
   const sendRoomAction = useCallback(
     (action: {
-      type: 'select_seat' | 'leave_seat' | 'set_ready' | 'manage_bot' | 'set_ai_config' | 'start_draft' | 'pick_master' | 'pick_servant';
+      type: 'select_seat' | 'leave_seat' | 'set_ready' | 'manage_bot' | 'set_ai_config' | 'start_draft' | 'pick_master' | 'pick_servant' | 'buy_saint_quartz';
       seat?: number;
       ready?: boolean;
       botAction?: 'add' | 'remove' | 'fill_all';
@@ -692,6 +696,8 @@ export function FdPeripheralApp({ closedRoomNotice }: { closedRoomNotice?: strin
       masterId?: string;
       servantId?: string;
       servantChoiceCount?: number;
+      mode?: DraftMode;
+      option?: SaintQuartzPurchaseOption;
     }) => {
       if (action.type === 'start_draft' && pendingPool.current) return;
       setLobbyNotice(null);
@@ -716,11 +722,18 @@ export function FdPeripheralApp({ closedRoomNotice }: { closedRoomNotice?: strin
       } else if (action.type === 'set_ai_config' && action.seat && action.aiConfig) {
         session.dispatch({ type: 'client:set_ai_seat_config', seat: action.seat, aiConfig: action.aiConfig });
       } else if (action.type === 'start_draft') {
+        const effectiveMode = action.mode ?? draftMode;
         session.dispatch({
           type: 'client:start_draft',
+          mode: effectiveMode,
           masterChoiceCount: 3,
-          servantChoiceCount: action.servantChoiceCount ?? servantChoiceCount,
+          ...(effectiveMode === 'classic'
+            ? { servantChoiceCount: action.servantChoiceCount ?? servantChoiceCount }
+            : {}),
         });
+      } else if (action.type === 'buy_saint_quartz' && action.option) {
+        if (draftRequest.current || session.projection?.draft?.myDraft?.stage !== 'pick_servant') return;
+        session.dispatch({ type: 'client:buy_saint_quartz_option', option: action.option });
       } else if (action.type === 'pick_master' || action.type === 'pick_servant') {
         if (draftRequest.current || session.projection?.draft?.myDraft?.stage !== action.type) return;
         const requestId = 'draft-pick-' + (++draftSequence.current);
@@ -735,7 +748,7 @@ export function FdPeripheralApp({ closedRoomNotice }: { closedRoomNotice?: strin
         }
       }
     },
-    [servantChoiceCount, clearPick],
+    [draftMode, servantChoiceCount, clearPick],
   );
 
   const selectEventPool = (id: string) => {
@@ -1441,20 +1454,41 @@ export function FdPeripheralApp({ closedRoomNotice }: { closedRoomNotice?: strin
                   <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
                     {projection.viewer.isHost && (
                       <>
-                        <div className="fd-draft-count-switch" role="group" aria-label="从者抽取张数">
-                          <span className="fd-draft-count-switch__label">从者抽牌</span>
-                          {[3, 4, 5].map((n) => (
-                            <button
-                              key={n}
-                              type="button"
-                              className={`fd-draft-count-btn ${servantChoiceCount === n ? 'is-active' : ''}`}
-                              aria-pressed={servantChoiceCount === n}
-                              onClick={() => setServantChoiceCount(n)}
-                            >
-                              {n}
-                            </button>
-                          ))}
+                        <div className="fd-draft-count-switch" role="group" aria-label="选人模式">
+                          <span className="fd-draft-count-switch__label">选人模式</span>
+                          <button
+                            type="button"
+                            className={`fd-draft-count-btn ${draftMode === 'saint_quartz_3x' ? 'is-active' : ''}`}
+                            aria-pressed={draftMode === 'saint_quartz_3x'}
+                            onClick={() => setDraftMode('saint_quartz_3x')}
+                          >
+                            圣晶石 3X
+                          </button>
+                          <button
+                            type="button"
+                            className={`fd-draft-count-btn ${draftMode === 'classic' ? 'is-active' : ''}`}
+                            aria-pressed={draftMode === 'classic'}
+                            onClick={() => setDraftMode('classic')}
+                          >
+                            经典
+                          </button>
                         </div>
+                        {draftMode === 'classic' && (
+                          <div className="fd-draft-count-switch" role="group" aria-label="从者抽取张数">
+                            <span className="fd-draft-count-switch__label">从者抽牌</span>
+                            {[3, 4, 5].map((n) => (
+                              <button
+                                key={n}
+                                type="button"
+                                className={`fd-draft-count-btn ${servantChoiceCount === n ? 'is-active' : ''}`}
+                                aria-pressed={servantChoiceCount === n}
+                                onClick={() => setServantChoiceCount(n)}
+                              >
+                                {n}
+                              </button>
+                            ))}
+                          </div>
+                        )}
                         {emptyCount > 0 && (
                           <button
                             type="button"
@@ -1633,7 +1667,9 @@ export function FdPeripheralApp({ closedRoomNotice }: { closedRoomNotice?: strin
                         : `你已准备，等待其余 ${emptyCount} 席入座。`)
                       : !allHumansReady ? `等待 ${unreadySeats} 准备。`
                       : projection.viewer.isHost
-                        ? `七席就绪 · 御主 3 选 1，随后从者 ${servantChoiceCount} 选 1。`
+                        ? draftMode === 'saint_quartz_3x'
+                          ? '七席就绪 · 圣晶石 3X（御主 3 选 1 + 初始 1 从者，可用圣晶石购入）。'
+                          : `七席就绪 · 经典模式（御主 3 选 1，随后从者 ${servantChoiceCount} 选 1）。`
                         : '七席就绪，等待房主开始选人。'}
                   </span>
                   {projection.viewer.isHost && (
@@ -1641,9 +1677,9 @@ export function FdPeripheralApp({ closedRoomNotice }: { closedRoomNotice?: strin
                       type="button"
                       className="fd-peri-btn is-primary"
                       disabled={!canStartDraft}
-                      onClick={() => sendRoomAction({ type: 'start_draft', servantChoiceCount })}
+                      onClick={() => sendRoomAction({ type: 'start_draft', mode: draftMode, servantChoiceCount })}
                     >
-                      ✦ 开始抽卡选人（抽御主 → 抽从者）
+                      ✦ 开始抽卡选人（{draftMode === 'saint_quartz_3x' ? '圣晶石 3X' : '经典'}）
                     </button>
                   )}
                 </div>
@@ -1665,6 +1701,7 @@ export function FdPeripheralApp({ closedRoomNotice }: { closedRoomNotice?: strin
             animationSpeed={settings.animationSpeed}
             onPickMaster={(masterId) => sendRoomAction({ type: 'pick_master', masterId })}
             onPickServant={(servantId) => sendRoomAction({ type: 'pick_servant', servantId })}
+            onBuySaintQuartz={(option) => sendRoomAction({ type: 'buy_saint_quartz', option })}
             onBackToPrep={() => {
               disconnectCurrentRoom();
               navigate('lobby');

@@ -2627,7 +2627,13 @@ function V3SessionTableInner({
                     )}
                   </div>
                   <div className="v3-opp-capsule__mana-row">
-                    <span className="v3-opp-capsule__vp-inline" title="战果">战果 <V3PresentedResourceNumber value={p.vp} cue={presentedResourceCues(playedEffects,p.id).VP} /></span>
+                    <span
+                      className="v3-opp-capsule__vp-inline"
+                      title={p.pseudoVp && p.pseudoVp > 0 ? '战果（括号内为仅淘汰生效的伪战果）' : '战果'}
+                    >
+                      战果 <V3PresentedResourceNumber value={p.vp} cue={presentedResourceCues(playedEffects,p.id).VP} />
+                      {p.pseudoVp && p.pseudoVp > 0 ? `（+${p.pseudoVp}）` : null}
+                    </span>
                     <span className="v3-opp-capsule__mana-num" title="魔力">✦ {hasPublicUnlimitedMana(p.tokens) ? <PublicUnlimitedMana /> : <V3PresentedResourceNumber value={p.mana} cue={presentedResourceCues(playedEffects,p.id).MANA} />}</span>
                   </div>
                   <div className="v3-opp-capsule__seals" title={`令咒 ${p.commandSpells}`}>
@@ -3488,6 +3494,7 @@ function V3SessionTableInner({
                 commandSpells={selfPlayer.commandSpells}
                 {...(projection.match?.view.contestSeals ? { contestSeals:projection.match.view.contestSeals } : {})}
                 vp={selfPlayer.vp}
+                pseudoVp={selfPlayer.pseudoVp}
                 discardCardIds={fixture.self.discard ?? []}
                 opponentDiscard={<V3OpponentDiscard projection={projection} scope={panelScope} />}
                 cardsById={vm.cardsById}

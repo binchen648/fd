@@ -32,6 +32,7 @@ export function V3MasterCoreColumn({
   commandSpells,
   contestSeals,
   vp,
+  pseudoVp,
   discardCardIds,
   opponentDiscard,
   cardsById,
@@ -56,6 +57,7 @@ export function V3MasterCoreColumn({
   commandSpells: number;
   contestSeals?: { remaining: number; max: number };
   vp: number;
+  pseudoVp?: number;
   discardCardIds: readonly string[];
   opponentDiscard?: React.ReactNode;
   cardsById: ReadonlyMap<string, InspectableCard>;
@@ -109,9 +111,14 @@ export function V3MasterCoreColumn({
               aria-label={`查看 ${masterTactics} 项御主可用能力`} title="御主可用能力">✦</button>
           )}
           <div className="v3-master-marks">
-          <span className="v3-f05d-vp-pill" aria-label={`战果 ${vp}`}>
+          <span
+            className="v3-f05d-vp-pill"
+            aria-label={pseudoVp && pseudoVp > 0 ? `战果 ${vp}（+${pseudoVp}）` : `战果 ${vp}`}
+            title={pseudoVp && pseudoVp > 0 ? '战果（括号内为仅淘汰生效的伪战果）' : undefined}
+          >
             <VpCrestSvg />
             {presentedResources ? <V3PresentedResourceNumber value={vp} cue={presentedResources.VP}/> : <V3RollingNumber value={vp} />}
+            {pseudoVp && pseudoVp > 0 ? <span className="v3-f05d-pseudo-vp">（+{pseudoVp}）</span> : null}
             <small>战果</small>
           </span>
           {ascensionSlot}
