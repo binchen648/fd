@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { availableSkadiRunes } from '../../src/ability/skadi-rune-use';
 import { sameColorTokenAttribute } from '../../src/ability/color-token';
-import { calculateCardPower, dispatchAbilityCommand, initializeAbilityRuntime, initializeActionTurns, isCanonicalGenericPendingDecisionForRestore } from '../../src/ability/interpreter';
+import { advanceAbilityPhase, calculateCardPower, dispatchAbilityCommand, initializeAbilityRuntime, initializeActionTurns, isCanonicalGenericPendingDecisionForRestore } from '../../src/ability/interpreter';
 import { loadAuthoringJson } from '../../src/ability/loader';
 import { createSeededGameState } from '../../src/tools/seeded-state';
 import { createMatchSession, restoreMatchSession } from '../../src/match-session';
@@ -185,6 +185,91 @@ describe('Hokusai color token Group A: Skadi S2, BB Slot, Saitou Flag & S3, Ryou
     expect(restored.state.players[0]!.vp).toBe(vpBefore + 4);
   });
 
+  it('Skadi S1 post-payment restore with dyed S2: restores pending 远行 destination without double mana spend', () => {
+    const session = createMatchSession({
+      seed: 20261227,
+      preserveRosterOrder: true,
+      startingMasterIds: [...referenceSevenMasters],
+      startingServantIds: [
+        'servant.skadi',
+        'servant.hokusai',
+        'servant.achilles',
+        'servant.ibaraki',
+        'servant.billy',
+        'servant.ozymandias',
+        'servant.suzuka',
+      ],
+      humanPlayerIds: [...humans],
+    });
+    finishOpening(session);
+    {
+      const initState = session.state;
+      const initP1 = initState.players[0]!;
+      const md = (initState as typeof initState & { modeState?: Record<string, unknown> }).modeState;
+      if (md) {
+        delete md.roundOpening;
+        delete md.matchReveal;
+        delete md.preparationUpkeepRound;
+      }
+      initState.abilityRuntime!.responseWindows = [];
+      initState.round.activePhase = 'action';
+      initState.round.prioritySeat = initP1.seat;
+      initP1.locationId = 'miyama_town';
+      initP1.mana = 10;
+      initializeActionTurns(initState);
+      expect(session.dispatchPlayerAction(initP1.id, { type: 'skip_normal_move' }).ok).toBe(true);
+    }
+    const state = session.state;
+    const p1 = state.players[0]!;
+    const s1 = state.cards.find(c => c.ownerPlayerId === p1.id && c.definitionId === 'servant.skadi.skill.sc-skadi-1')!;
+    const s2 = state.cards.find(c => c.ownerPlayerId === p1.id && c.definitionId === 'servant.skadi.skill.sc-skadi-2')!;
+    s2.visibility = { scope: 'public' };
+    state.abilityRuntime!.cardState[s2.instanceId] = {
+      ...(state.abilityRuntime!.cardState[s2.instanceId] ?? {}),
+      active: true,
+      faceDown: false,
+      playedRound: state.round.roundNumber,
+      colorTokenAttribute: '力量',
+      colorTokenExpiresAtRound: state.round.roundNumber,
+    };
+    for (const c of state.cards) {
+      if (c.ownerPlayerId === p1.id && c.zone === 'hand') c.zone = 'deck';
+    }
+    const str1 = { instanceId: `${p1.id}-skadi-post-str-1`, definitionId: 'basic.strength.2', zone: 'hand' as const, ownerPlayerId: p1.id, controllerPlayerId: p1.id, visibility: { scope: 'owner_only' as const, ownerPlayerId: p1.id } };
+    const str2 = { instanceId: `${p1.id}-skadi-post-str-2`, definitionId: 'basic.strength.3', zone: 'hand' as const, ownerPlayerId: p1.id, controllerPlayerId: p1.id, visibility: { scope: 'owner_only' as const, ownerPlayerId: p1.id } };
+    state.cards.push(str1, str2);
+    expect(session.dispatchPlayerAction(p1.id, { type: 'stage_attack_card', cardInstanceId: str1.instanceId }).ok).toBe(true);
+    expect(session.dispatchPlayerAction(p1.id, { type: 'stage_attack_card', cardInstanceId: str2.instanceId }).ok).toBe(true);
+    expect(session.dispatchPlayerAction(p1.id, { type: 'confirm_staged_attack' }).ok).toBe(true);
+
+    expect(session.dispatchPlayerAction(p1.id, { type: 'activate_ability', cardInstanceId: s1.instanceId, abilityId: 'sc-skadi-1.staged-rune-choice' }).ok).toBe(true);
+    const pairDec = session.state.abilityRuntime!.pendingDecision!;
+    expect(session.dispatchPlayerAction(p1.id, { type: 'choose_target', decisionId: pairDec.id, selectedIds: [str1.instanceId, str2.instanceId] }).ok).toBe(true);
+    const branchDec = session.state.abilityRuntime!.pendingDecision!;
+    expect(session.dispatchPlayerAction(p1.id, { type: 'choose_target', decisionId: branchDec.id, selectedIds: ['远行'] }).ok).toBe(true);
+
+    // Post-payment pending decision: skadi_rune_destination, mana already paid (10 -> 7)
+    const travelDec = session.state.abilityRuntime!.pendingDecision!;
+    expect(travelDec.target.id).toBe('skadi_rune_destination');
+    expect(session.state.players[0]!.mana).toBe(7);
+    expect(isCanonicalGenericPendingDecisionForRestore(session.state, travelDec)).toBe(true);
+
+    session.logs = [];
+    session.replay = [];
+    session.replaySnapshots = [];
+    session.battleHistory = [];
+    const restored = restoreMatchSession(JSON.parse(JSON.stringify(session.serializeSession())));
+    const dest = travelDec.candidates.find(id => id !== 'miyama_town')!;
+    const moveRes = restored.dispatchPlayerAction(p1.id, {
+      type: 'choose_target',
+      decisionId: travelDec.id,
+      selectedIds: [dest],
+    });
+    expect(moveRes.ok, JSON.stringify(moveRes.rejection)).toBe(true);
+    expect(restored.state.players[0]!.locationId).toBe(dest);
+    expect(restored.state.players[0]!.mana).toBe(7);
+  });
+
   it('Saitou S2 Flag dyed to 魔术: plays 魔术 basics from hand, deduplicates close choice, closes 魔术 basic, keeps 力量 basic, survives restore', () => {
     const session = createMatchSession({
       seed: 20261227,
@@ -265,6 +350,93 @@ describe('Hokusai color token Group A: Skadi S2, BB Slot, Saitou Flag & S3, Ryou
     expect(restored.state.abilityRuntime!.cardState[boardStr.instanceId]?.active).toBe(true);
   });
 
+  it('Saitou S2 Flag continuation survives source closure/token clear after activation without losing committed 魔术 close', () => {
+    const session = createMatchSession({
+      seed: 20261227,
+      preserveRosterOrder: true,
+      startingMasterIds: [...referenceSevenMasters],
+      startingServantIds: [
+        'servant.saitou',
+        'servant.hokusai',
+        'servant.achilles',
+        'servant.ibaraki',
+        'servant.billy',
+        'servant.ozymandias',
+        'servant.suzuka',
+      ],
+      humanPlayerIds: [...humans],
+    });
+    finishOpening(session);
+    {
+      const initState = session.state;
+      const initP1 = initState.players[0]!;
+      const md = (initState as typeof initState & { modeState?: Record<string, unknown> }).modeState;
+      if (md) {
+        delete md.roundOpening;
+        delete md.matchReveal;
+        delete md.preparationUpkeepRound;
+      }
+      initState.abilityRuntime!.responseWindows = [];
+      initState.round.activePhase = 'action';
+      initState.round.prioritySeat = initP1.seat;
+      initP1.locationId = 'miyama_town';
+      initP1.mana = 12;
+      initializeActionTurns(initState);
+    }
+    const state = session.state;
+    const p1 = state.players[0]!;
+    const flag = state.cards.find(c => c.ownerPlayerId === p1.id && c.definitionId === 'servant.saitou.skill.sc-saitou-2')!;
+    flag.zone = 'attack_area';
+    flag.visibility = { scope: 'public' };
+    state.abilityRuntime!.cardState[flag.instanceId] = {
+      active: true,
+      faceDown: false,
+      playedRound: state.round.roundNumber,
+      colorTokenAttribute: '魔术',
+      colorTokenExpiresAtRound: state.round.roundNumber,
+    };
+    const boardMag = {
+      instanceId: `${p1.id}-flag-cont-mag`,
+      definitionId: 'basic.magecraft.2',
+      zone: 'attack_area' as const,
+      ownerPlayerId: p1.id,
+      controllerPlayerId: p1.id,
+      visibility: { scope: 'public' as const },
+    };
+    const boardStr = {
+      instanceId: `${p1.id}-flag-cont-str`,
+      definitionId: 'basic.strength.3',
+      zone: 'attack_area' as const,
+      ownerPlayerId: p1.id,
+      controllerPlayerId: p1.id,
+      visibility: { scope: 'public' as const },
+    };
+    state.cards.push(boardMag, boardStr);
+    state.abilityRuntime!.cardState[boardMag.instanceId] = { active: true, faceDown: false, playedRound: state.round.roundNumber };
+    state.abilityRuntime!.cardState[boardStr.instanceId] = { active: true, faceDown: false, playedRound: state.round.roundNumber };
+
+    // Simulate Flag activation having recorded its committed allowedAttributes: ['魔术'], paused before closure,
+    // and then S2 itself becoming closed / face-down / token-cleared before continuation resumes & restores.
+    (state as typeof state & { modeState: Record<string, unknown> }).modeState.saitouFlagClose = {
+      source: flag.instanceId,
+      actor: p1.id,
+      round: state.round.roundNumber,
+      allowedAttributes: ['魔术'],
+    };
+    state.abilityRuntime!.cardState[flag.instanceId] = { active: false, faceDown: true, playedRound: state.round.roundNumber };
+
+    session.logs = [];
+    session.replay = [];
+    session.replaySnapshots = [];
+    session.battleHistory = [];
+    const restored = restoreMatchSession(JSON.parse(JSON.stringify(session.serializeSession())));
+    // Resuming action phase triggers finishSaitouFlagClose(copy) -> closes boardMag without losing '魔术' or closing boardStr
+    const skipRes = restored.dispatchPlayerAction(p1.id, { type: 'skip_normal_move' });
+    expect(skipRes.ok, JSON.stringify(skipRes.rejection)).toBe(true);
+    expect(restored.state.abilityRuntime!.cardState[boardMag.instanceId]?.active).toBe(false);
+    expect(restored.state.abilityRuntime!.cardState[boardStr.instanceId]?.active).toBe(true);
+  });
+
   it('Saitou S3 dyed to 魔术: activates on 魔术 basic (not 迅捷), zeros opponent unmatched 魔术 basic once with no duplicate modifier', () => {
     const session = createMatchSession({
       seed: 20261227,
@@ -282,14 +454,32 @@ describe('Hokusai color token Group A: Skadi S2, BB Slot, Saitou Flag & S3, Ryou
       humanPlayerIds: [...humans],
     });
     finishOpening(session);
+    {
+      const initState = session.state;
+      const initP1 = initState.players[0]!;
+      const initP2 = initState.players[1]!;
+      const md = (initState as typeof initState & { modeState?: Record<string, unknown> }).modeState;
+      if (md) {
+        delete md.roundOpening;
+        delete md.matchReveal;
+        delete md.preparationUpkeepRound;
+        delete md.actionTurns;
+      }
+      initState.abilityRuntime!.responseWindows = [];
+      delete initState.abilityRuntime!.pendingDecision;
+      initP1.locationId = 'miyama_town';
+      initP2.locationId = 'miyama_town';
+      initP1.mana = 10;
+      advanceAbilityPhase(initState, 'action');
+      advanceAbilityPhase(initState, 'battle');
+      initState.abilityRuntime!.responseWindows = [];
+      delete initState.abilityRuntime!.pendingDecision;
+      delete initState.abilityRuntime!.pendingBattleStart;
+      initState.round.prioritySeat = initP1.seat;
+    }
     const state = session.state;
     const p1 = state.players[0]!;
     const p2 = state.players[1]!;
-    state.round.activePhase = 'combat';
-    state.round.prioritySeat = p1.seat;
-    p1.locationId = 'miyama_town';
-    p2.locationId = 'miyama_town';
-    p1.mana = 10;
 
     const s3 = state.cards.find(c => c.ownerPlayerId === p1.id && c.definitionId === 'servant.saitou.skill.sc-saitou-3')!;
     s3.zone = 'skill';
@@ -366,6 +556,17 @@ describe('Hokusai color token Group A: Skadi S2, BB Slot, Saitou Flag & S3, Ryou
     expect(oppMagPowerAfterClose.value).toBe(0);
     expect(oppMagPowerAfterClose.lines.filter(l => l.label.startsWith('unmatched-basic-'))).toHaveLength(1);
     expect(calculateCardPower(liveState, oppStr.instanceId).value).toBeGreaterThan(0);
+
+    // Must also survive serializeSession + restoreMatchSession after S3 closure/token clear
+    session.logs = [];
+    session.replay = [];
+    session.replaySnapshots = [];
+    session.battleHistory = [];
+    const restored = restoreMatchSession(JSON.parse(JSON.stringify(session.serializeSession())));
+    const restoredOppMagPower = calculateCardPower(restored.state, oppMag.instanceId);
+    expect(restoredOppMagPower.value).toBe(0);
+    expect(restoredOppMagPower.lines.filter(l => l.label.startsWith('unmatched-basic-'))).toHaveLength(1);
+    expect(calculateCardPower(restored.state, oppStr.instanceId).value).toBeGreaterThan(0);
   });
 
   it('BB Slot dyed to 力量: matching discard enqueues all 4 branches independently, survives restore, and non-matching discard enqueues none', () => {

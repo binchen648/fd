@@ -13070,7 +13070,7 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
       for(const x of revealed)recordCardExposure(s,x.cardId,'public',[],true);
       const ids=revealed.filter(x=>x.ownerPlayerId===p.id&&x.controllerPlayerId===p.id&&s.cards.some(c=>c.instanceId===x.cardId&&c.zone==='hand')&&saitouFlagBasic(s,x.cardId,undefined,ctx.sourceCardId)).map(x=>x.cardId);
       if(ids.length)playBatch(s,p.id,ids.map(cardInstanceId=>({type:'play_card',cardInstanceId})),'effect',true);
-      modeState(s).saitouFlagClose={source:ctx.sourceCardId,actor:p.id,round:s.round.roundNumber};finishSaitouFlagClose(s);return;
+      modeState(s).saitouFlagClose={source:ctx.sourceCardId,actor:p.id,round:s.round.roundNumber,allowedAttributes:saitouFlagEffectiveAttributes(s,ctx.sourceCardId)};finishSaitouFlagClose(s);return;
     }
     case 'play_revealed_card': {
       const issue = handRevealContractIssue(a);
@@ -17779,7 +17779,7 @@ type HassanForcedActions={actor:string;source:string;round:number;cards:string[]
 const hassanVarTarget='hassan-forced-action-value';
 export const SAITOU_FLAG_CLOSE_ATTRIBUTE = 'saitou-flag-close-attribute';
 type SaitouFlagAttribute = string;
-type SaitouFlagClose = { source:string; actor:string; round:number; attribute?:SaitouFlagAttribute };
+type SaitouFlagClose = { source:string; actor:string; round:number; attribute?:SaitouFlagAttribute; allowedAttributes?:SaitouFlagAttribute[] };
 const SAITOU_FLAG_ATTRIBUTES: readonly string[] = ['力量','迅捷'];
 function saitouFlagEffectiveAttributes(s:GameState, sourceCardId?:string):string[] {
   const out: string[] = [];
@@ -17795,18 +17795,22 @@ function saitouFlagBasic(s:GameState,id:string,attribute?:SaitouFlagAttribute,so
   if(attribute!==undefined)return attributes.some(a=>sameColorTokenAttribute(a,attribute));
   return anyCardAttrMatchesSource(s,sourceCardId,attributes,SAITOU_FLAG_ATTRIBUTES);
 }
-function saitouFlagCloseAttributes(s:GameState,actor:string,sourceCardId?:string):SaitouFlagAttribute[]{
-  return saitouFlagEffectiveAttributes(s,sourceCardId).filter(attribute=>s.cards.some(c=>
+function saitouFlagCloseAttributes(s:GameState,actor:string,sourceCardId?:string,allowedAttributes?:readonly SaitouFlagAttribute[]):SaitouFlagAttribute[]{
+  const effective=allowedAttributes ?? saitouFlagEffectiveAttributes(s,sourceCardId);
+  return effective.filter(attribute=>s.cards.some(c=>
     c.zone==='attack_area'&&c.controllerPlayerId===actor&&active(s,c.instanceId)&&
     !isCardCloseForbidden(s,c.instanceId)&&saitouFlagBasic(s,c.instanceId,attribute,sourceCardId)));
 }
 function validSaitouFlagClose(s:GameState,q:unknown):q is SaitouFlagClose{
   if(!q||typeof q!=='object')return false;
   const keys=Object.keys(q).sort();
-  if(!exactRestoreValue(keys,['actor','round','source'])&&!exactRestoreValue(keys,['actor','attribute','round','source']))return false;
+  if(!exactRestoreValue(keys,['actor','round','source'])&&!exactRestoreValue(keys,['actor','attribute','round','source'])&&
+     !exactRestoreValue(keys,['actor','allowedAttributes','round','source'])&&!exactRestoreValue(keys,['actor','allowedAttributes','attribute','round','source']))return false;
   const row=q as Partial<SaitouFlagClose>;
   if(row.round!==s.round.roundNumber||typeof row.source!=='string'||typeof row.actor!=='string')return false;
-  const allowed=saitouFlagEffectiveAttributes(s,row.source);
+  if(row.allowedAttributes!==undefined && (!Array.isArray(row.allowedAttributes)||row.allowedAttributes.length<1||row.allowedAttributes.length>2||
+     row.allowedAttributes.some(a=>typeof a!=='string'||!a)))return false;
+  const allowed=row.allowedAttributes ?? saitouFlagEffectiveAttributes(s,row.source);
   return (row.attribute===undefined||allowed.some(a=>sameColorTokenAttribute(a,row.attribute!)))&&
     s.players.some(p=>p.id===row.actor)&&
     s.cards.some(c=>c.instanceId===row.source&&definition(s,c.instanceId)?.abilities.some(a=>a.id==='sc-saitou-2.flag'));
@@ -17814,7 +17818,7 @@ function validSaitouFlagClose(s:GameState,q:unknown):q is SaitouFlagClose{
 function saitouFlagCloseDecision(s:GameState,id:string):PendingDecision|undefined{
   const q=modeState(s).saitouFlagClose;
   if(!/^saitou-flag-close-attribute-[1-9][0-9]*$/.test(id)||!validSaitouFlagClose(s,q)||q.attribute!==undefined)return;
-  const attributes=saitouFlagCloseAttributes(s,q.actor,q.source);
+  const attributes=saitouFlagCloseAttributes(s,q.actor,q.source,q.allowedAttributes);
   if(attributes.length!==2)return;
   return {id,controllerId:q.actor,
     target:{id:SAITOU_FLAG_CLOSE_ATTRIBUTE,type:'choice',count:{min:1,max:1},
@@ -17827,7 +17831,7 @@ function finishSaitouFlagClose(s:GameState):void{
   const r=runtime(s);if(r.pendingDecision||r.responseWindows.length||r.hostRequests.length)return;
   if(!validSaitouFlagClose(s,q))reject('invalid_state','Invalid Flag close continuation');
   if(q.attribute===undefined){
-    const attributes=saitouFlagCloseAttributes(s,q.actor,q.source);
+    const attributes=saitouFlagCloseAttributes(s,q.actor,q.source,q.allowedAttributes);
     if(!attributes.length){delete modeState(s).saitouFlagClose;return;}
     if(attributes.length>1){
       const decision=saitouFlagCloseDecision(s,nextId(s,'saitou-flag-close-attribute'));
