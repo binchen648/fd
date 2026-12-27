@@ -1,8 +1,8 @@
-import { createHistoricalFixtureSession } from "../acceptance/seven-roster-test-helpers";
 import {readFileSync} from 'node:fs';
-import {describe,expect,it} from 'vitest';
+import {afterEach,describe,expect,it,vi} from 'vitest';
 import {compileLoadedPlaytestPack,loadPlaytestContentPack} from '@fd/content';
-import {createMatchSession,restoreMatchSession} from '../../src/match-session';
+import type {createMatchSession} from '../../src/match-session';
+import {validateOpeningDeckMembership} from '../../src/ability/opening-deck-members';
 import {compileExecutableCardPack,assertExecutableCardPack} from '../../src/ability/executable-card-pack';
 import {loadAuthoringJson} from '../../src/ability/loader';
 import {dissolveTemporaryAttacks} from '../../src/ability/temporary-attacks';
@@ -25,13 +25,24 @@ function actionRound(session:ReturnType<typeof createMatchSession>,round:number,
  const r=s.abilityRuntime!;r.hostRequests=[];r.responseWindows=[];delete r.pendingDecision;r.attackPlayFacts=[];r.playCounters={round,cardsPlayedByPlayer:{},faceUpCardsPlayedByPlayer:{},attacksDeclaredByPlayer:{}};
  initializeActionTurns(s);expect(session.dispatchPlayerAction(playerId,{type:'skip_normal_move'}).ok).toBe(true);
 }
-function setup(withPower=true,round=2,mana=12,nested=false){
+afterEach(()=>{vi.doUnmock('../../../../data/generated/fd-playtest-v1.content-library.json');vi.resetModules();});
+async function setup(withPower=true,round=2,mana=12,nested=false){
+ const library=input(withPower,nested),pack=compileExecutableCardPack(library);
+ // Install the actual compiled fixture BEFORE Session genesis, so every
+ // native opening/replay checkpoint records the same immutable pack identity.
+ vi.resetModules();
+ vi.doMock('../../../../data/generated/fd-playtest-v1.content-library.json',()=>({default:{...library,rules:pack}}));
+ const {createHistoricalFixtureSession}=await import('../acceptance/seven-roster-test-helpers');
+ const {restoreMatchSession}=await import('../../src/match-session');
  const session=createHistoricalFixtureSession({startingServantIds:['oberon','achilles','artoriac','drake','kinggil','medea','kintoki'].map(id=>'servant.'+id),humanPlayerIds:['p1','p2','p3','p4','p5','p6','p7'],seed:20261130});
- const s=session.state; s.abilityRuntime!.pack=compileExecutableCardPack(input(withPower,nested));
+ const s=session.state;
+ expect(s.abilityRuntime!.pack.contentIdentity).toEqual(pack.contentIdentity);
+ expect(s.abilityRuntime!.openingDeckMembership).toMatchObject({status:'finalized',witness:{packIdentity:pack.contentIdentity}});
+ expect(validateOpeningDeckMembership(s)).toBe(true);
  const source=s.cards.find(c=>c.definitionId===S2)!,actor=s.players.find(p=>p.id===source.controllerPlayerId)!;
  for(const p of s.players){p.locationId='shinto';p.mana=12;}actor.mana=mana;s.eventPlacements=[];s.currentSituationModifiers=[];
  s.abilityRuntime!.revealedServants=s.abilityRuntime!.revealedServants.filter(id=>id!==actor.id);source.zone='hand';actionRound(session,round,actor.id);
- return {session,s,source:s.cards.find(c=>c.instanceId===source.instanceId)!,actor:s.players.find(p=>p.id===actor.id)!};
+ return {session,s,source:s.cards.find(c=>c.instanceId===source.instanceId)!,actor:s.players.find(p=>p.id===actor.id)!,restoreMatchSession};
 }
 function play(session:ReturnType<typeof createMatchSession>,playerId:string,instanceId:string,faceDown=false){
  const s=session.state,r=s.abilityRuntime!;
@@ -41,8 +52,8 @@ function play(session:ReturnType<typeof createMatchSession>,playerId:string,inst
  return session.dispatchPlayerAction(playerId,{type:'confirm_staged_attack'});
 }
 describe('native first activation fixes permanent round X',()=>{
- it('records a normal early activation before any later true-name event (existing numeric source, no new formula dependency)',()=>{
-  const {session,s,source,actor}=setup(false);expect(play(session,actor.id,source.instanceId).ok).toBe(true);
+ it('records a normal early activation before any later true-name event (existing numeric source, no new formula dependency)',async()=>{
+  const {session,s,source,actor}=await setup(false);expect(play(session,actor.id,source.instanceId).ok).toBe(true);
   expect(s.abilityRuntime!.cardState[source.instanceId]?.active).toBe(true);
   expect(s.abilityRuntime!.firstActivationRoundByCard?.[source.instanceId]).toBe(2);
  });
@@ -51,23 +62,30 @@ describe('native first activation fixes permanent round X',()=>{
   expect(loadAuthoringJson(archive).report).toEqual([]);
   expect(compileExecutableCardPack(input()).cards[S2]!.cardFace.basePower).toEqual({formula:X,printedExpression:'X'});
  });
- it('pays printed3mana, fixes actual power2, and keeps2 after round3 and restore',()=>{
-  const {session,s,source,actor}=setup(true,2,3);expect(play(session,actor.id,source.instanceId).ok).toBe(true);expect(s.players.find(p=>p.id===actor.id)!.mana).toBe(0);
+ it('pays printed3mana, fixes actual power2, and keeps2 after round3 and restore',async()=>{
+  const {session,s,source,actor,restoreMatchSession}=await setup(true,2,3);expect(play(session,actor.id,source.instanceId).ok).toBe(true);expect(s.players.find(p=>p.id===actor.id)!.mana).toBe(0);
   expect(calculateCardPower(s,source.instanceId).value).toBe(2);actionRound(session,3,actor.id);expect(calculateCardPower(s,source.instanceId).value).toBe(2);
   const snapshot=JSON.parse(JSON.stringify(session.serializeSession()));
   expect(()=>assertExecutableCardPack(snapshot.state.abilityRuntime.pack,JSON.parse(readFileSync('data/generated/fd-playtest-v1.content-library.json','utf8')))).not.toThrow();
+  expect(snapshot.replaySnapshots.length).toBeGreaterThan(0);
   for(const [index,checkpoint] of snapshot.replaySnapshots.entries()) {
+    const runtime=checkpoint.state.abilityRuntime;
+    expect(runtime.pack.contentIdentity).toEqual(snapshot.state.abilityRuntime.pack.contentIdentity);
+    expect(runtime.openingDeckMembership).toBeDefined();
+    if(runtime.openingDeckMembership.status==='finalized')expect(runtime.openingDeckMembership.witness.packIdentity).toEqual(runtime.pack.contentIdentity);
     expect(()=>assertExecutableCardPack(checkpoint.state.abilityRuntime.pack,JSON.parse(readFileSync('data/generated/fd-playtest-v1.content-library.json','utf8'))),`replay pack ${index}`).not.toThrow();
   }
   const restored=restoreMatchSession(snapshot);
   expect(calculateCardPower(restored.state,source.instanceId).value).toBe(2);
+  expect(restored.state.abilityRuntime!.openingDeckMembership).toEqual(snapshot.state.abilityRuntime.openingDeckMembership);
+  expect(validateOpeningDeckMembership(restored.state)).toBe(true);
  });
- it('refuses an unaffordable3mana play without capture or resource/zone writes',()=>{
-  const {session,s,source,actor}=setup(true,2,2);const basic=s.cards.find(c=>c.controllerPlayerId===actor.id&&c.instanceId!==source.instanceId&&s.abilityRuntime!.pack.cards[c.definitionId]?.cardType==='basic_attack'&&s.abilityRuntime!.pack.cards[c.definitionId]!.cardFace.cost===0)!;basic.zone='hand';const before=JSON.stringify(s);
+ it('refuses an unaffordable3mana play without capture or resource/zone writes',async()=>{
+  const {session,s,source,actor}=await setup(true,2,2);const basic=s.cards.find(c=>c.controllerPlayerId===actor.id&&c.instanceId!==source.instanceId&&s.abilityRuntime!.pack.cards[c.definitionId]?.cardType==='basic_attack'&&s.abilityRuntime!.pack.cards[c.definitionId]!.cardFace.cost===0)!;basic.zone='hand';const before=JSON.stringify(s);
   expect(play(session,actor.id,source.instanceId).ok).toBe(false);expect(JSON.stringify(s)).toBe(before);
  });
- it('does not capture a prepared face-down card; its legal face-up activation fixes the current round',()=>{
-  const {s,source,actor}=setup();
+ it('does not capture a prepared face-down card; its legal face-up activation fixes the current round',async()=>{
+  const {s,source,actor}=await setup();
   // Minimal inactive-card boundary fixture; ordinary skills do not gain free face-down permission.
   source.zone='attack_area';s.abilityRuntime!.cardState[source.instanceId]={active:false,faceDown:true,playedRound:2};
   s.round.activePhase='battle';s.round.roundNumber=4;
@@ -75,8 +93,8 @@ describe('native first activation fixes permanent round X',()=>{
   resolveEffect(s,{controllerId:actor.id,sourceCardId:source.instanceId,abilityId:'servant.oberon.skill.sc-oberon-2.on-true-name-revealed',selections:{target:[source.instanceId]}},{type:'activate_facedown_attack_in_combat',target:'target',fixedManaCost:0});
   expect(s.abilityRuntime!.firstActivationRoundByCard?.[source.instanceId]).toBe(4);expect(calculateCardPower(s,source.instanceId).value).toBe(4);
  });
- it('contract-fixture declaration play at round8 activates S2 and awards/powers8',()=>{
-  const {session,s,source,actor}=setup(true,8);source.zone='skill';
+ it('contract-fixture declaration play at round8 activates S2 and awards/powers8',async()=>{
+  const {session,s,source,actor}=await setup(true,8);source.zone='skill';
   const reveal=s.cards.find(c=>c.definitionId===S1)!;reveal.zone='hand';const before=s.players.find(p=>p.id===actor.id)!.vp;
   expect(play(session,actor.id,reveal.instanceId).ok).toBe(true);
   expect(s.abilityRuntime!.revealedServants).toContain(actor.id);
@@ -84,8 +102,8 @@ describe('native first activation fixes permanent round X',()=>{
   expect(s.abilityRuntime!.firstActivationRoundByCard?.[source.instanceId]).toBe(8);
   expect(calculateCardPower(s,source.instanceId).value).toBe(8);expect(s.players.find(p=>p.id===actor.id)!.vp-before).toBe(8);
  });
- it('earlier ordinary activation survives closure, later disclosure and another reopen',()=>{
-  const {session,s,source,actor}=setup();expect(play(session,actor.id,source.instanceId).ok).toBe(true);
+ it('earlier ordinary activation survives closure, later disclosure and another reopen',async()=>{
+  const {session,s,source,actor}=await setup();expect(play(session,actor.id,source.instanceId).ok).toBe(true);
   resolveEffect(s,{controllerId:actor.id,sourceCardId:source.instanceId,abilityId:'servant.oberon.skill.sc-oberon-2.on-true-name-revealed',selections:{}},{type:'close_source_card'});
   expect(s.cards.find(c=>c.instanceId===source.instanceId)!.zone).toBe('skill');
   expect(calculateCardPower(s,source.instanceId).value).toBe(2);
@@ -94,34 +112,34 @@ describe('native first activation fixes permanent round X',()=>{
   expect(s.abilityRuntime!.firstActivationRoundByCard?.[source.instanceId]).toBe(2);expect(s.players.find(p=>p.id===actor.id)!.vp-before).toBe(2);expect(calculateCardPower(s,source.instanceId).value).toBe(2);
   expect(s.abilityRuntime!.cardState[source.instanceId]).toMatchObject({playedRound:8,paidManaOnPlay:0});
  });
- it('effect activation by definition records before a later true-name disclosure',()=>{
-  const {session,s,source,actor}=setup(true,3);source.zone='skill';
+ it('effect activation by definition records before a later true-name disclosure',async()=>{
+  const {session,s,source,actor}=await setup(true,3);source.zone='skill';
   resolveEffect(s,{controllerId:actor.id,sourceCardId:source.instanceId,abilityId:'servant.oberon.skill.sc-oberon-2.on-true-name-revealed',selections:{}},{type:'activate_card_by_id',definitionId:S2});
   expect(s.cards.find(c=>c.instanceId===source.instanceId)!.zone).toBe('field');expect(calculateCardPower(s,source.instanceId).value).toBe(3);
   actionRound(session,8,actor.id);const reveal=s.cards.find(c=>c.definitionId===S1)!;reveal.zone='hand';const before=s.players.find(p=>p.id===actor.id)!.vp;
   expect(play(session,actor.id,reveal.instanceId).ok).toBe(true);expect(s.players.find(p=>p.id===actor.id)!.vp-before).toBe(3);expect(calculateCardPower(s,source.instanceId).value).toBe(3);
  });
- it('read-only power queries never initialize an unactivated source',()=>{
-  const {session,s,source,actor}=setup();const before=JSON.stringify(s);
+ it('read-only power queries never initialize an unactivated source',async()=>{
+  const {session,s,source,actor}=await setup();const before=JSON.stringify(s);
   expect(()=>session.getPlayerView(actor.id)).not.toThrow();
   expect(()=>session.getPlayerView(s.players.find(p=>p.id!==actor.id)!.id)).not.toThrow();
   expect(()=>calculateCardPower(s,source.instanceId)).toThrow();expect(JSON.stringify(s)).toBe(before);
  });
- it('rejects an active first-X source with a missing or future ledger during restore',()=>{
-  const {session,s,source,actor}=setup();expect(play(session,actor.id,source.instanceId).ok).toBe(true);
+ it('rejects an active first-X source with a missing or future ledger during restore',async()=>{
+  const {session,s,source,actor,restoreMatchSession}=await setup();expect(play(session,actor.id,source.instanceId).ok).toBe(true);
   const missing=JSON.parse(JSON.stringify(session.serializeSession()));delete missing.state.abilityRuntime.firstActivationRoundByCard;
   expect(()=>restoreMatchSession(missing)).toThrow();
   const future=JSON.parse(JSON.stringify(session.serializeSession()));future.state.abilityRuntime.firstActivationRoundByCard[source.instanceId]=8;
   expect(()=>restoreMatchSession(future)).toThrow();
  });
- it('does not overwrite X or reward twice when the same actual reveal event is redelivered',()=>{
-  const {session,s,source,actor}=setup(true,8);source.zone='skill';const reveal=s.cards.find(c=>c.definitionId===S1)!;reveal.zone='hand';
+ it('does not overwrite X or reward twice when the same actual reveal event is redelivered',async()=>{
+  const {session,s,source,actor}=await setup(true,8);source.zone='skill';const reveal=s.cards.find(c=>c.definitionId===S1)!;reveal.zone='hand';
   expect(play(session,actor.id,reveal.instanceId).ok).toBe(true);
   const eventId=s.abilityRuntime!.processedEvents.find(id=>id.includes('true-name-revealed'))!;expect(eventId).toBeDefined();
   const before=JSON.stringify(s);processAbilityEvent(s,{id:eventId,type:'on_true_name_revealed',playerId:actor.id});expect(JSON.stringify(s)).toBe(before);
  });
- it('a newly activated physical copy gets its own round and dissolution cleans only its ledger',()=>{
-  const {session,s,source,actor}=setup();expect(play(session,actor.id,source.instanceId).ok).toBe(true);
+ it('a newly activated physical copy gets its own round and dissolution cleans only its ledger',async()=>{
+  const {session,s,source,actor}=await setup();expect(play(session,actor.id,source.instanceId).ok).toBe(true);
   resolveEffect(s,{controllerId:actor.id,sourceCardId:source.instanceId,abilityId:'servant.oberon.skill.sc-oberon-2.on-true-name-revealed',selections:{}},{type:'close_source_card'});
   actionRound(session,4,actor.id);expect(play(session,actor.id,source.instanceId).ok).toBe(true);
   const producer=s.cards.find(c=>c.definitionId===S1)!;producer.zone='attack_area';s.abilityRuntime!.cardState[producer.instanceId]={active:true,faceDown:false,playedRound:4};
@@ -132,27 +150,29 @@ describe('native first activation fixes permanent round X',()=>{
   s.round.activePhase='round_end';dissolveTemporaryAttacks(s);
   expect(s.abilityRuntime!.firstActivationRoundByCard?.[copy.instanceId]).toBeUndefined();expect(s.abilityRuntime!.firstActivationRoundByCard?.[source.instanceId]).toBe(2);
  });
- it('nested native effects retain earliest X, award finite VP through actual declaration and restore',()=>{
-  const {session,s,source,actor}=setup(true,2,12,true);expect(play(session,actor.id,source.instanceId).ok).toBe(true);
+ it('nested native effects retain earliest X, award finite VP through actual declaration and restore',async()=>{
+  const {session,s,source,actor,restoreMatchSession}=await setup(true,2,12,true);expect(play(session,actor.id,source.instanceId).ok).toBe(true);
   actionRound(session,8,actor.id);const reveal=s.cards.find(c=>c.definitionId===S1)!;reveal.zone='hand';const before=s.players.find(p=>p.id===actor.id)!.vp;
   expect(play(session,actor.id,reveal.instanceId).ok).toBe(true);
   expect(s.players.find(p=>p.id===actor.id)!.vp-before).toBe(2);expect(calculateCardPower(s,source.instanceId).value).toBe(2);
   const restored=restoreMatchSession(JSON.parse(JSON.stringify(session.serializeSession())));expect(calculateCardPower(restored.state,source.instanceId).value).toBe(2);
+  expect(restored.state.abilityRuntime!.openingDeckMembership).toEqual(s.abilityRuntime!.openingDeckMembership);
+  expect(validateOpeningDeckMembership(restored.state)).toBe(true);
  });
  it('native markers in metadata do not declare an executable initializer',()=>{
   const archive=input().rules.archives.find(a=>a.id==='servant.oberon')!;const source=archive.cards.find(c=>c.id===S2)!;
   (source as any).phase3Evidence={unexecuted:structuredClone(source.abilities![0]!.effects)};source.abilities![0]!.effects=[];
   expect(loadAuthoringJson(archive).report.some(issue=>issue.path.startsWith('cardFace.basePower'))).toBe(true);
  });
- it('numeric legacy sources with nested native effects emit finite rewards instead of NaN',()=>{
-  const {session,s,source,actor}=setup(false,2,12,true);expect(play(session,actor.id,source.instanceId).ok).toBe(true);
+ it('numeric legacy sources with nested native effects emit finite rewards instead of NaN',async()=>{
+  const {session,s,source,actor}=await setup(false,2,12,true);expect(play(session,actor.id,source.instanceId).ok).toBe(true);
   actionRound(session,8,actor.id);const reveal=s.cards.find(c=>c.definitionId===S1)!;reveal.zone='hand';const before=s.players.find(p=>p.id===actor.id)!.vp;
   expect(play(session,actor.id,reveal.instanceId).ok).toBe(true);
   expect(Number.isFinite(s.players.find(p=>p.id===actor.id)!.vp)).toBe(true);expect(s.players.find(p=>p.id===actor.id)!.vp-before).toBe(2);
   expect(s.abilityRuntime!.firstActivationRoundByCard?.[source.instanceId]).toBe(2);
  });
- it('undeclared native effect execution is rejected without publishing NaN or mutating the card',()=>{
-  const {s,actor}=setup();const other=s.cards.find(c=>c.definitionId===S1)!;other.zone='skill';const before=JSON.stringify(s);
+ it('undeclared native effect execution is rejected without publishing NaN or mutating the card',async()=>{
+  const {s,actor}=await setup();const other=s.cards.find(c=>c.definitionId===S1)!;other.zone='skill';const before=JSON.stringify(s);
   expect(()=>resolveEffect(s,{controllerId:actor.id,sourceCardId:other.instanceId,abilityId:'fixture.oberon-x.reveal',selections:{}},{type:'activate_source_skill_and_gain_first_activation_round_vp'})).toThrow();
   expect(JSON.stringify(s)).toBe(before);
  });
