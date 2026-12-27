@@ -2,6 +2,7 @@ import { doHasProcessedEvent } from '../do-incremental-capture';
 import type { GameState } from '../schema/game';
 import { commitQuotedManaDebit, grantMana } from '../core/rule-overrides';
 import { getEffectiveCardAttributes } from './card-instance-state';
+import { sameColorTokenAttribute } from './color-token';
 import { effectiveCardDefinition } from './temporary-attacks';
 import { shuffleOwnedDeckDeterministically } from './deterministic-deck-order';
 import type { AuthoringAbility, AuthoringCard, EffectContext, ExecutableCardDefinition, RuleNode } from './types';
@@ -301,7 +302,7 @@ export function resolveDefinitionDeclarationDeckEffect(state: GameState, ctx: Ef
       const targetState = r.cardState[target.instanceId]; const definition = effectiveCardDefinition(state, target.instanceId);
       if (!targetPlayer || targetPlayer.id === ctx.controllerId || targetPlayer.status !== 'active' || targetPlayer.locationId !== locationId ||
           target.zone !== 'attack_area' || targetState?.active !== true || targetState.faceDown === true || definition?.cardType !== 'basic_attack' ||
-          !getEffectiveCardAttributes(state, target.instanceId).includes(attribute)) continue;
+          !getEffectiveCardAttributes(state, target.instanceId).some((attr) => sameColorTokenAttribute(attr, attribute))) continue;
       const carrier = target as unknown as { powerModifiers?: Array<Record<string, unknown>> }; carrier.powerModifiers ??= [];
       const id = `declared-attribute-zero:${state.round.roundNumber}:${ctx.sourceCardId}:${ctx.abilityId}:${target.instanceId}`;
       if (!carrier.powerModifiers.some((modifier) => modifier.id === id)) carrier.powerModifiers.push({ id, sourceId: ctx.sourceCardId,
