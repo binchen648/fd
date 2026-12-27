@@ -449,14 +449,6 @@
   },
   {
     "file": "apps/client/src/state/olga-grief-visibility.test.ts",
-    "scope": "keeps only the real native Grief inspectable by every seat throughout its public lifecycle / room",
-    "category": "unfixed-roster",
-    "expression": "createMatchRoom ( { seed : 20260907 , hostClientId : 'seat-1' , startingMasterIds : referenceOpeningMasterIds } )",
-    "count": 1,
-    "baselineLine": 10
-  },
-  {
-    "file": "apps/client/src/state/olga-grief-visibility.test.ts",
     "scope": "keeps only the real native Grief inspectable by every seat throughout its public lifecycle",
     "category": "partial-opening",
     "expression": "afterRoomKiritsuguSetup ( room )",

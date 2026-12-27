@@ -6,8 +6,18 @@ import { projectSevenAuthoringSessionFixture } from './seven-authoring-smoke-fix
 import { referenceOpeningMasterIds } from '../test/reference-opening-masters';
 import { afterRoomKiritsuguSetup } from '../../../../packages/rules/src/__tests__/kiritsugu-fixture-opening';
 
+const referenceOpeningServantIds = [
+  'servant.artoriac',
+  'servant.drake',
+  'servant.achilles',
+  'servant.artoria-alt',
+  'servant.ereshkigal',
+  'servant.tomoe',
+  'servant.kintoki',
+];
+
 it('keeps only the real native Grief inspectable by every seat throughout its public lifecycle', () => {
- const room = createMatchRoom({seed:20260907,hostClientId:'seat-1',startingMasterIds:referenceOpeningMasterIds});
+ const room = createMatchRoom({seed:20260907,hostClientId:'seat-1',startingMasterIds:referenceOpeningMasterIds,startingServantIds:referenceOpeningServantIds});
  for(let i=1;i<=7;i++){const c='seat-'+i;if(i>1)room.joinRoom({clientId:c,displayName:c});room.selectSeat(c,i);}
  room.joinRoom({clientId:'watcher',displayName:'watcher',role:'spectator'});room.startMatch('seat-1');afterRoomKiritsuguSetup(room);
  const s=room.session!, p=s.state.players.find(p=>p.masterCardId==='master.olga-marie')!;
