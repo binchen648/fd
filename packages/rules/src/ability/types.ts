@@ -541,6 +541,7 @@ export interface CardRuntimeState {
   boardLocationId?: string;
   reversed?: boolean; attributeOverrides?: string[];
   attributeOverrideExpiresAtRound?: number;
+  avalonGrantedAttribute?: string;
   /** Current-round Hokusai 【颜色】 token attribute override (replaces printed attributes). */
   colorTokenAttribute?: string;
   colorTokenExpiresAtRound?: number;

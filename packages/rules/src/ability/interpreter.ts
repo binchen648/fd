@@ -115,7 +115,7 @@ import { TEZCAT_S2_ABILITY_ID, isTezcatS2SessionSource, hasTezcatS2OptIn } from 
 import { hasStoryLuck, hasCrownLuck, LUCK_IDS, matchesLuckName, GRANTED_LUCK_TEXT } from './andersen-story';
 import type { RulerSealBinding } from './types';
 import { availableSkadiRunes, claimSkadiRuneUse, hasSkadiRuneUse, SKADI_RUNE_ACTION_COST, skadiRuneUnused } from './skadi-rune-use';
-import { MORGAN_AVALON_ABILITY, MORGAN_AVALON_PAYMENT, MORGAN_ORDINARY_SEAL, morganAvalonActive, morganAvalonPaymentTarget, morganAvalonQualifyingAttack, morganAvalonSealQuote, recordMorganAvalonPayment } from './morgan-avalon-advance';
+import { MORGAN_AVALON_ABILITY, MORGAN_AVALON_PAYMENT, MORGAN_ORDINARY_SEAL, morganAvalonActive, morganAvalonPaymentTarget, morganAvalonQualifyingAttack, morganAvalonSealQuote, morganAvalonSourceCardId, recordMorganAvalonPayment } from './morgan-avalon-advance';
 import { MORGAN_IDEAL_MARKER, MORGAN_IDEAL_RECEIPT, morganCurrentActivatedNoblePhantasms, morganIdealNativeSource, recordMorganResidualPhysicalPlay, writeMorganIdealRemoval } from './morgan-ideal-removals';
 import { NITO_MAGIC_ABILITY, NITO_MAGIC_CARD, exactNitocrisMagic, NITO_FESTIVAL_ABILITY, nitocrisFestivalVp, nitocrisMode, NITO_RESTORE_ABILITY, NITO_RESTORE_TARGET, nitocrisRestorationRows } from './nitocris-egyptian-magic';
 import { NITOCRIS_SKY_ABILITY, NITOCRIS_SKY_CARD, isExactNitocrisSkyAbility } from './nitocris-sky-immunity';
@@ -3570,11 +3570,27 @@ function baseCardPower(s: GameState, sourceId: string, modifiers = orderedCardPo
   return result;
 }
 export function applyMorganAvalonAttackAttributes(s:GameState,sourceId:string):void {
-  if (!morganAvalonQualifyingAttack(s,sourceId)) return;
-  const physical=runtime(s).cardState[sourceId]!;
+  const physical=runtime(s).cardState[sourceId];
+  const cardObj=s.cards.find(c=>c.instanceId===sourceId);
+  if (!physical || !cardObj) return;
+  if (!morganAvalonQualifyingAttack(s,sourceId)) {
+    if (physical.avalonGrantedAttribute) {
+      const prior=physical.avalonGrantedAttribute;
+      delete physical.avalonGrantedAttribute;
+      if (Array.isArray(physical.attributeOverrides)) {
+        const filtered=physical.attributeOverrides.filter(a=>!sameColorTokenAttribute(a,prior));
+        if (filtered.length) physical.attributeOverrides=filtered;
+        else { delete physical.attributeOverrides; delete physical.attributeOverrideExpiresAtRound; }
+      }
+    }
+    return;
+  }
+  const avalonSourceId=morganAvalonSourceCardId(s,cardObj.controllerPlayerId);
+  const grantedAttr=effectiveSourceAttribute(s,avalonSourceId,'宝具');
   const attributes=getEffectiveCardAttributes(s,sourceId);
-  if (attributes.includes('宝具')) return;
-  physical.attributeOverrides=[...attributes,'宝具'];
+  if (attributes.some(a=>sameColorTokenAttribute(a,grantedAttr))) return;
+  physical.attributeOverrides=[...attributes,grantedAttr];
+  physical.avalonGrantedAttribute=grantedAttr;
   physical.attributeOverrideExpiresAtRound=s.round.roundNumber;
 }
 
@@ -9171,7 +9187,7 @@ function collectLegalActions(s: GameState, playerId: string): LegalAction[] {
       for(const ability of source.abilities) {
         const available=ability.id===DIVINE_OCEAN_ACTION ? oceanCanActivate(s,id,playerId) : ability.id===TURNING_FORTUNE_ACTION
           ? r.abilityUsage[fortuneUseKey(id,playerId)]!==s.round.roundNumber && turningFortuneAbility(s,id,playerId)
-          : summerExchanges[ability.id] && summerExchangeAbility(s,id,playerId,ability.id) && summerExchangeCandidates(s,playerId).length;
+          : summerExchanges[ability.id] && summerExchangeAbility(s,id,playerId,ability.id) && summerExchangeCandidates(s,id,playerId).length;
         if(available) result.push({type:'activate_ability',cardInstanceId:id,abilityId:ability.id,
           eventSource:{locationId:moonEventEffectLocation(s,placement.locationId),name:source.name}});
       }
@@ -9793,13 +9809,15 @@ function summerExchangeAbility(s:GameState,sourceId:string,actor:string,abilityI
       !exactRestoreValue(a.creates,[{type:'create_card',cardId:spec.grant,count:1,to:{zone:'hand'}}])) return;
   return a;
 }
-function summerExchangeCandidates(s:GameState,actor:string):string[] {
+function summerExchangeCandidates(s:GameState,sourceId:string,actor:string):string[] {
+  const placement=localNeutralActionSource(s,sourceId,actor);
+  if (!placement) return [];
   return s.cards.filter(c=>c.zone==='hand' && c.ownerPlayerId===actor && c.controllerPlayerId===actor &&
-    definition(s,c.instanceId)?.cardType==='basic_attack' && getEffectiveCardAttributes(s,c.instanceId).includes('特殊')).map(c=>c.instanceId);
+    definition(s,c.instanceId)?.cardType==='basic_attack' && placementMatchesAttribute(placement,getEffectiveCardAttributes(s,c.instanceId),'特殊')).map(c=>c.instanceId);
 }
 function summerExchangeDecision(s:GameState,sourceId:string,actor:string,abilityId:string,id:string):PendingDecision|undefined {
   const a=summerExchangeAbility(s,sourceId,actor,abilityId);
-  const options=a && summerExchangeCandidates(s,actor);
+  const options=a && summerExchangeCandidates(s,sourceId,actor);
   if (!options?.length) return;
   const ctx=context(s,sourceId,abilityId,{id,type:'controller_action_window',playerId:actor});
   return {id,controllerId:actor,target:{...a!.targets[0]!,count:{min:0,max:1}},min:0,max:1,
@@ -12360,14 +12378,22 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
       if(!gate||!workshopBatteryAvailable(s,ctx.sourceCardId,p.id,gate)) reject('invalid_source','Workshop battery unavailable');
       r.abilityUsage[`definition-variant-battery:${ctx.sourceCardId}:${gate.key}:round:${s.round.roundNumber}`]=1;
       const earned:RuleNode[]=effect.value==='ignore_defeat'?[{operation:'add',rule:'immune_to_defeat',scope:{subject:'controller'}}]:[];
-      if(s.cards.some(c=>c.ownerPlayerId===p.id&&c.controllerPlayerId===p.id&&c.definitionId===effect.source&&['skill','field','attack_area'].includes(c.zone)&&!r.cardState[c.instanceId]?.faceDown)){
+      const enhancedCard=s.cards.find(c=>c.ownerPlayerId===p.id&&c.controllerPlayerId===p.id&&c.definitionId===effect.source&&['skill','field','attack_area'].includes(c.zone)&&!r.cardState[c.instanceId]?.faceDown);
+      if(enhancedCard){
         const modifier={operation:'add',rule:'card.currentPower',value:2,scope:{controller:'self',object:'attack_card',constraints:[{type:'has_attribute',attribute:'魔术'}]}};
         earned.push(modifier);
       }
       if(earned.length) {
         installOngoing(s,ctx,{...a,lifecycle:{duration:'this_round'},ruleModifiers:earned});
         const installed=r.ongoingEffects.find(o=>o.id===ctx.sourceCardId+':'+a.id);
-        if(installed) installed.sourceMustRemainActive=false;
+        if(installed) {
+          installed.sourceMustRemainActive=false;
+          if(enhancedCard) {
+            for(const m of installed.ruleModifiers) {
+              if(m.definition.rule==='card.currentPower' && m.definition.value===2) m.sourceCardId=enhancedCard.instanceId;
+            }
+          }
+        }
       }
       return;
     }
@@ -21045,6 +21071,7 @@ function executeEffects(s: GameState, ctx: EffectContext, effects: RuleNode[]): 
     cs.boardLocationId=loc;
     cs.attributeOverrides=getEffectiveCardAttributes(s,c.instanceId).filter(attr=>attr!=='宝具');
     delete cs.attributeOverrideExpiresAtRound;
+    delete cs.avalonGrantedAttribute;
     runtime(s).events.push({type:'card_placed',playerId:ctx.controllerId,sourceCardId:c.instanceId,
       abilityId:a.id,cardInstanceId:c.instanceId,details:{locationId:loc}});
     syncGillesSeaAnchors(s);
@@ -24988,6 +25015,7 @@ export function advanceAbilityPhase(
       if (cs.attributeOverrideExpiresAtRound !== undefined && cs.attributeOverrideExpiresAtRound < round) {
         delete cs.attributeOverrides;
         delete cs.attributeOverrideExpiresAtRound;
+        delete cs.avalonGrantedAttribute;
       }
       if (cs.colorTokenExpiresAtRound !== undefined && cs.colorTokenExpiresAtRound < round) {
         delete cs.colorTokenAttribute;
@@ -27439,6 +27467,11 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
                   colorTokenAttribute: normalizedChoice,
                   colorTokenExpiresAtRound: s.round.roundNumber,
                 };
+                for (const c of s.cards) {
+                  if (c.zone === 'attack_area' && morganAvalonActive(s, c.controllerPlayerId)) {
+                    applyMorganAvalonAttackAttributes(s, c.instanceId);
+                  }
+                }
               }
             }
             tx.availableAttributes = tx.availableAttributes.filter(a => !sameColorTokenAttribute(a, normalizedChoice));

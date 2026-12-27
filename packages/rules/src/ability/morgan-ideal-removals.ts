@@ -1,6 +1,7 @@
 import { processedKeysWithPrefix, appendProcessedKey, doHasProcessedEvent } from '../do-incremental-capture';
 import { morganAvalonQualifyingAttack, morganAvalonWasPaid } from './morgan-avalon-advance';
 import { getEffectiveCardAttributes } from './card-instance-state';
+import { sameColorTokenAttribute } from './color-token';
 import { isTezcatS2SessionSource, TEZCAT_S2_SOURCE_ID } from './tezcat-secret-battle-plan';
 import type { GameState } from '../schema/game';
 import { hostOperations, type AuthoringAbility, type SafeEvent } from './types';
@@ -105,8 +106,7 @@ function validJoinedAttack(s: GameState, row: JoinedAttack): boolean {
   return !!c && c.ownerPlayerId === owner && c.definitionId === definitionId && !c.generatedBy &&
     !!source && source.definitionId === TEZCAT_S2_SOURCE_ID && morgan?.servantCardId === 'servant.morgan' &&
     round <= s.round.roundNumber && !!battlefield &&
-    (isPrintedNP(s, definitionId) ||
-      (isAvalonNPDefinition(s, definitionId) && morganAvalonWasPaid(s, owner, round)));
+    (isPrintedNP(s, definitionId) || morganAvalonWasPaid(s, owner, round));
 }
 export function deferMorganJoinedNoblePhantasm(
   s: GameState, battlefield: string, playerId: string, cardId: string, tezcatSourceId: string,
@@ -123,7 +123,7 @@ export function deferMorganJoinedNoblePhantasm(
       !morganIdealNativeSource(s, playerId) || !isTezcatS2SessionSource(r.pack.cards[source!.definitionId]) ||
       instance.zone !== 'attack_area' || instance.controllerPlayerId !== playerId ||
       !physical?.active || physical.faceDown || physical.temporaryAttack || physical.playedRound !== 0 ||
-      !getEffectiveCardAttributes(s, cardId).includes('宝具') ||
+      !getEffectiveCardAttributes(s, cardId).some(a => sameColorTokenAttribute(a, '宝具')) ||
       (!isPrintedNP(s, instance.definitionId) && !morganAvalonQualifyingAttack(s, cardId))) return false;
   const row: JoinedAttack = [s.round.roundNumber, battlefield, playerId, cardId, instance.definitionId, tezcatSourceId];
   if (!validJoinedAttack(s, row)) return false;
@@ -152,12 +152,13 @@ export function morganCurrentActivatedNoblePhantasms(s: GameState, playerId: str
   return s.cards.flatMap((c): MorganRemoval[] => {
     const state = r.cardState[c.instanceId];
     if (c.zone !== 'attack_area' || c.controllerPlayerId !== playerId || c.generatedBy !== undefined ||
-       !state?.active || state.temporaryAttack || state.faceDown || !getEffectiveCardAttributes(s, c.instanceId).includes('宝具')) return [];
+       !state?.active || state.temporaryAttack || state.faceDown ||
+       !getEffectiveCardAttributes(s, c.instanceId).some(a => sameColorTokenAttribute(a, '宝具'))) return [];
     const current = (r.attackPlayFacts ?? []).slice().reverse().find(play => play.instanceId === c.instanceId);
     if (current?.round === s.round.roundNumber) {
       if (current.playerId !== playerId || current.definitionId !== c.definitionId || current.faceDown) return [];
       if (isPrintedNP(s, c.definitionId)) return [{ id: c.instanceId, basis: 'printed' }];
-      if (isAvalonNPDefinition(s, c.definitionId) && morganAvalonQualifyingAttack(s, c.instanceId)) return [{ id: c.instanceId, basis: 'avalon' }];
+      if (morganAvalonQualifyingAttack(s, c.instanceId)) return [{ id: c.instanceId, basis: 'avalon' }];
       return [];
     }
     if (battlefield && c.ownerPlayerId === playerId && state.playedRound === 0 &&
@@ -209,7 +210,7 @@ function validReceipt(s: GameState, event: SafeEvent): boolean {
     card && card.definitionId === event.details?.definitionId &&
     (trustedJoin || residual && isPrintedNP(s, card.definitionId) ||
       originKey === undefined && (event.details?.basis === 'printed' ? isPrintedNP(s, card.definitionId) :
-        event.details?.basis === 'avalon' && isAvalonNPDefinition(s, card.definitionId) && morganAvalonWasPaid(s, event.playerId!, round))) &&
+        event.details?.basis === 'avalon' && morganAvalonWasPaid(s, event.playerId!, round))) &&
     Number.isSafeInteger(round) && round >= 1 && round <= s.round.roundNumber && String(round) === event.details?.round &&
     event.battlefieldId && event.battleId && event.battlePhaseResolutionId === 'battle-phase:' + round &&
     event.resultId === event.battleId + ':result' && event.triggerEventId === event.resultId + ':win:' + event.playerId);

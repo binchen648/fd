@@ -50,16 +50,6 @@
     "reason": "印刷身份或能力语义识别器，必须保持原始定义校验，不能随【颜色】标记改写。"
   },
   {
-    "file": "ability/definition-declaration-deck-capability.ts",
-    "function": "resolveDefinitionDeclarationDeckEffect",
-    "normalizedExpression": "getEffectiveCardAttributes ( state , target . instanceId ) . includes ( attribute )",
-    "category": "raw-attribute-membership",
-    "count": 1,
-    "baselineLine": 304,
-    "status": "deferred_topic",
-    "reason": "留待 PR2 后续多分支/历史时点/独立裁定专题核定（如卢恩、摩根、考列斯、夏日交换、多分支冲突、已提交事实、布伦希尔德、吉尔）。"
-  },
-  {
     "file": "ability/definition-variant-battery-capability.ts",
     "function": "lowerWorkshopBattery",
     "normalizedExpression": "e . enhancedAttribute !== '魔术'",
@@ -161,16 +151,6 @@
   },
   {
     "file": "ability/interpreter.ts",
-    "function": "applyMorganAvalonAttackAttributes",
-    "normalizedExpression": "attributes . includes ( '宝具' )",
-    "category": "hardcoded-attribute-predicate",
-    "count": 1,
-    "baselineLine": 3537,
-    "status": "deferred_topic",
-    "reason": "留待 PR2 后续多分支/历史时点/独立裁定专题核定（如卢恩、摩根、考列斯、夏日交换、多分支冲突、已提交事实、布伦希尔德、吉尔）。"
-  },
-  {
-    "file": "ability/interpreter.ts",
     "function": "calculateCardPower",
     "normalizedExpression": "getEffectiveCardAttributes ( s , sourceId ) . includes ( '\\u529b\\u91cf' )",
     "category": "hardcoded-attribute-predicate",
@@ -256,16 +236,6 @@
     "category": "hardcoded-attribute-predicate",
     "count": 1,
     "baselineLine": 8113,
-    "status": "deferred_topic",
-    "reason": "留待 PR2 后续多分支/历史时点/独立裁定专题核定（如卢恩、摩根、考列斯、夏日交换、多分支冲突、已提交事实、布伦希尔德、吉尔）。"
-  },
-  {
-    "file": "ability/interpreter.ts",
-    "function": "summerExchangeCandidates",
-    "normalizedExpression": "getEffectiveCardAttributes ( s , c . instanceId ) . includes ( '特殊' )",
-    "category": "hardcoded-attribute-predicate",
-    "count": 1,
-    "baselineLine": 9580,
     "status": "deferred_topic",
     "reason": "留待 PR2 后续多分支/历史时点/独立裁定专题核定（如卢恩、摩根、考列斯、夏日交换、多分支冲突、已提交事实、布伦希尔德、吉尔）。"
   },
@@ -500,16 +470,6 @@
     "reason": "印刷身份或能力语义识别器，必须保持原始定义校验，不能随【颜色】标记改写。"
   },
   {
-    "file": "ability/morgan-avalon-advance.ts",
-    "function": "morganAvalonQualifyingAttack",
-    "normalizedExpression": "current . includes ( '魔术' )",
-    "category": "hardcoded-attribute-predicate",
-    "count": 1,
-    "baselineLine": 117,
-    "status": "deferred_topic",
-    "reason": "留待 PR2 后续多分支/历史时点/独立裁定专题核定（如卢恩、摩根、考列斯、夏日交换、多分支冲突、已提交事实、布伦希尔德、吉尔）。"
-  },
-  {
     "file": "ability/morgan-ideal-removals.ts",
     "function": "morganIdealNativeSource",
     "normalizedExpression": "d . cardFace . attributes [ 0 ] !== '魔术'",
@@ -538,26 +498,6 @@
     "baselineLine": 43,
     "status": "printed_identity",
     "reason": "印刷身份或能力语义识别器，必须保持原始定义校验，不能随【颜色】标记改写。"
-  },
-  {
-    "file": "ability/morgan-ideal-removals.ts",
-    "function": "deferMorganJoinedNoblePhantasm",
-    "normalizedExpression": "getEffectiveCardAttributes ( s , cardId ) . includes ( '宝具' )",
-    "category": "hardcoded-attribute-predicate",
-    "count": 1,
-    "baselineLine": 126,
-    "status": "deferred_topic",
-    "reason": "留待 PR2 后续多分支/历史时点/独立裁定专题核定（如卢恩、摩根、考列斯、夏日交换、多分支冲突、已提交事实、布伦希尔德、吉尔）。"
-  },
-  {
-    "file": "ability/morgan-ideal-removals.ts",
-    "function": "morganCurrentActivatedNoblePhantasms",
-    "normalizedExpression": "getEffectiveCardAttributes ( s , c . instanceId ) . includes ( '宝具' )",
-    "category": "hardcoded-attribute-predicate",
-    "count": 1,
-    "baselineLine": 155,
-    "status": "deferred_topic",
-    "reason": "留待 PR2 后续多分支/历史时点/独立裁定专题核定（如卢恩、摩根、考列斯、夏日交换、多分支冲突、已提交事实、布伦希尔德、吉尔）。"
   },
   {
     "file": "ability/revealed-card-mechanics.ts",
