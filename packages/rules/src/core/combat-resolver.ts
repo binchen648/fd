@@ -68,7 +68,6 @@ import { isStatusActive } from '../ability/status';
 import { isOwnedNativeSkillSlot } from '../ability/owner-self-mechanics';
 import { BRADAMANTE_SHIELD_CARD, isBradamanteShieldEnvironment, bradamanteShieldCommitKey } from '../ability/loader';
 import { node, nodes } from '../ability/authoring-value-readers';
-import { moonHolyGrailBattlefieldActive } from '../ability/moon-holy-grail';
 
 export interface CombatParticipantInput {
   playerId: string;
@@ -212,7 +211,7 @@ function getEventBreakdowns(
 ): AttackBoundBreakdown[] {
   const placements = state.eventPlacements.filter((placement) => {
     const eff = moonEventEffectLocation(state, placement.locationId);
-    return (eff !== 'moon_holy_grail' || moonHolyGrailBattlefieldActive(state)) && groupedAt(state, eff, battlefieldId);
+    return groupedAt(state, eff, battlefieldId);
   });
 
   const modifiers: AttackBoundBreakdown[] = includeTotalModifiers ? oceanGrantedPower(state,participant.playerId).map(grant=>({
