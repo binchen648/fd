@@ -1,0 +1,380 @@
+{
+  "schemaVersion": "fd-card-authoring-v1",
+  "archiveType": "master_skill_card_archive",
+  "id": "master.leonardo",
+  "name": "雷欧纳多·比斯塔里奥·哈维",
+  "class": "Master",
+  "publicInformation": {
+    "type": "master_package",
+    "initialMana": 4
+  },
+  "sourcePolicy": {
+    "note": "Playable formal archive: verified three native Leonardo CHM faces; intrinsic Born King and Imperial Bearing; standard Command Spell; paid Final Judgment uses exact declaration and terminal contracts. Effective event pool and positive text adjustments follow the confirmed user ruling separately from immutable printed values."
+  },
+  "cards": [
+    {
+      "id": "master.leonardo.skill.s1",
+      "name": "生而为王",
+      "cardType": "master_skill",
+      "owner": {
+        "type": "master",
+        "id": "master.leonardo"
+      },
+      "printedText": "生而为王-若你上回合获得胜利，合计威力+3。若你于之前两回合都获得胜利，改为合计威力+5。\n帝王之气-为你所在战场上事件牌描述的战果和魔力增加1点。",
+      "cardFace": {
+        "typeLabel": "御主技能",
+        "attributes": []
+      },
+      "playTiming": {
+        "mode": "ability_only"
+      },
+      "playRequirements": [],
+      "abilities": [
+        {
+          "id": "leonardo.born-king.one",
+          "kind": "forced_trigger",
+          "printedClause": "生而为王-若你上回合获得胜利，合计威力+3。若你于之前两回合都获得胜利，改为合计威力+5。",
+          "activation": {
+            "trigger": "round_start"
+          },
+          "conditions": [
+            {
+              "type": "controller_consecutive_prior_battle_wins",
+              "count": 1
+            }
+          ],
+          "targets": [],
+          "effects": [
+            {
+              "type": "create_modifier",
+              "modifier": {
+                "type": "power_bonus",
+                "id": "leonardo.born-king",
+                "operation": "add",
+                "aggregate": "total",
+                "scope": {
+                  "subject": "controller"
+                },
+                "amount": 3,
+                "duration": "this_round"
+              }
+            }
+          ],
+          "cost": [],
+          "creates": [],
+          "ruleModifiers": [],
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        },
+        {
+          "id": "leonardo.born-king.two",
+          "kind": "forced_trigger",
+          "printedClause": "生而为王-若你上回合获得胜利，合计威力+3。若你于之前两回合都获得胜利，改为合计威力+5。",
+          "activation": {
+            "trigger": "round_start"
+          },
+          "conditions": [
+            {
+              "type": "controller_consecutive_prior_battle_wins",
+              "count": 2
+            }
+          ],
+          "targets": [],
+          "effects": [
+            {
+              "type": "create_modifier",
+              "modifier": {
+                "type": "power_bonus",
+                "id": "leonardo.born-king",
+                "operation": "add",
+                "aggregate": "total",
+                "scope": {
+                  "subject": "controller"
+                },
+                "amount": 5,
+                "duration": "this_round"
+              }
+            }
+          ],
+          "cost": [],
+          "creates": [],
+          "ruleModifiers": [],
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        },
+        {
+          "id": "leonardo.imperial-bearing",
+          "kind": "passive",
+          "printedClause": "帝王之气-为你所在战场上事件牌描述的战果和魔力增加1点。",
+          "activation": {
+            "trigger": "while_active"
+          },
+          "conditions": [],
+          "targets": [],
+          "effects": [],
+          "cost": [],
+          "creates": [],
+          "ruleModifiers": [
+            {
+              "rule": "event.rewardComponent",
+              "operation": "add",
+              "scope": {
+                "subject": "controller",
+                "rewardKinds": [
+                  "positive_text_mana",
+                  "positive_text_vp",
+                  "effective_event_pool_vp"
+                ]
+              },
+              "value": 1
+            }
+          ],
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          },
+          "lifecycle": {
+            "duration": "while_card_active"
+          }
+        }
+      ],
+      "source": {
+        "htmPath": "chm-extract/雷欧纳多·比斯塔里奥·哈维.htm",
+        "imagePath": "apps/client/public/assets/fd/real/chm-used/masters/master-leonardo/00.png",
+        "imageIndex": 0,
+        "imageSha256": "d09c0a6d4a69f8d9746ea0ef9b7fb29f60df0d06486adea3b34f75c5e66717ec",
+        "reviewedAgainstImage": true
+      }
+    },
+    {
+      "id": "master.leonardo.command-spell",
+      "name": "令咒",
+      "cardType": "command_spell",
+      "printedText": "行动阶段：获得4魔力。\n行动阶段：总威力+2。如果你本回合每赢得一场战斗，获得2战果。\n行动阶段：从新都或深山町移动至任意位置，无视交战状态。",
+      "cardFace": {
+        "cost": 0,
+        "basePower": 0
+      },
+      "playTiming": {
+        "phase": "action",
+        "window": "controller_play_card_window"
+      },
+      "playRequirements": [],
+      "abilities": [
+        {
+          "id": "command-spell.gain-mana",
+          "kind": "phase_action",
+          "printedClause": "行动阶段：获得4魔力。",
+          "activation": {
+            "phase": "action",
+            "opens": "controller_action_window"
+          },
+          "effects": [
+            {
+              "type": "adjust_mana",
+              "amount": 4
+            },
+            {
+              "type": "adjust_command_seals",
+              "amount": -1,
+              "directive": "spend_command_spell"
+            }
+          ],
+          "execution": {
+            "mode": "automatic"
+          }
+        },
+        {
+          "id": "command-spell.power-victory",
+          "kind": "phase_action",
+          "printedClause": "行动阶段：总威力+2。如果你本回合每赢得一场战斗，获得2战果。",
+          "activation": {
+            "phase": "action",
+            "opens": "controller_action_window"
+          },
+          "creates": [
+            {
+              "type": "create_modifier",
+              "modifier": {
+                "type": "power_bonus",
+                "operation": "add",
+                "aggregate": "total",
+                "scope": {
+                  "subject": "controller"
+                },
+                "amount": 2,
+                "duration": "this_round"
+              }
+            }
+          ],
+          "effects": [
+            {
+              "type": "record_master_directive",
+              "directive": "command_spell_victory_vp"
+            },
+            {
+              "type": "adjust_command_seals",
+              "amount": -1,
+              "directive": "spend_command_spell"
+            }
+          ],
+          "execution": {
+            "mode": "automatic"
+          }
+        },
+        {
+          "id": "command-spell.free-move",
+          "kind": "phase_action",
+          "printedClause": "行动阶段：从新都或深山町移动至任意位置，无视交战状态。",
+          "activation": {
+            "phase": "action",
+            "opens": "controller_action_window"
+          },
+          "targets": [
+            {
+              "id": "destination",
+              "type": "location",
+              "count": 1,
+              "constraints": [
+                {
+                  "type": "any_enabled_location"
+                },
+                {
+                  "type": "from_location_in",
+                  "locationIds": [
+                    "shinto",
+                    "miyama_town"
+                  ]
+                },
+                {
+                  "type": "ignore_engagement"
+                }
+              ]
+            }
+          ],
+          "effects": [
+            {
+              "type": "move_player",
+              "to": "destination"
+            },
+            {
+              "type": "adjust_command_seals",
+              "amount": -1,
+              "directive": "spend_command_spell"
+            }
+          ],
+          "execution": {
+            "mode": "automatic"
+          }
+        }
+      ],
+      "owner": {
+        "type": "master",
+        "id": "master.leonardo"
+      },
+      "source": {
+        "htmPath": "chm-extract/雷欧纳多·比斯塔里奥·哈维.htm",
+        "imagePath": "apps/client/public/assets/fd/real/chm-used/masters/master-leonardo/01.png",
+        "imageIndex": 1,
+        "imageSha256": "095d5dd9b06f7cd640f9be2d53af883a8ae05c0fe5f6191347f2a0f0a44e6f58",
+        "reviewedAgainstImage": true
+      }
+    },
+    {
+      "id": "master.leonardo.skill.ascension",
+      "name": "最终审判",
+      "cardType": "master_skill",
+      "owner": {
+        "type": "master",
+        "id": "master.leonardo"
+      },
+      "initialPlacement": "outside_game",
+      "printedText": "将此牌加入你的技能区。战斗阶段：战斗阶段结束后，若你的合计威力≥20，所有合计威力低于你的交战对手失去3点战果。",
+      "cardFace": {
+        "typeLabel": "力量/宝具",
+        "attributes": [
+          "力量",
+          "宝具"
+        ],
+        "cost": 6,
+        "basePower": 8
+      },
+      "playTiming": {
+        "phase": "action",
+        "window": "controller_play_card_window",
+        "role": "regular_attack"
+      },
+      "playRequirements": [
+        {
+          "type": "skill_zone_mana_at_least",
+          "value": 8
+        }
+      ],
+      "abilities": [
+        {
+          "id": "leonardo.final-judgment.declare",
+          "kind": "phase_action",
+          "printedClause": "战斗阶段：战斗阶段结束后，若你的合计威力≥20，所有合计威力低于你的交战对手失去3点战果。",
+          "activation": {
+            "phase": "combat",
+            "opens": "controller_combat_action_window",
+            "requiresSourceState": "active"
+          },
+          "conditions": [],
+          "targets": [],
+          "effects": [],
+          "cost": [],
+          "creates": [],
+          "ruleModifiers": [],
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        },
+        {
+          "id": "leonardo.final-judgment.settle",
+          "kind": "forced_trigger",
+          "printedClause": "战斗阶段结束后，若你的合计威力≥20，所有合计威力低于你的交战对手失去3点战果。",
+          "activation": {
+            "trigger": "after_battle_ended"
+          },
+          "conditions": [],
+          "targets": [],
+          "effects": [
+            {
+              "type": "leonardo_final_judgment",
+              "threshold": 20,
+              "amount": 3
+            }
+          ],
+          "cost": [],
+          "creates": [],
+          "ruleModifiers": [],
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        }
+      ],
+      "source": {
+        "htmPath": "chm-extract/雷欧纳多·比斯塔里奥·哈维.htm",
+        "imagePath": "apps/client/public/assets/fd/real/chm-used/masters/master-leonardo/02.png",
+        "imageIndex": 2,
+        "imageSha256": "789d97c2769a3b123f23654ab088ec30db514af82f4a34b0b6ee3d6452dbc817",
+        "reviewedAgainstImage": true
+      },
+      "ascensionSkill": true
+    }
+  ],
+  "sources": [
+    {
+      "id": "leonardo_chm",
+      "type": "chm_html",
+      "path": "chm-extract/雷欧纳多·比斯塔里奥·哈维.htm"
+    }
+  ]
+}

@@ -1,3 +1,4 @@
+import { effectiveBattleEventPoolVp, eventManaRewardComponentAmount, fairyRoundTableVpComponentAmount } from './ability/event-reward-component-bonus';
 import { isTokiomiBurnRemovalDecision } from './ability/tokiomi-burn';
 import { projectTokiomiBurnOptions } from './ability/interpreter';
 import { PUBLIC_TOOL_TARGET, publicToolDecisionStage } from './ability/tokiomi-public-tools';
@@ -58,7 +59,7 @@ import { activeMoonMerge, groupLocation } from './ability/moon-merge';
 import { alicePhantom } from './ability/alice-play-and-loss';
 import { civilizationRuin, civilizationRuins, discardCivilizationRuinCard, drawCivilizationRuinCard, hasCivilizationRuin, isCivilizationRuinBattlefield, markCivilizationRuinBattlefield } from './ability/altera-tear';
 import { announceEventPlacementReveal, hasActiveRuleModifier, offerUnresolvedJinAtSettlement } from './ability/interpreter';
-import { effectiveEventPlacementVp, EVENT_PLACEMENT_REVEALED } from './ability/event-challenge';
+import { EVENT_PLACEMENT_REVEALED } from './ability/event-challenge';
 import { powerEchoHuntBattlefields, settlePowerEchoHunts } from './ability/interpreter';
 import { ECHO_HUNT_CHOICE, ECHO_COLLECTION_CHOICE, powerEchoState } from './ability/power-echoes';
 import { CROWN_DEF, CROWN_CLOSE, isCrownBattleAbility, GOLEM_DEFS, GOLEM_CLOSE, isGolemCloseAbility } from './ability/loader';
@@ -170,6 +171,7 @@ import { clearTransientCardTransformState, getEffectiveCardAttributes, isStoredC
 import { assertExecutableCardPack, type ExecutableCardPack } from './ability/executable-card-pack';
 import { isAcceptedLowerVpLoneBattlefieldDeploymentAbility } from './ability/deployment-destinations';
 import { flushBattleTerminalEvent, stageBattleTerminalEvent } from './ability/battle-terminal';
+import { hasJudgmentComparison, validJudgmentRestoreReceipts } from './ability/leonardo-judgment';
 import { deploymentSlots, stomachAllowsBattlefieldDeployment } from './ability/deployment-hooks';
 import { fujinoPhysicalInjury } from './ability/fujino-injury-draw';
 import type {
@@ -2553,7 +2555,7 @@ function isRestoreDeferredBattleProvenance(
 ): boolean {
   const runtime = state.abilityRuntime;
   if (!runtime) return true;
-  if (!isRestoreDelayedActivationProvenance(state, battleHistory, logs)) return false;
+  if (!isRestoreDelayedActivationProvenance(state, battleHistory, logs)||!validJudgmentRestoreReceipts(state)) return false;
   // Restore provenance is read-only: adding an empty modeState would change the signed lineage.
   const storedMode = (state as GameState & { modeState?: Record<string,unknown> }).modeState;
   if (storedMode?.saberExcaliburVictory !== undefined) {
@@ -2667,11 +2669,16 @@ function isRestoreDeferredBattleProvenance(
       battleParticipantPowers: Object.fromEntries((battle.participantBreakdowns ?? [])
         .filter((participant) => participants.includes(participant.playerId))
         .map((participant) => [participant.playerId, participant.effectivePower])),
-      ...crownComparisonFacts(runtime,battle),
+      ...fullBattleComparisonFacts(runtime,battle),
       ...(battle.battleEventPrintedVp ? { battleEventPrintedVp: [...battle.battleEventPrintedVp] } : {}),
       battlefieldId,
       battleResult: { winners: [...battle.winnerPlayerIds], loserIds },
     };
+    if(hasJudgmentComparison(runtime)&&runtime.processedEvents.includes(resultId)){
+      const proof=runtime.trustedBattleResultSnapshots?.[resultId];
+      if(!proof||proof.battleId!==battleId||proof.battlefieldId!==battlefieldId||proof.battlePhaseResolutionId!==phaseId||
+        !exactRestoreUnknown(proof.battleComparedPowers,resultEvent.battleComparedPowers))return false;
+    }
     canonicalQueue.push(resultEvent);
     for (const playerId of loserIds) {
       const priorLosses = battleHistory.slice(0, ordinal - 1)
@@ -2712,8 +2719,8 @@ function isRestoreDeferredBattleProvenance(
 function hasCrownComparison(runtime: GameState['abilityRuntime']): boolean {
   return runtime?.pack.cards[CROWN_DEF]?.abilities.some(a => a.id === CROWN_CLOSE && isCrownBattleAbility(CROWN_DEF,a)) ?? false;
 }
-function crownComparisonFacts(runtime: NonNullable<GameState['abilityRuntime']>, battle: GameState['battleResults'][number]): Pick<AbilityEvent,'battleComparedPowers'> {
-  return hasCrownComparison(runtime)
+function fullBattleComparisonFacts(runtime: NonNullable<GameState['abilityRuntime']>, battle: GameState['battleResults'][number]): Pick<AbilityEvent,'battleComparedPowers'> {
+  return hasCrownComparison(runtime)||hasJudgmentComparison(runtime)
     ? { battleComparedPowers: Object.fromEntries((battle.participantBreakdowns ?? []).map(p => [p.playerId,p.effectivePower])) }
     : {};
 }
@@ -7772,7 +7779,7 @@ export class MatchSession {
         resultId,
         battleParticipantIds: participants,
         battleParticipantPowers: Object.fromEntries((battle.participantBreakdowns ?? []).filter((participant) => participants.includes(participant.playerId)).map((participant) => [participant.playerId, participant.effectivePower])),
-        ...crownComparisonFacts(runtime,battle),
+        ...fullBattleComparisonFacts(runtime,battle),
         ...(battle.battleEventPrintedVp ? { battleEventPrintedVp: [...battle.battleEventPrintedVp] } : {}),
         battlefieldId: battle.battlefieldId,
         locationId: battle.battlefieldId,
@@ -8193,10 +8200,11 @@ export class MatchSession {
     const [placement]=tx.eventPlacements.splice(row.index,1);
     if(!placement)return this.rejectNitocrisBurial(playerId);
     // Recompute only Nitocris's rounded share without the chosen event.
-    // The mana gain follows the chosen event's printed VP, not the rounding difference.
+    // The mana gain follows this event's effective printed pool, not the rounding difference.
+    const conversionVp=row.effectiveVp??row.vp;
     if (row.ownVpReduction) (battle.vpAdjustments ??= []).push({ playerId, delta: -row.ownVpReduction, source: 'battle_vp',
       label: 'nitocris.egyptian_magic' });
-    const mana=grantMana(tx,playerId,row.vp,{source:'generic'});
+    const mana=grantMana(tx,playerId,conversionVp,{source:'generic'});
     const mode=nitocrisMode(tx);
     const buried={physicalId:row.id,controllerId:playerId,sourceId:fresh.sourceId,
       round:fresh.round,printedVp:row.vp,placement};
@@ -8205,13 +8213,15 @@ export class MatchSession {
     delete mode.nitocrisBurialPending;
     tx.abilityRuntime!.revision++;
     const resultEvent:SafeEvent={type:'nitocris_event_buried',playerId,sourceCardId:fresh.sourceId,abilityId:NITO_MAGIC_ABILITY,
-      battlefieldId:fresh.battlefieldId,resource:'mana',requestedDelta:row.vp,delta:mana.actualAmount,
+      battlefieldId:fresh.battlefieldId,resource:'mana',requestedDelta:conversionVp,delta:mana.actualAmount,
       details:{eventCardId:row.cardId,physicalId:row.id,printedVp:String(row.vp),ownVpReduction:String(row.ownVpReduction),
+        ...(row.effectiveVp!==undefined?{effectiveVp:String(row.effectiveVp)}:{}),
         ...(rockReleased?{ruleInstanceId:placement.ruleInstanceId!,round:String(fresh.round)}:{})}};
     tx.abilityRuntime!.events.push(resultEvent);
     this.state=tx;
     const source={kind:'ability',id:NITO_MAGIC_ABILITY,name:'埃及魔术'};
     this.record('nitocris_event_buried',fresh.id,{eventCardId:row.cardId,printedVp:row.vp,ownVpReduction:row.ownVpReduction,playerId,
+      ...(row.effectiveVp!==undefined?{effectiveVp:row.effectiveVp}:{}),
       automaticReceipts:[automaticReceipt('battle',source,playerId,{kind:'cleanup',count:1}),
         automaticResource('battle',source,playerId,'mana',mana.before,mana.after)].filter(Boolean)});
     this.resolveBattlePhase();
@@ -8274,23 +8284,26 @@ export class MatchSession {
   }
 
 
-  private recordCommittedBattle(battle:GameState['battleResults'][number]):void {
+  private recordCommittedBattle(battle:GameState['battleResults'][number],
+    fairyBattle:GameState['battleResults'][number]|null=battle):void {
     this.record('battle_resolved',battle.battlefieldId,publicScoredBattle(battle) as unknown as Record<string,unknown>);
     const runtime=this.state.abilityRuntime;
     const eventStart=runtime?.events.length??0;
     const fairyReceipts:AutomaticReceipt[]=[];
-    if (runtime && !runtime.preventEffects && this.state.battleResults.includes(battle)) {
-      for (const recipient of fairyRoundTableBattleRecipients(this.state,battle)) {
+    if (runtime && !runtime.preventEffects && fairyBattle && this.state.battleResults.includes(fairyBattle)) {
+      for (const recipient of fairyRoundTableBattleRecipients(this.state,fairyBattle)) {
         const key='lostbelt.fairy.reward:'+JSON.stringify([recipient.placementId,battle.battlefieldId,recipient.playerId]);
         if (runtime.abilityUsage[key]===this.state.round.roundNumber) continue;
         runtime.abilityUsage[key]=this.state.round.roundNumber;
         const player=this.state.players.find(p=>p.id===recipient.playerId)!;
         const provenance={sourceCardId:recipient.placementId,abilityId:'lostbelt.fairy.battle-reward'};
-        const mana=grantMana(this.state,player.id,3,{source:'event',sourceCardId:recipient.placementId});
-        notifyManaAdjusted(this.state,player.id,mana.before,mana.after,{...provenance,requestedDelta:3});
-        const vp=commitVictoryPoints(this.state,{...provenance,playerId:player.id,after:player.vp+3,
-          semantic:'rule',requestedDelta:3,battlefieldId:battle.battlefieldId});
         const physical=this.state.eventPlacements.find(p=>p.ruleInstanceId===recipient.placementId && p.eventCardId===FAIRY_ROUND_TABLE.id);
+        const manaAmount=eventManaRewardComponentAmount(this.state,physical,'fairy_round_table',3);
+        const vpAmount=fairyRoundTableVpComponentAmount(this.state,physical);
+        const mana=grantMana(this.state,player.id,manaAmount,{source:'event',sourceCardId:recipient.placementId});
+        notifyManaAdjusted(this.state,player.id,mana.before,mana.after,{...provenance,requestedDelta:manaAmount});
+        const vp=commitVictoryPoints(this.state,{...provenance,playerId:player.id,after:player.vp+vpAmount,
+          semantic:'rule',requestedDelta:vpAmount,battlefieldId:battle.battlefieldId});
         const source=physical && publicEventSource(this.state,physical);
         if (source) {
           const identity={kind:'event',id:recipient.placementId,name:FAIRY_ROUND_TABLE.name,abilityId:provenance.abilityId};
@@ -8426,6 +8439,10 @@ export class MatchSession {
       Object.assign(this.state, resolveBattlefield(this.state, { battlefieldId: battlefield.id, revealHiddenEvents: true }).nextState);
       if (this.state.battleResults.length > before) {
         const battle = this.state.battleResults[this.state.battleResults.length - 1]!;
+        // Before-loss transactions clone the state and invalidate object identity.
+        // Freeze the exact newly appended result for the Fairy consumer only.
+        const fairyCommit=this.state.eventPlacements.some(p=>p.eventCardId===FAIRY_ROUND_TABLE.id)
+          ? {round:this.state.round.roundNumber,frame:JSON.stringify(battle)}:undefined;
         const preLossEventOffset = this.state.abilityRuntime?.events.length ?? 0;
         for (const loserId of this.battleLoserIds(battle)) {
           if (this.state.round.activePhase === 'preparation') break;
@@ -8465,7 +8482,11 @@ export class MatchSession {
           }
         }
         resolvedBattles.push(structuredClone(battle));
-        this.recordCommittedBattle(battle);
+        const canonical=this.state.battleResults[before];
+        const fairyBattle=fairyCommit&&this.state.round.roundNumber===fairyCommit.round&&
+          this.state.battleResults.length===before+1&&canonical?.battlefieldId===battle.battlefieldId&&
+          JSON.stringify(canonical)===fairyCommit.frame?canonical:null;
+        this.recordCommittedBattle(battle,fairyBattle);
       } else if (tezcatS2Mode(this.state)?.committed) {
         if (this.state.abilityRuntime?.pendingDecision || this.state.abilityRuntime?.responseWindows.length ||
             this.state.abilityRuntime?.hostRequests.length) {
@@ -8801,7 +8822,7 @@ export class MatchSession {
           definitionId,
           name,
           ...(face?.printedText ? { rulesText: face.printedText } : {}),
-          ...(Number.isSafeInteger(placement.victoryPoints) ? { poolVp: effectiveEventPlacementVp(placement) } : {}),
+          ...(Number.isSafeInteger(placement.victoryPoints) ? { poolVp: effectiveBattleEventPoolVp(this.state,placement) } : {}),
         });
         // Even viewers with an explicit private peek permission receive only
         // the anonymous back in the ordinary board projection.
@@ -8810,7 +8831,7 @@ export class MatchSession {
       const publicKey = placement.publicRevealId ?? next('visible-event:'+state.round.roundNumber+':'+locationId+':'+definitionId);
       return [{key:publicKey,locationId,visibility:'public',definitionId,name,
         ...(face?.printedText ? {rulesText:face.printedText} : {}),
-        ...(Number.isSafeInteger(placement.victoryPoints) ? {poolVp:effectiveEventPlacementVp(placement)} : {}),
+        ...(Number.isSafeInteger(placement.victoryPoints) ? {poolVp:effectiveBattleEventPoolVp(this.state,placement)} : {}),
         ...(placement.colorTokenAttribute ? {colorTokenAttribute:placement.colorTokenAttribute} : {})}];
     });
     return {

@@ -2,7 +2,7 @@
   "schemaVersion": "fd-playtest-evidence-report-v1",
   "packId": "fd-playtest-v1",
   "summary": {
-    "masters": 38,
+    "masters": 39,
     "servants": 102,
     "events": 80,
     "blockingIssues": 0
@@ -3396,6 +3396,61 @@
       "issueCodes": [
         "SOURCE_ASSET_UNVERIFIED"
       ]
+    },
+    {
+      "entityId": "master.leonardo",
+      "displayName": "雷欧纳多·比斯塔里奥·哈维",
+      "entityKind": "master",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/雷欧纳多·比斯塔里奥·哈维.htm",
+      "imagePath": "apps/client/public/assets/fd/real/chm-used/masters/master-leonardo/00.png",
+      "imageIndex": 0,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "master.leonardo.command-spell",
+      "displayName": "令咒",
+      "entityKind": "command_spell",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/雷欧纳多·比斯塔里奥·哈维.htm",
+      "imagePath": "apps/client/public/assets/fd/real/chm-used/masters/master-leonardo/02.png",
+      "imageIndex": 2,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "master.leonardo.overview",
+      "displayName": "雷欧纳多·比斯塔里奥·哈维",
+      "entityKind": "master_overview",
+      "capabilityStatus": "FULL",
+      "htmPath": "chm-extract/雷欧纳多·比斯塔里奥·哈维.htm",
+      "imagePath": "apps/client/public/assets/fd/real/chm-used/masters/master-leonardo/00.png",
+      "imageIndex": 0,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "master.leonardo.skill.ascension",
+      "displayName": "最终审判",
+      "entityKind": "master_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/雷欧纳多·比斯塔里奥·哈维.htm",
+      "imagePath": "apps/client/public/assets/fd/real/chm-used/masters/master-leonardo/02.png",
+      "imageIndex": 3,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "master.leonardo.skill.s1",
+      "displayName": "生而为王",
+      "entityKind": "master_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/雷欧纳多·比斯塔里奥·哈维.htm",
+      "imagePath": "apps/client/public/assets/fd/real/chm-used/masters/master-leonardo/01.png",
+      "imageIndex": 1,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
     },
     {
       "entityId": "master.maiya",
