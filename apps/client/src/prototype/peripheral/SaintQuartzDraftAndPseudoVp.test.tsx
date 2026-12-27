@@ -2,6 +2,7 @@ import { createMatchRoom, type MatchRoomProjection } from '@fd/rules/match-room'
 import { getMasterSaintQuartz } from '@fd/rules/core/saint-quartz';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
+import { LocalRoomRuntime } from '../../session/local-room-runtime';
 import { projectRemoteRoomFixture } from '../../state/remote-room-fixture';
 import { V3MasterCoreColumn } from '../v3/f05d/V3MasterCoreColumn';
 import { loadCompiledCandidatePool } from '../v3/sandbox/roster-candidate-pool';
@@ -162,5 +163,41 @@ describe('Saint Quartz 3X draft UI & Pseudo-VP display', () => {
       />,
     );
     expect(screen.getByLabelText('战果 18')).not.toHaveTextContent('（+');
+  });
+
+  it('supports saint_quartz_3x and client:buy_saint_quartz_option in LocalRoomRuntime', () => {
+    const runtime = LocalRoomRuntime.create({
+      roomId: 'FD-LOCAL-SQ',
+      roomName: '本地3X',
+      seed: 20261229,
+      hostClientId: 'host',
+      hostName: '房主',
+    });
+    const startRes = runtime.dispatch({ type: 'client:start_draft', mode: 'saint_quartz_3x', masterChoiceCount: 3 });
+    expect(startRes.kind).toBe('projection');
+    if (startRes.kind !== 'projection') return;
+    expect(startRes.projection.draft?.mode).toBe('saint_quartz_3x');
+
+    const masterChoices = startRes.projection.draft?.myDraft?.masterChoices ?? [];
+    const chosenMaster = [...masterChoices].sort((a, b) => getMasterSaintQuartz(b) - getMasterSaintQuartz(a))[0]!;
+    const pickMasterRes = runtime.dispatch({ type: 'client:draft_pick_master', masterId: chosenMaster });
+    expect(pickMasterRes.kind).toBe('projection');
+    if (pickMasterRes.kind !== 'projection') return;
+    expect(pickMasterRes.projection.draft?.myDraft?.servantChoices).toHaveLength(1);
+
+    const buyRes = runtime.dispatch({ type: 'client:buy_saint_quartz_option', option: 'pseudo_vp' });
+    expect(buyRes.kind).toBe('projection');
+    if (buyRes.kind !== 'projection') return;
+    expect(buyRes.projection.draft?.myDraft?.purchased?.pseudo_vp).toBe(1);
+
+    const servantId = buyRes.projection.draft?.myDraft?.servantChoices[0]!;
+    const pickServantRes = runtime.dispatch({ type: 'client:draft_pick_servant', servantId });
+    expect(pickServantRes.kind).toBe('projection');
+    if (pickServantRes.kind !== 'projection') return;
+    expect(pickServantRes.projection.status).toBe('running');
+    const selfPlayer = pickServantRes.projection.match?.view.players.find(
+      (p) => p.id === pickServantRes.projection.viewer.playerId,
+    );
+    expect(selfPlayer?.pseudoVp).toBe(1);
   });
 });
