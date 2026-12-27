@@ -1,5 +1,6 @@
 import type { MatchClientState, MatchSessionLogEntry } from '@fd/rules/match-session';
 import { locationAwards } from '../BoardSlots';
+import { facedownActivationNotice } from '../facedown-activation-notice';
 import { knownRefs, publicFace, type JournalContext } from './battle-journal';
 import type { F06ATraceableLogEntry as Row } from './f06a-types';
 
@@ -229,6 +230,8 @@ export function journalRows(log: MatchSessionLogEntry, ctx: JournalContext): Row
         const place=places(list(f.locations))[0];
         return place ? [{...identity,type:'player_moved',category:'action',locations:[place],message:'移动至 '+place.label}] : [];
       }
+      const deniedActivation=facedownActivationNotice(f,actor.id);
+      if (deniedActivation) return [{...identity,privateOnly:true,type:'ability_resolution',category:'ability',message:deniedActivation}];
       const privateWho=players(list(f.players))[0];
       if (f.privateAbility==='opponent_category_banned') {
         const category=f.bannedCategory==='seal' ? '令咒' : f.bannedCategory==='np' ? '宝具' : f.bannedCategory==='copy' ? '复制牌' : undefined;

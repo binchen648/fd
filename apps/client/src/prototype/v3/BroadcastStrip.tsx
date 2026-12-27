@@ -1,14 +1,21 @@
 import { useEffect, useState } from 'react';
 import type { MatchSessionLogEntry } from '@fd/rules/match-session';
+import { facedownActivationNotice } from './facedown-activation-notice';
 
 type Receipt = Pick<MatchSessionLogEntry, 'type' | 'payload' | 'round'>;
 
 // Log messages can be engine identifiers. Only use projected labels and typed fields.
-export function settlementText(logs: readonly Receipt[], locations: ReadonlyMap<string, string>) {
+export function settlementText(logs: readonly Receipt[], locations: ReadonlyMap<string, string>, viewerPlayerId?: string) {
   const lines = new Set<string>();
   for (const log of logs) {
     const id = log.payload?.battlefieldId;
     const place = typeof id === 'string' ? locations.get(id) : undefined;
+    if (log.type==='dispatch_ok' && Array.isArray(log.payload?.tableJournal)) {
+      for (const fact of log.payload.tableJournal) {
+        const notice = facedownActivationNotice(fact, viewerPlayerId);
+        if (notice) lines.add(notice);
+      }
+    }
     switch (log.type) {
       case 'battle_resolved': lines.add((place ?? '') + '战斗结算完成'); break;
       case 'standard_round_end_resolved': lines.add('第 ' + log.round + ' 回合结算完成'); break;
