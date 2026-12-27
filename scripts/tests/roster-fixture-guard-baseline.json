@@ -873,14 +873,6 @@
   },
   {
     "file": "apps/server/src/match-server.test.ts",
-    "scope": "match websocket server / preserves DR-P01 authority through raw WS rejection, replay and authenticated durable restore",
-    "category": "unfixed-roster",
-    "expression": "hub . createRoom ( { roomId : 'dr-p01-transport' , hostClientId : 'host' , seed : 20260904 } )",
-    "count": 1,
-    "baselineLine": 241
-  },
-  {
-    "file": "apps/server/src/match-server.test.ts",
     "scope": "match websocket server / rejects %s reconnect credentials before registration without mutation",
     "category": "unfixed-roster",
     "expression": "serverHandle . hub . createRoom ( { roomId : 'credential-race' , hostClientId : 'host' } )",
@@ -2960,38 +2952,6 @@
     "baselineLine": 15
   },
   {
-    "file": "packages/rules/tests/regression/jeanne-production-roster.test.ts",
-    "scope": "Jeanne in the generated production roster / can be drawn and initializes all three skills and the printed deck / roster",
-    "category": "unfixed-roster",
-    "expression": "createMatchSession ( { seed : 20261126 + offset } )",
-    "count": 1,
-    "baselineLine": 12
-  },
-  {
-    "file": "packages/rules/tests/regression/jeanne-production-roster.test.ts",
-    "scope": "Jeanne in the generated production roster / can be drawn and initializes all three skills and the printed deck / session",
-    "category": "unfixed-roster",
-    "expression": "createMatchSession ( { seed : 20261126 , startingServantIds : referenceSevenServants . map ( id => id === 'servant.artoria-alt' ? jeanne : id ) , } )",
-    "count": 1,
-    "baselineLine": 19
-  },
-  {
-    "file": "packages/rules/tests/regression/kinggil-production-roster.test.ts",
-    "scope": "Kinggil in the generated production roster / can be drawn and initializes all three skills and the printed deck / roster",
-    "category": "unfixed-roster",
-    "expression": "createMatchSession ( { seed : 20261126 + offset } )",
-    "count": 1,
-    "baselineLine": 12
-  },
-  {
-    "file": "packages/rules/tests/regression/kinggil-production-roster.test.ts",
-    "scope": "Kinggil in the generated production roster / can be drawn and initializes all three skills and the printed deck / session",
-    "category": "unfixed-roster",
-    "expression": "createMatchSession ( { seed : 20261126 , startingServantIds : referenceSevenServants . map ( id => id === 'servant.artoria-alt' ? kinggil : id ) , } )",
-    "count": 1,
-    "baselineLine": 19
-  },
-  {
     "file": "packages/rules/tests/regression/kiritsugu-opening-replacement.test.ts",
     "scope": "Kiritsugu game-start Origin Bullet replacement / requires one private replacement before any opening draw, across restore / session",
     "category": "unfixed-roster",
@@ -3001,35 +2961,11 @@
   },
   {
     "file": "packages/rules/tests/regression/mandatory-match-opening-serial.test.ts",
-    "scope": "fixture / room",
-    "category": "unfixed-roster",
-    "expression": "createMatchSession ( { seed : 17 , humanPlayerIds : [ 'p1' , 'p2' , 'p3' , 'p4' , 'p5' , 'p6' , 'p7' ] } )",
-    "count": 1,
-    "baselineLine": 19
-  },
-  {
-    "file": "packages/rules/tests/regression/mandatory-match-opening-serial.test.ts",
     "scope": "preserves native Sion and Kiritsugu opening choices in both seat orders, reverse=%s / room",
     "category": "unfixed-roster",
     "expression": "createMatchSession ( { seed : 17 , startingMasterIds : [ first , second , 'master.alice' , 'master.akiha' , 'master.shinji' , 'master.maiya' , 'master.gatou' ] , startingServantIds : Object . entries ( content . rules . decks ) . filter ( ( [  , deck ] ) => deck . length === 12 ) . slice ( 0 , 7 ) . map ( ( [ id ] ) => id ) , humanPlayerIds : [ 'p1' , 'p2' , 'p3' , 'p4' , 'p5' , 'p6' , 'p7' ] , ... auth } )",
     "count": 1,
     "baselineLine": 81
-  },
-  {
-    "file": "packages/rules/tests/regression/medea-production-roster.test.ts",
-    "scope": "Medea in the generated production roster / is eligible for the starting roster and initializes all three skills and the printed deck / session",
-    "category": "unfixed-roster",
-    "expression": "createMatchSession ( { seed : 20261126 , startingServantIds : fixedRoster , } )",
-    "count": 1,
-    "baselineLine": 13
-  },
-  {
-    "file": "packages/rules/tests/regression/medea-production-roster.test.ts",
-    "scope": "Medea in the generated production roster / uses B114 Construction cost and printed power in round %i / session",
-    "category": "unfixed-roster",
-    "expression": "createMatchSession ( { startingServantIds : referenceSevenServants . map ( id => id === 'servant.artoria-alt' ? medea : id ) } )",
-    "count": 1,
-    "baselineLine": 29
   },
   {
     "file": "packages/rules/tests/regression/molay-runtime-contract.test.ts",
@@ -3502,14 +3438,6 @@
     "expression": "rules . createMatchSession ( { restorePackKind : 'trusted_authoring_fixture' , seed : 20261127 , humanPlayerId : 'p1' , humanPlayerIds : [ 'p1' , 'p2' ] , } )",
     "count": 1,
     "baselineLine": 181
-  },
-  {
-    "file": "packages/rules/tests/regression/runtime-a-hsr-s3-location.test.ts",
-    "scope": "setupSession / session",
-    "category": "unfixed-roster",
-    "expression": "createMatchSession ( { restorePackKind : 'trusted_authoring_fixture' , seed : 20261125 , humanPlayerId : 'p1' , humanPlayerIds : [ 'p1' , 'p2' ] , } )",
-    "count": 1,
-    "baselineLine": 84
   },
   {
     "file": "packages/rules/tests/regression/runtime-a-ibaraki-b75-s3.test.ts",
@@ -4296,14 +4224,6 @@
     "baselineLine": 10
   },
   {
-    "file": "packages/rules/tests/regression/runtime-p08-don-quixote-vp.test.ts",
-    "scope": "P08 Don Quixote publishes the actual Adventure VP delta and only its legally exposed source (%s) / m",
-    "category": "unfixed-roster",
-    "expression": "createMatchSession ( { ... auth , seed : 20261206 , preserveRosterOrder : true , startingServantIds : [ 'servant.donquixote' , 'servant.artoriac' , 'servant.drake' , 'servant.achilles' , 'servant.ereshkigal' , 'servant.tomoe' , 'servant.kintoki' ] , humanPlayerIds : [ 'p1' , 'p2' , 'p3' , 'p4' , 'p5' , 'p6' , 'p7' ] } )",
-    "count": 1,
-    "baselineLine": 14
-  },
-  {
     "file": "packages/rules/tests/regression/runtime-p11-albion-starfall-receipt.test.ts",
     "scope": "P11 actual replacement-only Albion publishes Starfall debt once to all three audiences across signed restore / m",
     "category": "partial-opening",
@@ -4446,14 +4366,6 @@
     "expression": "hub . createRoom ( { roomId , seed : 73 , preserveRosterOrder : true , hostClientId : 'seat-1' , startingMasterIds : [ RYUUNOSUKE , ... referenceSevenMasters . slice ( 1 ) ] , startingServantIds : referenceSevenServants , ... auth } )",
     "count": 1,
     "baselineLine": 311
-  },
-  {
-    "file": "packages/rules/tests/regression/runtime-shirou-production-pack.test.ts",
-    "scope": "draws Shirou, supplies seal and skill once, restores after two seals (%s) / candidate",
-    "category": "unfixed-roster",
-    "expression": "createMatchSession ( { ... auth , eventPoolId , seed , humanPlayerIds : [ 'p1' ] } )",
-    "count": 1,
-    "baselineLine": 18
   },
   {
     "file": "packages/rules/tests/regression/runtime-shuten-opening-deck-receipt.test.ts",
@@ -4720,14 +4632,6 @@
     "baselineLine": 6
   },
   {
-    "file": "packages/rules/tests/regression/runtime-table-projection-p0.test.ts",
-    "scope": "A-TABLE-PROJECTION-P0: attackOrder, isNoblePhantasm, response source, resolution chain & privacy / tracks public source -> response window -> resolve_response -> settlement with distinct source vs response cards, stable opaque IDs, terminal chain_node_updated, and checkpoint rollback / session",
-    "category": "unfixed-roster",
-    "expression": "rules . createMatchSession ( { seed : 20261215 , humanPlayerId : 'p1' , humanPlayerIds : [ 'p1' , 'p2' ] , restorePackKind : 'production_executable' , } )",
-    "count": 1,
-    "baselineLine": 88
-  },
-  {
     "file": "packages/rules/tests/regression/runtime-tesla-mana.test.ts",
     "scope": "sessionFor / session",
     "category": "unfixed-roster",
@@ -4854,14 +4758,6 @@
     "expression": "new MatchSession ( { seed , humanPlayerIds : [ 'p1' , 'p2' , 'p3' , 'p4' , 'p5' , 'p6' , 'p7' ] , manualAiSteps : true , } )",
     "count": 1,
     "baselineLine": 6
-  },
-  {
-    "file": "packages/rules/tests/regression/saint-quartz-3x-draft-and-elimination.test.ts",
-    "scope": "3X Saint Quartz draft & pseudo-VP elimination / awards Kuzuki six Saint Quartz when a player locks him in a real 3X draft / room",
-    "category": "unfixed-roster",
-    "expression": "createMatchRoom ( { seed : 20261241 , hostClientId : 'host' , emptySeats : true } )",
-    "count": 1,
-    "baselineLine": 31
   },
   {
     "file": "packages/rules/tests/regression/saint-quartz-3x-draft-and-elimination.test.ts",

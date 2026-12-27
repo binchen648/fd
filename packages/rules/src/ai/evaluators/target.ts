@@ -1,3 +1,4 @@
+import { publicToolDecisionStage } from '../../ability/tokiomi-public-tools';
 import type { ChooseTargetAction } from '../../ability/types';
 import type { Choice, Context } from '../context';
 
@@ -27,6 +28,17 @@ export function evaluateTarget(ctx: Context, action: ChooseTargetAction): Choice
   if (pending && pending.id !== action.decisionId) return undefined;
   const window = matchView.interactionWindows.find(w => w.id === action.decisionId && w.controllerId === playerId);
   const purpose = [pending?.abilityId, pending?.targetPurpose, window?.abilityId, window?.title].join(' ');
+  const publicTool=publicToolDecisionStage(action.decisionId);
+  if(publicTool){
+    const candidates=[...new Set(action.candidates)].filter(id=>!pending||pending.candidates.includes(id));
+    const discard=['book-first','book-second','book-owner-discard'].includes(publicTool);
+    const power=(id:string)=>ctx.cards.get(id)?.currentPower??0;
+    candidates.sort((a,b)=>(discard?power(a)-power(b):power(b)-power(a))||a.localeCompare(b));
+    const legalMax=Math.min(action.max,pending?.max??action.max),minimum=Math.max(action.min,pending?.min??0);
+    const selectedIds=legalMax&&candidates.length?[candidates[0]!]:[];
+    if(selectedIds.length<minimum)return undefined;
+    return {command:{type:'choose_target',decisionId:action.decisionId,selectedIds},score:1,reasonCode:'target.select'};
+  }
   const budget = pending?.playBudget;
   const min = Math.max(action.min, pending?.min ?? 0);
   const max = Math.min(action.max, pending?.max ?? action.max);

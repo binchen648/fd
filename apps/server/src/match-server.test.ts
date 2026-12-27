@@ -238,7 +238,11 @@ describe('match websocket server', () => {
     serverHandle = createMatchServer();
     const port = await serverHandle.listen(0);
     const hub = serverHandle.hub;
-    hub.createRoom({ roomId: 'dr-p01-transport', hostClientId: 'host', seed: 20260904 });
+    // Preserve the historical DR-P01 roster so unrelated roster growth cannot replace the normal mover.
+    hub.createRoom({ roomId: 'dr-p01-transport', hostClientId: 'host', seed: 20260904, preserveRosterOrder: true,
+      startingMasterIds: ['master.caules-yggdmillennia','master.sion','master.taiga','master.akasha','master.fou','master.chaos','master.kuzuki'],
+      startingServantIds: ['servant.sitonai','servant.saber','servant.drake','servant.diarmuid','servant.amakusa','servant.shuten','servant.kagetora'],
+    });
     hub.selectSeat('dr-p01-transport', 'host', 1);
     for (let seat = 2; seat <= 7; seat++) {
       hub.joinRoom('dr-p01-transport', { clientId: `human-${seat}`, displayName: `Human ${seat}`, role: 'player' });

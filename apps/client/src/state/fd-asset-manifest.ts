@@ -1,5 +1,6 @@
 export const fdRealAssetManifest = {
   "entities": {
+    "master.tokiomi": "/assets/fd/real/chm-used/masters/master-tokiomi/00.png",
     "master.ryuunosuke": "/assets/fd/real/chm-used/masters/master-ryuunosuke/00.png",
     "master.u-olga-marie": "/assets/fd/real/alien-god/u-olga-marie.png",
     "master.shirou-emiya": "/assets/fd/real/chm-used/masters/master-shirou-emiya/00.png",
@@ -266,6 +267,16 @@ export const fdRealAssetManifest = {
     "master.caren.skill.s3": "/assets/fd/real/chm-used/masters/master-caren/02.png",
     "master.caren.command-spell": "/assets/fd/real/chm-used/masters/master-caren/03.png",
     "master.caren.skill.ascension": "/assets/fd/real/chm-used/masters/master-caren/04.png",
+    "master.tokiomi.overview": "/assets/fd/real/chm-used/masters/master-tokiomi/00.png",
+    "master.tokiomi.skill.elementalist": "/assets/fd/real/chm-used/masters/master-tokiomi/00.png",
+    "master.tokiomi.skill.teacher": "/assets/fd/real/chm-used/masters/master-tokiomi/00.png",
+    "master.tokiomi.skill.fire-blast": "/assets/fd/real/chm-used/masters/master-tokiomi/01.png",
+    "master.tokiomi.tool.silver-sword": "/assets/fd/real/chm-used/masters/master-tokiomi/02.png",
+    "master.tokiomi.tool.grimoire": "/assets/fd/real/chm-used/masters/master-tokiomi/03.png",
+    "master.tokiomi.tool.gem": "/assets/fd/real/chm-used/masters/master-tokiomi/04.png",
+    "master.tokiomi.tool.mana-meter": "/assets/fd/real/chm-used/masters/master-tokiomi/05.png",
+    "master.tokiomi.command-spell": "/assets/fd/real/chm-used/masters/master-tokiomi/06.png",
+    "master.tokiomi.skill.ascension": "/assets/fd/real/chm-used/masters/master-tokiomi/07.png",
     "master.kuzuki.overview": "/assets/fd/real/chm-used/masters/master-kuzuki/ScreenShot_2025-10-29_214201_649.png",
     "master.kuzuki.skill.assassination": "/assets/fd/real/chm-used/masters/master-kuzuki/ScreenShot_2025-10-29_214201_649.png",
     "master.kuzuki.skill.outsider": "/assets/fd/real/chm-used/masters/master-kuzuki/ScreenShot_2025-10-29_214201_649.png",
@@ -404,6 +415,20 @@ export const fdRealAssetManifest = {
         "/assets/fd/real/chm-used/masters/master-caules/01.png",
         "/assets/fd/real/chm-used/masters/master-caules/02.png",
         "/assets/fd/real/chm-used/masters/master-caules/03.png"
+      ],
+      "missing": []
+    },
+    "master.tokiomi": {
+      "htmPath": "chm-extract/远坂时臣.htm",
+      "copied": [
+        "/assets/fd/real/chm-used/masters/master-tokiomi/00.png",
+        "/assets/fd/real/chm-used/masters/master-tokiomi/01.png",
+        "/assets/fd/real/chm-used/masters/master-tokiomi/02.png",
+        "/assets/fd/real/chm-used/masters/master-tokiomi/03.png",
+        "/assets/fd/real/chm-used/masters/master-tokiomi/04.png",
+        "/assets/fd/real/chm-used/masters/master-tokiomi/05.png",
+        "/assets/fd/real/chm-used/masters/master-tokiomi/06.png",
+        "/assets/fd/real/chm-used/masters/master-tokiomi/07.png"
       ],
       "missing": []
     },

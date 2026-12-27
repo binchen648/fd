@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { createMatchSession, restoreMatchSession } from '../../src/match-session';
-import { referenceSevenMasters } from '../acceptance/seven-roster-test-helpers';
+import { finishOpening, referenceSevenMasters } from '../acceptance/seven-roster-test-helpers';
 import { addPhaseSeal } from './phase-gate-fixture';
 
 const humans = Array.from({ length: 7 }, (_, i) => 'p' + (i + 1));
@@ -47,6 +47,7 @@ it.each(['seal', 'phase', 'source', 'target', 'balance'] as const)('rejects unpa
 
 it('restores a paid Military choice, revalidates the target and never charges twice', () => {
   let m = createMatchSession({...auth,startingMasterIds:referenceSevenMasters,seed:20260916,humanPlayerIds:humans});
+  finishOpening(m);
   const s=m.state, r=s.abilityRuntime!;
   delete r.pendingDecision; r.responseWindows=[]; r.hostRequests=[];
   const p=s.players.find(p=>p.masterCardId==='master.maiya')!;

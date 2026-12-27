@@ -436,6 +436,8 @@ export interface SharedAttackPaymentContinuation {
 export interface PendingDecision {
   /** Server rule continuation without a source card. */
   roundEndHandLimit?: { round: number };
+  /** Private rule-level continuation for a committed batch with at least two dark attacks. */
+  tokiomiBurnRemoval?: { batchId: string; quoteId: string; version: number };
   sharedAttackPayment?: SharedAttackPaymentContinuation;
   amakusaDeploymentEntry?: { locationId:string; round:number; terrainBid?:number };
   /** Private Rock candidate facts; projected choice IDs intentionally reveal only board indices. */
@@ -621,7 +623,22 @@ export interface RoundSkillProfileTerrainActivationState {
 export interface PersistentLocationTerrainState {
   playerId: PlayerId; locationId: string; sourceCardId: string; abilityId: string; value: number; triggerEventIds: string[];
 }
+/** Private persisted physical opening membership. Undefined is a legacy save,
+ * not an invitation to reconstruct membership from the current deck. */
+export interface OpeningDeckMembershipWitness {
+  version: 1;
+  roundNumber: 1;
+  openingEventId: 'match-session-game-start';
+  gameId: string;
+  packIdentity: { packId: string; version: number; definitionHash: string };
+  digest: string;
+}
+export type OpeningDeckMembership =
+  | { status: 'pending'; version: 1 }
+  | { status: 'finalized'; membersByPlayer: Record<PlayerId,string[]>; witness: OpeningDeckMembershipWitness };
+
 export interface AbilityRuntime {
+  openingDeckMembership?: OpeningDeckMembership;
   persistentLocationTerrainByPlayer?: Record<PlayerId,Record<string,PersistentLocationTerrainState>>;
   deploymentHistoryThisRound?:{round:number;byPlayer:Record<string,string[]>};
   /** Restore-authenticated current-round profile switches; replaces generic __fd_rsp flag authority. */

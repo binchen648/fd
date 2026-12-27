@@ -1,3 +1,5 @@
+import { TOKIOMI_FIRE, TOKIOMI_CREST_ABILITY, TOKIOMI_BURN_KEY, isTokiomiBurnCandidate, validTokiomiBurnAbility, isTokiomiFireProvision, isTokiomiBurnAward } from './tokiomi-burn-contracts';
+import { trustedTokiomiFireProvision, isNativeTokiomiFire, liveTokiomiCrest, tokiomiBurnCount, tokiomiOwner, BURN_APPLIED, BURN_REMOVED, BURN_PAYMENT, BURN_REMOVE, recordTokiomiBurnBatch, drainTokiomiBurn, isTokiomiBurnRemovalDecision, expectedTokiomiBurnDecision, liveTokiomiBurnOptions, submitTokiomiBurnRemoval, validTokiomiBurnForRestore, type BurnPrice } from './tokiomi-burn';
 import { hasNativeSkillSourceEligibility } from './native-skill-source-policy';
 import { skillCurrentlyFaceUp as querySkillCurrentlyFaceUp, isSkillZoneFaceDown as queryIsSkillZoneFaceDown, isFaceUpOpponentSkillAtControllerLocation as queryIsFaceUpOpponentSkillAtControllerLocation, type VisibilityReads } from './visibility';
 import { isCardVisibleInProjectedCards, projectExposedIntelForViewer, projectResolutionChainForViewer } from './audience-projection-reads';
@@ -258,6 +260,8 @@ import { isCardZoneCoreDirectActionRouteCandidate, isCardZoneCoreDirectActionSem
 export { isCardZoneCoreDirectActionRouteCandidate, isCardZoneCoreDirectActionSemantic } from './card-zone-result-binding';
 import { isGameStartSkillProvisioningCandidate, isGameStartSkillProvisioningSemantic } from './game-start-skill-provisioning';
 import { isSetupCreateToSkillCandidate, isSetupCreateToSkillSemantic } from './setup-create-to-skill';
+import { PUBLIC_TOOL, TOKIOMI_TEACHER, TOKIOMI_TOOLS, toolAbilityId, isPublicToolCandidate, publicToolAbilityKind, type TokiomiTool } from './tokiomi-contracts';
+import { provisionPublicTools, trustedPublicToolProvision, publicToolOffer, recordPublicToolCommit, recordPublicToolBookCost, consumePublicToolStage, tokiomiGemAttackDiscount, tokiomiSwordCardBonus, tokiomiSwordTargets, publicToolDecisionStage, isPublicToolPaidStage, isPublicToolDecision, expectedPublicToolDecision, openPublicToolDecision, paidPublicToolContinuation, validPublicToolCommitsForRestore, publicToolHand, bookFirstTargets, bookSecondTargets, bookSearchTargets, type PublicToolSource, type PublicToolStage } from './tokiomi-public-tools';
 import { isOpeningDeckProvisionCandidate, isOpeningDeckProvision, KUZUKI_ASC, KUZUKI_PURGE, isKuzukiHandGrantCandidate, isKuzukiQuick } from './kuzuki-contracts';
 import { trustedOpeningDeckProvision } from './kuzuki-opening-deck';
 import { kuzukiHandGrantAvailable, trustedKuzukiPurge } from './kuzuki-granted-abilities';
@@ -2136,7 +2140,7 @@ function cardManaCostIncludingAuras(s: GameState, instanceId: string, gilBabylon
       player(s,source.controllerPlayerId).servantCardId===namedServantForMeltCopy(s,source,'servant.robin') &&
       !runtime(s).revealedServants.includes(source.controllerPlayerId) &&
       definition(s,instanceId)?.abilities.some(a=>isRobinBowHiddenCost(a,ROBIN_BOW_CARD));
-    const rawCost = robinHidden ? 0 : printed-saberDiscount + (akihaAscensionSource(s,source) && isAkihaRedVermilion(s,source.controllerPlayerId) ? 3 : 0);
+    const rawCost = robinHidden ? 0 : printed-saberDiscount + tokiomiFireCrestBonus(s,source) + (akihaAscensionSource(s,source) && isAkihaRedVermilion(s,source.controllerPlayerId) ? 3 : 0);
     const trainingReduction = Math.max(runtime(s).cardState[instanceId]?.permanentTrainingCostReduction ?? 0,
       sionLibraryTrainingReduction(s, source));
     const replayGrowth = definition(s, instanceId)?.abilities.some(isAcceptedPhysicalCardReplayGrowthAbility)
@@ -2161,7 +2165,8 @@ function cardManaCostIncludingAuras(s: GameState, instanceId: string, gilBabylon
       (source.zone==='hand'||source.zone==='skill')&&classifyCardPlay(d).playKind==='attack'
       ? neutralEventManaCostAddition(s,currentPlayer.locationId,source.zone,currentPlayer.id) : 0;
     const aura = continuousManaCostAddition(s, source, boostedBase, ignoreSmallGrail) + eventCost;
-    const total = boostedBase + aura - akashaDiscount - painDiscount;
+    const gemDiscount=classifyCardPlay(d).playKind==='attack'?tokiomiGemAttackDiscount(s,source.controllerPlayerId):0;
+    const total = boostedBase + aura - akashaDiscount - painDiscount - gemDiscount;
     if (!Number.isSafeInteger(trainingReduction) || trainingReduction < 0 || !Number.isSafeInteger(rawCost) || !Number.isSafeInteger(replayGrowth) || replayGrowth < 0 ||
         !Number.isSafeInteger(cuGrowth) || cuGrowth < 0 || cuGrowth % 2 !== 0 || !Number.isSafeInteger(base) || base < 0 || !Number.isSafeInteger(aura) || !Number.isSafeInteger(total)) {
       reject('invalid_cost', 'Card mana cost must be a safe nonnegative integer');
@@ -3375,6 +3380,68 @@ export function hasKuzukiOutsiderWorkshopSource(s:GameState,playerId:string):boo
   const id=nativeKuzukiOutsiderSource(s,playerId);
   return !!id&&!cardTextSuppressionSource(s,id);
 }
+
+function tokiomiCrest(s:GameState):CardInstance|undefined {
+  return liveTokiomiCrest(s,(state,id)=>!!cardTextSuppressionSource(state,id));
+}
+function tokiomiFireCrestBonus(s:GameState,physical:CardInstance):number {
+  return physical.definitionId===TOKIOMI_FIRE&&isNativeTokiomiFire(s,physical)&&tokiomiCrest(s)?2:0;
+}
+const tokiomiBurnPrice:BurnPrice=(s,actor)=>{
+  const crest=tokiomiCrest(s),price=crest?2 as const:0 as const;
+  const quote=quoteOwnManaPayment(s,actor,price);
+  return {price,actual:quote===0||quote===2?quote:'unavailable',...(crest?{crest:crest.instanceId}:{})};
+};
+export function tokiomiBurnPower(s:GameState,actor:string):number {
+  const owner=tokiomiOwner(s),count=tokiomiBurnCount(s,actor);
+  if(!owner||!count)return 0;
+  const reduction=-count*(tokiomiCrest(s)?3:2);
+  return blocksOpponentPowerReduction(s,actor,owner,0,reduction)?0:reduction;
+}
+function tokiomiBurnRecipients(s:GameState,ctx:EffectContext,a:AuthoringAbility):string[] {
+  const source=s.cards.find(c=>c.instanceId===ctx.sourceCardId),field=player(s,ctx.controllerId).locationId;
+  if(!source||!isTokiomiBurnAward(a)||ctx.event||ctx.controllerId!==source.controllerPlayerId||
+    !isNativeTokiomiFire(s,source)||!isActiveCardSource(s,source.instanceId)||source.zone!=='attack_area'||
+    runtime(s).preventEffects||cardTextSuppressionSource(s,source.instanceId)||phase(s)!=='combat'||
+    !isBattlefield(s,field)||isClosedBattlefield(s,field)||isClosedBattlefield(s,groupLocation(s,field!)))return [];
+  return [...new Set(selectorPlayerIds(s,ctx,'engaged_opponents_same_battlefield')??[])].filter(id=>id!==ctx.controllerId);
+}
+function settleTokiomiBurnAward(s:GameState,ctx:EffectContext,a:AuthoringAbility):void {
+  const targets=tokiomiBurnRecipients(s,ctx,a);
+  if(!targets.length)reject('illegal_action','Fire Blast requires the active original and an engaged opponent');
+  const key=nextId(s,'tokiomi-burn-award'),field=player(s,ctx.controllerId).locationId;
+  for(const id of targets){
+    if(isProtectedFromEffectContext(s,ctx,id,field))continue;
+    const before=structuredCounterValue(s,id,TOKIOMI_BURN_KEY);
+    setStructuredCounter(s,id,TOKIOMI_BURN_KEY,before+1);
+    runtime(s).events.push({type:BURN_APPLIED,playerId:id,controllerId:ctx.controllerId,
+      sourceCardId:ctx.sourceCardId,abilityId:a.id,triggerEventId:key,roundNumber:s.round.roundNumber,before,after:before+1,delta:1});
+  }
+}
+export function projectTokiomiBurnOptions(s:GameState,d:PendingDecision):{id:string;label:string}[] {
+  return exactRestoreValue(d,expectedTokiomiBurnDecision(s,d))?liveTokiomiBurnOptions(s,d,tokiomiBurnPrice):[];
+}
+function drainTokiomiBurnRemoval(s:GameState):void {
+  if(!drainTokiomiBurn(s,tokiomiBurnPrice,p=>nextId(s,p)))reject('invalid_state','Invalid Burn batch or continuation');
+}
+function chooseTokiomiBurnRemoval(s:GameState,d:PendingDecision,selected:string[]):void {
+  if(!exactRestoreValue(d,expectedTokiomiBurnDecision(s,d))||!Array.isArray(selected)||
+     !submitTokiomiBurnRemoval(s,d,selected,tokiomiBurnPrice,p=>nextId(s,p),(actor,amount,quoted,id)=>{
+       const manaBefore=player(s,actor).mana,paid=debitManaPayment(s,actor,amount),manaAfter=player(s,actor).mana;
+       if(paid!==quoted)reject('invalid_cost','Burn payment quote changed');
+       // Private payment receipt includes nominal and actual values, but does
+       // not pretend a legitimate zero debit is a mana-loss event.
+       runtime(s).events.push({type:BURN_PAYMENT,playerId:actor,controllerId:actor,visibility:actor,abilityId:BURN_REMOVE,
+         triggerEventId:id,roundNumber:s.round.roundNumber,before:manaBefore,after:manaAfter,delta:manaAfter-manaBefore,requestedDelta:amount===0?0:-amount});
+       notifyManaSpent(s,actor,paid);
+       const before=structuredCounterValue(s,actor,TOKIOMI_BURN_KEY);
+       if(!before)reject('illegal_target','No Burn remains');
+       setStructuredCounter(s,actor,TOKIOMI_BURN_KEY,before-1);
+       runtime(s).events.push({type:BURN_REMOVED,playerId:actor,abilityId:BURN_REMOVE,triggerEventId:id,
+         before,after:before-1,delta:-1,roundNumber:s.round.roundNumber});
+     }))reject('illegal_target','Burn removal choice or quoted cost is no longer available');
+}
+
 function orderedCardPowerModifiers(s: GameState, source: CardInstance, battleModifiers = new Set<OngoingEffect['ruleModifiers'][number]>()) {
   const starter = s.round.startingSeat ?? 1;
   const playerOrder = (controllerId: string): number => {
@@ -3392,6 +3459,10 @@ function orderedCardPowerModifiers(s: GameState, source: CardInstance, battleMod
     return o.ruleModifiers;
   });
   const r=runtime(s), owner=source.controllerPlayerId;
+  if(source.definitionId===TOKIOMI_FIRE&&isNativeTokiomiFire(s,source)&&isActiveCardSource(s,source.instanceId)){
+    const crest=tokiomiCrest(s);
+    if(crest)modifiers.push({sourceCardId:crest.instanceId,controllerId:owner,definition:{id:TOKIOMI_CREST_ABILITY,printedClause:'赫须绅士的令印：火炎弹 +2 威力',rule:'attack.currentPower',operation:'add',value:2,scope:{controller:'self'}}});
+  }
   if (source.zone==='attack_area' && source.visibility.scope==='public' && definition(s,source.instanceId,source)?.cardType==='basic_attack' &&
       r.cardState[source.instanceId]?.active && !r.cardState[source.instanceId]?.faceDown) {
     const breathing=liveGrantedMasterSource(s,owner,KUZUKI_ASC,isKuzukiQuick);
@@ -3771,6 +3842,8 @@ export function calculateCardPower(s: GameState, sourceId: string, environmental
     }
   }
   const firstPlayerLine=result.lines.length;
+  const swordBonus=tokiomiSwordCardBonus(s,source);
+  if(swordBonus){result.value+=swordBonus;result.lines.push({label:'水银剑 +2',value:result.value});}
   if(source.definitionId==='master.goredolf.deck.fist' && source.zone==='attack_area' && active(s,sourceId) &&
       liveGoredolfAscension(s,source.controllerPlayerId)) {
     result.value+=6;
@@ -6276,6 +6349,8 @@ function activeListedCloseCards(s: GameState, controllerId: string, ids: readonl
 
 /** Shared denial contract; both action projection and dispatch use the latest state. */
 function activationContractFailure(s:GameState,sourceId:string,a:AuthoringAbility,event?:AbilityEvent):{code:string;message:string}|undefined {
+ if(isPublicToolCandidate(a)&&!trustedPublicToolProvision(s,context(s,sourceId,a.id,event),a))
+   return {code:'invalid_source',message:'Public tool must use its exact native authority'};
  if(isOpeningDeckProvisionCandidate(a)&&!trustedOpeningDeckProvision(s,context(s,sourceId,a.id,event),a))
    return {code:'invalid_source',message:'Invalid opening deck provisioning'};
  if(a.id===KUZUKI_PURGE&&!trustedKuzukiPurge(s,context(s,sourceId,a.id,event),a))
@@ -7047,10 +7122,18 @@ export function settleRyuunosukeBlasphemerBattle(s:GameState,field:LocationId,pa
   }
 }
 function canActivate(s: GameState, sourceId: string, a: AuthoringAbility, event?: AbilityEvent): boolean {
+  if(publicToolAbilityKind(a.id))return false; // Tools use their actor-specific native authority, including their owner.
   const sourceCard = s.cards.find(c => c.instanceId === sourceId);
   if (sourceCard && !abilitySourceZoneEligible(s, sourceCard, a, event)) return false;
   const committedPhaseTerminal = !!sourceCard && !!phaseClauseDeclaration(s,sourceCard,a);
   if (sourceCard && !committedPhaseTerminal && !ordinaryRedSkillSourceEligible(s,sourceCard,a,event)) return false;
+  if(isTokiomiBurnCandidate(a)){
+    if(!sourceCard||!validTokiomiBurnAbility(a,sourceCard.definitionId))return false;
+    const ctx=context(s,sourceId,a.id,event);
+    if(isTokiomiFireProvision(a)){if(!trustedTokiomiFireProvision(s,ctx,a))return false;}
+    else if(isTokiomiBurnAward(a)){if(!tokiomiBurnRecipients(s,ctx,a).length)return false;}
+    else return false; // Printed append marker and Crest are continuously queried, never independently activated.
+  }
   if (a.id==='goredolf.warning' || a.effects.some(e=>e.type==='goredolf_declare_fist_warning')) {
     const source=card(s,sourceId);
     if (!goredolfFistWarningBattlefield(s,source,a,source.controllerPlayerId,event)) return false;
@@ -9083,11 +9166,151 @@ export function getLegalActions(s: GameState, playerId: string): LegalAction[] {
   return collectLegalActions(s, playerId).filter(action => !sealedCommand(s, playerId, action));
 }
 
+/** The shared native tool gate is used for legal actions and unpaid submit. The
+ * current card owner is not the actor; never authorize this by generic context(). */
+function livePublicToolOffer(s:GameState,actor:string,kind:TokiomiTool,pending?:PendingDecision):PublicToolSource|undefined {
+  if(phaseActivationDenied(s,actor,'action')||(peekStagedAttacks(s)[actor]?.length??0)>0)return;
+  const use=publicToolOffer(s,actor,kind,orderedRoundPlayers(s).map(p=>p.id),pending);
+  return use&&!cardTextSuppressionSource(s,use.tool.instanceId)&&!cardTextSuppressionSource(s,use.ownerId+'-'+TOKIOMI_TEACHER)?use:undefined;
+}
+function publicToolMeterTargets(s:GameState,actor:string):string[]{
+  const from=player(s,actor).locationId;
+  if(!from||!isBattlefield(s,from)||isClosedBattlefield(s,from)||isClosedBattlefield(s,groupLocation(s,from))||
+     movementLockedByPersistentRule(s,actor)||rulerSealMovementLocked(s,actor)||ishtarClaim(s,actor)||movementLockAt(s,from,actor).blocksExit)return [];
+  const locked=lockedBattlefieldIdsForMovement(s,actor);
+  if(locked.has(from))return [];
+  return getEnabledLocations(s.map,s.locationConfig).flatMap(location=>{
+    const to=location.id;
+    if(!isBattlefield(s,to)||isClosedBattlefield(s,to)||!sameBattlefield(s,from,to)||locked.has(to)||
+      movementLockAt(s,to,actor).blocksEntry||isMovementEdgeForbidden(s,actor,from,to)||
+      !canOccupyLocationInState(s,{map:s.map,config:s.locationConfig,locationId:to,movingPlayerId:actor,
+        occupyingPlayerIds:s.players.filter(p=>p.id!==actor&&p.status==='active'&&p.locationId===to).map(p=>p.id),
+        ...(s.ruleOverrides?{ruleOverrides:s.ruleOverrides}:{})}))return [];
+    const slots=terrainSlotsWithPhantoms(s,to);
+    return deploymentSlots(s,actor,to,location.terrainBonuses?.length??0).usableSlotIndexes.filter(i=>slots[i]===null).map(i=>to+':'+i);
+  }).sort();
+}
+function publicToolStageTargets(s:GameState,stage:PublicToolStage,actor:string,held?:string):string[]{
+  switch(stage){
+    case 'sword':return tokiomiSwordTargets(s,actor);
+    case 'meter':return publicToolMeterTargets(s,actor);
+    case 'book-first':return bookFirstTargets(s,actor);
+    case 'book-second':return held?bookSecondTargets(s,actor,held):[];
+    case 'book-search':return bookSearchTargets(s,actor);
+    case 'book-owner-discard':return publicToolHand(s,actor);
+  }
+}
+function publicToolStageAction(s:GameState,d:PendingDecision):Extract<LegalAction,{type:'choose_target'}>|undefined {
+  const stage=publicToolDecisionStage(d.id),kind=publicToolAbilityKind(d.context.abilityId);
+  if(!stage||!kind||!exactRestoreValue(d,expectedPublicToolDecision(s,d.id)))return;
+  const actor=d.context.controllerId,paid=isPublicToolPaidStage(stage);
+  const live=paid||livePublicToolOffer(s,actor,kind,d)?.tool.instanceId===d.context.sourceCardId;
+  const protectedOwner=stage==='book-owner-discard'&&d.controllerId!==actor&&
+    (isProtectedFromOpponentEffects(s,d.controllerId,actor)||protectedOpponentCardZone(s,d.controllerId,actor,'hand'));
+  const current=live&&!protectedOwner?publicToolStageTargets(s,stage,d.controllerId,d.context.selections.first?.[0]):[];
+  // Paid facts persist, and their legal target set is current, not an old private snapshot.
+  const choices=paid?current:current.filter(id=>d.candidates.includes(id));
+  return {type:'choose_target',decisionId:d.id,candidates:choices,min:paid&&choices.length?1:0,max:choices.length?1:0};
+}
+function stagePublicTool(s:GameState,use:PublicToolSource,stage:PublicToolStage,choices:string[],held?:string,commitId?:string,priorId?:string):void {
+  const d=openPublicToolDecision(s,nextId(s,'public-tool-'+stage),use,stage,choices,held,commitId,priorId);
+  if(!d)reject('invalid_state','Cannot establish exact public tool decision');
+  runtime(s).pendingDecision=d;
+}
+function commitPublicTool(s:GameState,use:PublicToolSource,cardId?:string,pending?:PendingDecision,plannedCommitId?:string):string {
+  // Recheck the same gate immediately before the single committed receipt.
+  if(livePublicToolOffer(s,use.actorId,use.kind,pending)?.tool.instanceId!==use.tool.instanceId)reject('invalid_source','Public tool unavailable');
+  const commitId=plannedCommitId??nextId(s,'public-tool-commit');
+  if(!recordPublicToolCommit(s,use,orderedRoundPlayers(s).map(p=>p.id),commitId,cardId,pending))reject('invalid_state','Public tool use already committed');
+  if(use.ownerId!==use.actorId&&!isProtectedFromOpponentEffects(s,use.ownerId,use.actorId)){
+    const owner=player(s,use.ownerId);
+    commitObservedAbilityVictoryPoints(s,{playerId:use.ownerId,after:owner.vp+1,requestedDelta:1,
+      controllerId:use.actorId,sourceCardId:use.tool.instanceId,abilityId:toolAbilityId(use.kind)});
+  }
+  return commitId;
+}
+function settlePublicToolMeter(s:GameState,actor:string,key:string):void {
+  if(!publicToolMeterTargets(s,actor).includes(key))reject('illegal_target','Deployment slot no longer available');
+  const [to,index]=key.split(':') as [LocationId,string],slot=Number(index),p=player(s,actor),from=p.locationId;
+  releaseTerrain(s,p.id);p.locationId=to;syncGillesSeaAnchors(s);
+  const location=getEnabledLocations(s.map,s.locationConfig).find(l=>l.id===to)!;
+  processEvent(s,{id:nextId(s,'public-tool-meter-location'),type:'after_player_deployed_to_location',playerId:p.id,locationId:to,locationChanged:from!==to});
+  if(!deploymentSlots(s,p.id,to,location.terrainBonuses?.length??0).usableSlotIndexes.includes(slot)||terrainSlotsWithPhantoms(s,to)[slot]!==null||
+      assignDeploymentTerrain(s,p.id,to,[slot])!==slot)reject('illegal_target','Deployment changed before committing selected slot');
+  processEvent(s,{id:nextId(s,'public-tool-meter-battlefield'),type:'after_player_deployed_to_battlefield',playerId:p.id,locationId:to});
+}
+function beginPublicTool(s:GameState,actor:string,source:string,kind:TokiomiTool):void {
+  const use=livePublicToolOffer(s,actor,kind);
+  if(!use||use.tool.instanceId!==source)reject('invalid_source','Public tool unavailable');
+  if(kind==='gem'){
+    commitPublicTool(s,use);
+    if(use.ownerId===actor||!isProtectedFromOpponentEffects(s,use.ownerId,actor)){
+      const result=loseMana(s,use.ownerId,1);
+      if(result.actualAmount>0)notifyManaAdjusted(s,use.ownerId,result.before,result.after,{sourceCardId:source,
+        abilityId:toolAbilityId(kind),controllerId:actor,requestedDelta:-1});
+    }
+    return;
+  }
+  const stage=kind==='silver-sword'?'sword':kind==='mana-meter'?'meter':'book-first';
+  stagePublicTool(s,use,stage,publicToolStageTargets(s,stage,actor));
+}
+function submitPublicTool(s:GameState,d:PendingDecision,selected:string[]):void {
+  const stage=publicToolDecisionStage(d.id),kind=publicToolAbilityKind(d.context.abilityId),legal=publicToolStageAction(s,d);
+  if(!stage||!kind||!legal||selected.length<legal.min||selected.length>legal.max||selected.some(id=>!legal.candidates.includes(id)))
+    reject('illegal_target','Public tool decision or selection is no longer valid');
+  const r=runtime(s),actor=d.context.controllerId,origin={sourceCardId:d.context.sourceCardId,abilityId:d.context.abilityId};
+  const id=selected[0];
+  if(isPublicToolPaidStage(stage)){
+    const committed=paidPublicToolContinuation(s,d);if(!committed)reject('invalid_state','Missing paid public tool receipt');
+    const {row,commitId}=committed;
+    delete r.pendingDecision;
+    if(stage==='book-search'){
+      if(id&&(moveCard(s,id,'hand',origin)!==1||card(s,id).zone!=='hand'))reject('illegal_target','Search must transfer an actual original card');
+      // This is a private deck/discard retrieval, not a draw; do not emit any draw event or reshuffle.
+      const discard=player(s,row.ownerId).status==='active'&&(row.ownerId===actor||!isProtectedFromOpponentEffects(s,row.ownerId,actor)&&!protectedOpponentCardZone(s,row.ownerId,actor,'hand'))?publicToolHand(s,row.ownerId):[];
+      if(!consumePublicToolStage(s,d,discard.length?'next':'terminal',id,commitId))reject('invalid_state','Paid search was already consumed');
+      if(discard.length)stagePublicTool(s,row,'book-owner-discard',discard,undefined,commitId,d.id);
+    }else{
+      if(id&&(moveCard(s,id,'discard',origin)!==1||card(s,id).zone!=='discard'))reject('illegal_target','Owner must discard a real hand card');
+      if(!consumePublicToolStage(s,d,'terminal',id,commitId))reject('invalid_state','Paid discard was already consumed');
+    }
+    return;
+  }
+  if(!id){if(!consumePublicToolStage(s,d,'cancel'))reject('invalid_state','Public tool decision already consumed');delete r.pendingDecision;return;}
+  const use=livePublicToolOffer(s,actor,kind,d);if(!use||use.tool.instanceId!==d.context.sourceCardId)reject('invalid_source','Unpaid public tool source unavailable');
+  if(stage==='book-first'){
+    if(!consumePublicToolStage(s,d,'next',id))reject('invalid_state','Grimoire first choice already consumed');
+    stagePublicTool(s,use,'book-second',bookSecondTargets(s,actor,id),id,undefined,d.id);return;
+  }
+  if(stage==='book-second'){
+    const held=d.context.selections.first?.[0];
+    if(!held||!bookSecondTargets(s,actor,held).includes(id)||id===held)reject('illegal_target','Both actual hand payments must remain available');
+    const commitId=nextId(s,'public-tool-commit');
+    for(const cost of [held,id])if(moveCard(s,cost,'discard',origin)!==1||card(s,cost).zone!=='discard')reject('invalid_cost','Grimoire cost did not settle');
+    if(!recordPublicToolBookCost(s,d,held,id,commitId)||!consumePublicToolStage(s,d,'paid',id,commitId))reject('invalid_cost','Grimoire payment evidence is invalid');
+    commitPublicTool(s,use,undefined,d,commitId);
+    stagePublicTool(s,use,'book-search',bookSearchTargets(s,actor),undefined,commitId,d.id);return;
+  }
+  const commitId=nextId(s,'public-tool-commit');
+  if(!consumePublicToolStage(s,d,'terminal',id,commitId))reject('invalid_state','Public tool selection already consumed');
+  if(stage==='meter'){
+    commitPublicTool(s,use,undefined,d,commitId);delete r.pendingDecision;settlePublicToolMeter(s,actor,id);return;
+  }
+  commitPublicTool(s,use,id,d,commitId);
+  const owner=player(s,use.ownerId),ctx:EffectContext={sourceCardId:use.tool.instanceId,controllerId:actor,abilityId:origin.abilityId,variables:{},selections:{}};
+  const from=aliceAbilityLocation(s,ctx);
+  if(owner.id!==actor&&!isProtectedFromOpponentEffects(s,owner.id,actor)&&from&&!isClosedBattlefield(s,from)&&
+    !isClosedBattlefield(s,groupLocation(s,from))&&selectorPlayerIds(s,ctx,'engaged_opponents_same_battlefield')?.includes(owner.id))
+      installTargetedTotalPower(s,ctx,[owner.id],-2,'tokiomi-silver-sword-total');
+  delete r.pendingDecision;
+}
 function collectLegalActions(s: GameState, playerId: string): LegalAction[] {
   const r = runtime(s); const p = s.players.find(p => p.id === playerId); if (!p || p.status !== 'active') return [];
   const pending = r.pendingDecision;
   if (pending) {
     if (pending.controllerId !== playerId || !hasPendingDecisionReadShape(pending)) return [];
+    if(isTokiomiBurnRemovalDecision(pending)){const choices=projectTokiomiBurnOptions(s,pending);return choices.length?[{type:'choose_target',decisionId:pending.id,candidates:choices.map(o=>o.id),min:1,max:1}]:[];}
+    if(isPublicToolDecision(pending)){const choice=publicToolStageAction(s,pending);return choice?[choice]:[];}
     if(pending.target.id===indiaRockTakeTarget||pending.target.id===indiaRockReplaceTarget)
       return validIndiaRockDecision(s,pending)?[{type:'choose_target',decisionId:pending.id,candidates:[...pending.candidates],min:pending.min,max:pending.max}]:[];
     if (isRoundEndHandLimitDecision(pending)) return validateRoundEndHandLimitDecision(s,pending,orderedRoundPlayers(s))
@@ -9169,6 +9392,11 @@ function collectLegalActions(s: GameState, playerId: string): LegalAction[] {
   if (bondSource && brynCandidates(s,playerId).length) result.push({type:'activate_ability',cardInstanceId:bondSource.instanceId,abilityId:BRYN_BOND});
   const staged = peekStagedAttacks(s)[playerId] ?? [];
   const turn = regularTurn(s, playerId);
+  if(r.pack.cards[TOKIOMI_TEACHER])for(const kind of TOKIOMI_TOOLS){
+    const use=livePublicToolOffer(s,playerId,kind);
+    if(use&&(kind==='gem'||publicToolStageTargets(s,kind==='silver-sword'?'sword':kind==='mana-meter'?'meter':'book-first',playerId).length))
+      result.push({type:'activate_ability',cardInstanceId:use.tool.instanceId,abilityId:toolAbilityId(kind)});
+  }
   if (!actionSealed && !staged.length && phase(s)==='action' && s.round.prioritySeat===p.seat) {
     for (const placement of s.eventPlacements) {
       const id=placement.ruleInstanceId;
@@ -11775,6 +12003,7 @@ function recordDirectEffectDefeat(s: GameState, ctx: EffectContext, battlefieldI
 }
 
 export function resolveEffect(s: GameState, ctx: EffectContext, effect: RuleNode): void {
+  if(effect.type===PUBLIC_TOOL)reject('illegal_action','Public tools require their complete native capability');
   if (effect.type==='create_card'||effect.type==='shuffle_deck') {
     const opening=definition(s,ctx.sourceCardId)?.abilities.find(a=>a.id===ctx.abilityId);
     if(opening&&isOpeningDeckProvisionCandidate(opening)) reject('illegal_action','Opening deck effects must commit together at game start');
@@ -14314,6 +14543,7 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
       advanceAbilityPhase(s, 'preparation', curRound);
       runtime(s).events.push({
         type: 'round_restarted_from_preparation',
+        roundNumber: curRound,
         playerId: p.id,
         sourceCardId: ctx.sourceCardId,
         abilityId: ctx.abilityId,
@@ -15903,6 +16133,7 @@ function exactNumberMap(left: Record<string, number>, right: Record<string, numb
 
 /** Restore-time semantic/provenance gate for executable deferred AbilityRuntime state. */
 export function isDeferredAbilityRuntimeProvenanceValidForRestore(s: GameState): boolean {
+  if(!validPublicToolCommitsForRestore(s,exactRestoreValue)||!validTokiomiBurnForRestore(s,exactRestoreValue))return false;
   if (runtime(s).ongoingEffects.some(effect => effect.alicePawn !== undefined &&
       ((effect.alicePawn!=='body' && effect.alicePawn!=='phantom') ||
        effect.abilityId!=='basic.luck.immune-to-defeat' ||
@@ -16619,6 +16850,8 @@ function finishSakuraCorrosion(s:GameState,d:PendingDecision,selected:string[]):
 }
 
 export function isCanonicalGenericPendingDecisionForRestore(s: GameState, decision: PendingDecision): boolean {
+  if(isTokiomiBurnRemovalDecision(decision))return exactRestoreValue(decision,expectedTokiomiBurnDecision(s,decision));
+  if(isPublicToolDecision(decision))return exactRestoreValue(decision,expectedPublicToolDecision(s,decision.id));
   if(decision.indiaRockTake!==undefined&&decision.target.id!==indiaRockTakeTarget)return false;
   if (isRoundEndHandLimitDecision(decision)) return validateRoundEndHandLimitDecision(s,decision,orderedRoundPlayers(s));
   if (decision.target.id === SAITOU_FLAG_CLOSE_ATTRIBUTE) {
@@ -20910,6 +21143,22 @@ function resumeCurseGuardParent(s:GameState):void {
 
 function executeEffects(s: GameState, ctx: EffectContext, effects: RuleNode[]): void {
   const a = abilityDefinition(s, ctx.sourceCardId, ctx.abilityId);
+  if(isTokiomiBurnCandidate(a)){
+    if(!exactRestoreValue(effects,a.effects)||!validTokiomiBurnAbility(a,card(s,ctx.sourceCardId).definitionId))reject('illegal_action','Invalid Tokiomi Burn ability');
+    if(isTokiomiFireProvision(a)&&trustedTokiomiFireProvision(s,ctx,a)){provisionGameStartSkillCards(s,ctx,a);return;}
+    if(isTokiomiBurnAward(a)){settleTokiomiBurnAward(s,ctx,a);return;}
+    reject('illegal_action','Not an independently executable Tokiomi ability');
+  }
+  if(isPublicToolCandidate(a)){
+    if(!exactRestoreValue(effects,a.effects)||!provisionPublicTools(s,ctx,a,physical=>{
+      s.cards.push(physical);
+      runtime(s).cardState[physical.instanceId]={active:true,faceDown:false,playedRound:s.round.roundNumber};
+      recordCardExposure(s,physical.instanceId,'public',[],true);
+      runtime(s).events.push({type:'card_created',playerId:ctx.controllerId,controllerId:ctx.controllerId,
+        sourceCardId:ctx.sourceCardId,abilityId:a.id,cardInstanceId:physical.instanceId,toZone:'field',movedCount:1});
+    }))reject('invalid_source','Invalid native public tool provision');
+    return;
+  }
   if(a.id.startsWith(MOONBACK_PAIR)) {
     const parts=moonbackPairParts(s,ctx.sourceCardId,a.id);
     if(ctx.event || !exactRestoreValue(effects,[MOONBACK_RESOLVE]) || parts.length!==2 ||
@@ -25437,6 +25686,9 @@ function projectPlayerTokens(s: GameState, playerId: PlayerId, viewerId: PlayerI
         visibility:'owner_only',cleanup:'manual',summaryZh:'\u6280\u80fd\u9b54\u8017 -1'});
     }
   }
+  const burn=tokiomiBurnCount(s,playerId);
+  if(burn)tokens.push({id:TOKIOMI_BURN_KEY,labelZh:'燃烧',stacks:burn,tone:'debuff',visibility:'public',cleanup:'manual',iconKey:'flame',
+    summaryZh:tokiomiCrest(s)?'每枚 −3 合计威力；移除额外花费2魔力':'每枚 −2 合计威力'});
   const bloodlust = structuredCounterValue(s,playerId,AKIHA_BLOODLUST_TOKEN);
   if (bloodlust > 0 && s.players.some(p => p.id === playerId && p.masterCardId === 'master.akiha') &&
       !tokens.some(t => t.id === AKIHA_BLOODLUST_TOKEN)) {
@@ -25937,7 +26189,7 @@ export function projectAbilityState(s: GameState, viewerId: string): AbilityPlay
       const unpaidRuler = sealedActivationChoice(s,d) || unpaidPendingRulerGrant(s,d) || staleRestrictedSkillExchange(s,d) || staleVolunteerCloseDecision(s,d);
       // Server-owned synthetic choices use their own validation, not ordinary
       // card-instance targeting. Consume the same owner-only legal action.
-      const usesOwnerLegalChoice = isRoundEndHandLimitDecision(d) || isBeastDecision(d) || firstVolunteerCloseDecision(d) ||
+      const usesOwnerLegalChoice = isTokiomiBurnRemovalDecision(d) || isPublicToolDecision(d) || isRoundEndHandLimitDecision(d) || isBeastDecision(d) || firstVolunteerCloseDecision(d) ||
         d.context.abilityId===DIVINE_OCEAN_ACTION || d.target.id===indiaRockTakeTarget || d.target.id===indiaRockReplaceTarget ||
         [slayerChoice, jinChoose, jinResolve, jinAmount].includes(str(d.target.id));
       const ownerChoice = usesOwnerLegalChoice ? view.legalActions.find(
@@ -25962,7 +26214,7 @@ export function projectAbilityState(s: GameState, viewerId: string): AbilityPlay
         revealSource?.definitionId==='master.sion.skill.s1' && revealSource.ownerPlayerId===viewerId &&
         revealSource.controllerPlayerId===viewerId ? r.pack.cards[schoolId]?.name : undefined;
       const expiredCastle=d.target.id===castlePick&&!projectedCandidates.length&&validCastleOfferShape(s,d);
-      view.pendingDecision = { id: d.id, candidates: [...projectedCandidates], min: unpaidRuler||expiredCastle ? 0 : d.min, max: unpaidRuler||expiredCastle ? 0 : d.max,
+      view.pendingDecision = { id: d.id, candidates: [...projectedCandidates], min: ownerChoice?.type==='choose_target'&&isPublicToolDecision(d)?ownerChoice.min:unpaidRuler||expiredCastle ? 0 : d.min, max: ownerChoice?.type==='choose_target'&&isPublicToolDecision(d)?ownerChoice.max:unpaidRuler||expiredCastle ? 0 : d.max,
         targetPurpose,
         ...(playBudget ? { playBudget } : {}),
         ...(trainingCoverName ? { trainingCoverName } : {}),
@@ -26156,6 +26408,13 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
       r.pendingDecision={id:nextId(s,'direct-ruler-seal'),...o};break;
     }
     case 'activate_ability': {
+      const publicTool=publicToolAbilityKind(command.abilityId);
+      if(publicTool){
+        if(Object.keys(command).some(k=>!['type','cardInstanceId','abilityId'].includes(k))||
+          !legal.some(a=>a.type==='activate_ability'&&a.cardInstanceId===command.cardInstanceId&&a.abilityId===command.abilityId))
+          reject('illegal_action','Public tool not available');
+        beginPublicTool(s,playerId,command.cardInstanceId,publicTool);break;
+      }
       if(command.abilityId===SUPERIOR_COPY){
         const target=command.eventSource?.attackInstanceId;
         if(!target||Object.keys(command.variables??{}).length||
@@ -26288,6 +26547,8 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
         }
       }
       const selected = command.selectedIds;
+      if(isTokiomiBurnRemovalDecision(d)){chooseTokiomiBurnRemoval(s,d,selected);break;}
+      if(isPublicToolDecision(d)){submitPublicTool(s,d,selected);break;}
       if(d.target.id===GRAVITY_CHOICE){
         if(!commitGravity(s,d,selected,id=>{
           moveCard(s,id,'removed_from_game',{sourceCardId:d.context.sourceCardId,abilityId:d.context.abilityId,preserveHiddenGravityPayment:true});
@@ -28209,6 +28470,7 @@ function playBatch(s: GameState, playerId: string, choices: BabylonPlay[], quota
       resource:'command_seals',delta:-sealCost,before:sealsBefore,after:sealsAfter,details:{round:String(s.round.roundNumber)}});
   }
   if (turn && quota === 'regular' && regularAttackChoices > 0) writeActionTurn(s, playerId, { ...turn, regularPlay: 'complete' });
+  const burnBatchStart=runtime(s).attackPlayFacts?.length??0;
 
   for (const c of choices) {
     const physicalCard = card(s,c.cardInstanceId);
@@ -28331,6 +28593,11 @@ function playBatch(s: GameState, playerId: string, choices: BabylonPlay[], quota
         });
       }
     }
+  }
+  if(tokiomiBurnCount(s,playerId)){
+    const facts=runtime(s).attackPlayFacts??[];
+    if(!recordTokiomiBurnBatch(s,playerId,burnBatchStart,facts.length,choices.map(c=>c.cardInstanceId),()=>nextId(s,'tokiomi-burn-batch')))
+      reject('invalid_state','Unable to establish actual batch containing at least two dark attacks');
   }
   const counters = runtime(s).playCounters ??= {
     round: s.round.roundNumber,
@@ -28482,6 +28749,7 @@ export function playAbilityCardBatch(s: GameState, playerId: string, choices: Om
   copyBattleCloseDrawPlayServerAuthority(s, copy);
   playBatch(copy, playerId, choices.map(c => ({ ...c, type: 'play_card' })));
   drainSkillCopyOffers(copy);
+  drainTokiomiBurnRemoval(copy);
   runtime(copy).revision++; Object.assign(s, copy);
   copyBattlefieldAttackOfferServerAuthority(copy, s);
   copyBattleCloseDrawPlayServerAuthority(copy, s);
@@ -28693,6 +28961,7 @@ export function dispatchAbilityCommand(s: GameState, playerId: string, command: 
     drainAmorEliminations(copy);
     drainAliceTeslaPlayChoices(copy);
     if (copy.round.roundNumber === 11 && phase(copy) === 'preparation') resumeIndiaJudgment(copy);
+    drainTokiomiBurnRemoval(copy);
     runtime(copy).revision++;
     Object.assign(s, copy);
     copyOpponentCloseToOneServerAuthority(copy, s);

@@ -269,7 +269,7 @@ export function validCarmillaBloodbathReceipt(s:GameState,event:SafeEvent,actor:
 const NURSERY_S1='servant.nursery.skill.sc-nursery-1';
 const NURSERY_RESTART=NURSERY_S1+'.restart-round-on-defeat';
 
-function exactNurseryRestartSource(s:GameState, actor:string, sourceId:string) {
+export function exactNurseryRestartSource(s:GameState, actor:string, sourceId:string) {
   const r=s.abilityRuntime, source=s.cards.find(c=>c.instanceId===sourceId);
   const d=r?.pack.cards[NURSERY_S1];
   const a=d?.abilities.find(entry=>entry.id===NURSERY_RESTART);

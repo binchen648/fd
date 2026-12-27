@@ -1,0 +1,556 @@
+{
+  "schemaVersion": "fd-card-authoring-v1",
+  "archiveType": "master_skill_card_archive",
+  "id": "master.tokiomi",
+  "name": "远坂时臣",
+  "class": "Master",
+  "publicInformation": {
+    "type": "master_package",
+    "initialMana": 4
+  },
+  "sourcePolicy": {
+    "note": "Playable formal archive: verified eight Tokiomi CHM faces. Public tools and the Fire Blast/Crest use the exact shared runtime contracts."
+  },
+  "sources": [
+    {
+      "id": "tokiomi_chm",
+      "type": "chm_html",
+      "path": "chm-extract/远坂时臣.htm"
+    }
+  ],
+  "cards": [
+    {
+      "id": "master.tokiomi.skill.elementalist",
+      "name": "元素使",
+      "source": {
+        "htmPath": "chm-extract/远坂时臣.htm",
+        "imagePath": "apps/client/public/assets/fd/real/chm-used/masters/master-tokiomi/00.png",
+        "imageIndex": 0,
+        "imageSha256": "e5953b0ea4ffdd85355e7ee3b7230adfb3c7d53c38f33d36477a320a5b4b1abd",
+        "reviewedAgainstImage": true
+      },
+      "cardType": "master_skill",
+      "owner": {
+        "type": "master",
+        "id": "master.tokiomi"
+      },
+      "printedText": "元素使-将【火炎弹】加入你的技能区。",
+      "cardFace": {
+        "typeLabel": "被动",
+        "attributes": []
+      },
+      "playTiming": {
+        "mode": "ability_only"
+      },
+      "playRequirements": [],
+      "abilities": [
+        {
+          "id": "tokiomi.elementalist.provision",
+          "kind": "forced_trigger",
+          "printedClause": "元素使-将【火炎弹】加入你的技能区。",
+          "activation": {
+            "trigger": "game_start"
+          },
+          "effects": [
+            {
+              "type": "provision_skill_cards",
+              "player": "controller",
+              "targetDefinitionIds": [
+                "master.tokiomi.skill.fire-blast"
+              ]
+            }
+          ],
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        }
+      ]
+    },
+    {
+      "id": "master.tokiomi.skill.teacher",
+      "name": "粗心导师",
+      "source": {
+        "htmPath": "chm-extract/远坂时臣.htm",
+        "imagePath": "apps/client/public/assets/fd/real/chm-used/masters/master-tokiomi/00.png",
+        "imageIndex": 0,
+        "imageSha256": "e5953b0ea4ffdd85355e7ee3b7230adfb3c7d53c38f33d36477a320a5b4b1abd",
+        "reviewedAgainstImage": true
+      },
+      "cardType": "master_skill",
+      "owner": {
+        "id": "master.tokiomi",
+        "type": "master"
+      },
+      "printedText": "将4件【道具】加入游戏。回合顺位倒数两位的玩家可以在他们的回合使用1件【道具】。远坂时臣使用【道具】时无法获得战果。",
+      "cardFace": {
+        "typeLabel": "被动"
+      },
+      "playTiming": {
+        "mode": "ability_only"
+      },
+      "playRequirements": [],
+      "abilities": [
+        {
+          "id": "tokiomi.teacher.tools",
+          "kind": "forced_trigger",
+          "printedClause": "将4件【道具】加入游戏。回合顺位倒数两位的玩家可以在他们的回合使用1件【道具】。远坂时臣使用【道具】时无法获得战果。",
+          "activation": {
+            "trigger": "game_start"
+          },
+          "effects": [
+            {
+              "type": "public_tool_v1",
+              "operation": "provision"
+            }
+          ],
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        }
+      ]
+    },
+    {
+      "id": "master.tokiomi.skill.fire-blast",
+      "name": "火炎弹",
+      "source": {
+        "htmPath": "chm-extract/远坂时臣.htm",
+        "imagePath": "apps/client/public/assets/fd/real/chm-used/masters/master-tokiomi/01.png",
+        "imageIndex": 1,
+        "imageSha256": "c6237bfb39af67583e730d3fbd2b8867a1b9b5600d91d37d40fb691fe211333c",
+        "reviewedAgainstImage": true
+      },
+      "cardType": "master_skill",
+      "owner": {
+        "type": "master",
+        "id": "master.tokiomi"
+      },
+      "initialPlacement": "outside_game",
+      "printedText": "此牌需追加打出。\n战斗阶段：令所有与你交战的其他玩家获得一枚可叠加的【燃烧】标记。\n每枚【燃烧】标记令所有者−2合计威力，当一名玩家打出2张暗置攻击时，其可移除自己的一枚【燃烧】标记。",
+      "cardFace": {
+        "typeLabel": "魔术",
+        "attributes": [
+          "魔术"
+        ],
+        "cost": 2,
+        "basePower": 0
+      },
+      "playTiming": {
+        "phase": "action",
+        "window": "controller_play_card_window"
+      },
+      "playRequirements": [
+        {
+          "type": "skill_zone_mana_at_least",
+          "value": 8
+        }
+      ],
+      "abilities": [
+        {
+          "id": "tokiomi.fire-blast.append-only",
+          "kind": "passive",
+          "printedClause": "此牌需追加打出。",
+          "activation": {
+            "trigger": "while_active"
+          },
+          "effects": [
+            {
+              "type": "append_only_rule"
+            }
+          ],
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        },
+        {
+          "id": "tokiomi.fire-blast.burn",
+          "kind": "phase_action",
+          "printedClause": "战斗阶段：令所有与你交战的其他玩家获得一枚可叠加的【燃烧】标记。",
+          "activation": {
+            "phase": "combat",
+            "opens": "controller_combat_action_window",
+            "requiresSourceState": "active"
+          },
+          "effects": [
+            {
+              "type": "tokiomi_burn_award",
+              "selector": "engaged_opponents_same_battlefield",
+              "amount": 1
+            }
+          ],
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        }
+      ]
+    },
+    {
+      "id": "master.tokiomi.tool.silver-sword",
+      "name": "水银剑",
+      "source": {
+        "htmPath": "chm-extract/远坂时臣.htm",
+        "imagePath": "apps/client/public/assets/fd/real/chm-used/masters/master-tokiomi/02.png",
+        "imageIndex": 2,
+        "imageSha256": "1576294a5bd1d4ad0241bd1125b5c49683d2839c0dfe334d71d910f5317ec517",
+        "reviewedAgainstImage": true
+      },
+      "cardType": "master_skill",
+      "owner": {
+        "id": "master.tokiomi",
+        "type": "master"
+      },
+      "initialPlacement": "outside_game",
+      "printedText": "每回合轮次仅有一名玩家可以使用该【道具】。行动阶段：远坂时臣获得1点战果。你的一张基础攻击+2威力。若你正与远坂时臣交战，他−2合计威力。",
+      "cardFace": {
+        "typeLabel": "道具"
+      },
+      "playTiming": {
+        "mode": "ability_only"
+      },
+      "playRequirements": [],
+      "abilities": [
+        {
+          "id": "tokiomi.tool.silver-sword.use",
+          "kind": "phase_action",
+          "printedClause": "每回合轮次仅有一名玩家可以使用该【道具】。行动阶段：远坂时臣获得1点战果。你的一张基础攻击+2威力。若你正与远坂时臣交战，他−2合计威力。",
+          "activation": {
+            "opens": "controller_action_window",
+            "phase": "action"
+          },
+          "effects": [
+            {
+              "type": "public_tool_v1",
+              "operation": "silver-sword"
+            }
+          ],
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        }
+      ]
+    },
+    {
+      "id": "master.tokiomi.tool.grimoire",
+      "name": "魔导书",
+      "source": {
+        "htmPath": "chm-extract/远坂时臣.htm",
+        "imagePath": "apps/client/public/assets/fd/real/chm-used/masters/master-tokiomi/03.png",
+        "imageIndex": 3,
+        "imageSha256": "9d14ea48f232159e1627061eb8f639a0ea007ed636a6767ee28255421de10974",
+        "reviewedAgainstImage": true
+      },
+      "cardType": "master_skill",
+      "owner": {
+        "id": "master.tokiomi",
+        "type": "master"
+      },
+      "initialPlacement": "outside_game",
+      "printedText": "每回合轮次仅有一名玩家可以使用该【道具】。行动阶段：远坂时臣获得1点战果。弃置2张手牌来从你的牌库选择一张牌加入手牌。然后远坂时臣弃置一张手牌。",
+      "cardFace": {
+        "typeLabel": "道具"
+      },
+      "playTiming": {
+        "mode": "ability_only"
+      },
+      "playRequirements": [],
+      "abilities": [
+        {
+          "id": "tokiomi.tool.grimoire.use",
+          "kind": "phase_action",
+          "printedClause": "每回合轮次仅有一名玩家可以使用该【道具】。行动阶段：远坂时臣获得1点战果。弃置2张手牌来从你的牌库选择一张牌加入手牌。然后远坂时臣弃置一张手牌。",
+          "activation": {
+            "opens": "controller_action_window",
+            "phase": "action"
+          },
+          "effects": [
+            {
+              "type": "public_tool_v1",
+              "operation": "grimoire"
+            }
+          ],
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        }
+      ]
+    },
+    {
+      "id": "master.tokiomi.tool.gem",
+      "name": "宝石",
+      "source": {
+        "htmPath": "chm-extract/远坂时臣.htm",
+        "imagePath": "apps/client/public/assets/fd/real/chm-used/masters/master-tokiomi/04.png",
+        "imageIndex": 4,
+        "imageSha256": "74948f2201ec22a775fb92a7ef73d02f0b063a99873fbb449997eddd573871e7",
+        "reviewedAgainstImage": true
+      },
+      "cardType": "master_skill",
+      "owner": {
+        "id": "master.tokiomi",
+        "type": "master"
+      },
+      "initialPlacement": "outside_game",
+      "printedText": "每回合轮次仅有一名玩家可以使用该【道具】。行动阶段：远坂时臣获得1点战果。你的所有攻击−1魔力消耗。远坂时臣失去1点魔力。",
+      "cardFace": {
+        "typeLabel": "道具"
+      },
+      "playTiming": {
+        "mode": "ability_only"
+      },
+      "playRequirements": [],
+      "abilities": [
+        {
+          "id": "tokiomi.tool.gem.use",
+          "kind": "phase_action",
+          "printedClause": "每回合轮次仅有一名玩家可以使用该【道具】。行动阶段：远坂时臣获得1点战果。你的所有攻击−1魔力消耗。远坂时臣失去1点魔力。",
+          "activation": {
+            "opens": "controller_action_window",
+            "phase": "action"
+          },
+          "effects": [
+            {
+              "type": "public_tool_v1",
+              "operation": "gem"
+            }
+          ],
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        }
+      ]
+    },
+    {
+      "id": "master.tokiomi.tool.mana-meter",
+      "name": "魔力计",
+      "source": {
+        "htmPath": "chm-extract/远坂时臣.htm",
+        "imagePath": "apps/client/public/assets/fd/real/chm-used/masters/master-tokiomi/05.png",
+        "imageIndex": 5,
+        "imageSha256": "37dadc35e5aa1c2ebd17eb761d3373d141fa9d32a2728ee0d846594d7db2e137",
+        "reviewedAgainstImage": true
+      },
+      "cardType": "master_skill",
+      "owner": {
+        "id": "master.tokiomi",
+        "type": "master"
+      },
+      "initialPlacement": "outside_game",
+      "printedText": "每回合轮次仅有一名玩家可以使用该【道具】。行动阶段：远坂时臣获得1点战果。你重新部署于你所在战场的一处未被占领的地利位置。",
+      "cardFace": {
+        "typeLabel": "道具"
+      },
+      "playTiming": {
+        "mode": "ability_only"
+      },
+      "playRequirements": [],
+      "abilities": [
+        {
+          "id": "tokiomi.tool.mana-meter.use",
+          "kind": "phase_action",
+          "printedClause": "每回合轮次仅有一名玩家可以使用该【道具】。行动阶段：远坂时臣获得1点战果。你重新部署于你所在战场的一处未被占领的地利位置。",
+          "activation": {
+            "opens": "controller_action_window",
+            "phase": "action"
+          },
+          "effects": [
+            {
+              "type": "public_tool_v1",
+              "operation": "mana-meter"
+            }
+          ],
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        }
+      ]
+    },
+    {
+      "id": "master.tokiomi.command-spell",
+      "name": "令咒",
+      "cardType": "command_spell",
+      "printedText": "行动阶段：获得4魔力。\n行动阶段：总威力+2。如果你本回合每赢得一场战斗，获得2战果。\n行动阶段：从新都或深山町移动至任意位置，无视交战状态。",
+      "cardFace": {
+        "cost": 0,
+        "basePower": 0
+      },
+      "playTiming": {
+        "phase": "action",
+        "window": "controller_play_card_window"
+      },
+      "playRequirements": [],
+      "abilities": [
+        {
+          "id": "command-spell.gain-mana",
+          "kind": "phase_action",
+          "printedClause": "行动阶段：获得4魔力。",
+          "activation": {
+            "phase": "action",
+            "opens": "controller_action_window"
+          },
+          "effects": [
+            {
+              "type": "adjust_mana",
+              "amount": 4
+            },
+            {
+              "type": "adjust_command_seals",
+              "amount": -1,
+              "directive": "spend_command_spell"
+            }
+          ],
+          "execution": {
+            "mode": "automatic"
+          }
+        },
+        {
+          "id": "command-spell.power-victory",
+          "kind": "phase_action",
+          "printedClause": "行动阶段：总威力+2。如果你本回合每赢得一场战斗，获得2战果。",
+          "activation": {
+            "phase": "action",
+            "opens": "controller_action_window"
+          },
+          "creates": [
+            {
+              "type": "create_modifier",
+              "modifier": {
+                "type": "power_bonus",
+                "operation": "add",
+                "aggregate": "total",
+                "scope": {
+                  "subject": "controller"
+                },
+                "amount": 2,
+                "duration": "this_round"
+              }
+            }
+          ],
+          "effects": [
+            {
+              "type": "record_master_directive",
+              "directive": "command_spell_victory_vp"
+            },
+            {
+              "type": "adjust_command_seals",
+              "amount": -1,
+              "directive": "spend_command_spell"
+            }
+          ],
+          "execution": {
+            "mode": "automatic"
+          }
+        },
+        {
+          "id": "command-spell.free-move",
+          "kind": "phase_action",
+          "printedClause": "行动阶段：从新都或深山町移动至任意位置，无视交战状态。",
+          "activation": {
+            "phase": "action",
+            "opens": "controller_action_window"
+          },
+          "targets": [
+            {
+              "id": "destination",
+              "type": "location",
+              "count": 1,
+              "constraints": [
+                {
+                  "type": "any_enabled_location"
+                },
+                {
+                  "type": "from_location_in",
+                  "locationIds": [
+                    "shinto",
+                    "miyama_town"
+                  ]
+                },
+                {
+                  "type": "ignore_engagement"
+                }
+              ]
+            }
+          ],
+          "effects": [
+            {
+              "type": "move_player",
+              "to": "destination"
+            },
+            {
+              "type": "adjust_command_seals",
+              "amount": -1,
+              "directive": "spend_command_spell"
+            }
+          ],
+          "execution": {
+            "mode": "automatic"
+          }
+        }
+      ],
+      "owner": {
+        "type": "master",
+        "id": "master.tokiomi"
+      },
+      "source": {
+        "htmPath": "chm-extract/远坂时臣.htm",
+        "imagePath": "apps/client/public/assets/fd/real/chm-used/masters/master-tokiomi/06.png",
+        "imageIndex": 6,
+        "imageSha256": "e8b48727f6c1a8b230b736b2da4ec1036bc37d216629917eac67f87bd5048334",
+        "reviewedAgainstImage": true
+      }
+    },
+    {
+      "id": "master.tokiomi.skill.ascension",
+      "name": "赫须绅士的令印",
+      "source": {
+        "htmPath": "chm-extract/远坂时臣.htm",
+        "imagePath": "apps/client/public/assets/fd/real/chm-used/masters/master-tokiomi/07.png",
+        "imageIndex": 7,
+        "imageSha256": "b28d90adb8073b85e16cf5ece2008a43ea0705ce50f07edfedc9fc6cfc9d1532",
+        "reviewedAgainstImage": true
+      },
+      "cardType": "master_skill",
+      "owner": {
+        "type": "master",
+        "id": "master.tokiomi"
+      },
+      "initialPlacement": "outside_game",
+      "printedText": "【火炎弹】+2魔力消耗与威力。【燃烧】印记更改为-3合计威力且移除时需额外花费2点魔力。",
+      "cardFace": {},
+      "playTiming": {
+        "mode": "ability_only"
+      },
+      "playRequirements": [],
+      "abilities": [
+        {
+          "id": "tokiomi.ascension.crest",
+          "kind": "passive",
+          "printedClause": "【火炎弹】+2魔力消耗与威力。【燃烧】印记更改为-3合计威力且移除时需额外花费2点魔力。",
+          "activation": {
+            "trigger": "while_active"
+          },
+          "effects": [
+            {
+              "type": "tokiomi_burn_upgrade",
+              "costBonus": 2,
+              "powerBonus": 2,
+              "penaltyPerMark": 3,
+              "removeManaCost": 2
+            }
+          ],
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        }
+      ],
+      "ascensionSkill": true
+    }
+  ]
+}

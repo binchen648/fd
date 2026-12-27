@@ -35,13 +35,14 @@ afterEach(() => {
   for (const db of dbs.splice(0)) db.close();
 });
 
-function loadRoom(seed = 20260907,randomizeInitialSeats = false) {
+function loadRoom(seed = 20260907,randomizeInitialSeats = false,completeOpeningAtGenesis = false) {
   const host = 'only-human', generation = 'generation-one', roomId = 'native-do-probe';
   const persistenceSecret = createOpponentCloseToOnePersistenceSecret();
   const config = {
     roomId, hostClientId: host, seed, manualAiSteps: true, emptySeats: true, ...(randomizeInitialSeats ? {randomizeInitialSeats:true} : {}),
     autoSkipAiHostDirectives: true, soloDefaultAiConfig: { difficulty: 'standard' as const }, persistenceSecret,
-    startingMasterIds: ['master.kayneth','master.waver','master.irisviel','master.kiritsugu','master.olga-marie','master.maiya','master.gatou'],
+    // Isolated later-phase probes must open without an outstanding mandatory Kiritsugu choice.
+    startingMasterIds: ['master.kayneth','master.waver','master.irisviel',completeOpeningAtGenesis?'master.sieg':'master.kiritsugu','master.olga-marie','master.maiya','master.gatou'],
     startingServantIds: ['servant.artoriac','servant.drake','servant.artoria-alt','servant.achilles','servant.tomoe','servant.kintoki','servant.ereshkigal'],
   };
   const room = createMatchRoom(config);
@@ -161,7 +162,8 @@ describe('private local incremental runtime adapter', () => {
   }, 45_000);
 
   it('quarantines a post-transaction head mismatch without publishing or acknowledging', () => {
-    const { room, host, config, generation, watcher, store, key, storage } = loadRoom();
+    const { room, host, config, generation, watcher, store, key, storage } = loadRoom(20260907, false, true);
+    expect(room.session!.state.abilityRuntime!.openingDeckMembership?.status).toBe('finalized');
     const rt = room.session!.state.abilityRuntime!;
     const state = room.session!.state;
     state.round.activePhase = 'action'; state.round.prioritySeat = 1;
@@ -282,12 +284,13 @@ describe('private local incremental runtime adapter', () => {
   });
 
   function exerciseNativePending(hotProbeOnly: boolean) {
-    const { host, config, generation, watcher, db, store, key, storage } = loadRoom();
+    const { host, config, generation, watcher, db, store, key, storage } = loadRoom(20260907, false, true);
     // Replace the roster only in this fixture, before creating a production Session.
     const real = createMatchRoom({ ...config, preserveRosterOrder: true, startingServantIds: ['servant.astolfo', ...config.startingServantIds.slice(1)] });
     real.manageBotSeat(host, 'fill_all');
     const reader = real.joinRoom({ clientId: watcher.id, displayName: 'Observer', role: 'spectator' });
     real.startMatch(host);
+    expect(real.session!.state.abilityRuntime!.openingDeckMembership?.status).toBe('finalized');
     const s = real.session!;
     // Use the genuine Astolfo action while keeping the initial history bounded.
     // It only exercises Phase 1 authority/sealing, not all combat setup UX.
@@ -532,4 +535,73 @@ describe('native Baghdad Battery cancellation at the cold DO boundary', () => {
     expect(coldAgain.session!.state.abilityRuntime!.pendingDecision).toBeUndefined();
     for (const id of viewers) expect(coldAgain.getProjection(id).match!.logs.some(l => cancelledIds.includes(l.id))).toBe(false);
   }, 30_000);
+});
+
+describe('private opening deck membership at native SQLite DO cold boundaries',()=>{
+  it('persists a real pending opening and freezes the selected physical roster once after cold recovery',()=>{
+    const roomId='opening-membership-native-cold-probe', host='membership-host', other='membership-other';
+    const generation='membership-generation-one';
+    const config={
+      roomId,hostClientId:host,seed:73,preserveRosterOrder:true,manualAiSteps:true,emptySeats:true,
+      autoSkipAiHostDirectives:true,soloDefaultAiConfig:{difficulty:'standard' as const},
+      persistenceSecret:createOpponentCloseToOnePersistenceSecret(),
+      startingMasterIds:['master.kiritsugu','master.kuzuki','master.waver','master.irisviel','master.olga-marie','master.maiya','master.gatou'],
+      startingServantIds:['servant.artoriac','servant.drake','servant.artoria-alt','servant.achilles','servant.tomoe','servant.kintoki','servant.ereshkigal'],
+    };
+    const room=createMatchRoom({ ...config, startingMasterIds: config.startingMasterIds, startingServantIds: config.startingServantIds });
+    room.selectSeat(host,1);
+    const opponent=room.joinRoom({clientId:other,displayName:'Other',role:'player'});
+    room.selectSeat(other,2);
+    room.manageBotSeat(host,'fill_all');
+    const watcher=room.joinRoom({clientId:'membership-watcher',displayName:'Watcher',role:'spectator'});
+    room.startMatch(host);
+    const db=new DatabaseSync(':memory:');dbs.push(db);
+    const storage=sqliteStorage(db),key=new Uint8Array(32).fill(17);
+    const store=new DurableRoomStore(storage,key,roomId);
+    DoIncrementalRoomAdapter.initialize(room,store,generation);
+    const viewers=[host,other,watcher.id] as const;
+    const tokens=[room.getIssuedCredential(host),opponent.reconnectToken,watcher.reconnectToken];
+    const wire=(view:RoomView)=>JSON.parse(JSON.stringify(view));
+    const before= viewers.map(id=>wire(room.getProjection(id)));
+    expect(room.session!.state.abilityRuntime!.openingDeckMembership).toMatchObject({status:'pending'});
+    expect(room.session!.state.abilityRuntime!.pendingDecision?.context.abilityId).toBe('magus-killer.setup');
+    for(const view of before) expect(JSON.stringify(view)).not.toContain('openingDeckMembership');
+
+    // Independent room/service instance with the same authenticated SQLite archive.
+    const cold=createMatchRoom({ ...config, startingMasterIds: config.startingMasterIds, startingServantIds: config.startingServantIds });
+    const reopened=DoIncrementalRoomAdapter.open(cold,new DurableRoomStore(storage,key,roomId),generation,
+      new DoArchiveReader(storage,key,roomId));
+    expect(cold.session!.state.abilityRuntime!.openingDeckMembership).toEqual({status:'pending',version:1});
+    expect(viewers.map((id,i)=>wire(reopened.project(generation,id,tokens[i]!)))).toEqual(before);
+    const offer=cold.getProjection(host).match!.view.legalActions.find(a=>a.type==='choose_target');
+    expect(offer?.type).toBe('choose_target');
+    if(offer?.type!=='choose_target') throw Error('expected real opening choice');
+    const chosen=offer.candidates[0]!;
+    const request={generation,clientId:host,reconnectToken:tokens[0]!,requestId:'membership-real-opening',
+      expectedRevision:cold.session!.state.abilityRuntime!.revision,
+      action:{kind:'command' as const,command:{type:'choose_target' as const,decisionId:offer.decisionId,selectedIds:[chosen]}}};
+    const completed=reopened.submit(request);
+    const frozen=cold.session!.state.abilityRuntime!.openingDeckMembership;
+    expect(frozen?.status).toBe('finalized');
+    if(frozen?.status!=='finalized')throw Error('membership not frozen before real opening draw');
+    expect(frozen.membersByPlayer.p1).toContain(chosen);
+    expect(frozen.membersByPlayer.p2).toHaveLength(14);
+    expect(frozen.membersByPlayer.p2).toEqual(expect.arrayContaining(cold.session!.state.cards
+      .filter(c=>c.ownerPlayerId==='p2'&&c.definitionId==='master.kuzuki.deck.snake').map(c=>c.instanceId)));
+    const after=viewers.map(id=>wire(cold.getProjection(id)));
+    for(const view of after) {
+      const serialized=JSON.stringify(view);
+      expect(serialized).not.toContain('openingDeckMembership');
+      expect(serialized).not.toContain('membersByPlayer');
+      expect(serialized).not.toContain(frozen.witness.digest);
+    }
+
+    const coldAgain=createMatchRoom({ ...config, startingMasterIds: config.startingMasterIds, startingServantIds: config.startingServantIds });
+    const final=DoIncrementalRoomAdapter.open(coldAgain,new DurableRoomStore(storage,key,roomId),generation,
+      new DoArchiveReader(storage,key,roomId));
+    expect(coldAgain.session!.state.abilityRuntime!.openingDeckMembership).toEqual(frozen);
+    expect(viewers.map((id,i)=>wire(final.project(generation,id,tokens[i]!)))).toEqual(after);
+    expect(final.submit(request)).toEqual({...completed,duplicate:true});
+    expect(coldAgain.session!.state.abilityRuntime!.openingDeckMembership).toEqual(frozen);
+  },30_000);
 });

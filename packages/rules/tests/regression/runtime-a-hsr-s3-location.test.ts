@@ -84,6 +84,10 @@ function setupSession(
   const session = createMatchSession({
     restorePackKind: 'trusted_authoring_fixture',
     seed: 20261125,
+    preserveRosterOrder: true,
+    // Freeze the pre-expansion seed: Fiore's native initial movement lock is not under test.
+    startingMasterIds: ['master.chaos','master.shinji','master.peperoncino','master.sieg','master.sakura','master.shirou-emiya','master.fujino'],
+    startingServantIds: ['servant.hokusai','servant.diarmuid','servant.artoria-alt','servant.mordred','servant.bedivere','servant.benkei','servant.emiya-alt'],
     humanPlayerId: 'p1',
     humanPlayerIds: ['p1', 'p2'],
   });

@@ -676,3 +676,42 @@ it('projects Kuzuki’s authentic four images and two additional physical Snakes
     expect(view.ownDeckComposition?.entries.some(e=>e.label==='蛇')).not.toBe(true);
   }
 });
+
+it('renders Tokiomi’s eight verified originals, public tools, Fire Blast and solely the owner’s Shakespeare Crest preview',()=>{
+  const id='master.tokiomi', base='/assets/fd/real/chm-used/masters/master-tokiomi/';
+  expect(approvedAuthoringMasterIds).toContain(id);
+  const face=(suffix:string)=>resolveCardImageUrl({definitionId:id+'.'+suffix});
+  const urls=[resolveEntityImageUrl('master',id),face('skill.fire-blast'),face('tool.silver-sword'),face('tool.grimoire'),
+    face('tool.gem'),face('tool.mana-meter'),face('command-spell'),face('skill.ascension')];
+  expect(urls).toEqual(Array.from({length:8},(_,i)=>base+String(i).padStart(2,'0')+'.png'));
+  expect([face('overview'),face('skill.elementalist'),face('skill.teacher')]).toEqual([urls[0],urls[0],urls[0]]);
+  expect(urls.map(url=>createHash('sha256').update(readFileSync(publicAssetFile(url))).digest('hex'))).toEqual([
+    'e5953b0ea4ffdd85355e7ee3b7230adfb3c7d53c38f33d36477a320a5b4b1abd',
+    'c6237bfb39af67583e730d3fbd2b8867a1b9b5600d91d37d40fb691fe211333c',
+    '1576294a5bd1d4ad0241bd1125b5c49683d2839c0dfe334d71d910f5317ec517',
+    '9d14ea48f232159e1627061eb8f639a0ea007ed636a6767ee28255421de10974',
+    '74948f2201ec22a775fb92a7ef73d02f0b063a99873fbb449997eddd573871e7',
+    '37dadc35e5aa1c2ebd17eb761d3373d141fa9d32a2728ee0d846594d7db2e137',
+    'e8b48727f6c1a8b230b736b2da4ec1036bc37d216629917eac67f87bd5048334',
+    'b28d90adb8073b85e16cf5ece2008a43ea0705ce50f07edfedc9fc6cfc9d1532',
+  ]);
+  const room=createMatchSession({seed:17,preserveRosterOrder:true,humanPlayerIds:['p1','p2','p3','p4','p5','p6','p7'],
+    startingMasterIds:[id,'master.waver','master.celenike','master.dan','master.caren','master.bazett','master.fujino'],
+    startingServantIds:['servant.shakespeare','servant.drake','servant.achilles','servant.tomoe','servant.kintoki','servant.jeanne','servant.medea']});
+  const added=room.state.cards.filter(c=>c.definitionId===id+'.skill.fire-blast'||c.definitionId.startsWith(id+'.tool.'));
+  expect(added).toHaveLength(5);
+  const original=room.state.cards.find(c=>c.definitionId===id+'.skill.fire-blast')!;
+  expect(original.zone).toBe('skill');
+  const own=room.projectToClientState('p1');expect(own.ownAscensionPreview).toMatchObject({definitionId:id+'.skill.ascension'});
+  expect(projectSevenAuthoringSessionFixture(room,'p1').self.ownAscensionPreview).toMatchObject({imageUrl:urls[7]});
+  for(const who of ['p1','p2','spectator']){
+    const view=room.projectToClientState(who);
+    for(const c of added){
+      const physical=view.view.cards.find(row=>row.instanceId===c.instanceId);
+      expect(physical).toMatchObject({definitionId:c.definitionId,zone:c.zone,publiclyVisible:true});
+      expect(resolveCardImageUrl({definitionId:physical!.definitionId!})).toBe(face(c.definitionId.slice((id+'.').length)));
+    }
+    expect(view.view.cards.some(c=>c.definitionId===id+'.skill.ascension')).toBe(false);
+    if(who!=='p1')expect(view.ownAscensionPreview?.definitionId).not.toBe(id+'.skill.ascension');
+  }
+});

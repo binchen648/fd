@@ -150,7 +150,8 @@
     "data/authoring/masters/master.goredolf.json",
     "data/authoring/masters/master.ryuunosuke.json",
     "data/authoring/masters/master.shirou-emiya.json",
-    "data/authoring/masters/master.kuzuki.playtest.json"
+    "data/authoring/masters/master.kuzuki.playtest.json",
+    "data/authoring/masters/master.tokiomi.json"
   ],
   "authoringMasterSupportFiles": [],
   "eventSetFiles": [
