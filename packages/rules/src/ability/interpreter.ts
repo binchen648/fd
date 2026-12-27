@@ -883,9 +883,17 @@ function attacksDeclaredThisRound(s: GameState, playerId: string): number {
   if (r.playRulesVersion === 'legacy-v0') return legacyAttackAreaCardsPlayedThisRound(s, playerId);
   return r.playCounters?.round === s.round.roundNumber ? r.playCounters.attacksDeclaredByPlayer[playerId] ?? 0 : 0;
 }
-function attackPlayAllowance(s: GameState, playerId: string): number {
+/** Split the ordinary quota from voluntary extra ordinary plays at the same read point.
+ * Additional-play cards still use isExemptFromAttackPlayLimit, not either quota. */
+function attackPlayQuota(s: GameState, playerId: string) {
   const normalAttackCount = runtime(s).playRulesVersion === 'legacy-v0' ? 1 : 2;
-  return normalAttackCount + extraAttackPlayAllowance(s, playerId) + persistentExtraAttackAllowance(s, playerId) + optionalRoundPlays(s, playerId) + (hasSakuraCorruptedChalice(s,playerId)?1:0);
+  const ordinary = normalAttackCount + extraAttackPlayAllowance(s, playerId);
+  const optional = persistentExtraAttackAllowance(s, playerId) + optionalRoundPlays(s, playerId) + (hasSakuraCorruptedChalice(s,playerId)?1:0);
+  return { ordinary, optional };
+}
+function attackPlayAllowance(s: GameState, playerId: string): number {
+  const { ordinary, optional } = attackPlayQuota(s, playerId);
+  return ordinary + optional;
 }
 function attackPlayLimitReached(s: GameState, playerId: string, sourceId: string, ignoreStaged = false): boolean {
   if (!entersAttackArea(s, sourceId) || isExemptFromAttackPlayLimit(s, sourceId)) return false;
@@ -8552,8 +8560,9 @@ function regularAttackPlanContext(s: GameState, playerId: string) {
   const mana = player(s, playerId).mana;
   const battlefield = isBattlefield(s, player(s, playerId).locationId);
   const requireFaceUp = battlefield && !allHandFaceUpForbiddenByEffect(s, playerId) && !idleRestAllDarkAllowed(s,playerId);
-  const allowance = Math.max(0, attackPlayAllowance(s, playerId) - attacksDeclaredThisRound(s, playerId));
-  return { groups, handGroups, mana, requireFaceUp, allowance, optional: optionalRoundPlays(s, playerId) + (hasSakuraCorruptedChalice(s,playerId) ? 1 : 0) };
+  const { ordinary, optional } = attackPlayQuota(s, playerId);
+  const allowance = Math.max(0, ordinary + optional - attacksDeclaredThisRound(s, playerId));
+  return { groups, handGroups, mana, requireFaceUp, allowance, optional };
 }
 function regularAttackPlan(s: GameState, playerId: string, required: PlayCardAction[] = [], exact = false,
   planContext = regularAttackPlanContext(s, playerId)): PlayCardAction[] | undefined {
