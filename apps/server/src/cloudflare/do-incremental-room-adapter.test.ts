@@ -1,3 +1,4 @@
+import { historicalFixtureRoster } from '../../../../e2e/support/fixed-roster-fixture';
 import { DatabaseSync } from 'node:sqlite';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createMatchRoom } from '@fd/rules/match-room';
@@ -548,7 +549,7 @@ describe('private opening deck membership at native SQLite DO cold boundaries',(
       startingMasterIds:['master.kiritsugu','master.kuzuki','master.waver','master.irisviel','master.olga-marie','master.maiya','master.gatou'],
       startingServantIds:['servant.artoriac','servant.drake','servant.artoria-alt','servant.achilles','servant.tomoe','servant.kintoki','servant.ereshkigal'],
     };
-    const room=createMatchRoom(config);
+    const room=createMatchRoom(historicalFixtureRoster(config));
     room.selectSeat(host,1);
     const opponent=room.joinRoom({clientId:other,displayName:'Other',role:'player'});
     room.selectSeat(other,2);
@@ -568,7 +569,7 @@ describe('private opening deck membership at native SQLite DO cold boundaries',(
     for(const view of before) expect(JSON.stringify(view)).not.toContain('openingDeckMembership');
 
     // Independent room/service instance with the same authenticated SQLite archive.
-    const cold=createMatchRoom(config);
+    const cold=createMatchRoom(historicalFixtureRoster(config));
     const reopened=DoIncrementalRoomAdapter.open(cold,new DurableRoomStore(storage,key,roomId),generation,
       new DoArchiveReader(storage,key,roomId));
     expect(cold.session!.state.abilityRuntime!.openingDeckMembership).toEqual({status:'pending',version:1});
@@ -596,7 +597,7 @@ describe('private opening deck membership at native SQLite DO cold boundaries',(
       expect(serialized).not.toContain(frozen.witness.digest);
     }
 
-    const coldAgain=createMatchRoom(config);
+    const coldAgain=createMatchRoom(historicalFixtureRoster(config));
     const final=DoIncrementalRoomAdapter.open(coldAgain,new DurableRoomStore(storage,key,roomId),generation,
       new DoArchiveReader(storage,key,roomId));
     expect(coldAgain.session!.state.abilityRuntime!.openingDeckMembership).toEqual(frozen);

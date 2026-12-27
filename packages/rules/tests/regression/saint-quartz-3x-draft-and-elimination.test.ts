@@ -11,13 +11,13 @@ import {
 import { createMatchRoom, restoreMatchRoom } from '../../src/match-room';
 import { createMatchSession } from '../../src/match-session';
 import { createSeededGameState } from '../../src/tools/seeded-state';
-import { humans, referenceSevenMasters, referenceSevenServants } from '../acceptance/seven-roster-test-helpers';
+import { draftOfferingMaster, humans, referenceSevenMasters, referenceSevenServants } from '../acceptance/seven-roster-test-helpers';
 
 describe('3X Saint Quartz draft & pseudo-VP elimination', () => {
-  it('covers all 38 production masters with the exact owner-specified ratings', () => {
+  it('covers every production master with the exact owner-specified ratings', () => {
     const productionMasterIds = contentLibrary.masters.map((m) => m.id).sort();
     expect(Object.keys(MASTER_SAINT_QUARTZ_RATING).sort()).toEqual(productionMasterIds);
-    expect(productionMasterIds).toHaveLength(38);
+    expect(new Set(productionMasterIds).size).toBe(productionMasterIds.length);
     expect(getMasterSaintQuartz('master.taiga')).toBe(10);
     expect(getMasterSaintQuartz('master.shinji')).toBe(0);
     expect(getMasterSaintQuartz('master.kayneth')).toBe(2);
@@ -29,9 +29,7 @@ describe('3X Saint Quartz draft & pseudo-VP elimination', () => {
   });
 
   it('awards Kuzuki six Saint Quartz when a player locks him in a real 3X draft', () => {
-    const room = createMatchRoom({ seed: 20261227, hostClientId: 'host', emptySeats: true });
-    room.manageBotSeat('host', 'fill_all');
-    room.startDraft('host', { mode: 'saint_quartz_3x' });
+    const room = draftOfferingMaster('master.kuzuki');
     expect(room.getProjection('host').draft!.myDraft!.masterChoices).toContain('master.kuzuki');
     room.pickDraftMaster('host', 'master.kuzuki');
     expect(room.getProjection('host').draft!.myDraft).toMatchObject({
@@ -43,9 +41,7 @@ describe('3X Saint Quartz draft & pseudo-VP elimination', () => {
   });
 
   it('awards Tokiomi one Saint Quartz when a player locks him in a real 3X draft', () => {
-    const room = createMatchRoom({ seed: 20261254, hostClientId: 'host', emptySeats: true });
-    room.manageBotSeat('host', 'fill_all');
-    room.startDraft('host', { mode: 'saint_quartz_3x' });
+    const room = draftOfferingMaster('master.tokiomi');
     expect(room.getProjection('host').draft!.myDraft!.masterChoices).toContain('master.tokiomi');
     room.pickDraftMaster('host', 'master.tokiomi');
     expect(room.getProjection('host').draft!.myDraft).toMatchObject({

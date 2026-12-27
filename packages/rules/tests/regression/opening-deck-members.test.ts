@@ -14,8 +14,8 @@ const normalDeckIds = (s: Session, playerId: string) => s.state.cards.filter(c =
   c.controllerPlayerId === playerId && (c.zone === 'deck' || c.zone === 'hand')).map(c => c.instanceId).sort();
 function membership(s: Session) { return s.state.abilityRuntime!.openingDeckMembership; }
 function newRoom(options: Parameters<typeof createMatchSession>[0] = {}) {
-  return createMatchSession({ ...auth, seed: 17, startingMasterIds: masters, startingServantIds: servants,
-    preserveRosterOrder: true, manualAiSteps: true, humanPlayerIds: humans, ...options });
+  return createMatchSession({ ...auth, seed: 17, preserveRosterOrder: true, manualAiSteps: true, humanPlayerIds: humans, ...options,
+    startingMasterIds: options.startingMasterIds ?? masters, startingServantIds: options.startingServantIds ?? servants });
 }
 function restore(s: Session) { return restoreMatchSession(JSON.parse(JSON.stringify(s.serializeSession())), auth); }
 

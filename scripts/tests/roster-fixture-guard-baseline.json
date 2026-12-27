@@ -873,14 +873,6 @@
   },
   {
     "file": "apps/server/src/match-server.test.ts",
-    "scope": "match websocket server / preserves DR-P01 authority through raw WS rejection, replay and authenticated durable restore",
-    "category": "unfixed-roster",
-    "expression": "hub . createRoom ( { roomId : 'dr-p01-transport' , hostClientId : 'host' , seed : 20260904 } )",
-    "count": 1,
-    "baselineLine": 241
-  },
-  {
-    "file": "apps/server/src/match-server.test.ts",
     "scope": "match websocket server / rejects %s reconnect credentials before registration without mutation",
     "category": "unfixed-roster",
     "expression": "serverHandle . hub . createRoom ( { roomId : 'credential-race' , hostClientId : 'host' } )",
@@ -4854,14 +4846,6 @@
     "expression": "new MatchSession ( { seed , humanPlayerIds : [ 'p1' , 'p2' , 'p3' , 'p4' , 'p5' , 'p6' , 'p7' ] , manualAiSteps : true , } )",
     "count": 1,
     "baselineLine": 6
-  },
-  {
-    "file": "packages/rules/tests/regression/saint-quartz-3x-draft-and-elimination.test.ts",
-    "scope": "3X Saint Quartz draft & pseudo-VP elimination / awards Kuzuki six Saint Quartz when a player locks him in a real 3X draft / room",
-    "category": "unfixed-roster",
-    "expression": "createMatchRoom ( { seed : 20261241 , hostClientId : 'host' , emptySeats : true } )",
-    "count": 1,
-    "baselineLine": 31
   },
   {
     "file": "packages/rules/tests/regression/saint-quartz-3x-draft-and-elimination.test.ts",

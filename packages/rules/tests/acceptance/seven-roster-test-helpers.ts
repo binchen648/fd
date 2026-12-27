@@ -1,5 +1,5 @@
 import { historicalFixtureRoster, finishOpeningSession } from '../../../../e2e/support/fixed-roster-fixture';
-import type { MatchRoomProjection } from '../../src/match-room';
+import { createMatchRoom, type MatchRoom, type MatchRoomProjection } from '../../src/match-room';
 import { chooseFullMatchDecision } from '../../../../e2e/support/full-seven-player-driver';
 import { expect } from 'vitest';
 import { createMatchSession } from '../../src/match-session';
@@ -34,6 +34,16 @@ export function createRandomRosterSession(options?: Parameters<typeof createMatc
   return createMatchSession(options);
 }
 
+/** Intentionally random production draft: find an actually offered master, never mock the choices. */
+export function draftOfferingMaster(masterId: string, seedStart = 20261227): MatchRoom {
+  for (let offset = 0; offset < 256; offset++) {
+    const room = createMatchRoom({ seed: seedStart + offset, hostClientId: 'host', emptySeats: true });
+    room.manageBotSeat('host', 'fill_all');
+    room.startDraft('host', { mode: 'saint_quartz_3x' });
+    if (room.getProjection('host').draft?.myDraft?.masterChoices.includes(masterId)) return room;
+  }
+  throw new Error('No real 3X draft offered ' + masterId + ' within 256 fixed seeds');
+}
 export function createPostOpeningSession(options?: Parameters<typeof createMatchSession>[0]) {
   const session = createMatchSession({ ...options, startingMasterIds: options?.startingMasterIds ?? referenceSevenMasters, startingServantIds: options?.startingServantIds ?? referenceSevenServants });
   finishOpening(session);

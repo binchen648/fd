@@ -1,3 +1,4 @@
+import { historicalFixtureRoster } from '../../../../e2e/support/fixed-roster-fixture';
 import { DatabaseSync } from 'node:sqlite';
 import { expect, it } from 'vitest';
 
@@ -28,7 +29,7 @@ it('cold reopens paid Grimoire in SQLite; exact private original membership and 
     startingMasterIds:['master.tokiomi','master.waver','master.celenike','master.dan','master.caren','master.bazett','master.fujino'],
     startingServantIds:['servant.artoriac','servant.drake','servant.achilles','servant.tomoe','servant.kintoki','servant.jeanne','servant.medea'],
   };
-  const room=createMatchRoom(config);
+  const room=createMatchRoom(historicalFixtureRoster(config));
   for(const [index,id] of seats.entries()){
     if(index>0)room.joinRoom({clientId:id,displayName:id,role:'player'});
     room.selectSeat(id,index+1);
@@ -59,7 +60,7 @@ it('cold reopens paid Grimoire in SQLite; exact private original membership and 
       return choice;
     };
     const reopen=()=>{
-      const cold=createMatchRoom(config);
+      const cold=createMatchRoom(historicalFixtureRoster(config));
       const coldStore=new DurableRoomStore(storage,key,roomId);
       const service=DoIncrementalRoomAdapter.open(cold,coldStore,generation,new DoArchiveReader(storage,key,roomId));
       return {cold,service};
@@ -197,7 +198,7 @@ it('persists an actual committed double-dark Burn opportunity through SQLite col
     eventPoolId:'event-set.midsummer',autoSkipAiHostDirectives:true,persistenceSecret:createOpponentCloseToOnePersistenceSecret(),
     startingMasterIds:['master.tokiomi','master.waver','master.celenike','master.dan','master.caren','master.bazett','master.fujino'],
     startingServantIds:['servant.shakespeare','servant.drake','servant.achilles','servant.tomoe','servant.kintoki','servant.jeanne','servant.medea']};
-  const room=createMatchRoom(config);
+  const room=createMatchRoom(historicalFixtureRoster(config));
   for(const [i,id] of seats.entries()){if(i)room.joinRoom({clientId:id,displayName:id,role:'player'});room.selectSeat(id,i+1);}
   const observer=room.joinRoom({clientId:'burn-observer',displayName:'Observer',role:'spectator'});
   room.startMatch(host);
@@ -280,7 +281,7 @@ it('persists an actual committed double-dark Burn opportunity through SQLite col
       expect(other.match.view.pendingDecision).toBeUndefined();expect(other.match.interactionWindows).toEqual([]);
       for(const c of pair)expect(JSON.stringify(other)).not.toContain(JSON.stringify(c.instanceId));
     }
-    const cold=createMatchRoom(config),reopened=DoIncrementalRoomAdapter.open(cold,new DurableRoomStore(storage,key,roomId),
+    const cold=createMatchRoom(historicalFixtureRoster(config)),reopened=DoIncrementalRoomAdapter.open(cold,new DurableRoomStore(storage,key,roomId),
       generation,new DoArchiveReader(storage,key,roomId));
     expect(ids.map((id,i)=>wire(reopened.project(generation,id,credentials[i]!)))).toEqual(before);
     expect(reopened.submit(confirm)).toEqual({...committed,duplicate:true});
@@ -291,7 +292,7 @@ it('persists an actual committed double-dark Burn opportunity through SQLite col
     expect(reopened.submit(payment)).toEqual({...completed,duplicate:true});
     expect(cold.session!.state.players.find(p=>p.id==='p2')!.mana).toBe(priorMana-2);expect(marks(cold)).toBe(0);
     expect(cold.session!.state.abilityRuntime!.events.filter(e=>e.type==='tokiomi_burn_v1_settled')).toHaveLength(1);
-    const final=createMatchRoom(config),again=DoIncrementalRoomAdapter.open(final,new DurableRoomStore(storage,key,roomId),
+    const final=createMatchRoom(historicalFixtureRoster(config)),again=DoIncrementalRoomAdapter.open(final,new DurableRoomStore(storage,key,roomId),
       generation,new DoArchiveReader(storage,key,roomId));
     expect(again.submit(payment)).toEqual({...completed,duplicate:true});
     expect(final.session!.state.abilityRuntime!.events).toEqual(cold.session!.state.abilityRuntime!.events);
