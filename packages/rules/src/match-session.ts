@@ -7353,6 +7353,7 @@ export class MatchSession {
       if (cardState?.attributeOverrideExpiresAtRound === this.state.round.roundNumber) {
         delete cardState.attributeOverrides;
         delete cardState.attributeOverrideExpiresAtRound;
+        delete cardState.avalonGrantedAttribute;
       }
       if (cardState?.colorTokenExpiresAtRound === this.state.round.roundNumber) {
         delete cardState.colorTokenAttribute;

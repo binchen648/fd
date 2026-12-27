@@ -186,6 +186,7 @@ describe('Hokusai color token Group B: Morgan Avalon (3A), Caules Ascension (4A)
     expect(morganCurrentActivatedNoblePhantasms(restored.state, p1.id, () => false)).toEqual(
       expect.arrayContaining([{ id: strBasic.instanceId, basis: 'avalon' }]),
     );
+    restored.state.abilityRuntime!.attackPlayFacts!.pop();
 
     // Ruling 3A self-recursion guard: dye Morgan S2 to 宝具 (condition '魔术' -> '宝具').
     // magBasic only had 宝具 from Avalon itself, so excluding avalonGrantedAttribute disqualifies it cleanly.
@@ -205,7 +206,7 @@ describe('Hokusai color token Group B: Morgan Avalon (3A), Caules Ascension (4A)
     // printedNp inherently has 宝具 -> still qualifies when S2 is dyed to 宝具
     expect(morganAvalonQualifyingAttack(restored.state, printedNp.instanceId)).toBe(true);
 
-    // Validate Morgan Ideal removal history accepts dyed-魔术 card removed with basis:'avalon'
+    // Validate Morgan Ideal removal history accepts dyed-魔术 card removed with basis:'avalon' (has card-level qualification witness)
     const round = restored.state.round.roundNumber;
     const ideal = restored.state.cards.find(c => c.ownerPlayerId === p1.id && c.definitionId === 'servant.morgan.skill.sc-morgan-1')!;
     const battleId = `battle:${round}:miyama_town`;
@@ -229,6 +230,116 @@ describe('Hokusai color token Group B: Morgan Avalon (3A), Caules Ascension (4A)
       },
     });
     expect(validateMorganIdealRemovalHistory(restored.state)).toBe(true);
+    restored.logs = [];
+    restored.replay = [];
+    restored.replaySnapshots = [];
+    restored.battleHistory = [];
+    expect(() => restoreMatchSession(JSON.parse(JSON.stringify(restored.serializeSession())))).not.toThrow();
+
+    // Negative counterexample: a non-魔术 printed card WITHOUT card-level Avalon qualification witness MUST be rejected
+    // even though Morgan paid a command spell this round!
+    const forgedStr = {
+      instanceId: `${p1.id}-forged-str`,
+      definitionId: 'basic.strength.2',
+      zone: 'removed_from_game' as const,
+      ownerPlayerId: p1.id,
+      controllerPlayerId: p1.id,
+      visibility: { scope: 'public' as const },
+    };
+    restored.state.cards.push(forgedStr);
+    writeMorganIdealRemoval(restored.state, {
+      type: MORGAN_IDEAL_RECEIPT,
+      playerId: p1.id,
+      sourceCardId: ideal.instanceId,
+      abilityId: MORGAN_IDEAL_MARKER,
+      cardInstanceId: forgedStr.instanceId,
+      battleId,
+      battlefieldId: 'miyama_town',
+      battlePhaseResolutionId: `battle-phase:${round}`,
+      resultId,
+      triggerEventId,
+      details: {
+        basis: 'avalon',
+        round: String(round),
+        definitionId: forgedStr.definitionId,
+      },
+    });
+    expect(validateMorganIdealRemovalHistory(restored.state)).toBe(false);
+    expect(() => restoreMatchSession(JSON.parse(JSON.stringify(restored.serializeSession())))).toThrow();
+  });
+
+  it('3A Morgan Avalon re-dye & round-end cleanup: revokes old 宝具 when re-dyed to 力量 on 远隔操作, and clears avalonGrantedAttribute at round end', () => {
+    const session = createMatchSession({
+      seed: 20261227,
+      preserveRosterOrder: true,
+      startingMasterIds: [...referenceSevenMasters],
+      startingServantIds: [
+        'servant.morgan',
+        'servant.hokusai',
+        'servant.achilles',
+        'servant.ibaraki',
+        'servant.billy',
+        'servant.ozymandias',
+        'servant.suzuka',
+      ],
+      humanPlayerIds: [...humans],
+    });
+    finishOpening(session);
+    clearOpeningForPhase(session, 'advance');
+    const state = session.state;
+    const p1 = state.players[0]!;
+    state.round.prioritySeat = p1.seat;
+    p1.locationId = 'miyama_town';
+    p1.commandSpells = 3;
+
+    const s2 = state.cards.find(c => c.ownerPlayerId === p1.id && c.definitionId === 'servant.morgan.skill.sc-morgan-2')!;
+    s2.visibility = { scope: 'public' };
+    state.abilityRuntime!.cardState[s2.instanceId] = {
+      active: true,
+      faceDown: false,
+      playedRound: state.round.roundNumber,
+    };
+    expect(session.dispatchPlayerAction(p1.id, {
+      type: 'activate_ability',
+      cardInstanceId: s2.instanceId,
+      abilityId: 'servant.morgan.skill.sc-morgan-2.advance-veil',
+    }).ok).toBe(true);
+
+    const prep = {
+      instanceId: `${p1.id}-morgan-prep`,
+      definitionId: 'basic.preparation',
+      zone: 'attack_area' as const,
+      ownerPlayerId: p1.id,
+      controllerPlayerId: p1.id,
+      visibility: { scope: 'public' as const },
+    };
+    session.state.cards.push(prep);
+    session.state.abilityRuntime!.cardState[prep.instanceId] = {
+      active: true,
+      faceDown: false,
+      playedRound: session.state.round.roundNumber,
+    };
+    applyMorganAvalonAttackAttributes(session.state, prep.instanceId);
+    expect(session.state.abilityRuntime!.cardState[prep.instanceId]?.avalonGrantedAttribute).toBe('宝具');
+    expect(getEffectiveCardAttributes(session.state, prep.instanceId)).toEqual(['特殊', '宝具']);
+
+    // Re-dye Morgan S2 from 宝具 to 力量: 远隔操作 remains qualifying, old 宝具 must be revoked and replaced with 力量 only
+    session.state.abilityRuntime!.cardState[s2.instanceId] = {
+      active: true,
+      faceDown: false,
+      playedRound: session.state.round.roundNumber,
+      colorTokenAttribute: '力量',
+      colorTokenExpiresAtRound: session.state.round.roundNumber,
+    };
+    applyMorganAvalonAttackAttributes(session.state, prep.instanceId);
+    expect(session.state.abilityRuntime!.cardState[prep.instanceId]?.avalonGrantedAttribute).toBe('力量');
+    expect(getEffectiveCardAttributes(session.state, prep.instanceId)).toEqual(['特殊', '力量']);
+
+    // Advance to next round -> avalonGrantedAttribute, attributeOverrides, and expiry must all be cleared
+    advanceAbilityPhase(session.state, 'round_start', session.state.round.roundNumber + 1);
+    expect(session.state.abilityRuntime!.cardState[prep.instanceId]?.avalonGrantedAttribute).toBeUndefined();
+    expect(session.state.abilityRuntime!.cardState[prep.instanceId]?.attributeOverrides).toBeUndefined();
+    expect(session.state.abilityRuntime!.cardState[prep.instanceId]?.attributeOverrideExpiresAtRound).toBeUndefined();
   });
 
   it('4A Caules Ascension: +2 power bonus reads Ascension color token, NOT Battery S2 color token, and survives restore', () => {

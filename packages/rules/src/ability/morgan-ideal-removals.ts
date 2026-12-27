@@ -1,5 +1,5 @@
 import { processedKeysWithPrefix, appendProcessedKey, doHasProcessedEvent } from '../do-incremental-capture';
-import { morganAvalonQualifyingAttack, morganAvalonWasPaid } from './morgan-avalon-advance';
+import { hasMorganAvalonCardQualification, morganAvalonQualifyingAttack, morganAvalonWasPaid } from './morgan-avalon-advance';
 import { getEffectiveCardAttributes } from './card-instance-state';
 import { sameColorTokenAttribute } from './color-token';
 import { isTezcatS2SessionSource, TEZCAT_S2_SOURCE_ID } from './tezcat-secret-battle-plan';
@@ -106,7 +106,9 @@ function validJoinedAttack(s: GameState, row: JoinedAttack): boolean {
   return !!c && c.ownerPlayerId === owner && c.definitionId === definitionId && !c.generatedBy &&
     !!source && source.definitionId === TEZCAT_S2_SOURCE_ID && morgan?.servantCardId === 'servant.morgan' &&
     round <= s.round.roundNumber && !!battlefield &&
-    (isPrintedNP(s, definitionId) || morganAvalonWasPaid(s, owner, round));
+    (isPrintedNP(s, definitionId) ||
+      ((isAvalonNPDefinition(s, definitionId) || hasMorganAvalonCardQualification(s, round, owner, id, definitionId)) &&
+        morganAvalonWasPaid(s, owner, round)));
 }
 export function deferMorganJoinedNoblePhantasm(
   s: GameState, battlefield: string, playerId: string, cardId: string, tezcatSourceId: string,
@@ -210,7 +212,10 @@ function validReceipt(s: GameState, event: SafeEvent): boolean {
     card && card.definitionId === event.details?.definitionId &&
     (trustedJoin || residual && isPrintedNP(s, card.definitionId) ||
       originKey === undefined && (event.details?.basis === 'printed' ? isPrintedNP(s, card.definitionId) :
-        event.details?.basis === 'avalon' && morganAvalonWasPaid(s, event.playerId!, round))) &&
+        event.details?.basis === 'avalon' &&
+        (isAvalonNPDefinition(s, card.definitionId) ||
+          hasMorganAvalonCardQualification(s, round, event.playerId!, card.instanceId, card.definitionId)) &&
+        morganAvalonWasPaid(s, event.playerId!, round))) &&
     Number.isSafeInteger(round) && round >= 1 && round <= s.round.roundNumber && String(round) === event.details?.round &&
     event.battlefieldId && event.battleId && event.battlePhaseResolutionId === 'battle-phase:' + round &&
     event.resultId === event.battleId + ':result' && event.triggerEventId === event.resultId + ':win:' + event.playerId);

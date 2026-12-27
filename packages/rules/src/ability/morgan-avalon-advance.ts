@@ -116,6 +116,24 @@ export function morganAvalonSourceCardId(s: GameState, actor: string): string | 
   return receipt && validReceipt(s, receipt) ? receipt.sourceCardId : undefined;
 }
 
+const AVALON_CARD_QUALIFIED_PREFIX = 'morgan-avalon-qualified:';
+function avalonCardQualifiedKey(round: number, actor: string, cardId: string, definitionId: string): string {
+  return AVALON_CARD_QUALIFIED_PREFIX + JSON.stringify([round, actor, cardId, definitionId]);
+}
+
+export function recordMorganAvalonCardQualification(s: GameState, actor: string, cardId: string, definitionId: string): void {
+  const r = s.abilityRuntime;
+  if (!r || !morganAvalonActive(s, actor)) return;
+  const key = avalonCardQualifiedKey(s.round.roundNumber, actor, cardId, definitionId);
+  if (!doHasProcessedEvent(r.processedEvents, key)) appendProcessedKey(r.processedEvents, key);
+}
+
+export function hasMorganAvalonCardQualification(s: GameState, round: number, actor: string, cardId: string, definitionId: string): boolean {
+  const r = s.abilityRuntime;
+  if (!r) return false;
+  return doHasProcessedEvent(r.processedEvents, avalonCardQualifiedKey(round, actor, cardId, definitionId));
+}
+
 export function morganAvalonQualifyingAttack(s:GameState,cardId:string):boolean {
   const r=s.abilityRuntime, c=s.cards.find(c=>c.instanceId===cardId);
   if(!r || !c || c.zone!=='attack_area' || r.cardState[cardId]?.active!==true || r.cardState[cardId]?.faceDown) return false;

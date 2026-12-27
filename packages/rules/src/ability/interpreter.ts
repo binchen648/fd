@@ -115,7 +115,7 @@ import { TEZCAT_S2_ABILITY_ID, isTezcatS2SessionSource, hasTezcatS2OptIn } from 
 import { hasStoryLuck, hasCrownLuck, LUCK_IDS, matchesLuckName, GRANTED_LUCK_TEXT } from './andersen-story';
 import type { RulerSealBinding } from './types';
 import { availableSkadiRunes, claimSkadiRuneUse, hasSkadiRuneUse, SKADI_RUNE_ACTION_COST, skadiRuneUnused } from './skadi-rune-use';
-import { MORGAN_AVALON_ABILITY, MORGAN_AVALON_PAYMENT, MORGAN_ORDINARY_SEAL, morganAvalonActive, morganAvalonPaymentTarget, morganAvalonQualifyingAttack, morganAvalonSealQuote, morganAvalonSourceCardId, recordMorganAvalonPayment } from './morgan-avalon-advance';
+import { MORGAN_AVALON_ABILITY, MORGAN_AVALON_PAYMENT, MORGAN_ORDINARY_SEAL, morganAvalonActive, morganAvalonPaymentTarget, morganAvalonQualifyingAttack, morganAvalonSealQuote, morganAvalonSourceCardId, recordMorganAvalonCardQualification, recordMorganAvalonPayment } from './morgan-avalon-advance';
 import { MORGAN_IDEAL_MARKER, MORGAN_IDEAL_RECEIPT, morganCurrentActivatedNoblePhantasms, morganIdealNativeSource, recordMorganResidualPhysicalPlay, writeMorganIdealRemoval } from './morgan-ideal-removals';
 import { NITO_MAGIC_ABILITY, NITO_MAGIC_CARD, exactNitocrisMagic, NITO_FESTIVAL_ABILITY, nitocrisFestivalVp, nitocrisMode, NITO_RESTORE_ABILITY, NITO_RESTORE_TARGET, nitocrisRestorationRows } from './nitocris-egyptian-magic';
 import { NITOCRIS_SKY_ABILITY, NITOCRIS_SKY_CARD, isExactNitocrisSkyAbility } from './nitocris-sky-immunity';
@@ -3573,25 +3573,26 @@ export function applyMorganAvalonAttackAttributes(s:GameState,sourceId:string):v
   const physical=runtime(s).cardState[sourceId];
   const cardObj=s.cards.find(c=>c.instanceId===sourceId);
   if (!physical || !cardObj) return;
-  if (!morganAvalonQualifyingAttack(s,sourceId)) {
-    if (physical.avalonGrantedAttribute) {
-      const prior=physical.avalonGrantedAttribute;
-      delete physical.avalonGrantedAttribute;
-      if (Array.isArray(physical.attributeOverrides)) {
-        const filtered=physical.attributeOverrides.filter(a=>!sameColorTokenAttribute(a,prior));
-        if (filtered.length) physical.attributeOverrides=filtered;
-        else { delete physical.attributeOverrides; delete physical.attributeOverrideExpiresAtRound; }
-      }
+  const qualified=morganAvalonQualifyingAttack(s,sourceId);
+  const avalonSourceId=qualified ? morganAvalonSourceCardId(s,cardObj.controllerPlayerId) : undefined;
+  const grantedAttr=qualified ? effectiveSourceAttribute(s,avalonSourceId,'宝具') : undefined;
+  if (physical.avalonGrantedAttribute && (!qualified || !grantedAttr || !sameColorTokenAttribute(physical.avalonGrantedAttribute,grantedAttr))) {
+    const prior=physical.avalonGrantedAttribute;
+    delete physical.avalonGrantedAttribute;
+    if (Array.isArray(physical.attributeOverrides)) {
+      const filtered=physical.attributeOverrides.filter(a=>!sameColorTokenAttribute(a,prior));
+      if (filtered.length) physical.attributeOverrides=filtered;
+      else { delete physical.attributeOverrides; delete physical.attributeOverrideExpiresAtRound; }
     }
-    return;
   }
-  const avalonSourceId=morganAvalonSourceCardId(s,cardObj.controllerPlayerId);
-  const grantedAttr=effectiveSourceAttribute(s,avalonSourceId,'宝具');
+  if (!qualified || !grantedAttr) return;
   const attributes=getEffectiveCardAttributes(s,sourceId);
-  if (attributes.some(a=>sameColorTokenAttribute(a,grantedAttr))) return;
-  physical.attributeOverrides=[...attributes,grantedAttr];
-  physical.avalonGrantedAttribute=grantedAttr;
-  physical.attributeOverrideExpiresAtRound=s.round.roundNumber;
+  if (!attributes.some(a=>sameColorTokenAttribute(a,grantedAttr))) {
+    physical.attributeOverrides=[...attributes,grantedAttr];
+    physical.avalonGrantedAttribute=grantedAttr;
+    physical.attributeOverrideExpiresAtRound=s.round.roundNumber;
+  }
+  recordMorganAvalonCardQualification(s,cardObj.controllerPlayerId,cardObj.instanceId,cardObj.definitionId);
 }
 
 function currentPowerModifierContext(s: GameState, source: CardInstance, modifier: OngoingEffect['ruleModifiers'][number]): EffectContext | undefined {
@@ -15076,7 +15077,7 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
       if(physical){
         const next=top?r.pack.cards[top.definitionId]?.cardFace.attributes:undefined;
         if(Array.isArray(next))physical.attributeOverrides=[...next];
-        else delete physical.attributeOverrides;
+        else { delete physical.attributeOverrides; delete physical.avalonGrantedAttribute; }
       }
       if(attrs.length)for(const receiver of s.cards.filter(c=>c.controllerPlayerId===p.id && c.zone==='attack_area' &&
           active(s,c.instanceId) && !r.cardState[c.instanceId]?.faceDown && isAttack(definition(s,c.instanceId)))) {
@@ -18943,9 +18944,11 @@ function applyAlterEgoTransform(s: GameState, ctx: EffectContext, a: AuthoringAb
   if (hasReversalEffect) {
     targetState.reversed = true;
     delete targetState.attributeOverrides;
+    delete targetState.avalonGrantedAttribute;
     if (targetDefinition.cardFace.revealsTrueNameOnReverse === true) reveal(s, ctx.controllerId);
   } else {
     targetState.attributeOverrides = [...attributes!];
+    delete targetState.avalonGrantedAttribute;
     delete targetState.reversed;
   }
   runtime(s).events.push({
