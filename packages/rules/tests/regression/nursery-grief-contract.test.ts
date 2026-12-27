@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { automationTargetMinimum } from '../../src/ai/staged-play-continuation';
 import { referenceSevenMasters } from '../acceptance/seven-roster-test-helpers';
 import { afterKiritsuguSetup } from '../../src/__tests__/kiritsugu-fixture-opening';
 import {
@@ -43,6 +44,44 @@ function createNurserySession() {
 }
 
 describe('servant.nursery Jabberwock Grief contract (Gate B)', () => {
+  it('preserves human Grief cancellation while the projected AI completes the confirmed staged play instead of repeating it', () => {
+    const { session, s, nursery, peer } = createNurserySession();
+    advanceAbilityPhase(s, 'action');
+    s.round.prioritySeat = nursery.seat;
+    for (const p of s.players) {
+      p.locationId = p.id === nursery.id || p.id === peer.id ? 'shinto' : 'miyama_town';
+      p.mana = 20;
+    }
+    initializeActionTurns(s);
+    const jabberwock = s.cards.find(c => c.ownerPlayerId === nursery.id && c.definitionId === NURSERY_JABBERWOCK)!;
+    const basics = s.cards.filter(c => c.ownerPlayerId === nursery.id && ['hand','deck'].includes(c.zone) &&
+      s.abilityRuntime!.pack.cards[c.definitionId]?.cardType === 'basic_attack');
+    expect(basics.length).toBeGreaterThanOrEqual(2);
+    for (const c of basics.slice(0,2)) {
+      c.zone = 'hand';
+      c.visibility = { scope:'owner_only',ownerPlayerId:nursery.id };
+    }
+    expect(session.dispatchPlayerAction(nursery.id,{type:'skip_normal_move'}).ok).toBe(true);
+    expect(session.dispatchPlayerAction(nursery.id,{type:'stage_attack_card',cardInstanceId:jabberwock.instanceId}).ok).toBe(true);
+    expect(session.dispatchPlayerAction(nursery.id,{type:'stage_attack_card',cardInstanceId:basics[0]!.instanceId}).ok).toBe(true);
+    expect(session.dispatchPlayerAction(nursery.id,{type:'confirm_staged_attack'}).ok).toBe(true);
+    const view = session.projectToClientState(nursery.id).view;
+    const offer = view.legalActions.find(a=>a.type==='choose_target')!;
+    expect(offer.min).toBe(0);
+    expect(automationTargetMinimum(view,offer,nursery.id)).toBe(1);
+    expect(automationTargetMinimum({...view,stagedAttacks:[]},offer,nursery.id)).toBe(0);
+    expect(session.dispatchPlayerAction(nursery.id,{type:'choose_target',decisionId:offer.decisionId,selectedIds:[]}).ok).toBe(true);
+    expect(s.abilityRuntime!.pendingDecision).toBeUndefined();
+    expect(session.projectToClientState(nursery.id).view.legalActions.some(a=>a.type==='cancel_staged_attack')).toBe(true);
+    expect(session.dispatchPlayerAction(nursery.id,{type:'confirm_staged_attack'}).ok).toBe(true);
+    const ai = session as unknown as { executeProjectedAiDecision(playerId:string,allowHuman:boolean):{acted:boolean;actionType?:string} };
+    expect(ai.executeProjectedAiDecision(nursery.id,true)).toMatchObject({acted:true,actionType:'choose_target'});
+    expect(s.abilityRuntime!.pendingDecision?.target.id).toBe('nursery_grief_recipient');
+    expect(ai.executeProjectedAiDecision(nursery.id,true)).toMatchObject({acted:true,actionType:'choose_target'});
+    expect(s.abilityRuntime!.pendingDecision).toBeUndefined();
+    expect(s.cards.find(c=>c.instanceId===jabberwock.instanceId)?.zone).toBe('attack_area');
+    expect(session.projectToClientState(nursery.id).view.stagedAttacks?.length??0).toBe(0);
+  });
   it('shows Chinese two-step Grief window titles, projects Grief buff on BOTH opponent and Nursery, preserves full printedText, and survives restore', () => {
     const { session, s, nursery, peer } = createNurserySession();
     advanceAbilityPhase(s, 'action');

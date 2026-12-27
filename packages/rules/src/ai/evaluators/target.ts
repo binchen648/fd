@@ -1,6 +1,7 @@
 import { publicToolDecisionStage } from '../../ability/tokiomi-public-tools';
 import type { ChooseTargetAction } from '../../ability/types';
 import type { Choice, Context } from '../context';
+import { automationTargetMinimum } from '../staged-play-continuation';
 
 function value(ctx: Context, id: string, purpose: string, label: string): number {
   const { input, self, intent, weights } = ctx;
@@ -40,7 +41,7 @@ export function evaluateTarget(ctx: Context, action: ChooseTargetAction): Choice
     return {command:{type:'choose_target',decisionId:action.decisionId,selectedIds},score:1,reasonCode:'target.select'};
   }
   const budget = pending?.playBudget;
-  const min = Math.max(action.min, pending?.min ?? 0);
+  const min = Math.max(automationTargetMinimum(view, action, playerId), pending?.min ?? 0);
   const max = Math.min(action.max, pending?.max ?? action.max);
   let left = budget?.mana ?? Infinity;
   const ranked = [...new Set(action.candidates)]
