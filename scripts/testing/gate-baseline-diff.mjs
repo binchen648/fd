@@ -3,6 +3,7 @@ import { execFileSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { compareFixtureBaseline, indexFixtureBaseline } from './roster-fixture-baseline-policy.mjs';
 
 // Keep policy schemas separate: a classification in one guard can never be
 // imported as an allowance for another. The default retains #913 semantics.
@@ -182,6 +183,17 @@ function compareGit(base, head) {
     return git('cat-file', 'blob', sha + ':' + path);
   };
   const result = { errors: [], approvals: [], moves: [] };
+  // The trusted base compares exact historical fixture debt; no candidate code runs.
+  const fixtureManifest = 'scripts/tests/roster-fixture-guard-baseline.json';
+  const beforeFixture = read(start, fixtureManifest), afterFixture = read(head, fixtureManifest);
+  if (afterFixture === null) throw Error('Missing fixture baseline');
+  if (beforeFixture === null) {
+    if (read(base, fixtureManifest) !== null) throw Error('Fixture policy already adopted: rebase onto the current main');
+    indexFixtureBaseline(JSON.parse(afterFixture));
+    result.approvals.push('[roster-fixture] First adoption requires independent exact-head approval');
+  } else {
+    result.errors.push(...compareFixtureBaseline(JSON.parse(beforeFixture), JSON.parse(afterFixture)).map(e=>'[roster-fixture] '+e));
+  }
   for (const [name, policy] of Object.entries(policies)) {
     const rows = sha => {
       const text = read(sha, policy.manifest);

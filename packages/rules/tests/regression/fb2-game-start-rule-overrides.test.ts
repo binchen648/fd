@@ -1,3 +1,4 @@
+import { faceDownAttackActivationForbidden } from "../../src/ability/interpreter";
 import { referenceSevenMasters } from '../acceptance/seven-roster-test-helpers';
 import { afterKiritsuguSetup } from '../../src/__tests__/kiritsugu-fixture-opening';
 import { describe, expect, it } from 'vitest';
@@ -348,7 +349,13 @@ describe('P3-FB2-14 identity-free game-start RuleOverride runtime', () => {
     (state as unknown as { modeState: Record<string, unknown> }).modeState = { cardPlayForbids: [{ sourceType: 'situation', attribute: '宝具', rule: 'situation_play_forbid' }] };
     expect(rules.getLegalActions(state, 'p1')).toContainEqual(expect.objectContaining({ type: 'play_card', cardInstanceId: NP_ID }));
     (state as unknown as { modeState: Record<string, unknown> }).modeState = { cardPlayForbids: [{ sourceType: 'event', attribute: '宝具', rule: 'play_card_attribute' }] };
-    expect(rules.getLegalActions(state, 'p1')).not.toContainEqual(expect.objectContaining({ type: 'play_card', cardInstanceId: NP_ID }));
+    expect(rules.getLegalActions(state, 'p1')).toContainEqual(expect.objectContaining({ type: 'play_card', cardInstanceId: NP_ID }));
+    const denied=rules.dispatchAbilityCommand(state,'p1',{type:'play_card',cardInstanceId:NP_ID,faceDown:false});
+    expect(denied.ok).toBe(false);
+    const allowed=rules.dispatchAbilityCommand(state,'p1',{type:'play_card',cardInstanceId:NP_ID,faceDown:true});
+    expect(allowed.ok).toBe(true);
+    expect(state.abilityRuntime!.cardState[NP_ID]).toMatchObject({active:false,faceDown:true});
+    expect(faceDownAttackActivationForbidden(state,'p1',NP_ID)).toBe(true);
   });
 
   it('locks normal and ordinary effect movement in Action/Combat while preserving an explicit trusted bypass', () => {

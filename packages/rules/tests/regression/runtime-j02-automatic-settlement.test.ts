@@ -1,5 +1,5 @@
+import { createHistoricalFixtureSession } from "../acceptance/seven-roster-test-helpers";
 import { referenceSevenMasters } from '../acceptance/seven-roster-test-helpers';
-import { afterKiritsuguSetup } from '../../src/__tests__/kiritsugu-fixture-opening';
 import {readFileSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
 import {compileLoadedPlaytestPack,loadPlaytestContentPack,type CompiledPlaytestContentLibrary} from '@fd/content';
@@ -18,7 +18,7 @@ type Fixture = {
   drawToHandLimit(state: GameState, playerId: string, limit: number): boolean;
 };
 function setup() {
-  const session = createMatchSession({ seed: 20260904, humanPlayerId: 'p1', humanPlayerIds: ['p1','p2'] });
+  const session = createHistoricalFixtureSession({ seed: 20260904, humanPlayerId: 'p1', humanPlayerIds: ['p1','p2'] });
   return { session, state: session.state, fixture: session as unknown as Fixture };
 }
 function facts(session: ReturnType<typeof createMatchSession>, viewerId: string) {
@@ -162,7 +162,7 @@ function setupNito(){
  const pack=compileExecutableCardPack(library);
  expect(pack.characters[C]?.cardIds).toHaveLength(3);
  expect(pack.decks[C]).toHaveLength(12);
- const session=afterKiritsuguSetup(rules.createMatchSession(options));
+ const session=createHistoricalFixtureSession(options);
  const s=createSeededGameState({activeSeats:[1,2,3,4]});s.round.activePhase='battle';s.round.prioritySeat=2;
  for(const p of s.players.filter(p=>p.status==='active'))p.locationId=p.id==='p4'?'miyama_town':'shinto';
  s.players[0]!.servantCardId=C;s.players[1]!.servantCardId=C;
@@ -240,9 +240,9 @@ it('never exposes a dark event identity in its automatic cleanup fact', () => {
 });
 
 it('publishes Shinji’s actual command seal loss after the scoring barrier', () => {
-  const session=afterKiritsuguSetup(createMatchSession({
+  const session=createHistoricalFixtureSession({
     startingMasterIds:referenceSevenMasters,seed:20260904,humanPlayerId:'p1',humanPlayerIds:['p1'],
-  }));
+  });
   const s=session.state;
   const [victim,winner]=s.players;
   expect(victim?.masterCardId).toBe('master.shinji');
@@ -267,10 +267,10 @@ it('publishes Shinji’s actual command seal loss after the scoring barrier', ()
 
 
 it('publishes Barghest’s native action-opening draw without leaking the two drawn cards', () => {
-  const session=afterKiritsuguSetup(createMatchSession({
+  const session=createHistoricalFixtureSession({
     startingServantIds:['servant.barghest','servant.artoriac','servant.drake','servant.achilles','servant.tomoe','servant.kintoki','servant.euryale'],
     seed:20260907,humanPlayerId:'p1',humanPlayerIds:['p1','p2'],
-  }));
+  });
   const s=session.state,r=s.abilityRuntime!;
   const owner=s.players.find(p=>p.servantCardId==='servant.barghest')!;
   const source=s.cards.find(c=>c.controllerPlayerId===owner.id&&c.definitionId==='servant.barghest.skill.sc-barghest-3')!;

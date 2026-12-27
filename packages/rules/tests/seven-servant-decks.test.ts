@@ -1,3 +1,4 @@
+import { historicalFixtureRoster } from "../../../e2e/support/fixed-roster-fixture";
 import { referenceSevenServants } from './acceptance/seven-roster-test-helpers';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
@@ -146,7 +147,7 @@ describe('seven servant overview deck projections', () => {
   });
 
   it('instantiates every servant starting deck into the match session without legacy fallback drift', () => {
-    const session = createMatchSession({ startingServantIds: referenceSevenServants, seed: 20260904, humanPlayerId: 'p1', eventPoolId: 'event-set.midsummer' });
+    const session = createMatchSession(historicalFixtureRoster({ startingServantIds: referenceSevenServants, seed: 20260904, humanPlayerId: 'p1', eventPoolId: 'event-set.midsummer' }));
     for (const pairing of session.pairings) {
       const expected = expectedDecks[pairing.servant.id];
       expect(expected, pairing.servant.id).toBeTruthy();
