@@ -216,6 +216,7 @@ export interface V3SeatView {
   servantName?: string;
   servantImageUrl?: string;
   vp: number;
+  pseudoVp?: number;
   mana: number;
   maxMana: number;
   commandSpellsRemaining: number;

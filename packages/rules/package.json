@@ -13,6 +13,7 @@
     "./ability-loader": "./src/ability/loader.ts",
     "./ability-resolution-dataflow": "./src/ability/resolution-dataflow.ts",
     "./core/combat-resolver": "./src/core/combat-resolver.ts",
+    "./core/saint-quartz": "./src/core/saint-quartz.ts",
     "./core/scoring-resolver": "./src/core/scoring-resolver.ts",
     "./schema/game": "./src/schema/game.ts",
     "./tools/seeded-state": "./src/tools/seeded-state.ts",
