@@ -1,4 +1,6 @@
 import type { ExecutableCardDefinition, ExecutableCharacterDefinition, RuleNode } from '../ability/types';
+import { computeDraftPairHabitBias, HABIT_BIAS_LIMITS } from './habit-bias';
+import type { PairingPlaybookV1 } from './playbook-types';
 import type { AiSeatConfig } from './types';
 
 export interface DraftCandidate {
@@ -72,7 +74,12 @@ function skillOption(c:ExecutableCardDefinition, master:ReturnType<typeof master
 }
 
 /** Draft-time preference only: printed deck composition and already-understood mechanics, not a win-rate tier. */
-export function scoreAiDraftPair(master:DraftCandidate, servant:DraftCandidate, config:AiSeatConfig) {
+export function scoreAiDraftPair(
+  master: DraftCandidate,
+  servant: DraftCandidate,
+  config: AiSeatConfig,
+  options?: { playbooks?: readonly PairingPlaybookV1[]; rulesVersion?: string; skipHabitBias?: boolean },
+) {
   const m=masterProfile(master);
   const skills=normalSkills(servant);
   const hand=handProfile(servant,m.discount?1:0);
@@ -91,17 +98,38 @@ export function scoreAiDraftPair(master:DraftCandidate, servant:DraftCandidate, 
   const profile=style==='builder'?economy*0.24+tactics*0.18 :
     style==='aggressive'?burst*0.2+hand.lowPower*0.07 :
       style==='control'?tactics*0.28+(concealed?0.23:0):0;
-  return m.baseline+economy+tactics+synergy+burst+profile;
+  const habitBias = options?.skipHabitBias
+    ? 0
+    : computeDraftPairHabitBias(master.character.id, servant.character.id, config, options);
+  return m.baseline+economy+tactics+synergy+burst+profile+habitBias;
 }
 
-export function selectAiDraftPair(masters:readonly DraftCandidate[],servants:readonly DraftCandidate[],config:AiSeatConfig):DraftPair|undefined {
+export interface DraftSelectionOptions {
+  rng?: () => number;
+  explorationRate?: number;
+  playbooks?: readonly PairingPlaybookV1[];
+  rulesVersion?: string;
+}
+
+export function selectAiDraftPair(
+  masters: readonly DraftCandidate[],
+  servants: readonly DraftCandidate[],
+  config: AiSeatConfig,
+  options?: DraftSelectionOptions,
+): DraftPair | undefined {
   const firstM=masters[0],firstS=servants[0];
   if(!firstM||!firstS)return;
   let best={masterId:firstM.character.id,servantId:firstS.character.id};
   if(config.difficulty==='novice')return best;
+  const explorationRate = options?.explorationRate ?? HABIT_BIAS_LIMITS.DEFAULT_EXPLORATION_RATE;
+  const exploring = Boolean(options?.rng && explorationRate > 0 && options.rng() < explorationRate);
   let bestScore=-Infinity;
   for(const master of masters)for(const servant of servants){
-    const score=scoreAiDraftPair(master,servant,config);
+    const score = scoreAiDraftPair(master, servant, config, {
+      ...(options?.playbooks ? { playbooks: options.playbooks } : {}),
+      ...(options?.rulesVersion ? { rulesVersion: options.rulesVersion } : {}),
+      skipHabitBias: exploring,
+    });
     // Keep the original seeded offer order for exact ties.
     if(score>bestScore+0.000001){bestScore=score;best={masterId:master.character.id,servantId:servant.character.id};}
   }
