@@ -1,5 +1,6 @@
 import { ALIEN_GOD_MASTER, registeredAlienGod } from './olga-olive-branch';
 import { alicePhantom } from './alice-play-and-loss';
+import { sameColorTokenAttribute } from './color-token';
 import { groupedAt, groupLocation } from './moon-merge';
 import { moonEventEffectLocation } from './moon-event-locality';
 import type { LocationId } from '../schema/location';
@@ -12,7 +13,7 @@ export const CREATION_DESTRUCTION = {
 } as const;
 
 export function creationDestructionAttackBonus(state: GameState, playerId: string, instanceId: string, tags: readonly string[]): number {
-  if (tags.includes('特殊')) return 0;
+  if (tags.some(tag => sameColorTokenAttribute(tag, '特殊'))) return 0;
   const matchingPlay = state.abilityRuntime?.attackPlayFacts?.some(fact =>
     fact.instanceId === instanceId && fact.playerId === playerId && fact.round === state.round.roundNumber && fact.regularHand === true);
   return matchingPlay ? 4 : 0;
@@ -35,7 +36,7 @@ const applicablePlacement = (state: GameState) => state.eventPlacements.find(p =
 export function recordCreationDestructionNobleUse(state: GameState, playerId: string, tags: readonly string[]): void {
   const r = state.abilityRuntime;
   if (!r || !['round_start', 'preparation', 'advance', 'action'].includes(state.round.activePhase) ||
-      r.creationDestructionOutcome || !tags.includes('宝具') ||
+      r.creationDestructionOutcome || !tags.some(tag => sameColorTokenAttribute(tag, '宝具')) ||
       (!state.lostbeltEventPile && !applicablePlacement(state))) return;
   const used = r.creationDestructionNobleUsers ??= [];
   if (!used.includes(playerId)) used.push(playerId);
