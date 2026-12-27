@@ -26,7 +26,11 @@ describe('self discard and basic attack printed cost', () => {
     expect(screen.getByRole('button',{name:'弃牌堆 0'})).toHaveFocus();
   });
   it('shows only the supplied self discard from a real Session, with inspectable cards', () => {
-    const session=afterKiritsuguSetup(createMatchSession());
+    // Pin the previously observed default formal roster, so this discard test
+    // does not depend on new master admission changing the random opening.
+    const session=afterKiritsuguSetup(createMatchSession({preserveRosterOrder:true,
+      startingMasterIds:['master.waver','master.shirou-emiya','master.sieg','master.celenike','master.amakusa','master.maiya','master.peperoncino'],
+      startingServantIds:['servant.sitonai','servant.saber','servant.drake','servant.diarmuid','servant.amakusa','servant.shuten','servant.kagetora']}));
     const own=session.state.cards.find(c=>c.ownerPlayerId==='p1'&&c.zone==='hand')!;
     const other=session.state.cards.find(c=>c.ownerPlayerId==='p2'&&c.zone==='hand')!;
     own.zone='discard';other.zone='discard';

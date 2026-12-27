@@ -5,7 +5,7 @@ import { akihaManaGainAmount } from '../ability/akiha-red-vermilion';
 import {observeBeastManaGain} from '../ability/chaos-beast-deck';
 import { settleDefinitionResourceAuditEvents } from '../ability/definition-resource-binding-capability';
 import { roundSkillProfileSuppressed } from '../ability/round-skill-profile-capability';
-import { isProtectedFromOpponentEffects, isRyuunosukeWorkshopDeploymentManaForbidden, observeSiegAscensionManaPayment, notifyAkihaBloodlustManaPaid } from '../ability/interpreter';
+import { hasKuzukiOutsiderWorkshopSource, isProtectedFromOpponentEffects, isRyuunosukeWorkshopDeploymentManaForbidden, observeSiegAscensionManaPayment, notifyAkihaBloodlustManaPaid } from '../ability/interpreter';
 import { protectsFromSkillUse, type SkillUseProtection } from '../ability/skill-use-protection';
 import { isManaGainForbiddenByActiveSourceLocationAura } from '../ability/source-location-castle';
 import { applyStorageManaOverflowReactions, collectSameLocationManaSpendRewards, hasStorageManaOverflowReaction } from '../ability/mana-transaction-capability';
@@ -320,12 +320,15 @@ export function isLocationResourceGainForbidden(state: GameState, playerId: stri
   return false;
 }
 
+export { hasKuzukiOutsiderWorkshopSource };
+
 function planManaGrant(state: GameState, playerId: string, requestedAmount: number, options: ManaGrantOptions, mordredRefund = false) {
   if (!Number.isSafeInteger(requestedAmount) || requestedAmount < 0) throw new Error('Mana grant must be a nonnegative safe integer.');
   const player = state.players.find((candidate) => candidate.id === playerId);
   if (!player) throw new Error(`Unknown mana recipient: ${playerId}`);
   const before = player.mana;
-  if((options.source==='deployment' && isRyuunosukeWorkshopDeploymentManaForbidden(state,playerId)) ||
+  if((options.source==='deployment' && (isRyuunosukeWorkshopDeploymentManaForbidden(state,playerId)||
+      (player.locationId==='magic_workshop'&&hasKuzukiOutsiderWorkshopSource(state,playerId)))) ||
       hasSakuraCorruptedChalice(state,playerId))return {player,before,after:before,
     effectiveRequest:0,cappedRequestAmount:0,storageOverflow:0,sourceCardId:options.sourceCardId,source:options.source};
   const effectiveRequest = akihaManaGainAmount(state,playerId,requestedAmount);

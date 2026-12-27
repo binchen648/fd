@@ -294,7 +294,11 @@ describe('FD asset registry', () => {
   it('projects the seven reference starting decks from the reviewed overview cards', () => {
     const session = createMatchSession({
       humanPlayerId: 'p1',
-      startingServantIds: [...approvedAuthoringServantIds],
+      // Exact prior seat pairing: this assertion measures the twelve printed
+      // servant cards, not the independent master's legal deck additions.
+      preserveRosterOrder:true,
+      startingMasterIds:['master.kayneth','master.alice','master.caules-yggdmillennia','master.rin','master.amakusa','master.shirou-emiya','master.sion'],
+      startingServantIds:['servant.tomoe','servant.artoriac','servant.kintoki','servant.ereshkigal','servant.artoria-alt','servant.achilles','servant.drake'],
       seed: 20261128,
     });
     // Printed starting decks are measured before any game-start replacement or draw.
@@ -636,4 +640,39 @@ it('uses the five original Ryuunosuke faces with the shared ordinary seal identi
     'bfa8d073a89de6ec845ee245f19a3dfa270689d12220ad549678bae775038f9d',
     '1ff3e7fc26a4671afdcc037c15046b325fc2b21a8c78b1cf6fc952e09a38adb9',
   ]);
+});
+
+it('projects Kuzuki’s authentic four images and two additional physical Snakes only to the proper deck owner',()=>{
+  const id='master.kuzuki', snake=id+'.deck.snake';
+  const base='/assets/fd/real/chm-used/masters/master-kuzuki/';
+  const face=(suffix:string)=>resolveCardImageUrl({definitionId:id+'.'+suffix});
+  const urls=[resolveEntityImageUrl('master',id),face('deck.snake'),face('command-spell'),face('skill.ascension')];
+  expect(urls).toEqual(['214201_649','214208_537','214212_936','214217_432'].map(s=>base+'ScreenShot_2025-10-29_'+s+'.png'));
+  expect(face('overview')).toBe(urls[0]);expect(face('skill.assassination')).toBe(urls[0]);expect(face('skill.outsider')).toBe(urls[0]);
+  expect(urls.map(url=>createHash('sha256').update(readFileSync(publicAssetFile(url))).digest('hex'))).toEqual([
+    'cba3021186a84c8e592c8f3c472387eb76bf7b68aaecca1ec2f4e2f9dc5174a8',
+    'b4ee486e3c244a32fd17260918fc9cfe0d37e1002d1fb9bf2782f6bbe9b33326',
+    'b50c4ff4c71f8fa658d38f7c909621c849883c00f40afa236befb6f8824e6432',
+    'c8dd8382869b57eb5dd26b213c3fc2fef6cac57851d71f608fd92f8179bee4ee',
+  ]);
+  const session=createMatchSession({seed:1216,preserveRosterOrder:true,
+    humanPlayerIds:['p1','p2','p3','p4','p5','p6','p7'],
+    startingMasterIds:[id,'master.waver','master.celenike','master.dan','master.caren','master.bazett','master.fujino'],
+    startingServantIds:['servant.shakespeare','servant.drake','servant.achilles','servant.tomoe','servant.kintoki','servant.jeanne','servant.medea']});
+  const snakes=session.state.cards.filter(c=>c.ownerPlayerId==='p1'&&c.definitionId===snake);
+  expect(snakes).toHaveLength(2);
+  expect(session.state.abilityRuntime!.pack.cards[snake]!.cardFace).toMatchObject({cost:0,basePower:5,attributes:['力量','迅捷']});
+  const local=projectSevenAuthoringSessionFixture(session,'p1');
+  expect(local.self.deck.size).toBe(14);expect(local.self.deck.currentSize).toBe(14);
+  expect(local.self.deck.entries.map(deckEntryKey)).toContain('named:'+snake+':2');
+  const owner=session.projectToClientState('p1'), opponent=session.projectToClientState('p2'), observer=session.projectToClientState('spectator');
+  expect(owner.ownDeckComposition).toMatchObject({playerId:'p1',currentSize:14});
+  expect(owner.ownDeckComposition?.entries).toContainEqual(expect.objectContaining({entryType:'named',label:'蛇',copies:2}));
+  expect(opponent.ownDeckComposition).toMatchObject({playerId:'p2',currentSize:12});
+  expect(observer.ownDeckComposition).toBeUndefined();
+  for(const view of [opponent,observer]){
+    expect(view.view.players.find(p=>p.id==='p1')?.initialDeckSize).toBe(14);
+    for(const card of snakes) expect(JSON.stringify(view.view)).not.toContain(card.instanceId);
+    expect(view.ownDeckComposition?.entries.some(e=>e.label==='蛇')).not.toBe(true);
+  }
 });
