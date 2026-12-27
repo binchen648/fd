@@ -70,26 +70,6 @@
     "reason": "印刷身份或能力语义识别器，必须保持原始定义校验，不能随【颜色】标记改写。"
   },
   {
-    "file": "ability/event-creation-destruction.ts",
-    "function": "creationDestructionAttackBonus",
-    "normalizedExpression": "tags . includes ( '特殊' )",
-    "category": "hardcoded-attribute-predicate",
-    "count": 1,
-    "baselineLine": 15,
-    "status": "deferred_topic",
-    "reason": "留待 PR2 后续多分支/历史时点/独立裁定专题核定（如卢恩、摩根、考列斯、夏日交换、多分支冲突、已提交事实、布伦希尔德、吉尔）。"
-  },
-  {
-    "file": "ability/event-creation-destruction.ts",
-    "function": "recordCreationDestructionNobleUse",
-    "normalizedExpression": "tags . includes ( '宝具' )",
-    "category": "hardcoded-attribute-predicate",
-    "count": 1,
-    "baselineLine": 38,
-    "status": "deferred_topic",
-    "reason": "留待 PR2 后续多分支/历史时点/独立裁定专题核定（如卢恩、摩根、考列斯、夏日交换、多分支冲突、已提交事实、布伦希尔德、吉尔）。"
-  },
-  {
     "file": "ability/extended-effects.ts",
     "function": "resolveExtendedEffect",
     "normalizedExpression": "attribute === '敏捷'",
@@ -156,16 +136,6 @@
     "category": "hardcoded-attribute-predicate",
     "count": 1,
     "baselineLine": 3736,
-    "status": "deferred_topic",
-    "reason": "留待 PR2 后续多分支/历史时点/独立裁定专题核定（如卢恩、摩根、考列斯、夏日交换、多分支冲突、已提交事实、布伦希尔德、吉尔）。"
-  },
-  {
-    "file": "ability/interpreter.ts",
-    "function": "highestOwnPaidNpAtBattle",
-    "normalizedExpression": "getEffectiveCardAttributes ( s , instance . instanceId ) . includes ( '宝具' )",
-    "category": "hardcoded-attribute-predicate",
-    "count": 1,
-    "baselineLine": 4756,
     "status": "deferred_topic",
     "reason": "留待 PR2 后续多分支/历史时点/独立裁定专题核定（如卢恩、摩根、考列斯、夏日交换、多分支冲突、已提交事实、布伦希尔德、吉尔）。"
   },
@@ -620,16 +590,6 @@
     "reason": "2026-12-26 #912 后守卫补漏：动态历史待审（已存在，非永久允许）。考列斯雷击对实际攻击属性的阻止判断；待核动态替换与迅捷/敏捷归一合同。"
   },
   {
-    "file": "ability/event-eternal-ice-flame.ts",
-    "function": "eternalIceFlameAttackBonus",
-    "normalizedExpression": "printedAttributes . has ( tag )",
-    "category": "hardcoded-attribute-predicate",
-    "count": 1,
-    "baselineLine": 13,
-    "status": "deferred_topic",
-    "reason": "2026-12-26 #912 后守卫补漏：动态历史待审（已存在，非永久允许）。无间冰焰世纪事件依据传入攻击标签的增威门槛；待核颜色改写后标签与印文口径。"
-  },
-  {
     "file": "ability/interpreter.ts",
     "function": "sasakiSilenceSource",
     "normalizedExpression": "d . cardFace . attributes [ 0 ] === SASAKI_AGILITY",
@@ -668,36 +628,6 @@
     "baselineLine": 9819,
     "status": "deferred_topic",
     "reason": "2026-12-26 #912 后守卫补漏：动态历史待审（已存在，非永久允许）。土方异属性基础攻击组合的实际属性比较；待核别名归一及颜色改写。"
-  },
-  {
-    "file": "ability/interpreter.ts",
-    "function": "tracksMedusaOriginalEyes",
-    "normalizedExpression": "preBattleDefeatAttribute ( a ) === MEDUSA_SPECIAL",
-    "category": "hardcoded-attribute-predicate",
-    "count": 1,
-    "baselineLine": 11352,
-    "status": "deferred_topic",
-    "reason": "2026-12-26 #912 后守卫补漏：结构历史待审（已存在，非永久允许）。美杜莎魔眼原始能力条件形状识别；待核与实际动态目标匹配的分界。"
-  },
-  {
-    "file": "ability/interpreter.ts",
-    "function": "recordMedusaSpecialEntry",
-    "normalizedExpression": "attrs . includes ( MEDUSA_SPECIAL )",
-    "category": "hardcoded-attribute-predicate",
-    "count": 1,
-    "baselineLine": 11366,
-    "status": "deferred_topic",
-    "reason": "2026-12-26 #912 后守卫补漏：动态历史待审（已存在，非永久允许）。美杜莎特殊属性攻击入场历史，读取覆盖/临时/牌面链；待核动态属性与入场事实。"
-  },
-  {
-    "file": "ability/interpreter.ts",
-    "function": "armMedusaOriginalEyes",
-    "normalizedExpression": "preBattleDefeatAttribute ( a ) !== MEDUSA_SPECIAL",
-    "category": "hardcoded-attribute-predicate",
-    "count": 1,
-    "baselineLine": 11376,
-    "status": "deferred_topic",
-    "reason": "2026-12-26 #912 后守卫补漏：结构历史待审（已存在，非永久允许）。美杜莎魔眼成立来源的原能力条件形状守卫；待核不得当作动态属性判断的豁免。"
   },
   {
     "file": "ability/interpreter.ts",
