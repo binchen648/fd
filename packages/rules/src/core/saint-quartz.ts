@@ -1,8 +1,8 @@
 export const DEFAULT_MASTER_SAINT_QUARTZ = 4;
 
 /**
- * Authoritative 3X Saint Quartz ratings for the 36 playable masters,
- * ordered per owner specification (9 per row, 4 rows).
+ * Authoritative 3X Saint Quartz ratings for the playable masters,
+ * ordered per owner specification (original 4 rows, then roster additions).
  */
 export const MASTER_SAINT_QUARTZ_RATING: Readonly<Record<string, number>> = {
   // Row 1 (1-9)
@@ -45,6 +45,8 @@ export const MASTER_SAINT_QUARTZ_RATING: Readonly<Record<string, number>> = {
   'master.goredolf': 5,
   'master.ryuunosuke': 6,
   'master.shirou-emiya': 4,
+  // Roster additions
+  'master.kuzuki': 6,
 };
 
 export function getMasterSaintQuartz(masterId: string): number {
