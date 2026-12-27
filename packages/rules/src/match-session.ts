@@ -6204,7 +6204,7 @@ export class MatchSession {
       e.type !== 'visual_side_deck_draw_committed' && e.type !== 'visual_discard_return_committed' &&
       e.type !== 'visual_card_transition_committed' && e.type !== 'master_ascension_used' &&
       e.type !== 'opponent_skill_turned_face_down' && e.type !== 'opponent_category_banned' &&
-      e.type !== 'whiteout_event_offered' &&
+      e.type !== 'whiteout_event_offered' && e.type !== 'carmilla_torture_combat_blocked' &&
       !(e.type === 'victory_points_committed' && e.visibility !== undefined && e.visibility !== 'public'));
   }
 

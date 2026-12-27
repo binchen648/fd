@@ -29,7 +29,7 @@ type AbilityJournalFact = {
   defeatedPlayers?: string[];
   zeroedPlayers?: string[];
   rulerTransferCount?: number;
-  privateAbility?: 'caren_cloth' | 'amor_love' | 'alice_tesla_mana';
+  privateAbility?: 'caren_cloth' | 'amor_love' | 'alice_tesla_mana' | 'facedown_activation_forbidden';
   deltas?: { player: string; amount: number; resource?: 'mana' | 'command_seals' | 'power' | 'terrain' }[];
   nodes?: string[];
 };
@@ -63,6 +63,17 @@ export function ownerTableJournal(state:GameState,actor:string,events:readonly S
   const result:Fact[]=committedAmorTransfers(state,events,actor).map(({recipient,count})=>(
     {kind:'resolution',actor,players:[recipient],rulerTransferCount:count,privateAbility:'amor_love'}
   ));
+  // A committed blind selection failed its activation gate. The actor gets a
+  // reason code only, never the selected card's id, name or attributes.
+  for (const e of events) {
+    if (e.type==='carmilla_torture_combat_blocked' && e.visibility===actor && e.playerId===actor &&
+        e.abilityId==='servant.carmilla.skill.sc-carmilla-2.activate-opponent-dark-attack' &&
+        e.details?.round===String(state.round.roundNumber) && e.details?.reason==='facedown_activation_forbidden' &&
+        !e.cardInstanceId && state.cards.some(c=>c.instanceId===e.sourceCardId&&c.controllerPlayerId===actor&&
+          c.definitionId==='servant.carmilla.skill.sc-carmilla-2')) {
+      result.push({kind:'resolution',actor,privateAbility:'facedown_activation_forbidden'});
+    }
+  }
   const teslaMana:NonNullable<AbilityJournalFact['deltas']>=[];
   if (privateField && ['sc-tesla-3.on-play-grant','sc-tesla-3.combat-grant'].includes(privateField.ability) &&
       state.players.some(p=>p.id===actor&&p.masterCardId==='master.alice'&&p.servantCardId==='servant.tesla') &&
