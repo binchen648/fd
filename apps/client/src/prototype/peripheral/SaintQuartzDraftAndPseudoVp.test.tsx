@@ -1,6 +1,9 @@
+import { FdPeripheralApp } from './FdPeripheralApp';
+import { LocalRoomSession } from '../../session/local-room-session';
+import { SaintQuartzShop } from './SaintQuartzShop';
 import { createMatchRoom, type MatchRoomProjection } from '@fd/rules/match-room';
 import { getMasterSaintQuartz } from '@fd/rules/core/saint-quartz';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { LocalRoomRuntime } from '../../session/local-room-runtime';
 import { projectRemoteRoomFixture } from '../../state/remote-room-fixture';
@@ -200,4 +203,86 @@ describe('Saint Quartz 3X draft UI & Pseudo-VP display', () => {
     );
     expect(selfPlayer?.pseudoVp).toBe(1);
   });
+});
+
+
+describe('圣晶石购点回执', () => {
+  function setup() {
+    const room = createMatchRoom({ seed: 100001, hostClientId: 'host', emptySeats: true });
+    room.manageBotSeat('host', 'fill_all');
+    room.startDraft('host', { mode: 'saint_quartz_3x' });
+    room.pickDraftMaster('host', 'master.taiga');
+    const draft = () => room.getProjection('host').draft!;
+    return { room, draft };
+  }
+
+  it('only reports a purchase after an own-seat projection confirms the spend', () => {
+    const { room, draft } = setup();
+    const buy = vi.fn();
+    const shop = (pending = false) => <SaintQuartzShop draft={draft()} pending={pending} buy={buy}/>;
+    const view = render(shop());
+    const draw = screen.getByRole('button', { name: '再抽 1 名从者（1 石）' });
+    fireEvent.click(draw);
+    view.rerender(shop(true));
+    expect(draw).toBeDisabled();
+    expect(screen.queryByText(/已购入/)).toBeNull();
+    expect(screen.getByText('✦ 圣晶石：10')).toBeVisible();
+    room.buySaintQuartzOption('host', 'extra_servant');
+    view.rerender(shop());
+    expect(screen.getByText(/已购入.*再抽.*−1 石/)).toBeVisible();
+    expect(screen.getByText('候选 2 名')).toBeVisible();
+    expect(screen.getByRole('button', { name: '再抽 1 名从者（2 石）' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: '开局魔力 +1（1 石）' })).toBeEnabled();
+  });
+
+  it('disables exhausted draws, keeps zero explicit and avoids replaying historical purchases', () => {
+    const { room, draft } = setup();
+    const view = render(<SaintQuartzShop draft={{...draft(), remainingServantPoolCount:0}} pending={false} buy={vi.fn()}/>);
+    expect(screen.getByRole('button', {name:/再抽/})).toBeDisabled();
+    expect(screen.getByText(/从者池已空/)).toBeVisible();
+    view.unmount();
+    for(let i=0;i<4;i++) room.buySaintQuartzOption('host','extra_servant');
+    render(<SaintQuartzShop draft={draft()} pending={false} buy={vi.fn()}/>);
+    expect(screen.getByText('✦ 圣晶石：0')).toBeVisible();
+    expect(screen.getByText('候选 5 名')).toBeVisible();
+    expect(screen.queryByText(/已购入/)).toBeNull();
+    screen.getAllByRole('button').forEach(button => expect(button).toBeDisabled());
+  });
+});
+
+it('keeps the purchase locked through a slow projection and reconciles the late response', async () => {
+  const original = LocalRoomSession.prototype.dispatch;
+  let release: (()=>void) | undefined;
+  let orders = 0;
+  const dispatch = vi.spyOn(LocalRoomSession.prototype,'dispatch').mockImplementation(function(this: LocalRoomSession, message) {
+    if (message.type==='client:buy_saint_quartz_option') {
+      orders++;
+      release = ()=>original.call(this,message);
+    } else original.call(this,message);
+  });
+  try {
+    window.localStorage.setItem('fd.peripheral.settings.v1', JSON.stringify({reduceMotion:true}));
+    render(<FdPeripheralApp/>);
+    fireEvent.click(screen.getByRole('button',{name:/单人离线对战/}));
+    fireEvent.click(screen.getByRole('button',{name:/创建房间/}));
+    fireEvent.click(await screen.findByRole('button',{name:/圣晶石 3X/}));
+    fireEvent.click(screen.getByRole('button',{name:/开始抽卡选人/}));
+    fireEvent.click((await screen.findAllByRole('radio',{name:/圣晶石 [1-9]/}))[0]!);
+    fireEvent.click(screen.getByRole('button',{name:/锁定御主/}));
+    const buy = await screen.findByRole('button',{name:/开局魔力/});
+    vi.useFakeTimers();
+    fireEvent.click(buy);
+    act(()=>{vi.advanceTimersByTime(6100);});
+    expect(screen.getByText(/购点仍在处理中/)).toBeVisible();
+    expect(buy).toBeDisabled();
+    fireEvent.click(buy);
+    expect(orders).toBe(1);
+    vi.useRealTimers();
+    release!();
+    expect(await screen.findByText(/已购入.*开局魔力/)).toBeVisible();
+    expect(screen.queryByText(/购点仍在处理中/)).toBeNull();
+  } finally {
+    vi.useRealTimers();
+    dispatch.mockRestore();
+  }
 });

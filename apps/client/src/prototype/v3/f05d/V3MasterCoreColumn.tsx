@@ -1,3 +1,4 @@
+import { PseudoVp, pseudoVpHint, VpCrestSvg } from '../PseudoVp';
 import { PublicUnlimitedMana } from '../PublicUnlimitedMana';
 import { FdImage } from '../../../components/FdImage';
 import type { InspectableCard } from '../../../state/playtest-fixture-loader';
@@ -6,17 +7,6 @@ import { V3OwnDiscard } from '../own-discard';
 import { CommandSealCrest } from '../V3SvgOrnaments';
 import type {PresentedResourceCues} from '../presentation-queue';
 import { V3PresentedResourceNumber, V3RollingNumber } from '../vfx/V3RollingNumber';
-
-function VpCrestSvg() {
-  return (
-    <svg viewBox="0 0 16 16" width={12} height={12} aria-hidden="true" className="v3-f05d-vp-svg">
-      <path
-        d="M4 2.5 H12 V5.5 C12 8.2 10.3 10.2 8 10.7 C5.7 10.2 4 8.2 4 5.5 Z M6.5 10.7 H9.5 V12.5 H11 V14 H5 V12.5 H6.5 Z"
-        fill="currentColor"
-      />
-    </svg>
-  );
-}
 
 /**
  * F05-D Column ①: Compact Vertical Master Core (164px–210px).
@@ -114,11 +104,11 @@ export function V3MasterCoreColumn({
           <span
             className="v3-f05d-vp-pill"
             aria-label={pseudoVp && pseudoVp > 0 ? `战果 ${vp}（+${pseudoVp}）` : `战果 ${vp}`}
-            title={pseudoVp && pseudoVp > 0 ? '战果（括号内为仅淘汰生效的伪战果）' : undefined}
+            title={pseudoVp && pseudoVp > 0 ? pseudoVpHint : undefined}
           >
             <VpCrestSvg />
             {presentedResources ? <V3PresentedResourceNumber value={vp} cue={presentedResources.VP}/> : <V3RollingNumber value={vp} />}
-            {pseudoVp && pseudoVp > 0 ? <span className="v3-f05d-pseudo-vp">（+{pseudoVp}）</span> : null}
+            <PseudoVp value={pseudoVp}/>
             <small>战果</small>
           </span>
           {ascensionSlot}

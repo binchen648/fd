@@ -1,3 +1,4 @@
+import { PseudoVp, pseudoVpHint, VpCrestSvg } from './PseudoVp';
 import { V3RyuunosukeSealArt } from './V3RyuunosukeSealArt';
 import { sionExperienceCues, type SionExperienceCue } from '../../state/sion-training-display';
 import { resolveGrailCeremony } from './grail/grail-victory';
@@ -2629,10 +2630,12 @@ function V3SessionTableInner({
                   <div className="v3-opp-capsule__mana-row">
                     <span
                       className="v3-opp-capsule__vp-inline"
-                      title={p.pseudoVp && p.pseudoVp > 0 ? '战果（括号内为仅淘汰生效的伪战果）' : '战果'}
+                      title={p.pseudoVp && p.pseudoVp > 0 ? pseudoVpHint : '战果'}
                     >
-                      战果 <V3PresentedResourceNumber value={p.vp} cue={presentedResourceCues(playedEffects,p.id).VP} />
-                      {p.pseudoVp && p.pseudoVp > 0 ? `（+${p.pseudoVp}）` : null}
+                      <span className="sq-score-label">战果 </span>
+                      {p.pseudoVp ? <VpCrestSvg/> : null}
+                      <V3PresentedResourceNumber value={p.vp} cue={presentedResourceCues(playedEffects,p.id).VP} />
+                      <PseudoVp value={p.pseudoVp}/>
                     </span>
                     <span className="v3-opp-capsule__mana-num" title="魔力">✦ {hasPublicUnlimitedMana(p.tokens) ? <PublicUnlimitedMana /> : <V3PresentedResourceNumber value={p.mana} cue={presentedResourceCues(playedEffects,p.id).MANA} />}</span>
                   </div>

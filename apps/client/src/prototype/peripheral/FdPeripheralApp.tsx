@@ -139,7 +139,7 @@ export function FdPeripheralApp({ closedRoomNotice }: { closedRoomNotice?: strin
   }, [pendingPoolId, clearPoolRequest]);
 
   // A broadcast for a different seat is not confirmation of our pick.
-  const draftRequest = useRef<{ requestId: string; stage: 'pick_master' | 'pick_servant'; generation: number } | null>(null);
+  const draftRequest = useRef<{ requestId: string; stage: 'pick_master' | 'pick_servant'; generation: number; purchase?: {option:SaintQuartzPurchaseOption; before:number} } | null>(null);
   const draftSequence = useRef(0);
   const [pendingPick, setPendingPick] = useState<string>();
   const clearPick = useCallback((message: string | null = null) => {
@@ -150,7 +150,16 @@ export function FdPeripheralApp({ closedRoomNotice }: { closedRoomNotice?: strin
   useEffect(() => {
     if (!pendingPick) return;
     const timer = window.setTimeout(() => {
-      if (draftRequest.current?.requestId === pendingPick) clearPick('还没收到锁定结果，请确认连接后重试。');
+      const request = draftRequest.current;
+      if (request?.requestId !== pendingPick) return;
+      if (request.purchase) {
+        // A timeout does not cancel a purchase. Keep its lock and reconcile from the seat projection.
+        setLobbyNotice('购点仍在处理中，正在核对余额…');
+        const session = sessionRef.current;
+        if (session?.connectionState === 'connected') session.dispatch({type:'client:request_projection'});
+        return;
+      }
+      clearPick('还没收到锁定结果，请确认连接后重试。');
     }, 6000);
     return () => window.clearTimeout(timer);
   }, [pendingPick, clearPick]);
@@ -370,7 +379,8 @@ export function FdPeripheralApp({ closedRoomNotice }: { closedRoomNotice?: strin
         const pending = pendingPool.current;
         if (event.type === 'projection') {
           const pick = draftRequest.current;
-          if (pick && event.projection.draft?.myDraft?.stage !== pick.stage) clearPick();
+          if (pick && (event.projection.draft?.myDraft?.stage !== pick.stage ||
+            (pick.purchase && (event.projection.draft?.myDraft?.purchased?.[pick.purchase.option] ?? 0)>pick.purchase.before))) clearPick();
           setProjection(event.projection);
           if (pending) {
             const next = event.projection.eventPool;
@@ -381,7 +391,7 @@ export function FdPeripheralApp({ closedRoomNotice }: { closedRoomNotice?: strin
           }
         } else if (event.type === 'error') {
           if (event.requestId?.startsWith('draft-pick-')) {
-            if (event.requestId === draftRequest.current?.requestId) clearPick('未能锁定，请重新选择。');
+            if (event.requestId === draftRequest.current?.requestId) clearPick(draftRequest.current?.purchase ? '购点未成功，请核对余额及剩余候选。' : '未能锁定，请重新选择。');
           } else if (pending && event.requestId === pending.requestId) {
             clearPoolRequest('房间未接受此次选择，请重试。');
           } else if (!event.requestId?.startsWith('event-pool-')) {
@@ -473,7 +483,8 @@ export function FdPeripheralApp({ closedRoomNotice }: { closedRoomNotice?: strin
             } else setRoute('loading');
           }
           const pick = draftRequest.current;
-          if (pick && event.projection.draft?.myDraft?.stage !== pick.stage) clearPick();
+          if (pick && (event.projection.draft?.myDraft?.stage !== pick.stage ||
+            (pick.purchase && (event.projection.draft?.myDraft?.purchased?.[pick.purchase.option] ?? 0)>pick.purchase.before))) clearPick();
           else if (pick && session.connectionGeneration !== pick.generation) clearPick('已重新连接，请重新确认选择。');
           setProjection(event.projection);
           if (pending) {
@@ -491,7 +502,7 @@ export function FdPeripheralApp({ closedRoomNotice }: { closedRoomNotice?: strin
             dissolveRequestId.current = undefined;
             setDissolveNotice('房间未能解散，请确认连接后重试。');
           } else if (event.requestId?.startsWith('draft-pick-')) {
-            if (event.requestId === draftRequest.current?.requestId) clearPick('未能锁定，请重新选择。');
+            if (event.requestId === draftRequest.current?.requestId) clearPick(draftRequest.current?.purchase ? '购点未成功，请核对余额及剩余候选。' : '未能锁定，请重新选择。');
           } else if (pending && event.requestId === pending.requestId) {
             clearPoolRequest('房间未接受此次选择，请重试。');
           } else if (!event.requestId?.startsWith('event-pool-')) {
@@ -733,7 +744,13 @@ export function FdPeripheralApp({ closedRoomNotice }: { closedRoomNotice?: strin
         });
       } else if (action.type === 'buy_saint_quartz' && action.option) {
         if (draftRequest.current || session.projection?.draft?.myDraft?.stage !== 'pick_servant') return;
-        session.dispatch({ type: 'client:buy_saint_quartz_option', option: action.option });
+        const before=session.projection.draft.myDraft.purchased?.[action.option];
+        if(before===undefined) return;
+        const requestId='draft-pick-buy-'+(++draftSequence.current);
+        draftRequest.current={requestId,stage:'pick_servant',generation:session.connectionGeneration,
+          purchase:{option:action.option,before}};
+        setPendingPick(requestId);
+        session.dispatch({ type: 'client:buy_saint_quartz_option', option: action.option,requestId });
       } else if (action.type === 'pick_master' || action.type === 'pick_servant') {
         if (draftRequest.current || session.projection?.draft?.myDraft?.stage !== action.type) return;
         const requestId = 'draft-pick-' + (++draftSequence.current);
@@ -1695,6 +1712,7 @@ export function FdPeripheralApp({ closedRoomNotice }: { closedRoomNotice?: strin
             servants={compiled.servants}
             draft={projection.draft}
             pending={Boolean(pendingPick)}
+            buying={pendingPick?.startsWith('draft-pick-buy-')}
             notice={dissolveNotice ?? lobbyNotice}
             onDissolveRoom={promptDissolveRoom}
             reduceMotion={reduceMotion}
