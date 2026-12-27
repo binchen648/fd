@@ -715,3 +715,36 @@ it('renders Tokiomi’s eight verified originals, public tools, Fire Blast and s
     if(who!=='p1')expect(view.ownAscensionPreview?.definitionId).not.toBe(id+'.skill.ascension');
   }
 });
+
+it('renders Leonardo three verified original faces, both intrinsic clauses and only the owner ascension preview',()=>{
+  const id='master.leonardo', base='/assets/fd/real/chm-used/masters/master-leonardo/';
+  expect(approvedAuthoringMasterIds).toContain(id);
+  const face=(suffix:string)=>resolveCardImageUrl({definitionId:id+'.'+suffix});
+  const urls=[resolveEntityImageUrl('master',id),face('command-spell'),face('skill.ascension')];
+  expect(urls).toEqual([base+'00.png',base+'01.png',base+'02.png']);
+  expect([face('overview'),face('skill.s1')]).toEqual([urls[0],urls[0]]);
+  expect(urls.map(url=>createHash('sha256').update(readFileSync(publicAssetFile(url))).digest('hex'))).toEqual([
+    'd09c0a6d4a69f8d9746ea0ef9b7fb29f60df0d06486adea3b34f75c5e66717ec',
+    '095d5dd9b06f7cd640f9be2d53af883a8ae05c0fe5f6191347f2a0f0a44e6f58',
+    '789d97c2769a3b123f23654ab088ec30db514af82f4a34b0b6ee3d6452dbc817',
+  ]);
+  const room=createMatchSession({seed:17,preserveRosterOrder:true,humanPlayerIds:['p1','p2','p3','p4','p5','p6','p7'],
+    startingMasterIds:[id,'master.waver','master.celenike','master.dan','master.caren','master.bazett','master.fujino'],
+    startingServantIds:['servant.shakespeare','servant.drake','servant.achilles','servant.tomoe','servant.kintoki','servant.jeanne','servant.medea']});
+  for(let i=0;i<40&&room.state.round.activePhase==='round_start';i++){
+    const rt=room.state.abilityRuntime!,d=rt.pendingDecision,w=rt.responseWindows[0];
+    expect(d||w).toBeTruthy();
+    const result=d?room.dispatchPlayerAction(d.controllerId,{type:'choose_target',decisionId:d.id,selectedIds:d.candidates.slice(0,d.min)}):
+      room.dispatchPlayerAction(w!.controllerId,{type:'decline_this_window',windowId:w!.id});
+    expect(result.ok,JSON.stringify(result.rejection)).toBe(true);
+  }
+  expect(room.state.round.activePhase).not.toBe('round_start');
+  const own=room.projectToClientState('p1');
+  expect(own.ownAscensionPreview).toMatchObject({definitionId:id+'.skill.ascension'});
+  expect(projectSevenAuthoringSessionFixture(room,'p1').self.ownAscensionPreview).toMatchObject({imageUrl:urls[2]});
+  for(const viewer of ['p1','p2','spectator']){
+    const projection=room.projectToClientState(viewer);
+    expect(projection.view.cards.some(c=>c.definitionId===id+'.skill.ascension')).toBe(false);
+    if(viewer!=='p1')expect(projection.ownAscensionPreview?.definitionId).not.toBe(id+'.skill.ascension');
+  }
+});

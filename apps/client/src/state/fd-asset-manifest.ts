@@ -1,5 +1,6 @@
 export const fdRealAssetManifest = {
   "entities": {
+    "master.leonardo": "/assets/fd/real/chm-used/masters/master-leonardo/00.png",
     "master.tokiomi": "/assets/fd/real/chm-used/masters/master-tokiomi/00.png",
     "master.ryuunosuke": "/assets/fd/real/chm-used/masters/master-ryuunosuke/00.png",
     "master.u-olga-marie": "/assets/fd/real/alien-god/u-olga-marie.png",
@@ -267,6 +268,10 @@ export const fdRealAssetManifest = {
     "master.caren.skill.s3": "/assets/fd/real/chm-used/masters/master-caren/02.png",
     "master.caren.command-spell": "/assets/fd/real/chm-used/masters/master-caren/03.png",
     "master.caren.skill.ascension": "/assets/fd/real/chm-used/masters/master-caren/04.png",
+    "master.leonardo.overview": "/assets/fd/real/chm-used/masters/master-leonardo/00.png",
+    "master.leonardo.skill.s1": "/assets/fd/real/chm-used/masters/master-leonardo/00.png",
+    "master.leonardo.command-spell": "/assets/fd/real/chm-used/masters/master-leonardo/01.png",
+    "master.leonardo.skill.ascension": "/assets/fd/real/chm-used/masters/master-leonardo/02.png",
     "master.tokiomi.overview": "/assets/fd/real/chm-used/masters/master-tokiomi/00.png",
     "master.tokiomi.skill.elementalist": "/assets/fd/real/chm-used/masters/master-tokiomi/00.png",
     "master.tokiomi.skill.teacher": "/assets/fd/real/chm-used/masters/master-tokiomi/00.png",
@@ -415,6 +420,15 @@ export const fdRealAssetManifest = {
         "/assets/fd/real/chm-used/masters/master-caules/01.png",
         "/assets/fd/real/chm-used/masters/master-caules/02.png",
         "/assets/fd/real/chm-used/masters/master-caules/03.png"
+      ],
+      "missing": []
+    },
+    "master.leonardo": {
+      "htmPath": "chm-extract/雷欧纳多·比斯塔里奥·哈维.htm",
+      "copied": [
+        "/assets/fd/real/chm-used/masters/master-leonardo/00.png",
+        "/assets/fd/real/chm-used/masters/master-leonardo/01.png",
+        "/assets/fd/real/chm-used/masters/master-leonardo/02.png"
       ],
       "missing": []
     },

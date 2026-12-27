@@ -55,17 +55,45 @@ export function oceanRankPower(s:GameState,p:EventPlacementState,playerId:string
   return rank&&rank<=3?5-rank:0;
 }
 
-export function oceanSoleWinnerAward(winners:readonly string[],breakdowns:readonly BattleParticipantBreakdown[]):VpAdjustment[] {
+export type OceanRankRewardValue=2|3|4;
+export function isOceanRankRewardValue(value:number):value is OceanRankRewardValue {
+  return value===2||value===3||value===4;
+}
+
+/** Local evidence from the exact physical event row producer in this ranking invocation. */
+export interface OceanRankRewardFact {
+  playerId:string;
+  placementRuleInstanceId:string;
+  rankValue:OceanRankRewardValue;
+  bonus:0|1;
+}
+
+export function oceanSoleWinnerAward(winners:readonly string[],breakdowns:readonly BattleParticipantBreakdown[],
+  rankFacts:readonly OceanRankRewardFact[]=[]):VpAdjustment[] {
   if(winners.length!==1)return [];
   const playerId=winners[0]!;
   const winner=breakdowns.find(p=>p.playerId===playerId);
-  // Reuse the rank contribution of the resolved battle, not standings after a different effect pays.
-  return winner?.modifiers.flatMap(row=>row.source==='event'&&row.label===OCEAN_POWER_MARKER&&[2,3,4].includes(row.value)
-    ? [{playerId,delta:row.value,source:'battle_vp' as const,label:VAST_OCEAN+'.sole_winner_bonus'}]:[])??[];
+  // Reuse the positive rank contribution of the resolved battle, not current
+  // standings. Preserve every pre-existing award even if new evidence is absent
+  // or inconsistent (environmental row transforms use cloned objects).
+  const rows=winner?.modifiers.filter(row=>row.source==='event'&&row.label===OCEAN_POWER_MARKER&&isOceanRankRewardValue(row.value))??[];
+  const facts=rankFacts.filter(f=>f.playerId===playerId);
+  const exact=rows.length>0&&rows.length===facts.length&&
+    rows.every(row=>row.payload?.kind==='modifier'&&row.payload.sourceType==='event'&&row.payload.sourceId===VAST_OCEAN&&row.payload.targetTag==='total_power')&&
+    facts.every(f=>typeof f.placementRuleInstanceId==='string'&&!!f.placementRuleInstanceId&&
+      isOceanRankRewardValue(f.rankValue)&&(f.bonus===0||f.bonus===1))&&
+    new Set(facts.map(f=>f.placementRuleInstanceId)).size===facts.length&&
+    ([2,3,4] as const).every(value=>rows.filter(row=>row.value===value).length===facts.filter(f=>f.rankValue===value).length);
+  const remaining=exact?[...facts]:[];
+  return rows.map(row=>{
+    const index=remaining.findIndex(f=>f.rankValue===row.value);
+    const fact=index<0?undefined:remaining.splice(index,1)[0];
+    return {playerId,delta:row.value+(fact?.bonus??0),source:'battle_vp' as const,label:VAST_OCEAN+'.sole_winner_bonus'};
+  });
 }
 
 /** Replace only the applicable card pool; report its award separately from normal battle/competition VP. */
-export function sleepEventAwards(s:GameState,field:LocationId,winners:readonly string[],affectedPlayerId?:string):{
+export function sleepEventAwards(s:GameState,field:LocationId,winners:readonly string[],affectedPlayerId?:string,poolValue:(p:EventPlacementState)=>number=effectiveEventPlacementVp):{
   removedFromPool:number; awards:VpAdjustment[];
 } {
   const placements=activeExactEvents(s,field,SLEEP_NOT_LAUGH).filter(p=>groupedAt(s,p.locationId,field) && (affectedPlayerId===undefined || eventAffectsPlayer(s,p,affectedPlayerId)));
@@ -76,7 +104,7 @@ export function sleepEventAwards(s:GameState,field:LocationId,winners:readonly s
   let removedFromPool=0;
   const awards:VpAdjustment[]=[];
   for(const p of placements){
-    const delta=effectiveEventPlacementVp(p);
+    const delta=poolValue(p);
     if(delta<=0)continue;
     removedFromPool+=delta;
     for(const recipient of recipients) awards.push({playerId:recipient.id,delta,source:'battle_vp',label:SLEEP_EVENT_AWARD});

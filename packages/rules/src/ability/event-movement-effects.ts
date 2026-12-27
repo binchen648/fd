@@ -1,3 +1,4 @@
+import { guerrillaStealComponentAmount } from './event-reward-component-bonus';
 import {eventAffectsPlayer} from './alien-blank-earth';
 import { placementMatchesAttribute } from './color-token';
 import {commitVictoryPoints} from '../core/victory-point-transaction';
@@ -47,7 +48,7 @@ export function neutralIntimidationEntryFee(s:GameState,playerId:string,from:str
 
 export interface MovementLeg { playerId:string; from:string|undefined; to:string|undefined }
 type Transition =
-  | {kind:'steal';playerId:string;sourceId:string;victimIds:string[]}
+  | {kind:'steal';playerId:string;sourceId:string;victimIds:string[];amount:number}
   | {kind:'power';playerId:string;sourceId:string;amount:number};
 
 function realOpponents(s:GameState,field:LocationId,actor:string):string[] {
@@ -67,7 +68,7 @@ export function planNeutralEventMovement(s:GameState,legs:readonly MovementLeg[]
     const entering=activeExactEvents(s,to as LocationId,MERGED_VORTEX,playerId);
     const victims=leaving.length?realOpponents(s,from as LocationId,playerId):[];
     const amount=entering.length?realOpponents(s,to as LocationId,playerId).length:0;
-    return [...(victims.length?leaving.map(p=>({kind:'steal' as const,playerId,sourceId:p.ruleInstanceId!,victimIds:victims.filter(id=>eventAffectsPlayer(s,p,id))})):[]),
+    return [...(victims.length?leaving.map(p=>({kind:'steal' as const,playerId,sourceId:p.ruleInstanceId!,amount:guerrillaStealComponentAmount(s,p),victimIds:victims.filter(id=>eventAffectsPlayer(s,p,id))})):[]),
       ...(amount?entering.map(p=>({kind:'power' as const,playerId,sourceId:p.ruleInstanceId!,amount})):[])];
   });
 }
@@ -92,9 +93,11 @@ export function settleNeutralEventMovement(s:GameState,rows:readonly Transition[
       const victim=s.players.find(p=>p.id===id);
       if(!victim||victim.vp<=0)continue;
       const origin={eventType:'victory_points_adjusted',sourceCardId:row.sourceId,abilityId:GUERRILLA_STEAL,controllerId:actor.id};
-      commitVictoryPoints(s,{...origin,playerId:id,after:victim.vp-1,semantic:'rule'});
+      const debit=commitVictoryPoints(s,{...origin,playerId:id,after:victim.vp-row.amount,semantic:'rule'});
+      const stolen=Math.max(0,debit.before-debit.after);
+      if(!stolen)continue;
       if(isLocationResourceGainForbidden(s,actor.id,'vp'))continue;
-      commitVictoryPoints(s,{...origin,playerId:actor.id,after:actor.vp+1,semantic:'rule',requestedDelta:1,emitZero:true});
+      commitVictoryPoints(s,{...origin,playerId:actor.id,after:actor.vp+stolen,semantic:'rule',requestedDelta:stolen,emitZero:true});
     }
   }
 }

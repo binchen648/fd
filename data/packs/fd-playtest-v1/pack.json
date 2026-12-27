@@ -152,7 +152,8 @@
     "data/authoring/masters/master.ryuunosuke.json",
     "data/authoring/masters/master.shirou-emiya.json",
     "data/authoring/masters/master.kuzuki.playtest.json",
-    "data/authoring/masters/master.tokiomi.json"
+    "data/authoring/masters/master.tokiomi.json",
+    "data/authoring/masters/master.leonardo.json"
   ],
   "authoringMasterSupportFiles": [],
   "eventSetFiles": [

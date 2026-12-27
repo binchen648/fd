@@ -1,6 +1,9 @@
 // FD playtest v1. Keys are stable definition IDs, never seat or deck indices.
 export type Timing = 'lock' | 'entry' | 'tax' | 'engine' | 'drain' | 'terrain' | 'initiative' | 'workshop' | 'crowd' | 'duel' | 'empty' | 'conceal' | 'counter' | 'setup' | 'move' | 'allIn' | 'gift' | 'combo' | 'burst' | 'trigger';
 export const timingById: Readonly<Partial<Record<string,Timing>>> = {
+  'master.leonardo.command-spell': 'setup',
+  'master.leonardo.skill.ascension': 'burst',
+  'master.leonardo.skill.s1': 'trigger',
   'card.derived.master.shirou-emiya.ganjiang-moye': 'combo',
   'master.akasha.skill.ascension': 'trigger',
   'master.akasha.skill.s1': 'trigger',

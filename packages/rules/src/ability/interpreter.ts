@@ -49,10 +49,11 @@ import type {
 import { neutralActionPhaseManaAmount, neutralFirstEntryManaAmount } from './loader';
 import { canRetainCoreBasic, coreEventRetainedAt, installCoreRetention, removeCoreRetention } from './event-core-retention';
 import { WITCH_RANK_EVENT, witchRankBattleManaGrants } from './event-witch-rank';
+import { eventManaRewardComponentAmount, blueMagicAmountKey, blueMagicWindowAmount, eventPoolComponentAmount } from './event-reward-component-bonus';
 import { SUPERIOR_FIREPOWER, SUPERIOR_COPY, superiorFirepowerTargetIds, createSuperiorFirepowerCopy } from './superior-firepower';
 import { ANGEL_HEART, ANGEL_GRANT, IDLE_REST, IDLE_REST_MANA, CORE_INTRUSION, CORE_RETAIN, LAST_LAUGH, LAST_REWARD, LAST_SHUFFLE, LAST_DISCARD, BLUE_MAGIC, BLUE_MAGIC_REWARD, activeExactEvents } from './event-reward-routing';
 import { WITCH_EVENT_UPGRADE, witchEventUseKey, witchPaidPowerSpec, isWitchLegacyPowerMirror, dropWitchEventBoost, commitWitchEventBoost, pruneWitchEventBoosts } from './witch-paid-event-power';
-import { ATTACK_ENTRY_RECEIPT_PREFIX, joinAttackArea, joinGeneratedAttack, recordAttackActivation } from './attack-entry-facts';
+import { ATTACK_ENTRY_RECEIPT_PREFIX, joinAttackArea, joinGeneratedAttack, recordAttackActivation, hasCommittedFaceUpAttackPlayFact } from './attack-entry-facts';
 import { settleTerrainUpkeep } from './unclaimed-terrain-upkeep-capability';
 import { acceptsTimedRetentionAbility, hasTimedAttackRetention, installTimedAttackRetention, timedAttackRetentionCandidates, TIMED_RETENTION_EFFECT, TIMED_RETENTION_TARGET, IRISVIEL_MAGIC_ATTACK_EFFECT, KAYNETH_RETAIN_ATTACK } from './timed-attack-retention';
 import { acceptsMaiyaDessert, MAIYA_DESSERT_EFFECT, MAIYA_SUPPORT_SHOT, maiyaDessertCandidates, trustedMaiyaDessert } from './maiya-ascension';
@@ -96,7 +97,7 @@ import { amakusaLinkedCandidates, amakusaOriginalLocked, canRunAmakusaLinked, co
 import { AMAKUSA_BORROW_ABILITY, AMAKUSA_BORROW_EFFECT, isAmakusaBorrowAbility } from './amakusa-borrow';
 import { AMAKUSA_EVENT_POWER_VALUE, EVENT_PRINTED_VP_SUM, isAmakusaEventPowerInitializer, isAmakusaEventPrintedPower } from './event-removal-power';
 import { BATTLE_LOSS_WAIVER_EFFECT, BATTLE_LOSS_WAIVER_RECEIPT, BATTLE_LOSS_WAIVER_TRIGGER, battleLossWaiverEventId, isBattleLossWaiverAbility, isHighestPowerBattleLoser } from './battle-loss-waiver';
-import { effectiveEventPlacementVp, BASE_POWER_WHERE_RULE, CONTROLLER_CHALLENGED_EVENT_HERE, EVENT_CHALLENGE, EVENT_PLACEMENT_REVEALED, challengedEventAtController, isControllerBasePowerMultiplier } from './event-challenge';
+import { BASE_POWER_WHERE_RULE, CONTROLLER_CHALLENGED_EVENT_HERE, EVENT_CHALLENGE, EVENT_PLACEMENT_REVEALED, challengedEventAtController, isControllerBasePowerMultiplier } from './event-challenge';
 import { getEventPrintedReward } from './event-printed-reward';
 import { ARM_BATTLE_CO_VICTORY, BATTLE_CO_VICTORY_RULE, isPaidBattleCoVictory } from './battle-co-victory';
 import { isMeltAbsorb, MELT_ABSORB, MELT_ABSORB_CARD, MOVING_OPPONENT_AT_OTHER_NON_WORKSHOP,
@@ -117,7 +118,7 @@ import { TEZCAT_S2_ABILITY_ID, isTezcatS2SessionSource, hasTezcatS2OptIn } from 
 import { hasStoryLuck, hasCrownLuck, LUCK_IDS, matchesLuckName, GRANTED_LUCK_TEXT } from './andersen-story';
 import type { RulerSealBinding } from './types';
 import { availableSkadiRunes, claimSkadiRuneUse, hasSkadiRuneUse, SKADI_RUNE_ACTION_COST, skadiRuneUnused } from './skadi-rune-use';
-import { MORGAN_AVALON_ABILITY, MORGAN_AVALON_PAYMENT, MORGAN_ORDINARY_SEAL, morganAvalonActive, morganAvalonPaymentTarget, morganAvalonQualifyingAttack, morganAvalonSealQuote, recordMorganAvalonPayment } from './morgan-avalon-advance';
+import { MORGAN_AVALON_ABILITY, MORGAN_AVALON_PAYMENT, MORGAN_ORDINARY_SEAL, morganAvalonActive, morganAvalonPaymentTarget, morganAvalonQualifyingAttack, morganAvalonSealQuote, morganAvalonSourceCardId, recordMorganAvalonCardQualification, recordMorganAvalonPayment } from './morgan-avalon-advance';
 import { MORGAN_IDEAL_MARKER, MORGAN_IDEAL_RECEIPT, morganCurrentActivatedNoblePhantasms, morganIdealNativeSource, recordMorganResidualPhysicalPlay, writeMorganIdealRemoval } from './morgan-ideal-removals';
 import { NITO_MAGIC_ABILITY, NITO_MAGIC_CARD, exactNitocrisMagic, NITO_FESTIVAL_ABILITY, nitocrisFestivalVp, nitocrisMode, NITO_RESTORE_ABILITY, NITO_RESTORE_TARGET, nitocrisRestorationRows } from './nitocris-egyptian-magic';
 import { NITOCRIS_SKY_ABILITY, NITOCRIS_SKY_CARD, isExactNitocrisSkyAbility } from './nitocris-sky-immunity';
@@ -319,12 +320,13 @@ import {
   installOpponentCloseToOneServerAuthority,
 } from './opponent-close-to-one-authority';
 import { copyFreshStateAuthorities } from './fresh-state-authorities';
+import { JUDGMENT_CARD, JUDGMENT_DECLARE, JUDGMENT_SETTLE, isJudgmentAbility, hasJudgmentComparison, currentJudgmentSource, ordinaryJudgmentInvocation, recordJudgmentDeclaration, pendingJudgmentDeclarations, consumeJudgmentDeclaration, judgmentFrozenFields, judgmentTargetFields } from './leonardo-judgment';
 import { hasCommittedPhaseDeclarationMarker, hasOwnedFormalPhaseObligationPlay, readCommittedPhaseObligationEvidence,
   type CommittedPhaseDeclarationId } from './committed-phase-obligation-evidence';
 import {
   currentRoundCombatWinAbsent,
   isAcceptedCurrentRoundCombatWinAbsenceCondition,
-  recordCurrentRoundCombatWinsFromBattleResult,
+  recordCurrentRoundCombatWinsFromBattleResult, BORN_KING_CARD, PRIOR_BATTLE_WINS_CONDITION, isAcceptedBornKingAbility, consecutivePriorBattleWins,
 } from './current-round-combat-win-condition';
 import {
   assignGameStartPlayerStatuses,
@@ -1895,7 +1897,7 @@ function applyManaCostAuraModifier(
         !loc || !isBattlefield(s,loc) || isClosedBattlefield(s,loc) ||
         !definition(s,sourceId)?.abilities.some(a=>a.id===abilityId && isAlteraDiscountAbility(origin.definitionId,a))) return 0;
     return -s.eventPlacements.reduce((max,e)=>e.locationId===loc && e.visibility.scope==='public'
-      ? Math.max(max,effectiveEventPlacementVp(e)) : max,0);
+      ? Math.max(max,eventPoolComponentAmount(s,e)) : max,0);
   }
   if (!validManaCostAuraModifier(modifier)) reject('invalid_cost', 'Invalid mana-cost aura');
   const smallGrail = isIliyaSmallGrailCost(s, sourceId, controllerId, abilityId);
@@ -3641,12 +3643,29 @@ function baseCardPower(s: GameState, sourceId: string, modifiers = orderedCardPo
   return result;
 }
 export function applyMorganAvalonAttackAttributes(s:GameState,sourceId:string):void {
-  if (!morganAvalonQualifyingAttack(s,sourceId)) return;
-  const physical=runtime(s).cardState[sourceId]!;
+  const physical=runtime(s).cardState[sourceId];
+  const cardObj=s.cards.find(c=>c.instanceId===sourceId);
+  if (!physical || !cardObj) return;
+  const qualified=morganAvalonQualifyingAttack(s,sourceId);
+  const avalonSourceId=qualified ? morganAvalonSourceCardId(s,cardObj.controllerPlayerId) : undefined;
+  const grantedAttr=qualified ? effectiveSourceAttribute(s,avalonSourceId,'宝具') : undefined;
+  if (physical.avalonGrantedAttribute && (!qualified || !grantedAttr || !sameColorTokenAttribute(physical.avalonGrantedAttribute,grantedAttr))) {
+    const prior=physical.avalonGrantedAttribute;
+    delete physical.avalonGrantedAttribute;
+    if (Array.isArray(physical.attributeOverrides)) {
+      const filtered=physical.attributeOverrides.filter(a=>!sameColorTokenAttribute(a,prior));
+      if (filtered.length) physical.attributeOverrides=filtered;
+      else { delete physical.attributeOverrides; delete physical.attributeOverrideExpiresAtRound; }
+    }
+  }
+  if (!qualified || !grantedAttr) return;
   const attributes=getEffectiveCardAttributes(s,sourceId);
-  if (attributes.includes('宝具')) return;
-  physical.attributeOverrides=[...attributes,'宝具'];
-  physical.attributeOverrideExpiresAtRound=s.round.roundNumber;
+  if (!attributes.some(a=>sameColorTokenAttribute(a,grantedAttr))) {
+    physical.attributeOverrides=[...attributes,grantedAttr];
+    physical.avalonGrantedAttribute=grantedAttr;
+    physical.attributeOverrideExpiresAtRound=s.round.roundNumber;
+  }
+  recordMorganAvalonCardQualification(s,cardObj.controllerPlayerId,cardObj.instanceId,cardObj.definitionId);
 }
 
 function currentPowerModifierContext(s: GameState, source: CardInstance, modifier: OngoingEffect['ruleModifiers'][number]): EffectContext | undefined {
@@ -5182,6 +5201,17 @@ function condition(s: GameState, ctx: EffectContext, c: RuleNode): boolean {
     case 'controller_at_battlefield': return isBattlefield(s, aliceAbilityLocation(s,ctx));
     case 'musashi_wind_ready': return canUseWind(s,ctx.sourceCardId,ctx.abilityId,p.id);
     case 'musashi_tengen_can_flip': return canFlipTengen(s,ctx.sourceCardId,ctx.abilityId,p.id);
+    case PRIOR_BATTLE_WINS_CONDITION: {
+      const source = card(s, ctx.sourceCardId);
+      const def = definition(s, source.instanceId);
+      return p.masterCardId === 'master.leonardo' && p.status === 'active' &&
+        source.instanceId === p.id + '-' + BORN_KING_CARD && source.definitionId === BORN_KING_CARD &&
+        source.ownerPlayerId === p.id && source.controllerPlayerId === p.id && isActiveAbilitySource(s, source.instanceId) &&
+        def?.abilities.some(a => a.id === ctx.abilityId && isAcceptedBornKingAbility(a, source.definitionId) &&
+          exactRestoreValue(a.conditions[0], c)) === true &&
+        ctx.event?.type === 'round_start' && ctx.event.id === 'round-start:' + s.round.roundNumber &&
+        consecutivePriorBattleWins(s, p.id) === c.count;
+    }
     case 'controller_lost_battle_last_round': {
       const source=card(s,ctx.sourceCardId);
       if (source.definitionId!=='servant.angra.skill.sc-angra-2' || ctx.abilityId!=='sc-angra-2.eternal-binding' ||
@@ -7117,6 +7147,9 @@ export function settleRyuunosukeBlasphemerBattle(s:GameState,field:LocationId,pa
 function canActivate(s: GameState, sourceId: string, a: AuthoringAbility, event?: AbilityEvent): boolean {
   if(publicToolAbilityKind(a.id))return false; // Tools use their actor-specific native authority, including their owner.
   const sourceCard = s.cards.find(c => c.instanceId === sourceId);
+  if(a.id===JUDGMENT_DECLARE&&(!sourceCard||!isJudgmentAbility(a,sourceCard.definitionId,'declare')||
+    !currentJudgmentSource(s,sourceCard,sourceCard.controllerPlayerId)))return false;
+  if(a.id===JUDGMENT_SETTLE)return false; // Only authenticated established receipts enter the sorted terminal dispatch.
   if (sourceCard && !abilitySourceZoneEligible(s, sourceCard, a, event)) return false;
   const committedPhaseTerminal = !!sourceCard && !!phaseClauseDeclaration(s,sourceCard,a);
   if (sourceCard && !committedPhaseTerminal && !ordinaryRedSkillSourceEligible(s,sourceCard,a,event)) return false;
@@ -9409,7 +9442,7 @@ function collectLegalActions(s: GameState, playerId: string): LegalAction[] {
       for(const ability of source.abilities) {
         const available=ability.id===DIVINE_OCEAN_ACTION ? oceanCanActivate(s,id,playerId) : ability.id===TURNING_FORTUNE_ACTION
           ? r.abilityUsage[fortuneUseKey(id,playerId)]!==s.round.roundNumber && turningFortuneAbility(s,id,playerId)
-          : summerExchanges[ability.id] && summerExchangeAbility(s,id,playerId,ability.id) && summerExchangeCandidates(s,playerId).length;
+          : summerExchanges[ability.id] && summerExchangeAbility(s,id,playerId,ability.id) && summerExchangeCandidates(s,id,playerId).length;
         if(available) result.push({type:'activate_ability',cardInstanceId:id,abilityId:ability.id,
           eventSource:{locationId:moonEventEffectLocation(s,placement.locationId),name:source.name}});
       }
@@ -9589,12 +9622,7 @@ function isPlayedThrudTerminal(s: GameState, source: CardInstance, a: AuthoringA
 // Validate the complete immutable attack play record, including the original
 // face chosen at play. Its only optional field is regularHand (signed runtime contract).
 // A removed card's current face flag is not historical play evidence.
-function hasCommittedFaceUpAttackPlayFact(s: GameState, source: CardInstance): boolean {
-  const played = { instanceId: source.instanceId, definitionId: source.definitionId,
-    playerId: source.controllerPlayerId, round: s.round.roundNumber, faceDown: false };
-  return (runtime(s).attackPlayFacts ?? []).some(fact =>
-    exactRestoreValue(fact, played) || exactRestoreValue(fact, { ...played, regularHand: true }));
-}
+
 
 // Live phase sources retain their existing eligibility. Retired native attacks
 // need the same instance, controller, formal play and phase declaration receipts.
@@ -9976,6 +10004,14 @@ export function collectTriggeredAbilities(s: GameState, event: AbilityEvent, ope
       found.push({ cardInstanceId: c.instanceId, abilityId: a.id, controllerId: c.controllerPlayerId });
     }
   }
+  if(event.type==='after_battle_ended'&&hasJudgmentComparison(runtime(s))&&
+      runtime(s).pendingBattleTerminalEvent?.id===event.id&&runtime(s).battleTerminalRefundEventId===event.id&&
+      doHasProcessedEvent(runtime(s).processedEvents,event.id)){
+    const rows=pendingJudgmentDeclarations(s);
+    if(rows.length&&!judgmentFrozenFields(s,event))reject('resolution_failed','Final Judgment lacks complete frozen battle comparison');
+    for(const row of rows)if(!found.some(t=>t.cardInstanceId===row.sourceCardId&&t.controllerId===row.controllerId&&t.abilityId===JUDGMENT_SETTLE))
+      found.push({cardInstanceId:row.sourceCardId,controllerId:row.controllerId,abilityId:JUDGMENT_SETTLE});
+  }
   const turnSeats = s.players.slice().sort((a, b) => a.seat - b.seat); const start = turnSeats.findIndex(p => p.seat === s.round.prioritySeat);
   const ordered = [...turnSeats.slice(Math.max(0, start)), ...turnSeats.slice(0, Math.max(0, start))];
   return found.sort((a, b) => ordered.findIndex(p => p.id === a.controllerId) - ordered.findIndex(p => p.id === b.controllerId));
@@ -10031,13 +10067,15 @@ function summerExchangeAbility(s:GameState,sourceId:string,actor:string,abilityI
       !exactRestoreValue(a.creates,[{type:'create_card',cardId:spec.grant,count:1,to:{zone:'hand'}}])) return;
   return a;
 }
-function summerExchangeCandidates(s:GameState,actor:string):string[] {
+function summerExchangeCandidates(s:GameState,sourceId:string,actor:string):string[] {
+  const placement=localNeutralActionSource(s,sourceId,actor);
+  if (!placement) return [];
   return s.cards.filter(c=>c.zone==='hand' && c.ownerPlayerId===actor && c.controllerPlayerId===actor &&
-    definition(s,c.instanceId)?.cardType==='basic_attack' && getEffectiveCardAttributes(s,c.instanceId).includes('特殊')).map(c=>c.instanceId);
+    definition(s,c.instanceId)?.cardType==='basic_attack' && placementMatchesAttribute(placement,getEffectiveCardAttributes(s,c.instanceId),'特殊')).map(c=>c.instanceId);
 }
 function summerExchangeDecision(s:GameState,sourceId:string,actor:string,abilityId:string,id:string):PendingDecision|undefined {
   const a=summerExchangeAbility(s,sourceId,actor,abilityId);
-  const options=a && summerExchangeCandidates(s,actor);
+  const options=a && summerExchangeCandidates(s,sourceId,actor);
   if (!options?.length) return;
   const ctx=context(s,sourceId,abilityId,{id,type:'controller_action_window',playerId:actor});
   return {id,controllerId:actor,target:{...a!.targets[0]!,count:{min:0,max:1}},min:0,max:1,
@@ -12599,14 +12637,22 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
       if(!gate||!workshopBatteryAvailable(s,ctx.sourceCardId,p.id,gate)) reject('invalid_source','Workshop battery unavailable');
       r.abilityUsage[`definition-variant-battery:${ctx.sourceCardId}:${gate.key}:round:${s.round.roundNumber}`]=1;
       const earned:RuleNode[]=effect.value==='ignore_defeat'?[{operation:'add',rule:'immune_to_defeat',scope:{subject:'controller'}}]:[];
-      if(s.cards.some(c=>c.ownerPlayerId===p.id&&c.controllerPlayerId===p.id&&c.definitionId===effect.source&&['skill','field','attack_area'].includes(c.zone)&&!r.cardState[c.instanceId]?.faceDown)){
+      const enhancedCard=s.cards.find(c=>c.ownerPlayerId===p.id&&c.controllerPlayerId===p.id&&c.definitionId===effect.source&&['skill','field','attack_area'].includes(c.zone)&&!r.cardState[c.instanceId]?.faceDown);
+      if(enhancedCard){
         const modifier={operation:'add',rule:'card.currentPower',value:2,scope:{controller:'self',object:'attack_card',constraints:[{type:'has_attribute',attribute:'魔术'}]}};
         earned.push(modifier);
       }
       if(earned.length) {
         installOngoing(s,ctx,{...a,lifecycle:{duration:'this_round'},ruleModifiers:earned});
         const installed=r.ongoingEffects.find(o=>o.id===ctx.sourceCardId+':'+a.id);
-        if(installed) installed.sourceMustRemainActive=false;
+        if(installed) {
+          installed.sourceMustRemainActive=false;
+          if(enhancedCard) {
+            for(const m of installed.ruleModifiers) {
+              if(m.definition.rule==='card.currentPower' && m.definition.value===2) m.sourceCardId=enhancedCard.instanceId;
+            }
+          }
+        }
       }
       return;
     }
@@ -12974,7 +13020,7 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
       if (protectedOpposingBattlefieldEvent(s,p.locationId,p.id)) break;
       const placements = s.eventPlacements.filter(e => e.locationId === p.locationId);
       if (placements.some(e => !Number.isSafeInteger(e.victoryPoints))) reject('missing_event_vp', 'Content layer must supply every event printed VP');
-      const total = placements.reduce((sum, e) => sum + effectiveEventPlacementVp(e), 0);
+      const total = placements.reduce((sum, e) => sum + eventPoolComponentAmount(s,e), 0);
       commitEffectVictoryPoints(s,ctx,p.id,Math.max(0,p.vp+akihaScopedAbilityVp(s,ctx.event,p.id,total)),{gainPolicy:'battle_adjusted'});
       r.calculations.push({ controllerId: p.id, lines: [{ label: '当前战场事件牌战果合计', value: total }] });
       discardBattlefieldEvents(s,placements);
@@ -15295,7 +15341,7 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
       if(physical){
         const next=top?r.pack.cards[top.definitionId]?.cardFace.attributes:undefined;
         if(Array.isArray(next))physical.attributeOverrides=[...next];
-        else delete physical.attributeOverrides;
+        else { delete physical.attributeOverrides; delete physical.avalonGrantedAttribute; }
       }
       if(attrs.length)for(const receiver of s.cards.filter(c=>c.controllerPlayerId===p.id && c.zone==='attack_area' &&
           active(s,c.instanceId) && !r.cardState[c.instanceId]?.faceDown && isAttack(definition(s,c.instanceId)))) {
@@ -19165,9 +19211,11 @@ function applyAlterEgoTransform(s: GameState, ctx: EffectContext, a: AuthoringAb
   if (hasReversalEffect) {
     targetState.reversed = true;
     delete targetState.attributeOverrides;
+    delete targetState.avalonGrantedAttribute;
     if (targetDefinition.cardFace.revealsTrueNameOnReverse === true) reveal(s, ctx.controllerId);
   } else {
     targetState.attributeOverrides = [...attributes!];
+    delete targetState.avalonGrantedAttribute;
     delete targetState.reversed;
   }
   runtime(s).events.push({
@@ -21309,6 +21357,7 @@ function executeEffects(s: GameState, ctx: EffectContext, effects: RuleNode[]): 
     cs.boardLocationId=loc;
     cs.attributeOverrides=getEffectiveCardAttributes(s,c.instanceId).filter(attr=>attr!=='宝具');
     delete cs.attributeOverrideExpiresAtRound;
+    delete cs.avalonGrantedAttribute;
     runtime(s).events.push({type:'card_placed',playerId:ctx.controllerId,sourceCardId:c.instanceId,
       abilityId:a.id,cardInstanceId:c.instanceId,details:{locationId:loc}});
     syncGillesSeaAnchors(s);
@@ -22361,6 +22410,11 @@ function executeAbilityMutable(s: GameState, ctx: EffectContext, livePhaseComman
       !canActivate(s,ctx.sourceCardId,a)||s.round.prioritySeat!==player(s,ctx.controllerId).seat)
       reject('illegal_action','Granted hand ability requires a current legal combat action');
   }
+  const judgmentSource = a.id===JUDGMENT_DECLARE ? s.cards.find(c=>c.instanceId===ctx.sourceCardId) : undefined;
+  const judgmentProof = judgmentSource&&currentJudgmentSource(s,judgmentSource,ctx.controllerId);
+  if(a.id===JUDGMENT_DECLARE&&(!livePhaseCommand||!judgmentProof||!isJudgmentAbility(a,judgmentSource!.definitionId,'declare')))
+    reject('illegal_action','Final Judgment needs its actual active attack and explicit battle declaration');
+  if(a.id===JUDGMENT_SETTLE)reject('illegal_action','Judgment uses its committed terminal receipt');
   if(a.id===OZY_RETURN_TEMPLE && (livePhaseCommand ||
       ctx.controllerId!==card(s,ctx.sourceCardId).controllerPlayerId ||
       !committedOzyTempleReturn(s,card(s,ctx.sourceCardId),a,ctx.event)))
@@ -23094,6 +23148,9 @@ function executeAbilityMutable(s: GameState, ctx: EffectContext, livePhaseComman
 
   if (livePhaseCommand && isGuardableDirectSkill(s,ctx,a) && startCurseGuardForCommittedUse(s,ctx)) return;
   finishCommittedAbility(s,ctx,a);
+  if(judgmentSource&&judgmentProof&&!recordJudgmentDeclaration(s,judgmentSource,ctx.controllerId,judgmentProof,
+    committedRepeatKey(s,judgmentSource.instanceId,a.id)??ordinaryJudgmentInvocation(s.round.roundNumber,ctx.controllerId,judgmentSource.instanceId)))
+    reject('resolution_failed','Final Judgment declaration receipt is not unique and committed');
 }
 
 function hasRevealSourceCardEffect(nodes: readonly RuleNode[]): boolean {
@@ -23799,10 +23856,11 @@ function settleIdleRestBattleMana(s:GameState,e:AbilityEvent):void {
         s.cards.some(c=>c.instanceId===f.instanceId&&c.definitionId===f.definitionId&&c.zone==='attack_area'&&
           c.controllerPlayerId===id&&r.cardState[c.instanceId]?.faceDown===true)).map(f=>f.instanceId)).size;
       r.abilityUsage[key]=s.round.roundNumber;
-      const gain=grantMana(s,id,count+1,{source:'event',sourceCardId:placement.ruleInstanceId!});
+      const amount=eventManaRewardComponentAmount(s,placement,'idle_rest',count+1);
+      const gain=grantMana(s,id,amount,{source:'event',sourceCardId:placement.ruleInstanceId!});
       // Only the payout is public; no selected card identities are emitted.
       if (gain.actualAmount) notifyManaAdjusted(s,id,gain.before,gain.after,{
-        sourceCardId:placement.ruleInstanceId!,abilityId:IDLE_REST_MANA,requestedDelta:count+1,
+        sourceCardId:placement.ruleInstanceId!,abilityId:IDLE_REST_MANA,requestedDelta:amount,
       });
     }
   }
@@ -23846,7 +23904,7 @@ function grantAngelBinding(s:GameState,w:ResponseWindow,bound:string):void {
     triggerEventId:w.event.id,details:{bindingId:id,eventPlacementId:eventWinnerSource(w)!,round:String(s.round.roundNumber)}});
 }
 
-const BLUE_MAGIC_CAP={type:'modify_mana_storage_cap',player:'controller',operation:'add',amount:4};
+const blueMagicCap=(amount:number)=>({type:'modify_mana_storage_cap',player:'controller',operation:'add',amount});
 const blueMagicOfferKey=(source:string,event:AbilityEvent)=>'neutral-blue-magic:'+JSON.stringify([source,event.id]);
 function blueMagicWindowId(source:string,event:AbilityEvent):string {
   return 'blue-magic:'+source+':'+event.id;
@@ -23859,19 +23917,24 @@ function blueMagicWindowValid(s:GameState,w:ResponseWindow,requireActive:boolean
     proof.battlePhaseResolutionId!=='battle-phase:'+s.round.roundNumber||
     !r.pendingBattleTerminalEvent?.resultIds?.includes(proof.resultId) || !doHasProcessedEvent(r.processedEvents, e.id)||
     r.abilityUsage[blueMagicOfferKey(choice.cardInstanceId,e)]!==s.round.roundNumber) return false;
+  const amount=blueMagicWindowAmount(s,w);
+  if(amount===undefined)return false;
   return !requireActive || (s.round.activePhase==='battle' && !r.preventEffects &&
-    player(s,w.controllerId).status==='active'&&plannedManaStorageCap(s,w.controllerId,BLUE_MAGIC_CAP)!==undefined);
+    player(s,w.controllerId).status==='active'&&plannedManaStorageCap(s,w.controllerId,blueMagicCap(amount))!==undefined);
 }
 function offerBlueMagicRewards(s:GameState,event:AbilityEvent):void {
   const r=runtime(s), actor=event.playerId;
   if(event.type!=='after_controller_wins_battle'||!actor||r.preventEffects||s.round.activePhase!=='battle')return;
   const proof=trustedBattleOutcome(s,event,actor,'win');
   if(!proof||!event.battlefieldId||!r.pendingBattleTerminalEvent?.resultIds?.includes(proof.resultId)||
-    player(s,actor).status!=='active'||plannedManaStorageCap(s,actor,BLUE_MAGIC_CAP)===undefined)return;
+    player(s,actor).status!=='active')return;
   for(const source of activeExactEvents(s,event.battlefieldId as LocationId,BLUE_MAGIC,actor)){
     const cardInstanceId=source.ruleInstanceId!, key=blueMagicOfferKey(cardInstanceId,event);
     if(r.abilityUsage[key]===s.round.roundNumber)continue;
+    const amount=eventManaRewardComponentAmount(s,source,'blue_magic',4);
+    if(plannedManaStorageCap(s,actor,blueMagicCap(amount))===undefined)continue;
     r.abilityUsage[key]=s.round.roundNumber;
+    r.abilityUsage[blueMagicAmountKey(cardInstanceId,event.id)]=amount;
     r.responseWindows.push({id:blueMagicWindowId(cardInstanceId,event),opens:BLUE_MAGIC_REWARD,kind:'response',
       controllerId:actor,choices:[{cardInstanceId,abilityId:BLUE_MAGIC_REWARD,controllerId:actor}],
       event:structuredClone(event),passBehavior:'decline_this_window',order:'turn_order'});
@@ -24539,7 +24602,7 @@ function settleNeutralFirstEntryManaForPlacement(s: GameState, placement: GameSt
     const key = neutralEntryReceiptPrefix(placement.ruleInstanceId) + JSON.stringify([ability.id, recipient.id]);
     if (r.abilityUsage[key] !== undefined) continue;
     r.abilityUsage[key] = s.round.roundNumber;
-    grantMana(s, recipient.id, amount, { source: 'event', sourceCardId: placement.ruleInstanceId });
+    grantMana(s, recipient.id, eventManaRewardComponentAmount(s,placement,'kuonji_entry',amount), { source: 'event', sourceCardId: placement.ruleInstanceId });
   }
 }
 function settleNeutralFirstEntryMana(s: GameState, entry: AbilityEvent): void {
@@ -24868,6 +24931,23 @@ function processEventWithinDispatch(s: GameState, event: AbilityEvent, openingUp
     drainBattleStart(s);
   }
   for (const t of splitBattleStart ? [] : triggered) {
+    if(t.abilityId===JUDGMENT_SETTLE&&triggerEvent.type==='after_battle_ended'){
+      const fields=judgmentFrozenFields(s,triggerEvent);
+      if(!fields)reject('resolution_failed','Final Judgment terminal lost its complete power proof');
+      const rows=pendingJudgmentDeclarations(s).filter(row=>row.sourceCardId===t.cardInstanceId&&row.controllerId===t.controllerId);
+      for(const row of rows){
+        const targets=r.preventEffects?new Map<string,string[]>():judgmentTargetFields(fields,row.controllerId);
+        for(const [peer,places] of targets){
+          const field=places.find(place=>!isProtectedFromOpponentEffects(s,peer,row.controllerId,place as LocationId));
+          if(!field||!s.players.some(p=>p.id===peer&&p.status==='active'))continue;
+          commitObservedAbilityVictoryPoints(s,{playerId:peer,controllerId:row.controllerId,sourceCardId:row.sourceCardId,
+            abilityId:JUDGMENT_SETTLE,after:player(s,peer).vp-3,requestedDelta:-3,battlefieldId:field,
+            roundNumber:s.round.roundNumber,triggerEventId:triggerEvent.id,details:{sourceDefinitionId:JUDGMENT_CARD,invocation:row.details.invocation}});
+        }
+        consumeJudgmentDeclaration(s,row,triggerEvent);
+      }
+      continue;
+    }
     if (event.type==='game_start' && event.id===MATCH_START_EVENT_ID && isMandatoryOpeningSource(s,t) &&
         (runtime(s).pendingDecision || runtime(s).responseWindows.length || runtime(s).hostRequests.length)) continue;
     if (!s.cards.some(c => c.instanceId === t.cardInstanceId)) continue;
@@ -25115,7 +25195,8 @@ function grantWitchRankBattleOpeningMana(s:GameState,resumeSource?:string):void 
       if((resumeSource && grant.sourceId!==resumeSource) || current.abilityUsage[grant.receipt]===s.round.roundNumber ||
           current.responseWindows.some(w=>w.opens===WHITEOUT_RESPONSE&&w.event.sourceCardId===grant.sourceId))continue;
       current.abilityUsage[grant.receipt]=s.round.roundNumber;
-      grantMana(s,grant.playerId,grant.amount,{source:'event',sourceCardId:grant.sourceId});
+      const placement=s.eventPlacements.find(p=>p.ruleInstanceId===grant.sourceId);
+      grantMana(s,grant.playerId,eventManaRewardComponentAmount(s,placement,'witch_rank',grant.amount),{source:'event',sourceCardId:grant.sourceId});
     }
   }
 }
@@ -25137,7 +25218,7 @@ function grantNeutralActionPhaseMana(s: GameState): void {
       for (const p of s.players) {
         if (p.status === 'active' && (p.locationId === 'miyama_town' || p.locationId === 'shinto') &&
             !isClosedBattlefield(s,p.locationId) && sameBattlefield(s,p.locationId,origin) && eventAffectsPlayer(s,placement,p.id)) {
-          grantMana(s,p.id,amount,{source:'event'});
+          grantMana(s,p.id,eventManaRewardComponentAmount(s,placement,'winter_action',amount),{source:'event'});
         }
       }
     }
@@ -25252,6 +25333,7 @@ export function advanceAbilityPhase(
       if (cs.attributeOverrideExpiresAtRound !== undefined && cs.attributeOverrideExpiresAtRound < round) {
         delete cs.attributeOverrides;
         delete cs.attributeOverrideExpiresAtRound;
+        delete cs.avalonGrantedAttribute;
       }
       if (cs.colorTokenExpiresAtRound !== undefined && cs.colorTokenExpiresAtRound < round) {
         delete cs.colorTokenAttribute;
@@ -27715,6 +27797,11 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
                   colorTokenAttribute: normalizedChoice,
                   colorTokenExpiresAtRound: s.round.roundNumber,
                 };
+                for (const c of s.cards) {
+                  if (c.zone === 'attack_area' && morganAvalonActive(s, c.controllerPlayerId)) {
+                    applyMorganAvalonAttackAttributes(s, c.instanceId);
+                  }
+                }
               }
             }
             tx.availableAttributes = tx.availableAttributes.filter(a => !sameColorTokenAttribute(a, normalizedChoice));
@@ -28079,10 +28166,11 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
       }
       if(command.abilityId===BLUE_MAGIC_REWARD){
         if(!blueMagicWindowValid(s,w,true)) reject('illegal_response','Blue Magic is no longer available');
-        const next=plannedManaStorageCap(s,playerId,BLUE_MAGIC_CAP)!;
+        const amount=blueMagicWindowAmount(s,w)!;
+        const next=plannedManaStorageCap(s,playerId,blueMagicCap(amount))!;
         r.manaCaps[playerId]=next;
         r.responseWindows.shift();
-        grantMana(s,playerId,4,{source:'event',sourceCardId:command.cardInstanceId});
+        grantMana(s,playerId,amount,{source:'event',sourceCardId:command.cardInstanceId});
         break;
       }
       const copyUse=captureCopyableSkillUse(s,playerId,command.cardInstanceId);
