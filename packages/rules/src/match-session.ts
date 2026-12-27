@@ -261,6 +261,10 @@ export interface MatchSessionConfig {
   preserveRosterOrder?: boolean;
   /** Production room genesis only. Assign game seats independently of participant identity, roster and deck RNG. */
   randomizeInitialSeats?: boolean;
+  /** Optional starting bonus mana per participant ID (e.g. from 3X Saint Quartz purchases). */
+  startingBonusManaByPlayerId?: Record<string, number>;
+  /** Optional starting elimination-only pseudo VP per participant ID (from 3X Saint Quartz purchases). */
+  startingPseudoVpByPlayerId?: Record<string, number>;
   humanPlayerId?: string;
   humanPlayerIds?: string[];
   maxActionsPerPlayer?: number;
@@ -881,6 +885,7 @@ function isRestorePlayerState(value: unknown): boolean {
     typeof value.masterCardId === 'string' && typeof value.servantCardId === 'string' &&
     (value.locationId === undefined || typeof value.locationId === 'string') &&
     typeof value.vp === 'number' && Number.isFinite(value.vp) &&
+    (value.pseudoVp === undefined || (Number.isSafeInteger(value.pseudoVp) && (value.pseudoVp as number) >= 0)) &&
     typeof value.mana === 'number' && Number.isFinite(value.mana) &&
     (value.eliminationOrder === undefined || Number.isSafeInteger(value.eliminationOrder));
 }
@@ -3563,6 +3568,8 @@ export class MatchSession {
       config.startingMasterIds,
       config.preserveRosterOrder === true,
       config.randomizeInitialSeats === true,
+      config.startingBonusManaByPlayerId,
+      config.startingPseudoVpByPlayerId,
     );
     this.state = built.state;
     this.pairings = built.pairings;
@@ -6918,6 +6925,8 @@ export class MatchSession {
     startingMasterIds?: readonly string[],
     preserveRosterOrder = false,
     randomizeInitialSeats = false,
+    startingBonusManaByPlayerId?: Record<string, number>,
+    startingPseudoVpByPlayerId?: Record<string, number>,
   ): { state: GameState; pairings: MatchSession['pairings']; rawCards: MatchSession['rawCards'] } {
     const resolvedMasters = startingMasters(startingMasterIds);
     const masters =
@@ -7033,6 +7042,18 @@ export class MatchSession {
     initializeAbilityRuntime(state, pack, { seed: this.seed });
     initializeActionTurns(state);
     processAbilityEvent(state, { id: 'match-session-game-start', type: 'game_start' });
+    if (startingBonusManaByPlayerId || startingPseudoVpByPlayerId) {
+      for (const player of state.players) {
+        const bonusMana = startingBonusManaByPlayerId?.[player.id] ?? 0;
+        if (Number.isSafeInteger(bonusMana) && bonusMana > 0) {
+          grantMana(state, player.id, bonusMana, { source: 'generic' });
+        }
+        const pseudoVp = startingPseudoVpByPlayerId?.[player.id] ?? 0;
+        if (Number.isSafeInteger(pseudoVp) && pseudoVp > 0) {
+          player.pseudoVp = pseudoVp;
+        }
+      }
+    }
     // Wait for the mandatory setup choice before creating any draw or reveal cursor.
     if (isKnownMandatoryOpeningChoice(state)) {
       state.round.activePhase = 'round_start';

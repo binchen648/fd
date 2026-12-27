@@ -25490,7 +25490,7 @@ export function projectAbilityState(s: GameState, viewerId: string): AbilityPlay
       }
       const effectDefeated = hasEffectDefeat(s, p.id);
       const playerTokens = projectPlayerTokens(s, p.id, viewerId, effectDefeated);
-      return { id: p.id, seat: p.seat, mana: p.mana, manaCap: r.manaCaps[p.id] ?? 12, vp: p.vp, commandSpells: Number((p as unknown as { commandSpells?: number }).commandSpells ?? 3), masterCardId: p.masterCardId,
+      return { id: p.id, seat: p.seat, mana: p.mana, manaCap: r.manaCaps[p.id] ?? 12, vp: p.vp, ...(p.pseudoVp ? { pseudoVp: p.pseudoVp } : {}), commandSpells: Number((p as unknown as { commandSpells?: number }).commandSpells ?? 3), masterCardId: p.masterCardId,
         ...(effectDefeated ? { effectDefeated: true } : {}),
         ...(p.status === 'eliminated' ? { eliminated: true } : {}),
         ...(p.locationId ? { locationId: p.locationId } : {}), handCount: handCounts.get(p.id) ?? 0,
