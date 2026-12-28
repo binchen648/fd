@@ -245,9 +245,13 @@ it('converted Sakura keeps ordinary eight-mana qualification until the real R8-e
 
 it.each([true,false])('native Medusa Mystic Eyes honors the eight-mana gate in round 6 (converted Sakura=%s)', converted=>{
   const scope='medusa-eyes-eight-'+converted;
-  let room=createPostOpeningSession({...auth(scope),seed:67,preserveRosterOrder:true,humanPlayerIds:humans,
-    startingMasterIds:[converted?shinji:sakura,'master.kayneth','master.kiritsugu','master.maiya','master.gatou','master.irisviel','master.olga-marie'],
-    startingServantIds:['servant.medusa',...referenceSevenServants.slice(1)]});
+  let room=converted
+    ? createPostOpeningSession({...auth(scope),seed:67,preserveRosterOrder:true,humanPlayerIds:humans,
+    startingMasterIds:['master.shinji','master.kayneth','master.kiritsugu','master.maiya','master.gatou','master.irisviel','master.olga-marie'],
+    startingServantIds:['servant.medusa','servant.drake','servant.achilles','servant.artoria-alt','servant.ereshkigal','servant.tomoe','servant.kintoki'],randomizeInitialSeats:false})
+    : createPostOpeningSession({...auth(scope),seed:67,preserveRosterOrder:true,humanPlayerIds:humans,
+    startingMasterIds:['master.sakura','master.kayneth','master.kiritsugu','master.maiya','master.gatou','master.irisviel','master.olga-marie'],
+    startingServantIds:['servant.medusa','servant.drake','servant.achilles','servant.artoria-alt','servant.ereshkigal','servant.tomoe','servant.kintoki'],randomizeInitialSeats:false});
   const owner=()=>player(room,'p1');
   if(converted){
     advanceAbilityPhase(room.state,'action',5);room.state.round.prioritySeat=owner().seat;

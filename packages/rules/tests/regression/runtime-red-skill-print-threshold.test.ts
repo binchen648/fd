@@ -1,12 +1,16 @@
 import {expect,it} from 'vitest';
 import {advanceAbilityPhase,cardManaCost,initializeActionTurns} from '../../src/ability/interpreter';
 import {hasSakuraCorruptedChalice} from '../../src/ability/sakura-master';
-import {createPostOpeningSession,dispatch,humans,player,referenceSevenMasters,referenceSevenServants,rejectAtomically} from '../acceptance/seven-roster-test-helpers';
+import {createPostOpeningSession,dispatch,humans,player,rejectAtomically} from '../acceptance/seven-roster-test-helpers';
 
 function native(variant:'servant.bb'|'servant.sigurd'){
-  const room=createPostOpeningSession({seed:67,preserveRosterOrder:true,humanPlayerIds:humans,
-    startingMasterIds:['master.sakura',...referenceSevenMasters.slice(1)],
-    startingServantIds:[variant,...referenceSevenServants.slice(1)]});
+  const room=variant==='servant.bb'
+    ? createPostOpeningSession({seed:67,preserveRosterOrder:true,humanPlayerIds:humans,
+    startingMasterIds:['master.sakura','master.shinji','master.kiritsugu','master.maiya','master.gatou','master.irisviel','master.olga-marie'],
+    startingServantIds:['servant.bb','servant.drake','servant.achilles','servant.artoria-alt','servant.ereshkigal','servant.tomoe','servant.kintoki'],randomizeInitialSeats:false})
+    : createPostOpeningSession({seed:67,preserveRosterOrder:true,humanPlayerIds:humans,
+    startingMasterIds:['master.sakura','master.shinji','master.kiritsugu','master.maiya','master.gatou','master.irisviel','master.olga-marie'],
+    startingServantIds:['servant.sigurd','servant.drake','servant.achilles','servant.artoria-alt','servant.ereshkigal','servant.tomoe','servant.kintoki'],randomizeInitialSeats:false});
   const s=room.state,owner=()=>player(room,'p1');
   advanceAbilityPhase(s,'action',6);
   s.eventPlacements=[];s.currentSituationModifiers=[];s.round.prioritySeat=owner().seat;

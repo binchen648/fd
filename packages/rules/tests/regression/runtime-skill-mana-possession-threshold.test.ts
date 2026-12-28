@@ -1,13 +1,30 @@
 import {expect,it} from 'vitest';
 import {advanceAbilityPhase,cardManaCost,initializeActionTurns} from '../../src/ability/interpreter';
 import {restoreMatchSession} from '../../src/match-session';
-import {createPostOpeningSession,dispatch,humans,player,referenceSevenMasters,referenceSevenServants,rejectAtomically} from '../acceptance/seven-roster-test-helpers';
+import {createPostOpeningSession,dispatch,humans,player,rejectAtomically} from '../acceptance/seven-roster-test-helpers';
 
 const auth={persistenceSecret:'native-skill-possession-gate',persistenceScope:'native-skill-possession-gate'};
-function native(servant:string,akiha:boolean){
-  const room=createPostOpeningSession({...auth,seed:67,preserveRosterOrder:true,humanPlayerIds:humans,
-    startingMasterIds:akiha?['master.akiha',...referenceSevenMasters.slice(1)]:['master.shinji','master.kayneth',...referenceSevenMasters.slice(2)],
-    startingServantIds:[servant,...referenceSevenServants.slice(1)]});
+function native(servant:'servant.amor'|'servant.medusa'|'servant.skadi'|'servant.sigurd'|'servant.sasaki',akiha:boolean){
+  expect(akiha).toBe(servant!=='servant.sasaki');
+  const room=(()=>{
+    switch(servant){
+      case 'servant.amor': return createPostOpeningSession({...auth,seed:67,preserveRosterOrder:true,humanPlayerIds:humans,
+    startingMasterIds:['master.akiha','master.shinji','master.kiritsugu','master.maiya','master.gatou','master.irisviel','master.olga-marie'],
+    startingServantIds:['servant.amor','servant.drake','servant.achilles','servant.artoria-alt','servant.ereshkigal','servant.tomoe','servant.kintoki'],randomizeInitialSeats:false});
+      case 'servant.medusa': return createPostOpeningSession({...auth,seed:67,preserveRosterOrder:true,humanPlayerIds:humans,
+    startingMasterIds:['master.akiha','master.shinji','master.kiritsugu','master.maiya','master.gatou','master.irisviel','master.olga-marie'],
+    startingServantIds:['servant.medusa','servant.drake','servant.achilles','servant.artoria-alt','servant.ereshkigal','servant.tomoe','servant.kintoki'],randomizeInitialSeats:false});
+      case 'servant.skadi': return createPostOpeningSession({...auth,seed:67,preserveRosterOrder:true,humanPlayerIds:humans,
+    startingMasterIds:['master.akiha','master.shinji','master.kiritsugu','master.maiya','master.gatou','master.irisviel','master.olga-marie'],
+    startingServantIds:['servant.skadi','servant.drake','servant.achilles','servant.artoria-alt','servant.ereshkigal','servant.tomoe','servant.kintoki'],randomizeInitialSeats:false});
+      case 'servant.sigurd': return createPostOpeningSession({...auth,seed:67,preserveRosterOrder:true,humanPlayerIds:humans,
+    startingMasterIds:['master.akiha','master.shinji','master.kiritsugu','master.maiya','master.gatou','master.irisviel','master.olga-marie'],
+    startingServantIds:['servant.sigurd','servant.drake','servant.achilles','servant.artoria-alt','servant.ereshkigal','servant.tomoe','servant.kintoki'],randomizeInitialSeats:false});
+      case 'servant.sasaki': return createPostOpeningSession({...auth,seed:67,preserveRosterOrder:true,humanPlayerIds:humans,
+    startingMasterIds:['master.shinji','master.kayneth','master.kiritsugu','master.maiya','master.gatou','master.irisviel','master.olga-marie'],
+    startingServantIds:['servant.sasaki','servant.drake','servant.achilles','servant.artoria-alt','servant.ereshkigal','servant.tomoe','servant.kintoki'],randomizeInitialSeats:false});
+    }
+  })();
   const s=room.state;
   advanceAbilityPhase(s,'action',6);
   for(const p of s.players){p.locationId=akiha&&['p1','p2','p3','p4','p5'].includes(p.id)?'miyama_town':p.id==='p1'?'miyama_town':'magic_workshop';p.mana=12;}
