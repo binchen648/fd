@@ -84,7 +84,7 @@ import {
   settleBoundOpponentBattleOutcome, settleDefinitionResourceAuditEvents, settleDefinitionResourceEvent,
 } from './definition-resource-binding-capability';
 import { groupLocation } from './moon-merge';
-import {moonEventEffectLocation} from './moon-event-locality';
+import {moonEventEffectLocation, moonEventPairId, moonEventPairSelection} from './moon-event-locality';
 import { groupedAt } from './moon-merge';
 import { recordCommittedSkillCardUse, countCommittedSkillCards } from './round-skill-card-use';
 import { modeState, initializeActionTurns, actionTurnProgress, writeActionTurn, extraAttackPlayAllowance, currentRoundMovementLogs } from './round-ledgers';
@@ -4418,7 +4418,7 @@ function moonEventPairs(s:GameState,ctx:EffectContext):string[]{
   const loc=player(s,ctx.controllerId).locationId,moon='moon_holy_grail';
   if(!loc||loc===moon||!getLocationById(s.map,s.locationConfig,moon)||protectedOpposingBattlefieldEvent(s,loc,ctx.controllerId)||protectedOpposingBattlefieldEvent(s,moon,ctx.controllerId))return [];
   const here=s.eventPlacements.flatMap((e,i)=>e.locationId===loc?[i]:[]), there=s.eventPlacements.flatMap((e,i)=>e.locationId===moon?[i]:[]);
-  return here.flatMap(i=>there.map(k=>'event-slots:'+i+':'+k));
+  return here.flatMap(i=>there.map(k=>moonEventPairId(i,k)));
 }
 function sionHuntDestinations(s: GameState, ctx: EffectContext): LocationId[] {
   const source=s.cards.find(c=>c.instanceId===ctx.sourceCardId);
@@ -13130,7 +13130,9 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
     case 'exchange_local_moon_events': {
       const selected=ctx.selections[str(effect.target)]??[];
       if(selected.length!==1||!moonEventPairs(s,ctx).includes(selected[0]!))reject('illegal_target','Select two current event positions');
-      const [,left,right]=selected[0]!.split(':'),local=s.eventPlacements[Number(left)]!,moon=s.eventPlacements[Number(right)]!;
+      const pair=moonEventPairSelection(s,ctx.controllerId,selected[0]!);
+      if(!pair)reject('illegal_target','Select two current event positions');
+      const {local,moon}=pair;
       [local.locationId,moon.locationId]=[moon.locationId,local.locationId];break;
     }
     case 'claim_and_discard_location_events': {
