@@ -38,7 +38,7 @@ export function stageBattleTerminalEvent(state: GameState, seed: BattleTerminalS
   const runtime = state.abilityRuntime;
   if (!runtime) return undefined;
   const event = buildBattleTerminalEvent(seed);
-  if (doHasProcessedEvent(runtime.processedEvents, event.id)) {
+  if (doHasProcessedEvent(runtime.processedEvents, event.id)&&runtime.pendingPostScoringCursor?.rootId!==event.id) {
     if (runtime.pendingBattleTerminalEvent?.id === event.id) delete runtime.pendingBattleTerminalEvent;
     return undefined;
   }
@@ -59,6 +59,7 @@ export function flushBattleTerminalEvent(state: GameState): AbilityEvent | undef
   drainPostScoringWinObligations(state);
   if (runtime.pendingDecision || runtime.responseWindows.length || runtime.hostRequests.length) return undefined;
   processAbilityEvent(state, structuredClone(event));
+  if(state.abilityRuntime?.pendingPostScoringCursor?.rootId===event.id)return undefined;
   if (state.abilityRuntime && doHasProcessedEvent(state.abilityRuntime.processedEvents, event.id)) delete state.abilityRuntime.pendingBattleTerminalEvent;
   return event;
 }
