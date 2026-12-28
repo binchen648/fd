@@ -283,7 +283,7 @@ import { planHigherPowerExchange } from './higher-power-exchange';
 import { deriveBattleParticipantsFromState, deriveGroupedBattleParticipantsFromState, projectCurrentPlayerPowers } from '../core/combat-resolver';
 import { VAJRA_CLOSE, musashiContestWin, vajraWinners, vajraWinKey, WIND_ABILITY,windUsesKey,canUseWind,canFlipTengen,WHEEL_ABILITY,WHEEL_TARGET,WHEEL_EFFECT,WHEEL_CARD,hasWheel,FIRE_ABILITY,recordWheelRegularAttack,wheelFireBonus,FIRST_NORMAL_MOVE,firstNormalMoveEvent,wheelWaterAmount,wheelCount,VOID_ABILITY,voidWheelStart,wheelOptions,claimWheel,effectiveTengenFaces } from './musashi-wheels';
 import { DANZOU, DANZOU_NATIVE_SKILLS, DANZOU_OVERCLOCK, isDanzouOverclock } from './danzou-overclock';
-import { TURNING_FORTUNE_EVENT, TURNING_FORTUNE_ACTION, fortuneAttributeMask, fortuneUseKey, fortunePowerKey, neutralEventAttackBaseRules, neutralEventManaCostAddition, neutralEventForbidsCostlessBasic, neutralEventLocksMovement, neutralEntryReceiptPrefix, eventRulePlacementByInstance, initializeEventRulePlacements, listEventRuleCandidates, holdIndiaRockLostbeltPlacement, moveEventRuleCandidate, moveEventRuleCandidates, type EventRuleZone } from './event-rule';
+import { TURNING_FORTUNE_EVENT, TURNING_FORTUNE_ACTION, fortuneAttributeMask, fortuneUseKey, fortunePowerKey, neutralEventAttackBaseRules, neutralEventManaCostAddition, neutralEventForbidsCostlessBasic, neutralEventLocksMovement, neutralEntryReceiptPrefix, eventRulePlacementByInstance, initializeEventRulePlacements, registerEventRulePlacement, listEventRuleCandidates, holdIndiaRockLostbeltPlacement, moveEventRuleCandidate, moveEventRuleCandidates, type EventRuleZone } from './event-rule';
 import { applyOuterGodLifeUse, isOuterGodLifeAbilityCandidate, isOuterGodLifeAbilitySemantic, settlePendingSourceCardReturns } from './outer-god-life';
 import { classifyAcceptedSkillUseForbidModifier, definitionHasStructuralTrueNameRelease, isAcceptedStaticWhileActiveSkillUseForbidAbility } from './skill-use-forbid';
 import { isBoudicaOpponentCloseForbidden, isCardCloseForbidden } from './card-close-forbid';
@@ -4257,7 +4257,7 @@ export function announceEventPlacementReveal(s:GameState,index:number,ordinaryPo
  const definition=r.pack.eventCatalog?.[id], event=indiaEventDefinition(id);
  const printed=getEventPrintedReward(r.pack,id);
  const victoryPoints=printed.kind==='fixed'?printed.value:printed.kind==='variable'&&event?currentEraValue(india):undefined;
- s.eventPlacements.push({eventCardId:id,locationId:p.locationId,...(draw?.ruleInstanceId?{ruleInstanceId:draw.ruleInstanceId}:{}),visibility:{scope:'public'},battleModifiers:definition?.battleModifiers??[],
+ registerEventRulePlacement(s,r.pack,{eventCardId:id,locationId:p.locationId,...(draw?.ruleInstanceId?{ruleInstanceId:draw.ruleInstanceId}:{}),visibility:{scope:'public'},battleModifiers:definition?.battleModifiers??[],
     ...(victoryPoints===undefined?{}:{victoryPoints})});
  r.eventRuleZoneRevision++;
  r.events.push({type:'india_natural_additional_event',battlefieldId:p.locationId,details:{eventCardId:id,round:String(s.round.roundNumber)}});
@@ -24745,7 +24745,7 @@ function resolveIndiaExpansionAt(s:GameState,ctx:EffectContext,locationId:Locati
   const eventDefinition=drawn.replacement?r.pack.eventCatalog?.[eventCardId]:undefined;
   if(drawn.replacement&&isLostbeltEventId(eventCardId)&&!canPlaceIndiaRockLostbelt(s,drawn.replacement))
     reject('invalid_event','Invalid dedicated Rock replacement');
-  s.eventPlacements.push({locationId,eventCardId,visibility:{scope:'public'},victoryPoints:points,
+  registerEventRulePlacement(s,r.pack,{locationId,eventCardId,visibility:{scope:'public'},victoryPoints:points,
     ...(drawn.replacement?.ruleInstanceId?{ruleInstanceId:drawn.replacement.ruleInstanceId}:{}),
     ...(eventDefinition?.battleModifiers?.length?{battleModifiers:eventDefinition.battleModifiers}:{})});
   runtime(s).eventRuleZoneRevision++;
@@ -26964,7 +26964,7 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
         delete r.pendingDecision;
         revealPositionCapabilitySource(s,d.context);
         const [physical]=splicePhysicalEventDeck(s,at,1);
-        s.eventPlacements.push({eventCardId:eventId,...(physical?.ruleInstanceId?{ruleInstanceId:physical.ruleInstanceId}:{}),locationId,visibility:{scope:'public'},
+        registerEventRulePlacement(s,r.pack,{eventCardId:eventId,...(physical?.ruleInstanceId?{ruleInstanceId:physical.ruleInstanceId}:{}),locationId,visibility:{scope:'public'},
           ...(entry?.printedReward===undefined?{}:{victoryPoints:entry.printedReward}),...(entry?.battleModifiers?.length?{battleModifiers:entry.battleModifiers}:{})});
         r.abilityUsage['india-judgment:'+playerId]=s.round.roundNumber;
         r.eventRuleZoneRevision++;

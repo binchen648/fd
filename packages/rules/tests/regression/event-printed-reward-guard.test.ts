@@ -79,3 +79,60 @@ it('freezes only the independently reviewed exact printed-value read sites of pr
   expect(findings.some(f=>f.file.includes('/__tests__/')||path.basename(f.file).endsWith('.test.ts'))).toBe(false);
   expect(compareEventPrintedRewards(findings,baseline as PrintedRewardEntry[])).toEqual([]);
 });
+
+// Physical event insertion shares one identity registration path. The exact
+// residual raw writers are ordinary opening, offline deferred opening, ruins
+// (not executable event rules), and restoration of an already buried entity.
+import ts from 'typescript';
+import { readFileSync, readdirSync } from 'node:fs';
+function rawEventPlacementWriters(file: string, source: string): string[] {
+  const tree=ts.createSourceFile(file,source,ts.ScriptTarget.Latest,true);
+  const hits:string[]=[];
+  const access=(node:ts.Node):{name:string;receiver:ts.Expression}|undefined=>
+    ts.isPropertyAccessExpression(node)?{name:node.name.text,receiver:node.expression}:
+    ts.isElementAccessExpression(node)&&ts.isStringLiteral(node.argumentExpression)?{name:node.argumentExpression.text,receiver:node.expression}:undefined;
+  const property=(node:ts.Node,name:string):boolean=>access(node)?.name===name;
+  function placementArray(node:ts.Node):boolean {
+    if(property(node,'eventPlacements'))return true;
+    const chain=ts.isCallExpression(node)?access(node.expression):undefined;
+    return !!chain&&['filter','map','slice'].includes(chain.name)&&placementArray(chain.receiver);
+  }
+  function visit(node:ts.Node,fn='') {
+    if ((ts.isFunctionDeclaration(node)||ts.isMethodDeclaration(node))&&node.name) fn=node.name.getText(tree);
+    const record=(kind:string)=>hits.push(`${file}:${fn}:${kind}`);
+    if(ts.isCallExpression(node)) {
+      const method=access(node.expression);
+      if(method&&placementArray(method.receiver)&&(['push','unshift','concat','fill','copyWithin'].includes(method.name)||method.name==='splice'&&node.arguments.length>2))record(method.name);
+    }
+    if(ts.isBinaryExpression(node)&&node.operatorToken.kind===ts.SyntaxKind.EqualsToken&&ts.isElementAccessExpression(node.left)&&property(node.left.expression,'eventPlacements')) record('replace');
+    if(ts.isBinaryExpression(node)&&node.operatorToken.kind===ts.SyntaxKind.EqualsToken&&property(node.left,'eventPlacements')&&ts.isArrayLiteralExpression(node.right)&&node.right.elements.length) record('array-replace');
+    ts.forEachChild(node,child=>visit(child,fn));
+  }
+  visit(tree);return hits;
+}
+it('confines physical special event insertion to registerEventRulePlacement without granting visibility or changing offline reveal ordering',()=>{
+  expect(rawEventPlacementWriters('probe.ts',`function append(s:any){s.eventPlacements.push({});s.eventPlacements['push']({});s['eventPlacements'].unshift({});s.eventPlacements.splice(1,0,{});s.eventPlacements[0]={};s.eventPlacements=[...s.eventPlacements,{}];s.eventPlacements.splice(0,1);}`)).toEqual([
+    'probe.ts:append:push','probe.ts:append:push','probe.ts:append:unshift','probe.ts:append:splice','probe.ts:append:replace','probe.ts:append:array-replace',
+  ]);
+  const root=fileURLToPath(new URL('../../src/',import.meta.url));
+  function files(folder:string):string[]{return readdirSync(folder,{withFileTypes:true}).flatMap(entry=>entry.isDirectory()&&entry.name!=='__tests__'?files(path.join(folder,entry.name)):entry.isFile()&&entry.name.endsWith('.ts')&&!entry.name.endsWith('.test.ts')?[path.join(folder,entry.name)]:[]);}
+  const hits=files(root).flatMap(file=>{const text=readFileSync(file,'utf8');return text.includes('eventPlacements')?rawEventPlacementWriters(path.relative(root,file).replaceAll('\\','/'),text):[];});
+  expect(hits.sort()).toEqual([
+    'ability/event-rule.ts:registerEventRulePlacement:push',
+    'ability/interpreter.ts:finishNitocrisRestoration:push',
+    'ability/interpreter.ts:settleCivilizationRuins:concat',
+    'core/game-loop.ts:finishCoreActionReveal:replace',
+    'core/game-loop.ts:runRoundStartSystems:concat',
+    'match-session.ts:startRound:push',
+    'match-session.ts:recordEventPlacement:push',
+    'match-session.ts:recordEventPlacement:replace',
+  ].sort());
+  const core=readFileSync(path.join(root,'core/game-loop.ts'),'utf8');
+  const entry=core.slice(core.indexOf('function finishCoreActionReveal('),core.indexOf('function finishCoreActionReveal(')+3500);
+  expect(entry.indexOf('initializeEventRulePlacements(')).toBeGreaterThanOrEqual(0);
+  expect(entry.indexOf('initializeEventRulePlacements(')).toBeLessThan(entry.indexOf('continueActionReveals('));
+  const session=readFileSync(path.join(root,'match-session.ts'),'utf8');
+  const opening=session.slice(session.indexOf('private recordEventPlacement('),session.indexOf('private recordEventPlacement(')+3000);
+  expect(opening.indexOf('initializeEventRulePlacements(')).toBeGreaterThanOrEqual(0);
+  expect(opening.indexOf('initializeEventRulePlacements(')).toBeLessThan(opening.indexOf('announceEventPlacementReveal('));
+});
