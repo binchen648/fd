@@ -1,8 +1,8 @@
-import { historicalFixtureRoster, finishOpeningSession } from '../../../../e2e/support/fixed-roster-fixture';
-import { createMatchRoom, type MatchRoom, type MatchRoomProjection } from '../../src/match-room';
+import { historicalFixtureRoster, scenarioFixtureOptions, finishOpeningSession, type ScenarioOverrides } from '../../../../e2e/support/fixed-roster-fixture';
+import { createMatchRoom, type MatchRoom, type MatchRoomProjection, type MatchRoomConfig } from '../../src/match-room';
 import { chooseFullMatchDecision } from '../../../../e2e/support/full-seven-player-driver';
 import { expect } from 'vitest';
-import { createMatchSession } from '../../src/match-session';
+import { createMatchSession, type MatchSessionConfig } from '../../src/match-session';
 import type { AbilityCommand, LegalAction } from '../../src/ability/types';
 
 // Historical fixtures assert specific master/servant combinations for their seeds.
@@ -29,6 +29,33 @@ export function createHistoricalFixtureSession(options: Parameters<typeof create
   return session;
 }
 
+/** Explicitly select a fixed scenario and whether its real opening is pending or complete. */
+export function createScenarioSession(id:string, version:number, opening:'complete'|'pending', options:ScenarioOverrides<MatchSessionConfig>={}) {
+  if(opening!=='complete'&&opening!=='pending') throw new Error('Explicit scenario opening mode required');
+  const session=createMatchSession(scenarioFixtureOptions<MatchSessionConfig>(id,version,options));
+  if(opening==='complete')finishOpening(session);
+  return session;
+}
+/** A fixed lobby, not an artificially started match. The test launches it and
+ * calls finishOpeningMatchRoom only when its scenario requires a finished opening. */
+export function createScenarioRoom(id:string,version:number,opening:'lobby',options:ScenarioOverrides<MatchRoomConfig>={}) {
+  if(opening!=='lobby')throw new Error('Fixed room begins at the real lobby');
+  return createMatchRoom(scenarioFixtureOptions<MatchRoomConfig>(id,version,options));
+}
+
+type RandomPurpose='catalog-admission'|'random-roster'|'seat-shuffle'|'draft';
+function requireRandomPurpose(purpose:RandomPurpose, options:MatchSessionConfig) {
+  if(!['catalog-admission','random-roster','seat-shuffle','draft'].includes(purpose))throw new Error('Explicit intentional random scenario purpose required');
+  if(purpose!=='seat-shuffle'&&(options.startingMasterIds!==undefined||options.startingServantIds!==undefined||options.preserveRosterOrder===true))
+    throw new Error('Full catalog random scenario must not fix a roster');
+}
+export function createIntentionalRandomSession(purpose:Exclude<RandomPurpose,'draft'>,options:MatchSessionConfig={}) {
+  if((purpose as RandomPurpose)==='draft')throw new Error('Draft requires the room route');
+  requireRandomPurpose(purpose,options);return createMatchSession(options);
+}
+export function createIntentionalRandomRoom(purpose:RandomPurpose,options:MatchRoomConfig={}) {
+  requireRandomPurpose(purpose,options);return createMatchRoom(options);
+}
 /** Only for tests explicitly exploring the random production roster/seed mechanism. */
 export function createRandomRosterSession(options?: Parameters<typeof createMatchSession>[0]) {
   return createMatchSession(options);

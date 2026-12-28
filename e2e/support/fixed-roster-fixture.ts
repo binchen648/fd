@@ -26,6 +26,36 @@ const historicalServants: Record<number, readonly string[]> = {
   222: ['servant.billy','servant.kagetora','servant.mordred','servant.atalanta','servant.orion','servant.chiron','servant.ishtar'],
 };
 type RosterOptions = Pick<MatchSessionConfig, 'seed'|'startingMasterIds'|'startingServantIds'|'preserveRosterOrder'>;
+
+/** Versioned test-only evidence; these are the already recorded 7006baa9 seats,
+ * not claims that every test with this seed used the implicit historical pool. */
+export const historicalScenarioIds = Object.freeze(Object.keys(historicalMasters).map(seed => `legacy-7006baa9-${seed}`));
+const historicalSource = Object.freeze({
+  commit: '7006baa9d14a626c5368f8bfd38a934ffcbd3ef6',
+  contentLibraryGitBlob: '622dcd78e1bb9df43e7b7a1663f458c2f26c5f3c',
+  evidence: 'existing-recorded-seven-seat-arrays',
+});
+export function scenarioRoster(id: string, version: number) {
+  if (version !== 1 || !historicalScenarioIds.includes(id)) throw new Error('Unknown fixed roster scenario/version: '+id+'/'+version);
+  const seed=Number(id.slice('legacy-7006baa9-'.length));
+  const masters=historicalMasters[seed],servants=historicalServants[seed];
+  if (!masters || !servants || masters.length!==7 || servants.length!==7 ||
+    new Set(masters).size!==7 || new Set(servants).size!==7) throw new Error('Invalid seven-seat scenario evidence: '+id);
+  return Object.freeze({id, version, seed, source:historicalSource,
+    masterIds:Object.freeze([...masters]),servantIds:Object.freeze([...servants])});
+}
+
+type FixedRosterKey = 'seed'|'startingMasterIds'|'startingServantIds'|'preserveRosterOrder'|'randomizeInitialSeats';
+export type ScenarioOverrides<T> = Omit<T,FixedRosterKey> & Partial<Record<FixedRosterKey,never>>;
+/** Runtime validation also rejects JS callers, spreads and explicit undefined. */
+export function scenarioFixtureOptions<T extends object>(id: string, version: number, options: ScenarioOverrides<T>) {
+  for (const key of ['seed','startingMasterIds','startingServantIds','preserveRosterOrder','randomizeInitialSeats'] as const) {
+    if (key in options) throw new Error('Fixed scenario cannot override roster or seed: '+key);
+  }
+  const roster=scenarioRoster(id,version);
+  return {...options, seed:roster.seed,startingMasterIds:[...roster.masterIds],startingServantIds:[...roster.servantIds],
+    preserveRosterOrder:true as const,randomizeInitialSeats:false as const};
+}
 function oldExplicitOrder(ids: readonly string[], seed: number): string[] {
   const result = [...ids];
   let state = seed >>> 0 || 1;
@@ -42,7 +72,7 @@ export function historicalFixtureRoster<T extends RosterOptions>(options: T): T 
   const masters=options.startingMasterIds ? (options.preserveRosterOrder ? options.startingMasterIds : oldExplicitOrder(options.startingMasterIds,seed)) : historicalMasters[seed];
   const servants=options.startingServantIds ? (options.preserveRosterOrder ? options.startingServantIds : oldExplicitOrder(options.startingServantIds,seed^0x9e3779b9)) : historicalServants[seed];
   if (!masters||!servants||masters.length!==7||servants.length!==7) throw Error('Explicit seven-seat historical fixture required for seed '+seed);
-  return {...options, startingMasterIds:masters, startingServantIds:servants, preserveRosterOrder:true};
+  return {...options, startingMasterIds:[...masters], startingServantIds:[...servants], preserveRosterOrder:true};
 }
 
 function openingChoice(session: MatchSession) {
