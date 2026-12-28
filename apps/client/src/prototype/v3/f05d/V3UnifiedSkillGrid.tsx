@@ -490,7 +490,15 @@ export function V3UnifiedSkillGrid({
     : hoverPreview.roleTitle && (hoverPreview.card === resolvedServantRoleCard || hoverPreview.card === resolvedMasterRoleCard)
       ? hoverPreview : null);
 
-  const fanMetrics = computeSkillFanLayout(fanWidth, visibleEntries.length, compactViewport);
+  const fanMetrics = isMobileViewport
+    ? {
+        cardWidth: 108,
+        cardHeight: 132,
+        gapPx: 8,
+        overlapPx: 0,
+        isScrollDegraded: false,
+      }
+    : computeSkillFanLayout(fanWidth, visibleEntries.length, compactViewport);
   const isOverlapping = fanMetrics.overlapPx > 0;
 
   const executeResolvedAction = (card: InspectableCard, resolved: F05DResolvedCardAction) => {
@@ -776,9 +784,27 @@ export function V3UnifiedSkillGrid({
                   onPointerMove={skillLongPress.handlePointerMove}
                   onPointerUp={skillLongPress.handlePointerUp}
                   onPointerCancel={skillLongPress.handlePointerCancel}
-                  onClick={() => {
+                  onClick={(e) => {
                     if (skillLongPress.consumeSuppressedClick()) return;
                     clearHoverPreview();
+                    if (isMobileViewport && hasActiveAction) {
+                      const rect = e.currentTarget.getBoundingClientRect();
+                      menuReturn.current = e.currentTarget;
+                      setOpenMenu((prev) =>
+                        prev?.targetKey === cid
+                          ? null
+                          : {
+                              targetKey: cid,
+                              anchorRect: {
+                                left: rect.left,
+                                top: rect.top,
+                                right: rect.right,
+                                bottom: rect.bottom,
+                              },
+                            },
+                      );
+                      return;
+                    }
                     setOpenMenu(null);
                     if (!hidden) onInspectCard(card);
                   }}

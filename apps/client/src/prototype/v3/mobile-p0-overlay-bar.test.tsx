@@ -127,7 +127,7 @@ describe('P0 Mobile Overlay Action Bar & Menu Integration', () => {
       </MobileLandscapeShell>,
     );
 
-    const stage = container.querySelector('[data-mobile-scaled="true"]') as HTMLElement;
+    const stage = container.querySelector('.fd-mobile-stage') as HTMLElement;
     const overlayRoot = container.querySelector('[data-mobile-overlay-root="true"]') as HTMLElement;
     const actionBar = screen.getByTestId('mobile-overlay-action-bar');
     expect(overlayRoot.contains(actionBar)).toBe(true);
