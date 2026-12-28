@@ -1,9 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { createMatchRoom, type MatchRoomProjection } from '@fd/rules/match-room';
 import { MobileLandscapeShell } from '../../components/MobileLandscapeShell';
-import { RemoteMatchRoomClient } from '../../state/match-room-client';
+import { RemoteMatchRoomClient, type RemoteRoomListener } from '../../state/match-room-client';
 import { V3LiveRuntimeTable } from './V3LiveRuntimeTable';
+import { V3CardInspector } from './V3SessionTable';
 
 const FIXED_MASTER_IDS = [
   'master.waver',
@@ -257,8 +258,13 @@ describe('P2-A Mobile Native Responsive Tabletop, Dynamic Locations & Portrait A
     );
 
     const confirmBtn = screen.getByTestId('portrait-action-confirm') as HTMLButtonElement;
+    // Budget & per-candidate cost suffixes are shown in full in portrait sheet
+    expect(screen.getByTestId('portrait-play-budget').textContent).toContain('0 / 3');
+    expect(screen.getByTestId('portrait-choice-0').textContent).toContain('1 魔');
+    expect(screen.getByTestId('portrait-choice-2').textContent).toContain('5 魔');
     // Select c1::zoneA -> valid (cost 1 <= 3)
     fireEvent.click(screen.getByTestId('portrait-choice-0'));
+    expect(screen.getByTestId('portrait-play-budget').textContent).toContain('1 / 3');
     expect(screen.getByTestId('portrait-choice-0').getAttribute('aria-pressed')).toBe('true');
     expect(confirmBtn.disabled).toBe(false);
     // Select c1::zoneB (same composite prefix c1::) -> mutually replaces c1::zoneA instead of duplicating prefix
@@ -324,5 +330,69 @@ describe('P2-A Mobile Native Responsive Tabletop, Dynamic Locations & Portrait A
       </MobileLandscapeShell>,
     );
     expect(screen.queryByTestId('mobile-portrait-response-sheet')).toBeNull();
+  });
+
+  it('renders full 1807-char inspector rules & full-text mobile rejection banner without truncation', () => {
+    setViewport(640, 360);
+    // 1. Extreme 1807-char rules text + 21-char name in V3CardInspector inside MobileOverlayRoot
+    const tailMarker = '【末尾完整校验段-1807字】';
+    const extremeText = '紫苑超长印文测试段落。'.repeat(165) + tailMarker;
+    expect(extremeText.length).toBeGreaterThanOrEqual(1800);
+    const { unmount } = render(
+      <MobileLandscapeShell>
+        <V3CardInspector
+          previewCard={{
+            instanceId: 'sion-extreme-1',
+            definitionId: 'master.sion',
+            name: '紫苑·艾尔特纳姆·阿特拉西亚（二十一字名）',
+            cardType: '御主主卡',
+            ownerLabel: '你',
+            visibility: '公开',
+            rulesSummaryZh: extremeText,
+          }}
+          cardsById={new Map()}
+          onClose={vi.fn()}
+        />
+      </MobileLandscapeShell>,
+    );
+    const overlayRoot = document.querySelector('[data-mobile-overlay-root="true"]')!;
+    const inspector = screen.getByRole('dialog', { name: /检视卡牌/ });
+    expect(overlayRoot.contains(inspector)).toBe(true);
+    expect(inspector.textContent).toContain('紫苑·艾尔特纳姆·阿特拉西亚（二十一字名）');
+    expect(inspector.textContent).toContain(tailMarker);
+    unmount();
+
+    // 2. Full-text mobile rejection banner when server rejects a command
+    const projection = makeRoomProjection({ withDecision: true });
+    const { client, send } = makeClient(projection);
+    let receive!: RemoteRoomListener;
+    vi.spyOn(client, 'subscribe').mockImplementation((listener) => {
+      receive = listener;
+      return () => {};
+    });
+    const longRejection = '当前魔力不足以支付额外费用且本回合所在战场已被事件封锁，无法打出宝具牌（完整理由末尾校验标记）。';
+
+    render(
+      <MobileLandscapeShell>
+        <V3LiveRuntimeTable remoteProjection={projection} remoteClient={client} onBackToLobby={vi.fn()} />
+      </MobileLandscapeShell>,
+    );
+    const optBtn = screen.getByRole('button', { name: /选项甲/ });
+    fireEvent.click(optBtn);
+    fireEvent.click(screen.getByTestId('mobile-action-confirm-choice'));
+    const reqId = send.mock.calls[0]?.[0]?.requestId;
+    act(() => {
+      receive({
+        type: 'server:error',
+        requestId: reqId,
+        roomId: projection.roomId,
+        code: 'ILLEGAL_ACTION',
+        message: longRejection,
+      });
+    });
+    const banner = screen.getByTestId('mobile-rejection-banner');
+    expect(banner.textContent).toContain(longRejection);
+    fireEvent.click(screen.getByRole('button', { name: '关闭无法行动提示' }));
+    expect(screen.queryByTestId('mobile-rejection-banner')).toBeNull();
   });
 });

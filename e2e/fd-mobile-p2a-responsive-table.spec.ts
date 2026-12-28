@@ -106,5 +106,61 @@ for (const vp of MOBILE_VIEWPORTS) {
       { x: menuBox!.x + menuBox!.width / 2, y: menuBox!.y + menuBox!.height / 2 },
     );
     expect(menuHit).toBe(true);
+
+    // 6. Long-text scroll-to-end & 200% font scale check on 640x360
+    if (vp.width === 640) {
+      await page.evaluate(() => {
+        document.documentElement.style.fontSize = '200%';
+      });
+      await page.waitForTimeout(100);
+      // Open hand card focus sheet -> inspect -> inject 1807-char text into live rules node and verify scroll-to-end + close button hit
+      const handCard = page
+        .getByRole('region', { name: '真实手牌区' })
+        .getByRole('button', { name: /^真实手牌 / })
+        .first();
+      await handCard.tap();
+      await page.getByTestId('mobile-hand-action-inspect').tap();
+      const inspector = page.getByRole('dialog', { name: /检视卡牌/ });
+      await expect(inspector).toBeVisible();
+
+      const scrollResult = await page.evaluate(() => {
+        const details = document.querySelector('.fd-mobile-overlay-root .v3-inspector-card__details') as HTMLElement | null;
+        const rules = document.querySelector('.fd-mobile-overlay-root .v3-inspector-card__rules') as HTMLElement | null;
+        if (!details || !rules) return null;
+        const tailMarker = '【末尾完整校验段-1807字】';
+        rules.textContent = '紫苑超长印文段落测试。'.repeat(165) + tailMarker;
+        details.scrollTop = details.scrollHeight;
+        const canScroll = details.scrollHeight > details.clientHeight;
+        const reachedBottom = Math.abs(details.scrollHeight - details.clientHeight - details.scrollTop) <= 4;
+        const style = window.getComputedStyle(rules);
+        return {
+          canScroll,
+          reachedBottom,
+          hasTail: rules.textContent.includes(tailMarker),
+          lineClamp: style.webkitLineClamp,
+        };
+      });
+      expect(scrollResult).not.toBeNull();
+      expect(scrollResult!.canScroll).toBe(true);
+      expect(scrollResult!.reachedBottom).toBe(true);
+      expect(scrollResult!.hasTail).toBe(true);
+
+      // Fixed >= 44x44 close button remains hit-testable even after scrolling to the bottom at 200% font
+      const closeBtn = inspector.locator('.v3-inspector-card__close');
+      const closeBox = await closeBtn.boundingBox();
+      expect(closeBox).not.toBeNull();
+      expect(closeBox!.width).toBeGreaterThanOrEqual(44);
+      expect(closeBox!.height).toBeGreaterThanOrEqual(44);
+      const closeHit = await page.evaluate(
+        ({ x, y }) => {
+          const el = document.elementFromPoint(x, y);
+          return Boolean(el && el.closest('.v3-inspector-card__close'));
+        },
+        { x: closeBox!.x + closeBox!.width / 2, y: closeBox!.y + closeBox!.height / 2 },
+      );
+      expect(closeHit).toBe(true);
+      await closeBtn.tap();
+      await expect(inspector).toBeHidden();
+    }
   });
 }

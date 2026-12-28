@@ -1035,3 +1035,231 @@
   justify-content: flex-end;
   flex: 0 0 auto;
 }
+
+.fd-mobile-portrait-response-budget {
+  font-size: 13px;
+  font-weight: 700;
+  color: #84eadf;
+  white-space: normal;
+  word-break: break-word;
+}
+
+/* ==========================================================================
+   P2 Long-Text Non-Truncation & Operability Hardening (6 Audit Risk Areas)
+   Rule: summaries <= 2 lines with explicit detail trigger; full rules text,
+   candidates, costs, and forbidden/rejection reasons NEVER truncated.
+   ========================================================================== */
+
+/* 1. Top bar last-seat clearance, 21-char names, Draft & Lobby sticky confirm */
+.v3-table-root[data-mobile-native-layout='true'] .v3-opponent-strip {
+  padding-right: 16px;
+}
+
+.v3-table-root[data-mobile-native-layout='true'] .v3-opp-capsule__name {
+  white-space: normal;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  word-break: break-word;
+  line-height: 1.25;
+}
+
+[data-mobile-touch='true'] .fd-draft-shell,
+[data-mobile-touch='true'] .fd-lobby-shell {
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+[data-mobile-touch='true'] .fd-draft-actions {
+  position: sticky;
+  bottom: 0;
+  z-index: 4;
+  padding-bottom: max(8px, env(safe-area-inset-bottom));
+}
+
+[data-mobile-touch='true'] .fd-draft-actions button {
+  min-height: 44px;
+  min-width: 44px;
+}
+
+/* 2. Map multi-event containment: keep terrain & residents visible when events stack */
+.v3-table-root[data-mobile-native-layout='true'] .v3-loc-events,
+.v3-table-root[data-mobile-native-layout='true'] .v3-event-strip {
+  max-height: 76px;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: thin;
+}
+
+/* 3. Hand / Skill 44x44 paging arrows & non-truncating multi-ability menu */
+.v3-table-root[data-mobile-native-layout='true'] .v3-f05d-step-arrow {
+  min-width: 44px;
+  min-height: 44px;
+  width: 44px;
+  height: 44px;
+  font-size: 20px;
+}
+
+.v3-table-root[data-mobile-native-layout='true'] .v3-f05d-hand-area.is-scroll-degraded,
+.v3-table-root[data-mobile-native-layout='true'] .v3-f05d-skill-fan.is-scroll-degraded {
+  padding-left: 46px;
+  padding-right: 46px;
+}
+
+.fd-mobile-overlay-root .v3-f05d-action-menu {
+  width: min(340px, calc(100vw - 24px)) !important;
+  max-height: calc(100dvh - 32px) !important;
+  display: flex;
+  flex-direction: column;
+}
+
+.fd-mobile-overlay-root .v3-f05d-action-menu__list {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.fd-mobile-overlay-root .v3-f05d-action-menu__item {
+  align-items: flex-start;
+  padding: 10px 12px;
+  gap: 8px;
+}
+
+.fd-mobile-overlay-root .v3-f05d-action-menu__item-label {
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+  word-break: break-word;
+  line-height: 1.4;
+}
+
+.fd-mobile-overlay-root .v3-f05d-action-menu__diag {
+  white-space: normal;
+  word-break: break-word;
+  line-height: 1.4;
+  font-size: 12px;
+}
+
+/* 4. Decision windows: full-text candidates/costs/restrictions + sticky 44x44 action footer */
+.v3-table-root[data-mobile-native-layout='true'] .v3-ability-window {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.v3-table-root[data-mobile-native-layout='true'] .v3-ability-candidates {
+  max-height: 42dvh;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.v3-table-root[data-mobile-native-layout='true'] .v3-cand-chip {
+  min-height: 44px;
+  padding: 8px 10px;
+  white-space: normal;
+  text-align: left;
+  word-break: break-word;
+  line-height: 1.35;
+}
+
+.v3-table-root[data-mobile-native-layout='true'] .v3-ability-window__actions {
+  position: sticky;
+  bottom: 0;
+  padding-top: 8px;
+  gap: 8px;
+  background: rgba(11, 16, 30, 0.96);
+}
+
+.v3-table-root[data-mobile-native-layout='true'] .v3-wb-btn {
+  min-height: 44px;
+  min-width: 44px;
+  white-space: normal;
+  word-break: break-word;
+}
+
+.fd-mobile-hand-sheet__title,
+.fd-mobile-hand-sheet__notes,
+.fd-mobile-hand-sheet__btn,
+.fd-mobile-portrait-response-title,
+.fd-mobile-portrait-choice-btn {
+  white-space: normal;
+  word-break: break-word;
+  line-height: 1.4;
+}
+
+/* 5. Inspector / Event Discard / Token Details / Rules: full scrollable text, zero 6-line clamp */
+.fd-mobile-overlay-root .v3-inspector-card__title,
+.fd-mobile-overlay-root .v3-inspector-card__rules,
+.fd-mobile-overlay-root .v3-inspector-card__kicker {
+  white-space: pre-line;
+  word-break: break-word;
+  -webkit-line-clamp: unset;
+  overflow: visible;
+  line-height: 1.55;
+}
+
+.fd-mobile-overlay-root .v3-inspector-card__details {
+  overscroll-behavior: contain;
+}
+
+/* 6. Broadcast & full-text command rejection banner (never truncated) */
+.v3-table-root[data-mobile-native-layout='true'] .v3-broadcast-pill {
+  max-width: min(92vw, 520px);
+}
+
+.v3-table-root[data-mobile-native-layout='true'] .v3-broadcast-pill span {
+  white-space: normal;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  word-break: break-word;
+}
+
+.fd-mobile-rejection-banner {
+  position: fixed;
+  top: max(54px, calc(env(safe-area-inset-top) + 48px));
+  left: max(8px, env(safe-area-inset-left));
+  right: max(8px, env(safe-area-inset-right));
+  z-index: var(--v3-z-menu, 80);
+  pointer-events: auto;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  max-width: min(560px, calc(100vw - 16px));
+  margin: 0 auto;
+  padding: 8px 10px 8px 12px;
+  border-radius: 10px;
+  border: 1px solid rgba(239, 98, 114, 0.72);
+  background: rgba(34, 12, 20, 0.96);
+  color: #ffe3e7;
+  font-size: 13px;
+  line-height: 1.45;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.68);
+}
+
+.fd-mobile-rejection-banner__text {
+  flex: 1 1 auto;
+  min-width: 0;
+  white-space: normal;
+  word-break: break-word;
+}
+
+.fd-mobile-rejection-banner__close {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  border-radius: 8px;
+  border: 1px solid rgba(239, 98, 114, 0.5);
+  background: rgba(68, 20, 32, 0.9);
+  color: #ffd0d6;
+  font-size: 16px;
+  cursor: pointer;
+  touch-action: manipulation;
+}

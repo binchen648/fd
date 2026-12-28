@@ -4918,6 +4918,27 @@ function V3SessionTableInner({
           document.body,
         )}
 
+      {/* P2-A Mobile Full-Text Command Rejection Banner (never truncated, never hidden by toolbar) */}
+      {mobileViewport.isMobileViewport && rejection && (
+        <MobileOverlayPortal>
+          <div
+            className="fd-mobile-rejection-banner"
+            role="alert"
+            data-testid="mobile-rejection-banner"
+          >
+            <span className="fd-mobile-rejection-banner__text">无法行动：{rejection}</span>
+            <button
+              type="button"
+              className="fd-mobile-rejection-banner__close"
+              aria-label="关闭无法行动提示"
+              onClick={() => setCommandRejectionNotice(null)}
+            >
+              ✕
+            </button>
+          </div>
+        </MobileOverlayPortal>
+      )}
+
       {/* P2-A Portrait Actionable Response Sheet (prevents soft-lock on mandatory/timed decisions in portrait) */}
       {hasPortraitActionableWindow &&
         !mobileViewport.menuOpen &&
@@ -4955,11 +4976,22 @@ function V3SessionTableInner({
                     当前有待选响应，可直接操作；横置手机可查看完整牌桌
                   </div>
                   <h3 className="fd-mobile-portrait-response-title">{safeWindowTitle}</h3>
+                  {activeWin.playBudget && (
+                    <div className="fd-mobile-portrait-response-budget" data-testid="portrait-play-budget">
+                      魔力预算 {selectedIds.reduce((sum, id) => sum + (activeWin.playBudget?.costs[id] ?? 0), 0)} / {activeWin.playBudget.mana}
+                    </div>
+                  )}
                   {chooseAction && candidates.length > 0 && (
                     <div className="fd-mobile-portrait-response-list" role="group" aria-label="可选项列表">
                       {candidates.map((cand, index) => {
                         const selected = selectedIds.includes(cand.id);
                         const label = targetChoiceLabel(cand, index, vm.cardsById, projection.viewer.playerId, activeWin);
+                        const candCost = activeWin.playBudget ? activeWin.playBudget.costs[cand.id] : undefined;
+                        const costSuffix = activeWin.playBudget
+                          ? typeof candCost === 'number' && Number.isFinite(candCost)
+                            ? ` · ${candCost} 魔`
+                            : ' · 无报价'
+                          : '';
                         return (
                           <button
                             key={cand.id}
@@ -4970,6 +5002,7 @@ function V3SessionTableInner({
                             onClick={() => toggleDecisionCandidate(activeWin.id, cand.id, maxTargets)}
                           >
                             {label}
+                            {costSuffix}
                           </button>
                         );
                       })}
