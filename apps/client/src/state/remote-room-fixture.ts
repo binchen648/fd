@@ -441,6 +441,7 @@ export function projectRemoteRoomFixture(
           : {}),
         location: player.locationId ? locationLabels[player.locationId] ?? player.locationId : '未部署',
         vp: player.vp,
+        ...(player.pseudoVp ? { pseudoVp: player.pseudoVp } : {}),
         mana: player.mana,
         ...(player.manaCap !== undefined ? { manaCap: player.manaCap } : {}),
         totalPower: player.totalPower,

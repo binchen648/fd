@@ -1,0 +1,21 @@
+.v3-f05d-pseudo-vp {
+  font-variant-numeric:tabular-nums;
+  color:#cbb3ff;
+  font-size:.92em;
+  letter-spacing:-.035em;
+  white-space:nowrap;
+  cursor:help;
+  text-shadow:0 0 7px #9266cf65;
+}
+.v3-opp-capsule__vp-inline:has(.v3-f05d-pseudo-vp) {letter-spacing:-.04em}
+.v3-opp-capsule__vp-inline .v3-f05d-vp-svg {display:none}
+.v3-table-root[data-log] .v3-opp-capsule__mana-row:has(.v3-f05d-pseudo-vp) {gap:3px}
+@media(max-width:1800px) {
+  .v3-opp-capsule__vp-inline:has(.v3-f05d-pseudo-vp) .sq-score-label {
+    position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden;
+  }
+  .v3-opp-capsule__vp-inline .v3-f05d-vp-svg {display:inline;vertical-align:middle;color:#f1ca82}
+  .v3-table-root[data-log] .v3-opp-capsule:has(.v3-f05d-pseudo-vp) {padding-inline:4px;gap:4px}
+  .v3-table-root[data-log] .v3-opp-capsule__vp-inline:has(.v3-f05d-pseudo-vp) {font-size:11px}
+  .v3-opp-capsule__vp-inline .v3-f05d-pseudo-vp {letter-spacing:-.1em}
+}

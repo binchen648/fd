@@ -119,14 +119,20 @@ export function scanSource(file:string,text:string):Finding[] {
   // Local direct aliases and destructured property aliases, not global/interprocedural dataflow.
   // Gather first so later references and simple chained aliases are classified consistently.
   const declarations:(ts.VariableDeclaration|ts.ParameterDeclaration|ts.BinaryExpression)[]=[];
+  // Preserve preorder while alias resolution runs. Only these nodes can enter
+  // facePredicate, comparedLiteral or the typeLabel checks in categories.
+  const candidates:ts.Node[]=[];
   const collect=(node:ts.Node)=>{
+    if(ts.isIdentifier(node)||ts.isPropertyAccessExpression(node)||ts.isElementAccessExpression(node)||
+       ts.isBinaryExpression(node)||ts.isCaseClause(node)||ts.isCallExpression(node)) candidates.push(node);
     if(ts.isVariableDeclaration(node)||ts.isParameter(node)||ts.isBinaryExpression(node)&&node.operatorToken.kind===ts.SyntaxKind.EqualsToken&&ts.isIdentifier(node.left))declarations.push(node);
     ts.forEachChild(node,collect);
   };collect(source);
   const aliases=new Map<string,Set<string>>();const literalAliases=new Map<string,Map<string,string[]>>();
+  const scopedDeclarations=declarations.map(declaration=>({declaration,scope:enclosingFunction(declaration)}));
   let changed=true;
   while(changed){changed=false;
-    for(const declaration of declarations){const scope=enclosingFunction(declaration);
+    for(const {declaration,scope} of scopedDeclarations){
       const remember=(name:string)=>{const scopes=aliases.get(name)??new Set<string>();if(!scopes.has(scope)){scopes.add(scope);aliases.set(name,scopes);changed=true;}};
       const rememberLiterals=(name:string,items:readonly string[])=>{if(items.length===0)return;const scopes=literalAliases.get(name)??new Map<string,string[]>();const old=scopes.get(scope)??[];const all=[...new Set([...old,...items])];if(all.length!==old.length){scopes.set(scope,all);literalAliases.set(name,scopes);changed=true;}};
       const binding=(name:ts.BindingName)=>{if(ts.isObjectBindingPattern(name))for(const element of name.elements){
@@ -145,14 +151,14 @@ export function scanSource(file:string,text:string):Finding[] {
     if(seen.has(id))return;seen.add(id);
     result.push({file,function:enclosingFunction(node),normalizedExpression:normalize(ts.isCaseClause(node)&&ts.isCaseBlock(node.parent)&&ts.isSwitchStatement(node.parent.parent)?'switch ('+node.parent.parent.expression.getText(source)+') case '+node.expression.getText(source):node.getText(source)),category,line:source.getLineAndCharacterOfPosition(index).line+1});
   };
-  const visit=(node:ts.Node)=>{
+  for(const node of candidates){
     if(ts.isPropertyAccessExpression(node)||ts.isElementAccessExpression(node)||ts.isIdentifier(node)){
       const predicate=facePredicate(node,aliases);if(predicate)add(predicate,'face-state');
+    } else {
+      for(const category of categories(node,literalAliases))add(node,category);
     }
-    for(const category of categories(node,literalAliases))add(node,category);
-    ts.forEachChild(node,visit);
-  };
-  visit(source);return result;
+  }
+  return result;
 }
 function files(directory:string):string[]{
   return readdirSync(directory,{withFileTypes:true}).flatMap(entry=>{
