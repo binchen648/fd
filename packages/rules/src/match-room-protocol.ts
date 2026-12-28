@@ -11,6 +11,8 @@ export type ClientRoomMessage =
   | { type: 'client:set_ready'; requestId?: string; ready: boolean }
   | { type: 'client:manage_bot'; requestId?: string; action: 'add' | 'remove' | 'fill_all'; seat?: number }
   | { type: 'client:select_event_pool'; requestId?: string; eventPoolId: string }
+  | { type: 'client:set_ai_personality'; requestId?: string; seat: number; archetype: NonNullable<AiSeatConfig['archetype']> | 'auto' }
+  | { type: 'client:set_ai_difficulty'; requestId?: string; difficulty: 'standard' | 'advanced' }
   | { type: 'client:set_ai_seat_config'; requestId?: string; seat: number; aiConfig: AiSeatConfig }
   | { type: 'client:start_draft'; requestId?: string; mode?: DraftMode; masterChoiceCount?: number; servantChoiceCount?: number; durationMs?: number }
   | { type: 'client:draft_pick_master'; requestId?: string; masterId: string }

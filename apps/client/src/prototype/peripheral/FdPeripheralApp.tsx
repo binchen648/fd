@@ -54,8 +54,28 @@ const REJOIN_NOTICE = '旧链接或原座位已失效。请确认房间号后重
 const QUOTA_EXCEEDED_NOTICE = '今日联机额度已满，可先游玩本地离线模式。';
 const LOBBY_POLL_MS = 3000;
 const LOBBY_ERROR_BACKOFF_MS = [3000, 6000, 12000, 30000] as const;
-const AI_DIFFICULTIES = { novice: '新手', standard: '标准', advanced: '进阶' } satisfies Record<AiSeatConfig['difficulty'], string>;
+const AI_DIFFICULTIES = { novice: '新手', standard: '普通', advanced: '进阶' } satisfies Record<AiSeatConfig['difficulty'], string>;
 const AI_ARCHETYPES = { aggressive: '激进', builder: '发育', control: '控场', balanced: '均衡' } satisfies Record<AiArchetype, string>;
+
+type RoomAiMode = 'standard' | 'advanced';
+
+function RoomAiModeSwitch({ value, onChange }: {
+  value: AiSeatConfig['difficulty'] | undefined;
+  onChange: (mode: RoomAiMode) => void;
+}) {
+  return (
+    <div className="fd-draft-count-switch fd-ai-mode" role="group" aria-label="全体 AI 模式">
+      <span className="fd-draft-count-switch__label">{value === undefined ? 'AI 混合' : value === 'novice' ? 'AI 新手' : 'AI 模式'}</span>
+      {(['standard', 'advanced'] as const).map(mode => (
+        <button key={mode} type="button" aria-pressed={value === mode}
+          className={`fd-draft-count-btn ${value === mode ? 'is-active' : ''}`}
+          onClick={() => onChange(mode)}>
+          全部{AI_DIFFICULTIES[mode]}
+        </button>
+      ))}
+    </div>
+  );
+}
 
 /**
  * FD Peripheral UI (`?prototype=peripheral-ui`)
@@ -79,7 +99,7 @@ export function FdPeripheralApp({ closedRoomNotice }: { closedRoomNotice?: strin
   const [loadingLabel, setLoadingLabel] = useState<string | null>(null);
 
   // Lobby state
-  const [soloAiDifficulty, setSoloAiDifficulty] = useState<'novice'|'standard'|'advanced'>('standard');
+  const [soloAiDifficulty, setSoloAiDifficulty] = useState<RoomAiMode>('standard');
   const [useHabitAi, setUseHabitAi] = useState<boolean>(false);
   const [lobbyMode, setLobbyMode] = useState<'remote_7p' | 'local_7p'>('remote_7p');
   const [remoteServerUrl, setRemoteServerUrl] = useState(() => import.meta.env.PROD ? window.location.origin : resolveMatchServerBaseUrl());
@@ -684,11 +704,12 @@ export function FdPeripheralApp({ closedRoomNotice }: { closedRoomNotice?: strin
   // Unified room action helper: dispatches exclusively through the active RoomSession
   const sendRoomAction = useCallback(
     (action: {
-      type: 'select_seat' | 'leave_seat' | 'set_ready' | 'manage_bot' | 'set_ai_config' | 'start_draft' | 'pick_master' | 'pick_servant';
+      type: 'select_seat' | 'leave_seat' | 'set_ready' | 'manage_bot' | 'set_ai_personality' | 'set_ai_difficulty' | 'start_draft' | 'pick_master' | 'pick_servant';
       seat?: number;
       ready?: boolean;
       botAction?: 'add' | 'remove' | 'fill_all';
-      aiConfig?: AiSeatConfig;
+      difficulty?: RoomAiMode;
+      archetype?: AiArchetype | 'auto';
       masterId?: string;
       servantId?: string;
       servantChoiceCount?: number;
@@ -713,8 +734,10 @@ export function FdPeripheralApp({ closedRoomNotice }: { closedRoomNotice?: strin
           action: action.botAction,
           ...(action.seat ? { seat: action.seat } : {}),
         });
-      } else if (action.type === 'set_ai_config' && action.seat && action.aiConfig) {
-        session.dispatch({ type: 'client:set_ai_seat_config', seat: action.seat, aiConfig: action.aiConfig });
+      } else if (action.type === 'set_ai_personality' && action.seat && action.archetype) {
+        session.dispatch({ type: 'client:set_ai_personality', seat: action.seat, archetype: action.archetype });
+      } else if (action.type === 'set_ai_difficulty' && action.difficulty) {
+        session.dispatch({ type: 'client:set_ai_difficulty', difficulty: action.difficulty });
       } else if (action.type === 'start_draft') {
         session.dispatch({
           type: 'client:start_draft',
@@ -1155,6 +1178,7 @@ export function FdPeripheralApp({ closedRoomNotice }: { closedRoomNotice?: strin
                     <input className="fd-peri-input" aria-label="玩家昵称" value={playerNickname}
                       onChange={(e) => setPlayerNickname(e.target.value)} placeholder="御主昵称" />
                   </label>
+                  {lobbyMode === 'local_7p' && <RoomAiModeSwitch value={soloAiDifficulty} onChange={setSoloAiDifficulty} />}
                   <details className="fd-lobby-network">
                     <summary>连接设置 · {lobbyMode === 'local_7p' ? '本地单人' : '多人联机'}</summary>
                     <div>
@@ -1169,15 +1193,6 @@ export function FdPeripheralApp({ closedRoomNotice }: { closedRoomNotice?: strin
                       </select>
                       {lobbyMode === 'local_7p' && (
                         <>
-                          <label>
-                            AI 难度
-                            <select className="fd-peri-select" aria-label="AI 难度" value={soloAiDifficulty}
-                              onChange={(e) => setSoloAiDifficulty(e.target.value as AiSeatConfig['difficulty'])}>
-                              {Object.entries(AI_DIFFICULTIES).map(([value, label]) => (
-                                <option key={value} value={value}>{label}</option>
-                              ))}
-                            </select>
-                          </label>
                           <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13, cursor: 'pointer' }}>
                             <input
                               type="checkbox"
@@ -1202,7 +1217,7 @@ export function FdPeripheralApp({ closedRoomNotice }: { closedRoomNotice?: strin
                 <div className="fd-lobby-routes">
                   <form onSubmit={(e) => { e.preventDefault(); void handleCreateRoom(); }}>
                     <h2>发起召集</h2>
-                    <p>{lobbyMode === 'remote_7p' ? '邀请好友入座，空席可以用 AI 补齐。' : '本地自动补满 6 名 AI，可在房间里逐席调整。'}</p>
+                    <p>{lobbyMode === 'remote_7p' ? '邀请好友入座，空席可以用 AI 补齐。' : '自动补满 6 名 AI，开局前可统一切换模式。'}</p>
                     <div>
                       <input className="fd-peri-input" aria-label="房间名称" value={customRoomName}
                         onChange={(e) => setCustomRoomName(e.target.value)} placeholder="房间名称（可选）" />
@@ -1441,6 +1456,11 @@ export function FdPeripheralApp({ closedRoomNotice }: { closedRoomNotice?: strin
                   <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
                     {projection.viewer.isHost && (
                       <>
+                        <RoomAiModeSwitch
+                          value={projection.seats.some(seat => seat.controller === 'ai' &&
+                            seat.aiConfig?.difficulty !== projection.aiDifficulty) ? undefined : projection.aiDifficulty}
+                          onChange={difficulty => sendRoomAction({ type: 'set_ai_difficulty', difficulty })}
+                        />
                         <div className="fd-draft-count-switch" role="group" aria-label="从者抽取张数">
                           <span className="fd-draft-count-switch__label">从者抽牌</span>
                           {[3, 4, 5].map((n) => (
@@ -1524,55 +1544,24 @@ export function FdPeripheralApp({ closedRoomNotice }: { closedRoomNotice?: strin
                         </div>
 
                         {isAi && (projection.viewer.isHost && projection.status === 'lobby' ? (
-                          <div className="fd-peri-ai-settings">
-                            <label>
-                              难度
-                              <select
-                                className="fd-peri-select"
-                                aria-label={`P${seat.seat} AI 难度`}
-                                value={seat.aiConfig?.difficulty ?? ''}
-                                onChange={(e) => {
-                                  const difficulty = e.target.value as AiSeatConfig['difficulty'];
-                                  if (!difficulty) return;
-                                  sendRoomAction({ type: 'set_ai_config', seat: seat.seat, aiConfig: { ...seat.aiConfig, difficulty } });
-                                }}
-                              >
-                                {!seat.aiConfig && <option value="" disabled>旧版 AI</option>}
-                                {Object.entries(AI_DIFFICULTIES).map(([value, label]) => (
-                                  <option key={value} value={value}>{label}</option>
-                                ))}
-                              </select>
-                            </label>
-                            <label>
-                              性格
-                              <select
-                                className="fd-peri-select"
-                                aria-label={`P${seat.seat} AI 性格`}
-                                value={seat.aiConfig?.archetype ?? 'auto'}
-                                onChange={(e) => {
-                                  const archetype = e.target.value as AiArchetype | 'auto';
-                                  sendRoomAction({
-                                    type: 'set_ai_config', seat: seat.seat,
-                                    aiConfig: {
-                                      difficulty: seat.aiConfig?.difficulty ?? 'standard',
-                                      ...(archetype === 'auto' ? {} : { archetype }),
-                                    },
-                                  });
-                                }}
-                              >
-                                <option value="auto">自动（按职阶）</option>
-                                {Object.entries(AI_ARCHETYPES).map(([value, label]) => (
-                                  <option key={value} value={value}>{label}</option>
-                                ))}
-                              </select>
-                            </label>
-                          </div>
-                        ) : (
-                          <span className="fd-peri-ai-settings">
-                            {seat.aiConfig
+                          <details className="fd-ai-personality">
+                            <summary aria-label={`P${seat.seat} 调整 AI 性格`}>{seat.aiConfig
                               ? `${AI_DIFFICULTIES[seat.aiConfig.difficulty]} · ${seat.aiConfig.archetype ? AI_ARCHETYPES[seat.aiConfig.archetype] : '自动（按职阶）'}`
-                              : '旧版 AI'}
-                          </span>
+                              : '旧版 AI'}</summary>
+                            <select className="fd-peri-select" aria-label={`P${seat.seat} AI 性格`}
+                              value={seat.aiConfig?.archetype ?? 'auto'}
+                              onChange={e => {
+                                const archetype = e.target.value as AiArchetype | 'auto';
+                                sendRoomAction({ type: 'set_ai_personality', seat: seat.seat, archetype });
+                              }}>
+                              <option value="auto">自动（按职阶）</option>
+                              {Object.entries(AI_ARCHETYPES).map(([key, name]) => <option key={key} value={key}>{name}</option>)}
+                            </select>
+                          </details>
+                        ) : (
+                          <span className="fd-peri-ai-settings">{seat.aiConfig
+                              ? `${AI_DIFFICULTIES[seat.aiConfig.difficulty]} · ${seat.aiConfig.archetype ? AI_ARCHETYPES[seat.aiConfig.archetype] : '自动（按职阶）'}`
+                              : '旧版 AI'}</span>
                         ))}
 
                         <div style={{ display: 'flex', gap: 6, marginTop: 'auto' }}>
