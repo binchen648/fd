@@ -6,6 +6,8 @@ import { submitAttrs } from '../table-action-owners';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { FdImage } from '../../../components/FdImage';
+import { useMobileViewport } from '../../../components/MobileLandscapeShell';
+import { useMobileLongPressInspect } from '../../../components/useMobileLongPressInspect';
 import type { ClientAvailableAction, InspectableCard } from '../../../state/playtest-fixture-loader';
 import {
   describeOrdinaryPlayRestrictions,
@@ -177,6 +179,16 @@ export function V3UnifiedSkillGrid({
   const [filter, setFilter] = useState<SkillFilterTab>('all');
   const [hoverPreview, setHoverPreview] = useState<HoverCardPreviewState | null>(null);
   const [openMenu, setOpenMenu] = useState<OpenActionMenuAnchor | null>(null);
+  const { isMobileViewport, overlayRoot } = useMobileViewport();
+  const skillLongPress = useMobileLongPressInspect<InspectableCard>({
+    enabled: isMobileViewport,
+    onInspect: (card) => {
+      if (protectedFace(card, isSpectator)) return;
+      clearHoverPreview();
+      setOpenMenu(null);
+      onInspectCard(card);
+    },
+  });
   const hoverTimerRef = useRef<number | null>(null);
   const isHoverOpenRef = useRef(false);
   const masterButton = useRef<HTMLButtonElement>(null);
@@ -301,7 +313,7 @@ export function V3UnifiedSkillGrid({
     roleTitle?: string,
     immediate = false,
   ) => {
-    if (openMenu) return;
+    if (isMobileViewport || openMenu) return;
     if (hoverTimerRef.current !== null) {
       window.clearTimeout(hoverTimerRef.current);
       hoverTimerRef.current = null;
@@ -758,7 +770,14 @@ export function V3UnifiedSkillGrid({
                   data-vfx-anchor={hidden ? undefined : `card:${cid}`}
                   onMouseEnter={(e) => scheduleHoverOpen(e.currentTarget, card, meta)}
                   onMouseLeave={clearHoverPreview}
+                  onPointerDown={(e) => {
+                    if (!hidden) skillLongPress.handlePointerDown(e, card);
+                  }}
+                  onPointerMove={skillLongPress.handlePointerMove}
+                  onPointerUp={skillLongPress.handlePointerUp}
+                  onPointerCancel={skillLongPress.handlePointerCancel}
                   onClick={() => {
+                    if (skillLongPress.consumeSuppressedClick()) return;
                     clearHoverPreview();
                     setOpenMenu(null);
                     if (!hidden) onInspectCard(card);
@@ -833,6 +852,7 @@ export function V3UnifiedSkillGrid({
                       onBlur={clearHoverPreview}
                       onClick={(e) => {
                         e.stopPropagation();
+                        if (skillLongPress.consumeSuppressedClick()) return;
                         clearHoverPreview();
                         setOpenMenu(null);
                         if (!hidden) onInspectCard(card);
@@ -865,6 +885,7 @@ export function V3UnifiedSkillGrid({
                             className={`v3-f05d-skill-act-btn ${actionSet.actions[0]!.isPrimaryTone ? 'is-primary' : 'is-activate'}`}
                             onClick={(e) => {
                               e.stopPropagation();
+                              if (skillLongPress.consumeSuppressedClick()) return;
                               executeResolvedAction(card, actionSet.actions[0]!);
                             }}
                           >
@@ -879,6 +900,7 @@ export function V3UnifiedSkillGrid({
                             aria-expanded={isMenuOpen}
                             onClick={(e) => {
                               e.stopPropagation();
+                              if (skillLongPress.consumeSuppressedClick()) return;
                               clearHoverPreview();
                               const rect = e.currentTarget.getBoundingClientRect();
                               menuReturn.current = e.currentTarget;
@@ -1000,7 +1022,7 @@ export function V3UnifiedSkillGrid({
               </div>
             );
           })(),
-          document.body,
+          isMobileViewport && overlayRoot ? overlayRoot : document.body,
         )}
 
       <V3HoverCardPreview preview={liveHoverPreview} />

@@ -1,4 +1,5 @@
 import { FdImage } from '../../components/FdImage';
+import { useMobileViewport } from '../../components/MobileLandscapeShell';
 import { createPortal } from 'react-dom';
 import {
   resolveProjectedCardVisibility,
@@ -24,10 +25,12 @@ export function V3CardInspectorPortal({
   viewerId,
   onClose,
 }: V3CardInspectorPortalProps) {
+  const { isMobileViewport, overlayRoot } = useMobileViewport();
   if (!card || typeof document === 'undefined') return null;
 
   const resolved = resolveProjectedCardVisibility(card, viewerId);
   const isOpponentHidden = resolved.visibilityKind === 'opponent_face_down';
+  const portalTarget = isMobileViewport && overlayRoot ? overlayRoot : document.body;
 
   return createPortal(
     <div
@@ -88,6 +91,6 @@ export function V3CardInspectorPortal({
         </div>
       </div>
     </div>,
-    document.body,
+    portalTarget,
   );
 }

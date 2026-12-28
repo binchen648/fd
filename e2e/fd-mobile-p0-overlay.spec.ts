@@ -193,7 +193,7 @@ test('P0 in-match mobile E2E (852x393): 44px inspector/event-discard close, real
       if (await actionBar.isVisible().catch(() => false)) break;
     }
 
-    // Action phase: click a hand card to stage it (triggers mobile-overlay-action-bar with 撤回暂存 / 确认打出)
+    // Action phase: tap a hand card -> P1 focus sheet opens -> tap explicit play to stage (triggers mobile-overlay-action-bar)
     const handCard = page
       .getByRole('region', { name: '真实手牌区' })
       .getByRole('button', { name: /^真实手牌 / })
@@ -205,7 +205,12 @@ test('P0 in-match mobile E2E (852x393): 44px inspector/event-discard close, real
       (await handCard.isEnabled().catch(() => false))
     ) {
       await handCard.click();
-      await page.waitForTimeout(300);
+      await page.waitForTimeout(200);
+      const sheetPlayBtn = page.getByTestId('mobile-hand-action-play').first();
+      if (await sheetPlayBtn.isVisible().catch(() => false)) {
+        await sheetPlayBtn.click();
+        await page.waitForTimeout(250);
+      }
       if (await actionBar.isVisible().catch(() => false)) break;
     }
 
