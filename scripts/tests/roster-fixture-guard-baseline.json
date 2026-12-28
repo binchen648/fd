@@ -3273,22 +3273,6 @@
   },
   {
     "file": "packages/rules/tests/regression/runtime-a-f05-p1-projections.test.ts",
-    "scope": "A-F05-P1-PROJECTIONS: RFC-F05-TOKEN, RFC-F05-RESIDUAL, Battle totalPower & Breakdown / Oberon Ruler Seal: accepts requiresSourceState=active on ruler-binding and auto-spawns sc-oberon-4 use entry in skill zone / session",
-    "category": "partial-opening",
-    "expression": "afterKiritsuguSetup ( rules . createMatchSession ( { seed : 20261202 , humanPlayerId : 'p1' , humanPlayerIds : [ 'p1' , 'p2' , 'p3' ] , restorePackKind : 'production_executable' } ) )",
-    "count": 1,
-    "baselineLine": 212
-  },
-  {
-    "file": "packages/rules/tests/regression/runtime-a-f05-p1-projections.test.ts",
-    "scope": "A-F05-P1-PROJECTIONS: RFC-F05-TOKEN, RFC-F05-RESIDUAL, Battle totalPower & Breakdown / Oberon Ruler Seal: accepts requiresSourceState=active on ruler-binding and auto-spawns sc-oberon-4 use entry in skill zone / session",
-    "category": "unfixed-roster",
-    "expression": "rules . createMatchSession ( { seed : 20261202 , humanPlayerId : 'p1' , humanPlayerIds : [ 'p1' , 'p2' , 'p3' ] , restorePackKind : 'production_executable' } )",
-    "count": 1,
-    "baselineLine": 212
-  },
-  {
-    "file": "packages/rules/tests/regression/runtime-a-f05-p1-projections.test.ts",
     "scope": "A-F05-P1-PROJECTIONS: RFC-F05-TOKEN, RFC-F05-RESIDUAL, Battle totalPower & Breakdown / RFC-F05-RESIDUAL: projects 4-tuple residual metadata for location-bound and player-bound cards including controller transfer / session",
     "category": "partial-opening",
     "expression": "afterKiritsuguSetup ( rules . createMatchSession ( { seed : 20261202 , humanPlayerId : 'p1' , humanPlayerIds : [ 'p1' , 'p2' ] , restorePackKind : 'trusted_authoring_fixture' } ) )",

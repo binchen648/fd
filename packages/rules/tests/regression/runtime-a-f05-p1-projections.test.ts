@@ -1,4 +1,4 @@
-import { referenceSevenMasters, referenceSevenServants } from '../acceptance/seven-roster-test-helpers';
+import { createPostOpeningSession, referenceSevenMasters, referenceSevenServants } from '../acceptance/seven-roster-test-helpers';
 import { seedPaidRulerPlay } from '../acceptance/ruler-paid-play-fixture';
 import { afterKiritsuguSetup } from '../../src/__tests__/kiritsugu-fixture-opening';
 import library from '../../../../data/generated/fd-playtest-v1.content-library.json';
@@ -209,7 +209,7 @@ describe('A-F05-P1-PROJECTIONS: RFC-F05-TOKEN, RFC-F05-RESIDUAL, Battle totalPow
   });
 
   it('Oberon Ruler Seal: accepts requiresSourceState=active on ruler-binding and auto-spawns sc-oberon-4 use entry in skill zone', () => {
-    const session = afterKiritsuguSetup(rules.createMatchSession({ seed: 20261202, preserveRosterOrder: true, startingServantIds: ['servant.oberon', ...referenceSevenServants.slice(1)], humanPlayerId: 'p1', humanPlayerIds: ['p1', 'p2', 'p3'], restorePackKind: 'production_executable' }));
+    const session = createPostOpeningSession({ seed: 20261202, preserveRosterOrder: true, startingMasterIds: referenceSevenMasters, startingServantIds: ['servant.oberon', ...referenceSevenServants.slice(1)], humanPlayerId: 'p1', humanPlayerIds: ['p1', 'p2', 'p3'], restorePackKind: 'production_executable' });
     const state = session.state;
     const basePack = state.abilityRuntime!.pack;
     const bindingDef = basePack.cards['servant.oberon.skill.sc-oberon-3']!;
