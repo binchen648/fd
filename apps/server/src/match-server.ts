@@ -604,6 +604,14 @@ function handleClientMessage(hub: MatchRoomHub, roomId: string, clientId: string
     hub.selectEventPool(roomId,clientId,message.eventPoolId);
     return;
   }
+  if (message.type === 'client:set_ai_personality') {
+    hub.setAiPersonality(roomId,clientId,message.seat,message.archetype);
+    return;
+  }
+  if (message.type === 'client:set_ai_difficulty') {
+    hub.setAllAiDifficulty(roomId,clientId,message.difficulty);
+    return;
+  }
   if (message.type === 'client:set_ai_seat_config') {
     hub.setAiSeatConfig(roomId,clientId,message.seat,message.aiConfig);
     return;
