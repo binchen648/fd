@@ -1,7 +1,7 @@
 import { doHasProcessedEvent } from '../do-incremental-capture';
 import type { GameState } from '../schema/game';
 import type { AbilityEvent, PlayerId } from './types';
-import { processAbilityEvent } from './interpreter';
+import { processAbilityEvent, drainPostScoringWinObligations } from './interpreter';
 
 export interface BattleTerminalSeed {
   battlePhaseResolutionId: string;
@@ -56,6 +56,8 @@ export function flushBattleTerminalEvent(state: GameState): AbilityEvent | undef
   if (runtime.pendingPostBattleEvents?.length || runtime.pendingDecision || runtime.responseWindows.length || runtime.hostRequests.length) {
     return undefined;
   }
+  drainPostScoringWinObligations(state);
+  if (runtime.pendingDecision || runtime.responseWindows.length || runtime.hostRequests.length) return undefined;
   processAbilityEvent(state, structuredClone(event));
   if (state.abilityRuntime && doHasProcessedEvent(state.abilityRuntime.processedEvents, event.id)) delete state.abilityRuntime.pendingBattleTerminalEvent;
   return event;

@@ -24,6 +24,8 @@ const PARENT_SHA = '8340a2b1e14bdf601bebf9f0a5a1dbb67c326c0bafbc596d689110ea3cc5
 const USE_SHA = '125082e75869375ea276d98ddfe24549144efbc1525a5e7a54acac179e1beb3c';
 const PARENT = 'servant.oberon.skill.sc-oberon-3';
 const USE = 'servant.oberon.skill.sc-oberon-4';
+const PARENT_INSTANCE = 'p1-'+PARENT;
+const USE_INSTANCE = 'p1-'+USE;
 const PARENT_ABILITY = 'sc-oberon-3.ruler-binding';
 const USE_ABILITY = 'sc-oberon-4.ruler-seal-use';
 const FREE = 'fixture.ruler.consumer.free';
@@ -34,8 +36,9 @@ function readArchive(ownerId: string) {
 }
 function sha(text: string) { return createHash('sha256').update(text, 'utf8').digest('hex'); }
 function loadOberonWithHelperCard() {
-  const loaded = rules.loadAuthoringJson(readArchive('servant.oberon'));
-  expect(loaded.report).toEqual([]);
+  const archived = rules.loadAuthoringJson(readArchive('servant.oberon'));
+  expect(archived.report).toEqual([]);
+  const loaded = JSON.parse(readFileSync(resolve(ROOT, 'data/generated/fd-playtest-v1.content-library.json'), 'utf8')).rules;
   const helper = rules.loadAuthoringJson({
     schemaVersion: 'fd-card-authoring-v1', id: 'fixture.ruler.consumer.helpers', name: 'helpers', cards: [{
       id: FREE, name: 'free card', cardType: 'basic_attack', cardFace: { cost: 7, basePower: 1, attributes: [] },
@@ -53,15 +56,16 @@ function addInstance(state: GameState, instanceId: string, definitionId: string,
 function setup() {
   const pack = loadOberonWithHelperCard();
   const state = createSeededGameState({ activeSeats: [1, 2, 3, 4] });
+  state.players[0]!.servantCardId = 'servant.oberon';
   state.cards = [];
   state.round.activePhase = 'action'; state.round.prioritySeat = 1;
   state.players[0]!.locationId = 'recon'; state.players[1]!.locationId = 'recon'; state.players[2]!.locationId = 'shinto'; state.players[3]!.locationId = 'miyama_town';
-  addInstance(state, 'parent.instance', PARENT, 'p1', 'attack_area');
-  addInstance(state, 'use.instance', USE, 'p1', 'skill');
+  addInstance(state, PARENT_INSTANCE, PARENT, 'p1', 'attack_area');
+  addInstance(state, USE_INSTANCE, USE, 'p1', 'skill');
   addInstance(state, FREE_INSTANCE, FREE, 'p2', 'hand');
   rules.initializeAbilityRuntime(state, pack, { seed: 20260919 });
   seedPaidRulerPlay(state, 'p1', PARENT);
-  state.abilityRuntime!.cardState['use.instance'] = { active: false, faceDown: false, playedRound: state.round.roundNumber };
+  state.abilityRuntime!.cardState[USE_INSTANCE] = { active: false, faceDown: false, playedRound: state.round.roundNumber };
   return state;
 }
 function activate(state: GameState, instanceId: string, abilityId: string) {
@@ -74,11 +78,11 @@ function choose(state: GameState, playerId: string, selectedIds: string[]) {
   return rules.dispatchAbilityCommand(state, playerId, { type: 'choose_target', decisionId: pending.id, selectedIds });
 }
 function grant(state: GameState) {
-  activate(state, 'parent.instance', PARENT_ABILITY);
+  activate(state, PARENT_INSTANCE, PARENT_ABILITY);
   expect(choose(state, 'p1', ['p2', 'p3']).ok).toBe(true);
 }
 function chooseUse(state: GameState, branch: 'move' | 'lock_movement' | 'free_play_reward', bound = 'p2') {
-  activate(state, 'use.instance', USE_ABILITY);
+  activate(state, USE_INSTANCE, USE_ABILITY);
   expect(choose(state, 'p1', [branch]).ok).toBe(true);
   expect(choose(state, 'p1', [bound]).ok).toBe(true);
 }
@@ -108,7 +112,7 @@ describe('P3 Ruler consumer migration', () => {
   it('preserves ordered least-bound selection with the real migrated Oberon Ruler definition', () => {
     const state = setup();
     state.abilityRuntime!.rulerSealBindingHistory = { p1: { p2: 0, p3: 1, p4: 1 } };
-    activate(state, 'parent.instance', PARENT_ABILITY);
+    activate(state, PARENT_INSTANCE, PARENT_ABILITY);
     const before = structuredClone(state);
     const reversed = choose(state, 'p1', ['p3', 'p2']);
     expect(reversed.ok).toBe(false);

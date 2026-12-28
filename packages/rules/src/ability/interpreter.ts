@@ -119,7 +119,7 @@ import { hasStoryLuck, hasCrownLuck, LUCK_IDS, matchesLuckName, GRANTED_LUCK_TEX
 import type { RulerSealBinding } from './types';
 import { availableSkadiRunes, claimSkadiRuneUse, hasSkadiRuneUse, SKADI_RUNE_ACTION_COST, skadiRuneUnused } from './skadi-rune-use';
 import { MORGAN_AVALON_ABILITY, MORGAN_AVALON_PAYMENT, MORGAN_ORDINARY_SEAL, morganAvalonActive, morganAvalonPaymentTarget, morganAvalonQualifyingAttack, morganAvalonSealQuote, morganAvalonSourceCardId, recordMorganAvalonCardQualification, recordMorganAvalonPayment } from './morgan-avalon-advance';
-import { MORGAN_IDEAL_MARKER, MORGAN_IDEAL_RECEIPT, morganCurrentActivatedNoblePhantasms, morganIdealNativeSource, recordMorganResidualPhysicalPlay, writeMorganIdealRemoval } from './morgan-ideal-removals';
+import { MORGAN_IDEAL_MARKER, MORGAN_IDEAL_RECEIPT, morganCurrentActivatedNoblePhantasms, morganIdealNativeSource, recordMorganResidualPhysicalPlay, writeMorganIdealRemoval, declareMorganWinObligation, pendingMorganWinObligations, completeMorganWinObligation } from './morgan-ideal-removals';
 import { NITO_MAGIC_ABILITY, NITO_MAGIC_CARD, exactNitocrisMagic, NITO_FESTIVAL_ABILITY, nitocrisFestivalVp, nitocrisMode, NITO_RESTORE_ABILITY, NITO_RESTORE_TARGET, nitocrisRestorationRows } from './nitocris-egyptian-magic';
 import { NITOCRIS_SKY_ABILITY, NITOCRIS_SKY_CARD, isExactNitocrisSkyAbility } from './nitocris-sky-immunity';
 import { attachCarmillaNurseryRestartHistory, captureCarmillaNurseryRestartHistory, CARMILLA_BLOODBATH, CARMILLA_BLOODBATH_COST, buildCarmillaBloodbathWindow, isCarmillaBloodbathWindow, rememberCarmillaPresenceWitness, validCarmillaBloodbathWindow } from './carmilla-native-bloodbath';
@@ -4609,8 +4609,9 @@ function candidates(s: GameState, ctx: EffectContext, target: RuleNode): string[
     const openingEffect = ability?.effects[0];
     let options=nodes(target.options);
     if(target.id==='ruler_seal_option' && ability && isRulerSealUseSemantic(ability)){
-      const src=card(s,ctx.sourceCardId), reverse=src.definitionId===BISHAMONTEN_SEAL_CARD;
-      const bindings=unspentRulerSealBindings(s,ctx.controllerId,undefined,reverse).filter(b=>!reverse||b.sourceCardId===src.generatedBy);
+      const src=card(s,ctx.sourceCardId);
+      const bindings=liveLegacyRulerSealBindings(s,ctx.controllerId,src);
+      if(!bindings.length)return [];
       if(bindings.some(b=>rulerPowerRecipients(s,b).length>0)){
         options=options.filter(opt=>bindings.some(b=>rulerBindingAllowsOption(s,b,str(opt.id))));
         if(bindings.some(b=>rulerBindingAllowsOption(s,b,SEAL_POWER_OPTION))) options.push({id:SEAL_POWER_OPTION});
@@ -4618,9 +4619,8 @@ function candidates(s: GameState, ctx: EffectContext, target: RuleNode): string[
     }
     return options.filter(option => {
       if (option.id === 'move' && target.id === 'ruler_seal_option' && ability && isRulerSealUseSemantic(ability)) {
-        const source = card(s, ctx.sourceCardId), reverse = source.definitionId === BISHAMONTEN_SEAL_CARD;
-        const anyLegal = unspentRulerSealBindings(s, ctx.controllerId, undefined, reverse).some(binding =>
-          (!reverse || binding.sourceCardId === source.generatedBy) &&
+        const source = card(s, ctx.sourceCardId);
+        const anyLegal = liveLegacyRulerSealBindings(s,ctx.controllerId,source).some(binding =>
           rulerBindingAllowsOption(s, binding, 'move') &&
           rulerSealMayChooseMove(s, ctx.controllerId, binding.boundPlayerId, ability));
         if (!anyLegal) return false;
@@ -4688,12 +4688,11 @@ function candidates(s: GameState, ctx: EffectContext, target: RuleNode): string[
             candidate.id === privateRoundPlayer(s, ctx, c.key);
         }
         if(c.type==='held_ruler_seals_at_least') return Number.isSafeInteger(c.value) && Number(c.value)>0 && heldRulerSeals(s,candidate.id).length>=Number(c.value);
-        if (c.type === 'least_ruler_binding_count') return eligibleLeastBoundPlayerIds(s, ctx.controllerId, 2).includes(candidate.id);
+        if (c.type === 'least_ruler_binding_count') return canStartRulerSealGrant(s,ctx.controllerId,card(s,ctx.sourceCardId),abilityDefinition(s,ctx.sourceCardId,ctx.abilityId)) && eligibleLeastBoundPlayerIds(s, ctx.controllerId, 2).includes(candidate.id);
         if (c.type === 'bound_by_controller_ruler_seal') {
           const source = card(s, ctx.sourceCardId);
-          const reverse = source.definitionId === BISHAMONTEN_SEAL_CARD;
-          return unspentRulerSealBindings(s, ctx.controllerId, candidate.id, reverse)
-            .some(binding => (!reverse || binding.sourceCardId === source.generatedBy) &&
+          return liveLegacyRulerSealBindings(s,ctx.controllerId,source,candidate.id)
+            .some(binding =>
               (ctx.selections.ruler_seal_option??[]).every(option=>rulerBindingAllowsOption(s,binding,option) &&
                 (option !== 'move' || rulerSealMayChooseMove(s, ctx.controllerId, candidate.id, abilityDefinition(s, ctx.sourceCardId, ctx.abilityId)))));
         }
@@ -7191,6 +7190,8 @@ function canActivate(s: GameState, sourceId: string, a: AuthoringAbility, event?
     !currentJudgmentSource(s,sourceCard,sourceCard.controllerPlayerId)))return false;
   if(a.id===JUDGMENT_SETTLE)return false; // Only authenticated established receipts enter the sorted terminal dispatch.
   if (sourceCard && !abilitySourceZoneEligible(s, sourceCard, a, event)) return false;
+  if(isRulerSealBindingSemantic(a)&&(!sourceCard||!canStartRulerSealGrant(s,sourceCard.controllerPlayerId,sourceCard,a)))return false;
+  if(isRulerSealUseSemantic(a)&&(!sourceCard||!liveLegacyRulerSealBindings(s,sourceCard.controllerPlayerId,sourceCard).length))return false;
   const committedPhaseTerminal = !!sourceCard && !!phaseClauseDeclaration(s,sourceCard,a);
   if (sourceCard && !committedPhaseTerminal && !ordinaryRedSkillSourceEligible(s,sourceCard,a,event)) return false;
   if(isTokiomiBurnCandidate(a)){
@@ -7407,7 +7408,7 @@ function canActivate(s: GameState, sourceId: string, a: AuthoringAbility, event?
   if(a.id.startsWith('sc-skadi-1.staged-') && definition(s,sourceId)?.id==='servant.skadi.skill.sc-skadi-1' &&
     (a.id!==SKADI_STAGED_THORN && (a.id!==SKADI_HURRICANE || event || !canBeginSkadiHurricane(s,context(s,sourceId,a.id))))) return false;
   if(a.id===SKADI_HURRICANE && definition(s,sourceId)?.id!=='servant.skadi.skill.sc-skadi-1') return false;
-  if (a.id===MORGAN_AVALON_ABILITY) return !event && morganAvalonSealQuote(s,card(s,sourceId).controllerPlayerId,sourceId,a)!==undefined;
+  if (a.id===MORGAN_AVALON_ABILITY) return !event && morganAvalonLiveQuote(s,card(s,sourceId).controllerPlayerId,sourceId,a)!==undefined;
   if (a.id===ISKANDAR_REPLACE && (event || !canReplaceIskandarEvent(s,sourceId))) return false;
   if (a.id===CARMILLA_TORTURE && (event || !carmillaDarkSlots(s,context(s,sourceId,a.id)).length)) return false;
   if (a.id === NITO_RESTORE_ABILITY && (event || !nitocrisRestorationRows(s, sourceId, card(s,sourceId).controllerPlayerId,a))) return false;
@@ -8541,6 +8542,15 @@ function molayIsForeigner(s:GameState,id:string):boolean {
   return player(s,id).servantCardId===MOLAY && (molayFridayActive(s,id) ||
     runtime(s).usedAbilities[molayMark('molay-foreigner',id)]===s.round.roundNumber);
 }
+/** One live class read for rules and public projection; never use a revealed package as authority. */
+export function currentEffectiveServantClass(s:GameState,actor:string):string|undefined {
+  const p=s.players.find(p=>p.id===actor),pack=s.abilityRuntime?.pack;
+  if(!p||!pack)return undefined;
+  if(molayIsForeigner(s,actor))return 'Foreigner';
+  if(morganAvalonActive(s,actor))return 'Berserker';
+  return pack.characters?.[p.servantCardId]?.class ?? (pack.servantPackage?.id===p.servantCardId?pack.servantPackage.class:undefined);
+}
+
 function molayCloseOptions(s:GameState,ctx:EffectContext):string[] {
   if (!molayIsForeigner(s,ctx.controllerId) || !active(s,ctx.sourceCardId)) return [];
   return s.cards.filter(c=>c.controllerPlayerId===ctx.controllerId && ['attack_area','field'].includes(c.zone) &&
@@ -9385,7 +9395,7 @@ function collectLegalActions(s: GameState, playerId: string): LegalAction[] {
     if (sealedActivationChoice(s,pending) || unpaidPendingRulerGrant(s,pending) || staleRestrictedSkillExchange(s,pending) ||
         staleVolunteerCloseDecision(s,pending)) return [{type:'choose_target',decisionId:pending.id,candidates:[],min:0,max:0}];
     if(firstVolunteerCloseDecision(pending))return [{type:'choose_target',decisionId:pending.id,candidates:firstVolunteerCloseTargets(s,pending),min:pending.min,max:pending.max}];
-    const projectedCandidates = pending.target.id===castlePick ? castlePendingCandidates(s,pending) : pending.context.abilityId === MORDRED_HELM_PLAY ? mordredHelmPendingCandidates(s, pending) : pending.context.abilityId===DIVINE_OCEAN_ACTION ? (validOceanDecision(s,pending)?pending.candidates:[]) : summerExchanges[pending.context.abilityId] ? (validSummerExchangeDecision(s,pending)?pending.candidates:[]) : pending.interaction?.kind==='ruler_seal_move_v1' ? rulerSealPendingMoveCandidates(s,pending) : isBeastDecision(pending) ? (expectedChaosBeastDecision(s,pending)?.candidates??[]) : pending.target.id==='direct_ruler_seal_option' ? (directSealOffer(s,pending.context.directRulerSealId??'',playerId)?.candidates??[]) : pending.context.abilityId===SKADI_HURRICANE ? skadiHurricaneDecisionOptions(s,pending) : pending.context.abilityId===CARMILLA_TORTURE ? carmillaDarkSlots(s,pending.context) : pending.target.id === MOLAY_CLOSE_TARGET ? molayCloseOptions(s,pending.context) : pending.target.id === RYOUMA_EXTRA_PLAY ? ryoumaExtraPlayOptions(s,pending.context) : pending.target.id === RYOUMA_DRAGON_DISCARD ? ryoumaDiscardOptions(s, playerId) : isNurseryGriefDecision(pending) ? nurseryGriefPendingOptions(s, pending) : [slotRewardTarget,slayerChoice,jinChoose,jinResolve,jinAmount].includes(str(pending.target.id)) || pending.target.id===durgaTarget || pending.target.id===hassanVarTarget || pending.interaction || pending.sharedAttackPayment || pending.amakusaDeploymentEntry || pending.skillUseGuard || isIshtarChoice(pending) || pending.target.id===BRYN_TARGET || pending.target.id===ECHO_COLLECTION_CHOICE || pending.target.id===ECHO_HUNT_CHOICE ? pending.candidates : pending.context.abilityId===BARGHEST_SWAP ? barghestPendingAllowed(s,pending) : candidates(s, pending.context, pending.target);
+    const projectedCandidates = pending.target.id===castlePick ? castlePendingCandidates(s,pending) : pending.context.abilityId === MORDRED_HELM_PLAY ? mordredHelmPendingCandidates(s, pending) : pending.context.abilityId===DIVINE_OCEAN_ACTION ? (validOceanDecision(s,pending)?pending.candidates:[]) : summerExchanges[pending.context.abilityId] ? (validSummerExchangeDecision(s,pending)?pending.candidates:[]) : pending.interaction?.kind==='ruler_seal_move_v1' ? rulerSealPendingMoveCandidates(s,pending) : isBeastDecision(pending) ? (expectedChaosBeastDecision(s,pending)?.candidates??[]) : pending.target.id===MORGAN_AVALON_PAYMENT ? (morganAvalonPaymentOptions(s,pending)?pending.candidates:[]) : pending.target.id==='direct_ruler_seal_option' ? (directSealOffer(s,pending.context.directRulerSealId??'',playerId)?.candidates??[]) : pending.context.abilityId===SKADI_HURRICANE ? skadiHurricaneDecisionOptions(s,pending) : pending.context.abilityId===CARMILLA_TORTURE ? carmillaDarkSlots(s,pending.context) : pending.target.id === MOLAY_CLOSE_TARGET ? molayCloseOptions(s,pending.context) : pending.target.id === RYOUMA_EXTRA_PLAY ? ryoumaExtraPlayOptions(s,pending.context) : pending.target.id === RYOUMA_DRAGON_DISCARD ? ryoumaDiscardOptions(s, playerId) : isNurseryGriefDecision(pending) ? nurseryGriefPendingOptions(s, pending) : [slotRewardTarget,slayerChoice,jinChoose,jinResolve,jinAmount].includes(str(pending.target.id)) || pending.target.id===durgaTarget || pending.target.id===hassanVarTarget || pending.interaction || pending.sharedAttackPayment || pending.amakusaDeploymentEntry || pending.skillUseGuard || isIshtarChoice(pending) || pending.target.id===BRYN_TARGET || pending.target.id===ECHO_COLLECTION_CHOICE || pending.target.id===ECHO_HUNT_CHOICE ? pending.candidates : pending.context.abilityId===BARGHEST_SWAP ? barghestPendingAllowed(s,pending) : candidates(s, pending.context, pending.target);
     const expiredCastle=pending.target.id===castlePick&&!projectedCandidates.length&&validCastleOfferShape(s,pending);
     return pending.controllerId === playerId
       ? [{ type: 'choose_target', decisionId: pending.id, candidates: [...projectedCandidates], min: expiredCastle?0:pending.min, max: expiredCastle?0:pending.max }]
@@ -17368,6 +17378,7 @@ function discardUnpaidRulerGrant(s: GameState, d: PendingDecision, a: AuthoringA
 
 
 function grantRulerSealBindings(s: GameState, ctx: EffectContext): void {
+  if(!canStartRulerSealGrant(s,ctx.controllerId,card(s,ctx.sourceCardId),abilityDefinition(s,ctx.sourceCardId,ctx.abilityId)))reject('illegal_action','No current Ruler grant authority');
   const selected = ctx.selections.bound_players ?? [];
   if (!isLeastBoundSelection(s, ctx.controllerId, selected, 2)) reject('illegal_target', 'Ruler binding must select exactly the two least-bound eligible players');
   const r = runtime(s);
@@ -17481,6 +17492,50 @@ function directSealSpec(s:GameState,id:string,actor:string,spent=false){
  if(!a)return undefined;
  return {b,src,a,reverse};
 }
+/** The original Oberon S3/S4 pair is the explicit Pretender exception, not a generic Pretender class grant. */
+function nativeOberonRulerAuthority(s:GameState,actor:string,source:CardInstance,grant:AuthoringAbility):boolean {
+ const native='servant.oberon.skill.sc-oberon-3',useId='servant.oberon.skill.sc-oberon-4';
+ const r=runtime(s),p=player(s,actor),d=r.pack.cards[native],use=r.pack.cards[useId];
+ return currentEffectiveServantClass(s,actor)==='Pretender'&&p.servantCardId==='servant.oberon'&&
+   source.definitionId===native&&source.instanceId===actor+'-'+native&&source.ownerPlayerId===actor&&source.controllerPlayerId===actor&&
+   !source.generatedBy&&r.pack.characters?.[p.servantCardId]?.cardIds.includes(native)===true&&
+   (d as ExecutableCardDefinition|undefined)?.ownerId===p.servantCardId&&
+   grant.id==='sc-oberon-3.ruler-binding'&&d?.abilities.includes(grant)===true&&isRulerSealBindingSemantic(grant)&&
+   (use as ExecutableCardDefinition|undefined)?.ownerId===p.servantCardId&&use?.abilities.some(a=>a.id==='sc-oberon-4.ruler-seal-use'&&isRulerSealUseSemantic(a))===true;
+}
+function canStartRulerSealGrant(s:GameState,actor:string,source:CardInstance,a:AuthoringAbility):boolean {
+ return source.controllerPlayerId===actor&&source.ownerPlayerId===actor&&player(s,actor).status==='active'&&isRulerSealBindingSemantic(a)&&
+   (currentEffectiveServantClass(s,actor)==='Ruler'||nativeOberonRulerAuthority(s,actor,source,a));
+}
+/** New payment/use only: authenticates the existing exact grant and both live parties. The
+ * spent=true receipt path must continue to use directSealSpec without a current-class check. */
+function newRulerSealSpec(s:GameState,id:string,actor:string){
+ const spec=directSealSpec(s,id,actor);if(!spec)return undefined;
+ const {b,src}=spec;
+ // These three abilities have their own explicit permission independently of ordinary Ruler class.
+ if(spec.reverse||b.abilityId===SION_RULER_GRANT||b.abilityId===ANGEL_GRANT)return spec;
+ const grant=restoredAbility(s,src.instanceId,b.abilityId);
+ if(!grant)return undefined;
+ if(isArrowGrant(grant)){
+   const native='servant.amor.skill.sc-amor-2',r=runtime(s),p=player(s,actor);
+   const original=b.originalBoundPlayerId??b.boundPlayerId;
+   return p.servantCardId==='servant.amor'&&src.definitionId===native&&src.instanceId===actor+'-'+native&&
+     src.ownerPlayerId===actor&&!src.generatedBy&&r.pack.characters?.[p.servantCardId]?.cardIds.includes(native)===true&&
+     (r.pack.cards[native] as ExecutableCardDefinition|undefined)?.ownerId===p.servantCardId&&
+     doEventsOfType(r.events,'ruler_seal_granted').some(e=>e.sourceCardId===src.instanceId&&e.abilityId===grant.id&&
+       e.controllerId===actor&&e.playerId===original&&e.triggerEventId!==undefined&&doHasProcessedEvent(r.processedEvents,e.triggerEventId))?spec:undefined;
+ }
+ return canStartRulerSealGrant(s,actor,src,grant)?spec:undefined;
+}
+function liveLegacyRulerSealBindings(s:GameState,actor:string,source:CardInstance,boundPlayerId?:string):RulerSealBinding[]{
+ const reverse=source.definitionId===BISHAMONTEN_SEAL_CARD;
+ return unspentRulerSealBindings(s,actor,boundPlayerId,reverse).filter(b=>
+   (!reverse||b.sourceCardId===source.generatedBy)&&newRulerSealSpec(s,b.id,actor)!==undefined);
+}
+function morganAvalonLiveQuote(s:GameState,actor:string,sourceId:string,a:AuthoringAbility) {
+ return morganAvalonSealQuote(s,actor,sourceId,a,b=>newRulerSealSpec(s,b.id,actor)!==undefined);
+}
+
 function rulerSealMayChooseMove(s: GameState, issuerId: string, boundId: string, ability: AuthoringAbility): boolean {
   if (rulerSealMoveOverride(s, issuerId)) return true;
   return hasGoldenArrow(s, issuerId)
@@ -17500,7 +17555,7 @@ function rulerSealPendingMoveCandidates(s: GameState, decision: PendingDecision)
 }
 
 function directSealOffer(s:GameState,id:string,actor:string){
- const spec=directSealSpec(s,id,actor),p=player(s,actor); if(!spec||phase(s)!=='action'||p.seat!==s.round.prioritySeat)return undefined;
+ const spec=newRulerSealSpec(s,id,actor),p=player(s,actor); if(!spec||phase(s)!=='action'||p.seat!==s.round.prioritySeat)return undefined;
  const {a,b}=spec, arrow=hasGoldenArrow(s,actor);
  if(useCategoryForbidden(s,actor,spec.src.instanceId,a,true))return undefined;
  const options=['move','lock_movement','free_play_reward',SEAL_POWER_OPTION].filter(option=>
@@ -17592,10 +17647,10 @@ function settleRulerSealUse(s: GameState, ctx: EffectContext, a: AuthoringAbilit
   if (option.length<1 || option.length>(arrow?2:1) || new Set(option).size!==option.length || bound.length !== 1) reject('resolution_failed', 'Ruler seal use requires one option and one bound player');
   const boundPlayerId = bound[0]!;
   const useSource = card(s, ctx.sourceCardId);
-  const direct=ctx.directRulerSealId?directSealSpec(s,ctx.directRulerSealId,ctx.controllerId):undefined;
+  const direct=ctx.directRulerSealId?newRulerSealSpec(s,ctx.directRulerSealId,ctx.controllerId):undefined;
   if(ctx.directRulerSealId&&!direct) reject('illegal_target','Direct seal binding no longer available');
   const reverse = direct?.reverse ?? (useSource.definitionId === BISHAMONTEN_SEAL_CARD);
-  const binding = direct?.b ?? unspentRulerSealBindings(s, ctx.controllerId, boundPlayerId, reverse)
+  const binding = direct?.b ?? liveLegacyRulerSealBindings(s,ctx.controllerId,useSource,boundPlayerId)
      .find(entry => (!reverse || (isBishamontenSealUse(a) && entry.sourceCardId === useSource.generatedBy)) && option.every(branch=>rulerBindingAllowsOption(s,entry,branch)));
   if (!binding || binding.boundPlayerId!==boundPlayerId || !option.every(x=>rulerBindingAllowsOption(s,binding,x))) reject('illegal_target', 'No unspent Ruler seal exists for this issuer and bound player');
   const effect = a.effects[0]!;
@@ -22249,7 +22304,7 @@ function morganAvalonPaymentOptions(s:GameState,d:PendingDecision) {
       Object.keys(ctx.selections).length || d.remainingEffects.length || d.min!==1 || d.max!==1 ||
       !/^morgan-avalon-payment-\d+$/.test(d.id)) return;
   const a=availableCardAbilities(s,ctx.sourceCardId).find(a=>a.id===MORGAN_AVALON_ABILITY);
-  const quote=a&&morganAvalonSealQuote(s,ctx.controllerId,ctx.sourceCardId,a);
+  const quote=a&&morganAvalonLiveQuote(s,ctx.controllerId,ctx.sourceCardId,a);
   if(!quote?.ruler.length || !exactRestoreValue(d.target,morganAvalonPaymentTarget(s,quote))) return;
   const choices=[...(quote.ordinary>0?[MORGAN_ORDINARY_SEAL]:[]),...quote.ruler.map(b=>b.id)];
   return exactRestoreValue(d.candidates,choices)?quote:undefined;
@@ -22990,7 +23045,7 @@ function executeAbilityMutable(s: GameState, ctx: EffectContext, livePhaseComman
     return;
   }
   if (a.id===MORGAN_AVALON_ABILITY) {
-    const quote=ctx.event?undefined:morganAvalonSealQuote(s,ctx.controllerId,ctx.sourceCardId,a);
+    const quote=ctx.event?undefined:morganAvalonLiveQuote(s,ctx.controllerId,ctx.sourceCardId,a);
     if(!quote||Object.keys(ctx.variables).length||Object.keys(ctx.selections).length)
       reject('illegal_action','Morgan requires one eligible seal during her own Advance phase');
     if(!quote.ruler.length) { settleMorganAvalonPayment(s,ctx,quote.ordinary); return; }
@@ -23044,6 +23099,8 @@ function executeAbilityMutable(s: GameState, ctx: EffectContext, livePhaseComman
   if (isRulerSealBindingCandidate(a) && !isRulerSealBindingSemantic(a) &&
       !isBishamontenSealGrant(card(s, ctx.sourceCardId).definitionId, a)) reject('resolution_failed', 'Unsupported Ruler seal binding semantic shape');
   if (isRulerSealUseCandidate(a) && !isRulerSealUseSemantic(a)) reject('resolution_failed', 'Unsupported Ruler seal use semantic shape');
+  if(isRulerSealUseSemantic(a)&&!ctx.directRulerSealId&&!liveLegacyRulerSealBindings(s,ctx.controllerId,card(s,ctx.sourceCardId)).length)reject('illegal_action','No currently eligible Ruler seal');
+  if(isRulerSealBindingSemantic(a)&&!canStartRulerSealGrant(s,ctx.controllerId,card(s,ctx.sourceCardId),a))reject('illegal_action','No current Ruler grant authority');
   if (isOuterGodLifeAbilityCandidate(a) && !isOuterGodLifeAbilitySemantic(a)) reject('resolution_failed', 'Unsupported Outer-God-Life relational semantic shape');
   if (hasControllerMasterSkillDefinitionReturnCandidate(a)) reject('resolution_failed', 'Definition-return component requires an independently accepted parent route');
   if (isFixedControllerAdvanceDrawActionCandidate(a) && !isFixedControllerAdvanceDrawActionSemantic(a)) {
@@ -24217,11 +24274,19 @@ export function readSaberExcaliburVictory(s: GameState) {
   return {playerId:owner.id,sourceCardId:source.instanceId,battlefieldId:outcome.battlefieldId,resultId:v.resultId};
 }
 
-function settleMorganAfterCielResponse(s: GameState, w: ResponseWindow): void {
-  const r = runtime(s);
-  if (w.event.type !== 'after_controller_wins_battle' || r.responseWindows.length ||
-      r.pendingDecision || r.hostRequests.length || !w.choices.length) return;
-  settleMorganIdealNativeWin(s, w.event);
+/** Drain established compatible post-scoring winner effects only when every interaction is closed.
+ * The declaration is a private exact-win witness, not a command or a recreated trigger. */
+export function drainPostScoringWinObligations(s: GameState): boolean {
+  const r=s.abilityRuntime;
+  let consumed=false;
+  if(!r||r.pendingDecision||r.responseWindows.length||r.hostRequests.length)return consumed;
+  for(const row of pendingMorganWinObligations(s)){
+    if(r.pendingDecision||r.responseWindows.length||r.hostRequests.length)return consumed;
+    settleMorganIdealNativeWin(s,row.event);
+    completeMorganWinObligation(s,row);
+    consumed=true;
+  }
+  return consumed;
 }
 
 function settleMorganIdealNativeWin(s: GameState, event: AbilityEvent): void {
@@ -25018,8 +25083,7 @@ function processEventWithinDispatch(s: GameState, event: AbilityEvent, openingUp
   const triggered = collectTriggeredAbilities(s, triggerEvent, openingUpkeep).filter(t=>
     !(t.abilityId==='zouken.pseudo-vampire.round-end'&&s.cards.some(c=>c.instanceId===t.cardInstanceId&&c.definitionId==='master.zouken.skill.s4')));
 
-  const settleMorganAfterCompatibleTriggers = triggerEvent.type === 'after_controller_wins_battle' &&
-    !!triggerEvent.playerId && !!morganIdealNativeSource(s, triggerEvent.playerId);
+  if(triggerEvent.type==='after_controller_wins_battle')declareMorganWinObligation(s,triggerEvent);
   const splitBattleStart = event.type === 'controller_combat_action_window' && shutenBattleStart.has(s);
   if (splitBattleStart) {
     // Board-situation transitions precede this player/event dispatcher.
@@ -25093,9 +25157,7 @@ function processEventWithinDispatch(s: GameState, event: AbilityEvent, openingUp
   for (const triggeredEventRule of splitBattleStart ? [] : collectTriggeredEventRuleAbilities(s, event)) {
     executeEventRuleAbility(s, triggeredEventRule.ruleInstanceId, triggeredEventRule.abilityId, event);
   }
-  if (settleMorganAfterCompatibleTriggers && !r.pendingDecision && !r.responseWindows.length && !r.hostRequests.length) {
-    settleMorganIdealNativeWin(s, triggerEvent);
-  }
+  if(triggerEvent.type==='after_controller_wins_battle')drainPostScoringWinObligations(s);
   if (event.type === 'after_battle_result_determined' && event.battleResult) {
     const battleResult = createBattleResult(event.battleResult);
     const winners = battleResult.winners;
@@ -26086,7 +26148,7 @@ export function projectAbilityState(s: GameState, viewerId: string): AbilityPlay
           revealedServantPackage = {
             id: character.id,
             name: character.name,
-            class: molayIsForeigner(s,p.id) ? 'Foreigner' : (morganAvalonActive(s,p.id) ? 'Berserker' : character.class ?? 'Servant'),
+            class: currentEffectiveServantClass(s,p.id) ?? 'Servant',
             publicInformation: molayFridayActive(s,p.id) ? { ...basePublicInfo, gender: 'female' } : basePublicInfo,
             skillCards: character.cardIds.filter(cardId => r.pack.cards[cardId]?.cardType === 'servant_skill').map(cardId => ({
               id: cardId, name: r.pack.cards[cardId]!.name,
@@ -26104,7 +26166,7 @@ export function projectAbilityState(s: GameState, viewerId: string): AbilityPlay
           const cloned = structuredClone(r.pack.servantPackage);
           revealedServantPackage = {
             ...cloned,
-            ...(molayIsForeigner(s,p.id) ? { class: 'Foreigner' } : {}),
+            class: currentEffectiveServantClass(s,p.id) ?? cloned.class,
             ...(molayFridayActive(s,p.id) ? { publicInformation: { ...cloned.publicInformation, gender: 'female' } } : {}),
           };
         }
@@ -26382,7 +26444,7 @@ export function projectAbilityState(s: GameState, viewerId: string): AbilityPlay
       const unpaidRuler = sealedActivationChoice(s,d) || unpaidPendingRulerGrant(s,d) || staleRestrictedSkillExchange(s,d) || staleVolunteerCloseDecision(s,d);
       // Server-owned synthetic choices use their own validation, not ordinary
       // card-instance targeting. Consume the same owner-only legal action.
-      const usesOwnerLegalChoice = isTokiomiBurnRemovalDecision(d) || isPublicToolDecision(d) || isRoundEndHandLimitDecision(d) || isBeastDecision(d) || firstVolunteerCloseDecision(d) ||
+      const usesOwnerLegalChoice = d.target.id===MORGAN_AVALON_PAYMENT || d.target.id==='direct_ruler_seal_option' || isTokiomiBurnRemovalDecision(d) || isPublicToolDecision(d) || isRoundEndHandLimitDecision(d) || isBeastDecision(d) || firstVolunteerCloseDecision(d) ||
         d.context.abilityId===DIVINE_OCEAN_ACTION || d.target.id===indiaRockTakeTarget || d.target.id===indiaRockReplaceTarget ||
         [slayerChoice, jinChoose, jinResolve, jinAmount].includes(str(d.target.id));
       const ownerChoice = usesOwnerLegalChoice ? view.legalActions.find(
@@ -28335,7 +28397,6 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
           candidates: options, min: 0, max: 1, context: structuredClone(ctx), remainingEffects: [] };
       } else executeAbility(s, context(s, command.cardInstanceId, command.abilityId, w.event), false, true);
       runtime(s).responseWindows.shift();
-      settleMorganAfterCielResponse(s, w);
       recordCopyableSkillUse(s,playerId,command.cardInstanceId,copyUse);
       break;
     }
@@ -28360,13 +28421,14 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
       }
       if(w.opens===ANGEL_GRANT&&eventWinnerChoices(s,w,true).length)reject('illegal_response','Select an eligible defeated player');
       r.responseWindows.shift();
-      settleMorganAfterCielResponse(s, w);
       break;
     }
     default: reject('illegal_action', 'Unsupported client command');
   }
+  drainPostScoringWinObligations(s);
   cleanupOngoing(s); checkFormulaTriggers(s); checkAllSkillsFaceUpTrigger(s);
   resumeBattlefieldAttackOfferAfterNestedWork(s); resumeBattleCloseDrawPlayAfterNestedWork(s); resumeSionAether(s);
+  if(drainPostScoringWinObligations(s)){cleanupOngoing(s); checkFormulaTriggers(s); checkAllSkillsFaceUpTrigger(s);}
 }
 /** All eligibility/costs are checked against the pre-payment state; all cards activate before triggers. */
 function recordConsecutivePlay(s: GameState, sourceId: string, faceDown: boolean): void {
