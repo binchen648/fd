@@ -17,6 +17,7 @@ import { TableAscensionSlot, TableAscensionVfx } from './TableAscension';
 import {SituationEffectBar} from '../../components/SituationEffectBar';
 import { PublicRulerSealGuide } from '../../components/PublicRulerSealGuide';
 import { MobileOverlayPortal, useMobileViewport } from '../../components/MobileLandscapeShell';
+import { useMobileLongPressInspect } from '../../components/useMobileLongPressInspect';
 import { FdImage } from '../../components/FdImage';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -2113,7 +2114,7 @@ function V3SessionTableInner({
     canFaceUp: boolean,
     canFaceDown: boolean,
   ) => {
-    if (isSpectator || (!canFaceUp && !canFaceDown) || e.button !== 0) return;
+    if (mobileViewport.isMobileViewport || isSpectator || (!canFaceUp && !canFaceDown) || e.button !== 0) return;
     const rect = e.currentTarget.getBoundingClientRect();
     pointerDownRef.current = {
       cardId: card.instanceId,
@@ -2127,7 +2128,20 @@ function V3SessionTableInner({
     };
   };
 
+  const handLongPress = useMobileLongPressInspect<InspectableCard>({
+    enabled: mobileViewport.isMobileViewport,
+    onInspect: (card) => {
+      pointerDownRef.current = null;
+      setModePopoverCardId(null);
+      setPickedCard(null);
+      setInspectedCard(card);
+    },
+  });
+
   const handleCardSingleClick = (card: InspectableCard) => {
+    if (handLongPress.consumeSuppressedClick()) {
+      return;
+    }
     if (suppressNextClickRef.current) {
       suppressNextClickRef.current = false;
       return;
@@ -2142,6 +2156,11 @@ function V3SessionTableInner({
         card.instanceId,
         primaryTargetWindow.max ?? 1,
       );
+      return;
+    }
+    if (mobileViewport.isMobileViewport) {
+      setPickedCard(null);
+      setModePopoverCardId((prev) => (prev === card.instanceId ? null : card.instanceId));
       return;
     }
     const { choices, faceUp, faceDown } = resolveCardStageActions(owners.standard, card.instanceId);
@@ -3669,7 +3688,7 @@ function V3SessionTableInner({
                                 {cardFeedback.message}
                               </div>
                             )}
-                            {popoverOpen && (
+                            {popoverOpen && !mobileViewport.isMobileViewport && (
                               <HandCardMenu anchor={handMenuAnchor} floating={metrics.isScrollDegraded}
                                 close={closeHandMenu} dismiss={setModePopoverCardId} label={`操作 ${safeName}`}
                               >
@@ -3704,6 +3723,86 @@ function V3SessionTableInner({
                                 ))}
                               </HandCardMenu>
                             )}
+                            {popoverOpen && mobileViewport.isMobileViewport && (
+                              <MobileOverlayPortal>
+                                <div
+                                  className="fd-mobile-hand-sheet-backdrop"
+                                  data-testid="mobile-hand-action-sheet-backdrop"
+                                  onClick={closeHandMenu}
+                                >
+                                  <div
+                                    className="fd-mobile-hand-sheet"
+                                    role="dialog"
+                                    aria-modal="true"
+                                    aria-label={`操作 ${safeName}`}
+                                    data-testid="mobile-hand-action-sheet"
+                                    onClick={(e) => e.stopPropagation()}
+                                  >
+                                    <div className="fd-mobile-hand-sheet__head">
+                                      <strong className="fd-mobile-hand-sheet__title">{safeName}</strong>
+                                      {!hidden && (
+                                        <span className="fd-mobile-hand-sheet__meta">
+                                          {resolveAuthoritativeCardManaCost(card) !== undefined
+                                            ? `费 ${resolveAuthoritativeCardManaCost(card)}`
+                                            : ''}
+                                          {card.currentPower !== undefined || card.power !== undefined
+                                            ? ` · 威 ${card.currentPower ?? card.power}`
+                                            : ''}
+                                        </span>
+                                      )}
+                                    </div>
+                                    {playRestrictions.length > 0 && (
+                                      <div className="fd-mobile-hand-sheet__notes">
+                                        {playRestrictions.map((reason) => (
+                                          <small key={reason}>{reason}</small>
+                                        ))}
+                                      </div>
+                                    )}
+                                    <div className="fd-mobile-hand-sheet__actions">
+                                      <button
+                                        type="button"
+                                        className="fd-mobile-hand-sheet__btn is-inspect"
+                                        data-testid="mobile-hand-action-inspect"
+                                        onClick={() => {
+                                          closeHandMenu();
+                                          setPickedCard(null);
+                                          setInspectedCard(card);
+                                        }}
+                                      >
+                                        检视卡牌
+                                      </button>
+                                      {choices.map((choice) => (
+                                        <button
+                                          key={commandKey(choice)}
+                                          type="button"
+                                          {...submitAttrs(choice, hidden)}
+                                          data-testid="mobile-hand-action-play"
+                                          className={
+                                            'fd-mobile-hand-sheet__btn ' +
+                                            (isFaceDownAction(choice) ? 'is-face-down' : 'is-face-up')
+                                          }
+                                          onClick={() => {
+                                            closeHandMenu();
+                                            setPickedCard(null);
+                                            dispatchCommand(choice);
+                                          }}
+                                        >
+                                          {playChoiceLabel(choice)}
+                                        </button>
+                                      ))}
+                                      <button
+                                        type="button"
+                                        className="fd-mobile-hand-sheet__btn is-cancel"
+                                        data-testid="mobile-hand-action-cancel"
+                                        onClick={closeHandMenu}
+                                      >
+                                        取消
+                                      </button>
+                                    </div>
+                                  </div>
+                                </div>
+                              </MobileOverlayPortal>
+                            )}
                             <button
                               type="button"
                               data-card-id={hidden ? undefined : cid}
@@ -3723,10 +3822,14 @@ function V3SessionTableInner({
                               ]
                                 .filter(Boolean)
                                 .join(' ')}
-                              onPointerDown={(e) =>
-                                beginCardPointerDown(e, card, Boolean(faceUp), Boolean(faceDown))
-                              }
-                              {...submitAttrs(!isLegalTarget && !pickedCard && choices.length === 1 ? choices[0] : undefined, hidden)}
+                              onPointerDown={(e) => {
+                                handLongPress.handlePointerDown(e, card);
+                                beginCardPointerDown(e, card, Boolean(faceUp), Boolean(faceDown));
+                              }}
+                              onPointerMove={handLongPress.handlePointerMove}
+                              onPointerUp={handLongPress.handlePointerUp}
+                              onPointerCancel={handLongPress.handlePointerCancel}
+                              {...submitAttrs(!mobileViewport.isMobileViewport && !isLegalTarget && !pickedCard && choices.length === 1 ? choices[0] : undefined, hidden)}
                               onClick={() => handleCardSingleClick(card)}
                               onDoubleClick={() => handleCardDoubleClick(card)}
                               aria-label={`真实手牌 ${safeName}${isSelfExposed ? '（已曝光）' : ''}`}
@@ -4640,6 +4743,7 @@ function V3SessionTableInner({
       {mobileViewport.isMobileViewport &&
         !isSpectator &&
         !mobileViewport.menuOpen &&
+        !modePopoverCardId &&
         !inspectedCard &&
         !pendingEndTurnConfirm &&
         !pendingCommandSpellConfirm &&

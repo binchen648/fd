@@ -47,12 +47,72 @@
   color: #f2ecdc;
 }
 
-/* Re-enable pointer events and 44x44 touch close buttons for modals portaled into MobileOverlayRoot */
+/* Re-enable pointer events and true-viewport full-screen/split card inspector for modals portaled into MobileOverlayRoot */
 .fd-mobile-overlay-root .v3-inspector-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: var(--v3-z-modal, 90);
   pointer-events: auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding:
+    max(10px, env(safe-area-inset-top))
+    max(10px, env(safe-area-inset-right))
+    max(10px, env(safe-area-inset-bottom))
+    max(10px, env(safe-area-inset-left));
+  background: rgba(4, 7, 15, 0.8);
+  backdrop-filter: blur(6px);
+}
+
+.fd-mobile-overlay-root .v3-inspector-card {
+  position: relative;
+  display: flex;
+  flex-direction: row;
+  align-items: stretch;
+  gap: 14px;
+  width: min(760px, 100%);
+  max-width: 100%;
+  max-height: calc(100dvh - 24px);
+  padding: 14px 56px 14px 14px;
+  overflow: hidden;
+  border-radius: 14px;
+  box-sizing: border-box;
+}
+
+.fd-mobile-overlay-root .v3-inspector-card__media {
+  flex: 0 0 auto;
+  width: min(200px, 34vw);
+  max-height: calc(100dvh - 52px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.fd-mobile-overlay-root .v3-inspector-card__art {
+  max-width: 100%;
+  max-height: calc(100dvh - 52px);
+  width: auto;
+  height: auto;
+  object-fit: contain;
+}
+
+.fd-mobile-overlay-root .v3-inspector-card__details {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 0;
+  max-height: calc(100dvh - 52px);
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  padding-right: 4px;
 }
 
 .fd-mobile-overlay-root .v3-inspector-card__close {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 2;
   min-width: 44px;
   min-height: 44px;
   width: 44px;
@@ -62,6 +122,140 @@
   align-items: center;
   justify-content: center;
   touch-action: manipulation;
+}
+
+@media (max-width: 520px) {
+  .fd-mobile-overlay-root .v3-inspector-card {
+    flex-direction: column;
+    height: min(92dvh, 680px);
+    padding: 56px 14px 14px 14px;
+  }
+
+  .fd-mobile-overlay-root .v3-inspector-card__media {
+    width: 100%;
+    max-height: 42%;
+  }
+}
+
+/* Mobile skill multi-action menu portaled into MobileOverlayRoot */
+.fd-mobile-overlay-root .v3-f05d-action-menu {
+  pointer-events: auto;
+  z-index: var(--v3-z-menu, 80);
+}
+
+.fd-mobile-overlay-root .v3-f05d-action-menu__close,
+.fd-mobile-overlay-root .v3-f05d-action-menu__item {
+  min-width: 44px;
+  min-height: 44px;
+  touch-action: manipulation;
+}
+
+/* P1 True-Viewport Hand Card Focus Action Sheet (tap-to-focus, explicit Inspect / Face-Up / Face-Down / Cancel) */
+.fd-mobile-hand-sheet-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: var(--v3-z-menu, 80);
+  pointer-events: auto;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding:
+    max(12px, env(safe-area-inset-top))
+    max(12px, env(safe-area-inset-right))
+    max(12px, env(safe-area-inset-bottom))
+    max(12px, env(safe-area-inset-left));
+  background: rgba(4, 7, 15, 0.56);
+  backdrop-filter: blur(4px);
+}
+
+.fd-mobile-hand-sheet {
+  width: min(560px, 100%);
+  max-height: calc(100% - 8px);
+  overflow-y: auto;
+  border-radius: 14px;
+  border: 1px solid rgba(228, 186, 96, 0.52);
+  background: rgba(11, 16, 30, 0.96);
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.72);
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.fd-mobile-hand-sheet__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.fd-mobile-hand-sheet__title {
+  font-size: 15px;
+  color: #fff1cf;
+}
+
+.fd-mobile-hand-sheet__meta {
+  font-size: 12.5px;
+  color: #d8c79e;
+  white-space: nowrap;
+}
+
+.fd-mobile-hand-sheet__notes {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+  color: #f3c18c;
+}
+
+.fd-mobile-hand-sheet__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.fd-mobile-hand-sheet__btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 1 1 auto;
+  min-width: 88px;
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 10px;
+  border: 1px solid rgba(228, 186, 96, 0.42);
+  background: rgba(24, 32, 54, 0.94);
+  color: #f6e7c4;
+  font-size: 13.5px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.fd-mobile-hand-sheet__btn.is-face-up {
+  border-color: #f6dc9c;
+  background: linear-gradient(180deg, #d7b269 0%, #9b7332 100%);
+  color: #120d05;
+}
+
+.fd-mobile-hand-sheet__btn.is-face-down {
+  border-color: rgba(146, 174, 240, 0.65);
+  background: rgba(34, 46, 82, 0.94);
+  color: #dce8ff;
+}
+
+.fd-mobile-hand-sheet__btn.is-inspect {
+  border-color: rgba(66, 232, 216, 0.55);
+  background: rgba(16, 48, 56, 0.9);
+  color: #c8fff9;
+}
+
+.fd-mobile-hand-sheet__btn.is-cancel {
+  border-color: rgba(183, 194, 218, 0.36);
+  background: rgba(18, 24, 42, 0.92);
+  color: #d6dff2;
 }
 
 .fd-mobile-menu-trigger {
