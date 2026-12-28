@@ -79,7 +79,7 @@ import { matchesCarmillaPresenceAttackPayment } from './ability/carmilla-native-
 import { committedPresencePowerRows, settleSharedFieldDeclaredPresence } from './core/combat-resolver';
 import { projectHistoricalScoringPayload } from './core/scoring-resolver';
 import { dueRoundPlayBonuses } from './ability/round-play-bonus';
-import { isRoundEndHandLimitDecision, stageRoundEndHandLimit } from './ability/round-end-hand-limit';
+import { isRoundEndHandLimitDecision } from './ability/round-end-hand-limit';
 import { commitRoundEndHandDiscard } from './ability/interpreter';
 import { dissolveTemporaryAttacks, validTemporaryAttackState, validRoundHandVisibilityState } from './ability/temporary-attacks';
 import { validAkashaBaseState } from './ability/akasha-vessel-base';
@@ -7529,10 +7529,10 @@ export class MatchSession {
     }
   }
 
-  private drawToHandLimit(targetState: GameState, playerId: string, limit = 3): boolean {
+  private drawToHandLimit(targetState: GameState, playerId: string, limit = 3, maxDraw = Number.POSITIVE_INFINITY): boolean {
     if (timedResourceSuppressed(targetState,'normal_card_draw',playerId)) return false;
     const handCount = targetState.cards.filter((card) => card.ownerPlayerId === playerId && card.zone === 'hand').length;
-    const drawCount = Math.max(0, limit - handCount);
+    const drawCount = Math.min(maxDraw, Math.max(0, limit - handCount));
     if (!drawCount) return false;
     const drawnIds: string[] = [];
     const openingCursor=kaynethCurrentOpeningCursor(targetState);
@@ -7639,7 +7639,8 @@ export class MatchSession {
         const index = opening.drawCursor++;
         const player = drawOrder[Math.floor(index / 2)]!;
         if (index % 2 === 0) {
-          if (this.drawToHandLimit(targetState, player.id)) return;
+          // Initial deal remains three; later ordinary draws replenish to three, at most two.
+          if (this.drawToHandLimit(targetState, player.id, 3, round === 1 ? 3 : 2)) return;
           continue;
         }
         const bonuses = dueRoundPlayBonuses(targetState, player.id).filter(entry => !entry.drawn);
@@ -9076,7 +9077,7 @@ export class MatchSession {
       runtime?.hostRequests.length || runtime?.pendingPostBattleEvents?.length) return;
     const round = this.state.round.roundNumber;
     if (this.logs.some(entry => entry.type === 'standard_round_end_resolved' && entry.round === round)) return;
-    if (stageRoundEndHandLimit(this.state,orderedRoundPlayers(this.state))) return;
+    // No new forced discards. Already-issued legacy signed choices are handled above by the pending-decision gate.
     const hasDedicatedLostbeltRules = LOSTBELT_EVENT_IDS.every(id => eventCardById.has(id) &&
       runtime?.pack.eventCatalog?.[id] && runtime?.pack.eventRules?.[id]);
     const oliveReplacement = resumeFouRescue || !hasDedicatedLostbeltRules ? undefined :

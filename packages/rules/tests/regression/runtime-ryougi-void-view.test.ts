@@ -4,6 +4,7 @@ import { createMatchSession,restoreMatchSession } from '../../src/match-session'
 import { boundCardInfo,advanceAbilityPhase,settleRyougiVoidAtBattlePower } from '../../src/ability/interpreter';
 import { resolveBattlefield } from '../../src/core/combat-resolver';
 import { effectDefeatedPlayerIds, settledDefeatWitness, validEffectDefeatState } from '../../src/ability/effect-defeat';
+import { VOID_DEFEAT, VOID_DEFEAT_COMMITTED } from '../../src/ability/ryougi-void-visibility';
 import { loadAuthoringJson } from '../../src/ability/loader';
 import { HeuristicPolicy,createAiPublicMemory } from '../../src/ai';
 import { compileExecutableCardPack } from '../../src/ability/executable-card-pack';
@@ -280,26 +281,31 @@ it('Garden of Sinners: actual protected and empty-deck players are not legal tar
 });
 
 
-it('Void: real final battle priority persists its committed defeat facts through authenticated session recovery before round cleanup',()=>{
+it('Void: real final battle priority persists committed defeat evidence through authenticated recovery after round cleanup',()=>{
   const {room,sourceId}=start();
   const s=room.state;player(room,'p4').locationId='miyama_town';
-  // Original deck members only. Keep a real round-end hand-limit choice open so the signed state is before cleanup.
+  // Original deck members only: both native participants carry empty decks into the final battle.
   for(const c of s.cards)if(c.ownerPlayerId==='p1'&&c.zone==='deck')c.zone='hand';
   for(const c of s.cards)if(c.ownerPlayerId==='p2'&&c.zone==='deck')c.zone='discard';
   advanceAbilityPhase(s,'battle');s.round.startingSeat=1;s.round.prioritySeat=7;
   const result=room.passPriority('p7');expect(result.ok,JSON.stringify(result.rejection)).toBe(true);
   expect(room.battleHistory.find(b=>b.battlefieldId==='miyama_town')?.winnerPlayerIds).toEqual(['p4']);
-  const fact=room.state.abilityRuntime!.effectDefeats?.find(f=>f.sourceCardId===sourceId);
-  expect(fact?.targetPlayerIds.slice().sort()).toEqual(['p1','p2']);
+  const receipt=room.state.abilityRuntime!.events.find(e=>e.type===VOID_DEFEAT_COMMITTED&&e.sourceCardId===sourceId);
+  expect(receipt).toMatchObject({playerId:'p1',sourceCardId:sourceId,abilityId:VOID_DEFEAT,battlefieldId:'miyama_town',details:{round:'2'}});
+  const targets=JSON.parse(receipt!.details!.targetIds!) as string[];
+  expect(targets.slice().sort()).toEqual(['p1','p2']);
+  const witness=settledDefeatWitness({round:2,battlefieldId:'miyama_town',controllerId:'p1',sourceCardId:sourceId,sourceDefinitionId:VOID,abilityId:VOID_DEFEAT,targetPlayerIds:targets});
+  expect(room.state.abilityRuntime!.processedEvents).toContain(witness);
   const recovered=restoreMatchSession(JSON.parse(JSON.stringify(room.serializeSession())),auth);
-  expect(recovered.state.abilityRuntime!.effectDefeats).toEqual(room.state.abilityRuntime!.effectDefeats);
+  expect(recovered.state.abilityRuntime!.events.filter(e=>e.type===VOID_DEFEAT_COMMITTED&&e.sourceCardId===sourceId)).toEqual([receipt]);
+  expect(recovered.state.abilityRuntime!.processedEvents).toContain(witness);
   expect(recovered.battleHistory).toEqual(room.battleHistory);
 });
 
 it('Void: normal workshop does not assign defeat, but a genuinely played Taiga ascension makes it a battlefield and survives signed recovery',()=>{
   const room=createMatchSession({...auth,seed:73,eventPoolId:'event-set.witch_on_the_holy_night',humanPlayerIds:humans,preserveRosterOrder:true,
     startingMasterIds:[MASTER,'master.kayneth','master.kiritsugu','master.maiya','master.taiga','master.irisviel','master.olga-marie'],
-    startingServantIds:[...referenceSevenServants.slice(0,4),'servant.shakespeare',...referenceSevenServants.slice(5)]});
+    startingServantIds:[...referenceSevenServants.slice(0,2),'servant.angra',referenceSevenServants[3]!,'servant.shakespeare',...referenceSevenServants.slice(5)]});
   finishOpening(room);const s=room.state;
   const placements=listEventRuleCandidates(s,s.abilityRuntime!.pack,['event_battlefield']);
   if(placements.length)moveEventRuleCandidates(s,s.abilityRuntime!.pack,placements.map(c=>c.token),'event_discard');
@@ -310,7 +316,15 @@ it('Void: normal workshop does not assign defeat, but a genuinely played Taiga a
   for(const c of s.cards)if(c.zone==='deck'&&['p1','p2'].includes(c.ownerPlayerId))c.zone=c.ownerPlayerId==='p1'?'hand':'discard';
   settleRyougiVoidAtBattlePower(s,'magic_workshop',new Set(['p1','p2','p5']));
   expect(s.abilityRuntime!.effectDefeats??[]).toHaveLength(0);
-  advanceAbilityPhase(s,'action');s.round.prioritySeat=5;
+  advanceAbilityPhase(s,'action');s.round.prioritySeat=3;
+  // Real independent terminal choice replaces the retired forced round-end hand discard barrier.
+  const verg=s.cards.find(c=>c.ownerPlayerId==='p3'&&c.definitionId==='servant.angra.skill.sc-angra-1')!;
+  dispatch(room,'p3',{type:'skip_normal_move'});playPair(room,'p3',verg.instanceId);
+  activate(room,'p3',verg.instanceId,'sc-angra-1.arm-for-battle-end');
+  const available=s.cards.filter(c=>c.ownerPlayerId==='p3'&&['hand','deck'].includes(c.zone));
+  expect(available.length).toBeGreaterThanOrEqual(5);
+  for(const [i,c] of available.entries()){c.zone=i<5?'hand':'deck';c.visibility={scope:'owner_only',ownerPlayerId:'p3'};}
+  s.round.prioritySeat=5;
   const src=s.cards.find(c=>c.ownerPlayerId==='p5'&&c.definitionId==='servant.shakespeare.skill.sc-shakespeare-2')!;
   dispatch(room,'p5',{type:'skip_normal_move'});
   activate(room,'p5',src.instanceId,'sc-shakespeare-2.role-reversal');
@@ -320,11 +334,28 @@ it('Void: normal workshop does not assign defeat, but a genuinely played Taiga a
   advanceAbilityPhase(s,'battle');s.round.startingSeat=1;s.round.prioritySeat=7;
   const result=room.passPriority('p7');expect(result.ok,JSON.stringify(result.rejection)).toBe(true);
   expect(room.battleHistory.find(b=>b.battlefieldId==='magic_workshop')?.winnerPlayerIds).toEqual(['p5']);
+  expect(room.state.abilityRuntime!.pendingDecision).toMatchObject({controllerId:'p3',target:{id:'angra-verg-discard'},min:4,max:4});
   const facts=room.state.abilityRuntime!.effectDefeats!;
   expect(facts.find(f=>f.sourceDefinitionId===VOID)?.targetPlayerIds.slice().sort()).toEqual(['p1','p2']);
   expect(validEffectDefeatState(room.state)).toBe(true);
   const recovered=restoreMatchSession(JSON.parse(JSON.stringify(room.serializeSession())),auth);
   expect(recovered.state.abilityRuntime!.effectDefeats).toEqual(facts);
-  const forged=structuredClone(recovered.state);forged.abilityRuntime!.trustedBattleResultSnapshots={};
+  // Settle the genuine outstanding terminal choice and run the original cleanup path.
+  const choice=recovered.state.abilityRuntime!.pendingDecision!;
+  dispatch(recovered,'p3',{type:'choose_target',decisionId:choice.id,selectedIds:choice.candidates.slice(0,choice.min)});
+  recovered.runUntilHumanInputOrRoundEnd();
+  expect(recovered.state.round.activePhase).toBe('round_end');
+  expect(recovered.state.abilityRuntime!.effectDefeats).toBeUndefined();
+  const retired=recovered.state.cards.find(c=>c.instanceId===asc.instanceId)!;
+  expect(['attack_area','field']).not.toContain(retired.zone);
+  const receipt=recovered.state.abilityRuntime!.events.find(e=>e.type===VOID_DEFEAT_COMMITTED&&e.battlefieldId==='magic_workshop');
+  expect(receipt).toMatchObject({playerId:'p1',abilityId:VOID_DEFEAT,details:{round:'2'}});
+  expect((JSON.parse(receipt!.details!.targetIds!) as string[]).sort()).toEqual(['p1','p2']);
+  // Isolated validator regression, not a resumable gameplay checkpoint: retain the exact real
+  // transient rows against the genuine post-cleanup state, where only historical workshop proof remains.
+  const historical=structuredClone(recovered.state);
+  historical.abilityRuntime!.effectDefeats=structuredClone(facts);
+  expect(validEffectDefeatState(historical)).toBe(true);
+  const forged=structuredClone(historical);forged.abilityRuntime!.trustedBattleResultSnapshots={};
   expect(validEffectDefeatState(forged)).toBe(false);
 });

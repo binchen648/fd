@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { createPostOpeningSession, humans, referenceSevenServants, type Session } from '../acceptance/seven-roster-test-helpers';
-import { validateRoundEndHandLimitDecision } from '../../src/ability/round-end-hand-limit';
+import { createPostOpeningSession, finishOpening, humans, referenceSevenServants, type Session } from '../acceptance/seven-roster-test-helpers';
+import { stageRoundEndHandLimit, validateRoundEndHandLimitDecision } from '../../src/ability/round-end-hand-limit';
 import { orderedRoundPlayers } from '../../src/ability/interpreter';
 import { restoreMatchSession } from '../../src/match-session';
 
@@ -20,16 +20,22 @@ function setup(counts: Record<string, number>, ai = false, nobunaga = false) {
   return s;
 }
 function finalize(s: Session) { s['finalizeStandardRoundEnd'](); }
+// Generate exact old-format pending data through the original writer, solely to test old signed saves.
+function stageLegacy(s: Session) { expect(stageRoundEndHandLimit(s.state,orderedRoundPlayers(s.state))).toBe(true); }
 function pending(s: Session) { return s.state.abilityRuntime!.pendingDecision!; }
 function choose(s: Session, actor: string, selectedIds: string[]) { return s.dispatchPlayerAction(actor,{ type:'choose_target', decisionId:pending(s).id, selectedIds }); }
 function settled(s: Session) { return s.logs.some(e => e.type === 'standard_round_end_resolved' && e.round === 1); }
 
-describe('round-end ordinary hand limit', () => {
-  it.each([0,1,2,3])('does not open a window for %i cards', count => {
-    const s=setup({p2:count}); finalize(s); expect(pending(s)).toBeUndefined(); expect(settled(s)).toBe(true);
+describe('ordinary opening draw and legacy round-end pending choices', () => {
+  it('retains three ordinary cards at the initial game opening',()=>{
+    const s=createPostOpeningSession({...auth,seed:72,humanPlayerIds:humans,preserveRosterOrder:true});
+    expect(s.state.round.roundNumber).toBe(1);expect(hand(s,'p2')).toHaveLength(3);
   });
-  it('requires exactly the excess, rejects foreign and duplicated selections, and follows round order', () => {
-    const s=setup({p1:4,p2:5}); finalize(s);
+  it.each([0,1,2,3,4,5])('does not open a new discard window for %i cards', count => {
+    const s=setup({p2:count}); finalize(s); expect(pending(s)).toBeUndefined(); expect(settled(s)).toBe(true); expect(hand(s,'p2')).toHaveLength(count);
+  });
+  it('an already-issued legacy choice requires exactly the excess and rejects foreign and duplicate selections', () => {
+    const s=setup({p1:4,p2:5}); stageLegacy(s);
     const d=pending(s); expect(d?.controllerId).toBe('p2'); expect(d.min).toBe(2); expect(d.max).toBe(2); expect(settled(s)).toBe(false);
     const [a,b,c]=d.candidates;
     const notHand=s.state.cards.find(c=>c.ownerPlayerId==='p2'&&c.zone==='deck')!.instanceId;
@@ -42,11 +48,10 @@ describe('round-end ordinary hand limit', () => {
     expect(choose(s,'p2',[a,b]).ok).toBe(true); expect(hand(s,'p2')).toHaveLength(3);
     expect(s.state.cards.filter(c=>[a,b].includes(c.instanceId)).every(c=>c.zone==='discard')).toBe(true);
     expect(s.dispatchPlayerAction('p2',{type:'choose_target',decisionId:d.id,selectedIds:[a,b]}).ok).toBe(false);
-    expect(pending(s).controllerId).toBe('p1'); expect(pending(s).min).toBe(1); expect(settled(s)).toBe(false);
-    expect(choose(s,'p1',[pending(s).candidates[0]!]).ok).toBe(true); expect(hand(s,'p1')).toHaveLength(3); expect(pending(s)).toBeUndefined(); expect(settled(s)).toBe(true);
+    expect(hand(s,'p1')).toHaveLength(4); expect(pending(s)).toBeUndefined(); expect(settled(s)).toBe(true);
   });
   it('restores the authoritative choice and excludes other viewers from its private candidates', () => {
-    let s=setup({p2:4}); finalize(s); const d=pending(s);
+    let s=setup({p2:4}); stageLegacy(s); const d=pending(s);
     expect(s.projectToClientState('p2').view.pendingDecision?.candidates).toEqual(d.candidates);
     for(const viewer of ['p1','spectator:limit']) {
       const projection=s.projectToClientState(viewer);
@@ -57,7 +62,7 @@ describe('round-end ordinary hand limit', () => {
     s=restoreMatchSession(JSON.parse(JSON.stringify(s.serializeSession())),auth); expect(pending(s)).toEqual(d);
     expect(choose(s,'p2',[d.candidates[0]!]).ok).toBe(true); expect(settled(s)).toBe(true);
   });
-  it.each(['first','last'] as const)('uses Nero’s paid %s declaration for discard order', position => {
+  it.each(['first','last'] as const)('legacy choice uses Nero’s paid %s declaration for discard order', position => {
     const s=createPostOpeningSession({...auth,seed:20261205,humanPlayerIds:humans,preserveRosterOrder:true,
       startingServantIds:['servant.nero',...referenceSevenServants.slice(1)]});
     const owner=s.state.players.find(p=>p.servantCardId==='servant.nero')!;
@@ -76,12 +81,12 @@ describe('round-end ordinary hand limit', () => {
     }
     const expected=position==='first'?[owner.id,other.id]:[other.id,owner.id];
     expect(orderedRoundPlayers(s.state).filter(p=>[owner.id,other.id].includes(p.id)).map(p=>p.id)).toEqual(expected);
-    finalize(s);
-    for(const id of expected){expect(pending(s)?.controllerId).toBe(id);expect(choose(s,id,[pending(s).candidates[0]!]).ok).toBe(true);}
-    expect(settled(s)).toBe(true);
+    stageLegacy(s);
+    expect(pending(s)?.controllerId).toBe(expected[0]);expect(choose(s,expected[0]!,[pending(s).candidates[0]!]).ok).toBe(true);
+    expect(hand(s,expected[1]!)).toHaveLength(4);expect(settled(s)).toBe(true);
   });
   it('rejects restored hand-limit decisions stacked with unfinished responses', () => {
-    const s=setup({p2:4});finalize(s);
+    const s=setup({p2:4});stageLegacy(s);
     const r=s.state.abilityRuntime!; const d=pending(s); const order=orderedRoundPlayers(s.state);
     expect(validateRoundEndHandLimitDecision(s.state,d,order)).toBe(true);
     r.responseWindows.push({id:'round-end-conflict-test',kind:'response',opens:'round_end',controllerId:'p1',choices:[],
@@ -90,22 +95,24 @@ describe('round-end ordinary hand limit', () => {
     expect(()=>restoreMatchSession(JSON.parse(JSON.stringify(s.serializeSession())),auth)).toThrow();
   });
   it('typed AI completes a mandatory owner choice rather than pausing', () => {
-    const s=setup({p2:5},true);finalize(s);
+    const s=setup({p2:5},true);stageLegacy(s);
     expect(s.stepAiOnce().acted).toBe(true);
     expect(hand(s,'p2')).toHaveLength(3);
     expect(settled(s)).toBe(true);
   });
-  it('stages after actual cleanup and cannot start the next round until the choice settles', () => {
-    const s=setup({p2:4});
+  it.each([[0,2],[1,3],[2,3],[3,3],[4,4],[5,5]])('actual round cleanup retains %i cards, then normal opening ends with %i', (count,after) => {
+    const s=setup({p2:count});
+    const kept=hand(s,'p2').map(c=>c.instanceId);
     s.state.round.activePhase='cleanup';
     s['finishBattleRound']();
     expect(s.state.round.activePhase).toBe('round_end');
-    expect(s['startNextRound']()).toBe(false);
-    expect(pending(s)?.controllerId).toBe('p2');
-    expect(choose(s,'p2',[pending(s).candidates[0]!]).ok).toBe(true);
+    expect(pending(s)).toBeUndefined();
+    expect(hand(s,'p2').map(c=>c.instanceId)).toEqual(kept);
     expect(s['startNextRound']()).toBe(true);
+    finishOpening(s);
     expect(s.state.round.roundNumber).toBe(2);
-    expect(hand(s,'p2')).toHaveLength(3);
+    expect(hand(s,'p2')).toHaveLength(after);
+    expect(kept.every(id=>hand(s,'p2').some(c=>c.instanceId===id))).toBe(true);
   });
   it('does not count the special hand or independent pool', () => {
     const s=setup({p2:3});
@@ -120,21 +127,23 @@ describe('round-end ordinary hand limit', () => {
     const source=s.state.cards.find(c=>c.ownerPlayerId==='p1'&&c.definitionId==='servant.nobunaga.skill.sc-nobunaga-1')!;
     source.zone='attack_area';source.visibility={scope:'public'};
     s.state.abilityRuntime!.cardState[source.instanceId]={active:true,faceDown:false,playedRound:8};
-    finalize(s);expect(pending(s)?.controllerId).toBe('p2');
+    stageLegacy(s);expect(pending(s)?.controllerId).toBe('p2');
     const result=choose(s,'p2',[pending(s).candidates[0]!]);
     expect(result.ok).toBe(true);
     expect(result.events).toContainEqual(expect.objectContaining({type:'source_permanent_power_incremented',sourceCardId:source.instanceId}));
     expect(s.logs.some(e=>e.type==='standard_round_end_resolved'&&e.round===8)).toBe(true);
   });
-  it('headless AI discards to the exact limit before ending', () => {
+  it('headless AI retains excess hands without a forced discard', () => {
     const s=setup({p1:4,p2:5},true);
-    const expected=new Map(['p1','p2'].map(id=>{
-      const rank=(c:ReturnType<typeof hand>[number])=>s.state.abilityRuntime!.pack.cards[c.definitionId]?.cardFace;
-      const choices=hand(s,id).sort((a,b)=>Number(rank(a)?.basePower??0)-Number(rank(b)?.basePower??0)||Number(rank(b)?.cost??0)-Number(rank(a)?.cost??0)||(a.instanceId < b.instanceId ? -1 : a.instanceId > b.instanceId ? 1 : 0));
-      return [id,choices.slice(0,choices.length-3).map(c=>c.instanceId)];
-    }));
+    const kept=['p1','p2'].map(id=>hand(s,id).map(c=>c.instanceId));
     expect(s.runFullMatch({maxRounds:1})).toBe('round_end');
-    for(const ids of expected.values()) expect(s.state.cards.filter(c=>ids.includes(c.instanceId)).every(c=>c.zone==='discard')).toBe(true);
-    expect(hand(s,'p1')).toHaveLength(3); expect(hand(s,'p2')).toHaveLength(3); expect(settled(s)).toBe(true);
+    expect(hand(s,'p1').map(c=>c.instanceId)).toEqual(kept[0]);
+    expect(hand(s,'p2').map(c=>c.instanceId)).toEqual(kept[1]);
+    expect(settled(s)).toBe(true);
+  });
+  it('extra draw uses its full explicit target even when ordinary hand already exceeds three',()=>{
+    const s=setup({p2:4});
+    s['drawToHandLimit'](s.state,'p2',6);
+    expect(hand(s,'p2')).toHaveLength(6);
   });
 });
