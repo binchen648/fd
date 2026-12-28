@@ -1,0 +1,76 @@
+.fd-prep-panel [aria-label="选人模式"] .fd-draft-count-btn {
+  width:auto; min-width:64px; white-space:nowrap; padding:0 13px;
+}
+.fd-prep-panel [aria-label="选人模式"] .fd-draft-count-btn:first-of-type::before {
+  content:'✦'; color:#82e6ef; margin-right:6px;
+}
+.sq-gem {width:25px;height:29px;filter:drop-shadow(0 0 7px #7dd3fc85)}
+.sq-draft:not(.sq-shopping) .fd-draft-card__role {
+  display:flex;align-items:center;gap:6px;color:#a5f4ff;font-size:13px;letter-spacing:.03em;
+}
+.sq-draft .fd-draft-card__role .sq-gem {width:16px;height:19px}
+.sq-shopping .fd-draft-stage {min-width:0;overflow:auto;gap:8px}
+.sq-shopping .fd-draft-fan {box-sizing:border-box;min-height:190px;padding:18px 6px}
+.sq-shopping .fd-draft-card {min-width:0;max-height:100%;animation:none}
+.sq-shopping .fd-draft-card__inner {transition:none}
+.sq-shopping .fd-draft-stage__heading {gap:4px}
+.fd-saint-quartz-shop {
+  align-self:stretch; padding:10px 14px 14px;
+  border:1px solid #87754b; border-radius:10px;
+  background:radial-gradient(ellipse at 15% 0%,#21466291,transparent 60%),linear-gradient(120deg,#0b1527f5,#111325f5);
+  box-shadow:inset 0 1px #f7d69633,0 10px 20px #04081266;
+}
+.fd-saint-quartz-shop header,.sq-wallet {display:flex;align-items:center;gap:10px}
+.fd-saint-quartz-shop header {justify-content:space-between;margin:0 2px 10px;flex-wrap:wrap}
+.sq-wallet {position:relative;font-size:18px;color:#fff0cc;font-variant-numeric:tabular-nums}
+.sq-feedback {font-size:13px;color:#b9cbe0}
+.sq-feedback span {display:block;color:#94f4de}
+.sq-offers {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.sq-offers button {
+  --accent:#a5d7ff;position:relative;display:grid;grid-template-columns:auto 1fr auto;
+  align-items:center;gap:6px 10px;text-align:left;font:inherit;font-size:14px;cursor:pointer;
+  background:linear-gradient(115deg,#223458ab,#0f1b30);padding:11px;
+  border-radius:6px;border:1px solid #6585a97a;color:#f7e6c6;
+}
+.sq-offers button[data-item=extra_mana] {--accent:#7ff1e1}
+.sq-offers button[data-item=pseudo_vp] {--accent:#ebc5ff}
+.sq-offers svg {width:24px;fill:none;stroke:var(--accent);stroke-width:1.6;stroke-linejoin:round}
+.sq-offers small {display:block;color:#c2d0df;font-size:12px;margin-top:3px}
+.sq-offers b {color:var(--accent);white-space:nowrap;font-size:16px}
+.sq-owned {grid-column:1/-1;border-top:1px solid #91a8db38;padding-top:6px;color:var(--accent);font-size:13px}
+.sq-offers button:disabled {cursor:default;background:#0e1625}
+.sq-offers button:disabled :is(strong,b,small,svg) {color:#98a7bc;stroke-opacity:.6}
+.sq-offers button:enabled:is(:hover,:focus-visible) {border-color:var(--accent);box-shadow:inset 0 0 22px #8ad8ff26}
+.sq-offers button:enabled:active {background:#253b55}
+@keyframes sq-arrive {
+  0% {opacity:0;transform:translateY(22px) rotateY(180deg) scale(.83)}
+  45% {opacity:1;transform:translateY(-4px) rotateY(112deg) scale(.97)}
+  100% {transform:translateY(0) rotateY(0) scale(1)}
+}
+@keyframes sq-rise {from {opacity:0;transform:translateY(7px)}to {opacity:1;transform:none}}
+@keyframes sq-glint {from {transform:scale(.3);opacity:1}to {transform:scale(1.3);opacity:0}}
+@media(prefers-reduced-motion:no-preference) {
+  .sq-shopping[data-sq-motion=on] .fd-draft-card__inner {animation:sq-arrive var(--sq-time) ease-out}
+  [data-sq-motion=on] :is(.sq-feedback span,.sq-owned) {animation:sq-rise var(--sq-time) ease-out}
+  [data-sq-motion=on] .sq-wallet i {
+    position:absolute;left:12px;top:14px;width:3px;height:3px;border-radius:50%;pointer-events:none;
+    box-shadow:0 -20px #fbd982,17px -10px #8ff,17px 10px #fbc,0 20px #fff,-17px 10px #fbd982,-17px -10px #8ff;
+    animation:sq-glint calc(var(--sq-time)*1.4) ease-out both;
+  }
+}
+.sq-draft[data-sq-motion=off] .fd-draft-card,.sq-draft[data-sq-motion=off] .fd-draft-card__inner {animation:none;transition:none}
+@media(max-height:810px),(max-width:1350px) {
+  .sq-shopping .fd-draft-stage {padding:10px 12px;gap:4px}
+  .sq-shopping .fd-draft-stage__title {font-size:19px}
+  .fd-saint-quartz-shop {padding:6px 10px 9px}
+  .fd-saint-quartz-shop header {margin-bottom:5px}
+  .sq-offers button {padding:7px;gap:4px 6px;font-size:13px}
+  .sq-offers svg {width:18px}
+  .sq-offers {gap:6px}
+  .sq-owned {font-size:12px;padding-top:4px}
+}
+@media(max-width:1100px) {
+  .sq-offers button {grid-template-columns:1fr auto}
+  .sq-offers svg {display:none}
+  .sq-feedback {font-size:12px}
+}

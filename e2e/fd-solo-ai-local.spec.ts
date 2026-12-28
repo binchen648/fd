@@ -23,14 +23,14 @@ type RoomProof = {
   rejectsEditedPool:boolean;
 };
 
-async function instrumentHandoff(page: import('@playwright/test').Page) {
+async function instrumentHandoff(page: import('@playwright/test').Page,worker:import('@playwright/test').Worker) {
   // Use Vite's resolved module URL so the probe and the app share the same class.
   // No production diagnostics/export and no serialized game state leave the tab.
-  const module = await page.request.get('/src/prototype/peripheral/FdPeripheralApp.tsx');
+  const module = await page.request.get('/src/session/local-room-runtime.ts');
   expect(module.ok()).toBeTruthy();
-  const url = (await module.text()).match(/from\s+["']([^"']*\/match-room\.ts(?:\?[^"']*)?)["']/)?.[1];
+  const url = (await module.text()).match(/from\s+["']([^"']*match-room(?:\.ts|\.js)(?:\?[^"']*)?)["']/)?.[1];
   expect(url, 'Vite resolved MatchRoom source').toBeTruthy();
-  await page.evaluate(async url=>{
+  await worker.evaluate(async url=>{
     const {MatchRoom,restoreMatchRoom} = await import(/* @vite-ignore */url);
     const startDraft=MatchRoom.prototype.startDraft;
     const step=MatchRoom.prototype.stepSoloAi;
@@ -48,7 +48,7 @@ async function instrumentHandoff(page: import('@playwright/test').Page) {
       }
       return step.call(this,client);
     };
-    (window as Window & {handoffProof?:()=>RoomProof|undefined}).handoffProof=()=>{
+    (globalThis as unknown as Window & {handoffProof?:()=>RoomProof|undefined}).handoffProof=()=>{
       if(!entryRoom || !lobbyRoom) return;
       const active=entryRoom;
       const client=active.hostClientId;
@@ -90,27 +90,30 @@ test('local solo lobby drafts once, reuses its room and reaches an isolated huma
  page.on('pageerror',error=>failures.push(error.message));
  await page.addInitScript(()=>{ Math.random=()=>0.314159; });
  await page.goto('/?prototype=peripheral-ui');
- await instrumentHandoff(page);
+ const workerReady=page.waitForEvent('worker',w=>w.url().includes('local-room.worker'));
  await page.getByLabel('主菜单核心入口').getByRole('button').first().click();
- await page.getByText('连接设置 · 多人联机').click();
- await page.getByLabel('对局模式').selectOption('local_7p');
- await page.getByLabel('AI 难度').selectOption('advanced');
+
+ await page.getByRole('button',{name:'全部进阶'}).click();
  await page.getByRole('button',{name:/创建房间/}).click();
  await expect(page.getByLabel('房间准备界面')).toBeVisible();
+ const worker=await workerReady;
+ await instrumentHandoff(page,worker);
  await page.getByRole('button',{name:/盛夏/}).click();
  await expect(page.getByText('已选 · 盛夏')).toBeVisible();
- const p2Difficulty=page.getByLabel('P2 AI 难度');
+ const modes=page.getByRole('group',{name:'全体 AI 模式'});
+ await expect(modes.getByRole('button',{name:'全部进阶'})).toHaveAttribute('aria-pressed','true');
+ await page.getByLabel('P2 调整 AI 性格').click();
  const p2Archetype=page.getByLabel('P2 AI 性格');
- await expect(p2Difficulty).toHaveValue('advanced');
  await expect(p2Archetype).toHaveValue('auto');
- await p2Difficulty.selectOption('novice');
  await p2Archetype.selectOption('control');
- await expect(p2Difficulty).toHaveValue('novice');
+ await modes.getByRole('button',{name:'全部普通'}).click();
+ await expect(page.getByText(/^普通 ·/)).toHaveCount(6);
+ await modes.getByRole('button',{name:'全部进阶'}).click();
+ await expect(page.getByText(/^进阶 ·/)).toHaveCount(6);
  await expect(p2Archetype).toHaveValue('control');
- await expect(page.getByLabel('P3 AI 难度')).toHaveValue('advanced');
  await expect(page.getByLabel('P3 AI 性格')).toHaveValue('auto');
  await page.getByRole('button',{name:/开始抽卡选人/}).click();
- await expect(p2Difficulty).toHaveCount(0);
+ await expect(modes).toHaveCount(0);
  await expect(page.getByLabel('抽取御主界面')).toBeVisible();
  await page.getByLabel('御主候选卡').getByRole('radio').first().click();
  await page.locator('.fd-draft-actions button').click();
@@ -127,9 +130,8 @@ test('local solo lobby drafts once, reuses its room and reaches an isolated huma
  await expect(page.getByLabel('切换视角客户端')).toHaveCount(0);
  await expect(page.getByRole('button',{name:/QA:|保存快照|回档快照/})).toHaveCount(0);
  const checkbox=page.getByRole('checkbox',{name:/跳过 AI 裁定/});
- await checkbox.check();
- await expect(checkbox).toBeChecked();
- const readProof=()=>page.evaluate(()=>(window as Window & {handoffProof?:()=>RoomProof|undefined}).handoffProof?.());
+ await expect(checkbox).toHaveCount(0);
+ const readProof=()=>worker.evaluate(()=>(globalThis as unknown as Window & {handoffProof?:()=>RoomProof|undefined}).handoffProof?.());
  // The probe returns only identity/config facts from the exact room used by the
  // real table's timer, and the result of native signed restore inside Chromium.
  await expect.poll(async()=>Boolean(await readProof()),{timeout:10000}).toBe(true);
@@ -137,8 +139,8 @@ test('local solo lobby drafts once, reuses its room and reaches an isolated huma
  expect(proof).toMatchObject({
    sameRoom:true,sameMatch:true,seed:382742,restoredSeed:382742,host:'local-host',
    viewer:'p1',restoredViewer:'p1',aiSeats:6,
-   activeConfig:{difficulty:'novice',archetype:'control'},
-   restoredConfig:{difficulty:'novice',archetype:'control'},
+   activeConfig:{difficulty:'advanced',archetype:'control'},
+   restoredConfig:{difficulty:'advanced',archetype:'control'},
    defaultConfig:{difficulty:'advanced'},
    activePool:'event-set.midsummer',restoredPool:'event-set.midsummer',
    sameNextStep:true,sameTurn:true,sameRoster:true,rejectsEditedPool:true,

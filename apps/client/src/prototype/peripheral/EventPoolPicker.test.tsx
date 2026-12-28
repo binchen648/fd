@@ -3,6 +3,7 @@ import content from '../../../../../data/generated/fd-playtest-v1.content-librar
 import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { EventPoolPicker } from './EventPoolPicker';
+import { V3SessionTable } from '../v3/V3SessionTable';
 import { V3LiveRuntimeTable } from '../v3/V3LiveRuntimeTable';
 import { FdPeripheralApp } from './FdPeripheralApp';
 
@@ -66,7 +67,7 @@ describe('房间准备：事件牌池', () => {
 
   it('uses the original lobby room and its locked event pool in the solo Runtime', async () => {
     localStorage.setItem('fd.peripheral.settings.v1', JSON.stringify({reduceMotion:true}));
-    render(<FdPeripheralApp />);
+    const app=render(<FdPeripheralApp />);
     fireEvent.click(screen.getByRole('button',{name:/联机大厅/}));
     fireEvent.change(screen.getByLabelText('对局模式'),{target:{value:'local_7p'}});
     fireEvent.click(screen.getByRole('button',{name:/创建房间/}));
@@ -76,7 +77,14 @@ describe('房间准备：事件牌池', () => {
     expect(await picker.findByText('已选 · 魔法使之夜')).toBeInTheDocument();
     fireEvent.click(picker.getByRole('button',{name:/盛夏/}));
     expect(await picker.findByText('已选 · 盛夏')).toBeInTheDocument();
-    expect(screen.getByLabelText('P2 AI 难度')).toHaveValue('standard');
+    expect(screen.queryByLabelText(/P[1-7] AI 难度/)).toBeNull();
+    const modes=within(screen.getByRole('group',{name:'全体 AI 模式'}));
+    expect(modes.getByRole('button',{name:'全部普通'})).toHaveAttribute('aria-pressed','true');
+    fireEvent.click(modes.getByRole('button',{name:'全部进阶'}));
+    await screen.findAllByText(/^进阶 ·/);
+    expect(screen.getAllByText(/^进阶 ·/)).toHaveLength(6);
+    fireEvent.click(modes.getByRole('button',{name:'全部普通'}));
+    expect(await screen.findAllByText(/^普通 ·/)).toHaveLength(6);
     const start = vi.spyOn(MatchRoom.prototype, 'startDraft');
     fireEvent.click(screen.getByRole('button',{name:/开始抽卡选人/}));
     const lobby = start.mock.contexts[0];
@@ -106,6 +114,13 @@ describe('房间准备：事件牌池', () => {
       const deck = snapshot.session?.state.eventDeck ?? [];
       expect(deck.length).toBeGreaterThan(0);
       expect(deck.every(id => printed.has(id))).toBe(true);
+      // Only the in-process table offers the legacy host checkbox.
+      app.unmount();
+      render(<V3SessionTable soloRoom={lobby} />);
+      const checkbox=screen.getByRole('checkbox',{name:/跳过 AI 裁定/});
+      if (!(checkbox as HTMLInputElement).checked) fireEvent.click(checkbox);
+      expect(checkbox).toBeChecked();
+      expect(lobby.session?.getAutoSkipAiHostDirectives()).toBe(true);
     } finally {
       solo.mockRestore();
     }
