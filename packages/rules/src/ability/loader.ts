@@ -1,3 +1,4 @@
+import { TWELVE_LABORS_EFFECT, isTwelveLaborsCandidate, isTwelveLaborsAbility } from './twelve-labors';
 import { isTokiomiBurnCandidate, validTokiomiBurnAbility, TOKIOMI_BURN_AWARD, TOKIOMI_BURN_UPGRADE } from './tokiomi-burn-contracts';
 import { isPublicToolCandidate, publicToolOperation } from './tokiomi-contracts';
 import { isOpeningDeckProvisionCandidate, isOpeningDeckProvisionForSource } from './kuzuki-contracts';
@@ -1103,7 +1104,7 @@ OPPONENT_CARD_ZONE_PROTECTION,
   // FB2-45 exact action-phase pre-battle defeat selector/effect tokens; gated by whole-ability classifier below.
   'defeat_player', 'no_attack_played_this_round_with_attribute',
   // FB2-46 exact battle-loss VP -> same-result winners transaction; gated by whole-ability classifier below.
-  BATTLE_LOSS_VP_WINNER_REWARD_EFFECT, COMBAT_OPPONENT_POWER_VP_REWARD_EFFECT, OPPONENT_CLOSE_NON_RESIDUAL_TO_ONE_EFFECT, OPPONENT_CLOSE_ONE_NON_RESIDUAL_EFFECT,
+  TWELVE_LABORS_EFFECT, BATTLE_LOSS_VP_WINNER_REWARD_EFFECT, COMBAT_OPPONENT_POWER_VP_REWARD_EFFECT, OPPONENT_CLOSE_NON_RESIDUAL_TO_ONE_EFFECT, OPPONENT_CLOSE_ONE_NON_RESIDUAL_EFFECT,
   // FB2-29 source-owner relational power/return primitives
   'adjust_round_total_power', 'schedule_source_card_return',
   'source_definition_basic_attack_power_bonus',
@@ -3854,6 +3855,7 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
       if (isPreBattleDefeatCandidate(a) && !isAcceptedPreBattleDefeatAbility(a, 'authoring')) {
         issue('preBattleDefeat.gateway', 'Unsupported pre-battle defeat semantic shape', id);
       }
+      if (isTwelveLaborsCandidate(a) && !isTwelveLaborsAbility(a,'authoring')) issue('effects', 'Unsupported Twelve Labors loss shape', id);
       if (isBattleLossVpWinnerRewardCandidate(a) && !isAcceptedBattleLossVpWinnerRewardAbility(a, 'authoring')) {
         issue('battleLossVpWinnerReward.gateway', 'Unsupported battle-loss VP winner-reward semantic shape', id);
       }

@@ -1,3 +1,5 @@
+import { recordTwelveLaborsAttackRetention, recordTwelveLaborsAttackExit } from './ability/attack-entry-facts';
+import { recordTwelveLaborsZoneLifecycle } from './ability/twelve-labors';
 import { effectiveBattleEventPoolVp, eventManaRewardComponentAmount, fairyRoundTableVpComponentAmount } from './ability/event-reward-component-bonus';
 import { isTokiomiBurnRemovalDecision } from './ability/tokiomi-burn';
 import { projectTokiomiBurnOptions } from './ability/interpreter';
@@ -7439,6 +7441,7 @@ export class MatchSession {
           (GOLEM_DEFS.includes(card.definitionId) && hasCrownComparison(this.state.abilityRuntime)));
       if (shouldRemainActive && !closedOrdinaryGolem) {
         if (card.zone === 'attack_area') {
+          recordTwelveLaborsAttackRetention(this.state,card);
           this.emitVisualEvent({
             kind: 'card_zone_transition',
             actorPlayerId: card.controllerPlayerId ?? card.ownerPlayerId,
@@ -7453,6 +7456,7 @@ export class MatchSession {
       }
       if (emperorResidueActive(this.state,card)) {
         if (card.zone === 'attack_area') {
+          recordTwelveLaborsAttackRetention(this.state,card);
           this.emitVisualEvent({
             kind: 'card_zone_transition',
             actorPlayerId: card.controllerPlayerId ?? card.ownerPlayerId,
@@ -7477,7 +7481,9 @@ export class MatchSession {
       // if another effect already closed it back into its owner's skill zone.
       if (cardState && (cardState.removeAtRoundEnd === true || spentShadowRealm(card))) {
         const removalRecord = card.zone === 'attack_area' ? 'attack_area_card_removed' : 'spent_skill_removed_at_round_end';
+        const previousZone=card.zone;
         card.zone = 'removed_from_game';
+        recordTwelveLaborsZoneLifecycle(this.state,card,previousZone);
         card.controllerPlayerId = card.ownerPlayerId;
         card.visibility = { scope: 'public' };
         cardState.active = false;
@@ -7496,6 +7502,7 @@ export class MatchSession {
       const previousControllerId = card.controllerPlayerId;
       if (closesToSkill && card.definitionId==='servant.amor.skill.sc-amor-3') rememberAmorEliminationSource(this.state,card.instanceId);
       card.zone = closesToSkill ? 'skill' : 'discard';
+      recordTwelveLaborsAttackExit(this.state,card,'attack_area');
       card.controllerPlayerId = card.ownerPlayerId;
       card.visibility = closesToSkill ? { scope: 'public' } : visibleScope('discard', card.ownerPlayerId);
       if (this.state.abilityRuntime?.cardState[card.instanceId]) {
@@ -7525,6 +7532,7 @@ export class MatchSession {
       if (!tempRemoved || tempRemoved.round !== this.state.round.roundNumber) continue;
       const wasPublic=card.visibility.scope==='public' && this.state.abilityRuntime?.cardState[card.instanceId]?.faceDown!==true;
       card.zone = tempRemoved.returnZone;
+      recordTwelveLaborsZoneLifecycle(this.state,card,'removed_from_game');
       card.controllerPlayerId = card.ownerPlayerId;
       card.visibility = tempRemoved.returnZone === 'skill' ? { scope: 'public' } : visibleScope('discard', card.ownerPlayerId);
       if (this.state.abilityRuntime?.cardState[card.instanceId]) {
@@ -7903,6 +7911,7 @@ export class MatchSession {
       if (c?.zone !== 'attack_area' || c.controllerPlayerId !== owner || c.ownerPlayerId !== owner) continue;
       const wasPublic=c.visibility.scope==='public' && this.state.abilityRuntime?.cardState[id]?.faceDown!==true;
       c.zone = 'removed_from_game';
+      recordTwelveLaborsZoneLifecycle(this.state,c,'attack_area');
       c.visibility = { scope: 'public' };
       removed.push(automaticReceipt('battle',{kind:'rule',id:'joined_attack.cleanup'},owner,
         {kind:'cleanup',count:1},wasPublic?undefined:owner));

@@ -1217,35 +1217,11 @@
   },
   {
     "file": "packages/rules/tests/acceptance/chaldeas-reveal-response.test.ts",
-    "scope": "Chaldeas authentic reveal-before-effect windows / preserves the actual Room response owner through persistence and authenticated reconnect / room",
-    "category": "unfixed-roster",
-    "expression": "createMatchRoom ( { roomId : 'chaldeas-response-reconnect' , seed : 20260907 , startingMasterIds : referenceSevenMasters , hostClientId : 'seat-1' } )",
-    "count": 1,
-    "baselineLine": 192
-  },
-  {
-    "file": "packages/rules/tests/acceptance/chaldeas-reveal-response.test.ts",
     "scope": "Chaldeas authentic reveal-before-effect windows / preserves the actual Room response owner through persistence and authenticated reconnect",
     "category": "partial-opening",
     "expression": "afterRoomKiritsuguSetup ( room )",
     "count": 1,
     "baselineLine": 200
-  },
-  {
-    "file": "packages/rules/tests/acceptance/chaldeas-reveal-response.test.ts",
-    "scope": "begin / session",
-    "category": "partial-opening",
-    "expression": "afterKiritsuguSetup ( createMatchSession ( { seed : 20260907 , startingMasterIds : referenceSevenMasters , humanPlayerIds : humans } ) )",
-    "count": 1,
-    "baselineLine": 12
-  },
-  {
-    "file": "packages/rules/tests/acceptance/chaldeas-reveal-response.test.ts",
-    "scope": "begin / session",
-    "category": "unfixed-roster",
-    "expression": "createMatchSession ( { seed : 20260907 , startingMasterIds : referenceSevenMasters , humanPlayerIds : humans } )",
-    "count": 1,
-    "baselineLine": 12
   },
   {
     "file": "packages/rules/tests/acceptance/resistance-promotion.test.ts",
@@ -2366,14 +2342,6 @@
     "expression": "rules . createMatchSession ( { seed : 20260922 , humanPlayerId : 'p1' , humanPlayerIds : [ 'p1' ] } )",
     "count": 1,
     "baselineLine": 208
-  },
-  {
-    "file": "packages/rules/tests/regression/bradamante-curse-guard-activation.test.ts",
-    "scope": "setup / m",
-    "category": "unfixed-roster",
-    "expression": "createMatchSession ( { ... cfg , startingServantIds } )",
-    "count": 1,
-    "baselineLine": 59
   },
   {
     "file": "packages/rules/tests/regression/card-action-activate.test.ts",
@@ -3512,14 +3480,6 @@
     "baselineLine": 39
   },
   {
-    "file": "packages/rules/tests/regression/runtime-alien-creation-destruction.test.ts",
-    "scope": "assigns ordinary action-end defeat but still lets this player use formal Luck during battle / session",
-    "category": "unfixed-roster",
-    "expression": "new MatchSession ( { seed : 31 , ... auth } )",
-    "count": 1,
-    "baselineLine": 46
-  },
-  {
     "file": "packages/rules/tests/regression/runtime-alien-lostbelt-opening.test.ts",
     "scope": "copies the private pile into the real DO candidate without consuming the published state / session",
     "category": "unfixed-roster",
@@ -3670,14 +3630,6 @@
     "expression": "createMatchSession ( { seed : 20261219 , humanPlayerIds : [ 'p1' , 'p2' ] } )",
     "count": 1,
     "baselineLine": 193
-  },
-  {
-    "file": "packages/rules/tests/regression/runtime-event-history-visibility.test.ts",
-    "scope": "setup / room",
-    "category": "unfixed-roster",
-    "expression": "createMatchRoom ( { roomId : 'j04-event-' + branch , seed : 20260907 , hostClientId : host , manualAiSteps : true , eventPoolId : legacyPool , startingMasterIds : referenceSevenMasters . map ( id => id === 'master.maiya' ? 'master.waver' : id ) , } )",
-    "count": 1,
-    "baselineLine": 31
   },
   {
     "file": "packages/rules/tests/regression/runtime-event-history-visibility.test.ts",
@@ -4174,14 +4126,6 @@
     "expression": "createMatchSession ( { seed : 20261213 , humanPlayerIds : SEATS , startingServantIds , } )",
     "count": 1,
     "baselineLine": 13
-  },
-  {
-    "file": "packages/rules/tests/regression/runtime-preentry-engagement.test.ts",
-    "scope": "setup / session",
-    "category": "unfixed-roster",
-    "expression": "createMatchSession ( { seed : 20260907 } )",
-    "count": 1,
-    "baselineLine": 12
   },
   {
     "file": "packages/rules/tests/regression/runtime-printed-basic-attack-gating.test.ts",
