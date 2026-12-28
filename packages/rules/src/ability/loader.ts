@@ -138,6 +138,9 @@ import {
   containsJointBattlefieldAttackPrivilegedNode, isAcceptedJointBattlefieldAttackAbility,
   SAME_BATTLEFIELD_TURN_ORDER_ATTACK_EFFECT,
 } from './joint-battlefield-attack-capability';
+import { CUTTING_COST, CUTTING_DISCARD, containsCuttingNode, isAcceptedCuttingAbility } from './ryougi-cutting-capability';
+import { VOID_CARD, VOID_INSPECTION, VOID_DEFEAT_EFFECT, PLAYER_DECK_BOTTOM_RULE, isAcceptedNativeDeckBottomDeclaration, isAcceptedVoidInspectionCard, isAcceptedVoidDefeat, isVoidDefeatCandidate } from './ryougi-void-visibility';
+import { RYOUGI_ASCENSION, RYOUGI_ASCENSION_MARKER, isRyougiAscensionCandidate, isAcceptedRyougiAscensionAbility, isAcceptedRyougiAscensionCard } from './ryougi-ascension-capability';
 import {
   BATTLE_LOSS_VP_WINNER_REWARD_EFFECT,
   isAcceptedBattleLossVpWinnerRewardAbility,
@@ -1027,7 +1030,7 @@ OPPONENT_CARD_ZONE_PROTECTION,
   RELOCATE_DEFINITION_SET_WITHOUT_PLAY_EFFECT, RECALL_ACTIVE_DEFINITION_AND_JOIN_SOURCE_EFFECT,
   RETRIGGER_ACTIVE_DEFINITION_SET_PLAY_EFFECTS, 'card_count_at_least',
   CARD_PLAY_COMMAND_SEAL_COST_EFFECT, DEFEAT_ALL_ENGAGED_OPPONENTS_EFFECT, JOINT_OTHER_ATTACK_MODIFIER_EFFECT,
-  SAME_BATTLEFIELD_TURN_ORDER_ATTACK_EFFECT,
+  CUTTING_COST, CUTTING_DISCARD, VOID_DEFEAT_EFFECT, RYOUGI_ASCENSION_MARKER, SAME_BATTLEFIELD_TURN_ORDER_ATTACK_EFFECT,
   ARM_OPPONENT_ACTION_REACTION_COUNTER_EFFECT, HALVE_REACTION_COUNTER_AFTER_BATTLE_EFFECT,
   SPEND_REACTION_COUNTER_MOVE_ONE_EFFECT, SPEND_REACTION_COUNTER_PLAY_TOP_EFFECT, SPEND_REACTION_COUNTER_PLAY_HAND_FREE_EFFECT,
   PAY_MANA_GAIN_REACTION_COUNTER_EFFECT, DOUBLE_SOURCE_BASE_POWER_IF_MOVED_EFFECT, 'effect_playable_face_up',
@@ -1921,6 +1924,9 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
       issue('abilities', 'Prior consecutive wins require exactly the two distinct Born King round-start modifiers and the exact Imperial Bearing component marker');
     }
     if(cardId===JUDGMENT_CARD&&!isJudgmentCardContract(raw))issue('abilities','Final Judgment requires the exact declaration and terminal pair');
+    if(cardId===VOID_CARD&&!isAcceptedVoidInspectionCard(raw))
+      issue('abilities','Void requires an exact native private deck-bottom permission and defeat capability');
+    if(cardId===RYOUGI_ASCENSION&&!isAcceptedRyougiAscensionCard(raw))issue('abilities','Invalid exact Ryougi ascension card envelope');
     // B-EXPRESSION-AST-SPEC: arity / depth / budget validation for every formula node.
     const formulaArity: Record<string, { min: number; max: number }> = {
       const: { min: 0, max: 1 }, var: { min: 0, max: 0 }, add: { min: 1, max: 64 }, multiply: { min: 1, max: 64 },
@@ -2147,6 +2153,7 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
           !(isRevealHandRoundPowerEffect(n) && ['minBasePower', 'perCard'].includes(key)) &&
           !(commanderNode && ['definitionIds', 'activeOnly', 'sourceZone', 'destinationZone'].includes(key)) &&
           !(privateRoundNode && key === 'key') &&
+          !(n.type === CUTTING_COST && key === 'targetDefinitionId') &&
           !(n.type === JOINT_OTHER_ATTACK_MODIFIER_EFFECT && key === 'manaCostIncrease') &&
           !(n.type === SAME_BATTLEFIELD_TURN_ORDER_ATTACK_EFFECT && key === 'lossVp') && !exactRecycleNode && !reactionEffect && !akihaBloodlustNode &&
         !(n.type === 'create_temporary_attack' && ['basePower', 'basic', 'cardId', 'residual'].includes(key)) &&
@@ -3207,6 +3214,9 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
       const acceptedStaticCombatRewardDistribution = isAcceptedStaticCombatRewardDistributionAbility(a);
       const acceptedImperialBearing=isImperialBearingAbility(a,cardId);
       if(id===IMPERIAL_BEARING&&!acceptedImperialBearing)issue('ruleModifiers','Unsupported exact Imperial Bearing component marker',id);
+      const acceptedDeckBottomInspection=isAcceptedNativeDeckBottomDeclaration(a,cardId);
+      if(id===VOID_INSPECTION&&!acceptedDeckBottomInspection)issue('ruleModifiers','Unsupported private deck-bottom permission',id);
+      if (isVoidDefeatCandidate(a)&&!isAcceptedVoidDefeat(a,cardId)) issue('effects','Unsupported native Void battle defeat',id);
       const acceptedPaidCostCombatPower = isAcceptedRoundActiveAttackPaidCostCombatPowerAbility(a);
       const acceptedDeploymentDestinationReplacement = isAcceptedLowerVpLoneBattlefieldDeploymentAbility(a);
       const acceptedFaceUpCardsPerRound = isAcceptedStaticFaceUpCardsPerRoundAbility(a, 'authoring');
@@ -3291,6 +3301,7 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
         const ruleSupported = isNeutralEventBase || (isSoloPlayRule(m) && soloPlay) || (isDefeatIgnoreRule(m) && defeatIgnore) || (ruleModifierRules as readonly string[]).includes(str(m.rule)) || ['attack.currentPower', 'card.currentPower', 'effect_prevention', 'battlefield', 'terrain_and_external_effects', 'use_skill_card', 'play_card_attribute', 'enter_or_leave_current_battlefield', 'terrain_and_external_effects_for_controller_and_opponents', 'terrain_and_external_servant_or_npc_effects', 'situation_restrictions', 'situation_play_forbid', 'skill_zone_mana_requirement', 'skill_zone_mana_at_least', 'netherworld_protection'].includes(str(m.rule)) ||
           (acceptedRewardModifier && m.rule === 'combat_reward_distribution') ||
           (acceptedImperialBearing && m.rule === EVENT_REWARD_COMPONENT_RULE) ||
+          (acceptedDeckBottomInspection && m.rule === PLAYER_DECK_BOTTOM_RULE) ||
           (acceptedPaidCostModifier && m.rule === 'combat_power') ||
           (acceptedDeploymentModifier && m.rule === 'deployment_destinations') ||
           (acceptedSkillUseForbid !== undefined && m.rule === 'skill_use') ||
@@ -3854,6 +3865,11 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
       }
       if (isOpponentCloseToOneCandidate(a) && !isAcceptedOpponentCloseToOneAbility(a, 'authoring')) {
         issue('opponentCloseToOne.gateway', 'Unsupported opponent close-to-one interaction semantic shape', id);
+      }
+      if ((cardId===RYOUGI_ASCENSION||isRyougiAscensionCandidate(candidateAbility))&&!isAcceptedRyougiAscensionAbility(candidateAbility,cardId))
+        issue('effects','Invalid exact Ryougi ascension source or ability',id);
+      if (containsCuttingNode(candidateAbility) && !isAcceptedCuttingAbility(cardId,candidateAbility)) {
+        issue('ryougiCutting.gateway', 'Unsupported Cutting semantic shape', id);
       }
       if (containsJointBattlefieldAttackPrivilegedNode(candidateAbility) && !isAcceptedJointBattlefieldAttackAbility(candidateAbility)) {
         issue('jointBattlefieldAttack.gateway', 'Unsupported joint/battlefield attack semantic shape', id);

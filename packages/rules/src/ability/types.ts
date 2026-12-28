@@ -1012,6 +1012,8 @@ export interface AbilityPlayerView {
   /** Derived in MatchSession, never persisted or accepted from the client. */
   boardLocations?: import('../projection/board-locations').ProjectedBoardLocations;
   lastHandReveal?: { round: number; controllerId: PlayerId; cards: RevealedHandCard[] };
+  /** Current authorized player-deck bottom faces; viewer-only, never durable. */
+  privateDeckBottoms?: Array<{ playerId: PlayerId; cardInstanceId: string }>;
   terrainSlots?: Record<string,{bonuses:number[];occupants:Array<string|null>}>;
   extraPlayerPresences?: Array<{ playerId: PlayerId; locationId: LocationId; kind: 'alice_phantom' }>;
   revision: number; phase: PhaseName; round: number; legalActions: LegalAction[];

@@ -52,6 +52,7 @@ import {
 } from './vfx/authoritative-vfx-router';
 import { ActionGuide, effectHistory } from './ActionGuide';
 import { V3OpponentDiscard } from './opponent-discard';
+import { V3PrivateDeckBottom } from './private-deck-bottom';
 import { FEEDBACK_MS, isConsoleFeedback, useOperationPanel } from './useOperationPanel';
 import { interactionFace, interactionTitle, isLocationCandidateFor } from './target-choice-display';
 import { TableVisualStream, visibleTerminals, isTerminal, type TerminalReceipt } from './table-visual-stream';
@@ -3496,6 +3497,9 @@ function V3SessionTableInner({
                 vp={selfPlayer.vp}
                 discardCardIds={fixture.self.discard ?? []}
                 opponentDiscard={<V3OpponentDiscard projection={projection} scope={panelScope} />}
+                privateDeckBottom={!isSpectator && <V3PrivateDeckBottom projection={projection} scope={panelScope}
+                  renderInspector={(card,close)=><V3CardInspector previewCard={card} cardsById={vm.cardsById} onClose={close}
+                    playerLabelById={playerLabelById} locationLabelById={locationLabelById}/>} />}
                 cardsById={vm.cardsById}
                 deckRemaining={fixture.self.deck?.remaining}
                 deckSize={fixture.self.deck?.size}

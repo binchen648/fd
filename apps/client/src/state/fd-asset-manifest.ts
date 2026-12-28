@@ -1,6 +1,7 @@
 export const fdRealAssetManifest = {
   "entities": {
     "master.leonardo": "/assets/fd/real/chm-used/masters/master-leonardo/00.png",
+    "master.shiki-ryougi": "/assets/fd/real/chm-used/masters/master-shiki-ryougi/00.png",
     "master.tokiomi": "/assets/fd/real/chm-used/masters/master-tokiomi/00.png",
     "master.ryuunosuke": "/assets/fd/real/chm-used/masters/master-ryuunosuke/00.png",
     "master.u-olga-marie": "/assets/fd/real/alien-god/u-olga-marie.png",
@@ -272,6 +273,14 @@ export const fdRealAssetManifest = {
     "master.leonardo.skill.s1": "/assets/fd/real/chm-used/masters/master-leonardo/00.png",
     "master.leonardo.command-spell": "/assets/fd/real/chm-used/masters/master-leonardo/01.png",
     "master.leonardo.skill.ascension": "/assets/fd/real/chm-used/masters/master-leonardo/02.png",
+    "master.shiki-ryougi.overview": "/assets/fd/real/chm-used/masters/master-shiki-ryougi/00.png",
+    "master.shiki-ryougi.skill.s1": "/assets/fd/real/chm-used/masters/master-shiki-ryougi/00.png",
+    "master.shiki-ryougi.skill.s1a": "/assets/fd/real/chm-used/masters/master-shiki-ryougi/00.png",
+    "master.shiki-ryougi.skill.s1b": "/assets/fd/real/chm-used/masters/master-shiki-ryougi/00.png",
+    "master.shiki-ryougi.skill.s2": "/assets/fd/real/chm-used/masters/master-shiki-ryougi/01.png",
+    "master.shiki-ryougi.skill.s3": "/assets/fd/real/chm-used/masters/master-shiki-ryougi/02.png",
+    "master.shiki-ryougi.command-spell": "/assets/fd/real/chm-used/masters/master-shiki-ryougi/03.png",
+    "master.shiki-ryougi.skill.ascension": "/assets/fd/real/chm-used/masters/master-shiki-ryougi/04.png",
     "master.tokiomi.overview": "/assets/fd/real/chm-used/masters/master-tokiomi/00.png",
     "master.tokiomi.skill.elementalist": "/assets/fd/real/chm-used/masters/master-tokiomi/00.png",
     "master.tokiomi.skill.teacher": "/assets/fd/real/chm-used/masters/master-tokiomi/00.png",
@@ -429,6 +438,17 @@ export const fdRealAssetManifest = {
         "/assets/fd/real/chm-used/masters/master-leonardo/00.png",
         "/assets/fd/real/chm-used/masters/master-leonardo/01.png",
         "/assets/fd/real/chm-used/masters/master-leonardo/02.png"
+      ],
+      "missing": []
+    },
+    "master.shiki-ryougi": {
+      "htmPath": "chm-extract/两仪式.htm",
+      "copied": [
+        "/assets/fd/real/chm-used/masters/master-shiki-ryougi/00.png",
+        "/assets/fd/real/chm-used/masters/master-shiki-ryougi/01.png",
+        "/assets/fd/real/chm-used/masters/master-shiki-ryougi/02.png",
+        "/assets/fd/real/chm-used/masters/master-shiki-ryougi/03.png",
+        "/assets/fd/real/chm-used/masters/master-shiki-ryougi/04.png"
       ],
       "missing": []
     },
