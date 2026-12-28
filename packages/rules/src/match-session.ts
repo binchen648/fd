@@ -38,6 +38,7 @@ import { projectPublicEventResponse } from './projection/public-event-response';
 import { activeExactEvents, ANGEL_HEART, ANGEL_GRANT, isActiveExactEvent, SLEEP_EVENT_AWARD, VAST_OCEAN } from './ability/event-reward-routing';
 import { coreEventRetainedAt } from './ability/event-core-retention';
 import { isActiveCardSource } from './core/card-source-state';
+import { buildTacticalProfile } from './ai/tactical-profile';
 import { createAiPublicMemory, HeuristicPolicy, type AiOwnCardFact, type AiPolicy, type AiSeatConfig } from './ai/index';
 import { selectAiDraftPair, type DraftCandidate } from './ai/draft';
 import { hasCommanderResidue } from './ability/commander-combat-residue';
@@ -5297,7 +5298,12 @@ export class MatchSession {
     type Decision = ReturnType<AiPolicy['decide']>;
     let decision: Decision | undefined;
     let failure = 'empty_action';
+    const ownPack=this.state.abilityRuntime?.pack;
+    const ownMaster=ownPack?.characters?.[player.masterCardId];
+    const ownCharacter=ownPack?.characters?.[player.servantCardId];
     try { decision=policy.decide({playerId,seat:player.seat,seed:this.seed,view,matchView,
+      ...(ownPack && ownMaster?.kind==='master' ? {ownMaster:buildTacticalProfile(ownMaster,ownPack.cards)} : {}),
+      ...(ownPack && ownCharacter?.kind==='servant' ? {ownServant:buildTacticalProfile(ownCharacter,ownPack.cards)} : {}),
       humanOpponentIds:this.humanPlayerIds.filter(id=>id!==playerId),
       // The UI transport strips visibility. Build the aggregate before redaction;
       // the policy gets only per-seat counts of public plays, not raw events.

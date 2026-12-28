@@ -75,6 +75,9 @@ export interface AiRulerSealFacts {
 }
 
 export interface AiDecisionInput {
+  /** Private seat-local facts, never attached to the network view. */
+  readonly ownServant?: import('./tactical-profile').TacticalProfile;
+  readonly ownMaster?: import('./tactical-profile').TacticalProfile;
   readonly playerId: string;
   readonly seat: number;
   readonly seed: number;

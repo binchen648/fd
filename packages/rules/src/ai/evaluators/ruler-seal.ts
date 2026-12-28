@@ -11,7 +11,8 @@ function targetThreat(ctx:Context,target:Player) {
   const location=target.locationId;
   const lead=Math.max(0,Math.min(12,target.vp-self.vp));
   const active=target.effectDefeated?-3:0;
-  return lead*0.45*ctx.weights.leaderTargeting + (location&&location===self.locationId?2.5:0) +
+  const pressure=ctx.advanced && input.humanOpponentIds?.includes(target.id) ? 24 : 0;
+  return pressure + lead*0.45*ctx.weights.leaderTargeting + (location&&location===self.locationId?2.5:0) +
     Math.min(12,target.totalPower??target.handCount*3)*0.12 + Math.min(4,target.mana)*0.18 +
     Math.min(4,input.memory.knownThreats[target.id]??0)*0.16 + active;
 }
@@ -60,6 +61,7 @@ function branchValue(ctx:Context,offer:AiRulerSealOffer,branch:string) {
     return -2;
   }
   if(branch==='free_play_reward') {
+    if(ctx.advanced && ctx.input.humanOpponentIds?.includes(target.id)) return -5;
     // The choice and the victory belong to the recipient. Don't buy a chance
     // to let a direct rival strengthen this battle, or feed a point leader.
     if(!battle(target.locationId)||target.locationId===self.locationId||target.vp>self.vp+3||
