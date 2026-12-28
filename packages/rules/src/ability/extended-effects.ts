@@ -19,6 +19,7 @@ import { recordFirstActivationRound } from './first-activation-value';
  */
 
 import type { GameState } from '../schema/game';
+import { sameColorTokenAttribute } from './color-token';
 import type { AbilityEvent, RuleNode } from './types';
 import { str } from './authoring-value-readers';
 import { currentMatchDeckBottom, isChaldeasClimaxRound, swapMatchReveal } from './chaldeas-reveal';
@@ -164,7 +165,7 @@ export function resolveExtendedEffect(
           flags: {
             lacks_luck_or_agility: discardedCards.every((card, index) =>
               !matchesLuckName(state,card.instanceId,card.definitionId) &&
-              !(cards[index]?.attributes ?? []).some(attribute => attribute === '幸运' || attribute === '敏捷' || attribute === '迅捷')),
+              !(cards[index]?.attributes ?? []).some(attribute => attribute === '幸运' || sameColorTokenAttribute(attribute, '迅捷'))),
           },
         });
       }
