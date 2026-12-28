@@ -115,7 +115,7 @@ import {
   isCanonicalBattleStartQueueForRestore,
   isCanonicalPostScoringCursorForRestore,
   isCanonicalCurseGuardResume,
-  isCanonicalCurseGuardPlayQueue,
+  isCanonicalCurseGuardPlayQueue, isCanonicalAfterPlayBatchQueue,
   isCanonicalCurseGuardParentContinuation,
   isDeferredAbilityRuntimeProvenanceValidForRestore,
   degradeStaleRestoredResponseWindows,
@@ -1991,6 +1991,8 @@ function roundEventSchedule(situation: MatchSituationDefinition): Array<{ locati
   return lostbeltOpeningEventSlots(situation.id) ?? [miyama, hiddenShinto, ...(situation.extraEvents ?? []).map(slot=>({...slot,extraSituationId:situation.id}))];
 }
 
+import { validateManaLossPowerObligationsForRestore } from './ability/mana-loss-round-power';
+
 function isRestoreGameState(value: unknown, packKind: MatchSessionRestorePackKind = 'production_executable', packMemo?: RestorePackMemo, deferCurrentHelm = false): value is GameState {
   if (!isRestoreRecord(value) || typeof value.id !== 'string' || !Array.isArray(value.players) || value.players.length < 1 ||
       !value.players.every(isRestorePlayerState) || !isRestoreRecord(value.round) || !isRestoreMapDefinition(value.map) ||
@@ -2452,8 +2454,9 @@ function isRestoreGameState(value: unknown, packKind: MatchSessionRestorePackKin
   const volumenWindows=restoredState.abilityRuntime?.responseWindows.filter(isKaynethVolumenDrawWindow)??[];
   if(new Set(volumenWindows.map(w=>w.id)).size!==volumenWindows.length||
       volumenWindows.some(w=>!validKaynethVolumenWindow(restoredState,w,false,kaynethCurrentOpeningCursor(restoredState))))return false;
+  if (!validateManaLossPowerObligationsForRestore(restoredState)) return false;
   if (!isDeferredAbilityRuntimeProvenanceValidForRestore(restoredState) || !isCanonicalBattleStartQueueForRestore(restoredState) || !isCanonicalPostScoringCursorForRestore(restoredState) || !validSionAetherForRestore(restoredState)) return false;
-  if (!isCanonicalCurseGuardResume(restoredState) || !isCanonicalCurseGuardPlayQueue(restoredState) ||
+  if (!isCanonicalAfterPlayBatchQueue(restoredState) || !isCanonicalCurseGuardResume(restoredState) || !isCanonicalCurseGuardPlayQueue(restoredState) ||
       !isCanonicalCurseGuardParentContinuation(restoredState)) return false;
   if (restoredState.abilityRuntime?.pendingDecision &&
       !(deferCurrentHelm && isMordredHelmOffer(restoredState.abilityRuntime.pendingDecision)) &&

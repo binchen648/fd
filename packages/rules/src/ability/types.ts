@@ -144,6 +144,14 @@ export interface AbilityEvent {
   /** Distinguishes a real transition from an effect selecting the current location. */
   locationChanged?: boolean;
 }
+/** One committed formal play batch, awaiting its after-play event after all
+ * on-play continuations. Card/payment metadata is frozen at acceptance. */
+export interface PendingAfterPlayBatch {
+  id:string; round:number; actorId:PlayerId;
+  actualOwnPaidMana:number; actualBatchPaidMana:number;
+  attackFactStart:number; attackFactEnd:number;
+  playedCards:Array<{instanceId:string;controllerId:PlayerId;cardType:string;faceDown:boolean;definitionId:string;playedAtSequence:number;paidManaOnPlay:number}>;
+}
 export interface TriggeredAbility { cardInstanceId: string; abilityId: string; controllerId: PlayerId }
 export interface UniqueTriggerGroup { groupId: string; policy: 'only_one_effect_may_activate_per_window' }
 export interface ResponseWindow {
@@ -661,6 +669,7 @@ export interface AbilityRuntime {
   /** Private final-scoring physical card membership for post-battle selections. */
   battleBasicCardFacts?: Record<string, { round: number; battlefieldId: string; byPlayer: Record<PlayerId, string[]> }>;
   pendingCurseGuardPlayQueue?: [AbilityEvent,AbilityEvent][];
+  pendingAfterPlayBatches?: PendingAfterPlayBatch[];
   pendingCurseGuardParent?: { round:number; context:EffectContext; playIndex:number };
   pendingCurseGuardResume?: { context: EffectContext; transaction: PendingSkillUseProtection };
   pendingWitherPainTransaction?: { id: string; controllerId: PlayerId; sourceCardId: string; abilityId: string; statusKey: string; round: number; playerIds: PlayerId[]; nextIndex: number };
@@ -777,6 +786,7 @@ export interface AbilityRuntime {
   battlefieldEncountersThisRound?: { round: number; byPlayer: Record<PlayerId, PlayerId[]> };
   /** Current-round identity-free total-power adjustments keyed by recipient. */
   roundTotalPowerAdjustments: { round: number; byPlayer: Record<PlayerId, number> };
+  manaLossPowerObligations?: import('./mana-loss-round-power').ManaLossPowerObligation[];
   /** Physical source cards scheduled to return to a structural source-servant owner at battle terminal. */
   pendingSourceCardReturns: PendingSourceCardReturn[];
   usedAbilities: Record<string, number>; processedEvents: string[]; revealedServants: PlayerId[];

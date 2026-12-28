@@ -287,7 +287,7 @@ export function resolveDefinitionDeclarationDeckEffect(state: GameState, ctx: Ef
       const controller = state.players.find((entry) => entry.id === ctx.controllerId);
       if (!controller || controller.mana < paid) return false;
       const before = controller.mana;
-      commitQuotedManaDebit(controller, paid);
+      commitQuotedManaDebit(state,controller, paid);
       (r.effectDefeatImmunityRoundByPlayer ??= {})[ctx.controllerId] = state.round.roundNumber;
       r.events.push({ type: 'battle_loss_effects_ignored_this_round', playerId: ctx.controllerId, sourceCardId: ctx.sourceCardId,
         abilityId: ctx.abilityId, triggerEventId: ctx.event!.id, resource: 'mana', delta: -paid, before, after: controller.mana,
