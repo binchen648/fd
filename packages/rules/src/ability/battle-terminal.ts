@@ -58,8 +58,12 @@ export function flushBattleTerminalEvent(state: GameState): AbilityEvent | undef
   }
   drainPostScoringWinObligations(state);
   if (runtime.pendingDecision || runtime.responseWindows.length || runtime.hostRequests.length) return undefined;
+  const alreadyDispatched = doHasProcessedEvent(runtime.processedEvents, event.id);
   processAbilityEvent(state, structuredClone(event));
-  if(state.abilityRuntime?.pendingPostScoringCursor?.rootId===event.id)return undefined;
-  if (state.abilityRuntime && doHasProcessedEvent(state.abilityRuntime.processedEvents, event.id)) delete state.abilityRuntime.pendingBattleTerminalEvent;
-  return event;
+  const current = state.abilityRuntime;
+  if (!current || !doHasProcessedEvent(current.processedEvents, event.id)) return undefined;
+  // The dispatch receipt belongs to first entry, not completion. A paused
+  // terminal cursor remains queued until all of its established work settles.
+  if (current.pendingPostScoringCursor?.rootId !== event.id) delete current.pendingBattleTerminalEvent;
+  return alreadyDispatched ? undefined : event;
 }

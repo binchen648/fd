@@ -7946,7 +7946,6 @@ export class MatchSession {
     do {
       const eventStart=this.state.abilityRuntime?.events.length ?? 0;
       const terminal = flushBattleTerminalEvent(this.state);
-      if (terminal || this.state.abilityRuntime?.pendingPostScoringCursor) this.publishAutomaticEvents(this.state,'battle',eventStart);
       if (terminal) {
         this.record('battle_terminal_event_dispatched', terminal.id, {
           battlePhaseResolutionId: terminal.battlePhaseResolutionId,
@@ -7956,6 +7955,8 @@ export class MatchSession {
           battleParticipantIds: terminal.battleParticipantIds,
         });
       }
+      // Publish both first entry and resumed work, even when no new receipt was produced.
+      this.publishAutomaticEvents(this.state,'battle',eventStart);
       this.autoResolveNonInteractiveWindows();
       const r=this.state.abilityRuntime;
       if(!r?.pendingPostScoringCursor||r.pendingDecision||r.responseWindows.length||r.hostRequests.length)return;
