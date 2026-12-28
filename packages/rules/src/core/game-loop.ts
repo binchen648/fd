@@ -5,6 +5,7 @@ import { drawCivilizationRuinCard, hasCivilizationRuin, isCivilizationRuinBattle
 import { preEntryEngagedPlayerIds } from '../ability/event-location-equals-controller';
 import starterPack from "../data/cards/starter-pack.json";
 import type { BattleDeclarationState, GameState, PhaseName } from "../schema/game";
+import type { AbilityEvent } from "../ability/types";
 import { createRoundStartEventPlacements, type RoundStartEventDraw } from "./event-engine";
 import { buildTransition } from "./phase-machine";
 import { battleEffectConditions, type BattleEffectCondition, type EffectDescriptor, type EffectStackItem } from "../schema/effect";
@@ -382,9 +383,14 @@ function flushPostScoringBattleResultEvents(state: GameState): GameState {
     if (hasPendingAbilityResolution(state)) break;
     drainPostScoringWinObligations(state);
     if (hasPendingAbilityResolution(state)) break;
-    const event = structuredClone(state.abilityRuntime.pendingPostBattleEvents![0]!);
+    const event:AbilityEvent = structuredClone(state.abilityRuntime.pendingPostBattleEvents![0]!);
     if (event.locationId === undefined && event.battlefieldId !== undefined) event.locationId = event.battlefieldId;
     processAbilityEvent(state, event);
+    if(state.abilityRuntime?.pendingPostScoringCursor?.rootId===event.id){
+      if(hasPendingAbilityResolution(state))break;
+      continue;
+    }
+    if(state.abilityRuntime?.pendingPostBattleEvents?.[0]?.id!==event.id)break;
     state.abilityRuntime!.pendingPostBattleEvents!.shift();
     pushDoNativeLog(state.log, {
       type: 'battle_result_event_dispatched',
@@ -416,7 +422,7 @@ function flushPostScoringBattleResultEvents(state: GameState): GameState {
 
 function runBattlePhase(state: GameState): GameState {
   const flushed = flushPostScoringBattleResultEvents(state);
-  if (hasPendingAbilityResolution(flushed) || (flushed.abilityRuntime?.pendingPostBattleEvents?.length ?? 0) > 0) return flushed;
+  if (hasPendingAbilityResolution(flushed) || flushed.abilityRuntime?.pendingPostScoringCursor || (flushed.abilityRuntime?.pendingPostBattleEvents?.length ?? 0) > 0) return flushed;
 
   const enabledLocations = getEnabledLocations(flushed.map, flushed.locationConfig);
   const contestedBattlefields = enabledLocations.filter((location) => {
@@ -677,7 +683,7 @@ export function stepGameLoop(
 
   if (state.round.activePhase === "battle") {
     nextState = runBattlePhase(state);
-    if (hasPendingAbilityResolution(nextState)) {
+    if (hasPendingAbilityResolution(nextState)||nextState.abilityRuntime?.pendingPostScoringCursor||nextState.abilityRuntime?.pendingPostBattleEvents?.length) {
       return { nextState, transition: { from: 'battle', to: 'battle' }, pauseReason:'ability_resolution' };
     }
     const previous=nextState;
