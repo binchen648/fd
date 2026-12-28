@@ -356,6 +356,8 @@ export class LocalRoomRuntime {
         case 'client:set_ready':
         case 'client:manage_bot':
         case 'client:select_event_pool':
+        case 'client:set_ai_personality':
+        case 'client:set_ai_difficulty':
         case 'client:set_ai_seat_config':
         case 'client:start_draft':
         case 'client:draft_pick_master':

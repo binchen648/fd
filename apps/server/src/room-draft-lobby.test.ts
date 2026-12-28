@@ -149,6 +149,19 @@ describe('Real Multiplayer Lobby, Empty Seats, Disjoint Draft & Exact Roster Bin
     expect(edited.projection.seats[2]?.aiConfig).toEqual(aiConfig);
     expect(edited.projection.seats[3]?.aiConfig).toEqual({ difficulty: 'standard' });
 
+    const bulk = JSON.stringify({type:'client:set_ai_difficulty',difficulty:'advanced'});
+    p2Ws.socket.send(bulk);
+    await p2Ws.next(m=>m.type==='server:error');
+    hostWs.socket.send(bulk);
+    // No intervening projection: a personality change must not resend stale difficulty.
+    hostWs.socket.send(JSON.stringify({type:'client:set_ai_personality',seat:3,archetype:'builder'}));
+    const updated=await p2Ws.next(m=>m.type==='server:projection' &&
+      m.projection.seats[2]?.aiConfig?.archetype==='builder');
+    if(updated.type!=='server:projection') throw new Error('Missing mode broadcast');
+    expect(updated.projection.seats.filter(s=>s.controller==='ai').map(s=>s.aiConfig?.difficulty)).toEqual(Array(5).fill('advanced'));
+    expect(updated.projection.seats[2]?.aiConfig).toEqual({difficulty:'advanced',archetype:'builder'});
+    expect(updated.projection.seats[1]?.aiConfig).toBeUndefined();
+
     // 5. Host starts authoritative disjoint Draft (Master 3-choose-1, Servant 4-choose-1)
     hostWs.socket.send(JSON.stringify({ type: 'client:start_draft', masterChoiceCount: 3, servantChoiceCount: 4 }));
     const hostDraftMsg = await hostWs.next((m) => m.type === 'server:projection' && m.projection.status === 'draft');

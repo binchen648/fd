@@ -1,0 +1,72 @@
+{
+  "owner": "A",
+  "taskId": "AI-ROOM-MODE",
+  "allowedFiles": [
+    "docs/agents/manifests/tasks/AI-ROOM-MODE.json",
+    "apps/client/src/prototype/peripheral/FdPeripheralApp.tsx",
+    "apps/client/src/prototype/peripheral/EventPoolPicker.test.tsx",
+    "apps/client/src/prototype/peripheral/peripheral-ui.css",
+    "apps/client/src/session/local-room-runtime.ts",
+    "apps/server/src/match-server.ts",
+    "apps/server/src/room-draft-lobby.test.ts",
+    "packages/rules/src/__tests__/solo-ai-match-session.test.ts",
+    "packages/rules/src/match-room.ts",
+    "packages/rules/src/match-room-hub.ts",
+    "packages/rules/src/match-room-commands.ts",
+    "packages/rules/src/match-room-protocol.ts",
+    "e2e/fd-ai-room-config.spec.ts",
+    "e2e/fd-solo-ai-local.spec.ts"
+  ],
+  "currentMain": "d3093d062036caabd5cae13ac8bbc2e109bff96a",
+  "worktree": "D:/fd-validation/ai-room-release",
+  "reservedFiles": [
+    "docs/agents/manifests/tasks/AI-ROOM-MODE.json",
+    "apps/client/src/prototype/peripheral/FdPeripheralApp.tsx",
+    "apps/client/src/prototype/peripheral/EventPoolPicker.test.tsx",
+    "apps/client/src/prototype/peripheral/peripheral-ui.css",
+    "apps/client/src/session/local-room-runtime.ts",
+    "apps/server/src/match-server.ts",
+    "apps/server/src/room-draft-lobby.test.ts",
+    "packages/rules/src/__tests__/solo-ai-match-session.test.ts",
+    "packages/rules/src/match-room.ts",
+    "packages/rules/src/match-room-hub.ts",
+    "packages/rules/src/match-room-commands.ts",
+    "packages/rules/src/match-room-protocol.ts",
+    "e2e/fd-ai-room-config.spec.ts",
+    "e2e/fd-solo-ai-local.spec.ts"
+  ],
+  "status": "REVIEW_CANDIDATE",
+  "branch": "codex/ai-room-release",
+  "allowedClaim": "Shared AI difficulty in solo and hosted lobby. Host only, preserve seat settings, new bots, restore, no gameplay change.",
+  "baseCommit": "d3093d062036caabd5cae13ac8bbc2e109bff96a",
+  "reservationStatus": "RESERVED",
+  "forbiddenFiles": [
+    "data/**",
+    ".github/**"
+  ],
+  "sharedProposal": "P2-04 §1 项目所有者明确回复「授权这四个路径」。本任务仅占用本清单及 reservedFiles 中两份 e2e 验收文件，另一份 AI-TEAM-PRESSURE 清单独立预约。",
+  "normativeContext": {
+    "gate": "B + focused Chromium, no full game",
+    "read": {
+      "docs/agent-efficiency/READ-FIRST.md": "§0/1/2 前端与房间路径",
+      "docs/engineering/rules-and-projection-redlines.md": "房主权限、签档恢复、旧混合配置",
+      ".agents/skills/fd-preflight/SKILL.md": "核对 Base 和任务索引",
+      "docs/agent-efficiency/AB-OWNERSHIP-REGISTRY.json": "unlistedFilePolicy 共享验收路径",
+      "apps/client/DESIGN.md": "大厅按钮与选中反馈",
+      ".agents/skills/fd-development/SKILL.md": "Command 修改，房主以外拒绝",
+      ".agents/skills/fd-runtime-contract-guard/SKILL.md": "setAllAiDifficulty 限大厅且保留席位属性",
+      "docs/agent-efficiency/NORMATIVE-CONTEXT-MANIFEST.md": "任务字段与逐项应用",
+      "docs/agent-efficiency/AB-COLLABORATION-CONTRACT.md": "§1/2/4 共享文件与移交",
+      "apps/client/PRODUCT.md": "房主一次选择全体模式",
+      "AGENTS.md": "权限与独立审核，限制在 reservedFiles",
+      "docs/engineering/workflow-and-ci-standards.md": "定向验证、分层、fast、PR 边界",
+      ".agents/skills/fd-rules-to-ui/SKILL.md": "aiDifficulty 到 FdPeripheralApp",
+      "docs/plans/fd-rules-conformance-and-acceptance.md": "门禁，未涉及卡牌与战斗",
+      ".agents/skills/fd-review/SKILL.md": "独立只读审核与证据分级",
+      ".agents/skills/fd-game-ui-review/SKILL.md": "本地与联机入口实点",
+      "docs/engineering/v3-frontend-redlines.md": "16:9 与宽屏点击及可见反馈"
+    },
+    "reservation": "AI-ROOM-MODE same Owner A transferred from f664ff33",
+    "version": "baseCommit"
+  }
+}
