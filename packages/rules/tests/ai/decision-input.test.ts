@@ -25,6 +25,16 @@ it('reads production card colors and builds observed public memory in a native s
   expect(first).toBeDefined();
   const deployments=inputs.filter(i=>i.view.legalActions.some(a=>a.type==='deploy_player'));
   expect(deployments).toHaveLength(7);
+  expect(first.view.players.find(p=>p.id===first.playerId)?.servantPackage).toBeUndefined();
+  expect(first.ownServant).toMatchObject({id:'servant.artoriac',class:'Caster'});
+  expect(decisionContext(first).weights.manaConservation).toBe(1.7);
+  expect(decisionContext({...first,config:{...first.config,archetype:'aggressive'}}).weights.manaConservation).toBe(0.5);
+  for (const i of deployments) {
+    expect(i.ownMaster?.id).toBe(i.view.players.find(p=>p.id===i.playerId)?.masterCardId);
+    expect(JSON.stringify(i.matchView)).not.toContain('"ownMaster"');
+    expect(i.ownServant?.id).toBe(config.startingServantIds[i.seat-1]);
+    expect(JSON.stringify(i.matchView)).not.toContain('"ownServant"');
+  }
   expect(deployments.every(i=>i.humanOpponentIds?.length===0)).toBe(true);
   for (const i of deployments) {
     const turn=inputs.find(a=>a.playerId===i.playerId && a.view.phase==='action' && a.laterActionPlayerIds);
@@ -101,4 +111,41 @@ it('projects just the actual human opponents to a bot',()=>{
   for(let step=0;step<20 && !inputs.length;step++) if(!s.stepAiOnce().acted) break;
   expect(inputs[0]?.humanOpponentIds).toEqual(['p6','p7']);
   expect(s.getClientProjection('p1')).not.toHaveProperty('humanOpponentIds');
+});
+
+it('derives explainable tactical signals from each production servant without counting penalties',async()=>{
+  const {buildTacticalProfile}=await import('../../src/ai/tactical-profile');
+  const {rules,servants}= (await import('../../../../data/generated/fd-playtest-v1.content-library.json')).default;
+  const profiles=new Map(servants.map(({id})=>{
+    const profile=buildTacticalProfile(rules.characters[id],rules.cards);
+    expect(profile.id).toBe(id);
+    expect(profile.class).toBeTruthy();
+    expect(new Set(profile.tags).size).toBe(profile.tags.length);
+    return [id,profile] as const;
+  }));
+  expect(profiles.size).toBe(servants.length);
+  expect(profiles.get('servant.artoriac')?.sources.scoring).toContain('sc-artoriac-5.gain-mana-or-vp');
+  expect(profiles.get('servant.atalanta')?.sources.scoring).toEqual(['servant.atalanta.skill.sc-atalanta-3.gain-vp']);
+  expect(profiles.get('servant.medea')?.tags).toEqual(expect.arrayContaining(['scoring','mana','defeat']));
+  expect(profiles.get('servant.hassan')?.tags).toContain('ambush');
+  expect(profiles.get('servant.musashi')?.tags).toContain('copy');
+});
+
+it('profiles production masters without attributing generic seals or independent draws to ordinary draw',async()=>{
+  const {buildTacticalProfile}=await import('../../src/ai/tactical-profile');
+  const {rules,masters}= (await import('../../../../data/generated/fd-playtest-v1.content-library.json')).default;
+  const all=new Map(masters.map(({id})=>[id,buildTacticalProfile(rules.characters[id],rules.cards)] as const));
+  expect([...all.keys()].sort()).toEqual(masters.map(m=>m.id).sort());
+  expect(all.get('master.leonardo')?.sources.power).toEqual(['leonardo.born-king.one','leonardo.born-king.two']);
+  expect([...all.values()].filter(x=>!x.tags.length).map(x=>x.id)).toEqual([]);
+  expect(all.get('master.u-olga-marie')?.tags).toEqual(['specialDeck']);
+  expect(all.get('master.goredolf')?.tags).toContain('deckSetup');
+  expect(all.get('master.kayneth')?.tags).toEqual(expect.arrayContaining(['waiver','forcedDeploy','independentDraw']));
+  expect(all.get('master.kayneth')?.tags).not.toContain('draw');
+  expect(all.get('master.waver')?.sources.draw).toEqual(['waver.strategic-deployment']);
+  expect(all.get('master.iliya')?.tags).toContain('attackDiscount');
+  expect(all.get('master.irisviel')?.tags).toContain('handConversion');
+  expect(all.get('master.gatou')?.tags).toContain('protection');
+  expect(all.get('master.rin')?.tags).not.toContain('mana');
+  expect(all.get('master.sieg')?.tags).toContain('extraAttack');
 });

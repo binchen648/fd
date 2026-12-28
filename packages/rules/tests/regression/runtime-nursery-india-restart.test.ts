@@ -2,6 +2,7 @@ import { refreshDerivedCardPlayForbids } from '../../src/ability/color-token';
 import { expect,it } from 'vitest';
 import { createPostOpeningSession, humans, referenceSevenServants, referenceSevenMasters, playPair, dispatch } from '../acceptance/seven-roster-test-helpers';
 import { advanceAbilityPhase } from '../../src/ability/interpreter';
+import { actionTurnProgress } from '../../src/ability/round-ledgers';
 import { hasEffectDefeat } from '../../src/ability/effect-defeat';
 import { recordCreationDestructionNobleUse, validCreationDestructionState } from '../../src/ability/event-creation-destruction';
 import { restoreMatchSession } from '../../src/match-session';
@@ -88,11 +89,13 @@ it('settles effect-assigned loss through the real Nursery restart, discards only
   dispatch(session,otherId,{type:'confirm_staged_attack'});
   expect(state.abilityRuntime!.creationDestructionNobleUsers).toEqual([otherId]);
   actionEnd(session);
+  expect(state.modeState!.actionTurns).toEqual({version:1,round:priorRound,byPlayer:{[ownerId]:progress,[otherId]:progress}});
   const old=structuredClone(state.abilityRuntime!.creationDestructionOutcome!);
   expect(old.targetPlayerIds).toEqual([ownerId]);
   expect(state.abilityRuntime!.events.filter(row=>row.type===defeatReceipt)).toHaveLength(1);
   (session as unknown as {resolveBattlePhase():void}).resolveBattlePhase();
   expect(session.state.round).toMatchObject({roundNumber:priorRound,activePhase:'preparation'});
+  expect(session.state.modeState!.actionTurns).toEqual({version:1,round:priorRound,byPlayer:{}});
   expect(session.state.cards.find(card=>card.instanceId===sourceId)?.zone).toBe('removed_from_game');
   expect(session.state.abilityRuntime!.events.filter(row=>row.type==='round_restarted_from_preparation')).toHaveLength(1);
   expect(session.state.abilityRuntime!.creationDestructionOutcome).toBeUndefined();
@@ -100,6 +103,8 @@ it('settles effect-assigned loss through the real Nursery restart, discards only
   expect(hasEffectDefeat(session.state,ownerId)).toBe(false);
   expect(session.state.abilityRuntime!.events.filter(row=>row.type===defeatReceipt)).toHaveLength(1);
   const restored=restoreMatchSession(session.serializeSession());
+  expect(restored.state.modeState!.actionTurns).toEqual({version:1,round:priorRound,byPlayer:{}});
+  for(const id of [ownerId,otherId]) expect(actionTurnProgress(restored.state,id)).toEqual({movement:'pending',regularPlay:'pending'});
   restored.state.abilityRuntime!.creationDestructionOutcome=old;
   expect(validCreationDestructionState(restored.state)).toBe(false);
   expect(()=>restoreMatchSession(restored.serializeSession())).toThrow();
@@ -110,6 +115,17 @@ it('settles effect-assigned loss through the real Nursery restart, discards only
   expect(restored.state.abilityRuntime!.creationDestructionOutcome?.targetPlayerIds).toEqual([otherId]);
   expect(restored.state.abilityRuntime!.events.filter(row=>row.type===defeatReceipt)).toHaveLength(2);
   expect(restoreMatchSession(restored.serializeSession()).state.abilityRuntime!.creationDestructionOutcome?.targetPlayerIds).toEqual([otherId]);
+});
+
+it('does not introduce a Session action-turn ledger when restarting a ledger-free state',()=>{
+  const {session}=residualFixture();
+  revealIndia(session);actionEnd(session);
+  // The legacy offline engine does not own a Session action-turn ledger.
+  delete session.state.modeState!.actionTurns;
+  const priorRound=session.state.round.roundNumber;
+  (session as unknown as {resolveBattlePhase():void}).resolveBattlePhase();
+  expect(session.state.round).toMatchObject({roundNumber:priorRound,activePhase:'preparation'});
+  expect(session.state.modeState!.actionTurns).toBeUndefined();
 });
 
 it('keeps actual Alien God and Indian Crypter identities exempt even without using a Noble Phantasm',()=>{

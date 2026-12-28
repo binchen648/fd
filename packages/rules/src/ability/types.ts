@@ -705,6 +705,15 @@ export interface AbilityRuntime {
   attackPlayFacts?: Array<{ instanceId: string; definitionId: string; playerId: string; round: number; faceDown: boolean; regularHand?: true }>;
   /** Server-owned post-scoring battle events waiting for Trigger Gateway settlement. */
   pendingPostBattleEvents?: AbilityEvent[];
+  /** In-flight trigger gateway for the existing post-scoring queue head. */
+  pendingPostScoringCursor?: {
+    rootId: string;
+    frame: number;
+    stage: 'cards' | 'rules' | 'finish';
+    step: number;
+    groups: TriggeredAbility[][];
+    rules: Array<{ruleInstanceId:string; abilityId:string; controllerId:PlayerId}>;
+  };
   pendingBattleStart?: { round: number; event: AbilityEvent; remaining: TriggeredAbility[] };
   /** FB2-47 immutable first-seen authoritative root result facts, keyed by exact result id. */
   pendingAngraVergSettlements?: EffectContext[];
@@ -1012,6 +1021,8 @@ export interface AbilityPlayerView {
   /** Derived in MatchSession, never persisted or accepted from the client. */
   boardLocations?: import('../projection/board-locations').ProjectedBoardLocations;
   lastHandReveal?: { round: number; controllerId: PlayerId; cards: RevealedHandCard[] };
+  /** Current authorized player-deck bottom faces; viewer-only, never durable. */
+  privateDeckBottoms?: Array<{ playerId: PlayerId; cardInstanceId: string }>;
   terrainSlots?: Record<string,{bonuses:number[];occupants:Array<string|null>}>;
   extraPlayerPresences?: Array<{ playerId: PlayerId; locationId: LocationId; kind: 'alice_phantom' }>;
   revision: number; phase: PhaseName; round: number; legalActions: LegalAction[];

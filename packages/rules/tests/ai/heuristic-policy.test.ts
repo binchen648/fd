@@ -430,7 +430,7 @@ describe('human duels',()=>{
     ['servant.iskandar.skill.sc-iskandar-np',0,13]] as const)('counts affordable extra power for %s', (id,power,limit)=>{
     const i=duelSeat(id,power);
     i.view.players[1]!.totalPower=limit;
-    i.config.difficulty='standard';
+    i.config.difficulty='advanced';
     expect(decide(i)).toMatchObject({locationId:'shinto'});
     i.view.players[1]!.totalPower=limit+1;
     expect(policy.decide(i)).toEqual(policy.decide({...i,humanOpponentIds:[]}));
@@ -494,4 +494,149 @@ describe('expanded master strategies',()=>{
     a!.locationId='shinto'; b!.locationId='miyama_town';
     for(const human of [a!,b!])expect(decide({...i,laterActionPlayerIds:[],humanOpponentIds:[human.id]})).toMatchObject({locationId:human.locationId});
   });
+});
+
+it('reports deterministic candidate scores without changing the live decision or input', () => {
+  const i=input([{type:'deploy_player',locationId:'recon'},{type:'deploy_player',locationId:'shinto'}]);
+  const policy=new HeuristicPolicy(), original=structuredClone(i);
+  const report=policy.inspect(i);
+  expect(report.decision).toEqual(policy.decide(i));
+  expect(report.candidates).toHaveLength(2);
+  expect(report).toEqual(policy.inspect(i));
+  expect(i).toEqual(original);
+});
+
+describe('servant decisions from offered windows',()=>{
+  const attack=(id:string,base:number,bonus=0)=>({
+    instanceId:id,ownerPlayerId:'me',zone:'attack_area',currentPower:base+bonus,
+    powerBreakdown:[{stage:'base' as const,labelZh:'基本威力',before:base,after:base},
+      {stage:'event' as const,labelZh:'事件',before:base,after:base+bonus}],
+  });
+  it.each([
+    ['sc-musashi-six-wheels.wind','boosted'],
+    ['sc-atalanta-2.copy','strong'],
+  ])('ranks %s copies using their own power model',(id,expected)=>{
+    const i=target(id,['weak','boosted','strong']);
+    i.view.cards=[attack('weak',2),attack('boosted',1,3),attack('strong',6)];
+    expect(decide(i)).toMatchObject({selectedIds:[expected]});
+  });
+  it('spends seven for a second impact on a battlefield only with adequate funds',()=>{
+    const i=target('sc-kintoki-3.golden-eater',['impact'],0,1);
+    i.view.cards=[{instanceId:'impact',ownerPlayerId:'me',zone:'removed_from_game',definitionId:'servant.kintoki.skill.sc-kintoki-2'}];
+    expect(decide(i)).toMatchObject({selectedIds:[]});
+    i.view.players[0]!.mana=7;
+    expect(decide(i)).toMatchObject({selectedIds:['impact']});
+    i.view.players[0]!.locationId='magic_workshop';
+    expect(decide(i)).toMatchObject({selectedIds:[]});
+  });
+  it('uses the smallest sufficient printed sacrifice for trial cutting',()=>{
+    const i=target('servant.muramasa.skill.sc-muramasa-2.tameshigiri',['a','b','c'],0,3);
+    i.view.players[1]!.totalPower=7;
+    i.view.cards=['a','b','c'].map(instanceId=>({instanceId,ownerPlayerId:'me',zone:'hand'}));
+    const fact=(printedBasePower:number)=>({basic:true,attributes:[],printedBasePower});
+    expect(decide({...i,ownCardFacts:{a:fact(2),b:fact(4),c:fact(5)}})).toMatchObject({selectedIds:['b']});
+  });
+  it('keeps agility when staging Quick Draw for Billy',()=>{
+    const i=target('sc-billy-3.quick-draw',['a','b']);
+    i.view.cards=['a','b'].map(instanceId=>({instanceId,ownerPlayerId:'me',zone:'hand'}));
+    expect(decide({...i,ownCardFacts:{b:{basic:true,attributes:['迅捷']}}})).toMatchObject({selectedIds:['b']});
+  });
+  it('prefers a revealed opposing Luck over spending the own one',()=>{
+    const i=target('sc-euryale-3.gaze',['a','b'],0,1);
+    i.view.cards=['a','b'].map(instanceId=>({instanceId,ownerPlayerId:instanceId==='a'?'me':'other',zone:'hand',definitionId:'basic.luck'}));
+    expect(decide(i)).toMatchObject({selectedIds:['b']});
+  });
+});
+
+it('reserves the free Hassan win multiplier before an optional combat boost',()=>{
+  const mark={type:'activate_ability',cardInstanceId:'np',abilityId:'servant.hassan.skill.sc-hassan-np.double-win-vp'} as const;
+  const i=input([{type:'activate_ability',cardInstanceId:'otherCard',abilityId:'power.boost'},mark]);
+  i.view.cards=[{instanceId:'np',zone:'attack_area',ownerPlayerId:'me',definitionId:'servant.hassan.skill.sc-hassan-np'}];
+  for(let seed=1;seed<=12;seed++) expect(decide({...i,seed})).toEqual(mark);
+});
+it('binds exactly the two offered Oberon opponents and never invents an automatic X command',()=>{
+  const i=target('sc-oberon-3.ruler-binding',['lead','other'],2,2);
+  const cmd=decide(i);
+  expect(cmd.type==='choose_target' && cmd.selectedIds.sort()).toEqual(['lead','other']);
+});
+
+it('advanced hostile effects pressure humans without redirecting friendly choices',()=>{
+  const i=target('sc-medea-np.rule-breaker',['lead','other']);
+  i.humanOpponentIds=['other'];
+  expect(decide(i)).toMatchObject({selectedIds:['other']});
+  expect(decide({...i,config:{difficulty:'standard'}})).toMatchObject({selectedIds:['lead']});
+  const buff=target('self.boost',['me','other']);
+  expect(decide({...buff,humanOpponentIds:['other']})).toMatchObject({selectedIds:['me']});
+});
+
+it.each(['standard','novice'] as const)('keeps %s burst routes independent of the human seat',difficulty=>{
+  const i=input(deploy,{phase:'advance',cards:[
+    {instanceId:'ace',ownerPlayerId:'me',zone:'skill',definitionId:'servant.kintoki.skill.sc-kintoki-1',currentManaCost:4,currentPower:10},
+  ]});
+  i.view.players[0]!.mana=10;
+  i.view.players[2]!.locationId='miyama_town';
+  const opts={...i,config:{difficulty},laterActionPlayerIds:[]};
+  expect(policy.inspect({...opts,humanOpponentIds:['other']})).toEqual(policy.inspect({...opts,humanOpponentIds:['lead']}));
+});
+it('advanced concealment does not hand a shared win to the human when the sole leader is AI',()=>{
+  const i=input([decline,response],{responseWindow:{id:'w',kind:'optional_trigger',opens:'post_power_response'},
+    presenceConcealment:{playerId:'me',sourceCardIds:['r'],knownImmunePlayerIds:[],
+      response:{windowId:'w',abilityId:'counter',cardInstanceId:'r',powers:{me:5,other:5,lead:13}}}});
+  expect(decide({...i,humanOpponentIds:['other']})).toEqual(decline);
+  expect(decide({...i,humanOpponentIds:['lead']})).toEqual(response);
+  expect(decide({...i,humanOpponentIds:['other'],config:{difficulty:'standard'}})).toEqual(response);
+});
+
+it('uses offered Ruler pairs to bind the human without making an illegal pairing',()=>{
+  const i=target('sc-oberon-3.ruler-binding',['lead','other','bot'],2,2);
+  i.view.players.push({...i.view.players[2]!,seat:4,id:'bot'});
+  const opts={...i,rulerSeals:{offers:[],alternateUse:[],pending:{kind:'grant-pair',decisionId:'d',
+    pairs:[['lead','bot'],['other','bot']]}}} as const;
+  expect(decide(opts)).toMatchObject({selectedIds:['lead','bot']});
+  expect(decide({...opts,humanOpponentIds:['other']})).toMatchObject({selectedIds:['other','bot']});
+});
+
+import {fixture as makeFixture,active,activate} from '../acceptance/seven-roster-test-helpers';
+it('uses a real Origin Bullet single selection and drains the human instead of the higher VP bot',()=>{
+  const {session:s}=makeFixture('master.gatou.skill.seeker');
+  const actor=s.state.players.find(p=>p.masterCardId==='master.kiritsugu')!;
+  const [human,bot]=s.state.players.filter(p=>p!==actor && p.masterCardId!=='master.gatou');
+  s.state.round.activePhase='battle';
+  s.state.round.prioritySeat=actor.seat;
+  for(const p of s.state.players) p.locationId=[actor,human,bot].includes(p)?'miyama_town':'magic_workshop';
+  bot!.vp=20; human!.vp=2; human!.mana=9; bot!.mana=9;
+  const id='ai-origin';
+  s.state.cards.push({instanceId:id,definitionId:'master.kiritsugu.deck.origin-bullet',ownerPlayerId:actor.id,
+    controllerPlayerId:actor.id,zone:'attack_area',visibility:{scope:'public'}});
+  active(s,id);
+  activate(s,actor.id,id,'origin-bullet.cut-bind');
+  const matchView=s.getClientProjection(actor.id);
+  expect(matchView.view.pendingDecision).toMatchObject({abilityId:'origin-bullet.cut-bind',min:1,max:1});
+  const command=decide({...input([]),matchView,view:matchView.view,playerId:actor.id,seat:actor.seat,humanOpponentIds:[human!.id]});
+  expect(command).toMatchObject({selectedIds:[human!.id]});
+  expect(s.dispatchPlayerAction(actor.id,command).ok).toBe(true);
+  expect(s.state.players.find(p=>p.id===human!.id)!.mana).toBe(6);
+  expect(s.state.players.find(p=>p.id===bot!.id)!.mana).toBe(9);
+});
+
+it('plans a legal mana refill only with room and a matching own capability',()=>{
+  const i=input([{type:'activate_ability',cardInstanceId:'source',abilityId:'own.refill'}]);
+  const policy=new HeuristicPolicy();
+  const delta=()=>policy.inspect({...i,ownServant:{id:'own',class:'Caster',tags:['mana'],sources:{mana:['own.refill']}}}).candidates[0].score-
+    policy.inspect(i).candidates[0].score;
+  i.view.players[0].mana=1;
+  expect(delta()).toBeGreaterThan(0);
+  i.view.players[0].mana=12;
+  expect(delta()).toBe(0);
+});
+
+it('avoids unlocking public three-person concealment but not single-target execution',async()=>{
+  const {coverageValue}=await import('../../src/ai/evaluators/team-pressure');
+  const score=(definitionId:string)=>{
+    const i=input([],{round:3,cards:[{instanceId:'visible',zone:'attack_area',ownerPlayerId:'other',
+      definitionId,publiclyVisible:true,faceDown:false}]});
+    return coverageValue(decisionContext({...i,humanOpponentIds:['other']}),'shinto',5);
+  };
+  expect(score('master.sion.skill.new-chaldea.concealment')).toBe(-32);
+  expect(score('master.sion.skill.s10')).toBe(0);
 });

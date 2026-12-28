@@ -272,6 +272,8 @@ describe('A-OBE-S1-S2: Oberon S1 ruler-seal modifiers and S2 true-name-reveal au
 
   it('OBE-S1-01: before Oberon reveals true name, Ruler Seal option 1 uses normal move; after reveal, ALL Ruler Seals option 1 add out-of-game Avenger to attack', () => {
     const { session, state } = setup(4);
+    // The ordinary seal issuer must be a current Ruler, unlike Oberon's passive observer.
+    state.players[1]!.servantCardId = 'servant.jeanne';
     state.abilityRuntime!.rulerSealBindings = [
       { id: 'rs-p2-1', issuerPlayerId: 'p2', boundPlayerId: 'p3', sourceCardId: 'p2-ruler', abilityId: rulerGrantId, grantedRound: 4, spent: false },
       { id: 'rs-p2-2', issuerPlayerId: 'p2', boundPlayerId: 'p4', sourceCardId: 'p2-ruler', abilityId: rulerGrantId, grantedRound: 4, spent: false },

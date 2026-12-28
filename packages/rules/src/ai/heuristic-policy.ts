@@ -1,3 +1,4 @@
+import { servantTarget, preferFreeWinModifier } from './evaluators/servant-tactics';
 import { positionBias, roundPlan } from './timing';
 import type { LegalAction } from '../ability/types';
 import { decisionContext, type Choice, type Context } from './context';
@@ -20,7 +21,7 @@ import type { AiDecisionInput, AiDecisionResult, AiPolicy } from './types';
 
 function evaluate(ctx: Context, offer: LegalAction, compareRoutes: boolean): Choice | undefined {
   switch (offer.type) {
-    case 'choose_target': return evaluateRulerTarget(ctx, offer) ?? evaluateRidingTargets(ctx, offer) ?? evaluateTarget(ctx, offer);
+    case 'choose_target': return servantTarget(ctx, offer) ?? evaluateRulerTarget(ctx, offer) ?? evaluateRidingTargets(ctx, offer) ?? evaluateTarget(ctx, offer);
     case 'resolve_response': return evaluatePresenceResponse(ctx,offer) ?? evaluateResponse(ctx,offer);
     case 'decline_this_window': return evaluateResponse(ctx,offer);
     case 'deploy_player':
@@ -30,7 +31,7 @@ function evaluate(ctx: Context, offer: LegalAction, compareRoutes: boolean): Cho
     }
     case 'skip_normal_move': return (compareRoutes
       ? assessRoundRoute(ctx,offer,locationScore(ctx,ctx.self.locationId ?? '',false)+0.5) : undefined) ?? evaluateAction(ctx,offer);
-    case 'activate_ability': return evaluateAlternateRulerUse(ctx, offer) ?? evaluateIndependentAction(ctx, offer) ?? evaluateResourceAbility(ctx, offer) ?? evaluateBattleSeal(ctx, offer) ?? evaluateRidingOffer(ctx, offer) ?? evaluateAction(ctx, offer);
+    case 'activate_ability': return preferFreeWinModifier(ctx, offer) ?? evaluateAlternateRulerUse(ctx, offer) ?? evaluateIndependentAction(ctx, offer) ?? evaluateResourceAbility(ctx, offer) ?? evaluateBattleSeal(ctx, offer) ?? evaluateRidingOffer(ctx, offer) ?? evaluateAction(ctx, offer);
     case 'use_ruler_seal_binding': return evaluateRulerUse(ctx,offer) ?? evaluateAction(ctx,offer);
     default: return evaluateAction(ctx, offer);
   }
@@ -101,13 +102,27 @@ function feasible(ctx: Context, offer: LegalAction, { command }: Choice): boolea
 }
 
 export class HeuristicPolicy implements AiPolicy {
+  // Offline probes use the same scoring path. Never attach private diagnostics to room state.
+  inspect(input: AiDecisionInput) {
+    const candidates: AiDecisionResult[] = [];
+    const decision = this.select(input, candidates);
+    return {decision,candidates};
+  }
+
   decide(input: AiDecisionInput): AiDecisionResult {
+    return this.select(input);
+  }
+
+  private select(input: AiDecisionInput, diagnostics?: AiDecisionResult[]): AiDecisionResult {
     const ctx = decisionContext(input);
     const random = createAiRandom(input.seed, input.seat, input.view.revision);
     const { mandatory, actions } = offers(input);
     const howl=preferPublicHowlBurst(ctx);
     const legalHowl=howl&&actions.find(a=>howl.command===a);
-    if(legalHowl&&feasible(ctx,legalHowl,howl))return howl;
+    if (legalHowl && feasible(ctx,legalHowl,howl)) {
+      diagnostics?.push(howl);
+      return howl;
+    }
     const tactic = matchPresencePower(ctx,actions) ?? preferColourBurst(ctx,actions) ?? preferRegularBattlePlay(ctx,actions);
     const compareRoutes = canCompareRoundRoutes(ctx,actions);
     const hasHabitGuidance = Boolean(input.config.habitProfile || input.config.playbookId);
@@ -131,14 +146,24 @@ export class HeuristicPolicy implements AiPolicy {
           }
         }
       }
+      // Only break close choices among already feasible activations.
+      if (offer.type==='activate_ability' && next.score>0 && input.ownServant) {
+        const {sources}=input.ownServant;
+        const {mana,manaCap,handCount,deckCount}=ctx.self;
+        if (sources.mana?.includes(offer.abilityId) && mana<manaCap && mana<4) next.score+=0.35;
+        else if (sources.draw?.includes(offer.abilityId) && handCount<3 && deckCount>0) next.score+=0.25;
+        else if (sources.copy?.includes(offer.abilityId) && ctx.rivals.length && ctx.gap>=0) next.score+=0.3;
+      }
       if (hasHabitGuidance && next.score > -100) {
         next.score += computeActionHabitBias(ctx, offer, recentOwnKeys);
       }
       next.score += (random() * 2 - 1) * ctx.weights.noiseLevel;
+      diagnostics?.push(next);
       if (!best || next.score > best.score) best = next;
     }
     if (!mandatory && canPass(input) && (!best || best.score <= 0)) {
       best = { command:{type:'pass_turn'}, reasonCode:'action.save', score:0 };
+      diagnostics?.push(best);
     }
     if (!best) throw new Error('No feasible projected command for this AI decision');
     return { ...best, ...(ctx.intent?.dialogue ? {dialogue:ctx.intent.dialogue} : {}) };

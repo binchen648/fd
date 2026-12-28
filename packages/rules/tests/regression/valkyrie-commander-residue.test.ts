@@ -1,4 +1,4 @@
-import { referenceSevenMasters } from '../acceptance/seven-roster-test-helpers';
+import { finishOpening, referenceSevenMasters } from '../acceptance/seven-roster-test-helpers';
 import { afterKiritsuguSetup } from '../../src/__tests__/kiritsugu-fixture-opening';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -87,9 +87,11 @@ it('uses the complete compiled candidate for seven-seat startup, card source slo
   vi.doMock('../../../../data/generated/fd-playtest-v1.content-library.json',()=>({default:{...library,rules:pack}}));
   try {
     const {createMatchSession,restoreMatchSession}=await import('../../src/match-session');
-    const session=afterKiritsuguSetup(createMatchSession({seed:20261205,
-      startingServantIds:[VALKYRIE,'servant.artoriac','servant.drake','servant.achilles','servant.ereshkigal','servant.tomoe','servant.kintoki'],
-      humanPlayerIds:['p1','p2','p3','p4','p5','p6','p7']}));
+    const session=createMatchSession({seed:20261205,preserveRosterOrder:true,
+      startingMasterIds:['master.celenike','master.caules','master.shirou-emiya','master.leonardo','master.shinji','master.fiore','master.iliya'],
+      startingServantIds:['servant.artoriac','servant.tomoe','servant.kintoki',VALKYRIE,'servant.ereshkigal','servant.drake','servant.achilles'],
+      humanPlayerIds:['p1','p2','p3','p4','p5','p6','p7']});
+    finishOpening(session);
     expect(session.state.players).toHaveLength(7);
     const seat=session.state.players.find(p=>p.servantCardId===VALKYRIE)!;
     const cards=session.state.cards.filter(c=>c.ownerPlayerId===seat.id);

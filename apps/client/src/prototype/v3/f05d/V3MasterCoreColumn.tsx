@@ -34,6 +34,7 @@ export function V3MasterCoreColumn({
   vp,
   discardCardIds,
   opponentDiscard,
+  privateDeckBottom,
   cardsById,
   deckRemaining,
   deckSize,
@@ -58,6 +59,7 @@ export function V3MasterCoreColumn({
   vp: number;
   discardCardIds: readonly string[];
   opponentDiscard?: React.ReactNode;
+  privateDeckBottom?: React.ReactNode;
   cardsById: ReadonlyMap<string, InspectableCard>;
   deckRemaining?: number;
   deckSize?: number;
@@ -174,6 +176,7 @@ export function V3MasterCoreColumn({
           onInspect={onInspectCard}
         />
         {opponentDiscard}
+        {privateDeckBottom}
         {(deckRemaining !== undefined || deckSize !== undefined) && (
           <button
             type="button"

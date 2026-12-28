@@ -31,7 +31,7 @@ import { oceanSoleWinnerVpComponentAmount, effectiveBattleEventPoolVp, eventPool
 import { witchRankPower, WITCH_RANK_POWER } from '../ability/event-witch-rank';
 import { neutralEventPowerAdds, neutralEventOmitsTerrainPower, neutralEventUnoccupiedTerrainTotalPower, neutralEventAttackBaseRules, neutralEventNoActiveBasicPower, neutralEventVpLeaderGapPower } from '../ability/event-rule';
 import { isNativeEventPowerMirror } from '../ability/witch-paid-event-power';
-import { originalServantSkillFacePower, announceEventPlacementReveal, enterAlteraOrbitalStrike, captureChosenAttackPower, settleHalfPowerDefeats } from '../ability/interpreter';
+import { originalServantSkillFacePower, announceEventPlacementReveal, enterAlteraOrbitalStrike, captureChosenAttackPower, settleHalfPowerDefeats, settleRyougiVoidAtBattlePower } from '../ability/interpreter';
 import { BATTLE_CO_VICTORY_RULE, isPaidBattleCoVictory } from '../ability/battle-co-victory';
 import { protectedOpposingBattlefieldEvent } from '../ability/opponent-card-zone-protection';
 import { ishtarClaims, ishtarClaimSource, ISHTAR_NP, ISHTAR_CLAIM, ishtarMarker } from '../ability/ishtar-claim';
@@ -1410,6 +1410,8 @@ export function resolveBattlefield(
     const matchingPendingPreBattle = allPendingPreBattle.filter((entry) =>
       entry.round === state.round.roundNumber && entry.battlefieldId === input.battlefieldId);
     const participantIds = new Set(participants.map((participant) => participant.playerId));
+    settleRyougiVoidAtBattlePower(state,input.battlefieldId,participantIds);
+    if (state.abilityRuntime?.responseWindows.length || state.abilityRuntime?.pendingDecision || state.abilityRuntime?.hostRequests.length) return {nextState:state,appliedLogEntries:[]};
     assignPreBattleDefeats(state,matchingPendingPreBattle,participantIds);
     const preBattleTargets = [...new Set([
       ...matchingPendingPreBattle.flatMap((entry) => applicablePreBattleDefeatTargets(state, entry)),
@@ -1541,6 +1543,8 @@ export function resolveBattlefield(
   const matchingPendingPreBattle = allPendingPreBattle.filter((entry) =>
     entry.round === settlementState.round.roundNumber && entry.battlefieldId === input.battlefieldId);
   const participantIds = new Set(ranked.map((participant) => participant.playerId));
+  settleRyougiVoidAtBattlePower(settlementState,input.battlefieldId,participantIds);
+  if (settlementState.abilityRuntime?.responseWindows.length || settlementState.abilityRuntime?.pendingDecision || settlementState.abilityRuntime?.hostRequests.length) return {nextState:settlementState,appliedLogEntries:[]};
   assignPreBattleDefeats(settlementState,matchingPendingPreBattle,participantIds);
   const preBattleTargets = [...new Set([
       ...matchingPendingPreBattle.flatMap((entry) => applicablePreBattleDefeatTargets(settlementState, entry)),

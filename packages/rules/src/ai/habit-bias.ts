@@ -175,12 +175,7 @@ export function computeRouteHabitBias(
 
   let total = 0;
 
-  if (habitProfile) {
-    const locPref = habitProfile.locationPreference[locationId];
-    if (locPref !== undefined && Number.isFinite(locPref)) {
-      total += clamp(locPref, -HABIT_BIAS_LIMITS.MAX_ROUTE_LOCATION_BIAS, HABIT_BIAS_LIMITS.MAX_ROUTE_LOCATION_BIAS);
-    }
-  }
+  if (habitProfile) total+=personalLocationScore(habitProfile,locationId);
 
   const plan = activePhasePlan(playbook, ctx.input.view.round);
   if (plan) {
@@ -238,15 +233,7 @@ export function computeActionHabitBias(
 
   // 1. Per-card / per-ability preference bias
   let cardBias = 0;
-  if (habitProfile) {
-    const raw =
-      habitProfile.cardPlayBias[templateKey] ??
-      (abilityId ? habitProfile.cardPlayBias[abilityId] : undefined) ??
-      (defId ? habitProfile.cardPlayBias[defId] : undefined);
-    if (raw !== undefined && Number.isFinite(raw)) {
-      cardBias += raw * 0.5;
-    }
-  }
+  if (habitProfile) cardBias=personalActionScore(habitProfile,canonical);
   if (playbook) {
     const raw =
       playbook.cardSynergyWeights[templateKey] ??
@@ -310,4 +297,20 @@ export function computeActionHabitBias(
     -HABIT_BIAS_LIMITS.MAX_ACTION_TOTAL_BIAS,
     HABIT_BIAS_LIMITS.MAX_ACTION_TOTAL_BIAS,
   );
+}
+
+// Keep V1 replay and live scoring on the same key order. Zero is explicit.
+export function personalActionScore(profile:PlayerHabitProfileV1,
+  candidate:{templateKey:string;abilityId?:string;defId?:string}) {
+  const {templateKey,abilityId,defId}=candidate;
+  const weights=profile.cardPlayBias;
+  const raw=weights[templateKey] ?? (abilityId ? weights[abilityId] : undefined)
+    ?? (defId ? weights[defId] : undefined);
+  return typeof raw==='number' && Number.isFinite(raw) ? raw*0.5 : 0;
+}
+
+export function personalLocationScore(profile:PlayerHabitProfileV1,locationId:string) {
+  const limit=HABIT_BIAS_LIMITS.MAX_ROUTE_LOCATION_BIAS;
+  const value=profile.locationPreference[locationId];
+  return typeof value==='number' && Number.isFinite(value) ? clamp(value,-limit,limit) : 0;
 }
