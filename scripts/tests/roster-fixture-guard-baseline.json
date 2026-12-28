@@ -3673,14 +3673,6 @@
   },
   {
     "file": "packages/rules/tests/regression/runtime-event-history-visibility.test.ts",
-    "scope": "setup / room",
-    "category": "unfixed-roster",
-    "expression": "createMatchRoom ( { roomId : 'j04-event-' + branch , seed : 20260907 , hostClientId : host , manualAiSteps : true , eventPoolId : legacyPool , startingMasterIds : referenceSevenMasters . map ( id => id === 'master.maiya' ? 'master.waver' : id ) , } )",
-    "count": 1,
-    "baselineLine": 31
-  },
-  {
-    "file": "packages/rules/tests/regression/runtime-event-history-visibility.test.ts",
     "scope": "setup",
     "category": "partial-opening",
     "expression": "afterRoomKiritsuguSetup ( room )",

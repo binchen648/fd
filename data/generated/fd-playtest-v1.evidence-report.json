@@ -3,7 +3,7 @@
   "packId": "fd-playtest-v1",
   "summary": {
     "masters": 40,
-    "servants": 103,
+    "servants": 104,
     "events": 80,
     "blockingIssues": 0
   },
@@ -8008,6 +8008,71 @@
       ]
     },
     {
+      "entityId": "servant.herc",
+      "displayName": "赫拉克勒斯",
+      "entityKind": "servant",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/赫拉克勒斯.htm",
+      "imagePath": "chm-extract/图包/ScreenShot_2025-11-02_110640_013.png",
+      "imageIndex": 0,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
+      "entityId": "servant.herc.overview",
+      "displayName": "赫拉克勒斯",
+      "entityKind": "servant_overview",
+      "capabilityStatus": "FULL",
+      "htmPath": "chm-extract/赫拉克勒斯.htm",
+      "imagePath": "chm-extract/图包/ScreenShot_2025-11-02_110640_013.png",
+      "imageIndex": 0,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
+      "entityId": "servant.herc.skill.sc-herc-1",
+      "displayName": "十二试炼",
+      "entityKind": "servant_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/赫拉克勒斯.htm",
+      "imagePath": "chm-extract/图包/ScreenShot_2025-11-02_110644_662.png",
+      "imageIndex": 1,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
+      "entityId": "servant.herc.skill.sc-herc-2",
+      "displayName": "十二试炼",
+      "entityKind": "servant_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/赫拉克勒斯.htm",
+      "imagePath": "chm-extract/图包/ScreenShot_2025-11-02_110649_085.png",
+      "imageIndex": 2,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
+      "entityId": "servant.herc.skill.sc-herc-3",
+      "displayName": "十二试炼",
+      "entityKind": "servant_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/赫拉克勒斯.htm",
+      "imagePath": "chm-extract/图包/ScreenShot_2025-11-02_110653_717.png",
+      "imageIndex": 3,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
       "entityId": "servant.hijikata",
       "displayName": "土方岁三",
       "entityKind": "servant",
@@ -15477,6 +15542,41 @@
       "code": "SOURCE_ASSET_UNVERIFIED",
       "message": "servant.helena.skill.sc-helena-3 source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-11-01_194730_298.png",
       "entityId": "servant.helena.skill.sc-helena-3",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "servant.herc source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-11-02_110640_013.png",
+      "entityId": "servant.herc",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "servant.herc.overview source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-11-02_110640_013.png",
+      "entityId": "servant.herc.overview",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "servant.herc.skill.sc-herc-1 source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-11-02_110644_662.png",
+      "entityId": "servant.herc.skill.sc-herc-1",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "servant.herc.skill.sc-herc-2 source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-11-02_110649_085.png",
+      "entityId": "servant.herc.skill.sc-herc-2",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "servant.herc.skill.sc-herc-3 source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-11-02_110653_717.png",
+      "entityId": "servant.herc.skill.sc-herc-3",
       "field": "source.imagePath",
       "blocking": false
     },

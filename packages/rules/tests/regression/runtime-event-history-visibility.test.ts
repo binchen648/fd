@@ -5,7 +5,6 @@ import { canViewFaceDownEvents } from '../../src/core/rule-overrides';
 import { indiaEventCatalogue } from '../../src/ability/peperoncino-era-cycle';
 import { createMatchSession } from '../../src/match-session';
 import { afterRoomKiritsuguSetup } from '../../src/__tests__/kiritsugu-fixture-opening';
-import { referenceSevenMasters } from '../acceptance/seven-roster-test-helpers';
 
 const host = 'seat-1';
 const watcher = 'j04-watcher';
@@ -30,7 +29,9 @@ function shintoPlacementLog(room: MatchRoom) {
 function setup(branch: string) {
   const room = createMatchRoom({
     roomId: 'j04-event-' + branch, seed: 20260907, hostClientId: host, manualAiSteps: true, eventPoolId: legacyPool,
-    startingMasterIds: referenceSevenMasters.map(id => id === 'master.maiya' ? 'master.waver' : id),
+    startingMasterIds: ['master.irisviel','master.olga-marie','master.gatou','master.shinji','master.waver','master.kiritsugu','master.kayneth'],
+    startingServantIds: ['servant.hassanser','servant.hijikata','servant.diarmuid','servant.bedivere','servant.izou','servant.valkyrie','servant.hassan'],
+    preserveRosterOrder: true,
   });
   for (let seat = 1; seat <= 7; seat++) {
     const clientId = 'seat-' + seat;
