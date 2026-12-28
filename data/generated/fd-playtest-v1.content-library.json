@@ -59551,7 +59551,7 @@
         "playRequirements": [
           {
             "type": "skill_zone_mana_at_least",
-            "value": 11
+            "value": 8
           }
         ],
         "abilities": [
@@ -59812,7 +59812,7 @@
         "playRequirements": [
           {
             "type": "skill_zone_mana_at_least",
-            "value": 3
+            "value": 8
           }
         ],
         "abilities": [
@@ -62359,7 +62359,12 @@
           "phase": "action",
           "window": "controller_play_card_window"
         },
-        "playRequirements": [],
+        "playRequirements": [
+          {
+            "type": "skill_zone_mana_at_least",
+            "value": 8
+          }
+        ],
         "abilities": [
           {
             "id": "sc-sasaki-3.triple-blade",
@@ -62970,7 +62975,7 @@
         "playRequirements": [
           {
             "type": "skill_zone_mana_at_least",
-            "value": 10
+            "value": 8
           }
         ],
         "abilities": [
@@ -79334,7 +79339,7 @@
         "playRequirements": [
           {
             "type": "skill_zone_mana_at_least",
-            "value": 4
+            "value": 8
           }
         ],
         "abilities": [
@@ -79417,7 +79422,7 @@
         "playRequirements": [
           {
             "type": "skill_zone_mana_at_least",
-            "value": 9
+            "value": 8
           }
         ],
         "abilities": [
@@ -93538,7 +93543,12 @@
           "phase": "action",
           "window": "controller_play_card_window"
         },
-        "playRequirements": [],
+        "playRequirements": [
+          {
+            "type": "skill_zone_mana_at_least",
+            "value": 8
+          }
+        ],
         "abilities": [
           {
             "id": "sc-amor-3.lords-love",
@@ -95951,7 +95961,7 @@
         "playRequirements": [
           {
             "type": "skill_zone_mana_at_least",
-            "value": 5
+            "value": 8
           }
         ],
         "abilities": [
@@ -112904,11 +112914,11 @@
       "master.ryuunosuke": "master.ryuunosuke.command-spell",
       "master.kuzuki": "master.kuzuki.command-spell"
     },
-    "definitionHash": "3f3f0731cae972f0640cd03bda068e534ef10422938d86bc71767c765b7ec5f1",
+    "definitionHash": "2baa614261a2ba135c668f5842b1fa398f788b0dbed9c76e0aa23ec2f9d60e84",
     "contentIdentity": {
       "packId": "fd-playtest-v1",
       "version": 1,
-      "definitionHash": "3f3f0731cae972f0640cd03bda068e534ef10422938d86bc71767c765b7ec5f1"
+      "definitionHash": "2baa614261a2ba135c668f5842b1fa398f788b0dbed9c76e0aa23ec2f9d60e84"
     },
     "sourceMap": {
       "master.kayneth.skill.double-master": {

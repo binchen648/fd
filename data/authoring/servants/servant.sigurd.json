@@ -84,7 +84,7 @@
       "playRequirements": [
         {
           "type": "skill_zone_mana_at_least",
-          "value": 11
+          "value": 8
         }
       ],
       "abilities": [
@@ -359,7 +359,7 @@
       "playRequirements": [
         {
           "type": "skill_zone_mana_at_least",
-          "value": 3
+          "value": 8
         }
       ],
       "abilities": [
