@@ -116,6 +116,14 @@ it('Benkei S3 offers a copy only after a real same-battlefield skill use, hides 
   expect(copied(restored)).toHaveLength(1);
   const copy = copied(restored)[0]!;
   expect(copy).toMatchObject({ zone: 'skill', ownerPlayerId: p.id, generatedBy: passive.instanceId });
+  const copyView=(session:typeof restored,viewer:string)=>session.getPlayerView(viewer).cards.find(c=>c.instanceId===copy.instanceId);
+  expect(copyView(restored,p.id)).toMatchObject({definitionId:hero+'.skill.sc-benkei-3',copiedSkillArtDefinitionId:otherSkill,
+    effectiveName:expect.any(String),grantedRulesText:expect.stringContaining('+3')});
+  for(const viewer of [other.id,remote.id,'spectator:benkei'])expect(copyView(restored,viewer)?.copiedSkillArtDefinitionId).toBeUndefined();
+  // Projection-only negative: without the real original public exposure witness, the artwork stays absent.
+  const isolated=structuredClone(restored.state);
+  isolated.abilityRuntime!.cardExposureLedger=isolated.abilityRuntime!.cardExposureLedger?.filter(e=>e.instanceId!==orig.instanceId);
+  expect(engine.projectAbilityState(isolated,p.id).cards.find(c=>c.instanceId===copy.instanceId)?.copiedSkillArtDefinitionId).toBeUndefined();
   expect(effectiveCardDefinition(restored.state, copy.instanceId)?.abilities.map(a => a.printedClause)).toEqual(['行动阶段：+3合计威力']);
   expect(effectiveCardDefinition(restored.state, copy.instanceId)?.cardFace.basePower).toBe(5);
   act(p, restored)({ type: 'choose_target', decisionId: receipt.id, selectedIds: ['basic-' + p.id] }, false);
@@ -131,6 +139,8 @@ it('Benkei S3 offers a copy only after a real same-battlefield skill use, hides 
     visibility: { scope: 'owner_only', ownerPlayerId: p.id },
   });
   play(copy.instanceId, p, restored, 'new-basic');
+  for(const viewer of [p.id,other.id,remote.id,'spectator:benkei'])expect(copyView(restored,viewer),viewer).toMatchObject({
+    definitionId:hero+'.skill.sc-benkei-3',copiedSkillArtDefinitionId:otherSkill,publiclyVisible:true});
   const originalLocation = restored.state.players.find(q => q.id === p.id)!.locationId;
   act(p, restored)(use);
   expect(restored.state.players.find(q => q.id === p.id)!.locationId).toBe(originalLocation);

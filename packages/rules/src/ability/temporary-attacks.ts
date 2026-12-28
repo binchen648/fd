@@ -2,6 +2,7 @@ import { superiorFirepowerSourceLive, validSuperiorFirepowerCopy } from './super
 import { WHEEL_CARD,WIND_ABILITY,canUseWind } from './musashi-wheels';
 import { copiedSkillDefinition, isCopyableSkill, isSkillCopyId, SKILL_COPY_CARD, SKILL_COPY_CREATED } from './skill-copy-stance';
 import type { GameState } from '../schema/game';
+import type { CardInstance } from '../schema/card';
 import type { AuthoringAbility, AuthoringCard, OngoingEffect } from './types';
 
 export interface TemporaryAttack {
@@ -49,6 +50,16 @@ function canonicalCopyDefinition(definition: AuthoringCard | undefined): definit
     (face.attributes === undefined || Array.isArray(face.attributes) && face.attributes.every(a => typeof a === 'string'));
 }
 
+/** The existing Benkei receipt authority, shared by the effective face and artwork-only projection. */
+export function copiedSkillOriginal(state: GameState, physical: CardInstance) {
+  if (physical.definitionId!==SKILL_COPY_CARD || !isSkillCopyId(physical.instanceId)) return;
+  const rt=state.abilityRuntime;
+  const receipt=rt?.events.find(e=>e.type===SKILL_COPY_CREATED && e.cardInstanceId===physical.instanceId &&
+    e.sourceCardId===physical.generatedBy && e.playerId===physical.ownerPlayerId);
+  const source=receipt?.details?.originalDefinitionId;
+  const original=typeof source==='string'?rt?.pack.cards[source]:undefined;
+  return receipt&&isCopyableSkill(original)?{original,receipt}:undefined;
+}
 /** Instance face only. Canonical pack identity and contents never change. */
 export function effectiveCardDefinition(state: GameState, instanceId: string): AuthoringCard | undefined {
   const physical = state.cards.find(card => card.instanceId === instanceId);
@@ -56,12 +67,8 @@ export function effectiveCardDefinition(state: GameState, instanceId: string): A
   const canonical = state.abilityRuntime?.pack.cards[physical.definitionId];
 
   if (physical.definitionId===SKILL_COPY_CARD && isSkillCopyId(instanceId)) {
-    const rt=state.abilityRuntime;
-    const origin=rt?.events.find(e=>e.type===SKILL_COPY_CREATED && e.cardInstanceId===instanceId &&
-      e.sourceCardId===physical.generatedBy && e.playerId===physical.ownerPlayerId);
-    const source=origin?.details?.originalDefinitionId;
-    const original=typeof source==='string'?rt?.pack.cards[source]:undefined;
-    return isCopyableSkill(original)?copiedSkillDefinition(original,instanceId):undefined;
+    const copy=copiedSkillOriginal(state,physical);
+    return copy?copiedSkillDefinition(copy.original,instanceId):undefined;
   }
   const temporary = state.abilityRuntime?.cardState[instanceId]?.temporaryAttack;
   if (!canonical || !temporary) return canonical;
