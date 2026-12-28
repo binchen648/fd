@@ -68,15 +68,15 @@ describe('P3-FB2-29 Outer-God-Life structural family', () => {
   it('gives controller and source-servant owner +6 exactly once each, with same-player dedupe and production combat power', () => {
     const { state } = setup();
     expect(activate(state).ok).toBe(true);
-    expect(state.abilityRuntime!.roundTotalPowerAdjustments.byPlayer).toEqual({ p1: 6, p2: 6 });
-    expect(state.abilityRuntime!.roundTotalPowerAdjustments.byPlayer.p3).toBeUndefined();
+    expect(['p1','p2','p3'].map(id => rules.liveRoundTotalPowerAdjustment(state, id))).toEqual([6, 6, 0]);
+    expect(rules.liveRoundTotalPowerAdjustment(state, 'p3')).toBe(0);
     const battle = rules.resolveBattlefield(state, { battlefieldId: 'miyama_town' }).nextState;
     const byId = Object.fromEntries(battle.battleResults.at(-1)!.participantBreakdowns.map((entry) => [entry.playerId, entry.effectivePower]));
     expect(byId.p1).toBe(6); expect(byId.p2).toBe(6);
 
     const same = setup('p1', 'p1');
     expect(activate(same.state).ok).toBe(true);
-    expect(same.state.abilityRuntime!.roundTotalPowerAdjustments.byPlayer).toEqual({ p1: 6 });
+    expect(['p1','p2','p3'].map(id => rules.liveRoundTotalPowerAdjustment(same.state, id))).toEqual([6, 0, 0]);
   });
 
   it('round-trips a legitimate pending source-card return through the trusted fixture restore boundary', () => {
@@ -95,7 +95,7 @@ describe('P3-FB2-29 Outer-God-Life structural family', () => {
     state.abilityRuntime!.cardState['outer-life-instance-2'] = { active: true, faceDown: false, playedRound: 1 };
     expect(activate(state).ok).toBe(true);
     expect(activate(state, 'p1', 'outer-life-instance-2').ok).toBe(true);
-    expect(state.abilityRuntime!.roundTotalPowerAdjustments.byPlayer).toEqual({ p1: 12, p2: 12 });
+    expect(['p1','p2','p3'].map(id => rules.liveRoundTotalPowerAdjustment(state, id))).toEqual([12, 12, 0]);
     rules.advanceAbilityPhase(state, 'round_start', 2);
     expect(rules.roundTotalPowerAdjustment(state, 'p1')).toBe(0);
     expect(state.abilityRuntime!.roundTotalPowerAdjustments).toEqual({ round: 2, byPlayer: {} });

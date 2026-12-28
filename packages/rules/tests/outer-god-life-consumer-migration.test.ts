@@ -118,7 +118,7 @@ describe('P3 R67 Outer-God-Life consumer migration', () => {
     for (const member of MEMBERS) {
       const { state, instance, abilityId } = setup(member);
       expect(activate(state, 'p1', instance, abilityId).ok).toBe(true);
-      expect(state.abilityRuntime!.roundTotalPowerAdjustments.byPlayer).toEqual({ p1: 6, p2: 6 });
+      expect(['p1','p2','p3'].map(id => rules.liveRoundTotalPowerAdjustment(state, id))).toEqual([6, 6, 0]);
       expect(state.abilityRuntime!.pendingSourceCardReturns).toEqual([
         expect.objectContaining({ sourceCardId: instance, recipientPlayerId: 'p2' }),
       ]);
@@ -126,7 +126,7 @@ describe('P3 R67 Outer-God-Life consumer migration', () => {
 
     const same = setup(MEMBERS[3], 'p1', 'p1');
     expect(activate(same.state, 'p1', same.instance, same.abilityId).ok).toBe(true);
-    expect(same.state.abilityRuntime!.roundTotalPowerAdjustments.byPlayer).toEqual({ p1: 6 });
+    expect(['p1','p2','p3'].map(id => rules.liveRoundTotalPowerAdjustment(same.state, id))).toEqual([6, 0, 0]);
   });
 
   it('requires exactly one live owner at use time and ignores eliminated duplicate matches transactionally', () => {
@@ -142,7 +142,7 @@ describe('P3 R67 Outer-God-Life consumer migration', () => {
     duplicate.state.players[2]!.servantCardId = MEMBERS[1].owner;
     duplicate.state.players[2]!.status = 'eliminated';
     expect(activate(duplicate.state, 'p1', duplicate.instance, duplicate.abilityId).ok).toBe(true);
-    expect(duplicate.state.abilityRuntime!.roundTotalPowerAdjustments.byPlayer).toEqual({ p1: 6, p2: 6 });
+    expect(['p1','p2','p3'].map(id => rules.liveRoundTotalPowerAdjustment(duplicate.state, id))).toEqual([6, 6, 0]);
     expect(duplicate.state.abilityRuntime!.pendingSourceCardReturns[0]!.recipientPlayerId).toBe('p2');
 
     const ambiguous = setup(MEMBERS[2]);
@@ -179,7 +179,7 @@ describe('P3 R67 Outer-God-Life consumer migration', () => {
     stacked.state.abilityRuntime!.cardState[second] = { active: true, faceDown: false, playedRound: stacked.state.round.roundNumber };
     expect(activate(stacked.state, 'p1', stacked.instance, stacked.abilityId).ok).toBe(true);
     expect(activate(stacked.state, 'p1', second, stacked.abilityId).ok).toBe(true);
-    expect(stacked.state.abilityRuntime!.roundTotalPowerAdjustments.byPlayer).toEqual({ p1: 12, p2: 12 });
+    expect(['p1','p2','p3'].map(id => rules.liveRoundTotalPowerAdjustment(stacked.state, id))).toEqual([12, 12, 0]);
     const battle = rules.resolveBattlefield(stacked.state, { battlefieldId: 'miyama_town' }).nextState;
     const power = Object.fromEntries(battle.battleResults.at(-1)!.participantBreakdowns.map((entry) => [entry.playerId, entry.effectivePower]));
     expect(power.p1).toBe(12);
