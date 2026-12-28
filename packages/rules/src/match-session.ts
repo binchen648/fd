@@ -3093,6 +3093,12 @@ function formatFallbackChoiceOptionLabelZh(
       return '免费打出一张手牌（若其获胜你获得2点战果）';
     }
   }
+  if (targetId === 'bb-slot-reward') {
+    if (id === 'power') return '\u83b7\u5f97 2 \u70b9\u5a01\u529b';
+    if (id === 'move') return '\u6cbf\u7bad\u5934\u79fb\u52a8\u81f3\u591a 1 \u4e2a\u5730\u70b9';
+    if (id === 'mana') return '\u83b7\u5f97 1 \u70b9\u9b54\u529b';
+    if (id === 'stay') return '\u7559\u5728\u539f\u5730';
+  }
   if (targetId === 'route') {
     if (id === 'normal') return '常规效果';
     if (id === 'moved') return '本回合已移动强化效果';

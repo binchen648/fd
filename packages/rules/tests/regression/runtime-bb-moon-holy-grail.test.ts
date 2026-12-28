@@ -226,6 +226,86 @@ describe('B.B. (Moon Cancer) & Moon Holy Grail intake', () => {
     expect(restored.state.players.find(p => p.id === p1.id)!.vp).toBe(vpBefore + 3);
   });
 
+  it.each(['power', 'mana', 'move', 'move-destination'] as const)('projects valid native B.B. special-discard reward %s before and after restore', branch => {
+    const reward = branch === 'move-destination' ? 'move' : branch;
+    const session = createBbSession(606);
+    const s = session.state;
+    const actor = s.players.find(p => p.servantCardId === 'servant.bb')!;
+    const nativeLuck = s.cards.find(c => c.ownerPlayerId !== actor.id && c.definitionId === 'basic.luck' && (c.zone === 'deck' || c.zone === 'hand'))!;
+    expect(nativeLuck).toBeDefined();
+    const opponent = s.players.find(p => p.id === nativeLuck.ownerPlayerId)!;
+    s.round = { roundNumber: 1, activePhase: 'action', prioritySeat: actor.seat };
+    actor.locationId = 'miyama_town';
+    actor.mana = 12;
+    opponent.locationId = 'shinto';
+    s.eventPlacements = [];
+    s.currentSituationModifiers = [];
+    // Bounded deterministic hand fixture: use the opponent's real starting-deck
+    // instance and let the actual ability dispatch perform the random discard.
+    for (const c of s.cards.filter(c => c.ownerPlayerId === opponent.id && c.zone === 'hand')) c.zone = 'deck';
+    const luck = nativeLuck;
+    luck.zone = 'hand';
+    luck.visibility = { scope: 'owner_only', ownerPlayerId: opponent.id };
+    const slot = s.cards.find(c => c.ownerPlayerId === actor.id && c.definitionId === 'servant.bb.skill.sc-bb-2')!;
+    const ok = (result: { ok: boolean; rejection?: unknown }) => expect(result.ok, JSON.stringify(result.rejection)).toBe(true);
+    ok(session.dispatchPlayerAction(actor.id, { type: 'skip_normal_move' }));
+    ok(session.dispatchPlayerAction(actor.id, { type: 'stage_attack_card', cardInstanceId: slot.instanceId, faceDown: false }));
+    const supplement = session.getPlayerView(actor.id).legalActions.find(a => a.type === 'stage_attack_card' && a.faceDown && s.cards.some(c => c.instanceId === a.cardInstanceId && c.zone === 'hand'));
+    if (supplement?.type === 'stage_attack_card') ok(session.dispatchPlayerAction(actor.id, supplement));
+    ok(session.dispatchPlayerAction(actor.id, { type: 'confirm_staged_attack' }));
+    ok(session.dispatchPlayerAction(actor.id, { type: 'activate_ability', cardInstanceId: slot.instanceId, abilityId: 'bb.slot.roll' }));
+    const players = session.getPlayerView(actor.id).pendingDecision!;
+    ok(session.dispatchPlayerAction(actor.id, { type: 'choose_target', decisionId: players.id, selectedIds: [opponent.id] }));
+    expect(session.state.cards.find(c => c.instanceId === luck.instanceId)?.zone).toBe('discard');
+
+    const verifyProjection = (m: typeof session, expected: string[]) => {
+      const pending = m.state.abilityRuntime!.pendingDecision!;
+      expect(pending.target.id).toBe('bb-slot-reward');
+      expect(pending.candidates).toEqual(expected);
+      const owner = m.getClientProjection(actor.id);
+      expect(owner.view.legalActions).toContainEqual({ type: 'choose_target', decisionId: pending.id, candidates: expected, min: 1, max: 1 });
+      expect(owner.view.pendingDecision?.candidates).toEqual(expected);
+      const projected = owner.interactionWindows.find(w => w.id === pending.id)?.candidates;
+      expect(projected?.map(c => c.id)).toEqual(expected);
+      if (expected.includes('power')) expect(projected).toEqual([
+        { id: 'power', label: '\u83b7\u5f97 2 \u70b9\u5a01\u529b', kind: 'option' },
+        { id: 'move', label: '\u6cbf\u7bad\u5934\u79fb\u52a8\u81f3\u591a 1 \u4e2a\u5730\u70b9', kind: 'option' },
+        { id: 'mana', label: '\u83b7\u5f97 1 \u70b9\u9b54\u529b', kind: 'option' },
+      ]);
+      if (expected.includes('stay')) expect(projected).toContainEqual({ id: 'stay', label: '\u7559\u5728\u539f\u5730', kind: 'option' });
+      for (const audience of [opponent.id, 'spectator']) {
+        const other = m.getClientProjection(audience);
+        expect(other.view.pendingDecision).toBeUndefined();
+        expect(other.interactionWindows.some(w => w.id === pending.id)).toBe(false);
+      }
+      return pending;
+    };
+    const choice = verifyProjection(session, ['power', 'move', 'mana']);
+    const restored = restoreMatchSession(JSON.parse(JSON.stringify(session.serializeSession())), { restorePackKind: 'production_executable' });
+    verifyProjection(restored, choice.candidates);
+    const before = restored.state.players.find(p => p.id === actor.id)!;
+    const manaBefore = before.mana, locationBefore = before.locationId;
+    expect(restored.dispatchPlayerAction(opponent.id, { type: 'choose_target', decisionId: choice.id, selectedIds: [reward] }).ok).toBe(false);
+    expect(restored.dispatchPlayerAction(actor.id, { type: 'choose_target', decisionId: choice.id, selectedIds: ['invalid'] }).ok).toBe(false);
+    ok(restored.dispatchPlayerAction(actor.id, { type: 'choose_target', decisionId: choice.id, selectedIds: [reward] }));
+    if (reward === 'move') {
+      const move = restored.state.abilityRuntime!.pendingDecision!;
+      expect(move.candidates).toContain('stay');
+      verifyProjection(restored, move.candidates);
+      const resumed = restoreMatchSession(JSON.parse(JSON.stringify(restored.serializeSession())), { restorePackKind: 'production_executable' });
+      verifyProjection(resumed, move.candidates);
+      const destination = branch === 'move-destination' ? move.candidates.find(id => id !== 'stay') : 'stay';
+      expect(destination).toBeDefined();
+      ok(resumed.dispatchPlayerAction(actor.id, { type: 'choose_target', decisionId: move.id, selectedIds: [destination!] }));
+      expect(resumed.state.players.find(p => p.id === actor.id)?.locationId).toBe(destination === 'stay' ? locationBefore : destination);
+      expect(resumed.state.abilityRuntime!.pendingDecision).toBeUndefined();
+    } else {
+      const after = restored.state.players.find(p => p.id === actor.id)!;
+      expect(after.mana).toBe(manaBefore + (reward === 'mana' ? 1 : 0));
+      if (reward === 'power') expect(restored.state.abilityRuntime!.roundTotalPowerAdjustments.byPlayer[actor.id]).toBe(2);
+      expect(restored.state.abilityRuntime!.pendingDecision).toBeUndefined();
+    }
+  });
   it('executes C.C.C. merge/power and Moon Cancer deck card localize & exchange', () => {
     const session = createBbSession(404);
     const s = session.state;
