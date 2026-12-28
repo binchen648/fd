@@ -16,16 +16,15 @@ export function moonHolyGrailEnabled(state: GameState): boolean {
   return getLocationById(state.map, state.locationConfig, 'moon_holy_grail') !== undefined;
 }
 
-/** Moon Holy Grail counts as an active battlefield (and its events take effect)
- * only when a Moon Cancer class player is present / entered it this round,
- * or when merged with a battlefield via C.C.C. */
+/** At battle settlement, an independent Moon battlefield opens only with an
+ * active Moon Cancer physically present. C.C.C. explicitly merges it. Event
+ * restrictions remain independent of this combat-only predicate. */
 export function moonHolyGrailBattlefieldActive(state: GameState): boolean {
   if (!moonHolyGrailEnabled(state)) return false;
   if (activeMoonMerge(state)) return true;
-  const entered = state.abilityRuntime?.deploymentHistoryThisRound?.byPlayer;
   return state.players.some(player =>
     player.status === 'active' &&
     isMoonCancerPlayer(state, player) &&
-    (player.locationId === 'moon_holy_grail' || Boolean(entered?.[player.id]?.includes('moon_holy_grail'))),
+    player.locationId === 'moon_holy_grail',
   );
 }
