@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { createMatchSession, restoreMatchSession } from '../../src/match-session';
 import { advanceAbilityPhase, initializeActionTurns } from '../../src/ability/interpreter';
 import { getEffectiveCardAttributes } from '../../src/ability/card-instance-state';
-import { SUPERIOR_FIREPOWER, superiorFirepowerTargetIds } from '../../src/ability/superior-firepower';
+import { encodeColorTokenEventTarget } from '../../src/ability/color-token';
+import { SUPERIOR_COPY, SUPERIOR_FIREPOWER } from '../../src/ability/superior-firepower';
 import { humans, referenceSevenMasters, finishOpening } from '../acceptance/seven-roster-test-helpers';
 
 const HOKUSAI_S2 = 'servant.hokusai.skill.sc-hokusai-2';
@@ -50,7 +51,7 @@ function pickBasic(
 }
 
 describe('Hokusai color token Group D: Brynhildr (B), Gilles (B), and remaining alias/dynamic gates', () => {
-  it('Brynhildr Ruling B: brynMultiplier transforms 迅捷->力量 when undyed, and Hokusai colorTokenAttribute wins last when dyed to 迅捷', () => {
+  it('Brynhildr Ruling B: brynMultiplier transforms 迅捷->力量 when undyed, Hokusai colorTokenAttribute wins last when dyed to 迅捷, and extra-granted attributes are preserved', () => {
     const auth = {
       persistenceSecret: 'hokusai-group-d-brynhildr',
       persistenceScope: 'hokusai-group-d-brynhildr',
@@ -78,7 +79,6 @@ describe('Hokusai color token Group D: Brynhildr (B), Gilles (B), and remaining 
     const bryn = s.players.find(p => p.servantCardId === 'servant.brynhildr')!;
     const hokusai = s.players.find(p => p.servantCardId === 'servant.hokusai')!;
     const lover = s.players.find(p => p.servantCardId === 'servant.diarmuid')!;
-    const round = s.round.roundNumber;
 
     for (const p of s.players) {
       p.locationId = [bryn.id, lover.id].includes(p.id) ? 'miyama_town' : 'magic_workshop';
@@ -144,7 +144,7 @@ describe('Hokusai color token Group D: Brynhildr (B), Gilles (B), and remaining 
     const d2 = s.abilityRuntime!.pendingDecision!;
     expect(session.dispatchPlayerAction(hokusai.id, { type: 'choose_target', decisionId: d2.id, selectedIds: ['迅捷'] }).ok).toBe(true);
 
-    // Close remaining Hokusai token prompts cleanly
+    // Close remaining Hokusai token prompts cleanly (also dye hokusaiS2 to 力量)
     for (const [tid, attr] of [[hokusaiS2.instanceId, '力量'], [brynS2.instanceId, '魔术']] as const) {
       const nt = s.abilityRuntime!.pendingDecision;
       if (!nt) break;
@@ -156,9 +156,20 @@ describe('Hokusai color token Group D: Brynhildr (B), Gilles (B), and remaining 
     expect(getEffectiveCardAttributes(s, brynS3.instanceId)).toEqual(['迅捷']);
     const restored = restoreMatchSession(session.serializeSession(), auth);
     expect(getEffectiveCardAttributes(restored.state, brynS3.instanceId)).toEqual(['迅捷']);
+
+    // Negative check: extra-granted 宝具 via attributeOverrides on a printed non-宝具 card (hokusaiS2)
+    // is NOT stripped when colorTokenAttribute is active alongside Brynhildr/Hokusai handling
+    const hokusaiPrinted = restored.state.abilityRuntime!.pack.cards[hokusaiS2.definitionId]!.cardFace.attributes as string[];
+    expect(hokusaiPrinted).not.toContain('宝具');
+    restored.state.abilityRuntime!.cardState[hokusaiS2.instanceId]!.attributeOverrides = [...hokusaiPrinted, '宝具'];
+    expect(getEffectiveCardAttributes(restored.state, hokusaiS2.instanceId)).toEqual(['力量', '宝具']);
   });
 
-  it('Gilles de Rais Ruling B: dyeing GILLES_WATER_PLAY card to 宝具 rewrites target filter and collapses 力量/迅捷 options to 宝具', () => {
+  it('Gilles de Rais Ruling B: real Hokusai dyes GILLES_WATER_PLAY to 特殊, native 特殊 hand card qualifies, mid-decision restores succeed, and illegal choices reject', () => {
+    const auth = {
+      persistenceSecret: 'hokusai-group-d-gilles',
+      persistenceScope: 'hokusai-group-d-gilles',
+    };
     const session = createMatchSession({
       seed: 20261241,
       preserveRosterOrder: true,
@@ -173,12 +184,14 @@ describe('Hokusai color token Group D: Brynhildr (B), Gilles (B), and remaining 
         'servant.suzuka',
       ],
       humanPlayerIds: [...humans],
+      persistenceSecret: auth.persistenceSecret,
+      persistenceScope: auth.persistenceScope,
     });
     finishOpening(session);
     clearToPhase(session, 'action');
     const s = session.state;
     const gilles = s.players.find(p => p.servantCardId === 'servant.gilles')!;
-    const round = s.round.roundNumber;
+    const hokusai = s.players.find(p => p.servantCardId === 'servant.hokusai')!;
 
     for (const p of s.players) {
       p.locationId = 'miyama_town';
@@ -186,6 +199,7 @@ describe('Hokusai color token Group D: Brynhildr (B), Gilles (B), and remaining 
     }
     initializeActionTurns(s);
 
+    // 1. Gilles plays sc-gilles-1 face-up to attack_area via real confirm_staged_attack
     const waterCard = s.cards.find(c =>
       c.ownerPlayerId === gilles.id &&
       s.abilityRuntime!.pack.cards[c.definitionId]?.abilities.some(a => a.id === GILLES_WATER_PLAY),
@@ -197,26 +211,47 @@ describe('Hokusai color token Group D: Brynhildr (B), Gilles (B), and remaining 
 
     s.round.prioritySeat = gilles.seat;
     expect(session.dispatchPlayerAction(gilles.id, { type: 'skip_normal_move' }).ok).toBe(true);
-    const st1 = session.dispatchPlayerAction(gilles.id, { type: 'stage_attack_card', cardInstanceId: waterCard.instanceId, faceDown: false });
-    expect(st1.ok, JSON.stringify(st1.rejection)).toBe(true);
+    expect(session.dispatchPlayerAction(gilles.id, { type: 'stage_attack_card', cardInstanceId: waterCard.instanceId, faceDown: false }).ok).toBe(true);
     expect(session.dispatchPlayerAction(gilles.id, { type: 'stage_attack_card', cardInstanceId: gillesDark.instanceId, faceDown: true }).ok).toBe(true);
     expect(session.dispatchPlayerAction(gilles.id, { type: 'confirm_staged_attack' }).ok).toBe(true);
 
-    s.abilityRuntime!.cardState[waterCard.instanceId] = {
-      ...s.abilityRuntime!.cardState[waterCard.instanceId]!,
-      colorTokenAttribute: '宝具',
-      colorTokenExpiresAtRound: round,
-    };
+    // 2. Hokusai plays HOKUSAI_S2 and dyes waterCard to '特殊' (no direct cardState mutation!)
+    const hokusaiS2 = s.cards.find(c => c.ownerPlayerId === hokusai.id && c.definitionId === HOKUSAI_S2)!;
+    const hokusaiDark = pickBasic(session, hokusai.id, '力量');
+    hokusaiDark.zone = 'hand';
+    hokusaiDark.visibility = { scope: 'owner_only', ownerPlayerId: hokusai.id };
 
-    // Put one 宝具 hand card and one 魔术 hand card in Gilles's hand
-    const npHand = s.cards.find(c =>
-      c.ownerPlayerId === gilles.id &&
-      c.instanceId !== waterCard.instanceId &&
-      (s.abilityRuntime!.pack.cards[c.definitionId]?.cardFace.attributes as string[] | undefined)?.includes('宝具'),
-    )!;
-    const mageHand = pickBasic(session, gilles.id, '魔术');
-    npHand.zone = 'hand';
-    npHand.visibility = { scope: 'owner_only', ownerPlayerId: gilles.id };
+    s.round.prioritySeat = hokusai.seat;
+    expect(session.dispatchPlayerAction(hokusai.id, { type: 'skip_normal_move' }).ok).toBe(true);
+    expect(session.dispatchPlayerAction(hokusai.id, { type: 'stage_attack_card', cardInstanceId: hokusaiS2.instanceId, faceDown: false }).ok).toBe(true);
+    expect(session.dispatchPlayerAction(hokusai.id, { type: 'stage_attack_card', cardInstanceId: hokusaiDark.instanceId, faceDown: true }).ok).toBe(true);
+    expect(session.dispatchPlayerAction(hokusai.id, { type: 'confirm_staged_attack' }).ok).toBe(true);
+
+    expect(session.dispatchPlayerAction(hokusai.id, {
+      type: 'activate_ability',
+      cardInstanceId: hokusaiS2.instanceId,
+      abilityId: HOKUSAI_S2_ABILITY,
+    }).ok).toBe(true);
+    const hd1 = s.abilityRuntime!.pendingDecision!;
+    expect(hd1.candidates).toContain(waterCard.instanceId);
+    expect(session.dispatchPlayerAction(hokusai.id, { type: 'choose_target', decisionId: hd1.id, selectedIds: [waterCard.instanceId] }).ok).toBe(true);
+    const hd2 = s.abilityRuntime!.pendingDecision!;
+    expect(session.dispatchPlayerAction(hokusai.id, { type: 'choose_target', decisionId: hd2.id, selectedIds: ['特殊'] }).ok).toBe(true);
+    for (const [tid, attr] of [[hokusaiS2.instanceId, '力量'], [gilles.id === s.players[0]!.id ? hokusaiS2.instanceId : hokusaiS2.instanceId, '魔术']] as const) {
+      const nt = s.abilityRuntime!.pendingDecision;
+      if (!nt) break;
+      const pickTarget = nt.candidates.includes(tid) ? tid : nt.candidates[0]!;
+      expect(session.dispatchPlayerAction(hokusai.id, { type: 'choose_target', decisionId: nt.id, selectedIds: [pickTarget] }).ok).toBe(true);
+      const na = s.abilityRuntime!.pendingDecision!;
+      const pickAttr = na.candidates.includes(attr) ? attr : na.candidates[0]!;
+      expect(session.dispatchPlayerAction(hokusai.id, { type: 'choose_target', decisionId: na.id, selectedIds: [pickAttr] }).ok).toBe(true);
+    }
+
+    // 3. Gilles has a native 特殊 basic attack and a 魔术 basic attack in hand
+    const specHand = pickBasic(session, gilles.id, '特殊');
+    const mageHand = pickBasic(session, gilles.id, '魔术', gillesDark.instanceId);
+    specHand.zone = 'hand';
+    specHand.visibility = { scope: 'owner_only', ownerPlayerId: gilles.id };
     mageHand.zone = 'hand';
     mageHand.visibility = { scope: 'owner_only', ownerPlayerId: gilles.id };
 
@@ -229,28 +264,47 @@ describe('Hokusai color token Group D: Brynhildr (B), Gilles (B), and remaining 
     expect(act.ok, JSON.stringify(act.rejection)).toBe(true);
 
     const dTargets = s.abilityRuntime!.pendingDecision!;
-    expect(dTargets.candidates).toContain(npHand.instanceId);
+    expect(dTargets.candidates).toContain(specHand.instanceId);
     expect(dTargets.candidates).not.toContain(mageHand.instanceId);
 
-    expect(session.dispatchPlayerAction(gilles.id, {
+    // Mid-decision restore #1 (at target selection) & illegal target rejection
+    const restored1 = restoreMatchSession(session.serializeSession(), auth);
+    expect(restored1.dispatchPlayerAction(gilles.id, {
       type: 'choose_target',
       decisionId: dTargets.id,
-      selectedIds: [npHand.instanceId],
+      selectedIds: [mageHand.instanceId],
+    }).ok).toBe(false);
+
+    expect(restored1.dispatchPlayerAction(gilles.id, {
+      type: 'choose_target',
+      decisionId: dTargets.id,
+      selectedIds: [specHand.instanceId],
     }).ok).toBe(true);
 
-    const dColor = s.abilityRuntime!.pendingDecision!;
-    expect(dColor.candidates).toEqual(['宝具']);
-    expect(session.dispatchPlayerAction(gilles.id, {
+    // Mid-decision restore #2 (at collapsed color selection) & illegal color rejection
+    const dColor = restored1.state.abilityRuntime!.pendingDecision!;
+    expect(dColor.candidates).toEqual(['特殊']);
+    const restored2 = restoreMatchSession(restored1.serializeSession(), auth);
+    expect(restored2.dispatchPlayerAction(gilles.id, {
       type: 'choose_target',
       decisionId: dColor.id,
-      selectedIds: ['宝具'],
+      selectedIds: ['力量'],
+    }).ok).toBe(false);
+    expect(restored2.dispatchPlayerAction(gilles.id, {
+      type: 'choose_target',
+      decisionId: dColor.id,
+      selectedIds: ['特殊'],
     }).ok).toBe(true);
 
-    expect(s.cards.find(c => c.instanceId === npHand.instanceId)?.zone).toBe('attack_area');
-    expect(getEffectiveCardAttributes(s, npHand.instanceId)).toEqual(['力量', '宝具']);
+    expect(restored2.state.cards.find(c => c.instanceId === specHand.instanceId)?.zone).toBe('attack_area');
+    expect(getEffectiveCardAttributes(restored2.state, specHand.instanceId)).toEqual(['特殊']);
   });
 
-  it('superior-firepower reads dyed event placement attribute (力量) and ignores undyed 特殊 when dyed', () => {
+  it('superior-firepower: real Hokusai dyes event to 力量, real SUPERIOR_COPY creates temporary copy with qualification=special, restores, and clearing token does not mutate committed history', () => {
+    const auth = {
+      persistenceSecret: 'hokusai-group-d-superior-firepower',
+      persistenceScope: 'hokusai-group-d-superior-firepower',
+    };
     const session = createMatchSession({
       seed: 20261242,
       preserveRosterOrder: true,
@@ -265,25 +319,21 @@ describe('Hokusai color token Group D: Brynhildr (B), Gilles (B), and remaining 
         'servant.tomoe',
       ],
       humanPlayerIds: [...humans],
+      persistenceSecret: auth.persistenceSecret,
+      persistenceScope: auth.persistenceScope,
     });
     finishOpening(session);
     clearToPhase(session, 'action');
     const s = session.state;
     const p1 = s.players[0]!;
     const round = s.round.roundNumber;
-    p1.locationId = 'miyama_town';
-    p1.mana = 24;
+    for (const p of s.players) {
+      p.locationId = 'miyama_town';
+      p.mana = 24;
+    }
     initializeActionTurns(s);
 
-    const strCard = pickBasic(session, p1.id, '力量');
-    const specCard = pickBasic(session, p1.id, '特殊', strCard.instanceId);
-    strCard.zone = 'attack_area';
-    strCard.visibility = { scope: 'public' };
-    s.abilityRuntime!.cardState[strCard.instanceId] = { active: true, faceDown: false, playedRound: round };
-    specCard.zone = 'attack_area';
-    specCard.visibility = { scope: 'public' };
-    s.abilityRuntime!.cardState[specCard.instanceId] = { active: true, faceDown: false, playedRound: round };
-
+    // 1. Place public SUPERIOR_FIREPOWER event and play HOKUSAI_S2 + strCard (力量) via real confirm_staged_attack
     const ruleId = 'superior-firepower-rule-d';
     s.eventPlacements = [
       {
@@ -292,18 +342,80 @@ describe('Hokusai color token Group D: Brynhildr (B), Gilles (B), and remaining 
         visibility: { scope: 'public' },
         ruleInstanceId: ruleId,
         ruleControllerPlayerId: p1.id,
-        colorTokenAttribute: '力量',
       },
     ];
+    const hokusaiS2 = s.cards.find(c => c.ownerPlayerId === p1.id && c.definitionId === HOKUSAI_S2)!;
+    hokusaiS2.zone = 'attack_area';
+    hokusaiS2.visibility = { scope: 'public' };
+    s.abilityRuntime!.cardState[hokusaiS2.instanceId] = { active: true, faceDown: false, playedRound: round };
 
-    const targets = superiorFirepowerTargetIds(
-      s,
-      p1.id,
-      ruleId,
-      id => s.abilityRuntime!.pack.cards[s.cards.find(c => c.instanceId === id)!.definitionId]?.cardType === 'basic_attack',
-      id => getEffectiveCardAttributes(s, id),
+    const strCard = pickBasic(session, p1.id, '力量');
+    const p1Dark = pickBasic(session, p1.id, '迅捷', strCard.instanceId);
+    const specCard = pickBasic(session, p1.id, '特殊', strCard.instanceId);
+    strCard.zone = 'hand';
+    strCard.visibility = { scope: 'owner_only', ownerPlayerId: p1.id };
+    p1Dark.zone = 'hand';
+    p1Dark.visibility = { scope: 'owner_only', ownerPlayerId: p1.id };
+
+    // Put specCard in attack_area to verify it is NOT offered once event is dyed to 力量
+    specCard.zone = 'attack_area';
+    specCard.visibility = { scope: 'public' };
+    s.abilityRuntime!.cardState[specCard.instanceId] = { active: true, faceDown: false, playedRound: round, playedAtSequence: 1 };
+
+    s.round.prioritySeat = p1.seat;
+    expect(session.dispatchPlayerAction(p1.id, { type: 'skip_normal_move' }).ok).toBe(true);
+    expect(session.dispatchPlayerAction(p1.id, { type: 'stage_attack_card', cardInstanceId: strCard.instanceId, faceDown: false }).ok).toBe(true);
+    expect(session.dispatchPlayerAction(p1.id, { type: 'stage_attack_card', cardInstanceId: p1Dark.instanceId, faceDown: true }).ok).toBe(true);
+    expect(session.dispatchPlayerAction(p1.id, { type: 'confirm_staged_attack' }).ok).toBe(true);
+
+    // 2. Real Hokusai dyes SUPERIOR_FIREPOWER placement to '力量'
+    expect(session.dispatchPlayerAction(p1.id, {
+      type: 'activate_ability',
+      cardInstanceId: hokusaiS2.instanceId,
+      abilityId: HOKUSAI_S2_ABILITY,
+    }).ok).toBe(true);
+    const eventTarget = encodeColorTokenEventTarget(0, s.eventPlacements[0]!);
+    const ed1 = s.abilityRuntime!.pendingDecision!;
+    expect(ed1.candidates).toContain(eventTarget);
+    expect(session.dispatchPlayerAction(p1.id, { type: 'choose_target', decisionId: ed1.id, selectedIds: [eventTarget] }).ok).toBe(true);
+    const ed2 = s.abilityRuntime!.pendingDecision!;
+    expect(session.dispatchPlayerAction(p1.id, { type: 'choose_target', decisionId: ed2.id, selectedIds: ['力量'] }).ok).toBe(true);
+    for (const [tid, attr] of [[hokusaiS2.instanceId, '魔术'], [specCard.instanceId, '宝具']] as const) {
+      const nt = s.abilityRuntime!.pendingDecision;
+      if (!nt) break;
+      expect(session.dispatchPlayerAction(p1.id, { type: 'choose_target', decisionId: nt.id, selectedIds: [tid] }).ok).toBe(true);
+      const na = s.abilityRuntime!.pendingDecision!;
+      expect(session.dispatchPlayerAction(p1.id, { type: 'choose_target', decisionId: na.id, selectedIds: [attr] }).ok).toBe(true);
+    }
+    expect(s.eventPlacements[0]!.colorTokenAttribute).toBe('力量');
+
+    // 3. Real SUPERIOR_COPY offers strCard (力量), excludes specCard (特殊), creates copy with qualification='special'
+    const legalCopies = session.getPlayerView(p1.id).legalActions.filter(
+      a => a.type === 'activate_ability' && a.abilityId === SUPERIOR_COPY,
     );
-    expect(targets).toContain(strCard.instanceId);
-    expect(targets).not.toContain(specCard.instanceId);
+    const strOffer = legalCopies.find(a => a.eventSource?.attackInstanceId === strCard.instanceId);
+    const specOffer = legalCopies.find(a => a.eventSource?.attackInstanceId === specCard.instanceId);
+    expect(strOffer).toBeDefined();
+    expect(specOffer).toBeUndefined();
+
+    expect(session.dispatchPlayerAction(p1.id, strOffer!).ok).toBe(true);
+    const generated = s.cards.find(c =>
+      c.ownerPlayerId === p1.id && s.abilityRuntime!.cardState[c.instanceId]?.temporaryAttack?.version === 4,
+    )!;
+    expect(generated).toBeDefined();
+    const receipt = s.abilityRuntime!.events.find(
+      e => e.type === 'superior_firepower_copy_created' && e.cardInstanceId === generated.instanceId,
+    );
+    expect(receipt?.details?.qualification).toBe('special');
+
+    // 4. Restore succeeds, and clearing placement colorTokenAttribute does not retroactively alter committed copy or receipt
+    const restored = restoreMatchSession(session.serializeSession(), auth);
+    expect(restored.state.cards.some(c => c.instanceId === generated.instanceId && c.zone === 'attack_area')).toBe(true);
+    delete restored.state.eventPlacements[0]!.colorTokenAttribute;
+    const restoredAfterClear = restoreMatchSession(restored.serializeSession(), auth);
+    const receiptAfterClear = restoredAfterClear.state.abilityRuntime!.events.find(
+      e => e.type === 'superior_firepower_copy_created' && e.cardInstanceId === generated.instanceId,
+    );
+    expect(receiptAfterClear?.details?.qualification).toBe('special');
   });
 });
