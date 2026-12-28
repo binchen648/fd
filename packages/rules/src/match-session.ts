@@ -59,14 +59,14 @@ import { moonHolyGrailBattlefieldActive, moonHolyGrailEnabled } from './ability/
 import { activeMoonMerge, groupLocation } from './ability/moon-merge';
 import { alicePhantom } from './ability/alice-play-and-loss';
 import { civilizationRuin, civilizationRuins, discardCivilizationRuinCard, drawCivilizationRuinCard, hasCivilizationRuin, isCivilizationRuinBattlefield, markCivilizationRuinBattlefield } from './ability/altera-tear';
-import { announceEventPlacementReveal, hasActiveRuleModifier, offerUnresolvedJinAtSettlement } from './ability/interpreter';
+import { drainPostScoringWinObligations, announceEventPlacementReveal, hasActiveRuleModifier, offerUnresolvedJinAtSettlement } from './ability/interpreter';
 import { EVENT_PLACEMENT_REVEALED } from './ability/event-challenge';
 import { powerEchoHuntBattlefields, settlePowerEchoHunts } from './ability/interpreter';
 import { ECHO_HUNT_CHOICE, ECHO_COLLECTION_CHOICE, powerEchoState } from './ability/power-echoes';
 import { CROWN_DEF, CROWN_CLOSE, isCrownBattleAbility, GOLEM_DEFS, GOLEM_CLOSE, isGolemCloseAbility } from './ability/loader';
 import {rememberAmorEliminationSource, returnBattleLoserSkillsOnElimination, validAngraVergState, validBattleLoserSetAsideSkills} from './ability/interpreter';
 import { MORGAN_AVALON_PAYMENT, validateMorganAvalonHistory } from './ability/morgan-avalon-advance';
-import { deferMorganJoinedNoblePhantasm, morganJoinedTezcatAttackIds, readMorganIdealOutcome, validateMorganIdealRemovalHistory } from './ability/morgan-ideal-removals';
+import { deferMorganJoinedNoblePhantasm, morganJoinedTezcatAttackIds, readMorganIdealOutcome, validateMorganIdealRemovalHistory, pendingMorganWinObligations, settledMorganWinBattlefields } from './ability/morgan-ideal-removals';
 import { NITO_MAGIC_ABILITY, NITO_MAGIC_CHOICE, makeNitocrisBurialOffer, nitocrisBurialPending, nitocrisMode, NITO_RESTORE_TARGET } from './ability/nitocris-egyptian-magic';
 import { CARMILLA_BLOODBATH, CARMILLA_BLOODBATH_WINDOW, isCarmillaBloodbathWindow, isHistoricalCarmillaNurseryPayment, validCarmillaBloodbathReceipt, validCarmillaBloodbathWindow } from './ability/carmilla-native-bloodbath';
 import { validReactionArmState, isAcceptedMovedSourceDoubleAbility } from './ability/reaction-counter-capability';
@@ -7858,34 +7858,52 @@ export class MatchSession {
     });
   }
 
+  private cleanupMorganJoinedTezcatAttacks(battlefieldId: string): void {
+    const removed:AutomaticReceipt[]=[];
+    // If an earlier effect prevented Morgan from removing the card, Tezcat
+    // still removes an exact, still-present contribution. Never remove it twice.
+    for (const [, , owner, id] of morganJoinedTezcatAttackIds(this.state, battlefieldId)) {
+      const c = this.state.cards.find(card => card.instanceId === id);
+      if (c?.zone !== 'attack_area' || c.controllerPlayerId !== owner || c.ownerPlayerId !== owner) continue;
+      const wasPublic=c.visibility.scope==='public' && this.state.abilityRuntime?.cardState[id]?.faceDown!==true;
+      c.zone = 'removed_from_game';
+      c.visibility = { scope: 'public' };
+      removed.push(automaticReceipt('battle',{kind:'rule',id:'joined_attack.cleanup'},owner,
+        {kind:'cleanup',count:1},wasPublic?undefined:owner));
+      clearTransientCardTransformState(this.state, id);
+      const cardState = this.state.abilityRuntime!.cardState[id]!;
+      const permanentPowerBonus = cardState.permanentPowerBonus;
+      this.state.abilityRuntime!.cardState[id] = { active: false, faceDown: false, playedRound: 0,
+        ...(permanentPowerBonus === undefined ? {} : { permanentPowerBonus }) };
+    }
+    if (removed.length) this.record('automatic_settlement','battle',{automaticReceipts:removed});
+  }
+
+  /** Preserve existing joined-attack fallback until any same-field Morgan obligation actually consumes. */
+  private resumeMorganPostScoringWinObligations(): void {
+    const r=this.state.abilityRuntime;
+    if(!r||r.pendingDecision||r.responseWindows.length||r.hostRequests.length)return;
+    if(pendingMorganWinObligations(this.state).length)
+      this.resolveAutomatic(this.state,'battle',()=>drainPostScoringWinObligations(this.state));
+    if(r.pendingDecision||r.responseWindows.length||r.hostRequests.length)return;
+    const pending=new Set(pendingMorganWinObligations(this.state).map(row=>row.event.battlefieldId));
+    for(const battlefield of settledMorganWinBattlefields(this.state))
+      if(!pending.has(battlefield))this.cleanupMorganJoinedTezcatAttacks(battlefield);
+  }
   private flushPostScoringBattleEvents(): void {
     if (!this.state.abilityRuntime) return;
     this.state.abilityRuntime.pendingPostBattleEvents ??= [];
+    this.resumeMorganPostScoringWinObligations();
+    if(readMorganIdealOutcome(this.state)){this.stopReason='match_complete';this.ensureFinalScoring();return;}
     while ((this.state.abilityRuntime?.pendingPostBattleEvents?.length ?? 0) > 0) {
       const runtime = this.state.abilityRuntime!;
       if (runtime.pendingDecision || runtime.responseWindows.length || runtime.hostRequests.length) return;
       const event = structuredClone(runtime.pendingPostBattleEvents![0]!);
       if (event.locationId === undefined && event.battlefieldId !== undefined) event.locationId = event.battlefieldId;
       this.resolveAutomatic(this.state,'battle',()=>processAbilityEvent(this.state, event));
-      if (event.type === 'after_battle_result_determined' && event.battlefieldId) {
-        const removed:AutomaticReceipt[]=[];
-        // If an earlier effect prevented Morgan from removing the card, Tezcat
-        // still removes an exact, still-present contribution. Never remove it twice.
-        for (const [, , owner, id] of morganJoinedTezcatAttackIds(this.state, event.battlefieldId)) {
-          const c = this.state.cards.find(card => card.instanceId === id);
-          if (c?.zone !== 'attack_area' || c.controllerPlayerId !== owner || c.ownerPlayerId !== owner) continue;
-          const wasPublic=c.visibility.scope==='public' && this.state.abilityRuntime?.cardState[id]?.faceDown!==true;
-          c.zone = 'removed_from_game';
-          c.visibility = { scope: 'public' };
-          removed.push(automaticReceipt('battle',{kind:'rule',id:'joined_attack.cleanup'},owner,
-            {kind:'cleanup',count:1},wasPublic?undefined:owner));
-          clearTransientCardTransformState(this.state, id);
-          const cardState = this.state.abilityRuntime!.cardState[id]!;
-          const permanentPowerBonus = cardState.permanentPowerBonus;
-          this.state.abilityRuntime!.cardState[id] = { active: false, faceDown: false, playedRound: 0,
-            ...(permanentPowerBonus === undefined ? {} : { permanentPowerBonus }) };
-        }
-        if (removed.length) this.record('automatic_settlement','battle',{automaticReceipts:removed});
+      if (event.type === 'after_battle_result_determined' && event.battlefieldId &&
+          !pendingMorganWinObligations(this.state).some(row=>row.event.battlefieldId===event.battlefieldId)) {
+        this.cleanupMorganJoinedTezcatAttacks(event.battlefieldId);
       }
       this.state.abilityRuntime!.pendingPostBattleEvents!.shift();
       this.record(
@@ -7907,6 +7925,8 @@ export class MatchSession {
         return;
       }
       this.autoResolveNonInteractiveWindows();
+      this.resumeMorganPostScoringWinObligations();
+      if(readMorganIdealOutcome(this.state)){this.stopReason='match_complete';this.ensureFinalScoring();return;}
     }
     if (!drainAliceOutcomeChoices(this.state)) return;
     const eventStart=this.state.abilityRuntime?.events.length ?? 0;

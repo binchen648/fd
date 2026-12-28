@@ -26,7 +26,7 @@ import { getEnabledLocations } from "./map-engine";
 import { copyBattleCloseDrawPlayServerAuthority, isBattleCloseDrawPlayServerAuthorityConsistent } from '../ability/battle-close-draw-play-authority';
 import { copyBattlefieldAttackOfferServerAuthority, isBattlefieldAttackOfferServerAuthorityConsistent } from '../ability/battlefield-attack-offer-authority';
 import { copyOpponentCloseToOneServerAuthority, getOpponentCloseToOneServerAuthority } from '../ability/opponent-close-to-one-authority';
-import { advanceAbilityPhase, announceEventPlacementReveal, battleDrawnPhaseWindow, cloneGameStateSharingPack, processAbilityEvent, processAbilitySystemEvent, recordBattlefieldEncounters, sionMoonRestartPlan } from '../ability/interpreter';
+import { advanceAbilityPhase, announceEventPlacementReveal, battleDrawnPhaseWindow, cloneGameStateSharingPack, drainPostScoringWinObligations, processAbilityEvent, processAbilitySystemEvent, recordBattlefieldEncounters, sionMoonRestartPlan } from '../ability/interpreter';
 import { flushBattleTerminalEvent, stageBattleTerminalEvent } from '../ability/battle-terminal';
 import { continueActionReveals, openChaldeasReveal } from '../ability/chaldeas-reveal';
 import { initializeEventRulePlacements } from '../ability/event-rule';
@@ -379,6 +379,8 @@ function flushPostScoringBattleResultEvents(state: GameState): GameState {
   if (!state.abilityRuntime) return state;
   state.abilityRuntime.pendingPostBattleEvents ??= [];
   while ((state.abilityRuntime.pendingPostBattleEvents?.length ?? 0) > 0) {
+    if (hasPendingAbilityResolution(state)) break;
+    drainPostScoringWinObligations(state);
     if (hasPendingAbilityResolution(state)) break;
     const event = structuredClone(state.abilityRuntime.pendingPostBattleEvents![0]!);
     if (event.locationId === undefined && event.battlefieldId !== undefined) event.locationId = event.battlefieldId;

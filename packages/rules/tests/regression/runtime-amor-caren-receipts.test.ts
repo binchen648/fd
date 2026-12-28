@@ -250,3 +250,18 @@ it.each(['outside','arm-missing','declaration-missing','phase-event-forged','ear
   expect({seals:m.state.abilityRuntime!.rulerSealBindings,players:m.state.players,decision:m.state.abilityRuntime!.pendingDecision}).toEqual(before);
   expect(()=>restoreMatchSession(m.serializeSession(),auth)).toThrow();
 });
+it('consumes a native Golden Arrow reward using its actual awarded binding after signed restore',()=>{
+  const {m,id}=arrowMatch(); settleArrow(m);
+  const d=m.state.abilityRuntime!.pendingDecision!;
+  expect(d.context.abilityId).toBe(reward);
+  send(m,'p2',{type:'choose_target',decisionId:d.id,selectedIds:['p3']});
+  const b=m.state.abilityRuntime!.rulerSealBindings.find(b=>b.abilityId===reward&&b.sourceCardId===id)!;
+  expect(b).toBeDefined();
+  const resumed=restoreMatchSession(m.serializeSession(),auth);
+  lead(resumed,'p2','action');
+  expect(resumed.getPlayerView('p2').legalActions).toContainEqual(expect.objectContaining({type:'use_ruler_seal_binding',bindingId:b.id}));
+  expect(resumed.dispatchPlayerAction('p3',{type:'use_ruler_seal_binding',bindingId:b.id}).ok).toBe(false);
+  send(resumed,'p2',{type:'use_ruler_seal_binding',bindingId:b.id});
+  send(resumed,'p2',{type:'choose_target',decisionId:resumed.state.abilityRuntime!.pendingDecision!.id,selectedIds:['lock_movement']});
+  expect(resumed.state.abilityRuntime!.rulerSealBindings.find(x=>x.id===b.id)?.spent).toBe(true);
+});
