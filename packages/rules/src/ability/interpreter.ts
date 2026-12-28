@@ -157,7 +157,7 @@ import { isFouRescueDecision, validFouRescueHistory, validateFouRescueDecision }
 import { isRoundEndHandLimitDecision, validateRoundEndHandLimitDecision, validRoundEndHandLimitSelection } from './round-end-hand-limit';
 import { addManaTransactionRoundPower, acceptedManaTransactionAbilityAtSource, containsManaTransactionPrivilegedNode, isAcceptedManaTransactionAbility, isAcceptedOpponentManaOverflowDefeatAbility, isAcceptedGrantSameLocationOpponentsManaAbility, isAcceptedLoseAllManaRoundPowerAbility, isAcceptedSelfManaOverflowPowerCloseAbility, GRANT_SAME_LOCATION_OPPONENTS_MANA_EFFECT, LOSE_ALL_MANA_ROUND_POWER_EFFECT } from './mana-transaction-capability';
 import { containsDeckRecycleReplayGrowthPrivilegedNode, isAcceptedDeckRecycleReplayGrowthAbility, isAcceptedAutomaticRecycleKeepGainCounterAbility, isAcceptedSpendCounterIgnoreBattleLossAbility, isAcceptedDiscardBasicReplayCounterAbility, isAcceptedPhysicalCardReplayGrowthAbility, sourceReplayCostStep } from './deck-recycle-replay-growth-capability';
-import { type TemporaryAttack, effectiveCardDefinition, dissolveTemporaryAttacks, temporaryCopySource, isClosedTemporarySource, isTemporaryContinuationAnchor, dissolvedTemporarySource, hasTemporaryCopyTarget, hasOnlyRoundHandVisibilityLifecycle } from './temporary-attacks';
+import { type TemporaryAttack, effectiveCardDefinition, copiedSkillOriginal, dissolveTemporaryAttacks, temporaryCopySource, isClosedTemporarySource, isTemporaryContinuationAnchor, dissolvedTemporarySource, hasTemporaryCopyTarget, hasOnlyRoundHandVisibilityLifecycle } from './temporary-attacks';
 import { isCloseActiveControlledCardRequirement, isRoundPlayBonusEffect, optionalRoundPlays } from './round-play-bonus';
 import { GRIEF_CARD, RETURN_SILENCE, returnSilenceSeatKey, isReturnSilenceTransformRecorded, appendRoundEffectDefeat, settledDefeatWitness, effectDefeatedPlayerIds, hasEffectDefeat, immuneToEffectDefeat } from './effect-defeat';
 import { acceptedAkashaBaseAbility, akashaBaseSource, akashaPermanent, akashaTemporary, akashaHasAllVessels, akashaVesselDue, initializeAkashaVessel, placeAkashaInitialOverload, putAkashaOverload, queueAkashaVessel, resolveAkashaVessel, akashaLowManaSource, akashaVesselPassiveSource, hasAkashaSkillAura, akashaHasVessel, AKASHA_S1, AKASHA_S5, AKASHA_ORIGINAL, AKASHA_S2, AKASHA_MASTER, AKASHA_FINAL, AKASHA_CLIMAX } from './akasha-vessel-base';
@@ -2914,6 +2914,18 @@ const COPY_CHOICE = 'copy-opponent-skill-discard';
 const COPY_NOTICE = 'copied_phase_skill_opportunity';
 const STANCE_CHOICE = 'opponent-use-category';
 type CopyOffer = { id:string; round:number; sourceId:string; recipientId:string; originalId:string; definitionId:string; actorId:string };
+/** Publish only an already publicly exposed original definition, never its physical ID or receipt. */
+function publicCopiedSkillArt(s:GameState,physical:CardInstance):string|undefined {
+  const copy=copiedSkillOriginal(s,physical), r=s.abilityRuntime;
+  if(!copy||!r||!copy.receipt.triggerEventId||doEventsOfType(r.events,SKILL_COPY_CREATED).filter(e=>e.type===SKILL_COPY_CREATED&&e.cardInstanceId===physical.instanceId).length!==1)return;
+  const notices=doEventsOfType(r.events,COPY_NOTICE).filter(e=>e.type===COPY_NOTICE&&
+    e.triggerEventId===copy.receipt.triggerEventId&&e.playerId===physical.ownerPlayerId&&
+    e.sourceCardId===physical.generatedBy&&e.details?.originalDefinitionId===copy.original.id);
+  const notice=notices.length===1?notices[0]:undefined;
+  if(!notice?.cardInstanceId||!(r.cardExposureLedger??[]).some(e=>e.instanceId===notice.cardInstanceId&&
+    e.definitionId===copy.original.id&&e.scope==='public'))return;
+  return copy.original.id;
+}
 const copyHistoryKey=(recipient:string,id:string)=>'copied-skill-history:'+JSON.stringify([recipient,id]);
 const stanceUseKey=(recipient:string,id:string)=>'use-category-history:'+JSON.stringify([recipient,id]);
 
@@ -26532,6 +26544,7 @@ export function projectAbilityState(s: GameState, viewerId: string): AbilityPlay
     }
     const cardTokens = rawCardTokens.length ? rawCardTokens : undefined;
     const residualMeta = !hidden ? projectCardResidualMeta(s, c) : undefined;
+    const copiedSkillArtDefinitionId=!hidden&&isSkillCopyId(c.instanceId)&&(own||isPublic&&!audienceDark)?publicCopiedSkillArt(s,c):undefined;
     const seal = !hidden && (own || isPublic) ? r.pack.cards[c.definitionId] : undefined;
     const commandSpell = seal?.cardType === 'command_spell'
       ? { name: seal.name, rulesText: seal.abilities.map(a => a.printedClause).filter(Boolean).join('\n') } : undefined;
@@ -26560,6 +26573,7 @@ export function projectAbilityState(s: GameState, viewerId: string): AbilityPlay
       ...(usageStates.length ? { abilityUsageStates: usageStates } : {}),
       ...(ownerKnownExposure !== undefined ? { ownerKnownExposure } : {}),
       ...(!hidden && isSkillCopyId(c.instanceId) && definition(s,c.instanceId) ? {
+        ...(copiedSkillArtDefinitionId ? {copiedSkillArtDefinitionId} : {}),
         effectiveName:definition(s,c.instanceId)!.name,
         grantedRulesText:definition(s,c.instanceId)!.abilities.map(a=>a.printedClause).concat('每局游戏限一次').join('\n'),
       } : {}),

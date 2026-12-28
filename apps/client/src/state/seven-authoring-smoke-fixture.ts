@@ -27,6 +27,7 @@ import type {
   ServantDeckView,
 } from './playtest-fixture-loader';
 import { inspectableTemporaryAttack } from './temporary-attack-face';
+import { copiedSkillFace } from './copied-skill-face';
 import { resolveCardImageUrl, resolveEntityImageUrl, resolvePrintedAttackFace, withBaseAssetUrl, MOON_CELL_BACKGROUND_URL } from './fd-asset-registry';
 import { classifyCardPlay } from '@fd/rules/ability-interpreter';
 
@@ -583,6 +584,9 @@ export function projectSevenAuthoringSessionFixture(session: MatchSession, viewe
         ...(projectedCard.residual ? { residual: projectedCard.residual } : {}),
         ...(projectedCard.removedForCounterKey ? { removedForCounterKey: projectedCard.removedForCounterKey } : {}),
       });
+      Object.assign(cards[cards.length - 1]!,copiedSkillFace(projectedCard,Boolean(projectedCard.definitionId)&&
+        (projectedCard.ownerPlayerId===viewerId||!projectedCard.faceDown),projected.contentPack?.id===contentLibrary.pack.id &&
+        projected.contentPack.version===contentLibrary.pack.version && projected.contentPack.definitionHash===contentLibrary.rules.definitionHash));
       cards[cards.length - 1] = applyProjectedAttributes(cards[cards.length - 1]!, projectedCard);
     }
     if (publicNow) publicCardIds.push(cardState.instanceId);
