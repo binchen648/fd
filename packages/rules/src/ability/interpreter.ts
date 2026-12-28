@@ -87,7 +87,7 @@ import { groupLocation } from './moon-merge';
 import {moonEventEffectLocation} from './moon-event-locality';
 import { groupedAt } from './moon-merge';
 import { recordCommittedSkillCardUse, countCommittedSkillCards } from './round-skill-card-use';
-import { modeState, actionTurnProgress, writeActionTurn, extraAttackPlayAllowance, currentRoundMovementLogs } from './round-ledgers';
+import { modeState, initializeActionTurns, actionTurnProgress, writeActionTurn, extraAttackPlayAllowance, currentRoundMovementLogs } from './round-ledgers';
 export { initializeActionTurns, actionTurnProgress } from './round-ledgers';
 import { namedServantForMeltCopy } from './meltryllis-copy-origin';
 import { ALTERA, ALTERA_SWORD, ALTERA_TEAR, ALTERA_PLACEMENT, ALTERA_ORBITAL, civilizationRuin, hasCivilizationRuin, isAlteraTearCard, isAlteraPlacement, ALTERA_SKILL_IDS, isAlteraDiscountAbility, isAlteraDiscountModifier, alteraProtectsAttack, markCivilizationRuinBattlefield, drawCivilizationRuinCard } from './altera-tear';
@@ -14667,7 +14667,7 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
         delete cs.facedownActionUsesInCombat;
       }
       const ms = modeState(s);
-      delete ms.actionTurns;
+      if (ms.actionTurns !== undefined) initializeActionTurns(s);
       ms.terrainAssignments = {};
       const firstActiveSeat = s.players.filter(pl => pl.status === 'active').map(pl => pl.seat).sort((x, y) => x - y)[0] ?? 1;
       s.round = { roundNumber: curRound, activePhase: 'preparation', prioritySeat: firstActiveSeat };

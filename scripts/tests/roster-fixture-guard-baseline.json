@@ -3512,14 +3512,6 @@
     "baselineLine": 83
   },
   {
-    "file": "packages/rules/tests/regression/runtime-advance-group-play.test.ts",
-    "scope": "setup / session",
-    "category": "unfixed-roster",
-    "expression": "createMatchSession ( { seed : 20260907 } )",
-    "count": 1,
-    "baselineLine": 18
-  },
-  {
     "file": "packages/rules/tests/regression/runtime-albion-calamity.test.ts",
     "scope": "setup / session",
     "category": "unfixed-roster",
@@ -3606,14 +3598,6 @@
     "expression": "createMatchSession ( { startingMasterIds : referenceSevenMasters , ... cfg , seed : 20261208 , humanPlayerIds : seats , startingServantIds : [ hero , 'servant.diarmuid' , 'servant.anastasia' , 'servant.jaguarman' , 'servant.angra' , 'servant.enkidu' , 'servant.gil' ] , } )",
     "count": 1,
     "baselineLine": 15
-  },
-  {
-    "file": "packages/rules/tests/regression/runtime-cannon-round-bonus.test.ts",
-    "scope": "setup / session",
-    "category": "unfixed-roster",
-    "expression": "createMatchSession ( { seed : 20260907 } )",
-    "count": 1,
-    "baselineLine": 17
   },
   {
     "file": "packages/rules/tests/regression/runtime-carmilla-bloodbath.test.ts",
@@ -3966,14 +3950,6 @@
     "expression": "createMatchSession ( { eventPoolId : 'event-set.witch_on_the_holy_night' , seed , humanPlayerIds : [ 'p1' , 'p2' , 'p3' , 'p4' , 'p5' , 'p6' , 'p7' ] , ... auth } )",
     "count": 1,
     "baselineLine": 15
-  },
-  {
-    "file": "packages/rules/tests/regression/runtime-medea-location-consumer.test.ts",
-    "scope": "fixture / session",
-    "category": "unfixed-roster",
-    "expression": "createMatchSession ( { seed : 20260907 } )",
-    "count": 1,
-    "baselineLine": 14
   },
   {
     "file": "packages/rules/tests/regression/runtime-melusine-candidate-admission.test.ts",
@@ -4430,14 +4406,6 @@
     "expression": "new MatchSession ( options , false )",
     "count": 1,
     "baselineLine": 46
-  },
-  {
-    "file": "packages/rules/tests/regression/runtime-source-expiry-granted-retention.test.ts",
-    "scope": "explicit battlefield source-card closure is independent of modifier expiry / $name / session",
-    "category": "unfixed-roster",
-    "expression": "createMatchSession ( { seed : 72 , humanPlayerIds } )",
-    "count": 1,
-    "baselineLine": 123
   },
   {
     "file": "packages/rules/tests/regression/runtime-source-expiry-granted-retention.test.ts",
@@ -4950,22 +4918,6 @@
     "expression": "rules . createMatchSession ( { humanPlayerId : 'p1' , humanPlayerIds : [ 'p1' , 'p2' , 'p3' ] , restorePackKind : 'trusted_authoring_fixture' } )",
     "count": 1,
     "baselineLine": 28
-  },
-  {
-    "file": "packages/rules/tests/regression/valkyrie-commander-residue.test.ts",
-    "scope": "uses the complete compiled candidate for seven-seat startup, card source slots and standard restore / session",
-    "category": "partial-opening",
-    "expression": "afterKiritsuguSetup ( createMatchSession ( { seed : 20261205 , startingServantIds : [ VALKYRIE , 'servant.artoriac' , 'servant.drake' , 'servant.achilles' , 'servant.ereshkigal' , 'servant.tomoe' , 'servant.kintoki' ] , humanPlayerIds : [ 'p1' , 'p2' , 'p3' , 'p4' , 'p5' , 'p6' , 'p7' ] } ) )",
-    "count": 1,
-    "baselineLine": 90
-  },
-  {
-    "file": "packages/rules/tests/regression/valkyrie-commander-residue.test.ts",
-    "scope": "uses the complete compiled candidate for seven-seat startup, card source slots and standard restore / session",
-    "category": "unfixed-roster",
-    "expression": "createMatchSession ( { seed : 20261205 , startingServantIds : [ VALKYRIE , 'servant.artoriac' , 'servant.drake' , 'servant.achilles' , 'servant.ereshkigal' , 'servant.tomoe' , 'servant.kintoki' ] , humanPlayerIds : [ 'p1' , 'p2' , 'p3' , 'p4' , 'p5' , 'p6' , 'p7' ] } )",
-    "count": 1,
-    "baselineLine": 90
   },
   {
     "file": "packages/rules/tests/regression/valkyrie-hildr-authoring.test.ts",
