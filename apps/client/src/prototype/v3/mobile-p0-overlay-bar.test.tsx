@@ -11,12 +11,34 @@ function setMobileViewport(width = 852, height = 393) {
   Object.defineProperty(window, 'visualViewport', { configurable: true, writable: true, value: undefined });
 }
 
+const FIXED_MASTER_IDS = [
+  'master.waver',
+  'master.shirou-emiya',
+  'master.sieg',
+  'master.celenike',
+  'master.amakusa',
+  'master.maiya',
+  'master.peperoncino',
+];
+
+const FIXED_SERVANT_IDS = [
+  'servant.sitonai',
+  'servant.saber',
+  'servant.drake',
+  'servant.diarmuid',
+  'servant.amakusa',
+  'servant.shuten',
+  'servant.kagetora',
+];
+
 function makeRoomProjection(revision = 10): MatchRoomProjection {
   const room = createMatchRoom({
     roomId: 'ROOM-MOBILE-P0',
     hostClientId: 'host',
     hostName: '房主',
     seed: 20261228,
+    startingMasterIds: FIXED_MASTER_IDS,
+    startingServantIds: FIXED_SERVANT_IDS,
   });
   room.selectSeat('host', 1);
   room.manageBotSeat('host', 'fill_all');
