@@ -79,3 +79,8 @@ export function committedFaceUpAttackPlayIndex(s:GameState,source:Pick<CardInsta
 export function hasCommittedFaceUpAttackPlayFact(s:GameState,source:CardInstance):boolean {
   return committedFaceUpAttackPlayIndex(s,source,source.controllerPlayerId)!==undefined;
 }
+
+/** A player's requested play mode, not a card's current rules or audience state. */
+export function isFaceDownPlayIntent(intent:{faceDown?:boolean}):boolean {
+  return intent.faceDown===true;
+}

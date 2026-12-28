@@ -18,6 +18,7 @@ export interface ProjectedExposedIntelCard {
   cost?: number | string;
   /** Authoritative mana cost computed by Runtime (takes precedence over printed cost when present). */
   currentManaCost?: number | null;
+  cremationAdditionalManaCost?: number;
   power?: number | string;
 }
 import compiledLibrary from '../../../../data/generated/fd-playtest-v1.content-library.json';
@@ -81,6 +82,7 @@ export interface InspectableCard {
   cost?: number | string;
   /** Authoritative mana cost computed by Runtime (takes precedence over printed cost when present). */
   currentManaCost?: number | null;
+  cremationAdditionalManaCost?: number;
   power?: number | string;
   /** Current value and ordered explanation from Runtime; printed power stays separate. */
   currentPower?: number;
@@ -261,7 +263,7 @@ export interface PlaytestClientFixture {
     masterSpecialDeck?: MasterSpecialDeckView;
     hand: string[];
     stagedAttackArea?: string[];
-    stagedAttackEntries?: Array<{ cardInstanceId: string; faceDown: boolean; slotKind?: 'ordinary' | 'additional' }>;
+    stagedAttackEntries?: Array<{ cardInstanceId: string; faceDown: boolean; slotKind?: 'ordinary' | 'additional'; cremationMode?: 'additional' }>;
     attackArea?: string[];
     discard?: string[];
     skills: string[];

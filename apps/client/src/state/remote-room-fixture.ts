@@ -149,6 +149,7 @@ function inspectableFromProjection(card: NonNullable<MatchRoomProjection['match'
     ].filter(Boolean).join('\n') || '此版本未提供卡牌说明。' : '暗置信息，仅后端持有。',
     revealPolicy: privateCard ? '仅本人可见' : grantedPeek ? '仅获授权的玩家可见' : '公开或暗置投影',
     ...(!seal && card.currentManaCost !== undefined ? { currentManaCost: card.currentManaCost } : {}),
+    ...(visible && card.ownerPlayerId===viewerId && card.cremationAdditionalManaCost!==undefined ? {cremationAdditionalManaCost:card.cremationAdditionalManaCost} : {}),
     ...(visible && !seal && card.currentPower !== undefined ? {
       currentPower: card.currentPower,
       ...(card.powerBreakdown?.length ? { powerBreakdown: card.powerBreakdown } : {}),
@@ -515,7 +516,7 @@ export function projectRemoteRoomFixture(
       })(),
       hand: match.view.cards.filter((card) => card.ownerPlayerId === viewerId && card.zone === 'hand').map((card) => card.instanceId),
       stagedAttackArea: match.view.stagedAttacks?.find((entry) => entry.playerId === viewerId)?.cards.map((card) => card.cardInstanceId) ?? [],
-      stagedAttackEntries: match.view.stagedAttacks?.find((entry) => entry.playerId === viewerId)?.cards.map((card) => ({ cardInstanceId: card.cardInstanceId, faceDown: Boolean(card.faceDown), ...(card.slotKind ? { slotKind: card.slotKind } : {}) })) ?? [],
+      stagedAttackEntries: match.view.stagedAttacks?.find((entry) => entry.playerId === viewerId)?.cards.map((card) => ({ cardInstanceId: card.cardInstanceId, faceDown: Boolean(card.faceDown), ...(card.slotKind ? { slotKind: card.slotKind } : {}), ...(card.cremationMode ? {cremationMode:card.cremationMode}:{}) })) ?? [],
       attackArea: attackIds(match.view.cards, viewerId),
       discard: match.view.cards.filter((card) => card.ownerPlayerId === viewerId && card.zone === 'discard').map((card) => card.instanceId),
       skills: [

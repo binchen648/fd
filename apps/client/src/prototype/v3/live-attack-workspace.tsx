@@ -27,7 +27,8 @@ export function resolveCardStageActions(
   const chooseForFace = (faceDown: boolean) => {
     const options = choices.filter(action => isFaceDownAction(action) === faceDown);
     // Shortcut gestures stage first; the explicit menu still offers direct play.
-    return options.find(({ backendCommand }) => backendCommand?.type === 'stage_attack_card') ?? options[0];
+    const ordinary=options.filter(a=>a.backendCommand?.type!=='stage_attack_card'||a.backendCommand.cremationMode!=='additional');
+    return ordinary.find(({ backendCommand }) => backendCommand?.type === 'stage_attack_card') ?? ordinary[0] ?? options[0];
   };
   const faceUp = chooseForFace(false);
   const faceDown = chooseForFace(true);
@@ -61,14 +62,21 @@ export function V3MasterAttackCards({ cards, actions, onDispatch, onInspect }: {
   if (!cards.length) return null;
   return <div className="v3-master-attack-cards" aria-label="御主可打出技能牌">
     {cards.map(card => {
-      const { faceUp, faceDown, hasDualMode } = resolveCardStageActions(actions, card.instanceId);
+      const { choices,faceUp, faceDown, hasDualMode } = resolveCardStageActions(actions, card.instanceId);
+      const cremationExtra=choices.find(a=>a.backendCommand?.type==='stage_attack_card'&&a.backendCommand.cremationMode==='additional');
+      const ordinaryCremation=choices.find(a=>a.backendCommand?.type==='stage_attack_card'&&!a.backendCommand.cremationMode&&!a.backendCommand.faceDown);
       const singleAction = faceUp ?? faceDown;
       return <div className="v3-master-attack-card" key={card.instanceId}>
         <button type="button" className="v3-master-attack-card__inspect" aria-label={`查看御主技能 ${card.name}`} onClick={() => onInspect(card)}>
           {card.imageUrl && <FdImage src={card.imageUrl} alt="" />}
           <span>{card.name}<small>{card.cost !== undefined ? `费 ${card.cost}` : ''}{card.power !== undefined ? ` · 威 ${card.power}` : ''}</small></span>
         </button>
-        {hasDualMode ? (
+        {cremationExtra ? (
+          <div className='v3-master-attack-card__dual'>
+            {ordinaryCremation&&<button type='button' className='v3-wb-btn is-secondary' onClick={()=>onDispatch(ordinaryCremation)}>{`\u666e\u901a ${card.name} (${card.currentManaCost??1} \u9b54)`}</button>}
+            <button type='button' className='v3-wb-btn is-secondary' onClick={()=>onDispatch(cremationExtra)}>{`\u8ffd\u52a0 ${card.name} (${card.cremationAdditionalManaCost??3} \u9b54)`}</button>
+          </div>
+        ) : hasDualMode ? (
           <div className="v3-master-attack-card__dual">
             <button type="button" className="v3-wb-btn is-secondary" onClick={() => faceUp && onDispatch(faceUp)}>
               明置 {card.name}
