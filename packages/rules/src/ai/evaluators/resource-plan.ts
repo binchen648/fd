@@ -21,7 +21,7 @@ function portfolio(ctx: Context) {
         !['hand','skill'].includes(card.zone) || card.requiredAdditionalPlay || d?.playKind !== 'attack' ||
         d.destinationZone !== 'attack_area' || card.currentPower == null || card.currentManaCost == null ||
         !Number.isFinite(card.currentPower) || !Number.isFinite(card.currentManaCost) || card.currentManaCost < 0) return [];
-    return [{ zone: card.zone, power: card.currentPower + situationBonus(ctx, card, ctx.self.locationId),
+    return [{ definitionId:card.definitionId, zone: card.zone, power: card.currentPower + situationBonus(ctx, card, ctx.self.locationId),
       cost: card.currentManaCost, reason: d.reasonCode }];
   });
 }
@@ -94,7 +94,16 @@ export function evaluateResourceAbility(ctx: Context, action: ActivateAbilityAct
     if (self.mana < 1 || stock < 1 || self.handCount >= 4) return skip();
     const attacks = portfolio(ctx);
     const hand = attacks.filter(c=>c.zone==='hand' && c.cost <= self.mana);
-    const need = Math.max(0, 2 - self.handCount) * 2.6 +
+    const paired=input.ownMaster?.id===self.masterCardId &&
+      input.ownMaster.sources.draw?.includes(action.abilityId) ? input.ownServant : undefined;
+    // Preserve a known skill option if drawing would cost its threshold.
+    // Empty hands still need a regular attack. Do not assume the draw result.
+    const gateAtRisk=self.mana===8 && attacks.some(c=>c.zone==='skill' && c.power>=4 && c.cost<=8 &&
+      c.definitionId && paired?.sources.eightManaAttack?.includes(c.definitionId));
+    if (gateAtRisk && maxPower(hand)>=4) return skip();
+    const seekOriginal=paired?.tags.includes('copy') && self.mana>8 && stock>=2 &&
+      self.handCount===2 && hand.length===2 && maxPower(hand)<=3;
+    const need = (seekOriginal?0.75:0) + Math.max(0, 2 - self.handCount) * 2.6 +
       (self.handCount <= 2 ? 1.4 : 0) + (hand.length > 0 && maxPower(hand) < 3 ? 0.8 : 0);
     const gate = self.mana === 8 && attacks.some(c=>c.zone==='skill' && c.power >= 4 && c.cost <= 8);
     const price = (ctx.climax ? 0.45 : 0.95) * weights.manaConservation +
@@ -109,7 +118,10 @@ export function evaluateResourceAbility(ctx: Context, action: ActivateAbilityAct
     const attacks = portfolio(ctx);
     const lost = attacks.filter(c => c.zone === 'hand' && c.cost <= self.mana)
       .map(c=>Math.max(0,c.power)).sort((a,b)=>b-a).slice(0,2).reduce((a,b)=>a+b,0);
-    const unlocked = maxPower(attacks.filter(c=>c.zone==='skill' && c.cost <= self.mana + gain));
+    const paired=input.ownMaster?.id===self.masterCardId &&
+      input.ownMaster.sources.handConversion?.includes(action.abilityId) ? input.ownServant : undefined;
+    const unlocked = maxPower(attacks.filter(c=>c.zone==='skill' && c.cost <= self.mana + gain &&
+      (!paired || c.cost>self.mana || (c.definitionId && paired.sources.eightManaAttack?.includes(c.definitionId)))));
     // Conversion empties the entire hand, not just the weakest card. Only buy through
     // the gate if an actual known skill justifies leaving with no normal hand.
     return self.handCount <= 2 && lost <= 4 && unlocked >= Math.max(5, lost + 3)

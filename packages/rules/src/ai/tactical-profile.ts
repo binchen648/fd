@@ -1,0 +1,110 @@
+import type { AuthoringCard, ExecutableCharacterDefinition, RuleNode } from '../ability/types';
+
+export type Tactic = 'scoring'|'mana'|'draw'|'defeat'|'ambush'|'copy'|'mobility'|'growth'|'burst'|'extraAttack'
+  |'waiver'|'forcedDeploy'|'attackDiscount'|'independentDraw'|'handConversion'|'protection'
+  |'sealTiming'|'control'|'terrain'|'power'|'provision'|'sealRecovery'|'movementLock'
+  |'training'|'deckSetup'|'attachment'|'manaSpend'|'battery'|'gemStock'|'linkedRole'|'tuning'|'startingMana'|'specialDeck'|'eightManaAttack';
+export interface TacticalProfile {
+  readonly id:string;
+  readonly class:string;
+  readonly tags:readonly Tactic[];
+  readonly sources:Partial<Record<Tactic,readonly string[]>>;
+}
+
+const nodes=(value:unknown):RuleNode[]=>Array.isArray(value)
+  ? value.filter((x):x is RuleNode=>!!x && typeof x==='object' && !Array.isArray(x)) : [];
+
+const masterMechanics:ReadonlyMap<unknown,Tactic>=new Map<string,Tactic>([
+  ['replace_card_in_deck','deckSetup'],['bloodlust_track_controller_mana_spend','manaSpend'],['linked_role_initialize','linkedRole'],
+  ['battery_access_marker','battery'],['permanent_returned_skill_tuning','tuning'],
+  ['bind_training_cover','training'],['attach_card_to_player_attack','attachment'],
+  ['arm_movement_competition_suppression','control'],
+]);
+
+// Describe possible mechanics, never legal availability or guaranteed gains.
+// Only follow effect lists, never costs, printed prose, or arbitrary object keys.
+export function buildTacticalProfile(character:ExecutableCharacterDefinition,
+  cards:Readonly<Record<string,AuthoringCard>>):TacticalProfile {
+  const sources:Partial<Record<Tactic,string[]>>={};
+  const mark=(tag:Tactic,id:string)=>{
+    const entries=sources[tag]??=[];
+    if (!entries.includes(id)) entries.push(id);
+  };
+  for (const key of character.cardIds) {
+    const card=cards[key];
+    if (!card || character.excludedCards?.some(x=>x.id===key) || card.ascensionSkill) continue;
+    if (character.kind==='master' && (!('initialZone' in card) || card.initialZone!=='skill')) {
+      // Off-board packages describe the starting configuration only.
+      if (card.initialPlacement==='outside_game' && card.cardType==='master_skill') mark('specialDeck',key);
+      continue;
+    }
+    if (character.kind==='servant' && card.playRequirements.some(r=>r.type==='skill_zone_mana_at_least' && r.value===8)
+        && !card.abilities.some(a=>a.ruleModifiers.some(m=>m.rule==='skill_zone_mana_requirement' && m.operation==='ignore'))) {
+      mark('eightManaAttack',key);
+    }
+    if (typeof card.cardFace.basePower==='number' && card.cardFace.basePower>=6) mark('burst',key);
+    for (const ability of card.abilities) {
+      const {id}=ability;
+      if (character.kind==='master') {
+        if (id.startsWith('command-spell.')) continue;
+        for (const m of ability.ruleModifiers) {
+          const scope=m.scope as RuleNode|undefined;
+          if (m.rule==='command_spell_phase') mark('sealTiming',id);
+          if (m.rule==='deployment.requirement' && m.operation==='require') mark('forcedDeploy',id);
+          if (scope?.subject!=='controller' || scope.object) continue;
+          if (m.rule==='skill_zone_mana_requirement' && m.operation==='ignore') mark('waiver',id);
+          if (m.rule==='opponent_ability_effects' && m.operation==='ignore') mark('protection',id);
+          if (m.rule==='card.manaCost' && m.operation==='add' && m.value===-1 &&
+              nodes(scope.constraints).some(c=>c.type==='is_attack')) mark('attackDiscount',id);
+        }
+      }
+      const visit=(effects:RuleNode[])=>{
+        for (const e of effects) {
+          const self=[e.player,e.owner,e.target,e.targetRef].every(x=>x===undefined||x==='controller'||x==='self');
+          if (e.type==='branch') {
+            for (const branch of nodes(e.branches)) visit(nodes(branch.then ?? branch.else));
+          }
+          if (character.kind==='master' && e.type) {
+            const modifier=e.modifier as RuleNode|undefined;
+            if (e.type==='create_modifier' && modifier?.type==='power_bonus' && modifier.operation==='add' &&
+                modifier.aggregate==='total' && (modifier.scope as RuleNode)?.subject==='controller' &&
+                typeof modifier.amount==='number' && modifier.amount>0) mark('power',id);
+            const mechanic=masterMechanics.get(e.type);
+            if (mechanic) mark(mechanic,id);
+            if (e.type==='record_master_directive' && e.directive==='rin_native_opening_gem_stock') mark('gemStock',id);
+            if (e.type==='create_modifier' && (e.modifier as RuleNode)?.type==='terrain_bonus') mark('terrain',id);
+            if (e.type==='create_card' && (e.to as RuleNode)?.zone==='deck') mark('deckSetup',id);
+            if (self && e.type==='set_mana' && ability.activation.trigger==='game_start') mark('startingMana',id);
+            if (e.type==='install_rule_override') {
+              if (self && e.rule==='extra_attack_play_allowance_if_mana_at_least') mark('extraAttack',id);
+              if (self && e.rule==='lock_controller_movement_in_own_action_and_combat') mark('movementLock',id);
+            }
+            if (self && e.type==='adjust_mana' && (e.amount as RuleNode)?.var==='discarded_cards' &&
+                effects.some(x=>x.type==='move_all_remaining' && x.from==='hand' && x.resultVar==='discarded_cards')) mark('handConversion',id);
+            if (self && e.type==='adjust_command_seals' && typeof e.amount==='number' && e.amount>0) mark('sealRecovery',id);
+            if (e.type==='draw_from_independent_deck'||e.type==='definition_side_deck_mana_draw_rule') mark('independentDraw',id);
+            if (e.type==='provision_skill_cards'||e.type==='provision_definition_skill') mark('provision',id);
+            if (e.type==='inspect_target_hand_optional_return_one_to_owner_deck'||e.type==='battle_wither_apply_to_winners') mark('control',id);
+            if (e.type==='persistent_location_terrain_replace_increment'||e.type==='unclaimed_battlefield_terrain_bonus') mark('terrain',id);
+            if (e.type==='soul_drag_power_bonus'||e.type==='vessel_cycle_double_paid_active_definition_power') mark('power',id);
+            if (e.type==='multi_presence_mirror_move') mark('mobility',id);
+          }
+          if (self && typeof e.amount==='number' && e.amount>0) {
+            if (e.type==='adjust_victory_points') mark('scoring',id);
+            if (e.type==='adjust_mana') mark('mana',id);
+          }
+          if (self && e.type==='draw_cards' && typeof e.count==='number' && e.count>0) mark('draw',id);
+          if (self && e.type==='move_player') mark('mobility',id);
+          if (e.type==='apply_defeat_status' && ability.targets.some(t=>t.id===e.targetRef &&
+              t.type==='player' && typeof t.selector==='string' && /opponent|players_at_same_battlefield/.test(t.selector))) mark('defeat',id);
+          if (e.type==='defeat_highest_power_opponents') mark('ambush',id);
+          if (e.type==='copy_temporary_attack') mark('copy',id);
+          if (e.type==='claim_unowned_wheel') mark('growth',id);
+          if (e.type==='create_temporary_attack' && self) mark('extraAttack',id);
+        }
+      };
+      visit(ability.effects);
+    }
+  }
+  return {id:character.id,class:character.class??(character.kind==='master'?'Master':'Servant'),tags:Object.keys(sources) as Tactic[],sources};
+}
