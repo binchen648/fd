@@ -100,6 +100,15 @@ describe('useMobileLongPressInspect (P1)', () => {
     firePointer(btn, 'pointerup', { pointerId: 4, pointerType: 'touch' });
     fireEvent.click(btn);
     expect(onClickAction).toHaveBeenCalledTimes(2);
+
+    // Even if the user holds the finger down for 2000ms (well past 450ms) before releasing,
+    // click suppression remains bound to the gesture and MUST still suppress the trailing click.
+    firePointer(btn, 'pointerdown', { pointerId: 5, pointerType: 'touch', clientX: 100, clientY: 100 });
+    act(() => vi.advanceTimersByTime(2000));
+    expect(onInspect).toHaveBeenCalledTimes(3);
+    firePointer(btn, 'pointerup', { pointerId: 5, pointerType: 'touch' });
+    fireEvent.click(btn);
+    expect(onClickAction).toHaveBeenCalledTimes(2);
   });
 
   it('cancels long-press on >10px pointer move, multi-touch, pointercancel, scroll, and resize', () => {

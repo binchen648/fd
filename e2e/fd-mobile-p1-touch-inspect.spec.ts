@@ -1,13 +1,15 @@
 import { test, expect } from '@playwright/test';
 
+test.use({ hasTouch: true });
+
 /**
- * P1 Mobile Safe Touch & Inspector Separation real-browser E2E (852x393):
- * 1. Single tap on a hand card opens the true-viewport MobileOverlayRoot focus action sheet
+ * P1 Mobile Safe Touch & Inspector Separation real-browser E2E (852x393, hasTouch: true):
+ * 1. Real touch tap on a hand card opens the true-viewport MobileOverlayRoot focus action sheet
  *    (>=44x44 buttons, elementFromPoint hit-tested) without immediately staging or sending commands.
  * 2. Tapping "检视卡牌" opens the full-viewport split V3CardInspector inside MobileOverlayRoot
  *    with scrollable rules text and a fixed >=44x44 close button not occluded by the ⋯ menu.
  * 3. Long-pressing (>=450ms) a hand card opens V3CardInspector and suppresses the trailing click.
- * 4. Tapping an explicit play button inside the focus sheet stages the card and opens the action bar.
+ * 4. Real touch tap on hand card -> mandatory explicit play button -> stages the card cleanly.
  */
 test('P1 mobile touch-to-focus, 450ms long-press inspect suppressing click, and full-viewport inspector (852x393)', async ({
   page,
@@ -74,8 +76,8 @@ test('P1 mobile touch-to-focus, 450ms long-press inspect suppressing click, and 
     .first();
   await expect(handCard).toBeVisible({ timeout: 15_000 });
 
-  // 1. Single tap on hand card -> opens MobileOverlayRoot focus sheet (0 commands, NOT staged)
-  await handCard.click();
+  // 1. Real touch tap on hand card -> opens MobileOverlayRoot focus sheet (0 commands, NOT staged)
+  await handCard.tap();
   const sheet = page.getByTestId('mobile-hand-action-sheet');
   await expect(sheet).toBeVisible();
   await expect(page.getByTestId('mobile-action-confirm-staged')).toBeHidden();
@@ -145,13 +147,12 @@ test('P1 mobile touch-to-focus, 450ms long-press inspect suppressing click, and 
   await closeBtn.click();
   await expect(inspector).toBeHidden();
 
-  // 4. Tap hand card -> tap explicit play button -> stages the card cleanly (opens cancel-staged in MobileOverlayRoot bar)
-  await handCard.click();
+  // 4. Real touch tap on hand card -> mandatory explicit play button -> stages the card cleanly (opens cancel-staged in MobileOverlayRoot bar)
+  await handCard.tap();
   await expect(sheet).toBeVisible();
   const playBtn = page.getByTestId('mobile-hand-action-play').first();
-  if (await playBtn.isVisible().catch(() => false)) {
-    await playBtn.click();
-    await expect(sheet).toBeHidden();
-    await expect(page.getByTestId('mobile-action-cancel-staged')).toBeVisible({ timeout: 5_000 });
-  }
+  await expect(playBtn).toBeVisible();
+  await playBtn.tap();
+  await expect(sheet).toBeHidden();
+  await expect(page.getByTestId('mobile-action-cancel-staged')).toBeVisible({ timeout: 5_000 });
 });

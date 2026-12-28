@@ -165,7 +165,7 @@ describe('P1 Mobile Safe Touch, Long-Press Inspect & Full-Viewport Inspector', (
     expect(send).not.toHaveBeenCalled();
   });
 
-  it('mobile long-press on a skill card action button opens inspect and suppresses trailing click (0 dispatches)', () => {
+  it('mobile long-press on a skill card action button held for 2s opens inspect and suppresses trailing click (0 dispatches)', () => {
     vi.useFakeTimers();
     setViewport(852, 393);
     const onInspectCard = vi.fn();
@@ -213,13 +213,14 @@ describe('P1 Mobile Safe Touch, Long-Press Inspect & Full-Viewport Inspector', (
     Object.defineProperty(pd, 'pointerType', { value: 'touch' });
     fireEvent(actBtn, pd);
 
+    // Hold for 2 full seconds (well past 450ms + previous 800ms window) before releasing
     act(() => {
-      vi.advanceTimersByTime(MOBILE_LONG_PRESS_MS + 20);
+      vi.advanceTimersByTime(2000);
     });
     expect(onInspectCard).toHaveBeenCalledTimes(1);
     expect(onInspectCard).toHaveBeenCalledWith(skillCard);
 
-    // Trailing pointerup + synthesized click on the action button MUST be suppressed
+    // Trailing pointerup + synthesized click on the action button MUST still be suppressed (0 commands)
     const pu = new MouseEvent('pointerup', { bubbles: true, cancelable: true, clientX: 120, clientY: 120, button: 0 });
     Object.defineProperty(pu, 'pointerId', { value: 1 });
     Object.defineProperty(pu, 'pointerType', { value: 'touch' });

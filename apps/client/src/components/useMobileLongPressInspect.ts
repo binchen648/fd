@@ -2,7 +2,6 @@ import { useCallback, useEffect, useRef } from 'react';
 
 export const MOBILE_LONG_PRESS_MS = 450;
 export const MOBILE_LONG_PRESS_MOVE_TOLERANCE_PX = 10;
-const CLICK_SUPPRESS_WINDOW_MS = 800;
 
 interface ActivePress<T> {
   pointerId: number;
@@ -52,7 +51,12 @@ export function useMobileLongPressInspect<T>({
 }): MobileLongPressController<T> {
   const activePressRef = useRef<ActivePress<T> | null>(null);
   const activePointerIdsRef = useRef<Set<number>>(new Set());
-  const suppressUntilRef = useRef<number>(0);
+  /**
+   * Gesture-bound click suppression: armed when a long-press fires and stays armed
+   * regardless of how long the user keeps holding the finger down, until either
+   * (a) the trailing synthesized click is consumed, or (b) a new independent pointerdown starts.
+   */
+  const suppressNextClickRef = useRef<boolean>(false);
   const onInspectRef = useRef(onInspect);
   onInspectRef.current = onInspect;
 
@@ -68,6 +72,7 @@ export function useMobileLongPressInspect<T>({
     if (!enabled) {
       cancel();
       activePointerIdsRef.current.clear();
+      suppressNextClickRef.current = false;
       return undefined;
     }
     const handleAbort = () => {
@@ -92,7 +97,7 @@ export function useMobileLongPressInspect<T>({
       // Starting a brand-new pointer gesture clears any unconsumed click-suppression
       // flag left over from a prior long-press (e.g. when the inspector backdrop
       // covered the card before pointerup so no trailing click was synthesized).
-      suppressUntilRef.current = 0;
+      suppressNextClickRef.current = false;
       activePointerIdsRef.current.add(event.pointerId);
       // Multi-touch (pinch/two-finger gesture) must immediately abort long-press
       if (activePointerIdsRef.current.size > 1) {
@@ -106,7 +111,7 @@ export function useMobileLongPressInspect<T>({
       const timerId = window.setTimeout(() => {
         if (activePressRef.current?.pointerId !== pointerId) return;
         activePressRef.current = null;
-        suppressUntilRef.current = Date.now() + CLICK_SUPPRESS_WINDOW_MS;
+        suppressNextClickRef.current = true;
         onInspectRef.current(payload);
       }, delayMs);
       activePressRef.current = { pointerId, startX, startY, payload, timerId };
@@ -146,10 +151,9 @@ export function useMobileLongPressInspect<T>({
   );
 
   const consumeSuppressedClick = useCallback(() => {
-    if (suppressUntilRef.current === 0) return false;
-    const shouldSuppress = Date.now() <= suppressUntilRef.current;
-    suppressUntilRef.current = 0;
-    return shouldSuppress;
+    if (!suppressNextClickRef.current) return false;
+    suppressNextClickRef.current = false;
+    return true;
   }, []);
 
   return {
