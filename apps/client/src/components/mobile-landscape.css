@@ -722,3 +722,316 @@
   -webkit-overflow-scrolling: touch;
   scrollbar-width: thin;
 }
+
+/* ==========================================================================
+   P2-A: Native 1:1 Responsive Mobile Tabletop Layout (No transform: scale)
+   Scoped strictly to .v3-table-root[data-mobile-native-layout="true"]
+   so desktop layout remains 100% untouched.
+   ========================================================================== */
+
+.v3-table-root[data-mobile-native-layout='true'] {
+  width: 100% !important;
+  height: 100% !important;
+  min-height: 100% !important;
+  max-height: 100% !important;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding-left: env(safe-area-inset-left);
+  padding-right: env(safe-area-inset-right);
+  box-sizing: border-box;
+}
+
+/* Hide desktop runtime micro-toolbar on mobile; controls live in P0 ⋯ menu */
+.v3-table-root[data-mobile-native-layout='true'] .v3-proto-switcher {
+  display: none !important;
+}
+
+/* Compact top HUD bar with right clearance for the 44x44 ⋯ menu button */
+.v3-table-root[data-mobile-native-layout='true'] .v3-top-bar {
+  flex: 0 0 auto;
+  min-height: 46px;
+  padding: 4px max(58px, calc(env(safe-area-inset-right) + 52px)) 4px 6px;
+  gap: 6px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+}
+
+.v3-table-root[data-mobile-native-layout='true'] .v3-top-bar::-webkit-scrollbar {
+  display: none;
+}
+
+.v3-table-root[data-mobile-native-layout='true'] .v3-opp-strip {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+  gap: 4px;
+}
+
+.v3-table-root[data-mobile-native-layout='true'] .v3-opp-capsule {
+  flex: 0 0 auto;
+  min-width: 108px;
+}
+
+/* Center dynamic battlefield: adapts cleanly to 4, 5 (Moon Holy Grail), or N locations */
+.v3-table-root[data-mobile-native-layout='true'] .v3-battlefield-stage {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow-x: auto;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  padding: 4px 6px;
+}
+
+.v3-table-root[data-mobile-native-layout='true'] .v3-ground-row {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: stretch;
+  gap: 6px;
+  min-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: thin;
+}
+
+.v3-table-root[data-mobile-native-layout='true'] .v3-loc-card {
+  flex: 1 0 156px;
+  min-width: 156px;
+}
+
+.v3-table-root[data-mobile-native-layout='true'] .v3-live-moon-row {
+  display: flex;
+  justify-content: center;
+  margin-bottom: 6px;
+}
+
+.v3-table-root[data-mobile-native-layout='true'] .v3-live-moon-row .v3-loc-card {
+  flex: 0 1 260px;
+  min-width: 180px;
+}
+
+.v3-table-root[data-mobile-native-layout='true'] .v3-location-card__deploy-btn {
+  min-height: 44px;
+  padding: 6px 12px;
+  font-size: 13px;
+}
+
+/* Right log/ability panel becomes an on-demand drawer (never permanently squeezes map) */
+.v3-table-root[data-mobile-native-layout='true'] .v3-right-log {
+  display: none;
+}
+
+.v3-table-root[data-mobile-native-layout='true'][data-mobile-dock-tab='log'] .v3-right-log {
+  display: flex;
+  position: fixed;
+  left: max(8px, env(safe-area-inset-left));
+  right: max(8px, env(safe-area-inset-right));
+  top: max(52px, calc(env(safe-area-inset-top) + 48px));
+  bottom: max(56px, calc(env(safe-area-inset-bottom) + 52px));
+  width: auto !important;
+  max-width: none !important;
+  z-index: var(--v3-z-popover, 75);
+  border-radius: 12px;
+  overflow: hidden;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.72);
+}
+
+/* Bottom tabbed mobile dock */
+.v3-table-root[data-mobile-native-layout='true'] .v3-bottom-dock {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 4px 6px max(4px, env(safe-area-inset-bottom)) 6px;
+  max-height: 44dvh;
+  overflow: hidden;
+}
+
+.fd-mobile-dock-tabs {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+  flex: 0 0 auto;
+}
+
+.fd-mobile-dock-tabs::-webkit-scrollbar {
+  display: none;
+}
+
+.fd-mobile-dock-tab {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: 10px;
+  border: 1px solid rgba(228, 186, 96, 0.34);
+  background: rgba(16, 22, 38, 0.92);
+  color: #d9cfa8;
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.fd-mobile-dock-tab.is-active {
+  border-color: #f4d389;
+  background: rgba(44, 54, 84, 0.96);
+  color: #fff3d1;
+}
+
+.fd-mobile-dock-tab.is-quick-action {
+  margin-left: auto;
+  border-color: #f6dc9c;
+  background: linear-gradient(180deg, #d7b269 0%, #9b7332 100%);
+  color: #120d05;
+}
+
+/* Show only the active mobile dock column so each workspace has full width */
+.v3-table-root[data-mobile-native-layout='true'] .v3-f05d-bottom-shell {
+  display: flex;
+  flex-direction: row;
+  grid-template-columns: none !important;
+  gap: 8px;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.v3-table-root[data-mobile-native-layout='true'][data-mobile-dock-tab='hand'] [data-f05d-col='master-core'],
+.v3-table-root[data-mobile-native-layout='true'][data-mobile-dock-tab='hand'] [data-f05d-col='staging-action'],
+.v3-table-root[data-mobile-native-layout='true'][data-mobile-dock-tab='hand'] [data-f05d-col='skill-grid'] {
+  display: none !important;
+}
+
+.v3-table-root[data-mobile-native-layout='true'][data-mobile-dock-tab='hand'] [data-f05d-col='central'] {
+  flex: 1 1 100%;
+  min-width: 0;
+}
+
+.v3-table-root[data-mobile-native-layout='true'][data-mobile-dock-tab='skills'] [data-f05d-col='master-core'],
+.v3-table-root[data-mobile-native-layout='true'][data-mobile-dock-tab='skills'] [data-f05d-col='staging-action'],
+.v3-table-root[data-mobile-native-layout='true'][data-mobile-dock-tab='skills'] [data-f05d-col='central'] {
+  display: none !important;
+}
+
+.v3-table-root[data-mobile-native-layout='true'][data-mobile-dock-tab='skills'] [data-f05d-col='skill-grid'] {
+  flex: 1 1 100%;
+  min-width: 0;
+}
+
+.v3-table-root[data-mobile-native-layout='true'][data-mobile-dock-tab='master'] [data-f05d-col='central'],
+.v3-table-root[data-mobile-native-layout='true'][data-mobile-dock-tab='master'] [data-f05d-col='skill-grid'] {
+  display: none !important;
+}
+
+.v3-table-root[data-mobile-native-layout='true'][data-mobile-dock-tab='master'] [data-f05d-col='master-core'],
+.v3-table-root[data-mobile-native-layout='true'][data-mobile-dock-tab='master'] [data-f05d-col='staging-action'] {
+  flex: 1 1 50%;
+  min-width: 0;
+  overflow-y: auto;
+}
+
+.v3-table-root[data-mobile-native-layout='true'][data-mobile-dock-tab='log'] .v3-f05d-bottom-shell {
+  display: none !important;
+}
+
+/* P2-A Portrait Actionable Response Sheet inside MobileOverlayRoot */
+.fd-mobile-portrait-response-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: var(--v3-z-modal, 90);
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding:
+    max(16px, env(safe-area-inset-top))
+    max(14px, env(safe-area-inset-right))
+    max(16px, env(safe-area-inset-bottom))
+    max(14px, env(safe-area-inset-left));
+  background: rgba(5, 8, 18, 0.92);
+  backdrop-filter: blur(8px);
+}
+
+.fd-mobile-portrait-response-card {
+  width: min(420px, 100%);
+  max-height: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  border-radius: 16px;
+  border: 1px solid rgba(228, 186, 96, 0.52);
+  background: rgba(11, 16, 30, 0.98);
+  box-shadow: 0 20px 52px rgba(0, 0, 0, 0.75);
+  overflow: hidden;
+  box-sizing: border-box;
+}
+
+.fd-mobile-portrait-response-banner {
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(228, 186, 96, 0.34);
+  background: rgba(228, 186, 96, 0.12);
+  color: #f6dfaa;
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+
+.fd-mobile-portrait-response-title {
+  margin: 0;
+  font-size: 16px;
+  color: #fff2d1;
+}
+
+.fd-mobile-portrait-response-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.fd-mobile-portrait-choice-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-start;
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid rgba(228, 186, 96, 0.38);
+  background: rgba(22, 29, 48, 0.94);
+  color: #f4e7c8;
+  font-size: 14px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.fd-mobile-portrait-choice-btn.is-selected {
+  border-color: #42e8d8;
+  background: rgba(18, 62, 68, 0.94);
+  color: #d3fffb;
+}
+
+.fd-mobile-portrait-response-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  justify-content: flex-end;
+  flex: 0 0 auto;
+}
