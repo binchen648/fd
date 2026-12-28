@@ -786,6 +786,8 @@ export interface AbilityRuntime {
   battlefieldEncountersThisRound?: { round: number; byPlayer: Record<PlayerId, PlayerId[]> };
   /** Current-round identity-free total-power adjustments keyed by recipient. */
   roundTotalPowerAdjustments: { round: number; byPlayer: Record<PlayerId, number> };
+  /** Signed start of physical Outer God Life grant tracking; older snapshots start next round. */
+  outerGodLifeTrackingStartRound?: number;
   manaLossPowerObligations?: import('./mana-loss-round-power').ManaLossPowerObligation[];
   /** Physical source cards scheduled to return to a structural source-servant owner at battle terminal. */
   pendingSourceCardReturns: PendingSourceCardReturn[];
