@@ -119,7 +119,7 @@ import { hasStoryLuck, hasCrownLuck, LUCK_IDS, matchesLuckName, GRANTED_LUCK_TEX
 import type { RulerSealBinding } from './types';
 import { availableSkadiRunes, claimSkadiRuneUse, hasSkadiRuneUse, SKADI_RUNE_ACTION_COST, skadiRuneUnused } from './skadi-rune-use';
 import { MORGAN_AVALON_ABILITY, MORGAN_AVALON_PAYMENT, MORGAN_ORDINARY_SEAL, morganAvalonActive, morganAvalonPaymentTarget, morganAvalonQualifyingAttack, morganAvalonSealQuote, morganAvalonSourceCardId, recordMorganAvalonCardQualification, recordMorganAvalonPayment } from './morgan-avalon-advance';
-import { MORGAN_IDEAL_MARKER, MORGAN_IDEAL_RECEIPT, morganCurrentActivatedNoblePhantasms, morganIdealNativeSource, recordMorganResidualPhysicalPlay, writeMorganIdealRemoval } from './morgan-ideal-removals';
+import { MORGAN_IDEAL_MARKER, MORGAN_IDEAL_RECEIPT, morganCurrentActivatedNoblePhantasms, morganIdealNativeSource, recordMorganResidualPhysicalPlay, writeMorganIdealRemoval, declareMorganWinObligation, pendingMorganWinObligations, completeMorganWinObligation } from './morgan-ideal-removals';
 import { NITO_MAGIC_ABILITY, NITO_MAGIC_CARD, exactNitocrisMagic, NITO_FESTIVAL_ABILITY, nitocrisFestivalVp, nitocrisMode, NITO_RESTORE_ABILITY, NITO_RESTORE_TARGET, nitocrisRestorationRows } from './nitocris-egyptian-magic';
 import { NITOCRIS_SKY_ABILITY, NITOCRIS_SKY_CARD, isExactNitocrisSkyAbility } from './nitocris-sky-immunity';
 import { attachCarmillaNurseryRestartHistory, captureCarmillaNurseryRestartHistory, CARMILLA_BLOODBATH, CARMILLA_BLOODBATH_COST, buildCarmillaBloodbathWindow, isCarmillaBloodbathWindow, rememberCarmillaPresenceWitness, validCarmillaBloodbathWindow } from './carmilla-native-bloodbath';
@@ -24173,11 +24173,19 @@ export function readSaberExcaliburVictory(s: GameState) {
   return {playerId:owner.id,sourceCardId:source.instanceId,battlefieldId:outcome.battlefieldId,resultId:v.resultId};
 }
 
-function settleMorganAfterCielResponse(s: GameState, w: ResponseWindow): void {
-  const r = runtime(s);
-  if (w.event.type !== 'after_controller_wins_battle' || r.responseWindows.length ||
-      r.pendingDecision || r.hostRequests.length || !w.choices.length) return;
-  settleMorganIdealNativeWin(s, w.event);
+/** Drain established compatible post-scoring winner effects only when every interaction is closed.
+ * The declaration is a private exact-win witness, not a command or a recreated trigger. */
+export function drainPostScoringWinObligations(s: GameState): boolean {
+  const r=s.abilityRuntime;
+  let consumed=false;
+  if(!r||r.pendingDecision||r.responseWindows.length||r.hostRequests.length)return consumed;
+  for(const row of pendingMorganWinObligations(s)){
+    if(r.pendingDecision||r.responseWindows.length||r.hostRequests.length)return consumed;
+    settleMorganIdealNativeWin(s,row.event);
+    completeMorganWinObligation(s,row);
+    consumed=true;
+  }
+  return consumed;
 }
 
 function settleMorganIdealNativeWin(s: GameState, event: AbilityEvent): void {
@@ -24974,8 +24982,7 @@ function processEventWithinDispatch(s: GameState, event: AbilityEvent, openingUp
   const triggered = collectTriggeredAbilities(s, triggerEvent, openingUpkeep).filter(t=>
     !(t.abilityId==='zouken.pseudo-vampire.round-end'&&s.cards.some(c=>c.instanceId===t.cardInstanceId&&c.definitionId==='master.zouken.skill.s4')));
 
-  const settleMorganAfterCompatibleTriggers = triggerEvent.type === 'after_controller_wins_battle' &&
-    !!triggerEvent.playerId && !!morganIdealNativeSource(s, triggerEvent.playerId);
+  if(triggerEvent.type==='after_controller_wins_battle')declareMorganWinObligation(s,triggerEvent);
   const splitBattleStart = event.type === 'controller_combat_action_window' && shutenBattleStart.has(s);
   if (splitBattleStart) {
     // Board-situation transitions precede this player/event dispatcher.
@@ -25049,9 +25056,7 @@ function processEventWithinDispatch(s: GameState, event: AbilityEvent, openingUp
   for (const triggeredEventRule of splitBattleStart ? [] : collectTriggeredEventRuleAbilities(s, event)) {
     executeEventRuleAbility(s, triggeredEventRule.ruleInstanceId, triggeredEventRule.abilityId, event);
   }
-  if (settleMorganAfterCompatibleTriggers && !r.pendingDecision && !r.responseWindows.length && !r.hostRequests.length) {
-    settleMorganIdealNativeWin(s, triggerEvent);
-  }
+  if(triggerEvent.type==='after_controller_wins_battle')drainPostScoringWinObligations(s);
   if (event.type === 'after_battle_result_determined' && event.battleResult) {
     const battleResult = createBattleResult(event.battleResult);
     const winners = battleResult.winners;
@@ -28266,7 +28271,6 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
           candidates: options, min: 0, max: 1, context: structuredClone(ctx), remainingEffects: [] };
       } else executeAbility(s, context(s, command.cardInstanceId, command.abilityId, w.event), false, true);
       runtime(s).responseWindows.shift();
-      settleMorganAfterCielResponse(s, w);
       recordCopyableSkillUse(s,playerId,command.cardInstanceId,copyUse);
       break;
     }
@@ -28291,13 +28295,14 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
       }
       if(w.opens===ANGEL_GRANT&&eventWinnerChoices(s,w,true).length)reject('illegal_response','Select an eligible defeated player');
       r.responseWindows.shift();
-      settleMorganAfterCielResponse(s, w);
       break;
     }
     default: reject('illegal_action', 'Unsupported client command');
   }
+  drainPostScoringWinObligations(s);
   cleanupOngoing(s); checkFormulaTriggers(s); checkAllSkillsFaceUpTrigger(s);
   resumeBattlefieldAttackOfferAfterNestedWork(s); resumeBattleCloseDrawPlayAfterNestedWork(s); resumeSionAether(s);
+  if(drainPostScoringWinObligations(s)){cleanupOngoing(s); checkFormulaTriggers(s); checkAllSkillsFaceUpTrigger(s);}
 }
 /** All eligibility/costs are checked against the pre-payment state; all cards activate before triggers. */
 function recordConsecutivePlay(s: GameState, sourceId: string, faceDown: boolean): void {
