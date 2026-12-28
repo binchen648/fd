@@ -87,7 +87,7 @@ import { groupLocation } from './moon-merge';
 import {moonEventEffectLocation} from './moon-event-locality';
 import { groupedAt } from './moon-merge';
 import { recordCommittedSkillCardUse, countCommittedSkillCards } from './round-skill-card-use';
-import { modeState, actionTurnProgress, writeActionTurn, extraAttackPlayAllowance, currentRoundMovementLogs } from './round-ledgers';
+import { modeState, initializeActionTurns, actionTurnProgress, writeActionTurn, extraAttackPlayAllowance, currentRoundMovementLogs } from './round-ledgers';
 export { initializeActionTurns, actionTurnProgress } from './round-ledgers';
 import { namedServantForMeltCopy } from './meltryllis-copy-origin';
 import { ALTERA, ALTERA_SWORD, ALTERA_TEAR, ALTERA_PLACEMENT, ALTERA_ORBITAL, civilizationRuin, hasCivilizationRuin, isAlteraTearCard, isAlteraPlacement, ALTERA_SKILL_IDS, isAlteraDiscountAbility, isAlteraDiscountModifier, alteraProtectsAttack, markCivilizationRuinBattlefield, drawCivilizationRuinCard } from './altera-tear';
@@ -179,6 +179,9 @@ import {
   isAcceptedDefeatAllEngagedOpponentsAbility, isAcceptedJointBattlefieldAttackAbility, isAcceptedJointOtherAttackModifierAbility,
   isAcceptedSameBattlefieldTurnOrderAttackAbility, jointOtherAttackModifier, SAME_BATTLEFIELD_TURN_ORDER_ATTACK_EFFECT,
 } from './joint-battlefield-attack-capability';
+import { CUTTING, GRASP, CUTTING_COST, CUTTING_DISCARD, CUTTING_ABILITY, containsCuttingNode, isAcceptedCuttingAbility, cuttingJointCost, literalPrintedPower } from './ryougi-cutting-capability';
+import { nativeDeckBottomInspectionSource, VOID_DEFEAT, VOID_DEFEAT_EFFECT, VOID_DEFEAT_COMMITTED, voidPowerReceiptKey } from './ryougi-void-visibility';
+import { RYOUGI_ASCENSION, RYOUGI_ASCENSION_ABILITY, RYOUGI_ASCENSION_MARKER, RYOUGI_DISCARD_EFFECT, RYOUGI_DISCARD_PLAYER, RYOUGI_GRANTED_DISCARD, isAcceptedRyougiAscensionAbility, ryougiGrantedDiscardAbility } from './ryougi-ascension-capability';
 import {
   copyBattlefieldAttackOfferServerAuthority, isBattlefieldAttackOfferServerAuthorityConsistent,
   rememberBattlefieldAttackOfferStartAuthority, rememberBattlefieldAttackOfferParticipationAuthority,
@@ -575,6 +578,7 @@ function availableCardAbilities(s: GameState, sourceId: string, activeGrantsOnly
   const granted = !activeGrantsOnly || active(s, sourceId)
     ? grantedBasicDoubleRemoveAbility(s, sourceId) : undefined;
   const list=granted?[...authored,granted]:[...authored];
+  if(ryougiAscensionAttack(s,sourceId))list.push(ryougiGrantedDiscardAbility());
   // A card treated as Luck uses the same optional combat action as printed Luck.
   if (def && !LUCK_IDS.includes(def.id) && (hasStoryLuck(s,sourceId) || hasCrownLuck(s,sourceId))) {
     const luck = runtime(s).pack.cards['basic.luck']?.abilities.find(a => a.id === 'basic.luck.immune-to-defeat');
@@ -707,7 +711,7 @@ function sasakiSilenceSource(s: GameState, sourceId: string, controllerId: strin
 function phaseAbilityUseKey(s: GameState, sourceId: string, abilityId: string): string {
   if(abilityId==='musashi.granted-peak'||abilityId==='musashi.granted-mastery')return abilityId+':'+card(s,sourceId).controllerPlayerId;
   // A stolen attack has a fresh use for its new controller (§11.8).
-  return abilityId === SASAKI_SILENCE_ABILITY ? sourceId + ':' + abilityId + ':' + card(s, sourceId).controllerPlayerId : sourceId + ':' + abilityId;
+  return abilityId === SASAKI_SILENCE_ABILITY || abilityId===RYOUGI_GRANTED_DISCARD ? sourceId + ':' + abilityId + ':' + card(s, sourceId).controllerPlayerId : sourceId + ':' + abilityId;
 }
 
 function sasakiSilenceApplies(s: GameState, controllerId: string): boolean {
@@ -3728,6 +3732,21 @@ function hasLivePublicShakespeareApplause(s: GameState, instanceId?: string): bo
       c.visibility.scope === 'public' && isActiveCardSource(s, c.instanceId)));
 }
 
+function liveRyougiAscension(s:GameState,owner:string):CardInstance|undefined {
+  const r=runtime(s);
+  if(r.preventEffects||!s.players.some(p=>p.id===owner&&p.masterCardId==='master.shiki-ryougi'&&p.status==='active'))return;
+  return s.cards.find(c=>c.definitionId===RYOUGI_ASCENSION&&c.ownerPlayerId===owner&&c.controllerPlayerId===owner&&
+    !!exactMasterAscensionDefinition(s,c)&&isActiveAbilitySource(s,c.instanceId)&&!cardTextSuppressionSource(s,c.instanceId)&&
+    s.cards.some(provider=>provider.instanceId===c.generatedBy&&provider.definitionId==='servant.shakespeare.skill.sc-shakespeare-2'&&provider.ownerPlayerId===owner)&&
+    r.events.some(e=>e.type==='card_created'&&e.cardInstanceId===c.instanceId&&e.playerId===owner&&e.sourceCardId===c.generatedBy&&e.abilityId==='sc-shakespeare-2.role-reversal')&&
+    definition(s,c.instanceId,c)?.abilities.some(a=>isAcceptedRyougiAscensionAbility(a,RYOUGI_ASCENSION)));
+}
+function ryougiAscensionAttack(s:GameState,sourceId:string,battleLocation?:LocationId):CardInstance|undefined {
+  const src=s.cards.find(c=>c.instanceId===sourceId);
+  if(!src||src.zone!=='attack_area'||!active(s,sourceId)||!entersAttackArea(s,sourceId))return;
+  const ascension=liveRyougiAscension(s,src.controllerPlayerId);
+  return ascension&&cardMatchesSourceAttribute(s,ascension.instanceId,getEffectiveCardAttributes(s,sourceId,battleLocation),'迅捷')?ascension:undefined;
+}
 function liveGoredolfAscension(s:GameState, owner:string):CardInstance|undefined {
   const r=runtime(s);
   if (r.preventEffects || !s.players.some(p=>p.id===owner && p.masterCardId==='master.goredolf' && p.status==='active')) return;
@@ -3844,6 +3863,7 @@ export function calculateCardPower(s: GameState, sourceId: string, environmental
     }
   }
   const firstPlayerLine=result.lines.length;
+  if(ryougiAscensionAttack(s,sourceId,battleLocation)){result.value+=2;result.lines.push({label:RYOUGI_ASCENSION_ABILITY,value:result.value});}
   const swordBonus=tokiomiSwordCardBonus(s,source);
   if(swordBonus){result.value+=swordBonus;result.lines.push({label:'水银剑 +2',value:result.value});}
   if(source.definitionId==='master.goredolf.deck.fist' && source.zone==='attack_area' && active(s,sourceId) &&
@@ -4482,7 +4502,27 @@ function restrictedSwapSkillAvailable(s:GameState,ctx:EffectContext,c:CardInstan
   return player(s,owner).mana+availableManaPaymentCredit(s,owner)>=bitenPlanningCost(s,owner,c.instanceId,quoted);
 }
 
+function cuttingCandidates(s: GameState,ctx: EffectContext): string[] {
+  if (definition(s,ctx.sourceCardId)?.id!==CUTTING || ctx.abilityId!==CUTTING_ABILITY ||
+      !active(s,ctx.sourceCardId)) return [];
+  const participants=new Set(selectorPlayerIds(s,ctx,'battle_participants_at_current_battlefield')??[]);
+  return s.cards.filter(c=>c.zone==='attack_area' && participants.has(c.controllerPlayerId) &&
+    active(s,c.instanceId) && entersAttackArea(s,c.instanceId) && !isRedSkillCard(definition(s,c.instanceId)) &&
+    !isProtectedFromEffectContext(s,ctx,c.controllerPlayerId) && !protectedOpponentCard(s,c,ctx.controllerId))
+    .map(c=>c.instanceId);
+}
+function ryougiBottomDiscardCandidates(s:GameState,ctx:EffectContext):string[] {
+  if(!ryougiAscensionAttack(s,ctx.sourceCardId)||card(s,ctx.sourceCardId).controllerPlayerId!==ctx.controllerId||phase(s)!=='combat')return [];
+  const participants=selectorPlayerIds(s,ctx,'battle_participants_at_current_battlefield')??[];
+  return participants.filter(id=>{
+    const deck=s.cards.filter(c=>c.zone==='deck'&&c.ownerPlayerId===id);
+    const bottom=deck[deck.length-1];
+    return !!bottom&&!protectedOpponentCard(s,bottom,ctx.controllerId)&&!protectedOpponentCardZone(s,id,ctx.controllerId,'deck')&&!isProtectedFromEffectContext(s,ctx,id);
+  });
+}
 function candidates(s: GameState, ctx: EffectContext, target: RuleNode): string[] {
+  if(ctx.abilityId===RYOUGI_GRANTED_DISCARD&&target.id===RYOUGI_DISCARD_PLAYER)return ryougiBottomDiscardCandidates(s,ctx);
+  if (ctx.abilityId===CUTTING_ABILITY && target.id==='selected_attack') return cuttingCandidates(s,ctx);
   if (target.id===GOREDOLF_OPENING_TARGET && ctx.abilityId===GOREDOLF_OPENING) return goredolfOpeningPlan(s,ctx)?.candidates ?? [];
   if (target.id === ANGRA_DISCARD || target.id === ANGRA_WINNER) {
     const pending = s.abilityRuntime?.pendingDecision;
@@ -7565,6 +7605,7 @@ function canActivateWithAvailableValues(s: GameState, sourceId: string, a: Autho
         player(s, controllerId).mana < cardManaCost(s, sourceId) ||
         recallDefinitionSetCandidateIds(s, controllerId, a).length < 1) return false;
   }
+  if (containsCuttingNode(a) && !isAcceptedCuttingAbility(definition(s,sourceId)?.id,a)) return false;
   if (containsJointBattlefieldAttackPrivilegedNode(a) && !isAcceptedJointBattlefieldAttackAbility(a)) return false;
   if (isAcceptedSameBattlefieldTurnOrderAttackAbility(a) &&
       (!isBattlefield(s, player(s, card(s, sourceId).controllerPlayerId).locationId) || runtime(s).pendingBattlefieldAttackOfferTransaction)) return false;
@@ -12018,6 +12059,31 @@ export function captureChosenAttackPower(s:GameState,participants:ReadonlySet<st
     delete q.target;
   }
 }
+/** Actual battle resolver only. The exact native Void source never grants defeat in a preview or a client command. */
+export function settleRyougiVoidAtBattlePower(s:GameState,field:LocationId,participantIds:ReadonlySet<string>):void {
+  if(!s.abilityRuntime||s.round.activePhase!=='battle'||!isBattlefield(s,field)||isClosedBattlefield(s,field)) return;
+  const actualParticipants=new Set(s.players.filter(p=>p.status==='active'&&participantIds.has(p.id)&&
+    (sameBattlefield(s,field,p.locationId)||sameBattlefield(s,field,alicePhantom(s,p.id)?.location))).map(p=>p.id));
+  for (const owner of s.players) {
+    if(!actualParticipants.has(owner.id))continue;
+    const sourceId=nativeDeckBottomInspectionSource(s,owner.id);
+    if(!sourceId||cardTextSuppressionSource(s,sourceId))continue;
+    const key=voidPowerReceiptKey(s.round.roundNumber,field,sourceId),r=runtime(s);
+    if(doHasProcessedEvent(r.processedEvents,key))continue;
+    appendProcessedKey(r.processedEvents,key);
+    const ctx=context(s,sourceId,VOID_DEFEAT);
+    const targets=[...actualParticipants].filter(id=>!s.cards.some(c=>c.ownerPlayerId===id&&c.zone==='deck')&&
+      !isProtectedFromEffectContext(s,ctx,id,field));
+    const before=r.effectDefeats?.length??0;
+    recordDirectEffectDefeat(s,ctx,field,targets);
+    const fact=r.effectDefeats?.[before];
+    if(fact){
+      appendProcessedKey(r.processedEvents,settledDefeatWitness(fact));
+      r.events.push({type:VOID_DEFEAT_COMMITTED,playerId:owner.id,sourceCardId:sourceId,abilityId:VOID_DEFEAT,battlefieldId:field,
+        details:{round:String(fact.round),targetIds:JSON.stringify(fact.targetPlayerIds),participantIds:JSON.stringify([...actualParticipants])}});
+    }
+  }
+}
 export function settleHalfPowerDefeats(s:GameState,battlefield:LocationId,powers:Readonly<Record<string,number>>):void{
   if(!s.abilityRuntime)return;
   for(const src of s.cards){
@@ -12837,6 +12903,41 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
     case SAME_BATTLEFIELD_TURN_ORDER_ATTACK_EFFECT:
       startBattlefieldAttackOffer(s, ctx, abilityDefinition(s, ctx.sourceCardId, ctx.abilityId));
       break;
+    case RYOUGI_ASCENSION_MARKER: reject('illegal_action','Ascension effects are read from their actual unlocked source');
+    case RYOUGI_DISCARD_EFFECT: {
+      const ids=ctx.selections[RYOUGI_DISCARD_PLAYER]??[];
+      if(ctx.abilityId!==RYOUGI_GRANTED_DISCARD||ids.length!==1||!ryougiBottomDiscardCandidates(s,ctx).includes(ids[0]!))reject('illegal_target','Invalid or stale Garden of Sinners bottom discard');
+      const deck=s.cards.filter(c=>c.ownerPlayerId===ids[0]&&c.zone==='deck');
+      const bottom=deck[deck.length-1]!;
+      const ascension=ryougiAscensionAttack(s,ctx.sourceCardId)!;
+      if(moveCard(s,bottom.instanceId,'discard',{sourceCardId:ctx.sourceCardId,abilityId:ctx.abilityId})!==1)reject('illegal_target','Bottom discard failed');
+      recordMasterAscensionUsage(s,ascension.instanceId,ctx.controllerId,RYOUGI_ASCENSION_ABILITY);
+      break;
+    }
+    case VOID_DEFEAT_EFFECT: reject('illegal_action','Void defeat is only resolved by native battlefield settlement');
+    case CUTTING_COST:
+      if (!isAcceptedCuttingAbility(definition(s,ctx.sourceCardId)?.id,a)) reject('unsupported','Unsupported Cutting cost');
+      break;
+    case CUTTING_DISCARD: {
+      if (!isAcceptedCuttingAbility(definition(s,ctx.sourceCardId)?.id,a)) reject('unsupported','Unsupported Cutting selection');
+      const ids=ctx.selections.selected_attack??[];
+      if (ids.length!==1 || !cuttingCandidates(s,ctx).includes(ids[0]!)) reject('illegal_target','Invalid Cutting attack');
+      const target=card(s,ids[0]!);
+      const deck=s.cards.filter(c=>c.ownerPlayerId===target.ownerPlayerId && c.zone==='deck');
+      const bottom=deck[deck.length-1];
+      if (!bottom || protectedOpponentCard(s,bottom,ctx.controllerId) ||
+          isProtectedFromEffectContext(s,ctx,target.ownerPlayerId)) break;
+      // Synthetic/temporary attack faces may contain runtime power rewrites. Their
+      // literal printed origin is not established by this capability.
+      const targetPower=runtime(s).cardState[target.instanceId]?.temporaryAttack ? undefined :
+        literalPrintedPower(runtime(s).pack.cards[target.definitionId]);
+      const bottomPower=literalPrintedPower(runtime(s).pack.cards[bottom.definitionId]);
+      if (targetPower===undefined || bottomPower===undefined || targetPower!==bottomPower) break;
+      const origin={sourceCardId:ctx.sourceCardId,abilityId:ctx.abilityId};
+      if (moveCard(s,target.instanceId,'discard',origin)!==1 || moveCard(s,bottom.instanceId,'discard',origin)!==1)
+        reject('illegal_target','Cutting discard failed');
+      break;
+    }
     case JOINT_OTHER_ATTACK_MODIFIER_EFFECT:
     case CARD_PLAY_COMMAND_SEAL_COST_EFFECT: {
       const ability = abilityDefinition(s, ctx.sourceCardId, ctx.abilityId);
@@ -14576,7 +14677,7 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
         delete cs.facedownActionUsesInCombat;
       }
       const ms = modeState(s);
-      delete ms.actionTurns;
+      if (ms.actionTurns !== undefined) initializeActionTurns(s);
       ms.terrainAssignments = {};
       const firstActiveSeat = s.players.filter(pl => pl.status === 'active').map(pl => pl.seat).sort((x, y) => x - y)[0] ?? 1;
       s.round = { roundNumber: curRound, activePhase: 'preparation', prioritySeat: firstActiveSeat };
@@ -25904,9 +26005,25 @@ function currentCardAudience(s: GameState, viewerId: string, ongoing = liveOngoi
       : [],
   );
   const mayInspectOpponentDiscard = canViewOpponentDiscard(s,viewerId);
+  const privateBottomIds = new Set<string>();
+  const bottomSource=nativeDeckBottomInspectionSource(s,viewerId);
+  if(bottomSource&&!cardTextSuppressionSource(s,bottomSource)){
+    // One deck pass and at most one protection check per real player, only for
+    // a currently authorized viewer. No peek receipt or durable disclosure.
+    const playerIds=new Set(s.players.map(p=>p.id));
+    const bottomByOwner=new Map<string,CardInstance>();
+    for(const c of s.cards)if(c.zone==='deck'&&playerIds.has(c.ownerPlayerId))bottomByOwner.set(c.ownerPlayerId,c);
+    for(const [owner,c] of bottomByOwner){
+      if(!r.pack.cards[c.definitionId]||protectedOpponentCardZone(s,owner,viewerId,'deck')||
+        isProtectedFromOpponentEffects(s,owner,viewerId))continue;
+      privateBottomIds.add(c.instanceId);
+    }
+  }
   function read(c: CardInstance) {
     if (c.zone === 'independent_deck' || (isBeastDeckZone(c.zone) && (c.ownerPlayerId!==viewerId || c.zone==='definition_side_deck'))) return undefined;
-    if ((c.zone === 'deck' && !crownDeckCandidates.has(c.instanceId) && !ownDeckDecisionCandidates.has(c.instanceId)) || isFaceDownRemovedCard(c) || isClosedTemporarySource(s, c.instanceId)) return undefined;
+    const privateDeckBottom=c.zone==='deck'&&privateBottomIds.has(c.instanceId)&&
+      !crownDeckCandidates.has(c.instanceId)&&!ownDeckDecisionCandidates.has(c.instanceId);
+    if ((c.zone === 'deck' && !crownDeckCandidates.has(c.instanceId) && !ownDeckDecisionCandidates.has(c.instanceId) && !privateDeckBottom) || isFaceDownRemovedCard(c) || isClosedTemporarySource(s, c.instanceId)) return undefined;
     const privateZone = ['hand', 'skill', 'looked_cards', 'deck'].includes(c.zone);
     const aetherRevealed=['hand','attack_area'].includes(c.zone) && c.visibility.revealReason==='sion-aether:'+s.round.roundNumber;
     const handRevealed = c.zone === 'hand' && ongoing.some(effect =>
@@ -25931,15 +26048,15 @@ function currentCardAudience(s: GameState, viewerId: string, ongoing = liveOngoi
     const isPublic = nativeGriefInSkill || aetherRevealed || handRevealed || shownSkillInZone || trueNamePublic || publishedWitherSource || publishedBitenSource || currentRevealIds.has(c.instanceId) || Boolean(activeCardColorToken(s, c.instanceId)) || !privateZone &&
       (c.visibility.scope === 'public' || ongoing.some(o => o.controllerId === c.ownerPlayerId && o.publicZones.includes(c.zone)));
     const own = c.ownerPlayerId === viewerId;
-    const privatelyInspected = (privatelyInspectedCardIds.has(c.instanceId) && c.zone === 'hand') ||
+    const privatelyInspected = privateDeckBottom || (privatelyInspectedCardIds.has(c.instanceId) && c.zone === 'hand') ||
       sameLocationSkillChoices.has(c.instanceId) || (mayInspectOpponentDiscard && !own && c.zone === 'discard');
     if (!own && !privatelyInspected && !isPublic && !['field', 'attack_area'].includes(c.zone)) return undefined;
     const physicalState = runtime(s).cardState[c.instanceId];
     const faceDown = !aetherRevealed && !handRevealed && physicalState?.faceDown;
     const hidden = !own && !privatelyInspected && (!isPublic || faceDown);
-    return { own, isPublic, privatelyInspected, trueNamePublic, physicalState, audienceDark: faceDown, hidden };
+    return { own, isPublic, privatelyInspected, trueNamePublic, physicalState, audienceDark: faceDown, hidden, privateDeckBottom };
   }
-  return { read, revealSource };
+  return { read, revealSource, privateBottomIds };
 }
 
 /** Rule-internal result snapshot uses the same current audience authority as the projection. */
@@ -26097,7 +26214,16 @@ export function projectAbilityState(s: GameState, viewerId: string): AbilityPlay
   for (const c of s.cards) {
     const access = audience.read(c);
     if (!access) continue;
+    if (audience.privateBottomIds.has(c.instanceId) && !access.hidden)
+      (view.privateDeckBottoms ??= []).push({ playerId: c.ownerPlayerId, cardInstanceId: c.instanceId });
     const { own, isPublic, privatelyInspected, trueNamePublic, physicalState, audienceDark, hidden } = access;
+    // A live deck-bottom inspection authorizes its face, not private stored
+    // values, tokens, cost calculation, or other card-state metadata.
+    if(access.privateDeckBottom){
+      view.cards.push({instanceId:c.instanceId,definitionId:c.definitionId,ownerPlayerId:c.ownerPlayerId,
+        controllerPlayerId:c.controllerPlayerId,zone:c.zone,publiclyVisible:false});
+      continue;
+    }
     // Opaque battlefield slot ids do not reveal definition ids embedded in legacy instance ids.
     let currentManaCost: number | null = null;
     if (!hidden && !isBeastPoolCard(s,c)) {
@@ -28332,6 +28458,14 @@ function jointAttackAdjustments(s: GameState, choices: readonly PlayCardAction[]
   const adjustments = new Map<string, { mana: number; sources: string[] }>();
   for (const source of attacks) {
     const sourceDefinition = definition(s, source.cardInstanceId);
+    const cost=cuttingJointCost(sourceDefinition);
+    if (cost!==undefined && attacks.some(target=>target.cardInstanceId!==source.cardInstanceId && definition(s,target.cardInstanceId)?.id===GRASP)) {
+      const previous=adjustments.get(source.cardInstanceId);
+      adjustments.set(source.cardInstanceId,{
+        mana:roundTableBeachWaivesPlayMana(s,source.cardInstanceId)?0:(previous?.mana??0)+cost,
+        sources:previous?.sources??[],
+      });
+    }
     const modifier = jointOtherAttackModifier(sourceDefinition);
     if (!sourceDefinition || !modifier || !hasRequiredAdditionalPlayMarker(sourceDefinition)) continue;
     for (const target of attacks) {
@@ -28659,7 +28793,7 @@ function playBatch(s: GameState, playerId: string, choices: BabylonPlay[], quota
       calamity.removeAtRoundEnd = true;
     }
     const jointAdjustment = jointAdjustments.get(c.cardInstanceId);
-    if (jointAdjustment) runtime(s).cardState[c.cardInstanceId]!.jointPlayPower = {
+    if (jointAdjustment?.sources.length) runtime(s).cardState[c.cardInstanceId]!.jointPlayPower = {
       round: s.round.roundNumber, controllerId: playerId, sources: jointAdjustment.sources,
     };
     recordFirstActivationRound(s, c.cardInstanceId);

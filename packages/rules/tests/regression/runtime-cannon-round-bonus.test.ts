@@ -14,7 +14,9 @@ const cannonArchive = {...frozen, cards: frozen.cards.filter((card: {id: string}
 const constructionId = 'servant.kinggil.skill.sc-kinggil-1';
 
 function setup(owner = 'p1', controller = 'p1') {
-  const session = createMatchSession({seed: 20260907});
+  const session = createMatchSession({seed: 20260907, preserveRosterOrder: true,
+    startingMasterIds: ['master.akiha','master.iliya','master.maiya','master.gatou','master.leonardo','master.celenike','master.olga-marie'],
+    startingServantIds: ['servant.hassanser','servant.hijikata','servant.diarmuid','servant.bedivere','servant.izou','servant.valkyrie','servant.hassan']});
   const state = session.state;
   const candidate = loadAuthoringJson(cannonArchive);
   expect(candidate.report).toEqual([]);

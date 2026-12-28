@@ -203,6 +203,35 @@ export function projectOpponentDiscardInspection(projection: Pick<MatchRoomProje
   return { groups: [...groups.values()] };
 }
 
+/** Live bottom-card knowledge is an explicit private audience grant, never a
+ * general inspectable-card publication. A matching same-view face is required. */
+export function projectPrivateDeckBottomInspection(projection: Pick<MatchRoomProjection, 'viewer' | 'match' | 'seats'>) {
+  const { match, viewer } = projection;
+  if (!match || (viewer.role !== 'player' && viewer.role !== 'host') || !viewer.playerId || !viewer.clientId || !Array.isArray(match.view.privateDeckBottoms)) return [];
+  const players = match.view.players.filter(player => player.id === viewer.playerId);
+  const seats = projection.seats.filter(seat => seat.playerId === viewer.playerId || seat.clientId === viewer.clientId);
+  // Fail closed if room ownership and the match player projection disagree.
+  if (players.length !== 1 || seats.length !== 1 || seats[0]!.playerId !== viewer.playerId ||
+      seats[0]!.seat !== players[0]!.seat || seats[0]!.controller !== 'human' || seats[0]!.clientId !== viewer.clientId) return [];
+  const hasMatchingCatalog = usesPublishedFaces(match);
+  const attackCatalog = numericAttackCatalog(match, hasMatchingCatalog);
+  const rows: Array<{ playerId: string; label: string; card: InspectableCard }> = [];
+  const visited = new Set<string>();
+  for (const grant of match.view.privateDeckBottoms) {
+    if (visited.has(grant.playerId)) continue;
+    const player = match.view.players.find(p => p.id === grant.playerId);
+    const faces = match.view.cards.filter(card => card.instanceId === grant.cardInstanceId);
+    const card = faces.length === 1 ? faces[0] : undefined;
+    // Zone and owner are consistency checks only: neither grants permission.
+    if (!player || player.deckCount === 0 || !card?.definitionId || card.faceDown ||
+        card.zone !== 'deck' || card.ownerPlayerId !== grant.playerId || card.publiclyVisible === true) continue;
+    visited.add(grant.playerId);
+    rows.push({ playerId: player.id, label: player.id === viewer.playerId ? '你' : (projection.seats.find(seat => seat.playerId === player.id)?.displayName ?? ('玩家 '+player.seat)),
+      card: inspectableFromProjection(card, viewer.playerId, hasMatchingCatalog, attackCatalog) });
+  }
+  return rows;
+}
+
 const BASIC_DECK_LABEL_ZH: Readonly<Record<string, string>> = {
   'basic.strength.2': '力量攻击2', 'card.cardb1': '力量攻击2',
   'basic.strength.3': '力量攻击3', 'card.cardb2': '力量攻击3',
@@ -249,7 +278,12 @@ export function projectRemoteRoomFixture(
   const attackCatalog = numericAttackCatalog(match, hasMatchingCatalog);
   const masterName = (id:string) => (hasMatchingCatalog && contentLibrary.masters.find(m=>m.id===id)?.name) || id;
   const withheld = new Set<string>();
+  const currentDeckChoices = new Set(viewerId ? match.view.pendingDecision?.candidates : []);
   const visibleCards = match.view.cards.filter(card => {
+    // Physical deck faces are private data. Only the *current* authorized
+    // decision may consume them through the ordinary table card map; live
+    // bottom inspections have their own view, never a journal lookup.
+    if (card.zone === 'deck' && !currentDeckChoices.has(card.instanceId)) return false;
     const reserved = card.masterAscension || reservedAscensionIdentity(card.definitionId, card.instanceId);
     if (reserved && !canShowGrantedAscension(card, viewerId)) {
       withheld.add(card.instanceId);

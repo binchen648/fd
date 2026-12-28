@@ -462,7 +462,12 @@ export function projectSevenAuthoringSessionFixture(session: MatchSession, viewe
     const master = id ? executableRules.characters[id] : undefined;
     return master?.kind === 'master' ? master : pairing.master;
   };
+  const privateBottomIds=new Set(currentView.privateDeckBottoms?.map(row=>row.cardInstanceId)??[]);
+  const currentDeckChoices=new Set(currentView.pendingDecision?.candidates??[]);
   const visiblePhysicalCards = state.cards.filter(card => {
+    // Explicit bottom grants stay in the separate private panel, even in the
+    // developer sandbox. Independent current decision candidates remain usable.
+    if (privateBottomIds.has(card.instanceId) && !currentDeckChoices.has(card.instanceId)) return false;
     const def = state.abilityRuntime?.pack.cards[card.definitionId];
     if (reservedAscensionIdentity(card.definitionId, card.instanceId) ||
         (card.zone === 'outside_game' && def?.cardType === 'master_skill')) {

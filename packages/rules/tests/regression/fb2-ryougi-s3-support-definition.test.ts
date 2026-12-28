@@ -71,11 +71,20 @@ describe('P3-FB2-24 recovery Ryougi s3 support definition', () => {
     expect(isSameBattlefieldPrivateHandReturnInteractionSemantic(action)).toBe(true);
   });
 
-  it('registers only through the accepted mixed master rule channel in the product pack', () => {
+  it('supersedes the historical partial rules-only mount with the full playable native archive', () => {
     const pack = JSON.parse(readFileSync('data/packs/fd-playtest-v1/pack.json', 'utf8'));
-    expect(pack.authoringMasterRuleFiles).toContain('data/authoring/masters/master.shiki-ryougi.json');
-    expect(pack.authoringMasterSupportFiles).not.toContain('data/authoring/masters/master.shiki-ryougi.json');
-    expect(pack.authoringMasterFiles).not.toContain('data/authoring/masters/master.shiki-ryougi.json');
+    const historical='data/authoring/masters/master.shiki-ryougi.json';
+    const full='data/authoring/masters/master.shiki-ryougi.playtest.json';
+    expect(pack.authoringMasterRuleFiles).not.toContain(historical);
+    expect(pack.authoringMasterSupportFiles).not.toContain(historical);
+    expect(pack.authoringMasterFiles).not.toContain(historical);
+    expect(pack.authoringMasterFiles.filter((path:string)=>path===full)).toEqual([full]);
+    expect(pack.authoringMasterRuleFiles).not.toContain(full);
+    const native=JSON.parse(readFileSync(full,'utf8'));
+    const old=archive().cards.find((card:any)=>card.id===SOURCE);
+    const current=native.cards.find((card:any)=>card.id===SOURCE);
+    expect(current).toMatchObject({printedText:old.printedText,abilities:old.abilities,phase3Evidence:old.phase3Evidence,
+      cardFace:old.cardFace,playTiming:old.playTiming,playRequirements:old.playRequirements,initialPlacement:old.initialPlacement});
   });
 
   it('enforces the final-rules eight-mana skill-zone gate before append-only staging', () => {

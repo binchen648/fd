@@ -2,7 +2,7 @@
   "schemaVersion": "fd-playtest-evidence-report-v1",
   "packId": "fd-playtest-v1",
   "summary": {
-    "masters": 39,
+    "masters": 40,
     "servants": 103,
     "events": 80,
     "blockingIssues": 0
@@ -3958,6 +3958,105 @@
       "issueCodes": [
         "SOURCE_ASSET_UNVERIFIED"
       ]
+    },
+    {
+      "entityId": "master.shiki-ryougi",
+      "displayName": "两仪式",
+      "entityKind": "master",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/两仪式.htm",
+      "imagePath": "apps/client/public/assets/fd/real/chm-used/masters/master-shiki-ryougi/00.png",
+      "imageIndex": 0,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "master.shiki-ryougi.command-spell",
+      "displayName": "令咒",
+      "entityKind": "command_spell",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/两仪式.htm",
+      "imagePath": "apps/client/public/assets/fd/real/chm-used/masters/master-shiki-ryougi/03.png",
+      "imageIndex": 7,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "master.shiki-ryougi.overview",
+      "displayName": "两仪式",
+      "entityKind": "master_overview",
+      "capabilityStatus": "FULL",
+      "htmPath": "chm-extract/两仪式.htm",
+      "imagePath": "apps/client/public/assets/fd/real/chm-used/masters/master-shiki-ryougi/00.png",
+      "imageIndex": 0,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "master.shiki-ryougi.skill.ascension",
+      "displayName": "空之境界",
+      "entityKind": "master_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/两仪式.htm",
+      "imagePath": "apps/client/public/assets/fd/real/chm-used/masters/master-shiki-ryougi/03.png",
+      "imageIndex": 6,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "master.shiki-ryougi.skill.s1",
+      "displayName": "死线",
+      "entityKind": "master_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/两仪式.htm",
+      "imagePath": "apps/client/public/assets/fd/real/chm-used/masters/master-shiki-ryougi/00.png",
+      "imageIndex": 1,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "master.shiki-ryougi.skill.s1a",
+      "displayName": "欠损",
+      "entityKind": "master_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/两仪式.htm",
+      "imagePath": "apps/client/public/assets/fd/real/chm-used/masters/master-shiki-ryougi/00.png",
+      "imageIndex": 2,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "master.shiki-ryougi.skill.s1b",
+      "displayName": "虚无",
+      "entityKind": "master_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/两仪式.htm",
+      "imagePath": "apps/client/public/assets/fd/real/chm-used/masters/master-shiki-ryougi/01.png",
+      "imageIndex": 3,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "master.shiki-ryougi.skill.s2",
+      "displayName": "生・切断",
+      "entityKind": "master_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/两仪式.htm",
+      "imagePath": "apps/client/public/assets/fd/real/chm-used/masters/master-shiki-ryougi/02.png",
+      "imageIndex": 4,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "master.shiki-ryougi.skill.s3",
+      "displayName": "死・紧握",
+      "entityKind": "master_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/两仪式.htm",
+      "imagePath": "apps/client/public/assets/fd/real/chm-used/masters/master-shiki-ryougi/04.png",
+      "imageIndex": 5,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
     },
     {
       "entityId": "master.shinji",

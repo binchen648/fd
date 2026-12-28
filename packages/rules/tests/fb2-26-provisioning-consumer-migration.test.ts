@@ -50,11 +50,17 @@ function production() {
 describe('P3-FB2-26 exact three provisioning consumer migration', () => {
   it('materializes exactly the three F1-grounded sources across playable and rules-only owner archives', () => {
     const manifest = JSON.parse(readFileSync(packPath, 'utf8')) as any;
-    const scope = new Set<string>(members.map(member => member.file));
+    const fullRyougi='data/authoring/masters/master.shiki-ryougi.playtest.json';
+    const scope = new Set<string>([...members.map(member => member.file),fullRyougi]);
     const scoped = (paths: string[]) => paths.filter(path => scope.has(path)).sort();
     expect(scoped(manifest.authoringMasterSupportFiles)).toEqual([]);
-    expect(scoped(manifest.authoringMasterRuleFiles)).toEqual(members.filter(member => member.ownerId !== 'master.shirou-emiya').map(member => member.file).sort());
-    expect(scoped(manifest.authoringMasterFiles)).toEqual([members[2].file]);
+    expect(scoped(manifest.authoringMasterRuleFiles)).toEqual([members[0].file]);
+    expect(scoped(manifest.authoringMasterFiles)).toEqual([fullRyougi,members[2].file].sort());
+    const currentRyougi=archive(fullRyougi);
+    for(const old of archive(members[1].file).cards) {
+      const current=currentRyougi.cards.find((card:any)=>card.id===old.id);
+      expect(current).toMatchObject({printedText:old.printedText,abilities:old.abilities,phase3Evidence:old.phase3Evidence});
+    }
 
     for (const member of members) {
       const ownerArchive = archive(member.file);
@@ -97,12 +103,12 @@ describe('P3-FB2-26 exact three provisioning consumer migration', () => {
     }
   });
 
-  it('admits only Shirou while keeping Ciel and Shiki rules-only', () => {
+  it('admits Shirou and Ryougi while preserving Ciel rules-only', () => {
     const { loaded, executable } = production();
     expect(loaded.masters).toHaveLength(loaded.manifest.masterFiles.length+(loaded.manifest.authoringMasterFiles?.length??0));
     expect(new Set(loaded.masters.map(master=>master.id)).size).toBe(loaded.masters.length);
     for (const member of members) {
-      const admitted = member.ownerId === 'master.shirou-emiya';
+      const admitted = member.ownerId !== 'master.ciel';
       expect(loaded.masters.some(master => master.id === member.ownerId)).toBe(admitted);
       expect(loaded.cards.some(card => card.id === member.sourceId)).toBe(admitted);
       expect(loaded.cards.some(card => card.id === member.targetId)).toBe(admitted);
