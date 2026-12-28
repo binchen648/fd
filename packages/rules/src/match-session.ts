@@ -113,6 +113,7 @@ import {
   offerKaynethVolumenDraw, isKaynethVolumenDrawWindow, validKaynethVolumenWindow, kaynethCurrentOpeningCursor,
   sionMoonRestartPlan, advanceSionMoonRestart, validSionMoonRestartForRestore, validSionClassExTrainingForRestore,
   isCanonicalBattleStartQueueForRestore,
+  isCanonicalPostScoringCursorForRestore,
   isCanonicalCurseGuardResume,
   isCanonicalCurseGuardPlayQueue,
   isCanonicalCurseGuardParentContinuation,
@@ -2451,7 +2452,7 @@ function isRestoreGameState(value: unknown, packKind: MatchSessionRestorePackKin
   const volumenWindows=restoredState.abilityRuntime?.responseWindows.filter(isKaynethVolumenDrawWindow)??[];
   if(new Set(volumenWindows.map(w=>w.id)).size!==volumenWindows.length||
       volumenWindows.some(w=>!validKaynethVolumenWindow(restoredState,w,false,kaynethCurrentOpeningCursor(restoredState))))return false;
-  if (!isDeferredAbilityRuntimeProvenanceValidForRestore(restoredState) || !isCanonicalBattleStartQueueForRestore(restoredState) || !validSionAetherForRestore(restoredState)) return false;
+  if (!isDeferredAbilityRuntimeProvenanceValidForRestore(restoredState) || !isCanonicalBattleStartQueueForRestore(restoredState) || !isCanonicalPostScoringCursorForRestore(restoredState) || !validSionAetherForRestore(restoredState)) return false;
   if (!isCanonicalCurseGuardResume(restoredState) || !isCanonicalCurseGuardPlayQueue(restoredState) ||
       !isCanonicalCurseGuardParentContinuation(restoredState)) return false;
   if (restoredState.abilityRuntime?.pendingDecision &&
@@ -2558,7 +2559,7 @@ function isRestoreDeferredBattleProvenance(
 ): boolean {
   const runtime = state.abilityRuntime;
   if (!runtime) return true;
-  if (!isRestoreDelayedActivationProvenance(state, battleHistory, logs)||!validJudgmentRestoreReceipts(state)) return false;
+  if (!isRestoreDelayedActivationProvenance(state, battleHistory, logs)||!validJudgmentRestoreReceipts(state)||!isCanonicalPostScoringCursorForRestore(state)) return false;
   // Restore provenance is read-only: adding an empty modeState would change the signed lineage.
   const storedMode = (state as GameState & { modeState?: Record<string,unknown> }).modeState;
   if (storedMode?.saberExcaliburVictory !== undefined) {
@@ -2617,7 +2618,7 @@ function isRestoreDeferredBattleProvenance(
   if (terminal.type !== 'after_battle_ended' || typeof terminal.battlePhaseResolutionId !== 'string' ||
       !Array.isArray(terminal.battleIds) || !Array.isArray(terminal.resultIds) || !Array.isArray(terminal.scoringReceiptIds) ||
       !Array.isArray(terminal.battleParticipantIds) || !Array.isArray(terminal.battleOutcomes) ||
-      runtime.processedEvents.includes(terminal.id)) return false;
+      (runtime.processedEvents.includes(terminal.id) && runtime.pendingPostScoringCursor?.rootId!==terminal.id)) return false;
 
   const phaseId = `battle-phase:${state.round.roundNumber}`;
   if (terminal.battlePhaseResolutionId !== phaseId || terminal.id !== `${phaseId}:after_battle_ended` ||
@@ -2710,7 +2711,7 @@ function isRestoreDeferredBattleProvenance(
         !exactRestoreUnknown(barrier.payload.scoredBattlefieldIds, battlefieldIds)) return false;
   }
   if (!exactRestoreUnknown(terminal.battleParticipantIds, stableRestoreUnique(terminalParticipantIds))) return false;
-  const remainingCanonical = canonicalQueue.filter((event) => !runtime.processedEvents.includes(event.id));
+  const remainingCanonical = canonicalQueue.filter((event) => !runtime.processedEvents.includes(event.id)||runtime.pendingPostScoringCursor?.rootId===event.id);
   const withoutRedundantLocation = pending.map(event => {
     const { locationId, ...canonical } = event;
     return canonical;
@@ -7902,11 +7903,18 @@ export class MatchSession {
     this.resumeMorganPostScoringWinObligations();
     if(readMorganIdealOutcome(this.state)){this.stopReason='match_complete';this.ensureFinalScoring();return;}
     while ((this.state.abilityRuntime?.pendingPostBattleEvents?.length ?? 0) > 0) {
-      const runtime = this.state.abilityRuntime!;
+      const runtime:NonNullable<GameState['abilityRuntime']> = this.state.abilityRuntime!;
       if (runtime.pendingDecision || runtime.responseWindows.length || runtime.hostRequests.length) return;
-      const event = structuredClone(runtime.pendingPostBattleEvents![0]!);
+      const event:AbilityEvent = structuredClone(runtime.pendingPostBattleEvents![0]!);
       if (event.locationId === undefined && event.battlefieldId !== undefined) event.locationId = event.battlefieldId;
       this.resolveAutomatic(this.state,'battle',()=>processAbilityEvent(this.state, event));
+      if(this.state.abilityRuntime?.pendingPostScoringCursor?.rootId===event.id){
+        this.autoResolveNonInteractiveWindows();
+        if(this.state.abilityRuntime.pendingDecision||this.state.abilityRuntime.responseWindows.length||this.state.abilityRuntime.hostRequests.length)return;
+        continue;
+      }
+      // A restart can discard the old queue during its own decision/effect.
+      if(this.state.abilityRuntime?.pendingPostBattleEvents?.[0]?.id!==event.id)return;
       if (event.type === 'after_battle_result_determined' && event.battlefieldId &&
           !pendingMorganWinObligations(this.state).some(row=>row.event.battlefieldId===event.battlefieldId)) {
         this.cleanupMorganJoinedTezcatAttacks(event.battlefieldId);
@@ -7935,19 +7943,24 @@ export class MatchSession {
       if(readMorganIdealOutcome(this.state)){this.stopReason='match_complete';this.ensureFinalScoring();return;}
     }
     if (!drainAliceOutcomeChoices(this.state)) return;
-    const eventStart=this.state.abilityRuntime?.events.length ?? 0;
-    const terminal = flushBattleTerminalEvent(this.state);
-    if (terminal) {
+    do {
+      const eventStart=this.state.abilityRuntime?.events.length ?? 0;
+      const terminal = flushBattleTerminalEvent(this.state);
+      if (terminal) {
+        this.record('battle_terminal_event_dispatched', terminal.id, {
+          battlePhaseResolutionId: terminal.battlePhaseResolutionId,
+          battleIds: terminal.battleIds,
+          resultIds: terminal.resultIds,
+          scoringReceiptIds: terminal.scoringReceiptIds,
+          battleParticipantIds: terminal.battleParticipantIds,
+        });
+      }
+      // Publish both first entry and resumed work, even when no new receipt was produced.
       this.publishAutomaticEvents(this.state,'battle',eventStart);
-      this.record('battle_terminal_event_dispatched', terminal.id, {
-        battlePhaseResolutionId: terminal.battlePhaseResolutionId,
-        battleIds: terminal.battleIds,
-        resultIds: terminal.resultIds,
-        scoringReceiptIds: terminal.scoringReceiptIds,
-        battleParticipantIds: terminal.battleParticipantIds,
-      });
       this.autoResolveNonInteractiveWindows();
-    }
+      const r=this.state.abilityRuntime;
+      if(!r?.pendingPostScoringCursor||r.pendingDecision||r.responseWindows.length||r.hostRequests.length)return;
+    } while(this.state.abilityRuntime?.pendingBattleTerminalEvent);
   }
 
   private tezcatS2Planner() {
@@ -8382,7 +8395,7 @@ export class MatchSession {
     this.flushPostScoringBattleEvents();
     if (this.standardOutcome()) return;
     if (this.state.abilityRuntime?.pendingDecision || this.state.abilityRuntime?.responseWindows.length ||
-      this.state.abilityRuntime?.hostRequests.length || this.state.abilityRuntime?.pendingPostBattleEvents?.length) return;
+      this.state.abilityRuntime?.hostRequests.length || this.state.abilityRuntime?.pendingPostScoringCursor || this.state.abilityRuntime?.pendingPostBattleEvents?.length) return;
 
     if (!alreadyScored && offerUnresolvedJinAtSettlement(this.state)) return;
     if (tezcatS2Mode(this.state)?.collection || tezcatS2Mode(this.state)?.blocker) return;
@@ -8608,7 +8621,7 @@ export class MatchSession {
       this.flushPostScoringBattleEvents();
       if (this.standardOutcome()) return;
       if (this.state.abilityRuntime?.pendingDecision || this.state.abilityRuntime?.responseWindows.length ||
-        this.state.abilityRuntime?.hostRequests.length || this.state.abilityRuntime?.pendingPostBattleEvents?.length) return;
+        this.state.abilityRuntime?.hostRequests.length || this.state.abilityRuntime?.pendingPostScoringCursor || this.state.abilityRuntime?.pendingPostBattleEvents?.length) return;
       this.finishBattleRound();
     }
   }
