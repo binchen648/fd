@@ -99,11 +99,21 @@ for (const vp of MOBILE_VIEWPORTS) {
     await expect(page.getByRole('region', { name: '御主核心区' })).toBeVisible();
 
     await page.getByTestId('mobile-tab-log').tap();
-    await expect(page.locator('.v3-table-root')).toHaveAttribute('data-mobile-dock-tab', 'log');
-    await expect(page.getByRole('complementary', { name: '阶段能力与行动日志右侧面板' })).toBeVisible();
+    await expect(page.locator('.v3-table-root')).toHaveAttribute('data-mobile-drawer', 'open');
+    const rightDrawer = page.getByRole('complementary', { name: '阶段能力与行动日志右侧面板' });
+    await expect(rightDrawer).toBeVisible();
+    const drawerPosition = await rightDrawer.evaluate((el) => window.getComputedStyle(el).position);
+    expect(drawerPosition).toBe('fixed');
+    const drawerBox = await rightDrawer.boundingBox();
+    expect(drawerBox).not.toBeNull();
+    expect(drawerBox!.x).toBeGreaterThanOrEqual(0);
+    expect(drawerBox!.y).toBeGreaterThanOrEqual(46);
+    expect(drawerBox!.x + drawerBox!.width).toBeLessThanOrEqual(vp.width + 1);
+    expect(drawerBox!.y + drawerBox!.height).toBeLessThanOrEqual(vp.height - 44);
 
     await page.getByTestId('mobile-tab-hand').tap();
     await expect(page.locator('.v3-table-root')).toHaveAttribute('data-mobile-dock-tab', 'hand');
+    await expect(page.locator('.v3-table-root')).toHaveAttribute('data-mobile-drawer', 'closed');
     await expect(page.getByRole('region', { name: '真实手牌区' })).toBeVisible();
     const firstHandBox = await page
       .getByRole('region', { name: '真实手牌区' })
