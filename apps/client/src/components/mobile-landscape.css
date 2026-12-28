@@ -37,43 +37,277 @@
   display: block;
 }
 
-/* Compact floating fullscreen / landscape lock button (mobile only, top-right gap left of right rail toggle) */
-.fd-mobile-fs-btn {
+/* Unified true-viewport (1:1 CSS px) mobile overlay root, sibling of .fd-mobile-stage */
+.fd-mobile-overlay-root {
   position: fixed;
-  top: max(2px, env(safe-area-inset-top));
-  right: max(124px, calc(env(safe-area-inset-right) + 124px));
-  left: auto;
-  z-index: var(--v3-z-system-overlay, 94);
+  inset: 0;
+  z-index: var(--v3-z-menu, 80);
+  pointer-events: none;
+  font-family: 'Noto Serif SC', 'Source Han Serif SC', 'PingFang SC', 'Microsoft YaHei', Georgia, serif;
+  color: #f2ecdc;
+}
+
+/* Re-enable pointer events and 44x44 touch close buttons for modals portaled into MobileOverlayRoot */
+.fd-mobile-overlay-root .v3-inspector-backdrop {
+  pointer-events: auto;
+}
+
+.fd-mobile-overlay-root .v3-inspector-card__close {
+  min-width: 44px;
+  min-height: 44px;
+  width: 44px;
+  height: 44px;
+  font-size: 18px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 3px;
+  touch-action: manipulation;
+}
+
+.fd-mobile-menu-trigger {
+  position: fixed;
+  top: max(6px, env(safe-area-inset-top));
+  right: max(6px, env(safe-area-inset-right));
+  z-index: var(--v3-z-menu, 80);
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   min-width: 44px;
-  min-height: 20px;
-  padding: 2px 8px;
-  border-radius: 999px;
-  border: 1px solid rgba(228, 186, 96, 0.36);
-  background: rgba(8, 11, 22, 0.78);
-  color: #f4e2b8;
-  font-size: 10px;
-  font-weight: 600;
-  line-height: 1.2;
-  letter-spacing: 0.02em;
-  opacity: 0.86;
-  backdrop-filter: blur(6px);
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: 12px;
+  border: 1px solid rgba(228, 186, 96, 0.55);
+  background: rgba(9, 13, 25, 0.88);
+  color: #f6dfaa;
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.45);
+  backdrop-filter: blur(8px);
   cursor: pointer;
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
 }
-.fd-mobile-fs-btn::after {
-  content: '';
-  position: absolute;
-  inset: -6px -4px;
+
+.fd-mobile-menu-trigger.is-open,
+.fd-mobile-menu-trigger:active {
+  background: rgba(34, 42, 68, 0.96);
+  border-color: #f4d389;
 }
 
-.fd-mobile-fs-btn:active {
-  transform: scale(0.96);
-  background: rgba(24, 30, 52, 0.94);
+.fd-mobile-menu-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: var(--v3-z-menu, 80);
+  pointer-events: auto;
+  display: flex;
+  align-items: flex-start;
+  justify-content: flex-end;
+  padding:
+    max(12px, env(safe-area-inset-top))
+    max(12px, env(safe-area-inset-right))
+    max(12px, env(safe-area-inset-bottom))
+    max(12px, env(safe-area-inset-left));
+  background: rgba(4, 7, 15, 0.62);
+  backdrop-filter: blur(4px);
+}
+
+.fd-mobile-menu-sheet {
+  width: min(320px, calc(100vw - 24px));
+  max-height: calc(100% - 8px);
+  overflow-y: auto;
+  border-radius: 14px;
+  border: 1px solid rgba(228, 186, 96, 0.48);
+  background: rgba(11, 16, 30, 0.96);
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.72);
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.fd-mobile-menu-sheet__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 15px;
+  color: #fff1cf;
+}
+
+.fd-mobile-menu-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  border-radius: 10px;
+  border: 1px solid rgba(228, 186, 96, 0.4);
+  background: rgba(24, 31, 52, 0.9);
+  color: #f4e2b8;
+  font-size: 16px;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.fd-mobile-menu-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.fd-mobile-menu-section.is-separated {
+  padding-top: 12px;
+  border-top: 1px solid rgba(228, 186, 96, 0.22);
+}
+
+.fd-mobile-menu-section__title {
+  font-size: 12px;
+  color: #aeb9d4;
+  letter-spacing: 0.03em;
+}
+
+.fd-mobile-menu-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.fd-mobile-menu-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  border: 1px solid rgba(228, 186, 96, 0.36);
+  background: rgba(22, 29, 48, 0.92);
+  color: #f4e7c8;
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.fd-mobile-menu-btn.is-primary {
+  border-color: #f6dc9c;
+  background: linear-gradient(180deg, #d7b269 0%, #9b7332 100%);
+  color: #120d05;
+}
+
+.fd-mobile-menu-btn.is-active {
+  border-color: #42e8d8;
+  color: #b7fff7;
+}
+
+.fd-mobile-menu-btn.is-danger {
+  border-color: rgba(224, 82, 99, 0.65);
+  background: rgba(82, 20, 30, 0.85);
+  color: #ffd0d6;
+}
+
+.fd-mobile-menu-hint {
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(228, 186, 96, 0.32);
+  background: rgba(228, 186, 96, 0.12);
+  color: #f6dfaa;
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+/* True-viewport bottom quick action bar inside MobileOverlayRoot (P0) */
+.fd-mobile-action-bar {
+  position: fixed;
+  left: max(8px, env(safe-area-inset-left));
+  right: max(8px, env(safe-area-inset-right));
+  bottom: max(8px, env(safe-area-inset-bottom));
+  z-index: var(--v3-z-popover, 75);
+  pointer-events: auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 10px;
+  max-width: calc(100vw - 16px);
+  padding: 8px 10px;
+  border-radius: 12px;
+  border: 1px solid rgba(228, 186, 96, 0.52);
+  background: rgba(10, 14, 26, 0.94);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.68);
+  backdrop-filter: blur(8px);
+}
+
+.fd-mobile-action-bar__summary {
+  min-width: 0;
+  flex: 1 1 140px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #f5e6c4;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.fd-mobile-action-bar__buttons {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+  flex: 0 1 auto;
+}
+
+.fd-mobile-action-bar__buttons::-webkit-scrollbar {
+  display: none;
+}
+
+.fd-mobile-action-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 10px;
+  border: 1px solid rgba(228, 186, 96, 0.42);
+  background: rgba(24, 32, 54, 0.94);
+  color: #f6e7c4;
+  font-size: 13.5px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.fd-mobile-action-btn:disabled {
+  opacity: 0.48;
+  cursor: not-allowed;
+}
+
+.fd-mobile-action-btn.is-primary {
+  border-color: #f6dc9c;
+  background: linear-gradient(180deg, #d7b269 0%, #9b7332 100%);
+  color: #120d05;
+}
+
+.fd-mobile-action-btn.is-undo {
+  border-color: #f0b35e;
+  background: rgba(94, 56, 14, 0.92);
+  color: #ffe3b8;
+}
+
+.fd-mobile-action-btn.is-secondary {
+  border-color: rgba(183, 194, 218, 0.4);
+  background: rgba(18, 24, 42, 0.92);
+  color: #d6dff2;
 }
 
 /* Portrait rotate-to-landscape guidance overlay */
@@ -166,6 +400,7 @@
 
 .fd-mobile-rotate-primary {
   width: 100%;
+  min-height: 44px;
   padding: 11px 16px;
   border-radius: 10px;
   border: 1px solid #f6dc9c;
@@ -178,6 +413,7 @@
 
 .fd-mobile-rotate-secondary {
   width: 100%;
+  min-height: 44px;
   padding: 9px 14px;
   border-radius: 10px;
   border: 1px solid rgba(183, 194, 218, 0.24);
@@ -188,10 +424,6 @@
 }
 
 /* ---------- Mobile Touch Ergonomics (`data-mobile-touch="true"`, shortEdge <= 560) ---------- */
-[data-mobile-touch="true"] .fd-mobile-fs-btn {
-  padding: 5px 11px;
-  font-size: 11.5px;
-}
 
 /* 1. Top bar, tabs & panel toggles */
 [data-mobile-touch="true"] .v3-proto-switcher__btn {
