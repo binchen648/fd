@@ -449,14 +449,6 @@
   },
   {
     "file": "apps/client/src/state/olga-grief-visibility.test.ts",
-    "scope": "keeps only the real native Grief inspectable by every seat throughout its public lifecycle / room",
-    "category": "unfixed-roster",
-    "expression": "createMatchRoom ( { seed : 20260907 , hostClientId : 'seat-1' , startingMasterIds : referenceOpeningMasterIds } )",
-    "count": 1,
-    "baselineLine": 10
-  },
-  {
-    "file": "apps/client/src/state/olga-grief-visibility.test.ts",
     "scope": "keeps only the real native Grief inspectable by every seat throughout its public lifecycle",
     "category": "partial-opening",
     "expression": "afterRoomKiritsuguSetup ( room )",
@@ -1841,27 +1833,11 @@
   },
   {
     "file": "packages/rules/tests/match-room-hub.test.ts",
-    "scope": "MatchRoomHub local multiplayer transport layer / rejects referentially invalid restored board state without replacing the room / roomId",
-    "category": "unfixed-roster",
-    "expression": "hub . createRoom ( { roomId : 'restore-reference-room' , seed : 20260905 , hostClientId : 'host-a' } )",
-    "count": 1,
-    "baselineLine": 203
-  },
-  {
-    "file": "packages/rules/tests/match-room-hub.test.ts",
     "scope": "MatchRoomHub local multiplayer transport layer / rotates deferred authority when a fresh room lifecycle reuses the same public room id",
     "category": "unfixed-roster",
     "expression": "hub . createRoom ( { roomId , seed : 111 , hostClientId : 'host-old' } )",
     "count": 1,
     "baselineLine": 180
-  },
-  {
-    "file": "packages/rules/tests/match-room.test.ts",
-    "scope": "MatchRoom product session layer / ends the active local client decision and exposes the next human seat / room",
-    "category": "unfixed-roster",
-    "expression": "createMatchRoom ( { seed : 20260905 , hostClientId : 'host-a' } )",
-    "count": 1,
-    "baselineLine": 85
   },
   {
     "file": "packages/rules/tests/match-room.test.ts",
@@ -2390,14 +2366,6 @@
     "expression": "rules . createMatchSession ( { seed : 20260922 , humanPlayerId : 'p1' , humanPlayerIds : [ 'p1' ] } )",
     "count": 1,
     "baselineLine": 208
-  },
-  {
-    "file": "packages/rules/tests/regression/battle-terminal-source-card-zone.test.ts",
-    "scope": "productionSession / session",
-    "category": "unfixed-roster",
-    "expression": "rules . createMatchSession ( { seed : 20260904 , humanPlayerId : 'p1' , humanPlayerIds : [ 'p1' ] } )",
-    "count": 1,
-    "baselineLine": 66
   },
   {
     "file": "packages/rules/tests/regression/bradamante-curse-guard-activation.test.ts",

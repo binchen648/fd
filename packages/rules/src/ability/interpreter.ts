@@ -2947,7 +2947,7 @@ function captureCopyableSkillUse(s:GameState,actorId:string,originalId:string):S
 function markRoundSkillUse(s:GameState,actor:string,id:string):void {
   if (!commitAmakusaCopyUse(s,id,actor)) reject('invalid_state','Copied Amakusa skill lost source provenance');
   const def=definition(s,id),type=def?.cardType;
-  if((type==='servant_skill'||type==='master_skill')&&def?.referencedOptionalLocations?.includes('moon_holy_grail')&&
+  if((type==='servant_skill'||type==='master_skill'||type==='servant_deck_card')&&def?.referencedOptionalLocations?.includes('moon_holy_grail')&&
     s.map.locations.some(l=>l.id==='moon_holy_grail'&&l.optional)&&!s.locationConfig.enabledLocationIds.includes('moon_holy_grail'))
     s.locationConfig.enabledLocationIds=[...new Set([...getEnabledLocations(s.map,s.locationConfig).map(l=>l.id),'moon_holy_grail' as const])];
   recordCommittedSkillCardUse(runtime(s).abilityUsage,s.round.roundNumber,actor,id,def);
@@ -4723,7 +4723,12 @@ function candidates(s: GameState, ctx: EffectContext, target: RuleNode): string[
     if (setConstraints.some(c => c.type === 'any_enabled_location' || c.type === 'from_location_in')) {
 
       const from = player(s, ctx.controllerId).locationId;
-      const enabled = getEnabledLocations(s.map, s.locationConfig);
+      const moonLoc = !s.locationConfig.enabledLocationIds.includes(SION_MOON_LOCATION) &&
+        nodes(target.constraints).some(c => c.type === 'location_kind' && c.locationKind === SION_MOON_LOCATION) &&
+        definition(s, ctx.sourceCardId)?.referencedOptionalLocations?.includes(SION_MOON_LOCATION)
+        ? s.map.locations.find(l => l.id === SION_MOON_LOCATION && l.optional)
+        : undefined;
+      const enabled = moonLoc ? [...getEnabledLocations(s.map, s.locationConfig), moonLoc] : getEnabledLocations(s.map, s.locationConfig);
       if (!from || !enabled.some(l => l.id === from)) return [];
       const requiredOrigins = nodes(target.constraints).filter(c => c.type === 'from_location_in')
         .flatMap(c => (Array.isArray(c.locationIds) ? c.locationIds : []).map(String));
@@ -4741,7 +4746,7 @@ function candidates(s: GameState, ctx: EffectContext, target: RuleNode): string[
         : ignoresEngagement ? { engagedPlayerIds: [] as string[] } : undefined;
       const closed = new Set(Array.isArray(modeState(s).closedLocations) ? (modeState(s).closedLocations as string[]) : []);
       return enabled.filter(l => l.id !== from && !closed.has(l.id) && !locked.has(l.id) && !isMovementEdgeForbidden(s, ctx.controllerId, from, l.id) && !movementLockAt(s, l.id, ctx.controllerId).blocksEntry && constraints.every(c => locationConstraint(l, c)) && canOccupyLocationInState(s, {
-        map: s.map, config: s.locationConfig, locationId: l.id, movingPlayerId: ctx.controllerId,
+        map: s.map, config: moonLoc && l.id === SION_MOON_LOCATION ? { ...s.locationConfig, enabledLocationIds: [...s.locationConfig.enabledLocationIds, SION_MOON_LOCATION] } : s.locationConfig, locationId: l.id, movingPlayerId: ctx.controllerId,
         occupyingPlayerIds: s.players.filter(p => p.status === 'active' && p.id !== ctx.controllerId && p.locationId === l.id).map(p => p.id),
         ...(overrides ? { ruleOverrides: overrides } : {}),
       })).map(l => l.id);
@@ -5286,8 +5291,13 @@ function condition(s: GameState, ctx: EffectContext, c: RuleNode): boolean {
             (isBattlefield(s, outcome.battlefieldId) && challengedEventAtController(s, ctx.controllerId))));
       }
       const participants = ctx.event?.battleParticipantIds;
-      return Array.isArray(participants) && participants.includes(ctx.controllerId) &&
-        (new Set(participants).size >= 2 || challengedEventAtController(s, ctx.controllerId));
+      if (Array.isArray(participants)) {
+        return participants.includes(ctx.controllerId) &&
+          (new Set(participants).size >= 2 || challengedEventAtController(s, ctx.controllerId));
+      }
+      if (!p.locationId) return false;
+      if (s.ruleOverrides?.engagedPlayerIds?.includes(p.id)) return true;
+      return s.players.some(other => other.id !== p.id && other.status === 'active' && presentInExactField(s, other.id, other.locationId, p.locationId!));
     }
     case 'card_placed_at_other_location': {
       const targetCardId = str(c.cardId);
@@ -15051,6 +15061,11 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
       const movedIds: string[] = [];
       for (const mover of movers) {
         if (!destination) break;
+        if (destination === SION_MOON_LOCATION && !s.locationConfig.enabledLocationIds.includes(SION_MOON_LOCATION) &&
+            s.map.locations.some(l => l.id === SION_MOON_LOCATION && l.optional) &&
+            definition(s, ctx.sourceCardId)?.referencedOptionalLocations?.includes(SION_MOON_LOCATION)) {
+          s.locationConfig.enabledLocationIds = [...new Set([...getEnabledLocations(s.map, s.locationConfig).map(l => l.id), SION_MOON_LOCATION as LocationId])];
+        }
         const from = mover.locationId;
         // D5 · movement_lock：进入被锁地点或从被锁地点离开，都不是合法移动。
         if (movementLockAt(s, destination, mover.id).blocksEntry || movementLockAt(s, from, mover.id).blocksExit ||

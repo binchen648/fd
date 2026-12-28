@@ -210,7 +210,10 @@ function getEventBreakdowns(
   includeTotalModifiers = true,
   oceanRankFacts?:OceanRankRewardFact[],
 ): AttackBoundBreakdown[] {
-  const placements = state.eventPlacements.filter((placement) => groupedAt(state,moonEventEffectLocation(state,placement.locationId),battlefieldId));
+  const placements = state.eventPlacements.filter((placement) => {
+    const eff = moonEventEffectLocation(state, placement.locationId);
+    return groupedAt(state, eff, battlefieldId);
+  });
 
   const modifiers: AttackBoundBreakdown[] = includeTotalModifiers ? oceanGrantedPower(state,participant.playerId).map(grant=>({
     source:'event',label:DIVINE_OCEAN.name,value:grant.value,

@@ -55,6 +55,7 @@ import { AMAKUSA_ENTRY_TARGET, AMAKUSA_ENTRY_PAY, AMAKUSA_ENTRY_DECLINE, amakusa
 import { sionMashStartingReplacement } from './ability/sion-mash-replacement';
 import { isFaceDownRemovedCard } from './schema/card';
 import {currentMoonLocality,expireLocalizedMoonEvent} from './ability/moon-event-locality';
+import { moonHolyGrailBattlefieldActive, moonHolyGrailEnabled } from './ability/moon-holy-grail';
 import { activeMoonMerge, groupLocation } from './ability/moon-merge';
 import { alicePhantom } from './ability/alice-play-and-loss';
 import { civilizationRuin, civilizationRuins, discardCivilizationRuinCard, drawCivilizationRuinCard, hasCivilizationRuin, isCivilizationRuinBattlefield, markCivilizationRuinBattlefield } from './ability/altera-tear';
@@ -4482,6 +4483,7 @@ export class MatchSession {
     this.record('dispatch_ok', `${playerId}:${command.type}`, committedLog);
     let chainOutcome: ReturnType<MatchSession['updateResolutionChainAfterCommand']>;
     if (result.ok) {
+      this.syncMoonHolyGrailActivationEvent();
       chainOutcome = this.updateResolutionChainAfterCommand(playerId, command, resolutionEvents, chainPreSnapshot);
       const journal = privateFieldSelection ? [] : publicTableJournal(this.state, playerId, command, resolutionEvents, chainPreSnapshot,
         chainOutcome?.terminalNodes ?? [], !!(ascensionCommand || privateInteractionMutation || hiddenChainSource));
@@ -7200,6 +7202,18 @@ export class MatchSession {
     modeState.deploymentLimitOnly = situation.deploymentLimitOnly ?? {};
   }
 
+  private syncMoonHolyGrailActivationEvent(targetState: GameState = this.state): void {
+    const closed = (modeStateOf(targetState).closedLocations as string[] | undefined) ?? [];
+    if (!moonHolyGrailEnabled(targetState) || closed.includes('moon_holy_grail')) return;
+    if (targetState.eventPlacements.some((e) => e.locationId === 'moon_holy_grail')) return;
+    const mode = modeStateOf(targetState);
+    if (mode.moonHolyGrailEventPlacedRound === targetState.round.roundNumber) return;
+    const draw = this.drawEventCard(targetState);
+    if (!draw) return;
+    mode.moonHolyGrailEventPlacedRound = targetState.round.roundNumber;
+    this.recordEventPlacement(targetState, draw.eventCardId, 'moon_holy_grail', 'public', undefined, undefined, draw.ruleInstanceId);
+  }
+
   private hasPendingInteraction(state: GameState): boolean {
     const runtime = state.abilityRuntime;
     return !!(runtime?.pendingDecision || runtime?.responseWindows.length || runtime?.hostRequests.length);
@@ -7653,7 +7667,12 @@ export class MatchSession {
     if (targetState === this.state && this.completeIliyaHeavensCup()) return;
     if (this.hasPendingInteraction(targetState)) return;
     if (offerLostbeltPredrawExpansion(targetState)) return;
-    const schedule = roundEventSchedule(situationById.get(targetState.currentSituationCardId!)!);
+    const schedule = [
+      ...roundEventSchedule(situationById.get(targetState.currentSituationCardId!)!),
+      ...(moonHolyGrailEnabled(targetState) &&
+        !((modeStateOf(targetState).closedLocations as string[] | undefined) ?? []).includes('moon_holy_grail')
+        ? [{ locationId: 'moon_holy_grail' as LocationId, visibility: 'public' as const }] : []),
+    ];
     while (opening.nextEvent < schedule.length) {
       const event = schedule[opening.nextEvent++]!;
       // Preserve the signed opening cursor's slot indices while skipping this draw.
@@ -8367,7 +8386,9 @@ export class MatchSession {
     const resolvedBattles: GameState['battleResults'] = structuredClone(this.state.battleResults);
     const battlefields = getEnabledLocations(this.state.map, this.state.locationConfig)
       .filter((location) => !((modeStateOf(this.state).closedLocations as string[] | undefined) ?? []).includes(location.id))
-      .filter((location) => location.tags.includes('battlefield') || location.rewardHooks.includes('battle_rewards') || workshopActive(this.state,location.id));
+      .filter((location) => location.id === 'moon_holy_grail'
+        ? moonHolyGrailBattlefieldActive(this.state)
+        : (location.tags.includes('battlefield') || location.rewardHooks.includes('battle_rewards') || workshopActive(this.state,location.id)));
     const hasPowerEchoHunts=!!powerEchoState(this.state)?.hunts.length;
     const huntFields=hasPowerEchoHunts?powerEchoHuntBattlefields(this.state):[];
     if (huntFields.length) {
@@ -8635,6 +8656,17 @@ export class MatchSession {
     this.publishAutomaticEvents(this.state,'cleanup',eventStart);
     if (runtime) delete runtime.battleBasicCardFacts;
     const indiaRecon=this.state.players.some(p=>p.id===currentIndiaCycle(this.state)?.controllerId&&p.status==='active'&&p.locationId==='recon');
+    if (moonHolyGrailEnabled(this.state) && !moonHolyGrailBattlefieldActive(this.state)) {
+      const grailReceipts: AutomaticReceipt[] = [];
+      for (const player of this.state.players) {
+        if (player.status !== 'active' || player.locationId !== 'moon_holy_grail') continue;
+        const grant = grantMana(this.state, player.id, 2, { source: 'generic', sourceCardId: 'moon_holy_grail' });
+        const receipt = automaticResource('cleanup', { kind: 'generic', id: 'moon_holy_grail', name: '月之圣杯' },
+          player.id, 'mana', grant.before, grant.after);
+        if (receipt) grailReceipts.push(receipt);
+      }
+      if (grailReceipts.length) this.record('automatic_settlement', 'cleanup', { automaticReceipts: grailReceipts });
+    }
     for (const player of this.state.players) delete player.locationId;
     const mode = modeStateOf(this.state);
     delete mode.alicePhantoms;
@@ -8653,7 +8685,7 @@ export class MatchSession {
     const boardHasUnrevealed = state.eventPlacements.some(event=>event.visibility.scope!=='public');
     const closed = (state as GameState & { modeState?: { closedLocations?: LocationId[] } }).modeState?.closedLocations ?? [];
     for (const loc of getEnabledLocations(state.map,state.locationConfig)) {
-      if (!['magic_workshop','recon','miyama_town','shinto'].includes(loc.id) || closed.includes(loc.id)) continue;
+      if (!['magic_workshop','recon','miyama_town','shinto','moon_holy_grail'].includes(loc.id) || closed.includes(loc.id)) continue;
       let eventVp = 0;
       const publicCardPower: NonNullable<NonNullable<PublicRoundRouteFacts['locations'][LocationId]>['publicCardPower']> = [];
       // The board publishes an aggregate count, not necessarily each unrevealed card's location.
@@ -8756,7 +8788,7 @@ export class MatchSession {
       { id: 'ascension_skill', label: '升华技', cardIds: ascensionCardIds, count: ascensionCardIds.length, status: ascensionCardIds.length ? 'host_adjudicated' : 'empty' },
       zone(s, 'field', '场上', (card) => card.controllerPlayerId === playerId && card.zone === 'field'),
       zone(s, 'attack_area', '攻击区', (card) => card.controllerPlayerId === playerId && card.zone === 'attack_area'),
-      zone(s, 'battlefield', '战斗参与区', (card) => ['field', 'attack_area'].includes(card.zone) && card.controllerPlayerId === playerId && ['miyama_town', 'shinto'].includes(s.players.find((player) => player.id === card.controllerPlayerId)?.locationId ?? '')),
+      zone(s, 'battlefield', '战斗参与区', (card) => ['field', 'attack_area'].includes(card.zone) && card.controllerPlayerId === playerId && ['miyama_town', 'shinto', ...(moonHolyGrailEnabled(s) ? ['moon_holy_grail'] : [])].includes(s.players.find((player) => player.id === card.controllerPlayerId)?.locationId ?? '')),
       zone(s, 'discard', '弃牌', own('discard')),
       ...(mayViewOpponentDiscards ? [{ id: 'opponent_discard', label: '对手弃牌', cardIds: opponentDiscardIds, count: opponentDiscardIds.length, status: opponentDiscardIds.length ? 'enabled' as const : 'empty' as const }] : []),
       { ...zone(s, 'removed_from_game', '移除', card => own('removed_from_game')(card) && !isFaceDownRemovedCard(card)),

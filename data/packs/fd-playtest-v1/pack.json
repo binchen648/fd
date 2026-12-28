@@ -111,7 +111,8 @@
     "batch5-evidence/servant.passionlip.candidate.json",
     "batch5-evidence/servant.izou.candidate.json",
     "batch5-evidence/servant.lishuwen.candidate.json",
-    "batch5-evidence/servant.ushiwakamaru.candidate.json"
+    "batch5-evidence/servant.ushiwakamaru.candidate.json",
+    "data/authoring/servants/servant.bb.json"
   ],
   "authoringMasterFiles": [
     "data/authoring/masters/master.kayneth.json",

@@ -200,7 +200,7 @@ describe('MatchRoomHub local multiplayer transport layer', () => {
 
   it('rejects referentially invalid restored board state without replacing the room', () => {
     const hub = createMatchRoomHub();
-    const roomId = hub.createRoom({ roomId: 'restore-reference-room', seed: 20260905, hostClientId: 'host-a' }).roomId;
+    const roomId = hub.createRoom({ roomId: 'restore-reference-room', seed: 20260905, hostClientId: 'host-a', preserveRosterOrder: true, startingMasterIds: ['master.taiga','master.waver','master.fujino','master.sakura','master.zouken','master.kiritsugu','master.fou'], startingServantIds: ['servant.okita-alt','servant.diarmuid','servant.ishtar','servant.melusine','servant.nursery','servant.achilles','servant.amakusa'] }).roomId;
     hub.joinRoom(roomId, { clientId: 'alice', displayName: 'Alice' });
     hub.joinRoom(roomId, { clientId: 'bob', displayName: 'Bob' });
     hub.selectSeat(roomId, 'alice', 1);

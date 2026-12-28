@@ -1,4 +1,4 @@
-import {expect,it} from 'vitest';
+import {expect,it,vi} from 'vitest';
 import {WebSocket} from 'ws';
 import {createMatchServer} from './match-server';
 import {getEffectiveCardAttributes} from '../../../packages/rules/src/ability/card-instance-state';
@@ -21,6 +21,13 @@ it('restores the selected event pool with Gawain’s public-event response pendi
   await wait(m=>m.type==='server:projection');return {socket,wait};
  }
  try{
+  // Preserve the original seven-character pairing while exercising the real HTTP/WS transport.
+  const createRoom=server.hub.createRoom.bind(server.hub);
+  vi.spyOn(server.hub,'createRoom').mockImplementationOnce(config=>createRoom({
+    ...config,preserveRosterOrder:true,
+    startingMasterIds:['master.bazett','master.sion','master.amakusa','master.alice','master.fou','master.maiya','master.darnic'],
+    startingServantIds:['servant.gawain','servant.boudica','servant.ereshkigal','servant.napoleon','servant.tomoe','servant.medusa','servant.atalanta'],
+  }));
   const host=await (await post('/rooms',{roomId:'event-selected',hostClientId:'peer-host',eventPoolId:witch,seed:683129967,emptySeats:true})).json() as RoomHttpResponse;
   const guest=await (await post('/rooms/event-selected/join',{clientId:'peer-guest',displayName:'Guest',role:'spectator'})).json() as RoomHttpResponse;
   const h=await connect(host),g=await connect(guest);
@@ -38,6 +45,7 @@ it('restores the selected event pool with Gawain’s public-event response pendi
   expect(idSet.size).toBe(15);expect([...idSet].every(id=>id.startsWith('event.moon_holy_grail.'))).toBe(true);
   h.socket.send(JSON.stringify({type:'client:select_event_pool',requestId:'late-pick',eventPoolId:summer}));
   await h.wait(m=>m.type==='server:error'&&m.requestId==='late-pick');
+  expect(room.getProjection(host.clientId).match!.view.legalActions.some(a=>a.type==='resolve_response'&&a.abilityId==='sc-gawain-1.challenge')).toBe(true);
   const snapshot=room.serializeRoom(),restore=(s:unknown)=>post('/rooms/event-selected/restore',{clientId:host.clientId,reconnectToken:host.reconnectToken,snapshot:s});
   const rejected=await restore({...snapshot,eventPoolId:summer});
   expect(rejected.status).toBe(400);

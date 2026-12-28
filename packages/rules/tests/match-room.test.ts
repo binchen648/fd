@@ -82,7 +82,7 @@ describe('MatchRoom product session layer', () => {
   });
 
   it('ends the active local client decision and exposes the next human seat', () => {
-    const room = createMatchRoom({ seed: 20260905, hostClientId: 'host-a' });
+    const room = createMatchRoom({ seed: 20260905, hostClientId: 'host-a', preserveRosterOrder: true, startingMasterIds: ['master.taiga','master.waver','master.fujino','master.sakura','master.zouken','master.kiritsugu','master.fou'], startingServantIds: ['servant.okita-alt','servant.diarmuid','servant.ishtar','servant.melusine','servant.nursery','servant.achilles','servant.amakusa'] });
     room.joinRoom({ clientId: 'alice', displayName: 'Alice' });
     room.joinRoom({ clientId: 'bob', displayName: 'Bob' });
     room.selectSeat('alice', 1);

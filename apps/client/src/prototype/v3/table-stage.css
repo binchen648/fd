@@ -109,9 +109,9 @@ html:has(.v3-table-root[data-log]) {
   clip-path: inset(50%);
 }
 .v3-table-root[data-log] .v3-live-moon-row {
-  flex: 0 0 clamp(94px, 13dvh, 138px);
+  flex: 0 0 auto;
   max-height: none;
-  scrollbar-gutter: stable;
+  overflow: visible;
 }
 .v3-table-root[data-log] :is(.v3-ground-row, .v3-f06a-decision-bar, .table-chain) { margin-right: 0 }
 .v3-table-root[data-log] .v3-right-log:not(.is-collapsed) {

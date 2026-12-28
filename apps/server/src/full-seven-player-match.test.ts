@@ -2,6 +2,7 @@ import {expect,it}from'vitest';
 import {WebSocket}from'ws';
 import {createMatchServer}from'./match-server';
 import type {MatchRoomProjection,RoomHttpResponse,ServerRoomMessage,AbilityCommand,LegalAction}from'@fd/rules';
+import {automationTargetMinimum} from '@fd/rules';
 /** Independent server-side test policy over projections only. */
 function chooseFullMatchDecision(projections: MatchRoomProjection[]): {projection:MatchRoomProjection;command?:AbilityCommand} {
   const first=projections.find(p=>p.match)!.match!;
@@ -13,7 +14,7 @@ function chooseFullMatchDecision(projections: MatchRoomProjection[]): {projectio
   let action:LegalAction|undefined=actions.find(a=>a.type==='choose_target')??actions.find(a=>a.type==='decline_this_window');
   if(!action&&m.phase==='advance')action=actions.find(a=>a.type==='deploy_player'&&a.locationId===(seat<=2?'magic_workshop':seat%2?'miyama_town':'shinto'))??actions.find(a=>a.type==='deploy_player');
   if(!action&&m.phase==='action')action=actions.find(a=>a.type==='normal_move'&&a.locationId==='recon')??actions.find(a=>a.type==='skip_normal_move')??actions.find(a=>a.type==='confirm_staged_attack')??actions.find(a=>a.type==='complete_empty_regular_play')??actions.find(a=>a.type==='stage_attack_card'&&!a.faceDown)??actions.find(a=>a.type==='stage_attack_card');
-  if(action?.type==='choose_target')return {projection,command:{type:'choose_target',decisionId:action.decisionId,selectedIds:action.candidates.slice(0,action.min)}};
+  if(action?.type==='choose_target')return {projection,command:{type:'choose_target',decisionId:action.decisionId,selectedIds:action.candidates.slice(0,automationTargetMinimum(m.view,action,projection.viewer.playerId!))}};
   return {projection,...(action?{command:action as AbilityCommand}:{})};
 }
 

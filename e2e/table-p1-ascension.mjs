@@ -166,10 +166,10 @@ createRoot(document.getElementById('root')).render(<Screen/>);
      const names=locationId=>page.locator(`[data-location-id="${locationId}"] .v3-event-banner__name`).allTextContents();
      assert.deepEqual(await names('miyama_town'),['海上飞行者']);
      const shinto=await names('shinto');
-     assert.deepEqual(shinto,page===a?['归家之路','暗置事件']:['归家之路']);
+     assert.deepEqual(shinto,page===a?['归家之路','泳池边酒吧（暗置·仅你可见）']:['归家之路']);
      assert.equal((await names('moon_holy_grail')).length,1);
      assert.notEqual((await names('moon_holy_grail'))[0],'暗置事件');
-     assert.equal(await page.locator('.v3-event-banner [src*="pool_bar"],.v3-event-banner [alt*="泳池"]').count(),0);
+     if (page !== a) assert.equal(await page.locator('.v3-event-banner [src*="pool_bar"],.v3-event-banner [alt*="泳池"]').count(),0);
    }
    mkdirSync(folder,{recursive:true});
    await a.screenshot({path:folder+'/public-and-back.png'});
