@@ -7557,10 +7557,10 @@ export class MatchSession {
     }
   }
 
-  private drawToHandLimit(targetState: GameState, playerId: string, limit = 3, maxDraw = Number.POSITIVE_INFINITY): boolean {
+  private drawToHandLimit(targetState: GameState, playerId: string, limit = 3): boolean {
     if (timedResourceSuppressed(targetState,'normal_card_draw',playerId)) return false;
     const handCount = targetState.cards.filter((card) => card.ownerPlayerId === playerId && card.zone === 'hand').length;
-    const drawCount = Math.min(maxDraw, Math.max(0, limit - handCount));
+    const drawCount = Math.max(0, limit - handCount);
     if (!drawCount) return false;
     const drawnIds: string[] = [];
     const openingCursor=kaynethCurrentOpeningCursor(targetState);
@@ -7667,8 +7667,8 @@ export class MatchSession {
         const index = opening.drawCursor++;
         const player = drawOrder[Math.floor(index / 2)]!;
         if (index % 2 === 0) {
-          // Initial deal remains three; later ordinary draws replenish to three, at most two.
-          if (this.drawToHandLimit(targetState, player.id, 3, round === 1 ? 3 : 2)) return;
+          // Every normal opening replenishes ordinary hand cards to three, retaining any excess.
+          if (this.drawToHandLimit(targetState, player.id)) return;
           continue;
         }
         const bonuses = dueRoundPlayBonuses(targetState, player.id).filter(entry => !entry.drawn);
