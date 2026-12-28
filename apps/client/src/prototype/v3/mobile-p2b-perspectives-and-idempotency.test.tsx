@@ -209,7 +209,8 @@ describe('P2-B Multi-Perspective Privacy, Weak-Network Rapid-Tap Idempotency & T
       </MobileLandscapeShell>,
     );
     fireEvent.click(screen.getByRole('button', { name: /目标甲/ }));
-    const landConfirm = screen.getByTestId('mobile-action-confirm-choice') as HTMLButtonElement;
+    // Pure-option window auto-opens the mobile drawer; rapid double-tap on drawer's confirm still sends 1 command
+    const landConfirm = screen.getByRole('button', { name: '确认选择' }) as HTMLButtonElement;
     fireEvent.click(landConfirm);
     fireEvent.click(landConfirm);
     expect(landConfirm.disabled).toBe(true);

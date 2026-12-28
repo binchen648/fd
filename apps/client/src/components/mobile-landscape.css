@@ -825,24 +825,68 @@
   font-size: 13px;
 }
 
-/* Right log/ability panel becomes an on-demand drawer (never permanently squeezes map) */
-.v3-table-root[data-mobile-native-layout='true'] .v3-right-log {
+/* Right log/ability panel becomes a unified on-demand drawer driven by data-mobile-drawer='open'.
+   Specificity >= (0,5,0) intentionally beats table-stage.css [data-log] / [data-log-docked="false"] (0,4,0) regardless of import order. */
+.v3-table-root[data-mobile-native-layout='true'] .v3-right-log,
+.v3-table-root[data-mobile-native-layout='true'][data-mobile-drawer='closed'][data-log] .v3-right-log:not(.is-collapsed) {
   display: none;
 }
 
-.v3-table-root[data-mobile-native-layout='true'][data-mobile-dock-tab='log'] .v3-right-log {
+.v3-table-root[data-mobile-native-layout='true'][data-mobile-drawer='open'][data-log] .v3-right-log,
+.v3-table-root[data-mobile-native-layout='true'][data-mobile-drawer='open'] .v3-right-log:not(.is-collapsed) {
   display: flex;
+  flex-direction: column;
   position: fixed;
   left: max(8px, env(safe-area-inset-left));
   right: max(8px, env(safe-area-inset-right));
-  top: max(52px, calc(env(safe-area-inset-top) + 48px));
+  top: max(50px, calc(env(safe-area-inset-top) + 46px));
   bottom: max(56px, calc(env(safe-area-inset-bottom) + 52px));
   width: auto !important;
-  max-width: none !important;
+  height: auto !important;
+  max-width: calc(100vw - 16px) !important;
+  max-height: calc(100dvh - 106px) !important;
+  box-sizing: border-box;
   z-index: var(--v3-z-popover, 75);
   border-radius: 12px;
   overflow: hidden;
   box-shadow: 0 16px 40px rgba(0, 0, 0, 0.72);
+}
+
+/* While the mobile overlay drawer is open, collapse the bottom dock body and release desktop
+   --v3-bottom-h so the 44px tab strip anchors cleanly at the viewport bottom below the drawer. */
+.v3-table-root[data-mobile-native-layout='true'][data-mobile-drawer='open'] .v3-bottom-dock {
+  height: auto !important;
+  min-height: 0 !important;
+}
+
+.v3-table-root[data-mobile-native-layout='true'][data-mobile-drawer='open'] .v3-f05d-bottom-shell {
+  display: none !important;
+}
+
+.v3-table-root[data-mobile-native-layout='true'][data-mobile-drawer='open'] .v3-right-tabs {
+  flex: 0 0 auto;
+  min-height: 44px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.v3-table-root[data-mobile-native-layout='true'][data-mobile-drawer='open'] .v3-right-tab,
+.v3-table-root[data-mobile-native-layout='true'][data-mobile-drawer='open'] .v3-right-log__toggle {
+  min-width: 44px;
+  min-height: 44px;
+  flex-shrink: 0;
+  touch-action: manipulation;
+}
+
+.v3-table-root[data-mobile-native-layout='true'][data-mobile-drawer='open'] .v3-right-tab-body {
+  flex: 1 1 0;
+  min-height: 0;
+  min-width: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+  padding-bottom: 12px;
 }
 
 /* Bottom tabbed mobile dock */
@@ -973,10 +1017,6 @@
   flex: 1 1 50%;
   min-width: 0;
   overflow-y: auto;
-}
-
-.v3-table-root[data-mobile-native-layout='true'][data-mobile-dock-tab='log'] .v3-f05d-bottom-shell {
-  display: none !important;
 }
 
 /* P2-A Portrait Actionable Response Sheet inside MobileOverlayRoot */
@@ -1189,13 +1229,17 @@
 }
 
 .v3-table-root[data-mobile-native-layout='true'] .v3-ability-candidates {
-  max-height: 42dvh;
-  overflow-y: auto;
-  -webkit-overflow-scrolling: touch;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  max-width: 100%;
+  box-sizing: border-box;
 }
 
 .v3-table-root[data-mobile-native-layout='true'] .v3-cand-chip {
   min-height: 44px;
+  max-width: 100%;
+  box-sizing: border-box;
   padding: 8px 10px;
   white-space: normal;
   text-align: left;
