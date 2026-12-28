@@ -6373,6 +6373,8 @@ export class MatchSession {
   }
 
   private emitCommittedTableObservation(observation:CommittedTableObservation):void {
+    // Rock removal is a durable anonymous journal row, not a second visual event.
+    if (observation.kind==='india_rock_event_removed') return;
     const locationId=this.state.players.find(p=>p.id===observation.actor)?.locationId;
     this.emitVisualEvent({kind:observation.kind,actorPlayerId:observation.actor,
       targetPlayerIds:'players' in observation?observation.players:observation.kind==='random_hand_discard'?[observation.target]:[observation.actor],

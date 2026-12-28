@@ -188,6 +188,13 @@ export function journalRows(log: MatchSessionLogEntry, ctx: JournalContext): Row
         return [{...identity,type:'ability_waver_investigation_topdeck',category:'ability',targets,
           message:'韦伯发动《调查》，将'+targets[0]!.label+'的 1 张手牌放回其牌库顶'}];
       }
+      if (kind==='india_rock_event_removed') {
+        if (f.locationId!=='miyama_town' && f.locationId!=='shinto' && f.locationId!=='moon_holy_grail') return [];
+        const place=places([f.locationId])[0];
+        if (f.count!==1 || !place) return [];
+        return [{...identity,type:'ability_india_rock_event_removed',category:'ability',locations:[place],
+          message:'\u3010\u795e\u4e4b\u7a7a\u5ca9\u3011\uff1a'+place.label+' 1 \u5f20\u4e8b\u4ef6\u724c\u79fb\u51fa\u6e38\u620f'}];
+      }
       if (kind==='cards_exchanged') {
         const targets=players(list(f.players));
         if (f.count!==1 || targets.length!==2 || targets[0]?.id!==actor.id || targets[1]?.id===actor.id) return [];
