@@ -5,6 +5,7 @@ import { MobileLandscapeShell } from '../../components/MobileLandscapeShell';
 import { RemoteMatchRoomClient, type RemoteRoomListener } from '../../state/match-room-client';
 import { V3LiveRuntimeTable } from './V3LiveRuntimeTable';
 import { V3CardInspector } from './V3SessionTable';
+import { V3UnifiedSkillGrid } from './f05d/V3UnifiedSkillGrid';
 
 const FIXED_MASTER_IDS = [
   'master.waver',
@@ -394,5 +395,85 @@ describe('P2-A Mobile Native Responsive Tabletop, Dynamic Locations & Portrait A
     expect(banner.textContent).toContain(longRejection);
     fireEvent.click(screen.getByRole('button', { name: '关闭无法行动提示' }));
     expect(screen.queryByTestId('mobile-rejection-banner')).toBeNull();
+  });
+
+  it('mobile skill grid renders with zero overlap and tapping an actionable skill card opens MobileOverlayRoot menu to add skill to attack', () => {
+    setViewport(640, 360);
+    const onInspectCard = vi.fn();
+    const onDispatch = vi.fn();
+    const skillCard1 = {
+      instanceId: 'sk-attack-1',
+      definitionId: 'sc-test-1',
+      name: '火箭飞拳',
+      cardType: '从者技能',
+      cardRole: 'combat_card' as const,
+      ownerLabel: '你',
+      visibility: '公开' as const,
+      cost: 1,
+      power: 2,
+      rulesSummaryZh: '可加入攻击区的从者技能攻击牌。',
+    };
+    const skillCard2 = {
+      ...skillCard1,
+      instanceId: 'sk-attack-2',
+      name: '他人格',
+    };
+    const stageFaceUp = {
+      actionId: 'act-sk-faceup',
+      kind: 'play_card' as const,
+      ownerPlayerId: 'p1',
+      label: '明置加入攻击区：火箭飞拳',
+      sourceCardInstanceId: 'sk-attack-1',
+      backendCommand: {
+        type: 'stage_attack_card' as const,
+        cardInstanceId: 'sk-attack-1',
+        faceDown: false,
+      },
+    };
+    const stageFaceDown = {
+      actionId: 'act-sk-facedown',
+      kind: 'play_card' as const,
+      ownerPlayerId: 'p1',
+      label: '暗置加入攻击区：火箭飞拳',
+      sourceCardInstanceId: 'sk-attack-1',
+      backendCommand: {
+        type: 'stage_attack_card' as const,
+        cardInstanceId: 'sk-attack-1',
+        faceDown: true,
+      },
+    };
+
+    render(
+      <MobileLandscapeShell>
+        <V3UnifiedSkillGrid
+          servantSkills={[skillCard1, skillCard2]}
+          masterSkills={[]}
+          masterAttackCards={[]}
+          availableActions={[stageFaceUp, stageFaceDown]}
+          isSpectator={false}
+          onInspectCard={onInspectCard}
+          onDispatch={onDispatch}
+        />
+      </MobileLandscapeShell>,
+    );
+
+    // Zero overlap: second skill card has marginLeft: 0px (no negative overlap)
+    const cards = document.querySelectorAll<HTMLElement>('[data-f05d-skill-card]');
+    expect(cards.length).toBe(2);
+    expect(cards[1]!.style.marginLeft).toBe('0px');
+
+    // Tapping the actionable skill card body opens the action menu inside MobileOverlayRoot
+    fireEvent.click(cards[0]!);
+    const overlayRoot = document.querySelector('[data-mobile-overlay-root="true"]')!;
+    const menu = overlayRoot.querySelector('[data-f05d-action-menu="true"]') as HTMLElement;
+    expect(menu).not.toBeNull();
+    expect(menu.textContent).toContain('明置加入攻击区：火箭飞拳');
+    expect(menu.textContent).toContain('暗置加入攻击区：火箭飞拳');
+
+    // Clicking the face-up play option dispatches stage_attack_card cleanly
+    const faceUpBtn = screen.getByRole('menuitem', { name: /明置加入攻击区/ });
+    fireEvent.click(faceUpBtn);
+    expect(onDispatch).toHaveBeenCalledTimes(1);
+    expect(onDispatch).toHaveBeenCalledWith(stageFaceUp);
   });
 });

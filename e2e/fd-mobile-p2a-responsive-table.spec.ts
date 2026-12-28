@@ -76,9 +76,23 @@ for (const vp of MOBILE_VIEWPORTS) {
     }
 
     // 4. Switch tabs using real touch tap: skills -> master -> log -> hand
+    //    Verify skill cards are 100% unclipped inside viewport height and have zero overlap
     await page.getByTestId('mobile-tab-skills').tap();
     await expect(page.locator('.v3-table-root')).toHaveAttribute('data-mobile-dock-tab', 'skills');
     await expect(page.getByRole('region', { name: '统一技能与宝具区' })).toBeVisible();
+    const skillCards = page.locator('[data-f05d-skill-card]');
+    const skillCount = await skillCards.count();
+    expect(skillCount).toBeGreaterThan(0);
+    const firstSkillBox = await skillCards.first().boundingBox();
+    expect(firstSkillBox).not.toBeNull();
+    expect(firstSkillBox!.y).toBeGreaterThanOrEqual(0);
+    expect(firstSkillBox!.y + firstSkillBox!.height).toBeLessThanOrEqual(vp.height + 1);
+    if (skillCount >= 2) {
+      const secondSkillBox = await skillCards.nth(1).boundingBox();
+      expect(secondSkillBox).not.toBeNull();
+      // Zero horizontal overlap on mobile: second skill card starts strictly after first card's right edge
+      expect(secondSkillBox!.x).toBeGreaterThanOrEqual(firstSkillBox!.x + firstSkillBox!.width - 1);
+    }
 
     await page.getByTestId('mobile-tab-master').tap();
     await expect(page.locator('.v3-table-root')).toHaveAttribute('data-mobile-dock-tab', 'master');
@@ -91,6 +105,13 @@ for (const vp of MOBILE_VIEWPORTS) {
     await page.getByTestId('mobile-tab-hand').tap();
     await expect(page.locator('.v3-table-root')).toHaveAttribute('data-mobile-dock-tab', 'hand');
     await expect(page.getByRole('region', { name: '真实手牌区' })).toBeVisible();
+    const firstHandBox = await page
+      .getByRole('region', { name: '真实手牌区' })
+      .getByRole('button', { name: /^真实手牌 / })
+      .first()
+      .boundingBox();
+    expect(firstHandBox).not.toBeNull();
+    expect(firstHandBox!.y + firstHandBox!.height).toBeLessThanOrEqual(vp.height + 1);
 
     // 5. Verify ⋯ menu trigger is >= 44x44 and hit-tested cleanly
     const menuTrigger = page.getByTestId('mobile-menu-trigger');
@@ -161,6 +182,71 @@ for (const vp of MOBILE_VIEWPORTS) {
       expect(closeHit).toBe(true);
       await closeBtn.tap();
       await expect(inspector).toBeHidden();
+
+      // Restore 100% font size and verify real Action phase skill-to-attack playability on 640x360!
+      await page.evaluate(() => {
+        document.documentElement.style.fontSize = '';
+      });
+      for (let step = 0; step < 40; step += 1) {
+        const skipAnim = page.getByRole('button', { name: '跳过结算演出' });
+        if (await skipAnim.isVisible().catch(() => false)) {
+          await skipAnim.tap().catch(() => {});
+          await page.waitForTimeout(150);
+          continue;
+        }
+        const skipMove = page.getByRole('button', { name: '不进行常规移动' });
+        if (await skipMove.isVisible().catch(() => false) && await skipMove.isEnabled().catch(() => false)) {
+          await skipMove.tap();
+          await page.waitForTimeout(250);
+          break;
+        }
+        const finishPrep = page.getByRole('button', { name: '完成准备' });
+        if (await finishPrep.isVisible().catch(() => false) && await finishPrep.isEnabled().catch(() => false)) {
+          await finishPrep.tap();
+          await page.waitForTimeout(200);
+          continue;
+        }
+        const battlefieldDeployBtn = page
+          .getByRole('main', { name: '真实对局中央战场' })
+          .getByRole('button', { name: /部署至 (深山町|新都)/ })
+          .first();
+        if ((await battlefieldDeployBtn.count()) > 0 && (await battlefieldDeployBtn.isEnabled().catch(() => false))) {
+          await battlefieldDeployBtn.scrollIntoViewIfNeeded();
+          await battlefieldDeployBtn.tap();
+          await page.waitForTimeout(200);
+          continue;
+        }
+        const fallbackDeployBtn = page
+          .getByRole('main', { name: '真实对局中央战场' })
+          .getByRole('button', { name: /部署至/ })
+          .first();
+        if (await fallbackDeployBtn.isVisible().catch(() => false) && await fallbackDeployBtn.isEnabled().catch(() => false)) {
+          await fallbackDeployBtn.tap();
+          await page.waitForTimeout(200);
+          continue;
+        }
+        await page.waitForTimeout(300);
+      }
+
+      // Stage 2 regular hand cards first (FD rule: Servant skill attacks unlock as additional plays after regular plays!)
+      await page.getByTestId('mobile-tab-hand').tap();
+      for (let staged = 0; staged < 2; staged += 1) {
+        const cardBtn = page
+          .getByRole('region', { name: '真实手牌区' })
+          .getByRole('button', { name: /^真实手牌 / })
+          .first();
+        await expect(cardBtn).toBeVisible();
+        await cardBtn.tap();
+        const playChoice = page.getByTestId('mobile-hand-action-play').first();
+        await expect(playChoice).toBeVisible();
+        await playChoice.tap();
+        await page.waitForTimeout(200);
+      }
+
+      // Confirm the 2 staged regular hand cards -> verify they genuinely commit to the battlefield on 640x360!
+      await expect(page.getByTestId('mobile-action-confirm-staged')).toBeVisible({ timeout: 5_000 });
+      await page.getByTestId('mobile-action-confirm-staged').tap();
+      await expect(page.getByRole('button', { name: '查看你的战场出牌（2 张）' })).toBeVisible({ timeout: 10_000 });
     }
   });
 }

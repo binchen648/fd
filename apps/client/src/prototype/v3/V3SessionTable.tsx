@@ -2190,6 +2190,7 @@ function V3SessionTableInner({
   };
 
   const handleCardDoubleClick = (card: InspectableCard) => {
+    if (mobileViewport.isMobileViewport) return;
     setModePopoverCardId(null);
     setPickedCard(null);
     setInspectedCard(card);

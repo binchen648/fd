@@ -436,6 +436,12 @@
   backdrop-filter: blur(8px);
 }
 
+/* Native mobile tabletop: anchor quick action bar below the top HUD so it NEVER covers bottom hand/skill cards */
+[data-mobile-native-table='true'] .fd-mobile-action-bar {
+  top: max(50px, calc(env(safe-area-inset-top) + 48px));
+  bottom: auto;
+}
+
 .fd-mobile-action-bar__summary {
   min-width: 0;
   flex: 1 1 140px;
@@ -846,8 +852,36 @@
   flex-direction: column;
   gap: 4px;
   padding: 4px 6px max(4px, env(safe-area-inset-bottom)) 6px;
-  max-height: 44dvh;
+  max-height: 48dvh;
   overflow: hidden;
+  --v3-hand-w: 78px;
+}
+
+/* Give skills & master/staging tabs generous height so skill cards + action buttons are NEVER clipped */
+.v3-table-root[data-mobile-native-layout='true'][data-mobile-dock-tab='skills'] .v3-bottom-dock,
+.v3-table-root[data-mobile-native-layout='true'][data-mobile-dock-tab='master'] .v3-bottom-dock {
+  max-height: 68dvh;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.v3-table-root[data-mobile-native-layout='true'] .v3-hand-card {
+  height: 90px;
+  min-height: 90px;
+}
+
+.v3-table-root[data-mobile-native-layout='true'] .v3-f05d-skill-fan {
+  overflow-x: auto;
+  overflow-y: visible;
+  -webkit-overflow-scrolling: touch;
+  padding: 4px 2px 6px;
+  justify-content: flex-start;
+}
+
+.v3-table-root[data-mobile-native-layout='true'] .v3-f05d-skill-act-btn {
+  min-height: 36px;
+  font-size: 12px;
+  padding: 4px 8px;
 }
 
 .fd-mobile-dock-tabs {
@@ -1108,7 +1142,12 @@
 }
 
 .fd-mobile-overlay-root .v3-f05d-action-menu {
-  width: min(340px, calc(100vw - 24px)) !important;
+  position: fixed !important;
+  left: 50% !important;
+  top: auto !important;
+  bottom: max(12px, env(safe-area-inset-bottom)) !important;
+  transform: translateX(-50%);
+  width: min(360px, calc(100vw - 24px)) !important;
   max-height: calc(100dvh - 32px) !important;
   display: flex;
   flex-direction: column;
