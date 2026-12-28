@@ -80,7 +80,18 @@ function playRuler(session: typeof room) {
   send({type:'confirm_staged_attack'});
   assert.equal(s.abilityRuntime!.cardState[source.instanceId]?.paidManaOnPlay,1);
 }
-advanceAbilityPhase(restored.state, 'action', restored.state.round.roundNumber);
+// Test the paid S3 on an independent signed restore of the transformed round;
+// do not consume a fourth basic card in the three-use positive fixture.
+const blockedSession=restoreMatchSession(room.serializeSession(),auth);
+advanceAbilityPhase(blockedSession.state, 'action', blockedSession.state.round.roundNumber);
+blockedSession.state.round.prioritySeat = owner.seat;
+playRuler(blockedSession);
+// S2 transformed Morgan this round; S3 cannot grant while Berserker.
+assert.equal(blockedSession.getPlayerView(owner.id).legalActions.some(a => a.type==='activate_ability' && a.abilityId==='sc-morgan-3.ruler-binding'), false);
+const blockedGrant = blockedSession.dispatchPlayerAction(owner.id,{type:'activate_ability',cardInstanceId:ownedSkills[2]!.instanceId,abilityId:'sc-morgan-3.ruler-binding'});
+assert.equal(blockedGrant.ok,false);
+// The next round restores Ruler and the exact same paid S3 may grant.
+advanceAbilityPhase(restored.state, 'action', restored.state.round.roundNumber+1);
 restored.state.round.prioritySeat = owner.seat;
 playRuler(restored);
 const ruling = restored.getPlayerView(owner.id).legalActions.find(a => a.type === 'activate_ability' && a.abilityId === 'sc-morgan-3.ruler-binding');

@@ -89,6 +89,8 @@ describe('exact frozen Armor pre-entry engagement',()=>{
 
  it('native Ruler seal command movement uses the same pre-entry engagement fact',()=>{
   const session=setup(true);session.state.round.prioritySeat=4;
+  // This synthetic ordinary binding is exercised by a genuine Ruler.
+  session.state.players[3]!.servantCardId='servant.jeanne';
   const parent=addFixture(session,{id:'ruler-bind',kind:'phase_action',printedClause:'disclosed existing Ruler binding',activation:{phase:'action',opens:'controller_action_window'},targets:[{id:'bound_players',type:'player',count:{min:2,max:2},constraints:[{type:'not_controller'},{type:'least_ruler_binding_count'}]}],effects:[{type:'grant_ruler_seals',target:'bound_players'},{type:'ruler_copy_steal_guard',policy:'forbid_source_and_effects'}],limit:{type:'per_game',uses:3,scope:'this_card'}},'p4');
   const use=addFixture(session,{id:'ruler-use',kind:'phase_action',printedClause:'disclosed existing Ruler move',activation:{phase:'action',opens:'controller_action_window'},targets:[{id:'ruler_seal_option',type:'choice',count:{min:1,max:1},options:[{id:'move'},{id:'lock_movement'},{id:'free_play_reward'}]},{id:'bound_player',type:'player',count:{min:1,max:1},constraints:[{type:'bound_by_controller_ruler_seal'}]}],effects:[{type:'use_ruler_seal',target:'bound_player',option:'ruler_seal_option',moveDestinations:['miyama_town','shinto'],rewardVp:2}]},'p4');
   const choose=(ids:string[])=>{const d=session.state.abilityRuntime!.pendingDecision!;expect(d).toBeDefined();const r=session.dispatchPlayerAction(d.controllerId,{type:'choose_target',decisionId:d.id,selectedIds:ids});expect(r.ok,JSON.stringify(r.rejection)).toBe(true);};
