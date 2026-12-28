@@ -156,6 +156,9 @@ import { countActualSealUsingOpponents, recordActualSealUse, lastRulerUseAgainst
 import { isFouRescueDecision, validFouRescueHistory, validateFouRescueDecision } from './fou-elimination-rescue';
 import { isRoundEndHandLimitDecision, validateRoundEndHandLimitDecision, validRoundEndHandLimitSelection } from './round-end-hand-limit';
 import { addManaTransactionRoundPower, acceptedManaTransactionAbilityAtSource, containsManaTransactionPrivilegedNode, isAcceptedManaTransactionAbility, isAcceptedOpponentManaOverflowDefeatAbility, isAcceptedGrantSameLocationOpponentsManaAbility, isAcceptedLoseAllManaRoundPowerAbility, isAcceptedSelfManaOverflowPowerCloseAbility, GRANT_SAME_LOCATION_OPPONENTS_MANA_EFFECT, LOSE_ALL_MANA_ROUND_POWER_EFFECT } from './mana-transaction-capability';
+import { prepareManaLossPowerObligation, establishManaLossPowerObligation, seedManaLossPowerBatch, clearManaLossPowerObligations } from './mana-loss-round-power';
+import type { PendingAfterPlayBatch } from './types';
+import { sha256Hex } from './portable-sha256';
 import { containsDeckRecycleReplayGrowthPrivilegedNode, isAcceptedDeckRecycleReplayGrowthAbility, isAcceptedAutomaticRecycleKeepGainCounterAbility, isAcceptedSpendCounterIgnoreBattleLossAbility, isAcceptedDiscardBasicReplayCounterAbility, isAcceptedPhysicalCardReplayGrowthAbility, sourceReplayCostStep } from './deck-recycle-replay-growth-capability';
 import { type TemporaryAttack, effectiveCardDefinition, copiedSkillOriginal, dissolveTemporaryAttacks, temporaryCopySource, isClosedTemporarySource, isTemporaryContinuationAnchor, dissolvedTemporarySource, hasTemporaryCopyTarget, hasOnlyRoundHandVisibilityLifecycle } from './temporary-attacks';
 import { isCloseActiveControlledCardRequirement, isRoundPlayBonusEffect, optionalRoundPlays } from './round-play-bonus';
@@ -6269,7 +6272,7 @@ function canPayFixedResourceCosts(s: GameState, controllerId: string, costs: rea
 function debitFixedResourceBalances(s: GameState, controllerId: string, costs: readonly FixedResourceCost[]): void {
   const owner = player(s, controllerId);
   for (const cost of costs) {
-    if (cost.resource === 'mana') commitQuotedManaDebit(owner, cost.amount);
+    if (cost.resource === 'mana') commitQuotedManaDebit(s,owner,cost.amount);
     else if (cost.resource === 'victory_points') commitVictoryPoints(s,{playerId:controllerId,after:owner.vp-cost.amount,semantic:'cost'},undefined);
     else commitSealInventory(owner as { commandSpells?: number },{kind:'payment',amount:cost.amount});
   }
@@ -9978,6 +9981,7 @@ export function collectTriggeredAbilities(s: GameState, event: AbilityEvent, ope
           found.push({ cardInstanceId:c.instanceId, abilityId:a.id, controllerId:c.controllerPlayerId });
         continue;
       }
+      if(event.type==='after_card_batch_played'&&(a.id===ALICE_TAX||event.playerId!==c.controllerPlayerId))continue;
       if (a.id === THRUD_TERMINAL && !isPlayedThrudTerminal(s, c, a, event)) continue;
       if (a.id === CROWN_REWARD && (!crownBattleSource(s,c,a) ||
           trustedBattleOutcome(s,event,c.controllerPlayerId,'win')?.battlePhaseResolutionId !== `battle-phase:${s.round.roundNumber}`)) continue;
@@ -13837,11 +13841,16 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
     case LOSE_ALL_MANA_ROUND_POWER_EFFECT: {
       if (!isAcceptedLoseAllManaRoundPowerAbility(a) || ctx.event?.sourceCardId !== ctx.sourceCardId ||
           ctx.event.type !== 'on_card_played' || ctx.event.playerId !== p.id) reject('invalid_event', 'Expected own play event');
+      const obligation=prepareManaLossPowerObligation(s,p.id,ctx.sourceCardId,a.id);
+      if(!obligation) reject('invalid_event','Expected an actual formal face-up attack play');
+      if(obligation.status==='established') break;
       const requested=p.mana;
       if (!Number.isSafeInteger(requested) || requested < 0) reject('invalid_state','Invalid mana loss');
+      // Own drain and earlier post-batch loss both enter the same pending row;
+      // only this successfully executed ability makes it an established duty.
       const {before,after,actualAmount:lost}=loseMana(s,p.id,requested);
-      if(!lost && hasSakuraCorruptedChalice(s,p.id))break;
-      const roundPower=lost>0 ? addManaTransactionRoundPower(s,p.id,lost) : undefined;
+      const roundPower=establishManaLossPowerObligation(s,obligation,ctx.event.id);
+      if(!lost && !roundPower && hasSakuraCorruptedChalice(s,p.id))break;
       r.events.push({type:'controller_mana_lost_for_round_power', playerId:p.id, sourceCardId:ctx.sourceCardId, abilityId:a.id,
         resource:'mana', requestedDelta:-requested, delta:-lost, before, after, ...(roundPower?{roundPower}:{})});
       break;
@@ -14681,6 +14690,8 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
       r.battlefieldsPassedOrStayedThisRound = {};
       r.playersMovedThisRound = [];
       r.roundTotalPowerAdjustments = { round: curRound, byPlayer: {} };
+      clearManaLossPowerObligations(s);
+      clearAfterPlayBatchWitnesses(s);
       r.pendingPreBattleDefeats = [];
       r.attackPlayFacts = [];r.deploymentHistoryThisRound={round:curRound,byPlayer:{}};
       delete r.manaSpentThisRound;
@@ -24827,6 +24838,10 @@ function processEventWithinDispatch(s: GameState, event: AbilityEvent, openingUp
       r.abilityUsage[`forest-redeployed:${playerId}`]=s.round.roundNumber;
     r.abilityUsage[key]=1;
   }
+  if(event.type==='after_card_batch_played') {
+    if(afterPlayBatchBlocked(s)||!isCanonicalAfterPlayBatchQueue(s))reject('pending_resolution','After-play requires a settled native play batch');
+    settleNativeAfterPlayBatch(s,event);
+  }
   appendProcessedKey(r.processedEvents, event.id);
   if (event.type === 'round_end' && roundEndDispatchInProgress.has(s)) {
     settleShinjiBook(s, event, {
@@ -25507,6 +25522,7 @@ export function processAbilityEvent(s: GameState, event: AbilityEvent): void {
     if(readMorganIdealOutcome(copy)||readSaberExcaliburVictory(copy))finishPostScoringCursor(copy,event);
     else recordPostScoringCursor(copy);
   }
+  if(runtime(copy).pendingAfterPlayBatches?.length){drainAliceTeslaPlayChoices(copy);drainAfterPlayBatches(copy);}
   runtime(copy).revision++;
   Object.assign(s, copy);
   if (copy.currentSituationColorToken === undefined) delete s.currentSituationColorToken;
@@ -25523,6 +25539,7 @@ export function processAbilitySystemEvent(s: GameState, label: string, event: Om
   offerCarmillaBloodbathFromManaOverflow(copy, s.abilityRuntime?.effectDefeats?.length ?? 0);
   pruneCarmillaBloodbathWindows(copy);
   offerCarmillaAfterDefeatUnmasked(s, copy);
+  if(runtime(copy).pendingAfterPlayBatches?.length){drainAliceTeslaPlayChoices(copy);drainAfterPlayBatches(copy);}
   runtime(copy).revision++;
   Object.assign(s, copy);
   if (copy.currentSituationColorToken === undefined) delete s.currentSituationColorToken;
@@ -25619,7 +25636,7 @@ export function advanceAbilityPhase(
   boundary?: 'advance_entry' | 'action_reveal_entry' | 'action_reveal_settle' | 'round_start_entry' | 'round_start_settle',
 ): void {
   const r = runtime(s);
-  if (r.pendingDecision || r.responseWindows.length || r.hostRequests.length || battleDrawnPhaseWindow(s) || sionMoonRestartPlan(s)) reject('pending_resolution', 'Resolve the current decision before advancing');
+  if (r.pendingDecision || r.responseWindows.length || r.hostRequests.length || r.pendingAfterPlayBatches?.length || battleDrawnPhaseWindow(s) || sionMoonRestartPlan(s)) reject('pending_resolution', 'Resolve the current decision before advancing');
   if (!Number.isInteger(round) || round < s.round.roundNumber) reject('invalid_round', 'Round cannot move backwards');
   // Only the real session handoff can enter action before its hidden event reveal.
   // Do not run phase effects until that reveal and its response have settled.
@@ -25705,6 +25722,8 @@ export function advanceAbilityPhase(
     const selectedLossRows = runtime(copy).pendingSelectedBattleLoss;
     if (selectedLossRows) runtime(copy).pendingSelectedBattleLoss = selectedLossRows.filter(row => row.round >= round);
     runtime(copy).roundTotalPowerAdjustments = { round, byPlayer: {} };
+    clearManaLossPowerObligations(copy);
+    clearAfterPlayBatchWitnesses(copy);
     runtime(copy).pendingSourceCardReturns = runtime(copy).pendingSourceCardReturns.filter((entry) => entry.round >= round);
     runtime(copy).pendingPreBattleDefeats = [];
     runtime(copy).attackPlayFacts = [];
@@ -25851,6 +25870,7 @@ export function advanceAbilityPhase(
     for(const gem of copy.cards.filter(c=>c.definitionId===RIN_GEM && c.zone==='skill' &&
         runtime(copy).usedAbilities[rinGemUsed(c.instanceId)]!==undefined)) moveCard(copy,gem.instanceId,'removed_from_game');
   }
+  if(runtime(copy).pendingAfterPlayBatches?.length){drainAliceTeslaPlayChoices(copy);drainAfterPlayBatches(copy);}
   runtime(copy).revision++;
   Object.assign(s, copy);
   if (copy.currentSituationColorToken === undefined) delete s.currentSituationColorToken;
@@ -28731,6 +28751,112 @@ function playSelectedAbilityCards(s:GameState, ctx:EffectContext, effect:RuleNod
     id=>fierceMarchDiscount(s,ctx,effect,id),undefined,undefined,allowGuardedEffectPlay,isOverclock);
 }
 
+function afterPlayBatchEvent(batch:PendingAfterPlayBatch):AbilityEvent {
+  return {id:batch.id,type:'after_card_batch_played',playerId:batch.actorId,
+    playedCards:batch.playedCards.map(({instanceId,controllerId,cardType,faceDown})=>({instanceId,controllerId,cardType,faceDown}))};
+}
+
+function afterPlayBatchBlocked(s:GameState):boolean {
+  const r=runtime(s);
+  return !!(r.pendingDecision||r.responseWindows.length||r.hostRequests.length||r.pendingCurseGuardResume||
+    r.pendingCurseGuardPlayQueue?.length||r.pendingCurseGuardParent||
+    s.cards.some(c=>r.abilityUsage[aliceTeslaGrantQueue(c.instanceId)]));
+}
+
+const AFTER_PLAY_WITNESS_PREFIX='after-play-batch-witness:';
+function afterPlayBatchMarker(q:PendingAfterPlayBatch,status:'pending'|'completed'):string {
+  const digest=sha256Hex(JSON.stringify([q.id,q.round,q.actorId,q.actualOwnPaidMana,q.actualBatchPaidMana,q.attackFactStart,q.attackFactEnd,
+    q.playedCards.map(c=>[c.instanceId,c.controllerId,c.cardType,c.faceDown,c.definitionId,c.playedAtSequence,c.paidManaOnPlay])]));
+  return `${AFTER_PLAY_WITNESS_PREFIX}${status}:${q.round}:${q.id}:${digest}`;
+}
+function clearAfterPlayBatchWitnesses(s:GameState):void {
+  const r=runtime(s);delete r.pendingAfterPlayBatches;
+  for(const key of Object.keys(r.usedAbilities))if(key.startsWith(AFTER_PLAY_WITNESS_PREFIX))delete r.usedAbilities[key];
+}
+
+/** Exact authenticated after-play tail. It never rebuilds a paid batch from
+ * current card faces or lets an arbitrary event supply a mana amount. */
+export function isCanonicalAfterPlayBatchQueue(s:GameState):boolean {
+  const r=runtime(s), raw:unknown=r.pendingAfterPlayBatches;
+  if(raw!==undefined&&(!Array.isArray(raw)||!raw.length))return false;
+  const stored=Object.keys(r.usedAbilities).filter(k=>k.startsWith(AFTER_PLAY_WITNESS_PREFIX));
+  const seen=new Set<string>(), expected=new Set<string>(), facts=r.attackPlayFacts??[];
+  for(const v of raw===undefined?[]:raw as unknown[]){
+    if(!v||typeof v!=='object'||Array.isArray(v))return false;
+    const q=v as PendingAfterPlayBatch, keys=['id','round','actorId','actualOwnPaidMana','actualBatchPaidMana','attackFactStart','attackFactEnd','playedCards'];
+    if(Object.keys(q).length!==keys.length||!keys.every(k=>Object.prototype.hasOwnProperty.call(q,k))||
+      typeof q.id!=='string'||!/^after-card-batch-[1-9][0-9]*$/.test(q.id)||
+      !Number.isSafeInteger(Number(q.id.slice('after-card-batch-'.length)))||Number(q.id.slice('after-card-batch-'.length))>r.sequence||
+      seen.has(q.id)||doHasProcessedEvent(r.processedEvents,q.id)||q.round!==s.round.roundNumber||
+      typeof q.actorId!=='string'||!s.players.some(p=>p.id===q.actorId)||
+      ![q.actualOwnPaidMana,q.actualBatchPaidMana,q.attackFactStart,q.attackFactEnd].every(n=>Number.isSafeInteger(n)&&n>=0)||
+      q.actualOwnPaidMana>q.actualBatchPaidMana||q.attackFactStart>q.attackFactEnd||q.attackFactEnd>facts.length||
+      !Array.isArray(q.playedCards)||!q.playedCards.length)return false;
+    seen.add(q.id);
+    const ids=new Set<string>(), ordinals=new Set<number>(); let paid=0;
+    for(const c of q.playedCards){
+      const cardKeys=['instanceId','controllerId','cardType','faceDown','definitionId','playedAtSequence','paidManaOnPlay'];
+      if(!c||typeof c!=='object'||Array.isArray(c)||Object.keys(c).length!==cardKeys.length||!cardKeys.every(k=>Object.prototype.hasOwnProperty.call(c,k))||
+        ![c.instanceId,c.definitionId,c.cardType].every(x=>typeof x==='string'&&x.length>0)||c.controllerId!==q.actorId||typeof c.faceDown!=='boolean'||
+        !Number.isSafeInteger(c.playedAtSequence)||c.playedAtSequence<1||c.playedAtSequence>Number(q.id.slice('after-card-batch-'.length))||
+        !Number.isSafeInteger(c.paidManaOnPlay)||c.paidManaOnPlay<0||ids.has(c.instanceId)||ordinals.has(c.playedAtSequence))return false;
+      ids.add(c.instanceId);ordinals.add(c.playedAtSequence);paid+=c.paidManaOnPlay;
+      const physical=s.cards.find(card=>card.instanceId===c.instanceId&&card.definitionId===c.definitionId), current=physical&&r.cardState[c.instanceId];
+      const historical=facts.slice(q.attackFactStart,q.attackFactEnd).some(f=>exactRestoreValue({instanceId:f.instanceId,definitionId:f.definitionId,playerId:f.playerId,round:f.round,faceDown:f.faceDown},{instanceId:c.instanceId,definitionId:c.definitionId,playerId:q.actorId,round:q.round,faceDown:c.faceDown}));
+      if(!physical||(!historical&&(!current||current.playedRound!==q.round||current.playedAtSequence!==c.playedAtSequence||current.paidManaOnPlay!==c.paidManaOnPlay))||
+         (current?.playedAtSequence===c.playedAtSequence&&current.paidManaOnPlay!==c.paidManaOnPlay))return false;
+      if(definition(s,c.instanceId)?.cardType!==c.cardType)return false;
+    }
+    if(!Number.isSafeInteger(paid)||paid!==q.actualOwnPaidMana||Math.max(...ordinals)!==Number(q.id.slice('after-card-batch-'.length))||
+      facts.slice(q.attackFactStart,q.attackFactEnd).some(f=>f.round!==q.round||f.playerId!==q.actorId||
+      !q.playedCards.some(c=>exactRestoreValue({instanceId:f.instanceId,definitionId:f.definitionId,faceDown:f.faceDown},{instanceId:c.instanceId,definitionId:c.definitionId,faceDown:c.faceDown}))))return false;
+    const witness=afterPlayBatchMarker(q,'pending');
+    if(expected.has(witness)||r.usedAbilities[witness]!==q.round)return false;
+    expected.add(witness);
+  }
+  for(const key of stored){
+    const m=/^after-play-batch-witness:(pending|completed):([1-9][0-9]*):(after-card-batch-[1-9][0-9]*):[0-9a-f]{64}$/.exec(key);
+    if(!m||Number(m[2])!==s.round.roundNumber||r.usedAbilities[key]!==s.round.roundNumber)return false;
+    if(m[1]==='pending') {if(!expected.delete(key))return false;}
+    else {
+      const id=m[3]!;
+      if(seen.has(id)||Number(id.slice('after-card-batch-'.length))>r.sequence||!doHasProcessedEvent(r.processedEvents,id))return false;
+      seen.add(id);
+    }
+  }
+  return expected.size===0;
+}
+
+function drainAfterPlayBatches(s:GameState):void {
+  const r=runtime(s);
+  while(r.pendingAfterPlayBatches?.length&&!afterPlayBatchBlocked(s)){
+    const head=r.pendingAfterPlayBatches[0]!;
+    // A nested play can return while its parent's tail event is executing.
+    // Only the original caller removes that exact already-processed head.
+    if(doHasProcessedEvent(r.processedEvents,head.id))return;
+    if(!isCanonicalAfterPlayBatchQueue(s))reject('invalid_state','Invalid after-play batch continuation');
+    processEvent(s,afterPlayBatchEvent(head));
+    if(r.pendingAfterPlayBatches?.[0]?.id!==head.id)reject('invalid_state','After-play batch continuation changed');
+    delete r.usedAbilities[afterPlayBatchMarker(head,'pending')];
+    r.usedAbilities[afterPlayBatchMarker(head,'completed')]=head.round;
+    r.pendingAfterPlayBatches.shift();
+    if(!r.pendingAfterPlayBatches.length)delete r.pendingAfterPlayBatches;
+  }
+}
+
+function settleNativeAfterPlayBatch(s:GameState,event:AbilityEvent):void {
+  const q=runtime(s).pendingAfterPlayBatches?.[0];
+  if(!q||!exactRestoreValue(event,afterPlayBatchEvent(q)))reject('invalid_event','Expected the committed after-play batch');
+  const source=aliceNativeSource(s,q.actorId,ALICE_TAX);
+  if(!source||q.actualBatchPaidMana===0||runtime(s).preventEffects)return;
+  const actor=player(s,q.actorId),before=actor.mana,requested=Math.ceil(q.actualBatchPaidMana/2);
+  if(before<=0)return;
+  revealPositionCapabilitySource(s,context(s,source.instanceId,ALICE_TAX));
+  commitResolvedManaLoss(s,actor,requested);
+  runtime(s).events.push({type:'multi_presence_post_play_mana_lost',playerId:q.actorId,sourceCardId:source.instanceId,
+    abilityId:ALICE_TAX,resource:'mana',before,after:actor.mana,delta:actor.mana-before,requestedDelta:-requested});
+}
+
 function playBatch(s: GameState, playerId: string, choices: BabylonPlay[], quota: 'regular' | 'effect' = 'regular', waiveManaCost = false,
   advanceGroupException = false, sourceZones: readonly string[] = ['hand', 'skill'], ignoreRestrictedDrawLock = false,
   manaDiscount: number | ((instanceId: string) => number) = 0,
@@ -28920,6 +29046,7 @@ function playBatch(s: GameState, playerId: string, choices: BabylonPlay[], quota
   }):[]);
   const playedCards = choices.map(c => ({ instanceId: c.cardInstanceId, controllerId: playerId,
     cardType: definition(s, c.cardInstanceId)!.cardType, faceDown: !!c.faceDown }));
+  let actualOwnBatchPayment=0;
   if (sharedReceipts.length && paymentSource) {
     const reservedAtCommit = new Map<string,number>();
     if (bitenManaSource(s,playerId)?.instanceId !== paymentSource.instanceId || player(s,playerId).mana < cost)
@@ -28931,6 +29058,7 @@ function playBatch(s: GameState, playerId: string, choices: BabylonPlay[], quota
     }
     // Debit all balances together, then emit the ordinary spending reactions once per payer.
     const actualOwn=debitManaPayment(s,playerId,cost);
+    actualOwnBatchPayment=actualOwn;
     const actualShared=new Map([...reservedAtCommit].map(([payer,amount])=>[payer,debitManaPayment(s,payer,amount)]));
     if(amakusaShare)commitAmakusaMana(s,amakusaShare);
     if(akihaShare.length)commitAkihaMana(s,playerId,akihaShare);
@@ -28946,14 +29074,19 @@ function playBatch(s: GameState, playerId: string, choices: BabylonPlay[], quota
       sourceCardId:paymentSource.instanceId,abilityId:BITEN_MANA_SHARE,cardInstanceId:entry.cardId,delta:-entry.amount});
   } else if (akihaShare.length) {
     commitAkihaMana(s,playerId,akihaShare);
-    notifyManaSpent(s,playerId,debitManaPayment(s,playerId,cost));
+    actualOwnBatchPayment=debitManaPayment(s,playerId,cost);
+    notifyManaSpent(s,playerId,actualOwnBatchPayment);
     for (const id of akihaShare) notifyManaSpent(s,id,1);
   } else if(amakusaShare) {
     const actualOwn=debitManaPayment(s,playerId,cost);
+    actualOwnBatchPayment=actualOwn;
     commitAmakusaMana(s,amakusaShare);
     notifyManaSpent(s,playerId,actualOwn);
     notifyManaSpent(s,amakusaShare.leaderId,1);
-  } else spendMana(s, playerId, cost);
+  } else {
+    actualOwnBatchPayment=debitManaPayment(s,playerId,cost);
+    notifyManaSpent(s,playerId,actualOwnBatchPayment);
+  }
   const sealsAfter = sealsBefore - sealCost;
   if (sealCost > 0) {
     (player(s, playerId) as { commandSpells?: number }).commandSpells = sealsAfter;
@@ -29088,6 +29221,7 @@ function playBatch(s: GameState, playerId: string, choices: BabylonPlay[], quota
       }
     }
   }
+  seedManaLossPowerBatch(s,playerId,burnBatchStart,actualOwnBatchPayment);
   if(tokiomiBurnCount(s,playerId)){
     const facts=runtime(s).attackPlayFacts??[];
     if(!recordTokiomiBurnBatch(s,playerId,burnBatchStart,facts.length,choices.map(c=>c.cardInstanceId),()=>nextId(s,'tokiomi-burn-batch')))
@@ -29174,20 +29308,18 @@ function playBatch(s: GameState, playerId: string, choices: BabylonPlay[], quota
   if (sealCost > 0 && sealsAfter === 0) {
     processEvent(s, { id: nextId(s, 'empty-seals-card-play'), type: 'after_controller_loses_all_command_seals', playerId });
   }
-  // The batch's own card payments are final here; later gains/refunds and this loss are not card costs.
-  const aliceTaxSource=aliceNativeSource(s,playerId,ALICE_TAX);
-  const actualBatchMana=cost+(amakusaShare?1:0)+akihaShare.length+
+  // Freeze accepted batch payment before its individual on-play callbacks.
+  // Future approved after-card-batch-played capabilities use this same tail.
+  const actualBatchMana=actualOwnBatchPayment+(amakusaShare?1:0)+akihaShare.length+
     sharedReceipts.reduce((total,row)=>total+row.amount,0);
-  if (aliceTaxSource && actualBatchMana > 0 && !runtime(s).preventEffects) {
-    const actor=player(s,playerId),before=actor.mana,requested=Math.ceil(actualBatchMana/2);
-    if (before>0) {
-      revealPositionCapabilitySource(s,context(s,aliceTaxSource.instanceId,ALICE_TAX));
-      commitResolvedManaLoss(actor,requested);
-      runtime(s).events.push({type:'multi_presence_post_play_mana_lost',playerId,
-        sourceCardId:aliceTaxSource.instanceId,abilityId:ALICE_TAX,resource:'mana',
-        before,after:actor.mana,delta:actor.mana-before,requestedDelta:-requested});
-    }
-  }
+  const afterBatch:PendingAfterPlayBatch|undefined=playedCards.length>0&&s.cards.some(source=>source.controllerPlayerId===playerId&&
+    definition(s,source.instanceId)?.abilities.some(a=>a.activation.trigger==='after_card_batch_played')) ? {
+    id:'after-card-batch-'+Math.max(...playedCards.map(c=>runtime(s).cardState[c.instanceId]!.playedAtSequence!)),round:s.round.roundNumber,actorId:playerId,
+    actualOwnPaidMana:actualOwnBatchPayment,actualBatchPaidMana:actualBatchMana,
+    attackFactStart:burnBatchStart,attackFactEnd:runtime(s).attackPlayFacts?.length??0,
+    playedCards:playedCards.map(c=>({...c,definitionId:card(s,c.instanceId).definitionId,
+      playedAtSequence:runtime(s).cardState[c.instanceId]!.playedAtSequence!,paidManaOnPlay:paidManaByCard.get(c.instanceId)!})),
+  } : undefined;
   const faceUp=choices.filter(c=>!c.faceDown);
   const guardRows=choices.filter(c=>!c.faceDown || guardSkillCardType(definition(s,c.cardInstanceId)?.cardType));
   const hasGuardOpportunity=(quota==='regular' || allowGuardedEffectPlay) && guardRows.length>0 && guardRows.length<=2 &&
@@ -29211,6 +29343,13 @@ function playBatch(s: GameState, playerId: string, choices: BabylonPlay[], quota
   } else for (const c of faceUp) {
     processEvent(s, { id: nextId(s, 'declare'), type: 'on_use_declared', playerId, sourceCardId: c.cardInstanceId, playedCards });
     processEvent(s, { id: nextId(s, 'play'), type: 'on_card_played', playerId, sourceCardId: c.cardInstanceId, playedCards });
+  }
+  if(afterBatch) {
+    const r=runtime(s);
+    if(doHasProcessedEvent(r.processedEvents,afterBatch.id)||r.pendingAfterPlayBatches?.some(q=>q.id===afterBatch.id))
+      reject('invalid_state','Duplicate committed play batch');
+    r.usedAbilities[afterPlayBatchMarker(afterBatch,'pending')]=afterBatch.round;
+    (r.pendingAfterPlayBatches??=[]).push(afterBatch);drainAfterPlayBatches(s);
   }
 }
 /**
@@ -29454,6 +29593,7 @@ export function dispatchAbilityCommand(s: GameState, playerId: string, command: 
     pruneInvalidWitchEventBoosts(copy);
     drainAmorEliminations(copy);
     drainAliceTeslaPlayChoices(copy);
+    drainAfterPlayBatches(copy);
     if (copy.round.roundNumber === 11 && phase(copy) === 'preparation') resumeIndiaJudgment(copy);
     drainTokiomiBurnRemoval(copy);
     runtime(copy).revision++;
