@@ -1,4 +1,4 @@
-import { referenceSevenMasters, referenceSevenServants } from '../acceptance/seven-roster-test-helpers';
+import { createPostOpeningSession, referenceSevenMasters, referenceSevenServants } from '../acceptance/seven-roster-test-helpers';
 import { seedPaidRulerPlay } from '../acceptance/ruler-paid-play-fixture';
 import { afterKiritsuguSetup } from '../../src/__tests__/kiritsugu-fixture-opening';
 import library from '../../../../data/generated/fd-playtest-v1.content-library.json';
@@ -209,19 +209,21 @@ describe('A-F05-P1-PROJECTIONS: RFC-F05-TOKEN, RFC-F05-RESIDUAL, Battle totalPow
   });
 
   it('Oberon Ruler Seal: accepts requiresSourceState=active on ruler-binding and auto-spawns sc-oberon-4 use entry in skill zone', () => {
-    const session = afterKiritsuguSetup(rules.createMatchSession({ seed: 20261202, humanPlayerId: 'p1', humanPlayerIds: ['p1', 'p2', 'p3'], restorePackKind: 'production_executable' }));
+    const session = createPostOpeningSession({ seed: 20261202, preserveRosterOrder: true, startingMasterIds: referenceSevenMasters, startingServantIds: ['servant.oberon', ...referenceSevenServants.slice(1)], humanPlayerId: 'p1', humanPlayerIds: ['p1', 'p2', 'p3'], restorePackKind: 'production_executable' });
     const state = session.state;
     const basePack = state.abilityRuntime!.pack;
     const bindingDef = basePack.cards['servant.oberon.skill.sc-oberon-3']!;
     const bindingAbility = bindingDef.abilities.find(a => a.id === 'sc-oberon-3.ruler-binding')!;
     expect(rules.isRulerSealBindingSemantic({ ...bindingAbility, activation: { ...bindingAbility.activation, requiresSourceState: 'active' } })).toBe(true);
 
-    state.players[0]!.servantCardId = 'servant.oberon';
+    expect(state.players[0]!.servantCardId).toBe('servant.oberon');
     state.players[0]!.mana = 12;
     state.players[0]!.locationId = 'miyama_town';
-    state.cards = [
-      { instanceId: 'obe-s3', definitionId: 'servant.oberon.skill.sc-oberon-3', ownerPlayerId: 'p1', controllerPlayerId: 'p1', zone: 'attack_area', visibility: { scope: 'public' } },
-    ];
+    const nativeBinding = state.cards.find(c => c.instanceId === 'p1-servant.oberon.skill.sc-oberon-3')!;
+    expect(nativeBinding).toBeDefined();
+    nativeBinding.zone = 'attack_area';
+    nativeBinding.visibility = { scope: 'public' };
+    state.cards = [nativeBinding];
     delete state.abilityRuntime;
     rules.initializeAbilityRuntime(state, basePack);
     seedPaidRulerPlay(state, 'p1', 'servant.oberon.skill.sc-oberon-3');
@@ -229,7 +231,7 @@ describe('A-F05-P1-PROJECTIONS: RFC-F05-TOKEN, RFC-F05-RESIDUAL, Battle totalPow
     state.modeState = { actionTurns: { version: 1, round: 1, byPlayer: { p1: { movement: 'skipped', regularPlay: 'pending' } } } };
 
     // Activate sc-oberon-3.ruler-binding and choose p2 + p3
-    const act = session.dispatchPlayerAction('p1', { type: 'activate_ability', cardInstanceId: 'obe-s3', abilityId: 'sc-oberon-3.ruler-binding' });
+    const act = session.dispatchPlayerAction('p1', { type: 'activate_ability', cardInstanceId: nativeBinding.instanceId, abilityId: 'sc-oberon-3.ruler-binding' });
     expect(act.ok, JSON.stringify(act.rejection)).toBe(true);
     const d1 = session.getPlayerView('p1').pendingDecision!;
     const choose = session.dispatchPlayerAction('p1', { type: 'choose_target', decisionId: d1.id, selectedIds: ['p2', 'p3'] });

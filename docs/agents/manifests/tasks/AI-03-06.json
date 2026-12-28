@@ -1,5 +1,5 @@
 {
-  "baseCommit": "e36ffcc07027af11cd01c5b54caebdb899f17106",
+  "baseCommit": "268fb4a94c44e5a2a7f9ea717f44332b7585ef51",
   "targets": [
     "AI-03 trace evaluation and decision probes",
     "AI-04 round routes and bounded continuations",
@@ -85,7 +85,7 @@
     "docs/agents/manifests/tasks/AI-03-06.json"
   ],
   "status": "REVIEW_CANDIDATE",
-  "currentMain": "e36ffcc07027af11cd01c5b54caebdb899f17106",
+  "currentMain": "268fb4a94c44e5a2a7f9ea717f44332b7585ef51",
   "forbiddenFiles": [
     "data/**",
     "apps/**",
