@@ -18,6 +18,7 @@ import { nitocrisBuriedEventsOf } from './nitocris-egyptian-magic';
 import { powerEchoState } from './power-echoes';
 import { reactionCounterValue } from './reaction-counter-capability';
 import { dueRoundPlayBonuses } from './round-play-bonus';
+import { liveRoundTotalPowerAdjustment } from './outer-god-life';
 import { USE_CATEGORY_RULE, USE_STANCE } from './skill-copy-stance';
 import { classifyAcceptedSkillUseForbidModifier } from './skill-use-forbid';
 import { hasPlayerStatus, statusesOf } from './status';
@@ -291,10 +292,7 @@ export function projectPlayerActiveEffects(
   }
 
   let soulDragContribution = 0;
-  let roundPowerBonus =
-    r.roundTotalPowerAdjustments?.round === currentRound
-      ? (r.roundTotalPowerAdjustments.byPlayer[playerId] ?? 0)
-      : 0;
+  let roundPowerBonus = liveRoundTotalPowerAdjustment(s, playerId);
   for (const o of ongoing) {
     for (const mod of o.ruleModifiers ?? []) {
       const def = mod.definition as { rule?: string; operation?: string; value?: unknown; scope?: { subject?: string } } | undefined;

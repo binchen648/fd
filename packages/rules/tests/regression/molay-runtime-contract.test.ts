@@ -1,3 +1,4 @@
+import { liveRoundTotalPowerAdjustment } from '../../src/ability/outer-god-life';
 import { describe, expect, it } from 'vitest';
 import { referenceSevenMasters } from '../acceptance/seven-roster-test-helpers';
 import { afterKiritsuguSetup } from '../../src/__tests__/kiritsugu-fixture-opening';
@@ -110,8 +111,8 @@ describe('servant.molay runtime contract (Gate B)', () => {
     // Note: sc-molay-3 does not trigger True Name Reveal, so servantPackage stays hidden while Foreigner mark is active.
     expect(molayViewR2.tokens?.some((e) => e.id === 'mark.molay.foreigner')).toBe(true);
     // Peer got +6 (from own Outer-God-Life); Molay got +6 (own) +6 (peer's) = +12.
-    expect(s.abilityRuntime!.roundTotalPowerAdjustments.byPlayer[peer.id]).toBe(6);
-    expect(s.abilityRuntime!.roundTotalPowerAdjustments.byPlayer[molay.id]).toBe(12);
+    expect(liveRoundTotalPowerAdjustment(s, peer.id)).toBe(6);
+    expect(liveRoundTotalPowerAdjustment(s, molay.id)).toBe(12);
 
     // Round 2 end: temporary Outer-God-Life dissolves completely (NOT moved to any discard pile).
     advanceAbilityPhase(s, 'round_end');

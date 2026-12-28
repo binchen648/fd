@@ -288,7 +288,7 @@ import { deriveBattleParticipantsFromState, deriveGroupedBattleParticipantsFromS
 import { VAJRA_CLOSE, musashiContestWin, vajraWinners, vajraWinKey, WIND_ABILITY,windUsesKey,canUseWind,canFlipTengen,WHEEL_ABILITY,WHEEL_TARGET,WHEEL_EFFECT,WHEEL_CARD,hasWheel,FIRE_ABILITY,recordWheelRegularAttack,wheelFireBonus,FIRST_NORMAL_MOVE,firstNormalMoveEvent,wheelWaterAmount,wheelCount,VOID_ABILITY,voidWheelStart,wheelOptions,claimWheel,effectiveTengenFaces } from './musashi-wheels';
 import { DANZOU, DANZOU_NATIVE_SKILLS, DANZOU_OVERCLOCK, isDanzouOverclock } from './danzou-overclock';
 import { TURNING_FORTUNE_EVENT, TURNING_FORTUNE_ACTION, fortuneAttributeMask, fortuneUseKey, fortunePowerKey, neutralEventAttackBaseRules, neutralEventManaCostAddition, neutralEventForbidsCostlessBasic, neutralEventLocksMovement, neutralEntryReceiptPrefix, eventRulePlacementByInstance, initializeEventRulePlacements, registerEventRulePlacement, listEventRuleCandidates, holdIndiaRockLostbeltPlacement, moveEventRuleCandidate, moveEventRuleCandidates, type EventRuleZone } from './event-rule';
-import { applyOuterGodLifeUse, isOuterGodLifeAbilityCandidate, isOuterGodLifeAbilitySemantic, settlePendingSourceCardReturns } from './outer-god-life';
+import { applyOuterGodLifeUse, isOuterGodLifeAbilityCandidate, isOuterGodLifeAbilitySemantic, settlePendingSourceCardReturns, validOuterGodLifePowerGrantsForRestore } from './outer-god-life';
 import { classifyAcceptedSkillUseForbidModifier, definitionHasStructuralTrueNameRelease, isAcceptedStaticWhileActiveSkillUseForbidAbility } from './skill-use-forbid';
 import { isBoudicaOpponentCloseForbidden, isCardCloseForbidden } from './card-close-forbid';
 import { faceUpCardPlayLimitReached, recordCompletedFaceUpCardPlay } from './face-up-cards-per-round';
@@ -1013,7 +1013,7 @@ export function initializeAbilityRuntime(s: GameState, pack: AbilityDefinitionPa
   s.abilityRuntime = { pack: structuredClone(pack), revision: 0, sequence: 0, randomState: (options.seed ?? 1) >>> 0 || 1,
     cardState: {}, playerStatusKeysByPlayer: {}, ongoingEffects: [], lifecycleTransitions: [], responseWindows: [], pendingDelayedActivations: [], pendingPresenceConcealmentDefeats: [], pendingPreBattleDefeats: [], pendingPostBattleEvents: [], trustedBattleResultSnapshots: {},
     eventRuleZoneRevision: 0, rulerSealBindings: [], rulerSealBindingHistory: {}, pendingRulerSealRewards: [],
-    roundTotalPowerAdjustments: { round: s.round.roundNumber, byPlayer: {} }, pendingSourceCardReturns: [],
+    roundTotalPowerAdjustments: { round: s.round.roundNumber, byPlayer: {} }, outerGodLifeTrackingStartRound: s.round.roundNumber, pendingSourceCardReturns: [],
     usedAbilities: {}, processedEvents: [], revealedServants: [],deploymentHistoryThisRound:{round:s.round.roundNumber,byPlayer:{}},
     events: [], calculations: [], preventEffects: false, manaCaps: {}, manaGainBlocked: [], hostRequests: [], roomMode: options.roomMode ?? 'standard',
     abilityUsage: {}, noblePhantasmCostsThisRound: {}, consecutivePlayRounds: {},
@@ -8603,7 +8603,7 @@ function createMolayOuterLife(s:GameState,source:CardInstance,id:string):void {
   recordFirstActivationRound(s,instanceId);
   // Creation and activation are not a play declaration (§11.10).
   applyOuterGodLifeUse(s,context(s,instanceId,ability.id),ability);
-  r.events.push({type:'molay_temporary_outer_life_activated',playerId:id,sourceCardId:source.instanceId,
+  r.events.push({type:'molay_temporary_outer_life_activated',roundNumber:s.round.roundNumber,playerId:id,sourceCardId:source.instanceId,
     cardInstanceId:instanceId});
 }
 function dissolveMolayOuterLife(s:GameState,id:string):void {
@@ -8612,7 +8612,7 @@ function dissolveMolayOuterLife(s:GameState,id:string):void {
   if (!c) return;
   s.cards=s.cards.filter(card=>card.instanceId!==id);
   delete r.cardState[id];
-  r.events.push({type:'molay_temporary_outer_life_dissolved',playerId:c.controllerPlayerId,
+  r.events.push({type:'molay_temporary_outer_life_dissolved',roundNumber:s.round.roundNumber,playerId:c.controllerPlayerId,
     sourceCardId:c.generatedBy!,cardInstanceId:id});
 }
 function dissolveMolayClosedOuterLife(s:GameState):void {
@@ -16553,6 +16553,7 @@ export function isDeferredAbilityRuntimeProvenanceValidForRestore(s: GameState):
           : source.definitionId !== BISHAMONTEN_SEAL_CARD);
     })) return false;
 
+    if (!validOuterGodLifePowerGrantsForRestore(s)) return false;
     if (!(r.pendingSourceCardReturns ?? []).every((entry) => {
       const source = restoredPhysicalSource(s, entry.sourceCardId);
       const ability = restoredAbility(s, entry.sourceCardId, entry.abilityId);
@@ -25758,6 +25759,7 @@ export function advanceAbilityPhase(
     const selectedLossRows = runtime(copy).pendingSelectedBattleLoss;
     if (selectedLossRows) runtime(copy).pendingSelectedBattleLoss = selectedLossRows.filter(row => row.round >= round);
     runtime(copy).roundTotalPowerAdjustments = { round, byPlayer: {} };
+    runtime(copy).outerGodLifeTrackingStartRound ??= round;
     clearManaLossPowerObligations(copy);
     clearAfterPlayBatchWitnesses(copy);
     runtime(copy).pendingSourceCardReturns = runtime(copy).pendingSourceCardReturns.filter((entry) => entry.round >= round);

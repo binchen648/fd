@@ -7,8 +7,7 @@ import { exactKeys } from './native-master-contracts';
 import { liveGrantedMasterSource } from './native-master-granted-source';
 import { isAcceptedMasterAscensionUnlockAbility } from './master-ascension-unlock-capability';
 import { TOKIOMI_MASTER } from './tokiomi-contracts';
-import { exactNurseryRestartSource } from './carmilla-native-bloodbath';
-import { isHistoricalAmakusaCopiedSource } from './amakusa-linked-copy';
+import { restartBoundaries } from './round-restart-provenance';
 import { TOKIOMI_ELEMENTALIST,TOKIOMI_FIRE,TOKIOMI_CREST,TOKIOMI_FIRE_PROVISION,TOKIOMI_BURN_KEY,TOKIOMI_BURN,
   completeTokiomiBurnDefinitions,isTokiomiFireProvision,isTokiomiBurnUpgrade } from './tokiomi-burn-contracts';
 
@@ -142,24 +141,6 @@ function hasHistoricalCrest(s:GameState,quote:Quote):boolean {
   return rows.length===1&&row?.playerId===owner&&row.toZone==='skill'&&row.movedCount===1&&
     !!producer&&def?.ownerId==='servant.shakespeare'&&!!r?.pack.characters?.['servant.shakespeare']?.cardIds.includes(producer.definitionId)&&
     def.abilities.some(a=>a.id===row.abilityId&&isAcceptedMasterAscensionUnlockAbility(a));
-}
-/** A same-numbered Nursery restart clears the actual-play indexes, not the
- * settled Burn history. Only the actual native per-game restart receipt can
- * supply this boundary; an old receipt without round metadata cannot. */
-function restartBoundaries(s:GameState):Map<number,number[]>|undefined {
-  const r=s.abilityRuntime!, result=new Map<number,number[]>(),sources=new Set<string>();
-  for(const e of receiptRows(s,'round_restarted_from_preparation')){
-    if(e.roundNumber===undefined)continue;
-    if(!int(e.roundNumber)||!e.roundNumber||e.roundNumber>s.round.roundNumber||
-      !e.playerId||!e.sourceCardId||e.abilityId!=='servant.nursery.skill.sc-nursery-1.restart-round-on-defeat'||
-      !exactKeys(e,['type','roundNumber','playerId','sourceCardId','abilityId'])||sources.has(e.sourceCardId)||
-      r.abilityUsage[e.sourceCardId+':'+e.abilityId]!==1)return;
-    const index=r.events.indexOf(e);
-    if(index<0||(!exactNurseryRestartSource(s,e.playerId,e.sourceCardId)&&
-      !isHistoricalAmakusaCopiedSource(s,e.playerId,e.sourceCardId,'servant.nursery.skill.sc-nursery-1',e.roundNumber,index)))return;
-    const rows=result.get(e.roundNumber)??[];rows.push(index);result.set(e.roundNumber,rows);sources.add(e.sourceCardId);
-  }
-  return result;
 }
 /** Existing authenticated events are the sole queue. No new persistent authority. */
 function chains(s:GameState):Map<string,Chain>|undefined {
