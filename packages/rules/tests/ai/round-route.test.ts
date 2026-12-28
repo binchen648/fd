@@ -152,3 +152,88 @@ it('keeps the safe recon route when an unfinished seat has already shown enough 
   i.view.cards.push({instanceId:'opaque',ownerPlayerId:rival.id,zone:'attack_area',faceDown:true,currentPower:99});
   expect(decide(i).command).toEqual(recon);
 });
+
+import { decisionContext } from '../../src/ai/context';
+import { projectedHandLines } from '../../src/ai/evaluators/round-route';
+
+it('replans the affordable frontier including eligible skill attacks and the option of saving mana',()=>{
+  const i=fixture(4,2,[3],[shinto]);
+  i.view.cards.push({...i.view.cards[0]!,instanceId:'s',zone:'skill',currentPower:5,currentManaCost:1});
+  i.view.playDiagnostics=i.view.cards.map(c=>({cardInstanceId:c.instanceId,faceDown:false,playKind:'attack',destinationZone:'attack_area'}));
+  const lines=(used:number,budget=1)=>{
+    i.view.playSummary={cardsPlayedThisRound:used,attacksDeclaredThisRound:used,attackAreaOccupancy:used,attackAllowance:3};
+    return projectedHandLines(decisionContext(i),budget,'shinto');
+  };
+  expect(lines(0)).toEqual([{mana:0,power:6},{mana:1,power:11}]);
+  expect(lines(2)).toEqual([{mana:0,power:4},{mana:1,power:5}]);
+  expect(lines(2,0)).toEqual([{mana:0,power:4}]);
+  expect(lines(3)).toEqual([{mana:0,power:0}]);
+  i.view.playDiagnostics[2]!.reasonCode='skill_zone_mana_at_least';
+  expect(lines(0)).toEqual([{mana:0,power:6}]);
+});
+
+it('forecasts an ordinary attack from the actual advance projection despite current timing',()=>{
+  const game=createPostOpeningSession({seed:20260904,humanPlayerIds:humans});
+  game.state.round.activePhase='advance';
+  game.state.round.prioritySeat=1;
+  game.state.cards.push({instanceId:'route-basic',definitionId:'basic.strength.5',zone:'hand',
+    ownerPlayerId:'p1',controllerPlayerId:'p1',visibility:{scope:'owner_only',ownerPlayerId:'p1'}});
+  const matchView=game.getClientProjection('p1');
+  const view=matchView.view;
+  expect(view.playDiagnostics).toContainEqual(expect.objectContaining({cardInstanceId:'route-basic',faceDown:false,reasonCode:'illegal_timing'}));
+  const ctx=decisionContext({...fixture(1,0,[0],[shinto]),matchView,view});
+  expect(projectedHandLines(ctx,ctx.self.mana,'shinto').some(l=>l.power>0)).toBe(true);
+});
+
+function pressure(){
+  const i=fixture(5,10,[12,8],[shinto,miyama,recon]);
+  i.config={difficulty:'advanced',archetype:'balanced'};
+  i.humanOpponentIds=['p2'];
+  i.view.players[0]!.mana=8;
+  Object.assign(i.view.players[1]!,{locationId:'shinto',totalPower:2});
+  return i;
+}
+it('avoids becoming the third player for public Presence Concealment',()=>{
+  const i=pressure();
+  i.view.players[2]!.locationId='shinto';
+  i.view.cards.push({instanceId:'assassin',ownerPlayerId:'p2',zone:'attack_area',publiclyVisible:true,definitionId:'servant.hassan.skill.sc-hassan-1'});
+  const score=()=>new HeuristicPolicy().inspect(i).candidates.find(c=>c.command.type==='deploy_player' && c.command.locationId==='shinto')!.score!;
+  const known=score();
+  i.view.cards[2]!.faceDown=true;
+  expect(score()).toBeGreaterThan(known+10);
+});
+it('covers the empty battlefield against a revealed caster and leaves recon to a weaker seat',()=>{
+  const i=pressure();
+  Object.assign(i.view.players[1]!,{servantPackage:{class:'Caster'},locationId:'magic_workshop'});
+  Object.assign(i.view.players[2]!,{locationId:'shinto',totalPower:10});
+  expect(decide(i).command).toEqual(miyama);
+  i.view.cards=[];
+  expect(decide(i).command).toEqual(recon);
+});
+it('stops feeding a stronger human when leaving is legal, stays with no exit',()=>{
+  const i=pressure();
+  i.view.phase='action';
+  i.view.players[0]!.locationId='shinto';
+  i.view.players[1]!.totalPower=20;
+  const stay={type:'skip_normal_move'} as const;
+  const leave={type:'normal_move',locationId:'miyama_town',manaCost:1} as const;
+  i.view.legalActions=[stay,leave];
+  expect(decide(i).command).toEqual(leave);
+  i.view.legalActions=[stay];
+  expect(decide(i).command).toEqual(stay);
+});
+it('advanced route scoring denies an extra human qualification at the round-eight cutoff',()=>{
+  const i=fixture(8,30,[27,22,15,14,10,3],[shinto,miyama]);
+  i.config={difficulty:'advanced'};
+  i.humanOpponentIds=['p5'];
+  Object.assign(i.view.players[4]!,{locationId:'shinto',totalPower:4,mana:0,commandSpells:0});
+  i.matchView.publicRouteFacts!.locations.miyama_town!.eventVp=16;
+  expect(decide(i).command).toEqual(shinto);
+  expect(decide({...i,humanOpponentIds:[]}).command).toEqual(miyama);
+  // A tie at the cutoff qualifies. Taking Shinto can no longer knock p5 out.
+  i.view.players[4]!.pseudoVp=1;
+  expect(decide(i).command).toEqual(miyama);
+  // With a smaller alternative reward, protecting the tied AI seat still matters.
+  i.matchView.publicRouteFacts!.locations.miyama_town!.eventVp=11;
+  expect(decide(i).command).toEqual(shinto);
+});

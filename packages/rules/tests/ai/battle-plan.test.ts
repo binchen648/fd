@@ -368,3 +368,29 @@ it.each(['recon','miyama_town'] as const)(
     expect(s.battleHistory.find(b=>b.battlefieldId==='shinto')?.winnerPlayerIds).toEqual([me.id]);
   },
 );
+
+it('uses the last ordinary slot economically when both attacks secure the same result',()=>{
+  const {s,me,add}=setup('drake');
+  s.state.abilityRuntime!.playCounters={round:1,attacksDeclaredByPlayer:{[me.id]:1},cardsPlayedByPlayer:{[me.id]:1}};
+  add('cheap',me.id,'basic.agility.2');
+  add('strong',me.id,'basic.agility.5');
+  const input=s.getClientProjection(me.id);
+  expect(input.view.playSummary).toMatchObject({attackAllowance:2,attacksDeclaredThisRound:1});
+  const decision=choose(s,me.id,[]);
+  expect(decision).toMatchObject({reasonCode:'battle.plan-play',command:{cardInstanceId:'cheap'}});
+  send(s,me.id,decision.command);
+});
+
+it('uses a tactical counter when human pressure justifies an otherwise costly contest',()=>{
+  const {s,me,rival,add}=setup('olga-marie',4);
+  me.commandSpells=3;
+  add('me-5',me.id,'basic.strength.5','attack_area');
+  add('them-5',rival.id,'basic.strength.5','attack_area');
+  add('them-1',rival.id,'basic.strength.1','attack_area');
+  const matchView=s.getClientProjection(me.id);
+  const decision=ai.decide({playerId:me.id,seat:me.seat,seed:1,config:{difficulty:'advanced'},
+    humanOpponentIds:[rival.id],laterActionPlayerIds:[],memory:createAiPublicMemory(matchView),view:matchView.view,matchView});
+  expect(decision.reasonCode).toBe('battle.spend-seal');
+  send(s,me.id,decision.command);
+  expect(before(s,me.id).commandSpells).toBe(2);
+});

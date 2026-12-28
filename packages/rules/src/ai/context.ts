@@ -7,7 +7,7 @@ export function decisionContext(input: AiDecisionInput) {
   const self = view.players.find(p => p.id === playerId);
   if (!self || self.seat !== input.seat) throw new Error('AI seat and projected player must match');
   const intent = input.intent?.round === view.round ? input.intent : undefined;
-  const weights = mergeIntent(strategyProfile(input.config, self.servantPackage?.class), intent);
+  const weights = mergeIntent(strategyProfile(input.config, self.servantPackage?.class ?? input.ownServant?.class), intent);
   const opponents = view.players.filter(p => p.id !== playerId && !p.effectDefeated);
   const ownPower = self.totalPower ?? 0;
   const rivals = opponents.filter(p => self.locationId && p.locationId === self.locationId);

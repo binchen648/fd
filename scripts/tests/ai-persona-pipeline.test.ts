@@ -97,3 +97,23 @@ it('counts a trace ID only once across export copies',()=>{
   const t=makeTrace('repeat');
   expect(analyzePlayerTraces([t,t]).validCount).toBe(1);
 });
+
+it('holds out entire later matches, excludes SL and reports missing L1 honestly', async () => {
+  const { evaluateTraces } = await import('../evaluate-ai');
+  const early = makeTrace('train');
+  early.rounds[0]!.opportunities = {offered:{'play_card:a':10,'play_card:b':10},chosen:{'play_card:a':10}};
+  const late=makeTrace('test',{createdAt:'2026-12-26T20:00:00.000Z'});
+  late.rounds[0]!.strategicDecisions=[{seq:1,round:1,phase:'action',windowKind:'main',stateFeatures:{},
+    legalCandidates:['b','a'].map(k=>({templateKey:'play_card:'+k,actionType:'play_card'})),
+    totalLegalCount:2,chosenKey:'play_card:a'}];
+  const report=evaluateTraces([late, early, early, makeTrace('sl',{resumedFromSave:true})]);
+  expect(report).toMatchObject({train:1,test:1,decisions:1,top1:1,top3:1,pairwise:1,deltaTop1:null});
+  late.rounds[0]!.strategicDecisions[0]!.heuristicTopKey='play_card:b';
+  expect(evaluateTraces([early,late])).toMatchObject({deltaTop1:1,disagreementHit:1});
+  const sample=late.rounds[0]!.strategicDecisions[0]!;
+  sample.legalCandidates[1]!.abilityId='play_card:a';
+  sample.legalCandidates[1]!.templateKey=sample.chosenKey='variant';
+  expect(evaluateTraces([early,late])).toMatchObject({top1:1,informative:1,uniformTop1:0.5,liftOverUniform:0.5});
+  late.catalogHash='different';
+  expect(evaluateTraces([early,late])).toMatchObject({decisions:0,top1:null});
+});

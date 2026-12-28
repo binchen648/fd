@@ -111,7 +111,7 @@ it('preserves the confirmed payment variant of the real generated Balmung withou
   aiReady(s);completes(s,2);expect(s.state.players[0]!.mana).toBe(7);
 });
 
-it('reassesses each one-card gain with four possible ordinary slots and then confirms once',()=>{
+it.each([['card.cardb1',7,false],['card.cardb2',8,false],['card.cardb2',8,true]] as const)('plans optional attacks against %s at power %i and confirms once (AI opening %s)',(second,rivalPower,auto)=>{
   const s=create('servant.kinggil');hand(s,p1,[]);setupAction(s,2,12);
   stage(s,p1,instance(s,'servant.kinggil.skill.sc-kinggil-1'));send(s,p1,confirm);advanceAbilityPhase(s.state,'round_end',2);
   setupAction(s,3,12);stage(s,p1,instance(s,'servant.kinggil.skill.sc-kinggil-3'));send(s,p1,confirm);
@@ -123,12 +123,35 @@ it('reassesses each one-card gain with four possible ordinary slots and then con
   s['startRound'](4,s.state,1);finishOpening(s);
   expect(s.state.abilityRuntime!.roundPlayBonuses).toEqual([expect.objectContaining({beneficiaryId:p1,dueRound:4,drawn:true})]);
   expect(s.state.cards.filter(c=>c.ownerPlayerId===p1&&c.zone==='hand')).toHaveLength(5);
-  const ids=hand(s,p1,['card.cardb1','card.cardq1','card.cardb2','card.cardq2']);setupAction(s,4,11,['card.cardq4','card.cardb1']);
+  const ids=hand(s,p1,['card.cardb1','card.cardq1','card.cardb2','card.cardq2']);setupAction(s,4,11,['card.cardq4',second]);
   expect(s.getPlayerView(p1).playSummary?.attackAllowance).toBe(4);
-  expect(s.getPlayerView(p1).players.find(p=>p.id===p2)?.totalPower).toBe(7);
+  expect(s.getPlayerView(p1).players.find(p=>p.id===p2)?.totalPower).toBe(rivalPower);
   expect(ids.map(id=>s.getPlayerView(p1).cards.find(c=>c.instanceId===id)?.currentPower)).toEqual([2,2,3,3]);
-  stage(s,p1,ids[0]!);stage(s,p1,ids[1]!);canConfirm(s);
-  aiReady(s);expect(step(s).actionType).toBe('stage_attack_card');expect(staged(s)).toHaveLength(3);
+  if(auto) {
+    aiReady(s);
+    expect(step(s).actionType).toBe('stage_attack_card');
+    expect(step(s).actionType).toBe('stage_attack_card');
+  } else {
+    stage(s,p1,ids[0]!);stage(s,p1,ids[1]!);
+    aiReady(s);
+  }
+  canConfirm(s);
+  expect(step(s).actionType).toBe('stage_attack_card');expect(staged(s)).toHaveLength(3);
   expect(step(s).actionType).toBe('stage_attack_card');expect(staged(s)).toHaveLength(4);
   completes(s,4);expect(new Set(s.state.cards.filter(c=>ids.includes(c.instanceId)&&c.zone==='attack_area').map(c=>c.instanceId)).size).toBe(4);
 },30000);
+
+it('plans the first two slots with an optional allowance and saves the stronger basic when already winning',()=>{
+  const s=create();
+  const ids=hand(s,p1,['card.carda3','card.carda3','card.carda4']);
+  setupAction(s,2,11,['card.cardb1','card.cardq1']);
+  expect(s.getPlayerView(p1).playSummary?.attackAllowance).toBe(3);
+  expect(s.getPlayerView(p1).players.find(p=>p.id===p2)?.totalPower).toBe(4);
+  expect(ids.every(id=>canStage(s,id))).toBe(true);
+  aiReady(s);
+  expect(step(s).actionType).toBe('stage_attack_card');
+  expect(step(s).actionType).toBe('stage_attack_card');
+  expect(staged(s).map(c=>c.cardInstanceId).sort()).toEqual(ids.slice(0,2).sort());
+  completes(s,2);
+  expect(s.state.cards.find(c=>c.instanceId===ids[2])?.zone).toBe('hand');
+});

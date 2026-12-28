@@ -609,7 +609,10 @@ export class MatchRoom {
     const timed = this.seats.filter(seat => seat.controller === 'human').length >= 2;
 
     const allMasters = seededShuffle(listPlayableStartingMasterIds(), this.seed ^ 0x517cc1b7);
-    const allServants = seededShuffle(listPlayableStartingServantIds(), this.seed ^ 0x9e3779b9);
+    const advanced = this.seats.some(s => s.controller === 'ai' &&
+      (s.aiConfig ?? this.soloDefaultAiConfig)?.difficulty === 'advanced');
+    const pool = listPlayableStartingServantIds().filter(id => !advanced || id !== 'servant.musashi');
+    const allServants = seededShuffle(pool, this.seed ^ 0x9e3779b9);
     if (allMasters.length < 7 * masterChoiceCount) {
       throw new Error('Not enough playable masters for disjoint 7-seat draft');
     }
