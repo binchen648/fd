@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import pack from '../../../../data/generated/fd-playtest-v1.content-library.json';
 import { MatchSession, restoreMatchSession } from '../../src/match-session';
 import type { AbilityCommand, AbilityEvent } from '../../src/ability/types';
-import { advanceAbilityPhase, collectTriggeredAbilities, getLegalActions, processAbilityEvent, validAngraVergState } from '../../src/ability/interpreter';
+import { advanceAbilityPhase, collectTriggeredAbilities, getLegalActions, isCanonicalPostScoringCursorForRestore, processAbilityEvent, validAngraVergState } from '../../src/ability/interpreter';
 
 const auth={persistenceSecret:'angra-verg-committed-gate',persistenceScope:'angra-verg-committed-gate'};
 const VERG='servant.angra.skill.sc-angra-1', ARM='sc-angra-1.arm-for-battle-end', SETTLE='sc-angra-1.verg-settlement';
@@ -87,9 +87,15 @@ describe('Angra committed Verg terminal obligations',()=>{
     expect(avengers.length).toBeGreaterThan(0);
     const d=s.abilityRuntime!.pendingDecision!;
     expect(d).toMatchObject({controllerId:'p2',min:4,max:4,target:{id:'angra-verg-discard'}});
-    expect(s.abilityRuntime!.pendingBattleTerminalEvent).toBeUndefined();
+    const terminalRoot=s.abilityRuntime!.pendingBattleTerminalEvent!;
+    expect(terminalRoot.id).toBe(d.context.event!.id);
+    expect(s.abilityRuntime!.pendingPostScoringCursor?.rootId).toBe(terminalRoot.id);
+    expect(isCanonicalPostScoringCursorForRestore(s)).toBe(true);
+    expect(m.logs.filter(l=>l.type==='battle_terminal_event_dispatched'&&l.message===terminalRoot.id)).toHaveLength(1);
     const resumed=restoreMatchSession(m.serializeSession(),auth);
     expect(resumed.state.abilityRuntime!.pendingDecision).toEqual(d);
+    expect(resumed.state.abilityRuntime!.pendingBattleTerminalEvent).toEqual(terminalRoot);
+    expect(resumed.state.abilityRuntime!.pendingPostScoringCursor?.rootId).toBe(terminalRoot.id);
     const selected=[...avengers,...hand.filter(id=>!avengers.includes(id))].slice(0,4);
     const invalid=(p:string,cmd:AbilityCommand)=>{
       const before=JSON.stringify(resumed.state);
@@ -122,6 +128,10 @@ describe('Angra committed Verg terminal obligations',()=>{
     expect(receipts(winners)).toHaveLength(1);
     const transfers=winners.state.abilityRuntime!.events.filter(e=>e.type==='victory_points_adjusted'&&e.abilityId===SETTLE&&e.sourceCardId===sourceId);
     expect(transfers.map(e=>[e.playerId,e.delta])).toEqual(discardedAvengers.flatMap(()=>[['p3',-2],['p2',2]]));
+    if(winners.state.abilityRuntime!.pendingBattleTerminalEvent)battle(winners);
+    expect(winners.state.abilityRuntime!.pendingBattleTerminalEvent).toBeUndefined();
+    expect(winners.state.abilityRuntime!.pendingPostScoringCursor).toBeUndefined();
+    expect(winners.logs.filter(l=>l.type==='battle_terminal_event_dispatched'&&l.message===terminalRoot.id)).toHaveLength(1);
     const terminal=d.context.event!;
     processAbilityEvent(winners.state,terminal);
     expect(receipts(winners)).toHaveLength(1);
