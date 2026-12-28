@@ -9,7 +9,10 @@ import {restoreTrustedAuthoringFixtureSession} from '../trusted-authoring-fixtur
 const archive=JSON.parse(readFileSync('packages/rules/tests/fixtures/b-siegfried-6d08f12b.json','utf8'));
 const armor='servant.siegfried.skill.sc-siegfried-2';
 function setup(engaged=false,revealed=true){
- const session=createMatchSession({seed:20260907}),s=session.state,canonical=s.abilityRuntime!.pack;
+ // Exact pre-Heracles seeded seats from 9afbae97; the bounded Armor fixture is not a random roster test.
+ const session=createMatchSession({seed:20260907,preserveRosterOrder:true,
+  startingMasterIds:['master.dan','master.ryuunosuke','master.chaos','master.gatou','master.shiki-ryougi','master.olga-marie','master.maiya'],
+  startingServantIds:['servant.hassanser','servant.hijikata','servant.diarmuid','servant.bedivere','servant.izou','servant.valkyrie','servant.hassan']}),s=session.state,canonical=s.abilityRuntime!.pack;
  const pack=loadAuthoringJson(archive);expect(pack.report).toEqual([]);
  s.cards=[];s.eventPlacements=[];s.currentSituationModifiers=[];
  for(const p of s.players){p.locationId='magic_workshop';p.mana=20;}

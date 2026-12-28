@@ -1,4 +1,9 @@
+import { SaintQuartzShop, QuartzGem } from './SaintQuartzShop';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  getMasterSaintQuartz,
+  type SaintQuartzPurchaseOption,
+} from '@fd/rules/core/saint-quartz';
 import type { RoomDraftProjection } from '@fd/rules/match-room';
 import { FdImage } from '../../components/FdImage';
 import { resolveCardImageUrl, resolveEntityImageUrl } from '../../state/fd-asset-registry';
@@ -10,11 +15,13 @@ export interface PeripheralDraftPageProps {
   /** Authoritative MatchRoom draft projection (both local MatchRoom & remote WebSocket). */
   draft: RoomDraftProjection;
   pending?: boolean;
+  buying?: boolean;
   notice?: string | null;
   reduceMotion: boolean;
   animationSpeed: number;
   onPickMaster: (masterId: string) => void;
   onPickServant: (servantId: string) => void;
+  onBuySaintQuartz?: (option: SaintQuartzPurchaseOption) => void;
   onBackToPrep: () => void;
   onDissolveRoom?: () => void;
 }
@@ -64,15 +71,19 @@ export function PeripheralDraftPage({
   servants,
   draft,
   pending = false,
+  buying = false,
   notice,
   reduceMotion,
   animationSpeed,
   onPickMaster,
   onPickServant,
+  onBuySaintQuartz,
   onBackToPrep,
   onDissolveRoom,
 }: PeripheralDraftPageProps) {
   const myDraft = draft.myDraft;
+  const quartz = draft.mode==='saint_quartz_3x';
+  const shopping = quartz && myDraft?.stage==='pick_servant';
   const step: 'master' | 'servant' = myDraft?.stage === 'pick_servant' ? 'servant' : 'master';
 
   const masterById = useMemo(() => new Map(masters.map((m) => [m.id, m])), [masters]);
@@ -139,7 +150,7 @@ export function PeripheralDraftPage({
     for (const tid of revealTimersRef.current) window.clearTimeout(tid);
     revealTimersRef.current = [];
 
-    if (reduceMotion || animationSpeed === 0) {
+    if (shopping || reduceMotion || animationSpeed === 0) {
       setRevealedCount(activeChoices.length);
       return;
     }
@@ -158,7 +169,7 @@ export function PeripheralDraftPage({
     return () => {
       for (const tid of timers) window.clearTimeout(tid);
     };
-  }, [step, activeChoices.length, reduceMotion, animationSpeed]);
+  }, [step, activeChoices.length, reduceMotion, animationSpeed, shopping]);
 
   const ascension = myDraft?.stage === 'pick_master' && focusedEntry
     ? compiledDraftAscension(focusedEntry, draft.masterCatalogueHash) : undefined;
@@ -204,7 +215,9 @@ export function PeripheralDraftPage({
   }, [focusedEntry]);
 
   return (
-    <main className="fd-draft-shell" aria-label={step === 'master' ? '抽取御主界面' : '抽取从者界面'}>
+    <main className={`fd-draft-shell${quartz?' sq-draft':''}${shopping?' sq-shopping':''}`}
+      data-sq-motion={reduceMotion || animationSpeed===0?'off':'on'}
+      style={{'--sq-time':(480/(animationSpeed||1))+'ms'} as React.CSSProperties} aria-label={step === 'master' ? '抽取御主界面' : '抽取从者界面'}>
       {/* Top Ritual Stepper Bar */}
       <header className="fd-draft-header">
         <div className="fd-draft-stepper" aria-label="选人流程步骤">
@@ -217,7 +230,7 @@ export function PeripheralDraftPage({
           </span>
           <span aria-current={step === 'servant' ? 'step' : undefined} className={`fd-draft-step ${step === 'servant' ? 'is-current' : ''}`}>
             <span className="fd-draft-step__num">02</span>
-            <span>抽取从者（{draft.servantChoiceCount}选1）</span>
+            <span>{quartz ? shopping ? '从者 '+servantChoices.length+' 选 1' : '购点与召唤' : '抽取从者（'+draft.servantChoiceCount+'选1）'}</span>
           </span>
           <span className="fd-draft-step__sep" aria-hidden="true">
             ──
@@ -280,12 +293,12 @@ export function PeripheralDraftPage({
                 : '从者候选 · 真名保密'}
             </span>
             <h1 className="fd-draft-stage__title">
-              {step === 'master' ? '择一御主 · 确立魔术师身份' : '呼唤英灵 · 择一从者缔结契约'}
+              {step === 'master' ? '择一御主 · 确立魔术师身份' : '选择你的从者'}
             </h1>
             <p className="fd-draft-stage__sub">
               {step === 'master'
-                ? '点选卡牌查看能力。锁定后不能更换御主。'
-                : '点选卡牌查看技能与宝具。确认后等待其他御主。'}
+                ? quartz ? '锁定御主后获得对应圣晶石，先召唤一名从者。' : '点选卡牌查看能力。锁定后不能更换御主。'
+                : shopping ? '可直接缔结契约，或先用圣晶石增加候选与开局优势。' : '点选卡牌查看技能与宝具。确认后等待其他御主。'}
             </p>
           </div>
 
@@ -295,7 +308,7 @@ export function PeripheralDraftPage({
             aria-label={step === 'master' ? '御主候选卡' : '从者候选卡'}
           >
             {activeChoices.map((entry, idx) => {
-              const isRevealed = idx < revealedCount;
+              const isRevealed = shopping || idx < revealedCount;
               const isSelected = focusedEntry?.id === entry.id;
               const mid = (activeChoices.length - 1) / 2;
               const offset = idx - mid;
@@ -321,7 +334,7 @@ export function PeripheralDraftPage({
                     button?.focus();
                     button?.click();
                   }}
-                  aria-label={`${entry.kind === 'master' ? '御主' : '从者'} ${entry.name}`}
+                  aria-label={`${entry.kind === 'master' ? '御主' : '从者'} ${entry.name}${quartz && step==='master' ? ' · 圣晶石 '+getMasterSaintQuartz(entry.id) : ''}`}
                   className={`fd-draft-card ${isRevealed ? 'is-revealed' : ''} ${isSelected ? 'is-selected' : ''}`}
                   style={
                     {
@@ -354,7 +367,12 @@ export function PeripheralDraftPage({
                       </div>
                       <div className="fd-draft-card__caption">
                         <span className="fd-draft-card__role">
-                          {entry.kind === 'master' ? '御主' : (entry.servantClass ?? 'SERVANT')}
+                          {quartz && step==='master' && <QuartzGem/>}
+                          {entry.kind === 'master'
+                            ? draft.mode === 'saint_quartz_3x'
+                              ? `御主 · 圣晶石 ${getMasterSaintQuartz(entry.id)}`
+                              : '御主'
+                            : (entry.servantClass ?? 'SERVANT')}
                         </span>
                         <strong className="fd-draft-card__name">{entry.name}</strong>
                       </div>
@@ -366,8 +384,10 @@ export function PeripheralDraftPage({
             })}
           </div>
 
+          {shopping && <SaintQuartzShop key={myDraft.playerId} draft={draft} pending={pending} buy={onBuySaintQuartz}/>}
+
           <div className="fd-draft-actions">
-            {pending ? <span role="status">正在确认契约…</span> : notice && <span role="alert">{notice}</span>}
+            {pending ? <span role="status">{buying ? (notice ?? '正在确认购点…') : '正在确认契约…'}</span> : notice && <span role="alert">{notice}</span>}
             {step === 'master' ? (
               <button
                 type="button"

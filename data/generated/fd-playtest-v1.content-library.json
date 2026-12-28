@@ -5020,6 +5020,95 @@
       }
     },
     {
+      "id": "servant.herc",
+      "name": "赫拉克勒斯",
+      "classTag": "Berserker",
+      "overviewCardId": "servant.herc.overview",
+      "startingDeck": {
+        "size": 12,
+        "entries": [
+          {
+            "entryType": "basic",
+            "attribute": "strength",
+            "printedValue": 1,
+            "copies": 2
+          },
+          {
+            "entryType": "basic",
+            "attribute": "strength",
+            "printedValue": 2,
+            "copies": 1
+          },
+          {
+            "entryType": "basic",
+            "attribute": "strength",
+            "printedValue": 4,
+            "copies": 2
+          },
+          {
+            "entryType": "basic",
+            "attribute": "strength",
+            "printedValue": 5,
+            "copies": 1
+          },
+          {
+            "entryType": "basic",
+            "attribute": "strength",
+            "printedValue": 6,
+            "copies": 1
+          },
+          {
+            "entryType": "basic",
+            "attribute": "agility",
+            "printedValue": 1,
+            "copies": 1
+          },
+          {
+            "entryType": "basic",
+            "attribute": "agility",
+            "printedValue": 3,
+            "copies": 1
+          },
+          {
+            "entryType": "basic",
+            "attribute": "agility",
+            "printedValue": 5,
+            "copies": 1
+          },
+          {
+            "entryType": "named",
+            "attribute": "special",
+            "cardId": "basic.luck",
+            "copies": 2
+          }
+        ],
+        "attributeCounts": {
+          "strength": 7,
+          "agility": 3,
+          "magecraft": 0,
+          "special": 2
+        }
+      },
+      "skillCardIds": [
+        "servant.herc.skill.sc-herc-1",
+        "servant.herc.skill.sc-herc-2",
+        "servant.herc.skill.sc-herc-3"
+      ],
+      "linkedCards": {
+        "generated": []
+      },
+      "capability": {
+        "status": "HOST_ADJUDICATED",
+        "hostRulingReason": "Authoring servant converted for seven-player product playtest."
+      },
+      "source": {
+        "htmPath": "chm-extract/赫拉克勒斯.htm",
+        "imagePath": "chm-extract/图包/ScreenShot_2025-11-02_110640_013.png",
+        "imageIndex": 0,
+        "reviewedAgainstImage": true
+      }
+    },
+    {
       "id": "servant.hijikata",
       "name": "土方岁三",
       "classTag": "Berserker",
@@ -21793,6 +21882,95 @@
       "source": {
         "htmPath": "chm-extract/海伦娜·布拉瓦茨基.htm",
         "imagePath": "chm-extract/图包/ScreenShot_2025-11-01_194730_298.png",
+        "imageIndex": 3,
+        "reviewedAgainstImage": true
+      }
+    },
+    {
+      "id": "servant.herc.overview",
+      "name": "赫拉克勒斯",
+      "cardType": "servant_overview",
+      "capability": {
+        "status": "FULL"
+      },
+      "source": {
+        "htmPath": "chm-extract/赫拉克勒斯.htm",
+        "imagePath": "chm-extract/图包/ScreenShot_2025-11-02_110640_013.png",
+        "imageIndex": 0,
+        "reviewedAgainstImage": true
+      }
+    },
+    {
+      "id": "servant.herc.skill.sc-herc-1",
+      "name": "十二试炼",
+      "cardType": "servant_skill",
+      "attribute": "special",
+      "attributes": [
+        "special"
+      ],
+      "printedValue": 5,
+      "printedCost": 1,
+      "printedText": "【真名解放】\n若你战败，获得3点战果并令此战斗的所有胜者分别失去3点战果，然后将此牌移除游戏并令你的其他【十二试炼】获得+3威力直至游戏结束。",
+      "timing": [
+        "action"
+      ],
+      "capability": {
+        "status": "HOST_ADJUDICATED",
+        "hostRulingReason": "Compiled from authoring archive for product playtest display; detailed automation remains in the rules interpreter."
+      },
+      "source": {
+        "htmPath": "chm-extract/赫拉克勒斯.htm",
+        "imagePath": "chm-extract/图包/ScreenShot_2025-11-02_110644_662.png",
+        "imageIndex": 1,
+        "reviewedAgainstImage": true
+      }
+    },
+    {
+      "id": "servant.herc.skill.sc-herc-2",
+      "name": "十二试炼",
+      "cardType": "servant_skill",
+      "attribute": "special",
+      "attributes": [
+        "special"
+      ],
+      "printedValue": 5,
+      "printedCost": 1,
+      "printedText": "【真名解放】\n若你战败，获得3点战果并令此战斗的所有胜者分别失去3点战果，然后将此牌移除游戏并令你的其他【十二试炼】获得+3威力直至游戏结束。",
+      "timing": [
+        "action"
+      ],
+      "capability": {
+        "status": "HOST_ADJUDICATED",
+        "hostRulingReason": "Compiled from authoring archive for product playtest display; detailed automation remains in the rules interpreter."
+      },
+      "source": {
+        "htmPath": "chm-extract/赫拉克勒斯.htm",
+        "imagePath": "chm-extract/图包/ScreenShot_2025-11-02_110649_085.png",
+        "imageIndex": 2,
+        "reviewedAgainstImage": true
+      }
+    },
+    {
+      "id": "servant.herc.skill.sc-herc-3",
+      "name": "十二试炼",
+      "cardType": "servant_skill",
+      "attribute": "special",
+      "attributes": [
+        "special"
+      ],
+      "printedValue": 5,
+      "printedCost": 1,
+      "printedText": "【真名解放】\n若你战败，获得3点战果并令此战斗的所有胜者分别失去3点战果，然后将此牌移除游戏并令你的其他【十二试炼】获得+3威力直至游戏结束。",
+      "timing": [
+        "action"
+      ],
+      "capability": {
+        "status": "HOST_ADJUDICATED",
+        "hostRulingReason": "Compiled from authoring archive for product playtest display; detailed automation remains in the rules interpreter."
+      },
+      "source": {
+        "htmPath": "chm-extract/赫拉克勒斯.htm",
+        "imagePath": "chm-extract/图包/ScreenShot_2025-11-02_110653_717.png",
         "imageIndex": 3,
         "reviewedAgainstImage": true
       }
@@ -96051,6 +96229,330 @@
         "playKind": "attack",
         "destinationZone": "attack_area"
       },
+      "servant.herc.skill.sc-herc-1": {
+        "id": "servant.herc.skill.sc-herc-1",
+        "name": "十二试炼",
+        "cardType": "servant_skill",
+        "cardFace": {
+          "typeLabel": "宝具",
+          "attributes": [
+            "宝具"
+          ],
+          "cost": 1,
+          "basePower": 5
+        },
+        "playTiming": {
+          "phase": "action",
+          "window": "controller_play_card_window"
+        },
+        "playRequirements": [
+          {
+            "type": "skill_zone_mana_at_least",
+            "value": 8
+          }
+        ],
+        "abilities": [
+          {
+            "id": "sc-herc-1.true-name-release",
+            "kind": "declaration_reveal",
+            "printedClause": "【真名解放】",
+            "activation": {
+              "trigger": "on_use_declared",
+              "opens": "immediate"
+            },
+            "conditions": [],
+            "targets": [],
+            "effects": [
+              {
+                "type": "reveal_information",
+                "subject": "controller.servant",
+                "scope": "servant_package"
+              }
+            ],
+            "cost": [],
+            "ruleModifiers": [],
+            "creates": [],
+            "lifecycle": {},
+            "responseWindow": {
+              "order": "turn_order",
+              "passBehavior": "decline_this_window"
+            },
+            "limit": {},
+            "visibility": {},
+            "execution": {
+              "mode": "automatic",
+              "allowedOperations": [
+                "adjust-mana",
+                "adjust-victory-points",
+                "move-card",
+                "create-status",
+                "skip-ability"
+              ]
+            }
+          },
+          {
+            "id": "sc-herc-1.twelve-labors",
+            "kind": "forced_trigger",
+            "printedClause": "若你战败，获得3点战果并令此战斗的所有胜者分别失去3点战果，然后将此牌移除游戏并令你的其他【十二试炼】获得+3威力直至游戏结束。",
+            "activation": {
+              "trigger": "after_controller_loses_battle",
+              "requiresSourceState": "active"
+            },
+            "conditions": [
+              {
+                "type": "event_player_is_controller"
+              }
+            ],
+            "targets": [],
+            "effects": [
+              {
+                "type": "settle_twelve_labors_loss"
+              }
+            ],
+            "cost": [],
+            "ruleModifiers": [],
+            "creates": [],
+            "lifecycle": {},
+            "responseWindow": {
+              "order": "turn_order",
+              "passBehavior": "decline_this_window"
+            },
+            "limit": {},
+            "visibility": {},
+            "execution": {
+              "mode": "automatic",
+              "allowedOperations": [
+                "adjust-mana",
+                "adjust-victory-points",
+                "move-card",
+                "create-status",
+                "skip-ability"
+              ]
+            }
+          }
+        ],
+        "mode": "automatic",
+        "ownerId": "servant.herc",
+        "playKind": "attack",
+        "destinationZone": "attack_area",
+        "initialZone": "skill"
+      },
+      "servant.herc.skill.sc-herc-2": {
+        "id": "servant.herc.skill.sc-herc-2",
+        "name": "十二试炼",
+        "cardType": "servant_skill",
+        "cardFace": {
+          "typeLabel": "宝具",
+          "attributes": [
+            "宝具"
+          ],
+          "cost": 1,
+          "basePower": 5
+        },
+        "playTiming": {
+          "phase": "action",
+          "window": "controller_play_card_window"
+        },
+        "playRequirements": [
+          {
+            "type": "skill_zone_mana_at_least",
+            "value": 8
+          }
+        ],
+        "abilities": [
+          {
+            "id": "sc-herc-2.true-name-release",
+            "kind": "declaration_reveal",
+            "printedClause": "【真名解放】",
+            "activation": {
+              "trigger": "on_use_declared",
+              "opens": "immediate"
+            },
+            "conditions": [],
+            "targets": [],
+            "effects": [
+              {
+                "type": "reveal_information",
+                "subject": "controller.servant",
+                "scope": "servant_package"
+              }
+            ],
+            "cost": [],
+            "ruleModifiers": [],
+            "creates": [],
+            "lifecycle": {},
+            "responseWindow": {
+              "order": "turn_order",
+              "passBehavior": "decline_this_window"
+            },
+            "limit": {},
+            "visibility": {},
+            "execution": {
+              "mode": "automatic",
+              "allowedOperations": [
+                "adjust-mana",
+                "adjust-victory-points",
+                "move-card",
+                "create-status",
+                "skip-ability"
+              ]
+            }
+          },
+          {
+            "id": "sc-herc-2.twelve-labors",
+            "kind": "forced_trigger",
+            "printedClause": "若你战败，获得3点战果并令此战斗的所有胜者分别失去3点战果，然后将此牌移除游戏并令你的其他【十二试炼】获得+3威力直至游戏结束。",
+            "activation": {
+              "trigger": "after_controller_loses_battle",
+              "requiresSourceState": "active"
+            },
+            "conditions": [
+              {
+                "type": "event_player_is_controller"
+              }
+            ],
+            "targets": [],
+            "effects": [
+              {
+                "type": "settle_twelve_labors_loss"
+              }
+            ],
+            "cost": [],
+            "ruleModifiers": [],
+            "creates": [],
+            "lifecycle": {},
+            "responseWindow": {
+              "order": "turn_order",
+              "passBehavior": "decline_this_window"
+            },
+            "limit": {},
+            "visibility": {},
+            "execution": {
+              "mode": "automatic",
+              "allowedOperations": [
+                "adjust-mana",
+                "adjust-victory-points",
+                "move-card",
+                "create-status",
+                "skip-ability"
+              ]
+            }
+          }
+        ],
+        "mode": "automatic",
+        "ownerId": "servant.herc",
+        "playKind": "attack",
+        "destinationZone": "attack_area",
+        "initialZone": "skill"
+      },
+      "servant.herc.skill.sc-herc-3": {
+        "id": "servant.herc.skill.sc-herc-3",
+        "name": "十二试炼",
+        "cardType": "servant_skill",
+        "cardFace": {
+          "typeLabel": "宝具",
+          "attributes": [
+            "宝具"
+          ],
+          "cost": 1,
+          "basePower": 5
+        },
+        "playTiming": {
+          "phase": "action",
+          "window": "controller_play_card_window"
+        },
+        "playRequirements": [
+          {
+            "type": "skill_zone_mana_at_least",
+            "value": 8
+          }
+        ],
+        "abilities": [
+          {
+            "id": "sc-herc-3.true-name-release",
+            "kind": "declaration_reveal",
+            "printedClause": "【真名解放】",
+            "activation": {
+              "trigger": "on_use_declared",
+              "opens": "immediate"
+            },
+            "conditions": [],
+            "targets": [],
+            "effects": [
+              {
+                "type": "reveal_information",
+                "subject": "controller.servant",
+                "scope": "servant_package"
+              }
+            ],
+            "cost": [],
+            "ruleModifiers": [],
+            "creates": [],
+            "lifecycle": {},
+            "responseWindow": {
+              "order": "turn_order",
+              "passBehavior": "decline_this_window"
+            },
+            "limit": {},
+            "visibility": {},
+            "execution": {
+              "mode": "automatic",
+              "allowedOperations": [
+                "adjust-mana",
+                "adjust-victory-points",
+                "move-card",
+                "create-status",
+                "skip-ability"
+              ]
+            }
+          },
+          {
+            "id": "sc-herc-3.twelve-labors",
+            "kind": "forced_trigger",
+            "printedClause": "若你战败，获得3点战果并令此战斗的所有胜者分别失去3点战果，然后将此牌移除游戏并令你的其他【十二试炼】获得+3威力直至游戏结束。",
+            "activation": {
+              "trigger": "after_controller_loses_battle",
+              "requiresSourceState": "active"
+            },
+            "conditions": [
+              {
+                "type": "event_player_is_controller"
+              }
+            ],
+            "targets": [],
+            "effects": [
+              {
+                "type": "settle_twelve_labors_loss"
+              }
+            ],
+            "cost": [],
+            "ruleModifiers": [],
+            "creates": [],
+            "lifecycle": {},
+            "responseWindow": {
+              "order": "turn_order",
+              "passBehavior": "decline_this_window"
+            },
+            "limit": {},
+            "visibility": {},
+            "execution": {
+              "mode": "automatic",
+              "allowedOperations": [
+                "adjust-mana",
+                "adjust-victory-points",
+                "move-card",
+                "create-status",
+                "skip-ability"
+              ]
+            }
+          }
+        ],
+        "mode": "automatic",
+        "ownerId": "servant.herc",
+        "playKind": "attack",
+        "destinationZone": "attack_area",
+        "initialZone": "skill"
+      },
       "master.ciel.skill.s1a": {
         "id": "master.ciel.skill.s1a",
         "name": "埋葬机关的修女",
@@ -110892,6 +111394,21 @@
           "htmPath": "chm-extract/B.B..htm",
           "overviewImage": "chm-extract/图包/ScreenShot_2025-11-02_123054_861.png"
         }
+      },
+      "servant.herc": {
+        "id": "servant.herc",
+        "name": "赫拉克勒斯",
+        "class": "Berserker",
+        "kind": "servant",
+        "cardIds": [
+          "servant.herc.skill.sc-herc-1",
+          "servant.herc.skill.sc-herc-2",
+          "servant.herc.skill.sc-herc-3"
+        ],
+        "publicInformation": {
+          "htmPath": "chm-extract/赫拉克勒斯.htm",
+          "overviewImage": "chm-extract/图包/ScreenShot_2025-11-02_110640_013.png"
+        }
       }
     },
     "decks": {
@@ -112336,6 +112853,20 @@
         "basic.preparation",
         "servant.bb.deck.x-mooncancer",
         "servant.bb.deck.x-mooncancer"
+      ],
+      "servant.herc": [
+        "card.cardb1",
+        "card.cardb1",
+        "card.cardb2",
+        "card.cardb4",
+        "card.cardb4",
+        "card.cardb5",
+        "card.cardb6",
+        "card.cardq1",
+        "card.cardq3",
+        "card.cardq5",
+        "basic.luck",
+        "basic.luck"
       ]
     },
     "fallbackCommandSpells": {
@@ -112373,11 +112904,11 @@
       "master.ryuunosuke": "master.ryuunosuke.command-spell",
       "master.kuzuki": "master.kuzuki.command-spell"
     },
-    "definitionHash": "6a049eba1efb4cffb49ecfb358558ce67392f69674699abb0c30633964f2dee6",
+    "definitionHash": "3f3f0731cae972f0640cd03bda068e534ef10422938d86bc71767c765b7ec5f1",
     "contentIdentity": {
       "packId": "fd-playtest-v1",
       "version": 1,
-      "definitionHash": "6a049eba1efb4cffb49ecfb358558ce67392f69674699abb0c30633964f2dee6"
+      "definitionHash": "3f3f0731cae972f0640cd03bda068e534ef10422938d86bc71767c765b7ec5f1"
     },
     "sourceMap": {
       "master.kayneth.skill.double-master": {
@@ -123392,702 +123923,762 @@
         "abilityIndex": 1,
         "path": "archives[142].cards[3].abilities[1]"
       },
-      "master.ciel.skill.s1a": {
-        "archiveId": "master.ciel",
+      "servant.herc.skill.sc-herc-1": {
+        "archiveId": "servant.herc",
         "archiveIndex": 143,
         "cardIndex": 0,
         "path": "archives[143].cards[0]"
       },
-      "master.ciel.skill.s1a#s1a.game-start-skill-provisioning": {
-        "archiveId": "master.ciel",
+      "servant.herc.skill.sc-herc-1#sc-herc-1.true-name-release": {
+        "archiveId": "servant.herc",
         "archiveIndex": 143,
         "cardIndex": 0,
         "abilityIndex": 0,
         "path": "archives[143].cards[0].abilities[0]"
       },
-      "master.ciel.skill.s2": {
-        "archiveId": "master.ciel",
+      "servant.herc.skill.sc-herc-1#sc-herc-1.twelve-labors": {
+        "archiveId": "servant.herc",
+        "archiveIndex": 143,
+        "cardIndex": 0,
+        "abilityIndex": 1,
+        "path": "archives[143].cards[0].abilities[1]"
+      },
+      "servant.herc.skill.sc-herc-2": {
+        "archiveId": "servant.herc",
         "archiveIndex": 143,
         "cardIndex": 1,
         "path": "archives[143].cards[1]"
       },
-      "master.ciel.skill.s2#exorcism-uncontested-win": {
-        "archiveId": "master.ciel",
+      "servant.herc.skill.sc-herc-2#sc-herc-2.true-name-release": {
+        "archiveId": "servant.herc",
         "archiveIndex": 143,
         "cardIndex": 1,
         "abilityIndex": 0,
         "path": "archives[143].cards[1].abilities[0]"
       },
-      "master.ciel.skill.s2#exorcism-uncontested-win.settle": {
-        "archiveId": "master.ciel",
+      "servant.herc.skill.sc-herc-2#sc-herc-2.twelve-labors": {
+        "archiveId": "servant.herc",
         "archiveIndex": 143,
         "cardIndex": 1,
         "abilityIndex": 1,
         "path": "archives[143].cards[1].abilities[1]"
       },
-      "master.ciel.skill.s2#clerical-convenience": {
-        "archiveId": "master.ciel",
+      "servant.herc.skill.sc-herc-3": {
+        "archiveId": "servant.herc",
         "archiveIndex": 143,
-        "cardIndex": 1,
-        "abilityIndex": 2,
-        "path": "archives[143].cards[1].abilities[2]"
+        "cardIndex": 2,
+        "path": "archives[143].cards[2]"
       },
-      "event.moon_holy_grail.last_laugh": {
-        "archiveId": "event.moon_holy_grail.last_laugh.rules",
+      "servant.herc.skill.sc-herc-3#sc-herc-3.true-name-release": {
+        "archiveId": "servant.herc",
+        "archiveIndex": 143,
+        "cardIndex": 2,
+        "abilityIndex": 0,
+        "path": "archives[143].cards[2].abilities[0]"
+      },
+      "servant.herc.skill.sc-herc-3#sc-herc-3.twelve-labors": {
+        "archiveId": "servant.herc",
+        "archiveIndex": 143,
+        "cardIndex": 2,
+        "abilityIndex": 1,
+        "path": "archives[143].cards[2].abilities[1]"
+      },
+      "master.ciel.skill.s1a": {
+        "archiveId": "master.ciel",
         "archiveIndex": 144,
         "cardIndex": 0,
         "path": "archives[144].cards[0]"
       },
-      "event.moon_holy_grail.goddess_transformation": {
-        "archiveId": "event.moon_holy_grail.goddess_transformation.rules",
+      "master.ciel.skill.s1a#s1a.game-start-skill-provisioning": {
+        "archiveId": "master.ciel",
+        "archiveIndex": 144,
+        "cardIndex": 0,
+        "abilityIndex": 0,
+        "path": "archives[144].cards[0].abilities[0]"
+      },
+      "master.ciel.skill.s2": {
+        "archiveId": "master.ciel",
+        "archiveIndex": 144,
+        "cardIndex": 1,
+        "path": "archives[144].cards[1]"
+      },
+      "master.ciel.skill.s2#exorcism-uncontested-win": {
+        "archiveId": "master.ciel",
+        "archiveIndex": 144,
+        "cardIndex": 1,
+        "abilityIndex": 0,
+        "path": "archives[144].cards[1].abilities[0]"
+      },
+      "master.ciel.skill.s2#exorcism-uncontested-win.settle": {
+        "archiveId": "master.ciel",
+        "archiveIndex": 144,
+        "cardIndex": 1,
+        "abilityIndex": 1,
+        "path": "archives[144].cards[1].abilities[1]"
+      },
+      "master.ciel.skill.s2#clerical-convenience": {
+        "archiveId": "master.ciel",
+        "archiveIndex": 144,
+        "cardIndex": 1,
+        "abilityIndex": 2,
+        "path": "archives[144].cards[1].abilities[2]"
+      },
+      "event.moon_holy_grail.last_laugh": {
+        "archiveId": "event.moon_holy_grail.last_laugh.rules",
         "archiveIndex": 145,
         "cardIndex": 0,
         "path": "archives[145].cards[0]"
       },
-      "event.moon_holy_grail.goddess_transformation#event.moon_holy_grail.goddess_transformation.live-vp-gap": {
+      "event.moon_holy_grail.goddess_transformation": {
         "archiveId": "event.moon_holy_grail.goddess_transformation.rules",
-        "archiveIndex": 145,
-        "cardIndex": 0,
-        "abilityIndex": 0,
-        "path": "archives[145].cards[0].abilities[0]"
-      },
-      "event.moon_holy_grail.close_quarters": {
-        "archiveId": "event.moon_holy_grail.close_quarters.rules",
         "archiveIndex": 146,
         "cardIndex": 0,
         "path": "archives[146].cards[0]"
       },
-      "event.moon_holy_grail.close_quarters#event.moon_holy_grail.close_quarters.matching-attack-plus-two-once": {
-        "archiveId": "event.moon_holy_grail.close_quarters.rules",
+      "event.moon_holy_grail.goddess_transformation#event.moon_holy_grail.goddess_transformation.live-vp-gap": {
+        "archiveId": "event.moon_holy_grail.goddess_transformation.rules",
         "archiveIndex": 146,
         "cardIndex": 0,
         "abilityIndex": 0,
         "path": "archives[146].cards[0].abilities[0]"
       },
-      "event.moon_holy_grail.close_quarters#event.moon_holy_grail.close_quarters.distinct-pair-total-plus-four": {
+      "event.moon_holy_grail.close_quarters": {
         "archiveId": "event.moon_holy_grail.close_quarters.rules",
-        "archiveIndex": 146,
-        "cardIndex": 0,
-        "abilityIndex": 1,
-        "path": "archives[146].cards[0].abilities[1]"
-      },
-      "event.moon_holy_grail.stand_firm": {
-        "archiveId": "event.moon_holy_grail.stand_firm.rules",
         "archiveIndex": 147,
         "cardIndex": 0,
         "path": "archives[147].cards[0]"
       },
-      "event.moon_holy_grail.stand_firm#event.moon_holy_grail.stand_firm.matching-attack-plus-two-once": {
-        "archiveId": "event.moon_holy_grail.stand_firm.rules",
+      "event.moon_holy_grail.close_quarters#event.moon_holy_grail.close_quarters.matching-attack-plus-two-once": {
+        "archiveId": "event.moon_holy_grail.close_quarters.rules",
         "archiveIndex": 147,
         "cardIndex": 0,
         "abilityIndex": 0,
         "path": "archives[147].cards[0].abilities[0]"
       },
-      "event.moon_holy_grail.stand_firm#event.moon_holy_grail.stand_firm.distinct-pair-total-plus-four": {
-        "archiveId": "event.moon_holy_grail.stand_firm.rules",
+      "event.moon_holy_grail.close_quarters#event.moon_holy_grail.close_quarters.distinct-pair-total-plus-four": {
+        "archiveId": "event.moon_holy_grail.close_quarters.rules",
         "archiveIndex": 147,
         "cardIndex": 0,
         "abilityIndex": 1,
         "path": "archives[147].cards[0].abilities[1]"
       },
-      "event.moon_holy_grail.showdown": {
-        "archiveId": "event.moon_holy_grail.showdown.rules",
+      "event.moon_holy_grail.stand_firm": {
+        "archiveId": "event.moon_holy_grail.stand_firm.rules",
         "archiveIndex": 148,
         "cardIndex": 0,
         "path": "archives[148].cards[0]"
       },
-      "event.moon_holy_grail.showdown#event.moon_holy_grail.showdown.matching-attack-plus-two-once": {
-        "archiveId": "event.moon_holy_grail.showdown.rules",
+      "event.moon_holy_grail.stand_firm#event.moon_holy_grail.stand_firm.matching-attack-plus-two-once": {
+        "archiveId": "event.moon_holy_grail.stand_firm.rules",
         "archiveIndex": 148,
         "cardIndex": 0,
         "abilityIndex": 0,
         "path": "archives[148].cards[0].abilities[0]"
       },
-      "event.moon_holy_grail.showdown#event.moon_holy_grail.showdown.distinct-pair-total-plus-four": {
-        "archiveId": "event.moon_holy_grail.showdown.rules",
+      "event.moon_holy_grail.stand_firm#event.moon_holy_grail.stand_firm.distinct-pair-total-plus-four": {
+        "archiveId": "event.moon_holy_grail.stand_firm.rules",
         "archiveIndex": 148,
         "cardIndex": 0,
         "abilityIndex": 1,
         "path": "archives[148].cards[0].abilities[1]"
       },
-      "event.moon_holy_grail.superior_firepower": {
-        "archiveId": "event.moon_holy_grail.superior_firepower.rules",
+      "event.moon_holy_grail.showdown": {
+        "archiveId": "event.moon_holy_grail.showdown.rules",
         "archiveIndex": 149,
         "cardIndex": 0,
         "path": "archives[149].cards[0]"
       },
-      "event.moon_holy_grail.guerrilla_tactics": {
-        "archiveId": "event.moon_holy_grail.guerrilla_tactics.rules",
+      "event.moon_holy_grail.showdown#event.moon_holy_grail.showdown.matching-attack-plus-two-once": {
+        "archiveId": "event.moon_holy_grail.showdown.rules",
+        "archiveIndex": 149,
+        "cardIndex": 0,
+        "abilityIndex": 0,
+        "path": "archives[149].cards[0].abilities[0]"
+      },
+      "event.moon_holy_grail.showdown#event.moon_holy_grail.showdown.distinct-pair-total-plus-four": {
+        "archiveId": "event.moon_holy_grail.showdown.rules",
+        "archiveIndex": 149,
+        "cardIndex": 0,
+        "abilityIndex": 1,
+        "path": "archives[149].cards[0].abilities[1]"
+      },
+      "event.moon_holy_grail.superior_firepower": {
+        "archiveId": "event.moon_holy_grail.superior_firepower.rules",
         "archiveIndex": 150,
         "cardIndex": 0,
         "path": "archives[150].cards[0]"
       },
-      "event.moon_holy_grail.cheat_device": {
-        "archiveId": "event.moon_holy_grail.cheat_device.rules",
+      "event.moon_holy_grail.guerrilla_tactics": {
+        "archiveId": "event.moon_holy_grail.guerrilla_tactics.rules",
         "archiveIndex": 151,
         "cardIndex": 0,
         "path": "archives[151].cards[0]"
       },
-      "event.moon_holy_grail.cheat_device#event.moon_holy_grail.cheat_device.noble-situation-ban-exception": {
+      "event.moon_holy_grail.cheat_device": {
         "archiveId": "event.moon_holy_grail.cheat_device.rules",
-        "archiveIndex": 151,
-        "cardIndex": 0,
-        "abilityIndex": 0,
-        "path": "archives[151].cards[0].abilities[0]"
-      },
-      "event.moon_holy_grail.intimidation": {
-        "archiveId": "event.moon_holy_grail.intimidation.rules",
         "archiveIndex": 152,
         "cardIndex": 0,
         "path": "archives[152].cards[0]"
       },
-      "event.moon_holy_grail.merged_vortex": {
-        "archiveId": "event.moon_holy_grail.merged_vortex.rules",
+      "event.moon_holy_grail.cheat_device#event.moon_holy_grail.cheat_device.noble-situation-ban-exception": {
+        "archiveId": "event.moon_holy_grail.cheat_device.rules",
+        "archiveIndex": 152,
+        "cardIndex": 0,
+        "abilityIndex": 0,
+        "path": "archives[152].cards[0].abilities[0]"
+      },
+      "event.moon_holy_grail.intimidation": {
+        "archiveId": "event.moon_holy_grail.intimidation.rules",
         "archiveIndex": 153,
         "cardIndex": 0,
         "path": "archives[153].cards[0]"
       },
-      "event.moon_holy_grail.inspiration": {
-        "archiveId": "event.moon_holy_grail.inspiration.rules",
+      "event.moon_holy_grail.merged_vortex": {
+        "archiveId": "event.moon_holy_grail.merged_vortex.rules",
         "archiveIndex": 154,
         "cardIndex": 0,
         "path": "archives[154].cards[0]"
       },
-      "event.moon_holy_grail.inspiration#event.moon_holy_grail.inspiration.hand-skill-attack-discount": {
+      "event.moon_holy_grail.inspiration": {
         "archiveId": "event.moon_holy_grail.inspiration.rules",
-        "archiveIndex": 154,
-        "cardIndex": 0,
-        "abilityIndex": 0,
-        "path": "archives[154].cards[0].abilities[0]"
-      },
-      "event.moon_holy_grail.turning_fortune": {
-        "archiveId": "event.moon_holy_grail.turning_fortune.rules",
         "archiveIndex": 155,
         "cardIndex": 0,
         "path": "archives[155].cards[0]"
       },
-      "event.moon_holy_grail.turning_fortune#event.moon_holy_grail.turning_fortune.draw-discard-matching-power": {
-        "archiveId": "event.moon_holy_grail.turning_fortune.rules",
+      "event.moon_holy_grail.inspiration#event.moon_holy_grail.inspiration.hand-skill-attack-discount": {
+        "archiveId": "event.moon_holy_grail.inspiration.rules",
         "archiveIndex": 155,
         "cardIndex": 0,
         "abilityIndex": 0,
         "path": "archives[155].cards[0].abilities[0]"
       },
-      "event.moon_holy_grail.moonback_return": {
-        "archiveId": "event.moon_holy_grail.moonback_return.rules",
+      "event.moon_holy_grail.turning_fortune": {
+        "archiveId": "event.moon_holy_grail.turning_fortune.rules",
         "archiveIndex": 156,
         "cardIndex": 0,
         "path": "archives[156].cards[0]"
       },
-      "event.moon_holy_grail.core_intrusion": {
-        "archiveId": "event.moon_holy_grail.core_intrusion.partial-rules",
+      "event.moon_holy_grail.turning_fortune#event.moon_holy_grail.turning_fortune.draw-discard-matching-power": {
+        "archiveId": "event.moon_holy_grail.turning_fortune.rules",
+        "archiveIndex": 156,
+        "cardIndex": 0,
+        "abilityIndex": 0,
+        "path": "archives[156].cards[0].abilities[0]"
+      },
+      "event.moon_holy_grail.moonback_return": {
+        "archiveId": "event.moon_holy_grail.moonback_return.rules",
         "archiveIndex": 157,
         "cardIndex": 0,
         "path": "archives[157].cards[0]"
       },
-      "event.moon_holy_grail.core_intrusion#event.moon_holy_grail.core_intrusion.basic-attack-power-plus-two": {
+      "event.moon_holy_grail.core_intrusion": {
         "archiveId": "event.moon_holy_grail.core_intrusion.partial-rules",
-        "archiveIndex": 157,
-        "cardIndex": 0,
-        "abilityIndex": 0,
-        "path": "archives[157].cards[0].abilities[0]"
-      },
-      "event.moon_holy_grail.unmatched": {
-        "archiveId": "event.moon_holy_grail.unmatched.rules",
         "archiveIndex": 158,
         "cardIndex": 0,
         "path": "archives[158].cards[0]"
       },
-      "event.moon_holy_grail.unmatched#event.moon_holy_grail.unmatched.no-active-basic-plus-four": {
-        "archiveId": "event.moon_holy_grail.unmatched.rules",
+      "event.moon_holy_grail.core_intrusion#event.moon_holy_grail.core_intrusion.basic-attack-power-plus-two": {
+        "archiveId": "event.moon_holy_grail.core_intrusion.partial-rules",
         "archiveIndex": 158,
         "cardIndex": 0,
         "abilityIndex": 0,
         "path": "archives[158].cards[0].abilities[0]"
       },
-      "event.witch_on_the_holy_night.sleep_not_laugh": {
-        "archiveId": "event.witch_on_the_holy_night.sleep_not_laugh.rules",
+      "event.moon_holy_grail.unmatched": {
+        "archiveId": "event.moon_holy_grail.unmatched.rules",
         "archiveIndex": 159,
         "cardIndex": 0,
         "path": "archives[159].cards[0]"
       },
-      "event.witch_on_the_holy_night.witch_on_the_holy_night": {
-        "archiveId": "event.witch_on_the_holy_night.witch_on_the_holy_night.rules",
+      "event.moon_holy_grail.unmatched#event.moon_holy_grail.unmatched.no-active-basic-plus-four": {
+        "archiveId": "event.moon_holy_grail.unmatched.rules",
+        "archiveIndex": 159,
+        "cardIndex": 0,
+        "abilityIndex": 0,
+        "path": "archives[159].cards[0].abilities[0]"
+      },
+      "event.witch_on_the_holy_night.sleep_not_laugh": {
+        "archiveId": "event.witch_on_the_holy_night.sleep_not_laugh.rules",
         "archiveIndex": 160,
         "cardIndex": 0,
         "path": "archives[160].cards[0]"
       },
-      "event.witch_on_the_holy_night.phantasmal_species": {
-        "archiveId": "event.witch_on_the_holy_night.phantasmal_species.rules",
+      "event.witch_on_the_holy_night.witch_on_the_holy_night": {
+        "archiveId": "event.witch_on_the_holy_night.witch_on_the_holy_night.rules",
         "archiveIndex": 161,
         "cardIndex": 0,
         "path": "archives[161].cards[0]"
       },
-      "event.witch_on_the_holy_night.phantasmal_species#event.witch_on_the_holy_night.phantasmal_species.actual-entry-power": {
+      "event.witch_on_the_holy_night.phantasmal_species": {
         "archiveId": "event.witch_on_the_holy_night.phantasmal_species.rules",
-        "archiveIndex": 161,
-        "cardIndex": 0,
-        "abilityIndex": 0,
-        "path": "archives[161].cards[0].abilities[0]"
-      },
-      "event.witch_on_the_holy_night.surprise": {
-        "archiveId": "event.witch_on_the_holy_night.surprise.rules",
         "archiveIndex": 162,
         "cardIndex": 0,
         "path": "archives[162].cards[0]"
       },
-      "event.witch_on_the_holy_night.surprise#event.witch_on_the_holy_night.surprise.actual-entry-power": {
-        "archiveId": "event.witch_on_the_holy_night.surprise.rules",
+      "event.witch_on_the_holy_night.phantasmal_species#event.witch_on_the_holy_night.phantasmal_species.actual-entry-power": {
+        "archiveId": "event.witch_on_the_holy_night.phantasmal_species.rules",
         "archiveIndex": 162,
         "cardIndex": 0,
         "abilityIndex": 0,
         "path": "archives[162].cards[0].abilities[0]"
       },
-      "event.witch_on_the_holy_night.robin": {
-        "archiveId": "event.witch_on_the_holy_night.robin.rules",
+      "event.witch_on_the_holy_night.surprise": {
+        "archiveId": "event.witch_on_the_holy_night.surprise.rules",
         "archiveIndex": 163,
         "cardIndex": 0,
         "path": "archives[163].cards[0]"
       },
-      "event.witch_on_the_holy_night.robin#event.witch_on_the_holy_night.robin.actual-entry-power": {
-        "archiveId": "event.witch_on_the_holy_night.robin.rules",
+      "event.witch_on_the_holy_night.surprise#event.witch_on_the_holy_night.surprise.actual-entry-power": {
+        "archiveId": "event.witch_on_the_holy_night.surprise.rules",
         "archiveIndex": 163,
         "cardIndex": 0,
         "abilityIndex": 0,
         "path": "archives[163].cards[0].abilities[0]"
       },
-      "event.witch_on_the_holy_night.clock_tower": {
-        "archiveId": "event.witch_on_the_holy_night.clock_tower.rules",
+      "event.witch_on_the_holy_night.robin": {
+        "archiveId": "event.witch_on_the_holy_night.robin.rules",
         "archiveIndex": 164,
         "cardIndex": 0,
         "path": "archives[164].cards[0]"
       },
-      "event.witch_on_the_holy_night.clock_tower#event.witch_on_the_holy_night.clock_tower.actual-board-mana-base-terrain": {
-        "archiveId": "event.witch_on_the_holy_night.clock_tower.rules",
+      "event.witch_on_the_holy_night.robin#event.witch_on_the_holy_night.robin.actual-entry-power": {
+        "archiveId": "event.witch_on_the_holy_night.robin.rules",
         "archiveIndex": 164,
         "cardIndex": 0,
         "abilityIndex": 0,
         "path": "archives[164].cards[0].abilities[0]"
       },
-      "event.witch_on_the_holy_night.road_home": {
-        "archiveId": "event.witch_on_the_holy_night.road_home.rules",
+      "event.witch_on_the_holy_night.clock_tower": {
+        "archiveId": "event.witch_on_the_holy_night.clock_tower.rules",
         "archiveIndex": 165,
         "cardIndex": 0,
         "path": "archives[165].cards[0]"
       },
-      "event.witch_on_the_holy_night.road_home#event.witch_on_the_holy_night.road_home.omit-terrain-from-battle-total": {
-        "archiveId": "event.witch_on_the_holy_night.road_home.rules",
+      "event.witch_on_the_holy_night.clock_tower#event.witch_on_the_holy_night.clock_tower.actual-board-mana-base-terrain": {
+        "archiveId": "event.witch_on_the_holy_night.clock_tower.rules",
         "archiveIndex": 165,
         "cardIndex": 0,
         "abilityIndex": 0,
         "path": "archives[165].cards[0].abilities[0]"
       },
-      "event.witch_on_the_holy_night.howl_at_moon": {
-        "archiveId": "event.witch_on_the_holy_night.howl_at_moon.rules",
+      "event.witch_on_the_holy_night.road_home": {
+        "archiveId": "event.witch_on_the_holy_night.road_home.rules",
         "archiveIndex": 166,
         "cardIndex": 0,
         "path": "archives[166].cards[0]"
       },
-      "event.witch_on_the_holy_night.howl_at_moon#event.witch_on_the_holy_night.howl_at_moon.native-base-layer": {
-        "archiveId": "event.witch_on_the_holy_night.howl_at_moon.rules",
+      "event.witch_on_the_holy_night.road_home#event.witch_on_the_holy_night.road_home.omit-terrain-from-battle-total": {
+        "archiveId": "event.witch_on_the_holy_night.road_home.rules",
         "archiveIndex": 166,
         "cardIndex": 0,
         "abilityIndex": 0,
         "path": "archives[166].cards[0].abilities[0]"
       },
-      "event.witch_on_the_holy_night.seam_rip": {
-        "archiveId": "event.witch_on_the_holy_night.seam_rip.partial-rules",
+      "event.witch_on_the_holy_night.howl_at_moon": {
+        "archiveId": "event.witch_on_the_holy_night.howl_at_moon.rules",
         "archiveIndex": 167,
         "cardIndex": 0,
         "path": "archives[167].cards[0]"
       },
-      "event.witch_on_the_holy_night.seam_rip#event.witch_on_the_holy_night.seam_rip.matching-attack-power-plus-one": {
-        "archiveId": "event.witch_on_the_holy_night.seam_rip.partial-rules",
+      "event.witch_on_the_holy_night.howl_at_moon#event.witch_on_the_holy_night.howl_at_moon.native-base-layer": {
+        "archiveId": "event.witch_on_the_holy_night.howl_at_moon.rules",
         "archiveIndex": 167,
         "cardIndex": 0,
         "abilityIndex": 0,
         "path": "archives[167].cards[0].abilities[0]"
       },
-      "event.witch_on_the_holy_night.side_kick": {
-        "archiveId": "event.witch_on_the_holy_night.side_kick.partial-rules",
+      "event.witch_on_the_holy_night.seam_rip": {
+        "archiveId": "event.witch_on_the_holy_night.seam_rip.partial-rules",
         "archiveIndex": 168,
         "cardIndex": 0,
         "path": "archives[168].cards[0]"
       },
-      "event.witch_on_the_holy_night.side_kick#event.witch_on_the_holy_night.side_kick.matching-attack-power-plus-one": {
-        "archiveId": "event.witch_on_the_holy_night.side_kick.partial-rules",
+      "event.witch_on_the_holy_night.seam_rip#event.witch_on_the_holy_night.seam_rip.matching-attack-power-plus-one": {
+        "archiveId": "event.witch_on_the_holy_night.seam_rip.partial-rules",
         "archiveIndex": 168,
         "cardIndex": 0,
         "abilityIndex": 0,
         "path": "archives[168].cards[0].abilities[0]"
       },
-      "event.witch_on_the_holy_night.magic_bullet": {
-        "archiveId": "event.witch_on_the_holy_night.magic_bullet.partial-rules",
+      "event.witch_on_the_holy_night.side_kick": {
+        "archiveId": "event.witch_on_the_holy_night.side_kick.partial-rules",
         "archiveIndex": 169,
         "cardIndex": 0,
         "path": "archives[169].cards[0]"
       },
-      "event.witch_on_the_holy_night.magic_bullet#event.witch_on_the_holy_night.magic_bullet.matching-attack-power-plus-one": {
-        "archiveId": "event.witch_on_the_holy_night.magic_bullet.partial-rules",
+      "event.witch_on_the_holy_night.side_kick#event.witch_on_the_holy_night.side_kick.matching-attack-power-plus-one": {
+        "archiveId": "event.witch_on_the_holy_night.side_kick.partial-rules",
         "archiveIndex": 169,
         "cardIndex": 0,
         "abilityIndex": 0,
         "path": "archives[169].cards[0].abilities[0]"
       },
-      "event.witch_on_the_holy_night.kuonji_mansion": {
-        "archiveId": "event.witch_on_the_holy_night.kuonji_mansion.rules",
+      "event.witch_on_the_holy_night.magic_bullet": {
+        "archiveId": "event.witch_on_the_holy_night.magic_bullet.partial-rules",
         "archiveIndex": 170,
         "cardIndex": 0,
         "path": "archives[170].cards[0]"
       },
-      "event.witch_on_the_holy_night.kuonji_mansion#event.witch_on_the_holy_night.kuonji_mansion.four-attribute-power-plus-one-once": {
-        "archiveId": "event.witch_on_the_holy_night.kuonji_mansion.rules",
+      "event.witch_on_the_holy_night.magic_bullet#event.witch_on_the_holy_night.magic_bullet.matching-attack-power-plus-one": {
+        "archiveId": "event.witch_on_the_holy_night.magic_bullet.partial-rules",
         "archiveIndex": 170,
         "cardIndex": 0,
         "abilityIndex": 0,
         "path": "archives[170].cards[0].abilities[0]"
       },
-      "event.witch_on_the_holy_night.kuonji_mansion#event.witch_on_the_holy_night.kuonji_mansion.first-entry-mana": {
+      "event.witch_on_the_holy_night.kuonji_mansion": {
         "archiveId": "event.witch_on_the_holy_night.kuonji_mansion.rules",
-        "archiveIndex": 170,
-        "cardIndex": 0,
-        "abilityIndex": 1,
-        "path": "archives[170].cards[0].abilities[1]"
-      },
-      "event.witch_on_the_holy_night.blue_magic": {
-        "archiveId": "event.witch_on_the_holy_night.blue_magic.rules",
         "archiveIndex": 171,
         "cardIndex": 0,
         "path": "archives[171].cards[0]"
       },
-      "event.witch_on_the_holy_night.nightfall": {
-        "archiveId": "event.witch_on_the_holy_night.nightfall.rules",
+      "event.witch_on_the_holy_night.kuonji_mansion#event.witch_on_the_holy_night.kuonji_mansion.four-attribute-power-plus-one-once": {
+        "archiveId": "event.witch_on_the_holy_night.kuonji_mansion.rules",
+        "archiveIndex": 171,
+        "cardIndex": 0,
+        "abilityIndex": 0,
+        "path": "archives[171].cards[0].abilities[0]"
+      },
+      "event.witch_on_the_holy_night.kuonji_mansion#event.witch_on_the_holy_night.kuonji_mansion.first-entry-mana": {
+        "archiveId": "event.witch_on_the_holy_night.kuonji_mansion.rules",
+        "archiveIndex": 171,
+        "cardIndex": 0,
+        "abilityIndex": 1,
+        "path": "archives[171].cards[0].abilities[1]"
+      },
+      "event.witch_on_the_holy_night.blue_magic": {
+        "archiveId": "event.witch_on_the_holy_night.blue_magic.rules",
         "archiveIndex": 172,
         "cardIndex": 0,
         "path": "archives[172].cards[0]"
       },
-      "event.witch_on_the_holy_night.nightfall#event.witch_on_the_holy_night.nightfall.revealed-attacks-minus-two": {
+      "event.witch_on_the_holy_night.nightfall": {
         "archiveId": "event.witch_on_the_holy_night.nightfall.rules",
-        "archiveIndex": 172,
-        "cardIndex": 0,
-        "abilityIndex": 0,
-        "path": "archives[172].cards[0].abilities[0]"
-      },
-      "event.witch_on_the_holy_night.kitsy_land": {
-        "archiveId": "event.witch_on_the_holy_night.kitsy_land.rules",
         "archiveIndex": 173,
         "cardIndex": 0,
         "path": "archives[173].cards[0]"
       },
-      "event.witch_on_the_holy_night.kitsy_land#event.witch_on_the_holy_night.kitsy_land.no-free-basic": {
-        "archiveId": "event.witch_on_the_holy_night.kitsy_land.rules",
+      "event.witch_on_the_holy_night.nightfall#event.witch_on_the_holy_night.nightfall.revealed-attacks-minus-two": {
+        "archiveId": "event.witch_on_the_holy_night.nightfall.rules",
         "archiveIndex": 173,
         "cardIndex": 0,
         "abilityIndex": 0,
         "path": "archives[173].cards[0].abilities[0]"
       },
-      "event.witch_on_the_holy_night.kitsy_land#event.witch_on_the_holy_night.kitsy_land.lock-movement": {
+      "event.witch_on_the_holy_night.kitsy_land": {
         "archiveId": "event.witch_on_the_holy_night.kitsy_land.rules",
-        "archiveIndex": 173,
-        "cardIndex": 0,
-        "abilityIndex": 1,
-        "path": "archives[173].cards[0].abilities[1]"
-      },
-      "event.witch_on_the_holy_night.winter_morning": {
-        "archiveId": "event.witch_on_the_holy_night.winter_morning.rules",
         "archiveIndex": 174,
         "cardIndex": 0,
         "path": "archives[174].cards[0]"
       },
-      "event.witch_on_the_holy_night.winter_morning#event.witch_on_the_holy_night.winter_morning.grant-mana-on-action-opening": {
-        "archiveId": "event.witch_on_the_holy_night.winter_morning.rules",
+      "event.witch_on_the_holy_night.kitsy_land#event.witch_on_the_holy_night.kitsy_land.no-free-basic": {
+        "archiveId": "event.witch_on_the_holy_night.kitsy_land.rules",
         "archiveIndex": 174,
         "cardIndex": 0,
         "abilityIndex": 0,
         "path": "archives[174].cards[0].abilities[0]"
       },
-      "event.midsummer.light_to_sea": {
-        "archiveId": "event.midsummer.light_to_sea.rules",
+      "event.witch_on_the_holy_night.kitsy_land#event.witch_on_the_holy_night.kitsy_land.lock-movement": {
+        "archiveId": "event.witch_on_the_holy_night.kitsy_land.rules",
+        "archiveIndex": 174,
+        "cardIndex": 0,
+        "abilityIndex": 1,
+        "path": "archives[174].cards[0].abilities[1]"
+      },
+      "event.witch_on_the_holy_night.winter_morning": {
+        "archiveId": "event.witch_on_the_holy_night.winter_morning.rules",
         "archiveIndex": 175,
         "cardIndex": 0,
         "path": "archives[175].cards[0]"
       },
-      "event.midsummer.ice_snow_warrior": {
-        "archiveId": "event.midsummer.ice_snow_warrior.rules",
+      "event.witch_on_the_holy_night.winter_morning#event.witch_on_the_holy_night.winter_morning.grant-mana-on-action-opening": {
+        "archiveId": "event.witch_on_the_holy_night.winter_morning.rules",
+        "archiveIndex": 175,
+        "cardIndex": 0,
+        "abilityIndex": 0,
+        "path": "archives[175].cards[0].abilities[0]"
+      },
+      "event.midsummer.light_to_sea": {
+        "archiveId": "event.midsummer.light_to_sea.rules",
         "archiveIndex": 176,
         "cardIndex": 0,
         "path": "archives[176].cards[0]"
       },
-      "event.midsummer.ice_snow_warrior#event.midsummer.ice_snow_warrior.printed-situation-2": {
+      "event.midsummer.ice_snow_warrior": {
         "archiveId": "event.midsummer.ice_snow_warrior.rules",
-        "archiveIndex": 176,
-        "cardIndex": 0,
-        "abilityIndex": 0,
-        "path": "archives[176].cards[0].abilities[0]"
-      },
-      "event.midsummer.ice_snow_warrior#event.midsummer.ice_snow_warrior.printed-situation-4": {
-        "archiveId": "event.midsummer.ice_snow_warrior.rules",
-        "archiveIndex": 176,
-        "cardIndex": 0,
-        "abilityIndex": 1,
-        "path": "archives[176].cards[0].abilities[1]"
-      },
-      "event.midsummer.ice_thunder_fist": {
-        "archiveId": "event.midsummer.ice_thunder_fist.rules",
         "archiveIndex": 177,
         "cardIndex": 0,
         "path": "archives[177].cards[0]"
       },
-      "event.midsummer.ice_thunder_fist#event.midsummer.ice_thunder_fist.printed-situation-2": {
-        "archiveId": "event.midsummer.ice_thunder_fist.rules",
+      "event.midsummer.ice_snow_warrior#event.midsummer.ice_snow_warrior.printed-situation-2": {
+        "archiveId": "event.midsummer.ice_snow_warrior.rules",
         "archiveIndex": 177,
         "cardIndex": 0,
         "abilityIndex": 0,
         "path": "archives[177].cards[0].abilities[0]"
       },
-      "event.midsummer.ice_thunder_fist#event.midsummer.ice_thunder_fist.printed-situation-4": {
-        "archiveId": "event.midsummer.ice_thunder_fist.rules",
+      "event.midsummer.ice_snow_warrior#event.midsummer.ice_snow_warrior.printed-situation-4": {
+        "archiveId": "event.midsummer.ice_snow_warrior.rules",
         "archiveIndex": 177,
         "cardIndex": 0,
         "abilityIndex": 1,
         "path": "archives[177].cards[0].abilities[1]"
       },
-      "event.midsummer.cruise_date": {
-        "archiveId": "event.midsummer.cruise_date.rules",
+      "event.midsummer.ice_thunder_fist": {
+        "archiveId": "event.midsummer.ice_thunder_fist.rules",
         "archiveIndex": 178,
         "cardIndex": 0,
         "path": "archives[178].cards[0]"
       },
-      "event.midsummer.cruise_date#event.midsummer.cruise_date.printed-situation-2": {
-        "archiveId": "event.midsummer.cruise_date.rules",
+      "event.midsummer.ice_thunder_fist#event.midsummer.ice_thunder_fist.printed-situation-2": {
+        "archiveId": "event.midsummer.ice_thunder_fist.rules",
         "archiveIndex": 178,
         "cardIndex": 0,
         "abilityIndex": 0,
         "path": "archives[178].cards[0].abilities[0]"
       },
-      "event.midsummer.cruise_date#event.midsummer.cruise_date.printed-situation-4": {
-        "archiveId": "event.midsummer.cruise_date.rules",
+      "event.midsummer.ice_thunder_fist#event.midsummer.ice_thunder_fist.printed-situation-4": {
+        "archiveId": "event.midsummer.ice_thunder_fist.rules",
         "archiveIndex": 178,
         "cardIndex": 0,
         "abilityIndex": 1,
         "path": "archives[178].cards[0].abilities[1]"
       },
-      "event.midsummer.sea_flier": {
-        "archiveId": "event.midsummer.sea_flier.rules",
+      "event.midsummer.cruise_date": {
+        "archiveId": "event.midsummer.cruise_date.rules",
         "archiveIndex": 179,
         "cardIndex": 0,
         "path": "archives[179].cards[0]"
       },
-      "event.midsummer.sea_flier#event.midsummer.sea_flier.slot-layer": {
-        "archiveId": "event.midsummer.sea_flier.rules",
+      "event.midsummer.cruise_date#event.midsummer.cruise_date.printed-situation-2": {
+        "archiveId": "event.midsummer.cruise_date.rules",
         "archiveIndex": 179,
         "cardIndex": 0,
         "abilityIndex": 0,
         "path": "archives[179].cards[0].abilities[0]"
       },
-      "event.midsummer.seaside_corner_racer": {
-        "archiveId": "event.midsummer.seaside_corner_racer.rules",
+      "event.midsummer.cruise_date#event.midsummer.cruise_date.printed-situation-4": {
+        "archiveId": "event.midsummer.cruise_date.rules",
+        "archiveIndex": 179,
+        "cardIndex": 0,
+        "abilityIndex": 1,
+        "path": "archives[179].cards[0].abilities[1]"
+      },
+      "event.midsummer.sea_flier": {
+        "archiveId": "event.midsummer.sea_flier.rules",
         "archiveIndex": 180,
         "cardIndex": 0,
         "path": "archives[180].cards[0]"
       },
-      "event.midsummer.seaside_corner_racer#event.midsummer.seaside_corner_racer.slot-layer": {
-        "archiveId": "event.midsummer.seaside_corner_racer.rules",
+      "event.midsummer.sea_flier#event.midsummer.sea_flier.slot-layer": {
+        "archiveId": "event.midsummer.sea_flier.rules",
         "archiveIndex": 180,
         "cardIndex": 0,
         "abilityIndex": 0,
         "path": "archives[180].cards[0].abilities[0]"
       },
-      "event.midsummer.seaside_corner_racer#event.midsummer.seaside_corner_racer.no-slot-penalty": {
+      "event.midsummer.seaside_corner_racer": {
         "archiveId": "event.midsummer.seaside_corner_racer.rules",
-        "archiveIndex": 180,
-        "cardIndex": 0,
-        "abilityIndex": 1,
-        "path": "archives[180].cards[0].abilities[1]"
-      },
-      "event.midsummer.children_kingdom": {
-        "archiveId": "event.midsummer.children_kingdom.rules",
         "archiveIndex": 181,
         "cardIndex": 0,
         "path": "archives[181].cards[0]"
       },
-      "event.midsummer.children_kingdom#event.midsummer.children_kingdom.native-base-layer": {
-        "archiveId": "event.midsummer.children_kingdom.rules",
+      "event.midsummer.seaside_corner_racer#event.midsummer.seaside_corner_racer.slot-layer": {
+        "archiveId": "event.midsummer.seaside_corner_racer.rules",
         "archiveIndex": 181,
         "cardIndex": 0,
         "abilityIndex": 0,
         "path": "archives[181].cards[0].abilities[0]"
       },
-      "event.midsummer.twin_tails": {
-        "archiveId": "event.midsummer.twin_tails.rules",
+      "event.midsummer.seaside_corner_racer#event.midsummer.seaside_corner_racer.no-slot-penalty": {
+        "archiveId": "event.midsummer.seaside_corner_racer.rules",
+        "archiveIndex": 181,
+        "cardIndex": 0,
+        "abilityIndex": 1,
+        "path": "archives[181].cards[0].abilities[1]"
+      },
+      "event.midsummer.children_kingdom": {
+        "archiveId": "event.midsummer.children_kingdom.rules",
         "archiveIndex": 182,
         "cardIndex": 0,
         "path": "archives[182].cards[0]"
       },
-      "event.midsummer.twin_tails#event.midsummer.twin_tails.actual-entry-power": {
-        "archiveId": "event.midsummer.twin_tails.rules",
+      "event.midsummer.children_kingdom#event.midsummer.children_kingdom.native-base-layer": {
+        "archiveId": "event.midsummer.children_kingdom.rules",
         "archiveIndex": 182,
         "cardIndex": 0,
         "abilityIndex": 0,
         "path": "archives[182].cards[0].abilities[0]"
       },
-      "event.midsummer.like_a_bird": {
-        "archiveId": "event.midsummer.like_a_bird.rules",
+      "event.midsummer.twin_tails": {
+        "archiveId": "event.midsummer.twin_tails.rules",
         "archiveIndex": 183,
         "cardIndex": 0,
         "path": "archives[183].cards[0]"
       },
-      "event.midsummer.like_a_bird#event.midsummer.like_a_bird.actual-entry-power": {
-        "archiveId": "event.midsummer.like_a_bird.rules",
+      "event.midsummer.twin_tails#event.midsummer.twin_tails.actual-entry-power": {
+        "archiveId": "event.midsummer.twin_tails.rules",
         "archiveIndex": 183,
         "cardIndex": 0,
         "abilityIndex": 0,
         "path": "archives[183].cards[0].abilities[0]"
       },
-      "event.midsummer.happy_drive": {
-        "archiveId": "event.midsummer.happy_drive.rules",
+      "event.midsummer.like_a_bird": {
+        "archiveId": "event.midsummer.like_a_bird.rules",
         "archiveIndex": 184,
         "cardIndex": 0,
         "path": "archives[184].cards[0]"
       },
-      "event.midsummer.happy_drive#event.midsummer.happy_drive.actual-entry-power": {
-        "archiveId": "event.midsummer.happy_drive.rules",
+      "event.midsummer.like_a_bird#event.midsummer.like_a_bird.actual-entry-power": {
+        "archiveId": "event.midsummer.like_a_bird.rules",
         "archiveIndex": 184,
         "cardIndex": 0,
         "abilityIndex": 0,
         "path": "archives[184].cards[0].abilities[0]"
       },
-      "event.midsummer.summer_enmatei": {
-        "archiveId": "event.midsummer.summer_enmatei.rules",
+      "event.midsummer.happy_drive": {
+        "archiveId": "event.midsummer.happy_drive.rules",
         "archiveIndex": 185,
         "cardIndex": 0,
         "path": "archives[185].cards[0]"
       },
-      "event.midsummer.pool_bar": {
-        "archiveId": "event.midsummer.pool_bar.rules",
+      "event.midsummer.happy_drive#event.midsummer.happy_drive.actual-entry-power": {
+        "archiveId": "event.midsummer.happy_drive.rules",
+        "archiveIndex": 185,
+        "cardIndex": 0,
+        "abilityIndex": 0,
+        "path": "archives[185].cards[0].abilities[0]"
+      },
+      "event.midsummer.summer_enmatei": {
+        "archiveId": "event.midsummer.summer_enmatei.rules",
         "archiveIndex": 186,
         "cardIndex": 0,
         "path": "archives[186].cards[0]"
       },
-      "event.midsummer.vast_ocean": {
-        "archiveId": "event.midsummer.vast_ocean.rules",
+      "event.midsummer.pool_bar": {
+        "archiveId": "event.midsummer.pool_bar.rules",
         "archiveIndex": 187,
         "cardIndex": 0,
         "path": "archives[187].cards[0]"
       },
-      "event.midsummer.swift_writing": {
-        "archiveId": "event.midsummer.swift_writing.rules",
+      "event.midsummer.vast_ocean": {
+        "archiveId": "event.midsummer.vast_ocean.rules",
         "archiveIndex": 188,
         "cardIndex": 0,
         "path": "archives[188].cards[0]"
       },
-      "event.midsummer.swift_writing#event.midsummer.swift_writing.no-movement-enter-or-leave": {
+      "event.midsummer.swift_writing": {
         "archiveId": "event.midsummer.swift_writing.rules",
-        "archiveIndex": 188,
-        "cardIndex": 0,
-        "abilityIndex": 0,
-        "path": "archives[188].cards[0].abilities[0]"
-      },
-      "event.midsummer.swift_writing#event.midsummer.swift_writing.exchange-special-basic-for-preparation": {
-        "archiveId": "event.midsummer.swift_writing.rules",
-        "archiveIndex": 188,
-        "cardIndex": 0,
-        "abilityIndex": 1,
-        "path": "archives[188].cards[0].abilities[1]"
-      },
-      "event.midsummer.my_favorite_saint": {
-        "archiveId": "event.midsummer.my_favorite_saint.rules",
         "archiveIndex": 189,
         "cardIndex": 0,
         "path": "archives[189].cards[0]"
       },
-      "event.midsummer.my_favorite_saint#event.midsummer.my_favorite_saint.no-movement-enter-or-leave": {
-        "archiveId": "event.midsummer.my_favorite_saint.rules",
+      "event.midsummer.swift_writing#event.midsummer.swift_writing.no-movement-enter-or-leave": {
+        "archiveId": "event.midsummer.swift_writing.rules",
         "archiveIndex": 189,
         "cardIndex": 0,
         "abilityIndex": 0,
         "path": "archives[189].cards[0].abilities[0]"
       },
-      "event.midsummer.my_favorite_saint#event.midsummer.my_favorite_saint.exchange-special-basic-for-luck": {
-        "archiveId": "event.midsummer.my_favorite_saint.rules",
+      "event.midsummer.swift_writing#event.midsummer.swift_writing.exchange-special-basic-for-preparation": {
+        "archiveId": "event.midsummer.swift_writing.rules",
         "archiveIndex": 189,
         "cardIndex": 0,
         "abilityIndex": 1,
         "path": "archives[189].cards[0].abilities[1]"
       },
-      "event.midsummer.round_table_beach": {
-        "archiveId": "event.midsummer.round_table_beach.rules",
+      "event.midsummer.my_favorite_saint": {
+        "archiveId": "event.midsummer.my_favorite_saint.rules",
         "archiveIndex": 190,
         "cardIndex": 0,
         "path": "archives[190].cards[0]"
       },
-      "event.midsummer.angel_heart": {
-        "archiveId": "event.midsummer.angel_heart.rules",
+      "event.midsummer.my_favorite_saint#event.midsummer.my_favorite_saint.no-movement-enter-or-leave": {
+        "archiveId": "event.midsummer.my_favorite_saint.rules",
+        "archiveIndex": 190,
+        "cardIndex": 0,
+        "abilityIndex": 0,
+        "path": "archives[190].cards[0].abilities[0]"
+      },
+      "event.midsummer.my_favorite_saint#event.midsummer.my_favorite_saint.exchange-special-basic-for-luck": {
+        "archiveId": "event.midsummer.my_favorite_saint.rules",
+        "archiveIndex": 190,
+        "cardIndex": 0,
+        "abilityIndex": 1,
+        "path": "archives[190].cards[0].abilities[1]"
+      },
+      "event.midsummer.round_table_beach": {
+        "archiveId": "event.midsummer.round_table_beach.rules",
         "archiveIndex": 191,
         "cardIndex": 0,
         "path": "archives[191].cards[0]"
       },
-      "event.midsummer.idle_rest": {
-        "archiveId": "event.midsummer.idle_rest.rules",
+      "event.midsummer.angel_heart": {
+        "archiveId": "event.midsummer.angel_heart.rules",
         "archiveIndex": 192,
         "cardIndex": 0,
         "path": "archives[192].cards[0]"
       },
-      "event.alien_god.interstellar_mountain_range": {
-        "archiveId": "event.alien_god.interstellar_mountain_range.rules",
+      "event.midsummer.idle_rest": {
+        "archiveId": "event.midsummer.idle_rest.rules",
         "archiveIndex": 193,
         "cardIndex": 0,
         "path": "archives[193].cards[0]"
       },
-      "event.alien_god.unified_human_wisdom": {
-        "archiveId": "event.alien_god.unified_human_wisdom.rules",
+      "event.alien_god.interstellar_mountain_range": {
+        "archiveId": "event.alien_god.interstellar_mountain_range.rules",
         "archiveIndex": 194,
         "cardIndex": 0,
         "path": "archives[194].cards[0]"
       },
-      "event.alien_god.creation_destruction_cycle": {
-        "archiveId": "event.alien_god.creation_destruction_cycle.rules",
+      "event.alien_god.unified_human_wisdom": {
+        "archiveId": "event.alien_god.unified_human_wisdom.rules",
         "archiveIndex": 195,
         "cardIndex": 0,
         "path": "archives[195].cards[0]"
       },
-      "event.alien_god.eternal_ice_flame": {
-        "archiveId": "event.alien_god.eternal_ice_flame.rules",
+      "event.alien_god.creation_destruction_cycle": {
+        "archiveId": "event.alien_god.creation_destruction_cycle.rules",
         "archiveIndex": 196,
         "cardIndex": 0,
         "path": "archives[196].cards[0]"
       },
-      "event.alien_god.divine_ocean": {
-        "archiveId": "event.alien_god.divine_ocean.rules",
+      "event.alien_god.eternal_ice_flame": {
+        "archiveId": "event.alien_god.eternal_ice_flame.rules",
         "archiveIndex": 197,
         "cardIndex": 0,
         "path": "archives[197].cards[0]"
       },
-      "event.alien_god.divine_ocean#event.alien_god.divine_ocean.exchange-legacy": {
+      "event.alien_god.divine_ocean": {
         "archiveId": "event.alien_god.divine_ocean.rules",
-        "archiveIndex": 197,
-        "cardIndex": 0,
-        "abilityIndex": 0,
-        "path": "archives[197].cards[0].abilities[0]"
-      },
-      "event.alien_god.permafrost_empire": {
-        "archiveId": "event.alien_god.permafrost_empire.rules",
         "archiveIndex": 198,
         "cardIndex": 0,
         "path": "archives[198].cards[0]"
       },
-      "event.alien_god.fairy_round_table": {
-        "archiveId": "event.alien_god.fairy_round_table.rules",
+      "event.alien_god.divine_ocean#event.alien_god.divine_ocean.exchange-legacy": {
+        "archiveId": "event.alien_god.divine_ocean.rules",
+        "archiveIndex": 198,
+        "cardIndex": 0,
+        "abilityIndex": 0,
+        "path": "archives[198].cards[0].abilities[0]"
+      },
+      "event.alien_god.permafrost_empire": {
+        "archiveId": "event.alien_god.permafrost_empire.rules",
         "archiveIndex": 199,
         "cardIndex": 0,
         "path": "archives[199].cards[0]"
       },
-      "event.alien_god.proper_human_history": {
-        "archiveId": "event.alien_god.proper_human_history.rules",
+      "event.alien_god.fairy_round_table": {
+        "archiveId": "event.alien_god.fairy_round_table.rules",
         "archiveIndex": 200,
         "cardIndex": 0,
         "path": "archives[200].cards[0]"
+      },
+      "event.alien_god.proper_human_history": {
+        "archiveId": "event.alien_god.proper_human_history.rules",
+        "archiveIndex": 201,
+        "cardIndex": 0,
+        "path": "archives[201].cards[0]"
       }
     }
   }

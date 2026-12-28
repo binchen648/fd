@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import pack from '../../../../data/generated/fd-playtest-v1.content-library.json';
 import { MatchSession, restoreMatchSession } from '../../src/match-session';
 import {
@@ -6,6 +6,7 @@ import {
   completePlayerActionTurn,
   getLegalActions,
   initializeActionTurns,
+  isCanonicalPostScoringCursorForRestore,
   processAbilityEvent,
 } from '../../src/ability/interpreter';
 
@@ -185,16 +186,38 @@ describe('Sion EX & New Chaldea class-skill name aliases', () => {
     }
     const vpBeforeLoss = state.players.find(p => p.id === actor.id)!.vp;
     (session as unknown as { resolveBattlePhase(): void }).resolveBattlePhase();
+    const runtime=state.abilityRuntime!;
+    const root=runtime.pendingPostBattleEvents![0]!;
+    expect(session.battleHistory.find(b=>b.battlefieldId==='shinto')?.winnerPlayerIds).toEqual([rival.id]);
+    expect(root.type).toBe('after_battle_result_determined');
+    expect(runtime.pendingPostScoringCursor?.rootId).toBe(root.id);
+    expect(isCanonicalPostScoringCursorForRestore(state)).toBe(true);
+    const blocker=runtime.responseWindows[0]!;
+    expect(blocker).toMatchObject({controllerId:rival.id,event:{type:'after_controller_wins_battle'}});
+    expect(blocker.choices.length).toBeGreaterThan(0);
+    expect(state.players.find(p=>p.id===actor.id)!.vp).toBe(vpBeforeLoss);
+    for(let step=0;step<20&&state.abilityRuntime!.responseWindows.length;step++) {
+      const w=state.abilityRuntime!.responseWindows[0]!;
+      const decline=session.getPlayerView(w.controllerId).legalActions.find(a=>a.type==='decline_this_window'&&a.windowId===w.id)!;
+      expect(decline).toBeDefined();
+      expect(session.dispatchPlayerAction(w.controllerId,decline).ok).toBe(true);
+      if(state.abilityRuntime!.pendingPostScoringCursor||state.abilityRuntime!.pendingPostBattleEvents?.length)
+        (session as unknown as { resolveBattlePhase(): void }).resolveBattlePhase();
+    }
+    expect(state.abilityRuntime!.pendingPostScoringCursor).toBeUndefined();
+    expect(state.abilityRuntime!.responseWindows).toHaveLength(0);
+    expect(state.abilityRuntime!.pendingPostBattleEvents??[]).toHaveLength(0);
     expect(state.players.find(p => p.id === actor.id)!.vp).toBe(vpBeforeLoss - 3);
+    expect(session.logs.filter(l=>l.type==='battle_result_event_dispatched'&&l.message===root.id)).toHaveLength(1);
+    // This alias-shape probe intentionally uses a substituted definition; the native signed loss proof is in 1c.
   });
 
-  it('1b. Multi-slot replacement on 单独行动 EX survives signed restore and enforces per-slot fallback when 塞壬之歌 closes', () => {
-    const setupReplacedEx = () => {
+    const setupReplacedEx = (startingServantIds: readonly string[] = buildServantRoster('servant.euryale')) => {
       const session = new MatchSession({
         ...AUTH,
         seed: 20261225,
         startingMasterIds: MASTERS,
-        startingServantIds: buildServantRoster('servant.euryale'),
+        startingServantIds,
         humanPlayerIds: SEATS,
         preserveRosterOrder: true,
       });
@@ -286,6 +309,7 @@ describe('Sion EX & New Chaldea class-skill name aliases', () => {
       return { session, state, actor: liveActor, siren, skill3 };
     };
 
+  it('1b. Multi-slot replacement on 单独行动 EX survives signed restore and enforces per-slot fallback when 塞壬之歌 closes', () => {
     // (a) Signed snapshot restore preserves both declared replacement slots and settles +6 VP at turn end.
     {
       const { session, state, actor, skill3 } = setupReplacedEx();
@@ -300,6 +324,7 @@ describe('Sion EX & New Chaldea class-skill name aliases', () => {
       const restored = restoreMatchSession(session.serializeSession(), AUTH);
       expect(completePlayerActionTurn(restored.state, actor.id).ok).toBe(true);
       expect(restored.state.players.find(p => p.id === actor.id)!.vp).toBe(vpBefore + 6);
+
     }
 
     // (b) Closing 塞壬之歌 after declaring only slot 0 invalidates its promise (+0 VP), blocks original action fallback,
@@ -355,6 +380,74 @@ describe('Sion EX & New Chaldea class-skill name aliases', () => {
           .legalActions.some(a => a.type === 'activate_ability' && a.cardInstanceId === skill3.instanceId),
       ).toBe(false);
     }
+  });
+
+  describe('1c. Native trained Independent Action EX late-loss checkpoint',()=>{
+    let checkpoint:string, actorId:string, rootId:string, blockerId:string, priorVp:number;
+    // Prepare the expensive native training/play journey once for this isolated
+    // scenario, keeping its immutable signed checkpoint and default hook budget.
+    beforeAll(()=>{
+      // The new checkpoint contract uses the exact observed native seats,
+      // independent of future production roster additions. Legacy probes keep their old default.
+      const {session,state,actor,skill3}=setupReplacedEx(['servant.euryale','servant.artoriac','servant.drake','servant.achilles','servant.artoria-alt','servant.ereshkigal','servant.tomoe']);
+      const vpBefore=state.players.find(p=>p.id===actor.id)!.vp;
+      const replacements=session.getPlayerView(actor.id).legalActions.filter(a=>a.type==='activate_ability'&&a.cardInstanceId===skill3.instanceId);
+      expect(replacements).toHaveLength(2);
+      for(const replacement of replacements)expect(session.dispatchPlayerAction(actor.id,replacement).ok).toBe(true);
+      expect(completePlayerActionTurn(state,actor.id).ok).toBe(true);
+      expect(state.players.find(p=>p.id===actor.id)!.vp).toBe(vpBefore+6);
+      const restored=session;
+      // Native training and prelude above established the actual Sion EX identity.
+      // Use the real rival's attack actions (not the substituted alias-test cards)
+      // and retain their native optional victory response before the loss frame.
+      const live=restored.state, rival=live.players.find(p=>p.id!==actor.id)!;
+      for(const p of live.players)p.locationId=p.id===actor.id||p.id===rival.id?'shinto':'magic_workshop';
+      rival.mana=15;live.round.prioritySeat=rival.seat;
+      expect(restored.dispatchPlayerAction(rival.id,{type:'skip_normal_move'}).ok).toBe(true);
+      const rivalSkill=live.cards.find(c=>c.ownerPlayerId===rival.id&&c.definitionId==='servant.artoriac.skill.sc-artoriac-2')!;
+      expect(restored.dispatchPlayerAction(rival.id,{type:'stage_attack_card',cardInstanceId:rivalSkill.instanceId,faceDown:false}).ok).toBe(true);
+      const basic=restored.getPlayerView(rival.id).legalActions.find(a=>a.type==='stage_attack_card'&&!a.faceDown&&
+        live.cards.some(c=>c.instanceId===a.cardInstanceId&&c.zone==='hand'&&live.abilityRuntime!.pack.cards[c.definitionId]?.cardType==='basic_attack'));
+      expect(basic).toBeDefined();
+      expect(restored.dispatchPlayerAction(rival.id,basic!).ok).toBe(true);
+      expect(restored.dispatchPlayerAction(rival.id,{type:'confirm_staged_attack'}).ok).toBe(true);
+      advanceAbilityPhase(live,'battle',3);
+      const vpBeforeLoss=live.players.find(p=>p.id===actor.id)!.vp;
+      (restored as unknown as {resolveBattlePhase():void}).resolveBattlePhase();
+      const root=live.abilityRuntime!.pendingPostBattleEvents![0]!;
+      expect(restored.battleHistory.find(b=>b.battlefieldId==='shinto')?.winnerPlayerIds).toEqual([rival.id]);
+      expect(live.abilityRuntime!.pendingPostScoringCursor?.rootId).toBe(root.id);
+      expect(isCanonicalPostScoringCursorForRestore(live)).toBe(true);
+      const blocker=live.abilityRuntime!.responseWindows[0]!;
+      expect(blocker).toMatchObject({controllerId:rival.id,event:{type:'after_controller_wins_battle'}});
+      expect(blocker.choices.some(c=>/^sc-artoriac-[456]\.unique-passive-luck-on-win$/.test(c.abilityId))).toBe(true);
+      expect(live.players.find(p=>p.id===actor.id)!.vp).toBe(vpBeforeLoss);
+      checkpoint=JSON.stringify(restored.serializeSession());
+      actorId=actor.id;rootId=root.id;blockerId=blocker.id;priorVp=vpBeforeLoss;
+    });
+
+    it('applies exactly one delayed loss after the actual winner response and signed resume',()=>{
+      const resumed=restoreMatchSession(JSON.parse(checkpoint),AUTH);
+      expect(resumed.state.abilityRuntime!.pendingPostScoringCursor?.rootId).toBe(rootId);
+      expect(resumed.state.abilityRuntime!.responseWindows[0]?.id).toBe(blockerId);
+      expect(resumed.state.players.find(p=>p.id===actorId)!.vp).toBe(priorVp);
+      for(let step=0;step<20&&resumed.state.abilityRuntime!.responseWindows.length;step++){
+        const w=resumed.state.abilityRuntime!.responseWindows[0]!;
+        const decline=resumed.getPlayerView(w.controllerId).legalActions.find(a=>a.type==='decline_this_window'&&a.windowId===w.id)!;
+        expect(decline).toBeDefined();
+        expect(resumed.dispatchPlayerAction(w.controllerId,decline).ok).toBe(true);
+        if(resumed.state.abilityRuntime!.pendingPostScoringCursor||resumed.state.abilityRuntime!.pendingPostBattleEvents?.length)
+          (resumed as unknown as {resolveBattlePhase():void}).resolveBattlePhase();
+      }
+      expect(resumed.state.abilityRuntime!.pendingPostScoringCursor).toBeUndefined();
+      expect(resumed.state.abilityRuntime!.responseWindows).toHaveLength(0);
+      expect(resumed.state.abilityRuntime!.pendingPostBattleEvents??[]).toHaveLength(0);
+      expect(resumed.state.players.find(p=>p.id===actorId)!.vp).toBe(priorVp-3);
+      expect(resumed.logs.filter(l=>l.type==='battle_result_event_dispatched'&&l.message===rootId)).toHaveLength(1);
+      const settled=restoreMatchSession(resumed.serializeSession(),AUTH);
+      expect(settled.state.players.find(p=>p.id===actorId)!.vp).toBe(priorVp-3);
+      expect(settled.logs.filter(l=>l.type==='battle_result_event_dispatched'&&l.message===rootId)).toHaveLength(1);
+    });
   });
 
   it('2. Atalanta 神罚的野猪 (sc-atalanta-1) also forbids playing 单独行动 EX and 新迦勒底 单独行动', () => {

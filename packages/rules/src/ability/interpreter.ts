@@ -1,3 +1,4 @@
+import { TWELVE_LABORS_RECEIPT, isTwelveLaborsCandidate, isTwelveLaborsAbility, twelveLaborsSourceKind, twelveLaborsReceiptKey, twelveLaborsSiblingIds, validTwelveLaborsForRestore, twelveLaborsPermanentPower, recordTwelveLaborsZoneLifecycle } from './twelve-labors';
 import { TOKIOMI_FIRE, TOKIOMI_CREST_ABILITY, TOKIOMI_BURN_KEY, isTokiomiBurnCandidate, validTokiomiBurnAbility, isTokiomiFireProvision, isTokiomiBurnAward } from './tokiomi-burn-contracts';
 import { trustedTokiomiFireProvision, isNativeTokiomiFire, liveTokiomiCrest, tokiomiBurnCount, tokiomiOwner, BURN_APPLIED, BURN_REMOVED, BURN_PAYMENT, BURN_REMOVE, recordTokiomiBurnBatch, drainTokiomiBurn, isTokiomiBurnRemovalDecision, expectedTokiomiBurnDecision, liveTokiomiBurnOptions, submitTokiomiBurnRemoval, validTokiomiBurnForRestore, type BurnPrice } from './tokiomi-burn';
 import { hasNativeSkillSourceEligibility } from './native-skill-source-policy';
@@ -53,7 +54,7 @@ import { eventManaRewardComponentAmount, blueMagicAmountKey, blueMagicWindowAmou
 import { SUPERIOR_FIREPOWER, SUPERIOR_COPY, superiorFirepowerTargetIds, createSuperiorFirepowerCopy } from './superior-firepower';
 import { ANGEL_HEART, ANGEL_GRANT, IDLE_REST, IDLE_REST_MANA, CORE_INTRUSION, CORE_RETAIN, LAST_LAUGH, LAST_REWARD, LAST_SHUFFLE, LAST_DISCARD, BLUE_MAGIC, BLUE_MAGIC_REWARD, activeExactEvents } from './event-reward-routing';
 import { WITCH_EVENT_UPGRADE, witchEventUseKey, witchPaidPowerSpec, isWitchLegacyPowerMirror, dropWitchEventBoost, commitWitchEventBoost, pruneWitchEventBoosts } from './witch-paid-event-power';
-import { ATTACK_ENTRY_RECEIPT_PREFIX, joinAttackArea, joinGeneratedAttack, recordAttackActivation, hasCommittedFaceUpAttackPlayFact } from './attack-entry-facts';
+import { ATTACK_ENTRY_RECEIPT_PREFIX, joinAttackArea, joinGeneratedAttack, recordAttackActivation, hasCommittedFaceUpAttackPlayFact, hasTwelveLaborsLiveAttackEntry, recordTwelveLaborsAttackEntry, recordTwelveLaborsAttackExit } from './attack-entry-facts';
 import { settleTerrainUpkeep } from './unclaimed-terrain-upkeep-capability';
 import { acceptsTimedRetentionAbility, hasTimedAttackRetention, installTimedAttackRetention, timedAttackRetentionCandidates, TIMED_RETENTION_EFFECT, TIMED_RETENTION_TARGET, IRISVIEL_MAGIC_ATTACK_EFFECT, KAYNETH_RETAIN_ATTACK } from './timed-attack-retention';
 import { acceptsMaiyaDessert, MAIYA_DESSERT_EFFECT, MAIYA_SUPPORT_SHOT, maiyaDessertCandidates, trustedMaiyaDessert } from './maiya-ascension';
@@ -3963,6 +3964,8 @@ export function calculateCardPower(s: GameState, sourceId: string, environmental
     result.value += fouMarks;
     result.lines.push({ label: 'fou.mark-of-beast', value: result.value });
   }
+  const laborsPower = twelveLaborsPermanentPower(s, source);
+  if (laborsPower) { result.value += laborsPower; result.lines.push({ label: 'twelve_labors', value: result.value }); }
   const permBonus = runtime(s).cardState[sourceId]?.permanentPowerBonus;
   if (typeof permBonus === 'number' && permBonus > 0) {
     result.value += permBonus;
@@ -7728,6 +7731,7 @@ function canActivateWithAvailableValues(s: GameState, sourceId: string, a: Autho
   if (isMagicResistancePowerModifierCandidate(a) && !isMagicResistancePowerModifierSemantic(a, definition(s, sourceId)?.id)) return false;
   if (isPresenceConcealmentAssassinationCandidate(a) && !isPresenceConcealmentAssassinationSemantic(a)) return false;
   if (isPreBattleDefeatCandidate(a) && !isAcceptedPreBattleDefeatAbility(a, 'compiled')) return false;
+  if (isTwelveLaborsCandidate(a) && (!isTwelveLaborsAbility(a) || !twelveLaborsSourceKind(s, card(s, sourceId), card(s, sourceId).controllerPlayerId) || !hasTwelveLaborsLiveAttackEntry(s,card(s,sourceId)))) return false;
   if (isBattleLossVpWinnerRewardCandidate(a) && !isAcceptedBattleLossVpWinnerRewardAbility(a, 'compiled')) return false;
   if (isControllerDefeatedVpRewardCandidate(a) && !isAcceptedControllerDefeatedVpRewardAbility(a, 'compiled')) return false;
   if (isCombatOpponentPowerVpRewardCandidate(a) && !isAcceptedCombatOpponentPowerVpRewardAbility(a, 'compiled')) return false;
@@ -10587,6 +10591,8 @@ function moveCard(s: GameState, id: string, zone: string, origin?: { sourceCardI
       details: { transitionKind: 'transfer' },
     });
   }
+  if (moved && fromZone==='attack_area' && zone!=='removed_from_game') recordTwelveLaborsAttackExit(s,c,fromZone);
+  if (moved && fromZone==='removed_from_game' && zone!=='removed_from_game') recordTwelveLaborsZoneLifecycle(s,c,fromZone);
   if (enteredSkillZone) { recordFouSkillReturn(s,id,fromZone); emitSkillZoneEntry(s, id); }
 
   return moved;
@@ -14442,6 +14448,7 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
         sourceCardId: ctx.sourceCardId,
         abilityId: ctx.abilityId,
         movedCount: drawnCount,
+        ...(servantId==='servant.herc'?{details:{servantDefinitionId:servantId,skillInstances:JSON.stringify(provisionedSkillIds.map((id,i)=>[id,skillCardIds[i]]))}}:{}),
       });
       // Replacement provenance exists only after this native receipt.
       if (effect.revealTrueName !== false) publishTrueNameSkillSlots(s,p.id);
@@ -14506,6 +14513,7 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
       if (cost > 0) payManaWithAmakusa(s,p.id,'remove-selected-attack:'+ctx.sourceCardId,cost);
       const returnZone: 'skill' | 'discard' = (removeDef?.cardType === 'servant_skill' || removeDef?.cardType === 'master_skill') ? 'skill' : 'discard';
       removeCard.zone = 'removed_from_game';
+      recordTwelveLaborsZoneLifecycle(s,removeCard,'attack_area');
       removeCard.controllerPlayerId = removeCard.ownerPlayerId;
       r.cardState[removeId] = {
         ...(r.cardState[removeId] ?? { active: false, faceDown: false, playedRound: s.round.roundNumber }),
@@ -14658,6 +14666,7 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
           const closesToSkill = cDef?.cardType === 'servant_skill' || cDef?.cardType === 'master_skill';
           c.zone = closesToSkill ? 'skill' : 'discard';
         }
+        recordTwelveLaborsAttackExit(s,c,'attack_area');
         c.controllerPlayerId = c.ownerPlayerId;
         c.visibility = { scope: 'public' };
         if (r.cardState[c.instanceId]) {
@@ -16310,6 +16319,7 @@ function exactNumberMap(left: Record<string, number>, right: Record<string, numb
 
 /** Restore-time semantic/provenance gate for executable deferred AbilityRuntime state. */
 export function isDeferredAbilityRuntimeProvenanceValidForRestore(s: GameState): boolean {
+  if (!validTwelveLaborsForRestore(s)) return false;
   if(!validPublicToolCommitsForRestore(s,exactRestoreValue)||!validTokiomiBurnForRestore(s,exactRestoreValue))return false;
   if (runtime(s).ongoingEffects.some(effect => effect.alicePawn !== undefined &&
       ((effect.alicePawn!=='body' && effect.alicePawn!=='phantom') ||
@@ -21838,6 +21848,32 @@ function executeEffects(s: GameState, ctx: EffectContext, effects: RuleNode[]): 
     settleBattleEndMobilePlayersReward(s, ctx);
     installOngoing(s, ctx, a);
     cleanupOngoing(s);
+    return;
+  }
+  if (isTwelveLaborsCandidate(a)) {
+    const source = card(s,ctx.sourceCardId);
+    const facts = trustedBattleLossVpWinnerRewardFacts(s,ctx.controllerId,ctx.event);
+    const proof = trustedBattleOutcome(s,ctx.event,ctx.controllerId,'lose');
+    const sourceKind=twelveLaborsSourceKind(s,source,ctx.controllerId);
+    if (!isTwelveLaborsAbility(a) || !sourceKind || !isActiveCardSource(s,source.instanceId) || !hasTwelveLaborsLiveAttackEntry(s,source) ||
+        !facts || !proof || !doHasProcessedEvent(runtime(s).processedEvents,ctx.event!.id) ||
+        !exactRestoreValue(facts.winnerPlayerIds,proof.winners)) reject('invalid_event','Twelve Labors requires the original active source and trusted loss');
+    const receipt = twelveLaborsReceiptKey(source.instanceId,facts.resultId);
+    if (runtime(s).abilityUsage[receipt] || runtime(s).preventEffects) return;
+    const controller = player(s,ctx.controllerId);
+    commitEffectVictoryPoints(s,ctx,controller.id,controller.vp+3,{requestedDelta:3});
+    for (const id of facts.winnerPlayerIds) {
+      if (isProtectedFromOpponentEffects(s,id,ctx.controllerId,facts.battlefieldId as LocationId)) continue;
+      commitEffectVictoryPoints(s,ctx,id,Math.max(0,player(s,id).vp-3),{requestedDelta:-3});
+    }
+    const recipientIds=twelveLaborsSiblingIds(s,source,ctx.controllerId);
+    if (moveCard(s,source.instanceId,'removed_from_game',{sourceCardId:source.instanceId,abilityId:ctx.abilityId})!==1) reject('invalid_state','Twelve Labors must remove its physical source');
+    runtime(s).abilityUsage[receipt]=s.round.roundNumber;
+    runtime(s).events.push({type:TWELVE_LABORS_RECEIPT,playerId:ctx.controllerId,sourceCardId:source.instanceId,abilityId:ctx.abilityId,
+      triggerEventId:ctx.event!.id,battlePhaseResolutionId:facts.battlePhaseResolutionId,battleId:facts.battleId,
+      battlefieldId:facts.battlefieldId,resultId:facts.resultId,toZone:'removed_from_game',movedCount:1,visibility:ctx.controllerId,
+      details:{sourceDefinitionId:source.definitionId,sourceKind,recipientIds:JSON.stringify(recipientIds)}});
+    if(sourceKind==='temporary') dissolveTemporaryAttacks(s,{expireAtRoundEnd:false});
     return;
   }
   if (isAcceptedBattleLossVpWinnerRewardAbility(a, 'compiled')) {
@@ -29161,6 +29197,7 @@ function playBatch(s: GameState, playerId: string, choices: BabylonPlay[], quota
       const q=modeState(s).izouSwords?.[c.cardInstanceId];if(q){delete q.bonus;if(typeof q.next==='number'){q.bonus=q.next;q.bonusRound=s.round.roundNumber;delete q.next;}}
     }
     recordPhysicalCardPlayCount(s, c.cardInstanceId, !!c.faceDown);
+    recordTwelveLaborsAttackEntry(s,physicalCard,'play');
     if (griefPayment?.sourceId === c.cardInstanceId && griefDefinitionId) {
       for (const key of Object.keys(runtime(s).abilityUsage)) {
         if (key.startsWith(JSON.stringify(['nursery-grief',c.cardInstanceId]).slice(0,-1)+',') ||

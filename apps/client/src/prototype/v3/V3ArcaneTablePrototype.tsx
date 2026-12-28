@@ -1,3 +1,4 @@
+import { PseudoVp } from './PseudoVp';
 import { FdImage } from '../../components/FdImage';
 import React, { useMemo, useReducer, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -418,7 +419,7 @@ export function V3ArcaneTablePrototype() {
                   {expandedSeat.battleState?.totalPower !== null &&
                   expandedSeat.battleState?.totalPower !== undefined
                     ? `合计威力 ${expandedSeat.battleState.totalPower}`
-                    : `战果 ${expandedSeat.vp}`}
+                    : <>战果 {expandedSeat.vp}<PseudoVp value={expandedSeat.pseudoVp}/></>}
                   {expandedSeat.battleState?.battleDefeated
                     ? ' · ✕ 本回合败北（无胜者资格）'
                     : ''}

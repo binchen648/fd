@@ -197,6 +197,7 @@ export interface PlaytestClientFixture {
     servantGender?: string;
     location: string;
     vp: number;
+    pseudoVp?: number;
     mana: number;
     manaCap?: number;
     totalPower?: number;

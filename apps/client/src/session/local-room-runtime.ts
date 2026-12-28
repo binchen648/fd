@@ -356,10 +356,13 @@ export class LocalRoomRuntime {
         case 'client:set_ready':
         case 'client:manage_bot':
         case 'client:select_event_pool':
+        case 'client:set_ai_personality':
+        case 'client:set_ai_difficulty':
         case 'client:set_ai_seat_config':
         case 'client:start_draft':
         case 'client:draft_pick_master':
         case 'client:draft_pick_servant':
+        case 'client:buy_saint_quartz_option':
           applyMatchRoomLobbyCommand(this.room, this.hostClientId, message);
           if (message.type === 'client:draft_pick_servant') {
             this.recorder?.recordOwnDraftPick(message.servantId);

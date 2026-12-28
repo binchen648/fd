@@ -1,5 +1,6 @@
 {
   "entities": {
+    "servant.herc": "/assets/fd/real/production-servants/servant.herc.png",
     "servant.artoriac": "/assets/fd/real/production-servants/servant.artoriac.png",
     "servant.drake": "/assets/fd/real/production-servants/servant.drake.png",
     "servant.achilles": "/assets/fd/real/production-servants/servant.achilles.png",
@@ -106,6 +107,11 @@
     "servant.ushiwakamaru": "/assets/fd/real/production-servants/servant.ushiwakamaru.png"
   },
   "cards": {
+    "servant.herc": "/assets/fd/real/production-servants/servant.herc.png",
+    "servant.herc.overview": "/assets/fd/real/production-servants/servant.herc.png",
+    "servant.herc.skill.sc-herc-1": "/assets/fd/real/production-servants/servant.herc.skill.sc-herc-1.png",
+    "servant.herc.skill.sc-herc-2": "/assets/fd/real/production-servants/servant.herc.skill.sc-herc-2.png",
+    "servant.herc.skill.sc-herc-3": "/assets/fd/real/production-servants/servant.herc.skill.sc-herc-3.png",
     "servant.artoriac.overview": "/assets/fd/real/production-servants/servant.artoriac.png",
     "servant.artoriac": "/assets/fd/real/production-servants/servant.artoriac.png",
     "servant.artoriac.skill.sc-artoriac-1": "/assets/fd/real/production-servants/servant.artoriac.skill.sc-artoriac-1.png",
