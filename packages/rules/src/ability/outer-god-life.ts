@@ -217,7 +217,7 @@ export function validOuterGodLifePowerGrantsForRestore(state: GameState): boolea
         } else {
           if (!e.triggerEventId || !doHasProcessedEvent(r.processedEvents, e.triggerEventId)) return false;
           const physical={instanceId:e.sourceCardId,definitionId:details.definitionId};
-          const matchedIndexes=(r.attackPlayFacts??[]).flatMap((f,index)=>
+          const matchedIndexes=(r.attackPlayFacts??[]).flatMap((_,index)=>
             committedFaceUpAttackPlayIndex(state,physical,e.controllerId!,index)!==undefined?[index]:[]);
           const related=[...current].filter(x=>x.sourceCardId===e.sourceCardId&&x.abilityId===e.abilityId&&x.controllerId===e.controllerId);
           if (!matchedIndexes.length || related.length>matchedIndexes.length) return false;
