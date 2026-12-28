@@ -55,7 +55,7 @@ import { AMAKUSA_MANA_ABILITY, AMAKUSA_MANA_CANCEL, AMAKUSA_MANA_SELF, commitAma
 import { AMAKUSA_ENTRY_TARGET, AMAKUSA_ENTRY_PAY, AMAKUSA_ENTRY_DECLINE, amakusaDeploymentEntryDecision, debitAmakusaVoluntaryEntry, quoteAmakusaVoluntaryEntry } from './ability/amakusa-voluntary-entry';
 import { sionMashStartingReplacement } from './ability/sion-mash-replacement';
 import { isFaceDownRemovedCard } from './schema/card';
-import {currentMoonLocality,expireLocalizedMoonEvent} from './ability/moon-event-locality';
+import {currentMoonLocality,expireLocalizedMoonEvent,moonEventPairSelection} from './ability/moon-event-locality';
 import { moonHolyGrailBattlefieldActive, moonHolyGrailEnabled } from './ability/moon-holy-grail';
 import { activeMoonMerge, groupLocation } from './ability/moon-merge';
 import { alicePhantom } from './ability/alice-play-and-loss';
@@ -3093,6 +3093,12 @@ function formatFallbackChoiceOptionLabelZh(
       return '免费打出一张手牌（若其获胜你获得2点战果）';
     }
   }
+  if (targetId === 'bb-slot-reward') {
+    if (id === 'power') return '\u83b7\u5f97 2 \u70b9\u5a01\u529b';
+    if (id === 'move') return '\u6cbf\u7bad\u5934\u79fb\u52a8\u81f3\u591a 1 \u4e2a\u5730\u70b9';
+    if (id === 'mana') return '\u83b7\u5f97 1 \u70b9\u9b54\u529b';
+    if (id === 'stay') return '\u7559\u5728\u539f\u5730';
+  }
   if (targetId === 'route') {
     if (id === 'normal') return '常规效果';
     if (id === 'moved') return '本回合已移动强化效果';
@@ -3159,6 +3165,25 @@ function formatFallbackChoiceOptionLabelZh(
 }
 
 function labelCandidate(state: GameState, id: string, targetId?: string, viewerId?: string): { id: string; label: string; kind: 'card' | 'player' | 'location' | 'option'; zone?: string; locationId?:string; groupKey?: string; groupLabel?: string } {
+  if(targetId==='moon-event-pair' && viewerId){
+    const pending=state.abilityRuntime?.pendingDecision;
+    // Project names only for the actual chooser of this offered native pair.
+    // Do not store a revealed face in a submission token or the pending target.
+    if(pending?.controllerId===viewerId && pending.target.id===targetId && pending.candidates.includes(id)){
+      const pair=moonEventPairSelection(state,viewerId,id);
+      if(pair){
+        const label=(placement:GameState['eventPlacements'][number],index:number)=>{
+          const location=state.map.locations.find(l=>l.id===placement.locationId);
+          const loc=({miyama_town:'\u6df1\u5c71\u753a',shinto:'\u65b0\u90fd',magic_workshop:'\u9b54\u672f\u5de5\u623f',recon:'\u4fa6\u5bdf',moon_holy_grail:'\u6708\u4e4b\u5723\u676f'} as Record<string,string>)[placement.locationId]??location?.displayName??placement.locationId;
+          const ordinal=state.eventPlacements.slice(0,index+1).filter(e=>e.locationId===placement.locationId).length;
+          const canView=placement.visibility.scope==='public'||canViewFaceDownEvents(state,viewerId);
+          const name=canView?(state.abilityRuntime?.pack.eventCatalog?.[placement.eventCardId]?.name??eventCardById.get(placement.eventCardId)?.name??'\u4e8b\u4ef6\u724c'):'\u6697\u7f6e\u4e8b\u4ef6\u724c';
+          return `${loc} \u00b7 ${ordinal}\u53f7\u4f4d ${name}`;
+        };
+        return {id,kind:'option',label:`${label(pair.local,pair.localIndex)} \u2194 ${label(pair.moon,pair.moonIndex)}`};
+      }
+    }
+  }
   if(targetId===PUBLIC_TOOL_TARGET+'meter'){
     const [locationId,raw]=id.split(':'),index=Number(raw),location=state.map.locations.find(l=>l.id===locationId);
     if(location&&Number.isSafeInteger(index)&&index>=0&&location.terrainBonuses?.[index]!==undefined)
@@ -8696,7 +8721,14 @@ export class MatchSession {
     this.publishAutomaticEvents(this.state,'cleanup',eventStart);
     if (runtime) delete runtime.battleBasicCardFacts;
     const indiaRecon=this.state.players.some(p=>p.id===currentIndiaCycle(this.state)?.controllerId&&p.status==='active'&&p.locationId==='recon');
-    if (moonHolyGrailEnabled(this.state) && !moonHolyGrailBattlefieldActive(this.state)) {
+    // The signed scoring barrier records the actual result before post-scoring movement.
+    // Do not reclassify a completed independent Moon battle using cleanup occupancy.
+    const moonPhaseId = `battle-phase:${this.state.round.roundNumber}`;
+    const moonBattleScored = this.logs.some(entry => entry.round === this.state.round.roundNumber &&
+      entry.type === 'battle_post_scoring_barrier_open' && entry.message === moonPhaseId &&
+      entry.payload?.battlePhaseResolutionId === moonPhaseId &&
+      Array.isArray(entry.payload.scoredBattlefieldIds) && entry.payload.scoredBattlefieldIds.includes('moon_holy_grail'));
+    if (moonHolyGrailEnabled(this.state) && !activeMoonMerge(this.state) && !moonBattleScored) {
       const grailReceipts: AutomaticReceipt[] = [];
       for (const player of this.state.players) {
         if (player.status !== 'active' || player.locationId !== 'moon_holy_grail') continue;

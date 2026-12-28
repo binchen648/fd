@@ -84,7 +84,7 @@ import {
   settleBoundOpponentBattleOutcome, settleDefinitionResourceAuditEvents, settleDefinitionResourceEvent,
 } from './definition-resource-binding-capability';
 import { groupLocation } from './moon-merge';
-import {moonEventEffectLocation} from './moon-event-locality';
+import {moonEventEffectLocation, moonEventPairId, moonEventPairSelection} from './moon-event-locality';
 import { groupedAt } from './moon-merge';
 import { recordCommittedSkillCardUse, countCommittedSkillCards } from './round-skill-card-use';
 import { modeState, initializeActionTurns, actionTurnProgress, writeActionTurn, extraAttackPlayAllowance, currentRoundMovementLogs } from './round-ledgers';
@@ -4388,6 +4388,11 @@ function mechaBangPawn(s:GameState,ctx:EffectContext,id:string) {
 type SlotReward='power'|'move'|'mana'|'choice';
 type SlotRoll={round:number;actor:string;source:string;queue:SlotReward[];won:SlotReward[]};
 const slotRewardTarget='bb-slot-reward';
+// These server-owned synthetic decisions have their own candidate authority,
+// rather than an authored target.options list. Keep legal and owner view in sync.
+function isServerRewardChoiceDecision(d:PendingDecision):boolean {
+  return [slotRewardTarget,slayerChoice,jinChoose,jinResolve,jinAmount].includes(str(d.target.id));
+}
 function slotDecision(s:GameState,ctx:EffectContext,id:string):PendingDecision|undefined{
  const row=modeState(s).bbSlotRoll as SlotRoll|undefined;
  if(!row||row.round!==s.round.roundNumber||row.actor!==ctx.controllerId||row.source!==ctx.sourceCardId||ctx.abilityId!=='bb.slot.roll')return;
@@ -4413,7 +4418,7 @@ function moonEventPairs(s:GameState,ctx:EffectContext):string[]{
   const loc=player(s,ctx.controllerId).locationId,moon='moon_holy_grail';
   if(!loc||loc===moon||!getLocationById(s.map,s.locationConfig,moon)||protectedOpposingBattlefieldEvent(s,loc,ctx.controllerId)||protectedOpposingBattlefieldEvent(s,moon,ctx.controllerId))return [];
   const here=s.eventPlacements.flatMap((e,i)=>e.locationId===loc?[i]:[]), there=s.eventPlacements.flatMap((e,i)=>e.locationId===moon?[i]:[]);
-  return here.flatMap(i=>there.map(k=>'event-slots:'+i+':'+k));
+  return here.flatMap(i=>there.map(k=>moonEventPairId(i,k)));
 }
 function sionHuntDestinations(s: GameState, ctx: EffectContext): LocationId[] {
   const source=s.cards.find(c=>c.instanceId===ctx.sourceCardId);
@@ -9395,7 +9400,7 @@ function collectLegalActions(s: GameState, playerId: string): LegalAction[] {
     if (sealedActivationChoice(s,pending) || unpaidPendingRulerGrant(s,pending) || staleRestrictedSkillExchange(s,pending) ||
         staleVolunteerCloseDecision(s,pending)) return [{type:'choose_target',decisionId:pending.id,candidates:[],min:0,max:0}];
     if(firstVolunteerCloseDecision(pending))return [{type:'choose_target',decisionId:pending.id,candidates:firstVolunteerCloseTargets(s,pending),min:pending.min,max:pending.max}];
-    const projectedCandidates = pending.target.id===castlePick ? castlePendingCandidates(s,pending) : pending.context.abilityId === MORDRED_HELM_PLAY ? mordredHelmPendingCandidates(s, pending) : pending.context.abilityId===DIVINE_OCEAN_ACTION ? (validOceanDecision(s,pending)?pending.candidates:[]) : summerExchanges[pending.context.abilityId] ? (validSummerExchangeDecision(s,pending)?pending.candidates:[]) : pending.interaction?.kind==='ruler_seal_move_v1' ? rulerSealPendingMoveCandidates(s,pending) : isBeastDecision(pending) ? (expectedChaosBeastDecision(s,pending)?.candidates??[]) : pending.target.id===MORGAN_AVALON_PAYMENT ? (morganAvalonPaymentOptions(s,pending)?pending.candidates:[]) : pending.target.id==='direct_ruler_seal_option' ? (directSealOffer(s,pending.context.directRulerSealId??'',playerId)?.candidates??[]) : pending.context.abilityId===SKADI_HURRICANE ? skadiHurricaneDecisionOptions(s,pending) : pending.context.abilityId===CARMILLA_TORTURE ? carmillaDarkSlots(s,pending.context) : pending.target.id === MOLAY_CLOSE_TARGET ? molayCloseOptions(s,pending.context) : pending.target.id === RYOUMA_EXTRA_PLAY ? ryoumaExtraPlayOptions(s,pending.context) : pending.target.id === RYOUMA_DRAGON_DISCARD ? ryoumaDiscardOptions(s, playerId) : isNurseryGriefDecision(pending) ? nurseryGriefPendingOptions(s, pending) : [slotRewardTarget,slayerChoice,jinChoose,jinResolve,jinAmount].includes(str(pending.target.id)) || pending.target.id===durgaTarget || pending.target.id===hassanVarTarget || pending.interaction || pending.sharedAttackPayment || pending.amakusaDeploymentEntry || pending.skillUseGuard || isIshtarChoice(pending) || pending.target.id===BRYN_TARGET || pending.target.id===ECHO_COLLECTION_CHOICE || pending.target.id===ECHO_HUNT_CHOICE ? pending.candidates : pending.context.abilityId===BARGHEST_SWAP ? barghestPendingAllowed(s,pending) : candidates(s, pending.context, pending.target);
+    const projectedCandidates = pending.target.id===castlePick ? castlePendingCandidates(s,pending) : pending.context.abilityId === MORDRED_HELM_PLAY ? mordredHelmPendingCandidates(s, pending) : pending.context.abilityId===DIVINE_OCEAN_ACTION ? (validOceanDecision(s,pending)?pending.candidates:[]) : summerExchanges[pending.context.abilityId] ? (validSummerExchangeDecision(s,pending)?pending.candidates:[]) : pending.interaction?.kind==='ruler_seal_move_v1' ? rulerSealPendingMoveCandidates(s,pending) : isBeastDecision(pending) ? (expectedChaosBeastDecision(s,pending)?.candidates??[]) : pending.target.id===MORGAN_AVALON_PAYMENT ? (morganAvalonPaymentOptions(s,pending)?pending.candidates:[]) : pending.target.id==='direct_ruler_seal_option' ? (directSealOffer(s,pending.context.directRulerSealId??'',playerId)?.candidates??[]) : pending.context.abilityId===SKADI_HURRICANE ? skadiHurricaneDecisionOptions(s,pending) : pending.context.abilityId===CARMILLA_TORTURE ? carmillaDarkSlots(s,pending.context) : pending.target.id === MOLAY_CLOSE_TARGET ? molayCloseOptions(s,pending.context) : pending.target.id === RYOUMA_EXTRA_PLAY ? ryoumaExtraPlayOptions(s,pending.context) : pending.target.id === RYOUMA_DRAGON_DISCARD ? ryoumaDiscardOptions(s, playerId) : isNurseryGriefDecision(pending) ? nurseryGriefPendingOptions(s, pending) : isServerRewardChoiceDecision(pending) || pending.target.id===durgaTarget || pending.target.id===hassanVarTarget || pending.interaction || pending.sharedAttackPayment || pending.amakusaDeploymentEntry || pending.skillUseGuard || isIshtarChoice(pending) || pending.target.id===BRYN_TARGET || pending.target.id===ECHO_COLLECTION_CHOICE || pending.target.id===ECHO_HUNT_CHOICE ? pending.candidates : pending.context.abilityId===BARGHEST_SWAP ? barghestPendingAllowed(s,pending) : candidates(s, pending.context, pending.target);
     const expiredCastle=pending.target.id===castlePick&&!projectedCandidates.length&&validCastleOfferShape(s,pending);
     return pending.controllerId === playerId
       ? [{ type: 'choose_target', decisionId: pending.id, candidates: [...projectedCandidates], min: expiredCastle?0:pending.min, max: expiredCastle?0:pending.max }]
@@ -13125,7 +13130,9 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
     case 'exchange_local_moon_events': {
       const selected=ctx.selections[str(effect.target)]??[];
       if(selected.length!==1||!moonEventPairs(s,ctx).includes(selected[0]!))reject('illegal_target','Select two current event positions');
-      const [,left,right]=selected[0]!.split(':'),local=s.eventPlacements[Number(left)]!,moon=s.eventPlacements[Number(right)]!;
+      const pair=moonEventPairSelection(s,ctx.controllerId,selected[0]!);
+      if(!pair)reject('illegal_target','Select two current event positions');
+      const {local,moon}=pair;
       [local.locationId,moon.locationId]=[moon.locationId,local.locationId];break;
     }
     case 'claim_and_discard_location_events': {
@@ -26652,7 +26659,7 @@ export function projectAbilityState(s: GameState, viewerId: string): AbilityPlay
       // card-instance targeting. Consume the same owner-only legal action.
       const usesOwnerLegalChoice = d.target.id===MORGAN_AVALON_PAYMENT || d.target.id==='direct_ruler_seal_option' || isTokiomiBurnRemovalDecision(d) || isPublicToolDecision(d) || isRoundEndHandLimitDecision(d) || isBeastDecision(d) || firstVolunteerCloseDecision(d) ||
         d.context.abilityId===DIVINE_OCEAN_ACTION || d.target.id===indiaRockTakeTarget || d.target.id===indiaRockReplaceTarget ||
-        [slayerChoice, jinChoose, jinResolve, jinAmount].includes(str(d.target.id));
+        isServerRewardChoiceDecision(d);
       const ownerChoice = usesOwnerLegalChoice ? view.legalActions.find(
         action => action.type === 'choose_target' && action.decisionId === d.id,
       ) : undefined;
