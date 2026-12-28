@@ -146,3 +146,17 @@ describe('Amor original Ruler Noble Phantasms',()=>{
   });
 });
 
+
+it('retains issuer-only live seal use when the original bound seat was eliminated and transferred',()=>{
+ const m=setup('',8),s=m.state;finish(m,['p3','p4']);
+ loveChoice(m,'p3','p5');loveChoice(m,'p4','p6');
+ const restored=restoreMatchSession(m.serializeSession(),auth),r=restored.state.abilityRuntime!;
+ const seal=r.rulerSealBindings.find(b=>b.originalBoundPlayerId==='p3')!;
+ expect(seal).toMatchObject({issuerPlayerId:'p2',boundPlayerId:'p5',spent:false});
+ restored.state.round.activePhase='action';restored.state.round.prioritySeat=2;
+ expect(restored.dispatchPlayerAction('p5',{type:'use_ruler_seal_binding',bindingId:seal.id}).ok).toBe(false);
+ expect(restored.getPlayerView('p2').legalActions).toContainEqual(expect.objectContaining({type:'use_ruler_seal_binding',bindingId:seal.id}));
+ send(restored,'p2',{type:'use_ruler_seal_binding',bindingId:seal.id});
+ send(restored,'p2',{type:'choose_target',decisionId:restored.state.abilityRuntime!.pendingDecision!.id,selectedIds:['lock_movement']});
+ expect(restored.state.abilityRuntime!.rulerSealBindings.find(b=>b.id===seal.id)?.spent).toBe(true);
+});

@@ -59,7 +59,7 @@ function useAbility() {
 
 function archive() {
   return {
-    schemaVersion: 'fd-card-authoring-v1', id: 'fixture.ruler.archive', name: 'Ruler fixture', cards: [
+    schemaVersion: 'fd-card-authoring-v1', id: 'fixture.ruler.archive', name: 'Ruler fixture', class: 'Ruler', cards: [
       {
         id: PARENT, name: 'Ruler Parent', cardType: 'servant_skill', cardFace: { cost: 0, basePower: 0, attributes: [] },
         playTiming: { phase: 'action', window: 'controller_play_card_window' }, playRequirements: [], abilities: [parentAbility()],
@@ -89,6 +89,7 @@ function setup() {
   const pack = rules.loadAuthoringJson(archive());
   expect(pack.report).toEqual([]);
   const state = createSeededGameState({ activeSeats: [1, 2, 3, 4] });
+  state.players[0]!.servantCardId = pack.servantPackage!.id;
   state.cards = [];
   state.round.activePhase = 'action'; state.round.prioritySeat = 1;
   state.players[0]!.locationId = 'recon'; state.players[1]!.locationId = 'recon'; state.players[2]!.locationId = 'shinto'; state.players[3]!.locationId = 'miyama_town';

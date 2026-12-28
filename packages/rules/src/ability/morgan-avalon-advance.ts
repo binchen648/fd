@@ -77,14 +77,15 @@ export function morganAvalonActive(s:GameState,actor:string):boolean {
 export const MORGAN_AVALON_PAYMENT = 'morgan-avalon-payment';
 export const MORGAN_ORDINARY_SEAL = 'ordinary-command-seal';
 
-export function morganAvalonSealQuote(s:GameState,actor:string,sourceId:string,a:AuthoringAbility) {
+export function morganAvalonSealQuote(s:GameState,actor:string,sourceId:string,a:AuthoringAbility,canConsume:(binding:RulerSealBinding)=>boolean) {
   const p=s.players.find(p=>p.id===actor), source=authenticSource(s,actor);
   const seals=Number((p as {commandSpells?:number}|undefined)?.commandSpells??3);
   if(!p || p.status!=='active' || !source || source.instanceId!==sourceId || source.controllerPlayerId!==actor ||
      !['hand','skill'].includes(source.zone) || s.abilityRuntime?.cardState[sourceId]?.faceDown ||
      s.round.activePhase!=='advance' || s.round.prioritySeat!==p.seat || s.abilityRuntime?.preventEffects ||
      !isExactMarker(a) || !Number.isSafeInteger(seals) || seals<0 || morganAvalonActive(s,actor)) return;
-  const ruler=unspentRulerSealBindings(s,actor);
+  // The caller supplies the shared live-consumption authority. Historical bindings remain in the ledger.
+  const ruler=unspentRulerSealBindings(s,actor).filter(canConsume);
   if(seals>0||ruler.length) return {ordinary:seals,ruler};
 }
 
