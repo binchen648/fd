@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import WebSocket from 'ws';
+import { getMasterSaintQuartz } from '@fd/rules/core/saint-quartz';
 import type { RoomDirectoryHttpResponse, RoomHttpResponse, ServerRoomMessage } from '@fd/rules/match-room-protocol';
 import { createMatchServer } from './match-server';
 
@@ -288,5 +289,72 @@ describe('Real Multiplayer Lobby, Empty Seats, Disjoint Draft & Exact Roster Bin
       }),
     });
     expect(restoreRes.status).toBe(400);
+  });
+
+  it('supports saint_quartz_3x draft mode and client:buy_saint_quartz_option over WebSocket', async () => {
+    const srv = createMatchServer();
+    const port = await srv.listen(0);
+    closers.push(() => srv.close());
+    const base = `http://127.0.0.1:${port}`;
+    const wsBase = `ws://127.0.0.1:${port}`;
+
+    const createRes = await fetch(`${base}/rooms`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ roomId: 'FD-SQ-01', emptySeats: true, hostClientId: 'host-sq', hostName: '圣晶石房主' }),
+    });
+    const hostAuth = (await createRes.json()) as RoomHttpResponse;
+    const hostWs = await connectSocket(
+      `${wsBase}/rooms/FD-SQ-01?clientId=${hostAuth.clientId}&reconnectToken=${hostAuth.reconnectToken}`,
+    );
+    closers.push(async () => hostWs.socket.close());
+    await hostWs.next((m) => m.type === 'server:projection');
+
+    hostWs.socket.send(JSON.stringify({ type: 'client:manage_bot', action: 'fill_all' }));
+    await hostWs.next((m) => m.type === 'server:projection' && m.projection.seats.every((s) => s.controller !== 'empty'));
+
+    hostWs.socket.send(JSON.stringify({ type: 'client:start_draft', mode: 'saint_quartz_3x' }));
+    const draftProj = await hostWs.next(
+      (m) => m.type === 'server:projection' && m.projection.status === 'draft',
+    );
+    expect(draftProj.type === 'server:projection' && draftProj.projection.draft?.mode).toBe('saint_quartz_3x');
+    const masterChoices = draftProj.type === 'server:projection' ? draftProj.projection.draft?.myDraft?.masterChoices ?? [] : [];
+    expect(masterChoices).toHaveLength(3);
+
+    // Pick the candidate with the highest Saint Quartz rating (guaranteed >= 2 since only Shinji is 0)
+    const chosenMaster = [...masterChoices].sort((a, b) => getMasterSaintQuartz(b) - getMasterSaintQuartz(a))[0]!;
+    const initialQuartz = getMasterSaintQuartz(chosenMaster);
+    expect(initialQuartz).toBeGreaterThanOrEqual(2);
+
+    hostWs.socket.send(JSON.stringify({ type: 'client:draft_pick_master', masterId: chosenMaster }));
+    const afterMaster = await hostWs.next(
+      (m) => m.type === 'server:projection' && m.projection.draft?.myDraft?.stage === 'pick_servant',
+    );
+    const myDraftAfterMaster = afterMaster.type === 'server:projection' ? afterMaster.projection.draft?.myDraft : undefined;
+    expect(myDraftAfterMaster?.servantChoices).toHaveLength(1);
+    expect(myDraftAfterMaster?.saintQuartz).toBe(initialQuartz);
+
+    // Buy extra_servant (cost 1) and pseudo_vp (cost 1) over WebSocket
+    hostWs.socket.send(JSON.stringify({ type: 'client:buy_saint_quartz_option', option: 'extra_servant' }));
+    const afterBuyServant = await hostWs.next(
+      (m) => m.type === 'server:projection' && (m.projection.draft?.myDraft?.servantChoices.length ?? 0) === 2,
+    );
+    expect(afterBuyServant.type === 'server:projection' && afterBuyServant.projection.draft?.myDraft?.saintQuartz).toBe(initialQuartz - 1);
+
+    hostWs.socket.send(JSON.stringify({ type: 'client:buy_saint_quartz_option', option: 'pseudo_vp' }));
+    const afterBuyPseudo = await hostWs.next(
+      (m) => m.type === 'server:projection' && (m.projection.draft?.myDraft?.purchased?.pseudo_vp ?? 0) === 1,
+    );
+    const finalChoices = afterBuyPseudo.type === 'server:projection' ? afterBuyPseudo.projection.draft?.myDraft?.servantChoices ?? [] : [];
+    expect(finalChoices).toHaveLength(2);
+
+    hostWs.socket.send(JSON.stringify({ type: 'client:draft_pick_servant', servantId: finalChoices[0]! }));
+    const runningProj = await hostWs.next(
+      (m) => m.type === 'server:projection' && m.projection.status === 'running',
+    );
+    const selfPlayer = runningProj.type === 'server:projection'
+      ? runningProj.projection.match?.view.players.find((p) => p.id === runningProj.projection.viewer.playerId)
+      : undefined;
+    expect(selfPlayer?.pseudoVp).toBe(1);
   });
 });
