@@ -16,6 +16,7 @@ import { buildTactics, type TacticEntry, type TacticGroup } from './TableTactics
 import { TableAscensionSlot, TableAscensionVfx } from './TableAscension';
 import {SituationEffectBar} from '../../components/SituationEffectBar';
 import { PublicRulerSealGuide } from '../../components/PublicRulerSealGuide';
+import { MobileOverlayPortal, useMobileViewport } from '../../components/MobileLandscapeShell';
 import { FdImage } from '../../components/FdImage';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -54,7 +55,7 @@ import { ActionGuide, effectHistory } from './ActionGuide';
 import { V3OpponentDiscard } from './opponent-discard';
 import { V3PrivateDeckBottom } from './private-deck-bottom';
 import { FEEDBACK_MS, isConsoleFeedback, useOperationPanel } from './useOperationPanel';
-import { interactionFace, interactionTitle, isLocationCandidateFor } from './target-choice-display';
+import { interactionFace, interactionTitle, isLocationCandidateFor, resolveWindowActionDisplay } from './target-choice-display';
 import { TableVisualStream, visibleTerminals, isTerminal, type TerminalReceipt } from './table-visual-stream';
 import { TableEffectCues, confirmedEffect } from './TableEffectCues';
 import { TableOutcomes, TableChain, tableWaitLabel } from './TableChain';
@@ -547,8 +548,34 @@ function V3SessionTableInner({
   const [manualReduceMotion, setReduceMotion] = useState<boolean>(
     () => vfxDispatcher.getSettings().reduceMotion,
   );
+  const mobileViewport = useMobileViewport();
   const systemReduceMotion = useSystemReducedMotion();
   const reduceMotion = systemReduceMotion || manualReduceMotion;
+
+  useEffect(() => {
+    if (!mobileViewport.isMobileViewport) return;
+    mobileViewport.registerTableMenuActions({
+      reduceMotion,
+      systemReduceMotion,
+      onToggleReduceMotion: () => {
+        const next = !manualReduceMotion;
+        setReduceMotion(next);
+        vfxDispatcher.setReducedMotion(next);
+      },
+      rulesHref: '?rules=flow',
+      onBackToLobby,
+      onDissolveRoom,
+    });
+    return () => mobileViewport.registerTableMenuActions(null);
+  }, [
+    mobileViewport.isMobileViewport,
+    mobileViewport.registerTableMenuActions,
+    reduceMotion,
+    systemReduceMotion,
+    manualReduceMotion,
+    onBackToLobby,
+    onDissolveRoom,
+  ]);
   const [freshLogIds, setFreshLogIds] = useState<ReadonlySet<string>>(() => new Set());
   const f06cTrackerRef = useRef<F06CRuleVfxTracker>(new F06CRuleVfxTracker());
   const [f06cPulses, setF06cPulses] = useState<readonly F06CRuleVfxPulse[]>([]);
@@ -4608,6 +4635,203 @@ function V3SessionTableInner({
           })(),
           document.body,
         )}
+
+      {/* P0 True-Viewport Mobile Action Bar (rendered in sibling MobileOverlayRoot, never scaled) */}
+      {mobileViewport.isMobileViewport &&
+        !isSpectator &&
+        !mobileViewport.menuOpen &&
+        !inspectedCard &&
+        !pendingEndTurnConfirm &&
+        !pendingCommandSpellConfirm &&
+        !intelSeatPlayerId &&
+        !deckModalOpen &&
+        !specialDeckModalOpen &&
+        !masterSkillsModalOpen &&
+        (() => {
+          const activeWin = owners.windows[0];
+          const isShroudWindow = Boolean(
+            activeWin?.candidates?.length && activeWin.candidates.every((c) => /^.+::penalty:[1-5]$/.test(c.id)),
+          );
+          const effectiveSourceId = activeWin?.sourceCardInstanceId ?? responseSourceCardId;
+          const chooseAction = isShroudWindow
+            ? undefined
+            : activeWin?.actions.find((a) => a.backendCommand?.type === 'choose_target');
+          const resolveActions = activeWin?.actions.filter((a) => a.backendCommand?.type === 'resolve_response') ?? [];
+          const declineAction = activeWin?.actions.find((a) => a.backendCommand?.type === 'decline_this_window');
+          const selectedIds = activeWin ? (selectedTargetsByWindow[activeWin.id] ?? []) : [];
+          const minTargets = activeWin?.min ?? chooseAction?.minTargets ?? 1;
+          const maxTargets = activeWin?.max ?? chooseAction?.maxTargets ?? Infinity;
+          const playBudget = activeWin?.playBudget;
+          const compositePrefixes = selectedIds
+            .map((id) => {
+              const sep = id.indexOf('::');
+              return sep > 0 ? id.slice(0, sep) : null;
+            })
+            .filter((p): p is string => p !== null);
+          const hasDuplicateCompositePrefix =
+            compositePrefixes.length > 1 && new Set(compositePrefixes).size !== compositePrefixes.length;
+          const budgetInvalid = Boolean(
+            playBudget &&
+              (selectedIds.some((id) => typeof playBudget.costs[id] !== 'number' || !Number.isFinite(playBudget.costs[id])) ||
+                selectedIds.reduce((sum, id) => sum + (playBudget.costs[id] ?? 0), 0) > playBudget.mana),
+          );
+          const chooseDisabled = Boolean(
+            isSubmitting ||
+              !chooseAction ||
+              selectedIds.length < minTargets ||
+              selectedIds.length > maxTargets ||
+              selectedIds.some((id) => !activeWin?.candidates?.some((c) => c.id === id)) ||
+              budgetInvalid ||
+              hasDuplicateCompositePrefix,
+          );
+          const showWindowBar = Boolean(activeWin && (chooseAction || resolveActions.length > 0 || declineAction));
+          const showStagedBar = !showWindowBar && Boolean(stagedCards.length > 0 && (confirmStagedAction || cancelStagedAction));
+          const showUndoBar = !showWindowBar && !showStagedBar && Boolean(undoLastAction);
+          if (!showWindowBar && !showStagedBar && !showUndoBar) return null;
+
+          const safeWindowTitle = activeWin
+            ? interactionTitle(
+                { ...activeWin, sourceCardInstanceId: activeWin.sourceCardInstanceId ?? responseSourceCardId },
+                vm.cardsById,
+                projection.viewer.playerId,
+              )
+            : '';
+
+          return (
+            <MobileOverlayPortal>
+              <div
+                className="fd-mobile-action-bar"
+                data-testid="mobile-overlay-action-bar"
+                role="region"
+                aria-label="移动端快捷操作栏"
+              >
+                <span className="fd-mobile-action-bar__summary">
+                  {showWindowBar
+                    ? chooseAction
+                      ? `${safeWindowTitle} · 已选 ${selectedIds.length}/${maxTargets === Infinity ? minTargets : maxTargets}`
+                      : safeWindowTitle
+                    : showStagedBar
+                      ? `已暂存 ${stagedCards.length} 张攻击`
+                      : `可撤回：${undoLastAction!.label}`}
+                </span>
+                <div className="fd-mobile-action-bar__buttons">
+                  {showWindowBar && undoLastAction && (
+                    <button
+                      type="button"
+                      className="fd-mobile-action-btn is-undo"
+                      data-testid="mobile-action-cancel-decision"
+                      disabled={isSubmitting}
+                      onClick={() => dispatchCommand(undoLastAction)}
+                    >
+                      ↩ {undoLastAction.label}
+                    </button>
+                  )}
+                  {showWindowBar && chooseAction && selectedIds.length > 0 && (
+                    <button
+                      type="button"
+                      className="fd-mobile-action-btn is-undo"
+                      data-testid="mobile-action-clear-selection"
+                      disabled={isSubmitting}
+                      onClick={() => clearDecisionCandidates(activeWin!.id)}
+                    >
+                      ↩ 撤回已选（{selectedIds.length}）
+                    </button>
+                  )}
+                  {showWindowBar && chooseAction && (
+                    <button
+                      type="button"
+                      className="fd-mobile-action-btn is-primary"
+                      data-testid="mobile-action-confirm-choice"
+                      disabled={chooseDisabled}
+                      onClick={() => {
+                        if (chooseAction.backendCommand?.type !== 'choose_target') return;
+                        dispatchCommand({
+                          ...chooseAction,
+                          backendCommand: {
+                            ...chooseAction.backendCommand,
+                            selectedIds,
+                          },
+                        });
+                      }}
+                    >
+                      确认选择
+                    </button>
+                  )}
+                  {showWindowBar && !chooseAction && declineAction && (
+                    <button
+                      type="button"
+                      className="fd-mobile-action-btn is-secondary"
+                      data-testid="mobile-action-decline-response"
+                      disabled={isSubmitting}
+                      onClick={() => dispatchCommand(declineAction)}
+                    >
+                      {resolveWindowActionDisplay({
+                        win: activeWin!,
+                        action: declineAction,
+                        allActions: activeWin!.actions,
+                        cardsById: vm.cardsById,
+                        sourceId: effectiveSourceId,
+                      }).label}
+                    </button>
+                  )}
+                  {showWindowBar &&
+                    !chooseAction &&
+                    resolveActions.map((act, idx) => (
+                      <button
+                        key={act.actionId}
+                        type="button"
+                        className="fd-mobile-action-btn is-primary"
+                        data-testid={idx === 0 ? 'mobile-action-resolve-response' : `mobile-action-resolve-response-${idx}`}
+                        disabled={isSubmitting}
+                        onClick={() => dispatchCommand(act)}
+                      >
+                        {resolveWindowActionDisplay({
+                          win: activeWin!,
+                          action: act,
+                          allActions: activeWin!.actions,
+                          cardsById: vm.cardsById,
+                          sourceId: effectiveSourceId,
+                        }).label}
+                      </button>
+                    ))}
+                  {showStagedBar && cancelStagedAction && (
+                    <button
+                      type="button"
+                      className="fd-mobile-action-btn is-undo"
+                      data-testid="mobile-action-cancel-staged"
+                      disabled={isSubmitting}
+                      onClick={() => dispatchCommand(cancelStagedAction)}
+                    >
+                      ↩ 撤回暂存
+                    </button>
+                  )}
+                  {showStagedBar && confirmStagedAction && (
+                    <button
+                      type="button"
+                      className="fd-mobile-action-btn is-primary"
+                      data-testid="mobile-action-confirm-staged"
+                      disabled={isSubmitting}
+                      onClick={() => dispatchCommand(confirmStagedAction)}
+                    >
+                      确认打出
+                    </button>
+                  )}
+                  {showUndoBar && undoLastAction && (
+                    <button
+                      type="button"
+                      className="fd-mobile-action-btn is-undo"
+                      data-testid="mobile-action-undo-step"
+                      disabled={isSubmitting}
+                      onClick={() => dispatchCommand(undoLastAction)}
+                    >
+                      ↩ {undoLastAction.label}
+                    </button>
+                  )}
+                </div>
+              </div>
+            </MobileOverlayPortal>
+          );
+        })()}
 
       {/* Non-blocking VFX Layer (pointer-events: none; Phaser disabled for F05-C) */}
       <V3VfxOverlay />

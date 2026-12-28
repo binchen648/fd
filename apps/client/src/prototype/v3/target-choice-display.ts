@@ -1,5 +1,6 @@
 import {
   KNOWN_CARD_VISIBILITIES,
+  type ClientAvailableAction,
   type ClientInteractionWindow,
   type InspectableCard,
   type InspectableCardVisibility,
@@ -172,4 +173,65 @@ export function feedbackFace(event: { responseCardInstanceId?: string; cardInsta
   const source = event.responseCardInstanceId ?? event.cardInstanceId;
   const face = source ? interactionFace(cards?.get(source), viewer) : undefined;
   return face && face.instanceId === source ? face : undefined;
+}
+
+/**
+ * Shared single-source-of-truth action button label & concealment resolver for
+ * both desktop V3PhaseAbilityPanel and mobile MobileOverlayRoot action bar.
+ */
+export function resolveWindowActionDisplay(params: {
+  win: ClientInteractionWindow;
+  action: ClientAvailableAction;
+  allActions: readonly ClientAvailableAction[];
+  cardsById: Cards;
+  sourceId?: string;
+  selectedCount?: number;
+  alterEgo?: boolean;
+}): { label: string; protectSource: boolean; concealed: boolean; ordinal: number } {
+  const { win, action, allActions, cardsById, sourceId, selectedCount = 0, alterEgo = false } = params;
+  const cmd = action.backendCommand;
+  const isChooseTarget = cmd?.type === 'choose_target';
+  const minTargets = win.min ?? action.minTargets ?? 1;
+  const effectiveSourceId = sourceId ?? win.sourceCardInstanceId;
+  const sourceCard = effectiveSourceId ? interactionFace(cardsById.get(effectiveSourceId), win.controllerId) : undefined;
+  const isPublicEvent = isControllerPublicEventResponse(win, win.controllerId);
+  const candidateLabels = (win.candidates ?? []).map((cand, index) =>
+    targetChoiceLabel(cand, index, cardsById, win.controllerId, win),
+  );
+  const responses = allActions.filter((a) => a.backendCommand?.type === 'resolve_response');
+  const actingId = cmd && 'cardInstanceId' in cmd ? cmd.cardInstanceId : action.sourceCardInstanceId;
+  const actingCard =
+    actingId && (!action.sourceCardInstanceId || actingId === action.sourceCardInstanceId)
+      ? interactionFace(cardsById.get(actingId), win.controllerId)
+      : undefined;
+  const concealed = Boolean(actingId && !actingCard);
+  const protectSource = !actingCard || actingCard.visibility !== '公开';
+  const responseIndex =
+    cmd?.type === 'resolve_response'
+      ? (win.candidates?.findIndex((c) => c.id === cmd.cardInstanceId + ':' + cmd.abilityId) ?? -1)
+      : -1;
+  const responseLabel = responseIndex >= 0 ? candidateLabels[responseIndex] : undefined;
+  const ordinal = responses.indexOf(action) + 1;
+  const hidden = concealed || Boolean(effectiveSourceId && !sourceCard && !actingId);
+  const label =
+    isPublicEvent && responseIndex >= 0 && responseLabel
+      ? responseLabel
+      : isChooseTarget && alterEgo
+        ? selectedCount
+          ? '确认属性组合'
+          : '确认移除三项属性'
+        : isChooseTarget && minTargets === 0 && !selectedCount
+          ? '确认空选'
+          : hidden
+            ? isChooseTarget
+              ? '确认选择'
+              : cmd?.type === 'decline_this_window'
+                ? '放弃响应'
+                : ordinal
+                  ? '响应 · 选项 ' + ordinal
+                  : '发动'
+            : responseLabel
+              ? action.label + ' · ' + responseLabel
+              : action.label;
+  return { label, protectSource, concealed: hidden, ordinal };
 }
