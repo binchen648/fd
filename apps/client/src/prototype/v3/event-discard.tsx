@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import contentLibrary from '../../../../../data/generated/fd-playtest-v1.content-library.json';
 import { FdImage } from '../../components/FdImage';
+import { useMobileViewport } from '../../components/MobileLandscapeShell';
 import { resolveCardImageUrl } from '../../state/fd-asset-registry';
 import { pepeIndiaPrintedFace } from '../../state/pepe-printed-faces';
 import type { InspectableCard } from '../../state/playtest-fixture-loader';
@@ -69,6 +70,7 @@ export function V3EventDiscard({
   onInspect: (card: InspectableCard) => void;
 }) {
   const [open, setOpen] = useState(false);
+  const { isMobileViewport, overlayRoot } = useMobileViewport();
   const trigger = useRef<HTMLButtonElement>(null);
   const closeButton = useRef<HTMLButtonElement>(null);
   const panel = useRef<HTMLElement>(null);
@@ -172,7 +174,7 @@ export function V3EventDiscard({
               </div>
             </section>
           </div>,
-          document.body,
+          isMobileViewport && overlayRoot ? overlayRoot : document.body,
         )}
     </>
   );
