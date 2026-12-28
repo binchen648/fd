@@ -1,8 +1,8 @@
 import { expect, it } from 'vitest';
 import { hasSakuraCorruptedChalice } from '../../src/ability/sakura-master';
-import { advanceAbilityPhase } from '../../src/ability/interpreter';
+import { advanceAbilityPhase, initializeActionTurns } from '../../src/ability/interpreter';
 import { restoreMatchSession } from '../../src/match-session';
-import { activate, createPostOpeningSession, humans, player, referenceSevenServants } from '../acceptance/seven-roster-test-helpers';
+import { activate, createPostOpeningSession, dispatch, humans, player, referenceSevenServants, rejectAtomically } from '../acceptance/seven-roster-test-helpers';
 
 const auth = (key: string) => ({ persistenceSecret:'book-fixture-proof', persistenceScope:'book-fixture:' + key });
 const shinji = 'master.shinji';
@@ -179,3 +179,115 @@ it('depleting both replacement Sakura seals never triggers the Book again', () =
   expect(restored.state.abilityRuntime!.events.filter(e=>e.type==='command_seals_adjusted'&&e.abilityId===bookAbility)).toHaveLength(1);
   expect(restored.state.cards.filter(c=>c.ownerPlayerId==='p1'&&c.definitionId==='master.sakura.command-spell')).toHaveLength(1);
 });
+it('converted Sakura keeps ordinary eight-mana qualification until the real R8-end Chalice activation', () => {
+  const scope='converted-sakura-eight-mana';
+  let room=setup(67,scope,'master.kayneth');
+  const owner=()=>player(room,'p1');
+  const first='p1-servant.artoriac.skill.sc-artoriac-1', second='p1-servant.artoriac.skill.sc-artoriac-2';
+  const chalice='shinji-book-master:p1:master.sakura.skill.s4';
+  const faceUp=(cardInstanceId:string)=>({type:'stage_attack_card' as const,cardInstanceId,faceDown:false});
+  const legal=()=>room.getPlayerView('p1').legalActions;
+  const prepareAction=(round:number)=>{
+    advanceAbilityPhase(room.state,'action',round);
+    const s=room.state;
+    s.eventPlacements=[];s.currentSituationModifiers=[];s.round.prioritySeat=owner().seat;
+    owner().locationId='miyama_town';
+    initializeActionTurns(s);
+    dispatch(room,'p1',{type:'skip_normal_move'});
+  };
+  const stageHandDark=()=>{
+    const offer=legal().find(a=>a.type==='stage_attack_card'&&a.faceDown&&room.state.cards.some(c=>c.instanceId===a.cardInstanceId&&c.zone==='hand'));
+    expect(offer).toBeDefined();dispatch(room,'p1',offer!);
+  };
+  submitLastSeal(room);lockIn(room);
+  expect(owner()).toMatchObject({masterCardId:sakura,servantCardId:'servant.artoriac',mana:4,commandSpells:2});
+  expect(room.state.abilityRuntime!.cardState[chalice]?.active).toBe(false);
+  expect(hasSakuraCorruptedChalice(room.state,'p1')).toBe(false);
+  room=restoreMatchSession(room.serializeSession(),auth(scope));
+  prepareAction(8);
+  const definition=room.state.abilityRuntime!.pack.cards['servant.artoriac.skill.sc-artoriac-1'];
+  expect(definition?.playRequirements).toContainEqual(expect.objectContaining({type:'skill_zone_mana_at_least',value:8}));
+  expect(definition?.cardFace.cost).toBe(3);
+  expect(room.state.cards.find(c=>c.instanceId===first)?.zone).toBe('skill');
+  for(const mana of [4,7]){
+    owner().mana=mana;
+    expect(legal().some(a=>(a.type==='stage_attack_card'||a.type==='play_card')&&a.cardInstanceId===first)).toBe(false);
+    rejectAtomically(room,'p1',faceUp(first));
+    rejectAtomically(room,'p1',{type:'play_card',cardInstanceId:first,faceDown:false});
+  }
+  owner().mana=8;
+  expect(legal().some(a=>a.type==='stage_attack_card'&&a.cardInstanceId===first&&!a.faceDown)).toBe(true);
+  dispatch(room,'p1',faceUp(first));stageHandDark();
+  owner().mana=7;
+  expect(legal().some(a=>a.type==='confirm_staged_attack')).toBe(false);
+  rejectAtomically(room,'p1',{type:'confirm_staged_attack'});
+  owner().mana=8;
+  dispatch(room,'p1',{type:'confirm_staged_attack'});
+  expect(owner().mana).toBe(5);
+  expect(room.state.abilityRuntime!.cardState[first]?.paidManaOnPlay).toBe(3);
+  expect(hasSakuraCorruptedChalice(room.state,'p1')).toBe(false);
+  // The real round-end transition, not a hand-seeded active flag, activates the Chalice.
+  for(const p of room.state.players)p.vp=p.id==='p1'?30:p.seat===2?35:p.seat===3?32:p.seat===4?31:10;
+  lockIn(room);
+  expect(hasSakuraCorruptedChalice(room.state,'p1')).toBe(true);
+  expect(room.state.abilityRuntime!.cardState[chalice]?.active).toBe(true);
+  room=restoreMatchSession(room.serializeSession(),auth(scope));
+  prepareAction(9);owner().mana=4;
+  expect(hasSakuraCorruptedChalice(room.state,'p1')).toBe(true);
+  expect(room.state.abilityRuntime!.pack.cards['servant.artoriac.skill.sc-artoriac-2']?.playRequirements).toContainEqual(expect.objectContaining({type:'skill_zone_mana_at_least',value:8}));
+  expect(legal().some(a=>a.type==='stage_attack_card'&&a.cardInstanceId===second&&!a.faceDown)).toBe(true);
+  dispatch(room,'p1',faceUp(second));stageHandDark();stageHandDark();
+  dispatch(room,'p1',{type:'confirm_staged_attack'});
+  expect(owner().mana).toBe(4);
+  expect(room.state.abilityRuntime!.cardState[second]?.paidManaOnPlay).toBe(0);
+  expect(room.state.abilityRuntime!.attackPlayFacts?.filter(f=>f.playerId==='p1'&&f.round===9)).toHaveLength(3);
+},30000);
+
+it.each([true,false])('native Medusa Mystic Eyes honors the eight-mana gate in round 6 (converted Sakura=%s)', converted=>{
+  const scope='medusa-eyes-eight-'+converted;
+  let room=createPostOpeningSession({...auth(scope),seed:67,preserveRosterOrder:true,humanPlayerIds:humans,
+    startingMasterIds:[converted?shinji:sakura,'master.kayneth','master.kiritsugu','master.maiya','master.gatou','master.irisviel','master.olga-marie'],
+    startingServantIds:['servant.medusa',...referenceSevenServants.slice(1)]});
+  const owner=()=>player(room,'p1');
+  if(converted){
+    advanceAbilityPhase(room.state,'action',5);room.state.round.prioritySeat=owner().seat;
+    room.state.eventPlacements=[];room.state.currentSituationModifiers=[];
+    owner().locationId='miyama_town';owner().mana=6;seals(owner()).commandSpells=1;
+    submitLastSeal(room);lockIn(room);
+    expect(owner()).toMatchObject({masterCardId:sakura,servantCardId:'servant.medusa',mana:4,commandSpells:2});
+    expect(room.state.abilityRuntime!.cardState['shinji-book-master:p1:master.sakura.skill.s4']?.active).toBe(false);
+    room=restoreMatchSession(room.serializeSession(),auth(scope));
+  }
+  advanceAbilityPhase(room.state,'action',6);
+  const s=room.state,id='p1-servant.medusa.skill.sc-medusa-2';
+  s.eventPlacements=[];s.currentSituationModifiers=[];s.round.prioritySeat=owner().seat;
+  owner().locationId='miyama_town';owner().mana=6;initializeActionTurns(s);
+  dispatch(room,'p1',{type:'skip_normal_move'});
+  expect(hasSakuraCorruptedChalice(s,'p1')).toBe(false);
+  expect(s.cards.find(c=>c.instanceId===id)).toMatchObject({definitionId:'servant.medusa.skill.sc-medusa-2',zone:'skill'});
+  const def=s.abilityRuntime!.pack.cards['servant.medusa.skill.sc-medusa-2'];
+  expect(def?.cardFace).toMatchObject({cost:4,basePower:1});
+  const stage={type:'stage_attack_card' as const,cardInstanceId:id,faceDown:false};
+  const stageDarkHand=()=>{
+    const offer=room.getPlayerView('p1').legalActions.find(a=>a.type==='stage_attack_card'&&a.faceDown&&s.cards.some(c=>c.instanceId===a.cardInstanceId&&c.zone==='hand'));
+    expect(offer).toBeDefined();dispatch(room,'p1',offer!);
+  };
+  const offeredAtSix=room.getPlayerView('p1').legalActions.some(a=>a.type==='stage_attack_card'&&a.cardInstanceId===id&&!a.faceDown);
+  const before=structuredClone(s);
+  const attempt=room.dispatchPlayerAction('p1',stage);
+  if(attempt.ok){
+    // If this regression reappears, reproduce the actual old payment to make
+    // the failure distinguish an eight-mana admission bug from free payment.
+    stageDarkHand();dispatch(room,'p1',{type:'confirm_staged_attack'});
+  }
+  expect(attempt.ok,JSON.stringify({offeredAtSix,mana:owner().mana,paid:s.abilityRuntime!.cardState[id]?.paidManaOnPlay})).toBe(false);
+  expect(s).toEqual(before);expect(offeredAtSix).toBe(false);
+  expect(def?.playRequirements).toContainEqual(expect.objectContaining({type:'skill_zone_mana_at_least',value:8}));
+  rejectAtomically(room,'p1',{type:'play_card',cardInstanceId:id,faceDown:false});
+  owner().mana=8;
+  expect(room.getPlayerView('p1').legalActions.some(a=>a.type==='stage_attack_card'&&a.cardInstanceId===id&&!a.faceDown)).toBe(true);
+  dispatch(room,'p1',stage);stageDarkHand();dispatch(room,'p1',{type:'confirm_staged_attack'});
+  expect(owner().mana).toBe(4);
+  expect(s.abilityRuntime!.cardState[id]?.paidManaOnPlay).toBe(4);
+  expect(s.cards.find(c=>c.instanceId===id)?.zone).toBe('attack_area');
+},30000);
