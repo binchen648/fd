@@ -43,7 +43,10 @@ it('awards the printed +4 once only to qualifying regular-play hand attacks at t
 
 it('assigns ordinary action-end defeat but still lets this player use formal Luck during battle', () => {
   const auth = {persistenceSecret:'lostbelt-controlled-print-test',restorePackKind:'trusted_authoring_fixture' as const};
-  const session = new MatchSession({seed:31,...auth});
+  // Freeze the actual 9afbae97 seed-31 lineup: the p1 Muramasa deck contains the formal Luck used below.
+  const session = new MatchSession({seed:31,...auth,preserveRosterOrder:true,
+    startingMasterIds:['master.dan','master.ryuunosuke','master.shinji','master.kuzuki','master.tokiomi','master.zouken','master.shirou-emiya'],
+    startingServantIds:['servant.muramasa','servant.bb','servant.corday','servant.cu','servant.nitocris','servant.drake','servant.bradamante']});
   finishOpening(session);
   const runtime = session.state.abilityRuntime!;
   runtime.pack={...runtime.pack,eventCatalog:{...runtime.pack.eventCatalog,[eventId]:{id:eventId,name:'创世灭亡轮回',tags:[],eventSetIds:[],printedReward:4}}};
