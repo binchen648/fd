@@ -1,3 +1,4 @@
+import { draftOfferingMaster, referenceSevenMasters, referenceSevenServants } from '../../../../../packages/rules/tests/acceptance/seven-roster-test-helpers';
 import { FdPeripheralApp } from './FdPeripheralApp';
 import { LocalRoomSession } from '../../session/local-room-session';
 import { SaintQuartzShop } from './SaintQuartzShop';
@@ -15,9 +16,7 @@ const pool = loadCompiledCandidatePool();
 
 describe('Saint Quartz 3X draft UI & Pseudo-VP display', () => {
   it('shows Saint Quartz ratings on master choices and purchase shop on servant step in saint_quartz_3x mode', () => {
-    const room = createMatchRoom({ seed: 20261227, hostClientId: 'host', emptySeats: true });
-    room.manageBotSeat('host', 'fill_all');
-    room.startDraft('host', { mode: 'saint_quartz_3x' });
+    const room = draftOfferingMaster('master.taiga');
 
     const step1Draft = room.getProjection('host').draft!;
     const choices = step1Draft.myDraft!.masterChoices;
@@ -86,7 +85,10 @@ describe('Saint Quartz 3X draft UI & Pseudo-VP display', () => {
   });
 
   it('hides Saint Quartz shop in classic draft mode', () => {
-    const room = createMatchRoom({ seed: 20261228, hostClientId: 'host', emptySeats: true });
+    const room = createMatchRoom({
+      seed: 20261228, hostClientId: 'host', emptySeats: true,
+      startingMasterIds: referenceSevenMasters, startingServantIds: referenceSevenServants,
+    });
     room.manageBotSeat('host', 'fill_all');
     room.startDraft('host', { mode: 'classic', servantChoiceCount: 3 });
     const masterId = room.getProjection('host').draft!.myDraft!.masterChoices[0]!;
@@ -208,9 +210,7 @@ describe('Saint Quartz 3X draft UI & Pseudo-VP display', () => {
 
 describe('圣晶石购点回执', () => {
   function setup() {
-    const room = createMatchRoom({ seed: 100001, hostClientId: 'host', emptySeats: true });
-    room.manageBotSeat('host', 'fill_all');
-    room.startDraft('host', { mode: 'saint_quartz_3x' });
+    const room = draftOfferingMaster('master.taiga');
     room.pickDraftMaster('host', 'master.taiga');
     const draft = () => room.getProjection('host').draft!;
     return { room, draft };
