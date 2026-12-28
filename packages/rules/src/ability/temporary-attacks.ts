@@ -38,11 +38,12 @@ export function hasTemporaryCopyTarget(ability: AuthoringAbility | undefined, ta
     node.type === 'copy_temporary_attack' && node.target === targetId);
 }
 
-function canonicalCopyDefinition(definition: AuthoringCard | undefined, wind: boolean): definition is AuthoringCard {
+function canonicalCopyDefinition(definition: AuthoringCard | undefined): definition is AuthoringCard {
   if (!definition || definition.mode !== 'automatic' || definition.abilities.some(a => a.execution.mode !== 'automatic')) return false;
   const explicit = (definition as AuthoringCard & {playKind?:string}).playKind;
-  if (explicit !== undefined && explicit !== 'attack') return false;
-  if (!attackTypes.includes(definition.cardType) && !(wind && definition.cardType === 'master_skill' && explicit === 'attack')) return false;
+  // Compiled playKind is the shared formal attack classification. Legacy packs
+  // without that metadata retain the original attack-family fallback only.
+  if (explicit !== undefined ? explicit !== 'attack' : !attackTypes.includes(definition.cardType)) return false;
   const face = definition.cardFace;
   return (face.basePower === undefined || typeof face.basePower === 'number' && Number.isFinite(face.basePower) || record(face.basePower)) &&
     (face.attributes === undefined || Array.isArray(face.attributes) && face.attributes.every(a => typeof a === 'string'));
@@ -255,7 +256,7 @@ export function validTemporaryAttackState(state: GameState): boolean {
       if(!wind && temporary.abilityId===WIND_ABILITY)return false;
       if ((temporary.version !== 2 && !wind) || !fact || fact.instanceId !== temporary.copiedFrom || fact.playerId !== temporary.creatorPlayerId ||
         fact.round !== temporary.createdRound || fact.faceDown || fact.definitionId !== card.definitionId ||
-        !canonicalCopyDefinition(template, wind) ||
+        !canonicalCopyDefinition(template) ||
         (wind?1:typeof template.cardFace.basePower === 'number' ? template.cardFace.basePower : 0) !== temporary.basePower ||
         JSON.stringify(template.cardFace.attributes ?? []) !== JSON.stringify(temporary.attributes) ||
         (template.cardType === 'basic_attack') !== temporary.basic || !someNode([...producer.effects, ...producer.creates], node => node.type === 'copy_temporary_attack')) return false;
@@ -284,6 +285,6 @@ export function temporaryCopySource(state: GameState, controllerId: string, sour
   });
   const fact = runtime.attackPlayFacts?.[index];
   const definition = fact ? runtime.pack.cards[fact.definitionId] : undefined;
-  if (!canonicalCopyDefinition(definition, wind)) return undefined;
+  if (!canonicalCopyDefinition(definition)) return undefined;
   return { index, definition };
 }

@@ -5751,16 +5751,6 @@
   },
   {
     "file": "ability/temporary-attacks.ts",
-    "function": "canonicalCopyDefinition",
-    "normalizedExpression": "definition . cardType === 'master_skill'",
-    "category": "red-skill",
-    "count": 1,
-    "baselineLine": 45,
-    "status": "legacy_baseline",
-    "reason": "canonicalCopyDefinition：既有类型比较/成员查询，尚未逐条核实是红背资格、物理区域管理、来源专属、编译验证还是别的语义；保留精确冻结记录，不视为合法或漏洞。"
-  },
-  {
-    "file": "ability/temporary-attacks.ts",
     "function": "dissolveTemporaryAttacks",
     "normalizedExpression": "physical . faceDown",
     "category": "face-state",
