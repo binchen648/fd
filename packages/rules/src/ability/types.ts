@@ -705,6 +705,15 @@ export interface AbilityRuntime {
   attackPlayFacts?: Array<{ instanceId: string; definitionId: string; playerId: string; round: number; faceDown: boolean; regularHand?: true }>;
   /** Server-owned post-scoring battle events waiting for Trigger Gateway settlement. */
   pendingPostBattleEvents?: AbilityEvent[];
+  /** In-flight trigger gateway for the existing post-scoring queue head. */
+  pendingPostScoringCursor?: {
+    rootId: string;
+    frame: number;
+    stage: 'cards' | 'rules' | 'finish';
+    step: number;
+    groups: TriggeredAbility[][];
+    rules: Array<{ruleInstanceId:string; abilityId:string; controllerId:PlayerId}>;
+  };
   pendingBattleStart?: { round: number; event: AbilityEvent; remaining: TriggeredAbility[] };
   /** FB2-47 immutable first-seen authoritative root result facts, keyed by exact result id. */
   pendingAngraVergSettlements?: EffectContext[];

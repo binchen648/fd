@@ -79,10 +79,11 @@ function setup(first:string,second:string,events:string[]=[],opponent:string=ref
  }
  return {room,ids};
 }
-function run(room:Session,stopAtWindow?:string){
+function run(room:Session,stopAtWindow?:string,stopAtDecisionController?:string){
  for(let i=0;i<40&&room.state.round.activePhase==='battle';i++){
   const r=room.state.abilityRuntime!,d=r.pendingDecision,w=r.responseWindows[0];
   if(stopAtWindow&&w?.opens===stopAtWindow)return;
+  if(stopAtDecisionController&&d?.controllerId===stopAtDecisionController)return;
   if(d){dispatch(room,d.controllerId,{type:'choose_target',decisionId:d.id,selectedIds:d.candidates.slice(0,d.min)});continue;}
   if(w){dispatch(room,w.controllerId,{type:'decline_this_window',windowId:w.id});continue;}
   const p=room.projectToClientState('p1').priorityPlayerId;
@@ -149,16 +150,20 @@ it('real losing Medea private selection and Angel response both finish before Mo
  let {room,ids}=setup('card.carda3',MORGAN_IDEAL,[ANGEL_HEART],'servant.medea');
  const removed=room.state.cards.find(c=>c.ownerPlayerId==='p2'&&c.definitionId==='servant.medea.skill.sc-medea-np')!;
  run(room,ANGEL_GRANT);
+ expect(room.state.abilityRuntime!.pendingDecision).toBeUndefined();
+ expect(receipts(room)).toEqual([]);
+ const w=room.state.abilityRuntime!.responseWindows[0]!;expect(w.opens).toBe(ANGEL_GRANT);
+ dispatch(room,'p1',{type:'resolve_response',windowId:w.id,cardInstanceId:w.choices[0]!.cardInstanceId,abilityId:ANGEL_GRANT});
+ run(room,undefined,'p2');
+ expect(room.state.abilityRuntime!.responseWindows.some(w=>w.opens===ANGEL_GRANT)).toBe(false);
  const decision=room.state.abilityRuntime!.pendingDecision!;
  expect(decision?.controllerId).toBe('p2');expect(decision.candidates).toContain(removed.instanceId);expect(receipts(room)).toEqual([]);
  room=restoreMatchSession(room.serializeSession(),auth);
  const resumed=room.state.abilityRuntime!.pendingDecision!;
  dispatch(room,'p2',{type:'choose_target',decisionId:resumed.id,selectedIds:[removed.instanceId]});
  expect(room.state.cards.find(c=>c.instanceId===removed.instanceId)?.zone).toBe('skill');
- expect(receipts(room)).toEqual([]);
- const w=room.state.abilityRuntime!.responseWindows[0]!;expect(w.opens).toBe(ANGEL_GRANT);
- dispatch(room,'p1',{type:'resolve_response',windowId:w.id,cardInstanceId:w.choices[0]!.cardInstanceId,abilityId:ANGEL_GRANT});
  run(room);verify(room,ids);
+ expect(room.state.abilityRuntime!.events.filter(e=>e.type==='morgan_ideal_win_obligation_consumed')).toHaveLength(1);
 },30000);
 
 it('holds the actual Tezcat joined attack across a win response and signed restore',()=>{
