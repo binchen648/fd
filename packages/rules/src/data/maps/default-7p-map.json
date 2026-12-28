@@ -126,7 +126,8 @@
       "rewardHooks": [
         "moon_trigger_hooks",
         "score_hooks",
-        "battle_rewards"
+        "battle_rewards",
+        "competition_rewards"
       ],
       "visibilityHooks": [
         "moon_visibility_hooks"
@@ -137,7 +138,8 @@
         "moon_cancer_support"
       ],
       "vpRewardRules": {
-        "battle": 2
+        "battle": 2,
+        "competition": 3
       },
       "terrainBonuses": [
         4,

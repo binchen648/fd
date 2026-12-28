@@ -294,7 +294,11 @@ describe('FD asset registry', () => {
   it('projects the seven reference starting decks from the reviewed overview cards', () => {
     const session = createMatchSession({
       humanPlayerId: 'p1',
-      startingServantIds: [...approvedAuthoringServantIds],
+      // Exact prior seat pairing: this assertion measures the twelve printed
+      // servant cards, not the independent master's legal deck additions.
+      preserveRosterOrder:true,
+      startingMasterIds:['master.kayneth','master.alice','master.caules-yggdmillennia','master.rin','master.amakusa','master.shirou-emiya','master.sion'],
+      startingServantIds:['servant.tomoe','servant.artoriac','servant.kintoki','servant.ereshkigal','servant.artoria-alt','servant.achilles','servant.drake'],
       seed: 20261128,
     });
     // Printed starting decks are measured before any game-start replacement or draw.
@@ -636,4 +640,134 @@ it('uses the five original Ryuunosuke faces with the shared ordinary seal identi
     'bfa8d073a89de6ec845ee245f19a3dfa270689d12220ad549678bae775038f9d',
     '1ff3e7fc26a4671afdcc037c15046b325fc2b21a8c78b1cf6fc952e09a38adb9',
   ]);
+});
+
+it('projects Kuzuki’s authentic four images and two additional physical Snakes only to the proper deck owner',()=>{
+  const id='master.kuzuki', snake=id+'.deck.snake';
+  const base='/assets/fd/real/chm-used/masters/master-kuzuki/';
+  const face=(suffix:string)=>resolveCardImageUrl({definitionId:id+'.'+suffix});
+  const urls=[resolveEntityImageUrl('master',id),face('deck.snake'),face('command-spell'),face('skill.ascension')];
+  expect(urls).toEqual(['214201_649','214208_537','214212_936','214217_432'].map(s=>base+'ScreenShot_2025-10-29_'+s+'.png'));
+  expect(face('overview')).toBe(urls[0]);expect(face('skill.assassination')).toBe(urls[0]);expect(face('skill.outsider')).toBe(urls[0]);
+  expect(urls.map(url=>createHash('sha256').update(readFileSync(publicAssetFile(url))).digest('hex'))).toEqual([
+    'cba3021186a84c8e592c8f3c472387eb76bf7b68aaecca1ec2f4e2f9dc5174a8',
+    'b4ee486e3c244a32fd17260918fc9cfe0d37e1002d1fb9bf2782f6bbe9b33326',
+    'b50c4ff4c71f8fa658d38f7c909621c849883c00f40afa236befb6f8824e6432',
+    'c8dd8382869b57eb5dd26b213c3fc2fef6cac57851d71f608fd92f8179bee4ee',
+  ]);
+  const session=createMatchSession({seed:1216,preserveRosterOrder:true,
+    humanPlayerIds:['p1','p2','p3','p4','p5','p6','p7'],
+    startingMasterIds:[id,'master.waver','master.celenike','master.dan','master.caren','master.bazett','master.fujino'],
+    startingServantIds:['servant.shakespeare','servant.drake','servant.achilles','servant.tomoe','servant.kintoki','servant.jeanne','servant.medea']});
+  const snakes=session.state.cards.filter(c=>c.ownerPlayerId==='p1'&&c.definitionId===snake);
+  expect(snakes).toHaveLength(2);
+  expect(session.state.abilityRuntime!.pack.cards[snake]!.cardFace).toMatchObject({cost:0,basePower:5,attributes:['力量','迅捷']});
+  const local=projectSevenAuthoringSessionFixture(session,'p1');
+  expect(local.self.deck.size).toBe(14);expect(local.self.deck.currentSize).toBe(14);
+  expect(local.self.deck.entries.map(deckEntryKey)).toContain('named:'+snake+':2');
+  const owner=session.projectToClientState('p1'), opponent=session.projectToClientState('p2'), observer=session.projectToClientState('spectator');
+  expect(owner.ownDeckComposition).toMatchObject({playerId:'p1',currentSize:14});
+  expect(owner.ownDeckComposition?.entries).toContainEqual(expect.objectContaining({entryType:'named',label:'蛇',copies:2}));
+  expect(opponent.ownDeckComposition).toMatchObject({playerId:'p2',currentSize:12});
+  expect(observer.ownDeckComposition).toBeUndefined();
+  for(const view of [opponent,observer]){
+    expect(view.view.players.find(p=>p.id==='p1')?.initialDeckSize).toBe(14);
+    for(const card of snakes) expect(JSON.stringify(view.view)).not.toContain(card.instanceId);
+    expect(view.ownDeckComposition?.entries.some(e=>e.label==='蛇')).not.toBe(true);
+  }
+});
+
+it('renders Tokiomi’s eight verified originals, public tools, Fire Blast and solely the owner’s Shakespeare Crest preview',()=>{
+  const id='master.tokiomi', base='/assets/fd/real/chm-used/masters/master-tokiomi/';
+  expect(approvedAuthoringMasterIds).toContain(id);
+  const face=(suffix:string)=>resolveCardImageUrl({definitionId:id+'.'+suffix});
+  const urls=[resolveEntityImageUrl('master',id),face('skill.fire-blast'),face('tool.silver-sword'),face('tool.grimoire'),
+    face('tool.gem'),face('tool.mana-meter'),face('command-spell'),face('skill.ascension')];
+  expect(urls).toEqual(Array.from({length:8},(_,i)=>base+String(i).padStart(2,'0')+'.png'));
+  expect([face('overview'),face('skill.elementalist'),face('skill.teacher')]).toEqual([urls[0],urls[0],urls[0]]);
+  expect(urls.map(url=>createHash('sha256').update(readFileSync(publicAssetFile(url))).digest('hex'))).toEqual([
+    'e5953b0ea4ffdd85355e7ee3b7230adfb3c7d53c38f33d36477a320a5b4b1abd',
+    'c6237bfb39af67583e730d3fbd2b8867a1b9b5600d91d37d40fb691fe211333c',
+    '1576294a5bd1d4ad0241bd1125b5c49683d2839c0dfe334d71d910f5317ec517',
+    '9d14ea48f232159e1627061eb8f639a0ea007ed636a6767ee28255421de10974',
+    '74948f2201ec22a775fb92a7ef73d02f0b063a99873fbb449997eddd573871e7',
+    '37dadc35e5aa1c2ebd17eb761d3373d141fa9d32a2728ee0d846594d7db2e137',
+    'e8b48727f6c1a8b230b736b2da4ec1036bc37d216629917eac67f87bd5048334',
+    'b28d90adb8073b85e16cf5ece2008a43ea0705ce50f07edfedc9fc6cfc9d1532',
+  ]);
+  const room=createMatchSession({seed:17,preserveRosterOrder:true,humanPlayerIds:['p1','p2','p3','p4','p5','p6','p7'],
+    startingMasterIds:[id,'master.waver','master.celenike','master.dan','master.caren','master.bazett','master.fujino'],
+    startingServantIds:['servant.shakespeare','servant.drake','servant.achilles','servant.tomoe','servant.kintoki','servant.jeanne','servant.medea']});
+  const added=room.state.cards.filter(c=>c.definitionId===id+'.skill.fire-blast'||c.definitionId.startsWith(id+'.tool.'));
+  expect(added).toHaveLength(5);
+  const original=room.state.cards.find(c=>c.definitionId===id+'.skill.fire-blast')!;
+  expect(original.zone).toBe('skill');
+  const own=room.projectToClientState('p1');expect(own.ownAscensionPreview).toMatchObject({definitionId:id+'.skill.ascension'});
+  expect(projectSevenAuthoringSessionFixture(room,'p1').self.ownAscensionPreview).toMatchObject({imageUrl:urls[7]});
+  for(const who of ['p1','p2','spectator']){
+    const view=room.projectToClientState(who);
+    for(const c of added){
+      const physical=view.view.cards.find(row=>row.instanceId===c.instanceId);
+      expect(physical).toMatchObject({definitionId:c.definitionId,zone:c.zone,publiclyVisible:true});
+      expect(resolveCardImageUrl({definitionId:physical!.definitionId!})).toBe(face(c.definitionId.slice((id+'.').length)));
+    }
+    expect(view.view.cards.some(c=>c.definitionId===id+'.skill.ascension')).toBe(false);
+    if(who!=='p1')expect(view.ownAscensionPreview?.definitionId).not.toBe(id+'.skill.ascension');
+  }
+});
+
+it('renders Leonardo three verified original faces, both intrinsic clauses and only the owner ascension preview',()=>{
+  const id='master.leonardo', base='/assets/fd/real/chm-used/masters/master-leonardo/';
+  expect(approvedAuthoringMasterIds).toContain(id);
+  const face=(suffix:string)=>resolveCardImageUrl({definitionId:id+'.'+suffix});
+  const urls=[resolveEntityImageUrl('master',id),face('command-spell'),face('skill.ascension')];
+  expect(urls).toEqual([base+'00.png',base+'01.png',base+'02.png']);
+  expect([face('overview'),face('skill.s1')]).toEqual([urls[0],urls[0]]);
+  expect(urls.map(url=>createHash('sha256').update(readFileSync(publicAssetFile(url))).digest('hex'))).toEqual([
+    'd09c0a6d4a69f8d9746ea0ef9b7fb29f60df0d06486adea3b34f75c5e66717ec',
+    '095d5dd9b06f7cd640f9be2d53af883a8ae05c0fe5f6191347f2a0f0a44e6f58',
+    '789d97c2769a3b123f23654ab088ec30db514af82f4a34b0b6ee3d6452dbc817',
+  ]);
+  const room=createMatchSession({seed:17,preserveRosterOrder:true,humanPlayerIds:['p1','p2','p3','p4','p5','p6','p7'],
+    startingMasterIds:[id,'master.waver','master.celenike','master.dan','master.caren','master.bazett','master.fujino'],
+    startingServantIds:['servant.shakespeare','servant.drake','servant.achilles','servant.tomoe','servant.kintoki','servant.jeanne','servant.medea']});
+  for(let i=0;i<40&&room.state.round.activePhase==='round_start';i++){
+    const rt=room.state.abilityRuntime!,d=rt.pendingDecision,w=rt.responseWindows[0];
+    expect(d||w).toBeTruthy();
+    const result=d?room.dispatchPlayerAction(d.controllerId,{type:'choose_target',decisionId:d.id,selectedIds:d.candidates.slice(0,d.min)}):
+      room.dispatchPlayerAction(w!.controllerId,{type:'decline_this_window',windowId:w!.id});
+    expect(result.ok,JSON.stringify(result.rejection)).toBe(true);
+  }
+  expect(room.state.round.activePhase).not.toBe('round_start');
+  const own=room.projectToClientState('p1');
+  expect(own.ownAscensionPreview).toMatchObject({definitionId:id+'.skill.ascension'});
+  expect(projectSevenAuthoringSessionFixture(room,'p1').self.ownAscensionPreview).toMatchObject({imageUrl:urls[2]});
+  for(const viewer of ['p1','p2','spectator']){
+    const projection=room.projectToClientState(viewer);
+    expect(projection.view.cards.some(c=>c.definitionId===id+'.skill.ascension')).toBe(false);
+    if(viewer!=='p1')expect(projection.ownAscensionPreview?.definitionId).not.toBe(id+'.skill.ascension');
+  }
+});
+
+it('renders Ryougi’s five verified original faces and owner-only ungranted ascension preview',()=>{
+  const id='master.shiki-ryougi',base='/assets/fd/real/chm-used/masters/master-shiki-ryougi/';
+  expect(approvedAuthoringMasterIds).toContain(id);
+  const face=(suffix:string)=>resolveCardImageUrl({definitionId:id+'.'+suffix});
+  const urls=[resolveEntityImageUrl('master',id),face('skill.s2'),face('skill.s3'),face('command-spell'),face('skill.ascension')];
+  expect(urls).toEqual(Array.from({length:5},(_,i)=>base+String(i).padStart(2,'0')+'.png'));
+  expect([face('overview'),face('skill.s1'),face('skill.s1a'),face('skill.s1b')]).toEqual([urls[0],urls[0],urls[0],urls[0]]);
+  expect(urls.map(url=>createHash('sha256').update(readFileSync(publicAssetFile(url))).digest('hex'))).toEqual([
+    '73e510c9bcfcfb366c9548e9d821e42378cff241acaa97f2dfc1381825bf1435',
+    'cd5e0beec3dda40a940c849ee8bc3dabc64b0e91472e1e031cb09ec5962a009b',
+    '09b46d65420ca8bfa21c4ce5d51842e36839cbc984661692435d6f5e8a390ba7',
+    '14080ac1db2210f6b99b4870e075e23129a7d6f16d2182f973ab8239177d2826',
+    '2e5a3b1f9ffaeaa875643534c59f70dbea0b18849f3c2c0bab3dbf7964e4f02c',
+  ]);
+  const room=createMatchSession({seed:17,preserveRosterOrder:true,humanPlayerIds:['p1','p2','p3','p4','p5','p6','p7'],
+    startingMasterIds:[id,'master.waver','master.celenike','master.dan','master.caren','master.bazett','master.fujino'],
+    startingServantIds:['servant.shakespeare','servant.drake','servant.achilles','servant.tomoe','servant.kintoki','servant.jeanne','servant.medea']});
+  for(const suffix of ['skill.s2','skill.s3'])expect(room.state.cards.filter(c=>c.definitionId===id+'.'+suffix&&c.zone==='skill')).toHaveLength(1);
+  expect(room.projectToClientState('p1').ownAscensionPreview).toMatchObject({definitionId:id+'.skill.ascension'});
+  expect(projectSevenAuthoringSessionFixture(room,'p1').self.ownAscensionPreview).toMatchObject({imageUrl:urls[4]});
+  for(const who of ['p2','spectator'])expect(room.projectToClientState(who).ownAscensionPreview?.definitionId).not.toBe(id+'.skill.ascension');
 });

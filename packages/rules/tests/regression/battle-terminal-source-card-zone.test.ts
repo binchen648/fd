@@ -63,7 +63,7 @@ function terminalEvent(id = 'battle-phase:1:after_battle_ended') {
 }
 
 function productionSession() {
-  const session = rules.createMatchSession({ seed: 20260904, humanPlayerId: 'p1', humanPlayerIds: ['p1'] });
+  const session = rules.createMatchSession({ seed: 20260904, humanPlayerId: 'p1', humanPlayerIds: ['p1'], preserveRosterOrder: true, startingMasterIds: ['master.waver','master.shirou-emiya','master.sieg','master.celenike','master.amakusa','master.maiya','master.peperoncino'], startingServantIds: ['servant.sitonai','servant.saber','servant.drake','servant.diarmuid','servant.amakusa','servant.shuten','servant.kagetora'] });
   const state = session.state;
   state.round.activePhase = 'battle';
   state.eventPlacements = [];

@@ -449,3 +449,14 @@ it('renders public random_hand_discard observations with discarded card names',(
  expect(read(selfLog).map(r=>r.message)).toEqual(['随机弃置了《敏捷攻击2》（时来运转）']);
  expect(read(oppLog).map(r=>r.message)).toEqual(['使 乙 随机弃置了《幸运》（疾风驰骋）']);
 });
+
+it('shows a private committed activation denial without displaying an opaque target or any card identity',()=>{
+  const rows=read(entry('blocked-dark','dispatch_ok',{tableJournal:[
+    {kind:'resolution',actor:'p1',privateAbility:'facedown_activation_forbidden'},
+  ]}));
+  expect(rows).toHaveLength(1);
+  expect(rows[0]).toMatchObject({privateOnly:true,actorPlayerId:'p1'});
+  expect(rows[0]?.message).toContain('\u7981\u6b62\u6fc0\u6d3b');expect(rows[0]?.message).toContain('\u5df2\u6d88\u8017');
+  expect(rows[0]?.affectedCards??[]).toEqual([]);
+  expect(journalSpeech(rows)).toBe('');
+});

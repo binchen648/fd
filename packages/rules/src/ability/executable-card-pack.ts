@@ -1,3 +1,7 @@
+import { isTokiomiBurnCandidate, validTokiomiBurnAbility, completeTokiomiBurnDefinitions } from './tokiomi-burn-contracts';
+import { isPublicToolCandidate, publicToolOperation, completePublicToolDefinitions } from './tokiomi-contracts';
+import { isOpeningDeckProvisionCandidate, isOpeningDeckProvisionForSource, openingDeckDefinitions } from './kuzuki-contracts';
+import { validKuzukiGrantDefinitions } from './kuzuki-contracts';
 import { validNativeSkillSourceEligibility } from './native-skill-source-policy';
 import { isActivateCardByIdTrigger } from './activate-card-by-id';
 import { acceptsMaiyaDessert, containsMaiyaDessertNode, MAIYA_SUPPORT_SHOT } from './maiya-ascension';
@@ -627,6 +631,7 @@ function validateAbilityTargetReferences(card: ExecutableCardDefinition, cards: 
 }
 
 function validateAbilityResolutionDataFlow(card: ExecutableCardDefinition, cards: Record<string, ExecutableCardDefinition>): void {
+  if(!validKuzukiGrantDefinitions(card,cards)) throw new Error('Granted hand ability requires exact Kuzuki definition and provider: '+card.id);
   for (const ability of card.abilities) {
     const effects = [...ability.effects, ...ability.creates];
     if (hasBattleLoserSkillSetAside(ability) && (card.cardType !== 'servant_skill' || !isBattleLoserSkillSetAside(ability))) {
@@ -647,6 +652,21 @@ function validateAbilityResolutionDataFlow(card: ExecutableCardDefinition, cards
           card.cardType !== 'master_skill' || card.initialPlacement !== 'outside_game' || card.ascensionSkill !== true ||
           shot?.cardType !== 'master_skill' || shot.ownerId !== card.ownerId)
         throw new Error('Invalid Dessert Fanatic source or support card at '+path);
+      continue;
+    }
+    if (isTokiomiBurnCandidate(ability)) {
+      if(!validTokiomiBurnAbility(ability,card.id)||!completeTokiomiBurnDefinitions(cards))
+        throw new Error('Invalid exact Tokiomi Burn definitions: '+path);
+      continue;
+    }
+    if (isPublicToolCandidate(ability)) {
+      if(!publicToolOperation(ability,card.id)||!completePublicToolDefinitions(cards))
+        throw new Error('Invalid exact public tool definitions: '+path);
+      continue;
+    }
+    if (isOpeningDeckProvisionCandidate(ability)) {
+      if(!isOpeningDeckProvisionForSource(ability,card.id) || !openingDeckDefinitions(card,cards[String(ability.effects[0]?.cardId)]))
+        throw new Error('Invalid Kuzuki opening deck provisioning: '+path);
       continue;
     }
     if (isSetupCreateToSkillCandidate(ability) && !isSetupCreateToSkillSemantic(ability)) {

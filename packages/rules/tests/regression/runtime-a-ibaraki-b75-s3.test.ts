@@ -74,7 +74,10 @@ it.each([
     runtime.pack.cards[basic.id] = basic;
     board.cards.push({ instanceId: 'rashomon', definitionId: sourceId, ownerPlayerId: 'p1', controllerPlayerId: 'p1', zone: 'field', visibility: { scope: 'public' } });
     runtime.cardState.rashomon = { active: true, faceDown: false, playedRound: board.round.roundNumber };
-    board.cards = board.cards.filter(card => !(card.ownerPlayerId === 'p2' && card.zone === 'hand'));
+    for (const card of board.cards.filter(card => card.ownerPlayerId === 'p2' && card.zone === 'hand')) {
+      card.zone = 'discard';
+      card.visibility = { scope: 'public' };
+    }
     for (const [id, owner, visible] of [['discard-1', 'p2', publicFirst], ['discard-2', 'p2', !publicFirst], ['other-hand', 'p4', false]] as const) {
       board.cards.push({ instanceId: id, definitionId: (id === 'discard-2') === publicFirst ? alternate.id : basic.id, ownerPlayerId: owner, controllerPlayerId: owner,
         zone: 'hand', visibility: visible ? { scope: 'public' } : { scope: 'owner_only', ownerPlayerId: owner } });

@@ -1,4 +1,4 @@
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import { WebSocket } from 'ws';
 import { createMatchRoom, createMatchSession, restoreMatchRoom, restoreMatchSession } from '@fd/rules';
 import type { EventPoolsHttpResponse, RoomHttpResponse, ServerRoomMessage } from '@fd/rules/match-room-protocol';
@@ -195,11 +195,20 @@ it('resumes Gawain’s pending real event challenge in a fresh default room', as
     method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body),
   });
   try {
+    // Keep the original Gawain response fixture independent of future roster growth.
+    const createRoom = server.hub.createRoom.bind(server.hub);
+    vi.spyOn(server.hub, 'createRoom').mockImplementationOnce(config => createRoom({
+      ...config, preserveRosterOrder: true,
+      startingMasterIds: ['master.bazett','master.sion','master.amakusa','master.alice','master.fou','master.maiya','master.darnic'],
+      startingServantIds: ['servant.gawain','servant.boudica','servant.ereshkigal','servant.napoleon','servant.tomoe','servant.medusa','servant.atalanta'],
+    }));
     const created = await post('/rooms', { roomId: 'j07-gawain', seed: 683129967, emptySeats: true });
     expect(created.status).toBe(201);
     const { roomId, clientId, reconnectToken } = await created.json() as RoomHttpResponse;
     server.hub.startMatch(roomId, clientId);
-    const snapshot = server.hub.getRoom(roomId).serializeRoom();
+    const originalRoom = server.hub.getRoom(roomId);
+    expect(originalRoom.getProjection(clientId).match!.view.legalActions.some(command => command.type === 'resolve_response' && command.abilityId === 'sc-gawain-1.challenge')).toBe(true);
+    const snapshot = originalRoom.serializeRoom();
     const response = await post('/rooms/' + roomId + '/restore', { clientId, reconnectToken, snapshot });
     expect(response.status, await response.clone().text()).toBe(200);
     const restored = server.hub.getRoom(roomId);

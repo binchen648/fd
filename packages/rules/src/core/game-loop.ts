@@ -5,6 +5,7 @@ import { drawCivilizationRuinCard, hasCivilizationRuin, isCivilizationRuinBattle
 import { preEntryEngagedPlayerIds } from '../ability/event-location-equals-controller';
 import starterPack from "../data/cards/starter-pack.json";
 import type { BattleDeclarationState, GameState, PhaseName } from "../schema/game";
+import type { AbilityEvent } from "../ability/types";
 import { createRoundStartEventPlacements, type RoundStartEventDraw } from "./event-engine";
 import { buildTransition } from "./phase-machine";
 import { battleEffectConditions, type BattleEffectCondition, type EffectDescriptor, type EffectStackItem } from "../schema/effect";
@@ -26,7 +27,7 @@ import { getEnabledLocations } from "./map-engine";
 import { copyBattleCloseDrawPlayServerAuthority, isBattleCloseDrawPlayServerAuthorityConsistent } from '../ability/battle-close-draw-play-authority';
 import { copyBattlefieldAttackOfferServerAuthority, isBattlefieldAttackOfferServerAuthorityConsistent } from '../ability/battlefield-attack-offer-authority';
 import { copyOpponentCloseToOneServerAuthority, getOpponentCloseToOneServerAuthority } from '../ability/opponent-close-to-one-authority';
-import { advanceAbilityPhase, announceEventPlacementReveal, battleDrawnPhaseWindow, cloneGameStateSharingPack, processAbilityEvent, processAbilitySystemEvent, recordBattlefieldEncounters, sionMoonRestartPlan } from '../ability/interpreter';
+import { advanceAbilityPhase, announceEventPlacementReveal, battleDrawnPhaseWindow, cloneGameStateSharingPack, drainPostScoringWinObligations, processAbilityEvent, processAbilitySystemEvent, recordBattlefieldEncounters, sionMoonRestartPlan } from '../ability/interpreter';
 import { flushBattleTerminalEvent, stageBattleTerminalEvent } from '../ability/battle-terminal';
 import { continueActionReveals, openChaldeasReveal } from '../ability/chaldeas-reveal';
 import { initializeEventRulePlacements } from '../ability/event-rule';
@@ -380,9 +381,16 @@ function flushPostScoringBattleResultEvents(state: GameState): GameState {
   state.abilityRuntime.pendingPostBattleEvents ??= [];
   while ((state.abilityRuntime.pendingPostBattleEvents?.length ?? 0) > 0) {
     if (hasPendingAbilityResolution(state)) break;
-    const event = structuredClone(state.abilityRuntime.pendingPostBattleEvents![0]!);
+    drainPostScoringWinObligations(state);
+    if (hasPendingAbilityResolution(state)) break;
+    const event:AbilityEvent = structuredClone(state.abilityRuntime.pendingPostBattleEvents![0]!);
     if (event.locationId === undefined && event.battlefieldId !== undefined) event.locationId = event.battlefieldId;
     processAbilityEvent(state, event);
+    if(state.abilityRuntime?.pendingPostScoringCursor?.rootId===event.id){
+      if(hasPendingAbilityResolution(state))break;
+      continue;
+    }
+    if(state.abilityRuntime?.pendingPostBattleEvents?.[0]?.id!==event.id)break;
     state.abilityRuntime!.pendingPostBattleEvents!.shift();
     pushDoNativeLog(state.log, {
       type: 'battle_result_event_dispatched',
@@ -414,7 +422,7 @@ function flushPostScoringBattleResultEvents(state: GameState): GameState {
 
 function runBattlePhase(state: GameState): GameState {
   const flushed = flushPostScoringBattleResultEvents(state);
-  if (hasPendingAbilityResolution(flushed) || (flushed.abilityRuntime?.pendingPostBattleEvents?.length ?? 0) > 0) return flushed;
+  if (hasPendingAbilityResolution(flushed) || flushed.abilityRuntime?.pendingPostScoringCursor || (flushed.abilityRuntime?.pendingPostBattleEvents?.length ?? 0) > 0) return flushed;
 
   const enabledLocations = getEnabledLocations(flushed.map, flushed.locationConfig);
   const contestedBattlefields = enabledLocations.filter((location) => {
@@ -675,7 +683,7 @@ export function stepGameLoop(
 
   if (state.round.activePhase === "battle") {
     nextState = runBattlePhase(state);
-    if (hasPendingAbilityResolution(nextState)) {
+    if (hasPendingAbilityResolution(nextState)||nextState.abilityRuntime?.pendingPostScoringCursor||nextState.abilityRuntime?.pendingPostBattleEvents?.length) {
       return { nextState, transition: { from: 'battle', to: 'battle' }, pauseReason:'ability_resolution' };
     }
     const previous=nextState;

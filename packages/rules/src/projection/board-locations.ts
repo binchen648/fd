@@ -1,10 +1,11 @@
+import { effectiveBattleEventPoolVp, eventPoolComponentAmount } from '../ability/event-reward-component-bonus';
 import { publicEventSource, type PublicEventSource } from './public-event-source';
 import type { GameState } from '../schema/game';
 import type { LocationId, LocationDefinition } from '../schema/location';
 import type { AbilityPlayerView, DeployPlayerAction } from '../ability/types';
 import type { MatchSessionLogEntry } from '../match-session';
 import { canOccupyLocationInState, getEnabledLocations, situationLocationCapacity } from '../core/map-engine';
-import { isClimaxRound, previewDeploymentMana } from '../core/rule-overrides';
+import { previewDeploymentMana } from '../core/rule-overrides';
 import { deploymentSlots, stomachAllowsBattlefieldDeployment } from '../ability/deployment-hooks';
 import { fujinoPhysicalInjury } from '../ability/fujino-injury-draw';
 import { preferredDeploymentTerrainIndex, occupiedTerrainSlots } from '../ability/terrain-state';
@@ -15,8 +16,7 @@ import { groupedAt } from '../ability/moon-merge';
 import { projectAbilityFieldPower } from '../core/combat-resolver';
 import { moonEventEffectLocation } from '../ability/moon-event-locality';
 import { blankEarthIsCurrent } from '../ability/alien-blank-earth';
-import { effectiveEventPlacementVp } from '../ability/event-challenge';
-import { activeExactEvents, LAST_LAUGH, isActiveExactEvent } from '../ability/event-reward-routing';
+import { activeExactEvents } from '../ability/event-reward-routing';
 import { INTIMIDATION, MERGED_VORTEX, neutralIntimidationEntryFee } from '../ability/event-movement-effects';
 import { quoteAmakusaVoluntaryEntry } from '../ability/amakusa-voluntary-entry';
 
@@ -130,7 +130,7 @@ function publicEffects(s: GameState, id: LocationId, closed: readonly LocationId
   if (blankEarthIsCurrent(s)) return closed.includes(id) ? [] : s.eventPlacements
     .filter(p => p.visibility.scope === 'public' && groupedAt(s, p.locationId, id))
     .map(p => ({ sourceId:p.eventCardId, kind:'event_vp',
-      ...(Number.isSafeInteger(p.victoryPoints) ? {value:effectiveEventPlacementVp(p)} : {}) }));
+      ...(Number.isSafeInteger(p.victoryPoints) ? {value:eventPoolComponentAmount(s,p)} : {}) }));
   const effects: PublicEffect[] = [];
   for (const lock of movementLocks(s).filter(l => l.locationId === id)) {
     if (lock.blocksEntry) effects.push({ sourceId: lock.sourceId, kind: 'blocks_entry' });
@@ -145,7 +145,7 @@ function publicEffects(s: GameState, id: LocationId, closed: readonly LocationId
     if (p.visibility.scope !== 'public') continue;
     const sourceId = p.eventCardId;
     if (groupedAt(s, p.locationId, id)) {
-      const value = effectiveEventPlacementVp(p) + (isClimaxRound(s) && isActiveExactEvent(s, p, LAST_LAUGH) ? 2 : 0);
+      const value = effectiveBattleEventPoolVp(s,p);
       effects.push({ sourceId, kind: 'event_vp', ...(Number.isSafeInteger(p.victoryPoints) ? { value } : {}) });
     }
     const origin = moonEventEffectLocation(s, p.locationId);

@@ -10,11 +10,12 @@ it('confines raw join facts to the physical attack-entry writer, separate from a
   expect(bypass).toEqual([]);
 });
 import { createMatchSession,restoreMatchSession } from '../../src/match-session';
-import { referenceSevenMasters } from '../acceptance/seven-roster-test-helpers';
+import { finishOpening, referenceSevenMasters } from '../acceptance/seven-roster-test-helpers';
 import { hasCurrentRoundAttackEntry,joinAttackArea } from '../../src/ability/attack-entry-facts';
 it('commits Maiya’s physical support to its new controller once and restores without a play or new receipt',()=>{
   const auth={persistenceSecret:'join-fixture',persistenceScope:'join-fixture'};
   const session=createMatchSession({...auth,startingMasterIds:referenceSevenMasters,seed:20260909,humanPlayerIds:['p1','p2','p3','p4','p5','p6','p7']});
+  finishOpening(session);
   const s=session.state,r=s.abilityRuntime!,p=s.players.find(p=>p.masterCardId==='master.maiya')!;
   const source=s.cards.find(c=>c.ownerPlayerId===p.id&&c.definitionId==='master.maiya.skill.military')!;
   const shot=s.cards.find(c=>c.ownerPlayerId===p.id&&c.definitionId==='master.maiya.deck.support-shot')!;

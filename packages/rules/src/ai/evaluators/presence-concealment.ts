@@ -34,6 +34,8 @@ export function matchPresencePower(ctx: Context, offers: LegalAction[]): Choice 
   const target = Math.max(...belowPeak.map(p => p.totalPower!));
   if (!belowPeak.some(p => p.totalPower === target && !p.effectDefeated)) return;
 
+  if (ctx.advanced && ctx.input.humanOpponentIds?.some(id=>belowPeak.some(p=>p.id===id && p.totalPower===target && !p.effectDefeated)) &&
+      !leaders.some(p=>ctx.input.humanOpponentIds?.includes(p.id))) return;
   const staged = view.stagedAttacks?.find(p => p.playerId === id)?.cards ?? [];
   if (staged.length > 1 || staged.some(p => p.slotKind === 'additional') ||
       (view.playSummary && view.playSummary.attackAllowance - view.playSummary.attacksDeclaredThisRound !== 2)) return;
@@ -78,7 +80,11 @@ export function evaluatePresenceResponse(ctx: Context, action: Extract<LegalActi
   const opponents = Object.entries(r.powers).filter(([id]) => id !== ctx.self.id);
   const peak = Math.max(...opponents.map(([,power]) => power));
   const leaders = opponents.filter(([,power]) => power === peak).map(([id]) => id);
-  const beneficial = !leaders.some(id => facts.knownImmunePlayerIds.includes(id)) &&
+  const humans = ctx.input.humanOpponentIds;
+  const helpsHuman = ctx.advanced && humans?.length && !leaders.some(id=>humans.includes(id)) &&
+    opponents.some(([id,power])=>humans.includes(id) && power===r.powers[ctx.self.id] &&
+      !ctx.input.view.players.some(p=>p.id===id && p.effectDefeated));
+  const beneficial = !helpsHuman && !leaders.some(id => facts.knownImmunePlayerIds.includes(id)) &&
     leaders.some(id => !ctx.input.view.players.some(p => p.id === id && p.effectDefeated));
   return { command:action, reasonCode:'response.presence', score:beneficial ? 12 : -12 };
 }

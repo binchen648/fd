@@ -188,7 +188,12 @@ describe('match websocket server', () => {
   }
   it('crosses a seven-human round boundary and rejects stale/duplicate end-turn after reconnect', async () => {
     serverHandle=createMatchServer(); const port=await serverHandle.listen(0); const hub=serverHandle.hub;
-    const roomId='round-transition';hub.createRoom({roomId,hostClientId:'host',seed:20260904});
+    const roomId='round-transition';
+    // Keep the historical native India removal at p7 independent of roster growth.
+    hub.createRoom({roomId,hostClientId:'host',seed:20260904,preserveRosterOrder:true,
+      startingMasterIds:['master.waver','master.shirou-emiya','master.sieg','master.celenike','master.amakusa','master.maiya','master.peperoncino'],
+      startingServantIds:['servant.sitonai','servant.saber','servant.drake','servant.diarmuid','servant.amakusa','servant.shuten','servant.kagetora'],
+    });
     for(let seat=1;seat<=7;seat++) {
       const id=seat===1?'host':`seat-${seat}`;
       if(seat!==1)hub.joinRoom(roomId,{clientId:id,displayName:id,role:'player'});
@@ -233,7 +238,11 @@ describe('match websocket server', () => {
     serverHandle = createMatchServer();
     const port = await serverHandle.listen(0);
     const hub = serverHandle.hub;
-    hub.createRoom({ roomId: 'dr-p01-transport', hostClientId: 'host', seed: 20260904 });
+    // Preserve the historical DR-P01 roster so unrelated roster growth cannot replace the normal mover.
+    hub.createRoom({ roomId: 'dr-p01-transport', hostClientId: 'host', seed: 20260904, preserveRosterOrder: true,
+      startingMasterIds: ['master.caules-yggdmillennia','master.sion','master.taiga','master.akasha','master.fou','master.chaos','master.kuzuki'],
+      startingServantIds: ['servant.sitonai','servant.saber','servant.drake','servant.diarmuid','servant.amakusa','servant.shuten','servant.kagetora'],
+    });
     hub.selectSeat('dr-p01-transport', 'host', 1);
     for (let seat = 2; seat <= 7; seat++) {
       hub.joinRoom('dr-p01-transport', { clientId: `human-${seat}`, displayName: `Human ${seat}`, role: 'player' });
@@ -743,6 +752,15 @@ describe('match websocket server', () => {
     const httpBase = `http://127.0.0.1:${port}`;
     const wsBase = `ws://127.0.0.1:${port}`;
 
+    // The HTTP route still creates the real room; pin only this test's production
+    // roster so its public Chaos skill and private-hand assertions stay stable.
+    const createRoom = serverHandle.hub.createRoom.bind(serverHandle.hub);
+    vi.spyOn(serverHandle.hub, 'createRoom').mockImplementationOnce(config => createRoom({
+      ...config,
+      preserveRosterOrder: true,
+      startingMasterIds: ['master.chaos', 'master.taiga', 'master.caules-yggdmillennia', 'master.goredolf', 'master.bazett', 'master.iliya', 'master.kiritsugu'],
+      startingServantIds: ['servant.jaguarman', 'servant.shuten', 'servant.sigurd', 'servant.molay', 'servant.achilles', 'servant.baobhan', 'servant.amakusa'],
+    }));
     const host = await postJson<RoomHttpResponse>(`${httpBase}/rooms`, {
       roomId: 'sync-room',
       hostClientId: 'host-a',

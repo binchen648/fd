@@ -7,6 +7,7 @@ import { afterKiritsuguSetup, afterRoomKiritsuguSetup } from '../../../../packag
 import {expect,it}from'vitest';
 import {createMatchRoom,restoreMatchRoom}from'@fd/rules/match-room';
 import {projectRemoteRoomFixture}from'./remote-room-fixture';
+import {resolveCardImageUrl} from './fd-asset-registry';
 
 it('projects revealed hand history and controlled attacks without changing ownership', () => {
   const projection = buildProjection();
@@ -51,9 +52,14 @@ it('renders distinct server-authorized deployment destinations in the outpost ph
  for(let i=0;room.session!.state.round.activePhase==='round_start'&&i<12;i++){
   const owner=room.getProjection('seat-1').match!.priorityPlayerId;
   const client=room.getProjection('seat-1').seats.find(seat=>seat.playerId===owner)!.clientId!;
-  const action=room.getProjection(client).match!.view.legalActions.find(action=>action.type==='decline_this_window')!;
-  expect(action).toBeDefined();expect(room.dispatchClientCommand(client,action).ok).toBe(true);
+  const actions=room.getProjection(client).match!.view.legalActions;
+  const target=actions.find(action=>action.type==='choose_target');
+  const action=target?{type:'choose_target' as const,decisionId:target.decisionId,selectedIds:target.candidates.slice(0,target.min)}:
+   actions.find(action=>action.type==='decline_this_window');
+  expect(action,'opening must have a real target selection or decline').toBeDefined();
+  expect(room.dispatchClientCommand(client,action!).ok).toBe(true);
  }
+ expect(room.session!.state.round.activePhase).toBe('preparation');
  for(let seat=1;seat<=7;seat++)expect(room.endClientTurn(`seat-${seat}`).ok).toBe(true);
  const projection=room.getProjection('seat-1'),fixture=projectRemoteRoomFixture(projection)!;
  const actions=fixture.availableActions.filter(a=>a.backendCommand?.type==='deploy_player');
@@ -1220,4 +1226,26 @@ it('labels Sion training actions with specific Chaldea school names',()=>{
     expect.stringContaining('实战训练 · 食堂'),
     expect.stringContaining('实战训练 · 体育馆'),
   ]);
+});
+it('shows the authorized Benkei copied artwork without replacing copied +3 text or exposing an opaque copy',()=>{
+ const projection=buildProjection(), match=projection.match!;
+ match.contentPack={id:contentLibrary.pack.id,version:contentLibrary.pack.version,definitionHash:contentLibrary.rules.definitionHash};
+ const original='servant.diarmuid.skill.sc-diarmuid-3',source='servant.benkei.skill.sc-benkei-3';
+ const face={instanceId:'skill-copy-13',definitionId:source,ownerPlayerId:'p1',controllerPlayerId:'p1',zone:'skill' as const,
+   copiedSkillArtDefinitionId:original,effectiveName:'\u590d\u5236\u00b7\u8fea\u5362\u6728\u591a',grantedRulesText:'\u884c\u52a8\u9636\u6bb5\uff1a+3\u5408\u8ba1\u5a01\u529b\n\u6bcf\u5c40\u6e38\u620f\u9650\u4e00\u6b21'};
+ const art=resolveCardImageUrl({definitionId:original,cardType:'servant_skill'});
+ expect(art).not.toBe(resolveCardImageUrl({definitionId:source,cardType:'servant_skill'}));
+ const card=()=>projectRemoteRoomFixture(projection)!.cards.find(c=>c.instanceId===face.instanceId);
+ match.view.cards=[face];
+ expect(card()).toMatchObject({definitionId:source,name:face.effectiveName,imageUrl:art,rulesSummaryZh:face.grantedRulesText});
+ match.view.cards=[{...face,copiedSkillArtDefinitionId:undefined}];
+ expect(card()?.imageUrl).not.toBe(art);
+ match.view.cards=[{...face,ownerPlayerId:'p2',faceDown:true,definitionId:undefined}];
+ expect(card()?.imageUrl).not.toBe(art);
+ expect(card()?.name).not.toBe(face.effectiveName);
+ projection.viewer={clientId:'spectator',role:'spectator',isHost:false};
+ match.view.cards=[{...face,zone:'attack_area',publiclyVisible:true}];
+ expect(card()).toMatchObject({imageUrl:art,rulesSummaryZh:face.grantedRulesText});
+ match.contentPack={...match.contentPack,definitionHash:'other-catalog'};
+ expect(card()?.imageUrl).not.toBe(art);
 });

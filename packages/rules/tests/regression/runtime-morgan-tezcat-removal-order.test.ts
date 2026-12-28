@@ -149,14 +149,26 @@ it.each([true,false])('the joined card can be the seventh actual removal (Morgan
     for(const cid of ids)send(id,{type:'stage_attack_card',cardInstanceId:cid,faceDown:false});
     send(id,{type:'confirm_staged_attack'});
   };
+  // Issue the seal in an earlier Ruler round; the four later paid Avalon
+  // rounds transform Morgan, so S3 cannot grant during those rounds.
+  const grantState=room.state;
+  advanceAbilityPhase(grantState,'action',1);
+  grantState.round.prioritySeat=p.seat;
+  for(const actor of grantState.players)actor.mana=25;
+  initializeActionTurns(grantState);
+  const ruler = seedPaidRulerPlay(grantState, p.id, 'servant.morgan.skill.sc-morgan-3');
+  activate(p.id,'sc-morgan-3.ruler-binding');
+  pick(p.id,room.getPlayerView(p.id).pendingDecision!.candidates.slice(0,2));
+  grantState.cards.find(c => c.instanceId === ruler.instanceId)!.zone = 'skill';
   for(let round=1;round<=4;round++){
     const s=room.state;
-    advanceAbilityPhase(s,'advance',round);
+    const actualRound=round+1;
+    advanceAbilityPhase(s,'advance',actualRound);
     s.round.prioritySeat=p.seat;
     activate(p.id,MORGAN_AVALON_ABILITY);
     const fee=room.getPlayerView(p.id).pendingDecision;
     if(fee)pick(p.id,[fee.candidates.includes(MORGAN_ORDINARY_SEAL)?MORGAN_ORDINARY_SEAL:fee.candidates[0]!]);
-    advanceAbilityPhase(s,'action',round);
+    advanceAbilityPhase(s,'action',actualRound);
     s.round.prioritySeat=p.seat;
     s.battleResults=[];s.eventPlacements=[];s.currentSituationModifiers=[];
     for(const actor of s.players){
@@ -164,13 +176,6 @@ it.each([true,false])('the joined card can be the seventh actual removal (Morgan
       actor.mana=25;
     }
     initializeActionTurns(s);
-    if(round===1){
-      const ruler = seedPaidRulerPlay(s, p.id, 'servant.morgan.skill.sc-morgan-3');
-      activate(p.id,'sc-morgan-3.ruler-binding');
-      pick(p.id,room.getPlayerView(p.id).pendingDecision!.candidates.slice(0,2));
-      // Battle fixture fixes the exact removal/attacks separately, after issuing the seal.
-      s.cards.find(c => c.instanceId === ruler.instanceId)!.zone = 'skill';
-    }
     if(round<4)stage(p.id,normal.slice((round-1)*2,round*2).map(c=>c.instanceId));
     else{
       const finalNow=s.cards.find(c=>c.instanceId===final.instanceId)!;
@@ -185,7 +190,7 @@ it.each([true,false])('the joined card can be the seventh actual removal (Morgan
         .sort((a,b)=>Number(pack.cards[a.definitionId]?.cardFace.basePower)-Number(pack.cards[b.definitionId]?.cardFace.basePower))[0]!;
       stage(foe.id,[ts2.instanceId,partner.instanceId]);
     }
-    advanceAbilityPhase(s,'battle',round);
+    advanceAbilityPhase(s,'battle',actualRound);
     s.round.startingSeat=round===4&&!morganFirst?foe.seat:p.seat;
     s.round.prioritySeat=round===4?foe.seat:p.seat;
     if(round===4){

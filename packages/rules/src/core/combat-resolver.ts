@@ -1,3 +1,5 @@
+import { tokiomiBurnPower } from '../ability/interpreter';
+import { TOKIOMI_BURN_KEY } from '../ability/tokiomi-burn-contracts';
 import {rewardBlockSources} from '../ability/uolga-gravity-np';
 import { blankEarthIsCurrent, eventAffectsPlayer } from '../ability/alien-blank-earth';
 import { DIVINE_OCEAN, oceanGrantedPower } from '../ability/event-divine-ocean';
@@ -24,11 +26,12 @@ import { ALTERA_TEAR, alteraProtectsAttack, civilizationRuin, isAlteraTearCard }
 import { BATTLE_LOSS_WAIVER_TRIGGER, BATTLE_LOSS_WAIVER_RECEIPT, battleLossWaiverEventId, isBattleLossWaiverAbility } from '../ability/battle-loss-waiver';
 import { effectiveEventPlacementVp } from '../ability/event-challenge';
 import { collectBattleEventRewardFacts } from '../ability/event-printed-reward';
-import { LAST_LAUGH, POOL_BAR, SUMMER_ENMATEI, ORIGINAL_SERVANT_FACE_POWER, isActiveExactEvent, OCEAN_POWER_MARKER, oceanRankPower, oceanSoleWinnerAward, sleepEventAwards, SLEEP_EVENT_AWARD } from '../ability/event-reward-routing';
+import { LAST_LAUGH, POOL_BAR, SUMMER_ENMATEI, ORIGINAL_SERVANT_FACE_POWER, isActiveExactEvent, OCEAN_POWER_MARKER, VAST_OCEAN, oceanRankPower, oceanSoleWinnerAward, isOceanRankRewardValue, type OceanRankRewardFact, sleepEventAwards, SLEEP_EVENT_AWARD } from '../ability/event-reward-routing';
+import { oceanSoleWinnerVpComponentAmount, effectiveBattleEventPoolVp, eventPoolComponentAmount, lastLaughTextVpComponentAmount } from '../ability/event-reward-component-bonus';
 import { witchRankPower, WITCH_RANK_POWER } from '../ability/event-witch-rank';
 import { neutralEventPowerAdds, neutralEventOmitsTerrainPower, neutralEventUnoccupiedTerrainTotalPower, neutralEventAttackBaseRules, neutralEventNoActiveBasicPower, neutralEventVpLeaderGapPower } from '../ability/event-rule';
 import { isNativeEventPowerMirror } from '../ability/witch-paid-event-power';
-import { originalServantSkillFacePower, announceEventPlacementReveal, enterAlteraOrbitalStrike, captureChosenAttackPower, settleHalfPowerDefeats } from '../ability/interpreter';
+import { originalServantSkillFacePower, announceEventPlacementReveal, enterAlteraOrbitalStrike, captureChosenAttackPower, settleHalfPowerDefeats, settleRyougiVoidAtBattlePower } from '../ability/interpreter';
 import { BATTLE_CO_VICTORY_RULE, isPaidBattleCoVictory } from '../ability/battle-co-victory';
 import { protectedOpposingBattlefieldEvent } from '../ability/opponent-card-zone-protection';
 import { ishtarClaims, ishtarClaimSource, ISHTAR_NP, ISHTAR_CLAIM, ishtarMarker } from '../ability/ishtar-claim';
@@ -77,6 +80,8 @@ export interface CombatParticipantInput {
   cardFloorAdjustments?: number[];
   externalSkillEffects?: ExternalSkillEffect[];
   terrainSlotIndex?: number;
+  /** Physical origin of an ordinary participant in a merged battlefield. */
+  physicalTerrainField?: CombatResolutionInput['battlefieldId'];
   /** Physical terrain of the retained Alice token in this one battle, not another participant. */
   aliceTerrainField?: CombatResolutionInput['battlefieldId'];
 }
@@ -96,8 +101,7 @@ function getBattleVpReward(
 ): number {
   const eventVp = state.eventPlacements
     .filter((placement) => groupedAt(state,placement.locationId,battlefieldId))
-    .reduce((sum, placement) => sum+effectiveEventPlacementVp(placement)+
-      (!blankEarthIsCurrent(state)&&isClimaxRound(state)&&isActiveExactEvent(state,placement,LAST_LAUGH)?2:0),0);
+    .reduce((sum, placement) => sum+effectiveBattleEventPoolVp(state,placement),0);
   if (eventVp) return eventVp;
   return location?.vpRewardRules?.battle ?? (battlefieldId === "moon_holy_grail" ? 2 : 1);
 }
@@ -194,7 +198,7 @@ function getSituationBreakdowns(
     // Bind native-deck location metadata to its source; generic resolver replacements
     // must not inherit an earlier Session situation's restrictions.
     return rule.sourceId !== mode.situationPowerSourceId || !Array.isArray(locations) ||
-      locations.includes(total ? locationId : battlefieldId);
+      locations.includes(participant.physicalTerrainField ?? (total ? locationId : battlefieldId));
   });
   const rules = mapCombatModifierRulesByColorToken(rawRules, state.currentSituationColorToken);
   return getRuleBreakdowns("situation", rules, participant, shielded);
@@ -206,8 +210,12 @@ function getEventBreakdowns(
   participant: CombatParticipantInput,
   shielded?: ReadonlySet<string>,
   includeTotalModifiers = true,
+  oceanRankFacts?:OceanRankRewardFact[],
 ): AttackBoundBreakdown[] {
-  const placements = state.eventPlacements.filter((placement) => groupedAt(state,moonEventEffectLocation(state,placement.locationId),battlefieldId));
+  const placements = state.eventPlacements.filter((placement) => {
+    const eff = moonEventEffectLocation(state, placement.locationId);
+    return groupedAt(state, eff, battlefieldId);
+  });
 
   const modifiers: AttackBoundBreakdown[] = includeTotalModifiers ? oceanGrantedPower(state,participant.playerId).map(grant=>({
     source:'event',label:DIVINE_OCEAN.name,value:grant.value,
@@ -310,10 +318,20 @@ function getEventBreakdowns(
             const hasTerrain = rows.length>0 && fields.some(location=>
               assignedTerrainSlotIndex(state,location.id,participant.playerId)!==undefined ||
               phantomTerrainIndex(state,participant.playerId,location.id)!==undefined);
-            for (const {modifierId,amount} of [...(hasTerrain?[]:rows),...(hasBasic?[]:noBasic),...vpGap]) append({
-              source:'event',label:modifierId,value:amount,
-              payload:{kind:'modifier',sourceType:'event',sourceId:placement.eventCardId,targetTag:'total_power'},
-            });
+            for (const {modifierId,amount} of [...(hasTerrain?[]:rows),...(hasBasic?[]:noBasic),...vpGap]) {
+              append({
+                source:'event',label:modifierId,value:amount,
+                payload:{kind:'modifier',sourceType:'event',sourceId:placement.eventCardId,targetTag:'total_power'},
+              });
+              // Evidence belongs to the same physical event and rank snapshot as
+              // this real appended total-power row. Never store it in the row.
+              if(oceanRankFacts&&modifierId===OCEAN_POWER_MARKER&&placement.eventCardId===VAST_OCEAN&&
+                placement.ruleInstanceId&&isOceanRankRewardValue(amount)){
+                const reward=oceanSoleWinnerVpComponentAmount(state,placement,amount);
+                oceanRankFacts.push({playerId:participant.playerId,placementRuleInstanceId:placement.ruleInstanceId,
+                  rankValue:amount,bonus:reward===amount+1?1:0});
+              }
+            }
           }
         }
       }
@@ -333,8 +351,8 @@ function getEventBreakdowns(
         if (nativeLostbeltAttack) {
           if (placement.visibility.scope === 'public') for (const attack of live) {
             const tags=getEffectiveCardAttributes(state,attack.instanceId,battlefieldId);
-            const value=placement.eventCardId===ETERNAL_ICE_FLAME.id ? eternalIceFlameAttackBonus(state,controller.id,tags) :
-              creationDestructionAttackBonus(state,controller.id,attack.instanceId,tags);
+            const value=placement.eventCardId===ETERNAL_ICE_FLAME.id ? eternalIceFlameAttackBonus(state,controller.id,tags,placement) :
+              creationDestructionAttackBonus(state,controller.id,attack.instanceId,tags,placement);
             if (value) append({source:'event',label:placement.eventCardId,value,
               payload:{kind:'modifier',sourceType:'event',sourceId:placement.eventCardId,targetTag:'attack_card'},
               ...(shielded?.has(attack.instanceId) ? {attackInstanceId:attack.instanceId} : {})});
@@ -396,7 +414,7 @@ function getTerrainBreakdowns(
       state.eventPlacements.some(placement => !closed.includes(placement.locationId) &&
         groupedAt(state,moonEventEffectLocation(state,placement.locationId),battlefieldId) &&
         eventAffectsPlayer(state,placement,participant.playerId) && neutralEventOmitsTerrainPower(state,placement))) return [];
-  const terrainField = participant.aliceTerrainField ?? battlefieldId;
+  const terrainField = participant.aliceTerrainField ?? participant.physicalTerrainField ?? battlefieldId;
   const contribution = terrainContributionAt(state, terrainField, participant.playerId, participant.terrainSlotIndex ?? -1, !!participant.aliceTerrainField);
   if (!contribution) return [];
   if (contribution.slotIndex === -1) {
@@ -592,12 +610,12 @@ function bradamanteShieldedAttackIds(state: GameState, battlefieldId: CombatReso
 }
 
 function environmentPowerBreakdowns(state: GameState, battlefieldId: CombatResolutionInput['battlefieldId'],
-  participant: CombatParticipantInput, includeTotalModifiers = true): AttackBoundBreakdown[] {
+  participant: CombatParticipantInput, includeTotalModifiers = true, oceanRankFacts?:OceanRankRewardFact[]): AttackBoundBreakdown[] {
   const shielded = bradamanteShieldedAttackIds(state,battlefieldId,participant);
   const protectedIds = participant.attackCards?.filter(c=>alteraProtectsAttack(state,c.instanceId)).map(c=>c.instanceId) ?? [];
   const tagged = protectedIds.length ? new Set([...(shielded ?? []), ...protectedIds]) : shielded;
   const items = reverseSituationAndEventIfNeeded(state,battlefieldId,participant,
-    getSituationBreakdowns(state,participant,tagged,battlefieldId,includeTotalModifiers).concat(getEventBreakdowns(state,battlefieldId,participant,tagged,includeTotalModifiers)));
+    getSituationBreakdowns(state,participant,tagged,battlefieldId,includeTotalModifiers).concat(getEventBreakdowns(state,battlefieldId,participant,tagged,includeTotalModifiers,oceanRankFacts)));
   if (!tagged) return items;
   return items.filter(({value,attackInstanceId}) => !attackInstanceId ||
     !(value > 0 && shielded?.has(attackInstanceId) || value < 0 && protectedIds.includes(attackInstanceId)))
@@ -686,6 +704,8 @@ export function getTotalPowerBreakdowns(
       });
     }
   }
+  const burn=tokiomiBurnPower(state,participant.playerId);
+  if(burn)out.push({source:'skill',label:'燃烧',value:burn,payload:{kind:'modifier',sourceType:'skill',sourceId:TOKIOMI_BURN_KEY,targetTag:'total_power'}});
   let currentPower = out.reduce((total, modifier) => total + modifier.value, powerBeforeTotalModifiers);
   for (const setting of settings.sort((left, right) => left.order - right.order)) {
     if (blocksOpponentPowerReduction(state,participant.playerId,setting.controllerId,currentPower,setting.value)) continue;
@@ -704,9 +724,10 @@ function buildParticipantBreakdown(
   state: GameState,
   battlefieldId: CombatResolutionInput["battlefieldId"],
   participant: CombatParticipantInput,
+  oceanRankFacts?:OceanRankRewardFact[],
 ): BattleParticipantBreakdown {
   const blasphemer = ryuunosukeBlasphemerBattleEffects(state,battlefieldId,participant.playerId);
-  const resolvedModifiers = environmentPowerBreakdowns(state,battlefieldId,participant)
+  const resolvedModifiers = environmentPowerBreakdowns(state,battlefieldId,participant,true,oceanRankFacts)
     .concat(getLocationBreakdowns(state, battlefieldId, participant))
     .concat(getExternalSkillBreakdowns(participant))
     .concat(blasphemer.length ? [] : getTerrainBreakdowns(state, battlefieldId, participant));
@@ -1048,6 +1069,7 @@ function buildBattleResultFromRanked(
   participants: CombatParticipantInput[],
   presenceConcealmentDefeatedPlayerIds: string[] = [],
   preBattleDefeatedPlayerIds: string[] = [],
+  oceanRankFacts:readonly OceanRankRewardFact[]=[],
 ): GameState["battleResults"][number] | null {
   if (!ranked.length) return null;
   const location = getLocationById(state.map, state.locationConfig, battlefieldId);
@@ -1093,12 +1115,14 @@ function buildBattleResultFromRanked(
     ? collectBattleEventRewardFacts(state, battlefieldId).flatMap(({ printed }) =>
       printed.kind === 'fixed' ? [printed.value] : [])
     : undefined;
-  const hasCompetitionReward = ranked.length > 1 &&
-    location?.rewardHooks.includes("competition_rewards") === true &&
-    typeof location.vpRewardRules?.competition === "number";
+  const printedCompetitionVp = groupedBattlefieldMembers(state,battlefieldId).reduce((sum,field)=>{
+    const member=getLocationById(state.map,state.locationConfig,field);
+    return sum+(member?.rewardHooks.includes('competition_rewards') && typeof member.vpRewardRules?.competition==='number' ? member.vpRewardRules.competition : 0);
+  },0);
   const situation = domestic ? situationById.get(state.currentSituationCardId ?? '') : undefined;
   if(domestic && !situation) throw new Error('Taiga workshop requires a current known situation');
-  const competitionVpPool = domestic ? (ranked.length>1 ? situation!.mana : 0) : hasCompetitionReward ? location!.vpRewardRules!.competition! : 0;
+  // C.C.C. shares one participant roster and score settlement, combining both printed pools.
+  const competitionVpPool = ranked.length>1 ? (domestic ? situation!.mana : printedCompetitionVp) : 0;
   const hasLocationReward = location?.rewardHooks.includes("location_rewards") === true &&
     typeof location.vpRewardRules?.location === "number";
   const locationVpPool = hasLocationReward ? location!.vpRewardRules!.location! : 0;
@@ -1111,7 +1135,7 @@ function buildBattleResultFromRanked(
   // Preserve the existing competition allocation, including its rounding, for all winners.
   const competitionVpPerWinner=fullRewardEach?competitionVpPool:Math.max(0,originalBaseVp-eventShare);
   const whiteout=blankEarthIsCurrent(state);
-  const sleep=domestic||whiteout?{removedFromPool:0,awards:[]}:sleepEventAwards(state,battlefieldId,winnerPlayerIds);
+  const sleep=domestic||whiteout?{removedFromPool:0,awards:[]}:sleepEventAwards(state,battlefieldId,winnerPlayerIds,undefined,p=>eventPoolComponentAmount(state,p));
   const ordinaryEventPool=Math.max(0,eventVpPool-sleep.removedFromPool);
   const vpReward=fullRewardEach?ordinaryEventPool:splitVpPoolPerWinner(ordinaryEventPool,winnerPlayerIds.length);
   // The fallback battle award is not an event card. A normal Last Laugh climax
@@ -1120,7 +1144,10 @@ function buildBattleResultFromRanked(
   const embargoed=new Set(paidSources.length ? winnerPlayerIds.filter(id=>paidSources.some(owner=>
     !isProtectedFromOpponentEffects(state,id,owner,battlefieldId))) : []);
   const eventPrintInPool=embargoed.size?state.eventPlacements.filter(p=>groupedAt(state,p.locationId,battlefieldId))
-    .reduce((sum,p)=>sum+Math.max(0,p.victoryPoints??0),0):0;
+    .reduce((sum,p)=>sum+Math.max(0,p.victoryPoints??0)+
+      // Only the new effective printed-pool increment shares the embargo.
+      // Keep pre-existing challenge and independent text semantics unchanged.
+      (eventPoolComponentAmount(state,p)-effectiveEventPlacementVp(p)),0):0;
   const keptPool=Math.max(0,ordinaryEventPool-Math.max(0,eventPrintInPool-sleep.removedFromPool));
   const payableVp=fullRewardEach?keptPool:splitVpPoolPerWinner(keptPool,winnerPlayerIds.length);
   const protectedShares:VpAdjustment[]=vpReward>payableVp?winnerPlayerIds.filter(id=>!embargoed.has(id)).map(playerId=>({
@@ -1141,7 +1168,8 @@ function buildBattleResultFromRanked(
     ? state.eventPlacements.flatMap(placement => {
         if (!groupedAt(state,placement.locationId,battlefieldId) || !isActiveExactEvent(state,placement,LAST_LAUGH)) return [];
         const recipients=winnerPlayerIds.filter(id=>eventAffectsPlayer(state,placement,id));
-        const delta=fullRewardEach?2:splitVpPoolPerWinner(2,recipients.length);
+        const textAward=lastLaughTextVpComponentAmount(state,placement);
+        const delta=fullRewardEach?textAward:splitVpPoolPerWinner(textAward,recipients.length);
         return recipients.map(playerId=>({playerId,delta,source:'battle_vp' as const,label:LAST_LAUGH+'.climax_bonus'}));
       })
     : [];
@@ -1149,7 +1177,7 @@ function buildBattleResultFromRanked(
     // Keep every winner's printed baseline; only an eligible recipient may receive
     // this card ability's difference against that baseline, without reallocating
     // any immune winner's ordinary share.
-    const affected=sleepEventAwards(state,battlefieldId,winnerPlayerIds,playerId);
+    const affected=sleepEventAwards(state,battlefieldId,winnerPlayerIds,playerId,p=>eventPoolComponentAmount(state,p));
     if (!affected.removedFromPool) return [];
     const remaining=Math.max(0,eventVpPool-affected.removedFromPool);
     const affectedBase=fullRewardEach?remaining:splitVpPoolPerWinner(remaining,winnerPlayerIds.length);
@@ -1157,7 +1185,7 @@ function buildBattleResultFromRanked(
     const delta=affectedBase+granted-vpReward;
     return delta ? [{playerId,delta,source:'battle_vp' as const,label:SLEEP_EVENT_AWARD}] : [];
   });
-  const vpAdjustments = [...protectedShares,...lastLaughAbilityAwards,...sleep.awards.filter(a=>!embargoed.has(a.playerId)),...whiteoutSleepAwards.filter(a=>!embargoed.has(a.playerId)),...(defaultVpAdjustments ?? []).filter(row => row.source !== "competition_vp" || !danHonorSuppresses(state, row.playerId, battlefieldId)), ...remoteOperationVpAdjustment,...oceanSoleWinnerAward(winnerPlayerIds,challenger?[challenger.breakdown,...ranked]:ranked)];
+  const vpAdjustments = [...protectedShares,...lastLaughAbilityAwards,...sleep.awards.filter(a=>!embargoed.has(a.playerId)),...whiteoutSleepAwards.filter(a=>!embargoed.has(a.playerId)),...(defaultVpAdjustments ?? []).filter(row => row.source !== "competition_vp" || !danHonorSuppresses(state, row.playerId, battlefieldId)), ...remoteOperationVpAdjustment,...oceanSoleWinnerAward(winnerPlayerIds,challenger?[challenger.breakdown,...ranked]:ranked,oceanRankFacts)];
   // A3: immunity to assigned 【败北】 does not suppress ordinary battle-loss facts.
 
   return {
@@ -1250,7 +1278,9 @@ export function deriveGroupedBattleParticipantsFromState(
   return rows.flatMap(({field,row}) => {
     const primary = state.players.find(p => p.id === row.playerId)?.locationId;
     const phantom = alicePhantom(state,row.playerId);
-    if (!primary || !phantom || !members.includes(primary) || !members.includes(phantom.location)) return [row];
+    if (!primary || !phantom || !members.includes(primary) || !members.includes(phantom.location)) {
+      return [field === battle ? row : {...row,physicalTerrainField:field}];
+    }
     if (field !== primary) return [];
     // One opponent roster and one reward; each candidate retains its authored, physical-position inputs.
     const phantomRow = rows.find(entry => entry.field === phantom.location && entry.row.playerId === row.playerId)?.row;
@@ -1258,7 +1288,7 @@ export function deriveGroupedBattleParticipantsFromState(
     const candidate = (base: CombatParticipantInput, location: CombatResolutionInput['battlefieldId'],
       slot: number | undefined): CombatParticipantInput => {
       const { terrainSlotIndex: _previousSlot, ...rest } = base;
-      return { ...rest, aliceTerrainField: location, ...(slot === undefined ? {} : { terrainSlotIndex: slot }) };
+      return { ...rest, aliceTerrainField: location, physicalTerrainField: location, ...(slot === undefined ? {} : { terrainSlotIndex: slot }) };
     };
     const body = candidate(row, primary, assignedTerrainSlotIndex(state,primary,row.playerId));
     const other = candidate(phantomRow, phantom.location, phantomTerrainIndex(state,row.playerId,phantom.location));
@@ -1267,8 +1297,8 @@ export function deriveGroupedBattleParticipantsFromState(
 }
 
 function rankBattlePower(state:GameState,battlefieldId:CombatResolutionInput['battlefieldId'],
-  participants:CombatParticipantInput[],weakness:Record<string,string[]>) {
-  return participants.map(p=>applyWeaknessTotal(buildParticipantBreakdown(state,battlefieldId,p),weakness))
+  participants:CombatParticipantInput[],weakness:Record<string,string[]>,oceanRankFacts?:OceanRankRewardFact[]) {
+  return participants.map(p=>applyWeaknessTotal(buildParticipantBreakdown(state,battlefieldId,p,oceanRankFacts),weakness))
     .sort((left,right)=>right.effectivePower-left.effectivePower);
 }
 
@@ -1386,6 +1416,8 @@ export function resolveBattlefield(
     const matchingPendingPreBattle = allPendingPreBattle.filter((entry) =>
       entry.round === state.round.roundNumber && entry.battlefieldId === input.battlefieldId);
     const participantIds = new Set(participants.map((participant) => participant.playerId));
+    settleRyougiVoidAtBattlePower(state,input.battlefieldId,participantIds);
+    if (state.abilityRuntime?.responseWindows.length || state.abilityRuntime?.pendingDecision || state.abilityRuntime?.hostRequests.length) return {nextState:state,appliedLogEntries:[]};
     assignPreBattleDefeats(state,matchingPendingPreBattle,participantIds);
     const preBattleTargets = [...new Set([
       ...matchingPendingPreBattle.flatMap((entry) => applicablePreBattleDefeatTargets(state, entry)),
@@ -1454,7 +1486,8 @@ export function resolveBattlefield(
     finishOkitaWeakness(nextState,input.battlefieldId,weakness.byPlayer);
     return { nextState, appliedLogEntries: [`return_silence:${input.battlefieldId}`] };
   }
-  const ranked = rankBattlePower(state,input.battlefieldId,participants,weakness.byPlayer);
+  const oceanRankFacts:OceanRankRewardFact[]=[];
+  const ranked = rankBattlePower(state,input.battlefieldId,participants,weakness.byPlayer,oceanRankFacts);
   const resultId = `battle-result:${state.round.roundNumber}:${input.battlefieldId}`;
   const powerEventId = `battle-power:${state.round.roundNumber}:${input.battlefieldId}`;
   let settlementState = state;
@@ -1516,6 +1549,8 @@ export function resolveBattlefield(
   const matchingPendingPreBattle = allPendingPreBattle.filter((entry) =>
     entry.round === settlementState.round.roundNumber && entry.battlefieldId === input.battlefieldId);
   const participantIds = new Set(ranked.map((participant) => participant.playerId));
+  settleRyougiVoidAtBattlePower(settlementState,input.battlefieldId,participantIds);
+  if (settlementState.abilityRuntime?.responseWindows.length || settlementState.abilityRuntime?.pendingDecision || settlementState.abilityRuntime?.hostRequests.length) return {nextState:settlementState,appliedLogEntries:[]};
   assignPreBattleDefeats(settlementState,matchingPendingPreBattle,participantIds);
   const preBattleTargets = [...new Set([
       ...matchingPendingPreBattle.flatMap((entry) => applicablePreBattleDefeatTargets(settlementState, entry)),
@@ -1528,7 +1563,7 @@ export function resolveBattlefield(
   const defeatedPreBattleTargets = preBattleTargets.filter((playerId) => !ignoredPreBattleTargets.includes(playerId));
 
   const battleResult = buildBattleResultFromRanked(
-    settlementState, input.battlefieldId, ranked, participants, defeatedPresenceTargets, defeatedPreBattleTargets);
+    settlementState, input.battlefieldId, ranked, participants, defeatedPresenceTargets, defeatedPreBattleTargets,oceanRankFacts);
   if (battleResult && offerBattleLossWaivers(settlementState, battleResult)) {
     return { nextState: settlementState, appliedLogEntries: [] };
   }

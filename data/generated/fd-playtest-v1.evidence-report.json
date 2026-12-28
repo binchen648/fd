@@ -2,8 +2,8 @@
   "schemaVersion": "fd-playtest-evidence-report-v1",
   "packId": "fd-playtest-v1",
   "summary": {
-    "masters": 36,
-    "servants": 102,
+    "masters": 40,
+    "servants": 103,
     "events": 80,
     "blockingIssues": 0
   },
@@ -3320,6 +3320,139 @@
       ]
     },
     {
+      "entityId": "master.kuzuki",
+      "displayName": "葛木宗一郎",
+      "entityKind": "master",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/葛木宗一郎.htm",
+      "imagePath": "chm-extract/图包/ScreenShot_2025-10-29_214201_649.png",
+      "imageIndex": 0,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
+      "entityId": "master.kuzuki.deck.snake",
+      "displayName": "蛇",
+      "entityKind": "generated",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/葛木宗一郎.htm",
+      "imagePath": "chm-extract/图包/ScreenShot_2025-10-29_214208_537.png",
+      "imageIndex": 1,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
+      "entityId": "master.kuzuki.overview",
+      "displayName": "葛木宗一郎",
+      "entityKind": "master_overview",
+      "capabilityStatus": "FULL",
+      "htmPath": "chm-extract/葛木宗一郎.htm",
+      "imagePath": "chm-extract/图包/ScreenShot_2025-10-29_214201_649.png",
+      "imageIndex": 0,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
+      "entityId": "master.kuzuki.skill.ascension",
+      "displayName": "完美呼吸",
+      "entityKind": "master_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/葛木宗一郎.htm",
+      "imagePath": "chm-extract/图包/ScreenShot_2025-10-29_214217_432.png",
+      "imageIndex": 3,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
+      "entityId": "master.kuzuki.skill.assassination",
+      "displayName": "暗杀术",
+      "entityKind": "master_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/葛木宗一郎.htm",
+      "imagePath": "chm-extract/图包/ScreenShot_2025-10-29_214201_649.png",
+      "imageIndex": 0,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
+      "entityId": "master.kuzuki.skill.outsider",
+      "displayName": "局外人",
+      "entityKind": "master_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/葛木宗一郎.htm",
+      "imagePath": "chm-extract/图包/ScreenShot_2025-10-29_214201_649.png",
+      "imageIndex": 0,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
+      "entityId": "master.leonardo",
+      "displayName": "雷欧纳多·比斯塔里奥·哈维",
+      "entityKind": "master",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/雷欧纳多·比斯塔里奥·哈维.htm",
+      "imagePath": "apps/client/public/assets/fd/real/chm-used/masters/master-leonardo/00.png",
+      "imageIndex": 0,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "master.leonardo.command-spell",
+      "displayName": "令咒",
+      "entityKind": "command_spell",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/雷欧纳多·比斯塔里奥·哈维.htm",
+      "imagePath": "apps/client/public/assets/fd/real/chm-used/masters/master-leonardo/02.png",
+      "imageIndex": 2,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "master.leonardo.overview",
+      "displayName": "雷欧纳多·比斯塔里奥·哈维",
+      "entityKind": "master_overview",
+      "capabilityStatus": "FULL",
+      "htmPath": "chm-extract/雷欧纳多·比斯塔里奥·哈维.htm",
+      "imagePath": "apps/client/public/assets/fd/real/chm-used/masters/master-leonardo/00.png",
+      "imageIndex": 0,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "master.leonardo.skill.ascension",
+      "displayName": "最终审判",
+      "entityKind": "master_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/雷欧纳多·比斯塔里奥·哈维.htm",
+      "imagePath": "apps/client/public/assets/fd/real/chm-used/masters/master-leonardo/02.png",
+      "imageIndex": 3,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "master.leonardo.skill.s1",
+      "displayName": "生而为王",
+      "entityKind": "master_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/雷欧纳多·比斯塔里奥·哈维.htm",
+      "imagePath": "apps/client/public/assets/fd/real/chm-used/masters/master-leonardo/01.png",
+      "imageIndex": 1,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
       "entityId": "master.maiya",
       "displayName": "久宇舞弥",
       "entityKind": "master",
@@ -3825,6 +3958,105 @@
       "issueCodes": [
         "SOURCE_ASSET_UNVERIFIED"
       ]
+    },
+    {
+      "entityId": "master.shiki-ryougi",
+      "displayName": "两仪式",
+      "entityKind": "master",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/两仪式.htm",
+      "imagePath": "apps/client/public/assets/fd/real/chm-used/masters/master-shiki-ryougi/00.png",
+      "imageIndex": 0,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "master.shiki-ryougi.command-spell",
+      "displayName": "令咒",
+      "entityKind": "command_spell",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/两仪式.htm",
+      "imagePath": "apps/client/public/assets/fd/real/chm-used/masters/master-shiki-ryougi/03.png",
+      "imageIndex": 7,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "master.shiki-ryougi.overview",
+      "displayName": "两仪式",
+      "entityKind": "master_overview",
+      "capabilityStatus": "FULL",
+      "htmPath": "chm-extract/两仪式.htm",
+      "imagePath": "apps/client/public/assets/fd/real/chm-used/masters/master-shiki-ryougi/00.png",
+      "imageIndex": 0,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "master.shiki-ryougi.skill.ascension",
+      "displayName": "空之境界",
+      "entityKind": "master_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/两仪式.htm",
+      "imagePath": "apps/client/public/assets/fd/real/chm-used/masters/master-shiki-ryougi/03.png",
+      "imageIndex": 6,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "master.shiki-ryougi.skill.s1",
+      "displayName": "死线",
+      "entityKind": "master_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/两仪式.htm",
+      "imagePath": "apps/client/public/assets/fd/real/chm-used/masters/master-shiki-ryougi/00.png",
+      "imageIndex": 1,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "master.shiki-ryougi.skill.s1a",
+      "displayName": "欠损",
+      "entityKind": "master_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/两仪式.htm",
+      "imagePath": "apps/client/public/assets/fd/real/chm-used/masters/master-shiki-ryougi/00.png",
+      "imageIndex": 2,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "master.shiki-ryougi.skill.s1b",
+      "displayName": "虚无",
+      "entityKind": "master_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/两仪式.htm",
+      "imagePath": "apps/client/public/assets/fd/real/chm-used/masters/master-shiki-ryougi/01.png",
+      "imageIndex": 3,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "master.shiki-ryougi.skill.s2",
+      "displayName": "生・切断",
+      "entityKind": "master_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/两仪式.htm",
+      "imagePath": "apps/client/public/assets/fd/real/chm-used/masters/master-shiki-ryougi/02.png",
+      "imageIndex": 4,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "master.shiki-ryougi.skill.s3",
+      "displayName": "死・紧握",
+      "entityKind": "master_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/两仪式.htm",
+      "imagePath": "apps/client/public/assets/fd/real/chm-used/masters/master-shiki-ryougi/04.png",
+      "imageIndex": 5,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
     },
     {
       "entityId": "master.shinji",
@@ -4489,6 +4721,127 @@
       "htmPath": "chm-extract/藤村大河.htm",
       "imagePath": "apps/client/public/assets/fd/real/chm-used/masters/master-taiga/00.png",
       "imageIndex": 2,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "master.tokiomi",
+      "displayName": "远坂时臣",
+      "entityKind": "master",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/远坂时臣.htm",
+      "imagePath": "apps/client/public/assets/fd/real/chm-used/masters/master-tokiomi/00.png",
+      "imageIndex": 0,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "master.tokiomi.command-spell",
+      "displayName": "令咒",
+      "entityKind": "command_spell",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/远坂时臣.htm",
+      "imagePath": "apps/client/public/assets/fd/real/chm-used/masters/master-tokiomi/07.png",
+      "imageIndex": 8,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "master.tokiomi.overview",
+      "displayName": "远坂时臣",
+      "entityKind": "master_overview",
+      "capabilityStatus": "FULL",
+      "htmPath": "chm-extract/远坂时臣.htm",
+      "imagePath": "apps/client/public/assets/fd/real/chm-used/masters/master-tokiomi/00.png",
+      "imageIndex": 0,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "master.tokiomi.skill.ascension",
+      "displayName": "赫须绅士的令印",
+      "entityKind": "master_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/远坂时臣.htm",
+      "imagePath": "apps/client/public/assets/fd/real/chm-used/masters/master-tokiomi/07.png",
+      "imageIndex": 9,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "master.tokiomi.skill.elementalist",
+      "displayName": "元素使",
+      "entityKind": "master_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/远坂时臣.htm",
+      "imagePath": "apps/client/public/assets/fd/real/chm-used/masters/master-tokiomi/00.png",
+      "imageIndex": 1,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "master.tokiomi.skill.fire-blast",
+      "displayName": "火炎弹",
+      "entityKind": "master_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/远坂时臣.htm",
+      "imagePath": "apps/client/public/assets/fd/real/chm-used/masters/master-tokiomi/02.png",
+      "imageIndex": 3,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "master.tokiomi.skill.teacher",
+      "displayName": "粗心导师",
+      "entityKind": "master_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/远坂时臣.htm",
+      "imagePath": "apps/client/public/assets/fd/real/chm-used/masters/master-tokiomi/01.png",
+      "imageIndex": 2,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "master.tokiomi.tool.gem",
+      "displayName": "宝石",
+      "entityKind": "master_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/远坂时臣.htm",
+      "imagePath": "apps/client/public/assets/fd/real/chm-used/masters/master-tokiomi/05.png",
+      "imageIndex": 6,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "master.tokiomi.tool.grimoire",
+      "displayName": "魔导书",
+      "entityKind": "master_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/远坂时臣.htm",
+      "imagePath": "apps/client/public/assets/fd/real/chm-used/masters/master-tokiomi/04.png",
+      "imageIndex": 5,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "master.tokiomi.tool.mana-meter",
+      "displayName": "魔力计",
+      "entityKind": "master_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/远坂时臣.htm",
+      "imagePath": "apps/client/public/assets/fd/real/chm-used/masters/master-tokiomi/06.png",
+      "imageIndex": 7,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "master.tokiomi.tool.silver-sword",
+      "displayName": "水银剑",
+      "entityKind": "master_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/远坂时臣.htm",
+      "imagePath": "apps/client/public/assets/fd/real/chm-used/masters/master-tokiomi/03.png",
+      "imageIndex": 4,
       "reviewedAgainstImage": true,
       "issueCodes": []
     },
@@ -5861,6 +6214,84 @@
       "htmPath": "chm-extract/巴格斯特.htm",
       "imagePath": "chm-extract/图包/ScreenShot_2025-10-31_212704_165.png",
       "imageIndex": 2,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
+      "entityId": "servant.bb",
+      "displayName": "B.B.",
+      "entityKind": "servant",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/B.B..htm",
+      "imagePath": "chm-extract/图包/ScreenShot_2025-11-02_123054_861.png",
+      "imageIndex": 0,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
+      "entityId": "servant.bb.deck.x-mooncancer",
+      "displayName": "月之癌",
+      "entityKind": "generated",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/B.B..htm",
+      "imagePath": "chm-extract/图包/ScreenShot_2025-11-02_123050_005.png",
+      "imageIndex": 4,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
+      "entityId": "servant.bb.overview",
+      "displayName": "B.B.",
+      "entityKind": "servant_overview",
+      "capabilityStatus": "FULL",
+      "htmPath": "chm-extract/B.B..htm",
+      "imagePath": "chm-extract/图包/ScreenShot_2025-11-02_123054_861.png",
+      "imageIndex": 0,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
+      "entityId": "servant.bb.skill.sc-bb-1",
+      "displayName": "权限访问",
+      "entityKind": "servant_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/B.B..htm",
+      "imagePath": "chm-extract/图包/ScreenShot_2025-11-02_123108_893.png",
+      "imageIndex": 1,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
+      "entityId": "servant.bb.skill.sc-bb-2",
+      "displayName": "B.B.老虎机",
+      "entityKind": "servant_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/B.B..htm",
+      "imagePath": "chm-extract/图包/ScreenShot_2025-11-02_123104_173.png",
+      "imageIndex": 2,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
+      "entityId": "servant.bb.skill.sc-bb-3",
+      "displayName": "C.C.C.",
+      "entityKind": "servant_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/B.B..htm",
+      "imagePath": "chm-extract/图包/ScreenShot_2025-11-02_123059_477.png",
+      "imageIndex": 3,
       "reviewedAgainstImage": true,
       "issueCodes": [
         "SOURCE_ASSET_UNVERIFIED"
@@ -12965,6 +13396,48 @@
     },
     {
       "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "master.kuzuki source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-10-29_214201_649.png",
+      "entityId": "master.kuzuki",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "master.kuzuki.deck.snake source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-10-29_214208_537.png",
+      "entityId": "master.kuzuki.deck.snake",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "master.kuzuki.overview source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-10-29_214201_649.png",
+      "entityId": "master.kuzuki.overview",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "master.kuzuki.skill.ascension source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-10-29_214217_432.png",
+      "entityId": "master.kuzuki.skill.ascension",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "master.kuzuki.skill.assassination source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-10-29_214201_649.png",
+      "entityId": "master.kuzuki.skill.assassination",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "master.kuzuki.skill.outsider source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-10-29_214201_649.png",
+      "entityId": "master.kuzuki.skill.outsider",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
       "message": "master.maiya source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-10-29_230925_200.png",
       "entityId": "master.maiya",
       "field": "source.imagePath",
@@ -14213,6 +14686,48 @@
       "code": "SOURCE_ASSET_UNVERIFIED",
       "message": "servant.barghest.skill.sc-barghest-3 source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-10-31_212704_165.png",
       "entityId": "servant.barghest.skill.sc-barghest-3",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "servant.bb source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-11-02_123054_861.png",
+      "entityId": "servant.bb",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "servant.bb.deck.x-mooncancer source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-11-02_123050_005.png",
+      "entityId": "servant.bb.deck.x-mooncancer",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "servant.bb.overview source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-11-02_123054_861.png",
+      "entityId": "servant.bb.overview",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "servant.bb.skill.sc-bb-1 source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-11-02_123108_893.png",
+      "entityId": "servant.bb.skill.sc-bb-1",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "servant.bb.skill.sc-bb-2 source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-11-02_123104_173.png",
+      "entityId": "servant.bb.skill.sc-bb-2",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "servant.bb.skill.sc-bb-3 source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-11-02_123059_477.png",
+      "entityId": "servant.bb.skill.sc-bb-3",
       "field": "source.imagePath",
       "blocking": false
     },

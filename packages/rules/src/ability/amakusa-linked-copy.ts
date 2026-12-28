@@ -1,6 +1,9 @@
 import { doEventsOfType, doHasProcessedEvent } from '../do-incremental-capture';
 import type { GameState } from '../schema/game';
-import type { AuthoringAbility, EffectContext, SafeEvent } from './types';
+import type { AuthoringAbility, AuthoringCard, EffectContext, SafeEvent } from './types';
+import type { CardInstance } from '../schema/card';
+import { isRedSkillCard } from './skill-copy-stance';
+import { isRulerSealBindingSemantic } from './ruler-seal';
 
 const root = 'master.amakusa';
 const relation = 'amakusa.vassal';
@@ -68,9 +71,46 @@ function markMember(s:GameState,id:string,seat:number){const b=bag(s,id,true);b[
 function source(s:GameState,ctx:EffectContext,a:AuthoringAbility){
   const c=s.cards.find(x=>x.instanceId===ctx.sourceCardId);
   const p=activePlayers(s).find(x=>x.id===ctx.controllerId);
-  return c&&p?.masterCardId===root&&c.ownerPlayerId===p.id&&c.controllerPlayerId===p.id&&c.zone==='skill'&&acceptsAmakusaLinkedShape(c.definitionId,a)?p:undefined;
+  return c&&p?.masterCardId===root&&c.ownerPlayerId===p.id&&c.controllerPlayerId===p.id&&c.zone==='skill'&&
+    !c.generatedBy&&c.instanceId===p.id+'-'+c.definitionId&&acceptsAmakusaLinkedShape(c.definitionId,a)?p:undefined;
 }
 function seals(p:GameState['players'][number]) {return Number((p as {commandSpells?:number}).commandSpells??3);}
+/** Shared printed red-back classification, with explicit whole-card copy prohibition. */
+function redCopyDefinition(def:AuthoringCard|undefined):def is AuthoringCard {
+  return isRedSkillCard(def)&&def.mode==='automatic'&&def.abilities.every(a=>a.execution.mode==='automatic'&&!isRulerSealBindingSemantic(a));
+}
+/** Historical identity only: live membership, face and zone are checked when selecting,
+ * never again when restoring an already committed copy. Native skill supply uses the
+ * engine's existing creation/replacement receipts; a copy-specific receipt cannot
+ * be recycled as authority for another original. */
+function originalRedSkill(s:GameState,original:CardInstance,ownerId:string):boolean {
+  const r=s.abilityRuntime;
+  const def=r?.pack.cards[original.definitionId];
+  if(!r||!redCopyDefinition(def)||original.ownerPlayerId!==ownerId||r.cardState[original.instanceId]?.temporaryAttack)return false;
+  if(!original.generatedBy)return original.instanceId===ownerId+'-'+def.id;
+  const provider=s.cards.find(c=>c.instanceId===original.generatedBy&&c.ownerPlayerId===ownerId);
+  if(!provider||r.cardState[provider.instanceId]?.temporaryAttack)return false;
+  const parent=r.pack.cards[provider.definitionId];
+  if(!parent)return false;
+  if(/^servant-replace-skill-[1-9][0-9]*$/.test(original.instanceId)) {
+    const supplies=(value:unknown):boolean=>{
+      if(Array.isArray(value))return value.some(supplies);
+      if(!value||typeof value!=='object')return false;
+      const node=value as Record<string,unknown>;
+      return (node.type==='replace_controller_servant'&&Array.isArray(node.skillCardIds)&&node.skillCardIds.includes(def.id))||Object.values(node).some(supplies);
+    };
+    return doEventsOfType(r.events,'servant_replaced').some(e=>e.type==='servant_replaced'&&e.playerId===ownerId&&e.sourceCardId===provider.instanceId&&parent.abilities.some(a=>a.id===e.abilityId&&supplies(a.effects)));
+  }
+  const receipts=r.events.filter(e=>e.cardInstanceId===original.instanceId&&
+    (e.type==='card_created'||(e.type==='visual_card_transition_committed'&&e.details?.transitionKind==='generate')));
+  // One authoritative creation receipt, optionally paired with its distinct visual
+  // generate receipt (Gravity Circle emits both). No duplicate or mismatched type,
+  // provider, actor, ability, destination or physical instance is evidence.
+  if(!receipts.length||receipts.length>2||new Set(receipts.map(e=>e.type)).size!==receipts.length)return false;
+  return receipts.every(e=>e.sourceCardId===provider.instanceId&&e.playerId===ownerId&&e.toZone==='skill'&&
+    e.abilityId===receipts[0]!.abilityId&&parent.abilities.some(a=>a.id===e.abilityId)&&
+    (e.type==='card_created'?e.movedCount===1:e.fromZone==='outside_game'));
+}
 export function amakusaLinkedCandidates(s:GameState,ctx:EffectContext,a:AuthoringAbility,faceup:(id:string)=>boolean):string[]{
   const p=source(s,ctx,a);
   if(!p||bag(s,p.id)[leader]!==p.seat)return [];
@@ -82,7 +122,9 @@ export function amakusaLinkedCandidates(s:GameState,ctx:EffectContext,a:Authorin
     const def=s.abilityRuntime!.pack.cards[c.definitionId];
     const owner=s.players.find(x=>x.id===c.ownerPlayerId);
     return members.includes(c.ownerPlayerId)&&c.ownerPlayerId===c.controllerPlayerId&&c.zone==='skill'&&
-      def?.cardType==='servant_skill'&&'ownerId' in def&&def.ownerId===owner?.servantCardId&&faceup(c.instanceId);
+      originalRedSkill(s,c,c.ownerPlayerId)&&!!def&&'ownerId' in def&&typeof def.ownerId==='string'&&
+      (s.abilityRuntime!.pack.characters?.[def.ownerId]?.kind==='master'?def.ownerId===owner?.masterCardId:
+        s.abilityRuntime!.pack.characters?.[def.ownerId]?.kind==='servant'&&def.ownerId===owner?.servantCardId)&&faceup(c.instanceId);
   }).map(c=>c.instanceId).sort();
 }
 export function canRunAmakusaLinked(s:GameState,ctx:EffectContext,a:AuthoringAbility,faceup:(id:string)=>boolean):boolean{
@@ -143,8 +185,32 @@ function validPair(s:GameState,e:SafeEvent){
   return !!physical&&!!original&&!!provider&&!!p&&p.masterCardId===root&&e.abilityId===copy&&
     physical.instanceId.startsWith(copyPrefix)&&physical.definitionId===original.definitionId&&
     physical.generatedBy===provider.instanceId&&physical.ownerPlayerId===p.id&&physical.controllerPlayerId===p.id&&
-    provider.definitionId===root+'.skill.s1a'&&provider.ownerPlayerId===p.id&&provider.controllerPlayerId===p.id&&
-    original.ownerPlayerId===e.details?.owner&&def?.cardType==='servant_skill';
+    provider.definitionId===root+'.skill.s1a'&&provider.ownerPlayerId===p.id&&provider.controllerPlayerId===p.id&&!provider.generatedBy&&provider.instanceId===p.id+'-'+provider.definitionId&&
+    original.ownerPlayerId===e.details?.owner&&redCopyDefinition(def)&&originalRedSkill(s,original,e.details.owner);
+}
+/** A historical copied-source witness, independent of whether the copied card
+ * is currently active or has already expired. Do not treat the instance prefix
+ * or the current relationship as authority for a past successful use. */
+export function isHistoricalAmakusaCopiedSource(s:GameState,actor:string,sourceId:string,definitionId:string,round:number,beforeIndex:number):boolean{
+  const r=s.abilityRuntime;
+  if(!r||!sourceId.startsWith(copyPrefix))return false;
+  const created=doEventsOfType(r.events,pairType).filter(e=>e.type===pairType&&e.cardInstanceId===sourceId);
+  const consumed=doEventsOfType(r.events,usedType).filter(e=>e.type===usedType&&e.sourceCardId===sourceId);
+  const pair=created[0],use=consumed[0];
+  if(created.length!==1||consumed.length!==1||!pair||!use||!validPair(s,pair)||pair.playerId!==actor||
+    pair.visibility!==actor||pair.details?.round!==String(round)||use.playerId!==actor||use.abilityId!==copy||
+    use.cardInstanceId!==pair.details.original||use.details?.round!==String(round)||
+    !eq(Object.keys(pair).sort(),['type','playerId','sourceCardId','abilityId','cardInstanceId','visibility','details'].sort())||
+    !eq(Object.keys(pair.details).sort(),['original','owner','round'].sort())||
+    !eq(Object.keys(use).sort(),['type','playerId','sourceCardId','abilityId','cardInstanceId','details'].sort())||
+    !eq(Object.keys(use.details).sort(),['round']))return false;
+  const physical=s.cards.find(c=>c.instanceId===sourceId),original=s.cards.find(c=>c.instanceId===pair.details!.original);
+  const originalOwner=s.players.find(p=>p.id===pair.details!.owner),provider=s.cards.find(c=>c.instanceId===pair.sourceCardId);
+  const def=r.pack.cards[definitionId];
+  const createdIndex=r.events.indexOf(pair),usedIndex=r.events.indexOf(use);
+  return physical?.definitionId===definitionId&&original?.definitionId===definitionId&&
+    !!originalOwner&&originalRedSkill(s,original,originalOwner.id)&&!!def&&provider?.instanceId===actor+'-'+root+'.skill.s1a'&&!provider.generatedBy&&
+    createdIndex>=0&&usedIndex>createdIndex&&beforeIndex>usedIndex;
 }
 export function amakusaOriginalLocked(s:GameState,id:string,owner:string):boolean{
   return s.round.activePhase!=='round_end'&&pairs(s).some(e=>e.details?.original===id&&e.details.owner===owner&&used(s,e.cardInstanceId));

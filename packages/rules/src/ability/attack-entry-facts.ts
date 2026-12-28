@@ -59,3 +59,23 @@ export function hasCurrentRoundAttackEntry(state:GameState, card:CardInstance, a
     runtime.abilityUsage[key('join',card)]===round ||
     allowActivation&&runtime.abilityUsage[key('activate',card)]===round;
 }
+/** Match the full historical play record, not any current card-state bit.
+ * Both shapes are the pre-existing exact native commitment contract. */
+function matchesFaceUpAttackPlayFact(fact:unknown,expected:Record<string,unknown>):boolean {
+  if(!fact||typeof fact!=='object'||Array.isArray(fact))return false;
+  const row=fact as Record<string,unknown>;
+  return Object.keys(row).length===Object.keys(expected).length&&
+    Object.keys(expected).every(key=>Object.prototype.hasOwnProperty.call(row,key)&&Object.is(row[key],expected[key]));
+}
+export function committedFaceUpAttackPlayIndex(s:GameState,source:Pick<CardInstance,'instanceId'|'definitionId'>,
+  actor:string, exactIndex?:number):number|undefined {
+  const played={instanceId:source.instanceId,definitionId:source.definitionId,playerId:actor,round:s.round.roundNumber,faceDown:false};
+  const facts=s.abilityRuntime?.attackPlayFacts??[];
+  for(let i=facts.length-1;i>=0;i--){
+    if(exactIndex!==undefined&&i!==exactIndex)continue;
+    if(matchesFaceUpAttackPlayFact(facts[i],played)||matchesFaceUpAttackPlayFact(facts[i],{...played,regularHand:true}))return i;
+  }
+}
+export function hasCommittedFaceUpAttackPlayFact(s:GameState,source:CardInstance):boolean {
+  return committedFaceUpAttackPlayIndex(s,source,source.controllerPlayerId)!==undefined;
+}

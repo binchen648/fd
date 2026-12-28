@@ -1,4 +1,5 @@
-import type { MatchRoomProjection } from '../../src/match-room';
+import { historicalFixtureRoster, finishOpeningSession } from '../../../../e2e/support/fixed-roster-fixture';
+import { createMatchRoom, type MatchRoom, type MatchRoomProjection } from '../../src/match-room';
 import { chooseFullMatchDecision } from '../../../../e2e/support/full-seven-player-driver';
 import { expect } from 'vitest';
 import { createMatchSession } from '../../src/match-session';
@@ -18,21 +19,33 @@ export type Session = ReturnType<typeof createMatchSession>;
 
 /** Finish real opening choices before constructing a bounded later-phase state. */
 export function finishOpening(session: Session) {
-  for (let count = 0; session.state.round.activePhase === 'round_start' && count < 12; count++) {
-    const owner = session.projectToClientState(humans[0]).priorityPlayerId!;
-    const actions = session.getPlayerView(owner).legalActions;
-    const target = actions.find(a => a.type === 'choose_target');
-    const action = target
-      ? { type: 'choose_target' as const, decisionId: target.decisionId, selectedIds: target.candidates.slice(0, target.min) }
-      : actions.find(a => a.type === 'decline_this_window');
-    expect(action, 'opening must have a real target selection or decline').toBeDefined();
-    expect(session.dispatchPlayerAction(owner, action!).ok).toBe(true);
-  }
-  expect(session.state.round.activePhase).not.toBe('round_start');
+  finishOpeningSession(session);
 }
 
+/** Fixed historical seat assignments for later-phase regression tests; actual opening always completes. */
+export function createHistoricalFixtureSession(options: Parameters<typeof createMatchSession>[0] = {}, completeOpening = true) {
+  const session = createMatchSession(historicalFixtureRoster(options));
+  if (completeOpening) finishOpening(session);
+  return session;
+}
+
+/** Only for tests explicitly exploring the random production roster/seed mechanism. */
+export function createRandomRosterSession(options?: Parameters<typeof createMatchSession>[0]) {
+  return createMatchSession(options);
+}
+
+/** Intentionally random production draft: find an actually offered master, never mock the choices. */
+export function draftOfferingMaster(masterId: string, seedStart = 20261227): MatchRoom {
+  for (let offset = 0; offset < 256; offset++) {
+    const room = createMatchRoom({ seed: seedStart + offset, hostClientId: 'host', emptySeats: true });
+    room.manageBotSeat('host', 'fill_all');
+    room.startDraft('host', { mode: 'saint_quartz_3x' });
+    if (room.getProjection('host').draft?.myDraft?.masterChoices.includes(masterId)) return room;
+  }
+  throw new Error('No real 3X draft offered ' + masterId + ' within 256 fixed seeds');
+}
 export function createPostOpeningSession(options?: Parameters<typeof createMatchSession>[0]) {
-  const session = createMatchSession({ startingMasterIds: referenceSevenMasters, startingServantIds: referenceSevenServants, ...options });
+  const session = createMatchSession({ ...options, startingMasterIds: options?.startingMasterIds ?? referenceSevenMasters, startingServantIds: options?.startingServantIds ?? referenceSevenServants });
   finishOpening(session);
   return session;
 }

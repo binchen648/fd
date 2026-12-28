@@ -11,7 +11,9 @@ const source = archive.cards.find((card: {id: string}) => card.id === sourceId);
 const workshop = source.abilities.find((ability: {id: string}) => ability.id.endsWith('.workshop-reward'));
 
 function fixture(battleProbe = false) {
-  const session = createMatchSession({seed: 20260907});
+  const session = createMatchSession({seed: 20260907, preserveRosterOrder: true,
+    startingMasterIds: ['master.akiha','master.iliya','master.maiya','master.gatou','master.leonardo','master.celenike','master.olga-marie'],
+    startingServantIds: ['servant.hassanser','servant.hijikata','servant.diarmuid','servant.bedivere','servant.izou','servant.valkyrie','servant.hassan']});
   const state = session.state;
   const canonical = state.abilityRuntime!.pack;
   // Source is already active. Isolate the unchanged triggered clause from its printed cost dependency.

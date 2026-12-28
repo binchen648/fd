@@ -107,7 +107,9 @@ it('native Sakura seat and native last seal defer exactly one private unused-ser
 });
 
 it('a naturally drawn late Shakespeare unlocks Grail Core through his new native skill', () => {
-  const session = setup(32, 'late-shakespeare');
+  // Seed 33 is a real late draw from the expanded formal unused-servant pool.
+  // The previous seed 32 selected Iskandar once B.B. entered the pool.
+  const session = setup(33, 'late-shakespeare');
   submitLastSeal(session);
   lockIn(session);
   const owner = player(session,'p1');

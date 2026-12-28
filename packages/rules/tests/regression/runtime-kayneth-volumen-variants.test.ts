@@ -27,7 +27,7 @@ import { createMatchSession, restoreMatchSession } from '../../src/match-session
 import { calculateCardPower, processAbilityEvent } from '../../src/ability/interpreter';
 import { immuneToEffectDefeat } from '../../src/ability/effect-defeat';
 import { assignDeploymentTerrain, ownedTerrainBase, retainTerrainBase } from '../../src/ability/terrain-state';
-import { humans, referenceSevenMasters, referenceSevenServants, rejectAtomically, dispatch } from '../acceptance/seven-roster-test-helpers';
+import { finishOpening, humans, referenceSevenMasters, referenceSevenServants, rejectAtomically, dispatch } from '../acceptance/seven-roster-test-helpers';
 
 const base = 'master.kayneth.deck.volumen-hydrargyrum';
 let testSessionIndex = 0;
@@ -75,7 +75,9 @@ describe('Kayneth exact 3/2/1 independent deck', () => {
     ['-alt', 1, 'volumen.tracking'],
     ['-zero', 0, 'volumen.boiling-blood'],
   ] as const)('supports %s as a real 2-mana combat addition, then separate owner opt-in', (suffix, printedPower, abilityId) => {
-    const { session, owner, auth, side } = setup();
+    const { session, auth, side } = setup();
+    finishOpening(session);
+    const owner = session.state.players.find(p => p.masterCardId === 'master.kayneth')!;
     const source = side().find(c => c.definitionId === base + suffix)!;
     const opponents = session.state.players.filter(p => p.id !== owner.id);
     const [enemy, second, outsider] = opponents as [typeof owner, typeof owner, typeof owner];

@@ -17,7 +17,7 @@ import type { GameState } from "../schema/game";
 import type { LocationId, MapDefinition, MatchLocationConfig } from "../schema/location";
 
 import { canOccupyLocationInState, getLocationById } from "./map-engine";
-import { movementLockedByPersistentRule, observeReducedManaSpend, rulerSealMovementLocked } from "./rule-overrides";
+import { hasKuzukiOutsiderWorkshopSource, movementLockedByPersistentRule, observeReducedManaSpend, rulerSealMovementLocked } from "./rule-overrides";
 
 const STARTING_LOCATION_BY_SEAT: Record<number, LocationId> = {
   1: "miyama_town",
@@ -134,7 +134,9 @@ export function movePlayer(state: GameState, input: MovePlayerInput, funding?:Am
 
   const entry=input.movementKind==='normal'?quoteAmakusaVoluntaryEntry(state,player.id,input.to,player.id):undefined;
   if(entry&&!entry.affordable)return failure(state,'insufficient_command_seals');
-  const ordinaryManaSpent=input.movementKind==="normal"?calculateMovementCost(state,path):0;
+  const departureDiscount=input.movementKind==="normal"&&player.locationId==="magic_workshop"&&
+    input.to!==player.locationId&&hasKuzukiOutsiderWorkshopSource(state,player.id)?1:0;
+  const ordinaryManaSpent=input.movementKind==="normal"?Math.max(0,calculateMovementCost(state,path)-departureDiscount):0;
   const eventEntryManaSpent=neutralIntimidationEntryFee(state,player.id,player.locationId,input.to);
   const manaSpent=hasSakuraCorruptedChalice(state,player.id)?0:ordinaryManaSpent+eventEntryManaSpent;
 
@@ -213,7 +215,7 @@ export function movePlayer(state: GameState, input: MovePlayerInput, funding?:Am
   releaseTerrain(nextState,input.playerId);
   const ownPaid=observeReducedManaSpend(nextState,player.id,ownManaSpent,player.locationId);
   return {
-    nextState: loan?observeReducedManaSpend(ownPaid,loan.leaderId,1):ownPaid,
+    nextState: loan?observeReducedManaSpend(ownPaid,loan.leaderId,1,undefined,'canonical-already-observed'):ownPaid,
     ...(lastEntrySealSpent?{lastEntrySealSpent:true as const}:{}),
     placedPlayerIds: [input.playerId],
     moved: true,

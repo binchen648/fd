@@ -1,3 +1,4 @@
+import { historicalFixtureRoster } from "../../../e2e/support/fixed-roster-fixture";
 import { referenceSevenMasters, referenceSevenServants } from './acceptance/seven-roster-test-helpers';
 import { describe, expect, it, vi } from 'vitest';
 import * as abilityInterpreter from '../src/ability/interpreter';
@@ -706,7 +707,7 @@ describe('MatchSession semi-auto runtime', () => {
 });
 
 function createMatchSession(options: Parameters<typeof createProductionMatchSession>[0] = {}) {
-  const session = createProductionMatchSession({ startingServantIds: referenceSevenServants, ...options });
+  const session = createProductionMatchSession(historicalFixtureRoster({ startingServantIds: referenceSevenServants, ...options }));
   // Existing later-phase fixtures begin after the mandatory setup, but may
   // still expect to exercise their own opening reveal response.
   const setup = session.state.abilityRuntime?.pendingDecision;

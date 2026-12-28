@@ -1,4 +1,6 @@
 import { useLayoutEffect, useRef, useSyncExternalStore, type KeyboardEvent, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
+import { useMobileViewport } from '../../components/MobileLandscapeShell';
 
 const motionQuery = '(prefers-reduced-motion: reduce)';
 const systemReduced = () => Boolean(window.matchMedia?.(motionQuery).matches);
@@ -69,6 +71,7 @@ export function TableDialog({ label, close, children }: {
   label: string; close: () => void; children: ReactNode;
 }) {
   const ref = useRef<HTMLDivElement>(null);
+  const { isMobileViewport, overlayRoot } = useMobileViewport();
   useLayoutEffect(() => {
     const trigger = document.activeElement;
     // A transient launcher may disappear. On StrictMode effect replay the focused
@@ -82,23 +85,26 @@ export function TableDialog({ label, close, children }: {
       if (trigger instanceof HTMLElement && trigger.isConnected) trigger.focus({ preventScroll: true });
     };
   }, []);
-  return <div className="v3-inspector-backdrop" ref={ref} role="dialog" aria-modal="true"
-    aria-label={label} onClick={close} onKeyDown={event => {
-      if (event.key === 'Escape') {
-        event.stopPropagation();
-        event.preventDefault();
-        close();
-      } else if (event.key === 'Tab') {
-        const controls = event.currentTarget.querySelectorAll<HTMLElement>(
-          'button:enabled, a[href], select:enabled, input:enabled, summary, [tabindex="0"]:not(:disabled)',
-        );
-        const first = controls[0], last = controls[controls.length - 1];
-        if (event.target === (event.shiftKey ? first : last)) {
+  const dialogNode = (
+    <div className="v3-inspector-backdrop" ref={ref} role="dialog" aria-modal="true"
+      aria-label={label} onClick={close} onKeyDown={event => {
+        if (event.key === 'Escape') {
+          event.stopPropagation();
           event.preventDefault();
-          (event.shiftKey ? last : first)?.focus();
+          close();
+        } else if (event.key === 'Tab') {
+          const controls = event.currentTarget.querySelectorAll<HTMLElement>(
+            'button:enabled, a[href], select:enabled, input:enabled, summary, [tabindex="0"]:not(:disabled)',
+          );
+          const first = controls[0], last = controls[controls.length - 1];
+          if (event.target === (event.shiftKey ? first : last)) {
+            event.preventDefault();
+            (event.shiftKey ? last : first)?.focus();
+          }
         }
-      }
-    }}>
-    {children}
-  </div>;
+      }}>
+      {children}
+    </div>
+  );
+  return isMobileViewport && overlayRoot ? createPortal(dialogNode, overlayRoot) : dialogNode;
 }

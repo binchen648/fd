@@ -27,6 +27,7 @@ import type {
   ServantDeckView,
 } from './playtest-fixture-loader';
 import { inspectableTemporaryAttack } from './temporary-attack-face';
+import { copiedSkillFace } from './copied-skill-face';
 import { resolveCardImageUrl, resolveEntityImageUrl, resolvePrintedAttackFace, withBaseAssetUrl, MOON_CELL_BACKGROUND_URL } from './fd-asset-registry';
 import { classifyCardPlay } from '@fd/rules/ability-interpreter';
 
@@ -462,7 +463,12 @@ export function projectSevenAuthoringSessionFixture(session: MatchSession, viewe
     const master = id ? executableRules.characters[id] : undefined;
     return master?.kind === 'master' ? master : pairing.master;
   };
+  const privateBottomIds=new Set(currentView.privateDeckBottoms?.map(row=>row.cardInstanceId)??[]);
+  const currentDeckChoices=new Set(currentView.pendingDecision?.candidates??[]);
   const visiblePhysicalCards = state.cards.filter(card => {
+    // Explicit bottom grants stay in the separate private panel, even in the
+    // developer sandbox. Independent current decision candidates remain usable.
+    if (privateBottomIds.has(card.instanceId) && !currentDeckChoices.has(card.instanceId)) return false;
     const def = state.abilityRuntime?.pack.cards[card.definitionId];
     if (reservedAscensionIdentity(card.definitionId, card.instanceId) ||
         (card.zone === 'outside_game' && def?.cardType === 'master_skill')) {
@@ -578,6 +584,9 @@ export function projectSevenAuthoringSessionFixture(session: MatchSession, viewe
         ...(projectedCard.residual ? { residual: projectedCard.residual } : {}),
         ...(projectedCard.removedForCounterKey ? { removedForCounterKey: projectedCard.removedForCounterKey } : {}),
       });
+      Object.assign(cards[cards.length - 1]!,copiedSkillFace(projectedCard,Boolean(projectedCard.definitionId)&&
+        (projectedCard.ownerPlayerId===viewerId||!projectedCard.faceDown),projected.contentPack?.id===contentLibrary.pack.id &&
+        projected.contentPack.version===contentLibrary.pack.version && projected.contentPack.definitionHash===contentLibrary.rules.definitionHash));
       cards[cards.length - 1] = applyProjectedAttributes(cards[cards.length - 1]!, projectedCard);
     }
     if (publicNow) publicCardIds.push(cardState.instanceId);
@@ -785,9 +794,10 @@ export function projectSevenAuthoringSessionFixture(session: MatchSession, viewe
     players,
     locations: [
       ...(currentView.terrainSlots?.moon_holy_grail ? [{
-        id:'moon_holy_grail', imageUrl:withBaseAssetUrl(MOON_CELL_BACKGROUND_URL), name:'月之圣杯',subtitle:'独立战场',mapArea:'MOON CELL',
+        id:'moon_holy_grail', imageUrl:withBaseAssetUrl(MOON_CELL_BACKGROUND_URL), name:'月之圣杯',subtitle:'独立战场 · 公开事件',mapArea:'MOON CELL',
         occupants:occupants('moon_holy_grail'),terrainSlots:currentView.terrainSlots.moon_holy_grail.bonuses,
         terrainOccupants:currentView.terrainSlots.moon_holy_grail.occupants,
+        contestVp: currentView.boardLocations?.moon_holy_grail?.printedVp?.competition ?? 3,
       }] : []),
       {
         id: 'magic_workshop',

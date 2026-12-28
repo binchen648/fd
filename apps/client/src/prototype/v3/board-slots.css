@@ -2,7 +2,7 @@
 .board-slots[data-place=magic_workshop]{--rim:#80dcff}
 .board-slots[data-place=shinto]{--rim:#cfbaff}
 .board-slots[data-place=moon_holy_grail]{--rim:#88eee6}
-.v3-live-moon-row { flex:0 1 auto; max-height:36%; overflow:auto; }
+.v3-live-moon-row { flex:0 1 auto; max-height:36%; overflow:visible; }
 .v3-table-root .v3-live-moon-row > .v3-loc-card {
   --moon-art-rail: clamp(96px, 11vw, 148px);
   display:grid;
@@ -10,7 +10,9 @@
   column-gap:8px;
   align-items:center;
   margin:0;
-  min-height:114px;
+  min-height:0;
+  padding-block:4px;
+  box-sizing:border-box;
   background:linear-gradient(105deg,#071622 60%,#102a3b 100%);
 }
 .v3-live-moon-row > .v3-loc-card > * { grid-column:1 / 3; }
@@ -19,10 +21,10 @@
 .v3-live-moon-row > .v3-loc-card:has(> .v3-event-strip) > .board-slots { grid-column:2; margin-block:0; }
 .v3-live-moon-row > .v3-loc-card > .v3-loc-card__bg {
   /* Keep the historical portrait art in its own rail, not zoomed to cover a landscape banner. */
-  inset:3px 8px auto auto;
+  inset:4px 8px 4px auto;
   width:auto;
-  height:calc(100% - 16px);
-  max-height:174px;
+  height:calc(100% - 8px);
+  max-height:calc(100% - 8px);
   max-width:var(--moon-art-rail);
   object-fit:contain;
   object-position:center;

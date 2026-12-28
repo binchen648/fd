@@ -5,13 +5,13 @@ import { projectSevenAuthoringSessionFixture } from './seven-authoring-smoke-fix
 import { projectRemoteRoomFixture } from './remote-room-fixture';
 
 const LINEUP = [
-  'servant.jeanne',
   'servant.achilles',
-  'servant.ibaraki',
-  'servant.billy',
   'servant.hokusai',
+  'servant.jeanne',
   'servant.ozymandias',
   'servant.suzuka',
+  'servant.ibaraki',
+  'servant.billy',
 ] as const;
 
 function makeRemoteProjection(session: ReturnType<typeof createMatchSession>, viewerId: string) {
@@ -39,6 +39,9 @@ describe('F05 P0/P1 client state fixture passthrough', () => {
     const session = afterKiritsuguSetup(createMatchSession({
       seed: 20261203,
       humanPlayerIds: ['p1', 'p2', 'p3', 'p4', 'p5', 'p6', 'p7'],
+      // Exact formal seat order from the 20261203 baseline, before Kuzuki admission.
+      preserveRosterOrder:true,
+      startingMasterIds:['master.taiga','master.olga-marie','master.waver','master.ryuunosuke','master.fiore','master.gatou','master.akiha'],
       startingServantIds: [...LINEUP],
     }));
     const p1 = session.state.players[0]!;
@@ -78,6 +81,9 @@ describe('F05 P0/P1 client state fixture passthrough', () => {
     const session = afterKiritsuguSetup(createMatchSession({
       seed: 20261203,
       humanPlayerIds: ['p1', 'p2', 'p3', 'p4', 'p5', 'p6', 'p7'],
+      // Exact formal seat order from the 20261203 baseline, before Kuzuki admission.
+      preserveRosterOrder:true,
+      startingMasterIds:['master.taiga','master.olga-marie','master.waver','master.ryuunosuke','master.fiore','master.gatou','master.akiha'],
       startingServantIds: [...LINEUP],
     }));
     const state = session.state;

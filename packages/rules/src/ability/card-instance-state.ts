@@ -79,6 +79,7 @@ export function clearTransientCardTransformState(state: GameState, cardInstanceI
   if (!cardState) return;
   delete cardState.reversed;
   delete cardState.attributeOverrides;
+  delete cardState.avalonGrantedAttribute;
   delete cardState.colorTokenAttribute;
   delete cardState.colorTokenExpiresAtRound;
   const retained = retainedSionTerritoryValues(state, cardInstanceId);

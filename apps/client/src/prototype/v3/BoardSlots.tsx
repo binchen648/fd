@@ -82,9 +82,10 @@ export function BoardSlots({id,name,residents,terrain,board,deployments,move,dep
   const unknown=shop&&(!confirmed ? residents.length>0 : confirmed.residents.some(p=>p.status==='unconfirmed'));
   const visitors=confirmed?.residents.filter(row=>row.status==='moved_without_reward')??[];
   const values=shop?(confirmed?.printed??[2,1,1,1]):scout?[board?.printedVp?.recon??reconVp??2]
-    :board?.terrain?.map(row=>row.printed)??terrain?.bonuses??(moon?[]:[3,1]);
+    :board?.terrain?.map(row=>row.printed)??terrain?.bonuses??(moon?[4,2,1]:[3,1]);
   const competition=board ? board.printedVp?.competition : contestVp;
   const rules=shop?'部署时立即结算该位的魔力；移动进入不补领。':scout?'战力结算时占据者可获得战果；不能直接部署。'
+    :moon?'月之圣杯本身视作战场，事件限制效果正常发动；仅当 Moon Cancer 职介从者处于此地时发生战斗结算（战场胜者争夺 '+(competition??3)+' 战果）；否则回合结束时处于此地的活跃玩家获得 +2 魔力。允许前哨部署，常规移动无法进入。'
     :'战力结算时仍占据该位，通常将地利计入合计威力。移动进入不补领地利。'+
       (competition===undefined?'':'战场胜者争夺 '+competition+' 战果。');
   const opts=deployments?.options??[];
@@ -108,7 +109,7 @@ export function BoardSlots({id,name,residents,terrain,board,deployments,move,dep
   return <div className="board-slots" data-place={id} data-incomplete={unknown} data-deploy={deploy}>
     <button type="button" className="slot-caption" aria-label={'查看'+name+'位置与收益'} aria-expanded={!!anchor}
       onClick={e=>{e.stopPropagation();setAnchor(anchor?undefined:e.currentTarget)}}>
-      <span>{shop?'部署即得魔力':scout?'战力结算时获得':'地利通常计入合计威力'}</span>
+      <span>{shop?'部署即得魔力':scout?'战力结算时获得':moon?'有Moon Cancer时开战·否则回2魔':'地利通常计入合计威力'}</span>
       <b>{unknown?'部署位未确认':board?.closed?'已关闭':reason?boardReason[reason]:deploy?'可部署':scout&&residents.length?'已满':'详情'} ›</b>
     </button>
     <div className="slot-line">

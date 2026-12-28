@@ -1,3 +1,4 @@
+import { eventManaRewardComponentAmount } from './event-reward-component-bonus';
 import type { EventPlacementState, GameState } from '../schema/game';
 import type { LocationId } from '../schema/location';
 import type { PendingDecision } from './types';
@@ -62,7 +63,8 @@ export function stageOceanPower(state:GameState,sourceId:string,playerId:string,
 
 export function oceanDecision(state:GameState,sourceId:string,playerId:string,id:string,powerX?:number):PendingDecision|undefined {
   const runtime=state.abilityRuntime;
-  if(!runtime||!oceanActionPlacement(state,sourceId,playerId)||
+  const placement=oceanActionPlacement(state,sourceId,playerId);
+  if(!runtime||!placement||
     runtime.abilityUsage[used(sourceId,playerId)]!==state.round.roundNumber||
     runtime.abilityUsage[staged(sourceId,playerId)]!==powerX||
     Object.prototype.hasOwnProperty.call(runtime.abilityUsage,power(sourceId,playerId)))return;
@@ -73,7 +75,7 @@ export function oceanDecision(state:GameState,sourceId:string,playerId:string,id
   const cap=hasPower?Math.floor((current-powerX*3)/4):Math.min(3,Math.floor(current/3));
   const choice=hasPower?'mana':'power';
   const options=Array.from({length:cap+1},(_,amount)=>({id:choice+':'+amount,
-    label:amount===0?'不兑换':hasPower?'消耗 '+amount*4+' 遗产，获得 '+amount+' 魔力':
+    label:amount===0?'不兑换':hasPower?'消耗 '+amount*4+' 遗产，获得 '+eventManaRewardComponentAmount(state,placement,'divine_ocean',amount)+' 魔力':
       '消耗 '+amount*3+' 遗产，合计威力 +'+amount}));
   return {id,controllerId:playerId,target:{id:hasPower?'divine_ocean_mana_exchange':'divine_ocean_power_exchange',type:'option',options,count:{min:1,max:1}},
     min:1,max:1,candidates:options.map(option=>option.id),remainingEffects:[],
@@ -91,7 +93,7 @@ export function finishOceanAction(state:GameState,sourceId:string,playerId:strin
   if(powerX>0)flags[roundPrefix+placement.locationId+':'+sourceId]=powerX;
   delete state.abilityRuntime!.abilityUsage[staged(sourceId,playerId)];
   state.abilityRuntime!.abilityUsage[power(sourceId,playerId)]=powerX;
-  if(manaY>0)grantMana(state,playerId,manaY,{source:'event',sourceCardId:sourceId});
+  if(manaY>0)grantMana(state,playerId,eventManaRewardComponentAmount(state,placement,'divine_ocean',manaY),{source:'event',sourceCardId:sourceId});
 }
 
 /** Only a confirmed, public source can commit a round power grant. */

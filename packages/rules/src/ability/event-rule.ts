@@ -81,6 +81,11 @@ export function initializeEventRulePlacements(state: GameState, pack: AbilityDef
   }
 }
 
+/** Register an executable event's physical placement before publishing its reveal or action offers. */
+export function registerEventRulePlacement(state: GameState, pack: AbilityDefinitionPack, placement: EventPlacementState): void {
+  state.eventPlacements.push(placement);
+  if (pack.eventRules?.[placement.eventCardId]) initializeEventRulePlacements(state,pack);
+}
 function indexedToken(revision: number, zone: Exclude<EventRuleZone, 'event_battlefield'>, index: number, eventCardId: string, ruleInstanceId?: string): string {
   return `${zone}:${revision}:${index}:${eventCardId}:${ruleInstanceId ?? ''}`;
 }
@@ -292,7 +297,7 @@ export function moveEventRuleCandidates(
       for(const key of Object.keys(receipts)) if(key.startsWith(prefix)) delete receipts[key];
     }
     const controllerId = options.ruleControllerPlayerId ?? source.ruleControllerPlayerId;
-    state.eventPlacements.push({
+    registerEventRulePlacement(state,pack,{
       eventCardId: source.eventCardId,
       locationId: battlefieldLocations[resolvedIndex]!,
       ...(ruleInstanceId ? { ruleInstanceId } : {}),

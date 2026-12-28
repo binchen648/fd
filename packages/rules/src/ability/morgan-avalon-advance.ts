@@ -3,6 +3,8 @@ import type {GameState} from '../schema/game';
 import type {AuthoringAbility, RuleNode, RulerSealBinding, SafeEvent} from './types';
 import {hostOperations} from './types';
 import {unspentRulerSealBindings} from './ruler-seal';
+import { getEffectiveCardAttributes } from './card-instance-state';
+import { cardMatchesSourceAttribute, sameColorTokenAttribute } from './color-token';
 
 export const MORGAN_AVALON='servant.morgan.skill.sc-morgan-2';
 export const MORGAN_AVALON_ABILITY=MORGAN_AVALON+'.advance-veil';
@@ -75,14 +77,15 @@ export function morganAvalonActive(s:GameState,actor:string):boolean {
 export const MORGAN_AVALON_PAYMENT = 'morgan-avalon-payment';
 export const MORGAN_ORDINARY_SEAL = 'ordinary-command-seal';
 
-export function morganAvalonSealQuote(s:GameState,actor:string,sourceId:string,a:AuthoringAbility) {
+export function morganAvalonSealQuote(s:GameState,actor:string,sourceId:string,a:AuthoringAbility,canConsume:(binding:RulerSealBinding)=>boolean) {
   const p=s.players.find(p=>p.id===actor), source=authenticSource(s,actor);
   const seals=Number((p as {commandSpells?:number}|undefined)?.commandSpells??3);
   if(!p || p.status!=='active' || !source || source.instanceId!==sourceId || source.controllerPlayerId!==actor ||
      !['hand','skill'].includes(source.zone) || s.abilityRuntime?.cardState[sourceId]?.faceDown ||
      s.round.activePhase!=='advance' || s.round.prioritySeat!==p.seat || s.abilityRuntime?.preventEffects ||
      !isExactMarker(a) || !Number.isSafeInteger(seals) || seals<0 || morganAvalonActive(s,actor)) return;
-  const ruler=unspentRulerSealBindings(s,actor);
+  // The caller supplies the shared live-consumption authority. Historical bindings remain in the ledger.
+  const ruler=unspentRulerSealBindings(s,actor).filter(canConsume);
   if(seals>0||ruler.length) return {ordinary:seals,ruler};
 }
 
@@ -109,10 +112,38 @@ export function recordMorganAvalonPayment(s:GameState,actor:string,sourceId:stri
 }
 
 
+export function morganAvalonSourceCardId(s: GameState, actor: string): string | undefined {
+  const receipt = s.abilityRuntime?.events.find(e => e.type === RECEIPT && e.playerId === actor && e.details?.round === String(s.round.roundNumber));
+  return receipt && validReceipt(s, receipt) ? receipt.sourceCardId : undefined;
+}
+
+const AVALON_CARD_QUALIFIED_PREFIX = 'morgan-avalon-qualified:';
+function avalonCardQualifiedKey(round: number, actor: string, cardId: string, definitionId: string): string {
+  return AVALON_CARD_QUALIFIED_PREFIX + JSON.stringify([round, actor, cardId, definitionId]);
+}
+
+export function recordMorganAvalonCardQualification(s: GameState, actor: string, cardId: string, definitionId: string): void {
+  const r = s.abilityRuntime;
+  if (!r || !morganAvalonActive(s, actor)) return;
+  const key = avalonCardQualifiedKey(s.round.roundNumber, actor, cardId, definitionId);
+  if (!doHasProcessedEvent(r.processedEvents, key)) appendProcessedKey(r.processedEvents, key);
+}
+
+export function hasMorganAvalonCardQualification(s: GameState, round: number, actor: string, cardId: string, definitionId: string): boolean {
+  const r = s.abilityRuntime;
+  if (!r) return false;
+  return doHasProcessedEvent(r.processedEvents, avalonCardQualifiedKey(round, actor, cardId, definitionId));
+}
+
 export function morganAvalonQualifyingAttack(s:GameState,cardId:string):boolean {
   const r=s.abilityRuntime, c=s.cards.find(c=>c.instanceId===cardId);
-  if(!r || !c || c.zone!=='attack_area' || r.cardState[cardId]?.active!==true || r.cardState[cardId]?.faceDown ||
-      !morganAvalonActive(s,c.controllerPlayerId)) return false;
-  const current=r.cardState[cardId]?.attributeOverrides??r.pack.cards[c.definitionId]?.cardFace.attributes;
-  return c.definitionId===DISTANT_OPERATION || (Array.isArray(current) && current.includes('魔术'));
+  if(!r || !c || c.zone!=='attack_area' || r.cardState[cardId]?.active!==true || r.cardState[cardId]?.faceDown) return false;
+  const avalonSourceId=morganAvalonSourceCardId(s,c.controllerPlayerId);
+  if(!avalonSourceId) return false;
+  if(c.definitionId===DISTANT_OPERATION) return true;
+  const grantedByAvalon=r.cardState[cardId]?.avalonGrantedAttribute;
+  const effective=getEffectiveCardAttributes(s,cardId);
+  // Exclude Avalon's own granted attribute so S2 cannot self-qualify recursively.
+  const baseAttrs=grantedByAvalon ? effective.filter(a=>!sameColorTokenAttribute(a,grantedByAvalon)) : effective;
+  return cardMatchesSourceAttribute(s,avalonSourceId,baseAttrs,'魔术');
 }

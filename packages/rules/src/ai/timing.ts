@@ -10,7 +10,7 @@ function unlimitedMana(ctx:Context):boolean {
 // Estimate a two-card exchange from this seat's own visible, affordable cards.
 function humanDuel(ctx:Context, location:string, mana:number):number {
   const {self,input,opponents}=ctx;
-  if (!input.humanOpponentIds?.length || !field(location)) return 0;
+  if (!ctx.advanced || !input.humanOpponentIds?.length || !field(location)) return 0;
   const crowd=opponents.filter(p=>p.locationId===location);
   if (crowd.length>2 || !crowd.some(p=>input.humanOpponentIds?.includes(p.id))) return 0;
   const cards=input.view.cards.filter(c=>(c.controllerPlayerId??c.ownerPlayerId)===self.id &&
@@ -88,7 +88,7 @@ export function roundPlan(ctx:Context, location:string, deploying:boolean, cost:
 export function positionBias(ctx:Context, location:string, deploying:boolean, routeScored=false):number {
   const {self,opponents,input,climax}=ctx;
   const master=self.masterCardId;
-  const servant=self.servantPackage?.id;
+  const servant=self.servantPackage?.id ?? input.ownServant?.id;
   const crowd=opponents.filter(p=>p.locationId===location);
   const n=crowd.length;
   const low=self.mana<2 && !climax && !unlimitedMana(ctx);

@@ -1,6 +1,6 @@
+import { createHistoricalFixtureSession } from "../acceptance/seven-roster-test-helpers";
 import { expect, it } from 'vitest';
 import { createMatchSession, restoreMatchSession } from '../../src/match-session';
-import { afterKiritsuguSetup } from '../../src/__tests__/kiritsugu-fixture-opening';
 import { advanceAbilityPhase, initializeAbilityRuntime, initializeActionTurns } from '../../src/ability/interpreter';
 import { powerEchoState } from '../../src/ability/power-echoes';
 
@@ -11,12 +11,15 @@ const cfg = { persistenceSecret: 'b4-echo-test-only', persistenceScope: 'b4:echo
 const seats = Array.from({ length: 7 }, (_, i) => 'p' + (i + 1));
 
 function setup(origin: 'shinto' | 'miyama_town') {
-  const m = afterKiritsuguSetup(createMatchSession({
+  const m = createHistoricalFixtureSession({
     ...cfg,
     seed: 20261207,
     humanPlayerIds: seats,
-    startingServantIds: [hero, 'servant.diarmuid', 'servant.anastasia', 'servant.jaguarman', 'servant.angra', 'servant.enkidu', 'servant.gil'],
-  }));
+    // Preserve the historic servant seats and isolate the exact printed deck from Kiritsugu's legitimate replacement.
+    preserveRosterOrder: true,
+    startingMasterIds: ['master.goredolf','master.waver','master.caules','master.araya','master.olga-marie','master.amakusa','master.iliya'],
+    startingServantIds: ['servant.gil',hero,'servant.enkidu','servant.diarmuid','servant.angra','servant.anastasia','servant.jaguarman'],
+  });
   const s = m.state;
   const p = s.players.find(pl => pl.servantCardId === hero)!;
   const others = s.players.filter(q => q.id !== p.id);

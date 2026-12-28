@@ -15,7 +15,9 @@ function raw(){
  return {schemaVersion:'fd-card-authoring-v1',id:'fixture.group-component',name:'group component',cards:[source,companion]};
 }
 function setup(mana=10,zone='skill',mutate?:(p:ReturnType<typeof raw>)=>void){
- const session=createMatchSession({seed:20260907}),s=session.state,canonical=s.abilityRuntime!.pack;
+ const session=createMatchSession({seed: 20260907, preserveRosterOrder: true,
+    startingMasterIds: ['master.akiha','master.iliya','master.maiya','master.gatou','master.leonardo','master.celenike','master.olga-marie'],
+    startingServantIds: ['servant.hassanser','servant.hijikata','servant.diarmuid','servant.bedivere','servant.izou','servant.valkyrie','servant.hassan']}),s=session.state,canonical=s.abilityRuntime!.pack;
  if(mutate){
   const pack=raw();mutate(pack);const loaded=loadAuthoringJson(pack);expect(loaded.report).toEqual([]);
   const s2=loaded.cards['servant.euryale.skill.sc-euryale-2']!,s1=loaded.cards['servant.euryale.skill.sc-euryale-1']!;

@@ -102,6 +102,13 @@ jobs:
               [[ "$(git ls-tree "$HEAD_SHA" -- "$required")" =~ ^100(644|755)[[:space:]]blob[[:space:]] ]]
             done
           fi
+          # Trusted fixture debt policy is active after its initial reviewed adoption.
+          fixture_manifest=scripts/tests/roster-fixture-guard-baseline.json
+          if grep -Fq "$fixture_manifest" "$policy_path"; then
+            for required in "$fixture_manifest" scripts/testing/roster-fixture-guard.mjs scripts/testing/roster-fixture-baseline-policy.mjs scripts/testing/roster-fixture-admission.mjs scripts/tests/roster-fixture-guard.test.ts packages/rules/tests/ai/roster-coverage.test.ts packages/rules/tests/acceptance/seven-roster-test-helpers.ts e2e/support/fixed-roster-fixture.ts; do
+              [[ "$(git ls-tree "$HEAD_SHA" -- "$required")" =~ ^100(644|755)[[:space:]]blob[[:space:]] ]]
+            done
+          fi
           # Move proof may need TypeScript; install exclusively from trusted base
           # lockfile, with lifecycle scripts disabled.
           if ! git diff --quiet "$merge_base" "$HEAD_SHA" -- packages/rules/tests/regression/gate-ast-guard-baseline.json "$color_manifest" "$printed_manifest"; then
@@ -118,7 +125,7 @@ jobs:
           esac
           # Policy changes themselves require external approval. The baseline JSON
           # is intentionally NOT in this list: proven moves do not need reapproval.
-          if ! git diff --quiet "$merge_base" "$HEAD_SHA" -- .github scripts/testing scripts/tests/gate-baseline-diff.test.ts package.json package-lock.json vitest.config.ts packages/rules/tests/regression/gate-ast-guard.ts packages/rules/tests/regression/gate-ast-guard.test.ts packages/rules/tests/regression/color-token-attribute-guard.ts packages/rules/tests/regression/color-token-attribute-guard.test.ts packages/rules/tests/regression/event-printed-reward-guard.ts packages/rules/tests/regression/event-printed-reward-guard.test.ts packages/rules/tests/regression/formal-pack-gate-contracts.test.ts 'packages/rules/tests/regression/*writer-boundary.test.ts' packages/rules/tests/regression/victory-point-gate-guard.test.ts; then
+          if ! git diff --quiet "$merge_base" "$HEAD_SHA" -- .github scripts/testing scripts/tests/gate-baseline-diff.test.ts scripts/tests/roster-fixture-guard.test.ts packages/rules/tests/ai/roster-coverage.test.ts packages/rules/tests/acceptance/seven-roster-test-helpers.ts e2e/support/fixed-roster-fixture.ts package.json package-lock.json vitest.config.ts packages/rules/tests/regression/gate-ast-guard.ts packages/rules/tests/regression/gate-ast-guard.test.ts packages/rules/tests/regression/color-token-attribute-guard.ts packages/rules/tests/regression/color-token-attribute-guard.test.ts packages/rules/tests/regression/event-printed-reward-guard.ts packages/rules/tests/regression/event-printed-reward-guard.test.ts packages/rules/tests/regression/formal-pack-gate-contracts.test.ts 'packages/rules/tests/regression/*writer-boundary.test.ts' packages/rules/tests/regression/victory-point-gate-guard.test.ts; then
             approval_required=true
           fi
           if [[ "$color_adoption" == true ]]; then
@@ -229,3 +236,58 @@ jobs:
           name: fast-timing-${{ github.run_id }}-${{ github.run_attempt }}
           path: artifacts/test-performance/*.json
           retention-days: 14
+
+  # Existing fixture debt must be tested before a changed production roster
+  # can be considered ready, not discovered by the next scheduled Full run.
+  roster-change:
+    needs: gate-policy
+    if: github.event_name != 'push' && needs.gate-policy.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      changed: ${{ steps.roster.outputs.changed }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - id: roster
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$(git show --no-patch --format=%P HEAD)" == "$BASE_SHA $HEAD_SHA" ]]
+          changed="$(node scripts/testing/roster-fixture-admission.mjs "$BASE_SHA" --changed-only)"
+          [[ "$changed" == true || "$changed" == false ]]
+          echo "changed=$changed" >> "$GITHUB_OUTPUT"
+
+  roster-fixtures:
+    needs: roster-change
+    if: needs.roster-change.outputs.changed == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: ./.github/actions/prepare-ci
+      - name: Exercise remaining legacy fixture risks on roster admissions
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          SHARD: ${{ matrix.shard }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$(git show --no-patch --format=%P HEAD)" == "$BASE_SHA $HEAD_SHA" ]]
+          node scripts/testing/roster-fixture-admission.mjs "$BASE_SHA" "$SHARD" 3

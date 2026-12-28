@@ -57,3 +57,4 @@ export * from './ability/mana-transaction-capability';
 export { isPlayerBattleWithered } from './ability/battle-wither-capability';
 export * from './ability/definition-declaration-deck-capability';
 export * from './ability/round-skill-profile-capability';
+export { automationTargetMinimum } from './ai/staged-play-continuation';

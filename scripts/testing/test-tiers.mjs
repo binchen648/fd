@@ -11,7 +11,10 @@ const fast = [
   'packages/rules/tests/regression/mana-balance-writer-boundary.test.ts',
   'packages/rules/tests/regression/victory-point-gate-guard.test.ts',
   'packages/rules/tests/regression/attack-join-writer-boundary.test.ts',
+  'packages/rules/tests/regression/facedown-attack-activation-gate.test.ts',
   'scripts/tests/gate-baseline-diff.test.ts',
+  'scripts/tests/roster-fixture-guard.test.ts',
+  'packages/rules/tests/ai/roster-coverage.test.ts',
   'packages/rules/tests/regression/gate-ast-guard.test.ts',
   'packages/rules/tests/regression/color-token-attribute-guard.test.ts',
   'packages/rules/tests/regression/event-printed-reward-guard.test.ts',
@@ -94,13 +97,15 @@ function verifySelection(tier, found, full) {
 }
 
 const [mode, ...extra] = process.argv.slice(2);
-if (!extra.length && mode === 'asset-paths') {
+if (!extra.length && mode === 'fast-paths') {
+  console.log(fast.join('\n'));
+} else if (!extra.length && mode === 'asset-paths') {
   console.log(assets.join('\n'));
 } else if (!extra.length && mode === 'affected') {
   const { runAffected } = await import('./test-affected.mjs');
   runAffected({ root, cli, fast, assets, collect });
 } else if (extra.length || !['fast', 'slow', 'assets', 'check'].includes(mode)) {
-  console.error('Usage: node scripts/testing/test-tiers.mjs <fast|slow|assets|check|affected|asset-paths>');
+  console.error('Usage: node scripts/testing/test-tiers.mjs <fast|slow|assets|check|affected|asset-paths|fast-paths>');
   process.exitCode = 2;
 } else if (mode === 'check') {
   const full = collect([]);

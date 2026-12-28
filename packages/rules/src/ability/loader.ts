@@ -1,3 +1,7 @@
+import { isTokiomiBurnCandidate, validTokiomiBurnAbility, TOKIOMI_BURN_AWARD, TOKIOMI_BURN_UPGRADE } from './tokiomi-burn-contracts';
+import { isPublicToolCandidate, publicToolOperation } from './tokiomi-contracts';
+import { isOpeningDeckProvisionCandidate, isOpeningDeckProvisionForSource } from './kuzuki-contracts';
+import { KUZUKI_ASC, KUZUKI_GRANT, KUZUKI_PURGE, KUZUKI_QUICK, KUZUKI_SNAKE, isKuzukiHandGrantCandidate, isKuzukiHandGrant, isKuzukiGrantPolicy, isKuzukiPurge, isKuzukiQuick, isKuzukiProviderCondition } from './kuzuki-contracts';
 import { node, nodes, str } from './authoring-value-readers';
 import { isNativeSkillSourceEligibility, validNativeSkillSourceEligibility } from './native-skill-source-policy';
 import {gravityNpActions,acceptsGravityNp} from './uolga-gravity-np';
@@ -124,7 +128,9 @@ import { BOUDICA_CLOSE_PROTECTION, isBoudicaOpponentCloseProtection, isAcceptedC
 import { isAcceptedStaticFaceUpCardsPerRoundAbility } from './face-up-cards-per-round';
 import { isAcceptedLowerVpLoneBattlefieldDeploymentAbility } from './deployment-destinations';
 import { isAcceptedCurrentRoundCombatLossAbsenceCondition } from './current-round-combat-loss-condition';
-import { isAcceptedCurrentRoundCombatWinAbsenceCondition } from './current-round-combat-win-condition';
+import { JUDGMENT_CARD, JUDGMENT_EFFECT, isJudgmentAbility, isJudgmentCardContract } from './leonardo-judgment-contract';
+import { isAcceptedCurrentRoundCombatWinAbsenceCondition, PRIOR_BATTLE_WINS_CONDITION, BORN_KING_CARD, isAcceptedBornKingAbility } from './current-round-combat-win-condition';
+import { EVENT_REWARD_COMPONENT_RULE, IMPERIAL_BEARING, isImperialBearingAbility } from './event-reward-component-bonus';
 import { isAcceptedPreEntryEngagementCondition, isAcceptedEventLocationEqualsControllerCondition } from './event-location-equals-controller';
 import { isAcceptedPreBattleDefeatAbility, isPreBattleDefeatCandidate } from './pre-battle-defeat';
 import {
@@ -132,6 +138,9 @@ import {
   containsJointBattlefieldAttackPrivilegedNode, isAcceptedJointBattlefieldAttackAbility,
   SAME_BATTLEFIELD_TURN_ORDER_ATTACK_EFFECT,
 } from './joint-battlefield-attack-capability';
+import { CUTTING_COST, CUTTING_DISCARD, containsCuttingNode, isAcceptedCuttingAbility } from './ryougi-cutting-capability';
+import { VOID_CARD, VOID_INSPECTION, VOID_DEFEAT_EFFECT, PLAYER_DECK_BOTTOM_RULE, isAcceptedNativeDeckBottomDeclaration, isAcceptedVoidInspectionCard, isAcceptedVoidDefeat, isVoidDefeatCandidate } from './ryougi-void-visibility';
+import { RYOUGI_ASCENSION, RYOUGI_ASCENSION_MARKER, isRyougiAscensionCandidate, isAcceptedRyougiAscensionAbility, isAcceptedRyougiAscensionCard } from './ryougi-ascension-capability';
 import {
   BATTLE_LOSS_VP_WINNER_REWARD_EFFECT,
   isAcceptedBattleLossVpWinnerRewardAbility,
@@ -1021,7 +1030,7 @@ OPPONENT_CARD_ZONE_PROTECTION,
   RELOCATE_DEFINITION_SET_WITHOUT_PLAY_EFFECT, RECALL_ACTIVE_DEFINITION_AND_JOIN_SOURCE_EFFECT,
   RETRIGGER_ACTIVE_DEFINITION_SET_PLAY_EFFECTS, 'card_count_at_least',
   CARD_PLAY_COMMAND_SEAL_COST_EFFECT, DEFEAT_ALL_ENGAGED_OPPONENTS_EFFECT, JOINT_OTHER_ATTACK_MODIFIER_EFFECT,
-  SAME_BATTLEFIELD_TURN_ORDER_ATTACK_EFFECT,
+  CUTTING_COST, CUTTING_DISCARD, VOID_DEFEAT_EFFECT, RYOUGI_ASCENSION_MARKER, SAME_BATTLEFIELD_TURN_ORDER_ATTACK_EFFECT,
   ARM_OPPONENT_ACTION_REACTION_COUNTER_EFFECT, HALVE_REACTION_COUNTER_AFTER_BATTLE_EFFECT,
   SPEND_REACTION_COUNTER_MOVE_ONE_EFFECT, SPEND_REACTION_COUNTER_PLAY_TOP_EFFECT, SPEND_REACTION_COUNTER_PLAY_HAND_FREE_EFFECT,
   PAY_MANA_GAIN_REACTION_COUNTER_EFFECT, DOUBLE_SOURCE_BASE_POWER_IF_MOVED_EFFECT, 'effect_playable_face_up',
@@ -1076,7 +1085,7 @@ OPPONENT_CARD_ZONE_PROTECTION,
   'controller_used_command_spell_this_round',
 
   // Phase 3A resolution/data-flow infrastructure
-  'provision_on_public_display','bind_training_cover','sion_moon_restart','sion_train_moon','sion_train_class_ex','sion_release_low_experience','sion_territory_tick','sion_territory_reward','sion_hunt_destination','sion_berserk_remove','sion_abyss_discard','sion_aether_resolution','sion_temporary_ruler_seal','sion_gym_basic_power','sion_gym_experience','sion_gym_train','sion_cafeteria_mana','sion_library_gain','sion_library_train', 'remove_advantage_position', 'noop', 'fail_invariant', 'install_rule_override', 'provision_skill_cards',
+  'provision_on_public_display','bind_training_cover','sion_moon_restart','sion_train_moon','sion_train_class_ex','sion_release_low_experience','sion_territory_tick','sion_territory_reward','sion_hunt_destination','sion_berserk_remove','sion_abyss_discard','sion_aether_resolution','sion_temporary_ruler_seal','sion_gym_basic_power','sion_gym_experience','sion_gym_train','sion_cafeteria_mana','sion_library_gain','sion_library_train', 'remove_advantage_position', 'noop', 'fail_invariant', 'install_rule_override', 'provision_skill_cards', 'public_tool_v1', TOKIOMI_BURN_AWARD, TOKIOMI_BURN_UPGRADE,
   // FB2-27 Ruler seal relationship subsystem
   'share_attack_mana_cost', 'grant_ruler_seals', 'ruler_copy_steal_guard', 'use_ruler_seal', 'move_to_recon_gain_if_moved','unspent_combat_alternative','draw_into_facedown_attack','mark_colocated_opponents','arm_winner_ruler_seal','grant_winner_ruler_seal','armed_ruler_seal_winner_available','transfer_held_ruler_seals', 'eliminated_event_player_holds_ruler_seals', 'held_ruler_seals_at_least', 'least_ruler_binding_count', 'bound_by_controller_ruler_seal',
   // FB2-28 event-rule executable bridge
@@ -1110,7 +1119,7 @@ OPPONENT_CARD_ZONE_PROTECTION,
   'activate_source_skill_and_gain_first_activation_round_vp',
   // CBT-POST-BATTLE: POOL40 combat settlement primitives
   'steal_vp', 'active_opponents_count_equals',
-  'musashi_wind_ready', 'musashi_tengen_can_flip', 'controller_lost_battle_last_round', 'angra_verg_discard_at_battle_end',
+  'musashi_wind_ready', 'musashi_tengen_can_flip', 'controller_lost_battle_last_round', JUDGMENT_EFFECT, PRIOR_BATTLE_WINS_CONDITION, 'angra_verg_discard_at_battle_end',
   // AST-S2-01: per-card opponent binary choice (close+refund or pay mana to prevent)
   'close_engaged_opponent_attacks_with_pay_or_refund',
   // MEL-S1-01: reveal passive source card and replace controller servant package
@@ -1908,6 +1917,16 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
       report.push({ cardId, ...(abilityId ? { abilityId } : {}), path, status, reason,
         suggestedImplementation: 'Add a validated handler and behavioral tests for this field before enabling automation.' });
     };
+    if (cardId === BORN_KING_CARD && (raw.abilities.length !== 3 ||
+        raw.abilities.filter(a => isAcceptedBornKingAbility(a, cardId)).length !== 2 ||
+        raw.abilities.filter(a => isImperialBearingAbility(a,cardId)).length !== 1 ||
+        new Set(nodes(raw.abilities).map(a => a.id)).size !== 3)) {
+      issue('abilities', 'Prior consecutive wins require exactly the two distinct Born King round-start modifiers and the exact Imperial Bearing component marker');
+    }
+    if(cardId===JUDGMENT_CARD&&!isJudgmentCardContract(raw))issue('abilities','Final Judgment requires the exact declaration and terminal pair');
+    if(cardId===VOID_CARD&&!isAcceptedVoidInspectionCard(raw))
+      issue('abilities','Void requires an exact native private deck-bottom permission and defeat capability');
+    if(cardId===RYOUGI_ASCENSION&&!isAcceptedRyougiAscensionCard(raw))issue('abilities','Invalid exact Ryougi ascension card envelope');
     // B-EXPRESSION-AST-SPEC: arity / depth / budget validation for every formula node.
     const formulaArity: Record<string, { min: number; max: number }> = {
       const: { min: 0, max: 1 }, var: { min: 0, max: 0 }, add: { min: 1, max: 64 }, multiply: { min: 1, max: 64 },
@@ -1978,6 +1997,11 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
       if (Array.isArray(value)) { value.forEach((v, i) => scan(v, `${path}[${i}]`, abilityId)); return; }
       if (!value || typeof value !== 'object') return;
       const n = node(value);
+      if (n.type==='requires_provider') {
+        if(path!=='conditions[0]' || cardId!==KUZUKI_SNAKE || !isKuzukiProviderCondition(n))
+          issue(path,'Granted hand ability requires exact owner, provider and hand eligibility',abilityId);
+        return;
+      }
       if (path==='effects[0]' && str(n.type).startsWith('vessel_cycle_') && nodes(raw.abilities).some(ability =>
           ability.id===abilityId && acceptedAkashaBaseAbility(cardId,ability as unknown as AuthoringAbility))) return;
       if(isThunderNode(n)){
@@ -2119,7 +2143,8 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
         issue(path, 'Invalid opponent card-zone protection modifier', abilityId);
       }
       const commanderNode = containsCommanderLifecyclePrivilegedNode({ type: n.type }) || isDefinitionSetActiveCardCountAtLeastCondition(n);
-      for (const key of Object.keys(n)) if (!mechanicKeys.has(key) && !(key === 'cards' && n.type === 'seed_attached_supply') &&
+      for (const key of Object.keys(n)) if (!mechanicKeys.has(key) &&
+          !(n.type===TOKIOMI_BURN_UPGRADE&&['costBonus','powerBonus','penaltyPerMark','removeManaCost'].includes(key)) && !(key === 'cards' && n.type === 'seed_attached_supply') &&
           !isBeastSourcingType(n) && !(['source_bound_definition_persistence_override','logical_day_definition_play_override'].includes(str(n.type)) &&
             ['targetDefinitionId','cycleKey','day','requirementType','requirementValue','ignorePerGamePlayLimit','grantResidual'].includes(key)) &&
           !isLogicalDayAwakenEffect(n) && !isLogicalDayAwakeSettlementEffect(n) && !isLogicalDayInitializer(n) && !isLogicalDayBoundaryEffect(n) && !isLogicalDayResetEffect(n) && !isLogicalDayJoinEffect(n) && !isLogicalDayCounterEffect(n) && !isLogicalDayCondition(n) &&
@@ -2128,6 +2153,7 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
           !(isRevealHandRoundPowerEffect(n) && ['minBasePower', 'perCard'].includes(key)) &&
           !(commanderNode && ['definitionIds', 'activeOnly', 'sourceZone', 'destinationZone'].includes(key)) &&
           !(privateRoundNode && key === 'key') &&
+          !(n.type === CUTTING_COST && key === 'targetDefinitionId') &&
           !(n.type === JOINT_OTHER_ATTACK_MODIFIER_EFFECT && key === 'manaCostIncrease') &&
           !(n.type === SAME_BATTLEFIELD_TURN_ORDER_ATTACK_EFFECT && key === 'lossVp') && !exactRecycleNode && !reactionEffect && !akihaBloodlustNode &&
         !(n.type === 'create_temporary_attack' && ['basePower', 'basic', 'cardId', 'residual'].includes(key)) &&
@@ -2618,6 +2644,15 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
         }
       }
       if (n.type === 'base_power_at_most' && (typeof n.value !== 'number' || !Number.isFinite(n.value))) issue(`${path}.value`, 'Base power bound must be finite', abilityId);
+      if(n.type===JUDGMENT_EFFECT&&(path!=='effects[0]'||!isJudgmentAbility(nodes(raw.abilities).find(a=>a.id===abilityId),cardId,'settle'))) {
+        issue(path,'Final Judgment requires the exact frozen post-scoring terminal',abilityId);
+      }
+      if (n.type === PRIOR_BATTLE_WINS_CONDITION) {
+        const ability = nodes(raw.abilities).find(a => a.id === abilityId);
+        if (path !== 'conditions[0]' || !isAcceptedBornKingAbility(ability, cardId)) {
+          issue(path, 'Prior consecutive wins require the exact Born King round-start condition', abilityId);
+        }
+      }
       if (n.type === 'controller_lost_battle_last_round' && (cardId !== 'servant.angra.skill.sc-angra-2' ||
           abilityId !== 'sc-angra-2.eternal-binding' || Object.keys(n).length !== 1)) {
         issue(path, 'Previous-round loss requires the exact Eternal Binding route', abilityId);
@@ -3177,6 +3212,11 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
       if (id === BRADAMANTE_RING_CLOSE && !isBradamanteRingClose(cardId,a))
         issue('effects', 'Unsupported exact current-target mana close contract', id);
       const acceptedStaticCombatRewardDistribution = isAcceptedStaticCombatRewardDistributionAbility(a);
+      const acceptedImperialBearing=isImperialBearingAbility(a,cardId);
+      if(id===IMPERIAL_BEARING&&!acceptedImperialBearing)issue('ruleModifiers','Unsupported exact Imperial Bearing component marker',id);
+      const acceptedDeckBottomInspection=isAcceptedNativeDeckBottomDeclaration(a,cardId);
+      if(id===VOID_INSPECTION&&!acceptedDeckBottomInspection)issue('ruleModifiers','Unsupported private deck-bottom permission',id);
+      if (isVoidDefeatCandidate(a)&&!isAcceptedVoidDefeat(a,cardId)) issue('effects','Unsupported native Void battle defeat',id);
       const acceptedPaidCostCombatPower = isAcceptedRoundActiveAttackPaidCostCombatPowerAbility(a);
       const acceptedDeploymentDestinationReplacement = isAcceptedLowerVpLoneBattlefieldDeploymentAbility(a);
       const acceptedFaceUpCardsPerRound = isAcceptedStaticFaceUpCardsPerRoundAbility(a, 'authoring');
@@ -3260,6 +3300,8 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
              Array.isArray(baseFilter.value) && baseFilter.value.length===2 && baseFilter.value[0]===4 && baseFilter.value[1]===5));
         const ruleSupported = isNeutralEventBase || (isSoloPlayRule(m) && soloPlay) || (isDefeatIgnoreRule(m) && defeatIgnore) || (ruleModifierRules as readonly string[]).includes(str(m.rule)) || ['attack.currentPower', 'card.currentPower', 'effect_prevention', 'battlefield', 'terrain_and_external_effects', 'use_skill_card', 'play_card_attribute', 'enter_or_leave_current_battlefield', 'terrain_and_external_effects_for_controller_and_opponents', 'terrain_and_external_servant_or_npc_effects', 'situation_restrictions', 'situation_play_forbid', 'skill_zone_mana_requirement', 'skill_zone_mana_at_least', 'netherworld_protection'].includes(str(m.rule)) ||
           (acceptedRewardModifier && m.rule === 'combat_reward_distribution') ||
+          (acceptedImperialBearing && m.rule === EVENT_REWARD_COMPONENT_RULE) ||
+          (acceptedDeckBottomInspection && m.rule === PLAYER_DECK_BOTTOM_RULE) ||
           (acceptedPaidCostModifier && m.rule === 'combat_power') ||
           (acceptedDeploymentModifier && m.rule === 'deployment_destinations') ||
           (acceptedSkillUseForbid !== undefined && m.rule === 'skill_use') ||
@@ -3543,6 +3585,17 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
         ruleModifiers: nodes(a.ruleModifiers), creates: nodes(a.creates), lifecycle,
         responseWindow: { ...response, order: 'turn_order', passBehavior: 'decline_this_window' },
         limit, visibility: node(a.visibility), execution: { mode: mode as ExecutionMode, allowedOperations: allowed } };
+      if (isTokiomiBurnCandidate(candidateAbility) && !validTokiomiBurnAbility(candidateAbility,cardId))
+        issue('effects', 'Invalid exact Tokiomi Burn source or ability', id);
+      if (isPublicToolCandidate(candidateAbility) && !publicToolOperation(candidateAbility,cardId))
+        issue('publicTool.gateway','Invalid exact public tool declaration',id);
+      if (isOpeningDeckProvisionCandidate(candidateAbility) && !isOpeningDeckProvisionForSource(candidateAbility,cardId))
+        issue('openingDeck.gateway','Invalid Kuzuki opening deck provisioning shape',id);
+      if (isKuzukiHandGrantCandidate(candidateAbility) && (cardId!==KUZUKI_SNAKE || !isKuzukiHandGrant(candidateAbility)))
+        issue('requires_provider','Granted hand ability requires exact source and provider',id);
+      if ([KUZUKI_GRANT,KUZUKI_PURGE,KUZUKI_QUICK].includes(id) && (cardId!==KUZUKI_ASC ||
+        !(isKuzukiGrantPolicy(candidateAbility)||isKuzukiPurge(candidateAbility)||isKuzukiQuick(candidateAbility))))
+        issue('kuzukiAscension.gateway','Invalid Kuzuki ascension grant or effect',id);
       if (a.sourceEligibility !== undefined && !validNativeSkillSourceEligibility(str(raw.cardType),candidateAbility))
         issue('sourceEligibility', 'Native skill source eligibility requires the exact policy, automatic phase/event use and no active prerequisite', id);
       if (containsPersistentLocationTerrainPrivilegedNode(candidateAbility) && !isAcceptedPersistentLocationTerrainAbility(candidateAbility)) issue('persistentLocationTerrain.gateway','Requires exact persistent terrain semantic',id);
@@ -3813,6 +3866,11 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
       if (isOpponentCloseToOneCandidate(a) && !isAcceptedOpponentCloseToOneAbility(a, 'authoring')) {
         issue('opponentCloseToOne.gateway', 'Unsupported opponent close-to-one interaction semantic shape', id);
       }
+      if ((cardId===RYOUGI_ASCENSION||isRyougiAscensionCandidate(candidateAbility))&&!isAcceptedRyougiAscensionAbility(candidateAbility,cardId))
+        issue('effects','Invalid exact Ryougi ascension source or ability',id);
+      if (containsCuttingNode(candidateAbility) && !isAcceptedCuttingAbility(cardId,candidateAbility)) {
+        issue('ryougiCutting.gateway', 'Unsupported Cutting semantic shape', id);
+      }
       if (containsJointBattlefieldAttackPrivilegedNode(candidateAbility) && !isAcceptedJointBattlefieldAttackAbility(candidateAbility)) {
         issue('jointBattlefieldAttack.gateway', 'Unsupported joint/battlefield attack semantic shape', id);
       }
@@ -3900,7 +3958,7 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
       issue('cardFace.semanticCategory', 'Outer-God-Life relational abilities require semanticCategory=outer_god_life');
     }
     const refs=raw.referencedOptionalLocations;
-    const validMoonRefs=Array.isArray(refs)&&refs.length===1&&refs[0]==='moon_holy_grail'&&['servant_skill','master_skill'].includes(str(raw.cardType));
+    const validMoonRefs=Array.isArray(refs)&&refs.length===1&&refs[0]==='moon_holy_grail'&&(['servant_skill','master_skill'].includes(str(raw.cardType))||str(raw.cardType)==='servant_deck_card');
     if(refs!==undefined&&!validMoonRefs)issue('referencedOptionalLocations','Expected one supported optional location on a skill card');
     cards[cardId] = { ...(validMoonRefs?{referencedOptionalLocations:['moon_holy_grail'] as const}:{}), id: cardId, name: str(raw.name), cardType: str(raw.cardType), cardFace: weakness
       ? {...face,zoneMoveReplacement:raw.zoneMoveReplacement,combatHandRule:raw.combatHandRule}

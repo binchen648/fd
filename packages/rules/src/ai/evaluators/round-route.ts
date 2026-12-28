@@ -1,3 +1,4 @@
+import { coverageValue, teamHumans } from './team-pressure';
 import type { LegalAction } from '../../ability/types';
 import { resolveStandardRoundEnd } from '../../core/elimination-resolver';
 import type { LocationId } from '../../schema/location';
@@ -32,26 +33,39 @@ export function canCompareRoundRoutes(ctx: Context, actions: readonly LegalActio
 }
 
 type HandLine = {power:number;mana:number};
-function projectedHandLines(ctx: Context, spendable: number, location: string): HandLine[] {
-  const allowed = ctx.input.view.playDiagnostics;
-  const attacks = allowed ? new Set(allowed.filter(d=>d.playKind==='attack' && d.destinationZone==='attack_area' && !d.faceDown).map(d=>d.cardInstanceId)) : undefined;
+export function projectedHandLines(ctx: Context, spendable: number, location: string): HandLine[] {
+  const {playDiagnostics,playSummary} = ctx.input.view;
+  const slots = playSummary ? Math.max(0,Math.min(3,playSummary.attackAllowance-playSummary.attacksDeclaredThisRound)) : 2;
+  const attacks = playDiagnostics && new Set(playDiagnostics.filter(d=>d.playKind==='attack' &&
+    d.destinationZone==='attack_area' && !d.faceDown &&
+    (!d.reasonCode || (ctx.input.view.phase === 'advance' && d.reasonCode === 'illegal_timing' &&
+      ctx.cards.get(d.cardInstanceId)?.zone === 'hand'))).map(d=>d.cardInstanceId));
   const known = ctx.input.view.cards.filter(c=>(c.controllerPlayerId ?? c.ownerPlayerId) === ctx.self.id &&
-    c.zone === 'hand' && !c.requiredAdditionalPlay && !c.faceDown && (!attacks || attacks.has(c.instanceId)) &&
+    (c.zone==='hand' || (attacks && c.zone==='skill')) && !c.requiredAdditionalPlay && !c.faceDown &&
+    (!attacks || attacks.has(c.instanceId)) &&
     c.currentPower != null && Number.isFinite(c.currentPower) &&
     c.currentManaCost != null && Number.isFinite(c.currentManaCost) && c.currentManaCost >= 0 &&
     c.currentManaCost <= spendable)
     .map(c => ({ mana: c.currentManaCost!, power: projectedAttackPower(ctx, c, location) }))
-    // Keep bounds independent of copied, enlarged or expansion hands.
-    .sort((a,b)=>b.power-a.power || a.mana-b.mana).slice(0,24);
-  const frontier = new Map<number,number>();
-  for (let i=0;i<known.length;i++) {
-    const a=known[i]!;
-    frontier.set(a.mana,Math.max(frontier.get(a.mana)??-Infinity,a.power));
-    for (let j=i+1;j<known.length;j++) {
-      const b=known[j]!, mana=a.mana+b.mana;
-      if (mana <= spendable) frontier.set(mana,Math.max(frontier.get(mana)??-Infinity,a.power+b.power));
+    .sort((a,b)=>b.power-a.power || a.mana-b.mana);
+  // Retain cheap alternatives even when an expanded hand contains many expensive attacks.
+  const pool = known.length<=24 ? known : [...known.slice(0,16),
+    ...known.slice(16).sort((a,b)=>a.mana-b.mana).slice(0,8)];
+  const layers=Array.from({length:slots+1},()=>new Map<number,number>());
+  layers[0]!.set(0,0);
+  for (const card of pool) {
+    // Descending depth ensures a zero-cost card is used at most once.
+    for (let depth=slots;depth>0;depth--) {
+      const next=layers[depth]!;
+      for (const [spent,power] of layers[depth-1]!) {
+        const cost=spent+card.mana;
+        if (cost<=spendable) next.set(cost,Math.max(next.get(cost)??-Infinity,power+card.power));
+      }
     }
   }
+  const frontier=new Map<number,number>();
+  for (const layer of layers) for (const [cost,power] of layer)
+    frontier.set(cost,Math.max(frontier.get(cost)??-Infinity,power));
   let best=-Infinity;
   const out:HandLine[]=[];
   for (const [mana,power] of [...frontier.entries()].sort((a,b)=>a[0]-b[0])) {
@@ -99,6 +113,8 @@ export function assessRoundRoute(ctx: Context, route: Route, localScore: number)
       input.laterActionPlayerIds?.includes(p.id));
   const laterThreats = fighting ? laterPressureCount(ctx,participants.filter(p=>p.id!==self.id && p.locationId===location)) : 0;
 
+  const humans=teamHumans(ctx).filter(p=>active.has(p.id));
+  const coverage=coverageValue(ctx,location,ownBase+Math.max(0,...lines.map(l=>l.power)));
   const forecast = (scenario: Case, line: HandLine & {skillVp?:number}, seals: number) => {
     const pos = (p: Player) => p.id === self.id ? location : p.locationId;
     const gains = new Map<string,number>(participants.map(p=>[
@@ -134,15 +150,24 @@ export function assessRoundRoute(ctx: Context, route: Route, localScore: number)
       for (const id of winners) gains.set(id,Math.ceil(pool/winners.length)+(id===self.id ? 2*seals : 0));
       if (winners.includes(self.id)) ownShare=1/winners.length;
     }
-    const estimates = participants.map(p=>({id:p.id,status:'active' as const,
+    const estimates = participants.map(p=>({id:p.id,status:'active' as const,pseudoVp:p.pseudoVp ?? 0,
       vp:Math.max(0,p.vp+(gains.get(p.id) ?? 0)-(p.id===self.id ? bid : 0)),
     }));
-    const gain = (gains.get(self.id) ?? 0)-bid;
+    // Value allied scoring and denial only in advanced games with active humans.
+    let gain = (gains.get(self.id) ?? 0)-bid;
+    if (humans.length && !atFinal) {
+      for (const [id,vp] of gains) if (id!==self.id)
+        gain+=vp*(humans.some(p=>p.id===id) ? -1.4 : 0.4);
+    }
     if (!pressured && !atFinal) return { gain, success:false, deficit:0, ownShare };
     const result = resolveStandardRoundEnd(estimates,round,miyamaWinners);
+    if (humans.length && pressured) {
+      for (const id of result.eliminatedPlayerIds)
+        gain+=humans.some(p=>p.id===id) ? 12 : -6;
+    }
     const success = atFinal ? result.outcome?.kind === 'winner' && result.outcome.winnerPlayerId === self.id
       : !result.eliminatedPlayerIds.includes(self.id);
-    const mine = estimates.find(row=>row.id===self.id)!.vp;
+    const mine = estimates.find(row=>row.id===self.id)!.vp + (atFinal ? 0 : self.pseudoVp ?? 0);
     const bar = atFinal ? Math.max(...estimates.map(row=>row.vp)) : result.cutoffVp ?? mine;
     return { gain, success, deficit:Math.max(0,bar-mine), ownShare };
   };
@@ -185,5 +210,5 @@ export function assessRoundRoute(ctx: Context, route: Route, localScore: number)
       }
     }
   }
-  return { command:route, score, reasonCode:atFinal?'route.grail':pressured?'route.survival':'route.economy' };
+  return { command:route, score:score+coverage, reasonCode:atFinal?'route.grail':pressured?'route.survival':'route.economy' };
 }

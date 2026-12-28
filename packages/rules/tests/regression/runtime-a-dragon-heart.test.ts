@@ -1,4 +1,4 @@
-import { afterKiritsuguSetup } from '../../src/__tests__/kiritsugu-fixture-opening';
+import { createHistoricalFixtureSession } from "../acceptance/seven-roster-test-helpers";
 import { readFileSync } from 'node:fs';
 import { grantMasterAscension } from '../../src/ability/master-ascension-unlock-capability';
 import { describe, expect, it } from 'vitest';
@@ -11,7 +11,7 @@ const abilityId = 'test.dragon-heart.after-scoring';
 const restoreOptions = { restorePackKind: 'trusted_authoring_fixture' as const };
 
 function setup(opponentAttack: string, sourcePower = 7) {
-  const session = afterKiritsuguSetup(createMatchSession({ ...restoreOptions, seed: 20260904, humanPlayerId: 'p1', humanPlayerIds: ['p1'] }));
+  const session = createHistoricalFixtureSession({ ...restoreOptions, seed: 20260904, humanPlayerId: 'p1', humanPlayerIds: ['p1'] });
   const { state } = session;
   state.round.activePhase = 'battle';
   state.eventPlacements = [];

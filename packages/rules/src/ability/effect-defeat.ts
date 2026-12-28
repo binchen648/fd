@@ -1,4 +1,6 @@
 import { isShutenDeckFraction } from './loader';
+import { workshopActive } from './taiga-stamps';
+import { VOID_CARD, VOID_DEFEAT, VOID_DEFEAT_COMMITTED, isAcceptedVoidDefeat, voidPowerReceiptKey } from './ryougi-void-visibility';
 import { appendProcessedKey, doHasProcessedEvent } from '../do-incremental-capture';
 import { isPresenceConcealmentDeclaration } from './presence-concealment-declaration';
 import { isAcceptedPreBattleDefeatAbility } from './pre-battle-defeat';
@@ -128,9 +130,15 @@ export function validEffectDefeatState(state: GameState): boolean {
       'round', 'battlefieldId', 'controllerId', 'sourceCardId', 'sourceDefinitionId', 'abilityId', 'targetPlayerIds',
     ].includes(key))) return false;
     if (fact.round !== state.round.roundNumber || !players.has(fact.controllerId) ||
-        !state.map.locations.some(location => location.id === fact.battlefieldId && location.tags.includes('battlefield')) ||
         !Array.isArray(fact.targetPlayerIds) || new Set(fact.targetPlayerIds).size !== fact.targetPlayerIds.length ||
         !fact.targetPlayerIds.every((id: string) => players.has(id))) return false;
+    // A real dynamic workshop battle can outlive Taiga's active attack at round end.
+    // Limit historical qualification to Void's exact native receipt and the engine's settled participants.
+    const dynamicVoidBattle=fact.abilityId===VOID_DEFEAT&&fact.sourceDefinitionId===VOID_CARD&&fact.battlefieldId==='magic_workshop'&&
+      (workshopActive(state,fact.battlefieldId)||Object.values(runtime?.trustedBattleResultSnapshots??{}).some(result=>
+        result.battlePhaseResolutionId==='battle-phase:'+fact.round&&result.battlefieldId===fact.battlefieldId&&
+        result.battleParticipantIds.includes(fact.controllerId)&&fact.targetPlayerIds.every(id=>result.battleParticipantIds.includes(id))));
+    if(!state.map.locations.some(location=>location.id===fact.battlefieldId&&(location.tags.includes('battlefield')||dynamicVoidBattle)))return false;
     const source = state.cards.find(card => card.instanceId === fact.sourceCardId);
     const producer = runtime?.pack.cards[fact.sourceDefinitionId]?.abilities.find(ability => ability.id === fact.abilityId);
     const dissolved = source ? undefined : dissolvedTemporarySource(state, fact.sourceCardId);
@@ -149,6 +157,14 @@ export function validEffectDefeatState(state: GameState): boolean {
           fact.targetPlayerIds.length===1 && fact.targetPlayerIds[0]!==fact.controllerId &&
           (runtime?.shutenStartingDeckSizes?.[fact.targetPlayerIds[0]!]??0)>0)) &&
        doHasProcessedEvent(runtime?.processedEvents,settledDefeatWitness(fact))) ||
+      (fact.abilityId===VOID_DEFEAT&&fact.sourceDefinitionId===VOID_CARD&&source?.definitionId===VOID_CARD&&
+        source.instanceId===fact.controllerId+'-'+VOID_CARD&&source.ownerPlayerId===fact.controllerId&&source.controllerPlayerId===fact.controllerId&&
+        !source.generatedBy&&isAcceptedVoidDefeat(producer,VOID_CARD)&&
+        doHasProcessedEvent(runtime?.processedEvents,voidPowerReceiptKey(fact.round,fact.battlefieldId,source.instanceId))&&
+        doHasProcessedEvent(runtime?.processedEvents,settledDefeatWitness(fact))&&
+        runtime?.events.some(ev=>ev.type===VOID_DEFEAT_COMMITTED&&ev.playerId===fact.controllerId&&ev.sourceCardId===source.instanceId&&
+          ev.abilityId===VOID_DEFEAT&&ev.battlefieldId===fact.battlefieldId&&ev.details?.round===String(fact.round)&&
+          ev.details.targetIds===JSON.stringify(fact.targetPlayerIds))) ||
       containsDefeatEffect([...producer.effects, ...producer.creates]) ||
       isAcceptedOpponentManaOverflowDefeatAbility(producer) || isAcceptedDefeatAllEngagedOpponentsAbility(producer) ||
       (fact.abilityId===ALICE_SACRIFICE&&fact.sourceDefinitionId===ALICE_ASCENSION&&

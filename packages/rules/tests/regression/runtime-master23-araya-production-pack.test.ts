@@ -113,7 +113,24 @@ it('uses the real battle terminal: private same-owner active face-up basic, sign
   const pending=s.abilityRuntime!.pendingDecision!;
   expect(pending.context.abilityId).toBe('araya.s1a.origin-stillness');
   expect(pending.candidates).toEqual([selected.instanceId]);
-  const restored=restoreMatchSession(session.serializeSession(),auth);
+  const terminalId=`battle-phase:${s.round.roundNumber}:after_battle_ended`;
+  expect(s.abilityRuntime!.pendingPostScoringCursor).toMatchObject({rootId:terminalId,stage:'finish',step:1});
+  expect(s.abilityRuntime!.pendingBattleTerminalEvent?.id).toBe(terminalId);
+  expect(session.logs.filter(log=>log.type==='battle_terminal_event_dispatched'&&log.message===terminalId)).toHaveLength(1);
+  // Use the real session checkpoint writer while the genuine native choice is paused.
+  (session as unknown as {checkpoint:(label:string)=>void}).checkpoint('paused native terminal');
+  const snapshot=session.serializeSession();
+  const checkpoint=snapshot.replaySnapshots.at(-1)!;
+  expect(checkpoint.state.abilityRuntime!.pendingPostScoringCursor?.rootId).toBe(terminalId);
+  for(const missing of [false,true]){
+    const forged=structuredClone(snapshot);
+    const logs=forged.replaySnapshots.at(-1)!.logs;
+    const index=logs.findIndex(log=>log.type==='battle_terminal_event_dispatched'&&log.message===terminalId);
+    expect(index).toBeGreaterThanOrEqual(0);
+    if(missing)logs.splice(index,1);else logs[index]!.message=terminalId+':forged';
+    expect(()=>restoreMatchSession(forged,auth)).toThrow('Invalid FB2-49 replay snapshot container');
+  }
+  const restored=restoreMatchSession(snapshot,auth);
   const command={type:'choose_target',decisionId:pending.id,selectedIds:[selected.instanceId]} as const;
   expect(restored.dispatchPlayerAction(opponent.id,{...command,selectedIds:[...command.selectedIds]}).ok).toBe(false);
   const mana=restored.state.players.find(p=>p.id===pid)!.mana;
@@ -122,6 +139,10 @@ it('uses the real battle terminal: private same-owner active face-up basic, sign
   expect(restored.state.cards.find(c=>c.instanceId===selected.instanceId)?.zone).toBe('deck');
   expect(restored.state.players.find(p=>p.id===pid)!.mana-mana).toBe(2);
   expect(restored.dispatchPlayerAction(pid,{...command,selectedIds:[...command.selectedIds]}).ok).toBe(false);
+  restored.runUntilHumanInputOrStop();
+  expect(restored.state.abilityRuntime!.pendingPostScoringCursor).toBeUndefined();
+  expect(restored.logs.filter(log=>log.type==='battle_terminal_event_dispatched'&&log.message===terminalId)).toHaveLength(1);
+  expect(()=>restoreMatchSession(restored.serializeSession(),auth)).not.toThrow();
 });
 it('activates real ascension, then blocks same-location movement and all-face-up standard play only while source is live',()=>{
   const {session,s,pid,seat}=fixture(true);

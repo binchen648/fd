@@ -11,19 +11,70 @@ import {
 import { createMatchRoom, restoreMatchRoom } from '../../src/match-room';
 import { createMatchSession } from '../../src/match-session';
 import { createSeededGameState } from '../../src/tools/seeded-state';
-import { humans, referenceSevenMasters, referenceSevenServants } from '../acceptance/seven-roster-test-helpers';
+import { draftOfferingMaster, humans, referenceSevenMasters, referenceSevenServants } from '../acceptance/seven-roster-test-helpers';
 
 describe('3X Saint Quartz draft & pseudo-VP elimination', () => {
-  it('covers all 36 production masters with the exact owner-specified ratings', () => {
+  it('covers every production master with the exact owner-specified ratings', () => {
     const productionMasterIds = contentLibrary.masters.map((m) => m.id).sort();
     expect(Object.keys(MASTER_SAINT_QUARTZ_RATING).sort()).toEqual(productionMasterIds);
-    expect(productionMasterIds).toHaveLength(36);
+    expect(new Set(productionMasterIds).size).toBe(productionMasterIds.length);
     expect(getMasterSaintQuartz('master.taiga')).toBe(10);
     expect(getMasterSaintQuartz('master.shinji')).toBe(0);
     expect(getMasterSaintQuartz('master.kayneth')).toBe(2);
     expect(getMasterSaintQuartz('master.alice')).toBe(7);
     expect(getMasterSaintQuartz('master.shirou-emiya')).toBe(4);
+    expect(getMasterSaintQuartz('master.kuzuki')).toBe(6);
+    expect(getMasterSaintQuartz('master.tokiomi')).toBe(1);
+    expect(getMasterSaintQuartz('master.leonardo')).toBe(5);
+    expect(getMasterSaintQuartz('master.shiki-ryougi')).toBe(3);
     expect(getMasterSaintQuartz('master.unknown-fallback')).toBe(4);
+  });
+
+  it('awards Kuzuki six Saint Quartz when a player locks him in a real 3X draft', () => {
+    const room = draftOfferingMaster('master.kuzuki');
+    expect(room.getProjection('host').draft!.myDraft!.masterChoices).toContain('master.kuzuki');
+    room.pickDraftMaster('host', 'master.kuzuki');
+    expect(room.getProjection('host').draft!.myDraft).toMatchObject({
+      lockedMasterId: 'master.kuzuki',
+      saintQuartz: 6,
+    });
+    room.buySaintQuartzOption('host', 'extra_mana');
+    expect(room.getProjection('host').draft!.myDraft!.saintQuartz).toBe(5);
+  });
+
+  it('awards Leonardo five Saint Quartz when a player locks him in a real 3X draft', () => {
+    const room = draftOfferingMaster('master.leonardo');
+    expect(room.getProjection('host').draft!.myDraft!.masterChoices).toContain('master.leonardo');
+    room.pickDraftMaster('host', 'master.leonardo');
+    expect(room.getProjection('host').draft!.myDraft).toMatchObject({ lockedMasterId: 'master.leonardo', saintQuartz: 5 });
+    room.buySaintQuartzOption('host', 'extra_mana');
+    expect(room.getProjection('host').draft!.myDraft!.saintQuartz).toBe(4);
+  });
+
+  it('awards Tokiomi one Saint Quartz when a player locks him in a real 3X draft', () => {
+    const room = draftOfferingMaster('master.tokiomi');
+    expect(room.getProjection('host').draft!.myDraft!.masterChoices).toContain('master.tokiomi');
+    room.pickDraftMaster('host', 'master.tokiomi');
+    expect(room.getProjection('host').draft!.myDraft).toMatchObject({
+      lockedMasterId: 'master.tokiomi',
+      saintQuartz: 1,
+    });
+    room.buySaintQuartzOption('host', 'extra_mana');
+    expect(room.getProjection('host').draft!.myDraft!.saintQuartz).toBe(0);
+    const before = room.serializeRoom();
+    expect(() => room.buySaintQuartzOption('host', 'extra_mana')).toThrow(/Insufficient Saint Quartz/);
+    expect(room.serializeRoom()).toEqual(before);
+  });
+
+  it('awards Ryougi three Saint Quartz through a real 3X draft',()=>{
+    const id='master.shiki-ryougi',room=draftOfferingMaster(id);
+    expect(room.getProjection('host').draft!.myDraft!.masterChoices).toContain(id);
+    room.pickDraftMaster('host',id);
+    expect(room.getProjection('host').draft!.myDraft).toMatchObject({lockedMasterId:id,saintQuartz:3});
+    room.buySaintQuartzOption('host','extra_mana');
+    expect(room.getProjection('host').draft!.myDraft!.saintQuartz).toBe(2);
+    room.buySaintQuartzOption('host','extra_mana');
+    expect(room.getProjection('host').draft!.myDraft!.saintQuartz).toBe(0);
   });
 
   it('keeps classic mode intact and rejects Saint Quartz purchases in classic mode', () => {
