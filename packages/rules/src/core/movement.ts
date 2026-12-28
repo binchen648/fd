@@ -215,7 +215,7 @@ export function movePlayer(state: GameState, input: MovePlayerInput, funding?:Am
   releaseTerrain(nextState,input.playerId);
   const ownPaid=observeReducedManaSpend(nextState,player.id,ownManaSpent,player.locationId);
   return {
-    nextState: loan?observeReducedManaSpend(ownPaid,loan.leaderId,1):ownPaid,
+    nextState: loan?observeReducedManaSpend(ownPaid,loan.leaderId,1,undefined,'canonical-already-observed'):ownPaid,
     ...(lastEntrySealSpent?{lastEntrySealSpent:true as const}:{}),
     placedPlayerIds: [input.playerId],
     moved: true,

@@ -1,6 +1,7 @@
 import { commitExactManaBalance, commitQuotedManaDebit, commitResolvedManaLoss } from './mana-balance-writes';
 export { commitExactManaBalance, commitQuotedManaDebit, commitResolvedManaLoss } from './mana-balance-writes';
 import { hasSakuraCorruptedChalice } from '../ability/sakura-master';
+import { observeActualManaDecrease } from '../ability/mana-loss-round-power';
 import { akihaManaGainAmount } from '../ability/akiha-red-vermilion';
 import {observeBeastManaGain} from '../ability/chaos-beast-deck';
 import { settleDefinitionResourceAuditEvents } from '../ability/definition-resource-binding-capability';
@@ -442,11 +443,12 @@ export function notifyManaSpent(state: GameState, playerId: string, amount: numb
 }
 
 // Reducers have already paid the base cost. Keep reactions off the incoming state.
-export function observeReducedManaSpend(state: GameState, playerId: string, amount: number, paymentLocationId?: string): GameState {
+export function observeReducedManaSpend(state: GameState, playerId: string, amount: number, paymentLocationId?: string, debitSource: 'reducer'|'canonical-already-observed' = 'reducer'): GameState {
   if (amount === 0 || !state.abilityRuntime) return state;
   const { pack, ...runtime } = state.abilityRuntime;
   const result = {...state, players:state.players.map(player => ({...player})),
     abilityRuntime:cloneDoExecutionRuntime(state.abilityRuntime) ?? {...structuredClone(runtime),pack}};
+  if(debitSource==='reducer')observeActualManaDecrease(result,playerId,amount);
   notifyManaSpent(result,playerId,amount,paymentLocationId);
   return result;
 }
@@ -471,7 +473,7 @@ export function loseMana(state: GameState, playerId: string, requestedAmount: nu
   const player=state.players.find(candidate=>candidate.id===playerId);
   if (!player || !Number.isSafeInteger(requestedAmount) || requestedAmount<0) throw new Error('Invalid mana loss.');
   const before=player.mana;
-  const actualAmount=hasSakuraCorruptedChalice(state,playerId) ? 0 : commitResolvedManaLoss(player,requestedAmount);
+  const actualAmount=hasSakuraCorruptedChalice(state,playerId) ? 0 : commitResolvedManaLoss(state,player,requestedAmount);
   return {before,after:player.mana,actualAmount};
 }
 
@@ -489,7 +491,7 @@ export function debitManaPayment(state:GameState,playerId:string,amount:number):
   if(actual===undefined)throw new Error('Invalid mana payment.');
   if(actual>0){
     const player=state.players.find(candidate=>candidate.id===playerId)!;
-    commitQuotedManaDebit(player,actual);
+    commitQuotedManaDebit(state,player,actual);
   }
   return actual;
 }

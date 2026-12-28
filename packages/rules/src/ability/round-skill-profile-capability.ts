@@ -515,7 +515,7 @@ export function settleRoundSkillProfileEvent(state: GameState, event: {
     if (event.type === 'after_battle_ended') {
       for (const profile of profiles.filter((entry) => entry.actionPenaltyPending === true)) {
         const before = controller.mana;
-        commitResolvedManaLoss(controller, 4);
+        commitResolvedManaLoss(state,controller, 4);
         profile.actionPenaltyPending = false;
         runtime(state).events.push({
           type: 'round_profile_action_mana_penalty',

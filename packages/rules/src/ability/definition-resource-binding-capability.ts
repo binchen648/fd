@@ -338,7 +338,7 @@ function settleVpConversionEvent(state: GameState,event:SafeEvent,sink:SafeEvent
       visibility:provider.controllerId};
     commitVictoryPoints(state,{...origin,playerId:recipient.id,after:Math.max(0,recipient.vp-prevented),correctionCredit:'remove_converted_credit',
       semantic:'correction',eventType:'victory_points_adjusted'},sink);
-    const manaBefore=controller.mana, manaLost=commitResolvedManaLoss(controller,prevented);
+    const manaBefore=controller.mana, manaLost=commitResolvedManaLoss(state,controller,prevented);
     if (manaLost>0) {
       const payment:SafeEvent={...origin,type:'mana_adjusted',playerId:controller.id,resource:'mana',
         delta:-manaLost,before:manaBefore,after:controller.mana};
