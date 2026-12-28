@@ -100,7 +100,7 @@ describe('ordinary opening draw and legacy round-end pending choices', () => {
     expect(hand(s,'p2')).toHaveLength(3);
     expect(settled(s)).toBe(true);
   });
-  it.each([[0,2],[1,3],[2,3],[3,3],[4,4],[5,5]])('actual round cleanup retains %i cards, then normal opening ends with %i', (count,after) => {
+  it.each([[0,3],[1,3],[2,3],[3,3],[4,4],[5,5]])('actual round cleanup retains %i cards, then normal opening ends with %i', (count,after) => {
     const s=setup({p2:count});
     const kept=hand(s,'p2').map(c=>c.instanceId);
     s.state.round.activePhase='cleanup';

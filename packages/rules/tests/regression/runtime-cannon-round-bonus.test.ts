@@ -111,8 +111,8 @@ describe("King's Cannon signed Runtime contract", () => {
     delete carrier.modeState.roundOpening;
     delete carrier.modeState.matchReveal;
     session['startRound'](2, session.state, 1);
-    // Regular empty-hand opening now draws two; the established Cannon bonus still adds two.
-    expect(hand(session)).toHaveLength(4);
+    // Regular empty-hand opening refills to three; the established Cannon bonus still adds two.
+    expect(hand(session)).toHaveLength(5);
     expect(session.state.abilityRuntime!.roundPlayBonuses).toEqual([expect.objectContaining({dueRound: 2, drawn: true})]);
     session = restoreTrustedAuthoringFixtureSession(session.serializeSession());
     const before = hand(session).map(card => card.instanceId);
@@ -154,7 +154,7 @@ describe("King's Cannon signed Runtime contract", () => {
     delete carrier.modeState.roundOpening;
     delete carrier.modeState.matchReveal;
     session['startRound'](3, session.state, 1);
-    expect(hand(session)).toHaveLength(2);
+    expect(hand(session)).toHaveLength(3);
     expect(session.state.abilityRuntime!.roundPlayBonuses).toEqual([]);
   });
 });
