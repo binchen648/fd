@@ -12,6 +12,7 @@ import {inspectableSituation,situationFixture} from './situation-projection';
 import contentLibrary from '../../../../data/generated/fd-playtest-v1.content-library.json';
 import type { MatchRoomProjection } from '@fd/rules/match-room';
 import { inspectableTemporaryAttack } from './temporary-attack-face';
+import { copiedSkillFace } from './copied-skill-face';
 import { resolvePrintedAttackFace, resolveCardImageUrl, resolveEntityImageUrl, withBaseAssetUrl, MOON_CELL_BACKGROUND_URL } from './fd-asset-registry';
 import type { ClientAvailableAction, InspectableCard, PlaytestClientFixture } from './playtest-fixture-loader';
 
@@ -164,6 +165,7 @@ function inspectableFromProjection(card: NonNullable<MatchRoomProjection['match'
     ...projectedSionTrainingCover(card, visible),
     ...genericRulerSealInspection(card,viewerId),
     ...caulesThunderFace(card,visible,hasMatchingCatalog),
+    ...copiedSkillFace(card,visible,hasMatchingCatalog),
     // The original opens on the field and closes back to the skill zone.
     // Use only the server-authorized identity and its projected zone.
     ...(visible && !temporary && hasMatchingCatalog && !card.faceDown && card.definitionId==='master.ryuunosuke.skill.s2' ? {
