@@ -1,6 +1,6 @@
 import './execution-focus.css';
 import { SionOpeningTrainingPreview } from './SionOpeningTrainingPreview';
-import { authorizedChoiceAbility, interactionFace, interactionTitle, isControllerPublicEventResponse, targetChoiceLabel } from './target-choice-display';
+import { authorizedChoiceAbility, interactionFace, interactionTitle, isControllerPublicEventResponse, resolveWindowActionDisplay, targetChoiceLabel } from './target-choice-display';
 import { TacticDetails, TacticLink, tacticGroups, type TacticEntry } from './TableTactics';
 import { commandKey, submitAttrs } from './table-action-owners';
 import { FdImage } from '../../components/FdImage';
@@ -565,23 +565,15 @@ export function V3PhaseAbilityPanel({
                   selectedIds.some(id => !win.candidates?.some(c => c.id === id)) ||
                   exceedsBudget || hasDuplicateCompositePrefix);
                 const cmd = act.backendCommand;
-                const actingId = cmd && 'cardInstanceId' in cmd ? cmd.cardInstanceId : act.sourceCardInstanceId;
-                const actingCard = actingId && (!act.sourceCardInstanceId || actingId === act.sourceCardInstanceId)
-                  ? interactionFace(cardsById.get(actingId), win.controllerId) : undefined;
-                const concealed = Boolean(actingId && !actingCard);
-                const protectSource = !actingCard || actingCard.visibility !== '公开';
-                const responseIndex = cmd?.type === 'resolve_response'
-                  ? win.candidates?.findIndex(c => c.id === cmd.cardInstanceId + ':' + cmd.abilityId) ?? -1
-                  : -1;
-                const responseLabel = labels[responseIndex];
-                const ordinal = responses.indexOf(act) + 1;
-                const hidden = concealed || Boolean(sourceId && !sourceCard && !actingId);
-                const label = isPublicEvent && responseIndex >= 0 && responseLabel ? responseLabel
-                  : isChooseTarget && alterEgo ? (selectedIds.length ? '确认属性组合' : '确认移除三项属性')
-                  : isChooseTarget && minTargets === 0 && !selectedIds.length ? '确认空选'
-                  : hidden ? (isChooseTarget ? '确认选择' : cmd?.type === 'decline_this_window' ? '放弃响应'
-                    : ordinal ? '响应 · 选项 ' + ordinal : '发动')
-                  : responseLabel ? act.label + ' · ' + responseLabel : act.label;
+                const { label, protectSource, ordinal } = resolveWindowActionDisplay({
+                  win,
+                  action: act,
+                  allActions: actions,
+                  cardsById,
+                  sourceId,
+                  selectedCount: selectedIds.length,
+                  alterEgo,
+                });
                 return (
                   <div key={commandKey(act)} className="v3-execution-choice">
                     {variableEditor(act)}
