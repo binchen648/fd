@@ -39,10 +39,8 @@ describe('user ruling: cumulative military is removed',()=>{
  });
 });
 
-it('restores server-authenticated older scoring extras without projecting military adjustments', () => {
-  const session=sessionFixture();
-  const battle=resolveBattlefield(session.state,{battlefieldId:'shinto'}).nextState.battleResults.at(-1)!;
-  session.battleHistory.push(Object.assign(battle,{militaryAdjustments:[{playerId:'p2',delta:-4}]}));
+function expectRestoredMilitaryExtrasAreNotProjected(session: ReturnType<typeof sessionFixture>) {
+  Object.assign(session.battleHistory.at(-1)!,{militaryAdjustments:[{playerId:'p2',delta:-4}]});
   session.state.scoringBreakdown=[{
     playerId:'p2',vpDelta:0,eliminated:false,
     ...{militaryDelta:-4,reasons:[{source:'military_result',value:-4,label:'shinto.margin'}]},
@@ -54,4 +52,29 @@ it('restores server-authenticated older scoring extras without projecting milita
   expect(restored.state.players[1]!.status).toBe('active');
   const replay=createReplayLog({matchId:'old-military-log',seed:'1',initialState:restored.state,steps:[]});
   expect(replay.finalSnapshot.lastScoring?.players[0]).toEqual({playerId:'p2',vpDelta:0,eliminated:false,reasons:[]});
+}
+
+it('restores server-authenticated older scoring extras without projecting military adjustments', () => {
+  const session=sessionFixture();
+  const battle=resolveBattlefield(session.state,{battlefieldId:'shinto'}).nextState.battleResults.at(-1)!;
+  // This older receipt shape predates the effective event pool field and its scored receipt.
+  delete battle.battleEventEffectiveVp;
+  expect(battle).not.toHaveProperty('battleEventEffectiveVp');
+  expect(session.state.log.some(entry=>entry.type==='battle_scored')).toBe(false);
+  session.battleHistory.push(battle);
+  expectRestoredMilitaryExtrasAreNotProjected(session);
+});
+
+it('restores retired scoring extras on a native scored battle with an effective event pool receipt', () => {
+  const session=sessionFixture();
+  for(let i=0;i<10&&session.state.round.activePhase==='battle';i++){
+    const id=session.state.players.find(p=>p.seat===session.state.round.prioritySeat)!.id;
+    expect(session.passPriority(id).ok).toBe(true);
+  }
+  expect(session.state.round.activePhase).toBe('round_end');
+  expect(session.battleHistory.at(-1)).toMatchObject({battlefieldId:'shinto',battleEventEffectiveVp:0});
+  expect(session.state.log.filter(entry=>entry.type==='battle_scored'&&entry.payload?.battlefieldId==='shinto')).toMatchObject([
+    {payload:{battleEventEffectiveVp:0,eventPoolRound:1}},
+  ]);
+  expectRestoredMilitaryExtrasAreNotProjected(session);
 });
