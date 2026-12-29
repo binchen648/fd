@@ -1556,6 +1556,7 @@ function isRestoreAbilityRuntimeBoundary(value: unknown, packKind: MatchSessionR
       !isRestoreNestedNonNegativeIntegerMap(value.rulerSealBindingHistory) ||
       !Array.isArray(value.pendingRulerSealRewards) || !value.pendingRulerSealRewards.every(isRestoreRulerSealReward) ||
       !isRestoreRoundByPlayerNumberState(value.roundTotalPowerAdjustments) ||
+      (value.outerGodLifeTrackingStartRound !== undefined && !isRestoreSafeInteger(value.outerGodLifeTrackingStartRound, 1)) ||
       !Array.isArray(value.pendingSourceCardReturns) || !value.pendingSourceCardReturns.every(isRestoreSourceCardReturn) ||
       !isRestoreNonNegativeIntegerMap(value.usedAbilities) || !isRestoreStringArray(value.processedEvents) ||
       !isRestoreStringArray(value.revealedServants) || !Array.isArray(value.events) || !value.events.every(isRestoreSafeEvent) ||
@@ -2565,6 +2566,32 @@ function isRestoreDeferredBattleProvenance(
   const runtime = state.abilityRuntime;
   if (!runtime) return true;
   if (!isRestoreDelayedActivationProvenance(state, battleHistory, logs)||!validJudgmentRestoreReceipts(state)||!isCanonicalPostScoringCursorForRestore(state)) return false;
+  // An Outer God Life terminal receipt is an actual Session terminal result,
+  // not merely a correctly spelled processed event. During a true paused
+  // serial terminal, the canonical pending terminal checks below are the
+  // authority; a completed terminal requires its existing Session log.
+  for (const receipt of runtime.events.filter(e=>e.type==='outer_god_life_return_settled')) {
+    const phaseId=receipt.battlePhaseResolutionId, terminalId=receipt.triggerEventId;
+    const pending=runtime.pendingBattleTerminalEvent;
+    if (receipt.roundNumber===state.round.roundNumber && pending && pending.id===terminalId &&
+        pending.battlePhaseResolutionId===phaseId && runtime.pendingPostScoringCursor?.rootId===terminalId) continue;
+    const matching=logs.filter(log=>log.type==='battle_terminal_event_dispatched' &&
+      log.round===receipt.roundNumber && log.message===terminalId && log.payload?.battlePhaseResolutionId===phaseId);
+    if (matching.length!==1) return false;
+    const payload=matching[0]!.payload!;
+    const ids=payload.battleIds, results=payload.resultIds, scores=payload.scoringReceiptIds;
+    if (!phaseId || !isRestoreStringArray(ids) || !isRestoreStringArray(results) || !isRestoreStringArray(scores) ||
+        ids.length!==results.length || ids.length!==scores.length) return false;
+    let previous=0;
+    for (let i=0;i<ids.length;i++) {
+      const prefix=phaseId+':battle:', id=ids[i]!;
+      if (!id.startsWith(prefix)) return false;
+      const last=id.lastIndexOf(':'), field=id.slice(prefix.length,last), ordinal=Number(id.slice(last+1));
+      if (!Number.isSafeInteger(ordinal)||ordinal<1||(previous!==0&&ordinal!==previous+1) ||
+          battleHistory[ordinal-1]?.battlefieldId!==field || results[i]!==id+':result'||scores[i]!==phaseId+':score:'+field) return false;
+      previous=ordinal;
+    }
+  }
   // Restore provenance is read-only: adding an empty modeState would change the signed lineage.
   const storedMode = (state as GameState & { modeState?: Record<string,unknown> }).modeState;
   if (storedMode?.saberExcaliburVictory !== undefined) {
@@ -6346,6 +6373,8 @@ export class MatchSession {
   }
 
   private emitCommittedTableObservation(observation:CommittedTableObservation):void {
+    // Rock removal is a durable anonymous journal row, not a second visual event.
+    if (observation.kind==='india_rock_event_removed') return;
     const locationId=this.state.players.find(p=>p.id===observation.actor)?.locationId;
     this.emitVisualEvent({kind:observation.kind,actorPlayerId:observation.actor,
       targetPlayerIds:'players' in observation?observation.players:observation.kind==='random_hand_discard'?[observation.target]:[observation.actor],

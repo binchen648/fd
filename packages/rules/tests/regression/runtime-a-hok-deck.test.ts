@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { compileLoadedPlaytestPack, loadPlaytestContentPack } from '@fd/content';
 import { compileExecutableCardPack } from '../../src/ability/executable-card-pack';
-import { OUTER_GOD_LIFE_CATEGORY, settlePendingSourceCardReturns } from '../../src/ability/outer-god-life';
+import { OUTER_GOD_LIFE_CATEGORY, liveRoundTotalPowerAdjustment, settlePendingSourceCardReturns } from '../../src/ability/outer-god-life';
 import { createMatchSession, initializeAbilityRuntime, playAbilityCardBatch } from '../../src/index';
 import * as rules from '../../src/ability/interpreter';
 
@@ -106,7 +106,7 @@ describe('A-HOK-DECK-01: strict deck mapping for card.x-foreigner (领域外生�
       abilityId: `${generatedId}.outer-god-life`,
     });
     expect(act.ok, JSON.stringify(act.rejection)).toBe(true);
-    expect(state.abilityRuntime!.roundTotalPowerAdjustments.byPlayer.p1).toBe(6);
+    expect(liveRoundTotalPowerAdjustment(state, 'p1')).toBe(6);
     expect(state.abilityRuntime!.pendingSourceCardReturns).toEqual(
       expect.arrayContaining([expect.objectContaining({ sourceCardId: 'ogl-1', recipientPlayerId: 'p1' })]),
     );

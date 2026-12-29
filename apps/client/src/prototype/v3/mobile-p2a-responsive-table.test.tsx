@@ -141,12 +141,14 @@ describe('P2-A Mobile Native Responsive Tabletop, Dynamic Locations & Portrait A
     // Switch through all 4 dock tabs: 0 game commands dispatched
     fireEvent.click(screen.getByTestId('mobile-tab-skills'));
     expect(root.getAttribute('data-mobile-dock-tab')).toBe('skills');
+    expect(root.getAttribute('data-mobile-drawer')).toBe('closed');
     fireEvent.click(screen.getByTestId('mobile-tab-master'));
     expect(root.getAttribute('data-mobile-dock-tab')).toBe('master');
     fireEvent.click(screen.getByTestId('mobile-tab-log'));
-    expect(root.getAttribute('data-mobile-dock-tab')).toBe('log');
+    expect(root.getAttribute('data-mobile-drawer')).toBe('open');
     fireEvent.click(screen.getByTestId('mobile-tab-hand'));
     expect(root.getAttribute('data-mobile-dock-tab')).toBe('hand');
+    expect(root.getAttribute('data-mobile-drawer')).toBe('closed');
     expect(send).not.toHaveBeenCalled();
 
     unmount();
@@ -380,7 +382,7 @@ describe('P2-A Mobile Native Responsive Tabletop, Dynamic Locations & Portrait A
     );
     const optBtn = screen.getByRole('button', { name: /选项甲/ });
     fireEvent.click(optBtn);
-    fireEvent.click(screen.getByTestId('mobile-action-confirm-choice'));
+    fireEvent.click(screen.getByRole('button', { name: '确认选择' }));
     const reqId = send.mock.calls[0]?.[0]?.requestId;
     act(() => {
       receive({
@@ -475,5 +477,54 @@ describe('P2-A Mobile Native Responsive Tabletop, Dynamic Locations & Portrait A
     fireEvent.click(faceUpBtn);
     expect(onDispatch).toHaveBeenCalledTimes(1);
     expect(onDispatch).toHaveBeenCalledWith(stageFaceUp);
+  });
+
+  it('pure-option decision windows (e.g. BB slot machine) auto-open mobile drawer, and "查看可选项" / "查看选项" reopen drawer cleanly without losing bottom dock', () => {
+    setViewport(640, 360);
+    const projection = makeRoomProjection({ withDecision: false });
+    const { client, send } = makeClient(projection);
+
+    const { rerender } = render(
+      <MobileLandscapeShell>
+        <V3LiveRuntimeTable remoteProjection={projection} remoteClient={client} onBackToLobby={vi.fn()} />
+      </MobileLandscapeShell>,
+    );
+    const root = document.querySelector('.v3-table-root') as HTMLElement;
+    expect(root.getAttribute('data-mobile-drawer')).toBe('closed');
+
+    // Push a pure-option window (like BB slot machine) -> mobile drawer MUST auto-open on abilities tab
+    const withOptionWin = makeRoomProjection({ withDecision: true });
+    client.projection = withOptionWin;
+    rerender(
+      <MobileLandscapeShell>
+        <V3LiveRuntimeTable remoteProjection={withOptionWin} remoteClient={client} onBackToLobby={vi.fn()} />
+      </MobileLandscapeShell>,
+    );
+    expect(root.getAttribute('data-mobile-drawer')).toBe('open');
+    expect(screen.getByRole('button', { name: /选项甲/ })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /选项乙/ })).toBeTruthy();
+    // Action bar hides while drawer is open to prevent top-bar overlap
+    expect(screen.queryByTestId('mobile-overlay-action-bar')).toBeNull();
+
+    // Collapse drawer -> bottom hand dock stays intact and mobile action bar appears with "查看选项"
+    const collapseBtn = screen.getByRole('button', { name: '收起右侧面板' }) as HTMLButtonElement;
+    expect(collapseBtn.disabled).toBe(false);
+    fireEvent.click(collapseBtn);
+    expect(root.getAttribute('data-mobile-drawer')).toBe('closed');
+    expect(screen.getByTestId('mobile-overlay-action-bar')).toBeTruthy();
+    const openOptionsBtn = screen.getByTestId('mobile-action-open-options');
+    fireEvent.click(openOptionsBtn);
+    expect(root.getAttribute('data-mobile-drawer')).toBe('open');
+
+    // Collapse again and click "查看可选项" in V3PendingDecisionBar -> also opens the outer mobile drawer!
+    fireEvent.click(screen.getByRole('button', { name: '收起右侧面板' }));
+    expect(root.getAttribute('data-mobile-drawer')).toBe('closed');
+    fireEvent.click(screen.getByRole('button', { name: '查看可选项' }));
+    expect(root.getAttribute('data-mobile-drawer')).toBe('open');
+
+    // Select option and submit from inside the drawer -> dispatches exactly 1 command
+    fireEvent.click(screen.getByRole('button', { name: /选项甲/ }));
+    fireEvent.click(screen.getByRole('button', { name: '确认选择' }));
+    expect(send).toHaveBeenCalledTimes(1);
   });
 });
