@@ -275,7 +275,22 @@ it('Iskandar announces only committed hidden replacement and selected public eve
     .flatMap(log=>log.payload?.tableJournal as Record<string,unknown>[]??[]);
   expect(session.dispatchPlayerAction('p1',{type:'choose_target',decisionId:removal.id,selectedIds:['invalid-location']}).ok).toBe(false);
   expect(rows(session,'p1')).toEqual([]);
-  dispatch(session,'p1',{type:'choose_target',decisionId:removal.id,selectedIds:[removal.candidates[0]!]});
+  const assertProjectionBoundary=(match:Session)=>{
+    for(const viewer of ['p1','p2','spectator:journal']) {
+      const json=JSON.stringify(match.projectToClientState(viewer));
+      expect(json).not.toContain('public_board_change_committed');
+      if(viewer!=='p1') {
+        // The discarded definition may legitimately be visible in the event discard zone;
+        // its former private physical identity and the private choice tokens may not.
+        expect(json).not.toContain(hidden.ruleInstanceId!);
+        expect(json).not.toContain('iskandar-drawn:');
+      }
+    }
+  };
+  const removalResult=dispatch(session,'p1',{type:'choose_target',decisionId:removal.id,selectedIds:[removal.candidates[0]!]});
+  expect(session.state.abilityRuntime!.events.some(e=>e.type==='public_board_change_committed')).toBe(true);
+  expect(removalResult.events.some(e=>e.type==='public_board_change_committed')).toBe(false);
+  assertProjectionBoundary(session);
   const removed={kind:'public_board_change',actor:'p1',change:'event_removed',locationId:FIELD};
   expect(session.getPlayerView('p1').legalActions.some(a=>a.type==='undo_last_action')).toBe(false);
   expect(session.dispatchPlayerAction('p1',{type:'undo_last_action'}).ok).toBe(false);
@@ -284,7 +299,10 @@ it('Iskandar announces only committed hidden replacement and selected public eve
   const choice=restored.getPlayerView('p1').pendingDecision!;
   expect(choice.candidates).toHaveLength(2);
   expect(rows(restored,'spectator:journal')).toEqual([removed]);
-  dispatch(restored,'p1',{type:'choose_target',decisionId:choice.id,selectedIds:[choice.candidates[0]!]});
+  assertProjectionBoundary(restored);
+  const placementResult=dispatch(restored,'p1',{type:'choose_target',decisionId:choice.id,selectedIds:[choice.candidates[0]!]});
+  expect(placementResult.events.some(e=>e.type==='public_board_change_committed')).toBe(false);
+  assertProjectionBoundary(restored);
   s=restored.state;
   const placed=s.eventPlacements.find(e=>e.locationId===FIELD&&e.visibility.scope==='public')!;
   expect(placed).toBeDefined();
