@@ -37,7 +37,8 @@ const HASSAN_OZY_SERVANTS = [
   'servant.achilles',
 ];
 
-const auth = { persistenceSecret: 'movement-lock-unified-gate', persistenceScope: 'movement-lock-unified-gate' };
+const PERSISTENCE_SECRET = 'movement-lock-unified-gate';
+const PERSISTENCE_SCOPE = 'movement-lock-unified-gate';
 const CLAW_DEF = 'servant.jaguarman.skill.sc-jaguarman-3';
 const CLAW_PULL = 'sc-jaguarman-3.pull';
 const TEMPLE_DEF = 'servant.ozymandias.skill.sc-ozymandias-1';
@@ -47,7 +48,8 @@ const HASSAN_RECON = 'sc-hassanhf-2.recon';
 
 function setupJaguarOzyRoom(options: { ozyStaysAtTemple: boolean; kitsyLand?: boolean }) {
   const m = createPostOpeningSession({
-    ...auth,
+    persistenceSecret: PERSISTENCE_SECRET,
+    persistenceScope: PERSISTENCE_SCOPE,
     seed: 20261229,
     preserveRosterOrder: true,
     humanPlayerIds: humans,
@@ -125,7 +127,8 @@ describe('Unified movement-lock gate (Ramesses Temple, Kitsy Land, and co-source
 
   it('blocks Hassan of Hundred Faces S2 recon exit when trapped at Ramesses Temple with Ozymandias', () => {
     const m = createPostOpeningSession({
-      ...auth,
+      persistenceSecret: PERSISTENCE_SECRET,
+      persistenceScope: PERSISTENCE_SCOPE,
       seed: 20261230,
       preserveRosterOrder: true,
       humanPlayerIds: humans,
