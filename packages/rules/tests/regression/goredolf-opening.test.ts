@@ -9,7 +9,7 @@ const archive=JSON.parse(readFileSync('data/authoring/masters/master.goredolf.js
 const openingId='master.goredolf.skill.s1';
 const fistId='master.goredolf.deck.fist';
 function opening(ranks: number[]) {
-  const session=createMatchSession({seed:20261221,humanPlayerIds:['p1','p2','p3','p4','p5','p6','p7']});
+  const session=createMatchSession({seed:20261221,humanPlayerIds:['p1','p2','p3','p4','p5','p6','p7'],preserveRosterOrder:true,startingMasterIds:['master.maiya','master.darnic','master.celenike','master.sieg','master.araya','master.amakusa','master.kiritsugu'],startingServantIds:['servant.scathach','servant.helena','servant.kinggil','servant.anastasia','servant.frank','servant.medusa','servant.boudica']});
   const s=session.state;
   const canonical=s.abilityRuntime!.pack;
   const source=archive.cards.find((card: {id:string})=>card.id===openingId);

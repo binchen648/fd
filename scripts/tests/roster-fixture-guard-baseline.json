@@ -2848,14 +2848,6 @@
     "baselineLine": 175
   },
   {
-    "file": "packages/rules/tests/regression/goredolf-opening.test.ts",
-    "scope": "opening / session",
-    "category": "unfixed-roster",
-    "expression": "createMatchSession ( { seed : 20261221 , humanPlayerIds : [ 'p1' , 'p2' , 'p3' , 'p4' , 'p5' , 'p6' , 'p7' ] } )",
-    "count": 1,
-    "baselineLine": 12
-  },
-  {
     "file": "packages/rules/tests/regression/goredolf-round-commitment.test.ts",
     "scope": "battle / room",
     "category": "unfixed-roster",
