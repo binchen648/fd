@@ -203,14 +203,16 @@ it('real retired Melusine draw keeps its completed Roche dispute after the actua
  // Independently reject invalid history at the shared semantic gate, not merely at the signature layer.
  const proof=r.state.abilityRuntime!.events.findIndex(e=>e.type==='servant_replaced'&&e.sourceCardId===horizon);
  const opened=r.state.abilityRuntime!.events.findIndex(e=>e.type==='participant_dispute_open');
- expect(proof).toBeGreaterThan(opened);
- for(const tamper of ['wrong-actor','wrong-provider','missing','duplicate','before-draw','wrong-retired-owner','wrong-generated-slot'] as const){
+ const settled=r.state.abilityRuntime!.events.findIndex(e=>e.type==='participant_dispute_done');
+ expect(settled).toBeGreaterThan(opened);expect(proof).toBeGreaterThan(settled);
+ for(const tamper of ['wrong-actor','wrong-provider','missing','duplicate','before-draw','before-settled','wrong-retired-owner','wrong-generated-slot'] as const){
   const forged=structuredClone(r.state),events=forged.abilityRuntime!.events,receipt=events[proof]!;
   if(tamper==='wrong-actor')receipt.playerId=foe.id;
   if(tamper==='wrong-provider')receipt.sourceCardId=source;
   if(tamper==='missing')events.splice(proof,1);
   if(tamper==='duplicate')events.push({...receipt});
   if(tamper==='before-draw'){events.splice(proof,1);events.splice(opened-6,0,receipt);}
+  if(tamper==='before-settled'){events.splice(proof,1);events.splice(settled,0,receipt);}
   if(tamper==='wrong-retired-owner')forged.cards.find(c=>c.instanceId===source)!.ownerPlayerId=foe.id;
   if(tamper==='wrong-generated-slot')forged.cards.find(c=>c.generatedBy===horizon&&c.definitionId==='servant.albion.skill.sc-albion-1')!.generatedBy=source;
   expect(validParticipantDisputeState(forged),tamper).toBe(false);

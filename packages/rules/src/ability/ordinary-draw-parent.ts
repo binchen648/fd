@@ -34,7 +34,7 @@ function committedDrawEffects(effects:RuleNode[],trace:EffectContext['branchTrac
  return remaining;
 }
 /** A completed native Melusine draw remains a historical fact after her exact authored replacement.
- * This cannot authorize another use, and the event must follow the actual draw-dispute opening. */
+ * This cannot authorize another use, and the event must follow the actual draw-dispute completion. */
 function retiredMelusineDrawSource(s:GameState,owner:string,sourceId:string,beforeIndex:number|undefined):boolean {
  const r=s.abilityRuntime,melusine='servant.melusine',albion='servant.albion';
  const drawDef=melusine+'.skill.sc-melusine-2',horizonDef=melusine+'.skill.sc-melusine-1',horizonAbility=horizonDef+'.horizon-of-light';
@@ -62,7 +62,7 @@ function retiredMelusineDrawSource(s:GameState,owner:string,sourceId:string,befo
    exact(slots.map(c=>c.definitionId).sort(),skillIds);
 }
 /** Check the actual committed source and its exact authored draw suffix. */
-export function ordinaryDisputeParent(s:GameState,ctx:EffectContext,suffix:RuleNode[],claim:OrdinaryDrawChain,round:number,historical=false,phaseAtUse?:string,historicalBeforeIndex?:number):boolean{
+export function ordinaryDisputeParent(s:GameState,ctx:EffectContext,suffix:RuleNode[],claim:OrdinaryDrawChain,round:number,historical=false,phaseAtUse?:string,historicalSettledIndex?:number):boolean{
  const r=s.abilityRuntime,p=s.players.find(p=>p.id===ctx.controllerId),src=s.cards.find(c=>c.instanceId===ctx.sourceCardId),defs=r?.pack.cards as Record<string,ExecutableCardDefinition>|undefined;
   if(ctx.eventSource){
    if(!r||!p||(historical?phaseAtUse:s.round.activePhase)!=='action'||claim.operation!==undefined||claim.drawingPlayerId!==undefined||claim.parentTransactionId!==undefined||claim.baseRequested!==1||ctx.eventSource.definitionId!==TURNING_FORTUNE_EVENT||ctx.eventSource.ruleInstanceId!==ctx.sourceCardId||ctx.abilityId!==TURNING_FORTUNE_ACTION||ctx.event?.type!=='controller_action_window'||ctx.event.playerId!==p.id||!/^event-action-\d+$/.test(ctx.event.id)||ctx.branchTrace||ctx.bindings||Object.keys(ctx.variables).length||Object.keys(ctx.selections).length)return false;
@@ -77,7 +77,7 @@ export function ordinaryDisputeParent(s:GameState,ctx:EffectContext,suffix:RuleN
   const definitionId=src?.definitionId??copy?.definitionId;
   if(!definitionId)return false;
   const sourceId=ctx.sourceCardId;
-  const servantOrigin=!!copy||native&&(r.pack.characters?.[p.servantCardId]?.cardIds.includes(definitionId)===true||historical&&retiredMelusineDrawSource(s,p.id,sourceId,historicalBeforeIndex));
+  const servantOrigin=!!copy||native&&(r.pack.characters?.[p.servantCardId]?.cardIds.includes(definitionId)===true||historical&&retiredMelusineDrawSource(s,p.id,sourceId,historicalSettledIndex));
   const def=defs[definitionId],ability=def?.abilities.find(a=>a.id===ctx.abilityId);if(!def||!ability)return false;
   if(isScheduledBattleEntryDraw(ability)&&ctx.event?.type==='controller_combat_action_window'){
    return servantOrigin&&(historical?phaseAtUse:s.round.activePhase)==='battle'&&claim.baseRequested===1&&!claim.operation&&!claim.drawingPlayerId&&!claim.parentTransactionId&&!suffix.length&&provenScheduledBattleEntryDraw(s,ctx,ability,round,historical);

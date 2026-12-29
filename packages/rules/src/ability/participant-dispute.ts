@@ -71,7 +71,9 @@ function validOpen(s:GameState,e:SafeEvent):{cohort:string[];lookedIds:string[];
   const m=moves[0]!.value;if(m.playerId!==owner||m.controllerId!==owner||m.visibility!==owner||m.sourceCardId!==ctx.sourceCardId||m.abilityId!==ctx.abilityId||m.roundNumber!==e.roundNumber||m.cardInstanceId!==e.sourceCardId||m.toZone!=='hand'||Object.keys(m).length!==12||Object.keys(m.details??{}).length!==2+Number(m.details?.drawingPlayerId!==undefined)+Number(m.details?.operation!==undefined)+Number(m.details?.parentTransactionId!==undefined))return;
  if(m.fromZone==='deck'){
   const claim:OrdinaryDrawChain={chain:m.details?.chain??'',baseRequested:Number(m.details?.baseRequested),...(m.details?.drawingPlayerId===undefined?{}:{drawingPlayerId:m.details.drawingPlayerId}),...(m.details?.operation==='hidden_attack_join'||m.details?.operation==='repeat_matching_basic'||m.details?.operation==='restricted_pool'||m.details?.operation==='battle_close_draw'?{operation:m.details.operation}:{}),...(m.details?.parentTransactionId===undefined?{}:{parentTransactionId:m.details.parentTransactionId})};
-  if((claim.drawingPlayerId??ctx.controllerId)!==owner||lookedIds.length||!ordinaryDisputeParent(s,ctx,suffix,claim,e.roundNumber!,true,e.details?.phase,open[0]!.position))return;
+  const settled=doEventPositionsOfTypesInOrder(r.events,[DISPUTE_DONE]).filter(({value:v,position})=>v.resultId===e.resultId&&position>open[0]!.position);
+  const settledPosition=settled.length===1?settled[0]!.position:undefined;
+  if((claim.drawingPlayerId??ctx.controllerId)!==owner||lookedIds.length||!ordinaryDisputeParent(s,ctx,suffix,claim,e.roundNumber!,true,e.details?.phase,settledPosition))return;
   const h=readOrdinaryDrawChain(s,owner,ctx.sourceCardId,ctx.abilityId,e.roundNumber!,claim);
   const draw=h?.draws.find(x=>x.position===moves[0]!.position-1);
   if(!draw||draw.value.cardInstanceId!==e.sourceCardId||draw.value.details?.grantsBonus!=='true')return;
