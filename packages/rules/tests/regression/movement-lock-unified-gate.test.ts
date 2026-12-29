@@ -7,9 +7,35 @@ import {
   dispatch,
   humans,
   playPair,
-  referenceSevenMasters,
-  referenceSevenServants,
 } from '../acceptance/seven-roster-test-helpers';
+
+const FIXED_SEVEN_MASTERS = [
+  'master.kayneth',
+  'master.shinji',
+  'master.kiritsugu',
+  'master.maiya',
+  'master.gatou',
+  'master.irisviel',
+  'master.olga-marie',
+];
+const JAGUAR_OZY_SERVANTS = [
+  'servant.jaguarman',
+  'servant.ozymandias',
+  'servant.astolfo',
+  'servant.sasaki',
+  'servant.artoriac',
+  'servant.drake',
+  'servant.achilles',
+];
+const HASSAN_OZY_SERVANTS = [
+  'servant.hassanhf',
+  'servant.ozymandias',
+  'servant.astolfo',
+  'servant.sasaki',
+  'servant.artoriac',
+  'servant.drake',
+  'servant.achilles',
+];
 
 const auth = { persistenceSecret: 'movement-lock-unified-gate', persistenceScope: 'movement-lock-unified-gate' };
 const CLAW_DEF = 'servant.jaguarman.skill.sc-jaguarman-3';
@@ -25,13 +51,8 @@ function setupJaguarOzyRoom(options: { ozyStaysAtTemple: boolean; kitsyLand?: bo
     seed: 20261229,
     preserveRosterOrder: true,
     humanPlayerIds: humans,
-    startingMasterIds: referenceSevenMasters,
-    startingServantIds: [
-      'servant.jaguarman',
-      'servant.ozymandias',
-      'servant.astolfo',
-      ...referenceSevenServants.filter(id => !['servant.jaguarman', 'servant.ozymandias', 'servant.astolfo'].includes(id)).slice(0, 4),
-    ],
+    startingMasterIds: FIXED_SEVEN_MASTERS,
+    startingServantIds: JAGUAR_OZY_SERVANTS,
   });
   const s = m.state;
   Object.assign(s.round, { roundNumber: 3, activePhase: 'action', prioritySeat: 2, startingSeat: 2 });
@@ -108,12 +129,8 @@ describe('Unified movement-lock gate (Ramesses Temple, Kitsy Land, and co-source
       seed: 20261230,
       preserveRosterOrder: true,
       humanPlayerIds: humans,
-      startingMasterIds: referenceSevenMasters,
-      startingServantIds: [
-        'servant.hassanhf',
-        'servant.ozymandias',
-        ...referenceSevenServants.filter(id => !['servant.hassanhf', 'servant.ozymandias'].includes(id)).slice(0, 5),
-      ],
+      startingMasterIds: FIXED_SEVEN_MASTERS,
+      startingServantIds: HASSAN_OZY_SERVANTS,
     });
     const s = m.state;
     Object.assign(s.round, { roundNumber: 3, activePhase: 'action', prioritySeat: 2, startingSeat: 2 });
