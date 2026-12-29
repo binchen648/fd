@@ -846,7 +846,7 @@ function sasakiAppendBatchAllowed(s: GameState, playerId: string, choices: reado
     const companion = s.cards.find(entry => entry.instanceId === c.cardInstanceId);
     return !c.faceDown && companion?.ownerPlayerId === playerId && companion.controllerPlayerId === playerId &&
       ['hand', 'skill'].includes(companion.zone) && entersAttackArea(s, c.cardInstanceId) &&
-      getEffectiveCardAttributes(s, c.cardInstanceId).includes(SASAKI_AGILITY);
+      cardMatchesSourceAttribute(s, triple[0]!.cardInstanceId, getEffectiveCardAttributes(s, c.cardInstanceId), SASAKI_AGILITY);
   });
 }
 
@@ -2891,7 +2891,7 @@ export function retainedAttackAttributes(s: GameState, target: CardInstance, att
       if (protectedFromOngoingSkillUse(ongoing,target.controllerPlayerId) ||
           isProtectedFromOpponentEffects(s,target.controllerPlayerId,controllerId) ||
           protectedOpponentCard(s,target,controllerId)) continue;
-      attributes = attributes.filter(attribute => (m.attributes as string[]).includes(attribute));
+      attributes = attributes.filter(attribute => anyCardAttrMatchesSource(s, ongoing.sourceCardId, [attribute], m.attributes as string[]));
     }
   }
   return attributes;
@@ -3900,9 +3900,10 @@ export function calculateCardPower(s: GameState, sourceId: string, environmental
   }
   const profileSkillBonus = ['master_skill','servant_skill'].includes(d?.cardType ?? '') ? roundSkillCardPowerBonus(s, source.controllerPlayerId) : 0;
   if (profileSkillBonus !== 0) { result.value += profileSkillBonus; result.lines.push({ label: 'round_skill_profile_power_bonus', value: result.value }); }
-  if(d?.cardType==='basic_attack'&&getEffectiveCardAttributes(s,sourceId).includes('\u529b\u91cf')&&
+  const siegSync = liveSiegAscension(s,source.controllerPlayerId,SIEG_SYNC_ABILITY);
+  if(d?.cardType==='basic_attack'&&cardMatchesSourceAttribute(s,siegSync?.instanceId,getEffectiveCardAttributes(s,sourceId),'\u529b\u91cf')&&
      hasSiegSynchronization(s,source.controllerPlayerId)&&
-     liveSiegAscension(s,source.controllerPlayerId,SIEG_SYNC_ABILITY)?.visibility.scope==='public'){
+     siegSync?.visibility.scope==='public'){
     result.value+=3;result.lines.push({label:SIEG_SYNC_ABILITY,value:result.value});
   }
 
@@ -4991,14 +4992,14 @@ function chironExchangeCandidates(s: GameState, ctx: EffectContext, a: Authoring
     const own = ctx.selections.own?.[0];
     if (!own) return choices;
     const ownAttributes = getEffectiveCardAttributes(s, own);
-    return choices.filter(id => getEffectiveCardAttributes(s, id).some(attribute => ownAttributes.includes(attribute)));
+    return choices.filter(id => getEffectiveCardAttributes(s, id).some(attribute => ownAttributes.some(ownAttr => sameColorTokenAttribute(attribute, ownAttr))));
   }
   const otherTarget = a.targets.find(entry => str(entry.id) === 'other');
   if (!otherTarget) return choices;
   const others = candidates(s, ctx, otherTarget);
   return choices.filter(id => {
     const ownAttributes = getEffectiveCardAttributes(s, id);
-    return others.some(other => getEffectiveCardAttributes(s, other).some(attribute => ownAttributes.includes(attribute)));
+    return others.some(other => getEffectiveCardAttributes(s, other).some(attribute => ownAttributes.some(ownAttr => sameColorTokenAttribute(attribute, ownAttr))));
   });
 }
 
@@ -5389,7 +5390,7 @@ function condition(s: GameState, ctx: EffectContext, c: RuleNode): boolean {
       c.controllerId === ctx.controllerId && c.cardType === 'basic_attack' && !c.faceDown) ?? false;
     case 'event_played_card_has_attribute': return ctx.event?.playedCards?.some((played) => {
       if (played.instanceId === ctx.sourceCardId || played.controllerId !== ctx.controllerId || played.faceDown) return false;
-      return getEffectiveCardAttributes(s, played.instanceId).includes(str(c.attribute));
+      return cardMatchesSourceAttribute(s, ctx.sourceCardId, getEffectiveCardAttributes(s, played.instanceId), str(c.attribute));
     }) ?? false;
     case 'controller_mana_at_least': case 'min_mana': return p.mana >= Number(c.value);
     case 'requires_provider': {
@@ -5902,7 +5903,7 @@ function neutralEventAllowsSituationNoble(s: GameState, locationId: LocationId |
         m?.rule === 'situation_play_forbid' && m.operation === 'ignore' &&
         Object.keys(m).every(key => ['id','rule','operation','scope'].includes(key)) &&
         scope.subject === 'controller' && scope.object === 'attack_card' && Object.keys(scope).length === 3 &&
-        filters.length === 1 && filters[0]?.type === 'has_attribute' && filters[0].attribute === '宝具' &&
+        filters.length === 1 && filters[0]?.type === 'has_attribute' && sameColorTokenAttribute(str(filters[0].attribute), '宝具') &&
         Object.keys(filters[0]).length === 2;
     });
   });
@@ -8452,7 +8453,7 @@ function siegBalmungCounter(s:GameState,actor:string,counterId:string){
   if(owner.status!=='active'||!group||!isBattlefield(s,group)||!sameBattlefield(s,p.locationId,owner.locationId))return;
   const validCards=s.cards.filter(row=>row.controllerPlayerId===actor&&['attack_area','field'].includes(row.zone)&&
     active(s,row.instanceId)&&!r.cardState[row.instanceId]?.faceDown&&entersAttackArea(s,row.instanceId)&&
-    getEffectiveCardAttributes(s,row.instanceId).includes('\u8fc5\u6377')&&siegCounterPrintedPower(s,row)>=5&&
+    cardMatchesSourceAttribute(s,source.instanceId,getEffectiveCardAttributes(s,row.instanceId),'\u8fc5\u6377')&&siegCounterPrintedPower(s,row)>=5&&
     !isCardCloseForbidden(s,row.instanceId)&&!alteraProtectsAttack(s,row.instanceId)).map(x=>x.instanceId);
   return {owner,group,validCards};
 }
@@ -10289,7 +10290,7 @@ function hijikataDistinctBasicAttacks(s: GameState, playerId: string): boolean {
     if (!attrsA.length) continue;
     for (let j = i + 1; j < basics.length; j += 1) {
       const attrsB = getEffectiveCardAttributes(s, basics[j]!.instanceId);
-      if (attrsB.length > 0 && attrsA.every(attr => !attrsB.includes(attr))) return true;
+      if (attrsB.length > 0 && attrsA.every(attr => !attrsB.some(b => sameColorTokenAttribute(attr, b)))) return true;
     }
   }
   return false;
@@ -13260,7 +13261,7 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
       const affected=participants.filter(id=>!isProtectedFromOpponentEffects(s,id,p.id) &&
         s.cards.some(c=>c.controllerPlayerId===id && c.zone==='attack_area' && active(s,c.instanceId) &&
           !r.cardState[c.instanceId]?.faceDown && !isBattleCloseDrawPlayLuck(s,c) &&
-          getEffectiveCardAttributes(s,c.instanceId).includes('特殊')));
+          cardMatchesSourceAttribute(s,ctx.sourceCardId,getEffectiveCardAttributes(s,c.instanceId),'特殊')));
       installTargetedTotalPower(s,ctx,affected,-5);
       break;
     }
@@ -14098,7 +14099,7 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
       const validationContext = {...ctx,selections:{}};
       if (!chironBattleCandidate(s,ctx,first,false) || !chironBattleCandidate(s,ctx,second,true) ||
           !a.targets.every(target => candidates(s,validationContext,target).includes(ctx.selections[str(target.id)]?.[0] ?? '')) ||
-          !firstAttributes.some(attribute => secondAttributes.includes(attribute))) reject('illegal_target','Both exchange cards must still match');
+          !firstAttributes.some(attribute => secondAttributes.some(second => sameColorTokenAttribute(attribute, second)))) reject('illegal_target','Both exchange cards must still match');
       const firstRecipient = second.controllerPlayerId, secondRecipient = first.controllerPlayerId;
       for (const [physical,recipient] of [[first,firstRecipient],[second,secondRecipient]] as const) {
         moveCard(s,physical.instanceId,'hand');
@@ -14306,7 +14307,7 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
           if (c.controllerPlayerId !== oppId || c.zone !== 'attack_area') continue;
           if (!active(s, c.instanceId) || r.cardState[c.instanceId]?.faceDown || isCardCloseForbidden(s, c.instanceId, p.id)) continue;
           const cardAttrs = getEffectiveCardAttributes(s, c.instanceId);
-          if (!attrs.some(attr => cardAttrs.includes(attr))) continue;
+          if (!anyCardAttrMatchesSource(s, ctx.sourceCardId, cardAttrs, attrs)) continue;
           queue.push({ cardInstanceId: c.instanceId, ownerPlayerId: oppId });
         }
       }
@@ -15008,7 +15009,7 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
       // Formal Luck is a name, not an attack attribute. Retain the old custom
       // basic-card encoding only when it also carries the intrinsic immunity.
       const matches = (c: GameState['cards'][number]) => {
-        if (attr !== '幸运') return getEffectiveCardAttributes(s, c.instanceId).includes(attr);
+        if (attr !== '幸运') return cardMatchesSourceAttribute(s, ctx.sourceCardId, getEffectiveCardAttributes(s, c.instanceId), attr);
         if (LUCK_IDS.includes(c.definitionId)) return true;
         const legacy = definition(s, c.instanceId);
         return legacy?.cardType === 'basic_attack' &&
@@ -15275,7 +15276,7 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
       if (!isProtectedFromEffectContext(s,ctx,targetId) &&
           !protectedOpponentCardZone(s,targetId,ctx.controllerId,'deck')) {
         const discard=s.cards.filter(c=>c.ownerPlayerId===targetId && c.zone==='discard');
-        const matching=discard.filter(c=>getEffectiveCardAttributes(s,c.instanceId).includes(attr[0]!));
+        const matching=discard.filter(c=>getEffectiveCardAttributes(s,c.instanceId).some(a=>sameColorTokenAttribute(a,attr[0]!)));
         for (const entry of discard) recordCardExposure(s,entry.instanceId,'public',[],true);
         r.events.push({type:'discard_pile_revealed',playerId:targetId,sourceCardId:ctx.sourceCardId,
           revealedCards:discard.map(c=>({instanceId:c.instanceId,definitionId:c.definitionId}))});
@@ -15915,16 +15916,17 @@ function gillesWaterSelection(s:GameState,ctx:EffectContext,a:AuthoringAbility,e
     reject('illegal_target','Select up to three legal Magecraft attacks from your hand');
   if (ids.reduce((sum,id)=>sum+cardManaCost(s,id),0)>actor.mana)
     reject('insufficient_mana','Cannot pay for the selected attacks together');
+  const effectiveWaterColors = [...new Set(GILLES_WATER_COLORS.map(color => effectiveSourceAttribute(s, ctx.sourceCardId, color)))];
   for (let i=0;i<ids.length;i++) {
     const key=gillesWaterColorKey(i), selected=ctx.selections[key];
     if (selected!==undefined) {
-      if (selected.length!==1 || !GILLES_WATER_COLORS.some(color=>color===selected[0]))
-        reject('illegal_target','Each played card must become Strength or Agility');
+      if (selected.length!==1 || !effectiveWaterColors.some(color=>color===selected[0]))
+        reject('illegal_target','Each played card must become the target attribute');
       continue;
     }
     const name=definition(s,ids[i]!)?.name ?? 'Attack';
-    const options=GILLES_WATER_COLORS.map(color=>({id:color,label:`${i+1}/${ids.length} · ${name}：${color}`}));
-    return {target:{id:key,type:'choice',options,count:{min:1,max:1}},candidates:[...GILLES_WATER_COLORS],
+    const options=effectiveWaterColors.map(color=>({id:color,label:`${i+1}/${ids.length} · ${name}：${color}`}));
+    return {target:{id:key,type:'choice',options,count:{min:1,max:1}},candidates:effectiveWaterColors,
       min:1,max:1,remainingEffects:effects};
   }
   return undefined;
@@ -20514,7 +20516,7 @@ function settleRepeatedMatchingDraw(s: GameState, ctx: EffectContext): void {
     const attrs=getEffectiveCardAttributes(s,id);
     const matchingAttack=definition(s,id)?.cardType==='basic_attack' && s.cards.find(c=>
       c.zone==='attack_area' && c.controllerPlayerId===p.id && active(s,c.instanceId) &&
-      isAttack(definition(s,c.instanceId)) && getEffectiveCardAttributes(s,c.instanceId).some(attr=>attrs.includes(attr)));
+      isAttack(definition(s,c.instanceId)) && getEffectiveCardAttributes(s,c.instanceId).some(attr=>attrs.some(a=>sameColorTokenAttribute(attr,a))));
     if (!matchingAttack) {
       moveCard(s,id,'discard');
       // This card was not revealed. The receipt must not carry its identity or attributes.
@@ -20522,7 +20524,7 @@ function settleRepeatedMatchingDraw(s: GameState, ctx: EffectContext): void {
         abilityId:ctx.abilityId,fromZone:'deck',toZone:'discard',movedCount:1,details:{outcome:'no_match'}});
       return;
     }
-    const matchedAttribute=getEffectiveCardAttributes(s,matchingAttack.instanceId).find(attr=>attrs.includes(attr));
+    const matchedAttribute=getEffectiveCardAttributes(s,matchingAttack.instanceId).find(attr=>attrs.some(a=>sameColorTokenAttribute(attr,a)));
     joinAttackArea(s,card(s,id),{move:moveCard});
     r.cardState[id]={active:true,faceDown:false,playedRound:s.round.roundNumber};
     recordFirstActivationRound(s,id);
@@ -21554,7 +21556,9 @@ function executeEffects(s: GameState, ctx: EffectContext, effects: RuleNode[]): 
     }
     if (selected?.length!==1 || selected[0]!=='place') reject('illegal_target','Choose place or close');
     cs.boardLocationId=loc;
-    cs.attributeOverrides=getEffectiveCardAttributes(s,c.instanceId).filter(attr=>attr!=='宝具');
+    const printedAttrs=effectiveCardDefinition(s,c.instanceId)?.cardFace.attributes;
+    const baseAttrs=cs.attributeOverrides ?? (Array.isArray(printedAttrs) ? printedAttrs.filter((x): x is string => typeof x === 'string') : []);
+    cs.attributeOverrides=baseAttrs.filter(attr=>!cardMatchesSourceAttribute(s,c.instanceId,[attr],'宝具'));
     delete cs.attributeOverrideExpiresAtRound;
     delete cs.avalonGrantedAttribute;
     runtime(s).events.push({type:'card_placed',playerId:ctx.controllerId,sourceCardId:c.instanceId,
@@ -21568,7 +21572,7 @@ function executeEffects(s: GameState, ctx: EffectContext, effects: RuleNode[]): 
     const ids=ctx.selections[GILLES_WATER_TARGET]!;
     if (!ids.length) return;
     const attributes=new Map(ids.map((id,index)=>[id,
-      [...new Set(getEffectiveCardAttributes(s,id).map(attr=>attr==='魔术' ? ctx.selections[gillesWaterColorKey(index)]![0]! : attr))]]));
+      [...new Set(getEffectiveCardAttributes(s,id).map(attr=>cardMatchesSourceAttribute(s,ctx.sourceCardId,[attr],'魔术') ? ctx.selections[gillesWaterColorKey(index)]![0]! : attr))]]));
     playBatch(s,ctx.controllerId,ids.map(cardInstanceId=>({type:'play_card',cardInstanceId})),
       'effect',false,false,['hand'],false,0,undefined,attributes);
     return;
