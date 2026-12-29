@@ -5,6 +5,7 @@ import { resolveStandardRoundEnd } from '../../core/elimination-resolver';
 import type { Choice, Context } from '../context';
 import { independentActionId, isIndependentActionSafeLocation } from './class-scoring';
 import { projectedAttackPower } from './deploy';
+import { isLeadingHuman } from './team-pressure';
 import { battleRiskWeights, battleSealOpportunityCost, exposedInvestmentCost, laterPressureCount, manaOpportunityCost, ownBattleSealAllowance, predictRivalPower, requiresLateSurvivalReason, type RiskBand, visibleAttackPower } from './battle-pressure';
 
 type Pick = PlayCardAction | StageAttackCardAction;
@@ -81,6 +82,12 @@ function forecastBattle(ctx: Context, field: Field, power: number, seals: number
     const uncertain = field.reward.eventVpIncomplete && band === 'pressure';
     const share = uncertain ? 0 : Math.ceil(pool / winners.length);
     const battleGain = wins && !uncertain ? share + reservedVp + seals * 2 : 0;
+    const humanThreatVp = !uncertain && ctx.advanced && ctx.input.humanOpponentIds?.length
+      ? field.foes.reduce((sum, foe) =>
+          winners.includes(foe.id) && ctx.input.humanOpponentIds!.includes(foe.id)
+            ? sum + share * (isLeadingHuman(ctx, foe) ? 1.25 : 0.85)
+            : sum, 0)
+      : 0;
     const exposed = independentActions > 0 && field.foes.length > 0 && (!wins || uncertain);
     const claimed = Math.min(independentActions,Math.max(0,(ctx.input.optionalActionsRemaining ?? 2)-seals));
     const gain = Math.max(-self.vp,battleGain + 3*claimed - (exposed ? 5*independentActions : 0));
@@ -102,7 +109,7 @@ function forecastBattle(ctx: Context, field: Field, power: number, seals: number
       objective = met ? 16 : 0;
     }
     return {
-      score: value.score + weight * (gain * 1.6 * weights.vpGreed + objective),
+      score: value.score + weight * ((gain - humanThreatVp) * 1.6 * weights.vpGreed + objective),
       winShare: value.winShare + (wins && !uncertain ? weight / winners.length : 0),
       winChance: value.winChance + (wins && !uncertain ? weight : 0),
       objectiveChance: value.objectiveChance + (objective > 0 ? weight : 0),
