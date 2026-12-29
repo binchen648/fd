@@ -1,5 +1,5 @@
 import { canOfferEventPool, EventPoolPicker } from './EventPoolPicker';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { DraftMode, SaintQuartzPurchaseOption } from '@fd/rules/core/saint-quartz';
 import { validatePlayerHabitProfile, type AiArchetype, type AiSeatConfig } from '@fd/rules/ai';
 import { defaultTelemetryStorage } from '../../session/telemetry-storage';
@@ -53,6 +53,16 @@ function statusLabelZh(status: RoomDirectoryEntry['status']): string {
 
 const REJOIN_NOTICE = '旧链接或原座位已失效。请确认房间号后重新加入原房间。';
 const QUOTA_EXCEEDED_NOTICE = '今日联机额度已满，可先游玩本地离线模式。';
+const TUTORIAL_BANNER_STORAGE_KEY = 'fd.tutorial.banner.dismissed.v1';
+const LazyTutorialExperience = lazy(() => import('../../tutorial/TutorialExperience'));
+
+function readTutorialBannerDismissed(): boolean {
+  try {
+    return typeof localStorage !== 'undefined' && localStorage.getItem(TUTORIAL_BANNER_STORAGE_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
 const LOBBY_POLL_MS = 3000;
 const LOBBY_ERROR_BACKOFF_MS = [3000, 6000, 12000, 30000] as const;
 const AI_DIFFICULTIES = { novice: '新手', standard: '普通', advanced: '进阶' } satisfies Record<AiSeatConfig['difficulty'], string>;
@@ -101,6 +111,8 @@ export function FdPeripheralApp({ closedRoomNotice }: { closedRoomNotice?: strin
 
   // Lobby state
   const [soloAiDifficulty, setSoloAiDifficulty] = useState<RoomAiMode>('standard');
+  const [tutorialActive, setTutorialActive] = useState(false);
+  const [tutorialBannerDismissed, setTutorialBannerDismissed] = useState<boolean>(readTutorialBannerDismissed);
   const [useHabitAi, setUseHabitAi] = useState<boolean>(false);
   const [lobbyMode, setLobbyMode] = useState<'remote_7p' | 'local_7p'>('remote_7p');
   const [remoteServerUrl, setRemoteServerUrl] = useState(() => import.meta.env.PROD ? window.location.origin : resolveMatchServerBaseUrl());
@@ -863,6 +875,39 @@ export function FdPeripheralApp({ closedRoomNotice }: { closedRoomNotice?: strin
     });
   } : undefined;
 
+  // Enter lazy-loaded local-only 2-act tutorial (zero remote/DO impact)
+  if (tutorialActive) {
+    return (
+      <Suspense
+        fallback={
+          <div
+            className="fd-peri-play-host"
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              width: '100%',
+              height: '100%',
+              background: '#080c17',
+              color: '#f4d892',
+              fontSize: 15,
+            }}
+          >
+            正在载入新手实战教学…
+          </div>
+        }
+      >
+        <LazyTutorialExperience
+          onExitToLobby={() => {
+            setTutorialActive(false);
+            setTutorialBannerDismissed(true);
+            setRoute('menu');
+          }}
+        />
+      </Suspense>
+    );
+  }
+
   // Enter live V3SessionTable when playing!
   if (route === 'playing' && projection && activeSession) {
     const isLocal = activeSession.mode === 'local';
@@ -958,6 +1003,17 @@ export function FdPeripheralApp({ closedRoomNotice }: { closedRoomNotice?: strin
           </button>
           <button
             type="button"
+            className="fd-peri-nav-item"
+            data-testid="sidebar-start-tutorial"
+            onClick={() => {
+              disconnectCurrentRoom({ preserveLocalSave: true });
+              setTutorialActive(true);
+            }}
+          >
+            🎓 新手教学（3 分钟）
+          </button>
+          <button
+            type="button"
             className={`fd-peri-nav-item ${route === 'rules' ? 'is-active' : ''}`}
             onClick={() => navigate('rules')}
           >
@@ -1034,6 +1090,61 @@ export function FdPeripheralApp({ closedRoomNotice }: { closedRoomNotice?: strin
                 </div>
 
                 <nav className="fd-peri-menu-nav" aria-label="主菜单核心入口">
+                  {!tutorialBannerDismissed && (
+                    <div
+                      className="fd-tutorial-lobby-banner"
+                      data-testid="tutorial-first-visit-banner"
+                      role="region"
+                      aria-label="新手教学推荐提示"
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        gap: 8,
+                        padding: '8px 12px',
+                        borderRadius: 10,
+                        border: '1px solid rgba(244, 211, 137, 0.48)',
+                        background: 'rgba(16, 24, 44, 0.92)',
+                        color: '#f5ebd2',
+                        fontSize: 12.5,
+                      }}
+                    >
+                      <span>首次游玩？3 分钟真实牌桌带你打完第 1 天与高潮《天之杯》！</span>
+                      <div style={{ display: 'flex', gap: 6, flexShrink: 0 }}>
+                        <button
+                          type="button"
+                          className="fd-peri-btn is-sm is-primary"
+                          data-testid="tutorial-banner-start-btn"
+                          onClick={() => setTutorialActive(true)}
+                        >
+                          开始教学
+                        </button>
+                        <button
+                          type="button"
+                          className="fd-peri-btn is-sm"
+                          data-testid="tutorial-banner-dismiss-btn"
+                          onClick={() => {
+                            try {
+                              localStorage.setItem(TUTORIAL_BANNER_STORAGE_KEY, '1');
+                            } catch {
+                              // Ignore storage errors
+                            }
+                            setTutorialBannerDismissed(true);
+                          }}
+                        >
+                          忽略
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                  <button
+                    type="button"
+                    className="fd-peri-btn is-primary"
+                    data-testid="menu-start-tutorial"
+                    onClick={() => setTutorialActive(true)}
+                  >
+                    🎓 新手教学（3 分钟实战）
+                  </button>
                   <button
                     type="button"
                     className="fd-peri-btn is-primary"
