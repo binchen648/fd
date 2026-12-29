@@ -5,14 +5,13 @@ import type { GameState, PlayerState } from '../schema/game';
 import type { AbilityEvent, EffectContext, RuleNode } from './types';
 import type { ExecutableCardPack } from './executable-card-pack';
 
-export const SHINJI_BOOK = 'master.shinji.skill.false-attendant-book';
-export const SHINJI_BOOK_ABILITY = 'false-attendant-book.first-empty-seals';
+import { SHINJI_BOOK, SHINJI_BOOK_ABILITY, shinjiBookDoneKey as doneKey } from './shinji-book-identity';
+export { SHINJI_BOOK, SHINJI_BOOK_ABILITY } from './shinji-book-identity';
 export const SHINJI_BOOK_EFFECT = 'false_attendant_book_replacement';
 const SHINJI = 'master.shinji';
 const SAKURA = 'master.sakura';
 const SHINJI_SETUP = 'master.shinji.skill.useless-person';
 const armKey = (id: string) => id + ':shinji-book-due';
-const doneKey = (id: string) => id + ':shinji-book-done';
 type SealOwner = PlayerState & { commandSpells?: number };
 
 function nativeBook(state: GameState, playerId: string, sourceId: string) {

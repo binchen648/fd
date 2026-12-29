@@ -1,0 +1,100 @@
+import type { GameState } from '../schema/game';
+import type { AbilityEvent, AuthoringAbility } from './types';
+import { hasCommittedFaceUpAttackPlayFact, hasFrankFormalPlayReceipt, validFrankFormalPlayReceiptInventory, isFrankFormalAttackSource, FRANK_FORMAL_PLAY_RECEIPT } from './attack-entry-facts';
+import { isRedSkillCard } from './skill-copy-stance';
+import { isActiveCardSource } from '../core/card-source-state';
+import { doEventsOfType, doHasProcessedEvent } from '../do-incremental-capture';
+
+export const ROUND_START_DEFEAT_EFFECT = 'assign_self_defeat_next_round_start';
+export const FRANK_DEATH_SOURCE = 'servant.frank.skill.sc-frank-3';
+export const FRANK_DEATH_ABILITY = 'sc-frank-3.death-and-rebirth';
+export interface RoundStartDefeatObligation {
+  controllerId: string;
+  sourceCardId: string;
+  sourceDefinitionId: string;
+  abilityId: string;
+  originRound: number;
+  dueRound: number;
+  triggerEventId: string;
+}
+const armType='round_start_player_defeat_armed';
+const settleType='round_start_player_defeat_assigned';
+const exact=(value:object,keys:string[])=>Object.keys(value).length===keys.length&&keys.every(k=>Object.prototype.hasOwnProperty.call(value,k));
+const record=(v:unknown):Record<string,unknown>=>v&&typeof v==='object'&&!Array.isArray(v)?v as Record<string,unknown>:{};
+export function isRoundStartDefeatAbility(sourceId:string, value:unknown):boolean {
+  const a=record(value), activation=record(a.activation), effects=a.effects, execution=record(a.execution);
+  return sourceId===FRANK_DEATH_SOURCE&&a.id===FRANK_DEATH_ABILITY&&a.kind==='forced_trigger'&&
+    exact(activation,['trigger','requiresSourceState'])&&activation.trigger==='on_card_played'&&activation.requiresSourceState==='active'&&
+    execution.mode==='automatic'&&Array.isArray(execution.allowedOperations)&&!execution.allowedOperations.length&&
+    ['conditions','targets','cost','creates','ruleModifiers'].every(k=>Array.isArray(a[k])&&!(a[k] as unknown[]).length)&&
+    (a.bindings===undefined||Array.isArray(a.bindings)&&!a.bindings.length)&&
+    ['limit','lifecycle','visibility'].every(k=>!Object.keys(record(a[k])).length)&&
+    Object.entries(record(a.responseWindow)).every(([k,v])=>k==='order'&&v==='turn_order'||k==='passBehavior'&&v==='decline_this_window')&&
+    Array.isArray(effects)&&effects.length===1&&exact(record(effects[0]),['type'])&&record(effects[0]).type===ROUND_START_DEFEAT_EFFECT;
+}
+function sourceValid(s:GameState,row:RoundStartDefeatObligation):boolean {
+  const r=s.abilityRuntime, src=s.cards.find(c=>c.instanceId===row.sourceCardId);
+  const def=r?.pack.cards[row.sourceDefinitionId];
+  // Validate the same source gate at the exact committed play receipt, never
+  // at a later replacement/current-role boundary. No exact receipt => reject.
+  const receipts=r?doEventsOfType(r.events,FRANK_FORMAL_PLAY_RECEIPT).filter(e=>
+    e.type===FRANK_FORMAL_PLAY_RECEIPT&&e.roundNumber===row.originRound&&e.playerId===row.controllerId&&
+    e.sourceCardId===row.sourceCardId&&e.cardInstanceId===row.sourceCardId&&
+    e.triggerEventId===row.triggerEventId&&e.details?.definitionId===row.sourceDefinitionId):[];
+  const receiptIndex=receipts.length===1?r!.events.indexOf(receipts[0]!):-1;
+  return !!r&&!!src&&src.definitionId===row.sourceDefinitionId&&receiptIndex>=0&&isFrankFormalAttackSource(s,row.sourceCardId,row.controllerId,row.originRound,receiptIndex)&&
+    !!def&&'ownerId' in def&&def.ownerId==='servant.frank'&&isRedSkillCard(def)&&'playKind' in def&&def.playKind==='attack'&&
+    def.abilities.some(a=>a.id===row.abilityId&&isRoundStartDefeatAbility(row.sourceDefinitionId,a));
+}
+function countReceipts(s:GameState,row:RoundStartDefeatObligation,type:string):number {
+  const events=s.abilityRuntime?.events;
+  return events?doEventsOfType(events,type).filter(e=>e.type===type&&e.controllerId===row.controllerId&&e.playerId===row.controllerId&&
+    e.sourceCardId===row.sourceCardId&&e.abilityId===row.abilityId&&e.triggerEventId===row.triggerEventId&&
+    e.roundNumber===(type===armType?row.originRound:row.dueRound)&&e.details?.dueRound===String(row.dueRound)).length:0;
+}
+export function armRoundStartPlayerDefeat(s:GameState,sourceCardId:string,controllerId:string,a:AuthoringAbility,event:AbilityEvent|undefined):boolean {
+  const r=s.abilityRuntime, src=s.cards.find(c=>c.instanceId===sourceCardId), originRound=s.round.roundNumber;
+  if(!r||r.preventEffects||!src||src.controllerPlayerId!==controllerId||src.zone!=='attack_area'||!isActiveCardSource(s,sourceCardId)||
+    !event||event.type!=='on_card_played'||!/^play-\d+$/.test(event.id)||event.sourceCardId!==sourceCardId||event.playerId!==controllerId||
+    !event.playedCards?.some(c=>c.instanceId===sourceCardId&&c.controllerId===controllerId)||
+    !doHasProcessedEvent(r.processedEvents,event.id)||!hasCommittedFaceUpAttackPlayFact(s,src)||!isRoundStartDefeatAbility(src.definitionId,a))return false;
+  const row={controllerId,sourceCardId,sourceDefinitionId:src.definitionId,abilityId:a.id,originRound,dueRound:originRound+1,triggerEventId:event.id};
+  if(!sourceValid(s,row)||!hasFrankFormalPlayReceipt(s,row.sourceCardId,row.sourceDefinitionId,row.controllerId,row.originRound,row.triggerEventId))return false;
+  const rows=r.roundStartDefeatObligations??=[];
+  if(rows.some(f=>f.sourceCardId===sourceCardId&&f.originRound===originRound))return true;
+  rows.push(row);
+  r.events.push({type:armType,roundNumber:originRound,controllerId,playerId:controllerId,sourceCardId,abilityId:a.id,triggerEventId:event.id,details:{dueRound:String(row.dueRound)}});
+  return true;
+}
+export function settleRoundStartPlayerDefeats(s:GameState):void {
+  const r=s.abilityRuntime,round=s.round.roundNumber;
+  if(!r?.roundStartDefeatObligations)return;
+  r.roundStartDefeatObligations=r.roundStartDefeatObligations.filter(f=>f.dueRound>=round);
+  for(const row of r.roundStartDefeatObligations){
+    if(row.dueRound!==round||countReceipts(s,row,settleType)>0||!sourceValid(s,row)||!hasFrankFormalPlayReceipt(s,row.sourceCardId,row.sourceDefinitionId,row.controllerId,row.originRound,row.triggerEventId)||countReceipts(s,row,armType)!==1)continue;
+    r.events.push({type:settleType,roundNumber:round,controllerId:row.controllerId,playerId:row.controllerId,sourceCardId:row.sourceCardId,abilityId:row.abilityId,triggerEventId:row.triggerEventId,details:{dueRound:String(round)}});
+  }
+}
+export function hasRoundStartPlayerDefeatAssignment(s:GameState,playerId:string):boolean {
+  return s.abilityRuntime?.roundStartDefeatObligations?.some(f=>f.dueRound===s.round.roundNumber&&f.controllerId===playerId&&countReceipts(s,f,settleType)===1)===true;
+}
+export function validRoundStartPlayerDefeats(s:GameState):boolean {
+  if(s.abilityRuntime&&!validFrankFormalPlayReceiptInventory(s))return false;
+  const r=s.abilityRuntime,rows=r?.roundStartDefeatObligations,round=s.round.roundNumber;
+  const arms=r?doEventsOfType(r.events,armType).filter(e=>e.type===armType):[];
+  const settlements=r?doEventsOfType(r.events,settleType).filter(e=>e.type===settleType):[];
+  if([...arms,...settlements].some(e=>typeof e.roundNumber!=='number'||!Number.isSafeInteger(e.roundNumber)||e.roundNumber<1||e.roundNumber>round))return false;
+  const currentArms=arms.filter(e=>e.roundNumber===round||e.roundNumber===round-1);
+  const currentSettlements=settlements.filter(e=>e.roundNumber===round);
+  if(rows===undefined)return currentArms.length===0&&currentSettlements.length===0;
+  if(!Array.isArray(rows)||rows.length!==currentArms.length)return false;
+  const keys=new Set<string>();
+  return rows.every(row=>{
+    if(!row||typeof row!=='object'||!exact(row,['controllerId','sourceCardId','sourceDefinitionId','abilityId','originRound','dueRound','triggerEventId'])||
+      !Number.isSafeInteger(row.originRound)||row.originRound<1||row.dueRound!==row.originRound+1||![round,round+1].includes(row.dueRound)||
+      typeof row.triggerEventId!=='string'||!/^play-\d+$/.test(row.triggerEventId)||!sourceValid(s,row)||
+      !doHasProcessedEvent(s.abilityRuntime!.processedEvents,row.triggerEventId)||!hasFrankFormalPlayReceipt(s,row.sourceCardId,row.sourceDefinitionId,row.controllerId,row.originRound,row.triggerEventId)||countReceipts(s,row,armType)!==1||
+      countReceipts(s,row,settleType)!==(row.dueRound===round?1:0))return false;
+    const key=JSON.stringify([row.sourceCardId,row.originRound]);if(keys.has(key))return false;keys.add(key);return true;
+  })&&currentSettlements.length===rows.filter(row=>row.dueRound===round).length;
+}

@@ -235,9 +235,115 @@ it('Amakusa sums actual removed print (including genuine zero), not effective da
     {eventCardId:MOUNTAIN,ruleInstanceId:great.ruleInstanceId},{eventCardId:ZERO,ruleInstanceId:zero.ruleInstanceId},
   ]));
   expect(s.eventOutsideGame).not.toContain(MOUNTAIN);expect(s.eventOutsideGame).not.toContain(ZERO);
+  const facts=(match:Session,viewer:string)=>match.projectToClientState(viewer).logs
+    .filter(log=>log.type==='public_board_change').flatMap(log=>log.payload?.tableJournal as unknown[]??[]);
+  const expectedFacts=expected.map(placement=>({kind:'public_board_change',actor:'p1',
+    change:'event_removed',locationId:placement.locationId,
+    eventName:s.abilityRuntime!.pack.eventRules?.[placement.eventCardId]?.name ??
+      s.abilityRuntime!.pack.eventCatalog?.[placement.eventCardId]?.name}));
+  expect(expectedFacts.every(f=>f.eventName)).toBe(true);
+  for (const viewer of ['p1','p2','spectator:journal']) {
+    expect(facts(session,viewer)).toEqual(expectedFacts);
+    expect(JSON.stringify(facts(session,viewer))).not.toContain(hidden.ruleInstanceId!);
+    expect(JSON.stringify(facts(session,viewer))).not.toContain(protectedEvent.ruleInstanceId!);
+  }
   expect(s.eventDiscardPile?.some(e=>e.eventCardId===MOUNTAIN||e.eventCardId===ZERO)).toBe(false);
   const restored=restoreMatchSession(session.serializeSession(),AUTH);
   expect(restored.state.abilityRuntime!.cardState[source.instanceId]!.values?.removed_event_power).toBe(2*printedSum);
   expect(restored.dispatchPlayerAction('p1',{type:'confirm_staged_attack'}).ok).toBe(false);
   expect(restored.state.lostbeltEventPile?.removed).toHaveLength(2);
+  for (const viewer of ['p1','p2','spectator:journal']) expect(facts(restored,viewer)).toEqual(expectedFacts);
+});
+
+
+it('Iskandar announces only committed hidden replacement and selected public event, including signed pause recovery',()=>{
+  const session=fixture(
+    ['master.kayneth','master.shinji','master.kiritsugu','master.maiya','master.gatou','master.irisviel','master.olga-marie'],
+    ['servant.iskandar','servant.drake','servant.achilles','servant.artoria-alt','servant.ereshkigal','servant.tomoe','servant.kintoki']);
+  let s=session.state;
+  advanceAbilityPhase(s,'action');s.round.prioritySeat=1;initializeActionTurns(s);
+  const hidden=placeOrdinary(session,WINTER,FIELD,'hidden_until_trigger');
+  const source=s.cards.find(c=>c.ownerPlayerId==='p1'&&c.definitionId==='servant.iskandar.skill.sc-iskandar-2')!;
+  dispatch(session,'p1',{type:'skip_normal_move'});
+  playPair(session,'p1',source.instanceId);
+  const action={type:'activate_ability' as const,cardInstanceId:source.instanceId,abilityId:'sc-iskandar-2.event-replacement'};
+  const existing=session.getPlayerView('p1').pendingDecision;
+  if(!existing) dispatch(session,'p1',action);
+  const removal=session.getPlayerView('p1').pendingDecision!;
+  expect(removal.candidates).toHaveLength(1);
+  const rows=(match:Session,viewer:string)=>match.projectToClientState(viewer).logs.filter(log=>log.type==='public_board_change')
+    .flatMap(log=>log.payload?.tableJournal as Record<string,unknown>[]??[]);
+  expect(session.dispatchPlayerAction('p1',{type:'choose_target',decisionId:removal.id,selectedIds:['invalid-location']}).ok).toBe(false);
+  expect(rows(session,'p1')).toEqual([]);
+  const assertProjectionBoundary=(match:Session)=>{
+    for(const viewer of ['p1','p2','spectator:journal']) {
+      const json=JSON.stringify(match.projectToClientState(viewer));
+      expect(json).not.toContain('public_board_change_committed');
+      if(viewer!=='p1') {
+        // The discarded definition may legitimately be visible in the event discard zone;
+        // its former private physical identity and the private choice tokens may not.
+        expect(json).not.toContain(hidden.ruleInstanceId!);
+        expect(json).not.toContain('iskandar-drawn:');
+      }
+    }
+  };
+  const removalResult=dispatch(session,'p1',{type:'choose_target',decisionId:removal.id,selectedIds:[removal.candidates[0]!]});
+  expect(session.state.abilityRuntime!.events.some(e=>e.type==='public_board_change_committed')).toBe(true);
+  expect(removalResult.events.some(e=>e.type==='public_board_change_committed')).toBe(false);
+  assertProjectionBoundary(session);
+  const removed={kind:'public_board_change',actor:'p1',change:'event_removed',locationId:FIELD};
+  expect(session.getPlayerView('p1').legalActions.some(a=>a.type==='undo_last_action')).toBe(false);
+  expect(session.dispatchPlayerAction('p1',{type:'undo_last_action'}).ok).toBe(false);
+  for(const viewer of ['p1','p2','spectator:journal']) expect(rows(session,viewer)).toEqual([removed]);
+  const restored=restoreMatchSession(session.serializeSession(),AUTH);
+  const choice=restored.getPlayerView('p1').pendingDecision!;
+  expect(choice.candidates).toHaveLength(2);
+  expect(rows(restored,'spectator:journal')).toEqual([removed]);
+  assertProjectionBoundary(restored);
+  const placementResult=dispatch(restored,'p1',{type:'choose_target',decisionId:choice.id,selectedIds:[choice.candidates[0]!]});
+  expect(placementResult.events.some(e=>e.type==='public_board_change_committed')).toBe(false);
+  assertProjectionBoundary(restored);
+  s=restored.state;
+  const placed=s.eventPlacements.find(e=>e.locationId===FIELD&&e.visibility.scope==='public')!;
+  expect(placed).toBeDefined();
+  const eventName=s.abilityRuntime!.pack.eventRules?.[placed.eventCardId]?.name ?? s.abilityRuntime!.pack.eventCatalog?.[placed.eventCardId]?.name;
+  expect(eventName).toBeTruthy();
+  const expected=[removed,{kind:'public_board_change',actor:'p1',change:'event_placed',locationId:FIELD,eventName}];
+  for(const viewer of ['p1','p2','spectator:journal']) {
+    expect(rows(restored,viewer)).toEqual(expected);
+    expect(JSON.stringify(rows(restored,viewer))).not.toContain(hidden.ruleInstanceId!);
+    expect(JSON.stringify(rows(restored,viewer))).not.toContain('iskandar-drawn:');
+  }
+  expect(restored.dispatchPlayerAction('p1',{type:'choose_target',decisionId:choice.id,selectedIds:[choice.candidates[0]!]}).ok).toBe(false);
+  expect(rows(restored,'spectator:journal')).toEqual(expected);
+});
+
+
+it('Drake announces public and anonymous discarded events exactly once without revealing hidden names',()=>{
+  const session=fixture(
+    ['master.kayneth','master.shinji','master.kiritsugu','master.maiya','master.gatou','master.irisviel','master.olga-marie'],
+    ['servant.drake','servant.artoriac','servant.achilles','servant.artoria-alt','servant.ereshkigal','servant.tomoe','servant.kintoki']);
+  let s=session.state;advanceAbilityPhase(s,'action');s.round.prioritySeat=1;initializeActionTurns(s);
+  // Golden Hind's reward branch requires the controller to be alone on this battlefield.
+  s.players.find(p=>p.id==='p2')!.locationId='magic_workshop';
+  expect(s.players.filter(p=>p.status==='active'&&p.locationId===FIELD).map(p=>p.id)).toEqual(['p1']);
+  const shown=placeOrdinary(session,WINTER,FIELD,'public');
+  const hidden=placeOrdinary(session,'event.witch_on_the_holy_night.seam_rip',FIELD,'hidden_until_trigger');
+  const name=s.abilityRuntime!.pack.eventRules?.[shown.eventCardId]?.name ?? s.abilityRuntime!.pack.eventCatalog?.[shown.eventCardId]?.name;
+  const hiddenName=s.abilityRuntime!.pack.eventRules?.[hidden.eventCardId]?.name ?? s.abilityRuntime!.pack.eventCatalog?.[hidden.eventCardId]?.name;
+  expect(name).toBeTruthy();expect(hiddenName).toBeTruthy();
+  const source=s.cards.find(c=>c.ownerPlayerId==='p1'&&c.definitionId==='servant.drake.skill.sc-drake-2')!;
+  dispatch(session,'p1',{type:'skip_normal_move'});playPair(session,'p1',source.instanceId);
+  s=session.state;s.round.activePhase='battle';s.round.prioritySeat=1;
+  dispatch(session,'p1',{type:'activate_ability',cardInstanceId:source.instanceId,abilityId:'sc-drake-2.reward-and-move'});
+  const d=session.getPlayerView('p1').pendingDecision!;
+  dispatch(session,'p1',{type:'choose_target',decisionId:d.id,selectedIds:['shinto']});
+  const expected=[{kind:'public_board_change',actor:'p1',change:'event_removed',locationId:FIELD,eventName:name},
+    {kind:'public_board_change',actor:'p1',change:'event_removed',locationId:FIELD}];
+  for(const viewer of ['p1','p2','spectator:journal']) {
+    const rows=session.projectToClientState(viewer).logs.filter(log=>log.type==='public_board_change').flatMap(log=>log.payload?.tableJournal as unknown[]??[]);
+    expect(rows).toEqual(expected);
+    expect(JSON.stringify(rows)).not.toContain(hiddenName!);
+  }
+  expect(session.state.eventPlacements.filter(p=>p.locationId===FIELD)).toEqual([]);
 });
