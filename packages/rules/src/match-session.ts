@@ -37,6 +37,7 @@ import { committedPublicP05SelfClose, committedPublicVolunteerSkillClose } from 
 import { isPrivateTableFieldChoice, ownerTableJournal, publicTableJournal } from './projection/table-journal';
 import { committedTableObservation, type CommittedTableObservation } from './projection/committed-table-observations';
 import { committedPublicBoardChange, PUBLIC_BOARD_CHANGE } from './projection/committed-public-board-change';
+import { EVENT_POOL_LOSS_PLAY_RECEIPT } from './ability/event-pool-loss-obligation';
 import { joinAttackArea } from './ability/attack-entry-facts';
 import { initializeEventRulePlacements, neutralEventAttackBaseRules } from './ability/event-rule';
 import { projectPublicEventResponse } from './projection/public-event-response';
@@ -6345,7 +6346,7 @@ export class MatchSession {
   }
 
   private withoutPrivateVisualReceipts(events: SafeEvent[]): SafeEvent[] {
-    return events.filter(e => e.type !== PUBLIC_BOARD_CHANGE && e.type !== 'visual_deck_draw_committed' &&
+    return events.filter(e => e.type !== PUBLIC_BOARD_CHANGE && e.type !== EVENT_POOL_LOSS_PLAY_RECEIPT && e.type !== 'visual_deck_draw_committed' &&
       e.type !== 'visual_side_deck_draw_committed' && e.type !== 'visual_discard_return_committed' &&
       e.type !== 'visual_card_transition_committed' && e.type !== 'master_ascension_used' &&
       e.type !== 'opponent_skill_turned_face_down' && e.type !== 'opponent_category_banned' &&

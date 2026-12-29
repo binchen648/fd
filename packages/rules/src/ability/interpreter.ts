@@ -1,5 +1,5 @@
 import { TWELVE_LABORS_RECEIPT, isTwelveLaborsCandidate, isTwelveLaborsAbility, twelveLaborsSourceKind, twelveLaborsReceiptKey, twelveLaborsSiblingIds, validTwelveLaborsForRestore, twelveLaborsPermanentPower, recordTwelveLaborsZoneLifecycle } from './twelve-labors';
-import { EVENT_POOL_LOSS_EFFECT,isEventPoolLossAbility,armEventPoolLoss,eventPoolLossObligations,consumeEventPoolLoss,validEventPoolLossForRestore,isEventPoolLossPendingKey } from './event-pool-loss-obligation';
+import { EVENT_POOL_LOSS_EFFECT,isEventPoolLossAbility,armEventPoolLoss,eventPoolLossObligations,consumeEventPoolLoss,validEventPoolLossForRestore,isEventPoolLossPendingKey,recordEventPoolLossPlayReceipt } from './event-pool-loss-obligation';
 import { TOKIOMI_FIRE, TOKIOMI_CREST_ABILITY, TOKIOMI_BURN_KEY, isTokiomiBurnCandidate, validTokiomiBurnAbility, isTokiomiFireProvision, isTokiomiBurnAward } from './tokiomi-burn-contracts';
 import { trustedTokiomiFireProvision, isNativeTokiomiFire, liveTokiomiCrest, tokiomiBurnCount, tokiomiOwner, BURN_APPLIED, BURN_REMOVED, BURN_PAYMENT, BURN_REMOVE, recordTokiomiBurnBatch, drainTokiomiBurn, isTokiomiBurnRemovalDecision, expectedTokiomiBurnDecision, liveTokiomiBurnOptions, submitTokiomiBurnRemoval, validTokiomiBurnForRestore, type BurnPrice } from './tokiomi-burn';
 import { restartBoundaries } from './round-restart-provenance';
@@ -13903,6 +13903,7 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
       processEvent(s, { id: nextId(s, 'declare'), type: 'on_use_declared', playerId: p.id, sourceCardId: ctx.sourceCardId, playedCards: [{ instanceId: ctx.sourceCardId, controllerId: p.id, cardType: definition(s, ctx.sourceCardId)!.cardType, faceDown: effect.face === 'face_down' }] });
       const playEvent:AbilityEvent={ id: nextId(s, 'play'), type: 'on_card_played', playerId: p.id, sourceCardId: ctx.sourceCardId, playedCards: [{ instanceId: ctx.sourceCardId, controllerId: p.id, cardType: definition(s, ctx.sourceCardId)!.cardType, faceDown: effect.face === 'face_down' }] };
       recordFrankFormalPlayReceipt(s,playEvent);
+      recordEventPoolLossPlayReceipt(s,playEvent);
       processEvent(s,playEvent);
       break;
     }
@@ -29742,12 +29743,16 @@ function playBatch(s: GameState, playerId: string, choices: BabylonPlay[], quota
       {id:nextId(s,'declare'),type:'on_use_declared',playerId,sourceCardId:c.cardInstanceId,playedCards},
       {id:nextId(s,'play'),type:'on_card_played',playerId,sourceCardId:c.cardInstanceId,playedCards},
     ]);
-    for(const pair of r.pendingCurseGuardPlayQueue)recordFrankFormalPlayReceipt(s,pair[1]!);
+    for(const pair of r.pendingCurseGuardPlayQueue){
+      recordFrankFormalPlayReceipt(s,pair[1]!);
+      recordEventPoolLossPlayReceipt(s,pair[1]!);
+    }
     drainCurseGuardPlayQueue(s);
   } else for (const c of faceUp) {
     processEvent(s, { id: nextId(s, 'declare'), type: 'on_use_declared', playerId, sourceCardId: c.cardInstanceId, playedCards });
     const playEvent:AbilityEvent={ id: nextId(s, 'play'), type: 'on_card_played', playerId, sourceCardId: c.cardInstanceId, playedCards };
     recordFrankFormalPlayReceipt(s,playEvent);
+    recordEventPoolLossPlayReceipt(s,playEvent);
     processEvent(s,playEvent);
   }
   if(afterBatch) {
