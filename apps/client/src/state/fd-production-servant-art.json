@@ -16,6 +16,7 @@
     "servant.astolfo": "/assets/fd/real/production-servants/servant.astolfo.png",
     "servant.barghest": "/assets/fd/real/production-servants/servant.barghest.png",
     "servant.bb": "/assets/fd/real/production-servants/servant.bb.png",
+    "servant.mozart": "/assets/fd/real/production-servants/servant.mozart.png",
     "servant.billy": "/assets/fd/real/production-servants/servant.billy.png",
     "servant.hassan": "/assets/fd/real/production-servants/servant.hassan.png",
     "servant.hokusai": "/assets/fd/real/production-servants/servant.hokusai.png",
@@ -105,7 +106,8 @@
     "servant.passionlip": "/assets/fd/real/production-servants/servant.passionlip.png",
     "servant.izou": "/assets/fd/real/production-servants/servant.izou.png",
     "servant.lishuwen": "/assets/fd/real/production-servants/servant.lishuwen.png",
-    "servant.ushiwakamaru": "/assets/fd/real/production-servants/servant.ushiwakamaru.png"
+    "servant.ushiwakamaru": "/assets/fd/real/production-servants/servant.ushiwakamaru.png",
+    "servant.romulus": "/assets/fd/real/production-servants/servant.romulus.png"
   },
   "cards": {
     "servant.herc": "/assets/fd/real/production-servants/servant.herc.png",
@@ -192,6 +194,11 @@
     "servant.bb.skill.sc-bb-1": "/assets/fd/real/production-servants/servant.bb.skill.sc-bb-1.png",
     "servant.bb.skill.sc-bb-2": "/assets/fd/real/production-servants/servant.bb.skill.sc-bb-2.png",
     "servant.bb.skill.sc-bb-3": "/assets/fd/real/production-servants/servant.bb.skill.sc-bb-3.png",
+    "servant.mozart.overview": "/assets/fd/real/production-servants/servant.mozart.png",
+    "servant.mozart": "/assets/fd/real/production-servants/servant.mozart.png",
+    "servant.mozart.skill.sc-mozart-1": "/assets/fd/real/production-servants/servant.mozart.skill.sc-mozart-1.png",
+    "servant.mozart.skill.sc-mozart-2": "/assets/fd/real/production-servants/servant.mozart.skill.sc-mozart-2.png",
+    "servant.mozart.skill.sc-mozart-3": "/assets/fd/real/production-servants/servant.mozart.skill.sc-mozart-3.png",
     "servant.bb.deck.x-mooncancer": "/assets/fd/cards/moon-cancer.png",
     "servant.barghest.skill.sc-barghest-1": "/assets/fd/real/production-servants/servant.barghest.skill.sc-barghest-1.png",
     "servant.billy.overview": "/assets/fd/real/production-servants/servant.billy.png",
@@ -590,6 +597,11 @@
     "servant.ushiwakamaru.overview": "/assets/fd/real/production-servants/servant.ushiwakamaru.png",
     "servant.ushiwakamaru.skill.sc-ushiwakamaru-1": "/assets/fd/real/production-servants/servant.ushiwakamaru.skill.sc-ushiwakamaru-1.png",
     "servant.ushiwakamaru.skill.sc-ushiwakamaru-2": "/assets/fd/real/production-servants/servant.ushiwakamaru.skill.sc-ushiwakamaru-2.png",
-    "servant.ushiwakamaru.skill.sc-ushiwakamaru-3": "/assets/fd/real/production-servants/servant.ushiwakamaru.skill.sc-ushiwakamaru-3.png"
+    "servant.ushiwakamaru.skill.sc-ushiwakamaru-3": "/assets/fd/real/production-servants/servant.ushiwakamaru.skill.sc-ushiwakamaru-3.png",
+    "servant.romulus.overview": "/assets/fd/real/production-servants/servant.romulus.png",
+    "servant.romulus": "/assets/fd/real/production-servants/servant.romulus.png",
+    "servant.romulus.skill.sc-romulus-1": "/assets/fd/real/production-servants/servant.romulus.skill.sc-romulus-1.png",
+    "servant.romulus.skill.sc-romulus-2": "/assets/fd/real/production-servants/servant.romulus.skill.sc-romulus-2.png",
+    "servant.romulus.skill.sc-romulus-3": "/assets/fd/real/production-servants/servant.romulus.skill.sc-romulus-3.png"
   }
 }

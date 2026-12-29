@@ -1,4 +1,6 @@
 import { TWELVE_LABORS_EFFECT, isTwelveLaborsCandidate, isTwelveLaborsAbility } from './twelve-labors';
+import { EVENT_POOL_LOSS_EFFECT, containsEventPoolLossNode, isEventPoolLossAbility } from './event-pool-loss-contract';
+import { isRomulusCapabilityCandidate, isRomulusCapability } from './romulus-contract';
 import { isTokiomiBurnCandidate, validTokiomiBurnAbility, TOKIOMI_BURN_AWARD, TOKIOMI_BURN_UPGRADE } from './tokiomi-burn-contracts';
 import { isPublicToolCandidate, publicToolOperation } from './tokiomi-contracts';
 import { SOUL_CRUSH_EFFECT, containsSoulCrush, isAcceptedCielSoulCrush } from './ciel-soul-crush';
@@ -1058,6 +1060,7 @@ OPPONENT_CARD_ZONE_PROTECTION,
   'distinct_battle_attack_name_from_previous', 'above_controller_highest_active_attack', 'or', 'and', 'not', 'not_card_type', 'robin_no_other_skill_in_batch', 'is_attack', 'has_attribute', 'not_source_card', 'has_card_id',
   'source_card_in_zone', 'controller_at_location_kind', 'reachable_along_arrows', 'can_adjust_mana', 'controller_all_attacks_face_down_this_round',
   'forbid_other_players_at_active_source_location_mana_gain', 'set_source_location_basic_base_power_multiplier_from_choice',
+  'romulus_disarm_entering_opponent', 'romulus_boost_skills', 'romulus_grant_rome', 'romulus_rome_victory', 'romulus_all_battle_opponents_are_rome',
   CIEL_CREMATION_MARKER, 'source_revealed', 'all_in_game_skills_face_up', 'battle_winner_turned_skill_face_up_this_round', 'grant_controller_basic_attack_double_base_remove_action_while_source_revealed', 'gain_attribute_if_owned_definition_revealed', 'gain_mana_equal_selected_card_paid_cost', 'controlled_by_event_battle_opponent_at_controller_location',
   'moon_event_available', 'castle_has_committed_attack_ability', 'baji_can_set_jin', 'baji_can_release_jin', 'baji_inactive', 'controller_has_active_basic_attribute', 'event_played_card_has_attribute', 'source_reversed', 'transform_event_source_card',
   'event_location_is',
@@ -1110,7 +1113,7 @@ OPPONENT_CARD_ZONE_PROTECTION,
   // FB2-45 exact action-phase pre-battle defeat selector/effect tokens; gated by whole-ability classifier below.
   'defeat_player', 'no_attack_played_this_round_with_attribute',
   // FB2-46 exact battle-loss VP -> same-result winners transaction; gated by whole-ability classifier below.
-  TWELVE_LABORS_EFFECT, BATTLE_LOSS_VP_WINNER_REWARD_EFFECT, COMBAT_OPPONENT_POWER_VP_REWARD_EFFECT, OPPONENT_CLOSE_NON_RESIDUAL_TO_ONE_EFFECT, OPPONENT_CLOSE_ONE_NON_RESIDUAL_EFFECT,
+  TWELVE_LABORS_EFFECT, EVENT_POOL_LOSS_EFFECT, BATTLE_LOSS_VP_WINNER_REWARD_EFFECT, COMBAT_OPPONENT_POWER_VP_REWARD_EFFECT, OPPONENT_CLOSE_NON_RESIDUAL_TO_ONE_EFFECT, OPPONENT_CLOSE_ONE_NON_RESIDUAL_EFFECT,
   // FB2-29 source-owner relational power/return primitives
   'adjust_round_total_power', 'schedule_source_card_return',
   'source_definition_basic_attack_power_bonus',
@@ -3912,6 +3915,7 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
         issue('preBattleDefeat.gateway', 'Unsupported pre-battle defeat semantic shape', id);
       }
       if (isTwelveLaborsCandidate(a) && !isTwelveLaborsAbility(a,'authoring')) issue('effects', 'Unsupported Twelve Labors loss shape', id);
+      if (containsEventPoolLossNode(a)&&!isEventPoolLossAbility(a,'authoring')) issue('eventPoolLoss.gateway','Unsupported event-pool loss play-trigger shape',id);
       if (isBattleLossVpWinnerRewardCandidate(a) && !isAcceptedBattleLossVpWinnerRewardAbility(a, 'authoring')) {
         issue('battleLossVpWinnerReward.gateway', 'Unsupported battle-loss VP winner-reward semantic shape', id);
       }
@@ -3939,6 +3943,7 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
           !isAcceptedLocationManaTrigger(candidateAbility)) {
         issue('effects[0]', 'Unsupported location mana trigger shape', id);
       }
+      if (isRomulusCapabilityCandidate(a) && !isRomulusCapability(cardId,a,'authoring')) issue('effects','Unsupported exact Romulus capability',id);
       if (candidateAbility.effects[0]?.type === REVEAL_SELECTED_HAND_FOR_PRINTED_POWER &&
           !isAcceptedSelectedHandPowerAbility(candidateAbility)) {
         issue('effects[0]', 'Unsupported selected hand reveal and printed power envelope', id);

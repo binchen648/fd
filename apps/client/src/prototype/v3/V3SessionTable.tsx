@@ -23,6 +23,7 @@ import { FdImage } from '../../components/FdImage';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { MatchRoom, MatchRoomProjection, MatchRoomSnapshot } from '@fd/rules/match-room';
+import { decodeLocalRoomSnapshot, encodeLocalRoomSnapshot } from '../../state/local-room-snapshot';
 import { projectRemoteRoomFixture, deckEntryLabel } from '../../state/remote-room-fixture';
 import type { RemoteMatchRoomClient } from '../../state/match-room-client';
 import type { LocalAiSpeed, RoomAiCue, RoomSession } from '../../session/room-session';
@@ -1392,18 +1393,23 @@ function V3SessionTableInner({
 
   const handleSandboxSaveSnapshot = () => {
     if (typeof window === 'undefined' || !room) return;
-    window.localStorage.setItem(SANDBOX_SNAPSHOT_KEY, JSON.stringify(room.serializeRoom()));
-    setTableNotice({ kind: 'local', message: '已保存本地对局快照' });
+    try {
+      window.localStorage.setItem(SANDBOX_SNAPSHOT_KEY, encodeLocalRoomSnapshot(room.serializeRoom()));
+      setTableNotice({ kind: 'local', message: '已保存本地对局快照' });
+    } catch {
+      setTableNotice({ kind: 'local', message: '本地快照保存失败，存储空间不足或不可用' });
+    }
   };
 
   const handleSandboxRestoreSnapshot = () => {
     if (typeof window === 'undefined' || !sandboxAdapter) return;
-    const raw = window.localStorage.getItem(SANDBOX_SNAPSHOT_KEY);
-    if (!raw) {
-      setTableNotice({ kind: 'local', message: '当前浏览器尚无已保存的快照' });
-      return;
-    }
     try {
+      const raw = window.localStorage.getItem(SANDBOX_SNAPSHOT_KEY);
+      if (!raw) {
+        setTableNotice({ kind: 'local', message: '当前浏览器尚无已保存的快照' });
+        return;
+      }
+      const restoredRoom = sandboxAdapter.restoreRoom(decodeLocalRoomSnapshot(raw));
       vfxDispatcher.resetForRestore();
       prevSnapshotRef.current = null;
       residualTrackerRef.current.reset();
@@ -1414,7 +1420,7 @@ function V3SessionTableInner({
       setShieldNoticeBanner(null);
       setDefeatNoticeBanner(null);
       clearTransientInteractionState();
-      setRoom(sandboxAdapter.restoreRoom(JSON.parse(raw)));
+      setRoom(restoredRoom);
       setTableNotice({ kind: 'local', message: '已回档至本地快照' });
       setRevision((v) => v + 1);
     } catch {
