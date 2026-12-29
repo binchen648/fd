@@ -2441,7 +2441,8 @@ function isRestoreGameState(value: unknown, packKind: MatchSessionRestorePackKin
     if (reveal.kind === 'situation') {
       if (!opening || !situationById.has(reveal.originalId) || !situationById.has(reveal.bottomId)) return false;
     } else if (reveal.kind === 'event') {
-      if (!locationIds.has(reveal.locationId) || !eventIds.has(reveal.originalId) || !eventIds.has(reveal.bottomId)) return false;
+      if (!locationIds.has(reveal.locationId) || !eventIds.has(reveal.originalId) || !!civilizationRuin(reveal.originalId) ||
+          !eventIds.has(reveal.bottomId) || !!civilizationRuin(reveal.bottomId)) return false;
       if (reveal.placementIndex === undefined) {
         if (!opening) return false;
       } else if (!isRestoreSafeInteger(reveal.placementIndex) || opening || restoredState.round.activePhase !== 'action' ||

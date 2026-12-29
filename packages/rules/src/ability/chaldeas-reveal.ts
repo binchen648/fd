@@ -128,7 +128,7 @@ export function maySwapMatchReveal(state: GameState, sourceId: string, event?: A
       event.playerId !== reveal.controllerId || chaldeasSource(state, reveal.controllerId, CHALDEAS_SWAP)?.instanceId !== sourceId ||
       currentMatchDeckBottom(state, reveal.kind) !== reveal.bottomId) return false;
   if (reveal.kind === 'situation') return state.round.activePhase === 'round_start' && !fixedClimax.has(reveal.originalId);
-  if (event.locationId !== reveal.locationId) return false;
+  if (civilizationRuin(reveal.originalId) || event.locationId !== reveal.locationId) return false;
   if (reveal.placementIndex === undefined) return state.round.activePhase === 'round_start';
   const original = state.eventPlacements[reveal.placementIndex];
   return state.round.activePhase === 'action' && original?.eventCardId === reveal.originalId &&

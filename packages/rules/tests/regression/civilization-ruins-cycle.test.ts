@@ -34,6 +34,24 @@ const MASTERS = [
   'master.gatou',
   'master.chaos',
 ];
+const MASTERS_WITH_OLGA = [
+  'master.olga-marie',
+  'master.bazett',
+  'master.kayneth',
+  'master.kiritsugu',
+  'master.maiya',
+  'master.gatou',
+  'master.chaos',
+];
+const ALTERA_RUIN_SERVANTS = [
+  'servant.altera',
+  'servant.billy',
+  'servant.medusa',
+  'servant.tomoe',
+  'servant.gilles',
+  'servant.brynhildr',
+  'servant.astolfo',
+];
 
 function createTestSession() {
   const session = new MatchSession({
@@ -175,16 +193,7 @@ describe('Civilization Ruins 3-card deck & discard cycle', () => {
         drainOpening(session);
       }
     };
-    const createAlteraConvertedSession = (locationId: 'miyama_town' | 'shinto', masters: string[] = MASTERS) => {
-      const otherServants = SERVANTS.filter((id) => id !== ALTERA).slice(0, 6);
-      const session = new MatchSession({
-        ...AUTH,
-        seed: 20261224,
-        startingMasterIds: masters,
-        startingServantIds: [ALTERA, ...otherServants],
-        humanPlayerIds: SEATS,
-        preserveRosterOrder: true,
-      });
+    const convertBattlefieldViaAlteraTear = (session: MatchSession, locationId: 'miyama_town' | 'shinto') => {
       drainOpening(session);
       const s = session.state;
       const r = s.abilityRuntime!;
@@ -215,7 +224,18 @@ describe('Civilization Ruins 3-card deck & discard cycle', () => {
     };
 
     // Case 1: Climax round 11 (situation.heavens_cup) schedules 3 public events at miyama_town
-    const session = createAlteraConvertedSession('miyama_town');
+    const session = convertBattlefieldViaAlteraTear(
+      new MatchSession({
+        persistenceSecret: AUTH.persistenceSecret,
+        persistenceScope: AUTH.persistenceScope,
+        seed: 20261224,
+        startingMasterIds: MASTERS,
+        startingServantIds: ALTERA_RUIN_SERVANTS,
+        humanPlayerIds: SEATS,
+        preserveRosterOrder: true,
+      }),
+      'miyama_town',
+    );
     const state = session.state;
     advanceToRound(session, 10);
     const eventDeckBefore = [...(state.eventDeck ?? [])];
@@ -251,8 +271,18 @@ describe('Civilization Ruins 3-card deck & discard cycle', () => {
     expect((state.eventDiscardPile ?? []).length).toBe(discardBefore.length);
 
     // Case 2: Climax round 9 (situation.fate_night) schedules 1 hidden + 1 public at shinto (with Olga-Marie present)
-    const mastersWithOlga = ['master.olga-marie', ...MASTERS.slice(1)];
-    const session2 = createAlteraConvertedSession('shinto', mastersWithOlga);
+    const session2 = convertBattlefieldViaAlteraTear(
+      new MatchSession({
+        persistenceSecret: AUTH.persistenceSecret,
+        persistenceScope: AUTH.persistenceScope,
+        seed: 20261224,
+        startingMasterIds: MASTERS_WITH_OLGA,
+        startingServantIds: ALTERA_RUIN_SERVANTS,
+        humanPlayerIds: SEATS,
+        preserveRosterOrder: true,
+      }),
+      'shinto',
+    );
     const state2 = session2.state;
     advanceToRound(session2, 9);
 
