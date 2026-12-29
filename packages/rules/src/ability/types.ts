@@ -3,7 +3,7 @@ import type { BasicAttackConversionTarget } from './basic-attack-conversion';
 import type { NativeSkillSourceEligibility } from './native-skill-source-policy';
 import type { PendingSkillUseProtection, SkillUseIdentity, SkillUseProtection } from './skill-use-protection';
 import type { TemporaryAttack } from './temporary-attacks';
-import type { EffectDefeat } from './effect-defeat';
+import type { EffectDefeat, ParticipantEffectDefeat } from './effect-defeat';
 import type { LocationId } from '../schema/location';
 import type { PhaseName, BattlePowerSubtotals } from '../schema/game';
 import type { PublicEventSource } from '../projection/public-event-source';
@@ -286,10 +286,16 @@ export interface PendingOpponentCloseToOne {
   battlefieldId: string; qualifyingCardIds: string[]; qualifyingCardOwners: Record<string, PlayerId>;
   remainingDecisionPlayerIds: PlayerId[];
 }
+export interface ParticipantDisputeInteractionMetadata {
+  kind:'participant_dispute_v1';template:'target';visibility:'owner_only';cancelPolicy:'forbidden';
+  sourceCardInstanceId:string;abilityId:string;createdRevision:number;continuationRef:string;
+  controllerId:PlayerId;episodeId:string;cohort:string[];drawChain?: {chain:string;baseRequested:number;drawingPlayerId?:string;operation?:'hidden_attack_join'|'repeat_matching_basic'|'restricted_pool'|'battle_close_draw';parentTransactionId?:string};
+  constraints:{kind:'target';targetKind:'choice';min:1;max:1;distinct:true};
+}
 export interface AutomaticRecycleKeepInteractionMetadata {
   kind: 'automatic_recycle_keep_v1'; template: 'target'; visibility: 'owner_only'; cancelPolicy: 'forbidden';
   sourceCardInstanceId: string; abilityId: string; createdRevision: number; continuationRef: string;
-  controllerId: PlayerId; counterKey: string; candidateIds: string[]; keepMax: 3; gain: 1; remainingDraws: number;
+  controllerId: PlayerId; counterKey: string; candidateIds: string[]; keepMax: 3; gain: 1; remainingDraws: number; drawChain?: {chain:string;baseRequested:number;drawingPlayerId?:string;operation?:'hidden_attack_join'|'repeat_matching_basic'|'restricted_pool'|'battle_close_draw';parentTransactionId?:string};
   constraints: { kind: 'target'; targetKind: 'card'; min: 0; max: number; distinct: true };
 }
 export interface CounterSpendChoiceInteractionMetadata {
@@ -425,7 +431,7 @@ export interface WitherPainStakeInteractionMetadata {
   constraints: { kind: 'target'; targetKind: 'choice'; min: 1; max: 1; distinct: true };
 }
 export type PendingInteractionMetadata = WitherPainStakeInteractionMetadata | BoundOpponentRoundRuleInteractionMetadata |
-  AutomaticRecycleKeepInteractionMetadata | CounterSpendChoiceInteractionMetadata | DiscardBasicReplayChoiceInteractionMetadata |
+  ParticipantDisputeInteractionMetadata | AutomaticRecycleKeepInteractionMetadata | CounterSpendChoiceInteractionMetadata | DiscardBasicReplayChoiceInteractionMetadata |
   PrivateOptionalHandPlayInteractionMetadata | AlterEgoAttributeChoiceInteractionMetadata | SameBattlefieldPrivateHandReturnInteractionMetadata |
   RulerSealMoveInteractionMetadata | RulerSealFreePlayInteractionMetadata | CombatOpponentPowerVpRewardInteractionMetadata |
   OpponentCloseToOneInteractionMetadata | BattlefieldAttackOfferChoiceInteractionMetadata |
@@ -718,6 +724,7 @@ export interface AbilityRuntime {
   pendingPreBattleDefeats?: PendingPreBattleDefeat[];
   effectDefeats?: EffectDefeat[];
   roundStartDefeatObligations?: import('./round-start-player-defeat').RoundStartDefeatObligation[];
+  participantEffectDefeats?: ParticipantEffectDefeat[];
   creationDestructionNobleUsers?: string[];
   creationDestructionOutcome?: import('./event-creation-destruction').CreationDestructionOutcome;
   attackPlayFacts?: Array<{ instanceId: string; definitionId: string; playerId: string; round: number; faceDown: boolean; regularHand?: true; printedX?: number; effectiveDefinitionId?: BasicAttackConversionTarget; conversionRetainsOriginalAttributes?: true }>;
@@ -733,6 +740,8 @@ export interface AbilityRuntime {
     rules: Array<{ruleInstanceId:string; abilityId:string; controllerId:PlayerId}>;
   };
   pendingBattleStart?: { round: number; event: AbilityEvent; remaining: TriggeredAbility[] };
+  /** Already-entered battle tail; prior hooks and the scheduled draw must finish before this one event. */
+  pendingHaoriBattleEntry?: {round:number;event:AbilityEvent};
   /** FB2-47 immutable first-seen authoritative root result facts, keyed by exact result id. */
   pendingAngraVergSettlements?: EffectContext[];
   /** Physical skill instances set aside by a trusted battle win until their issuer is eliminated. */

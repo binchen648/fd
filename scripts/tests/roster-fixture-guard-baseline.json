@@ -4528,14 +4528,6 @@
     "baselineLine": 167
   },
   {
-    "file": "packages/rules/tests/regression/runtime-xiangyu-reaction.test.ts",
-    "scope": "setup / session",
-    "category": "unfixed-roster",
-    "expression": "rules . createMatchSession ( { seed : 20261120 , humanPlayerIds : [ 'p1' , 'p2' ] , restorePackKind : 'trusted_authoring_fixture' } )",
-    "count": 1,
-    "baselineLine": 16
-  },
-  {
     "file": "packages/rules/tests/regression/safe-undo-and-cancel-decision.test.ts",
     "scope": "Server-authoritative Information-Safe Undo & Cancel Decision / DO stageDoIncremental allows FIRST-TIME cancel_decision on already-public Baghdad Battery with zero dirty events, AND preserves cancel_decision across signed serialize/restore / session",
     "category": "unfixed-roster",

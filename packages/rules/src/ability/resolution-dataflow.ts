@@ -1,3 +1,4 @@
+import {planMasterDeckBonusDraw,bonusDrawFact} from './master-deck-draw-bonus';
 import { commitSealInventory } from './seal-inventory';
 import { classifyAdjustedSeals, sealReceiptSemantic } from './seal-mutation';
 import { commitObservedAbilityVictoryPoints } from './definition-resource-binding-capability';
@@ -1852,6 +1853,19 @@ function drawCards(
   if (count < 0) throw new ResolutionRuntimeError('invalid_count', 'Draw count must be nonnegative.');
   const movedCardIds: string[] = [];
   const drawsAllowed = !timedResourceSuppressed(transaction.workingState,'normal_card_draw',transaction.context.controllerId);
+  const plan=drawsAllowed?planMasterDeckBonusDraw(transaction.workingState,transaction.context.controllerId,count):undefined;
+  if(plan){
+    if(effect.bind!==undefined)throw new ResolutionRuntimeError('invalid_count','WIP: bound draw bonus requires base-specific continuation');
+    const chain=`${transaction.context.resolutionId}.${effect.id}.ordinary-draw-chain`;
+    for(const [index,step] of plan.entries.entries()){
+      const top=transaction.workingState.cards.find(c=>c.ownerPlayerId===transaction.context.controllerId&&c.zone==='deck');
+      if(top?.instanceId!==step.id)throw new ResolutionRuntimeError('invalid_count','Ordinary draw plan changed');
+      moveCardInstance(transaction,step.id,'hand');
+      if(step.kind==='base')movedCardIds.push(step.id);
+      transaction.emittedEvents.push({type:'visual_deck_draw_committed',playerId:transaction.context.controllerId,visibility:transaction.context.controllerId,cardInstanceId:step.id,sourceCardId:transaction.context.sourceCardId,abilityId:transaction.context.abilityId},
+        bonusDrawFact(transaction.workingState,transaction.context.controllerId,transaction.context.sourceCardId,transaction.context.abilityId,plan,index,chain));
+    }
+  } else
   for (let index = 0; drawsAllowed && index < count; index += 1) {
     if (!transaction.workingState.cards.some((candidate) =>
       candidate.ownerPlayerId === transaction.context.controllerId && candidate.zone === 'deck')) {

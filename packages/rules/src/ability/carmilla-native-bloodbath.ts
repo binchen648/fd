@@ -1,3 +1,5 @@
+import {exactNurseryRestartSource} from './nursery-restart-source';
+export {exactNurseryRestartSource} from './nursery-restart-source';
 import { groupedAt } from './moon-merge';
 import type { LocationId } from '../schema/location';
 import { isPresenceConcealmentDeclaration } from './presence-concealment-declaration';
@@ -268,19 +270,6 @@ export function validCarmillaBloodbathReceipt(s:GameState,event:SafeEvent,actor:
 
 const NURSERY_S1='servant.nursery.skill.sc-nursery-1';
 const NURSERY_RESTART=NURSERY_S1+'.restart-round-on-defeat';
-
-export function exactNurseryRestartSource(s:GameState, actor:string, sourceId:string) {
-  const r=s.abilityRuntime, source=s.cards.find(c=>c.instanceId===sourceId);
-  const d=r?.pack.cards[NURSERY_S1];
-  const a=d?.abilities.find(entry=>entry.id===NURSERY_RESTART);
-  return source?.definitionId===NURSERY_S1 && source.ownerPlayerId===actor && source.controllerPlayerId===actor &&
-    source.generatedBy===undefined && r?.cardState[sourceId]?.temporaryAttack===undefined &&
-    s.players.some(p=>p.id===actor && p.servantCardId==='servant.nursery') &&
-    d?.cardType==='servant_skill' && d.cardFace.cost===8 && d.cardFace.basePower===2 &&
-    a?.kind==='forced_trigger' && a.execution.mode==='automatic' && a.activation.trigger==='before_controller_loses_battle' &&
-    a.activation.requiresSourceState==='active' && a.effects.length===1 && a.effects[0]?.type==='restart_round_from_preparation' &&
-    a.limit.type==='per_game' && a.limit.uses===1 && a.limit.scope==='this_card';
-}
 
 function nurseryHistoryKey(round:number, nurseryActor:string, nurserySource:string, battlefield:string, restartIndex:number,
   payment:SafeEvent, paidIndex:number): string {

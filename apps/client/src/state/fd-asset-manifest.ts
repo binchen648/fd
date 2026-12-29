@@ -2,6 +2,7 @@ export const fdRealAssetManifest = {
   "entities": {
     "master.leonardo": "/assets/fd/real/chm-used/masters/master-leonardo/00.png",
     "master.shiki-ryougi": "/assets/fd/real/chm-used/masters/master-shiki-ryougi/00.png",
+    "master.roche": "/assets/fd/real/chm-used/masters/master-roche/00.png",
     "master.jinako": "/assets/fd/real/chm-used/masters/master-jinako/00.png",
     "master.tokiomi": "/assets/fd/real/chm-used/masters/master-tokiomi/00.png",
     "master.ryuunosuke": "/assets/fd/real/chm-used/masters/master-ryuunosuke/00.png",
@@ -51,6 +52,12 @@ export const fdRealAssetManifest = {
     "servant.kintoki": "/assets/fd/real/chm-used/servants/servant-kintoki/00.png"
   },
   "cards": {
+    "master.roche.overview": "/assets/fd/real/chm-used/masters/master-roche/00.png",
+    "master.roche.skill.s1": "/assets/fd/real/chm-used/masters/master-roche/00.png",
+    "master.roche.skill.s1a": "/assets/fd/real/chm-used/masters/master-roche/00.png",
+    "master.roche.skill.s2": "/assets/fd/real/chm-used/masters/master-roche/01.png",
+    "master.roche.command-spell": "/assets/fd/real/chm-used/masters/master-roche/02.png",
+    "master.roche.skill.ascension": "/assets/fd/real/chm-used/masters/master-roche/03.png",
     "master.ryuunosuke.overview": "/assets/fd/real/chm-used/masters/master-ryuunosuke/00.png",
     "master.ryuunosuke.skill.s1": "/assets/fd/real/chm-used/masters/master-ryuunosuke/00.png",
     "master.ryuunosuke.skill.s2.closed": "/assets/fd/real/chm-used/masters/master-ryuunosuke/01.png",
@@ -422,6 +429,16 @@ export const fdRealAssetManifest = {
     "event.waxing_moon_ritual.keian_ceremony": "/assets/fd/real/chm-used/events/waxing-moon-ritual/keian-ceremony.png"
   },
   "sources": {
+    "master.roche": {
+  "htmPath": "chm-extract/罗榭·弗雷因.htm",
+  "copied": [
+    "/assets/fd/real/chm-used/masters/master-roche/00.png",
+    "/assets/fd/real/chm-used/masters/master-roche/01.png",
+    "/assets/fd/real/chm-used/masters/master-roche/02.png",
+    "/assets/fd/real/chm-used/masters/master-roche/03.png"
+  ],
+  "missing": []
+},
     "master.goredolf": {
       "htmPath": "chm-extract/戈尔德鲁夫·穆吉克.htm",
       "copied": [

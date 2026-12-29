@@ -4,6 +4,8 @@ import { isPublicToolCandidate, publicToolOperation, completePublicToolDefinitio
 import { isOpeningDeckProvisionCandidate, isOpeningDeckProvisionForSource, openingDeckDefinitions } from './kuzuki-contracts';
 import { JINAKO_POWER_SOURCE,isJinakoPowerCandidate,isJinakoPowerDefinition } from './jinako-opening-power';
 import { validKuzukiGrantDefinitions } from './kuzuki-contracts';
+import {acceptedParticipantDisputeDefinition,containsParticipantDispute} from './participant-dispute-contract';
+import {acceptedDrawBonus,hasDrawBonusMarker} from './master-deck-draw-bonus-contract';
 import { validNativeSkillSourceEligibility } from './native-skill-source-policy';
 import { isActivateCardByIdTrigger } from './activate-card-by-id';
 import { acceptsMaiyaDessert, containsMaiyaDessertNode, MAIYA_SUPPORT_SHOT } from './maiya-ascension';
@@ -25,6 +27,8 @@ import { node, nodes, str } from './authoring-value-readers';
 import { isCardZoneCoreDirectActionRouteCandidate, isCardZoneCoreDirectActionSemantic } from './card-zone-result-binding';
 import { gameStartSkillProvisioningTargetDefinitionIds, isGameStartSkillProvisioningCandidate } from './game-start-skill-provisioning';
 import { isSetupCreateToSkillCandidate, isSetupCreateToSkillSemantic, isSetupCreateToSkillTargetDefinition } from './setup-create-to-skill';
+import { acceptedOwnerDeckGrant } from './owner-deck-grant';
+import { containsShiftedRefillNode,acceptedShiftedRefillDefinition } from './deferred-refill-contract';
 import { declaresRegularMasterAttack, hasRequiredAdditionalPlayMarker } from './required-additional-play';
 import { sha256Hex } from './portable-sha256';
 import {
@@ -674,6 +678,13 @@ function validateAbilityResolutionDataFlow(card: ExecutableCardDefinition, cards
         throw new Error('Invalid Kuzuki opening deck provisioning: '+path);
       continue;
     }
+    if(containsParticipantDispute(ability)){if(!acceptedParticipantDisputeDefinition(ability,card,cards))throw Error('Invalid participant dispute producer at '+path);continue;}
+    if(hasDrawBonusMarker(ability)){if(!acceptedDrawBonus(ability,card,cards))throw Error('Invalid master deck draw bonus at '+path);continue;}
+    if (containsShiftedRefillNode(ability)){
+      if(!acceptedShiftedRefillDefinition(ability,card))throw Error('Invalid native deferred refill capability at '+path);
+      continue;
+    }
+    if (acceptedOwnerDeckGrant(ability,card,cards)) continue;
     if (isSetupCreateToSkillCandidate(ability) && !isSetupCreateToSkillSemantic(ability)) {
       throw new Error(`Unsupported setup create-to-skill semantic shape at ${path}`);
     }
