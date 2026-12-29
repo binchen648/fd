@@ -7,6 +7,7 @@ import {
   validateSevenSeatRoster,
 } from './roster-candidate-pool';
 import { V3RosterSandbox } from './V3RosterSandbox';
+import { decodeLocalRoomSnapshot } from '../../../state/local-room-snapshot';
 import { createMatchSession } from '@fd/rules/match-session';
 import contentLibrary from '../../../../../../data/generated/fd-playtest-v1.content-library.json';
 import { approvedAuthoringMasterIds } from '../../../state/fd-asset-registry';
@@ -174,11 +175,28 @@ describe('V3RosterSandbox — Candidate Pool & 7-Seat Mandatory Setup', () => {
     expect(screen.getByLabelText('FD Arcane Table 真实对局牌桌')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'QA: 设为 8 蓝' })).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: '保存快照' }));
-    const saved = JSON.parse(window.localStorage.getItem('fd.roster-sandbox.match-snapshot.v1')!);
+    const key = 'fd.roster-sandbox.match-snapshot.v1';
+    const raw = window.localStorage.getItem(key)!;
+    const saved = decodeLocalRoomSnapshot(raw);
     expect(saved.startingMasterIds).toEqual(pickedMasters);
-    expect(saved.session.state.players.map((player: { masterCardId: string }) => player.masterCardId).sort())
-      .toEqual([...saved.startingMasterIds].sort());
-    window.localStorage.removeItem('fd.roster-sandbox.match-snapshot.v1');
+    expect(saved.session!.state.players.map(player => player.masterCardId).sort())
+      .toEqual([...saved.startingMasterIds!].sort());
+    expect(raw.length).toBeLessThan(JSON.stringify(saved).length);
+    expect(raw.length).toBeLessThan(5_000_000);
+    fireEvent.click(screen.getByRole('button', { name: '回档快照' }));
+    expect(screen.getByText('已回档至本地快照')).toHaveAttribute('role', 'status');
+    window.localStorage.removeItem(key);
+    // Fill the real jsdom quota, without mocking persistence or relaxing the limit.
+    const fillerKey = 'fd.roster-sandbox.quota-test';
+    try {
+      window.localStorage.setItem(fillerKey, 'x'.repeat(4_900_000));
+      fireEvent.click(screen.getByRole('button', { name: '保存快照' }));
+      expect(window.localStorage.getItem(key)).toBeNull();
+      expect(screen.getByText('本地快照保存失败，存储空间不足或不可用')).toHaveAttribute('role', 'status');
+    } finally {
+      window.localStorage.removeItem(fillerKey);
+      window.localStorage.removeItem(key);
+    }
   });
 });
 

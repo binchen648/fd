@@ -1,6 +1,6 @@
 import type { GameState } from '../schema/game';
 import { appendProcessedKey, doEventsOfType, doHasProcessedEvent, processedKeysWithPrefix } from '../do-incremental-capture';
-import type { SafeEvent } from './types';
+import type { AbilityEvent, SafeEvent } from './types';
 import { dropWitchEventBoost } from './witch-paid-event-power';
 import type { CardInstance } from '../schema/card';
 import { isActiveCardSource } from '../core/card-source-state';
@@ -220,6 +220,14 @@ function matchesFaceUpAttackPlayFact(fact:unknown,expected:Record<string,unknown
   const row=fact as Record<string,unknown>;
   return matchesExactPlayRecord(row,expected)||
     (printXRange(expected.definitionId,row.printedX)&&matchesExactPlayRecord(row,{...expected,printedX:row.printedX}));
+}
+/** Historical event payload, not the current face state or an activation authorization.
+ * The canonical PlayedCard event has exactly four fields. A prior face-up play cannot
+ * substitute for a later face-down event, even on the same physical source. */
+export function hasFaceUpAttackPlayEventFact(event:AbilityEvent,instanceId:string,controllerId:string,cardType:string):boolean {
+  const expected={instanceId,controllerId,cardType,faceDown:false};
+  return event.type==='on_card_played'&&event.sourceCardId===instanceId&&event.playerId===controllerId&&
+    !!event.playedCards?.some(fact=>matchesFaceUpAttackPlayFact(fact,expected));
 }
 export function committedFaceUpAttackPlayIndex(s:GameState,source:Pick<CardInstance,'instanceId'|'definitionId'>,
   actor:string, exactIndex?:number):number|undefined {

@@ -107,8 +107,22 @@ describe('production servant art identity', () => {
     }
   });
 
+  it('binds the Mozart overview and each skill to its reviewed original image', () => {
+    const hashes: Record<string,string> = {
+      'servant.mozart': 'dacc4639fbb6db4df4bf030b3363059651c4017596584a613f8bbf6c5fb03dc9',
+      'servant.mozart.skill.sc-mozart-1': '7c78819611480fc7f973c6b621d8796577e3f023db67628f757d116903e196de',
+      'servant.mozart.skill.sc-mozart-2': '537e90cfcf63fa1de09e412f7d6ec5964ee3f7db0616a11fc89bd80b3006f96d',
+      'servant.mozart.skill.sc-mozart-3': '31d5244a00c830eb7af81e3ad62b76b1b5ae993e2f46aae69c6636411127c1b1',
+    };
+    for (const [definitionId, digest] of Object.entries(hashes)) {
+      const url = definitionId === 'servant.mozart' ? resolveEntityImageUrl('servant', definitionId) : resolveCardImageUrl({ definitionId });
+      expect(url, definitionId).toBe(`/assets/fd/real/production-servants/${definitionId}.png`);
+      expect(createHash('sha256').update(readFileSync(resolve(__dirname, '../../public', '.' + url))).digest('hex'), definitionId).toBe(digest);
+    }
+  });
+
   it('binds every production servant and card to dedicated PNG art', () => {
-    expect(library.servants).toHaveLength(105);
+    expect(library.servants).toHaveLength(107);
     for (const servant of library.servants) {
       const portrait = resolveEntityImageUrl('servant', servant.id);
       expect(portrait, servant.id).toBe(`/assets/fd/real/production-servants/${servant.id}.png`);

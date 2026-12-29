@@ -1,4 +1,5 @@
-import { MatchRoom, type MatchRoomSnapshot } from '@fd/rules/match-room';
+import { MatchRoom } from '@fd/rules/match-room';
+import { decodeLocalRoomSnapshot } from '../../state/local-room-snapshot';
 import content from '../../../../../data/generated/fd-playtest-v1.content-library.json';
 import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, within } from '@testing-library/react';
@@ -130,21 +131,13 @@ describe('房间准备：事件牌池', () => {
     render(<V3LiveRuntimeTable initialEventPoolId="event-set.midsummer" sandboxMode />);
     await screen.findByLabelText('FD Arcane Table 真实对局牌桌');
     const snapshotKey = 'fd.roster-sandbox.match-snapshot.v1';
-    const storageSet = Storage.prototype.setItem;
-    let raw = '';
-    // The actual browser can persist this match; jsdom's 5MB quota may be
-    // smaller than the real replay. Observe the unmodified Runtime snapshot.
-    const setItem = vi.spyOn(Storage.prototype,'setItem').mockImplementation(function(this: Storage, key, value) {
-      if (key === snapshotKey) raw = value;
-      else storageSet.call(this, key, value);
-    });
     const selectedId = 'event-set.midsummer';
     const printed = new Set(content.eventSets.find(set => set.id === selectedId)!.cardIds);
     try {
       const checkLivePool = () => {
-        raw = '';
+        window.localStorage.removeItem(snapshotKey);
         fireEvent.click(screen.getByRole('button',{name:'保存快照'}));
-        const snapshot = JSON.parse(raw) as MatchRoomSnapshot;
+        const snapshot = decodeLocalRoomSnapshot(window.localStorage.getItem(snapshotKey)!);
         expect(snapshot.eventPoolId).toBe(selectedId);
         expect(snapshot.session?.logs.find(entry => entry.type === 'session_start')?.payload?.eventPoolId).toBe(selectedId);
         const actualDeck = snapshot.session?.state.eventDeck ?? [];
@@ -155,7 +148,7 @@ describe('房间准备：事件牌池', () => {
       fireEvent.click(screen.getByRole('button',{name:/重开真机对局/}));
       checkLivePool();
     } finally {
-      setItem.mockRestore();
+      window.localStorage.removeItem(snapshotKey);
     }
   });
 });
