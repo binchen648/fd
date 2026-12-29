@@ -55,6 +55,7 @@ export function effectHistory(events:readonly ProjectedVisualEvent[], names:Read
       if(typeof e.costDelta==='number') parts.push('费用 '+signed(e.costDelta));
     }
     if(e.kind==='immunity_shield') parts.push('免疫效果触发');
+    if(e.kind==='hand_all_dark_fallback') parts.push(e.summaryZh || '因事件牌限制该玩家无法全部明置打牌');
     if(e.kind==='effect_defeat_timing') parts.push(e.defeatTiming==='immediate_in_phase'?'阶段内败北':'战后结算败北');
     if(e.kind==='command_spell_used') parts.push('使用令咒');
     return parts.length ? [[who,...parts].filter(Boolean).join(' · ')] : [];

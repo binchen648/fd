@@ -246,6 +246,18 @@ export function routeProjectedVisualEvents(params: {
       continue;
     }
 
+    if (ev.kind === 'hand_all_dark_fallback') {
+      const actor = ev.actorPlayerId ? playersById.get(ev.actorPlayerId) : undefined;
+      events.push({
+        kind: 'skill_effect_feedback',
+        eventId: scopedId,
+        playerId: ev.actorPlayerId,
+        playerName: actor?.masterName,
+        summaryZh: ev.summaryZh || '因事件牌限制该玩家无法全部明置打牌',
+      });
+      continue;
+    }
+
     if (ev.kind === 'skill_effect_feedback') {
       const face = feedbackFace(ev, cardsById, viewerPlayerId);
       const actor = ev.actorPlayerId ? playersById.get(ev.actorPlayerId) : undefined;
