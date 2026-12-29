@@ -12,7 +12,10 @@ const abilityId = 'sc-drake-1.mount-summon';
 
 function setupHub() {
   const hub = createMatchRoomHub();
-  hub.createRoom({ roomId, hostClientId, hostName: 'Interaction Host', seed: 20260914 });
+  // Freeze the actual e36ffcc0 roster for this legacy seed; later admissions must not alter the room boundary fixture.
+  hub.createRoom({ roomId, hostClientId, hostName: 'Interaction Host', seed: 20260914, preserveRosterOrder: true,
+    startingMasterIds: ['master.gatou','master.iliya','master.darnic','master.sieg','master.alice','master.akasha','master.goredolf'],
+    startingServantIds: ['servant.atalanta','servant.vlad','servant.ishtar','servant.tristan','servant.sasaki','servant.diarmuid','servant.medusa'] });
   hub.joinRoom(roomId, { clientId: observerClientId, displayName: 'Interaction Observer', role: 'player' });
   hub.selectSeat(roomId, hostClientId, 1);
   hub.selectSeat(roomId, observerClientId, 2);

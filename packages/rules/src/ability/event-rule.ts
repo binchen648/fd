@@ -1,3 +1,4 @@
+import {TURNING_FORTUNE_EVENT,TURNING_FORTUNE_ACTION,fortuneUseKey} from './turning-fortune-contract';
 import { holdIndiaRockLostbelt, indiaDedicatedRockSlot, isLostbeltEventId, recordLostbeltDeparture } from '../core/alien-lostbelt-event-pile';
 import {eventAffectsPlayer} from './alien-blank-earth';
 import { readPhysicalEventDeck, splicePhysicalEventDeck } from './borrowed-event-identity';
@@ -204,9 +205,7 @@ function removeResolvedSources(state: GameState, resolved: ResolvedEventCandidat
   for (const entry of descending('event_battlefield')) state.eventPlacements.splice(entry.index, 1);
 }
 
-export const TURNING_FORTUNE_EVENT = 'event.moon_holy_grail.turning_fortune';
-export const TURNING_FORTUNE_ACTION = TURNING_FORTUNE_EVENT + '.draw-discard-matching-power';
-export const fortuneUseKey = (id: string, playerId: string) => 'neutral-fortune-use:' + id + ':' + playerId;
+export {TURNING_FORTUNE_EVENT,TURNING_FORTUNE_ACTION,fortuneUseKey} from './turning-fortune-contract';
 export const fortunePowerKey = (id: string, playerId: string) => 'neutral-fortune-power:' + id + ':' + playerId;
 const fortuneAttributes = [['力量'], ['敏捷','迅捷'], ['魔术'], ['宝具']] as const;
 export function fortuneAttributeMask(tags: readonly string[]): number {

@@ -219,10 +219,9 @@ it('rejects malformed source eligibility declarations instead of silently droppi
 });
 
 it('qualifies a future explicitly declared original master skill slot without a per-master exception',()=>{
-  const original=masterSkills.find(def=>def.initialZone==='skill' && def.initialPlacement!=='outside_game' &&
-    def.abilities.some(a=>a.kind==='phase_action'&&a.activation.requiresSourceState===undefined&&a.execution.mode==='automatic'))!;
+  const original=masterSkills.find(def=>def.id==='master.kayneth.skill.alchemist')!;
   expect(original).toBeDefined();
-  const def=structuredClone(original), ability=def.abilities.find(a=>a.kind==='phase_action'&&a.activation.requiresSourceState===undefined&&a.execution.mode==='automatic')!;
+  const def=structuredClone(original), ability=def.abilities.find(a=>a.id==='alchemist.draw-volumen')!;
   const input=compileLoadedPlaytestPack(loadPlaytestContentPack('data/packs/fd-playtest-v1/pack.json',{workspaceRoot:process.cwd()})).library;
   const archive=input.rules.archives.find(a=>a.id===def.ownerId)!;
   const authored=archive.cards.find(c=>c.id===def.id)!.abilities.find(a=>a.id===ability.id)!;

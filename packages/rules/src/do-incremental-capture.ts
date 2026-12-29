@@ -174,6 +174,37 @@ export function doEventsOfType(events: Runtime['events'], type: string): Runtime
   return values;
 }
 
+/** Query real append order across a bounded set of types, without scanning an indexed prefix. */
+export function doEventsOfTypesInOrder(events: Runtime['events'], types: readonly string[]): Runtime['events'] {
+  const selected = new Set(types);
+  const e = eventIndexes.get(events);
+  if (!e) return events.filter(event => selected.has(event.type));
+  const prefix: Position<NativeEvent>[] = [];
+  for (const type of selected) {
+    for (const row of e.root.byType.get(type) ?? []) {
+      if (row.position >= e.prefix) break;
+      prefix.push(row);
+    }
+  }
+  prefix.sort((a,b) => a.position-b.position);
+  const values = prefix.map(row => row.value);
+  for (let i=e.prefix;i<events.length;i++) {
+    const event=events[i]!;
+    if(selected.has(event.type)) values.push(event);
+  }
+  return values;
+}
+
+/** Exact native append positions for readers that must distinguish adjacent facts from filtered adjacency. */
+export function doEventPositionsOfTypesInOrder(events: Runtime['events'], types: readonly string[]): Array<{position:number;value:NativeEvent}> {
+  const selected=new Set(types), e=eventIndexes.get(events);
+  if(!e)return events.flatMap((value,position)=>selected.has(value.type)?[{position,value}]:[]);
+  const rows:Position<NativeEvent>[]=[];
+  for(const type of selected){for(const row of e.root.byType.get(type)??[]){if(row.position>=e.prefix)break;rows.push(row);}}
+  rows.sort((a,b)=>a.position-b.position);
+  for(let position=e.prefix;position<events.length;position++){const value=events[position]!;if(selected.has(value.type))rows.push({position,value});}
+  return rows;
+}
 export function doHasProcessedEvent(ids: string[] | undefined, id: string): boolean {
   if (!ids) return false;
   const native = radixStates.get(ids);
