@@ -113,6 +113,24 @@ it('keeps #998 battlefield locks in the shared edge predicate and its movement c
     membership(stmt.expression.left,'from')&&membership(stmt.expression.right,'to')&&
     ts.isReturnStatement(stmt.thenStatement)&&stmt.thenStatement.expression?.kind===ts.SyntaxKind.TrueKeyword),
     '#998 entering or leaving locked battlefield must actually reject').toBe(true);
+  // Hassan's native recon alternative has its own availability check;
+  // require the actual return branch, not an unrelated mention in the case.
+  const reconCase=clause('unspent_combat_alternative');
+  expect(ts.isCaseClause(reconCase)).toBe(true);
+  if(!ts.isCaseClause(reconCase))throw new Error('Missing Hassan combat alternative');
+  const block=reconCase.statements.find(ts.isBlock);
+  expect(block).toBeDefined();
+  const recon=block?.statements.find((stmt):stmt is ts.IfStatement=>ts.isIfStatement(stmt)&&
+    ts.isBinaryExpression(stmt.expression)&&stmt.expression.operatorToken.kind===ts.SyntaxKind.EqualsEqualsEqualsToken&&
+    stmt.expression.left.getText(file)==='ctx.abilityId'&&
+    ts.isStringLiteral(stmt.expression.right)&&stmt.expression.right.text==='sc-hassanhf-2.recon');
+  expect(recon&&ts.isReturnStatement(recon.thenStatement),'Hassan recon eligibility branch').toBeTruthy();
+  if(!recon||!ts.isReturnStatement(recon.thenStatement))throw new Error('Missing Hassan recon return');
+  const reconCalls=calls(recon.thenStatement,'isMovementEdgeForbidden');
+  expect(reconCalls).toHaveLength(1);
+  expect(reconCalls[0]!.arguments.map(a=>a.getText(file))).toEqual(['s','p.id','p.locationId',"'recon'"]);
+  const negated=reconCalls[0]!.parent;
+  expect(ts.isPrefixUnaryExpression(negated)&&negated.operator===ts.SyntaxKind.ExclamationToken).toBe(true);
   for(const consumer of [fun('canMoveEncounteredOpponent'),fun('getReachableLocationsAlongArrows'),clause('move_player'),clause('exchange_if_higher_current_power')]){
     expect(calls(consumer,'isMovementEdgeForbidden').length, '#998 movement consumer must consult shared edge authority').toBeGreaterThan(0);
   }
