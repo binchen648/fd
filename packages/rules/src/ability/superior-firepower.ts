@@ -1,21 +1,29 @@
-import type { GameState } from '../schema/game';
+import type { EventPlacementState, GameState } from '../schema/game';
+import { placementMatchesAttribute } from './color-token';
 import { activeExactEvents } from './event-reward-routing';
 import { effectiveCardDefinition } from './temporary-attacks';
 
 export const SUPERIOR_FIREPOWER = 'event.moon_holy_grail.superior_firepower';
 
+function superiorFirepowerPlacement(state: GameState, actorId: string, sourceId: string): EventPlacementState | undefined {
+  const actor = state.players.find(p => p.id === actorId && p.status === 'active');
+  return actor?.locationId
+    ? activeExactEvents(state, actor.locationId, SUPERIOR_FIREPOWER, actorId)
+        .find(source => source.ruleInstanceId === sourceId)
+    : undefined;
+}
+
 /** Rechecked both when offering the action and when committing it. */
 export function superiorFirepowerSourceLive(state: GameState, actorId: string, sourceId: string): boolean {
-  const actor = state.players.find(p => p.id === actorId && p.status === 'active');
-  return !!actor?.locationId && activeExactEvents(state, actor.locationId, SUPERIOR_FIREPOWER, actorId)
-    .some(source => source.ruleInstanceId === sourceId);
+  return !!superiorFirepowerPlacement(state, actorId, sourceId);
 }
 
 export function superiorFirepowerTargetIds(
   state: GameState, actorId: string, sourceId: string,
   isAttack: (id: string) => boolean, effectiveAttributes: (id: string) => readonly string[],
 ): string[] {
-  if (state.round.activePhase !== 'action' || !superiorFirepowerSourceLive(state, actorId, sourceId)) return [];
+  const placement = state.round.activePhase === 'action' ? superiorFirepowerPlacement(state, actorId, sourceId) : undefined;
+  if (!placement) return [];
   const runtime = state.abilityRuntime!;
   return state.cards.flatMap(card => {
     const physical = runtime.cardState[card.instanceId];
@@ -23,7 +31,7 @@ export function superiorFirepowerTargetIds(
         card.zone !== 'attack_area' || physical?.active !== true || physical.faceDown === true) return [];
     const definition = effectiveCardDefinition(state, card.instanceId);
     if (!definition || (physical.temporaryAttack && physical.temporaryAttack.version !== 1) || !isAttack(card.instanceId) || definition.mode !== 'automatic' || definition.abilities.some(a => a.execution.mode !== 'automatic')) return [];
-    return definition.cardType === 'basic_attack' && effectiveAttributes(card.instanceId).includes('\u7279\u6b8a')
+    return definition.cardType === 'basic_attack' && placementMatchesAttribute(placement, effectiveAttributes(card.instanceId), '特殊')
       ? [card.instanceId] : [];
   });
 }
@@ -40,13 +48,14 @@ export function createSuperiorFirepowerCopy(
   const runtime = state.abilityRuntime;
   const round = state.round.roundNumber;
   const key = usageKey(round, sourceId, actorId);
-  if (!runtime || runtime.abilityUsage[key] ||
+  const placement = superiorFirepowerPlacement(state, actorId, sourceId);
+  if (!runtime || !placement || runtime.abilityUsage[key] ||
       !superiorFirepowerTargetIds(state, actorId, sourceId, isAttack, effectiveAttributes).includes(originalId)) return;
   const original = state.cards.find(c => c.instanceId === originalId)!;
   const printed = effectiveCardDefinition(state, originalId)!;
   const synthetic = runtime.cardState[originalId]?.temporaryAttack?.version === 1;
   if (printed.mode !== 'automatic' || printed.abilities.some(a => a.execution.mode !== 'automatic')) return;
-  const qualifiedSpecial = effectiveAttributes(originalId).includes('\u7279\u6b8a');
+  const qualifiedSpecial = placementMatchesAttribute(placement, effectiveAttributes(originalId), '特殊');
   const id = allocate();
   const temporaryAttack = {
     version: 4 as const, sourceCardId: sourceId, sourceDefinitionId: SUPERIOR_FIREPOWER, creatorPlayerId: actorId,

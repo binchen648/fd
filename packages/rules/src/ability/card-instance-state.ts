@@ -62,7 +62,11 @@ export function getEffectiveCardAttributes(state: GameState, cardInstanceId: str
       loan.controllerId === card.controllerPlayerId && loan.round === state.round.roundNumber).flatMap(loan => loan.attributes)
     : [];
   const effective=[...base,...gained,...passiveGranted,...borrowedAttributes,...conditionalRevealedSourceAttributes(state, cardInstanceId)];
-  const transformed=brynMultiplier(state,card)===2 ? [...effective.filter(a=>a!=='迅捷'),'力量'] : effective;
+  const transformed=brynMultiplier(state,card)===2
+    ? (colorToken
+        ? [...effective, colorToken]
+        : [...effective.filter(a=>!sameColorTokenAttribute(a,'迅捷')),'力量'])
+    : effective;
   return retainedAttackAttributes(state,card,[...new Set(transformed)],battleLocation);
 }
 
