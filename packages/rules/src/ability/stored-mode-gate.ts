@@ -1,4 +1,4 @@
-import { isStoredCardValueId } from './card-instance-state';
+import { isStoredCardValueId } from './stored-card-value-id';
 import type { RuleNode } from './types';
 
 function storedRef(value: unknown): string | undefined {
