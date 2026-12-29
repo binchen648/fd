@@ -142,20 +142,25 @@ describe('Unified movement-lock gate (Ramesses Temple, Kitsy Land, and co-source
     expect(reconAction).toBeUndefined();
   });
 
-  it('static guard: isMovementEdgeForbidden enforces lockedBattlefieldIdsForMovement and exchange_if_higher_current_power uses it', () => {
+  it('static guard: isMovementEdgeForbidden enforces lockedBattlefieldIdsForMovement and co-sourced movement entries use it', () => {
     const src = readFileSync(resolve(__dirname, '../../src/ability/interpreter.ts'), 'utf8');
     const edgeFnMatch = src.match(/function isMovementEdgeForbidden\([\s\S]*?\n\}/);
     expect(edgeFnMatch, 'isMovementEdgeForbidden must exist in interpreter.ts').toBeTruthy();
     expect(
       edgeFnMatch![0],
-      '违规位置: packages/rules/src/ability/interpreter.ts:isMovementEdgeForbidden | 禁止原因: 漏查 lockedBattlefieldIdsForMovement 会导致拉人/效果移动绕过大神殿与 Kitsy Land 移动锁 | 推荐替代入口: 在 isMovementEdgeForbidden 内统一拦截 lockedBattlefieldIdsForMovement(s, playerId)',
+      '位置：packages/rules/src/ability/interpreter.ts / isMovementEdgeForbidden\n原因：漏查 lockedBattlefieldIdsForMovement 会导致拉人与效果移动绕过大神殿、Kitsy Land 等移动锁\n替代：在 isMovementEdgeForbidden 内统一拦截 lockedBattlefieldIdsForMovement(s, playerId)',
     ).toContain('lockedBattlefieldIdsForMovement(s, playerId)');
 
-    const exchangeMatch = src.match(/case 'exchange_if_higher_current_power':[\s\S]*?if\(plan\.kind!=='exchange'\)return;/);
-    expect(exchangeMatch, "case 'exchange_if_higher_current_power' must exist in interpreter.ts").toBeTruthy();
-    expect(
-      exchangeMatch![0],
-      "违规位置: packages/rules/src/ability/interpreter.ts:case 'exchange_if_higher_current_power' | 禁止原因: 只查 movementLockAt 会绕过大神殿、Kitsy Land 及边禁令 | 推荐替代入口: 同步调用 isMovementEdgeForbidden(s, leg.playerId, leg.from, leg.to)",
-    ).toContain('isMovementEdgeForbidden(');
+    for (const [label, pattern] of [
+      ['canMoveEncounteredOpponent', /function canMoveEncounteredOpponent\([\s\S]*?\n\}/],
+      ["case 'exchange_if_higher_current_power'", /case 'exchange_if_higher_current_power':[\s\S]*?if\(plan\.kind!=='exchange'\)return;/],
+      ["case 'move_player'", /case 'move_player':[\s\S]*?reject\('movement_locked'/],
+    ] as const) {
+      const block = src.match(pattern)?.[0] ?? '';
+      expect(
+        block,
+        `位置：packages/rules/src/ability/interpreter.ts / ${label}\n原因：仅检查 movementLockAt 会绕过大神殿、Kitsy Land 及边移动禁令\n替代：同步通过共享入口 isMovementEdgeForbidden(s, playerId, from, to) 校验`,
+      ).toContain('isMovementEdgeForbidden(');
+    }
   });
 });
