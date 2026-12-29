@@ -1,5 +1,6 @@
 import { tokiomiBurnPower } from '../ability/interpreter';
 import { TOKIOMI_BURN_KEY } from '../ability/tokiomi-burn-contracts';
+import { situationBenefitsSuppressed } from '../ability/situation-benefit-suppression';
 import {rewardBlockSources} from '../ability/uolga-gravity-np';
 import { blankEarthIsCurrent, eventAffectsPlayer } from '../ability/alien-blank-earth';
 import { DIVINE_OCEAN, oceanGrantedPower } from '../ability/event-divine-ocean';
@@ -614,8 +615,9 @@ function environmentPowerBreakdowns(state: GameState, battlefieldId: CombatResol
   const shielded = bradamanteShieldedAttackIds(state,battlefieldId,participant);
   const protectedIds = participant.attackCards?.filter(c=>alteraProtectsAttack(state,c.instanceId)).map(c=>c.instanceId) ?? [];
   const tagged = protectedIds.length ? new Set([...(shielded ?? []), ...protectedIds]) : shielded;
-  const items = reverseSituationAndEventIfNeeded(state,battlefieldId,participant,
+  const environmental = reverseSituationAndEventIfNeeded(state,battlefieldId,participant,
     getSituationBreakdowns(state,participant,tagged,battlefieldId,includeTotalModifiers).concat(getEventBreakdowns(state,battlefieldId,participant,tagged,includeTotalModifiers,oceanRankFacts)));
+  const items = situationBenefitsSuppressed(state,participant.playerId) ? environmental.filter(row=>row.source!=='situation'||row.value<=0) : environmental;
   if (!tagged) return items;
   return items.filter(({value,attackInstanceId}) => !attackInstanceId ||
     !(value > 0 && shielded?.has(attackInstanceId) || value < 0 && protectedIds.includes(attackInstanceId)))

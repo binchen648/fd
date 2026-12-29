@@ -1,10 +1,9 @@
-import { afterKiritsuguSetup } from '../../../../packages/rules/src/__tests__/kiritsugu-fixture-opening';
+import { createProductionServantArtCatalogSessions } from '../../../../packages/rules/tests/acceptance/seven-roster-test-helpers';
 import { readFileSync, existsSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { resolveCardImageUrl, resolveEntityImageUrl } from './fd-asset-registry';
-import { createMatchSession } from '@fd/rules';
 import { projectSevenAuthoringSessionFixture } from './seven-authoring-smoke-fixture';
 
 const library = JSON.parse(readFileSync(resolve(__dirname, '../../../../data/generated/fd-playtest-v1.content-library.json'), 'utf8'));
@@ -151,10 +150,7 @@ describe('production servant art identity', () => {
     const ids: string[] = library.servants.map((s: { id: string }) => s.id)
       .filter((id: string) => library.rules.characters[id].publicInformation?.initialRoster !== 'replacement_only');
     const covered = new Set<string>();
-    for (let offset = 0; offset < ids.length; offset += 7) {
-      const group = ids.slice(offset, offset + 7);
-      for (const id of ids) { if (group.length === 7) break; if (!group.includes(id)) group.push(id); }
-      const session = afterKiritsuguSetup(createMatchSession({ humanPlayerId: 'p1', startingServantIds: group, seed: 20261130 }));
+    for (const session of createProductionServantArtCatalogSessions()) {
       session.runUntilHumanInputOrRoundEnd();
       for (const pairing of session.pairings) {
         covered.add(pairing.servant.id);

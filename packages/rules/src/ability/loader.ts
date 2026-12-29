@@ -2,6 +2,10 @@ import { TWELVE_LABORS_EFFECT, isTwelveLaborsCandidate, isTwelveLaborsAbility } 
 import { EVENT_POOL_LOSS_EFFECT, containsEventPoolLossNode, isEventPoolLossAbility } from './event-pool-loss-contract';
 import { isTokiomiBurnCandidate, validTokiomiBurnAbility, TOKIOMI_BURN_AWARD, TOKIOMI_BURN_UPGRADE } from './tokiomi-burn-contracts';
 import { isPublicToolCandidate, publicToolOperation } from './tokiomi-contracts';
+import { SOUL_CRUSH_EFFECT, containsSoulCrush, isAcceptedCielSoulCrush } from './ciel-soul-crush';
+import {isInnateMasterAbilityAuthoringCard} from './native-master-contracts';
+import {CIEL_DOCTRINE,CIEL_DOCTRINE_CARD,CIEL_DOCTRINE_MARKER,isCielDoctrine} from './ciel-doctrine';
+import { CIEL_ASCENSION, CIEL_STRENGTH_MARKER, CIEL_STRENGTH_TRAITS, isCielStrengthTraits } from './ciel-ascension-capability';
 import { isOpeningDeckProvisionCandidate, isOpeningDeckProvisionForSource } from './kuzuki-contracts';
 import { KUZUKI_ASC, KUZUKI_GRANT, KUZUKI_PURGE, KUZUKI_QUICK, KUZUKI_SNAKE, isKuzukiHandGrantCandidate, isKuzukiHandGrant, isKuzukiGrantPolicy, isKuzukiPurge, isKuzukiQuick, isKuzukiProviderCondition } from './kuzuki-contracts';
 import { node, nodes, str } from './authoring-value-readers';
@@ -56,6 +60,7 @@ import { containsTimedGlobalResourceSuppression, isAcceptedTimedGlobalResourceSu
 import { TIMED_GLOBAL_RESOURCE_SUPPRESSION } from '../core/resource-suppression-id';
 import { acceptsMaiyaDessert, containsMaiyaDessertNode, MAIYA_DESSERT_EFFECT } from './maiya-ascension';
 import { SHINJI_GRAIL_MARKER, isShinjiGrailMarker, isShinjiGrailAbility } from './shinji-grail-core-ast';
+import { CIEL_CREMATION_MARKER, containsCielCremationMarker, isCielAdditionalCremationMarker } from './ciel-cremation-mode';
 import {MASTER_ASCENSION_UNLOCK_EFFECT,containsMasterAscensionUnlockPrivilegedNode,isAcceptedMasterAscensionUnlockAbility} from './master-ascension-unlock-capability';
 import {SAKURA_CHALICE,SAKURA_CHALICE_ABILITY,SAKURA_CHALICE_MARKER,SAKURA_CORROSION,SAKURA_CORROSION_ABILITY,SAKURA_CORROSION_MARKER} from './sakura-master';
 import { lowerWorkshopBattery,isThunderNode,exactThunder } from './definition-variant-battery-capability';
@@ -133,6 +138,7 @@ import { isAcceptedCurrentRoundCombatLossAbsenceCondition } from './current-roun
 import { JUDGMENT_CARD, JUDGMENT_EFFECT, isJudgmentAbility, isJudgmentCardContract } from './leonardo-judgment-contract';
 import { isAcceptedCurrentRoundCombatWinAbsenceCondition, PRIOR_BATTLE_WINS_CONDITION, BORN_KING_CARD, isAcceptedBornKingAbility } from './current-round-combat-win-condition';
 import { EVENT_REWARD_COMPONENT_RULE, IMPERIAL_BEARING, isImperialBearingAbility } from './event-reward-component-bonus';
+import { CIEL_SECRET_AGENT_CARD, CIEL_SECRET_AGENT, CIEL_NORMAL_ENGAGEMENT_RULE, isCielSecretAgent, isCielSecretAgentCard } from './ciel-normal-movement';
 import { isAcceptedPreEntryEngagementCondition, isAcceptedEventLocationEqualsControllerCondition } from './event-location-equals-controller';
 import { isAcceptedPreBattleDefeatAbility, isPreBattleDefeatCandidate } from './pre-battle-defeat';
 import {
@@ -1039,7 +1045,7 @@ OPPONENT_CARD_ZONE_PROTECTION,
   AUTOMATIC_RECYCLE_KEEP_GAIN_COUNTER_EFFECT, SPEND_COUNTER_IGNORE_BATTLE_LOSS_EFFECT,
   DISCARD_BASIC_REPLAY_COUNTER_EFFECT, PHYSICAL_CARD_REPLAY_GROWTH_EFFECT,
   SAME_LOCATION_MANA_SPEND_REWARD_EFFECT, SELF_MANA_OVERFLOW_POWER_CLOSE_EFFECT, OPPONENT_MANA_OVERFLOW_DEFEAT_EFFECT, LOSE_ALL_MANA_ROUND_POWER_EFFECT, GRANT_SAME_LOCATION_OPPONENTS_MANA_EFFECT,
-  UNCLAIMED_TERRAIN, TERRAIN_UPKEEP, MASTER_ASCENSION_UNLOCK_EFFECT, SAKURA_CHALICE_MARKER, SAKURA_CORROSION_MARKER, MAIYA_DESSERT_EFFECT, SHINJI_GRAIL_MARKER, NAMED_OPTIONAL_ATTACK, 'battery_access_marker', 'battery_workshop_available', 'battery_commit_use',
+  UNCLAIMED_TERRAIN, TERRAIN_UPKEEP, MASTER_ASCENSION_UNLOCK_EFFECT, SAKURA_CHALICE_MARKER, SAKURA_CORROSION_MARKER, MAIYA_DESSERT_EFFECT, SHINJI_GRAIL_MARKER, CIEL_DOCTRINE_MARKER, CIEL_STRENGTH_MARKER, NAMED_OPTIONAL_ATTACK, 'battery_access_marker', 'battery_workshop_available', 'battery_commit_use',
   'apply_defeat_status', 'flip_tengen_face', 'set_first_release_marker_face', 'claim_unowned_wheel', 'store_card_value', 'close_cards', 'copy_temporary_attack', 'create_temporary_attack',
   'replace_phase_abilities', 'schedule_at_player_action_end',
   'play_card_group',
@@ -1053,7 +1059,7 @@ OPPONENT_CARD_ZONE_PROTECTION,
   'distinct_battle_attack_name_from_previous', 'above_controller_highest_active_attack', 'or', 'and', 'not', 'not_card_type', 'robin_no_other_skill_in_batch', 'is_attack', 'has_attribute', 'not_source_card', 'has_card_id',
   'source_card_in_zone', 'controller_at_location_kind', 'reachable_along_arrows', 'can_adjust_mana', 'controller_all_attacks_face_down_this_round',
   'forbid_other_players_at_active_source_location_mana_gain', 'set_source_location_basic_base_power_multiplier_from_choice',
-  'source_revealed', 'all_in_game_skills_face_up', 'battle_winner_turned_skill_face_up_this_round', 'grant_controller_basic_attack_double_base_remove_action_while_source_revealed', 'gain_attribute_if_owned_definition_revealed', 'gain_mana_equal_selected_card_paid_cost', 'controlled_by_event_battle_opponent_at_controller_location',
+  CIEL_CREMATION_MARKER, 'source_revealed', 'all_in_game_skills_face_up', 'battle_winner_turned_skill_face_up_this_round', 'grant_controller_basic_attack_double_base_remove_action_while_source_revealed', 'gain_attribute_if_owned_definition_revealed', 'gain_mana_equal_selected_card_paid_cost', 'controlled_by_event_battle_opponent_at_controller_location',
   'moon_event_available', 'castle_has_committed_attack_ability', 'baji_can_set_jin', 'baji_can_release_jin', 'baji_inactive', 'controller_has_active_basic_attribute', 'event_played_card_has_attribute', 'source_reversed', 'transform_event_source_card',
   'event_location_is',
 
@@ -1134,7 +1140,7 @@ OPPONENT_CARD_ZONE_PROTECTION,
   // AST-S3-01: close same-location skill with volunteer mana pledges
   'close_same_location_skill_with_volunteer_mana',
   // NUR-S1-RESTART: intercept defeat and restart current round from preparation
-  'restart_round_from_preparation', BATTLE_LOSS_WAIVER_EFFECT,
+  'restart_round_from_preparation', BATTLE_LOSS_WAIVER_EFFECT, SOUL_CRUSH_EFFECT,
   // FACEDOWN-ACTIVATE: Leonidas S3, Kotarou S2/S3, Hijikata S2/S3 primitives
   'activate_facedown_attack_in_combat', 'settle_facedown_stratagems',
   'remove_source_and_replace_hand_with_cards', 'controller_has_two_distinct_attribute_basic_attacks',
@@ -1962,6 +1968,8 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
     if(cardId===VOID_CARD&&!isAcceptedVoidInspectionCard(raw))
       issue('abilities','Void requires an exact native private deck-bottom permission and defeat capability');
     if(cardId===RYOUGI_ASCENSION&&!isAcceptedRyougiAscensionCard(raw))issue('abilities','Invalid exact Ryougi ascension card envelope');
+    if(cardId===CIEL_SECRET_AGENT_CARD&&!isCielSecretAgentCard(raw))
+      issue('abilities','Ciel Secret Agent requires the exact native normal engagement marker');
     // B-EXPRESSION-AST-SPEC: arity / depth / budget validation for every formula node.
     const formulaArity: Record<string, { min: number; max: number }> = {
       const: { min: 0, max: 1 }, var: { min: 0, max: 0 }, add: { min: 1, max: 64 }, multiply: { min: 1, max: 64 },
@@ -2200,7 +2208,7 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
         !(n.type === 'inspect_target_hand_optional_return_one_to_owner_deck' && key === 'cooldown' && n.destination === 'owner_deck_top' && n.cooldown === 'next_round_after_move') &&
         !(n.type === 'create_independent_deck' && key === 'definitions') &&
         !(n.type === 'source_phase_ability_used_this_round' && key === 'abilityId') &&
-        !(n.type === TERRAIN_UPKEEP && key === 'victoryPointCost') && !(n.type === 'power_bonus' && ['starts','cleanup'].includes(key))) issue(`${path}.${key}`, 'Unmapped mechanic field', abilityId);
+        !(n.type === CIEL_CREMATION_MARKER && ['minimumMana','extraManaCost'].includes(key)) && !(n.type === TERRAIN_UPKEEP && key === 'victoryPointCost') && !(n.type === 'power_bonus' && ['starts','cleanup'].includes(key))) issue(`${path}.${key}`, 'Unmapped mechanic field', abilityId);
       if (n.type === 'power_bonus' && n.cleanup !== undefined && !isModifierOnlyRoundPower(n))
         issue(path, 'Modifier-only expiry needs additive controller round total power', abilityId);
       if (n.type === 'power_bonus' && n.starts !== undefined && !['immediate', 'next_round'].includes(str(n.starts))) {
@@ -3261,6 +3269,8 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
       const acceptedDeckBottomInspection=isAcceptedNativeDeckBottomDeclaration(a,cardId);
       if(id===VOID_INSPECTION&&!acceptedDeckBottomInspection)issue('ruleModifiers','Unsupported private deck-bottom permission',id);
       if (isVoidDefeatCandidate(a)&&!isAcceptedVoidDefeat(a,cardId)) issue('effects','Unsupported native Void battle defeat',id);
+      const acceptedCielSecretAgent=isCielSecretAgent(a,cardId);
+      if(id===CIEL_SECRET_AGENT&&!acceptedCielSecretAgent)issue('ruleModifiers','Unsupported exact Secret Agent normal movement rule',id);
       const acceptedPaidCostCombatPower = isAcceptedRoundActiveAttackPaidCostCombatPowerAbility(a);
       const acceptedDeploymentDestinationReplacement = isAcceptedLowerVpLoneBattlefieldDeploymentAbility(a);
       const acceptedFaceUpCardsPerRound = isAcceptedStaticFaceUpCardsPerRoundAbility(a, 'authoring');
@@ -3346,6 +3356,7 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
           (acceptedRewardModifier && m.rule === 'combat_reward_distribution') ||
           (acceptedImperialBearing && m.rule === EVENT_REWARD_COMPONENT_RULE) ||
           (acceptedDeckBottomInspection && m.rule === PLAYER_DECK_BOTTOM_RULE) ||
+          (acceptedCielSecretAgent && m.rule === CIEL_NORMAL_ENGAGEMENT_RULE) ||
           (acceptedPaidCostModifier && m.rule === 'combat_power') ||
           (acceptedDeploymentModifier && m.rule === 'deployment_destinations') ||
           (acceptedSkillUseForbid !== undefined && m.rule === 'skill_use') ||
@@ -3707,6 +3718,9 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
           (str(root.id) !== 'master.shinji' || raw.initialPlacement !== 'outside_game' ||
            str(raw.cardType) !== 'master_skill' || !isShinjiGrailAbility(candidateAbility, cardId)))
         issue('shinjiGrailCore.gateway', 'Requires exact native Grail Core ability', id);
+      if ((id===CIEL_DOCTRINE || candidateAbility.effects.some(e=>e.type===CIEL_DOCTRINE_MARKER)) && (cardId!==CIEL_DOCTRINE_CARD || str(root.id)!=='master.ciel' || !isInnateMasterAbilityAuthoringCard(raw as unknown as AuthoringCard) || !isCielDoctrine(candidateAbility))) issue('ciel.doctrine.gateway','Requires exact innate Ciel round earned VP observer',id);
+      if ((id===CIEL_STRENGTH_TRAITS || candidateAbility.effects.some(e=>e.type===CIEL_STRENGTH_MARKER)) && (cardId!==CIEL_ASCENSION || str(root.id)!=='master.ciel' || raw.initialPlacement!=='outside_game' || !isInnateMasterAbilityAuthoringCard(raw as unknown as AuthoringCard) || !isCielStrengthTraits(candidateAbility))) issue('ciel.strengthTraits.gateway','Requires exact native Ciel ascension strength trait source',id);
+      if(containsCielCremationMarker(candidateAbility)&&(cardId!=='master.ciel.skill.ascension'||str(root.id)!=='master.ciel'||raw.initialPlacement!=='outside_game'||!isInnateMasterAbilityAuthoringCard(raw as unknown as AuthoringCard)||!isCielAdditionalCremationMarker(candidateAbility))) issue('cielCremation.gateway','Requires exact native Ciel additional cremation source',id);
       if(containsMasterAscensionUnlockPrivilegedNode(candidateAbility)&&!isAcceptedMasterAscensionUnlockAbility(candidateAbility)) issue('masterAscensionUnlock.gateway','Unsupported master ascension unlock source or trigger',id);
       if(candidateAbility.effects.some(e=>e.type===NAMED_OPTIONAL_ATTACK)&&!grantedAttackDefinition(candidateAbility))issue('namedOptionalAttack.gateway','Unsupported additional attack authorization',id);
       if (containsBattleWitherPrivilegedNode(candidateAbility) && !isAcceptedBattleWitherAbility(candidateAbility)) issue('effects', 'Battle-wither requires exact accepted ability', id);
@@ -3939,6 +3953,7 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
       }
       if (gravityNpActions.some(row=>JSON.stringify(a).includes('"'+row[1]+'"'))&&!acceptsGravityNp(cardId,candidateAbility))
         issue('effects','Gravity noble phantasm requires its exact printed source, phase and cost',id);
+      if (containsSoulCrush(a) && !isAcceptedCielSoulCrush(candidateAbility,cardId)) issue('effects','Soul Crush requires its exact native Seventh Scripture combat capability',id);
       if (containsTimedGlobalResourceSuppression(a) && !isAcceptedTimedGlobalResourceSuppression(candidateAbility)) {
         issue('effects','Timed resource suppression requires its exact action-phase reversal shell',id);
       }

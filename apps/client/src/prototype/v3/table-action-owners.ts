@@ -23,6 +23,7 @@ export function playChoiceLabel(action: Action) {
   if (cmd?.type !== 'stage_attack_card' && cmd?.type !== 'play_card') return action.label;
   const face = cmd.faceDown ? '暗置' : '明置';
   const verb = cmd.type === 'stage_attack_card' ? '暂存' : '直接打出';
+  if(cmd.cremationMode==='additional')return "\u8ffd\u52a0 "+verb;
   const attribute = cmd.declaredAttribute;
   return face + verb + (attribute ? ' · ' + (attributes[attribute] ?? attribute) : '');
 }
