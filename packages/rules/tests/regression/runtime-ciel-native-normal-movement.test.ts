@@ -26,9 +26,13 @@ function moveAction(room:Session,id:string,to=destination){
   return commands(room,id).find(a=>a.type==='normal_move'&&a.locationId===to);
 }
 function start(actor='p1',third=false,withAlice=false){
-  const room=createMatchSession({...auth,seed:73,eventPoolId:'event-set.witch_on_the_holy_night',
-    humanPlayerIds:humans,preserveRosterOrder:true,
-    startingMasterIds:[CIEL,'master.kayneth',withAlice?'master.alice':'master.kiritsugu','master.maiya','master.gatou','master.irisviel','master.olga-marie'],
+  const room=withAlice ? createMatchSession({...auth,seed:73,eventPoolId:'event-set.witch_on_the_holy_night',
+    humanPlayerIds:humans,preserveRosterOrder:true,randomizeInitialSeats:false,
+    startingMasterIds:['master.ciel','master.kayneth','master.alice','master.maiya','master.gatou','master.irisviel','master.olga-marie'],
+    startingServantIds:referenceSevenServants})
+    : createMatchSession({...auth,seed:73,eventPoolId:'event-set.witch_on_the_holy_night',
+    humanPlayerIds:humans,preserveRosterOrder:true,randomizeInitialSeats:false,
+    startingMasterIds:['master.ciel','master.kayneth','master.kiritsugu','master.maiya','master.gatou','master.irisviel','master.olga-marie'],
     startingServantIds:referenceSevenServants});
   finishOpening(room);
   const s=room.state;

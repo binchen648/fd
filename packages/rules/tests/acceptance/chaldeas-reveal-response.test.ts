@@ -1,16 +1,36 @@
-import { afterKiritsuguSetup, afterRoomKiritsuguSetup } from '../../src/__tests__/kiritsugu-fixture-opening';
+import { afterRoomKiritsuguSetup } from '../../src/__tests__/kiritsugu-fixture-opening';
 import { describe, expect, it } from 'vitest';
 import { createMatchSession, restoreMatchSession } from '../../src/match-session';
 import { createMatchRoom, restoreMatchRoom } from '../../src/match-room';
-import { humans, referenceSevenMasters } from './seven-roster-test-helpers';
+import { humans } from './seven-roster-test-helpers';
 
 type Session = ReturnType<typeof createMatchSession>;
+// Exact seat order produced by seed 20260907 at pre-Heracles main 9afbae97.
+const chaldeasMasters = ['master.irisviel','master.olga-marie','master.gatou','master.shinji','master.maiya','master.kiritsugu','master.kayneth'] as const;
+const chaldeasServants = ['servant.hassanser','servant.hijikata','servant.diarmuid','servant.bedivere','servant.izou','servant.valkyrie','servant.hassan'] as const;
 const abilityId = 'chaldeas.swap-before-resolve';
 const climax = new Set(['situation.fate_night', 'situation.gate_of_hell', 'situation.heavens_cup']);
 
 function begin() {
-  const session = afterKiritsuguSetup(createMatchSession({ seed: 20260907, startingMasterIds: referenceSevenMasters, humanPlayerIds: humans }));
+  const session = createMatchSession({ seed: 20260907, startingMasterIds: chaldeasMasters, startingServantIds: chaldeasServants, preserveRosterOrder: true, humanPlayerIds: humans });
   const owner = session.state.players.find(p => p.masterCardId === 'master.olga-marie')!.id;
+  // This suite tests the real opening reveal-before-effect boundary itself. Complete
+  // only the preceding genuine Kiritsugu deck choice; never consume Chaldeas's response.
+  const opening = session.state.abilityRuntime!.pendingDecision;
+  if (opening) {
+    expect(session.state.round).toMatchObject({ roundNumber: 1, activePhase: 'round_start' });
+    expect(opening.context).toMatchObject({ abilityId: 'magus-killer.setup', event: { type: 'game_start' } });
+    const actor = opening.controllerId;
+    const legal = session.getPlayerView(actor).legalActions.find(a => a.type === 'choose_target' && a.decisionId === opening.id);
+    if (legal?.type !== 'choose_target') throw new Error('Expected the actual opening deck choice');
+    expect(legal).toMatchObject({ min: 1, max: 1 });
+    const selected = [...session.state.cards].reverse().find(card => card.ownerPlayerId === actor && card.zone === 'deck' && legal.candidates.includes(card.instanceId));
+    expect(selected).toBeDefined();
+    expect(session.dispatchPlayerAction(actor, { type: 'choose_target', decisionId: opening.id, selectedIds: [selected!.instanceId] }).ok).toBe(true);
+  }
+  expect(session.state.round).toMatchObject({ roundNumber: 1, activePhase: 'round_start' });
+  expect(session.projectToClientState(owner).pendingReveal?.kind).toBe('situation');
+  expect(session.getPlayerView(owner).legalActions).toContainEqual(expect.objectContaining({ type: 'resolve_response', abilityId }));
   return { session, owner, other: humans.find(id => id !== owner)! };
 }
 
@@ -189,7 +209,7 @@ describe('Chaldeas authentic reveal-before-effect windows', () => {
   });
 
   it('preserves the actual Room response owner through persistence and authenticated reconnect', () => {
-    const room = createMatchRoom({ roomId: 'chaldeas-response-reconnect', seed: 20260907, startingMasterIds: referenceSevenMasters, hostClientId: 'seat-1' });
+    const room = createMatchRoom({ roomId: 'chaldeas-response-reconnect', seed: 20260907, startingMasterIds: chaldeasMasters, startingServantIds: chaldeasServants, preserveRosterOrder: true, hostClientId: 'seat-1' });
     for (let seat = 1; seat <= 7; seat++) {
       const clientId = `seat-${seat}`;
       if (seat > 1) room.joinRoom({ clientId, displayName: clientId });

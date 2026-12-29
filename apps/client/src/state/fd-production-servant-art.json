@@ -1,11 +1,13 @@
 {
   "entities": {
+    "servant.herc": "/assets/fd/real/production-servants/servant.herc.png",
     "servant.artoriac": "/assets/fd/real/production-servants/servant.artoriac.png",
     "servant.drake": "/assets/fd/real/production-servants/servant.drake.png",
     "servant.achilles": "/assets/fd/real/production-servants/servant.achilles.png",
     "servant.artoria-alt": "/assets/fd/real/production-servants/servant.artoria-alt.png",
     "servant.ereshkigal": "/assets/fd/real/production-servants/servant.ereshkigal.png",
     "servant.tomoe": "/assets/fd/real/production-servants/servant.tomoe.png",
+    "servant.frank": "/assets/fd/real/production-servants/servant.frank.png",
     "servant.kintoki": "/assets/fd/real/production-servants/servant.kintoki.png",
     "servant.euryale": "/assets/fd/real/production-servants/servant.euryale.png",
     "servant.kinggil": "/assets/fd/real/production-servants/servant.kinggil.png",
@@ -106,6 +108,11 @@
     "servant.ushiwakamaru": "/assets/fd/real/production-servants/servant.ushiwakamaru.png"
   },
   "cards": {
+    "servant.herc": "/assets/fd/real/production-servants/servant.herc.png",
+    "servant.herc.overview": "/assets/fd/real/production-servants/servant.herc.png",
+    "servant.herc.skill.sc-herc-1": "/assets/fd/real/production-servants/servant.herc.skill.sc-herc-1.png",
+    "servant.herc.skill.sc-herc-2": "/assets/fd/real/production-servants/servant.herc.skill.sc-herc-2.png",
+    "servant.herc.skill.sc-herc-3": "/assets/fd/real/production-servants/servant.herc.skill.sc-herc-3.png",
     "servant.artoriac.overview": "/assets/fd/real/production-servants/servant.artoriac.png",
     "servant.artoriac": "/assets/fd/real/production-servants/servant.artoriac.png",
     "servant.artoriac.skill.sc-artoriac-1": "/assets/fd/real/production-servants/servant.artoriac.skill.sc-artoriac-1.png",
@@ -139,6 +146,11 @@
     "servant.tomoe.skill.sc-tomoe-1": "/assets/fd/real/production-servants/servant.tomoe.skill.sc-tomoe-1.png",
     "servant.tomoe.skill.sc-tomoe-2": "/assets/fd/real/production-servants/servant.tomoe.skill.sc-tomoe-2.png",
     "servant.tomoe.skill.sc-tomoe-3": "/assets/fd/real/production-servants/servant.tomoe.skill.sc-tomoe-3.png",
+    "servant.frank.overview": "/assets/fd/real/production-servants/servant.frank.png",
+    "servant.frank": "/assets/fd/real/production-servants/servant.frank.png",
+    "servant.frank.skill.sc-frank-1": "/assets/fd/real/production-servants/servant.frank.skill.sc-frank-1.png",
+    "servant.frank.skill.sc-frank-2": "/assets/fd/real/production-servants/servant.frank.skill.sc-frank-2.png",
+    "servant.frank.skill.sc-frank-3": "/assets/fd/real/production-servants/servant.frank.skill.sc-frank-3.png",
     "servant.kintoki.overview": "/assets/fd/real/production-servants/servant.kintoki.png",
     "servant.kintoki": "/assets/fd/real/production-servants/servant.kintoki.png",
     "servant.kintoki.skill.sc-kintoki-1": "/assets/fd/real/production-servants/servant.kintoki.skill.sc-kintoki-1.png",

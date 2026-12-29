@@ -8,7 +8,7 @@ import { CIEL_ASCENSION } from '../../src/ability/ciel-ascension-capability';
 import { commitVictoryPoints } from '../../src/core/victory-point-transaction';
 import { grantMana } from '../../src/core/rule-overrides';
 import { cardBattleEnvironment } from '../../src/core/combat-resolver';
-import { finishOpening,humans,referenceSevenServants,player,dispatch,activate,choose,playPair,type Session } from '../acceptance/seven-roster-test-helpers';
+import { finishOpening,humans,player,dispatch,activate,choose,playPair,type Session } from '../acceptance/seven-roster-test-helpers';
 import type { GameState } from '../../src/schema/game';
 
 const auth={persistenceSecret:'ciel-soul-crush-native',persistenceScope:'ciel-soul-crush-native'};
@@ -21,10 +21,16 @@ function rejectSuppressionTamper(room:Session,alter:()=>()=>void) {
   try{expect(()=>roundTrip(room)).toThrow();}finally{restore();}
 }
 const roundTrip=(room:Session)=>restoreMatchSession(JSON.parse(JSON.stringify(room.serializeSession())),auth);
-function start(other='servant.drake') {
-  const room=createMatchSession({...auth,seed:73,eventPoolId:'event-set.witch_on_the_holy_night',humanPlayerIds:humans,preserveRosterOrder:true,
+function start(other:'servant.drake'|'servant.bradamante'|'servant.nursery'='servant.drake') {
+  const room=other==='servant.bradamante' ? createMatchSession({...auth,seed:73,eventPoolId:'event-set.witch_on_the_holy_night',humanPlayerIds:humans,preserveRosterOrder:true,randomizeInitialSeats:false,
     startingMasterIds:['master.ciel','master.kayneth','master.shinji','master.maiya','master.gatou','master.irisviel','master.olga-marie'],
-    startingServantIds:['servant.shakespeare',other,'servant.achilles',...referenceSevenServants.slice(3)]});
+    startingServantIds:['servant.shakespeare','servant.bradamante','servant.achilles','servant.artoria-alt','servant.ereshkigal','servant.tomoe','servant.kintoki']})
+    : other==='servant.nursery' ? createMatchSession({...auth,seed:73,eventPoolId:'event-set.witch_on_the_holy_night',humanPlayerIds:humans,preserveRosterOrder:true,randomizeInitialSeats:false,
+    startingMasterIds:['master.ciel','master.kayneth','master.shinji','master.maiya','master.gatou','master.irisviel','master.olga-marie'],
+    startingServantIds:['servant.shakespeare','servant.nursery','servant.achilles','servant.artoria-alt','servant.ereshkigal','servant.tomoe','servant.kintoki']})
+    : createMatchSession({...auth,seed:73,eventPoolId:'event-set.witch_on_the_holy_night',humanPlayerIds:humans,preserveRosterOrder:true,randomizeInitialSeats:false,
+    startingMasterIds:['master.ciel','master.kayneth','master.shinji','master.maiya','master.gatou','master.irisviel','master.olga-marie'],
+    startingServantIds:['servant.shakespeare','servant.drake','servant.achilles','servant.artoria-alt','servant.ereshkigal','servant.tomoe','servant.kintoki']});
   finishOpening(room);const s=room.state;
   s.eventPlacements=[];s.currentSituationModifiers=[];
   Object.assign(s.modeState!,{closedLocations:[],cardPlayForbids:[],terrainAssignments:{}});

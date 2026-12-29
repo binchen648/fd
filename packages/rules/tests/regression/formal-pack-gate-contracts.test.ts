@@ -9,6 +9,8 @@ import { compileLoadedPlaytestPack, loadPlaytestContentPack } from '@fd/content'
 import { hasRequiredAdditionalPlayMarker } from '../../src/ability/required-additional-play';
 import { hasTemporaryCopyTarget, temporaryCopySource } from '../../src/ability/temporary-attacks';
 import { isRedSkillCard } from '../../src/ability/skill-copy-stance';
+import { validateProductionSkillManaGates } from '../../src/ability/production-skill-mana-contract';
+import { compileProductionExecutableCardPack } from '../../../../scripts/compile-playtest-content-pack';
 import { isOwnedNativeMasterPolicySlot, isOwnedNativeSkillSlot, publishTrueNameSkillSlots } from '../../src/ability/owner-self-mechanics';
 import { isActiveAbilitySource, isActiveCardSource } from '../../src/core/card-source-state';
 import { createSeededGameState } from '../../src/tools/seeded-state';
@@ -358,4 +360,61 @@ it('every production temporary attack copy declares an exact card target routed 
     }
   }
   expect(targets).toBeGreaterThan(0);
+});
+
+it('validates every official native red attack and rejects missing, non-eight, nested or self-declared gate exceptions',()=>{
+  expect(()=>validateProductionSkillManaGates(library,pack.cards)).not.toThrow();
+  const id='servant.artoriac.skill.sc-artoriac-1';
+  const mutate=(change:(definition:ExecutableCardDefinition)=>void)=>{
+    const definition=structuredClone(pack.cards[id]!);change(definition);
+    expect(()=>validateProductionSkillManaGates(library,{...pack.cards,[id]:definition})).toThrow('Production skill mana gate: '+id);
+  };
+  mutate(c=>{c.playRequirements=[];});
+  for(const value of [0,3,4,5,9,10,11])mutate(c=>{c.playRequirements=[{type:'skill_zone_mana_at_least',value}];});
+  mutate(c=>{c.playRequirements=[{type:'not',condition:{type:'controller_mana_at_least',value:8}}];});
+  mutate(c=>{c.playRequirements[0]!.negated=true;});
+  mutate(c=>{c.abilities[0]!.ruleModifiers.push({rule:'skill_zone_mana_at_least',operation:'ignore',scope:{object:'source_card'}});});
+  mutate(c=>{c.playRequirements=[];c.initialPlacement='outside_game';delete c.initialZone;});
+});
+
+it('binds legal existing low-mana and reverse requirements to exact approved card text and gate provenance',()=>{
+  const id='servant.sasaki.skill.sc-sasaki-1';
+  const ordinary=structuredClone(pack.cards[id]!);ordinary.playRequirements=[{type:'skill_zone_mana_at_least',value:0}];
+  expect(()=>validateProductionSkillManaGates(library,{...pack.cards,[id]:ordinary})).toThrow('reviewed exception evidence changed');
+  const altered=structuredClone(library);altered.cards.find((card:{id:string})=>card.id===id).printedText+=' changed';
+  expect(()=>validateProductionSkillManaGates(altered,pack.cards)).toThrow('reviewed exception evidence changed');
+  const wrongOwner=structuredClone(pack.cards[id]!);wrongOwner.ownerId='servant.drake';
+  expect(()=>validateProductionSkillManaGates(library,{...pack.cards,[id]:wrongOwner})).toThrow('reviewed exception evidence changed');
+  const reverse='servant.ibaraki.skill.sc-ibaraki-2',positive=structuredClone(pack.cards[reverse]!);
+  positive.playRequirements=[{type:'skill_zone_mana_at_least',value:8}];
+  expect(()=>validateProductionSkillManaGates(library,{...pack.cards,[reverse]:positive})).toThrow('reviewed exception evidence changed');
+  const beast='master.chaos.skill.s2',wrongZone=structuredClone(pack.cards[beast]!);wrongZone.initialZone='skill';
+  expect(()=>validateProductionSkillManaGates(library,{...pack.cards,[beast]:wrongZone})).toThrow('native Beast hand-pool contract changed');
+});
+
+it('blocks a missing native magic gate in the actual production authoring compiler',()=>{
+  const input=compileLoadedPlaytestPack(loadPlaytestContentPack('data/packs/fd-playtest-v1/pack.json',{workspaceRoot:process.cwd()})).library;
+  const id='servant.artoriac.skill.sc-artoriac-1';
+  const authored=input.rules.archives.find(a=>a.id==='servant.artoriac')!.cards.find(card=>card.id===id)!;
+  expect(authored.playRequirements).toContainEqual({type:'skill_zone_mana_at_least',value:8});
+  authored.playRequirements=[];
+  expect(()=>compileProductionExecutableCardPack(input)).toThrow('Production skill mana gate: '+id);
+});
+
+it('admits only the exact printed Frank low-mana exception through the formal compiler',()=>{
+  const input=compileLoadedPlaytestPack(loadPlaytestContentPack('data/packs/fd-playtest-v1/pack.json',{workspaceRoot:process.cwd()})).library;
+  const result=compileProductionExecutableCardPack(input);
+  const id='servant.frank.skill.sc-frank-1';
+  const exact=result.cards[id]!;
+  expect(exact.cardFace).toMatchObject({cost:0,basePower:3});
+  expect(exact.playRequirements).toEqual([]);
+  const wrong=structuredClone(exact);wrong.playRequirements=[{type:'skill_zone_mana_at_least',value:0}];
+  expect(()=>validateProductionSkillManaGates(input,{...result.cards,[id]:wrong})).toThrow('reviewed exception evidence changed');
+  const altered=structuredClone(input);altered.cards.find(c=>c.id===id)!.printedText+=' changed';
+  expect(()=>validateProductionSkillManaGates(altered,result.cards)).toThrow('reviewed exception evidence changed');
+  for(const sibling of ['servant.frank.skill.sc-frank-2','servant.frank.skill.sc-frank-3']){
+    expect(result.cards[sibling]?.playRequirements).toContainEqual({type:'skill_zone_mana_at_least',value:8});
+    const missing=structuredClone(result.cards[sibling]!);missing.playRequirements=[];
+    expect(()=>validateProductionSkillManaGates(input,{...result.cards,[sibling]:missing})).toThrow('Production skill mana gate: '+sibling);
+  }
 });

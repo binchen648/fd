@@ -1,7 +1,7 @@
 import {readFileSync} from 'node:fs';
 import {loadAuthoringJson} from '../../src/ability/loader';
 import {expect,it} from 'vitest';
-import { createPostOpeningSession,referenceSevenMasters,referenceSevenServants,humans } from '../acceptance/seven-roster-test-helpers';
+import { createPostOpeningSession,referenceSevenServants,humans } from '../acceptance/seven-roster-test-helpers';
 import {restoreMatchSession} from '../../src/match-session';
 import {commitVictoryPoints} from '../../src/core/victory-point-transaction';
 import {commitObservedAbilityVictoryPoints} from '../../src/ability/definition-resource-binding-capability';
@@ -12,8 +12,8 @@ import {historicalGrantedMasterSource,liveGrantedMasterSource} from '../../src/a
 import {CIEL_ASCENSION,isCielStrengthTraits} from '../../src/ability/ciel-ascension-capability';
 const CIEL='master.ciel',SCRIPTURE=CIEL+'.skill.s3';
 const auth={persistenceSecret:'ciel-doctrine-test',persistenceScope:'ciel-doctrine-test'};
-const game=()=>createPostOpeningSession({...auth,seed:73,preserveRosterOrder:true,humanPlayerIds:humans,
- startingMasterIds:[CIEL,...referenceSevenMasters.slice(1)],startingServantIds:referenceSevenServants});
+const game=()=>createPostOpeningSession({...auth,seed:73,preserveRosterOrder:true,randomizeInitialSeats:false,humanPlayerIds:humans,
+ startingMasterIds:['master.ciel','master.shinji','master.kiritsugu','master.maiya','master.gatou','master.irisviel','master.olga-marie'],startingServantIds:referenceSevenServants});
 function receipt(s:ReturnType<typeof game>['state'],id:string,amount:number,semantic:'ability'|'rule'|'cost'|'refund'='rule'){
   const p=s.players.find(p=>p.id===id)!;
   if(semantic==='ability')return commitObservedAbilityVictoryPoints(s,{playerId:id,after:p.vp+amount});
@@ -78,8 +78,8 @@ it('does not backfill a blocked prior threshold and keeps initial provision priv
   for(const id of ['p2','spectator:ciel'])expect(room.getPlayerView(id).cards.some(row=>row.instanceId===c.instanceId&&row.definitionId===SCRIPTURE)).toBe(false);
 });
 it('uses the converted actual earnings and defers provisional battle scoring until adoption',()=>{
- const room=createPostOpeningSession({...auth,seed:73,preserveRosterOrder:true,humanPlayerIds:humans,
-   startingMasterIds:[CIEL,'master.shinji','master.caren',...referenceSevenMasters.slice(3)],startingServantIds:referenceSevenServants});
+ const room=createPostOpeningSession({...auth,seed:73,preserveRosterOrder:true,randomizeInitialSeats:false,humanPlayerIds:humans,
+   startingMasterIds:['master.ciel','master.shinji','master.caren','master.maiya','master.gatou','master.irisviel','master.olga-marie'],startingServantIds:referenceSevenServants});
  const s=room.state;for(const p of s.players){p.locationId=p.id==='p2'||p.id==='p3'?'shinto':'magic_workshop';p.mana=12;}
  expect(s.cards.some(c=>c.definitionId==='master.caren.skill.s2'&&c.ownerPlayerId==='p3'&&c.zone==='skill')).toBe(true);
  receipt(s,'p2',5);
@@ -95,8 +95,8 @@ it('uses the converted actual earnings and defers provisional battle scoring unt
 });
 
 it('the real Shakespeare unlock supplies +4 to each active strength attack, and historical proof does not grant new activation after source closure',()=>{
- const room=createPostOpeningSession({...auth,seed:73,preserveRosterOrder:true,humanPlayerIds:humans,
-    startingMasterIds:[CIEL,...referenceSevenMasters.slice(1)],startingServantIds:['servant.shakespeare',...referenceSevenServants.slice(1)]});
+ const room=createPostOpeningSession({...auth,seed:73,preserveRosterOrder:true,randomizeInitialSeats:false,humanPlayerIds:humans,
+    startingMasterIds:['master.ciel','master.shinji','master.kiritsugu','master.maiya','master.gatou','master.irisviel','master.olga-marie'],startingServantIds:['servant.shakespeare','servant.drake','servant.achilles','servant.artoria-alt','servant.ereshkigal','servant.tomoe','servant.kintoki']});
  const s=room.state;receipt(s,'p2',7);s.eventPlacements=[];s.currentSituationModifiers=[];advanceAbilityPhase(s,'action');
  for(const p of s.players){p.locationId=p.id==='p1'?'shinto':'magic_workshop';p.mana=12;}
  s.round.prioritySeat=1;initializeActionTurns(s);

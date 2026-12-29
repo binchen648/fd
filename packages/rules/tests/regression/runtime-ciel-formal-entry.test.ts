@@ -4,7 +4,7 @@ import {isRedSkillCard} from '../../src/ability/skill-copy-stance';
 import {getMasterSaintQuartz,MASTER_SAINT_QUARTZ_RATING} from '../../src/core/saint-quartz';
 import {timingById} from '../../src/ai/roster';
 import {createMatchSession} from '../../src/match-session';
-import {draftOfferingMaster,finishOpening,humans,referenceSevenMasters,referenceSevenServants} from '../acceptance/seven-roster-test-helpers';
+import {draftOfferingMaster,finishOpening,humans,referenceSevenServants} from '../acceptance/seven-roster-test-helpers';
 const CIEL='master.ciel';
 it('admits exactly six real Ciel cards as one production master with authentic classification, ordinary seals and explicit rating',()=>{
   const master=library.masters.filter(row=>row.id===CIEL);expect(master).toHaveLength(1);
@@ -14,7 +14,7 @@ it('admits exactly six real Ciel cards as one production master with authentic c
   expect(character?.cardIds.slice().sort()).toEqual(ids.slice().sort());
   expect(Object.prototype.hasOwnProperty.call(MASTER_SAINT_QUARTZ_RATING,CIEL)).toBe(true);
   expect(getMasterSaintQuartz(CIEL)).toBe(4);
-  const room=createMatchSession({seed:73,preserveRosterOrder:true,humanPlayerIds:humans,startingMasterIds:[CIEL,...referenceSevenMasters.slice(1)],startingServantIds:referenceSevenServants});
+  const room=createMatchSession({seed:73,preserveRosterOrder:true,humanPlayerIds:humans,startingMasterIds:['master.ciel','master.shinji','master.kiritsugu','master.maiya','master.gatou','master.irisviel','master.olga-marie'],startingServantIds:referenceSevenServants});
   expect(room.state.players.find(p=>p.id==='p1')).toMatchObject({masterCardId:CIEL,mana:4});
   finishOpening(room);
   const s=room.state,r=s.abilityRuntime!;

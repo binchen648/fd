@@ -709,9 +709,10 @@ export interface AbilityRuntime {
   /** FB2-45 server-owned round+battlefield defeat intents, independent from frozen-Power Presence Concealment state. */
   pendingPreBattleDefeats?: PendingPreBattleDefeat[];
   effectDefeats?: EffectDefeat[];
+  roundStartDefeatObligations?: import('./round-start-player-defeat').RoundStartDefeatObligation[];
   creationDestructionNobleUsers?: string[];
   creationDestructionOutcome?: import('./event-creation-destruction').CreationDestructionOutcome;
-  attackPlayFacts?: Array<{ instanceId: string; definitionId: string; playerId: string; round: number; faceDown: boolean; regularHand?: true }>;
+  attackPlayFacts?: Array<{ instanceId: string; definitionId: string; playerId: string; round: number; faceDown: boolean; regularHand?: true; printedX?: number }>;
   /** Server-owned post-scoring battle events waiting for Trigger Gateway settlement. */
   pendingPostBattleEvents?: AbilityEvent[];
   /** In-flight trigger gateway for the existing post-scoring queue head. */
@@ -786,6 +787,8 @@ export interface AbilityRuntime {
   battlefieldEncountersThisRound?: { round: number; byPlayer: Record<PlayerId, PlayerId[]> };
   /** Current-round identity-free total-power adjustments keyed by recipient. */
   roundTotalPowerAdjustments: { round: number; byPlayer: Record<PlayerId, number> };
+  /** Signed start of physical Outer God Life grant tracking; older snapshots start next round. */
+  outerGodLifeTrackingStartRound?: number;
   manaLossPowerObligations?: import('./mana-loss-round-power').ManaLossPowerObligation[];
   /** Physical source cards scheduled to return to a structural source-servant owner at battle terminal. */
   pendingSourceCardReturns: PendingSourceCardReturn[];

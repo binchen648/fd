@@ -292,6 +292,33 @@ it('uniform hidden Rock slots disclose neither physical identity nor card family
   dispatch(restored,'p2',{type:'choose_target',decisionId:decision.id,selectedIds:['india-rock-board:1']});
   expect(currentIndiaCycle(restored.state)?.rockReserve).toMatchObject({eventCardId:MOUNTAIN,ruleInstanceId:physical});
   expect(restored.state.eventPlacements.map(c=>c.eventCardId)).toEqual([WINTER]);
+  const settled=restoreMatchSession(restored.serializeSession(),AUTH);
+  for(const viewer of ['p2','p1','spectator:india-rock-hidden']){
+    const facts=settled.projectToClientState(viewer).logs.flatMap(log=>
+      Array.isArray(log.payload?.tableJournal)?log.payload.tableJournal:[])
+      .filter(fact=>fact?.kind==='india_rock_event_removed');
+    expect(facts).toEqual([{kind:'india_rock_event_removed',actor:'p2',locationId:'shinto',count:1}]);
+  }
+});
+it('publishes one anonymous Rock removal journal fact to owner, opponent and spectator, through signed restore',()=>{
+  const {session,decision}=hiddenRockOffer(false);
+  const source=session.state.eventPlacements[0]!;
+  expect(source.eventCardId).toBe(WINTER);
+  expect(source.visibility.scope).toBe('hidden_until_trigger');
+  const beforeDiscard=session.state.eventDiscardPile?.length??0;
+  const resumed=restoreMatchSession(session.serializeSession(),AUTH);
+  dispatch(resumed,'p2',{type:'choose_target',decisionId:decision.id,selectedIds:['india-rock-board:0']});
+  expect(resumed.state.eventPlacements).toHaveLength(0);
+  expect(resumed.state.eventDiscardPile?.length??0).toBe(beforeDiscard);
+  expect(currentIndiaCycle(resumed.state)?.rockReserve?.eventCardId).toBe(WINTER);
+  expect(resumed.state.abilityRuntime!.events.filter(e=>e.type==='india_rock_event_removed')).toHaveLength(1);
+  const restored=restoreMatchSession(resumed.serializeSession(),AUTH);
+  for(const match of [resumed,restored])for(const viewer of ['p2','p1','spectator:india-rock-journal']){
+    const facts=match.projectToClientState(viewer).logs.flatMap(log=>
+      Array.isArray(log.payload?.tableJournal)?log.payload.tableJournal:[])
+      .filter(fact=>fact?.kind==='india_rock_event_removed');
+    expect(facts).toEqual([{kind:'india_rock_event_removed',actor:'p2',locationId:'shinto',count:1}]);
+  }
 });
 it('old hidden index cannot retarget another physical event after the authoritative board revision',()=>{
   const {session,decision}=hiddenRockOffer(),s=session.state,pack=s.abilityRuntime!.pack;

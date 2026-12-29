@@ -1,3 +1,4 @@
+import { TWELVE_LABORS_EFFECT, isTwelveLaborsCandidate, isTwelveLaborsAbility } from './twelve-labors';
 import { isTokiomiBurnCandidate, validTokiomiBurnAbility, TOKIOMI_BURN_AWARD, TOKIOMI_BURN_UPGRADE } from './tokiomi-burn-contracts';
 import { isPublicToolCandidate, publicToolOperation } from './tokiomi-contracts';
 import { SOUL_CRUSH_EFFECT, containsSoulCrush, isAcceptedCielSoulCrush } from './ciel-soul-crush';
@@ -254,7 +255,7 @@ export function isAcceptedEncounterDiscardPowerAbility(ability: AuthoringAbility
 }
 
 /** Only the signed printed turn-cost arithmetic is admitted at this boundary. */
-function validPrintedRoundCost(expression: unknown, depth = 0): boolean {
+export function validPrintedRoundCost(expression: unknown, depth = 0): boolean {
   if (depth > 16) return false;
   if (typeof expression === 'number') return Number.isSafeInteger(expression) && Math.abs(expression) <= 1_000_000;
   const term = node(expression);
@@ -1109,7 +1110,7 @@ OPPONENT_CARD_ZONE_PROTECTION,
   // FB2-45 exact action-phase pre-battle defeat selector/effect tokens; gated by whole-ability classifier below.
   'defeat_player', 'no_attack_played_this_round_with_attribute',
   // FB2-46 exact battle-loss VP -> same-result winners transaction; gated by whole-ability classifier below.
-  BATTLE_LOSS_VP_WINNER_REWARD_EFFECT, COMBAT_OPPONENT_POWER_VP_REWARD_EFFECT, OPPONENT_CLOSE_NON_RESIDUAL_TO_ONE_EFFECT, OPPONENT_CLOSE_ONE_NON_RESIDUAL_EFFECT,
+  TWELVE_LABORS_EFFECT, BATTLE_LOSS_VP_WINNER_REWARD_EFFECT, COMBAT_OPPONENT_POWER_VP_REWARD_EFFECT, OPPONENT_CLOSE_NON_RESIDUAL_TO_ONE_EFFECT, OPPONENT_CLOSE_ONE_NON_RESIDUAL_EFFECT,
   // FB2-29 source-owner relational power/return primitives
   'adjust_round_total_power', 'schedule_source_card_return',
   'source_definition_basic_attack_power_bonus',
@@ -1147,7 +1148,7 @@ OPPONENT_CARD_ZONE_PROTECTION,
   // SCA-S3-01: Scathach S3 drain engaged opponents mana to 0 and defeat those losing < threshold
   'drain_engaged_opponents_mana_or_defeat',
   // HSR-S2-01: HassanSer S2 Kiss of Death close same-battlefield basic card & both lose VP
-  'close_same_battlefield_basic_and_both_lose_vp',
+  'close_same_battlefield_basic_and_both_lose_vp', 'close_same_location_magic_basic_gain_printed_power', 'gain_total_power_from_same_battlefield_printed_attack_mana', 'assign_self_defeat_next_round_start',
   // NOB-S1-01: Nobunaga S1 voluntary upkeep, permanent power cap +7, defeat+close attribute controllers
   'optional_pay_mana_or_close_source', 'increment_source_permanent_power',
   'defeat_and_close_attribute_controllers_at_battlefield',
@@ -1524,6 +1525,39 @@ export function isGillesWaterPlay(sourceId: string, value: unknown): boolean {
 }
 
 export const BRADAMANTE_RING = 'servant.bradamante.skill.sc-bradamante-2';
+import { ROUND_START_DEFEAT_EFFECT, isRoundStartDefeatAbility } from './round-start-player-defeat';
+
+export const FRANK_BASIC_CLOSE = 'sc-frank-1.magecraft-close-refund';
+export const FRANK_BASIC_CLOSE_EFFECT = 'close_same_location_magic_basic_gain_printed_power';
+export function isFrankBasicClose(sourceId: string, value: unknown): boolean {
+  const a = node(value), activation = node(a.activation), [target] = nodes(a.targets), [effect] = nodes(a.effects);
+  const scope = node(target?.scope), count = node(target?.count), constraints = nodes(target?.constraints);
+  return sourceId === 'servant.frank.skill.sc-frank-1' && a.id === FRANK_BASIC_CLOSE && a.kind === 'phase_action' &&
+    node(a.execution).mode === 'automatic' && activation.phase === 'combat' && activation.opens === 'controller_combat_action_window' &&
+    activation.requiresSourceState === 'active' && Object.keys(activation).length === 3 &&
+    ['conditions','cost','creates','ruleModifiers','bindings'].every(k => a[k] === undefined || Array.isArray(a[k]) && (a[k] as unknown[]).length === 0) &&
+    ['limit','lifecycle','visibility'].every(k => !Object.keys(node(a[k])).length) &&
+    Object.entries(node(a.responseWindow)).every(([k,v]) => k === 'order' && v === 'turn_order' || k === 'passBehavior' && v === 'decline_this_window') &&
+    nodes(a.targets).length === 1 && target?.id === 'basic' && target.type === 'card_instance' && Object.keys(target).length === 5 &&
+    count.min === 1 && count.max === 1 && Object.keys(count).length === 2 && Object.keys(scope).length === 3 &&
+    scope.zone === 'attack_area' && scope.owner === 'any' && scope.controller === 'any' &&
+    constraints.length === 1 && constraints[0]?.type === 'has_attribute' && constraints[0].attribute === '魔术' && Object.keys(constraints[0]).length === 2 &&
+    nodes(a.effects).length === 1 && effect?.type === FRANK_BASIC_CLOSE_EFFECT && effect.target === target.id && Object.keys(effect).length === 2;
+}
+
+export const FRANK_BATTLE_PRINTED_COST = 'sc-frank-2.battle-printed-mana-power';
+export const FRANK_BATTLE_PRINTED_COST_EFFECT = 'gain_total_power_from_same_battlefield_printed_attack_mana';
+export function isFrankBattlePrintedCost(sourceId: string, value: unknown): boolean {
+  const a = node(value), activation = node(a.activation), [effect] = nodes(a.effects);
+  return sourceId === 'servant.frank.skill.sc-frank-2' && a.id === FRANK_BATTLE_PRINTED_COST && a.kind === 'phase_action' &&
+    node(a.execution).mode === 'automatic' && activation.phase === 'combat' && activation.opens === 'controller_combat_action_window' &&
+    activation.requiresSourceState === 'active' && Object.keys(activation).length === 3 &&
+    ['conditions','targets','cost','creates','ruleModifiers','bindings'].every(k => a[k] === undefined || Array.isArray(a[k]) && (a[k] as unknown[]).length === 0) &&
+    ['limit','lifecycle','visibility'].every(k => !Object.keys(node(a[k])).length) &&
+    Object.entries(node(a.responseWindow)).every(([k,v]) => k === 'order' && v === 'turn_order' || k === 'passBehavior' && v === 'decline_this_window') &&
+    nodes(a.effects).length === 1 && effect?.type === FRANK_BATTLE_PRINTED_COST_EFFECT && Object.keys(effect).length === 1;
+}
+
 export const BRADAMANTE_RING_CLOSE = 'sc-bradamante-2.magecraft-close';
 export const BRADAMANTE_RING_TARGET = 'spell';
 export function isBradamanteRingClose(sourceId: string, value: unknown): boolean {
@@ -2257,6 +2291,15 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
       )) {
         issue(path, 'drain_engaged_opponents_mana_or_defeat requires positive integer manaLossThreshold', abilityId);
       }
+      if (n.type === ROUND_START_DEFEAT_EFFECT && (path !== 'effects[0]' || !isRoundStartDefeatAbility(cardId,nodes(raw.abilities).find(a=>a.id===abilityId)))) {
+        issue(path,'Round-start defeat requires the precise committed attack play envelope',abilityId);
+      }
+      if (n.type === FRANK_BATTLE_PRINTED_COST_EFFECT && (path !== 'effects[0]' || !isFrankBattlePrintedCost(cardId, nodes(raw.abilities).find(a => a.id === abilityId)))) {
+        issue(path, 'Printed attack mana power requires the precise active combat source envelope', abilityId);
+      }
+      if (n.type === FRANK_BASIC_CLOSE_EFFECT && (path !== 'effects[0]' || !isFrankBasicClose(cardId, nodes(raw.abilities).find(a => a.id === abilityId)))) {
+        issue(path, 'Close and printed-power refund requires the precise declared active combat target envelope', abilityId);
+      }
       if (n.type === 'close_same_battlefield_basic_and_both_lose_vp' && (
         !str(n.target) ||
         (n.vpLoss !== undefined && (!Number.isSafeInteger(n.vpLoss) || Number(n.vpLoss) < 1))
@@ -2865,7 +2908,7 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
       }
       const activation = node(a.activation); const lifecycle = node(a.lifecycle);
       const soloPlay = soloPlayDefinition(a) === cardId;
-      const defeatIgnore = isActiveDefeatIgnoreAbility(a);
+      const defeatIgnore = isActiveDefeatIgnoreAbility(a,false,cardId);
       const alteraProtection = isAlteraProtectionAbility(cardId,a);
       if (id===ALTERA_PROTECTION && !alteraProtection) issue('ruleModifiers','Unsupported Altera attack protection',id);
       if (id===ALTERA_DISCOUNT && !isAlteraDiscountAbility(cardId,a)) issue('ruleModifiers','Unsupported Altera current-event cost discount',id);
@@ -3868,6 +3911,7 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
       if (isPreBattleDefeatCandidate(a) && !isAcceptedPreBattleDefeatAbility(a, 'authoring')) {
         issue('preBattleDefeat.gateway', 'Unsupported pre-battle defeat semantic shape', id);
       }
+      if (isTwelveLaborsCandidate(a) && !isTwelveLaborsAbility(a,'authoring')) issue('effects', 'Unsupported Twelve Labors loss shape', id);
       if (isBattleLossVpWinnerRewardCandidate(a) && !isAcceptedBattleLossVpWinnerRewardAbility(a, 'authoring')) {
         issue('battleLossVpWinnerReward.gateway', 'Unsupported battle-loss VP winner-reward semantic shape', id);
       }

@@ -2,7 +2,7 @@ import {observeCielRoundVpCredits,resetCielLegacyRoundVpLedger} from '../ability
 import { appendDoNativeLog, pushDoNativeLog } from '../do-incremental-capture';
 import { doHasProcessedEvent } from '../do-incremental-capture';
 import { workshopActive } from '../ability/taiga-stamps';
-import { drawCivilizationRuinCard, hasCivilizationRuin, isCivilizationRuinBattlefield } from '../ability/altera-tear';
+import { drawCivilizationRuinCard, isCivilizationRuinBattlefield } from '../ability/altera-tear';
 import { preEntryEngagedPlayerIds } from '../ability/event-location-equals-controller';
 import starterPack from "../data/cards/starter-pack.json";
 import type { BattleDeclarationState, GameState, PhaseName } from "../schema/game";
@@ -274,17 +274,14 @@ function runRoundStartSystems(
   if (ruinHost.modeState) ruinHost.modeState = structuredClone(ruinHost.modeState);
   for (const draw of scheduledDraws) {
     if (isCivilizationRuinBattlefield(nextState, draw.locationId)) {
-      if (!hasCivilizationRuin(nextState, draw.locationId) &&
-          !ruinPlacements.some(p => p.locationId === draw.locationId)) {
-        const ruinId = drawCivilizationRuinCard(nextState);
-        if (ruinId) {
-          ruinPlacements.push({
-            locationId: draw.locationId,
-            eventCardId: ruinId,
-            visibility: { scope: 'public' },
-            victoryPoints: 4,
-          });
-        }
+      const ruinId = drawCivilizationRuinCard(nextState);
+      if (ruinId) {
+        ruinPlacements.push({
+          locationId: draw.locationId,
+          eventCardId: ruinId,
+          visibility: { scope: 'public' },
+          victoryPoints: 4,
+        });
       }
       continue;
     }

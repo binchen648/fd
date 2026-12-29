@@ -21,8 +21,17 @@ it('keeps an actual two-card play ordered and a dark play anonymous even after d
   }
   s.round.activePhase='battle';
   activate(session,playerId,sourceId,'sc-drake-2.reward-and-move');
-  expect(facts(session,'spectator:journal').slice(-1)[0]).toMatchObject({kind:'activation',actor:playerId,source:sourceId});
-  expect(facts(session,'spectator:journal').slice(-1)[0]).not.toHaveProperty('locations');
+  const committedLogs=session.projectToClientState('spectator:journal').logs;
+  const activationLog=committedLogs.filter(log=>log.type==='dispatch_ok' && Array.isArray(log.payload?.tableJournal) &&
+    log.payload.tableJournal.some(f=>f.kind==='activation'&&f.actor===playerId&&f.source===sourceId)).slice(-1)[0]!;
+  const activation=(activationLog.payload!.tableJournal as Record<string,unknown>[]).slice(-1)[0];
+  expect(activation).toMatchObject({kind:'activation',actor:playerId,source:sourceId});
+  expect(activation).not.toHaveProperty('locations');
+  const publicChange=committedLogs.slice(committedLogs.indexOf(activationLog)+1).filter(log=>log.type==='public_board_change');
+  expect(publicChange).toHaveLength(1);
+  expect(publicChange[0]!.payload?.tableJournal).toEqual([
+    {kind:'public_board_change',actor:playerId,change:'event_removed',locationId:'miyama_town'},
+  ]);
   choose(session,playerId,['shinto']);
   const movement=facts(session,'spectator:journal').slice(-1)[0];
   expect(movement).toMatchObject({kind:'resolution',actor:playerId,source:sourceId,players:[playerId]});

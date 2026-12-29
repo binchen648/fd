@@ -1,5 +1,5 @@
 import { expect,it } from 'vitest';
-import { createPostOpeningSession,referenceSevenMasters,referenceSevenServants,humans } from '../acceptance/seven-roster-test-helpers';
+import { createPostOpeningSession,humans } from '../acceptance/seven-roster-test-helpers';
 import { restoreMatchSession } from '../../src/match-session';
 import { initializeActionTurns } from '../../src/ability/interpreter';
 import {refreshDerivedCardPlayForbids} from '../../src/ability/color-token';
@@ -7,8 +7,8 @@ import type {AbilityCommand,LegalAction } from '../../src/ability/types';
 const CIEL='master.ciel',CREMATION=CIEL+'.skill.s2',actor='p1';
 const auth={persistenceSecret:'ciel-mode-regression',persistenceScope:'ciel-mode-regression'};
 function room(mana=8,unlock=true){
- const s=createPostOpeningSession({...auth,seed:73,preserveRosterOrder:true,humanPlayerIds:humans,
-   startingMasterIds:[CIEL,...referenceSevenMasters.slice(0,6)],startingServantIds:['servant.shakespeare',...referenceSevenServants.slice(0,6)]});
+ const s=createPostOpeningSession({...auth,seed:73,preserveRosterOrder:true,randomizeInitialSeats:false,humanPlayerIds:humans,
+   startingMasterIds:['master.ciel','master.kayneth','master.shinji','master.kiritsugu','master.maiya','master.gatou','master.irisviel'],startingServantIds:['servant.shakespeare','servant.artoriac','servant.drake','servant.achilles','servant.artoria-alt','servant.ereshkigal','servant.tomoe']});
  const st=s.state;st.round.activePhase='action';st.round.prioritySeat=1;st.round.startingSeat=1;st.eventPlacements=[];st.currentSituationModifiers=[];delete st.currentSituationCardId;
  for(const p of st.players){p.locationId=p.id===actor?'miyama_town':'shinto';if(p.id===actor)p.mana=mana;}
  refreshDerivedCardPlayForbids(st);initializeActionTurns(st);

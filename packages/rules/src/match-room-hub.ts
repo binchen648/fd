@@ -100,6 +100,16 @@ export class MatchRoomHub {
     return room.getProjection(clientId);
   }
 
+  setAiPersonality(roomId:string,clientId:string,seat:number,archetype:unknown):void {
+    this.getRoom(roomId).setAiPersonality(clientId,seat,archetype);
+    this.bump(roomId,'seat_updated');
+  }
+
+  setAllAiDifficulty(roomId:string,clientId:string,difficulty:unknown):void {
+    this.getRoom(roomId).setAllAiDifficulty(clientId,difficulty);
+    this.bump(roomId,'seat_updated');
+  }
+
   setAiSeatConfig(roomId:string,clientId:string,seat:number,aiConfig:unknown):void {
     this.getRoom(roomId).setAiSeatConfig(clientId,seat,aiConfig);
     this.bump(roomId,'seat_updated');

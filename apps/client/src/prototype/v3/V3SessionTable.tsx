@@ -1,3 +1,4 @@
+import { PseudoVp, pseudoVpHint, VpCrestSvg } from './PseudoVp';
 import { V3RyuunosukeSealArt } from './V3RyuunosukeSealArt';
 import { sionExperienceCues, type SionExperienceCue } from '../../state/sion-training-display';
 import { resolveGrailCeremony } from './grail/grail-victory';
@@ -458,6 +459,8 @@ function V3SessionTableInner({
   };
   const openDecision = () => {
     setRightTab('abilities');
+    setRightCollapsed(false);
+    if (mobileViewport.isMobileViewport) setMobileDrawerOpen(true);
     focusPanelControl('.v3-right-tab-body');
   };
   const handMenuAnchor = useRef<HTMLDivElement>(null);
@@ -550,7 +553,8 @@ function V3SessionTableInner({
     () => vfxDispatcher.getSettings().reduceMotion,
   );
   const mobileViewport = useMobileViewport();
-  const [mobileDockTab, setMobileDockTab] = useState<'hand' | 'skills' | 'master' | 'log'>('hand');
+  const [mobileDockTab, setMobileDockTab] = useState<'hand' | 'skills' | 'master'>('hand');
+  const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
   const systemReduceMotion = useSystemReducedMotion();
   const reduceMotion = systemReduceMotion || manualReduceMotion;
 
@@ -795,6 +799,11 @@ function V3SessionTableInner({
   React.useLayoutEffect(() => {
     setTableNotice(null);
   }, [visualScope]);
+  const prevFocusKeyRef = useRef(focusKey);
+  const autoOpenedMobileDrawerRef = useRef(false);
+  const lastAutoOpenedFocusKeyRef = useRef<string | undefined>(undefined);
+  const panelActionsRef = useRef({ setRightTab, setRightCollapsed });
+  panelActionsRef.current = { setRightTab, setRightCollapsed };
   React.useLayoutEffect(() => {
     setCardFeedback(null);
     setSettlementBadge(null);
@@ -809,15 +818,39 @@ function V3SessionTableInner({
     setTraceHighlight(null);
     setPendingEndTurnConfirm(null);
     setPendingCommandSpellConfirm(null);
+    setMobileDrawerOpen(false);
+    autoOpenedMobileDrawerRef.current = false;
+    lastAutoOpenedFocusKeyRef.current = undefined;
   }, [panelScope]);
-  const prevFocusKeyRef = useRef(focusKey);
   React.useLayoutEffect(() => {
     const prev = prevFocusKeyRef.current;
     prevFocusKeyRef.current = focusKey;
     if (focusKey && focusKey !== prev) {
       setCommandRejection(null);
     }
-  }, [focusKey]);
+    if (!mobileViewport.isMobileViewport) return;
+    const isPureOptionWindow = Boolean(
+      currentWindow &&
+        currentWindow.candidates?.length &&
+        currentWindow.candidates.every((c) => c.kind === 'option'),
+    );
+    if (
+      focusKey &&
+      isPureOptionWindow &&
+      !mobileViewport.isPortrait &&
+      lastAutoOpenedFocusKeyRef.current !== focusKey
+    ) {
+      lastAutoOpenedFocusKeyRef.current = focusKey;
+      panelActionsRef.current.setRightTab('abilities');
+      panelActionsRef.current.setRightCollapsed(false);
+      setMobileDrawerOpen(true);
+      autoOpenedMobileDrawerRef.current = true;
+    } else if ((!focusKey || !isPureOptionWindow) && autoOpenedMobileDrawerRef.current) {
+      autoOpenedMobileDrawerRef.current = false;
+      if (!focusKey) lastAutoOpenedFocusKeyRef.current = undefined;
+      setMobileDrawerOpen(false);
+    }
+  }, [focusKey, currentWindow, mobileViewport.isMobileViewport, mobileViewport.isPortrait]);
   const [playedCues,setPlayedCues]=useState<{scope:string; effects:readonly PresentationEffect[]}>();
   const playedEffects=playedCues?.scope===visualScope ? playedCues.effects : [];
   const playedSources=playedCues?.scope===visualScope ? playedCues.effects.flatMap(e=>e.source?[e.source]:[]) : [];
@@ -2073,6 +2106,8 @@ function V3SessionTableInner({
   const abilityCount = tactics.length;
   const showTacticGroup = (group: TacticGroup) => {
     setRightTab('abilities');
+    setRightCollapsed(false);
+    if (mobileViewport.isMobileViewport) setMobileDrawerOpen(true);
     const scope = interactionScope;
     requestAnimationFrame(() => {
       if (liveScope.current !== scope) return;
@@ -2090,6 +2125,11 @@ function V3SessionTableInner({
     const cardId = entry.cardId;
     if (!cardId || liveScope.current !== interactionScope || !tactics.some(t => t.key === entry.key)) return;
     if (entry.source === 'skills') {
+      if (mobileViewport.isMobileViewport) {
+        setMobileDockTab('skills');
+        setMobileDrawerOpen(false);
+        setRightCollapsed(true);
+      }
       setTacticFocus({ scope: interactionScope, cardId, key: entry.key });
       return;
     }
@@ -2439,6 +2479,7 @@ function V3SessionTableInner({
       data-phase={vm.phase}
       data-mobile-native-layout={mobileViewport.isMobileViewport ? 'true' : undefined}
       data-mobile-dock-tab={mobileViewport.isMobileViewport ? mobileDockTab : undefined}
+      data-mobile-drawer={mobileViewport.isMobileViewport ? (mobileDrawerOpen ? 'open' : 'closed') : undefined}
       onClick={() => {
         if (modePopoverCardId) setModePopoverCardId(null);
       }}
@@ -2757,7 +2798,15 @@ function V3SessionTableInner({
                     )}
                   </div>
                   <div className="v3-opp-capsule__mana-row">
-                    <span className="v3-opp-capsule__vp-inline" title="战果">战果 <V3PresentedResourceNumber value={p.vp} cue={presentedResourceCues(playedEffects,p.id).VP} /></span>
+                    <span
+                      className="v3-opp-capsule__vp-inline"
+                      title={p.pseudoVp && p.pseudoVp > 0 ? pseudoVpHint : '战果'}
+                    >
+                      <span className="sq-score-label">战果 </span>
+                      {p.pseudoVp ? <VpCrestSvg/> : null}
+                      <V3PresentedResourceNumber value={p.vp} cue={presentedResourceCues(playedEffects,p.id).VP} />
+                      <PseudoVp value={p.pseudoVp}/>
+                    </span>
                     <span className="v3-opp-capsule__mana-num" title="魔力">✦ {hasPublicUnlimitedMana(p.tokens) ? <PublicUnlimitedMana /> : <V3PresentedResourceNumber value={p.mana} cue={presentedResourceCues(playedEffects,p.id).MANA} />}</span>
                   </div>
                   <div className="v3-opp-capsule__seals" title={`令咒 ${p.commandSpells}`}>
@@ -3031,7 +3080,10 @@ function V3SessionTableInner({
                 return;
               }
               setSelectedBattlefieldId(isBfSelected ? null : loc.id);
-              if (!isBfSelected) setRightCollapsed(false);
+              if (!isBfSelected) {
+                setRightCollapsed(false);
+                if (mobileViewport.isMobileViewport) setMobileDrawerOpen(true);
+              }
             };
 
             return (
@@ -3447,9 +3499,11 @@ function V3SessionTableInner({
               <button
                 type="button"
                 className="v3-right-log__toggle"
-                disabled={executing}
+                disabled={!mobileViewport.isMobileViewport && executing}
                 onClick={() => {
-                  setRightCollapsed(true);
+                  autoOpenedMobileDrawerRef.current = false;
+                  setMobileDrawerOpen(false);
+                  if (!executing) setRightCollapsed(true);
                   focusPanelControl('.v3-right-log__expand-btn');
                 }}
                 aria-label="收起右侧面板"
@@ -3652,12 +3706,13 @@ function V3SessionTableInner({
                   <button
                     type="button"
                     role="tab"
-                    aria-selected={mobileDockTab === 'hand'}
-                    className={`fd-mobile-dock-tab ${mobileDockTab === 'hand' ? 'is-active' : ''}`}
+                    aria-selected={mobileDockTab === 'hand' && !mobileDrawerOpen}
+                    className={`fd-mobile-dock-tab ${mobileDockTab === 'hand' && !mobileDrawerOpen ? 'is-active' : ''}`}
                     data-testid="mobile-tab-hand"
                     onClick={() => {
                       setMobileDockTab('hand');
-                      setRightCollapsed(true);
+                      setMobileDrawerOpen(false);
+                      if (!executing) setRightCollapsed(true);
                     }}
                   >
                     手牌 ({handIds.length})
@@ -3665,12 +3720,13 @@ function V3SessionTableInner({
                   <button
                     type="button"
                     role="tab"
-                    aria-selected={mobileDockTab === 'skills'}
-                    className={`fd-mobile-dock-tab ${mobileDockTab === 'skills' ? 'is-active' : ''}`}
+                    aria-selected={mobileDockTab === 'skills' && !mobileDrawerOpen}
+                    className={`fd-mobile-dock-tab ${mobileDockTab === 'skills' && !mobileDrawerOpen ? 'is-active' : ''}`}
                     data-testid="mobile-tab-skills"
                     onClick={() => {
                       setMobileDockTab('skills');
-                      setRightCollapsed(true);
+                      setMobileDrawerOpen(false);
+                      if (!executing) setRightCollapsed(true);
                     }}
                   >
                     技能 ({physicalSkillCards.length + resolvedMasterSkills.length})
@@ -3678,12 +3734,13 @@ function V3SessionTableInner({
                   <button
                     type="button"
                     role="tab"
-                    aria-selected={mobileDockTab === 'master'}
-                    className={`fd-mobile-dock-tab ${mobileDockTab === 'master' ? 'is-active' : ''}`}
+                    aria-selected={mobileDockTab === 'master' && !mobileDrawerOpen}
+                    className={`fd-mobile-dock-tab ${mobileDockTab === 'master' && !mobileDrawerOpen ? 'is-active' : ''}`}
                     data-testid="mobile-tab-master"
                     onClick={() => {
                       setMobileDockTab('master');
-                      setRightCollapsed(true);
+                      setMobileDrawerOpen(false);
+                      if (!executing) setRightCollapsed(true);
                     }}
                   >
                     御主{stagedCards.length > 0 ? ` · 暂存${stagedCards.length}` : ''}
@@ -3691,20 +3748,22 @@ function V3SessionTableInner({
                   <button
                     type="button"
                     role="tab"
-                    aria-selected={mobileDockTab === 'log'}
-                    className={`fd-mobile-dock-tab ${mobileDockTab === 'log' ? 'is-active' : ''}`}
+                    aria-selected={mobileDrawerOpen}
+                    className={`fd-mobile-dock-tab ${mobileDrawerOpen ? 'is-active' : ''}`}
                     data-testid="mobile-tab-log"
                     onClick={() => {
-                      if (mobileDockTab === 'log') {
-                        setMobileDockTab('hand');
-                        setRightCollapsed(true);
+                      if (mobileDrawerOpen) {
+                        autoOpenedMobileDrawerRef.current = false;
+                        setMobileDrawerOpen(false);
+                        if (!executing) setRightCollapsed(true);
                       } else {
-                        setMobileDockTab('log');
+                        if (owners.windows.length > 0) setRightTab('abilities');
                         setRightCollapsed(false);
+                        setMobileDrawerOpen(true);
                       }
                     }}
                   >
-                    战报{owners.windows.length > 0 ? ` (${owners.windows.length})` : ''}
+                    操作/战报{owners.windows.length > 0 ? ` (${owners.windows.length})` : ''}
                   </button>
                   {mobileQuickPhaseAction && (
                     <button
@@ -3741,6 +3800,7 @@ function V3SessionTableInner({
                 commandSpells={selfPlayer.commandSpells}
                 {...(projection.match?.view.contestSeals ? { contestSeals:projection.match.view.contestSeals } : {})}
                 vp={selfPlayer.vp}
+                pseudoVp={selfPlayer.pseudoVp}
                 discardCardIds={fixture.self.discard ?? []}
                 opponentDiscard={<V3OpponentDiscard projection={projection} scope={panelScope} />}
                 privateDeckBottom={!isSpectator && <V3PrivateDeckBottom projection={projection} scope={panelScope}
@@ -4786,7 +4846,9 @@ function V3SessionTableInner({
                   className="v3-wb-btn is-undo"
                   onClick={() => {
                     setPendingEndTurnConfirm(null);
+                    setRightTab('abilities');
                     setRightCollapsed(false);
+                    if (mobileViewport.isMobileViewport) setMobileDrawerOpen(true);
                   }}
                 >
                   ↩ 返回继续操作
@@ -5099,10 +5161,11 @@ function V3SessionTableInner({
           );
         })()}
 
-      {/* P0 True-Viewport Mobile Action Bar (rendered in sibling MobileOverlayRoot, never scaled) */}
+      {/* P0 True-Viewport Mobile Action Bar (rendered in sibling MobileOverlayRoot, never scaled; hidden while right drawer is open to prevent overlap) */}
       {mobileViewport.isMobileViewport &&
         !mobileViewport.isPortrait &&
         !isSpectator &&
+        !mobileDrawerOpen &&
         !mobileViewport.menuOpen &&
         !modePopoverCardId &&
         !inspectedCard &&
@@ -5175,6 +5238,17 @@ function V3SessionTableInner({
                       onClick={() => clearDecisionCandidates(activeWin!.id)}
                     >
                       ↩ 撤回已选（{selectedIds.length}）
+                    </button>
+                  )}
+                  {showWindowBar && chooseAction && (activeWin?.candidates?.length ?? 0) > 0 && (
+                    <button
+                      type="button"
+                      className="fd-mobile-action-btn is-secondary"
+                      data-testid="mobile-action-open-options"
+                      disabled={isSubmitting}
+                      onClick={openDecision}
+                    >
+                      查看选项
                     </button>
                   )}
                   {showWindowBar && chooseAction && (

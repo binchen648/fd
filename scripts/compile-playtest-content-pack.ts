@@ -9,6 +9,7 @@ import {
   validateLoadedPlaytestPack,
 } from '../packages/content/src/playtest-pack-loader';
 import { compileExecutableCardPack } from '../packages/rules/src/ability/executable-card-pack';
+import { validateProductionSkillManaGates } from '../packages/rules/src/ability/production-skill-mana-contract';
 
 export interface CompilePlaytestContentPackOptions {
   packPath: string;
@@ -37,6 +38,14 @@ function serialize(value: unknown): string {
   return `${JSON.stringify(value, null, 2)}\n`;
 }
 
+/** Official generation admission. The general executable compiler also serves
+ * frozen historical replay fixtures; only this production entry performs the
+ * current printed-mana and possession contract validation. */
+export function compileProductionExecutableCardPack(input: Parameters<typeof compileExecutableCardPack>[0]) {
+  const compiled = compileExecutableCardPack(input);
+  validateProductionSkillManaGates(input, compiled.cards);
+  return compiled;
+}
 export function compilePlaytestContentPack(
   options: CompilePlaytestContentPackOptions,
 ): CompilePlaytestContentPackResult {
@@ -49,7 +58,7 @@ export function compilePlaytestContentPack(
     sourceAssetRoot: options.sourceAssetRoot,
   });
   const compiled = compileLoadedPlaytestPack(loaded, issues);
-  compiled.library.rules = compileExecutableCardPack(compiled.library);
+  compiled.library.rules = compileProductionExecutableCardPack(compiled.library);
   const blockingIssues = issues.filter((issue) => issue.blocking);
   const outputPaths = {
     library: resolve(options.outputDirectory, `${loaded.id}.content-library.json`),
