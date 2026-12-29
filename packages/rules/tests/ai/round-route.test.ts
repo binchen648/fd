@@ -237,3 +237,28 @@ it('advanced route scoring denies an extra human qualification at the round-eigh
   i.matchView.publicRouteFacts!.locations.miyama_town!.eventVp=11;
   expect(decide(i).command).toEqual(shinto);
 });
+
+it('advanced route scoring contests a solo leading non-Caster human in early rounds when competitive',()=>{
+  const i=fixture(3,10,[12,8,7,6,18,5],[shinto,miyama]);
+  i.config={difficulty:'advanced'};
+  i.humanOpponentIds=['p5'];
+  Object.assign(i.view.players[4]!,{locationId:'shinto',totalPower:4,mana:0,commandSpells:0});
+  i.matchView.publicRouteFacts!.locations.miyama_town!.eventVp=5;
+  i.matchView.publicRouteFacts!.locations.shinto!.eventVp=3;
+  expect(decide(i).command).toEqual(shinto);
+});
+
+it('defeat/ambush Master/Servant profiles still contest a stronger leading human instead of fleeing',()=>{
+  const i=fixture(3,10,[12,8,7,20,6,5],[shinto,miyama]);
+  i.config={difficulty:'advanced'};
+  i.humanOpponentIds=['p5'];
+  i.view.players[0]!.mana=6;
+  Object.assign(i.view.players[4]!,{locationId:'shinto',totalPower:8,mana:0,commandSpells:0});
+  i.matchView.publicRouteFacts!.locations.miyama_town!.eventVp=1;
+  i.matchView.publicRouteFacts!.locations.shinto!.eventVp=4;
+  // Without defeat/ambush profile, AI avoids the stronger human and takes miyama_town
+  expect(decide(i).command).toEqual(miyama);
+  // With ownServant defeat profile, AI contests the leading human at shinto
+  i.ownServant={id:'servant.hassan',class:'Assassin',tags:['defeat'],sources:{defeat:['sc-hassan.defeat']}};
+  expect(decide(i).command).toEqual(shinto);
+});
