@@ -1,6 +1,6 @@
 import { doHasProcessedEvent } from '../do-incremental-capture';
 import type { GameState } from '../schema/game';
-import { joinAttackArea } from './attack-entry-facts';
+import { joinAttackArea, appendCommittedAttackProof } from './attack-entry-facts';
 import type { CardInstance } from '../schema/card';
 import type { AuthoringAbility, EffectContext, PendingDecision, RuleNode } from './types';
 
@@ -324,8 +324,9 @@ export function commitBeastPlay(s:GameState,ctx:EffectContext,instanceId:string,
   r.cardState[instanceId]={active:true,faceDown:false,playedRound:s.round.roundNumber,playedAtSequence:++r.sequence,paidManaOnPlay:0,revealedByFaceUpPlay:true};
   if(ctx.abilityId===BEAST_SCRAMBLE)consumeScramble(s,ctx);
   else r.abilityUsage[quotas(ctx.sourceCardId)]=s.round.roundNumber;
-  r.events.push({type:'definition_side_deck_played',playerId:ctx.controllerId,sourceCardId:ctx.sourceCardId,cardInstanceId:instanceId,
-    ...(ctx.selections.beastX?.[0]?{details:{round:String(s.round.roundNumber),playSequence:String(r.sequence),chosenX:String(n)}}:{})});
+  const event={type:'definition_side_deck_played',playerId:ctx.controllerId,sourceCardId:ctx.sourceCardId,cardInstanceId:instanceId,
+    ...(ctx.selections.beastX?.[0]?{details:{round:String(s.round.roundNumber),playSequence:String(r.sequence),chosenX:String(n),attackPlayIndex:String(r.attackPlayFacts?.length??0)}}:{})};
+  if(event.details)appendCommittedAttackProof(s,event);else r.events.push(event);
   return true;
 }
 export function openEmperorSeal(s:GameState,ctx:EffectContext):void {

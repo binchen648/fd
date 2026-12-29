@@ -106,7 +106,7 @@ export function readBeats(match:MatchClientState, logs:readonly Receipt[], label
     if(log.type==='player_deployed' && loc && who){
       add('deploy','部署',who+' 进驻 '+loc,{place:String(p.locationId),player:String(p.playerId)});
     }
-    if(log.type==='dispatch_ok'||log.type==='deployment_bid_paid'||log.type==='nitocris_event_buried'){
+    if(log.type==='dispatch_ok'||log.type==='deployment_bid_paid'||log.type==='nitocris_event_buried'||log.type==='public_board_change'){
       // The journal has already checked authority, source privacy and recipients.
       const committed=rows.filter(r=>r.receiptId===log.id&&!r.privateOnly&&!r.silent);
       for(const row of committed) add('action',row.type==='player_moved'?'移动':row.type==='deployment_bid_paid'?'竞价':row.type.startsWith('play_')?'出牌':row.type==='ability_resolution'?'结算':'能力',

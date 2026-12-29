@@ -3,7 +3,7 @@
   "packId": "fd-playtest-v1",
   "summary": {
     "masters": 40,
-    "servants": 104,
+    "servants": 105,
     "events": 80,
     "blockingIssues": 0
   },
@@ -7567,6 +7567,71 @@
       "htmPath": "chm-extract/尤瑞艾莉.htm",
       "imagePath": "chm-extract/图包/ScreenShot_2025-11-01_160409_161.png",
       "imageIndex": 2,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
+      "entityId": "servant.frank",
+      "displayName": "弗兰肯斯坦",
+      "entityKind": "servant",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/弗兰肯斯坦.htm",
+      "imagePath": "chm-extract/图包/ScreenShot_2025-11-02_111143_038.png",
+      "imageIndex": 0,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
+      "entityId": "servant.frank.overview",
+      "displayName": "弗兰肯斯坦",
+      "entityKind": "servant_overview",
+      "capabilityStatus": "FULL",
+      "htmPath": "chm-extract/弗兰肯斯坦.htm",
+      "imagePath": "chm-extract/图包/ScreenShot_2025-11-02_111143_038.png",
+      "imageIndex": 0,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
+      "entityId": "servant.frank.skill.sc-frank-1",
+      "displayName": "少女贞洁",
+      "entityKind": "servant_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/弗兰肯斯坦.htm",
+      "imagePath": "chm-extract/图包/ScreenShot_2025-11-02_111158_580.png",
+      "imageIndex": 2,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
+      "entityId": "servant.frank.skill.sc-frank-2",
+      "displayName": "少女贞洁",
+      "entityKind": "servant_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/弗兰肯斯坦.htm",
+      "imagePath": "chm-extract/图包/ScreenShot_2025-11-02_111153_509.png",
+      "imageIndex": 1,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
+      "entityId": "servant.frank.skill.sc-frank-3",
+      "displayName": "磔刑之雷树",
+      "entityKind": "servant_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/弗兰肯斯坦.htm",
+      "imagePath": "chm-extract/图包/ScreenShot_2025-11-02_111148_469.png",
+      "imageIndex": 3,
       "reviewedAgainstImage": true,
       "issueCodes": [
         "SOURCE_ASSET_UNVERIFIED"
@@ -15367,6 +15432,41 @@
       "code": "SOURCE_ASSET_UNVERIFIED",
       "message": "servant.euryale.skill.sc-euryale-3 source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-11-01_160409_161.png",
       "entityId": "servant.euryale.skill.sc-euryale-3",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "servant.frank source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-11-02_111143_038.png",
+      "entityId": "servant.frank",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "servant.frank.overview source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-11-02_111143_038.png",
+      "entityId": "servant.frank.overview",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "servant.frank.skill.sc-frank-1 source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-11-02_111158_580.png",
+      "entityId": "servant.frank.skill.sc-frank-1",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "servant.frank.skill.sc-frank-2 source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-11-02_111153_509.png",
+      "entityId": "servant.frank.skill.sc-frank-2",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "servant.frank.skill.sc-frank-3 source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-11-02_111148_469.png",
+      "entityId": "servant.frank.skill.sc-frank-3",
       "field": "source.imagePath",
       "blocking": false
     },
