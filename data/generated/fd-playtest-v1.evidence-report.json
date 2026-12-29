@@ -3,7 +3,7 @@
   "packId": "fd-playtest-v1",
   "summary": {
     "masters": 42,
-    "servants": 105,
+    "servants": 106,
     "events": 80,
     "blockingIssues": 0
   },
@@ -10593,6 +10593,71 @@
       "issueCodes": []
     },
     {
+      "entityId": "servant.romulus",
+      "displayName": "罗慕路斯",
+      "entityKind": "servant",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/罗慕路斯.htm",
+      "imagePath": "chm-extract/图包/ScreenShot_2025-11-01_112635_951.png",
+      "imageIndex": 0,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
+      "entityId": "servant.romulus.overview",
+      "displayName": "罗慕路斯",
+      "entityKind": "servant_overview",
+      "capabilityStatus": "FULL",
+      "htmPath": "chm-extract/罗慕路斯.htm",
+      "imagePath": "chm-extract/图包/ScreenShot_2025-11-01_112635_951.png",
+      "imageIndex": 0,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
+      "entityId": "servant.romulus.skill.sc-romulus-1",
+      "displayName": "吾爱通达万物",
+      "entityKind": "servant_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/罗慕路斯.htm",
+      "imagePath": "chm-extract/图包/ScreenShot_2025-11-01_112645_744.png",
+      "imageIndex": 1,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
+      "entityId": "servant.romulus.skill.sc-romulus-2",
+      "displayName": "吾枪通达万物",
+      "entityKind": "servant_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/罗慕路斯.htm",
+      "imagePath": "chm-extract/图包/ScreenShot_2025-11-01_112641_023.png",
+      "imageIndex": 3,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
+      "entityId": "servant.romulus.skill.sc-romulus-3",
+      "displayName": "战斗续行",
+      "entityKind": "servant_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/罗慕路斯.htm",
+      "imagePath": "chm-extract/图包/ScreenShot_2025-10-30_192743_490.png",
+      "imageIndex": 2,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
       "entityId": "servant.ryouma",
       "displayName": "坂本龙马",
       "entityKind": "servant",
@@ -16608,6 +16673,41 @@
       "code": "SOURCE_ASSET_UNVERIFIED",
       "message": "servant.passionlip.skill.sc-passionlip-3 source image was not verified in this checkout: chm-extract/ScreenShot_2025-11-02_112132_972.png",
       "entityId": "servant.passionlip.skill.sc-passionlip-3",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "servant.romulus source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-11-01_112635_951.png",
+      "entityId": "servant.romulus",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "servant.romulus.overview source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-11-01_112635_951.png",
+      "entityId": "servant.romulus.overview",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "servant.romulus.skill.sc-romulus-1 source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-11-01_112645_744.png",
+      "entityId": "servant.romulus.skill.sc-romulus-1",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "servant.romulus.skill.sc-romulus-2 source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-11-01_112641_023.png",
+      "entityId": "servant.romulus.skill.sc-romulus-2",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "servant.romulus.skill.sc-romulus-3 source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-10-30_192743_490.png",
+      "entityId": "servant.romulus.skill.sc-romulus-3",
       "field": "source.imagePath",
       "blocking": false
     },
