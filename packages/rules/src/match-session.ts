@@ -46,6 +46,7 @@ import { committedPublicP05SelfClose, committedPublicVolunteerSkillClose } from 
 import { isPrivateTableFieldChoice, ownerTableJournal, publicTableJournal } from './projection/table-journal';
 import { committedTableObservation, type CommittedTableObservation } from './projection/committed-table-observations';
 import { committedPublicBoardChange, PUBLIC_BOARD_CHANGE } from './projection/committed-public-board-change';
+import { EVENT_POOL_LOSS_PLAY_RECEIPT } from './ability/event-pool-loss-obligation';
 import { joinAttackArea } from './ability/attack-entry-facts';
 import { initializeEventRulePlacements, neutralEventAttackBaseRules } from './ability/event-rule';
 import { projectPublicEventResponse } from './projection/public-event-response';
@@ -1671,7 +1672,7 @@ function isRestoreEventPlacement(value: unknown, locationIds: Set<string>, playe
 type ReadOnlyBattleReasons = ReadonlyMap<string, readonly ScoringReasonBreakdown[]>;
 
 function publicScoredBattle(battle: GameState['battleResults'][number]): GameState['battleResults'][number] {
-  const { battleEventPrintedVp: _privateEventValues, ...publicBattle } = battle;
+  const { battleEventPrintedVp: _privateEventValues, battleEventEffectiveVp: _privateEffectiveEventPool, ...publicBattle } = battle;
   return publicBattle;
 }
 
@@ -1693,6 +1694,7 @@ function isRestoreBattleResult(value: unknown, locationIds?: Set<string>, player
         typeof entry.totalModifier === 'number' && Number.isFinite(entry.totalModifier) &&
         typeof entry.effectivePower === 'number' && Number.isFinite(entry.effectivePower) && Array.isArray(entry.modifiers))) return false;
   if (value.battleEventPrintedVp !== undefined && !validBattleEventPrintedVp(value.battleEventPrintedVp)) return false;
+  if(value.battleEventEffectiveVp!==undefined&&(!Number.isSafeInteger(value.battleEventEffectiveVp)||Number(value.battleEventEffectiveVp)<0))return false;
   const referencedPlayers = [
     ...value.winnerPlayerIds,
     ...(value.excludedPlayerIds === undefined ? [] : isRestoreStringArray(value.excludedPlayerIds) ? value.excludedPlayerIds : [null]),
@@ -1849,6 +1851,7 @@ function isRestoreAbilityEventReferences(
   if (event.battleParticipantPowers !== undefined && (!isRestoreFiniteNumberMap(event.battleParticipantPowers) ||
       !restoreRecordKeysBelongTo(event.battleParticipantPowers, playerIds))) return false;
   if (event.battleEventPrintedVp !== undefined && !validBattleEventPrintedVp(event.battleEventPrintedVp)) return false;
+  if(event.battleEventEffectiveVp!==undefined&&(!Number.isSafeInteger(event.battleEventEffectiveVp)||Number(event.battleEventEffectiveVp)<0))return false;
   if (event.battleComparedPowers !== undefined && (!isRestoreFiniteNumberMap(event.battleComparedPowers) ||
       !restoreRecordKeysBelongTo(event.battleComparedPowers, playerIds))) return false;
   if (Array.isArray(event.battleOutcomes) && !event.battleOutcomes.every((outcome) =>
@@ -1996,6 +1999,7 @@ function isRestoreAbilityRuntimeReferences(
       restoreIdsBelongTo(entry.battleParticipantIds, playerIds) && restoreIdsBelongTo(entry.winners, playerIds) &&
       restoreIdsBelongTo(entry.loserIds, playerIds) &&
       (entry.battleEventPrintedVp === undefined || validBattleEventPrintedVp(entry.battleEventPrintedVp)) &&
+      (entry.battleEventEffectiveVp===undefined||(Number.isSafeInteger(entry.battleEventEffectiveVp)&&Number(entry.battleEventEffectiveVp)>=0)) &&
       (entry.battleComparedPowers === undefined || (isRestoreFiniteNumberMap(entry.battleComparedPowers) &&
         restoreRecordKeysBelongTo(entry.battleComparedPowers, playerIds))) &&
       (entry.battleParticipantPowers === undefined || (isRestoreFiniteNumberMap(entry.battleParticipantPowers) &&
@@ -2585,6 +2589,37 @@ function isRestoreDelayedActivationProvenance(
   return true;
 }
 
+/** A scored log witnesses committed results; provisional resolver logs may remain
+ * after Nursery restarts the same round before scoring. Only use the provisional
+ * tail for still-unscored state.battleResults, never as historical ordinal evidence.
+ * recordBoardAwards projects only its existing allowlisted public facts. */
+function validEventPoolBattleReceiptHistory(state:GameState,history:GameState['battleResults']):boolean{
+  const scored=state.log.filter(entry=>entry.type==='battle_scored'&&Array.isArray(entry.payload?.winnerPlayerIds));
+  const resolved=state.log.filter(entry=>entry.type==='battle_resolved'&&Array.isArray(entry.payload?.winnerPlayerIds));
+  const proofs=state.abilityRuntime?.trustedBattleResultSnapshots??{};
+  const match=(battle:GameState['battleResults'][number],log:GameState['log'][number]|undefined,ordinal:number,committed:boolean):boolean=>{
+    const value=log?.payload?.battleEventEffectiveVp;
+    const round=log?.payload?.eventPoolRound;
+    if(battle.battleEventEffectiveVp===undefined&&value===undefined&&round===undefined)return true;
+    if(!log||!Number.isSafeInteger(value)||Number(value)<0||!Number.isSafeInteger(round)||Number(round)<1||
+       Number(round)>state.round.roundNumber||value!==battle.battleEventEffectiveVp||
+       (committed?log.message!=='scored:'+battle.battlefieldId:
+        !['battlefield:'+battle.battlefieldId,'return_silence:'+battle.battlefieldId].includes(log.message)))return false;
+    const resultId='battle-phase:'+round+':battle:'+battle.battlefieldId+':'+ordinal+':result';
+    const proof=proofs[resultId];
+    if(proof&&proof.battleEventEffectiveVp!==value)return false;
+    if(state.abilityRuntime?.processedEvents.includes(resultId)&&!proof)return false;
+    return true;
+  };
+  if(history.some((battle,i)=>!match(battle,scored[i],i+1,true)))return false;
+  const pending=state.battleResults;
+  if(pending.length){
+    const start=resolved.length-pending.length;
+    if(pending.some((battle,i)=>!match(battle,resolved[start+i],history.length+i+1,false)))return false;
+  }
+  return true;
+}
+
 function isRestoreDeferredBattleProvenance(
   state: GameState,
   battleHistory: GameState['battleResults'],
@@ -2592,7 +2627,8 @@ function isRestoreDeferredBattleProvenance(
 ): boolean {
   const runtime = state.abilityRuntime;
   if (!runtime) return true;
-  if (!isRestoreDelayedActivationProvenance(state, battleHistory, logs)||!validJudgmentRestoreReceipts(state)||!isCanonicalPostScoringCursorForRestore(state)) return false;
+  if (!isRestoreDelayedActivationProvenance(state, battleHistory, logs)||!validJudgmentRestoreReceipts(state)||!isCanonicalPostScoringCursorForRestore(state)||
+      !validEventPoolBattleReceiptHistory(state,battleHistory)) return false;
   // An Outer God Life terminal receipt is an actual Session terminal result,
   // not merely a correctly spelled processed event. During a true paused
   // serial terminal, the canonical pending terminal checks below are the
@@ -2764,9 +2800,12 @@ function isRestoreDeferredBattleProvenance(
         .map((participant) => [participant.playerId, participant.effectivePower])),
       ...fullBattleComparisonFacts(runtime,battle),
       ...(battle.battleEventPrintedVp ? { battleEventPrintedVp: [...battle.battleEventPrintedVp] } : {}),
+      ...(battle.battleEventEffectiveVp!==undefined?{battleEventEffectiveVp:battle.battleEventEffectiveVp}:{}),
       battlefieldId,
       battleResult: { winners: [...battle.winnerPlayerIds], loserIds },
     };
+    if(runtime.processedEvents.includes(resultId) &&
+       runtime.trustedBattleResultSnapshots?.[resultId]?.battleEventEffectiveVp!==battle.battleEventEffectiveVp)return false;
     if(hasJudgmentComparison(runtime)&&runtime.processedEvents.includes(resultId)){
       const proof=runtime.trustedBattleResultSnapshots?.[resultId];
       if(!proof||proof.battleId!==battleId||proof.battlefieldId!==battlefieldId||proof.battlePhaseResolutionId!==phaseId||
@@ -6368,7 +6407,7 @@ export class MatchSession {
   }
 
   private withoutPrivateVisualReceipts(events: SafeEvent[]): SafeEvent[] {
-    return events.filter(e => e.type !== PUBLIC_BOARD_CHANGE && e.type !== ROCHE_ASCENSION_COMMITTED && e.type !== DISPUTE_OPEN && e.type !== DISPUTE_DONE && e.type !== DISPUTE_PARENT_MOVE && !(e.type==='ability_cost_paid'&&e.triggerEventId?.startsWith('participant-dispute-')) && e.type !== PARTICIPANT_DEFEAT_AUTHORIZED && e.type !== PARTICIPANT_DEFEAT_ASSIGNED && e.type !== PARTICIPANT_DEFEAT_EPOCH_CLOSED && e.type !== DRAW_BONUS_FACT && e.type !== DRAW_CALLBACK_FACT && e.type !== HAORI_DRAW_STARTED && e.type !== 'visual_deck_draw_committed' &&
+    return events.filter(e => e.type !== PUBLIC_BOARD_CHANGE && e.type !== EVENT_POOL_LOSS_PLAY_RECEIPT && e.type !== ROCHE_ASCENSION_COMMITTED && e.type !== DISPUTE_OPEN && e.type !== DISPUTE_DONE && e.type !== DISPUTE_PARENT_MOVE && !(e.type==='ability_cost_paid'&&e.triggerEventId?.startsWith('participant-dispute-')) && e.type !== PARTICIPANT_DEFEAT_AUTHORIZED && e.type !== PARTICIPANT_DEFEAT_ASSIGNED && e.type !== PARTICIPANT_DEFEAT_EPOCH_CLOSED && e.type !== DRAW_BONUS_FACT && e.type !== DRAW_CALLBACK_FACT && e.type !== HAORI_DRAW_STARTED && e.type !== 'visual_deck_draw_committed' &&
       e.type !== 'visual_side_deck_draw_committed' && e.type !== 'visual_discard_return_committed' &&
       e.type !== 'visual_card_transition_committed' && e.type !== 'master_ascension_used' &&
       e.type !== 'opponent_skill_turned_face_down' && e.type !== 'opponent_category_banned' &&
@@ -8027,6 +8066,7 @@ export class MatchSession {
         battleParticipantPowers: Object.fromEntries((battle.participantBreakdowns ?? []).filter((participant) => participants.includes(participant.playerId)).map((participant) => [participant.playerId, participant.effectivePower])),
         ...fullBattleComparisonFacts(runtime,battle),
         ...(battle.battleEventPrintedVp ? { battleEventPrintedVp: [...battle.battleEventPrintedVp] } : {}),
+      ...(battle.battleEventEffectiveVp!==undefined?{battleEventEffectiveVp:battle.battleEventEffectiveVp}:{}),
         battlefieldId: battle.battlefieldId,
         locationId: battle.battlefieldId,
         battleResult: { winners: [...battle.winnerPlayerIds], loserIds },

@@ -163,6 +163,8 @@ export interface BattleResultState {
   eventVpPool?: number;
   /** Printed values of event cards actually included at battle reward calculation. Server-only. */
   battleEventPrintedVp?: number[];
+  /** Effective physical event-card pool at scoring; server-only, excludes allocation and fallback. */
+  battleEventEffectiveVp?: number;
   competitionVpPool?: number;
   vpAdjustments?: VpAdjustment[];
   /** Winners with a weaker individual attack sharing an effective attribute with an opponent attack. */
