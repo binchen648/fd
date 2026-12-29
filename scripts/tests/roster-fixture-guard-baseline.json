@@ -2152,22 +2152,6 @@
     "baselineLine": 51
   },
   {
-    "file": "packages/rules/tests/regression/b-prod-full-closure-20261201.test.ts",
-    "scope": "B-line full production closure on 4d97cf08 + 27fb3f95 + 1cc034d8 / fixes Tesla S2 (PASSIVE-SOURCE-ACTIVE-02), Ibaraki S1 (B9-01), Hokusai S4 (B9-09) in production pack & MatchSession / session",
-    "category": "unfixed-roster",
-    "expression": "createMatchSession ( { startingServantIds : [ 'tesla' , 'ibaraki' , 'hokusai' , 'oberon' , 'euryale' , 'stheno' , 'ozymandias' ] . map ( s => `servant.${ s }` ) , humanPlayerIds : [ 'p1' , 'p2' , 'p3' , 'p4' , 'p5' , 'p6' , 'p7' ] , seed : 20261201 , } )",
-    "count": 1,
-    "baselineLine": 92
-  },
-  {
-    "file": "packages/rules/tests/regression/b-production-ability-only-and-passive-fix.test.ts",
-    "scope": "B-line production fix: 8 ability_only cards + Billy S1 & Barghest S1 passive requiresSourceState removal / allows Billy S1 from the skill zone only when an actually played Billy skill can be closed / session",
-    "category": "unfixed-roster",
-    "expression": "createMatchSession ( { startingServantIds : [ 'billy' , 'achilles' , 'hokusai' , 'ibaraki' , 'ozymandias' , 'suzuka' , 'xiangyu' ] . map ( s => `servant.${ s }` ) , humanPlayerIds : [ 'p1' , 'p2' , 'p3' , 'p4' , 'p5' , 'p6' , 'p7' ] , seed : 20261201 , } )",
-    "count": 1,
-    "baselineLine": 70
-  },
-  {
     "file": "packages/rules/tests/regression/b-production-ability-only-and-passive-fix.test.ts",
     "scope": "B-line production fix: 8 ability_only cards + Billy S1 & Barghest S1 passive requiresSourceState removal / compiles all 8 ability_only cards into production pack and rejects normal attack staging in MatchSession / session",
     "category": "unfixed-roster",
@@ -2838,14 +2822,6 @@
     "expression": "new MatchSession ( { humanPlayerId : 'p1' , humanPlayerIds : [ 'p1' , 'p2' ] } )",
     "count": 1,
     "baselineLine": 140
-  },
-  {
-    "file": "packages/rules/tests/regression/interaction-room-boundary.test.ts",
-    "scope": "setupHub",
-    "category": "unfixed-roster",
-    "expression": "hub . createRoom ( { roomId , hostClientId , hostName : 'Interaction Host' , seed : 20260914 } )",
-    "count": 1,
-    "baselineLine": 15
   },
   {
     "file": "packages/rules/tests/regression/kiritsugu-opening-replacement.test.ts",
@@ -4534,14 +4510,6 @@
     "expression": "rules . createMatchSession ( { humanPlayerId : 'p1' , humanPlayerIds : [ 'p1' , 'p2' ] , restorePackKind : 'trusted_authoring_fixture' } )",
     "count": 1,
     "baselineLine": 167
-  },
-  {
-    "file": "packages/rules/tests/regression/runtime-xiangyu-reaction.test.ts",
-    "scope": "setup / session",
-    "category": "unfixed-roster",
-    "expression": "rules . createMatchSession ( { seed : 20261120 , humanPlayerIds : [ 'p1' , 'p2' ] , restorePackKind : 'trusted_authoring_fixture' } )",
-    "count": 1,
-    "baselineLine": 16
   },
   {
     "file": "packages/rules/tests/regression/safe-undo-and-cancel-decision.test.ts",

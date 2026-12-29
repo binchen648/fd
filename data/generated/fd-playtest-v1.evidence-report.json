@@ -2,7 +2,7 @@
   "schemaVersion": "fd-playtest-evidence-report-v1",
   "packId": "fd-playtest-v1",
   "summary": {
-    "masters": 41,
+    "masters": 43,
     "servants": 107,
     "events": 80,
     "blockingIssues": 0
@@ -3200,6 +3200,72 @@
       ]
     },
     {
+      "entityId": "master.jinako",
+      "displayName": "吉娜可·加里吉利",
+      "entityKind": "master",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/吉娜可·加里吉利.htm",
+      "imagePath": "apps/client/public/assets/fd/real/chm-used/masters/master-jinako/00.png",
+      "imageIndex": 0,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "master.jinako.command-spell",
+      "displayName": "令咒",
+      "entityKind": "command_spell",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/吉娜可·加里吉利.htm",
+      "imagePath": "apps/client/public/assets/fd/real/chm-used/masters/master-jinako/02.png",
+      "imageIndex": 3,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "master.jinako.overview",
+      "displayName": "吉娜可·加里吉利",
+      "entityKind": "master_overview",
+      "capabilityStatus": "FULL",
+      "htmPath": "chm-extract/吉娜可·加里吉利.htm",
+      "imagePath": "apps/client/public/assets/fd/real/chm-used/masters/master-jinako/00.png",
+      "imageIndex": 0,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "master.jinako.skill.ascension",
+      "displayName": "中场休息",
+      "entityKind": "master_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/吉娜可·加里吉利.htm",
+      "imagePath": "apps/client/public/assets/fd/real/chm-used/masters/master-jinako/03.png",
+      "imageIndex": 4,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "master.jinako.skill.s1",
+      "displayName": "吉娜可·加里吉利",
+      "entityKind": "master_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/吉娜可·加里吉利.htm",
+      "imagePath": "apps/client/public/assets/fd/real/chm-used/masters/master-jinako/00.png",
+      "imageIndex": 1,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "master.jinako.skill.s2",
+      "displayName": "作弊代码转换",
+      "entityKind": "master_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/吉娜可·加里吉利.htm",
+      "imagePath": "apps/client/public/assets/fd/real/chm-used/masters/master-jinako/01.png",
+      "imageIndex": 2,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
       "entityId": "master.kayneth",
       "displayName": "肯尼斯·阿其波卢德",
       "entityKind": "master",
@@ -3916,6 +3982,72 @@
       "issueCodes": [
         "SOURCE_ASSET_UNVERIFIED"
       ]
+    },
+    {
+      "entityId": "master.roche",
+      "displayName": "罗榭·弗雷因",
+      "entityKind": "master",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/罗榭·弗雷因.htm",
+      "imagePath": "apps/client/public/assets/fd/real/chm-used/masters/master-roche/00.png",
+      "imageIndex": 0,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "master.roche.overview",
+      "displayName": "罗榭·弗雷因",
+      "entityKind": "master_overview",
+      "capabilityStatus": "FULL",
+      "htmPath": "chm-extract/罗榭·弗雷因.htm",
+      "imagePath": "apps/client/public/assets/fd/real/chm-used/masters/master-roche/00.png",
+      "imageIndex": 0,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "master.roche.skill.ascension",
+      "displayName": "崇高牺牲",
+      "entityKind": "master_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/罗榭·弗雷因.htm",
+      "imagePath": "apps/client/public/assets/fd/real/chm-used/masters/master-roche/03.png",
+      "imageIndex": 4,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "master.roche.skill.s1",
+      "displayName": "天真",
+      "entityKind": "master_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/罗榭·弗雷因.htm",
+      "imagePath": "apps/client/public/assets/fd/real/chm-used/masters/master-roche/00.png",
+      "imageIndex": 1,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "master.roche.skill.s1a",
+      "displayName": "巨测指导",
+      "entityKind": "master_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/罗榭·弗雷因.htm",
+      "imagePath": "apps/client/public/assets/fd/real/chm-used/masters/master-roche/01.png",
+      "imageIndex": 2,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "master.roche.skill.s2",
+      "displayName": "变节",
+      "entityKind": "generated",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/罗榭·弗雷因.htm",
+      "imagePath": "apps/client/public/assets/fd/real/chm-used/masters/master-roche/03.png",
+      "imageIndex": 3,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
     },
     {
       "entityId": "master.ryuunosuke",

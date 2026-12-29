@@ -1,6 +1,10 @@
+import { SHUTEN_DECK_EFFECT, isShutenDeckFraction } from './shuten-deck-fraction-contract';
+export { SHUTEN_DECK_EFFECT, SHUTEN_SOURCE, isShutenDeckFraction } from './shuten-deck-fraction-contract';
 import { TWELVE_LABORS_EFFECT, isTwelveLaborsCandidate, isTwelveLaborsAbility } from './twelve-labors';
+import {acceptsRocheAscension,containsRocheAscensionNode,ROCHE_ASCENSION_EFFECT} from './roche-ascension-contract';
 import { EVENT_POOL_LOSS_EFFECT, containsEventPoolLossNode, isEventPoolLossAbility } from './event-pool-loss-contract';
 import { isRomulusCapabilityCandidate, isRomulusCapability } from './romulus-contract';
+import { JINAKO_CONVERSION_CARD,JINAKO_CONVERSION_RULE,isJinakoConversionCandidate,isJinakoConversionAbility,JINAKO_ASCENSION_CARD,JINAKO_SKIP_EFFECT,JINAKO_RETAIN_RULE,isJinakoAscensionCandidate,isJinakoAscensionAbility } from './jinako-basic-conversion';
 import { isTokiomiBurnCandidate, validTokiomiBurnAbility, TOKIOMI_BURN_AWARD, TOKIOMI_BURN_UPGRADE } from './tokiomi-burn-contracts';
 import { isPublicToolCandidate, publicToolOperation } from './tokiomi-contracts';
 import { SOUL_CRUSH_EFFECT, containsSoulCrush, isAcceptedCielSoulCrush } from './ciel-soul-crush';
@@ -9,7 +13,12 @@ import {CIEL_DOCTRINE,CIEL_DOCTRINE_CARD,CIEL_DOCTRINE_MARKER,isCielDoctrine} fr
 import { CIEL_ASCENSION, CIEL_STRENGTH_MARKER, CIEL_STRENGTH_TRAITS, isCielStrengthTraits } from './ciel-ascension-capability';
 import { isOpeningDeckProvisionCandidate, isOpeningDeckProvisionForSource } from './kuzuki-contracts';
 import { KUZUKI_ASC, KUZUKI_GRANT, KUZUKI_PURGE, KUZUKI_QUICK, KUZUKI_SNAKE, isKuzukiHandGrantCandidate, isKuzukiHandGrant, isKuzukiGrantPolicy, isKuzukiPurge, isKuzukiQuick, isKuzukiProviderCondition } from './kuzuki-contracts';
+import {PARTICIPANT_DISPUTE_EFFECT,participantDisputeProducer} from './participant-dispute-contract';
+import {DRAW_BONUS,drawBonusShape} from './master-deck-draw-bonus-contract';
+import { JINAKO_MASTER,JINAKO_POWER_SOURCE,JINAKO_POWER_RULE,JINAKO_DEPARTURE_RULE, isJinakoPowerCandidate, isJinakoPrintedPower,isJinakoPrintedDeparture } from './jinako-opening-power';
 import { node, nodes, str } from './authoring-value-readers';
+import { SHIFT_REFILL,LIVE_PUBLIC_HAND,shiftedRefillShape } from './deferred-refill-contract';
+import type { AuthoringAbility as ShiftedRefillAbility } from './types';
 import { isNativeSkillSourceEligibility, validNativeSkillSourceEligibility } from './native-skill-source-policy';
 import {gravityNpActions,acceptsGravityNp} from './uolga-gravity-np';
 import { isRinGemAbility, rinGemDirective } from './rin-gem';
@@ -762,18 +771,6 @@ export function isShutenBanquetAbility(a:AuthoringAbility,id:string):boolean {
   return a.id==='sc-shuten-1.round-cleanup' && a.kind==='forced_trigger' && a.activation.trigger==='round_end' &&
     a.activation.requiresSourceState==='active' && !a.targets.length && a.effects.length===1 && e?.type===SHUTEN_RETURN && Object.keys(e).length===1;
 }
-export const SHUTEN_DECK_EFFECT='remove_top_starting_deck_fraction_and_defeat_if_empty';
-export const SHUTEN_SOURCE='servant.shuten.skill.sc-shuten-3';
-export function isShutenDeckFraction(a:AuthoringAbility,id:string):boolean {
-  const t=a.targets[0],e=a.effects[0],c=node(t?.count);
-  return id===SHUTEN_SOURCE && a.id==='sc-shuten-3.bone-collector' && a.kind==='phase_action' &&
-    a.activation.phase==='combat' && a.activation.opens==='controller_combat_action_window' &&
-    a.activation.requiresSourceState==='active' && Object.keys(a.activation).length===3 &&
-    a.execution.mode==='automatic' && ![a.cost,a.conditions,a.creates,a.ruleModifiers].some(x=>x.length) &&
-    a.targets.length===1 && t?.type==='player' && t.selector==='engaged_opponents' && t.id==='engaged-opponent' &&
-    c.min===1 && c.max===1 && Object.keys(c).length===2 && Object.keys(t).length===4 &&
-    a.effects.length===1 && e?.type===SHUTEN_DECK_EFFECT && e.target==='engaged-opponent' && Object.keys(e).length===2;
-}
 export const NERO_ORDER='schedule_round_turn_order_position';
 export const NERO_ORDER_SOURCE='servant.nero.skill.sc-nero-3';
 export function isNeroPreparationOrder(a:AuthoringAbility, cardId:string):boolean {
@@ -1046,14 +1043,14 @@ OPPONENT_CARD_ZONE_PROTECTION,
   AUTOMATIC_RECYCLE_KEEP_GAIN_COUNTER_EFFECT, SPEND_COUNTER_IGNORE_BATTLE_LOSS_EFFECT,
   DISCARD_BASIC_REPLAY_COUNTER_EFFECT, PHYSICAL_CARD_REPLAY_GROWTH_EFFECT,
   SAME_LOCATION_MANA_SPEND_REWARD_EFFECT, SELF_MANA_OVERFLOW_POWER_CLOSE_EFFECT, OPPONENT_MANA_OVERFLOW_DEFEAT_EFFECT, LOSE_ALL_MANA_ROUND_POWER_EFFECT, GRANT_SAME_LOCATION_OPPONENTS_MANA_EFFECT,
-  UNCLAIMED_TERRAIN, TERRAIN_UPKEEP, MASTER_ASCENSION_UNLOCK_EFFECT, SAKURA_CHALICE_MARKER, SAKURA_CORROSION_MARKER, MAIYA_DESSERT_EFFECT, SHINJI_GRAIL_MARKER, CIEL_DOCTRINE_MARKER, CIEL_STRENGTH_MARKER, NAMED_OPTIONAL_ATTACK, 'battery_access_marker', 'battery_workshop_available', 'battery_commit_use',
+  UNCLAIMED_TERRAIN, TERRAIN_UPKEEP, MASTER_ASCENSION_UNLOCK_EFFECT, SAKURA_CHALICE_MARKER, SAKURA_CORROSION_MARKER, MAIYA_DESSERT_EFFECT, ROCHE_ASCENSION_EFFECT, SHINJI_GRAIL_MARKER, CIEL_DOCTRINE_MARKER, CIEL_STRENGTH_MARKER, NAMED_OPTIONAL_ATTACK, 'battery_access_marker', 'battery_workshop_available', 'battery_commit_use',
   'apply_defeat_status', 'flip_tengen_face', 'set_first_release_marker_face', 'claim_unowned_wheel', 'store_card_value', 'close_cards', 'copy_temporary_attack', 'create_temporary_attack',
   'replace_phase_abilities', 'schedule_at_player_action_end',
   'play_card_group',
   'merge_current_location_with_moon', 'localize_moon_event_until_battle_end', 'resolve_slot_discards', 'exchange_local_moon_events', 'repeat_committed_attack_ability', 'exchange_if_higher_current_power', 'allow_own_action_abilities_in_combat', 'departure_attack_or_defeat', 'penalize_effect_defeat', 'remember_attack_at_power_settlement', 'choose_baji_jin', 'activate_baji_until_defeat', 'toggle_baji_or_expire_peak', 'arm_ceil_half_power_defeat', 'cap_battle_attacks', 'each_player_preserves_attack', 'zero_unmatched_basic_attribute_attacks', 'play_shown_matching_basics_then_close', 'reveal_hands', 'play_revealed_card', 'close_active_controlled_card', 'schedule_round_bonus',
   'controller_alone_at_battlefield', 'claim_and_discard_location_events', 'any_enabled_location',
   'skill_zone_mana_at_least', 'played_with_basic_attack', 'draw_cards', 'play_selected_cards', 'base_power_at_most',
-  'reveal_information', 'set_zone_visibility', 'look_at_deck_top', 'move_card', 'move_all_remaining', AMAKUSA_BORROW_EFFECT,
+  PARTICIPANT_DISPUTE_EFFECT,DRAW_BONUS,SHIFT_REFILL,LIVE_PUBLIC_HAND,'reveal_information', 'set_zone_visibility', 'look_at_deck_top', 'move_card', 'move_all_remaining', AMAKUSA_BORROW_EFFECT,
   'controlled_by_battle_participant', 'exchange_cards_to_hands',
   'shuffle_zone_into_deck', 'shuffle_deck', 'shuffle_matching_discard_into_deck', 'additional_discard_play_cost', 'adjust_mana', 'adjust_victory_points', 'move_player', 'branch',
   'create_card', 'pay_mana', ...fixedResourceCostTypes, 'move_source_card', 'integer', 'lte', 'gt', 'exists_target', 'played_this_round',
@@ -1082,7 +1079,7 @@ OPPONENT_CARD_ZONE_PROTECTION,
   'create_modifier', 'current_mana_cost_at_least', 'attribute_bonus', 'not_location_kind', 'location_kind', 'power_bonus', 'terrain_bonus', 'card_not_on_board', 'card_on_controller_battlefield', 'not_card_id',
   // Master authoring adapters
   'battle_wither_apply_to_winners', 'battle_wither_steal_from_participants', 'wither_pain_stake_action', 'modify_mana_storage_cap', 'record_master_directive', 'adjust_command_seals', 'set_mana', 'create_independent_deck',
-  'draw_from_independent_deck', 'activate_card_by_id', 'replace_card_in_deck', 'return_card_by_definition',
+  'draw_from_independent_deck', 'activate_card_by_id', 'replace_card_in_deck', 'return_card_by_definition', JINAKO_SKIP_EFFECT,
   'movement_rule_override', 'deployment_rule_override', 'play_source_card',
 
   'attach_card_to_player_attack', 'append_only_rule', 'transfer_vp_to_owner',
@@ -2188,7 +2185,7 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
         issue(path, 'Invalid opponent card-zone protection modifier', abilityId);
       }
       const commanderNode = containsCommanderLifecyclePrivilegedNode({ type: n.type }) || isDefinitionSetActiveCardCountAtLeastCondition(n);
-      for (const key of Object.keys(n)) if (!mechanicKeys.has(key) &&
+      for (const key of Object.keys(n)) if (!mechanicKeys.has(key) && !(n.type===PARTICIPANT_DISPUTE_EFFECT&&['minimumHandCount','victoryPointLoss','sealPayment'].includes(key)) &&
           !(n.type===TOKIOMI_BURN_UPGRADE&&['costBonus','powerBonus','penaltyPerMark','removeManaCost'].includes(key)) && !(key === 'cards' && n.type === 'seed_attached_supply') &&
           !isBeastSourcingType(n) && !(['source_bound_definition_persistence_override','logical_day_definition_play_override'].includes(str(n.type)) &&
             ['targetDefinitionId','cycleKey','day','requirementType','requirementValue','ignorePerGamePlayLimit','grantResidual'].includes(key)) &&
@@ -2769,6 +2766,13 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
             node(producer.to).zone !== 'discard' || node(producer.to).owner !== 'controller' || producer.excluding !== undefined) {
           issue(path, 'Source attributes require same-ability actual own-hand discard binding', abilityId);
         }
+      }
+      if(n.type===PARTICIPANT_DISPUTE_EFFECT){const a=nodes(raw.abilities).find(x=>x.id===abilityId);if(!participantDisputeProducer(a as unknown as ShiftedRefillAbility|undefined)||String(raw.cardType)!=='master_deck_card')issue(path,'Exact participant dispute producer required',abilityId);}
+      if(n.type===DRAW_BONUS){const a=nodes(raw.abilities).find(x=>x.id===abilityId);if(!drawBonusShape(a as unknown as ShiftedRefillAbility|undefined)||String(raw.cardType)!=='master_deck_card')issue(path,'Exact owned deck draw bonus shape required',abilityId);}
+      if(n.type===SHIFT_REFILL||n.type===LIVE_PUBLIC_HAND){
+        const a=nodes(raw.abilities).find(x=>x.id===abilityId);
+        if(!shiftedRefillShape(a as unknown as ShiftedRefillAbility|undefined) || JSON.stringify([raw.cardType,node(raw.playTiming).mode])!==JSON.stringify(['master_skill','ability_only']))
+          issue(path,'Native deferred refill requires its exact paired passive shape',abilityId);
       }
       if (n.type === 'set_zone_visibility') {
         const ability = nodes(raw.abilities).find(candidate => candidate.id === abilityId);
@@ -3354,7 +3358,7 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
           ((m.operation==='multiply' && m.value===2 && baseFilter?.type==='highest_printed_attack_power_in_battlefield' && Object.keys(baseFilter).length===1) ||
            (m.operation==='set' && m.value===1 && baseFilter?.type==='base_attack_power_in' && Object.keys(baseFilter).length===2 &&
              Array.isArray(baseFilter.value) && baseFilter.value.length===2 && baseFilter.value[0]===4 && baseFilter.value[1]===5));
-        const ruleSupported = isNeutralEventBase || (isSoloPlayRule(m) && soloPlay) || (isDefeatIgnoreRule(m) && defeatIgnore) || (ruleModifierRules as readonly string[]).includes(str(m.rule)) || ['attack.currentPower', 'card.currentPower', 'effect_prevention', 'battlefield', 'terrain_and_external_effects', 'use_skill_card', 'play_card_attribute', 'enter_or_leave_current_battlefield', 'terrain_and_external_effects_for_controller_and_opponents', 'terrain_and_external_servant_or_npc_effects', 'situation_restrictions', 'situation_play_forbid', 'skill_zone_mana_requirement', 'skill_zone_mana_at_least', 'netherworld_protection'].includes(str(m.rule)) ||
+        const ruleSupported = isNeutralEventBase || (isSoloPlayRule(m) && soloPlay) || (isDefeatIgnoreRule(m) && defeatIgnore) || (ruleModifierRules as readonly string[]).includes(str(m.rule)) || (m.rule===JINAKO_POWER_RULE||m.rule===JINAKO_DEPARTURE_RULE||m.rule===JINAKO_CONVERSION_RULE||m.rule===JINAKO_RETAIN_RULE) || ['attack.currentPower', 'card.currentPower', 'effect_prevention', 'battlefield', 'terrain_and_external_effects', 'use_skill_card', 'play_card_attribute', 'enter_or_leave_current_battlefield', 'terrain_and_external_effects_for_controller_and_opponents', 'terrain_and_external_servant_or_npc_effects', 'situation_restrictions', 'situation_play_forbid', 'skill_zone_mana_requirement', 'skill_zone_mana_at_least', 'netherworld_protection'].includes(str(m.rule)) ||
           (acceptedRewardModifier && m.rule === 'combat_reward_distribution') ||
           (acceptedImperialBearing && m.rule === EVENT_REWARD_COMPONENT_RULE) ||
           (acceptedDeckBottomInspection && m.rule === PLAYER_DECK_BOTTOM_RULE) ||
@@ -3642,6 +3646,13 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
         ruleModifiers: nodes(a.ruleModifiers), creates: nodes(a.creates), lifecycle,
         responseWindow: { ...response, order: 'turn_order', passBehavior: 'decline_this_window' },
         limit, visibility: node(a.visibility), execution: { mode: mode as ExecutionMode, allowedOperations: allowed } };
+      if ((cardId===JINAKO_POWER_SOURCE||isJinakoPowerCandidate(candidateAbility)) && (!(isJinakoPrintedPower(candidateAbility,cardId)||isJinakoPrintedDeparture(candidateAbility,cardId))||
+          !abilityOnly||node(raw.owner).type!=='master'||node(raw.owner).id!==JINAKO_MASTER))
+        issue('jinakoOpeningPower.gateway','Invalid exact Jinako printed opening power contract',id);
+      if ((cardId===JINAKO_CONVERSION_CARD||isJinakoConversionCandidate(candidateAbility)) && (!isJinakoConversionAbility(candidateAbility,cardId)||
+          !abilityOnly||node(raw.owner).type!=='master'||node(raw.owner).id!==JINAKO_MASTER)) issue('jinakoConversion.gateway','Invalid exact Jinako conversion contract',id);
+      if ((cardId===JINAKO_ASCENSION_CARD||isJinakoAscensionCandidate(candidateAbility)) && (!isJinakoAscensionAbility(candidateAbility,cardId)||
+          !abilityOnly||node(raw.owner).type!=='master'||node(raw.owner).id!==JINAKO_MASTER)) issue('jinakoAscension.gateway','Invalid exact Jinako ascension contract',id);
       if (isTokiomiBurnCandidate(candidateAbility) && !validTokiomiBurnAbility(candidateAbility,cardId))
         issue('effects', 'Invalid exact Tokiomi Burn source or ability', id);
       if (isPublicToolCandidate(candidateAbility) && !publicToolOperation(candidateAbility,cardId))
@@ -3716,6 +3727,7 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
         if(!shape||!(cup||corrosion))issue('sakura.gateway','Only the exact native Sakura authority can use these effects',id);
       }
       if(containsMaiyaDessertNode(candidateAbility)&&!acceptsMaiyaDessert(cardId,candidateAbility)) issue('maiyaDessert.gateway','Unsupported Dessert Fanatic source or trigger',id);
+      if(containsRocheAscensionNode(candidateAbility)&&!acceptsRocheAscension(cardId,candidateAbility)) issue('rocheAscension.gateway','Unsupported Sublime Sacrifice source or trigger',id);
       if (candidateAbility.effects.some(isShinjiGrailMarker) &&
           (str(root.id) !== 'master.shinji' || raw.initialPlacement !== 'outside_game' ||
            str(raw.cardType) !== 'master_skill' || !isShinjiGrailAbility(candidateAbility, cardId)))

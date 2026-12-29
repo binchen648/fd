@@ -24,6 +24,29 @@ export function selectAffected(paths, files, fast, assets) {
   return { client, server, tests: [...selected] };
 }
 
+export const AFFECTED_LANES = ['root-1', 'root-2', 'root-3', 'root-4', 'client-1', 'client-2', 'server'];
+
+// All lanes consume the same unchanged selection. Only the execution schedule
+// differs. Preserve the unsplit local entry point and never pass empty filters.
+export function affectedInvocations(plan, lane = 'all') {
+  if (lane !== 'all' && !AFFECTED_LANES.includes(lane)) throw new Error('Unknown affected lane: ' + lane);
+  const result = [];
+  if (lane === 'all' || lane.startsWith('root-')) {
+    const tests = lane === 'all' ? plan.tests : [...plan.tests].sort().filter((_, index) =>
+      index % 4 === Number(lane.slice(5)) - 1);
+    if (tests.length) result.push({ dir: '', args: tests });
+  }
+  if (plan.client && (lane === 'all' || lane.startsWith('client-'))) {
+    const args = ['--minWorkers=1', '--maxWorkers=2'];
+    if (lane !== 'all') args.push('--shard=' + lane.slice(7) + '/2');
+    result.push({ dir: 'apps/client', args });
+  }
+  if (plan.server && (lane === 'all' || lane === 'server')) {
+    result.push({ dir: 'apps/server', args: ['--exclude', 'src/*full-match.test.ts', '--exclude', 'src/full-seven-player-match.test.ts'] });
+  }
+  return result;
+}
+
 export function runAffected({ root, cli, fast, assets, collect }) {
   const base = process.env.BASE_SHA;
   if (!/^[a-f0-9]{40}$/.test(base)) throw new Error('Expected BASE_SHA from the push or PR event');
@@ -32,11 +55,10 @@ export function runAffected({ root, cli, fast, assets, collect }) {
     git('diff', '--name-only', '--no-renames', '-z', base, 'HEAD')).split('\0').filter(Boolean);
   const plan = selectAffected(paths, collect([]).values(), fast, assets);
   console.log('Affected tests', plan);
-  function run(dir, args) {
+  const lane = process.env.AFFECTED_LANE ?? 'all';
+  const invocations = affectedInvocations(plan, lane);
+  console.log('Affected lane', lane, invocations);
+  for (const { dir, args } of invocations) {
     execFileSync(process.execPath, [cli, 'run', ...args], { cwd: root + dir, stdio: 'inherit' });
   }
-  // Empty filters would run the entire root suite.
-  if (plan.tests.length) run('', plan.tests);
-  if (plan.client) run('apps/client', ['--minWorkers=1', '--maxWorkers=2']);
-  if (plan.server) run('apps/server', ['--exclude', 'src/*full-match.test.ts', '--exclude', 'src/full-seven-player-match.test.ts']);
 }

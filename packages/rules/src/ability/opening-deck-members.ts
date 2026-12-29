@@ -130,3 +130,44 @@ export function selectableOpeningDeckMembers(state: GameState, actorId: string):
     (c.zone === 'deck' || c.zone === 'discard')).map(c => c.instanceId));
   return ledger.membersByPlayer[actorId]!.filter(id => selectable.has(id));
 }
+
+/** Canonical native starter member identity. Shared by construction, restore
+ * and the historical read; do not infer definition from a mutable instance. */
+export function nativeStarterDeckMemberId(playerId:string,definitionId:string,copy:number):string {
+  return `${playerId}-${definitionId}-${copy}`;
+}
+export function nativeStarterDeckMembers(state:GameState,playerId:string,servantId:string):Record<string,string>|undefined {
+  const pack=state.abilityRuntime?.pack as import('./executable-card-pack').ExecutableCardPack|undefined;
+  const deck=pack?.decks?.[servantId];
+  if(!pack?.contentIdentity||pack.schemaVersion!=='fd-executable-card-pack-v1'||pack.characters?.[servantId]?.kind!=='servant'||
+      !Array.isArray(deck)||!deck.length||deck.some(id=>typeof id!=='string'||!pack.cards[id])) return;
+  const copies=new Map<string,number>(), members:Record<string,string>=Object.create(null);
+  for(const def of deck) {
+    const copy=(copies.get(def)??0)+1; copies.set(def,copy);
+    members[nativeStarterDeckMemberId(playerId,def,copy)]=def;
+  }
+  return members;
+}
+ /** Match one exact canonical starter ID template against the signed historical
+ * member row. This proves the ID pattern only, not original printed identity
+ * when a different role rewrites a member at opening. Consumers that count
+ * printed definitions must separately validate the actual opening composition. */
+export function matchOpeningNativeStarterTemplate(state:GameState,playerId:string):readonly string[]|undefined {
+  const r=state.abilityRuntime, ledger=r?.openingDeckMembership;
+  if(ledger?.status!=='finalized'||!validateOpeningDeckMembership(state)) return;
+  const rows=ledger.membersByPlayer[playerId];
+  const pack=r!.pack as import('./executable-card-pack').ExecutableCardPack;
+  if(!rows?.length||!pack.decks) return;
+  let result:string[]|undefined;
+  for(const servantId of Object.keys(pack.decks)) {
+    const native=nativeStarterDeckMembers(state,playerId,servantId);
+    if(!native) continue;
+    const ids=Object.keys(native).sort();
+    if(ids.length!==rows.length||ids.some((id,index)=>id!==rows[index])) continue;
+    const defs=ids.map(id=>native[id]!);
+    // Different servants can share precisely the same native composition.
+    if(result!==undefined&&defs.some((def,index)=>def!==result![index])) return;
+    result=defs;
+  }
+  return result;
+}

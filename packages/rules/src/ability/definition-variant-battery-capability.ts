@@ -1,3 +1,4 @@
+import {effectiveCardDefinition} from './temporary-attacks';
 import type { GameState } from '../schema/game';
 import { getEffectiveCardAttributes } from "./card-instance-state";
 import { cardMatchesSourceAttribute } from './color-token';
@@ -85,10 +86,10 @@ export function validThunder(s:GameState):boolean{
 export function thunderBlocks(s:GameState,srcId:string):boolean{
  const r=s.abilityRuntime,src=s.cards.find(c=>c.instanceId===srcId);if(!r||!src)return false;
  const target=s.players.find(p=>p.id===src.controllerPlayerId&&p.status==='active');if(!target?.locationId)return false;
- const attrs=getEffectiveCardAttributes(s,srcId),def=r.pack.cards[src.definitionId];
+ const attrs=getEffectiveCardAttributes(s,srcId),def=r.cardState[srcId]?.basicAttackConversion?effectiveCardDefinition(s,srcId):r.pack.cards[src.definitionId];
  return Object.entries(r.definitionSkillVariants??{}).some(([id,v])=>{
  const c=s.cards.find(c=>c.instanceId===id);return c?.zone==='attack_area'&&r.cardState[id]?.active&&!r.cardState[id]?.faceDown&&
  s.players.some(p=>p.id===c.controllerPlayerId&&p.status==='active'&&p.locationId===target.locationId)&&
- (v.variantId==='typeless'?attrs.length===0&&def?.cardType!=='command_spell':cardMatchesSourceAttribute(s,id,attrs,v.attribute)&&(v.variantId!=='special'||src.definitionId!=='basic.luck'));
+ (v.variantId==='typeless'?attrs.length===0&&def?.cardType!=='command_spell':cardMatchesSourceAttribute(s,id,attrs,v.attribute)&&(v.variantId!=='special'||def?.id!=='basic.luck'));
  });
 }

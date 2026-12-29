@@ -98,20 +98,21 @@ function inspectableFromProjection(card: NonNullable<MatchRoomProjection['match'
   const publicFace = visible && card.publiclyVisible === true && !card.faceDown;
   const privateCard = card.ownerPlayerId === viewerId && !publicFace;
   const grantedPeek = visible && !publicFace && !privateCard;
-  const basic = visible && !temporary ? resolvePrintedAttackFace(card.definitionId!) : undefined;
+  const faceDefinitionId=visible?card.effectiveDefinitionId??card.definitionId:undefined;
+  const basic = visible && !temporary ? resolvePrintedAttackFace(faceDefinitionId!) : undefined;
   // A catalog entry can describe a definition the server already revealed. It
   // never discovers instances or supplies an identity for an opaque card.
   const published = visible && !temporary && !basic && hasMatchingCatalog
-    ? publishedFaces.get(card.definitionId!) : undefined;
+    ? publishedFaces.get(faceDefinitionId!) : undefined;
   // A matching rule-only support definition can describe an already authorized
   // entity, but cannot publish a face or replace an actual temporary attack.
   const supportFace = visible && !temporary && !published && hasMatchingCatalog
     ? (contentLibrary.rules.cards as Readonly<Record<string, {
         id: string; name: string; cardType: string; abilities: readonly { printedClause?: string }[];
-      } | undefined>>)[card.definitionId!] : undefined;
-  const support = supportFace?.id === card.definitionId && supportFace?.cardType === 'master_skill' ? supportFace : undefined;
-  const namedBasic = visible && hasMatchingCatalog && ['basic.surveil','basic.luck','basic.preparation','card.luck'].includes(card.definitionId!)
-    ? contentLibrary.rules.cards[card.definitionId as 'basic.surveil' | 'basic.luck' | 'basic.preparation' | 'card.luck'] : undefined;
+      } | undefined>>)[faceDefinitionId!] : undefined;
+  const support = supportFace?.id === faceDefinitionId && supportFace?.cardType === 'master_skill' ? supportFace : undefined;
+  const namedBasic = visible && hasMatchingCatalog && ['basic.surveil','basic.luck','basic.preparation','card.luck'].includes(faceDefinitionId!)
+    ? contentLibrary.rules.cards[faceDefinitionId as 'basic.surveil' | 'basic.luck' | 'basic.preparation' | 'card.luck'] : undefined;
   const face: InspectableCard = {
     instanceId: card.instanceId,
     definitionId: visible ? card.definitionId! : card.instanceId,

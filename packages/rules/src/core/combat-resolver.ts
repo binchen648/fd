@@ -288,7 +288,7 @@ function getEventBreakdowns(
             const environment=cardBattleEnvironment(state,battlefieldId,playerId,id,attributes);
             const trace:CardPowerStep[]=[];
             const {value:power}=calculateCardPower(state,id,environment,battlefieldId,[],trace);
-            return [{instanceId:id,definitionId:card.definitionId,attributes,power,raisedByEnvironment:trace.some(step=>
+            return [{instanceId:id,definitionId:physical.basicAttackConversion?effectiveCardDefinition(state,id)?.id??card.definitionId:card.definitionId,attributes,power,raisedByEnvironment:trace.some(step=>
               (step.stage==='situation'||step.stage==='event') && step.after>step.before)}];
           });
           const alien=state.players.find(p=>p.id===playerId)?.masterCardId===ALIEN_GOD_MASTER && registeredAlienGod(state);

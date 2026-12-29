@@ -1,7 +1,9 @@
+import type { CommittedBasicAttackConversion } from './jinako-basic-conversion';
+import type { BasicAttackConversionTarget } from './basic-attack-conversion';
 import type { NativeSkillSourceEligibility } from './native-skill-source-policy';
 import type { PendingSkillUseProtection, SkillUseIdentity, SkillUseProtection } from './skill-use-protection';
 import type { TemporaryAttack } from './temporary-attacks';
-import type { EffectDefeat } from './effect-defeat';
+import type { EffectDefeat, ParticipantEffectDefeat } from './effect-defeat';
 import type { LocationId } from '../schema/location';
 import type { PhaseName, BattlePowerSubtotals } from '../schema/game';
 import type { PublicEventSource } from '../projection/public-event-source';
@@ -284,10 +286,16 @@ export interface PendingOpponentCloseToOne {
   battlefieldId: string; qualifyingCardIds: string[]; qualifyingCardOwners: Record<string, PlayerId>;
   remainingDecisionPlayerIds: PlayerId[];
 }
+export interface ParticipantDisputeInteractionMetadata {
+  kind:'participant_dispute_v1';template:'target';visibility:'owner_only';cancelPolicy:'forbidden';
+  sourceCardInstanceId:string;abilityId:string;createdRevision:number;continuationRef:string;
+  controllerId:PlayerId;episodeId:string;cohort:string[];drawChain?: {chain:string;baseRequested:number;drawingPlayerId?:string;operation?:'hidden_attack_join'|'repeat_matching_basic'|'restricted_pool'|'battle_close_draw';parentTransactionId?:string};
+  constraints:{kind:'target';targetKind:'choice';min:1;max:1;distinct:true};
+}
 export interface AutomaticRecycleKeepInteractionMetadata {
   kind: 'automatic_recycle_keep_v1'; template: 'target'; visibility: 'owner_only'; cancelPolicy: 'forbidden';
   sourceCardInstanceId: string; abilityId: string; createdRevision: number; continuationRef: string;
-  controllerId: PlayerId; counterKey: string; candidateIds: string[]; keepMax: 3; gain: 1; remainingDraws: number;
+  controllerId: PlayerId; counterKey: string; candidateIds: string[]; keepMax: 3; gain: 1; remainingDraws: number; drawChain?: {chain:string;baseRequested:number;drawingPlayerId?:string;operation?:'hidden_attack_join'|'repeat_matching_basic'|'restricted_pool'|'battle_close_draw';parentTransactionId?:string};
   constraints: { kind: 'target'; targetKind: 'card'; min: 0; max: number; distinct: true };
 }
 export interface CounterSpendChoiceInteractionMetadata {
@@ -423,7 +431,7 @@ export interface WitherPainStakeInteractionMetadata {
   constraints: { kind: 'target'; targetKind: 'choice'; min: 1; max: 1; distinct: true };
 }
 export type PendingInteractionMetadata = WitherPainStakeInteractionMetadata | BoundOpponentRoundRuleInteractionMetadata |
-  AutomaticRecycleKeepInteractionMetadata | CounterSpendChoiceInteractionMetadata | DiscardBasicReplayChoiceInteractionMetadata |
+  ParticipantDisputeInteractionMetadata | AutomaticRecycleKeepInteractionMetadata | CounterSpendChoiceInteractionMetadata | DiscardBasicReplayChoiceInteractionMetadata |
   PrivateOptionalHandPlayInteractionMetadata | AlterEgoAttributeChoiceInteractionMetadata | SameBattlefieldPrivateHandReturnInteractionMetadata |
   RulerSealMoveInteractionMetadata | RulerSealFreePlayInteractionMetadata | CombatOpponentPowerVpRewardInteractionMetadata |
   OpponentCloseToOneInteractionMetadata | BattlefieldAttackOfferChoiceInteractionMetadata |
@@ -435,10 +443,13 @@ export interface SharedAttackPaymentReceipt {
   cost: number;
   payerId: string | null;
 }
+export interface EffectPlayChoiceReceipt { cardInstanceId:string; mode:'original'|BasicAttackConversionTarget }
 export interface SharedAttackPaymentContinuation {
   command: AbilityCommand;
   previousDecision?: PendingDecision;
   receipts: SharedAttackPaymentReceipt[];
+  /** Optional mode choices for an explicitly selected hand attack, replayed independently from payment. */
+  effectPlayChoices?: EffectPlayChoiceReceipt[];
   /** Only present for a server-authored entry continuation, when the chooser can differ from the command actor. */
   amakusaEntryActorId?: PlayerId;
 }
@@ -524,6 +535,7 @@ export interface SafeEvent {
   attribute?: string;
 }
 export interface CardRuntimeState {
+  basicAttackConversion?: CommittedBasicAttackConversion;
   /** Exact declaration bound to a physical definition-driven skill play. */
   declaredAttribute?: string;
   /** False while an accepted rewrite keeps that declaration secret until combat. */
@@ -712,9 +724,10 @@ export interface AbilityRuntime {
   pendingPreBattleDefeats?: PendingPreBattleDefeat[];
   effectDefeats?: EffectDefeat[];
   roundStartDefeatObligations?: import('./round-start-player-defeat').RoundStartDefeatObligation[];
+  participantEffectDefeats?: ParticipantEffectDefeat[];
   creationDestructionNobleUsers?: string[];
   creationDestructionOutcome?: import('./event-creation-destruction').CreationDestructionOutcome;
-  attackPlayFacts?: Array<{ instanceId: string; definitionId: string; playerId: string; round: number; faceDown: boolean; regularHand?: true; printedX?: number }>;
+  attackPlayFacts?: Array<{ instanceId: string; definitionId: string; playerId: string; round: number; faceDown: boolean; regularHand?: true; printedX?: number; effectiveDefinitionId?: BasicAttackConversionTarget; conversionRetainsOriginalAttributes?: true }>;
   /** Server-owned post-scoring battle events waiting for Trigger Gateway settlement. */
   pendingPostBattleEvents?: AbilityEvent[];
   /** In-flight trigger gateway for the existing post-scoring queue head. */
@@ -727,6 +740,8 @@ export interface AbilityRuntime {
     rules: Array<{ruleInstanceId:string; abilityId:string; controllerId:PlayerId}>;
   };
   pendingBattleStart?: { round: number; event: AbilityEvent; remaining: TriggeredAbility[] };
+  /** Already-entered battle tail; prior hooks and the scheduled draw must finish before this one event. */
+  pendingHaoriBattleEntry?: {round:number;event:AbilityEvent};
   /** FB2-47 immutable first-seen authoritative root result facts, keyed by exact result id. */
   pendingAngraVergSettlements?: EffectContext[];
   /** Physical skill instances set aside by a trusted battle win until their issuer is eliminated. */
@@ -913,8 +928,8 @@ export interface DerivedReferenceCardView {
   printedText: string;
   cardFace: RuleNode;
 }
-export interface PlayCardAction { type: 'play_card'; cardInstanceId: string; faceDown?: boolean; declaredAttribute?: string; cremationMode?: 'additional' }
-export interface StageAttackCardAction { type: 'stage_attack_card'; cardInstanceId: string; faceDown?: boolean; declaredAttribute?: string; cremationMode?: 'additional' }
+export interface PlayCardAction { type: 'play_card'; cardInstanceId: string; faceDown?: boolean; declaredAttribute?: string; cremationMode?: 'additional'; basicAttackConversion?: BasicAttackConversionTarget }
+export interface StageAttackCardAction { type: 'stage_attack_card'; cardInstanceId: string; faceDown?: boolean; declaredAttribute?: string; cremationMode?: 'additional'; basicAttackConversion?: BasicAttackConversionTarget }
 export interface ConfirmStagedAttackAction { type: 'confirm_staged_attack' }
 export interface CancelStagedAttackAction { type: 'cancel_staged_attack' }
 export interface ActivateAbilityAction { type: 'activate_ability'; cardInstanceId: string; abilityId: string; variableCosts?: { name: string; min: number; max: number }[]; eventSource?: { locationId: string; name: string; attackInstanceId?: string } }
@@ -1033,6 +1048,8 @@ export interface ProjectedResolutionChain {
 }
 
 export interface AbilityPlayerView {
+  /** Owner-only quotes for explicitly offered native basic conversion modes. */
+  basicAttackConversionQuotes?: {cardInstanceId:string;target:BasicAttackConversionTarget;mana:number;power:number}[];
   /** Derived in MatchSession, never persisted or accepted from the client. */
   boardLocations?: import('../projection/board-locations').ProjectedBoardLocations;
   lastHandReveal?: { round: number; controllerId: PlayerId; cards: RevealedHandCard[] };
@@ -1045,7 +1062,7 @@ export interface AbilityPlayerView {
   /** Owner-only reserve; separate from ordinary command spells. */
   contestSeals?: { remaining: number; max: number };
   players: { id: PlayerId; seat: number; mana: number; manaCap: number; vp: number; pseudoVp?: number; commandSpells?: number; effectDefeated?: boolean; eliminated?: boolean; locationId?: string; totalPower?: number; masterCardId: string; handCount: number; deckCount: number; initialDeckSize?: number; servantPackage?: ServantPackage; tokens?: ProjectedToken[] }[];
-  cards: { instanceId: string; attackOrder?: number; isNoblePhantasm?: true; definitionId?: string; ownerPlayerId: PlayerId; controllerPlayerId?: PlayerId; zone: string; caulesThunderVariant?: 'strength' | 'agility' | 'magic' | 'special' | 'typeless'; masterAscension?: { name: string; printedText: string }; publiclyVisible?: boolean; currentManaCost?: number | null; cremationAdditionalManaCost?: number; currentPower?: number; powerBreakdown?: CardPowerStep[]; faceDown?: boolean; reversed?: boolean; declaredAttribute?: string; attributeOverrides?: string[]; colorTokenAttribute?: string; boardLocationId?: string; commandSpell?: { name: string; rulesText: string }; effectiveName?: string; grantedRulesText?: string; copiedSkillArtDefinitionId?: string; temporaryAttack?: {
+  cards: { instanceId: string; attackOrder?: number; isNoblePhantasm?: true; definitionId?: string; ownerPlayerId: PlayerId; controllerPlayerId?: PlayerId; zone: string; caulesThunderVariant?: 'strength' | 'agility' | 'magic' | 'special' | 'typeless'; masterAscension?: { name: string; printedText: string }; publiclyVisible?: boolean; currentManaCost?: number | null; cremationAdditionalManaCost?: number; currentPower?: number; powerBreakdown?: CardPowerStep[]; faceDown?: boolean; reversed?: boolean; declaredAttribute?: string; attributeOverrides?: string[]; colorTokenAttribute?: string; boardLocationId?: string; commandSpell?: { name: string; rulesText: string }; effectiveDefinitionId?: string; effectiveName?: string; grantedRulesText?: string; copiedSkillArtDefinitionId?: string; temporaryAttack?: {
     kind?: 'create' | 'copy';
     createdRound?: number;
     expiresAt?: 'round_end' | 'until_closed' | 'source_inactive';

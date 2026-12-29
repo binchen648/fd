@@ -1,0 +1,309 @@
+{
+  "schemaVersion": "fd-card-authoring-v1",
+  "archiveType": "master_skill_card_archive",
+  "id": "master.roche",
+  "name": "罗榭·弗雷因",
+  "class": "Master",
+  "publicInformation": {
+    "type": "master_package",
+    "initialMana": 4
+  },
+  "cards": [
+    {
+      "id": "master.roche.skill.s1",
+      "name": "天真",
+      "cardType": "master_skill",
+      "owner": {
+        "type": "master",
+        "id": "master.roche"
+      },
+      "printedText": "你的手牌保持展示，你改为于整个行动阶段开始时而不是准备阶段开始时抽牌。",
+      "cardFace": {
+        "typeLabel": "御主技能",
+        "attributes": []
+      },
+      "playTiming": {
+        "mode": "ability_only"
+      },
+      "playRequirements": [],
+      "abilities": [
+        {
+          "id": "roche.innocence",
+          "kind": "passive",
+          "printedClause": "你的手牌保持展示，你改为于整个行动阶段开始时而不是准备阶段开始时抽牌。",
+          "activation": {
+            "trigger": "while_active"
+          },
+          "conditions": [],
+          "targets": [],
+          "effects": [
+            {
+              "type": "ordinary_refill_at_global_action_start"
+            },
+            {
+              "type": "reveal_controller_hand_while_source_live"
+            }
+          ],
+          "cost": [],
+          "ruleModifiers": [],
+          "creates": [],
+          "lifecycle": {},
+          "responseWindow": {
+            "order": "turn_order",
+            "passBehavior": "decline_this_window"
+          },
+          "limit": {},
+          "visibility": {},
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        }
+      ],
+      "source": {
+        "htmPath": "chm-extract/罗榭·弗雷因.htm",
+        "imagePath": "apps/client/public/assets/fd/real/chm-used/masters/master-roche/00.png",
+        "imageIndex": 0,
+        "imageSha256": "281b069d84bef62534632d9fdce5b318246598ba2211bd2ac99c96305eb381f3",
+        "reviewedAgainstImage": true
+      }
+    },
+    {
+      "id": "master.roche.skill.s1a",
+      "name": "巨测指导",
+      "cardType": "master_skill",
+      "owner": {
+        "type": "master",
+        "id": "master.roche"
+      },
+      "printedText": "行动阶段：获得1点战果、1点魔力，2点合计威力并抽一张牌。然后将一张【变节】从游戏外洗入你的牌库。",
+      "cardFace": {
+        "typeLabel": "御主技能",
+        "attributes": []
+      },
+      "playTiming": {
+        "mode": "ability_only"
+      },
+      "playRequirements": [],
+      "abilities": [
+        {
+          "id": "roche.giant-guidance",
+          "kind": "phase_action",
+          "printedClause": "行动阶段：获得1点战果、1点魔力，2点合计威力并抽一张牌。然后将一张【变节】从游戏外洗入你的牌库。",
+          "activation": {
+            "phase": "action",
+            "opens": "controller_action_window"
+          },
+          "conditions": [],
+          "targets": [],
+          "effects": [
+            {
+              "type": "adjust_victory_points",
+              "amount": 1
+            },
+            {
+              "type": "adjust_mana",
+              "amount": 1
+            },
+            {
+              "type": "create_modifier",
+              "modifier": {
+                "type": "power_bonus",
+                "operation": "add",
+                "aggregate": "total",
+                "amount": 2,
+                "duration": "this_round",
+                "scope": {
+                  "subject": "controller"
+                }
+              }
+            },
+            {
+              "type": "draw_cards",
+              "count": 1
+            },
+            {
+              "type": "create_card",
+              "cardId": "master.roche.skill.s2",
+              "count": 1,
+              "to": {
+                "zone": "deck"
+              },
+              "then": [
+                {
+                  "type": "shuffle_deck",
+                  "owner": "controller"
+                }
+              ]
+            }
+          ],
+          "cost": [],
+          "ruleModifiers": [],
+          "creates": [],
+          "lifecycle": {},
+          "responseWindow": {
+            "order": "turn_order",
+            "passBehavior": "decline_this_window"
+          },
+          "limit": {},
+          "visibility": {},
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        }
+      ],
+      "source": {
+        "htmPath": "chm-extract/罗榭·弗雷因.htm",
+        "imagePath": "apps/client/public/assets/fd/real/chm-used/masters/master-roche/00.png",
+        "imageIndex": 0,
+        "imageSha256": "281b069d84bef62534632d9fdce5b318246598ba2211bd2ac99c96305eb381f3",
+        "reviewedAgainstImage": true
+      }
+    },
+    {
+      "id": "master.roche.skill.s2",
+      "name": "变节",
+      "cardType": "master_deck_card",
+      "owner": {
+        "type": "master",
+        "id": "master.roche"
+      },
+      "printedText": "被动：当你抽到此牌时，再抽一张牌。主从争斗-唯一/被动：当罗榭的手牌中拥有3张或更多【变节】时，他立即失去6点战果，然后他可以花费一枚令咒并将所有【变节】洗回牌堆。若他不花费，其立即【败北】并将所有【变节】弃置。",
+      "cardFace": {
+        "typeLabel": "攻击",
+        "attributes": [],
+        "cost": 2,
+        "basePower": 0
+      },
+      "playTiming": {
+        "phase": "action",
+        "window": "controller_play_card_window"
+      },
+      "playRequirements": [],
+      "abilities": [
+        {
+          "activation": {
+            "trigger": "while_active"
+          },
+          "cost": [],
+          "targets": [],
+          "limit": {},
+          "conditions": [],
+          "responseWindow": {
+            "order": "turn_order",
+            "passBehavior": "decline_this_window"
+          },
+          "visibility": {},
+          "id": "roche.betrayal.draw-bonus",
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          },
+          "creates": [],
+          "printedClause": "被动：当你抽到此牌时，再抽一张牌。",
+          "kind": "passive",
+          "effects": [
+            {
+              "type": "draw_one_more_when_self_drawn"
+            }
+          ],
+          "ruleModifiers": [],
+          "lifecycle": {}
+        },
+        {
+          "kind": "passive",
+          "limit": {},
+          "targets": [],
+          "activation": {
+            "trigger": "while_active"
+          },
+          "printedClause": "主从争斗-唯一/被动：当罗榭的手牌中拥有3张或更多【变节】时，他立即失去6点战果，然后他可以花费一枚令咒并将所有【变节】洗回牌堆。若他不花费，其立即【败北】并将所有【变节】弃置。",
+          "visibility": {},
+          "conditions": [],
+          "cost": [],
+          "responseWindow": {
+            "order": "turn_order",
+            "passBehavior": "decline_this_window"
+          },
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          },
+          "effects": [
+            {
+              "type": "participant_self_defeat_dispute",
+              "victoryPointLoss": 6,
+              "sealPayment": 1,
+              "minimumHandCount": 3
+            }
+          ],
+          "ruleModifiers": [],
+          "creates": [],
+          "lifecycle": {},
+          "id": "roche.betrayal.dispute"
+        }
+      ],
+      "source": {
+        "htmPath": "chm-extract/罗榭·弗雷因.htm",
+        "imagePath": "apps/client/public/assets/fd/real/chm-used/masters/master-roche/01.png",
+        "imageIndex": 1,
+        "imageSha256": "e5caf9f2583826ed245284d8b174fc3edfadb5f264a33a23d4c404d06cba7b95",
+        "reviewedAgainstImage": true
+      }
+    },
+    {
+      "id": "master.roche.skill.ascension",
+      "name": "崇高牺牲",
+      "cardType": "master_skill",
+      "owner": {
+        "id": "master.roche",
+        "type": "master"
+      },
+      "ascensionSkill": true,
+      "initialPlacement": "outside_game",
+      "printedText": "若你本局游戏未因【变节】败北：失去巨测指导、天真和你的所有令咒。每失去一枚令咒，【变节】获得+3威力。\n【变节】同时获得魔术属性和“此牌需追加打出”并失去主从争斗。",
+      "cardFace": {},
+      "playTiming": {
+        "mode": "ability_only"
+      },
+      "playRequirements": [],
+      "abilities": [
+        {
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          },
+          "effects": [
+            {
+              "type": "roche_ascension_transform"
+            }
+          ],
+          "id": "roche.ascension.sublime-sacrifice",
+          "printedClause": "若你本局游戏未因【变节】败北：失去巨测指导、天真和你的所有令咒。每失去一枚令咒，【变节】获得+3威力。\n【变节】同时获得魔术属性和“此牌需追加打出”并失去主从争斗。",
+          "kind": "forced_trigger",
+          "activation": {
+            "trigger": "after_master_ascension_unlocked"
+          }
+        }
+      ],
+      "source": {
+        "imageIndex": 3,
+        "reviewedAgainstImage": true,
+        "imageSha256": "1bc5371eb294ef75b4fcb6078b374526bfd8c4af3a2eb2b0d27e4bc569506a47",
+        "imagePath": "apps/client/public/assets/fd/real/chm-used/masters/master-roche/03.png",
+        "htmPath": "chm-extract/罗榭·弗雷因.htm"
+      }
+    }
+  ],
+  "sources": [
+    {
+      "id": "roche_chm_card_images",
+      "type": "chm_html",
+      "path": "chm-extract/罗榭·弗雷因.htm"
+    }
+  ],
+  "sourcePolicy": {
+    "note": "Local original-image Roche authoring candidate; not approved for publication. Real production compiler validation and ascension runtime completion pending."
+  }
+}

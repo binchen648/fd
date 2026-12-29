@@ -91,6 +91,16 @@
   },
   {
     "file": "ability/attack-entry-facts.ts",
+    "function": "isFaceUpActualAttackPlayFact",
+    "normalizedExpression": "fact . faceDown === false",
+    "category": "face-state",
+    "count": 1,
+    "baselineLine": 391,
+    "status": "verified_allow",
+    "reason": "用户裁定的共享历史出牌事实谓词：仅判定已成立的实际出牌记录是否明置，不读取当前卡态，不授予检视或发动资格。"
+  },
+  {
+    "file": "ability/attack-entry-facts.ts",
     "function": "isFaceDownPlayIntent",
     "normalizedExpression": "intent . faceDown === true",
     "category": "face-state",
@@ -170,7 +180,7 @@
     "reason": "beginCarmillaPresenceAttackPayment：既有布尔/比较读口，尚未逐条核实物理攻击态、技能区规则明置、公开权限或旧恢复语义的区分；保留精确冻结记录，不视为合法或漏洞。"
   },
   {
-    "file": "ability/carmilla-native-bloodbath.ts",
+    "file": "ability/nursery-restart-source.ts",
     "function": "exactNurseryRestartSource",
     "normalizedExpression": "d ?. cardType === 'servant_skill'",
     "category": "red-skill",
@@ -4424,7 +4434,7 @@
     "function": "dispatch",
     "normalizedExpression": "command . faceDown === true",
     "category": "face-state",
-    "count": 3,
+    "count": 2,
     "baselineLine": 25061,
     "status": "legacy_baseline",
     "reason": "dispatch：既有布尔/比较读口，尚未逐条核实物理攻击态、技能区规则明置、公开权限或旧恢复语义的区分；保留精确冻结记录，不视为合法或漏洞。"

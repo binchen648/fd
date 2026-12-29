@@ -497,9 +497,11 @@ export function projectSevenAuthoringSessionFixture(session: MatchSession, viewe
   }
 
   for (const cardState of visiblePhysicalCards) {
-    const rawCard = rawCards.get(cardState.definitionId);
-    const runtimeDefinition = state.abilityRuntime?.pack.cards[cardState.definitionId];
     const projectedCard = projectedCards.get(cardState.instanceId);
+    // Current face comes only from this viewer's authorized runtime projection; the physical original stays authoritative.
+    const faceDefinitionId=projectedCard?.definitionId ? projectedCard.effectiveDefinitionId??cardState.definitionId : cardState.definitionId;
+    const rawCard = rawCards.get(faceDefinitionId);
+    const runtimeDefinition = state.abilityRuntime?.pack.cards[faceDefinitionId];
     const face = projectedCard?.temporaryAttack;
     if (!rawCard && !runtimeDefinition && !face) continue;
     const pairing = pairings.find((candidate) => candidate.playerId === cardState.ownerPlayerId);
@@ -529,6 +531,7 @@ export function projectSevenAuthoringSessionFixture(session: MatchSession, viewe
     } else if (rawCard || runtimeDefinition) {
       cards.push({
         ...inspectableFromRaw((rawCard ?? runtimeDefinition) as ExecutableCard, cardState.instanceId, ownerLabel, visibility, !rawCard),
+        definitionId:cardState.definitionId,
         zone: cardState.zone,
         ...(projectedCard?.boardLocationId ? { boardLocationId: projectedCard.boardLocationId } : {}),
       });

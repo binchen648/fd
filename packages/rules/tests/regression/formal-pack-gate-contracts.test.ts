@@ -7,6 +7,7 @@ import { classifyCardPlay, initializeAbilityRuntime, skillCurrentlyFaceUp, ordin
 import { assertExecutableCardPack, compileExecutableCardPack } from '../../src/ability/executable-card-pack';
 import { compileLoadedPlaytestPack, loadPlaytestContentPack } from '@fd/content';
 import { hasRequiredAdditionalPlayMarker } from '../../src/ability/required-additional-play';
+import { LUCK_IDS } from '../../src/ability/andersen-story';
 import { hasTemporaryCopyTarget, temporaryCopySource } from '../../src/ability/temporary-attacks';
 import { isRedSkillCard } from '../../src/ability/skill-copy-stance';
 import { validateProductionSkillManaGates } from '../../src/ability/production-skill-mana-contract';
@@ -49,6 +50,31 @@ function matrixState(){
 }
 
 describe('Formal pack shared gate contracts (static definition/state matrix, not full playthroughs)',()=>{
+  it('counts equivalent Luck names within the same owned zone at most once per physical card',()=>{
+    const violations:string[]=[];
+    const isNode=(x:unknown):x is Record<string,unknown>=>!!x&&typeof x==='object'&&!Array.isArray(x);
+    const luckSelector=(x:unknown):boolean=>isNode(x)&&(
+      (x.type==='has_card_id'&&typeof x.cardId==='string'&&LUCK_IDS.includes(x.cardId))||
+      (x.type==='or'&&Array.isArray(x.conditions)&&x.conditions.length>0&&x.conditions.every(luckSelector)));
+    const scan=(x:unknown,definitionId:string,path:string)=>{
+      if(Array.isArray(x)){x.forEach((v,i)=>scan(v,definitionId,path+'.'+i));return;}
+      if(!isNode(x))return;
+      if(x.op==='add'&&Array.isArray(x.args)){
+        const groups=new Set<string>();
+        for(const term of x.args){
+          if(!isNode(term)||term.op!=='count_cards'||term.owner!=='controller'||typeof term.zone!=='string'||
+             !Array.isArray(term.constraints)||term.constraints.length!==1||!luckSelector(term.constraints[0]))continue;
+          const key=JSON.stringify([term.owner,term.zone]);
+          if(groups.has(key))violations.push(definitionId+':'+path+' must count same-named Luck with one count_cards and an OR selector');
+          groups.add(key);
+        }
+      }
+      for(const [key,value] of Object.entries(x))scan(value,definitionId,path+'.'+key);
+    };
+    for(const def of Object.values(pack.cards))scan(def,def.id,'');
+    expect(violations).toEqual([]);
+  });
+
   it('#857 classifies all compiled definitions against their public mode and physical destination contract',()=>{
     expect(new Set(definitions.map(c=>c.ownerId))).toEqual(owners);
     for(const def of Object.values(pack.cards)){
@@ -219,10 +245,9 @@ it('rejects malformed source eligibility declarations instead of silently droppi
 });
 
 it('qualifies a future explicitly declared original master skill slot without a per-master exception',()=>{
-  const original=masterSkills.find(def=>def.initialZone==='skill' && def.initialPlacement!=='outside_game' &&
-    def.abilities.some(a=>a.kind==='phase_action'&&a.activation.requiresSourceState===undefined&&a.execution.mode==='automatic'))!;
+  const original=masterSkills.find(def=>def.id==='master.kayneth.skill.alchemist')!;
   expect(original).toBeDefined();
-  const def=structuredClone(original), ability=def.abilities.find(a=>a.kind==='phase_action'&&a.activation.requiresSourceState===undefined&&a.execution.mode==='automatic')!;
+  const def=structuredClone(original), ability=def.abilities.find(a=>a.id==='alchemist.draw-volumen')!;
   const input=compileLoadedPlaytestPack(loadPlaytestContentPack('data/packs/fd-playtest-v1/pack.json',{workspaceRoot:process.cwd()})).library;
   const archive=input.rules.archives.find(a=>a.id===def.ownerId)!;
   const authored=archive.cards.find(c=>c.id===def.id)!.abilities.find(a=>a.id===ability.id)!;
