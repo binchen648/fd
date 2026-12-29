@@ -1,4 +1,6 @@
 import { TWELVE_LABORS_RECEIPT, isTwelveLaborsCandidate, isTwelveLaborsAbility, twelveLaborsSourceKind, twelveLaborsReceiptKey, twelveLaborsSiblingIds, validTwelveLaborsForRestore, twelveLaborsPermanentPower, recordTwelveLaborsZoneLifecycle } from './twelve-labors';
+import { EVENT_POOL_LOSS_EFFECT,isEventPoolLossAbility } from './event-pool-loss-contract';
+import { armEventPoolLoss,eventPoolLossObligations,consumeEventPoolLoss,validEventPoolLossForRestore,isEventPoolLossPendingKey,recordEventPoolLossPlayReceipt } from './event-pool-loss-obligation';
 import { ROMULUS_DISARM_ABILITY, ROMULUS_GRANT_ABILITY, ROMULUS_VICTORY_ABILITY,  ROMULUS_S1, ROMULUS_S2, isRomulusCapability, isRomulusCapabilityCandidate } from './romulus-contract';
 import { hasRome, disarmedByRomulus, establishRomulusDisarm, establishRome, pruneRomulusDisarm, allOpponentsAreRome, liveRomulusSource, observeRomulusNativeEntry, observeRomulusWinSource } from './romulus-state';
 import { TOKIOMI_FIRE, TOKIOMI_CREST_ABILITY, TOKIOMI_BURN_KEY, isTokiomiBurnCandidate, validTokiomiBurnAbility, isTokiomiFireProvision, isTokiomiBurnAward } from './tokiomi-burn-contracts';
@@ -11965,7 +11967,10 @@ function installOngoing(s: GameState, ctx: EffectContext, a: AuthoringAbility): 
       ? {installedPhase:'battle' as const}:{}),
     starts, duration, startRound: s.round.roundNumber, ...(expiresAtRound !== undefined ? { expiresAtRound } : {}),
     cleanup: str(a.lifecycle.cleanup), ruleModifiers, publicZones: [],
-    ...((copiedPower || isAlteraDiscountAbility(definition(s,ctx.sourceCardId)?.id,a) || (starts === 'next_round' && a.kind === 'phase_action'))
+    ...((copiedPower || isAlteraDiscountAbility(definition(s,ctx.sourceCardId)?.id,a) || (starts === 'next_round' && a.kind === 'phase_action') ||
+      // Declared round-long movement-edge restriction is settled, not a passive tied to an active source.
+      (a.kind === 'phase_action' && duration === 'this_round' && applicableModifiers.length > 0 &&
+        applicableModifiers.every(isAcceptedMovementForbidEdgesModifier)))
       ? {sourceMustRemainActive:false} : {}) });
 }
 function syncGillesSeaAnchors(s:GameState):void {
@@ -13961,6 +13966,7 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
       processEvent(s, { id: nextId(s, 'declare'), type: 'on_use_declared', playerId: p.id, sourceCardId: ctx.sourceCardId, playedCards: [{ instanceId: ctx.sourceCardId, controllerId: p.id, cardType: definition(s, ctx.sourceCardId)!.cardType, faceDown: effect.face === 'face_down' }] });
       const playEvent:AbilityEvent={ id: nextId(s, 'play'), type: 'on_card_played', playerId: p.id, sourceCardId: ctx.sourceCardId, playedCards: [{ instanceId: ctx.sourceCardId, controllerId: p.id, cardType: definition(s, ctx.sourceCardId)!.cardType, faceDown: effect.face === 'face_down' }] };
       recordFrankFormalPlayReceipt(s,playEvent);
+      recordEventPoolLossPlayReceipt(s,playEvent);
       processEvent(s,playEvent);
       break;
     }
@@ -14542,6 +14548,12 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
       r.abilityUsage[key]=1;
       break;
     }
+    case EVENT_POOL_LOSS_EFFECT: {
+      if(!isEventPoolLossAbility(a)||ctx.event?.type!=='on_card_played'||ctx.event.sourceCardId!==ctx.sourceCardId||
+        ctx.event.playerId!==ctx.controllerId||!armEventPoolLoss(s,ctx.sourceCardId,ctx.controllerId,ctx.abilityId,ctx.event))
+        reject('invalid_event','Effective event-pool loss needs a committed face-up source play');
+      break;
+    }
     case 'adjust_victory_points': {
       reconcileBattleWitherVictoryPoints(s);
       const burialVp = a.id === NITO_FESTIVAL_ABILITY ? nitocrisFestivalVp(s,ctx.sourceCardId,ctx.controllerId,a) : undefined;
@@ -15064,7 +15076,7 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
       const curRound = s.round.roundNumber;
       r.processedEvents = pruneProcessedRound(r.processedEvents, curRound);
       for (const [k, roundVal] of Object.entries(r.usedAbilities)) {
-        if (roundVal === curRound) delete r.usedAbilities[k];
+        if (roundVal === curRound && !isEventPoolLossPendingKey(k)) delete r.usedAbilities[k];
       }
       for (const k of Object.keys(r.abilityUsage)) {
         if (k.startsWith(`phase_action:${curRound}:`) || k.endsWith(`:round:${curRound}`) || k.includes(`:round:${curRound}:`)) {
@@ -16724,6 +16736,7 @@ function exactNumberMap(left: Record<string, number>, right: Record<string, numb
 /** Restore-time semantic/provenance gate for executable deferred AbilityRuntime state. */
 export function isDeferredAbilityRuntimeProvenanceValidForRestore(s: GameState): boolean {
   if (!validTwelveLaborsForRestore(s)) return false;
+  if(!validEventPoolLossForRestore(s))return false;
   if(!validPublicToolCommitsForRestore(s,exactRestoreValue)||!validTokiomiBurnForRestore(s,exactRestoreValue))return false;
   if(!validCielCremationStagingForRestore(s,peekStagedAttacks(s)))return false;
   if (runtime(s).ongoingEffects.some(effect => effect.alicePawn !== undefined &&
@@ -24027,6 +24040,7 @@ function rememberTrustedBattleResultSnapshot(r: AbilityRuntime, event: AbilityEv
     ...(event.battleParticipantPowers && typeof event.battleParticipantPowers === 'object' && !Array.isArray(event.battleParticipantPowers)
       ? { battleParticipantPowers: { ...event.battleParticipantPowers } } : {}),
     ...(event.battleEventPrintedVp ? { battleEventPrintedVp: [...event.battleEventPrintedVp] } : {}),
+    ...(event.battleEventEffectiveVp!==undefined?{battleEventEffectiveVp:event.battleEventEffectiveVp}:{}),
     ...(event.battleComparedPowers ? { battleComparedPowers: { ...event.battleComparedPowers } } : {}),
     winners: [...event.battleResult.winners],
     loserIds: [...event.battleResult.loserIds],
@@ -25341,6 +25355,32 @@ function processEventWithinDispatch(s: GameState, event: AbilityEvent, openingUp
   }
   if(event.type==='after_controller_wins_battle'){offerBlueMagicRewards(s,event);offerNeutralWinnerActions(s,event);}
   if(event.type==='after_battle_result_determined'){expireCoreRetentionAfterBattle(s,event);settleIdleRestBattleMana(s,event);}
+  if(event.type==='after_battle_ended'){
+    const terminal=r.pendingBattleTerminalEvent, phaseId='battle-phase:'+s.round.roundNumber;
+    if(terminal?.id===event.id && event.id===phaseId+':after_battle_ended' && terminal.battlePhaseResolutionId===phaseId){
+      const obligations=eventPoolLossObligations(s);
+      if(obligations.length){
+        const results=(terminal.resultIds??[]).map(id=>r.trustedBattleResultSnapshots?.[id]);
+        if(results.some(proof=>!proof||proof.battlePhaseResolutionId!==phaseId||
+          !Number.isSafeInteger(proof.battleEventEffectiveVp)||proof.battleEventEffectiveVp!<0))
+          reject('invalid_event','Effective event-pool loss requires complete trusted battle results');
+        for(const obligation of obligations){
+          consumeEventPoolLoss(s,obligation,event.id);
+          for(const proof of results){
+            const amount=proof!.battleEventEffectiveVp!;
+            if(!amount)continue;
+            for(const id of proof!.loserIds){
+              if(isProtectedFromOpponentEffects(s,id,obligation.actor,proof!.battlefieldId as LocationId))continue;
+              commitObservedAbilityVictoryPoints(s,{playerId:id,after:Math.max(0,player(s,id).vp-amount),
+                controllerId:obligation.actor,sourceCardId:obligation.sourceId,abilityId:obligation.abilityId,
+                triggerEventId:event.id,requestedDelta:-amount});
+            }
+          }
+        }
+      }
+    }
+  }
+
   applyIndiaCycleEvent(s,event);
   if(event.type==='after_master_ascension_unlocked'){
     if(event.playerId&&event.sourceCardId) refreshOliveSoulDrag(s,event.playerId,event.sourceCardId);
@@ -29809,12 +29849,16 @@ function playBatch(s: GameState, playerId: string, choices: BabylonPlay[], quota
       {id:nextId(s,'declare'),type:'on_use_declared',playerId,sourceCardId:c.cardInstanceId,playedCards},
       {id:nextId(s,'play'),type:'on_card_played',playerId,sourceCardId:c.cardInstanceId,playedCards},
     ]);
-    for(const pair of r.pendingCurseGuardPlayQueue)recordFrankFormalPlayReceipt(s,pair[1]!);
+    for(const pair of r.pendingCurseGuardPlayQueue){
+      recordFrankFormalPlayReceipt(s,pair[1]!);
+      recordEventPoolLossPlayReceipt(s,pair[1]!);
+    }
     drainCurseGuardPlayQueue(s);
   } else for (const c of faceUp) {
     processEvent(s, { id: nextId(s, 'declare'), type: 'on_use_declared', playerId, sourceCardId: c.cardInstanceId, playedCards });
     const playEvent:AbilityEvent={ id: nextId(s, 'play'), type: 'on_card_played', playerId, sourceCardId: c.cardInstanceId, playedCards };
     recordFrankFormalPlayReceipt(s,playEvent);
+    recordEventPoolLossPlayReceipt(s,playEvent);
     processEvent(s,playEvent);
   }
   if(afterBatch) {

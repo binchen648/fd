@@ -130,6 +130,7 @@ export interface AbilityEvent {
   /** Full final compared totals, distinct from win/loss-eligible participants. */
   battleComparedPowers?: Record<PlayerId, number>;
   battleEventPrintedVp?: number[];
+  battleEventEffectiveVp?: number;
   /** Frozen phase-terminal battle outcome facts used by exact terminal consumers. */
   battleOutcomes?: Array<{ battlefieldId: string; participantPlayerIds?: PlayerId[]; winnerPlayerIds: PlayerId[]; strongerMatchingAttackWinnerIds?: PlayerId[] }>;
   battlefieldId?: string;
@@ -587,6 +588,7 @@ export interface TrustedBattleResultSnapshot {
   battleParticipantPowers?: Record<PlayerId, number>;
   battleComparedPowers?: Record<PlayerId, number>;
   battleEventPrintedVp?: number[];
+  battleEventEffectiveVp?: number;
   winners: PlayerId[];
   loserIds: PlayerId[];
 }

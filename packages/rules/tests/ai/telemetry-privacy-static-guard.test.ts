@@ -36,7 +36,7 @@ const FORBIDDEN_ACCESSES = [
     alternative: '改用 AbilityPlayerView 与公开 MatchClientState',
   },
   {
-    pattern: /\bbattleEventPrintedVp\b/,
+    pattern: /\b(?:battleEventPrintedVp|battleEventEffectiveVp)\b/,
     reason: 'battleEventPrintedVp 为服务端私有字段，禁止采集端或策略层读取',
     alternative: '仅读取公开的 vpAdjustments 与 participantBreakdowns',
   },

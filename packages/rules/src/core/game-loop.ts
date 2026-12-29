@@ -341,6 +341,7 @@ function queuePostScoringBattleResultEvents(
         resultId,
         battleParticipantIds: participants,
         battleParticipantPowers: Object.fromEntries(result.participantBreakdowns.map((participant) => [participant.playerId, participant.effectivePower])),
+        ...(result.battleEventEffectiveVp!==undefined?{battleEventEffectiveVp:result.battleEventEffectiveVp}:{}),
         battlefieldId: result.battlefieldId,
         locationId: result.battlefieldId,
         battleResult: { winners: [...result.winnerPlayerIds], loserIds },
