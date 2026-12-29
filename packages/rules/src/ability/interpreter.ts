@@ -18,7 +18,7 @@ import { commitSituationBenefitSuppression, expireSituationBenefitSuppressions }
 import {commitOwnedMasterSkillDefinitionReturn} from './master-skill-definition-return';
 import { CIEL_STRENGTH_TRAITS, cielAscensionStrengthSource } from './ciel-ascension-capability';
 import {disputeParent,disputeAttackReturnParent,ordinaryDisputeParent,disputeCohort,disputeFamily,disputeSuffix,disputeTarget,disputeOptions,openDisputeReceipt,validDisputePending,DISPUTE_DONE,DISPUTE_PARENT_MOVE,disputeHistoryKey} from './participant-dispute';
-import {planMasterDeckBonusDraw,bonusDrawFact,DRAW_CALLBACK_FACT,nextOrdinaryDrawStep,ordinaryDrawStepFact,readOrdinaryDrawChain,provenMasterDeckDrawBonus,rocheBetrayalUpgrade,type OrdinaryDrawChain} from './master-deck-draw-bonus';
+import {planMasterDeckBonusDraw,requiresOrdinaryDrawContinuation,bonusDrawFact,DRAW_CALLBACK_FACT,nextOrdinaryDrawStep,ordinaryDrawStepFact,readOrdinaryDrawChain,provenMasterDeckDrawBonus,rocheBetrayalUpgrade,type OrdinaryDrawChain} from './master-deck-draw-bonus';
 import { hasNativeSkillSourceEligibility } from './native-skill-source-policy';
 import {liveShiftedRefillSource,hasShiftedRefillInProgress,activeShiftedRefillPending,validShiftedRefillState,shiftedRefillAwaitingEntry} from './deferred-refill';
 import { skillCurrentlyFaceUp as querySkillCurrentlyFaceUp, isSkillZoneFaceDown as queryIsSkillZoneFaceDown, isFaceUpOpponentSkillAtControllerLocation as queryIsFaceUpOpponentSkillAtControllerLocation, type VisibilityReads } from './visibility';
@@ -20513,13 +20513,14 @@ function pushResourceDirectives(s: GameState, ctx: EffectContext, results: Known
 }
 
 function executeResolutionEffects(s: GameState, ctx: EffectContext, effects: RuleNode[]): void {
-  // A real native one-node draw normally uses the typed transaction unchanged. Only a proven third-copy pause needs the resumable shared owner draw chain.
+  // A real native one-node draw normally uses the typed transaction unchanged. A proven third-copy
+  // dispute or exhausted-deck bonus uses the same authenticated resumable owner draw chain.
   const sole=effects.length===1?effects[0]:undefined;
-  if(ctx.event&&sole?.type==='draw_cards'&&Number.isSafeInteger(sole.count)&&Number(sole.count)>0&&ordinaryDisputeParent(s,ctx,[],{chain:'ordinary-draw-chain-1',baseRequested:Number(sole.count)},s.round.roundNumber)&&planMasterDeckBonusDraw(s,ctx.controllerId,Number(sole.count),true)?.needsDispute){
+  if(ctx.event&&sole?.type==='draw_cards'&&Number.isSafeInteger(sole.count)&&Number(sole.count)>0&&ordinaryDisputeParent(s,ctx,[],{chain:'ordinary-draw-chain-1',baseRequested:Number(sole.count)},s.round.roundNumber)&&requiresOrdinaryDrawContinuation(planMasterDeckBonusDraw(s,ctx.controllerId,Number(sole.count),true))){
     drawCardsWithAutomaticRecycle(s,ctx,Number(sole.count),[]);return;
   }
   const terminalCount=typedTerminalSelectedDraw(effects,ctx);
-  if(terminalCount!==undefined&&ordinaryDisputeParent(s,ctx,[],{chain:'ordinary-draw-chain-1',baseRequested:terminalCount},s.round.roundNumber)&&planMasterDeckBonusDraw(s,ctx.controllerId,terminalCount,true)?.needsDispute){
+  if(terminalCount!==undefined&&ordinaryDisputeParent(s,ctx,[],{chain:'ordinary-draw-chain-1',baseRequested:terminalCount},s.round.roundNumber)&&requiresOrdinaryDrawContinuation(planMasterDeckBonusDraw(s,ctx.controllerId,terminalCount,true))){
     // Commit the exact selected play through the original typed primitive before starting the independent draw.
     executeResolutionEffects(s,ctx,effects.slice(0,1));
     if(runtime(s).pendingDecision||runtime(s).responseWindows.length||runtime(s).hostRequests.length)reject('unsupported','Typed terminal draw awaits another parent interaction');
@@ -21127,7 +21128,7 @@ function continueOrdinaryParticipantDraw(s:GameState,ctx:EffectContext,claim:Ord
 /** Native shifted refill calls the same continuation as an authored owner draw. */
 export function beginShiftedParticipantDraw(s:GameState,owner:string,source:string,ability:string,count:number):boolean|undefined {
  const plan=planMasterDeckBonusDraw(s,owner,count,true);
- if(!plan||!plan.needsDispute&&!plan.needsContinuation&&!acceptedRecycleProvider(s,owner))return undefined;
+ if(!plan||!requiresOrdinaryDrawContinuation(plan)&&!acceptedRecycleProvider(s,owner))return undefined;
  const ctx=context(s,source,ability);if(ctx.controllerId!==owner)reject('invalid_source','Wrong refill owner');
  const claim={chain:nextId(s,'ordinary-draw-chain'),baseRequested:count};
  continueOrdinaryParticipantDraw(s,ctx,claim,[]);const pending=!!runtime(s).pendingDecision;if(pending)runtime(s).revision++;
@@ -21146,7 +21147,7 @@ function drawCardsWithAutomaticRecycle(
     const drawClaim:OrdinaryDrawChain={chain:'ordinary-draw-chain-1',baseRequested:count,...(targetedOrdinaryDraw?{drawingPlayerId}:{}),...(drawOperation?{operation:drawOperation}:{}),...(drawParentTransactionId?{parentTransactionId:drawParentTransactionId}:{})};
   const permitsDispute=(!onDraw||drawOperation!==undefined)&&(drawingPlayerId===ctx.controllerId||targetedOrdinaryDraw)&&ordinaryDisputeParent(s,ctx,remainingEffects,drawClaim,s.round.roundNumber);
   const bonusPlan=planMasterDeckBonusDraw(s,drawingPlayerId,count,permitsDispute);
-  if(permitsDispute&&bonusPlan&&(drawOperation!==undefined||targetedOrdinaryDraw||bonusPlan.needsDispute||(!ctx.event||ctx.eventSource)&&(bonusPlan.needsContinuation||acceptedRecycleProvider(s,drawingPlayerId)))){const claim={...drawClaim,chain:nextId(s,'ordinary-draw-chain')};return continueOrdinaryParticipantDraw(s,ctx,claim,remainingEffects);}
+  if(permitsDispute&&bonusPlan&&(drawOperation!==undefined||targetedOrdinaryDraw||requiresOrdinaryDrawContinuation(bonusPlan)||(!ctx.event||ctx.eventSource)&&acceptedRecycleProvider(s,drawingPlayerId))){const claim={...drawClaim,chain:nextId(s,'ordinary-draw-chain')};return continueOrdinaryParticipantDraw(s,ctx,claim,remainingEffects);}
   if(bonusPlan){
     if(onDraw||drawingPlayerId!==ctx.controllerId||acceptedRecycleProvider(s,drawingPlayerId) )reject('unsupported','WIP: bound/provider bonus draw requires its own exact continuation');
     const chain=nextId(s,'ordinary-draw-chain');
@@ -26312,7 +26313,7 @@ function drainHaoriBattleEntry(s:GameState):boolean {
   const {owner}=next,row=node(next.row),source=s.cards.find(c=>c.instanceId===row.sourceId&&c.definitionId===OKITA_HAORI&&c.controllerPlayerId===owner);
   if(row.round!==s.round.roundNumber||!source||player(s,owner).status!=='active'||!definition(s,source.instanceId)?.abilities.some(a=>isOkitaHaoriSchedule(a,OKITA_HAORI)))continue;
   const plan=timedResourceSuppressed(s,'normal_card_draw',owner)?undefined:planMasterDeckBonusDraw(s,owner,1,true);
-  if(plan?.needsDispute){
+  if(requiresOrdinaryDrawContinuation(plan)){
    if(!r.pendingHaoriBattleEntry)r.pendingHaoriBattleEntry={round:s.round.roundNumber,event:{id:nextId(s,'phase'),type:'controller_combat_action_window'}};
    const event=r.pendingHaoriBattleEntry.event,ctx=context(s,source.instanceId,OKITA_HAORI_ABILITY,event);
    r.events.push({type:HAORI_DRAW_STARTED,playerId:owner,controllerId:owner,visibility:owner,sourceCardId:source.instanceId,abilityId:OKITA_HAORI_ABILITY,roundNumber:s.round.roundNumber,triggerEventId:event.id,details:{remaining:JSON.stringify(next.remaining)}});

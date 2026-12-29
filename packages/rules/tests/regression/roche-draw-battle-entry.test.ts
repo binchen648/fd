@@ -88,3 +88,109 @@ it.each([false,true])('real offline Haori draw %s crosses the shared battle tail
  expect(stepGameLoop(state).nextState).toBe(state);expect(dispatchAbilityCommand(state,owner,{type:'choose_target',decisionId:d.id,selectedIds:['decline']}).ok).toBe(true);
  expect(state.abilityRuntime!.pendingHaoriBattleEntry).toBeUndefined();expect(state.abilityRuntime!.pendingDecision?.target.id).toBe('fujino-injury-activation');expect(state.abilityRuntime!.pendingDecision?.context.event?.id).toBe(tail.event.id);expect(state.abilityRuntime!.processedEvents.filter(e=>e===tail.event.id)).toHaveLength(1);expect(state.players[0]!.vp).toBe(4);
 },60000);
+
+it('real Haori draws the last physical Betrayal and recycles for its earned bonus without opening a dispute or replaying battle entry',()=>{
+ let r=room('servant.okita');const copies=stock(r,1);next(r);const normal=r.state.cards.filter(c=>c.ownerPlayerId===owner&&['deck','discard'].includes(c.zone)&&c.definitionId!==id).slice(0,8);
+ expect(normal).toHaveLength(8);
+ for(const c of normal){c.zone='deck';c.visibility={scope:'owner_only',ownerPlayerId:owner};}
+ top(r,...normal.map(c=>c.instanceId));r.state.players[0]!.mana=8;r.state.players[0]!.vp=10;r.state.eventPlacements=[];r.state.currentSituationModifiers=[];delete r.state.currentSituationCardId;
+ advanceAbilityPhase(r.state,'advance');r.state.round.prioritySeat=1;
+ const source='p1-servant.okita.skill.sc-okita-3',ability='sc-okita-3.oath-haori';
+ dispatch(r,owner,{type:'activate_ability',cardInstanceId:source,abilityId:ability});entry(r);
+ const last=copies[0]!;expect(last.zone).toBe('deck');
+ dispatch(r,owner,{type:'skip_normal_move'});
+ for(let i=0;i<2;i++){
+  const legal=r.getPlayerView(owner).legalActions,action=legal.find(a=>a.type==='stage_attack_card'&&a.faceDown&&cards(r,'hand').some(c=>c.instanceId===a.cardInstanceId&&c.definitionId!==id))??legal.find(a=>a.type==='stage_attack_card'&&cards(r,'hand').some(c=>c.instanceId===a.cardInstanceId&&c.definitionId!==id));
+  expect(action).toBeDefined();dispatch(r,owner,action!);
+ }
+ dispatch(r,owner,{type:'confirm_staged_attack'});
+ // Deterministic bounded deck exhaustion; the final Betrayal is a proven production-generated entity.
+ for(const c of cards(r,'deck').filter(c=>c.instanceId!==last.instanceId)){c.zone='discard';c.visibility={scope:'public'};}
+ expect(cards(r,'deck').map(c=>c.instanceId)).toEqual([last.instanceId]);
+ expect(cards(r,'discard').some(c=>c.definitionId!==id)).toBe(true);
+ const before=cards(r,'hand').length;r.state.players[0]!.vp=10;
+ expect(cards(r,'hand').filter(c=>c.definitionId===id)).toHaveLength(0);
+ finishOrdinaryActionTurns(r,false);
+ const a=r.state.abilityRuntime!;
+ expect(a.pendingDecision?.target.id).toBe('fujino-injury-activation');
+ expect(a.pendingHaoriBattleEntry).toBeUndefined();
+ expect(a.participantEffectDefeats).toBeUndefined();
+ expect(r.state.players[0]!.vp).toBe(10);
+ expect(cards(r,'hand')).toHaveLength(before+2);
+ const draws=facts(r).filter(e=>e.sourceCardId===source&&e.roundNumber===r.state.round.roundNumber);
+ expect(draws.map(e=>e.details?.kind)).toEqual(['base','bonus']);
+ expect(draws[0]?.cardInstanceId).toBe(last.instanceId);expect(draws[0]?.details?.grantsBonus).toBe('true');
+ expect(draws[1]?.details?.grantsBonus).toBe('false');
+ const receipt=a.events.filter(e=>e.type===HAORI_DRAW_STARTED);
+ expect(receipt).toHaveLength(1);
+ const window=receipt[0]!.triggerEventId!;
+ expect(a.processedEvents.filter(e=>e===window)).toHaveLength(1);
+ expect(a.pendingDecision?.context.event?.id).toBe(window);
+ r=signed(r);clean(r);r=signed(r);
+ expect(facts(r).filter(e=>e.sourceCardId===source&&e.roundNumber===r.state.round.roundNumber)).toEqual(draws);
+ expect(r.state.abilityRuntime!.events.filter(e=>e.type===HAORI_DRAW_STARTED)).toEqual(receipt);
+ expect(r.state.abilityRuntime!.processedEvents.filter(e=>e===window)).toHaveLength(1);
+ expect(r.state.players[0]!.vp).toBe(10);
+},60000);
+
+it('real Danzou victory draws the last physical Betrayal and recycles the remaining four-draw suffix without a dispute',()=>{
+ let r=room('servant.danzou');const generated=stock(r,1)[0]!;next(r);
+ const normal=r.state.cards.filter(c=>c.ownerPlayerId===owner&&['deck','discard'].includes(c.zone)&&c.definitionId!==id).slice(0,8);
+ expect(normal).toHaveLength(8);for(const c of normal){c.zone='deck';c.visibility={scope:'owner_only',ownerPlayerId:owner};}
+ top(r,...normal.map(c=>c.instanceId));entry(r);r.state.players[0]!.vp=10;r.state.players[1]!.locationId=r.state.players[0]!.locationId;
+ expect(generated.zone).toBe('deck');expect(provenMasterDeckDrawBonus(r.state,generated,owner)).toBe(true);
+ for(const c of cards(r,'deck').filter(c=>c.instanceId!==generated.instanceId)){c.zone='discard';c.visibility={scope:'public'};}
+ expect(cards(r,'deck').map(c=>c.instanceId)).toEqual([generated.instanceId]);expect(cards(r,'discard').some(c=>c.definitionId!==id)).toBe(true);
+ dispatch(r,owner,{type:'skip_normal_move'});const source='p1-servant.danzou.skill.sc-danzou-2';playPair(r,owner,source);clean(r);
+ finishOrdinaryActionTurns(r);
+ for(let i=0;i<8&&r.state.round.prioritySeat!==1;i++){clean(r);const actor=r.state.players.find(p=>p.seat===r.state.round.prioritySeat)!;const passed=r.passPriority(actor.id);expect(passed.ok,JSON.stringify(passed.rejection)).toBe(true);}
+ clean(r);dispatch(r,owner,{type:'activate_ability',cardInstanceId:source,abilityId:'sc-danzou-2.tactical-reconstruction'});clean(r);
+ const round=r.state.round.roundNumber;
+ const sourceFacts=()=>facts(r).filter(e=>e.sourceCardId===source&&e.roundNumber===round);
+ for(let i=0;i<20&&sourceFacts().length<5;i++){
+   r.advanceToNextDecision();const d=r.state.abilityRuntime!.pendingDecision,w=r.state.abilityRuntime!.responseWindows[0];
+   expect(d?.target.id).not.toBe('participant-dispute');if(sourceFacts().length>=5)break;
+   if(d)dispatch(r,d.controllerId,{type:'choose_target',decisionId:d.id,selectedIds:d.candidates.slice(0,d.min)});
+   else if(w)dispatch(r,w.controllerId,{type:'decline_this_window',windowId:w.id});
+   else if(r.state.round.activePhase==='battle'){const actor=r.state.players.find(p=>p.seat===r.state.round.prioritySeat)!;const out=r.passPriority(actor.id);expect(out.ok,JSON.stringify(out.rejection)).toBe(true);}
+ }
+ expect(r.battleHistory.some(b=>b.winnerPlayerIds.includes(owner))).toBe(true);
+ const rows=sourceFacts();expect(rows.map(e=>e.details?.kind)).toEqual(['base','bonus','base','base','base']);
+ expect(rows[0]?.cardInstanceId).toBe(generated.instanceId);expect(rows[0]?.details?.grantsBonus).toBe('true');
+ expect(r.state.abilityRuntime!.participantEffectDefeats).toBeUndefined();
+ const score=r.battleHistory.length,vp=r.state.players[0]!.vp;r=signed(r);
+ expect(sourceFacts()).toEqual(rows);expect(r.battleHistory.length).toBe(score);expect(r.state.players[0]!.vp).toBe(vp);
+},60000);
+
+it('real Musashi earned Void wheel draws the last physical Betrayal and recycles the bonus on the next seat turn',()=>{
+ let r=room('servant.musashi');const generated=stock(r,1)[0]!;
+ const p=r.state.players[0]!;p.mana=8;r.state.players[1]!.locationId=p.locationId;dispatch(r,owner,{type:'skip_normal_move'});
+ const np='p1-servant.musashi.skill.sc-musashi-original-noble-phantasm';playPair(r,owner,np);clean(r);
+ advanceAbilityPhase(r.state,'battle');r.state.round.prioritySeat=1;let earned=false;
+ for(let i=0;i<20&&!earned;i++){r.advanceToNextDecision();const d=r.state.abilityRuntime!.pendingDecision,w=r.state.abilityRuntime!.responseWindows[0];
+   if(d?.target.id==='unowned_wheel'){expect(d.candidates).toContain('void');dispatch(r,owner,{type:'choose_target',decisionId:d.id,selectedIds:['void']});earned=true;break;}
+   if(d)dispatch(r,d.controllerId,{type:'choose_target',decisionId:d.id,selectedIds:d.candidates.slice(0,d.min)});
+   else if(w)dispatch(r,w.controllerId,{type:'decline_this_window',windowId:w.id});
+   else if(r.state.round.activePhase==='battle'){const actor=r.state.players.find(p=>p.seat===r.state.round.prioritySeat)!;const out=r.passPriority(actor.id);expect(out.ok,JSON.stringify(out.rejection)).toBe(true);}
+ }
+ expect(earned).toBe(true);expect(r.state.abilityRuntime!.structuredPlayerFlagsByPlayer?.p1?.musashiWheelMask).toBeGreaterThan(0);
+ expect(r.battleHistory.some(b=>b.winnerPlayerIds.includes(owner)&&b.participantBreakdowns.length>1)).toBe(true);
+ const normal=r.state.cards.filter(c=>c.ownerPlayerId===owner&&['deck','discard'].includes(c.zone)&&c.definitionId!==id).slice(0,8);
+ expect(normal.length).toBeGreaterThanOrEqual(3);for(const c of normal){c.zone='deck';c.visibility={scope:'owner_only',ownerPlayerId:owner};}
+ top(r,...normal.map(c=>c.instanceId));const wonRound=r.state.round.roundNumber;
+ for(let i=0;i<30&&r.state.round.roundNumber===wonRound;i++){clean(r);r.advanceToNextDecision();if(r.state.round.activePhase==='round_end')r['startNextRound']();}
+ expect(r.state.round.roundNumber).toBeGreaterThan(wonRound);clean(r);entry(r);
+ const actual=r.state.cards.find(c=>c.instanceId===generated.instanceId)!;expect(actual.zone).toBe('deck');expect(provenMasterDeckDrawBonus(r.state,actual,owner)).toBe(true);
+ for(const c of cards(r,'deck').filter(c=>c.instanceId!==actual.instanceId)){c.zone='discard';c.visibility={scope:'public'};}
+ expect(cards(r,'deck').map(c=>c.instanceId)).toEqual([actual.instanceId]);expect(cards(r,'discard').some(c=>c.definitionId!==id)).toBe(true);r.state.players[0]!.vp=10;
+ dispatch(r,owner,{type:'skip_normal_move'});const a=r.getPlayerView(owner).legalActions.find(a=>a.type==='stage_attack_card');expect(a).toBeDefined();dispatch(r,owner,a!);const b=r.getPlayerView(owner).legalActions.find(a=>a.type==='stage_attack_card');if(b)dispatch(r,owner,b);dispatch(r,owner,{type:'confirm_staged_attack'});
+ const hand=cards(r,'hand').length,round=r.state.round.roundNumber;
+ const pass=r.passPriority(owner);expect(pass.ok,JSON.stringify(pass.rejection)).toBe(true);
+ expect(r.state.abilityRuntime!.pendingDecision?.target.id).not.toBe('participant-dispute');
+ expect(r.state.abilityRuntime!.participantEffectDefeats).toBeUndefined();expect(r.state.players[0]!.vp).toBe(10);
+ expect(cards(r,'hand')).toHaveLength(hand+2);
+ const rows=facts(r).filter(e=>e.roundNumber===round&&e.cardInstanceId===actual.instanceId);expect(rows).toHaveLength(1);expect(rows[0]?.details?.kind).toBe('base');
+ const chainRows=facts(r).filter(e=>e.triggerEventId===rows[0]?.triggerEventId);
+ expect(chainRows.map(e=>e.details?.kind)).toEqual(['base','bonus']);expect(chainRows[0]?.details?.grantsBonus).toBe('true');
+ r=signed(r);expect(facts(r).filter(e=>e.triggerEventId===rows[0]?.triggerEventId)).toEqual(chainRows);expect(r.state.players[0]!.vp).toBe(10);
+},60000);

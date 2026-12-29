@@ -201,7 +201,7 @@
             "allowedOperations": []
           },
           "creates": [],
-          "printedClause": "特殊属性：当抽到此牌时，额外抽一张牌。",
+          "printedClause": "被动：当你抽到此牌时，再抽一张牌。",
           "kind": "passive",
           "effects": [
             {

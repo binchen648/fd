@@ -25,6 +25,8 @@ export function provenMasterDeckDrawBonus(s:GameState,c:CardInstance,owner:strin
 }
 export function rocheBetrayalUpgrade(s:GameState,c:CardInstance):number|undefined {return c.definitionId===ROCHE_BETRAYAL&&historicalMasterDeckDrawBonus(s,c,c.ownerPlayerId)?readRocheSacrifice(s,c.ownerPlayerId):undefined;}
 export type BonusDrawPlan={entries:{id:string;kind:'base'|'bonus';grantsBonus:boolean}[];baseRequested:number;needsDispute?:true;needsContinuation?:true};
+/** Both third-copy arbitration and an exhausted deck with an earned bonus need the authenticated continuation. */
+export function requiresOrdinaryDrawContinuation(plan:BonusDrawPlan|undefined):boolean {return !!(plan?.needsDispute||plan?.needsContinuation);}
 /** Reconstruct outstanding draws from real ordered movement receipts. The in-flight claim stores identity, not counters. */
 export type OrdinaryDrawChain = {chain:string;baseRequested:number;drawingPlayerId?:string;operation?:'hidden_attack_join'|'repeat_matching_basic'|'restricted_pool'|'battle_close_draw';parentTransactionId?:string};
 export function readOrdinaryDrawChain(s:GameState,owner:string,source:string,ability:string,round:number,claim:OrdinaryDrawChain){

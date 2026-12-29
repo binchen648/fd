@@ -105,3 +105,52 @@ it('real Muramasa reversal establishes four draws before the mandatory discard a
  expect(accepted).toBe(true);expect(r.state.abilityRuntime!.cardState[source]?.reversed).toBe(true);top(r,copies[2]!.instanceId,...cards(r,'deck').filter(c=>c.definitionId!==id).map(c=>c.instanceId));dispatch(r,owner,{type:'activate_ability',cardInstanceId:source,abilityId:'sc-muramasa-2.reversed-draw-4-discard-3'});
  const d=r.state.abilityRuntime!.pendingDecision!;expect(d.target.id).toBe('participant-dispute');expect(r.state.players[0]!.vp).toBe(4);r=signed(r);dispatch(r,owner,{type:'choose_target',decisionId:d.id,selectedIds:['decline']});const discard=r.state.abilityRuntime!.pendingDecision!;expect(discard.min).toBe(3);expect(discard.max).toBe(3);r=signed(r);dispatch(r,owner,{type:'choose_target',decisionId:discard.id,selectedIds:discard.candidates.slice(0,3)});expect(signed(r).state.players[0]!.vp).toBe(4);
 },60000);
+
+it('real Drake draws the last physical Betrayal and recycles for its earned bonus without opening a dispute or replaying play',()=>{
+ let r=room('servant.drake');const generated=stock(r,1)[0]!;
+ expect(generated.zone).toBe('deck');expect(provenMasterDeckDrawBonus(r.state,generated,owner)).toBe(true);
+ const source='p1-servant.drake.skill.sc-drake-1';
+ for(const c of cards(r,'deck').filter(c=>c.instanceId!==generated.instanceId)){c.zone='discard';c.visibility={scope:'public'};}
+ expect(cards(r,'deck').map(c=>c.instanceId)).toEqual([generated.instanceId]);expect(cards(r,'discard').some(c=>c.definitionId!==id)).toBe(true);
+ const before=cards(r,'hand').length,playsBefore=r.state.abilityRuntime!.attackPlayFacts?.length??0;
+ expect(cards(r,'hand').filter(c=>c.definitionId===id)).toHaveLength(0);r.state.players[0]!.vp=10;
+ dispatch(r,owner,{type:'skip_normal_move'});dispatch(r,owner,{type:'stage_attack_card',cardInstanceId:source});
+ const basic=r.getPlayerView(owner).legalActions.find(a=>a.type==='stage_attack_card'&&!a.faceDown&&cards(r,'hand').some(c=>c.instanceId===a.cardInstanceId&&r.state.abilityRuntime!.pack.cards[c.definitionId]?.cardType==='basic_attack'));
+ expect(basic).toBeDefined();dispatch(r,owner,basic!);dispatch(r,owner,{type:'confirm_staged_attack'});
+ expect(r.state.abilityRuntime!.pendingDecision).toBeUndefined();
+ expect(r.state.abilityRuntime!.participantEffectDefeats).toBeUndefined();expect(r.state.players[0]!.vp).toBe(10);
+ expect(cards(r,'hand')).toHaveLength(before+1);
+ expect(r.state.abilityRuntime!.attackPlayFacts?.length).toBe(playsBefore+2);
+ const draws=facts(r).filter(e=>e.sourceCardId===source);expect(draws.map(e=>e.details?.kind)).toEqual(['base','bonus']);
+ expect(draws[0]?.cardInstanceId).toBe(generated.instanceId);expect(draws[0]?.details?.grantsBonus).toBe('true');expect(draws[1]?.details?.grantsBonus).toBe('false');
+ r=signed(r);
+ expect(facts(r).filter(e=>e.sourceCardId===source)).toEqual(draws);
+ expect(r.state.abilityRuntime!.attackPlayFacts?.length).toBe(playsBefore+2);
+ expect(r.dispatchPlayerAction(owner,{type:'confirm_staged_attack'}).ok).toBe(false);
+ expect(facts(r).filter(e=>e.sourceCardId===source)).toEqual(draws);expect(signed(r).state.players[0]!.vp).toBe(10);
+},30000);
+
+it('real Okita selected extra play draws the last physical Betrayal then recycles its earned bonus once',()=>{
+ let r=room('servant.okita');const generated=stock(r,1)[0]!;next(r);
+ const normal=r.state.cards.filter(c=>c.ownerPlayerId===owner&&['deck','discard'].includes(c.zone)&&c.definitionId!==id).slice(0,8);
+ expect(normal).toHaveLength(8);for(const c of normal){c.zone='deck';c.visibility={scope:'owner_only',ownerPlayerId:owner};}
+ top(r,...normal.map(c=>c.instanceId));entry(r);r.state.players[0]!.mana=12;r.state.players[0]!.vp=10;
+ dispatch(r,owner,{type:'skip_normal_move'});const source='p1-servant.okita.skill.sc-okita-1',ability='sc-okita-1.sincerity-flag';
+ playPair(r,owner,source);
+ expect(generated.zone).toBe('deck');
+ for(const c of cards(r,'deck').filter(c=>c.instanceId!==generated.instanceId)){c.zone='discard';c.visibility={scope:'public'};}
+ expect(cards(r,'deck').map(c=>c.instanceId)).toEqual([generated.instanceId]);expect(cards(r,'discard').some(c=>c.definitionId!==id)).toBe(true);
+ const before=cards(r,'hand').length,priorPlays=r.state.abilityRuntime!.attackPlayFacts?.length??0;
+ dispatch(r,owner,{type:'activate_ability',cardInstanceId:source,abilityId:ability});
+ const d=r.state.abilityRuntime!.pendingDecision!;
+ const choice=d.candidates.find(id=>cards(r,'hand').some(c=>c.instanceId===id&&c.definitionId!=='master.roche.skill.s2'))!;
+ expect(choice).toBeDefined();r=signed(r);dispatch(r,owner,{type:'choose_target',decisionId:d.id,selectedIds:[choice]});
+ expect(r.state.abilityRuntime!.pendingDecision).toBeUndefined();expect(r.state.abilityRuntime!.participantEffectDefeats).toBeUndefined();
+ expect(r.state.players[0]!.vp).toBe(10);expect(cards(r,'hand')).toHaveLength(before+1);
+ expect(r.state.cards.find(c=>c.instanceId===choice)?.zone).toBe('attack_area');
+ expect(r.state.abilityRuntime!.attackPlayFacts?.length).toBe(priorPlays+1);
+ const draws=facts(r).filter(e=>e.sourceCardId===source);expect(draws.map(e=>e.details?.kind)).toEqual(['base','bonus']);
+ expect(draws[0]?.cardInstanceId).toBe(generated.instanceId);expect(draws[0]?.details?.grantsBonus).toBe('true');
+ r=signed(r);expect(r.dispatchPlayerAction(owner,{type:'choose_target',decisionId:d.id,selectedIds:[choice]}).ok).toBe(false);
+ expect(facts(r).filter(e=>e.sourceCardId===source)).toEqual(draws);expect(r.state.abilityRuntime!.attackPlayFacts?.length).toBe(priorPlays+1);
+},30000);
