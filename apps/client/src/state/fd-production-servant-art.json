@@ -106,7 +106,8 @@
     "servant.passionlip": "/assets/fd/real/production-servants/servant.passionlip.png",
     "servant.izou": "/assets/fd/real/production-servants/servant.izou.png",
     "servant.lishuwen": "/assets/fd/real/production-servants/servant.lishuwen.png",
-    "servant.ushiwakamaru": "/assets/fd/real/production-servants/servant.ushiwakamaru.png"
+    "servant.ushiwakamaru": "/assets/fd/real/production-servants/servant.ushiwakamaru.png",
+    "servant.romulus": "/assets/fd/real/production-servants/servant.romulus.png"
   },
   "cards": {
     "servant.herc": "/assets/fd/real/production-servants/servant.herc.png",
@@ -596,6 +597,11 @@
     "servant.ushiwakamaru.overview": "/assets/fd/real/production-servants/servant.ushiwakamaru.png",
     "servant.ushiwakamaru.skill.sc-ushiwakamaru-1": "/assets/fd/real/production-servants/servant.ushiwakamaru.skill.sc-ushiwakamaru-1.png",
     "servant.ushiwakamaru.skill.sc-ushiwakamaru-2": "/assets/fd/real/production-servants/servant.ushiwakamaru.skill.sc-ushiwakamaru-2.png",
-    "servant.ushiwakamaru.skill.sc-ushiwakamaru-3": "/assets/fd/real/production-servants/servant.ushiwakamaru.skill.sc-ushiwakamaru-3.png"
+    "servant.ushiwakamaru.skill.sc-ushiwakamaru-3": "/assets/fd/real/production-servants/servant.ushiwakamaru.skill.sc-ushiwakamaru-3.png",
+    "servant.romulus.overview": "/assets/fd/real/production-servants/servant.romulus.png",
+    "servant.romulus": "/assets/fd/real/production-servants/servant.romulus.png",
+    "servant.romulus.skill.sc-romulus-1": "/assets/fd/real/production-servants/servant.romulus.skill.sc-romulus-1.png",
+    "servant.romulus.skill.sc-romulus-2": "/assets/fd/real/production-servants/servant.romulus.skill.sc-romulus-2.png",
+    "servant.romulus.skill.sc-romulus-3": "/assets/fd/real/production-servants/servant.romulus.skill.sc-romulus-3.png"
   }
 }

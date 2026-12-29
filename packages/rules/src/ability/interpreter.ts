@@ -1,6 +1,8 @@
 import { TWELVE_LABORS_RECEIPT, isTwelveLaborsCandidate, isTwelveLaborsAbility, twelveLaborsSourceKind, twelveLaborsReceiptKey, twelveLaborsSiblingIds, validTwelveLaborsForRestore, twelveLaborsPermanentPower, recordTwelveLaborsZoneLifecycle } from './twelve-labors';
 import { EVENT_POOL_LOSS_EFFECT,isEventPoolLossAbility } from './event-pool-loss-contract';
 import { armEventPoolLoss,eventPoolLossObligations,consumeEventPoolLoss,validEventPoolLossForRestore,isEventPoolLossPendingKey,recordEventPoolLossPlayReceipt } from './event-pool-loss-obligation';
+import { ROMULUS_DISARM_ABILITY, ROMULUS_GRANT_ABILITY, ROMULUS_VICTORY_ABILITY,  ROMULUS_S1, ROMULUS_S2, isRomulusCapability, isRomulusCapabilityCandidate } from './romulus-contract';
+import { hasRome, disarmedByRomulus, establishRomulusDisarm, establishRome, pruneRomulusDisarm, allOpponentsAreRome, liveRomulusSource, observeRomulusNativeEntry, observeRomulusWinSource } from './romulus-state';
 import { TOKIOMI_FIRE, TOKIOMI_CREST_ABILITY, TOKIOMI_BURN_KEY, isTokiomiBurnCandidate, validTokiomiBurnAbility, isTokiomiFireProvision, isTokiomiBurnAward } from './tokiomi-burn-contracts';
 import { trustedTokiomiFireProvision, isNativeTokiomiFire, liveTokiomiCrest, tokiomiBurnCount, tokiomiOwner, BURN_APPLIED, BURN_REMOVED, BURN_PAYMENT, BURN_REMOVE, recordTokiomiBurnBatch, drainTokiomiBurn, isTokiomiBurnRemovalDecision, expectedTokiomiBurnDecision, liveTokiomiBurnOptions, submitTokiomiBurnRemoval, validTokiomiBurnForRestore, type BurnPrice } from './tokiomi-burn';
 import { restartBoundaries } from './round-restart-provenance';
@@ -3220,6 +3222,9 @@ function isVoluntaryAbilityUse(a:AuthoringAbility):boolean {
   return kind==='phase_activation' || kind==='response_window';
 }
 function useCategoryForbidden(s:GameState,playerId:string,sourceId:string,a?:AuthoringAbility,directSeal=false):boolean {
+  // Disarm uses the same legality query as all manual activations/responses and card plays.
+  if (!directSeal && disarmedByRomulus(s,playerId) && !isCommandSpellCard(s,sourceId) &&
+      !(a && isRulerSealUseSemantic(a)) && (a!==undefined || cardPlayClassification(s,sourceId).playKind==='attack')) return true;
   return runtime(s).ongoingEffects.some(o=>o.abilityId===USE_STANCE && o.startRound===s.round.roundNumber &&
     o.controllerId!==playerId && ongoingRetained(s,o) &&
     o.ruleModifiers.some(m=>{
@@ -5623,6 +5628,9 @@ function condition(s: GameState, ctx: EffectContext, c: RuleNode): boolean {
     case 'engaged_opponent_has_higher_victory_points':
       return phase(s) === 'combat' && !isClosedBattlefield(s, p.locationId) && (selectorPlayerIds(s, ctx, 'engaged_opponents_same_battlefield') ?? [])
         .some(id => player(s, id).vp > p.vp);
+    case 'romulus_all_battle_opponents_are_rome':
+      return phase(s)==='combat' && isBattlefield(s,p.locationId) && !isClosedBattlefield(s,p.locationId) &&
+        allOpponentsAreRome(s,p.id,[p.id,...(selectorPlayerIds(s,ctx,'engaged_opponents_same_battlefield')??[])]);
     case 'controller_engaged_in_battle': {
       const outcomes = ctx.event?.battleOutcomes;
       if (Array.isArray(outcomes)) {
@@ -7497,6 +7505,13 @@ function canActivate(s: GameState, sourceId: string, a: AuthoringAbility, event?
   if (sourceCard && !abilitySourceZoneEligible(s, sourceCard, a, event)) return false;
   if(isRulerSealBindingSemantic(a)&&(!sourceCard||!canStartRulerSealGrant(s,sourceCard.controllerPlayerId,sourceCard,a)))return false;
   if(isRulerSealUseSemantic(a)&&(!sourceCard||!liveLegacyRulerSealBindings(s,sourceCard.controllerPlayerId,sourceCard).length))return false;
+  if (isRomulusCapabilityCandidate(a)) {
+    if (!sourceCard || !isRomulusCapability(sourceCard.definitionId,a) || !liveRomulusSource(s,sourceId,sourceCard.definitionId,a.id)) return false;
+    if (a.id===ROMULUS_VICTORY_ABILITY && (!event?.playerId || !hasRome(s,event.playerId) ||
+      !trustedBattleOutcome(s,event,event.playerId,'win'))) return false;
+    if (a.id===ROMULUS_GRANT_ABILITY && !trustedBattleOutcome(s,event,sourceCard.controllerPlayerId,'win')) return false;
+    if (a.id===ROMULUS_DISARM_ABILITY && (!event?.playerId || hasRome(s,event.playerId) || event.locationChanged!==true)) return false;
+  }
   const committedPhaseTerminal = !!sourceCard && !!phaseClauseDeclaration(s,sourceCard,a);
   if (sourceCard && !committedPhaseTerminal && !ordinaryRedSkillSourceEligible(s,sourceCard,a,event)) return false;
   if(isTokiomiBurnCandidate(a)){
@@ -10366,7 +10381,8 @@ export function collectTriggeredAbilities(s: GameState, event: AbilityEvent, ope
       const allowsOpponentMovementEvent = event.type === 'after_controller_enters_location' &&
         a.conditions.some((entry) => isOpponentBattlefieldEntryCondition(entry) || isEventPlayerRelationCondition(entry) && entry.type === 'event_player_is_opponent');
       const allowsOpponentWinEvent = event.type === 'after_controller_wins_battle' &&
-        a.conditions.some(entry => entry.type === FACE_UP_OPPONENT_WON);
+        (a.conditions.some(entry => entry.type === FACE_UP_OPPONENT_WON) ||
+         (a.id===ROMULUS_VICTORY_ABILITY && isRomulusCapability(c.definitionId,a) && !!event.playerId && hasRome(s,event.playerId)));
       if (event.type.startsWith('after_controller_') && event.playerId !== c.controllerPlayerId &&
         !allowsOpponentMovementEvent && !allowsOpponentWinEvent && a.id !== SION_LIBRARY_GAIN) continue;
       found.push({ cardInstanceId: c.instanceId, abilityId: a.id, controllerId: c.controllerPlayerId });
@@ -10830,6 +10846,7 @@ function moveCard(s: GameState, id: string, zone: string, origin?: { sourceCardI
     }
     clearReturnSilenceTransformForSource(s, id);
   }
+  if (moved && physical.definitionId===ROMULUS_S1) pruneRomulusDisarm(s);
   if (moved && zone !== 'removed_from_game' && runtime(s).battleLoserSetAsideSkills?.some(entry => entry.targetCardId === id)) {
     const remaining = runtime(s).battleLoserSetAsideSkills!.filter(entry => entry.targetCardId !== id);
     if (remaining.length) runtime(s).battleLoserSetAsideSkills = remaining;
@@ -11765,6 +11782,7 @@ function settleNeutralEventLegs(s:GameState,legs:readonly MovementLeg[]):void {
 function recordMovementForAbilityRuntime(s: GameState, playerId: string, from: string | undefined, to: string | undefined, movementAlreadyLogged = false, exactStep = false, skipAliceMirror = false, terrainAlreadyReassigned = false): void {
   if (ishtarClaim(s,playerId)) reject('illegal_target','A player off the board cannot be moved');
   if (from !== to) {
+    pruneRomulusDisarm(s);
     if (!terrainAlreadyReassigned) releaseTerrain(s,playerId);
     syncGillesSeaAnchors(s);
     for(const placement of s.eventPlacements) if (placement.ruleInstanceId &&
@@ -14184,6 +14202,36 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
       }
       break;
     }
+    case 'romulus_disarm_entering_opponent': {
+      const event=ctx.event;
+      if (!isRomulusCapability(card(s,ctx.sourceCardId).definitionId,a) || event?.type!=='after_controller_enters_location' ||
+          !event.playerId || event.locationChanged!==true || !doHasProcessedEvent(r.processedEvents,event.id) ||
+          !sameBattlefield(s,p.locationId,event.locationId) ||
+          isProtectedFromOpponentEffects(s,event.playerId,p.id)) break;
+      if(event.locationId)establishRomulusDisarm(s,ctx.sourceCardId,event.playerId,event.id,event.locationId);
+      break;
+    }
+    case 'romulus_grant_rome': {
+      const proof=trustedBattleOutcome(s,ctx.event,p.id,'win');
+      if (!isRomulusCapability(card(s,ctx.sourceCardId).definitionId,a)||!proof||!ctx.event)break;
+      for (const loser of proof.loserIds) if (!isProtectedFromOpponentEffects(s,loser,p.id)) establishRome(s,ctx.sourceCardId,loser,ctx.event.id);
+      break;
+    }
+    case 'romulus_rome_victory': {
+      const winner=ctx.event?.playerId;
+      if (!winner || !isRomulusCapability(card(s,ctx.sourceCardId).definitionId,a) ||
+          !trustedBattleOutcome(s,ctx.event,winner,'win') || !hasRome(s,winner) || !liveRomulusSource(s,ctx.sourceCardId,ROMULUS_S2,ROMULUS_VICTORY_ABILITY))break;
+      for (const id of new Set([p.id,winner])) commitEffectVictoryPoints(s,ctx,id,player(s,id).vp+1);
+      break;
+    }
+    case 'romulus_boost_skills': {
+      if (!isRomulusCapability(card(s,ctx.sourceCardId).definitionId,a) ||
+          !condition(s,ctx,{type:'romulus_all_battle_opponents_are_rome'})) break;
+      installCreatedPowerModifier(s,ctx,{type:'create_modifier',modifier:{type:'power_bonus',amount:4,operation:'add',
+        scope:{subject:'controller',constraints:[{type:'or',conditions:[ROMULUS_S1,ROMULUS_S2,'servant.romulus.skill.sc-romulus-3'].map(cardId=>({type:'has_card_id',cardId}))}]},
+        duration:'this_round'}});
+      break;
+    }
     case 'drain_entering_opponent_mana': {
       if (!isAcceptedLocationManaTrigger(a) || !active(s, ctx.sourceCardId)) break;
       const event = ctx.event;
@@ -15015,6 +15063,7 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
         clearTransientCardTransformState(s, c.instanceId);
       }
       for (const pl of s.players) delete pl.locationId;
+      pruneRomulusDisarm(s);
       s.battleResults = [];
       delete r.pendingPostBattleEvents;
       delete r.pendingPostScoringCursor;
@@ -18486,6 +18535,7 @@ export function withoutInvalidPendingMysticEyes(s: GameState, closedSourceId?: s
   return filtered.length === ledger.length ? s : { ...s, abilityRuntime: { ...r, pendingPreBattleDefeats: filtered } };
 }
 function emitSourceCardClosed(s: GameState, controllerId: string, instanceId: string): void {
+  pruneRomulusDisarm(s);
   // The signed payment/discard is already settled; only this future source-bound effect is canceled.
   if (card(s,instanceId).definitionId===RYUUNOSUKE_BLASPHEMER_CARD) {
     const r=runtime(s);
@@ -24107,6 +24157,7 @@ function settleBazettCounter(s: GameState, event: AbilityEvent): void {
 }
 
 function processEvent(s: GameState, event: AbilityEvent, openingUpkeep?: OpeningUpkeepBoundary, serial?: {rootId:string; frame:number}): void {
+  if(event.type==='after_controller_enters_location'||event.type==='on_any_player_defeated_or_eliminated')pruneRomulusDisarm(s);
   settleBoundOpponentBattleOutcome(s, event);
   const initializeFounderSeals=event.type==='game_start'&&event.id==='match-session-game-start'&&!doHasProcessedEvent(runtime(s).processedEvents, event.id);
   if (event.type === 'on_card_played' && !doHasProcessedEvent(runtime(s).processedEvents, event.id)) settleBazettCounter(s, event);
@@ -25238,6 +25289,7 @@ function processEventWithinDispatch(s: GameState, event: AbilityEvent, openingUp
     settleNativeAfterPlayBatch(s,event);
   }
   appendProcessedKey(r.processedEvents, event.id);
+  observeRomulusNativeEntry(s,event);
   if (event.type === 'round_end' && roundEndDispatchInProgress.has(s)) {
     settleShinjiBook(s, event, {
       choose: ids => pickRandom(s, ids, 1)[0],
@@ -25635,6 +25687,8 @@ function dispatchCollectedTrigger(s:GameState,t:TriggeredAbility,event:AbilityEv
       w.choices.push(t);
     } else {
       if (!s.cards.some(c => c.instanceId === t.cardInstanceId) || abilityLimitReached(s, t.cardInstanceId, a)) return;
+      if(a.id===ROMULUS_GRANT_ABILITY&&isRomulusCapability(card(s,t.cardInstanceId).definitionId,a)&&trustedBattleOutcome(s,event,t.controllerId,'win'))
+        observeRomulusWinSource(s,t.cardInstanceId,event.id);
       executeAbility(s, context(s, t.cardInstanceId, t.abilityId, event));
     }
 }

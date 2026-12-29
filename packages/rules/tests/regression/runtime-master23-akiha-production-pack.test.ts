@@ -4,7 +4,7 @@ import { createMatchSession, restoreMatchSession } from '../../src/match-session
 
 it('selects Akiha from the actual default pool and signs seven-seat opening state with only her real starting cards',()=>{
   expect(generated.masters.some(entry=>entry.id==='master.akiha')).toBe(true);
-  expect(generated.servants).toHaveLength(106);
+  expect(generated.servants).toHaveLength(107);
   const id='master.akiha';
   expect(generated.masters.map(master=>master.id)).toContain(id);
   expect(generated.rules.characters[id]?.cardIds.filter(card=>card.startsWith(id+'.skill.')).sort()).toEqual(

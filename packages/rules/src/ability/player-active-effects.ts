@@ -1,3 +1,4 @@
+import { ROMULUS_DISARM, ROMULUS_ROME, disarmedByRomulus, hasRome } from './romulus-state';
 import { getLocationById } from '../core/map-engine';
 import {
   isLocationResourceGainForbidden,
@@ -49,6 +50,8 @@ interface LocalizedStatusMeta {
  * Guarantees no raw English status key leaks to the frontend V3PlayerStatusRail.
  */
 const STATUS_LOCALIZATION_ZH: Record<string, LocalizedStatusMeta> = {
+  [ROMULUS_DISARM]: {iconKey:'curse',labelZh:'裁军',tone:'debuff',summaryZh:'不能打出攻击或使用非令咒能力；离场、来源关闭或回合末解除。'},
+  [ROMULUS_ROME]: {iconKey:'star',labelZh:'罗马',tone:'buff',summaryZh:'罗马身份持续至游戏结束。'},
   poisoned: { labelZh: '中毒', tone: 'debuff', iconKey: 'curse', summaryZh: '处于【中毒】状态' },
   inferno_fire: {
     labelZh: '无间业火·地利付费',
@@ -1251,7 +1254,8 @@ export function projectPlayerActiveEffects(
     if (
       (st.targetPlayerId ?? st.sourceControllerId) !== playerId ||
       seen.has(st.id) ||
-      (st.targetPlayerId !== undefined && !hasPlayerStatus(s, playerId, st.id))
+      (st.targetPlayerId !== undefined && !(st.id===ROMULUS_DISARM ? disarmedByRomulus(s,playerId) :
+        st.id===ROMULUS_ROME ? hasRome(s,playerId) : hasPlayerStatus(s, playerId, st.id)))
     ) {
       continue;
     }
@@ -1262,7 +1266,7 @@ export function projectPlayerActiveEffects(
       stacks: st.stacks,
       tone: loc.tone,
       visibility: 'public',
-      cleanup: st.expiresAtRound !== undefined ? 'expire_at_round_end' : 'while_source_active',
+      cleanup: st.id===ROMULUS_ROME?'permanent':st.expiresAtRound !== undefined ? 'expire_at_round_end' : 'while_source_active',
       ...(st.expiresAtRound !== undefined ? { expiresAtRound: st.expiresAtRound } : {}),
       ...(loc.summaryZh ? { summaryZh: loc.summaryZh } : {}),
       iconKey: loc.iconKey,

@@ -122,7 +122,7 @@ describe('production servant art identity', () => {
   });
 
   it('binds every production servant and card to dedicated PNG art', () => {
-    expect(library.servants).toHaveLength(106);
+    expect(library.servants).toHaveLength(107);
     for (const servant of library.servants) {
       const portrait = resolveEntityImageUrl('servant', servant.id);
       expect(portrait, servant.id).toBe(`/assets/fd/real/production-servants/${servant.id}.png`);

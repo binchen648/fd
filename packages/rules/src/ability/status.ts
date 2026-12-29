@@ -24,6 +24,7 @@ export interface ActiveStatus {
   targetPlayerId?: PlayerId;
   sourceCardId?: string;
   sourceAbilityId?: string;
+  sourceEventId?: string;
   appliedRound: number;
   startsAtRound?: number;
   expiresAtRound?: number;
@@ -105,6 +106,7 @@ export interface InstallStatusInput {
   rounds?: number;
   sourceCardId?: string;
   sourceAbilityId?: string;
+  sourceEventId?: string;
   locationId?: string;
 }
 
@@ -123,6 +125,7 @@ export function installStatus(state: GameState, input: InstallStatusInput): void
     ...(expiresAtRound !== undefined ? { expiresAtRound } : {}),
     ...(input.sourceCardId ? { sourceCardId: input.sourceCardId } : {}),
     ...(input.sourceAbilityId ? { sourceAbilityId: input.sourceAbilityId } : {}),
+    ...(input.sourceEventId ? { sourceEventId: input.sourceEventId } : {}),
     ...(input.locationId ? { locationId: input.locationId } : {}),
   };
 
@@ -152,6 +155,12 @@ export function isStatusActive(state: GameState, id: string, playerId?: PlayerId
     if (lifecycleOf(status.id)?.cleanup === 'while_source_active' && status.sourceCardId && !sourceInPlay(state, status.sourceCardId)) return false;
     return true;
   });
+}
+
+/** Remove matching named statuses using the canonical carrier, without initializing it. */
+export function removeStatuses(state: GameState, predicate: (status: ActiveStatus) => boolean): void {
+  const target = state as unknown as StatusCarrier;
+  if (Array.isArray(target.activeStatuses)) target.activeStatuses = (target.activeStatuses as ActiveStatus[]).filter(status => !predicate(status));
 }
 
 /** Round-boundary cleanup: expiry plus source-liveness pruning. */
