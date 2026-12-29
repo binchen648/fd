@@ -64,7 +64,7 @@ import {currentMoonLocality,expireLocalizedMoonEvent,moonEventPairSelection} fro
 import { moonHolyGrailBattlefieldActive, moonHolyGrailEnabled } from './ability/moon-holy-grail';
 import { activeMoonMerge, groupLocation } from './ability/moon-merge';
 import { alicePhantom } from './ability/alice-play-and-loss';
-import { civilizationRuin, civilizationRuins, discardCivilizationRuinCard, drawCivilizationRuinCard, hasCivilizationRuin, isCivilizationRuinBattlefield, markCivilizationRuinBattlefield } from './ability/altera-tear';
+import { civilizationRuin, civilizationRuins, discardCivilizationRuinCard, drawCivilizationRuinCard, isCivilizationRuinBattlefield, markCivilizationRuinBattlefield } from './ability/altera-tear';
 import { drainPostScoringWinObligations, announceEventPlacementReveal, hasActiveRuleModifier, offerUnresolvedJinAtSettlement } from './ability/interpreter';
 import { EVENT_PLACEMENT_REVEALED } from './ability/event-challenge';
 import { powerEchoHuntBattlefields, settlePowerEchoHunts } from './ability/interpreter';
@@ -2452,7 +2452,8 @@ function isRestoreGameState(value: unknown, packKind: MatchSessionRestorePackKin
     if (reveal.kind === 'situation') {
       if (!opening || !situationById.has(reveal.originalId) || !situationById.has(reveal.bottomId)) return false;
     } else if (reveal.kind === 'event') {
-      if (!locationIds.has(reveal.locationId) || !eventIds.has(reveal.originalId) || !eventIds.has(reveal.bottomId)) return false;
+      if (!locationIds.has(reveal.locationId) || !eventIds.has(reveal.originalId) || !!civilizationRuin(reveal.originalId) ||
+          !eventIds.has(reveal.bottomId) || !!civilizationRuin(reveal.bottomId)) return false;
       if (reveal.placementIndex === undefined) {
         if (!opening) return false;
       } else if (!isRestoreSafeInteger(reveal.placementIndex) || opening || restoredState.round.activePhase !== 'action' ||
@@ -7216,18 +7217,30 @@ export class MatchSession {
 
   private recordEventPlacement(targetState: GameState, eventCardId: string, locationId: LocationId,
     visibility: 'public' | 'hidden', placementIndex?: number, extraSituationId?: string, borrowedId?:string): void {
-    const placement = {
-      locationId,
-      eventCardId,
-      visibility: visibility === 'public'
-        ? { scope: 'public' as const, ...(placementIndex === undefined ? {} : { revealReason: 'action_start' }) }
-        : { scope: 'hidden_until_trigger' as const },
-      battleModifiers: eventBattleModifiers(eventCardId),
-      ...(isBorrowedEvent(targetState,borrowedId)?{ruleInstanceId:borrowedId}:{}),
-    };
-    const india=indiaEventDefinition(eventCardId),indiaCycle=currentIndiaCycle(targetState);
-    const victoryPoints = eventVictoryPoints(eventCardId) ?? (india && indiaCycle ? currentEraValue(indiaCycle) : undefined);
-    if (victoryPoints !== undefined) Object.assign(placement, { victoryPoints });
+    const isRuin = !!civilizationRuin(eventCardId);
+    const placement = isRuin
+      ? {
+          locationId,
+          eventCardId,
+          visibility: visibility === 'public'
+            ? { scope: 'public' as const, ...(placementIndex === undefined ? {} : { revealReason: 'action_start' }) }
+            : { scope: 'hidden_until_trigger' as const },
+          victoryPoints: 4,
+        }
+      : {
+          locationId,
+          eventCardId,
+          visibility: visibility === 'public'
+            ? { scope: 'public' as const, ...(placementIndex === undefined ? {} : { revealReason: 'action_start' }) }
+            : { scope: 'hidden_until_trigger' as const },
+          battleModifiers: eventBattleModifiers(eventCardId),
+          ...(isBorrowedEvent(targetState,borrowedId)?{ruleInstanceId:borrowedId}:{}),
+        };
+    if (!isRuin) {
+      const india=indiaEventDefinition(eventCardId),indiaCycle=currentIndiaCycle(targetState);
+      const victoryPoints = eventVictoryPoints(eventCardId) ?? (india && indiaCycle ? currentEraValue(indiaCycle) : undefined);
+      if (victoryPoints !== undefined) Object.assign(placement, { victoryPoints });
+    }
     if (placementIndex === undefined) targetState.eventPlacements.push(placement);
     else targetState.eventPlacements[placementIndex] = placement;
     if (targetState.abilityRuntime?.pack.eventRules?.[eventCardId]) {
@@ -7772,16 +7785,14 @@ export class MatchSession {
       if (event.locationId === 'shinto' && event.visibility === 'hidden' && !event.extraSituationId &&
           (targetState.currentSituationCardId === 'situation.gate_of_hell' || targetState.currentSituationCardId === 'situation.heavens_cup')) continue;
       if (isCivilizationRuinBattlefield(targetState, event.locationId)) {
-        if (!hasCivilizationRuin(targetState, event.locationId)) {
-          const ruinCardId = drawCivilizationRuinCard(targetState);
-          if (ruinCardId) {
-            targetState.eventPlacements.push({
-              locationId: event.locationId,
-              eventCardId: ruinCardId,
-              visibility: { scope: 'public' },
-              victoryPoints: 4,
-            });
-          }
+        const ruinCardId = drawCivilizationRuinCard(targetState);
+        if (ruinCardId) {
+          targetState.eventPlacements.push({
+            locationId: event.locationId,
+            eventCardId: ruinCardId,
+            visibility: event.visibility === 'hidden' ? { scope: 'hidden_until_trigger' } : { scope: 'public' },
+            victoryPoints: 4,
+          });
         }
         continue;
       }

@@ -16688,11 +16688,9 @@ export function isDeferredAbilityRuntimeProvenanceValidForRestore(s: GameState):
     }
     const ruinPlacements=s.eventPlacements.filter(e=>civilizationRuin(e.eventCardId));
     const ruinReceipts=doEventsOfType(r.events, 'altera_civilization_ruin_installed').filter(e=>e.type==='altera_civilization_ruin_installed');
-    if (ruinPlacements.length > ruinReceipts.length ||
-        new Set(ruinPlacements.map(e=>e.eventCardId)).size!==ruinPlacements.length ||
-        new Set(ruinPlacements.map(e=>e.locationId)).size!==ruinPlacements.length ||
+    if (new Set(ruinPlacements.map(e=>e.eventCardId)).size!==ruinPlacements.length ||
         [...(s.eventDeck??[]),...(s.eventOutsideGame??[]),...(s.eventDiscardPile??[]).map(e=>e.eventCardId)].some(civilizationRuin) ||
-        !ruinPlacements.every(p=>p.visibility.scope==='public' && p.victoryPoints===4 && !p.battleModifiers &&
+        !ruinPlacements.every(p=>(p.visibility.scope==='public' || p.visibility.scope==='hidden_until_trigger') && p.victoryPoints===4 && !p.battleModifiers &&
           isBattlefield(s,p.locationId) && ruinReceipts.some(e=>e.details?.locationId===p.locationId &&
             e.abilityId===ALTERA_ORBITAL && s.cards.some(c=>c.instanceId===e.sourceCardId && c.definitionId===ALTERA_TEAR &&
               c.ownerPlayerId===e.playerId && c.zone==='removed_from_game' && isAlteraTearCard(r.pack.cards[c.definitionId])) &&
