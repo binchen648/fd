@@ -194,7 +194,7 @@ jobs:
           GATE_ALLOW_REVIEWERS: ${{ vars.GATE_ALLOW_REVIEWERS }}
         run: node scripts/testing/gate-approval.mjs
 
-  test:
+  fast:
     needs: gate-policy
     if: always() && (github.event_name == 'push' || github.event.pull_request.base.ref == 'main')
     runs-on: ubuntu-latest
@@ -226,16 +226,75 @@ jobs:
       - run: node --test scripts/testing/test-affected.test.mjs scripts/testing/gate-approval.test.mjs scripts/testing/gate-baseline-git.test.mjs
       - run: npm run test:fast
       - run: mv artifacts/test-performance/root.json artifacts/test-performance/fast.json
-      - name: Test affected areas
-        env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
-        run: node scripts/testing/test-tiers.mjs affected
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: fast-timing-${{ github.run_id }}-${{ github.run_attempt }}
           path: artifacts/test-performance/*.json
           retention-days: 14
+
+
+  # Independent runners retain every affected test without serializing them
+  # behind Fast in its 15-minute budget. The required "test" check below
+  # fails closed unless every matrix lane and Fast succeed.
+  affected:
+    needs: gate-policy
+    if: always() && (github.event_name == 'push' || (github.event.pull_request.base.ref == 'main' && needs.gate-policy.result == 'success'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        lane: [root-1, root-2, root-3, root-4, client-1, client-2, server]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Match tested merge commit to the policy inputs
+        if: github.event_name != 'push'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          [[ "$(git show --no-patch --format=%P HEAD)" == "$BASE_SHA $HEAD_SHA" ]]
+      - uses: ./.github/actions/prepare-ci
+      - name: Test affected areas
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+          AFFECTED_LANE: ${{ matrix.lane }}
+        run: node scripts/testing/test-tiers.mjs affected
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: affected-timing-${{ matrix.lane }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: artifacts/test-performance/*.json
+          retention-days: 14
+
+  test:
+    needs: [gate-policy, fast, affected]
+    if: always() && (github.event_name == 'push' || github.event.pull_request.base.ref == 'main')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Require all test lanes and the trusted PR gate
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          POLICY_RESULT: ${{ needs.gate-policy.result }}
+          FAST_RESULT: ${{ needs.fast.result }}
+          AFFECTED_RESULT: ${{ needs.affected.result }}
+        run: |
+          set -euo pipefail
+          if [[ "$EVENT_NAME" != push && "$POLICY_RESULT" != success ]]; then
+            echo "::error::PR gate policy did not succeed: $POLICY_RESULT"
+            exit 1
+          fi
+          if [[ "$FAST_RESULT" != success || "$AFFECTED_RESULT" != success ]]; then
+            echo "::error::Tests incomplete or failed: fast=$FAST_RESULT affected=$AFFECTED_RESULT"
+            exit 1
+          fi
+
 
   # Existing fixture debt must be tested before a changed production roster
   # can be considered ready, not discovered by the next scheduled Full run.
