@@ -153,6 +153,10 @@ export function recentJournalEffects(events: readonly ProjectedVisualEvent[], ct
       category='ability';
       message=routes.join(' · ');
       locations=knownRefs([ev.locationId],ctx.locationLabelById);
+    } else if (ev.kind === 'hand_all_dark_fallback' && ev.visibility !== 'owner_only') {
+      category = 'action';
+      message = ev.summaryZh || '因事件牌限制该玩家无法全部明置打牌';
+      locations = knownRefs([ev.locationId], ctx.locationLabelById);
     } else if (ev.kind === 'resource_delta' && ev.resource && typeof ev.delta === 'number' && Number.isFinite(ev.delta) && ev.delta !== 0) {
       const label = ({MANA:'魔力', VP:'战果', POWER:'威力'})[ev.resource];
       if (!label) continue;

@@ -521,6 +521,7 @@ export interface ProjectedVisualEvent {
     | 'vp_source_label'
     | 'temporary_remove_started'
     | 'temporary_remove_returned'
+    | 'hand_all_dark_fallback'
     | 'skill_effect_feedback'
     | 'master_ascension_used'
     | 'card_zone_transition'
@@ -6717,6 +6718,15 @@ export class MatchSession {
           kind: 'ability_activated',
           actorPlayerId: targetPlayer,
           ...(locationId ? { locationId } : {}),
+          visibility: 'public',
+        });
+      } else if (ev.type === 'hand_revealed_for_regular_play') {
+        this.emitVisualEvent({
+          kind: 'hand_all_dark_fallback',
+          actorPlayerId: targetPlayer,
+          targetPlayerIds: [targetPlayer],
+          ...(locationId ? { locationId } : {}),
+          summaryZh: '因事件牌限制该玩家无法全部明置打牌',
           visibility: 'public',
         });
       } else if (ev.type === 'card_temporarily_removed_and_replaced' && ev.details?.removedCardId) {
