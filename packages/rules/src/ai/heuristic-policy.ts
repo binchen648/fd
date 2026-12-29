@@ -1,4 +1,5 @@
 import { servantTarget, preferFreeWinModifier } from './evaluators/servant-tactics';
+import {JINAKO_ASCENSION_SKIP} from '../ability/jinako-basic-conversion';
 import { positionBias, roundPlan } from './timing';
 import type { LegalAction } from '../ability/types';
 import { decisionContext, type Choice, type Context } from './context';
@@ -49,7 +50,7 @@ function offers({ view, playerId, config }: AiDecisionInput) {
         && (!view.responseWindow || a.windowId === view.responseWindow.id))) };
   }
   const deployment = all.filter(a => a.type === 'deploy_player');
-  if (deployment.length) return { mandatory: true, actions: deployment };
+  if (deployment.length) return { mandatory: true, actions: [...deployment,...all.filter(a=>a.type==='activate_ability'&&a.abilityId===JINAKO_ASCENSION_SKIP)] };
   const movement = all.filter(a => a.type === 'skip_normal_move' || a.type === 'normal_move');
   if (movement.length) return { mandatory: true, actions: movement };
   const staged = view.stagedAttacks?.some(s => s.playerId === playerId && s.cards.length);

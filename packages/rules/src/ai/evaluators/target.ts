@@ -36,6 +36,10 @@ function value(ctx: Context, id: string, purpose: string, label: string): number
 }
 
 export function evaluateTarget(ctx: Context, action: ChooseTargetAction): Choice | undefined {
+  if(ctx.input.view.pendingDecision?.abilityId==='jinako.basic-conversion'){
+    const selected=action.candidates.find(id=>['basic.luck','basic.surveil','basic.preparation'].includes(id))??action.candidates.find(id=>id==='original');
+    if(selected)return {command:{type:'choose_target',decisionId:action.decisionId,selectedIds:[selected]},score:100,reasonCode:'target.basic-conversion-mode'};
+  }
   const { view, matchView, playerId } = ctx.input;
   const pending = view.pendingDecision;
   if (pending && pending.id !== action.decisionId) return undefined;

@@ -1,6 +1,8 @@
+import { JINAKO_CONVERSION_CARD,isJinakoConversionCandidate,isJinakoConversionDefinition,JINAKO_ASCENSION_CARD,isJinakoAscensionCandidate,isJinakoAscensionDefinition } from './jinako-basic-conversion';
 import { isTokiomiBurnCandidate, validTokiomiBurnAbility, completeTokiomiBurnDefinitions } from './tokiomi-burn-contracts';
 import { isPublicToolCandidate, publicToolOperation, completePublicToolDefinitions } from './tokiomi-contracts';
 import { isOpeningDeckProvisionCandidate, isOpeningDeckProvisionForSource, openingDeckDefinitions } from './kuzuki-contracts';
+import { JINAKO_POWER_SOURCE,isJinakoPowerCandidate,isJinakoPowerDefinition } from './jinako-opening-power';
 import { validKuzukiGrantDefinitions } from './kuzuki-contracts';
 import {acceptedParticipantDisputeDefinition,containsParticipantDispute} from './participant-dispute-contract';
 import {acceptedDrawBonus,hasDrawBonusMarker} from './master-deck-draw-bonus-contract';
@@ -635,6 +637,9 @@ function validateAbilityTargetReferences(card: ExecutableCardDefinition, cards: 
 }
 
 function validateAbilityResolutionDataFlow(card: ExecutableCardDefinition, cards: Record<string, ExecutableCardDefinition>): void {
+  if((card.id===JINAKO_ASCENSION_CARD||card.abilities.some(isJinakoAscensionCandidate))&&!isJinakoAscensionDefinition(card)) throw Error('Invalid exact native Jinako ascension definition: '+card.id);
+  if((card.id===JINAKO_CONVERSION_CARD||card.abilities.some(isJinakoConversionCandidate))&&!isJinakoConversionDefinition(card)) throw Error('Invalid exact native Jinako conversion definition: '+card.id);
+  if((card.id===JINAKO_POWER_SOURCE||card.abilities.some(isJinakoPowerCandidate))&&!isJinakoPowerDefinition(card)) throw Error('Invalid exact native Jinako opening power definition: '+card.id);
   if(!validKuzukiGrantDefinitions(card,cards)) throw new Error('Granted hand ability requires exact Kuzuki definition and provider: '+card.id);
   for (const ability of card.abilities) {
     const effects = [...ability.effects, ...ability.creates];

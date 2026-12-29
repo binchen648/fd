@@ -90,7 +90,10 @@ describe('B-line full production closure on 4d97cf08 + 27fb3f95 + 1cc034d8', () 
 
     const pack = compiledPack();
     const session = createMatchSession({
-      startingServantIds: ['tesla', 'ibaraki', 'hokusai', 'oberon', 'euryale', 'stheno', 'ozymandias'].map(s => `servant.${s}`),
+      // Seed 20261201: exact successful main roster, independent of catalog admissions.
+      startingMasterIds: ['master.kayneth','master.bazett','master.zouken','master.sion','master.ryuunosuke','master.caren','master.amakusa'],
+      startingServantIds: ['servant.ibaraki','servant.tesla','servant.euryale','servant.ozymandias','servant.stheno','servant.hokusai','servant.oberon'],
+      preserveRosterOrder: true, randomizeInitialSeats: false,
       humanPlayerIds: ['p1', 'p2', 'p3', 'p4', 'p5', 'p6', 'p7'],
       seed: 20261201,
     });

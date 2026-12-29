@@ -7,12 +7,14 @@ import {HAORI_DRAW_STARTED} from './ability/scheduled-battle-entry-draw';
 import {ROCHE_ASCENSION_COMMITTED,validRocheSacrificeState,readRocheSacrifice} from './ability/roche-ascension';
 import {ROCHE_ASCENSION,ROCHE_BETRAYAL,ROCHE_DISPUTE_ABILITY} from './ability/roche-ascension-contract';
 import {validatedParticipantDefeatAssignmentHistory} from './ability/effect-defeat';
+import {hasJinakoSkippedDeployment} from './ability/jinako-basic-conversion';
 import { isTokiomiBurnRemovalDecision } from './ability/tokiomi-burn';
 import { restartBoundaries } from './ability/round-restart-provenance';
 import { projectTokiomiBurnOptions } from './ability/interpreter';
 import { PUBLIC_TOOL_TARGET, publicToolDecisionStage } from './ability/tokiomi-public-tools';
-import { armOpeningDeckMembership, finalizeOpeningDeckMembership, isOpeningDeckMembershipShape, validateOpeningDeckMembership } from './ability/opening-deck-members';
+import { armOpeningDeckMembership, finalizeOpeningDeckMembership, isOpeningDeckMembershipShape, validateOpeningDeckMembership,nativeStarterDeckMemberId } from './ability/opening-deck-members';
 import {observeCielRoundVpCredits} from './ability/ciel-doctrine';
+import { requireJinakoNativeOpeningComposition } from './ability/jinako-opening-power';
 import { validatePlayerHabitProfile } from './ai/telemetry-types';
 import {DISPUTE_OPEN,DISPUTE_DONE,DISPUTE_PARENT_MOVE,isDisputePrivateChoice,validParticipantDisputeState} from './ability/participant-dispute';
 import {planMasterDeckBonusDraw,bonusDrawFact,DRAW_BONUS_FACT,DRAW_CALLBACK_FACT,provenMasterDeckDrawBonus,ordinaryDrawStepFact} from './ability/master-deck-draw-bonus';
@@ -2362,7 +2364,7 @@ function isRestoreGameState(value: unknown, packKind: MatchSessionRestorePackKin
     for (const id of deck) {
       const copy=(copies.get(id)??0)+1;
       copies.set(id,copy);
-      expected[`${originPlayerId}-${id}-${copy}`]=id;
+      expected[nativeStarterDeckMemberId(originPlayerId,id,copy)]=id;
     }
     if (!exactRestoreUnknown(expected,atalantaOrigin.cards) ||
         !Object.keys(expected).every(id=>cardsByInstance.has(id)) ||
@@ -2382,7 +2384,7 @@ function isRestoreGameState(value: unknown, packKind: MatchSessionRestorePackKin
     for (const id of deck) {
       const copy=(copies.get(id)??0)+1;
       copies.set(id,copy);
-      expected[`${originPlayerId}-${id}-${copy}`]=id;
+      expected[nativeStarterDeckMemberId(originPlayerId,id,copy)]=id;
     }
     if (!exactRestoreUnknown(expected,meltOrigin.cards) ||
         !Object.keys(expected).every(id=>cardsByInstance.has(id)) ) return false;
@@ -4787,7 +4789,7 @@ export class MatchSession {
     const player = this.state.players.find((candidate) => candidate.id === playerId && candidate.status === 'active');
     const moon=sionMoonRestartPlan(this.state);
     const restart=this.state.round.activePhase==='battle' && (moonRestartPreview || moon?.ordered[moon.cursor]===playerId) && player?.locationId==='moon_holy_grail';
-    if (!player || (moon || moonRestartPreview ? !restart : this.state.round.activePhase !== 'advance' || this.priorityPlayer()?.id !== playerId || !!player.locationId) ||
+    if (!player || (moon || moonRestartPreview ? !restart : this.state.round.activePhase !== 'advance' || this.priorityPlayer()?.id !== playerId || !!player.locationId || hasJinakoSkippedDeployment(this.state,playerId)) ||
         rulerSealMovementLocked(this.state, playerId)) return [];
     const closedLocations = new Set((modeStateOf(this.state).closedLocations as LocationId[] | undefined) ?? []);
     const legalLocations = getEnabledLocations(this.state.map, this.state.locationConfig)
@@ -7237,7 +7239,7 @@ export class MatchSession {
       for (const definitionId of starterDeck) {
         const copy = (copyCountByDefinition.get(definitionId) ?? 0) + 1;
         copyCountByDefinition.set(definitionId, copy);
-        const instanceId = `${pairing.playerId}-${definitionId}-${copy}`;
+        const instanceId = nativeStarterDeckMemberId(pairing.playerId,definitionId,copy);
         if (atalantaOpening) atalantaOpening[instanceId] = definitionId;
         if (meltOpening) meltOpening[instanceId] = definitionId;
         state.cards.push({
@@ -7898,7 +7900,10 @@ export class MatchSession {
     }
     if (opening.drawCursor !== undefined) {
       if (this.hasPendingInteraction(targetState)) return;
-      if (round === 1 && opening.drawCursor === 0) finalizeOpeningDeckMembership(targetState);
+      if (round === 1 && opening.drawCursor === 0) {
+        if(targetState.abilityRuntime?.openingDeckMembership?.status==='pending') requireJinakoNativeOpeningComposition(targetState);
+        finalizeOpeningDeckMembership(targetState);
+      }
       const drawOrder = targetState.players.filter(player => player.status === 'active').sort((a, b) =>
         Number(a.seat < startingSeat) - Number(b.seat < startingSeat) || a.seat - b.seat);
       while (opening.drawCursor < drawOrder.length * 2) {

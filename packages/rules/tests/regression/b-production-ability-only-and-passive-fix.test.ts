@@ -68,7 +68,10 @@ describe('B-line production fix: 8 ability_only cards + Billy S1 & Barghest S1 p
     const pack = loadPlaytestContentPack('data/packs/fd-playtest-v1/pack.json', { workspaceRoot: process.cwd() });
     const executable = compileExecutableCardPack(compileLoadedPlaytestPack(pack).library);
     const session = createMatchSession({
-      startingServantIds: ['billy', 'achilles', 'hokusai', 'ibaraki', 'ozymandias', 'suzuka', 'xiangyu'].map(s => `servant.${s}`),
+      // Seed 20261201: exact successful main roster, independent of catalog admissions.
+      startingMasterIds: ['master.kayneth','master.bazett','master.zouken','master.sion','master.ryuunosuke','master.caren','master.amakusa'],
+      startingServantIds: ['servant.achilles','servant.billy','servant.ozymandias','servant.xiangyu','servant.suzuka','servant.hokusai','servant.ibaraki'],
+      preserveRosterOrder: true, randomizeInitialSeats: false,
       humanPlayerIds: ['p1', 'p2', 'p3', 'p4', 'p5', 'p6', 'p7'],
       seed: 20261201,
     });

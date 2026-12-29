@@ -66,8 +66,9 @@ export function evaluateAction(ctx: Context, action: Action): Choice | undefined
     case 'stage_attack_card':
     case 'play_card': {
       const card = ctx.cards.get(action.cardInstanceId);
-      const cost = action.cremationMode==='additional'?(card?.cremationAdditionalManaCost??Number.POSITIVE_INFINITY):card?.currentManaCost??0;
-      const power = (card?.currentPower ?? 1) + (card ? situationBonus(ctx, card, self.locationId) : 0);
+      const conversion=action.basicAttackConversion?ctx.input.view.basicAttackConversionQuotes?.find(q=>q.cardInstanceId===action.cardInstanceId&&q.target===action.basicAttackConversion):undefined;
+      const cost = action.cremationMode==='additional'?(card?.cremationAdditionalManaCost??Number.POSITIVE_INFINITY):(conversion?.mana ?? card?.currentManaCost ?? 0);
+      const power = (conversion?.power??card?.currentPower ?? 1) + (card ? situationBonus(ctx, card, self.locationId) : 0);
       const save = weights.manaConservation * (climax ? 0.25 : self.mana <= cost + 2 ? 1.4 : 0.65);
       const faceUp = 1 + power * weights.aggression - cost * save;
       const bluff = weights.bluffFaceDown + (climax ? -1 : 0)

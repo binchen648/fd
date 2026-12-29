@@ -1,3 +1,4 @@
+import {effectiveCardDefinition} from './temporary-attacks';
 import { crownSource } from './ishtar-claim';
 import { cardMatchesSourceAttribute } from './color-token';
 import { getEffectiveCardAttributes } from './card-instance-state';
@@ -29,7 +30,7 @@ export function hasStoryLuck(state: GameState, instanceId: string): boolean {
   if (!r?.pack.cards[ANDERSEN_STORY]) return false;
   const c = state.cards.find(card => card.instanceId === instanceId);
   if (!c || c.ownerPlayerId !== c.controllerPlayerId || r.cardState[instanceId]?.temporaryAttack) return false;
-  const def = r.pack.cards[c.definitionId];
+  const def = r.cardState[instanceId]?.basicAttackConversion?effectiveCardDefinition(state,instanceId):r.pack.cards[c.definitionId];
   return def?.cardType === 'basic_attack' && Array.isArray(def.cardFace.attributes) &&
     def.cardFace.attributes.includes('特殊') && activeStoryRule(state,c.controllerPlayerId,BASIC_LUCK_RULE);
 }
@@ -43,5 +44,5 @@ export function hasCrownLuck(state: GameState, instanceId: string):boolean {
 }
 
 export function matchesLuckName(state: GameState, instanceId: string, definitionId: string): boolean {
-  return LUCK_IDS.includes(definitionId) || hasStoryLuck(state, instanceId) || hasCrownLuck(state,instanceId);
+  return LUCK_IDS.includes(state.abilityRuntime?.cardState[instanceId]?.basicAttackConversion?effectiveCardDefinition(state,instanceId)?.id??definitionId:definitionId) || hasStoryLuck(state, instanceId) || hasCrownLuck(state,instanceId);
 }

@@ -160,3 +160,13 @@ it('same native master attack offers explicit ordinary and additional controls w
  fireEvent.click(screen.getByRole('button',{name:'\u8ffd\u52a0 \u706b\u846c\u5f0f\u5178 (1 \u9b54)'}));
  expect(dispatch.mock.calls).toEqual([[normal],[addition]]);
 });
+
+import { playChoiceLabel } from './table-action-owners';
+it('keeps two same-card play modes distinct and leaves the ordinary face shortcut unchanged',()=>{
+ const normal: ClientAvailableAction={actionId:'normal',kind:'play_card',ownerPlayerId:'p1',label:'normal',sourceCardInstanceId:'same-card',backendCommand:{type:'stage_attack_card',cardInstanceId:'same-card'}};
+ const converted: ClientAvailableAction={...normal,actionId:'convert',backendCommand:{type:'stage_attack_card',cardInstanceId:'same-card',basicAttackConversion:'basic.luck'}};
+ const decision=resolveCardStageActions([converted,normal],'same-card');
+ expect(decision.choices).toEqual([converted,normal]);expect(decision.faceUp).toEqual(normal);
+ expect(playChoiceLabel(converted)).toContain('\u8f6c\u6362\u4e3a\u5e78\u8fd0');
+ expect(resolveCardStageActions([converted],'same-card').faceUp).toEqual(converted);
+});

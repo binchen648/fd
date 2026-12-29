@@ -51,6 +51,12 @@ export function buildTacticalProfile(character:ExecutableCharacterDefinition,
           const scope=m.scope as RuleNode|undefined;
           if (m.rule==='command_spell_phase') mark('sealTiming',id);
           if (m.rule==='deployment.requirement' && m.operation==='require') mark('forcedDeploy',id);
+          // Descriptive tags for typed controller mechanics, never a guarantee of legal activation.
+          if (scope?.subject==='controller' && scope.object==='attack_card' && scope.cardType==='basic_attack' &&
+              m.rule==='attack.openingNativeBasicSpecialPower' && m.operation==='add' &&
+              typeof m.value==='number' && m.value>0) mark('power',id);
+          if (scope?.subject==='controller' && !scope.object && m.rule==='attack.basicConversion' &&
+              m.operation==='set' && m.value===true) mark('handConversion',id);
           if (scope?.subject!=='controller' || scope.object) continue;
           if (m.rule==='skill_zone_mana_requirement' && m.operation==='ignore') mark('waiver',id);
           if (m.rule==='opponent_ability_effects' && m.operation==='ignore') mark('protection',id);
