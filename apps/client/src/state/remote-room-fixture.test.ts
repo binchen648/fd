@@ -1249,3 +1249,14 @@ it('shows the authorized Benkei copied artwork without replacing copied +3 text 
  match.contentPack={...match.contentPack,definitionHash:'other-catalog'};
  expect(card()?.imageUrl).not.toBe(art);
 });
+
+it('projects converted current face from the authorized definition without changing physical identity or exposing opaque cards',()=>{
+ const projection=buildProjection();
+ projection.match!.contentPack={id:contentLibrary.pack.id,version:contentLibrary.pack.version,definitionHash:contentLibrary.rules.definitionHash};
+ projection.match!.view.cards=[{instanceId:'converted-basic',definitionId:'basic.strength.4',effectiveDefinitionId:'basic.luck',effectiveName:'\u5e78\u8fd0',ownerPlayerId:'p1',controllerPlayerId:'p1',zone:'attack_area',publiclyVisible:true},
+ {instanceId:'opaque-attack',ownerPlayerId:'p2',controllerPlayerId:'p2',zone:'attack_area',faceDown:true,publiclyVisible:false}];
+ const fixture=projectRemoteRoomFixture(projection)!;
+ const card=fixture.cards.find(c=>c.instanceId==='converted-basic')!;expect(card.definitionId).toBe('basic.strength.4');expect(card.name).toBe('\u5e78\u8fd0');
+ expect(card.cost).toBe(contentLibrary.rules.cards['basic.luck'].cardFace.cost);expect(card.imageUrl).toBeTruthy();
+ const opaque=fixture.cards.find(c=>c.instanceId==='opaque-attack')!;expect(opaque.definitionId).toBe('opaque-attack');expect(opaque.imageUrl).toBeUndefined();
+});

@@ -1,3 +1,4 @@
+import {JINAKO_CONVERSION_ABILITY,JINAKO_ASCENSION_SKIP,JINAKO_CONVERSION_CARD} from '../../ability/jinako-basic-conversion';
 import type { ActivateAbilityAction } from '../../ability/types';
 import type { Choice, Context } from '../context';
 import { assessPrePlayPower } from './battle-plan';
@@ -9,7 +10,7 @@ const alchemist = 'alchemist.draw-volumen';
 const gainMana = 'command-spell.gain-mana';
 
 export function isPrePlayResourceOffer(action: ActivateAbilityAction): boolean {
-  return action.abilityId === alchemist || action.abilityId === gainMana;
+  return action.abilityId === alchemist || action.abilityId === gainMana || action.abilityId===JINAKO_CONVERSION_ABILITY;
 }
 
 function portfolio(ctx: Context) {
@@ -88,6 +89,19 @@ export function evaluateResourceAbility(ctx: Context, action: ActivateAbilityAct
     view.actionTurn?.regularPlay === 'pending' &&
     !view.stagedAttacks?.some(s => s.playerId === self.id && s.cards.length);
   const final = view.round === 11;
+
+  if(action.abilityId===JINAKO_CONVERSION_ABILITY&&source.definitionId===JINAKO_CONVERSION_CARD){
+    if(!beforePlay||self.mana<2||self.locationId==='magic_workshop')return skip();
+    const eligible=view.cards.filter(c=>{
+      const f=input.ownCardFacts?.[c.instanceId];
+      return c.ownerPlayerId===self.id&&c.zone==='hand'&&f?.basic&&[2,3,4].includes(f.printedBasePower??0)&&!f.attributes.includes('特殊');
+    });
+    return eligible.length&&(ctx.climax||ctx.rivals.length||eligible.length>=2)?choice(140+eligible.length,'resource.basic-conversion'):skip();
+  }
+  if(action.abilityId===JINAKO_ASCENSION_SKIP&&view.phase==='advance'){
+    const used=view.cards.some(c=>c.definitionId===JINAKO_CONVERSION_CARD&&c.ownerPlayerId===self.id&&c.abilityUsageStates?.some(a=>a.state==='exhausted_for_match'));
+    return used&&!final&&self.handCount<=2&&self.mana>=4?choice(20,'resource.regain-conversion'):skip();
+  }
 
   if (action.abilityId === drawCards && source.definitionId === 'master.waver.skill.s2' && view.phase === 'advance') {
     const stock = self.deckCount + (matchView.zones.find(z=>z.id==='discard')?.count ?? 0);

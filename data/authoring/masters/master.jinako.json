@@ -1,0 +1,364 @@
+{
+  "schemaVersion": "fd-card-authoring-v1",
+  "archiveType": "master_skill_card_archive",
+  "id": "master.jinako",
+  "name": "吉娜可·加里吉利",
+  "class": "Master",
+  "publicInformation": {
+    "type": "master_package",
+    "initialMana": 4
+  },
+  "sourcePolicy": {
+    "note": "Four owner-supplied CHM card faces verified independently by SHA-256, and exact card print plus confirmed conversion and ascension semantics implemented with shared native gates."
+  },
+  "sources": [
+    {
+      "htmPath": "chm-extract/吉娜可·加里吉利.htm",
+      "overviewImage": "apps/client/public/assets/fd/real/chm-used/masters/master-jinako/00.png"
+    }
+  ],
+  "cards": [
+    {
+      "id": "master.jinako.skill.s1",
+      "name": "吉娜可·加里吉利",
+      "cardType": "master_skill",
+      "owner": {
+        "type": "master",
+        "id": "master.jinako"
+      },
+      "source": {
+        "htmPath": "chm-extract/吉娜可·加里吉利.htm",
+        "imagePath": "apps/client/public/assets/fd/real/chm-used/masters/master-jinako/00.png",
+        "imageIndex": 0,
+        "imageSha256": "d862608924dd301bae090763681cab0e262c9a1e6787c1d076c4b1c9e1819518",
+        "reviewedAgainstImage": true
+      },
+      "printedText": "游戏开始时拥有【作弊代码转换】。\n你的基础特殊属性攻击威力增加X点（X=8-2Y【Y=游戏开始时从者牌库中基础特殊属性攻击牌的数量】，且X至少为1。）\n当你离开魔术工房时，失去3点魔力。",
+      "cardFace": {
+        "typeLabel": "被动",
+        "attributes": []
+      },
+      "playTiming": {
+        "mode": "ability_only"
+      },
+      "playRequirements": [],
+      "abilities": [
+        {
+          "id": "jinako.opening-special-power",
+          "kind": "passive",
+          "printedClause": "你的基础特殊属性攻击威力增加X点（X=8-2Y【Y=游戏开始时从者牌库中基础特殊属性攻击牌的数量】，且X至少为1。）",
+          "activation": {
+            "trigger": "while_active"
+          },
+          "ruleModifiers": [
+            {
+              "rule": "attack.openingNativeBasicSpecialPower",
+              "operation": "add",
+              "value": 8,
+              "amount": 2,
+              "min": 1,
+              "scope": {
+                "subject": "controller",
+                "object": "attack_card",
+                "cardType": "basic_attack",
+                "attribute": "特殊"
+              }
+            }
+          ],
+          "lifecycle": {
+            "duration": "while_card_active"
+          },
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        },
+        {
+          "id": "jinako.workshop-departure",
+          "kind": "passive",
+          "printedClause": "当你离开魔术工房时，失去3点魔力。",
+          "activation": {
+            "trigger": "while_active"
+          },
+          "ruleModifiers": [
+            {
+              "rule": "movement.workshopDepartureManaLoss",
+              "operation": "add",
+              "value": -3,
+              "scope": {
+                "subject": "controller",
+                "fromLocationId": "magic_workshop"
+              }
+            }
+          ],
+          "lifecycle": {
+            "duration": "while_card_active"
+          },
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        }
+      ]
+    },
+    {
+      "id": "master.jinako.skill.s2",
+      "name": "作弊代码转换",
+      "cardType": "master_skill",
+      "owner": {
+        "type": "master",
+        "id": "master.jinako"
+      },
+      "source": {
+        "htmPath": "chm-extract/吉娜可·加里吉利.htm",
+        "imagePath": "apps/client/public/assets/fd/real/chm-used/masters/master-jinako/01.png",
+        "imageIndex": 1,
+        "imageSha256": "c86c9f184bc8ee67a296c325625bb4492fa8efaf5cf0dcadffd059f65aa6bbc5",
+        "reviewedAgainstImage": true
+      },
+      "printedText": "<每局游戏一次>\n行动阶段：本回合你可以将你的非特殊属性基础攻击变为威力相同的特殊属性基础攻击打出。（4变为【幸运】，3变为【急行】，2变为【远隔操作】，你需要支付它们变更后的魔力。）",
+      "cardFace": {},
+      "playTiming": {
+        "mode": "ability_only"
+      },
+      "playRequirements": [],
+      "abilities": [
+        {
+          "id": "jinako.basic-conversion",
+          "kind": "phase_action",
+          "printedClause": "<每局游戏一次>\n行动阶段：本回合你可以将你的非特殊属性基础攻击变为威力相同的特殊属性基础攻击打出。（4变为【幸运】，3变为【急行】，2变为【远隔操作】，你需要支付它们变更后的魔力。）",
+          "activation": {
+            "phase": "action",
+            "opens": "controller_action_window"
+          },
+          "ruleModifiers": [
+            {
+              "rule": "attack.basicConversion",
+              "operation": "set",
+              "value": true,
+              "scope": {
+                "subject": "controller"
+              }
+            }
+          ],
+          "lifecycle": {
+            "duration": "this_round"
+          },
+          "limit": {
+            "type": "per_game",
+            "uses": 1,
+            "scope": "this_card"
+          },
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        }
+      ]
+    },
+    {
+      "id": "master.jinako.command-spell",
+      "name": "令咒",
+      "cardType": "command_spell",
+      "printedText": "行动阶段：获得4魔力。\n行动阶段：总威力+2。如果你本回合每赢得一场战斗，获得2战果。\n行动阶段：从新都或深山町移动至任意位置，无视交战状态。",
+      "cardFace": {
+        "cost": 0,
+        "basePower": 0
+      },
+      "playTiming": {
+        "phase": "action",
+        "window": "controller_play_card_window"
+      },
+      "playRequirements": [],
+      "abilities": [
+        {
+          "id": "command-spell.gain-mana",
+          "kind": "phase_action",
+          "printedClause": "行动阶段：获得4魔力。",
+          "activation": {
+            "phase": "action",
+            "opens": "controller_action_window"
+          },
+          "effects": [
+            {
+              "type": "adjust_mana",
+              "amount": 4
+            },
+            {
+              "type": "adjust_command_seals",
+              "amount": -1,
+              "directive": "spend_command_spell"
+            }
+          ],
+          "execution": {
+            "mode": "automatic"
+          }
+        },
+        {
+          "id": "command-spell.power-victory",
+          "kind": "phase_action",
+          "printedClause": "行动阶段：总威力+2。如果你本回合每赢得一场战斗，获得2战果。",
+          "activation": {
+            "phase": "action",
+            "opens": "controller_action_window"
+          },
+          "creates": [
+            {
+              "type": "create_modifier",
+              "modifier": {
+                "type": "power_bonus",
+                "operation": "add",
+                "aggregate": "total",
+                "scope": {
+                  "subject": "controller"
+                },
+                "amount": 2,
+                "duration": "this_round"
+              }
+            }
+          ],
+          "effects": [
+            {
+              "type": "record_master_directive",
+              "directive": "command_spell_victory_vp"
+            },
+            {
+              "type": "adjust_command_seals",
+              "amount": -1,
+              "directive": "spend_command_spell"
+            }
+          ],
+          "execution": {
+            "mode": "automatic"
+          }
+        },
+        {
+          "id": "command-spell.free-move",
+          "kind": "phase_action",
+          "printedClause": "行动阶段：从新都或深山町移动至任意位置，无视交战状态。",
+          "activation": {
+            "phase": "action",
+            "opens": "controller_action_window"
+          },
+          "targets": [
+            {
+              "id": "destination",
+              "type": "location",
+              "count": 1,
+              "constraints": [
+                {
+                  "type": "any_enabled_location"
+                },
+                {
+                  "type": "from_location_in",
+                  "locationIds": [
+                    "shinto",
+                    "miyama_town"
+                  ]
+                },
+                {
+                  "type": "ignore_engagement"
+                }
+              ]
+            }
+          ],
+          "effects": [
+            {
+              "type": "move_player",
+              "to": "destination"
+            },
+            {
+              "type": "adjust_command_seals",
+              "amount": -1,
+              "directive": "spend_command_spell"
+            }
+          ],
+          "execution": {
+            "mode": "automatic"
+          }
+        }
+      ],
+      "owner": {
+        "type": "master",
+        "id": "master.jinako"
+      },
+      "source": {
+        "htmPath": "chm-extract/吉娜可·加里吉利.htm",
+        "imagePath": "apps/client/public/assets/fd/real/chm-used/masters/master-jinako/02.png",
+        "imageIndex": 2,
+        "imageSha256": "204ade620c4f07ddf000fc63222154bf24b1f1aa32347bc79bd877fa1ab9695c",
+        "reviewedAgainstImage": true
+      }
+    },
+    {
+      "id": "master.jinako.skill.ascension",
+      "name": "中场休息",
+      "cardType": "master_skill",
+      "owner": {
+        "type": "master",
+        "id": "master.jinako"
+      },
+      "source": {
+        "htmPath": "chm-extract/吉娜可·加里吉利.htm",
+        "imagePath": "apps/client/public/assets/fd/real/chm-used/masters/master-jinako/03.png",
+        "imageIndex": 3,
+        "imageSha256": "e974eba94c037f6c71a6e9043cabc34004edcf72a2735698eafe3ece4dd827e9",
+        "reviewedAgainstImage": true
+      },
+      "printedText": "你可以于前哨阶段选择不进行部署，若如此做，则重新获得【作弊代码转换】。你激活的攻击一直保留其原本印刷的属性。",
+      "cardFace": {},
+      "playTiming": {
+        "mode": "ability_only"
+      },
+      "playRequirements": [],
+      "initialPlacement": "outside_game",
+      "ascensionSkill": true,
+      "abilities": [
+        {
+          "id": "jinako.ascension.skip-deployment",
+          "kind": "phase_action",
+          "printedClause": "你可以于前哨阶段选择不进行部署，若如此做，则重新获得【作弊代码转换】。",
+          "activation": {
+            "phase": "advance",
+            "opens": "controller_action_window"
+          },
+          "effects": [
+            {
+              "type": "jinako_skip_deployment",
+              "definitionId": "master.jinako.skill.s2"
+            }
+          ],
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        },
+        {
+          "id": "jinako.ascension.retain-printed",
+          "kind": "passive",
+          "printedClause": "你激活的攻击一直保留其原本印刷的属性。",
+          "activation": {
+            "trigger": "while_active"
+          },
+          "ruleModifiers": [
+            {
+              "rule": "attack.retainPrintedAttributes",
+              "operation": "add",
+              "scope": {
+                "subject": "controller",
+                "object": "attack_card"
+              }
+            }
+          ],
+          "lifecycle": {
+            "duration": "while_card_active"
+          },
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        }
+      ]
+    }
+  ]
+}

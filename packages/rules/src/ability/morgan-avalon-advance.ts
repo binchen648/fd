@@ -1,3 +1,4 @@
+import {effectiveCardDefinition} from './temporary-attacks';
 import { processedKeysWithPrefix, doHasProcessedEvent, appendProcessedKey } from '../do-incremental-capture';
 import type {GameState} from '../schema/game';
 import type {AuthoringAbility, RuleNode, RulerSealBinding, SafeEvent} from './types';
@@ -140,7 +141,7 @@ export function morganAvalonQualifyingAttack(s:GameState,cardId:string):boolean 
   if(!r || !c || c.zone!=='attack_area' || r.cardState[cardId]?.active!==true || r.cardState[cardId]?.faceDown) return false;
   const avalonSourceId=morganAvalonSourceCardId(s,c.controllerPlayerId);
   if(!avalonSourceId) return false;
-  if(c.definitionId===DISTANT_OPERATION) return true;
+  if(c.definitionId===DISTANT_OPERATION || (r.cardState[cardId]?.basicAttackConversion && effectiveCardDefinition(s,cardId)?.id===DISTANT_OPERATION)) return true;
   const grantedByAvalon=r.cardState[cardId]?.avalonGrantedAttribute;
   const effective=getEffectiveCardAttributes(s,cardId);
   // Exclude Avalon's own granted attribute so S2 cannot self-qualify recursively.

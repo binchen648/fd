@@ -25,6 +25,8 @@ export function playChoiceLabel(action: Action) {
   const verb = cmd.type === 'stage_attack_card' ? '暂存' : '直接打出';
   if(cmd.cremationMode==='additional')return "\u8ffd\u52a0 "+verb;
   const attribute = cmd.declaredAttribute;
+  const conversion = cmd.basicAttackConversion;
+  if(conversion)return face+verb+' · 转换为'+({'basic.luck':'幸运','basic.surveil':'急行','basic.preparation':'远隔操作'} as const)[conversion];
   return face + verb + (attribute ? ' · ' + (attributes[attribute] ?? attribute) : '');
 }
 

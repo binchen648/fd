@@ -1,3 +1,5 @@
+import {validatedParticipantDefeatAssignmentHistory} from './participant-defeat-history';
+import {ROCHE_ASCENSION,ROCHE_BETRAYAL,ROCHE_DISPUTE_ABILITY} from './roche-ascension-contract';
 import { situationById } from '../core/match-situations';
 import { sakuraAscensionUnlockRoundAllowed } from './sakura-master';
 import type { GameState } from '../schema/game';
@@ -33,6 +35,7 @@ export function canExecuteMasterAscensionUnlock(state:GameState,ctx:EffectContex
     !source||source.ownerPlayerId!==player.id||source.controllerPlayerId!==player.id||source.zone!=='skill'||
     !src||src.cardType!=='servant_skill'||!('ownerId' in src)||src.ownerId!==player.servantCardId)return false;
  const id=player.masterCardId+'.skill.ascension',target=r.pack.cards[id];
+ if(id===ROCHE_ASCENSION&&validatedParticipantDefeatAssignmentHistory(state,player.id,ROCHE_BETRAYAL,ROCHE_DISPUTE_ABILITY)!==false)return false;
  return !!target && target.id===id && target.cardType==='master_skill' && 'ownerId' in target && target.ownerId===player.masterCardId &&
    'initialPlacement' in target && target.initialPlacement==='outside_game' && 'mode' in target && target.mode==='automatic' &&
    !state.cards.some(c=>c.definitionId===id||c.instanceId==='master-ascension:'+player.id+':'+id);

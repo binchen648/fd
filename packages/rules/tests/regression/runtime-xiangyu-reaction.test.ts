@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import * as rules from '../../src/index';
+import {finishOpening} from '../acceptance/seven-roster-test-helpers';
 import {reactionCounterValue, setReactionCounterValue} from '../../src/ability/reaction-counter-capability';
 
 const OWNER = 'servant.xiangyu';
@@ -13,7 +14,11 @@ function setup(mana = 14) {
   const loaded = rules.loadAuthoringJson(raw);
   expect(loaded.report.filter((entry) => entry.status === 'unsupported')).toEqual([]);
   expect(Object.keys(loaded.cards)).toEqual([SC2, SC3]);
-  const session = rules.createMatchSession({ seed: 20261120, humanPlayerIds: ['p1', 'p2'], restorePackKind: 'trusted_authoring_fixture' });
+  // Exact historical seed seats before the master catalog grew; keep this isolated contract independent of roster order.
+  const session = rules.createMatchSession({seed:20261120, humanPlayerIds:['p1','p2'],restorePackKind:'trusted_authoring_fixture',preserveRosterOrder:true,
+    startingMasterIds:['master.darnic','master.kiritsugu','master.fiore','master.dan','master.sion','master.iliya','master.celenike'],
+    startingServantIds:['servant.kintoki','servant.altera','servant.gil','servant.cu','servant.artoria-alt','servant.mordred','servant.gilles']});
+  finishOpening(session);
   const state = session.state;
   const controller = state.players[0]!;
   Object.assign(controller, { servantCardId: OWNER, locationId: 'shinto', mana });

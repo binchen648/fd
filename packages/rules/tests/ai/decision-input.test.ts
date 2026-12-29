@@ -145,6 +145,11 @@ it('profiles production masters without attributing generic seals or independent
   expect(all.get('master.waver')?.sources.draw).toEqual(['waver.strategic-deployment']);
   expect(all.get('master.iliya')?.tags).toContain('attackDiscount');
   expect(all.get('master.irisviel')?.tags).toContain('handConversion');
+  expect(all.get('master.jinako')?.tags).toEqual(['power','handConversion']);
+  expect(all.get('master.jinako')?.sources.power).toEqual(['jinako.opening-special-power']);
+  expect(all.get('master.jinako')?.sources.handConversion).toEqual(['jinako.basic-conversion']);
+  expect(all.get('master.jinako')?.tags).not.toContain('mana');
+  expect(all.get('master.jinako')?.tags).not.toContain('draw');
   expect(all.get('master.gatou')?.tags).toContain('protection');
   expect(all.get('master.rin')?.tags).not.toContain('mana');
   expect(all.get('master.sieg')?.tags).toContain('extraAttack');

@@ -473,24 +473,17 @@
                 "op": "multiply",
                 "args": [
                   {
-                    "op": "add",
-                    "args": [
+                    "op": "count_cards",
+                    "zone": "discard",
+                    "owner": "controller",
+                    "constraints": [
                       {
-                        "op": "count_cards",
-                        "zone": "discard",
-                        "owner": "controller",
-                        "constraints": [
+                        "type": "or",
+                        "conditions": [
                           {
                             "type": "has_card_id",
                             "cardId": "card.luck"
-                          }
-                        ]
-                      },
-                      {
-                        "op": "count_cards",
-                        "zone": "discard",
-                        "owner": "controller",
-                        "constraints": [
+                          },
                           {
                             "type": "has_card_id",
                             "cardId": "basic.luck"

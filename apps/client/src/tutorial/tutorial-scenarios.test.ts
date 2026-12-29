@@ -10,6 +10,7 @@ import {
   runTutorialAiUntilHumanTurn,
   TUTORIAL_EXCALIBUR_DEF_ID,
   TUTORIAL_HUMAN_PLAYER_ID,
+  TUTORIAL_SCENE1_RED_EVENT_ID,
   TUTORIAL_SCENE1_SITUATION_ID,
   TUTORIAL_SCENE2_SITUATION_ID,
   TUTORIAL_STRENGTH_DEF_IDS,
@@ -81,6 +82,11 @@ describe('Tutorial Step 1 — Deterministic Real MatchSession Scenarios (Zero UI
     expect(p1.masterCardId).toBe('master.shirou-emiya');
     expect(p1.servantCardId).toBe('servant.saber');
     expect(p1.mana).toBe(4);
+    expect(
+      session.state.eventPlacements.some(
+        (e) => e.locationId === 'miyama_town' && e.eventCardId === TUTORIAL_SCENE1_RED_EVENT_ID,
+      ),
+    ).toBe(true);
 
     // Snapshot & restore round-trip must succeed cleanly
     const { restored } = verifyTutorialSnapshotRoundTrip(session);

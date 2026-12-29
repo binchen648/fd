@@ -1,3 +1,5 @@
+import {rocheBetrayalUpgrade} from './master-deck-draw-bonus';
+import {activeJinakoAscension} from './jinako-basic-conversion';
 import { brynMultiplier } from './brynhildr-bond';
 import { activeCardColorToken, mapReplaceableAttributes, sameColorTokenAttribute } from './color-token';
 import { retainedAttackAttributes, retainedSionTerritoryValues } from './interpreter';
@@ -61,13 +63,18 @@ export function getEffectiveCardAttributes(state: GameState, cardInstanceId: str
     ? (runtime?.amakusaDeckLoans ?? []).filter(loan => loan.sourceId === cardInstanceId &&
       loan.controllerId === card.controllerPlayerId && loan.round === state.round.roundNumber).flatMap(loan => loan.attributes)
     : [];
-  const effective=[...base,...gained,...passiveGranted,...borrowedAttributes,...conditionalRevealedSourceAttributes(state, cardInstanceId)];
+  const effective=[...base,...gained,...passiveGranted,...borrowedAttributes,...conditionalRevealedSourceAttributes(state, cardInstanceId),...(rocheBetrayalUpgrade(state,card)!==undefined?['魔术']:[])];
   const transformed=brynMultiplier(state,card)===2
     ? (colorToken
         ? [...effective, colorToken]
         : [...effective.filter(a=>!sameColorTokenAttribute(a,'迅捷')),'力量'])
     : effective;
-  return retainedAttackAttributes(state,card,[...new Set(transformed)],battleLocation);
+  const result=retainedAttackAttributes(state,card,[...new Set(transformed)],battleLocation);
+  if(activeJinakoAscension(state,card.controllerPlayerId)&&isActiveCardSource(state,cardInstanceId)){
+    const original=runtime?.pack.cards[card.definitionId]?.cardFace.attributes;
+    if(Array.isArray(original))return [...new Set([...result,...original.filter((a):a is string=>typeof a==='string')])];
+  }
+  return result;
 }
 
 /** Reverse/attribute transforms are physical-card state and expire whenever that card leaves board zones. */

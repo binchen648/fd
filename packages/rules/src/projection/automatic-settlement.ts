@@ -1,3 +1,5 @@
+import {DISPUTE_DONE,validParticipantDisputeState} from '../ability/participant-dispute';
+import {sameOwnerDeckGrantValue as exactDisputeReceipt} from '../ability/owner-deck-grant';
 import type { SafeEvent } from '../ability/types';
 import { publicEventSource, type PublicEventSource } from './public-event-source';
 import type { GameState } from '../schema/game';
@@ -98,6 +100,11 @@ const EVENT_RESOURCE_PRODUCERS = {
 export function automaticEventReceipts(state:GameState,stage:AutomaticStage,events:readonly SafeEvent[]):AutomaticReceipt[] {
   const receipts:AutomaticReceipt[]=[];
   for (const event of events) {
+    // Participant-level defeat has no battlefield. Render the actual committed decision as a safe reason/count, never expose the hand cohort or source instance.
+    if(event.type===DISPUTE_DONE&&event.details?.choice==='decline'&&event.playerId&&stage==='action'&&state.abilityRuntime?.events.some(e=>exactDisputeReceipt(e,event))&&validParticipantDisputeState(state)){
+      receipts.push(automaticReceipt(stage,{kind:'rule',id:'roche.betrayal.dispute',name:'主从争斗：赋予败北并弃置变节'},event.playerId,{kind:'cleanup',count:3}));
+      continue;
+    }
     const {abilityId,sourceCardId,playerId}=event;
     if (!abilityId || !sourceCardId || !playerId ||
         (event.visibility!==undefined && event.visibility!=='public') ||

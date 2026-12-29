@@ -1,7 +1,7 @@
 import { addPhaseSeal } from './phase-gate-fixture';
 import * as A from 'node:assert/strict';
 import { it } from 'vitest';
-import lib from '../../../../data/generated/fd-playtest-v1.content-library.json';
+import {finishOpening,referenceSevenMasters,referenceSevenServants} from '../acceptance/seven-roster-test-helpers';
 import { createMatchSession, restoreMatchSession } from '../../src/match-session';
 import { projectAbilityState, advanceAbilityPhase, calculateCardPower, getLegalActions, dispatchAbilityCommand } from '../../src/ability/interpreter';
 import { spendMana, notifyManaAdjusted } from '../../src/core/rule-overrides';
@@ -9,9 +9,8 @@ const SWORD='master.sieg.skill.s2', TOKEN=SWORD+'.counter', C=TOKEN+'.activate';
 const MASTER='master.sieg', ASC=MASTER+'.skill.ascension', DRAGON=MASTER+'.skill.s1a';
 const SH='servant.shakespeare', UNLOCK=SH+'.skill.sc-shakespeare-2', AB='sc-shakespeare-2.role-reversal';
 const auth={persistenceSecret:'sieg-ascension-isolated',persistenceScope:'sieg-ascension'};
-const chars=Object.values(lib.rules.characters);
-const mids=[MASTER,...chars.filter(c=>c.kind==='master'&&c.id!==MASTER).slice(0,6).map(c=>c.id)];
-const sids=[SH,...chars.filter(c=>c.kind==='servant'&&c.id!==SH&&lib.rules.decks[c.id]?.length===12).slice(0,6).map(c=>c.id)];
+const mids=[MASTER,...referenceSevenMasters.slice(0,6)];
+const sids=[SH,...referenceSevenServants.slice(0,6)];
 function create(){
  let session;for(let i=0;i<7;i++){
    const q=createMatchSession({...auth,seed:72,startingMasterIds:mids,startingServantIds:[...sids.slice(i),...sids.slice(0,i)],
@@ -19,11 +18,7 @@ function create(){
    if(q.state.players.some(p=>p.masterCardId===MASTER&&p.servantCardId===SH)){session=q;break;}
  }
  A.ok(session);
- for(let i=0;i<24;i++){
-   const r=session.state.abilityRuntime,d=r.pendingDecision,w=r.responseWindows[0]; if(!d&&!w)break;
-   const x=d?session.dispatchPlayerAction(d.controllerId,{type:'choose_target',decisionId:d.id,selectedIds:d.candidates.slice(0,d.min)}):
-   session.dispatchPlayerAction(w.controllerId,{type:'decline_this_window',windowId:w.id});A.equal(x.ok,true,JSON.stringify(x.rejection));
- }
+ finishOpening(session);
  const s=session.state, owner=s.players.find(p=>p.masterCardId===MASTER),opponents=s.players.filter(p=>p.id!==owner.id);
  for(const p of s.players){delete p.locationId;p.mana=18;p.commandSpells=3;}
  owner.locationId='miyama_town';Object.assign(s.round,{activePhase:'action',prioritySeat:owner.seat});
@@ -103,11 +98,7 @@ it.each([false,true])('applies Dragon Command synchronization in either unlock o
 
 it.each([[4,'paid',0],[3,'free',3],[9,'free',9],[0,'free',0]])('uses the real attack allowance for Balmung (%s mana, %s)', (mana,payment,after) => {
  let session=createMatchSession({...auth,seed:52,startingMasterIds:mids,startingServantIds:sids,humanPlayerIds:['p1','p2','p3','p4','p5','p6','p7']});
- for(let i=0;i<24;i++){
-   const r=session.state.abilityRuntime,d=r.pendingDecision,w=r.responseWindows[0]; if(!d&&!w)break;
-   const x=d?session.dispatchPlayerAction(d.controllerId,{type:'choose_target',decisionId:d.id,selectedIds:d.candidates.slice(0,d.min)}):
-   session.dispatchPlayerAction(w.controllerId,{type:'decline_this_window',windowId:w.id});A.equal(x.ok,true,JSON.stringify(x.rejection));
- }
+ finishOpening(session);
  let st=session.state,r=st.abilityRuntime;const actor=st.players.find(p=>p.masterCardId===MASTER).id, peer=st.players.find(p=>p.id!==actor).id;
  for(const p of st.players)delete p.locationId;
  Object.assign(st.players.find(p=>p.id===actor),{locationId:'shinto',mana});
