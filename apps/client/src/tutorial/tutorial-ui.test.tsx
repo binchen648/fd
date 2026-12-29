@@ -94,6 +94,35 @@ describe('Tutorial Step 2 — Guardrails, Dual-Platform Copy, Inspector Yield & 
     expect(nonStrengthCommitGuard.allowed).toBe(false);
     expect(nonStrengthCommitGuard.reasonZh).toContain('力量攻击');
 
+    // Once a face-up Strength card IS staged in match.view.stagedAttacks, confirm_staged_attack MUST be allowed!
+    session.dispatch({
+      type: 'client:dispatch_command',
+      requestId: 'req-skip-move',
+      expectedRevision: session.projection!.match!.view.revision,
+      command: { type: 'skip_normal_move' },
+    });
+    const strCard = session.projection!.match!.view.cards.find(
+      (c) => c.ownerPlayerId === 'p1' && c.zone === 'hand' && c.definitionId === 'card.cardb1',
+    );
+    expect(strCard).toBeDefined();
+    session.dispatch({
+      type: 'client:dispatch_command',
+      requestId: 'req-stage-str',
+      expectedRevision: session.projection!.match!.view.revision,
+      command: { type: 'stage_attack_card', cardInstanceId: strCard!.instanceId, faceDown: false },
+    });
+    const allowedCommitGuard = evaluateTutorialCommandGuard(
+      currentStep,
+      {
+        type: 'client:dispatch_command',
+        requestId: 'req-commit-ok',
+        expectedRevision: session.projection!.match!.view.revision,
+        command: { type: 'confirm_staged_attack' },
+      },
+      session.projection,
+    );
+    expect(allowedCommitGuard.allowed).toBe(true);
+
     session.destroy();
   });
 

@@ -72,11 +72,11 @@ export const TUTORIAL_STEPS: readonly TutorialStepDefinition[] = [
     id: '1.3_outpost_deploy',
     scene: 'scene1',
     badge: '第一幕 · 前哨阶段 (3/6)',
-    title: '部署站位与抢占地利',
+    title: '认识地点、事件牌与抢占地利',
     desktopBody:
-      '通常开放四个地点（后期高潮会封锁或增开事件）：魔术工房回魔力，深山町/新都是主战场，侦察可获额外战果。先到战场可抢占【地利 +3】。请点击部署到「深山町」抢下头座！',
+      '通常开放四个地点（后期高潮会封锁或增开事件）：深山町翻开【正面事件牌】、新都放【暗置事件牌】（战斗翻开）。看深山町的正面事件【好似飞鸟】：本回合打出的力量攻击威力 +3（红放）且提供额外战果奖池！点击部署到「深山町」抢下【地利 +3】头座！',
     mobileBody:
-      '通常开放四个地点（后期高潮会封锁或增开事件）。先到战场可抢占【地利 +3】。请在地图中点击「深山町」的部署按钮抢下头座！',
+      '深山町翻开【正面事件牌】、新都放【暗置事件牌】。本回合深山町的事件【好似飞鸟】让力量攻击威力 +3（红放）并附带战果奖池！点击「深山町」部署抢下【地利 +3】！',
     targetSelectors: [
       '[aria-label="真实地点 深山町"] .v3-wb-btn.is-primary',
       '[aria-label="真实地点 深山町"]',
@@ -87,11 +87,11 @@ export const TUTORIAL_STEPS: readonly TutorialStepDefinition[] = [
     id: '1.4_action_play_strength',
     scene: 'scene1',
     badge: '第一幕 · 行动阶段 (4/6)',
-    title: '明置力量攻击，吃满局势加成',
+    title: '明置力量攻击，吃满局势 + 红放事件加成',
     desktopBody:
-      '行动阶段需先跳过移动（或移动），再凑齐双牌暂存打出：先将手牌中的【力量攻击】「明置」加入暂存槽（触发《怒不可遏》+2 威力），再任选一张手牌「暗置」补齐槽位 B（0 费），然后点击「确认打出」。',
+      '行动阶段先点「跳过移动/留在原地」，再凑齐双牌打出：点击手牌【力量攻击】选「明置」加入暂存槽（同时吃满局势《怒不可遏》+2 与事件《好似飞鸟》+3 红放加成），再任选一张手牌「暗置」补齐槽位 B（0 费），点击「确认出牌」。',
     mobileBody:
-      '行动阶段先点「留在原地/跳过移动」，再切到「手牌」页签：轻点【力量攻击】打开焦点条选「明置加入」（触发《怒不可遏》+2），再暗置一张 0 费牌补齐双牌，点击「确认打出」！（长按任意手牌 450ms 可随时检视）',
+      '先点「留在原地」，切到「手牌」轻点【力量攻击】选「明置加入」（吃满《怒不可遏》+2 与《好似飞鸟》+3 红放），再暗置一张 0 费牌补齐双牌，点击「确认出牌」！（长按 450ms 可随时检视）',
     targetSelectors: ['[aria-label="真实手牌区"]', '.v3-bottom-dock'],
     scrollTargetIntoView: true,
   },
@@ -113,9 +113,9 @@ export const TUTORIAL_STEPS: readonly TutorialStepDefinition[] = [
     badge: '第一幕 · 战斗结算 (6/6)',
     title: '查看威力构成与获得战果',
     desktopBody:
-      '战斗已结算！你赢下了深山町争夺战并获得第一批战果。你可以点击深山町的威力数字查看「六分类威力明细」（基础 + 地利 +3 + 局势《怒不可遏》+2），看清后点击下方按钮快进到终局高潮！',
+      '战斗已结算！你赢下了深山町争夺战并拿下了事件【好似飞鸟】的战果奖池。点击深山町威力数字可查看「六分类威力明细」（基础 + 地利 +3 + 局势《怒不可遏》+2 + 事件《好似飞鸟》+3），看清后点击下方按钮进入终局高潮！',
     mobileBody:
-      '战斗已结算！你赢下了深山町并获得第一批战果。点开深山町威力可查看「六分类威力明细」（基础 + 地利 +3 + 局势《怒不可遏》+2），看清后点下方按钮进入终局高潮！',
+      '战斗已结算！你赢下了深山町与事件【好似飞鸟】奖池。点开威力可看「六分类威力明细」（基础 + 地利 +3 + 局势 +2 + 事件红放 +3），看清后进入终局高潮！',
     targetSelectors: ['[aria-label="真实地点 深山町"]', '.v3-battlefield-stage'],
     manualNextLabel: '进入终局高潮（第 11 天）→',
   },
@@ -339,12 +339,22 @@ function hasPlayerStagedOrPlayedDefinition(
   requireFaceUp = false,
 ): boolean {
   if (!match) return false;
-  return match.view.cards.some(
+  const inAttackArea = match.view.cards.some(
     (c) =>
       c.ownerPlayerId === TUTORIAL_HUMAN_PLAYER_ID &&
       c.definitionId !== undefined &&
       defIds.has(c.definitionId) &&
-      (c.zone === 'attack_area' || c.zone === 'staged_attack') &&
+      c.zone === 'attack_area' &&
       (!requireFaceUp || !c.faceDown),
   );
+  if (inAttackArea) return true;
+
+  const staged =
+    match.view.stagedAttacks?.find((entry) => entry.playerId === TUTORIAL_HUMAN_PLAYER_ID)?.cards ??
+    [];
+  return staged.some((entry) => {
+    if (requireFaceUp && entry.faceDown) return false;
+    const defId = findCardDefinitionId(match, entry.cardInstanceId);
+    return defId !== undefined && defIds.has(defId);
+  });
 }
