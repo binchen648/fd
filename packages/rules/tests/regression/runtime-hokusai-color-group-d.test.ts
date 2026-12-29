@@ -563,4 +563,124 @@ describe('Hokusai color token Group D: Brynhildr (B), Gilles (B), and remaining 
     expect(queuedIds).toContain(oppMag.instanceId);
     expect(queuedIds).not.toContain(oppStr.instanceId);
   });
+
+  it('B1 Sieg Balmung counter: dyeing master.sieg.skill.s2 rewrites siegBalmungCounter required attribute from 迅捷 to dyed color', () => {
+    const auth = {
+      persistenceSecret: 'hokusai-group-d-sieg-balmung',
+      persistenceScope: 'hokusai-group-d-sieg-balmung',
+    };
+    const session = createMatchSession({
+      seed: 20261244,
+      preserveRosterOrder: true,
+      startingMasterIds: [
+        'master.sieg',
+        'master.shinji',
+        'master.bazett',
+        'master.kayneth',
+        'master.kiritsugu',
+        'master.maiya',
+        'master.gatou',
+      ],
+      startingServantIds: [
+        'servant.hokusai',
+        'servant.billy',
+        'servant.herc',
+        'servant.medusa',
+        'servant.tomoe',
+        'servant.gilles',
+        'servant.brynhildr',
+      ],
+      humanPlayerIds: [...humans],
+      persistenceSecret: auth.persistenceSecret,
+      persistenceScope: auth.persistenceScope,
+    });
+    finishOpening(session);
+    clearToPhase(session, 'action');
+    const s = session.state;
+    const round = s.round.roundNumber;
+    const [p1, p2] = s.players;
+    for (const p of s.players) {
+      p.locationId = [p1!.id, p2!.id].includes(p.id) ? 'miyama_town' : 'recon';
+      p.mana = 18;
+      p.commandSpells = 3;
+    }
+    initializeActionTurns(s);
+    s.round.prioritySeat = p1!.seat;
+
+    // 1. Sieg (p1) activates dragon-command -> creates master.sieg.skill.s2 and plays it for free, granting counter token to p2
+    const dragon = s.cards.find(c => c.ownerPlayerId === p1!.id && c.definitionId === 'master.sieg.skill.s1a')!;
+    expect(session.dispatchPlayerAction(p1!.id, {
+      type: 'activate_ability',
+      cardInstanceId: dragon.instanceId,
+      abilityId: 'master.sieg.skill.s1a.dragon-command',
+    }).ok).toBe(true);
+    const sword = session.state.cards.find(c => c.ownerPlayerId === p1!.id && c.definitionId === 'master.sieg.skill.s2')!;
+    expect(sword).toBeDefined();
+    expect(session.dispatchPlayerAction(p1!.id, { type: 'skip_normal_move' }).ok).toBe(true);
+    expect(session.dispatchPlayerAction(p1!.id, { type: 'stage_attack_card', cardInstanceId: sword.instanceId }).ok).toBe(true);
+    const payDec = session.state.abilityRuntime!.pendingDecision!;
+    expect(session.dispatchPlayerAction(p1!.id, { type: 'choose_target', decisionId: payDec.id, selectedIds: ['free'] }).ok).toBe(true);
+    const p1Dark = session.state.cards.find(c => c.ownerPlayerId === p1!.id && c.zone === 'hand')!;
+    expect(session.dispatchPlayerAction(p1!.id, { type: 'stage_attack_card', cardInstanceId: p1Dark.instanceId, faceDown: true }).ok).toBe(true);
+    const confirmRes = session.dispatchPlayerAction(p1!.id, { type: 'confirm_staged_attack' });
+    expect(confirmRes.ok, JSON.stringify(confirmRes.rejection)).toBe(true);
+
+    const counterToken = session.state.cards.find(c => c.ownerPlayerId === p2!.id && c.definitionId === 'master.sieg.skill.s2.counter')!;
+    expect(counterToken).toBeDefined();
+
+    // 2. Real Hokusai S2 (p1) dyes master.sieg.skill.s2 to '力量'
+    const hokusaiS2 = session.state.cards.find(c => c.ownerPlayerId === p1!.id && c.definitionId === HOKUSAI_S2)!;
+    hokusaiS2.zone = 'attack_area';
+    hokusaiS2.visibility = { scope: 'public' };
+    session.state.abilityRuntime!.cardState[hokusaiS2.instanceId] = { active: true, faceDown: false, playedRound: round, playedAtSequence: 1 };
+    expect(session.dispatchPlayerAction(p1!.id, {
+      type: 'activate_ability',
+      cardInstanceId: hokusaiS2.instanceId,
+      abilityId: HOKUSAI_S2_ABILITY,
+    }).ok).toBe(true);
+    const td1 = session.state.abilityRuntime!.pendingDecision!;
+    expect(td1.candidates).toContain(sword.instanceId);
+    expect(session.dispatchPlayerAction(p1!.id, { type: 'choose_target', decisionId: td1.id, selectedIds: [sword.instanceId] }).ok).toBe(true);
+    const ad1 = session.state.abilityRuntime!.pendingDecision!;
+    expect(session.dispatchPlayerAction(p1!.id, { type: 'choose_target', decisionId: ad1.id, selectedIds: ['力量'] }).ok).toBe(true);
+    // Finish remaining Hokusai dye slots if any
+    for (const [tid, attr] of [[hokusaiS2.instanceId, '魔术'], [dragon.instanceId, '特殊']] as const) {
+      const nt = session.state.abilityRuntime!.pendingDecision;
+      if (!nt) break;
+      if (!nt.candidates.includes(tid)) break;
+      expect(session.dispatchPlayerAction(p1!.id, { type: 'choose_target', decisionId: nt.id, selectedIds: [tid] }).ok).toBe(true);
+      const na = session.state.abilityRuntime!.pendingDecision!;
+      expect(session.dispatchPlayerAction(p1!.id, { type: 'choose_target', decisionId: na.id, selectedIds: [attr] }).ok).toBe(true);
+    }
+    expect(session.state.abilityRuntime!.cardState[sword.instanceId]?.colorTokenAttribute).toBe('力量');
+
+    // 3. Give p2 one Agility >=5 attack (sc-billy-2: 迅捷/宝具) and one Strength >=5 attack (sc-gilles-np: 力量/宝具, basePower 8)
+    const st = session.state;
+    const p2Agi5 = st.cards.find(c => c.ownerPlayerId === p2!.id && c.definitionId === 'servant.billy.skill.sc-billy-2')!;
+    const p2Str5 = {
+      instanceId: 'sieg-dyed-str5',
+      definitionId: 'servant.gilles.skill.sc-gilles-np',
+      ownerPlayerId: p2!.id,
+      controllerPlayerId: p2!.id,
+      zone: 'attack_area' as const,
+      visibility: { scope: 'public' as const },
+    };
+    st.cards.push(p2Str5);
+    for (const c of [p2Agi5, p2Str5]) {
+      c.zone = 'attack_area';
+      c.visibility = { scope: 'public' };
+      st.abilityRuntime!.cardState[c.instanceId] = { active: true, faceDown: false, playedRound: round, playedAtSequence: 2 };
+    }
+    st.round.prioritySeat = p2!.seat;
+
+    const counterRes = session.dispatchPlayerAction(p2!.id, {
+      type: 'activate_ability',
+      cardInstanceId: counterToken.instanceId,
+      abilityId: 'master.sieg.skill.s2.counter.activate',
+    });
+    expect(counterRes.ok, JSON.stringify(counterRes.rejection)).toBe(true);
+    const counterDec = session.state.abilityRuntime!.pendingDecision!;
+    expect(counterDec.candidates).toContain(p2Str5.instanceId);
+    expect(counterDec.candidates).not.toContain(p2Agi5.instanceId);
+  });
 });

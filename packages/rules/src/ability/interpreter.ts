@@ -8453,7 +8453,7 @@ function siegBalmungCounter(s:GameState,actor:string,counterId:string){
   if(owner.status!=='active'||!group||!isBattlefield(s,group)||!sameBattlefield(s,p.locationId,owner.locationId))return;
   const validCards=s.cards.filter(row=>row.controllerPlayerId===actor&&['attack_area','field'].includes(row.zone)&&
     active(s,row.instanceId)&&!r.cardState[row.instanceId]?.faceDown&&entersAttackArea(s,row.instanceId)&&
-    cardMatchesSourceAttribute(s,counterId,getEffectiveCardAttributes(s,row.instanceId),'\u8fc5\u6377')&&siegCounterPrintedPower(s,row)>=5&&
+    cardMatchesSourceAttribute(s,source.instanceId,getEffectiveCardAttributes(s,row.instanceId),'\u8fc5\u6377')&&siegCounterPrintedPower(s,row)>=5&&
     !isCardCloseForbidden(s,row.instanceId)&&!alteraProtectsAttack(s,row.instanceId)).map(x=>x.instanceId);
   return {owner,group,validCards};
 }
@@ -21556,7 +21556,9 @@ function executeEffects(s: GameState, ctx: EffectContext, effects: RuleNode[]): 
     }
     if (selected?.length!==1 || selected[0]!=='place') reject('illegal_target','Choose place or close');
     cs.boardLocationId=loc;
-    cs.attributeOverrides=getEffectiveCardAttributes(s,c.instanceId).filter(attr=>!sameColorTokenAttribute(attr,'宝具'));
+    const printedAttrs=effectiveCardDefinition(s,c.instanceId)?.cardFace.attributes;
+    const baseAttrs=cs.attributeOverrides ?? (Array.isArray(printedAttrs) ? printedAttrs.filter((x): x is string => typeof x === 'string') : []);
+    cs.attributeOverrides=baseAttrs.filter(attr=>!cardMatchesSourceAttribute(s,c.instanceId,[attr],'宝具'));
     delete cs.attributeOverrideExpiresAtRound;
     delete cs.avalonGrantedAttribute;
     runtime(s).events.push({type:'card_placed',playerId:ctx.controllerId,sourceCardId:c.instanceId,
