@@ -45,6 +45,12 @@ export interface MobileViewportContextValue extends MobileViewportLayout {
   enterLandscapeFullscreen: () => Promise<void>;
   overlayRoot: HTMLDivElement | null;
   registerTableMenuActions: (actions: MobileMenuTableActions | null) => void;
+  /** P2-A: True when an in-match table opts into 1:1 native responsive mobile layout (no transform: scale). */
+  nativeMobileTable: boolean;
+  registerNativeMobileTable: (active: boolean) => void;
+  /** P2-A: True when portrait mode has an active actionable response/decision overlay (suppresses rotate blocker). */
+  portraitActionable: boolean;
+  registerPortraitActionable: (active: boolean) => void;
 }
 
 const DEFAULT_MOBILE_VIEWPORT_CONTEXT: MobileViewportContextValue = {
@@ -65,6 +71,10 @@ const DEFAULT_MOBILE_VIEWPORT_CONTEXT: MobileViewportContextValue = {
   enterLandscapeFullscreen: async () => {},
   overlayRoot: null,
   registerTableMenuActions: () => {},
+  nativeMobileTable: false,
+  registerNativeMobileTable: () => {},
+  portraitActionable: false,
+  registerPortraitActionable: () => {},
 };
 
 const MobileViewportContext = createContext<MobileViewportContextValue>(DEFAULT_MOBILE_VIEWPORT_CONTEXT);
@@ -137,6 +147,8 @@ export function MobileLandscapeShell({ children }: { children: ReactNode }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [overlayRoot, setOverlayRoot] = useState<HTMLDivElement | null>(null);
   const [tableMenuActions, setTableMenuActions] = useState<MobileMenuTableActions | null>(null);
+  const [nativeMobileTable, setNativeMobileTable] = useState(false);
+  const [portraitActionable, setPortraitActionable] = useState(false);
   const menuTriggerRef = useRef<HTMLButtonElement | null>(null);
   const menuCloseRef = useRef<HTMLButtonElement | null>(null);
   const menuSheetRef = useRef<HTMLDivElement | null>(null);
@@ -259,9 +271,26 @@ export function MobileLandscapeShell({ children }: { children: ReactNode }) {
     setTableMenuActions(actions);
   }, []);
 
+  const registerNativeMobileTable = useCallback((active: boolean) => {
+    setNativeMobileTable(active);
+  }, []);
+
+  const registerPortraitActionable = useCallback((active: boolean) => {
+    setPortraitActionable(active);
+  }, []);
+
+  const effectiveScaledLandscape = layout.isScaledLandscape && !nativeMobileTable;
+  const effectiveScale = effectiveScaledLandscape ? layout.scale : 1;
+  const effectiveStageWidth = effectiveScaledLandscape ? layout.stageWidth : Math.max(1, Math.round(size.width));
+  const effectiveStageHeight = effectiveScaledLandscape ? layout.stageHeight : Math.max(1, Math.round(size.height));
+
   const contextValue = useMemo<MobileViewportContextValue>(
     () => ({
       ...layout,
+      isScaledLandscape: effectiveScaledLandscape,
+      scale: effectiveScale,
+      stageWidth: effectiveStageWidth,
+      stageHeight: effectiveStageHeight,
       viewportWidth: Math.max(1, Math.round(size.width)),
       viewportHeight: Math.max(1, Math.round(size.height)),
       isFullscreen,
@@ -273,9 +302,17 @@ export function MobileLandscapeShell({ children }: { children: ReactNode }) {
       enterLandscapeFullscreen,
       overlayRoot,
       registerTableMenuActions,
+      nativeMobileTable,
+      registerNativeMobileTable,
+      portraitActionable,
+      registerPortraitActionable,
     }),
     [
       layout,
+      effectiveScaledLandscape,
+      effectiveScale,
+      effectiveStageWidth,
+      effectiveStageHeight,
       size.width,
       size.height,
       isFullscreen,
@@ -286,6 +323,10 @@ export function MobileLandscapeShell({ children }: { children: ReactNode }) {
       enterLandscapeFullscreen,
       overlayRoot,
       registerTableMenuActions,
+      nativeMobileTable,
+      registerNativeMobileTable,
+      portraitActionable,
+      registerPortraitActionable,
     ],
   );
 
@@ -298,18 +339,18 @@ export function MobileLandscapeShell({ children }: { children: ReactNode }) {
     );
   }
 
-  const stageStyle = layout.isScaledLandscape
+  const stageStyle = effectiveScaledLandscape
     ? {
-        width: `${layout.stageWidth}px`,
-        height: `${layout.stageHeight}px`,
-        transform: `scale(${layout.scale})`,
+        width: `${effectiveStageWidth}px`,
+        height: `${effectiveStageHeight}px`,
+        transform: `scale(${effectiveScale})`,
       }
     : {
         width: '100%',
         height: '100%',
       };
 
-  const showMenuTrigger = !layout.isPortrait || dismissedPortrait;
+  const showMenuTrigger = !layout.isPortrait || dismissedPortrait || portraitActionable;
 
   return (
     <MobileViewportContext.Provider value={contextValue}>
@@ -317,6 +358,7 @@ export function MobileLandscapeShell({ children }: { children: ReactNode }) {
         className="fd-mobile-viewport"
         data-mobile-viewport="true"
         data-mobile-touch="true"
+        data-mobile-native-table={nativeMobileTable ? 'true' : 'false'}
         style={{
           width: `${contextValue.viewportWidth}px`,
           height: `${contextValue.viewportHeight}px`,
@@ -324,8 +366,9 @@ export function MobileLandscapeShell({ children }: { children: ReactNode }) {
       >
         <div
           className="fd-mobile-stage"
-          data-mobile-scaled={layout.isScaledLandscape ? 'true' : 'false'}
-          data-mobile-scale={String(layout.scale)}
+          data-mobile-scaled={effectiveScaledLandscape ? 'true' : 'false'}
+          data-mobile-scale={String(effectiveScale)}
+          data-mobile-native-table={nativeMobileTable ? 'true' : 'false'}
           style={stageStyle}
         >
           {children}
@@ -458,7 +501,7 @@ export function MobileLandscapeShell({ children }: { children: ReactNode }) {
           )}
         </div>
 
-        {layout.isPortrait && !dismissedPortrait && (
+        {layout.isPortrait && !dismissedPortrait && !portraitActionable && (
           <div
             className="fd-mobile-rotate-overlay"
             role="dialog"

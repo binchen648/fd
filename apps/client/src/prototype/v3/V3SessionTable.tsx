@@ -1,3 +1,4 @@
+import { PseudoVp, pseudoVpHint, VpCrestSvg } from './PseudoVp';
 import { V3RyuunosukeSealArt } from './V3RyuunosukeSealArt';
 import { sionExperienceCues, type SionExperienceCue } from '../../state/sion-training-display';
 import { resolveGrailCeremony } from './grail/grail-victory';
@@ -17,6 +18,7 @@ import { TableAscensionSlot, TableAscensionVfx } from './TableAscension';
 import {SituationEffectBar} from '../../components/SituationEffectBar';
 import { PublicRulerSealGuide } from '../../components/PublicRulerSealGuide';
 import { MobileOverlayPortal, useMobileViewport } from '../../components/MobileLandscapeShell';
+import { useMobileLongPressInspect } from '../../components/useMobileLongPressInspect';
 import { FdImage } from '../../components/FdImage';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -53,8 +55,9 @@ import {
 } from './vfx/authoritative-vfx-router';
 import { ActionGuide, effectHistory } from './ActionGuide';
 import { V3OpponentDiscard } from './opponent-discard';
+import { V3PrivateDeckBottom } from './private-deck-bottom';
 import { FEEDBACK_MS, isConsoleFeedback, useOperationPanel } from './useOperationPanel';
-import { interactionFace, interactionTitle, isLocationCandidateFor, resolveWindowActionDisplay } from './target-choice-display';
+import { interactionFace, interactionTitle, isLocationCandidateFor, resolveWindowActionDisplay, targetChoiceLabel } from './target-choice-display';
 import { TableVisualStream, visibleTerminals, isTerminal, type TerminalReceipt } from './table-visual-stream';
 import { TableEffectCues, confirmedEffect } from './TableEffectCues';
 import { TableOutcomes, TableChain, tableWaitLabel } from './TableChain';
@@ -456,6 +459,8 @@ function V3SessionTableInner({
   };
   const openDecision = () => {
     setRightTab('abilities');
+    setRightCollapsed(false);
+    if (mobileViewport.isMobileViewport) setMobileDrawerOpen(true);
     focusPanelControl('.v3-right-tab-body');
   };
   const handMenuAnchor = useRef<HTMLDivElement>(null);
@@ -548,8 +553,19 @@ function V3SessionTableInner({
     () => vfxDispatcher.getSettings().reduceMotion,
   );
   const mobileViewport = useMobileViewport();
+  const [mobileDockTab, setMobileDockTab] = useState<'hand' | 'skills' | 'master'>('hand');
+  const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
   const systemReduceMotion = useSystemReducedMotion();
   const reduceMotion = systemReduceMotion || manualReduceMotion;
+
+  useEffect(() => {
+    if (!mobileViewport.isMobileViewport) {
+      mobileViewport.registerNativeMobileTable(false);
+      return undefined;
+    }
+    mobileViewport.registerNativeMobileTable(true);
+    return () => mobileViewport.registerNativeMobileTable(false);
+  }, [mobileViewport.isMobileViewport, mobileViewport.registerNativeMobileTable]);
 
   useEffect(() => {
     if (!mobileViewport.isMobileViewport) return;
@@ -783,6 +799,11 @@ function V3SessionTableInner({
   React.useLayoutEffect(() => {
     setTableNotice(null);
   }, [visualScope]);
+  const prevFocusKeyRef = useRef(focusKey);
+  const autoOpenedMobileDrawerRef = useRef(false);
+  const lastAutoOpenedFocusKeyRef = useRef<string | undefined>(undefined);
+  const panelActionsRef = useRef({ setRightTab, setRightCollapsed });
+  panelActionsRef.current = { setRightTab, setRightCollapsed };
   React.useLayoutEffect(() => {
     setCardFeedback(null);
     setSettlementBadge(null);
@@ -797,15 +818,39 @@ function V3SessionTableInner({
     setTraceHighlight(null);
     setPendingEndTurnConfirm(null);
     setPendingCommandSpellConfirm(null);
+    setMobileDrawerOpen(false);
+    autoOpenedMobileDrawerRef.current = false;
+    lastAutoOpenedFocusKeyRef.current = undefined;
   }, [panelScope]);
-  const prevFocusKeyRef = useRef(focusKey);
   React.useLayoutEffect(() => {
     const prev = prevFocusKeyRef.current;
     prevFocusKeyRef.current = focusKey;
     if (focusKey && focusKey !== prev) {
       setCommandRejection(null);
     }
-  }, [focusKey]);
+    if (!mobileViewport.isMobileViewport) return;
+    const isPureOptionWindow = Boolean(
+      currentWindow &&
+        currentWindow.candidates?.length &&
+        currentWindow.candidates.every((c) => c.kind === 'option'),
+    );
+    if (
+      focusKey &&
+      isPureOptionWindow &&
+      !mobileViewport.isPortrait &&
+      lastAutoOpenedFocusKeyRef.current !== focusKey
+    ) {
+      lastAutoOpenedFocusKeyRef.current = focusKey;
+      panelActionsRef.current.setRightTab('abilities');
+      panelActionsRef.current.setRightCollapsed(false);
+      setMobileDrawerOpen(true);
+      autoOpenedMobileDrawerRef.current = true;
+    } else if ((!focusKey || !isPureOptionWindow) && autoOpenedMobileDrawerRef.current) {
+      autoOpenedMobileDrawerRef.current = false;
+      if (!focusKey) lastAutoOpenedFocusKeyRef.current = undefined;
+      setMobileDrawerOpen(false);
+    }
+  }, [focusKey, currentWindow, mobileViewport.isMobileViewport, mobileViewport.isPortrait]);
   const [playedCues,setPlayedCues]=useState<{scope:string; effects:readonly PresentationEffect[]}>();
   const playedEffects=playedCues?.scope===visualScope ? playedCues.effects : [];
   const playedSources=playedCues?.scope===visualScope ? playedCues.effects.flatMap(e=>e.source?[e.source]:[]) : [];
@@ -2061,6 +2106,8 @@ function V3SessionTableInner({
   const abilityCount = tactics.length;
   const showTacticGroup = (group: TacticGroup) => {
     setRightTab('abilities');
+    setRightCollapsed(false);
+    if (mobileViewport.isMobileViewport) setMobileDrawerOpen(true);
     const scope = interactionScope;
     requestAnimationFrame(() => {
       if (liveScope.current !== scope) return;
@@ -2078,6 +2125,11 @@ function V3SessionTableInner({
     const cardId = entry.cardId;
     if (!cardId || liveScope.current !== interactionScope || !tactics.some(t => t.key === entry.key)) return;
     if (entry.source === 'skills') {
+      if (mobileViewport.isMobileViewport) {
+        setMobileDockTab('skills');
+        setMobileDrawerOpen(false);
+        setRightCollapsed(true);
+      }
       setTacticFocus({ scope: interactionScope, cardId, key: entry.key });
       return;
     }
@@ -2112,7 +2164,7 @@ function V3SessionTableInner({
     canFaceUp: boolean,
     canFaceDown: boolean,
   ) => {
-    if (isSpectator || (!canFaceUp && !canFaceDown) || e.button !== 0) return;
+    if (mobileViewport.isMobileViewport || isSpectator || (!canFaceUp && !canFaceDown) || e.button !== 0) return;
     const rect = e.currentTarget.getBoundingClientRect();
     pointerDownRef.current = {
       cardId: card.instanceId,
@@ -2126,7 +2178,20 @@ function V3SessionTableInner({
     };
   };
 
+  const handLongPress = useMobileLongPressInspect<InspectableCard>({
+    enabled: mobileViewport.isMobileViewport,
+    onInspect: (card) => {
+      pointerDownRef.current = null;
+      setModePopoverCardId(null);
+      setPickedCard(null);
+      setInspectedCard(card);
+    },
+  });
+
   const handleCardSingleClick = (card: InspectableCard) => {
+    if (handLongPress.consumeSuppressedClick()) {
+      return;
+    }
     if (suppressNextClickRef.current) {
       suppressNextClickRef.current = false;
       return;
@@ -2141,6 +2206,11 @@ function V3SessionTableInner({
         card.instanceId,
         primaryTargetWindow.max ?? 1,
       );
+      return;
+    }
+    if (mobileViewport.isMobileViewport) {
+      setPickedCard(null);
+      setModePopoverCardId((prev) => (prev === card.instanceId ? null : card.instanceId));
       return;
     }
     const { choices, faceUp, faceDown } = resolveCardStageActions(owners.standard, card.instanceId);
@@ -2161,6 +2231,7 @@ function V3SessionTableInner({
   };
 
   const handleCardDoubleClick = (card: InspectableCard) => {
+    if (mobileViewport.isMobileViewport) return;
     setModePopoverCardId(null);
     setPickedCard(null);
     setInspectedCard(card);
@@ -2331,6 +2402,70 @@ function V3SessionTableInner({
     </>
   );
 
+  const mobileWindowState = (() => {
+    const activeWin = owners.windows[0];
+    const isShroudWindow = Boolean(
+      activeWin?.candidates?.length && activeWin.candidates.every((c) => /^.+::penalty:[1-5]$/.test(c.id)),
+    );
+    const effectiveSourceId = activeWin?.sourceCardInstanceId ?? responseSourceCardId;
+    const chooseAction = isShroudWindow
+      ? undefined
+      : activeWin?.actions.find((a) => a.backendCommand?.type === 'choose_target');
+    const resolveActions = activeWin?.actions.filter((a) => a.backendCommand?.type === 'resolve_response') ?? [];
+    const declineAction = activeWin?.actions.find((a) => a.backendCommand?.type === 'decline_this_window');
+    const selectedIds = activeWin ? (selectedTargetsByWindow[activeWin.id] ?? []) : [];
+    const minTargets = activeWin?.min ?? chooseAction?.minTargets ?? 1;
+    const maxTargets = activeWin?.max ?? chooseAction?.maxTargets ?? Infinity;
+    const playBudget = activeWin?.playBudget;
+    const compositePrefixes = selectedIds
+      .map((id) => {
+        const sep = id.indexOf('::');
+        return sep > 0 ? id.slice(0, sep) : null;
+      })
+      .filter((p): p is string => p !== null);
+    const hasDuplicateCompositePrefix =
+      compositePrefixes.length > 1 && new Set(compositePrefixes).size !== compositePrefixes.length;
+    const budgetInvalid = Boolean(
+      playBudget &&
+        (selectedIds.some((id) => typeof playBudget.costs[id] !== 'number' || !Number.isFinite(playBudget.costs[id])) ||
+          selectedIds.reduce((sum, id) => sum + (playBudget.costs[id] ?? 0), 0) > playBudget.mana),
+    );
+    const chooseDisabled = Boolean(
+      isSubmitting ||
+        !chooseAction ||
+        selectedIds.length < minTargets ||
+        selectedIds.length > maxTargets ||
+        selectedIds.some((id) => !activeWin?.candidates?.some((c) => c.id === id)) ||
+        budgetInvalid ||
+        hasDuplicateCompositePrefix,
+    );
+    const showWindowBar = Boolean(activeWin && (chooseAction || resolveActions.length > 0 || declineAction));
+    return {
+      activeWin,
+      effectiveSourceId,
+      chooseAction,
+      resolveActions,
+      declineAction,
+      selectedIds,
+      minTargets,
+      maxTargets,
+      chooseDisabled,
+      showWindowBar,
+    };
+  })();
+
+  const hasPortraitActionableWindow = Boolean(
+    mobileViewport.isMobileViewport &&
+      mobileViewport.isPortrait &&
+      !isSpectator &&
+      mobileWindowState.showWindowBar,
+  );
+
+  useEffect(() => {
+    mobileViewport.registerPortraitActionable(hasPortraitActionableWindow);
+    return () => mobileViewport.registerPortraitActionable(false);
+  }, [hasPortraitActionableWindow, mobileViewport.registerPortraitActionable]);
+
   return (
     <div
       className="v3-table-root"
@@ -2342,6 +2477,9 @@ function V3SessionTableInner({
       data-prototype-version="f04-live-runtime"
       data-round={vm.round}
       data-phase={vm.phase}
+      data-mobile-native-layout={mobileViewport.isMobileViewport ? 'true' : undefined}
+      data-mobile-dock-tab={mobileViewport.isMobileViewport ? mobileDockTab : undefined}
+      data-mobile-drawer={mobileViewport.isMobileViewport ? (mobileDrawerOpen ? 'open' : 'closed') : undefined}
       onClick={() => {
         if (modePopoverCardId) setModePopoverCardId(null);
       }}
@@ -2660,7 +2798,15 @@ function V3SessionTableInner({
                     )}
                   </div>
                   <div className="v3-opp-capsule__mana-row">
-                    <span className="v3-opp-capsule__vp-inline" title="战果">战果 <V3PresentedResourceNumber value={p.vp} cue={presentedResourceCues(playedEffects,p.id).VP} /></span>
+                    <span
+                      className="v3-opp-capsule__vp-inline"
+                      title={p.pseudoVp && p.pseudoVp > 0 ? pseudoVpHint : '战果'}
+                    >
+                      <span className="sq-score-label">战果 </span>
+                      {p.pseudoVp ? <VpCrestSvg/> : null}
+                      <V3PresentedResourceNumber value={p.vp} cue={presentedResourceCues(playedEffects,p.id).VP} />
+                      <PseudoVp value={p.pseudoVp}/>
+                    </span>
                     <span className="v3-opp-capsule__mana-num" title="魔力">✦ {hasPublicUnlimitedMana(p.tokens) ? <PublicUnlimitedMana /> : <V3PresentedResourceNumber value={p.mana} cue={presentedResourceCues(playedEffects,p.id).MANA} />}</span>
                   </div>
                   <div className="v3-opp-capsule__seals" title={`令咒 ${p.commandSpells}`}>
@@ -2883,12 +3029,17 @@ function V3SessionTableInner({
             if (currentSituation) sources.set(currentSituation.id,currentSituation.name);
             for (const place of vm.locations) for (const event of place.events)
               if (!isHiddenSecretCard(event.card) && event.card.definitionId) sources.set(event.card.definitionId,event.card.name);
+            const groundLocations = orderedLocations.filter((l) => l.location.id !== 'moon_holy_grail');
             const rows = orderedLocations.map((locVm, idx) => {
             const loc = locVm.location;
             const board = projection.match?.view.boardLocations?.[loc.id as keyof BoardPlaces];
             const canSeeQuote = !isSpectator && !!viewer && viewer===projection.viewer.playerId;
             const locActions = isSpectator ? [] : locationActionsForId(loc.id);
-            const next = idx < 3 ? orderedLocations[idx+1]?.location : undefined;
+            const groundIdx = groundLocations.findIndex((l) => l.location.id === loc.id);
+            const next =
+              groundIdx >= 0 && groundIdx < groundLocations.length - 1
+                ? groundLocations[groundIdx + 1]?.location
+                : undefined;
             const deployQuote = board?.deploy?.options.length===1 ? board.deploy.options[0] : undefined;
             const routeDestination = next && (loc.occupants.includes(selfPlayer.id) ? next : next.occupants.includes(selfPlayer.id) ? loc : undefined);
             const route = routeDestination && locationActionsForId(routeDestination.id).find(a=>a.backendCommand?.type==='normal_move')?.backendCommand;
@@ -2929,7 +3080,10 @@ function V3SessionTableInner({
                 return;
               }
               setSelectedBattlefieldId(isBfSelected ? null : loc.id);
-              if (!isBfSelected) setRightCollapsed(false);
+              if (!isBfSelected) {
+                setRightCollapsed(false);
+                if (mobileViewport.isMobileViewport) setMobileDrawerOpen(true);
+              }
             };
 
             return (
@@ -3345,9 +3499,11 @@ function V3SessionTableInner({
               <button
                 type="button"
                 className="v3-right-log__toggle"
-                disabled={executing}
+                disabled={!mobileViewport.isMobileViewport && executing}
                 onClick={() => {
-                  setRightCollapsed(true);
+                  autoOpenedMobileDrawerRef.current = false;
+                  setMobileDrawerOpen(false);
+                  if (!executing) setRightCollapsed(true);
                   focusPanelControl('.v3-right-log__expand-btn');
                 }}
                 aria-label="收起右侧面板"
@@ -3508,9 +3664,132 @@ function V3SessionTableInner({
           ].map(cid => vm.cardsById.get(cid)).filter((c): c is InspectableCard => c !== undefined);
           const hasPendingDecisionOrResponse = owners.windows.length > 0;
           const ordinaryStagedCount = Math.max(0, stagedCards.length - additionalCount);
+          const endTurnDisabled =
+            vm.endTurnDisabled ||
+            !isInteractiveMatchPhase ||
+            !viewer ||
+            priority !== viewer ||
+            Boolean(projection.match?.view.waitingLabel);
+          const triggerEndTurnWithGuard = () => {
+            const sealIds = new Set(fixture.self.commandSpells ?? []);
+            const phaseAbilityLabels = [
+              ...owners.phase,
+              ...owners.skills,
+              ...owners.residual,
+              ...owners.special,
+            ]
+              .filter((act) => {
+                const cmd = act.backendCommand;
+                if (!cmd || cmd.type !== 'activate_ability') return false;
+                if ('cardInstanceId' in cmd && sealIds.has(cmd.cardInstanceId)) return false;
+                return true;
+              })
+              .map((act) => act.label);
+            handleEndTurn(phaseAbilityLabels);
+          };
+          const mobileQuickPhaseAction =
+            !hasPendingDecisionOrResponse && !isSpectator
+              ? confirmStagedAction ?? skipMoveAction
+              : undefined;
+          const showMobileQuickEndTurn =
+            !hasPendingDecisionOrResponse && !isSpectator && !mobileQuickPhaseAction && !endTurnDisabled;
 
           return (
-            <div className="v3-f05d-bottom-shell" data-f05d-layout="four-column">
+            <>
+              {mobileViewport.isMobileViewport && (
+                <div
+                  className="fd-mobile-dock-tabs"
+                  role="tablist"
+                  aria-label="移动端牌桌工作区切换"
+                  data-testid="mobile-dock-tabs"
+                >
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={mobileDockTab === 'hand' && !mobileDrawerOpen}
+                    className={`fd-mobile-dock-tab ${mobileDockTab === 'hand' && !mobileDrawerOpen ? 'is-active' : ''}`}
+                    data-testid="mobile-tab-hand"
+                    onClick={() => {
+                      setMobileDockTab('hand');
+                      setMobileDrawerOpen(false);
+                      if (!executing) setRightCollapsed(true);
+                    }}
+                  >
+                    手牌 ({handIds.length})
+                  </button>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={mobileDockTab === 'skills' && !mobileDrawerOpen}
+                    className={`fd-mobile-dock-tab ${mobileDockTab === 'skills' && !mobileDrawerOpen ? 'is-active' : ''}`}
+                    data-testid="mobile-tab-skills"
+                    onClick={() => {
+                      setMobileDockTab('skills');
+                      setMobileDrawerOpen(false);
+                      if (!executing) setRightCollapsed(true);
+                    }}
+                  >
+                    技能 ({physicalSkillCards.length + resolvedMasterSkills.length})
+                  </button>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={mobileDockTab === 'master' && !mobileDrawerOpen}
+                    className={`fd-mobile-dock-tab ${mobileDockTab === 'master' && !mobileDrawerOpen ? 'is-active' : ''}`}
+                    data-testid="mobile-tab-master"
+                    onClick={() => {
+                      setMobileDockTab('master');
+                      setMobileDrawerOpen(false);
+                      if (!executing) setRightCollapsed(true);
+                    }}
+                  >
+                    御主{stagedCards.length > 0 ? ` · 暂存${stagedCards.length}` : ''}
+                  </button>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={mobileDrawerOpen}
+                    className={`fd-mobile-dock-tab ${mobileDrawerOpen ? 'is-active' : ''}`}
+                    data-testid="mobile-tab-log"
+                    onClick={() => {
+                      if (mobileDrawerOpen) {
+                        autoOpenedMobileDrawerRef.current = false;
+                        setMobileDrawerOpen(false);
+                        if (!executing) setRightCollapsed(true);
+                      } else {
+                        if (owners.windows.length > 0) setRightTab('abilities');
+                        setRightCollapsed(false);
+                        setMobileDrawerOpen(true);
+                      }
+                    }}
+                  >
+                    操作/战报{owners.windows.length > 0 ? ` (${owners.windows.length})` : ''}
+                  </button>
+                  {mobileQuickPhaseAction && (
+                    <button
+                      type="button"
+                      className="fd-mobile-dock-tab is-quick-action"
+                      data-testid="mobile-dock-quick-action"
+                      disabled={isSubmitting}
+                      onClick={() => dispatchCommand(mobileQuickPhaseAction)}
+                    >
+                      {mobileQuickPhaseAction.label}
+                    </button>
+                  )}
+                  {showMobileQuickEndTurn && (
+                    <button
+                      type="button"
+                      className="fd-mobile-dock-tab is-quick-action"
+                      data-testid="mobile-dock-quick-action"
+                      disabled={isSubmitting}
+                      onClick={triggerEndTurnWithGuard}
+                    >
+                      {statusHint ?? vm.endDecisionLabel}
+                    </button>
+                  )}
+                </div>
+              )}
+              <div className="v3-f05d-bottom-shell" data-f05d-layout="four-column">
               <V3MasterCoreColumn
                 masterName={selfPlayer.masterName}
                 masterImageUrl={selfPlayer.masterImageUrl}
@@ -3521,8 +3800,12 @@ function V3SessionTableInner({
                 commandSpells={selfPlayer.commandSpells}
                 {...(projection.match?.view.contestSeals ? { contestSeals:projection.match.view.contestSeals } : {})}
                 vp={selfPlayer.vp}
+                pseudoVp={selfPlayer.pseudoVp}
                 discardCardIds={fixture.self.discard ?? []}
                 opponentDiscard={<V3OpponentDiscard projection={projection} scope={panelScope} />}
+                privateDeckBottom={!isSpectator && <V3PrivateDeckBottom projection={projection} scope={panelScope}
+                  renderInspector={(card,close)=><V3CardInspector previewCard={card} cardsById={vm.cardsById} onClose={close}
+                    playerLabelById={playerLabelById} locationLabelById={locationLabelById}/>} />}
                 cardsById={vm.cardsById}
                 deckRemaining={fixture.self.deck?.remaining}
                 deckSize={fixture.self.deck?.size}
@@ -3585,27 +3868,10 @@ function V3SessionTableInner({
                 cancelStagedAction={cancelStagedAction}
                 undoLastAction={undoLastAction}
                 confirmStagedAction={confirmStagedAction}
-                endTurnDisabled={vm.endTurnDisabled || !isInteractiveMatchPhase || !viewer || priority !== viewer ||
-                  Boolean(projection.match?.view.waitingLabel)}
+                endTurnDisabled={endTurnDisabled}
                 endDecisionLabel={statusHint ?? vm.endDecisionLabel}
                 onDispatch={dispatchCommand}
-                onEndTurn={() => {
-                  const sealIds = new Set(fixture.self.commandSpells ?? []);
-                  const phaseAbilityLabels = [
-                    ...owners.phase,
-                    ...owners.skills,
-                    ...owners.residual,
-                    ...owners.special,
-                  ]
-                    .filter((act) => {
-                      const cmd = act.backendCommand;
-                      if (!cmd || cmd.type !== 'activate_ability') return false;
-                      if ('cardInstanceId' in cmd && sealIds.has(cmd.cardInstanceId)) return false;
-                      return true;
-                    })
-                    .map((act) => act.label);
-                  handleEndTurn(phaseAbilityLabels);
-                }}
+                onEndTurn={triggerEndTurnWithGuard}
                 onFocusPhasePanel={openDecision}
               />
 
@@ -3665,7 +3931,7 @@ function V3SessionTableInner({
                                 {cardFeedback.message}
                               </div>
                             )}
-                            {popoverOpen && (
+                            {popoverOpen && !mobileViewport.isMobileViewport && (
                               <HandCardMenu anchor={handMenuAnchor} floating={metrics.isScrollDegraded}
                                 close={closeHandMenu} dismiss={setModePopoverCardId} label={`操作 ${safeName}`}
                               >
@@ -3700,6 +3966,86 @@ function V3SessionTableInner({
                                 ))}
                               </HandCardMenu>
                             )}
+                            {popoverOpen && mobileViewport.isMobileViewport && (
+                              <MobileOverlayPortal>
+                                <div
+                                  className="fd-mobile-hand-sheet-backdrop"
+                                  data-testid="mobile-hand-action-sheet-backdrop"
+                                  onClick={closeHandMenu}
+                                >
+                                  <div
+                                    className="fd-mobile-hand-sheet"
+                                    role="dialog"
+                                    aria-modal="true"
+                                    aria-label={`操作 ${safeName}`}
+                                    data-testid="mobile-hand-action-sheet"
+                                    onClick={(e) => e.stopPropagation()}
+                                  >
+                                    <div className="fd-mobile-hand-sheet__head">
+                                      <strong className="fd-mobile-hand-sheet__title">{safeName}</strong>
+                                      {!hidden && (
+                                        <span className="fd-mobile-hand-sheet__meta">
+                                          {resolveAuthoritativeCardManaCost(card) !== undefined
+                                            ? `费 ${resolveAuthoritativeCardManaCost(card)}`
+                                            : ''}
+                                          {card.currentPower !== undefined || card.power !== undefined
+                                            ? ` · 威 ${card.currentPower ?? card.power}`
+                                            : ''}
+                                        </span>
+                                      )}
+                                    </div>
+                                    {playRestrictions.length > 0 && (
+                                      <div className="fd-mobile-hand-sheet__notes">
+                                        {playRestrictions.map((reason) => (
+                                          <small key={reason}>{reason}</small>
+                                        ))}
+                                      </div>
+                                    )}
+                                    <div className="fd-mobile-hand-sheet__actions">
+                                      <button
+                                        type="button"
+                                        className="fd-mobile-hand-sheet__btn is-inspect"
+                                        data-testid="mobile-hand-action-inspect"
+                                        onClick={() => {
+                                          closeHandMenu();
+                                          setPickedCard(null);
+                                          setInspectedCard(card);
+                                        }}
+                                      >
+                                        检视卡牌
+                                      </button>
+                                      {choices.map((choice) => (
+                                        <button
+                                          key={commandKey(choice)}
+                                          type="button"
+                                          {...submitAttrs(choice, hidden)}
+                                          data-testid="mobile-hand-action-play"
+                                          className={
+                                            'fd-mobile-hand-sheet__btn ' +
+                                            (isFaceDownAction(choice) ? 'is-face-down' : 'is-face-up')
+                                          }
+                                          onClick={() => {
+                                            closeHandMenu();
+                                            setPickedCard(null);
+                                            dispatchCommand(choice);
+                                          }}
+                                        >
+                                          {playChoiceLabel(choice)}
+                                        </button>
+                                      ))}
+                                      <button
+                                        type="button"
+                                        className="fd-mobile-hand-sheet__btn is-cancel"
+                                        data-testid="mobile-hand-action-cancel"
+                                        onClick={closeHandMenu}
+                                      >
+                                        取消
+                                      </button>
+                                    </div>
+                                  </div>
+                                </div>
+                              </MobileOverlayPortal>
+                            )}
                             <button
                               type="button"
                               data-card-id={hidden ? undefined : cid}
@@ -3719,10 +4065,14 @@ function V3SessionTableInner({
                               ]
                                 .filter(Boolean)
                                 .join(' ')}
-                              onPointerDown={(e) =>
-                                beginCardPointerDown(e, card, Boolean(faceUp), Boolean(faceDown))
-                              }
-                              {...submitAttrs(!isLegalTarget && !pickedCard && choices.length === 1 ? choices[0] : undefined, hidden)}
+                              onPointerDown={(e) => {
+                                handLongPress.handlePointerDown(e, card);
+                                beginCardPointerDown(e, card, Boolean(faceUp), Boolean(faceDown));
+                              }}
+                              onPointerMove={handLongPress.handlePointerMove}
+                              onPointerUp={handLongPress.handlePointerUp}
+                              onPointerCancel={handLongPress.handlePointerCancel}
+                              {...submitAttrs(!mobileViewport.isMobileViewport && !isLegalTarget && !pickedCard && choices.length === 1 ? choices[0] : undefined, hidden)}
                               onClick={() => handleCardSingleClick(card)}
                               onDoubleClick={() => handleCardDoubleClick(card)}
                               aria-label={`真实手牌 ${safeName}${isSelfExposed ? '（已曝光）' : ''}`}
@@ -3823,6 +4173,7 @@ function V3SessionTableInner({
                 }
               />
             </div>
+            </>
           );
         })()}
       </footer>
@@ -4495,7 +4846,9 @@ function V3SessionTableInner({
                   className="v3-wb-btn is-undo"
                   onClick={() => {
                     setPendingEndTurnConfirm(null);
+                    setRightTab('abilities');
                     setRightCollapsed(false);
+                    if (mobileViewport.isMobileViewport) setMobileDrawerOpen(true);
                   }}
                 >
                   ↩ 返回继续操作
@@ -4632,10 +4985,189 @@ function V3SessionTableInner({
           document.body,
         )}
 
-      {/* P0 True-Viewport Mobile Action Bar (rendered in sibling MobileOverlayRoot, never scaled) */}
-      {mobileViewport.isMobileViewport &&
-        !isSpectator &&
+      {/* P2-A Mobile Full-Text Command Rejection Banner (never truncated, never hidden by toolbar) */}
+      {mobileViewport.isMobileViewport && rejection && (
+        <MobileOverlayPortal>
+          <div
+            className="fd-mobile-rejection-banner"
+            role="alert"
+            data-testid="mobile-rejection-banner"
+          >
+            <span className="fd-mobile-rejection-banner__text">无法行动：{rejection}</span>
+            <button
+              type="button"
+              className="fd-mobile-rejection-banner__close"
+              aria-label="关闭无法行动提示"
+              onClick={() => setCommandRejectionNotice(null)}
+            >
+              ✕
+            </button>
+          </div>
+        </MobileOverlayPortal>
+      )}
+
+      {/* P2-A Portrait Actionable Response Sheet (prevents soft-lock on mandatory/timed decisions in portrait) */}
+      {hasPortraitActionableWindow &&
         !mobileViewport.menuOpen &&
+        !inspectedCard &&
+        (() => {
+          const {
+            activeWin,
+            effectiveSourceId,
+            chooseAction,
+            resolveActions,
+            declineAction,
+            selectedIds,
+            maxTargets,
+            chooseDisabled,
+          } = mobileWindowState;
+          if (!activeWin) return null;
+          const safeWindowTitle = interactionTitle(
+            { ...activeWin, sourceCardInstanceId: effectiveSourceId },
+            vm.cardsById,
+            projection.viewer.playerId,
+          );
+          const candidates = activeWin.candidates ?? [];
+
+          return (
+            <MobileOverlayPortal>
+              <div
+                className="fd-mobile-portrait-response-backdrop"
+                role="dialog"
+                aria-modal="true"
+                aria-label={`竖屏待选响应：${safeWindowTitle}`}
+                data-testid="mobile-portrait-response-sheet"
+              >
+                <div className="fd-mobile-portrait-response-card">
+                  <div className="fd-mobile-portrait-response-banner">
+                    当前有待选响应，可直接操作；横置手机可查看完整牌桌
+                  </div>
+                  <h3 className="fd-mobile-portrait-response-title">{safeWindowTitle}</h3>
+                  {activeWin.playBudget && (
+                    <div className="fd-mobile-portrait-response-budget" data-testid="portrait-play-budget">
+                      魔力预算 {selectedIds.reduce((sum, id) => sum + (activeWin.playBudget?.costs[id] ?? 0), 0)} / {activeWin.playBudget.mana}
+                    </div>
+                  )}
+                  {chooseAction && candidates.length > 0 && (
+                    <div className="fd-mobile-portrait-response-list" role="group" aria-label="可选项列表">
+                      {candidates.map((cand, index) => {
+                        const selected = selectedIds.includes(cand.id);
+                        const label = targetChoiceLabel(cand, index, vm.cardsById, projection.viewer.playerId, activeWin);
+                        const candCost = activeWin.playBudget ? activeWin.playBudget.costs[cand.id] : undefined;
+                        const costSuffix = activeWin.playBudget
+                          ? typeof candCost === 'number' && Number.isFinite(candCost)
+                            ? ` · ${candCost} 魔`
+                            : ' · 无报价'
+                          : '';
+                        return (
+                          <button
+                            key={cand.id}
+                            type="button"
+                            aria-pressed={selected}
+                            className={`fd-mobile-portrait-choice-btn ${selected ? 'is-selected' : ''}`}
+                            data-testid={`portrait-choice-${index}`}
+                            onClick={() => toggleDecisionCandidate(activeWin.id, cand.id, maxTargets)}
+                          >
+                            {label}
+                            {costSuffix}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+                  <div className="fd-mobile-portrait-response-actions">
+                    {undoLastAction && (
+                      <button
+                        type="button"
+                        className="fd-mobile-action-btn is-undo"
+                        data-testid="portrait-action-undo"
+                        disabled={isSubmitting}
+                        onClick={() => dispatchCommand(undoLastAction)}
+                      >
+                        ↩ {undoLastAction.label}
+                      </button>
+                    )}
+                    {chooseAction && selectedIds.length > 0 && (
+                      <button
+                        type="button"
+                        className="fd-mobile-action-btn is-undo"
+                        data-testid="portrait-action-clear"
+                        disabled={isSubmitting}
+                        onClick={() => clearDecisionCandidates(activeWin.id)}
+                      >
+                        ↩ 撤回已选（{selectedIds.length}）
+                      </button>
+                    )}
+                    {chooseAction && (
+                      <button
+                        type="button"
+                        className="fd-mobile-action-btn is-primary"
+                        data-testid="portrait-action-confirm"
+                        disabled={chooseDisabled}
+                        onClick={() => {
+                          if (chooseAction.backendCommand?.type !== 'choose_target') return;
+                          dispatchCommand({
+                            ...chooseAction,
+                            backendCommand: {
+                              ...chooseAction.backendCommand,
+                              selectedIds,
+                            },
+                          });
+                        }}
+                      >
+                        确认选择
+                      </button>
+                    )}
+                    {!chooseAction && declineAction && (
+                      <button
+                        type="button"
+                        className="fd-mobile-action-btn is-secondary"
+                        data-testid="portrait-action-decline"
+                        disabled={isSubmitting}
+                        onClick={() => dispatchCommand(declineAction)}
+                      >
+                        {resolveWindowActionDisplay({
+                          win: activeWin,
+                          action: declineAction,
+                          allActions: activeWin.actions,
+                          cardsById: vm.cardsById,
+                          sourceId: effectiveSourceId,
+                        }).label}
+                      </button>
+                    )}
+                    {!chooseAction &&
+                      resolveActions.map((act, idx) => (
+                        <button
+                          key={act.actionId}
+                          type="button"
+                          className="fd-mobile-action-btn is-primary"
+                          data-testid={idx === 0 ? 'portrait-action-resolve' : `portrait-action-resolve-${idx}`}
+                          disabled={isSubmitting}
+                          onClick={() => dispatchCommand(act)}
+                        >
+                          {resolveWindowActionDisplay({
+                            win: activeWin,
+                            action: act,
+                            allActions: activeWin.actions,
+                            cardsById: vm.cardsById,
+                            sourceId: effectiveSourceId,
+                          }).label}
+                        </button>
+                      ))}
+                  </div>
+                </div>
+              </div>
+            </MobileOverlayPortal>
+          );
+        })()}
+
+      {/* P0 True-Viewport Mobile Action Bar (rendered in sibling MobileOverlayRoot, never scaled; hidden while right drawer is open to prevent overlap) */}
+      {mobileViewport.isMobileViewport &&
+        !mobileViewport.isPortrait &&
+        !isSpectator &&
+        !mobileDrawerOpen &&
+        !mobileViewport.menuOpen &&
+        !modePopoverCardId &&
         !inspectedCard &&
         !pendingEndTurnConfirm &&
         !pendingCommandSpellConfirm &&
@@ -4644,43 +5176,18 @@ function V3SessionTableInner({
         !specialDeckModalOpen &&
         !masterSkillsModalOpen &&
         (() => {
-          const activeWin = owners.windows[0];
-          const isShroudWindow = Boolean(
-            activeWin?.candidates?.length && activeWin.candidates.every((c) => /^.+::penalty:[1-5]$/.test(c.id)),
-          );
-          const effectiveSourceId = activeWin?.sourceCardInstanceId ?? responseSourceCardId;
-          const chooseAction = isShroudWindow
-            ? undefined
-            : activeWin?.actions.find((a) => a.backendCommand?.type === 'choose_target');
-          const resolveActions = activeWin?.actions.filter((a) => a.backendCommand?.type === 'resolve_response') ?? [];
-          const declineAction = activeWin?.actions.find((a) => a.backendCommand?.type === 'decline_this_window');
-          const selectedIds = activeWin ? (selectedTargetsByWindow[activeWin.id] ?? []) : [];
-          const minTargets = activeWin?.min ?? chooseAction?.minTargets ?? 1;
-          const maxTargets = activeWin?.max ?? chooseAction?.maxTargets ?? Infinity;
-          const playBudget = activeWin?.playBudget;
-          const compositePrefixes = selectedIds
-            .map((id) => {
-              const sep = id.indexOf('::');
-              return sep > 0 ? id.slice(0, sep) : null;
-            })
-            .filter((p): p is string => p !== null);
-          const hasDuplicateCompositePrefix =
-            compositePrefixes.length > 1 && new Set(compositePrefixes).size !== compositePrefixes.length;
-          const budgetInvalid = Boolean(
-            playBudget &&
-              (selectedIds.some((id) => typeof playBudget.costs[id] !== 'number' || !Number.isFinite(playBudget.costs[id])) ||
-                selectedIds.reduce((sum, id) => sum + (playBudget.costs[id] ?? 0), 0) > playBudget.mana),
-          );
-          const chooseDisabled = Boolean(
-            isSubmitting ||
-              !chooseAction ||
-              selectedIds.length < minTargets ||
-              selectedIds.length > maxTargets ||
-              selectedIds.some((id) => !activeWin?.candidates?.some((c) => c.id === id)) ||
-              budgetInvalid ||
-              hasDuplicateCompositePrefix,
-          );
-          const showWindowBar = Boolean(activeWin && (chooseAction || resolveActions.length > 0 || declineAction));
+          const {
+            activeWin,
+            effectiveSourceId,
+            chooseAction,
+            resolveActions,
+            declineAction,
+            selectedIds,
+            minTargets,
+            maxTargets,
+            chooseDisabled,
+            showWindowBar,
+          } = mobileWindowState;
           const showStagedBar = !showWindowBar && Boolean(stagedCards.length > 0 && (confirmStagedAction || cancelStagedAction));
           const showUndoBar = !showWindowBar && !showStagedBar && Boolean(undoLastAction);
           if (!showWindowBar && !showStagedBar && !showUndoBar) return null;
@@ -4731,6 +5238,17 @@ function V3SessionTableInner({
                       onClick={() => clearDecisionCandidates(activeWin!.id)}
                     >
                       ↩ 撤回已选（{selectedIds.length}）
+                    </button>
+                  )}
+                  {showWindowBar && chooseAction && (activeWin?.candidates?.length ?? 0) > 0 && (
+                    <button
+                      type="button"
+                      className="fd-mobile-action-btn is-secondary"
+                      data-testid="mobile-action-open-options"
+                      disabled={isSubmitting}
+                      onClick={openDecision}
+                    >
+                      查看选项
                     </button>
                   )}
                   {showWindowBar && chooseAction && (

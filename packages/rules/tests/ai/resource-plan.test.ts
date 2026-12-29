@@ -1,13 +1,17 @@
+import { buildTacticalProfile } from '../../src/ai/tactical-profile';
 import { expect, it } from 'vitest';
 import { createAiPublicMemory, HeuristicPolicy } from '../../src/ai';
 import type { AbilityCommand } from '../../src/ability/types';
 import { createPostOpeningSession, humans, referenceSevenMasters, referenceSevenServants, type Session } from '../acceptance/seven-roster-test-helpers';
 
 const ai = new HeuristicPolicy();
-function decide(session: Session, id: string) {
+function decide(session: Session, id: string, paired=false, archetype:'balanced'|'builder'='balanced') {
   const matchView = session.getClientProjection(id);
   const seat = matchView.view.players.find(p=>p.id===id)!.seat;
-  return ai.decide({ playerId:id, seat, seed:1, config:{ difficulty:'standard',archetype:'balanced' },
+  const pack=session.state.abilityRuntime!.pack;
+  const player=session.state.players.find(p=>p.id===id)!;
+  const profile=(key:string)=>buildTacticalProfile(pack.characters![key]!,pack.cards);
+  return ai.decide({ ...(paired?{ownMaster:profile(player.masterCardId),ownServant:profile(player.servantCardId)}:{}),playerId:id, seat, seed:1, config:{ difficulty:'standard',archetype },
     memory:createAiPublicMemory(matchView), view:matchView.view, matchView });
 }
 function fire(session: Session, id:string, command:AbilityCommand) {
@@ -68,6 +72,7 @@ it('Irisviel converts only expendable hand cards that open a real skill, not a g
   actor.mana=6;
   add('weak1','basic.agility.1'); add('weak2','basic.agility.1');
   const move=decide(s,actor.id);
+  expect(decide(s,actor.id,true).command).toEqual(move.command);
   expect(move).toMatchObject({reasonCode:'resource.convert',command:{type:'activate_ability',abilityId:'conversion-magic.preparation'}});
   fire(s,actor.id,move.command as AbilityCommand);
   expect(actorMana(s,actor.id)).toBe(8);
@@ -176,4 +181,40 @@ it('does not keep fishing when the separate deck is exhausted',()=>{
   const projection=s.getClientProjection(actor.id);
   expect(projection.zones.find(z=>z.id==='independent_deck')?.count ?? 0).toBe(0);
   expect(decide(s,actor.id).command).not.toMatchObject({type:'activate_ability',abilityId:'alchemist.draw-volumen'});
+});
+
+it('reserves the eight-mana burst when Waver has a strong fallback, draws with one spare',()=>{
+  const {s,actor,add}=setup('master.waver','advance','servant.artoria-alt');
+  actor.mana=8;
+  add('fallback','basic.strength.5');
+  expect(decide(s,actor.id,true).command).not.toMatchObject({abilityId:'waver.strategic-deployment'});
+  actor.mana=9;
+  const move=decide(s,actor.id,true);
+  expect(move.reasonCode).toBe('resource.draw');
+  fire(s,actor.id,move.command as AbilityCommand);
+  expect(actorMana(s,actor.id)).toBe(8);
+  expect(hand(s,actor.id)).toHaveLength(3);
+});
+
+it('looks for a better original attack for Musashi without spending through the gate',()=>{
+  const {s,actor,add}=setup('master.waver','advance','servant.musashi');
+  add('light','basic.strength.2');
+  add('other','basic.agility.3');
+  actor.mana=9;
+  expect(decide(s,actor.id,false,'builder').command).not.toMatchObject({abilityId:'waver.strategic-deployment'});
+  const move=decide(s,actor.id,true,'builder');
+  expect(move.reasonCode).toBe('resource.draw');
+  fire(s,actor.id,move.command as AbilityCommand);
+  expect(actorMana(s,actor.id)).toBe(8);
+  expect(hand(s,actor.id)).toHaveLength(4);
+});
+
+it('does not sacrifice the hand for already affordable ungated Kintoki attacks',()=>{
+  const {s,actor,add}=setup('master.irisviel','advance','servant.kintoki');
+  actor.mana=6;
+  add('weak1','basic.agility.1');
+  add('weak2','basic.agility.1');
+  const projection=s.getClientProjection(actor.id);
+  expect(projection.view.legalActions).toContainEqual(expect.objectContaining({abilityId:'conversion-magic.preparation'}));
+  expect(decide(s,actor.id,true).command).not.toMatchObject({abilityId:'conversion-magic.preparation'});
 });

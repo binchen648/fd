@@ -2,6 +2,7 @@ import { superiorFirepowerSourceLive, validSuperiorFirepowerCopy } from './super
 import { WHEEL_CARD,WIND_ABILITY,canUseWind } from './musashi-wheels';
 import { copiedSkillDefinition, isCopyableSkill, isSkillCopyId, SKILL_COPY_CARD, SKILL_COPY_CREATED } from './skill-copy-stance';
 import type { GameState } from '../schema/game';
+import type { CardInstance } from '../schema/card';
 import type { AuthoringAbility, AuthoringCard, OngoingEffect } from './types';
 
 export interface TemporaryAttack {
@@ -38,16 +39,27 @@ export function hasTemporaryCopyTarget(ability: AuthoringAbility | undefined, ta
     node.type === 'copy_temporary_attack' && node.target === targetId);
 }
 
-function canonicalCopyDefinition(definition: AuthoringCard | undefined, wind: boolean): definition is AuthoringCard {
+function canonicalCopyDefinition(definition: AuthoringCard | undefined): definition is AuthoringCard {
   if (!definition || definition.mode !== 'automatic' || definition.abilities.some(a => a.execution.mode !== 'automatic')) return false;
   const explicit = (definition as AuthoringCard & {playKind?:string}).playKind;
-  if (explicit !== undefined && explicit !== 'attack') return false;
-  if (!attackTypes.includes(definition.cardType) && !(wind && definition.cardType === 'master_skill' && explicit === 'attack')) return false;
+  // Compiled playKind is the shared formal attack classification. Legacy packs
+  // without that metadata retain the original attack-family fallback only.
+  if (explicit !== undefined ? explicit !== 'attack' : !attackTypes.includes(definition.cardType)) return false;
   const face = definition.cardFace;
   return (face.basePower === undefined || typeof face.basePower === 'number' && Number.isFinite(face.basePower) || record(face.basePower)) &&
     (face.attributes === undefined || Array.isArray(face.attributes) && face.attributes.every(a => typeof a === 'string'));
 }
 
+/** The existing Benkei receipt authority, shared by the effective face and artwork-only projection. */
+export function copiedSkillOriginal(state: GameState, physical: CardInstance) {
+  if (physical.definitionId!==SKILL_COPY_CARD || !isSkillCopyId(physical.instanceId)) return;
+  const rt=state.abilityRuntime;
+  const receipt=rt?.events.find(e=>e.type===SKILL_COPY_CREATED && e.cardInstanceId===physical.instanceId &&
+    e.sourceCardId===physical.generatedBy && e.playerId===physical.ownerPlayerId);
+  const source=receipt?.details?.originalDefinitionId;
+  const original=typeof source==='string'?rt?.pack.cards[source]:undefined;
+  return receipt&&isCopyableSkill(original)?{original,receipt}:undefined;
+}
 /** Instance face only. Canonical pack identity and contents never change. */
 export function effectiveCardDefinition(state: GameState, instanceId: string): AuthoringCard | undefined {
   const physical = state.cards.find(card => card.instanceId === instanceId);
@@ -55,12 +67,8 @@ export function effectiveCardDefinition(state: GameState, instanceId: string): A
   const canonical = state.abilityRuntime?.pack.cards[physical.definitionId];
 
   if (physical.definitionId===SKILL_COPY_CARD && isSkillCopyId(instanceId)) {
-    const rt=state.abilityRuntime;
-    const origin=rt?.events.find(e=>e.type===SKILL_COPY_CREATED && e.cardInstanceId===instanceId &&
-      e.sourceCardId===physical.generatedBy && e.playerId===physical.ownerPlayerId);
-    const source=origin?.details?.originalDefinitionId;
-    const original=typeof source==='string'?rt?.pack.cards[source]:undefined;
-    return isCopyableSkill(original)?copiedSkillDefinition(original,instanceId):undefined;
+    const copy=copiedSkillOriginal(state,physical);
+    return copy?copiedSkillDefinition(copy.original,instanceId):undefined;
   }
   const temporary = state.abilityRuntime?.cardState[instanceId]?.temporaryAttack;
   if (!canonical || !temporary) return canonical;
@@ -255,7 +263,7 @@ export function validTemporaryAttackState(state: GameState): boolean {
       if(!wind && temporary.abilityId===WIND_ABILITY)return false;
       if ((temporary.version !== 2 && !wind) || !fact || fact.instanceId !== temporary.copiedFrom || fact.playerId !== temporary.creatorPlayerId ||
         fact.round !== temporary.createdRound || fact.faceDown || fact.definitionId !== card.definitionId ||
-        !canonicalCopyDefinition(template, wind) ||
+        !canonicalCopyDefinition(template) ||
         (wind?1:typeof template.cardFace.basePower === 'number' ? template.cardFace.basePower : 0) !== temporary.basePower ||
         JSON.stringify(template.cardFace.attributes ?? []) !== JSON.stringify(temporary.attributes) ||
         (template.cardType === 'basic_attack') !== temporary.basic || !someNode([...producer.effects, ...producer.creates], node => node.type === 'copy_temporary_attack')) return false;
@@ -284,6 +292,6 @@ export function temporaryCopySource(state: GameState, controllerId: string, sour
   });
   const fact = runtime.attackPlayFacts?.[index];
   const definition = fact ? runtime.pack.cards[fact.definitionId] : undefined;
-  if (!canonicalCopyDefinition(definition, wind)) return undefined;
+  if (!canonicalCopyDefinition(definition)) return undefined;
   return { index, definition };
 }

@@ -55,8 +55,13 @@ const onPlay=(id:string,trigger:string,amount:number)=>({...use,id,kind:'forced_
   activation:{trigger,requiresSourceState:'active'},effects:[{type:'adjust_victory_points',amount,targetRef:'recipients'}]});
 type Session=ReturnType<typeof createMatchSession>;
 
+// Exact pre-Heracles seed-20261207 default seats; p2 Edison has no second native Ring.
+const defaultMasterSeats=['master.gatou','master.irisviel','master.kayneth','master.olga-marie','master.kiritsugu','master.maiya','master.shinji'] as const;
+const defaultServantSeats=['servant.baobhan','servant.edison','servant.helena','servant.okita','servant.hassanser','servant.saitou','servant.passionlip'] as const;
 function setup(payerMana=4, ringInDeck=false, startingServantIds?:readonly string[]) {
-  const m=createMatchSession({...cfg,startingServantIds}), s=m.state, base=s.abilityRuntime!.pack;
+  // Existing explicit-roster callers retain their original shuffle; only the implicit default freezes.
+  const m=createMatchSession({...cfg,startingMasterIds:startingServantIds?referenceSevenMasters:defaultMasterSeats,
+    startingServantIds:startingServantIds??defaultServantSeats,preserveRosterOrder:startingServantIds===undefined}), s=m.state, base=s.abilityRuntime!.pack;
   const card=(id:string, name:string, abilities:unknown[])=>({id,name,cardType:'servant_skill',
     cardFace:{cost:0,basePower:5,attributes:['宝具']},playTiming:{phase:'action',window:'controller_play_card_window'},abilities});
   const pack=loadAuthoringJson({schemaVersion:'fd-card-authoring-v1',id:'fixture.curse-window',name:'Fixture',

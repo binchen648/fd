@@ -49,6 +49,7 @@ export const MASTER_SAINT_QUARTZ_RATING: Readonly<Record<string, number>> = {
   'master.kuzuki': 6,
   'master.tokiomi': 1,
   'master.leonardo': 5,
+  'master.shiki-ryougi': 3,
 };
 
 export function getMasterSaintQuartz(masterId: string): number {

@@ -460,3 +460,17 @@ it('shows a private committed activation denial without displaying an opaque tar
   expect(rows[0]?.affectedCards??[]).toEqual([]);
   expect(journalSpeech(rows)).toBe('');
 });
+
+it('names the committed Rock and public location once without reading hidden event identity or reward',()=>{
+  const log=entry('india-rock','dispatch_ok',{tableJournal:[
+    {kind:'india_rock_event_removed',actor:'p2',locationId:'shinto',count:1}
+  ]});
+  const rows=read(log,log).filter(row=>row.type==='ability_india_rock_event_removed');
+  expect(rows).toHaveLength(1);
+  expect(rows[0]!.message).toBe('\u3010\u795e\u4e4b\u7a7a\u5ca9\u3011\uff1a\u65b0\u90fd 1 \u5f20\u4e8b\u4ef6\u724c\u79fb\u51fa\u6e38\u620f');
+  expect(read(entry('bad-rock','dispatch_ok',{tableJournal:[
+    {kind:'india_rock_event_removed',actor:'p2',locationId:'unknown',count:1},
+    {kind:'india_rock_event_removed',actor:'p2',locationId:'recon',count:1},
+    {kind:'india_rock_event_removed',actor:'p2',locationId:'shinto',count:2}
+  ]})).filter(row=>row.type==='ability_india_rock_event_removed')).toEqual([]);
+});

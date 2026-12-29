@@ -1217,35 +1217,11 @@
   },
   {
     "file": "packages/rules/tests/acceptance/chaldeas-reveal-response.test.ts",
-    "scope": "Chaldeas authentic reveal-before-effect windows / preserves the actual Room response owner through persistence and authenticated reconnect / room",
-    "category": "unfixed-roster",
-    "expression": "createMatchRoom ( { roomId : 'chaldeas-response-reconnect' , seed : 20260907 , startingMasterIds : referenceSevenMasters , hostClientId : 'seat-1' } )",
-    "count": 1,
-    "baselineLine": 192
-  },
-  {
-    "file": "packages/rules/tests/acceptance/chaldeas-reveal-response.test.ts",
     "scope": "Chaldeas authentic reveal-before-effect windows / preserves the actual Room response owner through persistence and authenticated reconnect",
     "category": "partial-opening",
     "expression": "afterRoomKiritsuguSetup ( room )",
     "count": 1,
     "baselineLine": 200
-  },
-  {
-    "file": "packages/rules/tests/acceptance/chaldeas-reveal-response.test.ts",
-    "scope": "begin / session",
-    "category": "partial-opening",
-    "expression": "afterKiritsuguSetup ( createMatchSession ( { seed : 20260907 , startingMasterIds : referenceSevenMasters , humanPlayerIds : humans } ) )",
-    "count": 1,
-    "baselineLine": 12
-  },
-  {
-    "file": "packages/rules/tests/acceptance/chaldeas-reveal-response.test.ts",
-    "scope": "begin / session",
-    "category": "unfixed-roster",
-    "expression": "createMatchSession ( { seed : 20260907 , startingMasterIds : referenceSevenMasters , humanPlayerIds : humans } )",
-    "count": 1,
-    "baselineLine": 12
   },
   {
     "file": "packages/rules/tests/acceptance/resistance-promotion.test.ts",
@@ -2368,14 +2344,6 @@
     "baselineLine": 208
   },
   {
-    "file": "packages/rules/tests/regression/bradamante-curse-guard-activation.test.ts",
-    "scope": "setup / m",
-    "category": "unfixed-roster",
-    "expression": "createMatchSession ( { ... cfg , startingServantIds } )",
-    "count": 1,
-    "baselineLine": 59
-  },
-  {
     "file": "packages/rules/tests/regression/card-action-activate.test.ts",
     "scope": "CARD_ACTION_SEMANTICS_MINIMAL_ACTIVATE recovery / does not duplicate the same delayed activation within one round / session",
     "category": "unfixed-roster",
@@ -3273,22 +3241,6 @@
   },
   {
     "file": "packages/rules/tests/regression/runtime-a-f05-p1-projections.test.ts",
-    "scope": "A-F05-P1-PROJECTIONS: RFC-F05-TOKEN, RFC-F05-RESIDUAL, Battle totalPower & Breakdown / Oberon Ruler Seal: accepts requiresSourceState=active on ruler-binding and auto-spawns sc-oberon-4 use entry in skill zone / session",
-    "category": "partial-opening",
-    "expression": "afterKiritsuguSetup ( rules . createMatchSession ( { seed : 20261202 , humanPlayerId : 'p1' , humanPlayerIds : [ 'p1' , 'p2' , 'p3' ] , restorePackKind : 'production_executable' } ) )",
-    "count": 1,
-    "baselineLine": 212
-  },
-  {
-    "file": "packages/rules/tests/regression/runtime-a-f05-p1-projections.test.ts",
-    "scope": "A-F05-P1-PROJECTIONS: RFC-F05-TOKEN, RFC-F05-RESIDUAL, Battle totalPower & Breakdown / Oberon Ruler Seal: accepts requiresSourceState=active on ruler-binding and auto-spawns sc-oberon-4 use entry in skill zone / session",
-    "category": "unfixed-roster",
-    "expression": "rules . createMatchSession ( { seed : 20261202 , humanPlayerId : 'p1' , humanPlayerIds : [ 'p1' , 'p2' , 'p3' ] , restorePackKind : 'production_executable' } )",
-    "count": 1,
-    "baselineLine": 212
-  },
-  {
-    "file": "packages/rules/tests/regression/runtime-a-f05-p1-projections.test.ts",
     "scope": "A-F05-P1-PROJECTIONS: RFC-F05-TOKEN, RFC-F05-RESIDUAL, Battle totalPower & Breakdown / RFC-F05-RESIDUAL: projects 4-tuple residual metadata for location-bound and player-bound cards including controller transfer / session",
     "category": "partial-opening",
     "expression": "afterKiritsuguSetup ( rules . createMatchSession ( { seed : 20261202 , humanPlayerId : 'p1' , humanPlayerIds : [ 'p1' , 'p2' ] , restorePackKind : 'trusted_authoring_fixture' } ) )",
@@ -3512,14 +3464,6 @@
     "baselineLine": 83
   },
   {
-    "file": "packages/rules/tests/regression/runtime-advance-group-play.test.ts",
-    "scope": "setup / session",
-    "category": "unfixed-roster",
-    "expression": "createMatchSession ( { seed : 20260907 } )",
-    "count": 1,
-    "baselineLine": 18
-  },
-  {
     "file": "packages/rules/tests/regression/runtime-albion-calamity.test.ts",
     "scope": "setup / session",
     "category": "unfixed-roster",
@@ -3534,14 +3478,6 @@
     "expression": "new MatchSession ( options , false )",
     "count": 1,
     "baselineLine": 39
-  },
-  {
-    "file": "packages/rules/tests/regression/runtime-alien-creation-destruction.test.ts",
-    "scope": "assigns ordinary action-end defeat but still lets this player use formal Luck during battle / session",
-    "category": "unfixed-roster",
-    "expression": "new MatchSession ( { seed : 31 , ... auth } )",
-    "count": 1,
-    "baselineLine": 46
   },
   {
     "file": "packages/rules/tests/regression/runtime-alien-lostbelt-opening.test.ts",
@@ -3606,14 +3542,6 @@
     "expression": "createMatchSession ( { startingMasterIds : referenceSevenMasters , ... cfg , seed : 20261208 , humanPlayerIds : seats , startingServantIds : [ hero , 'servant.diarmuid' , 'servant.anastasia' , 'servant.jaguarman' , 'servant.angra' , 'servant.enkidu' , 'servant.gil' ] , } )",
     "count": 1,
     "baselineLine": 15
-  },
-  {
-    "file": "packages/rules/tests/regression/runtime-cannon-round-bonus.test.ts",
-    "scope": "setup / session",
-    "category": "unfixed-roster",
-    "expression": "createMatchSession ( { seed : 20260907 } )",
-    "count": 1,
-    "baselineLine": 17
   },
   {
     "file": "packages/rules/tests/regression/runtime-carmilla-bloodbath.test.ts",
@@ -3702,14 +3630,6 @@
     "expression": "createMatchSession ( { seed : 20261219 , humanPlayerIds : [ 'p1' , 'p2' ] } )",
     "count": 1,
     "baselineLine": 193
-  },
-  {
-    "file": "packages/rules/tests/regression/runtime-event-history-visibility.test.ts",
-    "scope": "setup / room",
-    "category": "unfixed-roster",
-    "expression": "createMatchRoom ( { roomId : 'j04-event-' + branch , seed : 20260907 , hostClientId : host , manualAiSteps : true , eventPoolId : legacyPool , startingMasterIds : referenceSevenMasters . map ( id => id === 'master.maiya' ? 'master.waver' : id ) , } )",
-    "count": 1,
-    "baselineLine": 31
   },
   {
     "file": "packages/rules/tests/regression/runtime-event-history-visibility.test.ts",
@@ -3968,14 +3888,6 @@
     "baselineLine": 15
   },
   {
-    "file": "packages/rules/tests/regression/runtime-medea-location-consumer.test.ts",
-    "scope": "fixture / session",
-    "category": "unfixed-roster",
-    "expression": "createMatchSession ( { seed : 20260907 } )",
-    "count": 1,
-    "baselineLine": 14
-  },
-  {
     "file": "packages/rules/tests/regression/runtime-melusine-candidate-admission.test.ts",
     "scope": "production seven-seat Melusine takes two native losses, transforms once, restores and completes Starfall / room",
     "category": "partial-opening",
@@ -4216,14 +4128,6 @@
     "baselineLine": 13
   },
   {
-    "file": "packages/rules/tests/regression/runtime-preentry-engagement.test.ts",
-    "scope": "setup / session",
-    "category": "unfixed-roster",
-    "expression": "createMatchSession ( { seed : 20260907 } )",
-    "count": 1,
-    "baselineLine": 12
-  },
-  {
     "file": "packages/rules/tests/regression/runtime-printed-basic-attack-gating.test.ts",
     "scope": "quotes original high attack stats to no-key AI but does not expose Basic eligibility or another seat’s concealed card / session",
     "category": "unfixed-roster",
@@ -4430,14 +4334,6 @@
     "expression": "new MatchSession ( options , false )",
     "count": 1,
     "baselineLine": 46
-  },
-  {
-    "file": "packages/rules/tests/regression/runtime-source-expiry-granted-retention.test.ts",
-    "scope": "explicit battlefield source-card closure is independent of modifier expiry / $name / session",
-    "category": "unfixed-roster",
-    "expression": "createMatchSession ( { seed : 72 , humanPlayerIds } )",
-    "count": 1,
-    "baselineLine": 123
   },
   {
     "file": "packages/rules/tests/regression/runtime-source-expiry-granted-retention.test.ts",
@@ -4950,22 +4846,6 @@
     "expression": "rules . createMatchSession ( { humanPlayerId : 'p1' , humanPlayerIds : [ 'p1' , 'p2' , 'p3' ] , restorePackKind : 'trusted_authoring_fixture' } )",
     "count": 1,
     "baselineLine": 28
-  },
-  {
-    "file": "packages/rules/tests/regression/valkyrie-commander-residue.test.ts",
-    "scope": "uses the complete compiled candidate for seven-seat startup, card source slots and standard restore / session",
-    "category": "partial-opening",
-    "expression": "afterKiritsuguSetup ( createMatchSession ( { seed : 20261205 , startingServantIds : [ VALKYRIE , 'servant.artoriac' , 'servant.drake' , 'servant.achilles' , 'servant.ereshkigal' , 'servant.tomoe' , 'servant.kintoki' ] , humanPlayerIds : [ 'p1' , 'p2' , 'p3' , 'p4' , 'p5' , 'p6' , 'p7' ] } ) )",
-    "count": 1,
-    "baselineLine": 90
-  },
-  {
-    "file": "packages/rules/tests/regression/valkyrie-commander-residue.test.ts",
-    "scope": "uses the complete compiled candidate for seven-seat startup, card source slots and standard restore / session",
-    "category": "unfixed-roster",
-    "expression": "createMatchSession ( { seed : 20261205 , startingServantIds : [ VALKYRIE , 'servant.artoriac' , 'servant.drake' , 'servant.achilles' , 'servant.ereshkigal' , 'servant.tomoe' , 'servant.kintoki' ] , humanPlayerIds : [ 'p1' , 'p2' , 'p3' , 'p4' , 'p5' , 'p6' , 'p7' ] } )",
-    "count": 1,
-    "baselineLine": 90
   },
   {
     "file": "packages/rules/tests/regression/valkyrie-hildr-authoring.test.ts",

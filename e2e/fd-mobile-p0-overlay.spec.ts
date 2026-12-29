@@ -104,7 +104,11 @@ test('P0 in-match mobile E2E (852x393): 44px inspector/event-discard close, real
   await page.locator('.fd-draft-actions button').click();
   await expect(page.locator('[data-prototype-version="f04-live-runtime"]')).toBeVisible({ timeout: 25_000 });
 
-  // 1. Open in-match TableDialog (deck modal) -> verify portaled into MobileOverlayRoot, pointer-events: auto, close >= 44x44 & hit-tested
+  // 1. Open in-match TableDialog (deck modal via P2-A 御主 tab) -> verify portaled into MobileOverlayRoot, pointer-events: auto, close >= 44x44 & hit-tested
+  const masterTab = page.getByTestId('mobile-tab-master');
+  if (await masterTab.isVisible().catch(() => false)) {
+    await masterTab.click();
+  }
   await page.getByRole('button', { name: /牌库/ }).first().click();
   const deckDialog = page.getByRole('dialog', { name: /牌库/ });
   await expect(deckDialog).toBeVisible();
@@ -130,6 +134,10 @@ test('P0 in-match mobile E2E (852x393): 44px inspector/event-discard close, real
   expect(deckModalCheck).toEqual({ inOverlay: true, pointerEvents: 'auto', hitClose: true });
   await deckClose.click();
   await expect(deckDialog).toBeHidden();
+  const handTab = page.getByTestId('mobile-tab-hand');
+  if (await handTab.isVisible().catch(() => false)) {
+    await handTab.click();
+  }
 
   // 2. Open in-match Event Discard modal -> also portaled into MobileOverlayRoot with >= 44x44 close button
   await page.locator('[data-zone="event_discard"]').click();
@@ -193,7 +201,7 @@ test('P0 in-match mobile E2E (852x393): 44px inspector/event-discard close, real
       if (await actionBar.isVisible().catch(() => false)) break;
     }
 
-    // Action phase: click a hand card to stage it (triggers mobile-overlay-action-bar with 撤回暂存 / 确认打出)
+    // Action phase: tap a hand card -> P1 focus sheet opens -> tap explicit play to stage (triggers mobile-overlay-action-bar)
     const handCard = page
       .getByRole('region', { name: '真实手牌区' })
       .getByRole('button', { name: /^真实手牌 / })
@@ -205,7 +213,12 @@ test('P0 in-match mobile E2E (852x393): 44px inspector/event-discard close, real
       (await handCard.isEnabled().catch(() => false))
     ) {
       await handCard.click();
-      await page.waitForTimeout(300);
+      await page.waitForTimeout(200);
+      const sheetPlayBtn = page.getByTestId('mobile-hand-action-play').first();
+      if (await sheetPlayBtn.isVisible().catch(() => false)) {
+        await sheetPlayBtn.click();
+        await page.waitForTimeout(250);
+      }
       if (await actionBar.isVisible().catch(() => false)) break;
     }
 

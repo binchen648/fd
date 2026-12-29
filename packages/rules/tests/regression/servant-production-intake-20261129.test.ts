@@ -1,3 +1,4 @@
+import { liveRoundTotalPowerAdjustment } from '../../src/ability/outer-god-life';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import library from '../../../../data/generated/fd-playtest-v1.content-library.json';
@@ -32,7 +33,7 @@ describe('Selective servant production intake on the real seven-seat roster', ()
 
     expect(state.cards.find(c => c.instanceId === 'life')).toMatchObject({ zone: 'attack_area', visibility: { scope: 'public' } });
     expect(state.abilityRuntime!.cardState.life).toMatchObject({ active: true, faceDown: false });
-    expect(state.abilityRuntime!.roundTotalPowerAdjustments.byPlayer).toEqual(self ? { p1: 6 } : { p1: 6, p2: 6 });
+    expect(['p1','p2','p3'].map(id => liveRoundTotalPowerAdjustment(state, id))).toEqual(self ? [6,0,0] : [6,6,0]);
     expect(state.abilityRuntime!.pendingSourceCardReturns).toEqual([expect.objectContaining({ sourceCardId: 'life', recipientPlayerId: recipient })]);
     const terminal = { id: 'production-life-terminal', type: 'after_battle_ended', battlePhaseResolutionId: 'production-life-phase', battleIds: ['b1'], resultIds: ['r1'], scoringReceiptIds: ['s1'], battleParticipantIds: ['p1', 'p2'], battleOutcomes: [{ battlefieldId: 'miyama_town', winnerPlayerIds: ['p1'] }] } as const;
     processAbilityEvent(state, terminal);

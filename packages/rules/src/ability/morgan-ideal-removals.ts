@@ -221,7 +221,132 @@ function validReceipt(s: GameState, event: SafeEvent): boolean {
     event.resultId === event.battleId + ':result' && event.triggerEventId === event.resultId + ':win:' + event.playerId);
 }
 
+const winObligationPrefix = 'morgan-ideal-win-obligation:';
+type MorganWinKey = [resultId: string, playerId: string, sourceId: string];
+type MorganWinEvent = import('./types').AbilityEvent & Required<Pick<import('./types').AbilityEvent,'battleId'|'battlefieldId'|'battlePhaseResolutionId'>>;
+export type MorganWinObligation = { key: MorganWinKey; event: MorganWinEvent };
+function winKey(key: MorganWinKey, stage: 'declared'|'done'): string {
+  return winObligationPrefix + stage + ':' + JSON.stringify(key);
+}
+function readWinKey(value: string, stage: 'declared'|'done'): MorganWinKey|undefined {
+  const prefix=winObligationPrefix+stage+':';
+  if(!value.startsWith(prefix))return;
+  try {
+    const row:unknown=JSON.parse(value.slice(prefix.length));
+    if(Array.isArray(row)&&row.length===3&&row.every(x=>typeof x==='string'&&x.length>0)&&JSON.stringify(row)===value.slice(prefix.length))
+      return row as MorganWinKey;
+  }catch { /* invalid saved witness */ }
+}
+function winObligation(s:GameState,key:MorganWinKey):MorganWinObligation|undefined {
+  const r=s.abilityRuntime,[resultId,playerId,sourceId]=key,proof=r?.trustedBattleResultSnapshots?.[resultId];
+  const source=morganIdealNativeSource(s,playerId);
+  if(!r||!proof||!source||source.instanceId!==sourceId||proof.resultId!==resultId||
+      !proof.battleParticipantIds.includes(playerId)||!proof.winners.includes(playerId)||proof.loserIds.includes(playerId))return;
+  const id=resultId+':win:'+playerId;
+  if(!doHasProcessedEvent(r.processedEvents,id))return;
+  return {key,event:{id,type:'after_controller_wins_battle',playerId,resultId,battleId:proof.battleId,
+    battlefieldId:proof.battlefieldId,battlePhaseResolutionId:proof.battlePhaseResolutionId,
+    battleParticipantIds:[...proof.battleParticipantIds],battleResult:{winners:[...proof.winners],loserIds:[...proof.loserIds]}}};
+}
+/** Register only on the existing trusted win event, never from replay projection or a client command. */
+export function declareMorganWinObligation(s:GameState,event:import('./types').AbilityEvent):void {
+  const r=s.abilityRuntime,source=event.playerId&&morganIdealNativeSource(s,event.playerId);
+  if(!r||!source||!event.resultId||!event.playerId)return;
+  const key:MorganWinKey=[event.resultId,event.playerId,source.instanceId];
+  const obligation=winObligation(s,key);
+  if(!obligation||event.type!=='after_controller_wins_battle'||event.id!==obligation.event.id||
+      event.battleId!==obligation.event.battleId||event.battlefieldId!==obligation.event.battlefieldId||
+      event.battlePhaseResolutionId!==obligation.event.battlePhaseResolutionId||
+      event.battlePhaseResolutionId!=='battle-phase:'+s.round.roundNumber)return;
+  const declaration=winKey(key,'declared');
+  if(!doHasProcessedEvent(r.processedEvents,declaration)){
+    appendProcessedKey(r.processedEvents,declaration);
+    r.events.push({type:'morgan_ideal_win_obligation_declared',playerId:key[1],controllerId:key[1],sourceCardId:key[2],
+      abilityId:MORGAN_IDEAL_MARKER,roundNumber:s.round.roundNumber,visibility:key[1],resultId:key[0],triggerEventId:event.id,
+      battleId:obligation.event.battleId,battlePhaseResolutionId:obligation.event.battlePhaseResolutionId,battlefieldId:obligation.event.battlefieldId});
+  }
+}
+export function pendingMorganWinObligations(s:GameState):MorganWinObligation[] {
+  const r=s.abilityRuntime;
+  if(!r||s.round.activePhase!=='battle')return [];
+  return processedKeysWithPrefix(r.processedEvents,winObligationPrefix+'declared:').flatMap(value=>{
+    const key=readWinKey(value,'declared'),row=key&&winObligation(s,key);
+    return key&&row&&row.event.battlePhaseResolutionId==='battle-phase:'+s.round.roundNumber&&
+      !doHasProcessedEvent(r.processedEvents,winKey(key,'done'))?[row]:[];
+  });
+}
+/** Only current, actually dispatched and consumed wins are candidates for the existing joined-attack fallback. */
+export function settledMorganWinBattlefields(s:GameState):string[] {
+  const r=s.abilityRuntime;
+  if(!r||s.round.activePhase!=='battle')return [];
+  const ids=new Set<string>();
+  for(const value of processedKeysWithPrefix(r.processedEvents,winObligationPrefix+'done:')){
+    const key=readWinKey(value,'done'),row=key&&winObligation(s,key);
+    if(row&&row.event.battlePhaseResolutionId==='battle-phase:'+s.round.roundNumber&&row.event.battlefieldId&&
+       r.pendingBattleTerminalEvent?.resultIds?.includes(row.key[0]))ids.add(row.event.battlefieldId);
+  }
+  return [...ids];
+}
+export function completeMorganWinObligation(s:GameState,row:MorganWinObligation):void {
+  const r=s.abilityRuntime!;
+  const key=winKey(row.key,'done');
+  if(!doHasProcessedEvent(r.processedEvents,key)){
+    appendProcessedKey(r.processedEvents,key);
+    const [resultId,playerId,sourceId]=row.key;
+    const ids=r.events.filter(e=>e.type===MORGAN_IDEAL_RECEIPT&&e.resultId===resultId&&e.playerId===playerId).map(e=>e.cardInstanceId!).sort();
+    r.events.push({type:'morgan_ideal_win_obligation_consumed',playerId,controllerId:playerId,sourceCardId:sourceId,
+      abilityId:MORGAN_IDEAL_MARKER,roundNumber:s.round.roundNumber,visibility:playerId,resultId,triggerEventId:row.event.id,
+      battleId:row.event.battleId,battlePhaseResolutionId:row.event.battlePhaseResolutionId,battlefieldId:row.event.battlefieldId,
+      movedCount:ids.length,details:{receiptCardIds:JSON.stringify(ids)}});
+  }
+}
+/** New contracts are validated in both directions. Old saves without declarations cannot replay historical wins. */
+function validMorganWinObligationHistory(s:GameState):boolean {
+  const r=s.abilityRuntime;
+  if(!r)return true;
+  const declared=processedKeysWithPrefix(r.processedEvents,winObligationPrefix+'declared:');
+  const done=processedKeysWithPrefix(r.processedEvents,winObligationPrefix+'done:');
+  const all=processedKeysWithPrefix(r.processedEvents,winObligationPrefix);
+  if(new Set(all).size!==all.length||all.length!==declared.length+done.length)return false;
+  const receipts=r.events.filter(e=>e.type==='morgan_ideal_win_obligation_declared'||e.type==='morgan_ideal_win_obligation_consumed');
+  const seenReceiptKeys=new Set<string>();
+  for(const receipt of receipts){
+    if(!receipt.resultId||!receipt.playerId||!receipt.sourceCardId)return false;
+    const key:MorganWinKey=[receipt.resultId,receipt.playerId,receipt.sourceCardId];
+    const row=winObligation(s,key),stage=receipt.type==='morgan_ideal_win_obligation_declared'?'declared':'done',witness=winKey(key,stage);
+    if(!row||seenReceiptKeys.has(witness)||!doHasProcessedEvent(r.processedEvents,witness)||
+      receipt.controllerId!==key[1]||receipt.visibility!==key[1]||receipt.abilityId!==MORGAN_IDEAL_MARKER||
+      receipt.triggerEventId!==row.event.id||receipt.battleId!==row.event.battleId||receipt.battlefieldId!==row.event.battlefieldId||
+      receipt.battlePhaseResolutionId!==row.event.battlePhaseResolutionId||'battle-phase:'+receipt.roundNumber!==row.event.battlePhaseResolutionId)return false;
+    seenReceiptKeys.add(witness);
+    if(stage==='done'){
+      const declaration=r.events.find(e=>e.type==='morgan_ideal_win_obligation_declared'&&e.resultId===key[0]&&e.playerId===key[1]&&e.sourceCardId===key[2]);
+      const previous=r.events.indexOf(receipt);
+      if(!declaration||r.events.indexOf(declaration)>=previous)return false;
+      const actual=r.events.filter(e=>e.type===MORGAN_IDEAL_RECEIPT&&e.resultId===key[0]&&e.playerId===key[1]);
+      if(actual.some(e=>r.events.indexOf(e)<=r.events.indexOf(declaration)||r.events.indexOf(e)>=previous))return false;
+      const ids=actual.map(e=>e.cardInstanceId!).sort();
+      if(receipt.movedCount!==ids.length||new Set(ids).size!==ids.length||receipt.details?.receiptCardIds!==JSON.stringify(ids))return false;
+    }else if(receipt.movedCount!==undefined||receipt.details!==undefined)return false;
+  }
+  if(seenReceiptKeys.size!==all.length||!all.every(key=>seenReceiptKeys.has(key)))return false;
+  const declaredRows=new Set(declared);
+  if(done.some(v=>{const key=readWinKey(v,'done');return !key||!declaredRows.has(winKey(key,'declared'));}))return false;
+  for(const v of declared){
+    const key=readWinKey(v,'declared'),obligation=key&&winObligation(s,key);
+    if(!key||!obligation)return false;
+    const consumed=doHasProcessedEvent(r.processedEvents,winKey(key,'done'));
+    if(!consumed){
+      if(s.round.activePhase!=='battle'||obligation.event.battlePhaseResolutionId!=='battle-phase:'+s.round.roundNumber||
+          (r.pendingBattleTerminalEvent&&!r.pendingBattleTerminalEvent.resultIds?.includes(key[0]))||
+          r.events.some(e=>e.type===MORGAN_IDEAL_RECEIPT&&e.resultId===key[0]&&e.playerId===key[1]))return false;
+    }
+  }
+  return true;
+}
+
 export function validateMorganIdealRemovalHistory(s: GameState): boolean {
+  if(!validMorganWinObligationHistory(s))return false;
   const r = s.abilityRuntime;
   const events = (r?.events ?? []).filter(e => e.type === MORGAN_IDEAL_RECEIPT);
   const receipts = processedKeysWithPrefix(r?.processedEvents,'morgan-ideal-removed:');

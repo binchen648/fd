@@ -1,3 +1,4 @@
+import { buildTacticalProfile } from './tactical-profile';
 import type { ExecutableCardDefinition, ExecutableCharacterDefinition, RuleNode } from '../ability/types';
 import { computeDraftPairHabitBias, HABIT_BIAS_LIMITS } from './habit-bias';
 import type { PairingPlaybookV1 } from './playbook-types';
@@ -21,20 +22,22 @@ function normalSkills(candidate:DraftCandidate) {
   return candidate.skills.filter(c=>c.initialZone==='skill' && !excluded.has(c.id) && !/(?:^|[.])ascension(?:[.]|$)/.test(c.id));
 }
 
+function draftTraits(candidate:DraftCandidate) {
+  const skills=normalSkills(candidate);
+  const {tags}=buildTacticalProfile({...candidate.character,cardIds:skills.map(c=>c.id)},
+    Object.fromEntries(skills.map(c=>[c.id,c])));
+  return {skills,tags};
+}
+
 function masterProfile(master:DraftCandidate) {
-  const cards=normalSkills(master);
-  const abilities=cards.flatMap(c=>c.abilities);
-  const modifiers=abilities.filter(a=>!a.activation.requiresSourceState ||
-    a.id==='double-master.passive' || a.id==='iliya.small-grail').flatMap(a=>a.ruleModifiers);
+  const {tags,skills}=draftTraits(master);
   const opens=finite(master.character.publicInformation.initialMana)??4;
-  const waiver=modifiers.some(m=>m.rule==='skill_zone_mana_requirement'&&m.operation==='ignore'&&
-    record(m.scope).subject==='controller'&&!record(m.scope).object);
-  const discount=modifiers.some(m=>m.rule==='card.manaCost'&&m.operation==='add'&&m.value===-1&&
-    record(m.scope).subject==='controller'&&nodes(record(m.scope).constraints).some(c=>c.type==='is_attack'));
-  const draw=abilities.some(a=>a.id==='waver.strategic-deployment');
-  const freeDraw=abilities.some(a=>a.id==='alchemist.draw-volumen');
-  const convert=abilities.some(a=>a.id==='conversion-magic.preparation');
-  const constrained=modifiers.some(m=>m.rule==='deployment.requirement'&&m.operation==='require');
+  const waiver=tags.includes('waiver');
+  const discount=tags.includes('attackDiscount');
+  const draw=tags.includes('draw');
+  const freeDraw=skills.some(c=>c.abilities.some(a=>a.id==='alchemist.draw-volumen'));
+  const convert=tags.includes('handConversion');
+  const constrained=tags.includes('forcedDeploy');
   return { opens,waiver,discount,draw,freeDraw,convert,
     baseline:(opens-4)*0.31+(draw?0.48:0)+(freeDraw?0.3:0)-(constrained?0.28:0) };
 }
@@ -80,19 +83,27 @@ export function scoreAiDraftPair(
   config: AiSeatConfig,
   options?: { playbooks?: readonly PairingPlaybookV1[]; rulesVersion?: string; skipHabitBias?: boolean },
 ) {
-  const m=masterProfile(master);
-  const skills=normalSkills(servant);
+  return scorePrepared(master,servant,config,masterProfile(master),draftTraits(servant),options);
+}
+
+function scorePrepared(master:DraftCandidate,servant:DraftCandidate,config:AiSeatConfig,
+  m:ReturnType<typeof masterProfile>,{skills,tags}:ReturnType<typeof draftTraits>,
+  options:Parameters<typeof scoreAiDraftPair>[3]):number {
   const hand=handProfile(servant,m.discount?1:0);
   const attacks=skills.map(c=>skillOption(c,m)).sort((a,b)=>b-a);
   const abilities=skills.flatMap(c=>c.abilities);
   const riding=abilities.some(a=>/^sc-[a-z0-9-]+[.]mount-summon$/.test(a.id));
-  const concealed=abilities.some(a=>a.effects.some(e=>e.type==='defeat_highest_power_opponents'));
-  const steady=abilities.some(a=>/(?:[.]independent-action|[.]territory-creation)$/.test(a.id));
+  const concealed=tags.includes('ambush');
+  const steady=tags.includes('scoring');
+  // Copy needs a prior attack. Discounts help pay for the original only.
+  // A whole-hand conversion competes for material, but is optional.
+  const copySupport=tags.includes('copy') ?
+    (m.draw?0.18:0)+(m.discount?0.12:0)-(m.convert?0.1:0) : 0;
   const economy=(hand.lowPower*0.48+hand.rate*0.45+hand.common*0.34);
   const tactics=(riding?hand.append*1.45+hand.common*0.2:0)+(concealed?0.27:0)+(steady?0.22:0);
   // Getting extra draws is most useful when it finds cheap, useful attacks.
   // Mana conversion is a small option, not a guarantee the entire hand is expendable.
-  const synergy=(m.draw?hand.rate*0.42:0)+(m.convert?Math.max(0,0.5-hand.rate)*0.28:0);
+  const synergy=copySupport+(m.draw?hand.rate*0.42:0)+(m.convert?Math.max(0,0.5-hand.rate)*0.28:0);
   const burst=Math.max(0,attacks[0]??0)+Math.max(0,attacks[1]??0)*0.36;
   const style=config.archetype;
   const profile=style==='builder'?economy*0.24+tactics*0.18 :
@@ -124,8 +135,10 @@ export function selectAiDraftPair(
   const explorationRate = options?.explorationRate ?? HABIT_BIAS_LIMITS.DEFAULT_EXPLORATION_RATE;
   const exploring = Boolean(options?.rng && explorationRate > 0 && options.rng() < explorationRate);
   let bestScore=-Infinity;
-  for(const master of masters)for(const servant of servants){
-    const score = scoreAiDraftPair(master, servant, config, {
+  const preparedMasters=masters.map(masterProfile);
+  const preparedServants=servants.map(draftTraits);
+  for(const [i,master] of masters.entries())for(const [j,servant] of servants.entries()){
+    const score = scorePrepared(master,servant,config,preparedMasters[i]!,preparedServants[j]!,{
       ...(options?.playbooks ? { playbooks: options.playbooks } : {}),
       ...(options?.rulesVersion ? { rulesVersion: options.rulesVersion } : {}),
       skipHabitBias: exploring,

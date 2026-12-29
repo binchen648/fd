@@ -60,26 +60,6 @@
     "reason": "alteraProtectsAttack：既有布尔/比较读口，尚未逐条核实物理攻击态、技能区规则明置、公开权限或旧恢复语义的区分；保留精确冻结记录，不视为合法或漏洞。"
   },
   {
-    "file": "ability/amakusa-linked-copy.ts",
-    "function": "amakusaLinkedCandidates",
-    "normalizedExpression": "def ?. cardType === 'servant_skill'",
-    "category": "red-skill",
-    "count": 1,
-    "baselineLine": 85,
-    "status": "legacy_baseline",
-    "reason": "amakusaLinkedCandidates：既有类型比较/成员查询，尚未逐条核实是红背资格、物理区域管理、来源专属、编译验证还是别的语义；保留精确冻结记录，不视为合法或漏洞。"
-  },
-  {
-    "file": "ability/amakusa-linked-copy.ts",
-    "function": "validPair",
-    "normalizedExpression": "def ?. cardType === 'servant_skill'",
-    "category": "red-skill",
-    "count": 1,
-    "baselineLine": 147,
-    "status": "legacy_baseline",
-    "reason": "validPair：既有类型比较/成员查询，尚未逐条核实是红背资格、物理区域管理、来源专属、编译验证还是别的语义；保留精确冻结记录，不视为合法或漏洞。"
-  },
-  {
     "file": "ability/amakusa-mana-payment.ts",
     "function": "quoteAmakusaMana",
     "normalizedExpression": "r . cardState [ c . instanceId ] ?. faceDown !== true",
@@ -5260,26 +5240,6 @@
     "reason": "sourceAndRecipient：既有类型比较/成员查询，尚未逐条核实是红背资格、物理区域管理、来源专属、编译验证还是别的语义；保留精确冻结记录，不视为合法或漏洞。"
   },
   {
-    "file": "ability/outer-god-life.ts",
-    "function": "applyOuterGodLifeUse",
-    "normalizedExpression": "sourceState . faceDown",
-    "category": "face-state",
-    "count": 1,
-    "baselineLine": 63,
-    "status": "legacy_baseline",
-    "reason": "applyOuterGodLifeUse：既有布尔/比较读口，尚未逐条核实物理攻击态、技能区规则明置、公开权限或旧恢复语义的区分；保留精确冻结记录，不视为合法或漏洞。"
-  },
-  {
-    "file": "ability/outer-god-life.ts",
-    "function": "settlePendingSourceCardReturns",
-    "normalizedExpression": "sourceState . faceDown",
-    "category": "face-state",
-    "count": 1,
-    "baselineLine": 91,
-    "status": "legacy_baseline",
-    "reason": "settlePendingSourceCardReturns：既有布尔/比较读口，尚未逐条核实物理攻击态、技能区规则明置、公开权限或旧恢复语义的区分；保留精确冻结记录，不视为合法或漏洞。"
-  },
-  {
     "file": "ability/owner-self-mechanics.ts",
     "function": "isOwnedNativeSkillSlot",
     "normalizedExpression": "r . cardState [ card . instanceId ] ?. faceDown === true",
@@ -5748,16 +5708,6 @@
     "baselineLine": 28,
     "status": "legacy_baseline",
     "reason": "workshopActive：既有布尔/比较读口，尚未逐条核实物理攻击态、技能区规则明置、公开权限或旧恢复语义的区分；保留精确冻结记录，不视为合法或漏洞。"
-  },
-  {
-    "file": "ability/temporary-attacks.ts",
-    "function": "canonicalCopyDefinition",
-    "normalizedExpression": "definition . cardType === 'master_skill'",
-    "category": "red-skill",
-    "count": 1,
-    "baselineLine": 45,
-    "status": "legacy_baseline",
-    "reason": "canonicalCopyDefinition：既有类型比较/成员查询，尚未逐条核实是红背资格、物理区域管理、来源专属、编译验证还是别的语义；保留精确冻结记录，不视为合法或漏洞。"
   },
   {
     "file": "ability/temporary-attacks.ts",

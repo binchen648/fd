@@ -7,7 +7,10 @@ import { classifyCardPlay, initializeAbilityRuntime, skillCurrentlyFaceUp, ordin
 import { assertExecutableCardPack, compileExecutableCardPack } from '../../src/ability/executable-card-pack';
 import { compileLoadedPlaytestPack, loadPlaytestContentPack } from '@fd/content';
 import { hasRequiredAdditionalPlayMarker } from '../../src/ability/required-additional-play';
+import { hasTemporaryCopyTarget, temporaryCopySource } from '../../src/ability/temporary-attacks';
 import { isRedSkillCard } from '../../src/ability/skill-copy-stance';
+import { validateProductionSkillManaGates } from '../../src/ability/production-skill-mana-contract';
+import { compileProductionExecutableCardPack } from '../../../../scripts/compile-playtest-content-pack';
 import { isOwnedNativeMasterPolicySlot, isOwnedNativeSkillSlot, publishTrueNameSkillSlots } from '../../src/ability/owner-self-mechanics';
 import { isActiveAbilitySource, isActiveCardSource } from '../../src/core/card-source-state';
 import { createSeededGameState } from '../../src/tools/seeded-state';
@@ -288,4 +291,112 @@ it('ordinary playable red skills default to physical activation, never a public 
   expect(ordinary).toBeGreaterThan(0);
   expect(implicitActions).toBeGreaterThan(0);
   expect(automaticDefaults).toBeGreaterThan(0);
+});
+
+// Definition/reader matrix only: synthetic historical rows exercise the formal
+// copy admission predicate for each reviewed production definition. Native
+// MatchSession play, additional play and signed restore are independently
+// covered by runtime-atalanta-maiya-copy-audit and runtime-musashi-maiya-copy.
+it('formal temporary attack copies use canonical attack classification and exact committed play facts, regardless of role or additional play',()=>{
+  const {s,p,r,setup}=matrixState();
+  const actor=p.id, peer=s.players[1]!.id, round=s.round.roundNumber;
+  const families=new Set<string>();
+  let ordinary=0,additional=0,denied=0;
+  for(const def of Object.values(pack.cards)){
+    const {c,face}=setup(def);
+    c.zone=def.destinationZone;c.visibility={scope:'public'};face.active=true;
+    const source='formal-copy-host';
+    const fact={instanceId:c.instanceId,definitionId:def.id,playerId:actor,round,faceDown:false};
+    const expected=classifyCardPlay(def).playKind==='attack' && def.mode==='automatic' && def.abilities.every(a=>a.execution.mode==='automatic');
+    const read=()=>temporaryCopySource(s,actor,source,c.instanceId);
+    // Active/visible alone (including a direct join) is not a formal play.
+    r.attackPlayFacts=[];
+    expect(read(),def.id+' not actually played').toBeUndefined();
+    r.attackPlayFacts=[fact];
+    if(expected){
+      families.add(def.cardType);
+      if(hasRequiredAdditionalPlayMarker(def))additional++;else ordinary++;
+      expect(read(),def.id+' canonical formal attack').toEqual({index:0,definition:def});
+      expect(temporaryCopySource(s,actor,c.instanceId,c.instanceId),def.id+' self').toBeUndefined();
+      expect(temporaryCopySource(s,peer,source,c.instanceId),def.id+' wrong actor').toBeUndefined();
+      r.attackPlayFacts=[{...fact,round:round+1}];
+      expect(read(),def.id+' wrong round').toBeUndefined();
+      r.attackPlayFacts=[{...fact,faceDown:true}];
+      expect(read(),def.id+' dark play').toBeUndefined();
+      r.attackPlayFacts=[fact];
+      // A directly activated temporary copy must not recursively become an original.
+      face.temporaryAttack={version:1,sourceCardId:source,sourceDefinitionId:def.id,creatorPlayerId:actor,abilityId:'copy',createdRound:round,basePower:0,attributes:['力量'],basic:true};
+      expect(read(),def.id+' temporary copy').toBeUndefined();
+      delete face.temporaryAttack;
+    }else{
+      denied++;
+      expect(read(),def.id+' nonattack/manual execution even with forged play row').toBeUndefined();
+    }
+  }
+  expect(families).toContain('master_skill');
+  expect(ordinary).toBeGreaterThan(0);expect(additional).toBeGreaterThan(0);expect(denied).toBeGreaterThan(0);
+});
+
+it('every production temporary attack copy declares an exact card target routed by the common formal-copy target detector',()=>{
+  // Discover the consumers structurally, without freezing ability or card IDs.
+  function collect(value:unknown, out:Record<string,unknown>[]=[]):Record<string,unknown>[] {
+    if(Array.isArray(value)){for(const child of value)collect(child,out);}
+    else if(value&&typeof value==='object'){
+      const record=value as Record<string,unknown>;
+      if(record.type==='copy_temporary_attack')out.push(record);
+      for(const child of Object.values(record))collect(child,out);
+    }
+    return out;
+  }
+  let targets=0;
+  for(const def of Object.values(pack.cards))for(const ability of def.abilities){
+    for(const copy of collect([...ability.effects,...ability.creates])){
+      const label=def.id+':'+ability.id;
+      const target=ability.targets.find(t=>t.id===copy.target);
+      expect(target,label).toBeDefined();
+      expect(target,label).toMatchObject({type:'card_instance',count:{min:1,max:1}});
+      expect(hasTemporaryCopyTarget(ability,target!.id),label+' shared formal-copy candidate route').toBe(true);
+      targets++;
+    }
+  }
+  expect(targets).toBeGreaterThan(0);
+});
+
+it('validates every official native red attack and rejects missing, non-eight, nested or self-declared gate exceptions',()=>{
+  expect(()=>validateProductionSkillManaGates(library,pack.cards)).not.toThrow();
+  const id='servant.artoriac.skill.sc-artoriac-1';
+  const mutate=(change:(definition:ExecutableCardDefinition)=>void)=>{
+    const definition=structuredClone(pack.cards[id]!);change(definition);
+    expect(()=>validateProductionSkillManaGates(library,{...pack.cards,[id]:definition})).toThrow('Production skill mana gate: '+id);
+  };
+  mutate(c=>{c.playRequirements=[];});
+  for(const value of [0,3,4,5,9,10,11])mutate(c=>{c.playRequirements=[{type:'skill_zone_mana_at_least',value}];});
+  mutate(c=>{c.playRequirements=[{type:'not',condition:{type:'controller_mana_at_least',value:8}}];});
+  mutate(c=>{c.playRequirements[0]!.negated=true;});
+  mutate(c=>{c.abilities[0]!.ruleModifiers.push({rule:'skill_zone_mana_at_least',operation:'ignore',scope:{object:'source_card'}});});
+  mutate(c=>{c.playRequirements=[];c.initialPlacement='outside_game';delete c.initialZone;});
+});
+
+it('binds legal existing low-mana and reverse requirements to exact approved card text and gate provenance',()=>{
+  const id='servant.sasaki.skill.sc-sasaki-1';
+  const ordinary=structuredClone(pack.cards[id]!);ordinary.playRequirements=[{type:'skill_zone_mana_at_least',value:0}];
+  expect(()=>validateProductionSkillManaGates(library,{...pack.cards,[id]:ordinary})).toThrow('reviewed exception evidence changed');
+  const altered=structuredClone(library);altered.cards.find((card:{id:string})=>card.id===id).printedText+=' changed';
+  expect(()=>validateProductionSkillManaGates(altered,pack.cards)).toThrow('reviewed exception evidence changed');
+  const wrongOwner=structuredClone(pack.cards[id]!);wrongOwner.ownerId='servant.drake';
+  expect(()=>validateProductionSkillManaGates(library,{...pack.cards,[id]:wrongOwner})).toThrow('reviewed exception evidence changed');
+  const reverse='servant.ibaraki.skill.sc-ibaraki-2',positive=structuredClone(pack.cards[reverse]!);
+  positive.playRequirements=[{type:'skill_zone_mana_at_least',value:8}];
+  expect(()=>validateProductionSkillManaGates(library,{...pack.cards,[reverse]:positive})).toThrow('reviewed exception evidence changed');
+  const beast='master.chaos.skill.s2',wrongZone=structuredClone(pack.cards[beast]!);wrongZone.initialZone='skill';
+  expect(()=>validateProductionSkillManaGates(library,{...pack.cards,[beast]:wrongZone})).toThrow('native Beast hand-pool contract changed');
+});
+
+it('blocks a missing native magic gate in the actual production authoring compiler',()=>{
+  const input=compileLoadedPlaytestPack(loadPlaytestContentPack('data/packs/fd-playtest-v1/pack.json',{workspaceRoot:process.cwd()})).library;
+  const id='servant.artoriac.skill.sc-artoriac-1';
+  const authored=input.rules.archives.find(a=>a.id==='servant.artoriac')!.cards.find(card=>card.id===id)!;
+  expect(authored.playRequirements).toContainEqual({type:'skill_zone_mana_at_least',value:8});
+  authored.playRequirements=[];
+  expect(()=>compileProductionExecutableCardPack(input)).toThrow('Production skill mana gate: '+id);
 });

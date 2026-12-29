@@ -57,6 +57,13 @@ export function applyMatchRoomLobbyCommand(
       assertId(message.eventPoolId, 'event pool id');
       room.selectEventPool(clientId, message.eventPoolId);
       return;
+    case 'client:set_ai_personality':
+      assertSeat(message.seat);
+      room.setAiPersonality(clientId,message.seat,message.archetype);
+      return;
+    case 'client:set_ai_difficulty':
+      room.setAllAiDifficulty(clientId,message.difficulty);
+      return;
     case 'client:set_ai_seat_config':
       assertSeat(message.seat);
       room.setAiSeatConfig(clientId, message.seat, message.aiConfig);

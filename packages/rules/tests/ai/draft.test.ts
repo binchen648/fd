@@ -17,7 +17,7 @@ it('evaluates fit rather than a fixed master tier: Drake wants access, Kintoki a
   });
 });
 
-function draft(multiplayer = false) {
+function draft(multiplayer = false, quartzDifficulty?:'standard'|'advanced') {
   const room=createMatchRoom({roomId:'fd-ai-pair-draft-test',seed:73,emptySeats:true,hostClientId:'host',manualAiSteps:true});
   if (multiplayer) {
     room.joinRoom({clientId:'guest',displayName:'Guest'});
@@ -25,6 +25,11 @@ function draft(multiplayer = false) {
     room.setSeatReady('guest',true);
   }
   room.manageBotSeat('host','fill_all');
+  if (quartzDifficulty) {
+    room.setAiSeatConfig('host',2,{difficulty:quartzDifficulty});
+    room.startDraft('host',{mode:'saint_quartz_3x'});
+    return room;
+  }
   if (!multiplayer) room.setAiSeatConfig('host',2,{difficulty:'novice'});
   room.setAiSeatConfig('host',3,{difficulty:'advanced',archetype:'builder'});
   room.startDraft('host');
@@ -88,4 +93,33 @@ it('gives multiple humans one existing shared 120-second draft window',()=>{
   expect(until-Date.now()).toBeLessThanOrEqual(120_000);
   expect(room.autoLockExpiredDraft(until-1)).toBe(false);
   expect(room.autoLockExpiredDraft(until)).toBe(true);
+});
+
+it('filters Musashi before both initial deals and quartz purchases only for advanced tables',()=>{
+  function pool(difficulty:'standard'|'advanced'){
+    const room=draft(false,difficulty);
+    const snapshot=restoreMatchRoom(room.serializeRoom(),room.getPersistenceContext()).serializeRoom().draft!;
+    return [...snapshot.seats.flatMap(s=>s.servantChoices),...snapshot.remainingServantPool!];
+  }
+  expect(pool('standard')).toContain('servant.musashi');
+  expect(pool('advanced')).not.toContain('servant.musashi');
+});
+
+it('values an extra draw alongside a copy mechanic without relying on a named servant',async()=>{
+  const {scoreAiDraftPair}=await import('../../src/ai/draft');
+  const {rules}= (await import('../../../../data/generated/fd-playtest-v1.content-library.json')).default;
+  const pack=rules as unknown as {characters:Record<string,import('../../src/ability/types').ExecutableCharacterDefinition>,cards:Record<string,import('../../src/ability/types').ExecutableCardDefinition>};
+  const pair=(id:string)=>{
+    const character=pack.characters[id];
+    return {character,skills:character.cardIds.map(key=>pack.cards[key]),deck:[]};
+  };
+  const servant=pair('servant.musashi');
+  const without=structuredClone(servant);
+  for (const c of without.skills) for (const a of c.abilities)
+    a.effects=a.effects.filter(e=>e.type!=='copy_temporary_attack');
+  const delta=(master:string)=>scoreAiDraftPair(pair(master),servant,standard)-scoreAiDraftPair(pair(master),without,standard);
+  expect(delta('master.waver')).toBeGreaterThan(delta('master.rin'));
+  expect(delta('master.kayneth')).toBeCloseTo(delta('master.rin'));
+  expect(delta('master.irisviel')).toBeLessThan(delta('master.rin'));
+  expect(delta('master.iliya')).toBeGreaterThan(delta('master.rin'));
 });

@@ -1,3 +1,5 @@
+import { recordTwelveLaborsAttackRetention, recordTwelveLaborsAttackExit } from './ability/attack-entry-facts';
+import { recordTwelveLaborsZoneLifecycle } from './ability/twelve-labors';
 import { effectiveBattleEventPoolVp, eventManaRewardComponentAmount, fairyRoundTableVpComponentAmount } from './ability/event-reward-component-bonus';
 import { isTokiomiBurnRemovalDecision } from './ability/tokiomi-burn';
 import { projectTokiomiBurnOptions } from './ability/interpreter';
@@ -38,6 +40,7 @@ import { projectPublicEventResponse } from './projection/public-event-response';
 import { activeExactEvents, ANGEL_HEART, ANGEL_GRANT, isActiveExactEvent, SLEEP_EVENT_AWARD, VAST_OCEAN } from './ability/event-reward-routing';
 import { coreEventRetainedAt } from './ability/event-core-retention';
 import { isActiveCardSource } from './core/card-source-state';
+import { buildTacticalProfile } from './ai/tactical-profile';
 import { createAiPublicMemory, HeuristicPolicy, type AiOwnCardFact, type AiPolicy, type AiSeatConfig } from './ai/index';
 import { selectAiDraftPair, type DraftCandidate } from './ai/draft';
 import { hasCommanderResidue } from './ability/commander-combat-residue';
@@ -54,19 +57,19 @@ import { AMAKUSA_MANA_ABILITY, AMAKUSA_MANA_CANCEL, AMAKUSA_MANA_SELF, commitAma
 import { AMAKUSA_ENTRY_TARGET, AMAKUSA_ENTRY_PAY, AMAKUSA_ENTRY_DECLINE, amakusaDeploymentEntryDecision, debitAmakusaVoluntaryEntry, quoteAmakusaVoluntaryEntry } from './ability/amakusa-voluntary-entry';
 import { sionMashStartingReplacement } from './ability/sion-mash-replacement';
 import { isFaceDownRemovedCard } from './schema/card';
-import {currentMoonLocality,expireLocalizedMoonEvent} from './ability/moon-event-locality';
+import {currentMoonLocality,expireLocalizedMoonEvent,moonEventPairSelection} from './ability/moon-event-locality';
 import { moonHolyGrailBattlefieldActive, moonHolyGrailEnabled } from './ability/moon-holy-grail';
 import { activeMoonMerge, groupLocation } from './ability/moon-merge';
 import { alicePhantom } from './ability/alice-play-and-loss';
 import { civilizationRuin, civilizationRuins, discardCivilizationRuinCard, drawCivilizationRuinCard, hasCivilizationRuin, isCivilizationRuinBattlefield, markCivilizationRuinBattlefield } from './ability/altera-tear';
-import { announceEventPlacementReveal, hasActiveRuleModifier, offerUnresolvedJinAtSettlement } from './ability/interpreter';
+import { drainPostScoringWinObligations, announceEventPlacementReveal, hasActiveRuleModifier, offerUnresolvedJinAtSettlement } from './ability/interpreter';
 import { EVENT_PLACEMENT_REVEALED } from './ability/event-challenge';
 import { powerEchoHuntBattlefields, settlePowerEchoHunts } from './ability/interpreter';
 import { ECHO_HUNT_CHOICE, ECHO_COLLECTION_CHOICE, powerEchoState } from './ability/power-echoes';
 import { CROWN_DEF, CROWN_CLOSE, isCrownBattleAbility, GOLEM_DEFS, GOLEM_CLOSE, isGolemCloseAbility } from './ability/loader';
 import {rememberAmorEliminationSource, returnBattleLoserSkillsOnElimination, validAngraVergState, validBattleLoserSetAsideSkills} from './ability/interpreter';
 import { MORGAN_AVALON_PAYMENT, validateMorganAvalonHistory } from './ability/morgan-avalon-advance';
-import { deferMorganJoinedNoblePhantasm, morganJoinedTezcatAttackIds, readMorganIdealOutcome, validateMorganIdealRemovalHistory } from './ability/morgan-ideal-removals';
+import { deferMorganJoinedNoblePhantasm, morganJoinedTezcatAttackIds, readMorganIdealOutcome, validateMorganIdealRemovalHistory, pendingMorganWinObligations, settledMorganWinBattlefields } from './ability/morgan-ideal-removals';
 import { NITO_MAGIC_ABILITY, NITO_MAGIC_CHOICE, makeNitocrisBurialOffer, nitocrisBurialPending, nitocrisMode, NITO_RESTORE_TARGET } from './ability/nitocris-egyptian-magic';
 import { CARMILLA_BLOODBATH, CARMILLA_BLOODBATH_WINDOW, isCarmillaBloodbathWindow, isHistoricalCarmillaNurseryPayment, validCarmillaBloodbathReceipt, validCarmillaBloodbathWindow } from './ability/carmilla-native-bloodbath';
 import { validReactionArmState, isAcceptedMovedSourceDoubleAbility } from './ability/reaction-counter-capability';
@@ -78,7 +81,7 @@ import { matchesCarmillaPresenceAttackPayment } from './ability/carmilla-native-
 import { committedPresencePowerRows, settleSharedFieldDeclaredPresence } from './core/combat-resolver';
 import { projectHistoricalScoringPayload } from './core/scoring-resolver';
 import { dueRoundPlayBonuses } from './ability/round-play-bonus';
-import { isRoundEndHandLimitDecision, stageRoundEndHandLimit } from './ability/round-end-hand-limit';
+import { isRoundEndHandLimitDecision } from './ability/round-end-hand-limit';
 import { commitRoundEndHandDiscard } from './ability/interpreter';
 import { dissolveTemporaryAttacks, validTemporaryAttackState, validRoundHandVisibilityState } from './ability/temporary-attacks';
 import { validAkashaBaseState } from './ability/akasha-vessel-base';
@@ -112,8 +115,9 @@ import {
   offerKaynethVolumenDraw, isKaynethVolumenDrawWindow, validKaynethVolumenWindow, kaynethCurrentOpeningCursor,
   sionMoonRestartPlan, advanceSionMoonRestart, validSionMoonRestartForRestore, validSionClassExTrainingForRestore,
   isCanonicalBattleStartQueueForRestore,
+  isCanonicalPostScoringCursorForRestore,
   isCanonicalCurseGuardResume,
-  isCanonicalCurseGuardPlayQueue,
+  isCanonicalCurseGuardPlayQueue, isCanonicalAfterPlayBatchQueue,
   isCanonicalCurseGuardParentContinuation,
   isDeferredAbilityRuntimeProvenanceValidForRestore,
   degradeStaleRestoredResponseWindows,
@@ -1552,6 +1556,7 @@ function isRestoreAbilityRuntimeBoundary(value: unknown, packKind: MatchSessionR
       !isRestoreNestedNonNegativeIntegerMap(value.rulerSealBindingHistory) ||
       !Array.isArray(value.pendingRulerSealRewards) || !value.pendingRulerSealRewards.every(isRestoreRulerSealReward) ||
       !isRestoreRoundByPlayerNumberState(value.roundTotalPowerAdjustments) ||
+      (value.outerGodLifeTrackingStartRound !== undefined && !isRestoreSafeInteger(value.outerGodLifeTrackingStartRound, 1)) ||
       !Array.isArray(value.pendingSourceCardReturns) || !value.pendingSourceCardReturns.every(isRestoreSourceCardReturn) ||
       !isRestoreNonNegativeIntegerMap(value.usedAbilities) || !isRestoreStringArray(value.processedEvents) ||
       !isRestoreStringArray(value.revealedServants) || !Array.isArray(value.events) || !value.events.every(isRestoreSafeEvent) ||
@@ -1988,6 +1993,8 @@ function roundEventSchedule(situation: MatchSituationDefinition): Array<{ locati
   const hiddenShinto = { locationId: 'shinto', visibility: 'hidden' } as const;
   return lostbeltOpeningEventSlots(situation.id) ?? [miyama, hiddenShinto, ...(situation.extraEvents ?? []).map(slot=>({...slot,extraSituationId:situation.id}))];
 }
+
+import { validateManaLossPowerObligationsForRestore } from './ability/mana-loss-round-power';
 
 function isRestoreGameState(value: unknown, packKind: MatchSessionRestorePackKind = 'production_executable', packMemo?: RestorePackMemo, deferCurrentHelm = false): value is GameState {
   if (!isRestoreRecord(value) || typeof value.id !== 'string' || !Array.isArray(value.players) || value.players.length < 1 ||
@@ -2450,8 +2457,9 @@ function isRestoreGameState(value: unknown, packKind: MatchSessionRestorePackKin
   const volumenWindows=restoredState.abilityRuntime?.responseWindows.filter(isKaynethVolumenDrawWindow)??[];
   if(new Set(volumenWindows.map(w=>w.id)).size!==volumenWindows.length||
       volumenWindows.some(w=>!validKaynethVolumenWindow(restoredState,w,false,kaynethCurrentOpeningCursor(restoredState))))return false;
-  if (!isDeferredAbilityRuntimeProvenanceValidForRestore(restoredState) || !isCanonicalBattleStartQueueForRestore(restoredState) || !validSionAetherForRestore(restoredState)) return false;
-  if (!isCanonicalCurseGuardResume(restoredState) || !isCanonicalCurseGuardPlayQueue(restoredState) ||
+  if (!validateManaLossPowerObligationsForRestore(restoredState)) return false;
+  if (!isDeferredAbilityRuntimeProvenanceValidForRestore(restoredState) || !isCanonicalBattleStartQueueForRestore(restoredState) || !isCanonicalPostScoringCursorForRestore(restoredState) || !validSionAetherForRestore(restoredState)) return false;
+  if (!isCanonicalAfterPlayBatchQueue(restoredState) || !isCanonicalCurseGuardResume(restoredState) || !isCanonicalCurseGuardPlayQueue(restoredState) ||
       !isCanonicalCurseGuardParentContinuation(restoredState)) return false;
   if (restoredState.abilityRuntime?.pendingDecision &&
       !(deferCurrentHelm && isMordredHelmOffer(restoredState.abilityRuntime.pendingDecision)) &&
@@ -2557,7 +2565,33 @@ function isRestoreDeferredBattleProvenance(
 ): boolean {
   const runtime = state.abilityRuntime;
   if (!runtime) return true;
-  if (!isRestoreDelayedActivationProvenance(state, battleHistory, logs)||!validJudgmentRestoreReceipts(state)) return false;
+  if (!isRestoreDelayedActivationProvenance(state, battleHistory, logs)||!validJudgmentRestoreReceipts(state)||!isCanonicalPostScoringCursorForRestore(state)) return false;
+  // An Outer God Life terminal receipt is an actual Session terminal result,
+  // not merely a correctly spelled processed event. During a true paused
+  // serial terminal, the canonical pending terminal checks below are the
+  // authority; a completed terminal requires its existing Session log.
+  for (const receipt of runtime.events.filter(e=>e.type==='outer_god_life_return_settled')) {
+    const phaseId=receipt.battlePhaseResolutionId, terminalId=receipt.triggerEventId;
+    const pending=runtime.pendingBattleTerminalEvent;
+    if (receipt.roundNumber===state.round.roundNumber && pending && pending.id===terminalId &&
+        pending.battlePhaseResolutionId===phaseId && runtime.pendingPostScoringCursor?.rootId===terminalId) continue;
+    const matching=logs.filter(log=>log.type==='battle_terminal_event_dispatched' &&
+      log.round===receipt.roundNumber && log.message===terminalId && log.payload?.battlePhaseResolutionId===phaseId);
+    if (matching.length!==1) return false;
+    const payload=matching[0]!.payload!;
+    const ids=payload.battleIds, results=payload.resultIds, scores=payload.scoringReceiptIds;
+    if (!phaseId || !isRestoreStringArray(ids) || !isRestoreStringArray(results) || !isRestoreStringArray(scores) ||
+        ids.length!==results.length || ids.length!==scores.length) return false;
+    let previous=0;
+    for (let i=0;i<ids.length;i++) {
+      const prefix=phaseId+':battle:', id=ids[i]!;
+      if (!id.startsWith(prefix)) return false;
+      const last=id.lastIndexOf(':'), field=id.slice(prefix.length,last), ordinal=Number(id.slice(last+1));
+      if (!Number.isSafeInteger(ordinal)||ordinal<1||(previous!==0&&ordinal!==previous+1) ||
+          battleHistory[ordinal-1]?.battlefieldId!==field || results[i]!==id+':result'||scores[i]!==phaseId+':score:'+field) return false;
+      previous=ordinal;
+    }
+  }
   // Restore provenance is read-only: adding an empty modeState would change the signed lineage.
   const storedMode = (state as GameState & { modeState?: Record<string,unknown> }).modeState;
   if (storedMode?.saberExcaliburVictory !== undefined) {
@@ -2616,7 +2650,7 @@ function isRestoreDeferredBattleProvenance(
   if (terminal.type !== 'after_battle_ended' || typeof terminal.battlePhaseResolutionId !== 'string' ||
       !Array.isArray(terminal.battleIds) || !Array.isArray(terminal.resultIds) || !Array.isArray(terminal.scoringReceiptIds) ||
       !Array.isArray(terminal.battleParticipantIds) || !Array.isArray(terminal.battleOutcomes) ||
-      runtime.processedEvents.includes(terminal.id)) return false;
+      (runtime.processedEvents.includes(terminal.id) && runtime.pendingPostScoringCursor?.rootId!==terminal.id)) return false;
 
   const phaseId = `battle-phase:${state.round.roundNumber}`;
   if (terminal.battlePhaseResolutionId !== phaseId || terminal.id !== `${phaseId}:after_battle_ended` ||
@@ -2709,7 +2743,7 @@ function isRestoreDeferredBattleProvenance(
         !exactRestoreUnknown(barrier.payload.scoredBattlefieldIds, battlefieldIds)) return false;
   }
   if (!exactRestoreUnknown(terminal.battleParticipantIds, stableRestoreUnique(terminalParticipantIds))) return false;
-  const remainingCanonical = canonicalQueue.filter((event) => !runtime.processedEvents.includes(event.id));
+  const remainingCanonical = canonicalQueue.filter((event) => !runtime.processedEvents.includes(event.id)||runtime.pendingPostScoringCursor?.rootId===event.id);
   const withoutRedundantLocation = pending.map(event => {
     const { locationId, ...canonical } = event;
     return canonical;
@@ -3091,6 +3125,12 @@ function formatFallbackChoiceOptionLabelZh(
       return '免费打出一张手牌（若其获胜你获得2点战果）';
     }
   }
+  if (targetId === 'bb-slot-reward') {
+    if (id === 'power') return '\u83b7\u5f97 2 \u70b9\u5a01\u529b';
+    if (id === 'move') return '\u6cbf\u7bad\u5934\u79fb\u52a8\u81f3\u591a 1 \u4e2a\u5730\u70b9';
+    if (id === 'mana') return '\u83b7\u5f97 1 \u70b9\u9b54\u529b';
+    if (id === 'stay') return '\u7559\u5728\u539f\u5730';
+  }
   if (targetId === 'route') {
     if (id === 'normal') return '常规效果';
     if (id === 'moved') return '本回合已移动强化效果';
@@ -3157,6 +3197,25 @@ function formatFallbackChoiceOptionLabelZh(
 }
 
 function labelCandidate(state: GameState, id: string, targetId?: string, viewerId?: string): { id: string; label: string; kind: 'card' | 'player' | 'location' | 'option'; zone?: string; locationId?:string; groupKey?: string; groupLabel?: string } {
+  if(targetId==='moon-event-pair' && viewerId){
+    const pending=state.abilityRuntime?.pendingDecision;
+    // Project names only for the actual chooser of this offered native pair.
+    // Do not store a revealed face in a submission token or the pending target.
+    if(pending?.controllerId===viewerId && pending.target.id===targetId && pending.candidates.includes(id)){
+      const pair=moonEventPairSelection(state,viewerId,id);
+      if(pair){
+        const label=(placement:GameState['eventPlacements'][number],index:number)=>{
+          const location=state.map.locations.find(l=>l.id===placement.locationId);
+          const loc=({miyama_town:'\u6df1\u5c71\u753a',shinto:'\u65b0\u90fd',magic_workshop:'\u9b54\u672f\u5de5\u623f',recon:'\u4fa6\u5bdf',moon_holy_grail:'\u6708\u4e4b\u5723\u676f'} as Record<string,string>)[placement.locationId]??location?.displayName??placement.locationId;
+          const ordinal=state.eventPlacements.slice(0,index+1).filter(e=>e.locationId===placement.locationId).length;
+          const canView=placement.visibility.scope==='public'||canViewFaceDownEvents(state,viewerId);
+          const name=canView?(state.abilityRuntime?.pack.eventCatalog?.[placement.eventCardId]?.name??eventCardById.get(placement.eventCardId)?.name??'\u4e8b\u4ef6\u724c'):'\u6697\u7f6e\u4e8b\u4ef6\u724c';
+          return `${loc} \u00b7 ${ordinal}\u53f7\u4f4d ${name}`;
+        };
+        return {id,kind:'option',label:`${label(pair.local,pair.localIndex)} \u2194 ${label(pair.moon,pair.moonIndex)}`};
+      }
+    }
+  }
   if(targetId===PUBLIC_TOOL_TARGET+'meter'){
     const [locationId,raw]=id.split(':'),index=Number(raw),location=state.map.locations.find(l=>l.id===locationId);
     if(location&&Number.isSafeInteger(index)&&index>=0&&location.terrainBonuses?.[index]!==undefined)
@@ -5297,7 +5356,12 @@ export class MatchSession {
     type Decision = ReturnType<AiPolicy['decide']>;
     let decision: Decision | undefined;
     let failure = 'empty_action';
+    const ownPack=this.state.abilityRuntime?.pack;
+    const ownMaster=ownPack?.characters?.[player.masterCardId];
+    const ownCharacter=ownPack?.characters?.[player.servantCardId];
     try { decision=policy.decide({playerId,seat:player.seat,seed:this.seed,view,matchView,
+      ...(ownPack && ownMaster?.kind==='master' ? {ownMaster:buildTacticalProfile(ownMaster,ownPack.cards)} : {}),
+      ...(ownPack && ownCharacter?.kind==='servant' ? {ownServant:buildTacticalProfile(ownCharacter,ownPack.cards)} : {}),
       humanOpponentIds:this.humanPlayerIds.filter(id=>id!==playerId),
       // The UI transport strips visibility. Build the aggregate before redaction;
       // the policy gets only per-seat counts of public plays, not raw events.
@@ -6309,6 +6373,8 @@ export class MatchSession {
   }
 
   private emitCommittedTableObservation(observation:CommittedTableObservation):void {
+    // Rock removal is a durable anonymous journal row, not a second visual event.
+    if (observation.kind==='india_rock_event_removed') return;
     const locationId=this.state.players.find(p=>p.id===observation.actor)?.locationId;
     this.emitVisualEvent({kind:observation.kind,actorPlayerId:observation.actor,
       targetPlayerIds:'players' in observation?observation.players:observation.kind==='random_hand_discard'?[observation.target]:[observation.actor],
@@ -7404,6 +7470,7 @@ export class MatchSession {
           (GOLEM_DEFS.includes(card.definitionId) && hasCrownComparison(this.state.abilityRuntime)));
       if (shouldRemainActive && !closedOrdinaryGolem) {
         if (card.zone === 'attack_area') {
+          recordTwelveLaborsAttackRetention(this.state,card);
           this.emitVisualEvent({
             kind: 'card_zone_transition',
             actorPlayerId: card.controllerPlayerId ?? card.ownerPlayerId,
@@ -7418,6 +7485,7 @@ export class MatchSession {
       }
       if (emperorResidueActive(this.state,card)) {
         if (card.zone === 'attack_area') {
+          recordTwelveLaborsAttackRetention(this.state,card);
           this.emitVisualEvent({
             kind: 'card_zone_transition',
             actorPlayerId: card.controllerPlayerId ?? card.ownerPlayerId,
@@ -7442,7 +7510,9 @@ export class MatchSession {
       // if another effect already closed it back into its owner's skill zone.
       if (cardState && (cardState.removeAtRoundEnd === true || spentShadowRealm(card))) {
         const removalRecord = card.zone === 'attack_area' ? 'attack_area_card_removed' : 'spent_skill_removed_at_round_end';
+        const previousZone=card.zone;
         card.zone = 'removed_from_game';
+        recordTwelveLaborsZoneLifecycle(this.state,card,previousZone);
         card.controllerPlayerId = card.ownerPlayerId;
         card.visibility = { scope: 'public' };
         cardState.active = false;
@@ -7461,6 +7531,7 @@ export class MatchSession {
       const previousControllerId = card.controllerPlayerId;
       if (closesToSkill && card.definitionId==='servant.amor.skill.sc-amor-3') rememberAmorEliminationSource(this.state,card.instanceId);
       card.zone = closesToSkill ? 'skill' : 'discard';
+      recordTwelveLaborsAttackExit(this.state,card,'attack_area');
       card.controllerPlayerId = card.ownerPlayerId;
       card.visibility = closesToSkill ? { scope: 'public' } : visibleScope('discard', card.ownerPlayerId);
       if (this.state.abilityRuntime?.cardState[card.instanceId]) {
@@ -7490,6 +7561,7 @@ export class MatchSession {
       if (!tempRemoved || tempRemoved.round !== this.state.round.roundNumber) continue;
       const wasPublic=card.visibility.scope==='public' && this.state.abilityRuntime?.cardState[card.instanceId]?.faceDown!==true;
       card.zone = tempRemoved.returnZone;
+      recordTwelveLaborsZoneLifecycle(this.state,card,'removed_from_game');
       card.controllerPlayerId = card.ownerPlayerId;
       card.visibility = tempRemoved.returnZone === 'skill' ? { scope: 'public' } : visibleScope('discard', card.ownerPlayerId);
       if (this.state.abilityRuntime?.cardState[card.instanceId]) {
@@ -7632,6 +7704,7 @@ export class MatchSession {
         const index = opening.drawCursor++;
         const player = drawOrder[Math.floor(index / 2)]!;
         if (index % 2 === 0) {
+          // Every normal opening replenishes ordinary hand cards to three, retaining any excess.
           if (this.drawToHandLimit(targetState, player.id)) return;
           continue;
         }
@@ -7858,34 +7931,60 @@ export class MatchSession {
     });
   }
 
+  private cleanupMorganJoinedTezcatAttacks(battlefieldId: string): void {
+    const removed:AutomaticReceipt[]=[];
+    // If an earlier effect prevented Morgan from removing the card, Tezcat
+    // still removes an exact, still-present contribution. Never remove it twice.
+    for (const [, , owner, id] of morganJoinedTezcatAttackIds(this.state, battlefieldId)) {
+      const c = this.state.cards.find(card => card.instanceId === id);
+      if (c?.zone !== 'attack_area' || c.controllerPlayerId !== owner || c.ownerPlayerId !== owner) continue;
+      const wasPublic=c.visibility.scope==='public' && this.state.abilityRuntime?.cardState[id]?.faceDown!==true;
+      c.zone = 'removed_from_game';
+      recordTwelveLaborsZoneLifecycle(this.state,c,'attack_area');
+      c.visibility = { scope: 'public' };
+      removed.push(automaticReceipt('battle',{kind:'rule',id:'joined_attack.cleanup'},owner,
+        {kind:'cleanup',count:1},wasPublic?undefined:owner));
+      clearTransientCardTransformState(this.state, id);
+      const cardState = this.state.abilityRuntime!.cardState[id]!;
+      const permanentPowerBonus = cardState.permanentPowerBonus;
+      this.state.abilityRuntime!.cardState[id] = { active: false, faceDown: false, playedRound: 0,
+        ...(permanentPowerBonus === undefined ? {} : { permanentPowerBonus }) };
+    }
+    if (removed.length) this.record('automatic_settlement','battle',{automaticReceipts:removed});
+  }
+
+  /** Preserve existing joined-attack fallback until any same-field Morgan obligation actually consumes. */
+  private resumeMorganPostScoringWinObligations(): void {
+    const r=this.state.abilityRuntime;
+    if(!r||r.pendingDecision||r.responseWindows.length||r.hostRequests.length)return;
+    if(pendingMorganWinObligations(this.state).length)
+      this.resolveAutomatic(this.state,'battle',()=>drainPostScoringWinObligations(this.state));
+    if(r.pendingDecision||r.responseWindows.length||r.hostRequests.length)return;
+    const pending=new Set(pendingMorganWinObligations(this.state).map(row=>row.event.battlefieldId));
+    for(const battlefield of settledMorganWinBattlefields(this.state))
+      if(!pending.has(battlefield))this.cleanupMorganJoinedTezcatAttacks(battlefield);
+  }
   private flushPostScoringBattleEvents(): void {
     if (!this.state.abilityRuntime) return;
     this.state.abilityRuntime.pendingPostBattleEvents ??= [];
+    this.resumeMorganPostScoringWinObligations();
+    if(readMorganIdealOutcome(this.state)){this.stopReason='match_complete';this.ensureFinalScoring();return;}
     while ((this.state.abilityRuntime?.pendingPostBattleEvents?.length ?? 0) > 0) {
-      const runtime = this.state.abilityRuntime!;
+      const runtime:NonNullable<GameState['abilityRuntime']> = this.state.abilityRuntime!;
       if (runtime.pendingDecision || runtime.responseWindows.length || runtime.hostRequests.length) return;
-      const event = structuredClone(runtime.pendingPostBattleEvents![0]!);
+      const event:AbilityEvent = structuredClone(runtime.pendingPostBattleEvents![0]!);
       if (event.locationId === undefined && event.battlefieldId !== undefined) event.locationId = event.battlefieldId;
       this.resolveAutomatic(this.state,'battle',()=>processAbilityEvent(this.state, event));
-      if (event.type === 'after_battle_result_determined' && event.battlefieldId) {
-        const removed:AutomaticReceipt[]=[];
-        // If an earlier effect prevented Morgan from removing the card, Tezcat
-        // still removes an exact, still-present contribution. Never remove it twice.
-        for (const [, , owner, id] of morganJoinedTezcatAttackIds(this.state, event.battlefieldId)) {
-          const c = this.state.cards.find(card => card.instanceId === id);
-          if (c?.zone !== 'attack_area' || c.controllerPlayerId !== owner || c.ownerPlayerId !== owner) continue;
-          const wasPublic=c.visibility.scope==='public' && this.state.abilityRuntime?.cardState[id]?.faceDown!==true;
-          c.zone = 'removed_from_game';
-          c.visibility = { scope: 'public' };
-          removed.push(automaticReceipt('battle',{kind:'rule',id:'joined_attack.cleanup'},owner,
-            {kind:'cleanup',count:1},wasPublic?undefined:owner));
-          clearTransientCardTransformState(this.state, id);
-          const cardState = this.state.abilityRuntime!.cardState[id]!;
-          const permanentPowerBonus = cardState.permanentPowerBonus;
-          this.state.abilityRuntime!.cardState[id] = { active: false, faceDown: false, playedRound: 0,
-            ...(permanentPowerBonus === undefined ? {} : { permanentPowerBonus }) };
-        }
-        if (removed.length) this.record('automatic_settlement','battle',{automaticReceipts:removed});
+      if(this.state.abilityRuntime?.pendingPostScoringCursor?.rootId===event.id){
+        this.autoResolveNonInteractiveWindows();
+        if(this.state.abilityRuntime.pendingDecision||this.state.abilityRuntime.responseWindows.length||this.state.abilityRuntime.hostRequests.length)return;
+        continue;
+      }
+      // A restart can discard the old queue during its own decision/effect.
+      if(this.state.abilityRuntime?.pendingPostBattleEvents?.[0]?.id!==event.id)return;
+      if (event.type === 'after_battle_result_determined' && event.battlefieldId &&
+          !pendingMorganWinObligations(this.state).some(row=>row.event.battlefieldId===event.battlefieldId)) {
+        this.cleanupMorganJoinedTezcatAttacks(event.battlefieldId);
       }
       this.state.abilityRuntime!.pendingPostBattleEvents!.shift();
       this.record(
@@ -7907,21 +8006,28 @@ export class MatchSession {
         return;
       }
       this.autoResolveNonInteractiveWindows();
+      this.resumeMorganPostScoringWinObligations();
+      if(readMorganIdealOutcome(this.state)){this.stopReason='match_complete';this.ensureFinalScoring();return;}
     }
     if (!drainAliceOutcomeChoices(this.state)) return;
-    const eventStart=this.state.abilityRuntime?.events.length ?? 0;
-    const terminal = flushBattleTerminalEvent(this.state);
-    if (terminal) {
+    do {
+      const eventStart=this.state.abilityRuntime?.events.length ?? 0;
+      const terminal = flushBattleTerminalEvent(this.state);
+      if (terminal) {
+        this.record('battle_terminal_event_dispatched', terminal.id, {
+          battlePhaseResolutionId: terminal.battlePhaseResolutionId,
+          battleIds: terminal.battleIds,
+          resultIds: terminal.resultIds,
+          scoringReceiptIds: terminal.scoringReceiptIds,
+          battleParticipantIds: terminal.battleParticipantIds,
+        });
+      }
+      // Publish both first entry and resumed work, even when no new receipt was produced.
       this.publishAutomaticEvents(this.state,'battle',eventStart);
-      this.record('battle_terminal_event_dispatched', terminal.id, {
-        battlePhaseResolutionId: terminal.battlePhaseResolutionId,
-        battleIds: terminal.battleIds,
-        resultIds: terminal.resultIds,
-        scoringReceiptIds: terminal.scoringReceiptIds,
-        battleParticipantIds: terminal.battleParticipantIds,
-      });
       this.autoResolveNonInteractiveWindows();
-    }
+      const r=this.state.abilityRuntime;
+      if(!r?.pendingPostScoringCursor||r.pendingDecision||r.responseWindows.length||r.hostRequests.length)return;
+    } while(this.state.abilityRuntime?.pendingBattleTerminalEvent);
   }
 
   private tezcatS2Planner() {
@@ -8356,7 +8462,7 @@ export class MatchSession {
     this.flushPostScoringBattleEvents();
     if (this.standardOutcome()) return;
     if (this.state.abilityRuntime?.pendingDecision || this.state.abilityRuntime?.responseWindows.length ||
-      this.state.abilityRuntime?.hostRequests.length || this.state.abilityRuntime?.pendingPostBattleEvents?.length) return;
+      this.state.abilityRuntime?.hostRequests.length || this.state.abilityRuntime?.pendingPostScoringCursor || this.state.abilityRuntime?.pendingPostBattleEvents?.length) return;
 
     if (!alreadyScored && offerUnresolvedJinAtSettlement(this.state)) return;
     if (tezcatS2Mode(this.state)?.collection || tezcatS2Mode(this.state)?.blocker) return;
@@ -8582,7 +8688,7 @@ export class MatchSession {
       this.flushPostScoringBattleEvents();
       if (this.standardOutcome()) return;
       if (this.state.abilityRuntime?.pendingDecision || this.state.abilityRuntime?.responseWindows.length ||
-        this.state.abilityRuntime?.hostRequests.length || this.state.abilityRuntime?.pendingPostBattleEvents?.length) return;
+        this.state.abilityRuntime?.hostRequests.length || this.state.abilityRuntime?.pendingPostScoringCursor || this.state.abilityRuntime?.pendingPostBattleEvents?.length) return;
       this.finishBattleRound();
     }
   }
@@ -8656,7 +8762,14 @@ export class MatchSession {
     this.publishAutomaticEvents(this.state,'cleanup',eventStart);
     if (runtime) delete runtime.battleBasicCardFacts;
     const indiaRecon=this.state.players.some(p=>p.id===currentIndiaCycle(this.state)?.controllerId&&p.status==='active'&&p.locationId==='recon');
-    if (moonHolyGrailEnabled(this.state) && !moonHolyGrailBattlefieldActive(this.state)) {
+    // The signed scoring barrier records the actual result before post-scoring movement.
+    // Do not reclassify a completed independent Moon battle using cleanup occupancy.
+    const moonPhaseId = `battle-phase:${this.state.round.roundNumber}`;
+    const moonBattleScored = this.logs.some(entry => entry.round === this.state.round.roundNumber &&
+      entry.type === 'battle_post_scoring_barrier_open' && entry.message === moonPhaseId &&
+      entry.payload?.battlePhaseResolutionId === moonPhaseId &&
+      Array.isArray(entry.payload.scoredBattlefieldIds) && entry.payload.scoredBattlefieldIds.includes('moon_holy_grail'));
+    if (moonHolyGrailEnabled(this.state) && !activeMoonMerge(this.state) && !moonBattleScored) {
       const grailReceipts: AutomaticReceipt[] = [];
       for (const player of this.state.players) {
         if (player.status !== 'active' || player.locationId !== 'moon_holy_grail') continue;
@@ -9037,7 +9150,7 @@ export class MatchSession {
       runtime?.hostRequests.length || runtime?.pendingPostBattleEvents?.length) return;
     const round = this.state.round.roundNumber;
     if (this.logs.some(entry => entry.type === 'standard_round_end_resolved' && entry.round === round)) return;
-    if (stageRoundEndHandLimit(this.state,orderedRoundPlayers(this.state))) return;
+    // No new forced discards. Already-issued legacy signed choices are handled above by the pending-decision gate.
     const hasDedicatedLostbeltRules = LOSTBELT_EVENT_IDS.every(id => eventCardById.has(id) &&
       runtime?.pack.eventCatalog?.[id] && runtime?.pack.eventRules?.[id]);
     const oliveReplacement = resumeFouRescue || !hasDedicatedLostbeltRules ? undefined :

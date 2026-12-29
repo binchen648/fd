@@ -31,7 +31,7 @@ import { oceanSoleWinnerVpComponentAmount, effectiveBattleEventPoolVp, eventPool
 import { witchRankPower, WITCH_RANK_POWER } from '../ability/event-witch-rank';
 import { neutralEventPowerAdds, neutralEventOmitsTerrainPower, neutralEventUnoccupiedTerrainTotalPower, neutralEventAttackBaseRules, neutralEventNoActiveBasicPower, neutralEventVpLeaderGapPower } from '../ability/event-rule';
 import { isNativeEventPowerMirror } from '../ability/witch-paid-event-power';
-import { originalServantSkillFacePower, announceEventPlacementReveal, enterAlteraOrbitalStrike, captureChosenAttackPower, settleHalfPowerDefeats } from '../ability/interpreter';
+import { originalServantSkillFacePower, announceEventPlacementReveal, enterAlteraOrbitalStrike, captureChosenAttackPower, settleHalfPowerDefeats, settleRyougiVoidAtBattlePower } from '../ability/interpreter';
 import { BATTLE_CO_VICTORY_RULE, isPaidBattleCoVictory } from '../ability/battle-co-victory';
 import { protectedOpposingBattlefieldEvent } from '../ability/opponent-card-zone-protection';
 import { ishtarClaims, ishtarClaimSource, ISHTAR_NP, ISHTAR_CLAIM, ishtarMarker } from '../ability/ishtar-claim';
@@ -80,6 +80,8 @@ export interface CombatParticipantInput {
   cardFloorAdjustments?: number[];
   externalSkillEffects?: ExternalSkillEffect[];
   terrainSlotIndex?: number;
+  /** Physical origin of an ordinary participant in a merged battlefield. */
+  physicalTerrainField?: CombatResolutionInput['battlefieldId'];
   /** Physical terrain of the retained Alice token in this one battle, not another participant. */
   aliceTerrainField?: CombatResolutionInput['battlefieldId'];
 }
@@ -196,7 +198,7 @@ function getSituationBreakdowns(
     // Bind native-deck location metadata to its source; generic resolver replacements
     // must not inherit an earlier Session situation's restrictions.
     return rule.sourceId !== mode.situationPowerSourceId || !Array.isArray(locations) ||
-      locations.includes(total ? locationId : battlefieldId);
+      locations.includes(participant.physicalTerrainField ?? (total ? locationId : battlefieldId));
   });
   const rules = mapCombatModifierRulesByColorToken(rawRules, state.currentSituationColorToken);
   return getRuleBreakdowns("situation", rules, participant, shielded);
@@ -412,7 +414,7 @@ function getTerrainBreakdowns(
       state.eventPlacements.some(placement => !closed.includes(placement.locationId) &&
         groupedAt(state,moonEventEffectLocation(state,placement.locationId),battlefieldId) &&
         eventAffectsPlayer(state,placement,participant.playerId) && neutralEventOmitsTerrainPower(state,placement))) return [];
-  const terrainField = participant.aliceTerrainField ?? battlefieldId;
+  const terrainField = participant.aliceTerrainField ?? participant.physicalTerrainField ?? battlefieldId;
   const contribution = terrainContributionAt(state, terrainField, participant.playerId, participant.terrainSlotIndex ?? -1, !!participant.aliceTerrainField);
   if (!contribution) return [];
   if (contribution.slotIndex === -1) {
@@ -1113,12 +1115,14 @@ function buildBattleResultFromRanked(
     ? collectBattleEventRewardFacts(state, battlefieldId).flatMap(({ printed }) =>
       printed.kind === 'fixed' ? [printed.value] : [])
     : undefined;
-  const hasCompetitionReward = ranked.length > 1 &&
-    location?.rewardHooks.includes("competition_rewards") === true &&
-    typeof location.vpRewardRules?.competition === "number";
+  const printedCompetitionVp = groupedBattlefieldMembers(state,battlefieldId).reduce((sum,field)=>{
+    const member=getLocationById(state.map,state.locationConfig,field);
+    return sum+(member?.rewardHooks.includes('competition_rewards') && typeof member.vpRewardRules?.competition==='number' ? member.vpRewardRules.competition : 0);
+  },0);
   const situation = domestic ? situationById.get(state.currentSituationCardId ?? '') : undefined;
   if(domestic && !situation) throw new Error('Taiga workshop requires a current known situation');
-  const competitionVpPool = domestic ? (ranked.length>1 ? situation!.mana : 0) : hasCompetitionReward ? location!.vpRewardRules!.competition! : 0;
+  // C.C.C. shares one participant roster and score settlement, combining both printed pools.
+  const competitionVpPool = ranked.length>1 ? (domestic ? situation!.mana : printedCompetitionVp) : 0;
   const hasLocationReward = location?.rewardHooks.includes("location_rewards") === true &&
     typeof location.vpRewardRules?.location === "number";
   const locationVpPool = hasLocationReward ? location!.vpRewardRules!.location! : 0;
@@ -1274,7 +1278,9 @@ export function deriveGroupedBattleParticipantsFromState(
   return rows.flatMap(({field,row}) => {
     const primary = state.players.find(p => p.id === row.playerId)?.locationId;
     const phantom = alicePhantom(state,row.playerId);
-    if (!primary || !phantom || !members.includes(primary) || !members.includes(phantom.location)) return [row];
+    if (!primary || !phantom || !members.includes(primary) || !members.includes(phantom.location)) {
+      return [field === battle ? row : {...row,physicalTerrainField:field}];
+    }
     if (field !== primary) return [];
     // One opponent roster and one reward; each candidate retains its authored, physical-position inputs.
     const phantomRow = rows.find(entry => entry.field === phantom.location && entry.row.playerId === row.playerId)?.row;
@@ -1282,7 +1288,7 @@ export function deriveGroupedBattleParticipantsFromState(
     const candidate = (base: CombatParticipantInput, location: CombatResolutionInput['battlefieldId'],
       slot: number | undefined): CombatParticipantInput => {
       const { terrainSlotIndex: _previousSlot, ...rest } = base;
-      return { ...rest, aliceTerrainField: location, ...(slot === undefined ? {} : { terrainSlotIndex: slot }) };
+      return { ...rest, aliceTerrainField: location, physicalTerrainField: location, ...(slot === undefined ? {} : { terrainSlotIndex: slot }) };
     };
     const body = candidate(row, primary, assignedTerrainSlotIndex(state,primary,row.playerId));
     const other = candidate(phantomRow, phantom.location, phantomTerrainIndex(state,row.playerId,phantom.location));
@@ -1410,6 +1416,8 @@ export function resolveBattlefield(
     const matchingPendingPreBattle = allPendingPreBattle.filter((entry) =>
       entry.round === state.round.roundNumber && entry.battlefieldId === input.battlefieldId);
     const participantIds = new Set(participants.map((participant) => participant.playerId));
+    settleRyougiVoidAtBattlePower(state,input.battlefieldId,participantIds);
+    if (state.abilityRuntime?.responseWindows.length || state.abilityRuntime?.pendingDecision || state.abilityRuntime?.hostRequests.length) return {nextState:state,appliedLogEntries:[]};
     assignPreBattleDefeats(state,matchingPendingPreBattle,participantIds);
     const preBattleTargets = [...new Set([
       ...matchingPendingPreBattle.flatMap((entry) => applicablePreBattleDefeatTargets(state, entry)),
@@ -1541,6 +1549,8 @@ export function resolveBattlefield(
   const matchingPendingPreBattle = allPendingPreBattle.filter((entry) =>
     entry.round === settlementState.round.roundNumber && entry.battlefieldId === input.battlefieldId);
   const participantIds = new Set(ranked.map((participant) => participant.playerId));
+  settleRyougiVoidAtBattlePower(settlementState,input.battlefieldId,participantIds);
+  if (settlementState.abilityRuntime?.responseWindows.length || settlementState.abilityRuntime?.pendingDecision || settlementState.abilityRuntime?.hostRequests.length) return {nextState:settlementState,appliedLogEntries:[]};
   assignPreBattleDefeats(settlementState,matchingPendingPreBattle,participantIds);
   const preBattleTargets = [...new Set([
       ...matchingPendingPreBattle.flatMap((entry) => applicablePreBattleDefeatTargets(settlementState, entry)),

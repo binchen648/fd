@@ -1,4 +1,4 @@
-import type { AuthoringAbility, ExecutableCardDefinition } from './types';
+import type { AuthoringAbility, AuthoringCard, ExecutableCardDefinition } from './types';
 import { isRedSkillCard } from './skill-copy-stance';
 
 export function exactKeys(value: unknown, keys: readonly string[]): boolean {
@@ -13,10 +13,18 @@ export function hasDefaultResponse(a: AuthoringAbility): boolean {
 
 /** Static executable-definition contract, not a live source eligibility decision.
  * The whole envelope is checked independently from isActiveAbilitySource at the runtime consumer. */
-function matchesDefinitionFields(definition:ExecutableCardDefinition, expected:Partial<ExecutableCardDefinition>):boolean {
-  return Object.entries(expected).every(([key,value])=>definition[key as keyof ExecutableCardDefinition]===value);
+function matchesDefinitionFields<T extends object>(definition:T, expected:Partial<T>):boolean {
+  return Object.entries(expected).every(([key,value])=>definition[key as keyof T]===value);
 }
 export function isInnateMasterAbilityDefinition(definition:ExecutableCardDefinition|undefined):boolean {
-  return !!definition && !isRedSkillCard(definition) &&
+  return !!definition && !Boolean(isRedSkillCard(definition)) &&
     matchesDefinitionFields(definition,{cardType:'master_skill',playKind:'ability_only',mode:'automatic'});
+}
+/** The raw authoring stage has no compiled playKind. Qualify the static innate envelope
+ * through the same red-back classifier, then require precisely the authored timing shape.
+ * Live eligibility still belongs to isActiveAbilitySource at the consumer. */
+export function isInnateMasterAbilityAuthoringCard(definition:AuthoringCard|undefined):boolean {
+  return !!definition && !Boolean(isRedSkillCard(definition)) &&
+    matchesDefinitionFields(definition,{cardType:'master_skill'}) &&
+    exactKeys(definition.playTiming,['mode']) && matchesDefinitionFields(definition.playTiming,{mode:'ability_only'});
 }

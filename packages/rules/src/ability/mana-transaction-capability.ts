@@ -50,19 +50,8 @@ export function collectSameLocationManaSpendRewards(state: GameState, spenderId:
   });
 }
 
-export function addManaTransactionRoundPower(state: GameState, playerId: string, amount: number) {
-  const runtime = state.abilityRuntime;
-  if (!runtime) return;
-  if (runtime.roundTotalPowerAdjustments.round !== state.round.roundNumber) {
-    runtime.roundTotalPowerAdjustments = {round:state.round.roundNumber,byPlayer:{}};
-  }
-  const power = runtime.roundTotalPowerAdjustments.byPlayer;
-  const before=power[playerId]??0;
-  const next = before + amount;
-  if (!Number.isSafeInteger(next)) throw new Error('Invalid mana transaction power.');
-  power[playerId] = next;
-  return {before,after:next};
-}
+import { addManaTransactionRoundPower } from './mana-loss-round-power';
+export { addManaTransactionRoundPower } from './mana-loss-round-power';
 
 function overflowDefeatSources(state: GameState, recipient: GameState['players'][number]) {
   const closed=(state as GameState & {modeState?:{closedLocations?:LocationId[]}}).modeState?.closedLocations??[];

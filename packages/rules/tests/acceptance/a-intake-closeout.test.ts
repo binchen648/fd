@@ -1,5 +1,5 @@
 import { referenceSevenServants } from './seven-roster-test-helpers';
-import { processAbilityEvent } from '../../src/ability/interpreter';
+import { isCanonicalPostScoringCursorForRestore, processAbilityEvent } from '../../src/ability/interpreter';
 import { readFileSync } from 'node:fs';
 import { createMatchSession } from '../../src/match-session';
 import { describe, it, expect } from 'vitest';
@@ -32,15 +32,35 @@ describe('A intake A3 real Session ordinary loss versus assigned defeat', () => 
     const result = restored.battleHistory.find(b => b.battlefieldId === 'miyama_town')!;
     expect(result.winnerPlayerIds).toEqual([opponent.id]);
     expect(result.lossEffectSuppressedPlayerIds ?? []).not.toContain(actor.id);
-    expect(player(restored, actor.id).commandSpells).toBe(2);
-    // An actual winner response may suspend the queue ahead of first-loss.
+    // The native winner response is ahead of Shinji's loss frame. Verify the
+    // actual blocked root and first-loss queue before permitting continuation.
+    const runtime = restored.state.abilityRuntime!;
+    const cursor = runtime.pendingPostScoringCursor!;
+    const root = runtime.pendingPostBattleEvents![0]!;
+    expect(root.type).toBe('after_battle_result_determined');
+    expect(cursor.rootId).toBe(root.id);
+    expect(runtime.pendingPostBattleEvents).toContainEqual(expect.objectContaining({
+      id: `${root.id}:first-loss:${actor.id}`, type: 'after_controller_first_loses_battle', playerId: actor.id,
+    }));
+    expect(isCanonicalPostScoringCursorForRestore(restored.state)).toBe(true);
+    const blocker = runtime.responseWindows[0]!;
+    expect(blocker).toMatchObject({controllerId: opponent.id, event: {type: 'after_controller_wins_battle'}});
+    expect(blocker.choices.length).toBeGreaterThan(0);
+    expect(player(restored, actor.id).commandSpells).toBe(3);
+    expect(restored.logs.filter(l => l.type === 'battle_first_loss_event_dispatched' && l.payload?.playerId === actor.id)).toHaveLength(0);
     for (let step = 0; step < 20 && restored.state.abilityRuntime!.responseWindows.length; step++) {
-      const owner = restored.state.players.find(p => restored.getPlayerView(p.id).legalActions.some(a => a.type === 'decline_this_window'))!;
-      expect(owner).toBeDefined();
-      const decline = restored.getPlayerView(owner.id).legalActions.find(a => a.type === 'decline_this_window')!;
-      expect(restored.dispatchPlayerAction(owner.id, decline).ok).toBe(true);
-      (restored as unknown as { resolveBattlePhase(): void }).resolveBattlePhase();
+      const w = restored.state.abilityRuntime!.responseWindows[0]!;
+      const decline = restored.getPlayerView(w.controllerId).legalActions.find(a => a.type === 'decline_this_window' && a.windowId === w.id)!;
+      expect(decline).toBeDefined();
+      expect(restored.dispatchPlayerAction(w.controllerId, decline).ok).toBe(true);
+      if (restored.state.abilityRuntime!.pendingPostScoringCursor || restored.state.abilityRuntime!.pendingPostBattleEvents?.length)
+        (restored as unknown as { resolveBattlePhase(): void }).resolveBattlePhase();
     }
+    expect(restored.state.abilityRuntime!.pendingPostScoringCursor).toBeUndefined();
+    expect(restored.state.abilityRuntime!.responseWindows).toHaveLength(0);
+    expect(restored.state.abilityRuntime!.pendingPostBattleEvents ?? []).toHaveLength(0);
+    expect(player(restored, actor.id).commandSpells).toBe(2);
+    expect(restored.logs.filter(l => l.type === 'battle_result_event_dispatched' && l.message === root.id)).toHaveLength(1);
     const firstLoss = restored.logs.filter(l => l.type === 'battle_first_loss_event_dispatched' && l.payload?.playerId === actor.id);
     expect(firstLoss).toHaveLength(1);
     const again = restoreMatchSession(restored.serializeSession());

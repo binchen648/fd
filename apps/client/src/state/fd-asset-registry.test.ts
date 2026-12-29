@@ -748,3 +748,26 @@ it('renders Leonardo three verified original faces, both intrinsic clauses and o
     if(viewer!=='p1')expect(projection.ownAscensionPreview?.definitionId).not.toBe(id+'.skill.ascension');
   }
 });
+
+it('renders Ryougi’s five verified original faces and owner-only ungranted ascension preview',()=>{
+  const id='master.shiki-ryougi',base='/assets/fd/real/chm-used/masters/master-shiki-ryougi/';
+  expect(approvedAuthoringMasterIds).toContain(id);
+  const face=(suffix:string)=>resolveCardImageUrl({definitionId:id+'.'+suffix});
+  const urls=[resolveEntityImageUrl('master',id),face('skill.s2'),face('skill.s3'),face('command-spell'),face('skill.ascension')];
+  expect(urls).toEqual(Array.from({length:5},(_,i)=>base+String(i).padStart(2,'0')+'.png'));
+  expect([face('overview'),face('skill.s1'),face('skill.s1a'),face('skill.s1b')]).toEqual([urls[0],urls[0],urls[0],urls[0]]);
+  expect(urls.map(url=>createHash('sha256').update(readFileSync(publicAssetFile(url))).digest('hex'))).toEqual([
+    '73e510c9bcfcfb366c9548e9d821e42378cff241acaa97f2dfc1381825bf1435',
+    'cd5e0beec3dda40a940c849ee8bc3dabc64b0e91472e1e031cb09ec5962a009b',
+    '09b46d65420ca8bfa21c4ce5d51842e36839cbc984661692435d6f5e8a390ba7',
+    '14080ac1db2210f6b99b4870e075e23129a7d6f16d2182f973ab8239177d2826',
+    '2e5a3b1f9ffaeaa875643534c59f70dbea0b18849f3c2c0bab3dbf7964e4f02c',
+  ]);
+  const room=createMatchSession({seed:17,preserveRosterOrder:true,humanPlayerIds:['p1','p2','p3','p4','p5','p6','p7'],
+    startingMasterIds:[id,'master.waver','master.celenike','master.dan','master.caren','master.bazett','master.fujino'],
+    startingServantIds:['servant.shakespeare','servant.drake','servant.achilles','servant.tomoe','servant.kintoki','servant.jeanne','servant.medea']});
+  for(const suffix of ['skill.s2','skill.s3'])expect(room.state.cards.filter(c=>c.definitionId===id+'.'+suffix&&c.zone==='skill')).toHaveLength(1);
+  expect(room.projectToClientState('p1').ownAscensionPreview).toMatchObject({definitionId:id+'.skill.ascension'});
+  expect(projectSevenAuthoringSessionFixture(room,'p1').self.ownAscensionPreview).toMatchObject({imageUrl:urls[4]});
+  for(const who of ['p2','spectator'])expect(room.projectToClientState(who).ownAscensionPreview?.definitionId).not.toBe(id+'.skill.ascension');
+});

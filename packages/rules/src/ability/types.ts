@@ -144,6 +144,14 @@ export interface AbilityEvent {
   /** Distinguishes a real transition from an effect selecting the current location. */
   locationChanged?: boolean;
 }
+/** One committed formal play batch, awaiting its after-play event after all
+ * on-play continuations. Card/payment metadata is frozen at acceptance. */
+export interface PendingAfterPlayBatch {
+  id:string; round:number; actorId:PlayerId;
+  actualOwnPaidMana:number; actualBatchPaidMana:number;
+  attackFactStart:number; attackFactEnd:number;
+  playedCards:Array<{instanceId:string;controllerId:PlayerId;cardType:string;faceDown:boolean;definitionId:string;playedAtSequence:number;paidManaOnPlay:number}>;
+}
 export interface TriggeredAbility { cardInstanceId: string; abilityId: string; controllerId: PlayerId }
 export interface UniqueTriggerGroup { groupId: string; policy: 'only_one_effect_may_activate_per_window' }
 export interface ResponseWindow {
@@ -661,6 +669,7 @@ export interface AbilityRuntime {
   /** Private final-scoring physical card membership for post-battle selections. */
   battleBasicCardFacts?: Record<string, { round: number; battlefieldId: string; byPlayer: Record<PlayerId, string[]> }>;
   pendingCurseGuardPlayQueue?: [AbilityEvent,AbilityEvent][];
+  pendingAfterPlayBatches?: PendingAfterPlayBatch[];
   pendingCurseGuardParent?: { round:number; context:EffectContext; playIndex:number };
   pendingCurseGuardResume?: { context: EffectContext; transaction: PendingSkillUseProtection };
   pendingWitherPainTransaction?: { id: string; controllerId: PlayerId; sourceCardId: string; abilityId: string; statusKey: string; round: number; playerIds: PlayerId[]; nextIndex: number };
@@ -705,6 +714,15 @@ export interface AbilityRuntime {
   attackPlayFacts?: Array<{ instanceId: string; definitionId: string; playerId: string; round: number; faceDown: boolean; regularHand?: true }>;
   /** Server-owned post-scoring battle events waiting for Trigger Gateway settlement. */
   pendingPostBattleEvents?: AbilityEvent[];
+  /** In-flight trigger gateway for the existing post-scoring queue head. */
+  pendingPostScoringCursor?: {
+    rootId: string;
+    frame: number;
+    stage: 'cards' | 'rules' | 'finish';
+    step: number;
+    groups: TriggeredAbility[][];
+    rules: Array<{ruleInstanceId:string; abilityId:string; controllerId:PlayerId}>;
+  };
   pendingBattleStart?: { round: number; event: AbilityEvent; remaining: TriggeredAbility[] };
   /** FB2-47 immutable first-seen authoritative root result facts, keyed by exact result id. */
   pendingAngraVergSettlements?: EffectContext[];
@@ -768,6 +786,9 @@ export interface AbilityRuntime {
   battlefieldEncountersThisRound?: { round: number; byPlayer: Record<PlayerId, PlayerId[]> };
   /** Current-round identity-free total-power adjustments keyed by recipient. */
   roundTotalPowerAdjustments: { round: number; byPlayer: Record<PlayerId, number> };
+  /** Signed start of physical Outer God Life grant tracking; older snapshots start next round. */
+  outerGodLifeTrackingStartRound?: number;
+  manaLossPowerObligations?: import('./mana-loss-round-power').ManaLossPowerObligation[];
   /** Physical source cards scheduled to return to a structural source-servant owner at battle terminal. */
   pendingSourceCardReturns: PendingSourceCardReturn[];
   usedAbilities: Record<string, number>; processedEvents: string[]; revealedServants: PlayerId[];
@@ -1012,6 +1033,8 @@ export interface AbilityPlayerView {
   /** Derived in MatchSession, never persisted or accepted from the client. */
   boardLocations?: import('../projection/board-locations').ProjectedBoardLocations;
   lastHandReveal?: { round: number; controllerId: PlayerId; cards: RevealedHandCard[] };
+  /** Current authorized player-deck bottom faces; viewer-only, never durable. */
+  privateDeckBottoms?: Array<{ playerId: PlayerId; cardInstanceId: string }>;
   terrainSlots?: Record<string,{bonuses:number[];occupants:Array<string|null>}>;
   extraPlayerPresences?: Array<{ playerId: PlayerId; locationId: LocationId; kind: 'alice_phantom' }>;
   revision: number; phase: PhaseName; round: number; legalActions: LegalAction[];
@@ -1019,7 +1042,7 @@ export interface AbilityPlayerView {
   /** Owner-only reserve; separate from ordinary command spells. */
   contestSeals?: { remaining: number; max: number };
   players: { id: PlayerId; seat: number; mana: number; manaCap: number; vp: number; pseudoVp?: number; commandSpells?: number; effectDefeated?: boolean; eliminated?: boolean; locationId?: string; totalPower?: number; masterCardId: string; handCount: number; deckCount: number; initialDeckSize?: number; servantPackage?: ServantPackage; tokens?: ProjectedToken[] }[];
-  cards: { instanceId: string; attackOrder?: number; isNoblePhantasm?: true; definitionId?: string; ownerPlayerId: PlayerId; controllerPlayerId?: PlayerId; zone: string; caulesThunderVariant?: 'strength' | 'agility' | 'magic' | 'special' | 'typeless'; masterAscension?: { name: string; printedText: string }; publiclyVisible?: boolean; currentManaCost?: number | null; currentPower?: number; powerBreakdown?: CardPowerStep[]; faceDown?: boolean; reversed?: boolean; declaredAttribute?: string; attributeOverrides?: string[]; colorTokenAttribute?: string; boardLocationId?: string; commandSpell?: { name: string; rulesText: string }; effectiveName?: string; grantedRulesText?: string; temporaryAttack?: {
+  cards: { instanceId: string; attackOrder?: number; isNoblePhantasm?: true; definitionId?: string; ownerPlayerId: PlayerId; controllerPlayerId?: PlayerId; zone: string; caulesThunderVariant?: 'strength' | 'agility' | 'magic' | 'special' | 'typeless'; masterAscension?: { name: string; printedText: string }; publiclyVisible?: boolean; currentManaCost?: number | null; currentPower?: number; powerBreakdown?: CardPowerStep[]; faceDown?: boolean; reversed?: boolean; declaredAttribute?: string; attributeOverrides?: string[]; colorTokenAttribute?: string; boardLocationId?: string; commandSpell?: { name: string; rulesText: string }; effectiveName?: string; grantedRulesText?: string; copiedSkillArtDefinitionId?: string; temporaryAttack?: {
     kind?: 'create' | 'copy';
     createdRound?: number;
     expiresAt?: 'round_end' | 'until_closed' | 'source_inactive';

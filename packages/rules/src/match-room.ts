@@ -128,6 +128,8 @@ export function resolveMatchRoomId(config: Pick<MatchRoomConfig, 'roomId' | 'see
 }
 
 export interface MatchRoomProjection {
+  /** Default for new bots. Existing mixed rooms retain per-seat settings. */
+  aiDifficulty?: AiSeatConfig['difficulty'];
   roomId: string;
   roomName?: string;
   status: RoomStatus;
@@ -336,7 +338,7 @@ export class MatchRoom {
 
   /** Server integration only; an existing signed session keeps its original mode. */
   enableSoloPacingOnLaunch(): void { this.serverSoloPacing = true; }
-  private readonly soloDefaultAiConfig: AiSeatConfig | undefined;
+  private soloDefaultAiConfig: AiSeatConfig | undefined;
   private readonly initialAutoSkipAiHostDirectives: boolean;
   private draftState: {
     mode?: DraftMode;
@@ -537,6 +539,26 @@ export class MatchRoom {
     }
   }
 
+  setAllAiDifficulty(clientId:string,difficulty:unknown):void {
+    this.requireHost(clientId);
+    if (this.status!=='lobby') throw new Error('Bot settings are locked after the lobby');
+    if (difficulty!=='standard' && difficulty!=='advanced') throw new Error('Invalid room AI mode');
+    this.soloDefaultAiConfig={...this.soloDefaultAiConfig,difficulty};
+    for (const seat of this.seats) {
+      if (seat.controller==='ai') seat.aiConfig={...(seat.aiConfig ?? this.soloDefaultAiConfig),difficulty};
+    }
+  }
+
+  setAiPersonality(clientId:string,seatNumber:number,archetype:unknown):void {
+    this.requireHost(clientId);
+    if (this.status!=='lobby') throw new Error('Bot settings are locked after the lobby');
+    const seat=this.seats.find(s=>s.seat===seatNumber && s.controller==='ai');
+    if (!seat) throw new Error('Bot settings require an AI seat');
+    if (typeof archetype!=='string') throw new Error('Invalid AI personality');
+    const current=seat.aiConfig ?? this.soloDefaultAiConfig ?? {difficulty:'standard'};
+    this.setAiSeatConfig(clientId,seatNumber,{...current,archetype:archetype==='auto'?undefined:archetype});
+  }
+
   setAiSeatConfig(clientId:string,seatNumber:number,config:unknown):void {
     this.requireHost(clientId);
     if(this.status!=='lobby')throw new Error('Bot settings are locked after the lobby');
@@ -609,7 +631,10 @@ export class MatchRoom {
     const timed = this.seats.filter(seat => seat.controller === 'human').length >= 2;
 
     const allMasters = seededShuffle(listPlayableStartingMasterIds(), this.seed ^ 0x517cc1b7);
-    const allServants = seededShuffle(listPlayableStartingServantIds(), this.seed ^ 0x9e3779b9);
+    const advanced = this.seats.some(s => s.controller === 'ai' &&
+      (s.aiConfig ?? this.soloDefaultAiConfig)?.difficulty === 'advanced');
+    const pool = listPlayableStartingServantIds().filter(id => !advanced || id !== 'servant.musashi');
+    const allServants = seededShuffle(pool, this.seed ^ 0x9e3779b9);
     if (allMasters.length < 7 * masterChoiceCount) {
       throw new Error('Not enough playable masters for disjoint 7-seat draft');
     }
@@ -994,6 +1019,7 @@ export class MatchRoom {
       roomId: this.roomId,
       roomName: this.roomName,
       status: this.status,
+      ...(this.status==='lobby' ? {aiDifficulty:this.soloDefaultAiConfig?.difficulty ?? 'standard'} : {}),
       viewer: {
         clientId,
         role: client.role,

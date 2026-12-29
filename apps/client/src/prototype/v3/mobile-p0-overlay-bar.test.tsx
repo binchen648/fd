@@ -127,8 +127,12 @@ describe('P0 Mobile Overlay Action Bar & Menu Integration', () => {
       </MobileLandscapeShell>,
     );
 
-    const stage = container.querySelector('[data-mobile-scaled="true"]') as HTMLElement;
+    const stage = container.querySelector('.fd-mobile-stage') as HTMLElement;
     const overlayRoot = container.querySelector('[data-mobile-overlay-root="true"]') as HTMLElement;
+    // Pure-option decision window auto-opens mobile drawer so option buttons are immediately reachable;
+    // collapsing the drawer exposes the compact MobileOverlayRoot action bar without overlap.
+    expect(container.querySelector('.v3-table-root')?.getAttribute('data-mobile-drawer')).toBe('open');
+    fireEvent.click(screen.getByRole('button', { name: '收起右侧面板' }));
     const actionBar = screen.getByTestId('mobile-overlay-action-bar');
     expect(overlayRoot.contains(actionBar)).toBe(true);
     expect(stage.contains(actionBar)).toBe(false);
@@ -164,6 +168,9 @@ describe('P0 Mobile Overlay Action Bar & Menu Integration', () => {
         />
       </MobileLandscapeShell>,
     );
+    // New pure-option decision auto-opens mobile drawer again; collapse to inspect compact action bar state
+    expect(container.querySelector('.v3-table-root')?.getAttribute('data-mobile-drawer')).toBe('open');
+    fireEvent.click(screen.getByRole('button', { name: '收起右侧面板' }));
     expect((screen.getByTestId('mobile-action-confirm-choice') as HTMLButtonElement).disabled).toBe(true);
     expect(screen.queryByTestId('mobile-action-clear-selection')).toBeNull();
 
@@ -271,6 +278,8 @@ describe('P0 Mobile Overlay Action Bar & Menu Integration', () => {
         <V3LiveRuntimeTable remoteProjection={budgetProj} remoteClient={budgetClient} />
       </MobileLandscapeShell>,
     );
+    // Collapse auto-opened pure-option drawer to verify compact mobile overlay bar enforces playBudget too
+    fireEvent.click(screen.getByRole('button', { name: '收起右侧面板' }));
     // Expensive opt_a (3 mana > 1 mana) is disabled; clicking it does not enable confirm or send any command
     const confirmBudgetBtn = screen.getByTestId('mobile-action-confirm-choice') as HTMLButtonElement;
     const expensiveOpt = screen.getByRole('button', { name: /选项甲/ }) as HTMLButtonElement;

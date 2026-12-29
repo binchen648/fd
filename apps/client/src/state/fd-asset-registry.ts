@@ -18,6 +18,7 @@ const productionCardArt: Readonly<Record<string, string>> = productionServantArt
 
 export const approvedAuthoringMasterIds = [
   'master.leonardo',
+  'master.shiki-ryougi',
   'master.tokiomi',
   'master.kuzuki',
   'master.ryuunosuke',

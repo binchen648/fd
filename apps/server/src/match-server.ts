@@ -604,12 +604,21 @@ function handleClientMessage(hub: MatchRoomHub, roomId: string, clientId: string
     hub.selectEventPool(roomId,clientId,message.eventPoolId);
     return;
   }
+  if (message.type === 'client:set_ai_personality') {
+    hub.setAiPersonality(roomId,clientId,message.seat,message.archetype);
+    return;
+  }
+  if (message.type === 'client:set_ai_difficulty') {
+    hub.setAllAiDifficulty(roomId,clientId,message.difficulty);
+    return;
+  }
   if (message.type === 'client:set_ai_seat_config') {
     hub.setAiSeatConfig(roomId,clientId,message.seat,message.aiConfig);
     return;
   }
   if (message.type === 'client:start_draft') {
     hub.startDraft(roomId, clientId, {
+      ...(message.mode !== undefined ? { mode: message.mode } : {}),
       ...(message.masterChoiceCount !== undefined ? { masterChoiceCount: message.masterChoiceCount } : {}),
       ...(message.servantChoiceCount !== undefined ? { servantChoiceCount: message.servantChoiceCount } : {}),
       ...(message.durationMs !== undefined ? { durationMs: message.durationMs } : {}),
@@ -622,6 +631,10 @@ function handleClientMessage(hub: MatchRoomHub, roomId: string, clientId: string
   }
   if (message.type === 'client:draft_pick_servant') {
     hub.pickDraftServant(roomId, clientId, message.servantId);
+    return;
+  }
+  if (message.type === 'client:buy_saint_quartz_option') {
+    hub.buySaintQuartzOption(roomId, clientId, message.option);
     return;
   }
   if (message.type === 'client:start_match') {

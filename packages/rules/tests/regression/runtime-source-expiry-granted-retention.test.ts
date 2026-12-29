@@ -120,7 +120,9 @@ describe('explicit battlefield source-card closure is independent of modifier ex
     { name: 'Edison against a physical attack', source: WFD, rival: 'basic.strength.3', closes: false },
     { name: 'Edison against a magecraft attack', source: WFD, rival: 'basic.magecraft.3', closes: true },
   ])('$name', ({ source, rival, closes }) => {
-    const session = createMatchSession({ seed: 72, humanPlayerIds });
+    const session = createMatchSession({ seed: 72, humanPlayerIds, preserveRosterOrder: true,
+      startingMasterIds: ['master.taiga','master.sion','master.ryuunosuke','master.maiya','master.kiritsugu','master.sieg','master.shinji'],
+      startingServantIds: ['servant.morgan','servant.gil','servant.billy','servant.benkei','servant.sitonai','servant.kinggil','servant.shakespeare'] });
     const state = session.state;
     // Create a deterministic terminal fixture, with no unrelated opening responses.
     delete state.modeState!.roundOpening;
