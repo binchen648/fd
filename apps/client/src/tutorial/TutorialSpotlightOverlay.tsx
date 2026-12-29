@@ -52,27 +52,41 @@ function computeBubblePosition(
   vpH: number,
   isMobile: boolean,
 ): React.CSSProperties {
-  const cardW = Math.min(390, vpW - 24);
+  const cardW = Math.min(isMobile ? 330 : 390, vpW - 24);
   if (!target) {
     return {
       left: `${Math.max(12, Math.round((vpW - cardW) / 2))}px`,
-      bottom: isMobile ? 'max(14px, env(safe-area-inset-bottom))' : '24px',
+      top: isMobile ? '54px' : '118px',
     };
   }
   const spaceBelow = vpH - (target.top + target.height);
-  const spaceAbove = target.top;
-  const preferTop = spaceBelow < 185 && spaceAbove > spaceBelow;
-  const left = Math.max(12, Math.min(vpW - cardW - 12, Math.round(target.left)));
 
-  if (preferTop) {
+  // 1. Bottom-dock targets (hand / skills / action buttons): anchor in the upper battlefield zone
+  //    so the card NEVER covers hand-card face-up/face-down popovers or skill menus.
+  if (target.top > vpH * 0.45) {
     return {
-      left: `${left}px`,
-      top: `${Math.max(58, Math.round(target.top - 196))}px`,
+      left: `${Math.max(12, Math.round((vpW - cardW) / 2))}px`,
+      top: isMobile ? '52px' : '116px',
     };
   }
+
+  // 2. If there is generous vertical room below the target, place directly below it
+  if (spaceBelow >= 210) {
+    const left = Math.max(12, Math.min(vpW - cardW - 12, Math.round(target.left)));
+    return {
+      left: `${left}px`,
+      top: `${Math.max(58, Math.round(target.top + target.height + 10))}px`,
+    };
+  }
+
+  // 3. Compact landscape / tall battlefield targets: dock on the opposite horizontal side of the target
+  //    so the highlighted target's buttons remain 100% unobstructed and tappable.
+  const targetCenterX = target.left + target.width / 2;
+  const placeOnRight = targetCenterX < vpW / 2;
   return {
-    left: `${left}px`,
-    top: `${Math.min(vpH - 190, Math.max(58, Math.round(target.top + target.height + 10)))}px`,
+    left: placeOnRight ? `${Math.max(12, vpW - cardW - 12)}px` : '12px',
+    top: isMobile ? '52px' : '116px',
+    width: `${cardW}px`,
   };
 }
 
@@ -344,49 +358,6 @@ export const TutorialSpotlightOverlay: React.FC<TutorialSpotlightOverlayProps> =
         />
       )}
 
-      <div className="fd-tutorial-top-actions">
-        <button
-          type="button"
-          className="fd-tutorial-pill-btn"
-          data-testid="tutorial-reset-step-btn"
-          onClick={() => {
-            onResetStepView();
-            measureTarget(true);
-          }}
-        >
-          重置本步
-        </button>
-        {confirmSkip ? (
-          <div className="fd-tutorial-confirm-bar" role="group" aria-label="确认跳过教学">
-            <span>确认退出教学？</span>
-            <button
-              type="button"
-              className="fd-tutorial-pill-btn"
-              data-testid="tutorial-skip-confirm-btn"
-              onClick={onSkipTutorial}
-            >
-              退出
-            </button>
-            <button
-              type="button"
-              className="fd-tutorial-pill-btn"
-              onClick={() => setConfirmSkip(false)}
-            >
-              继续
-            </button>
-          </div>
-        ) : (
-          <button
-            type="button"
-            className="fd-tutorial-pill-btn"
-            data-testid="tutorial-skip-btn"
-            onClick={() => setConfirmSkip(true)}
-          >
-            跳过教学
-          </button>
-        )}
-      </div>
-
       <section
         className="fd-tutorial-card"
         data-testid="tutorial-step-card"
@@ -401,8 +372,50 @@ export const TutorialSpotlightOverlay: React.FC<TutorialSpotlightOverlayProps> =
             {guardrailHint}
           </div>
         )}
-        {step.manualNextLabel && (
-          <div className="fd-tutorial-card__actions">
+        <div className="fd-tutorial-card__footer">
+          <div className="fd-tutorial-card__util-actions">
+            <button
+              type="button"
+              className="fd-tutorial-pill-btn"
+              data-testid="tutorial-reset-step-btn"
+              onClick={() => {
+                onResetStepView();
+                measureTarget(true);
+              }}
+            >
+              重置本步
+            </button>
+            {confirmSkip ? (
+              <div className="fd-tutorial-confirm-bar" role="group" aria-label="确认跳过教学">
+                <span>确认退出？</span>
+                <button
+                  type="button"
+                  className="fd-tutorial-pill-btn"
+                  data-testid="tutorial-skip-confirm-btn"
+                  onClick={onSkipTutorial}
+                >
+                  退出
+                </button>
+                <button
+                  type="button"
+                  className="fd-tutorial-pill-btn"
+                  onClick={() => setConfirmSkip(false)}
+                >
+                  继续
+                </button>
+              </div>
+            ) : (
+              <button
+                type="button"
+                className="fd-tutorial-pill-btn"
+                data-testid="tutorial-skip-btn"
+                onClick={() => setConfirmSkip(true)}
+              >
+                跳过教学
+              </button>
+            )}
+          </div>
+          {step.manualNextLabel && (
             <button
               type="button"
               className="fd-tutorial-btn is-primary"
@@ -411,8 +424,8 @@ export const TutorialSpotlightOverlay: React.FC<TutorialSpotlightOverlayProps> =
             >
               {step.manualNextLabel}
             </button>
-          </div>
-        )}
+          )}
+        </div>
       </section>
     </div>,
     portalHost,

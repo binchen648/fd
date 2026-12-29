@@ -39,6 +39,8 @@ export const TUTORIAL_SERVANT_IDS = [
 export const TUTORIAL_SCENE1_SITUATION_ID = 'situation.furious';
 export const TUTORIAL_SCENE2_SITUATION_ID = 'situation.heavens_cup';
 export const TUTORIAL_EXCALIBUR_DEF_ID = 'servant.saber.skill.sc-saber-np';
+/** Use one of the 3 formally integrated event pools (Midsummer) instead of the legacy default pool. */
+export const TUTORIAL_EVENT_POOL_ID = 'event-set.midsummer';
 
 /** Verified deterministic seed: R1 draws `situation.furious` and p1 starts with `card.cardb3` (力量攻击4) in hand. */
 export const TUTORIAL_SCENE1_SEED = 5;
@@ -145,6 +147,7 @@ export function runTutorialAiUntilHumanTurn(
 export function createTutorialScene1Session(seedOverride = TUTORIAL_SCENE1_SEED): MatchSession {
   const session = createMatchSession({
     seed: seedOverride,
+    eventPoolId: TUTORIAL_EVENT_POOL_ID,
     startingMasterIds: TUTORIAL_MASTER_IDS,
     startingServantIds: TUTORIAL_SERVANT_IDS,
     preserveRosterOrder: true,
@@ -255,6 +258,7 @@ export function createTutorialScene2ClimaxSession(
 ): MatchSession {
   const session = createMatchSession({
     seed: seedOverride,
+    eventPoolId: TUTORIAL_EVENT_POOL_ID,
     startingMasterIds: TUTORIAL_MASTER_IDS,
     startingServantIds: TUTORIAL_SERVANT_IDS,
     preserveRosterOrder: true,
