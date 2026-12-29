@@ -480,6 +480,93 @@ describe('DR-P01 authoritative action turn', () => {
       playerId: 'p1',
       revealedCards: hand.map(c => ({ instanceId: c.instanceId, definitionId: c.definitionId })),
     });
+    expect(session.projectToClientState('p2').recentVisualEvents).toContainEqual(
+      expect.objectContaining({
+        kind: 'hand_all_dark_fallback',
+        actorPlayerId: 'p1',
+        summaryZh: '因事件牌限制该玩家无法全部明置打牌',
+      }),
+    );
+  });
+
+  it('allows all-dark regular play and emits broadcast under Kitsy Land when mixed hand has unaffordable paid card (0 mana)', () => {
+    const session = actionSession();
+    session.state.players[0]!.locationId = 'shinto';
+    session.state.players[0]!.mana = 0;
+    session.state.eventPlacements = [{
+      eventCardId: 'event.witch_on_the_holy_night.kitsy_land',
+      locationId: 'shinto',
+      visibility: { scope: 'public' },
+      ruleInstanceId: 'kitsy-land-mixed-test',
+    }];
+    const hand = session.state.cards.filter(c => c.ownerPlayerId === 'p1' && c.zone === 'hand');
+    const zeroBasicDef = Object.values(session.state.abilityRuntime!.pack.cards)
+      .find(d => d.cardType === 'basic_attack' && d.cardFace.cost === 0)!;
+    const paidBasicDef = Object.values(session.state.abilityRuntime!.pack.cards)
+      .find(d => d.cardType === 'basic_attack' && typeof d.cardFace.cost === 'number' && d.cardFace.cost >= 1)!;
+    expect(zeroBasicDef).toBeDefined();
+    expect(paidBasicDef).toBeDefined();
+    hand[0]!.definitionId = zeroBasicDef.id;
+    hand[1]!.definitionId = zeroBasicDef.id;
+    hand[2]!.definitionId = paidBasicDef.id;
+    expect(command(session, { type: 'skip_normal_move' }).ok).toBe(true);
+    // Neither 0-cost basic (forbidden by Kitsy Land) nor paid basic (0 mana) can be played face-up -> allow all-dark regular play + public broadcast.
+    rejectAtomically(session, { type: 'stage_attack_card', cardInstanceId: hand[0]!.instanceId });
+    playPair(session, true);
+    expect(session.state.abilityRuntime!.events).toContainEqual({
+      type: 'hand_revealed_for_regular_play',
+      playerId: 'p1',
+      revealedCards: hand.map(c => ({ instanceId: c.instanceId, definitionId: c.definitionId })),
+    });
+    expect(session.projectToClientState('p2').recentVisualEvents).toContainEqual(
+      expect.objectContaining({
+        kind: 'hand_all_dark_fallback',
+        actorPlayerId: 'p1',
+        summaryZh: '因事件牌限制该玩家无法全部明置打牌',
+      }),
+    );
+  });
+
+  it('still requires a face-up card under Kitsy Land when mixed hand has an affordable paid attack', () => {
+    const session = actionSession();
+    session.state.players[0]!.locationId = 'shinto';
+    session.state.players[0]!.mana = 5;
+    session.state.eventPlacements = [{
+      eventCardId: 'event.witch_on_the_holy_night.kitsy_land',
+      locationId: 'shinto',
+      visibility: { scope: 'public' },
+      ruleInstanceId: 'kitsy-land-affordable-test',
+    }];
+    const hand = session.state.cards.filter(c => c.ownerPlayerId === 'p1' && c.zone === 'hand');
+    const zeroBasicDef = Object.values(session.state.abilityRuntime!.pack.cards)
+      .find(d => d.cardType === 'basic_attack' && d.cardFace.cost === 0)!;
+    const paidBasicDef = Object.values(session.state.abilityRuntime!.pack.cards)
+      .find(d => d.cardType === 'basic_attack' && typeof d.cardFace.cost === 'number' && d.cardFace.cost === 1)!;
+    hand[0]!.definitionId = zeroBasicDef.id;
+    hand[1]!.definitionId = zeroBasicDef.id;
+    hand[2]!.definitionId = paidBasicDef.id;
+    expect(command(session, { type: 'skip_normal_move' }).ok).toBe(true);
+    expect(command(session, { type: 'stage_attack_card', cardInstanceId: hand[0]!.instanceId, faceDown: true }).ok).toBe(true);
+    // Second 0-cost basic cannot also be staged face-down when an affordable paid card can be played face-up.
+    rejectAtomically(session, { type: 'stage_attack_card', cardInstanceId: hand[1]!.instanceId, faceDown: true });
+    expect(command(session, { type: 'stage_attack_card', cardInstanceId: hand[2]!.instanceId }).ok).toBe(true);
+    expect(command(session, { type: 'confirm_staged_attack' }).ok).toBe(true);
+    expect(session.projectToClientState('p2').recentVisualEvents?.some(e => e.kind === 'hand_all_dark_fallback')).toBeFalsy();
+  });
+
+  it('does not trigger event all-dark fallback or leak hand when 0 mana has no event/effect forbid on a battlefield', () => {
+    const session = actionSession();
+    session.state.players[0]!.locationId = 'shinto';
+    session.state.players[0]!.mana = 0;
+    const hand = session.state.cards.filter(c => c.ownerPlayerId === 'p1' && c.zone === 'hand');
+    const paidBasicDef = Object.values(session.state.abilityRuntime!.pack.cards)
+      .find(d => d.cardType === 'basic_attack' && typeof d.cardFace.cost === 'number' && d.cardFace.cost >= 1)!;
+    hand.forEach(c => { c.definitionId = paidBasicDef.id; });
+    expect(command(session, { type: 'skip_normal_move' }).ok).toBe(true);
+    expect(session.getPlayerView('p1').legalActions).toContainEqual({ type: 'complete_empty_regular_play' });
+    expect(command(session, { type: 'complete_empty_regular_play' }).ok).toBe(true);
+    expect(session.state.abilityRuntime!.events.some(e => e.type === 'hand_revealed_for_regular_play')).toBe(false);
+    expect(session.projectToClientState('p2').recentVisualEvents?.some(e => e.kind === 'hand_all_dark_fallback')).toBeFalsy();
   });
 
   it('keeps hidden Shinto event identity, reward and modifiers out of every player and spectator projection until revelation', () => {

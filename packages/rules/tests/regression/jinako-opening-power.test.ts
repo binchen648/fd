@@ -1033,3 +1033,49 @@ it('native Romulus disarm gates Jinako after real workshop departure and release
  expect(losses(session)).toHaveLength(1);expect(committedResourceEffect(losses(session)[0]!)).toEqual({player:actor,resource:'mana',amount:-3});
  expect(effectiveCardDefinition(session.state,attackId)?.id).toBe('basic.luck');
 },30000);
+
+it.each([false,true])('all-dark fallback considers native Jinako conversion before revealing hand (grant=%s)',grant=>{
+ const s=room('servant.artoriac');prepareAction(s);
+ const state=s.state,r=state.abilityRuntime!;
+ // Genuine opening deck members only; select three convertible attacks of the
+ // same original color by a bounded hand/deck permutation, never redefinition.
+ const native=state.cards.filter(c=>c.ownerPlayerId===actor&&['hand','deck'].includes(c.zone));
+ const first=native.find(c=>basicAttackConversionTarget(r.pack.cards[c.definitionId])==='basic.luck')!;
+ const color=(r.pack.cards[first.definitionId]!.cardFace.attributes as string[])[0]!;
+ const hand=native.filter(c=>basicAttackConversionTarget(r.pack.cards[c.definitionId])!==undefined&&
+  (r.pack.cards[c.definitionId]!.cardFace.attributes as string[]).includes(color)).slice(0,3);
+ expect(hand).toHaveLength(3);
+ for(const c of native){c.zone=hand.includes(c)?'hand':'deck';if(c.zone==='hand')c.visibility={scope:'owner_only',ownerPlayerId:actor};}
+ expect(s.dispatchPlayerAction(actor,{type:'skip_normal_move'}).ok).toBe(true);
+ if(grant)activateJinakoConversion(s);
+ s.state.eventPlacements=[{eventCardId:INTIMIDATION,ruleInstanceId:'event:jinako-fallback-original-ban',locationId:'miyama_town',visibility:{scope:'public'},colorTokenAttribute:color}];
+ refreshDerivedCardPlayForbids(s.state);
+ expect(s.getPlayerView(actor).legalActions.some(a=>a.type==='stage_attack_card'&&hand.some(c=>c.instanceId===a.cardInstanceId)&&!a.faceDown&&a.basicAttackConversion===undefined)).toBe(false);
+ expect(s.getPlayerView(actor).legalActions.some(a=>a.type==='stage_attack_card'&&hand.some(c=>c.instanceId===a.cardInstanceId)&&!a.faceDown&&a.basicAttackConversion!==undefined)).toBe(grant);
+ let rejected=false,staged=0;
+ const commands:Parameters<Session['dispatchPlayerAction']>[1][]=[
+  {type:'stage_attack_card',cardInstanceId:hand[0]!.instanceId,faceDown:true},
+  {type:'stage_attack_card',cardInstanceId:hand[1]!.instanceId,faceDown:true},
+  {type:'confirm_staged_attack'}];
+ for(const action of commands){
+  const before=s.getState();const result=s.dispatchPlayerAction(actor,action);
+  if(!result.ok){rejected=true;expect(s.getState()).toEqual(before);break;}
+  if(action.type==='stage_attack_card')staged++;
+ }
+ expect(rejected).toBe(grant);
+ const hasReveal=()=>s.state.abilityRuntime!.events.some(e=>e.type==='hand_revealed_for_regular_play'&&e.playerId===actor);
+ const hasBroadcast=()=>s.projectToClientState('p2').recentVisualEvents?.some(e=>e.kind==='hand_all_dark_fallback'&&e.actorPlayerId===actor)??false;
+ expect(hasReveal()).toBe(!grant);expect(hasBroadcast()).toBe(!grant);
+ if(grant){
+  if(staged)expect(s.dispatchPlayerAction(actor,{type:'cancel_staged_attack'}).ok).toBe(true);
+  for(const c of hand.slice(0,2)){
+   const target=basicAttackConversionTarget(r.pack.cards[c.definitionId])!;
+   expect(s.dispatchPlayerAction(actor,{type:'stage_attack_card',cardInstanceId:c.instanceId,basicAttackConversion:target}).ok).toBe(true);
+  }
+  expect(s.dispatchPlayerAction(actor,{type:'confirm_staged_attack'}).ok).toBe(true);
+  expect(hasReveal()).toBe(false);expect(hasBroadcast()).toBe(false);
+  for(const c of hand.slice(0,2))expect(s.state.abilityRuntime!.attackPlayFacts).toContainEqual(expect.objectContaining({instanceId:c.instanceId,effectiveDefinitionId:basicAttackConversionTarget(r.pack.cards[c.definitionId]),faceDown:false}));
+  const restored=restore(s);expect(validJinakoConversionsForRestore(restored.state)).toBe(true);
+  expect(restored.projectToClientState('p2').recentVisualEvents?.some(e=>e.kind==='hand_all_dark_fallback')??false).toBe(false);
+ }
+},20000);
