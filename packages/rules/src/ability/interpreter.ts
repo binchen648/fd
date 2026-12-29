@@ -54,7 +54,7 @@ import { eventManaRewardComponentAmount, blueMagicAmountKey, blueMagicWindowAmou
 import { SUPERIOR_FIREPOWER, SUPERIOR_COPY, superiorFirepowerTargetIds, createSuperiorFirepowerCopy } from './superior-firepower';
 import { ANGEL_HEART, ANGEL_GRANT, IDLE_REST, IDLE_REST_MANA, CORE_INTRUSION, CORE_RETAIN, LAST_LAUGH, LAST_REWARD, LAST_SHUFFLE, LAST_DISCARD, BLUE_MAGIC, BLUE_MAGIC_REWARD, activeExactEvents } from './event-reward-routing';
 import { WITCH_EVENT_UPGRADE, witchEventUseKey, witchPaidPowerSpec, isWitchLegacyPowerMirror, dropWitchEventBoost, commitWitchEventBoost, pruneWitchEventBoosts } from './witch-paid-event-power';
-import { ATTACK_ENTRY_RECEIPT_PREFIX, joinAttackArea, joinGeneratedAttack, recordAttackActivation, hasCommittedFaceUpAttackPlayFact, hasTwelveLaborsLiveAttackEntry, recordTwelveLaborsAttackEntry, recordTwelveLaborsAttackExit } from './attack-entry-facts';
+import { ATTACK_ENTRY_RECEIPT_PREFIX, joinAttackArea, joinGeneratedAttack, recordAttackActivation, hasCommittedFaceUpAttackPlayFact, committedFaceUpAttackPlayIndex, hasTwelveLaborsLiveAttackEntry, recordTwelveLaborsAttackEntry, recordTwelveLaborsAttackExit } from './attack-entry-facts';
 import { settleTerrainUpkeep } from './unclaimed-terrain-upkeep-capability';
 import { acceptsTimedRetentionAbility, hasTimedAttackRetention, installTimedAttackRetention, timedAttackRetentionCandidates, TIMED_RETENTION_EFFECT, TIMED_RETENTION_TARGET, IRISVIEL_MAGIC_ATTACK_EFFECT, KAYNETH_RETAIN_ATTACK } from './timed-attack-retention';
 import { acceptsMaiyaDessert, MAIYA_DESSERT_EFFECT, MAIYA_SUPPORT_SHOT, maiyaDessertCandidates, trustedMaiyaDessert } from './maiya-ascension';
@@ -110,7 +110,10 @@ import { BRYN_BOND, BRYN_TARGET, brynSource, brynCandidates, brynBond, latchBryn
 import { DECLARE_ECHO_COLLECTION, DECLARE_ECHO_HUNT, ECHO_COLLECTION, ECHO_HUNT, ECHO_COLLECTION_CHOICE, ECHO_HUNT_CHOICE, ECHO_CREATED, ECHO_HUNT_SETTLED, ECHO_ARMED, isPowerEchoAbility, powerEchoState, type PowerEchoState } from './power-echoes';
 import { SKILL_COPY_CARD, SKILL_COPY, SKILL_COPY_EFFECT, SKILL_COPY_CREATED, USE_STANCE_CARD, USE_STANCE,
   USE_STANCE_EFFECT, USE_CATEGORY_RULE, STANCE_OPTIONS, COPY_ACTIVATION_PREFIX, isSkillCopyId,
-  copyUsageKey, copyPlayKey, isRedSkillCard, isCopyableSkill, isUseCategory, validSharedSkillNode } from './skill-copy-stance';
+  copyUsageKey, copyPlayKey, copyPhysicalUseRoundKey, COPY_PHYSICAL_USE_PREFIX, copySettledPowerKey, COPY_SETTLED_POWER_PREFIX,
+  COPY_PRINTED_PROFILE_ABILITY, COPY_PRINTED_PROFILE_TARGET, COPY_PRINTED_PROFILE_OFFER,
+  COPY_PRINTED_PROFILE_COMMITTED, copyPrintedProfileKey, copyPrintedProfileOfferKey, copiedPrintedProfileSpec,
+  copiedPrintedProfileOption, copiedPrintedProfileIndex, isRedSkillCard, isCopyableSkill, isUseCategory, validSharedSkillNode } from './skill-copy-stance';
 import { advanceSkillUseProtection, createSkillUseProtection, protectsFromSkillUse, readSkillUseProtectionDecision,
   type PendingSkillUseProtection, type SkillUseProtectionCommand } from './skill-use-protection';
 import { beforeAmorSurrenderPower, commitAmorSurrenderPower } from './amor-surrender-feedback';
@@ -2188,6 +2191,7 @@ function cardManaCostIncludingAuras(s: GameState, instanceId: string, gilBabylon
   }
 }
 function sourceBoundOngoingIsLive(s: GameState, ongoing: OngoingEffect): boolean {
+  if(ongoing.abilityId.startsWith(COPY_ACTIVATION_PREFIX)&&ongoing.sourceMustRemainActive===false)return settledCopiedPowerValid(s,ongoing);
   if (!ongoing.sourceValidityPolicyId) {
     if (ongoing.abilityId==='sc-ereshkigal-2.self-exempt') {
       const current=definition(s,ongoing.sourceCardId)?.abilities.find(a=>a.id===ongoing.abilityId);
@@ -3028,7 +3032,77 @@ function makeStanceDecision(s:GameState,ctx:EffectContext,id:string):PendingDeci
     target:{id:STANCE_CHOICE,type:'choice',options,count:{min:1,max:1}},
     context:context(s,ctx.sourceCardId,USE_STANCE),remainingEffects:[]};
 }
+/** The new profile is selected by the copied card's real play, never its donor. */
+function copyPrintedProfileOffer(s:GameState,id:string):SafeEvent|undefined {
+  const r=runtime(s), physical=s.cards.find(c=>c.instanceId===id);
+  const copy=physical&&copiedSkillOriginal(s,physical);
+  if(!physical||!copy||!copiedPrintedProfileSpec(copy.original)||r.abilityUsage[copyPlayKey(id)]!==1)return;
+  const rows=doEventsOfType(r.events,COPY_PRINTED_PROFILE_OFFER).filter(e=>e.type===COPY_PRINTED_PROFILE_OFFER&&e.sourceCardId===id);
+  if(rows.length!==1)return;
+  const offer=rows[0]!, details=offer.details, round=Number(details?.round), seq=Number(details?.play);
+  if(!Number.isSafeInteger(round)||round<1||round>s.round.roundNumber||
+      !Number.isSafeInteger(seq)||seq<1||r.abilityUsage[copyPrintedProfileOfferKey(id)]!==seq||
+      !Number.isSafeInteger(copyPhysicalUseRound(s,id))||copyPhysicalUseRound(s,id)!>round||r.cardState[id]?.playedAtSequence!==seq||
+      !offer.playerId||!s.players.some(p=>p.id===offer.playerId)||offer.controllerId!==offer.playerId||
+      offer.visibility!==offer.playerId||offer.abilityId!==COPY_PRINTED_PROFILE_ABILITY||
+      typeof details?.decisionId!=='string'||!/^benkei-copied-printed-profile-choice-[1-9]\d*$/.test(details.decisionId)||
+      !offer.triggerEventId||!/^play-[1-9]\d*$/.test(offer.triggerEventId)||
+      details.round!==String(round)||details.play!==String(seq)||details.originalDefinitionId!==copy.original.id||
+      !exactRestoreValue(Object.keys(offer).sort(),['abilityId','controllerId','details','playerId','sourceCardId','triggerEventId','type','visibility'])||
+      !exactRestoreValue(Object.keys(details).sort(),['decisionId','originalDefinitionId','play','round']))return;
+  if(round===s.round.roundNumber&&(!doHasProcessedEvent(r.processedEvents,offer.triggerEventId)||
+     committedFaceUpAttackPlayIndex(s,physical,offer.playerId)===undefined))return;
+  return offer;
+}
+function copyPrintedCommittedProfile(s:GameState,id:string):string|undefined {
+  const r=runtime(s),offer=copyPrintedProfileOffer(s,id);
+  const rows=doEventsOfType(r.events,COPY_PRINTED_PROFILE_COMMITTED).filter(e=>e.type===COPY_PRINTED_PROFILE_COMMITTED&&e.sourceCardId===id);
+  const value=rows[0]?.details?.profile;
+  const physical=s.cards.find(c=>c.instanceId===id),original=physical&&copiedSkillOriginal(s,physical)?.original;
+  const index=original?copiedPrintedProfileIndex(original,value):0;
+  if(!offer||rows.length!==1||typeof value!=='string'||!index||
+     r.abilityUsage[copyPrintedProfileKey(id)]!==index)return;
+  const expected={...offer,type:COPY_PRINTED_PROFILE_COMMITTED,details:{...offer.details,profile:value}};
+  return exactRestoreValue(rows[0],expected)?value:undefined;
+}
+function copyPrintedProfileDecision(s:GameState,ctx:EffectContext,id:string):PendingDecision|undefined {
+  const r=runtime(s), source=s.cards.find(c=>c.instanceId===ctx.sourceCardId), event=ctx.event;
+  const offer=copyPrintedProfileOffer(s,ctx.sourceCardId);
+  const target=definition(s,ctx.sourceCardId)?.abilities.find(a=>a.id===COPY_PRINTED_PROFILE_ABILITY)?.targets[0];
+  const original=source&&copiedSkillOriginal(s,source)?.original,profile=original&&copiedPrintedProfileSpec(original);
+  if(!source||!offer||!target||!profile||source.zone!=='attack_area'||!active(s,source.instanceId)||
+      source.controllerPlayerId!==ctx.controllerId||!skillCurrentlyFaceUp(s,source)||
+      offer.details?.round!==String(s.round.roundNumber)||offer.details?.decisionId!==id||offer.playerId!==ctx.controllerId||
+      event?.type!=='on_card_played'||event.id!==offer.triggerEventId||event.sourceCardId!==source.instanceId||event.playerId!==ctx.controllerId||
+      !event.playedCards?.some(c=>exactRestoreValue(c,{instanceId:source.instanceId,controllerId:ctx.controllerId,
+        cardType:definition(s,source.instanceId)?.cardType,faceDown:false}))||
+      r.abilityUsage[copyPrintedProfileKey(source.instanceId)]!==undefined||
+      doEventsOfType(r.events,COPY_PRINTED_PROFILE_COMMITTED).some(e=>e.type===COPY_PRINTED_PROFILE_COMMITTED&&e.sourceCardId===source.instanceId))return;
+  return {id,controllerId:ctx.controllerId,target:structuredClone(target),candidates:profile.options.map(o=>o.id),
+    min:1,max:1,context:context(s,source.instanceId,COPY_PRINTED_PROFILE_ABILITY,event),remainingEffects:[]};
+}
+function stageCopiedPrintedProfile(s:GameState,ctx:EffectContext):void {
+  const r=runtime(s), source=s.cards.find(c=>c.instanceId===ctx.sourceCardId), event=ctx.event;
+  const copy=source&&copiedSkillOriginal(s,source), seq=source&&r.cardState[source.instanceId]?.playedAtSequence;
+  if(!source||!copy||!copiedPrintedProfileSpec(copy.original)||ctx.abilityId!==COPY_PRINTED_PROFILE_ABILITY||
+     event?.type!=='on_card_played'||event.sourceCardId!==source.instanceId||event.playerId!==ctx.controllerId||
+     !/^play-[1-9]\d*$/.test(event.id)||!doHasProcessedEvent(r.processedEvents,event.id)||
+     !Number.isSafeInteger(seq)||r.abilityUsage[copyPlayKey(source.instanceId)]!==1||
+     !Number.isSafeInteger(copyPhysicalUseRound(s,source.instanceId))||copyPhysicalUseRound(s,source.instanceId)!>s.round.roundNumber||
+     committedFaceUpAttackPlayIndex(s,source,ctx.controllerId)===undefined||
+     r.abilityUsage[copyPrintedProfileOfferKey(source.instanceId)]!==undefined||r.pendingDecision)
+    reject('illegal_action','Copied printed profile requires a unique real play');
+  const id=nextId(s,COPY_PRINTED_PROFILE_TARGET);
+  r.abilityUsage[copyPrintedProfileOfferKey(source.instanceId)]=seq!;
+  r.events.push({type:COPY_PRINTED_PROFILE_OFFER,playerId:ctx.controllerId,controllerId:ctx.controllerId,
+    visibility:ctx.controllerId,sourceCardId:source.instanceId,abilityId:COPY_PRINTED_PROFILE_ABILITY,
+    triggerEventId:event.id,details:{round:String(s.round.roundNumber),play:String(seq),decisionId:id,originalDefinitionId:copy.original.id}});
+  const decision=copyPrintedProfileDecision(s,ctx,id);
+  if(!decision)reject('invalid_state','Copied printed profile choice is invalid');
+  r.pendingDecision=decision;
+}
 function validSkillCopyOrStanceDecision(s:GameState,d:PendingDecision):boolean {
+  if(d.target.id===COPY_PRINTED_PROFILE_TARGET)return exactRestoreValue(d,copyPrintedProfileDecision(s,d.context,d.id));
   if (d.target.id===COPY_CHOICE) {
     const offer=queuedCopyOffers(s)[0];
     return !!offer && exactRestoreValue(d,copyDecision(s,offer));
@@ -3125,6 +3199,14 @@ function settleSkillCopyOrStance(s:GameState,d:PendingDecision,selected:string[]
       selected.some(id=>!d.candidates.includes(id))) reject('illegal_target','Option is not currently available');
   const r=runtime(s), ctx=d.context;
   delete r.pendingDecision;
+  if(d.target.id===COPY_PRINTED_PROFILE_TARGET){
+    const choice=selected[0],offer=copyPrintedProfileOffer(s,ctx.sourceCardId),source=s.cards.find(c=>c.instanceId===ctx.sourceCardId);
+    const original=source&&copiedSkillOriginal(s,source)?.original, index=original?copiedPrintedProfileIndex(original,choice):0;
+    if(!offer||!index||typeof choice!=='string')reject('illegal_target','Choose exactly one copied printed profile');
+    r.abilityUsage[copyPrintedProfileKey(ctx.sourceCardId)]=index;
+    r.events.push({...offer,type:COPY_PRINTED_PROFILE_COMMITTED,details:{...offer.details,profile:choice}});
+    return;
+  }
   if (d.target.id===COPY_CHOICE) {
     const offer=queuedCopyOffers(s).shift()!;
     if (!selected[0]) return;
@@ -3159,6 +3241,66 @@ function settleSkillCopyOrStance(s:GameState,d:PendingDecision,selected:string[]
   }
 }
 
+function copyPhysicalUseRound(s:GameState,id:string):number|undefined {
+  return runtime(s).abilityUsage[copyPhysicalUseRoundKey(id)];
+}
+function copiedPowerAbility(s:GameState,id:string,abilityId:string):AuthoringAbility|undefined {
+  const physical=s.cards.find(c=>c.instanceId===id);
+  if(!physical||!copiedSkillOriginal(s,physical)||!abilityId.startsWith(COPY_ACTIVATION_PREFIX))return;
+  return definition(s,id)?.abilities.find(a=>a.id===abilityId&&a.kind==='phase_action');
+}
+function settledCopiedPowerValid(s:GameState,o:OngoingEffect):boolean {
+  const r=runtime(s), a=copiedPowerAbility(s,o.sourceCardId,o.abilityId);
+  const usedRound=copyPhysicalUseRound(s,o.sourceCardId);
+  if(!a||!Number.isSafeInteger(usedRound)||usedRound!>o.startRound||
+     !s.players.some(p=>p.id===o.controllerId)||
+     r.usedAbilities[copySettledPowerKey(o.sourceCardId,o.abilityId,o.controllerId,o.id)]!==o.startRound||
+     o.startRound!==s.round.roundNumber||o.expiresAtRound!==o.startRound+1||o.starts!=='immediate'||o.duration!=='this_round'||
+     o.sourceMustRemainActive!==false||o.cleanup!==''||o.publicZones.length!==0||o.ruleModifiers.length!==1||
+     !exactRestoreValue(o.ruleModifiers,[{sourceCardId:o.sourceCardId,controllerId:o.controllerId,definition:a.ruleModifiers[0]}]))return false;
+  const physical=s.cards.find(c=>c.instanceId===o.sourceCardId);
+  const original=physical&&copiedSkillOriginal(s,physical)?.original;
+  if(original&&copiedPrintedProfileSpec(original)){
+    const profile=copiedPrintedProfileOption(original,copyPrintedCommittedProfile(s,o.sourceCardId));
+    if(!profile?.abilityIds.includes(o.abilityId))return false;
+  }
+  return (o.id===phaseAbilityUseKey(s,o.sourceCardId,o.abilityId)&&
+      r.usedAbilities[phaseAbilityUseKey(s,o.sourceCardId,o.abilityId)]===o.startRound)||
+    recordedRepeatInvocationKey(s,o)===o.id;
+}
+function markCopyPhysicalUse(s:GameState,id:string):void {
+  const r=runtime(s),key=copyPhysicalUseRoundKey(id);
+  if(r.abilityUsage[key]!==undefined)return;
+  const oldPlay=r.abilityUsage[copyPlayKey(id)]===1?r.cardState[id]?.playedRound:undefined;
+  r.abilityUsage[key]=Number.isSafeInteger(oldPlay)&&oldPlay!>=1&&oldPlay!<=s.round.roundNumber?oldPlay!:s.round.roundNumber;
+}
+function copyPowerAvailable(s:GameState,id:string,a:AuthoringAbility):boolean {
+  const source=s.cards.find(c=>c.instanceId===id),r=runtime(s);
+  if(!source||!copiedPowerAbility(s,id,a.id)||!['skill','field','attack_area'].includes(source.zone)||
+      r.abilityUsage[copyUsageKey(id)])return false; // historical pre-fix consumed card must not reopen
+  const usedRound=copyPhysicalUseRound(s,id)??(r.abilityUsage[copyPlayKey(id)]?r.cardState[id]?.playedRound:undefined);
+  if(usedRound!==undefined&&usedRound!==s.round.roundNumber&&!residualAttackInstance(s,id))return false;
+  if(r.abilityUsage[copyPlayKey(id)]&&usedRound===undefined)return false;
+  const original=copiedSkillOriginal(s,source)?.original;
+  if(original&&copiedPrintedProfileSpec(original)){
+    const profile=copiedPrintedProfileOption(original,copyPrintedCommittedProfile(s,id));
+    if(!profile?.abilityIds.includes(a.id))return false;
+  }
+  return true;
+}
+function settleConsumedSkillCopyCleanup(s:GameState):void {
+  const r=runtime(s);
+  for(const source of s.cards){
+    const id=source.instanceId;
+    if(source.zone==='removed_from_game'||!isSkillCopyId(id)||!copiedSkillOriginal(s,source)||
+       !(copyPhysicalUseRound(s,id)!>=1||r.abilityUsage[copyUsageKey(id)]===1||r.abilityUsage[copyPlayKey(id)]===1)||
+       residualAttackInstance(s,id))continue;
+    moveCard(s,id,'removed_from_game');
+    source.controllerPlayerId=source.ownerPlayerId;
+    if(r.cardState[id])r.cardState[id]!.faceDown=false;
+    r.events.push({type:'attack_area_card_removed',playerId:source.ownerPlayerId,cardInstanceId:id,toZone:'removed_from_game'});
+  }
+}
 function skillCopyRestoreValid(s:GameState):boolean {
   const r=runtime(s), queue=queuedCopyOffers(s);
   if (!Array.isArray(queue) || queue.length>128 || new Set(queue.map(o=>o.id)).size!==queue.length) return false;
@@ -3169,6 +3311,55 @@ function skillCopyRestoreValid(s:GameState):boolean {
   if (!queue.every(o=>o && /^skill-copy-offer-\d+$/.test(o.id) && o.round===s.round.roundNumber && !!notice(o) &&
     isCopyableSkill(r.pack.cards[o.definitionId]) && o.actorId!==o.recipientId &&
     s.players.some(p=>p.id===o.actorId) && s.cards.some(c=>c.instanceId===o.sourceId&&c.definitionId===SKILL_COPY_CARD))) return false;
+  for(const [key,round] of Object.entries(r.abilityUsage)){
+    if(!key.startsWith(COPY_PHYSICAL_USE_PREFIX))continue;
+    const id=key.slice(COPY_PHYSICAL_USE_PREFIX.length),source=s.cards.find(c=>c.instanceId===id);
+    if(!source||!copiedSkillOriginal(s,source)||!Number.isSafeInteger(round)||round<1||round>s.round.roundNumber)return false;
+    if(r.abilityUsage[copyPlayKey(id)]===1&&r.cardState[id]?.playedRound!==round)return false;
+  }
+  for(const [key,round] of Object.entries(r.usedAbilities)){
+    if(!key.startsWith(COPY_SETTLED_POWER_PREFIX))continue;
+    let parts:unknown;
+    try{parts=JSON.parse(key.slice(COPY_SETTLED_POWER_PREFIX.length));}catch{return false;}
+    if(!Array.isArray(parts)||parts.length!==4||!parts.every(v=>typeof v==='string'))return false;
+    const [id,ability,actor,invocation]=parts as [string,string,string,string];
+    const used=copyPhysicalUseRound(s,id);
+    if(key!==copySettledPowerKey(id,ability,actor,invocation)||!Number.isSafeInteger(round)||round<1||
+       round>s.round.roundNumber||!Number.isSafeInteger(used)||used!>round||!copiedPowerAbility(s,id,ability)||
+       !s.players.some(p=>p.id===actor))return false;
+    const physical=s.cards.find(c=>c.instanceId===id),original=physical&&copiedSkillOriginal(s,physical)?.original;
+    if(original&&copiedPrintedProfileSpec(original)){
+      const profile=copiedPrintedProfileOption(original,copyPrintedCommittedProfile(s,id));
+      if(!profile?.abilityIds.includes(ability))return false;
+    }
+    if(round===s.round.roundNumber&&r.ongoingEffects.filter(o=>o.id===invocation&&o.sourceCardId===id&&
+       o.abilityId===ability&&o.controllerId===actor&&settledCopiedPowerValid(s,o)).length!==1)return false;
+  }
+  if(!r.ongoingEffects.filter(o=>o.abilityId.startsWith(COPY_ACTIVATION_PREFIX)).every(o=>
+    o.sourceMustRemainActive===false?settledCopiedPowerValid(s,o):
+      r.abilityUsage[copyUsageKey(o.sourceCardId)]===1&&!!copiedPowerAbility(s,o.sourceCardId,o.abilityId)))return false;
+  const profileOfferRows=doEventsOfType(r.events,COPY_PRINTED_PROFILE_OFFER).filter(e=>e.type===COPY_PRINTED_PROFILE_OFFER),
+    profileRows=doEventsOfType(r.events,COPY_PRINTED_PROFILE_COMMITTED).filter(e=>e.type===COPY_PRINTED_PROFILE_COMMITTED);
+  const profiles=new Set<string>();
+  for(const e of [...profileOfferRows,...profileRows]){
+    if(!e.sourceCardId)return false;
+    profiles.add(e.sourceCardId);
+  }
+  for(const key of Object.keys(r.abilityUsage)){
+    for(const prefix of ['copied-skill-profile-offer:','copied-skill-profile:']){
+      if(key.startsWith(prefix))profiles.add(key.slice(prefix.length));
+    }
+  }
+  for(const id of profiles){
+    const offer=copyPrintedProfileOffer(s,id);
+    if(!offer)return false;
+    const pending=r.pendingDecision?.target.id===COPY_PRINTED_PROFILE_TARGET&&r.pendingDecision.context.sourceCardId===id;
+    const committed=copyPrintedCommittedProfile(s,id);
+    if(pending){
+      if(committed||profileRows.some(e=>e.sourceCardId===id)||r.abilityUsage[copyPrintedProfileKey(id)]!==undefined||
+         !validSkillCopyOrStanceDecision(s,r.pendingDecision!))return false;
+    }else if(!committed)return false;
+  }
   return s.cards.filter(c=>isSkillCopyId(c.instanceId)).every(c=>{
     if (c.definitionId!==SKILL_COPY_CARD || !c.generatedBy || !definition(s,c.instanceId)) return false;
     const receipts=doEventsOfType(r.events, SKILL_COPY_CREATED).filter(event=>event.type===SKILL_COPY_CREATED && event.cardInstanceId===c.instanceId &&
@@ -7386,8 +7577,10 @@ function canActivate(s: GameState, sourceId: string, a: AuthoringAbility, event?
       !trainedHiddenAvengerAtGate && !isUnlockedCarenBind && !isUnlockedMasterAscensionAtGate &&
       !(event && committedEstablishedAbilitySource(s,sourceForUse,a,event)) &&
       !canExecuteMasterAscensionUnlock(s, context(s, sourceId, a.id, event), a)) return false;
-  if (a.id.startsWith(COPY_ACTIVATION_PREFIX) && (!isSkillCopyId(sourceId) || !sourceForUse ||
-      !['skill','field','attack_area'].includes(sourceForUse.zone) || runtime(s).abilityUsage[copyUsageKey(sourceId)])) return false;
+  if(a.id===COPY_PRINTED_PROFILE_ABILITY&&(!sourceForUse||!isSkillCopyId(sourceId)||
+     event?.type!=='on_card_played'||event.sourceCardId!==sourceId||event.playerId!==sourceForUse.controllerPlayerId||
+     !/^play-[1-9]\d*$/.test(event.id)||runtime(s).abilityUsage[copyPrintedProfileOfferKey(sourceId)]!==undefined))return false;
+  if (a.id.startsWith(COPY_ACTIVATION_PREFIX) && !copyPowerAvailable(s,sourceId,a)) return false;
   if ((a.id===ECHO_COLLECTION || a.id===ECHO_HUNT) && (!sourceForUse ||
       !echoChoice(s,context(s,sourceId,a.id),'power-echo-choice-1'))) return false;
   if (a.id===USE_STANCE && !useStanceOptions(s,context(s,sourceId,a.id)).length) return false;
@@ -8738,7 +8931,8 @@ function playFailure(s: GameState, p: string, sourceId: string, faceDown = false
   if (faceDown && (!isAttack(d) || (isRedSkillCard(d) && !allowsFaceDownSkillPlay(s, p, c.definitionId)))) return 'illegal_face_down';
   if (infectedSkillUseForbidden(s, p, sourceId) || noblePhantasmBound(s,p,sourceId) || useCategoryForbidden(s,p,sourceId)) return 'play_forbidden';
   if (isSkillCopyId(sourceId) && (faceDown || runtime(s).abilityUsage[copyPlayKey(sourceId)] ||
-      runtime(s).abilityUsage[copyUsageKey(sourceId)])) return 'card_limit_reached';
+      runtime(s).abilityUsage[copyUsageKey(sourceId)] ||
+      (copyPhysicalUseRound(s,sourceId)!>=1&&copyPhysicalUseRound(s,sourceId)!<s.round.roundNumber))) return 'card_limit_reached';
   if (faceDown && situationNoblePlayForbidden(s, p, sourceId)) return 'play_forbidden';
   const forbidRules = ongoingCardPlayForbidRules(s, p, sourceId, faceDown);
   const faceDownAttributeException = faceDown && !ignoreTiming && !!regularTurn(s, p) && c.zone === 'hand' && allHandFaceUpForbiddenByEffect(s, p);
@@ -11644,13 +11838,18 @@ function installOngoing(s: GameState, ctx: EffectContext, a: AuthoringAbility): 
     ? ctx.aliceLocationId!==undefined && ctx.aliceLocationId!==luckOwner.locationId &&
       alicePhantom(s,ctx.controllerId)?.location===ctx.aliceLocationId ? 'phantom' as const : 'body' as const
     : undefined;
+  const copiedPower=a.id.startsWith(COPY_ACTIVATION_PREFIX)&&!!copiedPowerAbility(s,ctx.sourceCardId,a.id);
+  if(copiedPower){
+    markCopyPhysicalUse(s,ctx.sourceCardId);
+    r.usedAbilities[copySettledPowerKey(ctx.sourceCardId,a.id,ctx.controllerId,key)]=s.round.roundNumber;
+  }
   r.ongoingEffects.push({ id: key, sourceCardId: ctx.sourceCardId, abilityId: a.id, controllerId: ctx.controllerId,
     ...(alicePawn ? {alicePawn}:{}),
     ...(s.round.activePhase==='battle' && ruleModifiers.some(m=>['attack.currentPower','card.currentPower'].includes(str(m.definition.rule)))
       ? {installedPhase:'battle' as const}:{}),
     starts, duration, startRound: s.round.roundNumber, ...(expiresAtRound !== undefined ? { expiresAtRound } : {}),
     cleanup: str(a.lifecycle.cleanup), ruleModifiers, publicZones: [],
-    ...((isAlteraDiscountAbility(definition(s,ctx.sourceCardId)?.id,a) || (starts === 'next_round' && a.kind === 'phase_action'))
+    ...((copiedPower || isAlteraDiscountAbility(definition(s,ctx.sourceCardId)?.id,a) || (starts === 'next_round' && a.kind === 'phase_action'))
       ? {sourceMustRemainActive:false} : {}) });
 }
 function syncGillesSeaAnchors(s:GameState):void {
@@ -17132,7 +17331,7 @@ export function isCanonicalGenericPendingDecisionForRestore(s: GameState, decisi
     if (decision.target.id===BRYN_TARGET || decision.context.abilityId===BRYN_BOND) return validBrynChoice(s,decision);
   if (decision.target.id===ECHO_COLLECTION_CHOICE || decision.target.id===ECHO_HUNT_CHOICE ||
       decision.context.abilityId===ECHO_COLLECTION || decision.context.abilityId===ECHO_HUNT) return validEchoChoice(s,decision);
-  if (decision.target.id===COPY_CHOICE || decision.target.id===STANCE_CHOICE ||
+  if (decision.target.id===COPY_CHOICE || decision.target.id===STANCE_CHOICE || decision.target.id===COPY_PRINTED_PROFILE_TARGET || decision.context.abilityId===COPY_PRINTED_PROFILE_ABILITY ||
       decision.context.abilityId===SKILL_COPY || decision.context.abilityId===USE_STANCE)
     return validSkillCopyOrStanceDecision(s,decision);
   if (decision.skillUseGuard || decision.target.id === CURSE_GUARD_TARGET) return validCurseGuardDecision(s,decision);
@@ -22627,6 +22826,11 @@ function akashaKenpoQuote(s:GameState,sourceId:string,a:AuthoringAbility):{cards
 }
 function executeAbilityMutable(s: GameState, ctx: EffectContext, livePhaseCommand: boolean): void {
   const a = abilityDefinition(s, ctx.sourceCardId, ctx.abilityId);
+  if(a.id===COPY_PRINTED_PROFILE_ABILITY){
+    if(livePhaseCommand)reject('illegal_action','Copied printed profile is a committed play choice');
+    stageCopiedPrintedProfile(s,ctx);
+    return;
+  }
   if(isOpeningDeckProvisionCandidate(a)&&(!trustedOpeningDeckProvision(s,ctx,a)||livePhaseCommand)) reject('invalid_source','Invalid opening deck provisioning');
   if(a.id===KUZUKI_PURGE&&(!trustedKuzukiPurge(s,ctx,a)||livePhaseCommand)) reject('invalid_source','Invalid Kuzuki ascension unlock');
   if(isKuzukiHandGrantCandidate(a)) {
@@ -23094,7 +23298,7 @@ function executeAbilityMutable(s: GameState, ctx: EffectContext, livePhaseComman
   if (a.id.startsWith(COPY_ACTIVATION_PREFIX)) {
     if (!livePhaseCommand || !canActivate(s,ctx.sourceCardId,a) || Object.keys(ctx.variables).length)
       reject('illegal_action','Copied skill is not available');
-    runtime(s).abilityUsage[copyUsageKey(ctx.sourceCardId)]=1;
+    // The physical use and settled reward are recorded only on successful installation below.
   }
   if (a.id === ANDERSEN_SCOUT || a.effects.some(effect => effect.type === SELECTED_BATTLE_LOSS)) {
     const source = card(s, ctx.sourceCardId);
@@ -25897,7 +26101,7 @@ export function advanceAbilityPhase(
       startBeastWatchPreparation(copy,()=>nextId(copy,'chaos-beast-watch'));
       offerIndiaJudgment(copy);
     }
-    if (next === 'cleanup') settleShutenDeliriumCleanup(copy);
+    if (next === 'cleanup') {settleShutenDeliriumCleanup(copy);settleConsumedSkillCopyCleanup(copy);}
   } finally {
     if (next === 'round_end') roundEndDispatchInProgress.delete(copy);
   }
@@ -26738,7 +26942,7 @@ export function projectAbilityState(s: GameState, viewerId: string): AbilityPlay
       const projectedCandidates = unpaidRuler ? [] : d.target.id===castlePick ? castlePendingCandidates(s,d) : d.context.abilityId === MORDRED_HELM_PLAY ? mordredHelmPendingCandidates(s, d) : usesOwnerLegalChoice
         ? (ownerChoice?.type === 'choose_target' ? ownerChoice.candidates : [])
         : d.interaction?.kind==='ruler_seal_move_v1'
-        ? rulerSealPendingMoveCandidates(s,d) : d.context.abilityId===SKADI_HURRICANE ? skadiHurricaneDecisionOptions(s,d) : d.context.abilityId===CARMILLA_TORTURE ? carmillaDarkSlots(s,d.context) : d.target.id === MOLAY_CLOSE_TARGET ? molayCloseOptions(s,d.context) : d.target.id === RYOUMA_EXTRA_PLAY ? ryoumaExtraPlayOptions(s,d.context) : d.target.id === RYOUMA_DRAGON_DISCARD ? ryoumaDiscardOptions(s, viewerId) : isNurseryGriefDecision(d) ? nurseryGriefPendingOptions(s, d) : d.interaction || d.sharedAttackPayment || d.amakusaDeploymentEntry || d.skillUseGuard || isIshtarChoice(d) || d.target.id===BRYN_TARGET || d.target.id===COPY_CHOICE || d.target.id===STANCE_CHOICE || d.target.id===ECHO_COLLECTION_CHOICE || d.target.id===ECHO_HUNT_CHOICE ? d.candidates : candidates(s, d.context, d.target).filter(id => d.candidates.includes(id));
+        ? rulerSealPendingMoveCandidates(s,d) : d.context.abilityId===SKADI_HURRICANE ? skadiHurricaneDecisionOptions(s,d) : d.context.abilityId===CARMILLA_TORTURE ? carmillaDarkSlots(s,d.context) : d.target.id === MOLAY_CLOSE_TARGET ? molayCloseOptions(s,d.context) : d.target.id === RYOUMA_EXTRA_PLAY ? ryoumaExtraPlayOptions(s,d.context) : d.target.id === RYOUMA_DRAGON_DISCARD ? ryoumaDiscardOptions(s, viewerId) : isNurseryGriefDecision(d) ? nurseryGriefPendingOptions(s, d) : d.interaction || d.sharedAttackPayment || d.amakusaDeploymentEntry || d.skillUseGuard || isIshtarChoice(d) || d.target.id===BRYN_TARGET || d.target.id===COPY_CHOICE || d.target.id===STANCE_CHOICE || d.target.id===COPY_PRINTED_PROFILE_TARGET || d.target.id===ECHO_COLLECTION_CHOICE || d.target.id===ECHO_HUNT_CHOICE ? d.candidates : candidates(s, d.context, d.target).filter(id => d.candidates.includes(id));
       const playBudget = pendingPlayBudget(s, d, projectedCandidates);
       const sourceCardInstanceId = d.interaction?.sourceCardInstanceId ?? d.context.sourceCardId;
       // An opaque battlefield slot is not a visible source identity.
@@ -27533,7 +27737,7 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
       }
       if (d.skillUseGuard || d.target.id === CURSE_GUARD_TARGET) { settleCurseGuardChoice(s,d,playerId,selected); break; }
       if (d.target.id===ECHO_COLLECTION_CHOICE || d.target.id===ECHO_HUNT_CHOICE) {finishEchoChoice(s,d,selected);break;}
-      if (d.target.id===COPY_CHOICE || d.target.id===STANCE_CHOICE) {settleSkillCopyOrStance(s,d,selected);break;}
+      if (d.target.id===COPY_CHOICE || d.target.id===STANCE_CHOICE || d.target.id===COPY_PRINTED_PROFILE_TARGET) {settleSkillCopyOrStance(s,d,selected);break;}
       if (d.target.id===GOLEM_TARGET) {
         if (!validGolemCloseDecision(s,d)||selected.length<d.min||selected.length>d.max||new Set(selected).size!==selected.length||
             selected.some(id=>!d.candidates.includes(id))) reject('illegal_target','Choose exactly the required own Golems');
@@ -29152,7 +29356,10 @@ function playBatch(s: GameState, playerId: string, choices: BabylonPlay[], quota
         runtime(s).abilityUsage[key]=s.round.roundNumber;
       }
     }
-    if (isSkillCopyId(c.cardInstanceId)) runtime(s).abilityUsage[copyPlayKey(c.cardInstanceId)]=1;
+    if (isSkillCopyId(c.cardInstanceId)) {
+      markCopyPhysicalUse(s,c.cardInstanceId);
+      runtime(s).abilityUsage[copyPlayKey(c.cardInstanceId)]=1;
+    }
     const albionPowerBeforePlay = playedDefinition.id === ALBION_CALAMITY ? runtime(s).cardState[c.cardInstanceId]?.permanentPowerBonus : undefined;
     const lancePowerBeforePlay = donLanceHasGrowth(s,card(s,c.cardInstanceId))
       ? runtime(s).cardState[c.cardInstanceId]?.permanentPowerBonus : undefined;
