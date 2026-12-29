@@ -121,8 +121,22 @@ describe('production servant art identity', () => {
     }
   });
 
+  it('binds the Tametomo overview and each skill to its reviewed original image', () => {
+    const hashes: Record<string, string> = {
+      'servant.tametomo': '74904f23928691ca8519a02ec497af82091ad5dee26448c5d5dd0ec9adc42547',
+      'servant.tametomo.skill.sc-tametomo-1': 'd7227a8d4773e5f2c3ee658ae582e1a6d52d6a091276ca6d28c80bf29fd8b275',
+      'servant.tametomo.skill.sc-tametomo-2': '4ef5b05dfe1c2d2da6a61205a15ecc233105c1671cfb413ac23db00d12fcf60d',
+      'servant.tametomo.skill.sc-tametomo-3': 'f798482144ab1a049699148cc17853f8bb40cafc4e972f58682c958dbbb6e082',
+    };
+    for (const [definitionId, digest] of Object.entries(hashes)) {
+      const url = definitionId === 'servant.tametomo' ? resolveEntityImageUrl('servant', definitionId) : resolveCardImageUrl({ definitionId });
+      expect(url, definitionId).toBe(`/assets/fd/real/production-servants/${definitionId}.png`);
+      expect(createHash('sha256').update(readFileSync(resolve(__dirname, '../../public', '.' + url))).digest('hex'), definitionId).toBe(digest);
+    }
+  });
+
   it('binds every production servant and card to dedicated PNG art', () => {
-    expect(library.servants).toHaveLength(107);
+    expect(library.servants).toHaveLength(108);
     for (const servant of library.servants) {
       const portrait = resolveEntityImageUrl('servant', servant.id);
       expect(portrait, servant.id).toBe(`/assets/fd/real/production-servants/${servant.id}.png`);

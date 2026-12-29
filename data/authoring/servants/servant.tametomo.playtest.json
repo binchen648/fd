@@ -1,0 +1,151 @@
+{
+  "schemaVersion": "fd-card-authoring-v1",
+  "archiveType": "servant_skill_card_archive",
+  "id": "servant.tametomo",
+  "name": "源为朝",
+  "class": "Archer",
+  "sourcePolicy": {
+    "priority": [
+      "original_card_image",
+      "chm_association",
+      "final_rules"
+    ]
+  },
+  "publicInformation": {
+    "gender": "male",
+    "overviewImage": "chm-extract/图包/ScreenShot_2025-11-01_160505_162.png",
+    "htmPath": "chm-extract/源为朝.htm",
+    "trueNameReleaseCondition": "当源为朝的2个技能被明置时，其【真名解放】"
+  },
+  "cards": [
+    {
+      "id": "servant.tametomo.skill.sc-tametomo-1",
+      "name": "迅捷射击",
+      "cardType": "servant_skill",
+      "owner": {
+        "type": "servant",
+        "id": "servant.tametomo"
+      },
+      "printedText": "无效果",
+      "cardFace": {
+        "typeLabel": "迅捷",
+        "attributes": [
+          "迅捷"
+        ],
+        "cost": 2,
+        "basePower": 7
+      },
+      "playTiming": {
+        "phase": "action",
+        "window": "controller_play_card_window"
+      },
+      "playRequirements": [
+        {
+          "type": "skill_zone_mana_at_least",
+          "value": 8
+        }
+      ],
+      "abilities": [],
+      "source": {
+        "htmPath": "chm-extract/源为朝.htm",
+        "imagePath": "chm-extract/图包/ScreenShot_2025-11-01_160510_299.png",
+        "imageIndex": 1,
+        "imageSha256": "d7227a8d4773e5f2c3ee658ae582e1a6d52d6a091276ca6d28c80bf29fd8b275",
+        "reviewedAgainstImage": true
+      }
+    },
+    {
+      "id": "servant.tametomo.skill.sc-tametomo-2",
+      "name": "机械弓术",
+      "cardType": "servant_skill",
+      "owner": {
+        "type": "servant",
+        "id": "servant.tametomo"
+      },
+      "printedText": "无效果",
+      "cardFace": {
+        "typeLabel": "力量",
+        "attributes": [
+          "力量"
+        ],
+        "cost": 5,
+        "basePower": 11
+      },
+      "playTiming": {
+        "phase": "action",
+        "window": "controller_play_card_window"
+      },
+      "playRequirements": [
+        {
+          "type": "skill_zone_mana_at_least",
+          "value": 8
+        }
+      ],
+      "abilities": [],
+      "source": {
+        "htmPath": "chm-extract/源为朝.htm",
+        "imagePath": "chm-extract/图包/ScreenShot_2025-11-01_160521_354.png",
+        "imageIndex": 2,
+        "imageSha256": "4ef5b05dfe1c2d2da6a61205a15ecc233105c1671cfb413ac23db00d12fcf60d",
+        "reviewedAgainstImage": true
+      }
+    },
+    {
+      "id": "servant.tametomo.skill.sc-tametomo-3",
+      "name": "轰张·弓沉月",
+      "cardType": "servant_skill",
+      "owner": {
+        "type": "servant",
+        "id": "servant.tametomo"
+      },
+      "printedText": "无效果",
+      "cardFace": {
+        "typeLabel": "力量",
+        "attributes": [
+          "力量"
+        ],
+        "cost": 10,
+        "basePower": 19
+      },
+      "playTiming": {
+        "phase": "action",
+        "window": "controller_play_card_window"
+      },
+      "playRequirements": [
+        {
+          "type": "skill_zone_mana_at_least",
+          "value": 8
+        }
+      ],
+      "abilities": [],
+      "source": {
+        "htmPath": "chm-extract/源为朝.htm",
+        "imagePath": "chm-extract/图包/ScreenShot_2025-11-01_160516_258.png",
+        "imageIndex": 3,
+        "imageSha256": "f798482144ab1a049699148cc17853f8bb40cafc4e972f58682c958dbbb6e082",
+        "reviewedAgainstImage": true
+      }
+    }
+  ],
+  "deck": [
+    { "cardId": "card.cardb4" },
+    { "cardId": "card.cardq3" },
+    { "cardId": "card.carda2" },
+    { "cardId": "card.cardluck" },
+    { "cardId": "card.cardluck" },
+    { "cardId": "card.cardluck" },
+    { "cardId": "card.cardsurveil" },
+    { "cardId": "card.cardsurveil" },
+    { "cardId": "card.cardsurveil" },
+    { "cardId": "card.cardpreparation" },
+    { "cardId": "card.cardpreparation" },
+    { "cardId": "card.cardpreparation" }
+  ],
+  "openQuestions": [],
+  "source": {
+    "htmPath": "chm-extract/源为朝.htm",
+    "overviewImagePath": "chm-extract/图包/ScreenShot_2025-11-01_160505_162.png",
+    "overviewImageSha256": "74904f23928691ca8519a02ec497af82091ad5dee26448c5d5dd0ec9adc42547",
+    "reviewedAgainstImages": true
+  }
+}

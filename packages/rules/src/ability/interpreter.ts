@@ -329,6 +329,7 @@ import { TURNING_FORTUNE_EVENT, TURNING_FORTUNE_ACTION, fortuneAttributeMask, fo
 import { applyOuterGodLifeUse, isOuterGodLifeAbilityCandidate, isOuterGodLifeAbilitySemantic, settlePendingSourceCardReturns, validOuterGodLifePowerGrantsForRestore } from './outer-god-life';
 import { classifyAcceptedSkillUseForbidModifier, definitionHasStructuralTrueNameRelease, isAcceptedStaticWhileActiveSkillUseForbidAbility } from './skill-use-forbid';
 import { isBoudicaOpponentCloseForbidden, isCardCloseForbidden } from './card-close-forbid';
+import { shouldRevealTametomo } from './tametomo-reveal';
 import { faceUpCardPlayLimitReached, recordCompletedFaceUpCardPlay } from './face-up-cards-per-round';
 import { currentRoundCombatLossAbsent, isAcceptedCurrentRoundCombatLossAbsenceCondition } from './current-round-combat-loss-condition';
 import { laterOpponentsAtControllerBattlefield, opponentEnteredControllerBattlefield } from './battlefield-entry-order';
@@ -12182,6 +12183,13 @@ function cleanupOngoing(s: GameState): void {
     jointPower.sources = jointPower.sources.filter(id => active(s, id) &&
       card(s, id).controllerPlayerId === jointPower.controllerId && !!jointOtherAttackModifier(definition(s, id)));
     if (jointPower.sources.length === 0) delete physical.jointPlayPower;
+  }
+}
+function settleTametomoConditionalReveal(s: GameState): void {
+  for (const pl of s.players) {
+    if (pl.status === 'active' && shouldRevealTametomo(s, pl.id)) {
+      reveal(s, pl.id);
+    }
   }
 }
 function reveal(s: GameState, controllerId: string, options: { suppressTriggers?: boolean } = {}): void {
@@ -30672,6 +30680,7 @@ export function dispatchAbilityCommand(s: GameState, playerId: string, command: 
     dissolveTemporaryAttacks(copy);
     dissolveMolayClosedOuterLife(copy);
     closeEdisonBelowTwoMana(copy);
+    settleTametomoConditionalReveal(copy);
     if (resumesRoundEnd) cleanupOngoing(copy);
     drainBattleStart(copy);
     offerCarmillaBloodbathFromManaOverflow(copy, runtime(s).effectDefeats?.length ?? 0);

@@ -3,7 +3,7 @@
   "packId": "fd-playtest-v1",
   "summary": {
     "masters": 43,
-    "servants": 107,
+    "servants": 108,
     "events": 80,
     "blockingIssues": 0
   },
@@ -11629,6 +11629,71 @@
       ]
     },
     {
+      "entityId": "servant.tametomo",
+      "displayName": "源为朝",
+      "entityKind": "servant",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/源为朝.htm",
+      "imagePath": "chm-extract/图包/ScreenShot_2025-11-01_160505_162.png",
+      "imageIndex": 0,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
+      "entityId": "servant.tametomo.overview",
+      "displayName": "源为朝",
+      "entityKind": "servant_overview",
+      "capabilityStatus": "FULL",
+      "htmPath": "chm-extract/源为朝.htm",
+      "imagePath": "chm-extract/图包/ScreenShot_2025-11-01_160505_162.png",
+      "imageIndex": 0,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
+      "entityId": "servant.tametomo.skill.sc-tametomo-1",
+      "displayName": "迅捷射击",
+      "entityKind": "servant_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/源为朝.htm",
+      "imagePath": "chm-extract/图包/ScreenShot_2025-11-01_160510_299.png",
+      "imageIndex": 1,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
+      "entityId": "servant.tametomo.skill.sc-tametomo-2",
+      "displayName": "机械弓术",
+      "entityKind": "servant_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/源为朝.htm",
+      "imagePath": "chm-extract/图包/ScreenShot_2025-11-01_160521_354.png",
+      "imageIndex": 2,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
+      "entityId": "servant.tametomo.skill.sc-tametomo-3",
+      "displayName": "轰张·弓沉月",
+      "entityKind": "servant_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/源为朝.htm",
+      "imagePath": "chm-extract/图包/ScreenShot_2025-11-01_160516_258.png",
+      "imageIndex": 3,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
       "entityId": "servant.tesla",
       "displayName": "尼古拉·特斯拉",
       "entityKind": "servant",
@@ -17119,6 +17184,41 @@
       "code": "SOURCE_ASSET_UNVERIFIED",
       "message": "servant.suzuka.skill.sc-suzuka-3 source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-10-31_213233_669.png",
       "entityId": "servant.suzuka.skill.sc-suzuka-3",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "servant.tametomo source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-11-01_160505_162.png",
+      "entityId": "servant.tametomo",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "servant.tametomo.overview source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-11-01_160505_162.png",
+      "entityId": "servant.tametomo.overview",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "servant.tametomo.skill.sc-tametomo-1 source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-11-01_160510_299.png",
+      "entityId": "servant.tametomo.skill.sc-tametomo-1",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "servant.tametomo.skill.sc-tametomo-2 source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-11-01_160521_354.png",
+      "entityId": "servant.tametomo.skill.sc-tametomo-2",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "servant.tametomo.skill.sc-tametomo-3 source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-11-01_160516_258.png",
+      "entityId": "servant.tametomo.skill.sc-tametomo-3",
       "field": "source.imagePath",
       "blocking": false
     },
