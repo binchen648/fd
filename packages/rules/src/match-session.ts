@@ -7,6 +7,7 @@ import { restartBoundaries } from './ability/round-restart-provenance';
 import { projectTokiomiBurnOptions } from './ability/interpreter';
 import { PUBLIC_TOOL_TARGET, publicToolDecisionStage } from './ability/tokiomi-public-tools';
 import { armOpeningDeckMembership, finalizeOpeningDeckMembership, isOpeningDeckMembershipShape, validateOpeningDeckMembership } from './ability/opening-deck-members';
+import {observeCielRoundVpCredits} from './ability/ciel-doctrine';
 import { validatePlayerHabitProfile } from './ai/telemetry-types';
 import {
   COLOR_TOKEN_SITUATION_TARGET, decodeColorTokenEventTarget,
@@ -8708,6 +8709,9 @@ export class MatchSession {
           committedByField.set(field,items);
         }
       }).nextState);
+      const cielVpEventStart=this.state.abilityRuntime?.events.length??0;
+      observeCielRoundVpCredits(this.state);
+      this.publishAutomaticEvents(this.state,'scoring',cielVpEventStart);
       const freshScoringLogs = this.state.log.slice(scoringLogStart);
       this.recordBoardAwards(freshScoringLogs,specialByField,committedByField);
       if (grailScoringGains.length) {

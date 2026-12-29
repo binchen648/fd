@@ -158,11 +158,13 @@ function quote(ctx: Context, location: string | undefined, pick: Pick) {
   // Special declarations, payment variants and extra slots are not a two-card quote.
   if (!c || (c.controllerPlayerId ?? c.ownerPlayerId) !== ctx.self.id ||
       !['hand','skill'].includes(c.zone) || c.requiredAdditionalPlay || pick.declaredAttribute ||
-      Object.keys(pick).some(key => !['type','cardInstanceId','faceDown','slotKind'].includes(key))) return;
+      Object.keys(pick).some(key => !['type','cardInstanceId','faceDown','slotKind','cremationMode'].includes(key))) return;
   if (pick.faceDown) return { power: 0, mana: 0 };
   if (c.currentPower == null || c.currentManaCost == null || !Number.isFinite(c.currentPower) ||
       !Number.isFinite(c.currentManaCost) || c.currentManaCost < 0) return;
-  return { power: projectedAttackPower(ctx, c, location), mana: c.currentManaCost };
+  const cost=pick.cremationMode==='additional'?c.cremationAdditionalManaCost:c.currentManaCost;
+  if(cost===undefined||cost===null||!Number.isFinite(cost)||cost<0)return;
+  return { power: projectedAttackPower(ctx, c, location), mana: cost };
 }
 
 /** Compare confirmation with up to two optional ordinary hand attacks.
@@ -250,10 +252,12 @@ export function preferRegularBattlePlay(ctx: Context, actions: readonly LegalAct
   const staged = view.stagedAttacks?.find(s => s.playerId === self.id)?.cards ?? [];
   const remaining = plays.attackAllowance - plays.attacksDeclaredThisRound;
   // Extra allowance does not turn the opening pair into optional plays.
-  if (remaining > 2 && staged.length >= 2) {
+  const stagedCremation = staged.some(p => p.cremationMode === 'additional');
+  const offeredCremation = actions.some(a => a.type === 'stage_attack_card' && a.cremationMode === 'additional');
+  if (!stagedCremation && !offeredCremation && remaining > 2 && staged.length >= 2) {
     return field ? preferOptionalBasicAttack(ctx,field,actions,staged,remaining) : undefined;
   }
-  if (remaining < 1 || staged.length > remaining || staged.some(p => p.slotKind === 'additional')) return;
+  if (remaining < 1 || staged.filter(p => p.cremationMode !== 'additional').length > remaining || staged.some(p => p.slotKind === 'additional' && p.cremationMode !== 'additional')) return;
   // Append-only offers can appear beside ordinary follow-ups after the first
   // staging. They do not fill either ordinary slot and need a separate quote.
   const stages = actions.filter((a): a is StageAttackCardAction => a.type === 'stage_attack_card' &&
@@ -327,13 +331,26 @@ export function preferRegularBattlePlay(ctx: Context, actions: readonly LegalAct
         d.cardInstanceId === a.cardInstanceId && d.faceDown === Boolean(a.faceDown) &&
         d.playKind === 'attack' && d.destinationZone === 'attack_area')) assess(a, [a]);
     }
+    const ordinary=stages.filter(a=>a.cremationMode!=='additional');
+    const additional=stages.filter(a=>a.cremationMode==='additional');
     if (remaining === 1) {
-      for (const a of stages) if (!a.faceDown) assess(a,[a]);
-    } else for (const a of stages) for (const b of stages) {
-      if (a !== b && (!a.faceDown || !b.faceDown)) assess(a, [a, b]);
+      for (const a of ordinary) if (!a.faceDown) {
+        assess(a,[a]);for(const extra of additional)assess(extra,[a,extra]);
+      }
+    } else for (const a of ordinary) for (const b of ordinary) {
+      if (a !== b && (!a.faceDown || !b.faceDown)) {
+        assess(a,[a,b]);for(const extra of additional)assess(extra,[a,b,extra]);
+      }
     }
-  } else if (staged.length === 1 && remaining >= 2) {
-    for (const a of stages) assess(a, [...staged, a]);
+  } else if (staged.length===1) {
+    const ordinary=stages.filter(a=>a.cremationMode!=='additional');
+    if(stagedCremation) {
+      if(remaining===1)for(const a of ordinary)if(!a.faceDown)assess(a,[...staged,a]);
+      if(remaining>=2)for(const a of ordinary)for(const b of ordinary)if(a!==b&&(!a.faceDown||!b.faceDown))assess(a,[...staged,a,b]);
+    } else if(remaining>=2)for(const a of ordinary)assess(a,[...staged,a]);
+    else for(const a of stages.filter(a=>a.cremationMode==='additional'))assess(a,[...staged,a]);
+  } else if(staged.length===2) {
+    for(const a of stages.filter(a=>stagedCremation?remaining>=2&&a.cremationMode!=='additional':a.cremationMode==='additional'))assess(a,[...staged,a]);
   }
   const { conserve, score, cutoff } = portfolio;
   if (!conserve || !score) return;

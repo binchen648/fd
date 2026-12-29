@@ -1,3 +1,4 @@
+import {ensureCielRoundVpLedger,observeCielRoundVpCredits} from '../ability/ciel-doctrine';
 import type { SafeEvent } from '../ability/types';
 import type { GameState } from '../schema/game';
 import { akihaVictoryPointGain } from '../ability/akiha-red-vermilion';
@@ -34,6 +35,8 @@ export interface VictoryPointCommit {
   qualifyingPlayerIds?:string[];
   details?:Record<string,string|undefined>;
   emitZero?:boolean;
+  /** Scoring plans defer card effects until the returned state is actually adopted. */
+  deferCielRoundReceipt?:boolean;
 }
 
 /** Internal balance-only primitive; all external VP mutations must go through commitVictoryPoints. */
@@ -67,7 +70,7 @@ export const HASSAN_ROUND_VP='servant.hassan.skill.sc-hassan-np.double-win-vp';
 export function commitVictoryPoints(
   state:GameState, input:VictoryPointCommit, sink:SafeEvent[]|undefined=state.abilityRuntime?.events,
 ): VictoryPointProof & {event?:SafeEvent} {
-  const {playerId,after,semantic,gainPolicy='standard',eventType,details,emitZero,correctionCredit,...provenance}=input;
+  const {playerId,after,semantic,gainPolicy='standard',eventType,details,emitZero,correctionCredit,deferCielRoundReceipt,...provenance}=input;
   const player=state.players.find(entry=>entry.id===playerId);
   if (!player) throw new Error('UNKNOWN_VICTORY_POINT_PLAYER');
   let resolvedAfter=after;
@@ -79,13 +82,16 @@ export function commitVictoryPoints(
     resolvedAfter=player.vp+effectiveDelta;
   }
   const proof=setVictoryPoints(player,Math.max(0,resolvedAfter));
+  ensureCielRoundVpLedger(state);
   noteRoundVp(state,playerId,proof.delta,semantic,correctionCredit);
-  if (!sink || (!emitZero&&proof.delta===0)) return proof;
+  const settleReceipt=()=>{if(!deferCielRoundReceipt&&semantic!=='ability'&&semantic!=='correction'&&proof.delta>0)observeCielRoundVpCredits(state);};
+  if (!sink || (!emitZero&&proof.delta===0)) {settleReceipt();return proof;}
   const event:SafeEvent={
     ...provenance,type:eventType??(semantic==='ability'?'victory_points_adjusted':'victory_points_committed'),
     playerId,resource:'victory_points',...proof,
     details:{...details,vpSemantic:semantic},
   };
   sink.push(event);
+  settleReceipt();
   return {...proof,event};
 }

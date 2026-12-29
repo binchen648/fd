@@ -1,0 +1,618 @@
+{
+  "schemaVersion": "fd-card-authoring-v1",
+  "archiveType": "master_skill_card_archive",
+  "id": "master.ciel",
+  "name": "希耶尔",
+  "class": "Master",
+  "sourcePolicy": {
+    "phase3EvidenceCommit": "59f145434695d29bdd17e4cb3adc887e84182377",
+    "referenceMetadataCommit": "b2f9fa15fba07c63530bbf4612b03b8b704755f9",
+    "note": "Formal Ciel archive prepared from the independently hash-verified five original CHM faces. Original two-card rules-only archive is retained separately as historical evidence. Native overview powers are ability-only; printed Fire Burial remains a normal one-mana attack or explicit ascension-authorized three-mana additional choice."
+  },
+  "cards": [
+    {
+      "id": "master.ciel.skill.s1",
+      "name": "秘密的代行者",
+      "cardType": "master_skill",
+      "owner": {
+        "type": "master",
+        "id": "master.ciel"
+      },
+      "printedText": "秘密的代行者-你进行常规移动时无视交战状态，其他玩家进行常规移动时无视与你的交战状态。",
+      "cardFace": {
+        "typeLabel": "御主能力",
+        "attributes": []
+      },
+      "playTiming": {
+        "mode": "ability_only"
+      },
+      "playRequirements": [],
+      "source": {
+        "htmPath": "chm-extract/希耶尔.htm",
+        "imagePath": "apps/client/public/assets/fd/real/chm-used/masters/master-ciel/ScreenShot_2025-10-29_222822_116.png",
+        "imageIndex": 0,
+        "imageSha256": "cc087466c5648eb261ac93a3bc1e14e7516f1d4718ddb053886c4e5b2cfd7c32",
+        "reviewedAgainstImage": true,
+        "chmImagePath": "/图包/ScreenShot_2025-10-29_222822_116.png"
+      },
+      "abilities": [
+        {
+          "id": "ciel.secret-agent",
+          "kind": "passive",
+          "printedClause": "秘密的代行者-你进行常规移动时无视交战状态，其他玩家进行常规移动时无视与你的交战状态。",
+          "activation": {
+            "trigger": "while_active"
+          },
+          "conditions": [],
+          "targets": [],
+          "effects": [],
+          "cost": [],
+          "creates": [],
+          "ruleModifiers": [
+            {
+              "rule": "movement.ignoreEngagementPair",
+              "operation": "ignore",
+              "scope": {
+                "subject": "controller",
+                "mode": "normal_self_and_pair"
+              }
+            }
+          ],
+          "lifecycle": {
+            "duration": "while_card_active"
+          },
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        }
+      ]
+    },
+    {
+      "id": "master.ciel.skill.s1a",
+      "aliases": [
+        "s1a"
+      ],
+      "legacyId": "s1a",
+      "name": "埋葬机关的修女",
+      "cardType": "master_skill",
+      "owner": {
+        "type": "master",
+        "id": "master.ciel"
+      },
+      "printedText": "将【火葬式典】加入你的技能区。",
+      "cardFace": {
+        "typeLabel": "被动",
+        "attributes": []
+      },
+      "playTiming": {
+        "mode": "ability_only"
+      },
+      "playRequirements": [],
+      "abilities": [
+        {
+          "id": "s1a.game-start-skill-provisioning",
+          "kind": "forced_trigger",
+          "printedClause": "将【火葬式典】加入你的技能区。",
+          "activation": {
+            "trigger": "game_start"
+          },
+          "conditions": [],
+          "targets": [],
+          "cost": [],
+          "creates": [],
+          "ruleModifiers": [],
+          "lifecycle": {},
+          "responseWindow": {},
+          "limit": {},
+          "visibility": {},
+          "effects": [
+            {
+              "type": "provision_skill_cards",
+              "player": "controller",
+              "targetDefinitionIds": [
+                "master.ciel.skill.s2"
+              ]
+            }
+          ],
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        }
+      ],
+      "phase3Evidence": {
+        "f1Commit": "59f145434695d29bdd17e4cb3adc887e84182377",
+        "f1SourceReferences": [
+          {
+            "kind": "development-image",
+            "document": "Fate_Domination-开发版",
+            "category": "master",
+            "page": "images/masters/希耶尔.png",
+            "locator": "master.ciel/希耶尔"
+          },
+          {
+            "kind": "legacy",
+            "document": "legacy-content.json",
+            "locator": "master/master.ciel/s1a"
+          }
+        ],
+        "f1ClauseSources": [
+          {
+            "document": "src/content/generated/legacy-content.json",
+            "locator": "master.ciel.skill.s1a",
+            "sha256": "2cdf7e6bcc7876757898867a73658374247440ab0d78a6a21d2b8f34cf19d486"
+          }
+        ],
+        "sourceTextSha256": "2cdf7e6bcc7876757898867a73658374247440ab0d78a6a21d2b8f34cf19d486",
+        "referenceStaticMetadata": {
+          "commit": "b2f9fa15fba07c63530bbf4612b03b8b704755f9",
+          "legacySkillId": "s1a",
+          "cost": null,
+          "basePower": null,
+          "legacyRequirement": null,
+          "typeLabel": "被动"
+        },
+        "acceptedContracts": {
+          "gameStartSkillProvisioning": "P3-R41/FB2-15",
+          "nonPlayableMasterRuleArchive": "P3-R55/FB2-26"
+        }
+      },
+      "source": {
+        "htmPath": "chm-extract/希耶尔.htm",
+        "imagePath": "apps/client/public/assets/fd/real/chm-used/masters/master-ciel/ScreenShot_2025-10-29_222822_116.png",
+        "imageIndex": 0,
+        "imageSha256": "cc087466c5648eb261ac93a3bc1e14e7516f1d4718ddb053886c4e5b2cfd7c32",
+        "reviewedAgainstImage": true,
+        "chmImagePath": "/图包/ScreenShot_2025-10-29_222822_116.png"
+      }
+    },
+    {
+      "id": "master.ciel.skill.s2",
+      "aliases": [
+        "s2"
+      ],
+      "legacyId": "s2",
+      "name": "火葬式典",
+      "cardType": "master_skill",
+      "owner": {
+        "type": "master",
+        "id": "master.ciel"
+      },
+      "initialPlacement": "outside_game",
+      "printedText": "你拥有的魔力少于8点也可以打出此牌。\n驱魔-战斗阶段：若你赢得一场未进行争夺战的战斗，获得等于你地利位置数的战果。\n神职便利-战斗阶段：若你位于侦查，获得2点魔力。",
+      "cardFace": {
+        "typeLabel": "特殊",
+        "cost": 1,
+        "basePower": 4,
+        "attributes": [
+          "特殊"
+        ]
+      },
+      "playTiming": {
+        "phase": "action",
+        "window": "controller_play_card_window",
+        "role": "regular_attack"
+      },
+      "playRequirements": [
+        {
+          "type": "skill_zone_mana_at_least",
+          "value": 0
+        }
+      ],
+      "abilities": [
+        {
+          "id": "exorcism-uncontested-win",
+          "kind": "phase_action",
+          "printedClause": "驱魔-战斗阶段：若你赢得一场未进行争夺战的战斗，获得等于你地利位置数的战果",
+          "activation": {
+            "phase": "combat",
+            "opens": "controller_combat_action_window",
+            "requiresSourceState": "active"
+          },
+          "conditions": [],
+          "targets": [],
+          "cost": [],
+          "creates": [],
+          "ruleModifiers": [],
+          "lifecycle": {},
+          "responseWindow": {},
+          "limit": {},
+          "visibility": {},
+          "effects": [],
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        },
+        {
+          "id": "exorcism-uncontested-win.settle",
+          "kind": "forced_trigger",
+          "printedClause": "驱魔-战斗阶段：若你赢得一场未进行争夺战的战斗，获得等于你地利位置数的战果",
+          "activation": {
+            "trigger": "after_controller_wins_battle",
+            "requiresSourceState": "active"
+          },
+          "conditions": [
+            {
+              "type": "source_phase_ability_used_this_round",
+              "abilityId": "exorcism-uncontested-win"
+            },
+            {
+              "type": "controller_alone_at_battlefield"
+            }
+          ],
+          "targets": [],
+          "cost": [],
+          "creates": [],
+          "ruleModifiers": [],
+          "lifecycle": {},
+          "responseWindow": {},
+          "limit": {},
+          "visibility": {},
+          "effects": [
+            {
+              "type": "adjust_victory_points",
+              "player": "controller",
+              "amount": {
+                "var": "controller.deployment_bonus"
+              }
+            }
+          ],
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        },
+        {
+          "id": "clerical-convenience",
+          "kind": "phase_action",
+          "printedClause": "神职便利-战斗阶段：若你位于侦查，获得2点魔力",
+          "activation": {
+            "phase": "combat",
+            "opens": "controller_combat_action_window",
+            "requiresSourceState": "active"
+          },
+          "conditions": [
+            {
+              "type": "controller_at_location_kind",
+              "locationKind": "侦查"
+            }
+          ],
+          "targets": [],
+          "cost": [],
+          "creates": [],
+          "ruleModifiers": [],
+          "lifecycle": {},
+          "responseWindow": {},
+          "limit": {},
+          "visibility": {},
+          "effects": [
+            {
+              "type": "adjust_mana",
+              "player": "controller",
+              "amount": 2
+            }
+          ],
+          "execution": {
+            "mode": "automatic"
+          }
+        }
+      ],
+      "phase3Evidence": {
+        "f1Commit": "59f145434695d29bdd17e4cb3adc887e84182377",
+        "f1SourceReferences": [
+          {
+            "kind": "development-image",
+            "document": "Fate_Domination-开发版",
+            "category": "master",
+            "page": "images/masters/希耶尔.png",
+            "locator": "master.ciel/希耶尔"
+          },
+          {
+            "kind": "legacy",
+            "document": "legacy-content.json",
+            "locator": "master/master.ciel/s2"
+          }
+        ],
+        "f1ClauseSources": [
+          {
+            "document": "src/content/authoring/cards.json",
+            "locator": "skillCards[11].abilities[0].printedClause",
+            "sha256": "232427277ebaef014071cc298108bdae588937e0a1cad95e09bfeb2be825f676"
+          },
+          {
+            "document": "src/content/authoring/cards.json",
+            "locator": "skillCards[11].abilities[1].printedClause",
+            "sha256": "aa9c706b41223a3a1ce19a89093bf5f533af1ae483ce352319e94a7081869b57"
+          }
+        ],
+        "referenceStaticMetadata": {
+          "commit": "b2f9fa15fba07c63530bbf4612b03b8b704755f9",
+          "legacySkillId": "s2",
+          "cost": 1,
+          "basePower": 4,
+          "legacyRequirement": 0,
+          "typeLabel": "特殊"
+        },
+        "acceptedContracts": {
+          "outsideGameInitialPlacement": "P3-R43/FB2-18",
+          "masterSupportOnlyRegistration": "P3-R44/FB2-19",
+          "terrainDeploymentBonusMetric": "P3-R46/FB2-21"
+        }
+      },
+      "source": {
+        "htmPath": "chm-extract/希耶尔.htm",
+        "imagePath": "apps/client/public/assets/fd/real/chm-used/masters/master-ciel/ScreenShot_2025-10-29_222826_787.png",
+        "imageIndex": 1,
+        "imageSha256": "9dec1184d0d74191403a703f51a357adbf94fc04fed6793affe1c904eb667cf8",
+        "reviewedAgainstImage": true,
+        "chmImagePath": "/图包/ScreenShot_2025-10-29_222826_787.png"
+      }
+    },
+    {
+      "id": "master.ciel.skill.s1b",
+      "name": "外典",
+      "cardType": "master_skill",
+      "owner": {
+        "type": "master",
+        "id": "master.ciel"
+      },
+      "printedText": "外典-当一名对手于一回合内获得7点及以上的战果时，令【第七圣典】加入或返回你的技能区。",
+      "cardFace": {
+        "typeLabel": "御主能力",
+        "attributes": []
+      },
+      "playTiming": {
+        "mode": "ability_only"
+      },
+      "playRequirements": [],
+      "abilities": [
+        {
+          "id": "ciel.s1b.scripture-return",
+          "kind": "passive",
+          "printedClause": "外典-当一名对手于一回合内获得7点及以上的战果时，令【第七圣典】加入或返回你的技能区。",
+          "activation": {
+            "trigger": "while_active"
+          },
+          "conditions": [],
+          "targets": [],
+          "cost": [],
+          "effects": [
+            {
+              "type": "ciel_return_scripture_on_opponent_round_vp",
+              "threshold": 7,
+              "definitionId": "master.ciel.skill.s3"
+            }
+          ],
+          "creates": [],
+          "ruleModifiers": [],
+          "lifecycle": {},
+          "responseWindow": {},
+          "limit": {},
+          "visibility": {},
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        }
+      ],
+      "source": {
+        "htmPath": "chm-extract/希耶尔.htm",
+        "imagePath": "apps/client/public/assets/fd/real/chm-used/masters/master-ciel/ScreenShot_2025-10-29_222822_116.png",
+        "imageIndex": 0,
+        "imageSha256": "cc087466c5648eb261ac93a3bc1e14e7516f1d4718ddb053886c4e5b2cfd7c32",
+        "reviewedAgainstImage": true,
+        "chmImagePath": "/图包/ScreenShot_2025-10-29_222822_116.png"
+      }
+    },
+    {
+      "id": "master.ciel.skill.s3",
+      "name": "第七圣典",
+      "cardType": "master_skill",
+      "owner": {
+        "type": "master",
+        "id": "master.ciel"
+      },
+      "printedText": "<每局游戏限一次>\n粉碎灵魂-战斗阶段：你的交战对手若未控制【幸运】，其下回合无法从局势牌获得魔力和威力加成。",
+      "cardFace": {
+        "typeLabel": "力量",
+        "cost": 3,
+        "basePower": 7,
+        "attributes": [
+          "力量"
+        ]
+      },
+      "playTiming": {
+        "phase": "action",
+        "window": "controller_play_card_window",
+        "role": "regular_attack"
+      },
+      "playRequirements": [
+        {
+          "type": "skill_zone_mana_at_least",
+          "value": 8
+        }
+      ],
+      "abilities": [
+        {
+          "id": "ciel.s3.once-per-game",
+          "kind": "passive",
+          "printedClause": "<每局游戏限一次>",
+          "activation": {
+            "trigger": "when_play_requirements_checked"
+          },
+          "conditions": [],
+          "targets": [],
+          "cost": [],
+          "effects": [],
+          "creates": [],
+          "ruleModifiers": [],
+          "lifecycle": {},
+          "responseWindow": {},
+          "limit": {
+            "type": "per_game",
+            "uses": 1,
+            "scope": "this_card"
+          },
+          "visibility": {},
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        },
+        {
+          "id": "ciel.soul-crush",
+          "kind": "phase_action",
+          "printedClause": "粉碎灵魂-战斗阶段：你的交战对手若未控制【幸运】，其下回合无法从局势牌获得魔力和威力加成。",
+          "activation": {
+            "phase": "combat",
+            "opens": "controller_combat_action_window",
+            "requiresSourceState": "active"
+          },
+          "conditions": [],
+          "targets": [],
+          "cost": [],
+          "effects": [
+            {
+              "type": "suppress_situation_benefits_next_round"
+            }
+          ],
+          "creates": [],
+          "ruleModifiers": [],
+          "lifecycle": {},
+          "responseWindow": {},
+          "limit": {
+            "type": "per_round",
+            "uses": 1,
+            "scope": "this_card"
+          },
+          "visibility": {},
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        }
+      ],
+      "source": {
+        "htmPath": "chm-extract/希耶尔.htm",
+        "imagePath": "apps/client/public/assets/fd/real/chm-used/masters/master-ciel/ScreenShot_2025-10-29_222831_843.png",
+        "imageIndex": 2,
+        "imageSha256": "5bfe0fc1ac87b66f64c72266dd48f12871cf674b410b53a90bf468af8d80b089",
+        "reviewedAgainstImage": true,
+        "chmImagePath": "/图包/ScreenShot_2025-10-29_222831_843.png"
+      },
+      "initialPlacement": "outside_game"
+    },
+    {
+      "id": "master.ciel.skill.ascension",
+      "name": "第七圣典·形态展开",
+      "cardType": "master_skill",
+      "owner": {
+        "type": "master",
+        "id": "master.ciel"
+      },
+      "printedText": "你的力量攻击获得+4威力和粉碎灵魂。（战斗阶段：你的交战对手若未控制【幸运】，其下回合无法从局势牌获得魔力和威力加成。）\n若你拥有8点及以上的魔力，你可以令【火葬式典】+2魔力消耗将其追加打出。",
+      "cardFace": {
+        "typeLabel": "御主能力",
+        "attributes": []
+      },
+      "playTiming": {
+        "mode": "ability_only"
+      },
+      "playRequirements": [],
+      "abilities": [
+        {
+          "id": "ciel.ascension.strength-traits",
+          "kind": "passive",
+          "printedClause": "你的力量攻击获得+4威力和粉碎灵魂。（战斗阶段：你的交战对手若未控制【幸运】，其下回合无法从局势牌获得魔力和威力加成。）",
+          "activation": {
+            "trigger": "while_active"
+          },
+          "conditions": [],
+          "targets": [],
+          "cost": [],
+          "effects": [
+            {
+              "type": "grant_ciel_strength_attack_traits"
+            }
+          ],
+          "creates": [],
+          "ruleModifiers": [],
+          "lifecycle": {},
+          "responseWindow": {},
+          "limit": {},
+          "visibility": {},
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        },
+        {
+          "id": "ciel.ascension.additional-cremation",
+          "kind": "passive",
+          "printedClause": "若你拥有8点及以上的魔力，你可以令【火葬式典】+2魔力消耗将其追加打出。",
+          "activation": {
+            "trigger": "while_active"
+          },
+          "conditions": [],
+          "targets": [],
+          "cost": [],
+          "effects": [
+            {
+              "type": "grant_ciel_additional_cremation",
+              "minimumMana": 8,
+              "extraManaCost": 2,
+              "definitionId": "master.ciel.skill.s2"
+            }
+          ],
+          "creates": [],
+          "ruleModifiers": [],
+          "lifecycle": {},
+          "responseWindow": {},
+          "limit": {},
+          "visibility": {},
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        }
+      ],
+      "source": {
+        "htmPath": "chm-extract/希耶尔.htm",
+        "imagePath": "apps/client/public/assets/fd/real/chm-used/masters/master-ciel/ScreenShot_2025-10-29_222841_684.png",
+        "imageIndex": 4,
+        "imageSha256": "7d16afb91b5619b508ee822fab9bd9186089d67e29589f32f0524a1e1fc6baec",
+        "reviewedAgainstImage": true,
+        "chmImagePath": "/图包/ScreenShot_2025-10-29_222841_684.png"
+      },
+      "initialPlacement": "outside_game"
+    }
+  ],
+  "publicInformation": {
+    "type": "master_package",
+    "initialMana": 4
+  },
+  "source": {
+    "htmPath": "chm-extract/希耶尔.htm",
+    "imagePath": "apps/client/public/assets/fd/real/chm-used/masters/master-ciel/ScreenShot_2025-10-29_222822_116.png",
+    "imageIndex": 0,
+    "imageSha256": "cc087466c5648eb261ac93a3bc1e14e7516f1d4718ddb053886c4e5b2cfd7c32",
+    "reviewedAgainstImage": true,
+    "chmImagePath": "/图包/ScreenShot_2025-10-29_222822_116.png"
+  },
+  "sources": [
+    {
+      "htmPath": "chm-extract/希耶尔.htm",
+      "overviewImage": "apps/client/public/assets/fd/real/chm-used/masters/master-ciel/ScreenShot_2025-10-29_222822_116.png",
+      "overviewImageSha256": "cc087466c5648eb261ac93a3bc1e14e7516f1d4718ddb053886c4e5b2cfd7c32",
+      "imageOrder": [
+        "apps/client/public/assets/fd/real/chm-used/masters/master-ciel/ScreenShot_2025-10-29_222822_116.png",
+        "apps/client/public/assets/fd/real/chm-used/masters/master-ciel/ScreenShot_2025-10-29_222826_787.png",
+        "apps/client/public/assets/fd/real/chm-used/masters/master-ciel/ScreenShot_2025-10-29_222831_843.png",
+        "apps/client/public/assets/fd/real/chm-used/masters/master-ciel/ScreenShot_2025-10-29_222836_300.png",
+        "apps/client/public/assets/fd/real/chm-used/masters/master-ciel/ScreenShot_2025-10-29_222841_684.png"
+      ]
+    }
+  ]
+}

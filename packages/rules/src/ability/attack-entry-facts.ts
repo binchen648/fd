@@ -386,3 +386,7 @@ export function hasFrankFormalPlayReceipt(s:GameState,sourceId:string,definition
     e.playerId===actor&&e.cardInstanceId===sourceId&&e.sourceCardId===sourceId&&e.triggerEventId===triggerEventId&&
     !!e.details&&exactKeys(e.details,['definitionId','attackPlayIndex'])&&e.details.definitionId===definitionId&&indexValue(e.details.attackPlayIndex)!==undefined&&isFrankFormalAttackSource(s,sourceId,actor,round,r.events.indexOf(e))&&doHasProcessedEvent(r.processedEvents,committedAttackProofKey(e))).length===1;
 }
+/** A player's requested play mode, not a card's current rules or audience state. */
+export function isFaceDownPlayIntent(intent:{faceDown?:boolean}):boolean {
+  return intent.faceDown===true;
+}

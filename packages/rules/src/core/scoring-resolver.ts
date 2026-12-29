@@ -85,7 +85,7 @@ export function applyOccupiedLocationRewards(state: GameState): ResolverResult {
       const fact = commitVictoryPoints(workingState, {
         playerId: player.id,
         after: player.vp + amount,
-        semantic: 'score',
+        semantic: 'score', deferCielRoundReceipt:true,
         gainPolicy: 'battle_adjusted',
       }, undefined);
       if (fact.delta !== 0) {
@@ -104,7 +104,7 @@ export function applyOccupiedLocationRewards(state: GameState): ResolverResult {
       const fact = commitVictoryPoints(workingState, {
         playerId: player.id,
         after: player.vp + awarded,
-        semantic: 'score',
+        semantic: 'score', deferCielRoundReceipt:true,
         gainPolicy: 'battle_adjusted',
       }, undefined);
       if (fact.delta !== 0) {
@@ -251,7 +251,7 @@ export function applyBattleScoring(
       if (!blockBaseVp && winnerPlayerIds.includes(player.id)) {
         const reward = inThisBattle(result.vpReward * battleWinVpMultiplier(state, player.id,deferRoundAward));
         const {delta:paid,before,after}=commitVictoryPoints(workingState,{
-          playerId:player.id,after:nextPlayer.vp+reward,semantic:'score',gainPolicy:'battle_adjusted',
+          playerId:player.id,after:nextPlayer.vp+reward,semantic:'score',gainPolicy:'battle_adjusted',deferCielRoundReceipt:true,
         },undefined);
         vpDelta+=paid;
         const reason={source:'battle_vp' as const,value:paid,label:`${result.battlefieldId}.vp`};
@@ -268,7 +268,7 @@ export function applyBattleScoring(
 
         const delta = inThisBattle(vpAdjustment.delta * ((vpAdjustment.label===SLEEP_EVENT_AWARD||(vpAdjustment.source==='battle_vp' && vpAdjustment.label===result.battlefieldId+'.vp'))?battleWinVpMultiplier(state,player.id,deferRoundAward):1));
         const {delta:paid,before,after}=commitVictoryPoints(workingState,{
-          playerId:player.id,after:nextPlayer.vp+delta,semantic:'score',gainPolicy:'battle_adjusted',
+          playerId:player.id,after:nextPlayer.vp+delta,semantic:'score',gainPolicy:'battle_adjusted',deferCielRoundReceipt:true,
         },undefined);
         vpDelta+=paid;
         const reason={source:vpAdjustment.source,value:paid,label:vpAdjustment.label};

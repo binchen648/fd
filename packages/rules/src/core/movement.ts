@@ -6,6 +6,7 @@ import { effectiveMovementMap, printedMovementArrow } from '../ability/fujino-mo
 import { effectiveLocationRestrictionBlocksMovement } from '../ability/effective-location-restriction-capability';
 import {boundOpponentRoundMovementLocked} from "../ability/definition-resource-binding-capability";
 import { workshopActive } from '../ability/taiga-stamps';
+import { cielNormalEngagementOwner } from '../ability/ciel-normal-movement';
 import { commitAmakusaMana, quoteAmakusaMana, type AmakusaManaQuote } from '../ability/amakusa-mana-payment';
 import { debitAmakusaVoluntaryEntry, quoteAmakusaVoluntaryEntry } from '../ability/amakusa-voluntary-entry';
 import {groupLocation,groupedAt} from '../ability/moon-merge';
@@ -313,6 +314,9 @@ function isPlayerEngaged(state: GameState, playerId: string): boolean {
     return false;
   }
 
+  const cielOwner=cielNormalEngagementOwner(state);
+  if(cielOwner===playerId)return false;
+
   if (state.ruleOverrides?.engagedPlayerIds?.includes(playerId)) {
     return true;
   }
@@ -330,7 +334,7 @@ function isPlayerEngaged(state: GameState, playerId: string): boolean {
 
   return state.players.some(
     (entry) =>
-      entry.id !== playerId &&
+      entry.id !== playerId && entry.id !== cielOwner &&
       entry.status === "active" &&
       (groupedAt(state, entry.locationId, field) || groupedAt(state, alicePhantom(state,entry.id)?.location, field)),
   );
