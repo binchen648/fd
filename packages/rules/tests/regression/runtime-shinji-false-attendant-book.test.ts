@@ -2,6 +2,7 @@ import { expect, it } from 'vitest';
 import { hasSakuraCorruptedChalice } from '../../src/ability/sakura-master';
 import { advanceAbilityPhase, initializeActionTurns } from '../../src/ability/interpreter';
 import { restoreMatchSession } from '../../src/match-session';
+import { targetNativeLateServant } from '../acceptance/late-servant-seed';
 import { activate, createPostOpeningSession, dispatch, humans, player, referenceSevenServants, rejectAtomically } from '../acceptance/seven-roster-test-helpers';
 
 const auth = (key: string) => ({ persistenceSecret:'book-fixture-proof', persistenceScope:'book-fixture:' + key });
@@ -107,11 +108,11 @@ it('native Sakura seat and native last seal defer exactly one private unused-ser
 });
 
 it('a naturally drawn late Shakespeare unlocks Grail Core through his new native skill', () => {
-  // Seed 84 is a real late draw from the expanded formal unused-servant pool.
-  // The previous seed 33 selected Diarmuid once Hercules entered the pool.
-  const session = setup(84, 'late-shakespeare');
-  submitLastSeal(session);
-  lockIn(session);
+  const session = targetNativeLateServant('servant.shakespeare',84,seed=>{
+    const session = setup(seed, 'late-shakespeare');
+    submitLastSeal(session);
+    return session;
+  },lockIn);
   const owner = player(session,'p1');
   expect(owner.servantCardId).toBe('servant.shakespeare');
   const source = session.state.cards.find(c => c.definitionId === 'servant.shakespeare.skill.sc-shakespeare-2' &&
