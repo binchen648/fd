@@ -71,3 +71,22 @@ it('freezes the reviewed exact predicate inventory of rules ability/core product
   const baseline:Entry[]=JSON.parse(readFileSync(baselineUrl,'utf8'));
   expect(compare(scanRuntime(root),baseline)).toEqual([]);
 });
+it('enforces unified movement-lock gate inside isMovementEdgeForbidden and its co-sourced movement entries', () => {
+  const src = readFileSync(new URL('../../src/ability/interpreter.ts', import.meta.url), 'utf8');
+  const edgeFn = src.match(/function isMovementEdgeForbidden\([\s\S]*?\n\}/)?.[0] ?? '';
+  expect(
+    edgeFn,
+    '位置：packages/rules/src/ability/interpreter.ts / isMovementEdgeForbidden\n原因：漏查 lockedBattlefieldIdsForMovement 会导致拉人与效果移动绕过大神殿、Kitsy Land 等移动锁\n替代：在 isMovementEdgeForbidden 内统一拦截 lockedBattlefieldIdsForMovement(s, playerId)',
+  ).toContain('lockedBattlefieldIdsForMovement(s, playerId)');
+  for (const [label, pattern] of [
+    ['canMoveEncounteredOpponent', /function canMoveEncounteredOpponent\([\s\S]*?\n\}/],
+    ["case 'exchange_if_higher_current_power'", /case 'exchange_if_higher_current_power':[\s\S]*?if\(plan\.kind!=='exchange'\)return;/],
+    ["case 'move_player'", /case 'move_player':[\s\S]*?reject\('movement_locked'/],
+  ] as const) {
+    const block = src.match(pattern)?.[0] ?? '';
+    expect(
+      block,
+      `位置：packages/rules/src/ability/interpreter.ts / ${label}\n原因：仅检查 movementLockAt 会绕过大神殿、Kitsy Land 及边移动禁令\n替代：同步通过共享入口 isMovementEdgeForbidden(s, playerId, from, to) 校验`,
+    ).toContain('isMovementEdgeForbidden(');
+  }
+});

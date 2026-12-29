@@ -4322,6 +4322,10 @@ function lockedBattlefieldIdsForMovement(s: GameState, playerId: string): Set<st
 }
 function isMovementEdgeForbidden(s: GameState, playerId: string, from: string | undefined, to: string | undefined): boolean {
   if (!from || !to) return false;
+  if (from !== to) {
+    const locked = lockedBattlefieldIdsForMovement(s, playerId);
+    if (locked.has(from) || locked.has(to)) return true;
+  }
   if(from!==to&&!groupedAt(s,from as LocationId,to as LocationId)&&neutralEventVortexLocksExit(s,from as LocationId,playerId))return true;
   const entryFee=neutralIntimidationEntryFee(s,playerId,from,to);
   if(entryFee>0&&(s.players.find(p=>p.id===playerId)?.mana??-1)<entryFee)return true;
@@ -13840,7 +13844,7 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
       if(!position)return;
       const powers=projectCurrentPlayerPowers(s,[p.id,id]),plan=planHigherPowerExchange(s.players,p.id,id,pid=>powers[pid],leg=>
         !movementLockedByPersistentRule(s,leg.playerId)&&!rulerSealMovementLocked(s,leg.playerId)&&!movementLockAt(s,leg.from,leg.playerId).blocksExit&&
-        !movementLockAt(s,leg.to,leg.playerId).blocksEntry&&!isClosedBattlefield(s,leg.to)&&!ishtarClaim(s,leg.playerId)&&
+        !movementLockAt(s,leg.to,leg.playerId).blocksEntry&&!isMovementEdgeForbidden(s,leg.playerId,leg.from,leg.to)&&!isClosedBattlefield(s,leg.to)&&!ishtarClaim(s,leg.playerId)&&
         // This atomic two-resident exchange adds no occupant to either destination.
         canOccupyLocation({map:s.map,config:s.locationConfig,locationId:leg.to,movingPlayerId:leg.playerId,
           occupyingPlayerIds:s.players.filter(x=>x.id!==p.id&&x.id!==id&&x.status==='active'&&x.locationId===leg.to).map(x=>x.id),...(s.ruleOverrides?{ruleOverrides:s.ruleOverrides}:{})}) &&
