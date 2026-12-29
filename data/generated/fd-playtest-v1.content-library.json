@@ -50964,24 +50964,17 @@
                   "op": "multiply",
                   "args": [
                     {
-                      "op": "add",
-                      "args": [
+                      "op": "count_cards",
+                      "zone": "discard",
+                      "owner": "controller",
+                      "constraints": [
                         {
-                          "op": "count_cards",
-                          "zone": "discard",
-                          "owner": "controller",
-                          "constraints": [
+                          "type": "or",
+                          "conditions": [
                             {
                               "type": "has_card_id",
                               "cardId": "card.luck"
-                            }
-                          ]
-                        },
-                        {
-                          "op": "count_cards",
-                          "zone": "discard",
-                          "owner": "controller",
-                          "constraints": [
+                            },
                             {
                               "type": "has_card_id",
                               "cardId": "basic.luck"
@@ -116225,11 +116218,11 @@
       "master.ciel": "master.ciel.command-spell",
       "master.roche": "master.roche.command-spell"
     },
-    "definitionHash": "b71f6d2d924b3af540079526d7f5e2b36274aa3a08d1be11ee0a31cb9cd3c3a9",
+    "definitionHash": "f4dc1d88cc883891da52bfd30e9e1e2804de21d7e752e5b0b1eb8b25053cd37a",
     "contentIdentity": {
       "packId": "fd-playtest-v1",
       "version": 1,
-      "definitionHash": "b71f6d2d924b3af540079526d7f5e2b36274aa3a08d1be11ee0a31cb9cd3c3a9"
+      "definitionHash": "f4dc1d88cc883891da52bfd30e9e1e2804de21d7e752e5b0b1eb8b25053cd37a"
     },
     "sourceMap": {
       "master.kayneth.skill.double-master": {
