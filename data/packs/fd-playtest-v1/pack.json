@@ -114,7 +114,8 @@
     "batch5-evidence/servant.ushiwakamaru.candidate.json",
     "data/authoring/servants/servant.bb.json",
     "data/authoring/servants/servant.herc.playtest.json",
-    "data/authoring/servants/servant.frank.playtest.json"
+    "data/authoring/servants/servant.frank.playtest.json",
+    "data/authoring/servants/servant.romulus.playtest.json"
   ],
   "authoringMasterFiles": [
     "data/authoring/masters/master.kayneth.json",

@@ -1,5 +1,6 @@
 import { recordTwelveLaborsAttackRetention, recordTwelveLaborsAttackExit } from './ability/attack-entry-facts';
 import { recordTwelveLaborsZoneLifecycle } from './ability/twelve-labors';
+import { ROMULUS_DISARM, ROMULUS_ROME, validRomulusStatusRow, validRomulusLedger } from './ability/romulus-state';
 import { effectiveBattleEventPoolVp, eventManaRewardComponentAmount, fairyRoundTableVpComponentAmount } from './ability/event-reward-component-bonus';
 import { hasCommittedXReceiptEvidence, validCommittedPrintedXHistory, hasFrankFormalReceiptEvidence, validFrankFormalPlayHistory } from './ability/attack-entry-facts';
 import { isTokiomiBurnRemovalDecision } from './ability/tokiomi-burn';
@@ -2039,7 +2040,9 @@ function isRestoreGameState(value: unknown, packKind: MatchSessionRestorePackKin
   };
   // Validate targeted named status rows without changing older location-status snapshots.
   if (value.activeStatuses !== undefined && (!Array.isArray(value.activeStatuses) ||
-      value.activeStatuses.some(row => isRestoreRecord(row) && row.targetPlayerId !== undefined &&
+      value.activeStatuses.some(row => isRestoreRecord(row) &&
+        (row.id === ROMULUS_DISARM || row.id === ROMULUS_ROME ?
+          !validRomulusStatusRow(value as unknown as GameState,row) : row.targetPlayerId !== undefined &&
         (row.id !== 'poisoned' || !playerIds.has(String(row.targetPlayerId)) ||
          !playerIds.has(String(row.sourceControllerId)) || typeof row.targetPlayerId !== 'string' ||
          typeof row.sourceControllerId !== 'string' || typeof row.sourceCardId !== 'string' ||
@@ -2047,7 +2050,7 @@ function isRestoreGameState(value: unknown, packKind: MatchSessionRestorePackKin
          typeof row.sourceAbilityId !== 'string' || row.stacks !== 1 ||
          !isRestoreSafeInteger(row.appliedRound, 1) || Number(row.appliedRound) > Number(round.roundNumber) ||
          row.startsAtRound !== row.appliedRound || !isRestoreSafeInteger(row.expiresAtRound, 1) ||
-         ![1,2].includes(Number(row.expiresAtRound) - Number(row.appliedRound)))))) return false;
+         ![1,2].includes(Number(row.expiresAtRound) - Number(row.appliedRound))))))) return false;
   const seats = new Set(players.map((player) => player.seat as number));
   const map = value.map as Record<string, unknown>;
   if (playerIds.size !== players.length || seats.size !== players.length || map.playerCount !== players.length ||
@@ -2604,6 +2607,36 @@ function isRestoreDeferredBattleProvenance(
       previous=ordinal;
     }
   }
+  // Roman identity is permanent, but each grant must correspond to the exact historical
+  // result that the original S2 controller won and the recipient actually lost.
+  if(!validRomulusLedger(state))return false;
+  const romulusRows = (state as unknown as {activeStatuses?:unknown[]}).activeStatuses??[];
+  const romanTargets = new Set<string>();
+  for(const value of romulusRows) {
+    if(!isRestoreRecord(value)||value.id!==ROMULUS_ROME)continue;
+    if(!validRomulusStatusRow(state,value)||romanTargets.has(String(value.targetPlayerId))) return false;
+    romanTargets.add(String(value.targetPlayerId));
+    const event=String(value.sourceEventId),suffix=':result:win:'+String(value.sourceControllerId);
+    const prefix='battle-phase:'+String(value.appliedRound)+':battle:';
+    if(!event.startsWith(prefix)||!event.endsWith(suffix)) return false;
+    const body=event.slice(prefix.length,-suffix.length), split=body.lastIndexOf(':');
+    const field=body.slice(0,split),ordinalText=body.slice(split+1);
+    if(split<=0||!/^[1-9]\d*$/.test(ordinalText))return false;
+    const ordinal=Number(ordinalText),battle=Number.isSafeInteger(ordinal)?battleHistory[ordinal-1]:undefined;
+    const resultId=event.slice(0,-(':win:'+String(value.sourceControllerId)).length);
+    const completed=logs.some(log=>log.type==='battle_result_event_dispatched'&&log.round===value.appliedRound&&
+      log.message===resultId&&log.payload?.resultId===resultId);
+    // The canonical serial root is not logged as dispatched until its last
+    // child settles. A grant already executed by its win child stays valid in
+    // that exact pending root, whose cursor and queue are validated here too.
+    const pendingGrant=value.appliedRound===state.round.roundNumber&&
+      runtime.pendingPostScoringCursor?.rootId===resultId&&
+      runtime.pendingPostBattleEvents?.[0]?.type==='after_battle_result_determined'&&
+      runtime.pendingPostBattleEvents[0].id===resultId&&runtime.processedEvents.includes(event);
+    if(!battle||battle.battlefieldId!==field||!battle.winnerPlayerIds.includes(String(value.sourceControllerId))||
+        !restoreBattleLoserIds(battle).includes(String(value.targetPlayerId))||(!completed&&!pendingGrant))return false;
+  }
+
   // Restore provenance is read-only: adding an empty modeState would change the signed lineage.
   const storedMode = (state as GameState & { modeState?: Record<string,unknown> }).modeState;
   if (storedMode?.saberExcaliburVictory !== undefined) {
