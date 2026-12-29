@@ -269,7 +269,8 @@ it('Benkei S3 never copies master card ability_only skills, while still allowing
   const alchemist = s.cards.find(c => c.controllerPlayerId === kayneth.id && c.definitionId === 'master.kayneth.skill.alchemist')!;
   expect(isCopyableSkill(s.abilityRuntime!.pack.cards['master.kayneth.skill.alchemist'])).toBe(false);
   expect(isCopyableSkill(s.abilityRuntime!.pack.cards['servant.ozymandias.skill.sc-ozymandias-1'])).toBe(true);
-  expect(isCopyableSkill(s.abilityRuntime!.pack.cards['master.ciel.skill.s1a'])).toBe(true);
+  expect(isCopyableSkill(s.abilityRuntime!.pack.cards['master.ciel.skill.s1a'])).toBe(false);
+  expect(isCopyableSkill(s.abilityRuntime!.pack.cards['master.ciel.skill.s2'])).toBe(true);
 
   actionTurn(kayneth);
   act(kayneth)({ type: 'activate_ability', cardInstanceId: alchemist.instanceId, abilityId: 'alchemist.draw-volumen' });

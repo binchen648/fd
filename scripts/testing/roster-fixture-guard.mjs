@@ -10,6 +10,10 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 const HELPER = 'packages/rules/tests/acceptance/seven-roster-test-helpers.ts';
 const BASELINE = 'scripts/tests/roster-fixture-guard-baseline.json';
+const catalogHelper='createProductionServantArtCatalogSessions';
+const catalogFile='apps/client/src/state/fd-production-servant-art.test.ts';
+const catalogScope='production servant art identity / carries exact mapped images through actual Session projections for all selectable servants';
+const catalogConstructor="createMatchSession ( { humanPlayerId : 'p1' , startingMasterIds : [ 'master.sieg' , 'master.gatou' , 'master.dan' , 'master.olga-marie' , 'master.alice' , 'master.amakusa' , 'master.fiore' ] , startingServantIds : group , preserveRosterOrder : true , seed : 20261130 } )";
 const constructors = new Set(['createMatchSession', 'createMatchRoom']);
 const incompleteOpening = new Set(['afterKiritsuguSetup', 'afterRoomKiritsuguSetup']);
 const helperFunctions = new Set(['createPostOpeningSession', 'createRandomRosterSession', 'createHistoricalFixtureSession','createScenarioSession','createIntentionalRandomSession']);
@@ -69,8 +73,10 @@ function isSharedImplementation(file, node, target) {
   // Only these exact shared implementations construct default or deliberately random fixtures.
   if (file !== HELPER) return false;
   for (let p = node.parent; p; p = p.parent)
-    if (ts.isFunctionDeclaration(p) && p.name) return target === 'createMatchSession'
-      ? helperFunctions.has(p.name.text) : target === 'createMatchRoom' && ['draftOfferingMaster','createScenarioRoom','createIntentionalRandomRoom'].includes(p.name.text);
+    if (ts.isFunctionDeclaration(p) && p.name) {
+      if (p.name.text===catalogHelper) return target==='createMatchSession' && !!p.asteriskToken && p.parameters.length===0 && normalized(node,node.getSourceFile())===catalogConstructor;
+      return target === 'createMatchSession' ? helperFunctions.has(p.name.text) : target === 'createMatchRoom' && ['draftOfferingMaster','createScenarioRoom','createIntentionalRandomRoom'].includes(p.name.text);
+    }
   return false;
 }
 export function scanFixtureSource(file, code) {
@@ -121,7 +127,7 @@ export function scanFixtureSource(file, code) {
 export function scanProspectiveFixtureSource(file,code) {
   const sf=ts.createSourceFile(file,code,ts.ScriptTarget.Latest,true,file.endsWith('.tsx')?ts.ScriptKind.TSX:file.endsWith('.ts')?ts.ScriptKind.TS:ts.ScriptKind.JS);
   const sharedNames=new Set(['createPostOpeningSession','createHistoricalFixtureSession','createRandomRosterSession','draftOfferingMaster',
-    'createScenarioSession','createScenarioRoom','createIntentionalRandomSession','createIntentionalRandomRoom']);
+    'createScenarioSession','createScenarioRoom','createIntentionalRandomSession','createIntentionalRandomRoom',catalogHelper]);
   const trusted=new Map(), aliases=new Map(), namespaces=new Map(), constants=new Map(), hits=[];
   const canonicalPath=statement=>fixtureImportPath(file,statement);
   const fixedPath=fixedRosterHelper;
@@ -234,6 +240,10 @@ export function scanProspectiveFixtureSource(file,code) {
       }
       if(sharedNames.has(name)){
         if(!isTrusted)report(n,'new-untrusted-fixture-helper');
+        else if(name===catalogHelper){
+          if(file!==catalogFile||scope(n)!==catalogScope||args.length!==0||!ts.isIdentifier(n.expression)||n.expression.text!==catalogHelper)
+            report(n,'new-unproven-catalog-coverage');
+        }
         else if(name==='createRandomRosterSession')report(n,'new-legacy-random-route');
         else if(name==='createHistoricalFixtureSession')report(n,'new-unversioned-historical-roster');
         else if(name==='createIntentionalRandomSession'||name==='createIntentionalRandomRoom'){

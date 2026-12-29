@@ -27,17 +27,16 @@ function hasShakespeareReplacementWitness(s:GameState,grant:CardInstance):boolea
     e.sourceCardId===parent.instanceId&&producer?.abilities.some(a=>a.id===e.abilityId&&provisionsSkill(a.effects)));
 }
 
-/** Historical unlock proof is retained even when the granting Shakespeare skill leaves play.
- * Current provider qualification is still queried against the shared source policy. */
-export function liveGrantedMasterSource(s:GameState,playerId:string,definitionId:string,accept:(a:AuthoringAbility)=>boolean):CardInstance|undefined {
-  const r=s.abilityRuntime, owner=s.players.find(p=>p.id===playerId&&p.status==='active');
-  if(!r || r.preventEffects || !owner || definitionId!==owner.masterCardId+'.skill.ascension')return;
+/** Historical unlock receipt only: it proves the original grant, even after the
+ * source/owner ceases to qualify. Never use this read alone for a new activation. */
+export function historicalGrantedMasterSource(s:GameState,playerId:string,definitionId:string,accept:(a:AuthoringAbility)=>boolean):CardInstance|undefined {
+  const r=s.abilityRuntime;
+  if(!r||!s.players.some(p=>p.id===playerId))return;
   const id='master-ascension:'+playerId+':'+definitionId;
-  const source=s.cards.find(c=>c.instanceId===id&&c.definitionId===definitionId&&c.ownerPlayerId===playerId&&
-    c.controllerPlayerId===playerId&&c.zone==='skill'&&c.visibility.scope==='public');
+  const source=s.cards.find(c=>c.instanceId===id&&c.definitionId===definitionId&&c.ownerPlayerId===playerId);
   const def=r.pack.cards[definitionId] as ExecutableCardDefinition|undefined;
-  if(!source?.generatedBy || !def || !isInnateMasterAbilityDefinition(def) || def.ownerId!==owner.masterCardId || def.initialPlacement!=='outside_game' ||
-    !isActiveAbilitySource(s,id) || !def.abilities.some(accept))return;
+  if(!source?.generatedBy||!def||!isInnateMasterAbilityDefinition(def)||definitionId!==def.ownerId+'.skill.ascension'||
+    def.initialPlacement!=='outside_game'||!def.abilities.some(accept))return;
   if(s.cards.filter(c=>c.instanceId===id||c.definitionId===definitionId).length!==1)return;
   const receipts=doEventsOfType(r.events,'card_created').filter(e=>e.type==='card_created'&&e.cardInstanceId===id);
   if(receipts.length!==1)return;
@@ -51,4 +50,13 @@ export function liveGrantedMasterSource(s:GameState,playerId:string,definitionId
     !grantDef.abilities.some(a=>a.id===receipt.abilityId&&isAcceptedMasterAscensionUnlockAbility(a)))return;
   const native=!grant.generatedBy&&grant.instanceId===playerId+'-'+grant.definitionId;
   return native||hasShakespeareReplacementWitness(s,grant)?source:undefined;
+}
+
+/** Historical grant and current provider eligibility are separate gates. */
+export function liveGrantedMasterSource(s:GameState,playerId:string,definitionId:string,accept:(a:AuthoringAbility)=>boolean):CardInstance|undefined {
+  const r=s.abilityRuntime,owner=s.players.find(p=>p.id===playerId&&p.status==='active');
+  if(!r||r.preventEffects||!owner||definitionId!==owner.masterCardId+'.skill.ascension')return;
+  const source=historicalGrantedMasterSource(s,playerId,definitionId,accept);
+  return source&&source.controllerPlayerId===playerId&&source.zone==='skill'&&source.visibility.scope==='public'&&
+    isActiveAbilitySource(s,source.instanceId)?source:undefined;
 }

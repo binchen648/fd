@@ -156,7 +156,8 @@
     "data/authoring/masters/master.kuzuki.playtest.json",
     "data/authoring/masters/master.tokiomi.json",
     "data/authoring/masters/master.leonardo.json",
-    "data/authoring/masters/master.shiki-ryougi.playtest.json"
+    "data/authoring/masters/master.shiki-ryougi.playtest.json",
+    "data/authoring/masters/master.ciel.playtest.json"
   ],
   "authoringMasterSupportFiles": [],
   "eventSetFiles": [
@@ -245,9 +246,7 @@
     "data/packs/fd-playtest-v1/cards/events/alien-god/fairy_round_table.json",
     "data/packs/fd-playtest-v1/cards/events/alien-god/proper_human_history.json"
   ],
-  "authoringMasterRuleFiles": [
-    "data/authoring/masters/master.ciel.json"
-  ],
+  "authoringMasterRuleFiles": [],
   "authoringEventRuleFiles": [
     "data/packs/fd-playtest-v1/rules/events/moon-holy-grail/last-laugh.json",
     "data/packs/fd-playtest-v1/rules/events/moon-holy-grail/goddess-transformation.json",
