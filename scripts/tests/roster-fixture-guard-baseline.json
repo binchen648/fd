@@ -2848,14 +2848,6 @@
     "baselineLine": 140
   },
   {
-    "file": "packages/rules/tests/regression/interaction-room-boundary.test.ts",
-    "scope": "setupHub",
-    "category": "unfixed-roster",
-    "expression": "hub . createRoom ( { roomId , hostClientId , hostName : 'Interaction Host' , seed : 20260914 } )",
-    "count": 1,
-    "baselineLine": 15
-  },
-  {
     "file": "packages/rules/tests/regression/kiritsugu-opening-replacement.test.ts",
     "scope": "Kiritsugu game-start Origin Bullet replacement / requires one private replacement before any opening draw, across restore / session",
     "category": "unfixed-roster",
@@ -4542,14 +4534,6 @@
     "expression": "rules . createMatchSession ( { humanPlayerId : 'p1' , humanPlayerIds : [ 'p1' , 'p2' ] , restorePackKind : 'trusted_authoring_fixture' } )",
     "count": 1,
     "baselineLine": 167
-  },
-  {
-    "file": "packages/rules/tests/regression/runtime-xiangyu-reaction.test.ts",
-    "scope": "setup / session",
-    "category": "unfixed-roster",
-    "expression": "rules . createMatchSession ( { seed : 20261120 , humanPlayerIds : [ 'p1' , 'p2' ] , restorePackKind : 'trusted_authoring_fixture' } )",
-    "count": 1,
-    "baselineLine": 16
   },
   {
     "file": "packages/rules/tests/regression/safe-undo-and-cancel-decision.test.ts",

@@ -1,4 +1,5 @@
 import { TWELVE_LABORS_EFFECT, isTwelveLaborsCandidate, isTwelveLaborsAbility } from './twelve-labors';
+import {acceptsRocheAscension,containsRocheAscensionNode,ROCHE_ASCENSION_EFFECT} from './roche-ascension-contract';
 import { isTokiomiBurnCandidate, validTokiomiBurnAbility, TOKIOMI_BURN_AWARD, TOKIOMI_BURN_UPGRADE } from './tokiomi-burn-contracts';
 import { isPublicToolCandidate, publicToolOperation } from './tokiomi-contracts';
 import { SOUL_CRUSH_EFFECT, containsSoulCrush, isAcceptedCielSoulCrush } from './ciel-soul-crush';
@@ -7,7 +8,11 @@ import {CIEL_DOCTRINE,CIEL_DOCTRINE_CARD,CIEL_DOCTRINE_MARKER,isCielDoctrine} fr
 import { CIEL_ASCENSION, CIEL_STRENGTH_MARKER, CIEL_STRENGTH_TRAITS, isCielStrengthTraits } from './ciel-ascension-capability';
 import { isOpeningDeckProvisionCandidate, isOpeningDeckProvisionForSource } from './kuzuki-contracts';
 import { KUZUKI_ASC, KUZUKI_GRANT, KUZUKI_PURGE, KUZUKI_QUICK, KUZUKI_SNAKE, isKuzukiHandGrantCandidate, isKuzukiHandGrant, isKuzukiGrantPolicy, isKuzukiPurge, isKuzukiQuick, isKuzukiProviderCondition } from './kuzuki-contracts';
+import {PARTICIPANT_DISPUTE_EFFECT,participantDisputeProducer} from './participant-dispute-contract';
+import {DRAW_BONUS,drawBonusShape} from './master-deck-draw-bonus-contract';
 import { node, nodes, str } from './authoring-value-readers';
+import { SHIFT_REFILL,LIVE_PUBLIC_HAND,shiftedRefillShape } from './deferred-refill-contract';
+import type { AuthoringAbility as ShiftedRefillAbility } from './types';
 import { isNativeSkillSourceEligibility, validNativeSkillSourceEligibility } from './native-skill-source-policy';
 import {gravityNpActions,acceptsGravityNp} from './uolga-gravity-np';
 import { isRinGemAbility, rinGemDirective } from './rin-gem';
@@ -1044,14 +1049,14 @@ OPPONENT_CARD_ZONE_PROTECTION,
   AUTOMATIC_RECYCLE_KEEP_GAIN_COUNTER_EFFECT, SPEND_COUNTER_IGNORE_BATTLE_LOSS_EFFECT,
   DISCARD_BASIC_REPLAY_COUNTER_EFFECT, PHYSICAL_CARD_REPLAY_GROWTH_EFFECT,
   SAME_LOCATION_MANA_SPEND_REWARD_EFFECT, SELF_MANA_OVERFLOW_POWER_CLOSE_EFFECT, OPPONENT_MANA_OVERFLOW_DEFEAT_EFFECT, LOSE_ALL_MANA_ROUND_POWER_EFFECT, GRANT_SAME_LOCATION_OPPONENTS_MANA_EFFECT,
-  UNCLAIMED_TERRAIN, TERRAIN_UPKEEP, MASTER_ASCENSION_UNLOCK_EFFECT, SAKURA_CHALICE_MARKER, SAKURA_CORROSION_MARKER, MAIYA_DESSERT_EFFECT, SHINJI_GRAIL_MARKER, CIEL_DOCTRINE_MARKER, CIEL_STRENGTH_MARKER, NAMED_OPTIONAL_ATTACK, 'battery_access_marker', 'battery_workshop_available', 'battery_commit_use',
+  UNCLAIMED_TERRAIN, TERRAIN_UPKEEP, MASTER_ASCENSION_UNLOCK_EFFECT, SAKURA_CHALICE_MARKER, SAKURA_CORROSION_MARKER, MAIYA_DESSERT_EFFECT, ROCHE_ASCENSION_EFFECT, SHINJI_GRAIL_MARKER, CIEL_DOCTRINE_MARKER, CIEL_STRENGTH_MARKER, NAMED_OPTIONAL_ATTACK, 'battery_access_marker', 'battery_workshop_available', 'battery_commit_use',
   'apply_defeat_status', 'flip_tengen_face', 'set_first_release_marker_face', 'claim_unowned_wheel', 'store_card_value', 'close_cards', 'copy_temporary_attack', 'create_temporary_attack',
   'replace_phase_abilities', 'schedule_at_player_action_end',
   'play_card_group',
   'merge_current_location_with_moon', 'localize_moon_event_until_battle_end', 'resolve_slot_discards', 'exchange_local_moon_events', 'repeat_committed_attack_ability', 'exchange_if_higher_current_power', 'allow_own_action_abilities_in_combat', 'departure_attack_or_defeat', 'penalize_effect_defeat', 'remember_attack_at_power_settlement', 'choose_baji_jin', 'activate_baji_until_defeat', 'toggle_baji_or_expire_peak', 'arm_ceil_half_power_defeat', 'cap_battle_attacks', 'each_player_preserves_attack', 'zero_unmatched_basic_attribute_attacks', 'play_shown_matching_basics_then_close', 'reveal_hands', 'play_revealed_card', 'close_active_controlled_card', 'schedule_round_bonus',
   'controller_alone_at_battlefield', 'claim_and_discard_location_events', 'any_enabled_location',
   'skill_zone_mana_at_least', 'played_with_basic_attack', 'draw_cards', 'play_selected_cards', 'base_power_at_most',
-  'reveal_information', 'set_zone_visibility', 'look_at_deck_top', 'move_card', 'move_all_remaining', AMAKUSA_BORROW_EFFECT,
+  PARTICIPANT_DISPUTE_EFFECT,DRAW_BONUS,SHIFT_REFILL,LIVE_PUBLIC_HAND,'reveal_information', 'set_zone_visibility', 'look_at_deck_top', 'move_card', 'move_all_remaining', AMAKUSA_BORROW_EFFECT,
   'controlled_by_battle_participant', 'exchange_cards_to_hands',
   'shuffle_zone_into_deck', 'shuffle_deck', 'shuffle_matching_discard_into_deck', 'additional_discard_play_cost', 'adjust_mana', 'adjust_victory_points', 'move_player', 'branch',
   'create_card', 'pay_mana', ...fixedResourceCostTypes, 'move_source_card', 'integer', 'lte', 'gt', 'exists_target', 'played_this_round',
@@ -2185,7 +2190,7 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
         issue(path, 'Invalid opponent card-zone protection modifier', abilityId);
       }
       const commanderNode = containsCommanderLifecyclePrivilegedNode({ type: n.type }) || isDefinitionSetActiveCardCountAtLeastCondition(n);
-      for (const key of Object.keys(n)) if (!mechanicKeys.has(key) &&
+      for (const key of Object.keys(n)) if (!mechanicKeys.has(key) && !(n.type===PARTICIPANT_DISPUTE_EFFECT&&['minimumHandCount','victoryPointLoss','sealPayment'].includes(key)) &&
           !(n.type===TOKIOMI_BURN_UPGRADE&&['costBonus','powerBonus','penaltyPerMark','removeManaCost'].includes(key)) && !(key === 'cards' && n.type === 'seed_attached_supply') &&
           !isBeastSourcingType(n) && !(['source_bound_definition_persistence_override','logical_day_definition_play_override'].includes(str(n.type)) &&
             ['targetDefinitionId','cycleKey','day','requirementType','requirementValue','ignorePerGamePlayLimit','grantResidual'].includes(key)) &&
@@ -2766,6 +2771,13 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
             node(producer.to).zone !== 'discard' || node(producer.to).owner !== 'controller' || producer.excluding !== undefined) {
           issue(path, 'Source attributes require same-ability actual own-hand discard binding', abilityId);
         }
+      }
+      if(n.type===PARTICIPANT_DISPUTE_EFFECT){const a=nodes(raw.abilities).find(x=>x.id===abilityId);if(!participantDisputeProducer(a as unknown as ShiftedRefillAbility|undefined)||String(raw.cardType)!=='master_deck_card')issue(path,'Exact participant dispute producer required',abilityId);}
+      if(n.type===DRAW_BONUS){const a=nodes(raw.abilities).find(x=>x.id===abilityId);if(!drawBonusShape(a as unknown as ShiftedRefillAbility|undefined)||String(raw.cardType)!=='master_deck_card')issue(path,'Exact owned deck draw bonus shape required',abilityId);}
+      if(n.type===SHIFT_REFILL||n.type===LIVE_PUBLIC_HAND){
+        const a=nodes(raw.abilities).find(x=>x.id===abilityId);
+        if(!shiftedRefillShape(a as unknown as ShiftedRefillAbility|undefined) || JSON.stringify([raw.cardType,node(raw.playTiming).mode])!==JSON.stringify(['master_skill','ability_only']))
+          issue(path,'Native deferred refill requires its exact paired passive shape',abilityId);
       }
       if (n.type === 'set_zone_visibility') {
         const ability = nodes(raw.abilities).find(candidate => candidate.id === abilityId);
@@ -3713,6 +3725,7 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
         if(!shape||!(cup||corrosion))issue('sakura.gateway','Only the exact native Sakura authority can use these effects',id);
       }
       if(containsMaiyaDessertNode(candidateAbility)&&!acceptsMaiyaDessert(cardId,candidateAbility)) issue('maiyaDessert.gateway','Unsupported Dessert Fanatic source or trigger',id);
+      if(containsRocheAscensionNode(candidateAbility)&&!acceptsRocheAscension(cardId,candidateAbility)) issue('rocheAscension.gateway','Unsupported Sublime Sacrifice source or trigger',id);
       if (candidateAbility.effects.some(isShinjiGrailMarker) &&
           (str(root.id) !== 'master.shinji' || raw.initialPlacement !== 'outside_game' ||
            str(raw.cardType) !== 'master_skill' || !isShinjiGrailAbility(candidateAbility, cardId)))

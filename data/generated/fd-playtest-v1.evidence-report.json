@@ -2,7 +2,7 @@
   "schemaVersion": "fd-playtest-evidence-report-v1",
   "packId": "fd-playtest-v1",
   "summary": {
-    "masters": 41,
+    "masters": 42,
     "servants": 105,
     "events": 80,
     "blockingIssues": 0
@@ -3916,6 +3916,72 @@
       "issueCodes": [
         "SOURCE_ASSET_UNVERIFIED"
       ]
+    },
+    {
+      "entityId": "master.roche",
+      "displayName": "罗榭·弗雷因",
+      "entityKind": "master",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/罗榭·弗雷因.htm",
+      "imagePath": "apps/client/public/assets/fd/real/chm-used/masters/master-roche/00.png",
+      "imageIndex": 0,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "master.roche.overview",
+      "displayName": "罗榭·弗雷因",
+      "entityKind": "master_overview",
+      "capabilityStatus": "FULL",
+      "htmPath": "chm-extract/罗榭·弗雷因.htm",
+      "imagePath": "apps/client/public/assets/fd/real/chm-used/masters/master-roche/00.png",
+      "imageIndex": 0,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "master.roche.skill.ascension",
+      "displayName": "崇高牺牲",
+      "entityKind": "master_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/罗榭·弗雷因.htm",
+      "imagePath": "apps/client/public/assets/fd/real/chm-used/masters/master-roche/03.png",
+      "imageIndex": 4,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "master.roche.skill.s1",
+      "displayName": "天真",
+      "entityKind": "master_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/罗榭·弗雷因.htm",
+      "imagePath": "apps/client/public/assets/fd/real/chm-used/masters/master-roche/00.png",
+      "imageIndex": 1,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "master.roche.skill.s1a",
+      "displayName": "巨测指导",
+      "entityKind": "master_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/罗榭·弗雷因.htm",
+      "imagePath": "apps/client/public/assets/fd/real/chm-used/masters/master-roche/01.png",
+      "imageIndex": 2,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "master.roche.skill.s2",
+      "displayName": "变节",
+      "entityKind": "generated",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/罗榭·弗雷因.htm",
+      "imagePath": "apps/client/public/assets/fd/real/chm-used/masters/master-roche/03.png",
+      "imageIndex": 3,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
     },
     {
       "entityId": "master.ryuunosuke",

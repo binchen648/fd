@@ -2,6 +2,10 @@ import { recordTwelveLaborsAttackRetention, recordTwelveLaborsAttackExit } from 
 import { recordTwelveLaborsZoneLifecycle } from './ability/twelve-labors';
 import { effectiveBattleEventPoolVp, eventManaRewardComponentAmount, fairyRoundTableVpComponentAmount } from './ability/event-reward-component-bonus';
 import { hasCommittedXReceiptEvidence, validCommittedPrintedXHistory, hasFrankFormalReceiptEvidence, validFrankFormalPlayHistory } from './ability/attack-entry-facts';
+import {HAORI_DRAW_STARTED} from './ability/scheduled-battle-entry-draw';
+import {ROCHE_ASCENSION_COMMITTED,validRocheSacrificeState,readRocheSacrifice} from './ability/roche-ascension';
+import {ROCHE_ASCENSION,ROCHE_BETRAYAL,ROCHE_DISPUTE_ABILITY} from './ability/roche-ascension-contract';
+import {validatedParticipantDefeatAssignmentHistory} from './ability/effect-defeat';
 import { isTokiomiBurnRemovalDecision } from './ability/tokiomi-burn';
 import { restartBoundaries } from './ability/round-restart-provenance';
 import { projectTokiomiBurnOptions } from './ability/interpreter';
@@ -9,6 +13,9 @@ import { PUBLIC_TOOL_TARGET, publicToolDecisionStage } from './ability/tokiomi-p
 import { armOpeningDeckMembership, finalizeOpeningDeckMembership, isOpeningDeckMembershipShape, validateOpeningDeckMembership } from './ability/opening-deck-members';
 import {observeCielRoundVpCredits} from './ability/ciel-doctrine';
 import { validatePlayerHabitProfile } from './ai/telemetry-types';
+import {DISPUTE_OPEN,DISPUTE_DONE,DISPUTE_PARENT_MOVE,isDisputePrivateChoice,validParticipantDisputeState} from './ability/participant-dispute';
+import {planMasterDeckBonusDraw,bonusDrawFact,DRAW_BONUS_FACT,DRAW_CALLBACK_FACT,provenMasterDeckDrawBonus,ordinaryDrawStepFact} from './ability/master-deck-draw-bonus';
+import {preflightMasterDeckOpeningBonus,beginShiftedParticipantDraw} from './ability/interpreter';
 import {
   COLOR_TOKEN_SITUATION_TARGET, decodeColorTokenEventTarget,
   isColorTokenReplaceableAttribute, mapCombatModifierRulesByColorToken,
@@ -66,7 +73,8 @@ import { moonHolyGrailBattlefieldActive, moonHolyGrailEnabled } from './ability/
 import { activeMoonMerge, groupLocation } from './ability/moon-merge';
 import { alicePhantom } from './ability/alice-play-and-loss';
 import { civilizationRuin, civilizationRuins, discardCivilizationRuinCard, drawCivilizationRuinCard, isCivilizationRuinBattlefield, markCivilizationRuinBattlefield } from './ability/altera-tear';
-import { drainPostScoringWinObligations, announceEventPlacementReveal, hasActiveRuleModifier, offerUnresolvedJinAtSettlement } from './ability/interpreter';
+import { drainPostScoringWinObligations, announceEventPlacementReveal, hasActiveRuleModifier, offerUnresolvedJinAtSettlement,livePublicShiftedRefill } from './ability/interpreter';
+import { ordinaryHandSize,skipShiftedOrdinaryRefill,pendingShiftedRefills,beginShiftedRefill,pauseShiftedRefill,finishShiftedRefill,activeShiftedRefillPending,validShiftedRefillState,hasShiftedRefillInProgress,shiftedRefillAwaitingEntry } from './ability/deferred-refill';
 import { EVENT_PLACEMENT_REVEALED } from './ability/event-challenge';
 import { powerEchoHuntBattlefields, settlePowerEchoHunts } from './ability/interpreter';
 import { ECHO_HUNT_CHOICE, ECHO_COLLECTION_CHOICE, powerEchoState } from './ability/power-echoes';
@@ -89,7 +97,7 @@ import { isRoundEndHandLimitDecision } from './ability/round-end-hand-limit';
 import { commitRoundEndHandDiscard } from './ability/interpreter';
 import { dissolveTemporaryAttacks, validTemporaryAttackState, validRoundHandVisibilityState } from './ability/temporary-attacks';
 import { validAkashaBaseState } from './ability/akasha-vessel-base';
-import { immuneToEffectDefeat, validEffectDefeatState } from './ability/effect-defeat';
+import { immuneToEffectDefeat, validEffectDefeatState,closeParticipantEffectDefeatEpoch,PARTICIPANT_DEFEAT_AUTHORIZED,PARTICIPANT_DEFEAT_ASSIGNED,PARTICIPANT_DEFEAT_EPOCH_CLOSED } from './ability/effect-defeat';
 import { expireTemporaryServantConcealment, isSourcePlayVpLossAbility } from './ability/owner-self-mechanics';
 import { CHALDEAS_REVEAL, CHALDEAS_SWAP, chaldeasSource, continueActionReveals, currentMatchDeckBottom, isChaldeasClimaxRound, matchReveal, openChaldeasReveal, ordinarySituationDeck } from './ability/chaldeas-reveal';
 import { movementLocks } from './ability/movement-locks';
@@ -1126,6 +1134,8 @@ function isRestorePendingInteraction(value: unknown): boolean {
       typeof value.kind !== 'string' || typeof value.sourceCardInstanceId !== 'string' || typeof value.abilityId !== 'string' ||
       !isRestoreSafeInteger(value.createdRevision) || typeof value.continuationRef !== 'string') return false;
   switch (value.kind) {
+    case 'participant_dispute_v1':
+      return hasExactRestoreKeys(value,['kind','template','visibility','cancelPolicy','sourceCardInstanceId','abilityId','createdRevision','continuationRef','controllerId','episodeId','cohort','constraints',...(value.drawChain===undefined?[]:['drawChain'])])&&(value.drawChain===undefined||isRestoreRecord(value.drawChain)&&hasExactRestoreKeys(value.drawChain,['chain','baseRequested',...(value.drawChain.drawingPlayerId===undefined?[]:['drawingPlayerId']),...(value.drawChain.operation===undefined?[]:['operation']),...(value.drawChain.parentTransactionId===undefined?[]:['parentTransactionId'])])&&(value.drawChain.parentTransactionId===undefined||typeof value.drawChain.parentTransactionId==='string'&&value.drawChain.operation==='battle_close_draw')&&(value.drawChain.operation===undefined||value.drawChain.operation==='hidden_attack_join'||value.drawChain.operation==='repeat_matching_basic'||value.drawChain.operation==='restricted_pool'||value.drawChain.operation==='battle_close_draw')&&(value.drawChain.drawingPlayerId===undefined||typeof value.drawChain.drawingPlayerId==='string'&&value.drawChain.drawingPlayerId===value.controllerId)&&typeof value.drawChain.chain==='string'&&isRestoreSafeInteger(value.drawChain.baseRequested,1))&&typeof value.controllerId==='string'&&typeof value.episodeId==='string'&&isRestoreStringArray(value.cohort)&&value.cohort.length===3&&new Set(value.cohort).size===3&&isRestoreInteractionConstraints(value.constraints,['choice']);
     case 'bound_opponent_round_rule_v1':
       return hasExactRestoreKeys(value, [
         'kind','template','visibility','cancelPolicy','sourceCardInstanceId','abilityId','createdRevision','continuationRef',
@@ -1169,7 +1179,7 @@ function isRestorePendingInteraction(value: unknown): boolean {
     case 'automatic_recycle_keep_v1':
       return typeof value.controllerId === 'string' && typeof value.counterKey === 'string' &&
         isRestoreStringArray(value.candidateIds) && value.keepMax === 3 && value.gain === 1 &&
-        isRestoreSafeInteger(value.remainingDraws, 1) && isRestoreInteractionConstraints(value.constraints, ['card']);
+        isRestoreSafeInteger(value.remainingDraws, 1) && (value.drawChain===undefined||isRestoreRecord(value.drawChain)&&hasExactRestoreKeys(value.drawChain,['chain','baseRequested',...(value.drawChain.drawingPlayerId===undefined?[]:['drawingPlayerId']),...(value.drawChain.operation===undefined?[]:['operation']),...(value.drawChain.parentTransactionId===undefined?[]:['parentTransactionId'])])&&(value.drawChain.parentTransactionId===undefined||typeof value.drawChain.parentTransactionId==='string'&&value.drawChain.operation==='battle_close_draw')&&(value.drawChain.operation===undefined||value.drawChain.operation==='hidden_attack_join'||value.drawChain.operation==='repeat_matching_basic'||value.drawChain.operation==='restricted_pool'||value.drawChain.operation==='battle_close_draw')&&(value.drawChain.drawingPlayerId===undefined||typeof value.drawChain.drawingPlayerId==='string'&&value.drawChain.drawingPlayerId===value.controllerId)&&typeof value.drawChain.chain==='string'&&isRestoreSafeInteger(value.drawChain.baseRequested,1)) && isRestoreInteractionConstraints(value.constraints, ['card']);
     case 'counter_spend_choice_v1':
       return typeof value.controllerId === 'string' && typeof value.counterKey === 'string' &&
         value.maxSpend === 2 && value.baseCount === 3 && isRestoreStringArray(value.options) &&
@@ -2100,7 +2110,7 @@ function isRestoreGameState(value: unknown, packKind: MatchSessionRestorePackKin
   }
   if (!validBeastCustodyForRestore(value as unknown as GameState)) return false;
   if (!validAngraVergState(value as unknown as GameState) || !validBattleLoserSetAsideSkills(value as unknown as GameState)) return false;
-  if (!validAkashaBaseState(value as unknown as GameState) || !validEffectDefeatState(value as unknown as GameState) || !validTemporaryAttackState(value as unknown as GameState) ||
+  if (!validAkashaBaseState(value as unknown as GameState) || !validEffectDefeatState(value as unknown as GameState) || !validParticipantDisputeState(value as unknown as GameState) || !validRocheSacrificeState(value as unknown as GameState) || (value as unknown as GameState).cards.some(c=>c.definitionId===ROCHE_ASCENSION&&validatedParticipantDefeatAssignmentHistory(value as unknown as GameState,c.ownerPlayerId,ROCHE_BETRAYAL,ROCHE_DISPUTE_ABILITY)!==false) || !validTemporaryAttackState(value as unknown as GameState) ||
       !validLogicalDayCycleState(value as unknown as GameState)) return false;
   if (!validateMorganIdealRemovalHistory(value as unknown as GameState)) return false;
   if (!validateMorganAvalonHistory(value as unknown as GameState)) return false;
@@ -2470,6 +2480,7 @@ function isRestoreGameState(value: unknown, packKind: MatchSessionRestorePackKin
   const volumenWindows=restoredState.abilityRuntime?.responseWindows.filter(isKaynethVolumenDrawWindow)??[];
   if(new Set(volumenWindows.map(w=>w.id)).size!==volumenWindows.length||
       volumenWindows.some(w=>!validKaynethVolumenWindow(restoredState,w,false,kaynethCurrentOpeningCursor(restoredState))))return false;
+  if (!validShiftedRefillState(restoredState)) return false;
   if (!validateManaLossPowerObligationsForRestore(restoredState)) return false;
   if (!isDeferredAbilityRuntimeProvenanceValidForRestore(restoredState) || !isCanonicalBattleStartQueueForRestore(restoredState) || !isCanonicalPostScoringCursorForRestore(restoredState) || !validSionAetherForRestore(restoredState)) return false;
   if (!isCanonicalAfterPlayBatchQueue(restoredState) || !isCanonicalCurseGuardResume(restoredState) || !isCanonicalCurseGuardPlayQueue(restoredState) ||
@@ -4373,6 +4384,7 @@ export class MatchSession {
   }
 
   dispatchPlayerAction(playerId: string, command: AbilityCommand): DispatchResult {
+    if(shiftedRefillAwaitingEntry(this.state))return {ok:false,view:this.projectAbilityView(playerId),events:[],calculations:[],rejection:{code:'pending_window',message:'Finish global action phase refill first'}};
     if (this.standardOutcome()) return { ok:false, view:this.projectAbilityView(playerId), events:[], calculations:[],
       rejection:{code:'match_complete',message:'The match has ended'} };
     if (command?.type === 'undo_last_action') {
@@ -4463,9 +4475,12 @@ export class MatchSession {
       this.state.abilityRuntime?.pendingDecision?.context.abilityId==='kayneth.ascension.reveal-volumen'&&
       this.state.abilityRuntime.pendingDecision.interaction?.kind==='automatic_recycle_keep_v1';
     const owningDecision = this.state.abilityRuntime?.pendingDecision;
+    const shiftedContinuation=activeShiftedRefillPending(this.state,owningDecision);
+    const shiftedBefore=shiftedContinuation?new Set(this.state.cards.filter(c=>c.ownerPlayerId===shiftedContinuation.ownerId&&c.zone==='hand').map(c=>c.instanceId)):undefined;
+    const shiftedDrawCursor=shiftedContinuation&&(owningDecision?.interaction?.kind==='participant_dispute_v1'||owningDecision?.interaction?.kind==='automatic_recycle_keep_v1'&&owningDecision.interaction.drawChain)?this.state.abilityRuntime!.events.length:undefined;
     const openingCrypterExpansion = command.type==='choose_target' && owningDecision?.target.id===PRE_DRAW_EXPANSION;
     const primaryAliceChoice = command.type === 'choose_target' && owningDecision?.target.id === 'alice_primary_battlefield';
-    const privateFieldSelection = command.type === 'choose_target' && (primaryAliceChoice || isPrivateTableFieldChoice(owningDecision));
+    const privateFieldSelection = command.type === 'choose_target' && (primaryAliceChoice || isPrivateTableFieldChoice(owningDecision)||isDisputePrivateChoice(this.state,owningDecision));
     const privateInteractionMutation = privateFieldSelection || command.type === 'choose_target' &&
       (openingDeckReplacement !== undefined || owningDecision?.interaction?.visibility === 'owner_only' || owningDecision?.target.id === NITO_RESTORE_TARGET || owningDecision?.target.id === 'sakura-corrosion-inherit' ||
        (owningDecision?.target.visibility === 'private_to_controller' &&
@@ -4653,6 +4668,12 @@ export class MatchSession {
       }
     }
     this.consumeAppliedDirectives();
+    if(result.ok&&shiftedContinuation&&command.type==='choose_target'){
+      const fresh=shiftedDrawCursor!==undefined?this.state.abilityRuntime!.events.slice(shiftedDrawCursor).filter(e=>e.type===DRAW_BONUS_FACT&&e.playerId===shiftedContinuation.ownerId).map(e=>e.cardInstanceId!):this.state.cards.filter(c=>c.ownerPlayerId===shiftedContinuation.ownerId&&c.zone==='hand'&&!shiftedBefore!.has(c.instanceId)).map(c=>c.instanceId);
+      if(fresh.length)this.recordOpeningDraw(this.state,shiftedContinuation.ownerId,fresh,3,shiftedContinuation);
+      if(this.hasPendingInteraction(this.state))pauseShiftedRefill(this.state,shiftedContinuation);
+      else {finishShiftedRefill(this.state,shiftedContinuation);this.finishActionReveal();}
+    }
     if (result.ok && (resolvingReveal || openingCrypterExpansion || openingDeckReplacement || openingVolumen || openingVolumenRecycle || respondingToEventChallenge) && !this.hasPendingInteraction(this.state)) {
       if (this.state.round.activePhase === 'round_start') this.startRound(this.state.round.roundNumber, this.state, this.state.round.startingSeat);
       // An R9 event revealed during deployment pauses the already-committed seat.
@@ -4769,6 +4790,7 @@ export class MatchSession {
   }
 
   private projectAbilityView(playerId: string, nativeView = projectAbilityState(this.state, playerId)): AbilityPlayerView {
+    if(shiftedRefillAwaitingEntry(this.state))return {...nativeView,legalActions:[]};
     const moon=sionMoonRestartPlan(this.state);
     if (moon && !this.hasPendingInteraction(this.state)) return {...nativeView,legalActions:this.legalDeploymentActions(playerId)};
     const nitocris=nitocrisBurialPending(this.state);
@@ -5091,6 +5113,7 @@ export class MatchSession {
   }
 
   passPriority(playerId: string): DispatchResult {
+    if(shiftedRefillAwaitingEntry(this.state))return {ok:false,view:this.projectAbilityView(playerId),events:[],calculations:[],rejection:{code:'pending_window',message:'Finish global action phase refill first'}};
     if (this.standardOutcome()) return { ok:false, view:this.projectAbilityView(playerId), events:[], calculations:[],
       rejection:{code:'match_complete',message:'The match has ended'} };
     if (sionMoonRestartPlan(this.state)) return {ok:false,view:this.projectAbilityView(playerId),events:[],calculations:[],
@@ -5168,9 +5191,10 @@ export class MatchSession {
       const willOfferCarmilla=action.type==='deploy_player' &&
         !carmillaDeploymentAuthority(this.state)?.handled.includes(playerId) &&
         this.carmillaDeploymentIssuer(playerId);
-      this.record('ai_decision', `${playerId}:${action.type}`, willOfferCarmilla || (action.type === 'choose_target' && (isRoundEndHandLimitDecision(this.state.abilityRuntime?.pendingDecision) || isPrivateTableFieldChoice(this.state.abilityRuntime?.pendingDecision))) ? {type:action.type} : action as unknown as Record<string, unknown>);
+      this.record('ai_decision', `${playerId}:${action.type}`, willOfferCarmilla || (action.type === 'choose_target' && (isRoundEndHandLimitDecision(this.state.abilityRuntime?.pendingDecision) || isPrivateTableFieldChoice(this.state.abilityRuntime?.pendingDecision)||isDisputePrivateChoice(this.state,this.state.abilityRuntime?.pendingDecision))) ? {type:action.type} : action as unknown as Record<string, unknown>);
       const result = this.dispatchPlayerAction(playerId, legalActionToCommand(action));
       if (!result.ok) return this.pause('backend_rejection');
+      if(shiftedRefillAwaitingEntry(this.state)){this.finishActionReveal();continue;}
       const windowPause = this.autoResolveNonInteractiveWindows();
       if (windowPause) return this.pause(windowPause);
     }
@@ -5196,7 +5220,7 @@ export class MatchSession {
       if (this.isHumanPlayer(owner.id)) return 'human_input';
       const action = chooseAiAction(getLegalActions(this.state, owner.id));
       if (!action) return 'no_legal_action';
-      this.record('ai_decision', `${owner.id}:${action.type}`, action.type === 'choose_target' && (isRoundEndHandLimitDecision(this.state.abilityRuntime?.pendingDecision) || isPrivateTableFieldChoice(this.state.abilityRuntime?.pendingDecision)) ? {type:action.type} : action as unknown as Record<string, unknown>);
+      this.record('ai_decision', `${owner.id}:${action.type}`, action.type === 'choose_target' && (isRoundEndHandLimitDecision(this.state.abilityRuntime?.pendingDecision) || isPrivateTableFieldChoice(this.state.abilityRuntime?.pendingDecision)||isDisputePrivateChoice(this.state,this.state.abilityRuntime?.pendingDecision)) ? {type:action.type} : action as unknown as Record<string, unknown>);
       const result = this.dispatchPlayerAction(owner.id, legalActionToCommand(action));
       if (!result.ok) return 'backend_rejection';
     }
@@ -5466,6 +5490,7 @@ export class MatchSession {
         return {acted:true,actionType:'advance_moon_restart'};
       }
       const phase=this.state.round.activePhase;
+      if(shiftedRefillAwaitingEntry(this.state)){this.finishActionReveal();return {acted:true,actionType:'advance_phase'};}
       if(phase==='round_end'){
         if(this.logs.some(e=>e.type==='standard_round_end_resolved'&&e.round===this.state.round.roundNumber)) {
           if(continuePastRoundEnd && this.startNextRound())return {acted:true,actionType:'start_round'};
@@ -5510,6 +5535,7 @@ export class MatchSession {
       this.seenFingerprints.set(fingerprint, seen);
       if (seen > 3) return this.pause('state_loop');
 
+      if(shiftedRefillAwaitingEntry(this.state)){this.finishActionReveal();continue;}
       const windowPause = this.autoResolveNonInteractiveWindows();
       if (windowPause) return this.pause(windowPause);
       if (sionMoonRestartPlan(this.state)) {
@@ -5637,6 +5663,7 @@ export class MatchSession {
     if(nitocrisBurialPending(this.state))return;
     if (carmillaDeploymentAuthority(this.state)?.pending || carmillaDeploymentAuthority(this.state)?.locked ||
         this.state.abilityRuntime?.pendingDecision || this.state.abilityRuntime?.responseWindows.length || this.pendingHostDirectives().length || battleDrawnPhaseWindow(this.state)) return;
+    if(shiftedRefillAwaitingEntry(this.state)){this.finishActionReveal();return;}
     if (this.battleSettlementInProgress()) { this.resolveBattlePhase(); return; }
     if (this.state.round.activePhase === 'battle') {
       if (!this.ensureTezcatS2OwnerBattleTurn()) return;
@@ -6308,7 +6335,7 @@ export class MatchSession {
   }
 
   private withoutPrivateVisualReceipts(events: SafeEvent[]): SafeEvent[] {
-    return events.filter(e => e.type !== PUBLIC_BOARD_CHANGE && e.type !== 'visual_deck_draw_committed' &&
+    return events.filter(e => e.type !== PUBLIC_BOARD_CHANGE && e.type !== ROCHE_ASCENSION_COMMITTED && e.type !== DISPUTE_OPEN && e.type !== DISPUTE_DONE && e.type !== DISPUTE_PARENT_MOVE && !(e.type==='ability_cost_paid'&&e.triggerEventId?.startsWith('participant-dispute-')) && e.type !== PARTICIPANT_DEFEAT_AUTHORIZED && e.type !== PARTICIPANT_DEFEAT_ASSIGNED && e.type !== PARTICIPANT_DEFEAT_EPOCH_CLOSED && e.type !== DRAW_BONUS_FACT && e.type !== DRAW_CALLBACK_FACT && e.type !== HAORI_DRAW_STARTED && e.type !== 'visual_deck_draw_committed' &&
       e.type !== 'visual_side_deck_draw_committed' && e.type !== 'visual_discard_return_committed' &&
       e.type !== 'visual_card_transition_committed' && e.type !== 'master_ascension_used' &&
       e.type !== 'opponent_skill_turned_face_down' && e.type !== 'opponent_category_banned' &&
@@ -7336,6 +7363,14 @@ export class MatchSession {
       return;
     }
     this.refreshEventForbids(state);
+    if(!validShiftedRefillState(state))throw Error('Invalid deferred ordinary refill phase entry');
+    if(hasShiftedRefillInProgress(state))return;
+    for(const claim of pendingShiftedRefills(state)){
+      preflightMasterDeckOpeningBonus(state,claim.ownerId,Math.max(0,3-ordinaryHandSize(state,claim.ownerId)),true);
+      beginShiftedRefill(state,claim);
+      if(this.drawToHandLimit(state,claim.ownerId,3,claim)) {pauseShiftedRefill(state,claim);return;}
+      finishShiftedRefill(state,claim);
+    }
     this.resolveAutomatic(state,'action',()=>advanceAbilityPhase(state, 'action', state.round.roundNumber, undefined, 'action_reveal_settle'));
     this.record('phase_started', `round ${state.round.roundNumber} action phase`);
     const firstActionPlayer = this.priorityPlayer();
@@ -7628,22 +7663,7 @@ export class MatchSession {
     }
   }
 
-  private drawToHandLimit(targetState: GameState, playerId: string, limit = 3): boolean {
-    if (timedResourceSuppressed(targetState,'normal_card_draw',playerId)) return false;
-    const handCount = targetState.cards.filter((card) => card.ownerPlayerId === playerId && card.zone === 'hand').length;
-    const drawCount = Math.max(0, limit - handCount);
-    if (!drawCount) return false;
-    const drawnIds: string[] = [];
-    const openingCursor=kaynethCurrentOpeningCursor(targetState);
-    const recycle = drawOpeningCardsWithRecycleChoice(targetState, playerId, drawCount, id => drawnIds.push(id),openingCursor);
-    if (recycle !== undefined) {
-
-      if (drawnIds.length) this.recordOpeningDraw(targetState,playerId,drawnIds,limit);
-      return recycle||this.hasPendingInteraction(targetState);
-    }
-    const deck = targetState.cards.filter((card) => card.ownerPlayerId === playerId && card.zone === 'deck');
-    const drawn = deck.slice(0, drawCount);
-    if (drawn.length < drawCount) {
+  private recycleOrdinaryPreparationDiscard(targetState:GameState,playerId:string):GameState['cards'] {
       const indexes = targetState.cards.flatMap((card, index) => card.ownerPlayerId === playerId && card.zone === 'discard' ? [index] : []);
       const seat = targetState.players.find(player => player.id === playerId)!.seat;
       const recycled = shuffle(indexes.map(index => targetState.cards[index]!), this.seed ^ targetState.round.roundNumber ^ seat ^ 0x44524157);
@@ -7657,22 +7677,87 @@ export class MatchSession {
         targetState.cards[indexes[index]!] = card;
       }
       if (recycled.length) this.record('player_deck_recycled', `${playerId}:discard shuffled into deck`, { playerId, count: recycled.length }, targetState);
-      drawn.push(...recycled.slice(0, drawCount - drawn.length));
-    }
-    for (const card of drawn) {
+      return recycled;
+  }
+
+  private commitOrdinaryPreparationDrawCard(playerId:string,card:GameState['cards'][number]):void {
       card.zone = 'hand';
       card.visibility = visibleScope('hand', playerId);
       this.emitDeckDrawVisual(playerId, card.instanceId);
+  }
+
+  /** Sacrifice permanently ends the dispute, not the independent additional draw.
+   * Actual preparation order retains the same existing deterministic full-discard recycle.
+   */
+  private drawAscendedOrdinaryWithRecycle(targetState:GameState,playerId:string,count:number,limit:number):boolean {
+    const r=targetState.abilityRuntime!,claim={chain:'ordinary-draw-chain-'+(++r.sequence),baseRequested:count};
+    let base=count,bonus=0;
+    const drawn:string[]=[];
+    while(base||bonus){
+      let top=targetState.cards.find(c=>c.ownerPlayerId===playerId&&c.zone==='deck');
+      if(!top){
+        if(!this.recycleOrdinaryPreparationDiscard(targetState,playerId).length)break;
+        top=targetState.cards.find(c=>c.ownerPlayerId===playerId&&c.zone==='deck');
+        if(!top)break;
+      }
+      const kind=bonus?'bonus' as const:'base' as const;if(bonus)bonus--;else base--;
+      const grantsBonus=provenMasterDeckDrawBonus(targetState,top,playerId);
+      this.commitOrdinaryPreparationDrawCard(playerId,top);
+      r.events.push(ordinaryDrawStepFact(targetState,playerId,'rule:preparation.draw','preparation.draw',claim,{id:top.instanceId,kind,grantsBonus},drawn.length));
+      drawn.push(top.instanceId);if(grantsBonus)bonus++;
     }
-    this.recordOpeningDraw(targetState,playerId,drawn.map(card=>card.instanceId),limit);
+    this.recordOpeningDraw(targetState,playerId,drawn,limit);
+    return false;
+  }
+  private drawToHandLimit(targetState: GameState, playerId: string, limit = 3, shifted?:{sourceId:string;abilityId:string}): boolean {
+    if (timedResourceSuppressed(targetState,'normal_card_draw',playerId)) return false;
+    const handCount = targetState.cards.filter((card) => card.ownerPlayerId === playerId && card.zone === 'hand').length;
+    const drawCount = Math.max(0, limit - handCount);
+    if (!drawCount) return false;
+    const ascendedPlan=!shifted&&readRocheSacrifice(targetState,playerId)!==undefined?planMasterDeckBonusDraw(targetState,playerId,drawCount,true):undefined;
+    if(ascendedPlan?.needsContinuation)return this.drawAscendedOrdinaryWithRecycle(targetState,playerId,drawCount,limit);
+        preflightMasterDeckOpeningBonus(targetState,playerId,drawCount,!!shifted);
+    if(shifted){
+      const before=targetState.abilityRuntime!.events.length;
+      const pending=beginShiftedParticipantDraw(targetState,playerId,shifted.sourceId,shifted.abilityId,drawCount);
+      if(pending!==undefined){
+        const drawn=targetState.abilityRuntime!.events.slice(before).filter(e=>e.type===DRAW_BONUS_FACT&&e.playerId===playerId).map(e=>e.cardInstanceId!);
+        if(drawn.length)this.recordOpeningDraw(targetState,playerId,drawn,limit,shifted);
+        const disputeReceipts=automaticEventReceipts(targetState,'action',targetState.abilityRuntime!.events.slice(before).filter(e=>e.type===DISPUTE_DONE));
+        if(disputeReceipts.length)this.record('automatic_settlement','action',{automaticReceipts:disputeReceipts},targetState);
+        return pending;
+      }
+    }
+    const bonusPlan=planMasterDeckBonusDraw(targetState,playerId,drawCount);
+    const drawnIds: string[] = [];
+    const openingCursor=kaynethCurrentOpeningCursor(targetState);
+    const recycle = bonusPlan?undefined:drawOpeningCardsWithRecycleChoice(targetState, playerId, drawCount, id => drawnIds.push(id),openingCursor);
+    if (recycle !== undefined) {
+
+      if (drawnIds.length) this.recordOpeningDraw(targetState,playerId,drawnIds,limit,shifted);
+      return recycle||this.hasPendingInteraction(targetState);
+    }
+    const deck = targetState.cards.filter((card) => card.ownerPlayerId === playerId && card.zone === 'deck');
+    const drawn = bonusPlan?bonusPlan.entries.map(e=>deck.find(c=>c.instanceId===e.id)!):deck.slice(0, drawCount);
+    if (!bonusPlan&&drawn.length < drawCount) {
+      const recycled=this.recycleOrdinaryPreparationDiscard(targetState,playerId);
+      drawn.push(...recycled.slice(0, drawCount - drawn.length));
+    }
+    const chain=bonusPlan?'ordinary-draw-chain-'+(++targetState.abilityRuntime!.sequence):undefined;
+    for (const [index,card] of drawn.entries()) {
+      if(bonusPlan&&targetState.cards.find(c=>c.ownerPlayerId===playerId&&c.zone==='deck')?.instanceId!==card.instanceId)throw Error('Ordinary draw plan changed');
+      this.commitOrdinaryPreparationDrawCard(playerId,card);
+      if(bonusPlan)targetState.abilityRuntime!.events.push(bonusDrawFact(targetState,playerId,shifted?.sourceId??'rule:preparation.draw',shifted?.abilityId??'preparation.draw',bonusPlan,index,chain!));
+    }
+    this.recordOpeningDraw(targetState,playerId,drawn.map(card=>card.instanceId),limit,shifted);
     let paused=false;
     for(const c of drawn)if(offerKaynethVolumenDraw(targetState,playerId,c.instanceId,openingCursor))paused=true;
     return paused;
   }
 
-  private recordOpeningDraw(state:GameState,playerId:string,drawn:readonly string[],limit:number):void {
+  private recordOpeningDraw(state:GameState,playerId:string,drawn:readonly string[],limit:number,shifted?:{sourceId:string;abilityId:string}):void {
     this.record('cards_drawn', `${playerId}:draw to ${limit}`, {playerId,drawn,handLimit:limit,
-      automaticReceipts:drawn.length ? [automaticReceipt('preparation',{kind:'rule',id:'preparation.draw'},playerId,
+      automaticReceipts:drawn.length ? [automaticReceipt(shifted?'action':'preparation',shifted?{kind:'master_skill',id:state.cards.find(c=>c.instanceId===shifted.sourceId)!.definitionId,abilityId:shifted.abilityId}:{kind:'rule',id:'preparation.draw'},playerId,
         {kind:'draw',count:drawn.length})] : []},state);
   }
 
@@ -7738,6 +7823,8 @@ export class MatchSession {
         const index = opening.drawCursor++;
         const player = drawOrder[Math.floor(index / 2)]!;
         if (index % 2 === 0) {
+          const shifted=livePublicShiftedRefill(targetState,player.id);
+          if(shifted){skipShiftedOrdinaryRefill(targetState,player.id,shifted,index+1);continue;}
           // Every normal opening replenishes ordinary hand cards to three, retaining any excess.
           if (this.drawToHandLimit(targetState, player.id)) return;
           continue;
@@ -9199,6 +9286,7 @@ export class MatchSession {
     const winners = (miyama?.payload?.winnerPlayerIds ?? []) as string[];
     if (!resumeFouRescue) {
       if (runtime) {
+        closeParticipantEffectDefeatEpoch(this.state,'round_end');
         delete runtime.effectDefeats;
         delete runtime.creationDestructionNobleUsers;
         delete runtime.creationDestructionOutcome;

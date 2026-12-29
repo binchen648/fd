@@ -1,3 +1,5 @@
+import {validParticipantEffectDefeatState} from './participant-defeat-history';
+export {validParticipantEffectDefeatState,validatedParticipantDefeatAssignmentHistory,appendParticipantEffectDefeat,closeParticipantEffectDefeatEpoch,closeParticipantEffectDefeatAfterNativeRestart,hasUnsupportedParticipantRestart,PARTICIPANT_DEFEAT_AUTHORIZED,PARTICIPANT_DEFEAT_ASSIGNED,PARTICIPANT_DEFEAT_EPOCH_CLOSED,type ParticipantEffectDefeat} from './participant-defeat-history';
 import { isShutenDeckFraction } from './loader';
 import { workshopActive } from './taiga-stamps';
 import { VOID_CARD, VOID_DEFEAT, VOID_DEFEAT_COMMITTED, isAcceptedVoidDefeat, voidPowerReceiptKey } from './ryougi-void-visibility';
@@ -31,16 +33,26 @@ export interface EffectDefeat {
   targetPlayerIds: string[];
 }
 
+function hasParticipantEffectDefeat(s:GameState,id:string,field?:string):boolean {
+  const r=s.abilityRuntime;if(!r?.participantEffectDefeats?.some(f=>f.round===s.round.roundNumber&&f.targetPlayerId===id))return false;
+  if(r.effectDefeatImmunityRoundByPlayer?.[id]===s.round.roundNumber)return false;
+  const actual=field??s.players.find(p=>p.id===id)?.locationId;
+  return !actual||!s.map.locations.some(l=>l.id===actual&&l.tags.includes('battlefield'))||!immuneToEffectDefeat(s,id,actual);
+}
+
 export function immuneToEffectDefeat(state: GameState, playerId: string, battlefieldId: string): boolean {
   return !!state.abilityRuntime && state.players.some(player => player.id === playerId && (groupedAt(state, player.locationId, battlefieldId as LocationId)||groupedAt(state,alicePhantom(state,playerId)?.location,battlefieldId as LocationId))) &&
     (state.abilityRuntime.effectDefeatImmunityRoundByPlayer?.[playerId] === state.round.roundNumber ||
       hasActiveRuleModifier(state, playerId, 'immune_to_defeat', 'add', { requireActivation: true, battleLocation:battlefieldId as LocationId }));
 }
 
-export function hasEffectDefeat(state: GameState, playerId: string): boolean {
-  if (hasRoundStartPlayerDefeatAssignment(state,playerId) &&
+function hasRoundStartEffectDefeat(state: GameState, playerId: string): boolean {
+  return hasRoundStartPlayerDefeatAssignment(state,playerId) &&
       state.abilityRuntime?.effectDefeatImmunityRoundByPlayer?.[playerId] !== state.round.roundNumber &&
-      !hasActiveRuleModifier(state,playerId,'immune_to_defeat','add',{requireActivation:true})) return true;
+      !hasActiveRuleModifier(state,playerId,'immune_to_defeat','add',{requireActivation:true});
+}
+
+function hasBattlefieldRecordedEffectDefeat(state: GameState, playerId: string): boolean {
   const creation = state.abilityRuntime?.creationDestructionOutcome;
   if (creation?.round === state.round.roundNumber && creation.targetPlayerIds.includes(playerId) &&
       !immuneToEffectDefeat(state,playerId,alicePhantom(state,playerId) ? creation.battlefieldId :
@@ -49,6 +61,10 @@ export function hasEffectDefeat(state: GameState, playerId: string): boolean {
     fact.round === state.round.roundNumber && fact.targetPlayerIds.includes(playerId) &&
     !immuneToEffectDefeat(state, playerId, alicePhantom(state,playerId) ? fact.battlefieldId :
       state.players.find(player => player.id === playerId)?.locationId ?? fact.battlefieldId));
+}
+
+export function hasEffectDefeat(state:GameState,playerId:string):boolean {
+ return hasRoundStartEffectDefeat(state,playerId)||hasBattlefieldRecordedEffectDefeat(state,playerId)||hasParticipantEffectDefeat(state,playerId);
 }
 
 /** Record eligible targets after producer validation, even if they currently ignore defeat. */
@@ -75,7 +91,7 @@ export function effectDefeatedPlayerIds(state: GameState, battlefieldId: string)
       const field = battlefieldId as LocationId;
       return (groupedAt(state, player.locationId, field) ||
         groupedAt(state, alicePhantom(state, player.id)?.location, field)) &&
-        hasEffectDefeat(state, player.id);
+        (hasRoundStartEffectDefeat(state,player.id)||hasBattlefieldRecordedEffectDefeat(state, player.id)||hasParticipantEffectDefeat(state,player.id,battlefieldId));
     })
     .map(player => player.id);
 }
@@ -124,7 +140,7 @@ export function isReturnSilenceTransformRecorded(s:GameState,sourceId:string,own
     !!e.battlePhaseResolutionId && !!e.battleId && !!e.resultId && !!e.battlefieldId);
 }
 export function validEffectDefeatState(state: GameState): boolean {
-  if (!validCreationDestructionState(state) || !validRoundStartPlayerDefeats(state)) return false;
+  if (!validCreationDestructionState(state) || !validRoundStartPlayerDefeats(state) || !validParticipantEffectDefeatState(state)) return false;
   const runtime = state.abilityRuntime;
   const facts = runtime?.effectDefeats;
   if (facts === undefined) return true;

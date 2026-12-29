@@ -1,3 +1,4 @@
+import {rocheBetrayalUpgrade} from './master-deck-draw-bonus';
 import { brynMultiplier } from './brynhildr-bond';
 import { activeCardColorToken, mapReplaceableAttributes, sameColorTokenAttribute } from './color-token';
 import { retainedAttackAttributes, retainedSionTerritoryValues } from './interpreter';
@@ -61,7 +62,7 @@ export function getEffectiveCardAttributes(state: GameState, cardInstanceId: str
     ? (runtime?.amakusaDeckLoans ?? []).filter(loan => loan.sourceId === cardInstanceId &&
       loan.controllerId === card.controllerPlayerId && loan.round === state.round.roundNumber).flatMap(loan => loan.attributes)
     : [];
-  const effective=[...base,...gained,...passiveGranted,...borrowedAttributes,...conditionalRevealedSourceAttributes(state, cardInstanceId)];
+  const effective=[...base,...gained,...passiveGranted,...borrowedAttributes,...conditionalRevealedSourceAttributes(state, cardInstanceId),...(rocheBetrayalUpgrade(state,card)!==undefined?['魔术']:[])];
   const transformed=brynMultiplier(state,card)===2
     ? (colorToken
         ? [...effective, colorToken]
