@@ -11,6 +11,7 @@ export function clearTransientCardTransformStateCore(state: GameState, cardInsta
   }
   const cardState = state.abilityRuntime?.cardState[cardInstanceId];
   if (!cardState) return;
+  delete cardState.basicAttackConversion;
   delete cardState.reversed;
   delete cardState.attributeOverrides;
   delete cardState.avalonGrantedAttribute;

@@ -786,3 +786,39 @@ it('uses Ciel authentic independent overview, Cremation, Scripture, standard sea
     '7d16afb91b5619b508ee822fab9bd9186089d67e29589f32f0524a1e1fc6baec',
   ]);
 });
+
+import { finishOpening, humans, referenceSevenMasters, referenceSevenServants } from '../../../../packages/rules/tests/acceptance/seven-roster-test-helpers';
+it('renders four original Jinako faces and keeps the ungranted ascension solely as owner preview',()=>{
+ const id='master.jinako',base='/assets/fd/real/chm-used/masters/master-jinako/';
+ expect(approvedAuthoringMasterIds).toContain(id);
+ const face=(suffix:string)=>resolveCardImageUrl({definitionId:id+'.'+suffix});
+ const urls=[resolveEntityImageUrl('master',id),face('skill.s2'),face('command-spell'),face('skill.ascension')];
+ expect(urls).toEqual(Array.from({length:4},(_,i)=>base+String(i).padStart(2,'0')+'.png'));
+ expect(face('skill.s1')).toBe(urls[0]);expect(face('overview')).toBe(urls[0]);
+ expect(urls.map(url=>createHash('sha256').update(readFileSync(publicAssetFile(url))).digest('hex'))).toEqual([
+  'd862608924dd301bae090763681cab0e262c9a1e6787c1d076c4b1c9e1819518',
+  'c86c9f184bc8ee67a296c325625bb4492fa8efaf5cf0dcadffd059f65aa6bbc5',
+  '204ade620c4f07ddf000fc63222154bf24b1f1aa32347bc79bd877fa1ab9695c',
+  'e974eba94c037f6c71a6e9043cabc34004edcf72a2735698eafe3ece4dd827e9',
+ ]);
+ const room=createMatchSession({seed:17,preserveRosterOrder:true,humanPlayerIds:humans,
+  startingMasterIds:[id,...referenceSevenMasters.slice(0,6)],startingServantIds:['servant.shakespeare',...referenceSevenServants.slice(0,6)]});
+ finishOpening(room);
+ const native=room.state.cards.find(c=>c.definitionId===id+'.skill.s2')!;expect(native.zone).toBe('skill');
+ expect(room.projectToClientState('p1').ownAscensionPreview).toMatchObject({definitionId:id+'.skill.ascension'});
+ expect(projectSevenAuthoringSessionFixture(room,'p1').self.ownAscensionPreview).toMatchObject({imageUrl:urls[3]});
+ for(const who of ['p1','p2','spectator']){const view=room.projectToClientState(who);expect(view.view.cards.some(c=>c.definitionId===id+'.skill.ascension')).toBe(false);if(who!=='p1')expect(view.ownAscensionPreview?.definitionId).not.toBe(id+'.skill.ascension');}
+});
+
+import {initializeActionTurns} from '@fd/rules/ability-interpreter';
+it('local production fixture projects converted face but preserves original physical identity',()=>{
+ const room=createMatchSession({seed:17,preserveRosterOrder:true,humanPlayerIds:humans,startingMasterIds:['master.jinako',...referenceSevenMasters.slice(0,6)],startingServantIds:[...referenceSevenServants]});finishOpening(room);
+ const s=room.state;s.round.activePhase='action';s.round.startingSeat=1;s.round.prioritySeat=1;s.eventPlacements=[];s.currentSituationModifiers=[];delete s.currentSituationCardId;
+ for(const p of s.players){p.locationId=p.id==='p1'?'miyama_town':'shinto';if(p.id==='p1')p.mana=12;}initializeActionTurns(s);
+ const attack=s.cards.find(c=>c.ownerPlayerId==='p1'&&['card.cardb3','card.cardq3','card.carda3','basic.strength.4','basic.agility.4','basic.magecraft.4'].includes(c.definitionId))!;expect(attack).toBeDefined();
+ if(attack.zone!=='hand'){s.cards.find(c=>c.ownerPlayerId==='p1'&&c.zone==='hand')!.zone='deck';attack.zone='hand';attack.visibility={scope:'owner_only',ownerPlayerId:'p1'};}
+ const other=s.cards.find(c=>c.ownerPlayerId==='p1'&&c.zone==='hand'&&c.instanceId!==attack.instanceId)!;
+ expect(room.dispatchPlayerAction('p1',{type:'skip_normal_move'}).ok).toBe(true);expect(room.dispatchPlayerAction('p1',{type:'activate_ability',cardInstanceId:'p1-master.jinako.skill.s2',abilityId:'jinako.basic-conversion'}).ok).toBe(true);
+ expect(room.dispatchPlayerAction('p1',{type:'stage_attack_card',cardInstanceId:attack.instanceId,basicAttackConversion:'basic.luck'}).ok).toBe(true);expect(room.dispatchPlayerAction('p1',{type:'stage_attack_card',cardInstanceId:other.instanceId,faceDown:true}).ok).toBe(true);expect(room.dispatchPlayerAction('p1',{type:'confirm_staged_attack'}).ok).toBe(true);
+ for(const viewer of ['p1','p2','spectator']){const card=projectSevenAuthoringSessionFixture(room,viewer).cards.find(c=>c.instanceId===attack.instanceId)!;expect(card.definitionId).toBe(attack.definitionId);expect(card.name).toBe('\u5e78\u8fd0');expect(card.imageUrl).toBe(resolveCardImageUrl({definitionId:'basic.luck'}));}
+});

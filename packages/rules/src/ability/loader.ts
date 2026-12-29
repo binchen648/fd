@@ -1,6 +1,7 @@
 import { TWELVE_LABORS_EFFECT, isTwelveLaborsCandidate, isTwelveLaborsAbility } from './twelve-labors';
 import { EVENT_POOL_LOSS_EFFECT, containsEventPoolLossNode, isEventPoolLossAbility } from './event-pool-loss-contract';
 import { isRomulusCapabilityCandidate, isRomulusCapability } from './romulus-contract';
+import { JINAKO_CONVERSION_CARD,JINAKO_CONVERSION_RULE,isJinakoConversionCandidate,isJinakoConversionAbility,JINAKO_ASCENSION_CARD,JINAKO_SKIP_EFFECT,JINAKO_RETAIN_RULE,isJinakoAscensionCandidate,isJinakoAscensionAbility } from './jinako-basic-conversion';
 import { isTokiomiBurnCandidate, validTokiomiBurnAbility, TOKIOMI_BURN_AWARD, TOKIOMI_BURN_UPGRADE } from './tokiomi-burn-contracts';
 import { isPublicToolCandidate, publicToolOperation } from './tokiomi-contracts';
 import { SOUL_CRUSH_EFFECT, containsSoulCrush, isAcceptedCielSoulCrush } from './ciel-soul-crush';
@@ -9,6 +10,7 @@ import {CIEL_DOCTRINE,CIEL_DOCTRINE_CARD,CIEL_DOCTRINE_MARKER,isCielDoctrine} fr
 import { CIEL_ASCENSION, CIEL_STRENGTH_MARKER, CIEL_STRENGTH_TRAITS, isCielStrengthTraits } from './ciel-ascension-capability';
 import { isOpeningDeckProvisionCandidate, isOpeningDeckProvisionForSource } from './kuzuki-contracts';
 import { KUZUKI_ASC, KUZUKI_GRANT, KUZUKI_PURGE, KUZUKI_QUICK, KUZUKI_SNAKE, isKuzukiHandGrantCandidate, isKuzukiHandGrant, isKuzukiGrantPolicy, isKuzukiPurge, isKuzukiQuick, isKuzukiProviderCondition } from './kuzuki-contracts';
+import { JINAKO_MASTER,JINAKO_POWER_SOURCE,JINAKO_POWER_RULE,JINAKO_DEPARTURE_RULE, isJinakoPowerCandidate, isJinakoPrintedPower,isJinakoPrintedDeparture } from './jinako-opening-power';
 import { node, nodes, str } from './authoring-value-readers';
 import { isNativeSkillSourceEligibility, validNativeSkillSourceEligibility } from './native-skill-source-policy';
 import {gravityNpActions,acceptsGravityNp} from './uolga-gravity-np';
@@ -1082,7 +1084,7 @@ OPPONENT_CARD_ZONE_PROTECTION,
   'create_modifier', 'current_mana_cost_at_least', 'attribute_bonus', 'not_location_kind', 'location_kind', 'power_bonus', 'terrain_bonus', 'card_not_on_board', 'card_on_controller_battlefield', 'not_card_id',
   // Master authoring adapters
   'battle_wither_apply_to_winners', 'battle_wither_steal_from_participants', 'wither_pain_stake_action', 'modify_mana_storage_cap', 'record_master_directive', 'adjust_command_seals', 'set_mana', 'create_independent_deck',
-  'draw_from_independent_deck', 'activate_card_by_id', 'replace_card_in_deck', 'return_card_by_definition',
+  'draw_from_independent_deck', 'activate_card_by_id', 'replace_card_in_deck', 'return_card_by_definition', JINAKO_SKIP_EFFECT,
   'movement_rule_override', 'deployment_rule_override', 'play_source_card',
 
   'attach_card_to_player_attack', 'append_only_rule', 'transfer_vp_to_owner',
@@ -3354,7 +3356,7 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
           ((m.operation==='multiply' && m.value===2 && baseFilter?.type==='highest_printed_attack_power_in_battlefield' && Object.keys(baseFilter).length===1) ||
            (m.operation==='set' && m.value===1 && baseFilter?.type==='base_attack_power_in' && Object.keys(baseFilter).length===2 &&
              Array.isArray(baseFilter.value) && baseFilter.value.length===2 && baseFilter.value[0]===4 && baseFilter.value[1]===5));
-        const ruleSupported = isNeutralEventBase || (isSoloPlayRule(m) && soloPlay) || (isDefeatIgnoreRule(m) && defeatIgnore) || (ruleModifierRules as readonly string[]).includes(str(m.rule)) || ['attack.currentPower', 'card.currentPower', 'effect_prevention', 'battlefield', 'terrain_and_external_effects', 'use_skill_card', 'play_card_attribute', 'enter_or_leave_current_battlefield', 'terrain_and_external_effects_for_controller_and_opponents', 'terrain_and_external_servant_or_npc_effects', 'situation_restrictions', 'situation_play_forbid', 'skill_zone_mana_requirement', 'skill_zone_mana_at_least', 'netherworld_protection'].includes(str(m.rule)) ||
+        const ruleSupported = isNeutralEventBase || (isSoloPlayRule(m) && soloPlay) || (isDefeatIgnoreRule(m) && defeatIgnore) || (ruleModifierRules as readonly string[]).includes(str(m.rule)) || (m.rule===JINAKO_POWER_RULE||m.rule===JINAKO_DEPARTURE_RULE||m.rule===JINAKO_CONVERSION_RULE||m.rule===JINAKO_RETAIN_RULE) || ['attack.currentPower', 'card.currentPower', 'effect_prevention', 'battlefield', 'terrain_and_external_effects', 'use_skill_card', 'play_card_attribute', 'enter_or_leave_current_battlefield', 'terrain_and_external_effects_for_controller_and_opponents', 'terrain_and_external_servant_or_npc_effects', 'situation_restrictions', 'situation_play_forbid', 'skill_zone_mana_requirement', 'skill_zone_mana_at_least', 'netherworld_protection'].includes(str(m.rule)) ||
           (acceptedRewardModifier && m.rule === 'combat_reward_distribution') ||
           (acceptedImperialBearing && m.rule === EVENT_REWARD_COMPONENT_RULE) ||
           (acceptedDeckBottomInspection && m.rule === PLAYER_DECK_BOTTOM_RULE) ||
@@ -3642,6 +3644,13 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
         ruleModifiers: nodes(a.ruleModifiers), creates: nodes(a.creates), lifecycle,
         responseWindow: { ...response, order: 'turn_order', passBehavior: 'decline_this_window' },
         limit, visibility: node(a.visibility), execution: { mode: mode as ExecutionMode, allowedOperations: allowed } };
+      if ((cardId===JINAKO_POWER_SOURCE||isJinakoPowerCandidate(candidateAbility)) && (!(isJinakoPrintedPower(candidateAbility,cardId)||isJinakoPrintedDeparture(candidateAbility,cardId))||
+          !abilityOnly||node(raw.owner).type!=='master'||node(raw.owner).id!==JINAKO_MASTER))
+        issue('jinakoOpeningPower.gateway','Invalid exact Jinako printed opening power contract',id);
+      if ((cardId===JINAKO_CONVERSION_CARD||isJinakoConversionCandidate(candidateAbility)) && (!isJinakoConversionAbility(candidateAbility,cardId)||
+          !abilityOnly||node(raw.owner).type!=='master'||node(raw.owner).id!==JINAKO_MASTER)) issue('jinakoConversion.gateway','Invalid exact Jinako conversion contract',id);
+      if ((cardId===JINAKO_ASCENSION_CARD||isJinakoAscensionCandidate(candidateAbility)) && (!isJinakoAscensionAbility(candidateAbility,cardId)||
+          !abilityOnly||node(raw.owner).type!=='master'||node(raw.owner).id!==JINAKO_MASTER)) issue('jinakoAscension.gateway','Invalid exact Jinako ascension contract',id);
       if (isTokiomiBurnCandidate(candidateAbility) && !validTokiomiBurnAbility(candidateAbility,cardId))
         issue('effects', 'Invalid exact Tokiomi Burn source or ability', id);
       if (isPublicToolCandidate(candidateAbility) && !publicToolOperation(candidateAbility,cardId))

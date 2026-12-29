@@ -27,6 +27,7 @@ describe('3X Saint Quartz draft & pseudo-VP elimination', () => {
     expect(getMasterSaintQuartz('master.tokiomi')).toBe(1);
     expect(getMasterSaintQuartz('master.leonardo')).toBe(5);
     expect(getMasterSaintQuartz('master.shiki-ryougi')).toBe(3);
+    expect(getMasterSaintQuartz('master.jinako')).toBe(6);
     expect(getMasterSaintQuartz('master.unknown-fallback')).toBe(4);
   });
 
@@ -75,6 +76,15 @@ describe('3X Saint Quartz draft & pseudo-VP elimination', () => {
     expect(room.getProjection('host').draft!.myDraft!.saintQuartz).toBe(2);
     room.buySaintQuartzOption('host','extra_mana');
     expect(room.getProjection('host').draft!.myDraft!.saintQuartz).toBe(0);
+});
+
+  it('awards Jinako six Saint Quartz when actually offered and locked in 3X',()=>{
+    const room=draftOfferingMaster('master.jinako');
+    expect(room.getProjection('host').draft!.myDraft!.masterChoices).toContain('master.jinako');
+    room.pickDraftMaster('host','master.jinako');
+    expect(room.getProjection('host').draft!.myDraft).toMatchObject({lockedMasterId:'master.jinako',saintQuartz:6});
+    room.buySaintQuartzOption('host','extra_mana');
+    expect(room.getProjection('host').draft!.myDraft!.saintQuartz).toBe(5);
   });
 
   it('keeps classic mode intact and rejects Saint Quartz purchases in classic mode', () => {

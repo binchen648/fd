@@ -162,6 +162,10 @@ function bestSealContinuation(ctx: Context, field: Field, power: number, max: nu
 
 function quote(ctx: Context, location: string | undefined, pick: Pick) {
   const c = ctx.cards.get(pick.cardInstanceId);
+  if(pick.basicAttackConversion){
+    const conversion=ctx.input.view.basicAttackConversionQuotes?.find(q=>q.cardInstanceId===pick.cardInstanceId&&q.target===pick.basicAttackConversion);
+    return c&&conversion?{power:conversion.power,mana:conversion.mana}:undefined;
+  }
   // Special declarations, payment variants and extra slots are not a two-card quote.
   if (!c || (c.controllerPlayerId ?? c.ownerPlayerId) !== ctx.self.id ||
       !['hand','skill'].includes(c.zone) || c.requiredAdditionalPlay || pick.declaredAttribute ||

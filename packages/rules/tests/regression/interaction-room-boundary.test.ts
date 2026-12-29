@@ -12,7 +12,7 @@ const abilityId = 'sc-drake-1.mount-summon';
 
 function setupHub() {
   const hub = createMatchRoomHub();
-  hub.createRoom({ roomId, hostClientId, hostName: 'Interaction Host', seed: 20260914 });
+  hub.createRoom({ roomId, hostClientId, hostName: 'Interaction Host', seed: 20260914, preserveRosterOrder: true, randomizeInitialSeats: false, startingMasterIds: ['master.leonardo','master.dan','master.akasha','master.gatou','master.akiha','master.bazett','master.waver'], startingServantIds: ['servant.kotarou','servant.molay','servant.baobhan','servant.helena','servant.tesla','servant.carmilla','servant.meltryllis'] });
   hub.joinRoom(roomId, { clientId: observerClientId, displayName: 'Interaction Observer', role: 'player' });
   hub.selectSeat(roomId, hostClientId, 1);
   hub.selectSeat(roomId, observerClientId, 2);

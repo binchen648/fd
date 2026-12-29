@@ -1,3 +1,4 @@
+import {activeJinakoAscension} from './jinako-basic-conversion';
 import { brynMultiplier } from './brynhildr-bond';
 import { activeCardColorToken, mapReplaceableAttributes, sameColorTokenAttribute } from './color-token';
 import { retainedAttackAttributes, retainedSionTerritoryValues } from './interpreter';
@@ -67,7 +68,12 @@ export function getEffectiveCardAttributes(state: GameState, cardInstanceId: str
         ? [...effective, colorToken]
         : [...effective.filter(a=>!sameColorTokenAttribute(a,'迅捷')),'力量'])
     : effective;
-  return retainedAttackAttributes(state,card,[...new Set(transformed)],battleLocation);
+  const result=retainedAttackAttributes(state,card,[...new Set(transformed)],battleLocation);
+  if(activeJinakoAscension(state,card.controllerPlayerId)&&isActiveCardSource(state,cardInstanceId)){
+    const original=runtime?.pack.cards[card.definitionId]?.cardFace.attributes;
+    if(Array.isArray(original))return [...new Set([...result,...original.filter((a):a is string=>typeof a==='string')])];
+  }
+  return result;
 }
 
 /** Reverse/attribute transforms are physical-card state and expire whenever that card leaves board zones. */

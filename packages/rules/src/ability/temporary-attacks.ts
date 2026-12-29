@@ -1,4 +1,5 @@
-import { validCommittedPrintedXFact } from './attack-entry-facts';
+import { validCommittedPrintedXFact, isFaceUpActualAttackPlayFact } from './attack-entry-facts';
+import { basicAttackConversionDefinition,basicAttackConversionTarget } from './basic-attack-conversion';
 import { superiorFirepowerSourceLive, validSuperiorFirepowerCopy } from './superior-firepower';
 import { WHEEL_CARD,WIND_ABILITY,canUseWind } from './musashi-wheels';
 import { copiedSkillDefinition, isCopyableSkill, isSkillCopyId, SKILL_COPY_CARD, SKILL_COPY_CREATED } from './skill-copy-stance';
@@ -71,6 +72,9 @@ export function effectiveCardDefinition(state: GameState, instanceId: string): A
     const copy=copiedSkillOriginal(state,physical);
     return copy?copiedSkillDefinition(copy.original,instanceId):undefined;
   }
+  const conversion=state.abilityRuntime?.cardState[instanceId]?.basicAttackConversion;
+  if(conversion && conversion.round===state.round.roundNumber)
+    return basicAttackConversionDefinition(canonical,state.abilityRuntime?.pack.cards[conversion.target],conversion.retainOriginalAttributes);
   const temporary = state.abilityRuntime?.cardState[instanceId]?.temporaryAttack;
   if (!canonical || !temporary) return canonical;
   if (temporary.version === 4 && temporary.neutralSynthetic) return { ...canonical, name: `\u4e34\u65f6\u590d\u5236 \u00b7 ${canonical.name}`, cardType: temporary.basic ? 'basic_attack' : 'servant_attack', cardFace: { typeLabel: temporary.attributes.join(' / '), attributes: [...temporary.attributes], basePower: temporary.basePower, cost: 0 }, abilities: [], playRequirements: [] };
@@ -210,12 +214,13 @@ export function validTemporaryAttackState(state: GameState): boolean {
   const runtime = state.abilityRuntime;
   if (!runtime) return false;
   if (runtime.attackPlayFacts !== undefined && (!Array.isArray(runtime.attackPlayFacts) || !runtime.attackPlayFacts.every(fact =>
-    record(fact) && Object.keys(fact).every(key => ['instanceId', 'definitionId', 'playerId', 'round', 'faceDown', 'regularHand', 'printedX'].includes(key)) &&
+    record(fact) && Object.keys(fact).every(key => ['instanceId', 'definitionId', 'playerId', 'round', 'faceDown', 'regularHand', 'printedX','effectiveDefinitionId','conversionRetainsOriginalAttributes'].includes(key)) &&
     validCommittedPrintedXFact(fact,runtime.pack.cards[fact.definitionId]?.cardFace.cost) &&
     (fact.printedX===undefined || state.cards.some(card=>card.instanceId===fact.instanceId&&card.definitionId===fact.definitionId)) &&
     typeof fact.instanceId === 'string' && typeof fact.definitionId === 'string' && !!runtime.pack.cards[fact.definitionId] &&
     state.cards.some(card => card.instanceId === fact.instanceId) && state.players.some(player => player.id === fact.playerId) &&
-    fact.round === state.round.roundNumber && typeof fact.faceDown === 'boolean' && (fact.regularHand === undefined || fact.regularHand === true)))) return false;
+    fact.round === state.round.roundNumber && typeof fact.faceDown === 'boolean' && (fact.regularHand === undefined || fact.regularHand === true) &&
+    (fact.effectiveDefinitionId===undefined?fact.conversionRetainsOriginalAttributes===undefined:isFaceUpActualAttackPlayFact(fact)&&basicAttackConversionTarget(runtime.pack.cards[fact.definitionId])===fact.effectiveDefinitionId&&(fact.conversionRetainsOriginalAttributes===undefined||fact.conversionRetainsOriginalAttributes===true))))) return false;
 
   for (const effect of runtime.ongoingEffects) {
     if (isIndependentRoundHandVisibility(effect) || !/^temporary-attack-[1-9][0-9]*$/.test(effect.sourceCardId) ||
@@ -265,7 +270,7 @@ export function validTemporaryAttackState(state: GameState): boolean {
       if(wind && (temporary.abilityId!==WIND_ABILITY || temporary.sourceDefinitionId!==WHEEL_CARD || source?.definitionId!==WHEEL_CARD || source.ownerPlayerId!==temporary.creatorPlayerId || !state.players.some(p=>p.id===temporary.creatorPlayerId && p.servantCardId==='servant.musashi')))return false;
       if(!wind && temporary.abilityId===WIND_ABILITY)return false;
       if ((temporary.version !== 2 && !wind) || !fact || fact.instanceId !== temporary.copiedFrom || fact.playerId !== temporary.creatorPlayerId ||
-        fact.round !== temporary.createdRound || fact.faceDown || fact.definitionId !== card.definitionId ||
+        fact.round !== temporary.createdRound || fact.faceDown || (fact.effectiveDefinitionId??fact.definitionId) !== card.definitionId ||
         !canonicalCopyDefinition(template) ||
         (wind?1:typeof template.cardFace.basePower === 'number' ? template.cardFace.basePower : 0) !== temporary.basePower ||
         JSON.stringify(template.cardFace.attributes ?? []) !== JSON.stringify(temporary.attributes) ||
@@ -294,7 +299,7 @@ export function temporaryCopySource(state: GameState, controllerId: string, sour
     if (fact.instanceId === instanceId && fact.playerId === controllerId && fact.round === state.round.roundNumber && !fact.faceDown) index = position;
   });
   const fact = runtime.attackPlayFacts?.[index];
-  const definition = fact ? runtime.pack.cards[fact.definitionId] : undefined;
+  const definition = fact ? runtime.pack.cards[fact.effectiveDefinitionId??fact.definitionId] : undefined;
   if (!canonicalCopyDefinition(definition)) return undefined;
   return { index, definition };
 }

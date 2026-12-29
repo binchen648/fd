@@ -1,4 +1,5 @@
 import {observeCielRoundVpCredits,resetCielLegacyRoundVpLedger} from '../ability/ciel-doctrine';
+import { jinakoCommittedWorkshopDepartureSource } from '../ability/jinako-opening-power';
 import { appendDoNativeLog, pushDoNativeLog } from '../do-incremental-capture';
 import { doHasProcessedEvent } from '../do-incremental-capture';
 import { workshopActive } from '../ability/taiga-stamps';
@@ -28,7 +29,7 @@ import { getEnabledLocations } from "./map-engine";
 import { copyBattleCloseDrawPlayServerAuthority, isBattleCloseDrawPlayServerAuthorityConsistent } from '../ability/battle-close-draw-play-authority';
 import { copyBattlefieldAttackOfferServerAuthority, isBattlefieldAttackOfferServerAuthorityConsistent } from '../ability/battlefield-attack-offer-authority';
 import { copyOpponentCloseToOneServerAuthority, getOpponentCloseToOneServerAuthority } from '../ability/opponent-close-to-one-authority';
-import { advanceAbilityPhase, announceEventPlacementReveal, battleDrawnPhaseWindow, cloneGameStateSharingPack, drainPostScoringWinObligations, processAbilityEvent, processAbilitySystemEvent, recordBattlefieldEncounters, sionMoonRestartPlan } from '../ability/interpreter';
+import { advanceAbilityPhase, announceEventPlacementReveal, battleDrawnPhaseWindow, cloneGameStateSharingPack, drainPostScoringWinObligations, processAbilityEvent, processAbilitySystemEvent, recordBattlefieldEncounters, settleCommittedLocationDeparture, sionMoonRestartPlan } from '../ability/interpreter';
 import { flushBattleTerminalEvent, stageBattleTerminalEvent } from '../ability/battle-terminal';
 import { continueActionReveals, openChaldeasReveal } from '../ability/chaldeas-reveal';
 import { initializeEventRulePlacements } from '../ability/event-rule';
@@ -634,6 +635,12 @@ export function stepGameLoop(
     nextState = movement.nextState;
     copyLoopAuthorities(state,nextState);
     if (movement.moved && nextState.abilityRuntime) {
+      if(jinakoCommittedWorkshopDepartureSource(nextState,movingPlayerId,origin,input.action.to)){
+        const previous=nextState;
+        nextState=cloneGameStateSharingPack(previous);
+        copyLoopAuthorities(previous,nextState);
+        settleCommittedLocationDeparture(nextState,movingPlayerId,origin,input.action.to);
+      }
       if(movement.lastEntrySealSpent)processAbilitySystemEvent(nextState,'empty-seals-entry',{type:'after_controller_loses_all_command_seals',playerId:movingPlayerId});
       processAbilitySystemEvent(nextState, 'enter-location', {
         type: 'after_controller_enters_location',
