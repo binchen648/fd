@@ -1,3 +1,5 @@
+import { SHUTEN_DECK_EFFECT, isShutenDeckFraction } from './shuten-deck-fraction-contract';
+export { SHUTEN_DECK_EFFECT, SHUTEN_SOURCE, isShutenDeckFraction } from './shuten-deck-fraction-contract';
 import { TWELVE_LABORS_EFFECT, isTwelveLaborsCandidate, isTwelveLaborsAbility } from './twelve-labors';
 import { EVENT_POOL_LOSS_EFFECT, containsEventPoolLossNode, isEventPoolLossAbility } from './event-pool-loss-contract';
 import { isRomulusCapabilityCandidate, isRomulusCapability } from './romulus-contract';
@@ -761,18 +763,6 @@ export function isShutenBanquetAbility(a:AuthoringAbility,id:string):boolean {
     !a.targets.length && a.effects.length===1 && e?.type===SHUTEN_PAYOUT && Object.keys(e).length===1;
   return a.id==='sc-shuten-1.round-cleanup' && a.kind==='forced_trigger' && a.activation.trigger==='round_end' &&
     a.activation.requiresSourceState==='active' && !a.targets.length && a.effects.length===1 && e?.type===SHUTEN_RETURN && Object.keys(e).length===1;
-}
-export const SHUTEN_DECK_EFFECT='remove_top_starting_deck_fraction_and_defeat_if_empty';
-export const SHUTEN_SOURCE='servant.shuten.skill.sc-shuten-3';
-export function isShutenDeckFraction(a:AuthoringAbility,id:string):boolean {
-  const t=a.targets[0],e=a.effects[0],c=node(t?.count);
-  return id===SHUTEN_SOURCE && a.id==='sc-shuten-3.bone-collector' && a.kind==='phase_action' &&
-    a.activation.phase==='combat' && a.activation.opens==='controller_combat_action_window' &&
-    a.activation.requiresSourceState==='active' && Object.keys(a.activation).length===3 &&
-    a.execution.mode==='automatic' && ![a.cost,a.conditions,a.creates,a.ruleModifiers].some(x=>x.length) &&
-    a.targets.length===1 && t?.type==='player' && t.selector==='engaged_opponents' && t.id==='engaged-opponent' &&
-    c.min===1 && c.max===1 && Object.keys(c).length===2 && Object.keys(t).length===4 &&
-    a.effects.length===1 && e?.type===SHUTEN_DECK_EFFECT && e.target==='engaged-opponent' && Object.keys(e).length===2;
 }
 export const NERO_ORDER='schedule_round_turn_order_position';
 export const NERO_ORDER_SOURCE='servant.nero.skill.sc-nero-3';
