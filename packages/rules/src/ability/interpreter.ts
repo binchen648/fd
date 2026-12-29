@@ -24615,6 +24615,7 @@ function processEvent(s: GameState, event: AbilityEvent, openingUpkeep?: Opening
       reveal(s, event.playerId);
   }
   closeEdisonBelowTwoMana(s);
+  settleTametomoConditionalReveal(s);
   if (event.type !== 'round_end' || roundEndDispatchInProgress.has(s)) {
     processEventWithinDispatch(s, event, openingUpkeep, serial);
   } else {
@@ -24626,6 +24627,7 @@ function processEvent(s: GameState, event: AbilityEvent, openingUpkeep?: Opening
   if(serial) return;
   if(initializeFounderSeals) for(const owner of s.players) if(hasFounder(s,owner.id)) (owner as {commandSpells?:number}).commandSpells=0;
   closeEdisonBelowTwoMana(s);
+  settleTametomoConditionalReveal(s);
   dissolveMolayClosedOuterLife(s);
 }
 
@@ -26273,6 +26275,7 @@ function drainPostScoringCursor(s:GameState,root:AbilityEvent):void {
       finishDispatchedEvent(s,event,event,true);
       if(event.type!=='after_battle_result_determined'){
         closeEdisonBelowTwoMana(s);
+        settleTametomoConditionalReveal(s);
         dissolveMolayClosedOuterLife(s);
       }
       continue;
@@ -26284,6 +26287,7 @@ function drainPostScoringCursor(s:GameState,root:AbilityEvent):void {
         checkFormulaTriggers(s);
         checkAllSkillsFaceUpTrigger(s);
         closeEdisonBelowTwoMana(s);
+        settleTametomoConditionalReveal(s);
         dissolveMolayClosedOuterLife(s);
       }
       finishPostScoringCursor(s,root);

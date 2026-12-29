@@ -27365,6 +27365,10 @@
       "id": "servant.tametomo.skill.sc-tametomo-1",
       "name": "迅捷射击",
       "cardType": "servant_skill",
+      "attribute": "agility",
+      "attributes": [
+        "agility"
+      ],
       "printedValue": 7,
       "printedCost": 2,
       "printedText": "无效果",
@@ -99767,9 +99771,9 @@
         "name": "迅捷射击",
         "cardType": "servant_skill",
         "cardFace": {
-          "typeLabel": "迅捷",
+          "typeLabel": "敏捷",
           "attributes": [
-            "迅捷"
+            "敏捷"
           ],
           "cost": 2,
           "basePower": 7
@@ -116492,11 +116496,11 @@
       "master.ciel": "master.ciel.command-spell",
       "master.roche": "master.roche.command-spell"
     },
-    "definitionHash": "4f0e677f394edde9f5ac8c64afdfcf55ebb701c19d9b5d3ad22374b93c8ce4e3",
+    "definitionHash": "792f322ed3ada7658d5f1f07def757b7d99b10982645555f0192abe3258c8807",
     "contentIdentity": {
       "packId": "fd-playtest-v1",
       "version": 1,
-      "definitionHash": "4f0e677f394edde9f5ac8c64afdfcf55ebb701c19d9b5d3ad22374b93c8ce4e3"
+      "definitionHash": "792f322ed3ada7658d5f1f07def757b7d99b10982645555f0192abe3258c8807"
     },
     "sourceMap": {
       "master.kayneth.skill.double-master": {

@@ -28,9 +28,9 @@
       },
       "printedText": "无效果",
       "cardFace": {
-        "typeLabel": "迅捷",
+        "typeLabel": "敏捷",
         "attributes": [
-          "迅捷"
+          "敏捷"
         ],
         "cost": 2,
         "basePower": 7
