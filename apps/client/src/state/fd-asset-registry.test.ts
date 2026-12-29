@@ -787,7 +787,7 @@ it('uses Ciel authentic independent overview, Cremation, Scripture, standard sea
   ]);
 });
 
-import { finishOpening, humans, referenceSevenMasters, referenceSevenServants } from '../../../../packages/rules/tests/acceptance/seven-roster-test-helpers';
+import { finishOpening, humans } from '../../../../packages/rules/tests/acceptance/seven-roster-test-helpers';
 it('renders four original Jinako faces and keeps the ungranted ascension solely as owner preview',()=>{
  const id='master.jinako',base='/assets/fd/real/chm-used/masters/master-jinako/';
  expect(approvedAuthoringMasterIds).toContain(id);
@@ -801,8 +801,8 @@ it('renders four original Jinako faces and keeps the ungranted ascension solely 
   '204ade620c4f07ddf000fc63222154bf24b1f1aa32347bc79bd877fa1ab9695c',
   'e974eba94c037f6c71a6e9043cabc34004edcf72a2735698eafe3ece4dd827e9',
  ]);
- const room=createMatchSession({seed:17,preserveRosterOrder:true,humanPlayerIds:humans,
-  startingMasterIds:[id,...referenceSevenMasters.slice(0,6)],startingServantIds:['servant.shakespeare',...referenceSevenServants.slice(0,6)]});
+ const room=createMatchSession({seed:17,preserveRosterOrder:true,randomizeInitialSeats:false,humanPlayerIds:humans,
+  startingMasterIds:['master.jinako','master.kayneth','master.shinji','master.kiritsugu','master.maiya','master.gatou','master.irisviel'],startingServantIds:['servant.shakespeare','servant.artoriac','servant.drake','servant.achilles','servant.artoria-alt','servant.ereshkigal','servant.tomoe']});
  finishOpening(room);
  const native=room.state.cards.find(c=>c.definitionId===id+'.skill.s2')!;expect(native.zone).toBe('skill');
  expect(room.projectToClientState('p1').ownAscensionPreview).toMatchObject({definitionId:id+'.skill.ascension'});
@@ -812,7 +812,7 @@ it('renders four original Jinako faces and keeps the ungranted ascension solely 
 
 import {initializeActionTurns} from '@fd/rules/ability-interpreter';
 it('local production fixture projects converted face but preserves original physical identity',()=>{
- const room=createMatchSession({seed:17,preserveRosterOrder:true,humanPlayerIds:humans,startingMasterIds:['master.jinako',...referenceSevenMasters.slice(0,6)],startingServantIds:[...referenceSevenServants]});finishOpening(room);
+ const room=createMatchSession({seed:17,preserveRosterOrder:true,randomizeInitialSeats:false,humanPlayerIds:humans,startingMasterIds:['master.jinako','master.kayneth','master.shinji','master.kiritsugu','master.maiya','master.gatou','master.irisviel'],startingServantIds:['servant.artoriac','servant.drake','servant.achilles','servant.artoria-alt','servant.ereshkigal','servant.tomoe','servant.kintoki']});finishOpening(room);
  const s=room.state;s.round.activePhase='action';s.round.startingSeat=1;s.round.prioritySeat=1;s.eventPlacements=[];s.currentSituationModifiers=[];delete s.currentSituationCardId;
  for(const p of s.players){p.locationId=p.id==='p1'?'miyama_town':'shinto';if(p.id==='p1')p.mana=12;}initializeActionTurns(s);
  const attack=s.cards.find(c=>c.ownerPlayerId==='p1'&&['card.cardb3','card.cardq3','card.carda3','basic.strength.4','basic.agility.4','basic.magecraft.4'].includes(c.definitionId))!;expect(attack).toBeDefined();
