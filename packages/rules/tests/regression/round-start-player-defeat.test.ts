@@ -277,7 +277,7 @@ it('native Frank NP promise survives the actual outgoing Book replacement and si
   const auth=bookAuth('outgoing');
   const session=createMatchSession({...auth,seed:77,preserveRosterOrder:true,humanPlayerIds:humans,randomizeInitialSeats:false,
     startingMasterIds:['master.shinji','master.sakura','master.kiritsugu','master.maiya','master.gatou','master.irisviel','master.olga-marie'],
-    startingServantIds:['servant.frank',...referenceSevenServants.slice(1)]});
+    startingServantIds:['servant.frank','servant.drake','servant.achilles','servant.artoria-alt','servant.ereshkigal','servant.tomoe','servant.kintoki']});
   finishOpening(session);boundedBookRound(session,7);const sourceId='p1-'+FRANK_NP;
   bookPlayFrank(session,sourceId);
   const before=restoreMatchSession(session.serializeSession(),auth);
