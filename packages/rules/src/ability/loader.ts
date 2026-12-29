@@ -1,5 +1,5 @@
 import { TWELVE_LABORS_EFFECT, isTwelveLaborsCandidate, isTwelveLaborsAbility } from './twelve-labors';
-import { EVENT_POOL_LOSS_EFFECT, containsEventPoolLossNode, isEventPoolLossAbility } from './event-pool-loss-obligation';
+import { EVENT_POOL_LOSS_EFFECT, containsEventPoolLossNode, isEventPoolLossAbility } from './event-pool-loss-contract';
 import { isTokiomiBurnCandidate, validTokiomiBurnAbility, TOKIOMI_BURN_AWARD, TOKIOMI_BURN_UPGRADE } from './tokiomi-burn-contracts';
 import { isPublicToolCandidate, publicToolOperation } from './tokiomi-contracts';
 import { isOpeningDeckProvisionCandidate, isOpeningDeckProvisionForSource } from './kuzuki-contracts';
