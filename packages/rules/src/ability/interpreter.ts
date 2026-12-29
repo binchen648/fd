@@ -1,6 +1,7 @@
 import { TWELVE_LABORS_RECEIPT, isTwelveLaborsCandidate, isTwelveLaborsAbility, twelveLaborsSourceKind, twelveLaborsReceiptKey, twelveLaborsSiblingIds, validTwelveLaborsForRestore, twelveLaborsPermanentPower, recordTwelveLaborsZoneLifecycle } from './twelve-labors';
 import { TOKIOMI_FIRE, TOKIOMI_CREST_ABILITY, TOKIOMI_BURN_KEY, isTokiomiBurnCandidate, validTokiomiBurnAbility, isTokiomiFireProvision, isTokiomiBurnAward } from './tokiomi-burn-contracts';
 import { trustedTokiomiFireProvision, isNativeTokiomiFire, liveTokiomiCrest, tokiomiBurnCount, tokiomiOwner, BURN_APPLIED, BURN_REMOVED, BURN_PAYMENT, BURN_REMOVE, recordTokiomiBurnBatch, drainTokiomiBurn, isTokiomiBurnRemovalDecision, expectedTokiomiBurnDecision, liveTokiomiBurnOptions, submitTokiomiBurnRemoval, validTokiomiBurnForRestore, type BurnPrice } from './tokiomi-burn';
+import { restartBoundaries } from './round-restart-provenance';
 import { hasNativeSkillSourceEligibility } from './native-skill-source-policy';
 import { skillCurrentlyFaceUp as querySkillCurrentlyFaceUp, isSkillZoneFaceDown as queryIsSkillZoneFaceDown, isFaceUpOpponentSkillAtControllerLocation as queryIsFaceUpOpponentSkillAtControllerLocation, type VisibilityReads } from './visibility';
 import { isCardVisibleInProjectedCards, projectExposedIntelForViewer, projectResolutionChainForViewer } from './audience-projection-reads';
@@ -54,7 +55,7 @@ import { eventManaRewardComponentAmount, blueMagicAmountKey, blueMagicWindowAmou
 import { SUPERIOR_FIREPOWER, SUPERIOR_COPY, superiorFirepowerTargetIds, createSuperiorFirepowerCopy } from './superior-firepower';
 import { ANGEL_HEART, ANGEL_GRANT, IDLE_REST, IDLE_REST_MANA, CORE_INTRUSION, CORE_RETAIN, LAST_LAUGH, LAST_REWARD, LAST_SHUFFLE, LAST_DISCARD, BLUE_MAGIC, BLUE_MAGIC_REWARD, activeExactEvents } from './event-reward-routing';
 import { WITCH_EVENT_UPGRADE, witchEventUseKey, witchPaidPowerSpec, isWitchLegacyPowerMirror, dropWitchEventBoost, commitWitchEventBoost, pruneWitchEventBoosts } from './witch-paid-event-power';
-import { ATTACK_ENTRY_RECEIPT_PREFIX, joinAttackArea, joinGeneratedAttack, recordAttackActivation, hasCommittedFaceUpAttackPlayFact, committedFaceUpAttackPlayIndex, hasTwelveLaborsLiveAttackEntry, recordTwelveLaborsAttackEntry, recordTwelveLaborsAttackExit } from './attack-entry-facts';
+import { ATTACK_ENTRY_RECEIPT_PREFIX, joinAttackArea, joinGeneratedAttack, recordAttackActivation, hasCommittedFaceUpAttackPlayFact, hasTwelveLaborsLiveAttackEntry, recordTwelveLaborsAttackEntry, recordTwelveLaborsAttackExit, validPrintedXAttackCost, validCommittedPrintedXFact, hasCommittedXReceiptEvidence, validCommittedPrintedXHistory, BABYLON_PRINTED_X_RECEIPT, FRANK_FORMAL_PLAY_RECEIPT, committedFaceUpAttackPlayIndex, appendCommittedAttackProof, isFrankFormalAttackSource } from './attack-entry-facts';
 import { settleTerrainUpkeep } from './unclaimed-terrain-upkeep-capability';
 import { acceptsTimedRetentionAbility, hasTimedAttackRetention, installTimedAttackRetention, timedAttackRetentionCandidates, TIMED_RETENTION_EFFECT, TIMED_RETENTION_TARGET, IRISVIEL_MAGIC_ATTACK_EFFECT, KAYNETH_RETAIN_ATTACK } from './timed-attack-retention';
 import { acceptsMaiyaDessert, MAIYA_DESSERT_EFFECT, MAIYA_SUPPORT_SHOT, maiyaDessertCandidates, trustedMaiyaDessert } from './maiya-ascension';
@@ -262,6 +263,8 @@ import { ENKIDU_ARMAMENT_CARD, ENKIDU_ARMAMENT_HAND, ENKIDU_ARMAMENT_STACK, ENKI
 import { ANDERSEN_SCOUT, SELECTED_BATTLE_LOSS, isAndersenScout,
   GOLEM_CLOSE, GOLEM_TARGET, GOLEM_DEFS, GOLEM_RETIME, GOLEM_NUMEROLOGY, isGolemCloseAbility, isGolemRetimeAbility,
   CROWN_DEF, CROWN_CLOSE, CROWN_CLOSE_DELAYED, CROWN_REWARD, CROWN_FAMILY, isCrownBattleAbility, DON_LANCE, DON_GROWTH, isDonLanceGrowth } from './loader';
+import { armRoundStartPlayerDefeat, settleRoundStartPlayerDefeats, ROUND_START_DEFEAT_EFFECT, FRANK_DEATH_SOURCE } from './round-start-player-defeat';
+import { FRANK_BASIC_CLOSE, FRANK_BASIC_CLOSE_EFFECT, isFrankBasicClose, FRANK_BATTLE_PRINTED_COST, FRANK_BATTLE_PRINTED_COST_EFFECT, isFrankBattlePrintedCost, validPrintedRoundCost } from './loader';
 import { jaguarForestPowerModifier, GILLES_SEA_CARD, GILLES_SEA_ANCHOR, GILLES_SEA_LOSS, GILLES_SEA_CHOICE, isGillesSeaAbility, GILLES_WATER_PLAY, GILLES_WATER_TARGET, GILLES_WATER_COLORS, isGillesWaterPlay, BRADAMANTE_RING_CLOSE, BRADAMANTE_RING_TARGET, isBradamanteRingClose, isScoredEventCount, isScoredEventCountVpAbility } from './loader';
 import { SABER_EXCALIBUR, SABER_ARM_WIN, SABER_DECLARE_WIN, isSaberExcaliburVictoryRoute, ROBIN_BOW_CARD, ROBIN_BOW_POISON, ROBIN_BOW_EFFECT, isRobinPoisonBow, isRobinBowHiddenCost, MORDRED_HELM_PLAY, MORDRED_HELM_EFFECT, MORDRED_NP, isMordredHelmPlay, MORDRED_LOSS_REFUND, MORDRED_REFUND_EFFECT, isMordredLossRefund, BOUDICA_OATH_LOSS, isBoudicaOathLoss, BOUDICA_OATH_ADVANCE, BOUDICA_OATH_ARM, isBoudicaOathAdvance, ENKIDU_CHAINS_CARD, ENKIDU_CHAINS_ABILITY, ENKIDU_CHAINS_EFFECT, isEnkiduChains, SABER_WIND, isSaberWindHiddenCost, isExactWindKingStrengthRoute, SHUTEN_PAYOUT, SHUTEN_PLACE, SHUTEN_RETURN, SHUTEN_DELIRIUM, isShutenDelirium, isShutenBanquetAbility, SHUTEN_DECK_EFFECT, SHUTEN_SOURCE, isShutenDeckFraction, NERO_ORDER, NERO_ORDER_SOURCE, isNeroPreparationOrder, ARTHUR_EXCALIBUR, ARTHUR_GROWTH, ARTHUR_SKILLS, isArthurExcaliburGrowth, ENCOUNTER_DISCARD_POWER_EFFECT, ENCOUNTERED_OPPONENT_SELECTOR, isAcceptedEncounterDiscardPowerAbility, isNeroPrimordialFire, isAcceptedLocationManaTrigger, isAcceptedMovementForbidEdgesModifier, isAcceptedRoundActiveAttackPaidCostCombatPowerAbility, isAcceptedUsedPhaseAbilityConstraint, isBattleOpponentCountReward, isPostScoringAttackComparisonPenalty, STRONGER_MATCHING_ATTACK_WIN_CONDITION, isMovedThisRoundChoiceOptionGate, isManaThresholdChoiceOptionGate, declaredStoredCardValueIds, isAcceptedTerrainLayer, isAcceptedControllerSkillManaException, isAcceptedSourceBoundAggregate, isAcceptedSourceCardModifier, validManaCostAuraModifier } from './loader';
 import { node, nodes, str } from './authoring-value-readers';
@@ -1402,11 +1405,11 @@ export function* matchingActiveRuleModifiers(s: GameState, playerId: string, rul
     const ownDefeatIgnore = rule === 'immune_to_defeat' && operation === 'add' && card.controllerPlayerId === playerId;
     if (!abilities.some(ability => ability.ruleModifiers.some(modifier =>
       str(modifier.rule) === rule && str(modifier.operation) === operation) ||
-      (ownDefeatIgnore && isActiveDefeatIgnoreAbility({...ability}, true)))) continue;
+      (ownDefeatIgnore && isActiveDefeatIgnoreAbility({...ability}, true, card.definitionId)))) continue;
     if (cardTextSuppressionSource(s, card.instanceId,options.battleLocation)) continue;
     for (const ability of abilities) {
       if (rule === 'immune_to_defeat' && operation === 'add' && card.controllerPlayerId === playerId &&
-          active(s, card.instanceId) && isActiveDefeatIgnoreAbility({...ability}, true)) {
+          active(s, card.instanceId) && isActiveDefeatIgnoreAbility({...ability}, true, card.definitionId)) {
         yield {...ability.ruleModifiers[0], rule, operation};
       }
       if (options.requireActivation && (!['passive', 'residual'].includes(ability.kind) || ability.activation.trigger !== 'while_active' ||
@@ -4735,9 +4738,56 @@ function ryougiBottomDiscardCandidates(s:GameState,ctx:EffectContext):string[] {
     return !!bottom&&!protectedOpponentCard(s,bottom,ctx.controllerId)&&!protectedOpponentCardZone(s,id,ctx.controllerId,'deck')&&!isProtectedFromEffectContext(s,ctx,id);
   });
 }
+/** Sum only immutable current-round committed attack plays, including formal dark/zero-cost plays. */
+export function committedPrintedAttackManaForPlayers(s:GameState,players:ReadonlySet<string>):number|undefined {
+  if(!s.abilityRuntime)return undefined;
+  if(hasCommittedXReceiptEvidence(s)){
+    const boundaries=restartBoundaries(s);
+    if(!boundaries)return undefined;
+    const restarts=boundaries.get(s.round.roundNumber);
+    if(!validCommittedPrintedXHistory(s,restarts?.[restarts.length-1]??-1))return undefined;
+  }
+  let sum=0;
+  for(const fact of runtime(s).attackPlayFacts??[]){
+    if(fact.round!==s.round.roundNumber||!players.has(fact.playerId))continue;
+    const printed=runtime(s).pack.cards[fact.definitionId]?.cardFace.cost;
+    if(!validCommittedPrintedXFact(fact,printed))return undefined;
+    const amount=typeof printed==='number'?printed:
+      validPrintedXAttackCost(fact.definitionId,printed,fact.printedX)?fact.printedX:
+      validPrintedRoundCost(node(printed).formula)?Math.max(0,evaluateFormula(printed,s,fact.playerId,fact.instanceId).value):undefined;
+    if(typeof amount!=='number'||!Number.isSafeInteger(amount)||amount<0)return undefined;
+    sum+=amount;if(!Number.isSafeInteger(sum))return undefined;
+  }
+  return sum;
+}
+function frankBattlePrintedMana(s: GameState, ctx: EffectContext, a: AuthoringAbility): number | undefined {
+  const actor = player(s,ctx.controllerId), src = s.cards.find(c=>c.instanceId===ctx.sourceCardId);
+  if (!src || !isFrankBattlePrintedCost(src.definitionId,a) || phase(s) !== 'combat' || !actor.locationId ||
+      !isBattlefield(s,actor.locationId) || !isActiveCardSource(s,src.instanceId) || src.controllerPlayerId !== actor.id) return undefined;
+  return committedPrintedAttackManaForPlayers(s,new Set(s.players.filter(p=>p.status==='active' && sameBattlefield(s,actor.locationId,p.locationId)).map(p=>p.id)));
+}
+function frankBasicCloseOptions(s: GameState, ctx: EffectContext, a: AuthoringAbility): string[] {
+  const src = s.cards.find(c => c.instanceId === ctx.sourceCardId);
+  const actor = player(s, ctx.controllerId);
+  if (!src || !isFrankBasicClose(src.definitionId,a) || phase(s) !== 'combat' || !actor.locationId ||
+      !isActiveCardSource(s,src.instanceId) || src.controllerPlayerId !== actor.id) return [];
+  return s.cards.filter(c => {
+    const d = definition(s,c.instanceId), printed = runtime(s).pack.cards[c.definitionId]?.cardFace.basePower;
+    return c.zone === 'attack_area' && isActiveCardSource(s,c.instanceId) && d?.cardType === 'basic_attack' &&
+      typeof printed === 'number' && Number.isSafeInteger(printed) && printed >= 0 &&
+      player(s,c.controllerPlayerId).locationId === actor.locationId &&
+      cardMatchesSourceAttribute(s,src.instanceId,getEffectiveCardAttributes(s,c.instanceId),'魔术') &&
+      !protectedOpponentCard(s,c,actor.id) && !isProtectedFromEffectContext(s,ctx,c.controllerPlayerId) &&
+      !isCardCloseForbidden(s,c.instanceId,actor.id);
+  }).map(c=>c.instanceId);
+}
 function candidates(s: GameState, ctx: EffectContext, target: RuleNode): string[] {
   if(ctx.abilityId===RYOUGI_GRANTED_DISCARD&&target.id===RYOUGI_DISCARD_PLAYER)return ryougiBottomDiscardCandidates(s,ctx);
   if (ctx.abilityId===CUTTING_ABILITY && target.id==='selected_attack') return cuttingCandidates(s,ctx);
+  if (ctx.abilityId === FRANK_BASIC_CLOSE && target.id === 'basic') {
+    const a = definition(s,ctx.sourceCardId)?.abilities.find(entry=>entry.id===ctx.abilityId);
+    return a ? frankBasicCloseOptions(s,ctx,a) : [];
+  }
   if (target.id===GOREDOLF_OPENING_TARGET && ctx.abilityId===GOREDOLF_OPENING) return goredolfOpeningPlan(s,ctx)?.candidates ?? [];
   if (target.id === ANGRA_DISCARD || target.id === ANGRA_WINNER) {
     const pending = s.abilityRuntime?.pendingDecision;
@@ -7399,6 +7449,7 @@ export function settleRyuunosukeBlasphemerBattle(s:GameState,field:LocationId,pa
   }
 }
 function canActivate(s: GameState, sourceId: string, a: AuthoringAbility, event?: AbilityEvent): boolean {
+  if (a.id===FRANK_BATTLE_PRINTED_COST && frankBattlePrintedMana(s,context(s,sourceId,a.id,event),a)===undefined) return false;
   if(publicToolAbilityKind(a.id))return false; // Tools use their actor-specific native authority, including their owner.
   const sourceCard = s.cards.find(c => c.instanceId === sourceId);
   if(a.id===JUDGMENT_DECLARE&&(!sourceCard||!isJudgmentAbility(a,sourceCard.definitionId,'declare')||
@@ -13840,7 +13891,9 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
         recordCopyableSkillUse(s,p.id,ctx.sourceCardId,captureCopyableSkillUse(s,p.id,ctx.sourceCardId));
       }
       processEvent(s, { id: nextId(s, 'declare'), type: 'on_use_declared', playerId: p.id, sourceCardId: ctx.sourceCardId, playedCards: [{ instanceId: ctx.sourceCardId, controllerId: p.id, cardType: definition(s, ctx.sourceCardId)!.cardType, faceDown: effect.face === 'face_down' }] });
-      processEvent(s, { id: nextId(s, 'play'), type: 'on_card_played', playerId: p.id, sourceCardId: ctx.sourceCardId, playedCards: [{ instanceId: ctx.sourceCardId, controllerId: p.id, cardType: definition(s, ctx.sourceCardId)!.cardType, faceDown: effect.face === 'face_down' }] });
+      const playEvent:AbilityEvent={ id: nextId(s, 'play'), type: 'on_card_played', playerId: p.id, sourceCardId: ctx.sourceCardId, playedCards: [{ instanceId: ctx.sourceCardId, controllerId: p.id, cardType: definition(s, ctx.sourceCardId)!.cardType, faceDown: effect.face === 'face_down' }] };
+      recordFrankFormalPlayReceipt(s,playEvent);
+      processEvent(s,playEvent);
       break;
     }
     case 'reveal_information': {
@@ -14569,6 +14622,14 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
       for (const defId of [...deckCardIds, ...skillCardIds]) {
         if (!r.pack.cards[defId]) reject('invalid_state', `replace_controller_servant missing card definition: ${defId}`);
       }
+      // Capture the exact retired physical Frank slots before changing servant.
+      const previousServantDefinitionId = p.servantCardId;
+      const frankBookReplacement = ctx.abilityId===SHINJI_BOOK_ABILITY &&
+        (previousServantDefinitionId==='servant.frank'||servantId==='servant.frank');
+      const retiredFrankSkills = frankBookReplacement&&previousServantDefinitionId==='servant.frank' ?
+        s.cards.filter(c=>c.ownerPlayerId===p.id&&!c.generatedBy&&
+          c.instanceId===p.id+'-'+c.definitionId&&/^servant\.frank\.skill\.sc-frank-[123]$/.test(c.definitionId))
+          .map(c=>[c.instanceId,c.definitionId]).sort((a,b)=>a[1]!.localeCompare(b[1]!)) : undefined;
       p.servantCardId = servantId;
 
       const removedSkillIds = new Set<string>();
@@ -14648,7 +14709,11 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
         sourceCardId: ctx.sourceCardId,
         abilityId: ctx.abilityId,
         movedCount: drawnCount,
-        ...(servantId==='servant.herc'?{details:{servantDefinitionId:servantId,skillInstances:JSON.stringify(provisionedSkillIds.map((id,i)=>[id,skillCardIds[i]]))}}:{}),
+        ...(frankBookReplacement?{roundNumber:s.round.roundNumber,visibility:p.id,details:{
+          servantDefinitionId:servantId,previousServantDefinitionId,
+          skillInstances:JSON.stringify(provisionedSkillIds.map((id,i)=>[id,skillCardIds[i]])),
+          ...(retiredFrankSkills?{retiredFrankSkillInstances:JSON.stringify(retiredFrankSkills)}:{})
+        }}:servantId==='servant.herc'?{details:{servantDefinitionId:servantId,skillInstances:JSON.stringify(provisionedSkillIds.map((id,i)=>[id,skillCardIds[i]]))}}:{}),
       });
       // Replacement provenance exists only after this native receipt.
       if (effect.revealTrueName !== false) publishTrueNameSkillSlots(s,p.id);
@@ -14860,6 +14925,7 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
         const isResidual = residualAttackInstance(s, c.instanceId) ||
           r.cardState[c.instanceId]?.temporaryAttack?.residual === true;
         if (isResidual) continue;
+        if (returnBeastToDiscard(s,c)) continue;
         if (r.cardState[c.instanceId]?.temporaryAttack) {
           c.zone = 'removed_from_game';
         } else {
@@ -15116,6 +15182,32 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
         sourceCardId: ctx.sourceCardId,
         abilityId: ctx.abilityId,
       });
+      break;
+    }
+    case ROUND_START_DEFEAT_EFFECT: {
+      if (!armRoundStartPlayerDefeat(s,ctx.sourceCardId,ctx.controllerId,a,ctx.event))
+        reject('invalid_event','Requires committed face-up attack play with authentic source provenance');
+      break;
+    }
+    case FRANK_BATTLE_PRINTED_COST_EFFECT: {
+      const value = frankBattlePrintedMana(s,ctx,a);
+      if (value === undefined) reject('invalid_state','Missing authoritative committed attack printed mana cost');
+      installTargetedTotalPower(s,ctx,[ctx.controllerId],value);
+      break;
+    }
+    case FRANK_BASIC_CLOSE_EFFECT: {
+      const ids = ctx.selections[str(effect.target)] ?? [];
+      if (!isFrankBasicClose(card(s,ctx.sourceCardId).definitionId,a) || ids.length !== 1 || !frankBasicCloseOptions(s,ctx,a).includes(ids[0]!))
+        reject('illegal_target','Select a closeable magic basic attack at the same location');
+      const target = card(s,ids[0]!);
+      const printed = runtime(s).pack.cards[target.definitionId]!.cardFace.basePower as number;
+      closeOwnAttack(s,target.controllerPlayerId,target.instanceId,false,a.id);
+      // The existing close writer may prevent the actual close. Reward only the real transition.
+      if (!isActiveCardSource(s,target.instanceId)) {
+        const grant = grantMana(s,ctx.controllerId,printed,{source:'generic',sourceCardId:ctx.sourceCardId});
+        if (grant.actualAmount) notifyManaAdjusted(s,ctx.controllerId,grant.before,grant.after,{
+          controllerId:ctx.controllerId,sourceCardId:ctx.sourceCardId,abilityId:a.id,requestedDelta:printed});
+      }
       break;
     }
     case 'close_same_battlefield_basic_and_both_lose_vp': {
@@ -26036,6 +26128,7 @@ export function advanceAbilityPhase(
   try {
     cleanupOngoing(copy);
     cleanupStatuses(copy);
+    if (round > s.round.roundNumber && next==='round_start') settleRoundStartPlayerDefeats(copy);
     if (boundary === 'round_start_entry') {
       // The offline round-start systems must run after old-round retirement, before opening hooks.
       dissolveTemporaryAttacks(copy);
@@ -27653,7 +27746,9 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
         delete r.pendingDecision;
         if(!commitBeastPlay(s,playContext,chosen,d.target.id==='chaos-beast-pay'?selected:[]))reject('illegal_target','Beast payment or source no longer valid');
         const c=card(s,chosen);
-        (r.attackPlayFacts??=[]).push({instanceId:chosen,definitionId:c.definitionId,playerId,round:s.round.roundNumber,faceDown:false});
+        const printedX=paidBeastVariableFee(s,c);
+        if(playContext.selections.beastX?.length&&!validPrintedXAttackCost(c.definitionId,r.pack.cards[c.definitionId]?.cardFace.cost,printedX))reject('invalid_state','Committed Beast X is missing');
+        (r.attackPlayFacts??=[]).push({instanceId:chosen,definitionId:c.definitionId,playerId,round:s.round.roundNumber,faceDown:false,...(printedX!==undefined?{printedX}:{})});
         recordCardExposure(s,chosen,'public',[],true);
         processEvent(s,{id:nextId(s,'play'),type:'on_card_played',playerId,sourceCardId:chosen});
         break;
@@ -29103,6 +29198,16 @@ function settleNativeAfterPlayBatch(s:GameState,event:AbilityEvent):void {
     abilityId:ALICE_TAX,resource:'mana',before,after:actor.mana,delta:actor.mana-before,requestedDelta:-requested});
 }
 
+function recordFrankFormalPlayReceipt(s:GameState,event:AbilityEvent):void {
+  const r=runtime(s),source=s.cards.find(c=>c.instanceId===event.sourceCardId);
+  if(!source||source.definitionId!==FRANK_DEATH_SOURCE||!event.playerId||
+    !isFrankFormalAttackSource(s,source.instanceId,event.playerId,s.round.roundNumber,r.events.length))return;
+  const i=committedFaceUpAttackPlayIndex(s,source,event.playerId);
+  if(i===undefined||!isActiveCardSource(s,source.instanceId))return;
+  appendCommittedAttackProof(s,{type:FRANK_FORMAL_PLAY_RECEIPT,roundNumber:s.round.roundNumber,playerId:event.playerId,
+    sourceCardId:source.instanceId,cardInstanceId:source.instanceId,triggerEventId:event.id,
+    details:{definitionId:source.definitionId,attackPlayIndex:String(i)}});
+}
 function playBatch(s: GameState, playerId: string, choices: BabylonPlay[], quota: 'regular' | 'effect' = 'regular', waiveManaCost = false,
   advanceGroupException = false, sourceZones: readonly string[] = ['hand', 'skill'], ignoreRestrictedDrawLock = false,
   manaDiscount: number | ((instanceId: string) => number) = 0,
@@ -29370,7 +29475,7 @@ function playBatch(s: GameState, playerId: string, choices: BabylonPlay[], quota
     const bazettPrivileges = bazettSwordPrivileges(s,c.cardInstanceId);
     const limit = (bazettPrivileges.dayTwo || bazettPrivileges.residual) ? undefined : perGamePlayLimit(playedDefinition);
     if (limit) runtime(s).abilityUsage[`play:${c.cardInstanceId}:${limit.key}`] = (runtime(s).abilityUsage[`play:${c.cardInstanceId}:${limit.key}`] ?? 0) + 1;
-    if (cardPlayClassification(s, c.cardInstanceId).playKind === 'attack') (runtime(s).attackPlayFacts ??= []).push({ instanceId: c.cardInstanceId, definitionId: card(s, c.cardInstanceId).definitionId, playerId, round: s.round.roundNumber, faceDown: !!c.faceDown, ...(regularHand?{regularHand:true as const}:{}) });
+    if (cardPlayClassification(s, c.cardInstanceId).playKind === 'attack') (runtime(s).attackPlayFacts ??= []).push({ instanceId: c.cardInstanceId, definitionId: card(s, c.cardInstanceId).definitionId, playerId, round: s.round.roundNumber, faceDown: !!c.faceDown, ...(regularHand?{regularHand:true as const}:{}), ...(babylonOption(c)?{printedX:babylonOption(c)!.attributes.length}:{}) });
     recordConsecutivePlay(s, c.cardInstanceId, c.faceDown === true);
     const territory = playedDefinition.id===SION_CASTER_EX && trainedClassExOriginalName(s,card(s,c.cardInstanceId))
       ? runtime(s).cardState[c.cardInstanceId]?.values?.[SION_TERRITORY_VALUE]??0 : undefined;
@@ -29425,6 +29530,9 @@ function playBatch(s: GameState, playerId: string, choices: BabylonPlay[], quota
     if (babylon) {
       const physical = runtime(s).cardState[c.cardInstanceId]!;
       physical.values = { ...physical.values, [BABYLON_CHOICE]: babylon.attributes.length };
+      appendCommittedAttackProof(s,{type:BABYLON_PRINTED_X_RECEIPT,roundNumber:s.round.roundNumber,playerId,
+        sourceCardId:c.cardInstanceId,cardInstanceId:c.cardInstanceId,details:{definitionId:playedDefinition.id,
+          attackPlayIndex:String(runtime(s).attackPlayFacts!.length-1),playSequence:String(physical.playedAtSequence),option:babylon.id}});
       physical.attributeOverrides = ['宝具',...babylon.attributes];
       physical.attributeOverrideExpiresAtRound = s.round.roundNumber;
     }
@@ -29589,10 +29697,13 @@ function playBatch(s: GameState, playerId: string, choices: BabylonPlay[], quota
       {id:nextId(s,'declare'),type:'on_use_declared',playerId,sourceCardId:c.cardInstanceId,playedCards},
       {id:nextId(s,'play'),type:'on_card_played',playerId,sourceCardId:c.cardInstanceId,playedCards},
     ]);
+    for(const pair of r.pendingCurseGuardPlayQueue)recordFrankFormalPlayReceipt(s,pair[1]!);
     drainCurseGuardPlayQueue(s);
   } else for (const c of faceUp) {
     processEvent(s, { id: nextId(s, 'declare'), type: 'on_use_declared', playerId, sourceCardId: c.cardInstanceId, playedCards });
-    processEvent(s, { id: nextId(s, 'play'), type: 'on_card_played', playerId, sourceCardId: c.cardInstanceId, playedCards });
+    const playEvent:AbilityEvent={ id: nextId(s, 'play'), type: 'on_card_played', playerId, sourceCardId: c.cardInstanceId, playedCards };
+    recordFrankFormalPlayReceipt(s,playEvent);
+    processEvent(s,playEvent);
   }
   if(afterBatch) {
     const r=runtime(s);

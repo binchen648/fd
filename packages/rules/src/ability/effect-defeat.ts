@@ -19,6 +19,8 @@ import { isBeastPoolCard, BEAST_SHARK, validBeastEnvelope } from './chaos-beast-
 import { isLogicalDayCounterAbility } from './logical-day-cycle';
 import { INDIA_MILK_ABILITY,currentIndiaCycle,indiaEventDefinition,isIndiaEventMarker } from './peperoncino-era-cycle';
 
+import { hasRoundStartPlayerDefeatAssignment, validRoundStartPlayerDefeats } from './round-start-player-defeat';
+
 export interface EffectDefeat {
   round: number;
   battlefieldId: string;
@@ -36,6 +38,9 @@ export function immuneToEffectDefeat(state: GameState, playerId: string, battlef
 }
 
 export function hasEffectDefeat(state: GameState, playerId: string): boolean {
+  if (hasRoundStartPlayerDefeatAssignment(state,playerId) &&
+      state.abilityRuntime?.effectDefeatImmunityRoundByPlayer?.[playerId] !== state.round.roundNumber &&
+      !hasActiveRuleModifier(state,playerId,'immune_to_defeat','add',{requireActivation:true})) return true;
   const creation = state.abilityRuntime?.creationDestructionOutcome;
   if (creation?.round === state.round.roundNumber && creation.targetPlayerIds.includes(playerId) &&
       !immuneToEffectDefeat(state,playerId,alicePhantom(state,playerId) ? creation.battlefieldId :
@@ -119,7 +124,7 @@ export function isReturnSilenceTransformRecorded(s:GameState,sourceId:string,own
     !!e.battlePhaseResolutionId && !!e.battleId && !!e.resultId && !!e.battlefieldId);
 }
 export function validEffectDefeatState(state: GameState): boolean {
-  if (!validCreationDestructionState(state)) return false;
+  if (!validCreationDestructionState(state) || !validRoundStartPlayerDefeats(state)) return false;
   const runtime = state.abilityRuntime;
   const facts = runtime?.effectDefeats;
   if (facts === undefined) return true;

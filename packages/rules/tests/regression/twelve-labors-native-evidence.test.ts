@@ -4,6 +4,7 @@ import { expect, it, vi } from 'vitest';
 import { createPostOpeningSession, referenceSevenServants, humans } from '../acceptance/seven-roster-test-helpers';
 import { advanceAbilityPhase, calculateCardPower, initializeActionTurns } from '../../src/ability/interpreter';
 import { restoreMatchSession } from '../../src/match-session';
+import { targetNativeLateServant } from '../acceptance/late-servant-seed';
 import { isNativeTwelveLabors, twelveLaborsSourceKind, validTwelveLaborsForRestore } from '../../src/ability/twelve-labors';
 import { validTemporaryAttackState } from '../../src/ability/temporary-attacks';
 // These production-session contracts include multi-seat battle resolution and multiple signed restores.
@@ -73,13 +74,15 @@ function battle(session:ReturnType<typeof createPostOpeningSession>, loser:strin
  expect(session.passPriority('p7').ok).toBe(true);
 }
 function realShinjiReplacement(){
- const session=createPostOpeningSession({seed:77,preserveRosterOrder:true,humanPlayerIds:humans,startingMasterIds:['master.shinji','master.sakura','master.kiritsugu','master.maiya','master.gatou','master.irisviel','master.olga-marie'],startingServantIds:referenceSevenServants});
+ const session=targetNativeLateServant('servant.herc',77,seed=>{
+ const session=createPostOpeningSession({seed,preserveRosterOrder:true,humanPlayerIds:humans,startingMasterIds:['master.shinji','master.sakura','master.kiritsugu','master.maiya','master.gatou','master.irisviel','master.olga-marie'],startingServantIds:referenceSevenServants});
  const s=session.state; advanceAbilityPhase(s,'action',7);s.round.prioritySeat=1;s.currentSituationModifiers=[];s.eventPlacements=[];
  for(const p of s.players){p.vp=p.id==='p2'?35:13;p.locationId='magic_workshop';}
  s.players[0]!.locationId='miyama_town';s.players[0]!.mana=6;s.players[0]!.commandSpells=1;
  dispatch(session,'p1',{type:'activate_ability',cardInstanceId:'p1-master.shinji.command-spell',abilityId:'command-spell.gain-mana'});
  const live=session.state;live.round.activePhase='battle';live.round.startingSeat=1;live.round.prioritySeat=7;for(const p of live.players)p.locationId='magic_workshop';
- expect(session.passPriority('p7').ok).toBe(true);
+ return session;
+ },session=>{expect(session.passPriority('p7').ok).toBe(true);});
  const after=session.state;expect(after.players[0]!.servantCardId).toBe('servant.herc');
  const generated=after.cards.filter(c=>c.ownerPlayerId==='p1'&&c.definitionId.startsWith('servant.herc.skill.'));expect(generated).toHaveLength(3);
  for(const c of generated){expect(isNativeTwelveLabors(after,c,'p1')).toBe(true);expect(calculateCardPower(after,c.instanceId).value).toBe(5);}
