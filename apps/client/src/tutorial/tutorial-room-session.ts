@@ -45,7 +45,20 @@ function buildTutorialProjection(
   session: MatchSession,
   scene: 'scene1' | 'scene2',
 ): MatchRoomProjection {
-  const matchClient = session.projectToClientState(TUTORIAL_HUMAN_PLAYER_ID);
+  const rawMatchClient = session.projectToClientState(TUTORIAL_HUMAN_PLAYER_ID);
+  const humanLoc = rawMatchClient.view.players.find(
+    (p) => p.id === TUTORIAL_HUMAN_PLAYER_ID,
+  )?.locationId;
+  // Settle non-player-battlefield AI actions directly to final board state without queueing
+  // step-by-step animations for unrelated AI seats/battlefields.
+  const filteredVisualEvents = rawMatchClient.recentVisualEvents?.filter((ev) => {
+    if (ev.actorPlayerId === TUTORIAL_HUMAN_PLAYER_ID) return true;
+    if (!ev.locationId) return ev.actorPlayerId === undefined;
+    return Boolean(humanLoc && ev.locationId === humanLoc);
+  });
+  const matchClient = filteredVisualEvents
+    ? { ...rawMatchClient, recentVisualEvents: filteredVisualEvents }
+    : rawMatchClient;
   const seats: MatchRoomProjection['seats'] = session.state.players.map((p, idx) => ({
     seat: p.seat,
     playerId: p.id,

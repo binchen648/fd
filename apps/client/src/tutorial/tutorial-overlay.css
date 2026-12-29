@@ -63,10 +63,12 @@
 
 .fd-tutorial-card {
   position: fixed;
+  display: flex;
+  flex-direction: column;
   width: min(390px, calc(100vw - 24px));
-  max-height: calc(100dvh - 120px);
-  overflow-y: auto;
-  padding: 14px 16px;
+  max-height: calc(100dvh - 72px);
+  overflow: hidden;
+  padding: 12px 14px;
   border-radius: 14px;
   border: 1.5px solid rgba(244, 211, 137, 0.65);
   background: linear-gradient(165deg, rgba(16, 22, 40, 0.97) 0%, rgba(9, 13, 24, 0.98) 100%);
@@ -75,6 +77,13 @@
   pointer-events: auto;
   z-index: var(--v3-z-banner, 55);
   box-sizing: border-box;
+}
+
+.fd-tutorial-card__content {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
 }
 
 .fd-tutorial-card.is-compact-dock {
@@ -132,18 +141,29 @@
 }
 
 .fd-tutorial-card__footer {
+  flex: 0 0 auto;
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
+  flex-direction: column;
   gap: 8px;
-  margin-top: 12px;
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(244, 211, 137, 0.18);
+}
+
+.fd-tutorial-card__primary-row {
+  display: flex;
+  justify-content: stretch;
+}
+
+.fd-tutorial-card__primary-row .fd-tutorial-btn.is-primary {
+  width: 100%;
 }
 
 .fd-tutorial-card__util-actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
+  justify-content: space-between;
   gap: 6px;
 }
 

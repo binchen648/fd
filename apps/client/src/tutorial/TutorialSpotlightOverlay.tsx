@@ -364,15 +364,29 @@ export const TutorialSpotlightOverlay: React.FC<TutorialSpotlightOverlayProps> =
         style={bubbleStyle}
         aria-label={`新手教学：${step.title}`}
       >
-        <span className="fd-tutorial-card__badge">{step.badge}</span>
-        <h2 className="fd-tutorial-card__title">{step.title}</h2>
-        <p className="fd-tutorial-card__body">{bodyText}</p>
-        {guardrailHint && (
-          <div className="fd-tutorial-card__guardrail" data-testid="tutorial-guardrail-hint" role="status">
-            {guardrailHint}
-          </div>
-        )}
+        <div className="fd-tutorial-card__content">
+          <span className="fd-tutorial-card__badge">{step.badge}</span>
+          <h2 className="fd-tutorial-card__title">{step.title}</h2>
+          <p className="fd-tutorial-card__body">{bodyText}</p>
+          {guardrailHint && (
+            <div className="fd-tutorial-card__guardrail" data-testid="tutorial-guardrail-hint" role="status">
+              {guardrailHint}
+            </div>
+          )}
+        </div>
         <div className="fd-tutorial-card__footer">
+          {step.manualNextLabel && (
+            <div className="fd-tutorial-card__primary-row">
+              <button
+                type="button"
+                className="fd-tutorial-btn is-primary"
+                data-testid="tutorial-next-btn"
+                onClick={onManualNext}
+              >
+                {step.manualNextLabel}
+              </button>
+            </div>
+          )}
           <div className="fd-tutorial-card__util-actions">
             <button
               type="button"
@@ -415,16 +429,6 @@ export const TutorialSpotlightOverlay: React.FC<TutorialSpotlightOverlayProps> =
               </button>
             )}
           </div>
-          {step.manualNextLabel && (
-            <button
-              type="button"
-              className="fd-tutorial-btn is-primary"
-              data-testid="tutorial-next-btn"
-              onClick={onManualNext}
-            >
-              {step.manualNextLabel}
-            </button>
-          )}
         </div>
       </section>
     </div>,
