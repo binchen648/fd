@@ -7990,13 +7990,17 @@ function isActivationOnlyDefinition(s: GameState, definitionId: string): boolean
   }
   return set.has(definitionId);
 }
+function isCardFaceUpForbiddenByEffect(s: GameState, playerId: string, cardId: string): boolean {
+  const d = definition(s, cardId);
+  return !!d && (faceUpCardPlayLimitReached(s, playerId) || ongoingCardPlayForbidRules(s, playerId, cardId, false).some(rule =>
+    ['situation_restrictions', 'situation_play_forbid', 'play_card_attribute', 'event_zero_mana_basic_attack', 'event_special_attack_forbid'].includes(rule) && !hasPlayRuleException(d, rule)));
+}
 function allHandFaceUpForbiddenByEffect(s: GameState, playerId: string): boolean {
   const hand = s.cards.filter(c => c.controllerPlayerId === playerId && c.zone === 'hand' && entersAttackArea(s, c.instanceId));
-  return hand.length > 0 && hand.every(c => {
-    const d = definition(s, c.instanceId);
-    return !!d && (faceUpCardPlayLimitReached(s, playerId) || ongoingCardPlayForbidRules(s, playerId, c.instanceId, false).some(rule =>
-      ['situation_restrictions', 'situation_play_forbid', 'play_card_attribute', 'event_zero_mana_basic_attack', 'event_special_attack_forbid'].includes(rule) && !hasPlayRuleException(d, rule)));
-  });
+  return hand.length > 0 &&
+    hand.some(c => isCardFaceUpForbiddenByEffect(s, playerId, c.instanceId)) &&
+    hand.every(c => isCardFaceUpForbiddenByEffect(s, playerId, c.instanceId) ||
+      playFailure(s, playerId, c.instanceId, false, true, true, false) !== undefined);
 }
 function hasAddedCombatPlayPhase(s: GameState, playerId: string, cardInstanceId: string): boolean {
   const c = s.cards.find(candidate => candidate.instanceId === cardInstanceId);
