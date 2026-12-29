@@ -2,6 +2,10 @@ import { describe, expect, it } from 'vitest';
 import pack from '../../../../data/generated/fd-playtest-v1.content-library.json';
 import { MatchSession, restoreMatchSession } from '../../src/match-session';
 import {
+  ALTERA,
+  ALTERA_PLACEMENT,
+  ALTERA_SWORD,
+  ALTERA_TEAR,
   CIVILIZATION_RUIN_IDS,
   civilizationRuin,
   discardCivilizationRuinCard,
@@ -10,6 +14,7 @@ import {
   markCivilizationRuinBattlefield,
 } from '../../src/ability/altera-tear';
 import { stepGameLoop } from '../../src/core/game-loop';
+import { advanceAbilityPhase } from '../../src/ability/interpreter';
 
 const AUTH = {
   persistenceSecret: 'civilization-ruins-cycle-test',
@@ -141,5 +146,161 @@ describe('Civilization Ruins 3-card deck & discard cycle', () => {
     const restored = restoreMatchSession(session.serializeSession(), AUTH);
     expect(restored.state.eventPlacements).toEqual([]);
     expect(isCivilizationRuinBattlefield(restored.state, 'miyama_town')).toBe(true);
+  });
+
+  it('flips multiple distinct Civilization Ruins cards during Climax situations (heavens_cup: 3 public, fate_night: hidden+public + Shinto reveal) and preserves restore provenance', () => {
+    const drainOpening = (session: MatchSession) => {
+      for (let i = 0; i < 60; i++) {
+        const rt = session.state.abilityRuntime!;
+        if (!rt.pendingDecision && rt.responseWindows.length === 0) break;
+        const res = rt.pendingDecision
+          ? session.dispatchPlayerAction(rt.pendingDecision.controllerId, {
+              type: 'choose_target',
+              decisionId: rt.pendingDecision.id,
+              selectedIds: rt.pendingDecision.candidates.slice(0, rt.pendingDecision.min),
+            })
+          : session.dispatchPlayerAction(rt.responseWindows[0]!.controllerId, {
+              type: 'decline_this_window',
+              windowId: rt.responseWindows[0]!.id,
+            });
+        expect(res.ok, JSON.stringify(res.rejection)).toBe(true);
+      }
+    };
+    const advanceToRound = (session: MatchSession, targetRound: number) => {
+      for (let r = session.state.round.roundNumber + 1; r <= targetRound; r++) {
+        advanceAbilityPhase(session.state, 'round_end', r - 1);
+        drainOpening(session);
+        (session as unknown as { discardRoundSituationAndEvents(): void }).discardRoundSituationAndEvents();
+        (session as unknown as { startRound(round: number, s: typeof session.state): void }).startRound(r, session.state);
+        drainOpening(session);
+      }
+    };
+    const createAlteraConvertedSession = (locationId: 'miyama_town' | 'shinto', masters: string[] = MASTERS) => {
+      const otherServants = SERVANTS.filter((id) => id !== ALTERA).slice(0, 6);
+      const session = new MatchSession({
+        ...AUTH,
+        seed: 20261224,
+        startingMasterIds: masters,
+        startingServantIds: [ALTERA, ...otherServants],
+        humanPlayerIds: SEATS,
+        preserveRosterOrder: true,
+      });
+      drainOpening(session);
+      const s = session.state;
+      const r = s.abilityRuntime!;
+      const sword = s.cards.find((c) => c.ownerPlayerId === 'p1' && c.definitionId === ALTERA_SWORD)!;
+      const tear = s.cards.find((c) => c.ownerPlayerId === 'p1' && c.definitionId === ALTERA_TEAR)!;
+      for (const p of s.players) p.locationId = p.id === 'p1' || p.id === 'p2' ? locationId : 'recon';
+      sword.zone = 'attack_area';
+      sword.visibility = { scope: 'public' };
+      r.cardState[sword.instanceId] = { active: true, faceDown: false, playedRound: 1 };
+      s.round.activePhase = 'battle';
+      s.round.prioritySeat = s.players.find((p) => p.id === 'p1')!.seat;
+      const placed = session.dispatchPlayerAction('p1', {
+        type: 'activate_ability',
+        cardInstanceId: sword.instanceId,
+        abilityId: ALTERA_PLACEMENT,
+      });
+      expect(placed.ok, JSON.stringify(placed.rejection)).toBe(true);
+      // Advance to Round 2 and trigger real Tear battle-start entry & settlement to install Civilization Ruin provenance
+      advanceToRound(session, 2);
+      for (const p of s.players) p.locationId = p.id === 'p1' || p.id === 'p2' ? locationId : 'recon';
+      s.round.activePhase = 'action';
+      advanceAbilityPhase(s, 'battle', 2);
+      (session as unknown as { resolveBattlePhase(): void }).resolveBattlePhase();
+      drainOpening(session);
+      expect(s.cards.find((c) => c.instanceId === tear.instanceId)!.zone).toBe('removed_from_game');
+      expect(isCivilizationRuinBattlefield(s, locationId)).toBe(true);
+      return session;
+    };
+
+    // Case 1: Climax round 11 (situation.heavens_cup) schedules 3 public events at miyama_town
+    const session = createAlteraConvertedSession('miyama_town');
+    const state = session.state;
+    advanceToRound(session, 10);
+    const eventDeckBefore = [...(state.eventDeck ?? [])];
+    advanceToRound(session, 11);
+
+    expect(state.currentSituationCardId).toBe('situation.heavens_cup');
+    const miyamaRuins = state.eventPlacements.filter(p => p.locationId === 'miyama_town');
+    expect(miyamaRuins).toHaveLength(3);
+    expect(new Set(miyamaRuins.map(p => p.eventCardId)).size).toBe(3);
+    expect(miyamaRuins.every(p => !!civilizationRuin(p.eventCardId) && p.visibility.scope === 'public' && p.victoryPoints === 4)).toBe(true);
+    expect(state.eventDeck).toEqual(eventDeckBefore);
+
+    session.logs = [];
+    session.replay = [];
+    session.replaySnapshots = [];
+    session.battleHistory = [];
+    const restoredHeavens = restoreMatchSession(session.serializeSession(), AUTH);
+    expect(restoredHeavens.state.eventPlacements.filter(p => p.locationId === 'miyama_town')).toHaveLength(3);
+
+    // Negative provenance guard: a forged ruin at an unconverted battlefield (shinto) must still be rejected
+    const forgedSnapshot = session.serializeSession();
+    forgedSnapshot.state.eventPlacements[0] = {
+      ...forgedSnapshot.state.eventPlacements[0]!,
+      locationId: 'shinto',
+    };
+    expect(() => restoreMatchSession(forgedSnapshot, AUTH)).toThrow();
+
+    // Round-end cleanup discards all 3 ruins back into civilizationRuinDiscardPile without polluting eventDiscardPile
+    const discardBefore = [...(state.eventDiscardPile ?? [])];
+    (session as unknown as { discardRoundSituationAndEvents(): void }).discardRoundSituationAndEvents();
+    expect(state.eventPlacements).toEqual([]);
+    expect((state.eventDiscardPile ?? []).some(p => !!civilizationRuin(p.eventCardId))).toBe(false);
+    expect((state.eventDiscardPile ?? []).length).toBe(discardBefore.length);
+
+    // Case 2: Climax round 9 (situation.fate_night) schedules 1 hidden + 1 public at shinto (with Olga-Marie present)
+    const mastersWithOlga = ['master.olga-marie', ...MASTERS.slice(1)];
+    const session2 = createAlteraConvertedSession('shinto', mastersWithOlga);
+    const state2 = session2.state;
+    advanceToRound(session2, 9);
+
+    expect(state2.currentSituationCardId).toBe('situation.fate_night');
+    const shintoRuins = state2.eventPlacements.filter(p => p.locationId === 'shinto');
+    expect(shintoRuins).toHaveLength(2);
+    expect(new Set(shintoRuins.map(p => p.eventCardId)).size).toBe(2);
+    expect(shintoRuins.map(p => p.visibility.scope)).toEqual(['hidden_until_trigger', 'public']);
+    session2.logs = [];
+    session2.replay = [];
+    session2.replaySnapshots = [];
+    session2.battleHistory = [];
+    const restoredFateBeforeReveal = restoreMatchSession(session2.serializeSession(), AUTH);
+    expect(restoredFateBeforeReveal.state.eventPlacements.filter(p => p.locationId === 'shinto')).toHaveLength(2);
+
+    // Action-phase Shinto reveal must flip the hidden ruin to public (preserving VP=4 & no battleModifiers) without opening Chaldeas
+    state2.round.activePhase = 'action';
+    (session2 as unknown as { finishActionReveal(): void }).finishActionReveal();
+    expect(state2.abilityRuntime?.responseWindows).toHaveLength(0);
+    const revealedShintoRuins = state2.eventPlacements.filter(p => p.locationId === 'shinto');
+    expect(revealedShintoRuins).toHaveLength(2);
+    expect(revealedShintoRuins.every(p => p.visibility.scope === 'public' && p.victoryPoints === 4 && p.battleModifiers === undefined)).toBe(true);
+    session2.logs = [];
+    session2.replay = [];
+    session2.replaySnapshots = [];
+    session2.battleHistory = [];
+    const restoredFateAfterReveal = restoreMatchSession(session2.serializeSession(), AUTH);
+    expect(restoredFateAfterReveal.state.eventPlacements.filter(p => p.locationId === 'shinto')).toHaveLength(2);
+  });
+
+  it('stepGameLoop flips multiple distinct Civilization Ruins cards when scheduledDraws has multiple draws for the same battlefield', () => {
+    const session = createTestSession();
+    const state = session.state;
+    markCivilizationRuinBattlefield(state, 'miyama_town');
+    (session as unknown as { discardRoundSituationAndEvents(): void }).discardRoundSituationAndEvents();
+    const eventDeckBefore = [...(state.eventDeck ?? [])];
+    state.round.activePhase = 'round_end';
+
+    const { nextState } = stepGameLoop(state, {
+      eventDraws: [
+        { locationId: 'miyama_town', eventCardId: eventDeckBefore[0]! },
+        { locationId: 'miyama_town', eventCardId: eventDeckBefore[1]! },
+        { locationId: 'miyama_town', eventCardId: eventDeckBefore[2]! },
+      ],
+    });
+    const miyamaRuins = nextState.eventPlacements.filter(p => p.locationId === 'miyama_town');
+    expect(miyamaRuins).toHaveLength(3);
+    expect(new Set(miyamaRuins.map(p => p.eventCardId)).size).toBe(3);
+    expect(nextState.eventDeck).toEqual(eventDeckBefore);
   });
 });
