@@ -563,6 +563,7 @@ export function projectSevenAuthoringSessionFixture(session: MatchSession, viewe
         keywords: cardKeywords(cards[cards.length - 1]!.keywords, projectedCard.isNoblePhantasm, projectedCard.faceDown),
         requiredAdditionalPlay: Boolean(projectedCard.requiredAdditionalPlay),
         ...(cards[cards.length - 1]!.cost !== undefined && projectedCard.currentManaCost !== undefined ? { currentManaCost: projectedCard.currentManaCost } : {}),
+        ...(projectedCard.ownerPlayerId===viewerId && projectedCard.cremationAdditionalManaCost!==undefined ? {cremationAdditionalManaCost:projectedCard.cremationAdditionalManaCost}:{}),
         ...(cards[cards.length - 1]!.cost !== undefined && projectedCard.currentManaCost !== undefined && projectedCard.currentManaCost !== null ? { cost: projectedCard.currentManaCost } : {}),
         ...(projectedCard.playLifecycle ? { playLifecycle: projectedCard.playLifecycle } : {}),
         ...(projectedCard.exhaustedReasonZh ? { exhaustedReasonZh: projectedCard.exhaustedReasonZh } : {}),
@@ -856,7 +857,7 @@ export function projectSevenAuthoringSessionFixture(session: MatchSession, viewe
       deck: selfDeckView,
       hand: visiblePhysicalCards.filter((card) => card.ownerPlayerId === viewerId && card.zone === 'hand').map((card) => card.instanceId),
       stagedAttackArea: projected.view.stagedAttacks?.find((entry) => entry.playerId === viewerId)?.cards.map((card) => card.cardInstanceId) ?? [],
-      stagedAttackEntries: projected.view.stagedAttacks?.find((entry) => entry.playerId === viewerId)?.cards.map((card) => ({ cardInstanceId: card.cardInstanceId, faceDown: Boolean(card.faceDown), ...(card.slotKind ? { slotKind: card.slotKind } : {}) })) ?? [],
+      stagedAttackEntries: projected.view.stagedAttacks?.find((entry) => entry.playerId === viewerId)?.cards.map((card) => ({ cardInstanceId: card.cardInstanceId, faceDown: Boolean(card.faceDown), ...(card.slotKind ? { slotKind: card.slotKind } : {}), ...(card.cremationMode ? {cremationMode:card.cremationMode}:{}) })) ?? [],
       attackArea: attackIds(projected.view.cards, viewerId),
       discard: visiblePhysicalCards.filter((card) => card.ownerPlayerId === viewerId && card.zone === 'discard').map((card) => card.instanceId),
       skills: [

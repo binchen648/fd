@@ -1,3 +1,4 @@
+import {observeCielRoundVpCredits} from '../ability/ciel-doctrine';
 import { appendDoNativeLog } from '../do-incremental-capture';
 import {commitVictoryPoints} from '../core/victory-point-transaction';
 import { akashaReconBonus, registerAkashaScoredVp } from '../ability/akasha-vessel-base';
@@ -14,8 +15,9 @@ function applyLegacyBattleAward(state:GameState,playerId:string,award:number):Ga
   };
   const target=players.find((p)=>p.id===playerId);
   if (target) {
-    commitVictoryPoints(workingState,{playerId,after:target.vp+award,semantic:'score',gainPolicy:'battle_adjusted'},undefined);
+    commitVictoryPoints(workingState,{playerId,after:target.vp+award,semantic:'score',gainPolicy:'battle_adjusted',deferCielRoundReceipt:true},undefined);
   }
+  observeCielRoundVpCredits(workingState);
   return workingState;
 }
 

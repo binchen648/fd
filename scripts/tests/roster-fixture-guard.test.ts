@@ -161,6 +161,24 @@ describe('versioned fixture scenario contract and prospective debt boundary',()=
     expect(compareProspectiveFixtureSources(file,old,`it('ordinary',()=>{createMatchSession({seed:2})})`)).toHaveLength(1);
     expect(compareProspectiveFixtureSources(file,old,``)).toEqual([]);
   });
+  it('admits only the exact zero-argument production servant art catalog coverage route',()=>{
+    const catalogFile='apps/client/src/state/fd-production-servant-art.test.ts';
+    const canonical="import {createProductionServantArtCatalogSessions} from '../../../../packages/rules/tests/acceptance/seven-roster-test-helpers';";
+    const scope=(expr:string)=>"describe('production servant art identity',()=>it('carries exact mapped images through actual Session projections for all selectable servants',()=>{for(const session of "+expr+") {}}));";
+    const scanCatalog=(source:string)=>scanProspectiveFixtureSource(catalogFile,source).map((h:{category:string})=>h.category);
+    expect(scanCatalog(canonical+scope('createProductionServantArtCatalogSessions()'))).toEqual([]);
+    expect(scanCatalog(canonical+scope('createProductionServantArtCatalogSessions([])'))).toEqual(['new-unproven-catalog-coverage']);
+    expect(scanCatalog(canonical.replace('Sessions}', 'Sessions as fake}')+scope('fake()'))).toEqual(['new-unproven-catalog-coverage']);
+    expect(scanCatalog(canonical.replace('../../../../packages/rules/tests/acceptance/seven-roster-test-helpers','./fake')+scope('createProductionServantArtCatalogSessions()'))).toEqual(['new-untrusted-fixture-helper']);
+    expect(scanCatalog(canonical+"it('ordinary loss',()=>createProductionServantArtCatalogSessions())")).toEqual(['new-unproven-catalog-coverage']);
+    expect(scanCatalog(canonical+scope('createProductionServantArtCatalogSessions()').replace('for(const session','const createProductionServantArtCatalogSessions=()=>[];for(const session'))).toEqual(['new-untrusted-fixture-helper']);
+    const implementation='packages/rules/tests/acceptance/seven-roster-test-helpers.ts';
+    const raw="export function* createProductionServantArtCatalogSessions(){yield createMatchSession({ humanPlayerId: 'p1', startingMasterIds: ['master.sieg','master.gatou','master.dan','master.olga-marie','master.alice','master.amakusa','master.fiore'], startingServantIds: group, preserveRosterOrder: true, seed: 20261130 });}";
+    expect(scanProspectiveFixtureSource(implementation,raw)).toEqual([]);
+    expect(scanProspectiveFixtureSource(implementation,raw.replace('20261130','1')).map((h:{category:string})=>h.category)).toEqual(['new-dynamic-roster']);
+    expect(scanProspectiveFixtureSource(implementation,raw.replace('Sessions()','Sessions(group:any)')).map((h:{category:string})=>h.category)).toEqual(['new-dynamic-roster']);
+    expect(prospective("import {createProductionServantArtCatalogSessions} from '../acceptance/seven-roster-test-helpers';"+scope('createProductionServantArtCatalogSessions()'))).toEqual(['new-unproven-catalog-coverage']);
+  });
   it('compares committed source changes through real local Git history, not the mutable legacy baseline',()=>{
     const root=mkdtempSync(join(tmpdir(),'fd-fixture-git-'));
     const git=(...args:string[])=>execFileSync('git',['-C',root,...args],{encoding:'utf8',stdio:['ignore','pipe','pipe']}).trim();
