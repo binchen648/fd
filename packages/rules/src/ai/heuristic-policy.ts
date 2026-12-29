@@ -14,6 +14,7 @@ import { evaluateResourceAbility, isPrePlayResourceOffer } from './evaluators/re
 import { evaluatePresenceResponse, matchPresencePower } from './evaluators/presence-concealment';
 import { evaluateTarget } from './evaluators/target';
 import { evaluateAlternateRulerUse, evaluateRulerTarget, evaluateRulerUse } from './evaluators/ruler-seal';
+import { ownAbilityHumanBonus } from './evaluators/team-pressure';
 import { createAiRandom } from './prng';
 import { computeActionHabitBias, computeRouteHabitBias } from './habit-bias';
 import { deriveRecentOwnActionKeys } from './telemetry-codec';
@@ -147,12 +148,15 @@ export class HeuristicPolicy implements AiPolicy {
         }
       }
       // Only break close choices among already feasible activations.
-      if (offer.type==='activate_ability' && next.score>0 && input.ownServant) {
-        const {sources}=input.ownServant;
-        const {mana,manaCap,handCount,deckCount}=ctx.self;
-        if (sources.mana?.includes(offer.abilityId) && mana<manaCap && mana<4) next.score+=0.35;
-        else if (sources.draw?.includes(offer.abilityId) && handCount<3 && deckCount>0) next.score+=0.25;
-        else if (sources.copy?.includes(offer.abilityId) && ctx.rivals.length && ctx.gap>=0) next.score+=0.3;
+      if (offer.type==='activate_ability' && next.score>0 && (input.ownServant || input.ownMaster)) {
+        if (input.ownServant) {
+          const {sources}=input.ownServant;
+          const {mana,manaCap,handCount,deckCount}=ctx.self;
+          if (sources.mana?.includes(offer.abilityId) && mana<manaCap && mana<4) next.score+=0.35;
+          else if (sources.draw?.includes(offer.abilityId) && handCount<3 && deckCount>0) next.score+=0.25;
+          else if (sources.copy?.includes(offer.abilityId) && ctx.rivals.length && ctx.gap>=0) next.score+=0.3;
+        }
+        next.score += ownAbilityHumanBonus(ctx, offer.abilityId);
       }
       if (hasHabitGuidance && next.score > -100) {
         next.score += computeActionHabitBias(ctx, offer, recentOwnKeys);
