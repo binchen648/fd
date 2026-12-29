@@ -5,6 +5,7 @@ import { createMatchSession } from '../../src/match-session';
 import { initializeActionTurns, dispatchAbilityCommand, getLegalActions, initializeAbilityRuntime, resolveEffect } from '../../src/ability/interpreter';
 import { finishOpening, humans, referenceSevenMasters, referenceSevenServants } from '../acceptance/seven-roster-test-helpers';
 import { loadAuthoringJson } from '../../src/ability/loader';
+import { isActiveDefeatIgnoreAbility } from '../../src/ability/play-alone-defeat-residual';
 
 it('loads the exact native Frank S1 printed close/refund envelope, with production admission', () => {
   const raw = JSON.parse(readFileSync('data/authoring/servants/servant.frank.playtest.json','utf8'));
@@ -113,4 +114,17 @@ it('uses one real close writer, printed basic power and same-location validation
   expect(r.cardState[blocked.instanceId]!.active).toBe(false);
   expect(actor.mana-before).toBe(printed);
   expect(receipts()).toHaveLength(1);
+});
+it('admits only the exact Frank printed no-residue defeat immunity and rejects the old permanent lifecycle',()=>{
+  const raw=JSON.parse(readFileSync('data/authoring/servants/servant.frank.playtest.json','utf8'));
+  const source=raw.cards.find((c:{id:string})=>c.id==='servant.frank.skill.sc-frank-3');
+  const ability=source.abilities.find((a:{id:string})=>a.id==='sc-frank-3.ignore-defeat');
+  expect(isActiveDefeatIgnoreAbility(ability,false,source.id)).toBe(true);
+  expect(isActiveDefeatIgnoreAbility(ability,false,'servant.other.skill.fake')).toBe(false);
+  const permanent=structuredClone(ability);
+  permanent.lifecycle.cleanup='remain_active';permanent.ruleModifiers[0].lifecycle.cleanup='remain_active';
+  expect(isActiveDefeatIgnoreAbility(permanent,false,source.id)).toBe(false);
+  const mismatched=structuredClone(ability);mismatched.ruleModifiers[0].lifecycle.cleanup='remain_active';
+  expect(isActiveDefeatIgnoreAbility(mismatched,false,source.id)).toBe(false);
+  const loaded=loadAuthoringJson(raw);expect(loaded.report).toEqual([]);
 });

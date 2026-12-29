@@ -1,6 +1,6 @@
 import type { GameState } from '../schema/game';
 import type { AbilityEvent, AuthoringAbility } from './types';
-import { hasCommittedFaceUpAttackPlayFact, hasFrankFormalPlayReceipt, validFrankFormalPlayReceiptInventory, isFrankFormalAttackSource } from './attack-entry-facts';
+import { hasCommittedFaceUpAttackPlayFact, hasFrankFormalPlayReceipt, validFrankFormalPlayReceiptInventory, isFrankFormalAttackSource, FRANK_FORMAL_PLAY_RECEIPT } from './attack-entry-facts';
 import { isRedSkillCard } from './skill-copy-stance';
 import { isActiveCardSource } from '../core/card-source-state';
 import { doEventsOfType, doHasProcessedEvent } from '../do-incremental-capture';
@@ -35,7 +35,14 @@ export function isRoundStartDefeatAbility(sourceId:string, value:unknown):boolea
 function sourceValid(s:GameState,row:RoundStartDefeatObligation):boolean {
   const r=s.abilityRuntime, src=s.cards.find(c=>c.instanceId===row.sourceCardId);
   const def=r?.pack.cards[row.sourceDefinitionId];
-  return !!r&&!!src&&src.definitionId===row.sourceDefinitionId&&isFrankFormalAttackSource(s,row.sourceCardId,row.controllerId,row.originRound,r.events.length)&&
+  // Validate the same source gate at the exact committed play receipt, never
+  // at a later replacement/current-role boundary. No exact receipt => reject.
+  const receipts=r?doEventsOfType(r.events,FRANK_FORMAL_PLAY_RECEIPT).filter(e=>
+    e.type===FRANK_FORMAL_PLAY_RECEIPT&&e.roundNumber===row.originRound&&e.playerId===row.controllerId&&
+    e.sourceCardId===row.sourceCardId&&e.cardInstanceId===row.sourceCardId&&
+    e.triggerEventId===row.triggerEventId&&e.details?.definitionId===row.sourceDefinitionId):[];
+  const receiptIndex=receipts.length===1?r!.events.indexOf(receipts[0]!):-1;
+  return !!r&&!!src&&src.definitionId===row.sourceDefinitionId&&receiptIndex>=0&&isFrankFormalAttackSource(s,row.sourceCardId,row.controllerId,row.originRound,receiptIndex)&&
     !!def&&'ownerId' in def&&def.ownerId==='servant.frank'&&isRedSkillCard(def)&&'playKind' in def&&def.playKind==='attack'&&
     def.abilities.some(a=>a.id===row.abilityId&&isRoundStartDefeatAbility(row.sourceDefinitionId,a));
 }

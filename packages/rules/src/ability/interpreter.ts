@@ -1402,11 +1402,11 @@ export function* matchingActiveRuleModifiers(s: GameState, playerId: string, rul
     const ownDefeatIgnore = rule === 'immune_to_defeat' && operation === 'add' && card.controllerPlayerId === playerId;
     if (!abilities.some(ability => ability.ruleModifiers.some(modifier =>
       str(modifier.rule) === rule && str(modifier.operation) === operation) ||
-      (ownDefeatIgnore && isActiveDefeatIgnoreAbility({...ability}, true)))) continue;
+      (ownDefeatIgnore && isActiveDefeatIgnoreAbility({...ability}, true, card.definitionId)))) continue;
     if (cardTextSuppressionSource(s, card.instanceId,options.battleLocation)) continue;
     for (const ability of abilities) {
       if (rule === 'immune_to_defeat' && operation === 'add' && card.controllerPlayerId === playerId &&
-          active(s, card.instanceId) && isActiveDefeatIgnoreAbility({...ability}, true)) {
+          active(s, card.instanceId) && isActiveDefeatIgnoreAbility({...ability}, true, card.definitionId)) {
         yield {...ability.ruleModifiers[0], rule, operation};
       }
       if (options.requireActivation && (!['passive', 'residual'].includes(ability.kind) || ability.activation.trigger !== 'while_active' ||
@@ -14422,6 +14422,14 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
       for (const defId of [...deckCardIds, ...skillCardIds]) {
         if (!r.pack.cards[defId]) reject('invalid_state', `replace_controller_servant missing card definition: ${defId}`);
       }
+      // Capture the exact retired physical Frank slots before changing servant.
+      const previousServantDefinitionId = p.servantCardId;
+      const frankBookReplacement = ctx.abilityId===SHINJI_BOOK_ABILITY &&
+        (previousServantDefinitionId==='servant.frank'||servantId==='servant.frank');
+      const retiredFrankSkills = frankBookReplacement&&previousServantDefinitionId==='servant.frank' ?
+        s.cards.filter(c=>c.ownerPlayerId===p.id&&!c.generatedBy&&
+          c.instanceId===p.id+'-'+c.definitionId&&/^servant\.frank\.skill\.sc-frank-[123]$/.test(c.definitionId))
+          .map(c=>[c.instanceId,c.definitionId]).sort((a,b)=>a[1]!.localeCompare(b[1]!)) : undefined;
       p.servantCardId = servantId;
 
       const removedSkillIds = new Set<string>();
@@ -14501,7 +14509,11 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
         sourceCardId: ctx.sourceCardId,
         abilityId: ctx.abilityId,
         movedCount: drawnCount,
-        ...(servantId==='servant.herc'?{details:{servantDefinitionId:servantId,skillInstances:JSON.stringify(provisionedSkillIds.map((id,i)=>[id,skillCardIds[i]]))}}:{}),
+        ...(frankBookReplacement?{roundNumber:s.round.roundNumber,visibility:p.id,details:{
+          servantDefinitionId:servantId,previousServantDefinitionId,
+          skillInstances:JSON.stringify(provisionedSkillIds.map((id,i)=>[id,skillCardIds[i]])),
+          ...(retiredFrankSkills?{retiredFrankSkillInstances:JSON.stringify(retiredFrankSkills)}:{})
+        }}:servantId==='servant.herc'?{details:{servantDefinitionId:servantId,skillInstances:JSON.stringify(provisionedSkillIds.map((id,i)=>[id,skillCardIds[i]]))}}:{}),
       });
       // Replacement provenance exists only after this native receipt.
       if (effect.revealTrueName !== false) publishTrueNameSkillSlots(s,p.id);

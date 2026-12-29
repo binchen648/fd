@@ -6,6 +6,7 @@ import type { CardInstance } from '../schema/card';
 import { isActiveCardSource } from '../core/card-source-state';
 import { twelveLaborsRetentionGrantFor } from './timed-attack-retention';
 import { isHistoricalAmakusaCopiedSource } from './amakusa-linked-copy';
+import { SHINJI_BOOK, SHINJI_BOOK_ABILITY, shinjiBookDoneKey } from './shinji-book-identity';
 
 export const ATTACK_ENTRY_RECEIPT_PREFIX = 'neutral-attack-entry:';
 type EntryKind = 'join' | 'activate';
@@ -237,13 +238,59 @@ export function hasCommittedFaceUpAttackPlayFact(s:GameState,source:CardInstance
  * attackPlayFacts remains the play authority; no source/card-state lookup supplies X. */
 export const BABYLON_PRINTED_X_RECEIPT='babylon_printed_x_committed';
 export const FRANK_FORMAL_PLAY_RECEIPT='frank_formal_attack_play_committed';
-/** A native Frank or a genuinely committed linked Amakusa copy, never a mere generated instance. */
+const FRANK_SKILL_IDS=[1,2,3].map(i=>'servant.frank.skill.sc-frank-'+i);
+function frankReplacementSlots(s:GameState,actor:string,bookId:string,slotsValue:string|undefined,retired:boolean):string[]|undefined {
+  try {
+    const slots:unknown=JSON.parse(slotsValue??'null');
+    if(!Array.isArray(slots)||slots.length!==FRANK_SKILL_IDS.length)return undefined;
+    const ids:string[]=[];
+    for(const [i,pair] of slots.entries()){
+      if(!Array.isArray(pair)||pair.length!==2||typeof pair[0]!=='string'||pair[1]!==FRANK_SKILL_IDS[i])return undefined;
+      const entity=s.cards.find(c=>c.instanceId===pair[0]);
+      if(!entity||entity.ownerPlayerId!==actor||entity.definitionId!==pair[1]||
+        (retired?entity.generatedBy!==undefined||entity.instanceId!==actor+'-'+entity.definitionId:
+          entity.generatedBy!==bookId||!/^servant-replace-skill-[1-9][0-9]*$/.test(entity.instanceId)))return undefined;
+      ids.push(entity.instanceId);
+    }
+    return new Set(ids).size===FRANK_SKILL_IDS.length?ids:undefined;
+  }catch{return undefined;}
+}
+/** Exact native Book transition, not an arbitrary generated skill. */
+function frankBookReplacementEvents(s:GameState,actor:string):SafeEvent[] {
+  const r=s.abilityRuntime;if(!r)return [];
+  return doEventsOfType(r.events,'servant_replaced').filter(e=>{
+    if(e.type!=='servant_replaced'||e.playerId!==actor||e.visibility!==actor||e.abilityId!==SHINJI_BOOK_ABILITY||!e.sourceCardId||
+      typeof e.roundNumber!=='number'||!Number.isSafeInteger(e.roundNumber)||e.roundNumber<1||e.roundNumber>s.round.roundNumber||
+      r.abilityUsage[shinjiBookDoneKey(e.sourceCardId)]!==e.roundNumber||
+      !e.details||!e.details.servantDefinitionId||!e.details.previousServantDefinitionId||
+      e.details.servantDefinitionId===e.details.previousServantDefinitionId)return false;
+    const book=s.cards.find(c=>c.instanceId===e.sourceCardId);
+    const setupId=actor+'-master.shinji.skill.useless-person';
+    return !!book&&book.definitionId===SHINJI_BOOK&&book.ownerPlayerId===actor&&book.generatedBy===setupId&&
+      s.cards.some(c=>c.instanceId===setupId&&c.ownerPlayerId===actor&&c.definitionId==='master.shinji.skill.useless-person'&&!c.generatedBy);
+  });
+}
+/** Starting physical Frank, exact native Book replacement, or genuinely
+ * committed linked Amakusa copy; never a mere generated instance. */
 export function isFrankFormalAttackSource(s:GameState,sourceId:string,actor:string,round:number,beforeIndex:number):boolean {
-  const definitionId='servant.frank.skill.sc-frank-3';
-  const source=s.cards.find(c=>c.instanceId===sourceId);
-  if(!source||source.definitionId!==definitionId)return false;
-  if(!source.generatedBy)return source.instanceId===actor+'-'+definitionId&&source.ownerPlayerId===actor&&
-    s.players.some(p=>p.id===actor&&p.servantCardId==='servant.frank');
+  const definitionId=FRANK_SKILL_IDS[2]!;
+  const source=s.cards.find(c=>c.instanceId===sourceId),r=s.abilityRuntime;
+  if(!source||!r||source.definitionId!==definitionId)return false;
+  if(!source.generatedBy){
+    if(source.instanceId!==actor+'-'+definitionId||source.ownerPlayerId!==actor)return false;
+    if(s.servantOwnership?.['servant.frank']===actor&&s.players.some(p=>p.id===actor&&p.servantCardId==='servant.frank'))return true;
+    if(s.servantOwnership?.['servant.frank']!==null)return false;
+    const retirements=frankBookReplacementEvents(s,actor).filter(e=>e.details?.previousServantDefinitionId==='servant.frank'&&
+      e.roundNumber!>=round&&r.events.indexOf(e)>beforeIndex&&
+      frankReplacementSlots(s,actor,e.sourceCardId!,e.details.retiredFrankSkillInstances,true)?.includes(sourceId));
+    return retirements.length===1;
+  }
+  if(source.ownerPlayerId===actor&&s.servantOwnership?.['servant.frank']===actor&&s.players.some(p=>p.id===actor&&p.servantCardId==='servant.frank')){
+    const arrivals=frankBookReplacementEvents(s,actor).filter(e=>e.sourceCardId===source.generatedBy&&
+      e.details?.servantDefinitionId==='servant.frank'&&e.roundNumber!<=round&&r.events.indexOf(e)<beforeIndex&&
+      frankReplacementSlots(s,actor,e.sourceCardId!,e.details.skillInstances,false)?.includes(sourceId));
+    if(arrivals.length===1)return true;
+  }
   return isHistoricalAmakusaCopiedSource(s,actor,sourceId,definitionId,round,beforeIndex);
 }
 const exactKeys=(v:object,keys:string[])=>Object.keys(v).length===keys.length&&keys.every(k=>Object.prototype.hasOwnProperty.call(v,k));

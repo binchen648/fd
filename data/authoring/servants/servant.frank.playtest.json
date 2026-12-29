@@ -215,7 +215,7 @@
               "lifecycle": {
                 "duration": "while_active",
                 "starts": "immediate",
-                "cleanup": "remain_active"
+                "cleanup": "close_at_round_end"
               }
             }
           ],
@@ -223,7 +223,7 @@
           "lifecycle": {
             "duration": "while_active",
             "starts": "immediate",
-            "cleanup": "remain_active"
+            "cleanup": "close_at_round_end"
           },
           "responseWindow": {},
           "limit": {},

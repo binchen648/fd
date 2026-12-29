@@ -2900,7 +2900,7 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
       }
       const activation = node(a.activation); const lifecycle = node(a.lifecycle);
       const soloPlay = soloPlayDefinition(a) === cardId;
-      const defeatIgnore = isActiveDefeatIgnoreAbility(a);
+      const defeatIgnore = isActiveDefeatIgnoreAbility(a,false,cardId);
       const alteraProtection = isAlteraProtectionAbility(cardId,a);
       if (id===ALTERA_PROTECTION && !alteraProtection) issue('ruleModifiers','Unsupported Altera attack protection',id);
       if (id===ALTERA_DISCOUNT && !isAlteraDiscountAbility(cardId,a)) issue('ruleModifiers','Unsupported Altera current-event cost discount',id);

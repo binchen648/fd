@@ -2,6 +2,8 @@ import { expect, it } from 'vitest';
 import { createMatchSession, restoreMatchSession } from '../../src/match-session';
 import { finishOpening, humans, referenceSevenMasters, referenceSevenServants } from '../acceptance/seven-roster-test-helpers';
 import { validEffectDefeatState } from '../../src/ability/effect-defeat';
+import { targetNativeLateServant } from '../acceptance/late-servant-seed';
+import { isFrankFormalAttackSource } from '../../src/ability/attack-entry-facts';
 
 it('rejects unsupported and malformed player-round defeat obligation records at the shared restore boundary', () => {
   const session=createMatchSession({seed:394,preserveRosterOrder:true,humanPlayerIds:humans,startingMasterIds:referenceSevenMasters,startingServantIds:referenceSevenServants});
@@ -184,4 +186,115 @@ it('binds the real Amakusa linked Frank NP copy to its actual payer and preserve
   const history=s.abilityRuntime!.events;const used=history.findIndex(e=>e.type==='amakusa_public_skill_used'&&e.sourceCardId===copied.instanceId);
   expect(used).toBeGreaterThan(-1);history.splice(used,1);
   expect(validEffectDefeatState(s)).toBe(false);expect(()=>restore()).toThrow();
+},35_000);
+const FRANK_NP='servant.frank.skill.sc-frank-3';
+const bookAuth=(scope:string)=>({persistenceSecret:'frank-book-replacement-fixture',persistenceScope:scope});
+type BookSession=ReturnType<typeof createMatchSession>;
+function boundedBookRound(session:BookSession,round:number){
+  const s=session.state;
+  advanceAbilityPhase(s,'action',round);s.round.prioritySeat=1;s.round.startingSeat=1;
+  s.eventPlacements=[];s.currentSituationModifiers=[];
+  Object.assign(s.modeState!,{cardPlayForbids:[],closedLocations:[]});
+  s.currentSituationCardId='situation.turning_point';delete s.currentSituationColorToken;refreshDerivedCardPlayForbids(s);
+  for(const p of s.players){p.vp=p.id==='p2'?35:13;p.locationId='magic_workshop';}
+  s.players[0]!.locationId='miyama_town';s.players[0]!.mana=20;if(round===7)s.players[0]!.commandSpells=1;
+  initializeActionTurns(s);
+}
+function bookSend(session:BookSession,command:Parameters<typeof session.dispatchPlayerAction>[1]){
+  const result=session.dispatchPlayerAction('p1',command);expect(result.ok,JSON.stringify(result.rejection)).toBe(true);
+}
+function payLastBookSeal(session:BookSession){
+  bookSend(session,{type:'activate_ability',cardInstanceId:'p1-master.shinji.command-spell',abilityId:'command-spell.gain-mana'});
+}
+function settleBookRound(session:BookSession){
+  const s=session.state;
+  Object.assign(s.round,{activePhase:'battle',startingSeat:1,prioritySeat:7});
+  for(const p of s.players)p.locationId='magic_workshop';
+  expect(session.passPriority('p7').ok).toBe(true);
+  expect(session.state.round.activePhase).toBe('round_end');
+}
+function bookPlayFrank(session:BookSession,sourceId:string){
+  bookSend(session,{type:'skip_normal_move'});
+  bookSend(session,{type:'stage_attack_card',cardInstanceId:sourceId,faceDown:false});
+  if(!getLegalActions(session.state,'p1').some(a=>a.type==='confirm_staged_attack')){
+    const companion=getLegalActions(session.state,'p1').find(a=>a.type==='stage_attack_card'&&a.faceDown&&a.cardInstanceId!==sourceId)!;
+    expect(companion).toBeDefined();bookSend(session,companion);
+  }
+  bookSend(session,{type:'confirm_staged_attack'});
+  expect(session.state.abilityRuntime!.roundStartDefeatObligations).toEqual([
+    expect.objectContaining({controllerId:'p1',sourceCardId:sourceId,originRound:session.state.round.roundNumber,dueRound:session.state.round.roundNumber+1})
+  ]);
+}
+function assertBookFrankTamper(session:BookSession,auth:ReturnType<typeof bookAuth>,field:'skillInstances'|'retiredFrankSkillInstances'){
+  const s=session.state,r=s.abilityRuntime!;
+  const receipt=r.events.find(e=>e.type==='servant_replaced'&&e.abilityId==='false-attendant-book.first-empty-seals')!;
+  const slot=receipt.details![field]!,originalRound=receipt.roundNumber,originalSource=receipt.sourceCardId;
+  // The real signed receipt is required: tamper one exact identity at a time.
+  const slots=JSON.parse(slot) as string[][];
+  slots[2]![0]='servant-replace-skill-999999';
+  receipt.details![field]=JSON.stringify(slots);
+  expect(validEffectDefeatState(s)).toBe(false);expect(()=>restoreMatchSession(session.serializeSession(),auth)).toThrow();
+  receipt.details![field]=slot;
+  receipt.roundNumber=originalRound!+1;
+  expect(validEffectDefeatState(s)).toBe(false);receipt.roundNumber=originalRound;
+  receipt.sourceCardId='forged-book';
+  expect(validEffectDefeatState(s)).toBe(false);receipt.sourceCardId=originalSource;
+  expect(validEffectDefeatState(s)).toBe(true);
+}
+it('native Book replacement into Frank binds the generated NP to its own authentic late skill slot',()=>{
+  const auth=bookAuth('incoming');
+  const session=targetNativeLateServant('servant.frank',77,seed=>{
+    const room=createMatchSession({...auth,seed,preserveRosterOrder:true,humanPlayerIds:humans,randomizeInitialSeats:false,
+      startingMasterIds:['master.shinji','master.sakura','master.kiritsugu','master.maiya','master.gatou','master.irisviel','master.olga-marie'],
+      startingServantIds:referenceSevenServants});
+    finishOpening(room);boundedBookRound(room,7);payLastBookSeal(room);return room;
+  },settleBookRound);
+  expect(session.state.players[0]!.servantCardId).toBe('servant.frank');
+  const source=session.state.cards.find(c=>c.ownerPlayerId==='p1'&&c.definitionId===FRANK_NP)!;
+  expect(source.instanceId).toMatch(/^servant-replace-skill-\d+$/);
+  for(const viewer of ['p2','spectator:frank-book']){
+    const view=JSON.stringify(session.projectToClientState(viewer));expect(view).not.toContain('servant.frank');expect(view).not.toContain(source.instanceId);
+  }
+  const restored=restoreMatchSession(session.serializeSession(),auth);
+  boundedBookRound(restored,8);bookPlayFrank(restored,source.instanceId);
+  const s=restored.state;
+  expect(hasActiveRuleModifier(s,'p1','immune_to_defeat','add',{requireActivation:true})).toBe(true);
+  expect(hasEffectDefeat(s,'p1')).toBe(false);
+  expect(validEffectDefeatState(s)).toBe(true);
+  const replay=restoreMatchSession(restored.serializeSession(),auth);
+  expect(replay.state.abilityRuntime!.roundStartDefeatObligations).toEqual(s.abilityRuntime!.roundStartDefeatObligations);
+  assertBookFrankTamper(restored,auth,'skillInstances');
+  const events=s.abilityRuntime!.events;
+  const replacementIndex=events.findIndex(e=>e.type==='servant_replaced'&&e.abilityId==='false-attendant-book.first-empty-seals');
+  expect(isFrankFormalAttackSource(s,source.instanceId,'p1',8,replacementIndex)).toBe(false);
+  settleBookRound(restored);const due=restored.state;
+  expect(due.abilityRuntime!.cardState[source.instanceId]?.active).not.toBe(true);
+  advanceAbilityPhase(due,'round_start',9,undefined,'round_start_entry');
+  expect(hasEffectDefeat(due,'p1')).toBe(true);
+  expect(hasEffectDefeat(restoreMatchSession(restored.serializeSession(),auth).state,'p1')).toBe(true);
+},35_000);
+it('native Frank NP promise survives the actual outgoing Book replacement and signed next-round defeat',()=>{
+  const auth=bookAuth('outgoing');
+  const session=createMatchSession({...auth,seed:77,preserveRosterOrder:true,humanPlayerIds:humans,randomizeInitialSeats:false,
+    startingMasterIds:['master.shinji','master.sakura','master.kiritsugu','master.maiya','master.gatou','master.irisviel','master.olga-marie'],
+    startingServantIds:['servant.frank',...referenceSevenServants.slice(1)]});
+  finishOpening(session);boundedBookRound(session,7);const sourceId='p1-'+FRANK_NP;
+  bookPlayFrank(session,sourceId);
+  const before=restoreMatchSession(session.serializeSession(),auth);
+  expect(before.state.abilityRuntime!.roundStartDefeatObligations).toHaveLength(1);
+  payLastBookSeal(before);settleBookRound(before);
+  const s=before.state,r=s.abilityRuntime!;
+  expect(s.players[0]!.servantCardId).not.toBe('servant.frank');
+  expect(s.servantOwnership?.['servant.frank']).toBeNull();
+  expect(s.cards.find(c=>c.instanceId===sourceId)?.zone).toBe('removed_from_game');
+  expect(r.roundStartDefeatObligations).toHaveLength(1);
+  expect(validEffectDefeatState(s)).toBe(true);
+  const restored=restoreMatchSession(before.serializeSession(),auth);
+  assertBookFrankTamper(before,auth,'retiredFrankSkillInstances');
+  const replaceIndex=r.events.findIndex(e=>e.type==='servant_replaced'&&e.abilityId==='false-attendant-book.first-empty-seals');
+  expect(isFrankFormalAttackSource(s,sourceId,'p1',7,replaceIndex+1)).toBe(false);
+  const live=restored.state;advanceAbilityPhase(live,'round_start',8,undefined,'round_start_entry');
+  expect(hasEffectDefeat(live,'p1')).toBe(true);
+  expect(live.abilityRuntime!.events.filter(e=>e.type==='round_start_player_defeat_assigned')).toHaveLength(1);
+  expect(hasEffectDefeat(restoreMatchSession(restored.serializeSession(),auth).state,'p1')).toBe(true);
 },35_000);

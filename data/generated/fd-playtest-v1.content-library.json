@@ -96911,7 +96911,7 @@
                 "lifecycle": {
                   "duration": "while_active",
                   "starts": "immediate",
-                  "cleanup": "remain_active"
+                  "cleanup": "close_at_round_end"
                 }
               }
             ],
@@ -96919,7 +96919,7 @@
             "lifecycle": {
               "duration": "while_active",
               "starts": "immediate",
-              "cleanup": "remain_active"
+              "cleanup": "close_at_round_end"
             },
             "responseWindow": {
               "order": "turn_order",
@@ -113349,11 +113349,11 @@
       "master.ryuunosuke": "master.ryuunosuke.command-spell",
       "master.kuzuki": "master.kuzuki.command-spell"
     },
-    "definitionHash": "87cacdb5aa0378c7e6c47323f79fd9b0d2f05bd45e039432390f43d3ddf48acf",
+    "definitionHash": "611a98bba3f7a2d38a1f3a778b906fd606c8d91499874fcd32bd44e91d2a737a",
     "contentIdentity": {
       "packId": "fd-playtest-v1",
       "version": 1,
-      "definitionHash": "87cacdb5aa0378c7e6c47323f79fd9b0d2f05bd45e039432390f43d3ddf48acf"
+      "definitionHash": "611a98bba3f7a2d38a1f3a778b906fd606c8d91499874fcd32bd44e91d2a737a"
     },
     "sourceMap": {
       "master.kayneth.skill.double-master": {
