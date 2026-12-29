@@ -26,6 +26,7 @@ import { ALTERA_TEAR, alteraProtectsAttack, civilizationRuin, isAlteraTearCard }
 import { BATTLE_LOSS_WAIVER_TRIGGER, BATTLE_LOSS_WAIVER_RECEIPT, battleLossWaiverEventId, isBattleLossWaiverAbility } from '../ability/battle-loss-waiver';
 import { effectiveEventPlacementVp } from '../ability/event-challenge';
 import { collectBattleEventRewardFacts } from '../ability/event-printed-reward';
+import { requestsEffectiveEventPool } from '../ability/event-pool-loss-obligation';
 import { LAST_LAUGH, POOL_BAR, SUMMER_ENMATEI, ORIGINAL_SERVANT_FACE_POWER, isActiveExactEvent, OCEAN_POWER_MARKER, VAST_OCEAN, oceanRankPower, oceanSoleWinnerAward, isOceanRankRewardValue, type OceanRankRewardFact, sleepEventAwards, SLEEP_EVENT_AWARD } from '../ability/event-reward-routing';
 import { oceanSoleWinnerVpComponentAmount, effectiveBattleEventPoolVp, eventPoolComponentAmount, lastLaughTextVpComponentAmount } from '../ability/event-reward-component-bonus';
 import { witchRankPower, WITCH_RANK_POWER } from '../ability/event-witch-rank';
@@ -94,15 +95,14 @@ export interface CombatResolutionInput {
   preparePowerFor?: (powers:Readonly<Record<string,number>>) => void;
 }
 
-function getBattleVpReward(
-  state: GameState,
-  battlefieldId: CombatResolutionInput["battlefieldId"],
-  location: LocationDefinition | undefined,
-): number {
-  const eventVp = state.eventPlacements
+function effectivePhysicalBattleEventPool(state:GameState,battlefieldId:CombatResolutionInput["battlefieldId"]):number {
+  return state.eventPlacements
     .filter((placement) => groupedAt(state,placement.locationId,battlefieldId))
     .reduce((sum, placement) => sum+effectiveBattleEventPoolVp(state,placement),0);
-  if (eventVp) return eventVp;
+}
+function getBattleVpReward(eventVp:number,battlefieldId:CombatResolutionInput["battlefieldId"],
+  location:LocationDefinition|undefined):number {
+  if(eventVp)return eventVp;
   return location?.vpRewardRules?.battle ?? (battlefieldId === "moon_holy_grail" ? 2 : 1);
 }
 
@@ -1109,12 +1109,15 @@ function buildBattleResultFromRanked(
   const runnerUp = eligible.find((participant) => participant.effectivePower < highestEligiblePower);
   const margin = challenger ? challenger.breakdown.effectivePower-highestEligiblePower : normalWinnerIds.length > 1 ? 0 : highestEligiblePower - (runnerUp?.effectivePower ?? 0);
   const domestic=workshopActive(state,battlefieldId);
-  const eventVpPool = domestic ? 0 : getBattleVpReward(state, battlefieldId, location);
+  const effectivePhysicalPool=domestic?0:effectivePhysicalBattleEventPool(state,battlefieldId);
+  const eventVpPool = domestic ? 0 : getBattleVpReward(effectivePhysicalPool,battlefieldId,location);
   const pack = state.abilityRuntime?.pack;
-  const battleEventPrintedVp = pack && Object.values(pack.cards).some(c => c.abilities.some(isScoredEventCountVpAbility))
-    ? collectBattleEventRewardFacts(state, battlefieldId).flatMap(({ printed }) =>
-      printed.kind === 'fixed' ? [printed.value] : [])
-    : undefined;
+  const wantsPrinted = pack && Object.values(pack.cards).some(c => c.abilities.some(isScoredEventCountVpAbility));
+  const wantsEffective = requestsEffectiveEventPool(pack);
+  const eventRewardFacts = wantsPrinted || wantsEffective ? collectBattleEventRewardFacts(state,battlefieldId) : [];
+  const battleEventPrintedVp = wantsPrinted ? eventRewardFacts.flatMap(({printed})=>
+    printed.kind==='fixed'?[printed.value]:[]) : undefined;
+  const battleEventEffectiveVp = wantsEffective ? effectivePhysicalPool : undefined;
   const printedCompetitionVp = groupedBattlefieldMembers(state,battlefieldId).reduce((sum,field)=>{
     const member=getLocationById(state.map,state.locationConfig,field);
     return sum+(member?.rewardHooks.includes('competition_rewards') && typeof member.vpRewardRules?.competition==='number' ? member.vpRewardRules.competition : 0);
@@ -1195,6 +1198,7 @@ function buildBattleResultFromRanked(
     winnerPlayerId: winnerPlayerIds.length === 1 ? winnerPlayerIds[0]! : null,
     margin, vpReward:payableVp, baseVpPerWinner, eventVpPool, competitionVpPool,
     ...(battleEventPrintedVp ? { battleEventPrintedVp } : {}),
+    ...(battleEventEffectiveVp !== undefined ? { battleEventEffectiveVp } : {}),
     ...(vpAdjustments.length ? { vpAdjustments } : {}),
     ...strongerMatchingAttackOutcome(challenger ? [...participants,challenger.participant] : participants, winnerPlayerIds),
     participantBreakdowns: challenger ? [challenger.breakdown,...ranked] : ranked,
@@ -1448,6 +1452,7 @@ export function resolveBattlefield(
       vpReward: 0,
       baseVpPerWinner: 0,
       eventVpPool: 0,
+      ...(requestsEffectiveEventPool(state.abilityRuntime?.pack)?{battleEventEffectiveVp:0}:{}),
       competitionVpPool: 0,
       ...strongerMatchingAttackOutcome(participants, winnerPlayerIds),
       participantBreakdowns: ranked,
@@ -1461,7 +1466,8 @@ export function resolveBattlefield(
       log: appendDoNativeLog(state.log, {
         type: "battle_resolved",
         message: `return_silence:${input.battlefieldId}`,
-        payload: { winnerPlayerIds, tied, winnerPlayerId: battleResult.winnerPlayerId, loserIds, sourceCardId },
+        payload: { winnerPlayerIds, tied, winnerPlayerId: battleResult.winnerPlayerId, loserIds, sourceCardId,
+          ...(battleResult.battleEventEffectiveVp!==undefined?{battleEventEffectiveVp:battleResult.battleEventEffectiveVp,eventPoolRound:state.round.roundNumber}:{}) },
       }),
     };
     settleRyuunosukeBlasphemerBattle(nextState,input.battlefieldId,participants.map(p=>p.playerId));
@@ -1586,6 +1592,7 @@ export function resolveBattlefield(
           vpAdjustments: battleResult.vpAdjustments,
           baseVpPerWinner: battleResult.baseVpPerWinner,
           eventVpPool: battleResult.eventVpPool,
+          ...(battleResult.battleEventEffectiveVp!==undefined?{battleEventEffectiveVp:battleResult.battleEventEffectiveVp,eventPoolRound:settlementState.round.roundNumber}:{}),
           competitionVpPool: battleResult.competitionVpPool,
         },
       } satisfies GameState["log"][number])

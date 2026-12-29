@@ -1,0 +1,401 @@
+{
+  "schemaVersion": "fd-card-authoring-v1",
+  "archiveType": "servant_skill_card_archive",
+  "id": "servant.mozart",
+  "name": "莫扎特",
+  "class": "Caster",
+  "sourcePolicy": {
+    "priority": [
+      "original_card_image",
+      "chm_association",
+      "final_rules"
+    ]
+  },
+  "publicInformation": {
+    "overviewImage": "chm-extract/图包/ScreenShot_2025-11-01_192852_741.png",
+    "htmPath": "chm-extract/莫扎特.htm"
+  },
+  "cards": [
+    {
+      "id": "servant.mozart.skill.sc-mozart-1",
+      "name": "小夜曲",
+      "cardType": "servant_skill",
+      "owner": {
+        "type": "servant",
+        "id": "servant.mozart"
+      },
+      "printedText": "【真名解放】\n摇篮曲-行动阶段：其他玩家本回合不能离开【魔术工房】。\n行动阶段：下一回合【献给死神的安魂曲】获得威力+3。",
+      "cardFace": {
+        "typeLabel": "魔术",
+        "attributes": [
+          "魔术"
+        ],
+        "cost": 4,
+        "basePower": 4
+      },
+      "playTiming": {
+        "phase": "action",
+        "window": "controller_play_card_window"
+      },
+      "playRequirements": [
+        {
+          "type": "skill_zone_mana_at_least",
+          "value": 8
+        }
+      ],
+      "abilities": [
+        {
+          "id": "sc-mozart-1.true-name-release",
+          "kind": "declaration_reveal",
+          "printedClause": "【真名解放】",
+          "activation": {
+            "trigger": "on_use_declared",
+            "requiresSourceState": "active"
+          },
+          "effects": [
+            {
+              "type": "reveal_information",
+              "subject": "controller.servant",
+              "scope": "servant_package"
+            }
+          ],
+          "execution": {
+            "mode": "automatic"
+          }
+        },
+        {
+          "id": "sc-mozart-1.lullaby",
+          "kind": "phase_action",
+          "printedClause": "摇篮曲-行动阶段：其他玩家本回合不能离开【魔术工房】。",
+          "activation": {
+            "phase": "action",
+            "opens": "controller_action_window",
+            "requiresSourceState": "active"
+          },
+          "conditions": [],
+          "targets": [],
+          "cost": [],
+          "effects": [],
+          "ruleModifiers": [
+            {
+              "id": "sc-mozart-1.lullaby.mod",
+              "operation": "forbid",
+              "rule": "movement.forbid_edges",
+              "scope": {
+                "subject": "all_opponents"
+              },
+              "fromLocationIds": [
+                "magic_workshop"
+              ],
+              "toLocationIds": [
+                "miyama_town",
+                "shinto",
+                "recon",
+                "moon_holy_grail"
+              ],
+              "bidirectional": false,
+              "lifecycle": {
+                "duration": "this_round"
+              }
+            }
+          ],
+          "creates": [],
+          "lifecycle": {
+            "duration": "this_round"
+          },
+          "responseWindow": {},
+          "limit": {},
+          "visibility": {},
+          "execution": {
+            "mode": "automatic"
+          }
+        },
+        {
+          "id": "sc-mozart-1.requiem-bonus",
+          "kind": "phase_action",
+          "printedClause": "行动阶段：下一回合【献给死神的安魂曲】获得威力+3。",
+          "activation": {
+            "phase": "action",
+            "opens": "controller_action_window",
+            "requiresSourceState": "active"
+          },
+          "conditions": [],
+          "targets": [],
+          "cost": [],
+          "effects": [],
+          "ruleModifiers": [
+            {
+              "id": "sc-mozart-1.requiem-bonus.mod",
+              "operation": "add",
+              "rule": "card.currentPower",
+              "scope": {
+                "controller": "self",
+                "object": "attack_card",
+                "constraints": [
+                  {
+                    "type": "has_card_id",
+                    "cardId": "servant.mozart.skill.sc-mozart-2"
+                  }
+                ]
+              },
+              "value": 3,
+              "lifecycle": {
+                "duration": "next_round"
+              }
+            }
+          ],
+          "creates": [],
+          "lifecycle": {
+            "duration": "next_round"
+          },
+          "responseWindow": {},
+          "limit": {},
+          "visibility": {},
+          "execution": {
+            "mode": "automatic"
+          }
+        }
+      ],
+      "source": {
+        "htmPath": "chm-extract/莫扎特.htm",
+        "imagePath": "chm-extract/图包/ScreenShot_2025-11-01_192902_892.png",
+        "imageIndex": 2,
+        "reviewedAgainstImage": true,
+        "imageSha256": "7c78819611480fc7f973c6b621d8796577e3f023db67628f757d116903e196de"
+      }
+    },
+    {
+      "id": "servant.mozart.skill.sc-mozart-2",
+      "name": "献给死神的安魂曲",
+      "cardType": "servant_skill",
+      "owner": {
+        "type": "servant",
+        "id": "servant.mozart"
+      },
+      "printedText": "【真名解放】\nDies Irae -打出时：所有本回合战斗中的败者失去其战斗中事件牌战果点数总和的战果。",
+      "cardFace": {
+        "typeLabel": "魔术/宝具",
+        "attributes": [
+          "魔术",
+          "宝具"
+        ],
+        "cost": 6,
+        "basePower": 7
+      },
+      "playTiming": {
+        "phase": "action",
+        "window": "controller_play_card_window"
+      },
+      "playRequirements": [
+        {
+          "type": "skill_zone_mana_at_least",
+          "value": 8
+        }
+      ],
+      "abilities": [
+        {
+          "id": "sc-mozart-2.true-name-release",
+          "kind": "declaration_reveal",
+          "printedClause": "【真名解放】",
+          "activation": {
+            "trigger": "on_use_declared",
+            "requiresSourceState": "active"
+          },
+          "effects": [
+            {
+              "type": "reveal_information",
+              "subject": "controller.servant",
+              "scope": "servant_package"
+            }
+          ],
+          "execution": {
+            "mode": "automatic"
+          }
+        },
+        {
+          "id": "sc-mozart-2.dies-irae",
+          "kind": "forced_trigger",
+          "printedClause": "Dies Irae -打出时：所有本回合战斗中的败者失去其战斗中事件牌战果点数总和的战果。",
+          "activation": {
+            "trigger": "on_card_played",
+            "requiresSourceState": "active"
+          },
+          "conditions": [],
+          "targets": [],
+          "effects": [
+            {
+              "type": "defer_battle_event_pool_loss"
+            }
+          ],
+          "execution": {
+            "mode": "automatic"
+          }
+        }
+      ],
+      "source": {
+        "htmPath": "chm-extract/莫扎特.htm",
+        "imagePath": "chm-extract/图包/ScreenShot_2025-11-01_192857_660.png",
+        "imageIndex": 3,
+        "reviewedAgainstImage": true,
+        "imageSha256": "537e90cfcf63fa1de09e412f7d6ec5964ee3f7db0616a11fc89bd80b3006f96d"
+      }
+    },
+    {
+      "id": "servant.mozart.skill.sc-mozart-3",
+      "name": "阵地建造",
+      "cardType": "servant_skill",
+      "owner": {
+        "type": "servant",
+        "id": "servant.mozart"
+      },
+      "printedText": "X为16−（当前回合数×2）\n残留：当你部署于魔术工房时，获得1点魔力和2点战果。",
+      "cardFace": {
+        "typeLabel": "魔术",
+        "attributes": [
+          "魔术"
+        ],
+        "cost": {
+          "formula": {
+            "op": "add",
+            "args": [
+              16,
+              {
+                "op": "multiply",
+                "args": [
+                  -2,
+                  {
+                    "var": "round.number"
+                  }
+                ]
+              }
+            ]
+          },
+          "printedExpression": "16−（当前回合数×2）"
+        },
+        "basePower": 2
+      },
+      "playTiming": {
+        "phase": "action",
+        "window": "controller_play_card_window"
+      },
+      "playRequirements": [
+        {
+          "type": "skill_zone_mana_at_least",
+          "value": 8
+        }
+      ],
+      "abilities": [
+        {
+          "cost": [],
+          "conditions": [],
+          "targets": [],
+          "ruleModifiers": [],
+          "creates": [],
+          "responseWindow": {},
+          "limit": {},
+          "visibility": {},
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          },
+          "id": "servant.mozart.skill.sc-mozart-3.residual",
+          "kind": "residual",
+          "printedClause": "残留",
+          "activation": {
+            "trigger": "on_card_played",
+            "opens": "immediate"
+          },
+          "effects": [],
+          "lifecycle": {
+            "duration": "while_card_active",
+            "cleanup": "when_card_leaves_active_area"
+          }
+        },
+        {
+          "cost": [],
+          "conditions": [
+            {
+              "type": "event_location_is",
+              "locationId": "magic_workshop"
+            }
+          ],
+          "targets": [],
+          "ruleModifiers": [],
+          "creates": [],
+          "responseWindow": {},
+          "limit": {},
+          "visibility": {},
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          },
+          "id": "servant.mozart.skill.sc-mozart-3.workshop-reward",
+          "kind": "forced_trigger",
+          "printedClause": "当你部署于魔术工房时，获得1点魔力和2点战果。",
+          "activation": {
+            "trigger": "after_player_deployed_to_location",
+            "opens": "immediate",
+            "requiresSourceState": "active"
+          },
+          "effects": [
+            {
+              "type": "adjust_mana",
+              "amount": 1
+            },
+            {
+              "type": "adjust_victory_points",
+              "amount": 2
+            }
+          ],
+          "lifecycle": {}
+        }
+      ],
+      "source": {
+        "htmPath": "chm-extract/莫扎特.htm",
+        "imagePath": "chm-extract/图包/ScreenShot_2025-11-01_161019_929.png",
+        "imageIndex": 1,
+        "reviewedAgainstImage": true,
+        "imageSha256": "31d5244a00c830eb7af81e3ad62b76b1b5ae993e2f46aae69c6636411127c1b1"
+      }
+    }
+  ],
+  "deck": [
+    {
+      "cardId": "card.cardq1"
+    },
+    {
+      "cardId": "card.cardq2"
+    },
+    {
+      "cardId": "card.cardq2"
+    },
+    {
+      "cardId": "card.carda1"
+    },
+    {
+      "cardId": "card.carda1"
+    },
+    {
+      "cardId": "card.carda2"
+    },
+    {
+      "cardId": "card.carda3"
+    },
+    {
+      "cardId": "card.carda3"
+    },
+    {
+      "cardId": "card.carda4"
+    },
+    {
+      "cardId": "card.cardluck"
+    },
+    {
+      "cardId": "card.cardluck"
+    },
+    {
+      "cardId": "card.cardpreparation"
+    }
+  ],
+  "openQuestions": []
+}

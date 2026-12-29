@@ -303,6 +303,7 @@ export function applyBattleScoring(
       tied: result.tied ?? ((result.winnerPlayerIds?.length ?? (result.winnerPlayerId ? 1 : 0)) > 1),
       winnerPlayerId: result.winnerPlayerId,
       vpReward: result.vpReward,
+      ...(result.battleEventEffectiveVp!==undefined?{battleEventEffectiveVp:result.battleEventEffectiveVp,eventPoolRound:state.round.roundNumber}:{}),
       margin: result.margin,
       scoringBreakdown: scoringBreakdown.filter((entry) =>
         result.vpAdjustments?.some((adjustment) => adjustment.playerId === entry.playerId) ||
