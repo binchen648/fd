@@ -5,6 +5,7 @@ import { hasNativeSkillSourceEligibility } from './native-skill-source-policy';
 import { skillCurrentlyFaceUp as querySkillCurrentlyFaceUp, isSkillZoneFaceDown as queryIsSkillZoneFaceDown, isFaceUpOpponentSkillAtControllerLocation as queryIsFaceUpOpponentSkillAtControllerLocation, type VisibilityReads } from './visibility';
 import { isCardVisibleInProjectedCards, projectExposedIntelForViewer, projectResolutionChainForViewer } from './audience-projection-reads';
 import { cardFaceText } from '../projection/card-face-text';
+import { recordPublicEventPlacementChange } from '../projection/committed-public-board-change';
 import { isPresenceConcealmentDeclaration } from './presence-concealment-declaration';
 import { committedGoredolfResolve, GOREDOLF_ASCENSION, GOREDOLF_RESOLVE, goredolfOwnTurnMovementLocked } from './goredolf-round-commitment';
 import { goredolfOpeningPlan, GOREDOLF_OPENING, GOREDOLF_OPENING_TARGET, isGoredolfOpeningEffect } from './goredolf-opening';
@@ -10665,6 +10666,8 @@ function settleCivilizationRuins(s: GameState,event: AbilityEvent): void {
       locationId:location,eventCardId,visibility:{scope:'public'},victoryPoints:4,
     });
     r.eventRuleZoneRevision++;
+    for (const placement of replaced) recordPublicEventPlacementChange(s,physical.ownerPlayerId,'event_removed',placement);
+    recordPublicEventPlacementChange(s,physical.ownerPlayerId,'event_placed',s.eventPlacements[s.eventPlacements.length-1]!);
     r.events.push({type:'altera_civilization_ruin_installed',playerId:receipt.playerId,sourceCardId:physical.instanceId,
       abilityId:ALTERA_ORBITAL,details:{round:String(s.round.roundNumber),locationId:location,eventCardId}});
   }
@@ -13167,6 +13170,7 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
       r.calculations.push({ controllerId: p.id, lines: [{ label: '当前战场事件牌战果合计', value: total }] });
       discardBattlefieldEvents(s,placements);
       s.eventPlacements = s.eventPlacements.filter(e => e.locationId !== p.locationId);
+      for (const placement of placements) recordPublicEventPlacementChange(s,p.id,'event_removed',placement);
       break;
     }
     case 'move_source_event': {
@@ -13211,7 +13215,9 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
           return reward.value;
         };
         for (const candidate of allowed) printed(candidate.eventCardId);
+        const removed = allowed.map(candidate=>s.eventPlacements[Number(candidate.token.split(':')[2])]!);
         const moved = allowed.length ? moveEventRuleCandidates(s,r.pack,allowed.map(candidate => candidate.token),'event_outside_game') : [];
+        for (const placement of removed) recordPublicEventPlacementChange(s,p.id,'event_removed',placement);
         ctx.variables[str(effect.resultVar)] = moved.reduce((sum, candidate) => sum + printed(candidate.eventCardId), 0);
         break;
       }
@@ -27639,7 +27645,9 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
           const pick=iskandarPlacementOptions(s,loc).find(o=>o.id===selectedId)!;
           const existing=listEventRuleCandidates(s,r.pack,['event_battlefield']).find(c=>c.token.split(':')[2]===String(pick.index));
           if (!existing) reject('invalid_target','The chosen event is no longer at this battlefield');
+          const removed=s.eventPlacements[pick.index]!;
           moveEventRuleCandidate(s,r.pack,existing.token,'event_discard');
+          recordPublicEventPlacementChange(s,playerId,'event_removed',removed);
           const physical=splicePhysicalEventDeck(s,0,2);
           physical.forEach((card,index)=>setBorrowedInTransit(s,'iskandar:'+index,card.ruleInstanceId));
           const drawn=physical.map(card=>card.eventCardId);
@@ -27662,6 +27670,7 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
           deck.push({eventCardId:other,...(otherId?{ruleInstanceId:otherId}:{})});
           writePhysicalEventDeck(s,pickRandom(s,deck,deck.length));
           r.eventRuleZoneRevision++;
+          recordPublicEventPlacementChange(s,playerId,'event_placed',s.eventPlacements[s.eventPlacements.length-1]!);
           announceEventPlacementReveal(s,s.eventPlacements.length-1);
         }
         break;

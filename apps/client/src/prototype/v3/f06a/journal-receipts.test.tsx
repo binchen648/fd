@@ -29,6 +29,18 @@ const power=entry('2','dispatch_ok',{command:{type:'choose_target',selectedIds:[
   {kind:'response',actor:'p2',source:'a',outcome:'blocked'},
 ]});
 const read=(...rawLogs:MatchSessionLogEntry[])=>adaptTraceableLogs({...ctx,rawLogs});
+it('renders frozen public board facts once with anonymous hidden removals and no candidate reconstruction',()=>{
+  const log=entry('board-facts','public_board_change',{tableJournal:[
+    {kind:'public_board_change',actor:'p1',change:'event_removed',locationId:'shinto'},
+    {kind:'public_board_change',actor:'p1',change:'event_placed',locationId:'shinto',eventName:'Public Event'},
+  ]});
+  const rows=read(log,log);
+  expect(rows).toHaveLength(2);
+  expect(rows.map(row=>row.receiptId)).toEqual(['board-facts','board-facts']);
+  expect(rows[0]!.message).not.toContain('Public Event');
+  expect(rows[1]!.message).toContain('Public Event');
+  expect(rows.every(row=>row.locations?.[0]?.id==='shinto')).toBe(true);
+});
 const match=(logs:MatchSessionLogEntry[],revision:number)=>({logs,phase:'battle',priorityPlayerId:'p1',view:{revision}} as MatchClientState);
 it('names public cards, actors, actual effects and targets in order without leaking private names or reusing the same terminal',()=>{
   const rows=read(action,action,power);
