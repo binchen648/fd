@@ -1,6 +1,6 @@
 import {validParticipantEffectDefeatState} from './participant-defeat-history';
 export {validParticipantEffectDefeatState,validatedParticipantDefeatAssignmentHistory,appendParticipantEffectDefeat,closeParticipantEffectDefeatEpoch,closeParticipantEffectDefeatAfterNativeRestart,hasUnsupportedParticipantRestart,PARTICIPANT_DEFEAT_AUTHORIZED,PARTICIPANT_DEFEAT_ASSIGNED,PARTICIPANT_DEFEAT_EPOCH_CLOSED,type ParticipantEffectDefeat} from './participant-defeat-history';
-import { isShutenDeckFraction } from './loader';
+import { isShutenDeckFraction } from './shuten-deck-fraction-contract';
 import { workshopActive } from './taiga-stamps';
 import { VOID_CARD, VOID_DEFEAT, VOID_DEFEAT_COMMITTED, isAcceptedVoidDefeat, voidPowerReceiptKey } from './ryougi-void-visibility';
 import { appendProcessedKey, doHasProcessedEvent } from '../do-incremental-capture';
