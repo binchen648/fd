@@ -1,3 +1,4 @@
+import { validCommittedPrintedXFact } from './attack-entry-facts';
 import { superiorFirepowerSourceLive, validSuperiorFirepowerCopy } from './superior-firepower';
 import { WHEEL_CARD,WIND_ABILITY,canUseWind } from './musashi-wheels';
 import { copiedSkillDefinition, isCopyableSkill, isSkillCopyId, SKILL_COPY_CARD, SKILL_COPY_CREATED } from './skill-copy-stance';
@@ -209,7 +210,9 @@ export function validTemporaryAttackState(state: GameState): boolean {
   const runtime = state.abilityRuntime;
   if (!runtime) return false;
   if (runtime.attackPlayFacts !== undefined && (!Array.isArray(runtime.attackPlayFacts) || !runtime.attackPlayFacts.every(fact =>
-    record(fact) && Object.keys(fact).every(key => ['instanceId', 'definitionId', 'playerId', 'round', 'faceDown', 'regularHand'].includes(key)) &&
+    record(fact) && Object.keys(fact).every(key => ['instanceId', 'definitionId', 'playerId', 'round', 'faceDown', 'regularHand', 'printedX'].includes(key)) &&
+    validCommittedPrintedXFact(fact,runtime.pack.cards[fact.definitionId]?.cardFace.cost) &&
+    (fact.printedX===undefined || state.cards.some(card=>card.instanceId===fact.instanceId&&card.definitionId===fact.definitionId)) &&
     typeof fact.instanceId === 'string' && typeof fact.definitionId === 'string' && !!runtime.pack.cards[fact.definitionId] &&
     state.cards.some(card => card.instanceId === fact.instanceId) && state.players.some(player => player.id === fact.playerId) &&
     fact.round === state.round.roundNumber && typeof fact.faceDown === 'boolean' && (fact.regularHand === undefined || fact.regularHand === true)))) return false;

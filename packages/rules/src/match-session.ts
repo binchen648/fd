@@ -1,7 +1,9 @@
 import { recordTwelveLaborsAttackRetention, recordTwelveLaborsAttackExit } from './ability/attack-entry-facts';
 import { recordTwelveLaborsZoneLifecycle } from './ability/twelve-labors';
 import { effectiveBattleEventPoolVp, eventManaRewardComponentAmount, fairyRoundTableVpComponentAmount } from './ability/event-reward-component-bonus';
+import { hasCommittedXReceiptEvidence, validCommittedPrintedXHistory, hasFrankFormalReceiptEvidence, validFrankFormalPlayHistory } from './ability/attack-entry-facts';
 import { isTokiomiBurnRemovalDecision } from './ability/tokiomi-burn';
+import { restartBoundaries } from './ability/round-restart-provenance';
 import { projectTokiomiBurnOptions } from './ability/interpreter';
 import { PUBLIC_TOOL_TARGET, publicToolDecisionStage } from './ability/tokiomi-public-tools';
 import { armOpeningDeckMembership, finalizeOpeningDeckMembership, isOpeningDeckMembershipShape, validateOpeningDeckMembership } from './ability/opening-deck-members';
@@ -2086,6 +2088,14 @@ function isRestoreGameState(value: unknown, packKind: MatchSessionRestorePackKin
       playerIds.has(card.controllerPlayerId as string) && (packKind === 'trusted_authoring_fixture' ||
         Object.prototype.hasOwnProperty.call(definitions, card.definitionId as string)))) return false;
 
+  const printedXState=value as unknown as GameState;
+  if(hasCommittedXReceiptEvidence(printedXState)||hasFrankFormalReceiptEvidence(printedXState)){
+    const boundaries=restartBoundaries(printedXState);
+    if(!boundaries)return false;
+    const restarts=boundaries.get(printedXState.round.roundNumber);
+    const lastRestart=restarts?.[restarts.length-1]??-1;
+    if(!validCommittedPrintedXHistory(printedXState,lastRestart)||!validFrankFormalPlayHistory(printedXState,lastRestart))return false;
+  }
   if (!validBeastCustodyForRestore(value as unknown as GameState)) return false;
   if (!validAngraVergState(value as unknown as GameState) || !validBattleLoserSetAsideSkills(value as unknown as GameState)) return false;
   if (!validAkashaBaseState(value as unknown as GameState) || !validEffectDefeatState(value as unknown as GameState) || !validTemporaryAttackState(value as unknown as GameState) ||
