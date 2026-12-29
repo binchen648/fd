@@ -1,9 +1,11 @@
 import type { GameState } from '../schema/game';
+import { appendProcessedKey, doEventsOfType, doHasProcessedEvent, processedKeysWithPrefix } from '../do-incremental-capture';
+import type { SafeEvent } from './types';
 import { dropWitchEventBoost } from './witch-paid-event-power';
 import type { CardInstance } from '../schema/card';
-import type { SafeEvent } from './types';
 import { isActiveCardSource } from '../core/card-source-state';
 import { twelveLaborsRetentionGrantFor } from './timed-attack-retention';
+import { isHistoricalAmakusaCopiedSource } from './amakusa-linked-copy';
 
 export const ATTACK_ENTRY_RECEIPT_PREFIX = 'neutral-attack-entry:';
 type EntryKind = 'join' | 'activate';
@@ -183,13 +185,40 @@ export function hasCurrentRoundAttackEntry(state:GameState, card:CardInstance, a
     runtime.abilityUsage[key('join',card)]===round ||
     allowActivation&&runtime.abilityUsage[key('activate',card)]===round;
 }
+// Native X costs are bound at formal play, never inferred from live cardState.
+function printXRange(definitionId:unknown, amount:unknown):boolean {
+  if(typeof amount!=='number'||!Number.isSafeInteger(amount))return false;
+  if(definitionId==='servant.gil.skill.sc-gil-2')return amount>=0&&amount<=3;
+  if(definitionId==='master.chaos.skill.s12')return amount>=1&&amount<=3;
+  if(definitionId==='master.chaos.skill.s13')return amount>=0&&amount<=14;
+  return false;
+}
+export function validPrintedXAttackCost(definitionId:string, cost:unknown, amount:unknown):boolean {
+  if(!printXRange(definitionId,amount)||!cost||typeof cost!=='object'||Array.isArray(cost))return false;
+  const row=cost as Record<string,unknown>, formula=row.formula;
+  if(Object.keys(row).length!==2||row.printedExpression!=='X'||!formula||typeof formula!=='object'||Array.isArray(formula))return false;
+  const expression=formula as Record<string,unknown>;
+  return Object.keys(expression).length===1&&expression.var===(definitionId==='servant.gil.skill.sc-gil-2'?'play.selected_non_special_attribute_count':'beast.paid_x');
+}
+function matchesExactPlayRecord(row:Record<string,unknown>,expected:Record<string,unknown>):boolean {
+  return Object.keys(row).length===Object.keys(expected).length&&
+    Object.keys(expected).every(key=>Object.prototype.hasOwnProperty.call(row,key)&&Object.is(row[key],expected[key]));
+}
+export function validCommittedPrintedXFact(fact:unknown,cost:unknown):boolean {
+  if(!fact||typeof fact!=='object'||Array.isArray(fact))return false;
+  const row=fact as Record<string,unknown>;
+  if(!Object.prototype.hasOwnProperty.call(row,'printedX'))return true;
+  if(typeof row.definitionId!=='string'||!validPrintedXAttackCost(row.definitionId,cost,row.printedX))return false;
+  const expected={instanceId:row.instanceId,definitionId:row.definitionId,playerId:row.playerId,round:row.round,faceDown:false,printedX:row.printedX};
+  return matchesExactPlayRecord(row,expected)||matchesExactPlayRecord(row,{...expected,regularHand:true});
+}
 /** Match the full historical play record, not any current card-state bit.
  * Both shapes are the pre-existing exact native commitment contract. */
 function matchesFaceUpAttackPlayFact(fact:unknown,expected:Record<string,unknown>):boolean {
   if(!fact||typeof fact!=='object'||Array.isArray(fact))return false;
   const row=fact as Record<string,unknown>;
-  return Object.keys(row).length===Object.keys(expected).length&&
-    Object.keys(expected).every(key=>Object.prototype.hasOwnProperty.call(row,key)&&Object.is(row[key],expected[key]));
+  return matchesExactPlayRecord(row,expected)||
+    (printXRange(expected.definitionId,row.printedX)&&matchesExactPlayRecord(row,{...expected,printedX:row.printedX}));
 }
 export function committedFaceUpAttackPlayIndex(s:GameState,source:Pick<CardInstance,'instanceId'|'definitionId'>,
   actor:string, exactIndex?:number):number|undefined {
@@ -202,4 +231,111 @@ export function committedFaceUpAttackPlayIndex(s:GameState,source:Pick<CardInsta
 }
 export function hasCommittedFaceUpAttackPlayFact(s:GameState,source:CardInstance):boolean {
   return committedFaceUpAttackPlayIndex(s,source,source.controllerPlayerId)!==undefined;
+}
+
+/** Independent, append-only proof of the already committed X choice. Existing
+ * attackPlayFacts remains the play authority; no source/card-state lookup supplies X. */
+export const BABYLON_PRINTED_X_RECEIPT='babylon_printed_x_committed';
+export const FRANK_FORMAL_PLAY_RECEIPT='frank_formal_attack_play_committed';
+/** A native Frank or a genuinely committed linked Amakusa copy, never a mere generated instance. */
+export function isFrankFormalAttackSource(s:GameState,sourceId:string,actor:string,round:number,beforeIndex:number):boolean {
+  const definitionId='servant.frank.skill.sc-frank-3';
+  const source=s.cards.find(c=>c.instanceId===sourceId);
+  if(!source||source.definitionId!==definitionId)return false;
+  if(!source.generatedBy)return source.instanceId===actor+'-'+definitionId&&source.ownerPlayerId===actor&&
+    s.players.some(p=>p.id===actor&&p.servantCardId==='servant.frank');
+  return isHistoricalAmakusaCopiedSource(s,actor,sourceId,definitionId,round,beforeIndex);
+}
+const exactKeys=(v:object,keys:string[])=>Object.keys(v).length===keys.length&&keys.every(k=>Object.prototype.hasOwnProperty.call(v,k));
+const X_PROOF='committed-attack-proof:x:',FRANK_PROOF='committed-attack-proof:frank:';
+function committedAttackProofKey(e:SafeEvent):string {
+  const d=e.details??{};
+  return (e.type===FRANK_FORMAL_PLAY_RECEIPT?FRANK_PROOF:X_PROOF)+JSON.stringify([
+    e.type,e.roundNumber??null,e.playerId??null,e.sourceCardId??null,e.cardInstanceId??null,e.triggerEventId??null,
+    d.definitionId??null,d.round??null,d.attackPlayIndex??null,d.playSequence??null,d.option??null,d.chosenX??null,
+  ]);
+}
+/** Only the formal producer calls this while committing the source transition. */
+export function appendCommittedAttackProof(s:GameState,e:SafeEvent):void {
+  const r=s.abilityRuntime;if(!r)return;
+  r.events.push(e);appendProcessedKey(r.processedEvents,committedAttackProofKey(e));
+}
+function exactProofInventory(s:GameState,receipts:SafeEvent[],prefix:string):boolean {
+  const r=s.abilityRuntime;if(!r)return false;
+  const keys=receipts.map(committedAttackProofKey),registered=processedKeysWithPrefix(r.processedEvents,prefix);
+  return keys.length===registered.length&&new Set(keys).size===keys.length&&keys.every(k=>doHasProcessedEvent(r.processedEvents,k));
+}
+export function validFrankFormalPlayReceiptInventory(s:GameState):boolean {
+  const r=s.abilityRuntime;if(!r)return false;
+  const receipts=doEventsOfType(r.events,FRANK_FORMAL_PLAY_RECEIPT).filter(e=>e.type===FRANK_FORMAL_PLAY_RECEIPT);
+  return exactProofInventory(s,receipts,FRANK_PROOF)&&receipts.every(e=>
+    exactKeys(e,['type','roundNumber','playerId','sourceCardId','cardInstanceId','triggerEventId','details'])&&
+    typeof e.roundNumber==='number'&&Number.isSafeInteger(e.roundNumber)&&e.roundNumber>0&&e.roundNumber<=s.round.roundNumber&&
+    typeof e.playerId==='string'&&typeof e.sourceCardId==='string'&&e.sourceCardId===e.cardInstanceId&&
+    isFrankFormalAttackSource(s,e.sourceCardId,e.playerId,e.roundNumber,r.events.indexOf(e))&&
+    typeof e.triggerEventId==='string'&&/^play-\d+$/.test(e.triggerEventId)&&!!e.details&&exactKeys(e.details,['definitionId','attackPlayIndex'])&&
+    e.details.definitionId==='servant.frank.skill.sc-frank-3'&&indexValue(e.details.attackPlayIndex)!==undefined);
+}
+export function hasFrankFormalReceiptEvidence(s:GameState):boolean {
+  const r=s.abilityRuntime;if(!r)return false;
+  return processedKeysWithPrefix(r.processedEvents,FRANK_PROOF).length>0||doEventsOfType(r.events,FRANK_FORMAL_PLAY_RECEIPT).some(e=>e.type===FRANK_FORMAL_PLAY_RECEIPT);
+}
+export function validFrankFormalPlayHistory(s:GameState,lastRestartIndex:number):boolean {
+  const r=s.abilityRuntime;if(!r||!validFrankFormalPlayReceiptInventory(s))return false;
+  const receipts=doEventsOfType(r.events,FRANK_FORMAL_PLAY_RECEIPT).filter(e=>e.type===FRANK_FORMAL_PLAY_RECEIPT);
+  const indexes=new Set<number>();
+  return receipts.every(e=>{
+    if(e.roundNumber!==s.round.roundNumber||r.events.indexOf(e)<=lastRestartIndex)return true;
+    const i=indexValue(e.details?.attackPlayIndex)!;
+    if(indexes.has(i)||committedFaceUpAttackPlayIndex(s,{instanceId:e.cardInstanceId!,definitionId:e.details!.definitionId!},e.playerId!,i)!==i)return false;
+    indexes.add(i);return true;
+  });
+}
+const indexValue=(v:unknown):number|undefined=>typeof v==='string'&&/^(0|[1-9]\d*)$/.test(v)&&Number.isSafeInteger(Number(v))?Number(v):undefined;
+function maskCost(v:unknown):number|undefined {
+  if(typeof v!=='string'||!/^gil-babylon:[0-7]$/.test(v))return;
+  const mask=Number(v.slice(-1));return (mask&1)+(mask>>1&1)+(mask>>2&1);
+}
+export function hasCommittedXReceiptEvidence(s:GameState):boolean {
+  const r=s.abilityRuntime;if(!r)return false;
+  return processedKeysWithPrefix(r.processedEvents,X_PROOF).length>0||!!r.attackPlayFacts?.some(f=>f.printedX!==undefined)||doEventsOfType(r.events,BABYLON_PRINTED_X_RECEIPT).some(e=>e.type===BABYLON_PRINTED_X_RECEIPT)||
+    doEventsOfType(r.events,'definition_side_deck_played').some(e=>e.type==='definition_side_deck_played'&&Object.prototype.hasOwnProperty.call(e.details??{},'attackPlayIndex'));
+}
+/** Callers provide the existing authenticated Nursery restart boundary.
+ * Old receipts without an index predate X proof; they cannot supply X. */
+export function validCommittedPrintedXHistory(s:GameState,lastRestartIndex:number):boolean {
+  const r=s.abilityRuntime;if(!r)return false;
+  const facts=r.attackPlayFacts??[],seen=new Set<number>(),sequences=new Set<number>();
+  const receipts=[
+    ...doEventsOfType(r.events,BABYLON_PRINTED_X_RECEIPT).filter(e=>e.type===BABYLON_PRINTED_X_RECEIPT),
+    ...doEventsOfType(r.events,'definition_side_deck_played').filter(e=>e.type==='definition_side_deck_played'&&Object.prototype.hasOwnProperty.call(e.details??{},'attackPlayIndex')),
+  ];
+  if(!exactProofInventory(s,receipts,X_PROOF))return false;
+  for(const e of receipts){
+    const d=e.details,babylon=e.type===BABYLON_PRINTED_X_RECEIPT;
+    if(!d||!e.playerId||!e.cardInstanceId||e.sourceCardId===undefined||
+      !exactKeys(e,babylon?['type','roundNumber','playerId','sourceCardId','cardInstanceId','details']:['type','playerId','sourceCardId','cardInstanceId','details'])||
+      !exactKeys(d,babylon?['definitionId','attackPlayIndex','playSequence','option']:['round','playSequence','chosenX','attackPlayIndex']))return false;
+    const round=babylon?e.roundNumber:indexValue(d.round),
+      idx=indexValue(d.attackPlayIndex), seq=indexValue(d.playSequence), amount=babylon?maskCost(d.option):indexValue(d.chosenX);
+    if(typeof round!=='number'||!Number.isSafeInteger(round)||round<1||round>s.round.roundNumber||idx===undefined||seq===undefined||seq<1||amount===undefined)return false;
+    const source=s.cards.find(c=>c.instanceId===e.cardInstanceId);
+    if(!source||!s.players.some(p=>p.id===e.playerId))return false;
+    if(babylon?(d.definitionId!==source.definitionId||e.sourceCardId!==e.cardInstanceId):
+      !s.cards.some(c=>c.instanceId===e.sourceCardId&&c.ownerPlayerId===e.playerId&&['master.chaos.skill.s1','master.chaos.skill.s17'].includes(c.definitionId)))return false;
+    if(!validPrintedXAttackCost(source.definitionId,r.pack.cards[source.definitionId]?.cardFace.cost,amount))return false;
+    if(round!==s.round.roundNumber||r.events.indexOf(e)<=lastRestartIndex)continue;
+    const fact=facts[idx];
+    if(!fact||seen.has(idx)||sequences.has(seq)||fact.instanceId!==e.cardInstanceId||fact.definitionId!==source.definitionId||
+      fact.playerId!==e.playerId||fact.round!==round||fact.printedX!==amount||
+      !validCommittedPrintedXFact(fact,r.pack.cards[fact.definitionId]?.cardFace.cost))return false;
+    seen.add(idx);sequences.add(seq);
+  }
+  return facts.every((f,i)=>f.printedX===undefined||seen.has(i));
+}
+export function hasFrankFormalPlayReceipt(s:GameState,sourceId:string,definitionId:string,actor:string,round:number,triggerEventId:string):boolean {
+  const r=s.abilityRuntime;if(!r)return false;
+  return doEventsOfType(r.events,FRANK_FORMAL_PLAY_RECEIPT).filter(e=>e.type===FRANK_FORMAL_PLAY_RECEIPT&&e.roundNumber===round&&
+    e.playerId===actor&&e.cardInstanceId===sourceId&&e.sourceCardId===sourceId&&e.triggerEventId===triggerEventId&&
+    !!e.details&&exactKeys(e.details,['definitionId','attackPlayIndex'])&&e.details.definitionId===definitionId&&indexValue(e.details.attackPlayIndex)!==undefined&&isFrankFormalAttackSource(s,sourceId,actor,round,r.events.indexOf(e))&&doHasProcessedEvent(r.processedEvents,committedAttackProofKey(e))).length===1;
 }

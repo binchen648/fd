@@ -400,3 +400,21 @@ it('blocks a missing native magic gate in the actual production authoring compil
   authored.playRequirements=[];
   expect(()=>compileProductionExecutableCardPack(input)).toThrow('Production skill mana gate: '+id);
 });
+
+it('admits only the exact printed Frank low-mana exception through the formal compiler',()=>{
+  const input=compileLoadedPlaytestPack(loadPlaytestContentPack('data/packs/fd-playtest-v1/pack.json',{workspaceRoot:process.cwd()})).library;
+  const result=compileProductionExecutableCardPack(input);
+  const id='servant.frank.skill.sc-frank-1';
+  const exact=result.cards[id]!;
+  expect(exact.cardFace).toMatchObject({cost:0,basePower:3});
+  expect(exact.playRequirements).toEqual([]);
+  const wrong=structuredClone(exact);wrong.playRequirements=[{type:'skill_zone_mana_at_least',value:0}];
+  expect(()=>validateProductionSkillManaGates(input,{...result.cards,[id]:wrong})).toThrow('reviewed exception evidence changed');
+  const altered=structuredClone(input);altered.cards.find(c=>c.id===id)!.printedText+=' changed';
+  expect(()=>validateProductionSkillManaGates(altered,result.cards)).toThrow('reviewed exception evidence changed');
+  for(const sibling of ['servant.frank.skill.sc-frank-2','servant.frank.skill.sc-frank-3']){
+    expect(result.cards[sibling]?.playRequirements).toContainEqual({type:'skill_zone_mana_at_least',value:8});
+    const missing=structuredClone(result.cards[sibling]!);missing.playRequirements=[];
+    expect(()=>validateProductionSkillManaGates(input,{...result.cards,[sibling]:missing})).toThrow('Production skill mana gate: '+sibling);
+  }
+});
