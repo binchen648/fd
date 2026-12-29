@@ -186,6 +186,14 @@ describe('Field-zone attack eligibility & Altera Tear battle-start entry', () =>
         (e) => e.type === 'altera_civilization_ruin_installed' && e.details?.locationId === 'miyama_town',
       ),
     ).toBe(true);
+    const rows=session.projectToClientState('spectator:journal').logs
+      .filter(log=>log.type==='public_board_change').flatMap(log=>log.payload?.tableJournal as Array<Record<string,unknown>>??[]);
+    expect(rows.filter(row=>row.change==='event_placed')).toEqual([
+      expect.objectContaining({kind:'public_board_change',actor:'p1',change:'event_placed',locationId:'miyama_town',
+        eventName:expect.any(String)})
+    ]);
+    for(const viewer of ['p1','p2']) expect(session.projectToClientState(viewer).logs
+      .filter(log=>log.type==='public_board_change').flatMap(log=>log.payload?.tableJournal as unknown[]??[])).toEqual(rows);
   });
 
   it('does not count Gilles Prelati Spellbook (+8) when Gilles leaves its anchored battlefield and it returns to field zone', () => {
