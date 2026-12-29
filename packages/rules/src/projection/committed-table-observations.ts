@@ -1,11 +1,13 @@
 import type { SafeEvent } from '../ability/types';
 import type { GameState } from '../schema/game';
+import { currentIndiaCycle } from '../ability/peperoncino-era-cycle';
 
 export type CommittedTableObservation =
   | { kind:'true_name_revealed' | 'true_name_hidden'; actor:string }
   | { kind:'ruler_seal_spent'; actor:string; players:[string] }
   | { kind:'waver_investigation_topdeck'; actor:string; players:[string]; count:1 }
   | { kind:'cards_exchanged'; actor:string; players:[string,string]; count:1 }
+  | { kind:'india_rock_event_removed'; actor:string; locationId:'miyama_town'|'shinto'|'moon_holy_grail'; count:1 }
   | { kind:'random_hand_discard'; actor:string; target:string; cardName:string; sourceName?:string }
   | { kind:'reaction_counter_changed'; actor:string; deltas:[{player:string;resource:'reaction';amount:number}] };
 
@@ -25,6 +27,18 @@ export function committedTableObservation(state:GameState,event:SafeEvent):Commi
     const targets=event.qualifyingPlayerIds;
     if(targets?.length===1 && state.players.some(p=>p.id===targets[0]))
       return {kind:'waver_investigation_topdeck',actor:player,players:[targets[0]!],count:1};
+  }
+  if (event.type==='india_rock_event_removed') {
+    const location=event.battlefieldId, round=state.round.roundNumber, cycle=currentIndiaCycle(state);
+    if ((location!=='miyama_town'&&location!=='shinto'&&location!=='moon_holy_grail') ||
+        event.details?.round!==String(round) || cycle?.controllerId!==player || cycle.rockReserve?.round!==round ||
+        !cycle.cards.some(c=>c.kind==='rock'&&c.zone==='removed'&&c.round===round&&c.locationId===location) ||
+        !state.players.some(p=>p.id===player&&p.masterCardId==='master.peperoncino') ||
+        !state.cards.some(c=>c.instanceId===event.sourceCardId&&c.definitionId==='master.peperoncino.skill.s1'&&
+          c.ownerPlayerId===player&&c.controllerPlayerId===player)) return;
+    // The removed event may have been face-down. Only the already public place,
+    // controller and count survive this committed observation.
+    return {kind:'india_rock_event_removed',actor:player,locationId:location,count:1};
   }
   if (event.type==='chiron_cards_exchanged' && event.movedCount===1) {
     const participants=event.qualifyingPlayerIds;

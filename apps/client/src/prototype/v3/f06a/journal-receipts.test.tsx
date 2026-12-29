@@ -29,6 +29,18 @@ const power=entry('2','dispatch_ok',{command:{type:'choose_target',selectedIds:[
   {kind:'response',actor:'p2',source:'a',outcome:'blocked'},
 ]});
 const read=(...rawLogs:MatchSessionLogEntry[])=>adaptTraceableLogs({...ctx,rawLogs});
+it('renders frozen public board facts once with anonymous hidden removals and no candidate reconstruction',()=>{
+  const log=entry('board-facts','public_board_change',{tableJournal:[
+    {kind:'public_board_change',actor:'p1',change:'event_removed',locationId:'shinto'},
+    {kind:'public_board_change',actor:'p1',change:'event_placed',locationId:'shinto',eventName:'Public Event'},
+  ]});
+  const rows=read(log,log);
+  expect(rows).toHaveLength(2);
+  expect(rows.map(row=>row.receiptId)).toEqual(['board-facts','board-facts']);
+  expect(rows[0]!.message).not.toContain('Public Event');
+  expect(rows[1]!.message).toContain('Public Event');
+  expect(rows.every(row=>row.locations?.[0]?.id==='shinto')).toBe(true);
+});
 const match=(logs:MatchSessionLogEntry[],revision:number)=>({logs,phase:'battle',priorityPlayerId:'p1',view:{revision}} as MatchClientState);
 it('names public cards, actors, actual effects and targets in order without leaking private names or reusing the same terminal',()=>{
   const rows=read(action,action,power);
@@ -459,4 +471,18 @@ it('shows a private committed activation denial without displaying an opaque tar
   expect(rows[0]?.message).toContain('\u7981\u6b62\u6fc0\u6d3b');expect(rows[0]?.message).toContain('\u5df2\u6d88\u8017');
   expect(rows[0]?.affectedCards??[]).toEqual([]);
   expect(journalSpeech(rows)).toBe('');
+});
+
+it('names the committed Rock and public location once without reading hidden event identity or reward',()=>{
+  const log=entry('india-rock','dispatch_ok',{tableJournal:[
+    {kind:'india_rock_event_removed',actor:'p2',locationId:'shinto',count:1}
+  ]});
+  const rows=read(log,log).filter(row=>row.type==='ability_india_rock_event_removed');
+  expect(rows).toHaveLength(1);
+  expect(rows[0]!.message).toBe('\u3010\u795e\u4e4b\u7a7a\u5ca9\u3011\uff1a\u65b0\u90fd 1 \u5f20\u4e8b\u4ef6\u724c\u79fb\u51fa\u6e38\u620f');
+  expect(read(entry('bad-rock','dispatch_ok',{tableJournal:[
+    {kind:'india_rock_event_removed',actor:'p2',locationId:'unknown',count:1},
+    {kind:'india_rock_event_removed',actor:'p2',locationId:'recon',count:1},
+    {kind:'india_rock_event_removed',actor:'p2',locationId:'shinto',count:2}
+  ]})).filter(row=>row.type==='ability_india_rock_event_removed')).toEqual([]);
 });

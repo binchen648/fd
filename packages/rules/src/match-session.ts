@@ -1,7 +1,9 @@
 import { recordTwelveLaborsAttackRetention, recordTwelveLaborsAttackExit } from './ability/attack-entry-facts';
 import { recordTwelveLaborsZoneLifecycle } from './ability/twelve-labors';
 import { effectiveBattleEventPoolVp, eventManaRewardComponentAmount, fairyRoundTableVpComponentAmount } from './ability/event-reward-component-bonus';
+import { hasCommittedXReceiptEvidence, validCommittedPrintedXHistory, hasFrankFormalReceiptEvidence, validFrankFormalPlayHistory } from './ability/attack-entry-facts';
 import { isTokiomiBurnRemovalDecision } from './ability/tokiomi-burn';
+import { restartBoundaries } from './ability/round-restart-provenance';
 import { projectTokiomiBurnOptions } from './ability/interpreter';
 import { PUBLIC_TOOL_TARGET, publicToolDecisionStage } from './ability/tokiomi-public-tools';
 import { armOpeningDeckMembership, finalizeOpeningDeckMembership, isOpeningDeckMembershipShape, validateOpeningDeckMembership } from './ability/opening-deck-members';
@@ -34,6 +36,7 @@ import { projectOwnerDeckComposition, type OwnerDeckComposition } from './projec
 import { committedPublicP05SelfClose, committedPublicVolunteerSkillClose } from './projection/committed-card-close';
 import { isPrivateTableFieldChoice, ownerTableJournal, publicTableJournal } from './projection/table-journal';
 import { committedTableObservation, type CommittedTableObservation } from './projection/committed-table-observations';
+import { committedPublicBoardChange, PUBLIC_BOARD_CHANGE } from './projection/committed-public-board-change';
 import { joinAttackArea } from './ability/attack-entry-facts';
 import { initializeEventRulePlacements, neutralEventAttackBaseRules } from './ability/event-rule';
 import { projectPublicEventResponse } from './projection/public-event-response';
@@ -61,7 +64,7 @@ import {currentMoonLocality,expireLocalizedMoonEvent,moonEventPairSelection} fro
 import { moonHolyGrailBattlefieldActive, moonHolyGrailEnabled } from './ability/moon-holy-grail';
 import { activeMoonMerge, groupLocation } from './ability/moon-merge';
 import { alicePhantom } from './ability/alice-play-and-loss';
-import { civilizationRuin, civilizationRuins, discardCivilizationRuinCard, drawCivilizationRuinCard, hasCivilizationRuin, isCivilizationRuinBattlefield, markCivilizationRuinBattlefield } from './ability/altera-tear';
+import { civilizationRuin, civilizationRuins, discardCivilizationRuinCard, drawCivilizationRuinCard, isCivilizationRuinBattlefield, markCivilizationRuinBattlefield } from './ability/altera-tear';
 import { drainPostScoringWinObligations, announceEventPlacementReveal, hasActiveRuleModifier, offerUnresolvedJinAtSettlement } from './ability/interpreter';
 import { EVENT_PLACEMENT_REVEALED } from './ability/event-challenge';
 import { powerEchoHuntBattlefields, settlePowerEchoHunts } from './ability/interpreter';
@@ -2086,6 +2089,14 @@ function isRestoreGameState(value: unknown, packKind: MatchSessionRestorePackKin
       playerIds.has(card.controllerPlayerId as string) && (packKind === 'trusted_authoring_fixture' ||
         Object.prototype.hasOwnProperty.call(definitions, card.definitionId as string)))) return false;
 
+  const printedXState=value as unknown as GameState;
+  if(hasCommittedXReceiptEvidence(printedXState)||hasFrankFormalReceiptEvidence(printedXState)){
+    const boundaries=restartBoundaries(printedXState);
+    if(!boundaries)return false;
+    const restarts=boundaries.get(printedXState.round.roundNumber);
+    const lastRestart=restarts?.[restarts.length-1]??-1;
+    if(!validCommittedPrintedXHistory(printedXState,lastRestart)||!validFrankFormalPlayHistory(printedXState,lastRestart))return false;
+  }
   if (!validBeastCustodyForRestore(value as unknown as GameState)) return false;
   if (!validAngraVergState(value as unknown as GameState) || !validBattleLoserSetAsideSkills(value as unknown as GameState)) return false;
   if (!validAkashaBaseState(value as unknown as GameState) || !validEffectDefeatState(value as unknown as GameState) || !validTemporaryAttackState(value as unknown as GameState) ||
@@ -2441,7 +2452,8 @@ function isRestoreGameState(value: unknown, packKind: MatchSessionRestorePackKin
     if (reveal.kind === 'situation') {
       if (!opening || !situationById.has(reveal.originalId) || !situationById.has(reveal.bottomId)) return false;
     } else if (reveal.kind === 'event') {
-      if (!locationIds.has(reveal.locationId) || !eventIds.has(reveal.originalId) || !eventIds.has(reveal.bottomId)) return false;
+      if (!locationIds.has(reveal.locationId) || !eventIds.has(reveal.originalId) || !!civilizationRuin(reveal.originalId) ||
+          !eventIds.has(reveal.bottomId) || !!civilizationRuin(reveal.bottomId)) return false;
       if (reveal.placementIndex === undefined) {
         if (!opening) return false;
       } else if (!isRestoreSafeInteger(reveal.placementIndex) || opening || restoredState.round.activePhase !== 'action' ||
@@ -4186,7 +4198,9 @@ export class MatchSession {
       return;
     }
     const newEvents = runtime.events.slice(baseline.eventCount);
+    // A committed public board change cannot be cancelled back into private state.
     const leakedByEvent = newEvents.some((ev) =>
+      ev.type === PUBLIC_BOARD_CHANGE ||
       this.isInformationLeakEvent(ev, playerId, command, baseline.sourceCardAlreadyPublic),
     );
     const exposureChanged =
@@ -4547,6 +4561,7 @@ export class MatchSession {
       const journal = privateFieldSelection ? [] : publicTableJournal(this.state, playerId, command, resolutionEvents, chainPreSnapshot,
         chainOutcome?.terminalNodes ?? [], !!(ascensionCommand || privateInteractionMutation || hiddenChainSource));
       if (journal.length) committedLog.tableJournal = journal;
+      this.publishCommittedPublicBoardChanges(this.state,committedEvents);
       const boardReceipts=automaticEventReceipts(this.state,this.state.round.activePhase==='battle'?'battle':'action',committedEvents);
       if (boardReceipts.length) committedLog.automaticReceipts=boardReceipts;
       const sionExperience=sionTrainingExperienceReceipts(this.state,this.state.round.activePhase==='battle'?'battle':'action',committedEvents);
@@ -6292,7 +6307,7 @@ export class MatchSession {
   }
 
   private withoutPrivateVisualReceipts(events: SafeEvent[]): SafeEvent[] {
-    return events.filter(e => e.type !== 'visual_deck_draw_committed' &&
+    return events.filter(e => e.type !== PUBLIC_BOARD_CHANGE && e.type !== 'visual_deck_draw_committed' &&
       e.type !== 'visual_side_deck_draw_committed' && e.type !== 'visual_discard_return_committed' &&
       e.type !== 'visual_card_transition_committed' && e.type !== 'master_ascension_used' &&
       e.type !== 'opponent_skill_turned_face_down' && e.type !== 'opponent_category_banned' &&
@@ -6373,6 +6388,8 @@ export class MatchSession {
   }
 
   private emitCommittedTableObservation(observation:CommittedTableObservation):void {
+    // Rock removal is a durable anonymous journal row, not a second visual event.
+    if (observation.kind==='india_rock_event_removed') return;
     const locationId=this.state.players.find(p=>p.id===observation.actor)?.locationId;
     this.emitVisualEvent({kind:observation.kind,actorPlayerId:observation.actor,
       targetPlayerIds:'players' in observation?observation.players:observation.kind==='random_hand_discard'?[observation.target]:[observation.actor],
@@ -6396,7 +6413,13 @@ export class MatchSession {
     const tail=events.slice(eventStart);
     const facts=automaticAbilityReceipts(state,stage,tail);
     if (facts.length) this.record('automatic_settlement',stage,{automaticReceipts:facts},state);
+    this.publishCommittedPublicBoardChanges(state,tail);
     if (state===this.state && (stage==='action' || stage==='battle')) this.publishCommittedReactionCounterEvents(tail);
+  }
+
+  private publishCommittedPublicBoardChanges(state:GameState,events:readonly SafeEvent[]):void {
+    const facts=events.flatMap(event=>committedPublicBoardChange(state,event)??[]);
+    if (facts.length) this.record('public_board_change','public board change',{tableJournal:facts},state);
   }
 
   private publishCommittedReactionCounterEvents(events:readonly SafeEvent[]):void {
@@ -6656,7 +6679,7 @@ export class MatchSession {
     const backfill:MatchSessionLogEntry[]=[];
     const minRound=this.state.round.roundNumber-2;
     const tableKinds=new Set(['battle_resolved','battle_scored','recon_reward_scored','event_placed','event_revealed',
-      'situation_applied','player_deployed','deployment_bid_paid','nitocris_event_buried','reaction_counter_changed',
+      'situation_applied','player_deployed','deployment_bid_paid','nitocris_event_buried','reaction_counter_changed','public_board_change',
       'automatic_settlement','cards_drawn','round_cards_discarded','standard_round_end_resolved']);
     const first=Math.max(0,this.logs.length-80-4096);
     for (let i=this.logs.length-80-1;i>=first&&backfill.length<120;i--) {
@@ -7194,18 +7217,30 @@ export class MatchSession {
 
   private recordEventPlacement(targetState: GameState, eventCardId: string, locationId: LocationId,
     visibility: 'public' | 'hidden', placementIndex?: number, extraSituationId?: string, borrowedId?:string): void {
-    const placement = {
-      locationId,
-      eventCardId,
-      visibility: visibility === 'public'
-        ? { scope: 'public' as const, ...(placementIndex === undefined ? {} : { revealReason: 'action_start' }) }
-        : { scope: 'hidden_until_trigger' as const },
-      battleModifiers: eventBattleModifiers(eventCardId),
-      ...(isBorrowedEvent(targetState,borrowedId)?{ruleInstanceId:borrowedId}:{}),
-    };
-    const india=indiaEventDefinition(eventCardId),indiaCycle=currentIndiaCycle(targetState);
-    const victoryPoints = eventVictoryPoints(eventCardId) ?? (india && indiaCycle ? currentEraValue(indiaCycle) : undefined);
-    if (victoryPoints !== undefined) Object.assign(placement, { victoryPoints });
+    const isRuin = !!civilizationRuin(eventCardId);
+    const placement = isRuin
+      ? {
+          locationId,
+          eventCardId,
+          visibility: visibility === 'public'
+            ? { scope: 'public' as const, ...(placementIndex === undefined ? {} : { revealReason: 'action_start' }) }
+            : { scope: 'hidden_until_trigger' as const },
+          victoryPoints: 4,
+        }
+      : {
+          locationId,
+          eventCardId,
+          visibility: visibility === 'public'
+            ? { scope: 'public' as const, ...(placementIndex === undefined ? {} : { revealReason: 'action_start' }) }
+            : { scope: 'hidden_until_trigger' as const },
+          battleModifiers: eventBattleModifiers(eventCardId),
+          ...(isBorrowedEvent(targetState,borrowedId)?{ruleInstanceId:borrowedId}:{}),
+        };
+    if (!isRuin) {
+      const india=indiaEventDefinition(eventCardId),indiaCycle=currentIndiaCycle(targetState);
+      const victoryPoints = eventVictoryPoints(eventCardId) ?? (india && indiaCycle ? currentEraValue(indiaCycle) : undefined);
+      if (victoryPoints !== undefined) Object.assign(placement, { victoryPoints });
+    }
     if (placementIndex === undefined) targetState.eventPlacements.push(placement);
     else targetState.eventPlacements[placementIndex] = placement;
     if (targetState.abilityRuntime?.pack.eventRules?.[eventCardId]) {
@@ -7750,16 +7785,14 @@ export class MatchSession {
       if (event.locationId === 'shinto' && event.visibility === 'hidden' && !event.extraSituationId &&
           (targetState.currentSituationCardId === 'situation.gate_of_hell' || targetState.currentSituationCardId === 'situation.heavens_cup')) continue;
       if (isCivilizationRuinBattlefield(targetState, event.locationId)) {
-        if (!hasCivilizationRuin(targetState, event.locationId)) {
-          const ruinCardId = drawCivilizationRuinCard(targetState);
-          if (ruinCardId) {
-            targetState.eventPlacements.push({
-              locationId: event.locationId,
-              eventCardId: ruinCardId,
-              visibility: { scope: 'public' },
-              victoryPoints: 4,
-            });
-          }
+        const ruinCardId = drawCivilizationRuinCard(targetState);
+        if (ruinCardId) {
+          targetState.eventPlacements.push({
+            locationId: event.locationId,
+            eventCardId: ruinCardId,
+            visibility: event.visibility === 'hidden' ? { scope: 'hidden_until_trigger' } : { scope: 'public' },
+            victoryPoints: 4,
+          });
         }
         continue;
       }

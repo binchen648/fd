@@ -165,17 +165,25 @@ export function journalRows(log: MatchSessionLogEntry, ctx: JournalContext): Row
     if (!Number.isSafeInteger(printedVp)||!Number.isSafeInteger(ownVpReduction)||Number(printedVp)<0||Number(ownVpReduction)<0) return [];
     return [{...row,category:'ability',message:'埋葬事件 · 印刷战果 '+printedVp+' · 自身战果减少 '+ownVpReduction}];
   }
-  if (log.type === 'dispatch_ok' || log.type === 'reaction_counter_changed') {
+  if (log.type === 'dispatch_ok' || log.type === 'reaction_counter_changed' || log.type === 'public_board_change') {
     return list(payload.tableJournal).flatMap((item,index): Row[] => {
       if (!item || typeof item !== 'object') return [];
       const f = item as Record<string,unknown>;
       const kind = typeof f.kind === 'string' ? f.kind : '';
       const verb = kinds.get(kind);
       const actor = players([f.actor])[0];
-      if (!actor || (log.type==='reaction_counter_changed' && kind!=='reaction_counter_changed')) return [];
+      if (!actor || (log.type==='reaction_counter_changed' && kind!=='reaction_counter_changed') ||
+          (log.type==='public_board_change' && kind!=='public_board_change')) return [];
       const id = log.id+':fact:'+index;
       const identity = {...base,id,actorLabel:actor.label,actorPlayerId:actor.id};
 
+      if (kind==='public_board_change' && log.type==='public_board_change') {
+        const place=places([f.locationId])[0];
+        const verb=f.change==='event_removed'?'移除':f.change==='event_placed'?'放置':f.change==='event_challenged'?'挑战':undefined;
+        if (!place || !verb) return [];
+        const name=typeof f.eventName==='string' && f.eventName?'《'+f.eventName+'》':'一张事件牌';
+        return [{...identity,type:'public_board_change',category:'ability',locations:[place],message:verb+' '+name+' · '+place.label}];
+      }
       if (kind==='true_name_revealed') {
         return [{...identity,type:'ability_true_name_revealed',category:'ability',message:'真名解放'}];
       }
@@ -187,6 +195,13 @@ export function journalRows(log: MatchSessionLogEntry, ctx: JournalContext): Row
         if(f.count!==1 || targets.length!==1) return [];
         return [{...identity,type:'ability_waver_investigation_topdeck',category:'ability',targets,
           message:'韦伯发动《调查》，将'+targets[0]!.label+'的 1 张手牌放回其牌库顶'}];
+      }
+      if (kind==='india_rock_event_removed') {
+        if (f.locationId!=='miyama_town' && f.locationId!=='shinto' && f.locationId!=='moon_holy_grail') return [];
+        const place=places([f.locationId])[0];
+        if (f.count!==1 || !place) return [];
+        return [{...identity,type:'ability_india_rock_event_removed',category:'ability',locations:[place],
+          message:'\u3010\u795e\u4e4b\u7a7a\u5ca9\u3011\uff1a'+place.label+' 1 \u5f20\u4e8b\u4ef6\u724c\u79fb\u51fa\u6e38\u620f'}];
       }
       if (kind==='cards_exchanged') {
         const targets=players(list(f.players));
