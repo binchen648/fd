@@ -21,6 +21,7 @@ export const approvedAuthoringMasterIds = [
   'master.shiki-ryougi',
   'master.tokiomi',
   'master.kuzuki',
+  'master.ciel',
   'master.ryuunosuke',
   'master.sakura',
   'master.goredolf',

@@ -17,7 +17,7 @@ it('an isolated archive replaces only its own entry; independent owners and orde
   expect(paths(withPlayableMasterArchive(without,'master.kayneth',own))).toEqual([...without.authoringMasterFiles,own]);
   expect(()=>withPlayableMasterArchive(m,'master.waver',alias)).toThrow();
   expect(()=>withPlayableMasterArchive({...m,authoringMasterFiles:[...original,own]},'master.kayneth',alias)).toThrow();
-  expect(()=>withPlayableMasterArchive(m,'master.ciel',m.authoringMasterRuleFiles.find((p:string)=>read(p).id==='master.ciel'))).toThrow();
+  expect(()=>withPlayableMasterArchive(m,'master.ciel','data/authoring/masters/master.ciel.json')).toThrow(/Invalid playable archive/);
 });
 it('compiles the identities named by the independent formal manifest, not just the same headcount',()=>{
   const m=base(), lib=read('data/generated/fd-playtest-v1.content-library.json');

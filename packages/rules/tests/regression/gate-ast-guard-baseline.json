@@ -90,6 +90,16 @@
     "reason": "hasCrownLuck：既有布尔/比较读口，尚未逐条核实物理攻击态、技能区规则明置、公开权限或旧恢复语义的区分；保留精确冻结记录，不视为合法或漏洞。"
   },
   {
+    "file": "ability/attack-entry-facts.ts",
+    "function": "isFaceDownPlayIntent",
+    "normalizedExpression": "intent . faceDown === true",
+    "category": "face-state",
+    "count": 1,
+    "baselineLine": 69,
+    "status": "verified_allow",
+    "reason": "用户裁定的共享出牌请求意图谓词：仅判定请求是否选择暗置，不读取当前卡态，也不授予可见性、发动或出牌资格，仍由公共门禁复核。"
+  },
+  {
     "file": "ability/battlefield-placement.ts",
     "function": "supportsNetherworldPlacement",
     "normalizedExpression": "card . cardType !== 'servant_skill'",

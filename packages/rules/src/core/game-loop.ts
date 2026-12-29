@@ -1,3 +1,4 @@
+import {observeCielRoundVpCredits,resetCielLegacyRoundVpLedger} from '../ability/ciel-doctrine';
 import { appendDoNativeLog, pushDoNativeLog } from '../do-incremental-capture';
 import { doHasProcessedEvent } from '../do-incremental-capture';
 import { workshopActive } from '../ability/taiga-stamps';
@@ -258,6 +259,7 @@ function runRoundStartSystems(
 ): GameState {
   let nextState = applyEliminationAndThresholdLog(state).nextState;
   nextState = applyOccupiedLocationRewards(nextState).nextState;
+  observeCielRoundVpCredits(nextState);
   const activePlayers = nextState.players.filter((player) => player.status === "active").length;
   const situationCard = input?.situationCard ?? getScheduledSituationForRound(nextState);
 
@@ -480,6 +482,7 @@ function runBattlePhase(state: GameState): GameState {
   }
   const scoredState = applyBattleScoring(cleanedState).nextState;
   carryLoopAuthorities(cleanedState,scoredState);
+  observeCielRoundVpCredits(scoredState);
   queuePostScoringBattleResultEvents(scoredState, resolvedBattles);
   return flushPostScoringBattleResultEvents(scoredState);
 }
@@ -487,6 +490,7 @@ function runBattlePhase(state: GameState): GameState {
 function runCleanupPhase(state: GameState): GameState {
   const scoredState = state.battleResults.length > 0 ? applyBattleScoring(state).nextState : state;
   carryLoopAuthorities(state,scoredState);
+  observeCielRoundVpCredits(scoredState);
   const cleaned={...scoredState,battleSkillEffects:[]};
   copyLoopAuthorities(scoredState,cleaned);
   return cleaned;
@@ -582,6 +586,7 @@ export function stepGameLoop(
 
   copyLoopAuthorities(state,nextState);
   if (transition.to === "round_start") {
+    resetCielLegacyRoundVpLedger(nextState);
     if (nextState.abilityRuntime) {
       // The shared phase owner must see the old round before new opening grants.
       advanceAbilityPhase(nextState,'round_start',roundNumber,undefined,'round_start_entry');

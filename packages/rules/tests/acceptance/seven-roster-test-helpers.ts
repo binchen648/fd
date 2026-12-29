@@ -2,7 +2,7 @@ import { historicalFixtureRoster, scenarioFixtureOptions, finishOpeningSession, 
 import { createMatchRoom, type MatchRoom, type MatchRoomProjection, type MatchRoomConfig } from '../../src/match-room';
 import { chooseFullMatchDecision } from '../../../../e2e/support/full-seven-player-driver';
 import { expect } from 'vitest';
-import { createMatchSession, type MatchSessionConfig } from '../../src/match-session';
+import { createMatchSession, listPlayableStartingServantIds, type MatchSessionConfig } from '../../src/match-session';
 import type { AbilityCommand, LegalAction } from '../../src/ability/types';
 
 // Historical fixtures assert specific master/servant combinations for their seeds.
@@ -20,6 +20,18 @@ export type Session = ReturnType<typeof createMatchSession>;
 /** Finish real opening choices before constructing a bounded later-phase state. */
 export function finishOpening(session: Session) {
   finishOpeningSession(session);
+}
+
+/** The production-servant art oracle alone needs dynamic complete catalog coverage.
+ * The fixed masters/seed are the observed successful ca9eacbc baseline (seed 20261130).
+ * Callers cannot choose a subset, alter the roster, or inject session settings. */
+export function* createProductionServantArtCatalogSessions(): Generator<Session> {
+  const ids = listPlayableStartingServantIds();
+  for (let offset = 0; offset < ids.length; offset += 7) {
+    const group = ids.slice(offset, offset + 7);
+    for (const id of ids) { if (group.length === 7) break; if (!group.includes(id)) group.push(id); }
+    yield createMatchSession({ humanPlayerId: 'p1', startingMasterIds: ['master.sieg','master.gatou','master.dan','master.olga-marie','master.alice','master.amakusa','master.fiore'], startingServantIds: group, preserveRosterOrder: true, seed: 20261130 });
+  }
 }
 
 /** Fixed historical seat assignments for later-phase regression tests; actual opening always completes. */

@@ -54,13 +54,14 @@ describe('P3-FB2-26 exact three provisioning consumer migration', () => {
     const scope = new Set<string>([...members.map(member => member.file),fullRyougi]);
     const scoped = (paths: string[]) => paths.filter(path => scope.has(path)).sort();
     expect(scoped(manifest.authoringMasterSupportFiles)).toEqual([]);
-    expect(scoped(manifest.authoringMasterRuleFiles)).toEqual([members[0].file]);
+    expect(scoped(manifest.authoringMasterRuleFiles)).toEqual([]);
     expect(scoped(manifest.authoringMasterFiles)).toEqual([fullRyougi,members[2].file].sort());
     const currentRyougi=archive(fullRyougi);
     for(const old of archive(members[1].file).cards) {
       const current=currentRyougi.cards.find((card:any)=>card.id===old.id);
       expect(current).toMatchObject({printedText:old.printedText,abilities:old.abilities,phase3Evidence:old.phase3Evidence});
     }
+    expect(manifest.authoringMasterFiles.filter((path:string)=>path==='data/authoring/masters/master.ciel.playtest.json')).toHaveLength(1);
 
     for (const member of members) {
       const ownerArchive = archive(member.file);
@@ -103,12 +104,12 @@ describe('P3-FB2-26 exact three provisioning consumer migration', () => {
     }
   });
 
-  it('admits Shirou and Ryougi while preserving Ciel rules-only', () => {
+  it('admits Shirou, Ryougi and Ciel formal archives', () => {
     const { loaded, executable } = production();
     expect(loaded.masters).toHaveLength(loaded.manifest.masterFiles.length+(loaded.manifest.authoringMasterFiles?.length??0));
     expect(new Set(loaded.masters.map(master=>master.id)).size).toBe(loaded.masters.length);
     for (const member of members) {
-      const admitted = member.ownerId !== 'master.ciel';
+      const admitted = true;
       expect(loaded.masters.some(master => master.id === member.ownerId)).toBe(admitted);
       expect(loaded.cards.some(card => card.id === member.sourceId)).toBe(admitted);
       expect(loaded.cards.some(card => card.id === member.targetId)).toBe(admitted);
@@ -120,7 +121,8 @@ describe('P3-FB2-26 exact three provisioning consumer migration', () => {
       });
       expect(executable.cards[member.targetId]!.initialZone).toBeUndefined();
       expect(Boolean(executable.characters[member.ownerId])).toBe(admitted);
-      expect(executable.fallbackCommandSpells[member.ownerId]).toBeUndefined();
+      if (member.ownerId === 'master.ciel') expect(executable.fallbackCommandSpells[member.ownerId]).toBe('master.ciel.command-spell');
+      else expect(executable.fallbackCommandSpells[member.ownerId]).toBeUndefined();
       expect(executable.decks[member.ownerId]).toBeUndefined();
       const spell = executable.cards[member.ownerId + '.command-spell'];
       if (admitted) expect(spell?.abilities.map(a => a.id)).toEqual(['command-spell.gain-mana', 'command-spell.power-victory', 'command-spell.free-move']);

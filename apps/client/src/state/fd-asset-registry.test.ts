@@ -771,3 +771,18 @@ it('renders Ryougi’s five verified original faces and owner-only ungranted asc
   expect(projectSevenAuthoringSessionFixture(room,'p1').self.ownAscensionPreview).toMatchObject({imageUrl:urls[4]});
   for(const who of ['p2','spectator'])expect(room.projectToClientState(who).ownAscensionPreview?.definitionId).not.toBe(id+'.skill.ascension');
 });
+
+it('uses Ciel authentic independent overview, Cremation, Scripture, standard seal and ascension faces',()=>{
+  const id='master.ciel',base='/assets/fd/real/chm-used/masters/master-ciel/';
+  const face=(suffix:string)=>resolveCardImageUrl({definitionId:id+'.'+suffix});
+  const urls=[resolveEntityImageUrl('master',id),face('skill.s2'),face('skill.s3'),face('command-spell'),face('skill.ascension')];
+  expect(urls).toEqual(['222822_116','222826_787','222831_843','222836_300','222841_684'].map(s=>base+'ScreenShot_2025-10-29_'+s+'.png'));
+  for(const suffix of ['overview','skill.s1','skill.s1a','skill.s1b'])expect(face(suffix)).toBe(urls[0]);
+  expect(urls.map(url=>createHash('sha256').update(readFileSync(publicAssetFile(url))).digest('hex'))).toEqual([
+    'cc087466c5648eb261ac93a3bc1e14e7516f1d4718ddb053886c4e5b2cfd7c32',
+    '9dec1184d0d74191403a703f51a357adbf94fc04fed6793affe1c904eb667cf8',
+    '5bfe0fc1ac87b66f64c72266dd48f12871cf674b410b53a90bf468af8d80b089',
+    '6417f8eadf490a8b9874164d0eb7ec356f9f5f0944d1600941e6636ec64b3f4a',
+    '7d16afb91b5619b508ee822fab9bd9186089d67e29589f32f0524a1e1fc6baec',
+  ]);
+});
