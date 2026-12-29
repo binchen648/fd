@@ -2712,22 +2712,6 @@
     "baselineLine": 376
   },
   {
-    "file": "packages/rules/tests/regression/fb2-game-start-rule-overrides.test.ts",
-    "scope": "P3-FB2-14 identity-free game-start RuleOverride runtime / serializes and restores typed overrides plus the round gain ledger without widening authority / session",
-    "category": "partial-opening",
-    "expression": "afterKiritsuguSetup ( createMatchSession ( { seed : 20260916 , humanPlayerId : 'p1' } ) )",
-    "count": 1,
-    "baselineLine": 398
-  },
-  {
-    "file": "packages/rules/tests/regression/fb2-game-start-rule-overrides.test.ts",
-    "scope": "P3-FB2-14 identity-free game-start RuleOverride runtime / serializes and restores typed overrides plus the round gain ledger without widening authority / session",
-    "category": "unfixed-roster",
-    "expression": "createMatchSession ( { seed : 20260916 , humanPlayerId : 'p1' } )",
-    "count": 1,
-    "baselineLine": 398
-  },
-  {
     "file": "packages/rules/tests/regression/fb2-outer-god-life-subsystem.test.ts",
     "scope": "P3-FB2-29 Outer-God-Life structural family / round-trips a legitimate pending source-card return through the trusted fixture restore boundary / session",
     "category": "unfixed-roster",
@@ -3064,14 +3048,6 @@
     "baselineLine": 225
   },
   {
-    "file": "packages/rules/tests/regression/runtime-a-bar-s1.test.ts",
-    "scope": "setup / session",
-    "category": "unfixed-roster",
-    "expression": "rules . createMatchSession ( { startingServantIds : referenceSevenServants , restorePackKind : 'trusted_authoring_fixture' , seed : 20261126 , humanPlayerId : 'p1' , humanPlayerIds : [ 'p1' , 'p2' , 'p3' ] , } )",
-    "count": 1,
-    "baselineLine": 201
-  },
-  {
     "file": "packages/rules/tests/regression/runtime-a-bar-s3.test.ts",
     "scope": "setup / session",
     "category": "unfixed-roster",
@@ -3406,14 +3382,6 @@
     "expression": "rules . createMatchSession ( { startingServantIds : referenceSevenServants , restorePackKind : 'trusted_authoring_fixture' , seed : 20261126 , humanPlayerId : 'p1' , humanPlayerIds : [ 'p1' , 'p2' ] , } )",
     "count": 1,
     "baselineLine": 212
-  },
-  {
-    "file": "packages/rules/tests/regression/runtime-a-ozy-s1-s3.test.ts",
-    "scope": "setup / session",
-    "category": "unfixed-roster",
-    "expression": "rules . createMatchSession ( { startingServantIds : referenceSevenServants , restorePackKind : 'trusted_authoring_fixture' , seed : 20261126 , humanPlayerId : 'p1' , humanPlayerIds : [ 'p1' , 'p2' , 'p3' ] , } )",
-    "count": 1,
-    "baselineLine": 239
   },
   {
     "file": "packages/rules/tests/regression/runtime-a-prod-passive-timing.test.ts",
