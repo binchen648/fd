@@ -1,6 +1,6 @@
 import type { GameState } from '../schema/game';
 import { getEffectiveCardAttributes } from "./card-instance-state";
-import { sameColorTokenAttribute } from './color-token';
+import { cardMatchesSourceAttribute } from './color-token';
 import type { EffectContext, RuleNode } from './types';
 const obj=(v:unknown):RuleNode=>v && typeof v==='object'&&!Array.isArray(v)?v as RuleNode:{};
 const exact=(v:unknown,keys:string[])=>Object.keys(obj(v)).sort().join(',')===keys.slice().sort().join(',');
@@ -89,6 +89,6 @@ export function thunderBlocks(s:GameState,srcId:string):boolean{
  return Object.entries(r.definitionSkillVariants??{}).some(([id,v])=>{
  const c=s.cards.find(c=>c.instanceId===id);return c?.zone==='attack_area'&&r.cardState[id]?.active&&!r.cardState[id]?.faceDown&&
  s.players.some(p=>p.id===c.controllerPlayerId&&p.status==='active'&&p.locationId===target.locationId)&&
- (v.variantId==='typeless'?attrs.length===0&&def?.cardType!=='command_spell':attrs.some(attr=>sameColorTokenAttribute(attr,v.attribute))&&(v.variantId!=='special'||src.definitionId!=='basic.luck'));
+ (v.variantId==='typeless'?attrs.length===0&&def?.cardType!=='command_spell':cardMatchesSourceAttribute(s,id,attrs,v.attribute)&&(v.variantId!=='special'||src.definitionId!=='basic.luck'));
  });
 }

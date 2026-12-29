@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createMatchSession, restoreMatchSession } from '../../src/match-session';
-import { advanceAbilityPhase, initializeActionTurns } from '../../src/ability/interpreter';
+import { advanceAbilityPhase, initializeActionTurns, retainedAttackAttributes } from '../../src/ability/interpreter';
+import { resolveExtendedEffect } from '../../src/ability/extended-effects';
 import { getEffectiveCardAttributes } from '../../src/ability/card-instance-state';
 import { encodeColorTokenEventTarget } from '../../src/ability/color-token';
 import { SUPERIOR_COPY, SUPERIOR_FIREPOWER } from '../../src/ability/superior-firepower';
@@ -417,5 +418,149 @@ describe('Hokusai color token Group D: Brynhildr (B), Gilles (B), and remaining 
       e => e.type === 'superior_firepower_copy_created' && e.cardInstanceId === generated.instanceId,
     );
     expect(receiptAfterClear?.details?.qualification).toBe('special');
+  });
+
+  it('B1 dyed-source consumers: Astolfo S2, Anastasia S2, and Achilles S1 read Hokusai colorTokenAttribute on their source cards', () => {
+    const auth = {
+      persistenceSecret: 'hokusai-group-d-b1-dyed-sources',
+      persistenceScope: 'hokusai-group-d-b1-dyed-sources',
+    };
+    const session = createMatchSession({
+      seed: 20261243,
+      preserveRosterOrder: true,
+      startingMasterIds: [...referenceSevenMasters],
+      startingServantIds: [
+        'servant.hokusai',
+        'servant.astolfo',
+        'servant.anastasia',
+        'servant.achilles',
+        'servant.tomoe',
+        'servant.brynhildr',
+        'servant.medusa',
+      ],
+      humanPlayerIds: [...humans],
+      persistenceSecret: auth.persistenceSecret,
+      persistenceScope: auth.persistenceScope,
+    });
+    finishOpening(session);
+    clearToPhase(session, 'action');
+    const s = session.state;
+    const round = s.round.roundNumber;
+    const [p1, p2, p3, p4, p5] = s.players;
+    for (const p of s.players) {
+      p.locationId = [p1!.id, p2!.id, p3!.id, p4!.id, p5!.id].includes(p.id) ? 'miyama_town' : 'recon';
+      p.mana = 12;
+    }
+
+    const hokusaiS2 = s.cards.find(c => c.ownerPlayerId === p1!.id && c.definitionId === HOKUSAI_S2)!;
+    const astolfoS2 = s.cards.find(c => c.ownerPlayerId === p2!.id && c.definitionId === 'servant.astolfo.skill.sc-astolfo-2')!;
+    const anastasiaS2 = s.cards.find(c => c.ownerPlayerId === p3!.id && c.definitionId === 'servant.anastasia.skill.sc-anastasia-2')!;
+    const achillesS1 = s.cards.find(c => c.ownerPlayerId === p4!.id && c.definitionId === 'servant.achilles.skill.sc-achilles-1')!;
+    for (const card of [hokusaiS2, astolfoS2, anastasiaS2, achillesS1]) {
+      card.zone = 'attack_area';
+      card.visibility = { scope: 'public' };
+      s.abilityRuntime!.cardState[card.instanceId] = { active: true, faceDown: false, playedRound: round, playedAtSequence: 1 };
+    }
+
+    // Real Hokusai S2 dyes Astolfo S2 -> 魔术, Anastasia S2 -> 力量, Achilles S1 -> 宝具
+    s.round.prioritySeat = p1!.seat;
+    expect(session.dispatchPlayerAction(p1!.id, {
+      type: 'activate_ability',
+      cardInstanceId: hokusaiS2.instanceId,
+      abilityId: HOKUSAI_S2_ABILITY,
+    }).ok).toBe(true);
+    for (const [targetId, attr] of [
+      [astolfoS2.instanceId, '魔术'],
+      [anastasiaS2.instanceId, '力量'],
+      [achillesS1.instanceId, '宝具'],
+    ] as const) {
+      const td = session.state.abilityRuntime!.pendingDecision!;
+      expect(td.candidates).toContain(targetId);
+      expect(session.dispatchPlayerAction(p1!.id, { type: 'choose_target', decisionId: td.id, selectedIds: [targetId] }).ok).toBe(true);
+      const ad = session.state.abilityRuntime!.pendingDecision!;
+      expect(session.dispatchPlayerAction(p1!.id, { type: 'choose_target', decisionId: ad.id, selectedIds: [attr] }).ok).toBe(true);
+    }
+    const sAfterDye = session.state;
+    const r = sAfterDye.abilityRuntime!;
+    expect(r.cardState[astolfoS2.instanceId]?.colorTokenAttribute).toBe('魔术');
+    expect(r.cardState[anastasiaS2.instanceId]?.colorTokenAttribute).toBe('力量');
+    expect(r.cardState[achillesS1.instanceId]?.colorTokenAttribute).toBe('宝具');
+
+    // 1. Achilles S1 dyed to 宝具: discarding opponent's 迅捷 card marks lacks_luck_or_agility = true (source no longer checks 迅捷),
+    //    whereas discarding a 宝具 card marks lacks_luck_or_agility = false
+    const oppAgi = pickBasic(session, p5!.id, '迅捷');
+    for (const c of sAfterDye.cards) {
+      if (c.ownerPlayerId === p5!.id && c.zone === 'hand') c.zone = 'deck';
+    }
+    oppAgi.zone = 'hand';
+    oppAgi.visibility = { scope: 'owner_only', ownerPlayerId: p5!.id };
+    const bindings1: Record<string, unknown> = {};
+    resolveExtendedEffect(sAfterDye, p4!.id, { type: 'opponents_random_discard', count: 1, bind: 'res' }, {
+      sourceCardId: achillesS1.instanceId,
+      abilityId: 'sc-achilles-1.gale-advance',
+      discardOpponentIds: [p5!.id],
+      bindings: bindings1,
+    });
+    const p5Row1 = (bindings1.res as { byTarget: Array<{ playerId: string; flags: { lacks_luck_or_agility: boolean } }> }).byTarget
+      .find(row => row.playerId === p5!.id);
+    expect(p5Row1?.flags.lacks_luck_or_agility).toBe(true);
+
+    // Negative check: opponent's card dyed/printed 宝具 triggers lacks_luck_or_agility = false when Achilles S1 is dyed to 宝具
+    const oppNp = sAfterDye.cards.find(c =>
+      c.ownerPlayerId === p5!.id && (r.pack.cards[c.definitionId]?.cardFace.attributes as string[] | undefined)?.includes('宝具'),
+    );
+    if (oppNp) {
+      oppNp.zone = 'hand';
+      oppNp.visibility = { scope: 'owner_only', ownerPlayerId: p5!.id };
+      const bindings2: Record<string, unknown> = {};
+      resolveExtendedEffect(sAfterDye, p4!.id, { type: 'opponents_random_discard', count: 1, bind: 'res' }, {
+        sourceCardId: achillesS1.instanceId,
+        abilityId: 'sc-achilles-1.gale-advance',
+        discardOpponentIds: [p5!.id],
+        bindings: bindings2,
+      });
+      const p5Row2 = (bindings2.res as { byTarget: Array<{ playerId: string; flags: { lacks_luck_or_agility: boolean } }> }).byTarget
+        .find(row => row.playerId === p5!.id);
+      expect(p5Row2?.flags.lacks_luck_or_agility).toBe(false);
+    }
+
+    // 2. Battle phase: Anastasia S2 dyed to 力量 retains 力量 and strips 特殊/宝具
+    const oppStr = pickBasic(session, p5!.id, '力量');
+    const oppMag = pickBasic(session, p3!.id, '魔术');
+    for (const c of [oppStr, oppMag]) {
+      c.zone = 'attack_area';
+      c.visibility = { scope: 'public' };
+      r.cardState[c.instanceId] = { active: true, faceDown: false, playedRound: round, playedAtSequence: 2 };
+    }
+    r.ongoingEffects.push({
+      id: 'test-anastasia-retain',
+      sourceCardId: anastasiaS2.instanceId,
+      abilityId: 'sc-anastasia-2.retain-attributes',
+      controllerId: p3!.id,
+      duration: 'this_round',
+      startRound: round,
+      expiresAtRound: round + 1,
+      cleanup: 'expire_after_duration',
+      ruleModifiers: [{
+        sourceCardId: anastasiaS2.instanceId,
+        controllerId: p3!.id,
+        definition: { rule: 'card.attributes', operation: 'exclude', attributes: ['特殊', '宝具'] },
+      }],
+      publicZones: [],
+    });
+    advanceAbilityPhase(sAfterDye, 'battle', round);
+    expect(retainedAttackAttributes(sAfterDye, oppStr, ['力量', '特殊', '宝具'], 'miyama_town')).toEqual(['力量']);
+
+    // 3. Astolfo S2 dyed to 魔术: queues oppMag (魔术) and skips oppStr (力量)
+    sAfterDye.round.prioritySeat = p2!.seat;
+    const astolfoRes = session.dispatchPlayerAction(p2!.id, {
+      type: 'activate_ability',
+      cardInstanceId: astolfoS2.instanceId,
+      abilityId: 'servant.astolfo.skill.sc-astolfo-2.combat-close-or-pay',
+    });
+    expect(astolfoRes.ok, JSON.stringify(astolfoRes.rejection)).toBe(true);
+    const queuedIds = (session.state.abilityRuntime!.pendingCloseOrPayChoices?.queue ?? []).map(q => q.cardInstanceId);
+    expect(queuedIds).toContain(oppMag.instanceId);
+    expect(queuedIds).not.toContain(oppStr.instanceId);
   });
 });

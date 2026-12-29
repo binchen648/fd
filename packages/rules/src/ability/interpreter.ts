@@ -846,7 +846,7 @@ function sasakiAppendBatchAllowed(s: GameState, playerId: string, choices: reado
     const companion = s.cards.find(entry => entry.instanceId === c.cardInstanceId);
     return !c.faceDown && companion?.ownerPlayerId === playerId && companion.controllerPlayerId === playerId &&
       ['hand', 'skill'].includes(companion.zone) && entersAttackArea(s, c.cardInstanceId) &&
-      getEffectiveCardAttributes(s, c.cardInstanceId).some(attr => sameColorTokenAttribute(attr, SASAKI_AGILITY));
+      cardMatchesSourceAttribute(s, triple[0]!.cardInstanceId, getEffectiveCardAttributes(s, c.cardInstanceId), SASAKI_AGILITY);
   });
 }
 
@@ -2891,7 +2891,7 @@ export function retainedAttackAttributes(s: GameState, target: CardInstance, att
       if (protectedFromOngoingSkillUse(ongoing,target.controllerPlayerId) ||
           isProtectedFromOpponentEffects(s,target.controllerPlayerId,controllerId) ||
           protectedOpponentCard(s,target,controllerId)) continue;
-      attributes = attributes.filter(attribute => (m.attributes as string[]).some(allowed => sameColorTokenAttribute(attribute, allowed)));
+      attributes = attributes.filter(attribute => anyCardAttrMatchesSource(s, ongoing.sourceCardId, [attribute], m.attributes as string[]));
     }
   }
   return attributes;
@@ -8453,7 +8453,7 @@ function siegBalmungCounter(s:GameState,actor:string,counterId:string){
   if(owner.status!=='active'||!group||!isBattlefield(s,group)||!sameBattlefield(s,p.locationId,owner.locationId))return;
   const validCards=s.cards.filter(row=>row.controllerPlayerId===actor&&['attack_area','field'].includes(row.zone)&&
     active(s,row.instanceId)&&!r.cardState[row.instanceId]?.faceDown&&entersAttackArea(s,row.instanceId)&&
-    getEffectiveCardAttributes(s,row.instanceId).some(attr=>sameColorTokenAttribute(attr,'\u8fc5\u6377'))&&siegCounterPrintedPower(s,row)>=5&&
+    cardMatchesSourceAttribute(s,counterId,getEffectiveCardAttributes(s,row.instanceId),'\u8fc5\u6377')&&siegCounterPrintedPower(s,row)>=5&&
     !isCardCloseForbidden(s,row.instanceId)&&!alteraProtectsAttack(s,row.instanceId)).map(x=>x.instanceId);
   return {owner,group,validCards};
 }
@@ -14307,7 +14307,7 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
           if (c.controllerPlayerId !== oppId || c.zone !== 'attack_area') continue;
           if (!active(s, c.instanceId) || r.cardState[c.instanceId]?.faceDown || isCardCloseForbidden(s, c.instanceId, p.id)) continue;
           const cardAttrs = getEffectiveCardAttributes(s, c.instanceId);
-          if (!attrs.some(attr => cardAttrs.some(cAttr => sameColorTokenAttribute(attr, cAttr)))) continue;
+          if (!anyCardAttrMatchesSource(s, ctx.sourceCardId, cardAttrs, attrs)) continue;
           queue.push({ cardInstanceId: c.instanceId, ownerPlayerId: oppId });
         }
       }
@@ -15009,7 +15009,7 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
       // Formal Luck is a name, not an attack attribute. Retain the old custom
       // basic-card encoding only when it also carries the intrinsic immunity.
       const matches = (c: GameState['cards'][number]) => {
-        if (attr !== '幸运') return getEffectiveCardAttributes(s, c.instanceId).some(a => sameColorTokenAttribute(a, attr));
+        if (attr !== '幸运') return cardMatchesSourceAttribute(s, ctx.sourceCardId, getEffectiveCardAttributes(s, c.instanceId), attr);
         if (LUCK_IDS.includes(c.definitionId)) return true;
         const legacy = definition(s, c.instanceId);
         return legacy?.cardType === 'basic_attack' &&

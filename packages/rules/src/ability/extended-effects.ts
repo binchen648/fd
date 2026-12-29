@@ -19,7 +19,7 @@ import { recordFirstActivationRound } from './first-activation-value';
  */
 
 import type { GameState } from '../schema/game';
-import { sameColorTokenAttribute } from './color-token';
+import { cardMatchesSourceAttribute } from './color-token';
 import type { AbilityEvent, RuleNode } from './types';
 import { str } from './authoring-value-readers';
 import { currentMatchDeckBottom, isChaldeasClimaxRound, swapMatchReveal } from './chaldeas-reveal';
@@ -157,15 +157,19 @@ export function resolveExtendedEffect(
           }
         }
         if (discardedCards.length > 0) affected.push(opponent.id);
+        const srcId = sourceCardId(context);
         const cards = discardedCards.map(card => boundCardInfo(state, controllerId, card.instanceId));
         byTarget.push({
           playerId: opponent.id,
           cardIds: cards.map(card => card.cardId),
           cards,
           flags: {
-            lacks_luck_or_agility: discardedCards.every((card, index) =>
-              !matchesLuckName(state,card.instanceId,card.definitionId) &&
-              !(cards[index]?.attributes ?? []).some(attribute => attribute === '幸运' || sameColorTokenAttribute(attribute, '迅捷'))),
+            lacks_luck_or_agility: discardedCards.every((card, index) => {
+              const cardAttrs = cards[index]?.attributes ?? [];
+              return !matchesLuckName(state, card.instanceId, card.definitionId) &&
+                !cardAttrs.includes('幸运') &&
+                !cardMatchesSourceAttribute(state, srcId, cardAttrs, '迅捷');
+            }),
           },
         });
       }
