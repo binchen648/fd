@@ -35,4 +35,3 @@ export function isEventPoolLossAbility(a:AuthoringAbility|RuleNode,form:'authori
   }
   return true;
 }
-
