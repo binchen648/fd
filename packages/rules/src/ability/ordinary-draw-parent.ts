@@ -33,8 +33,36 @@ function committedDrawEffects(effects:RuleNode[],trace:EffectContext['branchTrac
  }
  return remaining;
 }
+/** A completed native Melusine draw remains a historical fact after her exact authored replacement.
+ * This cannot authorize another use, and the event must follow the actual draw-dispute opening. */
+function retiredMelusineDrawSource(s:GameState,owner:string,sourceId:string,beforeIndex:number|undefined):boolean {
+ const r=s.abilityRuntime,melusine='servant.melusine',albion='servant.albion';
+ const drawDef=melusine+'.skill.sc-melusine-2',horizonDef=melusine+'.skill.sc-melusine-1',horizonAbility=horizonDef+'.horizon-of-light';
+ if(!r||!Number.isSafeInteger(beforeIndex)||beforeIndex!<0||sourceId!==owner+'-'+drawDef||
+   !s.players.some(p=>p.id===owner&&p.servantCardId===albion)||!r.pack.characters?.[melusine]?.cardIds.includes(drawDef)||
+   !r.pack.characters?.[melusine]?.cardIds.includes(horizonDef))return false;
+ const retired=s.cards.find(c=>c.instanceId===sourceId),providerId=owner+'-'+horizonDef;
+ const provider=s.cards.find(c=>c.instanceId===providerId);
+ if(!retired||retired.definitionId!==drawDef||retired.ownerPlayerId!==owner||retired.controllerPlayerId!==owner||retired.generatedBy!==undefined||retired.zone!=='removed_from_game'||
+   !provider||provider.definitionId!==horizonDef||provider.ownerPlayerId!==owner||provider.controllerPlayerId!==owner||provider.generatedBy!==undefined||provider.zone!=='removed_from_game')return false;
+ const a=r.pack.cards[horizonDef]?.abilities.find(a=>a.id===horizonAbility);
+ const skillIds=[1,2,3].map(i=>albion+'.skill.sc-albion-'+i);
+ const deckIds=['card.cardb4','card.cardb4','card.cardb4','card.cardq4','card.cardq4','card.cardq4','card.cardq4','card.carda4','card.carda4','basic.luck','basic.surveil','basic.surveil'];
+ if(!a||a.kind!=='forced_trigger'||a.execution.mode!=='automatic'||!exact(a.activation,{trigger:'after_controller_loses_battle'})||
+   !exact(a.conditions,[{type:'source_card_in_zone',zone:'skill'}])||a.cost.length||a.targets.length||a.creates.length||
+   !exact(a.effects,[{type:'branch',branches:[{if:{type:'source_revealed'},then:[{type:'replace_controller_servant',requiredServantId:melusine,servantId:albion,deckCardIds:deckIds,skillCardIds:skillIds,revealTrueName:true}]},{else:[{type:'reveal_source_card',requiredServantId:melusine}]}]}]))return false;
+ const receipts=doEventPositionsOfTypesInOrder(r.events,['servant_replaced']).filter(({value:e})=>e.sourceCardId===providerId||e.playerId===owner&&e.abilityId===horizonAbility);
+ if(receipts.length!==1||receipts[0]!.position<=beforeIndex!)return false;
+ const e=receipts[0]!.value;
+ if(e.type!=='servant_replaced'||e.playerId!==owner||e.sourceCardId!==providerId||e.abilityId!==horizonAbility||Object.keys(e).length!==5||
+   !Number.isSafeInteger(e.movedCount)||e.movedCount!<0||e.movedCount!>deckIds.length)return false;
+ const slots=s.cards.filter(c=>c.generatedBy===providerId&&skillIds.includes(c.definitionId));
+ return slots.length===skillIds.length&&new Set(slots.map(c=>c.instanceId)).size===skillIds.length&&
+   slots.every(c=>/^servant-replace-skill-[1-9][0-9]*$/.test(c.instanceId)&&c.ownerPlayerId===owner)&&
+   exact(slots.map(c=>c.definitionId).sort(),skillIds);
+}
 /** Check the actual committed source and its exact authored draw suffix. */
-export function ordinaryDisputeParent(s:GameState,ctx:EffectContext,suffix:RuleNode[],claim:OrdinaryDrawChain,round:number,historical=false,phaseAtUse?:string):boolean{
+export function ordinaryDisputeParent(s:GameState,ctx:EffectContext,suffix:RuleNode[],claim:OrdinaryDrawChain,round:number,historical=false,phaseAtUse?:string,historicalBeforeIndex?:number):boolean{
  const r=s.abilityRuntime,p=s.players.find(p=>p.id===ctx.controllerId),src=s.cards.find(c=>c.instanceId===ctx.sourceCardId),defs=r?.pack.cards as Record<string,ExecutableCardDefinition>|undefined;
   if(ctx.eventSource){
    if(!r||!p||(historical?phaseAtUse:s.round.activePhase)!=='action'||claim.operation!==undefined||claim.drawingPlayerId!==undefined||claim.parentTransactionId!==undefined||claim.baseRequested!==1||ctx.eventSource.definitionId!==TURNING_FORTUNE_EVENT||ctx.eventSource.ruleInstanceId!==ctx.sourceCardId||ctx.abilityId!==TURNING_FORTUNE_ACTION||ctx.event?.type!=='controller_action_window'||ctx.event.playerId!==p.id||!/^event-action-\d+$/.test(ctx.event.id)||ctx.branchTrace||ctx.bindings||Object.keys(ctx.variables).length||Object.keys(ctx.selections).length)return false;
@@ -49,7 +77,7 @@ export function ordinaryDisputeParent(s:GameState,ctx:EffectContext,suffix:RuleN
   const definitionId=src?.definitionId??copy?.definitionId;
   if(!definitionId)return false;
   const sourceId=ctx.sourceCardId;
-  const servantOrigin=!!copy||native&&r.pack.characters?.[p.servantCardId]?.cardIds.includes(definitionId)===true;
+  const servantOrigin=!!copy||native&&(r.pack.characters?.[p.servantCardId]?.cardIds.includes(definitionId)===true||historical&&retiredMelusineDrawSource(s,p.id,sourceId,historicalBeforeIndex));
   const def=defs[definitionId],ability=def?.abilities.find(a=>a.id===ctx.abilityId);if(!def||!ability)return false;
   if(isScheduledBattleEntryDraw(ability)&&ctx.event?.type==='controller_combat_action_window'){
    return servantOrigin&&(historical?phaseAtUse:s.round.activePhase)==='battle'&&claim.baseRequested===1&&!claim.operation&&!claim.drawingPlayerId&&!claim.parentTransactionId&&!suffix.length&&provenScheduledBattleEntryDraw(s,ctx,ability,round,historical);

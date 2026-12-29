@@ -1,3 +1,4 @@
+import {validParticipantDisputeState} from '../../src/ability/participant-dispute';
 import {HAORI_DRAW_STARTED,nextScheduledDraw} from '../../src/ability/scheduled-battle-entry-draw';
 import {ordinaryDisputeParent} from '../../src/ability/ordinary-draw-parent';
 import {readMeltCopyOrigin} from '../../src/ability/meltryllis-copy-origin';
@@ -154,3 +155,65 @@ it('real Okita selected extra play draws the last physical Betrayal then recycle
  r=signed(r);expect(r.dispatchPlayerAction(owner,{type:'choose_target',decisionId:d.id,selectedIds:[choice]}).ok).toBe(false);
  expect(facts(r).filter(e=>e.sourceCardId===source)).toEqual(draws);expect(r.state.abilityRuntime!.attackPlayFacts?.length).toBe(priorPlays+1);
 },30000);
+
+it('real retired Melusine draw keeps its completed Roche dispute after the actual Albion transformation',()=>{
+ let r=room('servant.melusine');stock(r,3);
+ const s=r.state,horizon='p1-servant.melusine.skill.sc-melusine-1',source='p1-servant.melusine.skill.sc-melusine-2',ability='sc-melusine-2.peri-dancer';
+ // First native loss reveals Horizon. A real opposing attack is played, not a fabricated result or replacement.
+ s.players[0]!.locationId='miyama_town';const foe=s.players[1]!;foe.locationId='miyama_town';foe.mana=20;s.round.prioritySeat=foe.seat;
+ dispatch(r,foe.id,{type:'skip_normal_move'});
+ const attack=r.getPlayerView(foe.id).legalActions.find(a=>a.type==='stage_attack_card'&&!a.faceDown&&s.cards.some(c=>c.instanceId===a.cardInstanceId&&c.zone==='hand'&&Number(s.abilityRuntime!.pack.cards[c.definitionId]?.cardFace.basePower)>0));
+ expect(attack).toBeDefined();dispatch(r,foe.id,attack!);
+ if(!r.getPlayerView(foe.id).legalActions.some(a=>a.type==='confirm_staged_attack')){
+  const other=r.getPlayerView(foe.id).legalActions.find(a=>a.type==='stage_attack_card'&&a.faceDown);expect(other).toBeDefined();dispatch(r,foe.id,other!);
+ }
+ dispatch(r,foe.id,{type:'confirm_staged_attack'});
+ const lossRound=s.round.roundNumber;s.round.activePhase='battle';s.round.prioritySeat=1;
+ (r as unknown as {resolveBattlePhase():void}).resolveBattlePhase();clean(r);
+ expect(r.battleHistory.some(b=>b.battlefieldId==='miyama_town'&&b.winnerPlayerIds.includes(foe.id))).toBe(true);
+ expect(r.state.cards.find(c=>c.instanceId===horizon)?.visibility.scope).toBe('public');
+ expect(r.state.players[0]!.servantCardId).toBe('servant.melusine');
+ for(const c of cards(r,'hand')){c.zone='discard';c.visibility={scope:'public'};}
+ for(let i=0;i<14&&r.state.round.roundNumber===lossRound;i++){
+  if(r.state.round.activePhase==='round_end')r['startNextRound']();else r.advanceToNextDecision();clean(r);
+ }
+ expect(r.state.round.roundNumber).toBe(lossRound+1);
+ const copies=cards(r,'deck').filter(c=>c.definitionId===id);expect(copies).toHaveLength(3);
+ const normal=r.state.cards.filter(c=>c.ownerPlayerId===owner&&['deck','discard'].includes(c.zone)&&c.definitionId!==id).slice(0,8);expect(normal).toHaveLength(8);
+ for(const c of normal){c.zone='deck';c.visibility={scope:'owner_only',ownerPlayerId:owner};}
+ top(r,copies[0]!.instanceId,copies[1]!.instanceId,...normal.map(c=>c.instanceId));entry(r);
+ expect(cards(r,'hand').filter(c=>c.definitionId===id)).toHaveLength(2);r.state.players[0]!.vp=10;r.state.players[0]!.mana=12;
+ const move=r.getPlayerView(owner).legalActions.find(a=>a.type==='normal_move');expect(move).toBeDefined();dispatch(r,owner,move!);
+ dispatch(r,owner,{type:'stage_attack_card',cardInstanceId:source});const supplement=r.getPlayerView(owner).legalActions.find(a=>a.type==='stage_attack_card'&&a.faceDown&&cards(r,'hand').some(c=>c.instanceId===a.cardInstanceId&&c.definitionId!==id));expect(supplement).toBeDefined();dispatch(r,owner,supplement!);dispatch(r,owner,{type:'confirm_staged_attack'});
+ top(r,copies[2]!.instanceId,...cards(r,'deck').filter(c=>c.definitionId!==id).map(c=>c.instanceId));dispatch(r,owner,{type:'activate_ability',cardInstanceId:source,abilityId:ability});const route=r.state.abilityRuntime!.pendingDecision!;expect(route.candidates).toContain('moved');dispatch(r,owner,{type:'choose_target',decisionId:route.id,selectedIds:['moved']});
+ const dispute=r.state.abilityRuntime!.pendingDecision!;expect(dispute.target.id).toBe('participant-dispute');r=signed(r);dispatch(r,owner,{type:'choose_target',decisionId:dispute.id,selectedIds:['decline']});
+ expect(r.state.players[0]!.vp).toBe(4);r=signed(r);
+ // Actual second loss consumes already revealed Horizon; the participant assignment itself causes loss.
+ for(const p of r.state.players)p.locationId=p.id===owner||p.id===foe.id?'miyama_town':'shinto';
+ r.state.round.activePhase='battle';
+ const start=r.state.round.startingSeat??1, ordered=r.state.players.filter(p=>p.status==='active').sort((a,b)=>Number(a.seat<start)-Number(b.seat<start)||a.seat-b.seat);
+ const last=ordered[ordered.length-1]!;r.state.round.prioritySeat=last.seat;const result=r.passPriority(last.id);expect(result.ok,JSON.stringify(result.rejection)).toBe(true);clean(r);
+ expect(r.state.players[0]!.servantCardId).toBe('servant.albion');
+ expect(r.state.cards.find(c=>c.instanceId===source)?.zone).toBe('removed_from_game');
+ expect(r.state.abilityRuntime!.events.filter(e=>e.type==='servant_replaced'&&e.sourceCardId===horizon)).toHaveLength(1);
+ expect(r.state.cards.filter(c=>c.ownerPlayerId===owner&&c.generatedBy===horizon&&c.definitionId.startsWith('servant.albion.skill.'))).toHaveLength(3);
+ expect(validParticipantDisputeState(r.state),'completed dispute historical provenance').toBe(true);
+ r=signed(r);expect(r.state.players[0]!.servantCardId).toBe('servant.albion');
+ expect(r.state.abilityRuntime!.events.filter(e=>e.type==='participant_dispute_done')).toHaveLength(1);
+ // Independently reject invalid history at the shared semantic gate, not merely at the signature layer.
+ const proof=r.state.abilityRuntime!.events.findIndex(e=>e.type==='servant_replaced'&&e.sourceCardId===horizon);
+ const opened=r.state.abilityRuntime!.events.findIndex(e=>e.type==='participant_dispute_open');
+ expect(proof).toBeGreaterThan(opened);
+ for(const tamper of ['wrong-actor','wrong-provider','missing','duplicate','before-draw','wrong-retired-owner','wrong-generated-slot'] as const){
+  const forged=structuredClone(r.state),events=forged.abilityRuntime!.events,receipt=events[proof]!;
+  if(tamper==='wrong-actor')receipt.playerId=foe.id;
+  if(tamper==='wrong-provider')receipt.sourceCardId=source;
+  if(tamper==='missing')events.splice(proof,1);
+  if(tamper==='duplicate')events.push({...receipt});
+  if(tamper==='before-draw'){events.splice(proof,1);events.splice(opened-6,0,receipt);}
+  if(tamper==='wrong-retired-owner')forged.cards.find(c=>c.instanceId===source)!.ownerPlayerId=foe.id;
+  if(tamper==='wrong-generated-slot')forged.cards.find(c=>c.generatedBy===horizon&&c.definitionId==='servant.albion.skill.sc-albion-1')!.generatedBy=source;
+  expect(validParticipantDisputeState(forged),tamper).toBe(false);
+ }
+ expect(validParticipantDisputeState(r.state)).toBe(true);
+},60000);
