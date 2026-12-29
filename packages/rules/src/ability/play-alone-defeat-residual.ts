@@ -45,14 +45,17 @@ export function soloPlayDefinition(a: RuleNode, compiled = false): string | unde
 export function isDefeatIgnoreRule(value: unknown): boolean {
   return record(value).rule === 'defeat';
 }
-export function isActiveDefeatIgnoreAbility(a: RuleNode, compiled = false): boolean {
+export function isActiveDefeatIgnoreAbility(a: RuleNode, compiled = false, sourceId?:string): boolean {
+  const frank=sourceId==='servant.frank.skill.sc-frank-3';
+  if(frank&&a.id!=='sc-frank-3.ignore-defeat')return false;
+  const lifecycle=frank?{...activeLifecycle,cleanup:'close_at_round_end'}:activeLifecycle;
   const modifiers = list(a.ruleModifiers);
   const m = modifiers[0];
   const conditions = list(a.conditions);
   return !!m && isDefeatIgnoreRule(m) && m.operation === 'ignore' && a.kind === 'residual' &&
-    automaticEnvelope(a, compiled) && matches(a.activation, {}) && matches(a.lifecycle, activeLifecycle) &&
+    automaticEnvelope(a, compiled) && matches(a.activation, {}) && matches(a.lifecycle, lifecycle) &&
     list(a.effects).length === 0 && conditions.length === 1 && matches(conditions[0], {type: 'source_active'}) &&
-    modifiers.length === 1 && matches(m.scope, {subject: 'controller'}) && matches(m.lifecycle, activeLifecycle) &&
+    modifiers.length === 1 && matches(m.scope, {subject: 'controller'}) && matches(m.lifecycle, lifecycle) &&
     Object.keys(m).every(key => ['id', 'printedClause', 'operation', 'rule', 'scope', 'lifecycle'].includes(key));
 }
 

@@ -1,3 +1,4 @@
+import {observeCielRoundVpCredits} from './ciel-doctrine';
 import { isActiveCardSource } from '../core/card-source-state';
 import { isRedSkillCard } from './skill-copy-stance';
 import { isAcceptedMasterAscensionUnlockAbility } from './master-ascension-unlock-capability';
@@ -359,6 +360,7 @@ export function commitObservedAbilityVictoryPoints(state:GameState,
     const visible=state.players.find(p=>p.id===input.playerId)!.vp-proof.before;
     if (visible!==proof.delta) proof.event.details!.vpVisibleDelta=String(visible);
   }
+  observeCielRoundVpCredits(state);
   return proof;
 }
 
@@ -379,6 +381,7 @@ export function settleDefinitionResourceAuditEvents(state: GameState, startIndex
     settleDefinitionResourceEvent(state, event);
     observeShinjiGrailVpReceipt(state, event);
   }
+  observeCielRoundVpCredits(state);
 }
 
 export function boundOpponentRoundMovementLocked(state: GameState, playerId: PlayerId): boolean {

@@ -640,3 +640,30 @@ it('avoids unlocking public three-person concealment but not single-target execu
   expect(score('master.sion.skill.new-chaldea.concealment')).toBe(-32);
   expect(score('master.sion.skill.s10')).toBe(0);
 });
+
+it('prioritizes own Master/Servant defeat/control/mobility abilities against human threats and saves them when ahead vs bots',()=>{
+  const policy=new HeuristicPolicy();
+  const base=input([{type:'activate_ability',cardInstanceId:'s',abilityId:'own.defeat'}]);
+  const [me,other,lead]=base.view.players;
+  me!.locationId='shinto'; me!.totalPower=10;
+  other!.locationId='shinto'; other!.totalPower=4; other!.vp=12;
+  lead!.locationId='miyama_town'; lead!.vp=4;
+  const profile={id:'own',class:'Assassin',tags:['defeat'] as const,sources:{defeat:['own.defeat']}};
+  // Fighting a leading human: boosts defeat ability score
+  const vsHuman=policy.inspect({...base,humanOpponentIds:['other'],ownServant:profile}).candidates[0]!.score;
+  const baseline=policy.inspect({...base,humanOpponentIds:['other']}).candidates[0]!.score;
+  expect(vsHuman - baseline).toBeCloseTo(2.5, 5);
+  // Already winning against AI-only rival (human is elsewhere): conserves defeat ability
+  const vsBotOnly=policy.inspect({...base,humanOpponentIds:['lead'],ownServant:profile}).candidates[0]!.score;
+  const botBaseline=policy.inspect({...base,humanOpponentIds:['lead']}).candidates[0]!.score;
+  expect(vsBotOnly - botBaseline).toBeCloseTo(-1.2, 5);
+  // Mobility ability gets boosted when a leading human is uncontested at the other battlefield
+  const mobBase=input([{type:'activate_ability',cardInstanceId:'m',abilityId:'own.dash'}]);
+  mobBase.view.players[0]!.locationId='miyama_town';
+  mobBase.view.players[1]!.locationId='shinto'; mobBase.view.players[1]!.vp=18;
+  mobBase.view.players[2]!.locationId='magic_workshop'; mobBase.view.players[2]!.vp=4;
+  const mobProfile={id:'own-m',class:'Master',tags:['mobility'] as const,sources:{mobility:['own.dash']}};
+  const mobScore=policy.inspect({...mobBase,humanOpponentIds:['other'],ownMaster:mobProfile}).candidates[0]!.score;
+  const mobBaseScore=policy.inspect({...mobBase,humanOpponentIds:['other']}).candidates[0]!.score;
+  expect(mobScore - mobBaseScore).toBeCloseTo(2, 5);
+});

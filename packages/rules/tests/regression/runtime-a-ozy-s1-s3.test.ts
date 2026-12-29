@@ -237,7 +237,9 @@ function makeOzyArchive() {
 
 function setup(p1Location: 'miyama_town' | 'shinto' | 'magic_workshop' = 'miyama_town') {
   const session = rules.createMatchSession({
-    startingServantIds: referenceSevenServants,
+    startingMasterIds: ['master.darnic', 'master.iliya', 'master.shirou-emiya', 'master.akasha', 'master.caules-yggdmillennia', 'master.kiritsugu', 'master.caren'],
+    startingServantIds: ['servant.achilles', 'servant.tomoe', 'servant.ereshkigal', 'servant.drake', 'servant.kintoki', 'servant.artoriac', 'servant.artoria-alt'],
+    preserveRosterOrder: true,
     restorePackKind: 'trusted_authoring_fixture',
     seed: 20261126,
     humanPlayerId: 'p1',

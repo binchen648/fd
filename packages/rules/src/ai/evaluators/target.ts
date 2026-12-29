@@ -2,6 +2,7 @@ import { publicToolDecisionStage } from '../../ability/tokiomi-public-tools';
 import type { ChooseTargetAction } from '../../ability/types';
 import type { Choice, Context } from '../context';
 import { automationTargetMinimum } from '../staged-play-continuation';
+import { isLeadingHuman } from './team-pressure';
 
 // Single-victim printed abilities whose identifiers do not describe their effect.
 const harmfulSelections=new Set([
@@ -25,8 +26,11 @@ function value(ctx: Context, id: string, purpose: string, label: string): number
   const leader = Math.min(10, Math.max(0, owner.vp - self.vp)) * weights.leaderTargeting;
   const local = owner.locationId && owner.locationId === self.locationId ? 2 + (owner.totalPower ?? 0) / 4 : 0;
   const threat = ctx.advanced ? Math.min(3, input.memory.knownThreats[actor] ?? 0) : 0;
-  const pressure = ctx.advanced && input.humanOpponentIds?.includes(actor) &&
-    (hostile || /defeat|poison|curse|drain|败北|中毒|诅咒/i.test(purpose)) ? 30 : 0;
+  const pressure = ctx.advanced && input.humanOpponentIds?.includes(actor)
+    ? (hostile || /defeat|poison|curse|drain|败北|中毒|诅咒/i.test(purpose)
+      ? 30 + (isLeadingHuman(ctx, owner) ? 12 : 0)
+      : isLeadingHuman(ctx, owner) ? 6 : 2)
+    : 0;
   const priority = intent?.priorityTargetPlayerId === actor ? 8 : 0;
   return 1 + leader + local + power + threat + priority + pressure;
 }

@@ -1,3 +1,4 @@
+import {observeCielRoundVpCredits} from '../ability/ciel-doctrine';
 import type { TimingWindow } from "../schema/effect";
 import type { GameState, PhaseName } from "../schema/game";
 import type { LocationId } from "../schema/location";
@@ -111,8 +112,7 @@ export function applySimulationStep(
       return resolveBattlefield(state, input);
     }
     case "apply_scoring":
-      return state.battleResults.length > 0
-        ? applyBattleScoring(state)
-        : applyEliminationAndThresholdLog(state);
+      if(state.battleResults.length>0){const scored=applyBattleScoring(state);observeCielRoundVpCredits(scored.nextState);return scored;}
+      return applyEliminationAndThresholdLog(state);
   }
 }

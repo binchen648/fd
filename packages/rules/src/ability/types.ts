@@ -709,9 +709,10 @@ export interface AbilityRuntime {
   /** FB2-45 server-owned round+battlefield defeat intents, independent from frozen-Power Presence Concealment state. */
   pendingPreBattleDefeats?: PendingPreBattleDefeat[];
   effectDefeats?: EffectDefeat[];
+  roundStartDefeatObligations?: import('./round-start-player-defeat').RoundStartDefeatObligation[];
   creationDestructionNobleUsers?: string[];
   creationDestructionOutcome?: import('./event-creation-destruction').CreationDestructionOutcome;
-  attackPlayFacts?: Array<{ instanceId: string; definitionId: string; playerId: string; round: number; faceDown: boolean; regularHand?: true }>;
+  attackPlayFacts?: Array<{ instanceId: string; definitionId: string; playerId: string; round: number; faceDown: boolean; regularHand?: true; printedX?: number }>;
   /** Server-owned post-scoring battle events waiting for Trigger Gateway settlement. */
   pendingPostBattleEvents?: AbilityEvent[];
   /** In-flight trigger gateway for the existing post-scoring queue head. */
@@ -910,8 +911,8 @@ export interface DerivedReferenceCardView {
   printedText: string;
   cardFace: RuleNode;
 }
-export interface PlayCardAction { type: 'play_card'; cardInstanceId: string; faceDown?: boolean; declaredAttribute?: string }
-export interface StageAttackCardAction { type: 'stage_attack_card'; cardInstanceId: string; faceDown?: boolean; declaredAttribute?: string }
+export interface PlayCardAction { type: 'play_card'; cardInstanceId: string; faceDown?: boolean; declaredAttribute?: string; cremationMode?: 'additional' }
+export interface StageAttackCardAction { type: 'stage_attack_card'; cardInstanceId: string; faceDown?: boolean; declaredAttribute?: string; cremationMode?: 'additional' }
 export interface ConfirmStagedAttackAction { type: 'confirm_staged_attack' }
 export interface CancelStagedAttackAction { type: 'cancel_staged_attack' }
 export interface ActivateAbilityAction { type: 'activate_ability'; cardInstanceId: string; abilityId: string; variableCosts?: { name: string; min: number; max: number }[]; eventSource?: { locationId: string; name: string; attackInstanceId?: string } }
@@ -1042,7 +1043,7 @@ export interface AbilityPlayerView {
   /** Owner-only reserve; separate from ordinary command spells. */
   contestSeals?: { remaining: number; max: number };
   players: { id: PlayerId; seat: number; mana: number; manaCap: number; vp: number; pseudoVp?: number; commandSpells?: number; effectDefeated?: boolean; eliminated?: boolean; locationId?: string; totalPower?: number; masterCardId: string; handCount: number; deckCount: number; initialDeckSize?: number; servantPackage?: ServantPackage; tokens?: ProjectedToken[] }[];
-  cards: { instanceId: string; attackOrder?: number; isNoblePhantasm?: true; definitionId?: string; ownerPlayerId: PlayerId; controllerPlayerId?: PlayerId; zone: string; caulesThunderVariant?: 'strength' | 'agility' | 'magic' | 'special' | 'typeless'; masterAscension?: { name: string; printedText: string }; publiclyVisible?: boolean; currentManaCost?: number | null; currentPower?: number; powerBreakdown?: CardPowerStep[]; faceDown?: boolean; reversed?: boolean; declaredAttribute?: string; attributeOverrides?: string[]; colorTokenAttribute?: string; boardLocationId?: string; commandSpell?: { name: string; rulesText: string }; effectiveName?: string; grantedRulesText?: string; copiedSkillArtDefinitionId?: string; temporaryAttack?: {
+  cards: { instanceId: string; attackOrder?: number; isNoblePhantasm?: true; definitionId?: string; ownerPlayerId: PlayerId; controllerPlayerId?: PlayerId; zone: string; caulesThunderVariant?: 'strength' | 'agility' | 'magic' | 'special' | 'typeless'; masterAscension?: { name: string; printedText: string }; publiclyVisible?: boolean; currentManaCost?: number | null; cremationAdditionalManaCost?: number; currentPower?: number; powerBreakdown?: CardPowerStep[]; faceDown?: boolean; reversed?: boolean; declaredAttribute?: string; attributeOverrides?: string[]; colorTokenAttribute?: string; boardLocationId?: string; commandSpell?: { name: string; rulesText: string }; effectiveName?: string; grantedRulesText?: string; copiedSkillArtDefinitionId?: string; temporaryAttack?: {
     kind?: 'create' | 'copy';
     createdRound?: number;
     expiresAt?: 'round_end' | 'until_closed' | 'source_inactive';

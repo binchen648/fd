@@ -1,7 +1,8 @@
+import {observeCielRoundVpCredits,resetCielLegacyRoundVpLedger} from '../ability/ciel-doctrine';
 import { appendDoNativeLog, pushDoNativeLog } from '../do-incremental-capture';
 import { doHasProcessedEvent } from '../do-incremental-capture';
 import { workshopActive } from '../ability/taiga-stamps';
-import { drawCivilizationRuinCard, hasCivilizationRuin, isCivilizationRuinBattlefield } from '../ability/altera-tear';
+import { drawCivilizationRuinCard, isCivilizationRuinBattlefield } from '../ability/altera-tear';
 import { preEntryEngagedPlayerIds } from '../ability/event-location-equals-controller';
 import starterPack from "../data/cards/starter-pack.json";
 import type { BattleDeclarationState, GameState, PhaseName } from "../schema/game";
@@ -258,6 +259,7 @@ function runRoundStartSystems(
 ): GameState {
   let nextState = applyEliminationAndThresholdLog(state).nextState;
   nextState = applyOccupiedLocationRewards(nextState).nextState;
+  observeCielRoundVpCredits(nextState);
   const activePlayers = nextState.players.filter((player) => player.status === "active").length;
   const situationCard = input?.situationCard ?? getScheduledSituationForRound(nextState);
 
@@ -272,17 +274,14 @@ function runRoundStartSystems(
   if (ruinHost.modeState) ruinHost.modeState = structuredClone(ruinHost.modeState);
   for (const draw of scheduledDraws) {
     if (isCivilizationRuinBattlefield(nextState, draw.locationId)) {
-      if (!hasCivilizationRuin(nextState, draw.locationId) &&
-          !ruinPlacements.some(p => p.locationId === draw.locationId)) {
-        const ruinId = drawCivilizationRuinCard(nextState);
-        if (ruinId) {
-          ruinPlacements.push({
-            locationId: draw.locationId,
-            eventCardId: ruinId,
-            visibility: { scope: 'public' },
-            victoryPoints: 4,
-          });
-        }
+      const ruinId = drawCivilizationRuinCard(nextState);
+      if (ruinId) {
+        ruinPlacements.push({
+          locationId: draw.locationId,
+          eventCardId: ruinId,
+          visibility: { scope: 'public' },
+          victoryPoints: 4,
+        });
       }
       continue;
     }
@@ -483,6 +482,7 @@ function runBattlePhase(state: GameState): GameState {
   }
   const scoredState = applyBattleScoring(cleanedState).nextState;
   carryLoopAuthorities(cleanedState,scoredState);
+  observeCielRoundVpCredits(scoredState);
   queuePostScoringBattleResultEvents(scoredState, resolvedBattles);
   return flushPostScoringBattleResultEvents(scoredState);
 }
@@ -490,6 +490,7 @@ function runBattlePhase(state: GameState): GameState {
 function runCleanupPhase(state: GameState): GameState {
   const scoredState = state.battleResults.length > 0 ? applyBattleScoring(state).nextState : state;
   carryLoopAuthorities(state,scoredState);
+  observeCielRoundVpCredits(scoredState);
   const cleaned={...scoredState,battleSkillEffects:[]};
   copyLoopAuthorities(scoredState,cleaned);
   return cleaned;
@@ -585,6 +586,7 @@ export function stepGameLoop(
 
   copyLoopAuthorities(state,nextState);
   if (transition.to === "round_start") {
+    resetCielLegacyRoundVpLedger(nextState);
     if (nextState.abilityRuntime) {
       // The shared phase owner must see the old round before new opening grants.
       advanceAbilityPhase(nextState,'round_start',roundNumber,undefined,'round_start_entry');

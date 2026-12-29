@@ -149,3 +149,14 @@ describe('master attack cards and complete staged display', () => {
     expect(none.faceDown).toBeUndefined();
   });
 });
+
+it('same native master attack offers explicit ordinary and additional controls with authoritative cost and command',()=>{
+ const {support}=maiyaCards();const card={...support,instanceId:'cremation',name:'\u706b\u846c\u5f0f\u5178',currentManaCost:0,cremationAdditionalManaCost:1};
+ const normal:ClientAvailableAction={actionId:'normal',kind:'play_card',ownerPlayerId:'p1',label:'normal',sourceCardInstanceId:card.instanceId,backendCommand:{type:'stage_attack_card',cardInstanceId:card.instanceId}};
+ const addition:ClientAvailableAction={...normal,actionId:'addition',backendCommand:{type:'stage_attack_card',cardInstanceId:card.instanceId,cremationMode:'additional'}};
+ expect(resolveCardStageActions([addition,normal],card.instanceId).faceUp).toEqual(normal);
+ const dispatch=vi.fn();render(<V3MasterAttackCards cards={[card]} actions={[addition,normal]} onDispatch={dispatch} onInspect={vi.fn()} />);
+ fireEvent.click(screen.getByRole('button',{name:'\u666e\u901a \u706b\u846c\u5f0f\u5178 (0 \u9b54)'}));
+ fireEvent.click(screen.getByRole('button',{name:'\u8ffd\u52a0 \u706b\u846c\u5f0f\u5178 (1 \u9b54)'}));
+ expect(dispatch.mock.calls).toEqual([[normal],[addition]]);
+});

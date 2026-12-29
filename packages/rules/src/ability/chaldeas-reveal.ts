@@ -1,4 +1,5 @@
 import { ALIEN_CLIMAX_IDS } from '../core/alien-climax-ids';
+import { civilizationRuin } from './altera-tear';
 import { borrowedInTransit, setBorrowedInTransit, splicePhysicalEventDeck } from './borrowed-event-identity';
 import type { GameState } from '../schema/game';
 import type { LocationId } from '../schema/location';
@@ -74,6 +75,7 @@ export function hasRevealInteraction(state: GameState): boolean {
 export function openChaldeasReveal(state: GameState, originalId: string, target: RevealTarget,
   borrowedId: string | undefined, canRespond: (playerId: string) => boolean,
   processRevealEvent: (state: GameState, event: AbilityEvent) => void): boolean {
+  if (target.kind === 'event' && civilizationRuin(originalId)) return false;
   const controller = state.players.find(player => player.masterCardId === 'master.olga-marie' && canRespond(player.id));
   if (!controller) return false;
   const source = chaldeasSource(state, controller.id, CHALDEAS_SWAP);
@@ -126,7 +128,7 @@ export function maySwapMatchReveal(state: GameState, sourceId: string, event?: A
       event.playerId !== reveal.controllerId || chaldeasSource(state, reveal.controllerId, CHALDEAS_SWAP)?.instanceId !== sourceId ||
       currentMatchDeckBottom(state, reveal.kind) !== reveal.bottomId) return false;
   if (reveal.kind === 'situation') return state.round.activePhase === 'round_start' && !fixedClimax.has(reveal.originalId);
-  if (event.locationId !== reveal.locationId) return false;
+  if (civilizationRuin(reveal.originalId) || event.locationId !== reveal.locationId) return false;
   if (reveal.placementIndex === undefined) return state.round.activePhase === 'round_start';
   const original = state.eventPlacements[reveal.placementIndex];
   return state.round.activePhase === 'action' && original?.eventCardId === reveal.originalId &&

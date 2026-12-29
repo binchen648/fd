@@ -11,6 +11,7 @@ import { alicePhantom, presentInExactField } from './alice-play-and-loss';
 import { currentAmakusaRole, isCurrentAmakusaVassal } from './amakusa-linked-copy';
 import { brynBond } from './brynhildr-bond';
 import { GRIEF_CARD, RETURN_SILENCE, hasEffectDefeat, immuneToEffectDefeat } from './effect-defeat';
+import { hasRoundStartPlayerDefeatAssignment } from './round-start-player-defeat';
 import { CREATION_DESTRUCTION } from './event-creation-destruction';
 import { hasLiveFaceUpCardsPerRoundLimit } from './face-up-cards-per-round';
 import { effectiveTengenFaces, hasWheel, wheelCount } from './musashi-wheels';
@@ -330,7 +331,7 @@ export function projectPlayerActiveEffects(
   // infer an assignment from a battle result, zero power or zero reward.
   const assignedDefeats = r.effectDefeats?.filter(f => f.round === currentRound && f.targetPlayerIds.includes(playerId));
   const griefDefeat = assignedDefeats?.find(f => f.abilityId === RETURN_SILENCE && f.sourceDefinitionId === GRIEF_CARD);
-  const playerAbilityDefeat = assignedDefeats?.some(f => f.abilityId !== RETURN_SILENCE || f.sourceDefinitionId !== GRIEF_CARD);
+  const playerAbilityDefeat = hasRoundStartPlayerDefeatAssignment(s,playerId) || assignedDefeats?.some(f => f.abilityId !== RETURN_SILENCE || f.sourceDefinitionId !== GRIEF_CARD);
   const creation = r.creationDestructionOutcome;
   const creationDefeat = creation?.round === currentRound && creation.targetPlayerIds.includes(playerId);
   if (effectDefeated && (playerAbilityDefeat || creationDefeat)) {

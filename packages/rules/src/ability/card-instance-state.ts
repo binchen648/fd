@@ -4,7 +4,7 @@ import { retainedAttackAttributes, retainedSionTerritoryValues } from './interpr
 import { conditionalRevealedSourceAttributes } from './revealed-card-mechanics';
 import { isActiveCardSource } from '../core/card-source-state';
 import { effectiveCardDefinition } from './temporary-attacks';
-import { logicalDayCounterSourceLive } from './logical-day-cycle';
+import { clearTransientCardTransformStateCore } from './card-transient-cleanup';
 import type { GameState } from '../schema/game';
 import type { LocationId } from '../schema/location';
 
@@ -62,34 +62,18 @@ export function getEffectiveCardAttributes(state: GameState, cardInstanceId: str
       loan.controllerId === card.controllerPlayerId && loan.round === state.round.roundNumber).flatMap(loan => loan.attributes)
     : [];
   const effective=[...base,...gained,...passiveGranted,...borrowedAttributes,...conditionalRevealedSourceAttributes(state, cardInstanceId)];
-  const transformed=brynMultiplier(state,card)===2 ? [...effective.filter(a=>a!=='迅捷'),'力量'] : effective;
+  const transformed=brynMultiplier(state,card)===2
+    ? (colorToken
+        ? [...effective, colorToken]
+        : [...effective.filter(a=>!sameColorTokenAttribute(a,'迅捷')),'力量'])
+    : effective;
   return retainedAttackAttributes(state,card,[...new Set(transformed)],battleLocation);
 }
 
 /** Reverse/attribute transforms are physical-card state and expire whenever that card leaves board zones. */
 export function clearTransientCardTransformState(state: GameState, cardInstanceId: string): void {
-  // Direct zone/close writers call this after moving the physical card. Retire only an
-  // invalid arm for that card; leave a still-active (including residual) counter and its history alone.
-  const counterArms = state.abilityRuntime?.logicalDayCounterArms;
-  const counterArm = counterArms?.[cardInstanceId];
-  if (counterArms && counterArm && !logicalDayCounterSourceLive(state, counterArm)) {
-    delete counterArms[cardInstanceId];
-  }
-  const cardState = state.abilityRuntime?.cardState[cardInstanceId];
-  if (!cardState) return;
-  delete cardState.reversed;
-  delete cardState.attributeOverrides;
-  delete cardState.avalonGrantedAttribute;
-  delete cardState.colorTokenAttribute;
-  delete cardState.colorTokenExpiresAtRound;
-  const retained = retainedSionTerritoryValues(state, cardInstanceId);
-  if (retained) cardState.values = retained;
-  else delete cardState.values;
-  if (state.abilityRuntime) state.abilityRuntime.ongoingEffects = state.abilityRuntime.ongoingEffects.filter(o =>
-    o.sourceCardId !== cardInstanceId || !o.ruleModifiers.some(m => m.definition.rule === 'card.attributes' ||
-      ['attack.basePower','attack.currentPower'].includes(String(m.definition.rule)) && m.definition.operation === 'multiply'));
+  clearTransientCardTransformStateCore(state, cardInstanceId, () => retainedSionTerritoryValues(state, cardInstanceId));
 }
-
 
 /** IDs are source-local data keys, never prototype/object traversal instructions. */
 export function isStoredCardValueId(value: unknown): value is string {
