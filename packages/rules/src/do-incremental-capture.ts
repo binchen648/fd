@@ -245,7 +245,8 @@ export function pruneProcessedRound(ids: readonly string[], round: number): stri
     return radixView(native.ledger, next);
   }
   const prefixes = [`battle:${round}:`, `battle-power:${round}:`, `battle-result:${round}:`,
-    `before-lose:${round}:`, `battle-phase:${round}`, `battle-terminal:${round}`];
+    `before-lose:${round}:`, `battle-phase:${round}`, `battle-terminal:${round}`,
+    `native-play-callback:started:${round}:`, `native-play-callback:completed:${round}:`];
   // Keep the old delimiter-free startsWith semantics for phase and terminal.
   return ids.filter(id => !prefixes.some(prefix => id.startsWith(prefix)));
 }
