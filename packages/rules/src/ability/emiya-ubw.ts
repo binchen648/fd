@@ -1,10 +1,12 @@
 import { isActiveCardSource } from '../core/card-source-state';
+import { doHasProcessedEvent } from '../do-incremental-capture';
 import type { CardInstance } from '../schema/card';
 import type { GameState } from '../schema/game';
-import type { AuthoringAbility, SafeEvent } from './types';
+import type { AbilityEvent, AuthoringAbility, SafeEvent } from './types';
 import { exactKeys, hasDefaultResponse } from './native-master-contracts';
-import { committedFaceUpAttackPlayIndex } from './attack-entry-facts';
+import { committedFaceUpAttackPlayIndex, hasFaceUpAttackPlayEventFact } from './attack-entry-facts';
 import { readMeltCopyOrigin } from './meltryllis-copy-origin';
+import { SAKURA_MASTER, SAKURA_CORROSION, SAKURA_CORROSION_ABILITY, sakuraCorrosionUseKey } from './sakura-master';
 
 export const EMIYA = 'servant.emiya';
 export const EMIYA_UBW = `${EMIYA}.skill.sc-emiya-1`;
@@ -136,29 +138,66 @@ function exactInteger(value:string|undefined,min:number,max:number):number|undef
   const n=Number(value);return Number.isSafeInteger(n)&&n>=min&&n<=max&&String(n)===value?n:undefined;
 }
 
-/** Receipt is written only after the actual face-up formal play has constructed its hand. */
-export function recordEmiyaUbwBuild(s:GameState,source:CardInstance,actor:string,count:number):boolean {
-  const r=s.abilityRuntime,cs=r?.cardState[source.instanceId],seq=cs?.playedAtSequence;
-  if(!r||!cs||!Number.isSafeInteger(seq)||seq!<=0||cs.playedRound!==s.round.roundNumber||
-      committedFaceUpAttackPlayIndex(s,source,actor)===undefined||r.abilityUsage[buildKey(source.instanceId,seq!)]!==undefined) return false;
-  r.abilityUsage[buildKey(source.instanceId,seq!)]=1;
-  r.events.push({type:BUILD_RECEIPT,playerId:actor,visibility:actor,sourceCardId:source.instanceId,
-    cardInstanceId:source.instanceId,abilityId:EMIYA_UBW_BUILD_ABILITY,roundNumber:s.round.roundNumber,
-    details:{count:String(count),playSequence:String(seq),definitionId:EMIYA_UBW}});
-  return true;
+function exactPlayTrigger(s:GameState,trigger:string|undefined,seq:number):boolean {
+  const match=/^play-([1-9][0-9]*)$/.exec(trigger??'');
+  return !!match&&exactInteger(match[1],seq+1,s.abilityRuntime!.sequence)!==undefined&&doHasProcessedEvent(s.abilityRuntime!.processedEvents,trigger!);
+}
+/** A native source can be inherited by Sakura; the old owner remains the historical actor of old plays. */
+function nativeActor(s:GameState,source:CardInstance,actor:string,round:number):boolean {
+  const r=s.abilityRuntime!;
+  const birth=s.players.find(p=>source.instanceId===p.id+'-'+EMIYA_UBW);
+  if(!birth||source.generatedBy||source.definitionId!==EMIYA_UBW)return false;
+  if(birth.id===actor)return true;
+  // Native red skill ownership transfer is the existing one-use corrosion contract.
+  // This does not introduce any new authority to inherit a skill.
+  const host=s.cards.find(c=>c.instanceId==='master-ascension:'+actor+':'+SAKURA_CORROSION&&c.ownerPlayerId===actor&&
+    c.definitionId===SAKURA_CORROSION&&!!c.generatedBy&&s.cards.some(generator=>generator.instanceId===c.generatedBy&&
+      generator.ownerPlayerId===actor&&generator.definitionId==='servant.shakespeare.skill.sc-shakespeare-2'));
+  const transferRound=host?r.abilityUsage[sakuraCorrosionUseKey(host.instanceId)]:undefined;
+  return source.ownerPlayerId===actor&&birth.status==='eliminated'&&s.players.some(p=>p.id===actor&&p.masterCardId===SAKURA_MASTER)&&
+    !!host&&Number.isSafeInteger(transferRound)&&transferRound!<round&&r.events.some(e=>e.type==='sakura_corrosion_committed'&&
+      e.playerId===actor&&e.sourceCardId===host.instanceId&&e.abilityId===SAKURA_CORROSION_ABILITY&&typeof e.movedCount==='number'&&e.movedCount>0);
+}
+function playedPhysicalSource(s:GameState,sourceId:string,actor:string,before:number):boolean {
+  const events=s.abilityRuntime!.events;
+  for(let i=before-1;i>=0;i--){
+    const e=events[i]!;
+    if(e.type===BUILD_RECEIPT&&e.sourceCardId===sourceId)break;
+    if(e.type==='visual_card_transition_committed'&&e.cardInstanceId===sourceId&&e.toZone==='attack_area'){
+      return e.playerId===actor&&['skill','hand','discard'].includes(e.fromZone??'')&&e.details?.transitionKind==='transfer';
+    }
+  }
+  return false;
 }
 
-function receiptIdentity(s:GameState,e:SafeEvent):{key:string;seq:number;round:number;actor:string;sourceId:string}|undefined {
+/** Receipt is written only after the actual face-up formal play has constructed its hand. */
+export function recordEmiyaUbwBuild(s:GameState,source:CardInstance,actor:string,count:number,event:AbilityEvent|undefined):SafeEvent|undefined {
+  const r=s.abilityRuntime,cs=r?.cardState[source.instanceId],seq=cs?.playedAtSequence,round=s.round.roundNumber;
+  if(!r||!cs||!Number.isSafeInteger(seq)||seq!<=0||cs.playedRound!==round||source.ownerPlayerId!==actor||
+      source.controllerPlayerId!==actor||!event||!exactPlayTrigger(s,event.id,seq!)||
+      !hasFaceUpAttackPlayEventFact(event,source.instanceId,actor,'servant_skill')||
+      committedFaceUpAttackPlayIndex(s,source,actor)===undefined||r.abilityUsage[buildKey(source.instanceId,seq!)]!==undefined||
+      !playedPhysicalSource(s,source.instanceId,actor,r.events.length)||
+      !(source.generatedBy?readMeltCopyOrigin(s,source.instanceId,actor,round)?.definitionId===EMIYA_UBW:nativeActor(s,source,actor,round)))return;
+  r.abilityUsage[buildKey(source.instanceId,seq!)]=1;
+  const receipt:SafeEvent={type:BUILD_RECEIPT,playerId:actor,visibility:actor,sourceCardId:source.instanceId,
+    cardInstanceId:source.instanceId,abilityId:EMIYA_UBW_BUILD_ABILITY,roundNumber:round,triggerEventId:event.id,
+    details:{count:String(count),playSequence:String(seq),definitionId:EMIYA_UBW}};
+  r.events.push(receipt);return receipt;
+}
+
+function receiptIdentity(s:GameState,e:SafeEvent):{key:string;seq:number;round:number;actor:string;sourceId:string;trigger:string}|undefined {
   const r=s.abilityRuntime;if(!r||e.type!==BUILD_RECEIPT||!e.sourceCardId||e.cardInstanceId!==e.sourceCardId||
       !e.playerId||e.visibility!==e.playerId||!s.players.some(p=>p.id===e.playerId)||e.abilityId!==EMIYA_UBW_BUILD_ABILITY||
       !exactKeys(e.details,['count','playSequence','definitionId'])||e.details?.definitionId!==EMIYA_UBW||
       exactInteger(e.details?.count,0,12)===undefined) return;
-  const seq=exactInteger(e.details?.playSequence,1,r.sequence);
-  const round=e.roundNumber;
-  if(seq===undefined||!Number.isSafeInteger(round)||round!<1||round!>s.round.roundNumber)return;
+  const seq=exactInteger(e.details?.playSequence,1,r.sequence),round=e.roundNumber;
+  if(seq===undefined||!Number.isSafeInteger(round)||round!<1||round!>s.round.roundNumber||
+      !exactPlayTrigger(s,e.triggerEventId,seq)||!playedPhysicalSource(s,e.sourceCardId,e.playerId,r.events.indexOf(e)))return;
   const physical=s.cards.find(c=>c.instanceId===e.sourceCardId);
   if(physical){
-    if(physical.definitionId!==EMIYA_UBW)return;
+    if(physical.definitionId!==EMIYA_UBW||!(physical.generatedBy?
+        readMeltCopyOrigin(s,physical.instanceId,e.playerId,round!,true)?.definitionId===EMIYA_UBW:nativeActor(s,physical,e.playerId,round!)))return;
     const cs=r.cardState[physical.instanceId];
     if(cs?.playedAtSequence===seq&&(cs.playedRound!==round||
         round===s.round.roundNumber&&isActiveCardSource(s,physical.instanceId)&&
@@ -166,10 +205,9 @@ function receiptIdentity(s:GameState,e:SafeEvent):{key:string;seq:number;round:n
     if(cs?.playedAtSequence!==undefined&&cs.playedAtSequence<seq)return;
   }else{
     // Meltryllis' genuine red-skill copy is retired from the physical roster on the next round.
-    // No arbitrary missing native source is accepted as historical evidence.
     if(round!>=s.round.roundNumber||readMeltCopyOrigin(s,e.sourceCardId,e.playerId,round!,true)?.definitionId!==EMIYA_UBW)return;
   }
-  return {key:buildKey(e.sourceCardId,seq),seq,round:round!,actor:e.playerId,sourceId:e.sourceCardId};
+  return {key:buildKey(e.sourceCardId,seq),seq,round:round!,actor:e.playerId,sourceId:e.sourceCardId,trigger:e.triggerEventId!};
 }
 
 /** The current lifecycle key cannot be used without its matching completed construction receipt. */
@@ -183,19 +221,21 @@ export function hasCompletedEmiyaUbwBuild(s:GameState,source:CardInstance):boole
 /** Restore verifies both directions, including a completed effect whose marker/receipt went missing. */
 export function validEmiyaUbwBuildHistoryForRestore(s:GameState):boolean {
   const r=s.abilityRuntime;if(!r)return false;
-  const receipts=new Set<string>(),pending=new Map<string,number>();
+  const receipts=new Map<string,NonNullable<ReturnType<typeof receiptIdentity>>>(),resolved=new Set<string>(),triggers=new Set<string>();
   for(const e of r.events){
     if(e.type===BUILD_RECEIPT){
       const identity=receiptIdentity(s,e);
-      if(!identity||receipts.has(identity.key)||r.abilityUsage[identity.key]!==1)return false;
-      receipts.add(identity.key);
-      const pair=JSON.stringify([identity.sourceId,identity.actor]);pending.set(pair,(pending.get(pair)??0)+1);
+      if(!identity||receipts.has(identity.key)||triggers.has(identity.trigger)||r.abilityUsage[identity.key]!==1)return false;
+      receipts.set(identity.key,identity);triggers.add(identity.trigger);
     }else if(e.type==='effect_resolved'&&e.abilityId===EMIYA_UBW_BUILD_ABILITY){
-      const pair=JSON.stringify([e.sourceCardId,e.playerId]),count=pending.get(pair)??0;
-      if(count<1)return false;
-      pending.set(pair,count-1);
+      const seq=exactInteger(e.details?.playSequence,1,r.sequence);
+      if(!e.sourceCardId||seq===undefined||!exactKeys(e.details,['playSequence']))return false;
+      const key=buildKey(e.sourceCardId,seq),identity=receipts.get(key);
+      if(!identity||resolved.has(key)||e.cardInstanceId!==identity.sourceId||e.playerId!==identity.actor||
+          e.roundNumber!==identity.round||e.triggerEventId!==identity.trigger)return false;
+      resolved.add(key);
     }
   }
-  return [...pending.values()].every(n=>n===0)&&Object.entries(r.abilityUsage).every(([key,value])=>
+  return receipts.size===resolved.size&&Object.entries(r.abilityUsage).every(([key,value])=>
     !key.startsWith(BUILD_KEY)||value===1&&receipts.has(key));
 }

@@ -12912,6 +12912,7 @@ function activateTemporaryAttack(s: GameState, ctx: EffectContext, definitionId:
 }
 
 function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode): void {
+  let ubwBuildProof:SafeEvent|undefined;
   if(effect.type==='record_master_directive' && rinGemDirective(effect.directive)) {
     const a=abilityDefinition(s,ctx.sourceCardId,ctx.abilityId);
     const available=availableRinGem(s,ctx.controllerId,ctx.sourceCardId,a);
@@ -16156,7 +16157,8 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
       if (tookFromDeck && s.cards.some(c => c.ownerPlayerId === p.id && c.zone === 'deck')) {
         shuffle(s, p.id);
       }
-      if (!recordEmiyaUbwBuild(s,card(s,ctx.sourceCardId),p.id,chosenIds.length))
+      ubwBuildProof=recordEmiyaUbwBuild(s,card(s,ctx.sourceCardId),p.id,chosenIds.length,ctx.event);
+      if (!ubwBuildProof)
         reject('invalid_source','Unlimited Blade Works construction requires its committed physical play');
       closeEmiyaUbwIfEmptyHand(s, p.id);
       break;
@@ -16733,6 +16735,7 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
   if (effect.type === 'close_source_card' && isClosedTemporarySource(s, ctx.sourceCardId)) ctx.sourceCloseApplied = true;
   dissolveTemporaryAttacks(s, { preserveSourceId: ctx.sourceCardId, expireAtRoundEnd: false });
   r.events.push({ type: 'effect_resolved', playerId: p.id, sourceCardId: ctx.sourceCardId, abilityId: ctx.abilityId, unpreventable,
+    ...(ubwBuildProof?{cardInstanceId:ubwBuildProof.cardInstanceId,roundNumber:ubwBuildProof.roundNumber,triggerEventId:ubwBuildProof.triggerEventId,details:{playSequence:ubwBuildProof.details?.playSequence}}:{}),
     ...(effect.type === 'look_at_deck_top' || effect.type === 'move_card' || effect.type === 'move_all_remaining' ? { visibility: p.id } : {}) });
 }
 interface PendingTargetRestoreSpec {

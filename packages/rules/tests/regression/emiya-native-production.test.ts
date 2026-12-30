@@ -203,6 +203,10 @@ describe('Emiya (Archer) native production admission', () => {
     const wrongReceipt=structuredClone(built.state);
     wrongReceipt.abilityRuntime!.events.find(e=>e.type==='emiya_ubw_hand_built')!.details!.playSequence=String(sourceSequence+1);
     expect(isDeferredAbilityRuntimeProvenanceValidForRestore(wrongReceipt)).toBe(false);
+    const wrongResolution=structuredClone(built.state);
+    const effect=wrongResolution.abilityRuntime!.events.find(e=>e.type==='effect_resolved'&&e.abilityId===EMIYA_UBW_BUILD_ABILITY)!;
+    effect.roundNumber=effect.roundNumber!+1;
+    expect(isDeferredAbilityRuntimeProvenanceValidForRestore(wrongResolution)).toBe(false);
     (built as unknown as {discardRoundAttackAreaCards():void}).discardRoundAttackAreaCards();
     advanceAbilityPhase(built.state,'action',built.state.round.roundNumber+1);
     const nextRound=restoreMatchSession(built.serializeSession(),AUTH);
