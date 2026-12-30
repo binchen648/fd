@@ -239,7 +239,7 @@
       "ascensionSkill": true,
       "initialPlacement": "outside_game",
       "additionalPlay": true,
-      "printedText": "X为你控制的其他攻击的印刷基础威力之和。\n无元剑制—此牌需追加打出。",
+      "printedText": "（将此牌加入你的技能区）\nX为你控制的其他攻击的印刷基础威力之和。\n无元剑制—此牌需追加打出。",
       "cardFace": {
         "cost": 4,
         "basePower": {

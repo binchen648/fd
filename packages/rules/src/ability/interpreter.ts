@@ -1,7 +1,7 @@
 import { hasCurrentAlteraOrbitalEntry, hasHistoricalAlteraOrbitalEntry, qualifiesAsBattleAttack } from './battle-attack-eligibility';
 import { isNonRecursivePrintedAttackPower } from './printed-attack-rank';
 import { KIREI_EXECUTOR_CONDITION, KIREI_SUPERVISOR_CONDITION, KIREI_RECON_EFFECT, KIREI_ASCENSION, KIREI_BASIC_POWER, KIREI_ASCENSION_SUPERVISOR, KIREI_ASCENSION_EXECUTOR, KIREI_ASCENSION_DEFEAT_EFFECT, KIREI_DEFEAT_COMMITTED, isHistoricalKireiAscension, isKireiExecutorImmunity, isKireiSupervisorDefeat, isKireiBasicPower, kireiRole, nativeKireiRoleCondition, recordKireiClassIntel, knownKireiClassByPlayer, KIREI_INTEL_RECEIPT } from './kirei-role';
-import {frozenMuramasaContribution,recordMuramasaPair,retireMuramasaPairOnActivation,type MuramasaPrintedContributor} from './artoira-muramasa-pair';
+import {frozenMuramasaContribution,recordMuramasaPairs,recordMuramasaActivation,type MuramasaPrintedContributor} from './artoira-muramasa-pair';
 import {ARTOIRA_BASIC,ARTOIRA_BASIC_EFFECT,ARTOIRA_CLIMAX_EFFECT,MURAMASA_ASCENSION,MURAMASA_PRINT_REF,isMuramasaDefinition,isMuramasaPrintedValue} from './artoira-revised-contracts';
 import {liveArtoiraRevisedSource,liveArtoiraRevisedClimax} from './artoira-revised';
 import { SHUTEN_DECK_EFFECT, SHUTEN_SOURCE, isShutenDeckFraction } from './shuten-deck-fraction-contract';
@@ -12933,7 +12933,7 @@ function commitEffectVictoryPoints(s:GameState,ctx:EffectContext,playerId:string
 // All existing interpreter attack-activation producers share this wrapper; keep the lower-level facts module dependency-free.
 function recordAttackActivation(s:GameState,source:CardInstance):void{
   recordNativeAttackActivation(s,source);
-  retireMuramasaPairOnActivation(s,source);
+  recordMuramasaActivation(s,source,()=>muramasaOrdinaryPrintedContributors(s,source));
 }
 // Activation is not a play. Both primitives enter the attack area without
 // publishing play facts, charging a second cost or dispatching on_card_played.
@@ -14583,7 +14583,7 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
             ? (runtime(s).cardState[id] = { active: true, faceDown: false, playedRound: 0 }) : undefined);
           if (state) {
             state.active = true; state.faceDown = false; recordFirstActivationRound(s,id);
-            if (physical.zone==='attack_area' && (!wasActive || wasFaceDown)) recordAttackActivation(s,physical);
+            if (physical.zone==='attack_area' && (!wasActive || wasFaceDown)) { physical.visibility = {scope:'public'}; recordAttackActivation(s,physical); }
           }
           physical.visibility = { scope: 'public' };
           if (isPhysicalSkill(s,physical)) {
@@ -30681,8 +30681,8 @@ function playBatch(s: GameState, playerId: string, choices: BabylonPlay[], quota
       }
     }
   }
-  const pairedMuramasa=choices.filter(c=>!c.faceDown&&card(s,c.cardInstanceId).definitionId===MURAMASA_ASCENSION);
-  if(pairedMuramasa.length===2)recordMuramasaPair(s,playerId,burnBatchStart,muramasaOrdinaryPrintedContributors(s,card(s,pairedMuramasa[0]!.cardInstanceId)));
+  const pairedMuramasa=choices.filter(c=>!c.faceDown&&isMuramasaPrintedValue(definition(s,c.cardInstanceId)?.cardFace.basePower));
+  if(pairedMuramasa.length>=1)recordMuramasaPairs(s,playerId,burnBatchStart,muramasaOrdinaryPrintedContributors(s,card(s,pairedMuramasa[0]!.cardInstanceId)));
   seedManaLossPowerBatch(s,playerId,burnBatchStart,actualOwnBatchPayment);
   if(tokiomiBurnCount(s,playerId)){
     const facts=runtime(s).attackPlayFacts??[];
