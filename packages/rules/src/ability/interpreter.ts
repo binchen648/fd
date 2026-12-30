@@ -1,3 +1,5 @@
+import {JULIUS_DELAY,JULIUS_DELAY_EFFECT,isJuliusDelayAbility} from './julius-stealth-contract';
+import {canJuliusDelay,establishJuliusDelay,recordJuliusDelayPayment} from './julius-stealth';
 import { hasCurrentAlteraOrbitalEntry, hasHistoricalAlteraOrbitalEntry, qualifiesAsBattleAttack, readAlteraPlacementAnchor, planAlteraTearRelocation, commitAlteraTearRelocation, validAlteraRelocationHistory } from './battle-attack-eligibility';
 import { isNonRecursivePrintedAttackPower } from './printed-attack-rank';
 import { KIREI_EXECUTOR_CONDITION, KIREI_SUPERVISOR_CONDITION, KIREI_RECON_EFFECT, KIREI_ASCENSION, KIREI_BASIC_POWER, KIREI_ASCENSION_SUPERVISOR, KIREI_ASCENSION_EXECUTOR, KIREI_ASCENSION_DEFEAT_EFFECT, KIREI_DEFEAT_COMMITTED, isHistoricalKireiAscension, isKireiExecutorImmunity, isKireiSupervisorDefeat, isKireiBasicPower, kireiRole, nativeKireiRoleCondition, recordKireiClassIntel, knownKireiClassByPlayer, KIREI_INTEL_RECEIPT } from './kirei-role';
@@ -7612,6 +7614,7 @@ export function settleRyuunosukeBlasphemerBattle(s:GameState,field:LocationId,pa
 }
 function canActivate(s: GameState, sourceId: string, a: AuthoringAbility, event?: AbilityEvent): boolean {
   if (a.id===FRANK_BATTLE_PRINTED_COST && frankBattlePrintedMana(s,context(s,sourceId,a.id,event),a)===undefined) return false;
+  if(a.id===JULIUS_DELAY&&(!isJuliusDelayAbility(a,card(s,sourceId).definitionId)||event||!canJuliusDelay(s,card(s,sourceId).controllerPlayerId,sourceId)))return false;
   if(a.id===JINAKO_ASCENSION_SKIP&&(!isJinakoAscensionAbility(a,card(s,sourceId).definitionId)||event||!canJinakoSkipDeployment(s,card(s,sourceId).controllerPlayerId)))return false;
   if(publicToolAbilityKind(a.id))return false; // Tools use their actor-specific native authority, including their owner.
   if((a.id===CIEL_SOUL_CRUSH||a.id===CIEL_GRANTED_SOUL_CRUSH)&&(!cielSoulCrushPlan(s,context(s,sourceId,a.id,event),a)?.targetIds.length||event))return false;
@@ -14005,6 +14008,10 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
         ...(assignController ? { ruleControllerPlayerId: ctx.controllerId } : {}),
         ...(['public', 'hidden_until_trigger'].includes(str(to.visibility)) ? { visibility: str(to.visibility) as 'public' | 'hidden_until_trigger' } : {}),
       });
+      break;
+    }
+    case JULIUS_DELAY_EFFECT: {
+      if(!isJuliusDelayAbility(a,card(s,ctx.sourceCardId).definitionId)||!establishJuliusDelay(s,p.id,ctx.sourceCardId))reject('invalid_source','Invalid paid Julius battle deployment');
       break;
     }
     case JINAKO_SKIP_EFFECT: {
@@ -24639,8 +24646,10 @@ function executeAbilityMutable(s: GameState, ctx: EffectContext, livePhaseComman
     commitVictoryPoints(s,{...origin,playerId:p.id,after:p.vp-plan.amount,semantic:'cost'});
     commitVictoryPoints(s,{...origin,playerId:receiver.id,after:receiver.vp+plan.amount,semantic:'transfer'});
   }
-  if(borrowableManaCost) payManaWithAmakusa(s,p.id,'ability:'+ctx.sourceCardId+':'+a.id,manaCost);
-  else spendMana(s,p.id,manaCost);
+  if(borrowableManaCost) {
+    const actualOwn=payManaWithAmakusa(s,p.id,'ability:'+ctx.sourceCardId+':'+a.id,manaCost);
+    if(a.id===JULIUS_DELAY&&!recordJuliusDelayPayment(s,p.id,ctx.sourceCardId,manaCost,actualOwn))reject('invalid_cost','Invalid committed Julius delay payment');
+  } else spendMana(s,p.id,manaCost);
   if (fixedControllerManaCost && isAddToAttackRouteCandidate(a)) executeFixedControllerManaCost(s, ctx, a);
   if (names.length) runtime(s).calculations.push({ controllerId: p.id, lines: names.map(name => ({ label: name, value: ctx.variables[name]! })) });
   for (const cost of a.cost.filter(c => c.type === 'move_source_card')) moveCard(s, ctx.sourceCardId, str(node(cost.to).zone));

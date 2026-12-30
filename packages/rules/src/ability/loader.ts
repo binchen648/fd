@@ -1,3 +1,4 @@
+import {JULIUS_DELAY_EFFECT,isJuliusDelayCandidate,isJuliusDelayAbility} from './julius-stealth-contract';
 import { KIREI_EXECUTOR_CONDITION, KIREI_SUPERVISOR_CONDITION, KIREI_RECON_EFFECT, KIREI_SUPERVISOR, KIREI_ASCENSION, KIREI_BASIC_MARKER, KIREI_ASCENSION_SUPERVISOR, KIREI_ASCENSION_EXECUTOR, KIREI_ASCENSION_DEFEAT_EFFECT, KIREI_INTEL, KIREI_IDENTITY, KIREI_IDENTITY_ABILITY, isKireiIdentityAbility, isKireiIntelAbility, isKireiExecutorImmunity, isKireiSupervisorDefeat, isKireiBasicPower, isKireiRoleAction, isKireiRoleCondition } from './kirei-role';
 import { SHUTEN_DECK_EFFECT, isShutenDeckFraction } from './shuten-deck-fraction-contract';
 export { SHUTEN_DECK_EFFECT, SHUTEN_SOURCE, isShutenDeckFraction } from './shuten-deck-fraction-contract';
@@ -1090,7 +1091,7 @@ OPPONENT_CARD_ZONE_PROTECTION,
   'create_modifier', 'current_mana_cost_at_least', 'attribute_bonus', 'not_location_kind', 'location_kind', 'power_bonus', 'terrain_bonus', 'card_not_on_board', 'card_on_controller_battlefield', 'not_card_id',
   // Master authoring adapters
   'battle_wither_apply_to_winners', 'battle_wither_steal_from_participants', 'wither_pain_stake_action', 'modify_mana_storage_cap', 'record_master_directive', 'adjust_command_seals', 'set_mana', 'create_independent_deck',
-  'draw_from_independent_deck', 'activate_card_by_id', 'replace_card_in_deck', 'return_card_by_definition', JINAKO_SKIP_EFFECT,
+  'draw_from_independent_deck', 'activate_card_by_id', 'replace_card_in_deck', 'return_card_by_definition', JINAKO_SKIP_EFFECT, JULIUS_DELAY_EFFECT,
   'movement_rule_override', 'deployment_rule_override', 'play_source_card',
 
   'attach_card_to_player_attack', 'append_only_rule', 'transfer_vp_to_owner',
@@ -3675,6 +3676,7 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
           !abilityOnly||node(raw.owner).type!=='master'||node(raw.owner).id!==JINAKO_MASTER)) issue('jinakoConversion.gateway','Invalid exact Jinako conversion contract',id);
       if ((cardId===JINAKO_ASCENSION_CARD||isJinakoAscensionCandidate(candidateAbility)) && (!isJinakoAscensionAbility(candidateAbility,cardId)||
           !abilityOnly||node(raw.owner).type!=='master'||node(raw.owner).id!==JINAKO_MASTER)) issue('jinakoAscension.gateway','Invalid exact Jinako ascension contract',id);
+      if(isJuliusDelayCandidate(candidateAbility)&&(!isJuliusDelayAbility(candidateAbility,cardId)||!abilityOnly||node(raw.owner).type!=='master'||node(raw.owner).id!=='master.julius'))issue('julius.delay.gateway','Invalid exact Julius delay contract',id);
       if (isTokiomiBurnCandidate(candidateAbility) && !validTokiomiBurnAbility(candidateAbility,cardId))
         issue('effects', 'Invalid exact Tokiomi Burn source or ability', id);
       if (isPublicToolCandidate(candidateAbility) && !publicToolOperation(candidateAbility,cardId))
