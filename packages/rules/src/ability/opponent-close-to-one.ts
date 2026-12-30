@@ -8,6 +8,18 @@ export function selectsAttackToClose(ability: AuthoringAbility | RuleNode | unde
   return nodes(ability?.effects)[0]?.type === OPPONENT_CLOSE_ONE_NON_RESIDUAL_EFFECT;
 }
 
+/** Plan the frozen selection from active non-residual attacks and their protection.
+ * Protected attacks count toward the survivor requirement, but cannot be closed.
+ */
+export function opponentForcedClosePlan(
+  attacks: readonly { id: string; protected: boolean }[], closeOne: boolean,
+): { choiceIds: string[]; closeImmediatelyIds: string[] } {
+  const closable = attacks.filter(attack => !attack.protected).map(attack => attack.id);
+  if (closeOne) return { choiceIds: closable, closeImmediatelyIds: [] };
+  if (attacks.length > closable.length) return { choiceIds: [], closeImmediatelyIds: closable };
+  return { choiceIds: closable.length >= 2 ? closable : [], closeImmediatelyIds: [] };
+}
+
 function isRuleNode(value: unknown): value is RuleNode {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
