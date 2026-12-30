@@ -1,15 +1,17 @@
 import type { CardInstance } from '../schema/card';
-import type { AbilityRuntime } from './types';
+import type { AbilityRuntime, AuthoringAbility, ExecutableCardDefinition } from './types';
 
-// These are the two phase clauses sharing the committed battle-terminal contract.
+// Exact phase declarations with a committed settlement contract.
 // Other phase activations and delayed effects must supply their own semantics.
 export type CommittedPhaseDeclarationId =
   | 'sc-jaguarman-3.pull'
-  | 'rin.ascension.gain-spent-mana';
+  | 'rin.ascension.gain-spent-mana'
+  | 'goddess-smile-win-reward';
 
 const terminalByDeclaration = {
   'sc-jaguarman-3.pull': 'sc-jaguarman-3.battle-end-vp',
   'rin.ascension.gain-spent-mana': 'rin.ascension.remove-after-battle',
+  'goddess-smile-win-reward': 'goddess-smile-win-reward.settle',
 } as const satisfies Record<CommittedPhaseDeclarationId, string>;
 
 export function hasCommittedPhaseDeclarationMarker(
@@ -19,8 +21,8 @@ export function hasCommittedPhaseDeclarationMarker(
 }
 
 /** Raw current-round declaration evidence, not permission to start an ability.
- * Both declarations have the ordinary physical-instance usage key. The Sword's
- * native declaration uses the marker alone; the Claw also consumes the count. */
+ * These declarations have the ordinary physical-instance usage key. The Sword's
+ * native declaration uses the marker alone; the other declarations also require a count. */
 export function readCommittedPhaseDeclaration(
   r: AbilityRuntime, round: number, sourceId: string, declarationId: CommittedPhaseDeclarationId,
 ) {
@@ -34,7 +36,7 @@ export function readCommittedPhaseDeclaration(
   };
 }
 
-/** Ephemeral lazy evidence view for the exact two phase clauses.
+/** Ephemeral lazy evidence view for the exact phase clauses.
  * Read properties at the existing policy barriers, do not retain or persist
  * the view. In particular do not scan plays before the declaration checks.
  * Callers still verify the authored definition, current/retired source policy,
@@ -63,4 +65,39 @@ export function hasOwnedFormalPhaseObligationPlay(
   source: CardInstance, exactFaceUpPlay: () => boolean,
 ): boolean {
   return source.ownerPlayerId === source.controllerPlayerId && exactFaceUpPlay();
+}
+
+// A per-player win/loss result is not the global battle-ended boundary. Only
+// a separately verified declaration and its exact authored settlement enter
+// this contract. In particular the continuous distribution passive is excluded.
+export const STHENO_WIN_DECLARATION = 'goddess-smile-win-reward';
+export const STHENO_WIN_SETTLEMENT = 'goddess-smile-win-reward.settle';
+const STHENO_WIN_CARD = 'servant.stheno.skill.sc-stheno-2';
+
+export function personalResultPhaseContract(
+  authored: ExecutableCardDefinition | undefined, settlement: AuthoringAbility,
+  exact: (left: unknown, right: unknown) => boolean,
+): { declarationId: CommittedPhaseDeclarationId; outcome: 'win' | 'lose' } | undefined {
+  if (settlement.id !== STHENO_WIN_SETTLEMENT || authored?.id !== STHENO_WIN_CARD ||
+      authored.ownerId !== 'servant.stheno' || authored.cardType !== 'servant_skill' ||
+      authored.playKind !== 'attack' || authored.destinationZone !== 'attack_area' ||
+      authored.initialZone !== 'skill') return undefined;
+  const clause = '\u6218\u6597\u9636\u6bb5\uff1a\u82e5\u4f60\u8d62\u5f97\u4e00\u573a\u6218\u6597\uff0c\u83b7\u5f974\u70b9\u6218\u679c';
+  const common = {
+    printedClause: clause, targets: [], cost: [], ruleModifiers: [], creates: [],
+    lifecycle: {}, responseWindow: { order: 'turn_order', passBehavior: 'decline_this_window' },
+    limit: {}, visibility: {}, execution: { mode: 'automatic', allowedOperations: [] },
+  };
+  const declaration = authored.abilities.find(a => a.id === STHENO_WIN_DECLARATION);
+  if (!authored.abilities.some(a => exact(a, settlement)) ||
+      !exact(declaration, { ...common, id: STHENO_WIN_DECLARATION, kind: 'phase_action',
+        activation: { phase: 'combat', opens: 'controller_combat_action_window', requiresSourceState: 'active' },
+        conditions: [], effects: [] }) ||
+      !exact(settlement, { ...common, id: STHENO_WIN_SETTLEMENT, kind: 'forced_trigger',
+        activation: { trigger: 'after_controller_wins_battle', requiresSourceState: 'active' },
+        conditions: [
+          { type: 'source_phase_ability_used_this_round', abilityId: STHENO_WIN_DECLARATION },
+          { type: 'controller_won_battle' },
+        ], effects: [{ type: 'adjust_victory_points', player: 'controller', amount: 4 }] })) return undefined;
+  return { declarationId: STHENO_WIN_DECLARATION, outcome: 'win' };
 }

@@ -368,7 +368,7 @@ import {
 import { copyFreshStateAuthorities } from './fresh-state-authorities';
 import { JUDGMENT_CARD, JUDGMENT_DECLARE, JUDGMENT_SETTLE, isJudgmentAbility, hasJudgmentComparison, currentJudgmentSource, ordinaryJudgmentInvocation, recordJudgmentDeclaration, pendingJudgmentDeclarations, consumeJudgmentDeclaration, judgmentFrozenFields, judgmentTargetFields } from './leonardo-judgment';
 import { hasCommittedPhaseDeclarationMarker, hasOwnedFormalPhaseObligationPlay, readCommittedPhaseObligationEvidence,
-  type CommittedPhaseDeclarationId } from './committed-phase-obligation-evidence';
+  personalResultPhaseContract, STHENO_WIN_SETTLEMENT, type CommittedPhaseDeclarationId } from './committed-phase-obligation-evidence';
 import {
   currentRoundCombatWinAbsent,
   isAcceptedCurrentRoundCombatWinAbsenceCondition,
@@ -7550,7 +7550,10 @@ function canActivate(s: GameState, sourceId: string, a: AuthoringAbility, event?
     if (a.id===ROMULUS_GRANT_ABILITY && !trustedBattleOutcome(s,event,sourceCard.controllerPlayerId,'win')) return false;
     if (a.id===ROMULUS_DISARM_ABILITY && (!event?.playerId || hasRome(s,event.playerId) || event.locationChanged!==true)) return false;
   }
-  const committedPhaseTerminal = !!sourceCard && !!phaseClauseDeclaration(s,sourceCard,a);
+  if (a.id === STHENO_WIN_SETTLEMENT &&
+      runtime(s).usedAbilities[sourceId+':'+a.id] === s.round.roundNumber) return false;
+  const committedPhaseTerminal = !!sourceCard && (!!phaseClauseDeclaration(s,sourceCard,a) ||
+    committedPersonalResultPhaseObligation(s,sourceCard,a,event));
   if (sourceCard && !committedPhaseTerminal && !ordinaryRedSkillSourceEligible(s,sourceCard,a,event)) return false;
   if(isTokiomiBurnCandidate(a)){
     if(!sourceCard||!validTokiomiBurnAbility(a,sourceCard.definitionId))return false;
@@ -7929,8 +7932,10 @@ function drainAmorEliminations(s:GameState):void {
 }
 
 function canActivateWithAvailableValues(s: GameState, sourceId: string, a: AuthoringAbility, event?: AbilityEvent): boolean {
-  const phaseSource = a.id === DEATH_CLAW_VP || a.id === RIN_ASCENSION_REMOVE ? s.cards.find(c=>c.instanceId===sourceId) : undefined;
-  const committedPhaseTerminal = !!phaseSource && committedPhaseClauseTerminal(s,phaseSource,a,event);
+  const phaseSource = a.id === DEATH_CLAW_VP || a.id === RIN_ASCENSION_REMOVE || a.id === STHENO_WIN_SETTLEMENT
+    ? s.cards.find(c=>c.instanceId===sourceId) : undefined;
+  const committedPhaseTerminal = !!phaseSource && (committedPhaseClauseTerminal(s,phaseSource,a,event) ||
+    committedPersonalResultPhaseObligation(s,phaseSource,a,event));
   if(a.id===SAKURA_BLACK_MUD_ABILITY&&!validSakuraBlackMud(s,sourceId,card(s,sourceId).controllerPlayerId,a))return false;
   if(a.id===SAKURA_CORROSION_ABILITY&&!sakuraCorrosionCandidates(s,card(s,sourceId).controllerPlayerId,sourceId,event).length)return false;
   if (a.id === 'sion.s7.independent-battle' || a.id === 'sion.s7.independent-battle.settle') {
@@ -10190,6 +10195,29 @@ function committedPhaseClauseTerminal(s: GameState, source: CardInstance, a: Aut
   return owner.masterCardId === RIN && !!exactMasterAscensionDefinition(s,source) && !!provider &&
     !!r.pack.cards[provider.definitionId]?.abilities.some(isAcceptedMasterAscensionUnlockAbility);
 }
+/** A confirmed personal result obligation is not permission to start a closed
+ * source. Retired sources need the same native physical play and declaration,
+ * and the authoritative processed result for that very player and round. */
+function committedPersonalResultPhaseObligation(s: GameState, source: CardInstance, a: AuthoringAbility,
+    event?: AbilityEvent): boolean {
+  if (a.id !== STHENO_WIN_SETTLEMENT || !event || phase(s) !== 'combat' ||
+      source.zone !== 'skill' || source.generatedBy || source.ownerPlayerId !== source.controllerPlayerId) return false;
+  const r = runtime(s), round = s.round.roundNumber;
+  const closed = r.cardState[source.instanceId];
+  if (closed?.active !== false || closed.faceDown !== false) return false;
+  const authored = r.pack.cards[source.definitionId] as ExecutableCardDefinition | undefined;
+  const contract = personalResultPhaseContract(authored,a,exactRestoreValue);
+  if (!contract || !isRedSkillCard(authored) ||
+      player(s,source.controllerPlayerId).servantCardId !== authored?.ownerId) return false;
+  const evidence = readCommittedPhaseObligationEvidence(r,round,source,contract.declarationId);
+  if (!evidence.declaration.usedThisRound || evidence.declaration.phaseActionCount !== 1 ||
+      evidence.declaration.selectionPending || evidence.settledThisRound || !evidence.playIdentityConsistent) return false;
+  const result = trustedBattleOutcome(s,event,source.controllerPlayerId,contract.outcome);
+  return result?.battlePhaseResolutionId === 'battle-phase:'+round &&
+    doHasProcessedEvent(r.processedEvents,result.resultId) && doHasProcessedEvent(r.processedEvents,event.id) &&
+    hasOwnedFormalPhaseObligationPlay(source,()=>hasCommittedFaceUpAttackPlayFact(s,source));
+}
+
 const OZY_TEMPLE = 'servant.ozymandias.skill.sc-ozymandias-1';
 const OZY_CANNON = 'servant.ozymandias.skill.sc-ozymandias-3';
 const OZY_RETURN_TEMPLE = OZY_CANNON + '.return-temple-after-battle';
@@ -23459,6 +23487,27 @@ function akashaKenpoQuote(s:GameState,sourceId:string,a:AuthoringAbility):{cards
 }
 function executeAbilityMutable(s: GameState, ctx: EffectContext, livePhaseCommand: boolean): void {
   const a = abilityDefinition(s, ctx.sourceCardId, ctx.abilityId);
+  // Consume the existing signed per-instance settlement marker in the same
+  // transaction as the exact printed +4 reward. Preserve normal live-source
+  // eligibility; only the retired-source branch uses the historical proof.
+  if (a.id === STHENO_WIN_SETTLEMENT) {
+    const source = card(s,ctx.sourceCardId), r = runtime(s), round = s.round.roundNumber;
+    const contract = personalResultPhaseContract(
+      r.pack.cards[source.definitionId] as ExecutableCardDefinition | undefined,a,exactRestoreValue);
+    if (contract) {
+      const evidence = readCommittedPhaseObligationEvidence(r,round,source,contract.declarationId);
+      const result = trustedBattleOutcome(s,ctx.event,ctx.controllerId,contract.outcome);
+      if (livePhaseCommand || ctx.controllerId !== source.controllerPlayerId ||
+          result?.battlePhaseResolutionId !== 'battle-phase:'+round ||
+          !doHasProcessedEvent(r.processedEvents,result.resultId) ||
+          !doHasProcessedEvent(r.processedEvents,ctx.event!.id) || evidence.settledThisRound ||
+          !evidence.declaration.usedThisRound || evidence.declaration.phaseActionCount !== 1 ||
+          evidence.declaration.selectionPending || !canActivate(s,ctx.sourceCardId,a,ctx.event)) return;
+      r.usedAbilities[source.instanceId+':'+a.id] = round;
+      finishCommittedAbility(s,ctx,a);
+      return;
+    }
+  }
   if(a.id===COPY_PRINTED_PROFILE_ABILITY){
     if(livePhaseCommand)reject('illegal_action','Copied printed profile is a committed play choice');
     stageCopiedPrintedProfile(s,ctx);
