@@ -1059,6 +1059,8 @@ OPPONENT_CARD_ZONE_PROTECTION,
   'replace_phase_abilities', 'schedule_at_player_action_end',
   'play_card_group',
   'merge_current_location_with_moon', 'localize_moon_event_until_battle_end', 'resolve_slot_discards', 'exchange_local_moon_events', 'repeat_committed_attack_ability', 'exchange_if_higher_current_power', 'allow_own_action_abilities_in_combat', 'departure_attack_or_defeat', 'penalize_effect_defeat', 'remember_attack_at_power_settlement', 'choose_baji_jin', 'activate_baji_until_defeat', 'toggle_baji_or_expire_peak', 'arm_ceil_half_power_defeat', 'cap_battle_attacks', 'each_player_preserves_attack', 'zero_unmatched_basic_attribute_attacks', 'play_shown_matching_basics_then_close', 'reveal_hands', 'play_revealed_card', 'close_active_controlled_card', 'schedule_round_bonus',
+  'controller_vp_at_least', 'karna_spend_vp_for_mana_and_power', 'karna_zero_opponent_basic_attacks', 'karna_arm_losers_next_round_defeat',
+  'elizabeth_has_volume', 'elizabeth_in_contested_battle', 'elizabeth_adjust_volume', 'elizabeth_stage_total_power', 'elizabeth_heavenly_voice', 'elizabeth_iron_maiden_settle',
   'controller_alone_at_battlefield', 'claim_and_discard_location_events', 'any_enabled_location',
   'skill_zone_mana_at_least', 'played_with_basic_attack', 'draw_cards', 'play_selected_cards', 'base_power_at_most',
   PARTICIPANT_DISPUTE_EFFECT,DRAW_BONUS,SHIFT_REFILL,LIVE_PUBLIC_HAND,'reveal_information', 'set_zone_visibility', 'look_at_deck_top', 'move_card', 'move_all_remaining', AMAKUSA_BORROW_EFFECT,
@@ -2600,7 +2602,7 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
         !(abilityId && boundVariables.get(abilityId)?.includes(str(n.var ?? n.name)))) {
         issue(`${path}.var`, `Unbound server metric or variable: ${str(n.var ?? n.name)}`, abilityId);
       }
-      if (n.formulaRef === 'card.currentManaCost') {
+      if (n.formulaRef === 'card.currentManaCost' || n.formulaRef === 'karna.engagedOpponentCount') {
         const index = /^cost\[(\d+)\]\.amount$/.exec(path);
         const declaration = nodes(raw.abilities).find(ability => ability.id === abilityId);
         if (!index || !declaration || nodes(declaration.cost)[Number(index[1])]?.type !== 'pay_mana' || Object.keys(n).length !== 1) {
@@ -3394,7 +3396,7 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
           ((acceptedCardCloseForbid || alteraProtection) && m.rule === 'card_close') ||
           (acceptedFaceUpPlayLimit && m.rule === 'face_up_cards_per_round') ||
           (acceptedCardPlayPhase && m.rule === 'card.playPhase');
-        if ((!operationSupported && !isNeutralEventBase) || (!ruleSupported && !isSameLocationAbilityImmunity(m) && m.rule!==ARTHUR_REVEAL_FORBID && m.rule!==SABER_HIDDEN_COST && m.rule!==ROBIN_BOW_HIDDEN_COST)) issue('ruleModifiers', 'Unmapped rule or operation', id);
+        if ((!operationSupported && !isNeutralEventBase) || (!ruleSupported && !isSameLocationAbilityImmunity(m) && m.rule!==ARTHUR_REVEAL_FORBID && m.rule!==SABER_HIDDEN_COST && m.rule!==ROBIN_BOW_HIDDEN_COST && m.rule!=='karna.forbid_other_noble_phantasm' && m.rule!=='elizabeth.torture_cost_discount')) issue('ruleModifiers', 'Unmapped rule or operation', id);
         if (m.rule === 'skill_use' && acceptedSkillUseForbid === undefined) issue('ruleModifiers', 'Unsupported skill-use forbid selector shape', id);
         if (m.rule === 'card_close' && !acceptedCardCloseForbid && !alteraProtection) issue('ruleModifiers', 'Unsupported card-close forbid selector shape', id);
         if (m.rule === 'face_up_cards_per_round' && !acceptedFaceUpPlayLimit) issue('ruleModifiers', 'Unsupported face-up cards-per-round selector shape', id);

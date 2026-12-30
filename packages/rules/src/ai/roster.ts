@@ -573,4 +573,10 @@ export const timingById: Readonly<Partial<Record<string,Timing>>> = {
   'servant.xiangyu.skill.sc-xiangyu-1': 'entry',
   'servant.xiangyu.skill.sc-xiangyu-2': 'setup',
   'servant.xiangyu.skill.sc-xiangyu-3': 'setup',
+  'servant.karna.skill.sc-karna-1': 'burst',
+  'servant.karna.skill.sc-karna-2': 'counter',
+  'servant.karna.skill.sc-karna-3': 'burst',
+  'servant.elizabeth.skill.sc-elizabeth-1': 'burst',
+  'servant.elizabeth.skill.sc-elizabeth-2': 'crowd',
+  'servant.elizabeth.skill.sc-elizabeth-3': 'counter',
 };

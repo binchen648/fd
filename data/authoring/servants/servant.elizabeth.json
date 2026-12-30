@@ -1,0 +1,442 @@
+{
+  "schemaVersion": "fd-card-authoring-v1",
+  "archiveType": "servant_skill_card_archive",
+  "id": "servant.elizabeth",
+  "name": "伊丽莎白·巴托里",
+  "class": "Lancer",
+  "sourcePolicy": {
+    "priority": [
+      "original_card_image",
+      "chm_association",
+      "final_rules",
+      "ocr_draft"
+    ]
+  },
+  "publicInformation": {
+    "htmPath": "chm-extract/伊丽莎白·巴托里.htm",
+    "overviewImage": "apps/client/public/assets/fd/real/production-servants/servant.elizabeth.png"
+  },
+  "cards": [
+    {
+      "id": "servant.elizabeth.skill.sc-elizabeth-1",
+      "aliases": [
+        "sc_elizabeth_1"
+      ],
+      "legacyId": "sc_elizabeth_1",
+      "name": "恰赫季斯之夜",
+      "cardType": "servant_skill",
+      "owner": {
+        "type": "servant",
+        "id": "servant.elizabeth"
+      },
+      "printedText": "【真名解放】\n若你战败，失去3枚【音量】。\n战斗阶段：获得你【音量】标记3倍的合计威力（至多15）。",
+      "cardFace": {
+        "typeLabel": "宝具",
+        "attributes": [
+          "宝具"
+        ],
+        "cost": 5,
+        "basePower": 1
+      },
+      "playTiming": {
+        "phase": "action",
+        "window": "controller_play_card_window"
+      },
+      "playRequirements": [
+        {
+          "type": "skill_zone_mana_at_least",
+          "value": 8
+        }
+      ],
+      "abilities": [
+        {
+          "id": "sc-elizabeth-1.true-name-release",
+          "kind": "declaration_reveal",
+          "printedClause": "【真名解放】",
+          "activation": {
+            "trigger": "on_use_declared",
+            "requiresSourceState": "active"
+          },
+          "effects": [
+            {
+              "type": "reveal_information",
+              "subject": "controller.servant",
+              "scope": "servant_package"
+            }
+          ],
+          "execution": {
+            "mode": "automatic"
+          }
+        },
+        {
+          "id": "sc-elizabeth-1.loss-volume-penalty",
+          "kind": "forced_trigger",
+          "printedClause": "若你战败，失去3枚【音量】。",
+          "activation": {
+            "trigger": "after_controller_loses_battle",
+            "requiresSourceState": "active"
+          },
+          "conditions": [],
+          "targets": [],
+          "cost": [],
+          "effects": [
+            {
+              "type": "elizabeth_adjust_volume",
+              "amount": -3
+            }
+          ],
+          "ruleModifiers": [],
+          "creates": [],
+          "lifecycle": {},
+          "responseWindow": {},
+          "limit": {},
+          "visibility": {},
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        },
+        {
+          "id": "sc-elizabeth-1.stage-power",
+          "kind": "phase_action",
+          "printedClause": "战斗阶段：获得你【音量】标记3倍的合计威力（至多15）。",
+          "activation": {
+            "phase": "combat",
+            "opens": "controller_combat_action_window",
+            "requiresSourceState": "active"
+          },
+          "conditions": [],
+          "targets": [],
+          "cost": [],
+          "effects": [
+            {
+              "type": "elizabeth_stage_total_power"
+            }
+          ],
+          "ruleModifiers": [],
+          "creates": [],
+          "lifecycle": {},
+          "responseWindow": {},
+          "limit": {
+            "type": "per_round",
+            "uses": 1,
+            "scope": "this_card"
+          },
+          "visibility": {},
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        }
+      ],
+      "source": {
+        "htmPath": "chm-extract/伊丽莎白·巴托里.htm",
+        "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.elizabeth.skill.sc-elizabeth-1.png",
+        "reviewedAgainstImage": true
+      }
+    },
+    {
+      "id": "servant.elizabeth.skill.sc-elizabeth-2",
+      "aliases": [
+        "sc_elizabeth_2"
+      ],
+      "legacyId": "sc_elizabeth_2",
+      "name": "龙鸣雷声",
+      "cardType": "servant_skill",
+      "owner": {
+        "type": "servant",
+        "id": "servant.elizabeth"
+      },
+      "printedText": "【真名解放】\n被动：战斗阶段结束后，若你未参与争夺战，失去1枚【音量】标记。\n“天籁之音”-战斗阶段：你的战斗中每有一名对手，你便获得1枚【音量】标记。此牌获得你【音量】标记数的威力。",
+      "cardFace": {
+        "typeLabel": "魔术",
+        "attributes": [
+          "魔术"
+        ],
+        "cost": 3,
+        "basePower": 3
+      },
+      "playTiming": {
+        "phase": "action",
+        "window": "controller_play_card_window"
+      },
+      "playRequirements": [
+        {
+          "type": "skill_zone_mana_at_least",
+          "value": 8
+        }
+      ],
+      "abilities": [
+        {
+          "id": "sc-elizabeth-2.true-name-release",
+          "kind": "declaration_reveal",
+          "printedClause": "【真名解放】",
+          "activation": {
+            "trigger": "on_use_declared",
+            "requiresSourceState": "active"
+          },
+          "effects": [
+            {
+              "type": "reveal_information",
+              "subject": "controller.servant",
+              "scope": "servant_package"
+            }
+          ],
+          "execution": {
+            "mode": "automatic"
+          }
+        },
+        {
+          "id": "sc-elizabeth-2.volume-decay",
+          "kind": "forced_trigger",
+          "printedClause": "被动：战斗阶段结束后，若你未参与争夺战，失去1枚【音量】标记。",
+          "sourceEligibility": {
+            "kind": "native_skill_or_active"
+          },
+          "activation": {
+            "trigger": "after_battle_ended"
+          },
+          "conditions": [
+            {
+              "type": "elizabeth_in_contested_battle",
+              "negated": true
+            },
+            {
+              "type": "elizabeth_has_volume"
+            }
+          ],
+          "targets": [],
+          "cost": [],
+          "effects": [
+            {
+              "type": "elizabeth_adjust_volume",
+              "amount": -1
+            }
+          ],
+          "ruleModifiers": [],
+          "creates": [],
+          "lifecycle": {},
+          "responseWindow": {},
+          "limit": {},
+          "visibility": {},
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        },
+        {
+          "id": "sc-elizabeth-2.heavenly-voice",
+          "kind": "phase_action",
+          "printedClause": "“天籁之音”-战斗阶段：你的战斗中每有一名对手，你便获得1枚【音量】标记。此牌获得你【音量】标记数的威力。",
+          "activation": {
+            "phase": "combat",
+            "opens": "controller_combat_action_window",
+            "requiresSourceState": "active"
+          },
+          "conditions": [],
+          "targets": [],
+          "cost": [],
+          "effects": [
+            {
+              "type": "elizabeth_heavenly_voice"
+            }
+          ],
+          "ruleModifiers": [],
+          "creates": [],
+          "lifecycle": {},
+          "responseWindow": {},
+          "limit": {
+            "type": "per_round",
+            "uses": 1,
+            "scope": "this_card"
+          },
+          "visibility": {},
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        }
+      ],
+      "source": {
+        "htmPath": "chm-extract/伊丽莎白·巴托里.htm",
+        "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.elizabeth.skill.sc-elizabeth-2.png",
+        "reviewedAgainstImage": true
+      }
+    },
+    {
+      "id": "servant.elizabeth.skill.sc-elizabeth-3",
+      "aliases": [
+        "sc_elizabeth_3"
+      ],
+      "legacyId": "sc_elizabeth_3",
+      "name": "拷问技术",
+      "cardType": "servant_skill",
+      "owner": {
+        "type": "servant",
+        "id": "servant.elizabeth"
+      },
+      "printedText": "嗜虐的魅力-若你与战果低于你的对手位于同一战场，此牌-2魔力消耗。\n铁处女-战斗阶段：若你获胜，你战斗中战果最低的所有败者失去2点战果。若其中包含战果排名倒数第一的，你再获得2点战果。",
+      "cardFace": {
+        "typeLabel": "力量",
+        "attributes": [
+          "力量"
+        ],
+        "cost": 4,
+        "basePower": 7
+      },
+      "playTiming": {
+        "phase": "action",
+        "window": "controller_play_card_window"
+      },
+      "playRequirements": [
+        {
+          "type": "skill_zone_mana_at_least",
+          "value": 8
+        }
+      ],
+      "abilities": [
+        {
+          "id": "sc-elizabeth-3.sadistic-charisma",
+          "kind": "passive",
+          "printedClause": "嗜虐的魅力-若你与战果低于你的对手位于同一战场，此牌-2魔力消耗。",
+          "activation": {
+            "trigger": "while_active"
+          },
+          "conditions": [],
+          "targets": [],
+          "cost": [],
+          "effects": [],
+          "ruleModifiers": [
+            {
+              "id": "elizabeth_torture_cost_discount",
+              "type": "card_cost_modifier",
+              "rule": "elizabeth.torture_cost_discount",
+              "operation": "add",
+              "value": -2,
+              "scope": {
+                "object": "this_card"
+              }
+            }
+          ],
+          "creates": [],
+          "lifecycle": {
+            "duration": "while_active"
+          },
+          "responseWindow": {},
+          "limit": {},
+          "visibility": {},
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        },
+        {
+          "id": "sc-elizabeth-3.iron-maiden",
+          "kind": "phase_action",
+          "printedClause": "铁处女-战斗阶段：若你获胜，你战斗中战果最低的所有败者失去2点战果。若其中包含战果排名倒数第一的，你再获得2点战果。",
+          "activation": {
+            "phase": "combat",
+            "opens": "controller_combat_action_window",
+            "requiresSourceState": "active"
+          },
+          "conditions": [],
+          "targets": [],
+          "cost": [],
+          "effects": [],
+          "ruleModifiers": [],
+          "creates": [],
+          "lifecycle": {},
+          "responseWindow": {},
+          "limit": {
+            "type": "per_round",
+            "uses": 1,
+            "scope": "this_card"
+          },
+          "visibility": {},
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        },
+        {
+          "id": "sc-elizabeth-3.iron-maiden.settle",
+          "kind": "forced_trigger",
+          "printedClause": "铁处女-战斗阶段：若你获胜，你战斗中战果最低的所有败者失去2点战果。若其中包含战果排名倒数第一的，你再获得2点战果。",
+          "activation": {
+            "trigger": "after_controller_wins_battle",
+            "requiresSourceState": "active"
+          },
+          "conditions": [
+            {
+              "type": "source_phase_ability_used_this_round",
+              "abilityId": "sc-elizabeth-3.iron-maiden"
+            },
+            {
+              "type": "controller_won_battle"
+            }
+          ],
+          "targets": [],
+          "cost": [],
+          "effects": [
+            {
+              "type": "elizabeth_iron_maiden_settle"
+            }
+          ],
+          "ruleModifiers": [],
+          "creates": [],
+          "lifecycle": {},
+          "responseWindow": {},
+          "limit": {},
+          "visibility": {},
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        }
+      ],
+      "source": {
+        "htmPath": "chm-extract/伊丽莎白·巴托里.htm",
+        "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.elizabeth.skill.sc-elizabeth-3.png",
+        "reviewedAgainstImage": true
+      }
+    }
+  ],
+  "deck": [
+    {
+      "cardId": "card.cardb1",
+      "count": 1
+    },
+    {
+      "cardId": "card.cardb2",
+      "count": 1
+    },
+    {
+      "cardId": "card.cardb3",
+      "count": 2
+    },
+    {
+      "cardId": "card.cardq1",
+      "count": 1
+    },
+    {
+      "cardId": "card.cardq2",
+      "count": 1
+    },
+    {
+      "cardId": "card.cardq3",
+      "count": 2
+    },
+    {
+      "cardId": "card.carda1",
+      "count": 1
+    },
+    {
+      "cardId": "card.carda2",
+      "count": 1
+    },
+    {
+      "cardId": "card.cardluck",
+      "count": 2
+    }
+  ]
+}
