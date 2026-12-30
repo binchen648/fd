@@ -17494,6 +17494,7 @@ export function isDeferredAbilityRuntimeProvenanceValidForRestore(s: GameState):
     const r = runtime(s);
     if(r.responseWindows.some(w=>w.opens===BLUE_MAGIC_REWARD&&!blueMagicWindowValid(s,w,false))) return false;
     if (r.responseWindows.some(w => w.opens === ARJUNA_PROPHECY_WINDOW && !validArjunaProphecyWindow(s, w, false, undefined, unmodifiedPrintedAttackRank))) return false;
+    if (!validArjunaDeferredProphecyEvents(s)) return false;
     if(r.responseWindows.some(w=>w.opens===WHITEOUT_RESPONSE&&!whiteoutWindowSource(s,w))) return false;
     if(r.responseWindows.some(w=>(w.opens===CORE_RETAIN||w.opens===LAST_REWARD||w.opens===ANGEL_GRANT)&&!eventWinnerWindowValid(s,w)))return false;
     if (!validFouTuningForRestore(s) || !validFouRescueHistory(s)) return false;
@@ -25277,6 +25278,35 @@ function enqueueArjunaProphecyWindows(s: GameState, event: AbilityEvent): void {
       order: 'turn_order',
     });
   }
+}
+
+function validArjunaDeferredProphecyEvents(s: GameState): boolean {
+  const deferred = (s as unknown as { modeState?: Record<string, unknown> }).modeState?.arjunaDeferredProphecyEvents;
+  if (deferred === undefined) return true;
+  if (!Array.isArray(deferred)) return false;
+  if (deferred.length === 0) return true;
+  const r = runtime(s);
+  if (r.preventEffects || !r.pendingDecision || s.round.activePhase !== 'action') return false;
+  const seen = new Set<string>();
+  for (const item of deferred) {
+    if (!item || typeof item !== 'object') return false;
+    const ev = item as AbilityEvent;
+    if (ev.type !== 'on_card_played' || typeof ev.id !== 'string' || !ev.id || typeof ev.playerId !== 'string' || typeof ev.sourceCardId !== 'string') {
+      return false;
+    }
+    if (seen.has(ev.id)) return false;
+    seen.add(ev.id);
+    if (!doHasProcessedEvent(r.processedEvents, ev.id)) return false;
+    if (!liveBazettPlayedAttack(s, ev)) return false;
+    const played = s.cards.find(c => c.instanceId === ev.sourceCardId);
+    if (!played || unmodifiedPrintedAttackRank(s, played) !== undefined) return false;
+    if (r.pendingDecision.context.sourceCardId !== ev.sourceCardId && r.pendingDecision.controllerId !== ev.playerId) return false;
+    const hasArmedOpponent = s.players.some(
+      owner => owner.id !== ev.playerId && owner.status === 'active' && isArjunaProphecyArmed(s, `${owner.id}-${ARJUNA_S2}`, owner.id),
+    );
+    if (!hasArmedOpponent) return false;
+  }
+  return true;
 }
 
 function drainArjunaDeferredProphecy(s: GameState): void {

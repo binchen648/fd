@@ -23,7 +23,8 @@ import {
   validArjunaProphecyWindow,
 } from '../../src/ability/arjuna-abilities';
 import { hasEffectDefeat } from '../../src/ability/effect-defeat';
-import { advanceAbilityPhase, getLegalActions, initializeActionTurns, processAbilityEvent, unmodifiedPrintedAttackRank } from '../../src/ability/interpreter';
+import { advanceAbilityPhase, dispatchAbilityCommand, getLegalActions, initializeActionTurns, isDeferredAbilityRuntimeProvenanceValidForRestore, processAbilityEvent, unmodifiedPrintedAttackRank } from '../../src/ability/interpreter';
+import { modeState } from '../../src/ability/round-ledgers';
 import { loadAuthoringJson } from '../../src/ability/loader';
 import { createMatchSession, restoreMatchSession } from '../../src/match-session';
 import { finishOpening, humans } from '../acceptance/seven-roster-test-helpers';
@@ -704,7 +705,7 @@ describe('Arjuna (Archer) native production admission', () => {
       cardFace: { typeLabel: '特殊', attributes: ['特殊'], cost: 0, basePower: { formulaRef: 'card.storedValue', id: 'test_x' } },
       playTiming: { phase: 'action', window: 'controller_play_card_window' },
       playRequirements: [],
-      abilities: [{ id: 'init_x', activation: { kind: 'triggered', trigger: 'on_play' }, effects: [{ type: 'store_card_value', id: 'test_x', value: 4 }], ruleModifiers: [] }],
+      abilities: [{ id: 'init_x', kind: 'triggered', execution: { mode: 'automatic' }, lifecycle: { duration: 'instant' }, activation: { kind: 'triggered', trigger: 'on_play' }, conditions: [], cost: [], targets: [], effects: [{ type: 'store_card_value', id: 'test_x', value: 4 }], creates: [], ruleModifiers: [] }],
       playKind: 'attack',
       destinationZone: 'attack_area',
       initialZone: 'skill',
@@ -715,17 +716,43 @@ describe('Arjuna (Archer) native production admission', () => {
     s.abilityRuntime!.cardState[xCardId] = { active: true, faceDown: false, playedRound: 1, playedAtSequence: 99 };
     (s.abilityRuntime!.attackPlayFacts ??= []).push({ instanceId: xCardId, definitionId: xDefId, playerId: p2.id, round: 1, faceDown: false });
 
-    // 1) Uninitialized X (values.test_x missing) -> Prophecy Shot MUST NOT open prematurely!
+    // 1) Uninitialized X while an on-play pendingDecision is active -> Prophecy Shot MUST NOT open prematurely,
+    //    defers into modeState.arjunaDeferredProphecyEvents, passes restore provenance, rejects tampered entries,
+    //    and drains into ARJUNA_PROPHECY_WINDOW once X settles and pendingDecision clears!
     const playedEntry = [{ instanceId: xCardId, controllerId: p2.id, cardType: 'servant_skill', faceDown: false }];
+    s.round.activePhase = 'action';
+    s.abilityRuntime!.pendingDecision = {
+      id: 'x-init-dec',
+      controllerId: p2.id,
+      target: { id: 'x_pick', type: 'choice', selection: 'choose', count: { min: 1, max: 1 }, options: [{ id: '4' }] },
+      candidates: ['4'],
+      min: 1,
+      max: 1,
+      context: { sourceCardId: xCardId, abilityId: 'init_x', controllerId: p2.id, selections: {} },
+      remainingEffects: [{ type: 'store_card_value', id: 'test_x', value: 4 }],
+    };
     processAbilityEvent(s, { id: 'x-play-uninit', type: 'on_card_played', playerId: p2.id, sourceCardId: xCardId, playedCards: playedEntry });
     expect(s.abilityRuntime!.responseWindows.some(w => w.opens === ARJUNA_PROPHECY_WINDOW)).toBe(false);
-
-    // 2) Determined X = 4 (matching Arjuna hand printed power sum = 4) -> Prophecy Shot opens!
-    s.abilityRuntime!.cardState[xCardId]!.values = { test_x: 4 };
-    processAbilityEvent(s, { id: 'x-play-ready', type: 'on_card_played', playerId: p2.id, sourceCardId: xCardId, playedCards: playedEntry });
+    const deferredList = modeState(s).arjunaDeferredProphecyEvents as unknown[];
+    expect(Array.isArray(deferredList) && deferredList.length === 1).toBe(true);
+    expect(isDeferredAbilityRuntimeProvenanceValidForRestore(s)).toBe(true);
+    // Tamper negative: forged deferred event not in processedEvents must fail restore provenance!
+    modeState(s).arjunaDeferredProphecyEvents = [
+      { id: 'forged-unprocessed-event', type: 'on_card_played', playerId: p2.id, sourceCardId: xCardId, playedCards: playedEntry },
+    ];
+    expect(isDeferredAbilityRuntimeProvenanceValidForRestore(s)).toBe(false);
+    // Restore valid deferred entry, then resolve real choose_target to settle X = 4 and clear pendingDecision:
+    modeState(s).arjunaDeferredProphecyEvents = deferredList;
+    const drainedRes = dispatchAbilityCommand(s, p2.id, { type: 'choose_target', decisionId: 'x-init-dec', selectedIds: ['4'] });
+    expect(drainedRes.ok, JSON.stringify(drainedRes.rejection)).toBe(true);
     const xWin = s.abilityRuntime!.responseWindows.find(w => w.opens === ARJUNA_PROPHECY_WINDOW);
     expect(xWin).toBeDefined();
     expect(validArjunaProphecyWindow(s, xWin!, true, undefined, unmodifiedPrintedAttackRank)).toBe(true);
+    expect((modeState(s).arjunaDeferredProphecyEvents as unknown[] | undefined)?.length ?? 0).toBe(0);
+    // Lingering deferred entry after X settled and pendingDecision cleared must also fail restore provenance:
+    modeState(s).arjunaDeferredProphecyEvents = deferredList;
+    expect(isDeferredAbilityRuntimeProvenanceValidForRestore(s)).toBe(false);
+    delete modeState(s).arjunaDeferredProphecyEvents;
     s.abilityRuntime!.responseWindows = [];
 
     // 3) Owner Ruling A5: S3 Judgment closes BOTH Arjuna's Luck AND same-battlefield p2's Luck, while leaving off-battlefield p3's Luck active
