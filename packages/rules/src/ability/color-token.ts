@@ -233,6 +233,18 @@ export function refreshDerivedCardPlayForbids(
         rule: 'situation_play_forbid',
       }))
     : [];
+  for (const extraId of state.extraActiveSituationCardIds ?? []) {
+    const extraSit = situationById.get(extraId);
+    if (!extraSit?.forbidAttributes?.length) continue;
+    for (const attribute of extraSit.forbidAttributes) {
+      situationForbids.push({
+        sourceId: extraSit.id,
+        sourceType: 'situation',
+        attribute,
+        rule: 'situation_play_forbid',
+      });
+    }
+  }
 
   const packCatalog = state.abilityRuntime?.pack.eventCatalog;
   const eventForbids: Array<Record<string, unknown>> = [];

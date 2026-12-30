@@ -150,6 +150,20 @@ describe('production servant art identity', () => {
     }
   });
 
+  it('binds the Ashwatthama overview and each skill to its reviewed original image', () => {
+    const hashes: Record<string, string> = {
+      'servant.ashwatthama': '36234cbfdf3f238d01740d9e6f3a2a0d6d8a2c7d89a70e9bd2862d80e958ee94',
+      'servant.ashwatthama.skill.sc-ashwatthama-1': 'cdac727f26fef4ee0ba3559aac8a6b4c6826322a0e687f0c12d1e13ae6ce278a',
+      'servant.ashwatthama.skill.sc-ashwatthama-2': '6413e0a9da2630a34a75821ea6e0110613cfa42f0eea6abf67cc415bd85a1426',
+      'servant.ashwatthama.skill.sc-ashwatthama-3': 'b01b93a3504abac4be4d1ee55b369778b588eb73f21616b11a7f65749c4bfcc2',
+    };
+    for (const [definitionId, digest] of Object.entries(hashes)) {
+      const url = definitionId === 'servant.ashwatthama' ? resolveEntityImageUrl('servant', definitionId) : resolveCardImageUrl({ definitionId });
+      expect(url, definitionId).toBe(`/assets/fd/real/production-servants/${definitionId}.png`);
+      expect(createHash('sha256').update(readFileSync(resolve(__dirname, '../../public', '.' + url))).digest('hex'), definitionId).toBe(digest);
+    }
+  });
+
   it('binds every production servant and card to dedicated PNG art', () => {
     const approvedServantIds = [...packManifest.servantFiles, ...(packManifest.authoringServantFiles ?? [])]
       .map((file: string) => JSON.parse(readFileSync(resolve(__dirname, '../../../..', file), 'utf8')).id as string);

@@ -236,6 +236,9 @@ export interface GameState {
   burnedSituationCardIds?: string[];
   currentSituationCardId?: string;
   currentSituationModifiers?: CombatModifierRule[];
+  /** Additional active situation cards activated this round (e.g. Ashwatthama S2). */
+  extraActiveSituationCardIds?: string[];
+  extraSituationModifiers?: CombatModifierRule[];
   /** Current-round Hokusai 【颜色】 token attribute override on the active situation card. */
   currentSituationColorToken?: string;
   eventPlacements: EventPlacementState[];
