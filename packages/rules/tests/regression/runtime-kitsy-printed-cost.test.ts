@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { createPostOpeningSession, humans, referenceSevenServants } from '../acceptance/seven-roster-test-helpers';
+import { createPostOpeningSession, humans } from '../acceptance/seven-roster-test-helpers';
 import { cardManaCost, initializeActionTurns } from '../../src/ability/interpreter';
 import { refreshDerivedCardPlayForbids } from '../../src/ability/color-token';
 import { situationById } from '../../src/core/match-situations';
@@ -13,12 +13,19 @@ const REMOTE = 'basic.preparation';
 
 function fixture(illya: boolean, mana: number, ids: string[], field = 'miyama_town' as const) {
   const master = illya ? ILIYA : 'master.kayneth';
-  const m = createPostOpeningSession({
-    seed: 72, preserveRosterOrder: true, randomizeInitialSeats: false,
-    humanPlayerIds: humans,
-    startingMasterIds: [master, 'master.sieg', 'master.araya', 'master.amakusa', 'master.bazett', 'master.kiritsugu', 'master.gatou'],
-    startingServantIds: [MEDUSA, ...referenceSevenServants.slice(0, 6)],
-  });
+  const m = illya
+    ? createPostOpeningSession({
+        seed: 72, preserveRosterOrder: true, randomizeInitialSeats: false,
+        humanPlayerIds: humans,
+        startingMasterIds: ['master.iliya', 'master.sieg', 'master.araya', 'master.amakusa', 'master.bazett', 'master.kiritsugu', 'master.gatou'],
+        startingServantIds: ['servant.medusa', 'servant.artoriac', 'servant.drake', 'servant.achilles', 'servant.artoria-alt', 'servant.ereshkigal', 'servant.tomoe'],
+      })
+    : createPostOpeningSession({
+        seed: 72, preserveRosterOrder: true, randomizeInitialSeats: false,
+        humanPlayerIds: humans,
+        startingMasterIds: ['master.kayneth', 'master.sieg', 'master.araya', 'master.amakusa', 'master.bazett', 'master.kiritsugu', 'master.gatou'],
+        startingServantIds: ['servant.medusa', 'servant.artoriac', 'servant.drake', 'servant.achilles', 'servant.artoria-alt', 'servant.ereshkigal', 'servant.tomoe'],
+      });
   const s = m.state, p = s.players[0]!, r = s.abilityRuntime!;
   expect(p).toMatchObject({masterCardId: master, servantCardId: MEDUSA});
   for (const other of s.players) other.locationId = other.id === p.id ? field : 'shinto';
