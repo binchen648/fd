@@ -22,6 +22,10 @@ vi.mock('../../../../data/generated/fd-playtest-v1.content-library.json', async 
         printedText:source.printedText,cardFace:{attributes:[]},playTiming:{mode:'ability_only'},playRequirements:[],
         abilities:[{id:'julius.stealth',kind:'passive',printedClause:clause,activation:{trigger:'while_active'},effects:[],execution:{mode:'automatic'}}],
         verification:{implementationStatus:'complete'}},
+        {id:master.id+'.skill.s1a',name:'Rapid Aging',cardType:'master_skill',owner:{type:'master',id:master.id},
+        printedText:source.printedText.split(String.fromCharCode(10))[1],cardFace:{attributes:[]},playTiming:{mode:'ability_only'},playRequirements:[],
+        abilities:[{id:'julius.rapid-aging',kind:'forced_trigger',printedClause:source.printedText.split(String.fromCharCode(10))[1],activation:{trigger:'round_end'},targets:[{id:'julius-aging-mode',type:'choice',options:[{id:'julius-aging-remove',label:'移除弃牌堆两张牌'},{id:'julius-aging-random',label:'随机弃置一张手牌'}],count:{min:1,max:1}},{id:'julius-aging-discard',type:'card_instance',scope:{zone:'discard',owner:'controller',controller:'self'},count:{min:2,max:2}}],effects:[{type:'julius_rapid_aging'}],
+        execution:{mode:'automatic',allowedOperations:[]}}],verification:{implementationStatus:'complete'}},
         {id:master.id+'.skill.ascension',name:'Black Scorpion',cardType:'master_skill',owner:{type:'master',id:master.id},
         printedText:JSON.parse(readFileSync('data/packs/fd-playtest-v1/cards/masters/julius-harwey.json','utf8'))[2].printedText,
         cardFace:{attributes:[]},playTiming:{mode:'ability_only'},playRequirements:[],initialPlacement:'outside_game',ascensionSkill:true,
@@ -39,7 +43,7 @@ vi.mock('../../../../data/generated/fd-playtest-v1.content-library.json', async 
   return {default:JSON.parse(output)};
 });
 import { createMatchSession, restoreMatchSession } from '../../src/match-session';
-import { advanceAbilityPhase, initializeActionTurns } from '../../src/ability/interpreter';
+import { advanceAbilityPhase, initializeActionTurns, processAbilityEvent } from '../../src/ability/interpreter';
 import { finishOpening, humans } from '../acceptance/seven-roster-test-helpers';
 const JULIUS='master.julius';
 it('native candidate cannot deploy at advance; own action entry must offer a real battlefield deployment',()=>{
@@ -214,4 +218,65 @@ it('real Black Scorpion action delay pays exactly two mana once, allows normal o
   expect(deployed.ok,JSON.stringify(deployed.rejection)).toBe(true);
   expect(p().locationId).toBe('miyama_town');
   expect(room.legalDeploymentActions('p1')).toEqual([]);
+});
+function agingSetup(){
+  const room=createMatchSession({seed:17,manualAiSteps:true,preserveRosterOrder:true,randomizeInitialSeats:false,humanPlayerIds:humans,
+    startingMasterIds:[JULIUS,'master.shinji','master.kiritsugu','master.maiya','master.gatou','master.irisviel','master.olga-marie'],
+    startingServantIds:['servant.artoriac','servant.drake','servant.achilles','servant.artoria-alt','servant.ereshkigal','servant.tomoe','servant.kintoki']});
+  finishOpening(room);
+  return room;
+}
+it('Rapid Aging at real round-end offers both legal branches and removes exactly the chosen two own discard cards',()=>{
+  let room=agingSetup();
+  const s=room.state;
+  // Bounded hand/discard inventory from the genuine native deck, not a
+  // fabricated target/card definition. The round-end trigger is real.
+  const own=s.cards.filter(c=>c.ownerPlayerId==='p1'&&c.zone==='deck').slice(0,2);
+  expect(own).toHaveLength(2);own.forEach(c=>{c.zone='discard';c.visibility={scope:'public'};});
+  const hand=s.cards.filter(c=>c.ownerPlayerId==='p1'&&c.zone==='hand').map(c=>c.instanceId);
+  expect(hand.length).toBeGreaterThan(0);
+  advanceAbilityPhase(s,'round_end',s.round.roundNumber);
+  const d=s.abilityRuntime!.pendingDecision!;
+  expect(d?.controllerId).toBe('p1');
+  expect(d.candidates.slice().sort()).toEqual(['julius-aging-random','julius-aging-remove']);
+  expect(room.getPlayerView('p2').legalActions.some(a=>a.type==='choose_target')).toBe(false);
+  room=restoreMatchSession(JSON.parse(JSON.stringify(room.serializeSession())));
+  expect(room.dispatchPlayerAction('p1',{type:'choose_target',decisionId:d.id,selectedIds:['julius-aging-remove']}).ok).toBe(true);
+  const pick=room.state.abilityRuntime!.pendingDecision!;
+  expect(pick.candidates.slice().sort()).toEqual(own.map(c=>c.instanceId).sort());
+  expect(room.dispatchPlayerAction('p1',{type:'choose_target',decisionId:pick.id,selectedIds:own.map(c=>c.instanceId)}).ok).toBe(true);
+  expect(room.state.cards.filter(c=>own.some(o=>c.instanceId===o.instanceId)).every(c=>c.zone==='removed_from_game')).toBe(true);
+  expect(room.state.cards.filter(c=>c.ownerPlayerId==='p1'&&c.zone==='hand').map(c=>c.instanceId)).toEqual(hand);
+});
+it.each([false,true])('Rapid Aging random branch is mandatory when alone and chooses no individual hand card (%s)',both=>{
+  const room=agingSetup(),s=room.state;
+  if(both)for(const c of s.cards.filter(c=>c.ownerPlayerId==='p1'&&c.zone==='deck').slice(0,2)){c.zone='discard';c.visibility={scope:'public'};}
+  const hand=s.cards.filter(c=>c.ownerPlayerId==='p1'&&c.zone==='hand').map(c=>c.instanceId);
+  const round=s.round.roundNumber;
+  advanceAbilityPhase(s,'round_end',round);
+  const d=room.state.abilityRuntime!.pendingDecision;
+  const phaseIds=room.state.abilityRuntime!.processedEvents.filter(id=>/^phase-[1-9][0-9]*$/.test(id));
+  const event=d?.context.event??{id:phaseIds[phaseIds.length-1]!,type:'round_end'};
+  if(both){
+    expect(d?.candidates).toContain('julius-aging-random');
+    expect(room.dispatchPlayerAction('p1',{type:'choose_target',decisionId:d!.id,selectedIds:['julius-aging-random']}).ok).toBe(true);
+  }else expect(d).toBeUndefined();
+  expect(room.state.abilityRuntime!.pendingDecision).toBeUndefined();
+  const discarded=()=>room.state.cards.filter(c=>hand.includes(c.instanceId)&&c.zone==='discard').map(c=>c.instanceId);
+  expect(discarded()).toHaveLength(1);
+  const once=discarded();processAbilityEvent(room.state,event);
+  expect(discarded()).toEqual(once);
+});
+
+it.each([false,true])('Rapid Aging fallback draws one real card then random-discards it, or leaves empty inventory unchanged (%s empty deck)',empty=>{
+  const room=agingSetup(),s=room.state;
+  for(const c of s.cards.filter(c=>c.ownerPlayerId==='p1'&&(c.zone==='hand'||c.zone==='discard')))c.zone='deck';
+  if(empty)for(const c of s.cards.filter(c=>c.ownerPlayerId==='p1'&&c.zone==='deck'))c.zone='removed_from_game';
+  const deck=s.cards.filter(c=>c.ownerPlayerId==='p1'&&c.zone==='deck').map(c=>c.instanceId);
+  advanceAbilityPhase(s,'round_end',s.round.roundNumber);
+  const after=room.state.cards;
+  expect(after.filter(c=>c.ownerPlayerId==='p1'&&c.zone==='hand')).toHaveLength(0);
+  expect(after.filter(c=>deck.includes(c.instanceId)&&c.zone==='discard')).toHaveLength(empty?0:1);
+  expect(after.filter(c=>c.ownerPlayerId==='p1'&&c.zone==='deck')).toHaveLength(empty?0:deck.length-1);
+  expect(room.state.abilityRuntime!.pendingDecision).toBeUndefined();
 });
