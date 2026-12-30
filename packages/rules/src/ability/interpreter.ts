@@ -329,6 +329,7 @@ import { TURNING_FORTUNE_EVENT, TURNING_FORTUNE_ACTION, fortuneAttributeMask, fo
 import { applyOuterGodLifeUse, isOuterGodLifeAbilityCandidate, isOuterGodLifeAbilitySemantic, settlePendingSourceCardReturns, validOuterGodLifePowerGrantsForRestore } from './outer-god-life';
 import { classifyAcceptedSkillUseForbidModifier, definitionHasStructuralTrueNameRelease, isAcceptedStaticWhileActiveSkillUseForbidAbility } from './skill-use-forbid';
 import { isBoudicaOpponentCloseForbidden, isCardCloseForbidden } from './card-close-forbid';
+import { shouldRevealTametomo } from './tametomo-reveal';
 import { faceUpCardPlayLimitReached, recordCompletedFaceUpCardPlay } from './face-up-cards-per-round';
 import { currentRoundCombatLossAbsent, isAcceptedCurrentRoundCombatLossAbsenceCondition } from './current-round-combat-loss-condition';
 import { laterOpponentsAtControllerBattlefield, opponentEnteredControllerBattlefield } from './battlefield-entry-order';
@@ -12182,6 +12183,13 @@ function cleanupOngoing(s: GameState): void {
     jointPower.sources = jointPower.sources.filter(id => active(s, id) &&
       card(s, id).controllerPlayerId === jointPower.controllerId && !!jointOtherAttackModifier(definition(s, id)));
     if (jointPower.sources.length === 0) delete physical.jointPlayPower;
+  }
+}
+function settleTametomoConditionalReveal(s: GameState): void {
+  for (const pl of s.players) {
+    if (pl.status === 'active' && shouldRevealTametomo(s, pl.id)) {
+      reveal(s, pl.id);
+    }
   }
 }
 function reveal(s: GameState, controllerId: string, options: { suppressTriggers?: boolean } = {}): void {
@@ -24607,6 +24615,7 @@ function processEvent(s: GameState, event: AbilityEvent, openingUpkeep?: Opening
       reveal(s, event.playerId);
   }
   closeEdisonBelowTwoMana(s);
+  settleTametomoConditionalReveal(s);
   if (event.type !== 'round_end' || roundEndDispatchInProgress.has(s)) {
     processEventWithinDispatch(s, event, openingUpkeep, serial);
   } else {
@@ -24618,6 +24627,7 @@ function processEvent(s: GameState, event: AbilityEvent, openingUpkeep?: Opening
   if(serial) return;
   if(initializeFounderSeals) for(const owner of s.players) if(hasFounder(s,owner.id)) (owner as {commandSpells?:number}).commandSpells=0;
   closeEdisonBelowTwoMana(s);
+  settleTametomoConditionalReveal(s);
   dissolveMolayClosedOuterLife(s);
 }
 
@@ -26265,6 +26275,7 @@ function drainPostScoringCursor(s:GameState,root:AbilityEvent):void {
       finishDispatchedEvent(s,event,event,true);
       if(event.type!=='after_battle_result_determined'){
         closeEdisonBelowTwoMana(s);
+        settleTametomoConditionalReveal(s);
         dissolveMolayClosedOuterLife(s);
       }
       continue;
@@ -26276,6 +26287,7 @@ function drainPostScoringCursor(s:GameState,root:AbilityEvent):void {
         checkFormulaTriggers(s);
         checkAllSkillsFaceUpTrigger(s);
         closeEdisonBelowTwoMana(s);
+        settleTametomoConditionalReveal(s);
         dissolveMolayClosedOuterLife(s);
       }
       finishPostScoringCursor(s,root);
@@ -30672,6 +30684,7 @@ export function dispatchAbilityCommand(s: GameState, playerId: string, command: 
     dissolveTemporaryAttacks(copy);
     dissolveMolayClosedOuterLife(copy);
     closeEdisonBelowTwoMana(copy);
+    settleTametomoConditionalReveal(copy);
     if (resumesRoundEnd) cleanupOngoing(copy);
     drainBattleStart(copy);
     offerCarmillaBloodbathFromManaOverflow(copy, runtime(s).effectDefeats?.length ?? 0);
