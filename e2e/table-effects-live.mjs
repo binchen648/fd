@@ -3,14 +3,15 @@ import assert from 'node:assert/strict';
 import {mkdirSync,writeFileSync} from 'node:fs';
 const scenario=process.argv[2];
 assert(['skill','np','response','decline','chain-response'].includes(scenario));
-const out='artifacts/table-effects/'+scenario;
-mkdirSync(out,{recursive:true});
+
 import {assignDeploymentTerrain} from '../packages/rules/src/ability/terrain-state.ts';
 import {createMatchServer} from '../apps/server/src/match-server.ts';
 import {advanceAbilityPhase,initializeAbilityRuntime} from '@fd/rules';
 import {createServer} from 'vite';
 import {chromium} from 'playwright';
-async function main(){
+async function main(useFirstResponse=false){
+const out='artifacts/table-effects/'+scenario+(useFirstResponse?'-first-use':'');
+mkdirSync(out,{recursive:true});
 const server=createMatchServer(), port=await server.listen(0);
 const id='duel';
 const chainResponse=scenario==='chain-response';
@@ -104,6 +105,9 @@ await vite.listen();
 const browser=await chromium.launch();
 try{
 const submitted=[[],[]];
+const observedResponseNodes=[new Set(),new Set()];
+const observedResponseSources=[new Set(),new Set()];
+const observedResponseFrames=[[],[]];
 const pages=await Promise.all(['observer-interaction','host-interaction'].map(async(clientId,i)=>{
 const p=await browser.newPage({viewport:{width:1600,height:900},
   ...(process.env.FD_TABLE_VIDEO === '1' ? {recordVideo:{dir:out,size:{width:1600,height:900}}} : {})});
@@ -111,7 +115,23 @@ p.on('pageerror',e=>errors.push(e.message));
 p.on('console',m=>{if(m.type()==='error'&&!m.text().includes('Failed to load'))console.log(m.text().slice(0,150))});
 await p.addInitScript(c=>window.connection=c,{wsBaseUrl:'ws://127.0.0.1:'+port,roomId:id,clientId,reconnectToken:room.getIssuedCredential(clientId)});
 p.on('websocket',ws=>{
-  ws.on('framereceived',frame=>{const msg=JSON.parse(String(frame.payload));if(msg.type==='server:error')errors.push(msg.message)});
+  ws.on('framereceived',frame=>{
+    const msg=JSON.parse(String(frame.payload));
+    if(msg.type==='server:error')errors.push(msg.message);
+    if(chainResponse && msg.type==='server:projection'){
+      const view=msg.projection.match?.view;
+      for(const node of view?.activeChain?.nodes??[]){
+        if(node.kind==='response'){
+          observedResponseNodes[i].add(node.nodeId);
+          observedResponseFrames[i].push({revision:view.revision,node,
+            // Only the actor's own ordered WS stream establishes whether its
+            // decline/response was sent before the arriving projection.
+            commands:i===0?submitted[0].map(m=>m.command):[]});
+        }
+      }
+      if(view?.responseWindow)observedResponseSources[i].add(view.responseWindow.sourceCardInstanceId);
+    }
+  });
   ws.on('framesent',frame=>{
     const msg=JSON.parse(String(frame.payload));
     if(msg.type==='client:dispatch_command')submitted[i].push(msg);
@@ -230,16 +250,52 @@ async function capture(tag,revision){
    assert.match(mine.chainId,/^chain:\d+$/);
    assert.equal(peer.chainId,mine.chainId);
    const rows=mine.nodes.filter(n=>n.kind==='response');
-   assert.equal(rows.length,2);
-   assert(rows[0].parentNodeId && rows[0].parentNodeId===rows[1].parentNodeId);
+   // The next formal on-play callback is evaluated only after the first
+   // response settles. Do not project a hypothetical second response.
+   assert.equal(rows.length,tag==='start'?1:2);
+   const root=mine.nodes.find(n=>n.kind==='action');
+   assert(root);
+   assert.equal(rows[0].parentNodeId,root.nodeId);
    const focused=rows[tag==='start'?0:1];
+   assert.equal(focused.status,'waiting');
+   assert.equal(focused.actorPlayerId,'p2');
+   assert(focused.windowId);
+   assert.equal(peer.nodes.filter(n=>n.kind==='response').length,rows.length);
+   assert.deepEqual(mine.windows.filter(w=>w.nodeId===focused.nodeId),[
+     {id:focused.windowId,chainId:mine.chainId,nodeId:focused.nodeId,parentNodeId:focused.parentNodeId},
+   ]);
+   assert.equal(mine.windows.length,1,'only the current response is actionable');
+   assert.equal(peer.windows.length,0);
+   if(tag==='second-response'){
+     const first=evidence.find(e=>e.tag==='start').mine;
+     const previous=first.nodes.find(n=>n.kind==='response');
+     assert.equal(mine.chainId,first.chainId);
+     assert.equal(rows[0].nodeId,previous.nodeId);
+     assert.equal(rows[0].sourceCardInstanceId,'okita-trigger-1');
+     assert.equal(rows[0].status,'declined');
+     assert.notEqual(focused.nodeId,previous.nodeId);
+     // This serial callback is reached by the committed first decline, rather
+     // than materializing both sibling offers before either one resolves.
+     assert.equal(focused.parentNodeId,previous.nodeId);
+     const peerPrevious=peer.nodes.find(n=>n.nodeId===previous.nodeId);
+     assert(peerPrevious);
+     assert.equal(peerPrevious.parentNodeId,previous.parentNodeId);
+     assert.equal(peerPrevious.windowId,undefined);
+     assert.equal(peerPrevious.abilityId,undefined);
+     assert.equal(peerPrevious.actorPlayerId,undefined);
+     assert.equal(peerPrevious.sourceCardInstanceId,undefined);
+   }
    assert.equal(focused.nodeId,mine.resolving);
    assert.equal(focused.sourceCardInstanceId,tag==='start'?'okita-trigger-1':'okita-trigger-2');
-   assert.equal(peer.nodes.find(n=>n.nodeId===focused.nodeId)?.windowId,undefined);
-   assert.equal(peer.nodes.find(n=>n.nodeId===focused.nodeId)?.abilityId,undefined);
-   assert.equal(peer.nodes.find(n=>n.nodeId===focused.nodeId)?.actorPlayerId,undefined);
-   assert(mine.rendered.some(n=>n.id===focused.nodeId && n.current));
-   assert(peer.rendered.some(n=>n.id===focused.nodeId));
+   const peerFocused=peer.nodes.find(n=>n.nodeId===focused.nodeId);
+   assert(peerFocused);
+   assert.equal(peerFocused.parentNodeId,focused.parentNodeId);
+   assert.equal(peerFocused.windowId,undefined);
+   assert.equal(peerFocused.abilityId,undefined);
+   assert.equal(peerFocused.actorPlayerId,undefined);
+   assert.equal(peerFocused.sourceCardInstanceId,undefined);
+   assert(mine.rendered.some(n=>n.id===focused.nodeId && n.parent===focused.parentNodeId && n.current));
+   assert(peer.rendered.some(n=>n.id===focused.nodeId && n.parent===focused.parentNodeId));
    if(tag==='second-response'){
      const ownDecline=mine.terminals.find(n=>n.nodeId===rows[0].nodeId && n.resolutionStatus==='declined');
      assert(ownDecline,'Responding seat must see its committed decline');
@@ -285,10 +341,73 @@ async function capture(tag,revision){
        'peer must not receive a precise cue for a private chain terminal');
    }
    if(chainResponse){
-     const resolved=mine.terminals.find(e=>e.resolutionStatus==='resolved' && e.cardInstanceId==='okita-trigger-2');
-     assert.equal(resolved?.responseCardInstanceId,'okita-chain-source');
-     const peerResolution=peer.terminals.find(e=>e.nodeId===resolved.nodeId);
+     const first=evidence.find(e=>e.tag==='start').mine;
+     const lastOffer=useFirstResponse?first:evidence.find(e=>e.tag==='second-response').mine;
+     const firstNode=first.nodes.find(n=>n.kind==='response');
+     const resolvedNode=lastOffer.nodes.find(n=>n.nodeId===lastOffer.resolving);
+     const resolved=mine.terminals.filter(e=>e.nodeId===resolvedNode.nodeId && e.resolutionStatus==='resolved');
+     assert.equal(resolved.length,1,'the actually used response terminates exactly once');
+     assert.equal(resolved[0].cardInstanceId,useFirstResponse?'okita-trigger-1':'okita-trigger-2');
+     assert.equal(resolved[0].responseCardInstanceId,'okita-chain-source');
+     assert.equal(resolved[0].chainId,first.chainId);
+     const peerResolution=peer.terminals.find(e=>e.nodeId===resolvedNode.nodeId);
      if(peerResolution?.responseCardInstanceId)assert.equal(peerResolution.responseCardInstanceId,'okita-chain-source');
+     if(!useFirstResponse){
+       const declined=mine.terminals.filter(e=>e.nodeId===firstNode.nodeId && e.resolutionStatus==='declined');
+       assert.equal(declined.length,1,'the actually declined response terminates exactly once');
+       assert.equal(declined[0].chainId,first.chainId);
+       assert.equal(declined[0].cardInstanceId,'okita-trigger-1');
+     }else{
+       // Resolving the first offer closes Okita's source. Both attacks were
+       // committed, but the second callback must not create a response.
+       assert(!mine.terminals.some(e=>e.cardInstanceId==='okita-trigger-2' && e.responseCardInstanceId));
+     }
+     const expectedNodes=useFirstResponse?[firstNode.nodeId]:[firstNode.nodeId,resolvedNode.nodeId];
+     for(const nodes of observedResponseNodes)assert.deepEqual([...nodes],expectedNodes);
+     assert.deepEqual([...observedResponseSources[0]],useFirstResponse?
+       ['okita-trigger-1']:['okita-trigger-1','okita-trigger-2']);
+     assert.deepEqual([...observedResponseSources[1]],[]);
+     const [actorFrames,peerFrames]=observedResponseFrames;
+     const firstSeen=actorFrames.find(f=>f.node.nodeId===firstNode.nodeId);
+     assert.deepEqual(firstSeen.commands,[]);
+     if(!useFirstResponse){
+       const secondSeen=actorFrames.find(f=>f.node.nodeId===resolvedNode.nodeId);
+       assert.deepEqual(secondSeen.commands,[{type:'decline_this_window',windowId:firstSeen.node.windowId}],
+         'second offer must first materialize after submitting the actual first decline');
+     }
+     // Compare projections at the same authoritative revision, not browser
+     // arrival time. All private waits/declines must redact four fields even
+     // if a broken peer projection were to mislabel its node status.
+     const privateFields=['windowId','abilityId','actorPlayerId','sourceCardInstanceId'];
+     for(const frame of peerFrames){
+       const {node}=frame;
+       const own=actorFrames.find(f=>f.revision===frame.revision && f.node.nodeId===node.nodeId);
+       assert(own,'peer response must correspond to an actor-visible response');
+       assert.equal(node.windowId,undefined,'peer never receives a response window ID');
+       if(['waiting','declined'].includes(own.node.status)||['waiting','declined'].includes(node.status)){
+         for(const key of privateFields)assert.equal(node[key],undefined,`private response leaks ${key}`);
+       }else{
+         // A committed use of the already-public Okita card may expose the
+         // authorized response during its next choice. Do not forbid that.
+         const offered=actorFrames.find(f=>f.node.nodeId===node.nodeId);
+         assert(own.commands.some(c=>c.type==='resolve_response' && c.windowId===offered.node.windowId));
+         for(const key of privateFields)if(node[key]!==undefined)assert.equal(node[key],own.node[key]);
+       }
+     }
+     const r=session.state.abilityRuntime;
+     assert.equal(r.cardState['okita-chain-source'].active,false);
+     assert.equal(r.responseWindows.length,0);
+     assert.equal(r.pendingDecision,undefined);
+     assert.equal(r.pendingCurseGuardPlayQueue,undefined);
+     const facts=r.attackPlayFacts.filter(f=>f.instanceId==='okita-trigger-1'||f.instanceId==='okita-trigger-2');
+     assert.equal(facts.length,2);
+     for(const id of ['okita-trigger-1','okita-trigger-2']){
+       const cardFacts=facts.filter(f=>f.instanceId===id);
+       assert.equal(cardFacts.length,1,'each physical attack was formally played exactly once');
+       assert.equal(cardFacts[0].playerId,'p2');
+       assert.equal(cardFacts[0].round,session.state.round.roundNumber);
+       assert.equal(cardFacts[0].faceDown,false);
+     }
    }
    const ids=mine.terminals.map(e=>e.eventId);
    assert.equal(new Set(ids).size,ids.length);
@@ -330,15 +449,19 @@ async function submitOnce(type, cardId, visibleSourceName) {
 }
 let settledResponseRevision;
 if(chainResponse){
- await submitOnce('decline_this_window');
- const second=await capture('second-response',before.revision+1);
- assert(second.window);
- await submitOnce('resolve_response');
- const after=await get(a);
- if(after.targets?.length){
-   await a.locator('.v3-ability-candidates button').first().click({timeout:3000});
-   await submitOnce('choose_target');
+ if(!useFirstResponse){
+   await submitOnce('decline_this_window');
+   const second=await capture('second-response',before.revision+1);
+   assert(second.window);
  }
+ await submitOnce('resolve_response','okita-chain-source');
+ const after=await get(a);
+ assert(after.targets?.length,'Okita must open the native attribute choice');
+ await a.locator('.v3-ability-candidates button').first().click({timeout:3000});
+ await submitOnce('choose_target');
+ assert.deepEqual(submitted[0].map(m=>m.command.type),useFirstResponse?
+   ['resolve_response','choose_target']:['decline_this_window','resolve_response','choose_target']);
+ assert.deepEqual(submitted[1],[]);
 }else if(response){
  settledResponseRevision=await submitOnce(scenario==='decline'?'decline_this_window':'resolve_response');
 }else{
@@ -416,8 +539,8 @@ writeFileSync(out+'/chain-observation.json',JSON.stringify(evidence.map(e=>({
       outcome:n.effectOutcome,category:n.abilityCategory,cards:n.targetCardInstanceIds?.length,locations:n.affectedLocationIds})),
   })),
 })),null,2));
-console.log('verified',scenario);
+console.log('verified',scenario+(useFirstResponse?'-first-use':''));
 for(const [i,p] of pages.entries()){const video=p.video();await p.close();if(video){await video.saveAs(out+'/seat-'+i+'.webm');await video.delete()}}
 }finally{await browser.close();await vite.close();await server.close()}
 }
-main().catch(e=>{console.error(e);process.exit(1)})
+main().then(()=>scenario==='chain-response'?main(true):undefined).catch(e=>{console.error(e);process.exit(1)})

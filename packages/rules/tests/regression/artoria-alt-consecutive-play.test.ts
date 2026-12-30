@@ -7,6 +7,8 @@ import {
   projectAbilityState,
 } from '../../src/ability/interpreter';
 import { createMatchSession } from '../../src/match-session';
+import { situationById } from '../../src/core/match-situations';
+import { refreshDerivedCardPlayForbids } from '../../src/ability/color-token';
 
 const ARTORIA_ALT = 'servant.artoria-alt';
 const EXCALIBUR_MORGAN = 'servant.artoria-alt.skill.sc-artoria-alt-1';
@@ -35,7 +37,13 @@ function createArtoriaAltSession() {
   }
   const s = session.state;
   s.eventPlacements = [];
-  s.currentSituationModifiers = [];
+  // The consecutive-play contract needs an ordinary, non-Noble-forbidding situation.
+  // This fixture advances phases directly; the selected situation stays in scope.
+  const situation = situationById.get('situation.calm_before_storm')!;
+  s.currentSituationCardId = situation.id;
+  s.currentSituationModifiers = situation.battleModifiers;
+  delete s.currentSituationColorToken;
+  refreshDerivedCardPlayForbids(s);
   const alter = s.players.find((p) => p.servantCardId === ARTORIA_ALT)!;
   const peer = s.players.find((p) => p.id !== alter.id)!;
   return { session, s, alter, peer };
