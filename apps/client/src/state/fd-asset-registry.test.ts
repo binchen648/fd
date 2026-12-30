@@ -838,7 +838,7 @@ it('renders all five original Kirei faces through real production registration w
   '74c29b7e986052ec9cf75c0722b0e2c79a60fac705f79cc6569c71d2e83b91e0',
  ]);
  const room=createMatchSession({seed:17,preserveRosterOrder:true,randomizeInitialSeats:false,humanPlayerIds:humans,
-  startingMasterIds:[id,'master.kayneth','master.shinji','master.kiritsugu','master.maiya','master.gatou','master.irisviel'],
+  startingMasterIds:['master.kirei','master.kayneth','master.shinji','master.kiritsugu','master.maiya','master.gatou','master.irisviel'],
   startingServantIds:['servant.shakespeare','servant.artoriac','servant.drake','servant.achilles','servant.artoria-alt','servant.ereshkigal','servant.tomoe']});
  finishOpening(room);
  const kirei=room.state.players.find(p=>p.id==='p1')!;

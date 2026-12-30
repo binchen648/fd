@@ -4,15 +4,20 @@ import { createMatchSession, restoreMatchSession } from '../../src/match-session
 import { advanceAbilityPhase, initializeActionTurns, calculateCardPower } from '../../src/ability/interpreter';
 import { listEventRuleCandidates, moveEventRuleCandidates } from '../../src/ability/event-rule';
 import { concealServantForRound } from '../../src/ability/owner-self-mechanics';
-import { finishOpening, humans, referenceSevenServants, type Session, player, dispatch, playPair } from '../acceptance/seven-roster-test-helpers';
+import { finishOpening, humans, type Session, player, dispatch, playPair } from '../acceptance/seven-roster-test-helpers';
 import { hasEffectDefeat, immuneToEffectDefeat } from '../../src/ability/effect-defeat';
 import { kireiRole, KIREI_INTEL_RECEIPT, recordKireiClassIntel, validKireiIntel } from '../../src/ability/kirei-role';
 const master='master.kirei',SUPERVISOR=master+'.skill.supervisor',SOURCE=master+'.skill.executor',ABILITY='kirei.executor-power',RELEASE='servant.artoriac.skill.sc-artoriac-1';
 const auth={persistenceSecret:'kirei-executor-contract',persistenceScope:'kirei-executor-contract'};
 function start(shakespeare=false,sion=false){
-  const servantIds=[...referenceSevenServants] as string[];if(shakespeare)servantIds[0]='servant.shakespeare';
-  const room=createMatchSession({...auth,seed:73,randomizeInitialSeats:false,eventPoolId:'event-set.witch_on_the_holy_night',humanPlayerIds:humans,preserveRosterOrder:true,
-    startingMasterIds:[master,'master.kayneth','master.kiritsugu',sion?'master.sion':'master.maiya','master.gatou','master.irisviel','master.olga-marie'],startingServantIds:servantIds});
+  const config={...auth,seed:73,eventPoolId:'event-set.witch_on_the_holy_night',humanPlayerIds:humans};
+  const room=sion?createMatchSession({...config,preserveRosterOrder:true,randomizeInitialSeats:false,
+    startingMasterIds:['master.kirei','master.kayneth','master.kiritsugu','master.sion','master.gatou','master.irisviel','master.olga-marie'],
+    startingServantIds:['servant.shakespeare','servant.drake','servant.achilles','servant.artoria-alt','servant.ereshkigal','servant.tomoe','servant.kintoki']}):shakespeare?createMatchSession({...config,preserveRosterOrder:true,randomizeInitialSeats:false,
+    startingMasterIds:['master.kirei','master.kayneth','master.kiritsugu','master.maiya','master.gatou','master.irisviel','master.olga-marie'],
+    startingServantIds:['servant.shakespeare','servant.drake','servant.achilles','servant.artoria-alt','servant.ereshkigal','servant.tomoe','servant.kintoki']}):createMatchSession({...config,preserveRosterOrder:true,randomizeInitialSeats:false,
+    startingMasterIds:['master.kirei','master.kayneth','master.kiritsugu','master.maiya','master.gatou','master.irisviel','master.olga-marie'],
+    startingServantIds:['servant.artoriac','servant.drake','servant.achilles','servant.artoria-alt','servant.ereshkigal','servant.tomoe','servant.kintoki']});
   finishOpening(room);
   const s=room.state;
   expect(player(room,'p1').masterCardId).toBe(master);expect(player(room,'p1').servantCardId).toBe(shakespeare?'servant.shakespeare':'servant.artoriac');
