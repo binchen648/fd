@@ -1,3 +1,4 @@
+import { hasCurrentAlteraOrbitalEntry, qualifiesAsBattleAttack } from './battle-attack-eligibility';
 import { isNonRecursivePrintedAttackPower } from './printed-attack-rank';
 import { SHUTEN_DECK_EFFECT, SHUTEN_SOURCE, isShutenDeckFraction } from './shuten-deck-fraction-contract';
 import { TWELVE_LABORS_RECEIPT, isTwelveLaborsCandidate, isTwelveLaborsAbility, twelveLaborsSourceKind, twelveLaborsReceiptKey, twelveLaborsSiblingIds, validTwelveLaborsForRestore, twelveLaborsPermanentPower, recordTwelveLaborsZoneLifecycle } from './twelve-labors';
@@ -3828,10 +3829,9 @@ function applyNeutralAttackBasePower(s:GameState, source:CardInstance, result:{v
   battleLocation?:LocationId, prevent:string[]=[]):void {
   const runtime=s.abilityRuntime;
   if (!runtime || !s.eventPlacements.length || source.zone!=='attack_area' || source.visibility.scope!=='public' ||
-      !runtime.cardState[source.instanceId]?.active || runtime.cardState[source.instanceId]?.faceDown ||
-      cardPlayClassification(s,source.instanceId).playKind!=='attack') return;
+      !runtime.cardState[source.instanceId]?.active || runtime.cardState[source.instanceId]?.faceDown) return;
   const location=battleLocation ?? s.players.find(p=>p.id===source.controllerPlayerId&&p.status==='active')?.locationId;
-  if(!location)return;
+  if(!location||!qualifiesAsBattleAttack(s,source,location,cardPlayClassification(s,source.instanceId).playKind==='attack'))return;
   const rules=neutralEventAttackBaseRules(s,location,source.controllerPlayerId);
   if(!rules.length)return;
   const face=(c:CardInstance)=>unmodifiedPrintedAttackRank(s,c);
@@ -3840,7 +3840,7 @@ function applyNeutralAttackBasePower(s:GameState, source:CardInstance, result:{v
     const p=s.players.find(p=>p.id===c.controllerPlayerId&&p.status==='active');
     return c.zone==='attack_area'&&c.visibility.scope==='public'&&runtime.cardState[c.instanceId]?.active&&
       !runtime.cardState[c.instanceId]?.faceDown&&p?.locationId&&sameBattlefield(s,p.locationId,location)&&
-      cardPlayClassification(s,c.instanceId).playKind==='attack';
+      qualifiesAsBattleAttack(s,c,p.locationId,cardPlayClassification(s,c.instanceId).playKind==='attack');
   };
   const isHighest = printed!==undefined && rules.some(r=>r.op==='highest_printed_double') &&
     !s.cards.some(c=>comparable(c)&&(face(c)??-Infinity)>printed);
@@ -17206,8 +17206,7 @@ export function isDeferredAbilityRuntimeProvenanceValidForRestore(s: GameState):
             e.abilityId===ALTERA_PLACEMENT && e.details?.round===String(cs.playedRound) && e.details?.locationId===loc &&
             s.cards.some(source=>source.instanceId===e.sourceCardId && source.definitionId===ALTERA_SWORD && source.ownerPlayerId===c.ownerPlayerId))) return false;
       if (c.zone==='attack_area' && (cs.playedRound>=s.round.roundNumber ||
-          !doEventsOfType(r.events, 'altera_orbital_strike_entered').some(e=>e.type==='altera_orbital_strike_entered' && e.cardInstanceId===c.instanceId && e.playerId===c.ownerPlayerId &&
-            e.abilityId===ALTERA_ORBITAL && e.details?.round===String(s.round.roundNumber) && e.details?.locationId===loc))) return false;
+          !hasCurrentAlteraOrbitalEntry(s,c,loc))) return false;
     }
     const ruinPlacements=s.eventPlacements.filter(e=>civilizationRuin(e.eventCardId));
     const ruinReceipts=doEventsOfType(r.events, 'altera_civilization_ruin_installed').filter(e=>e.type==='altera_civilization_ruin_installed');
