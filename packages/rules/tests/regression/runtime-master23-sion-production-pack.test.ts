@@ -2,11 +2,14 @@ import { initializeActionTurns } from '../../src/index';
 import { cardTextSuppressionSource } from '../../src/ability/interpreter';
 import {expect,it} from 'vitest';
 import pack from '../../../../data/generated/fd-playtest-v1.content-library.json';
+import packManifest from '../../../../data/packs/fd-playtest-v1/pack.json';
 import {createMatchSession,restoreMatchSession,type MatchSession} from '../../src/match-session';
 it('naturally draws Sion from the current official local pack, with no Black Barrel before Mash is admitted',()=>{
  expect(new Set(pack.masters.map(master=>master.id)).size).toBe(pack.masters.length);
  expect(pack.masters.length).toBeGreaterThanOrEqual(30);
- expect(pack.servants).toHaveLength(107);
+ expect(new Set(pack.servants.map(servant=>servant.id)).size).toBe(pack.servants.length);
+ expect(pack.servants.length).toBe(packManifest.servantFiles.length+(packManifest.authoringServantFiles?.length??0));
+ expect(pack.servants.length).toBeGreaterThanOrEqual(108);
  expect(pack.masters.some(m=>m.id==='master.sion')).toBe(true);
  expect(pack.servants.some(x=>x.id==='servant.mash')).toBe(false);
  const auth={persistenceSecret:'sion-admission-fixture',persistenceScope:'sion-admission-fixture'};

@@ -7,6 +7,7 @@ import { resolveCardImageUrl, resolveEntityImageUrl } from './fd-asset-registry'
 import { projectSevenAuthoringSessionFixture } from './seven-authoring-smoke-fixture';
 
 const library = JSON.parse(readFileSync(resolve(__dirname, '../../../../data/generated/fd-playtest-v1.content-library.json'), 'utf8'));
+const packManifest = JSON.parse(readFileSync(resolve(__dirname, '../../../../data/packs/fd-playtest-v1/pack.json'), 'utf8'));
 
 describe('production servant art identity', () => {
   it('retains the printed-name-reviewed bytes for easily reversed card identities', () => {
@@ -136,7 +137,9 @@ describe('production servant art identity', () => {
   });
 
   it('binds every production servant and card to dedicated PNG art', () => {
-    expect(library.servants).toHaveLength(108);
+    expect(new Set(library.servants.map((servant: { id: string }) => servant.id)).size).toBe(library.servants.length);
+    expect(library.servants.length).toBe(packManifest.servantFiles.length + (packManifest.authoringServantFiles?.length ?? 0));
+    expect(library.servants.length).toBeGreaterThanOrEqual(108);
     for (const servant of library.servants) {
       const portrait = resolveEntityImageUrl('servant', servant.id);
       expect(portrait, servant.id).toBe(`/assets/fd/real/production-servants/${servant.id}.png`);
