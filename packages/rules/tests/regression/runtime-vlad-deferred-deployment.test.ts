@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { createMatchSession } from '../../src/match-session';
+import { createMatchSession, restoreMatchSession } from '../../src/match-session';
 import { advanceAbilityPhase, initializeActionTurns, processAbilityEvent } from '../../src/ability/interpreter';
 import { assignDeploymentTerrain, occupiedTerrainSlots, ownedTerrainBase } from '../../src/ability/terrain-state';
 import { terrainBonusAt } from '../../src/core/terrain-advantage';
@@ -11,6 +11,7 @@ import { finishOpening, humans } from '../acceptance/seven-roster-test-helpers';
 type Room = ReturnType<typeof createMatchSession>;
 const sourceId='p1-servant.vlad.skill.sc-vlad-1';
 const field='miyama_town';
+const auth={persistenceSecret:'vlad-deployment-signed-evidence',persistenceScope:'vlad-deployment-round-transition'};
 
 function send(room:Room, actor:string, command:AbilityCommand):void {
   const out=room.dispatchPlayerAction(actor,command);
@@ -26,7 +27,7 @@ function drain(room:Room):void {
   throw Error('Unsettled native window');
 }
 function boundedRound(winning:boolean,declared:boolean,round=10,field:'miyama_town'|'shinto'='miyama_town'):Room {
-  const room=createMatchSession({seed:17,preserveRosterOrder:true,randomizeInitialSeats:false,humanPlayerIds:humans,
+  const room=createMatchSession({persistenceSecret:auth.persistenceSecret,persistenceScope:auth.persistenceScope,offlineReplaySnapshots:'none',seed:17,preserveRosterOrder:true,randomizeInitialSeats:false,humanPlayerIds:humans,
     startingMasterIds:['master.kayneth','master.maiya','master.kiritsugu','master.shinji','master.gatou','master.irisviel','master.olga-marie'],
     startingServantIds:['servant.vlad','servant.bb','servant.astolfo','servant.artoria-alt','servant.ereshkigal','servant.tomoe','servant.kintoki']});
   finishOpening(room);
@@ -81,7 +82,7 @@ function next(room:Room,prior=10){
   expect(room.state.modeState!.closedLocations??[]).not.toContain(field);
 }
 it.each([3,6,10])('real Vlad victory in round %s deploys at the highest legal terrain next round after scoring retired its temporary result',(round)=>{
-  const room=boundedRound(true,true,round);
+  let room=boundedRound(true,true,round);
   const result=settle(room);
   expect(result.winners).toEqual(['p1']);
   expect(result.battleParticipantIds).toContain('p1');
@@ -93,6 +94,10 @@ it.each([3,6,10])('real Vlad victory in round %s deploys at the highest legal te
     battlefieldId:result.battlefieldId,locationId:result.battlefieldId,battleParticipantIds:result.battleParticipantIds,
     battleResult:{winners:result.winners,loserIds:result.loserIds}});
   expect(deployments(room)).toEqual(confirmed);
+  if(round===10){
+    room=restoreMatchSession(JSON.parse(JSON.stringify(room.serializeSession())),auth);
+    expect(deployments(room)).toEqual(confirmed);
+  }
   next(room,round);
   console.log('Vlad actual transition',JSON.stringify({round,confirmed,location:room.state.players[0]!.locationId,slots:occupiedTerrainSlots(room.state,field),terrain:ownedTerrainBase(room.state,'p1',field),situation:room.state.currentSituationCardId}));
   expect(confirmed).toEqual([{sourceId,playerId:'p1',locationId:field,round,due:round+1,confirmed:true}]);
@@ -215,3 +220,54 @@ it('normal player-chosen deployment still claims terrain independently of the un
   expect(room.state.players[0]!.locationId).toBe(field);
   expect(occupiedTerrainSlots(room.state,field)[0]).toBe('p1');
 });
+it.each([false,true])('a real Nursery same-round restart cancels the unfinished Vlad obligation; only a new use can deploy (new use %s)',(redeclare)=>{
+  const room=createMatchSession({seed:17,preserveRosterOrder:true,randomizeInitialSeats:false,humanPlayerIds:humans,
+    startingMasterIds:['master.kayneth','master.maiya','master.kiritsugu','master.shinji','master.gatou','master.irisviel','master.olga-marie'],
+    startingServantIds:['servant.vlad','servant.nursery','servant.astolfo','servant.artoria-alt','servant.ereshkigal','servant.tomoe','servant.kintoki']});
+  finishOpening(room);
+  advanceAbilityPhase(room.state,'action',3);drain(room);
+  const s=room.state;
+  s.eventPlacements=[];s.currentSituationModifiers=[];delete s.currentSituationCardId;
+  Object.assign(s.modeState!,{closedLocations:[],cardPlayForbids:[],terrainAssignments:{}});
+  for(const [i,p] of s.players.entries()){p.mana=25;p.vp=20-i;p.locationId=p.id==='p1'||p.id==='p2'?field:'magic_workshop';}
+  s.round.startingSeat=1;s.round.prioritySeat=1;
+  assignDeploymentTerrain(s,'p1',field,[0,1,2]);assignDeploymentTerrain(s,'p2',field,[1,2]);
+  initializeActionTurns(s);drain(room);
+  for(const [actor,attack] of [['p1','p1-servant.vlad.skill.sc-vlad-2'],['p2','p2-servant.nursery.skill.sc-nursery-1']]){
+    room.state.round.prioritySeat=room.state.players.find(p=>p.id===actor)!.seat;
+    send(room,actor,{type:'skip_normal_move'});
+    send(room,actor,{type:'stage_attack_card',cardInstanceId:attack,faceDown:false});
+    const dark=room.getPlayerView(actor).legalActions.find(a=>a.type==='stage_attack_card'&&a.faceDown&&room.state.cards.some(c=>c.instanceId===a.cardInstanceId&&c.zone==='hand'))!;
+    expect(dark).toBeDefined();send(room,actor,dark);send(room,actor,{type:'confirm_staged_attack'});drain(room);
+  }
+  advanceAbilityPhase(room.state,'battle',3);drain(room);room.state.round.prioritySeat=1;
+  send(room,'p1',{type:'activate_ability',cardInstanceId:sourceId,abilityId:'sc-vlad-1.defend'});drain(room);
+  expect(deployments(room)).toEqual([{sourceId,playerId:'p1',locationId:field,round:3,due:4,confirmed:false}]);
+  // Nursery actually loses during native comparison and resets the same round
+  // before scoring; no invented restart or synthetic battleResult event.
+  (room as unknown as {resolveBattlePhase():void}).resolveBattlePhase();drain(room);
+  expect(room.state.round).toMatchObject({roundNumber:3,activePhase:'preparation'});
+  expect(room.state.abilityRuntime!.events.filter(e=>e.type==='round_restarted_from_preparation'&&e.playerId==='p2')).toHaveLength(1);
+  expect(room.state.battleResults).toEqual([]);
+  const canceled=structuredClone(deployments(room));
+  // Play the restarted battle, optionally paying for its own separate obligation.
+  advanceAbilityPhase(room.state,'advance',3);drain(room);
+  room.state.round.prioritySeat=1;send(room,'p1',{type:'deploy_player',locationId:field,terrainBid:0});
+  room.state.round.prioritySeat=2;send(room,'p2',{type:'deploy_player',locationId:field,terrainBid:0});
+  advanceAbilityPhase(room.state,'action',3);initializeActionTurns(room.state);drain(room);
+  advanceAbilityPhase(room.state,'battle',3);drain(room);room.state.round.prioritySeat=1;
+  if(redeclare){
+    const mana=room.state.players[0]!.mana;
+    send(room,'p1',{type:'activate_ability',cardInstanceId:sourceId,abilityId:'sc-vlad-1.defend'});drain(room);
+    expect(room.state.players[0]!.mana).toBe(mana-1);
+  }
+  const result=settle(room);
+  expect(result.winners).toEqual(['p1']);
+  const after=structuredClone(deployments(room));
+  next(room,3);
+  console.log('Vlad Nursery same-round proof',JSON.stringify({redeclare,canceled,after,location:room.state.players[0]!.locationId,slots:occupiedTerrainSlots(room.state,field)}));
+  expect(canceled).toEqual([]);
+  expect(after).toEqual(redeclare?[{sourceId,playerId:'p1',locationId:field,round:3,due:4,confirmed:true}]:[]);
+  expect(room.state.players[0]!.locationId).toBe(redeclare?field:undefined);
+  expect(occupiedTerrainSlots(room.state,field).includes('p1')).toBe(redeclare);
+},15000);

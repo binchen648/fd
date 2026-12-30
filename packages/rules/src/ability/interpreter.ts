@@ -15529,6 +15529,9 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
         delete cs.facedownActionUsesInCombat;
       }
       const ms = modeState(s);
+      // The declared Vlad condition refers to the battle that was just
+      // canceled, not to a later battle played under the same round number.
+      if (ms.vladDeployments) ms.vladDeployments = vladDeployments(s).filter(row => row.round !== curRound || row.confirmed);
       if (ms.actionTurns !== undefined) initializeActionTurns(s);
       ms.terrainAssignments = {};
       const firstActiveSeat = s.players.filter(pl => pl.status === 'active').map(pl => pl.seat).sort((x, y) => x - y)[0] ?? 1;
