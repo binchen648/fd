@@ -330,6 +330,12 @@ import { TURNING_FORTUNE_EVENT, TURNING_FORTUNE_ACTION, fortuneAttributeMask, fo
 import { applyOuterGodLifeUse, isOuterGodLifeAbilityCandidate, isOuterGodLifeAbilitySemantic, settlePendingSourceCardReturns, validOuterGodLifePowerGrantsForRestore } from './outer-god-life';
 import { classifyAcceptedSkillUseForbidModifier, definitionHasStructuralTrueNameRelease, isAcceptedStaticWhileActiveSkillUseForbidAbility } from './skill-use-forbid';
 import { isBoudicaOpponentCloseForbidden, isCardCloseForbidden } from './card-close-forbid';
+import {
+  EMIYA_RHO_AIAS_ABILITY, EMIYA_RHO_AIAS_MODIFIER_ID, EMIYA_UBW_BUILD_ABILITY,
+  EMIYA_UBW_BUILD_EFFECT, EMIYA_UBW_HAND_TARGET, EMIYA_UBW_RESIDUAL_ABILITY,
+  emiyaUbwActiveSource, emiyaUbwBuildCandidates, hasActiveEmiyaUbw, isEmiyaUbwBuildPending,
+  isExactEmiyaRhoAiasRoute, isNativeEmiyaUbwSource,
+} from './emiya-ubw';
 import { shouldRevealTametomo } from './tametomo-reveal';
 import { faceUpCardPlayLimitReached, recordCompletedFaceUpCardPlay } from './face-up-cards-per-round';
 import { currentRoundCombatLossAbsent, isAcceptedCurrentRoundCombatLossAbsenceCondition } from './current-round-combat-loss-condition';
@@ -369,7 +375,8 @@ import {
 import { copyFreshStateAuthorities } from './fresh-state-authorities';
 import { JUDGMENT_CARD, JUDGMENT_DECLARE, JUDGMENT_SETTLE, isJudgmentAbility, hasJudgmentComparison, currentJudgmentSource, ordinaryJudgmentInvocation, recordJudgmentDeclaration, pendingJudgmentDeclarations, consumeJudgmentDeclaration, judgmentFrozenFields, judgmentTargetFields } from './leonardo-judgment';
 import { hasCommittedPhaseDeclarationMarker, hasOwnedFormalPhaseObligationPlay, readCommittedPhaseObligationEvidence,
-  personalResultPhaseContract, STHENO_WIN_CARD, STHENO_WIN_SETTLEMENT, type CommittedPhaseDeclarationId } from './committed-phase-obligation-evidence';
+  personalResultPhaseContract, STHENO_WIN_CARD, STHENO_WIN_SETTLEMENT,
+  EMIYA_CALADBOLG_CARD, EMIYA_CALADBOLG_SETTLEMENT, type CommittedPhaseDeclarationId } from './committed-phase-obligation-evidence';
 import {
   currentRoundCombatWinAbsent,
   isAcceptedCurrentRoundCombatWinAbsenceCondition,
@@ -969,7 +976,9 @@ function attacksDeclaredThisRound(s: GameState, playerId: string): number {
 /** Split the ordinary quota from voluntary extra ordinary plays at the same read point.
  * Additional-play cards still use isExemptFromAttackPlayLimit, not either quota. */
 function attackPlayQuota(s: GameState, playerId: string) {
-  const normalAttackCount = runtime(s).playRulesVersion === 'legacy-v0' ? 1 : 2;
+  const normalAttackCount = hasActiveEmiyaUbw(s, playerId, (st, id) => Boolean(cardTextSuppressionSource(st, id)))
+    ? 4
+    : (runtime(s).playRulesVersion === 'legacy-v0' ? 1 : 2);
   const ordinary = normalAttackCount + extraAttackPlayAllowance(s, playerId);
   const optional = persistentExtraAttackAllowance(s, playerId) + optionalRoundPlays(s, playerId) + (hasSakuraCorruptedChalice(s,playerId)?1:0);
   return { ordinary, optional };
@@ -4877,6 +4886,10 @@ function frankBasicCloseOptions(s: GameState, ctx: EffectContext, a: AuthoringAb
 function candidates(s: GameState, ctx: EffectContext, target: RuleNode): string[] {
   if(ctx.abilityId===RYOUGI_GRANTED_DISCARD&&target.id===RYOUGI_DISCARD_PLAYER)return ryougiBottomDiscardCandidates(s,ctx);
   if (ctx.abilityId===CUTTING_ABILITY && target.id==='selected_attack') return cuttingCandidates(s,ctx);
+  if (ctx.abilityId === EMIYA_UBW_BUILD_ABILITY && target.id === EMIYA_UBW_HAND_TARGET) {
+    if (!isNativeEmiyaUbwSource(s, ctx.sourceCardId, ctx.controllerId, ctx.abilityId)) return [];
+    return emiyaUbwBuildCandidates(s, ctx.controllerId, ctx.sourceCardId);
+  }
   if (ctx.abilityId === FRANK_BASIC_CLOSE && target.id === 'basic') {
     const a = definition(s,ctx.sourceCardId)?.abilities.find(entry=>entry.id===ctx.abilityId);
     return a ? frankBasicCloseOptions(s,ctx,a) : [];
@@ -6830,6 +6843,12 @@ function activationContractFailure(s:GameState,sourceId:string,a:AuthoringAbilit
  if(a.effects[0]?.type==='definition_variant_battery_overload'&&!availableThunder(s,context(s,sourceId,a.id,event),a.effects[0]).length)return {code:'invalid_source',message:'Thunder unavailable'};
  if(a.effects.some(e=>e.type===MASTER_ASCENSION_UNLOCK_EFFECT) && !canExecuteMasterAscensionUnlock(s,context(s,sourceId,a.id,event),a))return {code:'invalid_source',message:'Master ascension unavailable'};
  const ctx=context(s,sourceId,a.id,event);
+ if (a.id === EMIYA_UBW_BUILD_ABILITY || a.effects.some(e => e.type === EMIYA_UBW_BUILD_EFFECT)) {
+   const ctrlId = card(s, sourceId).controllerPlayerId;
+   if (!isNativeEmiyaUbwSource(s, sourceId, ctrlId, a.id)) {
+     return {code:'invalid_source',message:'Unlimited Blade Works hand construction requires its active native source'};
+   }
+ }
  if (a.id === SASAKI_SILENCE_ABILITY && (!isSasakiSilenceAbility(a) || !sasakiSilenceSource(s, sourceId, ctx.controllerId))) {
    return {code:'invalid_source',message:'Declaring Sasaki silence requires the active face-up Second Blade'};
  }
@@ -7570,9 +7589,9 @@ function canActivate(s: GameState, sourceId: string, a: AuthoringAbility, event?
     if (a.id===ROMULUS_GRANT_ABILITY && !trustedBattleOutcome(s,event,sourceCard.controllerPlayerId,'win')) return false;
     if (a.id===ROMULUS_DISARM_ABILITY && (!event?.playerId || hasRome(s,event.playerId) || event.locationChanged!==true)) return false;
   }
-  if (a.id === STHENO_WIN_SETTLEMENT && (!sourceCard || !liveSthenoWinSource(s,sourceCard) ||
+  if ((a.id === STHENO_WIN_SETTLEMENT || a.id === EMIYA_CALADBOLG_SETTLEMENT) && (!sourceCard || !liveSthenoWinSource(s,sourceCard) ||
       runtime(s).usedAbilities[sourceId+':'+a.id] === s.round.roundNumber ||
-      (sourceCard.definitionId===STHENO_WIN_CARD && !validLiveSthenoWinSettlement(s,sourceCard,a,event)))) return false;
+      ((sourceCard.definitionId===STHENO_WIN_CARD || sourceCard.definitionId===EMIYA_CALADBOLG_CARD) && !validLiveSthenoWinSettlement(s,sourceCard,a,event)))) return false;
   const committedPhaseTerminal = !!sourceCard && !!phaseClauseDeclaration(s,sourceCard,a);
   if (sourceCard && !committedPhaseTerminal && !ordinaryRedSkillSourceEligible(s,sourceCard,a,event)) return false;
   if(isTokiomiBurnCandidate(a)){
@@ -9359,7 +9378,8 @@ function regularAttackPlan(s: GameState, playerId: string, required: PlayCardAct
   if(required.some(isCielAdditionalCremationChoice)&&(exact&&selected===0||allowance===0))return undefined;
   if (selected > target + optional) return undefined;
   const usesSkill = ordinaryRequired.some(choice => card(s, choice.cardInstanceId).zone === 'skill');
-  const minimum = usesSkill && handTarget > 0 ? target : handTarget;
+  const emiyaFlexible = hasActiveEmiyaUbw(s, playerId, (st, id) => Boolean(cardTextSuppressionSource(st, id)));
+  const minimum = emiyaFlexible ? 0 : (usesSkill && handTarget > 0 ? target : handTarget);
   if (exact && selected < minimum) return undefined;
 
   // A staged hand card may be valid only with a skill (e.g. a dark card
@@ -11256,6 +11276,7 @@ function moveCard(s: GameState, id: string, zone: string, origin?: { sourceCardI
   if (moved && fromZone==='attack_area' && zone!=='removed_from_game') recordTwelveLaborsAttackExit(s,c,fromZone);
   if (moved && fromZone==='removed_from_game' && zone!=='removed_from_game') recordTwelveLaborsZoneLifecycle(s,c,fromZone);
   if (enteredSkillZone) { recordFouSkillReturn(s,id,fromZone); emitSkillZoneEntry(s, id); }
+  if (moved && fromZone === 'hand' && zone !== 'hand') closeEmiyaUbwIfEmptyHand(s, c.ownerPlayerId);
 
   return moved;
 }
@@ -12854,6 +12875,7 @@ export function settleAdvanceEndLocationDiscards(s:GameState):void {
     const eligible=s.players.filter(t=>t.status==='active' && presentInExactField(s,t.id,t.locationId,field) &&
       !protectedIds.has(t.id) && !isProtectedFromOpponentEffects(s,t.id,controllerId)).map(t=>t.id);
     resolveExtendedEffect(s,controllerId,{type:'opponents_random_discard',count:2},{sourceCardId,abilityId,discardOpponentIds:eligible});
+    closeAllEmptyHandEmiyaUbw(s);
   }
 }
 function commitEffectVictoryPoints(s:GameState,ctx:EffectContext,playerId:string,after:number,
@@ -13835,6 +13857,7 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
       const allowed=ids.filter(id=>!isProtectedFromEffectContext(s,ctx,id)&&!protectedOpponentCardZone(s,id,ctx.controllerId,'hand'));
       const bindings:NonNullable<EffectContext['bindings']>={};
       resolveExtendedEffect(s,ctx.controllerId,{type:'opponents_random_discard',count:1,bind:'slot'},{sourceCardId:ctx.sourceCardId,abilityId:ctx.abilityId,discardOpponentIds:allowed,bindings});
+      closeAllEmptyHandEmiyaUbw(s);
       const queue:SlotReward[]=[];
       const slotColor=activeCardColorToken(s,ctx.sourceCardId);
       for(const info of bindings.slot?.affectedCards??[]){
@@ -16101,6 +16124,48 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
       }
       break;
     }
+    case EMIYA_UBW_BUILD_EFFECT: {
+      if (!isNativeEmiyaUbwSource(s, ctx.sourceCardId, p.id, ctx.abilityId)) {
+        reject('invalid_source', 'Unlimited Blade Works hand construction requires its active native source');
+      }
+      const chosenIds = ctx.selections[str(effect.target) || EMIYA_UBW_HAND_TARGET] ?? [];
+      const chosenSet = new Set(chosenIds);
+      const legalPool = new Set(emiyaUbwBuildCandidates(s, p.id, ctx.sourceCardId));
+      const retainedUnselectedHandCount = s.cards.filter(
+        c => c.ownerPlayerId === p.id && c.zone === 'hand' && !chosenSet.has(c.instanceId),
+      ).length;
+      if (chosenIds.length > 12 || chosenSet.size !== chosenIds.length ||
+          chosenIds.some(id => !legalPool.has(id)) ||
+          retainedUnselectedHandCount + chosenIds.length > 12) {
+        reject('invalid_target', 'Unlimited Blade Works resulting hand must contain at most 12 distinct eligible cards');
+      }
+      let tookFromDeck = false;
+      const movedFromBoard = new Set<string>();
+      for (const id of chosenIds) {
+        const targetCard = card(s, id);
+        if (targetCard.zone === 'deck') tookFromDeck = true;
+        if (targetCard.zone === 'attack_area' || targetCard.zone === 'field') movedFromBoard.add(id);
+        if (targetCard.zone !== 'hand') moveCard(s, id, 'hand', { sourceCardId: ctx.sourceCardId, abilityId: ctx.abilityId });
+      }
+      if (movedFromBoard.size > 0) {
+        r.ongoingEffects = r.ongoingEffects.filter(o => !o.sourceMustRemainActive || !movedFromBoard.has(o.sourceCardId));
+      }
+      if (tookFromDeck && s.cards.some(c => c.ownerPlayerId === p.id && c.zone === 'deck')) {
+        shuffle(s, p.id);
+      }
+      const playSeq = r.cardState[ctx.sourceCardId]?.playedAtSequence ?? 0;
+      r.abilityUsage[`emiya-ubw-built:${ctx.sourceCardId}:${playSeq}`] = 1;
+      r.events.push({
+        type: 'emiya_ubw_hand_built',
+        playerId: p.id,
+        visibility: p.id,
+        sourceCardId: ctx.sourceCardId,
+        abilityId: ctx.abilityId,
+        details: { count: String(chosenIds.length) },
+      });
+      closeEmiyaUbwIfEmptyHand(s, p.id);
+      break;
+    }
     case 'shuffle_deck': shuffle(s, p.id); break;
     case WHEEL_EFFECT:
       if(!claimWheel(s,ctx.sourceCardId,ctx.event,ctx.selections[WHEEL_TARGET]??[]))reject('invalid_state','Invalid wheel claim');
@@ -16658,6 +16723,7 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
           bindings: (ctx.bindings ??= {}),
           ...(ctx.event ? { event: ctx.event } : {}),
         });
+        closeAllEmptyHandEmiyaUbw(s);
       } catch (e) {
         reject('unsupported', `Unsupported effect: ${str(effect.type)}`);
       }
@@ -19123,6 +19189,22 @@ function closeOwnAttack(s: GameState, controllerId:string, instanceId:string, ru
  runtime(s).events.push({type:'attack_closed',playerId:controllerId,sourceCardId:instanceId,...(abilityId?{abilityId}:{})});
  emitSourceCardClosed(s, controllerId, instanceId);
 }
+function closeEmiyaUbwIfEmptyHand(s: GameState, playerId: string): void {
+  const ubw = emiyaUbwActiveSource(s, playerId, (st, id) => Boolean(cardTextSuppressionSource(st, id)));
+  if (!ubw || isEmiyaUbwBuildPending(s, playerId)) return;
+  const r = runtime(s);
+  const playSeq = r.cardState[ubw.instanceId]?.playedAtSequence ?? 0;
+  if (r.abilityUsage[`emiya-ubw-built:${ubw.instanceId}:${playSeq}`] !== 1) return;
+  const handCount = s.cards.filter(c => c.ownerPlayerId === playerId && c.zone === 'hand').length;
+  if (handCount === 0) {
+    closeOwnAttack(s, playerId, ubw.instanceId, true, EMIYA_UBW_RESIDUAL_ABILITY);
+  }
+}
+function closeAllEmptyHandEmiyaUbw(s: GameState): void {
+  for (const pl of s.players) {
+    if (pl.status === 'active') closeEmiyaUbwIfEmptyHand(s, pl.id);
+  }
+}
 function leaveIshtarBoard(s:GameState,event:AbilityEvent):void {
  const id=event.playerId;
  if(!id||ishtarClaim(s,id)||!ishtarMarker(s,ISHTAR_NP,ISHTAR_DEPART)) return;
@@ -20041,6 +20123,10 @@ export function isMagicResistancePowerModifierSemantic(a: AuthoringAbility, sour
     if (!isExactWindKingStrengthRoute(sourceDefinitionId??'',a.id) ||
         modifier.id !== 'set_engaged_opponent_strength_attack_power_zero' || c0?.attribute !== '力量') return false;
   }
+  if (modifier.id === EMIYA_RHO_AIAS_MODIFIER_ID || a.id === EMIYA_RHO_AIAS_ABILITY) {
+    if (!isExactEmiyaRhoAiasRoute(sourceDefinitionId ?? '', a.id) ||
+        modifier.id !== EMIYA_RHO_AIAS_MODIFIER_ID || !sameColorTokenAttribute(str(c0?.attribute), '迅捷')) return false;
+  }
   const isNotMagic = !!c0 && str(c0.type) === 'not' && Object.keys(c0).every((key) => ['type', 'condition'].includes(key)) &&
     str(node(c0.condition).type) === 'has_attribute' && str(node(c0.condition).attribute) === '魔术' &&
     Object.keys(node(c0.condition)).every((key) => ['type', 'attribute'].includes(key));
@@ -20051,6 +20137,10 @@ export function isMagicResistancePowerModifierSemantic(a: AuthoringAbility, sour
      modifier.operation === 'set' && modifier.value === 0 && a.conditions.length === 0 &&
      str(c0!.type) === 'has_attribute' && str(c0!.attribute) === '力量' &&
      Object.keys(c0!).every(key => ['type','attribute'].includes(key))) ||
+    (isExactEmiyaRhoAiasRoute(sourceDefinitionId ?? '', a.id) && modifier.id === EMIYA_RHO_AIAS_MODIFIER_ID &&
+     modifier.operation === 'set' && modifier.value === 0 && a.conditions.length === 0 &&
+     str(c0!.type) === 'has_attribute' && sameColorTokenAttribute(str(c0!.attribute), '迅捷') &&
+     Object.keys(c0!).every(key => ['type', 'attribute'].includes(key))) ||
     isNotMagic ||
     isAcceptedUsedPhaseAbilityConstraint(c0!));
   if (!validConstraint) return false;
@@ -21021,6 +21111,7 @@ function executeResolutionEffects(s: GameState, ctx: EffectContext, effects: Rul
         observeVictoryPoints: reconcileBattleWitherVictoryPoints,
         adjustVictoryPointAward: (state, playerId, amount) => akihaScopedAbilityVp(state, ctx.event, playerId, amount),
         canAffectPlayer: (state,targetId,controllerId) => !isProtectedFromOpponentEffects(state,targetId,controllerId),
+        isCardTextSuppressed: (state, cardInstanceId) => Boolean(cardTextSuppressionSource(state, cardInstanceId)),
         payMana: (state,actor,amount,effectId) => {
           const txn=bitenPaymentTransactions.get(s);
           const source=abilityDefinition(state,ctx.sourceCardId,ctx.abilityId);
@@ -21105,6 +21196,7 @@ function executeResolutionEffects(s: GameState, ctx: EffectContext, effects: Rul
       });
     }
     pushResourceDirectives(s, ctx, result.results);
+    closeAllEmptyHandEmiyaUbw(s);
   } catch (error) {
     if (error instanceof DataFlowValidationError || error instanceof ResolutionRuntimeError) {
       reject('resolution_failed', error.message);
@@ -21609,6 +21701,7 @@ function drawCardsWithAutomaticRecycle(
 ): boolean {
   if (!Number.isSafeInteger(count) || count < 0) reject('invalid_count','Invalid draw count');
   if (timedResourceSuppressed(s,'normal_card_draw',drawingPlayerId) ||
+      hasActiveEmiyaUbw(s, drawingPlayerId, (st, id) => Boolean(cardTextSuppressionSource(st, id))) ||
       protectedOpponentCardZone(s,drawingPlayerId,ctx.controllerId,'deck') ||
       protectedOpponentCardZone(s,drawingPlayerId,ctx.controllerId,'hand')) return false;
     const drawClaim:OrdinaryDrawChain={chain:'ordinary-draw-chain-1',baseRequested:count,...(targetedOrdinaryDraw?{drawingPlayerId}:{}),...(drawOperation?{operation:drawOperation}:{}),...(drawParentTransactionId?{parentTransactionId:drawParentTransactionId}:{})};
@@ -23720,12 +23813,12 @@ function executeAbilityMutable(s: GameState, ctx: EffectContext, livePhaseComman
   // Consume the existing signed per-instance settlement marker in the same
   // transaction as the exact printed +4 reward. The current live source is
   // mandatory; closing it cancels only an unexecuted reward, not a paid one.
-  if (a.id === STHENO_WIN_SETTLEMENT) {
+  if (a.id === STHENO_WIN_SETTLEMENT || a.id === EMIYA_CALADBOLG_SETTLEMENT) {
     const source = card(s,ctx.sourceCardId), r = runtime(s), round = s.round.roundNumber;
     if (!liveSthenoWinSource(s,source)) return;
     const contract = personalResultPhaseContract(
       r.pack.cards[source.definitionId] as ExecutableCardDefinition | undefined,a,exactRestoreValue);
-    if (contract || source.definitionId===STHENO_WIN_CARD) {
+    if (contract || source.definitionId===STHENO_WIN_CARD || source.definitionId===EMIYA_CALADBOLG_CARD) {
       if (livePhaseCommand || ctx.controllerId !== source.controllerPlayerId ||
           !validLiveSthenoWinSettlement(s,source,a,ctx.event) || !canActivate(s,ctx.sourceCardId,a,ctx.event)) return;
       r.usedAbilities[source.instanceId+':'+a.id] = round;
@@ -28964,6 +29057,7 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
 
         if (meta.kind === 'wither_pain_stake_v1') {
           if (!resolveWitherPainStakeDecision(s, playerId, d, selected)) reject('resolution_failed', 'Corrupt or stale wither choice');
+          closeAllEmptyHandEmiyaUbw(s);
           break;
         }
         if (meta.kind === 'battle_luck_discard_choice_v1') {

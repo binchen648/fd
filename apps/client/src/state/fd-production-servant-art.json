@@ -17,6 +17,7 @@
     "servant.barghest": "/assets/fd/real/production-servants/servant.barghest.png",
     "servant.bb": "/assets/fd/real/production-servants/servant.bb.png",
     "servant.mozart": "/assets/fd/real/production-servants/servant.mozart.png",
+    "servant.emiya": "/assets/fd/real/production-servants/servant.emiya.png",
     "servant.tametomo": "/assets/fd/real/production-servants/servant.tametomo.png",
     "servant.billy": "/assets/fd/real/production-servants/servant.billy.png",
     "servant.hassan": "/assets/fd/real/production-servants/servant.hassan.png",
@@ -608,6 +609,11 @@
     "servant.romulus": "/assets/fd/real/production-servants/servant.romulus.png",
     "servant.romulus.skill.sc-romulus-1": "/assets/fd/real/production-servants/servant.romulus.skill.sc-romulus-1.png",
     "servant.romulus.skill.sc-romulus-2": "/assets/fd/real/production-servants/servant.romulus.skill.sc-romulus-2.png",
-    "servant.romulus.skill.sc-romulus-3": "/assets/fd/real/production-servants/servant.romulus.skill.sc-romulus-3.png"
+    "servant.romulus.skill.sc-romulus-3": "/assets/fd/real/production-servants/servant.romulus.skill.sc-romulus-3.png",
+    "servant.emiya.overview": "/assets/fd/real/production-servants/servant.emiya.png",
+    "servant.emiya": "/assets/fd/real/production-servants/servant.emiya.png",
+    "servant.emiya.skill.sc-emiya-1": "/assets/fd/real/production-servants/servant.emiya.skill.sc-emiya-1.png",
+    "servant.emiya.skill.sc-emiya-2": "/assets/fd/real/production-servants/servant.emiya.skill.sc-emiya-2.png",
+    "servant.emiya.skill.sc-emiya-3": "/assets/fd/real/production-servants/servant.emiya.skill.sc-emiya-3.png"
   }
 }

@@ -1,0 +1,436 @@
+{
+  "schemaVersion": "fd-card-authoring-v1",
+  "archiveType": "servant_skill_card_archive",
+  "id": "servant.emiya",
+  "name": "卫宫",
+  "class": "Archer",
+  "sourcePolicy": {
+    "priority": [
+      "original_card_image",
+      "chm_association",
+      "final_rules"
+    ]
+  },
+  "publicInformation": {
+    "gender": "male",
+    "overviewImage": "chm-extract/图包/ScreenShot_2025-11-01_154110_741.png",
+    "htmPath": "chm-extract/卫宫.htm"
+  },
+  "cards": [
+    {
+      "id": "servant.emiya.skill.sc-emiya-1",
+      "name": "无限剑制",
+      "cardType": "servant_skill",
+      "owner": {
+        "type": "servant",
+        "id": "servant.emiya"
+      },
+      "printedText": "【真名解放】\n打出时：以你打出的牌、手牌、牌库和弃牌堆任意组建一组至多12张牌的手牌。\n残留：你的常规出牌改为打出0~4张牌，你不能抽牌，当你的手牌数为0时，关闭此牌。",
+      "cardFace": {
+        "typeLabel": "特殊",
+        "attributes": [
+          "特殊"
+        ],
+        "cost": 8,
+        "basePower": 0
+      },
+      "playTiming": {
+        "phase": "action",
+        "window": "controller_play_card_window"
+      },
+      "playRequirements": [
+        {
+          "type": "skill_zone_mana_at_least",
+          "value": 8
+        }
+      ],
+      "abilities": [
+        {
+          "id": "sc-emiya-1.true-name-release",
+          "kind": "declaration_reveal",
+          "printedClause": "【真名解放】",
+          "activation": {
+            "trigger": "on_use_declared",
+            "opens": "immediate"
+          },
+          "conditions": [],
+          "targets": [],
+          "cost": [],
+          "effects": [
+            {
+              "type": "reveal_information",
+              "subject": "controller.servant",
+              "scope": "servant_package"
+            }
+          ],
+          "ruleModifiers": [],
+          "creates": [],
+          "lifecycle": {},
+          "responseWindow": {},
+          "limit": {},
+          "visibility": {},
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        },
+        {
+          "id": "sc-emiya-1.ubw-build-hand",
+          "kind": "forced_trigger",
+          "printedClause": "打出时：以你打出的牌、手牌、牌库和弃牌堆任意组建一组至多12张牌的手牌。",
+          "activation": {
+            "trigger": "on_card_played",
+            "opens": "immediate",
+            "requiresSourceState": "active"
+          },
+          "conditions": [],
+          "targets": [
+            {
+              "id": "ubw_hand_cards",
+              "type": "card_instance",
+              "scope": {
+                "zone": "hand",
+                "owner": "controller",
+                "controller": "any"
+              },
+              "count": {
+                "min": 0,
+                "max": 12
+              },
+              "constraints": []
+            }
+          ],
+          "cost": [],
+          "effects": [
+            {
+              "type": "emiya_ubw_build_hand",
+              "target": "ubw_hand_cards"
+            }
+          ],
+          "ruleModifiers": [],
+          "creates": [],
+          "lifecycle": {},
+          "responseWindow": {},
+          "limit": {},
+          "visibility": {},
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        },
+        {
+          "id": "sc-emiya-1.ubw-residual",
+          "kind": "residual",
+          "printedClause": "残留：你的常规出牌改为打出0~4张牌，你不能抽牌，当你的手牌数为0时，关闭此牌。",
+          "activation": {
+            "trigger": "while_active"
+          },
+          "conditions": [],
+          "targets": [],
+          "cost": [],
+          "effects": [],
+          "ruleModifiers": [],
+          "creates": [],
+          "lifecycle": {
+            "starts": "immediate",
+            "duration": "while_card_active",
+            "cleanup": "when_card_leaves_active_area"
+          },
+          "responseWindow": {},
+          "limit": {},
+          "visibility": {},
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        }
+      ],
+      "source": {
+        "htmPath": "chm-extract/卫宫.htm",
+        "imagePath": "chm-extract/图包/ScreenShot_2025-10-29_231615_744.png",
+        "imageIndex": 1,
+        "imageSha256": "325fce344e4e922be58233745d3a1d29152a39a8baaff82cba78150707262dd3",
+        "reviewedAgainstImage": true
+      }
+    },
+    {
+      "id": "servant.emiya.skill.sc-emiya-2",
+      "name": "伪·螺旋剑",
+      "cardType": "servant_skill",
+      "owner": {
+        "type": "servant",
+        "id": "servant.emiya"
+      },
+      "printedText": "【真名解放】\n<每局游戏限一次>\n行动阶段：将你的地利变为3倍。\n战斗阶段：若赢得本场战斗，获得4战果。",
+      "cardFace": {
+        "typeLabel": "迅捷/宝具",
+        "attributes": [
+          "迅捷",
+          "宝具"
+        ],
+        "cost": 2,
+        "basePower": 4
+      },
+      "playTiming": {
+        "phase": "action",
+        "window": "controller_play_card_window"
+      },
+      "playRequirements": [
+        {
+          "type": "skill_zone_mana_at_least",
+          "value": 8
+        }
+      ],
+      "abilities": [
+        {
+          "id": "sc-emiya-2.true-name-release",
+          "kind": "declaration_reveal",
+          "printedClause": "【真名解放】\n<每局游戏限一次>",
+          "activation": {
+            "trigger": "on_use_declared",
+            "opens": "immediate"
+          },
+          "conditions": [],
+          "targets": [],
+          "cost": [],
+          "effects": [
+            {
+              "type": "reveal_information",
+              "subject": "controller.servant",
+              "scope": "servant_package"
+            }
+          ],
+          "ruleModifiers": [],
+          "creates": [],
+          "lifecycle": {},
+          "responseWindow": {},
+          "limit": {
+            "type": "per_game",
+            "uses": 1,
+            "scope": "this_card"
+          },
+          "visibility": {},
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        },
+        {
+          "id": "sc-emiya-2.triple-terrain",
+          "kind": "phase_action",
+          "printedClause": "行动阶段：将你的地利变为3倍。",
+          "activation": {
+            "phase": "action",
+            "opens": "controller_action_window",
+            "requiresSourceState": "active"
+          },
+          "conditions": [],
+          "targets": [],
+          "cost": [],
+          "effects": [
+            {
+              "type": "create_modifier",
+              "modifier": {
+                "type": "terrain_multiplier",
+                "target": "controller",
+                "value": 3
+              }
+            }
+          ],
+          "ruleModifiers": [],
+          "creates": [],
+          "lifecycle": {},
+          "responseWindow": {},
+          "limit": {
+            "type": "per_round",
+            "uses": 1,
+            "scope": "this_card"
+          },
+          "visibility": {},
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        },
+        {
+          "id": "sc-emiya-2.caladbolg-win-vp",
+          "kind": "phase_action",
+          "printedClause": "战斗阶段：若赢得本场战斗，获得4战果。",
+          "activation": {
+            "phase": "combat",
+            "opens": "controller_combat_action_window",
+            "requiresSourceState": "active"
+          },
+          "conditions": [],
+          "targets": [],
+          "cost": [],
+          "effects": [],
+          "ruleModifiers": [],
+          "creates": [],
+          "lifecycle": {},
+          "responseWindow": {
+            "order": "turn_order",
+            "passBehavior": "decline_this_window"
+          },
+          "limit": {},
+          "visibility": {},
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        },
+        {
+          "id": "sc-emiya-2.caladbolg-win-vp.settle",
+          "kind": "forced_trigger",
+          "printedClause": "战斗阶段：若赢得本场战斗，获得4战果。",
+          "activation": {
+            "trigger": "after_controller_wins_battle",
+            "requiresSourceState": "active"
+          },
+          "conditions": [
+            {
+              "type": "source_phase_ability_used_this_round",
+              "abilityId": "sc-emiya-2.caladbolg-win-vp"
+            },
+            {
+              "type": "controller_won_battle"
+            }
+          ],
+          "targets": [],
+          "cost": [],
+          "effects": [
+            {
+              "type": "adjust_victory_points",
+              "player": "controller",
+              "amount": 4
+            }
+          ],
+          "ruleModifiers": [],
+          "creates": [],
+          "lifecycle": {},
+          "responseWindow": {
+            "order": "turn_order",
+            "passBehavior": "decline_this_window"
+          },
+          "limit": {},
+          "visibility": {},
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        }
+      ],
+      "source": {
+        "htmPath": "chm-extract/卫宫.htm",
+        "imagePath": "chm-extract/图包/ScreenShot_2025-10-29_231610_672.png",
+        "imageIndex": 2,
+        "imageSha256": "fe4314198dc1f941fce305825fcc4948c10e42b078b9c372cc96af764e795d58",
+        "reviewedAgainstImage": true
+      }
+    },
+    {
+      "id": "servant.emiya.skill.sc-emiya-3",
+      "name": "炽天覆七重圆环",
+      "cardType": "servant_skill",
+      "owner": {
+        "type": "servant",
+        "id": "servant.emiya"
+      },
+      "printedText": "战斗阶段：将同一战场所有对手的【迅捷】属性威力变为0。",
+      "cardFace": {
+        "typeLabel": "特殊",
+        "attributes": [
+          "特殊"
+        ],
+        "cost": 2,
+        "basePower": 4
+      },
+      "playTiming": {
+        "phase": "action",
+        "window": "controller_play_card_window"
+      },
+      "playRequirements": [
+        {
+          "type": "skill_zone_mana_at_least",
+          "value": 8
+        }
+      ],
+      "abilities": [
+        {
+          "id": "sc-emiya-3.rho-aias",
+          "kind": "phase_action",
+          "printedClause": "战斗阶段：将同一战场所有对手的【迅捷】属性威力变为0。",
+          "activation": {
+            "phase": "combat",
+            "opens": "controller_combat_action_window",
+            "requiresSourceState": "active"
+          },
+          "conditions": [],
+          "targets": [],
+          "cost": [],
+          "effects": [],
+          "ruleModifiers": [
+            {
+              "id": "set_engaged_opponent_agility_attack_power_zero",
+              "type": "combat_power_modifier",
+              "printedClause": "战斗阶段：将同一战场所有对手的【迅捷】属性威力变为0。",
+              "rule": "attack.currentPower",
+              "operation": "set",
+              "value": 0,
+              "scope": {
+                "controller": "engaged_opponents_same_battlefield",
+                "object": "attack_card",
+                "constraints": [
+                  {
+                    "type": "has_attribute",
+                    "attribute": "迅捷"
+                  }
+                ]
+              },
+              "lifecycle": {
+                "duration": "this_round"
+              }
+            }
+          ],
+          "creates": [],
+          "lifecycle": {},
+          "responseWindow": {},
+          "limit": {},
+          "visibility": {},
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        }
+      ],
+      "source": {
+        "htmPath": "chm-extract/卫宫.htm",
+        "imagePath": "chm-extract/图包/ScreenShot_2025-10-29_231551_142.png",
+        "imageIndex": 3,
+        "imageSha256": "d7de6155a2df92f86fb05ae9ba674a0a6bd90c133cbe2f58a99687e16c47f47f",
+        "reviewedAgainstImage": true
+      }
+    }
+  ],
+  "deck": [
+    { "cardId": "card.cardb1" },
+    { "cardId": "card.cardb2" },
+    { "cardId": "card.cardq1" },
+    { "cardId": "card.cardq1" },
+    { "cardId": "card.cardq2" },
+    { "cardId": "card.cardq3" },
+    { "cardId": "card.carda1" },
+    { "cardId": "card.carda2" },
+    { "cardId": "card.carda3" },
+    { "cardId": "card.cardsurveil" },
+    { "cardId": "card.cardpreparation" },
+    { "cardId": "card.cardpreparation" }
+  ],
+  "openQuestions": [],
+  "source": {
+    "htmPath": "chm-extract/卫宫.htm",
+    "overviewImagePath": "chm-extract/图包/ScreenShot_2025-11-01_154110_741.png",
+    "overviewImageSha256": "706b04abe708428e413078cc76ec968222d50f09f46a8f8947b24f4fd013074e",
+    "reviewedAgainstImages": true
+  }
+}
