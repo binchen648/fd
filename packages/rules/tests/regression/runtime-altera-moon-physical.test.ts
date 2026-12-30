@@ -1,4 +1,4 @@
-import { advanceAbilityPhase, initializeActionTurns, isDeferredAbilityRuntimeProvenanceValidForRestore } from '../../src/ability/interpreter';
+import { advanceAbilityPhase, initializeActionTurns, isDeferredAbilityRuntimeProvenanceValidForRestore, processAbilityEvent } from '../../src/ability/interpreter';
 import { restoreMatchSession } from '../../src/index';
 import { activeMoonMerge } from '../../src/ability/moon-merge';
 import { isCivilizationRuinBattlefield, civilizationRuin } from '../../src/ability/altera-tear';
@@ -166,14 +166,7 @@ it('real placed Moon Tear survives C.C.C. grouping and replaces only its physica
   expect(isCivilizationRuinBattlefield(restored.state,'moon_holy_grail')).toBe(true);
   expect(isCivilizationRuinBattlefield(restored.state,'shinto')).toBe(false);
   expect(restored.state.abilityRuntime!.events.filter(e=>e.type==='altera_civilization_ruin_installed'&&e.sourceCardId===tear)).toEqual(installs);
+  const phaseId='battle-phase:2';
+  processAbilityEvent(restored.state,{id:phaseId+':after_battle_ended',type:'after_battle_ended',battlePhaseResolutionId:phaseId});
+  expect(restored.state.abilityRuntime!.events.filter(e=>e.type==='altera_civilization_ruin_installed'&&e.sourceCardId===tear)).toEqual(installs);
 });
-
-
-
-
-
-
-
-
-
-
