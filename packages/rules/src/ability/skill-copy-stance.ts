@@ -165,5 +165,7 @@ export function copiedSkillDefinition(original: AuthoringCard, instanceId:string
     (!('playKind' in original) || original.playKind === 'attack')
     ? [{type:'skill_zone_mana_at_least',value:8}] : [];
   return {id:instanceId,name:'复制 · '+original.name,cardType:original.cardType,cardFace:original.cardFace,
-    mode:'automatic',playTiming:original.playTiming,playRequirements,abilities};
+    mode:'automatic',playTiming:original.playTiming,playRequirements,abilities,
+    ...('playKind' in original && original.playKind==='attack' && 'destinationZone' in original && original.destinationZone==='attack_area'
+      ? {playKind:'attack' as const,destinationZone:'attack_area' as const}: {})};
 }

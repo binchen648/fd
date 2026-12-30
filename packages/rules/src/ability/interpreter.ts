@@ -1,6 +1,9 @@
 import { hasCurrentAlteraOrbitalEntry, hasHistoricalAlteraOrbitalEntry, qualifiesAsBattleAttack, readAlteraPlacementAnchor, planAlteraTearRelocation, commitAlteraTearRelocation, validAlteraRelocationHistory } from './battle-attack-eligibility';
 import { isNonRecursivePrintedAttackPower } from './printed-attack-rank';
 import { KIREI_EXECUTOR_CONDITION, KIREI_SUPERVISOR_CONDITION, KIREI_RECON_EFFECT, KIREI_ASCENSION, KIREI_BASIC_POWER, KIREI_ASCENSION_SUPERVISOR, KIREI_ASCENSION_EXECUTOR, KIREI_ASCENSION_DEFEAT_EFFECT, KIREI_DEFEAT_COMMITTED, isHistoricalKireiAscension, isKireiExecutorImmunity, isKireiSupervisorDefeat, isKireiBasicPower, kireiRole, nativeKireiRoleCondition, recordKireiClassIntel, knownKireiClassByPlayer, KIREI_INTEL_RECEIPT } from './kirei-role';
+import {frozenMuramasaContribution,recordMuramasaPairs,recordMuramasaActivation,type MuramasaPrintedContributor} from './artoira-muramasa-pair';
+import {ARTOIRA_BASIC,ARTOIRA_BASIC_EFFECT,ARTOIRA_CLIMAX_EFFECT,MURAMASA_PRINT_REF,isMuramasaDefinition,isMuramasaPrintedValue} from './artoira-revised-contracts';
+import {liveArtoiraRevisedSource,liveArtoiraRevisedClimax} from './artoira-revised';
 import { SHUTEN_DECK_EFFECT, SHUTEN_SOURCE, isShutenDeckFraction } from './shuten-deck-fraction-contract';
 import { TWELVE_LABORS_RECEIPT, isTwelveLaborsCandidate, isTwelveLaborsAbility, twelveLaborsSourceKind, twelveLaborsReceiptKey, twelveLaborsSiblingIds, validTwelveLaborsForRestore, twelveLaborsPermanentPower, recordTwelveLaborsZoneLifecycle } from './twelve-labors';
 import {HAORI_DRAW_STARTED,nextScheduledDraw,provenScheduledBattleEntryDraw,type ScheduledDrawRow} from './scheduled-battle-entry-draw';
@@ -89,7 +92,7 @@ import { eventManaRewardComponentAmount, blueMagicAmountKey, blueMagicWindowAmou
 import { SUPERIOR_FIREPOWER, SUPERIOR_COPY, superiorFirepowerTargetIds, createSuperiorFirepowerCopy } from './superior-firepower';
 import { ANGEL_HEART, ANGEL_GRANT, IDLE_REST, IDLE_REST_MANA, CORE_INTRUSION, CORE_RETAIN, LAST_LAUGH, LAST_REWARD, LAST_SHUFFLE, LAST_DISCARD, BLUE_MAGIC, BLUE_MAGIC_REWARD, activeExactEvents } from './event-reward-routing';
 import { WITCH_EVENT_UPGRADE, witchEventUseKey, witchPaidPowerSpec, isWitchLegacyPowerMirror, dropWitchEventBoost, commitWitchEventBoost, pruneWitchEventBoosts } from './witch-paid-event-power';
-import { ATTACK_ENTRY_RECEIPT_PREFIX, joinAttackArea, joinGeneratedAttack, recordAttackActivation, hasCommittedFaceUpAttackPlayFact, hasTwelveLaborsLiveAttackEntry, recordTwelveLaborsAttackEntry, recordTwelveLaborsAttackExit, validPrintedXAttackCost, validCommittedPrintedXFact, hasCommittedXReceiptEvidence, validCommittedPrintedXHistory, BABYLON_PRINTED_X_RECEIPT, FRANK_FORMAL_PLAY_RECEIPT, committedFaceUpAttackPlayIndex, appendCommittedAttackProof, isFrankFormalAttackSource } from './attack-entry-facts';
+import { ATTACK_ENTRY_RECEIPT_PREFIX, joinAttackArea, joinGeneratedAttack, recordAttackActivation as recordNativeAttackActivation, hasCommittedFaceUpAttackPlayFact, hasTwelveLaborsLiveAttackEntry, recordTwelveLaborsAttackEntry, recordTwelveLaborsAttackExit, validPrintedXAttackCost, validCommittedPrintedXFact, hasCommittedXReceiptEvidence, validCommittedPrintedXHistory, BABYLON_PRINTED_X_RECEIPT, FRANK_FORMAL_PLAY_RECEIPT, committedFaceUpAttackPlayIndex, appendCommittedAttackProof, isFrankFormalAttackSource } from './attack-entry-facts';
 import { settleTerrainUpkeep } from './unclaimed-terrain-upkeep-capability';
 import { acceptsTimedRetentionAbility, hasTimedAttackRetention, installTimedAttackRetention, timedAttackRetentionCandidates, TIMED_RETENTION_EFFECT, TIMED_RETENTION_TARGET, IRISVIEL_MAGIC_ATTACK_EFFECT, KAYNETH_RETAIN_ATTACK } from './timed-attack-retention';
 import { acceptsMaiyaDessert, MAIYA_DESSERT_EFFECT, MAIYA_SUPPORT_SHOT, maiyaDessertCandidates, trustedMaiyaDessert } from './maiya-ascension';
@@ -1699,6 +1702,12 @@ function evaluateFormulaWithCopyPowerDefault(input: unknown, s: GameState, contr
       if (!usedDefault) return power;
       lines.splice(firstLine, lines.length - firstLine, { label: '复制牌未触发存值初始化，基础威力为0', value: 0 });
       return 0;
+    }
+    if(n.formulaRef===MURAMASA_PRINT_REF){
+      const physical=card(s,sourceCardId),decl=copiedSkillOriginal(s,physical)?.original??runtime(s).pack.cards[physical.definitionId];
+      if(!isMuramasaDefinition(decl)||!isMuramasaPrintedValue(definition(s,sourceCardId)?.cardFace.basePower)||Object.keys(n).length!==1)
+        reject('invalid_formula','Muramasa reference requires the native original printed source');
+      return muramasaOrdinaryPrintedContributors(s,physical).reduce((sum,c)=>sum+c.rank,0)+frozenMuramasaContribution(s,physical);
     }
     if (n.formulaRef === 'card.storedValue') {
       const nativeId = firstActivationStoredValueId(definition(s, sourceCardId));
@@ -3734,6 +3743,8 @@ function chooseTokiomiBurnRemoval(s:GameState,d:PendingDecision,selected:string[
      }))reject('illegal_target','Burn removal choice or quoted cost is no longer available');
 }
 
+export function artoiraRevisedClimaxSource(s:GameState,actor:string){return liveArtoiraRevisedClimax(s,actor,cardTextSuppressionSource);}
+
 function orderedCardPowerModifiers(s: GameState, source: CardInstance, battleModifiers = new Set<OngoingEffect['ruleModifiers'][number]>()) {
   const starter = s.round.startingSeat ?? 1;
   const playerOrder = (controllerId: string): number => {
@@ -3765,6 +3776,9 @@ function orderedCardPowerModifiers(s: GameState, source: CardInstance, battleMod
     definition:{id:CIEL_STRENGTH_TRAITS,rule:'attack.currentPower',operation:'add',value:4,scope:{controller:'self'}}});
   if (source.zone==='attack_area' && source.visibility.scope==='public' && definition(s,source.instanceId,source)?.cardType==='basic_attack' &&
       r.cardState[source.instanceId]?.active && !r.cardState[source.instanceId]?.faceDown) {
+    const artoira=liveArtoiraRevisedSource(s,owner,cardTextSuppressionSource);
+    if(artoira)modifiers.push({sourceCardId:artoira.instanceId,controllerId:owner,
+      definition:{id:ARTOIRA_BASIC,printedClause:'\u8f89\u767d\u4e4b\u5251',rule:'attack.currentPower',operation:'add',value:1,scope:{controller:'self'}}});
     const breathing=liveGrantedMasterSource(s,owner,KUZUKI_ASC,isKuzukiQuick);
     if(breathing&&!cardTextSuppressionSource(s,breathing.instanceId)&&
       cardMatchesSourceAttribute(s,breathing.instanceId,getEffectiveCardAttributes(s,source.instanceId),'迅捷')) {
@@ -3832,7 +3846,9 @@ function orderedCardPowerModifiers(s: GameState, source: CardInstance, battleMod
 export function unmodifiedPrintedAttackRank(s:GameState,source:CardInstance):number|undefined {
   const r=s.abilityRuntime;
   if(!r||r.cardState[source.instanceId]?.temporaryAttack)return undefined;
-  const print=r.pack.cards[source.definitionId]?.cardFace.basePower;
+  return evaluateOriginalPrintedRank(s,source,r.pack.cards[source.definitionId]?.cardFace.basePower);
+}
+function evaluateOriginalPrintedRank(s:GameState,source:CardInstance,print:unknown):number|undefined {
   if(!isNonRecursivePrintedAttackPower(print))return undefined;
   if(typeof print==='number')return print;
   try {
@@ -3841,6 +3857,26 @@ export function unmodifiedPrintedAttackRank(s:GameState,source:CardInstance):num
     return value;
   }
   catch(error){if(isUninitializedCardValue(error))return undefined;throw error;}
+}
+// The live ordinary ranks are also the exact pair-intake snapshot inputs.
+function muramasaOrdinaryPrintedContributors(s:GameState,source:CardInstance):MuramasaPrintedContributor[] {
+  const rt=runtime(s),rows:MuramasaPrintedContributor[]=[];
+  const location=s.players.find(p=>p.id===source.controllerPlayerId&&p.status==='active')?.locationId;
+  for(const other of s.cards){
+    if(other.instanceId===source.instanceId||other.controllerPlayerId!==source.controllerPlayerId||other.zone!=='attack_area'||other.visibility.scope!=='public'||
+       !isActiveCardSource(s,other.instanceId)||
+       !qualifiesAsBattleAttack(s,other,location??'',cardPlayClassification(s,other.instanceId).playKind==='attack'))continue;
+    const original=rt.pack.cards[other.definitionId];
+    const temp=rt.cardState[other.instanceId]?.temporaryAttack;
+    const copy=copiedSkillOriginal(s,other);
+    // Generated numeric attack values are not an original printed face.
+    if(temp&&!temp.copiedFrom||temp?.version===3)continue;
+    const def=copy?.original??original,print=def?.cardFace.basePower;
+    if(!def||isMuramasaPrintedValue(print))continue;
+    const rank=evaluateOriginalPrintedRank(s,other,print);
+    if(rank!==undefined)rows.push({instanceId:other.instanceId,definitionId:def.id,rank});
+  }
+  return rows;
 }
 function applyNeutralAttackBasePower(s:GameState, source:CardInstance, result:{value:number;lines:CalculationLine[]},
   battleLocation?:LocationId, prevent:string[]=[]):void {
@@ -12926,6 +12962,11 @@ function commitEffectVictoryPoints(s:GameState,ctx:EffectContext,playerId:string
   return commitObservedAbilityVictoryPoints(s,{playerId,after,controllerId:ctx.controllerId,
     sourceCardId:ctx.sourceCardId,abilityId:ctx.abilityId,...(ctx.event?.id?{triggerEventId:ctx.event.id}:{}),...extra});
 }
+// All existing interpreter attack-activation producers share this wrapper; keep the lower-level facts module dependency-free.
+function recordAttackActivation(s:GameState,source:CardInstance):void{
+  recordNativeAttackActivation(s,source);
+  recordMuramasaActivation(s,source,()=>muramasaOrdinaryPrintedContributors(s,source));
+}
 // Activation is not a play. Both primitives enter the attack area without
 // publishing play facts, charging a second cost or dispatching on_card_played.
 function activateTemporaryAttack(s: GameState, ctx: EffectContext, definitionId: string,
@@ -12952,6 +12993,7 @@ function activateTemporaryAttack(s: GameState, ctx: EffectContext, definitionId:
 }
 
 function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode): void {
+  if(effect.type===ARTOIRA_BASIC_EFFECT||effect.type===ARTOIRA_CLIMAX_EFFECT)return; // Current passive readers only.
   let ubwBuildProof:SafeEvent|undefined;
   if(effect.type==='record_master_directive' && rinGemDirective(effect.directive)) {
     const a=abilityDefinition(s,ctx.sourceCardId,ctx.abilityId);
@@ -14581,7 +14623,7 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
             ? (runtime(s).cardState[id] = { active: true, faceDown: false, playedRound: 0 }) : undefined);
           if (state) {
             state.active = true; state.faceDown = false; recordFirstActivationRound(s,id);
-            if (physical.zone==='attack_area' && (!wasActive || wasFaceDown)) recordAttackActivation(s,physical);
+            if (physical.zone==='attack_area' && (!wasActive || wasFaceDown)) { physical.visibility = {scope:'public'}; recordAttackActivation(s,physical); }
           }
           physical.visibility = { scope: 'public' };
           if (isPhysicalSkill(s,physical)) {
@@ -30751,6 +30793,8 @@ function playBatch(s: GameState, playerId: string, choices: BabylonPlay[], quota
       }
     }
   }
+  const pairedMuramasa=choices.filter(c=>!isFaceDownPlayIntent(c)&&isMuramasaPrintedValue(definition(s,c.cardInstanceId)?.cardFace.basePower));
+  if(pairedMuramasa.length>=1)recordMuramasaPairs(s,playerId,burnBatchStart,muramasaOrdinaryPrintedContributors(s,card(s,pairedMuramasa[0]!.cardInstanceId)));
   seedManaLossPowerBatch(s,playerId,burnBatchStart,actualOwnBatchPayment);
   if(tokiomiBurnCount(s,playerId)){
     const facts=runtime(s).attackPlayFacts??[];

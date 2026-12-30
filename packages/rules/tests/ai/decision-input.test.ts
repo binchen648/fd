@@ -161,6 +161,8 @@ it('profiles production masters without attributing generic seals or independent
   expect(all.get('master.jinako')?.sources.handConversion).toEqual(['jinako.basic-conversion']);
   expect(all.get('master.jinako')?.tags).not.toContain('mana');
   expect(all.get('master.jinako')?.tags).not.toContain('draw');
+  expect(all.get('master.artoira')?.tags).toEqual(['deckSetup','power']);
+  expect(all.get('master.artoira')?.sources).toEqual({deckSetup:['artoira.revised.opening-luck'],power:['artoira.revised.basic-power','artoira.revised.climax-power']});
   expect(all.get('master.gatou')?.tags).toContain('protection');
   expect(all.get('master.rin')?.tags).not.toContain('mana');
   expect(all.get('master.sieg')?.tags).toContain('extraAttack');

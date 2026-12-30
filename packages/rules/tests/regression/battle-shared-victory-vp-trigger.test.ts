@@ -58,7 +58,11 @@ function resultEvent(id: string, winners: string[]) {
 }
 
 function twoBattlefieldSharedWinnerSession() {
-  const session = rules.createMatchSession({ seed: 20260904, humanPlayerId: 'p1', humanPlayerIds: ['p1'] });
+  // Exact successful d983db1a roster for this fixed scoring scenario.
+  const session = rules.createMatchSession({ seed: 20260904, humanPlayerId: 'p1', humanPlayerIds: ['p1'],
+    startingMasterIds: ['master.caren', 'master.gatou', 'master.iliya', 'master.sakura', 'master.rin', 'master.zouken', 'master.akiha'],
+    startingServantIds: ['servant.altera', 'servant.muramasa', 'servant.hassanser', 'servant.donquixote', 'servant.gawain', 'servant.hassan', 'servant.ushiwakamaru'],
+    preserveRosterOrder: true });
   const state = session.state;
   state.round.activePhase = 'battle';
   state.eventPlacements = [];

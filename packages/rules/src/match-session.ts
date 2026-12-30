@@ -1,4 +1,6 @@
 import {KIREI_INTEL_RECEIPT,validKireiIntel} from './ability/kirei-role';
+import {validArtoiraRevisedOpening} from './ability/artoira-revised';
+import {validMuramasaPairHistory} from './ability/artoira-muramasa-pair';
 import { recordTwelveLaborsAttackRetention, recordTwelveLaborsAttackExit } from './ability/attack-entry-facts';
 import { recordTwelveLaborsZoneLifecycle } from './ability/twelve-labors';
 import { ROMULUS_DISARM, ROMULUS_ROME, validRomulusStatusRow, validRomulusLedger } from './ability/romulus-state';
@@ -2415,7 +2417,7 @@ function isRestoreGameState(value: unknown, packKind: MatchSessionRestorePackKin
     : isRestoreRecord(membershipOpening) && membershipOpening.drawCursor === 0 && membershipOpening.nextEvent === 0 &&
       !!(restoredState.abilityRuntime?.pendingDecision || restoredState.abilityRuntime?.responseWindows.length ||
         restoredState.abilityRuntime?.hostRequests.length);
-  if (!validateOpeningDeckMembership(restoredState,unfinishedMembershipOpening)) return false;
+  if (!validateOpeningDeckMembership(restoredState,unfinishedMembershipOpening) || !validArtoiraRevisedOpening(restoredState) || !validMuramasaPairHistory(restoredState)) return false;
   if (!validSionMoonRestartForRestore(restoredState) || !validSionClassExTrainingForRestore(restoredState)) return false;
   try {
     normalizeTerrainState({

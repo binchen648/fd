@@ -2,7 +2,7 @@
   "schemaVersion": "fd-playtest-evidence-report-v1",
   "packId": "fd-playtest-v1",
   "summary": {
-    "masters": 44,
+    "masters": 45,
     "servants": 109,
     "events": 80,
     "blockingIssues": 0
@@ -1628,6 +1628,61 @@
       "issueCodes": [
         "SOURCE_ASSET_UNVERIFIED"
       ]
+    },
+    {
+      "entityId": "master.artoira",
+      "displayName": "阿尔托莉雅·潘德拉贡",
+      "entityKind": "master",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "owner-supplied-20261230-revised-collages",
+      "imagePath": "apps/client/public/assets/fd/real/chm-used/masters/master-artoira/00.png",
+      "imageIndex": 0,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "master.artoira.command-spell",
+      "displayName": "令咒",
+      "entityKind": "command_spell",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "owner-supplied-20261230-revised-collages",
+      "imagePath": "apps/client/public/assets/fd/real/chm-used/masters/master-artoira/01.png",
+      "imageIndex": 2,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "master.artoira.overview",
+      "displayName": "阿尔托莉雅·潘德拉贡",
+      "entityKind": "master_overview",
+      "capabilityStatus": "FULL",
+      "htmPath": "owner-supplied-20261230-revised-collages",
+      "imagePath": "apps/client/public/assets/fd/real/chm-used/masters/master-artoira/00.png",
+      "imageIndex": 0,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "master.artoira.skill.ascension",
+      "displayName": "都牟刈村正",
+      "entityKind": "master_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "owner-supplied-20261230-revised-collages",
+      "imagePath": "data/authoring/source-evidence/master.artoira/image(20261230-074554).png",
+      "imageIndex": 3,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "master.artoira.skill.s1",
+      "displayName": "阿尔托莉雅·潘德拉贡",
+      "entityKind": "master_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "owner-supplied-20261230-revised-collages",
+      "imagePath": "data/authoring/source-evidence/master.artoira/image(20261230-074554).png",
+      "imageIndex": 1,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
     },
     {
       "entityId": "master.bazett",
