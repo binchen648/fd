@@ -129,6 +129,17 @@ it('derives explainable tactical signals from each production servant without co
   expect(profiles.get('servant.medea')?.tags).toEqual(expect.arrayContaining(['scoring','mana','defeat']));
   expect(profiles.get('servant.hassan')?.tags).toContain('ambush');
   expect(profiles.get('servant.musashi')?.tags).toContain('copy');
+  const emiya=profiles.get('servant.emiya')!;
+  expect(emiya.sources.handConversion).toEqual(['sc-emiya-1.ubw-build-hand']);
+  expect(emiya.sources.extraAttack).toEqual(['sc-emiya-1.ubw-residual']);
+  expect(emiya.sources.scoring).toContain('sc-emiya-2.caladbolg-win-vp.settle');
+  expect(emiya.sources.draw??[]).not.toContain('sc-emiya-1.ubw-build-hand');
+  // Unknown effect shape is not promoted merely by matching the source ID.
+  const cardId='servant.emiya.skill.sc-emiya-1';
+  const altered=structuredClone(rules.cards[cardId]);
+  altered.abilities.find(a=>a.id==='sc-emiya-1.ubw-build-hand')!.effects[0]!.target='different';
+  const invalid=buildTacticalProfile(rules.characters['servant.emiya'],{...rules.cards,[cardId]:altered});
+  expect(invalid.sources.handConversion??[]).not.toContain('sc-emiya-1.ubw-build-hand');
 });
 
 it('profiles production masters without attributing generic seals or independent draws to ordinary draw',async()=>{

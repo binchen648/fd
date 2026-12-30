@@ -1,3 +1,4 @@
+import { isEmiyaUbwBuildProfile, isEmiyaUbwResidualProfile } from '../ability/emiya-ubw';
 import type { AuthoringCard, ExecutableCharacterDefinition, RuleNode } from '../ability/types';
 
 export type Tactic = 'scoring'|'mana'|'draw'|'defeat'|'ambush'|'copy'|'mobility'|'growth'|'burst'|'extraAttack'
@@ -45,6 +46,10 @@ export function buildTacticalProfile(character:ExecutableCharacterDefinition,
     if (typeof card.cardFace.basePower==='number' && card.cardFace.basePower>=6) mark('burst',key);
     for (const ability of card.abilities) {
       const {id}=ability;
+      if (character.kind==='servant') {
+        if(isEmiyaUbwBuildProfile(card.id,ability))mark('handConversion',id);
+        if(isEmiyaUbwResidualProfile(card.id,ability))mark('extraAttack',id);
+      }
       if (character.kind==='master') {
         if (id.startsWith('command-spell.')) continue;
         for (const m of ability.ruleModifiers) {

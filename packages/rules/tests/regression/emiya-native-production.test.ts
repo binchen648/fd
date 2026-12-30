@@ -18,6 +18,7 @@ import {
   advanceAbilityPhase,
   calculateCardPower,
   initializeActionTurns,
+  isDeferredAbilityRuntimeProvenanceValidForRestore,
   processAbilityEvent,
 } from '../../src/ability/interpreter';
 import { loadAuthoringJson } from '../../src/ability/loader';
@@ -180,6 +181,33 @@ describe('Emiya (Archer) native production admission', () => {
     });
     expect(pickRes.ok, JSON.stringify(pickRes.rejection)).toBe(true);
     expect(hasActiveEmiyaUbw(restored.state, p1.id)).toBe(true);
+    // Bind the actual completed construction to its physical formal play.
+    const sourceSequence=restored.state.abilityRuntime!.cardState[ubw.instanceId]!.playedAtSequence!;
+    const marker=`emiya-ubw-built:${ubw.instanceId}:${sourceSequence}`;
+    expect(restored.state.abilityRuntime!.abilityUsage[marker]).toBe(1);
+    const built=restoreMatchSession(restored.serializeSession(),AUTH);
+    expect(hasActiveEmiyaUbw(built.state,p1.id)).toBe(true);
+    expect(isDeferredAbilityRuntimeProvenanceValidForRestore(built.state)).toBe(true);
+    const missingMarker=structuredClone(built.state);
+    delete missingMarker.abilityRuntime!.abilityUsage[marker];
+    expect(isDeferredAbilityRuntimeProvenanceValidForRestore(missingMarker)).toBe(false);
+    const missingReceipt=structuredClone(built.state);
+    missingReceipt.abilityRuntime!.events=missingReceipt.abilityRuntime!.events.filter(e=>e.type!=='emiya_ubw_hand_built');
+    expect(isDeferredAbilityRuntimeProvenanceValidForRestore(missingReceipt)).toBe(false);
+    const wrongMarker=structuredClone(built.state);
+    wrongMarker.abilityRuntime!.abilityUsage[`emiya-ubw-built:${ubw.instanceId}:${sourceSequence+1000}`]=1;
+    expect(isDeferredAbilityRuntimeProvenanceValidForRestore(wrongMarker)).toBe(false);
+    const bothMissing=structuredClone(missingReceipt);
+    delete bothMissing.abilityRuntime!.abilityUsage[marker];
+    expect(isDeferredAbilityRuntimeProvenanceValidForRestore(bothMissing)).toBe(false);
+    const wrongReceipt=structuredClone(built.state);
+    wrongReceipt.abilityRuntime!.events.find(e=>e.type==='emiya_ubw_hand_built')!.details!.playSequence=String(sourceSequence+1);
+    expect(isDeferredAbilityRuntimeProvenanceValidForRestore(wrongReceipt)).toBe(false);
+    (built as unknown as {discardRoundAttackAreaCards():void}).discardRoundAttackAreaCards();
+    advanceAbilityPhase(built.state,'action',built.state.round.roundNumber+1);
+    const nextRound=restoreMatchSession(built.serializeSession(),AUTH);
+    expect(hasActiveEmiyaUbw(nextRound.state,p1.id)).toBe(true);
+    expect(isDeferredAbilityRuntimeProvenanceValidForRestore(nextRound.state)).toBe(true);
     for (const id of pickIds) {
       expect(restored.state.cards.find(c => c.instanceId === id)!.zone).toBe('hand');
     }

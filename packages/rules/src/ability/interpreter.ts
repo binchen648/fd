@@ -335,7 +335,7 @@ import {
   EMIYA_RHO_AIAS_ABILITY, EMIYA_RHO_AIAS_MODIFIER_ID, EMIYA_UBW_BUILD_ABILITY,
   EMIYA_UBW_BUILD_EFFECT, EMIYA_UBW_HAND_TARGET, EMIYA_UBW_RESIDUAL_ABILITY,
   emiyaUbwActiveSource, emiyaUbwBuildCandidates, hasActiveEmiyaUbw, isEmiyaUbwBuildPending,
-  isExactEmiyaRhoAiasRoute, isNativeEmiyaUbwSource,
+  isExactEmiyaRhoAiasRoute, isNativeEmiyaUbwSource, recordEmiyaUbwBuild, hasCompletedEmiyaUbwBuild, validEmiyaUbwBuildHistoryForRestore,
 } from './emiya-ubw';
 import { shouldRevealTametomo } from './tametomo-reveal';
 import { faceUpCardPlayLimitReached, recordCompletedFaceUpCardPlay } from './face-up-cards-per-round';
@@ -16156,16 +16156,8 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
       if (tookFromDeck && s.cards.some(c => c.ownerPlayerId === p.id && c.zone === 'deck')) {
         shuffle(s, p.id);
       }
-      const playSeq = r.cardState[ctx.sourceCardId]?.playedAtSequence ?? 0;
-      r.abilityUsage[`emiya-ubw-built:${ctx.sourceCardId}:${playSeq}`] = 1;
-      r.events.push({
-        type: 'emiya_ubw_hand_built',
-        playerId: p.id,
-        visibility: p.id,
-        sourceCardId: ctx.sourceCardId,
-        abilityId: ctx.abilityId,
-        details: { count: String(chosenIds.length) },
-      });
+      if (!recordEmiyaUbwBuild(s,card(s,ctx.sourceCardId),p.id,chosenIds.length))
+        reject('invalid_source','Unlimited Blade Works construction requires its committed physical play');
       closeEmiyaUbwIfEmptyHand(s, p.id);
       break;
     }
@@ -17207,6 +17199,7 @@ function exactNumberMap(left: Record<string, number>, right: Record<string, numb
 
 /** Restore-time semantic/provenance gate for executable deferred AbilityRuntime state. */
 export function isDeferredAbilityRuntimeProvenanceValidForRestore(s: GameState): boolean {
+  if(!validEmiyaUbwBuildHistoryForRestore(s))return false;
   if (!validTwelveLaborsForRestore(s)) return false;
   if(!validEventPoolLossForRestore(s))return false;
   if(!validJinakoConversionsForRestore(s))return false;
@@ -19200,9 +19193,7 @@ function closeOwnAttack(s: GameState, controllerId:string, instanceId:string, ru
 function closeEmiyaUbwIfEmptyHand(s: GameState, playerId: string): void {
   const ubw = emiyaUbwActiveSource(s, playerId, (st, id) => Boolean(cardTextSuppressionSource(st, id)));
   if (!ubw || isEmiyaUbwBuildPending(s, playerId)) return;
-  const r = runtime(s);
-  const playSeq = r.cardState[ubw.instanceId]?.playedAtSequence ?? 0;
-  if (r.abilityUsage[`emiya-ubw-built:${ubw.instanceId}:${playSeq}`] !== 1) return;
+  if (!hasCompletedEmiyaUbwBuild(s,ubw)) return;
   const handCount = s.cards.filter(c => c.ownerPlayerId === playerId && c.zone === 'hand').length;
   if (handCount === 0) {
     closeOwnAttack(s, playerId, ubw.instanceId, true, EMIYA_UBW_RESIDUAL_ABILITY);
