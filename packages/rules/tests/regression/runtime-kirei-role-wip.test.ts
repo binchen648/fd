@@ -31,7 +31,8 @@ import { advanceAbilityPhase, initializeActionTurns, calculateCardPower } from '
 import { listEventRuleCandidates, moveEventRuleCandidates } from '../../src/ability/event-rule';
 import { concealServantForRound } from '../../src/ability/owner-self-mechanics';
 import { finishOpening, humans, referenceSevenServants, type Session, player, dispatch, playPair } from '../acceptance/seven-roster-test-helpers';
-import { kireiRole } from '../../src/ability/kirei-role';
+import { hasEffectDefeat, immuneToEffectDefeat } from '../../src/ability/effect-defeat';
+import { kireiRole, KIREI_INTEL_RECEIPT, recordKireiClassIntel, validKireiIntel } from '../../src/ability/kirei-role';
 const master='master.kirei',SUPERVISOR=master+'.skill.supervisor',SOURCE=master+'.skill.executor',ABILITY='kirei.executor-power',RELEASE='servant.artoriac.skill.sc-artoriac-1';
 const auth={persistenceSecret:'kirei-executor-contract',persistenceScope:'kirei-executor-contract'};
 function start(shakespeare=false){
@@ -81,6 +82,7 @@ it('Executor: actual native true-name release enables one +2 total-power declara
   expect(room.dispatchPlayerAction('p2',command(sourceId)).ok).toBe(false);
   dispatch(room,'p1',command(sourceId));
   expect(total(room)).toBe(prior+2);
+  expect(immuneToEffectDefeat(room.state,'p1','miyama_town')).toBe(false); // not unlocked
   expect(room.dispatchPlayerAction('p1',command(sourceId)).ok).toBe(false);
   // Invoke the same canonical hiding writer used by the actual temporary
   // concealment effects, in a bounded post-declaration state.
@@ -136,34 +138,105 @@ it('Identity: absence of a servant uses executor state; unknown nonempty identit
   expect(kireiRole(room.state,'p1')).toBeUndefined();
 });
 
-it('Executor ascension: real Shakespeare unlock does not grant +2 before true-name release; later legal reveal grants basic attack +2, hiding removes current bonus, signed restore is consistent',()=>{
+it('Supervisor ascension: real Shakespeare grant, signed target, true-name release and native defeat; executor +2 and own immunity follow current identity',()=>{
   let {room}=start(true);
   const s=room.state;
   const provider=s.cards.find(c=>c.ownerPlayerId==='p1'&&c.definitionId==='servant.shakespeare.skill.sc-shakespeare-2')!;
-  const release=s.cards.find(c=>c.ownerPlayerId==='p1'&&c.definitionId==='servant.shakespeare.skill.sc-shakespeare-3')!;
   const basic=s.cards.find(c=>c.ownerPlayerId==='p1'&&c.zone==='hand'&&s.abilityRuntime!.pack.cards[c.definitionId]?.cardType==='basic_attack')!;
   const power=()=>calculateCardPower(room.state,basic.instanceId,0).value;
   const prior=power();
+  const firstKnown=room.projectToClientState('p1').view.knownServantClassByPlayer;
+  expect(firstKnown).toBeDefined();
   dispatch(room,'p1',{type:'skip_normal_move'});
   dispatch(room,'p1',{type:'activate_ability',cardInstanceId:provider.instanceId,abilityId:'sc-shakespeare-2.role-reversal'});
-  expect(s.cards.find(c=>c.definitionId==='master.kirei.skill.ascension'&&c.ownerPlayerId==='p1')?.generatedBy).toBe(provider.instanceId);
-  expect(kireiRole(s,'p1')).toBe('supervisor');
+  const granted=room.state.cards.find(c=>c.definitionId==='master.kirei.skill.ascension'&&c.ownerPlayerId==='p1')!;
+  expect(granted.generatedBy).toBe(provider.instanceId);
+  expect(kireiRole(room.state,'p1')).toBe('supervisor');
   expect(power()).toBe(prior);
-  dispatch(room,'p1',{type:'stage_attack_card',cardInstanceId:basic.instanceId});
-  const legal=room.getPlayerView('p1').legalActions;
-  expect(legal.some(a=>a.type==='stage_attack_card'&&a.cardInstanceId===release.instanceId)).toBe(true);
-  dispatch(room,'p1',{type:'stage_attack_card',cardInstanceId:release.instanceId});
-  const supplement=room.getPlayerView('p1').legalActions.find(a=>a.type==='stage_attack_card'&&a.faceDown);
-  if(supplement)dispatch(room,'p1',supplement);
-  if(room.getPlayerView('p1').legalActions.some(a=>a.type==='confirm_staged_attack'))dispatch(room,'p1',{type:'confirm_staged_attack'});
-  expect(room.state.abilityRuntime!.attackPlayFacts?.some(f=>f.instanceId===release.instanceId)).toBe(true);
+  expect(immuneToEffectDefeat(room.state,'p1','miyama_town')).toBe(false);
+  enterBattle(room);
+  dispatch(room,'p1',{type:'activate_ability',cardInstanceId:granted.instanceId,abilityId:'kirei.ascension.supervisor-defeat'});
+  const pending=room.state.abilityRuntime!.pendingDecision!;
+  expect(pending.candidates).toEqual(['p2']);
+  expect(kireiRole(room.state,'p1')).toBe('supervisor');
+  room=restoreMatchSession(room.serializeSession(),auth);
+  expect(room.dispatchPlayerAction('p1',{type:'choose_target',decisionId:pending.id,selectedIds:['p3']}).ok).toBe(false);
+  dispatch(room,'p1',{type:'choose_target',decisionId:pending.id,selectedIds:['p2']});
   expect(kireiRole(room.state,'p1')).toBe('executor');
+  expect(room.projectToClientState('p1').view.knownServantClassByPlayer).toEqual(firstKnown);
+  expect(hasEffectDefeat(room.state,'p2')).toBe(true);
+  expect(hasEffectDefeat(room.state,'p1')).toBe(false);
+  expect(immuneToEffectDefeat(room.state,'p1','miyama_town')).toBe(true);
+  expect(immuneToEffectDefeat(room.state,'p2','miyama_town')).toBe(false);
   expect(power()).toBe(prior+2);
   room=restoreMatchSession(room.serializeSession(),auth);
   expect(power()).toBe(prior+2);
+  expect(hasEffectDefeat(room.state,'p2')).toBe(true);
+  expect(immuneToEffectDefeat(room.state,'p1','miyama_town')).toBe(true);
+  // Bounded source-gate negative controls on a signed genuine grant, not
+  // fictional producer/role facts. These intentionally do not persist mutations.
+  const grantState=room.state.abilityRuntime!.cardState[granted.instanceId]!;
+  grantState.faceDown=true;
+  expect(immuneToEffectDefeat(room.state,'p1','miyama_town')).toBe(false);
+  expect(power()).toBe(prior);
+  grantState.faceDown=false;
+  const liveGrant=room.state.cards.find(c=>c.instanceId===granted.instanceId)!;
+  const actualProvider=liveGrant.generatedBy;
+  liveGrant.generatedBy='not-the-original-provider';
+  expect(immuneToEffectDefeat(room.state,'p1','miyama_town')).toBe(false);
+  liveGrant.generatedBy=actualProvider;
+  // Same genuine executor, real battlefield resolver: normal low-power loss
+  // is still recorded even though the separate effect-defeat status is ignored.
+  const normal=restoreMatchSession(room.serializeSession(),auth);
+  const challenge=normal.state.cards.find(c=>c.ownerPlayerId==='p3'&&normal.state.abilityRuntime!.pack.cards[c.definitionId]?.cardType==='basic_attack'&&Number(normal.state.abilityRuntime!.pack.cards[c.definitionId]!.cardFace.basePower)>=3)!;
+  expect(challenge).toBeDefined();
+  player(normal,'p3').locationId='miyama_town';
+  challenge.zone='attack_area';challenge.visibility={scope:'public'};
+  normal.state.abilityRuntime!.cardState[challenge.instanceId]={active:true,faceDown:false,playedRound:normal.state.round.roundNumber};
+  expect(immuneToEffectDefeat(normal.state,'p1','miyama_town')).toBe(true);
+  (normal as unknown as {resolveBattlePhase:()=>void}).resolveBattlePhase();
+  expect(normal.battleHistory.some(result=>result.participantBreakdowns.some(p=>p.playerId==='p1')&&result.winnerPlayerIds.includes('p3')&&!result.winnerPlayerIds.includes('p1')&&!result.excludedPlayerIds?.includes('p1')&&!result.lossEffectSuppressedPlayerIds?.includes('p1'))).toBe(true);
   concealServantForRound(room.state,'p1','allow');
   expect(kireiRole(room.state,'p1')).toBe('supervisor');
   expect(power()).toBe(prior);
+  expect(immuneToEffectDefeat(room.state,'p1','miyama_town')).toBe(false);
   room=restoreMatchSession(room.serializeSession(),auth);
   expect(power()).toBe(prior);
+  expect(hasEffectDefeat(room.state,'p2')).toBe(true);
+});
+it('Supervisor private historical class grant: actual opening, exact owner projection, no re-grant/change, signed restore',()=>{
+  let {room}=start();
+  const p1=room.projectToClientState('p1').view.knownServantClassByPlayer!;
+  expect(Object.keys(p1).sort()).toEqual(['p2','p3','p4','p5','p6','p7']);
+  for(const [id,known] of Object.entries(p1)){
+    const target=player(room,id),def=room.state.abilityRuntime!.pack.characters?.[target.servantCardId];
+    expect(known).toEqual({className:def?.class,firstKnownRound:1});
+  }
+  for(const viewer of ['p2','p3','spectator:kirei']){
+    const view=room.projectToClientState(viewer);
+    expect(view.view.knownServantClassByPlayer).toBeUndefined();
+    expect(JSON.stringify(view)).not.toContain(KIREI_INTEL_RECEIPT);
+  }
+  const witness=room.state.abilityRuntime!.events.find(e=>e.type===KIREI_INTEL_RECEIPT)!;
+  // Bounded idempotence probe using a genuinely processed trigger; a later class
+  // read returning a different valid value cannot overwrite the opening receipt.
+  recordKireiClassIntel(room.state,witness.triggerEventId!,()=> 'Berserker',()=>true);
+  expect(room.projectToClientState('p1').view.knownServantClassByPlayer).toEqual(p1);
+  expect(room.state.abilityRuntime!.events.filter(e=>e.type===KIREI_INTEL_RECEIPT)).toHaveLength(6);
+  expect(validKireiIntel(room.state)).toBe(true);
+  room=restoreMatchSession(room.serializeSession(),auth);
+  expect(room.projectToClientState('p1').view.knownServantClassByPlayer).toEqual(p1);
+});
+it.each(['duplicate','visibility','future','class','target'] as const)('Supervisor private history signed malformed %s rejected',kind=>{
+  const {room}=start();
+  const events=room.state.abilityRuntime!.events;
+  const e=events.find(e=>e.type===KIREI_INTEL_RECEIPT)!;
+  expect(e).toBeDefined();
+  if(kind==='duplicate')events.push(structuredClone(e));
+  if(kind==='visibility')e.visibility='p2';
+  if(kind==='future')e.details!.round='12';
+  if(kind==='class')e.details!.className=e.details!.className==='Berserker'?'Saber':'Berserker';
+  if(kind==='target')e.playerId='p1';
+  expect(validKireiIntel(room.state)).toBe(false);
+  expect(()=>restoreMatchSession(room.serializeSession(),auth)).toThrow();
 });

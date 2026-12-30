@@ -1,5 +1,5 @@
 import { isNonRecursivePrintedAttackPower } from './printed-attack-rank';
-import { KIREI_EXECUTOR_CONDITION, KIREI_SUPERVISOR_CONDITION, KIREI_RECON_EFFECT, KIREI_ASCENSION, KIREI_BASIC_POWER, isKireiBasicPower, kireiRole, nativeKireiRoleCondition } from './kirei-role';
+import { KIREI_EXECUTOR_CONDITION, KIREI_SUPERVISOR_CONDITION, KIREI_RECON_EFFECT, KIREI_ASCENSION, KIREI_BASIC_POWER, KIREI_ASCENSION_SUPERVISOR, KIREI_ASCENSION_EXECUTOR, KIREI_ASCENSION_DEFEAT_EFFECT, KIREI_DEFEAT_COMMITTED, isHistoricalKireiAscension, isKireiExecutorImmunity, isKireiSupervisorDefeat, isKireiBasicPower, kireiRole, nativeKireiRoleCondition, recordKireiClassIntel, knownKireiClassByPlayer, KIREI_INTEL_RECEIPT } from './kirei-role';
 import { SHUTEN_DECK_EFFECT, SHUTEN_SOURCE, isShutenDeckFraction } from './shuten-deck-fraction-contract';
 import { TWELVE_LABORS_RECEIPT, isTwelveLaborsCandidate, isTwelveLaborsAbility, twelveLaborsSourceKind, twelveLaborsReceiptKey, twelveLaborsSiblingIds, validTwelveLaborsForRestore, twelveLaborsPermanentPower, recordTwelveLaborsZoneLifecycle } from './twelve-labors';
 import {HAORI_DRAW_STARTED,nextScheduledDraw,provenScheduledBattleEntryDraw,type ScheduledDrawRow} from './scheduled-battle-entry-draw';
@@ -1473,7 +1473,7 @@ export function* matchingActiveRuleModifiers(s: GameState, playerId: string, rul
         yield {...ability.ruleModifiers[0], rule, operation};
       }
       if (options.requireActivation && (!['passive', 'residual'].includes(ability.kind) || ability.activation.trigger !== 'while_active' ||
-        ability.execution.mode !== 'automatic' || !active(s, card.instanceId) ||
+        ability.execution.mode !== 'automatic' || (!active(s, card.instanceId) && !(ownDefeatIgnore && isKireiExecutorImmunity(ability) && liveKireiAscension(s,playerId)?.instanceId===card.instanceId)) ||
         !ability.conditions.every(entry => condition(s, { controllerId: card.controllerPlayerId, sourceCardId: card.instanceId, abilityId: ability.id, selections: {}, variables: {} }, entry)))) continue;
       for (const modifier of ability.ruleModifiers) {
         if (applies(card.controllerPlayerId, card.instanceId, ability.id, modifier as unknown as RuleNode)&&firstInvocation(card.instanceId)) yield modifier as unknown as RuleNode;
@@ -4023,14 +4023,9 @@ function hasLivePublicShakespeareApplause(s: GameState, instanceId?: string): bo
       c.visibility.scope === 'public' && isActiveCardSource(s, c.instanceId)));
 }
 
-function liveKireiExecutorAscension(s:GameState,owner:string):CardInstance|undefined {
-  if(kireiRole(s,owner)!=='executor')return;
-  const r=runtime(s);
-  return s.cards.find(c=>c.definitionId===KIREI_ASCENSION&&c.ownerPlayerId===owner&&c.controllerPlayerId===owner&&
-    !!exactMasterAscensionDefinition(s,c)&&isActiveAbilitySource(s,c.instanceId)&&!cardTextSuppressionSource(s,c.instanceId)&&
-    s.cards.some(provider=>provider.instanceId===c.generatedBy&&provider.definitionId==='servant.shakespeare.skill.sc-shakespeare-2'&&provider.ownerPlayerId===owner)&&
-    r.events.some(e=>e.type==='card_created'&&e.cardInstanceId===c.instanceId&&e.playerId===owner&&e.sourceCardId===c.generatedBy&&e.abilityId==='sc-shakespeare-2.role-reversal')&&
-    definition(s,c.instanceId,c)?.abilities.some(isKireiBasicPower));
+function liveKireiAscension(s:GameState,owner:string):CardInstance|undefined {
+  return s.cards.find(c=>isHistoricalKireiAscension(s,owner,c)&&isActiveAbilitySource(s,c.instanceId)&&
+    !cardTextSuppressionSource(s,c.instanceId)&&definition(s,c.instanceId,c)?.abilities.some(isKireiBasicPower));
 }
 function liveRyougiAscension(s:GameState,owner:string):CardInstance|undefined {
   const r=runtime(s);
@@ -4275,7 +4270,7 @@ export function calculateCardPower(s: GameState, sourceId: string, environmental
       }
     }
   }
-  if (d?.cardType==='basic_attack' && liveKireiExecutorAscension(s,source.controllerPlayerId)) {
+  if (d?.cardType==='basic_attack' && kireiRole(s,source.controllerPlayerId)==='executor' && liveKireiAscension(s,source.controllerPlayerId)) {
     result.value+=2;
     result.lines.push({label:KIREI_BASIC_POWER,value:result.value});
   }
@@ -5783,6 +5778,15 @@ function condition(s: GameState, ctx: EffectContext, c: RuleNode): boolean {
       }
       return proof.battleParticipantIds.includes(targetId);
     }
+    case KIREI_ASCENSION_EXECUTOR:
+      return Object.keys(c).length===1 && kireiRole(s,ctx.controllerId)==='executor' &&
+        liveKireiAscension(s,ctx.controllerId)?.instanceId===ctx.sourceCardId &&
+        isKireiExecutorImmunity(abilityDefinition(s,ctx.sourceCardId,ctx.abilityId));
+    case KIREI_ASCENSION_SUPERVISOR:
+      return Object.keys(c).length===1 && kireiRole(s,ctx.controllerId)==='supervisor' && phase(s)==='combat' &&
+        liveKireiAscension(s,ctx.controllerId)?.instanceId===ctx.sourceCardId &&
+        isKireiSupervisorDefeat(abilityDefinition(s,ctx.sourceCardId,ctx.abilityId)) &&
+        isBattlefield(s,p.locationId) && !isClosedBattlefield(s,p.locationId);
     case KIREI_EXECUTOR_CONDITION:
       return nativeKireiRoleCondition(s,ctx.controllerId,ctx.sourceCardId,ctx.abilityId,c);
     case KIREI_SUPERVISOR_CONDITION:
@@ -14395,7 +14399,7 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
         // A voluntary reveal is not a declared True Name release; an already public name can still be released.
         if (((a.kind === 'declaration_reveal' && a.printedClause.trim()==='【真名解放】' && a.activation.trigger === 'on_use_declared' &&
             ctx.event?.type === 'on_use_declared' && ctx.event.sourceCardId === ctx.sourceCardId && ctx.event.playerId === p.id) ||
-            (a.id===durgaRev && definition(s,ctx.sourceCardId)?.id===durgaId && r.cardState[ctx.sourceCardId]?.reversed && phase(s)==='combat') || (a.id==='sc-lishuwen-1.peak' && definition(s,ctx.sourceCardId)?.id===liPeak && phase(s)==='advance')) && subjectId === p.id && effect.subject === 'controller.servant' &&
+            (a.id===durgaRev && definition(s,ctx.sourceCardId)?.id===durgaId && r.cardState[ctx.sourceCardId]?.reversed && phase(s)==='combat') || (a.id==='sc-lishuwen-1.peak' && definition(s,ctx.sourceCardId)?.id===liPeak && phase(s)==='advance') || (isKireiSupervisorDefeat(a) && definition(s,ctx.sourceCardId)?.id===KIREI_ASCENSION && phase(s)==='combat')) && subjectId === p.id && effect.subject === 'controller.servant' &&
             effect.scope === 'servant_package' && r.revealedServants.includes(p.id) &&
             s.cards.some(c=>definition(s,c.instanceId)?.abilities.some(listener=>
               listener.activation.trigger==='after_controller_first_true_name_release' &&
@@ -15536,6 +15540,23 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
       });
       attachCarmillaNurseryRestartHistory(s,ctx,carmillaHistory);
       closeParticipantEffectDefeatAfterNativeRestart(s);
+      break;
+    }
+    case KIREI_ASCENSION_DEFEAT_EFFECT: {
+      if(!isKireiSupervisorDefeat(a) || !condition(s,ctx,{type:KIREI_ASCENSION_SUPERVISOR}))reject('illegal_action','Supervisor release unavailable');
+      const target=ctx.selections.opponent;
+      if(target?.length!==1||!candidates(s,ctx,a.targets[0]!).includes(target[0]!))reject('illegal_target','Supervisor defeat requires a live engaged target');
+      resolveEffect(s,ctx,{type:'reveal_information',subject:'controller.servant',scope:'servant_package'});
+      if(r.pendingDecision||r.responseWindows.length||r.hostRequests.length)reject('illegal_action','Reveal interaction requires an independent continuation');
+      if(!r.revealedServants.includes(p.id))break;
+      const beforeDefeats=r.effectDefeats?.length??0;
+      resolveEffect(s,ctx,{type:'apply_defeat_status',targetRef:'opponent'});
+      if((r.effectDefeats?.length??0)>beforeDefeats) {
+        const applied=r.effectDefeats![beforeDefeats]!;
+        appendProcessedKey(r.processedEvents,settledDefeatWitness(applied));
+        r.events.push({type:KIREI_DEFEAT_COMMITTED,playerId:p.id,controllerId:p.id,sourceCardId:ctx.sourceCardId,
+          abilityId:ctx.abilityId,battlefieldId:applied.battlefieldId,details:{round:String(s.round.roundNumber),targetId:target[0]!}});
+      }
       break;
     }
     case KIREI_RECON_EFFECT: {
@@ -24930,6 +24951,8 @@ function processEvent(s: GameState, event: AbilityEvent, openingUpkeep?: Opening
     finally { roundEndDispatchInProgress.delete(s); }
     settleLogicalDayBoundary(s);
   }
+  if(s.players.some(p=>p.masterCardId==='master.kirei'&&p.status==='active'))
+    recordKireiClassIntel(s,event.id,id=>currentEffectiveServantClass(s,id),id=>!cardTextSuppressionSource(s,id));
   if(serial) return;
   if(initializeFounderSeals) for(const owner of s.players) if(hasFounder(s,owner.id)) (owner as {commandSpells?:number}).commandSpells=0;
   closeEdisonBelowTwoMana(s);
@@ -27568,6 +27591,7 @@ export function projectAbilityState(s: GameState, viewerId: string): AbilityPlay
           ? 'additional' : 'ordinary') as 'ordinary' | 'additional',
       })),
     }));
+  const knownServantClassByPlayer=knownKireiClassByPlayer(s,viewerId);
   const exposedIntel = projectExposedIntelForViewer(s, viewerId, runtime);
   const attackGroups = new Map<string, { card: AbilityPlayerView['cards'][number]; sequence: number }[]>();
   const projectedAbilityStates: ProjectedAbilityState[] = [];
@@ -27630,6 +27654,7 @@ export function projectAbilityState(s: GameState, viewerId: string): AbilityPlay
   const view: AbilityPlayerView = { revision: r.revision, phase: s.round.activePhase, round: s.round.roundNumber,
     ...(contestSeals ? { contestSeals } : {}),
     ...(extraPlayerPresences.length ? {extraPlayerPresences}:{}),
+    ...(knownServantClassByPlayer ? {knownServantClassByPlayer} : {}),
     ...(exposedIntel ? { exposedIntelByPlayer: exposedIntel } : {}),
     ...(derivedReferenceCards.length ? { derivedReferenceCards } : {}),
     legalActions,
@@ -31008,7 +31033,7 @@ export function dispatchAbilityCommand(s: GameState, playerId: string, command: 
     copyBattlefieldAttackOfferServerAuthority(copy, s);
     copyBattleCloseDrawPlayServerAuthority(copy, s);
     return { ok: true, view: projectAbilityState(s, playerId),
-      events: runtime(s).events.slice(before).filter(e => !e.visibility || e.visibility === playerId).map(({ visibility: _, ...e }) => e),
+      events: runtime(s).events.slice(before).filter(e => e.type!==KIREI_INTEL_RECEIPT && (!e.visibility || e.visibility === playerId)).map(({ visibility: _, ...e }) => e),
       calculations: runtime(s).calculations.slice(beforeCalculations).filter(c => c.controllerId === playerId).flatMap(c => c.lines) };
   } catch (error) {
     if ((error instanceof BitenPaymentPrompt||error instanceof AmakusaManaPrompt||error instanceof AkihaManaPrompt||error instanceof AmakusaEntryPrompt||error instanceof EffectPlayConversionPrompt) && continuation && txn && completeShareTransaction(txn)) {
