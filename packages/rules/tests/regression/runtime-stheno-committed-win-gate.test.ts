@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { advanceAbilityPhase, initializeActionTurns, getLegalActions, processAbilityEvent, collectTriggeredAbilities, skillCurrentlyFaceUp } from '../../src/ability/interpreter';
 import { restoreMatchSession } from '../../src/match-session';
 import type { AbilityEvent } from '../../src/ability/types';
+import { doHasProcessedEvent } from '../../src/do-incremental-capture';
 import { createPostOpeningSession, dispatch, choose, humans, type Session } from '../acceptance/seven-roster-test-helpers';
 
 const STHENO='servant.stheno.skill.sc-stheno-2';
@@ -75,7 +76,7 @@ function setup(losing=false,tied=false){
   priority(m,'p1');
   return {m,sourceId};
 }
-describe('Stheno committed win declaration survives actual native source closure',()=>{
+describe('Stheno later victory reward requires its currently active attack',()=>{
   it.each(['live','never-declared','closed-before-declare','declared-then-closed','closed-and-restored','closed-and-lost','closed-and-tied'] as const)('%s',mode=>{
     let {m,sourceId}=setup(mode==='closed-and-lost',mode==='closed-and-tied');
     if(mode==='closed-before-declare'){
@@ -100,21 +101,19 @@ describe('Stheno committed win declaration survives actual native source closure
       expect(()=>restoreMatchSession(altered,auth)).toThrow();
       m=restoreMatchSession(saved,auth);
     }
-    // Observe the actual post-scoring result frame before round cleanup can
-    // retire its evidence. The spy invokes the real method exactly once and
-    // only clones a successfully settled state; it neither creates results nor
-    // replaces the production settlement.
+    // Observe the real result before cleanup, regardless of whether its
+    // ordinary delayed reward remains eligible. No synthetic result or
+    // replacement of production settlement.
     let resultBoundary: {state:Session['state']; event:AbilityEvent} | undefined;
     const runner=m as unknown as {resolveBattlePhase():void;
       resolveAutomatic(state:Session['state'],stage:string,settle:()=>unknown):unknown};
-    if(mode==='closed-and-restored'){
+    if(mode==='closed-and-restored'||mode==='live'){
       const original=runner.resolveAutomatic.bind(runner);
       const observer=vi.spyOn(runner,'resolveAutomatic').mockImplementation((state,stage,settle)=>{
         const root=state.abilityRuntime?.pendingPostBattleEvents?.[0];
-        const prior=state.abilityRuntime?.usedAbilities[sourceId+':'+SETTLE];
         const value=original(state,stage,settle);
-        if(root?.type==='after_battle_result_determined' && prior!==m.state.round.roundNumber &&
-            m.state.abilityRuntime!.usedAbilities[sourceId+':'+SETTLE]===m.state.round.roundNumber){
+        if(root?.type==='after_battle_result_determined' && root.battleResult?.winners?.includes('p1') &&
+            doHasProcessedEvent(m.state.abilityRuntime!.processedEvents,root.id+':win:p1')){
           resultBoundary={state:structuredClone(m.state),event:{...structuredClone(root),
             id:root.id+':win:p1',type:'after_controller_wins_battle',playerId:'p1'}};
         }
@@ -126,28 +125,57 @@ describe('Stheno committed win declaration survives actual native source closure
     const result=m.battleHistory.find(b=>b.battlefieldId==='miyama_town')!;
     expect([...result.winnerPlayerIds].sort()).toEqual(mode==='closed-and-tied'?['p1','p2']:[mode==='closed-and-lost'?'p2':'p1']);
     if(mode==='closed-and-tied'){
-      // Closed Stheno's personal declaration survives, its continuous
-      // distribution passive does not. Both tied winners split the real pool.
+      // Neither the delayed personal reward nor the continuous distribution
+      // passive survives source closure. Both tied winners split the real pool.
       expect(result.competitionVpPool).toBeGreaterThan(1);
       expect(result.baseVpPerWinner).toBe(Math.ceil((result.eventVpPool!+result.competitionVpPool!)/2));
     }
     const receipt=()=>m.state.abilityRuntime!.events.filter(e=>e.type==='victory_points_adjusted'&&e.sourceCardId===sourceId&&e.abilityId===SETTLE&&e.playerId==='p1');
-    const declared=mode==='live'||mode==='declared-then-closed'||mode==='closed-and-restored'||mode==='closed-and-tied';
-    expect(receipt().map(e=>e.delta)).toEqual(declared?[4]:[]);
-    expect(m.state.abilityRuntime!.usedAbilities[sourceId+':'+SETTLE]===m.state.round.roundNumber).toBe(declared);
-    if(mode==='closed-and-restored'){
+    const eligible=mode==='live';
+    expect(receipt().map(e=>e.delta)).toEqual(eligible?[4]:[]);
+    expect(m.state.abilityRuntime!.usedAbilities[sourceId+':'+SETTLE]===m.state.round.roundNumber).toBe(eligible);
+    if(mode==='closed-and-restored'||mode==='live'){
       m=restoreMatchSession(m.serializeSession(),auth);
       const vp=player(m,'p1').vp;
       const actualEvent=resultBoundary!.event;
       processAbilityEvent(m.state,actualEvent);
       expect(player(m,'p1').vp).toBe(vp);
-      expect(receipt().map(e=>e.delta)).toEqual([4]);
+      expect(receipt().map(e=>e.delta)).toEqual(eligible?[4]:[]);
+      // Once already paid, neither a subsequent loss of source nor replay
+      // revokes the actual receipt. This read-only result-boundary copy is
+      // also the independent live/closed eligibility oracle below.
       // Negative read-only gate contracts use independently cloned actual
       // results, never synthetic declarations as a positive path. Remove
       // only the completed marker to probe each rejected historical claim.
       const eligibleProbe=structuredClone(resultBoundary!.state);
       delete eligibleProbe.abilityRuntime!.usedAbilities[sourceId+':'+SETTLE];
-      expect(collectTriggeredAbilities(eligibleProbe,actualEvent).some(a=>a.cardInstanceId===sourceId&&a.abilityId===SETTLE)).toBe(true);
+      expect(collectTriggeredAbilities(eligibleProbe,actualEvent).some(a=>a.cardInstanceId===sourceId&&a.abilityId===SETTLE)).toBe(eligible);
+      if(eligible){
+        // Isolate the current source predicate on an authentic live winning
+        // frame before cleanup; the declaration and result remain unchanged.
+        for(const loss of ['closed','face-down','removed','discard'] as const){
+          const inactive=structuredClone(eligibleProbe);
+          const src=inactive.cards.find(c=>c.instanceId===sourceId)!;
+          if(loss==='closed'){src.zone='skill';inactive.abilityRuntime!.cardState[sourceId]!.active=false;}
+          if(loss==='face-down')inactive.abilityRuntime!.cardState[sourceId]!.faceDown=true;
+          if(loss==='removed')src.zone='removed_from_game';
+          if(loss==='discard')src.zone='discard';
+          expect(collectTriggeredAbilities(inactive,actualEvent).some(a=>a.cardInstanceId===sourceId&&a.abilityId===SETTLE),loss).toBe(false);
+        }
+        for(const corrupt of ['no-declaration','no-count','wrong-controller','wrong-round','wrong-result','bad-identity','bad-type','bad-shape'] as const){
+          const invalid=structuredClone(eligibleProbe),rt=invalid.abilityRuntime!;
+          if(corrupt==='no-declaration')delete rt.usedAbilities[sourceId+':'+DECLARE];
+          if(corrupt==='no-count')delete rt.abilityUsage['phase_action:'+invalid.round.roundNumber+':'+sourceId+':'+DECLARE];
+          if(corrupt==='wrong-controller')invalid.cards.find(c=>c.instanceId===sourceId)!.controllerPlayerId='p2';
+          if(corrupt==='wrong-round')invalid.round.roundNumber++;
+          if(corrupt==='bad-identity')rt.pack.cards[STHENO]!.id='servant.other.skill.other-red';
+          if(corrupt==='bad-type')rt.pack.cards[STHENO]!.cardType='master_skill';
+          if(corrupt==='bad-shape')rt.pack.cards[STHENO]!.abilities.find(a=>a.id===SETTLE)!.effects[0]!.amount=5;
+          const event=corrupt==='wrong-result'?{...actualEvent,resultId:'unrecorded-result'}:actualEvent;
+          expect(collectTriggeredAbilities(invalid,event).some(a=>a.cardInstanceId===sourceId&&a.abilityId===SETTLE),corrupt).toBe(false);
+        }
+        return;
+      }
       for(const corrupt of ['no-declaration','no-count','no-play','wrong-controller','wrong-owner','generated','face-down','removed','wrong-round','wrong-result','bad-identity','bad-type','bad-shape'] as const){
         const probe=structuredClone(resultBoundary!.state);
         const rt=probe.abilityRuntime!, src=probe.cards.find(c=>c.instanceId===sourceId)!;
