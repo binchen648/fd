@@ -1,4 +1,4 @@
-import {COLD_RECEIPT,COLD_PUBLIC} from './ability/shishigou-cold-storage';
+import {COLD_RECEIPT,COLD_PUBLIC,isColdStorageLifecycle} from './ability/shishigou-cold-storage';
 import {KIREI_INTEL_RECEIPT,validKireiIntel} from './ability/kirei-role';
 import { recordTwelveLaborsAttackRetention, recordTwelveLaborsAttackExit } from './ability/attack-entry-facts';
 import { recordTwelveLaborsZoneLifecycle } from './ability/twelve-labors';
@@ -1274,7 +1274,7 @@ function isRestoreSourceLocationPower(value: unknown): boolean {
 
 function isRestoreCardRuntimeState(value: unknown): boolean {
   return isRestoreRecord(value) && typeof value.active === 'boolean' && typeof value.faceDown === 'boolean' &&
-    Number.isSafeInteger(value.playedRound) && (value.paidManaOnPlay === undefined ||
+    Number.isSafeInteger(value.playedRound) && (value.shishigouColdStorage===undefined||isColdStorageLifecycle(value.shishigouColdStorage)) && (value.paidManaOnPlay === undefined ||
       (typeof value.paidManaOnPlay === 'number' && Number.isFinite(value.paidManaOnPlay))) &&
     (value.values === undefined || isRestoreFiniteNumberMap(value.values) && Object.keys(value.values).every(isStoredCardValueId)) &&
     (value.actionAbilityAllowedInCombatRound === undefined || isRestoreSafeInteger(value.actionAbilityAllowedInCombatRound, 1)) &&

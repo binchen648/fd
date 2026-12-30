@@ -76,3 +76,16 @@ describe('Shishigou test-only shared effect subcontract',()=>{
   });
 });
 
+
+it('existing generic multiplier cannot be repurposed for a different physical strength/agility target',()=>{
+ const raw={schemaVersion:'fd-card-authoring-v1',id:'fixture.necromancy-special-owner',name:'Necromancy special contract witness',class:'Caster',cards:[{
+   id:'fixture.necromancy-special.skill',name:'Special contract witness',cardType:'servant_skill',cardFace:{cost:0,basePower:0},playTiming:{phase:'action',window:'controller_play_card_window'},playRequirements:[],abilities:[{
+     ...common,id:'fixture.necromancy-special.double',printedClause:'Double one controlled strength or agility attack base power',targets:[{id:'chosen',type:'card_instance',scope:{zone:'attack_area',owner:'controller',controller:'self'},constraints:[{type:'or',conditions:[{type:'has_attribute',attribute:'力量'},{type:'has_attribute',attribute:'迅捷'}]}],count:{min:1,max:1}}],effects:[{type:'create_modifier',modifier:{type:'power_bonus',rule:'attack.basePower',operation:'multiply',amount:2,duration:'this_round',scope:{subject:'controller',targetRef:'chosen'}}}]
+   }]
+ }]};
+ const loaded=rules.loadAuthoringJson(raw);
+ // Intended target multiplier must not be represented by the existing source-only
+ // modifier format. This test is a true authoring gate witness, not a source bypass.
+ expect(loaded.report).toHaveLength(1);
+ expect(loaded.report[0]).toMatchObject({abilityId:'fixture.necromancy-special.double',path:'effects[0]',reason:'Unsupported source card multiplier',status:'unsupported'});
+});

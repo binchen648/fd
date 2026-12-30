@@ -43,15 +43,24 @@ it('exact authoring source and combat action exposes only a blind slot, then mov
  expect(s.cards.find(c=>c.instanceId===secret)).toMatchObject({zone:'removed_from_game',ownerPlayerId:'p2',controllerPlayerId:'p1',visibility:{scope:'hidden_until_trigger'}});
  expect(s.cards.find(c=>c.instanceId===other)?.zone).toBe('attack_area');expect(validColdStorageForRestore(s)).toBe(true);
  expect(s.abilityRuntime!.events.filter(e=>e.type===COLD_RECEIPT)).toHaveLength(1);expect(s.abilityRuntime!.events.filter(e=>e.type===COLD_PUBLIC)).toHaveLength(1);
+ expect(s.abilityRuntime!.cardState[secret]!.shishigouColdStorage).toEqual({controllerId:'p1',sourceCardId:sourceId,originalOwner:'p2',definitionId:'card.cardb4',storedRound:1,playedRound:1,locationId:'magic_workshop',wasFaceDown:true,status:'hidden'});
  expect(JSON.stringify(result.events)).not.toContain(secret);
  for(const viewer of ['p1','p2','spectator:cold']){
    expect(m.getPlayerView(viewer).cards.some(c=>c.instanceId===secret)).toBe(false);
-   const wire=JSON.stringify(m.projectToClientState(viewer));expect(wire).not.toContain(secret);expect(wire).not.toContain(COLD_RECEIPT);
+   const wire=JSON.stringify(m.projectToClientState(viewer));expect(wire).not.toContain(secret);expect(wire).not.toContain(COLD_RECEIPT);expect(wire).not.toContain('shishigouColdStorage');
  }
  const damaged=structuredClone(s);damaged.abilityRuntime!.events=damaged.abilityRuntime!.events.filter(e=>e.type!==COLD_RECEIPT);
  expect(isDeferredAbilityRuntimeProvenanceValidForRestore(damaged)).toBe(false);
  damaged.abilityRuntime!.processedEvents=damaged.abilityRuntime!.processedEvents.filter(k=>!k.startsWith('shishigou-cold-proof:'));
  expect(isDeferredAbilityRuntimeProvenanceValidForRestore(damaged)).toBe(false);
+  damaged.abilityRuntime!.events=damaged.abilityRuntime!.events.filter(e=>e.type!==COLD_PUBLIC);
+ expect(validColdStorageForRestore(damaged)).toBe(false);
+ const fieldGone=structuredClone(s);delete fieldGone.abilityRuntime!.cardState[secret]!.shishigouColdStorage;
+ expect(validColdStorageForRestore(fieldGone)).toBe(false);
+ const badLifecycle=structuredClone(s);badLifecycle.abilityRuntime!.cardState[secret]!.shishigouColdStorage!.playedRound=2;
+ expect(validColdStorageForRestore(badLifecycle)).toBe(false);
+ const ordinaryExile=structuredClone(s);ordinaryExile.cards.find(c=>c.instanceId===other)!.zone='removed_from_game';ordinaryExile.cards.find(c=>c.instanceId===other)!.visibility={scope:'hidden_until_trigger'};
+ expect(validColdStorageForRestore(ordinaryExile)).toBe(true);
  const publicForgery=structuredClone(s);publicForgery.abilityRuntime!.events.find(e=>e.type===COLD_PUBLIC)!.cardInstanceId=secret;
  expect(validColdStorageForRestore(publicForgery)).toBe(false);
  const epoch=structuredClone(s);epoch.round.roundNumber+=1;
@@ -64,8 +73,13 @@ it('exact authoring source and combat action exposes only a blind slot, then mov
  expect(validColdStorageForRestore(epoch)).toBe(false);
  const restored=restoreMatchSession(JSON.parse(JSON.stringify(m.serializeSession())),auth);
  expect(restored.state.cards.find(c=>c.instanceId===secret)?.visibility.scope).toBe('hidden_until_trigger');
+ expect(restored.state.abilityRuntime!.cardState[secret]!.shishigouColdStorage).toEqual(s.abilityRuntime!.cardState[secret]!.shishigouColdStorage);
  expect(restored.getPlayerView('p1').cards.some(c=>c.instanceId===secret)).toBe(false);
  expect(restored.getPlayerView('p1').legalActions.some(a=>a.type==='activate_ability'&&a.abilityId===COLD_STORE)).toBe(false);
+ // Sign a semantically damaged state too; an intact envelope is not enough.
+ restored.state.abilityRuntime!.events=damaged.abilityRuntime!.events;
+ restored.state.abilityRuntime!.processedEvents=damaged.abilityRuntime!.processedEvents;
+ expect(()=>restoreMatchSession(JSON.parse(JSON.stringify(restored.serializeSession())),auth)).toThrow();
 },20000);
 it('rejects forged native marker and wrong phase, workshop or controller in the actual legal-action gateway',()=>{
  const wrong=archive();wrong.cards[0]!.id='fixture.fake.cold';expect(rules.loadAuthoringJson(wrong).report.length).toBeGreaterThan(0);

@@ -545,7 +545,20 @@ export interface SafeEvent {
   revealedCards?: { instanceId: string; definitionId: string }[];
   attribute?: string;
 }
+/** Private, physical history of this exact native Shishigou removal only. */
+export interface ShishigouColdStorageLifecycle {
+  controllerId: PlayerId;
+  sourceCardId: string;
+  originalOwner: PlayerId;
+  definitionId: string;
+  storedRound: number;
+  playedRound: number;
+  locationId: 'magic_workshop';
+  wasFaceDown: true;
+  status: 'hidden';
+}
 export interface CardRuntimeState {
+  shishigouColdStorage?: ShishigouColdStorageLifecycle;
   basicAttackConversion?: CommittedBasicAttackConversion;
   /** Exact declaration bound to a physical definition-driven skill play. */
   declaredAttribute?: string;

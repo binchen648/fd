@@ -1,4 +1,4 @@
-import {COLD_STORE,COLD_EFFECT,COLD_TARGET,COLD_RECEIPT,isColdStorageAbility,coldStorageCandidates,recordColdStorage,validColdStorageForRestore} from './shishigou-cold-storage';
+import {COLD_STORE,COLD_EFFECT,COLD_TARGET,COLD_RECEIPT,isColdStorageAbility,coldStorageCandidates,captureColdStorageLifecycle,recordColdStorage,validColdStorageForRestore} from './shishigou-cold-storage';
 import { hasCurrentAlteraOrbitalEntry, hasHistoricalAlteraOrbitalEntry, qualifiesAsBattleAttack, readAlteraPlacementAnchor, planAlteraTearRelocation, commitAlteraTearRelocation, validAlteraRelocationHistory } from './battle-attack-eligibility';
 import { isNonRecursivePrintedAttackPower } from './printed-attack-rank';
 import { KIREI_EXECUTOR_CONDITION, KIREI_SUPERVISOR_CONDITION, KIREI_RECON_EFFECT, KIREI_ASCENSION, KIREI_BASIC_POWER, KIREI_ASCENSION_SUPERVISOR, KIREI_ASCENSION_EXECUTOR, KIREI_ASCENSION_DEFEAT_EFFECT, KIREI_DEFEAT_COMMITTED, isHistoricalKireiAscension, isKireiExecutorImmunity, isKireiSupervisorDefeat, isKireiBasicPower, kireiRole, nativeKireiRoleCondition, recordKireiClassIntel, knownKireiClassByPlayer, KIREI_INTEL_RECEIPT } from './kirei-role';
@@ -17994,9 +17994,11 @@ function finishColdStorage(s:GameState,d:PendingDecision,selected:string[]):void
   if(!expected||!exactRestoreValue(expected,d)||selected.length!==1||!d.candidates.includes(selected[0]!))reject('illegal_target','Select one current anonymous cold storage slot');
   const ctx=d.context,id=ctx.selections.coldStorageBoundIds![d.candidates.indexOf(selected[0]!)]!;
   if(!id)reject('illegal_target','Cold storage entity no longer available');
-  const actor=d.controllerId;
+  const actor=d.controllerId,physical=card(s,id);
+  const lifecycle=captureColdStorageLifecycle(s,ctx.sourceCardId,actor,physical,c=>cardPlayClassification(s,c.instanceId).playKind==='attack');
+  if(!lifecycle)reject('invalid_source','Cold storage requires actual authorized dark attack lifecycle');
   delete runtime(s).pendingDecision;
-  if(moveCard(s,id,'removed_from_game',{sourceCardId:ctx.sourceCardId,abilityId:ctx.abilityId,coldStorage:true})!==1||!recordColdStorage(s,ctx.sourceCardId,actor,card(s,id)))reject('resolution_failed','Cold storage failed to hide the committed entity');
+  if(moveCard(s,id,'removed_from_game',{sourceCardId:ctx.sourceCardId,abilityId:ctx.abilityId,coldStorage:true})!==1||!recordColdStorage(s,ctx.sourceCardId,actor,physical,lifecycle))reject('resolution_failed','Cold storage failed to hide the committed entity');
 }
 
 function sakuraCorrosionDecision(s:GameState,ctx:EffectContext,id:string):PendingDecision|undefined {
