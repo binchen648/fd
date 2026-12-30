@@ -75,10 +75,10 @@ function moveWithSpell(m: Session, actor: string, destination: string) {
   expect(s.players.find(p=>p.id===actor)!.locationId).toBe(destination);
 }
 
-it('real placed Moon Tear survives C.C.C. grouping and replaces only its physical event',()=>{
-  const m=createPostOpeningSession({seed:20261230,preserveRosterOrder:true,randomizeInitialSeats:false,
+it.each([false,true])('real placed Moon Tear survives C.C.C. grouping and replaces only its physical event (closed=%s)',closed=>{
+  let m=createPostOpeningSession({seed:20261230,preserveRosterOrder:true,randomizeInitialSeats:false,
     startingMasterIds:['master.kayneth','master.maiya','master.kiritsugu','master.shinji','master.gatou','master.irisviel','master.olga-marie'],
-    startingServantIds:['servant.altera','servant.bb','servant.achilles','servant.artoria-alt','servant.ereshkigal','servant.tomoe','servant.kintoki'],
+    startingServantIds:['servant.altera','servant.bb','servant.astolfo','servant.artoria-alt','servant.ereshkigal','servant.tomoe','servant.kintoki'],
     eventPoolId:'event-set.witch_on_the_holy_night',humanPlayerIds:humans});
   board(m,1,'p2');const s=m.state,r=s.abilityRuntime!;
   // Use an actual non-movement-lock event as the top of the ordinary deck.
@@ -112,6 +112,11 @@ it('real placed Moon Tear survives C.C.C. grouping and replaces only its physica
   s.round.prioritySeat=s.players.find(p=>p.id==='p2')!.seat;
   send(m,'p2',{type:'deploy_player',locationId:'shinto',terrainBid:0});
   expect(s.players.find(p=>p.id==='p2')!.locationId).toBe('shinto');
+  if (closed) {
+    const opponent=s.players.find(p=>p.id==='p3')!;delete opponent.locationId;
+    s.round.prioritySeat=opponent.seat;
+    send(m,'p3',{type:'deploy_player',locationId:'moon_holy_grail',terrainBid:0});
+  }
   advanceAbilityPhase(s,'action',2);initializeActionTurns(s);drain(m);
   const token=listEventRuleCandidates(s,s.abilityRuntime!.pack,['event_deck']).find(e=>e.eventCardId==='event.witch_on_the_holy_night.blue_magic');
   expect(token).toBeDefined();
@@ -120,6 +125,16 @@ it('real placed Moon Tear survives C.C.C. grouping and replaces only its physica
   expect(s.eventPlacements.some(e=>e.locationId==='moon_holy_grail')).toBe(true);
   const ccc=physical(m,'p2','servant.bb.skill.sc-bb-3').instanceId;
   nativePlay(m,'p2',ccc);
+    const flute=physical(m,'p3','servant.astolfo.skill.sc-astolfo-1').instanceId;
+  let kept='';let keptPower=0;
+  if(closed){
+    nativePlay(m,'p3',flute);
+    const basic=m.state.cards.find(c=>c.ownerPlayerId==='p1'&&['hand','deck'].includes(c.zone)&&
+      m.state.abilityRuntime!.pack.cards[c.definitionId]?.cardType==='basic_attack')!;
+    kept=drawFixture(m,'p1',basic.definitionId);
+    keptPower=Number(s.abilityRuntime!.pack.cards[basic.definitionId]!.cardFace.basePower);
+    nativePlay(m,'p1',kept);
+  }
   expect(activeMoonMerge(s)?.other).toBe('shinto');
   expect(s.players.find(p=>p.id==='p1')!.locationId).toBe('moon_holy_grail');
   advanceAbilityPhase(s,'battle',2);drain(m);
@@ -133,17 +148,38 @@ it('real placed Moon Tear survives C.C.C. grouping and replaces only its physica
   const wrong=structuredClone(s);
   wrong.abilityRuntime!.events.find(e=>e.type==='altera_orbital_strike_entered'&&e.cardInstanceId===tear)!.details!.locationId='shinto';
   expect(isDeferredAbilityRuntimeProvenanceValidForRestore(wrong)).toBe(false);
-  const originalShinto=s.eventPlacements.filter(e=>e.locationId==='shinto').map(e=>e.eventCardId);
+  if(closed){
+    s.round.prioritySeat=s.players.find(p=>p.id==='p3')!.seat;
+    send(m,'p3',{type:'activate_ability',cardInstanceId:flute,abilityId:'panic-flute-close-to-one'});
+    const decision=s.abilityRuntime!.pendingDecision!;
+    expect(decision.controllerId).toBe('p1');expect(decision.candidates).toEqual(expect.arrayContaining([kept,tear]));
+    send(m,'p1',{type:'choose_target',decisionId:decision.id,selectedIds:[kept]});drain(m);
+    expect(s.cards.find(c=>c.instanceId===tear)?.zone).toBe('skill');
+    expect(s.abilityRuntime!.cardState[tear]!.active).toBe(false);
+    expect(isDeferredAbilityRuntimeProvenanceValidForRestore(s)).toBe(true);
+    const wrongClosed=structuredClone(s);
+    wrongClosed.abilityRuntime!.events.find(e=>e.type==='altera_orbital_strike_entered'&&e.cardInstanceId===tear)!.details!.locationId='shinto';
+    expect(isDeferredAbilityRuntimeProvenanceValidForRestore(wrongClosed)).toBe(false);
+    m=restoreMatchSession(JSON.parse(JSON.stringify(m.serializeSession())),{restorePackKind:'production_executable'});
+    expect(m.state.cards.find(c=>c.instanceId===tear)?.zone).toBe('skill');
+  }
+  const originalShinto=m.state.eventPlacements.filter(e=>e.locationId==='shinto').map(e=>e.eventCardId);
   (m as unknown as {resolveBattlePhase():void}).resolveBattlePhase();drain(m);
   // Round-end retires battleResults; the actual committed public battle log retains this result.
   const result=[...m.state.log].reverse().find(l=>l.type==='battle_resolved'&&l.message==='battlefield:shinto')!;
-  expect(result.payload).toMatchObject({winnerPlayerId:'p1',eventVpPool:5,competitionVpPool:6,
-    participantBreakdowns:expect.arrayContaining([
-      expect.objectContaining({playerId:'p1',basePower:15,effectivePower:19}),
-      expect.objectContaining({playerId:'p2',basePower:8,effectivePower:13}),
-    ])});
-  expect([...m.state.log].reverse().find(l=>l.type==='battle_scored'&&l.message==='scored:shinto')?.payload).toMatchObject({
-    scoringBreakdown:[expect.objectContaining({playerId:'p1',vpDelta:11})]});
+  if(closed){
+    expect(result.payload).toMatchObject({eventVpPool:5,competitionVpPool:6,
+      participantBreakdowns:expect.arrayContaining([expect.objectContaining({playerId:'p1',basePower:keptPower})])});
+    expect(result.payload?.winnerPlayerId).not.toBe('p1');
+  } else {
+    expect(result.payload).toMatchObject({winnerPlayerId:'p1',eventVpPool:5,competitionVpPool:6,
+      participantBreakdowns:expect.arrayContaining([
+        expect.objectContaining({playerId:'p1',basePower:15,effectivePower:19}),
+        expect.objectContaining({playerId:'p2',basePower:8,effectivePower:13}),
+      ])});
+    expect([...m.state.log].reverse().find(l=>l.type==='battle_scored'&&l.message==='scored:shinto')?.payload).toMatchObject({
+      scoringBreakdown:[expect.objectContaining({playerId:'p1',vpDelta:11})]});
+  }
   expect(m.state.cards.find(c=>c.instanceId===tear)?.zone).toBe('removed_from_game');
   expect(isCivilizationRuinBattlefield(m.state,'moon_holy_grail')).toBe(true);
   expect(isCivilizationRuinBattlefield(m.state,'shinto')).toBe(false);
