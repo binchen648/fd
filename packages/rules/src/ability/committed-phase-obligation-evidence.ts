@@ -73,7 +73,7 @@ export function hasOwnedFormalPhaseObligationPlay(
 // this contract. In particular the continuous distribution passive is excluded.
 export const STHENO_WIN_DECLARATION = 'goddess-smile-win-reward';
 export const STHENO_WIN_SETTLEMENT = 'goddess-smile-win-reward.settle';
-const STHENO_WIN_CARD = 'servant.stheno.skill.sc-stheno-2';
+export const STHENO_WIN_CARD = 'servant.stheno.skill.sc-stheno-2';
 
 export function personalResultPhaseContract(
   authored: ExecutableCardDefinition | undefined, settlement: AuthoringAbility,

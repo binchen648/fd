@@ -150,7 +150,7 @@ function actualAstolfoClose(m:Session,id:string){
   expect(m.state.abilityRuntime!.cardState[id]?.active).toBe(false);
 }
 
-it.each([false,true])('committed action survives real Astolfo closing and signed restore (Rin=%s)',rin=>{
+it.each([false,true])('real Astolfo closure cancels Claw but retains Sword obligation across signed restore (Rin=%s)',rin=>{
   let {m,id}=room(rin,false);
   activate(m,id,rin?gain:pull);
   if(!rin)choose(m,'p1',[]);
@@ -163,7 +163,7 @@ it.each([false,true])('committed action survives real Astolfo closing and signed
     expect(m.state.abilityRuntime!.events.filter(e=>e.type==='source_card_removed_from_game'&&e.sourceCardId===id&&e.abilityId===removal)).toHaveLength(1);
   }else{
     expect(m.state.cards.find(c=>c.instanceId===id)?.zone).toBe('skill');
-    expect(penaltyRows(m,id)).toContainEqual(expect.objectContaining({playerId:'p2',delta:-2}));
+    expect(penaltyRows(m,id)).toEqual([]);
   }
   expect(m.state.abilityRuntime!.cardState[id]?.active).toBe(false);
 });
@@ -201,7 +201,7 @@ it.each([false,true])('native declared terminal never starts from outside_game (
   expect(m.state.abilityRuntime!.events.some(e=>e.type==='source_card_removed_from_game'&&e.sourceCardId===id&&e.abilityId===removal)).toBe(false);
 });
 
-it.each([false,true])('native retired action settles at most once, and an already removed Sword does not move again (Rin=%s)',rin=>{
+it.each([false,true])('retired Claw has no delayed penalty and an already removed Sword does not move again (Rin=%s)',rin=>{
   const {m,id}=room(rin,false);
   activate(m,id,rin?gain:pull);
   if(!rin)choose(m,'p1',[]);
@@ -212,7 +212,7 @@ it.each([false,true])('native retired action settles at most once, and an alread
   realBattle(m);
   const rows=penaltyRows(m,id);
   if(rin)expect(m.state.abilityRuntime!.events.some(e=>e.type==='source_card_removed_from_game'&&e.sourceCardId===id&&e.abilityId===removal)).toBe(false);
-  else expect(rows).toContainEqual(expect.objectContaining({playerId:'p2',delta:-2}));
+  else expect(rows).toEqual([]);
   processAbilityEvent(m.state,{id:'battle-phase:3:after_battle_ended',type:'after_battle_ended',battlePhaseResolutionId:'battle-phase:3'});
   expect(penaltyRows(m,id)).toEqual(rows);
   expect(m.state.abilityRuntime!.events.some(e=>e.type==='source_card_removed_from_game'&&e.sourceCardId===id&&e.abilityId===removal)).toBe(false);
@@ -257,7 +257,7 @@ it.each([false,true].flatMap(rin=>['undeclared','declared','closed','malformed']
   expect(m.state.abilityRuntime!.pack).toEqual(embedded);
   expect(m.state.abilityRuntime!.openingDeckMembership).toBeUndefined();
   realBattle(m);
-  const expected=mode==='declared'||mode==='closed';
+  const expected=mode==='declared'||(rin&&mode==='closed');
   if(rin)expect(m.state.abilityRuntime!.events.filter(e=>e.type==='source_card_removed_from_game'&&e.sourceCardId===id&&e.abilityId===removal)).toHaveLength(expected?1:0);
   else expect(penaltyRows(m,id).some(e=>e.playerId==='p2'&&e.delta===-2)).toBe(expected);
   expect(m.state.abilityRuntime!.pack).toEqual(embedded);
@@ -328,7 +328,8 @@ it.each([false,true].flatMap(rin=>[false,true].map(declared=>({rin,declared}))))
 
     // Query and submit from an isolated action-window branch; the live battle
     // remains unchanged. Even an unspent phase ability cannot start anew on
-    // the closed source, while its committed continuation remains available.
+    // the closed source. Only the Sword's already incurred lifecycle debt
+    // remains available; the delayed Claw penalty requires its live attack.
     const closedBranch=cloneGameStateSharingPack(m.state);
     Object.assign(closedBranch.round,{activePhase:'action',prioritySeat:1});
     expect(getLegalActions(closedBranch,'p1')).not.toContainEqual(declarationCommand);
@@ -352,13 +353,8 @@ it.each([false,true].flatMap(rin=>[false,true].map(declared=>({rin,declared}))))
     expect(m.state.abilityRuntime!.attackPlayFacts).toContainEqual(sourcePlay);
     expect(m.state.abilityRuntime!.attackPlayFacts).toContainEqual(closerPlay);
     realBattle(m);
-    expect(sourceUsed(m,id,terminal)).toBe(declared);
-    if(!declared)expect(rows()).toHaveLength(0);
-    else if(rin)expect(rows()).toHaveLength(1);
-    else {
-      expect(rows().filter(e=>e.playerId==='p2')).toEqual([expect.objectContaining({delta:-2})]);
-      expect(new Set(rows().map(e=>e.playerId)).size).toBe(rows().length);
-    }
+    expect(sourceUsed(m,id,terminal)).toBe(rin&&declared);
+    expect(rows()).toHaveLength(rin&&declared?1:0);
     const settledRows=structuredClone(rows());
     const settledZone=rin&&declared?'removed_from_game':'skill';
     expect(m.state.cards.find(c=>c.instanceId===id)?.zone).toBe(settledZone);
@@ -385,3 +381,18 @@ it.each([false,true].flatMap(rin=>[false,true].map(declared=>({rin,declared}))))
     expect(rows()).toEqual(settledRows);
   },
 );
+
+
+it.each(['face-down','discard'] as const)('ordinary Claw penalty cannot start after bounded current-source loss: %s',loss=>{
+  const {m,id}=room(false,false);
+  activate(m,id,pull);choose(m,'p1',[]);
+  expect(sourceUsed(m,id,pull)).toBe(true);
+  // Isolate the physical current-source gate after a real play and action.
+  // These are bounded negative snapshots, not asserted native flip commands.
+  const src=m.state.cards.find(c=>c.instanceId===id)!;
+  if(loss==='face-down')m.state.abilityRuntime!.cardState[id]!.faceDown=true;
+  else{src.zone='discard';m.state.abilityRuntime!.cardState[id]!.active=false;}
+  realBattle(m);
+  expect(penaltyRows(m,id)).toEqual([]);
+  expect(sourceUsed(m,id,penalty)).toBe(false);
+});
