@@ -4,7 +4,7 @@ import type {MatchClientState,MatchSessionLogEntry} from '@fd/rules/match-sessio
 import {JournalTicker} from './f06a/JournalTicker';
 import {readBeats} from './phase-beats';
 import {automaticJournalRows, automaticLocationAwards} from './f06a/journal-receipts';
-import type {PresentationFrame} from './presentation-queue';
+import {composePresentation,type PresentationFrame} from './presentation-queue';
 
 const players=new Map([['p1','甲'],['p2','乙']]);
 const locations=new Map([['recon','侦察'],['shinto','新都'],['miyama_town','深山町']]);
@@ -341,4 +341,76 @@ it('plays unlabeled effects without a placeholder banner and keeps the next rece
   fireEvent.click(ui.getByRole('button',{name:'跳过结算演出'}));
   expect(stop).toHaveBeenCalled();
   expect(beat()).toBeNull();
+});
+
+it('keeps separate public payments, hides private and invalid rows, and never infers a winner',()=>{
+  const battle=log(10,'battle_resolved',{battlefieldId:'shinto',winnerPlayerIds:[],
+    participantBreakdowns:[{playerId:'p1',effectivePower:18}]},'battle');
+  const old=log(11,'battle_scored',{battlefieldId:'shinto',winAwards:[{playerId:'p1',amount:99}]});
+  const pay=(id:string,source:string,delta:number,audience='public')=>({
+    id,playerId:'p2',stage:'scoring',audience,source:{kind:'score',id:source},
+    change:{kind:'resource',resource:'vp',delta,before:4,after:4+delta},
+  });
+  const paid=log(12,'automatic_settlement',{replacesLogIds:[old.id],automaticFacts:[
+    pay('a','shinto.competition',3),pay('a','shinto.competition',3),pay('b','shinto.vp',2),
+    pay('c','shinto.adjustment',-1),pay('d','shinto.location',7,'owner'),pay('e','shinto.location',0),
+  ]});
+  const rows=automaticJournalRows(paid,{cardsById:new Map(),playerLabelById:players,locationLabelById:locations});
+  const logs=[battle,old,paid];
+  const beats=readBeats(snap(logs,2),logs,ctx,rows);
+  expect(beats.find(b=>b.kind==='winner')).toMatchObject({winnerPlayers:[],text:'无人获胜'});
+  expect(beats.find(b=>b.kind==='award')?.flows?.map(f=>[f.player,f.label,f.amount])).toEqual([
+    ['p2','竞争',3],['p2','胜利',2],['p2','战果修正',-1],
+  ]);
+});
+
+it('replaces only a fully explained snapshot, preserving independent visual events and gaps',()=>{
+  const fixture=log(7,'automatic_settlement',{automaticFacts:[{
+    id:'paid',playerId:'p1',stage:'deployment',audience:'public',source:{kind:'location',id:'shinto'},
+    change:{kind:'resource',resource:'mana',before:2,after:4,delta:2},
+  }]});
+  const rows=automaticJournalRows(fixture,{cardsById:new Map(),playerLabelById:players,locationLabelById:locations});
+  const beats=readBeats(snap([fixture],1),[fixture],ctx,rows);
+  const event={kind:'resource_delta',eventId:'scope:mana-diff:p1',resource:'MANA',playerId:'p1',prevValue:2,nextValue:4,
+    targetRect:{left:0,top:0,width:10,height:10}} as const;
+  expect(composePresentation(beats,[{event}],ctx)).toHaveLength(1);
+  expect(beats[0].flows?.[0]).toMatchObject({place:'shinto',amount:2});
+  expect(composePresentation(beats,[{event:{...event,nextValue:5}}],ctx)).toHaveLength(2);
+  expect(composePresentation(beats,[{event:{...event,eventId:'real'}}],ctx)).toHaveLength(2);
+  const ability=beats.map(b=>({...b,flows:[1,1].map(amount=>({player:'p1',resource:'mana' as const,amount,label:'能力'}))}));
+  expect(composePresentation(ability,[{event}],ctx)[0].flows).toHaveLength(2);
+  expect(composePresentation(ability,[{event}],ctx)).toHaveLength(1);
+  expect(composePresentation(ability,[{event:{...event,nextValue:5}}],ctx)).toHaveLength(2);
+});
+
+it('retains comparison narration without a map anchor and clears the scene on skip',()=>{
+  vi.useFakeTimers();
+  const result=log(19,'battle_resolved',{battlefieldId:'shinto',winnerPlayerIds:['p1'],
+    participantBreakdowns:[{playerId:'p1',effectivePower:7}]},'battle');
+  const view=(match:MatchClientState)=><JournalTicker inline {...ctx} rows={[]} match={match}/>;
+  const ui=render(view(snap([bas],1)));
+  ui.rerender(view(snap([bas,result],2)));
+  expect(document.querySelector('.fd-comparison-copy')?.textContent).toContain('甲 7');
+  expect(document.querySelector('.fd-settlement__banner')).toBeNull();
+  fireEvent.click(ui.getByRole('button',{name:'跳过结算演出'}));
+  expect(document.querySelector('.fd-settlement')).toBeNull();
+});
+
+it('does not truncate the second payment of a split action in a busy live queue',()=>{
+  vi.useFakeTimers();
+  const actions=Array.from({length:7},(_,i)=>log(i+2,'dispatch_ok',{},'action'));
+  const rows=actions.map(({id})=>({id,receiptId:id,type:'play_public',message:'出牌',actorPlayerId:'p2'}));
+  const r={left:0,top:0,width:10,height:10};
+  const after=snap([bas,...actions],2);
+  const view=(match:MatchClientState)=><JournalTicker inline {...ctx} rows={rows} match={match}
+    frame={{match,effects:match===after?[
+      {receiptId:actions[0].id,event:{kind:'card_play_confirm',eventId:'flight',fromRect:r,toRect:r,isFaceDown:false}},
+      ...['p1','p2'].map(playerId=>({receiptId:actions[0].id,event:{kind:'resource_delta' as const,
+        eventId:playerId,resource:'MANA' as const,playerId,prevValue:2,nextValue:3,targetRect:r}})),
+    ]:[]}}/>;
+  const ui=render(view(snap([bas],1)));
+  ui.rerender(view(after));
+  act(()=>vi.advanceTimersByTime(600));
+  act(()=>vi.advanceTimersByTime(650));
+  expect(document.querySelector('.fd-settlement')).not.toBeNull();
 });

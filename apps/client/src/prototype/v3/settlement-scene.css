@@ -1,0 +1,29 @@
+.fd-settlement,.fd-settlement__trail{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:var(--v3-z-vfx,52)}
+.fd-settlement__banner{
+  position:absolute;transform:translate(-50%,-50%);text-align:center;
+  padding:12px 5px;box-sizing:border-box;color:#ffe4a5;
+  font:600 clamp(13px,1.2vw,20px)/1.45 "Songti SC","SimSun",serif;
+  background:radial-gradient(ellipse at top,#52442f,#0b1424f7 74%);
+  border-block:1px solid #dfb460;box-shadow:0 10px 25px #0009;
+  animation:fd-verdict ease-out both;
+}
+.fd-settlement__banner svg{display:block;margin:0 auto 3px;filter:drop-shadow(0 0 7px #efaa32)}
+.fd-settlement__banner small{display:block;color:#e5cfaa;font:500 .84em/1.65 sans-serif}
+.fd-settlement__banner strong{display:block;color:#fff3cf;text-shadow:0 1px 8px #ffbc5555}
+.fd-settlement__line{display:flex;gap:5px;align-items:center;animation:fd-verdict .2s both}
+.fd-settlement__line span{flex:1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;text-align:left;color:white}
+.fd-settlement__line em{font:normal .85em sans-serif}
+.fd-settlement__trail path{stroke-dasharray:.19 1;filter:drop-shadow(0 0 4px currentColor);animation:fd-trail linear both}
+.fd-settlement__delta{position:absolute;white-space:nowrap;background:#071022ed;border-radius:20px;padding:3px 8px;
+  font:bold clamp(12px,1vw,17px)/1.35 sans-serif;box-shadow:0 0 10px currentColor;animation:fd-deliver ease both}
+@keyframes fd-verdict{from{opacity:0;clip-path:inset(0 49%)}to{opacity:1;clip-path:inset(0)}}
+@keyframes fd-trail{from{stroke-dashoffset:.2}to{stroke-dashoffset:-1}}
+@keyframes fd-deliver{0%{opacity:0;transform:translate(-50%,10%)}20%,74%{opacity:1;transform:translate(-50%,-50%)}100%{opacity:0;transform:translate(-50%,-105%)}}
+
+.fd-settlement__line b{white-space:nowrap;font-variant-numeric:tabular-nums}
+.fd-settlement__banner[data-dense=true]{font-size:12px;padding:4px;line-height:1.25}
+.fd-settlement__line em{max-width:42%;text-overflow:ellipsis;overflow:hidden;white-space:nowrap}
+.fd-settlement__banner{overflow:hidden}
+.fd-settlement__trail{z-index:auto}
+
+body:has(.fd-settlement[data-scene="power"] .fd-settlement__banner) .fd-beat .fd-comparison-copy{display:none}
