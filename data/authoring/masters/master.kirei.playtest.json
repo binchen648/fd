@@ -191,6 +191,7 @@
               "type": "create_modifier",
               "modifier": {
                 "type": "power_bonus",
+                "operation": "add",
                 "aggregate": "total",
                 "scope": {
                   "subject": "controller"

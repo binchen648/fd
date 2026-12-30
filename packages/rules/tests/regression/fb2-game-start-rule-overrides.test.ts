@@ -1,5 +1,5 @@
 import { faceDownAttackActivationForbidden } from "../../src/ability/interpreter";
-import { referenceSevenMasters } from '../acceptance/seven-roster-test-helpers';
+import { finishOpening, referenceSevenMasters } from '../acceptance/seven-roster-test-helpers';
 import { afterKiritsuguSetup } from '../../src/__tests__/kiritsugu-fixture-opening';
 import { describe, expect, it } from 'vitest';
 
@@ -373,10 +373,11 @@ describe('P3-FB2-14 identity-free game-start RuleOverride runtime', () => {
   });
 
   it('projects hidden event IDs and opponent discard IDs only to authorized viewers', () => {
-    const session = afterKiritsuguSetup(createMatchSession({ seed: 20260916, humanPlayerId: 'p1', preserveRosterOrder: true, randomizeInitialSeats: false,
+    const session = createMatchSession({ seed: 20260916, humanPlayerId: 'p1', preserveRosterOrder: true, randomizeInitialSeats: false,
       startingMasterIds: ['master.shinji','master.chaos','master.fujino','master.sakura','master.leonardo','master.sion','master.akasha'],
       startingServantIds: ['servant.tezcat','servant.hassan','servant.saber','servant.nero','servant.xiangyu','servant.bedivere','servant.morgan'],
-    }));
+    });
+    finishOpening(session);
     expect(session.state.players.find(p=>p.id==='p1')?.masterCardId).toBe('master.shinji');
     expect(session.state.players.find(p=>p.id==='p2')?.masterCardId).toBe('master.chaos');
     expect(session.state.ruleOverrides?.viewOpponentDiscardPlayerIds??[]).not.toContain('p1');

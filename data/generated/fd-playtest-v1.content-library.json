@@ -51053,6 +51053,7 @@
                 "type": "create_modifier",
                 "modifier": {
                   "type": "power_bonus",
+                  "operation": "add",
                   "aggregate": "total",
                   "scope": {
                     "subject": "controller"
@@ -117165,11 +117166,11 @@
       "master.ciel": "master.ciel.command-spell",
       "master.roche": "master.roche.command-spell"
     },
-    "definitionHash": "a6165dccf8a726d08936d1d781646f87b4a04ead1355000ce46940ebedc10d62",
+    "definitionHash": "476ccadd94849a42f4bfc8315685e591d8c85a9906db7b93b198ec19bddb909e",
     "contentIdentity": {
       "packId": "fd-playtest-v1",
       "version": 1,
-      "definitionHash": "a6165dccf8a726d08936d1d781646f87b4a04ead1355000ce46940ebedc10d62"
+      "definitionHash": "476ccadd94849a42f4bfc8315685e591d8c85a9906db7b93b198ec19bddb909e"
     },
     "sourceMap": {
       "master.kayneth.skill.double-master": {
