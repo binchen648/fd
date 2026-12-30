@@ -1,3 +1,4 @@
+import { KIREI_EXECUTOR_CONDITION, KIREI_SUPERVISOR_CONDITION, KIREI_RECON_EFFECT, KIREI_SUPERVISOR, isKireiRoleCondition } from './kirei-role';
 import { SHUTEN_DECK_EFFECT, isShutenDeckFraction } from './shuten-deck-fraction-contract';
 export { SHUTEN_DECK_EFFECT, SHUTEN_SOURCE, isShutenDeckFraction } from './shuten-deck-fraction-contract';
 import { TWELVE_LABORS_EFFECT, isTwelveLaborsCandidate, isTwelveLaborsAbility } from './twelve-labors';
@@ -1069,6 +1070,7 @@ OPPONENT_CARD_ZONE_PROTECTION,
   'choice',
   'create_status', 'has_player_status', 'apply_player_status', 'controller_won_terminal_battle', 'terrain_multiplier', 'controller_seat_in_first_half',
   'controller_at_battlefield', 'controller_engaged_in_battle', 'engaged_opponent_has_higher_victory_points', ARM_BATTLE_CO_VICTORY, EVENT_CHALLENGE, CONTROLLER_CHALLENGED_EVENT_HERE, CAPTURE_NEXT_ACTION_SKILL, 'increase_this_card_mana_cost', SABER_ARM_WIN, SABER_DECLARE_WIN, ROBIN_BOW_EFFECT, ARTHUR_GROWTH, NERO_ORDER, ENKIDU_CHAINS_EFFECT, BOUDICA_OATH_ARM,  MORDRED_HELM_EFFECT, MORDRED_REFUND_EFFECT, SHUTEN_DECK_EFFECT, SHUTEN_DELIRIUM, SHUTEN_PLACE, SHUTEN_RETURN, SHUTEN_PAYOUT, 'settle_cu_participant_vp', 'schedule_deployment_on_battle_win', 'replace_location_event_from_deck',
+  KIREI_EXECUTOR_CONDITION, KIREI_SUPERVISOR_CONDITION, KIREI_RECON_EFFECT,
   'controller_servant_revealed', 'choice_is', 'hide_servant_true_name', 'close_source_card',
   'controller_at_battlefield_with_exactly_one_opponent',
   'reverse_situation_and_event_power_modifiers', 'prevent_positive_environment_attack_power', CURSE_GUARD_MARKER,
@@ -2537,6 +2539,8 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
           issue(path,'Linked role is restricted to the authorized Amakusa card and exact effect shape',abilityId);
         }
       }
+      if(n.type===KIREI_RECON_EFFECT && (cardId!==KIREI_SUPERVISOR||abilityId!=='kirei.supervisor-recon'||path!=='effects[0]'||Object.keys(n).length!==1)) issue(path,'Supervisor recon requires its exact native effect',abilityId);
+      if ((n.type===KIREI_EXECUTOR_CONDITION||n.type===KIREI_SUPERVISOR_CONDITION) && (path!=='conditions[0]'||!isKireiRoleCondition(n,cardId,abilityId))) issue(path,'Kirei role requires exact native role-card declaration',abilityId);
       if (n.type === 'source_definition_basic_attack_power_bonus') {
         const a = nodes(raw.abilities).find(entry => entry.id === abilityId);
         const activation = node(a?.activation);

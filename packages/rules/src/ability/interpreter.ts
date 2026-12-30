@@ -1,4 +1,5 @@
 import { isNonRecursivePrintedAttackPower } from './printed-attack-rank';
+import { KIREI_EXECUTOR_CONDITION, KIREI_SUPERVISOR_CONDITION, KIREI_RECON_EFFECT, nativeKireiRoleCondition } from './kirei-role';
 import { SHUTEN_DECK_EFFECT, SHUTEN_SOURCE, isShutenDeckFraction } from './shuten-deck-fraction-contract';
 import { TWELVE_LABORS_RECEIPT, isTwelveLaborsCandidate, isTwelveLaborsAbility, twelveLaborsSourceKind, twelveLaborsReceiptKey, twelveLaborsSiblingIds, validTwelveLaborsForRestore, twelveLaborsPermanentPower, recordTwelveLaborsZoneLifecycle } from './twelve-labors';
 import {HAORI_DRAW_STARTED,nextScheduledDraw,provenScheduledBattleEntryDraw,type ScheduledDrawRow} from './scheduled-battle-entry-draw';
@@ -5769,6 +5770,18 @@ function condition(s: GameState, ctx: EffectContext, c: RuleNode): boolean {
       }
       return proof.battleParticipantIds.includes(targetId);
     }
+    case KIREI_EXECUTOR_CONDITION:
+      return nativeKireiRoleCondition(s,ctx.controllerId,ctx.sourceCardId,ctx.abilityId,c);
+    case KIREI_SUPERVISOR_CONDITION:
+      return nativeKireiRoleCondition(s,ctx.controllerId,ctx.sourceCardId,ctx.abilityId,c) &&
+        !!p.locationId && p.locationId!=='recon' && !!literalLocationId(s,'recon') &&
+        !movementLockAt(s,'recon',p.id).blocksEntry && !movementLockAt(s,p.locationId,p.id).blocksExit &&
+        !isMovementEdgeForbidden(s,p.id,p.locationId,'recon') && !goredolfOwnTurnMovementLocked(s,p.id) &&
+        canOccupyLocationInState(s,{
+          map:s.map,config:s.locationConfig,locationId:'recon',movingPlayerId:p.id,
+          occupyingPlayerIds:s.players.filter(candidate=>candidate.id!==p.id&&candidate.status==='active'&&presentInExactField(s,candidate.id,candidate.locationId,'recon')).map(candidate=>candidate.id),
+          ...(s.ruleOverrides?{ruleOverrides:s.ruleOverrides}:{})
+        });
     case 'controller_servant_revealed': return runtime(s).revealedServants.includes(ctx.controllerId);
     case 'active_opponents_count_equals': return s.players.filter(pl => pl.status === 'active' && pl.id !== ctx.controllerId).length === Number(c.count);
     case 'additional_discard_play_cost':
@@ -15510,6 +15523,12 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
       });
       attachCarmillaNurseryRestartHistory(s,ctx,carmillaHistory);
       closeParticipantEffectDefeatAfterNativeRestart(s);
+      break;
+    }
+    case KIREI_RECON_EFFECT: {
+      if(Object.keys(effect).length!==1 || !condition(s,ctx,{type:KIREI_SUPERVISOR_CONDITION}))
+        reject('illegal_action','Supervisor recon movement unavailable');
+      resolveEffect(s,ctx,{type:'move_player',player:'controller',to:'recon'});
       break;
     }
     case 'move_to_recon_gain_if_moved': {
