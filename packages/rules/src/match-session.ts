@@ -4770,7 +4770,10 @@ export class MatchSession {
         this.ensureFinalScoring();
       } else this.checkpoint(`${playerId}:${command.type}`);
     }
-    return { ...result, events:this.withoutPrivateVisualReceipts(result.events), view: Boolean(chainOutcome) || moonRestart || sionMoonRestartPlan(this.state) || resolvingReveal || openingDeckReplacement || openingVolumen || openingVolumenRecycle || respondingToEventChallenge || golemCloseChoice || primaryAliceChoice || tezcatOptIn ? this.projectAbilityView(playerId) : this.projectSessionView(result.view) };
+    // This private success path is consumed only by dispatchPlayerAction. Its
+    // intermediate native view is discarded: the outer command projects once
+    // after finalizing safe undo against the committed Session state.
+    return { ...result, events:this.withoutPrivateVisualReceipts(result.events) };
   }
 
   dispatchPlayerCommand(playerId: string, command: AbilityCommand): DispatchResult {

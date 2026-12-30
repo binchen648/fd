@@ -27532,6 +27532,11 @@ export function projectAbilityState(s: GameState, viewerId: string): AbilityPlay
       ? caulesRecord.variantId : undefined;
     const caulesThunderVariant = caulesVariant==='strength'||caulesVariant==='agility'||caulesVariant==='magic'||
       caulesVariant==='special'||caulesVariant==='typeless' ? caulesVariant : undefined;
+    // This card DTO consumes the same unchanged effective attributes several
+    // times. Keep evaluation lazy behind the existing visibility checks, and
+    // give independently mutable DTO fields their own arrays.
+    let effectiveAttributesForView: string[] | undefined;
+    const projectedAttributes = () => effectiveAttributesForView ??= getEffectiveCardAttributes(s, c.instanceId);
     view.cards.push({ instanceId: hidden ? `hidden-field-${s.cards.indexOf(c)}` : c.instanceId,
       ...(!hidden && (own || privatelyInspected || isPublic) ? { definitionId: neutralRulerSealProjection(s, c) ? GENERIC_RULER_SEAL_ID : c.definitionId } : {}), ownerPlayerId: c.ownerPlayerId,
       controllerPlayerId: c.controllerPlayerId, zone: c.zone,
@@ -27541,7 +27546,7 @@ export function projectAbilityState(s: GameState, viewerId: string): AbilityPlay
       ...(!hidden ? { currentManaCost, publiclyVisible: isPublic } : {}),
       ...(cremationAdditionalManaCost!==undefined ? {cremationAdditionalManaCost} : {}),
       ...(!hidden && (own || privatelyInspected || isPublic) && ['skill','hand','field','attack_area'].includes(c.zone)
-        && getEffectiveCardAttributes(s, c.instanceId).includes('宝具') ? { isNoblePhantasm: true as const } : {}),
+        && projectedAttributes().some(attribute => sameColorTokenAttribute(attribute, '宝具')) ? { isNoblePhantasm: true as const } : {}),
       ...(!hidden && currentPower !== undefined ? { currentPower, ...(powerBreakdown?{powerBreakdown}:{}) } : {}),
       ...(cardTokens?.length ? { tokens: cardTokens } : {}),
       ...(residualMeta ? { residual: residualMeta } : {}),
@@ -27574,7 +27579,7 @@ export function projectAbilityState(s: GameState, viewerId: string): AbilityPlay
         name: printedFace.name,
         ...(currentManaCost !== null ? { cost: currentManaCost } : {}),
         ...(temporaryPower !== undefined ? { basePower: temporaryPower } : {}),
-        attributes: getEffectiveCardAttributes(s, c.instanceId),
+        attributes: [...projectedAttributes()],
         basic: temporary.basic,
         ...(temporaryText ? { printedText: temporaryText } : {}),
       } } : {}),
@@ -27582,12 +27587,12 @@ export function projectAbilityState(s: GameState, viewerId: string): AbilityPlay
       ...(audienceDark ? { faceDown: true } : {}),
       ...(!hidden && physicalState?.reversed ? { reversed: true } : {}),
       ...(!hidden && (() => {
-        const eff = getEffectiveCardAttributes(s, c.instanceId);
+        const eff = projectedAttributes();
         const rawPrinted = definition(s, c.instanceId)?.cardFace.attributes;
         const printed = Array.isArray(rawPrinted) ? rawPrinted.filter((a): a is string => typeof a === 'string') : [];
         const activeToken = activeCardColorToken(s, c.instanceId);
         return physicalState?.basicAttackConversion!==undefined || physicalState?.attributeOverrides !== undefined || activeToken !== undefined || eff.length !== printed.length || eff.some((a, i) => a !== printed[i]);
-      })() ? { attributeOverrides: getEffectiveCardAttributes(s,c.instanceId) } : {}),
+      })() ? { attributeOverrides: [...projectedAttributes()] } : {}),
       ...(() => {
         const projectedColorToken = !hidden ? activeCardColorToken(s, c.instanceId) : undefined;
         return projectedColorToken ? { colorTokenAttribute: projectedColorToken } : {};

@@ -34,13 +34,15 @@ export function getEffectiveCardAttributes(state: GameState, cardInstanceId: str
     const attributes = override ?? printed;
     base = Array.isArray(attributes) ? attributes.filter((attribute): attribute is string => typeof attribute === 'string') : [];
   }
+  // All consumers in this read use the same unchanged physical source.
+  const activeSource = isActiveCardSource(state, cardInstanceId);
   const gained = (runtime?.ongoingEffects ?? []).filter(o => o.sourceCardId === cardInstanceId &&
-    o.sourceMustRemainActive === true && isActiveCardSource(state,cardInstanceId) &&
+    o.sourceMustRemainActive === true && activeSource &&
     (o.expiresAtRound === undefined || state.round.roundNumber < o.expiresAtRound)).flatMap(o => o.ruleModifiers)
     .filter(m => m.definition.rule === 'card.attributes' && m.definition.operation === 'add')
     .flatMap(m => Array.isArray(m.definition.attributes) ? m.definition.attributes.filter((a): a is string => typeof a === 'string') : []);
   const passiveGranted: string[] = [];
-  if (runtime && isActiveCardSource(state, cardInstanceId)) {
+  if (runtime && activeSource) {
     for (const source of state.cards) {
       if (source.controllerPlayerId !== card.controllerPlayerId || !['skill', 'attack_area', 'field'].includes(source.zone)) continue;
       if (runtime.cardState[source.instanceId]?.faceDown) continue;
@@ -59,7 +61,7 @@ export function getEffectiveCardAttributes(state: GameState, cardInstanceId: str
       }
     }
   }
-  const borrowedAttributes = isActiveCardSource(state,cardInstanceId)
+  const borrowedAttributes = activeSource
     ? (runtime?.amakusaDeckLoans ?? []).filter(loan => loan.sourceId === cardInstanceId &&
       loan.controllerId === card.controllerPlayerId && loan.round === state.round.roundNumber).flatMap(loan => loan.attributes)
     : [];
@@ -70,7 +72,7 @@ export function getEffectiveCardAttributes(state: GameState, cardInstanceId: str
         : [...effective.filter(a=>!sameColorTokenAttribute(a,'迅捷')),'力量'])
     : effective;
   const result=retainedAttackAttributes(state,card,[...new Set(transformed)],battleLocation);
-  if(activeJinakoAscension(state,card.controllerPlayerId)&&isActiveCardSource(state,cardInstanceId)){
+  if(activeJinakoAscension(state,card.controllerPlayerId)&&activeSource){
     const original=runtime?.pack.cards[card.definitionId]?.cardFace.attributes;
     if(Array.isArray(original))return [...new Set([...result,...original.filter((a):a is string=>typeof a==='string')])];
   }
