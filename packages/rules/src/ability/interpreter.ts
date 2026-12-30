@@ -6197,8 +6197,9 @@ function ongoingCardPlayForbidRules(s: GameState, playerId: string, sourceId: st
     }
     return [];
   }));
+  // Kitsy Land forbids printed zero-cost basics, not paid attacks discounted to zero.
   const neutralBans = !faceDown && d.cardType==='basic_attack' && targetPlayer.locationId &&
-    neutralEventForbidsCostlessBasic(s,targetPlayer.locationId,playerId) && cardManaCost(s,sourceId)===0
+    d.cardFace.cost===0 && neutralEventForbidsCostlessBasic(s,targetPlayer.locationId,playerId)
     ? ['event_zero_mana_basic_attack'] : [];
   return staticWhileActiveSkillUseForbidRules(s, playerId, sourceId)
     .concat(ongoingRules, matchCardPlayForbidRules(s, playerId, d, undefined, sourceId, 'non_attack_event'), neutralBans,
