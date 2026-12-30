@@ -137,8 +137,10 @@ describe('production servant art identity', () => {
   });
 
   it('binds every production servant and card to dedicated PNG art', () => {
+    const approvedServantIds = [...packManifest.servantFiles, ...(packManifest.authoringServantFiles ?? [])]
+      .map((file: string) => JSON.parse(readFileSync(resolve(__dirname, '../../../..', file), 'utf8')).id as string);
     expect(new Set(library.servants.map((servant: { id: string }) => servant.id)).size).toBe(library.servants.length);
-    expect(library.servants.length).toBe(packManifest.servantFiles.length + (packManifest.authoringServantFiles?.length ?? 0));
+    expect(library.servants.map((servant: { id: string }) => servant.id).sort()).toEqual([...approvedServantIds].sort());
     expect(library.servants.length).toBeGreaterThanOrEqual(108);
     for (const servant of library.servants) {
       const portrait = resolveEntityImageUrl('servant', servant.id);
