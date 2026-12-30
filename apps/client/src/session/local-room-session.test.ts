@@ -431,16 +431,18 @@ describe('LocalRoomSession (offline 1+6 AI, privacy, save/resume, zero network)'
     const facts=()=>state().abilityRuntime!.events.filter(e=>e.playerId===owner&&e.type.startsWith('deferred_ordinary_refill'));
     expect(facts().map(e=>e.type)).toEqual(['deferred_ordinary_refill_skip']);
     expect(state().cards.filter(c=>c.ownerPlayerId===owner&&c.zone==='hand')).toHaveLength(0);
-    let restored=false;
-    for(let i=0;i<300;i++){
-      const p=runtime.getProjection();
+    let restored=false, steps=0;
+    let p=runtime.getProjection();
+    while(steps<300){
       const completed=facts().filter(e=>e.roundNumber===1&&e.type==='deferred_ordinary_refill_complete');
       if(!restored&&completed.length){
+        expect(state().round.activePhase).toBe('action');
         expect(facts().filter(e=>e.roundNumber===1).map(e=>e.type)).toEqual(['deferred_ordinary_refill_skip','deferred_ordinary_refill_start','deferred_ordinary_refill_complete']);
         expect(completed).toHaveLength(1);expect(completed[0]!.details?.finalHand).toBe('3');
         const prior=structuredClone(facts());
         runtime=LocalRoomRuntime.restore(runtime.exportSnapshot());
         expect(facts()).toEqual(prior);restored=true;
+        p=runtime.getProjection();
       }
       if(p.match!.round===2&&facts().some(e=>e.roundNumber===2&&e.type==='deferred_ordinary_refill_skip')){
         expect(restored).toBe(true);
@@ -448,20 +450,30 @@ describe('LocalRoomSession (offline 1+6 AI, privacy, save/resume, zero network)'
         expect(facts().filter(e=>e.roundNumber===2).map(e=>e.type)).toEqual(['deferred_ordinary_refill_skip']);
         return;
       }
-      const step=runtime.stepAi();
+      // The real offline runtime batch still advances each AI decision and checks
+      // duplicate state/error, stopping at phase, round, and visible-play boundaries.
+      const step=runtime.stepAiBatch({maxSteps:Math.min(32,300-steps),budgetMs:1000});
+      expect(step.steps).toBeGreaterThan(0);
+      steps+=step.steps;
       expect(step.error,`round ${p.match!.round} ${p.match!.phase}`).toBe(false);
       expect(step.circuitBroken).toBe(false);
-      if(step.acted)continue;
-      const q=runtime.getProjection(),actions=q.match!.view.legalActions;
+      p=step.projection;
+      if(step.acted&&!step.stopped)continue;
+      expect(step.stopped).toBe(true);
+      expect(step.actionType).toBeUndefined(); // only a genuine human pause, not duplicateAct
+      const q=p,actions=q.match!.view.legalActions;
       const picked=actions.find(a=>a.type==='choose_target')??actions.find(a=>a.type==='decline_this_window')??actions.find(a=>a.type==='deploy_player')??actions.find(a=>a.type==='skip_normal_move')??actions.find(a=>a.type==='confirm_staged_attack')??actions.find(a=>a.type==='complete_empty_regular_play')??actions.find(a=>a.type==='stage_attack_card'&&!a.faceDown)??actions.find(a=>a.type==='stage_attack_card');
       const revision=q.match!.view.revision;
-      if(picked){const command=picked.type==='choose_target'?{type:'choose_target' as const,decisionId:picked.decisionId,selectedIds:picked.candidates.slice(0,picked.min)}:picked;
-        expect(runtime.dispatch({type:'client:dispatch_command',expectedRevision:revision,command}).kind).toBe('projection');}
-      else expect(runtime.dispatch({type:'client:end_turn',expectedRevision:revision}).kind).toBe('projection');
-      expect(runtime.getProjection().match!.view.revision).toBeGreaterThan(revision);
+      const command=picked?.type==='choose_target'?{type:'choose_target' as const,decisionId:picked.decisionId,selectedIds:picked.candidates.slice(0,picked.min)}:picked;
+      const result=command?runtime.dispatch({type:'client:dispatch_command',expectedRevision:revision,command}):
+        runtime.dispatch({type:'client:end_turn',expectedRevision:revision});
+      expect(result.kind).toBe('projection');
+      if(result.kind!=='projection')throw new Error('Expected legal human projection');
+      p=result.projection;
+      expect(p.match!.view.revision).toBeGreaterThan(revision);
     }
     throw new Error('Roche legal local round did not reach round two');
-  });
+  }, 10000);
   function autosaveHarness(outcomes: Array<{ phase?: string; round?: number; acted?: boolean; stopped?: boolean }>) {
     const { backend } = createMemoryBackend();
     const saveStore = new LocalRoomSaveStore(backend);
