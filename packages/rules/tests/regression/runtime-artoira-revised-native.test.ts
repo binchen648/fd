@@ -1,8 +1,5 @@
-import {expect,it,vi} from 'vitest';
-vi.mock('../../../../data/generated/fd-playtest-v1.content-library.json',async()=>{
- const {compileArtoiraRevisedOverviewWip}=await import('../fixtures/artoira-revised-overview-wip');
- return {default:compileArtoiraRevisedOverviewWip()};
-});
+import {expect,it} from 'vitest';
+import {getMasterSaintQuartz} from '../../src/core/saint-quartz';
 import {createMatchSession,restoreMatchSession} from '../../src/match-session';
 import {orderedMuramasaPairPlan,muramasaPairAmounts} from '../../src/ability/artoira-muramasa-pair';
 import {advanceAbilityPhase,calculateCardPower,classifyCardPlay} from '../../src/ability/interpreter';
@@ -38,6 +35,7 @@ function boundedPlayField(g:Session){
  advanceAbilityPhase(s,'action',s.round.roundNumber);s.round.prioritySeat=p.seat;
 }
 it('adds one canonical physical Luck at native game start, keeps combined membership and signed restore',()=>{
+ expect(getMasterSaintQuartz(MASTER)).toBe(3);
  let g=create();const s=g.state,physical=generatedLuck(g);
  expect(physical).toBeDefined();
  expect(s.abilityRuntime!.pack.cards[physical.definitionId]).toMatchObject({cardType:'basic_attack',cardFace:{cost:0,basePower:4,attributes:['\u7279\u6b8a']}});

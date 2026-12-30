@@ -86,13 +86,20 @@
       "printedText": "拉登世界—将一张【幸运】洗入牌堆。\n辉白之剑—你的基础攻击威力+1。\n花之旅途—高潮回合时，你的合计威力+4。",
       "cardType": "master_skill",
       "source": {
-        "imagePath": "data/authoring-candidates/master-intake-1230/master.artoira/source-evidence/image(20261230-074554).png",
-        "htmPath": "user-supplied-12230-revised-collage",
-        "imageSha256": "f1c5c89edf567a1c21a1909f5f9d6f2c90c300cf1c165f91e531250f545d565e",
+        "imagePath": "apps/client/public/assets/fd/real/chm-used/masters/master-artoira/00.png",
+        "htmPath": "owner-supplied-20261230-revised-collages",
+        "imageSha256": "ff1bfa6d654d1068d9afcbe9be64606ccee77f24b8cb2c4184c4de4f5c06b1d2",
         "imageIndex": 0,
         "reviewedAgainstImage": true
       },
-      "name": "阿尔托莉雅·潘德拉贡"
+      "name": "阿尔托莉雅·潘德拉贡",
+      "evidence": [
+        {
+          "type": "original_card_image",
+          "path": "data/authoring/source-evidence/master.artoira/image(20261230-074554).png",
+          "imageIndex": 0
+        }
+      ]
     },
     {
       "id": "master.artoira.command-spell",
@@ -221,12 +228,19 @@
         "type": "master"
       },
       "source": {
-        "imagePath": "data/authoring-candidates/master-intake-1230/master.artoira/source-evidence/image(20261230-074554).png",
-        "htmPath": "user-supplied-12230-revised-collage",
-        "imageSha256": "f1c5c89edf567a1c21a1909f5f9d6f2c90c300cf1c165f91e531250f545d565e",
-        "imageIndex": 2,
+        "imagePath": "apps/client/public/assets/fd/real/chm-used/masters/master-artoira/01.png",
+        "htmPath": "owner-supplied-20261230-revised-collages",
+        "imageSha256": "8731664767c66c343e6502f10e31a7f7abb17ae1f46a1f4fb69cc531c0b5a67c",
+        "imageIndex": 1,
         "reviewedAgainstImage": true
-      }
+      },
+      "evidence": [
+        {
+          "type": "original_card_image",
+          "path": "data/authoring/source-evidence/master.artoira/image(20261230-074554).png",
+          "imageIndex": 2
+        }
+      ]
     },
     {
       "id": "master.artoira.skill.ascension",
@@ -284,16 +298,16 @@
         }
       ],
       "source": {
-        "imagePath": "data/authoring-candidates/master-intake-1230/master.artoira/source-evidence/image(20261230-074554-65101786).png",
-        "htmPath": "user-supplied-12230-revised-ascension-collage",
-        "imageSha256": "6e8f49e9430beea61c064bd4132b398e91e2840b55c9a6498d8e1de5070f583f",
-        "imageIndex": 0,
+        "imagePath": "apps/client/public/assets/fd/real/chm-used/masters/master-artoira/02.png",
+        "htmPath": "owner-supplied-20261230-revised-collages",
+        "imageSha256": "80ca4d16f4341ad2d534fc68139ddf523440b2b38d3c28e82b10569ec2674a20",
+        "imageIndex": 2,
         "reviewedAgainstImage": true
       },
       "evidence": [
         {
           "type": "original_card_image",
-          "path": "data/authoring-candidates/master-intake-1230/master.artoira/source-evidence/image(20261230-074554-65101786).png",
+          "path": "data/authoring/source-evidence/master.artoira/image(20261230-074554-65101786).png",
           "imageIndex": 0
         }
       ]
@@ -304,12 +318,12 @@
     "type": "master_package"
   },
   "sourcePolicy": {
-    "note": "WIP revised owner-supplied collage. Not prior charge/wood-sword version. Metadata-only fixture; final individual card art, saint quartz and ascension pending."
+    "note": "Owner-supplied revised school-uniform prints (2026-12-30), not the earlier Charge/Wooden Sword version. Original collages and exact lossless crop provenance preserved in data/authoring/source-evidence/master.artoira."
   },
   "sources": [
     {
-      "htmPath": "user-supplied-12230-revised-collage",
-      "overviewImage": "data/authoring-candidates/master-intake-1230/master.artoira/source-evidence/image(20261230-074554).png"
+      "htmPath": "owner-supplied-20261230-revised-collages",
+      "overviewImage": "data/authoring/source-evidence/master.artoira/image(20261230-074554).png"
     }
   ],
   "class": "Master",

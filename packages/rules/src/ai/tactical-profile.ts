@@ -1,5 +1,6 @@
 import type { AuthoringCard, ExecutableCardDefinition, ExecutableCharacterDefinition, RuleNode } from '../ability/types';
 import { KIREI_EXECUTOR, KIREI_SUPERVISOR, isKireiRoleAction } from '../ability/kirei-role';
+import {ARTOIRA_REVISED_SOURCE,isArtoiraRevisedPassive} from '../ability/artoira-revised-contracts';
 
 export type Tactic = 'scoring'|'mana'|'draw'|'defeat'|'ambush'|'copy'|'mobility'|'growth'|'burst'|'extraAttack'
   |'waiver'|'forcedDeploy'|'attackDiscount'|'independentDraw'|'handConversion'|'protection'
@@ -63,6 +64,8 @@ export function buildTacticalProfile(character:ExecutableCharacterDefinition,
           }
           continue;
         }
+
+        if (key===ARTOIRA_REVISED_SOURCE && isArtoiraRevisedPassive(ability)) mark('power',id);
         for (const m of ability.ruleModifiers) {
           const scope=m.scope as RuleNode|undefined;
           if (m.rule==='command_spell_phase') mark('sealTiming',id);
