@@ -19,6 +19,7 @@ import { clearTransientCardTransformState } from './card-instance-state';
 import { isCardCloseForbidden } from './card-close-forbid';
 import {hasSakuraCorruptedChalice} from './sakura-master';
 import { timedResourceSuppressed, grantMana, isLocationResourceGainForbidden, loseMana, setManaBalance, spendMana } from '../core/rule-overrides';
+import { hasActiveEmiyaUbw } from './emiya-ubw';
 import { resolveExtendedEffect } from './extended-effects';
 import { isSetupCreateToSkillSemantic, isSetupCreateToSkillTargetDefinition } from './setup-create-to-skill';
 
@@ -365,6 +366,7 @@ export interface AbilityResolutionHooks {
   adjustVictoryPointAward?: (state: GameState, playerId: string, amount: number) => number;
   payMana?: (state:GameState,playerId:PlayerId,amount:number,effectId:string)=>number;
   canAffectPlayer?: (state: GameState, targetId: string, controllerId: string) => boolean;
+  isCardTextSuppressed?: (state: GameState, cardInstanceId: string) => boolean;
   movePlayer?: (input: { state: GameState; playerId: PlayerId; targetId: string; toLocationId: string }) => { fromLocationId: string; toLocationId: string; movedCount: number; emittedEventIds: string[] };
   playSelectedCards?: (input: { state: GameState; playerId: PlayerId; cardInstanceIds: string[]; faceDown: boolean }) => { playedCount: number };
   playSourceCard?: (input: { state: GameState; playerId: PlayerId; sourceCardId: string; faceDown: boolean }) => { playedCount: number; destinationZone: string };
@@ -1852,7 +1854,8 @@ function drawCards(
   const count = evaluateIntegerAmount(transaction, effect.count, 'draw_cards');
   if (count < 0) throw new ResolutionRuntimeError('invalid_count', 'Draw count must be nonnegative.');
   const movedCardIds: string[] = [];
-  const drawsAllowed = !timedResourceSuppressed(transaction.workingState,'normal_card_draw',transaction.context.controllerId);
+  const drawsAllowed = !timedResourceSuppressed(transaction.workingState,'normal_card_draw',transaction.context.controllerId) &&
+    !hasActiveEmiyaUbw(transaction.workingState, transaction.context.controllerId, transaction.context.hooks.isCardTextSuppressed);
   const plan=drawsAllowed?planMasterDeckBonusDraw(transaction.workingState,transaction.context.controllerId,count):undefined;
   if(plan){
     if(effect.bind!==undefined)throw new ResolutionRuntimeError('invalid_count','WIP: bound draw bonus requires base-specific continuation');

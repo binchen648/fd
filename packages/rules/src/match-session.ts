@@ -232,6 +232,7 @@ import { cardTextSuppressionSource as kuzukiSourceSuppression } from './ability/
 import { bindAkihaBattleVpRemainder } from './ability/akiha-red-vermilion';
 import { neutralIntimidationEntryFee } from './ability/event-movement-effects';
 import { canOccupyLocationInState, getEnabledLocations } from './core/map-engine';
+import { hasActiveEmiyaUbw } from './ability/emiya-ubw';
 import { timedResourceSuppressed, canViewFaceDownEvents, canViewOpponentDiscard, debitManaPayment, grantMana, notifyManaAdjusted, notifyManaSpent, quoteOwnManaPayment, rulerSealMovementLocked, spendMana } from './core/rule-overrides';
 import { createSeededGameState } from './tools/seeded-state';
 import { projectBoardLocations } from './projection/board-locations';
@@ -7799,7 +7800,7 @@ export class MatchSession {
     return false;
   }
   private drawToHandLimit(targetState: GameState, playerId: string, limit = 3, shifted?:{sourceId:string;abilityId:string}): boolean {
-    if (timedResourceSuppressed(targetState,'normal_card_draw',playerId)) return false;
+    if (timedResourceSuppressed(targetState,'normal_card_draw',playerId) || hasActiveEmiyaUbw(targetState, playerId, (st, id) => Boolean(kuzukiSourceSuppression(st, id)))) return false;
     const handCount = targetState.cards.filter((card) => card.ownerPlayerId === playerId && card.zone === 'hand').length;
     const drawCount = Math.max(0, limit - handCount);
     if (!drawCount) return false;

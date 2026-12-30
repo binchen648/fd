@@ -4,6 +4,7 @@ import type { AuthoringAbility, AuthoringCard, EffectContext, SafeEvent } from '
 import type { CardInstance } from '../schema/card';
 import { isRedSkillCard } from './skill-copy-stance';
 import { isRulerSealBindingSemantic } from './ruler-seal';
+import { hasHistoricalSakuraOwnershipTransfer } from './sakura-master';
 
 const root = 'master.amakusa';
 const relation = 'amakusa.vassal';
@@ -83,10 +84,10 @@ function redCopyDefinition(def:AuthoringCard|undefined):def is AuthoringCard {
  * never again when restoring an already committed copy. Native skill supply uses the
  * engine's existing creation/replacement receipts; a copy-specific receipt cannot
  * be recycled as authority for another original. */
-function originalRedSkill(s:GameState,original:CardInstance,ownerId:string):boolean {
+function originalRedSkill(s:GameState,original:CardInstance,ownerId:string,historicalTransfer=false):boolean {
   const r=s.abilityRuntime;
   const def=r?.pack.cards[original.definitionId];
-  if(!r||!redCopyDefinition(def)||original.ownerPlayerId!==ownerId||r.cardState[original.instanceId]?.temporaryAttack)return false;
+  if(!r||!redCopyDefinition(def)||(!historicalTransfer&&original.ownerPlayerId!==ownerId)||r.cardState[original.instanceId]?.temporaryAttack)return false;
   if(!original.generatedBy)return original.instanceId===ownerId+'-'+def.id;
   const provider=s.cards.find(c=>c.instanceId===original.generatedBy&&c.ownerPlayerId===ownerId);
   if(!provider||r.cardState[provider.instanceId]?.temporaryAttack)return false;
@@ -176,7 +177,7 @@ export function runAmakusaLinked(s:GameState,ctx:EffectContext,a:AuthoringAbilit
 }
 function pairs(s:GameState){return doEventsOfType(s.abilityRuntime!.events,pairType).filter(e=>e.type===pairType&&e.details?.round===String(s.round.roundNumber));}
 function used(s:GameState,id:string|undefined){return doEventsOfType(s.abilityRuntime!.events,usedType).some(e=>e.type===usedType&&e.sourceCardId===id&&e.details?.round===String(s.round.roundNumber));}
-function validPair(s:GameState,e:SafeEvent){
+function validPair(s:GameState,e:SafeEvent,historicalTransfer=false){
   const physical=s.cards.find(c=>c.instanceId===e.cardInstanceId);
   const original=s.cards.find(c=>c.instanceId===e.details?.original);
   const provider=s.cards.find(c=>c.instanceId===e.sourceCardId);
@@ -186,7 +187,7 @@ function validPair(s:GameState,e:SafeEvent){
     physical.instanceId.startsWith(copyPrefix)&&physical.definitionId===original.definitionId&&
     physical.generatedBy===provider.instanceId&&physical.ownerPlayerId===p.id&&physical.controllerPlayerId===p.id&&
     provider.definitionId===root+'.skill.s1a'&&provider.ownerPlayerId===p.id&&provider.controllerPlayerId===p.id&&!provider.generatedBy&&provider.instanceId===p.id+'-'+provider.definitionId&&
-    original.ownerPlayerId===e.details?.owner&&redCopyDefinition(def)&&originalRedSkill(s,original,e.details.owner);
+    (historicalTransfer||original.ownerPlayerId===e.details?.owner)&&redCopyDefinition(def)&&!!e.details?.owner&&originalRedSkill(s,original,e.details.owner,historicalTransfer);
 }
 /** A historical copied-source witness, independent of whether the copied card
  * is currently active or has already expired. Do not treat the instance prefix
@@ -197,7 +198,11 @@ export function isHistoricalAmakusaCopiedSource(s:GameState,actor:string,sourceI
   const created=doEventsOfType(r.events,pairType).filter(e=>e.type===pairType&&e.cardInstanceId===sourceId);
   const consumed=doEventsOfType(r.events,usedType).filter(e=>e.type===usedType&&e.sourceCardId===sourceId);
   const pair=created[0],use=consumed[0];
-  if(created.length!==1||consumed.length!==1||!pair||!use||!validPair(s,pair)||pair.playerId!==actor||
+  const usedIndex=use?r.events.indexOf(use):-1;
+  const historicalOriginal=pair&&s.cards.find(c=>c.instanceId===pair.details?.original);
+  const historicalTransfer=!!historicalOriginal&&!!pair?.details?.owner&&usedIndex>=0&&
+    hasHistoricalSakuraOwnershipTransfer(s,historicalOriginal,pair.details.owner,usedIndex);
+  if(created.length!==1||consumed.length!==1||!pair||!use||!validPair(s,pair,historicalTransfer)||pair.playerId!==actor||
     pair.visibility!==actor||pair.details?.round!==String(round)||use.playerId!==actor||use.abilityId!==copy||
     use.cardInstanceId!==pair.details.original||use.details?.round!==String(round)||
     !eq(Object.keys(pair).sort(),['type','playerId','sourceCardId','abilityId','cardInstanceId','visibility','details'].sort())||
@@ -207,9 +212,9 @@ export function isHistoricalAmakusaCopiedSource(s:GameState,actor:string,sourceI
   const physical=s.cards.find(c=>c.instanceId===sourceId),original=s.cards.find(c=>c.instanceId===pair.details!.original);
   const originalOwner=s.players.find(p=>p.id===pair.details!.owner),provider=s.cards.find(c=>c.instanceId===pair.sourceCardId);
   const def=r.pack.cards[definitionId];
-  const createdIndex=r.events.indexOf(pair),usedIndex=r.events.indexOf(use);
+  const createdIndex=r.events.indexOf(pair);
   return physical?.definitionId===definitionId&&original?.definitionId===definitionId&&
-    !!originalOwner&&originalRedSkill(s,original,originalOwner.id)&&!!def&&provider?.instanceId===actor+'-'+root+'.skill.s1a'&&!provider.generatedBy&&
+    !!originalOwner&&originalRedSkill(s,original,originalOwner.id,historicalTransfer)&&!!def&&provider?.instanceId===actor+'-'+root+'.skill.s1a'&&!provider.generatedBy&&
     createdIndex>=0&&usedIndex>createdIndex&&beforeIndex>usedIndex;
 }
 export function amakusaOriginalLocked(s:GameState,id:string,owner:string):boolean{
@@ -230,7 +235,9 @@ export function commitAmakusaCopyUse(s:GameState,id:string,actor:string):boolean
 export function currentAmakusaCopies(s:GameState):string[]{return pairs(s).flatMap(e=>e.cardInstanceId?[e.cardInstanceId]:[]);}
 export function validAmakusaCopyProvenance(s:GameState):boolean{
   const rows=pairs(s);
-  return rows.every(e=>validPair(s,e))&&new Set(rows.map(e=>e.cardInstanceId)).size===rows.length&&
+  return rows.every(e=>validPair(s,e)||!!e.playerId&&!!e.cardInstanceId&&used(s,e.cardInstanceId)&&
+      !!s.cards.find(c=>c.instanceId===e.cardInstanceId&&isHistoricalAmakusaCopiedSource(s,e.playerId!,c.instanceId,c.definitionId,s.round.roundNumber,s.abilityRuntime!.events.length)))&&
+    new Set(rows.map(e=>e.cardInstanceId)).size===rows.length&&
     s.cards.every(c=>!c.instanceId.startsWith(copyPrefix)||c.zone==='removed_from_game'||rows.some(e=>e.cardInstanceId===c.instanceId))&&
     s.abilityRuntime!.events.every(e=>e.type!==usedType||e.details?.round!==String(s.round.roundNumber)||
       rows.some(row=>row.cardInstanceId===e.sourceCardId&&row.details?.original===e.cardInstanceId&&row.playerId===e.playerId));

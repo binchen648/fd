@@ -278,6 +278,8 @@ function frankBookReplacementEvents(s:GameState,actor:string):SafeEvent[] {
       s.cards.some(c=>c.instanceId===setupId&&c.ownerPlayerId===actor&&c.definitionId==='master.shinji.skill.useless-person'&&!c.generatedBy);
   });
 }
+/** Shared exact Book source/round/owner witness; every caller validates its own skill slots. */
+export { frankBookReplacementEvents as exactBookReplacementEvents };
 /** Starting physical Frank, exact native Book replacement, or genuinely
  * committed linked Amakusa copy; never a mere generated instance. */
 export function isFrankFormalAttackSource(s:GameState,sourceId:string,actor:string,round:number,beforeIndex:number):boolean {
