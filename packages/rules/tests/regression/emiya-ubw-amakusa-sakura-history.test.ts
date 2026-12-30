@@ -63,7 +63,9 @@ it.each([false,true])('a genuine Amakusa UBW use survives Sakura inheritance of 
  expect(proof).toMatchObject({playerId:'p3',visibility:'p3',roundNumber:8,triggerEventId:'any-player-eliminated:8:p2',fromZone:'skill',toZone:'skill',details:{previousOwner:'p2',definitionId:EMIYA_UBW}});
  expect(s.abilityRuntime!.events.find(e=>e.type==='sakura_corrosion_committed'&&e.playerId==='p3')).toMatchObject({movedCount:1});
  for(const viewer of ['p1','p2','spectator:emiya-ownership']){
-   expect(JSON.stringify(inherited.projectToClientState(viewer))).not.toContain('sakura_corrosion_card_inherited');
+   const wire=JSON.stringify(inherited.projectToClientState(viewer));
+   expect(wire).not.toContain('sakura_corrosion_card_inherited');
+   expect(wire).not.toContain('sakura-corrosion-transfer:');
  }
  const forged=structuredClone(s);forged.abilityRuntime!.events.find(e=>e.type===proof.type&&e.cardInstanceId===original)!.details!.previousOwner='p4';
  expect(isDeferredAbilityRuntimeProvenanceValidForRestore(forged)).toBe(false);
