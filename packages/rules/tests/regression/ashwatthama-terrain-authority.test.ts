@@ -142,3 +142,28 @@ it('real BB C.C.C. merges Alice physical sites; Ashwatthama quotes the greater a
  expect(totalControlledTerrainBonus(s,p.id)).toBe(Math.max(body,phantom));
  expect(cardManaCost(s,source.instanceId)).toBe(Math.max(0,7-Math.max(body,phantom)));
 },20000);
+it('real Alice ascension remains effective when real BB CCC joins the two physical locations',()=>{
+ const {m,s,p}=prepare('servant.shakespeare','moon_holy_grail','event-set.witch_on_the_holy_night',true);
+ const bb=s.players[1]!;s.round.prioritySeat=bb.seat;
+ expect(m.dispatchPlayerCommand(bb.id,{type:'deploy_player',locationId:'miyama_town'}).ok).toBe(true);
+ advanceAbilityPhase(s,'action',s.round.roundNumber);initializeActionTurns(s);s.round.prioritySeat=p.seat;
+ const shakespeare=s.cards.find(c=>c.ownerPlayerId===p.id&&c.definitionId==='servant.shakespeare.skill.sc-shakespeare-2')!;
+ dispatch(m,p.id,{type:'activate_ability',cardInstanceId:shakespeare.instanceId,abilityId:'sc-shakespeare-2.role-reversal'});
+ expect(aliceAscensionSource(s,p.id,ALICE_TERRAIN)?.generatedBy).toBe(shakespeare.instanceId);
+ const body=physicalTerrain(s,p.id,'miyama_town',false),phantom=physicalTerrain(s,p.id,'moon_holy_grail',true);
+ expect(body).toBeGreaterThan(0);expect(phantom).toBeGreaterThan(0);expect(totalControlledTerrainBonus(s,p.id)).toBe(body+phantom);
+ const beforeEffectiveBody=terrainContributionAt(s,'miyama_town',p.id,assignedTerrainSlotIndex(s,'miyama_town',p.id)??-1)?.value??0;
+ const beforeEffectivePhantom=terrainContributionAt(s,'moon_holy_grail',p.id,-1)?.value??0;
+ expect(beforeEffectiveBody).toBe(body+phantom);expect(beforeEffectivePhantom).toBe(body+phantom);
+ s.round.prioritySeat=bb.seat;
+ const ccc=s.cards.find(c=>c.ownerPlayerId===bb.id&&c.definitionId==='servant.bb.skill.sc-bb-3')!;
+ dispatch(m,bb.id,{type:'skip_normal_move'});playPair(m,bb.id,ccc.instanceId);drain(m);
+ expect(s.abilityRuntime!.attackPlayFacts?.some(f=>f.instanceId===ccc.instanceId&&f.playerId===bb.id&&!f.faceDown)).toBe(true);
+ expect(activeMoonMerge(s)?.other).toBe('miyama_town');
+ const afterEffectiveBody=terrainContributionAt(s,'miyama_town',p.id,assignedTerrainSlotIndex(s,'miyama_town',p.id)??-1)?.value??0;
+ const afterEffectivePhantom=terrainContributionAt(s,'moon_holy_grail',p.id,-1)?.value??0;
+ expect(afterEffectiveBody).toBe(beforeEffectiveBody);expect(afterEffectivePhantom).toBe(beforeEffectivePhantom);
+ expect(totalControlledTerrainBonus(s,p.id)).toBe(Math.max(afterEffectiveBody,afterEffectivePhantom));
+ // This is the existing effective group contribution, not just max printed slot.
+ expect(totalControlledTerrainBonus(s,p.id)).toBe(body+phantom);
+},20000);
