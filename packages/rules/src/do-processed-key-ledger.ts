@@ -20,7 +20,8 @@ function cleanupPrefixes(round: number): string[] {
   // The original predicate intentionally has no final delimiter for the
   // battle-phase and terminal keys. Match startsWith exactly, including 1/10.
   return [`battle:${round}:`, `battle-power:${round}:`, `battle-result:${round}:`,
-    `before-lose:${round}:`, `battle-phase:${round}`, `battle-terminal:${round}`];
+    `before-lose:${round}:`, `battle-phase:${round}`, `battle-terminal:${round}`,
+    `native-play-callback:started:${round}:`, `native-play-callback:completed:${round}:`];
 }
 function find(root: Node | undefined, prefix: string): Node | undefined {
   for (let i = 0; i < prefix.length && root; i++) root = root.children.get(prefix[i]!);

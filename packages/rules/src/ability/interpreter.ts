@@ -193,7 +193,7 @@ import { isFouRescueDecision, validFouRescueHistory, validateFouRescueDecision }
 import { isRoundEndHandLimitDecision, validateRoundEndHandLimitDecision, validRoundEndHandLimitSelection } from './round-end-hand-limit';
 import { addManaTransactionRoundPower, acceptedManaTransactionAbilityAtSource, containsManaTransactionPrivilegedNode, isAcceptedManaTransactionAbility, isAcceptedOpponentManaOverflowDefeatAbility, isAcceptedGrantSameLocationOpponentsManaAbility, isAcceptedLoseAllManaRoundPowerAbility, isAcceptedSelfManaOverflowPowerCloseAbility, GRANT_SAME_LOCATION_OPPONENTS_MANA_EFFECT, LOSE_ALL_MANA_ROUND_POWER_EFFECT } from './mana-transaction-capability';
 import { prepareManaLossPowerObligation, establishManaLossPowerObligation, seedManaLossPowerBatch, clearManaLossPowerObligations } from './mana-loss-round-power';
-import type { PendingAfterPlayBatch } from './types';
+import type { PendingAfterPlayBatch, PendingNativePlayCallbacks } from './types';
 import { sha256Hex } from './portable-sha256';
 import { containsDeckRecycleReplayGrowthPrivilegedNode, isAcceptedDeckRecycleReplayGrowthAbility, isAcceptedAutomaticRecycleKeepGainCounterAbility, isAcceptedSpendCounterIgnoreBattleLossAbility, isAcceptedDiscardBasicReplayCounterAbility, isAcceptedPhysicalCardReplayGrowthAbility, sourceReplayCostStep } from './deck-recycle-replay-growth-capability';
 import { type TemporaryAttack, effectiveCardDefinition, copiedSkillOriginal, dissolveTemporaryAttacks, temporaryCopySource, isClosedTemporarySource, isTemporaryContinuationAnchor, dissolvedTemporarySource, hasTemporaryCopyTarget, hasOnlyRoundHandVisibilityLifecycle } from './temporary-attacks';
@@ -9556,14 +9556,23 @@ function resumeCurseGuardAfterNestedWork(s: GameState): void {
     return;
   }
   if (ctx.curseGuardPlay) {
-    // An actual face-down use may be answered, but it must not manufacture the
-    // ordinary face-up activation events or expose the source card.
-    if (ctx.curseGuardPlay.dark) {
-      for (const e of ctx.curseGuardPlay.events) appendProcessedKey(runtime(s).processedEvents, e.id);
+    const frame=runtime(s).pendingCurseGuardPlayQueue?.find((q):q is PendingNativePlayCallbacks=>!Array.isArray(q)&&q.guardUseId===x.use.id);
+    if(frame){
+      if(frame.cursor%2!==0||!exactRestoreValue(frame.pairs[frame.cursor/2],ctx.curseGuardPlay.events))
+        reject('resolution_failed','Guard is not bound to the interrupted native play');
+      updateNativePlayCallback(s,frame,()=>{
+        frame.guardChecked=true;delete frame.guardUseId;
+        frame.guardProtection={useId:x.use.id,round:x.use.round,abilityIds:ctx.curseGuardPlay!.abilityIds,recipientIds:x.recipientIds};
+      });
       return;
     }
-    const guard={useId:x.use.id,round:x.use.round,abilityIds:ctx.curseGuardPlay.abilityIds,recipientIds:x.recipientIds};
-    for (const e of ctx.curseGuardPlay.events) processEvent(s,{...e,curseGuardPlayProtection:guard});
+    // An authenticated legacy pending guard retained its unexecuted pair in
+    // the decision/resume context. Upgrade that already-admitted obligation
+    // without reconstructing payment or previously lost callbacks.
+    const legacy=makeLegacyNativePlayFrame(s,ctx.curseGuardPlay.events);
+    legacy.guardChecked=true;
+    legacy.guardProtection={useId:x.use.id,round:x.use.round,abilityIds:ctx.curseGuardPlay.abilityIds,recipientIds:x.recipientIds};
+    (runtime(s).pendingCurseGuardPlayQueue??=[]).unshift(legacy);
     return;
   }
   const a=abilityDefinition(s,ctx.sourceCardId,ctx.abilityId);
@@ -9589,7 +9598,7 @@ function guardSkillCardType(type:string|undefined):boolean {
   return type==='servant_skill' || type==='master_skill';
 }
 
-function validCurseGuardPlayPair(s:GameState,pair:readonly AbilityEvent[]):pair is [AbilityEvent,AbilityEvent] {
+function validCurseGuardPlayPair(s:GameState,pair:readonly AbilityEvent[],cursor=0):pair is [AbilityEvent,AbilityEvent] {
   if (pair.length!==2) return false;
   const [declare,play]=pair;
   if (!declare || !play || !/^declare-\d+$/.test(declare.id) || !/^play-\d+$/.test(play.id) ||
@@ -9598,7 +9607,7 @@ function validCurseGuardPlayPair(s:GameState,pair:readonly AbilityEvent[]):pair 
       !declare.sourceCardId || !declare.playerId || !Array.isArray(declare.playedCards) ||
       !exactRestoreValue(declare.playedCards,play.playedCards) ||
       declare.curseGuardPlayProtection || play.curseGuardPlayProtection ||
-      doHasProcessedEvent(runtime(s).processedEvents, declare.id) || doHasProcessedEvent(runtime(s).processedEvents, play.id)) return false;
+      doHasProcessedEvent(runtime(s).processedEvents, declare.id)!==(cursor>=1) || doHasProcessedEvent(runtime(s).processedEvents, play.id)!==(cursor>=2)) return false;
   const physical=s.cards.find(c=>c.instanceId===declare.sourceCardId);
   const witness=declare.playedCards.find(c=>c?.instanceId===declare.sourceCardId);
   const state=physical && runtime(s).cardState[physical.instanceId];
@@ -9609,34 +9618,216 @@ function validCurseGuardPlayPair(s:GameState,pair:readonly AbilityEvent[]):pair 
     state?.playedRound===s.round.roundNumber;
 }
 
-export function isCanonicalCurseGuardPlayQueue(s:GameState): boolean {
-  const rows=s.abilityRuntime?.pendingCurseGuardPlayQueue;
-  return rows===undefined || Array.isArray(rows) && rows.length>0 && rows.length<=2 &&
-    rows.every(pair=>Array.isArray(pair) && validCurseGuardPlayPair(s,pair)) &&
-    new Set(rows.flat().map(e=>e.id)).size===rows.length*2;
+function nativePlayEventOrdinal(id:string):number {
+  const parts=id.split('-');return Number(parts[parts.length-1]);
 }
-
-function drainCurseGuardPlayQueue(s: GameState):void {
+function canonicalLegacyNativePlayPair(s:GameState,pair:readonly AbilityEvent[],cursor=0):pair is [AbilityEvent,AbilityEvent] {
+  if(!validCurseGuardPlayPair(s,pair,cursor))return false;
+  const [d,p]=pair,seen=new Set<string>();
+  if(![d,p].every(e=>exactRestoreValue(Object.keys(e).sort(),['id','type','playerId','sourceCardId','playedCards'].sort())&&
+    Number.isSafeInteger(nativePlayEventOrdinal(e.id))&&nativePlayEventOrdinal(e.id)<=runtime(s).sequence))return false;
+  for(const c of d.playedCards!){
+    if(!c||!exactRestoreValue(Object.keys(c).sort(),['instanceId','controllerId','cardType','faceDown'].sort())||
+      typeof c.instanceId!=='string'||!c.instanceId||seen.has(c.instanceId)||c.controllerId!==d.playerId||
+      typeof c.cardType!=='string'||typeof c.faceDown!=='boolean')return false;
+    seen.add(c.instanceId);
+  }
+  return true;
+}
+function makeLegacyNativePlayFrame(s:GameState,pair:[AbilityEvent,AbilityEvent]):PendingNativePlayCallbacks {
+  if(!canonicalLegacyNativePlayPair(s,pair))reject('resolution_failed','Invalid legacy native play continuation');
+  return {version:2,batch:{kind:'legacy_pair',id:'legacy-play-callback-'+pair[0].id,round:s.round.roundNumber,actorId:pair[0].playerId!},
+    pairs:[pair],cursor:0,guardEligible:true,guardChecked:false};
+}
+const NATIVE_PLAY_CALLBACK_PREFIX='native-play-callback:';
+function nativePlayMarker(q:PendingNativePlayCallbacks):string {
+  const b=q.batch,g=q.guardProtection;
+  const receipt='kind' in b?[b.kind,b.id,b.round,b.actorId]:
+    [b.id,b.round,b.actorId,b.actualOwnPaidMana,b.actualBatchPaidMana,b.attackFactStart,b.attackFactEnd,
+      b.playedCards.map(c=>[c.instanceId,c.controllerId,c.cardType,c.faceDown,c.definitionId,c.playedAtSequence,c.paidManaOnPlay])];
+  return NATIVE_PLAY_CALLBACK_PREFIX+b.round+':'+b.id+':'+sha256Hex(JSON.stringify([
+    q.version,q.sealed,receipt,
+    q.pairs.map(pair=>pair.map(e=>[e.id,e.type,e.playerId,e.sourceCardId,e.playedCards?.map(c=>[c.instanceId,c.controllerId,c.cardType,c.faceDown])])),
+    q.cursor,q.guardEligible,q.guardChecked,q.guardUseId,g?[g.useId,g.round,g.abilityIds,g.recipientIds]:null]));
+}
+function nativePlayBoundary(q:PendingNativePlayCallbacks,status:'started'|'completed'):string {
+  return NATIVE_PLAY_CALLBACK_PREFIX+status+':'+q.batch.round+':'+q.batch.id;
+}
+function updateNativePlayCallback(s:GameState,q:PendingNativePlayCallbacks,change:()=>void):void {
   const r=runtime(s);
-  while (r.pendingCurseGuardPlayQueue?.length && !r.pendingDecision && !r.responseWindows.length &&
-      !r.hostRequests.length && !r.pendingCurseGuardResume) {
-    if (!isCanonicalCurseGuardPlayQueue(s)) reject('resolution_failed','Invalid skill play continuation');
-    const pair=r.pendingCurseGuardPlayQueue.shift()!;
-    if (!r.pendingCurseGuardPlayQueue.length) delete r.pendingCurseGuardPlayQueue;
-    const d=pair[0];
-    const dark=isCurseGuardDarkPair(pair);
-    const abilityIds=dark?[]:directGuardablePlayAbilityIds(s,d.sourceCardId!);
-    const id=dark?CURSE_GUARD_HIDDEN_USE:abilityIds[0];
-    const physical=s.cards.find(c=>c.instanceId===d.sourceCardId && c.controllerPlayerId===d.playerId);
-    if (id && physical && (dark || active(s,physical.instanceId))) {
-      const ctx=context(s,physical.instanceId,id);
-      ctx.curseGuardPlay={events:pair,abilityIds,...(dark?{dark:true as const}:{})};
-      if (startCurseGuardForCommittedUse(s,ctx)) return;
+  // The synchronous common path does not acquire durable continuation receipts.
+  if(!q.sealed){change();return;}
+  const old=nativePlayMarker(q);
+  if(r.usedAbilities[old]!==q.batch.round)reject('invalid_state','Missing native play callback witness');
+  delete r.usedAbilities[old];change();r.usedAbilities[nativePlayMarker(q)]=q.batch.round;
+}
+function sealSuspendedNativePlayCallbacks(s:GameState):void {
+  const r=runtime(s);
+  for(const q of r.pendingCurseGuardPlayQueue??[]){
+    if(Array.isArray(q)||q.cursor===q.pairs.length*2)continue;
+    const started=nativePlayBoundary(q,'started');
+    if(!q.sealed){
+      q.sealed=true;r.usedAbilities[nativePlayMarker(q)]=q.batch.round;appendProcessedKey(r.processedEvents,started);
     }
-    if (!dark) for (const e of pair) processEvent(s,e);
   }
 }
+/** A guard is ordinarily an actual pendingDecision, but mana-triggered nested
+ * work can temporarily hold its committed transaction in the resume slot. */
+function committedNativeGuardCarrier(s:GameState):{context:EffectContext;transaction:PendingSkillUseProtection}|undefined {
+  const r=runtime(s),d=r.pendingDecision,saved=r.pendingCurseGuardResume;
+  const offered=d?.skillUseGuard&&d.context.curseGuardPlay?{context:d.context,transaction:d.skillUseGuard}:undefined;
+  const deferred=saved?.context.curseGuardPlay?saved:undefined;
+  if(offered&&!validCurseGuardDecision(s,d!))return;
+  if(deferred&&!isCanonicalCurseGuardResume(s))return;
+  if(offered&&deferred&&!exactRestoreValue(offered,deferred))return;
+  return offered??deferred;
+}
+function validNativePlayCallback(s:GameState,q:PendingNativePlayCallbacks):boolean {
+  const r=runtime(s),b=q.batch;
+  if(q.version!==2||q.sealed!==true||!b||typeof b!=='object'||Array.isArray(b)||!Array.isArray(q.pairs)||!q.pairs.length||typeof q.guardEligible!=='boolean'||
+    typeof q.guardChecked!=='boolean'||!Number.isSafeInteger(q.cursor)||q.cursor<0||q.cursor>=q.pairs.length*2||
+    b.round!==s.round.roundNumber||!s.players.some(p=>p.id===b.actorId)||
+    Object.keys(q).some(k=>!['version','batch','pairs','cursor','guardEligible','guardChecked','guardUseId','guardProtection','sealed'].includes(k))||
+    !doHasProcessedEvent(r.processedEvents,nativePlayBoundary(q,'started'))||doHasProcessedEvent(r.processedEvents,nativePlayBoundary(q,'completed')))return false;
+  if('kind' in b){
+    const pair=q.pairs[0]!;
+    if(b.kind!=='legacy_pair'||q.pairs.length!==1||!q.guardEligible||!canonicalLegacyNativePlayPair(s,pair,q.cursor)||
+      b.id!=='legacy-play-callback-'+pair[0].id||b.actorId!==pair[0].playerId||
+      !exactRestoreValue(Object.keys(b).sort(),['kind','id','round','actorId'].sort()))return false;
+  }else{
+    if(
+    !Array.isArray(b.playedCards)||!b.playedCards.length||
+    !/^after-card-batch-[1-9][0-9]*$/.test(b.id)||![b.actualOwnPaidMana,b.actualBatchPaidMana,b.attackFactStart,b.attackFactEnd].every(n=>Number.isSafeInteger(n)&&n>=0)||
+    b.actualOwnPaidMana>b.actualBatchPaidMana||b.attackFactStart>b.attackFactEnd||b.attackFactEnd>(r.attackPlayFacts?.length??0)||
+      !exactRestoreValue(Object.keys(b).sort(),['id','round','actorId','actualOwnPaidMana','actualBatchPaidMana','attackFactStart','attackFactEnd','playedCards'].sort()))return false;
+  const seen=new Set<string>(),ordinals=new Set<number>();
+  for(const c of b.playedCards){
+    if(!c||!exactRestoreValue(Object.keys(c).sort(),['instanceId','controllerId','cardType','faceDown','definitionId','playedAtSequence','paidManaOnPlay'].sort())||typeof c.instanceId!=='string'||seen.has(c.instanceId)||ordinals.has(c.playedAtSequence)||c.controllerId!==b.actorId||
+       typeof c.faceDown!=='boolean'||!Number.isSafeInteger(c.playedAtSequence)||c.playedAtSequence<=0||c.playedAtSequence>r.sequence||
+       !Number.isSafeInteger(c.paidManaOnPlay)||c.paidManaOnPlay<0)return false;
+    const physical=s.cards.find(card=>card.instanceId===c.instanceId&&card.definitionId===c.definitionId);
+    const current=physical&&r.cardState[c.instanceId];
+    const historical=r.attackPlayFacts?.slice(b.attackFactStart,b.attackFactEnd).some(f=>exactRestoreValue({instanceId:f.instanceId,definitionId:f.definitionId,playerId:f.playerId,round:f.round,faceDown:f.faceDown},{instanceId:c.instanceId,definitionId:c.definitionId,playerId:b.actorId,round:b.round,faceDown:c.faceDown}));
+    if(!physical||definition(s,c.instanceId)?.cardType!==c.cardType||(!historical&&(!current||current.playedRound!==b.round||current.playedAtSequence!==c.playedAtSequence||current.paidManaOnPlay!==c.paidManaOnPlay))||
+      (current?.playedAtSequence===c.playedAtSequence&&current.paidManaOnPlay!==c.paidManaOnPlay))return false;
+    seen.add(c.instanceId);ordinals.add(c.playedAtSequence);
+  }
+  if(b.playedCards.reduce((n,c)=>n+c.paidManaOnPlay,0)!==b.actualOwnPaidMana||b.id!=='after-card-batch-'+Math.max(...ordinals)||
+    r.attackPlayFacts?.slice(b.attackFactStart,b.attackFactEnd).some(f=>f.round!==b.round||f.playerId!==b.actorId||
+      !b.playedCards.some(c=>exactRestoreValue({instanceId:c.instanceId,definitionId:c.definitionId,faceDown:c.faceDown},{instanceId:f.instanceId,definitionId:f.definitionId,faceDown:f.faceDown}))))return false;
+  const eligible=b.playedCards.filter(c=>!isFaceDownPlayIntent(c)||(q.guardEligible&&guardSkillCardType(c.cardType)));
+  const playedCards=b.playedCards.map(c=>({instanceId:c.instanceId,controllerId:c.controllerId,cardType:c.cardType,faceDown:c.faceDown}));
+  if(eligible.length!==q.pairs.length||(q.guardEligible&&eligible.length>2))return false;
+  const ids=new Set<string>();
+  for(const [i,pair] of q.pairs.entries()){
+    if(!Array.isArray(pair)||pair.length!==2)return false;
+    for(const [j,e] of pair.entries()){
+      const consumed=i*2+j<q.cursor;
+      if(!e||typeof e.id!=='string'||e.type!==(j===0?'on_use_declared':'on_card_played')||
+        e.playerId!==b.actorId||e.sourceCardId!==eligible[i]!.instanceId||!exactRestoreValue(e.playedCards,playedCards)||
+        Object.keys(e).some(k=>!['id','type','playerId','sourceCardId','playedCards'].includes(k)))return false;
+      // Legacy guarded batching already allocated all IDs at payment. Ordinary
+      // callbacks allocate only at execution, preserving the old event order.
+      if(!q.guardEligible&&!consumed){if(e.id!=='')return false;continue;}
+      if(!(j===0?/^declare-[1-9][0-9]*$/:/^play-[1-9][0-9]*$/).test(e.id)||
+        nativePlayEventOrdinal(e.id)>r.sequence||ids.has(e.id)||doHasProcessedEvent(r.processedEvents,e.id)!==consumed)return false;
+      ids.add(e.id);
+    }
+  }
+  }
+  if(q.cursor%2!==0&&!q.guardChecked)return false;
+  const waitingGuard=committedNativeGuardCarrier(s);
+  const guardPair=waitingGuard?.context.curseGuardPlay?.events;
+  if(q.guardUseId!==undefined){
+    if(typeof q.guardUseId!=='string'||!q.guardEligible||q.guardChecked||q.cursor%2!==0||q.guardProtection||
+      !waitingGuard||waitingGuard.transaction.use.id!==q.guardUseId||!exactRestoreValue(guardPair,q.pairs[q.cursor/2]))return false;
+  }else if(q.cursor%2===0&&q.guardEligible&&guardPair&&exactRestoreValue(guardPair,q.pairs[q.cursor/2]))return false;
+  if(q.guardProtection!==undefined&&(!q.guardProtection||!q.guardEligible||!q.guardChecked||q.guardProtection.round!==b.round||
+    !exactRestoreValue(Object.keys(q.guardProtection).sort(),['useId','round','abilityIds','recipientIds'].sort())||
+    !/^skill-use-[1-9][0-9]*$/.test(q.guardProtection.useId)||!Array.isArray(q.guardProtection.recipientIds)||
+    !Array.isArray(q.guardProtection.abilityIds)||q.guardProtection.recipientIds.some(p=>p===b.actorId||!s.players.some(player=>player.id===p))||
+    new Set(q.guardProtection.recipientIds).size!==q.guardProtection.recipientIds.length||
+    !exactRestoreValue(q.guardProtection.abilityIds,isCurseGuardDarkPair(q.pairs[Math.floor(q.cursor/2)]!)?[]:directGuardablePlayAbilityIds(s,q.pairs[Math.floor(q.cursor/2)]![0].sourceCardId!))))return false;
+  return r.usedAbilities[nativePlayMarker(q)]===b.round;
+}
 
+export function isCanonicalCurseGuardPlayQueue(s:GameState): boolean {
+  const r=s.abilityRuntime;if(!r)return true;const rows=r.pendingCurseGuardPlayQueue;
+  const witnesses=Object.keys(r.usedAbilities).filter(k=>k.startsWith(NATIVE_PLAY_CALLBACK_PREFIX));
+  const startedPrefix=NATIVE_PLAY_CALLBACK_PREFIX+'started:'+s.round.roundNumber+':';
+  const incomplete=processedKeysWithPrefix(r.processedEvents,startedPrefix).filter(k=>
+    !doHasProcessedEvent(r.processedEvents,NATIVE_PLAY_CALLBACK_PREFIX+'completed:'+s.round.roundNumber+':'+k.slice(startedPrefix.length)));
+  if(rows===undefined)return witnesses.length===0&&incomplete.length===0;
+  if(!Array.isArray(rows)||!rows.length)return false;
+  const ids=new Set<string>(),batches=new Set<string>(),expected=new Set<string>(),activeStarts=new Set<string>();
+  let legacy=0;
+  for(const row of rows){
+    if(Array.isArray(row)){if(++legacy>2||!canonicalLegacyNativePlayPair(s,row))return false;}
+    else {if(!row||!validNativePlayCallback(s,row)||batches.has(row.batch.id))return false;batches.add(row.batch.id);expected.add(nativePlayMarker(row));activeStarts.add(nativePlayBoundary(row,'started'));}
+    for(const e of Array.isArray(row)?row:row.pairs.flat()){if(!e.id)continue;if(ids.has(e.id))return false;ids.add(e.id);}
+  }
+  return expected.size===witnesses.length&&witnesses.every(k=>expected.has(k))&&activeStarts.size===incomplete.length&&incomplete.every(k=>activeStarts.has(k));
+}
+
+function drainCurseGuardPlayQueue(s: GameState, onlyBatch?:string):void {
+  while(true){
+    const r=runtime(s),row=r.pendingCurseGuardPlayQueue?.[0];
+    if(!row)return;
+    if(r.pendingDecision||r.responseWindows.length||r.hostRequests.length||r.pendingCurseGuardResume){sealSuspendedNativePlayCallbacks(s);return;}
+    if(onlyBatch&&(Array.isArray(row)||row.batch.id!==onlyBatch))return;
+    if(Array.isArray(row)){
+      // Convert only the exact old unconsumed pair; no repayment or new
+      // after-card-batch-played receipt is created for a legacy continuation.
+      r.pendingCurseGuardPlayQueue![0]=makeLegacyNativePlayFrame(s,row);
+      continue;
+    }
+    // Keep this frame present during its callback: a nested batch may drain only
+    // its own head, and after-play consumers must wait for all callbacks.
+    const q=row,pair=q.pairs[Math.floor(q.cursor/2)];
+    if(!pair)return; // in-flight terminal frame, owned by the outer caller
+    const d=pair[0],dark=isCurseGuardDarkPair(pair);
+    if(!q.guardChecked){
+      if(q.guardEligible){
+        const abilityIds=dark?[]:directGuardablePlayAbilityIds(s,d.sourceCardId!);
+        const id=dark?CURSE_GUARD_HIDDEN_USE:abilityIds[0];
+        const physical=s.cards.find(c=>c.instanceId===d.sourceCardId&&c.controllerPlayerId===d.playerId);
+        if(id&&physical&&(dark||active(s,physical.instanceId))){
+          const ctx=context(s,physical.instanceId,id);
+          ctx.curseGuardPlay={events:pair,abilityIds,...(dark?{dark:true as const}:{})};
+          if(startCurseGuardForCommittedUse(s,ctx)){
+            const fresh=runtime(s),head=fresh.pendingCurseGuardPlayQueue?.[0],carrier=committedNativeGuardCarrier(s),use=carrier?.transaction.use;
+            if(!head||Array.isArray(head)||head.batch.id!==q.batch.id||!use||!exactRestoreValue(carrier?.context.curseGuardPlay?.events,pair))
+              reject('invalid_state','Native guard continuation disappeared');
+            updateNativePlayCallback(s,head,()=>{head.guardUseId=use.id;});
+            sealSuspendedNativePlayCallbacks(s);return;
+          }
+        }
+      }
+      updateNativePlayCallback(s,q,()=>{q.guardChecked=true;});
+    }
+    const e=pair[q.cursor%2]!,guard=q.guardProtection;
+    updateNativePlayCallback(s,q,()=>{
+      if(!e.id)e.id=nextId(s,e.type==='on_use_declared'?'declare':'play');q.cursor++;
+      if(q.cursor%2===0){q.guardChecked=false;delete q.guardProtection;}
+    });
+    if(!q.guardEligible&&e.type==='on_card_played'){
+      recordFrankFormalPlayReceipt(s,e);recordEventPoolLossPlayReceipt(s,e);
+    }
+    if(dark)appendProcessedKey(runtime(s).processedEvents,e.id);
+    else processEvent(s,guard?{...e,curseGuardPlayProtection:guard}:e);
+    const fresh=runtime(s),queue=fresh.pendingCurseGuardPlayQueue;
+    const index=queue?.findIndex(x=>!Array.isArray(x)&&x.batch.id===q.batch.id)??-1;
+    const current=index>=0?queue![index]:undefined;
+    if(!current||Array.isArray(current))reject('invalid_state','Native play callback frame disappeared');
+    if(current.cursor===current.pairs.length*2){
+      if(current.sealed){
+        delete fresh.usedAbilities[nativePlayMarker(current)];appendProcessedKey(fresh.processedEvents,nativePlayBoundary(current,'completed'));
+      }
+      queue!.splice(index,1);
+      if(!queue!.length)delete fresh.pendingCurseGuardPlayQueue;
+    }
+  }
+}
 // All public offers and submitted commands cross this boundary, including
 // native actions that never enter canActivate. New command kinds must opt in
 // or explicitly identify themselves as non-activation commands.
@@ -26641,7 +26832,7 @@ export function advanceAbilityPhase(
   boundary?: 'advance_entry' | 'action_reveal_entry' | 'action_reveal_settle' | 'round_start_entry' | 'round_start_settle',
 ): void {
   const r = runtime(s);
-  if (r.pendingDecision || r.responseWindows.length || r.hostRequests.length || r.pendingAfterPlayBatches?.length || battleDrawnPhaseWindow(s) || sionMoonRestartPlan(s)) reject('pending_resolution', 'Resolve the current decision before advancing');
+  if (r.pendingDecision || r.responseWindows.length || r.hostRequests.length || r.pendingAfterPlayBatches?.length || r.pendingCurseGuardPlayQueue?.length || battleDrawnPhaseWindow(s) || sionMoonRestartPlan(s)) reject('pending_resolution', 'Resolve the current decision before advancing');
   if (!Number.isInteger(round) || round < s.round.roundNumber) reject('invalid_round', 'Round cannot move backwards');
   // Only the real session handoff can enter action before its hidden event reveal.
   // Do not run phase effects until that reveal and its response have settled.
@@ -30460,14 +30651,15 @@ function playBatch(s: GameState, playerId: string, choices: BabylonPlay[], quota
   // Future approved after-card-batch-played capabilities use this same tail.
   const actualBatchMana=actualOwnBatchPayment+(amakusaShare?1:0)+akihaShare.length+
     sharedReceipts.reduce((total,row)=>total+row.amount,0);
-  const afterBatch:PendingAfterPlayBatch|undefined=playedCards.length>0&&s.cards.some(source=>source.controllerPlayerId===playerId&&
-    definition(s,source.instanceId)?.abilities.some(a=>a.activation.trigger==='after_card_batch_played')) ? {
+  const committedBatch:PendingAfterPlayBatch={
     id:'after-card-batch-'+Math.max(...playedCards.map(c=>runtime(s).cardState[c.instanceId]!.playedAtSequence!)),round:s.round.roundNumber,actorId:playerId,
     actualOwnPaidMana:actualOwnBatchPayment,actualBatchPaidMana:actualBatchMana,
     attackFactStart:burnBatchStart,attackFactEnd:runtime(s).attackPlayFacts?.length??0,
     playedCards:playedCards.map(c=>({...c,definitionId:card(s,c.instanceId).definitionId,
       playedAtSequence:runtime(s).cardState[c.instanceId]!.playedAtSequence!,paidManaOnPlay:paidManaByCard.get(c.instanceId)!})),
-  } : undefined;
+  };
+  const afterBatch=playedCards.length>0&&s.cards.some(source=>source.controllerPlayerId===playerId&&
+    definition(s,source.instanceId)?.abilities.some(a=>a.activation.trigger==='after_card_batch_played'))?committedBatch:undefined;
   const faceUp=choices.filter(c=>!c.faceDown);
   const guardRows=choices.filter(c=>!c.faceDown || guardSkillCardType(definition(s,c.cardInstanceId)?.cardType));
   const hasGuardOpportunity=(quota==='regular' || allowGuardedEffectPlay) && guardRows.length>0 && guardRows.length<=2 &&
@@ -30480,24 +30672,17 @@ function playBatch(s: GameState, playerId: string, choices: BabylonPlay[], quota
     guardRows.some(c=>c.faceDown || directGuardablePlayAbilityIds(s,c.cardInstanceId).length);
   for (const played of faceUp) recordCopyableSkillUse(s,playerId,played.cardInstanceId,
     captureCopyableSkillUse(s,playerId,played.cardInstanceId));
-  if (hasGuardOpportunity) {
+  const callbackRows=hasGuardOpportunity?guardRows:faceUp;
+  if(callbackRows.length){
+    const frame:PendingNativePlayCallbacks={version:2,batch:committedBatch,cursor:0,guardEligible:hasGuardOpportunity,guardChecked:false,
+      pairs:callbackRows.map(c=>[
+        {id:hasGuardOpportunity?nextId(s,'declare'):'',type:'on_use_declared',playerId,sourceCardId:c.cardInstanceId,playedCards},
+        {id:hasGuardOpportunity?nextId(s,'play'):'',type:'on_card_played',playerId,sourceCardId:c.cardInstanceId,playedCards},
+      ])};
     const r=runtime(s);
-    if (r.pendingCurseGuardPlayQueue) reject('resolution_failed','Another guarded play batch is pending');
-    r.pendingCurseGuardPlayQueue=guardRows.map(c=>[
-      {id:nextId(s,'declare'),type:'on_use_declared',playerId,sourceCardId:c.cardInstanceId,playedCards},
-      {id:nextId(s,'play'),type:'on_card_played',playerId,sourceCardId:c.cardInstanceId,playedCards},
-    ]);
-    for(const pair of r.pendingCurseGuardPlayQueue){
-      recordFrankFormalPlayReceipt(s,pair[1]!);
-      recordEventPoolLossPlayReceipt(s,pair[1]!);
-    }
-    drainCurseGuardPlayQueue(s);
-  } else for (const c of faceUp) {
-    processEvent(s, { id: nextId(s, 'declare'), type: 'on_use_declared', playerId, sourceCardId: c.cardInstanceId, playedCards });
-    const playEvent:AbilityEvent={ id: nextId(s, 'play'), type: 'on_card_played', playerId, sourceCardId: c.cardInstanceId, playedCards };
-    recordFrankFormalPlayReceipt(s,playEvent);
-    recordEventPoolLossPlayReceipt(s,playEvent);
-    processEvent(s,playEvent);
+    (r.pendingCurseGuardPlayQueue??=[]).unshift(frame);
+    if(hasGuardOpportunity)for(const pair of frame.pairs){recordFrankFormalPlayReceipt(s,pair[1]);recordEventPoolLossPlayReceipt(s,pair[1]);}
+    drainCurseGuardPlayQueue(s,frame.batch.id);
   }
   if(afterBatch) {
     const r=runtime(s);

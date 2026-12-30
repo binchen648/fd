@@ -155,6 +155,17 @@ export interface PendingAfterPlayBatch {
   attackFactStart:number; attackFactEnd:number;
   playedCards:Array<{instanceId:string;controllerId:PlayerId;cardType:string;faceDown:boolean;definitionId:string;playedAtSequence:number;paidManaOnPlay:number}>;
 }
+/** V2 uses the existing guarded-play queue for actual batch callbacks. An
+ * unexecuted ordinary template has no event ID until its turn to execute;
+ * only a genuinely interrupted frame is sealed and persisted. */
+export interface PendingNativePlayCallbacks {
+  version:2;
+  /** Old admitted pairs never invent a missing historical payment receipt. */
+  batch:PendingAfterPlayBatch|{kind:'legacy_pair';id:string;round:number;actorId:PlayerId};
+  pairs:[AbilityEvent,AbilityEvent][];
+  cursor:number; guardEligible:boolean; guardChecked:boolean; sealed?:true;
+  guardUseId?:string; guardProtection?:NonNullable<AbilityEvent["curseGuardPlayProtection"]>;
+}
 export interface TriggeredAbility { cardInstanceId: string; abilityId: string; controllerId: PlayerId }
 export interface UniqueTriggerGroup { groupId: string; policy: 'only_one_effect_may_activate_per_window' }
 export interface ResponseWindow {
@@ -682,7 +693,7 @@ export interface AbilityRuntime {
   roundPrivatePlayerBindings?: Array<{ key: string; sourceCardId: string; controllerId: string; targetId: string; round: number }>;
   /** Private final-scoring physical card membership for post-battle selections. */
   battleBasicCardFacts?: Record<string, { round: number; battlefieldId: string; byPlayer: Record<PlayerId, string[]> }>;
-  pendingCurseGuardPlayQueue?: [AbilityEvent,AbilityEvent][];
+  pendingCurseGuardPlayQueue?: ([AbilityEvent,AbilityEvent] | PendingNativePlayCallbacks)[];
   pendingAfterPlayBatches?: PendingAfterPlayBatch[];
   pendingCurseGuardParent?: { round:number; context:EffectContext; playIndex:number };
   pendingCurseGuardResume?: { context: EffectContext; transaction: PendingSkillUseProtection };
