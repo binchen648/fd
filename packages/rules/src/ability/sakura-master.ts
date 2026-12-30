@@ -119,7 +119,7 @@ function authenticatedCorrosionTransfers(s:GameState):SafeEvent[]|undefined {
       grants.length!==1||grant!.playerId!==owner||grant!.sourceCardId!==host.generatedBy||grant!.abilityId!=='sc-shakespeare-2.role-reversal'||
       grant!.toZone!=='skill'||grant!.movedCount!==1||r.events.indexOf(grant!)>=r.events.indexOf(e)||
       r.abilityUsage[sakuraCorrosionUseKey(host.instanceId)]!==round||!card||card.definitionId!==e.details.definitionId||
-      !isRedSkillCard(def)||typeof def.ownerId!=='string'||r.pack.characters?.[def.ownerId]?.kind!=='servant'||!['skill','attack_area','field','hand','deck','discard','looked_cards'].includes(e.fromZone??'')||e.toZone!=='skill')return;
+      !isRedSkillCard(def)||!('ownerId' in def)||typeof def.ownerId!=='string'||r.pack.characters?.[def.ownerId]?.kind!=='servant'||!['skill','attack_area','field','hand','deck','discard','looked_cards'].includes(e.fromZone??'')||e.toZone!=='skill')return;
     const group=groups.get(host.instanceId)??[];group.push(e);groups.set(host.instanceId,group);
     const chain=chains.get(card.instanceId)??[];chain.push(e);chains.set(card.instanceId,chain);
   }
