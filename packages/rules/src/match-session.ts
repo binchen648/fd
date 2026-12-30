@@ -1,3 +1,4 @@
+import {KIREI_INTEL_RECEIPT,validKireiIntel} from './ability/kirei-role';
 import { recordTwelveLaborsAttackRetention, recordTwelveLaborsAttackExit } from './ability/attack-entry-facts';
 import { recordTwelveLaborsZoneLifecycle } from './ability/twelve-labors';
 import { ROMULUS_DISARM, ROMULUS_ROME, validRomulusStatusRow, validRomulusLedger } from './ability/romulus-state';
@@ -2121,7 +2122,7 @@ function isRestoreGameState(value: unknown, packKind: MatchSessionRestorePackKin
   }
   if (!validBeastCustodyForRestore(value as unknown as GameState)) return false;
   if (!validAngraVergState(value as unknown as GameState) || !validBattleLoserSetAsideSkills(value as unknown as GameState)) return false;
-  if (!validAkashaBaseState(value as unknown as GameState) || !validEffectDefeatState(value as unknown as GameState) || !validParticipantDisputeState(value as unknown as GameState) || !validRocheSacrificeState(value as unknown as GameState) || (value as unknown as GameState).cards.some(c=>c.definitionId===ROCHE_ASCENSION&&validatedParticipantDefeatAssignmentHistory(value as unknown as GameState,c.ownerPlayerId,ROCHE_BETRAYAL,ROCHE_DISPUTE_ABILITY)!==false) || !validTemporaryAttackState(value as unknown as GameState) ||
+  if (!validKireiIntel(value as unknown as GameState) || !validAkashaBaseState(value as unknown as GameState) || !validEffectDefeatState(value as unknown as GameState) || !validParticipantDisputeState(value as unknown as GameState) || !validRocheSacrificeState(value as unknown as GameState) || (value as unknown as GameState).cards.some(c=>c.definitionId===ROCHE_ASCENSION&&validatedParticipantDefeatAssignmentHistory(value as unknown as GameState,c.ownerPlayerId,ROCHE_BETRAYAL,ROCHE_DISPUTE_ABILITY)!==false) || !validTemporaryAttackState(value as unknown as GameState) ||
       !validLogicalDayCycleState(value as unknown as GameState)) return false;
   if (!validateMorganIdealRemovalHistory(value as unknown as GameState)) return false;
   if (!validateMorganAvalonHistory(value as unknown as GameState)) return false;
@@ -6414,7 +6415,7 @@ export class MatchSession {
   }
 
   private withoutPrivateVisualReceipts(events: SafeEvent[]): SafeEvent[] {
-    return events.filter(e => e.type !== PUBLIC_BOARD_CHANGE && e.type !== EVENT_POOL_LOSS_PLAY_RECEIPT && e.type !== ROCHE_ASCENSION_COMMITTED && e.type !== DISPUTE_OPEN && e.type !== DISPUTE_DONE && e.type !== DISPUTE_PARENT_MOVE && !(e.type==='ability_cost_paid'&&e.triggerEventId?.startsWith('participant-dispute-')) && e.type !== PARTICIPANT_DEFEAT_AUTHORIZED && e.type !== PARTICIPANT_DEFEAT_ASSIGNED && e.type !== PARTICIPANT_DEFEAT_EPOCH_CLOSED && e.type !== DRAW_BONUS_FACT && e.type !== DRAW_CALLBACK_FACT && e.type !== HAORI_DRAW_STARTED && e.type !== 'visual_deck_draw_committed' &&
+    return events.filter(e => e.type !== KIREI_INTEL_RECEIPT && e.type !== PUBLIC_BOARD_CHANGE && e.type !== EVENT_POOL_LOSS_PLAY_RECEIPT && e.type !== ROCHE_ASCENSION_COMMITTED && e.type !== DISPUTE_OPEN && e.type !== DISPUTE_DONE && e.type !== DISPUTE_PARENT_MOVE && !(e.type==='ability_cost_paid'&&e.triggerEventId?.startsWith('participant-dispute-')) && e.type !== PARTICIPANT_DEFEAT_AUTHORIZED && e.type !== PARTICIPANT_DEFEAT_ASSIGNED && e.type !== PARTICIPANT_DEFEAT_EPOCH_CLOSED && e.type !== DRAW_BONUS_FACT && e.type !== DRAW_CALLBACK_FACT && e.type !== HAORI_DRAW_STARTED && e.type !== 'visual_deck_draw_committed' &&
       e.type !== 'visual_side_deck_draw_committed' && e.type !== 'visual_discard_return_committed' &&
       e.type !== 'visual_card_transition_committed' && e.type !== 'master_ascension_used' &&
       e.type !== 'opponent_skill_turned_face_down' && e.type !== 'opponent_category_banned' &&
@@ -6950,7 +6951,7 @@ export class MatchSession {
             ? event : this.historicalEventBack(event));
       } else {
         payload.events = payload.events.filter((event: Record<string, unknown>) =>
-          event.type!=='ruler_seal_transferred' && event.type!=='bound_opponent_round_rule_applied' &&
+          event.type!==KIREI_INTEL_RECEIPT && event.type!=='ruler_seal_transferred' && event.type!=='bound_opponent_round_rule_applied' &&
           (typeof event.visibility !== 'string' || event.visibility === viewerId));
       }
     }

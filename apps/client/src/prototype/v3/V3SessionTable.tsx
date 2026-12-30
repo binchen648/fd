@@ -4677,6 +4677,11 @@ function V3SessionTableInner({
                   )}
                 </div>
 
+                {fixture.knownServantClassByPlayer?.[intelPlayer.id] && (
+                  <div style={{ fontSize: 12, color: '#c4b5fd' }}>
+                    管理者私有情报：{formatServantTraitsZh(fixture.knownServantClassByPlayer[intelPlayer.id]!.className)}（首次获知于第{fixture.knownServantClassByPlayer[intelPlayer.id]!.firstKnownRound}回合，非当前职阶）
+                  </div>
+                )}
                 {canSeeServantName && intelPlayer.servantStartingDeck && intelPlayer.servantStartingDeck.length > 0 && (
                   <div>
                     <div style={{ fontSize: 12, fontWeight: 700, color: '#86efac', marginBottom: 6 }}>

@@ -1,3 +1,4 @@
+import {KIREI_ASCENSION,KIREI_ASCENSION_DEFEAT,KIREI_DEFEAT_COMMITTED,isHistoricalKireiAscension,isKireiSupervisorDefeat} from './kirei-role';
 import {validParticipantEffectDefeatState} from './participant-defeat-history';
 export {validParticipantEffectDefeatState,validatedParticipantDefeatAssignmentHistory,appendParticipantEffectDefeat,closeParticipantEffectDefeatEpoch,closeParticipantEffectDefeatAfterNativeRestart,hasUnsupportedParticipantRestart,PARTICIPANT_DEFEAT_AUTHORIZED,PARTICIPANT_DEFEAT_ASSIGNED,PARTICIPANT_DEFEAT_EPOCH_CLOSED,type ParticipantEffectDefeat} from './participant-defeat-history';
 import { isShutenDeckFraction } from './shuten-deck-fraction-contract';
@@ -186,6 +187,12 @@ export function validEffectDefeatState(state: GameState): boolean {
         runtime?.events.some(ev=>ev.type===VOID_DEFEAT_COMMITTED&&ev.playerId===fact.controllerId&&ev.sourceCardId===source.instanceId&&
           ev.abilityId===VOID_DEFEAT&&ev.battlefieldId===fact.battlefieldId&&ev.details?.round===String(fact.round)&&
           ev.details.targetIds===JSON.stringify(fact.targetPlayerIds))) ||
+      (fact.abilityId===KIREI_ASCENSION_DEFEAT&&fact.sourceDefinitionId===KIREI_ASCENSION&&source?.definitionId===KIREI_ASCENSION&&
+        isHistoricalKireiAscension(state,fact.controllerId,source)&&isKireiSupervisorDefeat(producer)&&
+        doHasProcessedEvent(runtime?.processedEvents,settledDefeatWitness(fact))&&fact.targetPlayerIds.length===1&&fact.targetPlayerIds[0]!==fact.controllerId&&
+        runtime?.events.some(ev=>ev.type===KIREI_DEFEAT_COMMITTED&&ev.playerId===fact.controllerId&&ev.controllerId===fact.controllerId&&
+          ev.sourceCardId===fact.sourceCardId&&ev.abilityId===KIREI_ASCENSION_DEFEAT&&ev.battlefieldId===fact.battlefieldId&&
+          ev.details?.round===String(fact.round)&&ev.details?.targetId===fact.targetPlayerIds[0])) ||
       containsDefeatEffect([...producer.effects, ...producer.creates]) ||
       isAcceptedOpponentManaOverflowDefeatAbility(producer) || isAcceptedDefeatAllEngagedOpponentsAbility(producer) ||
       (fact.abilityId===ALICE_SACRIFICE&&fact.sourceDefinitionId===ALICE_ASCENSION&&

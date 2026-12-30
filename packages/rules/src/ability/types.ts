@@ -1082,6 +1082,7 @@ export interface AbilityPlayerView {
     name: string; cost?: number; basePower?: number; attributes: string[]; basic: boolean; printedText?: string }; requiredAdditionalPlay?: boolean; playLifecycle?: CardPlayLifecycleState; exhaustedReasonZh?: string; abilityUsageStates?: Array<{ abilityId: string; state: AbilityUsageLifecycleState }>; ownerKnownExposure?: 'none' | 'public_revealed' | 'rule_authorized_peek_notice'; tokens?: ProjectedToken[]; residual?: ProjectedResidualMeta; removedForCounterKey?: string; trainingCover?: { coveredInstanceId: string; experience: number; trainingRewardCount: number; nextRewardAt?: number; trainingSummary: string; preparationAbilityId?: string } }[];
   stagedAttacks?: { playerId: PlayerId; cards: Array<PlayCardAction & { slotKind?: 'ordinary' | 'additional' }> }[];
   abilityStates?: ProjectedAbilityState[];
+  knownServantClassByPlayer?: Record<PlayerId,{className:string;firstKnownRound:number}>;
   exposedIntelByPlayer?: Record<PlayerId, ProjectedExposedCardEntry[]>;
   battlePowerBreakdownsByPlayer?: Record<PlayerId, BattlePowerBreakdownProjection>;
   derivedReferenceCards?: DerivedReferenceCardView[];

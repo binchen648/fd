@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { MatchRoomProjection } from '@fd/rules/match-room';
+import { createMatchRoom, type MatchRoomProjection } from '@fd/rules/match-room';
 import {
   LocalRoomRuntime,
   MAX_CONSECUTIVE_AI_NOOPS,
@@ -393,20 +393,14 @@ describe('LocalRoomSession (offline 1+6 AI, privacy, save/resume, zero network)'
   });
 
   it('advances past round_end (settle_round -> start_round) without tripping duplicateAct', () => {
-    const runtime = LocalRoomRuntime.create({
-      roomId: 'FD-LOCAL-ROUND-END',
-      roomName: '回合结束推进测试',
-      seed: 20260904,
-      hostClientId: 'local-host',
-      hostName: '测试御主',
-    });
-
-    runtime.dispatch({ type: 'client:start_draft', masterChoiceCount: 3, servantChoiceCount: 4 });
-    const draft1 = runtime.getProjection().draft?.myDraft;
-    runtime.dispatch({ type: 'client:draft_pick_master', masterId: draft1!.masterChoices[0]! });
-    const draft2 = runtime.getProjection().draft?.myDraft;
-    runtime.dispatch({ type: 'client:draft_pick_servant', servantId: draft2!.servantChoices[0]! });
-
+    // Exact previously successful seat-ordered roster (base 45affaab, seed 20260904).
+    // This bounded round-end unit does not exercise draft catalogue selection.
+    const fixedRoom=createMatchRoom({roomId:'FD-LOCAL-ROUND-END',hostClientId:'local-host',hostName:'Local host',seed:20260904,
+      emptySeats:true,manualAiSteps:true,offlineReplaySnapshots:'none',preserveRosterOrder:true,randomizeInitialSeats:false,
+      startingMasterIds:['master.kiritsugu','master.waver','master.zouken','master.jinako','master.fiore','master.iliya','master.dan'],
+      startingServantIds:['servant.ibaraki','servant.stheno','servant.benkei','servant.ryouma','servant.chiron','servant.amor','servant.siegfried']},'local_offline');
+    fixedRoom.selectSeat('local-host',4);fixedRoom.manageBotSeat('local-host','fill_all');fixedRoom.startMatch('local-host');
+    const runtime=LocalRoomRuntime.restore(fixedRoom.serializeRoom(false));
     finishLocalRuntimeOpening(runtime);
     const room = (runtime as unknown as { room: { session: { state: { round: { activePhase: string; roundNumber: number } } } } }).room;
     room.session.state.round.activePhase = 'round_end';
@@ -423,6 +417,63 @@ describe('LocalRoomSession (offline 1+6 AI, privacy, save/resume, zero network)'
     expect(startOutcome.projection.match?.round).toBe(2);
   });
 
+  it('finishes the real Roche deferred refill before crossing round end, including signed local AI recovery', () => {
+    // Exact real failure roster from the admitted catalogue, frozen in actual seat order.
+    const fixedRoom=createMatchRoom({roomId:'FD-LOCAL-ROCHE-ROUND-END',hostClientId:'local-host',hostName:'Local host',seed:20260904,
+      emptySeats:true,manualAiSteps:true,offlineReplaySnapshots:'none',preserveRosterOrder:true,randomizeInitialSeats:false,
+      startingMasterIds:['master.roche','master.sion','master.fujino','master.caules','master.chaos','master.zouken','master.amakusa'],
+      startingServantIds:['servant.ibaraki','servant.stheno','servant.benkei','servant.ryouma','servant.chiron','servant.amor','servant.siegfried']},'local_offline');
+    fixedRoom.selectSeat('local-host',4);fixedRoom.manageBotSeat('local-host','fill_all');fixedRoom.startMatch('local-host');
+    let runtime=LocalRoomRuntime.restore(fixedRoom.serializeRoom(false));
+    finishLocalRuntimeOpening(runtime);
+    const state=()=>((runtime as unknown as {room:typeof fixedRoom}).room.session!.state);
+    const owner=state().players.find(p=>p.masterCardId==='master.roche')!.id;
+    const facts=()=>state().abilityRuntime!.events.filter(e=>e.playerId===owner&&e.type.startsWith('deferred_ordinary_refill'));
+    expect(facts().map(e=>e.type)).toEqual(['deferred_ordinary_refill_skip']);
+    expect(state().cards.filter(c=>c.ownerPlayerId===owner&&c.zone==='hand')).toHaveLength(0);
+    let restored=false, steps=0;
+    let p=runtime.getProjection();
+    while(steps<300){
+      const completed=facts().filter(e=>e.roundNumber===1&&e.type==='deferred_ordinary_refill_complete');
+      if(!restored&&completed.length){
+        expect(state().round.activePhase).toBe('action');
+        expect(facts().filter(e=>e.roundNumber===1).map(e=>e.type)).toEqual(['deferred_ordinary_refill_skip','deferred_ordinary_refill_start','deferred_ordinary_refill_complete']);
+        expect(completed).toHaveLength(1);expect(completed[0]!.details?.finalHand).toBe('3');
+        const prior=structuredClone(facts());
+        runtime=LocalRoomRuntime.restore(runtime.exportSnapshot());
+        expect(facts()).toEqual(prior);restored=true;
+        p=runtime.getProjection();
+      }
+      if(p.match!.round===2&&facts().some(e=>e.roundNumber===2&&e.type==='deferred_ordinary_refill_skip')){
+        expect(restored).toBe(true);
+        expect(facts().filter(e=>e.roundNumber===1&&e.type==='deferred_ordinary_refill_complete')).toHaveLength(1);
+        expect(facts().filter(e=>e.roundNumber===2).map(e=>e.type)).toEqual(['deferred_ordinary_refill_skip']);
+        return;
+      }
+      // The real offline runtime batch still advances each AI decision and checks
+      // duplicate state/error, stopping at phase, round, and visible-play boundaries.
+      const step=runtime.stepAiBatch({maxSteps:Math.min(32,300-steps),budgetMs:1000});
+      expect(step.steps).toBeGreaterThan(0);
+      steps+=step.steps;
+      expect(step.error,`round ${p.match!.round} ${p.match!.phase}`).toBe(false);
+      expect(step.circuitBroken).toBe(false);
+      p=step.projection;
+      if(step.acted&&!step.stopped)continue;
+      expect(step.stopped).toBe(true);
+      expect(step.actionType).toBeUndefined(); // only a genuine human pause, not duplicateAct
+      const q=p,actions=q.match!.view.legalActions;
+      const picked=actions.find(a=>a.type==='choose_target')??actions.find(a=>a.type==='decline_this_window')??actions.find(a=>a.type==='deploy_player')??actions.find(a=>a.type==='skip_normal_move')??actions.find(a=>a.type==='confirm_staged_attack')??actions.find(a=>a.type==='complete_empty_regular_play')??actions.find(a=>a.type==='stage_attack_card'&&!a.faceDown)??actions.find(a=>a.type==='stage_attack_card');
+      const revision=q.match!.view.revision;
+      const command=picked?.type==='choose_target'?{type:'choose_target' as const,decisionId:picked.decisionId,selectedIds:picked.candidates.slice(0,picked.min)}:picked;
+      const result=command?runtime.dispatch({type:'client:dispatch_command',expectedRevision:revision,command}):
+        runtime.dispatch({type:'client:end_turn',expectedRevision:revision});
+      expect(result.kind).toBe('projection');
+      if(result.kind!=='projection')throw new Error('Expected legal human projection');
+      p=result.projection;
+      expect(p.match!.view.revision).toBeGreaterThan(revision);
+    }
+    throw new Error('Roche legal local round did not reach round two');
+  }, 10000);
   function autosaveHarness(outcomes: Array<{ phase?: string; round?: number; acted?: boolean; stopped?: boolean }>) {
     const { backend } = createMemoryBackend();
     const saveStore = new LocalRoomSaveStore(backend);

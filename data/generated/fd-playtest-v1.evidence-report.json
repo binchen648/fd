@@ -2,7 +2,7 @@
   "schemaVersion": "fd-playtest-evidence-report-v1",
   "packId": "fd-playtest-v1",
   "summary": {
-    "masters": 43,
+    "masters": 44,
     "servants": 109,
     "events": 80,
     "blockingIssues": 0
@@ -3381,6 +3381,83 @@
       "issueCodes": [
         "SOURCE_ASSET_UNVERIFIED"
       ]
+    },
+    {
+      "entityId": "master.kirei",
+      "displayName": "言峰绮礼",
+      "entityKind": "master",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/言峰绮礼.htm",
+      "imagePath": "apps/client/public/assets/fd/real/chm-used/masters/master-kirei/00.png",
+      "imageIndex": 0,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "master.kirei.command-spell",
+      "displayName": "令咒",
+      "entityKind": "command_spell",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/言峰绮礼.htm",
+      "imagePath": "apps/client/public/assets/fd/real/chm-used/masters/master-kirei/04.png",
+      "imageIndex": 4,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "master.kirei.overview",
+      "displayName": "言峰绮礼",
+      "entityKind": "master_overview",
+      "capabilityStatus": "FULL",
+      "htmPath": "chm-extract/言峰绮礼.htm",
+      "imagePath": "apps/client/public/assets/fd/real/chm-used/masters/master-kirei/00.png",
+      "imageIndex": 0,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "master.kirei.skill.ascension",
+      "displayName": "恶的庇护者",
+      "entityKind": "master_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/言峰绮礼.htm",
+      "imagePath": "apps/client/public/assets/fd/real/chm-used/masters/master-kirei/04.png",
+      "imageIndex": 5,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "master.kirei.skill.executor",
+      "displayName": "执行者",
+      "entityKind": "master_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/言峰绮礼.htm",
+      "imagePath": "apps/client/public/assets/fd/real/chm-used/masters/master-kirei/03.png",
+      "imageIndex": 3,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "master.kirei.skill.s1",
+      "displayName": "两幅面孔",
+      "entityKind": "master_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/言峰绮礼.htm",
+      "imagePath": "apps/client/public/assets/fd/real/chm-used/masters/master-kirei/01.png",
+      "imageIndex": 1,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "master.kirei.skill.supervisor",
+      "displayName": "监督者",
+      "entityKind": "master_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/言峰绮礼.htm",
+      "imagePath": "apps/client/public/assets/fd/real/chm-used/masters/master-kirei/02.png",
+      "imageIndex": 2,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
     },
     {
       "entityId": "master.kiritsugu",
