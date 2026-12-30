@@ -28,6 +28,7 @@ import { JINAKO_POWER, JINAKO_POWER_SOURCE,JINAKO_DEPARTURE,jinakoCommittedWorks
 import { TOKIOMI_FIRE, TOKIOMI_CREST_ABILITY, TOKIOMI_BURN_KEY, isTokiomiBurnCandidate, validTokiomiBurnAbility, isTokiomiFireProvision, isTokiomiBurnAward } from './tokiomi-burn-contracts';
 import { trustedTokiomiFireProvision, isNativeTokiomiFire, liveTokiomiCrest, tokiomiBurnCount, tokiomiOwner, BURN_APPLIED, BURN_REMOVED, BURN_PAYMENT, BURN_REMOVE, recordTokiomiBurnBatch, drainTokiomiBurn, isTokiomiBurnRemovalDecision, expectedTokiomiBurnDecision, liveTokiomiBurnOptions, submitTokiomiBurnRemoval, validTokiomiBurnForRestore, type BurnPrice } from './tokiomi-burn';
 import { restartBoundaries } from './round-restart-provenance';
+import { currentNativeAttemptEventAllowed, hasNativeRoundAttemptMarker, isCurrentNativeRoundAttemptEvent, nativeDeploymentKeyNamesActor, recordNativeRoundAttemptDispatch, setNativeRoundAttemptMarker, validNativeRoundAttemptStateForRestore } from './round-attempt-event';
 import {canChooseCielAdditionalCremation,isCielAdditionalCremationChoice,validCielCremationStagingForRestore} from './ciel-cremation-mode';
 import {validCielDoctrineRestore} from './ciel-doctrine';
 import { CIEL_SOUL_CRUSH, CIEL_GRANTED_SOUL_CRUSH, SOUL_CRUSH_EFFECT, isAcceptedCielSoulCrush, isGrantedCielSoulCrush, grantedCielSoulCrushAbility } from './ciel-soul-crush';
@@ -1344,7 +1345,7 @@ export function selectorPlayerIds(s: GameState, ctx: EffectContext, selector: st
           e.locationId === controller.locationId) return [];
       const moved = e.type === 'after_controller_enters_location' && e.locationChanged === true;
       const deployed = e.type === 'after_player_deployed_to_location' &&
-        e.id === 'deploy-location:' + s.round.roundNumber + ':' + e.playerId;
+        isCurrentNativeRoundAttemptEvent(s,e.id,'deploy-location',e.playerId);
       const destination = getLocationById(s.map, s.locationConfig, e.locationId as LocationId);
       const entrant = s.players.find(p => p.id === e.playerId && p.status === 'active' && p.locationId === e.locationId);
       return (moved || deployed) && entrant && destination && !locationMatchesKind(destination, 'workshop') ? [entrant.id] : [];
@@ -1352,7 +1353,7 @@ export function selectorPlayerIds(s: GameState, ctx: EffectContext, selector: st
     case 'deployment_event_player': {
       const e = ctx.event, entrant = s.players.find(q => q.id === e?.playerId);
       return e?.type === 'after_player_deployed_to_location' && entrant && e.locationId &&
-        entrant.locationId === e.locationId && e.id === 'deploy-location:' + s.round.roundNumber + ':' + entrant.id
+        entrant.locationId === e.locationId && isCurrentNativeRoundAttemptEvent(s,e.id,'deploy-location',entrant.id)
         ? [entrant.id] : [];
     }
     case 'frozen_battle_opponents':
@@ -3232,7 +3233,7 @@ function settleSkillInfections(s: GameState, event: AbilityEvent): void {
   r.pendingSkillInfections = entries.filter(e => e.dueRound >= round);
   const targetId = event.playerId;
   if (event.type !== 'on_controller_action_turn_start' || phase(s) !== 'action' || !targetId ||
-      event.id !== 'action-turn-start:' + round + ':' + targetId ||
+      !isCurrentNativeRoundAttemptEvent(s,event.id,'action-turn-start',targetId) ||
       !s.players.some(p => p.id === targetId && p.seat === s.round.prioritySeat && p.status === 'active')) return;
   for (const e of r.pendingSkillInfections) {
     if (e.dueRound !== round || e.targetPlayerId !== targetId || e.processed) continue;
@@ -7693,7 +7694,7 @@ function canActivate(s: GameState, sourceId: string, a: AuthoringAbility, event?
       return phase(s) === 'advance' && player(s, id).locationId === 'magic_workshop' &&
         event?.type === 'after_player_deployed_to_location' && event.playerId === id &&
         event.locationId === 'magic_workshop' && event.locationChanged === true &&
-        event.id === `deploy-location:${s.round.roundNumber}:${id}`;
+        isCurrentNativeRoundAttemptEvent(s,event.id,'deploy-location',id);
     }
     return !!trustedBattleOutcome(s, event, id, 'win');
   }
@@ -14938,7 +14939,7 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
       if (!isEdisonMassProduction(source, a) || !active(s,source.instanceId) || p.mana < 2 ||
           event?.type !== 'after_player_deployed_to_location' || !entrant || entrant.id === p.id ||
           event.locationId !== 'magic_workshop' || entrant.locationId !== event.locationId ||
-          event.id !== `deploy-location:${s.round.roundNumber}:${entrant.id}`) break;
+          !isCurrentNativeRoundAttemptEvent(s,event.id,'deploy-location',entrant.id)) break;
       const provenance={controllerId:p.id,sourceCardId:source.instanceId,abilityId:a.id};
       if (!isProtectedFromOpponentEffects(s, entrant.id, p.id)) {
         const gain=grantMana(s, entrant.id, 1, { source:'generic' });
@@ -17317,7 +17318,7 @@ function exactNumberMap(left: Record<string, number>, right: Record<string, numb
 
 /** Restore-time semantic/provenance gate for executable deferred AbilityRuntime state. */
 export function isDeferredAbilityRuntimeProvenanceValidForRestore(s: GameState): boolean {
-  if(!validSakuraCorrosionTransfersForRestore(s)||!validEmiyaUbwBuildHistoryForRestore(s))return false;
+  if(!validNativeRoundAttemptStateForRestore(s)||!validSakuraCorrosionTransfersForRestore(s)||!validEmiyaUbwBuildHistoryForRestore(s))return false;
   if (!validTwelveLaborsForRestore(s)) return false;
   if(!validEventPoolLossForRestore(s))return false;
   if(!validJinakoConversionsForRestore(s))return false;
@@ -26122,7 +26123,7 @@ function applyIndiaCycleEvent(s:GameState,event:AbilityEvent):void {
   }
   if(!qualifiesForExpansion(s,st,event))return;
   if(event.type==='after_player_deployed_to_location'
-    ? event.id!=='deploy-location:'+s.round.roundNumber+':'+owner.id && !event.id.startsWith('vlad-deploy-location:'+s.round.roundNumber+':')
+    ? !isCurrentNativeRoundAttemptEvent(s,event.id,'deploy-location',owner.id) && !event.id.startsWith('vlad-deploy-location:'+s.round.roundNumber+':')
     : !s.log.some(l=>l.type==='movement'&&l.payload?.playerId===owner.id&&l.payload?.to===event.locationId&&
       (l.payload?.roundNumber===undefined||l.payload?.roundNumber===s.round.roundNumber)))return;
   if(r.preventEffects)return;
@@ -26193,15 +26194,15 @@ function processEventWithinDispatch(s: GameState, event: AbilityEvent, openingUp
     }
   }
   reconcileBattleWitherVictoryPoints(s);
-  const r = runtime(s); if (doHasProcessedEvent(r.processedEvents, event.id)) return;
+  const r = runtime(s); if (!currentNativeAttemptEventAllowed(s,event)||doHasProcessedEvent(r.processedEvents, event.id)) return;
   if (!event.id) reject('invalid_event', 'Events require stable ids');
   settleNeutralFirstEntryMana(s,event);
   if (r.pack.cards[JAGUAR_FOREST]?.abilities.some(a=>jaguarForestPowerModifier(JAGUAR_FOREST,a)) &&
       event.type==='after_player_deployed_to_location' && event.playerId && event.locationId &&
       s.players.some(p=>p.id===event.playerId && p.locationId===event.locationId) &&
-      (event.id===`deploy-location:${s.round.roundNumber}:${event.playerId}` || event.id.startsWith(`vlad-deploy-location:${s.round.roundNumber}:`))) {
+      (isCurrentNativeRoundAttemptEvent(s,event.id,'deploy-location',event.playerId) || event.id.startsWith(`vlad-deploy-location:${s.round.roundNumber}:`))) {
     const playerId=event.playerId, key=`forest-deployed:${playerId}`;
-    if (r.abilityUsage[key]===1 || someProcessedKeyWithPrefix(r.processedEvents,'deploy-location:',id=>id.endsWith(':'+playerId)))
+    if (r.abilityUsage[key]===1 || someProcessedKeyWithPrefix(r.processedEvents,'deploy-location:',id=>nativeDeploymentKeyNamesActor(id,playerId)))
       r.abilityUsage[`forest-redeployed:${playerId}`]=s.round.roundNumber;
     r.abilityUsage[key]=1;
   }
@@ -26210,6 +26211,7 @@ function processEventWithinDispatch(s: GameState, event: AbilityEvent, openingUp
     settleNativeAfterPlayBatch(s,event);
   }
   appendProcessedKey(r.processedEvents, event.id);
+  recordNativeRoundAttemptDispatch(s,event);
   observeRomulusNativeEntry(s,event);
   if (event.type === 'round_end' && roundEndDispatchInProgress.has(s)) {
     settleShinjiBook(s, event, {
@@ -26902,7 +26904,7 @@ export function processAbilityEvent(s: GameState, event: AbilityEvent): void {
   const canonical=head?.id===event.id;
   if(canonical&&!exactRestoreValue(head,event))return;
   const continuing=canonical&&battleRuntime?.pendingPostScoringCursor?.rootId===event.id;
-  if (doHasProcessedEvent(runtime(s).processedEvents, event.id)&&!continuing) return;
+  if (!currentNativeAttemptEventAllowed(s,event)||doHasProcessedEvent(runtime(s).processedEvents, event.id)&&!continuing) return;
   const copy = cloneGameStateSharingPack(s);
   copyBattlefieldAttackOfferServerAuthority(s, copy);
   copyBattleCloseDrawPlayServerAuthority(s, copy);
@@ -27086,7 +27088,7 @@ export function advanceAbilityPhase(
       if ((reveal?.kind==='event' && reveal.placementIndex!==undefined) ||
           s.eventPlacements.some(p=>p.locationId==='shinto' && p.visibility.scope==='hidden_until_trigger'))
         reject('pending_resolution', 'Reveal the action event before settling phase entry');
-      if (r.abilityUsage['action-reveal-settled'] === round) return;
+      if (hasNativeRoundAttemptMarker(s,'action-reveal-settled')) return;
     }
   }
   const copy = cloneGameStateSharingPack(s);
@@ -27204,7 +27206,7 @@ export function advanceAbilityPhase(
   if (round > s.round.roundNumber) cleanupDefinitionResourceBindingRoundState(copy, round);
   copy.round.activePhase = next; copy.round.roundNumber = round;
   if (boundary === 'advance_entry') copy.round.prioritySeat = orderedRoundPlayers(copy)[0]!.seat;
-  if (boundary === 'action_reveal_settle') runtime(copy).abilityUsage['action-reveal-settled'] = round;
+  if (boundary === 'action_reveal_settle') setNativeRoundAttemptMarker(copy,'action-reveal-settled');
   if (boundary === 'round_start_entry') runtime(copy).abilityUsage['round-start-entered']=round;
   if (boundary === 'round_start_settle') runtime(copy).abilityUsage['round-start-settled']=round;
   if (round > s.round.roundNumber) {

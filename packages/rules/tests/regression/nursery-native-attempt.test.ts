@@ -1,8 +1,9 @@
 import { refreshDerivedCardPlayForbids } from '../../src/ability/color-token';
 import { expect,it } from 'vitest';
 import { createPostOpeningSession, humans, playPair, dispatch } from '../acceptance/seven-roster-test-helpers';
-import { advanceAbilityPhase } from '../../src/ability/interpreter';
+import { advanceAbilityPhase, processAbilityEvent } from '../../src/ability/interpreter';
 import { restoreMatchSession } from '../../src/match-session';
+import { nativeRoundAttemptEventId,isHistoricalNativeRoundAttemptEvent,validNativeRoundAttemptStateForRestore,currentNativeAttemptEventAllowed } from '../../src/ability/round-attempt-event';
 import { drawLostbeltEvent, LOSTBELT_EVENT_IDS } from '../../src/core/alien-lostbelt-event-pile';
 
 const auth={persistenceSecret:'native-nursery-attempt',persistenceScope:'native-nursery-attempt'};
@@ -63,10 +64,30 @@ function nativeRestart(){
  return {session,ownerId:owner!.id,otherId:other!.id};
 }
 it('after a native same-round Nursery restart the actual second ordinary deployment records only the new physical location',()=>{
- const {session,ownerId}=nativeRestart();const s=session.state;
+ const resumed=nativeRestart(),ownerId=resumed.ownerId;
+ const session=resumed.session,s=session.state;
+ expect(s.abilityRuntime!.processedEvents).toContain('deploy-location:2:'+ownerId);
  dispatch(session,ownerId,{type:'deploy_player',locationId:'shinto'});
  expect(s.players.find(p=>p.id===ownerId)!.locationId).toBe('shinto');
  expect(s.abilityRuntime!.deploymentHistoryThisRound?.byPlayer[ownerId]??[]).toEqual(['shinto']);
+ const id=nativeRoundAttemptEventId(s,'deploy-location',ownerId);
+ expect(id).toBe('deploy-location:2:'+ownerId+':nursery-attempt:1');
+ expect(s.abilityRuntime!.processedEvents).toContain(id);
+ const restored=restoreMatchSession(session.serializeSession(),auth),rt=restored.state.abilityRuntime!;
+ expect(rt.deploymentHistoryThisRound?.byPlayer[ownerId]).toEqual(['shinto']);
+ expect(rt.processedEvents).toContain('deploy-location:2:'+ownerId);
+ expect(rt.processedEvents).toContain(id);
+ // An action marker cannot precede the actual current attempt action entry.
+ const early='action-reveal-settled:nursery-attempt:2:1';rt.abilityUsage[early]=2;
+ expect(validNativeRoundAttemptStateForRestore(restored.state)).toBe(false);delete rt.abilityUsage[early];
+ // Never permit a stale old event, a forged attempt, or a wrong actor identity to execute a callback.
+ const revision=rt.revision,history=structuredClone(rt.deploymentHistoryThisRound);
+ expect(currentNativeAttemptEventAllowed(restored.state,{id:nativeRoundAttemptEventId(restored.state,'deploy-location','p2'),type:'after_player_deployed_to_battlefield',playerId:'p2',locationId:'shinto'})).toBe(false);
+ for(const ev of [{id:'deploy-location:2:'+ownerId,actor:ownerId},{id:id.replace(/:1$/,':999'),actor:ownerId},{id,actor:'p2'}]){
+  processAbilityEvent(restored.state,{id:ev.id,type:'after_player_deployed_to_location',playerId:ev.actor,locationId:'shinto',locationChanged:true});
+  expect(restored.state.abilityRuntime!.revision).toBe(revision);
+  expect(restored.state.abilityRuntime!.deploymentHistoryThisRound).toEqual(history);
+ }
 });
 it('the real second action-phase entry after Nursery delivers the new attempt action-start exactly once',()=>{
  const {session,ownerId,otherId}=nativeRestart();const s=session.state;
@@ -74,6 +95,37 @@ it('the real second action-phase entry after Nursery delivers the new attempt ac
  dispatch(session,otherId,{type:'deploy_player',locationId:'shinto'});clearDecisions(session);
  expect(s.round).toMatchObject({roundNumber:2,activePhase:'action'});
  expect(session.logs.filter(e=>e.type==='phase_started'&&e.phase==='action'&&e.round===2)).toHaveLength(2);
- const firstStart=s.abilityRuntime!.processedEvents.filter(id=>id.includes('action-turn-start:2:'+ownerId));
+ const firstStart=s.abilityRuntime!.processedEvents.filter(id=>id.startsWith('action-turn-start:2:'+ownerId));
  expect(new Set(firstStart).size).toBe(2);
+ const raw='action-turn-start:2:'+ownerId,scoped=nativeRoundAttemptEventId(s,'action-turn-start',ownerId);
+ expect(scoped).toBe(raw+':nursery-attempt:1');
+ const boundary=s.abilityRuntime!.events.findIndex(e=>e.type==='round_restarted_from_preparation');
+ expect(isHistoricalNativeRoundAttemptEvent(s,raw,'action-turn-start',ownerId,2,boundary)).toBe(true);
+ expect(isHistoricalNativeRoundAttemptEvent(s,scoped,'action-turn-start',ownerId,2,boundary)).toBe(false);
+ expect(isHistoricalNativeRoundAttemptEvent(s,raw,'action-turn-start',ownerId,2,s.abilityRuntime!.events.length)).toBe(false);
+ expect(isHistoricalNativeRoundAttemptEvent(s,scoped,'action-turn-start',ownerId,2,s.abilityRuntime!.events.length)).toBe(true);
+ const restored=restoreMatchSession(session.serializeSession(),auth),rt=restored.state.abilityRuntime!;
+ expect(rt.processedEvents.filter(id=>id===raw||id===scoped)).toEqual([raw,scoped]);
+ (restored as unknown as {finishActionReveal():void}).finishActionReveal();
+ expect(restored.logs.filter(e=>e.type==='phase_started'&&e.phase==='action'&&e.round===2)).toHaveLength(2);
+ expect(restored.state.abilityRuntime!.processedEvents.filter(id=>id===raw||id===scoped)).toEqual([raw,scoped]);
+ // Signed shape must independently bind all new keys to the real dispatch proof and authenticated restart.
+ const originalKeys=[...rt.processedEvents];
+ for(const variation of ['high','wrong-actor','old-key','missing-proof','duplicate'] as const){
+  const r=restored.state.abilityRuntime!;
+  r.processedEvents=originalKeys.slice();
+  if(variation==='high')r.processedEvents.push(scoped.replace(/:1$/,':999'));
+  if(variation==='wrong-actor')r.processedEvents[r.processedEvents.indexOf(scoped)]=scoped.replace(ownerId,'not-a-seat');
+  if(variation==='old-key')r.processedEvents[r.processedEvents.indexOf(scoped)]=raw;
+  if(variation==='missing-proof')r.processedEvents=r.processedEvents.filter(k=>!(k.startsWith('nursery-attempt-dispatch:')&&k.includes(scoped)));
+  if(variation==='duplicate')r.processedEvents.push(scoped);
+  expect(validNativeRoundAttemptStateForRestore(restored.state),variation).toBe(false);
+  if(variation==='missing-proof')expect(()=>restoreMatchSession(restored.serializeSession(),auth),variation).toThrow();
+ }
+ restored.state.abilityRuntime!.processedEvents=originalKeys;
+ expect(validNativeRoundAttemptStateForRestore(restored.state)).toBe(true);
+ const marker='action-reveal-settled:nursery-attempt:2:1',value=restored.state.abilityRuntime!.abilityUsage[marker];
+ expect(value).toBe(2);delete restored.state.abilityRuntime!.abilityUsage[marker];
+ expect(validNativeRoundAttemptStateForRestore(restored.state)).toBe(false);
+ restored.state.abilityRuntime!.abilityUsage[marker]=value!;
 });
