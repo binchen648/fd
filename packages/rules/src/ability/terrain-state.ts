@@ -6,6 +6,7 @@ import { neutralEventTerrainSlotAdjustment } from './event-rule';
 export type TerrainSlots = Array<string | null>;
 type TerrainStore = {
   terrainAssignments?: Record<string, TerrainSlots>;
+  terrainBonuses?: Array<Record<string, unknown>>;
   terrainStateVersion?: number;
   retainedTerrain?: Record<string,{locationId:string;round:number;value:number}>;
   terrainCompatibility?: { strategy: 'saved-index-only'; historicalIdentityVerified: false };
@@ -13,6 +14,11 @@ type TerrainStore = {
 const peek = (s: GameState) => (s as unknown as { modeState?: TerrainStore }).modeState;
 const store = (s: GameState) => ((s as unknown as { modeState?: TerrainStore }).modeState ??= {});
 
+/** Shared low-level writer. The caller owns source, timing and location
+ * authorization; recording a bonus never occupies a physical terrain slot. */
+export function terrainBonusWriteRows(s:GameState):Array<Record<string,unknown>> {
+  return store(s).terrainBonuses??=[];
+}
 /** A retained base is personal; it never occupies a destination slot. */
 export function retainedTerrainValue(s:GameState,actor:string,location:string):number|undefined {
   const v=peek(s)?.retainedTerrain?.[actor];

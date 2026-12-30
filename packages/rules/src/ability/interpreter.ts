@@ -256,7 +256,7 @@ import { withPhaseReplacement, replacementId, replacementLive, replacementWasUse
 import { isActualLossPowerCandidate, lowerActualLossPower } from './actual-loss-power';
 import { isAcceptedBattlefieldPlacement, legacyNetherworldReturnCondition, NETHERWORLD_RETURN, supportsAnchoredLocationPlacement, supportsBattlefieldPlacement, supportsNetherworldPlacement } from './battlefield-placement';
 import { isExactVpTransferCost } from './exact-vp-transfer';
-import {releaseTerrain,terrainIndexes,occupiedTerrainSlots,terrainSlotsWithPhantoms,normalizeTerrainState,ownedTerrainBase,retainTerrainBase,assignDeploymentTerrain,prepareDeploymentPositionExchange,commitDeploymentPositionExchange} from './terrain-state';
+import {terrainBonusWriteRows,releaseTerrain,terrainIndexes,occupiedTerrainSlots,terrainSlotsWithPhantoms,normalizeTerrainState,ownedTerrainBase,retainTerrainBase,assignDeploymentTerrain,prepareDeploymentPositionExchange,commitDeploymentPositionExchange} from './terrain-state';
 import { deploymentSlots } from './deployment-hooks';
 import {MEDUSA_BELLEROPHON_CARD,MEDUSA_BELLEROPHON_ABILITY,MEDUSA_BELLEROPHON_TARGET,MEDUSA_BELLEROPHON_EFFECT,isMedusaBellerophon} from './loader';
 import { normalizeSquareAccelPlan } from './square-accel-contract';
@@ -11489,9 +11489,7 @@ function installCreatedPowerModifier(s: GameState, ctx: EffectContext, effect: R
   }
   // A2 裁决："获得 N 点地利" = 该地点地利数值 +N（与 multiplier 相乘后再累加）。
   if (modifier.type === 'terrain_bonus') {
-    const store = s as unknown as { modeState?: { terrainBonuses?: Array<Record<string, unknown>> } };
-    store.modeState ??= {};
-    store.modeState.terrainBonuses ??= [];
+    const terrainBonuses=terrainBonusWriteRows(s);
     // A2："于某地点获得 N 点地利" 必须带地点；`location`/`locationId` 均可。
     const locationId = str(modifier.location) || str(modifier.locationId) || str(node(modifier.scope).locationId);
     const src = card(s,ctx.sourceCardId), def = definition(s,ctx.sourceCardId) as ExecutableCardDefinition | undefined;
@@ -11502,7 +11500,7 @@ function installCreatedPowerModifier(s: GameState, ctx: EffectContext, effect: R
       src.zone === 'skill' && !src.generatedBy && src.ownerPlayerId === ctx.controllerId && src.controllerPlayerId === ctx.controllerId &&
       def?.cardType === 'master_skill' && def.ownerId === player(s,ctx.controllerId).masterCardId;
     for (const playerId of subjectPlayerIds(s, { subject }, ctx.controllerId, ctx.sourceCardId)) {
-      store.modeState.terrainBonuses.push({
+      terrainBonuses.push({
         playerId, bonus: Number(modifier.amount ?? modifier.value ?? 0),
         ...(modifier.layer === 'base' ? { layer:'base', ...(nativeDeployment ? {} : {sourceMustRemainActive:true}) } : {}),
         ...(locationId ? { locationId } : {}),
@@ -13143,8 +13141,8 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
     case 'round_current_location_terrain_bonus': {
     if(!isDeploymentCheckedTerrainAbility(a))reject('unsupported','Expected a verified terrain signature');
     if(!canExecuteRoundSkillProfileEffect(s,ctx,a))reject('invalid_source','Terrain requires valid present source and an undeployed battlefield');
-    const store=modeState(s),pid=ctx.controllerId,l=player(s,pid).locationId;
-    (store.terrainBonuses??=[]).push({playerId:pid,bonus:2,layer:'base',locationId:l,sourceCardId:ctx.sourceCardId,abilityId:ctx.abilityId,expiresAtRound:s.round.roundNumber+1,sourceMustRemainActive:true});
+    const pid=ctx.controllerId,l=player(s,pid).locationId;
+    terrainBonusWriteRows(s).push({playerId:pid,bonus:2,layer:'base',locationId:l,sourceCardId:ctx.sourceCardId,abilityId:ctx.abilityId,expiresAtRound:s.round.roundNumber+1,sourceMustRemainActive:true});
     return;
   }
     case SWITCH_ROUND_SKILL_PROFILE_EFFECT: {
