@@ -89,11 +89,15 @@ it('after a native same-round Nursery restart the actual second ordinary deploym
   expect(restored.state.abilityRuntime!.deploymentHistoryThisRound).toEqual(history);
  }
 });
-it('the real second action-phase entry after Nursery delivers the new attempt action-start exactly once',()=>{
+function secondNativeAction(){
  const {session,ownerId,otherId}=nativeRestart();const s=session.state;
  dispatch(session,ownerId,{type:'deploy_player',locationId:'shinto'});
  dispatch(session,otherId,{type:'deploy_player',locationId:'shinto'});clearDecisions(session);
  expect(s.round).toMatchObject({roundNumber:2,activePhase:'action'});
+ return {session,ownerId};
+}
+it('the real second action-phase entry after Nursery delivers the new attempt action-start exactly once',()=>{
+ const {session,ownerId}=secondNativeAction(),s=session.state;
  expect(session.logs.filter(e=>e.type==='phase_started'&&e.phase==='action'&&e.round===2)).toHaveLength(2);
  const firstStart=s.abilityRuntime!.processedEvents.filter(id=>id.startsWith('action-turn-start:2:'+ownerId));
  expect(new Set(firstStart).size).toBe(2);
@@ -109,23 +113,28 @@ it('the real second action-phase entry after Nursery delivers the new attempt ac
  (restored as unknown as {finishActionReveal():void}).finishActionReveal();
  expect(restored.logs.filter(e=>e.type==='phase_started'&&e.phase==='action'&&e.round===2)).toHaveLength(2);
  expect(restored.state.abilityRuntime!.processedEvents.filter(id=>id===raw||id===scoped)).toEqual([raw,scoped]);
+});
+it('a separate genuine second action attempt rejects missing or forged signed dispatch provenance',()=>{
+ const {session,ownerId}=secondNativeAction(),s=session.state,rt=s.abilityRuntime!;
+ const raw='action-turn-start:2:'+ownerId,scoped=nativeRoundAttemptEventId(s,'action-turn-start',ownerId);
+ expect(validNativeRoundAttemptStateForRestore(s)).toBe(true);
  // Signed shape must independently bind all new keys to the real dispatch proof and authenticated restart.
  const originalKeys=[...rt.processedEvents];
  for(const variation of ['high','wrong-actor','old-key','missing-proof','duplicate'] as const){
-  const r=restored.state.abilityRuntime!;
+  const r=session.state.abilityRuntime!;
   r.processedEvents=originalKeys.slice();
   if(variation==='high')r.processedEvents.push(scoped.replace(/:1$/,':999'));
   if(variation==='wrong-actor')r.processedEvents[r.processedEvents.indexOf(scoped)]=scoped.replace(ownerId,'not-a-seat');
   if(variation==='old-key')r.processedEvents[r.processedEvents.indexOf(scoped)]=raw;
   if(variation==='missing-proof')r.processedEvents=r.processedEvents.filter(k=>!(k.startsWith('nursery-attempt-dispatch:')&&k.includes(scoped)));
   if(variation==='duplicate')r.processedEvents.push(scoped);
-  expect(validNativeRoundAttemptStateForRestore(restored.state),variation).toBe(false);
-  if(variation==='missing-proof')expect(()=>restoreMatchSession(restored.serializeSession(),auth),variation).toThrow();
+  expect(validNativeRoundAttemptStateForRestore(session.state),variation).toBe(false);
+  if(variation==='missing-proof')expect(()=>restoreMatchSession(session.serializeSession(),auth),variation).toThrow();
  }
- restored.state.abilityRuntime!.processedEvents=originalKeys;
- expect(validNativeRoundAttemptStateForRestore(restored.state)).toBe(true);
- const marker='action-reveal-settled:nursery-attempt:2:1',value=restored.state.abilityRuntime!.abilityUsage[marker];
- expect(value).toBe(2);delete restored.state.abilityRuntime!.abilityUsage[marker];
- expect(validNativeRoundAttemptStateForRestore(restored.state)).toBe(false);
- restored.state.abilityRuntime!.abilityUsage[marker]=value!;
+ session.state.abilityRuntime!.processedEvents=originalKeys;
+ expect(validNativeRoundAttemptStateForRestore(session.state)).toBe(true);
+ const marker='action-reveal-settled:nursery-attempt:2:1',value=session.state.abilityRuntime!.abilityUsage[marker];
+ expect(value).toBe(2);delete session.state.abilityRuntime!.abilityUsage[marker];
+ expect(validNativeRoundAttemptStateForRestore(session.state)).toBe(false);
+ session.state.abilityRuntime!.abilityUsage[marker]=value!;
 });
