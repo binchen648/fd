@@ -442,10 +442,13 @@ const cheatId='event.moon_holy_grail.cheat_device';
 const UOLGA='master.u-olga-marie';
 
 function nativeNobleGame(zouken=false){
- const session=createPostOpeningSession({...nativeAuth,seed:17,preserveRosterOrder:true,humanPlayerIds:humans,
-  eventPoolId:'event-set.moon_holy_grail',
-  startingMasterIds:zouken?['master.zouken','master.bazett','master.kayneth','master.shinji','master.kiritsugu','master.maiya','master.gatou']:['master.u-olga-marie','master.bazett','master.kayneth','master.shinji','master.kiritsugu','master.maiya','master.gatou'],
-  startingServantIds:zouken?['servant.artoria-alt','servant.drake','servant.achilles','servant.artoriac','servant.ereshkigal','servant.tomoe','servant.kintoki']:['servant.shakespeare','servant.drake','servant.achilles','servant.artoria-alt','servant.ereshkigal','servant.tomoe','servant.kintoki']});
+ const session=zouken
+  ?createPostOpeningSession({persistenceSecret:nativeAuth.persistenceSecret,persistenceScope:nativeAuth.persistenceScope,seed:17,preserveRosterOrder:true,humanPlayerIds:humans,eventPoolId:'event-set.moon_holy_grail',
+   startingMasterIds:['master.zouken','master.bazett','master.kayneth','master.shinji','master.kiritsugu','master.maiya','master.gatou'],
+   startingServantIds:['servant.artoria-alt','servant.drake','servant.achilles','servant.artoriac','servant.ereshkigal','servant.tomoe','servant.kintoki']})
+  :createPostOpeningSession({persistenceSecret:nativeAuth.persistenceSecret,persistenceScope:nativeAuth.persistenceScope,seed:17,preserveRosterOrder:true,humanPlayerIds:humans,eventPoolId:'event-set.moon_holy_grail',
+   startingMasterIds:['master.u-olga-marie','master.bazett','master.kayneth','master.shinji','master.kiritsugu','master.maiya','master.gatou'],
+   startingServantIds:['servant.shakespeare','servant.drake','servant.achilles','servant.artoria-alt','servant.ereshkigal','servant.tomoe','servant.kintoki']});
  const s=session.state,pack=s.abilityRuntime!.pack;
  // Bound only the phase, mana, position, and authoritative situation to the tested round.
  // Keep native roster, source cards and card generation; use physical event moves.
