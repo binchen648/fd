@@ -672,18 +672,35 @@ it('Kitsy Land forbids entering and leaving by movement, but allows deployment a
    (a.type==='stage_attack_card'||a.type==='play_card')&&a.cardInstanceId===id&&!a.faceDown);
  const canStageFaceDown=(sess:MatchSession,id:string)=>sess.getPlayerView(actor).legalActions.some(a=>
    (a.type==='stage_attack_card'||a.type==='play_card')&&a.cardInstanceId===id&&a.faceDown===true);
- expect(canStageFaceUp(session,free.instanceId)).toBe(false);
+ // Kitsy Land tests printed zero, not the actual payment after Inspiration.
+ const printedZero=state.cards.find(c=>c.controllerPlayerId===actor&&['hand','deck','discard'].includes(c.zone)&&
+   pack.cards[c.definitionId]?.cardType==='basic_attack'&&pack.cards[c.definitionId]!.cardFace.cost===0)!;
+ expect(printedZero).toBeDefined();
+ printedZero.zone='hand';
+ printedZero.visibility={scope:'owner_only',ownerPlayerId:actor};
+ expect(canStageFaceUp(session,free.instanceId)).toBe(true);
  expect(canStageFaceDown(session,free.instanceId)).toBe(true);
+ expect(canStageFaceUp(session,printedZero.instanceId)).toBe(false);
+ expect(canStageFaceDown(session,printedZero.instanceId)).toBe(true);
  const saved=restore(session.serializeSession(),{...auth,persistenceScope:scope});
- expect(canStageFaceUp(saved,free.instanceId)).toBe(false);
+ expect(canStageFaceUp(saved,free.instanceId)).toBe(true);
  expect(canStageFaceDown(saved,free.instanceId)).toBe(true);
- const forbidden=session.dispatchPlayerAction(actor,{type:'stage_attack_card',cardInstanceId:free.instanceId});
+ expect(canStageFaceUp(saved,printedZero.instanceId)).toBe(false);
+ expect(canStageFaceDown(saved,printedZero.instanceId)).toBe(true);
+ const forbidden=session.dispatchPlayerAction(actor,{type:'stage_attack_card',cardInstanceId:printedZero.instanceId});
  expect(forbidden.ok).toBe(false);
+ const before=saved.state.players.find(p=>p.id===actor)!.mana;
+ expect(saved.dispatchPlayerAction(actor,{type:'stage_attack_card',cardInstanceId:free.instanceId}).ok).toBe(true);
+ expect(saved.dispatchPlayerAction(actor,{type:'stage_attack_card',cardInstanceId:printedZero.instanceId,faceDown:true}).ok).toBe(true);
+ expect(saved.dispatchPlayerAction(actor,{type:'confirm_staged_attack'}).ok).toBe(true);
+ expect(saved.state.players.find(p=>p.id===actor)!.mana).toBe(before);
+ expect(saved.state.abilityRuntime!.cardState[free.instanceId]).toMatchObject({active:true,faceDown:false,paidManaOnPlay:0});
  const paid=state.cards.find(c=>c.controllerPlayerId===actor&&c.zone==='hand'&&pack.cards[c.definitionId]?.cardType==='basic_attack'&&cardManaCost(state,c.instanceId)>0);
  if(paid)expect(canStageFaceUp(session,paid.instanceId)).toBe(true);
  const live=state.eventPlacements.find(p=>p.eventCardId==='event.witch_on_the_holy_night.kitsy_land')!;
  live.visibility={scope:'hidden_until_trigger'};
  expect(canStageFaceUp(session,free.instanceId)).toBe(true);
+ expect(canStageFaceUp(session,printedZero.instanceId)).toBe(true);
  live.visibility={scope:'public'};
  advanceAbilityPhase(state,'advance',2);
  for(const p of state.players)delete p.locationId;

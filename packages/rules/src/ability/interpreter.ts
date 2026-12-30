@@ -1,3 +1,4 @@
+import { isNonRecursivePrintedAttackPower } from './printed-attack-rank';
 import { SHUTEN_DECK_EFFECT, SHUTEN_SOURCE, isShutenDeckFraction } from './shuten-deck-fraction-contract';
 import { TWELVE_LABORS_RECEIPT, isTwelveLaborsCandidate, isTwelveLaborsAbility, twelveLaborsSourceKind, twelveLaborsReceiptKey, twelveLaborsSiblingIds, validTwelveLaborsForRestore, twelveLaborsPermanentPower, recordTwelveLaborsZoneLifecycle } from './twelve-labors';
 import {HAORI_DRAW_STARTED,nextScheduledDraw,provenScheduledBattleEntryDraw,type ScheduledDrawRow} from './scheduled-battle-entry-draw';
@@ -3806,6 +3807,23 @@ function orderedCardPowerModifiers(s: GameState, source: CardInstance, battleMod
     playerOrder(a.controllerId) - playerOrder(b.controllerId) ||
     Number(a.definition.operation === 'multiply') - Number(b.definition.operation === 'multiply'));
 }
+/** Original printed rank, independent of all base/current/total power
+ * modifiers. Variable faces use their own live or committed formula inputs.
+ * A missing native stored value does not participate (unlike a legitimate 0).
+ */
+export function unmodifiedPrintedAttackRank(s:GameState,source:CardInstance):number|undefined {
+  const r=s.abilityRuntime;
+  if(!r||r.cardState[source.instanceId]?.temporaryAttack)return undefined;
+  const print=r.pack.cards[source.definitionId]?.cardFace.basePower;
+  if(!isNonRecursivePrintedAttackPower(print))return undefined;
+  if(typeof print==='number')return print;
+  try {
+    const value=evaluateFormula(print,s,source.controllerPlayerId,source.instanceId).value;
+    if(!Number.isFinite(value))reject('invalid_formula','Nonfinite original printed attack rank');
+    return value;
+  }
+  catch(error){if(isUninitializedCardValue(error))return undefined;throw error;}
+}
 function applyNeutralAttackBasePower(s:GameState, source:CardInstance, result:{value:number;lines:CalculationLine[]},
   battleLocation?:LocationId, prevent:string[]=[]):void {
   const runtime=s.abilityRuntime;
@@ -3816,11 +3834,8 @@ function applyNeutralAttackBasePower(s:GameState, source:CardInstance, result:{v
   if(!location)return;
   const rules=neutralEventAttackBaseRules(s,location,source.controllerPlayerId);
   if(!rules.length)return;
-  const face=(c:CardInstance):number|undefined=>{
-    const print=runtime.pack.cards[c.definitionId]?.cardFace.basePower;
-    return typeof print==='number'&&Number.isFinite(print)&&!runtime.cardState[c.instanceId]?.temporaryAttack ? print : undefined;
-  };
-  const printed=face(source);
+  const face=(c:CardInstance)=>unmodifiedPrintedAttackRank(s,c);
+  const printed=rules.some(r=>r.op==='highest_printed_double')?face(source):undefined;
   const comparable=(c:CardInstance)=>{
     const p=s.players.find(p=>p.id===c.controllerPlayerId&&p.status==='active');
     return c.zone==='attack_area'&&c.visibility.scope==='public'&&runtime.cardState[c.instanceId]?.active&&
@@ -6197,8 +6212,9 @@ function ongoingCardPlayForbidRules(s: GameState, playerId: string, sourceId: st
     }
     return [];
   }));
+  // Kitsy Land forbids printed zero-cost basics, not paid attacks discounted to zero.
   const neutralBans = !faceDown && d.cardType==='basic_attack' && targetPlayer.locationId &&
-    neutralEventForbidsCostlessBasic(s,targetPlayer.locationId,playerId) && cardManaCost(s,sourceId)===0
+    d.cardFace.cost===0 && neutralEventForbidsCostlessBasic(s,targetPlayer.locationId,playerId)
     ? ['event_zero_mana_basic_attack'] : [];
   return staticWhileActiveSkillUseForbidRules(s, playerId, sourceId)
     .concat(ongoingRules, matchCardPlayForbidRules(s, playerId, d, undefined, sourceId, 'non_attack_event'), neutralBans,
