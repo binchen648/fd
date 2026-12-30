@@ -1,0 +1,73 @@
+import {expect,it} from 'vitest';
+import * as rules from '../../src/index';
+import {createMatchSession,restoreMatchSession} from '../../src/match-session';
+import {advanceAbilityPhase,initializeActionTurns,isCanonicalGenericPendingDecisionForRestore,isDeferredAbilityRuntimeProvenanceValidForRestore} from '../../src/ability/interpreter';
+import {COLD_MASTER,COLD_SOURCE,COLD_STORE,COLD_EFFECT,COLD_TARGET,COLD_RECEIPT,COLD_PUBLIC,validColdStorageForRestore} from '../../src/ability/shishigou-cold-storage';
+import {finishOpening,humans,referenceSevenMasters,referenceSevenServants} from '../acceptance/seven-roster-test-helpers';
+const auth={persistenceSecret:'cold-storage-test-only',persistenceScope:'cold-storage-test-only',restorePackKind:'trusted_authoring_fixture' as const};
+const sourceId='p1-'+COLD_SOURCE,secret='fixture-dark-cold-attack',other='fixture-other-dark-attack';
+function archive() {return {schemaVersion:'fd-card-authoring-v1',archiveType:'master_skill_card_archive',id:COLD_MASTER,name:'狮子劫界离',class:'Master',publicInformation:{type:'master_package',initialMana:4},cards:[{
+  id:COLD_SOURCE,name:'尸体冷藏',cardType:'master_skill',owner:{id:COLD_MASTER,type:'master'},cardFace:{typeLabel:'御主能力',attributes:[]},playTiming:{mode:'ability_only'},playRequirements:[],abilities:[{
+    id:COLD_STORE,kind:'phase_action',printedClause:'战斗阶段：若你位于魔术工房，将一张你控制的暗置攻击移除游戏（不展示）。',activation:{phase:'combat',opens:'controller_combat_action_window',requiresSourceState:'active'},conditions:[],targets:[],effects:[{type:COLD_EFFECT}],cost:[],ruleModifiers:[],creates:[],lifecycle:{},responseWindow:{},limit:{},visibility:{},execution:{mode:'automatic',allowedOperations:[]}
+  }]}]};}
+function setup() {
+ const m=createMatchSession({...auth,seed:17,humanPlayerIds:humans,startingMasterIds:referenceSevenMasters,startingServantIds:referenceSevenServants,preserveRosterOrder:true,randomizeInitialSeats:false,offlineReplaySnapshots:'none'});
+ finishOpening(m);
+ const s=m.state,canonical=s.abilityRuntime!.pack,loaded=rules.loadAuthoringJson(archive());expect(loaded.report).toEqual([]);
+ // Trusted test-only source, never added to the formal roster. The bounded
+ // attack-area setup represents two already declared physical dark attacks.
+ s.players[0]!.masterCardId=COLD_MASTER;
+ s.cards=s.cards.filter(c=>c.ownerPlayerId!=='p1'||c.zone!=='skill');
+ s.cards.push({instanceId:sourceId,definitionId:COLD_SOURCE,ownerPlayerId:'p1',controllerPlayerId:'p1',zone:'skill',visibility:{scope:'public'}},
+  {instanceId:secret,definitionId:'card.cardb4',ownerPlayerId:'p2',controllerPlayerId:'p1',zone:'attack_area',visibility:{scope:'owner_only',ownerPlayerId:'p2'}},
+  {instanceId:other,definitionId:'card.cardq1',ownerPlayerId:'p1',controllerPlayerId:'p2',zone:'attack_area',visibility:{scope:'owner_only',ownerPlayerId:'p1'}});
+ delete s.abilityRuntime;
+ rules.initializeAbilityRuntime(s,{...canonical,cards:{...canonical.cards,...loaded.cards,[COLD_SOURCE]:{...loaded.cards[COLD_SOURCE]!,ownerId:COLD_MASTER,initialZone:'skill',playKind:'activation_only',destinationZone:'field'}},characters:{...canonical.characters,[COLD_MASTER]:{id:COLD_MASTER,name:'狮子劫界离',class:'Master',kind:'master',cardIds:[COLD_SOURCE],publicInformation:{type:'master_package',initialMana:4}}}});
+ s.abilityRuntime!.cardState[secret]={active:false,faceDown:true,playedRound:1};s.abilityRuntime!.cardState[other]={active:false,faceDown:true,playedRound:1};
+ s.eventPlacements=[];s.currentSituationModifiers=[];s.round.prioritySeat=1;s.players[0]!.locationId='magic_workshop';
+ advanceAbilityPhase(s,'battle',1);
+ return m;
+}
+it('exact authoring source and combat action exposes only a blind slot, then moves the real controlled dark card with no face',()=>{
+ const m=setup(),s=m.state;
+ const action=m.getPlayerView('p1').legalActions.find(a=>a.type==='activate_ability'&&a.cardInstanceId===sourceId&&a.abilityId===COLD_STORE);expect(action).toBeDefined();
+ const activation=m.dispatchPlayerAction('p1',action!);expect(activation.ok,JSON.stringify(activation.rejection)).toBe(true);
+ const p=s.abilityRuntime!.pendingDecision!;expect(p.target.id).toBe(COLD_TARGET);expect(p.candidates).toEqual(['shishigou-cold-slot:1']);
+ expect(isCanonicalGenericPendingDecisionForRestore(s,p)).toBe(true);
+ const view=m.getPlayerView('p1').pendingDecision!;expect(JSON.stringify(view)).not.toContain(secret);expect(JSON.stringify(view)).not.toContain('card.cardb4');
+ const shifted=structuredClone(p);shifted.context.selections.coldStorageBoundIds=[other];expect(isCanonicalGenericPendingDecisionForRestore(s,shifted)).toBe(false);
+ const before=structuredClone(s);expect(m.dispatchPlayerAction('p1',{type:'choose_target',decisionId:p.id,selectedIds:[secret]}).ok).toBe(false);expect(s).toEqual(before);
+ const result=m.dispatchPlayerAction('p1',{type:'choose_target',decisionId:p.id,selectedIds:[p.candidates[0]!]} );expect(result.ok,JSON.stringify(result.rejection)).toBe(true);
+ expect(s.cards.find(c=>c.instanceId===secret)).toMatchObject({zone:'removed_from_game',ownerPlayerId:'p2',controllerPlayerId:'p1',visibility:{scope:'hidden_until_trigger'}});
+ expect(s.cards.find(c=>c.instanceId===other)?.zone).toBe('attack_area');expect(validColdStorageForRestore(s)).toBe(true);
+ expect(s.abilityRuntime!.events.filter(e=>e.type===COLD_RECEIPT)).toHaveLength(1);expect(s.abilityRuntime!.events.filter(e=>e.type===COLD_PUBLIC)).toHaveLength(1);
+ expect(JSON.stringify(result.events)).not.toContain(secret);
+ for(const viewer of ['p1','p2','spectator:cold']){
+   expect(m.getPlayerView(viewer).cards.some(c=>c.instanceId===secret)).toBe(false);
+   const wire=JSON.stringify(m.projectToClientState(viewer));expect(wire).not.toContain(secret);expect(wire).not.toContain(COLD_RECEIPT);
+ }
+ const damaged=structuredClone(s);damaged.abilityRuntime!.events=damaged.abilityRuntime!.events.filter(e=>e.type!==COLD_RECEIPT);
+ expect(isDeferredAbilityRuntimeProvenanceValidForRestore(damaged)).toBe(false);
+ damaged.abilityRuntime!.processedEvents=damaged.abilityRuntime!.processedEvents.filter(k=>!k.startsWith('shishigou-cold-proof:'));
+ expect(isDeferredAbilityRuntimeProvenanceValidForRestore(damaged)).toBe(false);
+ const publicForgery=structuredClone(s);publicForgery.abilityRuntime!.events.find(e=>e.type===COLD_PUBLIC)!.cardInstanceId=secret;
+ expect(validColdStorageForRestore(publicForgery)).toBe(false);
+ const epoch=structuredClone(s);epoch.round.roundNumber+=1;
+ expect(validColdStorageForRestore(epoch)).toBe(true);
+ epoch.abilityRuntime!.cardState[sourceId]={...epoch.abilityRuntime!.cardState[sourceId],active:false};
+ expect(validColdStorageForRestore(epoch)).toBe(true);
+ epoch.cards.find(c=>c.instanceId===sourceId)!.zone='removed_from_game';
+ expect(validColdStorageForRestore(epoch)).toBe(true);
+ epoch.cards.find(c=>c.instanceId===sourceId)!.ownerPlayerId='p2';
+ expect(validColdStorageForRestore(epoch)).toBe(false);
+ const restored=restoreMatchSession(JSON.parse(JSON.stringify(m.serializeSession())),auth);
+ expect(restored.state.cards.find(c=>c.instanceId===secret)?.visibility.scope).toBe('hidden_until_trigger');
+ expect(restored.getPlayerView('p1').cards.some(c=>c.instanceId===secret)).toBe(false);
+ expect(restored.getPlayerView('p1').legalActions.some(a=>a.type==='activate_ability'&&a.abilityId===COLD_STORE)).toBe(false);
+},20000);
+it('rejects forged native marker and wrong phase, workshop or controller in the actual legal-action gateway',()=>{
+ const wrong=archive();wrong.cards[0]!.id='fixture.fake.cold';expect(rules.loadAuthoringJson(wrong).report.length).toBeGreaterThan(0);
+ const m=setup(),s=m.state;const offered=()=>m.getPlayerView('p1').legalActions.some(a=>a.type==='activate_ability'&&a.abilityId===COLD_STORE);
+ expect(offered()).toBe(true);s.players[0]!.locationId='shinto';expect(offered()).toBe(false);s.players[0]!.locationId='magic_workshop';
+ s.cards.find(c=>c.instanceId===secret)!.controllerPlayerId='p2';expect(offered()).toBe(false);
+});

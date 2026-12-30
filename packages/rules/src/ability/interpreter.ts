@@ -1,3 +1,4 @@
+import {COLD_STORE,COLD_EFFECT,COLD_TARGET,COLD_RECEIPT,isColdStorageAbility,coldStorageCandidates,recordColdStorage,validColdStorageForRestore} from './shishigou-cold-storage';
 import { hasCurrentAlteraOrbitalEntry, hasHistoricalAlteraOrbitalEntry, qualifiesAsBattleAttack, readAlteraPlacementAnchor, planAlteraTearRelocation, commitAlteraTearRelocation, validAlteraRelocationHistory } from './battle-attack-eligibility';
 import { isNonRecursivePrintedAttackPower } from './printed-attack-rank';
 import { KIREI_EXECUTOR_CONDITION, KIREI_SUPERVISOR_CONDITION, KIREI_RECON_EFFECT, KIREI_ASCENSION, KIREI_BASIC_POWER, KIREI_ASCENSION_SUPERVISOR, KIREI_ASCENSION_EXECUTOR, KIREI_ASCENSION_DEFEAT_EFFECT, KIREI_DEFEAT_COMMITTED, isHistoricalKireiAscension, isKireiExecutorImmunity, isKireiSupervisorDefeat, isKireiBasicPower, kireiRole, nativeKireiRoleCondition, recordKireiClassIntel, knownKireiClassByPlayer, KIREI_INTEL_RECEIPT } from './kirei-role';
@@ -8013,6 +8014,7 @@ function drainAmorEliminations(s:GameState):void {
 }
 
 function canActivateWithAvailableValues(s: GameState, sourceId: string, a: AuthoringAbility, event?: AbilityEvent): boolean {
+  if(a.id===COLD_STORE||a.effects.some(e=>e.type===COLD_EFFECT)){const physical=s.cards.find(c=>c.instanceId===sourceId);if(!physical||event||!isColdStorageAbility(a,physical.definitionId)||!coldStorageTargets(s,sourceId,physical.controllerPlayerId).length)return false;}
   const phaseSource = a.id === DEATH_CLAW_VP || a.id === RIN_ASCENSION_REMOVE
     ? s.cards.find(c=>c.instanceId===sourceId) : undefined;
   const committedPhaseTerminal = !!phaseSource && committedPhaseClauseTerminal(s,phaseSource,a,event);
@@ -11219,8 +11221,10 @@ export function discardRevealedOkitaBattleWeakness(s:GameState,id:string,playerI
   const c=s.cards.find(x=>x.instanceId===id);
   if (c?.ownerPlayerId===playerId && c.controllerPlayerId===playerId && isOkitaWeaknessInHand(s,c)) moveCard(s,id,'discard');
 }
-function moveCard(s: GameState, id: string, zone: string, origin?: { sourceCardId: string; abilityId: string; preservePrivateExile?: true; preserveHiddenGravityPayment?: true; ordinaryDraw?: {claim:OrdinaryDrawChain;context:EffectContext;suffix:RuleNode[]} }): number {
+function moveCard(s: GameState, id: string, zone: string, origin?: { sourceCardId: string; abilityId: string; coldStorage?: true; preservePrivateExile?: true; preserveHiddenGravityPayment?: true; ordinaryDraw?: {claim:OrdinaryDrawChain;context:EffectContext;suffix:RuleNode[]} }): number {
   const physical=card(s,id);
+  const coldStorage=origin?.coldStorage===true;
+  if(coldStorage&&(zone!=='removed_from_game'||origin?.abilityId!==COLD_STORE||!coldStorageTargets(s,origin.sourceCardId,physical.controllerPlayerId).some(c=>c.instanceId===id)))reject('invalid_source','Unauthorized hidden cold storage move');
   if(zone==='hand'&&physical.zone!=='hand'&&disputeFamily(s,id,physical.ownerPlayerId)&&disputeCohort(s,physical.ownerPlayerId).length>=2){
     const parent=origin as EffectContext|undefined;
         const draw=origin?.ordinaryDraw;
@@ -11247,7 +11251,7 @@ function moveCard(s: GameState, id: string, zone: string, origin?: { sourceCardI
     zone==='removed_from_game' && (prevVisibility.scope!=='public' || runtime(s).cardState[id]?.faceDown===true);
   const privateExile = privateGravityPayment || origin?.preservePrivateExile && zone === 'removed_from_game' &&
     (fromZone === 'hand' || fromZone === 'deck') && prevVisibility.scope !== 'public';
-  c.visibility = !privateExile && (zone === 'field' || zone === 'attack_area' || zone === 'removed_from_game')
+  c.visibility = coldStorage ? {scope:'hidden_until_trigger'} : !privateExile && (zone === 'field' || zone === 'attack_area' || zone === 'removed_from_game')
     ? { scope: 'public' } : { scope: 'owner_only', ownerPlayerId: c.ownerPlayerId };
   if (!['field', 'attack_area'].includes(zone)) {
     if (runtime(s).cardState[id]) { runtime(s).cardState[id]!.active = false; delete runtime(s).cardState[id]!.boardLocationId; }
@@ -11290,7 +11294,7 @@ function moveCard(s: GameState, id: string, zone: string, origin?: { sourceCardI
       toZone: 'deck',
       details: { transitionKind: 'return_to_deck' },
     });
-  } else if (moved && zone === 'removed_from_game' && fromZone !== 'removed_from_game') {
+  } else if (!coldStorage && moved && zone === 'removed_from_game' && fromZone !== 'removed_from_game') {
     const privateMove = privateGravityPayment || prevVisibility.scope !== 'public' && ['hand', 'skill', 'deck', 'looked_cards'].includes(fromZone);
     runtime(s).events.push({
       type: 'visual_card_transition_committed',
@@ -15604,6 +15608,14 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
       }
       break;
     }
+    case COLD_EFFECT: {
+      const source=card(s,ctx.sourceCardId);
+      if(!isColdStorageAbility(a,source.definitionId)||ctx.event)reject('invalid_source','Invalid native cold storage');
+      const d=makeColdStorageDecision(s,ctx.controllerId,ctx.sourceCardId,nextId(s,'shishigou-cold'));
+      if(!d)reject('invalid_source','Cold storage requires a current controlled dark attack in workshop combat');
+      r.pendingDecision=d;
+      return;
+    }
     case KIREI_RECON_EFFECT: {
       if(Object.keys(effect).length!==1 || !condition(s,ctx,{type:KIREI_SUPERVISOR_CONDITION}))
         reject('illegal_action','Supervisor recon movement unavailable');
@@ -17273,6 +17285,7 @@ function exactNumberMap(left: Record<string, number>, right: Record<string, numb
 
 /** Restore-time semantic/provenance gate for executable deferred AbilityRuntime state. */
 export function isDeferredAbilityRuntimeProvenanceValidForRestore(s: GameState): boolean {
+  if(!validColdStorageForRestore(s))return false;
   if(!validSakuraCorrosionTransfersForRestore(s)||!validEmiyaUbwBuildHistoryForRestore(s))return false;
   if (!validTwelveLaborsForRestore(s)) return false;
   if(!validEventPoolLossForRestore(s))return false;
@@ -17962,6 +17975,30 @@ function openFujinoInjuryDraw(s: GameState, ctx: EffectContext): void {
 }
 
 
+function coldStorageTargets(s:GameState,sourceId:string,actor:string):CardInstance[] {
+  return coldStorageCandidates(s,sourceId,actor,c=>cardPlayClassification(s,c.instanceId).playKind==='attack');
+}
+function makeColdStorageDecision(s:GameState,actor:string,sourceId:string,id:string):PendingDecision|undefined {
+  if(!/^shishigou-cold-[1-9][0-9]*$/.test(id))return;
+  const cards=coldStorageTargets(s,sourceId,actor);
+  if(!cards.length)return;
+  const ctx=context(s,sourceId,COLD_STORE);
+  // Internal snapshot of actual entities, never part of the choice projection.
+  ctx.selections={coldStorageBoundIds:cards.map(c=>c.instanceId)};
+  const options=cards.map((_,i)=>({id:'shishigou-cold-slot:'+String(i+1),label:'暗置攻击 '+String(i+1)}));
+  return {id,controllerId:actor,context:ctx,remainingEffects:[],min:1,max:1,candidates:options.map(o=>o.id),
+    target:{id:COLD_TARGET,type:'choice',options,count:{min:1,max:1},visibility:'private_to_controller'}};
+}
+function finishColdStorage(s:GameState,d:PendingDecision,selected:string[]):void {
+  const expected=makeColdStorageDecision(s,d.controllerId,d.context.sourceCardId,d.id);
+  if(!expected||!exactRestoreValue(expected,d)||selected.length!==1||!d.candidates.includes(selected[0]!))reject('illegal_target','Select one current anonymous cold storage slot');
+  const ctx=d.context,id=ctx.selections.coldStorageBoundIds![d.candidates.indexOf(selected[0]!)]!;
+  if(!id)reject('illegal_target','Cold storage entity no longer available');
+  const actor=d.controllerId;
+  delete runtime(s).pendingDecision;
+  if(moveCard(s,id,'removed_from_game',{sourceCardId:ctx.sourceCardId,abilityId:ctx.abilityId,coldStorage:true})!==1||!recordColdStorage(s,ctx.sourceCardId,actor,card(s,id)))reject('resolution_failed','Cold storage failed to hide the committed entity');
+}
+
 function sakuraCorrosionDecision(s:GameState,ctx:EffectContext,id:string):PendingDecision|undefined {
   if(ctx.abilityId!==SAKURA_CORROSION_ABILITY||!/^sakura-corrosion-[1-9][0-9]*$/.test(id))return;
   const eligible=sakuraCorrosionCandidates(s,ctx.controllerId,ctx.sourceCardId,ctx.event);
@@ -18001,6 +18038,7 @@ function finishSakuraCorrosion(s:GameState,d:PendingDecision,selected:string[]):
 }
 
 export function isCanonicalGenericPendingDecisionForRestore(s: GameState, decision: PendingDecision): boolean {
+  if(decision.target.id===COLD_TARGET||decision.context.abilityId===COLD_STORE){const d=makeColdStorageDecision(s,decision.controllerId,decision.context.sourceCardId,decision.id);return !!d&&exactRestoreValue(d,decision);}
   if(isTokiomiBurnRemovalDecision(decision))return exactRestoreValue(decision,expectedTokiomiBurnDecision(s,decision));
   if(isPublicToolDecision(decision))return exactRestoreValue(decision,expectedPublicToolDecision(s,decision.id));
   if(decision.indiaRockTake!==undefined&&decision.target.id!==indiaRockTakeTarget)return false;
@@ -28483,6 +28521,7 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
         if(!commitStartingAlienExpansion(s,d,selected)) reject('illegal_target','Choose one unreplaced climax');
         break;
       }
+      if(d.target.id===COLD_TARGET){finishColdStorage(s,d,selected);break;}
       if(d.target.id===SAKURA_CORROSION_CHOICE){
         finishSakuraCorrosion(s,d,selected);
         break;
@@ -31151,7 +31190,7 @@ export function dispatchAbilityCommand(s: GameState, playerId: string, command: 
     copyBattlefieldAttackOfferServerAuthority(copy, s);
     copyBattleCloseDrawPlayServerAuthority(copy, s);
     return { ok: true, view: projectAbilityState(s, playerId),
-      events: runtime(s).events.slice(before).filter(e => e.type!==KIREI_INTEL_RECEIPT && (!e.visibility || e.visibility === playerId)).map(({ visibility: _, ...e }) => e),
+      events: runtime(s).events.slice(before).filter(e => e.type!==KIREI_INTEL_RECEIPT && e.type!==COLD_RECEIPT && (!e.visibility || e.visibility === playerId)).map(({ visibility: _, ...e }) => e),
       calculations: runtime(s).calculations.slice(beforeCalculations).filter(c => c.controllerId === playerId).flatMap(c => c.lines) };
   } catch (error) {
     if ((error instanceof BitenPaymentPrompt||error instanceof AmakusaManaPrompt||error instanceof AkihaManaPrompt||error instanceof AmakusaEntryPrompt||error instanceof EffectPlayConversionPrompt) && continuation && txn && completeShareTransaction(txn)) {
