@@ -1,5 +1,5 @@
 import { KIREI_EXECUTOR_CONDITION, KIREI_SUPERVISOR_CONDITION, KIREI_RECON_EFFECT, KIREI_SUPERVISOR, KIREI_ASCENSION, KIREI_BASIC_MARKER, KIREI_ASCENSION_SUPERVISOR, KIREI_ASCENSION_EXECUTOR, KIREI_ASCENSION_DEFEAT_EFFECT, KIREI_INTEL, KIREI_IDENTITY, KIREI_IDENTITY_ABILITY, isKireiIdentityAbility, isKireiIntelAbility, isKireiExecutorImmunity, isKireiSupervisorDefeat, isKireiBasicPower, isKireiRoleAction, isKireiRoleCondition } from './kirei-role';
-import {ARTOIRA_BASIC_EFFECT,ARTOIRA_CLIMAX_EFFECT,isArtoiraRevisedCandidate,isArtoiraRevisedAuthoringSource} from './artoira-revised-contracts';
+import {ARTOIRA_BASIC_EFFECT,ARTOIRA_CLIMAX_EFFECT,isArtoiraRevisedCandidate,isArtoiraRevisedAuthoringSource,MURAMASA_PRINT_REF,MURAMASA_ASCENSION,isMuramasaEnvelope,isMuramasaDefinition} from './artoira-revised-contracts';
 import { SHUTEN_DECK_EFFECT, isShutenDeckFraction } from './shuten-deck-fraction-contract';
 export { SHUTEN_DECK_EFFECT, SHUTEN_SOURCE, isShutenDeckFraction } from './shuten-deck-fraction-contract';
 import { TWELVE_LABORS_EFFECT, isTwelveLaborsCandidate, isTwelveLaborsAbility } from './twelve-labors';
@@ -2600,6 +2600,8 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
       } else if (n.formulaRef === 'target.currentManaCost') {
         if (path !== 'effects[0].amount' || !nodes(raw.abilities).some(a => a.id === abilityId && isBradamanteRingClose(cardId,a)))
           issue(`${path}.formulaRef`, 'Unmapped formula reference outside current-target mana close', abilityId);
+      } else if (n.formulaRef===MURAMASA_PRINT_REF) {
+        if (path!=='cardFace.basePower.formula' || root.id!=='master.artoira' || node(raw.owner).id!=='master.artoira' || !isMuramasaEnvelope(raw as unknown as AuthoringCard) || Object.keys(n).length!==1) issue(path+'.formulaRef','Muramasa printed reference requires the exact authored ascension envelope',abilityId);
       } else if (n.formulaRef && n.formulaRef !== 'cardFace.basePower' && n.formulaRef !== 'card.storedValue' && n.formulaRef !== 'ability.usesThisRound') issue(`${path}.formulaRef`, 'Unmapped formula reference', abilityId);
       if (n.formulaRef === 'ability.usesThisRound') {
         const reason = usageReferenceIssue(n, abilityId);

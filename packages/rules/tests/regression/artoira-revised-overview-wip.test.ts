@@ -11,11 +11,11 @@ import {isClimaxRound} from '../../src/core/rule-overrides';
 import {immuneToEffectDefeat} from '../../src/ability/effect-defeat';
 
 const MASTER='master.artoira',OVERVIEW=MASTER+'.skill.s1',OPENING='artoira.revised.opening-luck';
-const auth={persistenceSecret:'artoira-revised-wip',persistenceScope:'artoira-revised-wip'};
-function create(){
+const auth={persistenceSecret:'fb2-49-persistence-secret:'+('3'.repeat(64)),persistenceScope:'fb2-49-persistence-scope:'+('4'.repeat(64))};
+function create(shakespeare=false,scathach=false){
  const g=createMatchSession({persistenceSecret:auth.persistenceSecret,persistenceScope:auth.persistenceScope,offlineReplaySnapshots:'none',seed:17,preserveRosterOrder:true,humanPlayerIds:humans,manualAiSteps:true,eventPoolId:'event-set.midsummer',
   startingMasterIds:['master.artoira','master.waver','master.celenike','master.dan','master.caren','master.bazett','master.fujino'],
-  startingServantIds:['servant.artoriac','servant.drake','servant.achilles','servant.tomoe','servant.kintoki','servant.jeanne','servant.medea']});
+  startingServantIds:[shakespeare?'servant.shakespeare':'servant.artoriac',shakespeare?(scathach?'servant.scathach':'servant.astolfo'):'servant.drake','servant.achilles','servant.tomoe','servant.kintoki','servant.jeanne','servant.medea']});
  finishOpening(g);return g;
 }
 const restore=(g:Session)=>restoreMatchSession(g.serializeSession(),auth);
@@ -60,4 +60,78 @@ it('native generated Luck uses common basic attack +1, while the printed face re
  advanceAbilityPhase(s,'battle',s.round.roundNumber);s.round.prioritySeat=s.players[0]!.seat;
  dispatch(g,'p1',{type:'activate_ability',cardInstanceId:luck.instanceId,abilityId:'basic.luck.immune-to-defeat'});
  expect(immuneToEffectDefeat(s,'p1','miyama_town')).toBe(true);
+},15000);
+
+it('native Shakespeare grants Muramasa; it must be appended, pays four, reads other printed basic power rather than its aura and ignores a dark companion',()=>{
+ const g=create(true);boundedPlayField(g);const s=g.state,luck=generatedLuck(g);
+ if(luck.zone==='deck'){luck.zone='hand';luck.visibility={scope:'owner_only',ownerPlayerId:'p1'};}
+ const shakespeare=s.cards.find(c=>c.ownerPlayerId==='p1'&&c.definitionId==='servant.shakespeare.skill.sc-shakespeare-2')!;
+ dispatch(g,'p1',{type:'activate_ability',cardInstanceId:shakespeare.instanceId,abilityId:'sc-shakespeare-2.role-reversal'});
+ const muramasa=s.cards.find(c=>c.ownerPlayerId==='p1'&&c.definitionId===MASTER+'.skill.ascension')!;
+ expect(muramasa).toBeDefined();expect(muramasa.zone).toBe('skill');
+ dispatch(g,'p1',{type:'skip_normal_move'});
+ expect(g.dispatchPlayerAction('p1',{type:'stage_attack_card',cardInstanceId:muramasa.instanceId}).ok).toBe(false);
+ dispatch(g,'p1',{type:'stage_attack_card',cardInstanceId:luck.instanceId});
+ dispatch(g,'p1',{type:'stage_attack_card',cardInstanceId:muramasa.instanceId});
+ const supplement=g.getPlayerView('p1').legalActions.find(a=>a.type==='stage_attack_card'&&a.faceDown);
+ expect(supplement).toBeDefined();dispatch(g,'p1',supplement! as never);
+ dispatch(g,'p1',{type:'confirm_staged_attack'});
+ expect(s.abilityRuntime!.attackPlayFacts?.some(f=>f.instanceId===muramasa.instanceId&&f.playerId==='p1'&&!f.faceDown)).toBe(true);
+ expect(s.abilityRuntime!.cardState[muramasa.instanceId]?.paidManaOnPlay).toBe(4);
+ expect(calculateCardPower(s,luck.instanceId,0).value).toBe(5);
+ expect(calculateCardPower(s,muramasa.instanceId,0).value).toBe(4);
+ // Real opponent closure, not a hand-crafted false flag: keep Muramasa, close Luck.
+ const p2=s.players.find(p=>p.id==='p2')!;p2.locationId='miyama_town';p2.mana=12;s.round.prioritySeat=p2.seat;
+ const flute=s.cards.find(c=>c.ownerPlayerId==='p2'&&c.definitionId==='servant.astolfo.skill.sc-astolfo-1')!;
+ dispatch(g,'p2',{type:'skip_normal_move'});playPair(g,'p2',flute.instanceId);
+ advanceAbilityPhase(s,'battle',s.round.roundNumber);s.round.prioritySeat=p2.seat;
+ dispatch(g,'p2',{type:'activate_ability',cardInstanceId:flute.instanceId,abilityId:'panic-flute-close-to-one'});
+ const d=s.abilityRuntime!.pendingDecision!;expect(d.controllerId).toBe('p1');expect(d.candidates).toContain(muramasa.instanceId);
+ dispatch(g,'p1',{type:'choose_target',decisionId:d.id,selectedIds:[muramasa.instanceId]});
+ expect(s.abilityRuntime!.cardState[luck.instanceId]?.active).toBe(false);
+ expect(calculateCardPower(s,muramasa.instanceId,0).value).toBe(0);
+},15000);
+it('test-only second physical Muramasa: committed same-batch once, signed restore and genuine single close branch',()=>{
+ const g=create(true,true);boundedPlayField(g);const s=g.state;
+ s.players[0]!.mana=12;s.currentSituationCardId='situation.turning_point';
+ for(const p of s.players.filter(p=>p.id!=='p1'&&p.id!=='p2'))p.locationId='recon';
+ const basic=(rank:number)=>s.cards.find(c=>c.ownerPlayerId==='p1'&&['deck','hand'].includes(c.zone)&&s.abilityRuntime!.pack.cards[c.definitionId]?.cardType==='basic_attack'&&s.abilityRuntime!.pack.cards[c.definitionId]?.cardFace.basePower===rank)!;
+ const ordinary=basic(2),other=basic(3);
+ expect(ordinary,'real printed two in Shakespeare deck').toBeDefined();expect(other,'real printed three in Shakespeare deck').toBeDefined();
+ for(const c of [ordinary,other])if(c.zone==='deck'){c.zone='hand';c.visibility={scope:'owner_only',ownerPlayerId:'p1'};}
+ const shakespeare=s.cards.find(c=>c.ownerPlayerId==='p1'&&c.definitionId==='servant.shakespeare.skill.sc-shakespeare-2')!;
+ dispatch(g,'p1',{type:'activate_ability',cardInstanceId:shakespeare.instanceId,abilityId:'sc-shakespeare-2.role-reversal'});
+ const a=s.cards.find(c=>c.ownerPlayerId==='p1'&&c.definitionId===MASTER+'.skill.ascension')!;
+ // Documented only for this test: an additional legitimate physical instance of the actual compiled definition.
+ // No second Shakespeare/ascension grant, no forged play fact, pair history, payment or printed X is supplied.
+ const b='fixture-artoira-second-physical';s.cards.push({instanceId:b,definitionId:a.definitionId,ownerPlayerId:'p1',controllerPlayerId:'p1',zone:'skill',visibility:{scope:'public'}});
+ s.abilityRuntime!.cardState[b]={active:false,faceDown:false,playedRound:s.round.roundNumber};
+ dispatch(g,'p1',{type:'skip_normal_move'});
+ dispatch(g,'p1',{type:'stage_attack_card',cardInstanceId:ordinary.instanceId});
+ dispatch(g,'p1',{type:'stage_attack_card',cardInstanceId:a.instanceId});
+ dispatch(g,'p1',{type:'stage_attack_card',cardInstanceId:b});
+ dispatch(g,'p1',{type:'stage_attack_card',cardInstanceId:other.instanceId});
+ dispatch(g,'p1',{type:'confirm_staged_attack'});
+ expect(s.abilityRuntime!.attackPlayFacts?.filter(f=>[a.instanceId,b].includes(f.instanceId))).toHaveLength(2);
+ expect(s.abilityRuntime!.cardState[a.instanceId]?.paidManaOnPlay).toBe(4);expect(s.abilityRuntime!.cardState[b]?.paidManaOnPlay).toBe(4);
+ expect(calculateCardPower(s,a.instanceId,0).value).toBe(15);expect(calculateCardPower(s,b,0).value).toBe(10);
+ const proof=s.abilityRuntime!.events.filter(e=>e.type==='artoira_muramasa_pair_printed');expect(proof).toHaveLength(1);
+ expect(JSON.parse(proof[0]!.details!.ordinaryContributors!)).toEqual(expect.arrayContaining([{instanceId:ordinary.instanceId,definitionId:ordinary.definitionId,rank:2},{instanceId:other.instanceId,definitionId:other.definitionId,rank:3}]));
+ const before=restore(g);expect(calculateCardPower(before.state,a.instanceId,0).value).toBe(15);expect(calculateCardPower(before.state,b,0).value).toBe(10);
+ // Each negative branch is a new snapshot from the genuine command result, not a fabricated pair receipt.
+ const duplicate=restore(g);duplicate.state.abilityRuntime!.events.push(structuredClone(proof[0]!));expect(()=>restore(duplicate)).toThrow();
+ const wrong=restore(g);wrong.state.abilityRuntime!.events.find(e=>e.type==='artoira_muramasa_pair_printed')!.details!.aSequence='0';expect(()=>restore(wrong)).toThrow();
+ const changed=restore(g);changed.state.abilityRuntime!.events.find(e=>e.type==='artoira_muramasa_pair_printed')!.details!.ordinaryContributors=JSON.stringify([{instanceId:ordinary.instanceId,definitionId:ordinary.definitionId,rank:50}]);expect(()=>restore(changed)).toThrow();
+ const p2=s.players.find(p=>p.id==='p2')!;p2.locationId='miyama_town';p2.mana=12;s.round.prioritySeat=p2.seat;
+ const spear=s.cards.find(c=>c.ownerPlayerId==='p2'&&c.definitionId==='servant.scathach.skill.sc-scathach-2')!;
+ dispatch(g,'p2',{type:'skip_normal_move'});playPair(g,'p2',spear.instanceId);
+ advanceAbilityPhase(s,'battle',s.round.roundNumber);s.round.prioritySeat=p2.seat;
+ dispatch(g,'p2',{type:'activate_ability',cardInstanceId:spear.instanceId,abilityId:'sc-scathach-2.piercing-spear-close'});
+ const pending=s.abilityRuntime!.pendingDecision!;expect(pending.candidates).toContain(ordinary.instanceId);expect(pending.candidates).toContain(a.instanceId);
+ const closeOrdinary=restore(g);dispatch(closeOrdinary,pending.controllerId,{type:'choose_target',decisionId:pending.id,selectedIds:[ordinary.instanceId]});
+ expect(calculateCardPower(closeOrdinary.state,a.instanceId,0).value).toBe(13);expect(calculateCardPower(closeOrdinary.state,b,0).value).toBe(8);
+ const ordinaryRestored=restore(closeOrdinary);expect(calculateCardPower(ordinaryRestored.state,a.instanceId,0).value).toBe(13);expect(calculateCardPower(ordinaryRestored.state,b,0).value).toBe(8);
+ const closeA=restore(g);dispatch(closeA,pending.controllerId,{type:'choose_target',decisionId:pending.id,selectedIds:[a.instanceId]});
+ expect(calculateCardPower(closeA.state,b,0).value).toBe(5);
+ expect(calculateCardPower(restore(closeA).state,b,0).value).toBe(5);
 },15000);

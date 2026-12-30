@@ -3,6 +3,7 @@
  * or base battle power. Such predicates must not enter the ranking of that
  * same battle. New production formula shapes are checked by the formal-pack gate.
  */
+import {isMuramasaPrintedValue} from './artoira-revised-contracts';
 const rankVariables = new Set([
   'controller.vp', 'controller.movement_distance_this_round',
 ]);
@@ -13,6 +14,8 @@ function exactKeys(value: Record<string, unknown>, allowed: string[]): boolean {
   return Object.keys(value).every(key=>allowed.includes(key));
 }
 export function isNonRecursivePrintedAttackPower(value: unknown): boolean {
+  // Only the exact top-level special face, never a nested formula reference.
+  if(isMuramasaPrintedValue(value))return true;
   let budget=128;
   const cardIdentityConstraint=(value:unknown):boolean=>{
     if(--budget<0 || !record(value))return false;

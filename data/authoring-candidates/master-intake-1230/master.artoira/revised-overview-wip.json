@@ -227,6 +227,76 @@
         "imageIndex": 2,
         "reviewedAgainstImage": true
       }
+    },
+    {
+      "id": "master.artoira.skill.ascension",
+      "name": "都牟刈村正",
+      "cardType": "master_skill",
+      "owner": {
+        "type": "master",
+        "id": "master.artoira"
+      },
+      "ascensionSkill": true,
+      "initialPlacement": "outside_game",
+      "additionalPlay": true,
+      "printedText": "X为你控制的其他攻击的印刷基础威力之和。\n无元剑制—此牌需追加打出。",
+      "cardFace": {
+        "cost": 4,
+        "basePower": {
+          "formula": {
+            "formulaRef": "card.artoiraMuramasaPrinted"
+          },
+          "printedExpression": "X"
+        },
+        "attributes": [
+          "力量",
+          "宝具"
+        ],
+        "typeLabel": "升华"
+      },
+      "playTiming": {
+        "phase": "action",
+        "window": "controller_play_card_window"
+      },
+      "playRequirements": [
+        {
+          "type": "skill_zone_mana_at_least",
+          "value": 8
+        }
+      ],
+      "abilities": [
+        {
+          "id": "artoira.revised.muramasa-append-only",
+          "kind": "passive",
+          "printedClause": "无元剑制—此牌需追加打出。",
+          "activation": {
+            "trigger": "while_active"
+          },
+          "effects": [
+            {
+              "type": "append_only_rule"
+            }
+          ],
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        }
+      ],
+      "source": {
+        "imagePath": "data/authoring-candidates/master-intake-1230/master.artoira/source-evidence/image(20261230-074554-65101786).png",
+        "htmPath": "user-supplied-12230-revised-ascension-collage",
+        "imageSha256": "6e8f49e9430beea61c064bd4132b398e91e2840b55c9a6498d8e1de5070f583f",
+        "imageIndex": 0,
+        "reviewedAgainstImage": true
+      },
+      "evidence": [
+        {
+          "type": "original_card_image",
+          "path": "data/authoring-candidates/master-intake-1230/master.artoira/source-evidence/image(20261230-074554-65101786).png",
+          "imageIndex": 0
+        }
+      ]
     }
   ],
   "publicInformation": {

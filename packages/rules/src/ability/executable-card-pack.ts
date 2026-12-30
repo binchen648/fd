@@ -1,4 +1,4 @@
-import {ARTOIRA_REVISED_SOURCE,isArtoiraRevisedCandidate,isArtoiraRevisedOverviewDefinition,isArtoiraRevisedPassive} from './artoira-revised-contracts';
+import {ARTOIRA_REVISED_SOURCE,isArtoiraRevisedCandidate,isArtoiraRevisedOverviewDefinition,isArtoiraRevisedPassive,MURAMASA_ASCENSION,isMuramasaDefinition} from './artoira-revised-contracts';
 import { JINAKO_CONVERSION_CARD,isJinakoConversionCandidate,isJinakoConversionDefinition,JINAKO_ASCENSION_CARD,isJinakoAscensionCandidate,isJinakoAscensionDefinition } from './jinako-basic-conversion';
 import { isTokiomiBurnCandidate, validTokiomiBurnAbility, completeTokiomiBurnDefinitions } from './tokiomi-burn-contracts';
 import { isPublicToolCandidate, publicToolOperation, completePublicToolDefinitions } from './tokiomi-contracts';
@@ -638,6 +638,7 @@ function validateAbilityTargetReferences(card: ExecutableCardDefinition, cards: 
 }
 
 function validateAbilityResolutionDataFlow(card: ExecutableCardDefinition, cards: Record<string, ExecutableCardDefinition>): void {
+  if(card.id===MURAMASA_ASCENSION&&(!isMuramasaDefinition(card)||card.ownerId!=='master.artoira'))throw Error('Invalid exact Muramasa ascension definition: '+card.id);
   if((card.id===ARTOIRA_REVISED_SOURCE||card.abilities.some(isArtoiraRevisedCandidate))&&!isArtoiraRevisedOverviewDefinition(card))throw Error('Invalid exact revised Artoira overview: '+card.id);
   if((card.id===JINAKO_ASCENSION_CARD||card.abilities.some(isJinakoAscensionCandidate))&&!isJinakoAscensionDefinition(card)) throw Error('Invalid exact native Jinako ascension definition: '+card.id);
   if((card.id===JINAKO_CONVERSION_CARD||card.abilities.some(isJinakoConversionCandidate))&&!isJinakoConversionDefinition(card)) throw Error('Invalid exact native Jinako conversion definition: '+card.id);
