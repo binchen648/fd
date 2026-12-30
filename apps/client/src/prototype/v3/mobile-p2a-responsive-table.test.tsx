@@ -138,8 +138,12 @@ describe('P2-A Mobile Native Responsive Tabletop, Dynamic Locations & Portrait A
     expect(root.getAttribute('data-mobile-native-layout')).toBe('true');
     expect(root.getAttribute('data-mobile-dock-tab')).toBe('hand');
 
+    expect(root.getAttribute('data-phone-dock')).toBe('normal');
+    fireEvent.click(screen.getByText(/收起$/, {selector: '.mt-handle'}));
+    expect(root.getAttribute('data-phone-dock')).toBe('folded');
     // Switch through all 4 dock tabs: 0 game commands dispatched
     fireEvent.click(screen.getByTestId('mobile-tab-skills'));
+    expect(root.getAttribute('data-phone-dock')).toBe('large');
     expect(root.getAttribute('data-mobile-dock-tab')).toBe('skills');
     expect(root.getAttribute('data-mobile-drawer')).toBe('closed');
     fireEvent.click(screen.getByTestId('mobile-tab-master'));
@@ -162,7 +166,62 @@ describe('P2-A Mobile Native Responsive Tabletop, Dynamic Locations & Portrait A
     );
     const desktopRoot = document.querySelector('.v3-table-root') as HTMLElement;
     expect(desktopRoot.getAttribute('data-mobile-native-layout')).toBeNull();
+    expect(desktopRoot.querySelector('.mt-tray')).toBeNull();
+    expect(desktopRoot.querySelector('[data-f05d-col=staging-action]')).toBeTruthy();
     expect(screen.queryByTestId('mobile-dock-tabs')).toBeNull();
+  });
+
+  it('folds on handoff and surfaces a private choice during another seat’s turn', () => {
+    setViewport(874, 402);
+    const mine = makeRoomProjection();
+    const waiting = structuredClone(mine);
+    const choosing = makeRoomProjection({ withDecision: true });
+    const other = mine.seats.find(s => s.playerId && s.playerId !== mine.viewer.playerId)!.playerId!;
+    waiting.match!.priorityPlayerId = choosing.match!.priorityPlayerId = other;
+    const { client, send } = makeClient(mine);
+    const table = (projection: MatchRoomProjection) => {
+      client.projection = projection;
+      return <MobileLandscapeShell>
+        <V3LiveRuntimeTable remoteProjection={projection} remoteClient={client} onBackToLobby={vi.fn()} />
+      </MobileLandscapeShell>;
+    };
+    const { rerender } = render(table(mine));
+    const dock = () => document.querySelector('.v3-table-root')?.getAttribute('data-phone-dock');
+    expect(dock()).toBe('normal');
+    rerender(table(waiting));
+    expect(dock()).toBe('folded');
+    rerender(table(choosing));
+    expect(screen.getByRole('button', { name: /选项甲/ })).toBeTruthy();
+    rerender(table(waiting));
+    expect(dock()).toBe('folded');
+    rerender(table(mine));
+    expect(dock()).toBe('normal');
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it('keeps one live staging tray across phone tabs and dispatches a single confirmation', () => {
+    setViewport(874, 402);
+    const projection = makeRoomProjection();
+    const view = projection.match!.view;
+    const playerId = projection.viewer.playerId!;
+    const card = view.cards.find(c => c.ownerPlayerId === playerId && c.zone === 'hand')!;
+    view.stagedAttacks = [{ playerId, cards: [{ type: 'play_card', cardInstanceId: card.instanceId, faceDown: true }] }];
+    view.legalActions = [{ type: 'confirm_staged_attack' }, { type: 'cancel_staged_attack' }];
+    const { client, send } = makeClient(projection);
+    render(<MobileLandscapeShell>
+      <V3LiveRuntimeTable remoteProjection={projection} remoteClient={client} onBackToLobby={vi.fn()} />
+    </MobileLandscapeShell>);
+    for (const tab of ['hand', 'skills', 'master']) {
+      fireEvent.click(screen.getByTestId('mobile-tab-' + tab));
+      expect(document.querySelectorAll('.v3-commit-tray')).toHaveLength(1);
+      expect(screen.getByTestId('mobile-action-cancel-staged')).toBeTruthy();
+      expect(screen.queryByTestId('mobile-dock-quick-action')).toBeNull();
+      expect(document.querySelector('.mt-cards small')?.textContent).toBe('暗置');
+    }
+    expect(send).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByTestId('mobile-action-confirm-staged'));
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(JSON.stringify(send.mock.calls[0])).toContain('confirm_staged_attack');
   });
 
   it('dynamically renders 5 locations when moon_holy_grail is enabled without creating a dangling ground connector', () => {
