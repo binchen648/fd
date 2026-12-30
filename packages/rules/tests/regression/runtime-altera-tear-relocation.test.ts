@@ -183,7 +183,7 @@ it('rejects wrong controller and closed or unproven Tear without mutation',()=>{
   expect(cardBy(m,tear).zone).toBe('field');
 });
 
-it.each([0,1])('rejects signed malformed relocation-history variants (%s)',group=>{
+it.each([0,1,2,3,4])('rejects signed malformed relocation-history variants (%s)',group=>{
   const {m,tear}=committedRelocation();
   const variants:((bad:Session)=>void)[]=[
     bad=>{rows(bad,ALTERA_TEAR_RELOCATED,tear)[0]!.details!.fromLocationId='shinto';},
@@ -194,8 +194,20 @@ it.each([0,1])('rejects signed malformed relocation-history variants (%s)',group
     bad=>{bad.state.abilityRuntime!.processedEvents=bad.state.abilityRuntime!.processedEvents.filter(e=>!e.startsWith('altera-tear-relocation-proof:'));},
     bad=>{bad.state.abilityRuntime!.events=bad.state.abilityRuntime!.events.filter(e=>!(e.type==='card_placed'&&e.cardInstanceId===tear));},
     bad=>{bad.state.abilityRuntime!.cardState[tear]!.playedRound=2;},
+    bad=>{
+      // Alter both sides of the migration proof, but leave the actual committed
+      // S1 physical ordinal and attack-play fact untouched.
+      const r=bad.state.abilityRuntime!,row=rows(bad,ALTERA_TEAR_RELOCATED,tear)[0]!;
+      const prefix='altera-tear-relocation-proof:',old=r.processedEvents.find(key=>key.startsWith(prefix))!;
+      const payload:unknown[]=JSON.parse(old.slice(prefix.length));
+      const actual=Number(row.details!.playSequence),forged=actual>1?actual-1:actual+1;
+      expect(forged).toBeGreaterThanOrEqual(1);expect(forged).toBeLessThanOrEqual(r.sequence);
+      expect(r.cardState[row.sourceCardId!]!.playedAtSequence).toBe(actual);
+      payload[payload.length-1]=String(forged);row.details!.playSequence=String(forged);
+      r.processedEvents=r.processedEvents.map(key=>key===old?prefix+JSON.stringify(payload):key);
+    },
   ];
-  for(const tamper of variants.slice(group*4,group*4+4)){
+  for(const tamper of variants.slice(group*2,group*2+2)){
     const bad=signed(m);tamper(bad);
     expect(isDeferredAbilityRuntimeProvenanceValidForRestore(bad.state)).toBe(false);
     expect(()=>signed(bad)).toThrow();

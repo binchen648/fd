@@ -43,6 +43,15 @@ function relocationMatchesAnchor(s:GameState,card:CardInstance,e:SafeEvent,ancho
   // remains authoritative after that ledger expires or after a verified restart.
   if(round===s.round.roundNumber&&!r.events.some((row,i)=>i>r.events.indexOf(e)&&row.roundNumber===round&&exactVerifiedNurseryRestartReceipt(s,row))){
     if(committedFaceUpAttackPlayIndex(s,{instanceId:e.sourceCardId!,definitionId:ALTERA_SWORD},card.ownerPlayerId,playIndex)!==playIndex)return false;
+    // Match the actual current physical use when it is still the latest play.
+    // A subsequent real play can replace the ordinal, while closing/removing the
+    // old attack normally preserves it. Never equate a replay to an earlier use.
+    const source=historicalNativeSword(s,card,e.sourceCardId)!,current=r.cardState[source.instanceId];
+    const laterPlay=(r.attackPlayFacts??[]).slice(playIndex+1).some(f=>f.instanceId===source.instanceId&&
+      f.definitionId===ALTERA_SWORD&&f.playerId===card.ownerPlayerId&&f.round===round);
+    if(current?.playedRound===round&&Number.isSafeInteger(current.playedAtSequence)){
+      if(laterPlay?sequence>=current.playedAtSequence!:sequence!==current.playedAtSequence)return false;
+    } else if(source.zone==='attack_area')return false;
   }
   return true;
 }
