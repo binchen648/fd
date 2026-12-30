@@ -1,3 +1,4 @@
+import { hasCurrentAlteraOrbitalEntry, hasHistoricalAlteraOrbitalEntry, qualifiesAsBattleAttack } from './battle-attack-eligibility';
 import { isNonRecursivePrintedAttackPower } from './printed-attack-rank';
 import { SHUTEN_DECK_EFFECT, SHUTEN_SOURCE, isShutenDeckFraction } from './shuten-deck-fraction-contract';
 import { TWELVE_LABORS_RECEIPT, isTwelveLaborsCandidate, isTwelveLaborsAbility, twelveLaborsSourceKind, twelveLaborsReceiptKey, twelveLaborsSiblingIds, validTwelveLaborsForRestore, twelveLaborsPermanentPower, recordTwelveLaborsZoneLifecycle } from './twelve-labors';
@@ -3837,10 +3838,9 @@ function applyNeutralAttackBasePower(s:GameState, source:CardInstance, result:{v
   battleLocation?:LocationId, prevent:string[]=[]):void {
   const runtime=s.abilityRuntime;
   if (!runtime || !s.eventPlacements.length || source.zone!=='attack_area' || source.visibility.scope!=='public' ||
-      !runtime.cardState[source.instanceId]?.active || runtime.cardState[source.instanceId]?.faceDown ||
-      cardPlayClassification(s,source.instanceId).playKind!=='attack') return;
+      !runtime.cardState[source.instanceId]?.active || runtime.cardState[source.instanceId]?.faceDown) return;
   const location=battleLocation ?? s.players.find(p=>p.id===source.controllerPlayerId&&p.status==='active')?.locationId;
-  if(!location)return;
+  if(!location||!qualifiesAsBattleAttack(s,source,location,cardPlayClassification(s,source.instanceId).playKind==='attack'))return;
   const rules=neutralEventAttackBaseRules(s,location,source.controllerPlayerId);
   if(!rules.length)return;
   const face=(c:CardInstance)=>unmodifiedPrintedAttackRank(s,c);
@@ -3849,7 +3849,7 @@ function applyNeutralAttackBasePower(s:GameState, source:CardInstance, result:{v
     const p=s.players.find(p=>p.id===c.controllerPlayerId&&p.status==='active');
     return c.zone==='attack_area'&&c.visibility.scope==='public'&&runtime.cardState[c.instanceId]?.active&&
       !runtime.cardState[c.instanceId]?.faceDown&&p?.locationId&&sameBattlefield(s,p.locationId,location)&&
-      cardPlayClassification(s,c.instanceId).playKind==='attack';
+      qualifiesAsBattleAttack(s,c,p.locationId,cardPlayClassification(s,c.instanceId).playKind==='attack');
   };
   const isHighest = printed!==undefined && rules.some(r=>r.op==='highest_printed_double') &&
     !s.cards.some(c=>comparable(c)&&(face(c)??-Infinity)>printed);
@@ -11331,10 +11331,13 @@ function settleCivilizationRuins(s: GameState,event: AbilityEvent): void {
       event.battlePhaseResolutionId!==phaseId || r.pendingBattleTerminalEvent?.id!==event.id) return;
   for (const receipt of doEventsOfType(r.events, 'altera_orbital_strike_entered').filter(e=>e.type==='altera_orbital_strike_entered' && e.details?.round===String(s.round.roundNumber))) {
     const physical=s.cards.find(c=>c.instanceId===receipt.cardInstanceId && c.definitionId===ALTERA_TEAR);
-    const location=r.pendingBattleTerminalEvent.battleOutcomes?.find(row=>row.battlefieldId===receipt.details?.locationId &&
-      row.participantPlayerIds?.includes(receipt.playerId!))?.battlefieldId as GameState['eventPlacements'][number]['locationId']|undefined;
-    if (!physical || physical.zone==='removed_from_game' || !location ||
-        !isAlteraTearCard(r.pack.cards[physical.definitionId]) || physical.ownerPlayerId!==receipt.playerId) continue;
+    // A merged battlefield has one terminal result, but the orbital receipt
+    // and its replacement event belong to the actual physical battlefield.
+    const location=getEnabledLocations(s.map,s.locationConfig).find(l=>l.id===receipt.details?.locationId && isBattlefield(s,l.id))?.id;
+    const joinedOutcome=location && r.pendingBattleTerminalEvent.battleOutcomes?.some(row=>
+      row.battlefieldId===groupLocation(s,location) && row.participantPlayerIds?.includes(receipt.playerId!));
+    if (!physical || physical.zone==='removed_from_game' || !location || !joinedOutcome ||
+        !hasCurrentAlteraOrbitalEntry(s,physical,location) || physical.ownerPlayerId!==receipt.playerId) continue;
     moveCard(s,physical.instanceId,'removed_from_game');
     markCivilizationRuinBattlefield(s,location);
     if (hasCivilizationRuin(s,location)) continue;
@@ -17272,8 +17275,14 @@ export function isDeferredAbilityRuntimeProvenanceValidForRestore(s: GameState):
             e.abilityId===ALTERA_PLACEMENT && e.details?.round===String(cs.playedRound) && e.details?.locationId===loc &&
             s.cards.some(source=>source.instanceId===e.sourceCardId && source.definitionId===ALTERA_SWORD && source.ownerPlayerId===c.ownerPlayerId))) return false;
       if (c.zone==='attack_area' && (cs.playedRound>=s.round.roundNumber ||
-          !doEventsOfType(r.events, 'altera_orbital_strike_entered').some(e=>e.type==='altera_orbital_strike_entered' && e.cardInstanceId===c.instanceId && e.playerId===c.ownerPlayerId &&
-            e.abilityId===ALTERA_ORBITAL && e.details?.round===String(s.round.roundNumber) && e.details?.locationId===loc))) return false;
+          !hasCurrentAlteraOrbitalEntry(s,c,loc))) return false;
+    }
+    // Entry proof is historical, not limited to an attack that is still active/on the field.
+    for (const entry of doEventsOfType(r.events,'altera_orbital_strike_entered')) {
+      if (entry.type!=='altera_orbital_strike_entered') continue;
+      const physical=s.cards.find(c=>c.instanceId===entry.cardInstanceId);
+      const entryRound=Number(entry.details?.round), location=entry.details?.locationId;
+      if (!physical || !location || !hasHistoricalAlteraOrbitalEntry(s,physical,location,entryRound)) return false;
     }
     const ruinPlacements=s.eventPlacements.filter(e=>civilizationRuin(e.eventCardId));
     const ruinReceipts=doEventsOfType(r.events, 'altera_civilization_ruin_installed').filter(e=>e.type==='altera_civilization_ruin_installed');
@@ -17283,8 +17292,7 @@ export function isDeferredAbilityRuntimeProvenanceValidForRestore(s: GameState):
           isBattlefield(s,p.locationId) && ruinReceipts.some(e=>e.details?.locationId===p.locationId &&
             e.abilityId===ALTERA_ORBITAL && s.cards.some(c=>c.instanceId===e.sourceCardId && c.definitionId===ALTERA_TEAR &&
               c.ownerPlayerId===e.playerId && c.zone==='removed_from_game' && isAlteraTearCard(r.pack.cards[c.definitionId])) &&
-            doEventsOfType(r.events, 'altera_orbital_strike_entered').some(q=>q.type==='altera_orbital_strike_entered' && q.sourceCardId===e.sourceCardId &&
-              q.playerId===e.playerId && q.details?.round===e.details?.round && q.details?.locationId===p.locationId)))) return false;
+            s.cards.some(c=>c.instanceId===e.sourceCardId && hasHistoricalAlteraOrbitalEntry(s,c,p.locationId,Number(e.details?.round)))))) return false;
     const meltCopies = s.cards.filter(c=>/^melt-infected-copy-[1-9][0-9]*$/.test(c.instanceId));
     const meltRows = (r.pendingSkillInfections ?? []).filter(row=>row.copiedCardId !== undefined);
     if (meltCopies.length !== meltRows.length || new Set(meltRows.map(row=>row.copiedCardId)).size !== meltRows.length ||

@@ -3015,7 +3015,7 @@ function V3SessionTableInner({
             speed={vfxSpeed} reduceMotion={reduceMotion} inline statusTarget={turnStatusTarget}
             onFinalPresentation={mode => setGrailStage(mode === 'play' ? 'waiting' : 'closed')}
             onPriorityPresented={id=>setPresentedPriority(prev=>prev?.scope===visualScope && prev.id===id ? prev : {scope:visualScope,id})}
-            onPlay={(events,effects)=>{
+            onPlay={(events,effects,beat)=>{
               vfxDispatcher.dispatchBatch(events, 1.3);
               setPlayedCues({scope:visualScope,effects});
               const notice=(slot:'vp'|'shield'|'defeat')=>effects.flatMap(e=>e.notice?.slot===slot?[e.notice.text]:[]).join(' · ') || null;
@@ -3025,7 +3025,7 @@ function V3SessionTableInner({
               const pulses=effects.flatMap(e=>e.pulse?[e.pulse]:[]);
               if(pulses.length)setF06cPulses(prev=>[...prev.slice(-16),...pulses]);
               for(const {reward} of effects){
-                if(!reward)continue;
+                if(!reward||beat.flows?.length)continue;
                 const place=Array.from(document.querySelectorAll<HTMLElement>('.v3-loc-card')).find(el=>el.dataset.locationId===reward.place);
                 const target=Array.from(document.querySelectorAll<HTMLElement>('.v3-opp-capsule')).find(el=>el.dataset.vfxAnchor==='player:'+reward.id);
                 const fx=place&&target?rewardFlight(place,target,reward.amount,1/vfxSpeed):undefined;
