@@ -1,3 +1,4 @@
+import { isSupportedAbilityOnlyBattleAttackDefinition } from '../../src/ability/battle-attack-eligibility';
 import { isNonRecursivePrintedAttackPower } from '../../src/ability/printed-attack-rank';
 import { hasNativeSkillSourceEligibility, nativeSkillAbilityFingerprint, validNativeSkillSourceEligibility } from '../../src/ability/native-skill-source-policy';
 import { LEGACY_NATIVE_SKILL_SOURCE_POLICIES } from '../../src/ability/native-skill-source-policy-legacy';
@@ -59,6 +60,16 @@ describe('Formal pack shared gate contracts (static definition/state matrix, not
       expect(isNonRecursivePrintedAttackPower({op:'count_cards',zone:'discard',owner:'controller',constraints:[{type,value:5}]})).toBe(false);
     expect(isNonRecursivePrintedAttackPower({formulaRef:'cardFace.basePower'})).toBe(false);
     expect(isNonRecursivePrintedAttackPower(0)).toBe(true);
+  });
+  it('requires explicit battle-entry eligibility for every production ability-only card with printed attack power',()=>{
+    const printed=Object.values(pack.cards).filter(def=>classifyCardPlay(def).playKind==='ability_only' &&
+      def.cardFace.basePower!==undefined && def.cardFace.basePower!==0);
+    expect(printed.filter(def=>!isSupportedAbilityOnlyBattleAttackDefinition(def)).map(def=>def.id),
+      'Register and test an exact native battlefield entry before adding nonzero ability-only printed power').toEqual([]);
+    expect(printed.some(def=>def.id==='servant.altera.skill.sc-altera-2')).toBe(true);
+    const tear=pack.cards['servant.altera.skill.sc-altera-2']!;
+    expect(isSupportedAbilityOnlyBattleAttackDefinition({...tear,cardFace:{...tear.cardFace,basePower:16}})).toBe(false);
+    expect(classifyCardPlay(tear).playKind).toBe('ability_only');
   });
   it('counts equivalent Luck names within the same owned zone at most once per physical card',()=>{
     const violations:string[]=[];

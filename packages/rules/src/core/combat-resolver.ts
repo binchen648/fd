@@ -1,3 +1,4 @@
+import { qualifiesAsBattleAttack } from '../ability/battle-attack-eligibility';
 import { tokiomiBurnPower } from '../ability/interpreter';
 import { TOKIOMI_BURN_KEY } from '../ability/tokiomi-burn-contracts';
 import { situationBenefitsSuppressed } from '../ability/situation-benefit-suppression';
@@ -23,7 +24,7 @@ import { roundSkillProfileSuppressed } from '../ability/round-skill-profile-capa
 import { danHonorSuppresses } from '../ability/movement-competition-suppression';
 import {groupedBattlefieldMembers,groupLocation,groupedAt} from '../ability/moon-merge';
 import {moonEventEffectLocation} from '../ability/moon-event-locality';
-import { ALTERA_TEAR, alteraProtectsAttack, civilizationRuin, isAlteraTearCard } from '../ability/altera-tear';
+import { alteraProtectsAttack, civilizationRuin } from '../ability/altera-tear';
 import { BATTLE_LOSS_WAIVER_TRIGGER, BATTLE_LOSS_WAIVER_RECEIPT, battleLossWaiverEventId, isBattleLossWaiverAbility } from '../ability/battle-loss-waiver';
 import { effectiveEventPlacementVp } from '../ability/event-challenge';
 import { collectBattleEventRewardFacts } from '../ability/event-printed-reward';
@@ -823,11 +824,8 @@ export function deriveBattleParticipantsFromState(
       const authoredAttackCards: NonNullable<CombatParticipantInput['attackCards']> = [];
       let cardFloorAdjustments: number[] | undefined;
       const authoredPower = authoredAttacks.reduce((sum, card) => {
-        const orbital = card.definitionId===ALTERA_TEAR && isAlteraTearCard(state.abilityRuntime!.pack.cards[card.definitionId]) &&
-          state.abilityRuntime!.events.some(e=>e.type==='altera_orbital_strike_entered' && e.cardInstanceId===card.instanceId &&
-            e.details?.round===String(state.round.roundNumber) && e.details?.locationId===battlefieldId);
         if (state.abilityRuntime!.cardState[card.instanceId]?.faceDown ||
-            (!orbital && classifyCardPlay(effectiveCardDefinition(state, card.instanceId)).playKind !== 'attack')) return sum + calculateCardPower(state,card.instanceId).value;
+            !qualifiesAsBattleAttack(state,card,battlefieldId,classifyCardPlay(effectiveCardDefinition(state, card.instanceId)).playKind==='attack')) return sum + calculateCardPower(state,card.instanceId).value;
         const tags = getEffectiveCardAttributes(state,card.instanceId,battlefieldId);
         const context=cardBattleEnvironment(state,battlefieldId,player.id,card.instanceId,tags);
         // Environment is itemized separately at the aggregate layer; include it only once.
