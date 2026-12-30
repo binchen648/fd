@@ -1,5 +1,8 @@
 import {expect,it} from 'vitest';
 import {getMasterSaintQuartz} from '../../src/core/saint-quartz';
+import {isArtoiraCanonicalLuck,isMuramasaDefinition} from '../../src/ability/artoira-revised-contracts';
+import {isRedMasterSkillAuthoringCard} from '../../src/ability/native-master-contracts';
+import type {ExecutableCardDefinition} from '../../src/ability/types';
 import {createMatchSession,restoreMatchSession} from '../../src/match-session';
 import {orderedMuramasaPairPlan,muramasaPairAmounts} from '../../src/ability/artoira-muramasa-pair';
 import {advanceAbilityPhase,calculateCardPower,classifyCardPlay} from '../../src/ability/interpreter';
@@ -299,4 +302,21 @@ it('native Muramasa returned by real standard cleanup can be played in a later r
  rt.processedEvents.push('artoira-muramasa-proof:'+JSON.stringify([duplicate.type,duplicate.roundNumber,duplicate.playerId,duplicate.sourceCardId,duplicate.cardInstanceId,duplicate.details]));
  expect(()=>restore(forged)).toThrow();
 
+},15000);
+
+
+it('printed Muramasa remains an exact red master attack and not a servant or innate source; live colors never replace its authored face',()=>{
+ const r=create().state.abilityRuntime!;
+ const muramasa=r.pack.cards[MASTER+'.skill.ascension']!;
+ const luck=r.pack.cards['basic.luck'] as ExecutableCardDefinition;
+ expect(isMuramasaDefinition(muramasa)).toBe(true);expect(isArtoiraCanonicalLuck(luck)).toBe(true);
+ expect(isRedMasterSkillAuthoringCard(muramasa)).toBe(true);
+ expect(isRedMasterSkillAuthoringCard({...muramasa,cardType:'servant_skill'})).toBe(false);
+ expect(isRedMasterSkillAuthoringCard({...muramasa,playTiming:{mode:'ability_only'}})).toBe(false);
+ expect(isRedMasterSkillAuthoringCard(luck)).toBe(false);
+ expect(isMuramasaDefinition({...muramasa,cardType:'servant_skill'})).toBe(false);
+ expect(isMuramasaDefinition({...muramasa,playTiming:{mode:'ability_only'}})).toBe(false);
+ expect(isMuramasaDefinition({...muramasa,cardFace:{...muramasa.cardFace,attributes:['宝具','力量']}})).toBe(false);
+ expect(isMuramasaDefinition({...muramasa,cardFace:{...muramasa.cardFace,attributes:['特殊','宝具']}})).toBe(false);
+ expect(isArtoiraCanonicalLuck({...luck,cardFace:{...luck.cardFace,attributes:['力量']}})).toBe(false);
 },15000);

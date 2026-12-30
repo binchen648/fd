@@ -12,6 +12,8 @@ import {copiedSkillOriginal} from './temporary-attacks';
 import {copyPlayKey,SKILL_COPY_CARD} from './skill-copy-stance';
 import {isHistoricalAmakusaCopiedSource} from './amakusa-linked-copy';
 import {isAcceptedMasterAscensionUnlockAbility} from './master-ascension-unlock-capability';
+import {isFaceUpActualAttackPlayFact} from './attack-entry-facts';
+import {isActiveCardSource} from '../core/card-source-state';
 
 const PAIR='artoira_muramasa_pair_printed',ACTIVATION='artoira_muramasa_activation',PROOF='artoira-muramasa-proof:';
 export type MuramasaPrintedContributor={instanceId:string;definitionId:string;rank:number};
@@ -25,7 +27,7 @@ const pairKey=(e:SafeEvent)=>JSON.stringify([e.playerId,e.sourceCardId,e.cardIns
 const witness=(e:SafeEvent)=>PROOF+JSON.stringify([e.type,e.roundNumber,e.playerId,e.sourceCardId,e.cardInstanceId,e.details]);
 const registered=(s:GameState,e:SafeEvent)=>doHasProcessedEvent(s.abilityRuntime!.processedEvents,witness(e));
 const current=(s:GameState,c:CardInstance|undefined,actor:string)=>!!c&&c.controllerPlayerId===actor&&c.zone==='attack_area'&&c.visibility.scope==='public'&&
- s.abilityRuntime!.cardState[c.instanceId]?.active===true&&!s.abilityRuntime!.cardState[c.instanceId]?.faceDown;
+ isActiveCardSource(s,c.instanceId);
 const activations=(s:GameState)=>events(s,ACTIVATION);
 const lastActivation=(s:GameState,id:string,before=s.abilityRuntime!.events.length)=>activations(s).filter(e=>e.sourceCardId===id&&s.abilityRuntime!.events.indexOf(e)<before).at(-1);
 function activeEpoch(s:GameState,c:CardInstance|undefined,actor:string):SafeEvent|undefined {
@@ -69,7 +71,7 @@ function originalProvenance(s:GameState,c:CardInstance,actor:string,round:number
    const origin=s.cards.find(q=>q.instanceId===temp.sourceCardId);
    return temp.version===2&&temp.creatorPlayerId===actor&&temp.createdRound===round&&c.ownerPlayerId===actor&&c.generatedBy===temp.sourceCardId&&
     !!origin&&origin.ownerPlayerId===actor&&origin.definitionId===temp.sourceDefinitionId&&
-    temp.abilityId==='sc-atalanta-2.copy'&&!!fact&&fact.instanceId===temp.copiedFrom&&fact.playerId===actor&&!fact.faceDown&&
+    temp.abilityId==='sc-atalanta-2.copy'&&!!fact&&fact.instanceId===temp.copiedFrom&&fact.playerId===actor&&isFaceUpActualAttackPlayFact(fact)&&
     fact.round===round&&(fact.effectiveDefinitionId??fact.definitionId)===MURAMASA_ASCENSION;
  }
  if(c.definitionId===SKILL_COPY_CARD){
@@ -130,7 +132,7 @@ function activationShape(s:GameState,e:SafeEvent,currentFacts:boolean):boolean {
      const t=r.cardState[c.instanceId]?.temporaryAttack;
      if(c.definitionId!==d.physicalDefinition||c.ownerPlayerId!==d.owner||!t||t.version!==2||t.sourceCardId!==d.producer||t.abilityId!==d.producerAbility||t.copiedFrom!==parent.sourceCardId||String(t.copiedPlayIndex)!==d.fact||!originalProvenance(s,c,e.playerId!,e.roundNumber,before))return false;
    }else if(!events(s,'temporary_attack_dissolved').some(q=>q.sourceCardId===e.sourceCardId&&q.controllerId===e.playerId&&q.details?.definitionId===d.physicalDefinition&&q.details?.ownerPlayerId===d.owner&&q.details?.round===String(e.roundNumber)&&r.events.indexOf(q)>before))return false;
-   if(currentFacts){const f=r.attackPlayFacts?.[index(d.fact)!];if(!f||f.instanceId!==parent.sourceCardId||f.playerId!==e.playerId||f.faceDown||f.round!==e.roundNumber||(f.effectiveDefinitionId??f.definitionId)!==MURAMASA_ASCENSION)return false;}
+   if(currentFacts){const f=r.attackPlayFacts?.[index(d.fact)!];if(!f||f.instanceId!==parent.sourceCardId||f.playerId!==e.playerId||!isFaceUpActualAttackPlayFact(f)||f.round!==e.roundNumber||(f.effectiveDefinitionId??f.definitionId)!==MURAMASA_ASCENSION)return false;}
    return true;
  }
  if(d.originalActivation!==''||d.producer!==''||d.producerDefinition!==''||d.producerAbility!==''||!c||c.definitionId!==d.physicalDefinition||c.ownerPlayerId!==d.owner)return false;
@@ -138,7 +140,7 @@ function activationShape(s:GameState,e:SafeEvent,currentFacts:boolean):boolean {
  if(!originalProvenance(s,c,e.playerId!,provenanceRound,before))return false;
  if(d.kind==='play'){
    const n=index(d.fact);if(n===undefined||!index(d.playSequence))return false;
-   if(currentFacts){const f=r.attackPlayFacts?.[n];if(!f||f.instanceId!==c.instanceId||f.definitionId!==c.definitionId||f.playerId!==e.playerId||f.faceDown||f.round!==e.roundNumber)return false;}
+   if(currentFacts){const f=r.attackPlayFacts?.[n];if(!f||f.instanceId!==c.instanceId||f.definitionId!==c.definitionId||f.playerId!==e.playerId||!isFaceUpActualAttackPlayFact(f)||f.round!==e.roundNumber)return false;}
  }else{
    if(d.fact!=='')return false;
    if(currentFacts&&r.abilityUsage['neutral-attack-entry:'+JSON.stringify(['activate',c.instanceId,c.definitionId,e.playerId])]!==e.roundNumber)return false;
@@ -237,7 +239,7 @@ export function recordMuramasaPairs(s:GameState,actor:string,start:number,rows:M
  const r=s.abilityRuntime!,facts=r.attackPlayFacts??[];
  for(let i=start;i<facts.length;i++){
   const f=facts[i]!,c=s.cards.find(q=>q.instanceId===f.instanceId);
-  if(c&&!f.faceDown&&f.playerId===actor)makeActivation(s,actor,c,'play',i);
+  if(c&&isFaceUpActualAttackPlayFact(f)&&f.playerId===actor)makeActivation(s,actor,c,'play',i);
  }
  pairNewCoexistence(s,actor,rows);
 }

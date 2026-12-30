@@ -3848,7 +3848,7 @@ function muramasaOrdinaryPrintedContributors(s:GameState,source:CardInstance):Mu
   const location=s.players.find(p=>p.id===source.controllerPlayerId&&p.status==='active')?.locationId;
   for(const other of s.cards){
     if(other.instanceId===source.instanceId||other.controllerPlayerId!==source.controllerPlayerId||other.zone!=='attack_area'||other.visibility.scope!=='public'||
-       rt.cardState[other.instanceId]?.active!==true||rt.cardState[other.instanceId]?.faceDown||
+       !isActiveCardSource(s,other.instanceId)||
        !qualifiesAsBattleAttack(s,other,location??'',cardPlayClassification(s,other.instanceId).playKind==='attack'))continue;
     const original=rt.pack.cards[other.definitionId];
     const temp=rt.cardState[other.instanceId]?.temporaryAttack;
@@ -30681,7 +30681,7 @@ function playBatch(s: GameState, playerId: string, choices: BabylonPlay[], quota
       }
     }
   }
-  const pairedMuramasa=choices.filter(c=>!c.faceDown&&isMuramasaPrintedValue(definition(s,c.cardInstanceId)?.cardFace.basePower));
+  const pairedMuramasa=choices.filter(c=>!isFaceDownPlayIntent(c)&&isMuramasaPrintedValue(definition(s,c.cardInstanceId)?.cardFace.basePower));
   if(pairedMuramasa.length>=1)recordMuramasaPairs(s,playerId,burnBatchStart,muramasaOrdinaryPrintedContributors(s,card(s,pairedMuramasa[0]!.cardInstanceId)));
   seedManaLossPowerBatch(s,playerId,burnBatchStart,actualOwnBatchPayment);
   if(tokiomiBurnCount(s,playerId)){
