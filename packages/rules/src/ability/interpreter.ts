@@ -6252,6 +6252,10 @@ function situationNoblePlayForbidden(s: GameState, playerId: string, cardId: str
   const d = definition(s, cardId);
   return !!d && matchCardPlayForbidRules(s, playerId, d, '\u5b9d\u5177', cardId).some(rule => !hasPlayRuleException(d, rule));
 }
+function situationNobleAbilityForbidden(s: GameState, playerId: string, cardId: string): boolean {
+  const d = definition(s, cardId);
+  return !!d && matchCardPlayForbidRules(s, playerId, d, '\u5b9d\u5177', cardId).length > 0;
+}
 /** Attribute bans from public events govern using an attack, not placing it face down.
  * The same read is used by face-up plays and the later activation of hidden attacks. */
 function eventAttackAttributeUseForbidRules(s: GameState, playerId: string, cardId: string): string[] {
@@ -7761,7 +7765,7 @@ function canActivate(s: GameState, sourceId: string, a: AuthoringAbility, event?
       atalantaOpenBoar(s,card(s,sourceId).controllerPlayerId).length > 0) return false;
   if ((a.kind==='phase_action' || (a.kind==='passive' && a.activation.phase) || isVoluntaryAbilityUse(a)) &&
       (noblePhantasmBound(s,card(s,sourceId).controllerPlayerId,sourceId) ||
-       situationNoblePlayForbidden(s, card(s, sourceId).controllerPlayerId, sourceId))) return false;
+       situationNobleAbilityForbidden(s, card(s, sourceId).controllerPlayerId, sourceId))) return false;
   if (a.id===ENKIDU_CHAINS_ABILITY) {
     const c=card(s,sourceId), p=player(s,c.controllerPlayerId);
     if (!isEnkiduChains(a,c.definitionId) || !isBattlefield(s,p.locationId) || isClosedBattlefield(s,p.locationId) ||

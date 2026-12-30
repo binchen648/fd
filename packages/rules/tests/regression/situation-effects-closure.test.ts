@@ -1,3 +1,8 @@
+import { listEventRuleCandidates, moveEventRuleCandidates } from '../../src/ability/event-rule';
+import { refreshDerivedCardPlayForbids } from '../../src/ability/color-token';
+import { advanceAbilityPhase, calculateCardPower } from '../../src/ability/interpreter';
+import { doumanTerrainActivated } from '../../src/ability/uolga-apostle-terrain';
+import { gravityUse, gravityAwardKey } from '../../src/ability/uolga-gravity-np';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
 import { projectCurrentPlayerPowers } from '../../src/core/combat-resolver';
@@ -344,5 +349,229 @@ describe('Angra noble prohibition also applies to face-down attacks',()=>{
   expect(s).toEqual(before);
   s.ruleOverrides={...s.ruleOverrides,ignoreSituationPlayForbidAttributesByPlayer:{[actor.id]:['宝具']}};
   expect(getLegalActions(s,actor.id)).toContainEqual(expect.objectContaining(command));
+ });
+});
+
+describe('Angra noble prohibition blocks phase abilities on play-only exempt NPs', () => {
+ it('allows Artoria Alter Excalibur Morgan to be played under Angra but blocks Wind King Hammer phase_action unless player ignores situation use forbid', () => {
+  const session = openSituation(contracts.find(c => c.id === 'situation.angra_mainyu_shadow')!);
+  const s = session.state;
+  const r = s.abilityRuntime!;
+  const actor = s.players[0]!;
+  s.eventPlacements = [];
+  s.round.activePhase = 'action';
+  s.round.prioritySeat = actor.seat;
+  for (const p of s.players) { p.locationId = p.id === actor.id ? 'miyama_town' : 'magic_workshop'; p.mana = 12; }
+
+  const excaliburId = 'artoria-alt-excalibur-angra';
+  expect(r.pack.cards[EXEMPT_NP]).toBeDefined();
+  s.cards.push({
+   instanceId: excaliburId,
+   definitionId: EXEMPT_NP,
+   ownerPlayerId: actor.id,
+   controllerPlayerId: actor.id,
+   zone: 'skill',
+   visibility: { scope: 'public' },
+  });
+  r.cardState[excaliburId] = { active: false, faceDown: false };
+
+  // 1. Play-only exemption allows playing Excalibur Morgan face-up under Angra.
+  expect(session.dispatchPlayerAction(actor.id, { type: 'skip_normal_move' }).ok).toBe(true);
+  const partner = s.cards.find(c => c.controllerPlayerId === actor.id && c.zone === 'hand')!;
+  expect(session.dispatchPlayerAction(actor.id, { type: 'stage_attack_card', cardInstanceId: excaliburId }).ok).toBe(true);
+  expect(session.dispatchPlayerAction(actor.id, { type: 'stage_attack_card', cardInstanceId: partner.instanceId }).ok).toBe(true);
+  expect(session.dispatchPlayerAction(actor.id, { type: 'confirm_staged_attack' }).ok).toBe(true);
+  expect(s.cards.find(c => c.instanceId === excaliburId)?.zone).toBe('attack_area');
+
+  // 2. Wind King Hammer phase_action must NOT be offered or executable under Angra.
+  const manaBeforeHammer = session.state.players.find(p => p.id === actor.id)!.mana;
+  const hammer = { type: 'activate_ability' as const, cardInstanceId: excaliburId, abilityId: 'sc-artoria-alt-1.chain-of-wind-king' };
+  expect(getLegalActions(session.state, actor.id)).not.toContainEqual(expect.objectContaining(hammer));
+  const before = structuredClone(session.state);
+  expect(session.dispatchPlayerAction(actor.id, hammer).ok).toBe(false);
+  expect(session.state).toEqual(before);
+
+  // 3. Control: Zouken's player-level "ignore situation NP use forbid" DOES allow Wind King Hammer.
+  session.state.ruleOverrides = { ...session.state.ruleOverrides, ignoreSituationPlayForbidAttributesByPlayer: { [actor.id]: ['宝具'] } };
+  expect(getLegalActions(session.state, actor.id)).toContainEqual(expect.objectContaining(hammer));
+  expect(session.dispatchPlayerAction(actor.id, hammer).ok).toBe(true);
+  expect(session.state.players.find(p => p.id === actor.id)?.mana).toBe(manaBeforeHammer - 4);
+ });
+
+ it.each([
+  ['master.u-olga-marie.skill.np-muramasa', 'uolga.np-muramasa.action'],
+  ['master.u-olga-marie.skill.np-rasputin', 'uolga.np-rasputin.action'],
+  ['master.u-olga-marie.skill.np-douman', 'uolga.np-douman.action'],
+ ] as const)('blocks %s phase_action (%s) under Angra despite play-only exemption, and allows it with Zouken use exemption', (cardDefId, abilityId) => {
+  const session = openSituation(contracts.find(c => c.id === 'situation.angra_mainyu_shadow')!);
+  const s = session.state;
+  const r = s.abilityRuntime!;
+  const actor = s.players[0]!;
+  s.eventPlacements = [];
+  s.round.activePhase = 'action';
+  s.round.prioritySeat = actor.seat;
+  for (const p of s.players) { p.locationId = p.id === actor.id ? 'miyama_town' : 'shinto'; p.mana = 12; }
+
+  const npId = `uolga-np-${abilityId}`;
+  expect(r.pack.cards[cardDefId]).toBeDefined();
+  s.cards.push({
+   instanceId: npId,
+   definitionId: cardDefId,
+   ownerPlayerId: actor.id,
+   controllerPlayerId: actor.id,
+   zone: 'attack_area',
+   visibility: { scope: 'public' },
+  });
+  r.cardState[npId] = { active: true, faceDown: false, playedRound: s.round.roundNumber };
+
+  const cmd = { type: 'activate_ability' as const, cardInstanceId: npId, abilityId };
+  expect(getLegalActions(s, actor.id)).not.toContainEqual(expect.objectContaining(cmd));
+  const before = structuredClone(s);
+  expect(session.dispatchPlayerAction(actor.id, cmd).ok).toBe(false);
+  expect(s).toEqual(before);
+
+  // Control: player-level use exemption (Zouken) restores phase_action eligibility.
+  s.ruleOverrides = { ...s.ruleOverrides, ignoreSituationPlayForbidAttributesByPlayer: { [actor.id]: ['宝具'] } };
+  expect(getLegalActions(s, actor.id)).toContainEqual(expect.objectContaining(cmd));
+ });
+});
+
+
+const nativeAuth={persistenceSecret:'situation-native-noble-contract',persistenceScope:'situation-native-noble-contract'};
+const cheatId='event.moon_holy_grail.cheat_device';
+const UOLGA='master.u-olga-marie';
+
+function nativeNobleGame(zouken=false){
+ const session=zouken
+  ?createPostOpeningSession({persistenceSecret:nativeAuth.persistenceSecret,persistenceScope:nativeAuth.persistenceScope,seed:17,preserveRosterOrder:true,humanPlayerIds:humans,eventPoolId:'event-set.moon_holy_grail',
+   startingMasterIds:['master.zouken','master.bazett','master.kayneth','master.shinji','master.kiritsugu','master.maiya','master.gatou'],
+   startingServantIds:['servant.artoria-alt','servant.drake','servant.achilles','servant.artoriac','servant.ereshkigal','servant.tomoe','servant.kintoki']})
+  :createPostOpeningSession({persistenceSecret:nativeAuth.persistenceSecret,persistenceScope:nativeAuth.persistenceScope,seed:17,preserveRosterOrder:true,humanPlayerIds:humans,eventPoolId:'event-set.moon_holy_grail',
+   startingMasterIds:['master.u-olga-marie','master.bazett','master.kayneth','master.shinji','master.kiritsugu','master.maiya','master.gatou'],
+   startingServantIds:['servant.shakespeare','servant.drake','servant.achilles','servant.artoria-alt','servant.ereshkigal','servant.tomoe','servant.kintoki']});
+ const s=session.state,pack=s.abilityRuntime!.pack;
+ // Bound only the phase, mana, position, and authoritative situation to the tested round.
+ // Keep native roster, source cards and card generation; use physical event moves.
+ advanceAbilityPhase(s,'action',s.round.roundNumber);
+ s.round.prioritySeat=s.players[0]!.seat;
+ for(const p of s.players){p.locationId=p.id==='p1'?'shinto':'magic_workshop';p.mana=24;}
+ const existing=listEventRuleCandidates(s,pack,['event_battlefield']);
+ if(existing.length)moveEventRuleCandidates(s,pack,existing.map(x=>x.token),'event_discard');
+ s.currentSituationCardId='situation.angra_mainyu_shadow';
+ delete s.currentSituationColorToken;
+ s.currentSituationModifiers=[{sourceId:s.currentSituationCardId,targetTag:'迅捷',value:1}];
+ Object.assign(s.modeState!,{cardPlayForbids:[],closedLocations:[]});
+ refreshDerivedCardPlayForbids(s);
+ return session;
+}
+
+function ownNative(session:ReturnType<typeof nativeNobleGame>,id:string){
+ const c=session.state.cards.find(c=>c.controllerPlayerId==='p1'&&c.definitionId===id);
+ expect(c,id).toBeDefined();return c!;
+}
+
+function chooseNative(session:ReturnType<typeof nativeNobleGame>,selected:string){
+ const d=session.state.abilityRuntime!.pendingDecision!;
+ expect(d?.candidates).toContain(selected);
+ const r=session.dispatchPlayerAction('p1',{type:'choose_target',decisionId:d.id,selectedIds:[selected]});
+ expect(r.ok,JSON.stringify(r.rejection)).toBe(true);
+}
+
+function nativeApostle(name:string){
+ const session=nativeNobleGame();
+ const src=ownNative(session,'servant.shakespeare.skill.sc-shakespeare-2');
+ const r=session.dispatchPlayerAction('p1',{type:'activate_ability',cardInstanceId:src.instanceId,abilityId:'sc-shakespeare-2.role-reversal'});
+ expect(r.ok,JSON.stringify(r.rejection)).toBe(true);
+ chooseNative(session,ownNative(session,UOLGA+'.skill.apostle-'+name).instanceId);
+ chooseNative(session,ownNative(session,'servant.shakespeare.skill.sc-shakespeare-1').instanceId);
+ chooseNative(session,'finish');
+ const generated=ownNative(session,UOLGA+'.skill.np-'+name);
+ expect(generated.zone).toBe('skill');
+ expect(generated.generatedBy).toBeTruthy();
+ return {session,cardId:generated.instanceId};
+}
+
+function setCheat(session:ReturnType<typeof nativeNobleGame>,enabled:boolean){
+ const s=session.state,pack=s.abilityRuntime!.pack;
+ const row=listEventRuleCandidates(s,pack,enabled?['event_deck','event_discard']:['event_battlefield']).find(x=>x.eventCardId===cheatId);
+ expect(row,'native physical cheat device from the Moon pool').toBeDefined();
+ moveEventRuleCandidates(s,pack,[row!.token],enabled?'event_battlefield':'event_discard',enabled?{locationId:'shinto',visibility:'public'}:{});
+ refreshDerivedCardPlayForbids(s);
+}
+
+function nativePlay(session:ReturnType<typeof nativeNobleGame>,cardId:string,append=false){
+ const s=session.state;
+ const skip=session.dispatchPlayerAction('p1',{type:'skip_normal_move'});
+ expect(skip.ok,JSON.stringify(skip.rejection)).toBe(true);
+ const partner=s.cards.find(c=>c.controllerPlayerId==='p1'&&c.zone==='hand')!;
+ const stage=(id:string)=>{
+  const r=session.dispatchPlayerAction('p1',{type:'stage_attack_card',cardInstanceId:id});
+  expect(r.ok,JSON.stringify(r.rejection)).toBe(true);
+ };
+ if(append){stage(partner.instanceId);stage(s.cards.find(c=>c.controllerPlayerId==='p1'&&c.zone==='hand'&&c.instanceId!==partner.instanceId)!.instanceId);stage(cardId);}
+ else {stage(cardId);stage(partner.instanceId);}
+ const played=session.dispatchPlayerAction('p1',{type:'confirm_staged_attack'});
+ expect(played.ok,JSON.stringify(played.rejection)).toBe(true);
+ expect(s.cards.find(c=>c.instanceId===cardId)?.zone).toBe('attack_area');
+ expect(s.abilityRuntime!.cardState[cardId]).toMatchObject({active:true,faceDown:false});
+}
+
+function nativeReject(session:ReturnType<typeof nativeNobleGame>,cmd:Parameters<typeof session.dispatchPlayerAction>[1]){
+ expect(getLegalActions(session.state,'p1')).not.toContainEqual(expect.objectContaining(cmd));
+ const before=structuredClone(session.state);
+ expect(session.dispatchPlayerAction('p1',cmd).ok).toBe(false);
+ expect(session.state).toEqual(before);
+}
+
+describe('native noble use versus play-only exemptions under Angra',()=>{
+ it.each([['muramasa',6],['rasputin',4],['douman',2]] as const)('really upgrades and plays %s; only real Cheat Device allows its paid use', (name,cost)=>{
+  const {session,cardId}=nativeApostle(name);
+  nativePlay(session,cardId,name==='muramasa');
+  const s=session.state;
+  const cmd={type:'activate_ability' as const,cardInstanceId:cardId,abilityId:'uolga.np-'+name+'.action'};
+  if(name==='rasputin')expect(s.abilityRuntime!.responseWindows.flatMap(w=>w.choices).some(c=>c.abilityId==='uolga.np-rasputin.move')).toBe(false);
+  if(name==='douman')expect(doumanTerrainActivated(s,cardId,'p1')).toBe(true);
+  nativeReject(session,cmd);
+  setCheat(session,true);
+  const currentPower=calculateCardPower(s,cardId).value;
+  const deck=s.cards.filter(c=>c.controllerPlayerId==='p1'&&c.zone==='deck').slice(0,3);
+  const mana=s.players[0]!.mana;
+  expect(getLegalActions(s,'p1')).toContainEqual(expect.objectContaining(cmd));
+  const accepted=session.dispatchPlayerAction('p1',cmd);
+  expect(accepted.ok,JSON.stringify(accepted.rejection)).toBe(true);
+  expect(s.players[0]!.mana).toBe(mana-cost);
+  if(name==='muramasa'){
+   expect(deck).toHaveLength(3);
+   expect(deck.every(c=>s.cards.find(x=>x.instanceId===c.instanceId)?.zone==='removed_from_game')).toBe(true);
+   expect(calculateCardPower(s,cardId).value).toBe(currentPower+deck.reduce((sum,c)=>sum+(Number(s.abilityRuntime!.pack.cards[c.definitionId]?.cardFace.basePower)||0),0));
+  }
+  if(name==='rasputin')expect(s.abilityRuntime!.abilityUsage[gravityAwardKey(s.round.roundNumber,'p1')]).toBe(1);
+  if(name==='douman')expect(s.abilityRuntime!.abilityUsage[gravityUse(s.round.roundNumber,cardId,'p1')]).toBe(1);
+ });
+ it.each([false,true])('rechecks a real Rasputin optional response after signed restore (Cheat Device remains=%s)',remains=>{
+  const {session,cardId}=nativeApostle('rasputin');
+  setCheat(session,true);
+  nativePlay(session,cardId);
+  const win=session.state.abilityRuntime!.responseWindows.find(w=>w.choices.some(c=>c.abilityId==='uolga.np-rasputin.move'));
+  expect(win).toBeDefined();
+  const resumed=restoreMatchSession(session.serializeSession(),nativeAuth);
+  const cmd={type:'resolve_response' as const,windowId:win!.id,cardInstanceId:cardId,abilityId:'uolga.np-rasputin.move'};
+  if(!remains){setCheat(resumed,false);nativeReject(resumed,cmd);expect(resumed.state.players[0]!.locationId).toBe('shinto');}
+  else {
+   const r=resumed.dispatchPlayerAction('p1',cmd);expect(r.ok,JSON.stringify(r.rejection)).toBe(true);
+   expect(resumed.state.abilityRuntime!.pendingDecision?.candidates).not.toContain('magic_workshop');
+   chooseNative(resumed,'miyama_town');
+   expect(resumed.state.players[0]!.locationId).toBe('miyama_town');
+  }
+ });
+ it('native Zouken game-start player use exception really pays Wind King Hammer without Cheat Device',()=>{
+  const session=nativeNobleGame(true);
+  const src=ownNative(session,EXEMPT_NP);
+  nativePlay(session,src.instanceId);
+  const s=session.state,mana=s.players[0]!.mana;
+  const cmd={type:'activate_ability' as const,cardInstanceId:src.instanceId,abilityId:'sc-artoria-alt-1.chain-of-wind-king'};
+  expect(getLegalActions(s,'p1')).toContainEqual(expect.objectContaining(cmd));
+  const r=session.dispatchPlayerAction('p1',cmd);expect(r.ok,JSON.stringify(r.rejection)).toBe(true);
+  expect(s.players[0]!.mana).toBe(mana-4);
  });
 });
