@@ -344,6 +344,7 @@ import {
   ASHWATTHAMA_TIME_ABILITY,
   ASHWATTHAMA_TIME_EFFECT,
   ashwatthamaAngerDoubleKey,
+  ashwatthamaCurseAtTrustedWin,
   ashwatthamaBurnSituationsKey,
   ashwatthamaCurseLiveCandidates,
   ashwatthamaDiscardSituationCandidates,
@@ -3780,46 +3781,6 @@ export function projectTokiomiBurnOptions(s:GameState,d:PendingDecision):{id:str
 }
 function drainTokiomiBurnRemoval(s:GameState):void {
   if(!drainTokiomiBurn(s,tokiomiBurnPrice,p=>nextId(s,p)))reject('invalid_state','Invalid Burn batch or continuation');
-}
-function validAshwatthamaDeferredCurses(s: GameState): boolean {
-  const deferred = (s as unknown as { modeState?: Record<string, unknown> }).modeState?.ashwatthamaDeferredCurses;
-  if (deferred === undefined) return true;
-  if (!Array.isArray(deferred)) return false;
-  if (deferred.length === 0) return true;
-  const r = runtime(s);
-  if (r.preventEffects || !r.pendingDecision || (s.round.activePhase !== 'battle' && s.round.activePhase !== 'round_end')) return false;
-  const counts = new Map<string, number>();
-  for (const item of deferred) {
-    if (!item || typeof item !== 'object') return false;
-    const entry = item as { sourceCardId?: unknown; controllerId?: unknown };
-    if (typeof entry.sourceCardId !== 'string' || typeof entry.controllerId !== 'string') return false;
-    const maxPerSource = alicePhantom(s, entry.controllerId) ? 2 : 1;
-    const nextCount = (counts.get(entry.sourceCardId) ?? 0) + 1;
-    if (nextCount > maxPerSource) return false;
-    counts.set(entry.sourceCardId, nextCount);
-    if (!isNativeAshwatthamaS1Source(s, entry.sourceCardId, entry.controllerId, ASHWATTHAMA_CURSE_ABILITY, (st, id) => Boolean(cardTextSuppressionSource(st, id)))) {
-      return false;
-    }
-  }
-  return true;
-}
-
-function drainAshwatthamaDeferredCurses(s:GameState):void {
-  const r = runtime(s);
-  const mode = modeState(s);
-  const q = mode.ashwatthamaDeferredCurses as Array<{ sourceCardId: string; controllerId: string }> | undefined;
-  if (!q?.length || r.pendingDecision) return;
-  while (q.length && !r.pendingDecision) {
-    const next = q.shift()!;
-    if (!isNativeAshwatthamaS1Source(s, next.sourceCardId, next.controllerId, ASHWATTHAMA_CURSE_ABILITY, (st, id) => Boolean(cardTextSuppressionSource(st, id)))) continue;
-    const pl = player(s, next.controllerId);
-    if (pl.vp >= 1) {
-      r.pendingDecision = buildAshwatthamaCurseDecision(context(s, next.sourceCardId, ASHWATTHAMA_CURSE_ABILITY), nextId(s, 'ashwatthama-curse'));
-    } else if (active(s, next.sourceCardId) && !isCardCloseForbidden(s, next.sourceCardId, next.controllerId)) {
-      closeOwnAttack(s, next.controllerId, next.sourceCardId, false, ASHWATTHAMA_CURSE_ABILITY);
-    }
-  }
-  if (!q.length) delete mode.ashwatthamaDeferredCurses;
 }
 function chooseTokiomiBurnRemoval(s:GameState,d:PendingDecision,selected:string[]):void {
   if(!exactRestoreValue(d,expectedTokiomiBurnDecision(s,d))||!Array.isArray(selected)||
@@ -17063,13 +17024,10 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
       if (!isNativeAshwatthamaS1Source(s, ctx.sourceCardId, p.id, ctx.abilityId, (st, id) => Boolean(cardTextSuppressionSource(st, id)))) {
         reject('invalid_source', 'Krishna Curse requires active native Ashwatthama S1');
       }
+      if (!ashwatthamaCurseAtTrustedWin(s, ctx) || r.pendingDecision)
+        reject('invalid_state', 'Krishna Curse requires its trusted serial personal victory');
       if (p.vp >= 1) {
-        if (!r.pendingDecision) {
-          r.pendingDecision = buildAshwatthamaCurseDecision(ctx, nextId(s, 'ashwatthama-curse'));
-        } else {
-          const q = (modeState(s).ashwatthamaDeferredCurses ??= []) as Array<{ sourceCardId: string; controllerId: string }>;
-          q.push({ sourceCardId: ctx.sourceCardId, controllerId: p.id });
-        }
+        r.pendingDecision = buildAshwatthamaCurseDecision(ctx, nextId(s, 'ashwatthama-curse'));
       } else if (active(s, ctx.sourceCardId) && !isCardCloseForbidden(s, ctx.sourceCardId, p.id)) {
         closeOwnAttack(s, p.id, ctx.sourceCardId, false, ctx.abilityId);
       }
@@ -18153,7 +18111,8 @@ export function isDeferredAbilityRuntimeProvenanceValidForRestore(s: GameState):
   if (!validAliceOutcomeQueue(s) || !validAlicePhantomsForRestore(s) || !isPersistentLocationTerrainRuntimeProvenanceValidForRestore(s) || !isEffectiveLocationRestrictionRuntimeProvenanceValidForRestore(s)) return false;
   if(!definitionResourceBindingRuntimeValidForRestore(s)) return false;
   if (!validDanSupplyForRestore(s)) return false;
-  if (!validAshwatthamaDeferredCurses(s)) return false;
+  const legacyAshwatthamaCurses = s.modeState?.ashwatthamaDeferredCurses;
+  if (legacyAshwatthamaCurses !== undefined && (!Array.isArray(legacyAshwatthamaCurses) || legacyAshwatthamaCurses.length !== 0)) return false;
   if (!validAkihaBloodlustForRestore(s)) return false;
   for (const [cardId, cardSt] of Object.entries(s.abilityRuntime?.cardState ?? {})) {
     if (cardSt?.garethOverloadStrengthRound !== undefined) {
@@ -29827,6 +29786,12 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
             controllerId: playerId,
             sourceCardId: d.context.sourceCardId,
             abilityId: ASHWATTHAMA_CURSE_ABILITY,
+            roundNumber: s.round.roundNumber,
+            resultId: d.context.event!.resultId,
+            battleId: d.context.event!.battleId,
+            battlePhaseResolutionId: d.context.event!.battlePhaseResolutionId,
+            battlefieldId: d.context.event!.battlefieldId,
+            triggerEventId: d.context.event!.id,
             after: p.vp - 1,
             semantic: 'cost',
           }, r.events);
@@ -32267,7 +32232,6 @@ export function dispatchAbilityCommand(s: GameState, playerId: string, command: 
     drainAfterPlayBatches(copy);
     if (copy.round.roundNumber === 11 && phase(copy) === 'preparation') resumeIndiaJudgment(copy);
     drainTokiomiBurnRemoval(copy);
-    drainAshwatthamaDeferredCurses(copy);
     runtime(copy).revision++;
     Object.assign(s, copy);
     copyOpponentCloseToOneServerAuthority(copy, s);

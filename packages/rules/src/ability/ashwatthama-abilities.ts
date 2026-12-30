@@ -1,4 +1,6 @@
 import { isActiveCardSource } from '../core/card-source-state';
+import { trustedBattleOutcome } from './trusted-battle-outcome';
+import { doHasProcessedEvent } from '../do-incremental-capture';
 import type { GameState } from '../schema/game';
 import type { EffectContext, PendingDecision, RuleNode } from './types';
 
@@ -166,22 +168,46 @@ export function ashwatthamaCurseLiveCandidates(state: GameState, controllerId: s
   return pl && pl.vp >= 1 ? ['pay_vp', 'close'] : ['close'];
 }
 
+/** A curse continuation is the current, just-dispatched card group of the
+ * shared post-scoring cursor, not a freely queued player/source pair. */
+export function ashwatthamaCurseAtTrustedWin(state: GameState, ctx: EffectContext): boolean {
+  const r = state.abilityRuntime, cursor = r?.pendingPostScoringCursor, event = ctx.event;
+  const result = trustedBattleOutcome(state, event, ctx.controllerId, 'win');
+  if (!r || !cursor || !event || !result || state.round.activePhase !== 'battle' ||
+      result.battlePhaseResolutionId !== `battle-phase:${state.round.roundNumber}` ||
+      cursor.rootId !== result.resultId || r.pendingPostBattleEvents?.[0]?.id !== result.resultId ||
+      cursor.stage !== 'cards' || cursor.step < 1 || !doHasProcessedEvent(r.processedEvents, event.id) ||
+      r.events.some(row => row.type === 'victory_points_committed' && row.playerId === ctx.controllerId &&
+        row.sourceCardId === ctx.sourceCardId && row.abilityId === ASHWATTHAMA_CURSE_ABILITY &&
+        row.resultId === result.resultId && row.triggerEventId === event.id && row.details?.vpSemantic === 'cost')) return false;
+  const member = cursor.groups[cursor.step - 1];
+  return member?.length === 1 && member[0]!.controllerId === ctx.controllerId &&
+    member[0]!.cardInstanceId === ctx.sourceCardId && member[0]!.abilityId === ASHWATTHAMA_CURSE_ABILITY &&
+    ctx.abilityId === ASHWATTHAMA_CURSE_ABILITY;
+}
 export function validAshwatthamaCurseDecision(
   state: GameState,
   decision: PendingDecision,
   isTextSuppressed?: (state: GameState, cardInstanceId: string) => boolean,
 ): boolean {
-  if (state.round.activePhase !== 'battle' && state.round.activePhase !== 'round_end') return false;
+  if (!ashwatthamaCurseAtTrustedWin(state, decision.context)) return false;
   if (decision.controllerId !== decision.context.controllerId || decision.remainingEffects.length !== 0) return false;
   if (decision.context.abilityId !== ASHWATTHAMA_CURSE_ABILITY) return false;
   if (!isNativeAshwatthamaS1Source(state, decision.context.sourceCardId, decision.controllerId, decision.context.abilityId, isTextSuppressed)) {
     return false;
   }
+  const count = decision.target.count;
+  if (!count || typeof count !== 'object' || Array.isArray(count)) return false;
+  const limits = count as Record<string, unknown>;
   return (
-    decision.min === 1 &&
-    decision.max === 1 &&
-    decision.candidates.length >= 1 &&
-    decision.candidates.every(id => id === 'pay_vp' || id === 'close')
+    /^ashwatthama-curse-\d+$/.test(decision.id) &&
+    decision.target.id === ASHWATTHAMA_CURSE_TARGET && decision.target.type === 'choice' &&
+    decision.target.selection === 'choose' && limits.min === 1 && limits.max === 1 &&
+    Object.keys(decision.target).sort().join(',') === 'count,id,selection,type' &&
+    Object.keys(limits).sort().join(',') === 'max,min' &&
+    decision.interaction === undefined &&
+    decision.min === 1 && decision.max === 1 &&
+    decision.candidates.length === 2 && decision.candidates[0] === 'pay_vp' && decision.candidates[1] === 'close'
   );
 }
 
