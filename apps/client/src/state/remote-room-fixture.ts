@@ -653,6 +653,7 @@ export function projectRemoteRoomFixture(
     ...(match.pendingReveal ? { pendingReveal: match.pendingReveal } : {}),
     ...(match.view.lastHandReveal ? { lastHandReveal: match.view.lastHandReveal } : {}),
     ...(match.view.abilityStates ? { abilityStates: match.view.abilityStates } : {}),
+    ...(match.view.knownServantClassByPlayer ? {knownServantClassByPlayer:match.view.knownServantClassByPlayer} : {}),
     ...(exposedIntelByPlayer ? { exposedIntelByPlayer } : {}),
     ...(match.view.playSummary ? { playSummary: match.view.playSummary } : {}),
     ...(match.view.playDiagnostics?.length ? { playDiagnostics: match.view.playDiagnostics } : {}),

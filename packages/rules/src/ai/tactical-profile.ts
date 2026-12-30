@@ -1,4 +1,5 @@
-import type { AuthoringCard, ExecutableCharacterDefinition, RuleNode } from '../ability/types';
+import type { AuthoringCard, ExecutableCardDefinition, ExecutableCharacterDefinition, RuleNode } from '../ability/types';
+import { KIREI_EXECUTOR, KIREI_SUPERVISOR, isKireiRoleAction } from '../ability/kirei-role';
 
 export type Tactic = 'scoring'|'mana'|'draw'|'defeat'|'ambush'|'copy'|'mobility'|'growth'|'burst'|'extraAttack'
   |'waiver'|'forcedDeploy'|'attackDiscount'|'independentDraw'|'handConversion'|'protection'
@@ -47,6 +48,21 @@ export function buildTacticalProfile(character:ExecutableCharacterDefinition,
       const {id}=ability;
       if (character.kind==='master') {
         if (id.startsWith('command-spell.')) continue;
+        // Native two-faces mechanics describe possible actions, not the live role,
+        // current legality, or any private information granted to the player.
+        if (key===KIREI_SUPERVISOR||key===KIREI_EXECUTOR) {
+          const native=card as ExecutableCardDefinition;
+          if(character.id==='master.kirei'&&native.ownerId===character.id&&native.id===key&&
+              native.playTiming.mode==='ability_only'&&native.playKind==='ability_only'&&isKireiRoleAction(ability,key)) {
+            if(key===KIREI_SUPERVISOR) mark('mobility',id);
+            else {
+              const effect=ability.effects[0]!, modifier=effect.modifier as RuleNode;
+              if(modifier.operation==='add'&&Object.keys(effect).length===2&&Object.keys(modifier).length===6&&
+                 Object.keys(modifier.scope as RuleNode).length===1)mark('power',id);
+            }
+          }
+          continue;
+        }
         for (const m of ability.ruleModifiers) {
           const scope=m.scope as RuleNode|undefined;
           if (m.rule==='command_spell_phase') mark('sealTiming',id);

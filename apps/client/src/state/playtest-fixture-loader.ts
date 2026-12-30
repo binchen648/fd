@@ -304,6 +304,7 @@ export interface PlaytestClientFixture {
   };
   optionalAbilityReminder?: string;
   abilityStates?: MatchClientState['view']['abilityStates'];
+  knownServantClassByPlayer?: Record<string,{className:string;firstKnownRound:number}>;
   exposedIntelByPlayer?: Record<string, ProjectedExposedIntelCard[]>;
   battlePowerBreakdownsByPlayer?: MatchClientState['view']['battlePowerBreakdownsByPlayer'];
   derivedReferenceCards?: MatchClientState['view']['derivedReferenceCards'];

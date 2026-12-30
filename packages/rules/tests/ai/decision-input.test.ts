@@ -153,4 +153,25 @@ it('profiles production masters without attributing generic seals or independent
   expect(all.get('master.gatou')?.tags).toContain('protection');
   expect(all.get('master.rin')?.tags).not.toContain('mana');
   expect(all.get('master.sieg')?.tags).toContain('extraAttack');
+  expect(all.get('master.kirei')?.tags).toEqual(['mobility','power']);
+  expect(all.get('master.kirei')?.sources).toEqual({mobility:['kirei.supervisor-recon'],power:['kirei.executor-power']});
+});
+
+it('describes only exact native Kirei role mechanics without treating private intel or generic seals as tactics',async()=>{
+  const {buildTacticalProfile}=await import('../../src/ai/tactical-profile');
+  const {rules}=(await import('../../../../data/generated/fd-playtest-v1.content-library.json')).default;
+  const supervisor='master.kirei.skill.supervisor', executor='master.kirei.skill.executor';
+  const character=rules.characters['master.kirei'];
+  const real=buildTacticalProfile(character,rules.cards);
+  expect(real.tags).toEqual(['mobility','power']);
+  expect(real.sources).toEqual({mobility:['kirei.supervisor-recon'],power:['kirei.executor-power']});
+  const altered=(change:(cards:Record<string,import('../../src/ability/types').ExecutableCardDefinition>)=>void)=>{
+    const cards={...rules.cards,[supervisor]:structuredClone(rules.cards[supervisor]),[executor]:structuredClone(rules.cards[executor])} as Record<string,import('../../src/ability/types').ExecutableCardDefinition>;
+    change(cards);return buildTacticalProfile(character,cards);
+  };
+  expect(altered(cards=>{cards[supervisor]!.ownerId='master.waver';}).sources).toEqual({power:['kirei.executor-power']});
+  expect(altered(cards=>{cards[supervisor]!.abilities.find(a=>a.id==='kirei.supervisor-recon')!.cost[0]!.amount=1;}).sources).toEqual({power:['kirei.executor-power']});
+  expect(altered(cards=>{(cards[executor]!.abilities[0]!.effects[0]!.modifier as Record<string,unknown>).operation='set';}).sources).toEqual({mobility:['kirei.supervisor-recon']});
+  expect(altered(cards=>{(cards[executor]!.abilities[0]!.effects[0]!.modifier as Record<string,unknown>).amount=3;}).sources).toEqual({mobility:['kirei.supervisor-recon']});
+  expect(buildTacticalProfile({...character,id:'master.waver'},rules.cards).tags).toEqual([]);
 });
