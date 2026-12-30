@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { initializeActionTurns } from '../../src/ability/interpreter';
+import { assignDeploymentTerrain, terrainIndexes } from '../../src/ability/terrain-state';
 import {
   createPostOpeningSession,
   dispatch,
@@ -182,5 +183,95 @@ describe('Unified movement-lock gate (Ramesses Temple, Kitsy Land, and co-source
         `位置：packages/rules/src/ability/interpreter.ts / ${label}\n原因：仅检查 movementLockAt 会绕过大神殿、Kitsy Land 及边移动禁令\n替代：同步通过共享入口 isMovementEdgeForbidden(s, playerId, from, to) 校验`,
       ).toContain('isMovementEdgeForbidden(');
     }
+  });
+});
+
+describe('Native movement consumers share the #998 battlefield lock',()=>{
+  function setup(role:string, from:'miyama_town'|'shinto'|'magic_workshop', lock:'temple'|'kitsy'|'released'){
+    const m=role==='servant.artoriac'
+      ?createPostOpeningSession({seed:20261229,preserveRosterOrder:true,humanPlayerIds:humans,
+        startingMasterIds:FIXED_SEVEN_MASTERS,
+        startingServantIds:['servant.artoriac','servant.ozymandias','servant.astolfo','servant.sasaki',
+          'servant.mordred','servant.drake','servant.achilles']})
+      :createPostOpeningSession({seed:20261229,preserveRosterOrder:true,humanPlayerIds:humans,
+        startingMasterIds:FIXED_SEVEN_MASTERS,
+        startingServantIds:['servant.ushiwakamaru','servant.ozymandias','servant.astolfo','servant.sasaki',
+          'servant.mordred','servant.drake','servant.achilles']});
+    const s=m.state;
+    Object.assign(s.round,{roundNumber:3,activePhase:'action',prioritySeat:2,startingSeat:2});
+    s.eventPlacements=lock==='kitsy'?[{eventCardId:'event.witch_on_the_holy_night.kitsy_land',locationId:'miyama_town',
+      visibility:{scope:'public'},ruleInstanceId:'native-path-kitsy'}]:[];
+    s.currentSituationModifiers=[];
+    Object.assign(s.modeState!,{cardPlayForbids:[],closedLocations:[],currentSituationIsClimax:false,terrainAssignments:{}});
+    for(const p of s.players){
+      p.mana=20;p.vp=10;
+      p.locationId=p.id==='p1'?from:['p2','p3'].includes(p.id)?'miyama_town': 'magic_workshop';
+    }
+    initializeActionTurns(s);
+    if(lock!=='kitsy'){
+      const temple=s.cards.find(c=>c.ownerPlayerId==='p2'&&c.definitionId===TEMPLE_DEF)!;
+      dispatch(m,'p2',{type:'activate_ability',cardInstanceId:temple.instanceId,abilityId:TEMPLE_PLACE});
+      expect(s.abilityRuntime!.cardState[temple.instanceId]?.boardLocationId).toBe('miyama_town');
+      if(lock==='released')s.players.find(p=>p.id==='p2')!.locationId='shinto';
+    }
+    s.round.prioritySeat=1;
+    dispatch(m,'p1',{type:'skip_normal_move'});
+    const def=role==='servant.artoriac'?role+'.skill.sc-artoriac-4':role+'.skill.sc-ushiwakamaru-1';
+    const source=s.cards.find(c=>c.ownerPlayerId==='p1'&&c.definitionId===def)!;
+    expect(source).toBeDefined();
+    // Bounded checkpoint: native Pilgrim's Call has already been drawn into hand.
+    // Preserve the physical entity and printed production definition; use real staging/confirm below.
+    if(role==='servant.artoriac'){
+      source.zone='hand';source.visibility={scope:'owner_only',ownerPlayerId:'p1'};
+    }
+    playPair(m,'p1',source.instanceId);
+    return {m,s,source};
+  }
+
+  it.each(['temple','kitsy','released'] as const)('Caster S4 two-arrow path through Miyama: %s',lock=>{
+    const {m,s,source}=setup('servant.artoriac','magic_workshop',lock);
+    // Production board: Workshop -> Miyama -> Shinto, no direct edge.
+    expect(s.map.locations.find(l=>l.id==='magic_workshop')?.movementLinks).toEqual(['miyama_town']);
+    expect(s.map.locations.find(l=>l.id==='miyama_town')?.movementLinks).toContain('shinto');
+    dispatch(m,'p1',{type:'activate_ability',cardInstanceId:source.instanceId,abilityId:'sc-artoriac-4.recon-gain-vp-and-move'});
+    const d=s.abilityRuntime!.pendingDecision;
+    if(lock==='released'){
+      expect(d?.candidates).toContain('shinto');
+      dispatch(m,'p1',{type:'choose_target',decisionId:d!.id,selectedIds:['shinto']});
+      expect(s.players.find(p=>p.id==='p1')?.locationId).toBe('shinto');
+    }else{
+      expect(d?.candidates??[]).not.toContain('miyama_town');
+      expect(d?.candidates??[]).not.toContain('shinto');
+      if(d)expect(m.dispatchPlayerAction('p1',{type:'choose_target',decisionId:d.id,selectedIds:['shinto']}).ok).toBe(false);
+      expect(s.players.find(p=>p.id==='p1')?.locationId).toBe('magic_workshop');
+    }
+  });
+
+  it.each(['temple','kitsy','released'] as const)('Eight Ships cross-field exchange: %s',lock=>{
+    const {m,s,source}=setup('servant.ushiwakamaru','shinto',lock);
+    expect(assignDeploymentTerrain(s,'p1','shinto',[0])).toBe(0);
+    expect(assignDeploymentTerrain(s,'p3','miyama_town',[1])).toBe(1);
+    dispatch(m,'p1',{type:'activate_ability',cardInstanceId:source.instanceId,abilityId:'sc-ushiwakamaru-1.exchange'});
+    const d=s.abilityRuntime!.pendingDecision!;
+    expect(d.candidates).toContain('p3');
+    dispatch(m,'p1',{type:'choose_target',decisionId:d.id,selectedIds:['p3']});
+    const moved=lock==='released';
+    expect(s.players.find(p=>p.id==='p1')?.locationId).toBe(moved?'miyama_town':'shinto');
+    expect(s.players.find(p=>p.id==='p3')?.locationId).toBe(moved?'shinto':'miyama_town');
+    expect(terrainIndexes(s,'p1',moved?'miyama_town':'shinto')).toEqual([moved?1:0]);
+    expect(terrainIndexes(s,'p3',moved?'shinto':'miyama_town')).toEqual([moved?0:1]);
+  });
+  it('Eight Ships exchanges distinct same-field terrain positions without crossing a battlefield edge',()=>{
+    const {m,s,source}=setup('servant.ushiwakamaru','miyama_town','temple');
+    expect(assignDeploymentTerrain(s,'p1','miyama_town',[1])).toBe(1);
+    expect(assignDeploymentTerrain(s,'p3','miyama_town',[0])).toBe(0);
+    dispatch(m,'p1',{type:'activate_ability',cardInstanceId:source.instanceId,abilityId:'sc-ushiwakamaru-1.exchange'});
+    const d=s.abilityRuntime!.pendingDecision!;
+    expect(d.candidates).toContain('p3');
+    const before=s.abilityRuntime!.movementDistanceThisRound.p1??0;
+    dispatch(m,'p1',{type:'choose_target',decisionId:d.id,selectedIds:['p3']});
+    expect(terrainIndexes(s,'p1','miyama_town')).toEqual([0]);
+    expect(terrainIndexes(s,'p3','miyama_town')).toEqual([1]);
+    expect(s.abilityRuntime!.movementDistanceThisRound.p1??0).toBe(before);
   });
 });

@@ -1,3 +1,4 @@
+import ts from 'typescript';
 import { fileURLToPath } from 'node:url';
 import { readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
@@ -70,4 +71,67 @@ it.each([
 it('freezes the reviewed exact predicate inventory of rules ability/core production TypeScript',()=>{
   const baseline:Entry[]=JSON.parse(readFileSync(baselineUrl,'utf8'));
   expect(compare(scanRuntime(root),baseline)).toEqual([]);
+});
+it('keeps #998 battlefield locks in the shared edge predicate and its movement consumers',()=>{
+  const path= root+'ability/interpreter.ts';
+  const file=ts.createSourceFile(path,readFileSync(path,'utf8'),ts.ScriptTarget.Latest,true);
+  const find=(predicate:(node:ts.Node)=>boolean):ts.Node=>{
+    const found:ts.Node[]=[];
+    const visit=(node:ts.Node)=>{if(predicate(node))found.push(node);ts.forEachChild(node,visit);};
+    visit(file);
+    expect(found, '#998 exact production consumer must exist once').toHaveLength(1);
+    return found[0]!;
+  };
+  const fun=(name:string)=>find(n=>ts.isFunctionDeclaration(n)&&n.name?.text===name);
+  const clause=(label:string)=>find(n=>ts.isCaseClause(n)&&ts.isStringLiteral(n.expression)&&n.expression.text===label);
+  const calls=(node:ts.Node,name:string)=>{
+    const result:ts.CallExpression[]=[];
+    const visit=(n:ts.Node)=>{if(ts.isCallExpression(n)&&ts.isIdentifier(n.expression)&&n.expression.text===name)result.push(n);ts.forEachChild(n,visit);};
+    visit(node);return result;
+  };
+  const central=fun('isMovementEdgeForbidden');
+  const lockCalls=calls(central,'lockedBattlefieldIdsForMovement');
+  expect(lockCalls).toHaveLength(1);
+  expect(lockCalls[0]!.arguments.map(a=>a.getText(file))).toEqual(['s','playerId']);
+  // A mere mention of the helper is not enough: both endpoints must contribute
+  // to the rejecting branch, only for a real change of battlefield.
+  const id=(node:ts.Node,name:string)=>ts.isIdentifier(node)&&node.text===name;
+  const edgeChange=(node:ts.Expression)=>ts.isBinaryExpression(node)&&
+    node.operatorToken.kind===ts.SyntaxKind.ExclamationEqualsEqualsToken&&id(node.left,'from')&&id(node.right,'to');
+  const gate=lockCalls[0]!.parent;
+  expect(ts.isVariableDeclaration(gate)&&ts.isIdentifier(gate.name)).toBe(true);
+  if(!ts.isVariableDeclaration(gate)||!ts.isIdentifier(gate.name))throw new Error('Missing #998 lock result');
+  const lockedName=gate.name.text;
+  const outer=gate.parent.parent.parent;
+  expect(ts.isBlock(outer)&&ts.isIfStatement(outer.parent)&&edgeChange(outer.parent.expression)).toBe(true);
+  if(!ts.isBlock(outer))throw new Error('Missing #998 cross-field guard');
+  const membership=(node:ts.Expression,endpoint:string)=>ts.isCallExpression(node)&&
+    ts.isPropertyAccessExpression(node.expression)&&id(node.expression.expression,lockedName)&&
+    node.expression.name.text==='has'&&node.arguments.length===1&&id(node.arguments[0]!,endpoint);
+  expect(outer.statements.some(stmt=>ts.isIfStatement(stmt)&&ts.isBinaryExpression(stmt.expression)&&
+    stmt.expression.operatorToken.kind===ts.SyntaxKind.BarBarToken&&
+    membership(stmt.expression.left,'from')&&membership(stmt.expression.right,'to')&&
+    ts.isReturnStatement(stmt.thenStatement)&&stmt.thenStatement.expression?.kind===ts.SyntaxKind.TrueKeyword),
+    '#998 entering or leaving locked battlefield must actually reject').toBe(true);
+  // Hassan's native recon alternative has its own availability check;
+  // require the actual return branch, not an unrelated mention in the case.
+  const reconCase=clause('unspent_combat_alternative');
+  expect(ts.isCaseClause(reconCase)).toBe(true);
+  if(!ts.isCaseClause(reconCase))throw new Error('Missing Hassan combat alternative');
+  const block=reconCase.statements.find(ts.isBlock);
+  expect(block).toBeDefined();
+  const recon=block?.statements.find((stmt):stmt is ts.IfStatement=>ts.isIfStatement(stmt)&&
+    ts.isBinaryExpression(stmt.expression)&&stmt.expression.operatorToken.kind===ts.SyntaxKind.EqualsEqualsEqualsToken&&
+    stmt.expression.left.getText(file)==='ctx.abilityId'&&
+    ts.isStringLiteral(stmt.expression.right)&&stmt.expression.right.text==='sc-hassanhf-2.recon');
+  expect(recon&&ts.isReturnStatement(recon.thenStatement),'Hassan recon eligibility branch').toBeTruthy();
+  if(!recon||!ts.isReturnStatement(recon.thenStatement))throw new Error('Missing Hassan recon return');
+  const reconCalls=calls(recon.thenStatement,'isMovementEdgeForbidden');
+  expect(reconCalls).toHaveLength(1);
+  expect(reconCalls[0]!.arguments.map(a=>a.getText(file))).toEqual(['s','p.id','p.locationId',"'recon'"]);
+  const negated=reconCalls[0]!.parent;
+  expect(ts.isPrefixUnaryExpression(negated)&&negated.operator===ts.SyntaxKind.ExclamationToken).toBe(true);
+  for(const consumer of [fun('canMoveEncounteredOpponent'),fun('getReachableLocationsAlongArrows'),clause('move_player'),clause('exchange_if_higher_current_power')]){
+    expect(calls(consumer,'isMovementEdgeForbidden').length, '#998 movement consumer must consult shared edge authority').toBeGreaterThan(0);
+  }
 });
