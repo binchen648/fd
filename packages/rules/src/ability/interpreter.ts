@@ -15182,6 +15182,7 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
       const previousServantDefinitionId = p.servantCardId;
       const frankBookReplacement = ctx.abilityId===SHINJI_BOOK_ABILITY &&
         (previousServantDefinitionId==='servant.frank'||servantId==='servant.frank');
+      const emiyaBookReplacement = ctx.abilityId===SHINJI_BOOK_ABILITY && servantId==='servant.emiya';
       const retiredFrankSkills = frankBookReplacement&&previousServantDefinitionId==='servant.frank' ?
         s.cards.filter(c=>c.ownerPlayerId===p.id&&!c.generatedBy&&
           c.instanceId===p.id+'-'+c.definitionId&&/^servant\.frank\.skill\.sc-frank-[123]$/.test(c.definitionId))
@@ -15265,7 +15266,7 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
         sourceCardId: ctx.sourceCardId,
         abilityId: ctx.abilityId,
         movedCount: drawnCount,
-        ...(frankBookReplacement?{roundNumber:s.round.roundNumber,visibility:p.id,details:{
+        ...((frankBookReplacement||emiyaBookReplacement)?{roundNumber:s.round.roundNumber,visibility:p.id,details:{
           servantDefinitionId:servantId,previousServantDefinitionId,
           skillInstances:JSON.stringify(provisionedSkillIds.map((id,i)=>[id,skillCardIds[i]])),
           ...(retiredFrankSkills?{retiredFrankSkillInstances:JSON.stringify(retiredFrankSkills)}:{})

@@ -4,7 +4,8 @@ import type { CardInstance } from '../schema/card';
 import type { GameState } from '../schema/game';
 import type { AbilityEvent, AuthoringAbility, SafeEvent } from './types';
 import { exactKeys, hasDefaultResponse } from './native-master-contracts';
-import { committedFaceUpAttackPlayIndex, hasFaceUpAttackPlayEventFact } from './attack-entry-facts';
+import { committedFaceUpAttackPlayIndex, exactBookReplacementEvents, hasFaceUpAttackPlayEventFact } from './attack-entry-facts';
+import { isHistoricalAmakusaCopiedSource } from './amakusa-linked-copy';
 import { readMeltCopyOrigin } from './meltryllis-copy-origin';
 import { SAKURA_MASTER, SAKURA_CORROSION, SAKURA_CORROSION_ABILITY, sakuraCorrosionUseKey } from './sakura-master';
 
@@ -143,10 +144,29 @@ function exactPlayTrigger(s:GameState,trigger:string|undefined,seq:number):boole
   return !!match&&exactInteger(match[1],seq+1,s.abilityRuntime!.sequence)!==undefined&&doHasProcessedEvent(s.abilityRuntime!.processedEvents,trigger!);
 }
 /** A native source can be inherited by Sakura; the old owner remains the historical actor of old plays. */
-function nativeActor(s:GameState,source:CardInstance,actor:string,round:number):boolean {
+function bookBirthActor(s:GameState,source:CardInstance,round:number,beforeIndex:number):string|undefined {
   const r=s.abilityRuntime!;
-  const birth=s.players.find(p=>source.instanceId===p.id+'-'+EMIYA_UBW);
-  if(!birth||source.generatedBy||source.definitionId!==EMIYA_UBW)return false;
+  const ids=[EMIYA_UBW,EMIYA_CALADBOLG,EMIYA_RHO_AIAS];
+  const matches=s.players.flatMap(p=>exactBookReplacementEvents(s,p.id).filter(e=>{
+    if(e.sourceCardId!==source.generatedBy||e.details?.servantDefinitionId!==EMIYA||e.roundNumber!>=round||r.events.indexOf(e)>=beforeIndex)return false;
+    try{
+      const slots:unknown=JSON.parse(e.details?.skillInstances??'null');
+      if(!Array.isArray(slots)||slots.length!==ids.length)return false;
+      const physicalIds=slots.map((pair,i)=>{
+        if(!Array.isArray(pair)||pair.length!==2||typeof pair[0]!=='string'||pair[1]!==ids[i])return undefined;
+        const c=s.cards.find(c=>c.instanceId===pair[0]);
+        return c&&c.definitionId===pair[1]&&c.generatedBy===e.sourceCardId&&/^servant-replace-skill-[1-9][0-9]*$/.test(c.instanceId)?c.instanceId:undefined;
+      });
+      return physicalIds.every(Boolean)&&new Set(physicalIds).size===ids.length&&physicalIds[0]===source.instanceId;
+    }catch{return false;}
+  }).map(()=>p.id));
+  return matches.length===1?matches[0]:undefined;
+}
+function nativeActor(s:GameState,source:CardInstance,actor:string,round:number,beforeIndex:number):boolean {
+  const r=s.abilityRuntime!;
+  const birthId=source.generatedBy?bookBirthActor(s,source,round,beforeIndex):s.players.find(p=>source.instanceId===p.id+'-'+EMIYA_UBW)?.id;
+  const birth=s.players.find(p=>p.id===birthId);
+  if(!birth||source.definitionId!==EMIYA_UBW)return false;
   if(birth.id===actor)return true;
   // Native red skill ownership transfer is the existing one-use corrosion contract.
   // This does not introduce any new authority to inherit a skill.
@@ -157,6 +177,11 @@ function nativeActor(s:GameState,source:CardInstance,actor:string,round:number):
   return source.ownerPlayerId===actor&&birth.status==='eliminated'&&s.players.some(p=>p.id===actor&&p.masterCardId===SAKURA_MASTER)&&
     !!host&&Number.isSafeInteger(transferRound)&&transferRound!<round&&r.events.some(e=>e.type==='sakura_corrosion_committed'&&
       e.playerId===actor&&e.sourceCardId===host.instanceId&&e.abilityId===SAKURA_CORROSION_ABILITY&&typeof e.movedCount==='number'&&e.movedCount>0);
+}
+function physicalSourceAuthority(s:GameState,source:CardInstance,actor:string,round:number,beforeIndex:number,historical=false):boolean {
+  return nativeActor(s,source,actor,round,beforeIndex)||!!source.generatedBy&&(
+    readMeltCopyOrigin(s,source.instanceId,actor,round,historical)?.definitionId===EMIYA_UBW||
+    isHistoricalAmakusaCopiedSource(s,actor,source.instanceId,EMIYA_UBW,round,beforeIndex));
 }
 function playedPhysicalSource(s:GameState,sourceId:string,actor:string,before:number):boolean {
   const events=s.abilityRuntime!.events;
@@ -178,7 +203,7 @@ export function recordEmiyaUbwBuild(s:GameState,source:CardInstance,actor:string
       !hasFaceUpAttackPlayEventFact(event,source.instanceId,actor,'servant_skill')||
       committedFaceUpAttackPlayIndex(s,source,actor)===undefined||r.abilityUsage[buildKey(source.instanceId,seq!)]!==undefined||
       !playedPhysicalSource(s,source.instanceId,actor,r.events.length)||
-      !(source.generatedBy?readMeltCopyOrigin(s,source.instanceId,actor,round)?.definitionId===EMIYA_UBW:nativeActor(s,source,actor,round)))return;
+      !physicalSourceAuthority(s,source,actor,round,r.events.length))return;
   r.abilityUsage[buildKey(source.instanceId,seq!)]=1;
   const receipt:SafeEvent={type:BUILD_RECEIPT,playerId:actor,visibility:actor,sourceCardId:source.instanceId,
     cardInstanceId:source.instanceId,abilityId:EMIYA_UBW_BUILD_ABILITY,roundNumber:round,triggerEventId:event.id,
@@ -196,8 +221,7 @@ function receiptIdentity(s:GameState,e:SafeEvent):{key:string;seq:number;round:n
       !exactPlayTrigger(s,e.triggerEventId,seq)||!playedPhysicalSource(s,e.sourceCardId,e.playerId,r.events.indexOf(e)))return;
   const physical=s.cards.find(c=>c.instanceId===e.sourceCardId);
   if(physical){
-    if(physical.definitionId!==EMIYA_UBW||!(physical.generatedBy?
-        readMeltCopyOrigin(s,physical.instanceId,e.playerId,round!,true)?.definitionId===EMIYA_UBW:nativeActor(s,physical,e.playerId,round!)))return;
+    if(physical.definitionId!==EMIYA_UBW||!physicalSourceAuthority(s,physical,e.playerId,round!,r.events.indexOf(e),true))return;
     const cs=r.cardState[physical.instanceId];
     if(cs?.playedAtSequence===seq&&(cs.playedRound!==round||
         round===s.round.roundNumber&&isActiveCardSource(s,physical.instanceId)&&
