@@ -71,8 +71,21 @@ it('武藏原宝具未赢仍残留，跨轮只移除打出时 +5', () => {
   const f = play('servant.musashi');
   const bonus = 'sc-musashi-original-noble-phantasm.played-power';
   const residual = 'sc-musashi-original-noble-phantasm.vajra-residual';
-  expect(f.ongoing(bonus)).toMatchObject({ expiresAtRound: 5, ruleModifiers: [{ definition: { value: 5 } }] });
+  // The real first-True-Name declaration opens Tengen before the subsequent
+  // on-play callback. Its printed +5 is not settled while that choice waits.
+  const tengen = f.s.cards.find(c => c.ownerPlayerId === 'p1' && c.controllerPlayerId === 'p1' &&
+    c.definitionId === 'servant.musashi.skill.sc-musashi-tengen');
+  expect(tengen).toBeDefined();
+  const first = f.rt().pendingDecision;
+  expect(first).toMatchObject({ controllerId: 'p1', context: { sourceCardId: tengen!.instanceId,
+    abilityId: 'sc-musashi-tengen.first-release' } });
+  expect(first!.candidates).toContain('yin');
+  expect(f.ongoing(bonus)).toBeUndefined();
+  f.decide('p1', { type: 'choose_target', decisionId: first!.id, selectedIds: ['yin'] });
+  expect(f.rt().structuredPlayerFlagsByPlayer?.p1?.tengenFace).toBe(1);
   f.finishDecisions();
+  expect(f.rt().ongoingEffects.filter(o => o.sourceCardId === f.id && o.abilityId === bonus)).toHaveLength(1);
+  expect(f.ongoing(bonus)).toMatchObject({ expiresAtRound: 5, ruleModifiers: [{ definition: { value: 5 } }] });
   f.s.round.activePhase = 'action';
   f.s.round.prioritySeat = 2;
   initializeActionTurns(f.s);
