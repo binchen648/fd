@@ -346,3 +346,87 @@ describe('Angra noble prohibition also applies to face-down attacks',()=>{
   expect(getLegalActions(s,actor.id)).toContainEqual(expect.objectContaining(command));
  });
 });
+
+describe('Angra noble prohibition blocks phase abilities on play-only exempt NPs', () => {
+ it('allows Artoria Alter Excalibur Morgan to be played under Angra but blocks Wind King Hammer phase_action unless player ignores situation use forbid', () => {
+  const session = openSituation(contracts.find(c => c.id === 'situation.angra_mainyu_shadow')!);
+  const s = session.state;
+  const r = s.abilityRuntime!;
+  const actor = s.players[0]!;
+  s.eventPlacements = [];
+  s.round.activePhase = 'action';
+  s.round.prioritySeat = actor.seat;
+  for (const p of s.players) { p.locationId = p.id === actor.id ? 'miyama_town' : 'magic_workshop'; p.mana = 12; }
+
+  const excaliburId = 'artoria-alt-excalibur-angra';
+  expect(r.pack.cards[EXEMPT_NP]).toBeDefined();
+  s.cards.push({
+   instanceId: excaliburId,
+   definitionId: EXEMPT_NP,
+   ownerPlayerId: actor.id,
+   controllerPlayerId: actor.id,
+   zone: 'skill',
+   visibility: { scope: 'public' },
+  });
+  r.cardState[excaliburId] = { active: false, faceDown: false };
+
+  // 1. Play-only exemption allows playing Excalibur Morgan face-up under Angra.
+  expect(session.dispatchPlayerAction(actor.id, { type: 'skip_normal_move' }).ok).toBe(true);
+  const partner = s.cards.find(c => c.controllerPlayerId === actor.id && c.zone === 'hand')!;
+  expect(session.dispatchPlayerAction(actor.id, { type: 'stage_attack_card', cardInstanceId: excaliburId }).ok).toBe(true);
+  expect(session.dispatchPlayerAction(actor.id, { type: 'stage_attack_card', cardInstanceId: partner.instanceId }).ok).toBe(true);
+  expect(session.dispatchPlayerAction(actor.id, { type: 'confirm_staged_attack' }).ok).toBe(true);
+  expect(s.cards.find(c => c.instanceId === excaliburId)?.zone).toBe('attack_area');
+
+  // 2. Wind King Hammer phase_action must NOT be offered or executable under Angra.
+  const manaBeforeHammer = session.state.players.find(p => p.id === actor.id)!.mana;
+  const hammer = { type: 'activate_ability' as const, cardInstanceId: excaliburId, abilityId: 'sc-artoria-alt-1.chain-of-wind-king' };
+  expect(getLegalActions(session.state, actor.id)).not.toContainEqual(expect.objectContaining(hammer));
+  const before = structuredClone(session.state);
+  expect(session.dispatchPlayerAction(actor.id, hammer).ok).toBe(false);
+  expect(session.state).toEqual(before);
+
+  // 3. Control: Zouken's player-level "ignore situation NP use forbid" DOES allow Wind King Hammer.
+  session.state.ruleOverrides = { ...session.state.ruleOverrides, ignoreSituationPlayForbidAttributesByPlayer: { [actor.id]: ['宝具'] } };
+  expect(getLegalActions(session.state, actor.id)).toContainEqual(expect.objectContaining(hammer));
+  expect(session.dispatchPlayerAction(actor.id, hammer).ok).toBe(true);
+  expect(session.state.players.find(p => p.id === actor.id)?.mana).toBe(manaBeforeHammer - 4);
+ });
+
+ it.each([
+  ['master.u-olga-marie.skill.np-muramasa', 'uolga.np-muramasa.action'],
+  ['master.u-olga-marie.skill.np-rasputin', 'uolga.np-rasputin.action'],
+  ['master.u-olga-marie.skill.np-douman', 'uolga.np-douman.action'],
+ ] as const)('blocks %s phase_action (%s) under Angra despite play-only exemption, and allows it with Zouken use exemption', (cardDefId, abilityId) => {
+  const session = openSituation(contracts.find(c => c.id === 'situation.angra_mainyu_shadow')!);
+  const s = session.state;
+  const r = s.abilityRuntime!;
+  const actor = s.players[0]!;
+  s.eventPlacements = [];
+  s.round.activePhase = 'action';
+  s.round.prioritySeat = actor.seat;
+  for (const p of s.players) { p.locationId = p.id === actor.id ? 'miyama_town' : 'shinto'; p.mana = 12; }
+
+  const npId = `uolga-np-${abilityId}`;
+  expect(r.pack.cards[cardDefId]).toBeDefined();
+  s.cards.push({
+   instanceId: npId,
+   definitionId: cardDefId,
+   ownerPlayerId: actor.id,
+   controllerPlayerId: actor.id,
+   zone: 'attack_area',
+   visibility: { scope: 'public' },
+  });
+  r.cardState[npId] = { active: true, faceDown: false, playedRound: s.round.roundNumber };
+
+  const cmd = { type: 'activate_ability' as const, cardInstanceId: npId, abilityId };
+  expect(getLegalActions(s, actor.id)).not.toContainEqual(expect.objectContaining(cmd));
+  const before = structuredClone(s);
+  expect(session.dispatchPlayerAction(actor.id, cmd).ok).toBe(false);
+  expect(s).toEqual(before);
+
+  // Control: player-level use exemption (Zouken) restores phase_action eligibility.
+  s.ruleOverrides = { ...s.ruleOverrides, ignoreSituationPlayForbidAttributesByPlayer: { [actor.id]: ['宝具'] } };
+  expect(getLegalActions(s, actor.id)).toContainEqual(expect.objectContaining(cmd));
+ });
+});
