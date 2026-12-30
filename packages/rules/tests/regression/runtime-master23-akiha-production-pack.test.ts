@@ -1,10 +1,17 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { expect, it } from 'vitest';
 import generated from '../../../../data/generated/fd-playtest-v1.content-library.json';
+import packManifest from '../../../../data/packs/fd-playtest-v1/pack.json';
 import { createMatchSession, restoreMatchSession } from '../../src/match-session';
 
 it('selects Akiha from the actual default pool and signs seven-seat opening state with only her real starting cards',()=>{
   expect(generated.masters.some(entry=>entry.id==='master.akiha')).toBe(true);
-  expect(generated.servants).toHaveLength(107);
+  const approvedServantIds=[...packManifest.servantFiles,...(packManifest.authoringServantFiles??[])]
+    .map((file:string)=>JSON.parse(readFileSync(resolve(process.cwd(),file),'utf8')).id as string);
+  expect(new Set(generated.servants.map(servant=>servant.id)).size).toBe(generated.servants.length);
+  expect(generated.servants.map(servant=>servant.id).sort()).toEqual([...approvedServantIds].sort());
+  expect(generated.servants.length).toBeGreaterThanOrEqual(108);
   const id='master.akiha';
   expect(generated.masters.map(master=>master.id)).toContain(id);
   expect(generated.rules.characters[id]?.cardIds.filter(card=>card.startsWith(id+'.skill.')).sort()).toEqual(
