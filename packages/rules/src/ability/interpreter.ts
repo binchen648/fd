@@ -1,5 +1,5 @@
 import { isNonRecursivePrintedAttackPower } from './printed-attack-rank';
-import { KIREI_EXECUTOR_CONDITION, KIREI_SUPERVISOR_CONDITION, KIREI_RECON_EFFECT, nativeKireiRoleCondition } from './kirei-role';
+import { KIREI_EXECUTOR_CONDITION, KIREI_SUPERVISOR_CONDITION, KIREI_RECON_EFFECT, KIREI_ASCENSION, KIREI_BASIC_POWER, isKireiBasicPower, kireiRole, nativeKireiRoleCondition } from './kirei-role';
 import { SHUTEN_DECK_EFFECT, SHUTEN_SOURCE, isShutenDeckFraction } from './shuten-deck-fraction-contract';
 import { TWELVE_LABORS_RECEIPT, isTwelveLaborsCandidate, isTwelveLaborsAbility, twelveLaborsSourceKind, twelveLaborsReceiptKey, twelveLaborsSiblingIds, validTwelveLaborsForRestore, twelveLaborsPermanentPower, recordTwelveLaborsZoneLifecycle } from './twelve-labors';
 import {HAORI_DRAW_STARTED,nextScheduledDraw,provenScheduledBattleEntryDraw,type ScheduledDrawRow} from './scheduled-battle-entry-draw';
@@ -4023,6 +4023,15 @@ function hasLivePublicShakespeareApplause(s: GameState, instanceId?: string): bo
       c.visibility.scope === 'public' && isActiveCardSource(s, c.instanceId)));
 }
 
+function liveKireiExecutorAscension(s:GameState,owner:string):CardInstance|undefined {
+  if(kireiRole(s,owner)!=='executor')return;
+  const r=runtime(s);
+  return s.cards.find(c=>c.definitionId===KIREI_ASCENSION&&c.ownerPlayerId===owner&&c.controllerPlayerId===owner&&
+    !!exactMasterAscensionDefinition(s,c)&&isActiveAbilitySource(s,c.instanceId)&&!cardTextSuppressionSource(s,c.instanceId)&&
+    s.cards.some(provider=>provider.instanceId===c.generatedBy&&provider.definitionId==='servant.shakespeare.skill.sc-shakespeare-2'&&provider.ownerPlayerId===owner)&&
+    r.events.some(e=>e.type==='card_created'&&e.cardInstanceId===c.instanceId&&e.playerId===owner&&e.sourceCardId===c.generatedBy&&e.abilityId==='sc-shakespeare-2.role-reversal')&&
+    definition(s,c.instanceId,c)?.abilities.some(isKireiBasicPower));
+}
 function liveRyougiAscension(s:GameState,owner:string):CardInstance|undefined {
   const r=runtime(s);
   if(r.preventEffects||!s.players.some(p=>p.id===owner&&p.masterCardId==='master.shiki-ryougi'&&p.status==='active'))return;
@@ -4265,6 +4274,10 @@ export function calculateCardPower(s: GameState, sourceId: string, environmental
         result.lines.push({ label: buff.abilityId, value: result.value });
       }
     }
+  }
+  if (d?.cardType==='basic_attack' && liveKireiExecutorAscension(s,source.controllerPlayerId)) {
+    result.value+=2;
+    result.lines.push({label:KIREI_BASIC_POWER,value:result.value});
   }
   if (d?.cardType === 'basic_attack' &&
       s.cards.some(c => c.controllerPlayerId === source.controllerPlayerId && c.visibility.scope === 'public' &&

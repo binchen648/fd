@@ -7,6 +7,9 @@ export const KIREI_SUPERVISOR='master.kirei.skill.supervisor';
 export const KIREI_EXECUTOR_CONDITION='kirei_executor_identity';
 export const KIREI_SUPERVISOR_CONDITION='kirei_supervisor_identity';
 export const KIREI_RECON_EFFECT='kirei_supervisor_move_recon';
+export const KIREI_ASCENSION='master.kirei.skill.ascension';
+export const KIREI_BASIC_POWER='kirei.ascension.executor-basic-power';
+export const KIREI_BASIC_MARKER='kirei_executor_basic_power';
 export type KireiRole='executor'|'supervisor';
 
 export function kireiRole(state:GameState,actor:string):KireiRole|undefined {
@@ -34,4 +37,16 @@ export function nativeKireiRoleCondition(state:GameState,actor:string,sourceId:s
   if(!pack?.characters?.['master.kirei']?.cardIds.includes(source.definitionId)||
     !isKireiRoleCondition(condition,source.definitionId,abilityId))return false;
   return condition.type===(role==='executor'?KIREI_EXECUTOR_CONDITION:role==='supervisor'?KIREI_SUPERVISOR_CONDITION:undefined);
+}
+
+export function isKireiBasicPower(ability:unknown):boolean {
+  if(!ability||typeof ability!=='object')return false;
+  const a=ability as RuleNode;
+  const activation=a.activation as RuleNode|undefined;
+  const execution=a.execution as RuleNode|undefined;
+  const effects=Array.isArray(a.effects)?a.effects:[];
+  return a.id===KIREI_BASIC_POWER&&a.kind==='passive'&&activation?.trigger==='while_active'&&
+    Object.keys(activation).length===1&&execution?.mode==='automatic'&&effects.length===1&&
+    effects[0]?.type===KIREI_BASIC_MARKER&&Object.keys(effects[0]).length===1&&
+    ['conditions','targets','cost','ruleModifiers','creates'].every(key=>a[key]===undefined||Array.isArray(a[key])&&(a[key] as unknown[]).length===0);
 }

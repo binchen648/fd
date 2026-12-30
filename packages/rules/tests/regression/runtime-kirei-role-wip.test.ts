@@ -27,19 +27,20 @@ vi.mock('../../../../data/generated/fd-playtest-v1.content-library.json',()=>{
 
 
 import { createMatchSession, restoreMatchSession } from '../../src/match-session';
-import { advanceAbilityPhase, initializeActionTurns } from '../../src/ability/interpreter';
+import { advanceAbilityPhase, initializeActionTurns, calculateCardPower } from '../../src/ability/interpreter';
 import { listEventRuleCandidates, moveEventRuleCandidates } from '../../src/ability/event-rule';
 import { concealServantForRound } from '../../src/ability/owner-self-mechanics';
 import { finishOpening, humans, referenceSevenServants, type Session, player, dispatch, playPair } from '../acceptance/seven-roster-test-helpers';
 import { kireiRole } from '../../src/ability/kirei-role';
 const master='master.kirei',SUPERVISOR=master+'.skill.supervisor',SOURCE=master+'.skill.executor',ABILITY='kirei.executor-power',RELEASE='servant.artoriac.skill.sc-artoriac-1';
 const auth={persistenceSecret:'kirei-executor-contract',persistenceScope:'kirei-executor-contract'};
-function start(){
+function start(shakespeare=false){
+  const servantIds=[...referenceSevenServants] as string[];if(shakespeare)servantIds[0]='servant.shakespeare';
   const room=createMatchSession({...auth,seed:73,eventPoolId:'event-set.witch_on_the_holy_night',humanPlayerIds:humans,preserveRosterOrder:true,
-    startingMasterIds:[master,'master.kayneth','master.kiritsugu','master.maiya','master.gatou','master.irisviel','master.olga-marie'],startingServantIds:referenceSevenServants});
+    startingMasterIds:[master,'master.kayneth','master.kiritsugu','master.maiya','master.gatou','master.irisviel','master.olga-marie'],startingServantIds:servantIds});
   finishOpening(room);
   const s=room.state;
-  expect(player(room,'p1').masterCardId).toBe(master);expect(player(room,'p1').servantCardId).toBe('servant.artoriac');
+  expect(player(room,'p1').masterCardId).toBe(master);expect(player(room,'p1').servantCardId).toBe(shakespeare?'servant.shakespeare':'servant.artoriac');
   const source=s.cards.find(c=>c.ownerPlayerId==='p1'&&c.definitionId===SOURCE&&c.zone==='skill')!;
   expect(source).toBeDefined();
   const placements=listEventRuleCandidates(s,s.abilityRuntime!.pack,['event_battlefield']);
@@ -133,4 +134,36 @@ it('Identity: absence of a servant uses executor state; unknown nonempty identit
   expect(kireiRole(room.state,'p1')).toBe('executor');
   p.servantCardId='invalid_nonempty_character';
   expect(kireiRole(room.state,'p1')).toBeUndefined();
+});
+
+it('Executor ascension: real Shakespeare unlock does not grant +2 before true-name release; later legal reveal grants basic attack +2, hiding removes current bonus, signed restore is consistent',()=>{
+  let {room}=start(true);
+  const s=room.state;
+  const provider=s.cards.find(c=>c.ownerPlayerId==='p1'&&c.definitionId==='servant.shakespeare.skill.sc-shakespeare-2')!;
+  const release=s.cards.find(c=>c.ownerPlayerId==='p1'&&c.definitionId==='servant.shakespeare.skill.sc-shakespeare-3')!;
+  const basic=s.cards.find(c=>c.ownerPlayerId==='p1'&&c.zone==='hand'&&s.abilityRuntime!.pack.cards[c.definitionId]?.cardType==='basic_attack')!;
+  const power=()=>calculateCardPower(room.state,basic.instanceId,0).value;
+  const prior=power();
+  dispatch(room,'p1',{type:'skip_normal_move'});
+  dispatch(room,'p1',{type:'activate_ability',cardInstanceId:provider.instanceId,abilityId:'sc-shakespeare-2.role-reversal'});
+  expect(s.cards.find(c=>c.definitionId==='master.kirei.skill.ascension'&&c.ownerPlayerId==='p1')?.generatedBy).toBe(provider.instanceId);
+  expect(kireiRole(s,'p1')).toBe('supervisor');
+  expect(power()).toBe(prior);
+  dispatch(room,'p1',{type:'stage_attack_card',cardInstanceId:basic.instanceId});
+  const legal=room.getPlayerView('p1').legalActions;
+  expect(legal.some(a=>a.type==='stage_attack_card'&&a.cardInstanceId===release.instanceId)).toBe(true);
+  dispatch(room,'p1',{type:'stage_attack_card',cardInstanceId:release.instanceId});
+  const supplement=room.getPlayerView('p1').legalActions.find(a=>a.type==='stage_attack_card'&&a.faceDown);
+  if(supplement)dispatch(room,'p1',supplement);
+  if(room.getPlayerView('p1').legalActions.some(a=>a.type==='confirm_staged_attack'))dispatch(room,'p1',{type:'confirm_staged_attack'});
+  expect(room.state.abilityRuntime!.attackPlayFacts?.some(f=>f.instanceId===release.instanceId)).toBe(true);
+  expect(kireiRole(room.state,'p1')).toBe('executor');
+  expect(power()).toBe(prior+2);
+  room=restoreMatchSession(room.serializeSession(),auth);
+  expect(power()).toBe(prior+2);
+  concealServantForRound(room.state,'p1','allow');
+  expect(kireiRole(room.state,'p1')).toBe('supervisor');
+  expect(power()).toBe(prior);
+  room=restoreMatchSession(room.serializeSession(),auth);
+  expect(power()).toBe(prior);
 });
