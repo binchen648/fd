@@ -40,7 +40,7 @@ function play(m:Session,id:string,ids:string[]){
   dispatch(m,id,{type:'skip_normal_move'});
   for(const cardInstanceId of ids){
     const cmd={type:'stage_attack_card' as const,cardInstanceId,faceDown:false};
-    expect(m.getPlayerView(id).legalActions).toContainEqual(expect.objectContaining(cmd));
+    expect(m.getPlayerView(id).legalActions.some(a=>a.type==='stage_attack_card'&&a.cardInstanceId===cardInstanceId&&!a.faceDown)).toBe(true);
     dispatch(m,id,cmd);
   }
   dispatch(m,id,{type:'confirm_staged_attack'});
