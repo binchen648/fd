@@ -1,3 +1,4 @@
+import { isActiveCardSource } from '../core/card-source-state';
 import type { CardInstance } from '../schema/card';
 import type { GameState } from '../schema/game';
 import type { AuthoringCard } from './types';
@@ -25,8 +26,8 @@ export function qualifiesAsBattleAttack(state:GameState, card:CardInstance, loca
   if (ordinaryAttack) return true;
   const r=state.abilityRuntime;
   const face=r?.cardState[card.instanceId];
-  return !!r && card.zone==='attack_area' && card.visibility.scope==='public' && !!face?.active && !face.faceDown &&
-    face.boardLocationId===locationId && card.ownerPlayerId===card.controllerPlayerId &&
+  return !!r && card.zone==='attack_area' && card.visibility.scope==='public' && isActiveCardSource(state,card.instanceId) &&
+    face?.boardLocationId===locationId && card.ownerPlayerId===card.controllerPlayerId &&
     state.players.some(p=>p.status==='active' && p.id===card.controllerPlayerId && p.locationId===locationId) &&
     hasCurrentAlteraOrbitalEntry(state,card,locationId);
 }
