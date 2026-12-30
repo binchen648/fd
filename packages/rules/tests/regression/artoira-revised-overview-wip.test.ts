@@ -13,9 +13,17 @@ import {immuneToEffectDefeat} from '../../src/ability/effect-defeat';
 const MASTER='master.artoira',OVERVIEW=MASTER+'.skill.s1',OPENING='artoira.revised.opening-luck';
 const auth={persistenceSecret:'fb2-49-persistence-secret:'+('3'.repeat(64)),persistenceScope:'fb2-49-persistence-scope:'+('4'.repeat(64))};
 function create(shakespeare=false,scathach=false){
- const g=createMatchSession({persistenceSecret:auth.persistenceSecret,persistenceScope:auth.persistenceScope,offlineReplaySnapshots:'none',seed:17,preserveRosterOrder:true,humanPlayerIds:humans,manualAiSteps:true,eventPoolId:'event-set.midsummer',
+ // Explicitly fixed rosters: the helper never chooses a random or catalog-order seat.
+ let g:Session;
+ if(shakespeare&&scathach){g=createMatchSession({persistenceSecret:auth.persistenceSecret,persistenceScope:auth.persistenceScope,offlineReplaySnapshots:'none',seed:17,preserveRosterOrder:true,humanPlayerIds:humans,manualAiSteps:true,eventPoolId:'event-set.midsummer',
   startingMasterIds:['master.artoira','master.waver','master.celenike','master.dan','master.caren','master.bazett','master.fujino'],
-  startingServantIds:[shakespeare?'servant.shakespeare':'servant.artoriac',shakespeare?(scathach?'servant.scathach':'servant.astolfo'):'servant.drake','servant.achilles','servant.tomoe','servant.kintoki','servant.jeanne','servant.medea']});
+  startingServantIds:['servant.shakespeare','servant.scathach','servant.achilles','servant.tomoe','servant.kintoki','servant.jeanne','servant.medea']});}
+ else if(shakespeare){g=createMatchSession({persistenceSecret:auth.persistenceSecret,persistenceScope:auth.persistenceScope,offlineReplaySnapshots:'none',seed:17,preserveRosterOrder:true,humanPlayerIds:humans,manualAiSteps:true,eventPoolId:'event-set.midsummer',
+  startingMasterIds:['master.artoira','master.waver','master.celenike','master.dan','master.caren','master.bazett','master.fujino'],
+  startingServantIds:['servant.shakespeare','servant.astolfo','servant.achilles','servant.tomoe','servant.kintoki','servant.jeanne','servant.medea']});}
+ else {g=createMatchSession({persistenceSecret:auth.persistenceSecret,persistenceScope:auth.persistenceScope,offlineReplaySnapshots:'none',seed:17,preserveRosterOrder:true,humanPlayerIds:humans,manualAiSteps:true,eventPoolId:'event-set.midsummer',
+  startingMasterIds:['master.artoira','master.waver','master.celenike','master.dan','master.caren','master.bazett','master.fujino'],
+  startingServantIds:['servant.artoriac','servant.drake','servant.achilles','servant.tomoe','servant.kintoki','servant.jeanne','servant.medea']});}
  finishOpening(g);return g;
 }
 const restore=(g:Session)=>restoreMatchSession(g.serializeSession(),auth);
