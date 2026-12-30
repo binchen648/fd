@@ -535,14 +535,17 @@ export function V3UnifiedSkillGrid({
       };
     }
     const found = entries.find((e) => e.card.instanceId === openMenu.targetKey);
-    if (!found || !found.meta.actionSet.actions.length) return null;
+    if (!found) return null;
+    const explanation = isMobileViewport && !isHiddenSecretCard(found.card) && !found.meta.actionSet.actions.length
+      ? found.actionNotes.join('；') || found.meta.actionSet.unavailableReasonZh : null;
+    if (!found.meta.actionSet.actions.length && !explanation) return null;
     return {
       card: found.card,
       title: isHiddenSecretCard(found.card) ? '暗置卡牌' : found.card.name,
       actions: found.meta.actionSet.actions,
-      unavailableReasonZh: found.meta.actionSet.unavailableReasonZh,
+      unavailableReasonZh: explanation ?? found.meta.actionSet.unavailableReasonZh,
     };
-  }, [entries, isSpectator, masterPillNativeActions, openMenu, resolvedMasterRoleCard]);
+  }, [entries, isMobileViewport, isSpectator, masterPillNativeActions, openMenu, resolvedMasterRoleCard]);
 
   // Auto-close menu if its target card disappeared after Runtime state update
   useEffect(() => {
@@ -787,7 +790,7 @@ export function V3UnifiedSkillGrid({
                   onClick={(e) => {
                     if (skillLongPress.consumeSuppressedClick()) return;
                     clearHoverPreview();
-                    if (isMobileViewport && hasActiveAction) {
+                    if (isMobileViewport && (hasActiveAction || (!hidden && !isSpectator && (actionNotes.length || actionSet.unavailableReasonZh)))) {
                       const rect = e.currentTarget.getBoundingClientRect();
                       menuReturn.current = e.currentTarget;
                       setOpenMenu((prev) =>
@@ -901,6 +904,9 @@ export function V3UnifiedSkillGrid({
                       </span>
                     )}
                     {!hidden && card.ownFaceDownSkill && <small className="v3-f05d-vcard__private-face">暗置·仅自己可见</small>}
+                    {isMobileViewport && !hasActiveAction && !hidden && !isSpectator && (actionNotes.length > 0 || actionSet.unavailableReasonZh) && (
+                      <span className="mt-reason">{actionNotes.includes('可在操作栏发动') ? '操作栏发动' : '不可用 · 详情'}</span>
+                    )}
                     {hasActiveAction && (
                       <div className="v3-f05d-vcard__actions">
                         {actionSet.isSingleAction ? (
@@ -1028,7 +1034,7 @@ export function V3UnifiedSkillGrid({
                   ))}
                   {!hidden && activeMenuData.unavailableReasonZh && (
                     <div className="v3-f05d-action-menu__diag">
-                      不可用原因：{activeMenuData.unavailableReasonZh}
+                      {isMobileViewport ? '操作说明：' : '不可用原因：'}{activeMenuData.unavailableReasonZh}
                     </div>
                   )}
                   {!hidden && <button
