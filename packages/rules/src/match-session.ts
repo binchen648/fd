@@ -130,7 +130,7 @@ import {
   castleReplayChoiceLabel, isMordredHelmOffer, isOwnedMordredHelmOffer, isCanonicalGenericPendingDecisionForRestore, validSionAetherForRestore, resumeMandatoryMatchOpening,
   offerKaynethVolumenDraw, isKaynethVolumenDrawWindow, validKaynethVolumenWindow, kaynethCurrentOpeningCursor,
   sionMoonRestartPlan, advanceSionMoonRestart, validSionMoonRestartForRestore, validSionClassExTrainingForRestore,
-  isCanonicalBattleStartQueueForRestore,
+  isCanonicalBattleStartQueueForRestore, isCanonicalOpponentCloseToOneQueueForRestore,
   isCanonicalPostScoringCursorForRestore,
   isCanonicalCurseGuardResume,
   isCanonicalCurseGuardPlayQueue, isCanonicalAfterPlayBatchQueue,
@@ -3955,7 +3955,7 @@ export class MatchSession {
       !isRestoreDeferredBattleProvenance(state, archive.battles, archive.logs)) throw new Error('Invalid durable execution state');
     // Verify all families before installing any on a fresh, private state.
     // Do not import old legacy seals, replay authority or an old scope.
-    if (!validateDoCloseToOneFacts(state, hot.closeFacts)
+    if (!isCanonicalOpponentCloseToOneQueueForRestore(state) || !validateDoCloseToOneFacts(state, hot.closeFacts)
       || !validateDoBattlefieldAttackOfferFacts(state, hot.offerFacts)
       || !validateDoBattleCloseDrawPlayFacts(state, hot.drawFacts)) throw new Error('Invalid durable pending authority');
     let restoredSafeUndo: SafeUndoCheckpointRecord | null = null;
@@ -7118,6 +7118,7 @@ export class MatchSession {
     const candidateBattleHistory = structuredClone(snapshot.battleHistory);
     const candidateRejection = snapshot.rejection ? structuredClone(snapshot.rejection) : undefined;
     const checkpointDigest = replayCheckpointDigest(snapshot);
+    if (!isCanonicalOpponentCloseToOneQueueForRestore(candidateState)) return false;
     if (!restoreOpponentCloseToOneServerAuthority(
       candidateState,
       snapshot.opponentCloseToOneServerAuthority,
@@ -9672,6 +9673,7 @@ export function restoreMatchSession(
     persistenceSecret,
     persistenceScope,
   )) throw new Error('Invalid or missing FB2-49 persisted authority');
+  if (!isCanonicalOpponentCloseToOneQueueForRestore(candidateState)) throw new Error('Invalid FB2-49 persisted legal close plan');
   if (!restoreBattlefieldAttackOfferField(candidateState, snapshot.battlefieldAttackOfferServerAuthority,
     persistenceSecret, persistenceScope)) throw new Error('Invalid or missing battlefield attack-offer persisted authority');
   if (!restoreBattleCloseDrawPlayField(candidateState, snapshot.battleCloseDrawPlayServerAuthority,
