@@ -172,7 +172,7 @@ import { settleShinjiGrailActivation } from './shinji-grail-core';
 import { SHINJI_GRAIL_ABILITY } from './shinji-grail-core-ast';
 import {MASTER_ASCENSION_UNLOCK_EFFECT,canExecuteMasterAscensionUnlock,grantMasterAscension,isAcceptedMasterAscensionUnlockAbility} from './master-ascension-unlock-capability';
 import {SAKURA_BLACK_MUD_ABILITY, SAKURA_MASTER, hasSakuraCorruptedChalice, sakuraRankEndActivations, validSakuraBlackMud,
-  SAKURA_CORROSION_ABILITY, SAKURA_CORROSION_CHOICE, sakuraCorrosionCandidates, sakuraCorrosionUseKey} from './sakura-master';
+  SAKURA_CORROSION_ABILITY, SAKURA_CORROSION_CHOICE, sakuraCorrosionCandidates, sakuraCorrosionUseKey, recordSakuraCorrosionTransfer, validSakuraCorrosionTransfersForRestore} from './sakura-master';
 import { workshopBatteryAvailable,availableThunder,grantThunder,validThunder,thunderBlocks } from './definition-variant-battery-capability';
 import { canExecuteBattleWitherEffect, containsBattleWitherPrivilegedNode, isAcceptedBattleWitherAbility, isBattleWitherRuntimeProvenanceValidForRestore, isWitherPainStakePendingDecisionLiveValid, reconcileBattleWitherVictoryPoints, resolveBattleWitherEffect, resolveWitherPainStakeDecision } from './battle-wither-capability';
 import { isManaStorageCapEffect, plannedManaStorageCap, containsManaStorageCapEffect } from './mana-storage-cap';
@@ -17256,7 +17256,7 @@ function exactNumberMap(left: Record<string, number>, right: Record<string, numb
 
 /** Restore-time semantic/provenance gate for executable deferred AbilityRuntime state. */
 export function isDeferredAbilityRuntimeProvenanceValidForRestore(s: GameState): boolean {
-  if(!validEmiyaUbwBuildHistoryForRestore(s))return false;
+  if(!validSakuraCorrosionTransfersForRestore(s)||!validEmiyaUbwBuildHistoryForRestore(s))return false;
   if (!validTwelveLaborsForRestore(s)) return false;
   if(!validEventPoolLossForRestore(s))return false;
   if(!validJinakoConversionsForRestore(s))return false;
@@ -17971,11 +17971,13 @@ function finishSakuraCorrosion(s:GameState,d:PendingDecision,selected:string[]):
   recordCardExposure(s,source.instanceId,'public',[],true);
   for(const id of selected){
     const received=eligible[d.candidates.indexOf(id)]!;
+    const previousOwner=received.ownerPlayerId,fromZone=received.zone;
     const wasPublic=received.visibility.scope==='public'&&r.cardState[received.instanceId]?.faceDown!==true;
     received.ownerPlayerId=owner;received.controllerPlayerId=owner;
     moveCard(s,received.instanceId,'skill');
     r.cardState[received.instanceId]={active:false,faceDown:false,playedRound:s.round.roundNumber};
     received.visibility=wasPublic?{scope:'public'}:{scope:'owner_only',ownerPlayerId:owner};
+    recordSakuraCorrosionTransfer(s,source,received,previousOwner,fromZone,ctx.event!.id);
   }
   r.abilityUsage[sakuraCorrosionUseKey(source.instanceId)]=s.round.roundNumber;
   r.events.push({type:'sakura_corrosion_committed',playerId:owner,sourceCardId:source.instanceId,abilityId:ctx.abilityId,movedCount:selected.length});

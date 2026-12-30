@@ -7,7 +7,7 @@ import { exactKeys, hasDefaultResponse } from './native-master-contracts';
 import { committedFaceUpAttackPlayIndex, exactBookReplacementEvents, hasFaceUpAttackPlayEventFact } from './attack-entry-facts';
 import { isHistoricalAmakusaCopiedSource } from './amakusa-linked-copy';
 import { readMeltCopyOrigin } from './meltryllis-copy-origin';
-import { SAKURA_MASTER, SAKURA_CORROSION, SAKURA_CORROSION_ABILITY, sakuraCorrosionUseKey } from './sakura-master';
+import { hasSakuraOwnershipAtIndex } from './sakura-master';
 
 export const EMIYA = 'servant.emiya';
 export const EMIYA_UBW = `${EMIYA}.skill.sc-emiya-1`;
@@ -163,20 +163,12 @@ function bookBirthActor(s:GameState,source:CardInstance,round:number,beforeIndex
   return matches.length===1?matches[0]:undefined;
 }
 function nativeActor(s:GameState,source:CardInstance,actor:string,round:number,beforeIndex:number):boolean {
-  const r=s.abilityRuntime!;
   const birthId=source.generatedBy?bookBirthActor(s,source,round,beforeIndex):s.players.find(p=>source.instanceId===p.id+'-'+EMIYA_UBW)?.id;
   const birth=s.players.find(p=>p.id===birthId);
   if(!birth||source.definitionId!==EMIYA_UBW)return false;
   if(birth.id===actor)return true;
-  // Native red skill ownership transfer is the existing one-use corrosion contract.
-  // This does not introduce any new authority to inherit a skill.
-  const host=s.cards.find(c=>c.instanceId==='master-ascension:'+actor+':'+SAKURA_CORROSION&&c.ownerPlayerId===actor&&
-    c.definitionId===SAKURA_CORROSION&&!!c.generatedBy&&s.cards.some(generator=>generator.instanceId===c.generatedBy&&
-      generator.ownerPlayerId===actor&&generator.definitionId==='servant.shakespeare.skill.sc-shakespeare-2'));
-  const transferRound=host?r.abilityUsage[sakuraCorrosionUseKey(host.instanceId)]:undefined;
-  return source.ownerPlayerId===actor&&birth.status==='eliminated'&&s.players.some(p=>p.id===actor&&p.masterCardId===SAKURA_MASTER)&&
-    !!host&&Number.isSafeInteger(transferRound)&&transferRound!<round&&r.events.some(e=>e.type==='sakura_corrosion_committed'&&
-      e.playerId===actor&&e.sourceCardId===host.instanceId&&e.abilityId===SAKURA_CORROSION_ABILITY&&typeof e.movedCount==='number'&&e.movedCount>0);
+  // A new owner's real use needs the exact privately committed physical transfer before this construction.
+  return hasSakuraOwnershipAtIndex(s,source,birth.id,actor,beforeIndex);
 }
 function physicalSourceAuthority(s:GameState,source:CardInstance,actor:string,round:number,beforeIndex:number,historical=false):boolean {
   return nativeActor(s,source,actor,round,beforeIndex)||!!source.generatedBy&&(
