@@ -1,3 +1,4 @@
+import { isCurrentNativeRoundAttemptEvent } from './round-attempt-event';
 import { doHasProcessedEvent } from '../do-incremental-capture';
 import type { GameState } from '../schema/game';
 import type { AbilityEvent } from './types';
@@ -96,7 +97,7 @@ export function voidWheelStart(s:GameState,sourceId:string,event:AbilityEvent):b
  return !!(r&&owner&&c?.definitionId===WHEEL_CARD&&c.ownerPlayerId===owner&&c.zone==='skill'&&
    s.players.some(p=>p.id===owner&&p.servantCardId==='servant.musashi'&&p.status==='active')&&hasWheel(s,owner,'void')&&
    s.round.activePhase==='action'&&actor?.status==='active'&&actor.seat===s.round.prioritySeat&&
-   event.type==='on_controller_action_turn_start'&&event.id==='action-turn-start:'+s.round.roundNumber+':'+actor.id&&
+   event.type==='on_controller_action_turn_start'&&isCurrentNativeRoundAttemptEvent(s,event.id,'action-turn-start',actor.id)&&
    doHasProcessedEvent(r.processedEvents, event.id));
 }
 

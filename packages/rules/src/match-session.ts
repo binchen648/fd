@@ -13,6 +13,7 @@ import {validatedParticipantDefeatAssignmentHistory} from './ability/effect-defe
 import {hasJinakoSkippedDeployment} from './ability/jinako-basic-conversion';
 import { isTokiomiBurnRemovalDecision } from './ability/tokiomi-burn';
 import { restartBoundaries } from './ability/round-restart-provenance';
+import { hasNativeRoundAttemptMarker, nativeRoundAttempt, nativeRoundAttemptEventId, setNativeRoundAttemptMarker } from './ability/round-attempt-event';
 import { projectTokiomiBurnOptions } from './ability/interpreter';
 import { PUBLIC_TOOL_TARGET, publicToolDecisionStage } from './ability/tokiomi-public-tools';
 import { armOpeningDeckMembership, finalizeOpeningDeckMembership, isOpeningDeckMembershipShape, validateOpeningDeckMembership,nativeStarterDeckMemberId } from './ability/opening-deck-members';
@@ -5167,10 +5168,10 @@ export class MatchSession {
     this.applyDeploymentLocationReward(playerId, locationId, workshopSlot);
     const deployedLocation = getEnabledLocations(this.state.map, this.state.locationConfig).find((location) => location.id === locationId);
     const eventScope=restart?`moon-restart:${moon.sourceId}:${moon.round}:`:'';
-    processAbilityEvent(this.state, { id: `${eventScope}deploy-location:${this.state.round.roundNumber}:${playerId}`, type: 'after_player_deployed_to_location', playerId, locationId, locationChanged: deploymentChangedLocation });
+    processAbilityEvent(this.state, { id: restart?`${eventScope}deploy-location:${this.state.round.roundNumber}:${playerId}`:nativeRoundAttemptEventId(this.state,'deploy-location',playerId), type: 'after_player_deployed_to_location', playerId, locationId, locationChanged: deploymentChangedLocation });
     if (deployedLocation?.tags.includes('battlefield')) {
       this.assignTerrainOnDeployment(playerId, locationId, slots.usableSlotIndexes);
-      processAbilityEvent(this.state, { id: `${eventScope}deploy:${this.state.round.roundNumber}:${playerId}`, type: 'after_player_deployed_to_battlefield', playerId, locationId });
+      processAbilityEvent(this.state, { id: restart?`${eventScope}deploy:${this.state.round.roundNumber}:${playerId}`:nativeRoundAttemptEventId(this.state,'deploy',playerId), type: 'after_player_deployed_to_battlefield', playerId, locationId });
     }
     this.publishAutomaticEvents(this.state,'deployment',eventStart);
     this.consumeAppliedDirectives();
@@ -7445,7 +7446,9 @@ export class MatchSession {
 
   private finishActionReveal(): void {
     const state = this.state;
-    if (this.logs.some(entry=>entry.round===state.round.roundNumber && entry.phase==='action' && entry.type==='phase_started')) return;
+    const restarted=nativeRoundAttempt(state)>0;
+    if (restarted?hasNativeRoundAttemptMarker(state,'session-action-reveal-complete'):
+        this.logs.some(entry=>entry.round===state.round.roundNumber && entry.phase==='action' && entry.type==='phase_started')) return;
     const revealStatus=continueActionReveals(state,{
       open:(id,target,borrowedId)=>this.openMatchReveal(state,id,target,borrowedId),
       reveal:(id,location,index,borrowedId)=>this.recordEventPlacement(state,id,location,'public',index,undefined,borrowedId),
@@ -7464,10 +7467,11 @@ export class MatchSession {
       finishShiftedRefill(state,claim);
     }
     this.resolveAutomatic(state,'action',()=>advanceAbilityPhase(state, 'action', state.round.roundNumber, undefined, 'action_reveal_settle'));
+    if(restarted)setNativeRoundAttemptMarker(state,'session-action-reveal-complete');
     this.record('phase_started', `round ${state.round.roundNumber} action phase`);
     const firstActionPlayer = this.priorityPlayer();
     if (firstActionPlayer) {
-      this.resolveAutomatic(state,'action',()=>processAbilityEvent(state, { id: `action-turn-start:${state.round.roundNumber}:${firstActionPlayer.id}`, type: 'on_controller_action_turn_start', playerId: firstActionPlayer.id }));
+      this.resolveAutomatic(state,'action',()=>processAbilityEvent(state, { id: nativeRoundAttemptEventId(state,'action-turn-start',firstActionPlayer.id), type: 'on_controller_action_turn_start', playerId: firstActionPlayer.id }));
     }
   }
 
@@ -9473,7 +9477,7 @@ export class MatchSession {
     if (this.state.round.activePhase==='battle') this.resolveAutomatic(this.state,'battle',()=>settleReturnSilenceAtOwnerSeat(this.state));
     this.record('priority_changed', `priority seat ${next.seat}`);
     if (this.state.round.activePhase === 'action') {
-      this.resolveAutomatic(this.state,'action',()=>processAbilityEvent(this.state, { id: `action-turn-start:${this.state.round.roundNumber}:${next.id}`, type: 'on_controller_action_turn_start', playerId: next.id }));
+      this.resolveAutomatic(this.state,'action',()=>processAbilityEvent(this.state, { id: nativeRoundAttemptEventId(this.state,'action-turn-start',next.id), type: 'on_controller_action_turn_start', playerId: next.id }));
     }
     return true;
   }
