@@ -51,12 +51,44 @@ function connectSocket(url: string): Promise<{
   });
 }
 
+/** Search the entire wire representation (values, nested keys, instance IDs and
+ * log text), but stop at the servant package segment's identity boundary. A
+ * dot opens a descendant definition; numeric hyphen suffixes denote instances.
+ * Other alphanumeric/underscore/hyphen suffixes are different package IDs.
+ */
+function containsServantPackageIdentity(projection: unknown, packageId: string): boolean {
+  const escaped = packageId.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const identity = new RegExp(escaped + '(?=$|[^A-Za-z0-9_-]|-\\d+(?=$|[^A-Za-z0-9_-]))');
+  return identity.test(JSON.stringify(projection));
+}
+
 describe('Real Multiplayer Lobby, Empty Seats, Disjoint Draft & Exact Roster Binding', () => {
   const closers: Array<() => Promise<void>> = [];
 
   afterEach(async () => {
     while (closers.length) {
       await closers.pop()!();
+    }
+  });
+
+  it('distinguishes servant package prefixes without overlooking exact identities in the full wire data', () => {
+    const legitimate = {
+      cards: [{ definitionId: 'servant.hassanhf.skill.sc-hassanhf-1', instanceId: 'p2-servant.hassanser.skill.sc-hassanser-1' }],
+      key: { 'p2-servant.hassanhf.skill.sc-hassanhf-2': 'known' },
+      logs: ['owner:servant.hassanhf'],
+    };
+    expect(containsServantPackageIdentity(legitimate, 'servant.hassan')).toBe(false);
+    expect(containsServantPackageIdentity({ own: 'servant.okita-alt.skill.sc-okita-alt-1' }, 'servant.okita')).toBe(false);
+    expect(containsServantPackageIdentity({ own: 'servant.gilles.skill.sc-gilles-1' }, 'servant.gil')).toBe(false);
+    for (const leaked of [
+      { hidden: 'servant.hassan' },
+      { nested: { definitionId: 'servant.hassan.skill.sc-hassan-1' } },
+      { instanceId: 'p1-servant.hassan.skill.sc-hassan-2' },
+      { instanceId: 'p1-servant.hassan-1' },
+      { nested: { 'p1-servant.hassan.skill.sc-hassan-3': 'hidden' } },
+      { logs: [{ message: 'revealed: servant.hassan; details omitted' }] },
+    ]) {
+      expect(containsServantPackageIdentity(leaked, 'servant.hassan')).toBe(true);
     }
   });
 
@@ -184,9 +216,8 @@ describe('Real Multiplayer Lobby, Empty Seats, Disjoint Draft & Exact Roster Bin
     expect(hostDraftMsg.projection.draft!.lockedCount).toBe(5);
 
     // Privacy check: P1's serialized projection must NOT contain P2's servant choices
-    const hostSerialized = JSON.stringify(hostDraftMsg.projection);
     for (const p2ServantId of p2My.servantChoices) {
-      expect(hostSerialized).not.toContain(JSON.stringify(p2ServantId));
+      expect(containsServantPackageIdentity(hostDraftMsg.projection, p2ServantId)).toBe(false);
     }
 
     // 6. P1 locks Master & Servant -> waits in Loading Hall (lockedCount = 6)
@@ -207,7 +238,7 @@ describe('Real Multiplayer Lobby, Empty Seats, Disjoint Draft & Exact Roster Bin
       (m) => m.type === 'server:projection' && m.projection.draft?.lockedCount === 6,
     );
     expect(JSON.stringify(p2SeesP1Locked)).toContain(JSON.stringify(chosenP1Master));
-    expect(JSON.stringify(p2SeesP1Locked)).not.toContain(JSON.stringify(chosenP1Servant));
+    expect(containsServantPackageIdentity(p2SeesP1Locked, chosenP1Servant)).toBe(false);
 
     // 7. P2 locks Master & Servant -> room automatically transitions to 'running' with exact seat binding!
     const chosenP2Master = p2My.masterChoices[2]!;
@@ -240,8 +271,10 @@ describe('Real Multiplayer Lobby, Empty Seats, Disjoint Draft & Exact Roster Bin
     expect(pairing2.servant.id).toBe(chosenP2Servant);
 
     // Privacy check in live match projection: P1 sees own servant skill cards, NEVER P2's unrevealed servant
-    expect(JSON.stringify(hostRunning.projection)).not.toContain(chosenP2Servant);
-    expect(JSON.stringify(p2Running.projection)).not.toContain(chosenP1Servant);
+    expect(containsServantPackageIdentity(hostRunning.projection, chosenP1Servant)).toBe(true);
+    expect(containsServantPackageIdentity(p2Running.projection, chosenP2Servant)).toBe(true);
+    expect(containsServantPackageIdentity(hostRunning.projection, chosenP2Servant)).toBe(false);
+    expect(containsServantPackageIdentity(p2Running.projection, chosenP1Servant)).toBe(false);
   });
 
   it('rejects non-finite draft options, invalid bot actions, and tampered draft restore snapshots fail-closed', async () => {
