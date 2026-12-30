@@ -10204,10 +10204,10 @@ function committedPersonalResultPhaseObligation(s: GameState, source: CardInstan
       source.zone !== 'skill' || source.generatedBy || source.ownerPlayerId !== source.controllerPlayerId) return false;
   const r = runtime(s), round = s.round.roundNumber;
   const closed = r.cardState[source.instanceId];
-  if (closed?.active !== false || closed.faceDown !== false) return false;
+  if (closed?.active !== false || !skillCurrentlyFaceUp(s,source)) return false;
   const authored = r.pack.cards[source.definitionId] as ExecutableCardDefinition | undefined;
   const contract = personalResultPhaseContract(authored,a,exactRestoreValue);
-  if (!contract || !isRedSkillCard(authored) ||
+  if (!contract || !isOwnedNativeSkillSlot(s,source) ||
       player(s,source.controllerPlayerId).servantCardId !== authored?.ownerId) return false;
   const evidence = readCommittedPhaseObligationEvidence(r,round,source,contract.declarationId);
   if (!evidence.declaration.usedThisRound || evidence.declaration.phaseActionCount !== 1 ||

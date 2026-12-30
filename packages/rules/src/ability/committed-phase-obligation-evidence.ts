@@ -1,5 +1,6 @@
 import type { CardInstance } from '../schema/card';
 import type { AbilityRuntime, AuthoringAbility, ExecutableCardDefinition } from './types';
+import { isRedSkillCard } from './skill-copy-stance';
 
 // Exact phase declarations with a committed settlement contract.
 // Other phase activations and delayed effects must supply their own semantics.
@@ -78,10 +79,13 @@ export function personalResultPhaseContract(
   authored: ExecutableCardDefinition | undefined, settlement: AuthoringAbility,
   exact: (left: unknown, right: unknown) => boolean,
 ): { declarationId: CommittedPhaseDeclarationId; outcome: 'win' | 'lose' } | undefined {
-  if (settlement.id !== STHENO_WIN_SETTLEMENT || authored?.id !== STHENO_WIN_CARD ||
-      authored.ownerId !== 'servant.stheno' || authored.cardType !== 'servant_skill' ||
+  if (settlement.id !== STHENO_WIN_SETTLEMENT || !authored || !isRedSkillCard(authored) ||
       authored.playKind !== 'attack' || authored.destinationZone !== 'attack_area' ||
       authored.initialZone !== 'skill') return undefined;
+  // Exact archived native identity after the shared red-skill qualification;
+  // the owner and card type cannot be replaced by a lookalike definition.
+  const identity = { id: authored.id, ownerId: authored.ownerId, cardType: authored.cardType };
+  if (!exact(identity,{ id: STHENO_WIN_CARD, ownerId: 'servant.stheno', cardType: 'servant_skill' })) return undefined;
   const clause = '\u6218\u6597\u9636\u6bb5\uff1a\u82e5\u4f60\u8d62\u5f97\u4e00\u573a\u6218\u6597\uff0c\u83b7\u5f974\u70b9\u6218\u679c';
   const common = {
     printedClause: clause, targets: [], cost: [], ruleModifiers: [], creates: [],

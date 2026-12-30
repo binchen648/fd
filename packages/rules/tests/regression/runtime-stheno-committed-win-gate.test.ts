@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { advanceAbilityPhase, initializeActionTurns, getLegalActions, processAbilityEvent, collectTriggeredAbilities } from '../../src/ability/interpreter';
+import { advanceAbilityPhase, initializeActionTurns, getLegalActions, processAbilityEvent, collectTriggeredAbilities, skillCurrentlyFaceUp } from '../../src/ability/interpreter';
 import { restoreMatchSession } from '../../src/match-session';
 import type { AbilityEvent } from '../../src/ability/types';
 import { createPostOpeningSession, dispatch, choose, humans, type Session } from '../acceptance/seven-roster-test-helpers';
@@ -41,6 +41,7 @@ function close(m:Session,sourceId:string){
   expect(m.state.abilityRuntime!.pendingDecision).toBeUndefined();
   expect(m.state.cards.find(c=>c.instanceId===sourceId)?.zone).toBe('skill');
   expect(m.state.abilityRuntime!.cardState[sourceId]).toMatchObject({active:false,faceDown:false});
+  expect(skillCurrentlyFaceUp(m.state,m.state.cards.find(c=>c.instanceId===sourceId)!)).toBe(true);
   expect(player(m,'p2').mana).toBe(mana);
 }
 function setup(losing=false,tied=false){
@@ -147,7 +148,7 @@ describe('Stheno committed win declaration survives actual native source closure
       const eligibleProbe=structuredClone(resultBoundary!.state);
       delete eligibleProbe.abilityRuntime!.usedAbilities[sourceId+':'+SETTLE];
       expect(collectTriggeredAbilities(eligibleProbe,actualEvent).some(a=>a.cardInstanceId===sourceId&&a.abilityId===SETTLE)).toBe(true);
-      for(const corrupt of ['no-declaration','no-count','no-play','wrong-controller','wrong-owner','generated','face-down','removed','wrong-round','wrong-result','bad-identity','bad-shape'] as const){
+      for(const corrupt of ['no-declaration','no-count','no-play','wrong-controller','wrong-owner','generated','face-down','removed','wrong-round','wrong-result','bad-identity','bad-type','bad-shape'] as const){
         const probe=structuredClone(resultBoundary!.state);
         const rt=probe.abilityRuntime!, src=probe.cards.find(c=>c.instanceId===sourceId)!;
         delete rt.usedAbilities[sourceId+':'+SETTLE];
@@ -161,6 +162,7 @@ describe('Stheno committed win declaration survives actual native source closure
         if(corrupt==='removed')src.zone='removed_from_game';
         if(corrupt==='wrong-round')probe.round.roundNumber++;
         if(corrupt==='bad-identity')rt.pack.cards[STHENO]!.id='servant.other.skill.other-red';
+        if(corrupt==='bad-type')rt.pack.cards[STHENO]!.cardType='master_skill';
         if(corrupt==='bad-shape')rt.pack.cards[STHENO]!.abilities.find(a=>a.id===SETTLE)!.effects[0]!.amount=5;
         const event=corrupt==='wrong-result'?{...actualEvent,resultId:'unrecorded-result'}:actualEvent;
         expect(collectTriggeredAbilities(probe,event).some(a=>a.cardInstanceId===sourceId&&a.abilityId===SETTLE),corrupt).toBe(false);
