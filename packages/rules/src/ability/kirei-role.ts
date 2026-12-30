@@ -4,6 +4,8 @@ import type { RuleNode } from './types';
 import { isActiveAbilitySource } from '../core/card-source-state';
 import {appendProcessedKey,doHasProcessedEvent,processedKeysWithPrefix} from '../do-incremental-capture';
 
+export const KIREI_IDENTITY='master.kirei.skill.s1';
+export const KIREI_IDENTITY_ABILITY='kirei.identity-two-faces';
 export const KIREI_EXECUTOR='master.kirei.skill.executor';
 export const KIREI_SUPERVISOR='master.kirei.skill.supervisor';
 export const KIREI_EXECUTOR_CONDITION='kirei_executor_identity';
@@ -24,6 +26,11 @@ export function kireiRole(state:GameState,actor:string):KireiRole|undefined {
   const runtime=state.abilityRuntime;
   const owner=state.players.find(p=>p.id===actor&&p.masterCardId==='master.kirei'&&p.status==='active');
   if(!runtime||!owner||runtime.preventEffects)return;
+  const sources=state.cards.filter(c=>c.instanceId===actor+'-'+KIREI_IDENTITY&&c.definitionId===KIREI_IDENTITY&&
+    c.ownerPlayerId===actor&&c.controllerPlayerId===actor&&c.zone==='skill'&&!c.generatedBy);
+  if(sources.length!==1||!runtime.pack.characters?.['master.kirei']?.cardIds.includes(KIREI_IDENTITY)||
+      !runtime.pack.cards[KIREI_IDENTITY]?.abilities.some(isKireiIdentityAbility)||
+      !isActiveAbilitySource(state,sources[0]!.instanceId))return;
   if(!owner.servantCardId)return 'executor';
   const character=runtime.pack.characters?.[owner.servantCardId];
   if(character?.kind!=='servant'&&runtime.pack.servantPackage?.id!==owner.servantCardId)return;
@@ -185,4 +192,11 @@ export function isKireiRoleAction(value:unknown,cardId:string):boolean {
   return cardId===KIREI_EXECUTOR&&activation.phase==='combat'&&activation.opens==='controller_combat_action_window'&&
     cost.length===0&&effects.length===1&&effects[0]?.type==='create_modifier'&&modifier?.type==='power_bonus'&&
     modifier.aggregate==='total'&&modifier.duration==='this_round'&&modifier.amount===2&&scope?.subject==='controller';
+}
+export function isKireiIdentityAbility(value:unknown):boolean {
+  if(!value||typeof value!=='object')return false;
+  const a=value as RuleNode,activation=a.activation as RuleNode|undefined,execution=a.execution as RuleNode|undefined;
+  return a.id===KIREI_IDENTITY_ABILITY&&a.kind==='passive'&&activation?.trigger==='while_active'&&
+    Object.keys(activation).length===1&&execution?.mode==='automatic'&&
+    ['conditions','targets','effects','cost','ruleModifiers','creates'].every(key=>a[key]===undefined||Array.isArray(a[key])&&(a[key] as unknown[]).length===0);
 }

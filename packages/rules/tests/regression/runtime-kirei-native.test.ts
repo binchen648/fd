@@ -1,31 +1,5 @@
-import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
-import { expect,it,vi } from 'vitest';
-
-// NOT ADMITTED: only a test-only distribution built by the true loader and
-// compiler. No runtime, role rule, signature, or authored ability is mocked.
-vi.mock('../../../../data/generated/fd-playtest-v1.content-library.json',()=>{
-  const source=execFileSync(process.execPath,['--import','tsx','--input-type=module','-e',`
-    import {readFileSync,writeFileSync,mkdtempSync,unlinkSync,rmdirSync} from 'node:fs';
-    import {tmpdir} from 'node:os'; import {join} from 'node:path';
-    import {loadPlaytestContentPack,validateLoadedPlaytestPack,compileLoadedPlaytestPack} from './packages/content/src/playtest-pack-loader.ts';
-    import {compileExecutableCardPack} from './packages/rules/src/ability/executable-card-pack.ts';
-    const base=JSON.parse(readFileSync('data/packs/fd-playtest-v1/pack.json','utf8'));
-    base.authoringMasterFiles.push('data/authoring-candidates/master-intake-1226/master.kirei/executor-working-candidate.json');
-    const dir=mkdtempSync(join(tmpdir(),'fd-kirei-wip-'));const path=join(dir,'manifest.json');
-    try{
-      writeFileSync(path,JSON.stringify(base));
-      const loaded=loadPlaytestContentPack(path,{workspaceRoot:process.cwd()});
-      const issues=validateLoadedPlaytestPack(loaded,{workspaceRoot:process.cwd(),sourceAssetValidation:'metadata_only'});
-      if(issues.some(i=>i.blocking))throw Error(JSON.stringify(issues.filter(i=>i.blocking)));
-      const {library}=compileLoadedPlaytestPack(loaded,issues);
-      process.stdout.write(JSON.stringify({...library,rules:compileExecutableCardPack(library)}));
-    }finally{unlinkSync(path);rmdirSync(dir);}
-  `],{cwd:process.cwd(),encoding:'utf8',maxBuffer:50*1024*1024});
-  return {default:JSON.parse(source)};
-});
-
-
+import {execFileSync} from 'node:child_process';
+import {expect,it} from 'vitest';
 import { createMatchSession, restoreMatchSession } from '../../src/match-session';
 import { advanceAbilityPhase, initializeActionTurns, calculateCardPower } from '../../src/ability/interpreter';
 import { listEventRuleCandidates, moveEventRuleCandidates } from '../../src/ability/event-rule';
@@ -35,10 +9,10 @@ import { hasEffectDefeat, immuneToEffectDefeat } from '../../src/ability/effect-
 import { kireiRole, KIREI_INTEL_RECEIPT, recordKireiClassIntel, validKireiIntel } from '../../src/ability/kirei-role';
 const master='master.kirei',SUPERVISOR=master+'.skill.supervisor',SOURCE=master+'.skill.executor',ABILITY='kirei.executor-power',RELEASE='servant.artoriac.skill.sc-artoriac-1';
 const auth={persistenceSecret:'kirei-executor-contract',persistenceScope:'kirei-executor-contract'};
-function start(shakespeare=false){
+function start(shakespeare=false,sion=false){
   const servantIds=[...referenceSevenServants] as string[];if(shakespeare)servantIds[0]='servant.shakespeare';
-  const room=createMatchSession({...auth,seed:73,eventPoolId:'event-set.witch_on_the_holy_night',humanPlayerIds:humans,preserveRosterOrder:true,
-    startingMasterIds:[master,'master.kayneth','master.kiritsugu','master.maiya','master.gatou','master.irisviel','master.olga-marie'],startingServantIds:servantIds});
+  const room=createMatchSession({...auth,seed:73,randomizeInitialSeats:false,eventPoolId:'event-set.witch_on_the_holy_night',humanPlayerIds:humans,preserveRosterOrder:true,
+    startingMasterIds:[master,'master.kayneth','master.kiritsugu',sion?'master.sion':'master.maiya','master.gatou','master.irisviel','master.olga-marie'],startingServantIds:servantIds});
   finishOpening(room);
   const s=room.state;
   expect(player(room,'p1').masterCardId).toBe(master);expect(player(room,'p1').servantCardId).toBe(shakespeare?'servant.shakespeare':'servant.artoriac');
@@ -132,6 +106,19 @@ it('Identity: absence of a servant uses executor state; unknown nonempty identit
   const {room}=start();
   const p=player(room,'p1');
   expect(kireiRole(room.state,'p1')).toBe('supervisor');
+  const src=room.state.cards.find(c=>c.definitionId==='master.kirei.skill.s1'&&c.ownerPlayerId==='p1')!;
+  expect(src.zone).toBe('skill');
+  expect(room.getPlayerView('p1').legalActions.some(a=>a.type==='play_card'&&a.cardInstanceId===src.instanceId)).toBe(false);
+  expect(room.dispatchPlayerAction('p1',{type:'play_card',cardInstanceId:src.instanceId}).ok).toBe(false);
+  expect(room.dispatchPlayerAction('p1',{type:'stage_attack_card',cardInstanceId:src.instanceId}).ok).toBe(false);
+  const initialState=room.state.abilityRuntime!.cardState[src.instanceId];
+  room.state.abilityRuntime!.cardState[src.instanceId]={active:false,faceDown:true,playedRound:0};
+  expect(kireiRole(room.state,'p1')).toBeUndefined();
+  if(initialState)room.state.abilityRuntime!.cardState[src.instanceId]=initialState;else delete room.state.abilityRuntime!.cardState[src.instanceId];
+  const original=src.generatedBy;
+  src.generatedBy='forged-identity';
+  expect(kireiRole(room.state,'p1')).toBeUndefined();
+  src.generatedBy=original;
   p.servantCardId='';
   expect(kireiRole(room.state,'p1')).toBe('executor');
   p.servantCardId='invalid_nonempty_character';
@@ -240,3 +227,47 @@ it.each(['duplicate','visibility','future','class','target'] as const)('Supervis
   expect(validKireiIntel(room.state)).toBe(false);
   expect(()=>restoreMatchSession(room.serializeSession(),auth)).toThrow();
 });
+it('actual Sion library cover observes Kirei first true-name release exactly once without intercepting the committed defeat',()=>{
+  let {room}=start(true,true);
+  const s=room.state, owner=player(room,'p4');
+  expect(owner.masterCardId).toBe('master.sion');
+  const library=s.cards.find(c=>c.ownerPlayerId===owner.id&&c.definitionId==='master.sion.skill.s2'&&s.abilityRuntime!.cardState[c.instanceId]?.trainingCover)!;
+  expect(library).toBeDefined();
+  owner.locationId='miyama_town';
+  const provider=s.cards.find(c=>c.ownerPlayerId==='p1'&&c.definitionId==='servant.shakespeare.skill.sc-shakespeare-2')!;
+  dispatch(room,'p1',{type:'skip_normal_move'});
+  dispatch(room,'p1',{type:'activate_ability',cardInstanceId:provider.instanceId,abilityId:'sc-shakespeare-2.role-reversal'});
+  const granted=s.cards.find(c=>c.ownerPlayerId==='p1'&&c.definitionId==='master.kirei.skill.ascension')!;
+  enterBattle(room);
+  const vp=player(room,'p4').vp;
+  const xp=()=>room.state.abilityRuntime!.cardState[library.instanceId]!.sionLibraryExperience??0;
+  const baseXp=xp();
+  dispatch(room,'p1',{type:'activate_ability',cardInstanceId:granted.instanceId,abilityId:'kirei.ascension.supervisor-defeat'});
+  const pending=room.state.abilityRuntime!.pendingDecision!;
+  expect(pending.candidates).toContain('p2');
+  room=restoreMatchSession(room.serializeSession(),auth);
+  dispatch(room,'p1',{type:'choose_target',decisionId:pending.id,selectedIds:['p2']});
+  expect(hasEffectDefeat(room.state,'p2')).toBe(true);
+  expect(player(room,'p4').vp).toBe(vp+1);
+  expect(xp()).toBe(baseXp+1);
+  expect(room.state.abilityRuntime!.pendingDecision).toBeUndefined();
+  expect(room.dispatchPlayerAction('p1',{type:'choose_target',decisionId:pending.id,selectedIds:['p2']}).ok).toBe(false);
+  room=restoreMatchSession(room.serializeSession(),auth);
+  expect(player(room,'p4').vp).toBe(vp+1);
+  expect(xp()).toBe(baseXp+1);
+});
+it('restores actual private class grants in a separate process using the official generated content, without recipient leakage',()=>{
+  const {room}=start();
+  const known=room.projectToClientState('p1').view.knownServantClassByPlayer!;
+  const result=JSON.parse(execFileSync(process.execPath,['--import','tsx','--input-type=module','-e',`
+    import {readFileSync} from 'node:fs';
+    import {restoreMatchSession} from './packages/rules/src/match-session.ts';
+    const input=JSON.parse(readFileSync(0,'utf8'));
+    const session=restoreMatchSession(input.snapshot,input.auth);
+    const a=session.projectToClientState('p1'),b=session.projectToClientState('p2'),c=session.projectToClientState('spectator:kirei-process');
+    process.stdout.write(JSON.stringify({known:a.view.knownServantClassByPlayer,peer:b.view.knownServantClassByPlayer,
+      spectator:c.view.knownServantClassByPlayer,peerLeak:JSON.stringify(b).includes('kirei_private_class_granted'),
+      spectatorLeak:JSON.stringify(c).includes('kirei_private_class_granted')}));
+  `],{cwd:process.cwd(),input:JSON.stringify({snapshot:room.serializeSession(),auth}),encoding:'utf8',maxBuffer:8*1024*1024}));
+  expect(result).toEqual({known,peerLeak:false,spectatorLeak:false});
+},20_000);

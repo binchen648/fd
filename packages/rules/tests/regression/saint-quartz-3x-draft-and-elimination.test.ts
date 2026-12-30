@@ -28,6 +28,7 @@ describe('3X Saint Quartz draft & pseudo-VP elimination', () => {
     expect(getMasterSaintQuartz('master.leonardo')).toBe(5);
     expect(getMasterSaintQuartz('master.shiki-ryougi')).toBe(3);
     expect(getMasterSaintQuartz('master.jinako')).toBe(6);
+    expect(getMasterSaintQuartz('master.kirei')).toBe(3);
     expect(getMasterSaintQuartz('master.unknown-fallback')).toBe(4);
   });
 
@@ -87,6 +88,14 @@ describe('3X Saint Quartz draft & pseudo-VP elimination', () => {
     expect(room.getProjection('host').draft!.myDraft!.saintQuartz).toBe(5);
   });
 
+  it('awards Kirei three Saint Quartz when actually offered and locked in 3X',()=>{
+    const room=draftOfferingMaster('master.kirei');
+    expect(room.getProjection('host').draft!.myDraft!.masterChoices).toContain('master.kirei');
+    room.pickDraftMaster('host','master.kirei');
+    expect(room.getProjection('host').draft!.myDraft).toMatchObject({lockedMasterId:'master.kirei',saintQuartz:3});
+    room.buySaintQuartzOption('host','extra_mana');
+    expect(room.getProjection('host').draft!.myDraft!.saintQuartz).toBe(2);
+  });
   it('keeps classic mode intact and rejects Saint Quartz purchases in classic mode', () => {
     const room = createMatchRoom({ seed: 20261227, hostClientId: 'host', emptySeats: true });
     room.manageBotSeat('host', 'fill_all');

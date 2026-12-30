@@ -162,7 +162,8 @@
     "data/authoring/masters/master.shiki-ryougi.playtest.json",
     "data/authoring/masters/master.ciel.playtest.json",
     "data/authoring/masters/master.roche.json",
-    "data/authoring/masters/master.jinako.json"
+    "data/authoring/masters/master.jinako.json",
+    "data/authoring/masters/master.kirei.playtest.json"
   ],
   "authoringMasterSupportFiles": [],
   "eventSetFiles": [

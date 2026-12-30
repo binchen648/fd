@@ -5,7 +5,9 @@ import { RemoteMatchRoomClient } from '../../state/match-room-client';
 import { V3LiveRuntimeTable } from './V3LiveRuntimeTable';
 
 it.each([true,false])('renders only authorized historical class (%s), never promotes it to revealed name',authorized=>{
-  const room=createMatchRoom({roomId:'ROOM-KIREI-PRIVATE-INTEL',hostClientId:'host',hostName:'房主',seed:20261230});
+  const room=createMatchRoom({roomId:'ROOM-KIREI-PRIVATE-INTEL',hostClientId:'host',hostName:'房主',seed:20261230,
+    startingMasterIds:['master.waver','master.shirou-emiya','master.sieg','master.celenike','master.amakusa','master.maiya','master.peperoncino'],
+    startingServantIds:['servant.sitonai','servant.saber','servant.drake','servant.diarmuid','servant.amakusa','servant.shuten','servant.kagetora']});
   room.selectSeat('host',1);room.manageBotSeat('host','fill_all');room.startMatch('host');
   const view=structuredClone(room.getProjection('host'));
   const self=view.viewer.playerId!;

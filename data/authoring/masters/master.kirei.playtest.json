@@ -1,0 +1,487 @@
+{
+  "schemaVersion": "fd-card-authoring-v1",
+  "archiveType": "master_skill_card_archive",
+  "id": "master.kirei",
+  "name": "言峰绮礼",
+  "class": "Master",
+  "publicInformation": {
+    "type": "master_package",
+    "initialMana": 4
+  },
+  "sourcePolicy": {
+    "note": "Native master package: original CHM five faces SHA-verified; exact identity, first historical private class grant, role-gated movement and power, real ascension true-name release/effect defeat and current executor effect-defeat immunity."
+  },
+  "cards": [
+    {
+      "playRequirements": [],
+      "name": "两幅面孔",
+      "playTiming": {
+        "mode": "ability_only"
+      },
+      "owner": {
+        "id": "master.kirei",
+        "type": "master"
+      },
+      "abilities": [
+        {
+          "printedClause": "两幅面孔—当从者真名隐藏时，你是【监督者】；其他情况下，你是【执行者】。（包括且不限于你没有从者）",
+          "cost": [],
+          "ruleModifiers": [],
+          "activation": {
+            "trigger": "while_active"
+          },
+          "effects": [],
+          "execution": {
+            "allowedOperations": [],
+            "mode": "automatic"
+          },
+          "creates": [],
+          "targets": [],
+          "kind": "passive",
+          "conditions": [],
+          "id": "kirei.identity-two-faces"
+        }
+      ],
+      "printedText": "两幅面孔—当从者真名隐藏时，你是【监督者】；其他情况下，你是【执行者】。（包括且不限于你没有从者）",
+      "cardType": "master_skill",
+      "source": {
+        "imageIndex": 0,
+        "htmPath": "chm-extract/言峰绮礼.htm",
+        "reviewedAgainstImage": true,
+        "imagePath": "apps/client/public/assets/fd/real/chm-used/masters/master-kirei/00.png",
+        "imageSha256": "923d7cc6637fb0c8cee9c9828d6e22ef15dea05f1976ac0f3bf85b335b37a290"
+      },
+      "id": "master.kirei.skill.s1",
+      "cardFace": {
+        "typeLabel": "御主能力",
+        "attributes": []
+      }
+    },
+    {
+      "id": "master.kirei.skill.supervisor",
+      "name": "监督者",
+      "cardType": "master_skill",
+      "owner": {
+        "type": "master",
+        "id": "master.kirei"
+      },
+      "printedText": "管理者：所有玩家秘密告诉你从者职阶。中立：行动阶段：你可以无视交战状态，花费2魔力移动至侦察。",
+      "cardFace": {
+        "typeLabel": "御主能力",
+        "attributes": []
+      },
+      "playTiming": {
+        "mode": "ability_only"
+      },
+      "playRequirements": [],
+      "source": {
+        "htmPath": "chm-extract/言峰绮礼.htm",
+        "imagePath": "apps/client/public/assets/fd/real/chm-used/masters/master-kirei/01.png",
+        "imageIndex": 1,
+        "imageSha256": "e56035eb85b0959285862ad5f62439040a34726040568bf06ca445c539f94594",
+        "reviewedAgainstImage": true
+      },
+      "abilities": [
+        {
+          "id": "kirei.supervisor-recon",
+          "kind": "phase_action",
+          "printedClause": "中立：行动阶段：你可以无视交战状态，花费2魔力移动至侦察。",
+          "activation": {
+            "phase": "action",
+            "opens": "controller_action_window",
+            "requiresSourceState": "active"
+          },
+          "conditions": [
+            {
+              "type": "kirei_supervisor_identity"
+            }
+          ],
+          "targets": [],
+          "effects": [
+            {
+              "type": "kirei_supervisor_move_recon"
+            }
+          ],
+          "cost": [
+            {
+              "amount": 2,
+              "type": "pay_mana"
+            }
+          ],
+          "ruleModifiers": [],
+          "creates": [],
+          "lifecycle": {},
+          "responseWindow": {
+            "order": "turn_order",
+            "passBehavior": "decline_this_window"
+          },
+          "limit": {
+            "type": "per_round",
+            "uses": 1,
+            "scope": "this_card"
+          },
+          "visibility": {},
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        },
+        {
+          "creates": [],
+          "activation": {
+            "trigger": "while_active"
+          },
+          "targets": [],
+          "effects": [],
+          "printedClause": "管理者：所有玩家秘密告诉你从者职阶。",
+          "id": "kirei.supervisor-class-intel",
+          "execution": {
+            "allowedOperations": [],
+            "mode": "automatic"
+          },
+          "conditions": [],
+          "ruleModifiers": [],
+          "cost": [],
+          "kind": "passive"
+        }
+      ]
+    },
+    {
+      "id": "master.kirei.skill.executor",
+      "name": "执行者",
+      "cardType": "master_skill",
+      "owner": {
+        "type": "master",
+        "id": "master.kirei"
+      },
+      "printedText": "战斗阶段：你的总威力+2。",
+      "cardFace": {
+        "typeLabel": "御主能力",
+        "attributes": []
+      },
+      "playTiming": {
+        "mode": "ability_only"
+      },
+      "playRequirements": [],
+      "source": {
+        "htmPath": "chm-extract/言峰绮礼.htm",
+        "imagePath": "apps/client/public/assets/fd/real/chm-used/masters/master-kirei/02.png",
+        "imageIndex": 2,
+        "imageSha256": "d91c19549ac4a376f063e0987a5c5bfe0c6080967e4c44e5f9c6a7938efa4b9c",
+        "reviewedAgainstImage": true
+      },
+      "abilities": [
+        {
+          "id": "kirei.executor-power",
+          "kind": "phase_action",
+          "printedClause": "战斗阶段：你的总威力+2。",
+          "activation": {
+            "phase": "combat",
+            "opens": "controller_combat_action_window",
+            "requiresSourceState": "active"
+          },
+          "conditions": [
+            {
+              "type": "kirei_executor_identity"
+            }
+          ],
+          "targets": [],
+          "effects": [
+            {
+              "type": "create_modifier",
+              "modifier": {
+                "type": "power_bonus",
+                "aggregate": "total",
+                "scope": {
+                  "subject": "controller"
+                },
+                "duration": "this_round",
+                "amount": 2
+              }
+            }
+          ],
+          "cost": [],
+          "ruleModifiers": [],
+          "creates": [],
+          "lifecycle": {},
+          "responseWindow": {
+            "order": "turn_order",
+            "passBehavior": "decline_this_window"
+          },
+          "limit": {
+            "type": "per_round",
+            "uses": 1,
+            "scope": "this_card"
+          },
+          "visibility": {},
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        }
+      ]
+    },
+    {
+      "id": "master.kirei.command-spell",
+      "name": "令咒",
+      "cardType": "command_spell",
+      "printedText": "行动阶段：获得4魔力。\n行动阶段：总威力+2。如果你本回合每赢得一场战斗，获得2战果。\n行动阶段：从新都或深山町移动至任意位置，无视交战状态。",
+      "cardFace": {
+        "cost": 0,
+        "basePower": 0
+      },
+      "playTiming": {
+        "phase": "action",
+        "window": "controller_play_card_window"
+      },
+      "playRequirements": [],
+      "abilities": [
+        {
+          "id": "command-spell.gain-mana",
+          "kind": "phase_action",
+          "printedClause": "行动阶段：获得4魔力。",
+          "activation": {
+            "phase": "action",
+            "opens": "controller_action_window"
+          },
+          "effects": [
+            {
+              "type": "adjust_mana",
+              "amount": 4
+            },
+            {
+              "type": "adjust_command_seals",
+              "amount": -1,
+              "directive": "spend_command_spell"
+            }
+          ],
+          "execution": {
+            "mode": "automatic"
+          }
+        },
+        {
+          "id": "command-spell.power-victory",
+          "kind": "phase_action",
+          "printedClause": "行动阶段：总威力+2。如果你本回合每赢得一场战斗，获得2战果。",
+          "activation": {
+            "phase": "action",
+            "opens": "controller_action_window"
+          },
+          "creates": [
+            {
+              "type": "create_modifier",
+              "modifier": {
+                "type": "power_bonus",
+                "operation": "add",
+                "aggregate": "total",
+                "scope": {
+                  "subject": "controller"
+                },
+                "amount": 2,
+                "duration": "this_round"
+              }
+            }
+          ],
+          "effects": [
+            {
+              "type": "record_master_directive",
+              "directive": "command_spell_victory_vp"
+            },
+            {
+              "type": "adjust_command_seals",
+              "amount": -1,
+              "directive": "spend_command_spell"
+            }
+          ],
+          "execution": {
+            "mode": "automatic"
+          }
+        },
+        {
+          "id": "command-spell.free-move",
+          "kind": "phase_action",
+          "printedClause": "行动阶段：从新都或深山町移动至任意位置，无视交战状态。",
+          "activation": {
+            "phase": "action",
+            "opens": "controller_action_window"
+          },
+          "targets": [
+            {
+              "id": "destination",
+              "type": "location",
+              "count": 1,
+              "constraints": [
+                {
+                  "type": "any_enabled_location"
+                },
+                {
+                  "type": "from_location_in",
+                  "locationIds": [
+                    "shinto",
+                    "miyama_town"
+                  ]
+                },
+                {
+                  "type": "ignore_engagement"
+                }
+              ]
+            }
+          ],
+          "effects": [
+            {
+              "type": "move_player",
+              "to": "destination"
+            },
+            {
+              "type": "adjust_command_seals",
+              "amount": -1,
+              "directive": "spend_command_spell"
+            }
+          ],
+          "execution": {
+            "mode": "automatic"
+          }
+        }
+      ],
+      "owner": {
+        "type": "master",
+        "id": "master.kirei"
+      },
+      "source": {
+        "htmPath": "chm-extract/言峰绮礼.htm",
+        "imagePath": "apps/client/public/assets/fd/real/chm-used/masters/master-kirei/03.png",
+        "imageIndex": 3,
+        "imageSha256": "5f2feab62904d105e8922b91282fe6c8e69700ed145b4ceb0888ce9089543d7c",
+        "reviewedAgainstImage": true
+      }
+    },
+    {
+      "cardFace": {
+        "attributes": [],
+        "typeLabel": "升华技"
+      },
+      "abilities": [
+        {
+          "activation": {
+            "trigger": "while_active"
+          },
+          "printedClause": "当你为【执行者】时，你的所有基本攻击牌威力+2",
+          "kind": "passive",
+          "id": "kirei.ascension.executor-basic-power",
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          },
+          "effects": [
+            {
+              "type": "kirei_executor_basic_power"
+            }
+          ]
+        },
+        {
+          "limit": {
+            "scope": "this_card",
+            "uses": 1,
+            "type": "per_round"
+          },
+          "cost": [],
+          "id": "kirei.ascension.supervisor-defeat",
+          "effects": [
+            {
+              "type": "kirei_supervisor_release_and_defeat",
+              "targetRef": "opponent"
+            }
+          ],
+          "lifecycle": {},
+          "responseWindow": {
+            "order": "turn_order",
+            "passBehavior": "decline_this_window"
+          },
+          "targets": [
+            {
+              "id": "opponent",
+              "selector": "engaged_opponents_same_battlefield",
+              "count": {
+                "min": 1,
+                "max": 1
+              },
+              "constraints": [],
+              "type": "player"
+            }
+          ],
+          "conditions": [
+            {
+              "type": "kirei_ascension_supervisor_identity"
+            }
+          ],
+          "ruleModifiers": [],
+          "activation": {
+            "phase": "combat",
+            "opens": "controller_combat_action_window",
+            "requiresSourceState": "active"
+          },
+          "visibility": {},
+          "creates": [],
+          "printedClause": "当你为【监督者】时，战斗阶段：可【真名解放】使与你位于同一战场的一名玩家【败北】。",
+          "kind": "phase_action",
+          "execution": {
+            "allowedOperations": [],
+            "mode": "automatic"
+          }
+        },
+        {
+          "id": "kirei.ascension.executor-ignore-defeat",
+          "cost": [],
+          "activation": {
+            "trigger": "while_active"
+          },
+          "printedClause": "当你为【执行者】时，你无视【败北】。",
+          "kind": "passive",
+          "conditions": [
+            {
+              "type": "kirei_ascension_executor_identity"
+            }
+          ],
+          "effects": [],
+          "ruleModifiers": [
+            {
+              "rule": "immune_to_defeat",
+              "scope": {
+                "subject": "controller"
+              },
+              "operation": "add"
+            }
+          ],
+          "execution": {
+            "allowedOperations": [],
+            "mode": "automatic"
+          },
+          "lifecycle": {
+            "duration": "while_card_active"
+          }
+        }
+      ],
+      "initialPlacement": "outside_game",
+      "playTiming": {
+        "mode": "ability_only"
+      },
+      "id": "master.kirei.skill.ascension",
+      "ascensionSkill": true,
+      "cardType": "master_skill",
+      "name": "恶的庇护者",
+      "printedText": "当你为【监督者】时，战斗阶段：可【真名解放】使与你位于同一战场的一名玩家【败北】。当你为【执行者】时，你的所有基本攻击牌威力+2且无视【败北】。",
+      "owner": {
+        "id": "master.kirei",
+        "type": "master"
+      },
+      "source": {
+        "imageSha256": "74c29b7e986052ec9cf75c0722b0e2c79a60fac705f79cc6569c71d2e83b91e0",
+        "imagePath": "apps/client/public/assets/fd/real/chm-used/masters/master-kirei/04.png",
+        "imageIndex": 4,
+        "reviewedAgainstImage": true,
+        "htmPath": "chm-extract/言峰绮礼.htm"
+      },
+      "playRequirements": []
+    }
+  ]
+}

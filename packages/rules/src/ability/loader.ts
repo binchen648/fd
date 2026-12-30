@@ -1,4 +1,4 @@
-import { KIREI_EXECUTOR_CONDITION, KIREI_SUPERVISOR_CONDITION, KIREI_RECON_EFFECT, KIREI_SUPERVISOR, KIREI_ASCENSION, KIREI_BASIC_MARKER, KIREI_ASCENSION_SUPERVISOR, KIREI_ASCENSION_EXECUTOR, KIREI_ASCENSION_DEFEAT_EFFECT, KIREI_INTEL, isKireiIntelAbility, isKireiExecutorImmunity, isKireiSupervisorDefeat, isKireiBasicPower, isKireiRoleAction, isKireiRoleCondition } from './kirei-role';
+import { KIREI_EXECUTOR_CONDITION, KIREI_SUPERVISOR_CONDITION, KIREI_RECON_EFFECT, KIREI_SUPERVISOR, KIREI_ASCENSION, KIREI_BASIC_MARKER, KIREI_ASCENSION_SUPERVISOR, KIREI_ASCENSION_EXECUTOR, KIREI_ASCENSION_DEFEAT_EFFECT, KIREI_INTEL, KIREI_IDENTITY, KIREI_IDENTITY_ABILITY, isKireiIdentityAbility, isKireiIntelAbility, isKireiExecutorImmunity, isKireiSupervisorDefeat, isKireiBasicPower, isKireiRoleAction, isKireiRoleCondition } from './kirei-role';
 import { SHUTEN_DECK_EFFECT, isShutenDeckFraction } from './shuten-deck-fraction-contract';
 export { SHUTEN_DECK_EFFECT, SHUTEN_SOURCE, isShutenDeckFraction } from './shuten-deck-fraction-contract';
 import { TWELVE_LABORS_EFFECT, isTwelveLaborsCandidate, isTwelveLaborsAbility } from './twelve-labors';
@@ -2918,7 +2918,8 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
         issue('abilities','Beast side deck requires the accepted exact source and envelope',str(a.id));
       }
       const id = str(a.id); if (!id || seen.has(id)) throw new Error('Invalid or duplicate ability id'); seen.add(id);
-    if(id===KIREI_INTEL&&(cardId!==KIREI_SUPERVISOR||raw.cardType!=='master_skill'||node(raw.owner).id!=='master.kirei'||!isKireiIntelAbility(a)))issue('abilities','Private class grant requires the exact native Kirei Supervisor marker',id);
+    if(id===KIREI_IDENTITY_ABILITY&&(cardId!==KIREI_IDENTITY||!isInnateMasterAbilityAuthoringCard(raw as unknown as AuthoringCard)||node(raw.owner).id!=='master.kirei'||!isKireiIdentityAbility(a)))issue('abilities','Kirei identity requires exact native overview marker',id);
+    if(id===KIREI_INTEL&&(cardId!==KIREI_SUPERVISOR||!isInnateMasterAbilityAuthoringCard(raw as unknown as AuthoringCard)||node(raw.owner).id!=='master.kirei'||!isKireiIntelAbility(a)))issue('abilities','Private class grant requires the exact native Kirei Supervisor marker',id);
       if (id==='sion.s17.seal-play-cost' && (cardId!=='master.sion.skill.s17' || Object.keys(node(a.limit)).length!==0 ||
           nodes(a.effects).length!==1 || nodes(a.effects)[0]?.type!==CARD_PLAY_COMMAND_SEAL_COST_EFFECT))
         issue('effects','The recurring Black Barrel seal cost only belongs to its own card',id);
