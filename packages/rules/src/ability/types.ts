@@ -555,7 +555,9 @@ export interface ShishigouColdStorageLifecycle {
   playedRound: number;
   locationId: 'magic_workshop';
   wasFaceDown: true;
-  status: 'hidden';
+  status: 'hidden' | 'revealed' | 'consumed';
+  revealedRound?: number;
+  spell?: 'strength' | 'agility' | 'magic' | 'special' | 'none';
 }
 export interface CardRuntimeState {
   shishigouColdStorage?: ShishigouColdStorageLifecycle;

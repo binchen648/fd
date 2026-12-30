@@ -1,16 +1,20 @@
 import {expect,it} from 'vitest';
 import * as rules from '../../src/index';
 import {createMatchSession,restoreMatchSession} from '../../src/match-session';
-import {advanceAbilityPhase,initializeActionTurns,isCanonicalGenericPendingDecisionForRestore,isDeferredAbilityRuntimeProvenanceValidForRestore} from '../../src/ability/interpreter';
-import {COLD_MASTER,COLD_SOURCE,COLD_STORE,COLD_EFFECT,COLD_TARGET,COLD_RECEIPT,COLD_PUBLIC,validColdStorageForRestore} from '../../src/ability/shishigou-cold-storage';
+import {advanceAbilityPhase,initializeActionTurns,isCanonicalGenericPendingDecisionForRestore,isDeferredAbilityRuntimeProvenanceValidForRestore,resolveEffect} from '../../src/ability/interpreter';
+import {COLD_MASTER,COLD_SOURCE,COLD_STORE,COLD_EFFECT,COLD_TARGET,COLD_RECEIPT,COLD_PUBLIC,COLD_REVEAL,COLD_REVEAL_EFFECT,COLD_REVEALED,COLD_CAST,validColdStorageForRestore} from '../../src/ability/shishigou-cold-storage';
+import {assignDeploymentTerrain,ownedTerrainBase} from '../../src/ability/terrain-state';
+import {terrainBonusAt} from '../../src/core/terrain-advantage';
 import {finishOpening,humans,referenceSevenMasters,referenceSevenServants} from '../acceptance/seven-roster-test-helpers';
 const auth={persistenceSecret:'cold-storage-test-only',persistenceScope:'cold-storage-test-only',restorePackKind:'trusted_authoring_fixture' as const};
 const sourceId='p1-'+COLD_SOURCE,secret='fixture-dark-cold-attack',other='fixture-other-dark-attack';
 function archive() {return {schemaVersion:'fd-card-authoring-v1',archiveType:'master_skill_card_archive',id:COLD_MASTER,name:'狮子劫界离',class:'Master',publicInformation:{type:'master_package',initialMana:4},cards:[{
   id:COLD_SOURCE,name:'尸体冷藏',cardType:'master_skill',owner:{id:COLD_MASTER,type:'master'},cardFace:{typeLabel:'御主能力',attributes:[]},playTiming:{mode:'ability_only'},playRequirements:[],abilities:[{
     id:COLD_STORE,kind:'phase_action',printedClause:'战斗阶段：若你位于魔术工房，将一张你控制的暗置攻击移除游戏（不展示）。',activation:{phase:'combat',opens:'controller_combat_action_window',requiresSourceState:'active'},conditions:[],targets:[],effects:[{type:COLD_EFFECT}],cost:[],ruleModifiers:[],creates:[],lifecycle:{},responseWindow:{},limit:{},visibility:{},execution:{mode:'automatic',allowedOperations:[]}
+  },{
+    id:COLD_REVEAL,kind:'phase_action',printedClause:'Reveal a previously cold-stored card then use one matching necromancy',activation:{phase:'action',opens:'controller_action_window',requiresSourceState:'active'},conditions:[],targets:[],effects:[{type:COLD_REVEAL_EFFECT}],cost:[],ruleModifiers:[],creates:[],lifecycle:{},responseWindow:{},limit:{},visibility:{},execution:{mode:'automatic',allowedOperations:[]}
   }]}]};}
-function setup(actualPlay=false) {
+function setup(actualPlay=false,storedDefinition='card.cardb4') {
  const m=createMatchSession({...auth,seed:actualPlay?20261201:17,humanPlayerIds:humans,startingMasterIds:referenceSevenMasters,startingServantIds:actualPlay?["servant.muramasa","servant.xiangyu","servant.hokusai","servant.artoriac","servant.drake","servant.achilles","servant.tomoe"]:referenceSevenServants,preserveRosterOrder:true,randomizeInitialSeats:false,offlineReplaySnapshots:'none'});
  finishOpening(m);
  const s=m.state,canonical=s.abilityRuntime!.pack,loaded=rules.loadAuthoringJson(archive());expect(loaded.report).toEqual([]);
@@ -20,7 +24,7 @@ function setup(actualPlay=false) {
  s.cards=s.cards.filter(c=>c.ownerPlayerId!=='p1'||c.zone!=='skill');
  s.cards.push({instanceId:sourceId,definitionId:COLD_SOURCE,ownerPlayerId:'p1',controllerPlayerId:'p1',zone:'skill',visibility:{scope:'public'}});
  if(!actualPlay)s.cards.push(
-  {instanceId:secret,definitionId:'card.cardb4',ownerPlayerId:'p2',controllerPlayerId:'p1',zone:'attack_area',visibility:{scope:'owner_only',ownerPlayerId:'p2'}},
+  {instanceId:secret,definitionId:storedDefinition,ownerPlayerId:'p2',controllerPlayerId:'p1',zone:'attack_area',visibility:{scope:'owner_only',ownerPlayerId:'p2'}},
   {instanceId:other,definitionId:'card.cardq1',ownerPlayerId:'p1',controllerPlayerId:'p2',zone:'attack_area',visibility:{scope:'owner_only',ownerPlayerId:'p1'}});
  delete s.abilityRuntime;
  rules.initializeAbilityRuntime(s,{...canonical,cards:{...canonical.cards,...loaded.cards,[COLD_SOURCE]:{...loaded.cards[COLD_SOURCE]!,ownerId:COLD_MASTER,initialZone:'skill',playKind:'activation_only',destinationZone:'field'}},characters:{...canonical.characters,[COLD_MASTER]:{id:COLD_MASTER,name:'狮子劫界离',class:'Master',kind:'master',cardIds:[COLD_SOURCE],publicInformation:{type:'master_package',initialMana:4}}}});
@@ -111,4 +115,62 @@ it('ordinary dark-play batch produces two independent blind slots; slot two move
  expect(s.cards.find(c=>c.instanceId===bound[0])?.zone).toBe('attack_area');
  expect(s.cards.find(c=>c.instanceId===bound[1])).toMatchObject({zone:'removed_from_game',visibility:{scope:'hidden_until_trigger'}});
  expect(validColdStorageForRestore(s)).toBe(true);
+ for(const viewer of ['p1','p2','spectator:cold'])expect(m.getPlayerView(viewer).cards.some(c=>c.instanceId===bound[1])).toBe(false);
+});
+it('trusted magic subcontract reveals the actual stored card once and doubles only owned terrain, without exposing a partial player action',()=>{
+ const m=setup(false,'card.carda3'),s=m.state;
+ const action=m.getPlayerView('p1').legalActions.find(a=>a.type==='activate_ability'&&a.abilityId===COLD_STORE)!;
+ expect(m.dispatchPlayerAction('p1',action).ok).toBe(true);
+ const p=s.abilityRuntime!.pendingDecision!;
+ expect(m.dispatchPlayerAction('p1',{type:'choose_target',decisionId:p.id,selectedIds:[p.candidates[0]!]}).ok).toBe(true);
+ expect(s.abilityRuntime!.cardState[secret]!.shishigouColdStorage?.status).toBe('hidden');
+ // A bounded next action phase; no published owner/source registration.
+ advanceAbilityPhase(s,'action',2);s.round.roundNumber=2;s.round.prioritySeat=1;s.players[0]!.locationId='miyama_town';
+ assignDeploymentTerrain(s,'p1','miyama_town',[0,1]);
+ const base=ownedTerrainBase(s,'p1','miyama_town');expect(base).toBeGreaterThan(0);
+ expect(m.getPlayerView('p1').legalActions.some(a=>a.type==='activate_ability'&&a.abilityId===COLD_REVEAL)).toBe(false);
+ const ctx={controllerId:'p1',sourceCardId:sourceId,abilityId:COLD_REVEAL,variables:{},selections:{coldStorageRevealSlot:['shishigou-cold-slot:1']}};
+ const before=structuredClone(s);
+ expect(()=>resolveEffect(s,{...ctx,selections:{coldStorageRevealSlot:[secret]}},{type:COLD_REVEAL_EFFECT})).toThrow();
+ expect(s).toEqual(before);
+ // Trusted internal effect transaction exercises the real source and public receipt.
+ resolveEffect(s,ctx,{type:COLD_REVEAL_EFFECT});
+ expect(s.abilityRuntime!.cardState[secret]!.shishigouColdStorage).toMatchObject({status:'consumed',revealedRound:2,spell:'magic'});
+ expect(s.cards.find(c=>c.instanceId===secret)?.visibility.scope).toBe('public');
+ expect(s.abilityRuntime!.events.filter(e=>e.type===COLD_REVEALED)).toHaveLength(1);
+ expect(s.abilityRuntime!.events.filter(e=>e.type===COLD_CAST)).toHaveLength(1);
+ expect(terrainBonusAt(s,'miyama_town','p1',0)).toBe(base*2);
+ expect(ownedTerrainBase(s,'p1','miyama_town')).toBe(base);
+ for(const viewer of ['p1','p2','spectator:cold'])expect(m.getPlayerView(viewer).cards.some(c=>c.instanceId===secret)).toBe(true);
+ const after=structuredClone(s);
+ expect(()=>resolveEffect(s,ctx,{type:COLD_REVEAL_EFFECT})).toThrow();expect(s).toEqual(after);
+ expect(validColdStorageForRestore(s)).toBe(true);
+ const restored=restoreMatchSession(JSON.parse(JSON.stringify(m.serializeSession())),auth);
+ expect(restored.state.abilityRuntime!.cardState[secret]!.shishigouColdStorage?.status).toBe('consumed');
+ expect(terrainBonusAt(restored.state,'miyama_town','p1',0)).toBe(base*2);
+ const missing=structuredClone(s);missing.abilityRuntime!.events=missing.abilityRuntime!.events.filter(e=>e.type!==COLD_CAST);
+ expect(validColdStorageForRestore(missing)).toBe(false);
+ const missingTerrain=structuredClone(s);(missingTerrain.modeState as {terrainMultipliers?:unknown[]}).terrainMultipliers=[];
+ expect(validColdStorageForRestore(missingTerrain)).toBe(false);
+});
+
+it('owner-confirmed pure noble-phantasm reveal is consumed once with no spell',()=>{
+ const m=setup(false,'servant.kintoki.skill.sc-kintoki-3'),s=m.state;
+ const action=m.getPlayerView('p1').legalActions.find(a=>a.type==='activate_ability'&&a.abilityId===COLD_STORE)!;
+ expect(m.dispatchPlayerAction('p1',action).ok).toBe(true);
+ const p=s.abilityRuntime!.pendingDecision!;
+ expect(m.dispatchPlayerAction('p1',{type:'choose_target',decisionId:p.id,selectedIds:[p.candidates[0]!]}).ok).toBe(true);
+ advanceAbilityPhase(s,'action',2);s.round.roundNumber=2;s.round.prioritySeat=1;s.players[0]!.locationId='miyama_town';
+ const ctx={controllerId:'p1',sourceCardId:sourceId,abilityId:COLD_REVEAL,variables:{},selections:{coldStorageRevealSlot:['shishigou-cold-slot:1']}};
+ assignDeploymentTerrain(s,'p1','miyama_town',[0,1]);const base=ownedTerrainBase(s,'p1','miyama_town');
+ expect(base).toBeGreaterThan(0);
+ resolveEffect(s,ctx,{type:COLD_REVEAL_EFFECT});
+ expect(s.abilityRuntime!.cardState[secret]!.shishigouColdStorage).toMatchObject({status:'consumed',revealedRound:2,spell:'none'});
+ expect(s.cards.find(c=>c.instanceId===secret)?.visibility.scope).toBe('public');
+ expect(s.abilityRuntime!.events.find(e=>e.type===COLD_REVEALED)?.details?.spells).toBe('[]');
+ expect(s.abilityRuntime!.events.find(e=>e.type===COLD_CAST)?.details?.spell).toBe('none');
+ expect(terrainBonusAt(s,'miyama_town','p1',0)).toBe(base);
+ expect(validColdStorageForRestore(s)).toBe(true);
+ const committed=structuredClone(s);expect(()=>resolveEffect(s,ctx,{type:COLD_REVEAL_EFFECT})).toThrow();expect(s).toEqual(committed);
+ const bad=structuredClone(s);bad.abilityRuntime!.events.find(e=>e.type===COLD_REVEALED)!.details!.spells='["magic"]';expect(validColdStorageForRestore(bad)).toBe(false);
 });

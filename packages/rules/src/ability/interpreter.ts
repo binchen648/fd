@@ -1,4 +1,4 @@
-import {COLD_STORE,COLD_EFFECT,COLD_TARGET,COLD_RECEIPT,isColdStorageAbility,coldStorageCandidates,captureColdStorageLifecycle,recordColdStorage,validColdStorageForRestore} from './shishigou-cold-storage';
+import {COLD_STORE,COLD_EFFECT,COLD_TARGET,COLD_RECEIPT,COLD_REVEAL,COLD_REVEAL_EFFECT,isColdStorageAbility,coldStorageCandidates,captureColdStorageLifecycle,recordColdStorage,validColdStorageForRestore,coldRevealCandidates,coldSpellOptions,commitColdReveal,commitColdCast} from './shishigou-cold-storage';
 import { hasCurrentAlteraOrbitalEntry, hasHistoricalAlteraOrbitalEntry, qualifiesAsBattleAttack, readAlteraPlacementAnchor, planAlteraTearRelocation, commitAlteraTearRelocation, validAlteraRelocationHistory } from './battle-attack-eligibility';
 import { isNonRecursivePrintedAttackPower } from './printed-attack-rank';
 import { KIREI_EXECUTOR_CONDITION, KIREI_SUPERVISOR_CONDITION, KIREI_RECON_EFFECT, KIREI_ASCENSION, KIREI_BASIC_POWER, KIREI_ASCENSION_SUPERVISOR, KIREI_ASCENSION_EXECUTOR, KIREI_ASCENSION_DEFEAT_EFFECT, KIREI_DEFEAT_COMMITTED, isHistoricalKireiAscension, isKireiExecutorImmunity, isKireiSupervisorDefeat, isKireiBasicPower, kireiRole, nativeKireiRoleCondition, recordKireiClassIntel, knownKireiClassByPlayer, KIREI_INTEL_RECEIPT } from './kirei-role';
@@ -8014,6 +8014,8 @@ function drainAmorEliminations(s:GameState):void {
 }
 
 function canActivateWithAvailableValues(s: GameState, sourceId: string, a: AuthoringAbility, event?: AbilityEvent): boolean {
+  // The unregistered local reveal subcontract is not yet a player action.
+  if(a.id===COLD_REVEAL||a.effects.some(e=>e.type===COLD_REVEAL_EFFECT))return false;
   if(a.id===COLD_STORE||a.effects.some(e=>e.type===COLD_EFFECT)){const physical=s.cards.find(c=>c.instanceId===sourceId);if(!physical||event||!isColdStorageAbility(a,physical.definitionId)||!coldStorageTargets(s,sourceId,physical.controllerPlayerId).length)return false;}
   const phaseSource = a.id === DEATH_CLAW_VP || a.id === RIN_ASCENSION_REMOVE
     ? s.cards.find(c=>c.instanceId===sourceId) : undefined;
@@ -15607,6 +15609,23 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
           abilityId:ctx.abilityId,battlefieldId:applied.battlefieldId,details:{round:String(s.round.roundNumber),targetId:target[0]!}});
       }
       break;
+    }
+    case COLD_REVEAL_EFFECT: {
+      // Trusted internal component only until every printed spell is implemented.
+      // Ordinary player commands cannot invoke this unfinished ability.
+      const source=card(s,ctx.sourceCardId),slots=coldRevealCandidates(s,ctx.sourceCardId,ctx.controllerId);
+      const selected=ctx.selections.coldStorageRevealSlot;
+      if(a.id!==COLD_REVEAL||!isColdStorageAbility(a,source.definitionId)||!exactRestoreValue(effect,a.effects[0])||ctx.event||Object.keys(ctx.selections).length!==1||selected?.length!==1||!/^shishigou-cold-slot:[1-9][0-9]*$/.test(selected[0]!))reject('illegal_target','Expected one authorized blind reveal slot');
+      const chosen=slots[Number(selected[0]!.split(':')[1])-1];
+      if(!chosen)reject('illegal_target','Cold storage reveal slot no longer exists');
+      const attributes=getEffectiveCardAttributes(s,chosen.instanceId);
+      const spells=coldSpellOptions(attributes),none=spells.length===0&&attributes.some(a=>sameColorTokenAttribute(a,'宝具'));
+      if(!none&&(spells.length!==1||spells[0]!=='magic'))reject('unsupported','Only the confirmed magic and no-match subcontracts are available');
+      if(!commitColdReveal(s,ctx.sourceCardId,ctx.controllerId,chosen,spells,attributes))reject('invalid_source','Cold storage reveal failed');
+      recordCardExposure(s,chosen.instanceId,'public',[],true);
+      if(!none)installCreatedPowerModifier(s,ctx,{type:'create_modifier',modifier:{type:'terrain_multiplier',amount:2,duration:'this_round',scope:{subject:'controller'}}});
+      if(!commitColdCast(s,ctx.sourceCardId,ctx.controllerId,chosen.instanceId,none?'none':'magic'))reject('resolution_failed','Cold storage spell commitment failed');
+      return;
     }
     case COLD_EFFECT: {
       const source=card(s,ctx.sourceCardId);
