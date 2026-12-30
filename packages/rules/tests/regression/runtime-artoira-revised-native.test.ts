@@ -100,9 +100,12 @@ it('native Shakespeare grants Muramasa; it must be appended, pays four, reads ot
  expect(calculateCardPower(s,muramasa.instanceId,0).value).toBe(0);
 },15000);
 function actualAmakusaBenkeiMuramasa(servant="servant.benkei"){
- const g=createMatchSession({persistenceSecret:auth.persistenceSecret,persistenceScope:auth.persistenceScope,offlineReplaySnapshots:'none',seed:17,preserveRosterOrder:true,humanPlayerIds:humans,manualAiSteps:true,eventPoolId:'event-set.midsummer',
+ const g=servant==='servant.atalanta'?createMatchSession({persistenceSecret:auth.persistenceSecret,persistenceScope:auth.persistenceScope,offlineReplaySnapshots:'none',seed:17,preserveRosterOrder:true,humanPlayerIds:humans,manualAiSteps:true,eventPoolId:'event-set.midsummer',
   startingMasterIds:['master.amakusa','master.artoira','master.celenike','master.dan','master.caren','master.bazett','master.fujino'],
-  startingServantIds:[servant,'servant.shakespeare','servant.scathach','servant.tomoe','servant.kintoki','servant.jeanne','servant.medea']});
+  startingServantIds:['servant.atalanta','servant.shakespeare','servant.scathach','servant.tomoe','servant.kintoki','servant.jeanne','servant.medea']}):
+ createMatchSession({persistenceSecret:auth.persistenceSecret,persistenceScope:auth.persistenceScope,offlineReplaySnapshots:'none',seed:17,preserveRosterOrder:true,humanPlayerIds:humans,manualAiSteps:true,eventPoolId:'event-set.midsummer',
+  startingMasterIds:['master.amakusa','master.artoira','master.celenike','master.dan','master.caren','master.bazett','master.fujino'],
+  startingServantIds:['servant.benkei','servant.shakespeare','servant.scathach','servant.tomoe','servant.kintoki','servant.jeanne','servant.medea']});
  finishOpening(g);const s=g.state;
  s.eventPlacements=[];s.currentSituationModifiers=[];s.currentSituationCardId='situation.turning_point';
  Object.assign(s.modeState!,{closedLocations:[],cardPlayForbids:[],currentSituationIsClimax:false});

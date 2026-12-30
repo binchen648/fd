@@ -871,7 +871,7 @@ it('projects revised school-uniform Artoira original prints and a real granted p
   '80ca4d16f4341ad2d534fc68139ddf523440b2b38d3c28e82b10569ec2674a20',
  ]);
  const room=createMatchSession({seed:17,preserveRosterOrder:true,randomizeInitialSeats:false,humanPlayerIds:humans,
-  startingMasterIds:[id,'master.kayneth','master.shinji','master.kiritsugu','master.maiya','master.gatou','master.irisviel'],startingServantIds:['servant.shakespeare','servant.artoriac','servant.drake','servant.achilles','servant.artoria-alt','servant.ereshkigal','servant.tomoe']});
+  startingMasterIds:['master.artoira','master.kayneth','master.shinji','master.kiritsugu','master.maiya','master.gatou','master.irisviel'],startingServantIds:['servant.shakespeare','servant.artoriac','servant.drake','servant.achilles','servant.artoria-alt','servant.ereshkigal','servant.tomoe']});
  finishOpening(room);
  expect(projectSevenAuthoringSessionFixture(room,'p1').self.ownAscensionPreview).toMatchObject({imageUrl:urls[2]});
  for(const who of ['p1','p2','spectator']){const view=room.projectToClientState(who);expect(view.view.cards.some(c=>c.definitionId===id+'.skill.ascension')).toBe(false);if(who!=='p1')expect(view.ownAscensionPreview?.definitionId).not.toBe(id+'.skill.ascension');}
