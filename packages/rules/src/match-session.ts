@@ -3301,6 +3301,12 @@ function formatFallbackChoiceOptionLabelZh(
 }
 
 function labelCandidate(state: GameState, id: string, targetId?: string, viewerId?: string): { id: string; label: string; kind: 'card' | 'player' | 'location' | 'option'; zone?: string; locationId?:string; groupKey?: string; groupLabel?: string } {
+  if (targetId === 'karna-vp-spend') {
+    const spent = Number(id);
+    if (Number.isSafeInteger(spent) && spent >= 1 && spent <= 5) {
+      return { id, kind: 'option', label: `花费 ${spent} 点战果（+${spent} 魔力，此牌 +${spent * 3} 威力）` };
+    }
+  }
   if(targetId==='moon-event-pair' && viewerId){
     const pending=state.abilityRuntime?.pendingDecision;
     // Project names only for the actual chooser of this offered native pair.

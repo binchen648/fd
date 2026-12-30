@@ -3,7 +3,7 @@
   "packId": "fd-playtest-v1",
   "summary": {
     "masters": 45,
-    "servants": 109,
+    "servants": 111,
     "events": 80,
     "blockingIssues": 0
   },
@@ -7675,6 +7675,61 @@
       "issueCodes": []
     },
     {
+      "entityId": "servant.elizabeth",
+      "displayName": "伊丽莎白·巴托里",
+      "entityKind": "servant",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/伊丽莎白·巴托里.htm",
+      "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.elizabeth.png",
+      "imageIndex": 0,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "servant.elizabeth.overview",
+      "displayName": "伊丽莎白·巴托里",
+      "entityKind": "servant_overview",
+      "capabilityStatus": "FULL",
+      "htmPath": "chm-extract/伊丽莎白·巴托里.htm",
+      "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.elizabeth.png",
+      "imageIndex": 0,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "servant.elizabeth.skill.sc-elizabeth-1",
+      "displayName": "恰赫季斯之夜",
+      "entityKind": "servant_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/伊丽莎白·巴托里.htm",
+      "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.elizabeth.skill.sc-elizabeth-1.png",
+      "imageIndex": 1,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "servant.elizabeth.skill.sc-elizabeth-2",
+      "displayName": "龙鸣雷声",
+      "entityKind": "servant_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/伊丽莎白·巴托里.htm",
+      "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.elizabeth.skill.sc-elizabeth-2.png",
+      "imageIndex": 2,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "servant.elizabeth.skill.sc-elizabeth-3",
+      "displayName": "拷问技术",
+      "entityKind": "servant_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/伊丽莎白·巴托里.htm",
+      "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.elizabeth.skill.sc-elizabeth-3.png",
+      "imageIndex": 3,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
       "entityId": "servant.emiya",
       "displayName": "卫宫",
       "entityKind": "servant",
@@ -9209,6 +9264,61 @@
       "issueCodes": [
         "SOURCE_ASSET_UNVERIFIED"
       ]
+    },
+    {
+      "entityId": "servant.karna",
+      "displayName": "迦尔纳",
+      "entityKind": "servant",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/迦尔纳.htm",
+      "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.karna.png",
+      "imageIndex": 0,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "servant.karna.overview",
+      "displayName": "迦尔纳",
+      "entityKind": "servant_overview",
+      "capabilityStatus": "FULL",
+      "htmPath": "chm-extract/迦尔纳.htm",
+      "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.karna.png",
+      "imageIndex": 0,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "servant.karna.skill.sc-karna-1",
+      "displayName": "梵天呀，诅咒我身",
+      "entityKind": "servant_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/迦尔纳.htm",
+      "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.karna.skill.sc-karna-1.png",
+      "imageIndex": 1,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "servant.karna.skill.sc-karna-2",
+      "displayName": "日轮呀，化作甲胄",
+      "entityKind": "servant_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/迦尔纳.htm",
+      "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.karna.skill.sc-karna-2.png",
+      "imageIndex": 2,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "servant.karna.skill.sc-karna-3",
+      "displayName": "日轮啊，顺从死亡",
+      "entityKind": "servant_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/迦尔纳.htm",
+      "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.karna.skill.sc-karna-3.png",
+      "imageIndex": 3,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
     },
     {
       "entityId": "servant.kinggil",

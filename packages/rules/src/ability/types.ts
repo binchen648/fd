@@ -735,6 +735,7 @@ export interface AbilityRuntime {
   pendingPreBattleDefeats?: PendingPreBattleDefeat[];
   effectDefeats?: EffectDefeat[];
   roundStartDefeatObligations?: import('./round-start-player-defeat').RoundStartDefeatObligation[];
+  karnaNextRoundDefeats?: import('./round-start-player-defeat').KarnaNextRoundDefeatObligation[];
   participantEffectDefeats?: ParticipantEffectDefeat[];
   creationDestructionNobleUsers?: string[];
   creationDestructionOutcome?: import('./event-creation-destruction').CreationDestructionOutcome;
