@@ -181,6 +181,13 @@ it('real Benkei copies the other public Muramasa after true same-location play; 
  expect(calculateCardPower(closeOrdinary.state,first.instanceId,0).value).toBe(10);
  expect(calculateCardPower(closeOrdinary.state,benkei.instanceId,0).value).toBe(5);
  expect(calculateCardPower(restore(closeOrdinary).state,first.instanceId,0).value).toBe(10);
+ // Both authority pieces are genuine; moving the pair row past its real
+ // intake/callback boundary must still be rejected after authenticated save.
+ const shifted=restore(closeOrdinary),sr=shifted.state.abilityRuntime!;
+ const pairIndex=sr.events.findIndex(e=>e.type==='artoira_muramasa_pair_printed');
+ const [pair]=sr.events.splice(pairIndex,1);sr.events.push(pair!);
+ expect(()=>restore(shifted)).toThrow();
+
 
  dispatch(g,close.controllerId,{type:'choose_target',decisionId:close.id,selectedIds:[first.instanceId]});
  expect(calculateCardPower(s,benkei.instanceId,0).value).toBe(5);
@@ -284,4 +291,12 @@ it('native Muramasa returned by real standard cleanup can be played in a later r
  expect(Number(history[1]!.details!.epoch)).toBeGreaterThan(Number(first.details!.epoch));
  expect(history[1]!.details!.playSequence).not.toBe(first.details!.playSequence);
  expect(restore(g).state.abilityRuntime!.events.filter(e=>e.type==='artoira_muramasa_activation')).toHaveLength(2);
+ // Server-signed negative: an extra proof with a new serial but the same
+ // actual formal play/physical sequence cannot invent a second activation.
+ const forged=restore(g),rt=forged.state.abilityRuntime!;
+ const duplicate=structuredClone(history[1]!);duplicate.details!.epoch=String(++rt.sequence);
+ rt.events.push(duplicate);
+ rt.processedEvents.push('artoira-muramasa-proof:'+JSON.stringify([duplicate.type,duplicate.roundNumber,duplicate.playerId,duplicate.sourceCardId,duplicate.cardInstanceId,duplicate.details]));
+ expect(()=>restore(forged)).toThrow();
+
 },15000);

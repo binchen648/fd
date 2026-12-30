@@ -171,8 +171,9 @@ function pairShape(s:GameState,e:SafeEvent,earlier:SafeEvent[]):boolean {
  const before=r.events.indexOf(e)>=0?r.events.indexOf(e):r.events.length;
  const a=lastActivation(s,e.sourceCardId,before),b=lastActivation(s,e.cardInstanceId,before);
  if(!a||!b||a.playerId!==e.playerId||b.playerId!==e.playerId||a.details?.epoch!==d.aSequence||b.details?.epoch!==d.bSequence)return false;
- const timing=activations(s).find(q=>q.details?.epoch===d.intakeEpoch&&q.playerId===e.playerId&&r.events.indexOf(q)<before);
- if(!timing||timing.roundNumber!==e.roundNumber)return false;
+ const timing=activations(s).filter(q=>r.events.indexOf(q)<before).at(-1);
+ if(!timing||timing.details?.epoch!==d.intakeEpoch||timing.playerId!==e.playerId||timing.roundNumber!==e.roundNumber||
+   r.events.slice(r.events.indexOf(timing)+1,before).some(q=>q.type!==PAIR||q.playerId!==e.playerId||q.details?.intakeEpoch!==d.intakeEpoch))return false;
  const rows=contributors(s,e),aKeys=priorKeys(d.aPrior),bKeys=priorKeys(d.bPrior);if(!rows||!aKeys||!bKeys)return false;
  const sum=rows.reduce((n,c)=>n+c.rank,0);
  const aPrior=contributionFromPrior(earlier,aKeys,e.sourceCardId,d.aSequence,e.playerId!),bPrior=contributionFromPrior(earlier,bKeys,e.cardInstanceId,d.bSequence,e.playerId!);
@@ -260,10 +261,19 @@ export function validMuramasaPairHistory(s:GameState):boolean {
  if(!isMuramasaDefinition(r.pack.cards[MURAMASA_ASCENSION]))return !all.length;
  const boundaries=restartBoundaries(s);if(!boundaries)return false;
  const last=boundaries.get(s.round.roundNumber)?.at(-1)??-1;
- let greatest=0;const seen=new Set<string>(),earlier:SafeEvent[]=[];
+ let greatest=0;const seen=new Set<string>(),earlier:SafeEvent[]=[],playEntries=new Set<string>(),copiedEntries=new Set<string>();
  for(const e of as){
   const epoch=index(e.details?.epoch);
   if(!epoch||epoch<=greatest||!activationShape(s,e,e.roundNumber===s.round.roundNumber&&r.events.indexOf(e)>last))return false;
+  if(e.details?.kind==='play'){
+    const restart=boundaries.get(e.roundNumber!)?.filter(i=>i<r.events.indexOf(e)).at(-1)??-1;
+    const key=JSON.stringify([e.sourceCardId,e.details.playSequence]),factKey=JSON.stringify([e.sourceCardId,e.roundNumber,restart,e.details.fact]);
+    if(playEntries.has(key)||playEntries.has(factKey))return false;
+    playEntries.add(key);playEntries.add(factKey);
+  }else if(e.details?.kind==='copy'){
+    if(copiedEntries.has(e.sourceCardId!))return false;
+    copiedEntries.add(e.sourceCardId!);
+  }
   greatest=epoch;
  }
  for(const e of ps){
