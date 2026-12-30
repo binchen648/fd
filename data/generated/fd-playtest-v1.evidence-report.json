@@ -3,7 +3,7 @@
   "packId": "fd-playtest-v1",
   "summary": {
     "masters": 45,
-    "servants": 111,
+    "servants": 113,
     "events": 80,
     "blockingIssues": 0
   },
@@ -7040,6 +7040,71 @@
       ]
     },
     {
+      "entityId": "servant.caenis",
+      "displayName": "凯妮丝",
+      "entityKind": "servant",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/凯妮丝.htm",
+      "imagePath": "references/fate-domination/images/servants/凯妮丝.png",
+      "imageIndex": 0,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
+      "entityId": "servant.caenis.overview",
+      "displayName": "凯妮丝",
+      "entityKind": "servant_overview",
+      "capabilityStatus": "FULL",
+      "htmPath": "chm-extract/凯妮丝.htm",
+      "imagePath": "references/fate-domination/images/servants/凯妮丝.png",
+      "imageIndex": 0,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
+      "entityId": "servant.caenis.skill.sc-caenis-1",
+      "displayName": "海神的偏爱",
+      "entityKind": "servant_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/凯妮丝.htm",
+      "imagePath": "references/fate-domination/images/skills/海神的偏爱.png",
+      "imageIndex": 1,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
+      "entityId": "servant.caenis.skill.sc-caenis-2",
+      "displayName": "飞翔吧，吾之金色大翼",
+      "entityKind": "servant_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/凯妮丝.htm",
+      "imagePath": "references/fate-domination/images/skills/飞翔吧，吾之金色大翼.png",
+      "imageIndex": 2,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
+      "entityId": "servant.caenis.skill.sc-caenis-3",
+      "displayName": "海神，凶猛狂暴大海啸",
+      "entityKind": "servant_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/凯妮丝.htm",
+      "imagePath": "references/fate-domination/images/skills/海神，凶猛狂暴大海啸.png",
+      "imageIndex": 3,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
       "entityId": "servant.carmilla",
       "displayName": "卡米拉",
       "entityKind": "servant",
@@ -8103,6 +8168,71 @@
       "capabilityStatus": "HOST_ADJUDICATED",
       "htmPath": "chm-extract/弗兰肯斯坦.htm",
       "imagePath": "chm-extract/图包/ScreenShot_2025-11-02_111148_469.png",
+      "imageIndex": 3,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
+      "entityId": "servant.gareth",
+      "displayName": "加雷斯",
+      "entityKind": "servant",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/加雷斯.htm",
+      "imagePath": "references/fate-domination/images/servants/加雷斯.png",
+      "imageIndex": 0,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
+      "entityId": "servant.gareth.overview",
+      "displayName": "加雷斯",
+      "entityKind": "servant_overview",
+      "capabilityStatus": "FULL",
+      "htmPath": "chm-extract/加雷斯.htm",
+      "imagePath": "references/fate-domination/images/servants/加雷斯.png",
+      "imageIndex": 0,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
+      "entityId": "servant.gareth.skill.sc-gareth-1",
+      "displayName": "变身戒指",
+      "entityKind": "servant_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/加雷斯.htm",
+      "imagePath": "references/fate-domination/images/skills/变身戒指.png",
+      "imageIndex": 1,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
+      "entityId": "servant.gareth.skill.sc-gareth-2",
+      "displayName": "狂暴少女狼",
+      "entityKind": "servant_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/加雷斯.htm",
+      "imagePath": "references/fate-domination/images/skills/狂暴少女狼.png",
+      "imageIndex": 2,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
+      "entityId": "servant.gareth.skill.sc-gareth-3",
+      "displayName": "骑士的铳枪",
+      "entityKind": "servant_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/加雷斯.htm",
+      "imagePath": "references/fate-domination/images/skills/骑士的铳枪.png",
       "imageIndex": 3,
       "reviewedAgainstImage": true,
       "issueCodes": [
@@ -15795,6 +15925,41 @@
     },
     {
       "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "servant.caenis source image was not verified in this checkout: references/fate-domination/images/servants/凯妮丝.png",
+      "entityId": "servant.caenis",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "servant.caenis.overview source image was not verified in this checkout: references/fate-domination/images/servants/凯妮丝.png",
+      "entityId": "servant.caenis.overview",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "servant.caenis.skill.sc-caenis-1 source image was not verified in this checkout: references/fate-domination/images/skills/海神的偏爱.png",
+      "entityId": "servant.caenis.skill.sc-caenis-1",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "servant.caenis.skill.sc-caenis-2 source image was not verified in this checkout: references/fate-domination/images/skills/飞翔吧，吾之金色大翼.png",
+      "entityId": "servant.caenis.skill.sc-caenis-2",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "servant.caenis.skill.sc-caenis-3 source image was not verified in this checkout: references/fate-domination/images/skills/海神，凶猛狂暴大海啸.png",
+      "entityId": "servant.caenis.skill.sc-caenis-3",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
       "message": "servant.chiron source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-11-01_154514_428.png",
       "entityId": "servant.chiron",
       "field": "source.imagePath",
@@ -16224,6 +16389,41 @@
       "code": "SOURCE_ASSET_UNVERIFIED",
       "message": "servant.frank.skill.sc-frank-3 source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-11-02_111148_469.png",
       "entityId": "servant.frank.skill.sc-frank-3",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "servant.gareth source image was not verified in this checkout: references/fate-domination/images/servants/加雷斯.png",
+      "entityId": "servant.gareth",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "servant.gareth.overview source image was not verified in this checkout: references/fate-domination/images/servants/加雷斯.png",
+      "entityId": "servant.gareth.overview",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "servant.gareth.skill.sc-gareth-1 source image was not verified in this checkout: references/fate-domination/images/skills/变身戒指.png",
+      "entityId": "servant.gareth.skill.sc-gareth-1",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "servant.gareth.skill.sc-gareth-2 source image was not verified in this checkout: references/fate-domination/images/skills/狂暴少女狼.png",
+      "entityId": "servant.gareth.skill.sc-gareth-2",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "servant.gareth.skill.sc-gareth-3 source image was not verified in this checkout: references/fate-domination/images/skills/骑士的铳枪.png",
+      "entityId": "servant.gareth.skill.sc-gareth-3",
       "field": "source.imagePath",
       "blocking": false
     },

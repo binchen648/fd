@@ -17,6 +17,7 @@ export function clearTransientCardTransformStateCore(state: GameState, cardInsta
   delete cardState.avalonGrantedAttribute;
   delete cardState.colorTokenAttribute;
   delete cardState.colorTokenExpiresAtRound;
+  delete cardState.garethOverloadStrengthRound;
   const retained = retainedValues();
   if (retained) cardState.values = retained;
   else delete cardState.values;

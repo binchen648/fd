@@ -65,7 +65,7 @@ export function getEffectiveCardAttributes(state: GameState, cardInstanceId: str
     ? (runtime?.amakusaDeckLoans ?? []).filter(loan => loan.sourceId === cardInstanceId &&
       loan.controllerId === card.controllerPlayerId && loan.round === state.round.roundNumber).flatMap(loan => loan.attributes)
     : [];
-  const effective=[...base,...gained,...passiveGranted,...borrowedAttributes,...conditionalRevealedSourceAttributes(state, cardInstanceId),...(rocheBetrayalUpgrade(state,card)!==undefined?['魔术']:[])];
+  const effective=[...base,...gained,...passiveGranted,...borrowedAttributes,...conditionalRevealedSourceAttributes(state, cardInstanceId),...(rocheBetrayalUpgrade(state,card)!==undefined?['魔术']:[]),...(activeSource && runtime?.cardState[cardInstanceId]?.garethOverloadStrengthRound===state.round.roundNumber?['力量']:[])];
   const transformed=brynMultiplier(state,card)===2
     ? (colorToken
         ? [...effective, colorToken]
