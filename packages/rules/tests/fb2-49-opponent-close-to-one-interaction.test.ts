@@ -1330,6 +1330,46 @@ describe('P3-FB2-49 opponent close non-residual cards to one', () => {
     expect(hub.getRoom(roomId).session?.state.abilityRuntime?.pendingDecision?.controllerId).toBe('p2');
   });
 
+  it('keeps an already protected survivor and closes every legal non-residual attack without a dead-end decision', () => {
+    const state = setup();
+    add(state, 'p2-protected', 'p2', PROTECTED_DEF);
+    add(state, 'p2-first', 'p2'); add(state, 'p2-second', 'p2');
+    add(state, 'p3-protected-one', 'p3', PROTECTED_DEF);
+    add(state, 'p3-protected-two', 'p3', PROTECTED_DEF);
+    add(state, 'p3-closable', 'p3');
+    installCloseForbid(state, 'p2', PROTECTED_DEF);
+    installCloseForbid(state, 'p3', PROTECTED_DEF);
+    expect(activate(state).ok).toBe(true);
+    expect(state.abilityRuntime!.pendingDecision).toBeUndefined();
+    expect(state.abilityRuntime!.pendingOpponentCloseToOne).toEqual([]);
+    for (const id of ['p2-protected', 'p3-protected-one', 'p3-protected-two']) {
+      expect(state.abilityRuntime!.cardState[id]).toMatchObject({ active: true, faceDown: false });
+    }
+    for (const id of ['p2-first', 'p2-second', 'p3-closable']) {
+      expect(state.abilityRuntime!.cardState[id]).toMatchObject({ active: false, faceDown: true });
+    }
+    expect(state.abilityRuntime!.events.filter(event => event.type === 'opponent_card_closed_to_one').map(event => event.cardInstanceId))
+      .toEqual(['p2-first', 'p2-second', 'p3-closable']);
+  });
+
+  it('settles deterministic protected-survivor closes without queuing or skipping a separate opponent keep decision', () => {
+    const state = setup();
+    add(state, 'p2-first', 'p2'); add(state, 'p2-second', 'p2');
+    add(state, 'p3-protected', 'p3', PROTECTED_DEF);
+    add(state, 'p3-closable', 'p3');
+    installCloseForbid(state, 'p3', PROTECTED_DEF);
+    expect(activate(state).ok).toBe(true);
+    expect(state.abilityRuntime!.pendingOpponentCloseToOne?.map(entry => entry.decisionPlayerId)).toEqual(['p2']);
+    expect(state.abilityRuntime!.pendingDecision?.candidates).toEqual(['p2-first', 'p2-second']);
+    expect(state.abilityRuntime!.cardState['p3-protected']).toMatchObject({ active: true, faceDown: false });
+    expect(state.abilityRuntime!.cardState['p3-closable']).toMatchObject({ active: false, faceDown: true });
+    expect(choose(state, 'p2', ['p2-second']).ok).toBe(true);
+    expect(state.abilityRuntime!.pendingDecision).toBeUndefined();
+    expect(state.abilityRuntime!.cardState['p2-second']).toMatchObject({ active: true, faceDown: false });
+    expect(state.abilityRuntime!.events.filter(event => event.type === 'opponent_card_closed_to_one').map(event => event.cardInstanceId))
+      .toEqual(['p3-closable', 'p2-first']);
+  });
+
   it('treats a live close-forbid as an atomic failure instead of partially closing the frozen set', () => {
     const state = setup();
     add(state, 'p2-keep', 'p2'); add(state, 'p2-protected', 'p2', PROTECTED_DEF); add(state, 'p2-other', 'p2');
