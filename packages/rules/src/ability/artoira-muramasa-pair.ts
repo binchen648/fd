@@ -262,6 +262,11 @@ export function validMuramasaPairHistory(s:GameState):boolean {
  const r=s.abilityRuntime;if(!r)return true;
  const as=activations(s),ps=pairs(s),all=[...as,...ps],keys=processedKeysWithPrefix(r.processedEvents,PROOF),expected=all.map(witness);
  if(keys.length!==expected.length||new Set(keys).size!==keys.length||new Set(expected).size!==expected.length||expected.some(k=>!doHasProcessedEvent(r.processedEvents,k)))return false;
+ // The pair authority has nothing to validate in a match with no Muramasa
+ // physical cards or dedicated history. In particular, do not revalidate an
+ // unrelated authored Nursery restart under this card-specific contract.
+ if(!all.length&&!s.cards.some(c=>c.definitionId===MURAMASA_ASCENSION||
+    isMuramasaDefinition(copiedSkillOriginal(s,c)?.original??r.pack.cards[c.definitionId])))return true;
  if(!isMuramasaDefinition(r.pack.cards[MURAMASA_ASCENSION]))return !all.length;
  const boundaries=restartBoundaries(s);if(!boundaries)return false;
  const last=lastRow(boundaries.get(s.round.roundNumber))??-1;

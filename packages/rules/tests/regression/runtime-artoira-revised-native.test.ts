@@ -4,7 +4,7 @@ import {isArtoiraCanonicalLuck,isMuramasaDefinition} from '../../src/ability/art
 import {isRedMasterSkillAuthoringCard} from '../../src/ability/native-master-contracts';
 import type {ExecutableCardDefinition} from '../../src/ability/types';
 import {createMatchSession,restoreMatchSession} from '../../src/match-session';
-import {orderedMuramasaPairPlan,muramasaPairAmounts} from '../../src/ability/artoira-muramasa-pair';
+import {orderedMuramasaPairPlan,muramasaPairAmounts,validMuramasaPairHistory} from '../../src/ability/artoira-muramasa-pair';
 import {advanceAbilityPhase,calculateCardPower,classifyCardPlay} from '../../src/ability/interpreter';
 import {projectCurrentPlayerPowerBreakdowns} from '../../src/core/combat-resolver';
 import {dispatch,finishOpening,humans,playPair,type Session} from '../acceptance/seven-roster-test-helpers';
@@ -29,6 +29,18 @@ function create(shakespeare=false,scathach=false){
  finishOpening(g);return g;
 }
 const restore=(g:Session)=>restoreMatchSession(g.serializeSession(),auth);
+it('an unused Muramasa authority ignores unrelated games but rejects orphan dedicated history',()=>{
+ const g=create();
+ expect(g.state.cards.some(c=>c.definitionId===MASTER+'.skill.ascension')).toBe(false);
+ expect(validMuramasaPairHistory(g.state)).toBe(true);
+ const orphan=restore(g);orphan.state.abilityRuntime!.processedEvents.push('artoira-muramasa-proof:orphan');
+ expect(validMuramasaPairHistory(orphan.state)).toBe(false);
+ expect(()=>restore(orphan)).toThrow();
+ const orphanRow=restore(g);orphanRow.state.abilityRuntime!.events.push({type:'artoira_muramasa_activation',playerId:'p1'});
+ expect(validMuramasaPairHistory(orphanRow.state)).toBe(false);
+ expect(()=>restore(orphanRow)).toThrow();
+ expect(validMuramasaPairHistory(g.state)).toBe(true);
+},15000);
 const generatedLuck=(g:Session)=>g.state.cards.find(c=>c.ownerPlayerId==='p1'&&c.generatedBy==='p1-'+OVERVIEW&&c.definitionId==='basic.luck')!;
 function boundedPlayField(g:Session){
  const s=g.state;
@@ -163,6 +175,13 @@ it('real Benkei copies the other public Muramasa after true same-location play; 
  expect(s.cards.find(c=>c.instanceId===benkei.instanceId)?.zone).toBe('attack_area');
  expect(calculateCardPower(s,first.instanceId,0).value).toBe(15);expect(calculateCardPower(s,benkei.instanceId,0).value).toBe(10);
  const paired=restore(g);expect(calculateCardPower(paired.state,first.instanceId,0).value).toBe(15);expect(calculateCardPower(paired.state,benkei.instanceId,0).value).toBe(10);
+ // A genuinely paid live physical pair without its paired historical authority
+ // cannot enter the new no-Muramasa early-out, even if both halves are removed.
+ const unproven=restore(g),unprovenRt=unproven.state.abilityRuntime!;
+ unprovenRt.events=unprovenRt.events.filter(e=>e.type!=='artoira_muramasa_pair_printed'&&e.type!=='artoira_muramasa_activation');
+ unprovenRt.processedEvents=unprovenRt.processedEvents.filter(key=>!key.startsWith('artoira-muramasa-proof:'));
+ expect(validMuramasaPairHistory(unproven.state)).toBe(false);
+ expect(()=>restore(unproven)).toThrow();
  const proof=s.abilityRuntime!.events.find(e=>e.type==='artoira_muramasa_pair_printed')!;
  expect(JSON.parse(proof.details!.ordinaryContributors!)).toEqual([{instanceId:originalRank5.instanceId,definitionId:originalRank5.definitionId,rank:5}]);
  const duplicate=restore(g);duplicate.state.abilityRuntime!.events.push(structuredClone(proof));expect(()=>restore(duplicate)).toThrow();
