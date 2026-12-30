@@ -9618,11 +9618,14 @@ function validCurseGuardPlayPair(s:GameState,pair:readonly AbilityEvent[],cursor
     state?.playedRound===s.round.roundNumber;
 }
 
+function nativePlayEventOrdinal(id:string):number {
+  const parts=id.split('-');return Number(parts[parts.length-1]);
+}
 function canonicalLegacyNativePlayPair(s:GameState,pair:readonly AbilityEvent[],cursor=0):pair is [AbilityEvent,AbilityEvent] {
   if(!validCurseGuardPlayPair(s,pair,cursor))return false;
   const [d,p]=pair,seen=new Set<string>();
   if(![d,p].every(e=>exactRestoreValue(Object.keys(e).sort(),['id','type','playerId','sourceCardId','playedCards'].sort())&&
-    Number.isSafeInteger(Number(e.id.split('-').at(-1)))&&Number(e.id.split('-').at(-1))<=runtime(s).sequence))return false;
+    Number.isSafeInteger(nativePlayEventOrdinal(e.id))&&nativePlayEventOrdinal(e.id)<=runtime(s).sequence))return false;
   for(const c of d.playedCards!){
     if(!c||!exactRestoreValue(Object.keys(c).sort(),['instanceId','controllerId','cardType','faceDown'].sort())||
       typeof c.instanceId!=='string'||!c.instanceId||seen.has(c.instanceId)||c.controllerId!==d.playerId||
@@ -9727,7 +9730,7 @@ function validNativePlayCallback(s:GameState,q:PendingNativePlayCallbacks):boole
       // callbacks allocate only at execution, preserving the old event order.
       if(!q.guardEligible&&!consumed){if(e.id!=='')return false;continue;}
       if(!(j===0?/^declare-[1-9][0-9]*$/:/^play-[1-9][0-9]*$/).test(e.id)||
-        Number(e.id.split('-').at(-1))>r.sequence||ids.has(e.id)||doHasProcessedEvent(r.processedEvents,e.id)!==consumed)return false;
+        nativePlayEventOrdinal(e.id)>r.sequence||ids.has(e.id)||doHasProcessedEvent(r.processedEvents,e.id)!==consumed)return false;
       ids.add(e.id);
     }
   }
