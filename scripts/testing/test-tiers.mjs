@@ -14,6 +14,7 @@ const fast = [
   'packages/rules/tests/regression/facedown-attack-activation-gate.test.ts',
   'scripts/tests/gate-baseline-diff.test.ts',
   'scripts/tests/roster-fixture-guard.test.ts',
+  'scripts/tests/phase3-a111-current-main-execution-matrix.test.ts',
   'packages/rules/tests/ai/roster-coverage.test.ts',
   'packages/rules/tests/regression/gate-ast-guard.test.ts',
   'packages/rules/tests/regression/color-token-attribute-guard.test.ts',
