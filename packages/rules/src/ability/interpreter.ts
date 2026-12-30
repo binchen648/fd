@@ -566,7 +566,14 @@ function enkiduArmamentDefinition(s:GameState, source:CardInstance, original:Aut
  }
  const top = physical ? runtime(s).pack.cards[physical.definitionId] : undefined;
  if(!top) return original;
- return {...original,cardFace:{...original.cardFace,basePower:top.cardFace.basePower,cost:top.cardFace.cost,attributes:top.cardFace.attributes},
+ // Both faces are immutable printed numbers, before ordinary cost/power modifiers.
+ // A future variable basic face needs an explicit source-bound formula contract.
+ const intrinsicPower=original.cardFace.basePower, intrinsicCost=original.cardFace.cost;
+ const acquiredPower=top.cardFace.basePower, acquiredCost=top.cardFace.cost;
+ if(typeof intrinsicPower!=='number'||typeof intrinsicCost!=='number'||typeof acquiredPower!=='number'||typeof acquiredCost!=='number'||
+    ![intrinsicPower,intrinsicCost,acquiredPower,acquiredCost].every(Number.isFinite))
+   reject('invalid_formula','Enkidu armament requires fixed printed power and mana cost');
+ return {...original,cardFace:{...original.cardFace,basePower:intrinsicPower+acquiredPower,cost:intrinsicCost+acquiredCost,attributes:top.cardFace.attributes},
    abilities:[...original.abilities,...top.abilities.filter(a=>!original.abilities.some(intrinsic=>intrinsic.id===a.id))]};
 }
 function enkiduStackCandidates(s:GameState, sourceId:string, a:AuthoringAbility|undefined):string[] {
