@@ -199,6 +199,65 @@ describe('P2-A Mobile Native Responsive Tabletop, Dynamic Locations & Portrait A
     expect(send).not.toHaveBeenCalled();
   });
 
+  it.each([2, 0])('keeps %i contest seals distinct from zero normal seals in the phone summary', remaining => {
+    setViewport(874, 402);
+    const projection = makeRoomProjection();
+    const view = projection.match!.view;
+    const me = view.players.find(p => p.id === projection.viewer.playerId)!;
+    me.commandSpells = 0;
+    view.contestSeals = { remaining, max: 3 };
+    const { client } = makeClient(projection);
+    render(<MobileLandscapeShell>
+      <V3LiveRuntimeTable remoteProjection={projection} remoteClient={client} onBackToLobby={vi.fn()} />
+    </MobileLandscapeShell>);
+    for (const tab of ['hand', 'skills', 'master']) {
+      fireEvent.click(screen.getByTestId('mobile-tab-' + tab));
+      const profile = document.querySelector('.mt-profile')!;
+      expect(profile.textContent).toContain('争夺令咒 ' + remaining + '/3');
+      expect(profile.querySelector('.mt-seals')?.textContent).toBe('令咒 0');
+    }
+  });
+
+  it('does not attach owner counters to the spectator fallback profile', () => {
+    setViewport(874, 402);
+    const projection = makeRoomProjection();
+    projection.viewer.role = 'spectator';
+    projection.match!.view.contestSeals = { remaining:2, max:3 };
+    const { client } = makeClient(projection);
+    render(<MobileLandscapeShell>
+      <V3LiveRuntimeTable remoteProjection={projection} remoteClient={client} onBackToLobby={vi.fn()} />
+    </MobileLandscapeShell>);
+    expect(document.querySelector('.mt-profile')).toBeTruthy();
+    expect(document.querySelector('.mt-counters')).toBeNull();
+    expect(screen.queryByText(/争夺令咒 2\/3/)).toBeNull();
+  });
+
+  it('shows projected player counters across phone tabs without mixing in other seats', () => {
+    setViewport(667, 375);
+    const projection = makeRoomProjection();
+    const players = projection.match!.view.players;
+    const base = { cleanup:'permanent', tone:'buff', visibility:'owner_only' } as const;
+    players.find(p => p.id === projection.viewer.playerId)!.tokens = [
+      {...base, id:'xiangyu.reaction', labelZh:'反应', stacks:0},
+      {...base, id:'tokiomi.burn', labelZh:'燃烧', stacks:2, tone:'debuff', visibility:'public'},
+      {...base, id:'mark.musashi.wheels', labelZh:'五轮', stacks:2, visibility:'public'},
+    ];
+    players.find(p => p.id !== projection.viewer.playerId)!.tokens = [
+      {...base, id:'mark.suzuka.wisdom', labelZh:'才智', stacks:4, visibility:'public'},
+    ];
+    const { client } = makeClient(projection);
+    render(<MobileLandscapeShell>
+      <V3LiveRuntimeTable remoteProjection={projection} remoteClient={client} onBackToLobby={vi.fn()} />
+    </MobileLandscapeShell>);
+    fireEvent.click(screen.getByTestId('mobile-tab-skills'));
+    const text = document.querySelector('.mt-profile')!.textContent;
+    expect(text).toContain('反应 ×0');
+    expect(text).toContain('五轮 ×2');
+    expect(text).toContain('燃烧 ×2');
+    expect(text).not.toContain('才智');
+    expect(text).not.toContain('争夺令咒');
+  });
+
   it('keeps one live staging tray across phone tabs and dispatches a single confirmation', () => {
     setViewport(874, 402);
     const projection = makeRoomProjection();

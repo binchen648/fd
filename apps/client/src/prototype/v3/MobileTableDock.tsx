@@ -28,6 +28,7 @@ interface DockProps {
   manaValue: number;
   manaCap?: number;
   seals: number;
+  counters: readonly string[];
   onProfile: () => void;
   cards: InspectableCard[];
   entries?: readonly {cardInstanceId: string; faceDown: boolean}[];
@@ -55,7 +56,7 @@ export function MobileTableDock(p: DockProps) {
   const primary = staged ? p.confirm : p.skip;
   const disabled = p.busy || p.pending || p.spectator;
   return <>
-    <button type="button" className="mt-profile" aria-label={'查看' + p.name + '的公开信息'} onClick={p.onProfile}>
+    <button type="button" className="mt-profile" aria-label={['查看' + p.name + '的公开信息', ...p.counters].join('，')} onClick={p.onProfile}>
       {p.avatar && <FdImage src={p.avatar} alt="" />}
       <strong>{p.name}</strong>
       <span className="mt-resources">{p.mana}</span>
@@ -64,6 +65,14 @@ export function MobileTableDock(p: DockProps) {
       <span className="mt-totals"><span>战果 {p.score}</span>
         <span className="mt-seals">令咒 {p.seals}</span>
       </span>
+      {p.counters.length > 0 && <span className="mt-counters" title={p.counters.join(' · ')}>
+        {p.counters.map((label, index) => (
+          <span key={index}>
+            {label}
+            {p.counters.length > 1 && <i aria-hidden="true">{index + 1}/{p.counters.length}</i>}
+          </span>
+        ))}
+      </span>}
     </button>
     <section className="mt-tray v3-commit-tray" aria-label="暂存与行动控制区">
       {p.spectator ? <span>观战模式</span> : p.pending ? <div className="mt-decision">{p.decision}</div> : <>
