@@ -2,6 +2,7 @@ import { appendProcessedKey, doEventsOfType, doHasProcessedEvent, processedKeysW
 import type { AbilityEvent, AuthoringAbility, SafeEvent } from './types';
 import type { GameState } from '../schema/game';
 import type { CardInstance } from '../schema/card';
+import { isRedSkillCard } from './skill-copy-stance';
 
 export const SAKURA_MASTER = 'master.sakura';
 export const SAKURA_BLACK_MUD = SAKURA_MASTER+'.skill.s3';
@@ -104,6 +105,7 @@ function authenticatedCorrosionTransfers(s:GameState):SafeEvent[]|undefined {
   for(const e of rows){
     const owner=e.playerId,prior=e.details?.previousOwner,id=e.cardInstanceId,round=e.roundNumber;
     const card=s.cards.find(c=>c.instanceId===id),host=s.cards.find(c=>c.instanceId===e.sourceCardId);
+    const def=card?r.pack.cards[card.definitionId]:undefined;
     const role=s.players.find(p=>p.id===owner),victim=s.players.find(p=>p.id===prior);
     const grants=doEventsOfType(r.events,'card_created').filter(g=>g.type==='card_created'&&g.cardInstanceId===e.sourceCardId);
     const grant=grants[0];
@@ -117,7 +119,7 @@ function authenticatedCorrosionTransfers(s:GameState):SafeEvent[]|undefined {
       grants.length!==1||grant!.playerId!==owner||grant!.sourceCardId!==host.generatedBy||grant!.abilityId!=='sc-shakespeare-2.role-reversal'||
       grant!.toZone!=='skill'||grant!.movedCount!==1||r.events.indexOf(grant!)>=r.events.indexOf(e)||
       r.abilityUsage[sakuraCorrosionUseKey(host.instanceId)]!==round||!card||card.definitionId!==e.details.definitionId||
-      r.pack.cards[card.definitionId]?.cardType!=='servant_skill'||!['skill','attack_area','field','hand','deck','discard','looked_cards'].includes(e.fromZone??'')||e.toZone!=='skill')return;
+      !isRedSkillCard(def)||typeof def.ownerId!=='string'||r.pack.characters?.[def.ownerId]?.kind!=='servant'||!['skill','attack_area','field','hand','deck','discard','looked_cards'].includes(e.fromZone??'')||e.toZone!=='skill')return;
     const group=groups.get(host.instanceId)??[];group.push(e);groups.set(host.instanceId,group);
     const chain=chains.get(card.instanceId)??[];chain.push(e);chains.set(card.instanceId,chain);
   }
