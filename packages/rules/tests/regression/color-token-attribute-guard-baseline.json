@@ -261,16 +261,6 @@
   },
   {
     "file": "ability/interpreter.ts",
-    "function": "projectAbilityState",
-    "normalizedExpression": "getEffectiveCardAttributes ( s , c . instanceId ) . includes ( '宝具' )",
-    "category": "hardcoded-attribute-predicate",
-    "count": 1,
-    "baselineLine": 25516,
-    "status": "printed_identity",
-    "reason": "全局规则级宝具/牌面属性判定或展示标记，保持既有规则语义。"
-  },
-  {
-    "file": "ability/interpreter.ts",
     "function": "playBatch",
     "normalizedExpression": "attributes . includes ( '宝具' )",
     "category": "hardcoded-attribute-predicate",
