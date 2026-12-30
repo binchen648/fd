@@ -373,7 +373,14 @@ describe('P3-FB2-14 identity-free game-start RuleOverride runtime', () => {
   });
 
   it('projects hidden event IDs and opponent discard IDs only to authorized viewers', () => {
-    const session = afterKiritsuguSetup(createMatchSession({ seed: 20260916, humanPlayerId: 'p1' }));
+    const session = afterKiritsuguSetup(createMatchSession({ seed: 20260916, humanPlayerId: 'p1', preserveRosterOrder: true, randomizeInitialSeats: false,
+      startingMasterIds: ['master.shinji','master.chaos','master.fujino','master.sakura','master.leonardo','master.sion','master.akasha'],
+      startingServantIds: ['servant.tezcat','servant.hassan','servant.saber','servant.nero','servant.xiangyu','servant.bedivere','servant.morgan'],
+    }));
+    expect(session.state.players.find(p=>p.id==='p1')?.masterCardId).toBe('master.shinji');
+    expect(session.state.players.find(p=>p.id==='p2')?.masterCardId).toBe('master.chaos');
+    expect(session.state.ruleOverrides?.viewOpponentDiscardPlayerIds??[]).not.toContain('p1');
+    expect(session.state.ruleOverrides?.viewFaceDownEventsPlayerIds??[]).not.toContain('p1');
     session.state.eventPlacements = [
       { locationId: 'miyama_town', eventCardId: 'event-public', visibility: { scope: 'public' } },
       { locationId: 'shinto', eventCardId: 'event-secret', visibility: { scope: 'hidden_until_trigger' } },

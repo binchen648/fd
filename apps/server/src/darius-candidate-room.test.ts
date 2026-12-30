@@ -2,7 +2,6 @@ import { expect, it } from 'vitest';
 import { WebSocket } from 'ws';
 import { createMatchServer } from './match-server';
 const servant='servant.darius';
-const roster=[servant,'servant.artoriac','servant.drake','servant.achilles','servant.artoria-alt','servant.ereshkigal','servant.tomoe'];
 function inbox(url:string){
  return new Promise<{ws:WebSocket; next:(predicate:(x:any)=>boolean)=>Promise<any>}>((resolve,reject)=>{
   const ws=new WebSocket(url), queue:any[]=[];
@@ -20,7 +19,7 @@ it('Darius candidate roster starts a seven-seat room and summons five via an aut
  try{
   const port=await server.listen(0), hub=server.hub;
   const roomId='candidate-darius';
-  hub.createRoom({roomId,hostClientId:'host',seed:20261204,startingServantIds:roster});
+  hub.createRoom({roomId,hostClientId:'host',seed:20261204,preserveRosterOrder:true,randomizeInitialSeats:false,startingMasterIds:['master.fiore','master.ciel','master.caules-yggdmillennia','master.ryuunosuke','master.kiritsugu','master.caules','master.kuzuki'],startingServantIds:['servant.ereshkigal','servant.tomoe','servant.artoria-alt','servant.darius','servant.artoriac','servant.drake','servant.achilles']});
   for(let n=1;n<=7;n++){
     const id=n===1?'host':'p'+n+'-client';
     if(n!==1)hub.joinRoom(roomId,{clientId:id,displayName:id,role:'player'});
@@ -41,6 +40,7 @@ it('Darius candidate roster starts a seven-seat room and summons five via an aut
   }
   expect(s.players).toHaveLength(7);
   const actor=s.players.find(x=>x.servantCardId===servant)!;
+  expect(actor).toMatchObject({id:'p4',seat:4,masterCardId:'master.ryuunosuke'});
   const client=room.getProjection('host').seats.find(x=>x.playerId===actor.id)!.clientId!;
   expect(s.cards.filter(x=>x.ownerPlayerId===actor.id&&x.zone==='hand')).toHaveLength(3);
   const summon=s.cards.find(x=>x.controllerPlayerId===actor.id&&x.definitionId===servant+'.skill.sc-darius-3')!;
