@@ -1,6 +1,8 @@
 import { hasCurrentAlteraOrbitalEntry, hasHistoricalAlteraOrbitalEntry, qualifiesAsBattleAttack } from './battle-attack-eligibility';
 import { isNonRecursivePrintedAttackPower } from './printed-attack-rank';
 import { KIREI_EXECUTOR_CONDITION, KIREI_SUPERVISOR_CONDITION, KIREI_RECON_EFFECT, KIREI_ASCENSION, KIREI_BASIC_POWER, KIREI_ASCENSION_SUPERVISOR, KIREI_ASCENSION_EXECUTOR, KIREI_ASCENSION_DEFEAT_EFFECT, KIREI_DEFEAT_COMMITTED, isHistoricalKireiAscension, isKireiExecutorImmunity, isKireiSupervisorDefeat, isKireiBasicPower, kireiRole, nativeKireiRoleCondition, recordKireiClassIntel, knownKireiClassByPlayer, KIREI_INTEL_RECEIPT } from './kirei-role';
+import {ARTOIRA_BASIC,ARTOIRA_BASIC_EFFECT,ARTOIRA_CLIMAX_EFFECT} from './artoira-revised-contracts';
+import {liveArtoiraRevisedSource,liveArtoiraRevisedClimax} from './artoira-revised';
 import { SHUTEN_DECK_EFFECT, SHUTEN_SOURCE, isShutenDeckFraction } from './shuten-deck-fraction-contract';
 import { TWELVE_LABORS_RECEIPT, isTwelveLaborsCandidate, isTwelveLaborsAbility, twelveLaborsSourceKind, twelveLaborsReceiptKey, twelveLaborsSiblingIds, validTwelveLaborsForRestore, twelveLaborsPermanentPower, recordTwelveLaborsZoneLifecycle } from './twelve-labors';
 import {HAORI_DRAW_STARTED,nextScheduledDraw,provenScheduledBattleEntryDraw,type ScheduledDrawRow} from './scheduled-battle-entry-draw';
@@ -3718,6 +3720,8 @@ function chooseTokiomiBurnRemoval(s:GameState,d:PendingDecision,selected:string[
      }))reject('illegal_target','Burn removal choice or quoted cost is no longer available');
 }
 
+export function artoiraRevisedClimaxSource(s:GameState,actor:string){return liveArtoiraRevisedClimax(s,actor,cardTextSuppressionSource);}
+
 function orderedCardPowerModifiers(s: GameState, source: CardInstance, battleModifiers = new Set<OngoingEffect['ruleModifiers'][number]>()) {
   const starter = s.round.startingSeat ?? 1;
   const playerOrder = (controllerId: string): number => {
@@ -3749,6 +3753,9 @@ function orderedCardPowerModifiers(s: GameState, source: CardInstance, battleMod
     definition:{id:CIEL_STRENGTH_TRAITS,rule:'attack.currentPower',operation:'add',value:4,scope:{controller:'self'}}});
   if (source.zone==='attack_area' && source.visibility.scope==='public' && definition(s,source.instanceId,source)?.cardType==='basic_attack' &&
       r.cardState[source.instanceId]?.active && !r.cardState[source.instanceId]?.faceDown) {
+    const artoira=liveArtoiraRevisedSource(s,owner,cardTextSuppressionSource);
+    if(artoira)modifiers.push({sourceCardId:artoira.instanceId,controllerId:owner,
+      definition:{id:ARTOIRA_BASIC,printedClause:'\u8f89\u767d\u4e4b\u5251',rule:'attack.currentPower',operation:'add',value:1,scope:{controller:'self'}}});
     const breathing=liveGrantedMasterSource(s,owner,KUZUKI_ASC,isKuzukiQuick);
     if(breathing&&!cardTextSuppressionSource(s,breathing.instanceId)&&
       cardMatchesSourceAttribute(s,breathing.instanceId,getEffectiveCardAttributes(s,source.instanceId),'迅捷')) {
@@ -12920,6 +12927,7 @@ function activateTemporaryAttack(s: GameState, ctx: EffectContext, definitionId:
 }
 
 function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode): void {
+  if(effect.type===ARTOIRA_BASIC_EFFECT||effect.type===ARTOIRA_CLIMAX_EFFECT)return; // Current passive readers only.
   if(effect.type==='record_master_directive' && rinGemDirective(effect.directive)) {
     const a=abilityDefinition(s,ctx.sourceCardId,ctx.abilityId);
     const available=availableRinGem(s,ctx.controllerId,ctx.sourceCardId,a);
