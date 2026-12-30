@@ -3,7 +3,7 @@
   "packId": "fd-playtest-v1",
   "summary": {
     "masters": 45,
-    "servants": 109,
+    "servants": 110,
     "events": 80,
     "blockingIssues": 0
   },
@@ -7154,6 +7154,71 @@
       "htmPath": "chm-extract/喀戎.htm",
       "imagePath": "chm-extract/图包/ScreenShot_2025-11-01_154519_659.png",
       "imageIndex": 1,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
+      "entityId": "servant.chloe",
+      "displayName": "克洛伊·冯·爱因兹贝伦",
+      "entityKind": "servant",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/克洛伊·冯·爱因兹贝伦1.htm",
+      "imagePath": "chm-extract/图包/ScreenShot_2025-11-01_155540_546.png",
+      "imageIndex": 0,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
+      "entityId": "servant.chloe.overview",
+      "displayName": "克洛伊·冯·爱因兹贝伦",
+      "entityKind": "servant_overview",
+      "capabilityStatus": "FULL",
+      "htmPath": "chm-extract/克洛伊·冯·爱因兹贝伦1.htm",
+      "imagePath": "chm-extract/图包/ScreenShot_2025-11-01_155540_546.png",
+      "imageIndex": 0,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
+      "entityId": "servant.chloe.skill.sc-chloe-1",
+      "displayName": "无限剑制",
+      "entityKind": "servant_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/克洛伊·冯·爱因兹贝伦1.htm",
+      "imagePath": "chm-extract/图包/ScreenShot_2025-11-01_155544_970.png",
+      "imageIndex": 1,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
+      "entityId": "servant.chloe.skill.sc-chloe-2",
+      "displayName": "投影魔术",
+      "entityKind": "servant_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/克洛伊·冯·爱因兹贝伦1.htm",
+      "imagePath": "chm-extract/图包/ScreenShot_2025-11-01_155549_635.png",
+      "imageIndex": 2,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
+      "entityId": "servant.chloe.skill.sc-chloe-3",
+      "displayName": "干将·莫邪",
+      "entityKind": "servant_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/克洛伊·冯·爱因兹贝伦1.htm",
+      "imagePath": "chm-extract/图包/ScreenShot_2025-11-01_155555_290.png",
+      "imageIndex": 3,
       "reviewedAgainstImage": true,
       "issueCodes": [
         "SOURCE_ASSET_UNVERIFIED"
@@ -15715,6 +15780,41 @@
       "code": "SOURCE_ASSET_UNVERIFIED",
       "message": "servant.chiron.skill.sc-chiron-3 source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-11-01_154519_659.png",
       "entityId": "servant.chiron.skill.sc-chiron-3",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "servant.chloe source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-11-01_155540_546.png",
+      "entityId": "servant.chloe",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "servant.chloe.overview source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-11-01_155540_546.png",
+      "entityId": "servant.chloe.overview",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "servant.chloe.skill.sc-chloe-1 source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-11-01_155544_970.png",
+      "entityId": "servant.chloe.skill.sc-chloe-1",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "servant.chloe.skill.sc-chloe-2 source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-11-01_155549_635.png",
+      "entityId": "servant.chloe.skill.sc-chloe-2",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "servant.chloe.skill.sc-chloe-3 source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-11-01_155555_290.png",
+      "entityId": "servant.chloe.skill.sc-chloe-3",
       "field": "source.imagePath",
       "blocking": false
     },

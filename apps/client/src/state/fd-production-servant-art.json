@@ -109,7 +109,8 @@
     "servant.izou": "/assets/fd/real/production-servants/servant.izou.png",
     "servant.lishuwen": "/assets/fd/real/production-servants/servant.lishuwen.png",
     "servant.ushiwakamaru": "/assets/fd/real/production-servants/servant.ushiwakamaru.png",
-    "servant.romulus": "/assets/fd/real/production-servants/servant.romulus.png"
+    "servant.romulus": "/assets/fd/real/production-servants/servant.romulus.png",
+    "servant.chloe": "/assets/fd/real/production-servants/servant.chloe.png"
   },
   "cards": {
     "servant.herc": "/assets/fd/real/production-servants/servant.herc.png",
@@ -614,6 +615,11 @@
     "servant.emiya": "/assets/fd/real/production-servants/servant.emiya.png",
     "servant.emiya.skill.sc-emiya-1": "/assets/fd/real/production-servants/servant.emiya.skill.sc-emiya-1.png",
     "servant.emiya.skill.sc-emiya-2": "/assets/fd/real/production-servants/servant.emiya.skill.sc-emiya-2.png",
-    "servant.emiya.skill.sc-emiya-3": "/assets/fd/real/production-servants/servant.emiya.skill.sc-emiya-3.png"
+    "servant.emiya.skill.sc-emiya-3": "/assets/fd/real/production-servants/servant.emiya.skill.sc-emiya-3.png",
+    "servant.chloe.overview": "/assets/fd/real/production-servants/servant.chloe.png",
+    "servant.chloe": "/assets/fd/real/production-servants/servant.chloe.png",
+    "servant.chloe.skill.sc-chloe-1": "/assets/fd/real/production-servants/servant.chloe.skill.sc-chloe-1.png",
+    "servant.chloe.skill.sc-chloe-2": "/assets/fd/real/production-servants/servant.chloe.skill.sc-chloe-2.png",
+    "servant.chloe.skill.sc-chloe-3": "/assets/fd/real/production-servants/servant.chloe.skill.sc-chloe-3.png"
   }
 }

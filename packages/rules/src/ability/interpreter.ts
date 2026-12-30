@@ -336,6 +336,38 @@ import { applyOuterGodLifeUse, isOuterGodLifeAbilityCandidate, isOuterGodLifeAbi
 import { classifyAcceptedSkillUseForbidModifier, definitionHasStructuralTrueNameRelease, isAcceptedStaticWhileActiveSkillUseForbidAbility } from './skill-use-forbid';
 import { isBoudicaOpponentCloseForbidden, isCardCloseForbidden } from './card-close-forbid';
 import {
+  CHLOE_CRANE_WING_ABILITY,
+  CHLOE_CRANE_WING_EFFECT,
+  CHLOE_CRANE_WING_JOINED_EVENT,
+  CHLOE_CRANE_WING_SCHEDULED_EVENT,
+  CHLOE_PASSIVE_PLAY_ABILITY,
+  CHLOE_PASSIVE_PLAY_EFFECT,
+  CHLOE_PASSIVE_PLAY_TARGET,
+  CHLOE_PROJECTION_ABILITY,
+  CHLOE_PROJECTION_EFFECT,
+  CHLOE_S3,
+  CHLOE_UBW_ABILITY,
+  CHLOE_UBW_CLOSE_TARGET,
+  CHLOE_UBW_EFFECT,
+  CHLOE_UBW_PLAY_TARGET,
+  buildChloeUbwPlayDecision,
+  chloeActiveAttackPrintedPowerSum,
+  chloeCraneWingDueKey,
+  chloeCraneWingPlayedAtBattlefieldKey,
+  chloeProjectionMagicKey,
+  chloeUbwCloseCandidates,
+  chloeUbwClosedPowerKey,
+  chloeUbwMatchingPlayCandidates,
+  chloeUbwUsedRoundKey,
+  chloeUniqueAttributeAttackCount,
+  hasChloeProjectionMagicActive,
+  isNativeChloeS1Source,
+  isNativeChloeS2Source,
+  isNativeChloeS3CraneWingSource,
+  isNativeChloeS3PassiveSource,
+  validChloeUbwPlayDecision,
+} from './chloe-abilities';
+import {
   EMIYA_RHO_AIAS_ABILITY, EMIYA_RHO_AIAS_MODIFIER_ID, EMIYA_UBW_BUILD_ABILITY,
   EMIYA_UBW_BUILD_EFFECT, EMIYA_UBW_HAND_TARGET, EMIYA_UBW_RESIDUAL_ABILITY,
   emiyaUbwActiveSource, emiyaUbwBuildCandidates, hasActiveEmiyaUbw, isEmiyaUbwBuildPending,
@@ -825,6 +857,7 @@ function phaseActivationDenied(s: GameState, actor: string, phase: string | unde
 }
 
 function sasakiSilenceDenies(s: GameState, controllerId: string, sourceId: string, ability: AuthoringAbility): boolean {
+  if (ability.id === CHLOE_PROJECTION_ABILITY) return false;
   const interaction = classifyAbilityInteraction(ability);
   // On-play responses use action as timing only. Paying a seal as a cost isn't using it.
   const activation = interaction.kind === 'phase_activation' ||
@@ -4332,6 +4365,14 @@ export function calculateCardPower(s: GameState, sourceId: string, environmental
     result.value += 4;
     result.lines.push({ label: AMAKUSA_APPLAUSE_ABILITY, value: result.value });
   }
+  if (d?.cardType === 'basic_attack' && source.zone === 'attack_area' && active(s, sourceId) &&
+      hasChloeProjectionMagicActive(s, source.controllerPlayerId)) {
+    const chloeBonus = chloeUniqueAttributeAttackCount(s, source.controllerPlayerId, id => getEffectiveCardAttributes(s, id), id => isAttack(definition(s, id)));
+    if (chloeBonus > 0) {
+      result.value += chloeBonus;
+      result.lines.push({ label: CHLOE_PROJECTION_ABILITY, value: result.value });
+    }
+  }
   if (trace) for(const line of result.lines.slice(firstPlayerLine)) {
     // Domain calculation labels can contain private instance IDs. Do not forward them.
     trace.push({stage:'player_card',labelZh:'玩家牌修正',before:trace[trace.length-1]!.after,after:line.value});
@@ -4938,6 +4979,25 @@ function frankBasicCloseOptions(s: GameState, ctx: EffectContext, a: AuthoringAb
 function candidates(s: GameState, ctx: EffectContext, target: RuleNode): string[] {
   if(ctx.abilityId===RYOUGI_GRANTED_DISCARD&&target.id===RYOUGI_DISCARD_PLAYER)return ryougiBottomDiscardCandidates(s,ctx);
   if (ctx.abilityId===CUTTING_ABILITY && target.id==='selected_attack') return cuttingCandidates(s,ctx);
+  if (ctx.abilityId === CHLOE_UBW_ABILITY && target.id === CHLOE_UBW_CLOSE_TARGET) {
+    if (!isNativeChloeS1Source(s, ctx.sourceCardId, ctx.controllerId, ctx.abilityId)) return [];
+    return chloeUbwCloseCandidates(s, ctx.controllerId, ctx.sourceCardId, id => !isCardCloseForbidden(s, id, ctx.controllerId), unmodifiedPrintedAttackRank, id => isAttack(definition(s, id)));
+  }
+  if (ctx.abilityId === CHLOE_UBW_ABILITY && target.id === CHLOE_UBW_PLAY_TARGET) {
+    const bp = typeof target.targetBasePower === 'number' ? target.targetBasePower : undefined;
+    return bp !== undefined && Number.isFinite(bp) ? chloeUbwMatchingPlayCandidates(s, ctx.controllerId, bp, unmodifiedPrintedAttackRank) : [];
+  }
+  if (ctx.abilityId === CHLOE_PASSIVE_PLAY_ABILITY && target.id === CHLOE_PASSIVE_PLAY_TARGET) {
+    if (!isNativeChloeS3PassiveSource(s, ctx.sourceCardId, ctx.controllerId, ctx.abilityId)) return [];
+    if (chloeActiveAttackPrintedPowerSum(s, ctx.controllerId, id => isAttack(definition(s, id)), unmodifiedPrintedAttackRank) !== 5) return [];
+    return s.cards
+      .filter(c =>
+        c.ownerPlayerId === ctx.controllerId &&
+        (c.zone === 'hand' || c.zone === 'skill') &&
+        canPlaySelectedEffectCard(s, ctx, { type: 'play_selected_cards', target: target.id }, c.instanceId))
+      .map(c => c.instanceId)
+      .sort();
+  }
   if (ctx.abilityId === EMIYA_UBW_BUILD_ABILITY && target.id === EMIYA_UBW_HAND_TARGET) {
     if (!isNativeEmiyaUbwSource(s, ctx.sourceCardId, ctx.controllerId, ctx.abilityId)) return [];
     return emiyaUbwBuildCandidates(s, ctx.controllerId, ctx.sourceCardId);
@@ -6917,7 +6977,7 @@ function activationContractFailure(s:GameState,sourceId:string,a:AuthoringAbilit
  const rulerFailure = rulerBindingPlayFailure(s,sourceId,a);
  if (rulerFailure) return rulerFailure;
  if (isPrivateHandTopDeckInteraction(a) && !handTopDeckAvailable(s, sourceId, a)) return {code:'invalid_source',message:'Investigation is unavailable'};
- if(thunderBlocks(s,sourceId)) return {code:'invalid_source',message:'Ability blocked by same battlefield thunder'};
+ if (a.id !== CHLOE_PROJECTION_ABILITY && thunderBlocks(s,sourceId)) return {code:'invalid_source',message:'Ability blocked by same battlefield thunder'};
  if(a.effects[0]?.type==='definition_variant_battery_overload'&&!availableThunder(s,context(s,sourceId,a.id,event),a.effects[0]).length)return {code:'invalid_source',message:'Thunder unavailable'};
  if(a.effects.some(e=>e.type===MASTER_ASCENSION_UNLOCK_EFFECT) && !canExecuteMasterAscensionUnlock(s,context(s,sourceId,a.id,event),a))return {code:'invalid_source',message:'Master ascension unavailable'};
  const ctx=context(s,sourceId,a.id,event);
@@ -6930,7 +6990,36 @@ function activationContractFailure(s:GameState,sourceId:string,a:AuthoringAbilit
  if (a.id === SASAKI_SILENCE_ABILITY && (!isSasakiSilenceAbility(a) || !sasakiSilenceSource(s, sourceId, ctx.controllerId))) {
    return {code:'invalid_source',message:'Declaring Sasaki silence requires the active face-up Second Blade'};
  }
- if (sasakiSilenceDenies(s, ctx.controllerId, sourceId, a)) {
+ if (a.id === CHLOE_UBW_ABILITY || a.effects.some(e => e.type === CHLOE_UBW_EFFECT)) {
+   if (!isNativeChloeS1Source(s, sourceId, ctx.controllerId, a.id)) {
+     return {code:'invalid_source',message:'Chloe Unlimited Blade Works requires active native source'};
+   }
+   if (chloeUbwCloseCandidates(s, ctx.controllerId, sourceId, id => !isCardCloseForbidden(s, id, ctx.controllerId), unmodifiedPrintedAttackRank, id => isAttack(definition(s, id))).length === 0) {
+     return {code:'no_target',message:'No active controlled attack available to close'};
+   }
+ }
+ if (a.id === CHLOE_PROJECTION_ABILITY || a.effects.some(e => e.type === CHLOE_PROJECTION_EFFECT)) {
+   if (!isNativeChloeS2Source(s, sourceId, ctx.controllerId, a.id)) {
+     return {code:'invalid_source',message:'Projection Magic requires active native source'};
+   }
+ }
+ if (a.id === CHLOE_PASSIVE_PLAY_ABILITY || a.effects.some(e => e.type === CHLOE_PASSIVE_PLAY_EFFECT)) {
+   if (!isNativeChloeS3PassiveSource(s, sourceId, ctx.controllerId, a.id)) {
+     return {code:'invalid_source',message:'Kanshou & Bakuya passive play requires native skill source'};
+   }
+   if (chloeActiveAttackPrintedPowerSum(s, ctx.controllerId, id => isAttack(definition(s, id)), unmodifiedPrintedAttackRank) !== 5) {
+     return {code:'condition_unmet',message:'Active attack printed basePower sum must equal exactly 5'};
+   }
+ }
+ if (a.id === CHLOE_CRANE_WING_ABILITY || a.effects.some(e => e.type === CHLOE_CRANE_WING_EFFECT)) {
+   if (!isNativeChloeS3CraneWingSource(s, sourceId, ctx.controllerId, a.id)) {
+     return {code:'invalid_source',message:'Crane Wing Three Realm requires Kanshou & Bakuya played at a battlefield this round'};
+   }
+   if (isCardCloseForbidden(s, sourceId, ctx.controllerId)) {
+     return {code:'close_forbidden',message:'Kanshou & Bakuya cannot be closed right now'};
+   }
+ }
+ if (a.id !== CHLOE_PROJECTION_ABILITY && sasakiSilenceDenies(s, ctx.controllerId, sourceId, a)) {
    return {code:'ability_forbidden_by_sasaki',message:'A same-battlefield opponent has sealed action and battle abilities with Sasaki'};
  }
  if (hasFixedResourceCosts(a.cost)) {
@@ -7790,7 +7879,7 @@ function canActivate(s: GameState, sourceId: string, a: AuthoringAbility, event?
 
   if (a.id === 'fou.mark-of-beast' && !canRunFouTuning(s,sourceId,card(s,sourceId).controllerPlayerId,event)) return false;
   if (a.id === DAN_PLAY && (event || !danSupplyChoices(s,context(s,sourceId,a.id)).length)) return false;
-  if (isVoluntaryAbilityUse(a) && amakusaOriginalLocked(s,sourceId,card(s,sourceId).controllerPlayerId)) return false;
+  if (a.id !== CHLOE_PROJECTION_ABILITY && isVoluntaryAbilityUse(a) && amakusaOriginalLocked(s,sourceId,card(s,sourceId).controllerPlayerId)) return false;
   if (isAmakusaLinkedAbility(a.id) && !canRunAmakusaLinked(s,context(s,sourceId,a.id,event),a,id=>skillCurrentlyFaceUp(s,card(s,id)))) return false;
   if(a.id==='musashi.granted-mastery'&&playFailure(s,card(s,sourceId).controllerPlayerId,sourceId,false,true,true,false,false,true))return false;
   if(a.id===VAJRA_CLOSE&&!musashiContestWin(s,card(s,sourceId).controllerPlayerId,event))return false;
@@ -7813,7 +7902,7 @@ function canActivate(s: GameState, sourceId: string, a: AuthoringAbility, event?
   if (a.id === SION_CAFETERIA_MANA && !sionCafeteriaReady(s, card(s, sourceId))) return false;
   if (a.id === SION_LIBRARY_GAIN && (!event || !sionLibraryReleaseMatches(s, card(s, sourceId), event))) return false;
   if (a.id === SION_LIBRARY_TRAIN && (phase(s) !== 'preparation' || !sionLibraryForTraining(s, card(s, sourceId)))) return false;
-  if (cardTextSuppressionSource(s, sourceId,event?.battlefieldId as LocationId | undefined)) return false;
+  if (a.id !== CHLOE_PROJECTION_ABILITY && cardTextSuppressionSource(s, sourceId,event?.battlefieldId as LocationId | undefined)) return false;
   if (a.activation.trigger === FULL_DISCARD_RECYCLE_TRIGGER &&
       (!event || !authoritativeFullRecycle.has(event) || !event.playerId ||
        fullRecycleListener(s,event.playerId)?.instanceId !== sourceId || !isFullDiscardRecyclePowerAbility(a))) return false;
@@ -7822,7 +7911,7 @@ function canActivate(s: GameState, sourceId: string, a: AuthoringAbility, event?
       (!sourceForUse || event || !amakusaBorrowCandidates(s,context(s,sourceId,a.id)).length)) return false;
   if (a.id === DANZOU_OVERCLOCK && (!sourceForUse || event || !validOverclockSource(s, sourceId, a, sourceForUse.controllerPlayerId))) return false;
   if (a.id === MELT_ABSORB && (event || !activeMeltAbsorbSource(s, sourceId, a))) return false;
-  if (sourceForUse && isVoluntaryAbilityUse(a) && (infectedSkillUseForbidden(s, sourceForUse.controllerPlayerId, sourceId) ||
+  if (a.id !== CHLOE_PROJECTION_ABILITY && sourceForUse && isVoluntaryAbilityUse(a) && (infectedSkillUseForbidden(s, sourceForUse.controllerPlayerId, sourceId) ||
       useCategoryForbidden(s, sourceForUse.controllerPlayerId, sourceId, a))) return false;
   if (sourceForUse && !committedPhaseTerminal && helenaFaceDownSkillAbilityForbidden(s, sourceForUse.controllerPlayerId, sourceId, a)) return false;
   const isOwnCloseTriggerAtGate = event?.type === 'on_source_card_closed' && event.sourceCardId === sourceId && a.activation.trigger === 'on_source_card_closed';
@@ -9954,6 +10043,7 @@ function sealedCommand(s: GameState, actor: string, action: LegalAction | Abilit
       return phaseActivationDenied(s, actor, 'action');
     case 'activate_ability':
     case 'resolve_response': {
+      if (action.abilityId === CHLOE_PROJECTION_ABILITY) return false;
       if (!sasakiSilenceApplies(s, actor)) return false;
       const a = restoredAbility(s, action.cardInstanceId, action.abilityId);
       if (action.type === 'resolve_response')
@@ -10140,7 +10230,7 @@ function collectLegalActions(s: GameState, playerId: string): LegalAction[] {
     if (sealedActivationChoice(s,pending) || unpaidPendingRulerGrant(s,pending) || staleRestrictedSkillExchange(s,pending) ||
         staleVolunteerCloseDecision(s,pending)) return [{type:'choose_target',decisionId:pending.id,candidates:[],min:0,max:0}];
     if(firstVolunteerCloseDecision(pending))return [{type:'choose_target',decisionId:pending.id,candidates:firstVolunteerCloseTargets(s,pending),min:pending.min,max:pending.max}];
-    const projectedCandidates = pending.target.id===castlePick ? castlePendingCandidates(s,pending) : pending.context.abilityId === MORDRED_HELM_PLAY ? mordredHelmPendingCandidates(s, pending) : pending.context.abilityId===DIVINE_OCEAN_ACTION ? (validOceanDecision(s,pending)?pending.candidates:[]) : summerExchanges[pending.context.abilityId] ? (validSummerExchangeDecision(s,pending)?pending.candidates:[]) : pending.interaction?.kind==='ruler_seal_move_v1' ? rulerSealPendingMoveCandidates(s,pending) : isBeastDecision(pending) ? (expectedChaosBeastDecision(s,pending)?.candidates??[]) : pending.target.id===MORGAN_AVALON_PAYMENT ? (morganAvalonPaymentOptions(s,pending)?pending.candidates:[]) : pending.target.id==='direct_ruler_seal_option' ? (directSealOffer(s,pending.context.directRulerSealId??'',playerId)?.candidates??[]) : pending.context.abilityId===SKADI_HURRICANE ? skadiHurricaneDecisionOptions(s,pending) : pending.context.abilityId===CARMILLA_TORTURE ? carmillaDarkSlots(s,pending.context) : pending.target.id === MOLAY_CLOSE_TARGET ? molayCloseOptions(s,pending.context) : pending.target.id === RYOUMA_EXTRA_PLAY ? ryoumaExtraPlayOptions(s,pending.context) : pending.target.id === RYOUMA_DRAGON_DISCARD ? ryoumaDiscardOptions(s, playerId) : isNurseryGriefDecision(pending) ? nurseryGriefPendingOptions(s, pending) : isServerRewardChoiceDecision(pending) || pending.target.id===durgaTarget || pending.target.id===hassanVarTarget || pending.interaction || pending.sharedAttackPayment || pending.amakusaDeploymentEntry || pending.skillUseGuard || isIshtarChoice(pending) || pending.target.id===BRYN_TARGET || pending.target.id===ECHO_COLLECTION_CHOICE || pending.target.id===ECHO_HUNT_CHOICE ? pending.candidates : pending.context.abilityId===BARGHEST_SWAP ? barghestPendingAllowed(s,pending) : candidates(s, pending.context, pending.target);
+    const projectedCandidates = pending.target.id===castlePick ? castlePendingCandidates(s,pending) : pending.target.id === CHLOE_UBW_PLAY_TARGET ? (validChloeUbwPlayDecision(s, pending, unmodifiedPrintedAttackRank) ? pending.candidates : []) : pending.context.abilityId === MORDRED_HELM_PLAY ? mordredHelmPendingCandidates(s, pending) : pending.context.abilityId===DIVINE_OCEAN_ACTION ? (validOceanDecision(s,pending)?pending.candidates:[]) : summerExchanges[pending.context.abilityId] ? (validSummerExchangeDecision(s,pending)?pending.candidates:[]) : pending.interaction?.kind==='ruler_seal_move_v1' ? rulerSealPendingMoveCandidates(s,pending) : isBeastDecision(pending) ? (expectedChaosBeastDecision(s,pending)?.candidates??[]) : pending.target.id===MORGAN_AVALON_PAYMENT ? (morganAvalonPaymentOptions(s,pending)?pending.candidates:[]) : pending.target.id==='direct_ruler_seal_option' ? (directSealOffer(s,pending.context.directRulerSealId??'',playerId)?.candidates??[]) : pending.context.abilityId===SKADI_HURRICANE ? skadiHurricaneDecisionOptions(s,pending) : pending.context.abilityId===CARMILLA_TORTURE ? carmillaDarkSlots(s,pending.context) : pending.target.id === MOLAY_CLOSE_TARGET ? molayCloseOptions(s,pending.context) : pending.target.id === RYOUMA_EXTRA_PLAY ? ryoumaExtraPlayOptions(s,pending.context) : pending.target.id === RYOUMA_DRAGON_DISCARD ? ryoumaDiscardOptions(s, playerId) : isNurseryGriefDecision(pending) ? nurseryGriefPendingOptions(s, pending) : isServerRewardChoiceDecision(pending) || pending.target.id===durgaTarget || pending.target.id===hassanVarTarget || pending.interaction || pending.sharedAttackPayment || pending.amakusaDeploymentEntry || pending.skillUseGuard || isIshtarChoice(pending) || pending.target.id===BRYN_TARGET || pending.target.id===ECHO_COLLECTION_CHOICE || pending.target.id===ECHO_HUNT_CHOICE ? pending.candidates : pending.context.abilityId===BARGHEST_SWAP ? barghestPendingAllowed(s,pending) : candidates(s, pending.context, pending.target);
     const expiredCastle=pending.target.id===castlePick&&!projectedCandidates.length&&validCastleOfferShape(s,pending);
     return pending.controllerId === playerId
       ? [{ type: 'choose_target', decisionId: pending.id, candidates: [...projectedCandidates], min: expiredCastle?0:pending.min, max: expiredCastle?0:pending.max }]
@@ -13131,7 +13221,7 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
     moveCard(s, id, 'hand');
     return;
   }
-  if (r.preventEffects && !unpreventable) { r.events.push({ type: 'effect_prevented', playerId: p.id }); return; }
+  if (r.preventEffects && !unpreventable && effect.type !== CHLOE_PROJECTION_EFFECT) { r.events.push({ type: 'effect_prevented', playerId: p.id }); return; }
   switch (effect.type) {
     case 'uolga_remove_top_three_add_printed_power':
     case 'uolga_block_event_battle_rewards_this_round':
@@ -16279,6 +16369,71 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
       break;
     }
     case 'shuffle_deck': shuffle(s, p.id); break;
+    case CHLOE_UBW_EFFECT: {
+      if (!isNativeChloeS1Source(s, ctx.sourceCardId, p.id, ctx.abilityId)) {
+        reject('invalid_source', 'Chloe Unlimited Blade Works requires active native source');
+      }
+      const closeId = (ctx.selections[CHLOE_UBW_CLOSE_TARGET] ?? [])[0];
+      const legalClose = chloeUbwCloseCandidates(s, p.id, ctx.sourceCardId, id => !isCardCloseForbidden(s, id, p.id), unmodifiedPrintedAttackRank, id => isAttack(definition(s, id)));
+      if (!closeId || !legalClose.includes(closeId)) {
+        reject('illegal_target', 'Select one active controlled attack to close');
+      }
+      const targetBasePower = unmodifiedPrintedAttackRank(s, card(s, closeId));
+      if (typeof targetBasePower !== 'number' || !Number.isFinite(targetBasePower)) {
+        reject('illegal_target', 'Closed attack has no determined printed basePower');
+      }
+      // Record authoritative pre-close printed power witness before closing clears X state.
+      r.abilityUsage[chloeUbwClosedPowerKey(ctx.sourceCardId, closeId, s.round.roundNumber)] = targetBasePower;
+      closeOwnAttack(s, p.id, closeId, false, ctx.abilityId);
+      r.abilityUsage[chloeUbwUsedRoundKey(ctx.sourceCardId, p.id)] = s.round.roundNumber;
+      const matching = chloeUbwMatchingPlayCandidates(s, p.id, targetBasePower, unmodifiedPrintedAttackRank);
+      if (matching.length === 0) {
+        if (active(s, ctx.sourceCardId) && !isCardCloseForbidden(s, ctx.sourceCardId, p.id)) {
+          closeOwnAttack(s, p.id, ctx.sourceCardId, false, ctx.abilityId);
+        }
+      } else if (!r.pendingDecision) {
+        r.pendingDecision = buildChloeUbwPlayDecision(s, ctx, nextId(s, 'chloe-ubw-play'), targetBasePower, closeId, unmodifiedPrintedAttackRank);
+      }
+      break;
+    }
+    case CHLOE_PROJECTION_EFFECT: {
+      if (!isNativeChloeS2Source(s, ctx.sourceCardId, p.id, ctx.abilityId)) {
+        reject('invalid_source', 'Projection Magic requires active native source');
+      }
+      r.abilityUsage[chloeProjectionMagicKey(p.id)] = s.round.roundNumber;
+      break;
+    }
+    case CHLOE_PASSIVE_PLAY_EFFECT: {
+      if (!isNativeChloeS3PassiveSource(s, ctx.sourceCardId, p.id, ctx.abilityId)) {
+        reject('invalid_source', 'Kanshou & Bakuya passive play requires native skill source');
+      }
+      if (chloeActiveAttackPrintedPowerSum(s, p.id, id => isAttack(definition(s, id)), unmodifiedPrintedAttackRank) !== 5) {
+        reject('condition_unmet', 'Active attack printed basePower sum must equal exactly 5');
+      }
+      const chosenId = (ctx.selections[CHLOE_PASSIVE_PLAY_TARGET] ?? [])[0];
+      if (!chosenId) reject('illegal_target', 'Select one card to play');
+      playBatch(s, p.id, [{ type: 'play_card', cardInstanceId: chosenId, faceDown: false }], 'effect', false);
+      break;
+    }
+    case CHLOE_CRANE_WING_EFFECT: {
+      if (!isNativeChloeS3CraneWingSource(s, ctx.sourceCardId, p.id, ctx.abilityId)) {
+        reject('invalid_source', 'Crane Wing Three Realm requires Kanshou & Bakuya played at a battlefield this round');
+      }
+      if (isCardCloseForbidden(s, ctx.sourceCardId, p.id)) {
+        reject('close_forbidden', 'Kanshou & Bakuya cannot be closed right now');
+      }
+      closeOwnAttack(s, p.id, ctx.sourceCardId, true, ctx.abilityId);
+      const dueRound = s.round.roundNumber + 1;
+      r.abilityUsage[chloeCraneWingDueKey(ctx.sourceCardId, p.id)] = dueRound;
+      r.events.push({
+        type: CHLOE_CRANE_WING_SCHEDULED_EVENT,
+        playerId: p.id,
+        sourceCardId: ctx.sourceCardId,
+        abilityId: ctx.abilityId,
+        details: { round: String(s.round.roundNumber), dueRound: String(dueRound) },
+      });
+      break;
+    }
     case WHEEL_EFFECT:
       if(!claimWheel(s,ctx.sourceCardId,ctx.event,ctx.selections[WHEEL_TARGET]??[]))reject('invalid_state','Invalid wheel claim');
       break;
@@ -18172,6 +18327,7 @@ export function isCanonicalGenericPendingDecisionForRestore(s: GameState, decisi
   if(decision.context.abilityId===SKADI_HURRICANE) return validSkadiHurricaneDecision(s,decision);
   if (decision.target.id===HIJIKATA_LAW_ORDER) return validHijikataLawOrder(s,decision);
   if(decision.target.id==='zouken-siphon-loser') return exactRestoreValue(decision,zoukenSiphonDecision(s,decision.context,decision.id));
+  if (decision.target.id === CHLOE_UBW_PLAY_TARGET) return validChloeUbwPlayDecision(s, decision, unmodifiedPrintedAttackRank);
     if (decision.context.abilityId===CARMILLA_TORTURE) return validCarmillaTortureDecision(s,decision);
   if (decision.context.abilityId === ALBION_STARFALL_ABILITY) return validStarfallDecision(s, decision);
   if (decision.interaction?.kind === 'wither_pain_stake_v1') return isWitherPainStakePendingDecisionLiveValid(s, decision);
@@ -24354,7 +24510,7 @@ function executeAbilityMutable(s: GameState, ctx: EffectContext, livePhaseComman
     return;
   }
 
-  if (isVoluntaryAbilityUse(a) && (amakusaOriginalLocked(s,ctx.sourceCardId,ctx.controllerId) || infectedSkillUseForbidden(s, ctx.controllerId, ctx.sourceCardId) ||
+  if (a.id !== CHLOE_PROJECTION_ABILITY && isVoluntaryAbilityUse(a) && (amakusaOriginalLocked(s,ctx.sourceCardId,ctx.controllerId) || infectedSkillUseForbidden(s, ctx.controllerId, ctx.sourceCardId) ||
       useCategoryForbidden(s, ctx.controllerId, ctx.sourceCardId, a))) reject('play_forbidden', 'Opponent skill use is forbidden');
 
   if (a.id === RIN_ASCENSION_GAIN_SPENT && isRinAscensionGainSpent(a)) {
@@ -24453,7 +24609,7 @@ function executeAbilityMutable(s: GameState, ctx: EffectContext, livePhaseComman
   if (a.id === NITO_MAGIC_ABILITY && !canUseNitocrisMagic(s,ctx.sourceCardId,a,ctx.controllerId)) reject('illegal_action','Nitocris cannot use Egyptian Magic now');
   if (a.id === NITOCRIS_SKY_ABILITY && !legalNitocrisSkyImmunity(s,ctx.sourceCardId,a,ctx.controllerId))
     reject('illegal_action','Nitocris cannot use this Combat ability now');
-  if (sasakiSilenceDenies(s, ctx.controllerId, ctx.sourceCardId, a))
+  if (a.id !== CHLOE_PROJECTION_ABILITY && sasakiSilenceDenies(s, ctx.controllerId, ctx.sourceCardId, a))
     reject('ability_forbidden_by_sasaki', 'A same-battlefield opponent has sealed action and battle abilities with Sasaki');
   if (a.id === SASAKI_SILENCE_ABILITY && (!isSasakiSilenceAbility(a) || !sasakiSilenceSource(s, ctx.sourceCardId, ctx.controllerId)))
     reject('invalid_source', 'Declaring Sasaki silence requires the active face-up Second Blade');
@@ -25081,7 +25237,16 @@ function processEvent(s: GameState, event: AbilityEvent, openingUpkeep?: Opening
   if(event.type==='after_controller_enters_location'||event.type==='on_any_player_defeated_or_eliminated')pruneRomulusDisarm(s);
   settleBoundOpponentBattleOutcome(s, event);
   const initializeFounderSeals=event.type==='game_start'&&event.id==='match-session-game-start'&&!doHasProcessedEvent(runtime(s).processedEvents, event.id);
-  if (event.type === 'on_card_played' && !doHasProcessedEvent(runtime(s).processedEvents, event.id)) settleBazettCounter(s, event);
+  if (event.type === 'on_card_played' && !doHasProcessedEvent(runtime(s).processedEvents, event.id)) {
+    settleBazettCounter(s, event);
+    if (event.playerId && event.sourceCardId === `${event.playerId}-${CHLOE_S3}` && liveBazettPlayedAttack(s, event)) {
+      const loc = player(s, event.playerId).locationId;
+      const field = loc && (groupLocation(s, loc) ?? loc);
+      if (field && isBattlefield(s, field)) {
+        runtime(s).abilityUsage[chloeCraneWingPlayedAtBattlefieldKey(event.sourceCardId, event.playerId)] = s.round.roundNumber;
+      }
+    }
+  }
   if (event.type === 'round_end' && s.abilityRuntime?.logicalDayCycles) beginLogicalDayBoundary(s);
   // A holder's unused reverse seal disappears; their physical skill card does not move.
   if(event.type==='on_any_player_defeated_or_eliminated' && event.playerId &&
@@ -27213,6 +27378,27 @@ export function advanceAbilityPhase(
     for (const arm of Object.values(runtime(copy).logicalDayCounterArms ?? {}))
       if (!bazettSwordPrivileges(copy,arm.sourceCardId).residual || !logicalDayCounterSourceLive(copy,arm))
         delete runtime(copy).logicalDayCounterArms![arm.sourceCardId];
+    for (const pl of copy.players) {
+      if (pl.status !== 'active') continue;
+      const srcId = `${pl.id}-${CHLOE_S3}`;
+      const dueKey = chloeCraneWingDueKey(srcId, pl.id);
+      if (runtime(copy).abilityUsage[dueKey] !== round) continue;
+      delete runtime(copy).abilityUsage[dueKey];
+      const src = copy.cards.find(c => c.instanceId === srcId && c.definitionId === CHLOE_S3 && c.ownerPlayerId === pl.id);
+      if (!src || src.zone === 'removed_from_game') continue;
+      if (joinAttackArea(copy, src, { move: moveCard }) !== 1) continue;
+      src.visibility = { scope: 'public' };
+      runtime(copy).cardState[src.instanceId] = { active: true, faceDown: false, playedRound: round, paidManaOnPlay: 0 };
+      recordFirstActivationRound(copy, src.instanceId);
+      recordCardExposure(copy, src.instanceId, 'public', [], true);
+      runtime(copy).events.push({
+        type: CHLOE_CRANE_WING_JOINED_EVENT,
+        playerId: pl.id,
+        sourceCardId: src.instanceId,
+        abilityId: CHLOE_CRANE_WING_ABILITY,
+        details: { round: String(round) },
+      });
+    }
   }
   const sakuraMastersBefore=next==='round_end'&&s.round.activePhase!=='round_end'&&s.players.some(p=>p.masterCardId===SAKURA_MASTER)
     ? new Map(s.players.map(p=>[p.id,p.masterCardId])):undefined;
@@ -28156,7 +28342,7 @@ export function projectAbilityState(s: GameState, viewerId: string): AbilityPlay
       const ownerChoice = usesOwnerLegalChoice ? view.legalActions.find(
         action => action.type === 'choose_target' && action.decisionId === d.id,
       ) : undefined;
-      const projectedCandidates = unpaidRuler ? [] : d.target.id===castlePick ? castlePendingCandidates(s,d) : d.context.abilityId === MORDRED_HELM_PLAY ? mordredHelmPendingCandidates(s, d) : usesOwnerLegalChoice
+      const projectedCandidates = unpaidRuler ? [] : d.target.id===castlePick ? castlePendingCandidates(s,d) : d.target.id === CHLOE_UBW_PLAY_TARGET ? (validChloeUbwPlayDecision(s, d, unmodifiedPrintedAttackRank) ? d.candidates : []) : d.context.abilityId === MORDRED_HELM_PLAY ? mordredHelmPendingCandidates(s, d) : usesOwnerLegalChoice
         ? (ownerChoice?.type === 'choose_target' ? ownerChoice.candidates : [])
         : d.interaction?.kind==='ruler_seal_move_v1'
         ? rulerSealPendingMoveCandidates(s,d) : d.context.abilityId===SKADI_HURRICANE ? skadiHurricaneDecisionOptions(s,d) : d.context.abilityId===CARMILLA_TORTURE ? carmillaDarkSlots(s,d.context) : d.target.id === MOLAY_CLOSE_TARGET ? molayCloseOptions(s,d.context) : d.target.id === RYOUMA_EXTRA_PLAY ? ryoumaExtraPlayOptions(s,d.context) : d.target.id === RYOUMA_DRAGON_DISCARD ? ryoumaDiscardOptions(s, viewerId) : isNurseryGriefDecision(d) ? nurseryGriefPendingOptions(s, d) : d.interaction || d.sharedAttackPayment || d.amakusaDeploymentEntry || d.skillUseGuard || isIshtarChoice(d) || d.target.id===BRYN_TARGET || d.target.id===COPY_CHOICE || d.target.id===STANCE_CHOICE || d.target.id===COPY_PRINTED_PROFILE_TARGET || d.target.id===ECHO_COLLECTION_CHOICE || d.target.id===ECHO_HUNT_CHOICE ? d.candidates : candidates(s, d.context, d.target).filter(id => d.candidates.includes(id));
@@ -28877,6 +29063,32 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
         (r.attackPlayFacts??=[]).push({instanceId:chosen,definitionId:c.definitionId,playerId,round:s.round.roundNumber,faceDown:false,...(printedX!==undefined?{printedX}:{})});
         recordCardExposure(s,chosen,'public',[],true);
         processEvent(s,{id:nextId(s,'play'),type:'on_card_played',playerId,sourceCardId:chosen});
+        break;
+      }
+      if (d.target.id === CHLOE_UBW_PLAY_TARGET) {
+        if (!validChloeUbwPlayDecision(s, d, unmodifiedPrintedAttackRank) || selected.length > 2 || new Set(selected).size !== selected.length ||
+            !selected.every(cid => d.candidates.includes(cid))) {
+          reject('illegal_target', 'Select 0 to 2 distinct matching cards from hand or deck');
+        }
+        delete r.pendingDecision;
+        const fromDeck = selected.some(cid => card(s, cid).zone === 'deck');
+        if (selected.length > 0) {
+          playBatch(
+            s,
+            playerId,
+            selected.map(cid => ({ type: 'play_card' as const, cardInstanceId: cid, faceDown: false })),
+            'effect',
+            false,
+            false,
+            ['hand', 'deck'],
+          );
+          if (fromDeck && s.cards.some(c => c.ownerPlayerId === playerId && c.zone === 'deck')) {
+            shuffle(s, playerId);
+          }
+        }
+        if (selected.length < 2 && active(s, d.context.sourceCardId) && !isCardCloseForbidden(s, d.context.sourceCardId, playerId)) {
+          closeOwnAttack(s, playerId, d.context.sourceCardId, false, CHLOE_UBW_ABILITY);
+        }
         break;
       }
       if(d.target.id==='zouken-siphon-loser'){
