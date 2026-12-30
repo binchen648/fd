@@ -1,4 +1,4 @@
-import { hasCurrentAlteraOrbitalEntry, hasHistoricalAlteraOrbitalEntry, qualifiesAsBattleAttack } from './battle-attack-eligibility';
+import { hasCurrentAlteraOrbitalEntry, hasHistoricalAlteraOrbitalEntry, qualifiesAsBattleAttack, readAlteraPlacementAnchor, planAlteraTearRelocation, commitAlteraTearRelocation, validAlteraRelocationHistory } from './battle-attack-eligibility';
 import { isNonRecursivePrintedAttackPower } from './printed-attack-rank';
 import { KIREI_EXECUTOR_CONDITION, KIREI_SUPERVISOR_CONDITION, KIREI_RECON_EFFECT, KIREI_ASCENSION, KIREI_BASIC_POWER, KIREI_ASCENSION_SUPERVISOR, KIREI_ASCENSION_EXECUTOR, KIREI_ASCENSION_DEFEAT_EFFECT, KIREI_DEFEAT_COMMITTED, isHistoricalKireiAscension, isKireiExecutorImmunity, isKireiSupervisorDefeat, isKireiBasicPower, kireiRole, nativeKireiRoleCondition, recordKireiClassIntel, knownKireiClassByPlayer, KIREI_INTEL_RECEIPT } from './kirei-role';
 import { SHUTEN_DECK_EFFECT, SHUTEN_SOURCE, isShutenDeckFraction } from './shuten-deck-fraction-contract';
@@ -126,7 +126,7 @@ import { recordCommittedSkillCardUse, countCommittedSkillCards } from './round-s
 import { modeState, initializeActionTurns, actionTurnProgress, writeActionTurn, extraAttackPlayAllowance, currentRoundMovementLogs } from './round-ledgers';
 export { initializeActionTurns, actionTurnProgress } from './round-ledgers';
 import { namedServantForMeltCopy, canMakeMeltInfectionCopy } from './meltryllis-copy-origin';
-import { ALTERA, ALTERA_SWORD, ALTERA_TEAR, ALTERA_PLACEMENT, ALTERA_ORBITAL, civilizationRuin, hasCivilizationRuin, isAlteraTearCard, isAlteraPlacement, ALTERA_SKILL_IDS, isAlteraDiscountAbility, isAlteraDiscountModifier, alteraProtectsAttack, markCivilizationRuinBattlefield, drawCivilizationRuinCard } from './altera-tear';
+import { ALTERA, ALTERA_TEAR, ALTERA_ORBITAL, civilizationRuin, hasCivilizationRuin, isAlteraTearCard, isAlteraPlacement, ALTERA_SKILL_IDS, isAlteraDiscountAbility, isAlteraDiscountModifier, alteraProtectsAttack, markCivilizationRuinBattlefield, drawCivilizationRuinCard } from './altera-tear';
 import { AKIHA_BATTLE_VP_REMAINDER_PREFIX, AKIHA_TRANSFORMED_ROUND, akihaVictoryPointGain, isAkihaRedVermilion, settleAkihaBattleVpReward } from './akiha-red-vermilion';
 import { AKIHA_ASCENSION, AKIHA_ASCENSION_CARD, AKIHA_BLOODLUST_ACTION, AKIHA_BLOODLUST_DECAY, AKIHA_BLOODLUST_MANA, AKIHA_BLOODLUST_TOKEN, AKIHA_BLOODLUST_THRESHOLDS, AKIHA_BLOODLUST_TRANSFORM, AKIHA_MANA_PAYMENT, isAkihaAscensionAttackCard, isAkihaBloodlustAbility } from './loader';
 import { amakusaLinkedCandidates, amakusaOriginalLocked, canRunAmakusaLinked, commitAmakusaCopyUse, currentAmakusaCopies, isAmakusaLinkedAbility, isAmakusaLinkedEffect, runAmakusaLinked, settleAmakusaReward, validAmakusaCopyProvenance } from './amakusa-linked-copy';
@@ -6753,9 +6753,14 @@ function battlefieldPlacementFailure(s: GameState, ctx: EffectContext, a: Author
       const source = card(s,ctx.sourceCardId), owner = player(s,ctx.controllerId);
       if (phase(s)!=='combat' || owner.servantCardId!==ALTERA || source.ownerPlayerId!==owner.id ||
           source.controllerPlayerId!==owner.id || !active(s,source.instanceId) ||
-          target.zone!=='skill' || target.ownerPlayerId!==owner.id || !isAlteraTearCard(targetDef) ||
+          target.ownerPlayerId!==owner.id || !isAlteraTearCard(targetDef) ||
           !locId || !getEnabledLocations(s.map,s.locationConfig).some(l=>l.id===locId))
         return 'Tear of the Star must be placed at the native controller’s enabled location';
+      if (target.zone==='skill') {
+        if (doEventsOfType(runtime(s).events,'altera_orbital_strike_entered').some(e=>e.type==='altera_orbital_strike_entered'&&e.cardInstanceId===target.instanceId))
+          return 'An already joined Tear cannot be placed again';
+      } else if (target.zone!=='field'||!planAlteraTearRelocation(s,target,source,locId))
+        return 'Tear of the Star requires a live prior physical placement and a new native destination';
       continue;
     }
     const validLocation = supportsAnchoredLocationPlacement(targetDef)
@@ -11339,21 +11344,19 @@ function emitSkillZoneEntry(s: GameState, cardInstanceId: string): void {
   });
 }
 /** A placed Tear enters the battle without playing, paying, or emitting on_card_played. */
-export function enterAlteraOrbitalStrike(s: GameState, locationId: string): void {
+export function enterAlteraOrbitalStrike(s: GameState, locationId: string, onlyCardId?:string): void {
   const r=s.abilityRuntime;
   if (!r || phase(s)!=='combat' || r.preventEffects || !isBattlefield(s,locationId) || isClosedBattlefield(s,locationId)) return;
   const round=s.round.roundNumber;
   for (const physical of s.cards) {
-    if (physical.definitionId!==ALTERA_TEAR || physical.zone!=='field' ||
+    if ((onlyCardId!==undefined&&physical.instanceId!==onlyCardId)||physical.definitionId!==ALTERA_TEAR || physical.zone!=='field' ||
         physical.ownerPlayerId!==physical.controllerPlayerId || !isAlteraTearCard(r.pack.cards[physical.definitionId])) continue;
     const owner=s.players.find(p=>p.id===physical.controllerPlayerId);
-    const cs=r.cardState[physical.instanceId];
+    const cs=r.cardState[physical.instanceId], anchor=readAlteraPlacementAnchor(s,physical);
     if (!owner || owner.servantCardId!==ALTERA || owner.status!=='active' || owner.locationId!==locationId ||
         hasEffectDefeat(s,owner.id) ||
         !cs?.active || cs.faceDown || cs.boardLocationId!==locationId || cs.playedRound>=round ||
-        !doEventsOfType(r.events, 'card_placed').some(e=>e.type==='card_placed' && e.abilityId===ALTERA_PLACEMENT && e.playerId===owner.id &&
-          e.cardInstanceId===physical.instanceId && e.details?.locationId===locationId && e.details?.round===String(cs.playedRound) &&
-          s.cards.some(c=>c.instanceId===e.sourceCardId && c.definitionId===ALTERA_SWORD && c.ownerPlayerId===owner.id))) continue;
+        !anchor || anchor.placedRound!==cs.playedRound || anchor.locationId!==locationId) continue;
     joinAttackArea(s,physical,{move:moveCard});
     r.events.push({type:'altera_orbital_strike_entered',playerId:owner.id,sourceCardId:physical.instanceId,
       abilityId:ALTERA_ORBITAL,cardInstanceId:physical.instanceId,fromZone:'field',toZone:'attack_area',
@@ -14491,6 +14494,12 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
         if (failure) reject('unsupported',failure);
         const id = implicitCardTargets(s,ctx,effect.target)[0]!;
         const target = card(s,id);
+        if (target.zone==='field'&&isAlteraPlacement(definition(s,ctx.sourceCardId)?.id,a.id,effect)) {
+          const destination=player(s,ctx.controllerId).locationId!;
+          if(!commitAlteraTearRelocation(s,target,card(s,ctx.sourceCardId),destination))reject('invalid_source','Invalid native Tear relocation');
+          enterAlteraOrbitalStrike(s,destination,id);
+          break;
+        }
         if (['field','attack_area'].includes(target.zone)) reject('illegal_target','Field card already on board');
         if (target.zone !== 'skill') reject('invalid_source','Placement card must remain in its associated skill zone');
         moveCard(s,id,'field');
@@ -17326,16 +17335,16 @@ export function isDeferredAbilityRuntimeProvenanceValidForRestore(s: GameState):
         all.every(id => s.cards.some(c => c.instanceId === id && r.pack.cards[c.definitionId]?.cardType === 'basic_attack'));
     })) return false;
     if (!isTimedGlobalResourceSuppressionValidForRestore(s) || !validCielDoctrineRestore(s) || !validCielSituationBenefitSuppressions(s) || !skillCopyRestoreValid(s) || !isPowerEchoRestoreValid(s)) return false;
+    if(!validAlteraRelocationHistory(s))return false;
     for (const c of s.cards.filter(c=>c.definitionId===ALTERA_TEAR && (c.zone==='field'||c.zone==='attack_area'))) {
       const cs=r.cardState[c.instanceId], loc=cs?.boardLocationId;
       if (!isAlteraTearCard(r.pack.cards[c.definitionId]) || !cs || !loc ||
           !Number.isSafeInteger(cs.playedRound) || cs.playedRound<1 || cs.playedRound>s.round.roundNumber ||
-          !getEnabledLocations(s.map,s.locationConfig).some(l=>l.id===loc) ||
-          !doEventsOfType(r.events, 'card_placed').some(e=>e.type==='card_placed' && e.cardInstanceId===c.instanceId && e.playerId===c.ownerPlayerId &&
-            e.abilityId===ALTERA_PLACEMENT && e.details?.round===String(cs.playedRound) && e.details?.locationId===loc &&
-            s.cards.some(source=>source.instanceId===e.sourceCardId && source.definitionId===ALTERA_SWORD && source.ownerPlayerId===c.ownerPlayerId))) return false;
-      if (c.zone==='attack_area' && (cs.playedRound>=s.round.roundNumber ||
-          !hasCurrentAlteraOrbitalEntry(s,c,loc))) return false;
+          !getEnabledLocations(s.map,s.locationConfig).some(l=>l.id===loc)) return false;
+      if(c.zone==='field') {
+        const anchor=readAlteraPlacementAnchor(s,c);
+        if(!anchor||anchor.placedRound!==cs.playedRound||anchor.locationId!==loc)return false;
+      } else if(cs.playedRound>=s.round.roundNumber||!hasHistoricalAlteraOrbitalEntry(s,c,loc,s.round.roundNumber,cs.playedRound))return false;
     }
     // Entry proof is historical, not limited to an attack that is still active/on the field.
     for (const entry of doEventsOfType(r.events,'altera_orbital_strike_entered')) {
