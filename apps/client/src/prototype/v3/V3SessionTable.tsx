@@ -93,6 +93,7 @@ import { V3FlippableAttackCard } from './f06b/V3FlippableAttackCard';
 import { V3EventDiscard } from './event-discard';
 import { hasPublicUnlimitedMana, PublicUnlimitedMana } from './PublicUnlimitedMana';
 import { V3MasterCoreColumn } from './f05d/V3MasterCoreColumn';
+import { MobileDockIcon, MobileTableDock } from './MobileTableDock';
 import { V3StagingActionColumn } from './f05d/V3StagingActionColumn';
 import { V3PlayerStatusRail } from './f05d/V3PlayerStatusRail';
 import { V3Zone2CollapsiblePanel } from './f05d/V3Zone2CollapsiblePanel';
@@ -554,6 +555,7 @@ function V3SessionTableInner({
     () => vfxDispatcher.getSettings().reduceMotion,
   );
   const mobileViewport = useMobileViewport();
+  const phoneTable = mobileViewport.isMobileViewport && !mobileViewport.isPortrait;
   const [mobileDockTab, setMobileDockTab] = useState<'hand' | 'skills' | 'master'>('hand');
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
   const systemReduceMotion = useSystemReducedMotion();
@@ -791,15 +793,26 @@ function V3SessionTableInner({
   // routeTableActions has already checked the controller, live decision and
   // command identity. Optional X-cost editors are not execution windows.
   const currentWindow = routed?.owners.windows[0];
+  const myPriority = !!projection.viewer.playerId && projection.viewer.playerId === projection.match?.priorityPlayerId;
+  const [dockFolded, setDockFolded] = useState(false);
   const initialScope=useRef(visualScope);
   const panelScope = JSON.stringify([visualScope, f06cResetNonce]);
   const focusKey = currentWindow && JSON.stringify([panelScope, currentWindow.kind, currentWindow.id]);
+  // A fresh decision needs its own controls even during another seat's turn.
+  React.useLayoutEffect(() => {
+    if (phoneTable) setDockFolded(!myPriority && !focusKey);
+  }, [phoneTable, myPriority, focusKey, panelScope]);
   const { state: consoleState, executing, rightCollapsed, docked, rightTab, setRightTab, setRightCollapsed } =
     useOperationPanel(panelScope, focusKey, receipt?.scope === visualScope && receipt.feedback, rightPanel);
 
   React.useLayoutEffect(() => {
     setTableNotice(null);
   }, [visualScope]);
+  // The operation panel can collapse itself when the last decision resolves.
+  React.useLayoutEffect(() => {
+    if (phoneTable && rightCollapsed) setMobileDrawerOpen(false);
+  }, [phoneTable, rightCollapsed]);
+
   const prevFocusKeyRef = useRef(focusKey);
   const autoOpenedMobileDrawerRef = useRef(false);
   const lastAutoOpenedFocusKeyRef = useRef<string | undefined>(undefined);
@@ -2472,6 +2485,26 @@ function V3SessionTableInner({
     return () => mobileViewport.registerPortraitActionable(false);
   }, [hasPortraitActionableWindow, mobileViewport.registerPortraitActionable]);
 
+  const dockDecision = phoneTable && !mobileDrawerOpen && !isSpectator && owners.windows.length > 0;
+  const decisionView = f06aPendingModel && (
+              <V3PendingDecisionBar
+                model={f06aPendingModel}
+                showSource={!fixture.activeChain?.nodes.length}
+                onInspectCard={(card) => setInspectedCard(card)}
+                onFocusPanel={openDecision}
+              />
+            );
+  const chainView = <TableChain viewerPlayerId={viewer} key={'resolution-chain:' + panelScope}
+              chain={fixture.activeChain} cards={vm.cardsById}
+              records={[]}
+              windowInfo={primaryTargetWindow ?? responseWindow}
+              source={responseSourceCardId ? vm.cardsById.get(responseSourceCardId) : f06aPendingModel?.sourceCard}
+              waiting={projection.status === 'ended' ? undefined : projection.match?.view.waitingLabel}
+              response={Boolean(responseWindow)}
+              decisionRibbon={Boolean(f06aPendingModel)}
+              selected={primaryTargetWindow ? selectedTargetsByWindow[primaryTargetWindow.id] ?? [] : []}
+              speed={reduceMotion ? 0 : vfxSpeed} inspect={setInspectedCard} />;
+
   return (
     <div
       className="v3-table-root"
@@ -2483,6 +2516,11 @@ function V3SessionTableInner({
       data-prototype-version="f04-live-runtime"
       data-round={vm.round}
       data-phase={vm.phase}
+      data-phone-table={phoneTable || undefined}
+      data-phone-dock={phoneTable && !mobileDrawerOpen
+        ? dockFolded && !dockDecision && !stagedCards.length ? 'folded'
+          : mobileDockTab === 'skills' && !dockDecision ? 'large' : 'normal'
+        : undefined}
       data-mobile-native-layout={mobileViewport.isMobileViewport ? 'true' : undefined}
       data-mobile-dock-tab={mobileViewport.isMobileViewport ? mobileDockTab : undefined}
       data-mobile-drawer={mobileViewport.isMobileViewport ? (mobileDrawerOpen ? 'open' : 'closed') : undefined}
@@ -2770,8 +2808,16 @@ function V3SessionTableInner({
               >
                 <div className="v3-opp-capsule__avatar-wrap">
                   {p.masterImageUrl && (publicMaster ?
-                    <button type="button" className="v3-opp-capsule__avatar-inspect" tabIndex={-1}
-                      aria-label={`查看御主头像：${p.masterName}`} onClick={() => setInspectedCard(publicMaster)}>
+                    <button type="button" className="v3-opp-capsule__avatar-inspect" tabIndex={phoneTable ? 0 : -1}
+                      aria-label={!phoneTable ? `查看御主头像：${p.masterName}` : hasSeatTargetGroup
+                        ? `筛选第${p.seat}席${p.masterName}的可选目标`
+                        : `查看第${p.seat}席${p.masterName}的公开信息`}
+                      aria-pressed={phoneTable && hasSeatTargetGroup ? isSeatTargetGroupActive : undefined}
+                      onClick={() => {
+                        if (!phoneTable) setInspectedCard(publicMaster);
+                        else if (hasSeatTargetGroup) setActiveTargetGroupKey(prev => prev === seatGroupKey ? null : seatGroupKey);
+                        else setIntelSeatPlayerId(p.id);
+                      }}>
                       <FdImage src={p.masterImageUrl} alt="" className="v3-opp-capsule__avatar" />
                     </button> :
                     <FdImage src={p.masterImageUrl} alt={p.masterName} className="v3-opp-capsule__avatar" />
@@ -2809,7 +2855,7 @@ function V3SessionTableInner({
                       title={p.pseudoVp && p.pseudoVp > 0 ? pseudoVpHint : '战果'}
                     >
                       <span className="sq-score-label">战果 </span>
-                      {p.pseudoVp ? <VpCrestSvg/> : null}
+                      {phoneTable || p.pseudoVp ? <VpCrestSvg/> : null}
                       <V3PresentedResourceNumber value={p.vp} cue={presentedResourceCues(playedEffects,p.id).VP} />
                       <PseudoVp value={p.pseudoVp}/>
                     </span>
@@ -2993,14 +3039,7 @@ function V3SessionTableInner({
             </div>
           )}
           <div className="v3-stage-messages">
-            {f06aPendingModel && (
-              <V3PendingDecisionBar
-                model={f06aPendingModel}
-                showSource={!fixture.activeChain?.nodes.length}
-                onInspectCard={(card) => setInspectedCard(card)}
-                onFocusPanel={openDecision}
-              />
-            )}
+            {!dockDecision && decisionView}
             <V3GlobalResidualStrip
               cards={partitionedResiduals.globalResiduals}
               availableActions={owners.residual}
@@ -3009,16 +3048,7 @@ function V3SessionTableInner({
               onExecuteAction={(action) => dispatchCommand(action)}
             />
             <TableOutcomes viewerPlayerId={viewer} outcomes={outcomes} cards={vm.cardsById} players={playerLabelById} locations={locationLabelById} />
-            <TableChain viewerPlayerId={viewer} key={'resolution-chain:' + panelScope}
-              chain={fixture.activeChain} cards={vm.cardsById}
-              records={[]}
-              windowInfo={primaryTargetWindow ?? responseWindow}
-              source={responseSourceCardId ? vm.cardsById.get(responseSourceCardId) : f06aPendingModel?.sourceCard}
-              waiting={projection.status === 'ended' ? undefined : projection.match?.view.waitingLabel}
-              response={Boolean(responseWindow)}
-              decisionRibbon={Boolean(f06aPendingModel)}
-              selected={primaryTargetWindow ? selectedTargetsByWindow[primaryTargetWindow.id] ?? [] : []}
-              speed={reduceMotion ? 0 : vfxSpeed} inspect={setInspectedCard} />
+            {!dockDecision && chainView}
           </div>
         </div>
         <TableEffectCues viewerPlayerId={viewer} key={'effect-cues:' + panelScope} outcomes={playedSources.filter(isTerminal)} cards={vm.cardsById} speed={reduceMotion ? 0 : vfxSpeed} />
@@ -3253,7 +3283,7 @@ function V3SessionTableInner({
                             </div>
                             <div className="v3-event-banner__info">
                               <span className="v3-event-banner__name">{displayName}</span>
-                              <span className="v3-event-banner__vp">{displayVp}</span>
+                              <span className="v3-event-banner__vp">{phoneTable ? displayVp?.replace(/^事件奖池 /, '') : displayVp}</span>
                               {!hiddenBanner && ev.card.colorTokenAttribute && (
                                 <span
                                   className="v3-color-token-badge"
@@ -3702,6 +3732,28 @@ function V3SessionTableInner({
 
           return (
             <>
+              {phoneTable && !mobileDrawerOpen && !dockDecision && !stagedCards.length && (
+                <button type="button" className="mt-handle" aria-expanded={!dockFolded}
+                  onClick={() => setDockFolded(!dockFolded)}>
+                  {dockFolded ? '⌃ 展开' : '⌄ 收起'}
+                </button>
+              )}
+              {phoneTable && !mobileDrawerOpen && <MobileTableDock
+                avatar={selfPlayer.masterImageUrl} name={selfPlayer.masterName}
+                onProfile={() => setIntelSeatPlayerId(selfPlayer.id)}
+                score={<>{selfPlayer.vp}<PseudoVp value={selfPlayer.pseudoVp}/></>}
+                mana={hasPublicUnlimitedMana(selfPlayer.tokens) ? <PublicUnlimitedMana /> : <>魔力 {selfPlayer.mana}/{selfPlayer.manaCap ?? 12}</>}
+                manaValue={selfPlayer.mana}
+                manaCap={hasPublicUnlimitedMana(selfPlayer.tokens) ? undefined : selfPlayer.manaCap ?? 12}
+                seals={selfPlayer.commandSpells}
+                cards={stagedCards} entries={fixture.self.stagedAttackEntries} additional={additionalCount}
+                inspect={setInspectedCard} dispatch={dispatchCommand}
+                cancel={cancelStagedAction} undo={undoLastAction} confirm={confirmStagedAction}
+                skip={skipMoveAction} pass={emptyRegularPlayAction}
+                endTurn={triggerEndTurnWithGuard} endLabel={showMobileQuickEndTurn ? statusHint ?? vm.endDecisionLabel : undefined}
+                busy={isSubmitting} pending={hasPendingDecisionOrResponse} spectator={isSpectator}
+                decision={<>{chainView}{decisionView}</>}
+              />}
               {mobileViewport.isMobileViewport && (
                 <div
                   className="fd-mobile-dock-tabs"
@@ -3717,10 +3769,12 @@ function V3SessionTableInner({
                     data-testid="mobile-tab-hand"
                     onClick={() => {
                       setMobileDockTab('hand');
+                      setDockFolded(false);
                       setMobileDrawerOpen(false);
                       if (!executing) setRightCollapsed(true);
                     }}
                   >
+                    {phoneTable && <MobileDockIcon tab="hand" />}
                     手牌 ({handIds.length})
                   </button>
                   <button
@@ -3731,10 +3785,12 @@ function V3SessionTableInner({
                     data-testid="mobile-tab-skills"
                     onClick={() => {
                       setMobileDockTab('skills');
+                      setDockFolded(false);
                       setMobileDrawerOpen(false);
                       if (!executing) setRightCollapsed(true);
                     }}
                   >
+                    {phoneTable && <MobileDockIcon tab="skills" art={isSpectator ? undefined : physicalSkillCards.find(card => !isHiddenSecretCard(card) && card.imageUrl)?.imageUrl} />}
                     技能 ({physicalSkillCards.length + resolvedMasterSkills.length})
                   </button>
                   <button
@@ -3745,11 +3801,13 @@ function V3SessionTableInner({
                     data-testid="mobile-tab-master"
                     onClick={() => {
                       setMobileDockTab('master');
+                      setDockFolded(false);
                       setMobileDrawerOpen(false);
                       if (!executing) setRightCollapsed(true);
                     }}
                   >
-                    御主{stagedCards.length > 0 ? ` · 暂存${stagedCards.length}` : ''}
+                    {phoneTable && <MobileDockIcon tab="master" />}
+                    御主{!phoneTable && stagedCards.length > 0 ? ` · 暂存${stagedCards.length}` : ''}
                   </button>
                   <button
                     type="button"
@@ -3769,9 +3827,10 @@ function V3SessionTableInner({
                       }
                     }}
                   >
+                    {phoneTable && <MobileDockIcon tab="log" />}
                     操作/战报{owners.windows.length > 0 ? ` (${owners.windows.length})` : ''}
                   </button>
-                  {mobileQuickPhaseAction && (
+                  {!phoneTable && mobileQuickPhaseAction && (
                     <button
                       type="button"
                       className="fd-mobile-dock-tab is-quick-action"
@@ -3782,7 +3841,7 @@ function V3SessionTableInner({
                       {mobileQuickPhaseAction.label}
                     </button>
                   )}
-                  {showMobileQuickEndTurn && (
+                  {!phoneTable && showMobileQuickEndTurn && (
                     <button
                       type="button"
                       className="fd-mobile-dock-tab is-quick-action"
@@ -3831,7 +3890,7 @@ function V3SessionTableInner({
                 onInspectCard={setInspectedCard}
               />
 
-              <V3StagingActionColumn
+              {!phoneTable && <V3StagingActionColumn
                 stagedCards={stagedCards}
                 stagedEntries={fixture.self.stagedAttackEntries}
                 ordinaryCount={ordinaryStagedCount}
@@ -3879,7 +3938,7 @@ function V3SessionTableInner({
                 onDispatch={dispatchCommand}
                 onEndTurn={triggerEndTurnWithGuard}
                 onFocusPhasePanel={openDecision}
-              />
+              />}
 
               <div className="v3-f05d-col v3-f05d-central-col" data-f05d-col="central">
                 <V3PlayerStatusRail
@@ -4036,7 +4095,8 @@ function V3SessionTableInner({
                                             dispatchCommand(choice);
                                           }}
                                         >
-                                          {playChoiceLabel(choice)}
+                                          {phoneTable && choice.backendCommand?.type === 'stage_attack_card'
+                                            ? playChoiceLabel(choice).replace('暂存', '加入攻击') : playChoiceLabel(choice)}
                                         </button>
                                       ))}
                                       <button
@@ -4519,6 +4579,7 @@ function V3SessionTableInner({
       {intelSeatPlayerId && (() => {
         const intelPlayer = fixture.players.find((p) => p.id === intelSeatPlayerId);
         if (!intelPlayer) return null;
+        const master = intelPlayer.publicMasterCardId ? vm.cardsById.get(intelPlayer.publicMasterCardId) : undefined;
         const attackSet = new Set(intelPlayer.attackAreaCardIds ?? []);
         const attackCards = intelPlayer.attackAreaCardIds ?? [];
         const otherPublicCards = (intelPlayer.publicRevealedCardIds ?? [])
@@ -4579,6 +4640,20 @@ function V3SessionTableInner({
                   <h3 style={{ margin: '4px 0 0', color: '#fff8e7' }}>
                     {intelPlayer.masterName} · {canSeeServantName ? intelPlayer.servantName : '从者真名未公开'}
                   </h3>
+                  {phoneTable && <div className="mt-intel">
+                    <span>令咒 {intelPlayer.commandSpells}</span>
+                    <span>手牌 {intelPlayer.handCount ?? (intelPlayer.isSelf ? handIds.length : '—')}</span>
+                    <span>牌库 {intelPlayer.deckCount ?? (intelPlayer.isSelf ? fixture.self.deck?.remaining ?? '—' : '—')}</span>
+                    {intelPlayer.eliminated && <span>已淘汰</span>}
+                    {intelPlayer.effectDefeated && <span>本回合败北</span>}
+                    {master?.cardRole === 'public_state' && master.cardType === '御主主卡' && master.visibility === '公开'
+                      && !isHiddenSecretCard(master) && <button type="button" onClick={()=>setInspectedCard(master)}>检视御主</button>}
+                    <V3SeatPublicTokenStrip rawTokens={intelPlayer.tokens} playerLabel={intelPlayer.masterName}
+                      ownerPlayerId={intelPlayer.id} maxVisible={6} />
+                    {!intelPlayer.isSelf && <V3Zone1OpponentResiduals
+                      cards={partitionedResiduals.zone1ByPlayerId.get(intelPlayer.id) ?? []}
+                      playerLabel={intelPlayer.masterName} onInspect={setInspectedCard} maxVisible={6}/>}
+                  </div>}
                   {canSeeServantName && formatServantTraitsZh(intelPlayer.servantClass, intelPlayer.servantGender) && (
                     <div style={{ marginTop: 4, fontSize: 12, color: '#fbbf24' }}>
                       职阶/形态：{formatServantTraitsZh(intelPlayer.servantClass, intelPlayer.servantGender)}
@@ -5194,9 +5269,7 @@ function V3SessionTableInner({
             chooseDisabled,
             showWindowBar,
           } = mobileWindowState;
-          const showStagedBar = !showWindowBar && Boolean(stagedCards.length > 0 && (confirmStagedAction || cancelStagedAction));
-          const showUndoBar = !showWindowBar && !showStagedBar && Boolean(undoLastAction);
-          if (!showWindowBar && !showStagedBar && !showUndoBar) return null;
+          if (!showWindowBar) return null;
 
           const safeWindowTitle = activeWin
             ? interactionTitle(
@@ -5209,19 +5282,15 @@ function V3SessionTableInner({
           return (
             <MobileOverlayPortal>
               <div
-                className="fd-mobile-action-bar"
+                className="fd-mobile-action-bar mt-window"
                 data-testid="mobile-overlay-action-bar"
                 role="region"
                 aria-label="移动端快捷操作栏"
               >
                 <span className="fd-mobile-action-bar__summary">
-                  {showWindowBar
-                    ? chooseAction
+                  {chooseAction
                       ? `${safeWindowTitle} · 已选 ${selectedIds.length}/${maxTargets === Infinity ? minTargets : maxTargets}`
-                      : safeWindowTitle
-                    : showStagedBar
-                      ? `已暂存 ${stagedCards.length} 张攻击`
-                      : `可撤回：${undoLastAction!.label}`}
+                      : safeWindowTitle}
                 </span>
                 <div className="fd-mobile-action-bar__buttons">
                   {showWindowBar && undoLastAction && (
@@ -5314,39 +5383,6 @@ function V3SessionTableInner({
                         }).label}
                       </button>
                     ))}
-                  {showStagedBar && cancelStagedAction && (
-                    <button
-                      type="button"
-                      className="fd-mobile-action-btn is-undo"
-                      data-testid="mobile-action-cancel-staged"
-                      disabled={isSubmitting}
-                      onClick={() => dispatchCommand(cancelStagedAction)}
-                    >
-                      ↩ 撤回暂存
-                    </button>
-                  )}
-                  {showStagedBar && confirmStagedAction && (
-                    <button
-                      type="button"
-                      className="fd-mobile-action-btn is-primary"
-                      data-testid="mobile-action-confirm-staged"
-                      disabled={isSubmitting}
-                      onClick={() => dispatchCommand(confirmStagedAction)}
-                    >
-                      确认打出
-                    </button>
-                  )}
-                  {showUndoBar && undoLastAction && (
-                    <button
-                      type="button"
-                      className="fd-mobile-action-btn is-undo"
-                      data-testid="mobile-action-undo-step"
-                      disabled={isSubmitting}
-                      onClick={() => dispatchCommand(undoLastAction)}
-                    >
-                      ↩ {undoLastAction.label}
-                    </button>
-                  )}
                 </div>
               </div>
             </MobileOverlayPortal>
