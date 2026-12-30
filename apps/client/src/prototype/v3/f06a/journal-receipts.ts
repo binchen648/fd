@@ -73,6 +73,13 @@ export function automaticLocationAwards(log: MatchSessionLogEntry, place: string
 }
 
 /** Automatic settlements carry only the viewer-authorized projection of committed facts. */
+const specialLabels=new Map([
+    ['basic.preparation.win_bonus','远隔操作'],
+    ['event.witch_on_the_holy_night.sleep_not_laugh.individual_event_vp','事件个体加分'],
+    ['event.midsummer.vast_ocean.sole_winner_bonus','广阔海洋独胜加分'],
+    ['nitocris.egyptian_magic','埋葬事件扣分'],
+  ]);
+
 export function automaticJournalRows(log: MatchSessionLogEntry, ctx: JournalContext): Row[] {
   const ids = new Set<string>();
   return list(log.payload?.automaticFacts).flatMap((item): Row[] => {
@@ -104,6 +111,11 @@ export function automaticJournalRows(log: MatchSessionLogEntry, ctx: JournalCont
         const fallbackSource = sourceTitle ? '' : fallbackAutomaticResourceSource(source, owner);
         const resourceTitle = title || (fallbackSource ? `${fallbackSource} · ` : '');
         row = {...identity,type:'automatic_resource',category:'resource',message:resourceTitle+label+' '+amount(delta),silent,
+          ...(resource==='vp'||resource==='mana' ? {
+            resourceChange:{resource,before,after,label:sourceTitle||specialLabels.get(String(source.id))||fallbackSource||label,
+              scoreId:source.kind==='score'&&typeof source.id==='string'?source.id:undefined},
+            locationId:source.kind==='location'&&typeof source.id==='string'&&ctx.locationLabelById?.has(source.id)?source.id:undefined,
+          }:{}),
           ...(f.stage==='scoring' && source.kind==='score' && resource==='vp' ? {award:delta,abilityLabel:sourceTitle||undefined} : {})};
       }
     } else if (change.kind === 'sion_experience') {
@@ -296,11 +308,14 @@ export function journalRows(log: MatchSessionLogEntry, ctx: JournalContext): Row
       const targets = players(list(f.players));
       const affectedCards = [...new Set(list(f.cards))].flatMap(id=>publicFace(ctx,id) ?? []);
       const locations = places(list(f.locations));
+      const abilityChanges:NonNullable<Row['abilityChanges']>=[];
       const lines = list(f.deltas).flatMap(d=>{
         if (!d || typeof d !== 'object') return [];
         const {player,amount:n,resource}=d as Record<string,unknown>;
         const who = players([player])[0];
         const label = resource === 'mana' ? '魔力' : resource==='command_seals' ? '令咒' : resource==='terrain' ? '地利' : resource==='power' ? '合计威力' : resource==='vp' ? '战果' : resource === undefined ? '技能战果' : undefined;
+        if(who && (resource==='mana'||resource==='vp') && typeof n==='number' && Number.isSafeInteger(n) && n!==0)
+          abilityChanges.push({player:who.id,resource,amount:n,label:name||'能力'});
         return who && label && typeof n==='number' && Number.isSafeInteger(n) && n!==0 ? [who.label+' '+label+' '+amount(n)] : [];
       });
 
@@ -327,6 +342,7 @@ export function journalRows(log: MatchSessionLogEntry, ctx: JournalContext): Row
       const details = [...targets,...locations].map(x=>x.label).concat(affectedCards.map(c=>'《'+c.name+'》'));
       const message = [verb+name+number, details.length ? '涉及 '+details.join('、') : '', f.outcome==='no_change' && lines.length ? '' : result,...lines].filter(Boolean).join(' · ');
       return [{...identity, message, sourceCard, targets, locations, affectedCards,
+        ...(abilityChanges.length?{abilityChanges}:{}),
         presentationOnly:kind==='activation' && !f.outcome && !lines.length && !targets.length && !affectedCards.length,
         participantIds:players([...(owner&&(frozenName||sourceCard)?[owner.id]:[]),...list(f.affectedPlayerIds)]).map(p=>p.id),
         settledNodes:list(f.nodes).filter((v):v is string=>typeof v==='string'),
@@ -371,12 +387,7 @@ export function journalAwards(log:MatchSessionLogEntry) {
     const entry = win as Record<string, unknown>;
     add(entry.playerId,'win',entry.amount);
   }
-  const specialLabels=new Map([
-    ['basic.preparation.win_bonus','远隔操作'],
-    ['event.witch_on_the_holy_night.sleep_not_laugh.individual_event_vp','事件个体加分'],
-    ['event.midsummer.vast_ocean.sole_winner_bonus','广阔海洋独胜加分'],
-    ['nitocris.egyptian_magic','埋葬事件扣分'],
-  ]);
+
   function specials(raw:unknown, isRecon:boolean) {
     if (typeof raw!=='object' || !raw) return;
     const {playerId,reasons}=raw as Record<string,unknown>;
@@ -434,15 +445,17 @@ export function journalBattle(log:MatchSessionLogEntry,labels:{players:JournalCo
   const winning=winners.length && winners.length===rawWinners.length ? winners.map(w=>w.label).join('、')+
     (winners.length>1?' 共同获胜':' 获胜') : undefined;
   const participantIds: string[] = [];
+  const comparisons:{player:string;value:string}[]=[];
   const powers=(Array.isArray(p.participantBreakdowns)?p.participantBreakdowns:[]).flatMap(part=>{
     const actor=labels.players.get(part?.playerId);
     if(!actor||!Number.isFinite(part.effectivePower))return [];
     participantIds.push(part.playerId);
     const parts=Number.isFinite(part.basePower)&&Number.isFinite(part.totalModifier)&&part.totalModifier!==0
       ? part.basePower+(part.totalModifier>0?' +':' ')+part.totalModifier+' → ' : '';
+    comparisons.push({player:part.playerId,value:parts+part.effectivePower});
     return [actor+' '+parts+part.effectivePower];
   });
-  return {place,winners,winning,participantIds,powers:powers.join('　/　')};
+  return {place,winners,winning,participantIds,comparisons,powers:powers.join('　/　')};
 }
 
 export function journalAwardRows(log:MatchSessionLogEntry, labels:{players:JournalContext['playerLabelById'];locations:JournalContext['locationLabelById']}) {

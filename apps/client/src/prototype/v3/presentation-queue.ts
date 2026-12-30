@@ -73,6 +73,7 @@ export function composePresentation(beats: readonly Beat[], effects: readonly Pr
     const prior=rows[rows.length-1];
     if(prior && beat.receiptId && prior.receiptId===beat.receiptId && ordinary(prior) && ordinary(beat)){
       rows[rows.length-1]={...prior,text:[prior.text,beat.text].filter(Boolean).join(' · '),
+        flows:[...(prior.flows??[]),...(beat.flows??[])],
         mergeable:prior.mergeable===true&&beat.mergeable===true,
         sourceCardIds:[...new Set([...(prior.sourceCardIds??[]),prior.sourceCardId,beat.sourceCardId].flatMap(id=>id?[id]:[]))],
         nodes:[...new Set([...(prior.nodes??[]),...(beat.nodes??[])])],
@@ -83,6 +84,21 @@ export function composePresentation(beats: readonly Beat[], effects: readonly Pr
   const standaloneBySource=new Map<string,PresentationBeat>();
   for (const effect of effects){
     const visual=effect.source;
+    const e=effect.event;
+    // A snapshot diff is decorative. Only replace it with a complete receipt trail.
+    if(!visual && !effect.receiptId && e?.kind==='resource_delta' && e.resource!=='POWER'
+      && e.eventId.includes(':'+e.resource.toLowerCase()+'-diff:')){
+      const trail=beats.flatMap(b=>b.flows??[]).filter(f=>f.player===e.playerId && f.resource===e.resource.toLowerCase());
+      // Ability receipts have signed deltas only. Reconcile the entire frame
+      // against both snapshot endpoints, never pair individual effects by amount.
+      let balance=e.prevValue;
+      const covered=trail.every(f=>{
+        if(f.before!==undefined && f.before!==balance)return false;
+        balance+=f.amount;
+        return f.after===undefined || f.after===balance;
+      });
+      if(trail.length && covered && balance===e.nextValue)continue;
+    }
     const matches=rows.filter(b=>{
       if(effect.receiptId)return b.receiptId===effect.receiptId;
       if(visual && b.visualSeq===visual.seq)return true;
@@ -92,6 +108,10 @@ export function composePresentation(beats: readonly Beat[], effects: readonly Pr
       return visual?.kind==='card_played' && !!visual.cardInstanceId && (b.sourceCardIds?.includes(visual.cardInstanceId)||b.sourceCardId===visual.cardInstanceId) &&
         b.player===visual.actorPlayerId && b.title==='出牌';
     });
+    if(effect.reward && matches.length>1){
+      const payout=matches.find(b=>b.kind==='award'&&b.place===effect.reward?.place);
+      if(payout){payout.effects=[...payout.effects,effect];continue;}
+    }
     if(matches.length===1){
       const match=matches[0]!;
       match.effects=[...match.effects,effect];
