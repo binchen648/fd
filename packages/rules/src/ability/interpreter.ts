@@ -11310,9 +11310,12 @@ function settleCivilizationRuins(s: GameState,event: AbilityEvent): void {
       event.battlePhaseResolutionId!==phaseId || r.pendingBattleTerminalEvent?.id!==event.id) return;
   for (const receipt of doEventsOfType(r.events, 'altera_orbital_strike_entered').filter(e=>e.type==='altera_orbital_strike_entered' && e.details?.round===String(s.round.roundNumber))) {
     const physical=s.cards.find(c=>c.instanceId===receipt.cardInstanceId && c.definitionId===ALTERA_TEAR);
-    const location=r.pendingBattleTerminalEvent.battleOutcomes?.find(row=>row.battlefieldId===receipt.details?.locationId &&
-      row.participantPlayerIds?.includes(receipt.playerId!))?.battlefieldId as GameState['eventPlacements'][number]['locationId']|undefined;
-    if (!physical || physical.zone==='removed_from_game' || !location ||
+    // A merged battlefield has one terminal result, but the orbital receipt
+    // and its replacement event belong to the actual physical battlefield.
+    const location=getEnabledLocations(s.map,s.locationConfig).find(l=>l.id===receipt.details?.locationId && isBattlefield(s,l.id))?.id;
+    const joinedOutcome=location && r.pendingBattleTerminalEvent.battleOutcomes?.some(row=>
+      row.battlefieldId===groupLocation(s,location) && row.participantPlayerIds?.includes(receipt.playerId!));
+    if (!physical || physical.zone==='removed_from_game' || !location || !joinedOutcome ||
         !isAlteraTearCard(r.pack.cards[physical.definitionId]) || physical.ownerPlayerId!==receipt.playerId) continue;
     moveCard(s,physical.instanceId,'removed_from_game');
     markCivilizationRuinBattlefield(s,location);
