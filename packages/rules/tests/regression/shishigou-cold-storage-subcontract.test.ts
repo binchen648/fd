@@ -10,22 +10,24 @@ function archive() {return {schemaVersion:'fd-card-authoring-v1',archiveType:'ma
   id:COLD_SOURCE,name:'尸体冷藏',cardType:'master_skill',owner:{id:COLD_MASTER,type:'master'},cardFace:{typeLabel:'御主能力',attributes:[]},playTiming:{mode:'ability_only'},playRequirements:[],abilities:[{
     id:COLD_STORE,kind:'phase_action',printedClause:'战斗阶段：若你位于魔术工房，将一张你控制的暗置攻击移除游戏（不展示）。',activation:{phase:'combat',opens:'controller_combat_action_window',requiresSourceState:'active'},conditions:[],targets:[],effects:[{type:COLD_EFFECT}],cost:[],ruleModifiers:[],creates:[],lifecycle:{},responseWindow:{},limit:{},visibility:{},execution:{mode:'automatic',allowedOperations:[]}
   }]}]};}
-function setup() {
- const m=createMatchSession({...auth,seed:17,humanPlayerIds:humans,startingMasterIds:referenceSevenMasters,startingServantIds:referenceSevenServants,preserveRosterOrder:true,randomizeInitialSeats:false,offlineReplaySnapshots:'none'});
+function setup(actualPlay=false) {
+ const m=createMatchSession({...auth,seed:actualPlay?20261201:17,humanPlayerIds:humans,startingMasterIds:referenceSevenMasters,startingServantIds:actualPlay?["servant.muramasa","servant.xiangyu","servant.hokusai","servant.artoriac","servant.drake","servant.achilles","servant.tomoe"]:referenceSevenServants,preserveRosterOrder:true,randomizeInitialSeats:false,offlineReplaySnapshots:'none'});
  finishOpening(m);
  const s=m.state,canonical=s.abilityRuntime!.pack,loaded=rules.loadAuthoringJson(archive());expect(loaded.report).toEqual([]);
  // Trusted test-only source, never added to the formal roster. The bounded
  // attack-area setup represents two already declared physical dark attacks.
  s.players[0]!.masterCardId=COLD_MASTER;
  s.cards=s.cards.filter(c=>c.ownerPlayerId!=='p1'||c.zone!=='skill');
- s.cards.push({instanceId:sourceId,definitionId:COLD_SOURCE,ownerPlayerId:'p1',controllerPlayerId:'p1',zone:'skill',visibility:{scope:'public'}},
+ s.cards.push({instanceId:sourceId,definitionId:COLD_SOURCE,ownerPlayerId:'p1',controllerPlayerId:'p1',zone:'skill',visibility:{scope:'public'}});
+ if(!actualPlay)s.cards.push(
   {instanceId:secret,definitionId:'card.cardb4',ownerPlayerId:'p2',controllerPlayerId:'p1',zone:'attack_area',visibility:{scope:'owner_only',ownerPlayerId:'p2'}},
   {instanceId:other,definitionId:'card.cardq1',ownerPlayerId:'p1',controllerPlayerId:'p2',zone:'attack_area',visibility:{scope:'owner_only',ownerPlayerId:'p1'}});
  delete s.abilityRuntime;
  rules.initializeAbilityRuntime(s,{...canonical,cards:{...canonical.cards,...loaded.cards,[COLD_SOURCE]:{...loaded.cards[COLD_SOURCE]!,ownerId:COLD_MASTER,initialZone:'skill',playKind:'activation_only',destinationZone:'field'}},characters:{...canonical.characters,[COLD_MASTER]:{id:COLD_MASTER,name:'狮子劫界离',class:'Master',kind:'master',cardIds:[COLD_SOURCE],publicInformation:{type:'master_package',initialMana:4}}}});
- s.abilityRuntime!.cardState[secret]={active:false,faceDown:true,playedRound:1};s.abilityRuntime!.cardState[other]={active:false,faceDown:true,playedRound:1};
+ if(!actualPlay){s.abilityRuntime!.cardState[secret]={active:false,faceDown:true,playedRound:1};s.abilityRuntime!.cardState[other]={active:false,faceDown:true,playedRound:1};}
  s.eventPlacements=[];s.currentSituationModifiers=[];s.round.prioritySeat=1;s.players[0]!.locationId='magic_workshop';
- advanceAbilityPhase(s,'battle',1);
+ if(!actualPlay)advanceAbilityPhase(s,'battle',1);
+ else {advanceAbilityPhase(s,'action',1);initializeActionTurns(s);s.round.prioritySeat=1;}
  return m;
 }
 it('exact authoring source and combat action exposes only a blind slot, then moves the real controlled dark card with no face',()=>{
@@ -70,4 +72,29 @@ it('rejects forged native marker and wrong phase, workshop or controller in the 
  const m=setup(),s=m.state;const offered=()=>m.getPlayerView('p1').legalActions.some(a=>a.type==='activate_ability'&&a.abilityId===COLD_STORE);
  expect(offered()).toBe(true);s.players[0]!.locationId='shinto';expect(offered()).toBe(false);s.players[0]!.locationId='magic_workshop';
  s.cards.find(c=>c.instanceId===secret)!.controllerPlayerId='p2';expect(offered()).toBe(false);
+});
+
+it('ordinary dark-play batch produces two independent blind slots; slot two moves its bound entity, not slot one',()=>{
+ const m=setup(true),s=m.state;
+ const actor=s.players.find(p=>p.id==='p1')!;actor.mana=12;
+ expect(m.dispatchPlayerAction('p1',{type:'skip_normal_move'}).ok).toBe(true);
+ const basics=s.cards.filter(c=>c.controllerPlayerId==='p1'&&c.ownerPlayerId==='p1'&&c.zone==='hand'&&s.abilityRuntime!.pack.cards[c.definitionId]?.cardType==='basic_attack');
+ expect(basics.length).toBeGreaterThanOrEqual(2);
+ const ids=basics.slice(0,2).map(c=>c.instanceId);
+ for(const id of ids){const result=m.dispatchPlayerAction('p1',{type:'stage_attack_card',cardInstanceId:id,faceDown:true});expect(result.ok,JSON.stringify(result.rejection)).toBe(true);}
+ const result=m.dispatchPlayerAction('p1',{type:'confirm_staged_attack'});expect(result.ok,JSON.stringify(result.rejection)).toBe(true);
+ for(const id of ids){expect(s.cards.find(c=>c.instanceId===id)?.zone).toBe('attack_area');expect(s.abilityRuntime!.cardState[id]).toMatchObject({active:false,faceDown:true});}
+ // The phase is advanced through the real phase engine; this is still a bounded
+ // all-human fixture, not a claim of a naturally completed complete round.
+ advanceAbilityPhase(s,'battle',1);s.round.prioritySeat=1;
+ const action=m.getPlayerView('p1').legalActions.find(a=>a.type==='activate_ability'&&a.abilityId===COLD_STORE);expect(action).toBeDefined();
+ expect(m.dispatchPlayerAction('p1',action!).ok).toBe(true);
+ const pending=s.abilityRuntime!.pendingDecision!;expect(pending.candidates).toEqual(['shishigou-cold-slot:1','shishigou-cold-slot:2']);
+ const bound=pending.context.selections.coldStorageBoundIds!;expect(new Set(bound)).toEqual(new Set(ids));
+ const currentChoice=JSON.stringify(m.getPlayerView('p1').pendingDecision);for(const id of bound)expect(currentChoice).not.toContain(id);
+ const forged=structuredClone(pending);forged.context.selections.coldStorageBoundIds=[...bound].reverse();expect(isCanonicalGenericPendingDecisionForRestore(s,forged)).toBe(false);
+ expect(m.dispatchPlayerAction('p1',{type:'choose_target',decisionId:pending.id,selectedIds:[pending.candidates[1]!]}).ok).toBe(true);
+ expect(s.cards.find(c=>c.instanceId===bound[0])?.zone).toBe('attack_area');
+ expect(s.cards.find(c=>c.instanceId===bound[1])).toMatchObject({zone:'removed_from_game',visibility:{scope:'hidden_until_trigger'}});
+ expect(validColdStorageForRestore(s)).toBe(true);
 });
