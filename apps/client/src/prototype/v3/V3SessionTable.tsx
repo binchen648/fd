@@ -106,6 +106,9 @@ import {
 } from './f05d/f05d-card-meta';
 import {
   isCardTokenTargetWindow,
+  isPriorityCounter,
+  normalizeProjectedTokens,
+  tokenValue,
   partitionResidualCards,
   resolveAuthoritativeCardManaCost,
 } from './f05b/f05b-types';
@@ -2485,6 +2488,18 @@ function V3SessionTableInner({
     return () => mobileViewport.registerPortraitActionable(false);
   }, [hasPortraitActionableWindow, mobileViewport.registerPortraitActionable]);
 
+  const ownsProfile = !isSpectator && selfPlayer.id === projection.viewer.playerId;
+  const contestSeals = ownsProfile ? projection.match?.view.contestSeals : undefined;
+  const phoneCounters: string[] = [];
+  if (phoneTable && ownsProfile) {
+    if (contestSeals) phoneCounters.push('争夺令咒 ' + contestSeals.remaining + '/' + contestSeals.max);
+    for (const token of normalizeProjectedTokens(selfPlayer.tokens) ?? []) {
+      // Burn is a stacked penalty. Keep it in the summary without promoting it above desktop effects.
+      if (isPriorityCounter(token) || token.id === 'tokiomi.burn') {
+        phoneCounters.push([token.labelZh, tokenValue(token)].filter(Boolean).join(' '));
+      }
+    }
+  }
   const dockDecision = phoneTable && !mobileDrawerOpen && !isSpectator && owners.windows.length > 0;
   const decisionView = f06aPendingModel && (
               <V3PendingDecisionBar
@@ -3745,6 +3760,7 @@ function V3SessionTableInner({
                 mana={hasPublicUnlimitedMana(selfPlayer.tokens) ? <PublicUnlimitedMana /> : <>魔力 {selfPlayer.mana}/{selfPlayer.manaCap ?? 12}</>}
                 manaValue={selfPlayer.mana}
                 manaCap={hasPublicUnlimitedMana(selfPlayer.tokens) ? undefined : selfPlayer.manaCap ?? 12}
+                counters={phoneCounters}
                 seals={selfPlayer.commandSpells}
                 cards={stagedCards} entries={fixture.self.stagedAttackEntries} additional={additionalCount}
                 inspect={setInspectedCard} dispatch={dispatchCommand}
@@ -3863,7 +3879,7 @@ function V3SessionTableInner({
                 manaUnlimited={hasPublicUnlimitedMana(selfPlayer.tokens)}
                 presentedResources={presentedResourceCues(playedEffects,selfPlayer.id)}
                 commandSpells={selfPlayer.commandSpells}
-                {...(projection.match?.view.contestSeals ? { contestSeals:projection.match.view.contestSeals } : {})}
+                {...(contestSeals ? { contestSeals } : {})}
                 vp={selfPlayer.vp}
                 pseudoVp={selfPlayer.pseudoVp}
                 discardCardIds={fixture.self.discard ?? []}

@@ -119,10 +119,15 @@ const echoPrefix = 'mark.baobhan.echo.';
 const streakId = 'mark.artoria_alt.consecutive_play';
 const counters = new Set(['xiangyu.reaction', 'muramasa.tameshigiri_power', 'ruler.seal', 'akiha.bloodlust', 'fujino.pain', 'peperoncino.india.size']);
 
-function priority({id, tone}: ProjectedPlayerToken) {
+export function isPriorityCounter({ id }: ProjectedPlayerToken) {
+  return counters.has(id) || id.startsWith('mark.') || id.startsWith('fujino.injury.');
+}
+
+function priority(token: ProjectedPlayerToken) {
+  const { id, tone } = token;
   // Keep a real public defeat visible even when counters fill a compact rail.
   if (tone === 'debuff' && (id === 'status.effect_defeat' || id === 'olga.return_silence_defeat')) return 2;
-  return Number(counters.has(id) || id.startsWith('mark.') || id.startsWith('fujino.injury.'));
+  return Number(isPriorityCounter(token));
 }
 
 const additiveSignedLabelPattern = /[+-]\d+(?:威|魔|点)?$/;
