@@ -107,6 +107,7 @@ try{
 const submitted=[[],[]];
 const observedResponseNodes=[new Set(),new Set()];
 const observedResponseSources=[new Set(),new Set()];
+const observedResponseFrames=[[],[]];
 const pages=await Promise.all(['observer-interaction','host-interaction'].map(async(clientId,i)=>{
 const p=await browser.newPage({viewport:{width:1600,height:900},
   ...(process.env.FD_TABLE_VIDEO === '1' ? {recordVideo:{dir:out,size:{width:1600,height:900}}} : {})});
@@ -120,7 +121,13 @@ p.on('websocket',ws=>{
     if(chainResponse && msg.type==='server:projection'){
       const view=msg.projection.match?.view;
       for(const node of view?.activeChain?.nodes??[]){
-        if(node.kind==='response')observedResponseNodes[i].add(node.nodeId);
+        if(node.kind==='response'){
+          observedResponseNodes[i].add(node.nodeId);
+          observedResponseFrames[i].push({revision:view.revision,node,
+            // Only the actor's own ordered WS stream establishes whether its
+            // decline/response was sent before the arriving projection.
+            commands:i===0?submitted[0].map(m=>m.command):[]});
+        }
       }
       if(view?.responseWindow)observedResponseSources[i].add(view.responseWindow.sourceCardInstanceId);
     }
@@ -360,12 +367,47 @@ async function capture(tag,revision){
      assert.deepEqual([...observedResponseSources[0]],useFirstResponse?
        ['okita-trigger-1']:['okita-trigger-1','okita-trigger-2']);
      assert.deepEqual([...observedResponseSources[1]],[]);
+     const [actorFrames,peerFrames]=observedResponseFrames;
+     const firstSeen=actorFrames.find(f=>f.node.nodeId===firstNode.nodeId);
+     assert.deepEqual(firstSeen.commands,[]);
+     if(!useFirstResponse){
+       const secondSeen=actorFrames.find(f=>f.node.nodeId===resolvedNode.nodeId);
+       assert.deepEqual(secondSeen.commands,[{type:'decline_this_window',windowId:firstSeen.node.windowId}],
+         'second offer must first materialize after submitting the actual first decline');
+     }
+     // Compare projections at the same authoritative revision, not browser
+     // arrival time. All private waits/declines must redact four fields even
+     // if a broken peer projection were to mislabel its node status.
+     const privateFields=['windowId','abilityId','actorPlayerId','sourceCardInstanceId'];
+     for(const frame of peerFrames){
+       const {node}=frame;
+       const own=actorFrames.find(f=>f.revision===frame.revision && f.node.nodeId===node.nodeId);
+       assert(own,'peer response must correspond to an actor-visible response');
+       assert.equal(node.windowId,undefined,'peer never receives a response window ID');
+       if(['waiting','declined'].includes(own.node.status)||['waiting','declined'].includes(node.status)){
+         for(const key of privateFields)assert.equal(node[key],undefined,`private response leaks ${key}`);
+       }else{
+         // A committed use of the already-public Okita card may expose the
+         // authorized response during its next choice. Do not forbid that.
+         const offered=actorFrames.find(f=>f.node.nodeId===node.nodeId);
+         assert(own.commands.some(c=>c.type==='resolve_response' && c.windowId===offered.node.windowId));
+         for(const key of privateFields)if(node[key]!==undefined)assert.equal(node[key],own.node[key]);
+       }
+     }
      const r=session.state.abilityRuntime;
      assert.equal(r.cardState['okita-chain-source'].active,false);
      assert.equal(r.responseWindows.length,0);
      assert.equal(r.pendingDecision,undefined);
      assert.equal(r.pendingCurseGuardPlayQueue,undefined);
-     assert.equal(r.attackPlayFacts.filter(f=>f.instanceId==='okita-trigger-1'||f.instanceId==='okita-trigger-2').length,2);
+     const facts=r.attackPlayFacts.filter(f=>f.instanceId==='okita-trigger-1'||f.instanceId==='okita-trigger-2');
+     assert.equal(facts.length,2);
+     for(const id of ['okita-trigger-1','okita-trigger-2']){
+       const cardFacts=facts.filter(f=>f.instanceId===id);
+       assert.equal(cardFacts.length,1,'each physical attack was formally played exactly once');
+       assert.equal(cardFacts[0].playerId,'p2');
+       assert.equal(cardFacts[0].round,session.state.round.roundNumber);
+       assert.equal(cardFacts[0].faceDown,false);
+     }
    }
    const ids=mine.terminals.map(e=>e.eventId);
    assert.equal(new Set(ids).size,ids.length);
