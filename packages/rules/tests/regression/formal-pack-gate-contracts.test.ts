@@ -1,3 +1,4 @@
+import { isNonRecursivePrintedAttackPower } from '../../src/ability/printed-attack-rank';
 import { hasNativeSkillSourceEligibility, nativeSkillAbilityFingerprint, validNativeSkillSourceEligibility } from '../../src/ability/native-skill-source-policy';
 import { LEGACY_NATIVE_SKILL_SOURCE_POLICIES } from '../../src/ability/native-skill-source-policy-legacy';
 import { loadAuthoringJson } from '../../src/ability/loader';
@@ -50,6 +51,15 @@ function matrixState(){
 }
 
 describe('Formal pack shared gate contracts (static definition/state matrix, not full playthroughs)',()=>{
+  it('admits every production printed attack power to the nonrecursive event rank without current-power dependencies',()=>{
+    const missing=Object.values(pack.cards).filter(def=>classifyCardPlay(def).playKind==='attack' &&
+      def.cardFace.basePower!==undefined && !isNonRecursivePrintedAttackPower(def.cardFace.basePower)).map(def=>def.id);
+    expect(missing,'Register safe original printed-power input shapes before adding a variable attack').toEqual([]);
+    for(const type of ['base_power_at_most','above_controller_highest_active_attack'])
+      expect(isNonRecursivePrintedAttackPower({op:'count_cards',zone:'discard',owner:'controller',constraints:[{type,value:5}]})).toBe(false);
+    expect(isNonRecursivePrintedAttackPower({formulaRef:'cardFace.basePower'})).toBe(false);
+    expect(isNonRecursivePrintedAttackPower(0)).toBe(true);
+  });
   it('counts equivalent Luck names within the same owned zone at most once per physical card',()=>{
     const violations:string[]=[];
     const isNode=(x:unknown):x is Record<string,unknown>=>!!x&&typeof x==='object'&&!Array.isArray(x);
