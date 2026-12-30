@@ -15529,6 +15529,9 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
         delete cs.facedownActionUsesInCombat;
       }
       const ms = modeState(s);
+      // The declared Vlad condition refers to the battle that was just
+      // canceled, not to a later battle played under the same round number.
+      if (ms.vladDeployments) ms.vladDeployments = vladDeployments(s).filter(row => row.round !== curRound || row.confirmed);
       if (ms.actionTurns !== undefined) initializeActionTurns(s);
       ms.terrainAssignments = {};
       const firstActiveSeat = s.players.filter(pl => pl.status === 'active').map(pl => pl.seat).sort((x, y) => x - y)[0] ?? 1;
@@ -24759,19 +24762,21 @@ export function takeDueVladDeployment(s: GameState): { playerId: string; locatio
   }
 }
 function confirmVladDeployments(s: GameState, event: AbilityEvent): void {
-  if (event.type !== 'after_battle_result_determined' || event.id !== event.resultId || !event.resultId ||
-      event.battlePhaseResolutionId !== 'battle-phase:' + s.round.roundNumber || event.locationId !== event.battlefieldId) return;
-  const result = runtime(s).trustedBattleResultSnapshots?.[event.resultId];
-  if (!result || result.battlefieldId !== event.battlefieldId || !s.battleResults.some(battle =>
-    battle.battlefieldId === result.battlefieldId && battle.winnerPlayerIds.length === result.winners.length &&
-    battle.winnerPlayerIds.every(id => result.winners.includes(id)))) return;
-  for (const row of vladDeployments(s)) {
-    if (row.round === s.round.roundNumber && row.locationId === result.battlefieldId && result.winners.includes(row.playerId)) row.confirmed = true;
+  const rows = vladDeployments(s);
+  if (!rows.length || event.type !== 'after_battle_result_determined' || event.locationId !== event.battlefieldId) return;
+  // Scoring retires the transient battleResults array before this callback.
+  const result = verifiedQueuedBattleResult(s, event);
+  if (!result) return;
+  for (const row of rows) {
+    // Confirm by the committed battle group, preserving the physical declaration
+    // location for next round's ordinary deployment and terrain restrictions.
+    if (!row.confirmed && row.round === s.round.roundNumber &&
+        groupLocation(s, row.locationId) === result.battlefieldId && result.winnerIds.includes(row.playerId)) row.confirmed = true;
   }
 }
 
 /** Consume the current post-scoring queue head, never a result claimed just by the incoming event. */
-function verifiedSealBattle(s: GameState, event: AbilityEvent): { battleId: string; battlefieldId: string; resultId: string; winnerIds: string[] } | undefined {
+function verifiedQueuedBattleResult(s: GameState, event: AbilityEvent): { battleId: string; battlefieldId: string; resultId: string; winnerIds: string[] } | undefined {
   const r = runtime(s);
   const phaseId = 'battle-phase:' + s.round.roundNumber;
   const terminal = r.pendingBattleTerminalEvent, head = r.pendingPostBattleEvents?.[0];
@@ -26221,7 +26226,7 @@ function processEventWithinDispatch(s: GameState, event: AbilityEvent, openingUp
     const entries = readMasterDirectives(s);
     const hasPendingQueue = Boolean(r.pendingBattleTerminalEvent || r.pendingPostBattleEvents?.length);
     const verified = entries.some(entry => entry.directive === EACH_VERIFIED_WIN_SEAL && entry.round === s.round.roundNumber)
-      ? (hasPendingQueue ? verifiedSealBattle(s, event) : undefined) : undefined;
+      ? (hasPendingQueue ? verifiedQueuedBattleResult(s, event) : undefined) : undefined;
     // Native results use <battleId>:result. Older direct deliveries can omit battleId.
     // Keep their identity compatible with already-recorded native battle IDs; other result IDs stay opaque.
     const directResultKey = !hasPendingQueue && !event.battleId && typeof event.resultId === 'string'
