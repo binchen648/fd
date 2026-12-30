@@ -4,6 +4,7 @@ import { SHUTEN_DECK_EFFECT, isShutenDeckFraction } from './shuten-deck-fraction
 export { SHUTEN_DECK_EFFECT, SHUTEN_SOURCE, isShutenDeckFraction } from './shuten-deck-fraction-contract';
 import { TWELVE_LABORS_EFFECT, isTwelveLaborsCandidate, isTwelveLaborsAbility } from './twelve-labors';
 import {acceptsRocheAscension,containsRocheAscensionNode,ROCHE_ASCENSION_EFFECT} from './roche-ascension-contract';
+import { EMIYA_RHO_AIAS_ABILITY, EMIYA_RHO_AIAS_MODIFIER_ID, EMIYA_UBW_BUILD_EFFECT, isExactEmiyaRhoAiasRoute } from './emiya-ubw';
 import { EVENT_POOL_LOSS_EFFECT, containsEventPoolLossNode, isEventPoolLossAbility } from './event-pool-loss-contract';
 import { isRomulusCapabilityCandidate, isRomulusCapability } from './romulus-contract';
 import { JINAKO_CONVERSION_CARD,JINAKO_CONVERSION_RULE,isJinakoConversionCandidate,isJinakoConversionAbility,JINAKO_ASCENSION_CARD,JINAKO_SKIP_EFFECT,JINAKO_RETAIN_RULE,isJinakoAscensionCandidate,isJinakoAscensionAbility } from './jinako-basic-conversion';
@@ -542,6 +543,10 @@ function isAcceptedMagicResistanceIndependentModifierLifecycle(rawAbility: RuleN
     if (!isExactWindKingStrengthRoute(cardId,rawAbility.id) ||
         modifier.id !== 'set_engaged_opponent_strength_attack_power_zero' || c0?.attribute !== '力量') return false;
   }
+  if (modifier.id === EMIYA_RHO_AIAS_MODIFIER_ID || str(rawAbility.id) === EMIYA_RHO_AIAS_ABILITY) {
+    if (!isExactEmiyaRhoAiasRoute(cardId, rawAbility.id) ||
+        modifier.id !== EMIYA_RHO_AIAS_MODIFIER_ID || c0?.attribute !== '迅捷') return false;
+  }
   const isNotMagic = !!c0 && str(c0.type) === 'not' && Object.keys(c0).every((key) => ['type', 'condition'].includes(key)) &&
     str(node(c0.condition).type) === 'has_attribute' && str(node(c0.condition).attribute) === '魔术' &&
     Object.keys(node(c0.condition)).every((key) => ['type', 'attribute'].includes(key));
@@ -552,6 +557,10 @@ function isAcceptedMagicResistanceIndependentModifierLifecycle(rawAbility: RuleN
      modifier.id === 'set_engaged_opponent_strength_attack_power_zero' && modifier.operation === 'set' && modifier.value === 0 &&
      nodes(rawAbility.conditions).length === 0 && str(c0!.type) === 'has_attribute' && str(c0!.attribute) === '力量' &&
      Object.keys(c0!).every(key => ['type','attribute'].includes(key))) ||
+    (isExactEmiyaRhoAiasRoute(cardId, rawAbility.id) &&
+     modifier.id === EMIYA_RHO_AIAS_MODIFIER_ID && modifier.operation === 'set' && modifier.value === 0 &&
+     nodes(rawAbility.conditions).length === 0 && str(c0!.type) === 'has_attribute' && str(c0!.attribute) === '迅捷' &&
+     Object.keys(c0!).every(key => ['type', 'attribute'].includes(key))) ||
     isNotMagic ||
     isAcceptedUsedPhaseAbilityConstraint(c0!));
   const isSetZero = modifier.operation === 'set' && Number(modifier.value) === 0;
@@ -1069,7 +1078,7 @@ OPPONENT_CARD_ZONE_PROTECTION,
   ...gravityNpActions.map(row=>row[1]),
   'opponents_random_discard',
   'choice',
-  'create_status', 'has_player_status', 'apply_player_status', 'controller_won_terminal_battle', 'terrain_multiplier', 'controller_seat_in_first_half',
+  'create_status', 'has_player_status', 'apply_player_status', 'controller_won_terminal_battle', 'terrain_multiplier', 'controller_seat_in_first_half', EMIYA_UBW_BUILD_EFFECT,
   'controller_at_battlefield', 'controller_engaged_in_battle', 'engaged_opponent_has_higher_victory_points', ARM_BATTLE_CO_VICTORY, EVENT_CHALLENGE, CONTROLLER_CHALLENGED_EVENT_HERE, CAPTURE_NEXT_ACTION_SKILL, 'increase_this_card_mana_cost', SABER_ARM_WIN, SABER_DECLARE_WIN, ROBIN_BOW_EFFECT, ARTHUR_GROWTH, NERO_ORDER, ENKIDU_CHAINS_EFFECT, BOUDICA_OATH_ARM,  MORDRED_HELM_EFFECT, MORDRED_REFUND_EFFECT, SHUTEN_DECK_EFFECT, SHUTEN_DELIRIUM, SHUTEN_PLACE, SHUTEN_RETURN, SHUTEN_PAYOUT, 'settle_cu_participant_vp', 'schedule_deployment_on_battle_win', 'replace_location_event_from_deck',
   KIREI_EXECUTOR_CONDITION, KIREI_SUPERVISOR_CONDITION, KIREI_RECON_EFFECT, KIREI_BASIC_MARKER, KIREI_ASCENSION_SUPERVISOR, KIREI_ASCENSION_EXECUTOR, KIREI_ASCENSION_DEFEAT_EFFECT,
   'controller_servant_revealed', 'choice_is', 'hide_servant_true_name', 'close_source_card',

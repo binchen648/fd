@@ -3,7 +3,7 @@
   "packId": "fd-playtest-v1",
   "summary": {
     "masters": 45,
-    "servants": 108,
+    "servants": 109,
     "events": 80,
     "blockingIssues": 0
   },
@@ -7675,6 +7675,19 @@
       "issueCodes": []
     },
     {
+      "entityId": "servant.emiya",
+      "displayName": "卫宫",
+      "entityKind": "servant",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/卫宫.htm",
+      "imagePath": "chm-extract/图包/ScreenShot_2025-11-01_154110_741.png",
+      "imageIndex": 0,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
       "entityId": "servant.emiya-alt",
       "displayName": "卫宫 (Alter)",
       "entityKind": "servant",
@@ -7733,6 +7746,58 @@
       "capabilityStatus": "HOST_ADJUDICATED",
       "htmPath": "chm-extract/卫宫(Alter.htm",
       "imagePath": "chm-extract/图包/ScreenShot_2025-11-01_155707_090.png",
+      "imageIndex": 3,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
+      "entityId": "servant.emiya.overview",
+      "displayName": "卫宫",
+      "entityKind": "servant_overview",
+      "capabilityStatus": "FULL",
+      "htmPath": "chm-extract/卫宫.htm",
+      "imagePath": "chm-extract/图包/ScreenShot_2025-11-01_154110_741.png",
+      "imageIndex": 0,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
+      "entityId": "servant.emiya.skill.sc-emiya-1",
+      "displayName": "无限剑制",
+      "entityKind": "servant_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/卫宫.htm",
+      "imagePath": "chm-extract/图包/ScreenShot_2025-10-29_231615_744.png",
+      "imageIndex": 1,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
+      "entityId": "servant.emiya.skill.sc-emiya-2",
+      "displayName": "伪·螺旋剑",
+      "entityKind": "servant_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/卫宫.htm",
+      "imagePath": "chm-extract/图包/ScreenShot_2025-10-29_231610_672.png",
+      "imageIndex": 2,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
+      "entityId": "servant.emiya.skill.sc-emiya-3",
+      "displayName": "炽天覆七重圆环",
+      "entityKind": "servant_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/卫宫.htm",
+      "imagePath": "chm-extract/图包/ScreenShot_2025-10-29_231551_142.png",
       "imageIndex": 3,
       "reviewedAgainstImage": true,
       "issueCodes": [
@@ -15909,6 +15974,41 @@
       "code": "SOURCE_ASSET_UNVERIFIED",
       "message": "servant.emiya-alt.skill.sc-emiya-alt-3 source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-11-01_155707_090.png",
       "entityId": "servant.emiya-alt.skill.sc-emiya-alt-3",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "servant.emiya source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-11-01_154110_741.png",
+      "entityId": "servant.emiya",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "servant.emiya.overview source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-11-01_154110_741.png",
+      "entityId": "servant.emiya.overview",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "servant.emiya.skill.sc-emiya-1 source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-10-29_231615_744.png",
+      "entityId": "servant.emiya.skill.sc-emiya-1",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "servant.emiya.skill.sc-emiya-2 source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-10-29_231610_672.png",
+      "entityId": "servant.emiya.skill.sc-emiya-2",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "servant.emiya.skill.sc-emiya-3 source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-10-29_231551_142.png",
+      "entityId": "servant.emiya.skill.sc-emiya-3",
       "field": "source.imagePath",
       "blocking": false
     },

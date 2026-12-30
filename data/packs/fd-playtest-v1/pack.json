@@ -117,7 +117,8 @@
     "data/authoring/servants/servant.frank.playtest.json",
     "data/authoring/servants/servant.romulus.playtest.json",
     "data/authoring/servants/servant.mozart.playtest.json",
-    "data/authoring/servants/servant.tametomo.playtest.json"
+    "data/authoring/servants/servant.tametomo.playtest.json",
+    "data/authoring/servants/servant.emiya.playtest.json"
   ],
   "authoringMasterFiles": [
     "data/authoring/masters/master.kayneth.json",

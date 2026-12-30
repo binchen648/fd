@@ -1,3 +1,4 @@
+import { isEmiyaUbwBuildProfile, isEmiyaUbwResidualProfile } from '../ability/emiya-ubw';
 import type { AuthoringCard, ExecutableCardDefinition, ExecutableCharacterDefinition, RuleNode } from '../ability/types';
 import { KIREI_EXECUTOR, KIREI_SUPERVISOR, isKireiRoleAction } from '../ability/kirei-role';
 import {ARTOIRA_REVISED_SOURCE,isArtoiraRevisedPassive} from '../ability/artoira-revised-contracts';
@@ -47,6 +48,10 @@ export function buildTacticalProfile(character:ExecutableCharacterDefinition,
     if (typeof card.cardFace.basePower==='number' && card.cardFace.basePower>=6) mark('burst',key);
     for (const ability of card.abilities) {
       const {id}=ability;
+      if (character.kind==='servant') {
+        if(isEmiyaUbwBuildProfile(card.id,ability))mark('handConversion',id);
+        if(isEmiyaUbwResidualProfile(card.id,ability))mark('extraAttack',id);
+      }
       if (character.kind==='master') {
         if (id.startsWith('command-spell.')) continue;
         // Native two-faces mechanics describe possible actions, not the live role,

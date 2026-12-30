@@ -136,6 +136,20 @@ describe('production servant art identity', () => {
     }
   });
 
+  it('binds the Emiya overview and each skill to its reviewed original image', () => {
+    const hashes: Record<string, string> = {
+      'servant.emiya': '706b04abe708428e413078cc76ec968222d50f09f46a8f8947b24f4fd013074e',
+      'servant.emiya.skill.sc-emiya-1': '325fce344e4e922be58233745d3a1d29152a39a8baaff82cba78150707262dd3',
+      'servant.emiya.skill.sc-emiya-2': 'fe4314198dc1f941fce305825fcc4948c10e42b078b9c372cc96af764e795d58',
+      'servant.emiya.skill.sc-emiya-3': 'd7de6155a2df92f86fb05ae9ba674a0a6bd90c133cbe2f58a99687e16c47f47f',
+    };
+    for (const [definitionId, digest] of Object.entries(hashes)) {
+      const url = definitionId === 'servant.emiya' ? resolveEntityImageUrl('servant', definitionId) : resolveCardImageUrl({ definitionId });
+      expect(url, definitionId).toBe(`/assets/fd/real/production-servants/${definitionId}.png`);
+      expect(createHash('sha256').update(readFileSync(resolve(__dirname, '../../public', '.' + url))).digest('hex'), definitionId).toBe(digest);
+    }
+  });
+
   it('binds every production servant and card to dedicated PNG art', () => {
     const approvedServantIds = [...packManifest.servantFiles, ...(packManifest.authoringServantFiles ?? [])]
       .map((file: string) => JSON.parse(readFileSync(resolve(__dirname, '../../../..', file), 'utf8')).id as string);
