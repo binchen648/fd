@@ -9,6 +9,7 @@ import {ROCHE_ASCENSION_COMMITTED,validRocheSacrificeState,readRocheSacrifice} f
 import {ROCHE_ASCENSION,ROCHE_BETRAYAL,ROCHE_DISPUTE_ABILITY} from './ability/roche-ascension-contract';
 import {validatedParticipantDefeatAssignmentHistory} from './ability/effect-defeat';
 import {hasJinakoSkippedDeployment} from './ability/jinako-basic-conversion';
+import {juliusSkipsAdvance,establishJuliusStealth,juliusPendingActionDeployment,completeJuliusDeployment,juliusActionStartOwed,validJuliusStealthForRestore} from './ability/julius-stealth';
 import { isTokiomiBurnRemovalDecision } from './ability/tokiomi-burn';
 import { restartBoundaries } from './ability/round-restart-provenance';
 import { projectTokiomiBurnOptions } from './ability/interpreter';
@@ -2492,7 +2493,7 @@ function isRestoreGameState(value: unknown, packKind: MatchSessionRestorePackKin
   const volumenWindows=restoredState.abilityRuntime?.responseWindows.filter(isKaynethVolumenDrawWindow)??[];
   if(new Set(volumenWindows.map(w=>w.id)).size!==volumenWindows.length||
       volumenWindows.some(w=>!validKaynethVolumenWindow(restoredState,w,false,kaynethCurrentOpeningCursor(restoredState))))return false;
-  if (!validShiftedRefillState(restoredState)) return false;
+  if (!validShiftedRefillState(restoredState)||!validJuliusStealthForRestore(restoredState)) return false;
   if (!validateManaLossPowerObligationsForRestore(restoredState)) return false;
   if (!isDeferredAbilityRuntimeProvenanceValidForRestore(restoredState) || !isCanonicalBattleStartQueueForRestore(restoredState) || !isCanonicalPostScoringCursorForRestore(restoredState) || !validSionAetherForRestore(restoredState)) return false;
   if (!isCanonicalAfterPlayBatchQueue(restoredState) || !isCanonicalCurseGuardResume(restoredState) || !isCanonicalCurseGuardPlayQueue(restoredState) ||
@@ -4544,6 +4545,7 @@ export class MatchSession {
         rejection:{code:'pending_window',message:'Resolve Moon Cancer redeployment first'}};
     }
     if (command.type === 'deploy_player') return this.dispatchDeployPlayer(playerId, command.locationId as LocationId, command.terrainBid);
+    if(juliusPendingActionDeployment(this.state,playerId)&&!this.hasPendingInteraction(this.state)&&!this.pendingHostDirectives().length)return {ok:false,view:this.projectAbilityView(playerId),events:[],calculations:[],rejection:{code:'incomplete_advance_deployment',message:'Complete deferred deployment first'}};
     const openingDeckReplacement = pendingMandatoryOpeningChoice(this.state);
     const openingCursor=kaynethCurrentOpeningCursor(this.state);
     const openingVolumen=openingCursor!==undefined&&!!this.state.abilityRuntime?.responseWindows.some(w=>
@@ -4766,6 +4768,7 @@ export class MatchSession {
     if (golemCloseChoice && !this.hasPendingInteraction(this.state) && !sionMoonRestartPlan(this.state)) this.advanceToNextDecision();
     const tezcatOptIn = result.ok && command.type==='activate_ability' && command.abilityId===TEZCAT_S2_ABILITY_ID;
     if (tezcatOptIn) this.ensureTezcatS2OwnerBattleTurn();
+    if(result.ok)this.resumeJuliusActionStart();
     if (result.ok && !this.completeIliyaHeavensCup()) {
       if (readMorganIdealOutcome(this.state) || readSaberExcaliburVictory(this.state)) {
         this.stopReason = 'match_complete';
@@ -4794,7 +4797,9 @@ export class MatchSession {
     const player = this.state.players.find((candidate) => candidate.id === playerId && candidate.status === 'active');
     const moon=sionMoonRestartPlan(this.state);
     const restart=this.state.round.activePhase==='battle' && (moonRestartPreview || moon?.ordered[moon.cursor]===playerId) && player?.locationId==='moon_holy_grail';
-    if (!player || (moon || moonRestartPreview ? !restart : this.state.round.activePhase !== 'advance' || this.priorityPlayer()?.id !== playerId || !!player.locationId || hasJinakoSkippedDeployment(this.state,playerId)) ||
+    const julius=juliusPendingActionDeployment(this.state,playerId);
+    if(julius&&(this.hasPendingInteraction(this.state)||this.pendingHostDirectives().length||matchReveal(this.state)||shiftedRefillAwaitingEntry(this.state)))return [];
+    if (!player || (moon || moonRestartPreview ? !restart : (!julius&&this.state.round.activePhase !== 'advance') || this.priorityPlayer()?.id !== playerId || !!player.locationId || juliusSkipsAdvance(this.state,playerId) || hasJinakoSkippedDeployment(this.state,playerId)) ||
         rulerSealMovementLocked(this.state, playerId)) return [];
     const closedLocations = new Set((modeStateOf(this.state).closedLocations as LocationId[] | undefined) ?? []);
     const legalLocations = getEnabledLocations(this.state.map, this.state.locationConfig)
@@ -4821,9 +4826,9 @@ export class MatchSession {
     const resolve=committedGoredolfResolve(this.state,playerId);
     const filteredLocations = mustBattlefield || resolve ? legalLocations.filter(location=>location.tags.includes('battlefield') ||
       (!!resolve && !mustBattlefield && location.id==='magic_workshop' && workshopActive(this.state,location.id))) : legalLocations;
-    const candidates = replacementLocations.length
+    const candidates = (replacementLocations.length
       ? filteredLocations.filter((location) => replacementLocations.includes(location.id))
-      : filteredLocations;
+      : filteredLocations).filter(location=>!julius||location.tags.includes('battlefield'));
     return candidates.filter(location=>quoteAmakusaVoluntaryEntry(this.state,playerId,location.id,playerId)?.affordable!==false &&
       player.mana>=neutralIntimidationEntryFee(this.state,playerId,player.locationId,location.id)).flatMap((location) => {
       const entryManaCost=neutralIntimidationEntryFee(this.state,playerId,player.locationId,location.id);
@@ -4923,6 +4928,7 @@ export class MatchSession {
     }
     const view = this.projectSessionView(nativeView);
     const deploymentActions = this.legalDeploymentActions(playerId);
+    if(juliusPendingActionDeployment(this.state,playerId) && !this.hasPendingInteraction(this.state) && !this.pendingHostDirectives().length) return {...view,legalActions:deploymentActions};
     const undoActions: LegalAction[] =
       this.canUndoLastAction(playerId) && this.safeUndoCheckpoint
         ? [{ type: 'undo_last_action', mode: this.safeUndoCheckpoint.mode, labelZh: this.safeUndoCheckpoint.labelZh }]
@@ -5105,7 +5111,8 @@ export class MatchSession {
     const moon=sionMoonRestartPlan(this.state);
     const restart=this.state.round.activePhase==='battle' && moon?.ordered[moon.cursor]===playerId;
     if (!restart && (moon || !priority || priority.id !== playerId)) return rejection('not_priority_player', 'Only the current deployment player can deploy');
-    if (!restart && this.state.round.activePhase !== 'advance') return rejection('wrong_phase', 'Deployment is only available during the advance phase');
+    const julius=juliusPendingActionDeployment(this.state,playerId);
+    if (!restart && !julius && this.state.round.activePhase !== 'advance') return rejection('wrong_phase', 'Deployment is only available during the advance phase');
     if (this.state.abilityRuntime?.pendingDecision || this.state.abilityRuntime?.responseWindows.length || this.pendingHostDirectives().length) {
       return rejection('pending_window', 'Resolve the current interaction window or host directive before deployment');
     }
@@ -5157,6 +5164,7 @@ export class MatchSession {
     }
     this.rejection = undefined;
     this.state.abilityRuntime!.revision++;
+    if(julius)completeJuliusDeployment(this.state,playerId);
     if (deploymentChangedLocation) deploymentFacts.push(automaticReceipt('deployment',{kind:'location',id:locationId},playerId,
       {kind:'deployment',to:locationId,...(from?{from}:{})}));
     this.record('player_deployed', `${playerId}:deployed to ${locationId}`, { playerId, locationId,
@@ -5172,11 +5180,12 @@ export class MatchSession {
     }
     this.publishAutomaticEvents(this.state,'deployment',eventStart);
     this.consumeAppliedDirectives();
+    if(julius)this.resumeJuliusActionStart();
     if (restart) {
       const current=sionMoonRestartPlan(this.state);
       if (current) current.cursor++;
       advanceSionMoonRestart(this.state);
-    } else if (getLegalActions(this.state, playerId).length === 0) {
+    } else if (!julius && getLegalActions(this.state, playerId).length === 0) {
       this.advanceToNextDecision();
     }
     this.checkpoint(`${playerId}:deploy_player`);
@@ -5227,6 +5236,7 @@ export class MatchSession {
     if (this.state.round.activePhase === 'advance' && !priority.locationId && this.legalDeploymentActions(playerId).length > 0) {
       return rejection('incomplete_advance_deployment', 'Deploy your master before ending the advance decision');
     }
+    if(juliusPendingActionDeployment(this.state,playerId))return rejection('incomplete_advance_deployment','Complete deferred deployment first');
     const turn = this.state.round.activePhase === 'action' ? actionTurnProgress(this.state, playerId) : undefined;
     if (turn && (turn.movement === 'pending' || turn.regularPlay !== 'complete')) {
       return rejection('incomplete_action_turn', 'Complete movement or skip, then the regular attack batch before ending this action turn');
@@ -5260,7 +5270,7 @@ export class MatchSession {
     let optionalActions = 0;
     const actionPhase = this.state.round.activePhase === 'action';
     for (let attempt = 0; attempt < (actionPhase ? this.state.cards.length + this.maxActionsPerPlayer + 3 : this.maxActionsPerPlayer); attempt++) {
-      const actions = [...this.legalDeploymentActions(playerId), ...getLegalActions(this.state, playerId)].filter((action) => ['deploy_player', 'play_card', 'activate_ability'].includes(action.type) ||
+      const actions = [...this.legalDeploymentActions(playerId), ...(juliusPendingActionDeployment(this.state,playerId)?[]:getLegalActions(this.state, playerId))].filter((action) => ['deploy_player', 'play_card', 'activate_ability'].includes(action.type) ||
         actionPhase && ['skip_normal_move', 'stage_attack_card', 'confirm_staged_attack', 'complete_empty_regular_play'].includes(action.type))
         .filter(action => action.type!=='activate_ability'||action.abilityId!==TEZCAT_S2_ABILITY_ID)
         .filter(action => !actionPhase || optionalActions < this.maxActionsPerPlayer || ['skip_normal_move', 'stage_attack_card', 'confirm_staged_attack', 'complete_empty_regular_play'].includes(action.type));
@@ -5466,7 +5476,7 @@ export class MatchSession {
     if(!mandatory && optionalActionsRemaining===0)view.legalActions=view.legalActions.filter(a=>!optionalType(a.type));
     const rulerSeals=projectAiRulerSealFacts(this.state,playerId,view);
     // Only expose seat order; no opponent cards, pass logs or private ability windows.
-    const deploying=phase==='advance' && view.legalActions.some(a=>a.type==='deploy_player');
+    const deploying=(phase==='advance'||juliusPendingActionDeployment(this.state,playerId)) && view.legalActions.some(a=>a.type==='deploy_player');
     const order=(phase==='action' || deploying) && matchView.priorityPlayerId===playerId && !view.responseWindow
       ? orderedRoundPlayers(this.state) : [];
     const orderIndex=order.findIndex(p=>p.id===playerId);
@@ -5761,6 +5771,9 @@ export class MatchSession {
       if (this.state.abilityRuntime?.pendingDecision || this.state.abilityRuntime?.responseWindows.length) return;
     }
     if (interactivePhases.includes(this.state.round.activePhase)) {
+      const p=this.priorityPlayer();
+      if(p&&juliusPendingActionDeployment(this.state,p.id))return;
+      if(p)establishJuliusStealth(this.state,p.id);
       if (this.advanceToNextActiveSeat()) return;
       if (this.state.round.activePhase === 'preparation') {
         this.resolveAutomatic(this.state,'preparation',()=>advanceAbilityPhase(this.state, 'advance', this.state.round.roundNumber, undefined, 'advance_entry'));
@@ -5801,7 +5814,7 @@ export class MatchSession {
     const restartPlan = sionMoonRestartPlan(this.state);
     const ownsDeployment = (restartPlan
       ? this.state.round.activePhase === 'battle' && restartPlan.ordered[restartPlan.cursor] === playerId
-      : this.state.round.activePhase === 'advance' && this.priorityPlayer()?.id === playerId &&
+      : juliusPendingActionDeployment(this.state,playerId) || this.state.round.activePhase === 'advance' && !juliusSkipsAdvance(this.state,playerId) && this.priorityPlayer()?.id === playerId &&
         this.state.players.some(p => p.id === playerId && p.status === 'active' && !p.locationId)) &&
       !this.pendingInteractionOwnerId() && !this.pendingHostDirectives().length &&
       !this.standardOutcome() && !matchReveal(this.state) && !pendingMandatoryOpeningChoice(this.state) &&
@@ -7441,6 +7454,12 @@ export class MatchSession {
     return openChaldeasReveal(state,originalId,target,borrowedId,id=>this.isHumanPlayer(id),processAbilityEvent);
   }
 
+  private resumeJuliusActionStart():void {
+    const p=this.priorityPlayer();
+    if(!p||!juliusActionStartOwed(this.state,p.id)||this.hasPendingInteraction(this.state)||this.pendingHostDirectives().length)return;
+    this.resolveAutomatic(this.state,'action',()=>processAbilityEvent(this.state,{id:'action-turn-start:'+this.state.round.roundNumber+':'+p.id,type:'on_controller_action_turn_start',playerId:p.id}));
+  }
+
   private finishActionReveal(): void {
     const state = this.state;
     if (this.logs.some(entry=>entry.round===state.round.roundNumber && entry.phase==='action' && entry.type==='phase_started')) return;
@@ -7464,7 +7483,7 @@ export class MatchSession {
     this.resolveAutomatic(state,'action',()=>advanceAbilityPhase(state, 'action', state.round.roundNumber, undefined, 'action_reveal_settle'));
     this.record('phase_started', `round ${state.round.roundNumber} action phase`);
     const firstActionPlayer = this.priorityPlayer();
-    if (firstActionPlayer) {
+    if (firstActionPlayer&&!juliusPendingActionDeployment(state,firstActionPlayer.id)) {
       this.resolveAutomatic(state,'action',()=>processAbilityEvent(state, { id: `action-turn-start:${state.round.roundNumber}:${firstActionPlayer.id}`, type: 'on_controller_action_turn_start', playerId: firstActionPlayer.id }));
     }
   }
@@ -9470,7 +9489,7 @@ export class MatchSession {
     this.state.round.prioritySeat = next.seat;
     if (this.state.round.activePhase==='battle') this.resolveAutomatic(this.state,'battle',()=>settleReturnSilenceAtOwnerSeat(this.state));
     this.record('priority_changed', `priority seat ${next.seat}`);
-    if (this.state.round.activePhase === 'action') {
+    if (this.state.round.activePhase === 'action'&&!juliusPendingActionDeployment(this.state,next.id)) {
       this.resolveAutomatic(this.state,'action',()=>processAbilityEvent(this.state, { id: `action-turn-start:${this.state.round.roundNumber}:${next.id}`, type: 'on_controller_action_turn_start', playerId: next.id }));
     }
     return true;
