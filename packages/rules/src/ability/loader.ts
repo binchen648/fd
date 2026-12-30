@@ -1,5 +1,5 @@
 import { KIREI_EXECUTOR_CONDITION, KIREI_SUPERVISOR_CONDITION, KIREI_RECON_EFFECT, KIREI_SUPERVISOR, KIREI_ASCENSION, KIREI_BASIC_MARKER, KIREI_ASCENSION_SUPERVISOR, KIREI_ASCENSION_EXECUTOR, KIREI_ASCENSION_DEFEAT_EFFECT, KIREI_INTEL, KIREI_IDENTITY, KIREI_IDENTITY_ABILITY, isKireiIdentityAbility, isKireiIntelAbility, isKireiExecutorImmunity, isKireiSupervisorDefeat, isKireiBasicPower, isKireiRoleAction, isKireiRoleCondition } from './kirei-role';
-import {ARTOIRA_BASIC_EFFECT,ARTOIRA_CLIMAX_EFFECT,isArtoiraRevisedCandidate,isArtoiraRevisedAuthoringSource,MURAMASA_PRINT_REF,MURAMASA_ASCENSION,isMuramasaEnvelope,isMuramasaDefinition} from './artoira-revised-contracts';
+import {ARTOIRA_BASIC_EFFECT,ARTOIRA_CLIMAX_EFFECT,isArtoiraRevisedCandidate,isArtoiraRevisedAuthoringSource,MURAMASA_PRINT_REF,isMuramasaEnvelope} from './artoira-revised-contracts';
 import { SHUTEN_DECK_EFFECT, isShutenDeckFraction } from './shuten-deck-fraction-contract';
 export { SHUTEN_DECK_EFFECT, SHUTEN_SOURCE, isShutenDeckFraction } from './shuten-deck-fraction-contract';
 import { TWELVE_LABORS_EFFECT, isTwelveLaborsCandidate, isTwelveLaborsAbility } from './twelve-labors';

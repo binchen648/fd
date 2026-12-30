@@ -20,6 +20,8 @@ export type MuramasaPrintedContributor={instanceId:string;definitionId:string;ra
 const whole=(v:unknown):v is number=>typeof v==='number'&&Number.isSafeInteger(v)&&v>=0;
 const index=(v:unknown):number|undefined=>typeof v==='string'&&/^(0|[1-9]\d*)$/.test(v)&&whole(Number(v))?Number(v):undefined;
 const finite=(v:unknown):v is number=>typeof v==='number'&&Number.isFinite(v);
+// The client compiles this shared runtime with ES2020 library types.
+const lastRow=<T>(rows:readonly T[]|undefined):T|undefined=>rows&&rows.length?rows[rows.length-1]:undefined;
 const playerKnown=(s:GameState,id:unknown)=>typeof id==='string'&&s.players.some(p=>p.id===id);
 const events=(s:GameState,type:string)=>doEventsOfType(s.abilityRuntime!.events,type).filter(e=>e.type===type);
 const pairs=(s:GameState)=>events(s,PAIR);
@@ -29,11 +31,11 @@ const registered=(s:GameState,e:SafeEvent)=>doHasProcessedEvent(s.abilityRuntime
 const current=(s:GameState,c:CardInstance|undefined,actor:string)=>!!c&&c.controllerPlayerId===actor&&c.zone==='attack_area'&&c.visibility.scope==='public'&&
  isActiveCardSource(s,c.instanceId);
 const activations=(s:GameState)=>events(s,ACTIVATION);
-const lastActivation=(s:GameState,id:string,before=s.abilityRuntime!.events.length)=>activations(s).filter(e=>e.sourceCardId===id&&s.abilityRuntime!.events.indexOf(e)<before).at(-1);
+const lastActivation=(s:GameState,id:string,before=s.abilityRuntime!.events.length)=>lastRow(activations(s).filter(e=>e.sourceCardId===id&&s.abilityRuntime!.events.indexOf(e)<before));
 function activeEpoch(s:GameState,c:CardInstance|undefined,actor:string):SafeEvent|undefined {
  if(!c||!current(s,c,actor))return;
  const e=lastActivation(s,c.instanceId),boundaries=restartBoundaries(s);
- if(e&&boundaries&&e.playerId===actor&&registered(s,e)&&s.abilityRuntime!.events.indexOf(e)>(boundaries.get(e.roundNumber!)?.at(-1)??-1)&&
+ if(e&&boundaries&&e.playerId===actor&&registered(s,e)&&s.abilityRuntime!.events.indexOf(e)>(lastRow(boundaries.get(e.roundNumber!))??-1)&&
     e.details?.physicalDefinition===c.definitionId&&e.details.owner===c.ownerPlayerId&&
     e.details.playSequence===String(s.abilityRuntime!.cardState[c.instanceId]?.playedAtSequence??0))return e;
 }
@@ -173,7 +175,7 @@ function pairShape(s:GameState,e:SafeEvent,earlier:SafeEvent[]):boolean {
  const before=r.events.indexOf(e)>=0?r.events.indexOf(e):r.events.length;
  const a=lastActivation(s,e.sourceCardId,before),b=lastActivation(s,e.cardInstanceId,before);
  if(!a||!b||a.playerId!==e.playerId||b.playerId!==e.playerId||a.details?.epoch!==d.aSequence||b.details?.epoch!==d.bSequence)return false;
- const timing=activations(s).filter(q=>r.events.indexOf(q)<before).at(-1);
+ const timing=lastRow(activations(s).filter(q=>r.events.indexOf(q)<before));
  if(!timing||timing.details?.epoch!==d.intakeEpoch||timing.playerId!==e.playerId||timing.roundNumber!==e.roundNumber||
    r.events.slice(r.events.indexOf(timing)+1,before).some(q=>q.type!==PAIR||q.playerId!==e.playerId||q.details?.intakeEpoch!==d.intakeEpoch))return false;
  const rows=contributors(s,e),aKeys=priorKeys(d.aPrior),bKeys=priorKeys(d.bPrior);if(!rows||!aKeys||!bKeys)return false;
@@ -181,7 +183,7 @@ function pairShape(s:GameState,e:SafeEvent,earlier:SafeEvent[]):boolean {
  const aPrior=contributionFromPrior(earlier,aKeys,e.sourceCardId,d.aSequence,e.playerId!),bPrior=contributionFromPrior(earlier,bKeys,e.cardInstanceId,d.bSequence,e.playerId!);
  const batch=earlier.filter(q=>q.playerId===e.playerId&&q.details?.intakeEpoch===d.intakeEpoch);
  const earlierA=batch.filter(q=>pairSide(q,e.sourceCardId!,d.aSequence)).map(pairKey),earlierB=batch.filter(q=>pairSide(q,e.cardInstanceId!,d.bSequence)).map(pairKey);
- const last=batch.at(-1),lastA=index(last?.details?.aSequence),lastB=index(last?.details?.bSequence);
+ const last=lastRow(batch),lastA=index(last?.details?.aSequence),lastB=index(last?.details?.bSequence);
  const sameEpochA=aKeys.filter(k=>batch.some(q=>pairKey(q)===k)),sameEpochB=bKeys.filter(k=>batch.some(q=>pairKey(q)===k));
  if(JSON.stringify(sameEpochA)!==JSON.stringify(earlierA)||JSON.stringify(sameEpochB)!==JSON.stringify(earlierB)||
    last&&(lastA===undefined||lastB===undefined||as<lastA||as===lastA&&bs<=lastB)||
@@ -195,7 +197,7 @@ function livePriorPairs(s:GameState,source:CardInstance):SafeEvent[] {
  if(!boundaries||!epoch)return [];
  return entries.filter(e=>{
    const side=pairSide(e,source.instanceId,epoch);
-   if(!side||!registered(s,e)||s.abilityRuntime!.events.indexOf(e)<=(boundaries.get(e.roundNumber!)?.at(-1)??-1)||e.playerId!==source.controllerPlayerId)return false;
+   if(!side||!registered(s,e)||s.abilityRuntime!.events.indexOf(e)<=(lastRow(boundaries.get(e.roundNumber!))??-1)||e.playerId!==source.controllerPlayerId)return false;
    const partner=s.cards.find(c=>c.instanceId===(side==='a'?e.cardInstanceId:e.sourceCardId));
    return activeEpoch(s,partner,e.playerId!)?.details?.epoch===(side==='a'?e.details?.bSequence:e.details?.aSequence);
  });
@@ -217,7 +219,7 @@ function pairNewCoexistence(s:GameState,actor:string,rows:MuramasaPrintedContrib
  }).sort((a,b)=>Number(a.epoch)-Number(b.epoch));
  if(active.length<2)return;
  if(active.length>20)throw Error('Muramasa pair count exceeds bounded actual attacks');
- const intakeEpoch=active.at(-1)!.epoch, sum=rows.reduce((n,c)=>n+c.rank,0);
+ const intakeEpoch=lastRow(active)!.epoch, sum=rows.reduce((n,c)=>n+c.rank,0);
  for(const [left,right] of orderedMuramasaPairPlan(active)){
   const {card:a,epoch:as}=left,{card:b,epoch:bs}=right;
   const key=JSON.stringify([actor,a.instanceId,b.instanceId,as,bs]),prior=pairs(s);
@@ -262,13 +264,13 @@ export function validMuramasaPairHistory(s:GameState):boolean {
  if(keys.length!==expected.length||new Set(keys).size!==keys.length||new Set(expected).size!==expected.length||expected.some(k=>!doHasProcessedEvent(r.processedEvents,k)))return false;
  if(!isMuramasaDefinition(r.pack.cards[MURAMASA_ASCENSION]))return !all.length;
  const boundaries=restartBoundaries(s);if(!boundaries)return false;
- const last=boundaries.get(s.round.roundNumber)?.at(-1)??-1;
+ const last=lastRow(boundaries.get(s.round.roundNumber))??-1;
  let greatest=0;const seen=new Set<string>(),earlier:SafeEvent[]=[],playEntries=new Set<string>(),copiedEntries=new Set<string>();
  for(const e of as){
   const epoch=index(e.details?.epoch);
   if(!epoch||epoch<=greatest||!activationShape(s,e,e.roundNumber===s.round.roundNumber&&r.events.indexOf(e)>last))return false;
   if(e.details?.kind==='play'){
-    const restart=boundaries.get(e.roundNumber!)?.filter(i=>i<r.events.indexOf(e)).at(-1)??-1;
+    const restart=lastRow(boundaries.get(e.roundNumber!)?.filter(i=>i<r.events.indexOf(e)))??-1;
     const key=JSON.stringify([e.sourceCardId,e.details.playSequence]),factKey=JSON.stringify([e.sourceCardId,e.roundNumber,restart,e.details.fact]);
     if(playEntries.has(key)||playEntries.has(factKey))return false;
     playEntries.add(key);playEntries.add(factKey);

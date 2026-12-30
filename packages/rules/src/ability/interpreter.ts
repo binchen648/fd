@@ -2,7 +2,7 @@ import { hasCurrentAlteraOrbitalEntry, hasHistoricalAlteraOrbitalEntry, qualifie
 import { isNonRecursivePrintedAttackPower } from './printed-attack-rank';
 import { KIREI_EXECUTOR_CONDITION, KIREI_SUPERVISOR_CONDITION, KIREI_RECON_EFFECT, KIREI_ASCENSION, KIREI_BASIC_POWER, KIREI_ASCENSION_SUPERVISOR, KIREI_ASCENSION_EXECUTOR, KIREI_ASCENSION_DEFEAT_EFFECT, KIREI_DEFEAT_COMMITTED, isHistoricalKireiAscension, isKireiExecutorImmunity, isKireiSupervisorDefeat, isKireiBasicPower, kireiRole, nativeKireiRoleCondition, recordKireiClassIntel, knownKireiClassByPlayer, KIREI_INTEL_RECEIPT } from './kirei-role';
 import {frozenMuramasaContribution,recordMuramasaPairs,recordMuramasaActivation,type MuramasaPrintedContributor} from './artoira-muramasa-pair';
-import {ARTOIRA_BASIC,ARTOIRA_BASIC_EFFECT,ARTOIRA_CLIMAX_EFFECT,MURAMASA_ASCENSION,MURAMASA_PRINT_REF,isMuramasaDefinition,isMuramasaPrintedValue} from './artoira-revised-contracts';
+import {ARTOIRA_BASIC,ARTOIRA_BASIC_EFFECT,ARTOIRA_CLIMAX_EFFECT,MURAMASA_PRINT_REF,isMuramasaDefinition,isMuramasaPrintedValue} from './artoira-revised-contracts';
 import {liveArtoiraRevisedSource,liveArtoiraRevisedClimax} from './artoira-revised';
 import { SHUTEN_DECK_EFFECT, SHUTEN_SOURCE, isShutenDeckFraction } from './shuten-deck-fraction-contract';
 import { TWELVE_LABORS_RECEIPT, isTwelveLaborsCandidate, isTwelveLaborsAbility, twelveLaborsSourceKind, twelveLaborsReceiptKey, twelveLaborsSiblingIds, validTwelveLaborsForRestore, twelveLaborsPermanentPower, recordTwelveLaborsZoneLifecycle } from './twelve-labors';
