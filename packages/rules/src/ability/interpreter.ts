@@ -34036,6 +34036,8 @@ export function dispatchAbilityCommand(s: GameState, playerId: string, command: 
     if (!command || typeof command !== 'object' || typeof command.type !== 'string')
       reject('illegal_action', 'Invalid command');
     const pending = runtime(copy).pendingDecision;
+    // Shared-payment preflight reads target/context before the inner dispatcher.
+    if (pending !== undefined && !hasPendingDecisionReadShape(pending)) reject('resolution_failed', 'Corrupt pending decision metadata');
     const share = pending?.sharedAttackPayment;
     let nextCommand: AbilityCommand | undefined = command;
     let commandActor=playerId;
