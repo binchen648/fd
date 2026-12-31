@@ -1,9 +1,12 @@
+import {appendProcessedKey,doHasProcessedEvent} from '../do-incremental-capture';
 import {TURNING_FORTUNE_EVENT,TURNING_FORTUNE_ACTION,fortuneUseKey} from './turning-fortune-contract';
 import { holdIndiaRockLostbelt, indiaDedicatedRockSlot, isLostbeltEventId, recordLostbeltDeparture } from '../core/alien-lostbelt-event-pile';
 import {eventAffectsPlayer} from './alien-blank-earth';
 import { readPhysicalEventDeck, splicePhysicalEventDeck } from './borrowed-event-identity';
 import { effectiveCardDefinition } from './temporary-attacks';
 import { BLUE_MAGIC, BLUE_MAGIC_POWER, CORE_INTRUSION, CORE_POWER, isActiveExactEvent } from './event-reward-routing';
+import {getEventPrintedReward} from './event-printed-reward';
+import { currentIndiaCycle,liveIndiaPlacement,commitIndiaRoundCleanup,cycleDefinitions } from './peperoncino-era-cycle';
 import { civilizationRuin } from './altera-tear';
 import { groupedAt } from './moon-merge';
 import { dropWitchEventBoost, hasWitchEventBoost, isNativeEventPowerMirror, witchPaidPowerSpec } from './witch-paid-event-power';
@@ -34,6 +37,11 @@ export interface MoveEventRuleOptions {
   locationId?: string;
   ruleControllerPlayerId?: string;
   visibility?: 'public' | 'hidden_until_trigger';
+  lionKingRetirement?:{actor:string;source:string;result:string;round:number};
+}
+export const LIONKING_EVENT_WRITER='lionking-event-writer:';
+export function lionKingWriterKey(origin:{actor:string;source:string;result:string;round:number},revision:number,rows:ReadonlyArray<readonly [string,number,string,string|null,string,number]>):string {
+  return LIONKING_EVENT_WRITER+JSON.stringify([origin.round,origin.actor,origin.source,origin.result,revision,rows]);
 }
 
 interface ResolvedEventCandidate {
@@ -136,6 +144,26 @@ export function listEventRuleCandidates(
   return result;
 }
 
+/** Only Rhongomyniad may retire a genuine native Indian field through this
+ * dedicated cycle adapter. It is never exposed to ordinary event selection. */
+export function listLionKingIndiaRetirementCandidates(state:GameState):EventRuleCandidate[] {
+  return state.eventPlacements.flatMap((placement,index)=>{
+    const native=liveIndiaPlacement(state,placement.eventCardId,placement.locationId);
+    if(!native||native.card.zone!=='field'||native.card.replacement||placement.visibility.scope!=='public')return [];
+    const printed=cycleDefinitions[native.kind].vp;
+    const value=printed==='X'?placement.victoryPoints:printed;
+    const receipt=runtime(state).events.filter(e=>e.type==='india_expansion_placed'&&e.playerId===native.cycle.controllerId&&
+      e.details?.eventCardId===placement.eventCardId&&e.details?.locationId===placement.locationId&&e.details?.round===String(state.round.roundNumber));
+    if(!Number.isSafeInteger(value)||Number(value)<0||receipt.length!==1||(printed==='X'&&receipt[0]?.details?.determinedPrintedVp!==String(value))||state.eventPlacements.filter(e=>e.eventCardId===placement.eventCardId).length!==1)return [];
+    return [{token:battlefieldToken(runtime(state).eventRuleZoneRevision,index,placement.eventCardId,native.card.instanceId),
+      zone:'event_battlefield' as const,eventCardId:placement.eventCardId,tags:[],eventSetIds:[],locationId:placement.locationId,ruleInstanceId:native.card.instanceId}];
+  });
+}
+function resolveLionKingIndiaCandidate(state:GameState,token:string):ResolvedEventCandidate|undefined {
+  const candidate=listLionKingIndiaRetirementCandidates(state).find(c=>c.token===token);if(!candidate)return;
+  const index=state.eventPlacements.findIndex((e,i)=>battlefieldToken(runtime(state).eventRuleZoneRevision,i,e.eventCardId,candidate.ruleInstanceId)===token);
+  const placement=state.eventPlacements[index];return placement?{candidate,index,placement}:undefined;
+}
 function resolveCandidate(state: GameState, pack: AbilityDefinitionPack, token: string): ResolvedEventCandidate {
   const listed = listEventRuleCandidates(state, pack, ['event_deck', 'event_discard', 'event_outside_game', 'event_battlefield']);
   const candidate = listed.find((entry) => entry.token === token);
@@ -156,6 +184,17 @@ function resolveCandidate(state: GameState, pack: AbilityDefinitionPack, token: 
   const index = Number(parts[2]);
   if (!Number.isInteger(index) || index < 0) throw new Error(`Invalid event-rule selection: ${token}`);
   return { candidate, index };
+}
+
+/** Resolve a live battlefield token through the same authoritative read used by movement. */
+export function readEventRuleBattlefieldPlacement(state:GameState,pack:AbilityDefinitionPack,token:string,allowLionKingIndia=false){
+  const entry=(allowLionKingIndia?resolveLionKingIndiaCandidate(state,token):undefined)??resolveCandidate(state,pack,token);
+  if(entry.candidate.zone!=='event_battlefield'||!entry.placement)return undefined;
+  return {candidate:entry.candidate,index:entry.index,revision:runtime(state).eventRuleZoneRevision,placement:structuredClone(state.eventPlacements[entry.index]!)};
+}
+/** Historical callers validate the frozen identity through the canonical token encoder. */
+export function matchesEventRuleBattlefieldIdentity(token:string,revision:number,index:number,definitionId:string,instanceId?:string):boolean {
+  return Number.isSafeInteger(revision)&&revision>=0&&Number.isSafeInteger(index)&&index>=0&&token===battlefieldToken(revision,index,definitionId,instanceId);
 }
 
 function validateDestination(state: GameState, destination: EventRuleZone, options: MoveEventRuleOptions): void {
@@ -232,8 +271,14 @@ export function moveEventRuleCandidates(
   options: MoveEventRuleOptions = {},
 ): EventRuleCandidate[] {
   if (!tokens.length || new Set(tokens).size !== tokens.length) throw new Error('Event-rule move requires one or more distinct selections');
-  const resolved = tokens.map((token) => resolveCandidate(state, pack, token));
+  const resolved = tokens.map((token) => (options.lionKingRetirement?resolveLionKingIndiaCandidate(state,token):undefined)??resolveCandidate(state, pack, token));
   validateDestination(state, destination, options);
+  const origin=options.lionKingRetirement,revision=runtime(state).eventRuleZoneRevision;
+  if(origin){
+    const source=state.cards.find(c=>c.instanceId===origin.source&&c.controllerPlayerId===origin.actor&&c.definitionId==='servant.lionking.skill.sc-lionking-3');
+    const result=runtime(state).trustedBattleResultSnapshots?.[origin.result];
+    if(destination!=='event_outside_game'||origin.round!==state.round.roundNumber||!source||!result||!result.winners.includes(origin.actor)||!doHasProcessedEvent(runtime(state).processedEvents,`${origin.result}:win:${origin.actor}`)||resolved.some(e=>e.candidate.zone!=='event_battlefield'||e.candidate.locationId!==result.battlefieldId))throw new Error('Invalid Lion King retirement origin');
+  }
   // A dedicated Rock replacement may move on the board or enter its terminal
   // Lostbelt zones, never the ordinary draw/discard inventory.
   if(destination==='event_deck'&&resolved.some(({candidate})=>indiaDedicatedRockSlot(state,candidate)))
@@ -241,7 +286,15 @@ export function moveEventRuleCandidates(
   const battlefieldLocations = destination === 'event_battlefield'
     ? resolved.map((entry) => battlefieldDestinationLocation(state, entry, options))
     : [];
-  for (const {candidate} of resolved) eventMetadata(pack, candidate.eventCardId);
+  const nativeIndia=new Set(resolved.filter(e=>origin&&resolveLionKingIndiaCandidate(state,e.candidate.token)).map(e=>e.candidate.token));
+  const writerRows=origin?resolved.map(({candidate,index,placement})=>{
+    const native=nativeIndia.has(candidate.token)?liveIndiaPlacement(state,candidate.eventCardId,candidate.locationId as LocationId):undefined;
+    const printed=getEventPrintedReward(pack,candidate.eventCardId);
+    const value=printed.kind==='variable'&&native?placement?.victoryPoints:printed.kind==='fixed'?printed.value:undefined;
+    if(typeof value!=='number'||!Number.isSafeInteger(value)||value<0)throw new Error('Invalid frozen Lion King reward');
+    return [candidate.token,index,candidate.eventCardId,candidate.ruleInstanceId??null,candidate.locationId!,value] as const;
+  }):undefined;
+  for (const {candidate} of resolved) if(!nativeIndia.has(candidate.token))eventMetadata(pack, candidate.eventCardId);
   const retired = new Map<string, EventRuleCandidate>();
   if (destination === 'event_discard' || destination === 'event_outside_game') {
     const dedicated = resolved.map(e => e.candidate).filter(c => isLostbeltEventId(c.eventCardId));
@@ -258,6 +311,13 @@ export function moveEventRuleCandidates(
     if (source.zone==='event_battlefield' && source.ruleInstanceId &&
         (destination!=='event_battlefield'||source.locationId!==battlefieldLocations[resolvedIndex]||options.visibility==='hidden_until_trigger'))
       dropWitchEventBoost(state,{placement:source.ruleInstanceId});
+    if(nativeIndia.has(source.token)){
+      const cycle=currentIndiaCycle(state);const card=cycle?.cards.find(c=>c.instanceId===source.ruleInstanceId);
+      if(!origin||!cycle||!card||card.zone!=='field'||card.round!==origin.round)throw new Error('Invalid native Indian retirement');
+      commitIndiaRoundCleanup(cycle,origin.round,new Set([card.instanceId]),new Set());
+      retired.set(source.eventCardId,{...source,zone:'event_outside_game',token:'india:removed:'+card.instanceId});
+      continue;
+    }
     const metadata = eventMetadata(pack, source.eventCardId);
     if (retired.has(source.eventCardId)) continue;
     if (destination === 'event_deck') {
@@ -311,7 +371,7 @@ export function moveEventRuleCandidates(
 
   const post = listEventRuleCandidates(state, pack, [destination]);
   const used = new Set<string>();
-  return resolved.map(({ candidate: source }) => {
+  const moved=resolved.map(({ candidate: source }) => {
     const dedicatedReceipt=retired.get(source.eventCardId);
     if(dedicatedReceipt) return dedicatedReceipt;
     for (let i = post.length - 1; i >= 0; i--) {
@@ -323,6 +383,8 @@ export function moveEventRuleCandidates(
     }
     throw new Error(`Moved event is missing from destination: ${source.eventCardId}`);
   });
+  if(origin&&writerRows)appendProcessedKey(runtime(state).processedEvents,lionKingWriterKey(origin,revision,writerRows));
+  return moved;
 }
 
 export function moveEventRuleCandidate(
