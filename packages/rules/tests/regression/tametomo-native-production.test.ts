@@ -10,6 +10,7 @@ import {
 } from '../../src/ability/tametomo-reveal';
 import { advanceAbilityPhase, initializeActionTurns } from '../../src/ability/interpreter';
 import { loadAuthoringJson } from '../../src/ability/loader';
+import { refreshDerivedCardPlayForbids } from '../../src/ability/color-token';
 import { createMatchSession, restoreMatchSession } from '../../src/match-session';
 import { finishOpening, humans, referenceSevenMasters } from '../acceptance/seven-roster-test-helpers';
 
@@ -80,7 +81,7 @@ describe('Minamoto no Tametomo (Archer) native production admission', () => {
     expect(loaded.report).toEqual([]);
     expect(loaded.cards[TAMETOMO_S1]?.cardFace).toMatchObject({ cost: 2, basePower: 7, attributes: ['敏捷'] });
     expect(loaded.cards[TAMETOMO_S2]?.cardFace).toMatchObject({ cost: 5, basePower: 11, attributes: ['力量'] });
-    expect(loaded.cards[TAMETOMO_S3]?.cardFace).toMatchObject({ cost: 10, basePower: 19, attributes: ['力量'] });
+    expect(loaded.cards[TAMETOMO_S3]?.cardFace).toMatchObject({ cost: 10, basePower: 19, attributes: ['力量','宝具'] });
     expect(loaded.cards[TAMETOMO_S1]?.playRequirements).toEqual([{ type: 'skill_zone_mana_at_least', value: 8 }]);
     expect(loaded.cards[TAMETOMO_S2]?.playRequirements).toEqual([{ type: 'skill_zone_mana_at_least', value: 8 }]);
     expect(loaded.cards[TAMETOMO_S3]?.playRequirements).toEqual([{ type: 'skill_zone_mana_at_least', value: 8 }]);
@@ -100,7 +101,7 @@ describe('Minamoto no Tametomo (Archer) native production admission', () => {
     const compiledS3 = compiled.cards.find((c: { id: string }) => c.id === TAMETOMO_S3);
     expect(compiledS3).toMatchObject({
       attribute: 'strength',
-      attributes: ['strength'],
+      attributes: ['strength', 'special'],
       printedCost: 10,
       printedValue: 19,
     });
@@ -257,4 +258,34 @@ describe('Minamoto no Tametomo (Archer) native production admission', () => {
     expect(session.state.abilityRuntime!.revealedServants).toContain(p1.id);
     expect(session.getClientProjection(p2.id).view.players.find(pl => pl.id === p1.id)?.servantPackage?.id).toBe(TAMETOMO);
   });
+  it('S3 is a dual-attribute Noble Phantasm in real play, the situation ban, paid history and viewer projection', () => {
+    let session=createTametomoSession(20261284);
+    const s=session.state, p=s.players[0]!;
+    for(const other of s.players)other.locationId=other.id===p.id?'miyama_town':'recon';
+    const s3=s.cards.find(c=>c.ownerPlayerId===p.id&&c.definitionId===TAMETOMO_S3)!;
+    const hand=s.cards.find(c=>c.ownerPlayerId===p.id&&c.zone==='hand')!;
+    p.mana=10;advanceAbilityPhase(s,'action',1);initializeActionTurns(s);s.round.prioritySeat=p.seat;
+    s.currentSituationCardId='situation.angra_mainyu_shadow';delete s.currentSituationColorToken;refreshDerivedCardPlayForbids(s);
+    expect(session.dispatchPlayerAction(p.id,{type:'skip_normal_move'}).ok).toBe(true);
+    const stage={type:'stage_attack_card' as const,cardInstanceId:s3.instanceId,faceDown:false};
+    expect(session.getPlayerView(p.id).legalActions.some(a=>(a.type==='stage_attack_card'||a.type==='play_card')&&a.cardInstanceId===s3.instanceId&&!a.faceDown)).toBe(false);
+    const before=structuredClone(s);
+    expect(session.dispatchPlayerAction(p.id,stage).ok).toBe(false);
+    expect(s).toEqual(before);
+    delete s.currentSituationCardId;refreshDerivedCardPlayForbids(s);
+    for(const cmd of [stage,{type:'stage_attack_card' as const,cardInstanceId:hand.instanceId,faceDown:true},{type:'confirm_staged_attack' as const}]){
+      const result=session.dispatchPlayerAction(p.id,cmd);
+      expect(result.ok,JSON.stringify(result.rejection)).toBe(true);
+    }
+    expect(s.players[0]!.mana).toBe(0);
+    expect(s.abilityRuntime!.noblePhantasmCostsThisRound[p.id]).toContainEqual({cardId:s3.instanceId,cost:10});
+    for(const viewer of [p.id,s.players[1]!.id,'spectator:tametomo']){
+      const actual=session.getClientProjection(viewer).view.cards.find(c=>c.instanceId===s3.instanceId);
+      expect(actual?.isNoblePhantasm).toBe(true);
+    }
+    session=restoreMatchSession(session.serializeSession(),AUTH);
+    expect(session.state.abilityRuntime!.noblePhantasmCostsThisRound[p.id]).toContainEqual({cardId:s3.instanceId,cost:10});
+    expect(session.getClientProjection(p.id).view.cards.find(c=>c.instanceId===s3.instanceId)?.isNoblePhantasm).toBe(true);
+  });
+
 });

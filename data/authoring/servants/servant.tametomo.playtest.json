@@ -100,9 +100,10 @@
       },
       "printedText": "无效果",
       "cardFace": {
-        "typeLabel": "力量",
+        "typeLabel": "力量/宝具",
         "attributes": [
-          "力量"
+          "力量",
+          "宝具"
         ],
         "cost": 10,
         "basePower": 19
