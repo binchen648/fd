@@ -1,6 +1,6 @@
 import type { GameState } from '../schema/game';
 import type { CardInstance } from '../schema/card';
-import type { AuthoringAbility, PendingAfterPlayBatch, SafeEvent } from './types';
+import type { AuthoringAbility, PendingAfterPlayBatch, PendingDecision, SafeEvent } from './types';
 import { appendProcessedKey, doEventsOfType, doHasProcessedEvent, processedKeysWithPrefix } from '../do-incremental-capture';
 import { nativeRoundAttempt } from './round-attempt-event';
 import { sameColorTokenAttribute } from './color-token';
@@ -135,7 +135,21 @@ export function parvatiTrishulaArmed(s:GameState,sourceId:string,actor:string):b
  e.details?.epoch===String(nativeRoundAttempt(s)));
  return found.length===1&&validReceipt(s,found[0]!);
 }
-export function validParvatiTrishulaHistory(s:GameState):boolean{
+/** A real Trishula declaration may still be awaiting its original card choice
+ * while a server-owned effect-play payment temporarily wraps that decision.
+ * The referenced parent is not authority by itself: the caller must validate
+ * the complete suspended command and receipts through canonical replay. */
+function pendingTrishulaSelection(s:GameState,use:SafeEvent,verifySharedDecision?: (d:PendingDecision)=>boolean):boolean {
+ if(use.roundNumber!==s.round.roundNumber||use.details?.epoch!==String(nativeRoundAttempt(s)))return false;
+ const current=s.abilityRuntime?.pendingDecision;
+ const matches=(d:PendingDecision|undefined)=>!!d&&!d.sharedAttackPayment&&d.target?.id==='parvati-trishula-hand'&&
+   d.controllerId===use.playerId&&d.context?.controllerId===use.playerId&&
+   d.context.sourceCardId===use.sourceCardId&&d.context.abilityId===PARVATI_PLAY;
+ if(matches(current))return true;
+ const parent=current?.sharedAttackPayment?.previousDecision;
+ return !!current&&matches(parent)&&verifySharedDecision?.(current)===true;
+}
+export function validParvatiTrishulaHistory(s:GameState,verifySharedDecision?: (d:PendingDecision)=>boolean):boolean{
  const r=s.abilityRuntime;if(!r)return true;
  if(Object.values(r.structuredPlayerFlagsByPlayer??{}).some(flags=>flags[LEGACY_COUNTER]!==undefined))return false;
  const rows=receipts(s),keys=processedKeysWithPrefix(r.processedEvents,PREFIX);
@@ -149,7 +163,7 @@ export function validParvatiTrishulaHistory(s:GameState):boolean{
  for(const use of declarations){
   const at=r.events.indexOf(use),choices=selections.filter(e=>same(use,e)),plays=actual.filter(e=>same(use,e)),magic=rows.filter(e=>same(use,e));
   if(!use.playerId||!use.sourceCardId||!use.roundNumber||use.abilityId!==PARVATI_PLAY||use.details?.phase!=='action'||use.details.epoch!==String(nativeRoundAttempt(s,use.roundNumber,at))||!isHistoricalParvatiSource(s,use.sourceCardId,PARVATI_TRISHULA,use.playerId,use.roundNumber,at)||choices.length>1)return false;
-  if(!choices.length){if(plays.length||magic.length||r.pendingDecision?.context.sourceCardId!==use.sourceCardId||r.pendingDecision.context.abilityId!==PARVATI_PLAY)return false;continue;}
+  if(!choices.length){if(plays.length||magic.length||!pendingTrishulaSelection(s,use,verifySharedDecision))return false;continue;}
   const choice=choices[0]!;let ids:unknown;try{ids=JSON.parse(choice.details?.selected??'null');}catch{return false;}
   if(choice.visibility!==choice.playerId||choice.abilityId!==PARVATI_PLAY||!Array.isArray(ids)||ids.length>PARVATI_HAND_PLAY_SPEC.max||new Set(ids).size!==ids.length||ids.length!==plays.length||!plays.every((e,i)=>e.cardInstanceId===ids[i]&&r.events.indexOf(e)>r.events.indexOf(choice))||r.events.indexOf(choice)<=at)return false;
   const phaseSequence=int(use.details.sequence,0),choiceAt=r.events.indexOf(choice);
