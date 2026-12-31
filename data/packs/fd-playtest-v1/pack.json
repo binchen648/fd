@@ -120,7 +120,9 @@
     "data/authoring/servants/servant.tametomo.playtest.json",
     "data/authoring/servants/servant.emiya.playtest.json",
     "data/authoring/servants/servant.karna.json",
-    "data/authoring/servants/servant.elizabeth.json"
+    "data/authoring/servants/servant.elizabeth.json",
+    "data/authoring/servants/servant.caenis.json",
+    "data/authoring/servants/servant.gareth.json"
   ],
   "authoringMasterFiles": [
     "data/authoring/masters/master.kayneth.json",

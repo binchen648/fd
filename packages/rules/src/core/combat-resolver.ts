@@ -1129,7 +1129,13 @@ function buildBattleResultFromRanked(
   const situation = domestic ? situationById.get(state.currentSituationCardId ?? '') : undefined;
   if(domestic && !situation) throw new Error('Taiga workshop requires a current known situation');
   // C.C.C. shares one participant roster and score settlement, combining both printed pools.
-  const competitionVpPool = ranked.length>1 ? (domestic ? situation!.mana : printedCompetitionVp) : 0;
+  const garethWolfReductionMap = (state as GameState & { modeState?: { garethWolfContestVpReductionByBattlefield?: Record<string, { round: number; amount: number }> } }).modeState?.garethWolfContestVpReductionByBattlefield;
+  const garethWolfReduction = groupedBattlefieldMembers(state, battlefieldId).reduce((sum, field) => {
+    const entry = garethWolfReductionMap?.[field];
+    return sum + (entry && entry.round === state.round.roundNumber && Number.isSafeInteger(entry.amount) && entry.amount > 0 ? entry.amount : 0);
+  }, 0);
+  const rawCompetitionVpPool = ranked.length>1 ? (domestic ? situation!.mana : printedCompetitionVp) : 0;
+  const competitionVpPool = Math.max(0, rawCompetitionVpPool - garethWolfReduction);
   const hasLocationReward = location?.rewardHooks.includes("location_rewards") === true &&
     typeof location.vpRewardRules?.location === "number";
   const locationVpPool = hasLocationReward ? location!.vpRewardRules!.location! : 0;

@@ -1,0 +1,357 @@
+{
+  "schemaVersion": "fd-card-authoring-v1",
+  "archiveType": "servant_skill_card_archive",
+  "id": "servant.caenis",
+  "name": "凯妮丝",
+  "class": "Lancer",
+  "sourcePolicy": {
+    "priority": [
+      "original_card_image",
+      "chm_association",
+      "final_rules",
+      "ocr_draft"
+    ]
+  },
+  "publicInformation": {
+    "overviewImage": "references/fate-domination/images/servants/凯妮丝.png",
+    "gender": "female"
+  },
+  "deck": [
+    { "cardId": "card.cardb1", "source": "original_card_image_reviewed_2026-12-30" },
+    { "cardId": "card.cardb2", "source": "original_card_image_reviewed_2026-12-30" },
+    { "cardId": "card.cardb3", "source": "original_card_image_reviewed_2026-12-30" },
+    { "cardId": "card.cardb4", "source": "original_card_image_reviewed_2026-12-30" },
+    { "cardId": "card.cardb4", "source": "original_card_image_reviewed_2026-12-30" },
+    { "cardId": "card.cardq1", "source": "original_card_image_reviewed_2026-12-30" },
+    { "cardId": "card.cardq2", "source": "original_card_image_reviewed_2026-12-30" },
+    { "cardId": "card.cardq2", "source": "original_card_image_reviewed_2026-12-30" },
+    { "cardId": "card.cardq3", "source": "original_card_image_reviewed_2026-12-30" },
+    { "cardId": "card.cardluck", "source": "original_card_image_reviewed_2026-12-30" },
+    { "cardId": "card.cardluck", "source": "original_card_image_reviewed_2026-12-30" },
+    { "cardId": "card.cardsurveil", "source": "original_card_image_reviewed_2026-12-30" }
+  ],
+  "cards": [
+    {
+      "id": "servant.caenis.skill.sc-caenis-1",
+      "aliases": ["sc_caenis_1"],
+      "legacyId": "sc_caenis_1",
+      "name": "海神的偏爱",
+      "cardType": "servant_skill",
+      "owner": { "type": "servant", "id": "servant.caenis" },
+      "printedText": "被动：当此牌存在于你的技能区时，你的移动不会受到卡牌效果的限制。\n残留：凯妮斯成为凯尼斯，凯尼斯为男性。\n前哨阶段：关闭此牌，获得3点魔力。本回合中你不可再打出此牌。",
+      "cardFace": {
+        "typeLabel": "宝具",
+        "attributes": ["宝具"],
+        "cost": 2,
+        "basePower": 2
+      },
+      "playTiming": { "phase": "action", "window": "controller_play_card_window" },
+      "playRequirements": [
+        { "type": "skill_zone_mana_at_least", "value": 8 }
+      ],
+      "abilities": [
+        {
+          "id": "sc-caenis-1.unrestricted-movement",
+          "kind": "passive",
+          "printedClause": "被动：当此牌存在于你的技能区时，你的移动不会受到卡牌效果的限制。",
+          "activation": { "trigger": "while_active" },
+          "conditions": [],
+          "targets": [],
+          "cost": [],
+          "effects": [],
+          "ruleModifiers": [
+            {
+              "operation": "ignore",
+              "rule": "caenis.card_movement_restrictions",
+              "scope": { "subject": "controller" }
+            }
+          ],
+          "creates": [],
+          "lifecycle": {
+            "duration": "while_card_active",
+            "cleanup": "when_card_leaves_active_area"
+          },
+          "responseWindow": {},
+          "limit": {},
+          "visibility": {},
+          "execution": { "mode": "automatic", "allowedOperations": [] }
+        },
+        {
+          "id": "sc-caenis-1.residual",
+          "kind": "residual",
+          "printedClause": "残留：凯妮斯成为凯尼斯，凯尼斯为男性。",
+          "activation": { "trigger": "on_card_played", "opens": "immediate" },
+          "conditions": [],
+          "targets": [],
+          "cost": [],
+          "effects": [],
+          "ruleModifiers": [],
+          "creates": [],
+          "lifecycle": {
+            "duration": "while_card_active",
+            "cleanup": "when_card_leaves_active_area"
+          },
+          "responseWindow": {},
+          "limit": {},
+          "visibility": {},
+          "execution": { "mode": "automatic", "allowedOperations": [] }
+        },
+        {
+          "id": "sc-caenis-1.advance-close-mana",
+          "kind": "phase_action",
+          "printedClause": "前哨阶段：关闭此牌，获得3点魔力。本回合中你不可再打出此牌。",
+          "activation": {
+            "phase": "advance",
+            "opens": "controller_action_window",
+            "requiresSourceState": "active"
+          },
+          "conditions": [],
+          "targets": [],
+          "cost": [],
+          "effects": [
+            { "type": "caenis_advance_close_for_mana" }
+          ],
+          "ruleModifiers": [],
+          "creates": [],
+          "lifecycle": {
+            "duration": "while_card_active",
+            "cleanup": "when_card_leaves_active_area"
+          },
+          "responseWindow": {},
+          "limit": { "type": "per_round", "uses": 1, "scope": "this_card" },
+          "visibility": {},
+          "execution": { "mode": "automatic", "allowedOperations": [] }
+        }
+      ],
+      "source": {
+        "imagePath": "references/fate-domination/images/skills/海神的偏爱.png",
+        "reviewedAgainstImage": true
+      }
+    },
+    {
+      "id": "servant.caenis.skill.sc-caenis-2",
+      "aliases": ["sc_caenis_2"],
+      "legacyId": "sc_caenis_2",
+      "name": "飞翔吧，吾之金色大翼",
+      "cardType": "servant_skill",
+      "owner": { "type": "servant", "id": "servant.caenis" },
+      "printedText": "【真名解放】\n行动阶段或战斗阶段：若你是凯妮斯，移动至任意地点，然后【海神，凶猛狂暴大海啸】的威力+9。\n打出时：若你是凯尼斯，合计威力+5，不再拥有地利。",
+      "cardFace": {
+        "typeLabel": "力量/宝具",
+        "attributes": ["力量", "宝具"],
+        "cost": 4,
+        "basePower": 5
+      },
+      "playTiming": { "phase": "action", "window": "controller_play_card_window" },
+      "playRequirements": [
+        { "type": "skill_zone_mana_at_least", "value": 8 }
+      ],
+      "abilities": [
+        {
+          "id": "sc-caenis-2.true-name-release",
+          "kind": "declaration_reveal",
+          "printedClause": "【真名解放】",
+          "activation": { "trigger": "on_use_declared", "requiresSourceState": "active" },
+          "effects": [
+            { "type": "reveal_information", "subject": "controller.servant", "scope": "servant_package" }
+          ],
+          "execution": { "mode": "automatic" }
+        },
+        {
+          "id": "sc-caenis-2.golden-wings-action",
+          "kind": "phase_action",
+          "printedClause": "行动阶段或战斗阶段：若你是凯妮斯，移动至任意地点，然后【海神，凶猛狂暴大海啸】的威力+9。",
+          "activation": {
+            "phase": "action",
+            "opens": "controller_action_window",
+            "requiresSourceState": "active"
+          },
+          "conditions": [
+            { "type": "caenis_is_female_form" },
+            { "type": "caenis_wings_unused_this_round" }
+          ],
+          "targets": [
+            {
+              "id": "caenis-wings-dest",
+              "type": "location",
+              "constraints": [{ "type": "any_enabled_location" }],
+              "count": { "min": 1, "max": 1 }
+            }
+          ],
+          "cost": [],
+          "effects": [
+            { "type": "caenis_boost_maelstrom", "target": "caenis-wings-dest" }
+          ],
+          "ruleModifiers": [],
+          "creates": [],
+          "lifecycle": {
+            "duration": "while_card_active",
+            "cleanup": "when_card_leaves_active_area"
+          },
+          "responseWindow": {},
+          "limit": { "type": "per_round", "uses": 1, "scope": "this_card" },
+          "visibility": {},
+          "execution": { "mode": "automatic", "allowedOperations": [] }
+        },
+        {
+          "id": "sc-caenis-2.golden-wings-combat",
+          "kind": "phase_action",
+          "printedClause": "行动阶段或战斗阶段：若你是凯妮斯，移动至任意地点，然后【海神，凶猛狂暴大海啸】的威力+9。",
+          "activation": {
+            "phase": "combat",
+            "opens": "controller_combat_action_window",
+            "requiresSourceState": "active"
+          },
+          "conditions": [
+            { "type": "caenis_is_female_form" },
+            { "type": "caenis_wings_unused_this_round" }
+          ],
+          "targets": [
+            {
+              "id": "caenis-wings-dest",
+              "type": "location",
+              "constraints": [{ "type": "any_enabled_location" }],
+              "count": { "min": 1, "max": 1 }
+            }
+          ],
+          "cost": [],
+          "effects": [
+            { "type": "caenis_boost_maelstrom", "target": "caenis-wings-dest" }
+          ],
+          "ruleModifiers": [],
+          "creates": [],
+          "lifecycle": {
+            "duration": "while_card_active",
+            "cleanup": "when_card_leaves_active_area"
+          },
+          "responseWindow": {},
+          "limit": { "type": "per_round", "uses": 1, "scope": "this_card" },
+          "visibility": {},
+          "execution": { "mode": "automatic", "allowedOperations": [] }
+        },
+        {
+          "id": "sc-caenis-2.male-on-play",
+          "kind": "forced_trigger",
+          "printedClause": "打出时：若你是凯尼斯，合计威力+5，不再拥有地利。",
+          "activation": { "trigger": "on_card_played", "requiresSourceState": "active" },
+          "conditions": [
+            { "type": "caenis_is_male_form" }
+          ],
+          "targets": [],
+          "cost": [],
+          "effects": [
+            { "type": "caenis_male_wings_surge" }
+          ],
+          "ruleModifiers": [],
+          "creates": [],
+          "lifecycle": {
+            "duration": "while_card_active",
+            "cleanup": "when_card_leaves_active_area"
+          },
+          "responseWindow": {},
+          "limit": {},
+          "visibility": {},
+          "execution": { "mode": "automatic", "allowedOperations": [] }
+        }
+      ],
+      "source": {
+        "imagePath": "references/fate-domination/images/skills/飞翔吧，吾之金色大翼.png",
+        "reviewedAgainstImage": true
+      }
+    },
+    {
+      "id": "servant.caenis.skill.sc-caenis-3",
+      "aliases": ["sc_caenis_3"],
+      "legacyId": "sc_caenis_3",
+      "name": "海神，凶猛狂暴大海啸",
+      "cardType": "servant_skill",
+      "owner": { "type": "servant", "id": "servant.caenis" },
+      "printedText": "行动阶段：若你是凯妮斯，与一名位于侦察的玩家交换位置（视为移动）。\n战斗阶段：若你是凯尼斯，此战场所有非魔术攻击威力减少X，X为3-其拥有者的地利。",
+      "cardFace": {
+        "typeLabel": "魔术",
+        "attributes": ["魔术"],
+        "cost": 5,
+        "basePower": 7
+      },
+      "playTiming": { "phase": "action", "window": "controller_play_card_window" },
+      "playRequirements": [
+        { "type": "skill_zone_mana_at_least", "value": 8 }
+      ],
+      "abilities": [
+        {
+          "id": "sc-caenis-3.swap-recon",
+          "kind": "phase_action",
+          "printedClause": "行动阶段：若你是凯妮斯，与一名位于侦察的玩家交换位置（视为移动）。",
+          "activation": {
+            "phase": "action",
+            "opens": "controller_action_window",
+            "requiresSourceState": "active"
+          },
+          "conditions": [
+            { "type": "caenis_is_female_form" }
+          ],
+          "targets": [
+            {
+              "id": "caenis-recon-target",
+              "type": "player",
+              "count": { "min": 1, "max": 1 }
+            }
+          ],
+          "cost": [],
+          "effects": [
+            { "type": "caenis_swap_with_recon", "target": "caenis-recon-target" }
+          ],
+          "ruleModifiers": [],
+          "creates": [],
+          "lifecycle": {
+            "duration": "while_card_active",
+            "cleanup": "when_card_leaves_active_area"
+          },
+          "responseWindow": {},
+          "limit": { "type": "per_round", "uses": 1, "scope": "this_card" },
+          "visibility": {},
+          "execution": { "mode": "automatic", "allowedOperations": [] }
+        },
+        {
+          "id": "sc-caenis-3.maelstrom-debuff",
+          "kind": "phase_action",
+          "printedClause": "战斗阶段：若你是凯尼斯，此战场所有非魔术攻击威力减少X，X为3-其拥有者的地利。",
+          "activation": {
+            "phase": "combat",
+            "opens": "controller_combat_action_window",
+            "requiresSourceState": "active"
+          },
+          "conditions": [
+            { "type": "caenis_is_male_form" },
+            { "type": "controller_at_battlefield" }
+          ],
+          "targets": [],
+          "cost": [],
+          "effects": [
+            { "type": "caenis_maelstrom_debuff" }
+          ],
+          "ruleModifiers": [],
+          "creates": [],
+          "lifecycle": {
+            "duration": "while_card_active",
+            "cleanup": "when_card_leaves_active_area"
+          },
+          "responseWindow": {},
+          "limit": { "type": "per_round", "uses": 1, "scope": "this_card" },
+          "visibility": {},
+          "execution": { "mode": "automatic", "allowedOperations": [] }
+        }
+      ],
+      "source": {
+        "imagePath": "references/fate-domination/images/skills/海神，凶猛狂暴大海啸.png",
+        "reviewedAgainstImage": true
+      }
+    }
+  ],
+  "userConfirmedInterpretations": [],
+  "resolvedQuestions": [
+    "凯妮丝主卡及3张技能卡印文、费用、威力、属性与12张牌库均已按原卡图逐项复核。"
+  ],
+  "openQuestions": [],
+  "adapterNotes": []
+}

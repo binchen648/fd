@@ -1304,6 +1304,7 @@ function isRestoreCardRuntimeState(value: unknown): boolean {
     (value.avalonGrantedAttribute === undefined || (typeof value.avalonGrantedAttribute === 'string' && isColorTokenReplaceableAttribute(value.avalonGrantedAttribute))) &&
     (value.colorTokenAttribute === undefined || (typeof value.colorTokenAttribute === 'string' && isColorTokenReplaceableAttribute(value.colorTokenAttribute))) &&
     (value.colorTokenExpiresAtRound === undefined || isRestoreSafeInteger(value.colorTokenExpiresAtRound, 1)) &&
+    (value.garethOverloadStrengthRound === undefined || isRestoreSafeInteger(value.garethOverloadStrengthRound, 1)) &&
     (value.sourceLocationBasicBasePowerMultiplier === undefined || isRestoreSourceLocationPower(value.sourceLocationBasicBasePowerMultiplier)) &&
     (value.reactionMovementBasePowerDoubled === undefined || value.reactionMovementBasePowerDoubled === true) &&
     (value.revealedByFaceUpPlay === undefined || value.revealedByFaceUpPlay === true) &&
@@ -7636,6 +7637,9 @@ export class MatchSession {
         delete cardState.colorTokenAttribute;
         delete cardState.colorTokenExpiresAtRound;
       }
+      if (cardState?.garethOverloadStrengthRound !== undefined && cardState.garethOverloadStrengthRound <= this.state.round.roundNumber) {
+        delete cardState.garethOverloadStrengthRound;
+      }
       const closedOrdinaryGolem = cardState?.active === false && cardState.faceDown === true &&
         (abilities.some(ability => isGolemCloseAbility(card.definitionId,ability)) ||
           (GOLEM_DEFS.includes(card.definitionId) && hasCrownComparison(this.state.abilityRuntime)));
@@ -7725,6 +7729,15 @@ export class MatchSession {
           playerId: previousControllerId,
           sourceCardId: card.instanceId,
         }));
+      }
+    }
+    const garethWolfMap = (this.state as GameState & { modeState?: { garethWolfContestVpReductionByBattlefield?: Record<string, { round: number; amount: number }> } }).modeState?.garethWolfContestVpReductionByBattlefield;
+    if (garethWolfMap) {
+      for (const [field, entry] of Object.entries(garethWolfMap)) {
+        if (!entry || entry.round <= this.state.round.roundNumber) delete garethWolfMap[field];
+      }
+      if (Object.keys(garethWolfMap).length === 0) {
+        delete (this.state as GameState & { modeState?: { garethWolfContestVpReductionByBattlefield?: unknown } }).modeState!.garethWolfContestVpReductionByBattlefield;
       }
     }
     for (const card of this.state.cards.filter((candidate) => candidate.zone === 'removed_from_game')) {
