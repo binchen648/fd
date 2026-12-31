@@ -256,3 +256,88 @@ describe('Ryouma native Sieg Balmung: same shared payment, original attribute gu
     expect(()=>restore(room)).toThrow();
   },20000);
 });
+
+function faceSetup(kind:'skadi'|'kagetora',mana:number) {
+  const room=createMatchSession({...auth,seed:20261231,preserveRosterOrder:true,randomizeInitialSeats:false,
+    startingMasterIds:['master.sieg','master.kiritsugu','master.kayneth','master.maiya','master.gatou','master.irisviel','master.olga-marie'],
+    startingServantIds:['servant.'+kind,'servant.billy','servant.medusa','servant.tomoe','servant.gilles','servant.brynhildr','servant.astolfo'],
+    humanPlayerIds:['p1','p2','p3','p4','p5','p6','p7']});
+  finishOpeningSession(room);const s=room.state;
+  s.eventPlacements=[];s.currentSituationModifiers=[];delete s.currentSituationCardId;
+  Object.assign(s.modeState!,{closedLocations:[],cardPlayForbids:[],terrainAssignments:{}});
+  for(const p of s.players){p.locationId=['p1','p2'].includes(p.id)?'miyama_town':'recon';p.mana=10;}
+  if(kind==='kagetora')s.players[2]!.locationId='shinto';
+  const ownBasics=s.cards.filter(c=>c.ownerPlayerId==='p1'&&s.abilityRuntime!.pack.cards[c.definitionId]?.cardType==='basic_attack');
+  const q=ownBasics.find(c=>c.definitionId==='card.cardq1')!;
+  const a=ownBasics.find(c=>c.definitionId==='card.carda4')!;
+  const b=ownBasics.find(c=>c.definitionId==='card.cardb1')!;
+  const dragon=s.cards.find(c=>c.ownerPlayerId==='p1'&&c.definitionId==='master.sieg.skill.s1a')!;
+  const source=s.cards.find(c=>c.ownerPlayerId==='p1'&&c.definitionId==='servant.'+kind+'.skill.sc-'+kind+(kind==='skadi'?'-1':'-3'))!;
+  const pair=kind==='skadi'?[q,a]:[source,b];
+  for(const c of (kind==='skadi'?pair:[b])){c.zone='hand';c.visibility={scope:'owner_only',ownerPlayerId:'p1'};}
+  advanceAbilityPhase(s,'action',1);initializeActionTurns(s);s.round.prioritySeat=1;s.round.startingSeat=1;
+  send(room,{type:'skip_normal_move'});send(room,{type:'activate_ability',cardInstanceId:dragon.instanceId,abilityId:'master.sieg.skill.s1a.dragon-command'});
+  const sword=room.state.cards.find(c=>c.ownerPlayerId==='p1'&&c.definitionId===BALMUNG)!;
+  expect(sword.generatedBy).toBe(dragon.instanceId);
+  for(const c of pair)send(room,{type:'stage_attack_card',cardInstanceId:c.instanceId});
+  send(room,{type:'confirm_staged_attack'});
+  room.state.players[0]!.mana=kind==='skadi'?mana+3:mana;
+  send(room,{type:'activate_ability',cardInstanceId:source.instanceId,abilityId:kind==='skadi'?'sc-skadi-1.staged-rune-choice':'sc-kagetora-3.battle-continuation'});
+  if(kind==='skadi'){
+    const decision=room.getPlayerView('p1').pendingDecision!;
+    send(room,{type:'choose_target',decisionId:decision.id,selectedIds:pair.map(c=>c.instanceId)});
+    expect(room.state.abilityRuntime!.pendingDecision!.target.id).toBe('skadi_hurricane_attack_to_play');
+  }else{
+    pick(room,'shinto');
+    const w=room.state.abilityRuntime!.responseWindows.find(w=>w.choices.some(c=>c.abilityId==='sc-kagetora-2.after-move'))!;
+    const choice=w.choices.find(c=>c.abilityId==='sc-kagetora-2.after-move')!;
+    send(room,{type:'resolve_response',windowId:w.id,cardInstanceId:choice.cardInstanceId,abilityId:choice.abilityId});
+    expect(room.state.abilityRuntime!.pendingDecision!.target.id).toBe('biten-move-attack');
+  }
+  expect(manaOf(room)).toBe(mana);
+  return {room,sword:sword.instanceId,faceId:kind==='skadi'?'skadi_hurricane_attack_face':'biten-move-face'};
+}
+describe.each(['skadi','kagetora'] as const)('native %s two-stage attack + Sieg',kind=>{
+  it.each([{mana:8,payment:'paid',cost:4},{mana:0,payment:'free',cost:0}] as const)('commits only the selected face-up physical Balmung, $payment',({mana,payment,cost})=>{
+    const f=faceSetup(kind,mana);let room=restore(f.room);
+    expect(room.getPlayerView('p1').pendingDecision!.candidates).toContain(f.sword);
+    pick(room,f.sword);room=restore(room);
+    expect(room.state.abilityRuntime!.pendingDecision!.target.id).toBe(f.faceId);
+    const face=room.getPlayerView('p1').pendingDecision!;
+    expect(face.candidates).toEqual(['\u660e\u7f6e']);
+    expect(room.dispatchPlayerAction('p1',{type:'choose_target',decisionId:face.id,selectedIds:['\u6697\u7f6e']}).ok).toBe(false);
+    expect(room.dispatchPlayerAction('p2',{type:'choose_target',decisionId:face.id,selectedIds:['\u660e\u7f6e']}).ok).toBe(false);
+    expect(manaOf(room)).toBe(mana);expect(sourceZone(room,f.sword)).toBe('skill');
+    pick(room,'\u660e\u7f6e');room=restore(room);
+    expect(room.state.abilityRuntime!.pendingDecision!.target.id).toBe(EFFECT_BALMUNG_PAYMENT);
+    expect(room.getPlayerView('p1').pendingDecision!.candidates).toEqual(mana?['paid','free',EFFECT_PLAY_CANCEL]:['free',EFFECT_PLAY_CANCEL]);
+    const old=room.getPlayerView('p1').pendingDecision!.id;
+    expect(room.state.abilityRuntime!.pendingDecision!.sharedAttackPayment!.previousDecision!.id).toBe(face.id);
+    expect(room.projectToClientState('spectator:audit').view.pendingDecision).toBeUndefined();
+    expect(room.getPlayerView('p2').pendingDecision).toBeUndefined();
+    const forged=restore(room);
+    forged.state.abilityRuntime!.pendingDecision!.sharedAttackPayment!.command={type:'choose_target',decisionId:face.id,selectedIds:['\u6697\u7f6e']};
+    expect(()=>restore(forged)).toThrow();
+    pick(room,EFFECT_PLAY_CANCEL);
+    expect(room.getPlayerView('p1').pendingDecision!.id).toBe(face.id);
+    expect(manaOf(room)).toBe(mana);expect(sourceZone(room,f.sword)).toBe('skill');expect(counters(room)).toHaveLength(0);
+    if(kind==='kagetora')expect(room.state.players[0]!.locationId).toBe('shinto');
+    room=restore(room);pick(room,'\u660e\u7f6e');pick(room,payment);
+    expect(manaOf(room)).toBe(mana-cost);expect(sourceZone(room,f.sword)).toBe('attack_area');
+    expect(room.state.abilityRuntime!.cardState[f.sword]).toMatchObject({active:true,faceDown:false,paidManaOnPlay:cost});
+    expect(counters(room).map(c=>c.controllerPlayerId)).toEqual(payment==='free'?[kind==='skadi'?'p2':'p3']:[]);
+    expect(room.dispatchPlayerAction('p1',{type:'choose_target',decisionId:old,selectedIds:[payment]}).ok).toBe(false);
+    room=restore(room);
+    expect(room.state.abilityRuntime!.attackPlayFacts!.filter(fact=>fact.instanceId===f.sword)).toHaveLength(1);
+  },25000);
+  it('restores the exact older card-selection menu at zero mana without widening its offered IDs',()=>{
+    const {room,sword}=faceSetup(kind,0);
+    const previous=room.state.abilityRuntime!.pendingDecision!;
+    previous.candidates=previous.candidates.filter(id=>id!==sword);
+    const restored=restore(room);const d=restored.getPlayerView('p1').pendingDecision!;
+    expect(d.candidates).toEqual(previous.candidates);
+    expect(restored.dispatchPlayerAction('p1',{type:'choose_target',decisionId:d.id,selectedIds:[sword]}).ok).toBe(false);
+    previous.candidates=[];
+    expect(()=>restore(room)).toThrow();
+  },20000);
+});

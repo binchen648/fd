@@ -4824,15 +4824,21 @@ function selectedEffectPlayZones(a: AuthoringAbility, targetId: unknown): readon
 // Signed menus opened before effect Balmung support used the ordinary paid
 // quote. Reconstruct that exact historical menu only during restore validation.
 const legacyEffectBalmungRestoreReads=new WeakSet<GameState>();
+function matchesLegacyBalmungMenu(s:GameState,actor:string,candidates:readonly string[],read:()=>string[]):boolean {
+  if(!s.cards.some(c=>c.ownerPlayerId===actor&&c.controllerPlayerId===actor&&c.zone==='skill'&&isSiegBalmung(s,c.instanceId)))return false;
+  legacyEffectBalmungRestoreReads.add(s);
+  try{return exactPlayerArray(candidates,read());}
+  finally{legacyEffectBalmungRestoreReads.delete(s);}
+}
 function canPlaySelectedEffectCard(s: GameState, ctx: EffectContext, effect: RuleNode, instanceId: string): boolean {
   const discount = fierceMarchDiscount(s, ctx, effect, instanceId);
   const isOverclock = ctx.abilityId === DANZOU_OVERCLOCK;
   if (isOverclock && (!validOverclockSource(s, ctx.sourceCardId, abilityDefinition(s, ctx.sourceCardId, ctx.abilityId), ctx.controllerId) ||
       !overclockPlayableSkill(s, ctx, instanceId))) return false;
-  if (isSiegBalmung(s,instanceId)&&!legacyEffectBalmungRestoreReads.has(s)) {
+  if (isSiegBalmung(s,instanceId)&&!legacyEffectBalmungRestoreReads.has(s)&&effect.face!=='face_down'&&
+      abilityDefinition(s,ctx.sourceCardId,ctx.abilityId).targets.some(t=>t.id===effect.target&&t.type==='card_instance'&&t.selection!=='all')) {
     // A selected native Balmung can use either printed payment mode; the same
     // transaction will require that choice before any effect play commits.
-    if (effect.face==='face_down'||!abilityDefinition(s,ctx.sourceCardId,ctx.abilityId).targets.some(t=>t.id===effect.target&&t.type==='card_instance'&&t.selection!=='all'))return false;
     return effectPlayModeQuote(s,ctx.controllerId,{type:'play_card',cardInstanceId:instanceId},{waiveManaCost:false,
       advanceGroupException:false,sourceZones:selectedEffectPlayZones(abilityDefinition(s,ctx.sourceCardId,ctx.abilityId),effect.target),
       ignoreRestrictedDrawLock:false,manaDiscount:discount,waiveEightManaGate:isOverclock})!==undefined;
@@ -7682,6 +7688,11 @@ function effectAttackPlayFaces(s:GameState,ctx:EffectContext,id:string):string[]
   const c=s.cards.find(c=>c.instanceId===id);
   if(!c || c.ownerPlayerId!==ctx.controllerId || c.controllerPlayerId!==ctx.controllerId ||
     !['hand','skill'].includes(c.zone) || !entersAttackArea(s,id)) return [];
+  if(isSiegBalmung(s,id)&&!legacyEffectBalmungRestoreReads.has(s)){
+    const batch=[{type:'play_card' as const,cardInstanceId:id,faceDown:false}];
+    return canPlayEffectCardCandidate(s,ctx.controllerId,id,['hand','skill'])&&cardsCanPlayInAuthoredBatch(s,[id])&&
+      requiredPlayClosures(s,ctx.controllerId,batch)?['\u660e\u7f6e']:[];
+  }
   const choices:string[]=[];
   for(const faceDown of [false,true]){
     const failure=faceDown ? faceDownEffectPlayFailure(s,ctx.controllerId,id) :
@@ -7731,7 +7742,8 @@ function validBitenMovementDecision(s: GameState, d: PendingDecision): boolean {
   if (stage ? keys.length!==1 || attack?.length!==1 : keys.length!==0) return false;
   if (!exactRestoreValue(d.target,a.targets[stage]) || !exactRestoreValue(d.remainingEffects,a.effects)) return false;
   const allowed=bitenMovementOptions(s,ctx,d.target);
-  return allowed.length>0 && exactRestoreValue(d.candidates,allowed);
+  return d.candidates.length>0&&(exactRestoreValue(d.candidates,allowed)||
+    matchesLegacyBalmungMenu(s,d.controllerId,d.candidates,()=>bitenMovementOptions(s,ctx,d.target)));
 }
 
 function bitenMovementOptions(s: GameState, ctx: EffectContext, target: RuleNode): string[] {
@@ -7764,7 +7776,9 @@ function validSkadiHurricaneDecision(s:GameState,d:PendingDecision):boolean {
   if(!isSkadiHurricaneSource(s,ctx) || d.controllerId!==ctx.controllerId || d.interaction || ctx.event ||
     d.remainingEffects.length || Object.keys(ctx.variables).length) return false;
   const options=skadiHurricaneDecisionOptions(s,d);
-  if(!exactRestoreValue(d.candidates,options)||!options.length) return false;
+  if(!d.candidates.length||!options.length||(!exactRestoreValue(d.candidates,options)&&
+     (![SKADI_HURRICANE_CARD.id,SKADI_HURRICANE_FACE.id].includes(str(d.target.id))||
+      !matchesLegacyBalmungMenu(s,d.controllerId,d.candidates,()=>skadiHurricaneDecisionOptions(s,d))))) return false;
   const usage=runtime(s).abilityUsage, round=s.round.roundNumber;
   const receipt=usage[skadiHurricaneReceipt(round,ctx)], keys=Object.keys(ctx.selections).length;
   const unused=skadiRuneUnused(usage,round,ctx.controllerId);
@@ -9326,10 +9340,22 @@ function hasSelectedConversionChoice(s:GameState,actor:string,command:AbilityCom
   if(pending.target.id===BITEN_MOVE_FACE&&!validBitenMovementDecision(s,pending)||pending.target.id===SKADI_HURRICANE_FACE.id&&!validSkadiHurricaneDecision(s,pending))return false;
   return effectSelectedHandIds(command,pending).some(id=>s.cards.some(c=>c.instanceId===id&&c.zone==='hand'&&c.ownerPlayerId===actor&&c.controllerPlayerId===actor)&&!!basicConversionChoice(s,actor,id));
 }
-function selectedNativeBalmung(s:GameState,actor:string,command:AbilityCommand,pending?:PendingDecision):boolean {
-  if(command.type!=='choose_target'||pending?.id!==command.decisionId||pending.controllerId!==actor)return false;
-  return effectSelectedHandIds(command,pending).some(id=>pending.candidates.includes(id)&&isSiegBalmung(s,id)&&
+function selectedNativeBalmungIds(s:GameState,actor:string,command:AbilityCommand,pending?:PendingDecision):readonly string[] {
+  if(command.type!=='choose_target'||pending?.id!==command.decisionId||pending.controllerId!==actor||!Array.isArray(command.selectedIds))return [];
+  // The two existing face selectors already authenticate the first physical
+  // selection. The second command must be precisely their legal face-up choice;
+  // a dark-face, stale menu or unrelated choice may not open an attack payment.
+  const bitenFace=pending.target.id===BITEN_MOVE_FACE;
+  const skadiFace=pending.target.id===SKADI_HURRICANE_FACE.id;
+  const nestedFace=bitenFace||skadiFace;
+  if(nestedFace&&(command.selectedIds.length!==1||command.selectedIds[0]!=='\u660e\u7f6e'||
+     !pending.candidates.includes(command.selectedIds[0])||
+     (bitenFace?!validBitenMovementDecision(s,pending):!validSkadiHurricaneDecision(s,pending))))return [];
+  return effectSelectedHandIds(command,pending).filter(id=>(nestedFace||pending.candidates.includes(id))&&isSiegBalmung(s,id)&&
     s.cards.some(c=>c.instanceId===id&&c.ownerPlayerId===actor&&c.controllerPlayerId===actor&&c.zone==='skill'));
+}
+function selectedNativeBalmung(s:GameState,actor:string,command:AbilityCommand,pending?:PendingDecision):boolean {
+  return selectedNativeBalmungIds(s,actor,command,pending).length>0;
 }
 function shareTransaction(actor:string,continuation:ShareContinuation):ShareTransaction {
   return {actor,receipts:continuation.receipts,cursor:0,...(continuation.mealFoodChoices?{mealFoods:{receipts:continuation.mealFoodChoices,cursor:0}}:{}),...(continuation.effectPlayChoices&&continuation.command.type==='choose_target'?{effectPlay:{selectedIds:effectSelectedHandIds(continuation.command,continuation.previousDecision),receipts:continuation.effectPlayChoices,cursor:0}}:{}),
@@ -9949,10 +9975,7 @@ function validRyoumaExtraPlay(s:GameState,d:PendingDecision):boolean {
 }
 function validRyoumaExtraPlayCandidates(s:GameState,d:PendingDecision):boolean {
   if(exactPlayerArray(d.candidates,ryoumaExtraPlayOptions(s,d.context)))return true;
-  if(!s.cards.some(c=>c.ownerPlayerId===d.controllerId&&c.controllerPlayerId===d.controllerId&&c.zone==='skill'&&isSiegBalmung(s,c.instanceId)))return false;
-  legacyEffectBalmungRestoreReads.add(s);
-  try{return exactPlayerArray(d.candidates,ryoumaExtraPlayOptions(s,d.context));}
-  finally{legacyEffectBalmungRestoreReads.delete(s);}
+  return matchesLegacyBalmungMenu(s,d.controllerId,d.candidates,()=>ryoumaExtraPlayOptions(s,d.context));
 }
 
 
@@ -10996,7 +11019,7 @@ function projectedPendingDecisionCandidates(s: GameState, pending: PendingDecisi
   if (isBeastDecision(pending)) return expectedChaosBeastDecision(s, pending)?.candidates ?? [];
   if (pending.target.id === MORGAN_AVALON_PAYMENT) return morganAvalonPaymentOptions(s, pending) ? pending.candidates : [];
   if (pending.target.id === 'direct_ruler_seal_option') return directSealOffer(s, pending.context.directRulerSealId ?? '', viewerId)?.candidates ?? [];
-  if (pending.context.abilityId === SKADI_HURRICANE) return skadiHurricaneDecisionOptions(s, pending);
+  if (pending.context.abilityId === SKADI_HURRICANE) return skadiHurricaneDecisionOptions(s, pending).filter(id=>pending.candidates.includes(id));
   if (pending.context.abilityId === CARMILLA_TORTURE) return carmillaDarkSlots(s, pending.context);
   if (pending.target.id === MOLAY_CLOSE_TARGET) return molayCloseOptions(s, pending.context);
   if (pending.target.id === RYOUMA_EXTRA_PLAY) return ryoumaExtraPlayOptions(s, pending.context).filter(id=>pending.candidates.includes(id));
@@ -30956,6 +30979,10 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
         }
       }
       const selected = command.selectedIds;
+      if(d.context.abilityId===BITEN_AFTER_MOVE&&[BITEN_MOVE_ATTACK,BITEN_MOVE_FACE].includes(str(d.target.id))&&
+         (!validBitenMovementDecision(s,d)||!Array.isArray(selected)||selected.length!==1||
+          !projectedPendingDecisionCandidates(s,d,playerId).includes(selected[0]!)))
+        reject('illegal_target','Biten movement selection is not available in this window');
       if(isTokiomiBurnRemovalDecision(d)){chooseTokiomiBurnRemoval(s,d,selected);break;}
       if(isPublicToolDecision(d)){submitPublicTool(s,d,selected);break;}
       if(d.target.id===GRAVITY_CHOICE){
@@ -33879,8 +33906,7 @@ function validBitenPaymentDecision(s: GameState, d: PendingDecision): boolean {
         !selectedNativeBalmung(s,x.amakusaEntryActorId??d.controllerId,x.command,x.previousDecision)||
         new Set(x.balmungPlayChoices.map(r=>r?.cardInstanceId)).size!==x.balmungPlayChoices.length||
         !x.balmungPlayChoices.every(r=>!!r&&Object.keys(r).length===2&&typeof r.cardInstanceId==='string'&&
-          effectSelectedHandIds(x.command,x.previousDecision).includes(r.cardInstanceId)&&x.previousDecision?.candidates.includes(r.cardInstanceId)&&
-          isSiegBalmung(s,r.cardInstanceId)&&s.cards.some(c=>c.instanceId===r.cardInstanceId&&c.ownerPlayerId===(x.amakusaEntryActorId??d.controllerId)&&c.controllerPlayerId===c.ownerPlayerId&&c.zone==='skill')&&
+          selectedNativeBalmungIds(s,x.amakusaEntryActorId??d.controllerId,x.command,x.previousDecision).includes(r.cardInstanceId)&&
           (r.payment==='paid'||r.payment==='free'))))||
       (!entry && !conversion && !meal && !balmung && (akiha?akihaManaSource(s,d.controllerId)?.instanceId:amakusa?quoteAmakusaMana(s,d.controllerId)?.sourceId:bitenManaSource(s,d.controllerId)?.instanceId) !== d.context.sourceCardId)) return false;
   const copy = cloneGameStateSharingPack(s);
