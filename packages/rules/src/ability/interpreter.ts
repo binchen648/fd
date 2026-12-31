@@ -279,8 +279,9 @@ import {
 import { checkExtendedCondition, resolveExtendedEffect } from './extended-effects';
 import { hasBattleLoserSkillSetAside, isBattleLoserSkillSetAside } from './loader';
 import {
-  activeCardColorToken, anyCardAttrMatchesSource, cardMatchesSourceAttribute, COLOR_TOKEN_SITUATION_TARGET, decodeColorTokenEventTarget,
-  effectiveSourceAttribute, encodeColorTokenEventTarget, isFaceUpSkillCardForColorToken,
+  activeCardColorToken, anyCardAttrMatchesSource, cardMatchesSourceAttribute, COLOR_TOKEN_SITUATION_TARGET,
+  decodeColorTokenEventTarget, decodeColorTokenExtraSituationTarget,
+  effectiveSourceAttribute, encodeColorTokenEventTarget, encodeColorTokenExtraSituationTarget, isFaceUpSkillCardForColorToken,
   mapReplaceableAttribute, normalizeColorTokenAttribute, placementMatchesAttribute, refreshDerivedCardPlayForbids, sameColorTokenAttribute,
 } from './color-token';
 import { clearTransientCardTransformState, getEffectiveCardAttributes, isStoredCardValueId } from './card-instance-state';
@@ -3783,13 +3784,15 @@ function validAshwatthamaDeferredCurses(s: GameState): boolean {
   if (deferred.length === 0) return true;
   const r = runtime(s);
   if (r.preventEffects || !r.pendingDecision || (s.round.activePhase !== 'battle' && s.round.activePhase !== 'round_end')) return false;
-  const seen = new Set<string>();
+  const counts = new Map<string, number>();
   for (const item of deferred) {
     if (!item || typeof item !== 'object') return false;
     const entry = item as { sourceCardId?: unknown; controllerId?: unknown };
     if (typeof entry.sourceCardId !== 'string' || typeof entry.controllerId !== 'string') return false;
-    if (seen.has(entry.sourceCardId)) return false;
-    seen.add(entry.sourceCardId);
+    const maxPerSource = alicePhantom(s, entry.controllerId) ? 2 : 1;
+    const nextCount = (counts.get(entry.sourceCardId) ?? 0) + 1;
+    if (nextCount > maxPerSource) return false;
+    counts.set(entry.sourceCardId, nextCount);
     if (!isNativeAshwatthamaS1Source(s, entry.sourceCardId, entry.controllerId, ASHWATTHAMA_CURSE_ABILITY, (st, id) => Boolean(cardTextSuppressionSource(st, id)))) {
       return false;
     }
@@ -16236,6 +16239,9 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
       if (attrs.length > 0 && maxAssignments >= 1) {
         const usedBoardTokens = new Set<string>();
         if (s.currentSituationColorToken) usedBoardTokens.add(normalizeColorTokenAttribute(s.currentSituationColorToken) ?? s.currentSituationColorToken);
+        for (const extraToken of Object.values(s.extraSituationColorTokens ?? {})) {
+          if (extraToken) usedBoardTokens.add(normalizeColorTokenAttribute(extraToken) ?? extraToken);
+        }
         for (const ep of s.eventPlacements) {
           if (ep.visibility.scope === 'public' && ep.colorTokenAttribute) {
             usedBoardTokens.add(normalizeColorTokenAttribute(ep.colorTokenAttribute) ?? ep.colorTokenAttribute);
@@ -22940,9 +22946,16 @@ function stageNextColorTokenChoice(s: GameState, ctx: EffectContext): void {
     const encoded = encodeColorTokenEventTarget(index, placement);
     return tx.assignedCardIds.includes(encoded) ? [] : [encoded];
   });
-  const eligibleSituation = s.currentSituationCardId && !s.currentSituationColorToken && !tx.assignedCardIds.includes(COLOR_TOKEN_SITUATION_TARGET)
-    ? [COLOR_TOKEN_SITUATION_TARGET]
-    : [];
+  const eligibleSituation = [
+    ...(s.currentSituationCardId && !s.currentSituationColorToken && !tx.assignedCardIds.includes(COLOR_TOKEN_SITUATION_TARGET)
+      ? [COLOR_TOKEN_SITUATION_TARGET]
+      : []),
+    ...(s.extraActiveSituationCardIds ?? []).flatMap((extraId) => {
+      if (s.extraSituationColorTokens?.[extraId]) return [];
+      const encoded = encodeColorTokenExtraSituationTarget(extraId);
+      return tx.assignedCardIds.includes(encoded) ? [] : [encoded];
+    }),
+  ];
   const eligibleCards = [...eligibleAttackCards, ...eligibleSkillCards, ...eligibleEvents, ...eligibleSituation];
   if (eligibleCards.length === 0) {
     delete r.pendingColorTokenAssignments;
@@ -27804,6 +27817,7 @@ export function processAbilityEvent(s: GameState, event: AbilityEvent): void {
   runtime(copy).revision++;
   Object.assign(s, copy);
   if (copy.currentSituationColorToken === undefined) delete s.currentSituationColorToken;
+  if (copy.extraSituationColorTokens === undefined) delete s.extraSituationColorTokens;
   copyBattlefieldAttackOfferServerAuthority(copy, s);
   copyBattleCloseDrawPlayServerAuthority(copy, s);
 }
@@ -27821,6 +27835,7 @@ export function processAbilitySystemEvent(s: GameState, label: string, event: Om
   runtime(copy).revision++;
   Object.assign(s, copy);
   if (copy.currentSituationColorToken === undefined) delete s.currentSituationColorToken;
+  if (copy.extraSituationColorTokens === undefined) delete s.extraSituationColorTokens;
   copyBattlefieldAttackOfferServerAuthority(copy, s);
   copyBattleCloseDrawPlayServerAuthority(copy, s);
 }
@@ -28178,6 +28193,7 @@ export function advanceAbilityPhase(
   runtime(copy).revision++;
   Object.assign(s, copy);
   if (copy.currentSituationColorToken === undefined) delete s.currentSituationColorToken;
+  if (copy.extraSituationColorTokens === undefined) delete s.extraSituationColorTokens;
   copyBattlefieldAttackOfferServerAuthority(copy, s);
   copyBattleCloseDrawPlayServerAuthority(copy, s);
 }
@@ -30713,6 +30729,13 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
             if (targetId === COLOR_TOKEN_SITUATION_TARGET) {
               if (!s.currentSituationCardId || s.currentSituationColorToken) reject('invalid_target', 'No untagged active situation card for color token');
               s.currentSituationColorToken = normalizedChoice;
+              refreshDerivedCardPlayForbids(s);
+            } else if (decodeColorTokenExtraSituationTarget(targetId)) {
+              const extraSitId = decodeColorTokenExtraSituationTarget(targetId)!;
+              if (!s.extraActiveSituationCardIds?.includes(extraSitId) || s.extraSituationColorTokens?.[extraSitId]) {
+                reject('invalid_target', 'No untagged extra active situation card for color token');
+              }
+              (s.extraSituationColorTokens ??= {})[extraSitId] = normalizedChoice;
               refreshDerivedCardPlayForbids(s);
             } else {
               const eventTarget = decodeColorTokenEventTarget(targetId);

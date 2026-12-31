@@ -17,7 +17,8 @@ import {
   hasAshwatthamaAngerDouble,
   validAshwatthamaDustDecision,
 } from '../../src/ability/ashwatthama-abilities';
-import { advanceAbilityPhase, calculateCardPower, cardManaCost, getLegalActions, initializeActionTurns } from '../../src/ability/interpreter';
+import { advanceAbilityPhase, calculateCardPower, cardManaCost, getLegalActions, initializeActionTurns, isDeferredAbilityRuntimeProvenanceValidForRestore } from '../../src/ability/interpreter';
+import { refreshDerivedCardPlayForbids } from '../../src/ability/color-token';
 import { loadAuthoringJson } from '../../src/ability/loader';
 import { projectCurrentPlayerPowerBreakdowns } from '../../src/core/combat-resolver';
 import { createMatchSession, restoreMatchSession } from '../../src/match-session';
@@ -409,6 +410,19 @@ describe('Ashwatthama (Archer) native production admission', () => {
       ashwatthamaDeferredCurses: [{ sourceCardId: s1.instanceId, controllerId: p1.id }],
     };
     expect(() => restoreMatchSession(forgedCurseSnap, AUTH)).toThrow();
+
+    // Hokusai extraSituationColorTokens rewrites extra active situation modifiers & forbids, and rejects forged keys on restore
+    session.state.players[0]!.locationId = 'miyama_town';
+    session.state.extraActiveSituationCardIds = ['situation.furious'];
+    session.state.extraSituationModifiers = [{ sourceId: 'situation.furious', label: 'extra-str', targetTag: '力量', operation: 'add', value: 2 }];
+    session.state.extraSituationColorTokens = { 'situation.furious': '宝具' };
+    refreshDerivedCardPlayForbids(session.state);
+    const dyedExtraBreakdown = projectCurrentPlayerPowerBreakdowns(session.state, [p1.id]);
+    expect((dyedExtraBreakdown[p1.id]?.modifiers ?? []).some(m => m.label === 'extra-str')).toBe(false);
+    const forgedTokenSnap = structuredClone(session.serializeSession());
+    forgedTokenSnap.state.extraSituationColorTokens = { 'situation.not_active': '力量' };
+    expect(() => restoreMatchSession(forgedTokenSnap, AUTH)).toThrow();
+    delete session.state.extraSituationColorTokens;
   });
 
   it('S3 Dust to Dust does NOT double-count shared terrain when Master Alice ALICE_TERRAIN ascension spans two battlefields', () => {
@@ -461,5 +475,32 @@ describe('Ashwatthama (Archer) native production admission', () => {
     const s3 = s.cards.find(c => c.ownerPlayerId === p1.id && c.definitionId === ASHWATTHAMA_S3)!;
     // Printed 7 - 6 = 1 (would be 0 if sharedBase were double-counted as 6 + 6 = 12!)
     expect(cardManaCost(s, s3.instanceId)).toBe(1);
+
+    // Alice dual-win deferred Krishna Curse: up to 2 entries for same S1 allowed when Alice phantom is live, 3 rejected
+    const s1 = s.cards.find(c => c.ownerPlayerId === p1.id && c.definitionId === ASHWATTHAMA_S1)!;
+    s1.zone = 'attack_area';
+    s.abilityRuntime!.cardState[s1.instanceId] = { active: true, faceDown: false, playedRound: 1 };
+    s.round.activePhase = 'battle';
+    s.abilityRuntime!.pendingDecision = {
+      id: 'alice-blocker',
+      controllerId: p1.id,
+      target: { id: 'dummy', type: 'choice', selection: 'choose', count: { min: 1, max: 1 } },
+      candidates: ['a'],
+      min: 1,
+      max: 1,
+      context: { sourceCardId: s1.instanceId, abilityId: 'dummy', controllerId: p1.id, selections: {} },
+      remainingEffects: [],
+    };
+    mode.ashwatthamaDeferredCurses = [
+      { sourceCardId: s1.instanceId, controllerId: p1.id },
+      { sourceCardId: s1.instanceId, controllerId: p1.id },
+    ];
+    expect(isDeferredAbilityRuntimeProvenanceValidForRestore(s)).toBe(true);
+    mode.ashwatthamaDeferredCurses = [
+      { sourceCardId: s1.instanceId, controllerId: p1.id },
+      { sourceCardId: s1.instanceId, controllerId: p1.id },
+      { sourceCardId: s1.instanceId, controllerId: p1.id },
+    ];
+    expect(isDeferredAbilityRuntimeProvenanceValidForRestore(s)).toBe(false);
   });
 });

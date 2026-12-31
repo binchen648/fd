@@ -377,8 +377,14 @@ export function neutralEventPowerAdds(state: GameState, placement: EventPlacemen
       attacks.filter(card => matchesAttribute(card.tags,filter)).length > condition.right;
   };
 
-  const printedMana = state.currentSituationCardId ? situationById.get(state.currentSituationCardId)?.mana : undefined;
-  const positiveSituation = typeof printedMana === 'number' && printedMana > 0;
+  const activeSituationIds = [
+    ...(state.currentSituationCardId ? [state.currentSituationCardId] : []),
+    ...(state.extraActiveSituationCardIds ?? []),
+  ];
+  const positiveSituation = activeSituationIds.some((id) => {
+    const mana = situationById.get(id)?.mana;
+    return typeof mana === 'number' && mana > 0;
+  });
   const out = new Map<string,{ modifierId:string; amount:number; instanceId?:string }>();
   const witchPaid=witchPaidPowerSpec(definition);
   const core=definition.abilities.find(a=>a.id===CORE_INTRUSION+'.basic-attack-power-plus-two');

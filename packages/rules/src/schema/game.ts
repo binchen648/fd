@@ -241,6 +241,8 @@ export interface GameState {
   extraSituationModifiers?: CombatModifierRule[];
   /** Current-round Hokusai 【颜色】 token attribute override on the active situation card. */
   currentSituationColorToken?: string;
+  /** Current-round Hokusai 【颜色】 token attribute overrides keyed by extraActiveSituationCardIds entry. */
+  extraSituationColorTokens?: Record<string, string>;
   eventPlacements: EventPlacementState[];
   /** Physical events removed by an ability, retained for later deck recycling. */
   eventDiscardPile?: EventDiscardState[];

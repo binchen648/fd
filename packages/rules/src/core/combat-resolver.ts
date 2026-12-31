@@ -206,12 +206,15 @@ function getSituationBreakdowns(
   });
   const rules = mapCombatModifierRulesByColorToken(rawRules, state.currentSituationColorToken);
   const cityLocations: readonly string[] = ['miyama_town', 'shinto'];
-  const extraRules = state.extraSituationModifiers?.filter(rule => {
+  const rawExtraRules = state.extraSituationModifiers?.filter(rule => {
     const total = rule.condition === 'has_repeated_attribute' && rule.targetTag === 'same_attribute';
     if (total && !includeTotalModifiers) return false;
     const loc = participant.physicalTerrainField ?? (total ? locationId : battlefieldId);
     return !loc || cityLocations.includes(loc);
   });
+  const extraRules = rawExtraRules?.flatMap(rule =>
+    mapCombatModifierRulesByColorToken([rule], state.extraSituationColorTokens?.[rule.sourceId]) ?? [],
+  );
   const combined = [...(rules ?? []), ...(extraRules ?? [])];
   return getRuleBreakdowns("situation", combined, participant, shielded);
 }

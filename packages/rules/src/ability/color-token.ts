@@ -9,7 +9,18 @@ export const COLOR_TOKEN_CANONICAL_ATTRIBUTES = ['力量', '迅捷', '魔术', '
 export type ColorTokenAttribute = (typeof COLOR_TOKEN_CANONICAL_ATTRIBUTES)[number];
 
 export const COLOR_TOKEN_SITUATION_TARGET = 'situation:current';
+export const COLOR_TOKEN_EXTRA_SITUATION_PREFIX = 'situation:extra:';
 export const COLOR_TOKEN_EVENT_PREFIX = 'event_placement:';
+
+export function encodeColorTokenExtraSituationTarget(situationId: string): string {
+  return `${COLOR_TOKEN_EXTRA_SITUATION_PREFIX}${situationId}`;
+}
+
+export function decodeColorTokenExtraSituationTarget(targetId: string): string | undefined {
+  if (!targetId.startsWith(COLOR_TOKEN_EXTRA_SITUATION_PREFIX)) return undefined;
+  const id = targetId.slice(COLOR_TOKEN_EXTRA_SITUATION_PREFIX.length);
+  return id.length > 0 ? id : undefined;
+}
 
 const ATTRIBUTE_ALIAS_TO_CANONICAL: Record<string, ColorTokenAttribute> = {
   力量: '力量',
@@ -236,7 +247,7 @@ export function refreshDerivedCardPlayForbids(
   for (const extraId of state.extraActiveSituationCardIds ?? []) {
     const extraSit = situationById.get(extraId);
     if (!extraSit?.forbidAttributes?.length) continue;
-    for (const attribute of extraSit.forbidAttributes) {
+    for (const attribute of mapReplaceableAttributes(extraSit.forbidAttributes, state.extraSituationColorTokens?.[extraId])) {
       situationForbids.push({
         sourceId: extraSit.id,
         sourceType: 'situation',

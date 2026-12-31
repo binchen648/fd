@@ -24,7 +24,7 @@ import {DISPUTE_OPEN,DISPUTE_DONE,DISPUTE_PARENT_MOVE,isDisputePrivateChoice,val
 import {planMasterDeckBonusDraw,bonusDrawFact,DRAW_BONUS_FACT,DRAW_CALLBACK_FACT,provenMasterDeckDrawBonus,ordinaryDrawStepFact} from './ability/master-deck-draw-bonus';
 import {preflightMasterDeckOpeningBonus,beginShiftedParticipantDraw} from './ability/interpreter';
 import {
-  COLOR_TOKEN_SITUATION_TARGET, decodeColorTokenEventTarget,
+  COLOR_TOKEN_SITUATION_TARGET, decodeColorTokenEventTarget, decodeColorTokenExtraSituationTarget,
   isColorTokenReplaceableAttribute, mapCombatModifierRulesByColorToken,
   mapReplaceableAttributes, refreshDerivedCardPlayForbids,
 } from './ability/color-token';
@@ -2202,7 +2202,7 @@ function isRestoreGameState(value: unknown, packKind: MatchSessionRestorePackKin
   const pendingColorTokens = cardRuntime.pendingColorTokenAssignments;
   if (pendingColorTokens !== undefined) {
     const isValidColorTokenTargetId = (id: string): boolean =>
-      instanceIds.has(id) || id === COLOR_TOKEN_SITUATION_TARGET || decodeColorTokenEventTarget(id) !== undefined;
+      instanceIds.has(id) || id === COLOR_TOKEN_SITUATION_TARGET || decodeColorTokenExtraSituationTarget(id) !== undefined || decodeColorTokenEventTarget(id) !== undefined;
     if (!isRestoreRecord(pendingColorTokens) ||
         typeof pendingColorTokens.sourceCardId !== 'string' || !instanceIds.has(pendingColorTokens.sourceCardId) ||
         typeof pendingColorTokens.abilityId !== 'string' ||
@@ -2389,6 +2389,13 @@ function isRestoreGameState(value: unknown, packKind: MatchSessionRestorePackKin
     }
   }
   if (value.currentSituationColorToken !== undefined && (typeof value.currentSituationColorToken !== 'string' || !isColorTokenReplaceableAttribute(value.currentSituationColorToken))) return false;
+  if (value.extraSituationColorTokens !== undefined) {
+    if (!isRestoreRecord(value.extraSituationColorTokens)) return false;
+    const extraSet = new Set(Array.isArray(value.extraActiveSituationCardIds) ? (value.extraActiveSituationCardIds as string[]) : []);
+    for (const [k, v] of Object.entries(value.extraSituationColorTokens)) {
+      if (!extraSet.has(k) || typeof v !== 'string' || !isColorTokenReplaceableAttribute(v)) return false;
+    }
+  }
 
   if (!value.eventPlacements.every((entry) => isRestoreEventPlacement(entry, locationIds, playerIds, eventIds))) return false;
   const activeLostbeltIds = (value.eventPlacements as Array<{eventCardId:string}>).map(p => p.eventCardId).filter(isLostbeltEventId);
@@ -3420,6 +3427,11 @@ function labelCandidate(state: GameState, id: string, targetId?: string, viewerI
   if (id === COLOR_TOKEN_SITUATION_TARGET) {
     const sit = state.currentSituationCardId ? situationById.get(state.currentSituationCardId) : undefined;
     return { id, label: sit ? `当前局势：${sit.name}` : '当前局势', kind: 'option', groupKey: 'situation', groupLabel: '当前局势' };
+  }
+  const extraSitId = decodeColorTokenExtraSituationTarget(id);
+  if (extraSitId) {
+    const sit = situationById.get(extraSitId);
+    return { id, label: sit ? `额外局势：${sit.name}` : '额外局势', kind: 'option', groupKey: 'situation', groupLabel: '当前局势' };
   }
   const eventTarget = decodeColorTokenEventTarget(id);
   if (eventTarget) {
@@ -7626,6 +7638,7 @@ export class MatchSession {
     delete this.state.extraActiveSituationCardIds;
     delete this.state.extraSituationModifiers;
     delete this.state.currentSituationColorToken;
+    delete this.state.extraSituationColorTokens;
     for (const placement of this.state.eventPlacements) {
       delete placement.colorTokenAttribute;
     }
