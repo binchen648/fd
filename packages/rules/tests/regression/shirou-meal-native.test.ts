@@ -2,14 +2,15 @@ import {describe,it,expect} from 'vitest';
 import {createMatchSession,restoreMatchSession} from '../../src/match-session';
 import {getMasterSaintQuartz} from '../../src/core/saint-quartz';
 import {advanceAbilityPhase,calculateCardPower} from '../../src/ability/interpreter';
+import {automationTargetCandidates} from '../../src/ai/staged-play-continuation';
 import {assignDeploymentTerrain} from '../../src/ability/terrain-state';
 import {foodCount,mealProtection,validMealHistory,MEAL_MASTER,MEAL_PROCUREMENT,MEAL_MENU,MEAL_ASCENSION} from '../../src/ability/shirou-meal';
 import {finishOpening,humans,dispatch,choose,type Session} from '../acceptance/seven-roster-test-helpers';
 const auth={persistenceSecret:'meal-native-secret:'+('3'.repeat(64)),persistenceScope:'meal-native-scope:'+('4'.repeat(64))};
-function setup(shakespeare=false){
- const g=shakespeare?createMatchSession({...auth,seed:17,preserveRosterOrder:true,randomizeInitialSeats:false,humanPlayerIds:humans,manualAiSteps:true,
+function setup(shakespeare=false,ai=false){
+ const g=shakespeare?createMatchSession({...auth,seed:17,preserveRosterOrder:true,randomizeInitialSeats:false,humanPlayerIds:ai?humans.slice(1):humans,manualAiSteps:true,
  startingMasterIds:['master.shirou-meal','master.waver','master.celenike','master.dan','master.caren','master.bazett','master.fujino'],
- startingServantIds:['servant.shakespeare','servant.drake','servant.achilles','servant.tomoe','servant.kintoki','servant.jeanne','servant.medea']}):createMatchSession({...auth,seed:17,preserveRosterOrder:true,randomizeInitialSeats:false,humanPlayerIds:humans,manualAiSteps:true,
+ startingServantIds:['servant.shakespeare','servant.drake','servant.achilles','servant.tomoe','servant.kintoki','servant.jeanne','servant.medea']}):createMatchSession({...auth,seed:17,preserveRosterOrder:true,randomizeInitialSeats:false,humanPlayerIds:ai?humans.slice(1):humans,manualAiSteps:true,
  startingMasterIds:['master.shirou-meal','master.waver','master.celenike','master.dan','master.caren','master.bazett','master.fujino'],
  startingServantIds:['servant.artoriac','servant.drake','servant.achilles','servant.tomoe','servant.kintoki','servant.jeanne','servant.medea']});
  finishOpening(g);g.state.eventPlacements=[];g.state.currentSituationModifiers=[];delete g.state.currentSituationCardId;
@@ -135,4 +136,32 @@ it('already-paid next-shuffle protection is consumed on the actual next ordinary
  for(const c of g.state.cards)if(c.ownerPlayerId==='p1'&&['hand','deck'].includes(c.zone))c.zone='discard';
  (g as unknown as {drawToHandLimit:(s:Session['state'],p:string,limit:number)=>boolean}).drawToHandLimit(g.state,'p1',3);
  expect(g.state.players[0]!.vp).toBe(5);expect(mealProtection(g.state,'p1')).toBe(false);expect(validMealHistory(g.state)).toBe(true);
+},15000);
+
+it('actual AI continues paid meal ascension without removing the human cancel choice',()=>{
+ const g=setup(true,true);openAction(g,1,'situation.furious');
+ const sh=g.state.cards.find(c=>c.ownerPlayerId==='p1'&&c.definitionId==='servant.shakespeare.skill.sc-shakespeare-2')!;
+ dispatch(g,'p1',{type:'activate_ability',cardInstanceId:sh.instanceId,abilityId:'sc-shakespeare-2.role-reversal'});
+ collect(g);
+ const asc=card(g,'ascension'),stage={type:'stage_attack_card' as const,cardInstanceId:asc.instanceId};
+ dispatch(g,'p1',stage);
+ const view=g.getPlayerView('p1'),legal=view.legalActions.find(a=>a.type==='choose_target')!;
+ expect(view.pendingDecision?.abilityId).toBe('shirou-meal-food-payment');
+ expect(legal.candidates).toEqual(['meat','cancel']);
+ choose(g,'p1',['cancel']);
+ expect(g.getPlayerView('p1').stagedAttacks??[]).toEqual([]);
+ expect(foodCount(g.state,'p1','meat')).toBe(1);
+ dispatch(g,'p1',stage);
+ const live=g.getPlayerView('p1'),offer=live.legalActions.find(a=>a.type==='choose_target')!;
+ expect(automationTargetCandidates(live,offer,'p1')).toEqual(['meat']);
+ const before=g.state.players[0]!.mana;
+ expect(g.stepAiOnce()).toMatchObject({acted:true,playerId:'p1',actionType:'choose_target'});
+ expect(g.getPlayerView('p1').stagedAttacks?.[0]?.cards.some(c=>c.cardInstanceId===asc.instanceId)).toBe(true);
+ expect(foodCount(g.state,'p1','meat')).toBe(1);
+ const second=g.getPlayerView('p1').legalActions.find(a=>a.type==='stage_attack_card'&&a.cardInstanceId!==asc.instanceId&&a.faceDown===true);
+ expect(second).toBeDefined();dispatch(g,'p1',second!);
+ dispatch(g,'p1',{type:'confirm_staged_attack'});
+ expect(foodCount(g.state,'p1','meat')).toBe(0);
+ expect(g.state.players[0]!.mana).toBe(before-3);
+ expect(g.state.abilityRuntime!.cardState[asc.instanceId]?.paidManaOnPlay).toBe(3);
 },15000);
