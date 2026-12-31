@@ -10,11 +10,14 @@ export const expansionOfferKey=(playerId:string)=>'lostbelt.predraw-expansion:'+
 
 /** Only the formal India steward currently has a playable, registered regional expansion. */
 export function preDrawExpansionDecision(s:GameState,id:string):PendingDecision|undefined {
-  if(s.round.roundNumber!==10||s.round.activePhase!=='round_start'||s.currentSituationCardId!==ALIEN_CLIMAX_IDS[1])return;
+  const round=s.round.roundNumber;
+  const primary=round===10&&s.currentSituationCardId===ALIEN_CLIMAX_IDS[1];
+  const additional=round>10&&s.extraActiveSituationCardIds?.includes(ALIEN_CLIMAX_IDS[1]);
+  if(s.round.activePhase!=='round_start'||!(primary||additional))return;
   const opening=((s as GameState & {modeState?:unknown}).modeState as {roundOpening?:{nextEvent?:number;drawCursor?:number}}|undefined)?.roundOpening;
-  if(opening?.nextEvent!==0||opening.drawCursor!==undefined||!validLostbeltEventPile(s.lostbeltEventPile)||s.lostbeltEventPile.drawn.length)return;
+  if(opening?.nextEvent!==0||opening.drawCursor!==undefined||!validLostbeltEventPile(s.lostbeltEventPile)||primary&&s.lostbeltEventPile.drawn.length)return;
   const cycle=currentIndiaCycle(s),r=s.abilityRuntime;
-  if(!cycle||!r||r.preventEffects||cycle.entryRound===10||r.abilityUsage[expansionOfferKey(cycle.controllerId)]===10)return;
+  if(!cycle||!r||r.preventEffects||cycle.entryRound===round||r.abilityUsage[expansionOfferKey(cycle.controllerId)]===round)return;
   const owner=s.players.find(p=>p.id===cycle.controllerId&&p.status==='active'&&p.masterCardId==='master.peperoncino');
   if(!owner||r.pack.characters?.['master.peperoncino']?.kind!=='master')return;
   const source=s.cards.find(c=>c.ownerPlayerId===owner.id&&c.controllerPlayerId===owner.id&&c.zone==='skill'&&c.definitionId==='master.peperoncino.skill.s1');

@@ -39,6 +39,17 @@ const choices=(room:ReturnType<typeof draft>)=>room.serializeRoom().draft!.seats
   masterChoices:row.masterChoices,servantChoices:row.servantChoices,lockedMasterId:row.lockedMasterId,lockedServantId:row.lockedServantId,
 }));
 
+// Draft projections serialize character identities as complete JSON string tokens.
+const hasDraftIdentity=(encoded:string,id:string)=>encoded.includes(JSON.stringify(id));
+
+it('distinguishes complete hidden servant identities from legitimate shared prefixes',()=>{
+  const hidden='servant.gil';
+  expect(hasDraftIdentity(JSON.stringify({myDraft:{servantChoices:['servant.gilles']}}),hidden)).toBe(false);
+  expect(hasDraftIdentity(JSON.stringify({seats:[{lockedServantId:hidden}]}),hidden)).toBe(true);
+  expect(hasDraftIdentity(JSON.stringify({seats:[{servantChoices:[hidden]}]}),hidden)).toBe(true);
+  expect(hasDraftIdentity(JSON.stringify({identities:{[hidden]:true}}),hidden)).toBe(true);
+});
+
 it('autopicks only from the dealt seat, preserves draft privacy, and restores the exact pairing',()=>{
   const room=draft();
   const rows=choices(room);
@@ -50,8 +61,8 @@ it('autopicks only from the dealt seat, preserves draft privacy, and restores th
   const encoded=JSON.stringify(my);
   expect(my.lockedCount).toBe(6);
   for(const seat of rows.slice(1)){
-    expect(encoded).not.toContain(seat.lockedServantId!);
-    expect(seat.servantChoices.every(id=>!encoded.includes(id))).toBe(true);
+    expect(hasDraftIdentity(encoded,seat.lockedServantId!)).toBe(false);
+    expect(seat.servantChoices.every(id=>!hasDraftIdentity(encoded,id))).toBe(true);
   }
   const restored=restoreMatchRoom(room.serializeRoom(),room.getPersistenceContext());
   expect(choices(restored)).toEqual(rows);

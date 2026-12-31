@@ -45,4 +45,16 @@ it('real linked Amakusa copied Nursery restart clears active Roche defeat but pe
  r=signed(r);expect(hasEffectDefeat(r.state,owner)).toBe(false);expect(validatedParticipantDefeatAssignmentHistory(r.state,owner,def,'roche.betrayal.dispute')).toBe(true);
  const receipt=r.state.abilityRuntime!.events.find(e=>e.type==='amakusa_public_skill_used'&&e.sourceCardId===copy.instanceId)!;const old=receipt.cardInstanceId;receipt.cardInstanceId=source;try{expect(()=>signed(r)).toThrow();}finally{receipt.cardInstanceId=old;}
  expect(validatedParticipantDefeatAssignmentHistory(r.state,owner,def,'roche.betrayal.dispute')).toBe(true);
+ // The genuine Amakusa restart is also a new native phase attempt. Retain the original draw and provenance assertions above.
+ for(let i=0;i<20&&r.state.round.activePhase==='preparation';i++){
+  clean(r);if(r.state.round.activePhase==='preparation')expect(r.passPriority(r.state.players.find(p=>p.seat===r.state.round.prioritySeat)!.id).ok).toBe(true);
+ }
+ expect(r.state.round.activePhase).toBe('advance');
+ const first=r.state.players.find(p=>p.seat===r.state.round.prioritySeat)!;
+ dispatch(r,first.id,{type:'deploy_player',locationId:'shinto'});
+ expect(r.state.abilityRuntime!.deploymentHistoryThisRound?.byPlayer[first.id]).toContain('shinto');
+ expect(r.state.abilityRuntime!.processedEvents).toContain(`deploy-location:${round}:${first.id}:nursery-attempt:1`);
+ r=signed(r);
+ expect(r.state.abilityRuntime!.deploymentHistoryThisRound?.byPlayer[first.id]).toContain('shinto');
+ expect(validatedParticipantDefeatAssignmentHistory(r.state,owner,def,'roche.betrayal.dispute')).toBe(true);
 },60000);

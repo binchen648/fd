@@ -2,7 +2,8 @@ import {rocheBetrayalUpgrade} from './master-deck-draw-bonus';
 import {activeJinakoAscension} from './jinako-basic-conversion';
 import { brynMultiplier } from './brynhildr-bond';
 import { activeCardColorToken, mapReplaceableAttributes, sameColorTokenAttribute } from './color-token';
-import { retainedAttackAttributes, retainedSionTerritoryValues } from './interpreter';
+import { matchesLuckName } from './andersen-story';
+import { retainedAttackAttributes, retainedSionTerritoryValues, lionKingHasActiveRoundTable } from './interpreter';
 import { conditionalRevealedSourceAttributes } from './revealed-card-mechanics';
 import { isActiveCardSource } from '../core/card-source-state';
 import { effectiveCardDefinition } from './temporary-attacks';
@@ -11,6 +12,8 @@ import type { GameState } from '../schema/game';
 import type { LocationId } from '../schema/location';
 
 /** Current physical-card attributes after instance-scoped transforms. Printed definitions remain immutable. */
+const lionKingLuckGuard = new Set<string>();
+
 export function getEffectiveCardAttributes(state: GameState, cardInstanceId: string, battleLocation?: LocationId): string[] {
   const card = state.cards.find((candidate) => candidate.instanceId === cardInstanceId);
   if (!card) return [];
@@ -65,13 +68,25 @@ export function getEffectiveCardAttributes(state: GameState, cardInstanceId: str
     ? (runtime?.amakusaDeckLoans ?? []).filter(loan => loan.sourceId === cardInstanceId &&
       loan.controllerId === card.controllerPlayerId && loan.round === state.round.roundNumber).flatMap(loan => loan.attributes)
     : [];
-  const effective=[...base,...gained,...passiveGranted,...borrowedAttributes,...conditionalRevealedSourceAttributes(state, cardInstanceId),...(rocheBetrayalUpgrade(state,card)!==undefined?['魔术']:[])];
+  const effective=[...base,...gained,...passiveGranted,...borrowedAttributes,...conditionalRevealedSourceAttributes(state, cardInstanceId),...(rocheBetrayalUpgrade(state,card)!==undefined?['魔术']:[]),...(activeSource && runtime?.cardState[cardInstanceId]?.garethOverloadStrengthRound===state.round.roundNumber?['力量']:[])];
   const transformed=brynMultiplier(state,card)===2
     ? (colorToken
         ? [...effective, colorToken]
         : [...effective.filter(a=>!sameColorTokenAttribute(a,'迅捷')),'力量'])
     : effective;
   const result=retainedAttackAttributes(state,card,[...new Set(transformed)],battleLocation);
+  if (card.zone === 'attack_area' && activeSource &&
+      !lionKingLuckGuard.has(cardInstanceId) &&
+      lionKingHasActiveRoundTable(state, card.controllerPlayerId)) {
+    lionKingLuckGuard.add(cardInstanceId);
+    try {
+      if (matchesLuckName(state, cardInstanceId, card.definitionId)) {
+        return [...new Set([...result, '力量', '迅捷', '魔术', '特殊', '宝具'])];
+      }
+    } finally {
+      lionKingLuckGuard.delete(cardInstanceId);
+    }
+  }
   if(activeJinakoAscension(state,card.controllerPlayerId)&&activeSource){
     const original=runtime?.pack.cards[card.definitionId]?.cardFace.attributes;
     if(Array.isArray(original))return [...new Set([...result,...original.filter((a):a is string=>typeof a==='string')])];

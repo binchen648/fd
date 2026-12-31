@@ -4,6 +4,7 @@ import { neutralEventVortexLocksExit } from './event-movement-effects';
 import type { LocationId } from '../schema/location';
 import type { GameState } from '../schema/game';
 import {indiaTownLocked} from './peperoncino-era-cycle';
+import { caenisMovementUnrestricted } from './interpreter';
 
 /** Movement restrictions derive from the latest authoritative public event placements.
  * modeState.movementLocks is a diagnostic snapshot, never authority: removal,
@@ -49,6 +50,9 @@ export function movementLockAt(state: GameState, locationId: string | undefined,
   const mode = (state as GameState & { modeState?: { closedLocations?: unknown } }).modeState;
   // Situation deployment/entry bans do not prevent a player already there from leaving.
   let blocksEntry = Array.isArray(mode?.closedLocations) && mode.closedLocations.includes(locationId);
+  if (playerId && caenisMovementUnrestricted(state, playerId)) {
+    return blocksEntry ? { blocksEntry: true, blocksExit: false } : NO_LOCK;
+  }
   let blocksExit = indiaTownLocked(state,playerId,locationId) || neutralEventVortexLocksExit(state,locationId as LocationId,playerId);
   for (const lock of movementLocks(state,playerId)) {
     if (lock.locationId !== locationId) continue;

@@ -2288,14 +2288,6 @@
     "baselineLine": 185
   },
   {
-    "file": "packages/rules/tests/regression/battle-shared-victory-vp-trigger.test.ts",
-    "scope": "twoBattlefieldSharedWinnerSession / session",
-    "category": "unfixed-roster",
-    "expression": "rules . createMatchSession ( { seed : 20260904 , humanPlayerId : 'p1' , humanPlayerIds : [ 'p1' ] } )",
-    "count": 1,
-    "baselineLine": 61
-  },
-  {
     "file": "packages/rules/tests/regression/battle-terminal-gatou-reward.test.ts",
     "scope": "P3-B22 Gatou phase-terminal mobile-player reward / settles through the production phase-terminal path after scoring / session",
     "category": "unfixed-roster",
