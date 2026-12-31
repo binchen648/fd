@@ -1,3 +1,4 @@
+import {PARVATI_PLAY,PARVATI_DEFEAT,liveParvatiPlaySource,recordParvatiMagicBatch,parvatiTrishulaArmed,validParvatiTrishulaHistory} from './parvati-trishula';
 import { hasCurrentAlteraOrbitalEntry, hasHistoricalAlteraOrbitalEntry, qualifiesAsBattleAttack, readAlteraPlacementAnchor, planAlteraTearRelocation, commitAlteraTearRelocation, validAlteraRelocationHistory } from './battle-attack-eligibility';
 import { isNonRecursivePrintedAttackPower } from './printed-attack-rank';
 import { KIREI_EXECUTOR_CONDITION, KIREI_SUPERVISOR_CONDITION, KIREI_RECON_EFFECT, KIREI_ASCENSION, KIREI_BASIC_POWER, KIREI_ASCENSION_SUPERVISOR, KIREI_ASCENSION_EXECUTOR, KIREI_ASCENSION_DEFEAT_EFFECT, KIREI_DEFEAT_COMMITTED, isHistoricalKireiAscension, isKireiExecutorImmunity, isKireiSupervisorDefeat, isKireiBasicPower, kireiRole, nativeKireiRoleCondition, recordKireiClassIntel, knownKireiClassByPlayer, KIREI_INTEL_RECEIPT } from './kirei-role';
@@ -6004,7 +6005,7 @@ function condition(s: GameState, ctx: EffectContext, c: RuleNode): boolean {
       return sortedDesc.length > keep && (p.vp + (p.pseudoVp ?? 0)) <= sortedDesc[keep]!;
     }
     case 'parvati_trishula_armed':
-      return structuredCounterValue(s, ctx.controllerId, 'parvati_trishula_defeat_round') === s.round.roundNumber;
+      return parvatiTrishulaArmed(s,ctx.sourceCardId,ctx.controllerId);
     case 'romulus_all_battle_opponents_are_rome':
       return phase(s)==='combat' && isBattlefield(s,p.locationId) && !isClosedBattlefield(s,p.locationId) &&
         allOpponentsAreRome(s,p.id,[p.id,...(selectorPlayerIds(s,ctx,'engaged_opponents_same_battlefield')??[])]);
@@ -8343,6 +8344,7 @@ function drainAmorEliminations(s:GameState):void {
 }
 
 function canActivateWithAvailableValues(s: GameState, sourceId: string, a: AuthoringAbility, event?: AbilityEvent): boolean {
+  if(a.id===PARVATI_PLAY&&(event||!liveParvatiPlaySource(s,card(s,sourceId),card(s,sourceId).controllerPlayerId)))return false;
   const phaseSource = a.id === DEATH_CLAW_VP || a.id === RIN_ASCENSION_REMOVE
     ? s.cards.find(c=>c.instanceId===sourceId) : undefined;
   const committedPhaseTerminal = !!phaseSource && committedPhaseClauseTerminal(s,phaseSource,a,event);
@@ -11017,8 +11019,7 @@ export function ordinaryRedSkillSourceEligible(s:GameState, source:CardInstance,
       (!a.activation.trigger || ['while_active','when_play_requirements_checked'].includes(String(a.activation.trigger)))) ||
       a.kind==='declaration_reveal') return true;
   if (!event) return (isLogicalDayJoinAbility(a) && logicalDayJoinAvailable(s,source.instanceId,a,source.controllerPlayerId)) ||
-    (a.id === 'sc-parvati-3.trishula-defeat' && source.definitionId === 'servant.parvati.skill.sc-parvati-3' &&
-      structuredCounterValue(s, source.controllerPlayerId, 'parvati_trishula_defeat_round') === s.round.roundNumber);
+    (a.id===PARVATI_DEFEAT&&parvatiTrishulaArmed(s,source.instanceId,source.controllerPlayerId));
   const id=source.instanceId,ctx=context(s,id,a.id,event), round=s.round.roundNumber;
   const ownPlay=event.type==='on_card_played' && event.sourceCardId===id && event.playerId===source.controllerPlayerId;
   // Multiple clauses may be committed by the same play even if an earlier one
@@ -14880,20 +14881,8 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
       break;
     }
     case 'parvati_trishula_play': {
-      const handBasics = s.cards
-        .filter(c => c.controllerPlayerId === p.id && c.zone === 'hand' && definition(s, c.instanceId)?.cardType === 'basic_attack')
-        .map(c => c.instanceId);
-      if (!handBasics.length) break;
-      r.pendingDecision = {
-        id: nextId(s, 'parvati-trishula-hand'),
-        controllerId: p.id,
-        context: ctx,
-        target: { id: 'parvati-trishula-hand', type: 'card_instance', count: { min: 0, max: Math.min(3, handBasics.length) } },
-        candidates: handBasics,
-        min: 0,
-        max: Math.min(3, handBasics.length),
-        remainingEffects: [],
-      };
+      const hand=parvatiTrishulaHandDecision(s,ctx,nextId(s,'parvati-trishula-hand'));
+      if(hand)r.pendingDecision=hand;
       break;
     }
     case 'claim_and_discard_location_events': {
@@ -18289,6 +18278,7 @@ function exactNumberMap(left: Record<string, number>, right: Record<string, numb
 
 /** Restore-time semantic/provenance gate for executable deferred AbilityRuntime state. */
 export function isDeferredAbilityRuntimeProvenanceValidForRestore(s: GameState): boolean {
+  if(!validParvatiTrishulaHistory(s))return false;
   if(!validNativeRoundAttemptStateForRestore(s)||!validSakuraCorrosionTransfersForRestore(s)||!validEmiyaUbwBuildHistoryForRestore(s))return false;
   if (!validTwelveLaborsForRestore(s)) return false;
   if(!validEventPoolLossForRestore(s))return false;
@@ -19080,6 +19070,17 @@ function finishSakuraCorrosion(s:GameState,d:PendingDecision,selected:string[]):
   r.events.push({type:'sakura_corrosion_committed',playerId:owner,sourceCardId:source.instanceId,abilityId:ctx.abilityId,movedCount:selected.length});
 }
 
+function parvatiTrishulaHandDecision(s:GameState,ctx:EffectContext,id:string):PendingDecision|undefined{
+  const source=s.cards.find(c=>c.instanceId===ctx.sourceCardId);
+  if(!/^parvati-trishula-hand-[1-9][0-9]*$/.test(id)||ctx.abilityId!==PARVATI_PLAY||ctx.event||!source||
+     !liveParvatiPlaySource(s,source,ctx.controllerId)||runtime(s).usedAbilities[source.instanceId+':'+PARVATI_PLAY]!==s.round.roundNumber||
+     Object.keys(ctx.selections).length||Object.keys(ctx.variables).length||ctx.bindings&&Object.keys(ctx.bindings).length)return;
+  const hand=candidates(s,ctx,{id:'parvati-trishula-hand',type:'card_instance'});
+  if(!hand.length)return;
+  const max=Math.min(3,hand.length);
+  return {id,controllerId:ctx.controllerId,context:ctx,target:{id:'parvati-trishula-hand',type:'card_instance',count:{min:0,max}},
+    candidates:hand,min:0,max,remainingEffects:[]};
+}
 export function isCanonicalGenericPendingDecisionForRestore(s: GameState, decision: PendingDecision): boolean {
   if(isTokiomiBurnRemovalDecision(decision))return exactRestoreValue(decision,expectedTokiomiBurnDecision(s,decision));
   if(isPublicToolDecision(decision))return exactRestoreValue(decision,expectedPublicToolDecision(s,decision.id));
@@ -19227,12 +19228,9 @@ export function isCanonicalGenericPendingDecisionForRestore(s: GameState, decisi
     ));
     return decision.candidates.length > 0 && decision.candidates.every(id => legal.has(id));
   }
-  if (decision.target.id === 'parvati-trishula-hand') {
-    return decision.context.abilityId === 'sc-parvati-3.trishula-play' &&
-      decision.remainingEffects.length === 0 && decision.min === 0 && decision.max >= 1 && decision.max <= 3 &&
-      new Set(decision.candidates).size === decision.candidates.length &&
-      decision.candidates.length > 0 && decision.candidates.every(id =>
-        s.cards.some(c => c.instanceId === id && c.controllerPlayerId === decision.controllerId && c.zone === 'hand' && definition(s, id)?.cardType === 'basic_attack'));
+  if (decision.target.id === 'parvati-trishula-hand' || decision.context.abilityId===PARVATI_PLAY) {
+    const expected=parvatiTrishulaHandDecision(s,decision.context,decision.id);
+    return !!expected&&exactRestoreValue(expected,decision);
   }
   if (decision.target.id === BABYLON_CHOICE || decision.context.abilityId === BABYLON_CHOICE) return validBabylonDecision(s, decision);
   if (isNurseryGriefDecision(decision)) return validNurseryGriefDecision(s, decision);
@@ -30294,19 +30292,15 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
         break;
       }
       if (d.target.id === 'parvati-trishula-hand') {
-        if (!Array.isArray(selected) || selected.length > d.max || new Set(selected).size !== selected.length ||
+        if (!isCanonicalGenericPendingDecisionForRestore(s,d)||!Array.isArray(selected) || selected.length > d.max || new Set(selected).size !== selected.length ||
             !selected.every(id => d.candidates.includes(id)))
           reject('illegal_target', 'Select up to 3 distinct basic attacks from hand');
         delete r.pendingDecision;
         if (selected.length) {
-          playBatch(s, playerId, selected.map(id => ({ type: 'play_card' as const, cardInstanceId: id })), 'effect');
-          const magicCount = selected.filter(id =>
-            card(s, id).zone === 'attack_area' && active(s, id) &&
-            getEffectiveCardAttributes(s, id).some(attr => sameColorTokenAttribute(attr, '\u9b54\u672f'))
-          ).length;
-          if (magicCount >= 3) {
-            setStructuredCounter(s, playerId, 'parvati_trishula_defeat_round', s.round.roundNumber);
-          }
+          if(!liveParvatiPlaySource(s,card(s,d.context.sourceCardId),playerId)||r.usedAbilities[d.context.sourceCardId+':'+PARVATI_PLAY]!==s.round.roundNumber)
+            reject('invalid_source','Trishula requires its own committed action source');
+          playBatch(s,playerId,selected.map(id=>({type:'play_card' as const,cardInstanceId:id})),'effect',false,false,['hand'],false,0,undefined,undefined,false,false,
+            (state,id)=>definition(state,id)?.cardType==='basic_attack',d.context.sourceCardId);
         }
         break;
       }
@@ -31693,7 +31687,7 @@ function playBatch(s: GameState, playerId: string, choices: BabylonPlay[], quota
   advanceGroupException = false, sourceZones: readonly string[] = ['hand', 'skill'], ignoreRestrictedDrawLock = false,
   manaDiscount: number | ((instanceId: string) => number) = 0,
   griefPayment?: {sourceId:string;cardId:string;recipientId:string},
-  boundPlayAttributes?: ReadonlyMap<string,string[]>, allowGuardedEffectPlay = false, waiveEightManaGate = false, allowsFace?:EffectPlayPolicy['allowsFace']): void {
+  boundPlayAttributes?: ReadonlyMap<string,string[]>, allowGuardedEffectPlay = false, waiveEightManaGate = false, allowsFace?:EffectPlayPolicy['allowsFace'], parvatiSourceId?:string): void {
   if (hasEffectDefeat(s, playerId)) reject('defeated_cannot_play', 'A defeated player cannot play cards');
   if(quota==='effect')choices=resolveEffectPlayChoices(s,playerId,choices,{waiveManaCost,advanceGroupException,sourceZones,ignoreRestrictedDrawLock,manaDiscount,waiveEightManaGate,allowsFace});
   if(allowsFace){const preview=basicConversionPreview(s,playerId,choices);if(!preview||choices.some(choice=>!allowsFace(preview,choice.cardInstanceId)))reject('illegal_target','Selected attack face no longer meets its effect requirements');}
@@ -32191,6 +32185,7 @@ function playBatch(s: GameState, playerId: string, choices: BabylonPlay[], quota
     playedCards:playedCards.map(c=>({...c,definitionId:card(s,c.instanceId).definitionId,
       playedAtSequence:runtime(s).cardState[c.instanceId]!.playedAtSequence!,paidManaOnPlay:paidManaByCard.get(c.instanceId)!})),
   };
+  if(parvatiSourceId&&!recordParvatiMagicBatch(s,parvatiSourceId,committedBatch,id=>getEffectiveCardAttributes(s,id)))reject('resolution_failed','Invalid committed Trishula magic batch');
   const afterBatch=playedCards.length>0&&s.cards.some(source=>source.controllerPlayerId===playerId&&
     definition(s,source.instanceId)?.abilities.some(a=>a.activation.trigger==='after_card_batch_played'))?committedBatch:undefined;
   const faceUp=choices.filter(c=>!c.faceDown);

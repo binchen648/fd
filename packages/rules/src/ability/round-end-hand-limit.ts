@@ -1,12 +1,13 @@
 import type { GameState } from '../schema/game';
 import type { PendingDecision } from './types';
 import { cardTextSuppressionSource } from './interpreter';
+import { isPublishedTrueNameSkillSlot } from './owner-self-mechanics';
 
 export function roundEndHandLimit(state: GameState, playerId: string): number {
   const hasParvatiBonus = !state.abilityRuntime?.preventEffects &&
     !!state.abilityRuntime?.revealedServants.includes(playerId) &&
     state.cards.some(c => c.controllerPlayerId === playerId &&
-      c.definitionId === 'servant.parvati.skill.sc-parvati-1' && c.zone !== 'removed_from_game' &&
+      c.definitionId === 'servant.parvati.skill.sc-parvati-1' && isPublishedTrueNameSkillSlot(state,c) &&
       !cardTextSuppressionSource(state, c.instanceId));
   return 3 + (hasParvatiBonus ? 1 : 0);
 }

@@ -61,6 +61,37 @@ function stageAndConfirmSkill(session: ReturnType<typeof createMatchSession>, pl
 }
 
 describe('Lancer Batch 2b: Parvati (帕尔瓦蒂)', () => {
+  it('cannot grant the extra ordinary refill from a fabricated publication or a physical non-native S1', () => {
+    const session=createParvatiSession(105), s=session.state;
+    const p=s.players.find(x=>x.servantCardId==='servant.parvati')!;
+    const source=s.cards.find(c=>c.ownerPlayerId===p.id&&c.definitionId==='servant.parvati.skill.sc-parvati-1')!;
+    const np=s.cards.find(c=>c.ownerPlayerId===p.id&&c.definitionId==='servant.parvati.skill.sc-parvati-3')!;
+    expect(roundEndHandLimit(s,p.id)).toBe(3);
+    s.abilityRuntime!.revealedServants.push(p.id);
+    expect(roundEndHandLimit(s,p.id)).toBe(3);
+    s.abilityRuntime!.revealedServants.pop();
+    p.mana=16;p.locationId='miyama_town';setActionTurn(session,p.id,1);
+    stageAndConfirmSkill(session,p.id,np.instanceId);
+    expect(s.abilityRuntime!.revealedServants).toContain(p.id);
+    expect(roundEndHandLimit(s,p.id)).toBe(4);
+    const copy=structuredClone(s), exposed=copy.cards.find(c=>c.instanceId===source.instanceId)!;
+    exposed.ownerPlayerId=copy.players.find(x=>x.id!==p.id)!.id;
+    expect(roundEndHandLimit(copy,p.id)).toBe(3);
+  });
+
+  it('never arms Trishula defeat from a naked player counter without its actual three-card effect batch', () => {
+    const session=createParvatiSession(106),s=session.state;
+    const p=s.players.find(x=>x.servantCardId==='servant.parvati')!;
+    const np=s.cards.find(c=>c.ownerPlayerId===p.id&&c.definitionId==='servant.parvati.skill.sc-parvati-3')!;
+    const opponent=s.players.find(x=>x.id!==p.id)!;
+    for(const pl of s.players)pl.locationId='magic_workshop';
+    p.locationId='miyama_town';opponent.locationId='miyama_town';p.mana=16;setActionTurn(session,p.id,1);
+    stageAndConfirmSkill(session,p.id,np.instanceId);
+    expect(s.abilityRuntime!.attackPlayFacts?.some(f=>f.instanceId===np.instanceId&&f.playerId===p.id&&!f.faceDown)).toBe(true);
+    s.round={roundNumber:1,activePhase:'battle',prioritySeat:p.seat};
+    ((s.abilityRuntime!.structuredPlayerFlagsByPlayer??={})[p.id]??={}).parvati_trishula_defeat_round=1;
+    expect(session.dispatchPlayerAction(p.id,{type:'activate_ability',cardInstanceId:np.instanceId,abilityId:'sc-parvati-3.trishula-defeat'}).ok).toBe(false);
+  });
   it('sc-parvati-1 draws 3 and grants +1 hand limit on True Name Release, and elimination-risk boost activates including cutoff ties (Ruling 1)', () => {
     const session = createParvatiSession(101);
     const p1Id = session.state.players.find(p => p.servantCardId === 'servant.parvati')!.id;
@@ -142,7 +173,10 @@ describe('Lancer Batch 2b: Parvati (帕尔瓦蒂)', () => {
     // F2-R2: real startRound auto-refill brings Parvati's hand up to 4 after True Name Release
     const refillSession = createParvatiSession(102);
     const rp1 = refillSession.state.players.find(p => p.servantCardId === 'servant.parvati')!.id;
-    refillSession.state.abilityRuntime!.revealedServants.push(rp1);
+    const refillS3=refillSession.state.cards.find(c=>c.controllerPlayerId===rp1&&c.definitionId==='servant.parvati.skill.sc-parvati-3')!;
+    playerOf(refillSession,rp1).mana=16;playerOf(refillSession,rp1).locationId='miyama_town';setActionTurn(refillSession,rp1,1);
+    stageAndConfirmSkill(refillSession,rp1,refillS3.instanceId);
+    expect(roundEndHandLimit(refillSession.state,rp1)).toBe(4);
     for (const c of refillSession.state.cards.filter(c => c.controllerPlayerId === rp1 && c.zone === 'hand')) {
       c.zone = 'discard';
     }
@@ -294,10 +328,10 @@ describe('Lancer Batch 2b: Parvati (帕尔瓦蒂)', () => {
     const threeArts = session.state.cards.filter(c => c.controllerPlayerId === p1Id && c.definitionId === 'card.carda3');
     for (const c of threeArts) c.zone = 'hand';
 
-    cardOf(session, s3Id).zone = 'attack_area';
-    cardOf(session, s3Id).visibility = { scope: 'public' };
-    session.state.abilityRuntime!.cardState[s3Id] = { active: true, faceDown: false, playedRound: 1, playedAtSequence: 1 };
-    setActionTurn(session, p1Id, 1);
+    setActionTurn(session,p1Id,1);
+    stageAndConfirmSkill(session,p1Id,s3Id);
+    expect(session.state.abilityRuntime!.attackPlayFacts?.some(f=>f.instanceId===s3Id&&f.playerId===p1Id&&!f.faceDown)).toBe(true);
+    for(const c of threeArts)c.zone='hand';
 
     // F2-R2: mana shortfall rejects parvati-trishula-hand transactionally and preserves pendingDecision
     const costQuick = session.state.cards.find(c => c.controllerPlayerId === p1Id && c.definitionId === 'card.cardq4')!;
@@ -371,10 +405,10 @@ describe('Lancer Batch 2b: Parvati (帕尔瓦蒂)', () => {
     const twoArts = sessionNeg.state.cards.filter(c => c.controllerPlayerId === np1 && c.definitionId === 'card.carda3').slice(0, 2);
     const oneBuster = sessionNeg.state.cards.find(c => c.controllerPlayerId === np1 && c.definitionId === 'card.cardb1')!;
     for (const c of [...twoArts, oneBuster]) c.zone = 'hand';
-    cardOf(sessionNeg, ns3).zone = 'attack_area';
-    cardOf(sessionNeg, ns3).visibility = { scope: 'public' };
-    sessionNeg.state.abilityRuntime!.cardState[ns3] = { active: true, faceDown: false, playedRound: 1, playedAtSequence: 1 };
-    setActionTurn(sessionNeg, np1, 1);
+    setActionTurn(sessionNeg,np1,1);
+    stageAndConfirmSkill(sessionNeg,np1,ns3);
+    expect(sessionNeg.state.abilityRuntime!.attackPlayFacts?.some(f=>f.instanceId===ns3&&f.playerId===np1&&!f.faceDown)).toBe(true);
+    for(const c of [...twoArts,oneBuster])c.zone='hand';
 
     expect(sessionNeg.dispatchPlayerAction(np1, { type: 'activate_ability', cardInstanceId: ns3, abilityId: 'sc-parvati-3.trishula-play' }).ok).toBe(true);
     const negDec = sessionNeg.state.abilityRuntime!.pendingDecision!;
