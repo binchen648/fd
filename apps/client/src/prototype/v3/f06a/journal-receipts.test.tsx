@@ -502,3 +502,15 @@ it('reports the exact anonymous Cold Storage removal once without reading any hi
   ]});
   expect(read(invalid).filter(row=>row.type==='ability_cold_storage_card_removed')).toEqual([]);
 });
+
+it('renders a public anonymous servant retirement once, never a player elimination or a source identity',()=>{
+  const fact={id:'retired:1',stage:'battle',source:{kind:'rule',id:'servant.retired'},playerId:'p1',audience:'public',change:{kind:'identity',identity:'servant_retired'},affectedPlayerIds:['p1']};
+  const log=entry('retired','automatic_settlement',{automaticFacts:[fact]});
+  const rows=read(log,log).filter(row=>row.type==='automatic_servant_retired');
+  expect(rows).toHaveLength(1);expect(rows[0]).toMatchObject({actorPlayerId:'p1',message:'\u4ece\u8005\u5df2\u9000\u573a'});
+  expect(read(entry('bad-retired','automatic_settlement',{automaticFacts:[
+    {...fact,id:'bad-owner',audience:'owner'}, {...fact,id:'bad-source',source:{kind:'rule',id:'servant.retired',name:'secret'}},
+    {...fact,id:'bad-card',sourceCardName:'secret'}, {...fact,id:'bad-stage',stage:'action'},
+    {...fact,id:'bad-actor',playerId:'unknown'}, {...fact,id:'bad-affected',affectedPlayerIds:['p2']}, {...fact,id:'bad-extra',change:{...fact.change,sourceCardId:'hidden'}},
+  ]})).filter(row=>row.type==='automatic_servant_retired')).toEqual([]);
+});

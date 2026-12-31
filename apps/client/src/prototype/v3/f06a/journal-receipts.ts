@@ -134,6 +134,11 @@ export function automaticJournalRows(log: MatchSessionLogEntry, ctx: JournalCont
       const n=change.count;
       if (typeof n==='number' && Number.isSafeInteger(n) && n>0)
         row={...identity,type:'automatic_deck_rebuild',category:'action',message:'重建牌库：'+n+' 张牌'};
+    } else if (change.kind==='identity' && change.identity==='servant_retired') {
+      if(f.audience==='public'&&f.stage==='battle'&&actor.id!=='board'&&source.kind==='rule'&&source.id==='servant.retired'&&
+        Object.keys(f).length===7&&Object.keys(source).length===2&&Object.keys(change).length===2&&
+        Array.isArray(f.affectedPlayerIds)&&f.affectedPlayerIds.length===1&&f.affectedPlayerIds[0]===actor.id)
+        row={...identity,type:'automatic_servant_retired',category:'ability',message:'\u4ece\u8005\u5df2\u9000\u573a'};
     } else if (change.kind==='identity' && change.identity==='red_vermilion') {
       row={...identity,type:'automatic_identity',category:'ability',message:'转为红赤朱'};
     } else if (change.kind === 'draw' || change.kind === 'cleanup') {
