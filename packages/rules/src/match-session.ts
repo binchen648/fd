@@ -2023,19 +2023,20 @@ function isRestoreAbilityRuntimeReferences(
   return value.pendingDecision === undefined || playerIds.has((value.pendingDecision as Record<string, unknown>).controllerId as string);
 }
 
-function roundEventSchedule(situation: MatchSituationDefinition): Array<{ locationId: LocationId; visibility: 'public' | 'hidden'; extraSituationId?: string; dedicatedLostbelt?: boolean }> {
+type RoundOpeningEventSlot = { locationId: LocationId; visibility: 'public' | 'hidden'; extraSituationId?: string; dedicatedLostbelt?: boolean };
+function roundEventSchedule(situation: MatchSituationDefinition): RoundOpeningEventSlot[] {
   const miyama = { locationId: 'miyama_town', visibility: 'public' } as const;
   const hiddenShinto = { locationId: 'shinto', visibility: 'hidden' } as const;
   return lostbeltOpeningEventSlots(situation.id) ?? [miyama, hiddenShinto, ...(situation.extraEvents ?? []).map(slot=>({...slot,extraSituationId:situation.id}))];
 }
 
-function fullRoundEventSchedule(targetState: GameState): Array<{ locationId: LocationId; visibility: 'public' | 'hidden'; extraSituationId?: string; dedicatedLostbelt?: boolean }> {
+function fullRoundEventSchedule(targetState: GameState): RoundOpeningEventSlot[] {
   const currentSit = targetState.currentSituationCardId ? situationById.get(targetState.currentSituationCardId) : undefined;
   const dedicatedActive=!!(currentSit&&lostbeltOpeningEventSlots(currentSit.id))||
     (targetState.extraActiveSituationCardIds??[]).some(id=>!!lostbeltOpeningEventSlots(id));
-  return [
+  const schedule:RoundOpeningEventSlot[] = [
     ...(currentSit ? roundEventSchedule(currentSit) : []),
-    ...(targetState.extraActiveSituationCardIds ?? []).flatMap(id => {
+    ...(targetState.extraActiveSituationCardIds ?? []).flatMap<RoundOpeningEventSlot>(id => {
       const extraSit = situationById.get(id);
       // The primary dedicated schedule already owns the shared baseline slot.
       // A second activated alien climax contributes only its own additional slots.
@@ -2048,7 +2049,8 @@ function fullRoundEventSchedule(targetState: GameState): Array<{ locationId: Loc
       ? [{ locationId: 'moon_holy_grail' as LocationId, visibility: 'public' as const }] : []),
   // The printed replacement is location-wide, including independently added
   // Miyama slots from another activated Situation; Shinto remains ordinary.
-  ].map(slot=>dedicatedActive&&slot.locationId==='miyama_town'?{...slot,dedicatedLostbelt:true}:slot);
+  ];
+  return schedule.map(slot=>dedicatedActive&&slot.locationId==='miyama_town'?{...slot,dedicatedLostbelt:true}:slot);
 }
 
 import { validateManaLossPowerObligationsForRestore } from './ability/mana-loss-round-power';
