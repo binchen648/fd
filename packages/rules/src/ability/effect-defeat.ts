@@ -23,6 +23,15 @@ import { isLogicalDayCounterAbility } from './logical-day-cycle';
 import { INDIA_MILK_ABILITY,currentIndiaCycle,indiaEventDefinition,isIndiaEventMarker } from './peperoncino-era-cycle';
 
 import { hasRoundStartPlayerDefeatAssignment, validRoundStartPlayerDefeats } from './round-start-player-defeat';
+import {
+  ARJUNA_JUDGMENT_ABILITY,
+  ARJUNA_JUDGMENT_DEFEAT_EVENT,
+  ARJUNA_PROPHECY_ABILITY,
+  ARJUNA_PROPHECY_DEFEAT_EVENT,
+  ARJUNA_S2,
+  ARJUNA_S3,
+  isHistoricalArjunaSource,
+} from './arjuna-abilities';
 
 export interface EffectDefeat {
   round: number;
@@ -161,7 +170,8 @@ export function validEffectDefeatState(state: GameState): boolean {
       (workshopActive(state,fact.battlefieldId)||Object.values(runtime?.trustedBattleResultSnapshots??{}).some(result=>
         result.battlePhaseResolutionId==='battle-phase:'+fact.round&&result.battlefieldId===fact.battlefieldId&&
         result.battleParticipantIds.includes(fact.controllerId)&&fact.targetPlayerIds.every(id=>result.battleParticipantIds.includes(id))));
-    if(!state.map.locations.some(location=>location.id===fact.battlefieldId&&(location.tags.includes('battlefield')||dynamicVoidBattle)))return false;
+    const arjunaProphecyDefeat = fact.abilityId === ARJUNA_PROPHECY_ABILITY && fact.sourceDefinitionId === ARJUNA_S2;
+    if(!state.map.locations.some(location=>location.id===fact.battlefieldId&&(location.tags.includes('battlefield')||dynamicVoidBattle||arjunaProphecyDefeat)))return false;
     const source = state.cards.find(card => card.instanceId === fact.sourceCardId);
     const producer = runtime?.pack.cards[fact.sourceDefinitionId]?.abilities.find(ability => ability.id === fact.abilityId);
     const dissolved = source ? undefined : dissolvedTemporarySource(state, fact.sourceCardId);
@@ -204,12 +214,16 @@ export function validEffectDefeatState(state: GameState): boolean {
         runtime?.events.some(ev=>ev.type==='chaos_shark_defeat'&&ev.sourceCardId===fact.sourceCardId&&
           ev.playerId===fact.controllerId&&ev.battlefieldId===fact.battlefieldId&&ev.abilityId===fact.abilityId&&
           ev.details?.round===String(fact.round)&&ev.details?.targetId===fact.targetPlayerIds[0])) ||
-      (fact.sourceDefinitionId === 'master.bazett.skill.s2' && source?.definitionId === fact.sourceDefinitionId &&
-        source.ownerPlayerId === fact.controllerId && isLogicalDayCounterAbility(producer) &&
-        fact.targetPlayerIds.length === 1 && runtime?.events.some(ev => ev.type === 'bazett_counter_consumed' &&
+      (((fact.sourceDefinitionId === 'master.bazett.skill.s2' && source?.definitionId === fact.sourceDefinitionId &&
+        source.ownerPlayerId === fact.controllerId && isLogicalDayCounterAbility(producer)) ||
+        (fact.abilityId === ARJUNA_PROPHECY_ABILITY && fact.sourceDefinitionId === ARJUNA_S2 &&
+          fact.targetPlayerIds[0] !== fact.controllerId)) &&
+        fact.targetPlayerIds.length === 1 && runtime?.events.some(ev =>
+          (fact.abilityId === ARJUNA_PROPHECY_ABILITY ? ev.type === ARJUNA_PROPHECY_DEFEAT_EVENT : ev.type === 'bazett_counter_consumed') &&
           ev.sourceCardId === fact.sourceCardId && ev.playerId === fact.controllerId && ev.abilityId === fact.abilityId &&
           ev.battlefieldId === fact.battlefieldId && ev.details?.round === String(fact.round) &&
-          ev.details.targetId === fact.targetPlayerIds[0] && runtime.attackPlayFacts?.some(play =>
+          ev.details.targetId === fact.targetPlayerIds[0] &&
+          (!arjunaProphecyDefeat || isHistoricalArjunaSource(state,fact.sourceCardId,ARJUNA_S2,fact.controllerId,fact.round,runtime.events.indexOf(ev))) && runtime.attackPlayFacts?.some(play =>
             play.instanceId === ev.details?.usedCardId && play.playerId === ev.details?.targetId && play.round === fact.round && !play.faceDown))) ||
       (fact.abilityId===INDIA_MILK_ABILITY&&source?.definitionId===fact.sourceDefinitionId&&source.ownerPlayerId===fact.controllerId&&
         currentIndiaCycle(state)?.controllerId===fact.controllerId&&isIndiaEventMarker(producer,fact.sourceDefinitionId)&&
@@ -226,6 +240,15 @@ export function validEffectDefeatState(state: GameState): boolean {
       (fact.abilityId===ECHO_HUNT && !!producer.effects[0] && isPowerEchoAbility(fact.sourceDefinitionId,producer,producer.effects[0]!) &&
         fact.targetPlayerIds.length===1 && runtime?.events.some(ev=>ev.type===ECHO_HUNT_SETTLED &&
           ev.sourceCardId===fact.sourceCardId && ev.playerId===fact.controllerId && ev.battlefieldId===fact.battlefieldId &&
-          ev.details?.round===String(fact.round) && ev.details.targetId===fact.targetPlayerIds[0])));
+          ev.details?.round===String(fact.round) && ev.details.targetId===fact.targetPlayerIds[0])) ||
+      (fact.abilityId === ARJUNA_JUDGMENT_ABILITY && fact.sourceDefinitionId === ARJUNA_S3 &&
+        fact.targetPlayerIds.length > 0 &&
+        !fact.targetPlayerIds.includes(fact.controllerId) &&
+        runtime?.events.some(ev => ev.type === ARJUNA_JUDGMENT_DEFEAT_EVENT &&
+          isHistoricalArjunaSource(state,fact.sourceCardId,ARJUNA_S3,fact.controllerId,fact.round,runtime.events.indexOf(ev)) &&
+          ev.sourceCardId === fact.sourceCardId && ev.playerId === fact.controllerId &&
+          ev.abilityId === fact.abilityId && ev.battlefieldId === fact.battlefieldId &&
+          ev.details?.round === String(fact.round) &&
+          ev.details.targetIds === JSON.stringify(fact.targetPlayerIds))));
   });
 }

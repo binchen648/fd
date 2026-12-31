@@ -150,6 +150,20 @@ describe('production servant art identity', () => {
     }
   });
 
+  it('binds the Arjuna overview and each skill to its reviewed original image', () => {
+    const hashes: Record<string, string> = {
+      'servant.arjuna': 'a97310c7bc38289b1a698e926965a8c6dd254388defd50d79717ed24cea993b4',
+      'servant.arjuna.skill.sc-arjuna-1': 'fc71e0d8a597fc525077efdc107e20323d9d9976ce6b860989919ef87e1bbe04',
+      'servant.arjuna.skill.sc-arjuna-2': '3fc6fda460051e61c80277a21b13fe76cb5131e2a12b3a11f95c124407508399',
+      'servant.arjuna.skill.sc-arjuna-3': '7449762d66c2c877ef3715cce2f09e801bab9acff01f7aea7b5f9844ca0fa166',
+    };
+    for (const [definitionId, digest] of Object.entries(hashes)) {
+      const url = definitionId === 'servant.arjuna' ? resolveEntityImageUrl('servant', definitionId) : resolveCardImageUrl({ definitionId });
+      expect(url, definitionId).toBe(`/assets/fd/real/production-servants/${definitionId}.png`);
+      expect(createHash('sha256').update(readFileSync(resolve(__dirname, '../../public', '.' + url))).digest('hex'), definitionId).toBe(digest);
+    }
+  });
+
   it('binds the Ashwatthama overview and each skill to its reviewed original image', () => {
     const hashes: Record<string, string> = {
       'servant.ashwatthama': '36234cbfdf3f238d01740d9e6f3a2a0d6d8a2c7d89a70e9bd2862d80e958ee94',
