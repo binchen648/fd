@@ -57,6 +57,7 @@ export const MASTER_SAINT_QUARTZ_RATING: Readonly<Record<string, number>> = {
 
   'master.artoira': 3,
   'master.shirou-meal': 7,
+  'master.shishigou': 4,
 };
 
 export function getMasterSaintQuartz(masterId: string): number {

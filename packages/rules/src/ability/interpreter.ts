@@ -1,4 +1,5 @@
 import {MEAL_MASTER,MEAL_PROCUREMENT,MEAL_MENU,MEAL_ASCENSION,MEAL_DISCARD,MEAL_PAYMENT,MEAL_FOODS,FOOD_LABELS,isMealFood,isMealAbility,isMealCandidate,mealSource,mealFoodPlay,isMealAttack,mealProcurementOptions,collectMealFood,mealMenuChoices,spendMealFood,protectMealRecycle,settleOrdinaryMealRecycle,foodCount,validMealHistory,type MealFood} from "./shirou-meal";
+import {ASC_CAST,ASC_EFFECT,shishigouAscensionProvider,shishigouAscensionGrantedAbility,hasPendingAscSpell,startAscSpell,ascPendingSpells,commitAscSpell,COLD_STORE,COLD_EFFECT,COLD_TARGET,COLD_RECEIPT,COLD_REVEAL,COLD_REVEAL_EFFECT,COLD_REVEAL_SLOT,COLD_ATTRIBUTE,COLD_POWER_TARGET,COLD_DESTINATION,isColdStorageAbility,coldStorageCandidates,captureColdStorageLifecycle,recordColdStorage,validColdStorageForRestore,coldRevealCandidates,coldSpellOptions,commitColdReveal,commitColdCast,coldRevealSpells,shishigouSpecialApplied,type ColdAgilityProof} from './shishigou-cold-storage';
 import {PARVATI_AROUND,normalizeParvatiAroundAttributes,recordParvatiAroundRecycle,validCurrentParvatiMovement,validParvatiAroundHistory} from './parvati-around';
 import {parvatiAtEliminationRisk} from './parvati-elimination';
 import {PARVATI_DRAW_SOURCE,PARVATI_DRAW,PARVATI_DRAW_EFFECT,PARVATI_DRAW_FINISH,beginParvatiDraw,pendingParvatiDrawnCard,finishParvatiDraw,validParvatiDrawParent,validParvatiDrawHistory,recordParvatiFormalDrawPlay} from './parvati-draw';
@@ -267,7 +268,7 @@ import { withPhaseReplacement, replacementId, replacementLive, replacementWasUse
 import { isActualLossPowerCandidate, lowerActualLossPower } from './actual-loss-power';
 import { isAcceptedBattlefieldPlacement, legacyNetherworldReturnCondition, NETHERWORLD_RETURN, supportsAnchoredLocationPlacement, supportsBattlefieldPlacement, supportsNetherworldPlacement } from './battlefield-placement';
 import { isExactVpTransferCost } from './exact-vp-transfer';
-import {releaseTerrain,terrainIndexes,occupiedTerrainSlots,terrainSlotsWithPhantoms,normalizeTerrainState,ownedTerrainBase,retainTerrainBase,assignDeploymentTerrain,prepareDeploymentPositionExchange,commitDeploymentPositionExchange} from './terrain-state';
+import {terrainBonusWriteRows,releaseTerrain,terrainIndexes,occupiedTerrainSlots,terrainSlotsWithPhantoms,normalizeTerrainState,ownedTerrainBase,retainTerrainBase,assignDeploymentTerrain,prepareDeploymentPositionExchange,commitDeploymentPositionExchange} from './terrain-state';
 import { deploymentSlots } from './deployment-hooks';
 import {MEDUSA_BELLEROPHON_CARD,MEDUSA_BELLEROPHON_ABILITY,MEDUSA_BELLEROPHON_TARGET,MEDUSA_BELLEROPHON_EFFECT,isMedusaBellerophon} from './loader';
 import { normalizeSquareAccelPlan } from './square-accel-contract';
@@ -779,6 +780,7 @@ function availableCardAbilities(s: GameState, sourceId: string, activeGrantsOnly
     ? grantedBasicDoubleRemoveAbility(s, sourceId) : undefined;
   const list=granted?[...authored,granted]:[...authored];
   if(ryougiAscensionAttack(s,sourceId))list.push(ryougiGrantedDiscardAbility());
+  if(shishigouAscensionProvider(s,sourceId)||hasPendingAscSpell(s,sourceId))list.push(shishigouAscensionGrantedAbility());
   if(!authored.some(a=>a.id===CIEL_SOUL_CRUSH)&&cielStrengthAttackSource(s,sourceId)) list.push(grantedCielSoulCrushAbility());
   // A card treated as Luck uses the same optional combat action as printed Luck.
   if (def && !LUCK_IDS.includes(def.id) && (hasStoryLuck(s,sourceId) || hasCrownLuck(s,sourceId))) {
@@ -4163,6 +4165,7 @@ function baseCardPower(s: GameState, sourceId: string, modifiers = orderedCardPo
     result.value *= 2;
     result.lines.push({ label: str(m.printedClause) || str(m.id) || 'attack.basePower', value: result.value });
   }
+  if(shishigouSpecialApplied(s,sourceId)){result.value*=2;result.lines.push({label:'海德拉剧毒',value:result.value});}
   if(peakAffects(s,source)){result.value*=2;result.lines.push({label:'登峰造极',value:result.value});}
   return result;
 }
@@ -4363,7 +4366,7 @@ export function calculateCardPower(s: GameState, sourceId: string, environmental
   const battleModifiers = new Set<OngoingEffect['ruleModifiers'][number]>();
   const modifiers = orderedCardPowerModifiers(s, source,battleModifiers);
   const castleMultiplier = sourceLocationBasicAttackBasePowerMultiplier(s, sourceId);
-  const multipliesBase = !!peakAffects(s,source) || isAtalantaBoostedAttack(s,source) > 0 || castleMultiplier !== 1 ||
+  const multipliesBase = shishigouSpecialApplied(s,sourceId) || !!peakAffects(s,source) || isAtalantaBoostedAttack(s,source) > 0 || castleMultiplier !== 1 ||
     (runtime(s).cardState[sourceId]?.reactionMovementBasePowerDoubled === true && active(s, sourceId)) || runtime(s).cardState[sourceId]?.removeAfterBattleRound === s.round.roundNumber || modifiers.some(modifier => (modifier.sourceCardId === sourceId && modifier.definition.rule === 'attack.basePower') ||
       (modifier.controllerId === source.controllerPlayerId && modifier.definition.rule === BASE_POWER_WHERE_RULE));
   if (typeof environmentalPower!=='number') preventBaseEvent=environmentalPower.preventBaseEvent;
@@ -8549,6 +8552,9 @@ function drainAmorEliminations(s:GameState):void {
 }
 
 function canActivateWithAvailableValues(s: GameState, sourceId: string, a: AuthoringAbility, event?: AbilityEvent): boolean {
+  if(a.id===ASC_CAST){const provider=shishigouAscensionProvider(s,sourceId);if(!provider||event||cardTextSuppressionSource(s,provider.instanceId)||!coldSpellOptions(getEffectiveCardAttributes(s,sourceId)).length)return false;}
+  if(a.id===COLD_REVEAL||a.effects.some(e=>e.type===COLD_REVEAL_EFFECT)){const physical=s.cards.find(c=>c.instanceId===sourceId);if(!physical||event||!isColdStorageAbility(a,physical.definitionId)||!coldRevealCandidates(s,sourceId,physical.controllerPlayerId).length)return false;}
+  if(a.id===COLD_STORE||a.effects.some(e=>e.type===COLD_EFFECT)){const physical=s.cards.find(c=>c.instanceId===sourceId);if(!physical||event||!isColdStorageAbility(a,physical.definitionId)||!coldStorageTargets(s,sourceId,physical.controllerPlayerId).length)return false;}
   if(a.id===PARVATI_PLAY&&(event||!liveParvatiPlaySource(s,card(s,sourceId),card(s,sourceId).controllerPlayerId)))return false;
   const phaseSource = a.id === DEATH_CLAW_VP || a.id === RIN_ASCENSION_REMOVE
     ? s.cards.find(c=>c.instanceId===sourceId) : undefined;
@@ -9310,13 +9316,16 @@ function completeShareTransaction(txn:ShareTransaction):boolean {
 }
 const bitenPaymentTransactions = new WeakMap<GameState, ShareTransaction>();
 
+function amakusaEntryPaymentSubject(s:GameState,quote:AmakusaVoluntaryEntryQuote,destination:string):string {
+  return 'amakusa-entry:' + JSON.stringify([quote.playerId,quote.leaderId,quote.sourceId,
+    player(s,quote.playerId).locationId ?? null,destination,s.round.roundNumber]);
+}
 function confirmAmakusaEntry(s: GameState, quote: AmakusaVoluntaryEntryQuote, destination: string): boolean {
   if (!quote.affordable) return false;
   const txn = bitenPaymentTransactions.get(s);
   // Automatic resolution outside a supported command must not open an unauthenticated prompt.
   if (!txn) return false;
-  const subject = 'amakusa-entry:' + JSON.stringify([quote.playerId,quote.leaderId,quote.sourceId,
-    player(s,quote.playerId).locationId ?? null,destination,s.round.roundNumber]);
+  const subject = amakusaEntryPaymentSubject(s,quote,destination);
   const receipt = txn.receipts[txn.cursor];
   if (!receipt) throw new AmakusaEntryPrompt(quote,subject);
   if (receipt.cardInstanceId !== subject || receipt.cost !== 1 ||
@@ -10920,6 +10929,7 @@ function arjunaBlessedHeroProjectedCandidates(s: GameState, pending: PendingDeci
     : ['keep'];
 }
 function projectedPendingDecisionCandidates(s: GameState, pending: PendingDecision, viewerId = pending.controllerId): string[] {
+  if (isColdPendingDecision(pending)) return coldPendingDecisionCandidates(s,pending);
   if (pending.target.id === castlePick) return castlePendingCandidates(s, pending);
   if (pending.target.id === CHLOE_UBW_PLAY_TARGET) {
     if (!validChloeUbwPlayDecision(s, pending, unmodifiedPrintedAttackRank, canPlayEffectFromHandOrDeck)) return [];
@@ -12212,8 +12222,10 @@ export function discardRevealedOkitaBattleWeakness(s:GameState,id:string,playerI
   const c=s.cards.find(x=>x.instanceId===id);
   if (c?.ownerPlayerId===playerId && c.controllerPlayerId===playerId && isOkitaWeaknessInHand(s,c)) moveCard(s,id,'discard');
 }
-function moveCard(s: GameState, id: string, zone: string, origin?: { sourceCardId: string; abilityId: string; preservePrivateExile?: true; preserveHiddenGravityPayment?: true; ordinaryDraw?: {claim:OrdinaryDrawChain;context:EffectContext;suffix:RuleNode[]} }): number {
+function moveCard(s: GameState, id: string, zone: string, origin?: { sourceCardId: string; abilityId: string; coldStorage?: true; preservePrivateExile?: true; preserveHiddenGravityPayment?: true; ordinaryDraw?: {claim:OrdinaryDrawChain;context:EffectContext;suffix:RuleNode[]} }): number {
   const physical=card(s,id);
+  const coldStorage=origin?.coldStorage===true;
+  if(coldStorage&&(zone!=='removed_from_game'||origin?.abilityId!==COLD_STORE||!coldStorageTargets(s,origin.sourceCardId,physical.controllerPlayerId).some(c=>c.instanceId===id)))reject('invalid_source','Unauthorized hidden cold storage move');
   const parvatiRecycleAttributes=origin?.abilityId===PARVATI_AROUND&&physical.zone==='discard'&&zone==='deck'
     ? JSON.stringify(normalizeParvatiAroundAttributes(getEffectiveCardAttributes(s,id))):undefined;
   if(zone==='hand'&&physical.zone!=='hand'&&disputeFamily(s,id,physical.ownerPlayerId)&&disputeCohort(s,physical.ownerPlayerId).length>=2){
@@ -12242,7 +12254,7 @@ function moveCard(s: GameState, id: string, zone: string, origin?: { sourceCardI
     zone==='removed_from_game' && (prevVisibility.scope!=='public' || runtime(s).cardState[id]?.faceDown===true);
   const privateExile = privateGravityPayment || origin?.preservePrivateExile && zone === 'removed_from_game' &&
     (fromZone === 'hand' || fromZone === 'deck') && prevVisibility.scope !== 'public';
-  c.visibility = !privateExile && (zone === 'field' || zone === 'attack_area' || zone === 'removed_from_game')
+  c.visibility = coldStorage ? {scope:'hidden_until_trigger'} : !privateExile && (zone === 'field' || zone === 'attack_area' || zone === 'removed_from_game')
     ? { scope: 'public' } : { scope: 'owner_only', ownerPlayerId: c.ownerPlayerId };
   if (!['field', 'attack_area'].includes(zone)) {
     if (runtime(s).cardState[id]) { runtime(s).cardState[id]!.active = false; delete runtime(s).cardState[id]!.boardLocationId; }
@@ -12285,7 +12297,7 @@ function moveCard(s: GameState, id: string, zone: string, origin?: { sourceCardI
       toZone: 'deck',
       details: { transitionKind: 'return_to_deck',...(parvatiRecycleAttributes===undefined?{}:{parvatiRecycleAttributes}) },
     });
-  } else if (moved && zone === 'removed_from_game' && fromZone !== 'removed_from_game') {
+  } else if (!coldStorage && moved && zone === 'removed_from_game' && fromZone !== 'removed_from_game') {
     const privateMove = privateGravityPayment || prevVisibility.scope !== 'public' && ['hand', 'skill', 'deck', 'looked_cards'].includes(fromZone);
     runtime(s).events.push({
       type: 'visual_card_transition_committed',
@@ -12484,9 +12496,7 @@ function installCreatedPowerModifier(s: GameState, ctx: EffectContext, effect: R
   }
   // A2 裁决："获得 N 点地利" = 该地点地利数值 +N（与 multiplier 相乘后再累加）。
   if (modifier.type === 'terrain_bonus') {
-    const store = s as unknown as { modeState?: { terrainBonuses?: Array<Record<string, unknown>> } };
-    store.modeState ??= {};
-    store.modeState.terrainBonuses ??= [];
+    const terrainBonuses=terrainBonusWriteRows(s);
     // A2："于某地点获得 N 点地利" 必须带地点；`location`/`locationId` 均可。
     const locationId = str(modifier.location) || str(modifier.locationId) || str(node(modifier.scope).locationId);
     const src = card(s,ctx.sourceCardId), def = definition(s,ctx.sourceCardId) as ExecutableCardDefinition | undefined;
@@ -12497,7 +12507,7 @@ function installCreatedPowerModifier(s: GameState, ctx: EffectContext, effect: R
       src.zone === 'skill' && !src.generatedBy && src.ownerPlayerId === ctx.controllerId && src.controllerPlayerId === ctx.controllerId &&
       def?.cardType === 'master_skill' && def.ownerId === player(s,ctx.controllerId).masterCardId;
     for (const playerId of subjectPlayerIds(s, { subject }, ctx.controllerId, ctx.sourceCardId)) {
-      store.modeState.terrainBonuses.push({
+      terrainBonuses.push({
         playerId, bonus: Number(modifier.amount ?? modifier.value ?? 0),
         ...(modifier.layer === 'base' ? { layer:'base', ...(nativeDeployment ? {} : {sourceMustRemainActive:true}) } : {}),
         ...(locationId ? { locationId } : {}),
@@ -14164,8 +14174,8 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
     case 'round_current_location_terrain_bonus': {
     if(!isDeploymentCheckedTerrainAbility(a))reject('unsupported','Expected a verified terrain signature');
     if(!canExecuteRoundSkillProfileEffect(s,ctx,a))reject('invalid_source','Terrain requires valid present source and an undeployed battlefield');
-    const store=modeState(s),pid=ctx.controllerId,l=player(s,pid).locationId;
-    (store.terrainBonuses??=[]).push({playerId:pid,bonus:2,layer:'base',locationId:l,sourceCardId:ctx.sourceCardId,abilityId:ctx.abilityId,expiresAtRound:s.round.roundNumber+1,sourceMustRemainActive:true});
+    const pid=ctx.controllerId,l=player(s,pid).locationId;
+    terrainBonusWriteRows(s).push({playerId:pid,bonus:2,layer:'base',locationId:l,sourceCardId:ctx.sourceCardId,abilityId:ctx.abilityId,expiresAtRound:s.round.roundNumber+1,sourceMustRemainActive:true});
     return;
   }
     case SWITCH_ROUND_SKILL_PROFILE_EFFECT: {
@@ -17126,6 +17136,46 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
       }
       break;
     }
+    case ASC_EFFECT: {
+      const provider=shishigouAscensionProvider(s,ctx.sourceCardId);
+      if(!provider||a.id!==ASC_CAST||!ctx.resourceCostKey||ctx.event||!exactRestoreValue(a,shishigouAscensionGrantedAbility())||cardTextSuppressionSource(s,provider.instanceId))reject('invalid_source','Necromancy requires an active ascension and actual paid basic attack');
+      const attributes=getEffectiveCardAttributes(s,ctx.sourceCardId),spells=coldSpellOptions(attributes),id=ctx.resourceCostKey;
+      if(!startAscSpell(s,ctx.sourceCardId,ctx.controllerId,id,provider.instanceId,attributes))reject('resolution_failed','Ascension spell declaration failed');
+      if(spells.length>1){const d=makeColdSpellDecision(s,ctx.sourceCardId,ctx.controllerId,id,nextId(s,'shishigou-spell'));if(!d)reject('resolution_failed','No valid attribute choice');r.pendingDecision=d;return;}
+      settleColdSpell(s,ctx,id,spells[0]??'none');
+      return;
+    }
+    case COLD_REVEAL_EFFECT: {
+      const source=card(s,ctx.sourceCardId),slots=coldRevealCandidates(s,ctx.sourceCardId,ctx.controllerId);
+      if(a.id!==COLD_REVEAL||!isColdStorageAbility(a,source.definitionId)||!exactRestoreValue(effect,a.effects[0])||ctx.event)reject('invalid_source','Invalid native cold reveal');
+      const selected=ctx.selections.coldStorageRevealSlot;
+      if(selected===undefined){
+        const d=makeColdRevealDecision(s,ctx.controllerId,ctx.sourceCardId,nextId(s,'shishigou-reveal'));
+        if(!d)reject('invalid_source','No current cold-storage slot to reveal');
+        r.pendingDecision=d;return;
+      }
+      if(Object.keys(ctx.selections).length!==1||selected.length!==1||!/^shishigou-cold-slot:[1-9][0-9]*$/.test(selected[0]!))reject('illegal_target','Expected one authorized blind reveal slot');
+      const chosen=slots[Number(selected[0]!.split(':')[1])-1];
+      if(!chosen)reject('illegal_target','Cold storage reveal slot no longer exists');
+      const attributes=getEffectiveCardAttributes(s,chosen.instanceId),spells=coldSpellOptions(attributes);
+      if(!commitColdReveal(s,ctx.sourceCardId,ctx.controllerId,chosen,spells,attributes))reject('invalid_source','Cold storage reveal failed');
+      recordCardExposure(s,chosen.instanceId,'public',[],true);
+      if(spells.length>1){
+        const d=makeColdSpellDecision(s,ctx.sourceCardId,ctx.controllerId,chosen.instanceId,nextId(s,'shishigou-spell'));
+        if(!d)reject('resolution_failed','No legitimate revealed spell options');
+        r.pendingDecision=d;return;
+      }
+      settleColdSpell(s,ctx,chosen.instanceId,spells[0]??'none');
+      return;
+    }
+    case COLD_EFFECT: {
+      const source=card(s,ctx.sourceCardId);
+      if(!isColdStorageAbility(a,source.definitionId)||ctx.event)reject('invalid_source','Invalid native cold storage');
+      const d=makeColdStorageDecision(s,ctx.controllerId,ctx.sourceCardId,nextId(s,'shishigou-cold'));
+      if(!d)reject('invalid_source','Cold storage requires a current controlled dark attack in workshop combat');
+      r.pendingDecision=d;
+      return;
+    }
     case KIREI_RECON_EFFECT: {
       if(Object.keys(effect).length!==1 || !condition(s,ctx,{type:KIREI_SUPERVISOR_CONDITION}))
         reject('illegal_action','Supervisor recon movement unavailable');
@@ -19145,6 +19195,7 @@ function exactNumberMap(left: Record<string, number>, right: Record<string, numb
 /** Restore-time semantic/provenance gate for executable deferred AbilityRuntime state. */
 export function isDeferredAbilityRuntimeProvenanceValidForRestore(s: GameState): boolean {
   if(!validMealHistory(s))return false;
+  if(!validColdStorageForRestore(s,d=>d.target.id===AMAKUSA_ENTRY_TARGET&&validBitenPaymentDecision(s,d)))return false;
   if(!validParvatiTrishulaHistory(s)||!validParvatiDrawHistory(s)||!validParvatiAroundHistory(s))return false;
   if(!validLionKingRemovalHistory(s)||!validLionKingBlessingHistory(s))return false;
   if(!validNativeRoundAttemptStateForRestore(s)||!validSakuraCorrosionTransfersForRestore(s)||!validEmiyaUbwBuildHistoryForRestore(s))return false;
@@ -19911,6 +19962,169 @@ function openFujinoInjuryDraw(s: GameState, ctx: EffectContext): void {
 }
 
 
+function makeColdRevealDecision(s:GameState,actor:string,sourceId:string,id:string):PendingDecision|undefined {
+  if(!/^shishigou-reveal-[1-9][0-9]*$/.test(id))return;
+  const slots=coldRevealCandidates(s,sourceId,actor);
+  if(!slots.length)return;
+  const ctx=context(s,sourceId,COLD_REVEAL);ctx.selections={coldStorageBoundIds:slots.map(c=>c.instanceId)};
+  const options=slots.map((_,i)=>({id:'shishigou-cold-slot:'+String(i+1),label:'冷藏牌 '+String(i+1)}));
+  return {id,controllerId:actor,context:ctx,remainingEffects:[],min:1,max:1,candidates:options.map(o=>o.id),target:{id:COLD_REVEAL_SLOT,type:'choice',options,count:{min:1,max:1},visibility:'private_to_controller'}};
+}
+function finishColdReveal(s:GameState,d:PendingDecision,selected:string[]):void {
+  const expected=canonicalColdPendingDecision(s,d);
+  if(!expected||selected.length!==1||!expected.candidates.includes(selected[0]!))reject('illegal_target','Select one current blind cold slot');
+  delete runtime(s).pendingDecision;
+  resolveEffectMutable(s,{...d.context,selections:{coldStorageRevealSlot:selected}},{type:COLD_REVEAL_EFFECT});
+}
+function necromancyAbilityId(id:string):string{return id.startsWith('cost:')?ASC_CAST:COLD_REVEAL;}
+function necromancySpells(s:GameState,sourceId:string,actor:string,id:string){return necromancyAbilityId(id)===ASC_CAST?ascPendingSpells(s,sourceId,actor,id):coldRevealSpells(s,sourceId,actor,id);}
+function commitNecromancySpell(s:GameState,sourceId:string,actor:string,id:string,spell:import('./shishigou-cold-storage').ColdSpell,movement?:{from:string;to:string},proof?:ColdAgilityProof,target?:string){return necromancyAbilityId(id)===ASC_CAST?commitAscSpell(s,sourceId,actor,id,spell,movement,proof,target):commitColdCast(s,sourceId,actor,id,spell,movement,proof,target);}
+function makeColdSpellDecision(s:GameState,sourceId:string,actor:string,revealedId:string,id:string):PendingDecision|undefined {
+  const spells=necromancySpells(s,sourceId,actor,revealedId);
+  if(!/^shishigou-spell-[1-9][0-9]*$/.test(id)||!spells||spells.length<2)return;
+  const labels:Record<string,string>={strength:'心脏手雷',agility:'魔术指弹',magic:'猫头鹰的眼球',special:'海德拉剧毒'};
+  const options=spells.map(spell=>({id:spell,label:labels[spell]!}));
+  return {id,controllerId:actor,context:{sourceCardId:sourceId,abilityId:necromancyAbilityId(revealedId),controllerId:actor,variables:{},selections:{coldStorageRevealedId:[revealedId]}},remainingEffects:[],min:1,max:1,candidates:spells,target:{id:COLD_ATTRIBUTE,type:'choice',options,count:{min:1,max:1},visibility:'private_to_controller'}};
+}
+function finishColdSpell(s:GameState,d:PendingDecision,selected:string[]):void {
+  const ctx=d.context,revealedId=ctx.selections.coldStorageRevealedId?.[0];
+  const expected=canonicalColdPendingDecision(s,d);
+  if(!expected||selected.length!==1||!expected.candidates.includes(selected[0]!))reject('illegal_target','Select one legitimate revealed spell');
+  delete runtime(s).pendingDecision;settleColdSpell(s,ctx,revealedId!,selected[0] as import('./shishigou-cold-storage').ColdSpell);
+}
+function coldSpecialCandidates(s:GameState,actor:string):string[] {
+  return s.cards.filter(c=>c.controllerPlayerId===actor&&c.zone==='attack_area'&&isActiveCardSource(s,c.instanceId)&&entersAttackArea(s,c.instanceId)&&getEffectiveCardAttributes(s,c.instanceId).some(a=>sameColorTokenAttribute(a,'力量')||sameColorTokenAttribute(a,'迅捷'))).map(c=>c.instanceId);
+}
+function makeColdSpecialDecision(s:GameState,sourceId:string,actor:string,revealedId:string,id:string):PendingDecision|undefined {
+  if(!/^shishigou-special-[1-9][0-9]*$/.test(id)||!necromancySpells(s,sourceId,actor,revealedId)?.includes('special'))return;
+  const ids=coldSpecialCandidates(s,actor);if(!ids.length)return;
+  return {id,controllerId:actor,context:{sourceCardId:sourceId,abilityId:necromancyAbilityId(revealedId),controllerId:actor,variables:{},selections:{coldStorageRevealedId:[revealedId],coldStorageSpell:['special']}},remainingEffects:[],min:1,max:1,candidates:ids,target:{id:COLD_POWER_TARGET,type:'card_instance',scope:{zone:'attack_area',controller:'self'},visibility:'private_to_controller',count:{min:1,max:1}}};
+}
+function finishColdSpecial(s:GameState,d:PendingDecision,selected:string[]):void {
+  const ctx=d.context,revealedId=ctx.selections.coldStorageRevealedId?.[0];
+  const expected=canonicalColdPendingDecision(s,d);
+  if(!expected||selected.length!==1||!expected.candidates.includes(selected[0]!))reject('illegal_target','Select one current eligible physical attack');
+  delete runtime(s).pendingDecision;
+  if(!commitNecromancySpell(s,ctx.sourceCardId,d.controllerId,revealedId!,'special',undefined,undefined,selected[0]!))reject('resolution_failed','Cold special spell commitment failed');
+}
+function settleColdSpell(s:GameState,ctx:EffectContext,id:string,spell:import('./shishigou-cold-storage').ColdSpell):void {
+  const r=runtime(s);
+  if(spell==='strength'||spell==='special'){
+    const d=spell==='strength'?makeColdStrengthDecision(s,ctx.sourceCardId,ctx.controllerId,id,nextId(s,'shishigou-strength')):makeColdSpecialDecision(s,ctx.sourceCardId,ctx.controllerId,id,nextId(s,'shishigou-special'));
+    if(d){r.pendingDecision=d;return;}
+    if(!commitNecromancySpell(s,ctx.sourceCardId,ctx.controllerId,id,spell))reject('resolution_failed','Cold spell with no legal target did not settle');
+    return;
+  }
+  if(spell==='agility'){
+    const proof=resolveColdAgility(s,ctx,id);
+    if(!commitNecromancySpell(s,ctx.sourceCardId,ctx.controllerId,id,'agility',undefined,proof))reject('resolution_failed','Cold agility cast did not commit');
+    return;
+  }
+  if(spell==='magic')installCreatedPowerModifier(s,ctx,{type:'create_modifier',modifier:{type:'terrain_multiplier',amount:2,duration:'this_round',scope:{subject:'controller'}}});
+  if(!commitNecromancySpell(s,ctx.sourceCardId,ctx.controllerId,id,spell))reject('resolution_failed','Cold spell commitment failed');
+}
+const coldStrengthTarget=():RuleNode=>({id:COLD_DESTINATION,type:'location',count:{min:1,max:1},constraints:[{type:'any_enabled_location'},{type:'location_kind',locationKind:'battlefield'}],visibility:'private_to_controller'});
+function resolveColdAgility(s:GameState,ctx:EffectContext,revealedId:string):ColdAgilityProof {
+  if(!necromancySpells(s,ctx.sourceCardId,ctx.controllerId,revealedId)?.includes('agility'))reject('invalid_source','Agility requires a committed public reveal');
+  const actor=ctx.controllerId,top=s.cards.find(c=>c.ownerPlayerId===actor&&c.controllerPlayerId===actor&&c.zone==='deck');
+  // The owner expressly ruled that an actually empty / illegal / unaffordable
+  // top play is skipped, while the already public cold entity remains consumed.
+  if(!top)return {kind:'empty'};
+  const blocked=(reason:string):ColdAgilityProof=>({kind:'blocked',topInstanceId:top.instanceId,definitionId:top.definitionId,reason});
+  const failure=playFailure(s,actor,top.instanceId,false,true,true,true,false,false,false,['deck']);
+  if(failure)return blocked(failure);
+  const wasAttack=cardPlayClassification(s,top.instanceId).playKind==='attack',choices:BabylonPlay[]=[{type:'play_card',cardInstanceId:top.instanceId}];
+  const preview=cloneGameStateSharingPack(s);
+  try {playBatch(preview,actor,choices,'effect',false,false,['deck']);}
+  catch(error){
+    if(error instanceof RuleRejection&&['insufficient_mana','insufficient_command_seals','play_requirement','append_only','play_forbidden','activation_only','face_up_card_play_limit_reached','attack_play_limit_reached','illegal_regular_batch','defeated_cannot_play','restricted_to_drawn_cards','sole_play_this_round_active','controller_off_board'].includes(error.code))return blocked(error.code);
+    throw error;
+  }
+  const before=runtime(s).sequence;
+  playBatch(s,actor,choices,'effect',false,false,['deck']);
+  const cs=runtime(s).cardState[top.instanceId];
+  if(!cs||cs.playedRound!==s.round.roundNumber||!Number.isSafeInteger(cs.playedAtSequence)||cs.playedAtSequence!<=before||!Number.isSafeInteger(cs.paidManaOnPlay)||cs.paidManaOnPlay!<0)reject('resolution_failed','Paid top play did not produce its actual entry and payment');
+  return {kind:'played',topInstanceId:top.instanceId,definitionId:top.definitionId,playedAtSequence:cs.playedAtSequence!,paidMana:cs.paidManaOnPlay!,wasAttack};
+}
+function coldStrengthLocations(s:GameState,ctx:EffectContext):string[] {
+  const id=ctx.controllerId,p=s.players.find(p=>p.id===id&&p.status==='active');
+  if(!p||runtime(s).preventEffects||movementLockedByPersistentRule(s,id)||rulerSealMovementLocked(s,id)||goredolfOwnTurnMovementLocked(s,id))return [];
+  return candidates(s,ctx,coldStrengthTarget()).filter(location=>quoteAmakusaVoluntaryEntry(s,id,location,id)?.affordable!==false);
+}
+function makeColdStrengthDecision(s:GameState,sourceId:string,actor:string,revealedId:string,id:string):PendingDecision|undefined {
+  if(!/^shishigou-strength-[1-9][0-9]*$/.test(id)||!necromancySpells(s,sourceId,actor,revealedId)?.includes('strength'))return;
+  const ctx:EffectContext={sourceCardId:sourceId,abilityId:necromancyAbilityId(revealedId),controllerId:actor,variables:{},selections:{coldStorageRevealedId:[revealedId],coldStorageSpell:['strength']}};
+  const locations=coldStrengthLocations(s,ctx);
+  if(!locations.length)return;
+  return {id,controllerId:actor,context:ctx,remainingEffects:[],min:1,max:1,candidates:locations,target:coldStrengthTarget()};
+}
+function finishColdStrengthDecision(s:GameState,d:PendingDecision,selected:string[]):void {
+  const ctx=d.context,revealedId=ctx.selections.coldStorageRevealedId?.[0];
+  const expected=canonicalColdPendingDecision(s,d);
+  if(!expected||selected.length!==1||!expected.candidates.includes(selected[0]!))reject('illegal_target','Choose the current permitted battlefield for the established spell');
+  const actor=d.controllerId,p=player(s,actor),from=p.locationId,to=selected[0]!;
+  if(!from||from===to)reject('illegal_target','Cold strength requires actual movement');
+  const r=runtime(s),start=r.events.length;
+  const entry=quoteAmakusaVoluntaryEntry(s,actor,to,actor),txn=bitenPaymentTransactions.get(s),cursor=txn?.cursor;
+  const entryReceipt=cursor!==undefined?txn?.receipts[cursor]:undefined;
+  const declined=entry?.affordable&&txn?.actor===actor&&entryReceipt?.cardInstanceId===amakusaEntryPaymentSubject(s,entry,to)&&entryReceipt.cost===1&&entryReceipt.payerId===null;
+  delete r.pendingDecision;
+  resolveEffectMutable(s,{...ctx,selections:{...ctx.selections,[COLD_DESTINATION]:[to]}},{type:'move_player',player:'controller',to:COLD_DESTINATION});
+  const moves=r.events.slice(start).filter(e=>e.type==='ability_player_moved'&&e.playerId===actor&&e.sourceCardId===ctx.sourceCardId&&e.abilityId===ctx.abilityId&&e.details?.fromLocationId===from&&e.details?.locationId===to);
+  // Explicit authenticated refusal is a completed skipped spell, not a rejected
+  // command or a synthetic movement. The existing paid/revealed obligation is consumed.
+  if(declined&&cursor!==undefined&&txn?.cursor===cursor+1&&moves.length===0&&player(s,actor).locationId===from){
+    if(!commitNecromancySpell(s,ctx.sourceCardId,actor,revealedId!,'strength'))reject('resolution_failed','Declined cold strength spell did not commit');
+    return;
+  }
+  if(moves.length!==1||player(s,actor).locationId!==to)reject('resolution_failed','Cold strength movement did not commit');
+  terrainBonusWriteRows(s).push({playerId:actor,bonus:2,layer:'base',locationId:to,sourceCardId:ctx.sourceCardId,abilityId:ctx.abilityId,duration:'this_round',expiresAtRound:s.round.roundNumber+1});
+  if(!commitNecromancySpell(s,ctx.sourceCardId,actor,revealedId!,'strength',{from,to}))reject('resolution_failed','Cold strength cast did not commit');
+}
+function coldStorageTargets(s:GameState,sourceId:string,actor:string):CardInstance[] {
+  return coldStorageCandidates(s,sourceId,actor,c=>cardPlayClassification(s,c.instanceId).playKind==='attack');
+}
+function makeColdStorageDecision(s:GameState,actor:string,sourceId:string,id:string):PendingDecision|undefined {
+  if(!/^shishigou-cold-[1-9][0-9]*$/.test(id))return;
+  const cards=coldStorageTargets(s,sourceId,actor);
+  if(!cards.length)return;
+  const ctx=context(s,sourceId,COLD_STORE);
+  // Internal snapshot of actual entities, never part of the choice projection.
+  ctx.selections={coldStorageBoundIds:cards.map(c=>c.instanceId)};
+  const options=cards.map((_,i)=>({id:'shishigou-cold-slot:'+String(i+1),label:'暗置攻击 '+String(i+1)}));
+  return {id,controllerId:actor,context:ctx,remainingEffects:[],min:1,max:1,candidates:options.map(o=>o.id),
+    target:{id:COLD_TARGET,type:'choice',options,count:{min:1,max:1},visibility:'private_to_controller'}};
+}
+function finishColdStorage(s:GameState,d:PendingDecision,selected:string[]):void {
+  const expected=canonicalColdPendingDecision(s,d);
+  if(!expected||selected.length!==1||!expected.candidates.includes(selected[0]!))reject('illegal_target','Select one current anonymous cold storage slot');
+  const ctx=d.context,id=ctx.selections.coldStorageBoundIds![d.candidates.indexOf(selected[0]!)]!;
+  if(!id)reject('illegal_target','Cold storage entity no longer available');
+  const actor=d.controllerId,physical=card(s,id);
+  const lifecycle=captureColdStorageLifecycle(s,ctx.sourceCardId,actor,physical,c=>cardPlayClassification(s,c.instanceId).playKind==='attack');
+  if(!lifecycle)reject('invalid_source','Cold storage requires actual authorized dark attack lifecycle');
+  delete runtime(s).pendingDecision;
+  if(moveCard(s,id,'removed_from_game',{sourceCardId:ctx.sourceCardId,abilityId:ctx.abilityId,coldStorage:true})!==1||!recordColdStorage(s,ctx.sourceCardId,actor,physical,lifecycle))reject('resolution_failed','Cold storage failed to hide the committed entity');
+}
+
+function isColdPendingDecision(d:PendingDecision):boolean {
+  return [COLD_STORE,COLD_REVEAL,ASC_CAST].includes(d.context.abilityId) ||
+    [COLD_TARGET,COLD_REVEAL_SLOT,COLD_ATTRIBUTE,COLD_POWER_TARGET,COLD_DESTINATION].includes(str(d.target.id));
+}
+/** Reconstruct the exact server-owned cold/ascension offer, including private slot bindings and live payment/target gates. */
+function canonicalColdPendingDecision(s:GameState,d:PendingDecision):PendingDecision|undefined {
+  const source=d.context.sourceCardId,actor=d.controllerId,id=d.context.selections.coldStorageRevealedId?.[0];
+  const expected=d.target.id===COLD_TARGET?makeColdStorageDecision(s,actor,source,d.id):
+    d.target.id===COLD_REVEAL_SLOT?makeColdRevealDecision(s,actor,source,d.id):
+    id&&d.target.id===COLD_ATTRIBUTE?makeColdSpellDecision(s,source,actor,id,d.id):
+    id&&d.target.id===COLD_POWER_TARGET?makeColdSpecialDecision(s,source,actor,id,d.id):
+    id&&d.target.id===COLD_DESTINATION?makeColdStrengthDecision(s,source,actor,id,d.id):undefined;
+  return expected&&exactRestoreValue(expected,d)?expected:undefined;
+}
+function coldPendingDecisionCandidates(s:GameState,d:PendingDecision):string[] {
+  return canonicalColdPendingDecision(s,d)?.candidates??[];
+}
+
 function sakuraCorrosionDecision(s:GameState,ctx:EffectContext,id:string):PendingDecision|undefined {
   if(ctx.abilityId!==SAKURA_CORROSION_ABILITY||!/^sakura-corrosion-[1-9][0-9]*$/.test(id))return;
   const eligible=sakuraCorrosionCandidates(s,ctx.controllerId,ctx.sourceCardId,ctx.event);
@@ -19990,6 +20204,7 @@ function parvatiTrishulaHandDecision(s:GameState,ctx:EffectContext,id:string,leg
     candidates:hand,min:0,max,remainingEffects:[]};
 }
 export function isCanonicalGenericPendingDecisionForRestore(s: GameState, decision: PendingDecision): boolean {
+  if(isColdPendingDecision(decision))return !!canonicalColdPendingDecision(s,decision);
   if(isTokiomiBurnRemovalDecision(decision))return exactRestoreValue(decision,expectedTokiomiBurnDecision(s,decision));
   if(isPublicToolDecision(decision))return exactRestoreValue(decision,expectedPublicToolDecision(s,decision.id));
   if(decision.indiaRockTake!==undefined&&decision.target.id!==indiaRockTakeTarget)return false;
@@ -25924,6 +26139,7 @@ function executeAbilityMutable(s: GameState, ctx: EffectContext, livePhaseComman
       return;
     }
   }
+  if(a.id===ASC_CAST&&(!livePhaseCommand||ctx.event||!shishigouAscensionProvider(s,ctx.sourceCardId)))reject('illegal_action','Granted Necromancy requires a real live action');
   if(a.id===COPY_PRINTED_PROFILE_ABILITY){
     if(livePhaseCommand)reject('illegal_action','Copied printed profile is a committed play choice');
     stageCopiedPrintedProfile(s,ctx);
@@ -26660,8 +26876,16 @@ function executeAbilityMutable(s: GameState, ctx: EffectContext, livePhaseComman
     commitVictoryPoints(s,{...origin,playerId:p.id,after:p.vp-plan.amount,semantic:'cost'});
     commitVictoryPoints(s,{...origin,playerId:receiver.id,after:receiver.vp+plan.amount,semantic:'transfer'});
   }
-  if(borrowableManaCost) payManaWithAmakusa(s,p.id,'ability:'+ctx.sourceCardId+':'+a.id,manaCost);
-  else spendMana(s,p.id,manaCost);
+  const shishigouManaBefore=a.id===ASC_CAST?p.mana:undefined;
+  const ownAbilityMana=borrowableManaCost?payManaWithAmakusa(s,p.id,'ability:'+ctx.sourceCardId+':'+a.id,manaCost):(spendMana(s,p.id,manaCost),0);
+  if(shishigouManaBefore!==undefined){
+    // The common pure-mana cost is paid exactly once, through the normal borrowing,
+    // substitution and resource-loss routes. Record the actual payer debit, not a
+    // second subtraction or an assumed printed cost.
+    const key='cost:'+s.round.roundNumber+':'+p.id+':'+ctx.sourceCardId+':'+a.id+':'+nextId(s,'shishigou-paid');
+    ctx.resourceCostKey=key;
+    runtime(s).events.push({type:'ability_cost_paid',playerId:p.id,sourceCardId:ctx.sourceCardId,abilityId:a.id,roundNumber:s.round.roundNumber,resource:'mana',before:shishigouManaBefore,after:shishigouManaBefore-ownAbilityMana,delta:-ownAbilityMana,details:{paymentKey:key,nominalMana:String(manaCost)}});
+  }
   if (fixedControllerManaCost && isAddToAttackRouteCandidate(a)) executeFixedControllerManaCost(s, ctx, a);
   if (names.length) runtime(s).calculations.push({ controllerId: p.id, lines: names.map(name => ({ label: name, value: ctx.variables[name]! })) });
   for (const cost of a.cost.filter(c => c.type === 'move_source_card')) moveCard(s, ctx.sourceCardId, str(node(cost.to).zone));
@@ -30696,6 +30920,11 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
         if(!commitStartingAlienExpansion(s,d,selected)) reject('illegal_target','Choose one unreplaced climax');
         break;
       }
+      if(d.target.id===COLD_TARGET){finishColdStorage(s,d,selected);break;}
+      if(d.target.id===COLD_DESTINATION){finishColdStrengthDecision(s,d,selected);break;}
+      if(d.target.id===COLD_REVEAL_SLOT){finishColdReveal(s,d,selected);break;}
+      if(d.target.id===COLD_ATTRIBUTE){finishColdSpell(s,d,selected);break;}
+      if(d.target.id===COLD_POWER_TARGET){finishColdSpecial(s,d,selected);break;}
       if(d.target.id===SAKURA_CORROSION_CHOICE){
         finishSakuraCorrosion(s,d,selected);
         break;
@@ -33696,7 +33925,7 @@ export function dispatchAbilityCommand(s: GameState, playerId: string, command: 
     copyBattlefieldAttackOfferServerAuthority(copy, s);
     copyBattleCloseDrawPlayServerAuthority(copy, s);
     return { ok: true, view: projectAbilityState(s, playerId),
-      events: runtime(s).events.slice(before).filter(e => e.type!==KIREI_INTEL_RECEIPT && (!e.visibility || e.visibility === playerId)).map(({ visibility: _, ...e }) => e),
+      events: runtime(s).events.slice(before).filter(e => e.type!==KIREI_INTEL_RECEIPT && e.type!==COLD_RECEIPT && (!e.visibility || e.visibility === playerId)).map(({ visibility: _, ...e }) => e),
       calculations: runtime(s).calculations.slice(beforeCalculations).filter(c => c.controllerId === playerId).flatMap(c => c.lines) };
   } catch (error) {
     if ((error instanceof BitenPaymentPrompt||error instanceof AmakusaManaPrompt||error instanceof AkihaManaPrompt||error instanceof AmakusaEntryPrompt||error instanceof EffectPlayConversionPrompt||error instanceof EffectMealFoodPrompt) && continuation && txn && completeShareTransaction(txn)) {

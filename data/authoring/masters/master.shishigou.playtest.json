@@ -1,0 +1,395 @@
+{
+  "schemaVersion": "fd-card-authoring-v1",
+  "archiveType": "master_skill_card_archive",
+  "id": "master.shishigou",
+  "name": "狮子劫界离",
+  "class": "Master",
+  "publicInformation": {
+    "type": "master_package",
+    "initialMana": 4
+  },
+  "cards": [
+    {
+      "id": "master.shishigou.skill.s1",
+      "name": "尸体冷藏",
+      "cardType": "master_skill",
+      "owner": {
+        "type": "master",
+        "id": "master.shishigou"
+      },
+      "printedText": "行动阶段：展示一张以尸体冷藏移除的暗置牌（展示后该暗置牌不再暗置且不可再被展示），根据被展示牌的属性，使用一种属性符合的【死灵魔术】。\n战斗阶段：若你位于魔术工房，将一张你控制的暗置攻击移除游戏（不展示）。",
+      "cardFace": {
+        "typeLabel": "御主能力",
+        "attributes": []
+      },
+      "playTiming": {
+        "mode": "ability_only"
+      },
+      "playRequirements": [],
+      "abilities": [
+        {
+          "id": "shishigou.cold-storage.action",
+          "kind": "phase_action",
+          "printedClause": "行动阶段：展示一张以尸体冷藏移除的暗置牌（展示后该暗置牌不再暗置且不可再被展示），根据被展示牌的属性，使用一种属性符合的【死灵魔术】。",
+          "activation": {
+            "phase": "action",
+            "opens": "controller_action_window",
+            "requiresSourceState": "active"
+          },
+          "effects": [
+            {
+              "type": "shishigou_cold_storage_reveal"
+            }
+          ],
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        },
+        {
+          "id": "shishigou.cold-storage.combat",
+          "kind": "phase_action",
+          "printedClause": "战斗阶段：若你位于魔术工房，将一张你控制的暗置攻击移除游戏（不展示）。",
+          "activation": {
+            "phase": "combat",
+            "opens": "controller_combat_action_window",
+            "requiresSourceState": "active"
+          },
+          "effects": [
+            {
+              "type": "shishigou_cold_storage_remove"
+            }
+          ],
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        }
+      ],
+      "source": {
+        "imagePath": "apps/client/public/assets/fd/real/chm-used/masters/master-shishigou/00.png",
+        "htmPath": "chm-extract/狮子劫界离.htm",
+        "imageSha256": "7b2d187e6466eebd3977bd8bbf43f3319f5abfe16c47e3e0e5584ffc09beb7bb",
+        "imageIndex": 0,
+        "reviewedAgainstImage": true
+      }
+    },
+    {
+      "id": "master.shishigou.skill.s2",
+      "name": "死灵魔术1",
+      "cardType": "master_skill",
+      "owner": {
+        "type": "master",
+        "id": "master.shishigou"
+      },
+      "printedText": "力量属性-心脏手雷-移动至一处战场并获得2点地利。\n迅捷属性-魔术指弹-打出你牌库顶的牌（支付其消耗）。",
+      "cardFace": {
+        "typeLabel": "御主能力",
+        "attributes": []
+      },
+      "playTiming": {
+        "mode": "ability_only"
+      },
+      "playRequirements": [],
+      "abilities": [
+        {
+          "id": "shishigou.reference.strength",
+          "kind": "passive",
+          "printedClause": "力量属性-心脏手雷-移动至一处战场并获得2点地利。",
+          "activation": {
+            "trigger": "while_active"
+          },
+          "effects": [
+            {
+              "type": "shishigou_spell_reference"
+            }
+          ],
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        },
+        {
+          "id": "shishigou.reference.agility",
+          "kind": "passive",
+          "printedClause": "迅捷属性-魔术指弹-打出你牌库顶的牌（支付其消耗）。",
+          "activation": {
+            "trigger": "while_active"
+          },
+          "effects": [
+            {
+              "type": "shishigou_spell_reference"
+            }
+          ],
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        }
+      ],
+      "source": {
+        "imagePath": "apps/client/public/assets/fd/real/chm-used/masters/master-shishigou/01.png",
+        "htmPath": "chm-extract/狮子劫界离.htm",
+        "imageSha256": "6c455b13531a7b7310c6c97c6981d189bdd01dc04b0780004cd77e9d3a492e86",
+        "imageIndex": 1,
+        "reviewedAgainstImage": true
+      }
+    },
+    {
+      "id": "master.shishigou.skill.s3",
+      "name": "死灵魔术2",
+      "cardType": "master_skill",
+      "owner": {
+        "type": "master",
+        "id": "master.shishigou"
+      },
+      "printedText": "魔术属性-猫头鹰的眼球-将你的地利变为2倍。\n特殊属性-海德拉剧毒-将你的1张力量或迅捷牌基本威力变为2倍。",
+      "cardFace": {
+        "typeLabel": "御主能力",
+        "attributes": []
+      },
+      "playTiming": {
+        "mode": "ability_only"
+      },
+      "playRequirements": [],
+      "abilities": [
+        {
+          "id": "shishigou.reference.magic",
+          "kind": "passive",
+          "printedClause": "魔术属性-猫头鹰的眼球-将你的地利变为2倍。",
+          "activation": {
+            "trigger": "while_active"
+          },
+          "effects": [
+            {
+              "type": "shishigou_spell_reference"
+            }
+          ],
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        },
+        {
+          "id": "shishigou.reference.special",
+          "kind": "passive",
+          "printedClause": "特殊属性-海德拉剧毒-将你的1张力量或迅捷牌基本威力变为2倍。",
+          "activation": {
+            "trigger": "while_active"
+          },
+          "effects": [
+            {
+              "type": "shishigou_spell_reference"
+            }
+          ],
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        }
+      ],
+      "source": {
+        "imagePath": "apps/client/public/assets/fd/real/chm-used/masters/master-shishigou/02.png",
+        "htmPath": "chm-extract/狮子劫界离.htm",
+        "imageSha256": "2967800ed1d7a42eda4e71c561ff03886067bcb8229a53ddf3f97a852743dc97",
+        "imageIndex": 2,
+        "reviewedAgainstImage": true
+      }
+    },
+    {
+      "id": "master.shishigou.command-spell",
+      "name": "令咒",
+      "cardType": "command_spell",
+      "printedText": "行动阶段：获得4魔力。\n行动阶段：总威力+2。如果你本回合每赢得一场战斗，获得2战果。\n行动阶段：从新都或深山町移动至任意位置，无视交战状态。",
+      "cardFace": {
+        "cost": 0,
+        "basePower": 0
+      },
+      "playTiming": {
+        "phase": "action",
+        "window": "controller_play_card_window"
+      },
+      "playRequirements": [],
+      "abilities": [
+        {
+          "id": "command-spell.gain-mana",
+          "kind": "phase_action",
+          "printedClause": "行动阶段：获得4魔力。",
+          "activation": {
+            "phase": "action",
+            "opens": "controller_action_window"
+          },
+          "effects": [
+            {
+              "type": "adjust_mana",
+              "amount": 4
+            },
+            {
+              "type": "adjust_command_seals",
+              "amount": -1,
+              "directive": "spend_command_spell"
+            }
+          ],
+          "execution": {
+            "mode": "automatic"
+          }
+        },
+        {
+          "id": "command-spell.power-victory",
+          "kind": "phase_action",
+          "printedClause": "行动阶段：总威力+2。如果你本回合每赢得一场战斗，获得2战果。",
+          "activation": {
+            "phase": "action",
+            "opens": "controller_action_window"
+          },
+          "creates": [
+            {
+              "type": "create_modifier",
+              "modifier": {
+                "type": "power_bonus",
+                "operation": "add",
+                "aggregate": "total",
+                "scope": {
+                  "subject": "controller"
+                },
+                "amount": 2,
+                "duration": "this_round"
+              }
+            }
+          ],
+          "effects": [
+            {
+              "type": "record_master_directive",
+              "directive": "command_spell_victory_vp"
+            },
+            {
+              "type": "adjust_command_seals",
+              "amount": -1,
+              "directive": "spend_command_spell"
+            }
+          ],
+          "execution": {
+            "mode": "automatic"
+          }
+        },
+        {
+          "id": "command-spell.free-move",
+          "kind": "phase_action",
+          "printedClause": "行动阶段：从新都或深山町移动至任意位置，无视交战状态。",
+          "activation": {
+            "phase": "action",
+            "opens": "controller_action_window"
+          },
+          "targets": [
+            {
+              "id": "destination",
+              "type": "location",
+              "count": 1,
+              "constraints": [
+                {
+                  "type": "any_enabled_location"
+                },
+                {
+                  "type": "from_location_in",
+                  "locationIds": [
+                    "shinto",
+                    "miyama_town"
+                  ]
+                },
+                {
+                  "type": "ignore_engagement"
+                }
+              ]
+            }
+          ],
+          "effects": [
+            {
+              "type": "move_player",
+              "to": "destination"
+            },
+            {
+              "type": "adjust_command_seals",
+              "amount": -1,
+              "directive": "spend_command_spell"
+            }
+          ],
+          "execution": {
+            "mode": "automatic"
+          }
+        }
+      ],
+      "owner": {
+        "type": "master",
+        "id": "master.shishigou"
+      },
+      "source": {
+        "imagePath": "apps/client/public/assets/fd/real/chm-used/masters/master-shishigou/03.png",
+        "htmPath": "chm-extract/狮子劫界离.htm",
+        "imageSha256": "dabcc12fa0f72d11995005b9fdf6e8d12b0f2b5669d72c6070f9fd1080e22cd8",
+        "imageIndex": 3,
+        "reviewedAgainstImage": true
+      }
+    },
+    {
+      "id": "master.shishigou.skill.ascension",
+      "name": "驾驭恐惧",
+      "cardType": "master_skill",
+      "owner": {
+        "type": "master",
+        "id": "master.shishigou"
+      },
+      "printedText": "你所有的基础牌得到效果：“行动阶段：花费3点魔力，根据此牌属性激活【死灵魔术】。”",
+      "cardFace": {
+        "typeLabel": "升华技",
+        "attributes": []
+      },
+      "playTiming": {
+        "mode": "ability_only"
+      },
+      "playRequirements": [],
+      "abilities": [
+        {
+          "id": "shishigou.necromancy.ascension",
+          "kind": "passive",
+          "printedClause": "你所有的基础牌得到效果：“行动阶段：花费3点魔力，根据此牌属性激活【死灵魔术】。”",
+          "activation": {
+            "trigger": "while_active"
+          },
+          "effects": [
+            {
+              "type": "shishigou_ascension_marker"
+            }
+          ],
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        }
+      ],
+      "source": {
+        "imagePath": "apps/client/public/assets/fd/real/chm-used/masters/master-shishigou/04.png",
+        "htmPath": "chm-extract/狮子劫界离.htm",
+        "imageSha256": "43bc777d8b966ef02c9e704eafa60bb55f571b9aed6e7e4b5c10fecb7f03b4ba",
+        "imageIndex": 4,
+        "reviewedAgainstImage": true
+      },
+      "ascensionSkill": true,
+      "initialPlacement": "outside_game"
+    }
+  ],
+  "sourcePolicy": {
+    "note": "Five original CHM images, exact reviewed physical SHA256s. Necromancy reference cards are not independent phase actions."
+  },
+  "sources": [
+    {
+      "htmPath": "chm-extract/狮子劫界离.htm",
+      "imageOrder": [
+        "chm-extract/图包/ScreenShot_2025-10-29_163323_770.png",
+        "chm-extract/图包/ScreenShot_2025-10-29_163329_521.png",
+        "chm-extract/图包/ScreenShot_2025-10-29_163336_001.png",
+        "chm-extract/图包/ScreenShot_2025-10-29_163341_681.png",
+        "chm-extract/图包/ScreenShot_2025-10-29_163348_185.png"
+      ]
+    }
+  ]
+}
