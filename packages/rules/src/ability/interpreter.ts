@@ -404,6 +404,7 @@ import {
   chloeUbwUsedRoundKey,
   chloeUniqueAttributeAttackCount,
   hasChloeProjectionMagicActive,
+  hasChloeSourceIdentity,
   isNativeChloeS1Source,
   isNativeChloeS2Source,
   isNativeChloeS3CraneWingSource,
@@ -16228,6 +16229,7 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
         (previousServantDefinitionId==='servant.frank'||servantId==='servant.frank');
       const emiyaBookReplacement = ctx.abilityId===SHINJI_BOOK_ABILITY && servantId==='servant.emiya';
       const ashwatthamaBookReplacement = ctx.abilityId===SHINJI_BOOK_ABILITY && servantId==='servant.ashwatthama';
+      const chloeBookReplacement = ctx.abilityId===SHINJI_BOOK_ABILITY && servantId==='servant.chloe';
       const retiredFrankSkills = frankBookReplacement&&previousServantDefinitionId==='servant.frank' ?
         s.cards.filter(c=>c.ownerPlayerId===p.id&&!c.generatedBy&&
           c.instanceId===p.id+'-'+c.definitionId&&/^servant\.frank\.skill\.sc-frank-[123]$/.test(c.definitionId))
@@ -16311,7 +16313,7 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
         sourceCardId: ctx.sourceCardId,
         abilityId: ctx.abilityId,
         movedCount: drawnCount,
-        ...((frankBookReplacement||emiyaBookReplacement||ashwatthamaBookReplacement)?{roundNumber:s.round.roundNumber,visibility:p.id,details:{
+        ...((frankBookReplacement||emiyaBookReplacement||ashwatthamaBookReplacement||chloeBookReplacement)?{roundNumber:s.round.roundNumber,visibility:p.id,details:{
           servantDefinitionId:servantId,previousServantDefinitionId,
           skillInstances:JSON.stringify(provisionedSkillIds.map((id,i)=>[id,skillCardIds[i]])),
           ...(retiredFrankSkills?{retiredFrankSkillInstances:JSON.stringify(retiredFrankSkills)}:{})
@@ -26325,7 +26327,9 @@ function processEvent(s: GameState, event: AbilityEvent, openingUpkeep?: Opening
   const initializeFounderSeals=event.type==='game_start'&&event.id==='match-session-game-start'&&!doHasProcessedEvent(runtime(s).processedEvents, event.id);
   if (event.type === 'on_card_played' && !doHasProcessedEvent(runtime(s).processedEvents, event.id)) {
     settleBazettCounter(s, event);
-    if (event.playerId && event.sourceCardId === `${event.playerId}-${CHLOE_S3}` && liveBazettPlayedAttack(s, event)) {
+    const chloePlayed = event.sourceCardId ? s.cards.find(c=>c.instanceId===event.sourceCardId) : undefined;
+    if (event.playerId && event.sourceCardId && chloePlayed?.definitionId === CHLOE_S3 &&
+        hasChloeSourceIdentity(s, chloePlayed, event.playerId) && liveBazettPlayedAttack(s, event)) {
       const loc = player(s, event.playerId).locationId;
       const field = loc && (groupLocation(s, loc) ?? loc);
       if (field && isBattlefield(s, field)) {
@@ -28479,24 +28483,28 @@ export function advanceAbilityPhase(
         delete runtime(copy).logicalDayCounterArms![arm.sourceCardId];
     for (const pl of copy.players) {
       if (pl.status !== 'active') continue;
-      const srcId = `${pl.id}-${CHLOE_S3}`;
-      const dueKey = chloeCraneWingDueKey(srcId, pl.id);
-      if (runtime(copy).abilityUsage[dueKey] !== round) continue;
-      delete runtime(copy).abilityUsage[dueKey];
-      const src = copy.cards.find(c => c.instanceId === srcId && c.definitionId === CHLOE_S3 && c.ownerPlayerId === pl.id);
-      if (!src || src.zone === 'removed_from_game') continue;
-      if (joinAttackArea(copy, src, { move: moveCard }) !== 1) continue;
-      src.visibility = { scope: 'public' };
-      runtime(copy).cardState[src.instanceId] = { active: true, faceDown: false, playedRound: round, paidManaOnPlay: 0 };
-      recordFirstActivationRound(copy, src.instanceId);
-      recordCardExposure(copy, src.instanceId, 'public', [], true);
-      runtime(copy).events.push({
-        type: CHLOE_CRANE_WING_JOINED_EVENT,
-        playerId: pl.id,
-        sourceCardId: src.instanceId,
-        abilityId: CHLOE_CRANE_WING_ABILITY,
-        details: { round: String(round) },
-      });
+      // Only actual retained physical skills may return. Temporary copied cards
+      // are not kept alive or recreated by this card's delayed text.
+      const retained = copy.cards.filter(c => c.definitionId === CHLOE_S3 && c.ownerPlayerId === pl.id &&
+        c.controllerPlayerId === pl.id && (!c.generatedBy || /^servant-replace-skill-[1-9][0-9]*$/.test(c.instanceId)));
+      for (const src of retained) {
+        const dueKey = chloeCraneWingDueKey(src.instanceId, pl.id);
+        if (runtime(copy).abilityUsage[dueKey] !== round) continue;
+        delete runtime(copy).abilityUsage[dueKey];
+        if (src.zone === 'removed_from_game' || !hasChloeSourceIdentity(copy, src, pl.id)) continue;
+        if (joinAttackArea(copy, src, { move: moveCard }) !== 1) continue;
+        src.visibility = { scope: 'public' };
+        runtime(copy).cardState[src.instanceId] = { active: true, faceDown: false, playedRound: round, paidManaOnPlay: 0 };
+        recordFirstActivationRound(copy, src.instanceId);
+        recordCardExposure(copy, src.instanceId, 'public', [], true);
+        runtime(copy).events.push({
+          type: CHLOE_CRANE_WING_JOINED_EVENT,
+          playerId: pl.id,
+          sourceCardId: src.instanceId,
+          abilityId: CHLOE_CRANE_WING_ABILITY,
+          details: { round: String(round) },
+        });
+      }
     }
   }
   const sakuraMastersBefore=next==='round_end'&&s.round.activePhase!=='round_end'&&s.players.some(p=>p.masterCardId===SAKURA_MASTER)

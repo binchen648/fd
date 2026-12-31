@@ -3,7 +3,7 @@ import type { CardInstance } from '../schema/card';
 import type { GameState } from '../schema/game';
 import { committedFaceUpAttackPlayIndex } from './attack-entry-facts';
 import { sameColorTokenAttribute } from './color-token';
-import { isHistoricalAmakusaCopiedSource } from './amakusa-linked-copy';
+import { isHistoricalServantSource } from './servant-source-provenance';
 import type { EffectContext, PendingDecision, RuleNode } from './types';
 
 export type ChloePrintedPowerReader = (state: GameState, card: CardInstance) => number | undefined;
@@ -65,22 +65,19 @@ export function isNativeChloeS1Source(
   return Boolean(
     src &&
     src.definitionId === CHLOE_S1 &&
-    src.generatedBy === undefined &&
     src.ownerPlayerId === controllerId &&
     src.controllerPlayerId === controllerId &&
-    src.instanceId === `${controllerId}-${CHLOE_S1}` &&
+    hasChloeSourceIdentity(state, src, controllerId) &&
     ['attack_area', 'field'].includes(src.zone) &&
     isActiveCardSource(state, sourceCardId),
   );
 }
 
-/** Native identity or a genuinely committed full-text Amakusa copy.
- * Ownership alone never upgrades a generated card into an ability source. */
-function hasChloeProjectionSourceIdentity(state: GameState, src: CardInstance, actor: string): boolean {
+/** Validate the real source identity independently of the live activity gate. */
+export function hasChloeSourceIdentity(state: GameState, src: CardInstance, actor: string): boolean {
   const r = state.abilityRuntime;
-  if (!r) return false;
-  if (!src.generatedBy) return src.instanceId === actor + '-' + CHLOE_S2;
-  return isHistoricalAmakusaCopiedSource(state, actor, src.instanceId, CHLOE_S2, state.round.roundNumber, r.events.length);
+  return !!r && isHistoricalServantSource(state, src.instanceId, src.definitionId, actor,
+    state.round.roundNumber, r.events.length, CHLOE, [CHLOE_S1, CHLOE_S2, CHLOE_S3]);
 }
 export function isNativeChloeS2Source(
   state: GameState,
@@ -95,7 +92,7 @@ export function isNativeChloeS2Source(
     src.definitionId === CHLOE_S2 &&
     src.ownerPlayerId === controllerId &&
     src.controllerPlayerId === controllerId &&
-    hasChloeProjectionSourceIdentity(state, src, controllerId) &&
+    hasChloeSourceIdentity(state, src, controllerId) &&
     ['attack_area', 'field'].includes(src.zone) &&
     isActiveCardSource(state, sourceCardId),
   );
@@ -112,10 +109,9 @@ export function isNativeChloeS3PassiveSource(
   return Boolean(
     src &&
     src.definitionId === CHLOE_S3 &&
-    src.generatedBy === undefined &&
     src.ownerPlayerId === controllerId &&
     src.controllerPlayerId === controllerId &&
-    src.instanceId === `${controllerId}-${CHLOE_S3}` &&
+    hasChloeSourceIdentity(state, src, controllerId) &&
     (src.zone === 'skill' || (['attack_area', 'field'].includes(src.zone) && isActiveCardSource(state, sourceCardId))),
   );
 }
@@ -133,10 +129,9 @@ export function isNativeChloeS3CraneWingSource(
     r &&
     src &&
     src.definitionId === CHLOE_S3 &&
-    src.generatedBy === undefined &&
     src.ownerPlayerId === controllerId &&
     src.controllerPlayerId === controllerId &&
-    src.instanceId === `${controllerId}-${CHLOE_S3}` &&
+    hasChloeSourceIdentity(state, src, controllerId) &&
     ['attack_area', 'field'].includes(src.zone) &&
     isActiveCardSource(state, sourceCardId) &&
     committedFaceUpAttackPlayIndex(state, src, controllerId) !== undefined &&
