@@ -1,6 +1,7 @@
 import { isActiveCardSource } from '../core/card-source-state';
 import { doEventsOfType, doHasProcessedEvent } from '../do-incremental-capture';
 import type { GameState } from '../schema/game';
+import { exactBookReplacementEvents } from './attack-entry-facts';
 import { isHistoricalServantSource } from './servant-source-provenance';
 import { skillCurrentlyFaceUp } from './visibility';
 
@@ -56,7 +57,7 @@ export function isNativeArashDevotionSource(
   );
 }
 
-/** Exact authenticated source gate for S2 Clairvoyance combat ability (supports native, genuine Book replacement, and lawful copies). */
+/** Exact authenticated source gate for S2 Clairvoyance combat ability (supports native, genuine Book replacement, Melt/Amakusa copies, and Sakura transfer via isHistoricalServantSource). */
 export function isNativeArashClairvoyanceSource(
   state: GameState,
   sourceCardId: string,
@@ -165,7 +166,12 @@ export function validArashDeathForRestore(state: GameState): boolean {
     const playedSeq = Number(e.details?.playedAtSequence);
     const participants = parseSortedParticipants(e.details?.battleParticipants);
     const receiptIndex = r.events.indexOf(e);
-    if (!owner || owner.servantCardId !== ARASH || !source || source.definitionId !== ARASH_STELLA ||
+    const replacedOutAfterDeath = exactBookReplacementEvents(state, e.playerId).some(rep =>
+      rep.details?.previousServantDefinitionId === ARASH &&
+      r.events.indexOf(rep) > receiptIndex &&
+      (rep.roundNumber ?? 0) >= roundNum,
+    );
+    if (!owner || (owner.servantCardId !== ARASH && !replacedOutAfterDeath) || !source || source.definitionId !== ARASH_STELLA ||
         source.ownerPlayerId !== e.playerId ||
         source.zone !== 'removed_from_game' ||
         e.abilityId !== ARASH_STELLA_DEATH_ABILITY ||

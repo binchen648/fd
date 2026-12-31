@@ -16398,7 +16398,7 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
       const lionKingBookReplacement = ctx.abilityId===SHINJI_BOOK_ABILITY && servantId==='servant.lionking';
       const ashwatthamaBookReplacement = ctx.abilityId===SHINJI_BOOK_ABILITY && servantId==='servant.ashwatthama';
       const arjunaBookReplacement = ctx.abilityId===SHINJI_BOOK_ABILITY && servantId==='servant.arjuna';
-      const arashBookReplacement = ctx.abilityId===SHINJI_BOOK_ABILITY && servantId===ARASH;
+      const arashBookReplacement = ctx.abilityId===SHINJI_BOOK_ABILITY && (previousServantDefinitionId===ARASH || servantId===ARASH);
       const retiredFrankSkills = frankBookReplacement&&previousServantDefinitionId==='servant.frank' ?
         s.cards.filter(c=>c.ownerPlayerId===p.id&&!c.generatedBy&&
           c.instanceId===p.id+'-'+c.definitionId&&/^servant\.frank\.skill\.sc-frank-[123]$/.test(c.definitionId))

@@ -156,3 +156,59 @@ it('genuine Book-replaced Arash can play Stella, trigger death & unified exile, 
   expect(isArashServantDead(restoredNextRound.state, 'p1')).toBe(true);
   expect(currentEffectiveServantId(restoredNextRound.state, 'p1')).toBeUndefined();
 }, 15_000);
+
+it('restores cleanly when Shinji+Arash dies via Stella and later replaces servant via genuine Book of False Attendant', () => {
+  const room = createMatchSession({
+    ...auth,
+    seed: 20261291,
+    preserveRosterOrder: true,
+    randomizeInitialSeats: false,
+    humanPlayerIds: humans,
+    startingMasterIds: ['master.shinji', 'master.sakura', 'master.kiritsugu', 'master.maiya', 'master.gatou', 'master.irisviel', 'master.olga-marie'],
+    startingServantIds: ['servant.arash', 'servant.drake', 'servant.achilles', 'servant.tomoe', 'servant.kintoki', 'servant.jeanne', 'servant.medea'],
+  });
+  finishOpening(room);
+  action(room, 6);
+  room.state.players[0]!.locationId = 'miyama_town';
+  room.state.players[1]!.locationId = 'miyama_town';
+  const s3 = room.state.cards.find(c => c.ownerPlayerId === 'p1' && c.definitionId === ARASH_STELLA)!;
+  dispatch(room, 'p1', { type: 'skip_normal_move' });
+  playPair(room, 'p1', s3.instanceId);
+
+  room.state.round.activePhase = 'battle';
+  (room as unknown as { resolveBattlePhase(): void }).resolveBattlePhase();
+  for (let i = 0; i < 20; i++) {
+    const rt = room.state.abilityRuntime!;
+    if (!rt.pendingDecision && rt.responseWindows.length === 0) break;
+    const step = rt.pendingDecision
+      ? room.dispatchPlayerAction(rt.pendingDecision.controllerId, {
+          type: 'choose_target',
+          decisionId: rt.pendingDecision.id,
+          selectedIds: rt.pendingDecision.candidates.slice(0, rt.pendingDecision.min),
+        })
+      : room.dispatchPlayerAction(rt.responseWindows[0]!.controllerId, {
+          type: 'decline_this_window',
+          windowId: rt.responseWindows[0]!.id,
+        });
+    expect(step.ok, JSON.stringify(step.rejection)).toBe(true);
+  }
+  expect(isArashServantDead(room.state, 'p1')).toBe(true);
+  expect(currentEffectiveServantId(room.state, 'p1')).toBeUndefined();
+
+  // Round 7: Shinji spends last command spell -> Book replaces dead Arash with a new live servant
+  action(room, 7);
+  dispatch(room, 'p1', {
+    type: 'activate_ability',
+    cardInstanceId: 'p1-master.shinji.command-spell',
+    abilityId: 'command-spell.gain-mana',
+  });
+  settle(room);
+  const newServantId = room.state.players[0]!.servantCardId;
+  expect(newServantId).not.toBe(ARASH);
+  expect(currentEffectiveServantId(room.state, 'p1')).toBe(newServantId);
+
+  // Restore after death + Book replacement must succeed and preserve the new live servant identity
+  const restored = restoreMatchSession(room.serializeSession(), auth);
+  expect(restored.state.players[0]!.servantCardId).toBe(newServantId);
+  expect(currentEffectiveServantId(restored.state, 'p1')).toBe(newServantId);
+}, 15_000);
