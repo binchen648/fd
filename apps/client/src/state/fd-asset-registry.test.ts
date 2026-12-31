@@ -899,7 +899,7 @@ it('renders all five exact native Shishigou faces and actual own ascension previ
  expect(urls.map(u=>createHash('sha256').update(readFileSync(publicAssetFile(u))).digest('hex'))).toEqual([
  '7b2d187e6466eebd3977bd8bbf43f3319f5abfe16c47e3e0e5584ffc09beb7bb','6c455b13531a7b7310c6c97c6981d189bdd01dc04b0780004cd77e9d3a492e86','2967800ed1d7a42eda4e71c561ff03886067bcb8229a53ddf3f97a852743dc97','dabcc12fa0f72d11995005b9fdf6e8d12b0f2b5669d72c6070f9fd1080e22cd8','43bc777d8b966ef02c9e704eafa60bb55f571b9aed6e7e4b5c10fecb7f03b4ba']);
  const room=createMatchSession({seed:17,preserveRosterOrder:true,randomizeInitialSeats:false,humanPlayerIds:humans,
- startingMasterIds:[id,'master.kayneth','master.shinji','master.kiritsugu','master.maiya','master.gatou','master.irisviel'],
+ startingMasterIds:['master.shishigou','master.kayneth','master.shinji','master.kiritsugu','master.maiya','master.gatou','master.irisviel'],
  startingServantIds:['servant.shakespeare','servant.artoriac','servant.drake','servant.achilles','servant.artoria-alt','servant.ereshkigal','servant.tomoe']});
  finishOpening(room);
  expect(projectSevenAuthoringSessionFixture(room,'p1').self.ownAscensionPreview).toMatchObject({imageUrl:urls[4]});

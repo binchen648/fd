@@ -11,10 +11,15 @@ import {terrainBonusAt} from '../../src/core/terrain-advantage';
 import {finishOpening,humans,dispatch,playPair,type Session} from '../acceptance/seven-roster-test-helpers';
 const auth={persistenceSecret:'shishigou-native-secret:'+('1'.repeat(64)),persistenceScope:'shishigou-native-scope:'+('2'.repeat(64))};
 const sourceId='p1-'+COLD_SOURCE;
-function create(servant='servant.muramasa'){
- const m=createMatchSession({...auth,seed:17,preserveRosterOrder:true,randomizeInitialSeats:false,humanPlayerIds:humans,manualAiSteps:true,eventPoolId:'event-set.midsummer',offlineReplaySnapshots:'none',
- startingMasterIds:[COLD_MASTER,'master.waver','master.celenike','master.dan','master.caren','master.bazett','master.fujino'],
- startingServantIds:[servant,'servant.astolfo','servant.achilles','servant.tomoe','servant.kintoki','servant.jeanne','servant.medea']});
+function create(servant:'servant.muramasa'|'servant.gawain'|'servant.shakespeare'='servant.muramasa'){
+ const options={...auth,seed:17,humanPlayerIds:humans,manualAiSteps:true,eventPoolId:'event-set.midsummer',offlineReplaySnapshots:'none' as const};
+ const m=servant==='servant.gawain' ? createMatchSession({...options,preserveRosterOrder:true,randomizeInitialSeats:false,
+ startingMasterIds:['master.shishigou','master.waver','master.celenike','master.dan','master.caren','master.bazett','master.fujino'],
+ startingServantIds:['servant.gawain','servant.astolfo','servant.achilles','servant.tomoe','servant.kintoki','servant.jeanne','servant.medea']}) : servant==='servant.shakespeare' ? createMatchSession({...options,preserveRosterOrder:true,randomizeInitialSeats:false,
+ startingMasterIds:['master.shishigou','master.waver','master.celenike','master.dan','master.caren','master.bazett','master.fujino'],
+ startingServantIds:['servant.shakespeare','servant.astolfo','servant.achilles','servant.tomoe','servant.kintoki','servant.jeanne','servant.medea']}) : createMatchSession({...options,preserveRosterOrder:true,randomizeInitialSeats:false,
+ startingMasterIds:['master.shishigou','master.waver','master.celenike','master.dan','master.caren','master.bazett','master.fujino'],
+ startingServantIds:['servant.muramasa','servant.astolfo','servant.achilles','servant.tomoe','servant.kintoki','servant.jeanne','servant.medea']});
  finishOpening(m);return m;
 }
 function action(m:Session,round:number,location:'magic_workshop'|'miyama_town'){

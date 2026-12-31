@@ -5,7 +5,7 @@ import {advanceAbilityPhase,initializeActionTurns,isCanonicalGenericPendingDecis
 import {COLD_MASTER,COLD_SOURCE,COLD_STORE,COLD_EFFECT,COLD_TARGET,COLD_RECEIPT,COLD_PUBLIC,COLD_REVEAL,COLD_REVEAL_EFFECT,COLD_REVEALED,COLD_CAST,validColdStorageForRestore} from '../../src/ability/shishigou-cold-storage';
 import {assignDeploymentTerrain,ownedTerrainBase} from '../../src/ability/terrain-state';
 import {terrainBonusAt} from '../../src/core/terrain-advantage';
-import {finishOpening,humans,referenceSevenMasters,referenceSevenServants} from '../acceptance/seven-roster-test-helpers';
+import {finishOpening,humans} from '../acceptance/seven-roster-test-helpers';
 const auth={persistenceSecret:'cold-storage-test-only',persistenceScope:'cold-storage-test-only',restorePackKind:'trusted_authoring_fixture' as const};
 const sourceId='p1-'+COLD_SOURCE,secret='fixture-dark-cold-attack',other='fixture-other-dark-attack';
 function archive() {return {schemaVersion:'fd-card-authoring-v1',archiveType:'master_skill_card_archive',id:COLD_MASTER,name:'狮子劫界离',class:'Master',publicInformation:{type:'master_package',initialMana:4},cards:[{
@@ -15,7 +15,12 @@ function archive() {return {schemaVersion:'fd-card-authoring-v1',archiveType:'ma
     id:COLD_REVEAL,kind:'phase_action',printedClause:'Reveal a previously cold-stored card then use one matching necromancy',activation:{phase:'action',opens:'controller_action_window',requiresSourceState:'active'},conditions:[],targets:[],effects:[{type:COLD_REVEAL_EFFECT}],cost:[],ruleModifiers:[],creates:[],lifecycle:{},responseWindow:{},limit:{},visibility:{},execution:{mode:'automatic',allowedOperations:[]}
   }]}]};}
 function setup(actualPlay=false,storedDefinition='card.cardb4',specialDeck=false) {
- const m=createMatchSession({...auth,seed:actualPlay?20261201:17,humanPlayerIds:humans,startingMasterIds:referenceSevenMasters,startingServantIds:actualPlay||specialDeck?["servant.muramasa","servant.xiangyu","servant.hokusai","servant.artoriac","servant.drake","servant.achilles","servant.tomoe"]:referenceSevenServants,preserveRosterOrder:true,randomizeInitialSeats:false,offlineReplaySnapshots:'none'});
+ const options={...auth,seed:actualPlay?20261201:17,humanPlayerIds:humans,offlineReplaySnapshots:'none' as const};
+ const m=actualPlay||specialDeck?createMatchSession({...options,preserveRosterOrder:true,randomizeInitialSeats:false,
+ startingMasterIds:['master.kayneth','master.shinji','master.kiritsugu','master.maiya','master.gatou','master.irisviel','master.olga-marie'],
+ startingServantIds:['servant.muramasa','servant.xiangyu','servant.hokusai','servant.artoriac','servant.drake','servant.achilles','servant.tomoe']}):createMatchSession({...options,preserveRosterOrder:true,randomizeInitialSeats:false,
+ startingMasterIds:['master.kayneth','master.shinji','master.kiritsugu','master.maiya','master.gatou','master.irisviel','master.olga-marie'],
+ startingServantIds:['servant.artoriac','servant.drake','servant.achilles','servant.artoria-alt','servant.ereshkigal','servant.tomoe','servant.kintoki']});
  finishOpening(m);
  const s=m.state,canonical=s.abilityRuntime!.pack,loaded=rules.loadAuthoringJson(archive());expect(loaded.report).toEqual([]);
  // Trusted test-only source, never added to the formal roster. The bounded
