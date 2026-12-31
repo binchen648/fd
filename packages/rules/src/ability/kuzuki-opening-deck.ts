@@ -4,6 +4,7 @@ import { doHasProcessedEvent } from '../do-incremental-capture';
 import { isActiveAbilitySource } from '../core/card-source-state';
 import { isOpeningDeckProvisionForSource, openingDeckDefinitions } from './kuzuki-contracts';
 import { exactKeys } from './native-master-contracts';
+import {ARTOIRA_OPENING} from './artoira-revised-contracts';
 
 const ROOT='match-session-game-start';
 /** The producer is a native, dealt master source, not an action or a replayed root. */
@@ -23,6 +24,6 @@ export function trustedOpeningDeckProvision(s:GameState,ctx:EffectContext,a:Auth
       !isOpeningDeckProvisionForSource(a,source.definitionId) || !openingDeckDefinitions(from,to) ||
       !from?.abilities.some(candidate=>candidate===a || candidate.id===a.id && isOpeningDeckProvisionForSource(candidate,source.definitionId) &&
         candidate.effects[0]!.cardId===a.effects[0]!.cardId)) return false;
-  return !s.cards.some(c=>c.ownerPlayerId===owner.id && (c.definitionId===to!.id || c.zone==='hand')) &&
+  return !s.cards.some(c=>c.ownerPlayerId===owner.id && ((a.id===ARTOIRA_OPENING?c.generatedBy===source.instanceId:c.definitionId===to!.id) || c.zone==='hand')) &&
     s.cards.some(c=>c.ownerPlayerId===owner.id&&c.controllerPlayerId===owner.id&&c.zone==='deck');
 }

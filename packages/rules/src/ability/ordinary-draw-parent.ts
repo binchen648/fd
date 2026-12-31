@@ -1,5 +1,6 @@
 import {JULIUS_AGING} from './julius-aging-contract';
 import {juliusAgingDrawParent} from './julius-aging';
+import { isCurrentNativeRoundAttemptEvent, isHistoricalNativeRoundAttemptEvent } from './round-attempt-event';
 import {isScheduledBattleEntryDraw,provenScheduledBattleEntryDraw} from './scheduled-battle-entry-draw';
 import {bajiRegularDrawKey,bajiActivationKey,isBajiRegularDrawAbility} from './baji-regular-draw';
 import {acceptedTurningFortuneDefinition,TURNING_FORTUNE_EVENT,TURNING_FORTUNE_ACTION,fortuneUseKey} from './turning-fortune-contract';
@@ -114,7 +115,7 @@ export function ordinaryDisputeParent(s:GameState,ctx:EffectContext,suffix:RuleN
   const e=ctx.event,draw=ability.effects[0];
   if(claim.operation==='restricted_pool'){
    const entry=r.restrictedActionTurnPlayByPlayer?.[p.id];
-   return (historical?phaseAtUse:s.round.activePhase)==='action'&&ability.kind==='forced_trigger'&&ability.execution.mode==='automatic'&&ability.activation.trigger==='on_controller_action_turn_start'&&e.type==='on_controller_action_turn_start'&&e.playerId===p.id&&e.id===`action-turn-start:${round}:${p.id}`&&ability.effects.length===1&&draw?.type==='draw_restricted_play_pool'&&Number.isSafeInteger(draw.count)&&draw.count===claim.baseRequested&&claim.baseRequested>0&&ability.targets.length===0&&suffix.length===0&&servantOrigin&&(historical||doHasProcessedEvent(r.processedEvents,e.id)&&isActiveAbilitySource(s,sourceId)&&entry?.round===round&&entry.sourceCardId===sourceId&&entry.abilityId===ability.id);
+   return (historical?phaseAtUse:s.round.activePhase)==='action'&&ability.kind==='forced_trigger'&&ability.execution.mode==='automatic'&&ability.activation.trigger==='on_controller_action_turn_start'&&e.type==='on_controller_action_turn_start'&&e.playerId===p.id&&(historical?isHistoricalNativeRoundAttemptEvent(s,e.id,'action-turn-start',p.id,round,historicalSettledIndex):isCurrentNativeRoundAttemptEvent(s,e.id,'action-turn-start',p.id))&&ability.effects.length===1&&draw?.type==='draw_restricted_play_pool'&&Number.isSafeInteger(draw.count)&&draw.count===claim.baseRequested&&claim.baseRequested>0&&ability.targets.length===0&&suffix.length===0&&servantOrigin&&(historical||doHasProcessedEvent(r.processedEvents,e.id)&&isActiveAbilitySource(s,sourceId)&&entry?.round===round&&entry.sourceCardId===sourceId&&entry.abilityId===ability.id);
   }
   // The real scoring winner and linked committed phase declaration establish the outstanding terminal draw.
   if(ability.kind==='forced_trigger'&&ability.execution.mode==='automatic'&&ability.activation.trigger==='after_controller_wins_battle'&&e.type==='after_controller_wins_battle'&&(historical?phaseAtUse:s.round.activePhase)==='battle'&&servantOrigin&&ability.targets.length===0&&!ability.bindings?.length){
@@ -125,7 +126,7 @@ export function ordinaryDisputeParent(s:GameState,ctx:EffectContext,suffix:RuleN
   if(historical&&phaseAtUse!=='action')return false;
   // Dynamic wheel count is established by the existing trusted action-turn-start producer and actual prior wheel claims.
   if(ability.kind==='forced_trigger'&&ability.execution.mode==='automatic'&&ability.activation.trigger==='on_controller_action_turn_start'&&e.type==='on_controller_action_turn_start'&&ability.effects.length===1&&draw?.type==='draw_cards'&&exact(draw.count,{var:'controller.wheel_count'})&&suffix.length===0&&ability.targets.length===0&&!ability.bindings?.length&&servantOrigin){
-   if(!e.playerId||!s.players.some(actor=>actor.id===e.playerId)||e.id!==`action-turn-start:${round}:${e.playerId}`||!Number.isSafeInteger(claim.baseRequested)||claim.baseRequested<1||claim.baseRequested>5)return false;
+   if(!e.playerId||!s.players.some(actor=>actor.id===e.playerId)||!(historical?isHistoricalNativeRoundAttemptEvent(s,e.id,'action-turn-start',e.playerId,round,historicalSettledIndex):isCurrentNativeRoundAttemptEvent(s,e.id,'action-turn-start',e.playerId))||!Number.isSafeInteger(claim.baseRequested)||claim.baseRequested<1||claim.baseRequested>5)return false;
    if(!historical)return voidWheelStart(s,sourceId,e)&&wheelCount(s,p.id)===claim.baseRequested;
    const priorClaims=Object.values(r.trustedBattleResultSnapshots??{}).filter(b=>{const match=/^battle-phase:(\d+)$/.exec(b.battlePhaseResolutionId);return !!match&&Number(match[1])<round&&b.resultId.startsWith(b.battlePhaseResolutionId+':battle:')&&b.resultId.endsWith(':result')&&r.abilityUsage['wheel-claimed:'+b.resultId+':'+p.id]===1&&b.battleParticipantIds.includes(p.id)&&(b.winners.includes(p.id)||doHasProcessedEvent(r.processedEvents,vajraWinKey(b.resultId,p.id)));});
    return hasWheel(s,p.id,'void')&&priorClaims.length===claim.baseRequested;

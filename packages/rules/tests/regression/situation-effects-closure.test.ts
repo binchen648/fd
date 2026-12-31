@@ -574,4 +574,41 @@ describe('native noble use versus play-only exemptions under Angra',()=>{
   const r=session.dispatchPlayerAction('p1',cmd);expect(r.ok,JSON.stringify(r.rejection)).toBe(true);
   expect(s.players[0]!.mana).toBe(mana-4);
  });
+ it.each([false,true])('blocks Ozymandias temple passive/action placement under Angra unless Zouken exemption applies (zouken=%s)',(zouken)=>{
+  const session=zouken
+   ?createPostOpeningSession({persistenceSecret:nativeAuth.persistenceSecret,persistenceScope:nativeAuth.persistenceScope,seed:17,preserveRosterOrder:true,humanPlayerIds:humans,eventPoolId:'event-set.moon_holy_grail',
+    startingMasterIds:['master.zouken','master.bazett','master.kayneth','master.shinji','master.kiritsugu','master.maiya','master.gatou'],
+    startingServantIds:['servant.ozymandias','servant.drake','servant.achilles','servant.artoriac','servant.ereshkigal','servant.tomoe','servant.kintoki']})
+   :createPostOpeningSession({persistenceSecret:nativeAuth.persistenceSecret,persistenceScope:nativeAuth.persistenceScope,seed:17,preserveRosterOrder:true,humanPlayerIds:humans,eventPoolId:'event-set.moon_holy_grail',
+    startingMasterIds:['master.kayneth','master.bazett','master.zouken','master.shinji','master.kiritsugu','master.maiya','master.gatou'],
+    startingServantIds:['servant.ozymandias','servant.drake','servant.achilles','servant.artoriac','servant.ereshkigal','servant.tomoe','servant.kintoki']});
+  const s=session.state,pack=s.abilityRuntime!.pack;
+  advanceAbilityPhase(s,'action',s.round.roundNumber);
+  s.round.prioritySeat=s.players[0]!.seat;
+  for(const p of s.players){p.locationId=p.id==='p1'?'shinto':'magic_workshop';p.mana=24;}
+  const existing=listEventRuleCandidates(s,pack,['event_battlefield']);
+  if(existing.length)moveEventRuleCandidates(s,pack,existing.map(x=>x.token),'event_discard');
+  s.currentSituationCardId='situation.angra_mainyu_shadow';
+  delete s.currentSituationColorToken;
+  s.currentSituationModifiers=[{sourceId:s.currentSituationCardId,targetTag:'迅捷',value:1}];
+  Object.assign(s.modeState!,{cardPlayForbids:[],closedLocations:[]});
+  refreshDerivedCardPlayForbids(s);
+
+  const templeDef='servant.ozymandias.skill.sc-ozymandias-1';
+  expect(pack.cards[templeDef]?.cardFace.attributes).toContain('宝具');
+  const temple=ownNative(session,templeDef);
+  const placeCmd={type:'activate_ability' as const,cardInstanceId:temple.instanceId,abilityId:templeDef+'.place-temple'};
+  if(!zouken){
+   nativeReject(session,placeCmd);
+   expect(temple.zone).toBe('skill');
+   setCheat(session,true);
+  }
+  const manaBefore=s.players[0]!.mana;
+  expect(getLegalActions(s,'p1')).toContainEqual(expect.objectContaining(placeCmd));
+  const accepted=session.dispatchPlayerAction('p1',placeCmd);
+  expect(accepted.ok,JSON.stringify(accepted.rejection)).toBe(true);
+  expect(s.players[0]!.mana).toBe(manaBefore-4);
+  expect(session.state.cards.find(c=>c.instanceId===temple.instanceId)?.zone).toBe('field');
+  expect(session.state.abilityRuntime!.cardState[temple.instanceId]).toMatchObject({active:true,boardLocationId:'shinto'});
+ });
 });

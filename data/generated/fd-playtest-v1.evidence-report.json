@@ -2,8 +2,8 @@
   "schemaVersion": "fd-playtest-evidence-report-v1",
   "packId": "fd-playtest-v1",
   "summary": {
-    "masters": 44,
-    "servants": 109,
+    "masters": 45,
+    "servants": 114,
     "events": 80,
     "blockingIssues": 0
   },
@@ -1628,6 +1628,61 @@
       "issueCodes": [
         "SOURCE_ASSET_UNVERIFIED"
       ]
+    },
+    {
+      "entityId": "master.artoira",
+      "displayName": "阿尔托莉雅·潘德拉贡",
+      "entityKind": "master",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "owner-supplied-20261230-revised-collages",
+      "imagePath": "apps/client/public/assets/fd/real/chm-used/masters/master-artoira/00.png",
+      "imageIndex": 0,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "master.artoira.command-spell",
+      "displayName": "令咒",
+      "entityKind": "command_spell",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "owner-supplied-20261230-revised-collages",
+      "imagePath": "apps/client/public/assets/fd/real/chm-used/masters/master-artoira/01.png",
+      "imageIndex": 2,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "master.artoira.overview",
+      "displayName": "阿尔托莉雅·潘德拉贡",
+      "entityKind": "master_overview",
+      "capabilityStatus": "FULL",
+      "htmPath": "owner-supplied-20261230-revised-collages",
+      "imagePath": "apps/client/public/assets/fd/real/chm-used/masters/master-artoira/00.png",
+      "imageIndex": 0,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "master.artoira.skill.ascension",
+      "displayName": "都牟刈村正",
+      "entityKind": "master_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "owner-supplied-20261230-revised-collages",
+      "imagePath": "data/authoring/source-evidence/master.artoira/image(20261230-074554).png",
+      "imageIndex": 3,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "master.artoira.skill.s1",
+      "displayName": "阿尔托莉雅·潘德拉贡",
+      "entityKind": "master_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "owner-supplied-20261230-revised-collages",
+      "imagePath": "data/authoring/source-evidence/master.artoira/image(20261230-074554).png",
+      "imageIndex": 1,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
     },
     {
       "entityId": "master.bazett",
@@ -6176,6 +6231,71 @@
       ]
     },
     {
+      "entityId": "servant.ashwatthama",
+      "displayName": "马嘶",
+      "entityKind": "servant",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/马嘶.htm",
+      "imagePath": "chm-extract/图包/ScreenShot_2025-11-01_155800_994.png",
+      "imageIndex": 0,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
+      "entityId": "servant.ashwatthama.overview",
+      "displayName": "马嘶",
+      "entityKind": "servant_overview",
+      "capabilityStatus": "FULL",
+      "htmPath": "chm-extract/马嘶.htm",
+      "imagePath": "chm-extract/图包/ScreenShot_2025-11-01_155800_994.png",
+      "imageIndex": 0,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
+      "entityId": "servant.ashwatthama.skill.sc-ashwatthama-1",
+      "displayName": "光赫啊，显现狱死之海吧",
+      "entityKind": "servant_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/马嘶.htm",
+      "imagePath": "chm-extract/图包/ScreenShot_2025-11-01_155810_330.png",
+      "imageIndex": 1,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
+      "entityId": "servant.ashwatthama.skill.sc-ashwatthama-2",
+      "displayName": "伟大的时间啊，于此回转",
+      "entityKind": "servant_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/马嘶.htm",
+      "imagePath": "chm-extract/图包/ScreenShot_2025-11-01_155805_770.png",
+      "imageIndex": 2,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
+      "entityId": "servant.ashwatthama.skill.sc-ashwatthama-3",
+      "displayName": "转轮啊，卷起愤怒之炎吧",
+      "entityKind": "servant_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/马嘶.htm",
+      "imagePath": "chm-extract/图包/ScreenShot_2025-11-01_155815_155.png",
+      "imageIndex": 3,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
       "entityId": "servant.astolfo",
       "displayName": "阿斯托尔福",
       "entityKind": "servant",
@@ -6985,6 +7105,71 @@
       ]
     },
     {
+      "entityId": "servant.caenis",
+      "displayName": "凯妮丝",
+      "entityKind": "servant",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/凯妮丝.htm",
+      "imagePath": "references/fate-domination/images/servants/凯妮丝.png",
+      "imageIndex": 0,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
+      "entityId": "servant.caenis.overview",
+      "displayName": "凯妮丝",
+      "entityKind": "servant_overview",
+      "capabilityStatus": "FULL",
+      "htmPath": "chm-extract/凯妮丝.htm",
+      "imagePath": "references/fate-domination/images/servants/凯妮丝.png",
+      "imageIndex": 0,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
+      "entityId": "servant.caenis.skill.sc-caenis-1",
+      "displayName": "海神的偏爱",
+      "entityKind": "servant_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/凯妮丝.htm",
+      "imagePath": "references/fate-domination/images/skills/海神的偏爱.png",
+      "imageIndex": 1,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
+      "entityId": "servant.caenis.skill.sc-caenis-2",
+      "displayName": "飞翔吧，吾之金色大翼",
+      "entityKind": "servant_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/凯妮丝.htm",
+      "imagePath": "references/fate-domination/images/skills/飞翔吧，吾之金色大翼.png",
+      "imageIndex": 2,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
+      "entityId": "servant.caenis.skill.sc-caenis-3",
+      "displayName": "海神，凶猛狂暴大海啸",
+      "entityKind": "servant_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/凯妮丝.htm",
+      "imagePath": "references/fate-domination/images/skills/海神，凶猛狂暴大海啸.png",
+      "imageIndex": 3,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
       "entityId": "servant.carmilla",
       "displayName": "卡米拉",
       "entityKind": "servant",
@@ -7620,6 +7805,61 @@
       "issueCodes": []
     },
     {
+      "entityId": "servant.elizabeth",
+      "displayName": "伊丽莎白·巴托里",
+      "entityKind": "servant",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/伊丽莎白·巴托里.htm",
+      "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.elizabeth.png",
+      "imageIndex": 0,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "servant.elizabeth.overview",
+      "displayName": "伊丽莎白·巴托里",
+      "entityKind": "servant_overview",
+      "capabilityStatus": "FULL",
+      "htmPath": "chm-extract/伊丽莎白·巴托里.htm",
+      "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.elizabeth.png",
+      "imageIndex": 0,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "servant.elizabeth.skill.sc-elizabeth-1",
+      "displayName": "恰赫季斯之夜",
+      "entityKind": "servant_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/伊丽莎白·巴托里.htm",
+      "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.elizabeth.skill.sc-elizabeth-1.png",
+      "imageIndex": 1,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "servant.elizabeth.skill.sc-elizabeth-2",
+      "displayName": "龙鸣雷声",
+      "entityKind": "servant_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/伊丽莎白·巴托里.htm",
+      "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.elizabeth.skill.sc-elizabeth-2.png",
+      "imageIndex": 2,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "servant.elizabeth.skill.sc-elizabeth-3",
+      "displayName": "拷问技术",
+      "entityKind": "servant_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/伊丽莎白·巴托里.htm",
+      "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.elizabeth.skill.sc-elizabeth-3.png",
+      "imageIndex": 3,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
       "entityId": "servant.emiya",
       "displayName": "卫宫",
       "entityKind": "servant",
@@ -7993,6 +8233,71 @@
       "capabilityStatus": "HOST_ADJUDICATED",
       "htmPath": "chm-extract/弗兰肯斯坦.htm",
       "imagePath": "chm-extract/图包/ScreenShot_2025-11-02_111148_469.png",
+      "imageIndex": 3,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
+      "entityId": "servant.gareth",
+      "displayName": "加雷斯",
+      "entityKind": "servant",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/加雷斯.htm",
+      "imagePath": "references/fate-domination/images/servants/加雷斯.png",
+      "imageIndex": 0,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
+      "entityId": "servant.gareth.overview",
+      "displayName": "加雷斯",
+      "entityKind": "servant_overview",
+      "capabilityStatus": "FULL",
+      "htmPath": "chm-extract/加雷斯.htm",
+      "imagePath": "references/fate-domination/images/servants/加雷斯.png",
+      "imageIndex": 0,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
+      "entityId": "servant.gareth.skill.sc-gareth-1",
+      "displayName": "变身戒指",
+      "entityKind": "servant_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/加雷斯.htm",
+      "imagePath": "references/fate-domination/images/skills/变身戒指.png",
+      "imageIndex": 1,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
+      "entityId": "servant.gareth.skill.sc-gareth-2",
+      "displayName": "狂暴少女狼",
+      "entityKind": "servant_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/加雷斯.htm",
+      "imagePath": "references/fate-domination/images/skills/狂暴少女狼.png",
+      "imageIndex": 2,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
+      "entityId": "servant.gareth.skill.sc-gareth-3",
+      "displayName": "骑士的铳枪",
+      "entityKind": "servant_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/加雷斯.htm",
+      "imagePath": "references/fate-domination/images/skills/骑士的铳枪.png",
       "imageIndex": 3,
       "reviewedAgainstImage": true,
       "issueCodes": [
@@ -9154,6 +9459,61 @@
       "issueCodes": [
         "SOURCE_ASSET_UNVERIFIED"
       ]
+    },
+    {
+      "entityId": "servant.karna",
+      "displayName": "迦尔纳",
+      "entityKind": "servant",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/迦尔纳.htm",
+      "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.karna.png",
+      "imageIndex": 0,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "servant.karna.overview",
+      "displayName": "迦尔纳",
+      "entityKind": "servant_overview",
+      "capabilityStatus": "FULL",
+      "htmPath": "chm-extract/迦尔纳.htm",
+      "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.karna.png",
+      "imageIndex": 0,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "servant.karna.skill.sc-karna-1",
+      "displayName": "梵天呀，诅咒我身",
+      "entityKind": "servant_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/迦尔纳.htm",
+      "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.karna.skill.sc-karna-1.png",
+      "imageIndex": 1,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "servant.karna.skill.sc-karna-2",
+      "displayName": "日轮呀，化作甲胄",
+      "entityKind": "servant_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/迦尔纳.htm",
+      "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.karna.skill.sc-karna-2.png",
+      "imageIndex": 2,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "servant.karna.skill.sc-karna-3",
+      "displayName": "日轮啊，顺从死亡",
+      "entityKind": "servant_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/迦尔纳.htm",
+      "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.karna.skill.sc-karna-3.png",
+      "imageIndex": 3,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
     },
     {
       "entityId": "servant.kinggil",
@@ -15224,6 +15584,41 @@
     },
     {
       "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "servant.ashwatthama source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-11-01_155800_994.png",
+      "entityId": "servant.ashwatthama",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "servant.ashwatthama.overview source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-11-01_155800_994.png",
+      "entityId": "servant.ashwatthama.overview",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "servant.ashwatthama.skill.sc-ashwatthama-1 source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-11-01_155810_330.png",
+      "entityId": "servant.ashwatthama.skill.sc-ashwatthama-1",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "servant.ashwatthama.skill.sc-ashwatthama-2 source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-11-01_155805_770.png",
+      "entityId": "servant.ashwatthama.skill.sc-ashwatthama-2",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "servant.ashwatthama.skill.sc-ashwatthama-3 source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-11-01_155815_155.png",
+      "entityId": "servant.ashwatthama.skill.sc-ashwatthama-3",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
       "message": "servant.astolfo source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-11-01_163924_703.png",
       "entityId": "servant.astolfo",
       "field": "source.imagePath",
@@ -15625,6 +16020,41 @@
       "code": "SOURCE_ASSET_UNVERIFIED",
       "message": "servant.brynhildr.skill.sc-brynhildr-3 source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-11-01_112249_272.png",
       "entityId": "servant.brynhildr.skill.sc-brynhildr-3",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "servant.caenis source image was not verified in this checkout: references/fate-domination/images/servants/凯妮丝.png",
+      "entityId": "servant.caenis",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "servant.caenis.overview source image was not verified in this checkout: references/fate-domination/images/servants/凯妮丝.png",
+      "entityId": "servant.caenis.overview",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "servant.caenis.skill.sc-caenis-1 source image was not verified in this checkout: references/fate-domination/images/skills/海神的偏爱.png",
+      "entityId": "servant.caenis.skill.sc-caenis-1",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "servant.caenis.skill.sc-caenis-2 source image was not verified in this checkout: references/fate-domination/images/skills/飞翔吧，吾之金色大翼.png",
+      "entityId": "servant.caenis.skill.sc-caenis-2",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "servant.caenis.skill.sc-caenis-3 source image was not verified in this checkout: references/fate-domination/images/skills/海神，凶猛狂暴大海啸.png",
+      "entityId": "servant.caenis.skill.sc-caenis-3",
       "field": "source.imagePath",
       "blocking": false
     },
@@ -16059,6 +16489,41 @@
       "code": "SOURCE_ASSET_UNVERIFIED",
       "message": "servant.frank.skill.sc-frank-3 source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-11-02_111148_469.png",
       "entityId": "servant.frank.skill.sc-frank-3",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "servant.gareth source image was not verified in this checkout: references/fate-domination/images/servants/加雷斯.png",
+      "entityId": "servant.gareth",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "servant.gareth.overview source image was not verified in this checkout: references/fate-domination/images/servants/加雷斯.png",
+      "entityId": "servant.gareth.overview",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "servant.gareth.skill.sc-gareth-1 source image was not verified in this checkout: references/fate-domination/images/skills/变身戒指.png",
+      "entityId": "servant.gareth.skill.sc-gareth-1",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "servant.gareth.skill.sc-gareth-2 source image was not verified in this checkout: references/fate-domination/images/skills/狂暴少女狼.png",
+      "entityId": "servant.gareth.skill.sc-gareth-2",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "servant.gareth.skill.sc-gareth-3 source image was not verified in this checkout: references/fate-domination/images/skills/骑士的铳枪.png",
+      "entityId": "servant.gareth.skill.sc-gareth-3",
       "field": "source.imagePath",
       "blocking": false
     },

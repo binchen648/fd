@@ -407,3 +407,8 @@
 - **按触碰迁移**：#919 已统一豹人与凛的后续义务读口；《光辉大复合神殿》、斯露德、小安、黄金之箭的既有义务消费者保留待审，核实声明/支付/历史事实后逐项迁移，不假定同一语义。
 - **离线流程差异**：普通 MatchSession 已有回合末普通手牌超过3张的强制弃置；裸 `core/game-loop.ts` 的 `stepGameLoop`/cleanup 路径及 `packages/rules/src/tools/simulate.ts` 调用该路径，尚无对应弃牌入口；先复现再单独处理，不以模拟器结果冒充生产会话合同。
 - **剩余循环依赖**：静态 import 仍见 `ability/loader.ts → core/rule-overrides.ts → ability/interpreter.ts → loader.ts`、`interpreter.ts ↔ card-instance-state.ts` 等；按后续独立重构收口，非本轮行为 Bug 修复。
+
+### B.B.《权限访问》同条被动/行动阶段能力每回合共享 1 次上限（2026-12-31）
+
+- **用户裁定**：B.B.《权限访问》（`servant.bb.skill.sc-bb-1`）的 `sc-bb-1.move-to-moon`（3 蓝移往月之圣杯）与 `sc-bb-1.move-from-moon`（未交战时 3 蓝从月之圣杯移回并保留原地利）属于同一条『被动/行动阶段』能力，每回合共享 1 次发动上限，只能选择上月杯或下月杯其中之一，不能在同一回合先上月杯再花 3 蓝下来（反之亦然）。
+- **实现口径**：`packages/rules/src/ability/interpreter.ts` 的 `phaseAbilityUseKey` 将 `servant.bb.skill.sc-bb-1` 的上述两个分支映射到同一 `usedAbilities` 键 `${sourceId}:sc-bb-1.moon-access`，同时覆盖 `getLegalActions`、`activate_ability` 校验、`projectCardAbilityStates` 投影状态与 `restoreMatchSession` 读档恢复。

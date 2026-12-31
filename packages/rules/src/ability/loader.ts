@@ -1,6 +1,13 @@
 import {JULIUS_AGING_EFFECT,isJuliusAgingCandidate,isJuliusAgingAbility} from './julius-aging-contract';
 import {JULIUS_DELAY_EFFECT,isJuliusDelayCandidate,isJuliusDelayAbility,JULIUS_STEALTH_CARD,JULIUS_ASCENSION,JULIUS_STEALTH_EFFECT,JULIUS_WORKSHOP_EFFECT,isJuliusPassiveCandidate,isJuliusStealthAbility,isJuliusWorkshopAbility} from './julius-stealth-contract';
 import { KIREI_EXECUTOR_CONDITION, KIREI_SUPERVISOR_CONDITION, KIREI_RECON_EFFECT, KIREI_SUPERVISOR, KIREI_ASCENSION, KIREI_BASIC_MARKER, KIREI_ASCENSION_SUPERVISOR, KIREI_ASCENSION_EXECUTOR, KIREI_ASCENSION_DEFEAT_EFFECT, KIREI_INTEL, KIREI_IDENTITY, KIREI_IDENTITY_ABILITY, isKireiIdentityAbility, isKireiIntelAbility, isKireiExecutorImmunity, isKireiSupervisorDefeat, isKireiBasicPower, isKireiRoleAction, isKireiRoleCondition } from './kirei-role';
+import {
+  ASHWATTHAMA_ANGER_EFFECT,
+  ASHWATTHAMA_CURSE_EFFECT,
+  ASHWATTHAMA_DUST_EFFECT,
+  ASHWATTHAMA_TIME_EFFECT,
+} from './ashwatthama-abilities';
+import {ARTOIRA_BASIC_EFFECT,ARTOIRA_CLIMAX_EFFECT,isArtoiraRevisedCandidate,isArtoiraRevisedAuthoringSource,MURAMASA_PRINT_REF,isMuramasaEnvelope} from './artoira-revised-contracts';
 import { SHUTEN_DECK_EFFECT, isShutenDeckFraction } from './shuten-deck-fraction-contract';
 export { SHUTEN_DECK_EFFECT, SHUTEN_SOURCE, isShutenDeckFraction } from './shuten-deck-fraction-contract';
 import { TWELVE_LABORS_EFFECT, isTwelveLaborsCandidate, isTwelveLaborsAbility } from './twelve-labors';
@@ -1055,11 +1062,15 @@ OPPONENT_CARD_ZONE_PROTECTION,
   AUTOMATIC_RECYCLE_KEEP_GAIN_COUNTER_EFFECT, SPEND_COUNTER_IGNORE_BATTLE_LOSS_EFFECT,
   DISCARD_BASIC_REPLAY_COUNTER_EFFECT, PHYSICAL_CARD_REPLAY_GROWTH_EFFECT,
   SAME_LOCATION_MANA_SPEND_REWARD_EFFECT, SELF_MANA_OVERFLOW_POWER_CLOSE_EFFECT, OPPONENT_MANA_OVERFLOW_DEFEAT_EFFECT, LOSE_ALL_MANA_ROUND_POWER_EFFECT, GRANT_SAME_LOCATION_OPPONENTS_MANA_EFFECT,
-  UNCLAIMED_TERRAIN, TERRAIN_UPKEEP, MASTER_ASCENSION_UNLOCK_EFFECT, SAKURA_CHALICE_MARKER, SAKURA_CORROSION_MARKER, MAIYA_DESSERT_EFFECT, ROCHE_ASCENSION_EFFECT, SHINJI_GRAIL_MARKER, CIEL_DOCTRINE_MARKER, CIEL_STRENGTH_MARKER, NAMED_OPTIONAL_ATTACK, 'battery_access_marker', 'battery_workshop_available', 'battery_commit_use',
+  UNCLAIMED_TERRAIN, TERRAIN_UPKEEP, MASTER_ASCENSION_UNLOCK_EFFECT, ARTOIRA_BASIC_EFFECT, ARTOIRA_CLIMAX_EFFECT, SAKURA_CHALICE_MARKER, SAKURA_CORROSION_MARKER, MAIYA_DESSERT_EFFECT, ROCHE_ASCENSION_EFFECT, SHINJI_GRAIL_MARKER, CIEL_DOCTRINE_MARKER, CIEL_STRENGTH_MARKER, NAMED_OPTIONAL_ATTACK, 'battery_access_marker', 'battery_workshop_available', 'battery_commit_use',
   'apply_defeat_status', 'flip_tengen_face', 'set_first_release_marker_face', 'claim_unowned_wheel', 'store_card_value', 'close_cards', 'copy_temporary_attack', 'create_temporary_attack',
   'replace_phase_abilities', 'schedule_at_player_action_end',
   'play_card_group',
   'merge_current_location_with_moon', 'localize_moon_event_until_battle_end', 'resolve_slot_discards', 'exchange_local_moon_events', 'repeat_committed_attack_ability', 'exchange_if_higher_current_power', 'allow_own_action_abilities_in_combat', 'departure_attack_or_defeat', 'penalize_effect_defeat', 'remember_attack_at_power_settlement', 'choose_baji_jin', 'activate_baji_until_defeat', 'toggle_baji_or_expire_peak', 'arm_ceil_half_power_defeat', 'cap_battle_attacks', 'each_player_preserves_attack', 'zero_unmatched_basic_attribute_attacks', 'play_shown_matching_basics_then_close', 'reveal_hands', 'play_revealed_card', 'close_active_controlled_card', 'schedule_round_bonus',
+  'controller_vp_at_least', 'karna_spend_vp_for_mana_and_power', 'karna_zero_opponent_basic_attacks', 'karna_arm_losers_next_round_defeat',
+  'elizabeth_has_volume', 'elizabeth_in_contested_battle', 'elizabeth_adjust_volume', 'elizabeth_stage_total_power', 'elizabeth_heavenly_voice', 'elizabeth_iron_maiden_settle',
+  'caenis_is_female_form', 'caenis_is_male_form', 'caenis_wings_unused_this_round', 'caenis_advance_close_for_mana', 'caenis_boost_maelstrom', 'caenis_male_wings_surge', 'caenis_swap_with_recon', 'caenis_maelstrom_debuff',
+  'controller_true_name_hidden', 'gareth_wolf_has_draws', 'gareth_crown_of_glory', 'gareth_wolf_sleepless', 'gareth_discard_magic_basic_play_cost', 'gareth_mana_overload',
   'controller_alone_at_battlefield', 'claim_and_discard_location_events', 'any_enabled_location',
   'skill_zone_mana_at_least', 'played_with_basic_attack', 'draw_cards', 'play_selected_cards', 'base_power_at_most',
   PARTICIPANT_DISPUTE_EFFECT,DRAW_BONUS,SHIFT_REFILL,LIVE_PUBLIC_HAND,'reveal_information', 'set_zone_visibility', 'look_at_deck_top', 'move_card', 'move_all_remaining', AMAKUSA_BORROW_EFFECT,
@@ -1080,6 +1091,7 @@ OPPONENT_CARD_ZONE_PROTECTION,
   'opponents_random_discard',
   'choice',
   'create_status', 'has_player_status', 'apply_player_status', 'controller_won_terminal_battle', 'terrain_multiplier', 'controller_seat_in_first_half', EMIYA_UBW_BUILD_EFFECT,
+  ASHWATTHAMA_CURSE_EFFECT, ASHWATTHAMA_ANGER_EFFECT, ASHWATTHAMA_TIME_EFFECT, ASHWATTHAMA_DUST_EFFECT,
   'controller_at_battlefield', 'controller_engaged_in_battle', 'engaged_opponent_has_higher_victory_points', ARM_BATTLE_CO_VICTORY, EVENT_CHALLENGE, CONTROLLER_CHALLENGED_EVENT_HERE, CAPTURE_NEXT_ACTION_SKILL, 'increase_this_card_mana_cost', SABER_ARM_WIN, SABER_DECLARE_WIN, ROBIN_BOW_EFFECT, ARTHUR_GROWTH, NERO_ORDER, ENKIDU_CHAINS_EFFECT, BOUDICA_OATH_ARM,  MORDRED_HELM_EFFECT, MORDRED_REFUND_EFFECT, SHUTEN_DECK_EFFECT, SHUTEN_DELIRIUM, SHUTEN_PLACE, SHUTEN_RETURN, SHUTEN_PAYOUT, 'settle_cu_participant_vp', 'schedule_deployment_on_battle_win', 'replace_location_event_from_deck',
   KIREI_EXECUTOR_CONDITION, KIREI_SUPERVISOR_CONDITION, KIREI_RECON_EFFECT, KIREI_BASIC_MARKER, KIREI_ASCENSION_SUPERVISOR, KIREI_ASCENSION_EXECUTOR, KIREI_ASCENSION_DEFEAT_EFFECT,
   'controller_servant_revealed', 'choice_is', 'hide_servant_true_name', 'close_source_card',
@@ -2601,7 +2613,7 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
         !(abilityId && boundVariables.get(abilityId)?.includes(str(n.var ?? n.name)))) {
         issue(`${path}.var`, `Unbound server metric or variable: ${str(n.var ?? n.name)}`, abilityId);
       }
-      if (n.formulaRef === 'card.currentManaCost') {
+      if (n.formulaRef === 'card.currentManaCost' || n.formulaRef === 'karna.engagedOpponentCount') {
         const index = /^cost\[(\d+)\]\.amount$/.exec(path);
         const declaration = nodes(raw.abilities).find(ability => ability.id === abilityId);
         if (!index || !declaration || nodes(declaration.cost)[Number(index[1])]?.type !== 'pay_mana' || Object.keys(n).length !== 1) {
@@ -2610,6 +2622,8 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
       } else if (n.formulaRef === 'target.currentManaCost') {
         if (path !== 'effects[0].amount' || !nodes(raw.abilities).some(a => a.id === abilityId && isBradamanteRingClose(cardId,a)))
           issue(`${path}.formulaRef`, 'Unmapped formula reference outside current-target mana close', abilityId);
+      } else if (n.formulaRef===MURAMASA_PRINT_REF) {
+        if (path!=='cardFace.basePower.formula' || root.id!=='master.artoira' || node(raw.owner).id!=='master.artoira' || !isMuramasaEnvelope(raw as unknown as AuthoringCard) || Object.keys(n).length!==1) issue(path+'.formulaRef','Muramasa printed reference requires the exact authored ascension envelope',abilityId);
       } else if (n.formulaRef && n.formulaRef !== 'cardFace.basePower' && n.formulaRef !== 'card.storedValue' && n.formulaRef !== 'ability.usesThisRound') issue(`${path}.formulaRef`, 'Unmapped formula reference', abilityId);
       if (n.formulaRef === 'ability.usesThisRound') {
         const reason = usageReferenceIssue(n, abilityId);
@@ -3393,7 +3407,7 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
           ((acceptedCardCloseForbid || alteraProtection) && m.rule === 'card_close') ||
           (acceptedFaceUpPlayLimit && m.rule === 'face_up_cards_per_round') ||
           (acceptedCardPlayPhase && m.rule === 'card.playPhase');
-        if ((!operationSupported && !isNeutralEventBase) || (!ruleSupported && !isSameLocationAbilityImmunity(m) && m.rule!==ARTHUR_REVEAL_FORBID && m.rule!==SABER_HIDDEN_COST && m.rule!==ROBIN_BOW_HIDDEN_COST)) issue('ruleModifiers', 'Unmapped rule or operation', id);
+        if ((!operationSupported && !isNeutralEventBase) || (!ruleSupported && !isSameLocationAbilityImmunity(m) && m.rule!==ARTHUR_REVEAL_FORBID && m.rule!==SABER_HIDDEN_COST && m.rule!==ROBIN_BOW_HIDDEN_COST && m.rule!=='karna.forbid_other_noble_phantasm' && m.rule!=='elizabeth.torture_cost_discount' && m.rule!=='caenis.card_movement_restrictions')) issue('ruleModifiers', 'Unmapped rule or operation', id);
         if (m.rule === 'skill_use' && acceptedSkillUseForbid === undefined) issue('ruleModifiers', 'Unsupported skill-use forbid selector shape', id);
         if (m.rule === 'card_close' && !acceptedCardCloseForbid && !alteraProtection) issue('ruleModifiers', 'Unsupported card-close forbid selector shape', id);
         if (m.rule === 'face_up_cards_per_round' && !acceptedFaceUpPlayLimit) issue('ruleModifiers', 'Unsupported face-up cards-per-round selector shape', id);
@@ -3684,6 +3698,7 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
         issue('effects', 'Invalid exact Tokiomi Burn source or ability', id);
       if (isPublicToolCandidate(candidateAbility) && !publicToolOperation(candidateAbility,cardId))
         issue('publicTool.gateway','Invalid exact public tool declaration',id);
+      if(isArtoiraRevisedCandidate(candidateAbility)&&!isArtoiraRevisedAuthoringSource(root.id,raw,candidateAbility)) issue('artoira.revised.gateway','Invalid exact revised Artoira source',id);
       if (isOpeningDeckProvisionCandidate(candidateAbility) && !isOpeningDeckProvisionForSource(candidateAbility,cardId))
         issue('openingDeck.gateway','Invalid Kuzuki opening deck provisioning shape',id);
       if (isKuzukiHandGrantCandidate(candidateAbility) && (cardId!==KUZUKI_SNAKE || !isKuzukiHandGrant(candidateAbility)))

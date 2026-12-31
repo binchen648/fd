@@ -100,6 +100,7 @@ export function terrainContributionAt(
 ): { value: number; slotIndex: number } | undefined {
   const location = getLocationById(state.map, state.locationConfig, battlefieldId);
   if (!location?.terrainBonuses?.length || isTerrainSuppressedByAuthoredDuel(state, battlefieldId, playerId)) return undefined;
+  if (state.abilityRuntime?.structuredPlayerFlagsByPlayer?.[playerId]?.caenis_no_terrain_round === state.round.roundNumber) return undefined;
   const retained=retainedTerrainValue(state,playerId,battlefieldId);
   const slotValues=terrainSlotValues(state,battlefieldId,location.terrainBonuses,playerId);
   let baseValue = terrainSlotIndex === -1 ? 0 : slotValues[terrainSlotIndex];
@@ -169,11 +170,26 @@ export function terrainBonusAt(
   return terrainContributionAt(state, battlefieldId, playerId, terrainSlotIndex)?.value;
 }
 
-export function currentDeploymentBonus(state: GameState, playerId: string): number {
-  const battlefieldId = state.players.find((player) => player.id === playerId)?.locationId;
+export function currentDeploymentBonus(state: GameState, playerId: string, battlefieldIdOverride?: LocationId): number {
+  const battlefieldId = battlefieldIdOverride ?? state.players.find((player) => player.id === playerId)?.locationId;
   if (!battlefieldId) return 0;
   const location = getLocationById(state.map, state.locationConfig, battlefieldId);
   if (!location?.tags.includes('battlefield')) return 0;
   const terrainSlotIndex = assignedTerrainSlotIndex(state, battlefieldId, playerId);
   return terrainBonusAt(state, battlefieldId, playerId, terrainSlotIndex ?? -1) ?? 0;
+}
+
+/** Total terrain advantage owned by playerId across body and Alice phantom without double-counting shared Alice terrain. */
+export function totalControlledTerrainBonus(state: GameState, playerId: string): number {
+  const bodyLoc = state.players.find((player) => player.id === playerId)?.locationId;
+  const bodyIsBattlefield = Boolean(bodyLoc && getLocationById(state.map, state.locationConfig, bodyLoc)?.tags.includes('battlefield'));
+  const bodyBonus = Math.max(0, currentDeploymentBonus(state, playerId));
+  const phLoc = alicePhantom(state, playerId)?.location;
+  if (!phLoc || phLoc === bodyLoc) return bodyBonus;
+  const phLocation = getLocationById(state.map, state.locationConfig, phLoc);
+  if (!phLocation?.tags.includes('battlefield')) return bodyBonus;
+  if (bodyIsBattlefield && aliceAscensionSource(state, playerId, ALICE_TERRAIN)) {
+    return bodyBonus;
+  }
+  return bodyBonus + Math.max(0, terrainBonusAt(state, phLoc, playerId, -1) ?? 0);
 }

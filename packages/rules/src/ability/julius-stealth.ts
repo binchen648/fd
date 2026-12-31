@@ -2,6 +2,7 @@ import type { GameState } from '../schema/game';
 import type { MatchSessionLogEntry } from '../match-session';
 import type { ExecutableCardDefinition } from './types';
 import { restartBoundaries } from './round-restart-provenance';
+import { nativeRoundAttempt,nativeRoundAttemptEventId } from './round-attempt-event';
 import { JULIUS_ASCENSION, JULIUS_DELAY, isJuliusDelayAbility,isJuliusStealthDefinition,isJuliusBlackScorpionDefinition,isJuliusWorkshopAbility,JULIUS_STEALTH_CARD,JULIUS_STEALTH } from './julius-stealth-contract';
 import { liveGrantedMasterSource,historicalGrantedMasterSource } from './native-master-granted-source';
 import { isActiveAbilitySource } from '../core/card-source-state';
@@ -101,6 +102,16 @@ export function completeJuliusDeployment(s:GameState,actor:string,locationId:str
   s.abilityRuntime!.events.push({type:DEPLOYED,roundNumber:s.round.roundNumber,playerId:actor,sourceCardId:actor+'-'+SOURCE,abilityId:ABILITY,details:{epoch:String(currentEpoch(s)),locationId,phase:s.round.activePhase}});
 }
 
+/** The deferred deployment command has physically committed before the shared
+ * deployment event fires. No raw location change or old attempt grants this. */
+export function hasCurrentJuliusCommittedDeployment(s:GameState,actor:string,locationId:string):boolean {
+ const phase=s.round.activePhase;
+ if((phase!=='action'&&phase!=='battle')||!source(s,actor)||!s.players.some(p=>p.id===actor&&p.seat===s.round.prioritySeat&&p.locationId===locationId))return false;
+ const rows=evidence(s,actor,DEPLOYED),delayed=evidence(s,actor,DELAYED);
+ return evidence(s,actor,SKIPPED).length===1&&rows.length===1&&delayed.length===(phase==='battle'?1:0)&&
+   evidence(s,actor,UNAVAILABLE).length===0&&exactKeys(rows[0]!.details,['epoch','locationId','phase'])&&
+   rows[0]!.details?.phase===phase&&rows[0]!.details?.locationId===locationId;
+}
 export function completeJuliusUnavailability(s:GameState,actor:string):boolean {
  if(!juliusPendingDeployment(s,actor))return false;
  appendProcessedKey(s.abilityRuntime!.processedEvents,currentKey(s,actor,UNAVAILABLE));
@@ -111,7 +122,7 @@ export function completeJuliusUnavailability(s:GameState,actor:string):boolean {
 export function juliusActionStartOwed(s:GameState,actor:string):boolean {
   return s.round.activePhase==='action'&&!!source(s,actor)&&s.players.some(p=>p.id===actor&&p.seat===s.round.prioritySeat)&&
     evidence(s,actor,SKIPPED).length===1&&(evidence(s,actor,DEPLOYED).length===1||evidence(s,actor,DELAYED).length===1||evidence(s,actor,UNAVAILABLE).length===1)&&
-    !doHasProcessedEvent(s.abilityRuntime!.processedEvents,'action-turn-start:'+s.round.roundNumber+':'+actor);
+    !doHasProcessedEvent(s.abilityRuntime!.processedEvents,nativeRoundAttemptEventId(s,'action-turn-start',actor));
 }
 export function validJuliusStealthForRestore(s:GameState):boolean {
   const r=s.abilityRuntime;
@@ -147,14 +158,16 @@ export function validJuliusStealthForRestore(s:GameState):boolean {
     }
     if(row.type===DEPLOYED||row.type===UNAVAILABLE){
       if(!seen.has(key(actor,round,rowEpoch,SKIPPED))||row.details?.phase!==(seen.has(key(actor,round,rowEpoch,DELAYED))?'battle':'action')||
-        seen.has(key(actor,round,rowEpoch,row.type===DEPLOYED?UNAVAILABLE:DEPLOYED))||row.type===DEPLOYED&&!row.details.locationId)return false;
+        seen.has(key(actor,round,rowEpoch,row.type===DEPLOYED?UNAVAILABLE:DEPLOYED))||row.type===DEPLOYED&&!row.details?.locationId)return false;
     }
+    const deployIdentity=nativeRoundAttemptEventId(s,'deploy-location',actor,round,index);
+    if(row.type===DEPLOYED&&!doHasProcessedEvent(r.processedEvents,deployIdentity))return false;
+    if(row.type===UNAVAILABLE&&doHasProcessedEvent(r.processedEvents,deployIdentity))return false;
     if(round===s.round.roundNumber&&rowEpoch===epoch){
-      if(row.type===UNAVAILABLE&&doHasProcessedEvent(r.processedEvents,'deploy-location:'+round+':'+actor))return false;
-      if(row.type===DEPLOYED&&(!doHasProcessedEvent(r.processedEvents,'deploy-location:'+round+':'+actor)||
-        r.deploymentHistoryThisRound?.round!==round||!r.deploymentHistoryThisRound.byPlayer[actor]?.includes(row.details.locationId!)))return false;
+      if(row.type===DEPLOYED&&(
+        r.deploymentHistoryThisRound?.round!==round||!r.deploymentHistoryThisRound.byPlayer[actor]?.includes(row.details?.locationId!)))return false;
       if(row.type===SKIPPED&&!keys.includes(key(actor,round,rowEpoch,DEPLOYED))&&!keys.includes(key(actor,round,rowEpoch,DELAYED))&&!keys.includes(key(actor,round,rowEpoch,UNAVAILABLE))&&
-        doHasProcessedEvent(r.processedEvents,'action-turn-start:'+round+':'+actor))return false;
+        doHasProcessedEvent(r.processedEvents,nativeRoundAttemptEventId(s,'action-turn-start',actor,round,index)))return false;
     }
   }
   // After the advance phase, an unplaced, still-live candidate cannot
@@ -177,11 +190,17 @@ export function validJuliusDeploymentLogForRestore(s:GameState,logs:readonly Mat
  if(!actors.size)return true;
  const actual=new Map<string,number>(),declared=new Map<string,number>(),actualUnavailable=new Map<string,number>(),declaredUnavailable=new Map<string,number>();
  const count=(map:Map<string,number>,id:string)=>map.set(id,(map.get(id)??0)+1);
+ const logAttempts=new Map<number,number>();
  for(const log of logs){
+   if(log.type==='round_restarted'){
+     const next=(logAttempts.get(log.round)??0)+1;
+     if(next>nativeRoundAttempt(s,log.round))return false;
+     logAttempts.set(log.round,next);continue;
+   }
    if(log.type===UNAVAILABLE){
      const actor=log.payload?.playerId;
      if(typeof actor!=='string'||!actors.has(actor)||!['action','battle'].includes(log.phase))return false;
-     count(actualUnavailable,JSON.stringify([log.round,actor,log.phase]));
+     count(actualUnavailable,JSON.stringify([log.round,logAttempts.get(log.round)??0,actor,log.phase]));
      continue;
    }
    if(log.type!=='player_deployed'||!['action','battle'].includes(log.phase))continue;
@@ -191,15 +210,15 @@ export function validJuliusDeploymentLogForRestore(s:GameState,logs:readonly Mat
    if(typeof location!=='string'||!Array.isArray(receipts))return false;
    const moves=receipts.filter(row=>row?.playerId===actor&&row?.change?.kind==='deployment'&&row.change.to===location&&row.change.from===undefined);
    if(moves.length>1)return false;
-   if(moves.length===1)count(actual,JSON.stringify([log.round,actor,log.phase,location]));
+   if(moves.length===1)count(actual,JSON.stringify([log.round,logAttempts.get(log.round)??0,actor,log.phase,location]));
  }
  for(const e of doEventsOfTypesInOrder(s.abilityRuntime?.events??[],[DEPLOYED])){
    if(!e.playerId||!e.details?.phase||!e.details.locationId)return false;
-   count(declared,JSON.stringify([e.roundNumber,e.playerId,e.details.phase,e.details.locationId]));
+   count(declared,JSON.stringify([e.roundNumber,Number(e.details.epoch),e.playerId,e.details.phase,e.details.locationId]));
  }
  for(const e of doEventsOfTypesInOrder(s.abilityRuntime?.events??[],[UNAVAILABLE])){
    if(!e.playerId||!e.details?.phase)return false;
-   count(declaredUnavailable,JSON.stringify([e.roundNumber,e.playerId,e.details.phase]));
+   count(declaredUnavailable,JSON.stringify([e.roundNumber,Number(e.details.epoch),e.playerId,e.details.phase]));
  }
  return actual.size===declared.size&&[...actual].every(([id,n])=>declared.get(id)===n)&&
  actualUnavailable.size===declaredUnavailable.size&&[...actualUnavailable].every(([id,n])=>declaredUnavailable.get(id)===n);
