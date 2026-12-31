@@ -34,17 +34,44 @@ const AUTH = {
   persistenceScope: 'sei-shonagon-native-production-test',
 };
 
-function createSeiSession(seed: number,p1Master='master.shinji',p2Master='master.kiritsugu',p7Master='master.waver') {
-  const session = createMatchSession({
-    seed,
-    preserveRosterOrder: true,
-    randomizeInitialSeats: false,
-    startingMasterIds: [p1Master,p2Master,'master.kayneth','master.maiya','master.gatou','master.irisviel',p7Master],
-    startingServantIds: ['servant.sei-shonagon', 'servant.billy', 'servant.medusa', 'servant.tomoe', 'servant.gilles', 'servant.brynhildr', 'servant.astolfo'],
-    humanPlayerIds: humans,
-    persistenceSecret: AUTH.persistenceSecret,
-    persistenceScope: AUTH.persistenceScope,
-  });
+function createSeiSession(seed: number) {
+  // Each explicit native scenario retains its originally observed ordered roster.
+  let session:ReturnType<typeof createMatchSession>;
+  switch(seed){
+    case 20261321: session=createMatchSession({
+      seed, preserveRosterOrder:true, randomizeInitialSeats:false, humanPlayerIds:humans,
+      startingMasterIds:['master.sieg','master.kiritsugu','master.kayneth','master.maiya','master.gatou','master.irisviel','master.waver'],
+      startingServantIds:['servant.sei-shonagon','servant.billy','servant.medusa','servant.tomoe','servant.gilles','servant.brynhildr','servant.astolfo'],
+      persistenceSecret:AUTH.persistenceSecret,persistenceScope:AUTH.persistenceScope,
+    });break;
+    case 20261322: session=createMatchSession({
+      seed, preserveRosterOrder:true, randomizeInitialSeats:false, humanPlayerIds:humans,
+      startingMasterIds:['master.shinji','master.iliya','master.kayneth','master.maiya','master.gatou','master.irisviel','master.waver'],
+      startingServantIds:['servant.sei-shonagon','servant.billy','servant.medusa','servant.tomoe','servant.gilles','servant.brynhildr','servant.astolfo'],
+      persistenceSecret:AUTH.persistenceSecret,persistenceScope:AUTH.persistenceScope,
+    });break;
+    case 20261323:
+    case 20261324:
+    case 20261325: session=createMatchSession({
+      seed, preserveRosterOrder:true, randomizeInitialSeats:false, humanPlayerIds:humans,
+      startingMasterIds:['master.shinji','master.kiritsugu','master.kayneth','master.maiya','master.gatou','master.irisviel','master.waver'],
+      startingServantIds:['servant.sei-shonagon','servant.billy','servant.medusa','servant.tomoe','servant.gilles','servant.brynhildr','servant.astolfo'],
+      persistenceSecret:AUTH.persistenceSecret,persistenceScope:AUTH.persistenceScope,
+    });break;
+    case 20261326: session=createMatchSession({
+      seed, preserveRosterOrder:true, randomizeInitialSeats:false, humanPlayerIds:humans,
+      startingMasterIds:['master.iliya','master.kiritsugu','master.kayneth','master.maiya','master.gatou','master.irisviel','master.amakusa'],
+      startingServantIds:['servant.sei-shonagon','servant.billy','servant.medusa','servant.tomoe','servant.gilles','servant.brynhildr','servant.astolfo'],
+      persistenceSecret:AUTH.persistenceSecret,persistenceScope:AUTH.persistenceScope,
+    });break;
+    case 20261327: session=createMatchSession({
+      seed, preserveRosterOrder:true, randomizeInitialSeats:false, humanPlayerIds:humans,
+      startingMasterIds:['master.shinji','master.kiritsugu','master.kayneth','master.maiya','master.gatou','master.irisviel','master.waver'],
+      startingServantIds:['servant.sei-shonagon','servant.nursery','servant.medusa','servant.tomoe','servant.gilles','servant.brynhildr','servant.astolfo'],
+      persistenceSecret:AUTH.persistenceSecret,persistenceScope:AUTH.persistenceScope,
+    });break;
+    default:throw new Error('Unregistered Sei native scenario');
+  }
   finishOpening(session);
   session.state.abilityRuntime!.responseWindows = [];
   session.state.eventPlacements = [];
@@ -112,8 +139,9 @@ describe('Sei Shonagon (Archer) native production admission', () => {
   it.each([
     {ids:['card.cardq4','card.carda3','card.cardb1'],power:10,attrs:['力量','迅捷','魔术'],pick:false},
     {ids:['card.cardq4','card.carda3','basic.luck'],power:10,attrs:['迅捷','魔术','特殊'],pick:true},
+    {ids:['card.cardq4','card.carda3','basic.luck'],power:10,attrs:['迅捷','魔术','特殊'],pick:'decline'},
   ])('uses only genuine previous-round native plays (power $power, inherited phase $pick)',({ids,power,attrs,pick})=>{
-    const session=createSeiSession(20261321,'master.sieg'),s=session.state;
+    const session=createSeiSession(20261321),s=session.state;
     s.players[0]!.locationId='miyama_town';s.players[1]!.locationId='miyama_town';s.players[0]!.mana=12;
     advanceAbilityPhase(s,'action',1);s.round.prioritySeat=1;s.round.startingSeat=1;initializeActionTurns(s);
     const cards=ids.map(id=>s.cards.find(c=>c.ownerPlayerId==='p1'&&c.definitionId===id)!);
@@ -138,17 +166,21 @@ describe('Sei Shonagon (Archer) native production admission', () => {
       const pending=s.abilityRuntime!.pendingDecision!;
       expect(pending.target.id).toBe(SEI_INHERIT_ABILITY_TARGET);
       expect(pending.candidates).toContain('basic.luck::basic.luck.immune-to-defeat');
-      const selected=session.dispatchPlayerAction('p1',{type:'choose_target',decisionId:pending.id,selectedIds:['basic.luck::basic.luck.immune-to-defeat']});
+      const selected=session.dispatchPlayerAction('p1',{type:'choose_target',decisionId:pending.id,selectedIds:pick==='decline'?[]:['basic.luck::basic.luck.immune-to-defeat']});
       expect(selected.ok,JSON.stringify(selected.rejection)).toBe(true);
     }
     expect(calculateCardPower(s,s1.instanceId).value).toBe(power);
     expect(getEffectiveCardAttributes(s,s1.instanceId)).toEqual(expect.arrayContaining(attrs));
     advanceAbilityPhase(s,'battle',2);s.round.prioritySeat=1;
-    if(pick){
+    if(pick===true){
       expect(getLegalActions(s,'p1').some(a=>a.type==='activate_ability'&&a.cardInstanceId===s1.instanceId&&a.abilityId==='basic.luck.immune-to-defeat')).toBe(true);
       const activated=session.dispatchPlayerAction('p1',{type:'activate_ability',cardInstanceId:s1.instanceId,abilityId:'basic.luck.immune-to-defeat'});
       expect(activated.ok,JSON.stringify(activated.rejection)).toBe(true);
       expect(s.abilityRuntime!.ongoingEffects.some(e=>e.sourceCardId===s1.instanceId&&e.ruleModifiers.some(m=>m.definition.rule==='immune_to_defeat'))).toBe(true);
+    }
+    if(pick==='decline'){
+      expect(getLegalActions(s,'p1').some(a=>a.type==='activate_ability'&&a.cardInstanceId===s1.instanceId&&a.abilityId==='basic.luck.immune-to-defeat')).toBe(false);
+      expect(restoreMatchSession(session.serializeSession(),AUTH).state.abilityRuntime!.pendingDecision).toBeUndefined();
     }
     const vp=s.players.find(p=>p.id==='p1')!.vp;
     processAbilityEvent(s,{id:'test-sei-self-win',type:'after_controller_wins_battle',playerId:'p1',battlefieldId:'miyama_town'});
@@ -156,7 +188,7 @@ describe('Sei Shonagon (Archer) native production admission', () => {
   });
 
   it('S3 cap stays 0 with a later modifier; real S2 uses the new controller quote and printed <8 gate exception',()=>{
-    const session=createSeiSession(20261322,'master.shinji','master.iliya'),s=session.state;
+    const session=createSeiSession(20261322),s=session.state;
     const {copies,priorPower}=generateRealPillowBookCopies(session);
     const own=s.cards.find(c=>c.ownerPlayerId==='p1'&&c.definitionId===SEI_S1)!;
     // Bounded power-only active S1 input: the real S3 is active from an actual play above.
@@ -254,8 +286,64 @@ describe('Sei Shonagon (Archer) native production admission', () => {
     expect(calculateCardPower(s,copies[0]!).value).toBe(priorPower+3);expect(calculateCardPower(s,copies[1]!).value).toBe(secondPower+3);
   },20000);
 
+  it('a real Nursery restart closes a borrowed one-game Spring Trees without stale Full Moon authority',()=>{
+    const session=createSeiSession(20261327),s=session.state;
+    const {copies}=generateRealPillowBookCopies(session);
+    (session as unknown as {discardRoundAttackAreaCards():void}).discardRoundAttackAreaCards();
+    for(const p of s.players)p.locationId=['p1','p2'].includes(p.id)?'miyama_town':'recon';
+    advanceAbilityPhase(s,'action',2);s.round.startingSeat=1;initializeActionTurns(s);
+    const s2=s.cards.find(c=>c.ownerPlayerId==='p1'&&c.definitionId===SEI_S2)!;
+    playNativePair(session,'p1',s2.instanceId);
+    const activate=(actor:string,id:string,ability:string)=>{
+      const result=session.dispatchPlayerAction(actor,{type:'activate_ability',cardInstanceId:id,abilityId:ability});
+      expect(result.ok,JSON.stringify(result.rejection)).toBe(true);
+    };
+    activate('p1',s2.instanceId,SEI_FULL_MOON_ABILITY);
+    const offer=s.abilityRuntime!.pendingDecision!;
+    const borrowed=copies[0]!;
+    expect(offer.candidates).toContain(borrowed);
+    expect(session.dispatchPlayerAction('p1',{type:'choose_target',decisionId:offer.id,selectedIds:[borrowed]}).ok).toBe(true);
+    while(s.abilityRuntime!.pendingDecision?.target.id===SEI_INHERIT_ABILITY_TARGET){
+      const d=s.abilityRuntime!.pendingDecision!;
+      expect(session.dispatchPlayerAction('p1',{type:'choose_target',decisionId:d.id,selectedIds:[]}).ok).toBe(true);
+    }
+    expect(s.cards.find(c=>c.instanceId===borrowed)).toMatchObject({zone:'attack_area',controllerPlayerId:'p1'});
+    const nursery=s.cards.find(c=>c.ownerPlayerId==='p2'&&c.definitionId==='servant.nursery.skill.sc-nursery-1')!;
+    playNativePair(session,'p2',nursery.instanceId);
+    // Bounded battle entry, real legal attack and genuine Nursery before-defeat trigger.
+    advanceAbilityPhase(s,'battle',2);s.round.startingSeat=1;s.round.prioritySeat=7;
+    (session as unknown as {resolveBattlePhase():void}).resolveBattlePhase();
+    expect(s.round).toMatchObject({roundNumber:2,activePhase:'preparation'});
+    expect(s.abilityRuntime!.events.filter(e=>e.type==='round_restarted_from_preparation')).toHaveLength(1);
+    const after=s.cards.find(c=>c.instanceId===borrowed)!;
+    expect(after.zone).not.toBe('attack_area');
+    const restored=restoreMatchSession(session.serializeSession(),AUTH);
+    expect(restored.state.round.roundNumber).toBe(2);
+    expect(restored.state.abilityRuntime!.cardPlayCountByInstance?.[borrowed]).toBe(1);
+    delete restored.state.abilityRuntime!.cardPlayCountByInstance![borrowed];
+    expect(()=>restoreMatchSession(restored.serializeSession(),AUTH)).toThrow();
+    // Bounded second action entry: Nursery's real cancellation has already committed above.
+    for(const p of s.players)p.locationId=['p1','p2'].includes(p.id)?'miyama_town':'recon';
+    advanceAbilityPhase(s,'action',2);s.round.startingSeat=1;initializeActionTurns(s);
+    playNativePair(session,'p1',s2.instanceId);
+    activate('p1',s2.instanceId,SEI_FULL_MOON_ABILITY);
+    const second=s.abilityRuntime!.pendingDecision;
+    expect(second?.candidates??[],JSON.stringify({zone:after.zone,candidates:second?.candidates,
+      playedRound:s.abilityRuntime!.cardState[borrowed]?.playedRound,perGame:s.abilityRuntime!.abilityUsage[seiCopyPerGameKey(borrowed)]})).not.toContain(borrowed);
+    expect(second?.candidates).toContain(copies[1]);
+    expect(projectAbilityState(s,'p1').pendingDecision?.candidates).toEqual(second?.candidates);
+    const legal=getLegalActions(s,'p1').find(a=>a.type==='choose_target');expect(legal?.candidates).toEqual(second?.candidates);
+    const before=s.players[0]!.mana,revision=s.abilityRuntime!.revision;
+    expect(session.dispatchPlayerAction('p1',{type:'choose_target',decisionId:second!.id,selectedIds:[borrowed]}).ok).toBe(false);
+    expect(s.players[0]!.mana).toBe(before);expect(s.abilityRuntime!.revision).toBe(revision);
+    expect(s.abilityRuntime!.pendingDecision?.id).toBe(second!.id);
+    expect(session.dispatchPlayerAction('p1',{type:'choose_target',decisionId:second!.id,selectedIds:[copies[1]!]}).ok).toBe(true);
+    expect(s.cards.find(c=>c.instanceId===copies[1])).toMatchObject({zone:'attack_area',controllerPlayerId:'p1'});
+    expect(s.abilityRuntime!.cardPlayCountByInstance?.[copies[1]!]).toBe(1);
+  },15000);
+
   it.each([false,true])('Full Moon with true Iliya discount and Amakusa contribution at zero own mana (cancel $0)',(cancel)=>{
-    let room=createSeiSession(20261326,'master.iliya','master.kiritsugu','master.amakusa'),s=room.state;
+    let room=createSeiSession(20261326),s=room.state;
     const {copies}=generateRealPillowBookCopies(room);
     (room as unknown as {discardRoundAttackAreaCards():void}).discardRoundAttackAreaCards();
     advanceAbilityPhase(s,'action',2);s.round.startingSeat=1;initializeActionTurns(s);

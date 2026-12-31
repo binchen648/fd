@@ -10,6 +10,7 @@ import { appendProcessedKey, doEventsOfType, doHasProcessedEvent, processedKeysW
 import { sha256Hex } from './portable-sha256';
 import { nativeRoundAttempt } from './round-attempt-event';
 import { hasSakuraOwnershipAtIndex } from './sakura-master';
+import { readMeltCopyOrigin } from './meltryllis-copy-origin';
 
 export const SEI = 'servant.sei-shonagon';
 export const SEI_S1 = `${SEI}.skill.sc-sei-shonagon-1`;
@@ -100,6 +101,49 @@ function isAuthenticPillowBookCopy(state:GameState, sourceCardId:string):boolean
   const rows=doEventsOfType(r.events,SEI_COPY_CREATED).filter(e=>e.type===SEI_COPY_CREATED&&e.cardInstanceId===sourceCardId);
   return rows.length===1&&validPillowCopyReceipt(state,rows[0]!);
 }
+/** Pillow copies use the existing physical-play count, not the outcome of their ability. */
+export function isSeiPillowPhysicalCopy(state:GameState,id:string):boolean {
+  return id.includes('-'+SEI_S1+'-copy-')&&isAuthenticPillowBookCopy(state,id);
+}
+export function seiPillowCopySpent(state:GameState,id:string):boolean {
+  return isSeiPillowPhysicalCopy(state,id)&&(state.abilityRuntime?.cardPlayCountByInstance?.[id]??0)>=1;
+}
+const PILLOW_PLAYED='sei_pillow_book_copy_played',PILLOW_PLAY_PROOF='sei-pillow-book-play:';
+const pillowPlayProof=(e:SafeEvent)=>PILLOW_PLAY_PROOF+sha256Hex(JSON.stringify([e.sourceCardId,e.playerId,e.roundNumber,e.details]));
+export function recordSeiPillowPhysicalPlay(state:GameState,id:string,faceDown:boolean):boolean {
+  const r=state.abilityRuntime,c=state.cards.find(c=>c.instanceId===id),cs=r?.cardState[id];
+  if(!r||!c||!cs||!isSeiPillowPhysicalCopy(state,id)||r.cardPlayCountByInstance?.[id]!==1||
+    cs.playedRound!==state.round.roundNumber||!Number.isSafeInteger(cs.playedAtSequence)||cs.playedAtSequence!<1||
+    !r.attackPlayFacts?.some(f=>f.instanceId===id&&f.definitionId===SEI_S1&&f.playerId===c.controllerPlayerId&&f.round===state.round.roundNumber&&!!f.faceDown===faceDown)||
+    doEventsOfType(r.events,PILLOW_PLAYED).some(e=>e.sourceCardId===id))return false;
+  const e:SafeEvent={type:PILLOW_PLAYED,sourceCardId:id,playerId:c.controllerPlayerId,roundNumber:state.round.roundNumber,visibility:c.controllerPlayerId,
+    details:{sequence:String(cs.playedAtSequence),attempt:String(nativeRoundAttempt(state)),faceDown:String(faceDown)}};
+  r.events.push(e);appendProcessedKey(r.processedEvents,pillowPlayProof(e));return true;
+}
+function validSeiPillowPlayHistory(state:GameState,created:SafeEvent[]):boolean {
+  const r=state.abilityRuntime!,rows=doEventsOfType(r.events,PILLOW_PLAYED).filter(e=>e.type===PILLOW_PLAYED),keys=processedKeysWithPrefix(r.processedEvents,PILLOW_PLAY_PROOF);
+  if(rows.length!==keys.length)return false;
+  const used=new Set<string>();
+  for(const e of rows){
+    const d=e.details,id=e.sourceCardId,seq=Number(d?.sequence),attempt=Number(d?.attempt),cs=id?r.cardState[id]:undefined;
+    const origin=created.find(row=>row.cardInstanceId===id),index=r.events.indexOf(e);
+    if(!id||!e.playerId||!d||!exact(e,['type','sourceCardId','playerId','roundNumber','visibility','details'])||!exact(d,['sequence','attempt','faceDown'])||
+      e.visibility!==e.playerId||!state.players.some(p=>p.id===e.playerId)||!origin||r.events.indexOf(origin)>=index||
+      !Number.isSafeInteger(e.roundNumber)||e.roundNumber!<origin.roundNumber!||e.roundNumber!>state.round.roundNumber||
+      !Number.isSafeInteger(seq)||seq<1||seq>r.sequence||String(seq)!==d.sequence||!Number.isSafeInteger(attempt)||attempt<0||String(attempt)!==d.attempt||
+      attempt!==nativeRoundAttempt(state,e.roundNumber!,index)||!['true','false'].includes(d.faceDown??'')||used.has(id)||
+      !cs||cs.playedRound!==e.roundNumber||cs.playedAtSequence!==seq||r.cardPlayCountByInstance?.[id]!==1||
+      !doHasProcessedEvent(r.processedEvents,pillowPlayProof(e)))return false;
+    if(e.roundNumber===state.round.roundNumber&&attempt===nativeRoundAttempt(state)&&
+      !r.attackPlayFacts?.some(f=>f.instanceId===id&&f.definitionId===SEI_S1&&f.playerId===e.playerId&&f.round===e.roundNumber&&String(!!f.faceDown)===d.faceDown))return false;
+    used.add(id);
+  }
+  return created.every(e=>{
+    const id=e.cardInstanceId!,cs=r.cardState[id];
+    return used.has(id)?r.cardPlayCountByInstance?.[id]===1:
+      r.cardPlayCountByInstance?.[id]===undefined&&cs?.playedAtSequence===undefined;
+  });
+}
 export function validSeiPillowHistory(state:GameState):boolean {
   const r=state.abilityRuntime;if(!r)return true;
   const rows=doEventsOfType(r.events,SEI_COPY_CREATED).filter(e=>e.type===SEI_COPY_CREATED);
@@ -107,7 +151,7 @@ export function validSeiPillowHistory(state:GameState):boolean {
   const usage=Object.keys(r.abilityUsage).filter(k=>k.startsWith('sei-copy-per-game:'));
   const ids=new Set(rows.map(e=>e.cardInstanceId));
   return ids.size===rows.length&&keys.length===rows.length&&usage.length===rows.length&&
-    rows.every(e=>validPillowCopyReceipt(state,e))&&usage.every(k=>ids.has(k.slice('sei-copy-per-game:'.length)))&&
+    rows.every(e=>validPillowCopyReceipt(state,e))&&validSeiPillowPlayHistory(state,rows)&&usage.every(k=>ids.has(k.slice('sei-copy-per-game:'.length)))&&
     state.cards.every(c=>!c.instanceId.includes('-'+SEI_S1+'-copy-')||ids.has(c.instanceId));
 }
 
@@ -134,9 +178,11 @@ export function validSeiFullMoonHistory(state:GameState):boolean {
       e.abilityId!==SEI_FULL_MOON_ABILITY||!Number.isSafeInteger(e.roundNumber)||e.roundNumber!<1||e.roundNumber!>state.round.roundNumber||
       !state.players.some(p=>p.id===e.playerId)||!doHasProcessedEvent(r.processedEvents,fullMoonProof(e)))return false;
     const key=seiFullMoonSourceKey(e.cardInstanceId,e.roundNumber!),physical=state.cards.find(c=>c.instanceId===e.cardInstanceId);
-    if(seen.has(key)||map[key]!==e.playerId||physical?.definitionId!==SEI_S1||
-      !isHistoricalSeiSource(state,e.sourceCardId,SEI_S2,e.controllerId,e.roundNumber!,r.events.indexOf(e))||
-      !(isAuthenticPillowBookCopy(state,physical.instanceId)||isHistoricalSeiSource(state,physical.instanceId,SEI_S1,e.playerId,e.roundNumber!,r.events.indexOf(e))))return false;
+    const historicalTarget=physical?physical.definitionId===SEI_S1&&
+      (isAuthenticPillowBookCopy(state,physical.instanceId)||isHistoricalSeiSource(state,physical.instanceId,SEI_S1,e.playerId,e.roundNumber!,r.events.indexOf(e))):
+      e.roundNumber!<state.round.roundNumber&&readMeltCopyOrigin(state,e.cardInstanceId,e.playerId,e.roundNumber!,true)?.definitionId===SEI_S1;
+    if(seen.has(key)||map[key]!==e.playerId||!historicalTarget||
+      !isHistoricalSeiSource(state,e.sourceCardId,SEI_S2,e.controllerId,e.roundNumber!,r.events.indexOf(e)))return false;
     seen.add(key);return true;
   });
 }
@@ -344,11 +390,13 @@ const exactOptions=(raw:unknown):string[]|undefined=>{
 const playRows=(state:GameState,type:string)=>state.abilityRuntime?doEventsOfType(state.abilityRuntime.events,type).filter(e=>e.type===type):[];
 const validNativeInheritanceSource=(state:GameState,e:SafeEvent)=>{
   const r=state.abilityRuntime!,physical=state.cards.find(c=>c.instanceId===e.sourceCardId);
-  if(!physical||physical.definitionId!==SEI_S1||!e.playerId||!e.details?.inheritFrom)return false;
+  if(!e.sourceCardId||!e.playerId||!e.details?.inheritFrom||physical&&physical.definitionId!==SEI_S1)return false;
   const index=r.events.indexOf(e),original=e.details.inheritFrom;
-  const fullMoon=playRows(state,FULL_MOON_PLAY).some(row=>row.cardInstanceId===physical.instanceId&&row.roundNumber===e.roundNumber&&
+  const fullMoon=playRows(state,FULL_MOON_PLAY).some(row=>row.cardInstanceId===e.sourceCardId&&row.roundNumber===e.roundNumber&&
     row.controllerId===e.playerId&&row.playerId===original&&r.events.indexOf(row)<index&&doHasProcessedEvent(r.processedEvents,fullMoonProof(row)));
   if(original!==e.playerId&&!fullMoon)return false;
+  // A real expired infection may disappear physically; it is historical only, never a live source.
+  if(!physical)return e.roundNumber!<state.round.roundNumber&&readMeltCopyOrigin(state,e.sourceCardId,original,e.roundNumber!,true)?.definitionId===SEI_S1;
   return isAuthenticPillowBookCopy(state,physical.instanceId)||isHistoricalSeiSource(state,physical.instanceId,SEI_S1,original,e.roundNumber!,index);
 };
 /** One inherited option offer per actual face-up play; no choice is inferred from a saved mode map. */

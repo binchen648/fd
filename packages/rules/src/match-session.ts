@@ -1,4 +1,4 @@
-import { validSeiBasicHistory, validSeiPillowHistory, validSeiFullMoonHistory, validSeiStoredValues, validSeiSpringChoices } from './ability/sei-shonagon-abilities';
+import { SEI_S1, validSeiBasicHistory, validSeiPillowHistory, validSeiFullMoonHistory, validSeiStoredValues, validSeiSpringChoices } from './ability/sei-shonagon-abilities';
 import { BABYLON_PAYMENT, SIEG_PAYMENT } from './ability/pre-stage-payment-contract';
 import {settleOrdinaryMealRecycle} from "./ability/shirou-meal";
 import {ASC_FINISH,COLD_RECEIPT,COLD_PUBLIC,isColdStorageLifecycle} from './ability/shishigou-cold-storage';
@@ -2308,7 +2308,10 @@ function isRestoreGameState(value: unknown, packKind: MatchSessionRestorePackKin
     }
   }
   for (const [id, count] of Object.entries(cardRuntime.cardPlayCountByInstance ?? {})) {
-    if (count < 1 || !abilitiesFor(id).some(ability =>
+    const source=physicalCards.get(id);
+    // Exact generated shape only here; the typed state's Pillow creation and use receipts are required below.
+    const pillow=count===1&&source?.definitionId===SEI_S1&&typeof source.generatedBy==='string'&&id.includes('-'+SEI_S1+'-copy-');
+    if (count < 1 || !pillow && !abilitiesFor(id).some(ability =>
       isAcceptedPhysicalCardReplayGrowthAbility(ability) || isSourcePlayVpLossAbility(ability) ||
       sourceReplayCostStep(ability) > 0 && Number.isSafeInteger(count * sourceReplayCostStep(ability)))) return false;
   }

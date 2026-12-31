@@ -405,7 +405,7 @@ import {
   seiComputeSpringInheritance, seiCopyPerGameKey, seiFullMoonCandidates,
   seiFullMoonSourceKey, seiFullMoonSourceMap, seiInheritedAbilityKey,
   seiInheritedAbilityMap, seiPillowBookEligibleOpponents, seiSpringVpCapKey,
-  validSeiFullMoonDecision, validSeiInheritAbilityDecision, recordSeiPillowCopy, recordSeiBasicPlay, rotateSeiBasicHistory, resetSeiCurrentBasicHistory, recordSeiFullMoonPlay, recordSeiSpringPlay, recordSeiSpringChoice,
+  validSeiFullMoonDecision, validSeiInheritAbilityDecision, recordSeiPillowCopy, recordSeiBasicPlay, rotateSeiBasicHistory, resetSeiCurrentBasicHistory, recordSeiFullMoonPlay, recordSeiSpringPlay, recordSeiSpringChoice, isSeiPillowPhysicalCopy, seiPillowCopySpent, recordSeiPillowPhysicalPlay,
 } from './sei-shonagon-abilities';
 export { currentEffectiveServantId } from './arash-stella';
 import {
@@ -10109,6 +10109,7 @@ function playFailure(s: GameState, p: string, sourceId: string, faceDown = false
   if (isSkillCopyId(sourceId) && (faceDown || runtime(s).abilityUsage[copyPlayKey(sourceId)] ||
       runtime(s).abilityUsage[copyUsageKey(sourceId)] ||
       (copyPhysicalUseRound(s,sourceId)!>=1&&copyPhysicalUseRound(s,sourceId)!<s.round.roundNumber))) return 'card_limit_reached';
+  if (seiPillowCopySpent(s,sourceId)) return 'card_limit_reached';
   if (faceDown && situationNoblePlayForbidden(s, p, sourceId)) return 'play_forbidden';
   const forbidRules = ongoingCardPlayForbidRules(s, p, sourceId, faceDown);
   const faceDownAttributeException = faceDown && !ignoreTiming && !!regularTurn(s, p) && c.zone === 'hand' && allHandFaceUpForbiddenByEffect(s, p);
@@ -24461,12 +24462,14 @@ function recordPhysicalCardPlayCount(s: GameState, instanceId: string, faceDown:
     if (played.zone === 'attack_area') recordMasterAscensionUsage(s,instanceId,played.controllerPlayerId);
   }
   if (!faceDown) markRoundSkillUse(s, card(s, instanceId).controllerPlayerId, instanceId);
-  if (!definition(s, instanceId)?.abilities.some(ability =>
+  const pillow=isSeiPillowPhysicalCopy(s,instanceId);
+  if (!pillow && !definition(s, instanceId)?.abilities.some(ability =>
     isAcceptedPhysicalCardReplayGrowthAbility(ability) || (!faceDown && isSourcePlayVpLossAbility(ability)))) return;
   const counts = (runtime(s).cardPlayCountByInstance ??= {});
   const next = (counts[instanceId] ?? 0) + 1;
-  if (!Number.isSafeInteger(next) || next < 1) reject('invalid_state', 'Physical replay-growth play count is invalid');
+  if (!Number.isSafeInteger(next) || next < 1 || pillow && next!==1) reject('invalid_state', 'Physical replay-growth play count is invalid');
   counts[instanceId] = next;
+  if(pillow&&!recordSeiPillowPhysicalPlay(s,instanceId,faceDown))reject('invalid_state','Invalid committed Pillow Book physical play');
 }
 
 function executePhysicalReplayGrowth(s: GameState, ctx: EffectContext, ability: AuthoringAbility): void {
