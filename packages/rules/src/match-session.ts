@@ -239,6 +239,7 @@ import {
   ashwatthamaExtraSituationDueKey,
   buildAshwatthamaExtraSituationDecision,
   hasAshwatthamaBurnAllSituations,
+  hasAshwatthamaExtraSituationDue,
 } from './ability/ashwatthama-abilities';
 import { canOccupyLocationInState, getEnabledLocations } from './core/map-engine';
 import { hasActiveEmiyaUbw } from './ability/emiya-ubw';
@@ -8097,7 +8098,7 @@ export class MatchSession {
     // Ashwatthama S2: after drawing situation, offer extra situation activation from situation discard pile.
     const dueAshwatthama = !targetState.abilityRuntime?.preventEffects
       ? targetState.players.find(
-          pl => pl.status === 'active' && targetState.abilityRuntime?.abilityUsage[ashwatthamaExtraSituationDueKey(pl.id)] === round,
+          pl => pl.status === 'active' && hasAshwatthamaExtraSituationDue(targetState,pl.id),
         )
       : undefined;
     if (dueAshwatthama && targetState.abilityRuntime) {

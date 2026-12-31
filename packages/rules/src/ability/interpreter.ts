@@ -345,6 +345,9 @@ import {
   ASHWATTHAMA_TIME_EFFECT,
   ashwatthamaAngerDoubleKey,
   ashwatthamaCurseAtTrustedWin,
+  recordAshwatthamaPhaseCommit,
+  ashwatthamaExtraSituationInvocation,
+  validAshwatthamaPhaseHistoryForRestore,
   ashwatthamaBurnSituationsKey,
   ashwatthamaCurseLiveCandidates,
   ashwatthamaDiscardSituationCandidates,
@@ -17037,6 +17040,7 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
       if (!isNativeAshwatthamaS1Source(s, ctx.sourceCardId, p.id, ctx.abilityId, (st, id) => Boolean(cardTextSuppressionSource(st, id)))) {
         reject('invalid_source', 'Anger Incarnate requires active native Ashwatthama S1');
       }
+      if (!recordAshwatthamaPhaseCommit(s, ctx, nextId(s,'ashwatthama-phase'))) reject('invalid_state','Anger Incarnate needs a committed phase use');
       r.abilityUsage[ashwatthamaAngerDoubleKey(p.id)] = s.round.roundNumber;
       r.abilityUsage[ashwatthamaBurnSituationsKey()] = s.round.roundNumber;
       break;
@@ -17045,6 +17049,7 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
       if (!isNativeAshwatthamaS2Source(s, ctx.sourceCardId, p.id, ctx.abilityId, (st, id) => Boolean(cardTextSuppressionSource(st, id)))) {
         reject('invalid_source', 'Time Turn requires active native Ashwatthama S2');
       }
+      if (!recordAshwatthamaPhaseCommit(s,ctx,nextId(s,'ashwatthama-phase'))) reject('invalid_state','Time Turn needs a committed phase use');
       r.abilityUsage[ashwatthamaExtraSituationDueKey(p.id)] = s.round.roundNumber + 1;
       break;
     }
@@ -18097,6 +18102,7 @@ function exactNumberMap(left: Record<string, number>, right: Record<string, numb
 /** Restore-time semantic/provenance gate for executable deferred AbilityRuntime state. */
 export function isDeferredAbilityRuntimeProvenanceValidForRestore(s: GameState): boolean {
   if(!validNativeRoundAttemptStateForRestore(s)||!validSakuraCorrosionTransfersForRestore(s)||!validEmiyaUbwBuildHistoryForRestore(s))return false;
+  if (!validAshwatthamaPhaseHistoryForRestore(s)) return false;
   if (!validTwelveLaborsForRestore(s)) return false;
   if(!validEventPoolLossForRestore(s))return false;
   if(!validJinakoConversionsForRestore(s))return false;
@@ -18111,7 +18117,7 @@ export function isDeferredAbilityRuntimeProvenanceValidForRestore(s: GameState):
   if (!validAliceOutcomeQueue(s) || !validAlicePhantomsForRestore(s) || !isPersistentLocationTerrainRuntimeProvenanceValidForRestore(s) || !isEffectiveLocationRestrictionRuntimeProvenanceValidForRestore(s)) return false;
   if(!definitionResourceBindingRuntimeValidForRestore(s)) return false;
   if (!validDanSupplyForRestore(s)) return false;
-  const legacyAshwatthamaCurses = s.modeState?.ashwatthamaDeferredCurses;
+  const legacyAshwatthamaCurses = (s as GameState & { modeState?: Record<string, unknown> }).modeState?.ashwatthamaDeferredCurses;
   if (legacyAshwatthamaCurses !== undefined && (!Array.isArray(legacyAshwatthamaCurses) || legacyAshwatthamaCurses.length !== 0)) return false;
   if (!validAkihaBloodlustForRestore(s)) return false;
   for (const [cardId, cardSt] of Object.entries(s.abilityRuntime?.cardState ?? {})) {
@@ -29787,10 +29793,10 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
             sourceCardId: d.context.sourceCardId,
             abilityId: ASHWATTHAMA_CURSE_ABILITY,
             roundNumber: s.round.roundNumber,
-            resultId: d.context.event!.resultId,
-            battleId: d.context.event!.battleId,
-            battlePhaseResolutionId: d.context.event!.battlePhaseResolutionId,
-            battlefieldId: d.context.event!.battlefieldId,
+            resultId: d.context.event!.resultId!,
+            battleId: d.context.event!.battleId!,
+            battlePhaseResolutionId: d.context.event!.battlePhaseResolutionId!,
+            battlefieldId: d.context.event!.battlefieldId!,
             triggerEventId: d.context.event!.id,
             after: p.vp - 1,
             semantic: 'cost',
@@ -29805,6 +29811,8 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
           reject('illegal_target', 'Choose one situation from situation discard pile');
         }
         const chosenSitId = selected[0]!;
+        const invocation = ashwatthamaExtraSituationInvocation(s,playerId);
+        if (!invocation) reject('invalid_state','Missing committed Time Turn use');
         delete r.pendingDecision;
         delete r.abilityUsage[ashwatthamaExtraSituationDueKey(playerId)];
         const pile = s.situationDiscardPile ?? [];
@@ -29814,6 +29822,7 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
         s.extraActiveSituationCardIds = [...(s.extraActiveSituationCardIds ?? []), chosenSitId];
         r.events.push({
           type: ASHWATTHAMA_EXTRA_SITUATION_EVENT,
+          triggerEventId: invocation,
           playerId,
           sourceCardId: d.context.sourceCardId,
           abilityId: ASHWATTHAMA_TIME_ABILITY,
@@ -29839,6 +29848,8 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
         }
         s.situationDiscardPile = pile;
         s.burnedSituationCardIds = burned;
+        if (removedCount !== selected.length || !recordAshwatthamaPhaseCommit(s,d.context,nextId(s,'ashwatthama-phase'),selected))
+          reject('invalid_state','Dust to Dust needs an actual committed situation removal');
         if (removedCount > 0) {
           const key = ashwatthamaDustBonusKey(d.context.sourceCardId, s.round.roundNumber);
           const prev = typeof r.abilityUsage[key] === 'number' ? r.abilityUsage[key]! : 0;

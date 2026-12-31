@@ -1,8 +1,15 @@
 import { isActiveCardSource } from '../core/card-source-state';
 import { trustedBattleOutcome } from './trusted-battle-outcome';
-import { doHasProcessedEvent } from '../do-incremental-capture';
+import { appendProcessedKey, doEventsOfType, doHasProcessedEvent, processedKeysWithPrefix } from '../do-incremental-capture';
+import { nativeRoundAttempt } from './round-attempt-event';
+import { exactKeys } from './native-master-contracts';
 import type { GameState } from '../schema/game';
-import type { EffectContext, PendingDecision, RuleNode } from './types';
+import type { CardInstance } from '../schema/card';
+import { exactBookReplacementEvents } from './attack-entry-facts';
+import { isHistoricalAmakusaCopiedSource } from './amakusa-linked-copy';
+import { readMeltCopyOrigin } from './meltryllis-copy-origin';
+import { hasSakuraOwnershipAtIndex } from './sakura-master';
+import type { EffectContext, PendingDecision, RuleNode, SafeEvent } from './types';
 
 export const ASHWATTHAMA = 'servant.ashwatthama';
 export const ASHWATTHAMA_S1 = `${ASHWATTHAMA}.skill.sc-ashwatthama-1`;
@@ -41,94 +48,156 @@ export function ashwatthamaDustBonusKey(sourceCardId: string, roundNumber: numbe
   return `ashwatthama-dust-bonus:${sourceCardId}:${roundNumber}`;
 }
 
+const ASH_PHASE_EVENT = 'ashwatthama_phase_committed';
+const ASH_PHASE_WITNESS = 'ashwatthama-phase-commit:';
+const ashPhaseDefinition = (abilityId: string | undefined) => abilityId === ASHWATTHAMA_ANGER_ABILITY ? ASHWATTHAMA_S1 :
+  abilityId === ASHWATTHAMA_TIME_ABILITY ? ASHWATTHAMA_S2 : abilityId === ASHWATTHAMA_DUST_ABILITY ? ASHWATTHAMA_S3 : undefined;
+const phaseUseKey = (round: number, source: string, ability: string) => `phase_action:${round}:${source}:${ability}`;
+const ashWitness = (e: SafeEvent) => ASH_PHASE_WITNESS + JSON.stringify([e.triggerEventId,e.roundNumber,e.controllerId,e.sourceCardId,e.abilityId,e.details?.attempt,e.details?.entryIndex,e.details?.movedIds]);
+function ashPhysicalEntryIndex(state: GameState, source: CardInstance, actor: string, beforeIndex: number): number | undefined {
+  const r=state.abilityRuntime;if(!r)return;
+  for(let i=beforeIndex-1;i>=0;i--){
+    const e=r.events[i]!;
+    if(e.type!=='visual_card_transition_committed'||e.cardInstanceId!==source.instanceId)continue;
+    if(['deck','removed_from_game'].includes(e.toZone??''))return;
+    if(!['attack_area','field'].includes(e.toZone??''))continue;
+    if(e.playerId!==actor)return;
+    if(e.details?.transitionKind==='transfer'&&['skill','hand','discard'].includes(e.fromZone??''))return i;
+    // A full-text generated attack must already have its separately verified
+    // origin; a raw generated row alone is not source authority.
+    if(e.details?.transitionKind==='generate'&&source.generatedBy)return i;
+    return;
+  }
+}
+function ashReceipt(state: GameState, e: SafeEvent, requireCurrentAttempt = true): { round: number; attempt: number; ids: string[]; source: CardInstance } | undefined {
+  const r = state.abilityRuntime, definitionId = ashPhaseDefinition(e.abilityId), source = state.cards.find(c => c.instanceId === e.sourceCardId);
+  if (!r || !definitionId || !source || source.definitionId !== definitionId || !e.controllerId || e.playerId !== e.controllerId ||
+      e.cardInstanceId !== e.sourceCardId || e.visibility !== e.controllerId || !e.roundNumber || !Number.isSafeInteger(e.roundNumber) ||
+      e.roundNumber > state.round.roundNumber || !/^ashwatthama-phase-[1-9][0-9]*$/.test(e.triggerEventId ?? '') ||
+      Number(e.triggerEventId!.slice('ashwatthama-phase-'.length)) > r.sequence ||
+      !exactKeys(e, ['type','playerId','controllerId','sourceCardId','cardInstanceId','abilityId','roundNumber','visibility','triggerEventId','details']) ||
+      !exactKeys(e.details, ['attempt','entryIndex','movedIds']) || !/^(0|[1-9][0-9]*)$/.test(e.details!.attempt ?? '') ||
+      !doHasProcessedEvent(r.processedEvents, ashWitness(e))) return;
+  const index = r.events.indexOf(e), attempt = Number(e.details!.attempt);
+  if (index < 0 || attempt !== nativeRoundAttempt(state, e.roundNumber, index) ||
+      !/^(0|[1-9][0-9]*)$/.test(e.details!.entryIndex ?? '') || ashPhysicalEntryIndex(state,source,e.controllerId,index) !== Number(e.details!.entryIndex) ||
+      !ashwatthamaSourceIdentityAt(state, source, e.controllerId, e.roundNumber, index, true)) return;
+  const currentAttempt = attempt === nativeRoundAttempt(state,e.roundNumber);
+  if (requireCurrentAttempt && !currentAttempt) return;
+  if (currentAttempt && !((r.abilityUsage[phaseUseKey(e.roundNumber,source.instanceId,e.abilityId!)] ?? 0) > 0)) return;
+  try {
+    const ids: unknown = JSON.parse(e.details!.movedIds ?? 'null');
+    if (!Array.isArray(ids) || ids.some(id => typeof id !== 'string') || new Set(ids).size !== ids.length ||
+        (e.abilityId === ASHWATTHAMA_DUST_ABILITY ? ids.length > 3 || currentAttempt && ids.some(id => !state.burnedSituationCardIds?.includes(id)) : ids.length !== 0)) return;
+    return {round:e.roundNumber,attempt,ids,source};
+  } catch { return; }
+}
+function ashCommittedRows(state: GameState, abilityId: string, round: number, sourceId?: string, actor?: string) {
+  const r = state.abilityRuntime;
+  return !r ? [] : doEventsOfType(r.events, ASH_PHASE_EVENT).filter(e => e.type === ASH_PHASE_EVENT && e.abilityId === abilityId &&
+    e.roundNumber === round && (!sourceId || sourceId === e.sourceCardId) && (!actor || actor === e.controllerId)).flatMap(e => {
+      const proof = ashReceipt(state, e);
+      return proof ? [{event:e,...proof}] : [];
+    });
+}
+/** Called only from real committed effect dispatch (Dust only after actual move). */
+export function recordAshwatthamaPhaseCommit(state: GameState, ctx: EffectContext, invocationId: string, movedIds: readonly string[] = []): boolean {
+  const r = state.abilityRuntime, definitionId = ashPhaseDefinition(ctx.abilityId), round = state.round.roundNumber;
+  if (!r || !definitionId || state.round.activePhase !== 'action' || !liveAshwatthamaSource(state,ctx.sourceCardId,ctx.controllerId,definitionId) ||
+      !((r.abilityUsage[phaseUseKey(round,ctx.sourceCardId,ctx.abilityId)] ?? 0) > 0) || r.events.some(e => e.type === ASH_PHASE_EVENT && e.triggerEventId === invocationId)) return false;
+  if (ctx.abilityId !== ASHWATTHAMA_DUST_ABILITY && movedIds.length || movedIds.length > 3 || new Set(movedIds).size !== movedIds.length ||
+      movedIds.some(id => !state.burnedSituationCardIds?.includes(id))) return false;
+  const source = state.cards.find(c=>c.instanceId===ctx.sourceCardId)!;
+  const entryIndex = ashPhysicalEntryIndex(state,source,ctx.controllerId,r.events.length);
+  if(entryIndex===undefined)return false;
+  const e: SafeEvent = {type:ASH_PHASE_EVENT,roundNumber:round,playerId:ctx.controllerId,controllerId:ctx.controllerId,
+    visibility:ctx.controllerId,sourceCardId:ctx.sourceCardId,cardInstanceId:ctx.sourceCardId,abilityId:ctx.abilityId,
+    triggerEventId:invocationId,details:{attempt:String(nativeRoundAttempt(state)),entryIndex:String(entryIndex),movedIds:JSON.stringify(movedIds)}};
+  appendProcessedKey(r.processedEvents,ashWitness(e));r.events.push(e);
+  return !!ashReceipt(state,e);
+}
+
+export function validAshwatthamaPhaseHistoryForRestore(state: GameState): boolean {
+  const r = state.abilityRuntime;if (!r) return true;
+  const events = doEventsOfType(r.events,ASH_PHASE_EVENT).filter(e=>e.type===ASH_PHASE_EVENT);
+  const keys = processedKeysWithPrefix(r.processedEvents,ASH_PHASE_WITNESS);
+  if (!events.length && !keys.length) return true;
+  const witnesses = new Set<string>(), invocations = new Set<string>();
+  for (const e of events) {
+    if (!ashReceipt(state,e,false) || witnesses.has(ashWitness(e)) || invocations.has(e.triggerEventId!)) return false;
+    witnesses.add(ashWitness(e));invocations.add(e.triggerEventId!);
+  }
+  return keys.length === witnesses.size && new Set(keys).size === keys.length && keys.every(key=>witnesses.has(key));
+}
 export function hasAshwatthamaAngerDouble(state: GameState, playerId: string): boolean {
   const r = state.abilityRuntime;
   if (!r || r.preventEffects) return false;
-  return r.abilityUsage[ashwatthamaAngerDoubleKey(playerId)] === state.round.roundNumber;
+  return r.abilityUsage[ashwatthamaAngerDoubleKey(playerId)] === state.round.roundNumber && ashCommittedRows(state,ASHWATTHAMA_ANGER_ABILITY,state.round.roundNumber,undefined,playerId).length > 0;
 }
 
 export function hasAshwatthamaBurnAllSituations(state: GameState): boolean {
   const r = state.abilityRuntime;
   if (!r || r.preventEffects) return false;
-  return r.abilityUsage[ashwatthamaBurnSituationsKey()] === state.round.roundNumber;
+  return r.abilityUsage[ashwatthamaBurnSituationsKey()] === state.round.roundNumber && ashCommittedRows(state,ASHWATTHAMA_ANGER_ABILITY,state.round.roundNumber).length > 0;
 }
 
 export function ashwatthamaDustBonus(state: GameState, sourceCardId: string): number {
   const r = state.abilityRuntime;
   if (!r || r.preventEffects) return 0;
-  const val = r.abilityUsage[ashwatthamaDustBonusKey(sourceCardId, state.round.roundNumber)];
-  return typeof val === 'number' && Number.isFinite(val) && val > 0 ? val : 0;
+  if (!((r.abilityUsage[ashwatthamaDustBonusKey(sourceCardId,state.round.roundNumber)] ?? 0) > 0)) return 0;
+  return new Set(ashCommittedRows(state,ASHWATTHAMA_DUST_ABILITY,state.round.roundNumber,sourceCardId).flatMap(row=>row.ids)).size * 2;
 }
 
-export function isNativeAshwatthamaS1Source(
-  state: GameState,
-  sourceCardId: string,
-  controllerId: string,
-  abilityId: string,
-  isTextSuppressed?: (state: GameState, cardInstanceId: string) => boolean,
-): boolean {
-  if (state.abilityRuntime?.preventEffects) return false;
-  if (abilityId !== ASHWATTHAMA_CURSE_ABILITY && abilityId !== ASHWATTHAMA_ANGER_ABILITY) return false;
-  const src = state.cards.find(c => c.instanceId === sourceCardId);
-  return Boolean(
-    src &&
-    src.definitionId === ASHWATTHAMA_S1 &&
-    src.generatedBy === undefined &&
-    src.ownerPlayerId === controllerId &&
-    src.controllerPlayerId === controllerId &&
-    src.instanceId === `${controllerId}-${ASHWATTHAMA_S1}` &&
-    ['attack_area', 'field'].includes(src.zone) &&
-    isActiveCardSource(state, sourceCardId) &&
-    !isTextSuppressed?.(state, sourceCardId),
-  );
+const ashwatthamaCards = [ASHWATTHAMA_S1, ASHWATTHAMA_S2, ASHWATTHAMA_S3];
+
+/** Native birth, exact Book replacement, historical Sakura ownership, and the
+ * two existing full-text copy capabilities. Mere generatedBy is not authority. */
+function ashwatthamaSourceIdentityAt(state: GameState, src: CardInstance, actor: string, round: number, beforeIndex: number, historical = false): boolean {
+  const r = state.abilityRuntime;
+  if (!r || !ashwatthamaCards.includes(src.definitionId)) return false;
+  const birth = !src.generatedBy ? state.players.find(p => src.instanceId === p.id + '-' + src.definitionId)?.id :
+    state.players.flatMap(p => exactBookReplacementEvents(state, p.id).filter(e => {
+      if (e.sourceCardId !== src.generatedBy || e.details?.servantDefinitionId !== ASHWATTHAMA || !e.roundNumber ||
+          e.roundNumber > round || r.events.indexOf(e) >= beforeIndex) return false;
+      try {
+        const pairs: unknown = JSON.parse(e.details?.skillInstances ?? 'null');
+        if (!Array.isArray(pairs) || pairs.length !== ashwatthamaCards.length) return false;
+        const ids = pairs.map((pair, i) => {
+          if (!Array.isArray(pair) || pair.length !== 2 || typeof pair[0] !== 'string' || pair[1] !== ashwatthamaCards[i]) return undefined;
+          const card = state.cards.find(c => c.instanceId === pair[0]);
+          return !!card && card.definitionId === pair[1] && card.generatedBy === e.sourceCardId && /^servant-replace-skill-[1-9][0-9]*$/.test(card.instanceId) ? card.instanceId : undefined;
+        });
+        return ids.every(Boolean) && new Set(ids).size === ids.length && ids.includes(src.instanceId);
+      } catch { return false; }
+    }).map(() => p.id));
+  const nativeActor = typeof birth === 'string' ? birth : birth?.length === 1 ? birth[0] : undefined;
+  return !!nativeActor && (nativeActor === actor || hasSakuraOwnershipAtIndex(state, src, nativeActor, actor, beforeIndex)) ||
+    !!src.generatedBy && (isHistoricalAmakusaCopiedSource(state, actor, src.instanceId, src.definitionId, round, beforeIndex) ||
+      readMeltCopyOrigin(state, src.instanceId, actor, round, historical)?.definitionId === src.definitionId);
 }
 
-export function isNativeAshwatthamaS2Source(
-  state: GameState,
-  sourceCardId: string,
-  controllerId: string,
-  abilityId: string,
-  isTextSuppressed?: (state: GameState, cardInstanceId: string) => boolean,
-): boolean {
-  if (state.abilityRuntime?.preventEffects) return false;
-  if (abilityId !== ASHWATTHAMA_TIME_ABILITY) return false;
-  const src = state.cards.find(c => c.instanceId === sourceCardId);
-  return Boolean(
-    src &&
-    src.definitionId === ASHWATTHAMA_S2 &&
-    src.generatedBy === undefined &&
-    src.ownerPlayerId === controllerId &&
-    src.controllerPlayerId === controllerId &&
-    src.instanceId === `${controllerId}-${ASHWATTHAMA_S2}` &&
-    ['attack_area', 'field'].includes(src.zone) &&
-    isActiveCardSource(state, sourceCardId) &&
-    !isTextSuppressed?.(state, sourceCardId),
-  );
+function liveAshwatthamaSource(state: GameState, sourceCardId: string, controllerId: string, definitionId: string,
+  isTextSuppressed?: (state: GameState, cardInstanceId: string) => boolean): boolean {
+  const r = state.abilityRuntime, src = state.cards.find(c => c.instanceId === sourceCardId);
+  return !!r && !r.preventEffects && !!src && src.definitionId === definitionId && src.ownerPlayerId === controllerId &&
+    src.controllerPlayerId === controllerId && ['attack_area', 'field'].includes(src.zone) &&
+    isActiveCardSource(state, sourceCardId) && !isTextSuppressed?.(state, sourceCardId) &&
+    ashwatthamaSourceIdentityAt(state, src, controllerId, state.round.roundNumber, r.events.length);
 }
 
-export function isNativeAshwatthamaS3Source(
-  state: GameState,
-  sourceCardId: string,
-  controllerId: string,
-  abilityId: string,
-  isTextSuppressed?: (state: GameState, cardInstanceId: string) => boolean,
-): boolean {
-  if (state.abilityRuntime?.preventEffects) return false;
-  if (abilityId !== ASHWATTHAMA_DUST_ABILITY) return false;
-  const src = state.cards.find(c => c.instanceId === sourceCardId);
-  return Boolean(
-    src &&
-    src.definitionId === ASHWATTHAMA_S3 &&
-    src.generatedBy === undefined &&
-    src.ownerPlayerId === controllerId &&
-    src.controllerPlayerId === controllerId &&
-    src.instanceId === `${controllerId}-${ASHWATTHAMA_S3}` &&
-    ['attack_area', 'field'].includes(src.zone) &&
-    isActiveCardSource(state, sourceCardId) &&
-    !isTextSuppressed?.(state, sourceCardId),
-  );
+export function isNativeAshwatthamaS1Source(state: GameState, sourceCardId: string, controllerId: string, abilityId: string,
+  isTextSuppressed?: (state: GameState, cardInstanceId: string) => boolean): boolean {
+  return (abilityId === ASHWATTHAMA_CURSE_ABILITY || abilityId === ASHWATTHAMA_ANGER_ABILITY) &&
+    liveAshwatthamaSource(state, sourceCardId, controllerId, ASHWATTHAMA_S1, isTextSuppressed);
 }
-
+export function isNativeAshwatthamaS2Source(state: GameState, sourceCardId: string, controllerId: string, abilityId: string,
+  isTextSuppressed?: (state: GameState, cardInstanceId: string) => boolean): boolean {
+  return abilityId === ASHWATTHAMA_TIME_ABILITY && liveAshwatthamaSource(state, sourceCardId, controllerId, ASHWATTHAMA_S2, isTextSuppressed);
+}
+export function isNativeAshwatthamaS3Source(state: GameState, sourceCardId: string, controllerId: string, abilityId: string,
+  isTextSuppressed?: (state: GameState, cardInstanceId: string) => boolean): boolean {
+  return abilityId === ASHWATTHAMA_DUST_ABILITY && liveAshwatthamaSource(state, sourceCardId, controllerId, ASHWATTHAMA_S3, isTextSuppressed);
+}
 /** Non-active situation IDs currently in the situation discard pile. */
 export function ashwatthamaDiscardSituationCandidates(state: GameState): string[] {
   const activeIds = new Set<string>();
@@ -211,14 +280,27 @@ export function validAshwatthamaCurseDecision(
   );
 }
 
+function nextAshwatthamaSituationUse(state: GameState, actor: string) {
+  const r = state.abilityRuntime, round = state.round.roundNumber;
+  if (!r || r.preventEffects || round < 2 || r.abilityUsage[ashwatthamaExtraSituationDueKey(actor)] !== round) return;
+  return ashCommittedRows(state,ASHWATTHAMA_TIME_ABILITY,round-1,undefined,actor).find(row =>
+    !r.events.some(e=>e.type===ASHWATTHAMA_EXTRA_SITUATION_EVENT && e.triggerEventId===row.event.triggerEventId));
+}
+export function hasAshwatthamaExtraSituationDue(state: GameState, actor: string): boolean {
+  return !!nextAshwatthamaSituationUse(state,actor);
+}
+export function ashwatthamaExtraSituationInvocation(state: GameState, actor: string): string | undefined {
+  return nextAshwatthamaSituationUse(state,actor)?.event.triggerEventId;
+}
 export function buildAshwatthamaExtraSituationDecision(
   state: GameState,
   controllerId: string,
   id: string,
 ): PendingDecision | undefined {
   const candidates = ashwatthamaDiscardSituationCandidates(state);
-  if (candidates.length === 0) return undefined;
-  const sourceCardId = `${controllerId}-${ASHWATTHAMA_S2}`;
+  const use = nextAshwatthamaSituationUse(state,controllerId);
+  if (!candidates.length || !use) return undefined;
+  const sourceCardId = use.source.instanceId;
   const target: RuleNode = {
     id: ASHWATTHAMA_EXTRA_SITUATION_TARGET,
     type: 'choice',
@@ -236,7 +318,7 @@ export function buildAshwatthamaExtraSituationDecision(
       sourceCardId,
       abilityId: ASHWATTHAMA_TIME_ABILITY,
       controllerId,
-      variables: {},
+      variables: { invocation: Number(use.event.triggerEventId!.slice('ashwatthama-phase-'.length)) },
       selections: {},
     },
     remainingEffects: [],
@@ -247,15 +329,10 @@ export function validAshwatthamaExtraSituationDecision(state: GameState, decisio
   if (state.round.activePhase !== 'round_start') return false;
   if (decision.controllerId !== decision.context.controllerId || decision.remainingEffects.length !== 0) return false;
   if (decision.context.abilityId !== ASHWATTHAMA_TIME_ABILITY) return false;
-  const expectedSourceId = `${decision.controllerId}-${ASHWATTHAMA_S2}`;
-  if (decision.context.sourceCardId !== expectedSourceId) return false;
-  const r = state.abilityRuntime;
-  if (!r || r.preventEffects || r.abilityUsage[ashwatthamaExtraSituationDueKey(decision.controllerId)] !== state.round.roundNumber) {
-    return false;
-  }
-  const ownsS2 = state.cards.some(c => c.instanceId === expectedSourceId && c.definitionId === ASHWATTHAMA_S2 && c.ownerPlayerId === decision.controllerId);
-  if (!ownsS2) return false;
-  const expected = ashwatthamaDiscardSituationCandidates(state);
+  const use = nextAshwatthamaSituationUse(state,decision.controllerId);
+  if (!use || decision.context.sourceCardId !== use.source.instanceId ||
+      !exactKeys(decision.context.variables,['invocation']) || decision.context.variables.invocation !== Number(use.event.triggerEventId!.slice('ashwatthama-phase-'.length)) ||
+      Object.keys(decision.context.selections).length) return false;  const expected = ashwatthamaDiscardSituationCandidates(state);
   return (
     expected.length > 0 &&
     decision.min === 1 &&
