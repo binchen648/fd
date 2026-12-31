@@ -600,4 +600,7 @@ export const timingById: Readonly<Partial<Record<string,Timing>>> = {
   'servant.lionking.skill.sc-lionking-1': 'setup',
   'servant.lionking.skill.sc-lionking-2': 'move',
   'servant.lionking.skill.sc-lionking-3': 'burst',
+  'servant.chloe.skill.sc-chloe-1': 'combo',
+  'servant.chloe.skill.sc-chloe-2': 'burst',
+  'servant.chloe.skill.sc-chloe-3': 'combo',
 };

@@ -1,0 +1,394 @@
+{
+  "schemaVersion": "fd-card-authoring-v1",
+  "archiveType": "servant_skill_card_archive",
+  "id": "servant.chloe",
+  "name": "克洛伊·冯·爱因兹贝伦",
+  "class": "Archer",
+  "sourcePolicy": {
+    "priority": [
+      "original_card_image",
+      "chm_association",
+      "final_rules"
+    ]
+  },
+  "publicInformation": {
+    "gender": "female",
+    "overviewImage": "chm-extract/图包/ScreenShot_2025-11-01_155540_546.png",
+    "htmPath": "chm-extract/克洛伊·冯·爱因兹贝伦1.htm"
+  },
+  "cards": [
+    {
+      "id": "servant.chloe.skill.sc-chloe-1",
+      "name": "无限剑制",
+      "cardType": "servant_skill",
+      "owner": {
+        "type": "servant",
+        "id": "servant.chloe"
+      },
+      "printedText": "【真名解放】\n残留：于你的行动阶段中关闭一张自己控制的攻击，从你的手牌或牌库中打出至多2张基本威力与之印刷基本威力相同的牌，若你打出的牌少于两张，关闭此【无限剑制】。",
+      "cardFace": {
+        "typeLabel": "特殊",
+        "attributes": [
+          "特殊"
+        ],
+        "cost": 2,
+        "basePower": 1
+      },
+      "playTiming": {
+        "phase": "action",
+        "window": "controller_play_card_window"
+      },
+      "playRequirements": [
+        {
+          "type": "skill_zone_mana_at_least",
+          "value": 8
+        }
+      ],
+      "abilities": [
+        {
+          "id": "sc-chloe-1.true-name-release",
+          "kind": "declaration_reveal",
+          "printedClause": "【真名解放】",
+          "activation": {
+            "trigger": "on_use_declared",
+            "opens": "immediate"
+          },
+          "conditions": [],
+          "targets": [],
+          "cost": [],
+          "effects": [
+            {
+              "type": "reveal_information",
+              "subject": "controller.servant",
+              "scope": "servant_package"
+            }
+          ],
+          "ruleModifiers": [],
+          "creates": [],
+          "lifecycle": {},
+          "responseWindow": {},
+          "limit": {},
+          "visibility": {},
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        },
+        {
+          "id": "sc-chloe-1.ubw-residual",
+          "kind": "residual",
+          "printedClause": "残留：于你的行动阶段中关闭一张自己控制的攻击，从你的手牌或牌库中打出至多2张基本威力与之印刷基本威力相同的牌，若你打出的牌少于两张，关闭此【无限剑制】。",
+          "activation": {
+            "trigger": "while_active"
+          },
+          "conditions": [],
+          "targets": [],
+          "cost": [],
+          "effects": [],
+          "ruleModifiers": [],
+          "creates": [],
+          "lifecycle": {
+            "starts": "immediate",
+            "duration": "while_card_active",
+            "cleanup": "when_card_leaves_active_area"
+          },
+          "responseWindow": {},
+          "limit": {},
+          "visibility": {},
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        },
+        {
+          "id": "sc-chloe-1.ubw-exchange",
+          "kind": "phase_action",
+          "printedClause": "于你的行动阶段中关闭一张自己控制的攻击，从你的手牌或牌库中打出至多2张基本威力与之印刷基本威力相同的牌，若你打出的牌少于两张，关闭此【无限剑制】。",
+          "activation": {
+            "phase": "action",
+            "opens": "controller_action_window",
+            "requiresSourceState": "active"
+          },
+          "conditions": [],
+          "targets": [
+            {
+              "id": "chloe_ubw_close_target",
+              "type": "card_instance",
+              "scope": {
+                "zone": "attack_area",
+                "owner": "any",
+                "controller": "self"
+              },
+              "selection": "choose",
+              "count": {
+                "min": 1,
+                "max": 1
+              }
+            }
+          ],
+          "cost": [],
+          "effects": [
+            {
+              "type": "chloe_ubw_exchange",
+              "targetRef": "chloe_ubw_close_target"
+            }
+          ],
+          "ruleModifiers": [],
+          "creates": [],
+          "lifecycle": {},
+          "responseWindow": {},
+          "limit": {
+            "type": "per_round",
+            "uses": 1,
+            "scope": "this_card"
+          },
+          "visibility": {},
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        }
+      ],
+      "source": {
+        "htmPath": "chm-extract/克洛伊·冯·爱因兹贝伦1.htm",
+        "imagePath": "chm-extract/图包/ScreenShot_2025-11-01_155544_970.png",
+        "imageIndex": 1,
+        "imageSha256": "8db397cb69976c30bb1ee26f1b452c6ef05eacc3f28256413284dc12d26e2889",
+        "reviewedAgainstImage": true
+      }
+    },
+    {
+      "id": "servant.chloe.skill.sc-chloe-2",
+      "name": "投影魔术",
+      "cardType": "servant_skill",
+      "owner": {
+        "type": "servant",
+        "id": "servant.chloe"
+      },
+      "printedText": "磁想聚合-行动阶段：你的基础攻击获得：“行动阶段：你每控制一张与你控制的其他攻击不具有相同属性的攻击，此牌+1威力。”直至回合结束。此效果不能被任何方式阻止。\n战斗阶段：若你赢得战斗，获得2点战果。",
+      "cardFace": {
+        "typeLabel": "魔术",
+        "attributes": [
+          "魔术"
+        ],
+        "cost": 3,
+        "basePower": 4
+      },
+      "playTiming": {
+        "phase": "action",
+        "window": "controller_play_card_window"
+      },
+      "playRequirements": [
+        {
+          "type": "skill_zone_mana_at_least",
+          "value": 8
+        }
+      ],
+      "abilities": [
+        {
+          "id": "sc-chloe-2.projection-magic",
+          "kind": "phase_action",
+          "printedClause": "磁想聚合-行动阶段：你的基础攻击获得：“行动阶段：你每控制一张与你控制的其他攻击不具有相同属性的攻击，此牌+1威力。”直至回合结束。此效果不能被任何方式阻止。",
+          "activation": {
+            "phase": "action",
+            "opens": "controller_action_window",
+            "requiresSourceState": "active"
+          },
+          "conditions": [],
+          "targets": [],
+          "cost": [],
+          "effects": [
+            {
+              "type": "chloe_projection_magic"
+            }
+          ],
+          "ruleModifiers": [],
+          "creates": [],
+          "lifecycle": {},
+          "responseWindow": {},
+          "limit": {
+            "type": "per_round",
+            "uses": 1,
+            "scope": "this_card"
+          },
+          "visibility": {},
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        },
+        {
+          "id": "sc-chloe-2.projection-win-vp",
+          "kind": "forced_trigger",
+          "printedClause": "战斗阶段：若你赢得战斗，获得2点战果。",
+          "activation": {
+            "trigger": "after_controller_wins_battle",
+            "requiresSourceState": "active"
+          },
+          "conditions": [
+            {
+              "type": "event_player_is_controller"
+            }
+          ],
+          "targets": [],
+          "cost": [],
+          "effects": [
+            {
+              "type": "adjust_victory_points",
+              "amount": 2
+            }
+          ],
+          "ruleModifiers": [],
+          "creates": [],
+          "lifecycle": {},
+          "responseWindow": {},
+          "limit": {},
+          "visibility": {},
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        }
+      ],
+      "source": {
+        "htmPath": "chm-extract/克洛伊·冯·爱因兹贝伦1.htm",
+        "imagePath": "chm-extract/图包/ScreenShot_2025-11-01_155549_635.png",
+        "imageIndex": 2,
+        "imageSha256": "1f0268c7ecaa94f1b282206c0b4a250c0540738c8b8268ae7a1bb851bba3665d",
+        "reviewedAgainstImage": true
+      }
+    },
+    {
+      "id": "servant.chloe.skill.sc-chloe-3",
+      "name": "干将·莫邪",
+      "cardType": "servant_skill",
+      "owner": {
+        "type": "servant",
+        "id": "servant.chloe"
+      },
+      "printedText": "被动/行动阶段：若你激活的攻击印刷基本威力之和恰好为5，打出一张牌。\n鹤翼三连-战斗阶段：如果你本回合于一处战场打出此牌，关闭之。若如此，在下回合开始时将此牌加入攻击。",
+      "cardFace": {
+        "typeLabel": "力量/宝具",
+        "attributes": [
+          "力量",
+          "宝具"
+        ],
+        "cost": 1,
+        "basePower": 5
+      },
+      "playTiming": {
+        "phase": "action",
+        "window": "controller_play_card_window"
+      },
+      "playRequirements": [
+        {
+          "type": "skill_zone_mana_at_least",
+          "value": 8
+        }
+      ],
+      "abilities": [
+        {
+          "id": "sc-chloe-3.passive-play",
+          "sourceEligibility": { "kind": "native_skill_or_active" },
+          "kind": "phase_action",
+          "printedClause": "被动/行动阶段：若你激活的攻击印刷基本威力之和恰好为5，打出一张牌。",
+          "activation": {
+            "phase": "action",
+            "opens": "controller_action_window"
+          },
+          "conditions": [],
+          "targets": [
+            {
+              "id": "chloe_passive_play_card",
+              "type": "card_instance",
+              "scope": {
+                "zone": "hand",
+                "owner": "controller",
+                "controller": "any"
+              },
+              "selection": "choose",
+              "count": {
+                "min": 1,
+                "max": 1
+              }
+            }
+          ],
+          "cost": [],
+          "effects": [
+            {
+              "type": "chloe_passive_play",
+              "targetRef": "chloe_passive_play_card"
+            }
+          ],
+          "ruleModifiers": [],
+          "creates": [],
+          "lifecycle": {},
+          "responseWindow": {},
+          "limit": {
+            "type": "per_round",
+            "uses": 1,
+            "scope": "this_card"
+          },
+          "visibility": {},
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        },
+        {
+          "id": "sc-chloe-3.crane-wing",
+          "kind": "phase_action",
+          "printedClause": "鹤翼三连-战斗阶段：如果你本回合于一处战场打出此牌，关闭之。若如此，在下回合开始时将此牌加入攻击。",
+          "activation": {
+            "phase": "combat",
+            "opens": "controller_combat_action_window",
+            "requiresSourceState": "active"
+          },
+          "conditions": [],
+          "targets": [],
+          "cost": [],
+          "effects": [
+            {
+              "type": "chloe_crane_wing"
+            }
+          ],
+          "ruleModifiers": [],
+          "creates": [],
+          "lifecycle": {},
+          "responseWindow": {},
+          "limit": {
+            "type": "per_round",
+            "uses": 1,
+            "scope": "this_card"
+          },
+          "visibility": {},
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        }
+      ],
+      "source": {
+        "htmPath": "chm-extract/克洛伊·冯·爱因兹贝伦1.htm",
+        "imagePath": "chm-extract/图包/ScreenShot_2025-11-01_155555_290.png",
+        "imageIndex": 3,
+        "imageSha256": "78d13b03ba723c8b3be0d22b953a695df6010e131739be5c11343931f1b73636",
+        "reviewedAgainstImage": true
+      }
+    }
+  ],
+  "deck": [
+    { "cardId": "card.cardb1" },
+    { "cardId": "card.cardb1" },
+    { "cardId": "card.cardb2" },
+    { "cardId": "card.cardq1" },
+    { "cardId": "card.cardq1" },
+    { "cardId": "card.cardq2" },
+    { "cardId": "card.cardq4" },
+    { "cardId": "card.carda2" },
+    { "cardId": "card.carda2" },
+    { "cardId": "card.cardluck" },
+    { "cardId": "card.cardsurveil" },
+    { "cardId": "card.cardpreparation" }
+  ]
+}
