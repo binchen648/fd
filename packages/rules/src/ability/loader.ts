@@ -15,6 +15,12 @@ import {
   ARJUNA_JUDGMENT_EFFECT,
   ARJUNA_PROPHECY_EFFECT,
 } from './arjuna-abilities';
+import {
+  CHLOE_CRANE_WING_EFFECT,
+  CHLOE_PASSIVE_PLAY_EFFECT,
+  CHLOE_PROJECTION_EFFECT,
+  CHLOE_UBW_EFFECT,
+} from './chloe-abilities';
 import {acceptsRocheAscension,containsRocheAscensionNode,ROCHE_ASCENSION_EFFECT} from './roche-ascension-contract';
 import { EMIYA_RHO_AIAS_ABILITY, EMIYA_RHO_AIAS_MODIFIER_ID, EMIYA_UBW_BUILD_EFFECT, isExactEmiyaRhoAiasRoute } from './emiya-ubw';
 import { EVENT_POOL_LOSS_EFFECT, containsEventPoolLossNode, isEventPoolLossAbility } from './event-pool-loss-contract';
@@ -1103,6 +1109,7 @@ OPPONENT_CARD_ZONE_PROTECTION,
   KIREI_EXECUTOR_CONDITION, KIREI_SUPERVISOR_CONDITION, KIREI_RECON_EFFECT, KIREI_BASIC_MARKER, KIREI_ASCENSION_SUPERVISOR, KIREI_ASCENSION_EXECUTOR, KIREI_ASCENSION_DEFEAT_EFFECT, COLD_EFFECT, COLD_REVEAL_EFFECT, ASC_MARKER_EFFECT, 'shishigou_spell_reference',
   'controller_servant_revealed', 'choice_is', 'hide_servant_true_name', 'close_source_card',
   'controller_at_battlefield_with_exactly_one_opponent',
+  CHLOE_UBW_EFFECT, CHLOE_PROJECTION_EFFECT, CHLOE_PASSIVE_PLAY_EFFECT, CHLOE_CRANE_WING_EFFECT,
   'reverse_situation_and_event_power_modifiers', 'prevent_positive_environment_attack_power', CURSE_GUARD_MARKER,
   'controller_played_highest_cost_noble_phantasm_in_battle_this_round',
   'source_phase_ability_used_this_round',
