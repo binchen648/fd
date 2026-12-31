@@ -279,8 +279,9 @@ import {
 import { checkExtendedCondition, resolveExtendedEffect } from './extended-effects';
 import { hasBattleLoserSkillSetAside, isBattleLoserSkillSetAside } from './loader';
 import {
-  activeCardColorToken, anyCardAttrMatchesSource, cardMatchesSourceAttribute, COLOR_TOKEN_SITUATION_TARGET, decodeColorTokenEventTarget,
-  effectiveSourceAttribute, encodeColorTokenEventTarget, isFaceUpSkillCardForColorToken,
+  activeCardColorToken, anyCardAttrMatchesSource, cardMatchesSourceAttribute, COLOR_TOKEN_SITUATION_TARGET,
+  decodeColorTokenEventTarget, decodeColorTokenExtraSituationTarget,
+  effectiveSourceAttribute, encodeColorTokenEventTarget, encodeColorTokenExtraSituationTarget, isFaceUpSkillCardForColorToken,
   mapReplaceableAttribute, normalizeColorTokenAttribute, placementMatchesAttribute, refreshDerivedCardPlayForbids, sameColorTokenAttribute,
 } from './color-token';
 import { clearTransientCardTransformState, getEffectiveCardAttributes, isStoredCardValueId } from './card-instance-state';
@@ -328,7 +329,37 @@ import {
   isRulerSealUseCandidate, isRulerSealUseSemantic, unspentRulerSealBindings,
   GENERIC_RULER_SEAL, GENERIC_RULER_SEAL_ID, LEGACY_RULER_SEAL_PROXY_ID,
 } from './ruler-seal';
-import { currentDeploymentBonus } from '../core/terrain-advantage';
+import {
+  ASHWATTHAMA_ANGER_ABILITY,
+  ASHWATTHAMA_ANGER_EFFECT,
+  ASHWATTHAMA_CURSE_ABILITY,
+  ASHWATTHAMA_CURSE_EFFECT,
+  ASHWATTHAMA_CURSE_TARGET,
+  ASHWATTHAMA_DUST_ABILITY,
+  ASHWATTHAMA_DUST_EFFECT,
+  ASHWATTHAMA_DUST_TARGET,
+  ASHWATTHAMA_EXTRA_SITUATION_EVENT,
+  ASHWATTHAMA_EXTRA_SITUATION_TARGET,
+  ASHWATTHAMA_S3,
+  ASHWATTHAMA_TIME_ABILITY,
+  ASHWATTHAMA_TIME_EFFECT,
+  ashwatthamaAngerDoubleKey,
+  ashwatthamaBurnSituationsKey,
+  ashwatthamaCurseLiveCandidates,
+  ashwatthamaDiscardSituationCandidates,
+  ashwatthamaDustBonus,
+  ashwatthamaDustBonusKey,
+  ashwatthamaExtraSituationDueKey,
+  buildAshwatthamaCurseDecision,
+  buildAshwatthamaDustDecision,
+  isNativeAshwatthamaS1Source,
+  isNativeAshwatthamaS2Source,
+  isNativeAshwatthamaS3Source,
+  validAshwatthamaCurseDecision,
+  validAshwatthamaDustDecision,
+  validAshwatthamaExtraSituationDecision,
+} from './ashwatthama-abilities';
+import { currentDeploymentBonus, totalControlledTerrainBonus } from '../core/terrain-advantage';
 import { planHigherPowerExchange } from './higher-power-exchange';
 import { deriveBattleParticipantsFromState, deriveGroupedBattleParticipantsFromState, projectCurrentPlayerPowers } from '../core/combat-resolver';
 import { VAJRA_CLOSE, musashiContestWin, vajraWinners, vajraWinKey, WIND_ABILITY,windUsesKey,canUseWind,canFlipTengen,WHEEL_ABILITY,WHEEL_TARGET,WHEEL_EFFECT,WHEEL_CARD,hasWheel,FIRE_ABILITY,recordWheelRegularAttack,wheelFireBonus,FIRST_NORMAL_MOVE,firstNormalMoveEvent,wheelWaterAmount,wheelCount,VOID_ABILITY,voidWheelStart,wheelOptions,claimWheel,effectiveTengenFaces } from './musashi-wheels';
@@ -2248,6 +2279,13 @@ function cardManaCostIncludingAuras(s: GameState, instanceId: string, gilBabylon
       player(s,source.controllerPlayerId).servantCardId===namedServantForMeltCopy(s,source,'servant.robin') &&
       !runtime(s).revealedServants.includes(source.controllerPlayerId) &&
       definition(s,instanceId)?.abilities.some(a=>isRobinBowHiddenCost(a,ROBIN_BOW_CARD));
+    const ashwatthamaDiscount = source.definitionId === ASHWATTHAMA_S3 &&
+      !physicalTrainingCover(s, instanceId) &&
+      !runtime(s).preventEffects &&
+      !cardTextSuppressionSource(s, instanceId) &&
+      source.ownerPlayerId === source.controllerPlayerId
+      ? totalControlledTerrainBonus(s, source.controllerPlayerId)
+      : 0;
     const elizabethCtrl = player(s, source.controllerPlayerId);
     const elizabethTortureDiscount = source.definitionId === 'servant.elizabeth.skill.sc-elizabeth-3' &&
       !physicalTrainingCover(s, instanceId) && !cardTextSuppressionSource(s, instanceId) &&
@@ -2256,7 +2294,7 @@ function cardManaCostIncludingAuras(s: GameState, instanceId: string, gilBabylon
       s.players.some(other => other.id !== elizabethCtrl.id && other.status === 'active' &&
         presentInExactField(s, other.id, other.locationId, elizabethCtrl.locationId!) && other.vp < elizabethCtrl.vp)
       ? 2 : 0;
-    const rawCost = robinHidden ? 0 : Math.max(0, printed - saberDiscount - elizabethTortureDiscount) + tokiomiFireCrestBonus(s,source) + (akihaAscensionSource(s,source) && isAkihaRedVermilion(s,source.controllerPlayerId) ? 3 : 0);
+    const rawCost = robinHidden ? 0 : Math.max(0, printed - saberDiscount - ashwatthamaDiscount - elizabethTortureDiscount) + tokiomiFireCrestBonus(s,source) + (akihaAscensionSource(s,source) && isAkihaRedVermilion(s,source.controllerPlayerId) ? 3 : 0);
     const trainingReduction = Math.max(runtime(s).cardState[instanceId]?.permanentTrainingCostReduction ?? 0,
       sionLibraryTrainingReduction(s, source));
     const replayGrowth = definition(s, instanceId)?.abilities.some(isAcceptedPhysicalCardReplayGrowthAbility)
@@ -3739,6 +3777,46 @@ export function projectTokiomiBurnOptions(s:GameState,d:PendingDecision):{id:str
 function drainTokiomiBurnRemoval(s:GameState):void {
   if(!drainTokiomiBurn(s,tokiomiBurnPrice,p=>nextId(s,p)))reject('invalid_state','Invalid Burn batch or continuation');
 }
+function validAshwatthamaDeferredCurses(s: GameState): boolean {
+  const deferred = (s as unknown as { modeState?: Record<string, unknown> }).modeState?.ashwatthamaDeferredCurses;
+  if (deferred === undefined) return true;
+  if (!Array.isArray(deferred)) return false;
+  if (deferred.length === 0) return true;
+  const r = runtime(s);
+  if (r.preventEffects || !r.pendingDecision || (s.round.activePhase !== 'battle' && s.round.activePhase !== 'round_end')) return false;
+  const counts = new Map<string, number>();
+  for (const item of deferred) {
+    if (!item || typeof item !== 'object') return false;
+    const entry = item as { sourceCardId?: unknown; controllerId?: unknown };
+    if (typeof entry.sourceCardId !== 'string' || typeof entry.controllerId !== 'string') return false;
+    const maxPerSource = alicePhantom(s, entry.controllerId) ? 2 : 1;
+    const nextCount = (counts.get(entry.sourceCardId) ?? 0) + 1;
+    if (nextCount > maxPerSource) return false;
+    counts.set(entry.sourceCardId, nextCount);
+    if (!isNativeAshwatthamaS1Source(s, entry.sourceCardId, entry.controllerId, ASHWATTHAMA_CURSE_ABILITY, (st, id) => Boolean(cardTextSuppressionSource(st, id)))) {
+      return false;
+    }
+  }
+  return true;
+}
+
+function drainAshwatthamaDeferredCurses(s:GameState):void {
+  const r = runtime(s);
+  const mode = modeState(s);
+  const q = mode.ashwatthamaDeferredCurses as Array<{ sourceCardId: string; controllerId: string }> | undefined;
+  if (!q?.length || r.pendingDecision) return;
+  while (q.length && !r.pendingDecision) {
+    const next = q.shift()!;
+    if (!isNativeAshwatthamaS1Source(s, next.sourceCardId, next.controllerId, ASHWATTHAMA_CURSE_ABILITY, (st, id) => Boolean(cardTextSuppressionSource(st, id)))) continue;
+    const pl = player(s, next.controllerId);
+    if (pl.vp >= 1) {
+      r.pendingDecision = buildAshwatthamaCurseDecision(context(s, next.sourceCardId, ASHWATTHAMA_CURSE_ABILITY), nextId(s, 'ashwatthama-curse'));
+    } else if (active(s, next.sourceCardId) && !isCardCloseForbidden(s, next.sourceCardId, next.controllerId)) {
+      closeOwnAttack(s, next.controllerId, next.sourceCardId, false, ASHWATTHAMA_CURSE_ABILITY);
+    }
+  }
+  if (!q.length) delete mode.ashwatthamaDeferredCurses;
+}
 function chooseTokiomiBurnRemoval(s:GameState,d:PendingDecision,selected:string[]):void {
   if(!exactRestoreValue(d,expectedTokiomiBurnDecision(s,d))||!Array.isArray(selected)||
      !submitTokiomiBurnRemoval(s,d,selected,tokiomiBurnPrice,p=>nextId(s,p),(actor,amount,quoted,id)=>{
@@ -4217,7 +4295,7 @@ export function calculateCardPower(s: GameState, sourceId: string, environmental
     if (trace) {
       const situation=row.source==='situation';
       const sourceKey=row.payload.sourceId;
-      const name=situation && sourceKey===s.currentSituationCardId ? situationById.get(sourceKey)?.name :
+      const name=situation && (sourceKey===s.currentSituationCardId || (s.extraActiveSituationCardIds ?? []).includes(sourceKey)) ? situationById.get(sourceKey)?.name :
         row.eventDisclosure ? row.eventDisclosure.name : undefined;
       const labelZh=(situation?'局势':'事件')+(name?'：《'+name+'》':'修正');
       trace.push({stage:situation?'situation':'event',labelZh,before,after:result.value,
@@ -4346,6 +4424,13 @@ export function calculateCardPower(s: GameState, sourceId: string, environmental
         legalAmakusaApplauseAscension(s, c)) && hasLivePublicShakespeareApplause(s)) {
     result.value += 4;
     result.lines.push({ label: AMAKUSA_APPLAUSE_ABILITY, value: result.value });
+  }
+  if (source.definitionId === ASHWATTHAMA_S3 && active(s, sourceId)) {
+    const dustBonus = ashwatthamaDustBonus(s, sourceId);
+    if (dustBonus > 0) {
+      result.value += dustBonus;
+      result.lines.push({ label: ASHWATTHAMA_DUST_ABILITY, value: result.value });
+    }
   }
   if (trace) for(const line of result.lines.slice(firstPlayerLine)) {
     // Domain calculation labels can contain private instance IDs. Do not forward them.
@@ -7089,6 +7174,21 @@ function activationContractFailure(s:GameState,sourceId:string,a:AuthoringAbilit
  }
  if (a.id === SASAKI_SILENCE_ABILITY && (!isSasakiSilenceAbility(a) || !sasakiSilenceSource(s, sourceId, ctx.controllerId))) {
    return {code:'invalid_source',message:'Declaring Sasaki silence requires the active face-up Second Blade'};
+ }
+ if (a.id === ASHWATTHAMA_CURSE_ABILITY || a.id === ASHWATTHAMA_ANGER_ABILITY || a.effects.some(e => e.type === ASHWATTHAMA_CURSE_EFFECT || e.type === ASHWATTHAMA_ANGER_EFFECT)) {
+   if (!isNativeAshwatthamaS1Source(s, sourceId, ctx.controllerId, a.id, (st, id) => Boolean(cardTextSuppressionSource(st, id)))) {
+     return {code:'invalid_source',message:'Requires active native Ashwatthama S1'};
+   }
+ }
+ if (a.id === ASHWATTHAMA_TIME_ABILITY || a.effects.some(e => e.type === ASHWATTHAMA_TIME_EFFECT)) {
+   if (!isNativeAshwatthamaS2Source(s, sourceId, ctx.controllerId, a.id, (st, id) => Boolean(cardTextSuppressionSource(st, id)))) {
+     return {code:'invalid_source',message:'Requires active native Ashwatthama S2'};
+   }
+ }
+ if (a.id === ASHWATTHAMA_DUST_ABILITY || a.effects.some(e => e.type === ASHWATTHAMA_DUST_EFFECT)) {
+   if (!isNativeAshwatthamaS3Source(s, sourceId, ctx.controllerId, a.id, (st, id) => Boolean(cardTextSuppressionSource(st, id)))) {
+     return {code:'invalid_source',message:'Requires active native Ashwatthama S3'};
+   }
  }
  if (sasakiSilenceDenies(s, ctx.controllerId, sourceId, a)) {
    return {code:'ability_forbidden_by_sasaki',message:'A same-battlefield opponent has sealed action and battle abilities with Sasaki'};
@@ -10439,6 +10539,14 @@ function collectLegalActions(s: GameState, playerId: string): LegalAction[] {
     if(isPublicToolDecision(pending)){const choice=publicToolStageAction(s,pending);return choice?[choice]:[];}
     if(pending.target.id===indiaRockTakeTarget||pending.target.id===indiaRockReplaceTarget)
       return validIndiaRockDecision(s,pending)?[{type:'choose_target',decisionId:pending.id,candidates:[...pending.candidates],min:pending.min,max:pending.max}]:[];
+    if (pending.target.id === ASHWATTHAMA_CURSE_TARGET)
+      return validAshwatthamaCurseDecision(s, pending, (st, id) => Boolean(cardTextSuppressionSource(st, id)))
+        ? [{ type: 'choose_target', decisionId: pending.id, candidates: ashwatthamaCurseLiveCandidates(s, pending.controllerId), min: pending.min, max: pending.max }]
+        : [];
+    if (pending.target.id === ASHWATTHAMA_EXTRA_SITUATION_TARGET)
+      return validAshwatthamaExtraSituationDecision(s, pending) ? [{ type: 'choose_target', decisionId: pending.id, candidates: [...pending.candidates], min: pending.min, max: pending.max }] : [];
+    if (pending.target.id === ASHWATTHAMA_DUST_TARGET)
+      return validAshwatthamaDustDecision(s, pending, (st, id) => Boolean(cardTextSuppressionSource(st, id))) ? [{ type: 'choose_target', decisionId: pending.id, candidates: [...pending.candidates], min: pending.min, max: pending.max }] : [];
     if(pending.interaction?.kind==='participant_dispute_v1')return validDisputePending(s,pending)?[{type:'choose_target',decisionId:pending.id,candidates:disputeOptions(s,playerId),min:1,max:1}]:[];
     if(pending.interaction?.kind==='automatic_recycle_keep_v1'&&(!validShiftedRefillState(s)||hasShiftedRefillInProgress(s)&&!activeShiftedRefillPending(s,pending)))return [];
     if (isRoundEndHandLimitDecision(pending)) return validateRoundEndHandLimitDecision(s,pending,orderedRoundPlayers(s))
@@ -16132,6 +16240,9 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
       if (attrs.length > 0 && maxAssignments >= 1) {
         const usedBoardTokens = new Set<string>();
         if (s.currentSituationColorToken) usedBoardTokens.add(normalizeColorTokenAttribute(s.currentSituationColorToken) ?? s.currentSituationColorToken);
+        for (const extraToken of Object.values(s.extraSituationColorTokens ?? {})) {
+          if (extraToken) usedBoardTokens.add(normalizeColorTokenAttribute(extraToken) ?? extraToken);
+        }
         for (const ep of s.eventPlacements) {
           if (ep.visibility.scope === 'public' && ep.colorTokenAttribute) {
             usedBoardTokens.add(normalizeColorTokenAttribute(ep.colorTokenAttribute) ?? ep.colorTokenAttribute);
@@ -16944,6 +17055,47 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
       break;
     }
     case 'shuffle_deck': shuffle(s, p.id); break;
+    case ASHWATTHAMA_CURSE_EFFECT: {
+      if (!isNativeAshwatthamaS1Source(s, ctx.sourceCardId, p.id, ctx.abilityId, (st, id) => Boolean(cardTextSuppressionSource(st, id)))) {
+        reject('invalid_source', 'Krishna Curse requires active native Ashwatthama S1');
+      }
+      if (p.vp >= 1) {
+        if (!r.pendingDecision) {
+          r.pendingDecision = buildAshwatthamaCurseDecision(ctx, nextId(s, 'ashwatthama-curse'));
+        } else {
+          const q = (modeState(s).ashwatthamaDeferredCurses ??= []) as Array<{ sourceCardId: string; controllerId: string }>;
+          q.push({ sourceCardId: ctx.sourceCardId, controllerId: p.id });
+        }
+      } else if (active(s, ctx.sourceCardId) && !isCardCloseForbidden(s, ctx.sourceCardId, p.id)) {
+        closeOwnAttack(s, p.id, ctx.sourceCardId, false, ctx.abilityId);
+      }
+      break;
+    }
+    case ASHWATTHAMA_ANGER_EFFECT: {
+      if (!isNativeAshwatthamaS1Source(s, ctx.sourceCardId, p.id, ctx.abilityId, (st, id) => Boolean(cardTextSuppressionSource(st, id)))) {
+        reject('invalid_source', 'Anger Incarnate requires active native Ashwatthama S1');
+      }
+      r.abilityUsage[ashwatthamaAngerDoubleKey(p.id)] = s.round.roundNumber;
+      r.abilityUsage[ashwatthamaBurnSituationsKey()] = s.round.roundNumber;
+      break;
+    }
+    case ASHWATTHAMA_TIME_EFFECT: {
+      if (!isNativeAshwatthamaS2Source(s, ctx.sourceCardId, p.id, ctx.abilityId, (st, id) => Boolean(cardTextSuppressionSource(st, id)))) {
+        reject('invalid_source', 'Time Turn requires active native Ashwatthama S2');
+      }
+      r.abilityUsage[ashwatthamaExtraSituationDueKey(p.id)] = s.round.roundNumber + 1;
+      break;
+    }
+    case ASHWATTHAMA_DUST_EFFECT: {
+      if (!isNativeAshwatthamaS3Source(s, ctx.sourceCardId, p.id, ctx.abilityId, (st, id) => Boolean(cardTextSuppressionSource(st, id)))) {
+        reject('invalid_source', 'Dust to Dust requires active native Ashwatthama S3');
+      }
+      const candidatesList = ashwatthamaDiscardSituationCandidates(s);
+      if (candidatesList.length > 0 && !r.pendingDecision) {
+        r.pendingDecision = buildAshwatthamaDustDecision(s, ctx, nextId(s, 'ashwatthama-dust'));
+      }
+      break;
+    }
     case WHEEL_EFFECT:
       if(!claimWheel(s,ctx.sourceCardId,ctx.event,ctx.selections[WHEEL_TARGET]??[]))reject('invalid_state','Invalid wheel claim');
       break;
@@ -17997,6 +18149,7 @@ export function isDeferredAbilityRuntimeProvenanceValidForRestore(s: GameState):
   if (!validAliceOutcomeQueue(s) || !validAlicePhantomsForRestore(s) || !isPersistentLocationTerrainRuntimeProvenanceValidForRestore(s) || !isEffectiveLocationRestrictionRuntimeProvenanceValidForRestore(s)) return false;
   if(!definitionResourceBindingRuntimeValidForRestore(s)) return false;
   if (!validDanSupplyForRestore(s)) return false;
+  if (!validAshwatthamaDeferredCurses(s)) return false;
   if (!validAkihaBloodlustForRestore(s)) return false;
   for (const [cardId, cardSt] of Object.entries(s.abilityRuntime?.cardState ?? {})) {
     if (cardSt?.garethOverloadStrengthRound !== undefined) {
@@ -18798,6 +18951,9 @@ export function isCanonicalGenericPendingDecisionForRestore(s: GameState, decisi
   if(decision.target.id===indiaRemovalTarget) return validIndiaRemovalDecision(s,decision);
   if(decision.target.id===indiaRockTakeTarget||decision.target.id===indiaRockReplaceTarget)
     return validIndiaRockDecision(s,decision);
+  if (decision.target.id === ASHWATTHAMA_CURSE_TARGET) return validAshwatthamaCurseDecision(s, decision, (st, id) => Boolean(cardTextSuppressionSource(st, id)));
+  if (decision.target.id === ASHWATTHAMA_EXTRA_SITUATION_TARGET) return validAshwatthamaExtraSituationDecision(s, decision);
+  if (decision.target.id === ASHWATTHAMA_DUST_TARGET) return validAshwatthamaDustDecision(s, decision, (st, id) => Boolean(cardTextSuppressionSource(st, id)));
   if(decision.target.id===GRAVITY_CHOICE||decision.context.abilityId==='uolga.gravity-circle.unlock'){
     const d=gravityDecision(s,decision.controllerId,decision.context.selections.apostles,decision.context.selections.skills);
     return !!d&&exactRestoreValue(d,decision);
@@ -22791,9 +22947,16 @@ function stageNextColorTokenChoice(s: GameState, ctx: EffectContext): void {
     const encoded = encodeColorTokenEventTarget(index, placement);
     return tx.assignedCardIds.includes(encoded) ? [] : [encoded];
   });
-  const eligibleSituation = s.currentSituationCardId && !s.currentSituationColorToken && !tx.assignedCardIds.includes(COLOR_TOKEN_SITUATION_TARGET)
-    ? [COLOR_TOKEN_SITUATION_TARGET]
-    : [];
+  const eligibleSituation = [
+    ...(s.currentSituationCardId && !s.currentSituationColorToken && !tx.assignedCardIds.includes(COLOR_TOKEN_SITUATION_TARGET)
+      ? [COLOR_TOKEN_SITUATION_TARGET]
+      : []),
+    ...(s.extraActiveSituationCardIds ?? []).flatMap((extraId) => {
+      if (s.extraSituationColorTokens?.[extraId]) return [];
+      const encoded = encodeColorTokenExtraSituationTarget(extraId);
+      return tx.assignedCardIds.includes(encoded) ? [] : [encoded];
+    }),
+  ];
   const eligibleCards = [...eligibleAttackCards, ...eligibleSkillCards, ...eligibleEvents, ...eligibleSituation];
   if (eligibleCards.length === 0) {
     delete r.pendingColorTokenAssignments;
@@ -27655,6 +27818,7 @@ export function processAbilityEvent(s: GameState, event: AbilityEvent): void {
   runtime(copy).revision++;
   Object.assign(s, copy);
   if (copy.currentSituationColorToken === undefined) delete s.currentSituationColorToken;
+  if (copy.extraSituationColorTokens === undefined) delete s.extraSituationColorTokens;
   copyBattlefieldAttackOfferServerAuthority(copy, s);
   copyBattleCloseDrawPlayServerAuthority(copy, s);
 }
@@ -27672,6 +27836,7 @@ export function processAbilitySystemEvent(s: GameState, label: string, event: Om
   runtime(copy).revision++;
   Object.assign(s, copy);
   if (copy.currentSituationColorToken === undefined) delete s.currentSituationColorToken;
+  if (copy.extraSituationColorTokens === undefined) delete s.extraSituationColorTokens;
   copyBattlefieldAttackOfferServerAuthority(copy, s);
   copyBattleCloseDrawPlayServerAuthority(copy, s);
 }
@@ -27911,6 +28076,9 @@ export function advanceAbilityPhase(
     if (copy.currentSituationColorToken !== undefined) {
       delete copy.currentSituationColorToken;
     }
+    if (copy.extraSituationColorTokens !== undefined) {
+      delete copy.extraSituationColorTokens;
+    }
     for (const placement of copy.eventPlacements) {
       if (placement.colorTokenAttribute !== undefined) {
         delete placement.colorTokenAttribute;
@@ -27958,6 +28126,7 @@ export function advanceAbilityPhase(
       runtime(copy).revision++;
       Object.assign(s,copy);
       if(copy.currentSituationColorToken===undefined)delete s.currentSituationColorToken;
+      if(copy.extraSituationColorTokens===undefined)delete s.extraSituationColorTokens;
       copyBattlefieldAttackOfferServerAuthority(copy,s);
       copyBattleCloseDrawPlayServerAuthority(copy,s);
       return;
@@ -28029,6 +28198,7 @@ export function advanceAbilityPhase(
   runtime(copy).revision++;
   Object.assign(s, copy);
   if (copy.currentSituationColorToken === undefined) delete s.currentSituationColorToken;
+  if (copy.extraSituationColorTokens === undefined) delete s.extraSituationColorTokens;
   copyBattlefieldAttackOfferServerAuthority(copy, s);
   copyBattleCloseDrawPlayServerAuthority(copy, s);
 }
@@ -28908,7 +29078,7 @@ export function projectAbilityState(s: GameState, viewerId: string): AbilityPlay
       const ownerChoice = usesOwnerLegalChoice ? view.legalActions.find(
         action => action.type === 'choose_target' && action.decisionId === d.id,
       ) : undefined;
-      const projectedCandidates = unpaidRuler ? [] : d.target.id===castlePick ? castlePendingCandidates(s,d) : d.context.abilityId === MORDRED_HELM_PLAY ? mordredHelmPendingCandidates(s, d) : usesOwnerLegalChoice
+      const projectedCandidates = unpaidRuler ? [] : d.target.id===castlePick ? castlePendingCandidates(s,d) : d.target.id === ASHWATTHAMA_CURSE_TARGET ? (validAshwatthamaCurseDecision(s, d, (st, id) => Boolean(cardTextSuppressionSource(st, id))) ? ashwatthamaCurseLiveCandidates(s, d.controllerId) : []) : d.target.id === ASHWATTHAMA_EXTRA_SITUATION_TARGET ? (validAshwatthamaExtraSituationDecision(s, d) ? d.candidates : []) : d.target.id === ASHWATTHAMA_DUST_TARGET ? (validAshwatthamaDustDecision(s, d, (st, id) => Boolean(cardTextSuppressionSource(st, id))) ? d.candidates : []) : d.context.abilityId === MORDRED_HELM_PLAY ? mordredHelmPendingCandidates(s, d) : usesOwnerLegalChoice
         ? (ownerChoice?.type === 'choose_target' ? ownerChoice.candidates : [])
         : d.interaction?.kind==='ruler_seal_move_v1'
         ? rulerSealPendingMoveCandidates(s,d) : d.context.abilityId===SKADI_HURRICANE ? skadiHurricaneDecisionOptions(s,d) : d.context.abilityId===CARMILLA_TORTURE ? carmillaDarkSlots(s,d.context) : d.target.id === MOLAY_CLOSE_TARGET ? molayCloseOptions(s,d.context) : d.target.id === RYOUMA_EXTRA_PLAY ? ryoumaExtraPlayOptions(s,d.context) : d.target.id === RYOUMA_DRAGON_DISCARD ? ryoumaDiscardOptions(s, viewerId) : isNurseryGriefDecision(d) ? nurseryGriefPendingOptions(s, d) : d.interaction || d.sharedAttackPayment || d.amakusaDeploymentEntry || d.skillUseGuard || isIshtarChoice(d) || d.target.id===BRYN_TARGET || d.target.id===COPY_CHOICE || d.target.id===STANCE_CHOICE || d.target.id===COPY_PRINTED_PROFILE_TARGET || d.target.id===ECHO_COLLECTION_CHOICE || d.target.id===ECHO_HUNT_CHOICE ? d.candidates : candidates(s, d.context, d.target).filter(id => d.candidates.includes(id));
@@ -29634,6 +29804,77 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
         (r.attackPlayFacts??=[]).push({instanceId:chosen,definitionId:c.definitionId,playerId,round:s.round.roundNumber,faceDown:false,...(printedX!==undefined?{printedX}:{})});
         recordCardExposure(s,chosen,'public',[],true);
         processEvent(s,{id:nextId(s,'play'),type:'on_card_played',playerId,sourceCardId:chosen});
+        break;
+      }
+      if (d.target.id === ASHWATTHAMA_CURSE_TARGET) {
+        const liveChoices = ashwatthamaCurseLiveCandidates(s, playerId);
+        if (!validAshwatthamaCurseDecision(s, d, (st, id) => Boolean(cardTextSuppressionSource(st, id))) || selected.length !== 1 || !liveChoices.includes(selected[0]!)) {
+          reject('illegal_target', 'Choose a legal option for Krishna Curse');
+        }
+        const choice = selected[0]!;
+        const p = player(s, playerId);
+        if (choice === 'pay_vp' && p.vp < 1) {
+          reject('insufficient_vp', 'Need at least 1 VP to pay Krishna Curse');
+        }
+        delete r.pendingDecision;
+        if (choice === 'pay_vp') {
+          commitVictoryPoints(s, {
+            playerId,
+            controllerId: playerId,
+            sourceCardId: d.context.sourceCardId,
+            abilityId: ASHWATTHAMA_CURSE_ABILITY,
+            after: p.vp - 1,
+            semantic: 'cost',
+          }, r.events);
+        } else if (active(s, d.context.sourceCardId) && !isCardCloseForbidden(s, d.context.sourceCardId, playerId)) {
+          closeOwnAttack(s, playerId, d.context.sourceCardId, false, ASHWATTHAMA_CURSE_ABILITY);
+        }
+        break;
+      }
+      if (d.target.id === ASHWATTHAMA_EXTRA_SITUATION_TARGET) {
+        if (!validAshwatthamaExtraSituationDecision(s, d) || selected.length !== 1 || !d.candidates.includes(selected[0]!)) {
+          reject('illegal_target', 'Choose one situation from situation discard pile');
+        }
+        const chosenSitId = selected[0]!;
+        delete r.pendingDecision;
+        delete r.abilityUsage[ashwatthamaExtraSituationDueKey(playerId)];
+        const pile = s.situationDiscardPile ?? [];
+        const idx = pile.indexOf(chosenSitId);
+        if (idx >= 0) pile.splice(idx, 1);
+        s.situationDiscardPile = pile;
+        s.extraActiveSituationCardIds = [...(s.extraActiveSituationCardIds ?? []), chosenSitId];
+        r.events.push({
+          type: ASHWATTHAMA_EXTRA_SITUATION_EVENT,
+          playerId,
+          sourceCardId: d.context.sourceCardId,
+          abilityId: ASHWATTHAMA_TIME_ABILITY,
+          details: { situationId: chosenSitId, round: String(s.round.roundNumber) },
+        });
+        break;
+      }
+      if (d.target.id === ASHWATTHAMA_DUST_TARGET) {
+        if (!validAshwatthamaDustDecision(s, d, (st, id) => Boolean(cardTextSuppressionSource(st, id))) || selected.length < 0 || selected.length > d.max || new Set(selected).size !== selected.length || selected.some(id => !d.candidates.includes(id))) {
+          reject('illegal_target', 'Choose 0 to 3 distinct non-active situations from discard pile');
+        }
+        delete r.pendingDecision;
+        const pile = s.situationDiscardPile ?? [];
+        const burned = s.burnedSituationCardIds ?? [];
+        let removedCount = 0;
+        for (const sitId of selected) {
+          const idx = pile.indexOf(sitId);
+          if (idx >= 0) {
+            pile.splice(idx, 1);
+            burned.push(sitId);
+            removedCount += 1;
+          }
+        }
+        s.situationDiscardPile = pile;
+        s.burnedSituationCardIds = burned;
+        if (removedCount > 0) {
+          const key = ashwatthamaDustBonusKey(d.context.sourceCardId, s.round.roundNumber);
+          const prev = typeof r.abilityUsage[key] === 'number' ? r.abilityUsage[key]! : 0;
+          r.abilityUsage[key] = prev + removedCount * 2;
+        }
         break;
       }
       if(d.target.id==='zouken-siphon-loser'){
@@ -30493,6 +30734,13 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
             if (targetId === COLOR_TOKEN_SITUATION_TARGET) {
               if (!s.currentSituationCardId || s.currentSituationColorToken) reject('invalid_target', 'No untagged active situation card for color token');
               s.currentSituationColorToken = normalizedChoice;
+              refreshDerivedCardPlayForbids(s);
+            } else if (decodeColorTokenExtraSituationTarget(targetId)) {
+              const extraSitId = decodeColorTokenExtraSituationTarget(targetId)!;
+              if (!s.extraActiveSituationCardIds?.includes(extraSitId) || s.extraSituationColorTokens?.[extraSitId]) {
+                reject('invalid_target', 'No untagged extra active situation card for color token');
+              }
+              (s.extraSituationColorTokens ??= {})[extraSitId] = normalizedChoice;
               refreshDerivedCardPlayForbids(s);
             } else {
               const eventTarget = decodeColorTokenEventTarget(targetId);
@@ -32015,6 +32263,7 @@ export function dispatchAbilityCommand(s: GameState, playerId: string, command: 
     drainAfterPlayBatches(copy);
     if (copy.round.roundNumber === 11 && phase(copy) === 'preparation') resumeIndiaJudgment(copy);
     drainTokiomiBurnRemoval(copy);
+    drainAshwatthamaDeferredCurses(copy);
     runtime(copy).revision++;
     Object.assign(s, copy);
     copyOpponentCloseToOneServerAuthority(copy, s);
