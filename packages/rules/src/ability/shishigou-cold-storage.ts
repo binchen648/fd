@@ -4,6 +4,7 @@ import { isActiveAbilitySource } from '../core/card-source-state';
 import { appendProcessedKey, doEventsOfType, doEventsOfTypesInOrder, doHasProcessedEvent, processedKeysWithPrefix } from '../do-incremental-capture';
 import type { RuleNode, SafeEvent, ShishigouColdStorageLifecycle } from './types';
 import { sameColorTokenAttribute } from './color-token';
+import { isAcceptedConditionalRevealedAttributeMarkerAbility } from './revealed-card-mechanics';
 
 export const COLD_MASTER='master.shishigou';
 export const COLD_SOURCE=COLD_MASTER+'.skill.s1';
@@ -26,6 +27,7 @@ export type ColdSpell=NonNullable<ShishigouColdStorageLifecycle['spell']>;
 const PROOF='shishigou-cold-proof:';
 const INTERNAL='shishigou-cold-storage-internal';
 const exact=(v:unknown,keys:string[]):v is Record<string,unknown>=>!!v&&typeof v==='object'&&!Array.isArray(v)&&Object.keys(v).length===keys.length&&keys.every(k=>Object.prototype.hasOwnProperty.call(v,k));
+export type ColdAgilityProof=NonNullable<ShishigouColdStorageLifecycle['agilityProof']>;
 
 /** The native combat clause only: no general hidden-removal route. */
 export function isColdStorageAbility(a:unknown,cardId:string):boolean {
@@ -45,14 +47,16 @@ export function isColdStorageLifecycle(value:unknown):value is ShishigouColdStor
   if(!value||typeof value!=='object')return false;
   const v=value as Record<string,unknown>;
   const keys=['controllerId','sourceCardId','originalOwner','definitionId','storedRound','playedRound','locationId','wasFaceDown','status'];
-  if(v.status==='revealed'||v.status==='consumed')keys.push('revealedRound');
-  if(v.status==='consumed')keys.push('spell');
+  if(v.status==='revealed'||v.status==='consumed')keys.push('revealedRound','revealedAttributes','revealedPrintedAttributes');
+  if(v.status==='consumed'){keys.push('spell');if(v.spell==='agility')keys.push('agilityProof');}
   if(!exact(v,keys)||!['controllerId','sourceCardId','originalOwner','definitionId'].every(k=>typeof v[k]==='string'&&!!v[k])||
     !Number.isSafeInteger(v.storedRound)||Number(v.storedRound)<1||!Number.isSafeInteger(v.playedRound)||Number(v.playedRound)<1||Number(v.playedRound)>Number(v.storedRound)||
     v.locationId!=='magic_workshop'||v.wasFaceDown!==true)return false;
   if(v.status==='hidden')return true;
   return (v.status==='revealed'||v.status==='consumed')&&Number.isSafeInteger(v.revealedRound)&&Number(v.revealedRound)>=Number(v.storedRound)&&
-    (v.status==='revealed'||['strength','agility','magic','special','none'].includes(String(v.spell)));
+    [v.revealedAttributes,v.revealedPrintedAttributes].every(a=>Array.isArray(a)&&a.every(v=>typeof v==='string')&&new Set(a).size===a.length)&&
+    (v.status==='revealed'||['strength','agility','magic','special','none'].includes(String(v.spell)))&&
+    (v.spell!=='agility'||isColdAgilityProof(v.agilityProof));
 }
 function historicalNativeSource(s:GameState,id:string,actor:string):CardInstance|undefined {
   const r=s.abilityRuntime,source=s.cards.find(c=>c.instanceId===id),def=r?.pack.cards[COLD_SOURCE];
@@ -126,7 +130,7 @@ export function validColdStorageForRestore(s:GameState):boolean {
 }
 
 function revealKey(e:SafeEvent):string{return REVEAL_PROOF+JSON.stringify([e.playerId,e.sourceCardId,e.cardInstanceId,e.roundNumber,e.details?.definitionId,e.details?.attributes,e.details?.spells]);}
-function castKey(e:SafeEvent):string{return CAST_PROOF+JSON.stringify([e.playerId,e.sourceCardId,e.cardInstanceId,e.roundNumber,e.details?.spell,e.details?.target]);}
+function castKey(e:SafeEvent,agilityProof?:ColdAgilityProof):string{return CAST_PROOF+JSON.stringify([e.playerId,e.sourceCardId,e.cardInstanceId,e.roundNumber,e.details?.spell,e.details?.target,e.details?.from,e.details?.outcome,agilityProof]);}
 function hasRevealSource(s:GameState,sourceId:string,actor:string):boolean {
   return !!historicalNativeSource(s,sourceId,actor)&&!!s.abilityRuntime?.pack.cards[COLD_SOURCE]?.abilities.some(a=>a.id===COLD_REVEAL&&isColdStorageAbility(a,COLD_SOURCE));
 }
@@ -155,8 +159,11 @@ function spellOptions(e:SafeEvent):ColdSpell[]|undefined {
 export function commitColdReveal(s:GameState,sourceId:string,actor:string,physical:CardInstance,spells:readonly ColdSpell[],attributes:readonly string[]):boolean {
   const r=s.abilityRuntime,cs=r?.cardState[physical.instanceId],l=cs?.shishigouColdStorage;
   if(!r||!cs||!l||!coldRevealCandidates(s,sourceId,actor).some(c=>c===physical)||!validSpellOptions(spells,attributes))return false;
+  const printed=r.pack.cards[physical.definitionId]?.cardFace.attributes;
+  if(!Array.isArray(printed)||!printed.every(a=>typeof a==='string'))return false;
   physical.visibility={scope:'public'};cs.faceDown=false;l.status='revealed';l.revealedRound=s.round.roundNumber;
-  const e:SafeEvent={type:COLD_REVEALED,playerId:actor,sourceCardId:sourceId,abilityId:COLD_REVEAL,cardInstanceId:physical.instanceId,roundNumber:s.round.roundNumber,details:{definitionId:physical.definitionId,attributes:JSON.stringify(attributes),spells:JSON.stringify(spells)}};
+  l.revealedAttributes=[...new Set(attributes)];l.revealedPrintedAttributes=[...new Set(printed as string[])];
+  const e:SafeEvent={type:COLD_REVEALED,playerId:actor,sourceCardId:sourceId,abilityId:COLD_REVEAL,cardInstanceId:physical.instanceId,roundNumber:s.round.roundNumber,details:{definitionId:physical.definitionId,attributes:JSON.stringify(l.revealedAttributes),spells:JSON.stringify(spells)}};
   r.events.push(e);appendProcessedKey(r.processedEvents,revealKey(e));return true;
 }
 /** Already revealed obligations use historical source, not current active source. */
@@ -171,13 +178,68 @@ export function coldRevealSpells(s:GameState,sourceId:string,actor:string,id:str
   const e=doEventsOfType(s.abilityRuntime!.events,COLD_REVEALED).find(e=>e.type===COLD_REVEALED&&e.cardInstanceId===id);
   return e?spellOptions(e):undefined;
 }
-export function commitColdCast(s:GameState,sourceId:string,actor:string,id:string,spell:'magic'|'none'):boolean {
+export function commitColdCast(s:GameState,sourceId:string,actor:string,id:string,spell:'magic'|'none'|'strength'|'agility',movement?:{from:string;to:string},agilityProof?:ColdAgilityProof):boolean {
   const r=s.abilityRuntime,c=currentColdReveal(s,sourceId,actor,id),l=r?.cardState[id]?.shishigouColdStorage;
   const options=coldRevealSpells(s,sourceId,actor,id);
-  if(!r||!c||!l||!options||!(spell==='magic'&&options.includes('magic')||spell==='none'&&options.length===0))return false;
+  if(!r||!c||!l||!options||!(spell==='none'?options.length===0:options.includes(spell)))return false;
+  if(spell==='strength'?(!movement||movement.from===movement.to||s.players.find(p=>p.id===actor)?.locationId!==movement.to):movement!==undefined)return false;
+  if(spell==='agility'?(!agilityProof||!isColdAgilityProof(agilityProof)||!currentAgilityProof(s,actor,agilityProof)):agilityProof!==undefined)return false;
   l.status='consumed';l.spell=spell;
-  const e:SafeEvent={type:COLD_CAST,playerId:actor,sourceCardId:sourceId,abilityId:COLD_REVEAL,cardInstanceId:id,roundNumber:s.round.roundNumber,details:{spell}};
-  r.events.push(e);appendProcessedKey(r.processedEvents,castKey(e));return true;
+  if(agilityProof)l.agilityProof=agilityProof;
+  const e:SafeEvent={type:COLD_CAST,playerId:actor,sourceCardId:sourceId,abilityId:COLD_REVEAL,cardInstanceId:id,roundNumber:s.round.roundNumber,details:{spell,...(movement?{from:movement.from,target:movement.to}:{}),...(agilityProof?{outcome:agilityProof.kind==='played'?'played':'skipped',...(agilityProof.kind==='played'?{target:agilityProof.topInstanceId}:{})}:{})}};
+  r.events.push(e);appendProcessedKey(r.processedEvents,castKey(e,agilityProof));return true;
+}
+function isColdAgilityProof(value:unknown):value is ColdAgilityProof {
+  if(!value||typeof value!=='object')return false;
+  const v=value as Record<string,unknown>;
+  if(v.kind==='empty')return exact(v,['kind']);
+  if(typeof v.topInstanceId!=='string'||!v.topInstanceId||typeof v.definitionId!=='string'||!v.definitionId)return false;
+  if(v.kind==='blocked')return exact(v,['kind','topInstanceId','definitionId','reason'])&&typeof v.reason==='string'&&/^[a-z_]+$/.test(v.reason);
+  return v.kind==='played'&&exact(v,['kind','topInstanceId','definitionId','playedAtSequence','paidMana','wasAttack'])&&Number.isSafeInteger(v.playedAtSequence)&&Number(v.playedAtSequence)>0&&Number.isSafeInteger(v.paidMana)&&Number(v.paidMana)>=0&&typeof v.wasAttack==='boolean';
+}
+function currentAgilityProof(s:GameState,actor:string,proof:ColdAgilityProof):boolean {
+  const r=s.abilityRuntime;if(!r)return false;
+  if(proof.kind==='empty')return !s.cards.some(c=>c.ownerPlayerId===actor&&c.controllerPlayerId===actor&&c.zone==='deck');
+  const c=s.cards.find(c=>c.instanceId===proof.topInstanceId);
+  if(!c||c.definitionId!==proof.definitionId)return false;
+  if(proof.kind==='blocked')return c===s.cards.find(c=>c.ownerPlayerId===actor&&c.controllerPlayerId===actor&&c.zone==='deck');
+  const cs=r.cardState[proof.topInstanceId];
+  return !!cs&&cs.playedRound===s.round.roundNumber&&cs.playedAtSequence===proof.playedAtSequence&&cs.paidManaOnPlay===proof.paidMana&&
+    (!proof.wasAttack||!!r.attackPlayFacts?.some(f=>f.instanceId===c.instanceId&&f.definitionId===c.definitionId&&f.playerId===actor&&f.round===s.round.roundNumber&&!f.faceDown));
+}
+function validColdAgilityCast(s:GameState,e:SafeEvent):boolean {
+  const r=s.abilityRuntime,l=e.cardInstanceId?r?.cardState[e.cardInstanceId]?.shishigouColdStorage:undefined,proof=l?.agilityProof;
+  if(e.details?.spell!=='agility')return proof===undefined;
+  if(!r||!isColdAgilityProof(proof))return false;
+  if(proof.kind==='empty')return e.details.outcome==='skipped';
+  const c=s.cards.find(c=>c.instanceId===proof.topInstanceId);
+  if(!c||c.definitionId!==proof.definitionId||!r.pack.cards[proof.definitionId])return false;
+  if(proof.kind==='blocked')return e.details.outcome==='skipped';
+  if(e.details.outcome!=='played'||e.details.target!==proof.topInstanceId||proof.playedAtSequence>r.sequence)return false;
+  if(e.roundNumber===s.round.roundNumber){
+    const cs=r.cardState[c.instanceId];
+    if(cs?.playedRound===e.roundNumber&&cs.playedAtSequence===proof.playedAtSequence&&cs.paidManaOnPlay!==proof.paidMana)return false;
+    if(proof.wasAttack&&!r.attackPlayFacts?.some(f=>f.instanceId===c.instanceId&&f.definitionId===c.definitionId&&f.playerId===e.playerId&&f.round===e.roundNumber&&!f.faceDown))return false;
+  }
+  return true;
+}
+function validColdCastDetails(value:unknown):value is Record<string,string> {
+  if(!value||typeof value!=='object')return false;
+  const row=value as Record<string,unknown>;
+  if(row.spell==='strength')return exact(row,['spell','from','target'])&&typeof row.from==='string'&&typeof row.target==='string'&&!!row.from&&!!row.target&&row.from!==row.target;
+  if(row.spell==='agility')return row.outcome==='skipped'&&exact(row,['spell','outcome'])||row.outcome==='played'&&exact(row,['spell','outcome','target'])&&typeof row.target==='string'&&!!row.target;
+  return exact(row,['spell'])&&(row.spell==='magic'||row.spell==='none');
+}
+function validFrozenColdAttributes(s:GameState,e:SafeEvent):boolean {
+  const r=s.abilityRuntime,l=e.cardInstanceId?r?.cardState[e.cardInstanceId]?.shishigouColdStorage:undefined;
+  const def=l&&r?.pack.cards[l.definitionId],attrs=def?.cardFace.attributes;
+  if(!l||!def||l.status==='hidden'||!Array.isArray(attrs)||!attrs.every(a=>typeof a==='string')||l.definitionId!==e.details?.definitionId||
+    JSON.stringify(l.revealedAttributes)!==e.details?.attributes||JSON.stringify(l.revealedPrintedAttributes)!==JSON.stringify([...new Set(attrs)]))return false;
+  // An ordinary basic card outside play no longer has its transient transforms.
+  // A genuine authored conditional derived grant may still be historical;
+  // preserve its actual frozen snapshot instead of recomputing it later.
+  if(def.cardType==='basic_attack'&&!def.abilities.some(isAcceptedConditionalRevealedAttributeMarkerAbility)&&JSON.stringify(l.revealedAttributes)!==JSON.stringify(l.revealedPrintedAttributes))return false;
+  return true;
 }
 function validColdRevealHistory(s:GameState):boolean {
   const r=s.abilityRuntime;if(!r)return true;
@@ -190,16 +252,31 @@ function validColdRevealHistory(s:GameState):boolean {
     const l=e.cardInstanceId?r.cardState[e.cardInstanceId]?.shishigouColdStorage:undefined;
     return isColdStorageLifecycle(l)&&l.status!=='hidden'&&!!e.playerId&&!!e.sourceCardId&&l.controllerId===e.playerId&&l.sourceCardId===e.sourceCardId&&l.revealedRound===e.roundNumber&&l.revealedRound!<=s.round.roundNumber&&e.abilityId===COLD_REVEAL&&hasRevealSource(s,e.sourceCardId,e.playerId);
   };
-  if(!revealed.every(e=>matches(e)&&exact(e,['type','playerId','sourceCardId','abilityId','cardInstanceId','roundNumber','details'])&&exact(e.details,['definitionId','attributes','spells'])&&spellOptions(e)!==undefined&&e.details.definitionId===r.cardState[e.cardInstanceId!]!.shishigouColdStorage!.definitionId&&doHasProcessedEvent(r.processedEvents,revealKey(e))))return false;
+  if(!revealed.every(e=>matches(e)&&exact(e,['type','playerId','sourceCardId','abilityId','cardInstanceId','roundNumber','details'])&&exact(e.details,['definitionId','attributes','spells'])&&spellOptions(e)!==undefined&&validFrozenColdAttributes(s,e)&&doHasProcessedEvent(r.processedEvents,revealKey(e))))return false;
   if(!casts.every(e=>matches(e)&&r.cardState[e.cardInstanceId!]!.shishigouColdStorage!.status==='consumed'&&exact(e,['type','playerId','sourceCardId','abilityId','cardInstanceId','roundNumber','details'])&&
-    exact(e.details,['spell'])&&(e.details.spell==='magic'||e.details.spell==='none')&&
-    revealed.some(a=>a.cardInstanceId===e.cardInstanceId&&(e.details!.spell==='none'?spellOptions(a)?.length===0:spellOptions(a)?.includes(e.details!.spell as ColdSpell)))&&e.details.spell===r.cardState[e.cardInstanceId!]!.shishigouColdStorage!.spell&&doHasProcessedEvent(r.processedEvents,castKey(e))))return false;
+    validColdCastDetails(e.details)&&
+    revealed.some(a=>a.cardInstanceId===e.cardInstanceId&&(e.details!.spell==='none'?spellOptions(a)?.length===0:spellOptions(a)?.includes(e.details!.spell as ColdSpell)))&&e.details.spell===r.cardState[e.cardInstanceId!]!.shishigouColdStorage!.spell&&validColdAgilityCast(s,e)&&doHasProcessedEvent(r.processedEvents,castKey(e,r.cardState[e.cardInstanceId!]!.shishigouColdStorage!.agilityProof))))return false;
   // A receipt must follow actual storage, then exactly one public reveal, then cast.
   const progression=new Map<string,number>();
-  for(const e of doEventsOfTypesInOrder(r.events,[COLD_RECEIPT,COLD_REVEALED,COLD_CAST])) {
+  const pendingReveals=new Map<string,string>(),moves=new Map<string,SafeEvent>();
+  for(const e of doEventsOfTypesInOrder(r.events,[COLD_RECEIPT,COLD_REVEALED,COLD_CAST,'ability_player_moved'])) {
+    const actorSource=JSON.stringify([e.playerId,e.sourceCardId]);
+    if(e.type==='ability_player_moved'){
+      if(e.abilityId!==COLD_REVEAL)continue;
+      const id=pendingReveals.get(actorSource);
+      if(!id||moves.has(id))return false;
+      moves.set(id,e);continue;
+    }
     if(!e.cardInstanceId)return false;
     const expected=e.type===COLD_RECEIPT?0:e.type===COLD_REVEALED?1:2;
     if((progression.get(e.cardInstanceId)??0)!==expected)return false;
+    if(e.type===COLD_REVEALED){if(pendingReveals.has(actorSource))return false;pendingReveals.set(actorSource,e.cardInstanceId);}
+    if(e.type===COLD_CAST){
+      if(pendingReveals.get(actorSource)!==e.cardInstanceId)return false;
+      const movement=moves.get(e.cardInstanceId);
+      if(e.details?.spell==='strength'?(!movement||movement.details?.fromLocationId!==e.details.from||movement.details?.locationId!==e.details.target||!s.map.locations.some(l=>l.id===e.details?.target)):movement!==undefined)return false;
+      pendingReveals.delete(actorSource);moves.delete(e.cardInstanceId);
+    }
     progression.set(e.cardInstanceId,expected+1);
   }
   // During a live round, the committed magic spell and actual exact terrain
@@ -208,6 +285,13 @@ function validColdRevealHistory(s:GameState):boolean {
   const raw=(s as {modeState?:{terrainMultipliers?:unknown}}).modeState?.terrainMultipliers;
   const allWrites=(Array.isArray(raw)?raw:[]).filter(e=>!!e&&typeof e==='object'&&e.abilityId===COLD_REVEAL);
   if(!allWrites.every(e=>exact(e,['playerId','multiplier','sourceCardId','abilityId','duration','expiresAtRound'])&&e.multiplier===2&&e.duration==='this_round'&&Number.isSafeInteger(e.expiresAtRound)&&casts.some(c=>c.details?.spell==='magic'&&c.playerId===e.playerId&&c.sourceCardId===e.sourceCardId&&Number(c.roundNumber)+1===e.expiresAtRound)))return false;
+  const baseRaw=(s as {modeState?:{terrainBonuses?:unknown}}).modeState?.terrainBonuses;
+  const strengthWrites=(Array.isArray(baseRaw)?baseRaw:[]).filter(e=>!!e&&typeof e==='object'&&e.abilityId===COLD_REVEAL);
+  const strength=casts.filter(e=>e.details?.spell==='strength');
+  if(!strengthWrites.every(e=>exact(e,['playerId','bonus','layer','locationId','sourceCardId','abilityId','duration','expiresAtRound'])&&e.bonus===2&&e.layer==='base'&&e.duration==='this_round'&&Number.isSafeInteger(e.expiresAtRound)&&strength.some(c=>c.playerId===e.playerId&&c.sourceCardId===e.sourceCardId&&c.details?.target===e.locationId&&Number(c.roundNumber)+1===e.expiresAtRound)))return false;
+  const expectedStrength=strength.filter(e=>e.roundNumber===s.round.roundNumber).map(e=>JSON.stringify([e.playerId,e.sourceCardId,e.details?.target])).sort();
+  const currentStrength=strengthWrites.filter(e=>e.expiresAtRound===s.round.roundNumber+1).map(e=>JSON.stringify([e.playerId,e.sourceCardId,e.locationId])).sort();
+  if(JSON.stringify(expectedStrength)!==JSON.stringify(currentStrength))return false;
   const writes=allWrites.filter(e=>e.expiresAtRound===s.round.roundNumber+1);
   const expectedWrites=magic.map(e=>JSON.stringify([e.playerId,e.sourceCardId])).sort();
   if(JSON.stringify(writes.map(e=>JSON.stringify([e.playerId,e.sourceCardId])).sort())!==JSON.stringify(expectedWrites))return false;

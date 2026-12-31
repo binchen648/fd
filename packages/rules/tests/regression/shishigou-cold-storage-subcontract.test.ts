@@ -135,7 +135,7 @@ it('trusted magic subcontract reveals the actual stored card once and doubles on
  expect(s).toEqual(before);
  // Trusted internal effect transaction exercises the real source and public receipt.
  resolveEffect(s,ctx,{type:COLD_REVEAL_EFFECT});
- expect(s.abilityRuntime!.cardState[secret]!.shishigouColdStorage).toMatchObject({status:'consumed',revealedRound:2,spell:'magic'});
+ expect(s.abilityRuntime!.cardState[secret]!.shishigouColdStorage).toMatchObject({status:'consumed',revealedRound:2,spell:'magic',revealedAttributes:['魔术'],revealedPrintedAttributes:['魔术']});
  expect(s.cards.find(c=>c.instanceId===secret)?.visibility.scope).toBe('public');
  expect(s.abilityRuntime!.events.filter(e=>e.type===COLD_REVEALED)).toHaveLength(1);
  expect(s.abilityRuntime!.events.filter(e=>e.type===COLD_CAST)).toHaveLength(1);
@@ -151,6 +151,12 @@ it('trusted magic subcontract reveals the actual stored card once and doubles on
  const missing=structuredClone(s);missing.abilityRuntime!.events=missing.abilityRuntime!.events.filter(e=>e.type!==COLD_CAST);
  expect(validColdStorageForRestore(missing)).toBe(false);
  const missingTerrain=structuredClone(s);(missingTerrain.modeState as {terrainMultipliers?:unknown[]}).terrainMultipliers=[];
+ const coordinated=structuredClone(s),rt=coordinated.abilityRuntime!,e=rt.events.find(e=>e.type===COLD_REVEALED)!;
+ e.details!.attributes=JSON.stringify(['魔术','宝具']);
+ rt.processedEvents=rt.processedEvents.map(k=>k.startsWith('shishigou-reveal-proof:')?'shishigou-reveal-proof:'+JSON.stringify([e.playerId,e.sourceCardId,e.cardInstanceId,e.roundNumber,e.details?.definitionId,e.details?.attributes,e.details?.spells]):k);
+ expect(validColdStorageForRestore(coordinated)).toBe(false);
+ rt.cardState[secret]!.shishigouColdStorage!.revealedAttributes=['魔术','宝具'];
+ expect(validColdStorageForRestore(coordinated)).toBe(false);
  expect(validColdStorageForRestore(missingTerrain)).toBe(false);
 });
 
@@ -173,4 +179,74 @@ it('owner-confirmed pure noble-phantasm reveal is consumed once with no spell',(
  expect(validColdStorageForRestore(s)).toBe(true);
  const committed=structuredClone(s);expect(()=>resolveEffect(s,ctx,{type:COLD_REVEAL_EFFECT})).toThrow();expect(s).toEqual(committed);
  const bad=structuredClone(s);bad.abilityRuntime!.events.find(e=>e.type===COLD_REVEALED)!.details!.spells='["magic"]';expect(validColdStorageForRestore(bad)).toBe(false);
+});
+
+it('trusted strength reveal opens a canonical real battlefield movement and grants +2 only after the move',()=>{
+ const m=setup(),s=m.state;
+ const action=m.getPlayerView('p1').legalActions.find(a=>a.type==='activate_ability'&&a.abilityId===COLD_STORE)!;
+ expect(m.dispatchPlayerAction('p1',action).ok).toBe(true);
+ const p=s.abilityRuntime!.pendingDecision!;
+ expect(m.dispatchPlayerAction('p1',{type:'choose_target',decisionId:p.id,selectedIds:[p.candidates[0]!]}).ok).toBe(true);
+ advanceAbilityPhase(s,'action',2);s.round.roundNumber=2;s.round.prioritySeat=1;s.players[0]!.locationId='miyama_town';
+ const ctx={controllerId:'p1',sourceCardId:sourceId,abilityId:COLD_REVEAL,variables:{},selections:{coldStorageRevealSlot:['shishigou-cold-slot:1']}};
+ resolveEffect(s,ctx,{type:COLD_REVEAL_EFFECT});
+ expect(s.abilityRuntime!.cardState[secret]!.shishigouColdStorage).toMatchObject({status:'revealed',revealedRound:2,revealedAttributes:['力量']});
+ expect(s.abilityRuntime!.events.filter(e=>e.type===COLD_CAST)).toHaveLength(0);
+ const d=s.abilityRuntime!.pendingDecision!;
+ expect(d.candidates).toContain('shinto');expect(d.candidates).not.toContain('magic_workshop');expect(d.candidates).not.toContain('recon');
+ expect(isCanonicalGenericPendingDecisionForRestore(s,d)).toBe(true);
+ expect(validColdStorageForRestore(s)).toBe(true);
+ const forged=structuredClone(d);forged.candidates.push('recon');expect(isCanonicalGenericPendingDecisionForRestore(s,forged)).toBe(false);
+ const restored=restoreMatchSession(JSON.parse(JSON.stringify(m.serializeSession())),auth);
+ expect(restored.state.abilityRuntime!.pendingDecision).toEqual(d);
+ const pre=structuredClone(s),bad=m.dispatchPlayerAction('p1',{type:'choose_target',decisionId:d.id,selectedIds:['magic_workshop']});expect(bad.ok).toBe(false);expect(s).toEqual(pre);
+ const valid=m.dispatchPlayerAction('p1',{type:'choose_target',decisionId:d.id,selectedIds:['shinto']});expect(valid.ok,JSON.stringify(valid.rejection)).toBe(true);
+ expect(s.players[0]!.locationId).toBe('shinto');expect(ownedTerrainBase(s,'p1','shinto')).toBe(0);
+ expect(terrainBonusAt(s,'shinto','p1',0)).toBe(2);
+ expect(s.abilityRuntime!.events).toContainEqual(expect.objectContaining({type:'ability_player_moved',playerId:'p1',sourceCardId:sourceId,abilityId:COLD_REVEAL,details:{fromLocationId:'miyama_town',locationId:'shinto'}}));
+ expect(s.abilityRuntime!.cardState[secret]!.shishigouColdStorage).toMatchObject({status:'consumed',spell:'strength'});
+ expect(validColdStorageForRestore(s)).toBe(true);
+ const noMove=structuredClone(s);noMove.abilityRuntime!.events=noMove.abilityRuntime!.events.filter(e=>e.type!=='ability_player_moved'||e.abilityId!==COLD_REVEAL);expect(validColdStorageForRestore(noMove)).toBe(false);
+ const noTerrain=structuredClone(s);(noTerrain.modeState as {terrainBonuses?:unknown[]}).terrainBonuses=[];expect(validColdStorageForRestore(noTerrain)).toBe(false);
+ const after=restoreMatchSession(JSON.parse(JSON.stringify(m.serializeSession())),auth);expect(terrainBonusAt(after.state,'shinto','p1',0)).toBe(2);
+});
+
+function agilityFixture(mode:'paid'|'empty'|'unaffordable'|'forbidden') {
+ const m=setup(false,'card.cardq1'),s=m.state;
+ const action=m.getPlayerView('p1').legalActions.find(a=>a.type==='activate_ability'&&a.abilityId===COLD_STORE)!;
+ expect(m.dispatchPlayerAction('p1',action).ok).toBe(true);
+ const d=s.abilityRuntime!.pendingDecision!;
+ expect(m.dispatchPlayerAction('p1',{type:'choose_target',decisionId:d.id,selectedIds:[d.candidates[0]!]}).ok).toBe(true);
+ advanceAbilityPhase(s,'action',2);s.round.roundNumber=2;s.round.prioritySeat=1;s.players[0]!.locationId='miyama_town';s.players[0]!.mana=mode==='unaffordable'?0:12;
+ if(mode==='empty')for(const c of s.cards)if(c.ownerPlayerId==='p1'&&c.controllerPlayerId==='p1'&&c.zone==='deck')c.zone='discard';
+ const def=mode==='forbidden'?'basic.luck':'card.cardb4';
+ const top=mode==='empty'?undefined:s.cards.find(c=>c.ownerPlayerId==='p1'&&c.controllerPlayerId==='p1'&&c.definitionId===def&&c.zone==='deck');
+ if(mode!=='empty'){expect(top).toBeDefined();s.cards=[top!,...s.cards.filter(c=>c!==top)];}
+ if(mode==='forbidden'){
+   s.locationConfig.enabledLocationIds.push('moon_holy_grail');s.players[0]!.locationId='moon_holy_grail';
+   s.eventPlacements=[{locationId:'moon_holy_grail',eventCardId:'event.moon_holy_grail.intimidation',ruleInstanceId:'fixture-cold-agility-forbid',visibility:{scope:'public'},victoryPoints:1}];
+ }
+ return {m,s,top,ctx:{controllerId:'p1',sourceCardId:sourceId,abilityId:COLD_REVEAL,variables:{},selections:{coldStorageRevealSlot:['shishigou-cold-slot:1']}}};
+}
+
+it.each(['paid','empty','unaffordable','forbidden'] as const)('trusted agility %s: real top play pays actual cost or skips without returning the cold reveal',mode=>{
+ const {m,s,top,ctx}=agilityFixture(mode),mana=s.players[0]!.mana;
+ const cost=mode==='paid'?rules.cardManaCost(s,top!.instanceId):0;
+ if(mode==='paid')expect(cost).toBeGreaterThan(0);
+ resolveEffect(s,ctx,{type:COLD_REVEAL_EFFECT});
+ const lifecycle=s.abilityRuntime!.cardState[secret]!.shishigouColdStorage!;
+ expect(lifecycle).toMatchObject({status:'consumed',spell:'agility'});
+ expect(s.cards.find(c=>c.instanceId===secret)?.visibility.scope).toBe('public');
+ const cast=s.abilityRuntime!.events.find(e=>e.type===COLD_CAST)!;
+ if(mode==='paid'){
+   expect(s.players[0]!.mana).toBe(mana-cost);expect(s.cards.find(c=>c.instanceId===top!.instanceId)?.zone).toBe('attack_area');
+   expect(lifecycle.agilityProof).toMatchObject({kind:'played',topInstanceId:top!.instanceId,paidMana:cost});expect(cast.details).toEqual({spell:'agility',outcome:'played',target:top!.instanceId});
+ }else{
+   expect(s.players[0]!.mana).toBe(mana);expect(cast.details).toEqual({spell:'agility',outcome:'skipped'});
+   if(top){expect(s.cards.find(c=>c.instanceId===top.instanceId)?.zone).toBe('deck');expect(lifecycle.agilityProof).toMatchObject({kind:'blocked',topInstanceId:top.instanceId,reason:mode==='forbidden'?'play_forbidden':'insufficient_mana'});for(const viewer of ['p1','p2','spectator:cold'])expect(m.getPlayerView(viewer).cards.some(c=>c.instanceId===top.instanceId)).toBe(false);}
+   else expect(lifecycle.agilityProof).toEqual({kind:'empty'});
+ }
+ expect(validColdStorageForRestore(s)).toBe(true);
+ const before=structuredClone(s);expect(()=>resolveEffect(s,ctx,{type:COLD_REVEAL_EFFECT})).toThrow();expect(s).toEqual(before);
+ if(mode==='paid'){const restored=restoreMatchSession(JSON.parse(JSON.stringify(m.serializeSession())),auth);expect(restored.state.abilityRuntime!.cardState[secret]!.shishigouColdStorage?.agilityProof).toEqual(lifecycle.agilityProof);}
 });

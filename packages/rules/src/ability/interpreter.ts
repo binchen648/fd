@@ -1,4 +1,4 @@
-import {COLD_STORE,COLD_EFFECT,COLD_TARGET,COLD_RECEIPT,COLD_REVEAL,COLD_REVEAL_EFFECT,isColdStorageAbility,coldStorageCandidates,captureColdStorageLifecycle,recordColdStorage,validColdStorageForRestore,coldRevealCandidates,coldSpellOptions,commitColdReveal,commitColdCast} from './shishigou-cold-storage';
+import {COLD_STORE,COLD_EFFECT,COLD_TARGET,COLD_RECEIPT,COLD_REVEAL,COLD_REVEAL_EFFECT,COLD_DESTINATION,isColdStorageAbility,coldStorageCandidates,captureColdStorageLifecycle,recordColdStorage,validColdStorageForRestore,coldRevealCandidates,coldSpellOptions,commitColdReveal,commitColdCast,currentColdReveal,coldRevealSpells,type ColdAgilityProof} from './shishigou-cold-storage';
 import { hasCurrentAlteraOrbitalEntry, hasHistoricalAlteraOrbitalEntry, qualifiesAsBattleAttack, readAlteraPlacementAnchor, planAlteraTearRelocation, commitAlteraTearRelocation, validAlteraRelocationHistory } from './battle-attack-eligibility';
 import { isNonRecursivePrintedAttackPower } from './printed-attack-rank';
 import { KIREI_EXECUTOR_CONDITION, KIREI_SUPERVISOR_CONDITION, KIREI_RECON_EFFECT, KIREI_ASCENSION, KIREI_BASIC_POWER, KIREI_ASCENSION_SUPERVISOR, KIREI_ASCENSION_EXECUTOR, KIREI_ASCENSION_DEFEAT_EFFECT, KIREI_DEFEAT_COMMITTED, isHistoricalKireiAscension, isKireiExecutorImmunity, isKireiSupervisorDefeat, isKireiBasicPower, kireiRole, nativeKireiRoleCondition, recordKireiClassIntel, knownKireiClassByPlayer, KIREI_INTEL_RECEIPT } from './kirei-role';
@@ -15620,9 +15620,22 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
       if(!chosen)reject('illegal_target','Cold storage reveal slot no longer exists');
       const attributes=getEffectiveCardAttributes(s,chosen.instanceId);
       const spells=coldSpellOptions(attributes),none=spells.length===0&&attributes.some(a=>sameColorTokenAttribute(a,'宝具'));
-      if(!none&&(spells.length!==1||spells[0]!=='magic'))reject('unsupported','Only the confirmed magic and no-match subcontracts are available');
+      const strength=spells.length===1&&spells[0]==='strength',agility=spells.length===1&&spells[0]==='agility';
+      if(!none&&!strength&&!agility&&(spells.length!==1||spells[0]!=='magic'))reject('unsupported','Only the confirmed local subcontracts are available');
+      if(strength&&!coldStrengthLocations(s,ctx).length)reject('no_legal_target','No legal strength movement in this local subcontract');
       if(!commitColdReveal(s,ctx.sourceCardId,ctx.controllerId,chosen,spells,attributes))reject('invalid_source','Cold storage reveal failed');
       recordCardExposure(s,chosen.instanceId,'public',[],true);
+      if(strength){
+        const d=makeColdStrengthDecision(s,ctx.sourceCardId,ctx.controllerId,chosen.instanceId,nextId(s,'shishigou-strength'));
+        if(!d)reject('illegal_target','Cold strength movement requires a current legal battlefield');
+        r.pendingDecision=d;
+        return;
+      }
+      if(agility){
+        const proof=resolveColdAgility(s,ctx,chosen.instanceId);
+        if(!commitColdCast(s,ctx.sourceCardId,ctx.controllerId,chosen.instanceId,'agility',undefined,proof))reject('resolution_failed','Cold agility cast did not commit');
+        return;
+      }
       if(!none)installCreatedPowerModifier(s,ctx,{type:'create_modifier',modifier:{type:'terrain_multiplier',amount:2,duration:'this_round',scope:{subject:'controller'}}});
       if(!commitColdCast(s,ctx.sourceCardId,ctx.controllerId,chosen.instanceId,none?'none':'magic'))reject('resolution_failed','Cold storage spell commitment failed');
       return;
@@ -17994,6 +18007,55 @@ function openFujinoInjuryDraw(s: GameState, ctx: EffectContext): void {
 }
 
 
+const coldStrengthTarget=():RuleNode=>({id:COLD_DESTINATION,type:'location',count:{min:1,max:1},constraints:[{type:'any_enabled_location'},{type:'location_kind',locationKind:'battlefield'}],visibility:'private_to_controller'});
+function resolveColdAgility(s:GameState,ctx:EffectContext,revealedId:string):ColdAgilityProof {
+  if(!currentColdReveal(s,ctx.sourceCardId,ctx.controllerId,revealedId)||!coldRevealSpells(s,ctx.sourceCardId,ctx.controllerId,revealedId)?.includes('agility'))reject('invalid_source','Agility requires a committed public reveal');
+  const actor=ctx.controllerId,top=s.cards.find(c=>c.ownerPlayerId===actor&&c.controllerPlayerId===actor&&c.zone==='deck');
+  // The owner expressly ruled that an actually empty / illegal / unaffordable
+  // top play is skipped, while the already public cold entity remains consumed.
+  if(!top)return {kind:'empty'};
+  const blocked=(reason:string):ColdAgilityProof=>({kind:'blocked',topInstanceId:top.instanceId,definitionId:top.definitionId,reason});
+  const failure=playFailure(s,actor,top.instanceId,false,true,true,true,false,false,false,['deck']);
+  if(failure)return blocked(failure);
+  const wasAttack=cardPlayClassification(s,top.instanceId).playKind==='attack',choices:BabylonPlay[]=[{type:'play_card',cardInstanceId:top.instanceId}];
+  const preview=cloneGameStateSharingPack(s);
+  try {playBatch(preview,actor,choices,'effect',false,false,['deck']);}
+  catch(error){
+    if(error instanceof RuleRejection&&['insufficient_mana','insufficient_command_seals','play_requirement','append_only','play_forbidden','activation_only','face_up_card_play_limit_reached','attack_play_limit_reached','illegal_regular_batch','defeated_cannot_play','restricted_to_drawn_cards','sole_play_this_round_active','controller_off_board'].includes(error.code))return blocked(error.code);
+    throw error;
+  }
+  const before=runtime(s).sequence;
+  playBatch(s,actor,choices,'effect',false,false,['deck']);
+  const cs=runtime(s).cardState[top.instanceId];
+  if(!cs||cs.playedRound!==s.round.roundNumber||!Number.isSafeInteger(cs.playedAtSequence)||cs.playedAtSequence!<=before||!Number.isSafeInteger(cs.paidManaOnPlay)||cs.paidManaOnPlay!<0)reject('resolution_failed','Paid top play did not produce its actual entry and payment');
+  return {kind:'played',topInstanceId:top.instanceId,definitionId:top.definitionId,playedAtSequence:cs.playedAtSequence!,paidMana:cs.paidManaOnPlay!,wasAttack};
+}
+function coldStrengthLocations(s:GameState,ctx:EffectContext):string[] {
+  const id=ctx.controllerId,p=s.players.find(p=>p.id===id&&p.status==='active');
+  if(!p||runtime(s).preventEffects||movementLockedByPersistentRule(s,id)||rulerSealMovementLocked(s,id)||goredolfOwnTurnMovementLocked(s,id))return [];
+  return candidates(s,ctx,coldStrengthTarget()).filter(location=>quoteAmakusaVoluntaryEntry(s,id,location,id)?.affordable!==false);
+}
+function makeColdStrengthDecision(s:GameState,sourceId:string,actor:string,revealedId:string,id:string):PendingDecision|undefined {
+  if(!/^shishigou-strength-[1-9][0-9]*$/.test(id)||!currentColdReveal(s,sourceId,actor,revealedId)||!coldRevealSpells(s,sourceId,actor,revealedId)?.includes('strength'))return;
+  const ctx:EffectContext={sourceCardId:sourceId,abilityId:COLD_REVEAL,controllerId:actor,variables:{},selections:{coldStorageRevealedId:[revealedId],coldStorageSpell:['strength']}};
+  const locations=coldStrengthLocations(s,ctx);
+  if(!locations.length)return;
+  return {id,controllerId:actor,context:ctx,remainingEffects:[],min:1,max:1,candidates:locations,target:coldStrengthTarget()};
+}
+function finishColdStrengthDecision(s:GameState,d:PendingDecision,selected:string[]):void {
+  const ctx=d.context,revealedId=ctx.selections.coldStorageRevealedId?.[0];
+  const expected=revealedId&&makeColdStrengthDecision(s,ctx.sourceCardId,d.controllerId,revealedId,d.id);
+  if(!expected||!exactRestoreValue(expected,d)||selected.length!==1||!d.candidates.includes(selected[0]!))reject('illegal_target','Choose the current permitted battlefield for the established spell');
+  const actor=d.controllerId,p=player(s,actor),from=p.locationId,to=selected[0]!;
+  if(!from||from===to)reject('illegal_target','Cold strength requires actual movement');
+  const r=runtime(s),start=r.events.length;
+  delete r.pendingDecision;
+  resolveEffectMutable(s,{...ctx,selections:{...ctx.selections,[COLD_DESTINATION]:[to]}},{type:'move_player',player:'controller',to:COLD_DESTINATION});
+  const moves=r.events.slice(start).filter(e=>e.type==='ability_player_moved'&&e.playerId===actor&&e.sourceCardId===ctx.sourceCardId&&e.abilityId===COLD_REVEAL&&e.details?.fromLocationId===from&&e.details?.locationId===to);
+  if(moves.length!==1||player(s,actor).locationId!==to)reject('resolution_failed','Cold strength movement did not commit');
+  terrainBonusWriteRows(s).push({playerId:actor,bonus:2,layer:'base',locationId:to,sourceCardId:ctx.sourceCardId,abilityId:COLD_REVEAL,duration:'this_round',expiresAtRound:s.round.roundNumber+1});
+  if(!commitColdCast(s,ctx.sourceCardId,actor,revealedId!,'strength',{from,to}))reject('resolution_failed','Cold strength cast did not commit');
+}
 function coldStorageTargets(s:GameState,sourceId:string,actor:string):CardInstance[] {
   return coldStorageCandidates(s,sourceId,actor,c=>cardPlayClassification(s,c.instanceId).playKind==='attack');
 }
@@ -18059,6 +18121,11 @@ function finishSakuraCorrosion(s:GameState,d:PendingDecision,selected:string[]):
 }
 
 export function isCanonicalGenericPendingDecisionForRestore(s: GameState, decision: PendingDecision): boolean {
+  if(decision.context.abilityId===COLD_REVEAL||decision.target.id===COLD_DESTINATION){
+    const id=decision.context.selections.coldStorageRevealedId?.[0];
+    const expected=id&&makeColdStrengthDecision(s,decision.context.sourceCardId,decision.controllerId,id,decision.id);
+    return !!expected&&exactRestoreValue(expected,decision);
+  }
   if(decision.target.id===COLD_TARGET||decision.context.abilityId===COLD_STORE){const d=makeColdStorageDecision(s,decision.controllerId,decision.context.sourceCardId,decision.id);return !!d&&exactRestoreValue(d,decision);}
   if(isTokiomiBurnRemovalDecision(decision))return exactRestoreValue(decision,expectedTokiomiBurnDecision(s,decision));
   if(isPublicToolDecision(decision))return exactRestoreValue(decision,expectedPublicToolDecision(s,decision.id));
@@ -28543,6 +28610,7 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
         break;
       }
       if(d.target.id===COLD_TARGET){finishColdStorage(s,d,selected);break;}
+      if(d.target.id===COLD_DESTINATION){finishColdStrengthDecision(s,d,selected);break;}
       if(d.target.id===SAKURA_CORROSION_CHOICE){
         finishSakuraCorrosion(s,d,selected);
         break;

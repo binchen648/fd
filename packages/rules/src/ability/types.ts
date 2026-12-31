@@ -557,7 +557,13 @@ export interface ShishigouColdStorageLifecycle {
   wasFaceDown: true;
   status: 'hidden' | 'revealed' | 'consumed';
   revealedRound?: number;
+  revealedAttributes?: string[];
+  revealedPrintedAttributes?: string[];
   spell?: 'strength' | 'agility' | 'magic' | 'special' | 'none';
+  agilityProof?:
+    {kind:'empty'}|
+    {kind:'blocked';topInstanceId:string;definitionId:string;reason:string}|
+    {kind:'played';topInstanceId:string;definitionId:string;playedAtSequence:number;paidMana:number;wasAttack:boolean};
 }
 export interface CardRuntimeState {
   shishigouColdStorage?: ShishigouColdStorageLifecycle;
