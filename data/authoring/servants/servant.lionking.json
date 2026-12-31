@@ -1,0 +1,382 @@
+{
+  "schemaVersion": "fd-card-authoring-v1",
+  "archiveType": "servant_skill_card_archive",
+  "id": "servant.lionking",
+  "name": "伦戈米尼亚德",
+  "class": "Lancer",
+  "sourcePolicy": {
+    "priority": [
+      "original_card_image",
+      "chm_association",
+      "final_rules",
+      "ocr_draft"
+    ]
+  },
+  "publicInformation": {
+    "htmPath": "chm-extract/伦戈米尼亚德.htm",
+    "overviewImage": "apps/client/public/assets/fd/real/production-servants/servant.lionking.png"
+  },
+  "cards": [
+    {
+      "id": "servant.lionking.skill.sc-lionking-1",
+      "aliases": [
+        "sc_lionking_1"
+      ],
+      "legacyId": "sc_lionking_1",
+      "name": "神圣圆桌领域",
+      "cardType": "servant_skill",
+      "owner": {
+        "type": "servant",
+        "id": "servant.lionking"
+      },
+      "printedText": "被动：战力结算时，你的【幸运】视为拥有所有属性且它们的威力不能被减少。\n止境的加护-被动/前哨阶段：获得1点魔力和+3合计威力，本回合你无法获得战果。",
+      "cardFace": {
+        "typeLabel": "被动",
+        "attributes": []
+      },
+      "playTiming": {
+        "mode": "ability_only"
+      },
+      "abilities": [
+        {
+          "id": "sc-lionking-1.round-table-luck",
+          "kind": "passive",
+          "printedClause": "被动：战力结算时，你的【幸运】视为拥有所有属性且它们的威力不能被减少。",
+          "activation": {
+            "trigger": "while_active"
+          },
+          "conditions": [],
+          "targets": [],
+          "cost": [],
+          "effects": [],
+          "ruleModifiers": [
+            {
+              "id": "lionking_luck_all_attributes_and_unreducible",
+              "type": "combat_power_modifier",
+              "rule": "lionking.luck_all_attributes_and_unreducible",
+              "operation": "set",
+              "value": true,
+              "scope": {
+                "controller": "controller"
+              }
+            }
+          ],
+          "creates": [],
+          "lifecycle": {
+            "duration": "while_active"
+          },
+          "responseWindow": {},
+          "limit": {},
+          "visibility": {},
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        },
+        {
+          "id": "sc-lionking-1.blessing-of-world-end",
+          "kind": "phase_action",
+          "printedClause": "止境的加护-被动/前哨阶段：获得1点魔力和+3合计威力，本回合你无法获得战果。",
+          "sourceEligibility": {
+            "kind": "native_skill_or_active"
+          },
+          "activation": {
+            "phase": "advance",
+            "opens": "controller_action_window"
+          },
+          "conditions": [],
+          "targets": [],
+          "cost": [],
+          "effects": [
+            {
+              "type": "lionking_blessing_of_world_end"
+            }
+          ],
+          "ruleModifiers": [],
+          "creates": [],
+          "lifecycle": {},
+          "responseWindow": {},
+          "limit": {
+            "type": "per_round",
+            "uses": 1,
+            "scope": "this_card"
+          },
+          "visibility": {},
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        }
+      ],
+      "source": {
+        "htmPath": "chm-extract/伦戈米尼亚德.htm",
+        "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.lionking.skill.sc-lionking-1.png",
+        "reviewedAgainstImage": true
+      }
+    },
+    {
+      "id": "servant.lionking.skill.sc-lionking-2",
+      "aliases": [
+        "sc_lionking_2"
+      ],
+      "legacyId": "sc_lionking_2",
+      "name": "东·斯塔利恩",
+      "cardType": "servant_skill",
+      "owner": {
+        "type": "servant",
+        "id": "servant.lionking"
+      },
+      "printedText": "你可以改为花费2点战果来打出此牌。\n战斗续行-行动阶段：移动至一处战场。\n骑乘-行动阶段：从手牌中追加打出至多3张基本威力3及以下的牌。",
+      "cardFace": {
+        "typeLabel": "特殊",
+        "attributes": [
+          "特殊"
+        ],
+        "cost": 4,
+        "basePower": 1
+      },
+      "playTiming": {
+        "phase": "action",
+        "window": "controller_play_card_window"
+      },
+      "playRequirements": [
+        {
+          "type": "skill_zone_mana_at_least",
+          "value": 8
+        }
+      ],
+      "abilities": [
+        {
+          "id": "sc-lionking-2.battle-continuation",
+          "kind": "phase_action",
+          "printedClause": "战斗续行-行动阶段：移动至一处战场。",
+          "activation": {
+            "phase": "action",
+            "opens": "controller_action_window",
+            "requiresSourceState": "active"
+          },
+          "conditions": [],
+          "targets": [
+            {
+              "id": "battlefield_dest",
+              "type": "location",
+              "constraints": [
+                {
+                  "type": "any_enabled_location"
+                },
+                {
+                  "type": "location_kind",
+                  "locationKind": "battlefield"
+                }
+              ],
+              "count": {
+                "min": 1,
+                "max": 1
+              }
+            }
+          ],
+          "cost": [],
+          "effects": [
+            {
+              "type": "move_player",
+              "player": "controller",
+              "to": "battlefield_dest"
+            }
+          ],
+          "ruleModifiers": [],
+          "creates": [],
+          "lifecycle": {},
+          "responseWindow": {},
+          "limit": {
+            "type": "per_round",
+            "uses": 1,
+            "scope": "this_card"
+          },
+          "visibility": {},
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        },
+        {
+          "id": "sc-lionking-2.riding",
+          "kind": "phase_action",
+          "printedClause": "骑乘-行动阶段：从手牌中追加打出至多3张基本威力3及以下的牌。",
+          "activation": {
+            "phase": "action",
+            "opens": "controller_action_window",
+            "requiresSourceState": "active"
+          },
+          "conditions": [],
+          "targets": [
+            {
+              "id": "riding_cards",
+              "type": "card_instance",
+              "scope": {
+                "zone": "hand",
+                "controller": "self"
+              },
+              "constraints": [
+                {
+                  "type": "base_power_at_most",
+                  "value": 3
+                }
+              ],
+              "count": {
+                "min": 0,
+                "max": 3
+              },
+              "visibility": "private_to_controller"
+            }
+          ],
+          "cost": [],
+          "effects": [
+            {
+              "type": "play_selected_cards",
+              "target": "riding_cards"
+            }
+          ],
+          "ruleModifiers": [],
+          "creates": [],
+          "lifecycle": {},
+          "responseWindow": {},
+          "limit": {},
+          "visibility": {},
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        }
+      ],
+      "source": {
+        "htmPath": "chm-extract/伦戈米尼亚德.htm",
+        "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.lionking.skill.sc-lionking-2.png",
+        "reviewedAgainstImage": true
+      }
+    },
+    {
+      "id": "servant.lionking.skill.sc-lionking-3",
+      "aliases": [
+        "sc_lionking_3"
+      ],
+      "legacyId": "sc_lionking_3",
+      "name": "闪耀于终焉之枪",
+      "cardType": "servant_skill",
+      "owner": {
+        "type": "servant",
+        "id": "servant.lionking"
+      },
+      "printedText": "【真名解放】\n若你获得胜利，将你所在战场的事件牌移除游戏。当你以此效果移除游戏的事件牌印刷战果数总和大于12点时，你获得游戏胜利，此效果不能被任何方法阻止。",
+      "cardFace": {
+        "typeLabel": "力量/宝具",
+        "attributes": [
+          "力量",
+          "宝具"
+        ],
+        "cost": 9,
+        "basePower": 12
+      },
+      "playTiming": {
+        "phase": "action",
+        "window": "controller_play_card_window"
+      },
+      "playRequirements": [
+        {
+          "type": "skill_zone_mana_at_least",
+          "value": 8
+        }
+      ],
+      "abilities": [
+        {
+          "id": "sc-lionking-3.true-name-release",
+          "kind": "declaration_reveal",
+          "printedClause": "【真名解放】",
+          "activation": {
+            "trigger": "on_use_declared",
+            "requiresSourceState": "active"
+          },
+          "effects": [
+            {
+              "type": "reveal_information",
+              "subject": "controller.servant",
+              "scope": "servant_package"
+            }
+          ],
+          "execution": {
+            "mode": "automatic"
+          }
+        },
+        {
+          "id": "sc-lionking-3.rhongomyniad-victory",
+          "kind": "forced_trigger",
+          "printedClause": "若你获得胜利，将你所在战场的事件牌移除游戏。当你以此效果移除游戏的事件牌印刷战果数总和大于12点时，你获得游戏胜利，此效果不能被任何方法阻止。",
+          "activation": {
+            "trigger": "after_controller_wins_battle",
+            "requiresSourceState": "active"
+          },
+          "conditions": [],
+          "targets": [],
+          "cost": [],
+          "effects": [
+            {
+              "type": "lionking_remove_battlefield_events"
+            }
+          ],
+          "ruleModifiers": [],
+          "creates": [],
+          "lifecycle": {},
+          "responseWindow": {},
+          "limit": {},
+          "visibility": {},
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        }
+      ],
+      "source": {
+        "htmPath": "chm-extract/伦戈米尼亚德.htm",
+        "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.lionking.skill.sc-lionking-3.png",
+        "reviewedAgainstImage": true
+      }
+    }
+  ],
+  "deck": [
+    {
+      "cardId": "card.cardb1",
+      "count": 2
+    },
+    {
+      "cardId": "card.cardb2",
+      "count": 1
+    },
+    {
+      "cardId": "card.cardb3",
+      "count": 1
+    },
+    {
+      "cardId": "card.cardb4",
+      "count": 2
+    },
+    {
+      "cardId": "card.cardq2",
+      "count": 1
+    },
+    {
+      "cardId": "card.cardq3",
+      "count": 1
+    },
+    {
+      "cardId": "card.carda1",
+      "count": 1
+    },
+    {
+      "cardId": "card.cardluck",
+      "count": 2
+    },
+    {
+      "cardId": "card.cardsurveil",
+      "count": 1
+    }
+  ]
+}

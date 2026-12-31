@@ -3,7 +3,7 @@
   "packId": "fd-playtest-v1",
   "summary": {
     "masters": 45,
-    "servants": 116,
+    "servants": 117,
     "events": 80,
     "blockingIssues": 0
   },
@@ -9816,6 +9816,61 @@
       "capabilityStatus": "HOST_ADJUDICATED",
       "htmPath": "chm-extract/列奥尼达一世.htm",
       "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.leonidas.skill.sc-leonidas-3.png",
+      "imageIndex": 3,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "servant.lionking",
+      "displayName": "伦戈米尼亚德",
+      "entityKind": "servant",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/伦戈米尼亚德.htm",
+      "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.lionking.png",
+      "imageIndex": 0,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "servant.lionking.overview",
+      "displayName": "伦戈米尼亚德",
+      "entityKind": "servant_overview",
+      "capabilityStatus": "FULL",
+      "htmPath": "chm-extract/伦戈米尼亚德.htm",
+      "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.lionking.png",
+      "imageIndex": 0,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "servant.lionking.skill.sc-lionking-1",
+      "displayName": "神圣圆桌领域",
+      "entityKind": "servant_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/伦戈米尼亚德.htm",
+      "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.lionking.skill.sc-lionking-1.png",
+      "imageIndex": 1,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "servant.lionking.skill.sc-lionking-2",
+      "displayName": "东·斯塔利恩",
+      "entityKind": "servant_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/伦戈米尼亚德.htm",
+      "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.lionking.skill.sc-lionking-2.png",
+      "imageIndex": 2,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "servant.lionking.skill.sc-lionking-3",
+      "displayName": "闪耀于终焉之枪",
+      "entityKind": "servant_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/伦戈米尼亚德.htm",
+      "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.lionking.skill.sc-lionking-3.png",
       "imageIndex": 3,
       "reviewedAgainstImage": true,
       "issueCodes": []
