@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   ARJUNA,
   ARJUNA_BLESSED_HERO_ABILITY,
@@ -24,6 +24,7 @@ import {
 } from '../../src/ability/arjuna-abilities';
 import { hasEffectDefeat } from '../../src/ability/effect-defeat';
 import { advanceAbilityPhase, dispatchAbilityCommand, getLegalActions, initializeActionTurns, isDeferredAbilityRuntimeProvenanceValidForRestore, processAbilityEvent, unmodifiedPrintedAttackRank } from '../../src/ability/interpreter';
+import { refreshDerivedCardPlayForbids } from '../../src/ability/color-token';
 import { modeState } from '../../src/ability/round-ledgers';
 import { loadAuthoringJson } from '../../src/ability/loader';
 import { createMatchSession, restoreMatchSession } from '../../src/match-session';
@@ -758,5 +759,94 @@ describe('Arjuna (Archer) native production admission', () => {
     expect(session.state.abilityRuntime!.cardState[p2Luck]?.active).toBe(false);
     expect(session.state.abilityRuntime!.cardState[p3Luck]?.active).toBe(true);
     expect(hasEffectDefeat(session.state, p2.id)).toBe(true);
+  });
+
+  it('S1 Blessed Hero AI flow projects legal play/keep candidates without stalling, and skips play offer when card is play-forbidden', () => {
+    const aiSession = createMatchSession({
+      seed: 20261292,
+      preserveRosterOrder: true,
+      startingMasterIds: ['master.shinji','master.kiritsugu','master.kayneth','master.maiya','master.gatou','master.irisviel','master.olga-marie'],
+      startingServantIds: ['servant.arjuna','servant.billy','servant.medusa','servant.tomoe','servant.gilles','servant.brynhildr','servant.astolfo'],
+      humanPlayerIds: ['p2','p3','p4','p5','p6','p7'],
+      persistenceSecret: AUTH.persistenceSecret,
+      persistenceScope: AUTH.persistenceScope,
+    });
+    finishOpening(aiSession);
+    const s = aiSession.state;
+    const p1 = s.players[0]!;
+    for (const p of s.players) p.locationId = p.id === p1.id ? 'miyama_town' : 'recon';
+    s.eventPlacements = [];
+    s.currentSituationModifiers = [];
+    delete s.currentSituationCardId;
+    const s1 = s.cards.find(c => c.ownerPlayerId === p1.id && c.definitionId === ARJUNA_S1)!;
+    const b4 = s.cards.find(c => c.ownerPlayerId === p1.id && c.definitionId === 'card.cardb4')!;
+    b4.zone = 'deck';
+    p1.mana = 6;
+    advanceAbilityPhase(s, 'action', 1);
+    initializeActionTurns(s);
+    s.round.prioritySeat = p1.seat;
+
+    const act = aiSession.dispatchPlayerAction(p1.id, {
+      type: 'activate_ability',
+      cardInstanceId: s1.instanceId,
+      abilityId: ARJUNA_BLESSED_HERO_ABILITY,
+    });
+    expect(act.ok, JSON.stringify(act.rejection)).toBe(true);
+    const warnSpy = vi.spyOn(console, 'warn');
+    try {
+      const pickStep = aiSession.stepAiOnce();
+      expect(pickStep).toMatchObject({ acted: true, playerId: p1.id, actionType: 'choose_target' });
+
+      const playPending = aiSession.state.abilityRuntime!.pendingDecision;
+      expect(playPending?.target.id).toBe(ARJUNA_BLESSED_HERO_PLAY_TARGET);
+      const pickedId = playPending!.context.selections.arjunaPickedCard![0]!;
+      const legal = getLegalActions(aiSession.state, p1.id);
+      expect(legal).toEqual([
+        { type: 'choose_target', decisionId: playPending!.id, candidates: [`play:${pickedId}`, 'keep'], min: 1, max: 1 },
+      ]);
+      expect(aiSession.projectToClientState(p1.id).view.pendingDecision?.candidates).toEqual([`play:${pickedId}`, 'keep']);
+
+      const playOrKeepStep = aiSession.stepAiOnce();
+      expect(playOrKeepStep).toMatchObject({ acted: true, playerId: p1.id, actionType: 'choose_target' });
+      expect(aiSession.state.abilityRuntime!.pendingDecision).toBeUndefined();
+      expect(warnSpy.mock.calls.some(args => String(args[0]).includes('[AI] using fallback'))).toBe(false);
+    } finally {
+      warnSpy.mockRestore();
+    }
+
+    // Kitsy Land negative control: 0-mana basic attack is play-forbidden at shinto, so S1 must NOT open arjuna-blessed-hero-play.
+    const humanSession = createArjunaSession(20261293);
+    const hs = humanSession.state;
+    const hp1 = hs.players[0]!;
+    for (const p of hs.players) p.locationId = p.id === hp1.id ? 'shinto' : 'recon';
+    const hs1 = hs.cards.find(c => c.ownerPlayerId === hp1.id && c.definitionId === ARJUNA_S1)!;
+    const freeBasic = hs.cards.find(c => c.ownerPlayerId === hp1.id && hs.abilityRuntime!.pack.cards[c.definitionId]?.cardType === 'basic_attack' && hs.abilityRuntime!.pack.cards[c.definitionId]?.cardFace.cost === 0)!;
+    freeBasic.zone = 'deck';
+    hs.eventPlacements.push({
+      id: 'kitsy-shinto',
+      eventCardId: 'event.witch_on_the_holy_night.kitsy_land',
+      locationId: 'shinto',
+      visibility: { scope: 'public' },
+      placedRound: 1,
+    });
+    refreshDerivedCardPlayForbids(hs);
+    hp1.mana = 6;
+    advanceAbilityPhase(hs, 'action', 1);
+    initializeActionTurns(hs);
+    hs.round.prioritySeat = hp1.seat;
+
+    expect(humanSession.dispatchPlayerAction(hp1.id, {
+      type: 'activate_ability',
+      cardInstanceId: hs1.instanceId,
+      abilityId: ARJUNA_BLESSED_HERO_ABILITY,
+    }).ok).toBe(true);
+    const pickForbidden = humanSession.dispatchPlayerAction(hp1.id, {
+      type: 'choose_target',
+      decisionId: humanSession.state.abilityRuntime!.pendingDecision!.id,
+      selectedIds: [freeBasic.instanceId],
+    });
+    expect(pickForbidden.ok, JSON.stringify(pickForbidden.rejection)).toBe(true);
+    expect(humanSession.state.abilityRuntime!.pendingDecision).toBeUndefined();
+    expect(humanSession.state.cards.find(c => c.instanceId === freeBasic.instanceId)?.zone).toBe('hand');
   });
 });

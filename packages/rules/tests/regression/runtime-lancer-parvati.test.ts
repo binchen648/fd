@@ -472,8 +472,13 @@ describe('Lancer Batch 2b: Parvati (帕尔瓦蒂)', () => {
 
     // F2-R2: mana shortfall rejects parvati-trishula-hand transactionally and preserves pendingDecision
     const costQuick = session.state.cards.find(c => c.controllerPlayerId === p1Id && c.definitionId === 'card.cardq4')!;
+    const costOther = session.state.cards.find(c =>
+      c.controllerPlayerId === p1Id && c.instanceId !== costQuick.instanceId &&
+      session.state.abilityRuntime!.pack.cards[c.definitionId]?.cardType === 'basic_attack' &&
+      session.state.abilityRuntime!.pack.cards[c.definitionId]?.cardFace.cost === 1)!;
     costQuick.zone = 'hand';
-    playerOf(session, p1Id).mana = 0;
+    costOther.zone = 'hand';
+    playerOf(session, p1Id).mana = 1;
     const playAct = session.dispatchPlayerAction(p1Id, {
       type: 'activate_ability',
       cardInstanceId: s3Id,
@@ -485,13 +490,12 @@ describe('Lancer Batch 2b: Parvati (帕尔瓦蒂)', () => {
     const shortfall = session.dispatchPlayerAction(p1Id, {
       type: 'choose_target',
       decisionId: handDec.id,
-      selectedIds: [costQuick.instanceId],
+      selectedIds: [costQuick.instanceId, costOther.instanceId],
     });
     expect(shortfall.ok).toBe(false);
     expect(cardOf(session, costQuick.instanceId).zone).toBe('hand');
     expect(session.state.abilityRuntime?.pendingDecision?.id).toBe(handDec.id);
-    playerOf(session, p1Id).mana = 12;
-    // parvati-trishula-hand survives save/restore
+    // parvati-trishula-hand survives save/restore with the same live mana/candidates
     const restoredHand = restoreMatchSession(JSON.parse(JSON.stringify(session.serializeSession())), {
       restorePackKind: 'production_executable',
     });
