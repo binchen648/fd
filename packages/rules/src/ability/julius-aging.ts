@@ -1,7 +1,7 @@
 import type { GameState } from '../schema/game';
 import type { AuthoringAbility,EffectContext,ExecutableCardDefinition } from './types';
 import { isActiveAbilitySource } from '../core/card-source-state';
-import { exactKeys } from './native-master-contracts';
+import { exactKeys,isInnateMasterAbilityDefinition } from './native-master-contracts';
 import { doHasProcessedEvent, appendProcessedKey, doEventsOfType, doEventsOfTypesInOrder, processedKeysWithPrefix } from '../do-incremental-capture';
 import { JULIUS_AGING_SOURCE,JULIUS_AGING,JULIUS_AGING_EFFECT,isJuliusAgingAbility,JULIUS_AGING_MODE,JULIUS_AGING_DISCARD,JULIUS_AGING_REMOVE,JULIUS_AGING_RANDOM } from './julius-aging-contract';
 
@@ -10,7 +10,7 @@ function canonicalJuliusAgingSource(s:GameState,ctx:EffectContext,a:AuthoringAbi
  const c=s.cards.find(c=>c.instanceId===ctx.sourceCardId),event=ctx.event;
  const d=r?.pack.cards[JULIUS_AGING_SOURCE] as ExecutableCardDefinition|undefined;
  return !!r&&ctx.abilityId===JULIUS_AGING&&
-  isJuliusAgingAbility(a,JULIUS_AGING_SOURCE)&&d?.ownerId==='master.julius'&&d.cardType==='master_skill'&&d.initialZone==='skill'&&
+  isJuliusAgingAbility(a,JULIUS_AGING_SOURCE)&&d?.ownerId==='master.julius'&&isInnateMasterAbilityDefinition(d)&&d.initialZone==='skill'&&
   s.players.some(p=>p.id===actor&&(historical||p.status==='active')&&p.masterCardId==='master.julius')&&
   !!c&&c.instanceId===actor+'-'+JULIUS_AGING_SOURCE&&c.definitionId===JULIUS_AGING_SOURCE&&c.ownerPlayerId===actor&&(historical||c.controllerPlayerId===actor)&&
   !c.generatedBy&&!!event&&exactKeys(event,['id','type'])&&event.type==='round_end'&&

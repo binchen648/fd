@@ -4076,8 +4076,8 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
     });
     if(cardId===JULIUS_STEALTH_CARD||cardId===JULIUS_ASCENSION){
       const ascension=cardId===JULIUS_ASCENSION;
-      const exactOwner=str(root.id)==='master.julius'&&str(raw.cardType)==='master_skill'&&node(raw.owner).type==='master'&&node(raw.owner).id==='master.julius';
-      const exactEnvelope=Object.keys(timing).length===1&&timing.mode==='ability_only'&&!nodes(raw.playRequirements).length&&raw.additionalPlay!==true&&
+      const exactOwner=str(root.id)==='master.julius'&&node(raw.owner).type==='master'&&node(raw.owner).id==='master.julius';
+      const exactEnvelope=isInnateMasterAbilityAuthoringCard(raw as unknown as AuthoringCard)&&!nodes(raw.playRequirements).length&&raw.additionalPlay!==true&&
         (ascension?initialPlacement==='outside_game'&&raw.ascensionSkill===true:raw.initialPlacement===undefined&&raw.ascensionSkill!==true);
       const exactAbilities=ascension?abilities.length===2&&abilities.filter(a=>isJuliusWorkshopAbility(a,cardId)).length===1&&
         abilities.filter(a=>isJuliusDelayAbility(a,cardId)).length===1:abilities.length===1&&isJuliusStealthAbility(abilities[0]!,cardId);
