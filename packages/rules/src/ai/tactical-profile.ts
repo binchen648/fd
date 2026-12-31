@@ -1,7 +1,10 @@
+import {isParvatiDrawAbility} from '../ability/parvati-draw';
+import {isParvatiTrishulaPlay} from '../ability/parvati-trishula';
 import { isEmiyaUbwBuildProfile, isEmiyaUbwResidualProfile } from '../ability/emiya-ubw';
 import type { AuthoringCard, ExecutableCardDefinition, ExecutableCharacterDefinition, RuleNode } from '../ability/types';
 import { KIREI_EXECUTOR, KIREI_SUPERVISOR, isKireiRoleAction } from '../ability/kirei-role';
 import {ARTOIRA_REVISED_SOURCE,isArtoiraRevisedPassive} from '../ability/artoira-revised-contracts';
+import { ASHWATTHAMA, ASHWATTHAMA_S1, ASHWATTHAMA_S2, ASHWATTHAMA_S3, ASHWATTHAMA_ANGER_ABILITY, ASHWATTHAMA_ANGER_EFFECT, ASHWATTHAMA_TIME_ABILITY, ASHWATTHAMA_TIME_EFFECT, ASHWATTHAMA_DUST_ABILITY, ASHWATTHAMA_DUST_EFFECT } from '../ability/ashwatthama-abilities';
 
 export type Tactic = 'scoring'|'mana'|'draw'|'defeat'|'ambush'|'copy'|'mobility'|'growth'|'burst'|'extraAttack'
   |'waiver'|'forcedDeploy'|'attackDiscount'|'independentDraw'|'handConversion'|'protection'
@@ -51,6 +54,48 @@ export function buildTacticalProfile(character:ExecutableCharacterDefinition,
       if (character.kind==='servant') {
         if(isEmiyaUbwBuildProfile(card.id,ability))mark('handConversion',id);
         if(isEmiyaUbwResidualProfile(card.id,ability))mark('extraAttack',id);
+        if(character.id===ASHWATTHAMA && card.cardType==='servant_skill' && (card as ExecutableCardDefinition).ownerId===ASHWATTHAMA &&
+            ability.kind==='phase_action'&&ability.execution.mode==='automatic'&&ability.activation.phase==='action'&&
+            ability.activation.requiresSourceState==='active'&&ability.effects.length===1&&Object.keys(ability.effects[0]!).length===1) {
+          const effect=ability.effects[0]!.type;
+          if(card.id===ASHWATTHAMA_S1&&id===ASHWATTHAMA_ANGER_ABILITY&&effect===ASHWATTHAMA_ANGER_EFFECT){mark('power',id);mark('control',id);}
+          if(card.id===ASHWATTHAMA_S2&&id===ASHWATTHAMA_TIME_ABILITY&&effect===ASHWATTHAMA_TIME_EFFECT)mark('control',id);
+          if(card.id===ASHWATTHAMA_S3&&id===ASHWATTHAMA_DUST_ABILITY&&effect===ASHWATTHAMA_DUST_EFFECT){
+            mark('power',id);mark('control',id);
+            if(card.cardFace.cost===7&&card.cardFace.basePower===10)mark('attackDiscount',card.id);
+          }
+        }
+        if (character.id==='servant.chloe' && card.cardType==='servant_skill' &&
+            (card as ExecutableCardDefinition).ownerId===character.id && ability.kind==='phase_action' &&
+            ability.execution.mode==='automatic' && ability.effects.length===1) {
+          const effect=ability.effects[0]!;
+          if(card.id==='servant.chloe.skill.sc-chloe-1'&&id==='sc-chloe-1.ubw-exchange'&&
+             ability.activation.phase==='action'&&ability.activation.requiresSourceState==='active'&&
+             effect.type==='chloe_ubw_exchange'&&effect.targetRef==='chloe_ubw_close_target'&&Object.keys(effect).length===2){
+            mark('extraAttack',id);mark('handConversion',id);
+          }
+          if(card.id==='servant.chloe.skill.sc-chloe-2'&&id==='sc-chloe-2.projection-magic'&&
+             ability.activation.phase==='action'&&ability.activation.requiresSourceState==='active'&&
+             effect.type==='chloe_projection_magic'&&Object.keys(effect).length===1) mark('power',id);
+          if(card.id==='servant.chloe.skill.sc-chloe-3'&&id==='sc-chloe-3.passive-play'&&
+             ability.activation.phase==='action'&&
+             effect.type==='chloe_passive_play'&&effect.targetRef==='chloe_passive_play_card'&&Object.keys(effect).length===2)mark('extraAttack',id);
+          if(card.id==='servant.chloe.skill.sc-chloe-3'&&id==='sc-chloe-3.crane-wing'&&
+             ability.activation.phase==='combat'&&ability.activation.requiresSourceState==='active'&&
+             effect.type==='chloe_crane_wing'&&Object.keys(effect).length===1) mark('extraAttack',id);
+        }
+        if(character.id==='servant.parvati'){
+          if(isParvatiDrawAbility(ability,card.id))mark('draw',id);
+          if(isParvatiTrishulaPlay(ability,card.id))mark('extraAttack',id);
+          const effect=ability.effects[0],target=ability.targets[0];
+          if(card.id==='servant.parvati.skill.sc-parvati-2'&&id==='sc-parvati-2.imaginary-around'&&ability.kind==='phase_action'&&
+            ability.activation.phase==='action'&&ability.activation.requiresSourceState==='active'&&ability.effects.length===1&&effect?.type==='parvati_imaginary_around'&&
+            effect.target==='parvati-discard-basics'&&Object.keys(effect).length===2&&ability.targets.length===1&&target?.id==='parvati-discard-basics'&&target.type==='card_instance'&&
+            (target.count as RuleNode)?.min===3&&(target.count as RuleNode)?.max===3&&!ability.cost.length){mark('power',id);mark('mobility',id);}
+          if(card.id==='servant.parvati.skill.sc-parvati-1'&&id==='sc-parvati-1.elimination-boost'&&ability.kind==='phase_action'&&
+            ability.activation.phase==='action'&&ability.effects.length===1&&effect?.type==='parvati_ashes_of_kama_boost'&&Object.keys(effect).length===1&&
+            ability.conditions.length===1&&ability.conditions[0]?.type==='parvati_at_elimination_risk'&&!ability.targets.length&&!ability.cost.length)mark('power',id);
+        }
       }
       if (character.kind==='master') {
         if (id.startsWith('command-spell.')) continue;

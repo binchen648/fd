@@ -584,6 +584,7 @@ export interface CardRuntimeState {
   sourceLocationBasicBasePowerMultiplier?: { controllerId: string; attribute: '力量' | '迅捷' | '魔术' | '特殊'; multiplier: 2; round: number };
   removeAfterBattleRound?: number;
   removeAtRoundEnd?: true;
+  garethOverloadStrengthRound?: number;
   temporaryRemovedUntilRoundEnd?: { round: number; returnZone: 'skill' | 'discard' };
   /** F05-TOKEN: card-attached runtime tokens. */
   tokens?: RuntimeTokenInstance[];
@@ -735,6 +736,7 @@ export interface AbilityRuntime {
   pendingPreBattleDefeats?: PendingPreBattleDefeat[];
   effectDefeats?: EffectDefeat[];
   roundStartDefeatObligations?: import('./round-start-player-defeat').RoundStartDefeatObligation[];
+  karnaNextRoundDefeats?: import('./round-start-player-defeat').KarnaNextRoundDefeatObligation[];
   participantEffectDefeats?: ParticipantEffectDefeat[];
   creationDestructionNobleUsers?: string[];
   creationDestructionOutcome?: import('./event-creation-destruction').CreationDestructionOutcome;

@@ -4886,13 +4886,14 @@ function V3SessionTableInner({
                             <button
                               key={d.definitionId}
                               type="button"
+                              data-derived-reference={d.definitionId}
                               className="v3-wb-btn is-secondary"
                               onClick={() => {
                                 if (refCard) {
                                   setInspectedCard(refCard);
                                 }
                               }}
-                              title={d.printedText ?? d.name}
+                              title={`点击检视（未入场参考卡，不可被响应）${d.printedText ? `\n${d.printedText}` : ''}`}
                             >
                               {d.name}
                             </button>

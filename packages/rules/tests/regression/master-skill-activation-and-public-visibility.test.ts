@@ -267,6 +267,77 @@ describe('Rin / Alice / Bazett active-source gates & public master skill project
     });
   });
 
+  it.each([
+    { label: 'Day 4', day: 4, awake: false },
+    { label: 'Day 1 (after reset)', day: 1, awake: false },
+    { label: 'Awakened', day: undefined, awake: true },
+  ])('Bazett Third Day cannot be played or activated at all on $label', ({ day, awake }) => {
+    const session = createRosterSession('master.bazett', 'servant.altera');
+    const s = session.state;
+    const clock = s.cards.find((c) => c.ownerPlayerId === 'p1' && c.definitionId === 'master.bazett.skill.s1a')!;
+    const s5 = {
+      instanceId: 'test-bazett-s5-non-day3',
+      definitionId: 'master.bazett.skill.s5',
+      ownerPlayerId: 'p1',
+      controllerPlayerId: 'p1',
+      zone: 'skill' as const,
+      visibility: { scope: 'public' as const },
+      generatedBy: clock.instanceId,
+    };
+    s.cards.push(s5);
+    s.abilityRuntime!.cardState[s5.instanceId] = { active: false, faceDown: false, playedRound: 0 };
+
+    const cycle = s.abilityRuntime!.logicalDayCycles?.['p1:bazett.lost-in-time'];
+    expect(cycle).toBeDefined();
+    cycle!.awake = awake;
+    if (day !== undefined) {
+      s.ruleOverrides = {
+        ...(s.ruleOverrides ?? {}),
+        logicalDayByPlayer: { ...(s.ruleOverrides?.logicalDayByPlayer ?? {}), p1: day },
+      };
+    } else if (s.ruleOverrides?.logicalDayByPlayer) {
+      delete s.ruleOverrides.logicalDayByPlayer.p1;
+    }
+
+    const p1 = player(session, 'p1');
+    s.round.roundNumber = 4;
+    s.round.activePhase = 'action';
+    s.round.prioritySeat = p1.seat;
+    s.round.startingSeat = p1.seat;
+    s.eventPlacements = [];
+    s.currentSituationModifiers = [];
+    Object.assign(s.modeState!, { cardPlayForbids: [], closedLocations: [] });
+    for (const p of s.players) {
+      p.locationId = p.id === 'p1' || p.id === 'p2' ? 'shinto' : 'miyama_town';
+      p.mana = 12;
+    }
+
+    initializeActionTurns(s);
+    dispatch(session, 'p1', { type: 'skip_normal_move' });
+
+    const actions = session.getPlayerView('p1').legalActions;
+    expect(actions.some((a) => 'cardInstanceId' in a && a.cardInstanceId === s5.instanceId)).toBe(false);
+
+    const beforeAction = structuredClone(session.state);
+    expect(session.dispatchPlayerAction('p1', { type: 'stage_attack_card', cardInstanceId: s5.instanceId }).ok).toBe(false);
+    expect(session.dispatchPlayerAction('p1', { type: 'stage_attack_card', cardInstanceId: s5.instanceId, faceDown: true }).ok).toBe(false);
+    expect(session.dispatchPlayerAction('p1', { type: 'play_card', cardInstanceId: s5.instanceId }).ok).toBe(false);
+    expect(session.dispatchPlayerAction('p1', { type: 'activate_ability', cardInstanceId: s5.instanceId, abilityId: 'bazett.s5.join' }).ok).toBe(false);
+    expect(session.state).toEqual(beforeAction);
+
+    // Even in battle phase, bazett.s5.win-vp must not be offered or executable.
+    advanceAbilityPhase(session.state, 'battle');
+    session.state.round.prioritySeat = player(session, 'p1').seat;
+    expect(
+      session.getPlayerView('p1').legalActions.some(
+        (a) => a.type === 'activate_ability' && a.cardInstanceId === s5.instanceId && a.abilityId === 'bazett.s5.win-vp',
+      ),
+    ).toBe(false);
+    expect(
+      session.dispatchPlayerAction('p1', { type: 'activate_ability', cardInstanceId: s5.instanceId, abilityId: 'bazett.s5.win-vp' }).ok,
+    ).toBe(false);
+  });
+
   it('Opening Maiya Support Shot and U-Olga-Marie Apostles are publicly projected to opponent and spectator', () => {
     const maiyaSession = createRosterSession('master.maiya', 'servant.altera');
     const supportShot = maiyaSession.state.cards.find(

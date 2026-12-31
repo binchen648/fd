@@ -66,17 +66,83 @@ export function armRoundStartPlayerDefeat(s:GameState,sourceCardId:string,contro
   r.events.push({type:armType,roundNumber:originRound,controllerId,playerId:controllerId,sourceCardId,abilityId:a.id,triggerEventId:event.id,details:{dueRound:String(row.dueRound)}});
   return true;
 }
+export interface KarnaNextRoundDefeatObligation {
+  controllerId: string;
+  targetPlayerId: string;
+  sourceCardId: string;
+  sourceDefinitionId: string;
+  abilityId: string;
+  originRound: number;
+  dueRound: number;
+  triggerEventId: string;
+}
+export const KARNA_VASAVI_SOURCE = 'servant.karna.skill.sc-karna-3';
+export const KARNA_VASAVI_SETTLE_ABILITY = 'sc-karna-3.vasavi-shakti.settle';
+const karnaArmType = 'karna_next_round_defeat_armed';
+const karnaSettleType = 'karna_next_round_defeat_assigned';
+export function armKarnaNextRoundDefeats(s: GameState, sourceCardId: string, controllerId: string, abilityId: string, targetPlayerIds: string[], triggerEventId: string): number {
+  const r = s.abilityRuntime;
+  const src = s.cards.find(c => c.instanceId === sourceCardId);
+  const originRound = s.round.roundNumber;
+  if (!r || r.preventEffects || !src || src.definitionId !== KARNA_VASAVI_SOURCE || abilityId !== KARNA_VASAVI_SETTLE_ABILITY) return 0;
+  const rows = r.karnaNextRoundDefeats ??= [];
+  let added = 0;
+  for (const targetPlayerId of [...new Set(targetPlayerIds)]) {
+    if (!s.players.some(p => p.id === targetPlayerId && p.status === 'active')) continue;
+    if (rows.some(f => f.sourceCardId === sourceCardId && f.targetPlayerId === targetPlayerId && f.originRound === originRound)) continue;
+    const row: KarnaNextRoundDefeatObligation = {
+      controllerId,
+      targetPlayerId,
+      sourceCardId,
+      sourceDefinitionId: src.definitionId,
+      abilityId,
+      originRound,
+      dueRound: originRound + 1,
+      triggerEventId,
+    };
+    rows.push(row);
+    r.events.push({
+      type: karnaArmType,
+      roundNumber: originRound,
+      controllerId,
+      playerId: targetPlayerId,
+      sourceCardId,
+      abilityId,
+      triggerEventId,
+      details: { dueRound: String(row.dueRound) },
+    });
+    added++;
+  }
+  return added;
+}
+function countKarnaReceipts(s: GameState, row: KarnaNextRoundDefeatObligation, type: string): number {
+  const events = s.abilityRuntime?.events;
+  return events ? doEventsOfType(events, type).filter(e => e.type === type && e.controllerId === row.controllerId && e.playerId === row.targetPlayerId &&
+    e.sourceCardId === row.sourceCardId && e.abilityId === row.abilityId && e.triggerEventId === row.triggerEventId &&
+    e.roundNumber === (type === karnaArmType ? row.originRound : row.dueRound) && e.details?.dueRound === String(row.dueRound)).length : 0;
+}
 export function settleRoundStartPlayerDefeats(s:GameState):void {
   const r=s.abilityRuntime,round=s.round.roundNumber;
-  if(!r?.roundStartDefeatObligations)return;
-  r.roundStartDefeatObligations=r.roundStartDefeatObligations.filter(f=>f.dueRound>=round);
-  for(const row of r.roundStartDefeatObligations){
-    if(row.dueRound!==round||countReceipts(s,row,settleType)>0||!sourceValid(s,row)||!hasFrankFormalPlayReceipt(s,row.sourceCardId,row.sourceDefinitionId,row.controllerId,row.originRound,row.triggerEventId)||countReceipts(s,row,armType)!==1)continue;
-    r.events.push({type:settleType,roundNumber:round,controllerId:row.controllerId,playerId:row.controllerId,sourceCardId:row.sourceCardId,abilityId:row.abilityId,triggerEventId:row.triggerEventId,details:{dueRound:String(round)}});
+  if(r?.roundStartDefeatObligations){
+    r.roundStartDefeatObligations=r.roundStartDefeatObligations.filter(f=>f.dueRound>=round);
+    for(const row of r.roundStartDefeatObligations){
+      if(row.dueRound!==round||countReceipts(s,row,settleType)>0||!sourceValid(s,row)||!hasFrankFormalPlayReceipt(s,row.sourceCardId,row.sourceDefinitionId,row.controllerId,row.originRound,row.triggerEventId)||countReceipts(s,row,armType)!==1)continue;
+      r.events.push({type:settleType,roundNumber:round,controllerId:row.controllerId,playerId:row.controllerId,sourceCardId:row.sourceCardId,abilityId:row.abilityId,triggerEventId:row.triggerEventId,details:{dueRound:String(round)}});
+    }
+  }
+  if(r?.karnaNextRoundDefeats){
+    r.karnaNextRoundDefeats=r.karnaNextRoundDefeats.filter(f=>f.dueRound>=round);
+    for(const row of r.karnaNextRoundDefeats){
+      const srcValid = s.cards.some(c => c.instanceId === row.sourceCardId && c.definitionId === KARNA_VASAVI_SOURCE && c.controllerPlayerId === row.controllerId);
+      if(row.dueRound!==round||!srcValid||countKarnaReceipts(s,row,karnaSettleType)>0||countKarnaReceipts(s,row,karnaArmType)!==1)continue;
+      r.events.push({type:karnaSettleType,roundNumber:round,controllerId:row.controllerId,playerId:row.targetPlayerId,sourceCardId:row.sourceCardId,abilityId:row.abilityId,triggerEventId:row.triggerEventId,details:{dueRound:String(round)}});
+    }
   }
 }
 export function hasRoundStartPlayerDefeatAssignment(s:GameState,playerId:string):boolean {
-  return s.abilityRuntime?.roundStartDefeatObligations?.some(f=>f.dueRound===s.round.roundNumber&&f.controllerId===playerId&&countReceipts(s,f,settleType)===1)===true;
+  const frank = s.abilityRuntime?.roundStartDefeatObligations?.some(f=>f.dueRound===s.round.roundNumber&&f.controllerId===playerId&&countReceipts(s,f,settleType)===1)===true;
+  const karna = s.abilityRuntime?.karnaNextRoundDefeats?.some(f=>f.dueRound===s.round.roundNumber&&f.targetPlayerId===playerId&&countKarnaReceipts(s,f,karnaSettleType)===1)===true;
+  return frank || karna;
 }
 export function validRoundStartPlayerDefeats(s:GameState):boolean {
   if(s.abilityRuntime&&!validFrankFormalPlayReceiptInventory(s))return false;
@@ -86,15 +152,39 @@ export function validRoundStartPlayerDefeats(s:GameState):boolean {
   if([...arms,...settlements].some(e=>typeof e.roundNumber!=='number'||!Number.isSafeInteger(e.roundNumber)||e.roundNumber<1||e.roundNumber>round))return false;
   const currentArms=arms.filter(e=>e.roundNumber===round||e.roundNumber===round-1);
   const currentSettlements=settlements.filter(e=>e.roundNumber===round);
-  if(rows===undefined)return currentArms.length===0&&currentSettlements.length===0;
-  if(!Array.isArray(rows)||rows.length!==currentArms.length)return false;
-  const keys=new Set<string>();
-  return rows.every(row=>{
-    if(!row||typeof row!=='object'||!exact(row,['controllerId','sourceCardId','sourceDefinitionId','abilityId','originRound','dueRound','triggerEventId'])||
+  const frankValid=(()=>{
+    if(rows===undefined)return currentArms.length===0&&currentSettlements.length===0;
+    if(!Array.isArray(rows)||rows.length!==currentArms.length)return false;
+    const keys=new Set<string>();
+    return rows.every(row=>{
+      if(!row||typeof row!=='object'||!exact(row,['controllerId','sourceCardId','sourceDefinitionId','abilityId','originRound','dueRound','triggerEventId'])||
+        !Number.isSafeInteger(row.originRound)||row.originRound<1||row.dueRound!==row.originRound+1||![round,round+1].includes(row.dueRound)||
+        typeof row.triggerEventId!=='string'||!/^play-\d+$/.test(row.triggerEventId)||!sourceValid(s,row)||
+        !doHasProcessedEvent(s.abilityRuntime!.processedEvents,row.triggerEventId)||!hasFrankFormalPlayReceipt(s,row.sourceCardId,row.sourceDefinitionId,row.controllerId,row.originRound,row.triggerEventId)||countReceipts(s,row,armType)!==1||
+        countReceipts(s,row,settleType)!==(row.dueRound===round?1:0))return false;
+      const key=JSON.stringify([row.sourceCardId,row.originRound]);if(keys.has(key))return false;keys.add(key);return true;
+    })&&currentSettlements.length===rows.filter(row=>row.dueRound===round).length;
+  })();
+  if(!frankValid)return false;
+  const karnaRows=r?.karnaNextRoundDefeats;
+  const kArms=r?doEventsOfType(r.events,karnaArmType).filter(e=>e.type===karnaArmType):[];
+  const kSettlements=r?doEventsOfType(r.events,karnaSettleType).filter(e=>e.type===karnaSettleType):[];
+  if([...kArms,...kSettlements].some(e=>typeof e.roundNumber!=='number'||!Number.isSafeInteger(e.roundNumber)||e.roundNumber<1||e.roundNumber>round))return false;
+  const currentKArms=kArms.filter(e=>e.roundNumber===round||e.roundNumber===round-1);
+  const currentKSettlements=kSettlements.filter(e=>e.roundNumber===round);
+  if(karnaRows===undefined)return currentKArms.length===0&&currentKSettlements.length===0;
+  if(!Array.isArray(karnaRows)||karnaRows.length!==currentKArms.length)return false;
+  const playerIds = new Set(s.players.map(p => p.id));
+  const kKeys=new Set<string>();
+  return karnaRows.every(row=>{
+    if(!row||typeof row!=='object'||!exact(row,['controllerId','targetPlayerId','sourceCardId','sourceDefinitionId','abilityId','originRound','dueRound','triggerEventId'])||
+      typeof row.controllerId!=='string'||typeof row.targetPlayerId!=='string'||row.controllerId===row.targetPlayerId||
+      !playerIds.has(row.controllerId)||!playerIds.has(row.targetPlayerId)||
+      row.sourceDefinitionId!==KARNA_VASAVI_SOURCE||row.abilityId!==KARNA_VASAVI_SETTLE_ABILITY||
+      !s.cards.some(c=>c.instanceId===row.sourceCardId&&c.definitionId===KARNA_VASAVI_SOURCE&&c.controllerPlayerId===row.controllerId)||
+      typeof row.triggerEventId!=='string'||row.triggerEventId.length===0||!doHasProcessedEvent(s.abilityRuntime!.processedEvents,row.triggerEventId)||
       !Number.isSafeInteger(row.originRound)||row.originRound<1||row.dueRound!==row.originRound+1||![round,round+1].includes(row.dueRound)||
-      typeof row.triggerEventId!=='string'||!/^play-\d+$/.test(row.triggerEventId)||!sourceValid(s,row)||
-      !doHasProcessedEvent(s.abilityRuntime!.processedEvents,row.triggerEventId)||!hasFrankFormalPlayReceipt(s,row.sourceCardId,row.sourceDefinitionId,row.controllerId,row.originRound,row.triggerEventId)||countReceipts(s,row,armType)!==1||
-      countReceipts(s,row,settleType)!==(row.dueRound===round?1:0))return false;
-    const key=JSON.stringify([row.sourceCardId,row.originRound]);if(keys.has(key))return false;keys.add(key);return true;
-  })&&currentSettlements.length===rows.filter(row=>row.dueRound===round).length;
+      countKarnaReceipts(s,row,karnaArmType)!==1||countKarnaReceipts(s,row,karnaSettleType)!==(row.dueRound===round?1:0))return false;
+    const key=JSON.stringify([row.sourceCardId,row.targetPlayerId,row.originRound]);if(kKeys.has(key))return false;kKeys.add(key);return true;
+  })&&currentKSettlements.length===karnaRows.filter(row=>row.dueRound===round).length;
 }

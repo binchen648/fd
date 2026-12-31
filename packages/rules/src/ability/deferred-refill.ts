@@ -1,3 +1,4 @@
+import { hasNativeRoundAttemptMarker } from './round-attempt-event';
 import {exactVerifiedNurseryRestartReceipt} from './nursery-restart-source';
 import {bonusRefillActualCount,readOrdinaryDrawChain} from './master-deck-draw-bonus';
 import type { GameState } from '../schema/game';
@@ -172,7 +173,7 @@ function requiresShiftedRefillClaim(s:GameState,d:PendingDecision|undefined):boo
  const m=d?.interaction,r=s.abilityRuntime;
  if(d&&m?.kind==='participant_dispute_v1'&&m.drawChain&&nativeSource(s,d.controllerId,d.context.sourceCardId,d.context.abilityId))return !!r?.pack.cards[s.cards.find(c=>c.instanceId===d.context.sourceCardId)?.definitionId??'']?.abilities.some(a=>a.id===d.context.abilityId&&a.effects[0]?.type===SHIFT_REFILL);
  if(!d||m?.kind!=='automatic_recycle_keep_v1'||!r||s.round.activePhase!=='action'||
-   r.abilityUsage['action-reveal-settled']===s.round.roundNumber||d.remainingEffects.length!==0||d.context.event!==undefined)return false;
+   hasNativeRoundAttemptMarker(s,'action-reveal-settled')||d.remainingEffects.length!==0||d.context.event!==undefined)return false;
  const owner=d.controllerId,p=s.players.find(p=>p.id===owner);
  if(!p)return false;
  const native=(r.pack.characters?.[p.masterCardId]?.cardIds??[]).some(id=>r.pack.cards[id]?.abilities.some(a=>nativeSource(s,owner,owner+'-'+id,a.id)));
@@ -185,7 +186,7 @@ export function validShiftedRefillState(s:GameState):boolean{
  const active=all.filter(f=>f.claim.round===s.round.roundNumber);
   if(active.some(f=>f.start&&['round_start','preparation','advance'].includes(s.round.activePhase)&&!(f.complete&&s.abilityRuntime?.events.some((e,i,rows)=>i>rows.indexOf(f.complete!)&&e.roundNumber===f.claim.round&&exactVerifiedNurseryRestartReceipt(s,e)))))return false;
  if(active.some(f=>!f.complete&&['battle','cleanup','round_end'].includes(s.round.activePhase)))return false;
- if(active.some(f=>!f.complete)&&s.round.activePhase==='action'&&s.abilityRuntime?.abilityUsage['action-reveal-settled']===s.round.roundNumber)return false;
+ if(active.some(f=>!f.complete)&&s.round.activePhase==='action'&&hasNativeRoundAttemptMarker(s,'action-reveal-settled'))return false;
  const pending=active.filter(f=>f.start&&!f.complete);
  const d=s.abilityRuntime?.pendingDecision;
  if(requiresShiftedRefillClaim(s,d)&&!activeShiftedRefillPending(s,d))return false;

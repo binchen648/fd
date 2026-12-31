@@ -33,6 +33,15 @@ export function ordinarySituationDeck(state: GameState): string[] {
   return (state.situationDeck ?? []).filter(id => !fixedClimax.has(id));
 }
 
+/** Fixed climax tail entries remain schedule references after their actual round.
+ * No ordinary deck occurrence, future slot, or malformed schedule qualifies. */
+export function isPastClimaxScheduleReference(deck:readonly string[]|undefined,id:string,round:number):boolean {
+  if(!deck||deck.length<3||!Number.isSafeInteger(round))return false;
+  const tail=deck.slice(-3),normal=['situation.fate_night','situation.gate_of_hell','situation.heavens_cup'];
+  if(!tail.every((entry,index)=>entry===normal[index]||entry===ALIEN_CLIMAX_IDS[index]))return false;
+  const slot=tail.indexOf(id);
+  return slot>=0&&round>9+slot&&!deck.slice(0,-3).includes(id);
+}
 function bottomIndex(state: GameState, kind: MatchReveal['kind']): number {
   const deck = kind === 'event' ? state.eventDeck : state.situationDeck;
   if (!deck) return -1;

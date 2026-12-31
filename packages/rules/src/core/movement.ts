@@ -116,7 +116,10 @@ export function movePlayer(state: GameState, input: MovePlayerInput, funding?:Am
   }
 
   if (input.movementKind === 'normal' && goredolfOwnTurnMovementLocked(state,player.id)) return failure(state,'movement_locked');
-  if ((movementLockedByPersistentRule(state, player.id) || rulerSealMovementLocked(state, player.id) || (input.movementKind === "normal" && (boundOpponentRoundMovementLocked(state,player.id) || (input.to!==player.locationId && effectiveLocationRestrictionBlocksMovement(state,player.id))))) && input.ignoreCardMovementRestrictions !== true) {
+  if (rulerSealMovementLocked(state, player.id)) return failure(state, "movement_locked");
+  const closedLocations = (state as GameState & { modeState?: { closedLocations?: unknown } }).modeState?.closedLocations;
+  if (Array.isArray(closedLocations) && closedLocations.includes(input.to)) return failure(state, "movement_locked");
+  if ((movementLockedByPersistentRule(state, player.id) || (input.movementKind === "normal" && (boundOpponentRoundMovementLocked(state,player.id) || (input.to!==player.locationId && effectiveLocationRestrictionBlocksMovement(state,player.id))))) && input.ignoreCardMovementRestrictions !== true) {
     return failure(state, "movement_locked");
   }
   if (input.ignoreCardMovementRestrictions !== true &&

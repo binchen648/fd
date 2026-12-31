@@ -1,0 +1,241 @@
+{
+  "schemaVersion": "fd-card-authoring-v1",
+  "archiveType": "servant_skill_card_archive",
+  "id": "servant.gareth",
+  "name": "加雷斯",
+  "class": "Lancer",
+  "sourcePolicy": {
+    "priority": [
+      "original_card_image",
+      "chm_association",
+      "final_rules",
+      "ocr_draft"
+    ]
+  },
+  "publicInformation": {
+    "overviewImage": "references/fate-domination/images/servants/加雷斯.png",
+    "gender": "female"
+  },
+  "deck": [
+    { "cardId": "card.cardb1", "source": "original_card_image_reviewed_2026-12-30" },
+    { "cardId": "card.cardb2", "source": "original_card_image_reviewed_2026-12-30" },
+    { "cardId": "card.cardb2", "source": "original_card_image_reviewed_2026-12-30" },
+    { "cardId": "card.cardq2", "source": "original_card_image_reviewed_2026-12-30" },
+    { "cardId": "card.cardq2", "source": "original_card_image_reviewed_2026-12-30" },
+    { "cardId": "card.cardq3", "source": "original_card_image_reviewed_2026-12-30" },
+    { "cardId": "card.cardq4", "source": "original_card_image_reviewed_2026-12-30" },
+    { "cardId": "card.carda1", "source": "original_card_image_reviewed_2026-12-30" },
+    { "cardId": "card.carda1", "source": "original_card_image_reviewed_2026-12-30" },
+    { "cardId": "card.carda1", "source": "original_card_image_reviewed_2026-12-30" },
+    { "cardId": "card.cardluck", "source": "original_card_image_reviewed_2026-12-30" },
+    { "cardId": "card.cardluck", "source": "original_card_image_reviewed_2026-12-30" }
+  ],
+  "cards": [
+    {
+      "id": "servant.gareth.skill.sc-gareth-1",
+      "aliases": ["sc_gareth_1"],
+      "legacyId": "sc_gareth_1",
+      "name": "变身戒指",
+      "cardType": "servant_skill",
+      "owner": { "type": "servant", "id": "servant.gareth" },
+      "printedText": "荣光之冠-被动：当你赢得一场战斗时，你【真名解放】。若你以此法【真名解放】，你获得1点战果。\n伪装-打出时：隐藏真名。\n无名骑士-被动/行动阶段：花费2点魔力，若你真名隐藏，移动至一处相邻的地点。",
+      "cardFace": {
+        "typeLabel": "特殊/宝具",
+        "attributes": ["特殊", "宝具"],
+        "cost": 1,
+        "basePower": 2
+      },
+      "playTiming": { "phase": "action", "window": "controller_play_card_window" },
+      "playRequirements": [
+        { "type": "skill_zone_mana_at_least", "value": 8 }
+      ],
+      "abilities": [
+        {
+          "id": "sc-gareth-1.crown-of-glory",
+          "kind": "forced_trigger",
+          "printedClause": "荣光之冠-被动：当你赢得一场战斗时，你【真名解放】。若你以此法【真名解放】，你获得1点战果。",
+          "sourceEligibility": { "kind": "native_skill_or_active" },
+          "activation": { "trigger": "after_controller_wins_battle" },
+          "conditions": [],
+          "targets": [],
+          "cost": [],
+          "effects": [
+            { "type": "gareth_crown_of_glory" }
+          ],
+          "ruleModifiers": [],
+          "creates": [],
+          "lifecycle": {},
+          "responseWindow": {},
+          "limit": {},
+          "visibility": {},
+          "execution": { "mode": "automatic", "allowedOperations": [] }
+        },
+        {
+          "id": "sc-gareth-1.disguise",
+          "kind": "forced_trigger",
+          "printedClause": "伪装-打出时：隐藏真名。",
+          "activation": { "trigger": "on_card_played", "requiresSourceState": "active" },
+          "conditions": [],
+          "targets": [],
+          "cost": [],
+          "effects": [
+            { "type": "hide_servant_true_name" }
+          ],
+          "ruleModifiers": [],
+          "creates": [],
+          "lifecycle": {},
+          "responseWindow": {},
+          "limit": {},
+          "visibility": {},
+          "execution": { "mode": "automatic", "allowedOperations": [] }
+        },
+        {
+          "id": "sc-gareth-1.nameless-knight",
+          "kind": "passive",
+          "printedClause": "无名骑士-被动/行动阶段：花费2点魔力，若你真名隐藏，移动至一处相邻的地点。",
+          "sourceEligibility": { "kind": "native_skill_or_active" },
+          "activation": { "phase": "action", "opens": "controller_action_window" },
+          "conditions": [
+            { "type": "controller_true_name_hidden" }
+          ],
+          "targets": [
+            {
+              "id": "gareth-adjacent-dest",
+              "type": "location",
+              "constraints": [{ "type": "reachable_along_arrows", "maxSteps": 1 }],
+              "count": { "min": 1, "max": 1 }
+            }
+          ],
+          "cost": [
+            { "type": "pay_mana", "amount": 2 }
+          ],
+          "effects": [
+            { "type": "move_player", "player": "controller", "to": "gareth-adjacent-dest" }
+          ],
+          "ruleModifiers": [],
+          "creates": [],
+          "lifecycle": {},
+          "responseWindow": {},
+          "limit": { "type": "per_round", "uses": 1, "scope": "this_card" },
+          "visibility": {},
+          "execution": { "mode": "automatic", "allowedOperations": [] }
+        }
+      ],
+      "source": {
+        "imagePath": "references/fate-domination/images/skills/变身戒指.png",
+        "reviewedAgainstImage": true
+      }
+    },
+    {
+      "id": "servant.gareth.skill.sc-gareth-2",
+      "aliases": ["sc_gareth_2"],
+      "legacyId": "sc_gareth_2",
+      "name": "狂暴少女狼",
+      "cardType": "servant_skill",
+      "owner": { "type": "servant", "id": "servant.gareth" },
+      "printedText": "狼不眠-战斗阶段：你所在的战斗中每有一名除第一个的对手，抽一张牌并将其打出。（例：存在两名对手，抽一张牌打出；三名对手，抽一张牌打出，重复一次。）每一张以狼不眠打出的暗置牌减少该战场的1点竞争战果且令你下次使用狼不眠时额外抽一张牌并打出。",
+      "cardFace": {
+        "typeLabel": "力量/宝具",
+        "attributes": ["力量", "宝具"],
+        "cost": 4,
+        "basePower": 4
+      },
+      "playTiming": { "phase": "action", "window": "controller_play_card_window" },
+      "playRequirements": [
+        { "type": "skill_zone_mana_at_least", "value": 8 }
+      ],
+      "abilities": [
+        {
+          "id": "sc-gareth-2.wolf-sleepless",
+          "kind": "phase_action",
+          "printedClause": "狼不眠-战斗阶段：你所在的战斗中每有一名除第一个的对手，抽一张牌并将其打出。每一张以狼不眠打出的暗置牌减少该战场的1点竞争战果且令你下次使用狼不眠时额外抽一张牌并打出。",
+          "activation": {
+            "phase": "combat",
+            "opens": "controller_combat_action_window",
+            "requiresSourceState": "active"
+          },
+          "conditions": [
+            { "type": "gareth_wolf_has_draws" }
+          ],
+          "targets": [],
+          "cost": [],
+          "effects": [
+            { "type": "gareth_wolf_sleepless" }
+          ],
+          "ruleModifiers": [],
+          "creates": [],
+          "lifecycle": {},
+          "responseWindow": {},
+          "limit": { "type": "per_round", "uses": 1, "scope": "this_card" },
+          "visibility": {},
+          "execution": { "mode": "automatic", "allowedOperations": [] }
+        }
+      ],
+      "source": {
+        "imagePath": "references/fate-domination/images/skills/狂暴少女狼.png",
+        "reviewedAgainstImage": true
+      }
+    },
+    {
+      "id": "servant.gareth.skill.sc-gareth-3",
+      "aliases": ["sc_gareth_3"],
+      "legacyId": "sc_gareth_3",
+      "name": "骑士的铳枪",
+      "cardType": "servant_skill",
+      "owner": { "type": "servant", "id": "servant.gareth" },
+      "printedText": "以太充能-此牌需从手牌弃置一张魔术基础牌来打出。\n魔能过载-被动/战斗阶段：花费2点战果，你控制的一张魔术基础攻击获得力量属性和+2威力并于回合结束后将其移除游戏。",
+      "cardFace": {
+        "typeLabel": "力量",
+        "attributes": ["力量"],
+        "cost": 1,
+        "basePower": 7
+      },
+      "playTiming": { "phase": "action", "window": "controller_play_card_window" },
+      "playRequirements": [
+        { "type": "skill_zone_mana_at_least", "value": 8 },
+        { "type": "gareth_discard_magic_basic_play_cost" }
+      ],
+      "abilities": [
+        {
+          "id": "sc-gareth-3.mana-overload",
+          "kind": "passive",
+          "printedClause": "魔能过载-被动/战斗阶段：花费2点战果，你控制的一张魔术基础攻击获得力量属性和+2威力并于回合结束后将其移除游戏。",
+          "sourceEligibility": { "kind": "native_skill_or_active" },
+          "activation": { "phase": "combat", "opens": "controller_combat_action_window" },
+          "conditions": [
+            { "type": "controller_vp_at_least", "value": 2 }
+          ],
+          "targets": [
+            {
+              "id": "gareth-overload-attack",
+              "type": "card_instance",
+              "scope": { "zone": "attack_area", "controller": "self" },
+              "count": { "min": 1, "max": 1 }
+            }
+          ],
+          "cost": [],
+          "effects": [
+            { "type": "gareth_mana_overload", "target": "gareth-overload-attack" }
+          ],
+          "ruleModifiers": [],
+          "creates": [],
+          "lifecycle": {},
+          "responseWindow": {},
+          "limit": { "type": "per_round", "uses": 1, "scope": "this_card" },
+          "visibility": {},
+          "execution": { "mode": "automatic", "allowedOperations": [] }
+        }
+      ],
+      "source": {
+        "imagePath": "references/fate-domination/images/skills/骑士的铳枪.png",
+        "reviewedAgainstImage": true
+      }
+    }
+  ],
+  "userConfirmedInterpretations": [],
+  "resolvedQuestions": [
+    "加雷斯主卡及3张技能卡印文、费用、威力、属性与12张牌库均已按原卡图逐项复核。"
+  ],
+  "openQuestions": [],
+  "adapterNotes": []
+}

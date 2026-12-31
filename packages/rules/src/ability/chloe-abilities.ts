@@ -3,6 +3,7 @@ import type { CardInstance } from '../schema/card';
 import type { GameState } from '../schema/game';
 import { committedFaceUpAttackPlayIndex } from './attack-entry-facts';
 import { sameColorTokenAttribute } from './color-token';
+import { isHistoricalAmakusaCopiedSource } from './amakusa-linked-copy';
 import type { EffectContext, PendingDecision, RuleNode } from './types';
 
 export type ChloePrintedPowerReader = (state: GameState, card: CardInstance) => number | undefined;
@@ -73,6 +74,14 @@ export function isNativeChloeS1Source(
   );
 }
 
+/** Native identity or a genuinely committed full-text Amakusa copy.
+ * Ownership alone never upgrades a generated card into an ability source. */
+function hasChloeProjectionSourceIdentity(state: GameState, src: CardInstance, actor: string): boolean {
+  const r = state.abilityRuntime;
+  if (!r) return false;
+  if (!src.generatedBy) return src.instanceId === actor + '-' + CHLOE_S2;
+  return isHistoricalAmakusaCopiedSource(state, actor, src.instanceId, CHLOE_S2, state.round.roundNumber, r.events.length);
+}
 export function isNativeChloeS2Source(
   state: GameState,
   sourceCardId: string,
@@ -84,10 +93,9 @@ export function isNativeChloeS2Source(
   return Boolean(
     src &&
     src.definitionId === CHLOE_S2 &&
-    src.generatedBy === undefined &&
     src.ownerPlayerId === controllerId &&
     src.controllerPlayerId === controllerId &&
-    src.instanceId === `${controllerId}-${CHLOE_S2}` &&
+    hasChloeProjectionSourceIdentity(state, src, controllerId) &&
     ['attack_area', 'field'].includes(src.zone) &&
     isActiveCardSource(state, sourceCardId),
   );
