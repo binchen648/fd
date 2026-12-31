@@ -1832,14 +1832,6 @@
     "baselineLine": 27
   },
   {
-    "file": "packages/rules/tests/match-room.test.ts",
-    "scope": "MatchRoom product session layer / serializes, restores, reconnects, and keeps dispatch ownership / room",
-    "category": "unfixed-roster",
-    "expression": "createMatchRoom ( { seed : 20260905 , hostClientId : 'host-a' } )",
-    "count": 1,
-    "baselineLine": 63
-  },
-  {
     "file": "packages/rules/tests/match-session.test.ts",
     "scope": "MatchSession semi-auto runtime / adds same-attribute situation power in battle breakdowns / session",
     "category": "unfixed-roster",
@@ -2526,14 +2518,6 @@
     "expression": "createMatchSession ( { startingMasterIds : referenceSevenMasters , seed : 20260909 , humanPlayerIds : [ 'p1' , 'p2' , 'p3' , 'p4' , 'p5' , 'p6' , 'p7' ] } )",
     "count": 1,
     "baselineLine": 38
-  },
-  {
-    "file": "packages/rules/tests/regression/carmilla-deployment-choice.test.ts",
-    "scope": "enter / room",
-    "category": "unfixed-roster",
-    "expression": "createMatchRoom ( { roomId : 'real-carmilla-deploy' , hostClientId : 'host' , seed : 42 , restorePackKind : 'trusted_authoring_fixture' } )",
-    "count": 1,
-    "baselineLine": 36
   },
   {
     "file": "packages/rules/tests/regression/carmilla-vampirism.test.ts",
