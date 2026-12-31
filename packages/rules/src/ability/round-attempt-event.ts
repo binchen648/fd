@@ -1,6 +1,6 @@
 import type { GameState } from '../schema/game';
 import type { AbilityEvent } from './types';
-import { hasCurrentJuliusCommittedDeployment } from './julius-stealth';
+import { hasCurrentJuliusCommittedDeployment, juliusPendingActionDeployment } from './julius-stealth';
 import { appendProcessedKey, doEventsOfType, doHasProcessedEvent, processedKeysWithPrefix } from '../do-incremental-capture';
 import { exactVerifiedNurseryRestartReceipt } from './nursery-restart-source';
 
@@ -118,9 +118,15 @@ export function validNativeRoundAttemptStateForRestore(s:GameState):boolean {
     if(!Number.isSafeInteger(round)||round>s.round.roundNumber||value!==round||!Number.isSafeInteger(attempt)||attempt>(verifiedAttempts(s,round)??0))return false;
     if(round===s.round.roundNumber&&attempt===nativeRoundAttempt(s)&&
       ['round_start','preparation','advance'].includes(s.round.activePhase))return false;
-    if((marker==='session-action-reveal-complete'||marker==='core-action-reveal-complete')&&
-      (r.abilityUsage[`action-reveal-settled${attemptSuffix}${round}:${attempt}`]!==round||
-        ![...ids.values()].some(e=>e.kind==='action-turn-start'&&e.round===round&&e.attempt===attempt)))return false;
+    if(marker==='session-action-reveal-complete'||marker==='core-action-reveal-complete'){
+      if(r.abilityUsage[`action-reveal-settled${attemptSuffix}${round}:${attempt}`]!==round)return false;
+      // Session can finish the shared reveal before the first action-turn starts:
+      // the native Julius obligation requires deployment (or an actual paid delay)
+      // first. Only a still-current and established pending action may bridge it.
+      const waitingJulius=marker==='session-action-reveal-complete'&&round===s.round.roundNumber&&
+        attempt===nativeRoundAttempt(s)&&s.players.some(p=>p.status==='active'&&p.seat===s.round.prioritySeat&&juliusPendingActionDeployment(s,p.id));
+      if(!waitingJulius&&![...ids.values()].some(e=>e.kind==='action-turn-start'&&e.round===round&&e.attempt===attempt))return false;
+    }
   }
   return true;
 }

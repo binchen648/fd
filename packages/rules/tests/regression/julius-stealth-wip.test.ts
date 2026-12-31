@@ -47,7 +47,7 @@ import { advanceAbilityPhase, initializeActionTurns, processAbilityEvent } from 
 import { finishOpening, humans, playPair, dispatch } from '../acceptance/seven-roster-test-helpers';
 import { timedResourceSuppressed } from '../../src/core/rule-overrides';
 import { refreshDerivedCardPlayForbids } from '../../src/ability/color-token';
-import { nativeRoundAttempt,nativeRoundAttemptEventId,currentNativeAttemptEventAllowed } from '../../src/ability/round-attempt-event';
+import { nativeRoundAttempt,nativeRoundAttemptEventId,currentNativeAttemptEventAllowed,validNativeRoundAttemptStateForRestore } from '../../src/ability/round-attempt-event';
 import { drawLostbeltEvent,LOSTBELT_EVENT_IDS } from '../../src/core/alien-lostbelt-event-pile';
 const JULIUS='master.julius';
 it('native candidate cannot deploy at advance; own action entry must offer a real battlefield deployment',()=>{
@@ -494,7 +494,16 @@ it('native Nursery restarts the same numbered round and Julius owes exactly the 
    expect(rt().processedEvents).not.toContain(deploy);expect(rt().processedEvents).not.toContain(action);
    expect(room.legalDeploymentActions('p1').some(a=>a.type==='deploy_player'&&a.locationId===destination)).toBe(true);
    // The second attempt must be restorable while genuinely awaiting deployment.
-   if(attempt){room=restoreMatchSession(JSON.parse(JSON.stringify(room.serializeSession())),auth);expect(room.legalDeploymentActions('p1').length).toBeGreaterThan(0);}
+   if(attempt){
+     expect(validNativeRoundAttemptStateForRestore(state())).toBe(true);
+     const changed=structuredClone(state()),changedRt=changed.abilityRuntime!;
+     changedRt.processedEvents=changedRt.processedEvents.filter(k=>k!=='julius-stealth:2:1:p1:julius_advance_deferred');
+     expect(validNativeRoundAttemptStateForRestore(changed)).toBe(false);
+     const wrongActor=structuredClone(state());wrongActor.round.prioritySeat=state().players[1]!.seat;
+     expect(validNativeRoundAttemptStateForRestore(wrongActor)).toBe(false);
+     room=restoreMatchSession(JSON.parse(JSON.stringify(room.serializeSession())),auth);
+     expect(room.legalDeploymentActions('p1').length).toBeGreaterThan(0);
+   }
    dispatch(room,'p1',{type:'deploy_player',locationId:destination});drain();
    expect(owner().locationId).toBe(destination);
    expect(rt().processedEvents.filter(id=>id===deploy)).toHaveLength(1);
