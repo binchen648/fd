@@ -1,7 +1,7 @@
 import { publicToolDecisionStage } from '../../ability/tokiomi-public-tools';
 import type { ChooseTargetAction } from '../../ability/types';
 import type { Choice, Context } from '../context';
-import { automationTargetMinimum } from '../staged-play-continuation';
+import { automationTargetCandidates, automationTargetMinimum } from '../staged-play-continuation';
 import { isLeadingHuman } from './team-pressure';
 
 // Single-victim printed abilities whose identifiers do not describe their effect.
@@ -60,7 +60,7 @@ export function evaluateTarget(ctx: Context, action: ChooseTargetAction): Choice
   const min = Math.max(automationTargetMinimum(view, action, playerId), pending?.min ?? 0);
   const max = Math.min(action.max, pending?.max ?? action.max);
   let left = budget?.mana ?? Infinity;
-  const ranked = [...new Set(action.candidates)]
+  const ranked = [...new Set(automationTargetCandidates(view, action, playerId))]
     .filter(id => !pending || pending.candidates.includes(id))
     .map(id => ({ id, cost: budget ? budget.costs[id] ?? Infinity : 0,
       score: value(ctx, id, purpose, window?.candidates?.find(c => c.id === id)?.label ?? id) }))

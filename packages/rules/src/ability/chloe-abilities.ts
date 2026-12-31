@@ -175,6 +175,7 @@ export function chloeUbwMatchingPlayCandidates(
   controllerId: string,
   targetBasePower: number,
   printedPower?: ChloePrintedPowerReader,
+  canPlayCard?: (state: GameState, controllerId: string, cardInstanceId: string) => boolean,
 ): string[] {
   const pack = state.abilityRuntime?.pack;
   if (!pack) return [];
@@ -188,7 +189,8 @@ export function chloeUbwMatchingPlayCandidates(
             const raw = pack.cards[c.definitionId]?.cardFace?.basePower;
             return typeof raw === 'number' && Number.isFinite(raw) ? raw : undefined;
           })();
-      return typeof bp === 'number' && Number.isFinite(bp) && bp === targetBasePower;
+      return typeof bp === 'number' && Number.isFinite(bp) && bp === targetBasePower &&
+        (!canPlayCard || canPlayCard(state, controllerId, c.instanceId));
     })
     .map(c => c.instanceId)
     .sort();
@@ -201,8 +203,9 @@ export function buildChloeUbwPlayDecision(
   targetBasePower: number,
   closedCardId: string,
   printedPower?: ChloePrintedPowerReader,
+  canPlayCard?: (state: GameState, controllerId: string, cardInstanceId: string) => boolean,
 ): PendingDecision {
-  const candidates = chloeUbwMatchingPlayCandidates(state, ctx.controllerId, targetBasePower, printedPower);
+  const candidates = chloeUbwMatchingPlayCandidates(state, ctx.controllerId, targetBasePower, printedPower, canPlayCard);
   const max = Math.min(2, candidates.length);
   const target: RuleNode = {
     id: CHLOE_UBW_PLAY_TARGET,
@@ -231,6 +234,7 @@ export function validChloeUbwPlayDecision(
   state: GameState,
   decision: PendingDecision,
   printedPower?: ChloePrintedPowerReader,
+  canPlayCard?: (state: GameState, controllerId: string, cardInstanceId: string) => boolean,
 ): boolean {
   if (state.round.activePhase !== 'action') return false;
   if (decision.controllerId !== decision.context.controllerId) return false;
@@ -263,14 +267,16 @@ export function validChloeUbwPlayDecision(
   if (typeof rawClosedPower === 'number' && Number.isFinite(rawClosedPower) && rawClosedPower !== targetBasePower) {
     return false;
   }
-  const expected = chloeUbwMatchingPlayCandidates(state, decision.controllerId, targetBasePower, printedPower);
-  const expectedMax = Math.min(2, expected.length);
-  return (
-    decision.min === 0 &&
-    decision.max === expectedMax &&
-    decision.candidates.length === expected.length &&
-    decision.candidates.every((id, idx) => id === expected[idx])
-  );
+  const expected = chloeUbwMatchingPlayCandidates(state, decision.controllerId, targetBasePower, printedPower, canPlayCard);
+  const matches = (list: readonly string[]) =>
+    decision.max === Math.min(2, list.length) &&
+    decision.candidates.length === list.length &&
+    decision.candidates.every((id, idx) => id === list[idx]);
+  if (decision.min !== 0) return false;
+  if (matches(expected)) return true;
+  if (!canPlayCard) return false;
+  const legacyExpected = chloeUbwMatchingPlayCandidates(state, decision.controllerId, targetBasePower, printedPower);
+  return matches(legacyExpected);
 }
 
 /**

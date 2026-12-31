@@ -5221,7 +5221,9 @@ function candidates(s: GameState, ctx: EffectContext, target: RuleNode): string[
   }
   if (ctx.abilityId === CHLOE_UBW_ABILITY && target.id === CHLOE_UBW_PLAY_TARGET) {
     const bp = typeof target.targetBasePower === 'number' ? target.targetBasePower : undefined;
-    return bp !== undefined && Number.isFinite(bp) ? chloeUbwMatchingPlayCandidates(s, ctx.controllerId, bp, unmodifiedPrintedAttackRank) : [];
+    return bp !== undefined && Number.isFinite(bp)
+      ? chloeUbwMatchingPlayCandidates(s, ctx.controllerId, bp, unmodifiedPrintedAttackRank, canPlayEffectFromHandOrDeck)
+      : [];
   }
   if (ctx.abilityId === CHLOE_PASSIVE_PLAY_ABILITY && target.id === CHLOE_PASSIVE_PLAY_TARGET) {
     if (!isNativeChloeS3PassiveSource(s, ctx.sourceCardId, ctx.controllerId, ctx.abilityId)) return [];
@@ -5324,7 +5326,9 @@ function candidates(s: GameState, ctx: EffectContext, target: RuleNode): string[
   }
   if (target.id === 'parvati-trishula-hand') {
     return s.cards
-      .filter(c => c.controllerPlayerId === ctx.controllerId && c.zone === 'hand' && definition(s, c.instanceId)?.cardType === 'basic_attack')
+      .filter(c => c.controllerPlayerId === ctx.controllerId && c.zone === 'hand' &&
+        isParvatiBasicAttackFace(s, c.instanceId) &&
+        canPlayEffectCardCandidate(s, ctx.controllerId, c.instanceId, ['hand'], isParvatiBasicAttackFace))
       .map(c => c.instanceId);
   }
   if (target.id === 'parvati-trishula-opponent') {
@@ -9282,6 +9286,10 @@ class EffectPlayConversionPrompt extends Error {
 /** Multi-step choice uses the server-owned previous selection, not a newly supplied card id. */
 function effectSelectedHandIds(command:AbilityCommand,pending?:PendingDecision):readonly string[] {
   if(command.type!=='choose_target'||!Array.isArray(command.selectedIds))return [];
+  if(pending?.id===command.decisionId&&pending.target.id===ARJUNA_BLESSED_HERO_PLAY_TARGET){
+    const pickedId=typeof pending.target.pickedCardId==='string'?pending.target.pickedCardId:pending.context.selections.arjunaPickedCard?.[0];
+    return pickedId&&command.selectedIds.length===1&&command.selectedIds[0]===`play:${pickedId}`&&pending.candidates.includes(command.selectedIds[0])?[pickedId]:[];
+  }
   if(pending?.id===command.decisionId&&command.selectedIds.length===1&&command.selectedIds[0]==='明置') {
     if(pending.target.id===BITEN_MOVE_FACE&&pending.context.abilityId===BITEN_AFTER_MOVE)return pending.context.selections[BITEN_MOVE_ATTACK]??[];
     if(pending.target.id===SKADI_HURRICANE_FACE.id)return pending.context.selections[SKADI_HURRICANE_CARD.id]??[];
@@ -10839,6 +10847,163 @@ function submitPublicTool(s:GameState,d:PendingDecision,selected:string[]):void 
       installTargetedTotalPower(s,ctx,[owner.id],-2,'tokiomi-silver-sword-total');
   delete r.pendingDecision;
 }
+function effectPlayPolicyFor(
+  sourceZones: readonly string[],
+  allowsFace?: EffectPlayPolicy['allowsFace'],
+): EffectPlayPolicy {
+  return {
+    waiveManaCost: false,
+    advanceGroupException: false,
+    sourceZones,
+    ignoreRestrictedDrawLock: false,
+    manaDiscount: 0,
+    waiveEightManaGate: false,
+    allowsFace,
+  };
+}
+function isParvatiBasicAttackFace(s: GameState, id: string): boolean {
+  return definition(s, id)?.cardType === 'basic_attack';
+}
+function canPlayEffectCardCandidate(
+  s: GameState,
+  playerId: string,
+  cardInstanceId: string,
+  sourceZones: readonly string[],
+  allowsFace?: EffectPlayPolicy['allowsFace'],
+  extraManaCost = 0,
+): boolean {
+  const policy = effectPlayPolicyFor(sourceZones, allowsFace);
+  const choice: BabylonPlay = { type: 'play_card', cardInstanceId, faceDown: false };
+  const affordable = (quote: number | undefined) => quote !== undefined &&
+    (extraManaCost <= 0 || quoteOwnManaPayment(s, playerId, extraManaCost + quote) !== undefined);
+  if (affordable(effectPlayModeQuote(s, playerId, choice, policy))) return true;
+  const converted = sourceZones.includes('hand') ? basicConversionChoice(s, playerId, cardInstanceId) : undefined;
+  return !!converted && affordable(effectPlayModeQuote(s, playerId, converted, policy));
+}
+function canPlayEffectBatch(
+  s: GameState,
+  playerId: string,
+  selectedIds: readonly string[],
+  sourceZones: readonly string[],
+  allowsFace?: EffectPlayPolicy['allowsFace'],
+): boolean {
+  if (selectedIds.length === 0) return true;
+  const policy = effectPlayPolicyFor(sourceZones, allowsFace);
+  const choices: BabylonPlay[] = selectedIds.map(id => ({ type: 'play_card', cardInstanceId: id, faceDown: false }));
+  if (effectPlayBatchQuote(s, playerId, choices, policy) !== undefined) return true;
+  if (!sourceZones.includes('hand')) return false;
+  const converted = choices.map(c => basicConversionChoice(s, playerId, c.cardInstanceId));
+  if (!converted.some(Boolean)) return false;
+  const visit = (index: number, current: BabylonPlay[]): boolean => {
+    if (index >= choices.length) return effectPlayBatchQuote(s, playerId, current, policy) !== undefined;
+    if (visit(index + 1, current)) return true;
+    const alt = converted[index];
+    if (!alt) return false;
+    const next = [...current];
+    next[index] = alt;
+    return visit(index + 1, next);
+  };
+  return visit(0, choices);
+}
+function canPlayEffectFromHandOrDeck(s: GameState, playerId: string, cardInstanceId: string): boolean {
+  return canPlayEffectCardCandidate(s, playerId, cardInstanceId, ['hand', 'deck']);
+}
+function arjunaBlessedHeroProjectedCandidates(s: GameState, pending: PendingDecision): string[] {
+  if (!validArjunaBlessedHeroPlayDecision(s, pending)) return [];
+  const pickedCardId = typeof pending.target.pickedCardId === 'string'
+    ? pending.target.pickedCardId
+    : pending.context.selections.arjunaPickedCard?.[0];
+  if (!pickedCardId) return ['keep'];
+  const canPlay = canPlayEffectCardCandidate(s, pending.controllerId, pickedCardId, ['hand'], undefined, 2);
+  return canPlay && pending.candidates.includes(`play:${pickedCardId}`)
+    ? [`play:${pickedCardId}`, 'keep']
+    : ['keep'];
+}
+function projectedPendingDecisionCandidates(s: GameState, pending: PendingDecision, viewerId = pending.controllerId): string[] {
+  if (pending.target.id === castlePick) return castlePendingCandidates(s, pending);
+  if (pending.target.id === CHLOE_UBW_PLAY_TARGET) {
+    if (!validChloeUbwPlayDecision(s, pending, unmodifiedPrintedAttackRank, canPlayEffectFromHandOrDeck)) return [];
+    const targetBasePower = typeof pending.target.targetBasePower === 'number' ? pending.target.targetBasePower : undefined;
+    return targetBasePower !== undefined && Number.isFinite(targetBasePower)
+      ? chloeUbwMatchingPlayCandidates(s, pending.controllerId, targetBasePower, unmodifiedPrintedAttackRank, canPlayEffectFromHandOrDeck)
+          .filter(id => pending.candidates.includes(id))
+      : [];
+  }
+  if (pending.target.id === ARJUNA_BLESSED_HERO_PLAY_TARGET) {
+    return arjunaBlessedHeroProjectedCandidates(s, pending);
+  }
+  if (pending.target.id === COPY_PRINTED_PROFILE_TARGET || pending.target.id === COPY_CHOICE || pending.target.id === STANCE_CHOICE) {
+    return validSkillCopyOrStanceDecision(s, pending) ? pending.candidates : [];
+  }
+  if (pending.target.id === ASHWATTHAMA_CURSE_TARGET) {
+    return validAshwatthamaCurseDecision(s, pending, (st, id) => Boolean(cardTextSuppressionSource(st, id)))
+      ? ashwatthamaCurseLiveCandidates(s, pending.controllerId) : [];
+  }
+  if (pending.target.id === ASHWATTHAMA_EXTRA_SITUATION_TARGET) {
+    return validAshwatthamaExtraSituationDecision(s, pending) ? pending.candidates : [];
+  }
+  if (pending.target.id === ASHWATTHAMA_DUST_TARGET) {
+    return validAshwatthamaDustDecision(s, pending, (st, id) => Boolean(cardTextSuppressionSource(st, id))) ? pending.candidates : [];
+  }
+  if (pending.context.abilityId === MORDRED_HELM_PLAY) return mordredHelmPendingCandidates(s, pending);
+  if (pending.context.abilityId === DIVINE_OCEAN_ACTION) return validOceanDecision(s, pending) ? pending.candidates : [];
+  if (summerExchanges[pending.context.abilityId]) return validSummerExchangeDecision(s, pending) ? pending.candidates : [];
+  if (pending.interaction?.kind === 'ruler_seal_move_v1') return rulerSealPendingMoveCandidates(s, pending);
+  if (isBeastDecision(pending)) return expectedChaosBeastDecision(s, pending)?.candidates ?? [];
+  if (pending.target.id === MORGAN_AVALON_PAYMENT) return morganAvalonPaymentOptions(s, pending) ? pending.candidates : [];
+  if (pending.target.id === 'direct_ruler_seal_option') return directSealOffer(s, pending.context.directRulerSealId ?? '', viewerId)?.candidates ?? [];
+  if (pending.context.abilityId === SKADI_HURRICANE) return skadiHurricaneDecisionOptions(s, pending);
+  if (pending.context.abilityId === CARMILLA_TORTURE) return carmillaDarkSlots(s, pending.context);
+  if (pending.target.id === MOLAY_CLOSE_TARGET) return molayCloseOptions(s, pending.context);
+  if (pending.target.id === RYOUMA_EXTRA_PLAY) return ryoumaExtraPlayOptions(s, pending.context);
+  if (pending.target.id === RYOUMA_DRAGON_DISCARD) return ryoumaDiscardOptions(s, viewerId);
+  if (isNurseryGriefDecision(pending)) return nurseryGriefPendingOptions(s, pending);
+  if (isServerRewardChoiceDecision(pending) || pending.target.id === durgaTarget || pending.target.id === hassanVarTarget ||
+      pending.interaction || pending.sharedAttackPayment || pending.amakusaDeploymentEntry || pending.skillUseGuard ||
+      isIshtarChoice(pending) || pending.target.id === BRYN_TARGET || pending.target.id === ECHO_COLLECTION_CHOICE ||
+      pending.target.id === ECHO_HUNT_CHOICE) {
+    return pending.candidates;
+  }
+  if (pending.context.abilityId === BARGHEST_SWAP) return barghestPendingAllowed(s, pending);
+  return candidates(s, pending.context, pending.target).filter(id => pending.candidates.includes(id));
+}
+// The recorded candidate count is a signed opening fact, not the current batch capacity.
+// Optional face-up effect plays must expose the same live cap to clients, AI and submission.
+function projectedPendingDecisionMaximum(
+  s: GameState, pending: PendingDecision, liveChoices: readonly string[],
+  projectedBudget?: ReturnType<typeof pendingPlayBudget>,
+): number {
+  const chloe = pending.target.id === CHLOE_UBW_PLAY_TARGET;
+  if (!chloe && pending.target.id !== 'parvati-trishula-hand') return pending.max;
+  let max = Math.min(pending.max, chloe ? 2 : 3, liveChoices.length);
+  while (max > 0 && faceUpCardPlayLimitReached(s, pending.controllerId, max)) max--;
+  if (max <= 1) return max;
+
+  // The cheapest quoted individual modes give a lower bound on group cost:
+  // joint attack adjustments only add costs. Prune over-budget subsets before
+  // asking the same full batch gate that submission uses (at most 2/3 cards).
+  const budget = projectedBudget ?? pendingPlayBudget(s, pending, [...liveChoices]);
+  if (!budget) return 0;
+  const ranked = liveChoices.flatMap(id => {
+    const cost = budget.costs[id];
+    return typeof cost === 'number' && Number.isFinite(cost) && cost >= 0 ? [{ id, cost }] : [];
+  }).sort((a,b) => a.cost-b.cost);
+  max = Math.min(max, ranked.length);
+  const zones = chloe ? ['hand', 'deck'] : ['hand'];
+  const allowsFace = chloe ? undefined : isParvatiBasicAttackFace;
+  const canComplete = (start: number, left: number, mana: number, selected: string[]): boolean => {
+    if (left === 0) return canPlayEffectBatch(s, pending.controllerId, selected, zones, allowsFace);
+    if (ranked.length-start < left || ranked.slice(start,start+left).reduce((sum, row) => sum+row.cost,0) > mana) return false;
+    for (let i=start; i<=ranked.length-left; i++) {
+      const row = ranked[i]!;
+      if (row.cost > mana) break;
+      if (canComplete(i+1,left-1,mana-row.cost,[...selected,row.id])) return true;
+    }
+    return false;
+  };
+  while (max > 1 && !canComplete(0,max,budget.mana,[])) max--;
+  return max;
+}
 function collectLegalActions(s: GameState, playerId: string): LegalAction[] {
   if(shiftedRefillAwaitingEntry(s))return [];
   const r = runtime(s); const p = s.players.find(p => p.id === playerId); if (!p || p.status !== 'active') return [];
@@ -10864,10 +11029,10 @@ function collectLegalActions(s: GameState, playerId: string): LegalAction[] {
     if (sealedActivationChoice(s,pending) || unpaidPendingRulerGrant(s,pending) || staleRestrictedSkillExchange(s,pending) ||
         staleVolunteerCloseDecision(s,pending)) return [{type:'choose_target',decisionId:pending.id,candidates:[],min:0,max:0}];
     if(firstVolunteerCloseDecision(pending))return [{type:'choose_target',decisionId:pending.id,candidates:firstVolunteerCloseTargets(s,pending),min:pending.min,max:pending.max}];
-    const projectedCandidates = pending.target.id===castlePick ? castlePendingCandidates(s,pending) : pending.target.id === CHLOE_UBW_PLAY_TARGET ? (validChloeUbwPlayDecision(s, pending, unmodifiedPrintedAttackRank) ? pending.candidates : []) : pending.context.abilityId === MORDRED_HELM_PLAY ? mordredHelmPendingCandidates(s, pending) : pending.context.abilityId===DIVINE_OCEAN_ACTION ? (validOceanDecision(s,pending)?pending.candidates:[]) : summerExchanges[pending.context.abilityId] ? (validSummerExchangeDecision(s,pending)?pending.candidates:[]) : pending.interaction?.kind==='ruler_seal_move_v1' ? rulerSealPendingMoveCandidates(s,pending) : isBeastDecision(pending) ? (expectedChaosBeastDecision(s,pending)?.candidates??[]) : pending.target.id===MORGAN_AVALON_PAYMENT ? (morganAvalonPaymentOptions(s,pending)?pending.candidates:[]) : pending.target.id==='direct_ruler_seal_option' ? (directSealOffer(s,pending.context.directRulerSealId??'',playerId)?.candidates??[]) : pending.context.abilityId===SKADI_HURRICANE ? skadiHurricaneDecisionOptions(s,pending) : pending.context.abilityId===CARMILLA_TORTURE ? carmillaDarkSlots(s,pending.context) : pending.target.id === MOLAY_CLOSE_TARGET ? molayCloseOptions(s,pending.context) : pending.target.id === RYOUMA_EXTRA_PLAY ? ryoumaExtraPlayOptions(s,pending.context) : pending.target.id === RYOUMA_DRAGON_DISCARD ? ryoumaDiscardOptions(s, playerId) : isNurseryGriefDecision(pending) ? nurseryGriefPendingOptions(s, pending) : isServerRewardChoiceDecision(pending) || pending.target.id===durgaTarget || pending.target.id===hassanVarTarget || pending.interaction || pending.sharedAttackPayment || pending.amakusaDeploymentEntry || pending.skillUseGuard || isIshtarChoice(pending) || pending.target.id===BRYN_TARGET || pending.target.id===ECHO_COLLECTION_CHOICE || pending.target.id===ECHO_HUNT_CHOICE ? pending.candidates : pending.context.abilityId===BARGHEST_SWAP ? barghestPendingAllowed(s,pending) : candidates(s, pending.context, pending.target);
+    const projectedCandidates = projectedPendingDecisionCandidates(s, pending, playerId);
     const expiredCastle=pending.target.id===castlePick&&!projectedCandidates.length&&validCastleOfferShape(s,pending);
     return pending.controllerId === playerId
-      ? [{ type: 'choose_target', decisionId: pending.id, candidates: [...projectedCandidates], min: expiredCastle?0:pending.min, max: expiredCastle?0:pending.max }]
+      ? [{ type: 'choose_target', decisionId: pending.id, candidates: [...projectedCandidates], min: expiredCastle?0:pending.min, max: expiredCastle?0:projectedPendingDecisionMaximum(s,pending,projectedCandidates) }]
       : [];
   }
   const window = r.responseWindows[0];
@@ -17741,12 +17906,7 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
       const fromDeck = picked.zone === 'deck';
       moveCard(s, chosenId, 'hand');
       if (fromDeck) shuffle(s, p.id);
-      const playCost = cardPlayManaCost(s, chosenId, undefined, false);
-      const totalExtraMana = 2 + playCost;
-      const canOfferPlay =
-        !hasEffectDefeat(s, p.id) &&
-        !faceUpCardPlayLimitReached(s, p.id, 1) &&
-        quoteOwnManaPayment(s, p.id, totalExtraMana) !== undefined;
+      const canOfferPlay = canPlayEffectCardCandidate(s, p.id, chosenId, ['hand'], undefined, 2);
       if (canOfferPlay && !r.pendingDecision) {
         r.pendingDecision = buildArjunaBlessedHeroPlayDecision(ctx, nextId(s, 'arjuna-blessed-hero-play'), chosenId);
       }
@@ -17875,13 +18035,13 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
       r.abilityUsage[chloeUbwClosedPowerKey(ctx.sourceCardId, closeId, s.round.roundNumber)] = targetBasePower;
       closeOwnAttack(s, p.id, closeId, false, ctx.abilityId);
       r.abilityUsage[chloeUbwUsedRoundKey(ctx.sourceCardId, p.id)] = s.round.roundNumber;
-      const matching = chloeUbwMatchingPlayCandidates(s, p.id, targetBasePower, unmodifiedPrintedAttackRank);
+      const matching = chloeUbwMatchingPlayCandidates(s, p.id, targetBasePower, unmodifiedPrintedAttackRank, canPlayEffectFromHandOrDeck);
       if (matching.length === 0) {
         if (active(s, ctx.sourceCardId) && !isCardCloseForbidden(s, ctx.sourceCardId, p.id)) {
           closeOwnAttack(s, p.id, ctx.sourceCardId, false, ctx.abilityId);
         }
       } else if (!r.pendingDecision) {
-        r.pendingDecision = buildChloeUbwPlayDecision(s, ctx, nextId(s, 'chloe-ubw-play'), targetBasePower, closeId, unmodifiedPrintedAttackRank);
+        r.pendingDecision = buildChloeUbwPlayDecision(s, ctx, nextId(s, 'chloe-ubw-play'), targetBasePower, closeId, unmodifiedPrintedAttackRank, canPlayEffectFromHandOrDeck);
       }
       break;
     }
@@ -18869,6 +19029,21 @@ function pendingPlayBudget(s: GameState, pending: PendingDecision, choices: stri
     const a = restoredAbility(s,pending.context.sourceCardId,pending.context.abilityId);
     if (a) return { mana: player(s,pending.controllerId).mana, costs: bradamanteRingQuotes(s,pending.context,a) };
   }
+  if (pending.target.id === 'parvati-trishula-hand' || pending.target.id === CHLOE_UBW_PLAY_TARGET) {
+    const sourceZones = pending.target.id === CHLOE_UBW_PLAY_TARGET ? ['hand', 'deck'] : ['hand'];
+    const allowsFace = pending.target.id === 'parvati-trishula-hand' ? isParvatiBasicAttackFace : undefined;
+    const policy = effectPlayPolicyFor(sourceZones, allowsFace);
+    return {
+      mana: player(s, pending.controllerId).mana + availableManaPaymentCredit(s, pending.controllerId),
+      costs: Object.fromEntries(choices.flatMap(id => {
+        const normal = effectPlayModeQuote(s, pending.controllerId, { type: 'play_card', cardInstanceId: id, faceDown: false }, policy);
+        const convChoice = sourceZones.includes('hand') ? basicConversionChoice(s, pending.controllerId, id) : undefined;
+        const conv = convChoice ? effectPlayModeQuote(s, pending.controllerId, convChoice, policy) : undefined;
+        const quotes = [normal, conv].filter((v): v is number => v !== undefined);
+        return quotes.length ? [[id, Math.min(...quotes)] as const] : [];
+      })),
+    };
+  }
   if (pending.interaction?.kind === 'discard_basic_replay_choice_v1') {
     return {
       mana: player(s, pending.controllerId).mana,
@@ -19801,12 +19976,14 @@ function parvatiImaginaryDiscardDecision(s:GameState,ctx:EffectContext,id:string
     options:[{id:'keep',label:'保留《'+drawnName+'》'},{id:'discard',label:'弃置《'+drawnName+'》'}],count:{min:1,max:1}},
     candidates:['keep','discard'],min:1,max:1,remainingEffects:[]};
 }
-function parvatiTrishulaHandDecision(s:GameState,ctx:EffectContext,id:string):PendingDecision|undefined{
+function parvatiTrishulaHandDecision(s:GameState,ctx:EffectContext,id:string,legacyUnfiltered=false):PendingDecision|undefined{
   const source=s.cards.find(c=>c.instanceId===ctx.sourceCardId);
   if(!/^parvati-trishula-hand-[1-9][0-9]*$/.test(id)||ctx.abilityId!==PARVATI_PLAY||ctx.event||!source||
      !liveParvatiPlaySource(s,source,ctx.controllerId)||runtime(s).usedAbilities[source.instanceId+':'+PARVATI_PLAY]!==s.round.roundNumber||
      Object.keys(ctx.selections).length||Object.keys(ctx.variables).length||ctx.bindings&&Object.keys(ctx.bindings).length)return;
-  const hand=candidates(s,ctx,{id:'parvati-trishula-hand',type:'card_instance'});
+  const hand = legacyUnfiltered
+    ? s.cards.filter(c=>c.controllerPlayerId===ctx.controllerId&&c.zone==='hand'&&isParvatiBasicAttackFace(s,c.instanceId)).map(c=>c.instanceId)
+    : candidates(s,ctx,{id:'parvati-trishula-hand',type:'card_instance'});
   if(!hand.length)return;
   const max=Math.min(3,hand.length);
   return {id,controllerId:ctx.controllerId,context:ctx,target:{id:'parvati-trishula-hand',type:'card_instance',count:{min:0,max}},
@@ -19949,7 +20126,9 @@ export function isCanonicalGenericPendingDecisionForRestore(s: GameState, decisi
   }
   if (decision.target.id === 'parvati-trishula-hand' || decision.context.abilityId===PARVATI_PLAY) {
     const expected=parvatiTrishulaHandDecision(s,decision.context,decision.id);
-    return !!expected&&exactRestoreValue(expected,decision);
+    if (expected && exactRestoreValue(expected, decision)) return true;
+    const legacyExpected=parvatiTrishulaHandDecision(s,decision.context,decision.id,true);
+    return !!legacyExpected&&exactRestoreValue(legacyExpected,decision);
   }
   if (decision.target.id===LIONKING_STALLION_PAYMENT || decision.context.abilityId===LIONKING_STALLION_PAYMENT) return validLionkingStallionPayment(s,decision);
   if (decision.target.id === BABYLON_CHOICE || decision.context.abilityId === BABYLON_CHOICE) return validBabylonDecision(s, decision);
@@ -19961,7 +20140,7 @@ export function isCanonicalGenericPendingDecisionForRestore(s: GameState, decisi
   if(decision.target.id==='zouken-siphon-loser') return exactRestoreValue(decision,zoukenSiphonDecision(s,decision.context,decision.id));
   if (decision.target.id === ARJUNA_BLESSED_HERO_PLAY_TARGET) return validArjunaBlessedHeroPlayDecision(s, decision);
   if (decision.target.id === ARJUNA_PROPHECY_DISCARD_TARGET) return validArjunaProphecyDiscardDecision(s, decision);
-  if (decision.target.id === CHLOE_UBW_PLAY_TARGET) return validChloeUbwPlayDecision(s, decision, unmodifiedPrintedAttackRank);
+  if (decision.target.id === CHLOE_UBW_PLAY_TARGET) return validChloeUbwPlayDecision(s, decision, unmodifiedPrintedAttackRank, canPlayEffectFromHandOrDeck);
     if (decision.context.abilityId===CARMILLA_TORTURE) return validCarmillaTortureDecision(s,decision);
   if (decision.context.abilityId === ALBION_STARFALL_ABILITY) return validStarfallDecision(s, decision);
   if (decision.interaction?.kind === 'wither_pain_stake_v1') return isWitherPainStakePendingDecisionLiveValid(s, decision);
@@ -30136,10 +30315,9 @@ export function projectAbilityState(s: GameState, viewerId: string): AbilityPlay
       const ownerChoice = usesOwnerLegalChoice ? view.legalActions.find(
         action => action.type === 'choose_target' && action.decisionId === d.id,
       ) : undefined;
-      const projectedCandidates = unpaidRuler ? [] : d.target.id===castlePick ? castlePendingCandidates(s,d) : d.target.id === CHLOE_UBW_PLAY_TARGET ? (validChloeUbwPlayDecision(s, d, unmodifiedPrintedAttackRank) ? d.candidates : []) : d.target.id === ASHWATTHAMA_CURSE_TARGET ? (validAshwatthamaCurseDecision(s, d, (st, id) => Boolean(cardTextSuppressionSource(st, id))) ? ashwatthamaCurseLiveCandidates(s, d.controllerId) : []) : d.target.id === ASHWATTHAMA_EXTRA_SITUATION_TARGET ? (validAshwatthamaExtraSituationDecision(s, d) ? d.candidates : []) : d.target.id === ASHWATTHAMA_DUST_TARGET ? (validAshwatthamaDustDecision(s, d, (st, id) => Boolean(cardTextSuppressionSource(st, id))) ? d.candidates : []) : d.context.abilityId === MORDRED_HELM_PLAY ? mordredHelmPendingCandidates(s, d) : usesOwnerLegalChoice
+      const projectedCandidates = unpaidRuler ? [] : usesOwnerLegalChoice
         ? (ownerChoice?.type === 'choose_target' ? ownerChoice.candidates : [])
-        : d.interaction?.kind==='ruler_seal_move_v1'
-        ? rulerSealPendingMoveCandidates(s,d) : d.context.abilityId===SKADI_HURRICANE ? skadiHurricaneDecisionOptions(s,d) : d.context.abilityId===CARMILLA_TORTURE ? carmillaDarkSlots(s,d.context) : d.target.id === MOLAY_CLOSE_TARGET ? molayCloseOptions(s,d.context) : d.target.id === RYOUMA_EXTRA_PLAY ? ryoumaExtraPlayOptions(s,d.context) : d.target.id === RYOUMA_DRAGON_DISCARD ? ryoumaDiscardOptions(s, viewerId) : isNurseryGriefDecision(d) ? nurseryGriefPendingOptions(s, d) : d.interaction || d.sharedAttackPayment || d.amakusaDeploymentEntry || d.skillUseGuard || isIshtarChoice(d) || d.target.id===BRYN_TARGET || d.target.id===COPY_CHOICE || d.target.id===STANCE_CHOICE || d.target.id===COPY_PRINTED_PROFILE_TARGET || d.target.id===ECHO_COLLECTION_CHOICE || d.target.id===ECHO_HUNT_CHOICE ? d.candidates : candidates(s, d.context, d.target).filter(id => d.candidates.includes(id));
+        : projectedPendingDecisionCandidates(s, d, viewerId);
       const playBudget = pendingPlayBudget(s, d, projectedCandidates);
       const sourceCardInstanceId = d.interaction?.sourceCardInstanceId ?? d.context.sourceCardId;
       // An opaque battlefield slot is not a visible source identity.
@@ -30155,7 +30333,7 @@ export function projectAbilityState(s: GameState, viewerId: string): AbilityPlay
         revealSource?.definitionId==='master.sion.skill.s1' && revealSource.ownerPlayerId===viewerId &&
         revealSource.controllerPlayerId===viewerId ? r.pack.cards[schoolId]?.name : undefined;
       const expiredCastle=d.target.id===castlePick&&!projectedCandidates.length&&validCastleOfferShape(s,d);
-      view.pendingDecision = { id: d.id, candidates: [...projectedCandidates], min: ownerChoice?.type==='choose_target'&&isPublicToolDecision(d)?ownerChoice.min:unpaidRuler||expiredCastle ? 0 : d.min, max: ownerChoice?.type==='choose_target'&&isPublicToolDecision(d)?ownerChoice.max:unpaidRuler||expiredCastle ? 0 : d.max,
+      view.pendingDecision = { id: d.id, candidates: [...projectedCandidates], min: ownerChoice?.type==='choose_target'&&isPublicToolDecision(d)?ownerChoice.min:unpaidRuler||expiredCastle ? 0 : d.min, max: ownerChoice?.type==='choose_target'&&isPublicToolDecision(d)?ownerChoice.max:unpaidRuler||expiredCastle ? 0 : projectedPendingDecisionMaximum(s,d,projectedCandidates,playBudget),
         targetPurpose,
         ...(playBudget ? { playBudget } : {}),
         ...(trainingCoverName ? { trainingCoverName } : {}),
@@ -30871,7 +31049,8 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
         break;
       }
       if (d.target.id === ARJUNA_BLESSED_HERO_PLAY_TARGET) {
-        if (!validArjunaBlessedHeroPlayDecision(s, d) || selected.length !== 1 || !d.candidates.includes(selected[0]!)) {
+        const liveChoices = arjunaBlessedHeroProjectedCandidates(s, d);
+        if (!liveChoices.length || selected.length !== 1 || !liveChoices.includes(selected[0]!)) {
           reject('illegal_target', 'Select whether to pay 2 extra mana and play the card or keep it in hand');
         }
         const choice = selected[0]!;
@@ -30880,12 +31059,11 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
           : d.context.selections.arjunaPickedCard?.[0]!;
         delete r.pendingDecision;
         if (choice === `play:${pickedCardId}`) {
-          const playCost = cardPlayManaCost(s, pickedCardId, undefined, false);
-          if (quoteOwnManaPayment(s, playerId, 2 + playCost) === undefined) {
-            reject('insufficient_resource', 'Not enough mana to pay 2 extra mana plus card play cost');
-          }
+          // liveChoices already quotes the actual legal modes with the extra two mana.
+          // Replaying the selected physical card in the shared transaction preserves the
+          // conversion/payment prompt and atomically rechecks the post-fee play cost.
           payManaWithAmakusa(s, playerId, `arjuna-blessed-hero:${d.context.sourceCardId}`, 2);
-          playBatch(s, playerId, [{ type: 'play_card', cardInstanceId: pickedCardId, faceDown: false }], 'effect', false);
+          playBatch(s, playerId, [{ type: 'play_card', cardInstanceId: pickedCardId, faceDown: false }], 'effect', false, false, ['hand']);
         }
         break;
       }
@@ -30978,8 +31156,11 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
         break;
       }
       if (d.target.id === CHLOE_UBW_PLAY_TARGET) {
-        if (!validChloeUbwPlayDecision(s, d, unmodifiedPrintedAttackRank) || selected.length > 2 || new Set(selected).size !== selected.length ||
-            !selected.every(cid => d.candidates.includes(cid))) {
+        const liveChoices = projectedPendingDecisionCandidates(s, d, playerId);
+        if (!validChloeUbwPlayDecision(s, d, unmodifiedPrintedAttackRank, canPlayEffectFromHandOrDeck) ||
+            selected.length > projectedPendingDecisionMaximum(s,d,liveChoices) || new Set(selected).size !== selected.length ||
+            !selected.every(cid => liveChoices.includes(cid)) ||
+            !canPlayEffectBatch(s, playerId, selected, ['hand', 'deck'])) {
           reject('illegal_target', 'Select 0 to 2 distinct matching cards from hand or deck');
         }
         delete r.pendingDecision;
@@ -31246,8 +31427,10 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
         break;
       }
       if (d.target.id === 'parvati-trishula-hand') {
-        if (!isCanonicalGenericPendingDecisionForRestore(s,d)||!Array.isArray(selected) || selected.length > d.max || new Set(selected).size !== selected.length ||
-            !selected.every(id => d.candidates.includes(id)))
+        const liveChoices = projectedPendingDecisionCandidates(s, d, playerId);
+        if (!isCanonicalGenericPendingDecisionForRestore(s,d)||!Array.isArray(selected) || selected.length > projectedPendingDecisionMaximum(s,d,liveChoices) || new Set(selected).size !== selected.length ||
+            !selected.every(id => liveChoices.includes(id)) ||
+            !canPlayEffectBatch(s, playerId, selected, ['hand'], isParvatiBasicAttackFace))
           reject('illegal_target', 'Select up to 3 distinct basic attacks from hand');
         delete r.pendingDecision;
         if(!recordParvatiTrishulaSelection(s,d.context.sourceCardId,playerId,selected))reject('invalid_source','Trishula selection requires a real declaration');
