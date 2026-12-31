@@ -2,16 +2,38 @@ import type {GameState} from '../schema/game';
 import type {AbilityEvent} from './types';
 import {appendProcessedKey,doHasProcessedEvent,processedKeysWithPrefix} from '../do-incremental-capture';
 import {getEventPrintedReward} from './event-printed-reward';
-import {matchesEventRuleBattlefieldIdentity} from './event-rule';
-import {committedFaceUpAttackPlayIndex,hasFaceUpAttackPlayEventFact} from './attack-entry-facts';
+import {matchesEventRuleBattlefieldIdentity,LIONKING_EVENT_WRITER,lionKingWriterKey} from './event-rule';
+import {isHistoricalAmakusaCopiedSource} from './amakusa-linked-copy';
+import {readMeltCopyOrigin} from './meltryllis-copy-origin';
+import {hasSakuraOwnershipAtIndex} from './sakura-master';
+import {committedFaceUpAttackPlayIndex,hasFaceUpAttackPlayEventFact,exactBookReplacementEvents} from './attack-entry-facts';
 import {isActiveCardSource} from '../core/card-source-state';
 import {nativeRoundAttempt} from './round-attempt-event';
 export const LIONKING_NP='servant.lionking.skill.sc-lionking-3';
 export const LIONKING_REMOVED='lionking_removed_event_vp_updated';
 const PLAY='lionking-actual-play:';
+const FORMAL='lionking_formal_play_committed';
 const RETIRED='lionking-event-removal:';
 export type LionKingRetiredEvent=[token:string,revision:number,index:number,definitionId:string,instanceId:string|null,amount:number];
 type Batch=[round:number,actor:string,source:string,result:string,field:string,play:string,events:LionKingRetiredEvent[]];
+function bookBirthActor(s:GameState,source:GameState['cards'][number],round:number,before:number):string|undefined {
+ const r=s.abilityRuntime!,ids=[1,2,3].map(n=>`servant.lionking.skill.sc-lionking-${n}`);
+ const found=s.players.flatMap(p=>exactBookReplacementEvents(s,p.id).filter(e=>{
+  if(e.sourceCardId!==source.generatedBy||e.details?.servantDefinitionId!=='servant.lionking'||e.roundNumber!>round||r.events.indexOf(e)>=before)return false;
+  try{const rows:unknown=JSON.parse(e.details.skillInstances??'null');if(!Array.isArray(rows)||rows.length!==3)return false;
+   const slots=rows.map((pair,i)=>{if(!Array.isArray(pair)||pair.length!==2||typeof pair[0]!=='string'||pair[1]!==ids[i])return;const c=s.cards.find(c=>c.instanceId===pair[0]);return c&&c.definitionId===pair[1]&&c.generatedBy===e.sourceCardId&&/^servant-replace-skill-[1-9]\d*$/.test(c.instanceId)?c.instanceId:undefined;});
+   return slots.every(Boolean)&&new Set(slots).size===3&&slots[2]===source.instanceId;
+  }catch{return false;}
+ }).map(()=>p.id));return found.length===1?found[0]:undefined;
+}
+function sourceAuthority(s:GameState,sourceId:string,actor:string,round:number,before:number):boolean {
+ const c=s.cards.find(c=>c.instanceId===sourceId);
+ if(c?.definitionId===LIONKING_NP){
+  const birth=!c.generatedBy?s.players.find(p=>c.instanceId===p.id+'-'+LIONKING_NP)?.id:bookBirthActor(s,c,round,before);
+  if(birth&&(birth===actor||hasSakuraOwnershipAtIndex(s,c,birth,actor,before)))return true;
+ }
+ return readMeltCopyOrigin(s,sourceId,actor,round,true)?.definitionId===LIONKING_NP||isHistoricalAmakusaCopiedSource(s,actor,sourceId,LIONKING_NP,round,before);
+}
 const integer=(v:unknown):v is number=>typeof v==='number'&&Number.isSafeInteger(v)&&v>=0;
 const string=(v:unknown):v is string=>typeof v==='string'&&v.length>0;
 function parse(key:string,prefix:string):unknown {try {const value=JSON.parse(key.slice(prefix.length));return JSON.stringify(value)===key.slice(prefix.length)?value:undefined;}catch{return undefined;}}
@@ -21,7 +43,10 @@ export function recordLionKingActualPlay(s:GameState,event:AbilityEvent):void {
  if(!r||c?.definitionId!==LIONKING_NP||!event.playerId||!/^play-[1-9]\d*$/.test(event.id)||!isActiveCardSource(s,c.instanceId)||!hasFaceUpAttackPlayEventFact(event,c.instanceId,event.playerId,'servant_skill'))return;
  const index=committedFaceUpAttackPlayIndex(s,c,event.playerId);if(index===undefined)return;
  const key=PLAY+JSON.stringify([s.round.roundNumber,event.playerId,c.instanceId,index,nativeRoundAttempt(s),event.id]);
- if(!doHasProcessedEvent(r.processedEvents,key))appendProcessedKey(r.processedEvents,key);
+ if(!doHasProcessedEvent(r.processedEvents,key)){
+  r.events.push({type:FORMAL,roundNumber:s.round.roundNumber,playerId:event.playerId,sourceCardId:c.instanceId,cardInstanceId:c.instanceId,triggerEventId:event.id,visibility:event.playerId,details:{definitionId:c.definitionId,ownerId:c.ownerPlayerId,proof:key}});
+  appendProcessedKey(r.processedEvents,key);
+ }
 }
 export function lionKingCurrentPlay(s:GameState,actor:string,source:string):string|undefined {
  const r=s.abilityRuntime;if(!r)return;
@@ -38,8 +63,13 @@ export function recordLionKingRetiredBatch(s:GameState,actor:string,source:strin
 export function validLionKingRemovalHistory(s:GameState):boolean {
  const r=s.abilityRuntime;if(!r)return true;
  const totals=new Map<string,number>(),plays=new Set<string>(),tokens=new Set<string>(),results=new Set<string>();
+ const formal=r.events.filter(e=>e.type===FORMAL),playIds=new Set<string>();
+ if(formal.length!==processedKeysWithPrefix(r.processedEvents,PLAY).length)return false;
  for(const k of processedKeysWithPrefix(r.processedEvents,PLAY)){
   const x=parse(k,PLAY);if(!Array.isArray(x)||x.length!==6||!integer(x[0])||x[0]<1||x[0]>s.round.roundNumber||!string(x[1])||!s.players.some(p=>p.id===x[1])||!string(x[2])||!integer(x[3])||!integer(x[4])||x[4]>nativeRoundAttempt(s,x[0])||!string(x[5])||!/^play-[1-9]\d*$/.test(x[5])||plays.has(k))return false;
+  const matches=formal.filter(e=>e.details?.proof===k),proof=matches[0];
+  if(matches.length!==1||!proof||proof.roundNumber!==x[0]||proof.playerId!==x[1]||proof.sourceCardId!==x[2]||proof.cardInstanceId!==x[2]||proof.triggerEventId!==x[5]||proof.visibility!==x[1]||proof.details?.definitionId!==LIONKING_NP||proof.details?.ownerId!==x[1]||playIds.has(x[5])||!sourceAuthority(s,x[2],x[1],x[0],r.events.indexOf(proof)))return false;
+  playIds.add(x[5]);
   const current=x[0]===s.round.roundNumber&&x[4]===nativeRoundAttempt(s);
   if(current&&committedFaceUpAttackPlayIndex(s,{instanceId:x[2],definitionId:LIONKING_NP},x[1],x[3])===undefined)return false;
   if(!current&&!doHasProcessedEvent(r.processedEvents,x[5]))return false;
@@ -47,7 +77,7 @@ export function validLionKingRemovalHistory(s:GameState):boolean {
  }
  let winner:{playerId:string;sourceCardId:string;round:number;totalRemovedVp:number;resultId:string}|undefined;
  const receipts=r.events.filter(e=>e.type===LIONKING_REMOVED);
- const keys=processedKeysWithPrefix(r.processedEvents,RETIRED);if(keys.length!==receipts.length)return false;
+ const keys=processedKeysWithPrefix(r.processedEvents,RETIRED),writers=processedKeysWithPrefix(r.processedEvents,LIONKING_EVENT_WRITER);if(keys.length!==receipts.length||writers.length!==keys.length)return false;
  for(const [i,key] of keys.entries()){
   const x=parse(key,RETIRED);if(!Array.isArray(x)||x.length!==7)return false;
   const [round,actor,source,result,field,play,rows]=x as Batch;
@@ -62,6 +92,7 @@ export function validLionKingRemovalHistory(s:GameState):boolean {
    if(!string(token)||tokens.has(token)||!integer(revision)||revision>=r.eventRuleZoneRevision||!integer(index)||!string(definition)||(instance!==null&&!string(instance))||!integer(amount)||!matchesEventRuleBattlefieldIdentity(token,revision,index,definition,instance??undefined))return false;
    const v=getEventPrintedReward(r.pack,definition);if(v.kind!=='fixed'||v.value!==amount)return false;tokens.add(token);added+=amount;
   }
+  const rev=rows[0]![1];if(rows.some(row=>row[1]!==rev)||writers[i]!==lionKingWriterKey({actor,source,result,round},rev,rows.map(row=>[row[0],row[2],row[3],row[4],field])))return false;
   const before=totals.get(actor)??0,after=before+added,e=receipts[i];
   if(!Number.isSafeInteger(after)||!e||e.playerId!==actor||e.controllerId!==actor||e.sourceCardId!==source||e.abilityId!=='sc-lionking-3.rhongomyniad-victory'||e.roundNumber!==round||e.resultId!==result||e.battlefieldId!==field||e.triggerEventId!==`${result}:win:${actor}`||e.details?.before!==String(before)||e.details?.added!==String(added)||e.details?.after!==String(after))return false;
   if(winner)return false;

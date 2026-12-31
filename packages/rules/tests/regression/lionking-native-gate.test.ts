@@ -66,7 +66,29 @@ it('real paid Rhongomyniad battle win removes the physical drawn event to the ca
  rt.processedEvents=before.filter(k=>k!==key);expect(validLionKingRemovalHistory(restored.state)).toBe(false);
  rt.processedEvents=[...before,key];expect(validLionKingRemovalHistory(restored.state)).toBe(false);
  rt.processedEvents=before;
+ const writer=before.find(k=>k.startsWith('lionking-event-writer:'))!;expect(writer).toBeDefined();
+ rt.processedEvents=before.filter(k=>k!==writer);expect(validLionKingRemovalHistory(restored.state)).toBe(false);rt.processedEvents=before;
+ const proof=rt.events.find(x=>x.type==='lionking_formal_play_committed')!;expect(proof).toBeDefined();const def=proof.details!.definitionId;
+ proof.details!.definitionId='servant.artoriac.skill.sc-artoriac-1';expect(validLionKingRemovalHistory(restored.state)).toBe(false);proof.details!.definitionId=def;
  const e=rt.events.find(x=>x.type==='lionking_removed_event_vp_updated')!,old=e.resultId;
  e.resultId='not-a-real-win';expect(validLionKingRemovalHistory(restored.state)).toBe(false);e.resultId=old;
  expect(validLionKingRemovalHistory(restored.state)).toBe(true);
+});it('Stallion VP substitute retains 8-mana eligibility and commits only chosen extra low printed-power attacks',()=>{
+ const r=room(101),s=r.state,actor=action(r,'miyama_town'),p=s.players.find(p=>p.id===actor)!,pack=s.abilityRuntime!.pack;
+ const stallion=s.cards.find(c=>c.ownerPlayerId===actor&&c.definitionId===source(2))!;p.vp=4;p.mana=7;
+ expect(getLegalActions(s,actor).some(a=>a.type==='stage_attack_card'&&a.cardInstanceId===stallion.instanceId&&!a.faceDown)).toBe(false);
+ p.mana=8;dispatch(r,actor,{type:'stage_attack_card',cardInstanceId:stallion.instanceId});
+ const payment=s.abilityRuntime!.pendingDecision!;expect(payment.candidates).toContain('vp');
+ dispatch(r,actor,{type:'choose_target',decisionId:payment.id,selectedIds:['vp']});
+ const supplement=r.getPlayerView(actor).legalActions.find(a=>a.type==='stage_attack_card'&&a.faceDown)!;dispatch(r,actor,supplement);
+ dispatch(r,actor,{type:'confirm_staged_attack'});expect(s.players.find(p=>p.id===actor)!.mana).toBe(8);expect(s.players.find(p=>p.id===actor)!.vp).toBe(2);
+ expect(s.abilityRuntime!.cardState[stallion.instanceId]).toMatchObject({active:true,faceDown:false});
+ // Actual physical ordinary hand fixture. Extra attacks use the normal selected-play entry.
+ const low=s.cards.find(c=>c.ownerPlayerId===actor&&c.zone==='deck'&&(pack.cards[c.definitionId]?.cardFace.basePower??99)<=3)!;
+ const high=s.cards.find(c=>c.ownerPlayerId===actor&&c.zone==='deck'&&(pack.cards[c.definitionId]?.cardFace.basePower??0)>3)!;
+ for(const c of [low,high]){expect(c).toBeDefined();c.zone='hand';c.visibility={scope:'owner_only',ownerPlayerId:actor};}
+ dispatch(r,actor,{type:'activate_ability',cardInstanceId:stallion.instanceId,abilityId:'sc-lionking-2.riding'});
+ const riding=s.abilityRuntime!.pendingDecision!;expect(riding.max).toBe(3);expect(riding.candidates).toContain(low.instanceId);expect(riding.candidates).not.toContain(high.instanceId);
+ dispatch(r,actor,{type:'choose_target',decisionId:riding.id,selectedIds:[low.instanceId]});
+ expect(s.cards.find(c=>c.instanceId===low.instanceId)?.zone).toBe('attack_area');expect(s.cards.find(c=>c.instanceId===high.instanceId)?.zone).toBe('hand');
 });

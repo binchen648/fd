@@ -2766,9 +2766,8 @@ function isRestoreDeferredBattleProvenance(
   if (storedMode?.lionkingRhongomyniadVictory !== undefined) {
     const victory = readLionKingRhongomyniadVictory(state);
     if (!victory || victory.round < 1 || victory.round > state.round.roundNumber) return false;
-    const src = state.cards.find(c => c.instanceId === victory.sourceCardId && c.definitionId === 'servant.lionking.skill.sc-lionking-3' && c.controllerPlayerId === victory.playerId);
     const recordedVp = runtime.structuredPlayerFlagsByPlayer?.[victory.playerId]?.lionking_removed_event_vp;
-    if (!src || recordedVp !== victory.totalRemovedVp || victory.totalRemovedVp <= 12) return false;
+    if (recordedVp !== victory.totalRemovedVp || victory.totalRemovedVp <= 12) return false;
     const m = new RegExp(`^battle-phase:${victory.round}:battle:([a-z0-9_]+):([1-9]\\d*):result$`).exec(victory.resultId);
     if (!m) return false;
     const battlefieldId = m[1]!;
@@ -9467,10 +9466,8 @@ export class MatchSession {
   }
 
   private standardOutcome(): MatchClientState['outcome'] {
-    const lionking = readLionKingRhongomyniadVictory(this.state);
-    if (lionking) return { kind: 'winner', round: lionking.round, reason: 'lionking_rhongomyniad', winnerPlayerId: lionking.playerId, tiedTopPlayerIds: [lionking.playerId] };
     const base = this.baseStandardOutcome();
-    if (!base || base.kind === 'grail_overflow') return base;
+    if (!base || base.kind === 'grail_overflow' || base.reason === 'lionking_rhongomyniad') return base;
     const original = base.kind === 'co_winners' ? base.winnerPlayerIds : [base.winnerPlayerId];
     const winnerPlayerIds = fouSharedWinners(this.state,original);
     if (winnerPlayerIds.length === original.length) return base;
@@ -9483,6 +9480,8 @@ export class MatchSession {
     if (morgan) return morgan;
     const saber = readSaberExcaliburVictory(this.state);
     if (saber) return {kind:'winner', round:11, reason:'saber_excalibur', winnerPlayerId:saber.playerId, tiedTopPlayerIds:[saber.playerId]};
+    const lionking = readLionKingRhongomyniadVictory(this.state);
+    if (lionking) return { kind: 'winner', round: lionking.round, reason: 'lionking_rhongomyniad', winnerPlayerId: lionking.playerId, tiedTopPlayerIds: [lionking.playerId] };
     const cup = this.readIliyaHeavensCupOutcome();
     if (cup) return cup;
     const receipt = this.logs.find(entry => entry.type === 'standard_round_end_resolved' && entry.round === 11);

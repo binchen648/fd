@@ -1,3 +1,4 @@
+import {appendProcessedKey,doHasProcessedEvent} from '../do-incremental-capture';
 import {TURNING_FORTUNE_EVENT,TURNING_FORTUNE_ACTION,fortuneUseKey} from './turning-fortune-contract';
 import { holdIndiaRockLostbelt, indiaDedicatedRockSlot, isLostbeltEventId, recordLostbeltDeparture } from '../core/alien-lostbelt-event-pile';
 import {eventAffectsPlayer} from './alien-blank-earth';
@@ -34,6 +35,11 @@ export interface MoveEventRuleOptions {
   locationId?: string;
   ruleControllerPlayerId?: string;
   visibility?: 'public' | 'hidden_until_trigger';
+  lionKingRetirement?:{actor:string;source:string;result:string;round:number};
+}
+export const LIONKING_EVENT_WRITER='lionking-event-writer:';
+export function lionKingWriterKey(origin:{actor:string;source:string;result:string;round:number},revision:number,rows:ReadonlyArray<readonly [string,number,string,string|null,string]>):string {
+  return LIONKING_EVENT_WRITER+JSON.stringify([origin.round,origin.actor,origin.source,origin.result,revision,rows]);
 }
 
 interface ResolvedEventCandidate {
@@ -245,6 +251,12 @@ export function moveEventRuleCandidates(
   if (!tokens.length || new Set(tokens).size !== tokens.length) throw new Error('Event-rule move requires one or more distinct selections');
   const resolved = tokens.map((token) => resolveCandidate(state, pack, token));
   validateDestination(state, destination, options);
+  const origin=options.lionKingRetirement,revision=runtime(state).eventRuleZoneRevision;
+  if(origin){
+    const source=state.cards.find(c=>c.instanceId===origin.source&&c.controllerPlayerId===origin.actor&&c.definitionId==='servant.lionking.skill.sc-lionking-3');
+    const result=runtime(state).trustedBattleResultSnapshots?.[origin.result];
+    if(destination!=='event_outside_game'||origin.round!==state.round.roundNumber||!source||!result||!result.winners.includes(origin.actor)||!doHasProcessedEvent(runtime(state).processedEvents,`${origin.result}:win:${origin.actor}`)||resolved.some(e=>e.candidate.zone!=='event_battlefield'||!e.candidate.locationId))throw new Error('Invalid Lion King retirement origin');
+  }
   // A dedicated Rock replacement may move on the board or enter its terminal
   // Lostbelt zones, never the ordinary draw/discard inventory.
   if(destination==='event_deck'&&resolved.some(({candidate})=>indiaDedicatedRockSlot(state,candidate)))
@@ -322,7 +334,7 @@ export function moveEventRuleCandidates(
 
   const post = listEventRuleCandidates(state, pack, [destination]);
   const used = new Set<string>();
-  return resolved.map(({ candidate: source }) => {
+  const moved=resolved.map(({ candidate: source }) => {
     const dedicatedReceipt=retired.get(source.eventCardId);
     if(dedicatedReceipt) return dedicatedReceipt;
     for (let i = post.length - 1; i >= 0; i--) {
@@ -334,6 +346,8 @@ export function moveEventRuleCandidates(
     }
     throw new Error(`Moved event is missing from destination: ${source.eventCardId}`);
   });
+  if(origin)appendProcessedKey(runtime(state).processedEvents,lionKingWriterKey(origin,revision,resolved.map(({candidate,index})=>[candidate.token,index,candidate.eventCardId,candidate.ruleInstanceId??null,candidate.locationId!])));
+  return moved;
 }
 
 export function moveEventRuleCandidate(

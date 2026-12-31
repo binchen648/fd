@@ -14845,17 +14845,25 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
       const play=lionKingCurrentPlay(s,p.id,ctx.sourceCardId);
       if (!outcome || !ctx.event || !play || !isActiveCardSource(s,ctx.sourceCardId) || r.cardState[ctx.sourceCardId]?.playedRound !== s.round.roundNumber) break;
       if (protectedOpposingBattlefieldEvent(s, outcome.battlefieldId, p.id)) break;
-      const allowed = listEventRuleCandidates(s,r.pack,['event_battlefield']).filter(candidate=>candidate.locationId===outcome.battlefieldId);
-      if (!allowed.length) break;
-      const printed = allowed.map(candidate=>getEventPrintedReward(r.pack,candidate.eventCardId));
-      if (printed.some(reward=>reward.kind!=='fixed')) reject('missing_event_vp','Event removal requires a fixed printed reward');
+      const candidatesHere=()=>listEventRuleCandidates(s,r.pack,['event_battlefield']).filter(candidate=>candidate.locationId===outcome.battlefieldId);
+      const ordinary=candidatesHere();if(!ordinary.length)break;
+      const returns=ordinary.filter(candidate=>r.pack.eventCatalog?.[candidate.eventCardId]?.returnsToEventDeck);
+      const printedInitially=ordinary.filter(candidate=>!r.pack.eventCatalog?.[candidate.eventCardId]?.returnsToEventDeck).map(candidate=>getEventPrintedReward(r.pack,candidate.eventCardId));
+      if(printedInitially.some(reward=>reward.kind!=='fixed'))reject('missing_event_vp','Event removal requires a fixed printed reward');
+      if(returns.length){
+        const placements=returns.map(candidate=>readEventRuleBattlefieldPlacement(s,r.pack,candidate.token));
+        moveEventRuleCandidates(s,r.pack,returns.map(candidate=>candidate.token),'event_deck');
+        for(const row of placements)if(row)recordPublicEventPlacementChange(s,p.id,'event_removed',row.placement);
+      }
+      const allowed=candidatesHere();if(!allowed.length)break;
+      const printed=allowed.map(candidate=>getEventPrintedReward(r.pack,candidate.eventCardId));
       const rows=allowed.map(candidate=>readEventRuleBattlefieldPlacement(s,r.pack,candidate.token));
       if(rows.some(row=>!row))reject('invalid_event','Missing physical battlefield event');
       const retired:LionKingRetiredEvent[]=rows.map((row,i)=>{
         const c=row!.candidate,v=printed[i]!;
         return [c.token,row!.revision,row!.index,c.eventCardId,c.ruleInstanceId??null,v.kind==='fixed'?v.value:0];
       });
-      const moved=moveEventRuleCandidates(s,r.pack,allowed.map(candidate=>candidate.token),'event_outside_game');
+      const moved=moveEventRuleCandidates(s,r.pack,allowed.map(candidate=>candidate.token),'event_outside_game',{lionKingRetirement:{actor:p.id,source:ctx.sourceCardId,result:outcome.resultId,round:s.round.roundNumber}});
       if(moved.length!==retired.length)reject('resolution_failed','Incomplete Rhongomyniad event removal');
       const addedVp=retired.reduce((sum,row)=>sum+row[5],0);
       recordLionKingRetiredBatch(s,p.id,ctx.sourceCardId,ctx.event,outcome.battlefieldId,play,retired);
@@ -16157,6 +16165,7 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
       const frankBookReplacement = ctx.abilityId===SHINJI_BOOK_ABILITY &&
         (previousServantDefinitionId==='servant.frank'||servantId==='servant.frank');
       const emiyaBookReplacement = ctx.abilityId===SHINJI_BOOK_ABILITY && servantId==='servant.emiya';
+      const lionKingBookReplacement = ctx.abilityId===SHINJI_BOOK_ABILITY && servantId==='servant.lionking';
       const retiredFrankSkills = frankBookReplacement&&previousServantDefinitionId==='servant.frank' ?
         s.cards.filter(c=>c.ownerPlayerId===p.id&&!c.generatedBy&&
           c.instanceId===p.id+'-'+c.definitionId&&/^servant\.frank\.skill\.sc-frank-[123]$/.test(c.definitionId))
@@ -16240,7 +16249,7 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
         sourceCardId: ctx.sourceCardId,
         abilityId: ctx.abilityId,
         movedCount: drawnCount,
-        ...((frankBookReplacement||emiyaBookReplacement)?{roundNumber:s.round.roundNumber,visibility:p.id,details:{
+        ...((frankBookReplacement||emiyaBookReplacement||lionKingBookReplacement)?{roundNumber:s.round.roundNumber,visibility:p.id,details:{
           servantDefinitionId:servantId,previousServantDefinitionId,
           skillInstances:JSON.stringify(provisionedSkillIds.map((id,i)=>[id,skillCardIds[i]])),
           ...(retiredFrankSkills?{retiredFrankSkillInstances:JSON.stringify(retiredFrankSkills)}:{})
@@ -18339,9 +18348,7 @@ export function isDeferredAbilityRuntimeProvenanceValidForRestore(s: GameState):
       }
     }
     if (flags?.lionking_removed_event_vp !== undefined) {
-      if (!Number.isSafeInteger(flags.lionking_removed_event_vp) || flags.lionking_removed_event_vp < 0 ||
-          !s.players.some(p => p.id === playerId && p.servantCardId === 'servant.lionking') ||
-          !s.cards.some(c => c.controllerPlayerId === playerId && c.definitionId === 'servant.lionking.skill.sc-lionking-3')) {
+      if (!Number.isSafeInteger(flags.lionking_removed_event_vp) || flags.lionking_removed_event_vp < 0) {
         return false;
       }
     }
@@ -27791,7 +27798,10 @@ function drainPostScoringCursor(s:GameState,root:AbilityEvent):void {
       if(members){
         q.step++;
         // The response group is one indivisible offer, not several competing windows.
-        for(const member of members)dispatchCollectedTrigger(s,member,event,event);
+        for(const member of members){
+          dispatchCollectedTrigger(s,member,event,event);
+          if(readMorganIdealOutcome(s)||readSaberExcaliburVictory(s)||readLionKingRhongomyniadVictory(s)){finishPostScoringCursor(s,root);return;}
+        }
         continue;
       }
       queueStarfall(s,event);
