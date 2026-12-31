@@ -28075,6 +28075,9 @@ export function advanceAbilityPhase(
     if (copy.currentSituationColorToken !== undefined) {
       delete copy.currentSituationColorToken;
     }
+    if (copy.extraSituationColorTokens !== undefined) {
+      delete copy.extraSituationColorTokens;
+    }
     for (const placement of copy.eventPlacements) {
       if (placement.colorTokenAttribute !== undefined) {
         delete placement.colorTokenAttribute;
@@ -28122,6 +28125,7 @@ export function advanceAbilityPhase(
       runtime(copy).revision++;
       Object.assign(s,copy);
       if(copy.currentSituationColorToken===undefined)delete s.currentSituationColorToken;
+      if(copy.extraSituationColorTokens===undefined)delete s.extraSituationColorTokens;
       copyBattlefieldAttackOfferServerAuthority(copy,s);
       copyBattleCloseDrawPlayServerAuthority(copy,s);
       return;

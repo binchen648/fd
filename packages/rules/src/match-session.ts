@@ -2201,8 +2201,12 @@ function isRestoreGameState(value: unknown, packKind: MatchSessionRestorePackKin
   }
   const pendingColorTokens = cardRuntime.pendingColorTokenAssignments;
   if (pendingColorTokens !== undefined) {
-    const isValidColorTokenTargetId = (id: string): boolean =>
-      instanceIds.has(id) || id === COLOR_TOKEN_SITUATION_TARGET || decodeColorTokenExtraSituationTarget(id) !== undefined || decodeColorTokenEventTarget(id) !== undefined;
+    const activeExtraSituationIds = new Set(Array.isArray(value.extraActiveSituationCardIds) ? (value.extraActiveSituationCardIds as string[]) : []);
+    const isValidColorTokenTargetId = (id: string): boolean => {
+      if (instanceIds.has(id) || id === COLOR_TOKEN_SITUATION_TARGET || decodeColorTokenEventTarget(id) !== undefined) return true;
+      const extraSitId = decodeColorTokenExtraSituationTarget(id);
+      return extraSitId !== undefined && activeExtraSituationIds.has(extraSitId);
+    };
     if (!isRestoreRecord(pendingColorTokens) ||
         typeof pendingColorTokens.sourceCardId !== 'string' || !instanceIds.has(pendingColorTokens.sourceCardId) ||
         typeof pendingColorTokens.abilityId !== 'string' ||

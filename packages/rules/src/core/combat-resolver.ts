@@ -212,10 +212,17 @@ function getSituationBreakdowns(
     const loc = participant.physicalTerrainField ?? (total ? locationId : battlefieldId);
     return !loc || cityLocations.includes(loc);
   });
-  const extraRules = rawExtraRules?.flatMap(rule =>
-    mapCombatModifierRulesByColorToken([rule], state.extraSituationColorTokens?.[rule.sourceId]) ?? [],
-  );
-  const combined = [...(rules ?? []), ...(extraRules ?? [])];
+  const extraRulesBySource = new Map<string, CombatModifierRule[]>();
+  for (const rule of rawExtraRules ?? []) {
+    const list = extraRulesBySource.get(rule.sourceId) ?? [];
+    list.push(rule);
+    extraRulesBySource.set(rule.sourceId, list);
+  }
+  const extraRules: CombatModifierRule[] = [];
+  for (const [sourceId, group] of extraRulesBySource) {
+    extraRules.push(...(mapCombatModifierRulesByColorToken(group, state.extraSituationColorTokens?.[sourceId]) ?? []));
+  }
+  const combined = [...(rules ?? []), ...extraRules];
   return getRuleBreakdowns("situation", combined, participant, shielded);
 }
 

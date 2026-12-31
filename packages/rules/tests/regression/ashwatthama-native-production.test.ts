@@ -19,6 +19,7 @@ import {
 } from '../../src/ability/ashwatthama-abilities';
 import { advanceAbilityPhase, calculateCardPower, cardManaCost, getLegalActions, initializeActionTurns, isDeferredAbilityRuntimeProvenanceValidForRestore } from '../../src/ability/interpreter';
 import { refreshDerivedCardPlayForbids } from '../../src/ability/color-token';
+import { neutralEventPowerAdds } from '../../src/ability/event-rule';
 import { loadAuthoringJson } from '../../src/ability/loader';
 import { projectCurrentPlayerPowerBreakdowns } from '../../src/core/combat-resolver';
 import { createMatchSession, restoreMatchSession } from '../../src/match-session';
@@ -422,6 +423,26 @@ describe('Ashwatthama (Archer) native production admission', () => {
     const forgedTokenSnap = structuredClone(session.serializeSession());
     forgedTokenSnap.state.extraSituationColorTokens = { 'situation.not_active': '力量' };
     expect(() => restoreMatchSession(forgedTokenSnap, AUTH)).toThrow();
+    // F3 / B1: Midsummer event "若激活的局势牌不包含魔力为0的，改为+4威力" requires EVERY active situation to have mana > 0
+    const iceSnowDef = session.state.abilityRuntime!.pack.cards['event.midsummer.ice_snow_warrior'];
+    if (iceSnowDef) {
+      const strAttack = session.state.cards.find(c => c.ownerPlayerId === p1.id && session.state.abilityRuntime!.pack.cards[c.definitionId]?.cardFace.attributes?.includes('力量'))!;
+      const placement = { eventCardId: 'event.midsummer.ice_snow_warrior', locationId: 'miyama_town' as const, visibility: { scope: 'public' as const }, victoryPoints: 0 };
+      const atkInput = [{ instanceId: strAttack.instanceId, tags: ['力量'] }];
+      // Main mana > 0 ('situation.furious', mana 2) + Extra mana === 0 ('situation.angra_mainyu_curse', mana 0) -> MUST be +2 (NOT +4!)
+      session.state.currentSituationCardId = 'situation.furious';
+      session.state.extraActiveSituationCardIds = ['situation.angra_mainyu_curse'];
+      const mixedAdds = neutralEventPowerAdds(session.state, placement, iceSnowDef, p1.id, 'miyama_town', atkInput, () => 0);
+      expect(mixedAdds.reduce((sum, item) => sum + item.amount, 0)).toBe(2);
+      // Main mana > 0 + Extra mana > 0 ('situation.night_raid', mana 2) -> MUST be +4!
+      session.state.extraActiveSituationCardIds = ['situation.night_raid'];
+      const allPosAdds = neutralEventPowerAdds(session.state, placement, iceSnowDef, p1.id, 'miyama_town', atkInput, () => 0);
+      expect(allPosAdds.reduce((sum, item) => sum + item.amount, 0)).toBe(4);
+    }
+    // B2: advanceAbilityPhase clears extraSituationColorTokens on new round (including round_start_entry)
+    session.state.extraSituationColorTokens = { 'situation.night_raid': '宝具' };
+    advanceAbilityPhase(session.state, 'round_start', session.state.round.roundNumber + 1, { boundary: 'round_start_entry' });
+    expect(session.state.extraSituationColorTokens).toBeUndefined();
     delete session.state.extraSituationColorTokens;
   });
 

@@ -381,7 +381,7 @@ export function neutralEventPowerAdds(state: GameState, placement: EventPlacemen
     ...(state.currentSituationCardId ? [state.currentSituationCardId] : []),
     ...(state.extraActiveSituationCardIds ?? []),
   ];
-  const positiveSituation = activeSituationIds.some((id) => {
+  const positiveSituation = activeSituationIds.length > 0 && activeSituationIds.every((id) => {
     const mana = situationById.get(id)?.mana;
     return typeof mana === 'number' && mana > 0;
   });
