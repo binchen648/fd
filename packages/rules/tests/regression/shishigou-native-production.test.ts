@@ -2,6 +2,7 @@ import {it,expect} from 'vitest';
 import {createMatchSession,restoreMatchSession} from '../../src/match-session';
 import {advanceAbilityPhase,initializeActionTurns,calculateCardPower,isCanonicalGenericPendingDecisionForRestore,isDeferredAbilityRuntimeProvenanceValidForRestore} from '../../src/ability/interpreter';
 import {cardManaCost} from '../../src/ability/interpreter';
+import {AMAKUSA_MANA_TARGET,AMAKUSA_MANA_SELF,AMAKUSA_MANA_CANCEL,quoteAmakusaMana} from '../../src/ability/amakusa-mana-payment';
 import {getEffectiveCardAttributes} from '../../src/ability/card-instance-state';
 import {physicalCardFaceStateMatches} from '../../src/core/card-source-state';
 import {getMasterSaintQuartz} from '../../src/core/saint-quartz';
@@ -238,5 +239,65 @@ it('actual blind cold strength reveal survives Amakusa refusal and signed suspen
  expect(s.abilityRuntime!.events.filter(e=>e.type===COLD_CAST)).toEqual([expect.objectContaining({details:{spell:'strength',outcome:'skipped'}})]);
  expect(s.abilityRuntime!.events.filter(e=>e.type==='ability_player_moved'&&e.abilityId===COLD_REVEAL)).toHaveLength(0);
  expect(terrainBonusAt(s,'shinto','p1',-1)).toBeUndefined();
+ m=restoreMatchSession(m.serializeSession(),auth);expect(validColdStorageForRestore(m.state)).toBe(true);
+});
+
+it.each(['borrow-only','own','cancel-then-borrow'] as const)('native cold agility respects real shared top-card payment (%s)',mode=>{
+ let m=createMatchSession({...auth,seed:17,humanPlayerIds:humans,manualAiSteps:true,eventPoolId:'event-set.midsummer',offlineReplaySnapshots:'none',preserveRosterOrder:true,randomizeInitialSeats:false,
+  startingMasterIds:['master.shishigou','master.waver','master.celenike','master.dan','master.caren','master.bazett','master.amakusa'],
+  startingServantIds:['servant.muramasa','servant.astolfo','servant.achilles','servant.tomoe','servant.kintoki','servant.jeanne','servant.medea']});
+ finishOpening(m);action(m,1,'magic_workshop');const secret=takeBasic(m,'\u8fc5\u6377');store(m,secret.instanceId);
+ nextRound(m);action(m,2,'miyama_town');let s=m.state;
+ expect(s.abilityRuntime!.structuredPlayerFlagsByPlayer?.p1?.['amakusa.memberSeat']).toBe(s.players.find(p=>p.id==='p7')!.seat);
+ for(const p of s.players.filter(p=>p.id!=='p1'))p.locationId=p.id==='p7'?'shinto':'recon';
+ Object.assign(s.modeState!,{terrainAssignments:{}});s.players.find(p=>p.id==='p7')!.mana=4;
+ const top=s.cards.find(c=>c.ownerPlayerId==='p1'&&c.zone==='deck'&&c.definitionId==='card.cardb4')!;expect(top).toBeDefined();
+ s.cards=[top,...s.cards.filter(c=>c!==top)];expect(cardManaCost(s,top.instanceId)).toBe(1);
+ const mana=mode==='own'?1:0;s.players[0]!.mana=mana;
+ expect(quoteAmakusaMana(s,'p1')).toMatchObject({leaderId:'p7'});
+ reveal(m,secret.instanceId);
+ const d=assertColdCandidateParity(m);expect(d.target.id).toBe(AMAKUSA_MANA_TARGET);
+ expect(s.cards.find(c=>c.instanceId===top.instanceId)?.zone).toBe('deck');
+ expect(s.abilityRuntime!.events.filter(e=>e.type===COLD_CAST)).toHaveLength(0);
+ expect(s.abilityRuntime!.cardState[secret.instanceId]!.shishigouColdStorage?.status).toBe('hidden');
+ for(const viewer of ['p2','spectator'])expect(JSON.stringify(m.projectToClientState(viewer))).not.toContain(top.instanceId);
+ m=restoreMatchSession(m.serializeSession(),auth);s=m.state;expect(assertColdCandidateParity(m).id).toBe(d.id);
+ if(mode==='borrow-only'){const before=structuredClone(s);expect(m.dispatchPlayerAction('p1',{type:'choose_target',decisionId:d.id,selectedIds:[AMAKUSA_MANA_SELF]}).ok).toBe(false);expect(s).toEqual(before);}
+ if(mode==='cancel-then-borrow'){
+  choose(m,[AMAKUSA_MANA_CANCEL]);const back=assertColdCandidateParity(m);expect(back.target.id).toBe(COLD_REVEAL_SLOT);
+  expect(s.abilityRuntime!.cardState[secret.instanceId]!.shishigouColdStorage?.status).toBe('hidden');expect(s.abilityRuntime!.events.filter(e=>e.type===COLD_CAST)).toHaveLength(0);
+  expect(s.players.find(p=>p.id==='p7')!.mana).toBe(4);
+  choose(m,[back.candidates[back.context.selections.coldStorageBoundIds!.indexOf(secret.instanceId)]!]);expect(assertColdCandidateParity(m).target.id).toBe(AMAKUSA_MANA_TARGET);
+ }
+ choose(m,[mode==='own'?AMAKUSA_MANA_SELF:'p7']);
+ expect(s.abilityRuntime!.pendingDecision).toBeUndefined();expect(s.players[0]!.mana).toBe(0);expect(s.players.find(p=>p.id==='p7')!.mana).toBe(mode==='own'?4:3);
+ expect(s.cards.find(c=>c.instanceId===top.instanceId)?.zone).toBe('attack_area');
+ expect(s.abilityRuntime!.cardState[secret.instanceId]!.shishigouColdStorage).toMatchObject({status:'consumed',spell:'agility'});
+ expect(s.abilityRuntime!.events.filter(e=>e.type===COLD_CAST)).toHaveLength(1);
+ m=restoreMatchSession(m.serializeSession(),auth);expect(validColdStorageForRestore(m.state)).toBe(true);
+});
+
+it.each(['borrow-on-top','borrow-on-spell'] as const)('native ascension agility shares at most one real mana across the spell and top-card payment (%s)',mode=>{
+ let m=createMatchSession({...auth,seed:17,humanPlayerIds:humans,manualAiSteps:true,eventPoolId:'event-set.midsummer',offlineReplaySnapshots:'none',preserveRosterOrder:true,randomizeInitialSeats:false,
+  startingMasterIds:['master.shishigou','master.waver','master.celenike','master.dan','master.caren','master.bazett','master.amakusa'],
+  startingServantIds:['servant.shakespeare','servant.astolfo','servant.achilles','servant.tomoe','servant.kintoki','servant.jeanne','servant.medea']});
+ finishOpening(m);action(m,1,'miyama_town');let s=m.state;
+ for(const p of s.players.filter(p=>p.id!=='p1'))p.locationId=p.id==='p7'?'shinto':'recon';s.players.find(p=>p.id==='p7')!.mana=0;
+ Object.assign(s.modeState!,{terrainAssignments:{}});
+ const agility=takeBasic(m,'\u8fc5\u6377');
+ dispatch(m,'p1',{type:'activate_ability',cardInstanceId:'p1-servant.shakespeare.skill.sc-shakespeare-2',abilityId:'sc-shakespeare-2.role-reversal'});
+ dispatch(m,'p1',{type:'skip_normal_move'});playPair(m,'p1',agility.instanceId);
+ const top=s.cards.find(c=>c.ownerPlayerId==='p1'&&c.zone==='deck'&&s.abilityRuntime!.pack.cards[c.definitionId]?.cardType==='basic_attack'&&cardManaCost(s,c.instanceId)>0)!;expect(top).toBeDefined();
+ const cost=cardManaCost(s,top.instanceId);s.cards=[top,...s.cards.filter(c=>c!==top)];
+ s.players[0]!.mana=3+cost-1;s.players.find(p=>p.id==='p7')!.mana=4;
+ expect(quoteAmakusaMana(s,'p1')).toMatchObject({leaderId:'p7'});
+ dispatch(m,'p1',{type:'activate_ability',cardInstanceId:agility.instanceId,abilityId:ASC_CAST});
+ const first=assertColdCandidateParity(m);expect(first.target.id).toBe(AMAKUSA_MANA_TARGET);expect(first.target.cost).toBe(3);
+ choose(m,[mode==='borrow-on-spell'?'p7':AMAKUSA_MANA_SELF]);
+ if(mode==='borrow-on-top'){const second=assertColdCandidateParity(m);expect(second.target.id).toBe(AMAKUSA_MANA_TARGET);expect(second.target.cost).toBe(cost);
+  expect(s.abilityRuntime!.events.filter(e=>e.type===ASC_FINISH)).toHaveLength(0);
+  m=restoreMatchSession(m.serializeSession(),auth);s=m.state;expect(assertColdCandidateParity(m).id).toBe(second.id);choose(m,['p7']);}
+ expect(s.abilityRuntime!.pendingDecision).toBeUndefined();expect(s.players[0]!.mana).toBe(0);expect(s.players.find(p=>p.id==='p7')!.mana).toBe(3);
+ expect(s.cards.find(c=>c.instanceId===top.instanceId)?.zone).toBe('attack_area');expect(s.abilityRuntime!.events.filter(e=>e.type===ASC_FINISH)).toHaveLength(1);
  m=restoreMatchSession(m.serializeSession(),auth);expect(validColdStorageForRestore(m.state)).toBe(true);
 });
