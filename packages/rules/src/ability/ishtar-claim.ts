@@ -1,5 +1,6 @@
 import type { SafeEvent } from './types';
-import { doEventsOfType } from '../do-incremental-capture';
+import { doEventPositionsOfTypesInOrder } from '../do-incremental-capture';
+import { nativeRoundAttempt } from './round-attempt-event';
 import type { GameState } from '../schema/game';
 import { namedServantForMeltCopy } from './meltryllis-copy-origin';
 import type { LocationId } from '../schema/location';
@@ -64,7 +65,12 @@ export function committedIshtarBoardDeparture(s:GameState,event:SafeEvent):strin
     !ishtarClaimSource(s,id,claim.sourceId)||!ishtarMarker(s,ISHTAR_NP,ISHTAR_DEPART)||
     !(r.attackPlayFacts??[]).some(f=>f.instanceId===claim.sourceId&&f.definitionId===ISHTAR_NP&&
       f.playerId===id&&f.round===claim.round&&f.faceDown===false))return;
- const matching=doEventsOfType(r.events,ISHTAR_BOARD_DEPARTURE).filter(e=>e.playerId===id&&e.roundNumber===claim.round);
- if(matching.length!==1||!shape(matching[0]!)||matching[0]!.details!.fromLocationId!==origin)return;
+ // The same numbered round may contain several independently verified Nursery attempts.
+ // Only the actual committed event from the current attempt can publish a fact.
+ const eventIndex=r.events.indexOf(event),attempt=nativeRoundAttempt(s,claim.round);
+ if(eventIndex<0||nativeRoundAttempt(s,claim.round,eventIndex)!==attempt)return;
+ const matching=doEventPositionsOfTypesInOrder(r.events,[ISHTAR_BOARD_DEPARTURE]).filter(({position,value})=>
+  value.playerId===id&&value.roundNumber===claim.round&&nativeRoundAttempt(s,claim.round,position)===attempt);
+ if(matching.length!==1||matching[0]!.position!==eventIndex||matching[0]!.value!==event)return;
  return origin;
 }
