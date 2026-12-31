@@ -19278,9 +19278,13 @@ function exactNumberMap(left: Record<string, number>, right: Record<string, numb
 
 /** Restore-time semantic/provenance gate for executable deferred AbilityRuntime state. */
 export function isDeferredAbilityRuntimeProvenanceValidForRestore(s: GameState): boolean {
+  // History validators may inspect an established shared-transaction parent.
+  // Reject malformed nested decision records before any reader dereferences them.
+  const paymentParent=s.abilityRuntime?.pendingDecision?.sharedAttackPayment?.previousDecision;
+  if(paymentParent!==undefined&&!hasPendingDecisionReadShape(paymentParent))return false;
   if(!validMealHistory(s))return false;
   if(!validColdStorageForRestore(s,d=>d.target.id===AMAKUSA_ENTRY_TARGET&&validBitenPaymentDecision(s,d)))return false;
-  if(!validParvatiTrishulaHistory(s)||!validParvatiDrawHistory(s)||!validParvatiAroundHistory(s))return false;
+  if(!validParvatiTrishulaHistory(s,d=>validBitenPaymentDecision(s,d))||!validParvatiDrawHistory(s)||!validParvatiAroundHistory(s))return false;
   if(!validLionKingRemovalHistory(s)||!validLionKingBlessingHistory(s))return false;
   if(!validNativeRoundAttemptStateForRestore(s)||!validSakuraCorrosionTransfersForRestore(s)||!validEmiyaUbwBuildHistoryForRestore(s))return false;
   if (!validAshwatthamaPhaseHistoryForRestore(s)) return false;
@@ -33912,6 +33916,7 @@ function makeBitenPaymentDecision(s: GameState, actor: string, continuation: Sha
 
 function validBitenPaymentDecision(s: GameState, d: PendingDecision): boolean {
   const x = d.sharedAttackPayment;
+  if(x?.previousDecision!==undefined&&!hasPendingDecisionReadShape(x.previousDecision))return false;
   const amakusa=d.target.id===AMAKUSA_MANA_TARGET;
   const akiha=d.target.id===AKIHA_MANA_TARGET;
   const entry=d.target.id===AMAKUSA_ENTRY_TARGET;
