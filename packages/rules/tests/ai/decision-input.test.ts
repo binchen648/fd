@@ -197,3 +197,17 @@ it('describes Julius native forced action deployment without falsely treating ma
  const altered={...rules.cards,[source]:structuredClone(rules.cards[source])} as Record<string,import('../../src/ability/types').ExecutableCardDefinition>;
  altered[source]!.ownerId='master.waver';expect(buildTacticalProfile(character,altered).tags).toEqual([]);
 });
+it('profiles Ashwatthama actual positive power, situation control and terrain-funded attack without promoting lookalikes',async()=>{
+ const {buildTacticalProfile}=await import('../../src/ai/tactical-profile');
+ const {rules}=(await import('../../../../data/generated/fd-playtest-v1.content-library.json')).default;
+ const character=rules.characters['servant.ashwatthama'],s3='servant.ashwatthama.skill.sc-ashwatthama-3';
+ const profile=buildTacticalProfile(character,rules.cards);
+ expect(profile.sources.power).toEqual(expect.arrayContaining(['sc-ashwatthama-1.anger-incarnate','sc-ashwatthama-3.dust-to-dust']));
+ expect(profile.sources.control).toEqual(expect.arrayContaining(['sc-ashwatthama-1.anger-incarnate','sc-ashwatthama-2.time-turn','sc-ashwatthama-3.dust-to-dust']));
+ expect(profile.sources.attackDiscount).toEqual([s3]);
+ expect(profile.sources.scoring??[]).not.toContain('sc-ashwatthama-1.krishna-curse');
+ const changed=structuredClone(rules.cards[s3]);changed.abilities.find(a=>a.id==='sc-ashwatthama-3.dust-to-dust')!.effects[0]!.target='lookalike';
+ const invalid=buildTacticalProfile(character,{...rules.cards,[s3]:changed});
+ expect(invalid.sources.power??[]).not.toContain('sc-ashwatthama-3.dust-to-dust');
+ expect(invalid.sources.attackDiscount??[]).not.toContain(s3);
+});

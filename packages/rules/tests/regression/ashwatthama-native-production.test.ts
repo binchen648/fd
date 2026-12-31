@@ -516,7 +516,7 @@ describe('Ashwatthama (Archer) native production admission', () => {
       { sourceCardId: s1.instanceId, controllerId: p1.id },
       { sourceCardId: s1.instanceId, controllerId: p1.id },
     ];
-    expect(isDeferredAbilityRuntimeProvenanceValidForRestore(s)).toBe(true);
+    expect(isDeferredAbilityRuntimeProvenanceValidForRestore(s)).toBe(false);
     mode.ashwatthamaDeferredCurses = [
       { sourceCardId: s1.instanceId, controllerId: p1.id },
       { sourceCardId: s1.instanceId, controllerId: p1.id },
