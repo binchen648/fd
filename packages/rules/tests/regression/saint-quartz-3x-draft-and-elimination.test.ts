@@ -29,6 +29,7 @@ describe('3X Saint Quartz draft & pseudo-VP elimination', () => {
     expect(getMasterSaintQuartz('master.shiki-ryougi')).toBe(3);
     expect(getMasterSaintQuartz('master.jinako')).toBe(6);
     expect(getMasterSaintQuartz('master.kirei')).toBe(3);
+    expect(getMasterSaintQuartz('master.julius')).toBe(4);
     expect(getMasterSaintQuartz('master.unknown-fallback')).toBe(4);
   });
 
@@ -95,6 +96,16 @@ describe('3X Saint Quartz draft & pseudo-VP elimination', () => {
     expect(room.getProjection('host').draft!.myDraft).toMatchObject({lockedMasterId:'master.kirei',saintQuartz:3});
     room.buySaintQuartzOption('host','extra_mana');
     expect(room.getProjection('host').draft!.myDraft!.saintQuartz).toBe(2);
+  });
+  it('awards Julius four Saint Quartz in a real 3X draft and charges the exact purchase costs',()=>{
+    const room=draftOfferingMaster('master.julius');
+    expect(room.getProjection('host').draft!.myDraft!.masterChoices).toContain('master.julius');
+    room.pickDraftMaster('host','master.julius');
+    expect(room.getProjection('host').draft!.myDraft).toMatchObject({lockedMasterId:'master.julius',saintQuartz:4});
+    room.buySaintQuartzOption('host','extra_mana');
+    expect(room.getProjection('host').draft!.myDraft!.saintQuartz).toBe(3);
+    room.buySaintQuartzOption('host','extra_mana');
+    expect(room.getProjection('host').draft!.myDraft!.saintQuartz).toBe(1);
   });
   it('keeps classic mode intact and rejects Saint Quartz purchases in classic mode', () => {
     const room = createMatchRoom({ seed: 20261227, hostClientId: 'host', emptySeats: true });
