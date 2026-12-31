@@ -1,3 +1,5 @@
+import {isParvatiDrawAbility} from '../ability/parvati-draw';
+import {isParvatiTrishulaPlay} from '../ability/parvati-trishula';
 import { isEmiyaUbwBuildProfile, isEmiyaUbwResidualProfile } from '../ability/emiya-ubw';
 import type { AuthoringCard, ExecutableCardDefinition, ExecutableCharacterDefinition, RuleNode } from '../ability/types';
 import { KIREI_EXECUTOR, KIREI_SUPERVISOR, isKireiRoleAction } from '../ability/kirei-role';
@@ -62,6 +64,18 @@ export function buildTacticalProfile(character:ExecutableCharacterDefinition,
             mark('power',id);mark('control',id);
             if(card.cardFace.cost===7&&card.cardFace.basePower===10)mark('attackDiscount',card.id);
           }
+        }
+        if(character.id==='servant.parvati'){
+          if(isParvatiDrawAbility(ability,card.id))mark('draw',id);
+          if(isParvatiTrishulaPlay(ability,card.id))mark('extraAttack',id);
+          const effect=ability.effects[0],target=ability.targets[0];
+          if(card.id==='servant.parvati.skill.sc-parvati-2'&&id==='sc-parvati-2.imaginary-around'&&ability.kind==='phase_action'&&
+            ability.activation.phase==='action'&&ability.activation.requiresSourceState==='active'&&ability.effects.length===1&&effect?.type==='parvati_imaginary_around'&&
+            effect.target==='parvati-discard-basics'&&Object.keys(effect).length===2&&ability.targets.length===1&&target?.id==='parvati-discard-basics'&&target.type==='card_instance'&&
+            (target.count as RuleNode)?.min===3&&(target.count as RuleNode)?.max===3&&!ability.cost.length){mark('power',id);mark('mobility',id);}
+          if(card.id==='servant.parvati.skill.sc-parvati-1'&&id==='sc-parvati-1.elimination-boost'&&ability.kind==='phase_action'&&
+            ability.activation.phase==='action'&&ability.effects.length===1&&effect?.type==='parvati_ashes_of_kama_boost'&&Object.keys(effect).length===1&&
+            ability.conditions.length===1&&ability.conditions[0]?.type==='parvati_at_elimination_risk'&&!ability.targets.length&&!ability.cost.length)mark('power',id);
         }
       }
       if (character.kind==='master') {
