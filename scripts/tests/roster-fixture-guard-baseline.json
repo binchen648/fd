@@ -3808,14 +3808,6 @@
     "baselineLine": 17
   },
   {
-    "file": "packages/rules/tests/regression/runtime-morgan-draft-native-opening.test.ts",
-    "scope": "production opens Morgan and restores the ordinary advance path / room",
-    "category": "partial-opening",
-    "expression": "afterKiritsuguSetup ( createMatchSession ( { ... auth , startingMasterIds : referenceSevenMasters , startingServantIds : roster , humanPlayerIds : humans , seed : 8832 } ) )",
-    "count": 1,
-    "baselineLine": 17
-  },
-  {
     "file": "packages/rules/tests/regression/runtime-morgan-ideal-terminal.test.ts",
     "scope": "fixture / session",
     "category": "unfixed-roster",
