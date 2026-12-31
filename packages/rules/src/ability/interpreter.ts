@@ -9345,6 +9345,7 @@ function selectedNativeBalmungIds(s:GameState,actor:string,command:AbilityComman
   // The two existing face selectors already authenticate the first physical
   // selection. The second command must be precisely their legal face-up choice;
   // a dark-face, stale menu or unrelated choice may not open an attack payment.
+  if(pending.target.id===slayerChoice&&!validSlayerDecision(s,pending))return [];
   const bitenFace=pending.target.id===BITEN_MOVE_FACE;
   const skadiFace=pending.target.id===SKADI_HURRICANE_FACE.id;
   const nestedFace=bitenFace||skadiFace;
@@ -10988,6 +10989,7 @@ function arjunaBlessedHeroProjectedCandidates(s: GameState, pending: PendingDeci
 function projectedPendingDecisionCandidates(s: GameState, pending: PendingDecision, viewerId = pending.controllerId): string[] {
   if (isColdPendingDecision(pending)) return coldPendingDecisionCandidates(s,pending);
   if (pending.target.id === castlePick) return castlePendingCandidates(s, pending);
+  if (pending.target.id === slayerChoice) return slayerPendingCandidates(s,pending);
   if (pending.target.id === CHLOE_UBW_PLAY_TARGET) {
     if (!validChloeUbwPlayDecision(s, pending, unmodifiedPrintedAttackRank, canPlayEffectFromHandOrDeck)) return [];
     const targetBasePower = typeof pending.target.targetBasePower === 'number' ? pending.target.targetBasePower : undefined;
@@ -12868,14 +12870,28 @@ function penalizeDefeatTargets(s:GameState,actor:string,ids:string[],key:string)
     }
   }
 }
-function makeSlayerChoice(s:GameState,q:IzouLeave,id:string):PendingDecision|undefined{
+function makeSlayerChoice(s:GameState,q:IzouLeave,id:string,legacy=false):PendingDecision|undefined{
   const src=s.cards.find(c=>c.instanceId===q.source&&c.controllerPlayerId===q.actor&&slayerSource(s,c,slayerLeave));
   if(!src||q.round!==s.round.roundNumber||q.actor===q.foe||!isBattlefield(s,q.from)||q.from===q.to||!s.players.some(p=>p.id===q.foe&&p.status==='active'))return;
   const ctx=context(s,q.source,slayerLeave);
-  const ids=q.step==='defeat'?['defeat','decline']:s.cards.filter(c=>c.controllerPlayerId===q.actor&&isAttack(definition(s,c.instanceId))&&
-    canPlaySelectedEffectCard(s,ctx,{type:'play_selected_cards',face:'face_up'},c.instanceId)&&!requiresDiscardPlayPayment(s,c.instanceId)).map(c=>c.instanceId);
+  const ids=q.step==='defeat'?['defeat','decline']:s.cards.filter(c=>c.controllerPlayerId===q.actor&&!requiresDiscardPlayPayment(s,c.instanceId)&&
+    (legacy ? isAttack(definition(s,c.instanceId))&&canPlaySelectedEffectCard(s,ctx,{type:'play_selected_cards',face:'face_up'},c.instanceId) :
+      entersAttackArea(s,c.instanceId)&&canPlayEffectCardCandidate(s,q.actor,c.instanceId,['hand','skill'],entersAttackArea))).map(c=>c.instanceId);
   const min=q.step==='play'?0:1;
   return {id,controllerId:q.actor,target:{id:slayerChoice,type:q.step==='play'?'card_instance':'choice',count:{min,max:1}},min,max:1,candidates:ids,context:ctx,remainingEffects:[]};
+}
+/** Native departure menus authenticate the original exact candidate list, including
+ * the historical list before generated attack admission; never widen that list. */
+function validSlayerDecision(s:GameState,d:PendingDecision):boolean {
+  const q=(modeState(s).izouDepartures as IzouLeave[]|undefined)?.[0];
+  return !!q&&/^izou-departure-[1-9][0-9]*$/.test(d.id)&&
+    (exactRestoreValue(makeSlayerChoice(s,q,d.id),d)||
+     q.step==='play'&&exactRestoreValue(makeSlayerChoice(s,q,d.id,true),d));
+}
+function slayerPendingCandidates(s:GameState,d:PendingDecision):string[] {
+  if(!validSlayerDecision(s,d))return [];
+  const q=(modeState(s).izouDepartures as IzouLeave[])[0]!;
+  return (makeSlayerChoice(s,q,d.id)?.candidates??[]).filter(id=>d.candidates.includes(id));
 }
 function advanceSlayer(s:GameState):void{
   const r=runtime(s),qs=modeState(s).izouDepartures as IzouLeave[]|undefined;if(!qs||r.pendingDecision||r.responseWindows.length||r.hostRequests.length)return;
@@ -12885,7 +12901,7 @@ function advanceSlayer(s:GameState):void{
 }
 function finishSlayer(s:GameState,d:PendingDecision,ids:string[]):void{
   const qs=modeState(s).izouDepartures as IzouLeave[]|undefined,q=qs?.[0],r=runtime(s);
-  if(!q||!qs||!exactRestoreValue(makeSlayerChoice(s,q,d.id),d)||ids.length<d.min||ids.length>d.max||ids.some(id=>!d.candidates.includes(id)))reject('illegal_target','Invalid departure reaction');
+  if(!q||!qs||!validSlayerDecision(s,d)||ids.length<d.min||ids.length>d.max||ids.some(id=>!slayerPendingCandidates(s,d).includes(id)))reject('illegal_target','Invalid departure reaction');
   delete r.pendingDecision;const selected=ids[0];if(q.step==='play'&&!selected){q.step='defeat';advanceSlayer(s);return;}
   qs.shift();
   if(q.step==='play'&&selected){playBatch(s,q.actor,[{type:'play_card',cardInstanceId:selected}],'effect');}
@@ -20368,7 +20384,7 @@ export function isCanonicalGenericPendingDecisionForRestore(s: GameState, decisi
   if (isIshtarChoice(decision)) return validIshtarChoice(s,decision);
   if(decision.target.id===slotRewardTarget){const expected=slotDecision(s,decision.context,decision.id);return /^bb-slot-[1-9][0-9]*$/.test(decision.id)&&!!expected&&exactRestoreValue(expected,decision);}
   if(decision.target.id===castlePick)return validCastleOfferShape(s,decision);
-  if(decision.target.id===slayerChoice){const q=(modeState(s).izouDepartures as IzouLeave[]|undefined)?.[0];return !!q&&/^izou-departure-[1-9][0-9]*$/.test(decision.id)&&exactRestoreValue(makeSlayerChoice(s,q,decision.id),decision);}
+  if(decision.target.id===slayerChoice)return validSlayerDecision(s,decision);
   if([jinChoose,jinResolve,jinAmount].includes(str(decision.target.id))){const expected=jinOptions(s,decision.context,str(decision.target.id),decision.id);return /^li-jin-[1-9][0-9]*$/.test(decision.id)&&!!expected&&exactRestoreValue(expected,decision);}
   if(decision.target.id===durgaTarget){const q=modeState(s).durgaChoice as DurgaChoice;return validDurga(s,q)&&/^durga-keep-[1-9][0-9]*$/.test(decision.id)&&exactRestoreValue(durgaDecision(s,q,decision.id),decision);}
   if(decision.target.id===hassanVarTarget){
