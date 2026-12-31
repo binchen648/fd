@@ -27166,6 +27166,10 @@
       "id": "servant.ozymandias.skill.sc-ozymandias-1",
       "name": "光辉大复合神殿",
       "cardType": "servant_skill",
+      "attribute": "special",
+      "attributes": [
+        "special"
+      ],
       "printedText": "被动/行动阶段：花费4点魔力，将此牌放置于你所在的地点。此牌被放置后的地点若为战场，你对手的特殊或宝具牌于此处+3魔力消耗（最大为12）。你位于此处时，对手无法以移动进入或离开此地点。",
       "capability": {
         "status": "HOST_ADJUDICATED",
@@ -63287,7 +63291,9 @@
         "cardType": "servant_skill",
         "cardFace": {
           "typeLabel": "被动",
-          "attributes": []
+          "attributes": [
+            "宝具"
+          ]
         },
         "playTiming": {
           "mode": "ability_only"
@@ -121227,11 +121233,11 @@
       "master.ciel": "master.ciel.command-spell",
       "master.roche": "master.roche.command-spell"
     },
-    "definitionHash": "fdd7680f2a6f2e92fffde66f5bf8f1b75c40abca0d211ae0da81dad4a0bea6a0",
+    "definitionHash": "f0a1e133ce451b9475ea756d76e2c2343307c84e8b4578678f4a069c6e806bc6",
     "contentIdentity": {
       "packId": "fd-playtest-v1",
       "version": 1,
-      "definitionHash": "fdd7680f2a6f2e92fffde66f5bf8f1b75c40abca0d211ae0da81dad4a0bea6a0"
+      "definitionHash": "f0a1e133ce451b9475ea756d76e2c2343307c84e8b4578678f4a069c6e806bc6"
     },
     "sourceMap": {
       "master.kayneth.skill.double-master": {
