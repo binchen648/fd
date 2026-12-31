@@ -3,7 +3,7 @@
   "packId": "fd-playtest-v1",
   "summary": {
     "masters": 45,
-    "servants": 115,
+    "servants": 116,
     "events": 80,
     "blockingIssues": 0
   },
@@ -11159,6 +11159,61 @@
       "issueCodes": [
         "SOURCE_ASSET_UNVERIFIED"
       ]
+    },
+    {
+      "entityId": "servant.parvati",
+      "displayName": "帕尔瓦蒂",
+      "entityKind": "servant",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/帕尔瓦蒂.htm",
+      "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.parvati.png",
+      "imageIndex": 0,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "servant.parvati.overview",
+      "displayName": "帕尔瓦蒂",
+      "entityKind": "servant_overview",
+      "capabilityStatus": "FULL",
+      "htmPath": "chm-extract/帕尔瓦蒂.htm",
+      "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.parvati.png",
+      "imageIndex": 0,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "servant.parvati.skill.sc-parvati-1",
+      "displayName": "迦摩之灰",
+      "entityKind": "servant_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/帕尔瓦蒂.htm",
+      "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.parvati.skill.sc-parvati-1.png",
+      "imageIndex": 1,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "servant.parvati.skill.sc-parvati-2",
+      "displayName": "虚数环",
+      "entityKind": "servant_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/帕尔瓦蒂.htm",
+      "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.parvati.skill.sc-parvati-2.png",
+      "imageIndex": 2,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "servant.parvati.skill.sc-parvati-3",
+      "displayName": "知恋不为，无爱也",
+      "entityKind": "servant_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/帕尔瓦蒂.htm",
+      "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.parvati.skill.sc-parvati-3.png",
+      "imageIndex": 3,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
     },
     {
       "entityId": "servant.passionlip",
