@@ -4,6 +4,7 @@ import {getEffectiveCardAttributes} from '../../src/ability/card-instance-state'
 import {getLegalActions,calculateCardPower} from '../../src/ability/interpreter';
 import {initializeActionTurns} from '../../src/ability/interpreter';
 import {listEventRuleCandidates} from '../../src/ability/event-rule';
+import {validLionKingRemovalHistory} from '../../src/ability/lionking-removal-history';
 import {restoreMatchSession} from '../../src/match-session';
 import type {LocationId} from '../../src/schema/location';
 const auth={persistenceSecret:'native-lionking-gate',persistenceScope:'native-lionking-gate'};
@@ -50,5 +51,22 @@ it('real paid Rhongomyniad battle win removes the physical drawn event to the ca
  const removed=s.abilityRuntime!.events.find(e=>e.type==='lionking_removed_event_vp_updated'&&e.playerId===actor);
  expect(removed).toBeDefined();
  for(const row of original){expect(s.eventOutsideGame??[]).toContain(row.eventCardId);}
- expect(restoreMatchSession(r.serializeSession(),auth).state.eventOutsideGame).toEqual(s.eventOutsideGame);
+ const restored=restoreMatchSession(r.serializeSession(),auth);
+ expect(restored.state.eventOutsideGame).toEqual(s.eventOutsideGame);
+ const counters=restored.state.abilityRuntime!.structuredPlayerFlagsByPlayer![actor]!;
+ const originalCount=counters.lionking_removed_event_vp as number;
+ expect(originalCount).toBeGreaterThan(0);
+ counters.lionking_removed_event_vp=originalCount+1;
+ expect(()=>restoreMatchSession(restored.serializeSession(),auth)).toThrow();
+ counters.lionking_removed_event_vp=originalCount;
+ expect(validLionKingRemovalHistory(restored.state)).toBe(true);
+ const rt=restored.state.abilityRuntime!,before=[...rt.processedEvents];
+ const key=before.find(k=>k.startsWith('lionking-event-removal:'))!;
+ expect(key).toBeDefined();
+ rt.processedEvents=before.filter(k=>k!==key);expect(validLionKingRemovalHistory(restored.state)).toBe(false);
+ rt.processedEvents=[...before,key];expect(validLionKingRemovalHistory(restored.state)).toBe(false);
+ rt.processedEvents=before;
+ const e=rt.events.find(x=>x.type==='lionking_removed_event_vp_updated')!,old=e.resultId;
+ e.resultId='not-a-real-win';expect(validLionKingRemovalHistory(restored.state)).toBe(false);e.resultId=old;
+ expect(validLionKingRemovalHistory(restored.state)).toBe(true);
 });

@@ -1,0 +1,77 @@
+import type {GameState} from '../schema/game';
+import type {AbilityEvent} from './types';
+import {appendProcessedKey,doHasProcessedEvent,processedKeysWithPrefix} from '../do-incremental-capture';
+import {getEventPrintedReward} from './event-printed-reward';
+import {matchesEventRuleBattlefieldIdentity} from './event-rule';
+import {committedFaceUpAttackPlayIndex,hasFaceUpAttackPlayEventFact} from './attack-entry-facts';
+import {isActiveCardSource} from '../core/card-source-state';
+import {nativeRoundAttempt} from './round-attempt-event';
+export const LIONKING_NP='servant.lionking.skill.sc-lionking-3';
+export const LIONKING_REMOVED='lionking_removed_event_vp_updated';
+const PLAY='lionking-actual-play:';
+const RETIRED='lionking-event-removal:';
+export type LionKingRetiredEvent=[token:string,revision:number,index:number,definitionId:string,instanceId:string|null,amount:number];
+type Batch=[round:number,actor:string,source:string,result:string,field:string,play:string,events:LionKingRetiredEvent[]];
+const integer=(v:unknown):v is number=>typeof v==='number'&&Number.isSafeInteger(v)&&v>=0;
+const string=(v:unknown):v is string=>typeof v==='string'&&v.length>0;
+function parse(key:string,prefix:string):unknown {try {const value=JSON.parse(key.slice(prefix.length));return JSON.stringify(value)===key.slice(prefix.length)?value:undefined;}catch{return undefined;}}
+/** Capture only a real just-committed face-up play. Actual facts are generated independently by native play. */
+export function recordLionKingActualPlay(s:GameState,event:AbilityEvent):void {
+ const r=s.abilityRuntime,c=s.cards.find(x=>x.instanceId===event.sourceCardId&&x.controllerPlayerId===event.playerId);
+ if(!r||c?.definitionId!==LIONKING_NP||!event.playerId||!/^play-[1-9]\d*$/.test(event.id)||!isActiveCardSource(s,c.instanceId)||!hasFaceUpAttackPlayEventFact(event,c.instanceId,event.playerId,'servant_skill'))return;
+ const index=committedFaceUpAttackPlayIndex(s,c,event.playerId);if(index===undefined)return;
+ const key=PLAY+JSON.stringify([s.round.roundNumber,event.playerId,c.instanceId,index,nativeRoundAttempt(s),event.id]);
+ if(!doHasProcessedEvent(r.processedEvents,key))appendProcessedKey(r.processedEvents,key);
+}
+export function lionKingCurrentPlay(s:GameState,actor:string,source:string):string|undefined {
+ const r=s.abilityRuntime;if(!r)return;
+ const index=committedFaceUpAttackPlayIndex(s,{instanceId:source,definitionId:LIONKING_NP},actor);if(index===undefined)return;
+ return processedKeysWithPrefix(r.processedEvents,PLAY).slice().reverse().find(k=>{const x=parse(k,PLAY);return Array.isArray(x)&&x[0]===s.round.roundNumber&&x[1]===actor&&x[2]===source&&x[3]===index&&x[4]===nativeRoundAttempt(s)&&doHasProcessedEvent(r.processedEvents,x[5]);});
+}
+/** Freeze the batch only after the authoritative event writer succeeds; token identities never enter public events. */
+export function recordLionKingRetiredBatch(s:GameState,actor:string,source:string,event:AbilityEvent,field:string,play:string,events:LionKingRetiredEvent[]):void {
+ const r=s.abilityRuntime!;
+ const row:Batch=[s.round.roundNumber,actor,source,event.resultId!,field,play,events];
+ appendProcessedKey(r.processedEvents,RETIRED+JSON.stringify(row));
+}
+/** Cumulative projection is derived from independently committed play, winner and physical-removal evidence. */
+export function validLionKingRemovalHistory(s:GameState):boolean {
+ const r=s.abilityRuntime;if(!r)return true;
+ const totals=new Map<string,number>(),plays=new Set<string>(),tokens=new Set<string>(),results=new Set<string>();
+ for(const k of processedKeysWithPrefix(r.processedEvents,PLAY)){
+  const x=parse(k,PLAY);if(!Array.isArray(x)||x.length!==6||!integer(x[0])||x[0]<1||x[0]>s.round.roundNumber||!string(x[1])||!s.players.some(p=>p.id===x[1])||!string(x[2])||!integer(x[3])||!integer(x[4])||x[4]>nativeRoundAttempt(s,x[0])||!string(x[5])||!/^play-[1-9]\d*$/.test(x[5])||plays.has(k))return false;
+  const current=x[0]===s.round.roundNumber&&x[4]===nativeRoundAttempt(s);
+  if(current&&committedFaceUpAttackPlayIndex(s,{instanceId:x[2],definitionId:LIONKING_NP},x[1],x[3])===undefined)return false;
+  if(!current&&!doHasProcessedEvent(r.processedEvents,x[5]))return false;
+  plays.add(k);
+ }
+ let winner:{playerId:string;sourceCardId:string;round:number;totalRemovedVp:number;resultId:string}|undefined;
+ const receipts=r.events.filter(e=>e.type===LIONKING_REMOVED);
+ const keys=processedKeysWithPrefix(r.processedEvents,RETIRED);if(keys.length!==receipts.length)return false;
+ for(const [i,key] of keys.entries()){
+  const x=parse(key,RETIRED);if(!Array.isArray(x)||x.length!==7)return false;
+  const [round,actor,source,result,field,play,rows]=x as Batch;
+  if(!integer(round)||round<1||round>s.round.roundNumber||!string(actor)||!string(source)||!string(result)||!string(field)||!string(play)||!plays.has(play)||!Array.isArray(rows)||!rows.length)return false;
+  const pl=parse(play,PLAY);if(!Array.isArray(pl)||pl[0]!==round||pl[1]!==actor||pl[2]!==source||!doHasProcessedEvent(r.processedEvents,pl[5]))return false;
+  const win=r.trustedBattleResultSnapshots?.[result];if(!win||win.battlePhaseResolutionId!==`battle-phase:${round}`||win.battlefieldId!==field||!win.winners.includes(actor)||!win.battleParticipantIds.includes(actor)||!doHasProcessedEvent(r.processedEvents,`${result}:win:${actor}`))return false;
+  const resultKey=JSON.stringify([source,result]);if(results.has(resultKey))return false;results.add(resultKey);
+  let added=0;
+  for(const row of rows){
+   if(!Array.isArray(row)||row.length!==6)return false;
+   const [token,revision,index,definition,instance,amount]=row;
+   if(!string(token)||tokens.has(token)||!integer(revision)||revision>=r.eventRuleZoneRevision||!integer(index)||!string(definition)||(instance!==null&&!string(instance))||!integer(amount)||!matchesEventRuleBattlefieldIdentity(token,revision,index,definition,instance??undefined))return false;
+   const v=getEventPrintedReward(r.pack,definition);if(v.kind!=='fixed'||v.value!==amount)return false;tokens.add(token);added+=amount;
+  }
+  const before=totals.get(actor)??0,after=before+added,e=receipts[i];
+  if(!Number.isSafeInteger(after)||!e||e.playerId!==actor||e.controllerId!==actor||e.sourceCardId!==source||e.abilityId!=='sc-lionking-3.rhongomyniad-victory'||e.roundNumber!==round||e.resultId!==result||e.battlefieldId!==field||e.triggerEventId!==`${result}:win:${actor}`||e.details?.before!==String(before)||e.details?.added!==String(added)||e.details?.after!==String(after))return false;
+  if(winner)return false;
+  if(after>12)winner={playerId:actor,sourceCardId:source,round,totalRemovedVp:after,resultId:result};
+  totals.set(actor,after);
+ }
+ for(const p of s.players){const recorded=r.structuredPlayerFlagsByPlayer?.[p.id]?.lionking_removed_event_vp;if(recorded!==undefined&&(!integer(recorded)||recorded!==(totals.get(p.id)??0)))return false;if(recorded===undefined&&totals.has(p.id))return false;}
+ const terminal=(s as GameState & {modeState?:Record<string,unknown>}).modeState?.lionkingRhongomyniadVictory;
+ if(!winner)return terminal===undefined;
+ if(!terminal||typeof terminal!=='object'||Array.isArray(terminal))return false;
+ const t=terminal as Record<string,unknown>;
+ return Object.keys(t).length===5&&Object.entries(winner).every(([key,value])=>t[key]===value);
+}

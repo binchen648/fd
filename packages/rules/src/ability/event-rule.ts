@@ -158,6 +158,17 @@ function resolveCandidate(state: GameState, pack: AbilityDefinitionPack, token: 
   return { candidate, index };
 }
 
+/** Resolve a live battlefield token through the same authoritative read used by movement. */
+export function readEventRuleBattlefieldPlacement(state:GameState,pack:AbilityDefinitionPack,token:string){
+  const entry=resolveCandidate(state,pack,token);
+  if(entry.candidate.zone!=='event_battlefield'||!entry.placement)return undefined;
+  return {candidate:entry.candidate,index:entry.index,revision:runtime(state).eventRuleZoneRevision,placement:structuredClone(state.eventPlacements[entry.index]!)};
+}
+/** Historical callers validate the frozen identity through the canonical token encoder. */
+export function matchesEventRuleBattlefieldIdentity(token:string,revision:number,index:number,definitionId:string,instanceId?:string):boolean {
+  return Number.isSafeInteger(revision)&&revision>=0&&Number.isSafeInteger(index)&&index>=0&&token===battlefieldToken(revision,index,definitionId,instanceId);
+}
+
 function validateDestination(state: GameState, destination: EventRuleZone, options: MoveEventRuleOptions): void {
   if (!['event_deck', 'event_discard', 'event_outside_game', 'event_battlefield'].includes(destination)) {
     throw new Error(`Unsupported event-rule destination: ${destination}`);

@@ -1,3 +1,4 @@
+import {recordLionKingActualPlay,lionKingCurrentPlay,recordLionKingRetiredBatch,validLionKingRemovalHistory,type LionKingRetiredEvent} from './lionking-removal-history';
 import { hasCurrentAlteraOrbitalEntry, hasHistoricalAlteraOrbitalEntry, qualifiesAsBattleAttack, readAlteraPlacementAnchor, planAlteraTearRelocation, commitAlteraTearRelocation, validAlteraRelocationHistory } from './battle-attack-eligibility';
 import { isNonRecursivePrintedAttackPower } from './printed-attack-rank';
 import { KIREI_EXECUTOR_CONDITION, KIREI_SUPERVISOR_CONDITION, KIREI_RECON_EFFECT, KIREI_ASCENSION, KIREI_BASIC_POWER, KIREI_ASCENSION_SUPERVISOR, KIREI_ASCENSION_EXECUTOR, KIREI_ASCENSION_DEFEAT_EFFECT, KIREI_DEFEAT_COMMITTED, isHistoricalKireiAscension, isKireiExecutorImmunity, isKireiSupervisorDefeat, isKireiBasicPower, kireiRole, nativeKireiRoleCondition, recordKireiClassIntel, knownKireiClassByPlayer, KIREI_INTEL_RECEIPT } from './kirei-role';
@@ -364,7 +365,7 @@ import { planHigherPowerExchange } from './higher-power-exchange';
 import { deriveBattleParticipantsFromState, deriveGroupedBattleParticipantsFromState, projectCurrentPlayerPowers } from '../core/combat-resolver';
 import { VAJRA_CLOSE, musashiContestWin, vajraWinners, vajraWinKey, WIND_ABILITY,windUsesKey,canUseWind,canFlipTengen,WHEEL_ABILITY,WHEEL_TARGET,WHEEL_EFFECT,WHEEL_CARD,hasWheel,FIRE_ABILITY,recordWheelRegularAttack,wheelFireBonus,FIRST_NORMAL_MOVE,firstNormalMoveEvent,wheelWaterAmount,wheelCount,VOID_ABILITY,voidWheelStart,wheelOptions,claimWheel,effectiveTengenFaces } from './musashi-wheels';
 import { DANZOU, DANZOU_NATIVE_SKILLS, DANZOU_OVERCLOCK, isDanzouOverclock } from './danzou-overclock';
-import { TURNING_FORTUNE_EVENT, TURNING_FORTUNE_ACTION, fortuneAttributeMask, fortuneUseKey, fortunePowerKey, neutralEventAttackBaseRules, neutralEventManaCostAddition, neutralEventForbidsCostlessBasic, neutralEventLocksMovement, neutralEntryReceiptPrefix, eventRulePlacementByInstance, initializeEventRulePlacements, registerEventRulePlacement, listEventRuleCandidates, holdIndiaRockLostbeltPlacement, moveEventRuleCandidate, moveEventRuleCandidates, type EventRuleZone } from './event-rule';
+import { TURNING_FORTUNE_EVENT, TURNING_FORTUNE_ACTION, fortuneAttributeMask, fortuneUseKey, fortunePowerKey, neutralEventAttackBaseRules, neutralEventManaCostAddition, neutralEventForbidsCostlessBasic, neutralEventLocksMovement, neutralEntryReceiptPrefix, eventRulePlacementByInstance, initializeEventRulePlacements, registerEventRulePlacement, listEventRuleCandidates, readEventRuleBattlefieldPlacement, holdIndiaRockLostbeltPlacement, moveEventRuleCandidate, moveEventRuleCandidates, type EventRuleZone } from './event-rule';
 import { applyOuterGodLifeUse, isOuterGodLifeAbilityCandidate, isOuterGodLifeAbilitySemantic, settlePendingSourceCardReturns, validOuterGodLifePowerGrantsForRestore } from './outer-god-life';
 import { classifyAcceptedSkillUseForbidModifier, definitionHasStructuralTrueNameRelease, isAcceptedStaticWhileActiveSkillUseForbidAbility } from './skill-use-forbid';
 import { isBoudicaOpponentCloseForbidden, isCardCloseForbidden } from './card-close-forbid';
@@ -10418,7 +10419,7 @@ function drainCurseGuardPlayQueue(s: GameState, onlyBatch?:string):void {
       if(q.cursor%2===0){q.guardChecked=false;delete q.guardProtection;}
     });
     if(!q.guardEligible&&e.type==='on_card_played'){
-      recordFrankFormalPlayReceipt(s,e);recordEventPoolLossPlayReceipt(s,e);
+      recordFrankFormalPlayReceipt(s,e);recordEventPoolLossPlayReceipt(s,e);recordLionKingActualPlay(s,e);
     }
     if(dark)appendProcessedKey(runtime(s).processedEvents,e.id);
     else processEvent(s,guard?{...e,curseGuardPlayProtection:guard}:e);
@@ -14841,22 +14842,31 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
     }
     case 'lionking_remove_battlefield_events': {
       const outcome = trustedBattleOutcome(s, ctx.event, p.id, 'win');
-      if (!outcome || r.cardState[ctx.sourceCardId]?.playedRound !== s.round.roundNumber) break;
+      const play=lionKingCurrentPlay(s,p.id,ctx.sourceCardId);
+      if (!outcome || !ctx.event || !play || !isActiveCardSource(s,ctx.sourceCardId) || r.cardState[ctx.sourceCardId]?.playedRound !== s.round.roundNumber) break;
       if (protectedOpposingBattlefieldEvent(s, outcome.battlefieldId, p.id)) break;
       const allowed = listEventRuleCandidates(s,r.pack,['event_battlefield']).filter(candidate=>candidate.locationId===outcome.battlefieldId);
       if (!allowed.length) break;
       const printed = allowed.map(candidate=>getEventPrintedReward(r.pack,candidate.eventCardId));
       if (printed.some(reward=>reward.kind!=='fixed')) reject('missing_event_vp','Event removal requires a fixed printed reward');
-      const placements=allowed.map(candidate=>s.eventPlacements[Number(candidate.token.split(':')[2])]!);
+      const rows=allowed.map(candidate=>readEventRuleBattlefieldPlacement(s,r.pack,candidate.token));
+      if(rows.some(row=>!row))reject('invalid_event','Missing physical battlefield event');
+      const retired:LionKingRetiredEvent[]=rows.map((row,i)=>{
+        const c=row!.candidate,v=printed[i]!;
+        return [c.token,row!.revision,row!.index,c.eventCardId,c.ruleInstanceId??null,v.kind==='fixed'?v.value:0];
+      });
       const moved=moveEventRuleCandidates(s,r.pack,allowed.map(candidate=>candidate.token),'event_outside_game');
-      const addedVp=moved.reduce((sum,candidate)=>{const reward=getEventPrintedReward(r.pack,candidate.eventCardId);return sum+(reward.kind==='fixed'?reward.value:0);},0);
-      for(const placement of placements)recordPublicEventPlacementChange(s,p.id,'event_removed',placement);
+      if(moved.length!==retired.length)reject('resolution_failed','Incomplete Rhongomyniad event removal');
+      const addedVp=retired.reduce((sum,row)=>sum+row[5],0);
+      recordLionKingRetiredBatch(s,p.id,ctx.sourceCardId,ctx.event,outcome.battlefieldId,play,retired);
+      for(const row of rows)recordPublicEventPlacementChange(s,p.id,'event_removed',row!.placement);
       const before = structuredCounterValue(s, p.id, 'lionking_removed_event_vp');
       const after = before + addedVp;
       setStructuredCounter(s, p.id, 'lionking_removed_event_vp', after);
       r.events.push({
         type: 'lionking_removed_event_vp_updated',
         roundNumber: s.round.roundNumber,
+        resultId:outcome.resultId,battlefieldId:outcome.battlefieldId,triggerEventId:ctx.event.id,
         controllerId: p.id,
         playerId: p.id,
         sourceCardId: ctx.sourceCardId,
@@ -15370,7 +15380,7 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
       processEvent(s, { id: nextId(s, 'declare'), type: 'on_use_declared', playerId: p.id, sourceCardId: ctx.sourceCardId, playedCards: [{ instanceId: ctx.sourceCardId, controllerId: p.id, cardType: definition(s, ctx.sourceCardId)!.cardType, faceDown: effect.face === 'face_down' }] });
       const playEvent:AbilityEvent={ id: nextId(s, 'play'), type: 'on_card_played', playerId: p.id, sourceCardId: ctx.sourceCardId, playedCards: [{ instanceId: ctx.sourceCardId, controllerId: p.id, cardType: definition(s, ctx.sourceCardId)!.cardType, faceDown: effect.face === 'face_down' }] };
       recordFrankFormalPlayReceipt(s,playEvent);
-      recordEventPoolLossPlayReceipt(s,playEvent);
+      recordEventPoolLossPlayReceipt(s,playEvent);recordLionKingActualPlay(s,playEvent);
       processEvent(s,playEvent);
       break;
     }
@@ -18267,6 +18277,7 @@ function exactNumberMap(left: Record<string, number>, right: Record<string, numb
 
 /** Restore-time semantic/provenance gate for executable deferred AbilityRuntime state. */
 export function isDeferredAbilityRuntimeProvenanceValidForRestore(s: GameState): boolean {
+  if(!validLionKingRemovalHistory(s))return false;
   if(!validNativeRoundAttemptStateForRestore(s)||!validSakuraCorrosionTransfersForRestore(s)||!validEmiyaUbwBuildHistoryForRestore(s))return false;
   if (!validTwelveLaborsForRestore(s)) return false;
   if(!validEventPoolLossForRestore(s))return false;
@@ -32173,7 +32184,7 @@ function playBatch(s: GameState, playerId: string, choices: BabylonPlay[], quota
       ])};
     const r=runtime(s);
     (r.pendingCurseGuardPlayQueue??=[]).unshift(frame);
-    if(hasGuardOpportunity)for(const pair of frame.pairs){recordFrankFormalPlayReceipt(s,pair[1]);recordEventPoolLossPlayReceipt(s,pair[1]);}
+    if(hasGuardOpportunity)for(const pair of frame.pairs){recordFrankFormalPlayReceipt(s,pair[1]);recordEventPoolLossPlayReceipt(s,pair[1]);recordLionKingActualPlay(s,pair[1]);}
     drainCurseGuardPlayQueue(s,frame.batch.id);
   }
   if(afterBatch) {
