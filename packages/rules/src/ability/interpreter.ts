@@ -830,6 +830,10 @@ function sasakiSilenceSource(s: GameState, sourceId: string, controllerId: strin
 
 function phaseAbilityUseKey(s: GameState, sourceId: string, abilityId: string): string {
   if(abilityId==='musashi.granted-peak'||abilityId==='musashi.granted-mastery')return abilityId+':'+card(s,sourceId).controllerPlayerId;
+  // B.B.《权限访问》两个分支属于同一条被动/行动阶段能力，每回合共享 1 次发动上限。
+  if ((abilityId === 'sc-bb-1.move-to-moon' || abilityId === 'sc-bb-1.move-from-moon') && card(s, sourceId).definitionId === 'servant.bb.skill.sc-bb-1') {
+    return sourceId + ':sc-bb-1.moon-access';
+  }
   // A stolen attack has a fresh use for its new controller (§11.8).
   return abilityId === SASAKI_SILENCE_ABILITY || abilityId===RYOUGI_GRANTED_DISCARD ? sourceId + ':' + abilityId + ':' + card(s, sourceId).controllerPlayerId : sourceId + ':' + abilityId;
 }
@@ -28296,7 +28300,7 @@ function projectCardAbilityStates(
       let usageState: AbilityUsageLifecycleState = 'temporarily_unavailable';
       if (limitType === 'per_game' && abilityLimitReached(s, c.instanceId, a)) {
         usageState = 'exhausted_for_match';
-      } else if (r.usedAbilities[`${c.instanceId}:${a.id}`] === s.round.roundNumber ||
+      } else if (r.usedAbilities[phaseAbilityUseKey(s, c.instanceId, a.id)] === s.round.roundNumber ||
         (limitType === 'per_round' && abilityLimitReached(s, c.instanceId, a))) {
         usageState = 'used_this_round';
       } else if (controllerId === viewerId && canActivate(s, c.instanceId, a)) {
