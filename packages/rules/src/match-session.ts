@@ -5129,6 +5129,9 @@ export class MatchSession {
   }
 
   private openCarmillaDeploymentOffer(victimId:string):boolean {
+    // The printed passive and its persisted authority are advance-only. Native
+    // deferred deployments in action/battle must not open an invisible offer.
+    if(this.state.round.activePhase!=='advance')return false;
     const current=carmillaDeploymentAuthority(this.state);
     if(current?.handled.includes(victimId) || !this.carmillaDeploymentLocations(victimId).length) return false;
     const source=this.carmillaDeploymentIssuer(victimId);

@@ -2,6 +2,8 @@ import { expect,it } from 'vitest';
 import { createMatchSession, restoreMatchSession } from '../../src/match-session';
 import { advanceAbilityPhase, initializeActionTurns, processAbilityEvent } from '../../src/ability/interpreter';
 import { finishOpening, humans, playPair, dispatch } from '../acceptance/seven-roster-test-helpers';
+import { CARMILLA_S1,CARMILLA_VAMPIRISM } from '../../src/ability/carmilla-vampirism';
+import { CARMILLA_DEPLOYMENT_ABILITY,CARMILLA_DEPLOYMENT_OPTION,hasCarmillaVampirismReceipt } from '../../src/ability/carmilla-deployment-choice';
 import { quoteAmakusaMana } from '../../src/ability/amakusa-mana-payment';
 import { isCurrentAmakusaVassal } from '../../src/ability/amakusa-linked-copy';
 import { timedResourceSuppressed } from '../../src/core/rule-overrides';
@@ -542,4 +544,75 @@ it('native Nursery restarts the same numbered round and Julius owes exactly the 
  const current=nativeRoundAttemptEventId(state(),'deploy-location','p1');
  expect(currentNativeAttemptEventAllowed(state(),{id:'deploy-location:2:p1',type:'after_player_deployed_to_location',playerId:'p1',locationId:'shinto'})).toBe(false);
  expect(currentNativeAttemptEventAllowed(state(),{id:current,type:'after_player_deployed_to_location',playerId:'p2',locationId:'shinto'})).toBe(false);
+});
+
+it.each(['action','battle','advance'] as const)('native Carmilla previous Vampirism only constrains a true advance deployment, not Julius %s',phase=>{
+  const auth={persistenceSecret:'julius-real-carmilla',persistenceScope:'julius-real-carmilla'};
+  let room=createMatchSession({...auth,seed:17,manualAiSteps:true,preserveRosterOrder:true,randomizeInitialSeats:false,humanPlayerIds:humans,
+    startingMasterIds:['master.julius','master.shinji','master.kiritsugu','master.maiya','master.gatou','master.irisviel','master.olga-marie'],
+    startingServantIds:['servant.shakespeare','servant.carmilla','servant.achilles','servant.artoria-alt','servant.ereshkigal','servant.tomoe','servant.kintoki']});
+  finishOpening(room);
+  const state=()=>room.state, actor=phase==='advance'?'p3':'p1';
+  const p=(id:string)=>state().players.find(x=>x.id===id)!;
+  const send=(id:string,cmd:Parameters<typeof room.dispatchPlayerAction>[1])=>{const r=room.dispatchPlayerAction(id,cmd);expect(r.ok,JSON.stringify({cmd,rejection:r.rejection})).toBe(true);};
+  const drain=()=>{for(let i=0;i<24;i++){const r=state().abilityRuntime!,d=r.pendingDecision,w=r.responseWindows[0];if(d)send(d.controllerId,{type:'choose_target',decisionId:d.id,selectedIds:d.candidates.slice(0,d.min)});else if(w)send(w.controllerId,{type:'decline_this_window',windowId:w.id});else return;}};
+  const s=state();s.round.activePhase='action';s.eventPlacements=[];s.currentSituationModifiers=[];delete s.currentSituationCardId;
+  s.modeState.cardPlayForbids=[];s.modeState.closedLocations=[];s.modeState.terrainAssignments={};
+  for(const pl of s.players){pl.locationId=pl.id===actor||pl.id==='p2'?'miyama_town':'recon';pl.mana=12;}
+  initializeActionTurns(s);
+  const basic=(id:string)=>s.cards.filter(c=>c.ownerPlayerId===id&&['deck','hand'].includes(c.zone)&&s.abilityRuntime!.pack.cards[c.definitionId]?.cardType==='basic_attack'&&Number(s.abilityRuntime!.pack.cards[c.definitionId]?.cardFace.basePower)>=2).sort((a,b)=>Number(s.abilityRuntime!.pack.cards[b.definitionId]?.cardFace.basePower)-Number(s.abilityRuntime!.pack.cards[a.definitionId]?.cardFace.basePower));
+  const attacker=basic(actor).slice(0,2), companion=basic('p2')[0]!, vamp=s.cards.find(c=>c.ownerPlayerId==='p2'&&c.definitionId===CARMILLA_S1)!;
+  expect(attacker).toHaveLength(2);expect(companion&&vamp).toBeDefined();
+  for(const c of [...attacker,companion]){c.zone='hand';c.visibility={scope:'owner_only',ownerPlayerId:c.ownerPlayerId};}
+  s.round.prioritySeat=p(actor).seat;send(actor,{type:'skip_normal_move'});
+  if(actor==='p1')send('p1',{type:'activate_ability',cardInstanceId:'p1-servant.shakespeare.skill.sc-shakespeare-2',abilityId:'sc-shakespeare-2.role-reversal'});
+  for(const c of attacker)send(actor,{type:'stage_attack_card',cardInstanceId:c.instanceId});
+  send(actor,{type:'confirm_staged_attack'});drain();
+  s.round.prioritySeat=p('p2').seat;send('p2',{type:'skip_normal_move'});
+  send('p2',{type:'stage_attack_card',cardInstanceId:vamp.instanceId});send('p2',{type:'stage_attack_card',cardInstanceId:companion.instanceId,faceDown:true});
+  send('p2',{type:'confirm_staged_attack'});drain();
+  const battleRound=s.round.roundNumber;
+  p('p2').mana=5; // actual positive gain room, not already capped
+  advanceAbilityPhase(s,'battle',battleRound);s.round.prioritySeat=p('p2').seat;
+  send('p2',{type:'activate_ability',cardInstanceId:vamp.instanceId,abilityId:CARMILLA_VAMPIRISM});
+  (room as unknown as {resolveBattlePhase:()=>void}).resolveBattlePhase();
+  const target=state().abilityRuntime!.pendingDecision;
+  if(target?.context.abilityId===CARMILLA_VAMPIRISM||target?.context.abilityId===CARMILLA_VAMPIRISM+'.settle'){expect(target.candidates).toContain(actor);send('p2',{type:'choose_target',decisionId:target.id,selectedIds:[actor]});}drain();
+  if(state().abilityRuntime!.pendingBattleTerminalEvent)(room as unknown as {resolveBattlePhase:()=>void}).resolveBattlePhase();
+  drain();
+  expect(state().abilityRuntime!.events.filter(e=>e.type==='carmilla_vampirism_mana_transferred')).toEqual([expect.objectContaining({playerId:actor,controllerId:'p2',delta:2})]);
+  const next=battleRound+1;
+  advanceAbilityPhase(state(),'advance',next);for(const pl of state().players)delete pl.locationId;
+  state().modeState.terrainAssignments={};state().modeState.closedLocations=[];state().modeState.cardPlayForbids=[];state().eventPlacements=[];state().currentSituationModifiers=[];
+  state().round.prioritySeat=p(actor).seat;state().round.startingSeat=p(actor).seat;p('p2').mana=5;p(actor).mana=6;
+  expect(hasCarmillaVampirismReceipt(state(),'p2',actor)).toBe(true);
+  if(actor==='p1'){
+    expect(room.passPriority(actor).ok).toBe(true);
+    state().round.activePhase='action';state().round.prioritySeat=p(actor).seat;
+    if(phase==='battle'){
+      send(actor,{type:'activate_ability',cardInstanceId:'master-ascension:p1:'+JULIUS+'.skill.ascension',abilityId:'julius.black-scorpion-delay'});
+      advanceAbilityPhase(state(),'battle',next);state().round.prioritySeat=p(actor).seat;
+    }
+  }
+  const before=p('p2').mana;const deploy={type:'deploy_player' as const,locationId:'shinto' as const};
+  expect(room.getPlayerView(actor).legalActions).toContainEqual(deploy);
+  send(actor,deploy);
+  if(phase==='advance'){
+    const pending=room.getPlayerView('p2').pendingDecision!;
+    expect(pending?.abilityId).toBe(CARMILLA_DEPLOYMENT_ABILITY);
+    expect(pending.candidates).toContain(CARMILLA_DEPLOYMENT_OPTION+'miyama_town');
+    send('p2',{type:'choose_target',decisionId:pending.id,selectedIds:[CARMILLA_DEPLOYMENT_OPTION+'miyama_town']});
+    expect(p('p2').mana).toBe(before-2);
+    send(actor,{type:'deploy_player',locationId:'miyama_town'});
+    expect(p(actor).locationId).toBe('miyama_town');
+  }else{
+    expect(p(actor).locationId).toBe('shinto');
+    expect(room.getPlayerView('p2').pendingDecision).toBeUndefined();
+    expect(state().modeState.carmillaDeploymentChoice).toBeUndefined();
+    expect(p('p2').mana).toBe(before);
+    expect(room.legalDeploymentActions(actor)).toEqual([]);
+  }
+  room=restoreMatchSession(JSON.parse(JSON.stringify(room.serializeSession())),auth);
+  expect(p(actor).locationId).toBe(phase==='advance'?'miyama_town':'shinto');
+  expect(p('p2').mana).toBe(phase==='advance'?before-2:before);
 });
