@@ -2,7 +2,7 @@ import {expect,it} from 'vitest';
 import {createMatchSession,restoreMatchSession} from '../../src/match-session';
 import {advanceAbilityPhase,initializeActionTurns,isDeferredAbilityRuntimeProvenanceValidForRestore} from '../../src/ability/interpreter';
 import {ALIEN_CLIMAX_IDS} from '../../src/core/alien-climax-ids';
-import {ASHWATTHAMA,ASHWATTHAMA_S2,ASHWATTHAMA_TIME_ABILITY,ASHWATTHAMA_EXTRA_SITUATION_TARGET,ashwatthamaDiscardSituationCandidates} from '../../src/ability/ashwatthama-abilities';
+import {ASHWATTHAMA_S2,ASHWATTHAMA_TIME_ABILITY,ASHWATTHAMA_EXTRA_SITUATION_TARGET,ashwatthamaDiscardSituationCandidates} from '../../src/ability/ashwatthama-abilities';
 import {WHITEOUT_RESPONSE,eventAffectsPlayer} from '../../src/ability/alien-blank-earth';
 import {isLostbeltEventId,LOSTBELT_EVENT_IDS} from '../../src/core/alien-lostbelt-event-pile';
 import {PRE_DRAW_EXPANSION} from '../../src/ability/lostbelt-predraw-expansion';
@@ -39,7 +39,7 @@ function settleActualCutoffAndAdvance(room:Session,round:number,remaining:number
 function actualAlienClimaxRoom():Session{
  const room=createMatchSession({...auth,seed:31,preserveRosterOrder:true,randomizeInitialSeats:false,humanPlayerIds:humans,
   startingMasterIds:['master.olga-marie','master.peperoncino','master.waver','master.kayneth','master.caren','master.bazett','master.fujino'],
-  startingServantIds:['servant.shakespeare',ASHWATTHAMA,'servant.achilles','servant.tomoe','servant.kintoki','servant.jeanne','servant.medea']});
+  startingServantIds:['servant.shakespeare','servant.ashwatthama','servant.achilles','servant.tomoe','servant.kintoki','servant.jeanne','servant.medea']});
  finishOpening(room);finishRoundStart(room);cleanup(room);begin(room,8);finishRoundStart(room);
  const s=room.state;advanceAbilityPhase(s,'action',8);s.round.prioritySeat=1;s.players[0]!.locationId='miyama_town';
  const source=s.cards.find(c=>c.ownerPlayerId==='p1'&&c.definitionId==='servant.shakespeare.skill.sc-shakespeare-2')!;
@@ -101,7 +101,7 @@ it('retained climax schedule references never make a future or burned card a dis
 it('ordinary past climax uses the same schedule-reference rule without changing the actual ordinary deck',()=>{
  const room=createMatchSession({...auth,seed:31,preserveRosterOrder:true,randomizeInitialSeats:false,humanPlayerIds:humans,
   startingMasterIds:['master.shinji','master.peperoncino','master.waver','master.kayneth','master.caren','master.bazett','master.fujino'],
-  startingServantIds:['servant.shakespeare',ASHWATTHAMA,'servant.achilles','servant.tomoe','servant.kintoki','servant.jeanne','servant.medea']});
+  startingServantIds:['servant.shakespeare','servant.ashwatthama','servant.achilles','servant.tomoe','servant.kintoki','servant.jeanne','servant.medea']});
  finishOpening(room);finishRoundStart(room);cleanup(room);begin(room,9);finishRoundStart(room);
  const past=room.state.currentSituationCardId!;expect(past).toBe('situation.fate_night');cleanup(room);begin(room,10);finishRoundStart(room);
  const s=room.state;expect(s.situationDeck?.slice(-3)).toEqual(['situation.fate_night','situation.gate_of_hell','situation.heavens_cup']);

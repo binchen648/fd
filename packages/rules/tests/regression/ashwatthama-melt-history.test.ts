@@ -1,7 +1,7 @@
 import { expect,it } from 'vitest';
 import { createMatchSession } from '../../src/match-session';
 import { isDeferredAbilityRuntimeProvenanceValidForRestore } from '../../src/ability/interpreter';
-import { ASHWATTHAMA, ASHWATTHAMA_S1, ASHWATTHAMA_ANGER_ABILITY, hasAshwatthamaAngerDouble } from '../../src/ability/ashwatthama-abilities';
+import {  ASHWATTHAMA_S1, ASHWATTHAMA_ANGER_ABILITY, hasAshwatthamaAngerDouble } from '../../src/ability/ashwatthama-abilities';
 import { readMeltCopyOrigin } from '../../src/ability/meltryllis-copy-origin';
 import { finishOpening,humans,playPair,dispatch } from '../acceptance/seven-roster-test-helpers';
 import { auth,entry,clean,next,signed } from './roche-draw-test-helpers';
@@ -9,7 +9,7 @@ import { auth,entry,clean,next,signed } from './roche-draw-test-helpers';
 it('a genuine reversed Melt Ashwatthama copy can activate, restore and expire without losing its historical proof',()=>{
   let r=createMatchSession({...auth,seed:17,preserveRosterOrder:true,randomizeInitialSeats:false,humanPlayerIds:humans,
     startingMasterIds:['master.roche','master.waver','master.celenike','master.dan','master.caren','master.bazett','master.fujino'],
-    startingServantIds:['servant.meltryllis',ASHWATTHAMA,'servant.achilles','servant.tomoe','servant.kintoki','servant.jeanne','servant.medea']});
+    startingServantIds:['servant.meltryllis','servant.ashwatthama','servant.achilles','servant.tomoe','servant.kintoki','servant.jeanne','servant.medea']});
   finishOpening(r);entry(r);
   const owner='p1',transformer='p1-servant.meltryllis.skill.sc-meltryllis-3',absorber='p1-servant.meltryllis.skill.sc-meltryllis-1';
   r.state.players[0]!.mana=12;dispatch(r,owner,{type:'skip_normal_move'});playPair(r,owner,transformer);clean(r);next(r);entry(r);

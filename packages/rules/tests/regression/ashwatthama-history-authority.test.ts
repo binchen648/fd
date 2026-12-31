@@ -6,7 +6,7 @@ import {dispatch,finishOpening,humans,playPair,activate,choose} from '../accepta
 
 const auth={persistenceSecret:'ashwatthama-history-authority-test',persistenceScope:'ashwatthama-history-authority-test'};
 function table(definitionId=ASHWATTHAMA_S1){
- const m=createMatchSession({...auth,seed:20261230,preserveRosterOrder:true,humanPlayerIds:humans,
+ const m=createMatchSession({...auth,seed:20261230,preserveRosterOrder:true,randomizeInitialSeats:false,humanPlayerIds:humans,
   startingMasterIds:['master.shinji','master.kiritsugu','master.kayneth','master.maiya','master.gatou','master.irisviel','master.waver'],
   startingServantIds:['servant.ashwatthama','servant.billy','servant.medusa','servant.tomoe','servant.gilles','servant.brynhildr','servant.astolfo']});
  finishOpening(m);const s=m.state;

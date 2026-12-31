@@ -6,16 +6,21 @@ import {phantomTerrainIndex} from '../../src/ability/terrain-state';
 import {WITCH_RANK_EVENT,witchRankTerrain} from '../../src/ability/event-witch-rank';
 import {listEventRuleCandidates,moveEventRuleCandidates} from '../../src/ability/event-rule';
 import {restoreMatchSession} from '../../src/match-session';
-import {activate,choose,createPostOpeningSession,humans,referenceSevenMasters,referenceSevenServants,dispatch,playPair} from '../acceptance/seven-roster-test-helpers';
+import {activate,choose,createPostOpeningSession,humans,dispatch,playPair} from '../acceptance/seven-roster-test-helpers';
 import type {LocationId} from '../../src/schema/location';
 import {activeMoonMerge} from '../../src/ability/moon-merge';
 
 const auth={persistenceSecret:'ashwatthama-actual-terrain-recheck',persistenceScope:'ashwatthama-actual-terrain-recheck'};
 function prepare(servant:string,phantomField:LocationId,pool='event-set.witch_on_the_holy_night',moon=false){
- const m=createPostOpeningSession({...auth,seed:20261230,humanPlayerIds:humans,preserveRosterOrder:true,
-  eventPoolId:pool,
-  startingMasterIds:['master.alice',...referenceSevenMasters.slice(1)],
-  startingServantIds:[servant,...(moon?['servant.bb',...referenceSevenServants.slice(2)]:referenceSevenServants.slice(1))]});
+ let m: ReturnType<typeof createPostOpeningSession>;
+ switch(servant+':'+moon){
+ case 'servant.ashwatthama:false': m=createPostOpeningSession({...auth,seed:20261230,humanPlayerIds:humans,preserveRosterOrder:true,randomizeInitialSeats:false,eventPoolId:pool,startingMasterIds:['master.alice','master.shinji','master.kiritsugu','master.maiya','master.gatou','master.irisviel','master.olga-marie'],startingServantIds:['servant.ashwatthama','servant.drake','servant.achilles','servant.artoria-alt','servant.ereshkigal','servant.tomoe','servant.kintoki']});break;
+ case 'servant.shakespeare:false': m=createPostOpeningSession({...auth,seed:20261230,humanPlayerIds:humans,preserveRosterOrder:true,randomizeInitialSeats:false,eventPoolId:pool,startingMasterIds:['master.alice','master.shinji','master.kiritsugu','master.maiya','master.gatou','master.irisviel','master.olga-marie'],startingServantIds:['servant.shakespeare','servant.drake','servant.achilles','servant.artoria-alt','servant.ereshkigal','servant.tomoe','servant.kintoki']});break;
+ case 'servant.edison:false': m=createPostOpeningSession({...auth,seed:20261230,humanPlayerIds:humans,preserveRosterOrder:true,randomizeInitialSeats:false,eventPoolId:pool,startingMasterIds:['master.alice','master.shinji','master.kiritsugu','master.maiya','master.gatou','master.irisviel','master.olga-marie'],startingServantIds:['servant.edison','servant.drake','servant.achilles','servant.artoria-alt','servant.ereshkigal','servant.tomoe','servant.kintoki']});break;
+ case 'servant.ashwatthama:true': m=createPostOpeningSession({...auth,seed:20261230,humanPlayerIds:humans,preserveRosterOrder:true,randomizeInitialSeats:false,eventPoolId:pool,startingMasterIds:['master.alice','master.shinji','master.kiritsugu','master.maiya','master.gatou','master.irisviel','master.olga-marie'],startingServantIds:['servant.ashwatthama','servant.bb','servant.achilles','servant.artoria-alt','servant.ereshkigal','servant.tomoe','servant.kintoki']});break;
+ case 'servant.shakespeare:true': m=createPostOpeningSession({...auth,seed:20261230,humanPlayerIds:humans,preserveRosterOrder:true,randomizeInitialSeats:false,eventPoolId:pool,startingMasterIds:['master.alice','master.shinji','master.kiritsugu','master.maiya','master.gatou','master.irisviel','master.olga-marie'],startingServantIds:['servant.shakespeare','servant.bb','servant.achilles','servant.artoria-alt','servant.ereshkigal','servant.tomoe','servant.kintoki']});break;
+ default: throw new Error('Unregistered terrain test roster '+servant+':'+moon);
+ }
  const s=m.state,r=s.abilityRuntime!,p=s.players[0]!;
  if(moon){
    const bb=s.players[1]!;

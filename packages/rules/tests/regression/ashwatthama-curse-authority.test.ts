@@ -7,7 +7,7 @@ import {dispatch,finishOpening,humans,playPair,activate,choose} from '../accepta
 
 const auth={persistenceSecret:'ashwatthama-history-authority-test',persistenceScope:'ashwatthama-history-authority-test'};
 function table(){
- const m=createMatchSession({...auth,seed:20261230,preserveRosterOrder:true,humanPlayerIds:humans,
+ const m=createMatchSession({...auth,seed:20261230,preserveRosterOrder:true,randomizeInitialSeats:false,humanPlayerIds:humans,
   startingMasterIds:['master.shinji','master.kiritsugu','master.kayneth','master.maiya','master.gatou','master.irisviel','master.waver'],
   startingServantIds:['servant.ashwatthama','servant.billy','servant.medusa','servant.tomoe','servant.gilles','servant.brynhildr','servant.astolfo']});
  finishOpening(m);const s=m.state;
@@ -34,7 +34,7 @@ it('cannot create a mandatory victory charge for a genuinely played active S1 be
 },15000);
 
 it('real Alice + Ashwatthama wins two contested fields and pays exactly once per distinct result, including signed pending restore',()=>{
- let m=createMatchSession({...auth,seed:20261230,preserveRosterOrder:true,humanPlayerIds:humans,
+ let m=createMatchSession({...auth,seed:20261230,preserveRosterOrder:true,randomizeInitialSeats:false,humanPlayerIds:humans,
    startingMasterIds:['master.alice','master.kiritsugu','master.kayneth','master.maiya','master.gatou','master.irisviel','master.waver'],
    startingServantIds:['servant.ashwatthama','servant.billy','servant.medusa','servant.tomoe','servant.gilles','servant.brynhildr','servant.astolfo']});
  finishOpening(m);let s=m.state;

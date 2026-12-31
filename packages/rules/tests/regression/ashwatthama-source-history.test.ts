@@ -24,7 +24,7 @@ function action(room:Session,actor:string,round:number,preserveSituation=false){
 it('real revealed member provides Amakusa legal full-text copy of Ashwatthama S1 and a committed phase effect survives retirement',()=>{
  let room=createMatchSession({...auth,seed:17,preserveRosterOrder:true,randomizeInitialSeats:false,humanPlayerIds:humans,
    startingMasterIds:['master.amakusa','master.waver','master.celenike','master.dan','master.caren','master.bazett','master.fujino'],
-   startingServantIds:['servant.achilles',ASHWATTHAMA,'servant.artoriac','servant.tomoe','servant.kintoki','servant.jeanne','servant.medea']});
+   startingServantIds:['servant.achilles','servant.ashwatthama','servant.artoriac','servant.tomoe','servant.kintoki','servant.jeanne','servant.medea']});
  finishOpening(room);clean(room);let s=room.state;
  expect(s.abilityRuntime!.structuredPlayerFlagsByPlayer?.p2?.['amakusa.memberSeat']).toBe(1);
  action(room,'p2',1);playPair(room,'p2','p2-'+ASHWATTHAMA_S2);clean(room);
@@ -85,7 +85,7 @@ it('real last-seal Shinji Book replacement establishes exact Ashwatthama source 
 it('real Sakura inheritance preserves old Ashwatthama use and lets new owner genuinely play and activate the same physical card',()=>{
  let room=createMatchSession({...auth,seed:72,preserveRosterOrder:true,randomizeInitialSeats:false,humanPlayerIds:humans,
    startingMasterIds:['master.sakura','master.kayneth','master.bazett','master.kiritsugu','master.shinji','master.gatou','master.irisviel'],
-   startingServantIds:['servant.shakespeare',ASHWATTHAMA,'servant.drake','servant.achilles','servant.artoria-alt','servant.ereshkigal','servant.tomoe']});
+   startingServantIds:['servant.shakespeare','servant.ashwatthama','servant.drake','servant.achilles','servant.artoria-alt','servant.ereshkigal','servant.tomoe']});
  finishOpening(room);clean(room);let s=room.state;
  s.round.activePhase='action';s.round.roundNumber=4;s.round.prioritySeat=1;
  for(const p of s.players)p.locationId=p.id==='p1'?'miyama_town':'magic_workshop';
@@ -125,7 +125,7 @@ it('real Sakura inheritance preserves old Ashwatthama use and lets new owner gen
 it.each([false,true])('real Amakusa and Ushi copied Time Turn repeat, with genuine scarce discard=%s',(scarce)=>{
  let room=createMatchSession({...auth,seed:17,preserveRosterOrder:true,randomizeInitialSeats:false,humanPlayerIds:humans,
    startingMasterIds:['master.amakusa','master.waver','master.celenike','master.dan','master.caren','master.bazett','master.fujino'],
-   startingServantIds:['servant.ushiwakamaru',ASHWATTHAMA,'servant.artoriac','servant.tomoe','servant.kintoki','servant.jeanne','servant.medea']});
+   startingServantIds:['servant.ushiwakamaru','servant.ashwatthama','servant.artoriac','servant.tomoe','servant.kintoki','servant.jeanne','servant.medea']});
  finishOpening(room);clean(room);let s=room.state;
  const roundOneSituation=s.currentSituationCardId!;
  (room as unknown as {discardRoundSituationAndEvents():void}).discardRoundSituationAndEvents();
@@ -192,7 +192,7 @@ it.each([false,true])('real Amakusa and Ushi copied Time Turn repeat, with genui
 it('real Castle replay of copied Anger grants the same ×2 positive situation modifier, not ×4, and moves the actual active situation once',()=>{
  let room=createMatchSession({...auth,seed:17,preserveRosterOrder:true,randomizeInitialSeats:false,humanPlayerIds:humans,
    startingMasterIds:['master.amakusa','master.waver','master.celenike','master.dan','master.caren','master.bazett','master.fujino'],
-   startingServantIds:['servant.ushiwakamaru',ASHWATTHAMA,'servant.artoriac','servant.tomoe','servant.kintoki','servant.jeanne','servant.medea']});
+   startingServantIds:['servant.ushiwakamaru','servant.ashwatthama','servant.artoriac','servant.tomoe','servant.kintoki','servant.jeanne','servant.medea']});
  finishOpening(room);clean(room);let s=room.state;
  action(room,'p2',1);playPair(room,'p2','p2-'+ASHWATTHAMA_S3);clean(room);expect(s.abilityRuntime!.revealedServants).toContain('p2');
  // Reorder one still-physical ordinary printed positive modifier to the top.
