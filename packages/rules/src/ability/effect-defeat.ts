@@ -30,6 +30,7 @@ import {
   ARJUNA_PROPHECY_DEFEAT_EVENT,
   ARJUNA_S2,
   ARJUNA_S3,
+  isHistoricalArjunaSource,
 } from './arjuna-abilities';
 
 export interface EffectDefeat {
@@ -216,13 +217,13 @@ export function validEffectDefeatState(state: GameState): boolean {
       (((fact.sourceDefinitionId === 'master.bazett.skill.s2' && source?.definitionId === fact.sourceDefinitionId &&
         source.ownerPlayerId === fact.controllerId && isLogicalDayCounterAbility(producer)) ||
         (fact.abilityId === ARJUNA_PROPHECY_ABILITY && fact.sourceDefinitionId === ARJUNA_S2 &&
-          source?.definitionId === ARJUNA_S2 && source.instanceId === `${fact.controllerId}-${ARJUNA_S2}` &&
-          source.ownerPlayerId === fact.controllerId && fact.targetPlayerIds[0] !== fact.controllerId)) &&
+          fact.targetPlayerIds[0] !== fact.controllerId)) &&
         fact.targetPlayerIds.length === 1 && runtime?.events.some(ev =>
           (fact.abilityId === ARJUNA_PROPHECY_ABILITY ? ev.type === ARJUNA_PROPHECY_DEFEAT_EVENT : ev.type === 'bazett_counter_consumed') &&
           ev.sourceCardId === fact.sourceCardId && ev.playerId === fact.controllerId && ev.abilityId === fact.abilityId &&
           ev.battlefieldId === fact.battlefieldId && ev.details?.round === String(fact.round) &&
-          ev.details.targetId === fact.targetPlayerIds[0] && runtime.attackPlayFacts?.some(play =>
+          ev.details.targetId === fact.targetPlayerIds[0] &&
+          (!arjunaProphecyDefeat || isHistoricalArjunaSource(state,fact.sourceCardId,ARJUNA_S2,fact.controllerId,fact.round,runtime.events.indexOf(ev))) && runtime.attackPlayFacts?.some(play =>
             play.instanceId === ev.details?.usedCardId && play.playerId === ev.details?.targetId && play.round === fact.round && !play.faceDown))) ||
       (fact.abilityId===INDIA_MILK_ABILITY&&source?.definitionId===fact.sourceDefinitionId&&source.ownerPlayerId===fact.controllerId&&
         currentIndiaCycle(state)?.controllerId===fact.controllerId&&isIndiaEventMarker(producer,fact.sourceDefinitionId)&&
@@ -241,10 +242,10 @@ export function validEffectDefeatState(state: GameState): boolean {
           ev.sourceCardId===fact.sourceCardId && ev.playerId===fact.controllerId && ev.battlefieldId===fact.battlefieldId &&
           ev.details?.round===String(fact.round) && ev.details.targetId===fact.targetPlayerIds[0])) ||
       (fact.abilityId === ARJUNA_JUDGMENT_ABILITY && fact.sourceDefinitionId === ARJUNA_S3 &&
-        source?.definitionId === ARJUNA_S3 && source.instanceId === `${fact.controllerId}-${ARJUNA_S3}` &&
-        source.ownerPlayerId === fact.controllerId && fact.targetPlayerIds.length > 0 &&
+        fact.targetPlayerIds.length > 0 &&
         !fact.targetPlayerIds.includes(fact.controllerId) &&
         runtime?.events.some(ev => ev.type === ARJUNA_JUDGMENT_DEFEAT_EVENT &&
+          isHistoricalArjunaSource(state,fact.sourceCardId,ARJUNA_S3,fact.controllerId,fact.round,runtime.events.indexOf(ev)) &&
           ev.sourceCardId === fact.sourceCardId && ev.playerId === fact.controllerId &&
           ev.abilityId === fact.abilityId && ev.battlefieldId === fact.battlefieldId &&
           ev.details?.round === String(fact.round) &&

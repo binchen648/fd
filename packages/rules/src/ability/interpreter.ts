@@ -391,7 +391,6 @@ import {
   ARJUNA_PROPHECY_DISCARD_TARGET,
   ARJUNA_PROPHECY_EFFECT,
   ARJUNA_PROPHECY_WINDOW,
-  ARJUNA_S2,
   arjunaBasicCardCandidates,
   arjunaHandPrintedPowerSum,
   arjunaJudgmentEligibleTargets,
@@ -399,7 +398,7 @@ import {
   arjunaProphecyWindowId,
   buildArjunaBlessedHeroPlayDecision,
   buildArjunaProphecyDiscardDecision,
-  isArjunaProphecyArmed,
+  arjunaArmedSources,
   isNativeArjunaS1Source,
   isNativeArjunaS2Source,
   isNativeArjunaS3Source,
@@ -16204,6 +16203,7 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
         (previousServantDefinitionId==='servant.frank'||servantId==='servant.frank');
       const emiyaBookReplacement = ctx.abilityId===SHINJI_BOOK_ABILITY && servantId==='servant.emiya';
       const ashwatthamaBookReplacement = ctx.abilityId===SHINJI_BOOK_ABILITY && servantId==='servant.ashwatthama';
+      const arjunaBookReplacement = ctx.abilityId===SHINJI_BOOK_ABILITY && servantId==='servant.arjuna';
       const retiredFrankSkills = frankBookReplacement&&previousServantDefinitionId==='servant.frank' ?
         s.cards.filter(c=>c.ownerPlayerId===p.id&&!c.generatedBy&&
           c.instanceId===p.id+'-'+c.definitionId&&/^servant\.frank\.skill\.sc-frank-[123]$/.test(c.definitionId))
@@ -16287,7 +16287,7 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
         sourceCardId: ctx.sourceCardId,
         abilityId: ctx.abilityId,
         movedCount: drawnCount,
-        ...((frankBookReplacement||emiyaBookReplacement||ashwatthamaBookReplacement)?{roundNumber:s.round.roundNumber,visibility:p.id,details:{
+        ...((frankBookReplacement||emiyaBookReplacement||ashwatthamaBookReplacement||arjunaBookReplacement)?{roundNumber:s.round.roundNumber,visibility:p.id,details:{
           servantDefinitionId:servantId,previousServantDefinitionId,
           skillInstances:JSON.stringify(provisionedSkillIds.map((id,i)=>[id,skillCardIds[i]])),
           ...(retiredFrankSkills?{retiredFrankSkillInstances:JSON.stringify(retiredFrankSkills)}:{})
@@ -26333,7 +26333,7 @@ function enqueueArjunaProphecyWindows(s: GameState, event: AbilityEvent): void {
   if (printedPower === undefined) {
     // Variable X printed power is not yet determined (e.g. awaiting on-play pending decision): defer until X settles.
     const anyArmed = s.players.some(
-      owner => owner.id !== target.id && owner.status === 'active' && isArjunaProphecyArmed(s, `${owner.id}-${ARJUNA_S2}`, owner.id),
+      owner => owner.id !== target.id && owner.status === 'active' && arjunaArmedSources(s, owner.id).length>0,
     );
     if (anyArmed && r.pendingDecision) {
       const deferred = (modeState(s).arjunaDeferredProphecyEvents ??= []) as AbilityEvent[];
@@ -26343,26 +26343,24 @@ function enqueueArjunaProphecyWindows(s: GameState, event: AbilityEvent): void {
   }
   for (const owner of s.players) {
     if (owner.id === target.id || owner.status !== 'active') continue;
-    const srcId = `${owner.id}-${ARJUNA_S2}`;
-    if (!isArjunaProphecyArmed(s, srcId, owner.id)) continue;
-    const src = s.cards.find(c => c.instanceId === srcId && c.definitionId === ARJUNA_S2 && c.ownerPlayerId === owner.id);
-    if (!src) continue;
-    const hand = arjunaHandPrintedPowerSum(s, owner.id, unmodifiedPrintedAttackRank);
-    if (hand.count < 1 || hand.sum !== printedPower) continue;
-    const ctx = context(s, src.instanceId, ARJUNA_PROPHECY_ABILITY, event);
-    if (isProtectedFromEffectContext(s, ctx, target.id)) continue;
-    const winId = arjunaProphecyWindowId(src.instanceId, event.id);
-    if (r.responseWindows.some(w => w.id === winId)) continue;
-    r.responseWindows.push({
-      id: winId,
-      opens: ARJUNA_PROPHECY_WINDOW,
-      kind: 'response',
-      controllerId: owner.id,
-      choices: [{ cardInstanceId: src.instanceId, abilityId: ARJUNA_PROPHECY_ABILITY, controllerId: owner.id }],
-      event: structuredClone(event),
-      passBehavior: 'decline_this_window',
-      order: 'turn_order',
-    });
+    for (const src of arjunaArmedSources(s, owner.id)) {
+      const hand = arjunaHandPrintedPowerSum(s, owner.id, unmodifiedPrintedAttackRank);
+      if (hand.count < 1 || hand.sum !== printedPower) continue;
+      const ctx = context(s, src.instanceId, ARJUNA_PROPHECY_ABILITY, event);
+      if (isProtectedFromEffectContext(s, ctx, target.id)) continue;
+      const winId = arjunaProphecyWindowId(src.instanceId, event.id);
+      if (r.responseWindows.some(w => w.id === winId)) continue;
+      r.responseWindows.push({
+        id: winId,
+        opens: ARJUNA_PROPHECY_WINDOW,
+        kind: 'response',
+        controllerId: owner.id,
+        choices: [{ cardInstanceId: src.instanceId, abilityId: ARJUNA_PROPHECY_ABILITY, controllerId: owner.id }],
+        event: structuredClone(event),
+        passBehavior: 'decline_this_window',
+        order: 'turn_order',
+      });
+    }
   }
 }
 
@@ -26388,7 +26386,7 @@ function validArjunaDeferredProphecyEvents(s: GameState): boolean {
     if (!played || unmodifiedPrintedAttackRank(s, played) !== undefined) return false;
     if (r.pendingDecision.context.sourceCardId !== ev.sourceCardId && r.pendingDecision.controllerId !== ev.playerId) return false;
     const hasArmedOpponent = s.players.some(
-      owner => owner.id !== ev.playerId && owner.status === 'active' && isArjunaProphecyArmed(s, `${owner.id}-${ARJUNA_S2}`, owner.id),
+      owner => owner.id !== ev.playerId && owner.status === 'active' && arjunaArmedSources(s, owner.id).length>0,
     );
     if (!hasArmedOpponent) return false;
   }

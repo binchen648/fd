@@ -1,3 +1,4 @@
+import {isHistoricalServantSource} from './servant-source-provenance';
 import { isActiveCardSource } from '../core/card-source-state';
 import { doHasProcessedEvent } from '../do-incremental-capture';
 import type { CardInstance } from '../schema/card';
@@ -13,6 +14,15 @@ export const ARJUNA = 'servant.arjuna';
 export const ARJUNA_S1 = `${ARJUNA}.skill.sc-arjuna-1`;
 export const ARJUNA_S2 = `${ARJUNA}.skill.sc-arjuna-2`;
 export const ARJUNA_S3 = `${ARJUNA}.skill.sc-arjuna-3`;
+const ARJUNA_SLOTS=[ARJUNA_S1,ARJUNA_S2,ARJUNA_S3];
+export function isHistoricalArjunaSource(s:GameState,sourceId:string,definitionId:string,actor:string,round:number,beforeIndex:number):boolean {
+  return isHistoricalServantSource(s,sourceId,definitionId,actor,round,beforeIndex,ARJUNA,ARJUNA_SLOTS);
+}
+function hasCurrentArjunaSource(s:GameState,src:CardInstance,controllerId:string,definitionId:string):boolean {
+  const r=s.abilityRuntime;
+  return !!r&&src.definitionId===definitionId&&src.ownerPlayerId===controllerId&&src.controllerPlayerId===controllerId&&
+    isHistoricalArjunaSource(s,src.instanceId,definitionId,controllerId,s.round.roundNumber,r.events.length);
+}
 
 export const ARJUNA_BLESSED_HERO_ABILITY = 'sc-arjuna-1.blessed-hero';
 export const ARJUNA_BLESSED_HERO_EFFECT = 'arjuna_blessed_hero';
@@ -34,7 +44,7 @@ export const ARJUNA_JUDGMENT_EFFECT = 'arjuna_judgment';
 export const ARJUNA_PROPHECY_DEFEAT_EVENT = 'arjuna_prophecy_defeat';
 export const ARJUNA_JUDGMENT_DEFEAT_EVENT = 'arjuna_judgment_defeat';
 
-/** Native passive S1 source gate: must be Arjuna's native S1 card in skill zone (not closed). */
+/** Exact passive S1 identity, including a genuine replacement, while in skill zone. */
 export function isNativeArjunaS1Source(
   state: GameState,
   sourceCardId: string,
@@ -45,16 +55,12 @@ export function isNativeArjunaS1Source(
   const src = state.cards.find(c => c.instanceId === sourceCardId);
   return Boolean(
     src &&
-    src.definitionId === ARJUNA_S1 &&
-    src.generatedBy === undefined &&
-    src.ownerPlayerId === controllerId &&
-    src.controllerPlayerId === controllerId &&
-    src.instanceId === `${controllerId}-${ARJUNA_S1}` &&
+    hasCurrentArjunaSource(state, src, controllerId, ARJUNA_S1) &&
     src.zone === 'skill',
   );
 }
 
-/** Native active S2 source gate: must be Arjuna's native S2 active in attack_area/field. */
+/** Exact authenticated S2 source, active in attack_area/field. */
 export function isNativeArjunaS2Source(
   state: GameState,
   sourceCardId: string,
@@ -65,17 +71,13 @@ export function isNativeArjunaS2Source(
   const src = state.cards.find(c => c.instanceId === sourceCardId);
   return Boolean(
     src &&
-    src.definitionId === ARJUNA_S2 &&
-    src.generatedBy === undefined &&
-    src.ownerPlayerId === controllerId &&
-    src.controllerPlayerId === controllerId &&
-    src.instanceId === `${controllerId}-${ARJUNA_S2}` &&
+    hasCurrentArjunaSource(state, src, controllerId, ARJUNA_S2) &&
     ['attack_area', 'field'].includes(src.zone) &&
     isActiveCardSource(state, sourceCardId),
   );
 }
 
-/** Native active S3 source gate: must be Arjuna's native S3 active in attack_area/field. */
+/** Exact authenticated S3 source, active in attack_area/field. */
 export function isNativeArjunaS3Source(
   state: GameState,
   sourceCardId: string,
@@ -86,11 +88,7 @@ export function isNativeArjunaS3Source(
   const src = state.cards.find(c => c.instanceId === sourceCardId);
   return Boolean(
     src &&
-    src.definitionId === ARJUNA_S3 &&
-    src.generatedBy === undefined &&
-    src.ownerPlayerId === controllerId &&
-    src.controllerPlayerId === controllerId &&
-    src.instanceId === `${controllerId}-${ARJUNA_S3}` &&
+    hasCurrentArjunaSource(state, src, controllerId, ARJUNA_S3) &&
     ['attack_area', 'field'].includes(src.zone) &&
     isActiveCardSource(state, sourceCardId),
   );
@@ -143,6 +141,11 @@ export function arjunaProphecyArmedKey(sourceCardId: string, controllerId: strin
 export function isArjunaProphecyArmed(state: GameState, sourceCardId: string, controllerId: string): boolean {
   const r = state.abilityRuntime;
   return Boolean(r && r.abilityUsage[arjunaProphecyArmedKey(sourceCardId, controllerId)] === state.round.roundNumber);
+}
+
+/** Enumerate committed physical sources rather than deriving a native ID from the current owner. */
+export function arjunaArmedSources(s:GameState,actor:string):CardInstance[] {
+  return s.cards.filter(c=>c.definitionId===ARJUNA_S2&&isArjunaProphecyArmed(s,c.instanceId,actor)&&hasCurrentArjunaSource(s,c,actor,ARJUNA_S2));
 }
 
 /** Builds optional follow-up decision for S1 Blessed Hero: pay 2 extra mana + card cost to play picked card, or keep in hand. */
@@ -275,11 +278,7 @@ export function validArjunaProphecyWindow(
   const src = state.cards.find(c => c.instanceId === choice.cardInstanceId);
   if (
     !src ||
-    src.definitionId !== ARJUNA_S2 ||
-    src.generatedBy !== undefined ||
-    src.ownerPlayerId !== window.controllerId ||
-    src.controllerPlayerId !== window.controllerId ||
-    src.instanceId !== `${window.controllerId}-${ARJUNA_S2}`
+    !hasCurrentArjunaSource(state, src, window.controllerId, ARJUNA_S2)
   ) {
     return false;
   }
