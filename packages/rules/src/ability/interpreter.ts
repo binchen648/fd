@@ -338,7 +338,6 @@ import {
   ASHWATTHAMA_DUST_ABILITY,
   ASHWATTHAMA_DUST_EFFECT,
   ASHWATTHAMA_DUST_TARGET,
-  ASHWATTHAMA_EXTRA_SITUATION_EVENT,
   ASHWATTHAMA_EXTRA_SITUATION_TARGET,
   ASHWATTHAMA_S3,
   ASHWATTHAMA_TIME_ABILITY,
@@ -346,6 +345,8 @@ import {
   ashwatthamaAngerDoubleKey,
   ashwatthamaCurseAtTrustedWin,
   recordAshwatthamaPhaseCommit,
+  recordAshwatthamaDustSettlement,
+  recordAshwatthamaExtraSituationSelection,
   ashwatthamaExtraSituationInvocation,
   validAshwatthamaPhaseHistoryForRestore,
   ashwatthamaBurnSituationsKey,
@@ -17040,7 +17041,7 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
       if (!isNativeAshwatthamaS1Source(s, ctx.sourceCardId, p.id, ctx.abilityId, (st, id) => Boolean(cardTextSuppressionSource(st, id)))) {
         reject('invalid_source', 'Anger Incarnate requires active native Ashwatthama S1');
       }
-      if (!recordAshwatthamaPhaseCommit(s, ctx, nextId(s,'ashwatthama-phase'))) reject('invalid_state','Anger Incarnate needs a committed phase use');
+      if (!recordAshwatthamaPhaseCommit(s, ctx, nextId(s,'ashwatthama-phase'), [], committedRepeatKey(s,ctx.sourceCardId,ctx.abilityId))) reject('invalid_state','Anger Incarnate needs a committed phase use');
       r.abilityUsage[ashwatthamaAngerDoubleKey(p.id)] = s.round.roundNumber;
       r.abilityUsage[ashwatthamaBurnSituationsKey()] = s.round.roundNumber;
       break;
@@ -17049,7 +17050,7 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
       if (!isNativeAshwatthamaS2Source(s, ctx.sourceCardId, p.id, ctx.abilityId, (st, id) => Boolean(cardTextSuppressionSource(st, id)))) {
         reject('invalid_source', 'Time Turn requires active native Ashwatthama S2');
       }
-      if (!recordAshwatthamaPhaseCommit(s,ctx,nextId(s,'ashwatthama-phase'))) reject('invalid_state','Time Turn needs a committed phase use');
+      if (!recordAshwatthamaPhaseCommit(s,ctx,nextId(s,'ashwatthama-phase'),[],committedRepeatKey(s,ctx.sourceCardId,ctx.abilityId))) reject('invalid_state','Time Turn needs a committed phase use');
       r.abilityUsage[ashwatthamaExtraSituationDueKey(p.id)] = s.round.roundNumber + 1;
       break;
     }
@@ -17057,10 +17058,11 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
       if (!isNativeAshwatthamaS3Source(s, ctx.sourceCardId, p.id, ctx.abilityId, (st, id) => Boolean(cardTextSuppressionSource(st, id)))) {
         reject('invalid_source', 'Dust to Dust requires active native Ashwatthama S3');
       }
-      const candidatesList = ashwatthamaDiscardSituationCandidates(s);
-      if (candidatesList.length > 0 && !r.pendingDecision) {
-        r.pendingDecision = buildAshwatthamaDustDecision(s, ctx, nextId(s, 'ashwatthama-dust'));
-      }
+      const candidatesList = ashwatthamaDiscardSituationCandidates(s), invocation = nextId(s,'ashwatthama-phase');
+      if(r.pendingDecision||!recordAshwatthamaPhaseCommit(s,ctx,invocation,candidatesList,committedRepeatKey(s,ctx.sourceCardId,ctx.abilityId)))
+        reject('invalid_state','Dust to Dust needs a committed phase declaration');
+      if (candidatesList.length > 0) r.pendingDecision = buildAshwatthamaDustDecision(s,ctx,invocation);
+      else if(!recordAshwatthamaDustSettlement(s,ctx,invocation,[])) reject('invalid_state','Dust to Dust empty declaration failed');
       break;
     }
     case WHEEL_EFFECT:
@@ -29820,14 +29822,8 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
         if (idx >= 0) pile.splice(idx, 1);
         s.situationDiscardPile = pile;
         s.extraActiveSituationCardIds = [...(s.extraActiveSituationCardIds ?? []), chosenSitId];
-        r.events.push({
-          type: ASHWATTHAMA_EXTRA_SITUATION_EVENT,
-          triggerEventId: invocation,
-          playerId,
-          sourceCardId: d.context.sourceCardId,
-          abilityId: ASHWATTHAMA_TIME_ABILITY,
-          details: { situationId: chosenSitId, round: String(s.round.roundNumber) },
-        });
+        if(!recordAshwatthamaExtraSituationSelection(s,d.context,invocation,chosenSitId))
+          reject('invalid_state','Time Turn needs its actual committed extra situation selection');
         break;
       }
       if (d.target.id === ASHWATTHAMA_DUST_TARGET) {
@@ -29848,7 +29844,7 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
         }
         s.situationDiscardPile = pile;
         s.burnedSituationCardIds = burned;
-        if (removedCount !== selected.length || !recordAshwatthamaPhaseCommit(s,d.context,nextId(s,'ashwatthama-phase'),selected))
+        if (removedCount !== selected.length || !recordAshwatthamaDustSettlement(s,d.context,d.id,selected))
           reject('invalid_state','Dust to Dust needs an actual committed situation removal');
         if (removedCount > 0) {
           const key = ashwatthamaDustBonusKey(d.context.sourceCardId, s.round.roundNumber);

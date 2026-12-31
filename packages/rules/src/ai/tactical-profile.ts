@@ -2,6 +2,7 @@ import { isEmiyaUbwBuildProfile, isEmiyaUbwResidualProfile } from '../ability/em
 import type { AuthoringCard, ExecutableCardDefinition, ExecutableCharacterDefinition, RuleNode } from '../ability/types';
 import { KIREI_EXECUTOR, KIREI_SUPERVISOR, isKireiRoleAction } from '../ability/kirei-role';
 import {ARTOIRA_REVISED_SOURCE,isArtoiraRevisedPassive} from '../ability/artoira-revised-contracts';
+import { ASHWATTHAMA, ASHWATTHAMA_S1, ASHWATTHAMA_S2, ASHWATTHAMA_S3, ASHWATTHAMA_ANGER_ABILITY, ASHWATTHAMA_ANGER_EFFECT, ASHWATTHAMA_TIME_ABILITY, ASHWATTHAMA_TIME_EFFECT, ASHWATTHAMA_DUST_ABILITY, ASHWATTHAMA_DUST_EFFECT } from '../ability/ashwatthama-abilities';
 
 export type Tactic = 'scoring'|'mana'|'draw'|'defeat'|'ambush'|'copy'|'mobility'|'growth'|'burst'|'extraAttack'
   |'waiver'|'forcedDeploy'|'attackDiscount'|'independentDraw'|'handConversion'|'protection'
@@ -51,6 +52,17 @@ export function buildTacticalProfile(character:ExecutableCharacterDefinition,
       if (character.kind==='servant') {
         if(isEmiyaUbwBuildProfile(card.id,ability))mark('handConversion',id);
         if(isEmiyaUbwResidualProfile(card.id,ability))mark('extraAttack',id);
+        if(character.id===ASHWATTHAMA && card.cardType==='servant_skill' && (card as ExecutableCardDefinition).ownerId===ASHWATTHAMA &&
+            ability.kind==='phase_action'&&ability.execution.mode==='automatic'&&ability.activation.phase==='action'&&
+            ability.activation.requiresSourceState==='active'&&ability.effects.length===1&&Object.keys(ability.effects[0]!).length===1) {
+          const effect=ability.effects[0]!.type;
+          if(card.id===ASHWATTHAMA_S1&&id===ASHWATTHAMA_ANGER_ABILITY&&effect===ASHWATTHAMA_ANGER_EFFECT){mark('power',id);mark('control',id);}
+          if(card.id===ASHWATTHAMA_S2&&id===ASHWATTHAMA_TIME_ABILITY&&effect===ASHWATTHAMA_TIME_EFFECT)mark('control',id);
+          if(card.id===ASHWATTHAMA_S3&&id===ASHWATTHAMA_DUST_ABILITY&&effect===ASHWATTHAMA_DUST_EFFECT){
+            mark('power',id);mark('control',id);
+            if(card.cardFace.cost===7&&card.cardFace.basePower===10)mark('attackDiscount',card.id);
+          }
+        }
       }
       if (character.kind==='master') {
         if (id.startsWith('command-spell.')) continue;

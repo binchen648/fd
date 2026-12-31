@@ -50,10 +50,13 @@ export function ashwatthamaDustBonusKey(sourceCardId: string, roundNumber: numbe
 
 const ASH_PHASE_EVENT = 'ashwatthama_phase_committed';
 const ASH_PHASE_WITNESS = 'ashwatthama-phase-commit:';
+const ASH_DUST_EVENT = 'ashwatthama_dust_settled';
+const ASH_DUST_WITNESS = 'ashwatthama-dust-settled:';
+const ASH_EXTRA_WITNESS = 'ashwatthama-extra-selected:';
 const ashPhaseDefinition = (abilityId: string | undefined) => abilityId === ASHWATTHAMA_ANGER_ABILITY ? ASHWATTHAMA_S1 :
   abilityId === ASHWATTHAMA_TIME_ABILITY ? ASHWATTHAMA_S2 : abilityId === ASHWATTHAMA_DUST_ABILITY ? ASHWATTHAMA_S3 : undefined;
 const phaseUseKey = (round: number, source: string, ability: string) => `phase_action:${round}:${source}:${ability}`;
-const ashWitness = (e: SafeEvent) => ASH_PHASE_WITNESS + JSON.stringify([e.triggerEventId,e.roundNumber,e.controllerId,e.sourceCardId,e.abilityId,e.details?.attempt,e.details?.entryIndex,e.details?.movedIds]);
+const ashWitness = (e: SafeEvent) => ASH_PHASE_WITNESS + JSON.stringify([e.triggerEventId,e.roundNumber,e.controllerId,e.sourceCardId,e.abilityId,e.details?.attempt,e.details?.entryIndex,e.details?.use,e.details?.movedIds]);
 function ashPhysicalEntryIndex(state: GameState, source: CardInstance, actor: string, beforeIndex: number): number | undefined {
   const r=state.abilityRuntime;if(!r)return;
   for(let i=beforeIndex-1;i>=0;i--){
@@ -69,6 +72,40 @@ function ashPhysicalEntryIndex(state: GameState, source: CardInstance, actor: st
     return;
   }
 }
+/** One real ordinary use count or a unique already-committed Castle repeat. */
+function validAshUse(state:GameState,e:SafeEvent,currentAttempt:boolean):boolean {
+  const r=state.abilityRuntime!,key=e.details?.use,source=e.sourceCardId!,ability=e.abilityId!,round=e.roundNumber!;
+  if(!key)return false;
+  const count=r.abilityUsage[phaseUseKey(round,source,ability)]??0;
+  if(/^[1-9][0-9]*$/.test(key))return Number.isSafeInteger(Number(key))&&(!currentAttempt||Number(key)<=count);
+  if(!key.startsWith('castle-invocation:'))return false;
+  try{
+    const row:unknown=JSON.parse(key.slice('castle-invocation:'.length));
+    if(!Array.isArray(row)||row.length!==5||row[0]!==round||row[1]!==e.controllerId||row[3]!==source||row[4]!==ability||
+      key!=='castle-invocation:'+JSON.stringify(row))return false;
+    const castle=state.cards.find(c=>c.instanceId===row[2]);
+    return !!castle&&castle.definitionId==='servant.ushiwakamaru.skill.sc-ushiwakamaru-2'&&
+      (!currentAttempt||count>0&&(r.abilityUsage[phaseUseKey(round,castle.instanceId,'sc-ushiwakamaru-2.replay')]??0)>0);
+  }catch{return false;}
+}
+const ashUseIdentity=(e:SafeEvent)=>JSON.stringify([e.controllerId,e.sourceCardId,e.abilityId,e.roundNumber,e.details?.attempt,e.details?.use]);
+const dustWitness=(e:SafeEvent)=>ASH_DUST_WITNESS+JSON.stringify([e.triggerEventId,e.controllerId,e.sourceCardId,e.roundNumber,e.details?.movedIds]);
+function dustSettlements(state:GameState,decl:SafeEvent,proof:{round:number;attempt:number;ids:string[]}):string[]|undefined {
+  const r=state.abilityRuntime!,rows=doEventsOfType(r.events,ASH_DUST_EVENT).filter(e=>e.type===ASH_DUST_EVENT&&e.triggerEventId===decl.triggerEventId);
+  if(rows.length!==1)return;
+  const done=rows[0]!;
+  if(!exactKeys(done,['type','playerId','controllerId','sourceCardId','abilityId','roundNumber','visibility','triggerEventId','details'])||
+    done.playerId!==decl.playerId||done.controllerId!==decl.controllerId||done.sourceCardId!==decl.sourceCardId||done.abilityId!==ASHWATTHAMA_DUST_ABILITY||
+    done.roundNumber!==decl.roundNumber||done.visibility!==decl.visibility||!exactKeys(done.details,['movedIds'])||
+    r.events.indexOf(done)<=r.events.indexOf(decl)||nativeRoundAttempt(state,proof.round,r.events.indexOf(done))!==proof.attempt||
+    !doHasProcessedEvent(r.processedEvents,dustWitness(done)))return;
+  try{
+    const ids:unknown=JSON.parse(done.details!.movedIds??'null');
+    if(!Array.isArray(ids)||ids.length>3||new Set(ids).size!==ids.length||ids.some(id=>typeof id!=='string'||!proof.ids.includes(id)||
+      proof.attempt===nativeRoundAttempt(state,proof.round)&&!state.burnedSituationCardIds?.includes(id)))return;
+    return ids;
+  }catch{return;}
+}
 function ashReceipt(state: GameState, e: SafeEvent, requireCurrentAttempt = true): { round: number; attempt: number; ids: string[]; source: CardInstance } | undefined {
   const r = state.abilityRuntime, definitionId = ashPhaseDefinition(e.abilityId), source = state.cards.find(c => c.instanceId === e.sourceCardId);
   if (!r || !definitionId || !source || source.definitionId !== definitionId || !e.controllerId || e.playerId !== e.controllerId ||
@@ -76,7 +113,7 @@ function ashReceipt(state: GameState, e: SafeEvent, requireCurrentAttempt = true
       e.roundNumber > state.round.roundNumber || !/^ashwatthama-phase-[1-9][0-9]*$/.test(e.triggerEventId ?? '') ||
       Number(e.triggerEventId!.slice('ashwatthama-phase-'.length)) > r.sequence ||
       !exactKeys(e, ['type','playerId','controllerId','sourceCardId','cardInstanceId','abilityId','roundNumber','visibility','triggerEventId','details']) ||
-      !exactKeys(e.details, ['attempt','entryIndex','movedIds']) || !/^(0|[1-9][0-9]*)$/.test(e.details!.attempt ?? '') ||
+      !exactKeys(e.details, ['attempt','entryIndex','use','movedIds']) || !/^(0|[1-9][0-9]*)$/.test(e.details!.attempt ?? '') ||
       !doHasProcessedEvent(r.processedEvents, ashWitness(e))) return;
   const index = r.events.indexOf(e), attempt = Number(e.details!.attempt);
   if (index < 0 || attempt !== nativeRoundAttempt(state, e.roundNumber, index) ||
@@ -84,11 +121,11 @@ function ashReceipt(state: GameState, e: SafeEvent, requireCurrentAttempt = true
       !ashwatthamaSourceIdentityAt(state, source, e.controllerId, e.roundNumber, index, true)) return;
   const currentAttempt = attempt === nativeRoundAttempt(state,e.roundNumber);
   if (requireCurrentAttempt && !currentAttempt) return;
-  if (currentAttempt && !((r.abilityUsage[phaseUseKey(e.roundNumber,source.instanceId,e.abilityId!)] ?? 0) > 0)) return;
+  if (!validAshUse(state,e,currentAttempt)) return;
   try {
     const ids: unknown = JSON.parse(e.details!.movedIds ?? 'null');
     if (!Array.isArray(ids) || ids.some(id => typeof id !== 'string') || new Set(ids).size !== ids.length ||
-        (e.abilityId === ASHWATTHAMA_DUST_ABILITY ? ids.length > 3 || currentAttempt && ids.some(id => !state.burnedSituationCardIds?.includes(id)) : ids.length !== 0)) return;
+        (e.abilityId !== ASHWATTHAMA_DUST_ABILITY && ids.length !== 0)) return;
     return {round:e.roundNumber,attempt,ids,source};
   } catch { return; }
 }
@@ -97,38 +134,110 @@ function ashCommittedRows(state: GameState, abilityId: string, round: number, so
   return !r ? [] : doEventsOfType(r.events, ASH_PHASE_EVENT).filter(e => e.type === ASH_PHASE_EVENT && e.abilityId === abilityId &&
     e.roundNumber === round && (!sourceId || sourceId === e.sourceCardId) && (!actor || actor === e.controllerId)).flatMap(e => {
       const proof = ashReceipt(state, e);
-      return proof ? [{event:e,...proof}] : [];
+      return proof ? e.abilityId===ASHWATTHAMA_DUST_ABILITY ? [{event:e,...proof,ids:dustSettlements(state,e,proof)??[]}] : [{event:e,...proof}] : [];
     });
 }
-/** Called only from real committed effect dispatch (Dust only after actual move). */
-export function recordAshwatthamaPhaseCommit(state: GameState, ctx: EffectContext, invocationId: string, movedIds: readonly string[] = []): boolean {
+/** Called only from real committed effect dispatch (Dust declaration before target selection). */
+export function recordAshwatthamaPhaseCommit(state: GameState, ctx: EffectContext, invocationId: string, candidates: readonly string[] = [], repeatUse?: string): boolean {
   const r = state.abilityRuntime, definitionId = ashPhaseDefinition(ctx.abilityId), round = state.round.roundNumber;
   if (!r || !definitionId || state.round.activePhase !== 'action' || !liveAshwatthamaSource(state,ctx.sourceCardId,ctx.controllerId,definitionId) ||
       !((r.abilityUsage[phaseUseKey(round,ctx.sourceCardId,ctx.abilityId)] ?? 0) > 0) || r.events.some(e => e.type === ASH_PHASE_EVENT && e.triggerEventId === invocationId)) return false;
-  if (ctx.abilityId !== ASHWATTHAMA_DUST_ABILITY && movedIds.length || movedIds.length > 3 || new Set(movedIds).size !== movedIds.length ||
-      movedIds.some(id => !state.burnedSituationCardIds?.includes(id))) return false;
+  if (ctx.abilityId !== ASHWATTHAMA_DUST_ABILITY && candidates.length || new Set(candidates).size !== candidates.length || (ctx.abilityId===ASHWATTHAMA_DUST_ABILITY && JSON.stringify(candidates)!==JSON.stringify(ashwatthamaDiscardSituationCandidates(state))))return false;
   const source = state.cards.find(c=>c.instanceId===ctx.sourceCardId)!;
   const entryIndex = ashPhysicalEntryIndex(state,source,ctx.controllerId,r.events.length);
   if(entryIndex===undefined)return false;
   const e: SafeEvent = {type:ASH_PHASE_EVENT,roundNumber:round,playerId:ctx.controllerId,controllerId:ctx.controllerId,
     visibility:ctx.controllerId,sourceCardId:ctx.sourceCardId,cardInstanceId:ctx.sourceCardId,abilityId:ctx.abilityId,
-    triggerEventId:invocationId,details:{attempt:String(nativeRoundAttempt(state)),entryIndex:String(entryIndex),movedIds:JSON.stringify(movedIds)}};
+    triggerEventId:invocationId,details:{attempt:String(nativeRoundAttempt(state)),entryIndex:String(entryIndex),use:repeatUse??String(r.abilityUsage[phaseUseKey(round,ctx.sourceCardId,ctx.abilityId)]),movedIds:JSON.stringify(candidates)}};
+  if(r.events.some(row=>row.type===ASH_PHASE_EVENT&&ashUseIdentity(row)===ashUseIdentity(e)))return false;
   appendProcessedKey(r.processedEvents,ashWitness(e));r.events.push(e);
   return !!ashReceipt(state,e);
 }
 
+export function recordAshwatthamaDustSettlement(state:GameState,ctx:EffectContext,invocationId:string,movedIds:readonly string[]):boolean {
+  const r=state.abilityRuntime;if(!r)return false;
+  const decl=doEventsOfType(r.events,ASH_PHASE_EVENT).find(e=>e.type===ASH_PHASE_EVENT&&e.triggerEventId===invocationId);
+  const proof=decl&&ashReceipt(state,decl);
+  if(!decl||!proof||decl.abilityId!==ASHWATTHAMA_DUST_ABILITY||decl.controllerId!==ctx.controllerId||decl.sourceCardId!==ctx.sourceCardId||
+    proof.round!==state.round.roundNumber||r.events.some(e=>e.type===ASH_DUST_EVENT&&e.triggerEventId===invocationId)||
+    movedIds.length>3||new Set(movedIds).size!==movedIds.length||movedIds.some(id=>!proof.ids.includes(id)||!state.burnedSituationCardIds?.includes(id)))return false;
+  const e:SafeEvent={type:ASH_DUST_EVENT,playerId:ctx.controllerId,controllerId:ctx.controllerId,sourceCardId:ctx.sourceCardId,
+    abilityId:ASHWATTHAMA_DUST_ABILITY,roundNumber:proof.round,visibility:ctx.controllerId,triggerEventId:invocationId,details:{movedIds:JSON.stringify(movedIds)}};
+  appendProcessedKey(r.processedEvents,dustWitness(e));r.events.push(e);
+  return !!dustSettlements(state,decl,proof);
+}
+const extraWitness=(e:SafeEvent)=>ASH_EXTRA_WITNESS+JSON.stringify([e.triggerEventId,e.playerId,e.sourceCardId,e.roundNumber,e.details?.situationId]);
+export function recordAshwatthamaExtraSituationSelection(state:GameState,ctx:EffectContext,invocation:string,situationId:string):boolean {
+  const r=state.abilityRuntime;if(!r||!state.extraActiveSituationCardIds?.includes(situationId)||state.situationDiscardPile?.includes(situationId)||
+    state.burnedSituationCardIds?.includes(situationId)||state.situationDeck?.includes(situationId))return false;
+  const decl=doEventsOfType(r.events,ASH_PHASE_EVENT).find(e=>e.type===ASH_PHASE_EVENT&&e.triggerEventId===invocation);
+  const proof=decl&&ashReceipt(state,decl);
+  if(!decl||!proof||decl.abilityId!==ASHWATTHAMA_TIME_ABILITY||decl.sourceCardId!==ctx.sourceCardId||decl.controllerId!==ctx.controllerId||
+    proof.round+1!==state.round.roundNumber||r.events.some(e=>e.type===ASHWATTHAMA_EXTRA_SITUATION_EVENT&&e.triggerEventId===invocation))return false;
+  const e:SafeEvent={type:ASHWATTHAMA_EXTRA_SITUATION_EVENT,playerId:ctx.controllerId,controllerId:ctx.controllerId,sourceCardId:ctx.sourceCardId,
+    abilityId:ASHWATTHAMA_TIME_ABILITY,roundNumber:state.round.roundNumber,triggerEventId:invocation,
+    details:{situationId,round:String(state.round.roundNumber)}};
+  appendProcessedKey(r.processedEvents,extraWitness(e));r.events.push(e);return true;
+}
 export function validAshwatthamaPhaseHistoryForRestore(state: GameState): boolean {
   const r = state.abilityRuntime;if (!r) return true;
   const events = doEventsOfType(r.events,ASH_PHASE_EVENT).filter(e=>e.type===ASH_PHASE_EVENT);
   const keys = processedKeysWithPrefix(r.processedEvents,ASH_PHASE_WITNESS);
-  if (!events.length && !keys.length) return true;
-  const witnesses = new Set<string>(), invocations = new Set<string>();
+  const currentRound=state.round.roundNumber;
+  const witnesses = new Set<string>(), invocations = new Set<string>(), uses = new Set<string>();
   for (const e of events) {
-    if (!ashReceipt(state,e,false) || witnesses.has(ashWitness(e)) || invocations.has(e.triggerEventId!)) return false;
-    witnesses.add(ashWitness(e));invocations.add(e.triggerEventId!);
+    if (!ashReceipt(state,e,false) || witnesses.has(ashWitness(e)) || invocations.has(e.triggerEventId!) || uses.has(ashUseIdentity(e))) return false;
+    witnesses.add(ashWitness(e));invocations.add(e.triggerEventId!);uses.add(ashUseIdentity(e));
   }
-  return keys.length === witnesses.size && new Set(keys).size === keys.length && keys.every(key=>witnesses.has(key));
+  if(keys.length !== witnesses.size || new Set(keys).size !== keys.length || !keys.every(key=>witnesses.has(key)))return false;
+  const dustKeys=processedKeysWithPrefix(r.processedEvents,ASH_DUST_WITNESS), dustRows=doEventsOfType(r.events,ASH_DUST_EVENT).filter(e=>e.type===ASH_DUST_EVENT);
+  if(dustKeys.length!==dustRows.length||new Set(dustKeys).size!==dustKeys.length||dustRows.some(e=>!dustKeys.includes(dustWitness(e))))return false;
+  const settled=new Set<string>();
+  for(const e of events.filter(e=>e.abilityId===ASHWATTHAMA_DUST_ABILITY)){
+    const proof=ashReceipt(state,e,false)!;
+    const ids=dustSettlements(state,e,proof);
+    if(!ids){
+      if(r.pendingDecision?.id===e.triggerEventId&&r.pendingDecision?.target.id===ASHWATTHAMA_DUST_TARGET&&proof.round===currentRound)continue;
+      return false;
+    }
+    for(const id of ids){const key=JSON.stringify([proof.round,proof.attempt,id]);if(settled.has(key))return false;settled.add(key);}
+  }
+  if(dustRows.some(e=>!events.some(decl=>decl.abilityId===ASHWATTHAMA_DUST_ABILITY&&decl.triggerEventId===e.triggerEventId)))return false;
+  const allExtra=doEventsOfType(r.events,ASHWATTHAMA_EXTRA_SITUATION_EVENT).filter(e=>e.type===ASHWATTHAMA_EXTRA_SITUATION_EVENT);
+  const extraRows=allExtra.filter(e=>e.triggerEventId!==undefined), extraKeys=processedKeysWithPrefix(r.processedEvents,ASH_EXTRA_WITNESS);
+  if(extraKeys.length!==extraRows.length||new Set(extraKeys).size!==extraKeys.length||extraRows.some(e=>!extraKeys.includes(extraWitness(e))))return false;
+  const chosenUses=new Set<string>(), chosenIds=new Set<string>();
+  for(const e of extraRows){
+    const decl=events.find(row=>row.triggerEventId===e.triggerEventId),proof=decl&&ashReceipt(state,decl,false);
+    const id=e.details?.situationId;
+    if(!decl||!proof||decl.abilityId!==ASHWATTHAMA_TIME_ABILITY||decl.sourceCardId!==e.sourceCardId||decl.controllerId!==e.controllerId||
+      e.playerId!==e.controllerId||e.abilityId!==ASHWATTHAMA_TIME_ABILITY||e.roundNumber!==proof.round+1||e.details?.round!==String(e.roundNumber)||
+      !exactKeys(e,['type','playerId','controllerId','sourceCardId','abilityId','roundNumber','triggerEventId','details'])||!exactKeys(e.details,['situationId','round'])||
+      !id||r.events.indexOf(e)<=r.events.indexOf(decl)||chosenUses.has(e.triggerEventId!)||chosenIds.has(id)||
+      !(state.extraActiveSituationCardIds?.includes(id)||state.burnedSituationCardIds?.includes(id)))return false;
+    chosenUses.add(e.triggerEventId!);chosenIds.add(id);
+  }
+  if((state.extraActiveSituationCardIds??[]).some(id=>!extraRows.some(e=>e.roundNumber===currentRound&&e.details?.situationId===id)))return false;  // Validate both the dedicated event ledger and the materialized current-round
+  // legacy keys. Older expired keys are data, never permission to replay.
+  const backed=(ability:string,round:number,actor?:string,source?:string)=>events.filter(e=>e.abilityId===ability&&e.roundNumber===round&&(!actor||e.controllerId===actor)&&(!source||e.sourceCardId===source));
+  for (const player of state.players) {
+    if(r.abilityUsage[ashwatthamaAngerDoubleKey(player.id)]===currentRound && !backed(ASHWATTHAMA_ANGER_ABILITY,currentRound,player.id).length)return false;
+    const due=r.abilityUsage[ashwatthamaExtraSituationDueKey(player.id)];
+    if(due===currentRound&&!backed(ASHWATTHAMA_TIME_ABILITY,currentRound-1,player.id).length)return false;
+    if(due===currentRound+1&&!backed(ASHWATTHAMA_TIME_ABILITY,currentRound,player.id).length)return false;
+  }
+  if(r.abilityUsage[ashwatthamaBurnSituationsKey()]===currentRound&&!backed(ASHWATTHAMA_ANGER_ABILITY,currentRound).length)return false;
+  for(const [key,value] of Object.entries(r.abilityUsage)){
+    if(!key.startsWith('ashwatthama-dust-bonus:')||!key.endsWith(':'+currentRound))continue;
+    const sourceId=key.slice('ashwatthama-dust-bonus:'.length,-(':'+currentRound).length);
+    const rows=backed(ASHWATTHAMA_DUST_ABILITY,currentRound,undefined,sourceId);
+    const currentRows=rows.filter(e=>!!ashReceipt(state,e));
+    const ids=currentRows.flatMap(e=>dustSettlements(state,e,ashReceipt(state,e)!)??[]);
+    if(!Number.isSafeInteger(value)||value<=0||!rows.length||currentRows.length===rows.length&&new Set(ids).size*2!==value)return false;
+  }
+  return true;
 }
+
 export function hasAshwatthamaAngerDouble(state: GameState, playerId: string): boolean {
   const r = state.abilityRuntime;
   if (!r || r.preventEffects) return false;
@@ -203,6 +312,10 @@ export function ashwatthamaDiscardSituationCandidates(state: GameState): string[
   const activeIds = new Set<string>();
   if (state.currentSituationCardId) activeIds.add(state.currentSituationCardId);
   for (const extraId of state.extraActiveSituationCardIds ?? []) activeIds.add(extraId);
+  // Opening pre-discard also keeps its two physically removed IDs in the
+  // discard history. They are not available discard inventory.
+  for (const id of state.burnedSituationCardIds ?? []) activeIds.add(id);
+  for (const id of state.situationDeck ?? []) activeIds.add(id);
   const seen = new Set<string>();
   const result: string[] = [];
   for (const id of state.situationDiscardPile ?? []) {
@@ -332,7 +445,8 @@ export function validAshwatthamaExtraSituationDecision(state: GameState, decisio
   const use = nextAshwatthamaSituationUse(state,decision.controllerId);
   if (!use || decision.context.sourceCardId !== use.source.instanceId ||
       !exactKeys(decision.context.variables,['invocation']) || decision.context.variables.invocation !== Number(use.event.triggerEventId!.slice('ashwatthama-phase-'.length)) ||
-      Object.keys(decision.context.selections).length) return false;  const expected = ashwatthamaDiscardSituationCandidates(state);
+      Object.keys(decision.context.selections).length) return false;
+  const expected = ashwatthamaDiscardSituationCandidates(state);
   return (
     expected.length > 0 &&
     decision.min === 1 &&
@@ -377,7 +491,11 @@ export function validAshwatthamaDustDecision(
   if (!isNativeAshwatthamaS3Source(state, decision.context.sourceCardId, decision.controllerId, decision.context.abilityId, isTextSuppressed)) {
     return false;
   }
-  const expected = ashwatthamaDiscardSituationCandidates(state);
+  const r=state.abilityRuntime!,decl=doEventsOfType(r.events,ASH_PHASE_EVENT).find(e=>e.type===ASH_PHASE_EVENT&&e.triggerEventId===decision.id);
+  const proof=decl&&ashReceipt(state,decl);
+  if(!decl||!proof||decl.abilityId!==ASHWATTHAMA_DUST_ABILITY||decl.controllerId!==decision.controllerId||decl.sourceCardId!==decision.context.sourceCardId||
+      proof.round!==state.round.roundNumber||r.events.some(e=>e.type===ASH_DUST_EVENT&&e.triggerEventId===decision.id)||
+      JSON.stringify(proof.ids)!==JSON.stringify(decision.candidates))return false;  const expected = ashwatthamaDiscardSituationCandidates(state);
   const expectedMax = Math.min(3, expected.length);
   return (
     decision.min === 0 &&
