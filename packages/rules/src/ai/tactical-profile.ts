@@ -96,6 +96,18 @@ export function buildTacticalProfile(character:ExecutableCharacterDefinition,
             ability.activation.phase==='action'&&ability.effects.length===1&&effect?.type==='parvati_ashes_of_kama_boost'&&Object.keys(effect).length===1&&
             ability.conditions.length===1&&ability.conditions[0]?.type==='parvati_at_elimination_risk'&&!ability.targets.length&&!ability.cost.length)mark('power',id);
         }
+        if(character.id==='servant.lionking'){
+          if(key==='servant.lionking.skill.sc-lionking-1'&&id==='sc-lionking-1.blessing-of-world-end'&&
+              ability.kind==='phase_action'&&ability.activation.phase==='advance'&&ability.effects.length===1&&ability.effects[0]?.type==='lionking_blessing_of_world_end'){
+            mark('mana',id);mark('power',id);
+          }
+          if(key==='servant.lionking.skill.sc-lionking-2'&&id==='sc-lionking-2.riding'&&ability.kind==='phase_action'&&
+              ability.activation.phase==='action'&&ability.effects.length===1&&ability.effects[0]?.type==='play_selected_cards'&&ability.targets.some(t=>t.id==='riding_cards'))
+            mark('extraAttack',id);
+          if(key==='servant.lionking.skill.sc-lionking-3'&&id==='sc-lionking-3.rhongomyniad-victory'&&ability.kind==='forced_trigger'&&
+              ability.activation.trigger==='after_controller_wins_battle'&&ability.effects.length===1&&ability.effects[0]?.type==='lionking_remove_battlefield_events')
+            mark('scoring',id);
+        }
       }
       if (character.kind==='master') {
         if (id.startsWith('command-spell.')) continue;

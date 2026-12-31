@@ -56,7 +56,7 @@ it('Amakusa can actually activate the full-text copy of Projection Magic from a 
   activate(room, 'p1', copy.instanceId, CHLOE_PROJECTION_ABILITY);
   expect(hasChloeProjectionMagicActive(state, 'p1')).toBe(true);
   expect(hasChloeProjectionMagicActive(state, 'p2')).toBe(false);
-}, 60000);
+});
 
 const authority = { persistenceSecret: 'chloe-native-source-test', persistenceScope: 'chloe-native-source-test' };
 function bookAction(room: Session, round: number) {
@@ -82,8 +82,10 @@ function settleBook(room: Session) {
   expect(room.passPriority('p7').ok).toBe(true);
   expect(room.state.round.activePhase).toBe('round_end');
 }
+let bookSnapshot: ReturnType<Session['serializeSession']> | undefined;
 function realBookRoom(){
-  return targetNativeLateServant(CHLOE,77,seed=>{
+  if (bookSnapshot) return restoreMatchSession(bookSnapshot,authority);
+  const initial = targetNativeLateServant(CHLOE,77,seed=>{
     const selected=createMatchSession({...authority,seed,preserveRosterOrder:true,randomizeInitialSeats:false,humanPlayerIds:humans,
       startingMasterIds:['master.shinji','master.sakura','master.kiritsugu','master.maiya','master.gatou','master.irisviel','master.olga-marie'],
       startingServantIds:['servant.artoriac','servant.drake','servant.achilles','servant.tomoe','servant.kintoki','servant.jeanne','servant.medea']});
@@ -91,6 +93,8 @@ function realBookRoom(){
     dispatch(selected,'p1',{type:'activate_ability',cardInstanceId:'p1-master.shinji.command-spell',abilityId:'command-spell.gain-mana'});
     return selected;
   },settleBook);
+  bookSnapshot=initial.serializeSession();
+  return restoreMatchSession(bookSnapshot,authority);
 }
 it('real last-seal Book replacement can play and activate actual Chloe Projection Magic after signed restore',()=>{
   let room=realBookRoom();
@@ -107,7 +111,7 @@ it('real last-seal Book replacement can play and activate actual Chloe Projectio
   const proof=exactBookReplacementEvents(bad,'p1').find(e=>e.details?.servantDefinitionId===CHLOE)!;
   proof.details!.skillInstances='[]';
   expect(isNativeChloeS2Source(bad,source.instanceId,'p1',CHLOE_PROJECTION_ABILITY)).toBe(false);
-},60000);
+});
 it('Book physical UBW can activate and settle its actual matching-card decision',()=>{
   let room=realBookRoom(), s=room.state;
   const source=s.cards.find(c=>c.ownerPlayerId==='p1'&&c.definitionId===CHLOE_S1)!;
@@ -126,7 +130,7 @@ it('Book physical UBW can activate and settle its actual matching-card decision'
   room=restoreMatchSession(room.serializeSession(),authority);
   choose(room,'p1',[]);
   expect(room.state.abilityRuntime!.cardState[source.instanceId]?.active).toBe(false);
-},60000);
+});
 
 it('Book physical Kanshou and Bakuya supports its action ability and actual Crane Wing delayed return',()=>{
   let room=realBookRoom(), s=room.state;
@@ -147,4 +151,4 @@ it('Book physical Kanshou and Bakuya supports its action ability and actual Cran
   expect(room.state.cards.find(c=>c.instanceId===source.instanceId)?.zone).toBe('attack_area');
   expect(room.state.abilityRuntime!.cardState[source.instanceId]?.active).toBe(true);
   expect(room.state.players[0]!.mana).toBe(mana);
-},60000);
+});
