@@ -3,13 +3,13 @@ import { advanceAbilityPhase,initializeActionTurns,processAbilityEvent } from '.
 import { hasEffectDefeat } from '../../src/ability/effect-defeat';
 import { refreshDerivedCardPlayForbids } from '../../src/ability/color-token';
 import { restoreMatchSession } from '../../src/match-session';
-import { createPostOpeningSession,dispatch,humans,playPair,referenceSevenMasters,referenceSevenServants } from '../acceptance/seven-roster-test-helpers';
+import { createPostOpeningSession,dispatch,humans,playPair } from '../acceptance/seven-roster-test-helpers';
 
 const auth={persistenceSecret:'nobu-effective-s3-native',persistenceScope:'nobu-effective-s3-native'};
 const NOB='p2-servant.nobunaga.skill.sc-nobunaga-3',GATE='p1-servant.scathach.skill.sc-scathach-3',SASAKI='p3-servant.sasaki.skill.sc-sasaki-1';
 const reward='fool-defeat-reward';
 function room(){return createPostOpeningSession({...auth,seed:63,preserveRosterOrder:true,humanPlayerIds:humans,
-  startingMasterIds:[referenceSevenMasters[0],'master.artoira',...referenceSevenMasters.slice(2)],startingServantIds:['servant.scathach','servant.nobunaga','servant.sasaki',...referenceSevenServants.slice(3)]});}
+  startingMasterIds:['master.kayneth','master.artoira','master.kiritsugu','master.maiya','master.gatou','master.irisviel','master.olga-marie'],startingServantIds:['servant.scathach','servant.nobunaga','servant.sasaki','servant.artoria-alt','servant.ereshkigal','servant.tomoe','servant.kintoki']});}
 type Room=ReturnType<typeof room>;
 function clear(m:Room){for(let i=0;i<20;i++){
  const r=m.state.abilityRuntime!,d=r.pendingDecision,w=r.responseWindows[0];

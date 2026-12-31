@@ -258,8 +258,8 @@ describe('A-NOB-S1-01: Nobunaga S1 permanent power cap +7, defeat+close Luck con
   });
 
   it('uses the production Three Line Formation resolution for two victims, without replay credit',()=>{
-    const room=createPostOpeningSession({startingMasterIds:referenceSevenMasters,
-      startingServantIds:['servant.leonidas','servant.nobunaga','servant.mordred',...referenceSevenServants.slice(3)],
+    const room=createPostOpeningSession({startingMasterIds:['master.kayneth','master.shinji','master.kiritsugu','master.maiya','master.gatou','master.irisviel','master.olga-marie'],
+      startingServantIds:['servant.leonidas','servant.nobunaga','servant.mordred','servant.artoria-alt','servant.ereshkigal','servant.tomoe','servant.kintoki'],
       preserveRosterOrder:true,seed:73});
     const s=room.state, r=s.abilityRuntime!, ids=['p1','p2','p3'];
     s.round.activePhase='battle';s.round.prioritySeat=2;
@@ -290,8 +290,8 @@ describe('A-NOB-S1-01: Nobunaga S1 permanent power cap +7, defeat+close Luck con
   });
 
   it.each([false,true])('credits actual round-eight eliminations once, excluding rescues (Fou rescue=%s)',rescue=>{
-    const session=createPostOpeningSession({humanPlayerIds:humans,startingMasterIds:['master.fou','master.kayneth',...referenceSevenMasters.slice(2)],
-      startingServantIds:['servant.shakespeare','servant.nobunaga',...referenceSevenServants.slice(2)],
+    const session=createPostOpeningSession({humanPlayerIds:humans,startingMasterIds:['master.fou','master.kayneth','master.kiritsugu','master.maiya','master.gatou','master.irisviel','master.olga-marie'],
+      startingServantIds:['servant.shakespeare','servant.nobunaga','servant.achilles','servant.artoria-alt','servant.ereshkigal','servant.tomoe','servant.kintoki'],
       preserveRosterOrder:true,seed:73});
     const initial=session.state;
     const owner=initial.players[0]!;
