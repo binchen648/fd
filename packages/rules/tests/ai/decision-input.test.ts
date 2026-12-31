@@ -188,3 +188,18 @@ it('describes only exact native Kirei role mechanics without treating private in
   expect(altered(cards=>{(cards[executor]!.abilities[0]!.effects[0]!.modifier as Record<string,unknown>).amount=3;}).sources).toEqual({mobility:['kirei.supervisor-recon']});
   expect(buildTacticalProfile({...character,id:'master.waver'},rules.cards).tags).toEqual([]);
 });
+
+it('profiles Ashwatthama actual positive power, situation control and terrain-funded attack without promoting lookalikes',async()=>{
+ const {buildTacticalProfile}=await import('../../src/ai/tactical-profile');
+ const {rules}=(await import('../../../../data/generated/fd-playtest-v1.content-library.json')).default;
+ const character=rules.characters['servant.ashwatthama'],s3='servant.ashwatthama.skill.sc-ashwatthama-3';
+ const profile=buildTacticalProfile(character,rules.cards);
+ expect(profile.sources.power).toEqual(expect.arrayContaining(['sc-ashwatthama-1.anger-incarnate','sc-ashwatthama-3.dust-to-dust']));
+ expect(profile.sources.control).toEqual(expect.arrayContaining(['sc-ashwatthama-1.anger-incarnate','sc-ashwatthama-2.time-turn','sc-ashwatthama-3.dust-to-dust']));
+ expect(profile.sources.attackDiscount).toEqual([s3]);
+ expect(profile.sources.scoring??[]).not.toContain('sc-ashwatthama-1.krishna-curse');
+ const changed=structuredClone(rules.cards[s3]);changed.abilities.find(a=>a.id==='sc-ashwatthama-3.dust-to-dust')!.effects[0]!.target='lookalike';
+ const invalid=buildTacticalProfile(character,{...rules.cards,[s3]:changed});
+ expect(invalid.sources.power??[]).not.toContain('sc-ashwatthama-3.dust-to-dust');
+ expect(invalid.sources.attackDiscount??[]).not.toContain(s3);
+});
