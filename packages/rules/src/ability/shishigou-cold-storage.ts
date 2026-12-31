@@ -123,9 +123,16 @@ export function validColdStorageForRestore(s:GameState,verifiedEntryContinuation
   const physicalRows=Object.entries(r.cardState).filter(([,cs])=>cs.shishigouColdStorage!==undefined);
   if(physicalRows.length!==events.length||physicalRows.some(([id,cs])=>!isColdStorageLifecycle(cs.shishigouColdStorage)||!events.some(e=>e.cardInstanceId===id)))return false;
   const publicEvents=doEventsOfType(r.events,COLD_PUBLIC).filter(e=>e.type===COLD_PUBLIC);
-  if(publicEvents.length!==events.length||!publicEvents.every(e=>exact(e,['type','playerId','sourceCardId','roundNumber','abilityId','movedCount'])&&e.movedCount===1)||
+  if(publicEvents.length!==events.length||!publicEvents.every(validColdPublicReceiptShape)||
     JSON.stringify(events.map(publicKey))!==JSON.stringify(publicEvents.map(publicKey)))return false;
-  return events.every(e=>{
+  return events.every(e=>validStoredColdReceipt(s,e));
+}
+
+function validColdPublicReceiptShape(event:SafeEvent):boolean {
+  return exact(event,['type','playerId','sourceCardId','roundNumber','abilityId','movedCount'])&&event.movedCount===1;
+}
+function validStoredColdReceipt(s:GameState,e:SafeEvent):boolean {
+    const r=s.abilityRuntime;if(!r)return false;
     const physical=s.cards.find(c=>c.instanceId===e.cardInstanceId);
     const lifecycle=e.cardInstanceId?r.cardState[e.cardInstanceId]?.shishigouColdStorage:undefined;
     return isColdStorageLifecycle(lifecycle)&&lifecycle.controllerId===e.playerId&&lifecycle.sourceCardId===e.sourceCardId&&lifecycle.storedRound===e.roundNumber&&lifecycle.originalOwner===e.details?.previousOwner&&lifecycle.definitionId===e.details?.definitionId&&String(lifecycle.playedRound)===e.details?.playedRound&&
@@ -134,9 +141,23 @@ export function validColdStorageForRestore(s:GameState,verifiedEntryContinuation
       !!historicalNativeSource(s,e.sourceCardId,e.playerId)&&Number.isSafeInteger(e.roundNumber)&&e.roundNumber!>=1&&e.roundNumber!<=s.round.roundNumber&&
       e.fromZone==='attack_area'&&e.toZone==='removed_from_game'&&!!physical&&physical.definitionId===e.details.definitionId&&physical.ownerPlayerId===e.details.previousOwner&&
       physical.zone==='removed_from_game'&&physical.visibility.scope===(lifecycle.status==='hidden'?'hidden_until_trigger':'public')&&r.cardState[physical.instanceId]?.active===false&&physicalCardFaceStateMatches(s,physical.instanceId,lifecycle.status==='hidden')&&r.cardState[physical.instanceId]?.playedRound===lifecycle.playedRound&&doHasProcessedEvent(r.processedEvents,key(e));
-  });
 }
 
+/** The public storage receipt contains no card identity. Reuse the same
+ * native lifecycle proof as authenticated restore before publishing a durable
+ * observation; raw or private receipts cannot create a public journal row. */
+export function isCommittedColdStoragePublicEvent(s:GameState,event:SafeEvent):boolean {
+  const r=s.abilityRuntime;
+  if(!r||event.type!==COLD_PUBLIC||!validColdPublicReceiptShape(event)||
+    event.abilityId!==COLD_STORE||!Number.isSafeInteger(event.roundNumber)||event.roundNumber!<1||
+    event.roundNumber!>s.round.roundNumber||!event.playerId||!event.sourceCardId||
+    !historicalNativeSource(s,event.sourceCardId,event.playerId))return false;
+  const matchingPublic=doEventsOfType(r.events,COLD_PUBLIC).filter(e=>e.type===COLD_PUBLIC&&publicKey(e)===publicKey(event));
+  const matchingPrivate=rows(s).filter(e=>publicKey(e)===publicKey(event));
+  return matchingPublic.length>0&&matchingPublic.length===matchingPrivate.length&&
+    matchingPublic.every(validColdPublicReceiptShape)&&
+    new Set(matchingPrivate.map(key)).size===matchingPrivate.length&&matchingPrivate.every(e=>validStoredColdReceipt(s,e));
+}
 function revealKey(e:SafeEvent):string{return REVEAL_PROOF+JSON.stringify([e.playerId,e.sourceCardId,e.cardInstanceId,e.roundNumber,e.details?.definitionId,e.details?.attributes,e.details?.spells]);}
 function castKey(e:SafeEvent,agilityProof?:ColdAgilityProof):string{return CAST_PROOF+JSON.stringify([e.playerId,e.sourceCardId,e.cardInstanceId,e.roundNumber,e.details?.spell,e.details?.target,e.details?.from,e.details?.outcome,agilityProof]);}
 function hasRevealSource(s:GameState,sourceId:string,actor:string):boolean {
