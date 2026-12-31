@@ -11157,6 +11157,48 @@ function committedRoundEndManaPromise(s: GameState, source: CardInstance, a: Aut
 
 type OpeningUpkeepBoundary = 'defer' | 'settle';
 
+const HELLFIRE_GROWTH = 'servant.nobunaga.skill.sc-nobunaga-1.hellfire-growth';
+const HELLFIRE_SOURCE = 'servant.nobunaga.skill.sc-nobunaga-1';
+const FOOL_SOURCE = 'servant.nobunaga.skill.sc-nobunaga-3';
+const FOOL_REWARD = 'fool-defeat-reward';
+function effectiveFoolDefeat(s:GameState,event:AbilityEvent|undefined,actor:string):boolean {
+  return event?.type===CONTROLLER_DEFEATED_TRIGGER&&event.playerId===actor&&
+    event.id==='effective-defeat:'+s.round.roundNumber+':'+actor&&hasEffectDefeat(s,actor);
+}
+function nobunagaDefeatObserverPresent(s:GameState):boolean {
+  return s.cards.some(c=>c.definitionId===HELLFIRE_SOURCE&&active(s,c.instanceId)||
+    c.definitionId===FOOL_SOURCE&&['skill','attack_area','field'].includes(c.zone));
+}
+
+function hellfireWitness(s: GameState, event?: AbilityEvent): boolean {
+  const id=event?.playerId;
+  if (!id || event?.type!=='on_any_player_defeated_or_eliminated') return false;
+  const suffix=s.round.roundNumber+':'+id;
+  if (event.id==='any-player-eliminated:'+suffix)
+    return s.round.activePhase==='round_end' && s.players.some(p=>p.id===id && p.status==='eliminated');
+  return event.id==='effective-defeat:'+suffix && hasEffectDefeat(s,id);
+}
+
+// Observe committed assignments only. Do not broadcast another battle loss or
+// open other consumers' elimination windows when a layer becomes effective.
+export function observeEffectiveDefeatGrowth(s:GameState, targets:readonly string[]):void {
+  if (!targets.length || !s.abilityRuntime || !nobunagaDefeatObserverPresent(s)) return;
+  for (const playerId of new Set(targets)) {
+    if (!hasEffectDefeat(s,playerId)) continue;
+    const event:AbilityEvent={type:'on_any_player_defeated_or_eliminated',playerId,
+      id:'effective-defeat:'+s.round.roundNumber+':'+playerId};
+    for (const t of collectTriggeredAbilities(s,event)) {
+      if (t.abilityId===HELLFIRE_GROWTH)
+        executeAbility(s,context(s,t.cardInstanceId,t.abilityId,event));
+    }
+    const defeated:AbilityEvent={...event,type:CONTROLLER_DEFEATED_TRIGGER};
+    for(const t of collectTriggeredAbilities(s,defeated)){
+      if(t.abilityId===FOOL_REWARD&&card(s,t.cardInstanceId).definitionId===FOOL_SOURCE&&t.controllerId===playerId)
+        executeAbility(s,context(s,t.cardInstanceId,t.abilityId,defeated));
+    }
+  }
+}
+
 export function collectTriggeredAbilities(s: GameState, event: AbilityEvent, openingUpkeep?: OpeningUpkeepBoundary): TriggeredAbility[] {
   const found: TriggeredAbility[] = [];
   for (const c of s.cards) {
@@ -11207,6 +11249,11 @@ export function collectTriggeredAbilities(s: GameState, event: AbilityEvent, ope
         ? event.type === 'after_battle_ended'
         : ordinaryMatch;
       if (!matches) continue;
+      if (a.id===HELLFIRE_GROWTH && !hellfireWitness(s,event)) continue;
+      // The old battle-loser bridge still describes ordinary losses for its other
+      // consumers. Nobunaga's bracketed defeat reward subscribes only to effective defeat.
+      if(a.id===FOOL_REWARD&&c.definitionId===FOOL_SOURCE&&event.type===CONTROLLER_DEFEATED_TRIGGER&&
+        !effectiveFoolDefeat(s,event,c.controllerPlayerId)&&trustedControllerDefeatedFacts(s,c.controllerPlayerId,event))continue;
       if (event.type === 'while_active') {
         const transformed = runtime(s).transformedReturnSilenceSourceCardIds?.includes(c.instanceId) === true;
         const isSoulDragState = a.effects.some((effect) => effect.type === 'soul_drag_power_bonus');
@@ -13187,8 +13234,20 @@ function settleControllerDefeatedVpReward(s: GameState, ctx: EffectContext, a: A
     reject('resolution_failed', 'Unsupported controller-defeated VP reward semantic shape');
   }
   const amount = controllerDefeatedVpRewardAmount(a);
+  const fool=a.id===FOOL_REWARD&&card(s,ctx.sourceCardId).definitionId===FOOL_SOURCE;
+  if(fool&&effectiveFoolDefeat(s,ctx.event,ctx.controllerId)){
+    const r=runtime(s),key='nobunaga-fool-defeat:'+JSON.stringify([s.round.roundNumber,ctx.sourceCardId,ctx.controllerId]);
+    if(!amount||amount!==3)reject('invalid_event','Fool requires its exact printed reward');
+    if(r.preventEffects||doHasProcessedEvent(r.processedEvents,key))return;
+    const p=player(s,ctx.controllerId),after=p.vp+amount;
+    if(!Number.isSafeInteger(p.vp)||p.vp<0||!Number.isSafeInteger(after))reject('invalid_state','Invalid Fool victory point balance');
+    appendProcessedKey(r.processedEvents,key);
+    commitEffectVictoryPoints(s,ctx,p.id,after,{requestedDelta:amount,emitZero:true});
+    return;
+  }
   const facts = trustedControllerDefeatedFacts(s, ctx.controllerId, ctx.event);
   if (!amount || !facts) reject('invalid_event', 'Controller-defeated VP reward requires trusted actual-defeat provenance');
+  if(fool)return; // A valid ordinary battle loss grants no printed bracketed-defeat reward.
 
   const r = runtime(s);
   if (r.preventEffects) {
@@ -16813,6 +16872,12 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
       }
       const amount = effect.amount === undefined ? 1 : Math.max(1, Number(effect.amount));
       const maxBonus = effect.maxBonus === undefined ? 7 : Math.max(1, Number(effect.maxBonus));
+      if (a.id===HELLFIRE_GROWTH) {
+        if (!hellfireWitness(s,ctx.event) || !active(s,ctx.sourceCardId)) break;
+        const key='hellfire-credit:'+JSON.stringify([s.round.roundNumber,ctx.sourceCardId,ctx.event!.playerId]);
+        if (doHasProcessedEvent(r.processedEvents,key) || (r.cardState[ctx.sourceCardId]?.permanentPowerBonus ?? 0)>=maxBonus) break;
+        appendProcessedKey(r.processedEvents,key);
+      }
       const cs = r.cardState[ctx.sourceCardId] ?? (r.cardState[ctx.sourceCardId] = { active: false, faceDown: false, playedRound: 0 });
       cs.permanentPowerBonus = Math.min(maxBonus, (cs.permanentPowerBonus ?? 0) + amount);
       r.events.push({
@@ -23666,6 +23731,7 @@ function settleParticipantDispute(s:GameState,d:PendingDecision,choice:string,ch
   r.events.push({type:PARTICIPANT_DEFEAT_AUTHORIZED,playerId:owner.id,controllerId:owner.id,visibility:owner.id,...origin,roundNumber:s.round.roundNumber,resultId,
    details:{producer:'self_dispute_decline_v1',episodeId:m.episodeId,sourceDefinitionId:family.definitionId,targetPlayerId:owner.id,cohort:JSON.stringify(m.cohort)}});
   if(!appendParticipantEffectDefeat(s,resultId))reject('resolution_failed','Participant defeat was not authorized');
+  observeEffectiveDefeatGrowth(s,[owner.id]);
   for(const id of m.cohort)moveCard(s,id,'discard',origin);
  }
  if(r.pendingDecision||r.responseWindows.length||r.hostRequests.length)reject('unsupported','WIP: nested dispute continuation not yet supported');
@@ -27913,8 +27979,15 @@ export function offerDirectCarmillaBloodbath(s: GameState, actor: string, ordina
   r.responseWindows.push(offer);
 }
 
-function offerCarmillaAfterDefeatUnmasked(before: GameState, after: GameState): void {
-  if (before.round.roundNumber !== after.round.roundNumber || after.round.activePhase !== 'battle') return;
+function observeDefeatAfterCommand(before: GameState, after: GameState): void {
+  if (before.round.roundNumber !== after.round.roundNumber) return;
+  const r=before.abilityRuntime;
+  if ((r?.effectDefeats?.length || r?.participantEffectDefeats?.length || r?.creationDestructionOutcome ||
+       r?.roundStartDefeatObligations?.length || r?.karnaNextRoundDefeats?.length) &&
+      nobunagaDefeatObserverPresent(after)) {
+    observeEffectiveDefeatGrowth(after,after.players.filter(p=>!hasEffectDefeat(before,p.id)).map(p=>p.id));
+  }
+  if (after.round.activePhase !== 'battle') return;
   const prior = before.abilityRuntime?.effectDefeats;
   const current = after.abilityRuntime?.effectDefeats;
   if (!prior?.length || !current?.length) return;
@@ -27967,7 +28040,7 @@ export function processAbilityEvent(s: GameState, event: AbilityEvent): void {
   dissolveTemporaryAttacks(copy, { expireAtRoundEnd: false });
   offerCarmillaBloodbathFromManaOverflow(copy, s.abilityRuntime?.effectDefeats?.length ?? 0);
   pruneCarmillaBloodbathWindows(copy);
-  offerCarmillaAfterDefeatUnmasked(s, copy);
+  observeDefeatAfterCommand(s, copy);
   if(canonical&&copy.abilityRuntime?.pendingPostScoringCursor?.rootId===event.id){
     if(readMorganIdealOutcome(copy)||readSaberExcaliburVictory(copy))finishPostScoringCursor(copy,event);
     else recordPostScoringCursor(copy);
@@ -27989,7 +28062,7 @@ export function processAbilitySystemEvent(s: GameState, label: string, event: Om
   dissolveTemporaryAttacks(copy, { expireAtRoundEnd: false });
   offerCarmillaBloodbathFromManaOverflow(copy, s.abilityRuntime?.effectDefeats?.length ?? 0);
   pruneCarmillaBloodbathWindows(copy);
-  offerCarmillaAfterDefeatUnmasked(s, copy);
+  observeDefeatAfterCommand(s, copy);
   if(runtime(copy).pendingAfterPlayBatches?.length){drainAliceTeslaPlayChoices(copy);drainAfterPlayBatches(copy);}
   runtime(copy).revision++;
   Object.assign(s, copy);
@@ -28277,7 +28350,10 @@ export function advanceAbilityPhase(
   try {
     cleanupOngoing(copy);
     cleanupStatuses(copy);
-    if (round > s.round.roundNumber && next==='round_start') settleRoundStartPlayerDefeats(copy);
+    if (round > s.round.roundNumber && next==='round_start') {
+      settleRoundStartPlayerDefeats(copy);
+      observeEffectiveDefeatGrowth(copy,copy.players.map(p=>p.id));
+    }
     if (boundary === 'round_start_entry') {
       // The offline round-start systems must run after old-round retirement, before opening hooks.
       dissolveTemporaryAttacks(copy);
@@ -32446,7 +32522,7 @@ export function dispatchAbilityCommand(s: GameState, playerId: string, command: 
     drainBattleStart(copy);
     offerCarmillaBloodbathFromManaOverflow(copy, runtime(s).effectDefeats?.length ?? 0);
     pruneCarmillaBloodbathWindows(copy);
-    offerCarmillaAfterDefeatUnmasked(s, copy);
+    observeDefeatAfterCommand(s, copy);
     settleDefinitionResourceAuditEvents(copy, runtime(s).events.length);
     pruneInvalidWitchEventBoosts(copy);
     drainAmorEliminations(copy);

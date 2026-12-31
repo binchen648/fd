@@ -51,7 +51,7 @@ function setup(mana = 8): GameState {
   // Register the actual production declaration; assertions remain unchanged.
   Object.assign(state.abilityRuntime!.pack.cards, Object.fromEntries(
     Object.entries(rules.createMatchSession({ seed: 20260904 }).state.abilityRuntime!.pack.cards)
-      .filter(([id]) => ['basic.luck'].includes(id)),
+      .filter(([id]) => ['basic.luck','servant.scathach.skill.sc-scathach-3'].includes(id)),
   ));
   return state;
 }
@@ -190,6 +190,13 @@ describe('P3 S R98 Nobunaga s3 consumer migration', () => {
     state.players[0]!.vp = 0;
     state.players[1]!.vp = 1;
     state.round.activePhase = 'battle';
+    // Exercise the actual authored effect producer before dispatching the ordinary loss root.
+    // The bounded active attack fixture does not manufacture a defeat assignment.
+    const gate = 'nobunaga-ordering-scathach-gate';
+    state.cards.push({ instanceId:gate,definitionId:'servant.scathach.skill.sc-scathach-3',ownerPlayerId:'p2',controllerPlayerId:'p2',zone:'attack_area',visibility:{scope:'public'} });
+    state.abilityRuntime!.cardState[gate]={active:true,faceDown:false,playedRound:state.round.roundNumber};
+    state.players[0]!.mana=4;state.round.prioritySeat=state.players[1]!.seat;
+    expect(rules.dispatchAbilityCommand(state,'p2',{type:'activate_ability',cardInstanceId:gate,abilityId:'servant.scathach.skill.sc-scathach-3.land-of-shadows'}).ok).toBe(true);
     rules.processAbilityEvent(state, rootEvent(state));
 
     expect(state.players.slice(0, 2).map((player) => player.vp)).toEqual([1, 3]);
@@ -200,7 +207,7 @@ describe('P3 S R98 Nobunaga s3 consumer migration', () => {
     expect(defeatIndex).toBeGreaterThanOrEqual(0);
     expect(lossIndex).toBeGreaterThan(defeatIndex);
     expect(winnerIndex).toBeGreaterThan(lossIndex);
-    expect(adjustments[defeatIndex]).toMatchObject({ before: 0, after: 3, delta: 3, triggerEventId: expect.stringContaining(':defeat:p1') });
+    expect(adjustments[defeatIndex]).toMatchObject({ before: 0, after: 3, delta: 3, triggerEventId: 'effective-defeat:'+state.round.roundNumber+':p1' });
     expect(adjustments[lossIndex]).toMatchObject({ before: 3, after: 1, delta: -2, triggerEventId: expect.stringContaining(':lose:p1') });
     expect(adjustments[winnerIndex]).toMatchObject({ before: 1, after: 3, delta: 2, triggerEventId: expect.stringContaining(':lose:p1') });
   });
@@ -218,7 +225,7 @@ describe('P3 S R98 Nobunaga s3 consumer migration', () => {
     const ordinaryResult = ordinarySettled.battleResults.at(-1)!;
     expect(ordinaryResult.winnerPlayerIds).toEqual(['p2']);
     rules.processAbilityEvent(ordinarySettled, rootFromBattleResult(ordinarySettled, ordinaryResult));
-    expect(ordinarySettled.players.slice(0, 2).map((player) => player.vp)).toEqual([1, 2]);
+    expect(ordinarySettled.players.slice(0, 2).map((player) => player.vp)).toEqual([0, 0]);
 
     const protectedState = setup();
     expect(play(protectedState).ok).toBe(true);
@@ -242,7 +249,7 @@ describe('P3 S R98 Nobunaga s3 consumer migration', () => {
     // A3: Luck protects assigned status, not ordinary losing-player triggers.
     expect(protectedResult.lossEffectSuppressedPlayerIds ?? []).not.toContain('p1');
     rules.processAbilityEvent(protectedSettled, rootFromBattleResult(protectedSettled, protectedResult));
-    expect(protectedSettled.players.slice(0, 2).map((player) => player.vp)).toEqual([1, 2]);
+    expect(protectedSettled.players.slice(0, 2).map((player) => player.vp)).toEqual([0, 0]);
     expect(protectedSettled.abilityRuntime!.processedEvents.some((id) => id.endsWith(':defeat:p1'))).toBe(true);
     expect(protectedSettled.abilityRuntime!.processedEvents.some((id) => id.endsWith(':lose:p1'))).toBe(true);
   });
