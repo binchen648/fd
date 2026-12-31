@@ -20,12 +20,17 @@ function pick(room: Session, id: string) {
   return send(room, { type: 'choose_target', decisionId: room.getPlayerView('p1').pendingDecision!.id, selectedIds: [id] });
 }
 function setup(mana: number, bot?:'stock'|'throwing', loan=false) {
-  const room = createMatchSession({
-    ...auth, seed: 20261231, preserveRosterOrder: true, randomizeInitialSeats: false,
-    startingMasterIds: ['master.sieg','master.kiritsugu','master.kayneth','master.maiya','master.gatou','master.irisviel',loan?'master.amakusa':'master.olga-marie'],
-    startingServantIds: ['servant.chloe','servant.billy','servant.medusa','servant.tomoe','servant.gilles','servant.brynhildr','servant.astolfo'],
+  const cfg = {
+    ...auth, seed: 20261231,
     humanPlayerId:bot?'p2':'p1',humanPlayerIds: bot?['p2','p3','p4','p5','p6','p7']:['p1','p2','p3','p4','p5','p6','p7'],
     ...(bot?{autoSkipAiHostDirectives:true}:{}),...(bot==='throwing'?{aiPolicy:{decide(){throw Error('test policy failure');}}}:{}),
+  };
+  const room = loan ? createMatchSession({...cfg, preserveRosterOrder:true, randomizeInitialSeats:false,
+    startingMasterIds:['master.sieg','master.kiritsugu','master.kayneth','master.maiya','master.gatou','master.irisviel','master.amakusa'],
+    startingServantIds:['servant.chloe','servant.billy','servant.medusa','servant.tomoe','servant.gilles','servant.brynhildr','servant.astolfo'],
+  }) : createMatchSession({...cfg, preserveRosterOrder:true, randomizeInitialSeats:false,
+    startingMasterIds:['master.sieg','master.kiritsugu','master.kayneth','master.maiya','master.gatou','master.irisviel','master.olga-marie'],
+    startingServantIds:['servant.chloe','servant.billy','servant.medusa','servant.tomoe','servant.gilles','servant.brynhildr','servant.astolfo'],
   });
   finishOpeningSession(room);
   const s = room.state;
@@ -67,6 +72,8 @@ describe('Chloe and native Sieg Balmung: effect-play payment continuation',()=>{
            {mana:0,payment:'free',paid:0,options:['free',EFFECT_PLAY_CANCEL]}] as const)
     ('accepts the offered native generated attack ($payment, $mana mana), restores, commits exactly once', ({mana,payment,paid,options})=>{
       const {room:initial,sword,seals}=setup(mana); let room=restore(initial);
+      const budget=room.getPlayerView('p1').pendingDecision!.playBudget;
+      if(budget)expect(budget.costs[sword]).toBe(0);
       const offered=pick(room,sword);
       expect(room.state.abilityRuntime!.pendingDecision!.target.id).toBe(EFFECT_BALMUNG_PAYMENT);
       expect(room.getPlayerView('p1').pendingDecision!.candidates).toEqual([...options]);
@@ -225,6 +232,8 @@ describe('Ryouma native Sieg Balmung: same shared payment, original attribute gu
     ('retains valid $payment option on native paired agility case',({mana,payment,cost})=>{
       const f=ryoumaSetup(mana);let room=restore(f.room);
       expect(room.getPlayerView('p1').pendingDecision!.candidates).toContain(f.sword);
+      const budget=room.getPlayerView('p1').pendingDecision!.playBudget;
+      if(budget)expect(budget.costs[f.sword]).toBe(0);
       pick(room,f.sword);room=restore(room);
       expect(room.state.abilityRuntime!.pendingDecision!.target.id).toBe(EFFECT_BALMUNG_PAYMENT);
       expect(room.getPlayerView('p1').pendingDecision!.candidates).toEqual(mana?['paid','free',EFFECT_PLAY_CANCEL]:['free',EFFECT_PLAY_CANCEL]);
@@ -258,9 +267,12 @@ describe('Ryouma native Sieg Balmung: same shared payment, original attribute gu
 });
 
 function faceSetup(kind:'skadi'|'kagetora',mana:number) {
-  const room=createMatchSession({...auth,seed:20261231,preserveRosterOrder:true,randomizeInitialSeats:false,
+  const room = kind==='skadi' ? createMatchSession({...auth,seed:20261231,preserveRosterOrder:true,randomizeInitialSeats:false,
     startingMasterIds:['master.sieg','master.kiritsugu','master.kayneth','master.maiya','master.gatou','master.irisviel','master.olga-marie'],
-    startingServantIds:['servant.'+kind,'servant.billy','servant.medusa','servant.tomoe','servant.gilles','servant.brynhildr','servant.astolfo'],
+    startingServantIds:['servant.skadi','servant.billy','servant.medusa','servant.tomoe','servant.gilles','servant.brynhildr','servant.astolfo'],
+    humanPlayerIds:['p1','p2','p3','p4','p5','p6','p7']}) : createMatchSession({...auth,seed:20261231,preserveRosterOrder:true,randomizeInitialSeats:false,
+    startingMasterIds:['master.sieg','master.kiritsugu','master.kayneth','master.maiya','master.gatou','master.irisviel','master.olga-marie'],
+    startingServantIds:['servant.kagetora','servant.billy','servant.medusa','servant.tomoe','servant.gilles','servant.brynhildr','servant.astolfo'],
     humanPlayerIds:['p1','p2','p3','p4','p5','p6','p7']});
   finishOpeningSession(room);const s=room.state;
   s.eventPlacements=[];s.currentSituationModifiers=[];delete s.currentSituationCardId;
@@ -301,6 +313,9 @@ describe.each(['skadi','kagetora'] as const)('native %s two-stage attack + Sieg'
   it.each([{mana:8,payment:'paid',cost:4},{mana:0,payment:'free',cost:0}] as const)('commits only the selected face-up physical Balmung, $payment',({mana,payment,cost})=>{
     const f=faceSetup(kind,mana);let room=restore(f.room);
     expect(room.getPlayerView('p1').pendingDecision!.candidates).toContain(f.sword);
+    const budget=room.getPlayerView('p1').pendingDecision!.playBudget;
+    if(kind==='kagetora')expect(budget).toMatchObject({mana,costs:{[f.sword]:0}});
+    else if(budget)expect(budget.costs[f.sword]).toBe(0);
     pick(room,f.sword);room=restore(room);
     expect(room.state.abilityRuntime!.pendingDecision!.target.id).toBe(f.faceId);
     const face=room.getPlayerView('p1').pendingDecision!;

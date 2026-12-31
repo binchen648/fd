@@ -19172,6 +19172,17 @@ function pendingPlayBudget(s: GameState, pending: PendingDecision, choices: stri
   const costs: Record<string, number> = {};
   for (const id of choices) {
     try {
+      // The card-selection budget is a lower bound before the printed
+      // paid/free choice. Use the same authorized face-up quote as admission.
+      if(first!.type==='play_selected_cards'&&first!.face!=='face_down'&&isSiegBalmung(s,id)){
+        if(!pending.candidates.includes(id))continue;
+        if(pending.target.id===BITEN_MOVE_ATTACK&&!effectAttackPlayFaces(s,pending.context,id).includes('\u660e\u7f6e'))continue;
+        const policy={...effectPlayPolicyFor(selectedEffectPlayZones(abilityDefinition(s,pending.context.sourceCardId,pending.context.abilityId),first!.target)),
+          manaDiscount:fierceMarchDiscount(s,pending.context,first!,id),waiveEightManaGate:pending.context.abilityId===DANZOU_OVERCLOCK};
+        const quote=effectPlayModeQuote(s,pending.controllerId,{type:'play_card',cardInstanceId:id,faceDown:false},policy);
+        if(quote!==undefined)costs[id]=quote;
+        continue;
+      }
       if (first!.type === RECALL_ACTIVE_DEFINITION_AND_JOIN_SOURCE_EFFECT) costs[id] = cardManaCost(s, pending.context.sourceCardId);
       else if (first!.type === 'play_card_group') costs[id] = cardPlayManaCost(s, pending.context.sourceCardId) + cardPlayManaCost(s, id);
       else if (first!.type === 'play_revealed_card') {
