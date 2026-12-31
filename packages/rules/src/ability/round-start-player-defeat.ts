@@ -50,19 +50,27 @@ function sourceValid(s:GameState,row:RoundStartDefeatObligation):boolean {
 function liveRoundStartTarget(s:GameState,id:string):boolean {
   return s.players.some(p=>p.id===id&&p.status==='active');
 }
-function skipReceiptReasonValid(e:{details?:Record<string,string|undefined>}):boolean {
-  return !!e.details&&exact(e.details,['dueRound','reason'])&&e.details.reason==='target_eliminated';
+function priorRoundEliminationEvent(s:GameState,id:string,dueRound:number):string|undefined {
+  // Both obligations can only arm on a living target in dueRound-1. Standard
+  // elimination (including special elimination candidates) records this exact
+  // processed event only after any rescue has finished.
+  const key=`any-player-eliminated:${dueRound-1}:${id}`;
+  return s.abilityRuntime&&s.players.some(p=>p.id===id&&p.status==='eliminated')&&
+    doHasProcessedEvent(s.abilityRuntime.processedEvents,key)?key:undefined;
 }
-function terminalDetails(round:number,live:boolean) {
-  return live?{dueRound:String(round)}:{dueRound:String(round),reason:'target_eliminated'};
+function skipReceiptReasonValid(e:{details?:Record<string,string|undefined>}):boolean {
+  return !!e.details&&exact(e.details,['dueRound','reason','eliminationEventId'])&&e.details.reason==='target_eliminated'&&typeof e.details.eliminationEventId==='string';
+}
+function terminalDetails(round:number,eliminationEventId?:string) {
+  return eliminationEventId?{dueRound:String(round),reason:'target_eliminated',eliminationEventId}:{dueRound:String(round)};
 }
 /** A skipped terminal is historical bookkeeping, never a defeat assignment.
  * Keep its original arm/target identity verifiable even after the live row expires. */
 function skippedTerminalsValid(s:GameState,arms:SafeEvent[],terminals:SafeEvent[],skippedType:string):boolean {
   const skips=terminals.filter(e=>e.type===skippedType);
   return skips.every(skip=>{
-    if(!skipReceiptReasonValid(skip)||skip.details?.dueRound!==String(skip.roundNumber)||
-      !s.players.some(p=>p.id===skip.playerId&&p.status==='eliminated'))return false;
+    if(!skipReceiptReasonValid(skip)||skip.details?.dueRound!==String(skip.roundNumber)||!skip.playerId||
+      skip.details.eliminationEventId!==priorRoundEliminationEvent(s,skip.playerId,skip.roundNumber!))return false;
     const same=(e:SafeEvent)=>e.playerId===skip.playerId&&e.controllerId===skip.controllerId&&
       e.sourceCardId===skip.sourceCardId&&e.abilityId===skip.abilityId&&e.triggerEventId===skip.triggerEventId&&e.details?.dueRound===skip.details?.dueRound;
     return arms.filter(e=>e.roundNumber===skip.roundNumber!-1&&same(e)).length===1&&
@@ -154,8 +162,9 @@ export function settleRoundStartPlayerDefeats(s:GameState):void {
     for(const row of r.roundStartDefeatObligations){
       if(row.dueRound!==round||countReceipts(s,row,settleType)+countReceipts(s,row,skipType)>0||!sourceValid(s,row)||!hasFrankFormalPlayReceipt(s,row.sourceCardId,row.sourceDefinitionId,row.controllerId,row.originRound,row.triggerEventId)||countReceipts(s,row,armType)!==1)continue;
       const target=s.players.find(p=>p.id===row.controllerId);if(!target)continue;
-      const live=liveRoundStartTarget(s,target.id);
-      r.events.push({type:live?settleType:skipType,roundNumber:round,controllerId:row.controllerId,playerId:row.controllerId,sourceCardId:row.sourceCardId,abilityId:row.abilityId,triggerEventId:row.triggerEventId,details:terminalDetails(round,live)});
+      const live=liveRoundStartTarget(s,target.id),eliminationEventId=live?undefined:priorRoundEliminationEvent(s,target.id,round);
+      if(!live&&!eliminationEventId)continue;
+      r.events.push({type:live?settleType:skipType,roundNumber:round,controllerId:row.controllerId,playerId:row.controllerId,sourceCardId:row.sourceCardId,abilityId:row.abilityId,triggerEventId:row.triggerEventId,details:terminalDetails(round,eliminationEventId)});
     }
   }
   if(r?.karnaNextRoundDefeats){
@@ -164,8 +173,9 @@ export function settleRoundStartPlayerDefeats(s:GameState):void {
       const srcValid = s.cards.some(c => c.instanceId === row.sourceCardId && c.definitionId === KARNA_VASAVI_SOURCE && c.controllerPlayerId === row.controllerId);
       if(row.dueRound!==round||!srcValid||countKarnaReceipts(s,row,karnaSettleType)+countKarnaReceipts(s,row,karnaSkipType)>0||countKarnaReceipts(s,row,karnaArmType)!==1)continue;
       const target=s.players.find(p=>p.id===row.targetPlayerId);if(!target)continue;
-      const live=liveRoundStartTarget(s,target.id);
-      r.events.push({type:live?karnaSettleType:karnaSkipType,roundNumber:round,controllerId:row.controllerId,playerId:row.targetPlayerId,sourceCardId:row.sourceCardId,abilityId:row.abilityId,triggerEventId:row.triggerEventId,details:terminalDetails(round,live)});
+      const live=liveRoundStartTarget(s,target.id),eliminationEventId=live?undefined:priorRoundEliminationEvent(s,target.id,round);
+      if(!live&&!eliminationEventId)continue;
+      r.events.push({type:live?karnaSettleType:karnaSkipType,roundNumber:round,controllerId:row.controllerId,playerId:row.targetPlayerId,sourceCardId:row.sourceCardId,abilityId:row.abilityId,triggerEventId:row.triggerEventId,details:terminalDetails(round,eliminationEventId)});
     }
   }
 }

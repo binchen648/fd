@@ -22,19 +22,19 @@ function create(mode:'eliminated'|'survives'|'avalon'|'luck'|'frank'){
  for(const p of s.players){p.locationId='magic_workshop';p.mana=20;p.vp=p.id==='p1'?(mode==='frank'?1:26):p.id==='p2'?22:p.id==='p3'?(mode==='frank'?26:mode==='survives'||mode==='luck'?22:1):0;if(!['p1','p2','p3'].includes(p.id))p.status='eliminated';}
  s.players[0]!.locationId='miyama_town';s.players[2]!.locationId='miyama_town';return g;
 }
-function phase(g:Session,step:Parameters<typeof advanceAbilityPhase>[1],actor:string){advanceAbilityPhase(g.state,step,10);g.state.round.prioritySeat=g.state.players.find(p=>p.id===actor)!.seat;}
-function action(g:Session,actor:string){phase(g,'action',actor);initializeActionTurns(g.state);g.state.round.prioritySeat=g.state.players.find(p=>p.id===actor)!.seat;const skip=getLegalActions(g.state,actor).find(a=>a.type==='skip_normal_move');if(skip)dispatch(g,actor,skip);}
+function phase(g:Session,step:Parameters<typeof advanceAbilityPhase>[1],actor:string,round=10){advanceAbilityPhase(g.state,step,round);g.state.round.prioritySeat=g.state.players.find(p=>p.id===actor)!.seat;}
+function action(g:Session,actor:string,round=10){phase(g,'action',actor,round);initializeActionTurns(g.state);g.state.round.prioritySeat=g.state.players.find(p=>p.id===actor)!.seat;const skip=getLegalActions(g.state,actor).find(a=>a.type==='skip_normal_move');if(skip)dispatch(g,actor,skip);}
 function stage(g:Session,actor:string,source:string){dispatch(g,actor,{type:'stage_attack_card',cardInstanceId:source});if(!getLegalActions(g.state,actor).some(a=>a.type==='confirm_staged_attack')){const second=getLegalActions(g.state,actor).find(a=>a.type==='stage_attack_card'&&a.faceDown&&a.cardInstanceId!==source);expect(second).toBeDefined();dispatch(g,actor,second!);}dispatch(g,actor,{type:'confirm_staged_attack'});}
 const grow=(g:Session)=>g.state.abilityRuntime!.cardState[n1]?.permanentPowerBonus??0;
-function resolveAndAdvance(g:Session){const native=g as unknown as {resolveBattlePhase():void;finalizeStandardRoundEnd():void;startNextRound():boolean;finishBattleRound():void};native.resolveBattlePhase();
- for(let n=0;n<40&&g.state.round.roundNumber===10;n++){
+function resolveAndAdvance(g:Session,round=10){const native=g as unknown as {resolveBattlePhase():void;finalizeStandardRoundEnd():void;startNextRound():boolean;finishBattleRound():void};native.resolveBattlePhase();
+ for(let n=0;n<40&&g.state.round.roundNumber===round;n++){
   const s=g.state,r=s.abilityRuntime!;
   if(r.pendingDecision){const d=r.pendingDecision;dispatch(g,d.controllerId,{type:'choose_target',decisionId:d.id,selectedIds:d.candidates.slice(0,d.min)});}
   else if(r.responseWindows.length){const w=r.responseWindows[0]!;dispatch(g,w.controllerId,{type:'decline_this_window',windowId:w.id});}
   else if(s.round.activePhase==='round_end'){native.finalizeStandardRoundEnd();break;}
   else{native.resolveBattlePhase();if(s.round.activePhase==='cleanup')native.finishBattleRound();else g.advanceToNextDecision();}
  }
- return ()=>{expect(native.startNextRound()).toBe(true);expect(g.state.round.roundNumber).toBe(11);};
+ return ()=>{expect(native.startNextRound()).toBe(true);expect(g.state.round.roundNumber).toBe(round+1);};
 }
 it.each(['eliminated','survives','avalon','luck'] as const)('Karna round-ten real victory resolves only live next-round recipients (%s)',mode=>{
  let g=create(mode),s=g.state;
@@ -56,15 +56,16 @@ it.each(['eliminated','survives','avalon','luck'] as const)('Karna round-ten rea
  const skipped=s.abilityRuntime!.events.filter(e=>e.type==='karna_next_round_defeat_skipped'&&e.roundNumber===11);
  expect(assigned).toHaveLength(mode==='eliminated'?0:1);expect(skipped).toHaveLength(mode==='eliminated'?1:0);
  const before=s.abilityRuntime!.events.length;settleRoundStartPlayerDefeats(s);expect(s.abilityRuntime!.events).toHaveLength(before);
- if(mode!=='eliminated'){const forged=structuredClone(s);const e=forged.abilityRuntime!.events.find(e=>e.type==='karna_next_round_defeat_assigned')!;e.type='karna_next_round_defeat_skipped';e.details={dueRound:'11',reason:'target_eliminated'};expect(validEffectDefeatState(forged)).toBe(false);}
+ if(mode!=='eliminated'){const forged=structuredClone(s);const e=forged.abilityRuntime!.events.find(e=>e.type==='karna_next_round_defeat_assigned')!;e.type='karna_next_round_defeat_skipped';e.details={dueRound:'11',reason:'target_eliminated',eliminationEventId:'any-player-eliminated:10:p3'};expect(validEffectDefeatState(forged)).toBe(false);}
  if(mode==='eliminated'){
-  expect(skipped[0]?.details).toEqual({dueRound:'11',reason:'target_eliminated'});
+  expect(skipped[0]?.details).toEqual({dueRound:'11',reason:'target_eliminated',eliminationEventId:'any-player-eliminated:10:p3'});
   const forged=structuredClone(s);const e=forged.abilityRuntime!.events.find(e=>e.type==='karna_next_round_defeat_skipped')!;e.details!.reason='forged';expect(validEffectDefeatState(forged)).toBe(false);
+  const noProof=structuredClone(s);noProof.abilityRuntime!.processedEvents=noProof.abilityRuntime!.processedEvents.filter(k=>k!=='any-player-eliminated:10:p3');expect(validEffectDefeatState(noProof)).toBe(false);
   const duplicate=structuredClone(s);duplicate.abilityRuntime!.events.push({...skipped[0]!,type:'karna_next_round_defeat_assigned',details:{dueRound:'11'}});expect(validEffectDefeatState(duplicate)).toBe(false);
   // Exact legacy released receipt shape remains restorable but cannot make an eliminated player effectively defeated again.
   const legacy=s.abilityRuntime!.events.find(e=>e===skipped[0])!;legacy.type='karna_next_round_defeat_assigned';legacy.details={dueRound:'11'};
   expect(validEffectDefeatState(s)).toBe(true);const old=restoreMatchSession(g.serializeSession(),auth);expect(hasEffectDefeat(old.state,'p3')).toBe(false);expect(grow(old)).toBe(1);
-  legacy.type='karna_next_round_defeat_skipped';legacy.details={dueRound:'11',reason:'target_eliminated'};
+  legacy.type='karna_next_round_defeat_skipped';legacy.details={dueRound:'11',reason:'target_eliminated',eliminationEventId:'any-player-eliminated:10:p3'};
  }
  if(luckId)expect(hasActiveRuleModifier(s,'p3','immune_to_defeat','add',{requireActivation:true})).toBe(false); // prior-round Luck expires; it cannot erase the established next-round obligation.
  g=restoreMatchSession(g.serializeSession(),auth);expect(hasEffectDefeat(g.state,'p3')).toBe(mode!=='eliminated');expect(grow(g)).toBe(1);
@@ -73,6 +74,26 @@ it('Frank legally played self-obligation ends without assigning defeated to an a
  let g=create('frank'),s=g.state;action(g,'p1');stage(g,'p1','p1-servant.frank.skill.sc-frank-3');action(g,'p2');stage(g,'p2',n1);phase(g,'battle','p1');
  const start=resolveAndAdvance(g);expect(s.abilityRuntime!.roundStartDefeatObligations).toEqual([expect.objectContaining({controllerId:'p1',originRound:10,dueRound:11})]);expect(s.players[0]!.status).toBe('eliminated');expect(grow(g)).toBe(1);
  start();s=g.state;expect(hasEffectDefeat(s,'p1')).toBe(false);expect(grow(g)).toBe(1);expect(s.abilityRuntime!.events.filter(e=>e.type==='round_start_player_defeat_assigned'&&e.roundNumber===11)).toHaveLength(0);
- expect(s.abilityRuntime!.events.filter(e=>e.type==='round_start_player_defeat_skipped'&&e.roundNumber===11)).toEqual([expect.objectContaining({playerId:'p1',details:{dueRound:'11',reason:'target_eliminated'}})]);
+ expect(s.abilityRuntime!.events.filter(e=>e.type==='round_start_player_defeat_skipped'&&e.roundNumber===11)).toEqual([expect.objectContaining({playerId:'p1',details:{dueRound:'11',reason:'target_eliminated',eliminationEventId:'any-player-eliminated:10:p1'}})]);
  g=restoreMatchSession(g.serializeSession(),auth);expect(hasEffectDefeat(g.state,'p1')).toBe(false);expect(grow(g)).toBe(1);
+},20000);
+
+it('a real due-round assignment cannot be rewritten as an earlier elimination skip after a later cutoff',()=>{
+ let g=create('eliminated'),s=g.state;
+ phase(g,'advance','p1',9);dispatch(g,'p1',{type:'activate_ability',cardInstanceId:k2,abilityId:'sc-karna-2.shed-armor'});
+ action(g,'p1',9);stage(g,'p1',k3);action(g,'p2',9);stage(g,'p2',n1);
+ phase(g,'battle','p1',9);dispatch(g,'p1',{type:'activate_ability',cardInstanceId:k3,abilityId:'sc-karna-3.vasavi-shakti'});
+ resolveAndAdvance(g,9)();s=g.state;expect(s.players[2]!.status).toBe('active');expect(hasEffectDefeat(s,'p3')).toBe(true);
+ expect(s.abilityRuntime!.events.filter(e=>e.type==='karna_next_round_defeat_assigned'&&e.roundNumber===10)).toHaveLength(1);
+ expect(s.abilityRuntime!.processedEvents).not.toContain('any-player-eliminated:9:p3');
+ finishOpening(g);s=g.state;
+ for(let n=0;n<20&&(s.abilityRuntime!.pendingDecision||s.abilityRuntime!.responseWindows.length);n++){const r=s.abilityRuntime!,d=r.pendingDecision;if(d)dispatch(g,d.controllerId,{type:'choose_target',decisionId:d.id,selectedIds:d.candidates.slice(0,d.min)});else{const w=r.responseWindows[0]!;dispatch(g,w.controllerId,{type:'decline_this_window',windowId:w.id});}}
+ for(const p of s.players)p.locationId='magic_workshop';phase(g,'battle','p1',10);
+ resolveAndAdvance(g,10)();s=g.state;expect(s.players[2]!.status).toBe('eliminated');
+ expect(s.abilityRuntime!.processedEvents).toContain('any-player-eliminated:10:p3');
+ expect(validEffectDefeatState(s)).toBe(true);g=restoreMatchSession(g.serializeSession(),auth);
+ const forged=structuredClone(g.state);const old=forged.abilityRuntime!.events.find(e=>e.type==='karna_next_round_defeat_assigned'&&e.roundNumber===10)!;
+ old.type='karna_next_round_defeat_skipped';old.details={dueRound:'10',reason:'target_eliminated',eliminationEventId:'any-player-eliminated:9:p3'};
+ expect(validEffectDefeatState(forged)).toBe(false);
+ old.details.eliminationEventId='any-player-eliminated:10:p3';expect(validEffectDefeatState(forged)).toBe(false);
 },20000);
