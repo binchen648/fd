@@ -9,6 +9,11 @@ import {ARTOIRA_BASIC_EFFECT,ARTOIRA_CLIMAX_EFFECT,isArtoiraRevisedCandidate,isA
 import { SHUTEN_DECK_EFFECT, isShutenDeckFraction } from './shuten-deck-fraction-contract';
 export { SHUTEN_DECK_EFFECT, SHUTEN_SOURCE, isShutenDeckFraction } from './shuten-deck-fraction-contract';
 import { TWELVE_LABORS_EFFECT, isTwelveLaborsCandidate, isTwelveLaborsAbility } from './twelve-labors';
+import {
+  ARJUNA_BLESSED_HERO_EFFECT,
+  ARJUNA_JUDGMENT_EFFECT,
+  ARJUNA_PROPHECY_EFFECT,
+} from './arjuna-abilities';
 import {acceptsRocheAscension,containsRocheAscensionNode,ROCHE_ASCENSION_EFFECT} from './roche-ascension-contract';
 import { EMIYA_RHO_AIAS_ABILITY, EMIYA_RHO_AIAS_MODIFIER_ID, EMIYA_UBW_BUILD_EFFECT, isExactEmiyaRhoAiasRoute } from './emiya-ubw';
 import { EVENT_POOL_LOSS_EFFECT, containsEventPoolLossNode, isEventPoolLossAbility } from './event-pool-loss-contract';
@@ -1091,6 +1096,7 @@ OPPONENT_CARD_ZONE_PROTECTION,
   'opponents_random_discard',
   'choice',
   'create_status', 'has_player_status', 'apply_player_status', 'controller_won_terminal_battle', 'terrain_multiplier', 'controller_seat_in_first_half', EMIYA_UBW_BUILD_EFFECT,
+  ARJUNA_BLESSED_HERO_EFFECT, ARJUNA_PROPHECY_EFFECT, ARJUNA_JUDGMENT_EFFECT,
   ASHWATTHAMA_CURSE_EFFECT, ASHWATTHAMA_ANGER_EFFECT, ASHWATTHAMA_TIME_EFFECT, ASHWATTHAMA_DUST_EFFECT,
   'controller_at_battlefield', 'controller_engaged_in_battle', 'engaged_opponent_has_higher_victory_points', ARM_BATTLE_CO_VICTORY, EVENT_CHALLENGE, CONTROLLER_CHALLENGED_EVENT_HERE, CAPTURE_NEXT_ACTION_SKILL, 'increase_this_card_mana_cost', SABER_ARM_WIN, SABER_DECLARE_WIN, ROBIN_BOW_EFFECT, ARTHUR_GROWTH, NERO_ORDER, ENKIDU_CHAINS_EFFECT, BOUDICA_OATH_ARM,  MORDRED_HELM_EFFECT, MORDRED_REFUND_EFFECT, SHUTEN_DECK_EFFECT, SHUTEN_DELIRIUM, SHUTEN_PLACE, SHUTEN_RETURN, SHUTEN_PAYOUT, 'settle_cu_participant_vp', 'schedule_deployment_on_battle_win', 'replace_location_event_from_deck',
   KIREI_EXECUTOR_CONDITION, KIREI_SUPERVISOR_CONDITION, KIREI_RECON_EFFECT, KIREI_BASIC_MARKER, KIREI_ASCENSION_SUPERVISOR, KIREI_ASCENSION_EXECUTOR, KIREI_ASCENSION_DEFEAT_EFFECT,

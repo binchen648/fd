@@ -125,7 +125,8 @@
     "data/authoring/servants/servant.gareth.json",
     "data/authoring/servants/servant.parvati.json",
     "data/authoring/servants/servant.ashwatthama.playtest.json",
-    "data/authoring/servants/servant.lionking.json"
+    "data/authoring/servants/servant.lionking.json",
+    "data/authoring/servants/servant.arjuna.playtest.json"
   ],
   "authoringMasterFiles": [
     "data/authoring/masters/master.kayneth.json",

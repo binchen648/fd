@@ -380,6 +380,34 @@ import { applyOuterGodLifeUse, isOuterGodLifeAbilityCandidate, isOuterGodLifeAbi
 import { classifyAcceptedSkillUseForbidModifier, definitionHasStructuralTrueNameRelease, isAcceptedStaticWhileActiveSkillUseForbidAbility } from './skill-use-forbid';
 import { isBoudicaOpponentCloseForbidden, isCardCloseForbidden } from './card-close-forbid';
 import {
+  ARJUNA_BLESSED_HERO_ABILITY,
+  ARJUNA_BLESSED_HERO_EFFECT,
+  ARJUNA_BLESSED_HERO_PLAY_TARGET,
+  ARJUNA_BLESSED_HERO_TARGET,
+  ARJUNA_JUDGMENT_ABILITY,
+  ARJUNA_JUDGMENT_DEFEAT_EVENT,
+  ARJUNA_JUDGMENT_EFFECT,
+  ARJUNA_PROPHECY_ABILITY,
+  ARJUNA_PROPHECY_DEFEAT_EVENT,
+  ARJUNA_PROPHECY_DISCARD_TARGET,
+  ARJUNA_PROPHECY_EFFECT,
+  ARJUNA_PROPHECY_WINDOW,
+  arjunaBasicCardCandidates,
+  arjunaHandPrintedPowerSum,
+  arjunaJudgmentEligibleTargets,
+  arjunaProphecyArmedKey,
+  arjunaProphecyWindowId,
+  buildArjunaBlessedHeroPlayDecision,
+  buildArjunaProphecyDiscardDecision,
+  arjunaArmedSources,
+  isNativeArjunaS1Source,
+  isNativeArjunaS2Source,
+  isNativeArjunaS3Source,
+  validArjunaBlessedHeroPlayDecision,
+  validArjunaProphecyDiscardDecision,
+  validArjunaProphecyWindow,
+} from './arjuna-abilities';
+import {
   EMIYA_RHO_AIAS_ABILITY, EMIYA_RHO_AIAS_MODIFIER_ID, EMIYA_UBW_BUILD_ABILITY,
   EMIYA_UBW_BUILD_EFFECT, EMIYA_UBW_HAND_TARGET, EMIYA_UBW_RESIDUAL_ABILITY,
   emiyaUbwActiveSource, emiyaUbwBuildCandidates, hasActiveEmiyaUbw, isEmiyaUbwBuildPending,
@@ -5120,6 +5148,14 @@ function frankBasicCloseOptions(s: GameState, ctx: EffectContext, a: AuthoringAb
 function candidates(s: GameState, ctx: EffectContext, target: RuleNode): string[] {
   if(ctx.abilityId===RYOUGI_GRANTED_DISCARD&&target.id===RYOUGI_DISCARD_PLAYER)return ryougiBottomDiscardCandidates(s,ctx);
   if (ctx.abilityId===CUTTING_ABILITY && target.id==='selected_attack') return cuttingCandidates(s,ctx);
+  if (ctx.abilityId === ARJUNA_BLESSED_HERO_ABILITY && target.id === ARJUNA_BLESSED_HERO_TARGET) {
+    if (!isNativeArjunaS1Source(s, ctx.sourceCardId, ctx.controllerId, ctx.abilityId)) return [];
+    return arjunaBasicCardCandidates(s, ctx.controllerId);
+  }
+  if (ctx.abilityId === ARJUNA_PROPHECY_ABILITY && target.id === ARJUNA_PROPHECY_DISCARD_TARGET) {
+    if (!isNativeArjunaS2Source(s, ctx.sourceCardId, ctx.controllerId, ctx.abilityId)) return [];
+    return s.cards.filter(c => c.ownerPlayerId === ctx.controllerId && c.zone === 'hand').map(c => c.instanceId);
+  }
   if (ctx.abilityId === EMIYA_UBW_BUILD_ABILITY && target.id === EMIYA_UBW_HAND_TARGET) {
     if (!isNativeEmiyaUbwSource(s, ctx.sourceCardId, ctx.controllerId, ctx.abilityId)) return [];
     return emiyaUbwBuildCandidates(s, ctx.controllerId, ctx.sourceCardId);
@@ -7197,6 +7233,28 @@ function activationContractFailure(s:GameState,sourceId:string,a:AuthoringAbilit
  }
  if (a.id === SASAKI_SILENCE_ABILITY && (!isSasakiSilenceAbility(a) || !sasakiSilenceSource(s, sourceId, ctx.controllerId))) {
    return {code:'invalid_source',message:'Declaring Sasaki silence requires the active face-up Second Blade'};
+ }
+ if (a.id === ARJUNA_BLESSED_HERO_ABILITY || a.effects.some(e => e.type === ARJUNA_BLESSED_HERO_EFFECT)) {
+   if (!isNativeArjunaS1Source(s, sourceId, ctx.controllerId, a.id)) {
+     return {code:'invalid_source',message:'Blessed Hero requires Arjuna native passive skill'};
+   }
+   if (arjunaBasicCardCandidates(s, ctx.controllerId).length === 0) {
+     return {code:'no_target',message:'No basic card available in deck or discard'};
+   }
+ }
+ if (a.id === ARJUNA_PROPHECY_ABILITY || a.effects.some(e => e.type === ARJUNA_PROPHECY_EFFECT)) {
+   if (!isNativeArjunaS2Source(s, sourceId, ctx.controllerId, a.id)) {
+     return {code:'invalid_source',message:'Prophecy Shot requires active native Agni Gandiva'};
+   }
+ }
+ if (a.id === ARJUNA_JUDGMENT_ABILITY || a.effects.some(e => e.type === ARJUNA_JUDGMENT_EFFECT)) {
+   if (!isNativeArjunaS3Source(s, sourceId, ctx.controllerId, a.id)) {
+     return {code:'invalid_source',message:'Judgment requires active native Pashupata'};
+   }
+   const bf = player(s, ctx.controllerId).locationId && groupLocation(s, player(s, ctx.controllerId).locationId!);
+   if (!bf || !isBattlefield(s, bf)) {
+     return {code:'invalid_state',message:'Judgment requires controller at a battlefield'};
+   }
  }
  if (a.id === ASHWATTHAMA_CURSE_ABILITY || a.id === ASHWATTHAMA_ANGER_ABILITY || a.effects.some(e => e.type === ASHWATTHAMA_CURSE_EFFECT || e.type === ASHWATTHAMA_ANGER_EFFECT)) {
    if (!isNativeAshwatthamaS1Source(s, sourceId, ctx.controllerId, a.id, (st, id) => Boolean(cardTextSuppressionSource(st, id)))) {
@@ -10656,6 +10714,13 @@ function collectLegalActions(s: GameState, playerId: string): LegalAction[] {
     ...(blueMagicWindowValid(s,window,true)?[{type:'resolve_response' as const,windowId:window.id,
       cardInstanceId:window.choices[0]!.cardInstanceId,abilityId:BLUE_MAGIC_REWARD}]:[]),
     {type:'decline_this_window',windowId:window.id},
+  ];
+  if (window?.opens === ARJUNA_PROPHECY_WINDOW) return window.controllerId !== playerId ? [] : [
+    ...(validArjunaProphecyWindow(s, window, true, id => hasEffectDefeat(s, id), unmodifiedPrintedAttackRank) &&
+        !isProtectedFromEffectContext(s, context(s, window.choices[0]!.cardInstanceId, ARJUNA_PROPHECY_ABILITY, window.event), window.event.playerId!)
+      ? [{ type: 'resolve_response' as const, windowId: window.id, cardInstanceId: window.choices[0]!.cardInstanceId, abilityId: ARJUNA_PROPHECY_ABILITY }]
+      : []),
+    { type: 'decline_this_window', windowId: window.id },
   ];
   if (!window && !r.hostRequests.length && sionMoonRestartPlan(s)) return [];
   if (window && isCarmillaBloodbathWindow(window)) {
@@ -16293,6 +16358,7 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
       const emiyaBookReplacement = ctx.abilityId===SHINJI_BOOK_ABILITY && servantId==='servant.emiya';
       const lionKingBookReplacement = ctx.abilityId===SHINJI_BOOK_ABILITY && servantId==='servant.lionking';
       const ashwatthamaBookReplacement = ctx.abilityId===SHINJI_BOOK_ABILITY && servantId==='servant.ashwatthama';
+      const arjunaBookReplacement = ctx.abilityId===SHINJI_BOOK_ABILITY && servantId==='servant.arjuna';
       const retiredFrankSkills = frankBookReplacement&&previousServantDefinitionId==='servant.frank' ?
         s.cards.filter(c=>c.ownerPlayerId===p.id&&!c.generatedBy&&
           c.instanceId===p.id+'-'+c.definitionId&&/^servant\.frank\.skill\.sc-frank-[123]$/.test(c.definitionId))
@@ -16376,7 +16442,7 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
         sourceCardId: ctx.sourceCardId,
         abilityId: ctx.abilityId,
         movedCount: drawnCount,
-        ...((frankBookReplacement||emiyaBookReplacement||lionKingBookReplacement||ashwatthamaBookReplacement)?{roundNumber:s.round.roundNumber,visibility:p.id,details:{
+        ...((frankBookReplacement||emiyaBookReplacement||lionKingBookReplacement||ashwatthamaBookReplacement||arjunaBookReplacement)?{roundNumber:s.round.roundNumber,visibility:p.id,details:{
           servantDefinitionId:servantId,previousServantDefinitionId,
           skillInstances:JSON.stringify(provisionedSkillIds.map((id,i)=>[id,skillCardIds[i]])),
           ...(retiredFrankSkills?{retiredFrankSkillInstances:JSON.stringify(retiredFrankSkills)}:{})
@@ -17340,6 +17406,94 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
       break;
     }
     case 'shuffle_deck': shuffle(s, p.id); break;
+    case ARJUNA_BLESSED_HERO_EFFECT: {
+      if (!isNativeArjunaS1Source(s, ctx.sourceCardId, p.id, ctx.abilityId)) {
+        reject('invalid_source', 'Blessed Hero requires Arjuna native passive skill');
+      }
+      const chosenId = (ctx.selections[ARJUNA_BLESSED_HERO_TARGET] ?? [])[0];
+      if (!chosenId || !arjunaBasicCardCandidates(s, p.id).includes(chosenId)) {
+        reject('illegal_target', 'Select one basic card from your deck or discard');
+      }
+      const picked = card(s, chosenId);
+      const fromDeck = picked.zone === 'deck';
+      moveCard(s, chosenId, 'hand');
+      if (fromDeck) shuffle(s, p.id);
+      const playCost = cardPlayManaCost(s, chosenId, undefined, false);
+      const totalExtraMana = 2 + playCost;
+      const canOfferPlay =
+        !hasEffectDefeat(s, p.id) &&
+        !faceUpCardPlayLimitReached(s, p.id, 1) &&
+        quoteOwnManaPayment(s, p.id, totalExtraMana) !== undefined;
+      if (canOfferPlay && !r.pendingDecision) {
+        r.pendingDecision = buildArjunaBlessedHeroPlayDecision(ctx, nextId(s, 'arjuna-blessed-hero-play'), chosenId);
+      }
+      break;
+    }
+    case ARJUNA_PROPHECY_EFFECT: {
+      if (!isNativeArjunaS2Source(s, ctx.sourceCardId, p.id, ctx.abilityId)) {
+        reject('invalid_source', 'Prophecy Shot requires active native Agni Gandiva');
+      }
+      const handCount = s.cards.filter(c => c.ownerPlayerId === p.id && c.zone === 'hand').length;
+      if (handCount === 0) {
+        r.abilityUsage[arjunaProphecyArmedKey(ctx.sourceCardId, p.id)] = s.round.roundNumber;
+      } else if (!r.pendingDecision) {
+        r.pendingDecision = buildArjunaProphecyDiscardDecision(s, ctx, nextId(s, 'arjuna-prophecy-discard'));
+      }
+      break;
+    }
+    case ARJUNA_JUDGMENT_EFFECT: {
+      if (!isNativeArjunaS3Source(s, ctx.sourceCardId, p.id, ctx.abilityId)) {
+        reject('invalid_source', 'Judgment requires active native Pashupata');
+      }
+      const battlefield = p.locationId && groupLocation(s, p.locationId);
+      if (!battlefield || !isBattlefield(s, battlefield)) {
+        reject('invalid_state', 'Judgment requires controller at a battlefield');
+      }
+      // Owner ruling A5 (2026-12-30): close all active 【幸运】 of ALL battle participants at Arjuna's battlefield (self + engaged opponents, respecting protection/close-forbid).
+      const participantIds = new Set(
+        s.players
+          .filter(pl =>
+            pl.status === 'active' &&
+            (pl.id === p.id || groupedAt(s, pl.locationId, battlefield) || groupedAt(s, alicePhantom(s, pl.id)?.location, battlefield)),
+          )
+          .map(pl => pl.id),
+      );
+      const activeLucks = s.cards.filter(
+        c =>
+          participantIds.has(c.controllerPlayerId) &&
+          (c.zone === 'attack_area' || c.zone === 'field') &&
+          active(s, c.instanceId) &&
+          matchesLuckName(s, c.instanceId, c.definitionId) &&
+          !isCardCloseForbidden(s, c.instanceId, p.id) &&
+          (c.controllerPlayerId === p.id ||
+            (!isProtectedFromEffectContext(s, ctx, c.controllerPlayerId) &&
+              !protectedOpponentCard(s, c, p.id) &&
+              !isBoudicaOpponentCloseForbidden(s, c.instanceId, p.id))),
+      );
+      for (const luckCard of activeLucks) {
+        closeOwnAttack(s, luckCard.controllerPlayerId, luckCard.instanceId, false, ctx.abilityId);
+      }
+      const targets = arjunaJudgmentEligibleTargets(
+        s,
+        p.id,
+        ctx.sourceCardId,
+        battlefield,
+        targetId => isProtectedFromEffectContext(s, ctx, targetId),
+        cardId => getEffectiveCardAttributes(s, cardId),
+      );
+      if (targets.length > 0) {
+        r.events.push({
+          type: ARJUNA_JUDGMENT_DEFEAT_EVENT,
+          playerId: p.id,
+          sourceCardId: ctx.sourceCardId,
+          abilityId: ctx.abilityId,
+          battlefieldId: battlefield,
+          details: { round: String(s.round.roundNumber), targetIds: JSON.stringify(targets) },
+        });
+        recordDirectEffectDefeat(s, ctx, battlefield, targets);
+      }
+      break;
+    }
     case ASHWATTHAMA_CURSE_EFFECT: {
       if (!isNativeAshwatthamaS1Source(s, ctx.sourceCardId, p.id, ctx.abilityId, (st, id) => Boolean(cardTextSuppressionSource(st, id)))) {
         reject('invalid_source', 'Krishna Curse requires active native Ashwatthama S1');
@@ -18523,6 +18677,8 @@ export function isDeferredAbilityRuntimeProvenanceValidForRestore(s: GameState):
     if (!isRoundSkillProfileRuntimeProvenanceValidForRestore(s)) return false;
     const r = runtime(s);
     if(r.responseWindows.some(w=>w.opens===BLUE_MAGIC_REWARD&&!blueMagicWindowValid(s,w,false))) return false;
+    if (r.responseWindows.some(w => w.opens === ARJUNA_PROPHECY_WINDOW && !validArjunaProphecyWindow(s, w, false, undefined, unmodifiedPrintedAttackRank))) return false;
+    if (!validArjunaDeferredProphecyEvents(s)) return false;
     if(r.responseWindows.some(w=>w.opens===WHITEOUT_RESPONSE&&!whiteoutWindowSource(s,w))) return false;
     if(r.responseWindows.some(w=>(w.opens===CORE_RETAIN||w.opens===LAST_REWARD||w.opens===ANGEL_GRANT)&&!eventWinnerWindowValid(s,w)))return false;
     if (!validFouTuningForRestore(s) || !validFouRescueHistory(s)) return false;
@@ -19412,6 +19568,8 @@ export function isCanonicalGenericPendingDecisionForRestore(s: GameState, decisi
   if(decision.context.abilityId===SKADI_HURRICANE) return validSkadiHurricaneDecision(s,decision);
   if (decision.target.id===HIJIKATA_LAW_ORDER) return validHijikataLawOrder(s,decision);
   if(decision.target.id==='zouken-siphon-loser') return exactRestoreValue(decision,zoukenSiphonDecision(s,decision.context,decision.id));
+  if (decision.target.id === ARJUNA_BLESSED_HERO_PLAY_TARGET) return validArjunaBlessedHeroPlayDecision(s, decision);
+  if (decision.target.id === ARJUNA_PROPHECY_DISCARD_TARGET) return validArjunaProphecyDiscardDecision(s, decision);
     if (decision.context.abilityId===CARMILLA_TORTURE) return validCarmillaTortureDecision(s,decision);
   if (decision.context.abilityId === ALBION_STARFALL_ABILITY) return validStarfallDecision(s, decision);
   if (decision.interaction?.kind === 'wither_pain_stake_v1') return isWitherPainStakePendingDecisionLiveValid(s, decision);
@@ -26326,6 +26484,95 @@ function settleBazettCounter(s: GameState, event: AbilityEvent): void {
   }
 }
 
+function enqueueArjunaProphecyWindows(s: GameState, event: AbilityEvent): void {
+  const r = runtime(s);
+  if (r.preventEffects) return;
+  if (!liveBazettPlayedAttack(s, event)) return;
+  const played = s.cards.find(c => c.instanceId === event.sourceCardId);
+  if (!played) return;
+  const target = player(s, event.playerId!);
+  if (target.status !== 'active' || hasEffectDefeat(s, target.id)) return;
+  const printedPower = unmodifiedPrintedAttackRank(s, played);
+  if (printedPower === undefined) {
+    // Variable X printed power is not yet determined (e.g. awaiting on-play pending decision): defer until X settles.
+    const anyArmed = s.players.some(
+      owner => owner.id !== target.id && owner.status === 'active' && arjunaArmedSources(s, owner.id).length>0,
+    );
+    if (anyArmed && r.pendingDecision) {
+      const deferred = (modeState(s).arjunaDeferredProphecyEvents ??= []) as AbilityEvent[];
+      if (!deferred.some(ev => ev.id === event.id)) deferred.push(structuredClone(event));
+    }
+    return;
+  }
+  for (const owner of s.players) {
+    if (owner.id === target.id || owner.status !== 'active') continue;
+    for (const src of arjunaArmedSources(s, owner.id)) {
+      const hand = arjunaHandPrintedPowerSum(s, owner.id, unmodifiedPrintedAttackRank);
+      if (hand.count < 1 || hand.sum !== printedPower) continue;
+      const ctx = context(s, src.instanceId, ARJUNA_PROPHECY_ABILITY, event);
+      if (isProtectedFromEffectContext(s, ctx, target.id)) continue;
+      const winId = arjunaProphecyWindowId(src.instanceId, event.id);
+      if (r.responseWindows.some(w => w.id === winId)) continue;
+      r.responseWindows.push({
+        id: winId,
+        opens: ARJUNA_PROPHECY_WINDOW,
+        kind: 'response',
+        controllerId: owner.id,
+        choices: [{ cardInstanceId: src.instanceId, abilityId: ARJUNA_PROPHECY_ABILITY, controllerId: owner.id }],
+        event: structuredClone(event),
+        passBehavior: 'decline_this_window',
+        order: 'turn_order',
+      });
+    }
+  }
+}
+
+function validArjunaDeferredProphecyEvents(s: GameState): boolean {
+  const deferred = (s as unknown as { modeState?: Record<string, unknown> }).modeState?.arjunaDeferredProphecyEvents;
+  if (deferred === undefined) return true;
+  if (!Array.isArray(deferred)) return false;
+  if (deferred.length === 0) return true;
+  const r = runtime(s);
+  if (r.preventEffects || !r.pendingDecision || s.round.activePhase !== 'action') return false;
+  const seen = new Set<string>();
+  for (const item of deferred) {
+    if (!item || typeof item !== 'object') return false;
+    const ev = item as AbilityEvent;
+    if (ev.type !== 'on_card_played' || typeof ev.id !== 'string' || !ev.id || typeof ev.playerId !== 'string' || typeof ev.sourceCardId !== 'string') {
+      return false;
+    }
+    if (seen.has(ev.id)) return false;
+    seen.add(ev.id);
+    if (!doHasProcessedEvent(r.processedEvents, ev.id)) return false;
+    if (!liveBazettPlayedAttack(s, ev)) return false;
+    const played = s.cards.find(c => c.instanceId === ev.sourceCardId);
+    if (!played || unmodifiedPrintedAttackRank(s, played) !== undefined) return false;
+    if (r.pendingDecision.context.sourceCardId !== ev.sourceCardId && r.pendingDecision.controllerId !== ev.playerId) return false;
+    const hasArmedOpponent = s.players.some(
+      owner => owner.id !== ev.playerId && owner.status === 'active' && arjunaArmedSources(s, owner.id).length>0,
+    );
+    if (!hasArmedOpponent) return false;
+  }
+  return true;
+}
+
+function drainArjunaDeferredProphecy(s: GameState): void {
+  const r = runtime(s);
+  const mode = modeState(s);
+  const q = mode.arjunaDeferredProphecyEvents as AbilityEvent[] | undefined;
+  if (!q?.length || r.pendingDecision) return;
+  const remaining: AbilityEvent[] = [];
+  for (const ev of q) {
+    enqueueArjunaProphecyWindows(s, ev);
+    const played = ev.sourceCardId ? s.cards.find(c => c.instanceId === ev.sourceCardId) : undefined;
+    if (played && unmodifiedPrintedAttackRank(s, played) === undefined && r.pendingDecision) {
+      remaining.push(ev);
+    }
+  }
+  if (remaining.length) mode.arjunaDeferredProphecyEvents = remaining;
+  else delete mode.arjunaDeferredProphecyEvents;
+}
+
 function processEvent(s: GameState, event: AbilityEvent, openingUpkeep?: OpeningUpkeepBoundary, serial?: {rootId:string; frame:number}): void {
   if(event.type==='after_controller_enters_location'||event.type==='on_any_player_defeated_or_eliminated')pruneRomulusDisarm(s);
   settleBoundOpponentBattleOutcome(s, event);
@@ -26363,6 +26610,7 @@ function processEvent(s: GameState, event: AbilityEvent, openingUpkeep?: Opening
   }
   if(s.players.some(p=>p.masterCardId==='master.kirei'&&p.status==='active'))
     recordKireiClassIntel(s,event.id,id=>currentEffectiveServantClass(s,id),id=>!cardTextSuppressionSource(s,id));
+  if (event.type === 'on_card_played') enqueueArjunaProphecyWindows(s, event);
   if(serial) return;
   if(initializeFounderSeals) for(const owner of s.players) if(hasFounder(s,owner.id)) (owner as {commandSpells?:number}).commandSpells=0;
   closeEdisonBelowTwoMana(s);
@@ -30186,6 +30434,38 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
         processEvent(s,{id:nextId(s,'play'),type:'on_card_played',playerId,sourceCardId:chosen});
         break;
       }
+      if (d.target.id === ARJUNA_BLESSED_HERO_PLAY_TARGET) {
+        if (!validArjunaBlessedHeroPlayDecision(s, d) || selected.length !== 1 || !d.candidates.includes(selected[0]!)) {
+          reject('illegal_target', 'Select whether to pay 2 extra mana and play the card or keep it in hand');
+        }
+        const choice = selected[0]!;
+        const pickedCardId = typeof d.target.pickedCardId === 'string'
+          ? d.target.pickedCardId
+          : d.context.selections.arjunaPickedCard?.[0]!;
+        delete r.pendingDecision;
+        if (choice === `play:${pickedCardId}`) {
+          const playCost = cardPlayManaCost(s, pickedCardId, undefined, false);
+          if (quoteOwnManaPayment(s, playerId, 2 + playCost) === undefined) {
+            reject('insufficient_resource', 'Not enough mana to pay 2 extra mana plus card play cost');
+          }
+          payManaWithAmakusa(s, playerId, `arjuna-blessed-hero:${d.context.sourceCardId}`, 2);
+          playBatch(s, playerId, [{ type: 'play_card', cardInstanceId: pickedCardId, faceDown: false }], 'effect', false);
+        }
+        break;
+      }
+      if (d.target.id === ARJUNA_PROPHECY_DISCARD_TARGET) {
+        if (!validArjunaProphecyDiscardDecision(s, d) || selected.length > 3 || new Set(selected).size !== selected.length ||
+            !selected.every(cid => d.candidates.includes(cid))) {
+          reject('illegal_target', 'Select 0 to 3 distinct hand cards to discard for Prophecy Shot');
+        }
+        delete r.pendingDecision;
+        for (const cid of selected) {
+          moveCard(s, cid, 'discard');
+          card(s, cid).visibility = { scope: 'public' };
+        }
+        r.abilityUsage[arjunaProphecyArmedKey(d.context.sourceCardId, playerId)] = s.round.roundNumber;
+        break;
+      }
       if (d.target.id === ASHWATTHAMA_CURSE_TARGET) {
         const liveChoices = ashwatthamaCurseLiveCandidates(s, playerId);
         if (!validAshwatthamaCurseDecision(s, d, (st, id) => Boolean(cardTextSuppressionSource(st, id))) || selected.length !== 1 || !liveChoices.includes(selected[0]!)) {
@@ -31571,6 +31851,34 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
         grantMana(s,playerId,amount,{source:'event',sourceCardId:command.cardInstanceId});
         break;
       }
+      if (w.opens === ARJUNA_PROPHECY_WINDOW && command.abilityId === ARJUNA_PROPHECY_ABILITY) {
+        const ctx = context(s, command.cardInstanceId, ARJUNA_PROPHECY_ABILITY, w.event);
+        const targetPlayerId = w.event.playerId!;
+        const usedCardId = w.event.sourceCardId!;
+        if (!validArjunaProphecyWindow(s, w, true, id => hasEffectDefeat(s, id), unmodifiedPrintedAttackRank) || isProtectedFromEffectContext(s, ctx, targetPlayerId)) {
+          reject('illegal_response', 'Prophecy Shot trigger window is no longer valid');
+        }
+        const handCards = s.cards.filter(c => c.ownerPlayerId === playerId && c.zone === 'hand');
+        if (handCards.length < 1) reject('invalid_state', 'Prophecy Shot requires at least 1 hand card to discard');
+        r.responseWindows.shift();
+        delete r.abilityUsage[arjunaProphecyArmedKey(command.cardInstanceId, playerId)];
+        for (const hc of handCards) {
+          moveCard(s, hc.instanceId, 'discard');
+          hc.visibility = { scope: 'public' };
+        }
+        const opp = player(s, targetPlayerId);
+        const defeatLoc = (opp.locationId && groupLocation(s, opp.locationId)) ?? opp.locationId ?? 'miyama_town';
+        r.events.push({
+          type: ARJUNA_PROPHECY_DEFEAT_EVENT,
+          playerId,
+          sourceCardId: command.cardInstanceId,
+          abilityId: ARJUNA_PROPHECY_ABILITY,
+          battlefieldId: defeatLoc,
+          details: { round: String(s.round.roundNumber), targetId: targetPlayerId, usedCardId },
+        });
+        recordDirectEffectDefeat(s, ctx, defeatLoc, [targetPlayerId]);
+        break;
+      }
       const copyUse=captureCopyableSkillUse(s,playerId,command.cardInstanceId);
       if (command.abilityId === CARMILLA_BLOODBATH) {
         const battlefieldId=w.event.battlefieldId;
@@ -32709,6 +33017,7 @@ export function dispatchAbilityCommand(s: GameState, playerId: string, command: 
     drainAfterPlayBatches(copy);
     if (copy.round.roundNumber === 11 && phase(copy) === 'preparation') resumeIndiaJudgment(copy);
     drainTokiomiBurnRemoval(copy);
+    drainArjunaDeferredProphecy(copy);
     runtime(copy).revision++;
     Object.assign(s, copy);
     copyOpponentCloseToOneServerAuthority(copy, s);
