@@ -20035,10 +20035,18 @@ function resolveColdAgility(s:GameState,ctx:EffectContext,revealedId:string):Col
   if(failure)return blocked(failure);
   const wasAttack=cardPlayClassification(s,top.instanceId).playKind==='attack',choices:BabylonPlay[]=[{type:'play_card',cardInstanceId:top.instanceId}];
   const preview=cloneGameStateSharingPack(s);
+  // A top-card legality preview must see the same authorized, possibly suspended
+  // payment transaction as actual effect play. Never consume its live receipts in
+  // the preview. A payable shared cost is a prompt, not an unaffordable top card.
+  const txn=bitenPaymentTransactions.get(s), previewTxn=txn&&structuredClone(txn);
+  if(previewTxn)bitenPaymentTransactions.set(preview,previewTxn);
   try {playBatch(preview,actor,choices,'effect',false,false,['deck']);}
   catch(error){
-    if(error instanceof RuleRejection&&['insufficient_mana','insufficient_command_seals','play_requirement','append_only','play_forbidden','activation_only','face_up_card_play_limit_reached','attack_play_limit_reached','illegal_regular_batch','defeated_cannot_play','restricted_to_drawn_cards','sole_play_this_round_active','controller_off_board'].includes(error.code))return blocked(error.code);
-    throw error;
+    const consumedChoice=!!txn&&!!previewTxn&&(txn.cursor!==previewTxn.cursor||txn.effectPlay?.cursor!==previewTxn.effectPlay?.cursor||txn.mealFoods?.cursor!==previewTxn.mealFoods?.cursor);
+    if(error instanceof RuleRejection&&!consumedChoice&&['insufficient_mana','insufficient_command_seals','play_requirement','append_only','play_forbidden','activation_only','face_up_card_play_limit_reached','attack_play_limit_reached','illegal_regular_batch','defeated_cannot_play','restricted_to_drawn_cards','sole_play_this_round_active','controller_off_board'].includes(error.code))return blocked(error.code);
+    if(!txn||!isSharePaymentPrompt(error))throw error;
+    // Replay with the real transaction below so the outer dispatcher can suspend
+    // exactly once and verify its own receipts; never publish the preview state.
   }
   const before=runtime(s).sequence;
   playBatch(s,actor,choices,'effect',false,false,['deck']);
@@ -33709,7 +33717,11 @@ function paymentBaseDecision(s: GameState, continuation: ShareContinuation): voi
   } else delete r.pendingDecision;
 }
 
-function makeBitenPaymentDecision(s: GameState, actor: string, continuation: ShareContinuation, prompt: BitenPaymentPrompt|AmakusaManaPrompt|AkihaManaPrompt|AmakusaEntryPrompt|EffectPlayConversionPrompt|EffectMealFoodPrompt): PendingDecision {
+type SharePaymentPrompt = BitenPaymentPrompt|AmakusaManaPrompt|AkihaManaPrompt|AmakusaEntryPrompt|EffectPlayConversionPrompt|EffectMealFoodPrompt;
+function isSharePaymentPrompt(error:unknown):error is SharePaymentPrompt {
+  return error instanceof BitenPaymentPrompt||error instanceof AmakusaManaPrompt||error instanceof AkihaManaPrompt||error instanceof AmakusaEntryPrompt||error instanceof EffectPlayConversionPrompt||error instanceof EffectMealFoodPrompt;
+}
+function makeBitenPaymentDecision(s: GameState, actor: string, continuation: ShareContinuation, prompt: SharePaymentPrompt): PendingDecision {
   if(prompt instanceof EffectMealFoodPrompt){const ids=[...prompt.foods,EFFECT_PLAY_CANCEL];return {id:"meal-effect-payment-"+runtime(s).revision+"-"+(continuation.mealFoodChoices?.length??0),controllerId:actor,target:{id:EFFECT_MEAL_PAYMENT,type:"choice",cardInstanceId:prompt.cardId,count:{min:1,max:1},options:ids.map(id=>({id,label:isMealFood(id)?FOOD_LABELS[id]:"\u53d6\u6d88"}))},candidates:ids,min:1,max:1,context:context(s,prompt.cardId,EFFECT_MEAL_PAYMENT),remainingEffects:[],sharedAttackPayment:structuredClone(continuation)};}
   if(prompt instanceof EffectPlayConversionPrompt){
     const original=prompt.originalCost!==undefined?[EFFECT_PLAY_ORIGINAL]:[];
@@ -33787,8 +33799,7 @@ function validBitenPaymentDecision(s: GameState, d: PendingDecision): boolean {
     dispatch(copy,txn.actor,x.command);
     return false;
   } catch(error) {
-    if (!(error instanceof BitenPaymentPrompt) && !(error instanceof AmakusaManaPrompt) && !(error instanceof AkihaManaPrompt) &&
-        !(error instanceof AmakusaEntryPrompt) && !(error instanceof EffectPlayConversionPrompt) && !(error instanceof EffectMealFoodPrompt) || !completeShareTransaction(txn)) return false;
+    if (!isSharePaymentPrompt(error) || !completeShareTransaction(txn)) return false;
     return exactRestoreValue(d,makeBitenPaymentDecision(s,txn.actor,x,error));
   }
 }
@@ -33928,7 +33939,7 @@ export function dispatchAbilityCommand(s: GameState, playerId: string, command: 
       events: runtime(s).events.slice(before).filter(e => e.type!==KIREI_INTEL_RECEIPT && e.type!==COLD_RECEIPT && (!e.visibility || e.visibility === playerId)).map(({ visibility: _, ...e }) => e),
       calculations: runtime(s).calculations.slice(beforeCalculations).filter(c => c.controllerId === playerId).flatMap(c => c.lines) };
   } catch (error) {
-    if ((error instanceof BitenPaymentPrompt||error instanceof AmakusaManaPrompt||error instanceof AkihaManaPrompt||error instanceof AmakusaEntryPrompt||error instanceof EffectPlayConversionPrompt||error instanceof EffectMealFoodPrompt) && continuation && txn && completeShareTransaction(txn)) {
+    if (isSharePaymentPrompt(error) && continuation && txn && completeShareTransaction(txn)) {
       // The transaction copy may already include effect costs and reveals. Commit none of it while asking.
       const authoritative = runtime(s);
       authoritative.revision++;
