@@ -17228,6 +17228,12 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
       // The declared Vlad condition refers to the battle that was just
       // canceled, not to a later battle played under the same round number.
       if (ms.vladDeployments) ms.vladDeployments = vladDeployments(s).filter(row => row.round !== curRound || row.confirmed);
+      // Ishtar left the board for the canceled battle, not the new attempt of this round.
+      if (ishtarClaims(s)) {
+        const remaining=Object.fromEntries(Object.entries(ishtarClaims(s)!).filter(([,claim])=>claim.round!==curRound));
+        if(Object.keys(remaining).length)ms.ishtarClaims=remaining;
+        else delete ms.ishtarClaims;
+      }
       if (ms.actionTurns !== undefined) initializeActionTurns(s);
       ms.terrainAssignments = {};
       const firstActiveSeat = s.players.filter(pl => pl.status === 'active').map(pl => pl.seat).sort((x, y) => x - y)[0] ?? 1;
