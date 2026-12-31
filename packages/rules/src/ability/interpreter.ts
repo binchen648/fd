@@ -1,4 +1,4 @@
-import {MEAL_MASTER,MEAL_PROCUREMENT,MEAL_MENU,MEAL_GLUTTONY,MEAL_ASCENSION,MEAL_DISCARD,MEAL_PAYMENT,MEAL_FOODS,FOOD_LABELS,isMealFood,isMealAbility,isMealCandidate,mealSource,mealFoodPlay,mealProcurementOptions,collectMealFood,mealMenuChoices,spendMealFood,protectMealRecycle,settleOrdinaryMealRecycle,foodCount,mealProtection,validMealHistory,type MealFood} from "./shirou-meal";
+import {MEAL_MASTER,MEAL_PROCUREMENT,MEAL_MENU,MEAL_GLUTTONY,MEAL_ASCENSION,MEAL_DISCARD,MEAL_PAYMENT,MEAL_FOODS,FOOD_LABELS,isMealFood,isMealAbility,isMealCandidate,mealSource,mealFoodPlay,isMealAttack,mealProcurementOptions,collectMealFood,mealMenuChoices,spendMealFood,protectMealRecycle,settleOrdinaryMealRecycle,foodCount,mealProtection,validMealHistory,type MealFood} from "./shirou-meal";
 import {PARVATI_AROUND,normalizeParvatiAroundAttributes,recordParvatiAroundRecycle,validCurrentParvatiMovement,validParvatiAroundHistory} from './parvati-around';
 import {parvatiAtEliminationRisk} from './parvati-elimination';
 import {PARVATI_DRAW_SOURCE,PARVATI_DRAW,PARVATI_DRAW_EFFECT,PARVATI_DRAW_FINISH,beginParvatiDraw,pendingParvatiDrawnCard,finishParvatiDraw,validParvatiDrawParent,validParvatiDrawHistory,recordParvatiFormalDrawPlay} from './parvati-draw';
@@ -9111,7 +9111,7 @@ function validGarethLanceStagingForRestore(s: GameState, stagedByPlayer: Record<
     const usedDiscards = new Set<string>();
     const stagedCardIds = new Set(list.map(entry => entry.cardInstanceId));
     for (const entry of list) {
-      if(mealFoodPlay(s,entry.cardInstanceId)?(!isMealFood(entry.mealFoodPayment)||entry.faceDown||foodCount(s,playerId,entry.mealFoodPayment)<1):entry.mealFoodPayment!==undefined)return false;
+      if(isMealAttack(s,entry.cardInstanceId)?(!mealFoodPlay(s,entry.cardInstanceId)||!isMealFood(entry.mealFoodPayment)||isFaceDownPlayIntent(entry)||foodCount(s,playerId,entry.mealFoodPayment)<1):entry.mealFoodPayment!==undefined)return false;
       const lanceFaceUp = isGarethLance(s, entry.cardInstanceId) && !isFaceDownPlayIntent(entry);
       if (entry.garethLanceDiscardId !== undefined) {
         if (!lanceFaceUp || typeof entry.garethLanceDiscardId !== 'string' ||
@@ -9884,7 +9884,7 @@ function validRyoumaDiscard(s: GameState, d: PendingDecision): boolean {
     exactPlayerArray(d.candidates,live);
 }
 function playFailure(s: GameState, p: string, sourceId: string, faceDown = false, ignoreStagedAttackLimit = false, ignoreAttackLimit = false, ignoreTiming = false, allowRequiredAdditionalPlay = false, ignoreManaCost = false, advanceGroupException = false, sourceZones: readonly string[] = ['hand', 'skill'], ignoreRestrictedDrawLock = false, waiveEightManaGate = false, cremationMode?:PlayCardAction['cremationMode']): string | undefined {
-  if(mealFoodPlay(s,sourceId)&&(faceDown||!MEAL_FOODS.some(f=>foodCount(s,p,f)>0)))return 'play_requirement';
+  if(isMealAttack(s,sourceId)&&(!mealFoodPlay(s,sourceId)||faceDown||!MEAL_FOODS.some(f=>foodCount(s,p,f)>0)))return 'play_requirement';
   if(cremationMode!==undefined && (cremationMode!=='additional'||faceDown||ignoreTiming||!canChooseCielAdditionalCremation(s,p,sourceId)))return 'play_requirement';
   if (ishtarClaim(s,p)) return 'controller_off_board';
   if (amakusaOriginalLocked(s,sourceId,p)) return 'play_forbidden';
@@ -9967,7 +9967,7 @@ function playFailure(s: GameState, p: string, sourceId: string, faceDown = false
   return undefined;
 }
 function faceDownEffectPlayFailure(s: GameState, playerId: string, cardId: string): string | undefined {
-  if(mealFoodPlay(s,cardId))return "play_requirement";
+  if(isMealAttack(s,cardId))return "play_requirement";
   return playFailure(s, playerId, cardId, true, true, true, true);
 }
 /** Recheck the revealed physical instance and every ordinary play restriction using native play rules. */
@@ -32571,8 +32571,8 @@ function playBatch(s: GameState, playerId: string, choices: BabylonPlay[], quota
     ])]});
   }
   const mealPayments=new Map<string,MealFood>();
-  for(const c of choices){if(mealFoodPlay(s,c.cardInstanceId)){
-    if(c.faceDown)reject('play_requirement','Meal must be face up');
+  for(const c of choices){if(isMealAttack(s,c.cardInstanceId)){
+    if(!mealFoodPlay(s,c.cardInstanceId)||isFaceDownPlayIntent(c))reject('play_requirement','Meal must be face up');
     if(quota==='regular'){
       if(!isMealFood(c.mealFoodPayment)||foodCount(s,playerId,c.mealFoodPayment)<1||!(peekStagedAttacks(s)[playerId]??[]).includes(c))reject('play_requirement','Meal requires its chosen food payment');
       mealPayments.set(c.cardInstanceId,c.mealFoodPayment);

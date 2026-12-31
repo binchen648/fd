@@ -447,6 +447,11 @@ export const fdRealAssetManifest = {
     "event.waxing_moon_ritual.keian_ceremony": "/assets/fd/real/chm-used/events/waxing-moon-ritual/keian-ceremony.png"
   },
   "sources": {
+    "master.shirou-meal": {
+      "htmPath": "Fate_Domination-developer-edition#master.shirou-meal",
+      "copied": ["/assets/fd/real/chm-used/masters/master-shirou-meal/00.png", "/assets/fd/real/chm-used/masters/master-shirou-meal/01.png", "/assets/fd/real/chm-used/masters/master-shirou-meal/02.png", "/assets/fd/real/chm-used/masters/master-shirou-meal/03.png"],
+      "missing": []
+    },
     "master.artoira": {
       "htmPath": "owner-supplied-20261230-revised-collages",
       "copied": ["/assets/fd/real/chm-used/masters/master-artoira/00.png", "/assets/fd/real/chm-used/masters/master-artoira/01.png", "/assets/fd/real/chm-used/masters/master-artoira/02.png"],

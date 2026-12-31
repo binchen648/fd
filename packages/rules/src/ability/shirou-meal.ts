@@ -1,4 +1,5 @@
 import type { GameState } from '../schema/game';
+import {isAcceptedMasterAscensionUnlockAbility} from './master-ascension-unlock-capability';
 import type { AuthoringAbility, ExecutableCardDefinition } from './types';
 import { isActiveAbilitySource } from '../core/card-source-state';
 import { commitVictoryPoints } from '../core/victory-point-transaction';
@@ -20,15 +21,19 @@ function write(s:GameState,actor:string,k:string,n:number){
 }
 export function foodCount(s:GameState,actor:string,f:MealFood):number{return flags(s,actor)[key(f)]??0;}
 export function isMealFood(v:unknown):v is MealFood {return MEAL_FOODS.includes(v as MealFood);}
-export function mealSource(s:GameState,actor:string,abilityId:string){
+export function mealSource(s:GameState,actor:string,abilityId:string,requireActive=true){
  const x=mealDefinitionForAbility(abilityId);if(!x||!s.players.some(p=>p.id===actor&&p.status==='active'&&p.masterCardId===MEAL_MASTER))return;
  const def=s.abilityRuntime?.pack.cards[x] as ExecutableCardDefinition|undefined;
  if(def?.ownerId!==MEAL_MASTER||!def.abilities.some(a=>a.id===abilityId&&isMealAbility(a,x)))return;
- return s.cards.find(c=>c.definitionId===x&&c.ownerPlayerId===actor&&c.controllerPlayerId===actor&&(x.endsWith('.ascension')?c.instanceId==='master-ascension:'+actor+':'+x&&!!c.generatedBy:c.instanceId===actor+'-'+x&&!c.generatedBy)&&isActiveAbilitySource(s,c.instanceId));
+ return s.cards.find(c=>c.definitionId===x&&c.ownerPlayerId===actor&&c.controllerPlayerId===actor&&(x.endsWith('.ascension')?mealFoodPlay(s,c.instanceId):c.instanceId===actor+'-'+x&&!c.generatedBy)&&(!requireActive||isActiveAbilitySource(s,c.instanceId)));
 }
+export function isMealAttack(s:GameState,id:string):boolean{return s.cards.some(c=>c.instanceId===id&&c.definitionId===MEAL_MASTER+".skill.ascension");}
 export function mealFoodPlay(s:GameState,id:string):boolean{
  const c=s.cards.find(c=>c.instanceId===id),d=c&&s.abilityRuntime?.pack.cards[c.definitionId] as ExecutableCardDefinition|undefined;
- return c?.definitionId===MEAL_MASTER+'.skill.ascension'&&c.instanceId==='master-ascension:'+c.ownerPlayerId+':'+c.definitionId&&!!c.generatedBy&&s.players.some(p=>p.id===c.ownerPlayerId&&p.masterCardId===MEAL_MASTER)&&d?.ownerId===MEAL_MASTER&&d.abilities.some(a=>a.id===MEAL_ASCENSION&&isMealAbility(a,d.id));
+ if(c?.definitionId!==MEAL_MASTER+'.skill.ascension'||c.instanceId!=='master-ascension:'+c.ownerPlayerId+':'+c.definitionId||!c.generatedBy||!s.players.some(p=>p.id===c.ownerPlayerId&&p.masterCardId===MEAL_MASTER)||d?.ownerId!==MEAL_MASTER||!d.abilities.some(a=>a.id===MEAL_ASCENSION&&isMealAbility(a,d.id)))return false;
+ const r=s.abilityRuntime!,provider=s.cards.find(x=>x.instanceId===c.generatedBy&&x.ownerPlayerId===c.ownerPlayerId);
+ const receipts=r.events.filter(e=>e.type==='card_created'&&e.cardInstanceId===id);
+ return receipts.length===1&&receipts[0]!.sourceCardId===provider?.instanceId&&receipts[0]!.playerId===c.ownerPlayerId&&receipts[0]!.toZone==='skill'&&receipts[0]!.movedCount===1&&!!provider&&r.pack.cards[provider.definitionId]?.abilities.some(a=>a.id===receipts[0]!.abilityId&&isAcceptedMasterAscensionUnlockAbility(a))===true;
 }
 export function mealProcurementOptions(s:GameState,actor:string):MealFood[]{
  const loc=s.players.find(p=>p.id===actor)?.locationId;if(!loc||!terrainIndexes(s,actor,loc).length)return [];
@@ -58,9 +63,10 @@ export function spendMealFood(s:GameState,actor:string,fs:readonly MealFood[],so
 }
 export function protectMealRecycle(s:GameState,actor:string){write(s,actor,protectedKey,1);}
 export function settleOrdinaryMealRecycle(s:GameState,actor:string,moved:number){
- if(moved<=0)return;const source=mealSource(s,actor,MEAL_GLUTTONY);if(!source)return;
+ if(moved<=0)return;const source=mealSource(s,actor,MEAL_GLUTTONY,false);if(!source)return;
  const r=s.abilityRuntime!;
  if(flags(s,actor)[protectedKey]){write(s,actor,protectedKey,0);r.events.push({type:'shirou_meal_protected_shuffle',playerId:actor,sourceCardId:source.instanceId,abilityId:MEAL_GLUTTONY,movedCount:moved,roundNumber:s.round.roundNumber});return;}
+ if(!isActiveAbilitySource(s,source.instanceId))return;
  const p=s.players.find(p=>p.id===actor)!;
  commitVictoryPoints(s,{playerId:actor,after:p.vp-3,semantic:'ability',requestedDelta:-3,eventType:'victory_points_adjusted',sourceCardId:source.instanceId,abilityId:MEAL_GLUTTONY,roundNumber:s.round.roundNumber});
 }
@@ -69,6 +75,7 @@ export function mealProtection(s:GameState,actor:string):boolean{return flags(s,
 /** Recompute food, per-round claims and next-recycle protection from committed source receipts. */
 export function validMealHistory(s:GameState):boolean{
  const runtime=s.abilityRuntime;if(!runtime)return true;
+ if(s.cards.some(c=>c.definitionId===MEAL_MASTER+".skill.ascension"&&!mealFoodPlay(s,c.instanceId)))return false;
  const counts:Record<string,Partial<Record<MealFood,number>>>={},rounds:Record<string,Partial<Record<MealFood,number>>>={},protectedBy:Record<string,boolean>={};
  const labelToFood=(label:unknown)=>MEAL_FOODS.find(f=>FOOD_LABELS[f]===label);
  for(const e of runtime.events){

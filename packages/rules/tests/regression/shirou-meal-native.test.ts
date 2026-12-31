@@ -82,7 +82,7 @@ it('uses actual Shakespeare unlock, explicit staged food choice and normal mana,
  let g=setup(true);openAction(g,1,'situation.turning_point');
  const sh=g.state.cards.find(c=>c.ownerPlayerId==='p1'&&c.definitionId==='servant.shakespeare.skill.sc-shakespeare-2')!;
  dispatch(g,'p1',{type:'activate_ability',cardInstanceId:sh.instanceId,abilityId:'sc-shakespeare-2.role-reversal'});
- const asc=card(g,'ascension');expect(asc).toBeDefined();expect(asc.zone).toBe('skill');
+ const asc=card(g,'ascension');expect(asc).toBeDefined();expect(asc.zone).toBe('skill');const forged=structuredClone(g.state);forged.cards.find(c=>c.instanceId===asc.instanceId)!.generatedBy='fake';expect(validMealHistory(forged)).toBe(false);
  const stage={type:'stage_attack_card' as const,cardInstanceId:asc.instanceId};
  expect(g.dispatchPlayerAction('p1',stage).ok).toBe(false);
  g.state.currentSituationCardId='situation.furious';collect(g);g.state.currentSituationCardId='situation.calm_before_storm';collect(g);g.state.currentSituationCardId='situation.perfect_flow';collect(g);
@@ -126,4 +126,13 @@ it('real EMIYA Alter S2 explicit discard-pile shuffle does not consume the paid 
  choose(g,'p1',[attr==='\u654f\u6377'?'\u8fc5\u6377':attr]);choose(g,'p1',['p1']);
  expect(g.state.cards.find(c=>c.instanceId===selected.instanceId)?.zone).toBe('deck');expect(g.state.players[0]!.vp).toBe(5);
  expect(mealProtection(g.state,'p1')).toBe(true);expect(validMealHistory(g.state)).toBe(true);
+},15000);
+
+it('already-paid next-shuffle protection is consumed on the actual next ordinary recycle even if Gluttony is no longer active',()=>{
+ const g=setup();openAction(g,1,'situation.furious');collect(g);g.state.currentSituationCardId='situation.calm_before_storm';collect(g);g.state.currentSituationCardId='situation.perfect_flow';collect(g);menu(g,'meat,vegetable,fish');
+ // Bounded source-lifecycle boundary: the physical innate card remains identifiable but no longer active.
+ card(g,'s2').zone='removed_from_game';g.state.players[0]!.vp=5;g.state.round.activePhase='preparation';
+ for(const c of g.state.cards)if(c.ownerPlayerId==='p1'&&['hand','deck'].includes(c.zone))c.zone='discard';
+ (g as unknown as {drawToHandLimit:(s:Session['state'],p:string,limit:number)=>boolean}).drawToHandLimit(g.state,'p1',3);
+ expect(g.state.players[0]!.vp).toBe(5);expect(mealProtection(g.state,'p1')).toBe(false);expect(validMealHistory(g.state)).toBe(true);
 },15000);
