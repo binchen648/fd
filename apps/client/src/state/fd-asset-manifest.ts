@@ -7,6 +7,7 @@ export const fdRealAssetManifest = {
     "master.jinako": "/assets/fd/real/chm-used/masters/master-jinako/00.png",
     "master.shishigou": "/assets/fd/real/chm-used/masters/master-shishigou/00.png",
     "master.artoira": "/assets/fd/real/chm-used/masters/master-artoira/00.png",
+    "master.shirou-meal": "/assets/fd/real/chm-used/masters/master-shirou-meal/00.png",
     "master.tokiomi": "/assets/fd/real/chm-used/masters/master-tokiomi/00.png",
     "master.ryuunosuke": "/assets/fd/real/chm-used/masters/master-ryuunosuke/00.png",
     "master.u-olga-marie": "/assets/fd/real/alien-god/u-olga-marie.png",
@@ -307,6 +308,11 @@ export const fdRealAssetManifest = {
     "master.shishigou.command-spell": "/assets/fd/real/chm-used/masters/master-shishigou/03.png",
     "master.shishigou.skill.ascension": "/assets/fd/real/chm-used/masters/master-shishigou/04.png",
     "master.artoira.overview": "/assets/fd/real/chm-used/masters/master-artoira/00.png",
+    "master.shirou-meal.overview": "/assets/fd/real/chm-used/masters/master-shirou-meal/00.png",
+    "master.shirou-meal.skill.s1": "/assets/fd/real/chm-used/masters/master-shirou-meal/00.png",
+    "master.shirou-meal.command-spell": "/assets/fd/real/chm-used/masters/master-shirou-meal/01.png",
+    "master.shirou-meal.skill.s2": "/assets/fd/real/chm-used/masters/master-shirou-meal/02.png",
+    "master.shirou-meal.skill.ascension": "/assets/fd/real/chm-used/masters/master-shirou-meal/03.png",
     "master.artoira.skill.s1": "/assets/fd/real/chm-used/masters/master-artoira/00.png",
     "master.artoira.command-spell": "/assets/fd/real/chm-used/masters/master-artoira/01.png",
     "master.artoira.skill.ascension": "/assets/fd/real/chm-used/masters/master-artoira/02.png",
@@ -448,6 +454,11 @@ export const fdRealAssetManifest = {
     "event.waxing_moon_ritual.keian_ceremony": "/assets/fd/real/chm-used/events/waxing-moon-ritual/keian-ceremony.png"
   },
   "sources": {
+    "master.shirou-meal": {
+      "htmPath": "Fate_Domination-developer-edition#master.shirou-meal",
+      "copied": ["/assets/fd/real/chm-used/masters/master-shirou-meal/00.png", "/assets/fd/real/chm-used/masters/master-shirou-meal/01.png", "/assets/fd/real/chm-used/masters/master-shirou-meal/02.png", "/assets/fd/real/chm-used/masters/master-shirou-meal/03.png"],
+      "missing": []
+    },
     "master.shishigou": {
       "htmPath": "chm-extract/狮子劫界离.htm",
       "copied": ["/assets/fd/real/chm-used/masters/master-shishigou/00.png","/assets/fd/real/chm-used/masters/master-shishigou/01.png","/assets/fd/real/chm-used/masters/master-shishigou/02.png","/assets/fd/real/chm-used/masters/master-shishigou/03.png","/assets/fd/real/chm-used/masters/master-shishigou/04.png"],

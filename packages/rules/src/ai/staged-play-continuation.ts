@@ -8,6 +8,7 @@ const preStagePayment = {
   'sieg-balmung-payment': { count: 1, cancel: 'cancel' },
   'lionking-stallion-payment': { count: 1, cancel: 'cancel' },
   'gil-babylon-play': { count: 1, cancel: 'gil-babylon-cancel' },
+  'shirou-meal-food-payment': { count: 1, cancel: 'cancel' },
 } as const satisfies Record<string, { count: number; cancel?: string }>;
 type Payment = { count: number; cancel?: string };
 
