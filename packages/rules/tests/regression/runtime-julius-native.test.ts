@@ -1,47 +1,4 @@
-import { expect, it, vi } from 'vitest';
-
-// WIP only: compile an isolated candidate archive from the source overview.
-// No production pack admission or fabricated executable hash. Only the
-// overview condition is under test; the ascension and aging are not admitted.
-vi.mock('../../../../data/generated/fd-playtest-v1.content-library.json', async () => {
-  const { execFileSync } = await import('node:child_process');
-  const output = execFileSync(process.execPath, ['--import', 'tsx', '--input-type=module', '-e', `
-    import { compileLoadedPlaytestPack, loadPlaytestContentPack } from './packages/content/src/playtest-pack-loader.ts';
-    import { compileExecutableCardPack } from './packages/rules/src/ability/executable-card-pack.ts';
-    import { readFileSync } from 'node:fs';
-    const library=compileLoadedPlaytestPack(loadPlaytestContentPack('data/packs/fd-playtest-v1/pack.json',{workspaceRoot:process.cwd()})).library;
-    const master=JSON.parse(readFileSync('data/packs/fd-playtest-v1/masters/julius-harwey.json','utf8'));
-    master.id='master.julius'; // Canonical historical source owner; legacy raw path only.
-    const source=JSON.parse(readFileSync('data/packs/fd-playtest-v1/cards/masters/julius-harwey.json','utf8'))[0];
-    const cardId=master.id+'.skill.s1';
-    const clause=source.printedText.split('\\n')[0].split('\\r')[0];
-    // Passive marker is test-only until the typed production consumer is proven.
-    library.rules.archives.push({schemaVersion:'fd-card-authoring-v1',archiveType:'master_skill_card_archive',
-      id:master.id,name:master.name,class:'Master',publicInformation:{type:'master_package',initialMana:4},
-      cards:[{id:cardId,name:master.name,cardType:'master_skill',owner:{type:'master',id:master.id},
-        printedText:source.printedText,cardFace:{attributes:[]},playTiming:{mode:'ability_only'},playRequirements:[],
-        abilities:[{id:'julius.stealth',kind:'passive',printedClause:clause,activation:{trigger:'while_active'},effects:[{type:'julius_stealth_defer_advance'}],execution:{mode:'automatic',allowedOperations:[]}}],
-        verification:{implementationStatus:'complete'}},
-        {id:master.id+'.skill.s1a',name:'Rapid Aging',cardType:'master_skill',owner:{type:'master',id:master.id},
-        printedText:source.printedText.split(String.fromCharCode(10))[1],cardFace:{attributes:[]},playTiming:{mode:'ability_only'},playRequirements:[],
-        abilities:[{id:'julius.rapid-aging',kind:'forced_trigger',printedClause:source.printedText.split(String.fromCharCode(10))[1],activation:{trigger:'round_end'},targets:[{id:'julius-aging-mode',type:'choice',options:[{id:'julius-aging-remove',label:'移除弃牌堆两张牌'},{id:'julius-aging-random',label:'随机弃置一张手牌'}],count:{min:1,max:1}},{id:'julius-aging-discard',type:'card_instance',scope:{zone:'discard',owner:'controller',controller:'self'},count:{min:2,max:2}}],effects:[{type:'julius_rapid_aging'}],
-        execution:{mode:'automatic',allowedOperations:[]}}],verification:{implementationStatus:'complete'}},
-        {id:master.id+'.skill.ascension',name:'Black Scorpion',cardType:'master_skill',owner:{type:'master',id:master.id},
-        printedText:JSON.parse(readFileSync('data/packs/fd-playtest-v1/cards/masters/julius-harwey.json','utf8'))[2].printedText,
-        cardFace:{attributes:[]},playTiming:{mode:'ability_only'},playRequirements:[],initialPlacement:'outside_game',ascensionSkill:true,
-        abilities:[{id:'julius.black-scorpion-workshop',kind:'passive',printedClause:JSON.parse(readFileSync('data/packs/fd-playtest-v1/cards/masters/julius-harwey.json','utf8'))[2].printedText.split(String.fromCharCode(10))[0],
-          activation:{trigger:'while_active'},effects:[{type:'julius_stealth_workshop'}],execution:{mode:'automatic',allowedOperations:[]}},
-          {id:'julius.black-scorpion-delay',kind:'phase_action',printedClause:JSON.parse(readFileSync('data/packs/fd-playtest-v1/cards/masters/julius-harwey.json','utf8'))[2].printedText.split(String.fromCharCode(10))[1],
-          activation:{phase:'action',opens:'controller_action_window'},cost:[{type:'pay_mana',amount:2}],effects:[{type:'julius_defer_to_own_battle'}],execution:{mode:'automatic',allowedOperations:[]}}],verification:{implementationStatus:'complete'}}]});
-    const previous=JSON.parse(readFileSync('data/generated/fd-playtest-v1.content-library.json','utf8'));
-    for(const archive of library.rules.archives)if(archive.id!==master.id && archive.id.startsWith('master.'))
-      archive.cards=archive.cards.filter(card=>previous.rules.cards[card.id]);
-    const ids=new Set(library.rules.archives.flatMap(a=>a.cards.map(c=>c.id)));
-    for(const m of library.masters)m.skillCardIds=m.skillCardIds.filter(id=>ids.has(id));
-    process.stdout.write(JSON.stringify({...library,rules:compileExecutableCardPack(library)}));
-  `],{encoding:'utf8',maxBuffer:50*1024*1024});
-  return {default:JSON.parse(output)};
-});
+import { expect,it } from 'vitest';
 import { createMatchSession, restoreMatchSession } from '../../src/match-session';
 import { advanceAbilityPhase, initializeActionTurns, processAbilityEvent } from '../../src/ability/interpreter';
 import { finishOpening, humans, playPair, dispatch } from '../acceptance/seven-roster-test-helpers';
@@ -50,9 +7,9 @@ import { refreshDerivedCardPlayForbids } from '../../src/ability/color-token';
 import { nativeRoundAttempt,nativeRoundAttemptEventId,currentNativeAttemptEventAllowed,validNativeRoundAttemptStateForRestore } from '../../src/ability/round-attempt-event';
 import { drawLostbeltEvent,LOSTBELT_EVENT_IDS } from '../../src/core/alien-lostbelt-event-pile';
 const JULIUS='master.julius';
-it('native candidate cannot deploy at advance; own action entry must offer a real battlefield deployment',()=>{
+it('native Julius cannot deploy at advance; own action entry must offer a real battlefield deployment',()=>{
   const room=createMatchSession({seed:17,manualAiSteps:true,preserveRosterOrder:true,randomizeInitialSeats:false,
-    humanPlayerIds:humans,startingMasterIds:[JULIUS,'master.shinji','master.kiritsugu','master.maiya','master.gatou','master.irisviel','master.olga-marie'],
+    humanPlayerIds:humans,startingMasterIds:['master.julius','master.shinji','master.kiritsugu','master.maiya','master.gatou','master.irisviel','master.olga-marie'],
     startingServantIds:['servant.artoriac','servant.drake','servant.achilles','servant.artoria-alt','servant.ereshkigal','servant.tomoe','servant.kintoki']});
   finishOpening(room);
   expect(room.state.players[0]!.masterCardId).toBe(JULIUS);
@@ -76,8 +33,8 @@ it('native candidate cannot deploy at advance; own action entry must offer a rea
 
 it('actual advance passes and owner action deployment open action-start only after native entry',()=>{
   const auth={persistenceSecret:'julius-candidate-wip',persistenceScope:'julius-candidate-wip'};
-  let room=createMatchSession({...auth,offlineReplaySnapshots:'none',seed:17,manualAiSteps:true,preserveRosterOrder:true,randomizeInitialSeats:false,
-    humanPlayerIds:humans,startingMasterIds:[JULIUS,'master.shinji','master.kiritsugu','master.maiya','master.gatou','master.irisviel','master.olga-marie'],
+  let room=createMatchSession({persistenceSecret:auth.persistenceSecret,persistenceScope:auth.persistenceScope,offlineReplaySnapshots:'none',seed:17,manualAiSteps:true,preserveRosterOrder:true,randomizeInitialSeats:false,
+    humanPlayerIds:humans,startingMasterIds:['master.julius','master.shinji','master.kiritsugu','master.maiya','master.gatou','master.irisviel','master.olga-marie'],
     startingServantIds:['servant.artoriac','servant.drake','servant.achilles','servant.artoria-alt','servant.ereshkigal','servant.tomoe','servant.kintoki']});
   finishOpening(room);
   const current=()=>room.state.players.find(p=>p.seat===room.state.round.prioritySeat)!;
@@ -167,7 +124,7 @@ it('actual advance passes and owner action deployment open action-start only aft
 
 function blackScorpionSetup(){
   const room=createMatchSession({seed:17,manualAiSteps:true,preserveRosterOrder:true,randomizeInitialSeats:false,humanPlayerIds:humans,
-    startingMasterIds:[JULIUS,'master.shinji','master.kiritsugu','master.maiya','master.gatou','master.irisviel','master.olga-marie'],
+    startingMasterIds:['master.julius','master.shinji','master.kiritsugu','master.maiya','master.gatou','master.irisviel','master.olga-marie'],
     startingServantIds:['servant.shakespeare','servant.drake','servant.achilles','servant.artoria-alt','servant.ereshkigal','servant.tomoe','servant.kintoki']});
   finishOpening(room);
   const s=room.state,p=s.players[0]!,round=s.round.roundNumber;
@@ -262,7 +219,7 @@ it.each(['0','1','3'])('real Black Scorpion payment signed restore rejects forge
 });
 function agingSetup(){
   const room=createMatchSession({seed:17,manualAiSteps:true,preserveRosterOrder:true,randomizeInitialSeats:false,humanPlayerIds:humans,
-    startingMasterIds:[JULIUS,'master.shinji','master.kiritsugu','master.maiya','master.gatou','master.irisviel','master.olga-marie'],
+    startingMasterIds:['master.julius','master.shinji','master.kiritsugu','master.maiya','master.gatou','master.irisviel','master.olga-marie'],
     startingServantIds:['servant.artoriac','servant.drake','servant.achilles','servant.artoria-alt','servant.ereshkigal','servant.tomoe','servant.kintoki']});
   finishOpening(room);
   return room;
@@ -336,7 +293,7 @@ it('Rapid Aging real one-card discard recycle produces a draw then a real random
 
 it('Rapid Aging cannot manufacture a draw under the real Sitonai freeze',()=>{
   const room=createMatchSession({seed:17,manualAiSteps:true,preserveRosterOrder:true,randomizeInitialSeats:false,humanPlayerIds:humans,
-    startingMasterIds:[JULIUS,'master.shinji','master.kiritsugu','master.maiya','master.gatou','master.irisviel','master.olga-marie'],
+    startingMasterIds:['master.julius','master.shinji','master.kiritsugu','master.maiya','master.gatou','master.irisviel','master.olga-marie'],
     startingServantIds:['servant.artoriac','servant.sitonai','servant.achilles','servant.artoria-alt','servant.ereshkigal','servant.tomoe','servant.kintoki']});
   finishOpening(room);
   const s=room.state;
@@ -365,7 +322,7 @@ it('Rapid Aging cannot manufacture a draw under the real Sitonai freeze',()=>{
 function aiJuliusSetup(){
   const room=createMatchSession({seed:17,manualAiSteps:true,preserveRosterOrder:true,randomizeInitialSeats:false,
     humanPlayerIds:['p2','p3','p4','p5','p6','p7'],humanPlayerId:'p2',
-    startingMasterIds:[JULIUS,'master.shinji','master.kiritsugu','master.maiya','master.gatou','master.irisviel','master.olga-marie'],
+    startingMasterIds:['master.julius','master.shinji','master.kiritsugu','master.maiya','master.gatou','master.irisviel','master.olga-marie'],
     startingServantIds:['servant.artoriac','servant.drake','servant.achilles','servant.artoria-alt','servant.ereshkigal','servant.tomoe','servant.kintoki']});
   finishOpening(room);return room;
 }
@@ -459,7 +416,7 @@ it('AI Julius settles unavailable deployment once and acts again without a phant
 
 it('native Nursery restarts the same numbered round and Julius owes exactly the new action deployment and entry',()=>{
  const auth={persistenceSecret:'julius-native-nursery-attempt',persistenceScope:'julius-native-nursery-attempt'};
- let room=createMatchSession({...auth,offlineReplaySnapshots:'none',seed:31,humanPlayerIds:humans,preserveRosterOrder:true,randomizeInitialSeats:false,
+ let room=createMatchSession({persistenceSecret:auth.persistenceSecret,persistenceScope:auth.persistenceScope,offlineReplaySnapshots:'none',seed:31,humanPlayerIds:humans,preserveRosterOrder:true,randomizeInitialSeats:false,
    startingMasterIds:['master.julius','master.shinji','master.kiritsugu','master.maiya','master.gatou','master.irisviel','master.olga-marie'],
    startingServantIds:['servant.nursery','servant.artoria-alt','servant.achilles','servant.drake','servant.ereshkigal','servant.tomoe','servant.kintoki']});
  finishOpening(room);
