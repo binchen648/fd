@@ -1,6 +1,7 @@
 import {DISPUTE_DONE,validParticipantDisputeState} from '../ability/participant-dispute';
 import {sameOwnerDeckGrantValue as exactDisputeReceipt} from '../ability/owner-deck-grant';
 import { ARASH_DEATH_RECEIPT, committedArashRetirement } from '../ability/arash-stella';
+import {ISHTAR_BOARD_DEPARTURE,committedIshtarBoardDeparture} from '../ability/ishtar-claim';
 import type { SafeEvent } from '../ability/types';
 import { publicEventSource, type PublicEventSource } from './public-event-source';
 import type { GameState } from '../schema/game';
@@ -14,6 +15,7 @@ export type AutomaticChange =
   | { kind:'identity'; identity:'red_vermilion'|'servant_retired' }
   | { kind:'sion_experience'; before:number; after:number; delta:1 }
   | { kind:'deployment'; to:string; from?:string }
+  | { kind:'board_departure'; from:string }
   | { kind:'elimination'; before:string; after:string }
   | { kind:'defeat'; locationId:string };
 export type AutomaticSource = {kind:string; id:string; name?:string; abilityId?:string};
@@ -74,6 +76,10 @@ export function projectAutomaticFacts(entries:unknown, viewerId:string, receiptI
       case 'deployment':
         if (typeof c.to!=='string' || c.from===c.to) return [];
         change={kind:c.kind,to:c.to,...(typeof c.from==='string'?{from:c.from}:{})}; break;
+      case 'board_departure':
+        if(entry.audience!=='public'||!['action','battle'].includes(entry.stage)||entry.playerId==='board'||kind!=='rule'||id!=='player.offboard'||
+          Object.keys(entry).length!==5||Object.keys(entry.source).length!==2||Object.keys(c).length!==2||typeof c.from!=='string'||!c.from)return [];
+        change={kind:c.kind,from:c.from}; break;
       case 'elimination':
         if (c.before!=='active'||c.after!=='eliminated') return [];
         change={kind:c.kind,before:c.before,after:c.after}; break;
@@ -110,10 +116,19 @@ const EVENT_RESOURCE_PRODUCERS = {
 export function automaticEventReceipts(state:GameState,stage:AutomaticStage,events:readonly SafeEvent[]):AutomaticReceipt[] {
   const receipts:AutomaticReceipt[]=[];
   const retired=new Set<string>();
+  const departed=new Set<string>();
   for (const event of events) {
     if (event.type===ARASH_DEATH_RECEIPT&&stage==='battle'&&event.playerId&&!retired.has(event.playerId)&&committedArashRetirement(state,event)) {
       retired.add(event.playerId);
       receipts.push(automaticReceipt(stage,{kind:'rule',id:'servant.retired'},event.playerId,{kind:'identity',identity:'servant_retired'}));
+      continue;
+    }
+    if(event.type===ISHTAR_BOARD_DEPARTURE&&event.playerId&&(stage==='action'||stage==='battle')&&!departed.has(event.playerId)){
+      const origin=committedIshtarBoardDeparture(state,event);
+      if(origin){
+        departed.add(event.playerId);
+        receipts.push(automaticReceipt(stage,{kind:'rule',id:'player.offboard'},event.playerId,{kind:'board_departure',from:origin}));
+      }
       continue;
     }
     // Participant-level defeat has no battlefield. Render the actual committed decision as a safe reason/count, never expose the hand cohort or source instance.
