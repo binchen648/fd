@@ -905,8 +905,16 @@ function phaseActivationDenied(s: GameState, actor: string, phase: string | unde
   return (phase === 'action' || phase === 'combat') && sasakiSilenceApplies(s, actor);
 }
 
+/** Printed Projection Magic is unpreventable only when its actual live
+ * source is authorized for its own action-phase ability. */
+function chloeProjectionUnpreventable(s: GameState, sourceId: string, abilityId: string, controllerId?: string): boolean {
+  if (abilityId !== CHLOE_PROJECTION_ABILITY || s.round.activePhase !== 'action') return false;
+  const actor = controllerId ?? s.cards.find(c=>c.instanceId===sourceId)?.controllerPlayerId;
+  return !!actor && isNativeChloeS2Source(s,sourceId,actor,abilityId);
+}
+
 function sasakiSilenceDenies(s: GameState, controllerId: string, sourceId: string, ability: AuthoringAbility): boolean {
-  if (ability.id === CHLOE_PROJECTION_ABILITY) return false;
+  if (chloeProjectionUnpreventable(s, sourceId, ability.id, controllerId)) return false;
   const interaction = classifyAbilityInteraction(ability);
   // On-play responses use action as timing only. Paying a seal as a cost isn't using it.
   const activation = interaction.kind === 'phase_activation' ||
@@ -7246,7 +7254,7 @@ function activationContractFailure(s:GameState,sourceId:string,a:AuthoringAbilit
  const rulerFailure = rulerBindingPlayFailure(s,sourceId,a);
  if (rulerFailure) return rulerFailure;
  if (isPrivateHandTopDeckInteraction(a) && !handTopDeckAvailable(s, sourceId, a)) return {code:'invalid_source',message:'Investigation is unavailable'};
- if (a.id !== CHLOE_PROJECTION_ABILITY && thunderBlocks(s,sourceId)) return {code:'invalid_source',message:'Ability blocked by same battlefield thunder'};
+ if (!chloeProjectionUnpreventable(s,sourceId,a.id) && thunderBlocks(s,sourceId)) return {code:'invalid_source',message:'Ability blocked by same battlefield thunder'};
  if(a.effects[0]?.type==='definition_variant_battery_overload'&&!availableThunder(s,context(s,sourceId,a.id,event),a.effects[0]).length)return {code:'invalid_source',message:'Thunder unavailable'};
  if(a.effects.some(e=>e.type===MASTER_ASCENSION_UNLOCK_EFFECT) && !canExecuteMasterAscensionUnlock(s,context(s,sourceId,a.id,event),a))return {code:'invalid_source',message:'Master ascension unavailable'};
  const ctx=context(s,sourceId,a.id,event);
@@ -7303,7 +7311,7 @@ function activationContractFailure(s:GameState,sourceId:string,a:AuthoringAbilit
      return {code:'close_forbidden',message:'Kanshou & Bakuya cannot be closed right now'};
    }
  }
- if (a.id !== CHLOE_PROJECTION_ABILITY && sasakiSilenceDenies(s, ctx.controllerId, sourceId, a)) {
+ if (sasakiSilenceDenies(s, ctx.controllerId, sourceId, a)) {
    return {code:'ability_forbidden_by_sasaki',message:'A same-battlefield opponent has sealed action and battle abilities with Sasaki'};
  }
  if (hasFixedResourceCosts(a.cost)) {
@@ -8163,7 +8171,7 @@ function canActivate(s: GameState, sourceId: string, a: AuthoringAbility, event?
 
   if (a.id === 'fou.mark-of-beast' && !canRunFouTuning(s,sourceId,card(s,sourceId).controllerPlayerId,event)) return false;
   if (a.id === DAN_PLAY && (event || !danSupplyChoices(s,context(s,sourceId,a.id)).length)) return false;
-  if (a.id !== CHLOE_PROJECTION_ABILITY && isVoluntaryAbilityUse(a) && amakusaOriginalLocked(s,sourceId,card(s,sourceId).controllerPlayerId)) return false;
+  if (!chloeProjectionUnpreventable(s,sourceId,a.id) && isVoluntaryAbilityUse(a) && amakusaOriginalLocked(s,sourceId,card(s,sourceId).controllerPlayerId)) return false;
   if (isAmakusaLinkedAbility(a.id) && !canRunAmakusaLinked(s,context(s,sourceId,a.id,event),a,id=>skillCurrentlyFaceUp(s,card(s,id)))) return false;
   if(a.id==='musashi.granted-mastery'&&playFailure(s,card(s,sourceId).controllerPlayerId,sourceId,false,true,true,false,false,true))return false;
   if(a.id===VAJRA_CLOSE&&!musashiContestWin(s,card(s,sourceId).controllerPlayerId,event))return false;
@@ -8186,7 +8194,7 @@ function canActivate(s: GameState, sourceId: string, a: AuthoringAbility, event?
   if (a.id === SION_CAFETERIA_MANA && !sionCafeteriaReady(s, card(s, sourceId))) return false;
   if (a.id === SION_LIBRARY_GAIN && (!event || !sionLibraryReleaseMatches(s, card(s, sourceId), event))) return false;
   if (a.id === SION_LIBRARY_TRAIN && (phase(s) !== 'preparation' || !sionLibraryForTraining(s, card(s, sourceId)))) return false;
-  if (a.id !== CHLOE_PROJECTION_ABILITY && cardTextSuppressionSource(s, sourceId,event?.battlefieldId as LocationId | undefined)) return false;
+  if (!chloeProjectionUnpreventable(s,sourceId,a.id) && cardTextSuppressionSource(s, sourceId,event?.battlefieldId as LocationId | undefined)) return false;
   if (a.activation.trigger === FULL_DISCARD_RECYCLE_TRIGGER &&
       (!event || !authoritativeFullRecycle.has(event) || !event.playerId ||
        fullRecycleListener(s,event.playerId)?.instanceId !== sourceId || !isFullDiscardRecyclePowerAbility(a))) return false;
@@ -8195,7 +8203,7 @@ function canActivate(s: GameState, sourceId: string, a: AuthoringAbility, event?
       (!sourceForUse || event || !amakusaBorrowCandidates(s,context(s,sourceId,a.id)).length)) return false;
   if (a.id === DANZOU_OVERCLOCK && (!sourceForUse || event || !validOverclockSource(s, sourceId, a, sourceForUse.controllerPlayerId))) return false;
   if (a.id === MELT_ABSORB && (event || !activeMeltAbsorbSource(s, sourceId, a))) return false;
-  if (a.id !== CHLOE_PROJECTION_ABILITY && sourceForUse && isVoluntaryAbilityUse(a) && (infectedSkillUseForbidden(s, sourceForUse.controllerPlayerId, sourceId) ||
+  if (!chloeProjectionUnpreventable(s,sourceId,a.id) && sourceForUse && isVoluntaryAbilityUse(a) && (infectedSkillUseForbidden(s, sourceForUse.controllerPlayerId, sourceId) ||
       useCategoryForbidden(s, sourceForUse.controllerPlayerId, sourceId, a))) return false;
   if (sourceForUse && !committedPhaseTerminal && helenaFaceDownSkillAbilityForbidden(s, sourceForUse.controllerPlayerId, sourceId, a)) return false;
   const isOwnCloseTriggerAtGate = event?.type === 'on_source_card_closed' && event.sourceCardId === sourceId && a.activation.trigger === 'on_source_card_closed';
@@ -10526,7 +10534,6 @@ function sealedCommand(s: GameState, actor: string, action: LegalAction | Abilit
       return phaseActivationDenied(s, actor, 'action');
     case 'activate_ability':
     case 'resolve_response': {
-      if (action.abilityId === CHLOE_PROJECTION_ABILITY) return false;
       if (!sasakiSilenceApplies(s, actor)) return false;
       const a = restoredAbility(s, action.cardInstanceId, action.abilityId);
       if (action.type === 'resolve_response')
@@ -13781,7 +13788,7 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
     moveCard(s, id, 'hand');
     return;
   }
-  if (r.preventEffects && !unpreventable && effect.type !== CHLOE_PROJECTION_EFFECT) { r.events.push({ type: 'effect_prevented', playerId: p.id }); return; }
+  if (r.preventEffects && !unpreventable && !(effect.type === CHLOE_PROJECTION_EFFECT && chloeProjectionUnpreventable(s,ctx.sourceCardId,ctx.abilityId,ctx.controllerId))) { r.events.push({ type: 'effect_prevented', playerId: p.id }); return; }
   switch (effect.type) {
     case 'uolga_remove_top_three_add_printed_power':
     case 'uolga_block_event_battle_rewards_this_round':
@@ -25761,7 +25768,7 @@ function executeAbilityMutable(s: GameState, ctx: EffectContext, livePhaseComman
     return;
   }
 
-  if (a.id !== CHLOE_PROJECTION_ABILITY && isVoluntaryAbilityUse(a) && (amakusaOriginalLocked(s,ctx.sourceCardId,ctx.controllerId) || infectedSkillUseForbidden(s, ctx.controllerId, ctx.sourceCardId) ||
+  if (!chloeProjectionUnpreventable(s,ctx.sourceCardId,a.id,ctx.controllerId) && isVoluntaryAbilityUse(a) && (amakusaOriginalLocked(s,ctx.sourceCardId,ctx.controllerId) || infectedSkillUseForbidden(s, ctx.controllerId, ctx.sourceCardId) ||
       useCategoryForbidden(s, ctx.controllerId, ctx.sourceCardId, a))) reject('play_forbidden', 'Opponent skill use is forbidden');
 
   if (a.id === RIN_ASCENSION_GAIN_SPENT && isRinAscensionGainSpent(a)) {
@@ -25860,7 +25867,7 @@ function executeAbilityMutable(s: GameState, ctx: EffectContext, livePhaseComman
   if (a.id === NITO_MAGIC_ABILITY && !canUseNitocrisMagic(s,ctx.sourceCardId,a,ctx.controllerId)) reject('illegal_action','Nitocris cannot use Egyptian Magic now');
   if (a.id === NITOCRIS_SKY_ABILITY && !legalNitocrisSkyImmunity(s,ctx.sourceCardId,a,ctx.controllerId))
     reject('illegal_action','Nitocris cannot use this Combat ability now');
-  if (a.id !== CHLOE_PROJECTION_ABILITY && sasakiSilenceDenies(s, ctx.controllerId, ctx.sourceCardId, a))
+  if (sasakiSilenceDenies(s, ctx.controllerId, ctx.sourceCardId, a))
     reject('ability_forbidden_by_sasaki', 'A same-battlefield opponent has sealed action and battle abilities with Sasaki');
   if (a.id === SASAKI_SILENCE_ABILITY && (!isSasakiSilenceAbility(a) || !sasakiSilenceSource(s, ctx.sourceCardId, ctx.controllerId)))
     reject('invalid_source', 'Declaring Sasaki silence requires the active face-up Second Blade');

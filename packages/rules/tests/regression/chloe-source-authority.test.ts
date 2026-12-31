@@ -53,6 +53,15 @@ it('Amakusa can actually activate the full-text copy of Projection Magic from a 
   expect(copy).toBeDefined();
   playPair(room, 'p1', copy.instanceId); clean(room);
   expect(isHistoricalAmakusaCopiedSource(state,'p1',copy.instanceId,CHLOE_S2,2,state.abilityRuntime!.events.length)).toBe(true);
+  // The actual copied and already active physical skill is still an action
+  // ability. A bounded phase fixture must not turn unpreventability into a
+  // cross-phase permission.
+  state.round.activePhase='battle';
+  expect(room.getPlayerView('p1').legalActions.some(a=>a.type==='activate_ability'&&a.cardInstanceId===copy.instanceId&&a.abilityId===CHLOE_PROJECTION_ABILITY)).toBe(false);
+  const denied=room.dispatchPlayerAction('p1',{type:'activate_ability',cardInstanceId:copy.instanceId,abilityId:CHLOE_PROJECTION_ABILITY});
+  expect(denied.ok).toBe(false);
+  expect(hasChloeProjectionMagicActive(state,'p1')).toBe(false);
+  state.round.activePhase='action';
   activate(room, 'p1', copy.instanceId, CHLOE_PROJECTION_ABILITY);
   expect(hasChloeProjectionMagicActive(state, 'p1')).toBe(true);
   expect(hasChloeProjectionMagicActive(state, 'p2')).toBe(false);
