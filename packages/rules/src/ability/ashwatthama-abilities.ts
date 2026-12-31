@@ -1,5 +1,6 @@
 import { isActiveCardSource } from '../core/card-source-state';
 import { situationById } from '../core/match-situations';
+import { isPastClimaxScheduleReference } from './chaldeas-reveal';
 import { trustedBattleOutcome } from './trusted-battle-outcome';
 import { appendProcessedKey, doEventsOfType, doHasProcessedEvent, processedKeysWithPrefix } from '../do-incremental-capture';
 import { nativeRoundAttempt } from './round-attempt-event';
@@ -187,7 +188,7 @@ export function recordAshwatthamaDustSettlement(state:GameState,ctx:EffectContex
 const extraWitness=(e:SafeEvent)=>ASH_EXTRA_WITNESS+JSON.stringify([e.type,e.triggerEventId,e.playerId,e.sourceCardId,e.roundNumber,e.details?.situationId]);
 export function recordAshwatthamaExtraSituationSelection(state:GameState,ctx:EffectContext,invocation:string,situationId:string):boolean {
   const r=state.abilityRuntime;if(!r||!state.extraActiveSituationCardIds?.includes(situationId)||state.situationDiscardPile?.includes(situationId)||
-    state.burnedSituationCardIds?.includes(situationId)||state.situationDeck?.includes(situationId))return false;
+    state.burnedSituationCardIds?.includes(situationId)||state.situationDeck?.includes(situationId)&&!isPastClimaxScheduleReference(state.situationDeck,situationId,state.round.roundNumber))return false;
   const decl=doEventsOfType(r.events,ASH_PHASE_EVENT).find(e=>e.type===ASH_PHASE_EVENT&&e.triggerEventId===invocation);
   const proof=decl&&ashReceipt(state,decl);
   if(!decl||!proof||decl.abilityId!==ASHWATTHAMA_TIME_ABILITY||decl.sourceCardId!==ctx.sourceCardId||decl.controllerId!==ctx.controllerId||
@@ -371,7 +372,7 @@ export function ashwatthamaDiscardSituationCandidates(state: GameState): string[
   // Opening pre-discard also keeps its two physically removed IDs in the
   // discard history. They are not available discard inventory.
   for (const id of state.burnedSituationCardIds ?? []) activeIds.add(id);
-  for (const id of state.situationDeck ?? []) activeIds.add(id);
+  for (const id of state.situationDeck ?? []) if(!isPastClimaxScheduleReference(state.situationDeck,id,state.round.roundNumber))activeIds.add(id);
   const seen = new Set<string>();
   const result: string[] = [];
   for (const id of state.situationDiscardPile ?? []) {

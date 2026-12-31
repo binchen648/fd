@@ -6,16 +6,17 @@ import {SAKURA_CORROSION,SAKURA_CORROSION_ABILITY} from '../../src/ability/sakur
 import {isHistoricalAmakusaCopiedSource} from '../../src/ability/amakusa-linked-copy';
 import {exactBookReplacementEvents} from '../../src/ability/attack-entry-facts';
 import {refreshDerivedCardPlayForbids} from '../../src/ability/color-token';
+import {projectCurrentPlayerPowerBreakdowns} from '../../src/core/combat-resolver';
 import {finishOpening,humans,dispatch,playPair,activate,choose} from '../acceptance/seven-roster-test-helpers';
 import {targetNativeLateServant} from '../acceptance/late-servant-seed';
 import {clean,next} from './roche-draw-test-helpers';
 
 const auth={persistenceSecret:'ashwatthama-real-source-history',persistenceScope:'ashwatthama-real-source-history'};
 type Session=ReturnType<typeof createMatchSession>;
-function action(room:Session,actor:string,round:number){
+function action(room:Session,actor:string,round:number,preserveSituation=false){
  const s=room.state;
  advanceAbilityPhase(s,'action',round);s.round.prioritySeat=s.players.find(p=>p.id===actor)!.seat;
- s.eventPlacements=[];s.currentSituationModifiers=[];delete s.currentSituationCardId;delete s.currentSituationColorToken;
+ s.eventPlacements=[];if(!preserveSituation){s.currentSituationModifiers=[];delete s.currentSituationCardId;delete s.currentSituationColorToken;}
  Object.assign(s.modeState!,{cardPlayForbids:[],closedLocations:[]});delete s.modeState?.actionTurns;
  for(const p of s.players){p.locationId=p.id===actor?'shinto':'magic_workshop';p.mana=16;}
  refreshDerivedCardPlayForbids(s);initializeActionTurns(s);dispatch(room,actor,{type:'skip_normal_move'});
@@ -121,7 +122,7 @@ it('real Sakura inheritance preserves old Ashwatthama use and lets new owner gen
  expect(s.abilityRuntime!.events.filter(e=>e.type==='ashwatthama_phase_committed'&&e.sourceCardId===source).map(e=>e.playerId)).toEqual(['p2','p1']);
  room=restoreMatchSession(room.serializeSession(),auth);expect(isDeferredAbilityRuntimeProvenanceValidForRestore(room.state)).toBe(true);
 },60000);
-it('real Amakusa and Ushi source combination attempts ordinary Castle plus copied Time Turn, then repeats one committed use',()=>{
+it.each([false,true])('real Amakusa and Ushi copied Time Turn repeat, with genuine scarce discard=%s',(scarce)=>{
  let room=createMatchSession({...auth,seed:17,preserveRosterOrder:true,randomizeInitialSeats:false,humanPlayerIds:humans,
    startingMasterIds:['master.amakusa','master.waver','master.celenike','master.dan','master.caren','master.bazett','master.fujino'],
    startingServantIds:['servant.ushiwakamaru',ASHWATTHAMA,'servant.artoriac','servant.tomoe','servant.kintoki','servant.jeanne','servant.medea']});
@@ -144,6 +145,13 @@ it('real Amakusa and Ushi source combination attempts ordinary Castle plus copie
  dispatch(room,'p1',{type:'confirm_staged_attack'});clean(room);
  expect(s.abilityRuntime!.attackPlayFacts?.filter(e=>[copy.instanceId,castle].includes(e.instanceId))).toHaveLength(2);
  activate(room,'p1',copy.instanceId,ASHWATTHAMA_TIME_ABILITY);
+ if(scarce){
+   action(room,'p2',2);s.currentSituationCardId=roundTwoSituation;
+   playPair(room,'p2','p2-'+ASHWATTHAMA_S1);clean(room);
+   activate(room,'p2','p2-'+ASHWATTHAMA_S1,ASHWATTHAMA_ANGER_ABILITY);
+   expect(hasAshwatthamaAngerDouble(s,'p2')).toBe(true);
+   s.players[0]!.locationId='shinto';
+ }
  advanceAbilityPhase(s,'battle',2);s.round.prioritySeat=1;
  expect(room.dispatchPlayerAction('p1',{type:'activate_ability',cardInstanceId:copy.instanceId,abilityId:ASHWATTHAMA_TIME_ABILITY}).ok).toBe(false);
  activate(room,'p1',castle,'sc-ushiwakamaru-2.castle');activate(room,'p1',castle,'sc-ushiwakamaru-2.replay');
@@ -158,16 +166,52 @@ it('real Amakusa and Ushi source combination attempts ordinary Castle plus copie
  er.processedEvents=er.processedEvents.filter(k=>!(k.startsWith('ashwatthama-phase-commit:')&&k.includes(repeated.triggerEventId!)));
  expect(isDeferredAbilityRuntimeProvenanceValidForRestore(erased)).toBe(false);
  (room as unknown as {discardRoundSituationAndEvents():void}).discardRoundSituationAndEvents();
- expect(s.situationDiscardPile).toContain(roundOneSituation);expect(s.situationDiscardPile).toContain(roundTwoSituation);
+ expect(s.situationDiscardPile).toContain(roundOneSituation);
+ if(scarce){expect(s.burnedSituationCardIds).toContain(roundTwoSituation);expect(s.situationDiscardPile).not.toContain(roundTwoSituation);}else expect(s.situationDiscardPile).toContain(roundTwoSituation);
  delete s.modeState!.roundOpening;
  (room as unknown as {startRound(round:number,state:unknown,seat:number):void}).startRound(3,s,1);
  let first=s.abilityRuntime!.pendingDecision!;expect(first.target.id).toBe(ASHWATTHAMA_EXTRA_SITUATION_TARGET);expect(first.candidates).toContain(roundOneSituation);
  room=restoreMatchSession(room.serializeSession(),auth);s=room.state;first=s.abilityRuntime!.pendingDecision!;
- choose(room,'p1',[roundOneSituation]);let second=s.abilityRuntime!.pendingDecision!;
+ choose(room,'p1',[roundOneSituation]);
+ if(scarce){
+   expect(s.abilityRuntime!.pendingDecision?.target.id).not.toBe(ASHWATTHAMA_EXTRA_SITUATION_TARGET);
+   expect(s.extraActiveSituationCardIds).toEqual([roundOneSituation]);
+   expect(s.abilityRuntime!.events.filter(e=>e.type==='ashwatthama_extra_situation_unavailable')).toHaveLength(1);
+   expect(room.dispatchPlayerAction('p1',{type:'choose_target',decisionId:first.id,selectedIds:[roundOneSituation]}).ok).toBe(false);
+   room=restoreMatchSession(room.serializeSession(),auth);expect(isDeferredAbilityRuntimeProvenanceValidForRestore(room.state)).toBe(true);
+   return;
+ }
+ let second=s.abilityRuntime!.pendingDecision!;
  expect(second.target.id).toBe(ASHWATTHAMA_EXTRA_SITUATION_TARGET);expect(second.id).not.toBe(first.id);expect(second.candidates).toContain(roundTwoSituation);expect(second.candidates).not.toContain(roundOneSituation);
  expect(room.dispatchPlayerAction('p1',{type:'choose_target',decisionId:first.id,selectedIds:[roundOneSituation]}).ok).toBe(false);
  room=restoreMatchSession(room.serializeSession(),auth);s=room.state;second=s.abilityRuntime!.pendingDecision!;
  choose(room,'p1',[roundTwoSituation]);expect(s.extraActiveSituationCardIds).toEqual([roundOneSituation,roundTwoSituation]);
  expect(s.abilityRuntime!.events.filter(e=>e.type==='ashwatthama_extra_situation_chosen')).toHaveLength(2);
  room=restoreMatchSession(room.serializeSession(),auth);expect(isDeferredAbilityRuntimeProvenanceValidForRestore(room.state)).toBe(true);
+},40000);
+it('real Castle replay of copied Anger grants the same ×2 positive situation modifier, not ×4, and moves the actual active situation once',()=>{
+ let room=createMatchSession({...auth,seed:17,preserveRosterOrder:true,randomizeInitialSeats:false,humanPlayerIds:humans,
+   startingMasterIds:['master.amakusa','master.waver','master.celenike','master.dan','master.caren','master.bazett','master.fujino'],
+   startingServantIds:['servant.ushiwakamaru',ASHWATTHAMA,'servant.artoriac','servant.tomoe','servant.kintoki','servant.jeanne','servant.medea']});
+ finishOpening(room);clean(room);let s=room.state;
+ action(room,'p2',1);playPair(room,'p2','p2-'+ASHWATTHAMA_S3);clean(room);expect(s.abilityRuntime!.revealedServants).toContain('p2');
+ // Reorder one still-physical ordinary printed positive modifier to the top.
+ const deck=s.situationDeck!,id=deck.find(x=>x==='situation.furious'||x==='situation.calm_before_storm')!;
+ expect(id).toBeDefined();deck.splice(deck.indexOf(id),1);deck.unshift(id);
+ next(room);s=room.state;expect(s.currentSituationCardId).toBe(id);
+ action(room,'p1',2,true);const leader='p1-master.amakusa.skill.s1a',original='p2-'+ASHWATTHAMA_S1;
+ activate(room,'p1',leader,'amakusa.s1a.copy');expect(s.abilityRuntime!.pendingDecision?.candidates).toContain(original);choose(room,'p1',[original]);
+ const copy=s.cards.find(c=>c.definitionId===ASHWATTHAMA_S1&&c.generatedBy===leader)!;
+ const castle='p1-servant.ushiwakamaru.skill.sc-ushiwakamaru-2';
+ dispatch(room,'p1',{type:'stage_attack_card',cardInstanceId:copy.instanceId,faceDown:false});dispatch(room,'p1',{type:'stage_attack_card',cardInstanceId:castle,faceDown:false});dispatch(room,'p1',{type:'confirm_staged_attack'});clean(room);
+ s.players[1]!.locationId='shinto';
+ const powers=()=>projectCurrentPlayerPowerBreakdowns(room.state,['p1']).p1?.modifiers.filter(b=>b.source==='situation').map(b=>b.value)??[];
+ expect(powers()).toContain(2);activate(room,'p1',copy.instanceId,ASHWATTHAMA_ANGER_ABILITY);expect(powers()).toContain(4);
+ advanceAbilityPhase(s,'battle',2);s.round.prioritySeat=1;
+ activate(room,'p1',castle,'sc-ushiwakamaru-2.castle');activate(room,'p1',castle,'sc-ushiwakamaru-2.replay');choose(room,'p1',[JSON.stringify([copy.instanceId,ASHWATTHAMA_ANGER_ABILITY])]);
+ expect(s.abilityRuntime!.events.filter(e=>e.type==='ashwatthama_phase_committed'&&e.abilityId===ASHWATTHAMA_ANGER_ABILITY&&e.controllerId==='p1')).toHaveLength(2);
+ expect(powers()).toContain(4);expect(powers()).not.toContain(8);
+ room=restoreMatchSession(room.serializeSession(),auth);s=room.state;expect(powers()).toContain(4);expect(powers()).not.toContain(8);
+ (room as unknown as {discardRoundSituationAndEvents():void}).discardRoundSituationAndEvents();
+ expect(s.burnedSituationCardIds?.filter(x=>x===id)).toHaveLength(1);expect(s.situationDiscardPile).not.toContain(id);
 },40000);

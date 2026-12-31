@@ -4,7 +4,8 @@ import type { EventPlacementState, GameState } from '../schema/game';
 import { ALIEN_CLIMAX_IDS, ALIEN_GOD_MASTER, registeredAlienGod } from './olga-olive-branch';
 
 export function blankEarthIsCurrent(state: GameState): boolean {
-  return state.round.roundNumber === 9 && state.currentSituationCardId === ALIEN_CLIMAX_IDS[0] &&
+  return ((state.round.roundNumber === 9 && state.currentSituationCardId === ALIEN_CLIMAX_IDS[0]) ||
+    (state.round.roundNumber > 9 && state.extraActiveSituationCardIds?.includes(ALIEN_CLIMAX_IDS[0]))) &&
     !!registeredAlienGod(state);
 }
 
