@@ -1,4 +1,5 @@
 import {ARJUNA,ARJUNA_S1,ARJUNA_S2,ARJUNA_S3,ARJUNA_BLESSED_HERO_ABILITY,ARJUNA_BLESSED_HERO_EFFECT,ARJUNA_BLESSED_HERO_TARGET,ARJUNA_PROPHECY_ABILITY,ARJUNA_PROPHECY_EFFECT,ARJUNA_JUDGMENT_ABILITY,ARJUNA_JUDGMENT_EFFECT} from '../ability/arjuna-abilities';
+import {ARASH,ARASH_DEVOTION,ARASH_CLAIRVOYANCE,ARASH_DEVOTION_ABILITY,ARASH_DEVOTION_EFFECT,ARASH_CLAIRVOYANCE_COMBAT_ABILITY,ARASH_CLAIRVOYANCE_EFFECT} from '../ability/arash-stella';
 import {isParvatiDrawAbility} from '../ability/parvati-draw';
 import {isParvatiTrishulaPlay} from '../ability/parvati-trishula';
 import { isEmiyaUbwBuildProfile, isEmiyaUbwResidualProfile } from '../ability/emiya-ubw';
@@ -65,6 +66,14 @@ export function buildTacticalProfile(character:ExecutableCharacterDefinition,
             mark('power',id);mark('control',id);
             if(card.cardFace.cost===7&&card.cardFace.basePower===10)mark('attackDiscount',card.id);
           }
+        }
+        if(character.id===ARASH&&(card as ExecutableCardDefinition).ownerId===ARASH&&ability.kind==='phase_action'&&ability.effects.length===1){
+          const effect=ability.effects[0],target=ability.targets[0];
+          if(card.id===ARASH_DEVOTION&&id===ARASH_DEVOTION_ABILITY&&ability.activation.phase==='preparation'&&
+            effect?.type===ARASH_DEVOTION_EFFECT&&Object.keys(effect).length===1&&!ability.cost.length&&!ability.targets.length) mark('scoring',id);
+          if(card.id===ARASH_CLAIRVOYANCE&&id===ARASH_CLAIRVOYANCE_COMBAT_ABILITY&&ability.activation.phase==='combat'&&
+            ability.activation.requiresSourceState==='active'&&effect?.type===ARASH_CLAIRVOYANCE_EFFECT&&effect.target==='selected_basic'&&Object.keys(effect).length===2&&
+            ability.targets.length===1&&target?.id==='selected_basic'&&target.type==='card_instance'&&!ability.cost.length) mark('power',id);
         }
         if(character.id===ARJUNA&&(card as ExecutableCardDefinition).ownerId===ARJUNA&&ability.kind==='phase_action'&&ability.effects.length===1){
           const effect=ability.effects[0],target=ability.targets[0];

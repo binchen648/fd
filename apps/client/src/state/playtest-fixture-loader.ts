@@ -205,6 +205,7 @@ export interface PlaytestClientFixture {
     totalPower?: number;
     effectDefeated?: boolean;
     eliminated?: boolean;
+    servantDead?: boolean;
     commandSpells: number;
     isSelf: boolean;
     masterImageUrl?: string;

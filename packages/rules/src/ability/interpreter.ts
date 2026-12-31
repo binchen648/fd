@@ -380,6 +380,14 @@ import { applyOuterGodLifeUse, isOuterGodLifeAbilityCandidate, isOuterGodLifeAbi
 import { classifyAcceptedSkillUseForbidModifier, definitionHasStructuralTrueNameRelease, isAcceptedStaticWhileActiveSkillUseForbidAbility } from './skill-use-forbid';
 import { isBoudicaOpponentCloseForbidden, isCardCloseForbidden } from './card-close-forbid';
 import {
+  ARASH, ARASH_CLAIRVOYANCE_COMBAT_ABILITY, ARASH_CLAIRVOYANCE_EFFECT, ARASH_DEATH_RECEIPT,
+  ARASH_DEVOTION, ARASH_DEVOTION_ABILITY, ARASH_DEVOTION_EFFECT, ARASH_STELLA,
+  ARASH_STELLA_DEATH_EFFECT, currentEffectiveServantId,
+  hasHigherActiveVpPlayer, isArashServantDead, isNativeArashClairvoyanceSource,
+  isNativeArashDevotionSource, isNativeArashStellaSource, validArashDeathForRestore,
+} from './arash-stella';
+export { currentEffectiveServantId } from './arash-stella';
+import {
   ARJUNA_BLESSED_HERO_ABILITY,
   ARJUNA_BLESSED_HERO_EFFECT,
   ARJUNA_BLESSED_HERO_PLAY_TARGET,
@@ -2773,7 +2781,8 @@ function sionMoonTraining(s: GameState, origin: CardInstance, preview = false) {
   if ((!preview && phase(s) !== 'preparation') || origin.definitionId !== 'master.sion.skill.s1' || origin.zone !== 'skill' ||
       origin.ownerPlayerId !== origin.controllerPlayerId) return undefined;
   const r = runtime(s), owner = player(s, origin.controllerPlayerId);
-  const servant = r.pack.characters?.[owner.servantCardId], ex = r.pack.cards[SION_MOON_EX];
+  const liveServantId = currentEffectiveServantId(s, owner.id);
+  const servant = liveServantId ? r.pack.characters?.[liveServantId] : undefined, ex = r.pack.cards[SION_MOON_EX];
   if (owner.status !== 'active' || owner.masterCardId !== 'master.sion' ||
       servant?.class?.toLowerCase().replace(/[^a-z]/g,'') !== 'mooncancer' ||
       !ex || ex.cardType !== 'master_skill' || !('ownerId' in ex) || ex.ownerId !== 'master.sion' ||
@@ -2835,7 +2844,8 @@ function isSionOrdinaryEx(id:string):boolean {
 
 function sionClassExTraining(s:GameState, origin:CardInstance, preview=false) {
   const r=runtime(s), owner=player(s,origin.controllerPlayerId);
-  const route=sionOrdinaryClassEx(s,owner.servantCardId);
+  const liveServantId=currentEffectiveServantId(s,owner.id);
+  const route=liveServantId ? sionOrdinaryClassEx(s,liveServantId) : undefined;
   const ex=route && r.pack.cards[route.id];
   if ((!preview && phase(s)!=='preparation') || origin.definitionId!=='master.sion.skill.s1' || origin.zone!=='skill' ||
       origin.ownerPlayerId!==owner.id || owner.status!=='active' || owner.masterCardId!=='master.sion' ||
@@ -5233,6 +5243,14 @@ function candidates(s: GameState, ctx: EffectContext, target: RuleNode): string[
     const a = definition(s,ctx.sourceCardId)?.abilities.find(entry=>entry.id===ctx.abilityId);
     return a ? frankBasicCloseOptions(s,ctx,a) : [];
   }
+  if (ctx.abilityId === ARASH_CLAIRVOYANCE_COMBAT_ABILITY && target.id === 'selected_basic') {
+    if (!isNativeArashClairvoyanceSource(s, ctx.sourceCardId, ctx.controllerId, ctx.abilityId)) return [];
+    return s.cards.filter(c =>
+      c.controllerPlayerId === ctx.controllerId && c.zone === 'attack_area' &&
+      isActiveCardSource(s, c.instanceId) &&
+      effectiveCardDefinition(s, c.instanceId)?.cardType === 'basic_attack',
+    ).map(c => c.instanceId).sort();
+  }
   if (target.id===GOREDOLF_OPENING_TARGET && ctx.abilityId===GOREDOLF_OPENING) return goredolfOpeningPlan(s,ctx)?.candidates ?? [];
   if (target.id === ANGRA_DISCARD || target.id === ANGRA_WINNER) {
     const pending = s.abilityRuntime?.pendingDecision;
@@ -7293,6 +7311,27 @@ function activationContractFailure(s:GameState,sourceId:string,a:AuthoringAbilit
  if (!chloeProjectionUnpreventable(s,sourceId,a.id) && thunderBlocks(s,sourceId)) return {code:'invalid_source',message:'Ability blocked by same battlefield thunder'};
  if(a.effects[0]?.type==='definition_variant_battery_overload'&&!availableThunder(s,context(s,sourceId,a.id,event),a.effects[0]).length)return {code:'invalid_source',message:'Thunder unavailable'};
  if(a.effects.some(e=>e.type===MASTER_ASCENSION_UNLOCK_EFFECT) && !canExecuteMasterAscensionUnlock(s,context(s,sourceId,a.id,event),a))return {code:'invalid_source',message:'Master ascension unavailable'};
+ if (a.id === ARASH_DEVOTION_ABILITY || a.effects.some(e => e.type === ARASH_DEVOTION_EFFECT)) {
+   const ctrlId = card(s, sourceId).controllerPlayerId;
+   if (!isNativeArashDevotionSource(s, sourceId, ctrlId, a.id) || phase(s) !== 'preparation') {
+     return {code:'invalid_source',message:'Sacred Devotion requires its native Arash skill source in preparation phase'};
+   }
+   if (hasHigherActiveVpPlayer(s, ctrlId)) {
+     return {code:'invalid_state',message:'Sacred Devotion requires no active player to have more VP than you'};
+   }
+ }
+ if (a.id === ARASH_CLAIRVOYANCE_COMBAT_ABILITY || a.effects.some(e => e.type === ARASH_CLAIRVOYANCE_EFFECT)) {
+   const ctrlId = card(s, sourceId).controllerPlayerId;
+   if (!isNativeArashClairvoyanceSource(s, sourceId, ctrlId, a.id) || phase(s) !== 'combat') {
+     return {code:'invalid_source',message:'Clairvoyance requires its active native source in combat phase'};
+   }
+   const hasBasic = s.cards.some(c =>
+     c.controllerPlayerId === ctrlId && c.zone === 'attack_area' &&
+     isActiveCardSource(s, c.instanceId) &&
+     effectiveCardDefinition(s, c.instanceId)?.cardType === 'basic_attack',
+   );
+   if (!hasBasic) return {code:'invalid_target',message:'Clairvoyance requires an active face-up basic attack'};
+ }
  const ctx=context(s,sourceId,a.id,event);
  if (a.id === EMIYA_UBW_BUILD_ABILITY || a.effects.some(e => e.type === EMIYA_UBW_BUILD_EFFECT)) {
    const ctrlId = card(s, sourceId).controllerPlayerId;
@@ -9703,11 +9742,11 @@ function molayIsForeigner(s:GameState,id:string):boolean {
 }
 /** One live class read for rules and public projection; never use a revealed package as authority. */
 export function currentEffectiveServantClass(s:GameState,actor:string):string|undefined {
-  const p=s.players.find(p=>p.id===actor),pack=s.abilityRuntime?.pack;
-  if(!p||!pack)return undefined;
+  const servantId=currentEffectiveServantId(s,actor),pack=s.abilityRuntime?.pack;
+  if(!servantId||!pack)return undefined;
   if(molayIsForeigner(s,actor))return 'Foreigner';
   if(morganAvalonActive(s,actor))return 'Berserker';
-  return pack.characters?.[p.servantCardId]?.class ?? (pack.servantPackage?.id===p.servantCardId?pack.servantPackage.class:undefined);
+  return pack.characters?.[servantId]?.class ?? (pack.servantPackage?.id===servantId?pack.servantPackage.class:undefined);
 }
 
 function molayCloseOptions(s:GameState,ctx:EffectContext):string[] {
@@ -16458,6 +16497,7 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
       const ashwatthamaBookReplacement = ctx.abilityId===SHINJI_BOOK_ABILITY && servantId==='servant.ashwatthama';
       const arjunaBookReplacement = ctx.abilityId===SHINJI_BOOK_ABILITY && servantId==='servant.arjuna';
       const chloeBookReplacement = ctx.abilityId===SHINJI_BOOK_ABILITY && servantId==='servant.chloe';
+      const arashBookReplacement = ctx.abilityId===SHINJI_BOOK_ABILITY && (previousServantDefinitionId===ARASH || servantId===ARASH);
       const retiredFrankSkills = frankBookReplacement&&previousServantDefinitionId==='servant.frank' ?
         s.cards.filter(c=>c.ownerPlayerId===p.id&&!c.generatedBy&&
           c.instanceId===p.id+'-'+c.definitionId&&/^servant\.frank\.skill\.sc-frank-[123]$/.test(c.definitionId))
@@ -16541,7 +16581,7 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
         sourceCardId: ctx.sourceCardId,
         abilityId: ctx.abilityId,
         movedCount: drawnCount,
-        ...((frankBookReplacement||emiyaBookReplacement||lionKingBookReplacement||ashwatthamaBookReplacement||arjunaBookReplacement||chloeBookReplacement)?{roundNumber:s.round.roundNumber,visibility:p.id,details:{
+        ...((frankBookReplacement||emiyaBookReplacement||lionKingBookReplacement||ashwatthamaBookReplacement||arjunaBookReplacement||chloeBookReplacement||arashBookReplacement)?{roundNumber:s.round.roundNumber,visibility:p.id,details:{
           servantDefinitionId:servantId,previousServantDefinitionId,
           skillInstances:JSON.stringify(provisionedSkillIds.map((id,i)=>[id,skillCardIds[i]])),
           ...(retiredFrankSkills?{retiredFrankSkillInstances:JSON.stringify(retiredFrankSkills)}:{})
@@ -17502,6 +17542,137 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
       if (!ubwBuildProof)
         reject('invalid_source','Unlimited Blade Works construction requires its committed physical play');
       closeEmiyaUbwIfEmptyHand(s, p.id);
+      break;
+    }
+    case ARASH_DEVOTION_EFFECT: {
+      if (!isNativeArashDevotionSource(s, ctx.sourceCardId, p.id, ctx.abilityId) || phase(s) !== 'preparation') {
+        reject('invalid_source', 'Sacred Devotion requires its native Arash skill source in preparation phase');
+      }
+      if (hasHigherActiveVpPlayer(s, p.id)) break;
+      const amount = isClimaxRound(s) ? 3 : 1;
+      if (!isLocationResourceGainForbidden(s, p.id, 'vp')) {
+        commitEffectVictoryPoints(s, ctx, p.id, p.vp + amount, { requestedDelta: amount, emitZero: false });
+      }
+      break;
+    }
+    case ARASH_CLAIRVOYANCE_EFFECT: {
+      if (!isNativeArashClairvoyanceSource(s, ctx.sourceCardId, p.id, ctx.abilityId) || phase(s) !== 'combat') {
+        reject('invalid_source', 'Clairvoyance requires its active native source in combat phase');
+      }
+      const targetId = ctx.selections[str(effect.target) || 'selected_basic']?.[0];
+      if (!targetId) reject('invalid_target', 'Clairvoyance requires a selected basic attack');
+      const selected = card(s, targetId);
+      const selectedDef = effectiveCardDefinition(s, targetId);
+      if (selected.controllerPlayerId !== p.id || selected.zone !== 'attack_area' ||
+          !isActiveCardSource(s, targetId) || selectedDef?.cardType !== 'basic_attack') {
+        reject('invalid_target', 'Clairvoyance target must be an active face-up basic attack you control');
+      }
+      let deckCards = s.cards.filter(c => c.ownerPlayerId === p.id && c.zone === 'deck');
+      if (deckCards.length === 0) {
+        const discardCards = s.cards.filter(c => c.ownerPlayerId === p.id && c.zone === 'discard');
+        if (discardCards.length > 0) {
+          if (!shuffleDiscardCardsIntoDeck(s, p.id, discardCards)) shuffle(s, p.id);
+          deckCards = s.cards.filter(c => c.ownerPlayerId === p.id && c.zone === 'deck');
+        }
+      }
+      const topCard = deckCards[0];
+      if (!topCard) break;
+      moveCard(s, topCard.instanceId, 'discard');
+      topCard.visibility = { scope: 'public' };
+      if (r.cardState[topCard.instanceId]) r.cardState[topCard.instanceId]!.faceDown = false;
+      const topBase = unmodifiedPrintedAttackRank(s, topCard);
+      const selectedBase = unmodifiedPrintedAttackRank(s, selected);
+      const matched = topBase !== undefined && selectedBase !== undefined && topBase === selectedBase;
+      r.events.push({
+        type: 'arash_clairvoyance_discarded',
+        playerId: p.id,
+        sourceCardId: ctx.sourceCardId,
+        abilityId: ctx.abilityId,
+        cardInstanceId: topCard.instanceId,
+        details: { selectedCardId: targetId, matched: String(matched) },
+      });
+      if (matched) {
+        r.ongoingEffects.push({
+          id: nextId(s, 'arash-clairvoyance-power'),
+          sourceCardId: ctx.sourceCardId,
+          abilityId: ctx.abilityId,
+          controllerId: p.id,
+          starts: 'immediate',
+          duration: 'this_round',
+          startRound: s.round.roundNumber,
+          expiresAtRound: s.round.roundNumber + 1,
+          cleanup: 'expire_after_duration',
+          sourceMustRemainActive: false,
+          ruleModifiers: [{
+            sourceCardId: ctx.sourceCardId,
+            controllerId: p.id,
+            definition: {
+              id: 'battle_total_power',
+              operation: 'add',
+              rule: 'battle.totalPower',
+              scope: { subject: 'controller' },
+              value: 3,
+            },
+          }],
+          publicZones: [],
+        });
+      }
+      break;
+    }
+    case ARASH_STELLA_DEATH_EFFECT: {
+      const source = card(s, ctx.sourceCardId);
+      const terminal = r.pendingBattleTerminalEvent;
+      const phaseId = `battle-phase:${s.round.roundNumber}`;
+      const terminalId = `${phaseId}:after_battle_ended`;
+      if (!isNativeArashStellaSource(s, source.instanceId, p.id, ctx.abilityId) ||
+          source.zone !== 'attack_area' || !active(s, source.instanceId) ||
+          !terminal || terminal.id !== terminalId || terminal.battlePhaseResolutionId !== phaseId ||
+          ctx.event?.type !== 'after_battle_ended' || ctx.event.id !== terminalId ||
+          r.battleTerminalRefundEventId !== terminalId) break;
+      const outcome = (terminal.battleOutcomes ?? []).find(o =>
+        o.participantPlayerIds?.includes(p.id) && new Set(o.participantPlayerIds).size >= 2,
+      );
+      if (!outcome) break;
+      const stellaState = r.cardState[source.instanceId];
+      const playedAtSequence = stellaState?.playedAtSequence;
+      const skillUseKey = `round-skill-use:${JSON.stringify(p.id)}:${JSON.stringify(source.instanceId)}`;
+      const hasActualPlay = stellaState?.playedRound === s.round.roundNumber &&
+        typeof playedAtSequence === 'number' && Number.isSafeInteger(playedAtSequence) && playedAtSequence >= 1 &&
+        r.abilityUsage[skillUseKey] === s.round.roundNumber &&
+        (r.attackPlayFacts ?? []).some(f =>
+          f.instanceId === source.instanceId && f.definitionId === ARASH_STELLA &&
+          f.playerId === p.id && f.round === s.round.roundNumber,
+        );
+      if (!hasActualPlay) break;
+      if (isArashServantDead(s, p.id)) break;
+      const participants = [...new Set(outcome.participantPlayerIds)].sort();
+      const removedIds = new Set<string>();
+      for (const c of s.cards) {
+        if (c.ownerPlayerId === p.id && c.zone !== 'removed_from_game' &&
+            c.definitionId.startsWith(`${ARASH}.skill.`) && c.definitionId !== ARASH_DEVOTION) {
+          moveCard(s, c.instanceId, 'removed_from_game', { sourceCardId: source.instanceId, abilityId: ctx.abilityId });
+          c.controllerPlayerId = p.id;
+          if (r.cardState[c.instanceId]) {
+            r.cardState[c.instanceId] = { ...r.cardState[c.instanceId]!, active: false, faceDown: false };
+          }
+          removedIds.add(c.instanceId);
+        }
+      }
+      if (removedIds.size > 0) {
+        r.ongoingEffects = r.ongoingEffects.filter(o => !removedIds.has(o.sourceCardId));
+      }
+      r.events.push({
+        type: ARASH_DEATH_RECEIPT,
+        playerId: p.id,
+        sourceCardId: source.instanceId,
+        abilityId: ctx.abilityId,
+        details: {
+          round: String(s.round.roundNumber),
+          battleTerminalEventId: terminalId,
+          battleParticipants: JSON.stringify(participants),
+          playedAtSequence: String(playedAtSequence),
+        },
+      });
       break;
     }
     case 'shuffle_deck': shuffle(s, p.id); break;
@@ -18763,6 +18934,7 @@ export function isDeferredAbilityRuntimeProvenanceValidForRestore(s: GameState):
   if (!validAliceOutcomeQueue(s) || !validAlicePhantomsForRestore(s) || !isPersistentLocationTerrainRuntimeProvenanceValidForRestore(s) || !isEffectiveLocationRestrictionRuntimeProvenanceValidForRestore(s)) return false;
   if(!definitionResourceBindingRuntimeValidForRestore(s)) return false;
   if (!validDanSupplyForRestore(s)) return false;
+  if (!validArashDeathForRestore(s)) return false;
   const legacyAshwatthamaCurses = (s as GameState & { modeState?: Record<string, unknown> }).modeState?.ashwatthamaDeferredCurses;
   if (legacyAshwatthamaCurses !== undefined && (!Array.isArray(legacyAshwatthamaCurses) || legacyAshwatthamaCurses.length !== 0)) return false;
   if (!validAkihaBloodlustForRestore(s)) return false;
@@ -29565,14 +29737,16 @@ export function projectAbilityState(s: GameState, viewerId: string): AbilityPlay
     terrainSlots: Object.fromEntries(getEnabledLocations(s.map,s.locationConfig).filter(l=>l.terrainBonuses?.length).map(l=>[l.id,{bonuses:[...l.terrainBonuses!],occupants:terrainSlotsWithPhantoms(s,l.id)}])),
     ...(exists && regularTurn(s, viewerId) ? { actionTurn: regularTurn(s, viewerId)! } : {}),
     players: s.players.map(p => {
+      const liveServantId = currentEffectiveServantId(s, p.id);
+      const servantDead = Boolean(p.servantCardId && !liveServantId);
       let revealedServantPackage: AbilityPlayerView['players'][number]['servantPackage'];
-      if (revealedSet.has(p.id)) {
-        const character = r.pack.characters?.[p.servantCardId];
-        if (character && p.servantCardId === character.id) {
+      if (revealedSet.has(p.id) && liveServantId) {
+        const character = r.pack.characters?.[liveServantId];
+        if (character && liveServantId === character.id) {
           const knownCardIds = [...character.cardIds];
           if (knownCardIds.some(cardId => r.pack.cards[cardId]?.abilities.some(isRulerSealBindingSemantic)) &&
             !knownCardIds.some(cardId => r.pack.cards[cardId]?.abilities.some(isRulerSealUseSemantic))) {
-            const sealDef = findRulerSealUseCardDef(r.pack, p.servantCardId);
+            const sealDef = findRulerSealUseCardDef(r.pack, liveServantId);
             if (!knownCardIds.includes(sealDef.id)) knownCardIds.push(sealDef.id);
           }
           const basePublicInfo = structuredClone(character.publicInformation);
@@ -29595,7 +29769,7 @@ export function projectAbilityState(s: GameState, viewerId: string): AbilityPlay
                 cardFace: structuredClone(def.cardFace) };
             }),
           };
-        } else if (!character && r.pack.servantPackage && p.servantCardId === r.pack.servantPackage.id) {
+        } else if (!character && r.pack.servantPackage && liveServantId === r.pack.servantPackage.id) {
           const cloned = structuredClone(r.pack.servantPackage);
           revealedServantPackage = {
             ...cloned,
@@ -29611,6 +29785,7 @@ export function projectAbilityState(s: GameState, viewerId: string): AbilityPlay
       return { id: p.id, seat: p.seat, mana: p.mana, manaCap: r.manaCaps[p.id] ?? 12, vp: p.vp, ...(p.pseudoVp ? { pseudoVp: p.pseudoVp } : {}), commandSpells: Number((p as unknown as { commandSpells?: number }).commandSpells ?? 3), masterCardId: p.masterCardId,
         ...(effectDefeated ? { effectDefeated: true } : {}),
         ...(p.status === 'eliminated' ? { eliminated: true } : {}),
+        ...(servantDead ? { servantDead: true } : {}),
         ...(p.locationId ? { locationId: p.locationId } : {}), handCount: handCounts.get(p.id) ?? 0,
         deckCount: deckCounts.get(p.id) ?? 0,
         ...(r.initialDeckSizeByPlayer?.[p.id] !== undefined ? { initialDeckSize: r.initialDeckSizeByPlayer[p.id] } : {}),

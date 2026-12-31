@@ -9,6 +9,7 @@ import {ARTOIRA_BASIC_EFFECT,ARTOIRA_CLIMAX_EFFECT,isArtoiraRevisedCandidate,isA
 import { SHUTEN_DECK_EFFECT, isShutenDeckFraction } from './shuten-deck-fraction-contract';
 export { SHUTEN_DECK_EFFECT, SHUTEN_SOURCE, isShutenDeckFraction } from './shuten-deck-fraction-contract';
 import { TWELVE_LABORS_EFFECT, isTwelveLaborsCandidate, isTwelveLaborsAbility } from './twelve-labors';
+import { ARASH_CLAIRVOYANCE_EFFECT, ARASH_DEVOTION_EFFECT, ARASH_STELLA_DEATH_EFFECT } from './arash-stella';
 import {
   ARJUNA_BLESSED_HERO_EFFECT,
   ARJUNA_JUDGMENT_EFFECT,
@@ -1187,6 +1188,7 @@ OPPONENT_CARD_ZONE_PROTECTION,
   'drain_engaged_opponents_mana_or_defeat',
   // HSR-S2-01: HassanSer S2 Kiss of Death close same-battlefield basic card & both lose VP
   'close_same_battlefield_basic_and_both_lose_vp', 'close_same_location_magic_basic_gain_printed_power', 'gain_total_power_from_same_battlefield_printed_attack_mana', 'assign_self_defeat_next_round_start',
+  ARASH_DEVOTION_EFFECT, ARASH_CLAIRVOYANCE_EFFECT, ARASH_STELLA_DEATH_EFFECT,
   // NOB-S1-01: Nobunaga S1 voluntary upkeep, permanent power cap +7, defeat+close attribute controllers
   'optional_pay_mana_or_close_source', 'increment_source_permanent_power',
   'defeat_and_close_attribute_controllers_at_battlefield',
