@@ -120,6 +120,7 @@ import { blankEarthIsCurrent, whiteoutWindowSource, WHITEOUT_RESPONSE } from './
 import {
   advanceAbilityPhase, calculateCardPower, settleAdvanceEndLocationDiscards,
   readSaberExcaliburVictory,
+  readLionKingRhongomyniadVictory,
   takeDueVladDeployment, offerLostbeltPredrawExpansion,
   validVladDeploymentsForRestore,
   applyMorganAvalonAttackAttributes,
@@ -662,7 +663,7 @@ export interface MatchClientState {
   replay: Array<{ id: string; round: number; phase: PhaseName; revision: number; label: string }>;
   battleBreakdowns: GameState['battleResults'];
   outcome?: StandardMatchOutcome | NonNullable<ReturnType<typeof readMorganIdealOutcome>> | IliyaHeavensCupOutcome | {
-    kind: 'winner'; round: 11; winnerPlayerId: string; tiedTopPlayerIds: string[]; reason: 'saber_excalibur' | 'alien_fantasy_tree';
+    kind: 'winner'; round: number; winnerPlayerId: string; tiedTopPlayerIds: string[]; reason: 'saber_excalibur' | 'alien_fantasy_tree' | 'lionking_rhongomyniad';
   };
   finalRanking: Array<{ playerId: string; seat: number; vp: number; rank: number }>;
   stopReason?: MatchPauseReason;
@@ -2777,6 +2778,20 @@ function isRestoreDeferredBattleProvenance(
         !logs.some(log => log.type === 'battle_result_event_dispatched' && log.round === 11 &&
           log.message === victory.resultId && log.payload?.resultId === victory.resultId)) return false;
   }
+  if (storedMode?.lionkingRhongomyniadVictory !== undefined) {
+    const victory = readLionKingRhongomyniadVictory(state);
+    if (!victory || victory.round < 1 || victory.round > state.round.roundNumber) return false;
+    const recordedVp = runtime.structuredPlayerFlagsByPlayer?.[victory.playerId]?.lionking_removed_event_vp;
+    if (recordedVp !== victory.totalRemovedVp || victory.totalRemovedVp <= 12) return false;
+    const m = new RegExp(`^battle-phase:${victory.round}:battle:([a-z0-9_]+):([1-9]\\d*):result$`).exec(victory.resultId);
+    if (!m) return false;
+    const battlefieldId = m[1]!;
+    const ordinal = Number(m[2]!);
+    const actual = Number.isSafeInteger(ordinal) ? battleHistory[ordinal - 1] : undefined;
+    if (!actual || actual.battlefieldId !== battlefieldId || !actual.winnerPlayerIds.includes(victory.playerId)) return false;
+    if (!logs.some(log => log.type === 'battle_result_event_dispatched' && log.round === victory.round &&
+        log.message === victory.resultId && log.payload?.resultId === victory.resultId)) return false;
+  }
   if (runtime.battleTerminalRefundEventId !== undefined) {
     const terminalId = `battle-phase:${state.round.roundNumber}:after_battle_ended`;
     if (runtime.battleTerminalRefundEventId !== terminalId || !runtime.processedEvents.includes(terminalId) ||
@@ -4861,7 +4876,7 @@ export class MatchSession {
     if (tezcatOptIn) this.ensureTezcatS2OwnerBattleTurn();
     if(result.ok){this.settleJuliusUnavailability();this.resumeJuliusActionStart();}
     if (result.ok && !this.completeIliyaHeavensCup()) {
-      if (readMorganIdealOutcome(this.state) || readSaberExcaliburVictory(this.state)) {
+      if (readMorganIdealOutcome(this.state) || readSaberExcaliburVictory(this.state) || readLionKingRhongomyniadVictory(this.state)) {
         this.stopReason = 'match_complete';
         this.ensureFinalScoring();
       } else this.checkpoint(`${playerId}:${command.type}`);
@@ -7166,7 +7181,7 @@ export class MatchSession {
     this.safeUndoCheckpoint = null;
     const outcome = this.standardOutcome();
     if (outcome?.reason === 'morgan_ideal' || outcome?.reason === 'saber_excalibur' ||
-        outcome?.reason === 'alien_fantasy_tree' || outcome?.kind === 'co_winners') return false;
+        outcome?.reason === 'alien_fantasy_tree' || outcome?.reason === 'lionking_rhongomyniad' || outcome?.kind === 'co_winners') return false;
     if (id.startsWith('host:')) {
       const index = Number(id.slice('host:'.length)) - 1;
       const hostRequests = this.state.abilityRuntime?.hostRequests;
@@ -8412,7 +8427,7 @@ export class MatchSession {
           ...(event.playerId ? { playerId: event.playerId } : {}),
         },
       );
-      if (readMorganIdealOutcome(this.state) || readSaberExcaliburVictory(this.state)) {
+      if (readMorganIdealOutcome(this.state) || readSaberExcaliburVictory(this.state) || readLionKingRhongomyniadVictory(this.state)) {
         this.stopReason = 'match_complete';
         this.ensureFinalScoring();
         return;
@@ -9501,7 +9516,7 @@ export class MatchSession {
 
   private standardOutcome(): MatchClientState['outcome'] {
     const base = this.baseStandardOutcome();
-    if (!base || base.kind === 'grail_overflow') return base;
+    if (!base || base.kind === 'grail_overflow' || base.reason === 'lionking_rhongomyniad') return base;
     const original = base.kind === 'co_winners' ? base.winnerPlayerIds : [base.winnerPlayerId];
     const winnerPlayerIds = fouSharedWinners(this.state,original);
     if (winnerPlayerIds.length === original.length) return base;
@@ -9514,6 +9529,8 @@ export class MatchSession {
     if (morgan) return morgan;
     const saber = readSaberExcaliburVictory(this.state);
     if (saber) return {kind:'winner', round:11, reason:'saber_excalibur', winnerPlayerId:saber.playerId, tiedTopPlayerIds:[saber.playerId]};
+    const lionking = readLionKingRhongomyniadVictory(this.state);
+    if (lionking) return { kind: 'winner', round: lionking.round, reason: 'lionking_rhongomyniad', winnerPlayerId: lionking.playerId, tiedTopPlayerIds: [lionking.playerId] };
     const cup = this.readIliyaHeavensCupOutcome();
     if (cup) return cup;
     const receipt = this.logs.find(entry => entry.type === 'standard_round_end_resolved' && entry.round === 11);
@@ -9653,7 +9670,7 @@ export class MatchSession {
       return [...this.state.players].sort((a,b) => Number(winners.has(b.id))-Number(winners.has(a.id)) || b.vp-a.vp || a.seat-b.seat)
         .map(p => ({playerId:p.id,seat:p.seat,vp:p.vp,rank:winners.has(p.id)?1:1+winners.size+others.filter(o => o.vp>p.vp).length}));
     }
-    const winner = outcome?.kind === 'winner' && (outcome.reason === 'morgan_ideal' || outcome.reason === 'saber_excalibur' || outcome.reason === 'alien_fantasy_tree')
+    const winner = outcome?.kind === 'winner' && (outcome.reason === 'morgan_ideal' || outcome.reason === 'saber_excalibur' || outcome.reason === 'alien_fantasy_tree' || outcome.reason === 'lionking_rhongomyniad')
       ? outcome.winnerPlayerId : undefined;
     const ordered = [...this.state.players].sort((a,b) => Number(b.id === winner) - Number(a.id === winner) || b.vp-a.vp);
     return ordered.map(p => ({playerId:p.id,seat:p.seat,vp:p.vp,

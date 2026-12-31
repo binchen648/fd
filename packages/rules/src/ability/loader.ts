@@ -1072,6 +1072,7 @@ OPPONENT_CARD_ZONE_PROTECTION,
   'caenis_is_female_form', 'caenis_is_male_form', 'caenis_wings_unused_this_round', 'caenis_advance_close_for_mana', 'caenis_boost_maelstrom', 'caenis_male_wings_surge', 'caenis_swap_with_recon', 'caenis_maelstrom_debuff',
   'controller_true_name_hidden', 'gareth_wolf_has_draws', 'gareth_crown_of_glory', 'gareth_wolf_sleepless', 'gareth_discard_magic_basic_play_cost', 'gareth_mana_overload',
   'parvati_at_elimination_risk', 'parvati_ashes_of_kama_boost', 'parvati_imaginary_draw_optional_discard', 'parvati_imaginary_around', 'parvati_trishula_play', 'parvati_trishula_armed',
+  'lionking_blessing_of_world_end', 'lionking_remove_battlefield_events',
   'controller_alone_at_battlefield', 'claim_and_discard_location_events', 'any_enabled_location',
   'skill_zone_mana_at_least', 'played_with_basic_attack', 'draw_cards', 'play_selected_cards', 'base_power_at_most',
   PARTICIPANT_DISPUTE_EFFECT,DRAW_BONUS,SHIFT_REFILL,LIVE_PUBLIC_HAND,'reveal_information', 'set_zone_visibility', 'look_at_deck_top', 'move_card', 'move_all_remaining', AMAKUSA_BORROW_EFFECT,
@@ -3408,7 +3409,7 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
           ((acceptedCardCloseForbid || alteraProtection) && m.rule === 'card_close') ||
           (acceptedFaceUpPlayLimit && m.rule === 'face_up_cards_per_round') ||
           (acceptedCardPlayPhase && m.rule === 'card.playPhase');
-        if ((!operationSupported && !isNeutralEventBase) || (!ruleSupported && !isSameLocationAbilityImmunity(m) && m.rule!==ARTHUR_REVEAL_FORBID && m.rule!==SABER_HIDDEN_COST && m.rule!==ROBIN_BOW_HIDDEN_COST && m.rule!=='karna.forbid_other_noble_phantasm' && m.rule!=='elizabeth.torture_cost_discount' && m.rule!=='caenis.card_movement_restrictions')) issue('ruleModifiers', 'Unmapped rule or operation', id);
+        if ((!operationSupported && !isNeutralEventBase) || (!ruleSupported && !isSameLocationAbilityImmunity(m) && m.rule!==ARTHUR_REVEAL_FORBID && m.rule!==SABER_HIDDEN_COST && m.rule!==ROBIN_BOW_HIDDEN_COST && m.rule!=='karna.forbid_other_noble_phantasm' && m.rule!=='elizabeth.torture_cost_discount' && m.rule!=='caenis.card_movement_restrictions' && m.rule!=='lionking.luck_all_attributes_and_unreducible')) issue('ruleModifiers', 'Unmapped rule or operation', id);
         if (m.rule === 'skill_use' && acceptedSkillUseForbid === undefined) issue('ruleModifiers', 'Unsupported skill-use forbid selector shape', id);
         if (m.rule === 'card_close' && !acceptedCardCloseForbid && !alteraProtection) issue('ruleModifiers', 'Unsupported card-close forbid selector shape', id);
         if (m.rule === 'face_up_cards_per_round' && !acceptedFaceUpPlayLimit) issue('ruleModifiers', 'Unsupported face-up cards-per-round selector shape', id);
