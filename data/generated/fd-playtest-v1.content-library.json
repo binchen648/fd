@@ -47166,6 +47166,9 @@
           {
             "type": "skill_zone_mana_at_least",
             "value": 8
+          },
+          {
+            "type": "controller_seat_in_first_half"
           }
         ],
         "abilities": [
@@ -124007,11 +124010,11 @@
       "master.ciel": "master.ciel.command-spell",
       "master.roche": "master.roche.command-spell"
     },
-    "definitionHash": "4b9f6b8651146e553ac4142ae521be030291315a90fee1f890982217216e960b",
+    "definitionHash": "bbc0e74f8f395cebbbaaddcbc50f64189eabd9e5313f62ecf28d72c41901bdac",
     "contentIdentity": {
       "packId": "fd-playtest-v1",
       "version": 1,
-      "definitionHash": "4b9f6b8651146e553ac4142ae521be030291315a90fee1f890982217216e960b"
+      "definitionHash": "bbc0e74f8f395cebbbaaddcbc50f64189eabd9e5313f62ecf28d72c41901bdac"
     },
     "sourceMap": {
       "master.kayneth.skill.double-master": {
