@@ -10896,17 +10896,19 @@ function collectLegalActions(s: GameState, playerId: string): LegalAction[] {
     result.push({type:'activate_ability',cardInstanceId:crown.instanceId,abilityId:CROWN_PLAY});
   if (claim && !phaseActivationDenied(s,playerId,'combat') && ishtarChoice(s,context(s,claim.sourceId,ISHTAR_CLAIM),'ishtar-choice-1'))
     result.push({type:'activate_ability',cardInstanceId:claim.sourceId,abilityId:ISHTAR_CLAIM});
-  if (claim) return result;
+  // Ishtar leaves the map, not the battle phase. Keep normal play/movement closed,
+  // but let her existing, independently legal combat abilities use the shared gate.
+  if (claim && phase(s)!=='combat') return result;
   const actionSealed = phaseActivationDenied(s,playerId,'action');
-  if (!actionSealed) for(const b of r.rulerSealBindings) if(directSealOffer(s,b.id,playerId)) {
+  if (!claim && !actionSealed) for(const b of r.rulerSealBindings) if(directSealOffer(s,b.id,playerId)) {
     const boundSeat = s.players.find((candidate) => candidate.id === b.boundPlayerId)?.seat;
     result.push({type:'use_ruler_seal_binding',bindingId:b.id,boundPlayerId:b.boundPlayerId,...(boundSeat!==undefined?{boundSeat}:{})});
   }
   const bondSource = brynSource(s,playerId,BRYN_BOND);
-  if (bondSource && brynCandidates(s,playerId).length) result.push({type:'activate_ability',cardInstanceId:bondSource.instanceId,abilityId:BRYN_BOND});
-  const staged = peekStagedAttacks(s)[playerId] ?? [];
-  const turn = regularTurn(s, playerId);
-  if(r.pack.cards[TOKIOMI_TEACHER])for(const kind of TOKIOMI_TOOLS){
+  if (!claim && bondSource && brynCandidates(s,playerId).length) result.push({type:'activate_ability',cardInstanceId:bondSource.instanceId,abilityId:BRYN_BOND});
+  const staged = claim ? [] : peekStagedAttacks(s)[playerId] ?? [];
+  const turn = claim ? undefined : regularTurn(s, playerId);
+  if(!claim&&r.pack.cards[TOKIOMI_TEACHER])for(const kind of TOKIOMI_TOOLS){
     const use=livePublicToolOffer(s,playerId,kind);
     if(use&&(kind==='gem'||publicToolStageTargets(s,kind==='silver-sword'?'sword':kind==='mana-meter'?'meter':'book-first',playerId).length))
       result.push({type:'activate_ability',cardInstanceId:use.tool.instanceId,abilityId:toolAbilityId(kind)});
@@ -10991,40 +10993,42 @@ function collectLegalActions(s: GameState, playerId: string): LegalAction[] {
     result.push({ type: 'complete_empty_regular_play' });
   }
   for (const c of s.cards.filter(c => c.controllerPlayerId === playerId)) {
-    const alreadyStaged = staged.some((entry) => entry.cardInstanceId === c.instanceId);
-    if (c.definitionId===SIEG_BALMUNG_COUNTER_CARD) {
-      if(siegBalmungCounter(s,playerId,c.instanceId)?.validCards.length)
-        result.push({type:'activate_ability',cardInstanceId:c.instanceId,abilityId:SIEG_BALMUNG_COUNTER});
-      continue;
-    }
-    if (isSiegBalmung(s,c.instanceId)) {
-      if(!alreadyStaged&&siegBalmungPaymentOffer(s,playerId,c.instanceId))result.push({type:'stage_attack_card',cardInstanceId:c.instanceId});
-      continue;
-    }
-    if (isLionkingStallion(s, c.instanceId) && c.zone === 'skill') {
-      if (!alreadyStaged && lionkingStallionPaymentOffer(s, playerId, c.instanceId)) result.push({ type: 'stage_attack_card', cardInstanceId: c.instanceId });
-      continue;
-    }
-    const attack = entersAttackArea(s, c.instanceId);
-    const canRegularPlay = !turn || !attack || turn.movement !== 'pending' && turn.regularPlay === 'pending';
-    const extraCremation={type:'play_card' as const,cardInstanceId:c.instanceId,cremationMode:'additional' as const};
-    if(turn&&canRegularPlay&&!alreadyStaged&&!playFailure(s,playerId,c.instanceId,false,false,false,false,false,false,false,['skill'],false,false,'additional')&&regularAttackPlan(s,playerId,[extraCremation],false,planContext))result.push({...extraCremation,type:'stage_attack_card'});
-    const converted=canRegularPlay&&!alreadyStaged&&attack?basicConversionChoice(s,playerId,c.instanceId):undefined;
-    if(converted&&!playFailure(basicConversionPreview(s,playerId,[converted])!,playerId,c.instanceId)){
-      if(!turn||regularAttackPlan(s,playerId,[converted],true,planContext))result.push(converted);
-      if(s.round.prioritySeat===p.seat&&(!turn||regularAttackPlan(s,playerId,[converted],false,planContext)))result.push({...converted,type:'stage_attack_card'});
-    }
-    if (canRegularPlay && !alreadyStaged && !playFailure(s, playerId, c.instanceId)) {
-      const grantedCombatPlay = phase(s) === 'combat' && hasAddedCombatPlayPhase(s, playerId, c.instanceId);
-      if (!isGilBabylonSource(s,c.instanceId) && !isGarethLance(s, c.instanceId) && (!turn || !attack || regularAttackPlan(s, playerId, [{ type: 'play_card', cardInstanceId: c.instanceId }], true, planContext))) {if(declarationPlayRule(definition(s,c.instanceId))){for(const declaredAttribute of legalDeclaredAttributes(s,playerId,c.instanceId))result.push({type:'play_card',cardInstanceId:c.instanceId,declaredAttribute});}else result.push({ type: 'play_card', cardInstanceId: c.instanceId });}
-      if (!grantedCombatPlay && s.round.prioritySeat === p.seat && entersAttackArea(s, c.instanceId) && !staged.some((entry) => entry.cardInstanceId === c.instanceId && !entry.faceDown)) {
-        if (!turn || regularAttackPlan(s, playerId, [{ type: 'play_card', cardInstanceId: c.instanceId }], false, planContext)) {if(declarationPlayRule(definition(s,c.instanceId))){for(const declaredAttribute of legalDeclaredAttributes(s,playerId,c.instanceId))result.push({type:'stage_attack_card',cardInstanceId:c.instanceId,declaredAttribute});}else result.push({ type: 'stage_attack_card', cardInstanceId: c.instanceId });}
+    if (!claim) {
+      const alreadyStaged = staged.some((entry) => entry.cardInstanceId === c.instanceId);
+      if (c.definitionId===SIEG_BALMUNG_COUNTER_CARD) {
+        if(siegBalmungCounter(s,playerId,c.instanceId)?.validCards.length)
+          result.push({type:'activate_ability',cardInstanceId:c.instanceId,abilityId:SIEG_BALMUNG_COUNTER});
+        continue;
       }
-    }
-    if (canRegularPlay && !alreadyStaged && !declarationPlayRule(definition(s,c.instanceId)) && !playFailure(s, playerId, c.instanceId, true)) {
-      if (!turn || regularAttackPlan(s, playerId, [{ type: 'play_card', cardInstanceId: c.instanceId, faceDown: true }], true, planContext)) result.push({ type: 'play_card', cardInstanceId: c.instanceId, faceDown: true });
-      if (s.round.prioritySeat === p.seat && entersAttackArea(s, c.instanceId) && !staged.some((entry) => entry.cardInstanceId === c.instanceId && entry.faceDown === true)) {
-        if (!turn || regularAttackPlan(s, playerId, [{ type: 'play_card', cardInstanceId: c.instanceId, faceDown: true }], false, planContext)) result.push({ type: 'stage_attack_card', cardInstanceId: c.instanceId, faceDown: true });
+      if (isSiegBalmung(s,c.instanceId)) {
+        if(!alreadyStaged&&siegBalmungPaymentOffer(s,playerId,c.instanceId))result.push({type:'stage_attack_card',cardInstanceId:c.instanceId});
+        continue;
+      }
+      if (isLionkingStallion(s, c.instanceId) && c.zone === 'skill') {
+        if (!alreadyStaged && lionkingStallionPaymentOffer(s, playerId, c.instanceId)) result.push({ type: 'stage_attack_card', cardInstanceId: c.instanceId });
+        continue;
+      }
+      const attack = entersAttackArea(s, c.instanceId);
+      const canRegularPlay = !turn || !attack || turn.movement !== 'pending' && turn.regularPlay === 'pending';
+      const extraCremation={type:'play_card' as const,cardInstanceId:c.instanceId,cremationMode:'additional' as const};
+      if(turn&&canRegularPlay&&!alreadyStaged&&!playFailure(s,playerId,c.instanceId,false,false,false,false,false,false,false,['skill'],false,false,'additional')&&regularAttackPlan(s,playerId,[extraCremation],false,planContext))result.push({...extraCremation,type:'stage_attack_card'});
+      const converted=canRegularPlay&&!alreadyStaged&&attack?basicConversionChoice(s,playerId,c.instanceId):undefined;
+      if(converted&&!playFailure(basicConversionPreview(s,playerId,[converted])!,playerId,c.instanceId)){
+        if(!turn||regularAttackPlan(s,playerId,[converted],true,planContext))result.push(converted);
+        if(s.round.prioritySeat===p.seat&&(!turn||regularAttackPlan(s,playerId,[converted],false,planContext)))result.push({...converted,type:'stage_attack_card'});
+      }
+      if (canRegularPlay && !alreadyStaged && !playFailure(s, playerId, c.instanceId)) {
+        const grantedCombatPlay = phase(s) === 'combat' && hasAddedCombatPlayPhase(s, playerId, c.instanceId);
+        if (!isGilBabylonSource(s,c.instanceId) && !isGarethLance(s, c.instanceId) && (!turn || !attack || regularAttackPlan(s, playerId, [{ type: 'play_card', cardInstanceId: c.instanceId }], true, planContext))) {if(declarationPlayRule(definition(s,c.instanceId))){for(const declaredAttribute of legalDeclaredAttributes(s,playerId,c.instanceId))result.push({type:'play_card',cardInstanceId:c.instanceId,declaredAttribute});}else result.push({ type: 'play_card', cardInstanceId: c.instanceId });}
+        if (!grantedCombatPlay && s.round.prioritySeat === p.seat && entersAttackArea(s, c.instanceId) && !staged.some((entry) => entry.cardInstanceId === c.instanceId && !entry.faceDown)) {
+          if (!turn || regularAttackPlan(s, playerId, [{ type: 'play_card', cardInstanceId: c.instanceId }], false, planContext)) {if(declarationPlayRule(definition(s,c.instanceId))){for(const declaredAttribute of legalDeclaredAttributes(s,playerId,c.instanceId))result.push({type:'stage_attack_card',cardInstanceId:c.instanceId,declaredAttribute});}else result.push({ type: 'stage_attack_card', cardInstanceId: c.instanceId });}
+        }
+      }
+      if (canRegularPlay && !alreadyStaged && !declarationPlayRule(definition(s,c.instanceId)) && !playFailure(s, playerId, c.instanceId, true)) {
+        if (!turn || regularAttackPlan(s, playerId, [{ type: 'play_card', cardInstanceId: c.instanceId, faceDown: true }], true, planContext)) result.push({ type: 'play_card', cardInstanceId: c.instanceId, faceDown: true });
+        if (s.round.prioritySeat === p.seat && entersAttackArea(s, c.instanceId) && !staged.some((entry) => entry.cardInstanceId === c.instanceId && entry.faceDown === true)) {
+          if (!turn || regularAttackPlan(s, playerId, [{ type: 'play_card', cardInstanceId: c.instanceId, faceDown: true }], false, planContext)) result.push({ type: 'stage_attack_card', cardInstanceId: c.instanceId, faceDown: true });
+        }
       }
     }
     for (const a of availableCardAbilities(s, c.instanceId, true)) {
