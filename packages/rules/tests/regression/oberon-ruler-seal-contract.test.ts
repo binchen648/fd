@@ -199,4 +199,90 @@ describe('servant.oberon sc-oberon-1 reveal & Ruler Seal option 1 override (Gate
     });
     expect(secondRes.ok).toBe(false);
   });
+
+  it('moves card.x-avenger to discard (never skill zone) when closed via silent-hellfire-residual or round-end cleanup after close', async () => {
+    const { advanceAbilityPhase } = await import('../../src/ability/interpreter');
+    const session = createMatchSession({
+      seed: 20261231,
+      preserveRosterOrder: true,
+      humanPlayerIds: ['p1', 'p2', 'p3', 'p4', 'p5', 'p6', 'p7'],
+      startingMasterIds: [
+        'master.kiritsugu', 'master.kayneth', 'master.shinji', 'master.waver',
+        'master.maiya', 'master.irisviel', 'master.olga-marie',
+      ],
+      startingServantIds: [
+        'servant.oberon', 'servant.boudica', 'servant.diarmuid', 'servant.anastasia',
+        'servant.angra', 'servant.enkidu', 'servant.gil',
+      ],
+    });
+    finishOpening(session);
+    const s = session.state;
+    const p1 = s.players[0]!;
+    const p2 = s.players[1]!;
+    const round = s.round.roundNumber;
+    for (const pl of s.players) pl.locationId = pl.id === p1.id || pl.id === p2.id ? 'miyama_town' : 'recon';
+
+    // 1) Real battle win triggers avenger.silent-hellfire-residual (close_source_card) -> MUST move to discard, never skill
+    const avengerWin = {
+      instanceId: 'test-avenger-win-' + p1.id,
+      definitionId: 'card.x-avenger',
+      ownerPlayerId: p1.id,
+      controllerPlayerId: p1.id,
+      zone: 'attack_area' as const,
+      visibility: { scope: 'public' as const },
+    };
+    const p1Strong = {
+      instanceId: 'test-p1-strong',
+      definitionId: 'basic.strength.5',
+      ownerPlayerId: p1.id,
+      controllerPlayerId: p1.id,
+      zone: 'attack_area' as const,
+      visibility: { scope: 'public' as const },
+    };
+    const p2Weak = {
+      instanceId: 'test-p2-weak',
+      definitionId: 'basic.strength.1',
+      ownerPlayerId: p2.id,
+      controllerPlayerId: p2.id,
+      zone: 'attack_area' as const,
+      visibility: { scope: 'public' as const },
+    };
+    s.cards.push(avengerWin, p1Strong, p2Weak);
+    s.abilityRuntime!.cardState[avengerWin.instanceId] = { active: true, faceDown: false, playedRound: round };
+    s.abilityRuntime!.cardState[p1Strong.instanceId] = { active: true, faceDown: false, playedRound: round };
+    s.abilityRuntime!.cardState[p2Weak.instanceId] = { active: true, faceDown: false, playedRound: round };
+    advanceAbilityPhase(s, 'battle', round);
+    s.round.prioritySeat = p1.seat;
+    for (let i = 0; i < 12 && session.state.round.activePhase === 'battle'; i += 1) {
+      const prio = session.state.players.find(pl => pl.seat === session.state.round.prioritySeat);
+      if (!prio || !session.passPriority(prio.id).ok) break;
+    }
+    expect(session.state.cards.find(c => c.instanceId === avengerWin.instanceId)?.zone).toBe('discard');
+    expect(session.state.abilityRuntime!.cardState[avengerWin.instanceId]?.active).toBe(false);
+
+    // 2) An inactive/closed card.x-avenger still in attack_area MUST move to discard at round end,
+    //    while an active residual card.x-avenger stays in attack_area across rounds.
+    const avengerClosed = {
+      instanceId: 'test-avenger-closed-' + p1.id,
+      definitionId: 'card.x-avenger',
+      ownerPlayerId: p1.id,
+      controllerPlayerId: p1.id,
+      zone: 'attack_area' as const,
+      visibility: { scope: 'owner_only' as const, ownerPlayerId: p1.id },
+    };
+    const avengerActive = {
+      instanceId: 'test-avenger-active-' + p1.id,
+      definitionId: 'card.x-avenger',
+      ownerPlayerId: p1.id,
+      controllerPlayerId: p1.id,
+      zone: 'attack_area' as const,
+      visibility: { scope: 'public' as const },
+    };
+    session.state.cards.push(avengerClosed, avengerActive);
+    session.state.abilityRuntime!.cardState[avengerClosed.instanceId] = { active: false, faceDown: true, playedRound: session.state.round.roundNumber };
+    session.state.abilityRuntime!.cardState[avengerActive.instanceId] = { active: true, faceDown: false, playedRound: session.state.round.roundNumber };
+    (session as unknown as { discardRoundAttackAreaCards(): void }).discardRoundAttackAreaCards();
+    expect(avengerClosed.zone).toBe('discard');
+    expect(avengerActive.zone).toBe('attack_area');
+  });
 });

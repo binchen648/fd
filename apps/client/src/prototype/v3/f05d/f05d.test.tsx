@@ -737,3 +737,39 @@ it('opens and closes the current school preview without submitting a choice',asy
   expect(screen.queryByRole('dialog')).toBeNull();
   expect(button).toHaveFocus();
 });
+
+it('renders derived reference cards (e.g. Oberon unentered Avenger) as non-clickable in V3UnifiedSkillGrid', () => {
+  const realSkill = makeCard('p1-servant.oberon.skill.sc-oberon-1', '与彼方同坠的梦之瞳眸', { visibility: '仅自己' });
+  const derivedAvenger = {
+    ...makeCard('derived-ref-p1-card.x-avenger', '复仇者职阶卡（Avenger Class）', {
+      cardType: '衍生说明',
+      visibility: '仅本人',
+      playKind: 'ability_only',
+    }),
+    definitionId: 'card.x-avenger',
+  };
+  const onInspectCard = vi.fn();
+  const onDispatch = vi.fn();
+  const { container } = render(
+    <V3UnifiedSkillGrid
+      servantSkills={[realSkill, derivedAvenger]}
+      masterSkills={[]}
+      masterAttackCards={[]}
+      availableActions={[]}
+      isSpectator={false}
+      onDispatch={onDispatch}
+      onInspectCard={onInspectCard}
+    />,
+  );
+  const derivedEl = container.querySelector('[data-f05d-skill-card="derived-ref-p1-card.x-avenger"]') as HTMLElement;
+  expect(derivedEl).not.toBeNull();
+  expect(derivedEl.getAttribute('aria-disabled')).toBe('true');
+  expect(derivedEl.getAttribute('data-derived-reference')).toBe('true');
+  fireEvent.click(derivedEl);
+  expect(onInspectCard).not.toHaveBeenCalled();
+  expect(onDispatch).not.toHaveBeenCalled();
+
+  const realEl = container.querySelector('[data-f05d-skill-card="p1-servant.oberon.skill.sc-oberon-1"]') as HTMLElement;
+  fireEvent.click(realEl);
+  expect(onInspectCard).toHaveBeenCalledWith(realSkill);
+});
