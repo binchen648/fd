@@ -1,3 +1,4 @@
+import { isArashStellaDefinition } from './arash-stella';
 import type { AuthoringAbility, AuthoringCard, RuleNode } from './types';
 
 export const SKILL_COPY_CARD = 'servant.benkei.skill.sc-benkei-3';
@@ -101,7 +102,7 @@ export function isRedSkillCard(card: AuthoringCard | undefined):card is Authorin
     (card.cardType==='master_skill' && card.playTiming?.mode!=='ability_only'));
 }
 export function isCopyableSkill(card: AuthoringCard | undefined):card is AuthoringCard {
-  return isRedSkillCard(card) && card.mode==='automatic' && card.id!==SKILL_COPY_CARD;
+  return isRedSkillCard(card) && card.mode==='automatic' && card.id!==SKILL_COPY_CARD && !isArashStellaDefinition(card.id);
 }
 export function copiedSkillDefinition(original: AuthoringCard, instanceId:string):AuthoringCard {
   const phaseClauses = new Map<string,{phase:string;active:boolean}>();

@@ -1,6 +1,6 @@
 import type { GameState } from '../schema/game';
 import {isAcceptedMasterAscensionUnlockAbility} from './master-ascension-unlock-capability';
-import type { AuthoringAbility, ExecutableCardDefinition } from './types';
+import type { ExecutableCardDefinition } from './types';
 import { isActiveAbilitySource } from '../core/card-source-state';
 import { commitVictoryPoints } from '../core/victory-point-transaction';
 import { terrainIndexes } from './terrain-state';
@@ -9,7 +9,7 @@ import { mapReplaceableAttributes, sameColorTokenAttribute } from './color-token
 import { situationById } from '../core/match-situations';
 import { doEventsOfType } from '../do-incremental-capture';
 
-import {MEAL_MASTER,MEAL_PROCUREMENT,MEAL_MENU,MEAL_GLUTTONY,MEAL_ASCENSION,MEAL_DISCARD,MEAL_FOODS,MEAL_EFFECTS,isMealAbility,mealDefinitionForAbility,FOOD_LABELS,mealCombinations,type MealFood} from './shirou-meal-contract';
+import {MEAL_MASTER,MEAL_PROCUREMENT,MEAL_MENU,MEAL_GLUTTONY,MEAL_ASCENSION,MEAL_FOODS,isMealAbility,mealDefinitionForAbility,FOOD_LABELS,mealCombinations,type MealFood} from './shirou-meal-contract';
 export * from './shirou-meal-contract';
 const ATTR=['\u529b\u91cf','\u8fc5\u6377','\u9b54\u672f'] as const;
 const key=(f:MealFood)=>'shirou-meal.food.'+f;

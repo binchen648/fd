@@ -436,7 +436,8 @@ export function projectRemoteRoomFixture(
         masterName: masterName(player.masterCardId),
         masterImageUrl: resolveEntityImageUrl('master',player.masterCardId),
         ...(player.servantPackage ? {servantImageUrl:resolveEntityImageUrl('servant',player.servantPackage.id)} : {}),
-        servantName: player.servantPackage?.name ?? '真名未公开',
+        servantName: player.servantDead ? '从者已退场' : (player.servantPackage?.name ?? '真名未公开'),
+        ...(player.servantDead ? { servantDead: true } : {}),
         ...(player.servantPackage?.class ? { servantClass: player.servantPackage.class } : {}),
         ...(typeof player.servantPackage?.publicInformation?.gender === 'string'
           ? { servantGender: player.servantPackage.publicInformation.gender }
@@ -503,7 +504,10 @@ export function projectRemoteRoomFixture(
     self: {
       masterName: masterName(match.view.players.find((player) => player.id === viewerId)?.masterCardId ?? '观战'),
       masterImageUrl: resolveEntityImageUrl('master',match.view.players.find(player=>player.id===viewerId)?.masterCardId ?? ''),
-      servantName: match.view.players.find((player) => player.id === viewerId)?.servantPackage?.name ?? '远程房间',
+      servantName: (() => {
+        const self = match.view.players.find((player) => player.id === viewerId);
+        return self?.servantDead ? '从者已退场' : (self?.servantPackage?.name ?? '远程房间');
+      })(),
       deck: (() => {
         const selfPlayer = match.view.players.find((player) => player.id === viewerId);
         const ownDeck = viewerId && match.ownDeckComposition?.playerId === viewerId ? match.ownDeckComposition : undefined;
