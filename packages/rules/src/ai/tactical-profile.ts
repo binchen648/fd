@@ -3,6 +3,7 @@ import {COLD_MASTER,COLD_SOURCE,COLD_REVEAL,COLD_STORE,isColdStorageAbility} fro
 import {ARJUNA,ARJUNA_S1,ARJUNA_S2,ARJUNA_S3,ARJUNA_BLESSED_HERO_ABILITY,ARJUNA_BLESSED_HERO_EFFECT,ARJUNA_BLESSED_HERO_TARGET,ARJUNA_PROPHECY_ABILITY,ARJUNA_PROPHECY_EFFECT,ARJUNA_JUDGMENT_ABILITY,ARJUNA_JUDGMENT_EFFECT} from '../ability/arjuna-abilities';
 import {ARASH,ARASH_DEVOTION,ARASH_CLAIRVOYANCE,ARASH_DEVOTION_ABILITY,ARASH_DEVOTION_EFFECT,ARASH_CLAIRVOYANCE_COMBAT_ABILITY,ARASH_CLAIRVOYANCE_EFFECT} from '../ability/arash-stella';
 import {SEI,SEI_S1,SEI_S2,SEI_S3,SEI_SPRING_WIN_ABILITY,SEI_SPRING_WIN_EFFECT,SEI_FULL_MOON_ABILITY,SEI_FULL_MOON_EFFECT,SEI_PILLOW_BOOK_ABILITY,SEI_PILLOW_BOOK_EFFECT} from '../ability/sei-shonagon-abilities';
+import {isJuliusStealthDefinition,isJuliusStealthAbility} from '../ability/julius-stealth-contract';
 import {isParvatiDrawAbility} from '../ability/parvati-draw';
 import {isParvatiTrishulaPlay} from '../ability/parvati-trishula';
 import { isEmiyaUbwBuildProfile, isEmiyaUbwResidualProfile } from '../ability/emiya-ubw';
@@ -150,6 +151,7 @@ export function buildTacticalProfile(character:ExecutableCharacterDefinition,
           if(id===MEAL_PROCUREMENT){mark('terrain',id);mark('provision',id);}
           if(id===MEAL_MENU){mark('mana',id);mark('power',id);mark('protection',id);}
         }
+        if (character.id==='master.julius' && isJuliusStealthDefinition(card as ExecutableCardDefinition) && isJuliusStealthAbility(ability,key)) mark('forcedDeploy',id);
         // Native two-faces mechanics describe possible actions, not the live role,
         // current legality, or any private information granted to the player.
         if (key===KIREI_SUPERVISOR||key===KIREI_EXECUTOR) {

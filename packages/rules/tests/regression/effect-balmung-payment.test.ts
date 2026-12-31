@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createMatchSession, restoreMatchSession } from '../../src/match-session';
-import { advanceAbilityPhase, initializeActionTurns, unmodifiedPrintedAttackRank } from '../../src/ability/interpreter';
+import { advanceAbilityPhase, dispatchAbilityCommand, initializeActionTurns, unmodifiedPrintedAttackRank } from '../../src/ability/interpreter';
 import { CHLOE_S3, CHLOE_PASSIVE_PLAY_ABILITY, CHLOE_PASSIVE_PLAY_TARGET } from '../../src/ability/chloe-abilities';
 import { quoteAmakusaMana } from '../../src/ability/amakusa-mana-payment';
 import { finishOpeningSession } from '../../../../e2e/support/fixed-roster-fixture';
@@ -100,6 +100,33 @@ describe('Chloe and native Sieg Balmung: effect-play payment continuation',()=>{
       expect(manaOf(after)).toBe(mana-paid);
       expect(counters(after)).toHaveLength(payment==='free'?1:0);
     },20000);
+
+  it('rejects malformed pending metadata before Balmung preflight or payment replay, while the authentic choices still work',()=>{
+    const {room,sword}=setup(8);
+    const rejectShape=(decisionId:string,selectedIds:string[])=>{
+      for(const field of ['target','context'] as const) {
+        for(const bad of [null,[]]) {
+          const corrupted=structuredClone(room.state);
+          Object.assign(corrupted.abilityRuntime!.pendingDecision!,{[field]:bad});
+          const before=structuredClone(corrupted);
+          const result=dispatchAbilityCommand(corrupted,'p1',{type:'choose_target',decisionId,selectedIds});
+          expect(result).toMatchObject({ok:false,events:[],calculations:[],rejection:{code:'resolution_failed'}});
+          expect(corrupted).toEqual(before);
+        }
+      }
+    };
+    rejectShape(room.state.abilityRuntime!.pendingDecision!.id,[sword]);
+    pick(room,sword);
+    rejectShape(room.state.abilityRuntime!.pendingDecision!.id,['paid']);
+    const corrupt=restore(room);
+    Object.assign(corrupt.state.abilityRuntime!.pendingDecision!.sharedAttackPayment!.previousDecision!,{target:null});
+    expect(()=>restore(corrupt)).toThrow();
+    const resumed=restore(room);
+    pick(resumed,'paid');
+    expect(manaOf(resumed)).toBe(4);
+    expect(sourceZone(resumed,sword)).toBe('attack_area');
+    expect(resumed.state.abilityRuntime!.attackPlayFacts!.filter(f=>f.instanceId===sword)).toHaveLength(1);
+  },20000);
 
   it('cancellation returns to the exact previous card selection with no charge or publication',()=>{
     const {room:initial,sword,seals,originalDecision}=setup(8); let room=initial;

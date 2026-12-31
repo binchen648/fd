@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { refreshDerivedCardPlayForbids } from '../../src/ability/color-token';
 import { CHLOE_S1, CHLOE_UBW_ABILITY, CHLOE_UBW_CLOSE_TARGET, CHLOE_UBW_PLAY_TARGET } from '../../src/ability/chloe-abilities';
-import { advanceAbilityPhase, getLegalActions, initializeActionTurns, isCanonicalGenericPendingDecisionForRestore } from '../../src/ability/interpreter';
+import { advanceAbilityPhase, dispatchAbilityCommand, getLegalActions, initializeActionTurns, isCanonicalGenericPendingDecisionForRestore } from '../../src/ability/interpreter';
 import { ARJUNA_BLESSED_HERO_ABILITY, ARJUNA_BLESSED_HERO_PLAY_TARGET, ARJUNA_BLESSED_HERO_TARGET, ARJUNA_S1 } from '../../src/ability/arjuna-abilities';
 import { PARVATI_PLAY, PARVATI_TRISHULA } from '../../src/ability/parvati-trishula';
 import { COPY_PRINTED_PROFILE_TARGET, SKILL_COPY_CARD } from '../../src/ability/skill-copy-stance';
@@ -365,6 +365,12 @@ describe('Unified pendingDecision projection parity, playability, and playBudget
     expect(followup.target.id).toBe(ARJUNA_BLESSED_HERO_PLAY_TARGET);
     expect(getLegalActions(session.state, p1.id)).toContainEqual(expect.objectContaining({ candidates: ['play:'+chosen.instanceId, 'keep'] }));
     const before = session.state.players[0]!.mana;
+    const badState=structuredClone(session.state);
+    Object.assign(badState.abilityRuntime!.pendingDecision!, {target:null});
+    const badBefore=structuredClone(badState);
+    expect(dispatchAbilityCommand(badState,p1.id,{type:'choose_target',decisionId:followup.id,selectedIds:['play:'+chosen.instanceId]}))
+      .toMatchObject({ok:false,events:[],calculations:[],rejection:{code:'resolution_failed'}});
+    expect(badState).toEqual(badBefore);
     const selected = session.dispatchPlayerAction(p1.id, { type: 'choose_target', decisionId: followup.id, selectedIds: ['play:'+chosen.instanceId] });
     expect(selected.ok, JSON.stringify(selected.rejection)).toBe(true);
     const mode = session.state.abilityRuntime!.pendingDecision!;

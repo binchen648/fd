@@ -204,7 +204,7 @@ describe('Sei Shonagon (Archer) native production admission', () => {
   });
 
   it('serializes two actual Full Moon Spring Trees with independent opponent phase choices',()=>{
-    const room=createSeiSession(20261325),s=room.state;
+    let room=createSeiSession(20261325),s=room.state;
     const {copies,priorOptions,priorPower,secondPower}=generateRealPillowBookCopies(room,true);
     (room as unknown as {discardRoundAttackAreaCards():void}).discardRoundAttackAreaCards();
     advanceAbilityPhase(s,'action',2);s.round.startingSeat=1;initializeActionTurns(s);
@@ -218,17 +218,29 @@ describe('Sei Shonagon (Archer) native production admission', () => {
     const first=s.abilityRuntime!.pendingDecision!;
     expect(first.target.id).toBe(SEI_INHERIT_ABILITY_TARGET);expect(first.context.sourceCardId).toBe(copies[0]);
     expect(first.candidates).toEqual(priorOptions[0]!.slice().sort());
+    const savedFirst=room.serializeSession();
+    const corrupt=restoreMatchSession(savedFirst,AUTH);
+    const custom=(corrupt.state.modeState as {seiPendingInherits?:Array<{ctx:{sourceCardId:string}}>})?.seiPendingInherits;
+    if(custom?.length){custom.pop();}
+    else {const frame=corrupt.state.abilityRuntime!.pendingCurseGuardPlayQueue?.find(e=>!Array.isArray(e));expect(frame).toBeDefined();frame!.pairs.pop();}
+    expect(()=>restoreMatchSession(corrupt.serializeSession(),AUTH)).toThrow();
+    room=restoreMatchSession(savedFirst,AUTH);s=room.state;
+    expect(s.abilityRuntime!.pendingDecision?.id).toBe(first.id);
+    expect(room.dispatchPlayerAction('p1',{type:'choose_target',decisionId:first.id,selectedIds:priorOptions[1]!.slice(0,1)}).ok).toBe(false);
     choose([first.candidates[0]!]);
     const second=s.abilityRuntime!.pendingDecision!;
     expect(second.target.id).toBe(SEI_INHERIT_ABILITY_TARGET);expect(second.context.sourceCardId).toBe(copies[1]);
     expect(second.candidates).toEqual(priorOptions[1]!.slice().sort());
+    room=restoreMatchSession(room.serializeSession(),AUTH);s=room.state;
+    expect(s.abilityRuntime!.pendingDecision?.id).toBe(second.id);
+    expect(room.dispatchPlayerAction('p1',{type:'choose_target',decisionId:first.id,selectedIds:[first.candidates[0]!]}).ok).toBe(false);
     choose([second.candidates[0]!]);
     expect(s.abilityRuntime!.pendingDecision).toBeUndefined();expect(s.players[0]!.mana).toBe(0);
     expect(calculateCardPower(s,copies[0]!).value).toBe(priorPower+3);expect(calculateCardPower(s,copies[1]!).value).toBe(secondPower+3);
-  });
+  },20000);
 
   it.each([false,true])('Full Moon with true Iliya discount and Amakusa contribution at zero own mana (cancel $0)',(cancel)=>{
-    const room=createSeiSession(20261326,'master.iliya','master.kiritsugu','master.amakusa'),s=room.state;
+    let room=createSeiSession(20261326,'master.iliya','master.kiritsugu','master.amakusa'),s=room.state;
     const {copies}=generateRealPillowBookCopies(room);
     (room as unknown as {discardRoundAttackAreaCards():void}).discardRoundAttackAreaCards();
     advanceAbilityPhase(s,'action',2);s.round.startingSeat=1;initializeActionTurns(s);
@@ -243,6 +255,8 @@ describe('Sei Shonagon (Archer) native production admission', () => {
     choose([copies[0]!]);expect(s.abilityRuntime!.pendingDecision?.target.id).toBe('amakusa-borrow-mana-payment');
     expect(s.players[0]!.mana).toBe(0);expect(s.players[6]!.mana).toBe(4);
     expect(s.cards.find(c=>c.instanceId===copies[0])?.zone).toBe('skill');
+    room=restoreMatchSession(room.serializeSession(),AUTH);s=room.state;
+    expect(s.abilityRuntime!.pendingDecision?.target.id).toBe('amakusa-borrow-mana-payment');
     if(cancel){
       choose(['amakusa-cancel-payment']);expect(s.abilityRuntime!.pendingDecision?.id).toBe(original);
       expect(s.players[6]!.mana).toBe(4);expect(s.cards.find(c=>c.instanceId===copies[0])?.zone).toBe('skill');
@@ -252,7 +266,7 @@ describe('Sei Shonagon (Archer) native production admission', () => {
     expect(s.players[0]!.mana).toBe(0);expect(s.players[6]!.mana).toBe(3);
     expect(s.cards.find(c=>c.instanceId===copies[0])).toMatchObject({zone:'attack_area',controllerPlayerId:'p1'});
     expect(s.abilityRuntime!.events.filter(e=>e.type==='amakusa_mana_contributed')).toHaveLength(1);
-  });
+  },20000);
 
   it('requires a real S3 creation receipt and refuses an unregistered generated S1 even with a per-game key',()=>{
     const room=createSeiSession(20261324),s=room.state;
@@ -274,5 +288,5 @@ describe('Sei Shonagon (Archer) native production admission', () => {
     const missing=restoreMatchSession(room.serializeSession(),AUTH);
     missing.state.abilityRuntime!.events=missing.state.abilityRuntime!.events.filter(e=>e.cardInstanceId!==copies[0]||e.type!=='sei_pillow_book_copy_created');
     expect(()=>restoreMatchSession(missing.serializeSession(),AUTH)).toThrow();
-  });
+  },20000);
 });

@@ -1,6 +1,11 @@
+import { readRefundedTerminalReceipt, readPendingRefundedTerminalReceipt, readProcessedTerminalResults } from './battle-terminal-evidence';
 import { GARETH_PAYMENT, DISCARD_PAYMENT, SIEG_PAYMENT, LIONKING_PAYMENT, BABYLON_PAYMENT, SHIROU_MEAL_PAYMENT } from './pre-stage-payment-contract';
 import {MEAL_MASTER,MEAL_PROCUREMENT,MEAL_MENU,MEAL_ASCENSION,MEAL_DISCARD,MEAL_PAYMENT,MEAL_FOODS,FOOD_LABELS,isMealFood,isMealAbility,isMealCandidate,mealSource,mealFoodPlay,isMealAttack,mealProcurementOptions,collectMealFood,mealMenuChoices,spendMealFood,protectMealRecycle,settleOrdinaryMealRecycle,foodCount,validMealHistory,type MealFood} from "./shirou-meal";
 import {ASC_CAST,ASC_EFFECT,shishigouAscensionProvider,shishigouAscensionGrantedAbility,hasPendingAscSpell,startAscSpell,ascPendingSpells,commitAscSpell,COLD_STORE,COLD_EFFECT,COLD_TARGET,COLD_RECEIPT,COLD_REVEAL,COLD_REVEAL_EFFECT,COLD_REVEAL_SLOT,COLD_ATTRIBUTE,COLD_POWER_TARGET,COLD_DESTINATION,isColdStorageAbility,coldStorageCandidates,captureColdStorageLifecycle,recordColdStorage,validColdStorageForRestore,coldRevealCandidates,coldSpellOptions,commitColdReveal,commitColdCast,coldRevealSpells,shishigouSpecialApplied,type ColdAgilityProof} from './shishigou-cold-storage';
+import {JULIUS_AGING,JULIUS_AGING_EFFECT,JULIUS_AGING_MODE,JULIUS_AGING_DISCARD,JULIUS_AGING_REMOVE,JULIUS_AGING_RANDOM} from './julius-aging-contract';
+import {validJuliusAgingSource,juliusAgingInventory,juliusAgingMode,juliusAgingDiscardSelection,beginJuliusAging,juliusAgingFallbackStarted,startJuliusAgingFallback,settleJuliusAging} from './julius-aging';
+import {JULIUS_DELAY,JULIUS_DELAY_EFFECT,isJuliusDelayAbility} from './julius-stealth-contract';
+import {canJuliusDelay,establishJuliusDelay,recordJuliusDelayPayment} from './julius-stealth';
 import {PARVATI_AROUND,normalizeParvatiAroundAttributes,recordParvatiAroundRecycle,validCurrentParvatiMovement,validParvatiAroundHistory} from './parvati-around';
 import {parvatiAtEliminationRisk} from './parvati-elimination';
 import {PARVATI_DRAW_SOURCE,PARVATI_DRAW,PARVATI_DRAW_EFFECT,PARVATI_DRAW_FINISH,beginParvatiDraw,pendingParvatiDrawnCard,finishParvatiDraw,validParvatiDrawParent,validParvatiDrawHistory,recordParvatiFormalDrawPlay} from './parvati-draw';
@@ -8234,6 +8239,7 @@ function canActivate(s: GameState, sourceId: string, a: AuthoringAbility, event?
     if(a.id===MEAL_MENU&&!mealMenuChoices(s,c.controllerPlayerId).length)return false;
   }
   if (a.id===FRANK_BATTLE_PRINTED_COST && frankBattlePrintedMana(s,context(s,sourceId,a.id,event),a)===undefined) return false;
+  if(a.id===JULIUS_DELAY&&(!isJuliusDelayAbility(a,card(s,sourceId).definitionId)||event||!canJuliusDelay(s,card(s,sourceId).controllerPlayerId,sourceId)))return false;
   if(a.id===JINAKO_ASCENSION_SKIP&&(!isJinakoAscensionAbility(a,card(s,sourceId).definitionId)||event||!canJinakoSkipDeployment(s,card(s,sourceId).controllerPlayerId)))return false;
   if(publicToolAbilityKind(a.id))return false; // Tools use their actor-specific native authority, including their owner.
   if((a.id===CIEL_SOUL_CRUSH||a.id===CIEL_GRANTED_SOUL_CRUSH)&&(!cielSoulCrushPlan(s,context(s,sourceId,a.id,event),a)?.targetIds.length||event))return false;
@@ -11581,15 +11587,13 @@ function committedPhaseClauseTerminal(s: GameState, source: CardInstance, a: Aut
   const declarationId = phaseClauseDeclaration(s,source,a);
   if (!declarationId || source.zone === 'outside_game' ||
       (a.id === RIN_ASCENSION_REMOVE && source.zone === 'removed_from_game')) return false;
-  const r = runtime(s), round = s.round.roundNumber, phaseId = `battle-phase:${round}`;
+  const r = runtime(s), round = s.round.roundNumber;
   const authored = r.pack.cards[source.definitionId]?.abilities;
   const declaration = authored?.find(ability => ability.id === declarationId);
   if (!authored?.some(ability => exactRestoreValue(a, ability)) || !declaration ||
       !(a.id === DEATH_CLAW_VP ? isDeathClawAbility(source.definitionId, declaration) : isRinAscensionGainSpent(declaration)) ||
-      !event || event.type !== 'after_battle_ended' || event.id !== `${phaseId}:after_battle_ended` ||
-      event.battlePhaseResolutionId !== phaseId || phase(s) !== 'combat' ||
-      !r.pendingBattleTerminalEvent || !exactRestoreValue(event, r.pendingBattleTerminalEvent) ||
-      r.battleTerminalRefundEventId !== event.id || !doHasProcessedEvent(r.processedEvents,event.id)) return false;
+      !event || phase(s) !== 'combat' ||
+      !readPendingRefundedTerminalReceipt(r,round,event,exactRestoreValue)) return false;
   const evidence = readCommittedPhaseObligationEvidence(r,round,source,declarationId);
   if (evidence.settledThisRound ||
       !condition(s,context(s,source.instanceId,a.id,event),{type:'source_phase_ability_used_this_round',abilityId:declarationId}) ||
@@ -11636,7 +11640,7 @@ const OZY_RETURN_TEMPLE = OZY_CANNON + '.return-temple-after-battle';
 /** The printed terminal obligation survives a closed source, but only a real
  * public play of this physical card and the authoritative terminal can arm it. */
 function committedOzyTempleReturn(s:GameState, source:CardInstance, a:AuthoringAbility, event?:AbilityEvent):boolean {
-  const r=runtime(s), phaseId='battle-phase:'+s.round.roundNumber, def=r.pack.cards[OZY_CANNON];
+  const r=runtime(s), def=r.pack.cards[OZY_CANNON];
   return source.definitionId===OZY_CANNON && source.ownerPlayerId===source.controllerPlayerId &&
     source.zone!=='outside_game' && phase(s)==='combat' && a.id===OZY_RETURN_TEMPLE && a.kind==='forced_trigger' &&
     isRedSkillCard(def) && def.id===OZY_CANNON && 'ownerId' in def && def.ownerId==='servant.ozymandias' && def.abilities.some(ability=>exactRestoreValue(ability,a)) &&
@@ -11650,10 +11654,8 @@ function committedOzyTempleReturn(s:GameState, source:CardInstance, a:AuthoringA
       constraints:[{type:'has_card_id',cardId:OZY_TEMPLE}]}]) &&
     exactRestoreValue(a.effects,[{type:'move_card',target:'placed_temple',to:{zone:'skill',owner:'controller'}}]) &&
     player(s,source.controllerPlayerId).servantCardId==='servant.ozymandias' &&
-    event?.type==='after_battle_ended' && event.id===phaseId+':after_battle_ended' &&
-    event.battlePhaseResolutionId===phaseId && r.pendingBattleTerminalEvent!==undefined &&
-    exactRestoreValue(event,r.pendingBattleTerminalEvent) && r.battleTerminalRefundEventId===event.id &&
-    doHasProcessedEvent(r.processedEvents,event.id) && hasCommittedFaceUpAttackPlayFact(s,source);
+    readPendingRefundedTerminalReceipt(r,s.round.roundNumber,event,exactRestoreValue)!==undefined &&
+    hasCommittedFaceUpAttackPlayFact(s,source);
 }
 
 // Source admission is independent of physical/public visibility. A playable red
@@ -13962,15 +13964,11 @@ function adjacentUnengagedOpponents(s: GameState, controllerId: string): string[
 }
 
 function terminalOpponentsBelowPower(s: GameState, ctx: EffectContext, threshold: number): string[] {
-  const r = runtime(s), event = ctx.event, phaseId = 'battle-phase:' + s.round.roundNumber;
-  if (event?.type !== 'after_battle_ended' || event.battlePhaseResolutionId !== phaseId ||
-      event.id !== phaseId + ':after_battle_ended' || r.battleTerminalRefundEventId !== event.id ||
-      !doHasProcessedEvent(r.processedEvents, event.id)) return [];
+  const r = runtime(s), receipt = readRefundedTerminalReceipt(r,s.round.roundNumber,ctx.event);
+  if (!receipt) return [];
   const ids = new Set<string>();
-  for (const id of event.resultIds ?? []) {
-    const result = r.trustedBattleResultSnapshots?.[id];
-    if (!result || result.resultId !== id || !doHasProcessedEvent(r.processedEvents, id) ||
-        result.battlePhaseResolutionId !== phaseId || !result.battleParticipantIds.includes(ctx.controllerId)) continue;
+  for (const result of readProcessedTerminalResults(r,receipt)) {
+    if (!result.battleParticipantIds.includes(ctx.controllerId)) continue;
     for (const candidate of result.battleParticipantIds) {
       const power = result.battleParticipantPowers?.[candidate];
       if (candidate !== ctx.controllerId && typeof power === 'number' && Number.isFinite(power) && power < threshold)
@@ -15724,6 +15722,38 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
         ...(assignController ? { ruleControllerPlayerId: ctx.controllerId } : {}),
         ...(['public', 'hidden_until_trigger'].includes(str(to.visibility)) ? { visibility: str(to.visibility) as 'public' | 'hidden_until_trigger' } : {}),
       });
+      break;
+    }
+    case JULIUS_AGING_EFFECT: {
+      if(!validJuliusAgingSource(s,ctx,a))reject('invalid_source','Invalid native Julius aging settlement');
+      const mode=juliusAgingMode(s,ctx);
+      if(mode===JULIUS_AGING_REMOVE){
+        const selected=juliusAgingDiscardSelection(s,ctx);
+        if(!selected)reject('illegal_target','Choose exactly two own discard cards');
+        resolveEffect(s,ctx,{type:'move_card',target:JULIUS_AGING_DISCARD,from:'discard',to:{zone:'removed_from_game'}});
+        if(!selected.every(id=>card(s,id).zone==='removed_from_game')||!settleJuliusAging(s,ctx,mode,selected))reject('resolution_failed','Julius aging removal did not settle atomically');
+      }else if(mode===JULIUS_AGING_RANDOM){
+        const hand=juliusAgingInventory(s,ctx.controllerId).hand;
+        resolveEffect(s,ctx,{type:'move_card',random:'hand',count:1,scope:{subject:'controller'},to:{zone:'discard'},target:'current_hand_pool'});
+        const ids=hand.filter(id=>card(s,id).zone==='discard');
+        if(ids.length!==1)reject('resolution_failed','Julius random discard did not settle');
+        const discarded=card(s,ids[0]!);
+        discarded.visibility={scope:'public'};
+        runtime(s).events.push({type:'random_hand_discard',playerId:ctx.controllerId,controllerId:ctx.controllerId,sourceCardId:ctx.sourceCardId,
+          abilityId:a.id,cardInstanceId:discarded.instanceId,fromZone:'hand',toZone:'discard',movedCount:1,visibility:'public',
+          details:{cardName:definition(s,discarded.instanceId)?.name??discarded.definitionId,sourceName:'快速老化'}});
+        if(!settleJuliusAging(s,ctx,mode,ids))reject('resolution_failed','Julius random discard receipt did not settle');
+      }else if(juliusAgingInventory(s,ctx.controllerId).modes.length){
+        reject('illegal_target','Choose an available Julius aging branch');
+      }else if(!juliusAgingFallbackStarted(s,ctx)){
+        if(!startJuliusAgingFallback(s,ctx))reject('invalid_source','Invalid Julius aging fallback');
+        const remaining=[{type:JULIUS_AGING_EFFECT}];
+        if(!drawCardsWithAutomaticRecycle(s,ctx,1,remaining))executeEffects(s,ctx,remaining);
+      }else if(!settleJuliusAging(s,ctx,'unavailable',[]))reject('resolution_failed','Julius aging fallback did not settle');
+      break;
+    }
+    case JULIUS_DELAY_EFFECT: {
+      if(!isJuliusDelayAbility(a,card(s,ctx.sourceCardId).definitionId)||!establishJuliusDelay(s,p.id,ctx.sourceCardId))reject('invalid_source','Invalid paid Julius battle deployment');
       break;
     }
     case JINAKO_SKIP_EFFECT: {
@@ -19074,6 +19104,15 @@ function findPendingTargetRestoreSpec(
   a: AuthoringAbility,
   effects: RuleNode[],
 ): PendingTargetRestoreSpec | undefined {
+  if(a.id===JULIUS_AGING&&effects[0]?.type===JULIUS_AGING_EFFECT){
+    if(!validJuliusAgingSource(s,ctx,a))return;
+    const {modes,discard}=juliusAgingInventory(s,ctx.controllerId);
+    if(ctx.selections[JULIUS_AGING_MODE]===undefined&&modes.length===2)
+      return {target:a.targets[0]!,candidates:modes,min:1,max:1,remainingEffects:effects};
+    if(juliusAgingMode(s,ctx)===JULIUS_AGING_REMOVE&&ctx.selections[JULIUS_AGING_DISCARD]===undefined)
+      return {target:a.targets[1]!,candidates:discard,min:2,max:2,remainingEffects:effects};
+    return;
+  }
   if (a.id===GOREDOLF_OPENING && isGoredolfOpeningEffect(effects[0])) {
     if (Object.prototype.hasOwnProperty.call(ctx.selections,GOREDOLF_OPENING_TARGET)) return;
     const plan=goredolfOpeningPlan(s,ctx);
@@ -20875,19 +20914,16 @@ function ensureRulerSealUseCardForIssuer(s: GameState, issuerPlayerId: PlayerId)
 }
 
 function bishamontenSealRecipients(s: GameState, ctx: EffectContext): string[] {
-  const r = runtime(s), e = ctx.event, phaseId = 'battle-phase:' + s.round.roundNumber;
+  const r = runtime(s);
   const source = s.cards.find(c => c.instanceId === ctx.sourceCardId);
   if (!source || source.ownerPlayerId !== ctx.controllerId || source.controllerPlayerId !== ctx.controllerId ||
-      source.zone !== 'attack_area' || !active(s, source.instanceId) || r.cardState[source.instanceId]?.faceDown ||
-      e?.type !== 'after_battle_ended' || e.battlePhaseResolutionId !== phaseId || e.id !== phaseId + ':after_battle_ended' ||
-      r.battleTerminalRefundEventId !== e.id || !doHasProcessedEvent(r.processedEvents, e.id) ||
-      !r.pack.cards[BISHAMONTEN_SEAL_CARD]?.abilities.some(isBishamontenSealUse) ||
+      source.zone !== 'attack_area' || !active(s, source.instanceId) || r.cardState[source.instanceId]?.faceDown) return [];
+  const receipt = readRefundedTerminalReceipt(r,s.round.roundNumber,ctx.event);
+  if (!receipt || !r.pack.cards[BISHAMONTEN_SEAL_CARD]?.abilities.some(isBishamontenSealUse) ||
       r.rulerSealBindings.some(b => b.abilityId === BISHAMONTEN_SEAL_GRANT && b.sourceCardId === source.instanceId &&
         b.grantedRound === s.round.roundNumber)) return [];
   const losers = new Set<string>();
-  for (const id of e.resultIds ?? []) {
-    const result = r.trustedBattleResultSnapshots?.[id];
-    if (result?.resultId !== id || result.battlePhaseResolutionId !== phaseId || !doHasProcessedEvent(r.processedEvents, id)) continue;
+  for (const result of readProcessedTerminalResults(r,receipt)) {
     for (const target of result.loserIds) {
       if (result.battleParticipantIds.includes(target) && !result.winners.includes(target)) losers.add(target);
     }
@@ -25182,6 +25218,7 @@ function beginParticipantDispute(s:GameState,ctx:EffectContext,chosen:string,coh
 }
 function executeEffects(s: GameState, ctx: EffectContext, effects: RuleNode[]): void {
   const a = abilityDefinition(s, ctx.sourceCardId, ctx.abilityId);
+  if(a.id===JULIUS_AGING&&!beginJuliusAging(s,ctx,a))reject('invalid_source','Invalid or already settled Julius aging');
   if(isTokiomiBurnCandidate(a)){
     if(!exactRestoreValue(effects,a.effects)||!validTokiomiBurnAbility(a,card(s,ctx.sourceCardId).definitionId))reject('illegal_action','Invalid Tokiomi Burn ability');
     if(isTokiomiFireProvision(a)&&trustedTokiomiFireProvision(s,ctx,a)){provisionGameStartSkillCards(s,ctx,a);return;}
@@ -27214,6 +27251,7 @@ function executeAbilityMutable(s: GameState, ctx: EffectContext, livePhaseComman
     ctx.resourceCostKey=key;
     runtime(s).events.push({type:'ability_cost_paid',playerId:p.id,sourceCardId:ctx.sourceCardId,abilityId:a.id,roundNumber:s.round.roundNumber,resource:'mana',before:shishigouManaBefore,after:shishigouManaBefore-ownAbilityMana,delta:-ownAbilityMana,details:{paymentKey:key,nominalMana:String(manaCost)}});
   }
+  if(a.id===JULIUS_DELAY&&!recordJuliusDelayPayment(s,p.id,ctx.sourceCardId,manaCost,ownAbilityMana))reject('invalid_cost','Invalid committed Julius delay payment');
   if (fixedControllerManaCost && isAddToAttackRouteCandidate(a)) executeFixedControllerManaCost(s, ctx, a);
   if (names.length) runtime(s).calculations.push({ controllerId: p.id, lines: names.map(name => ({ label: name, value: ctx.variables[name]! })) });
   for (const cost of a.cost.filter(c => c.type === 'move_source_card')) moveCard(s, ctx.sourceCardId, str(node(cost.to).zone));
@@ -34250,6 +34288,8 @@ export function dispatchAbilityCommand(s: GameState, playerId: string, command: 
     if (!command || typeof command !== 'object' || typeof command.type !== 'string')
       reject('illegal_action', 'Invalid command');
     const pending = runtime(copy).pendingDecision;
+    // Shared-payment preflight reads target/context before the inner dispatcher.
+    if (pending !== undefined && !hasPendingDecisionReadShape(pending)) reject('resolution_failed', 'Corrupt pending decision metadata');
     const share = pending?.sharedAttackPayment;
     let nextCommand: AbilityCommand | undefined = command;
     let commandActor=playerId;
