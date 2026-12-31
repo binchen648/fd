@@ -2,6 +2,10 @@ import {JULIUS_AGING,JULIUS_AGING_EFFECT,JULIUS_AGING_MODE,JULIUS_AGING_DISCARD,
 import {validJuliusAgingSource,juliusAgingInventory,juliusAgingMode,juliusAgingDiscardSelection,beginJuliusAging,juliusAgingFallbackStarted,startJuliusAgingFallback,settleJuliusAging} from './julius-aging';
 import {JULIUS_DELAY,JULIUS_DELAY_EFFECT,isJuliusDelayAbility} from './julius-stealth-contract';
 import {canJuliusDelay,establishJuliusDelay,recordJuliusDelayPayment} from './julius-stealth';
+import {PARVATI_AROUND,normalizeParvatiAroundAttributes,recordParvatiAroundRecycle,validCurrentParvatiMovement,validParvatiAroundHistory} from './parvati-around';
+import {parvatiAtEliminationRisk} from './parvati-elimination';
+import {PARVATI_DRAW_SOURCE,PARVATI_DRAW,PARVATI_DRAW_EFFECT,PARVATI_DRAW_FINISH,beginParvatiDraw,pendingParvatiDrawnCard,finishParvatiDraw,validParvatiDrawParent,validParvatiDrawHistory,recordParvatiFormalDrawPlay} from './parvati-draw';
+import {PARVATI_PLAY,liveParvatiPlaySource,recordParvatiTrishulaDeclaration,recordParvatiTrishulaSelection,recordParvatiCommittedAttacks,recordParvatiMagicBatch,parvatiTrishulaArmed,validParvatiTrishulaHistory} from './parvati-trishula';
 import { hasCurrentAlteraOrbitalEntry, hasHistoricalAlteraOrbitalEntry, qualifiesAsBattleAttack, readAlteraPlacementAnchor, planAlteraTearRelocation, commitAlteraTearRelocation, validAlteraRelocationHistory } from './battle-attack-eligibility';
 import { isNonRecursivePrintedAttackPower } from './printed-attack-rank';
 import { KIREI_EXECUTOR_CONDITION, KIREI_SUPERVISOR_CONDITION, KIREI_RECON_EFFECT, KIREI_ASCENSION, KIREI_BASIC_POWER, KIREI_ASCENSION_SUPERVISOR, KIREI_ASCENSION_EXECUTOR, KIREI_ASCENSION_DEFEAT_EFFECT, KIREI_DEFEAT_COMMITTED, isHistoricalKireiAscension, isKireiExecutorImmunity, isKireiSupervisorDefeat, isKireiBasicPower, kireiRole, nativeKireiRoleCondition, recordKireiClassIntel, knownKireiClassByPlayer, KIREI_INTEL_RECEIPT } from './kirei-role';
@@ -5190,6 +5194,19 @@ function candidates(s: GameState, ctx: EffectContext, target: RuleNode): string[
       .map(c => c.instanceId);
   }
   if (ctx.abilityId === GARETH_LANCE_DISCARD && target.id === GARETH_LANCE_DISCARD) return garethLanceDiscardCandidates(s, ctx.controllerId);
+  if (target.id === 'parvati-discard-basics') {
+    return s.cards
+      .filter(c => c.ownerPlayerId === ctx.controllerId && c.controllerPlayerId === ctx.controllerId && c.zone === 'discard' && definition(s, c.instanceId)?.cardType === 'basic_attack')
+      .map(c => c.instanceId);
+  }
+  if (target.id === 'parvati-trishula-hand') {
+    return s.cards
+      .filter(c => c.controllerPlayerId === ctx.controllerId && c.zone === 'hand' && definition(s, c.instanceId)?.cardType === 'basic_attack')
+      .map(c => c.instanceId);
+  }
+  if (target.id === 'parvati-trishula-opponent') {
+    return selectorPlayerIds(s, ctx, 'engaged_opponents_same_battlefield') ?? [];
+  }
   if(target.id==='direct_ruler_seal_option')return directSealOffer(s,ctx.directRulerSealId??'',ctx.controllerId)?.candidates??[];
   if(ctx.abilityId===WHEEL_ABILITY&&target.id===WHEEL_TARGET)return wheelOptions(s,ctx.sourceCardId,ctx.event);
   if (ctx.event?.type===EVENT_PLACEMENT_REVEALED && ctx.abilityId &&
@@ -5984,6 +6001,9 @@ function condition(s: GameState, ctx: EffectContext, c: RuleNode): boolean {
       const extra = structuredCounterValue(s, p.id, 'gareth_wolf_next_extra');
       return (engaged.length - 1 + extra) >= 1;
     }
+    case 'parvati_at_elimination_risk': return parvatiAtEliminationRisk(s,ctx.controllerId);
+    case 'parvati_trishula_armed':
+      return parvatiTrishulaArmed(s,ctx.sourceCardId,ctx.controllerId);
     case 'romulus_all_battle_opponents_are_rome':
       return phase(s)==='combat' && isBattlefield(s,p.locationId) && !isClosedBattlefield(s,p.locationId) &&
         allOpponentsAreRome(s,p.id,[p.id,...(selectorPlayerIds(s,ctx,'engaged_opponents_same_battlefield')??[])]);
@@ -8323,6 +8343,7 @@ function drainAmorEliminations(s:GameState):void {
 }
 
 function canActivateWithAvailableValues(s: GameState, sourceId: string, a: AuthoringAbility, event?: AbilityEvent): boolean {
+  if(a.id===PARVATI_PLAY&&(event||!liveParvatiPlaySource(s,card(s,sourceId),card(s,sourceId).controllerPlayerId)))return false;
   const phaseSource = a.id === DEATH_CLAW_VP || a.id === RIN_ASCENSION_REMOVE
     ? s.cards.find(c=>c.instanceId===sourceId) : undefined;
   const committedPhaseTerminal = !!phaseSource && committedPhaseClauseTerminal(s,phaseSource,a,event);
@@ -10343,7 +10364,7 @@ function drainCurseGuardPlayQueue(s: GameState, onlyBatch?:string):void {
       if(q.cursor%2===0){q.guardChecked=false;delete q.guardProtection;}
     });
     if(!q.guardEligible&&e.type==='on_card_played'){
-      recordFrankFormalPlayReceipt(s,e);recordEventPoolLossPlayReceipt(s,e);
+      recordFrankFormalPlayReceipt(s,e);recordEventPoolLossPlayReceipt(s,e);recordParvatiFormalDrawPlay(s,e);
     }
     if(dark)appendProcessedKey(runtime(s).processedEvents,e.id);
     else processEvent(s,guard?{...e,curseGuardPlayProtection:guard}:e);
@@ -11141,6 +11162,48 @@ function committedRoundEndManaPromise(s: GameState, source: CardInstance, a: Aut
 
 type OpeningUpkeepBoundary = 'defer' | 'settle';
 
+const HELLFIRE_GROWTH = 'servant.nobunaga.skill.sc-nobunaga-1.hellfire-growth';
+const HELLFIRE_SOURCE = 'servant.nobunaga.skill.sc-nobunaga-1';
+const FOOL_SOURCE = 'servant.nobunaga.skill.sc-nobunaga-3';
+const FOOL_REWARD = 'fool-defeat-reward';
+function effectiveFoolDefeat(s:GameState,event:AbilityEvent|undefined,actor:string):boolean {
+  return event?.type===CONTROLLER_DEFEATED_TRIGGER&&event.playerId===actor&&
+    event.id==='effective-defeat:'+s.round.roundNumber+':'+actor&&hasEffectDefeat(s,actor);
+}
+function nobunagaDefeatObserverPresent(s:GameState):boolean {
+  return s.cards.some(c=>c.definitionId===HELLFIRE_SOURCE&&active(s,c.instanceId)||
+    c.definitionId===FOOL_SOURCE&&['skill','attack_area','field'].includes(c.zone));
+}
+
+function hellfireWitness(s: GameState, event?: AbilityEvent): boolean {
+  const id=event?.playerId;
+  if (!id || event?.type!=='on_any_player_defeated_or_eliminated') return false;
+  const suffix=s.round.roundNumber+':'+id;
+  if (event.id==='any-player-eliminated:'+suffix)
+    return s.round.activePhase==='round_end' && s.players.some(p=>p.id===id && p.status==='eliminated');
+  return event.id==='effective-defeat:'+suffix && hasEffectDefeat(s,id);
+}
+
+// Observe committed assignments only. Do not broadcast another battle loss or
+// open other consumers' elimination windows when a layer becomes effective.
+export function observeEffectiveDefeatGrowth(s:GameState, targets:readonly string[]):void {
+  if (!targets.length || !s.abilityRuntime || !nobunagaDefeatObserverPresent(s)) return;
+  for (const playerId of new Set(targets)) {
+    if (!hasEffectDefeat(s,playerId)) continue;
+    const event:AbilityEvent={type:'on_any_player_defeated_or_eliminated',playerId,
+      id:'effective-defeat:'+s.round.roundNumber+':'+playerId};
+    for (const t of collectTriggeredAbilities(s,event)) {
+      if (t.abilityId===HELLFIRE_GROWTH)
+        executeAbility(s,context(s,t.cardInstanceId,t.abilityId,event));
+    }
+    const defeated:AbilityEvent={...event,type:CONTROLLER_DEFEATED_TRIGGER};
+    for(const t of collectTriggeredAbilities(s,defeated)){
+      if(t.abilityId===FOOL_REWARD&&card(s,t.cardInstanceId).definitionId===FOOL_SOURCE&&t.controllerId===playerId)
+        executeAbility(s,context(s,t.cardInstanceId,t.abilityId,defeated));
+    }
+  }
+}
+
 export function collectTriggeredAbilities(s: GameState, event: AbilityEvent, openingUpkeep?: OpeningUpkeepBoundary): TriggeredAbility[] {
   const found: TriggeredAbility[] = [];
   for (const c of s.cards) {
@@ -11191,6 +11254,11 @@ export function collectTriggeredAbilities(s: GameState, event: AbilityEvent, ope
         ? event.type === 'after_battle_ended'
         : ordinaryMatch;
       if (!matches) continue;
+      if (a.id===HELLFIRE_GROWTH && !hellfireWitness(s,event)) continue;
+      // The old battle-loser bridge still describes ordinary losses for its other
+      // consumers. Nobunaga's bracketed defeat reward subscribes only to effective defeat.
+      if(a.id===FOOL_REWARD&&c.definitionId===FOOL_SOURCE&&event.type===CONTROLLER_DEFEATED_TRIGGER&&
+        !effectiveFoolDefeat(s,event,c.controllerPlayerId)&&trustedControllerDefeatedFacts(s,c.controllerPlayerId,event))continue;
       if (event.type === 'while_active') {
         const transformed = runtime(s).transformedReturnSilenceSourceCardIds?.includes(c.instanceId) === true;
         const isSoulDragState = a.effects.some((effect) => effect.type === 'soul_drag_power_bonus');
@@ -11680,6 +11748,8 @@ export function discardRevealedOkitaBattleWeakness(s:GameState,id:string,playerI
 }
 function moveCard(s: GameState, id: string, zone: string, origin?: { sourceCardId: string; abilityId: string; preservePrivateExile?: true; preserveHiddenGravityPayment?: true; ordinaryDraw?: {claim:OrdinaryDrawChain;context:EffectContext;suffix:RuleNode[]} }): number {
   const physical=card(s,id);
+  const parvatiRecycleAttributes=origin?.abilityId===PARVATI_AROUND&&physical.zone==='discard'&&zone==='deck'
+    ? JSON.stringify(normalizeParvatiAroundAttributes(getEffectiveCardAttributes(s,id))):undefined;
   if(zone==='hand'&&physical.zone!=='hand'&&disputeFamily(s,id,physical.ownerPlayerId)&&disputeCohort(s,physical.ownerPlayerId).length>=2){
     const parent=origin as EffectContext|undefined;
         const draw=origin?.ordinaryDraw;
@@ -11747,7 +11817,7 @@ function moveCard(s: GameState, id: string, zone: string, origin?: { sourceCardI
       cardInstanceId: id,
       fromZone,
       toZone: 'deck',
-      details: { transitionKind: 'return_to_deck' },
+      details: { transitionKind: 'return_to_deck',...(parvatiRecycleAttributes===undefined?{}:{parvatiRecycleAttributes}) },
     });
   } else if (moved && zone === 'removed_from_game' && fromZone !== 'removed_from_game') {
     const privateMove = privateGravityPayment || prevVisibility.scope !== 'public' && ['hand', 'skill', 'deck', 'looked_cards'].includes(fromZone);
@@ -12060,12 +12130,12 @@ function fullRecycleListener(s: GameState, ownerId: string): CardInstance | unde
     definition(s,c.instanceId)?.abilities.some(isFullDiscardRecyclePowerAbility));
 }
 
-function shuffleDiscardCardsIntoDeck(s: GameState, ownerId: string, selected: readonly CardInstance[]): number {
+function shuffleDiscardCardsIntoDeck(s: GameState, ownerId: string, selected: readonly CardInstance[], origin?: {sourceCardId:string;abilityId:string}): number {
   const discard = s.cards.filter(c => c.ownerPlayerId === ownerId && c.zone === 'discard');
   const chosen = new Set(selected.map(c => c.instanceId));
   const moves = discard.filter(c => chosen.has(c.instanceId));
   let moved = 0;
-  for (const c of moves) moved += moveCard(s,c.instanceId,'deck');
+  for (const c of moves) moved += moveCard(s,c.instanceId,'deck',origin);
   if (!moved) return 0;
   shuffle(s,ownerId);
   if (moved === discard.length && discard.every(c=>c.zone==='deck') && fullRecycleListener(s, ownerId)) {
@@ -13169,8 +13239,20 @@ function settleControllerDefeatedVpReward(s: GameState, ctx: EffectContext, a: A
     reject('resolution_failed', 'Unsupported controller-defeated VP reward semantic shape');
   }
   const amount = controllerDefeatedVpRewardAmount(a);
+  const fool=a.id===FOOL_REWARD&&card(s,ctx.sourceCardId).definitionId===FOOL_SOURCE;
+  if(fool&&effectiveFoolDefeat(s,ctx.event,ctx.controllerId)){
+    const r=runtime(s),key='nobunaga-fool-defeat:'+JSON.stringify([s.round.roundNumber,ctx.sourceCardId,ctx.controllerId]);
+    if(!amount||amount!==3)reject('invalid_event','Fool requires its exact printed reward');
+    if(r.preventEffects||doHasProcessedEvent(r.processedEvents,key))return;
+    const p=player(s,ctx.controllerId),after=p.vp+amount;
+    if(!Number.isSafeInteger(p.vp)||p.vp<0||!Number.isSafeInteger(after))reject('invalid_state','Invalid Fool victory point balance');
+    appendProcessedKey(r.processedEvents,key);
+    commitEffectVictoryPoints(s,ctx,p.id,after,{requestedDelta:amount,emitZero:true});
+    return;
+  }
   const facts = trustedControllerDefeatedFacts(s, ctx.controllerId, ctx.event);
   if (!amount || !facts) reject('invalid_event', 'Controller-defeated VP reward requires trusted actual-defeat provenance');
+  if(fool)return; // A valid ordinary battle loss grants no printed bracketed-defeat reward.
 
   const r = runtime(s);
   if (r.preventEffects) {
@@ -14622,6 +14704,35 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
       });
       break;
     }
+    case 'parvati_ashes_of_kama_boost': {
+      r.ongoingEffects.push({
+        id: nextId(s, 'parvati-ashes-of-kama'),
+        sourceCardId: ctx.sourceCardId,
+        abilityId: ctx.abilityId,
+        controllerId: ctx.controllerId,
+        starts: 'immediate',
+        startRound: s.round.roundNumber,
+        duration: 'this_round',
+        expiresAtRound: s.round.roundNumber + 1,
+        cleanup: 'expire_after_duration',
+        publicZones: ['skill', 'attack_area'],
+        sourceMustRemainActive: false,
+        ruleModifiers: [{
+          sourceCardId: ctx.sourceCardId,
+          controllerId: ctx.controllerId,
+          definition: {
+            id: 'parvati_ashes_of_kama_power',
+            printedClause: '帕尔瓦蒂的攻击获得+1威力。',
+            type: 'combat_power_modifier',
+            rule: 'attack.currentPower',
+            operation: 'add',
+            value: 1,
+            scope: { object: 'attack_card', controller: 'controller' },
+          },
+        }],
+      });
+      break;
+    }
     case 'karna_zero_opponent_basic_attacks': {
       r.ongoingEffects.push({
         id: nextId(s, 'karna-kavacha-kundala'),
@@ -14748,6 +14859,48 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
       if (minLoserVp === globalMinVp) {
         resolveEffect(s, ctx, { type: 'adjust_victory_points', amount: 2 });
       }
+      break;
+    }
+    case PARVATI_DRAW_EFFECT: {
+      if(!beginParvatiDraw(s,ctx,a))reject('invalid_source','Parvati drawing requires its actual face-up play');
+      const suffix=[{type:PARVATI_DRAW_FINISH}];
+      if(!drawCardsWithAutomaticRecycle(s,ctx,1,suffix))executeEffects(s,ctx,suffix);
+      return;
+    }
+    case PARVATI_DRAW_FINISH: {
+      if(!validParvatiDrawParent(s,ctx,[effect],s.round.roundNumber))reject('invalid_source','Invalid Parvati draw continuation');
+      const drawnId=pendingParvatiDrawnCard(s,ctx);
+      if(!drawnId){
+        if(!finishParvatiDraw(s,ctx,'none'))reject('resolution_failed','Parvati draw continuation did not settle');
+        return;
+      }
+      const decision=parvatiImaginaryDiscardDecision(s,{...ctx,selections:{'parvati-drawn-card':[drawnId]}},nextId(s,'parvati-imaginary-discard'));
+      if(!decision||r.pendingDecision)reject('resolution_failed','Parvati draw choice could not be established');
+      r.pendingDecision=decision;return;
+    }
+    case 'parvati_imaginary_around': {
+      const selected = ctx.selections[str(effect.target)] ?? [];
+      if (selected.length !== 3 || new Set(selected).size !== 3) reject('illegal_target', 'Must select 3 distinct basic attacks from discard');
+      const cards = selected.map(id => card(s, id));
+      if (cards.some(c => c.ownerPlayerId !== p.id || c.controllerPlayerId !== p.id || c.zone !== 'discard' || definition(s, c.instanceId)?.cardType !== 'basic_attack')) {
+        reject('illegal_target', 'Selected cards must be controller basic attacks in discard');
+      }
+      if(shuffleDiscardCardsIntoDeck(s,p.id,cards,ctx)!==3)reject('resolution_failed','Parvati must recycle three actual basic attacks');
+      const receipt=recordParvatiAroundRecycle(s,ctx,selected);
+      if(!receipt)reject('resolution_failed','Parvati recycle must preserve the actual effective attributes');
+      if(receipt.details?.branch==='power'){
+        installTargetedTotalPower(s,ctx,[p.id],4,'parvati_imaginary_around_power');
+      } else if(receipt.details?.branch==='movement'){
+        const decision=parvatiImaginaryMoveDecision(s,ctx,nextId(s,'parvati-imaginary-move'));
+        if(decision)r.pendingDecision=decision;
+      }
+      break;
+    }
+    case 'parvati_trishula_play': {
+      if(!recordParvatiTrishulaDeclaration(s,ctx.sourceCardId,p.id))reject('invalid_source','Trishula requires the actual action source');
+      const hand=parvatiTrishulaHandDecision(s,ctx,nextId(s,'parvati-trishula-hand'));
+      if(hand)r.pendingDecision=hand;
+      else if(!recordParvatiTrishulaSelection(s,ctx.sourceCardId,p.id,[]))reject('resolution_failed','Trishula empty selection did not settle');
       break;
     }
     case 'claim_and_discard_location_events': {
@@ -15277,7 +15430,7 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
       }
       processEvent(s, { id: nextId(s, 'declare'), type: 'on_use_declared', playerId: p.id, sourceCardId: ctx.sourceCardId, playedCards: [{ instanceId: ctx.sourceCardId, controllerId: p.id, cardType: definition(s, ctx.sourceCardId)!.cardType, faceDown: effect.face === 'face_down' }] });
       const playEvent:AbilityEvent={ id: nextId(s, 'play'), type: 'on_card_played', playerId: p.id, sourceCardId: ctx.sourceCardId, playedCards: [{ instanceId: ctx.sourceCardId, controllerId: p.id, cardType: definition(s, ctx.sourceCardId)!.cardType, faceDown: effect.face === 'face_down' }] };
-      recordFrankFormalPlayReceipt(s,playEvent);
+      recordFrankFormalPlayReceipt(s,playEvent);recordParvatiFormalDrawPlay(s,playEvent);
       recordEventPoolLossPlayReceipt(s,playEvent);
       processEvent(s,playEvent);
       break;
@@ -16756,6 +16909,12 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
       }
       const amount = effect.amount === undefined ? 1 : Math.max(1, Number(effect.amount));
       const maxBonus = effect.maxBonus === undefined ? 7 : Math.max(1, Number(effect.maxBonus));
+      if (a.id===HELLFIRE_GROWTH) {
+        if (!hellfireWitness(s,ctx.event) || !active(s,ctx.sourceCardId)) break;
+        const key='hellfire-credit:'+JSON.stringify([s.round.roundNumber,ctx.sourceCardId,ctx.event!.playerId]);
+        if (doHasProcessedEvent(r.processedEvents,key) || (r.cardState[ctx.sourceCardId]?.permanentPowerBonus ?? 0)>=maxBonus) break;
+        appendProcessedKey(r.processedEvents,key);
+      }
       const cs = r.cardState[ctx.sourceCardId] ?? (r.cardState[ctx.sourceCardId] = { active: false, faceDown: false, playedRound: 0 });
       cs.permanentPowerBonus = Math.min(maxBonus, (cs.permanentPowerBonus ?? 0) + amount);
       r.events.push({
@@ -17646,6 +17805,14 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
       if (effect.type === 'close_source_card' && isCardCloseForbidden(s, ctx.sourceCardId)) {
         reject('resolution_failed', 'Close source card is forbidden by a live rule modifier.');
       }
+      // Silent Hellfire closes a non-skill attack under the ordinary own-close
+      // rule: it stays in the attack area, dark and inactive, until round cleanup.
+      if (effect.type === 'close_source_card' && a.id === 'avenger.silent-hellfire-residual' &&
+          a.activation.trigger === 'after_controller_wins_battle' &&
+          card(s,ctx.sourceCardId).definitionId === 'card.x-avenger') {
+        closeOwnAttack(s,ctx.controllerId,ctx.sourceCardId,false,a.id);
+        break;
+      }
       const isRyoumaOncePerGameClose = a.id === 'sc-ryouma-1.mana-close' &&
         a.activation.trigger === 'round_end' &&
         card(s, ctx.sourceCardId).definitionId === 'servant.ryouma.skill.sc-ryouma-1';
@@ -18184,6 +18351,7 @@ function exactNumberMap(left: Record<string, number>, right: Record<string, numb
 
 /** Restore-time semantic/provenance gate for executable deferred AbilityRuntime state. */
 export function isDeferredAbilityRuntimeProvenanceValidForRestore(s: GameState): boolean {
+  if(!validParvatiTrishulaHistory(s)||!validParvatiDrawHistory(s)||!validParvatiAroundHistory(s))return false;
   if(!validNativeRoundAttemptStateForRestore(s)||!validSakuraCorrosionTransfersForRestore(s)||!validEmiyaUbwBuildHistoryForRestore(s))return false;
   if (!validTwelveLaborsForRestore(s)) return false;
   if(!validEventPoolLossForRestore(s))return false;
@@ -18975,6 +19143,44 @@ function finishSakuraCorrosion(s:GameState,d:PendingDecision,selected:string[]):
   r.events.push({type:'sakura_corrosion_committed',playerId:owner,sourceCardId:source.instanceId,abilityId:ctx.abilityId,movedCount:selected.length});
 }
 
+/** Rebuild the entire current move window from the actual three recycled entities. */
+function parvatiImaginaryMoveDecision(s:GameState,ctx:EffectContext,id:string):PendingDecision|undefined {
+  const r=runtime(s),source=s.cards.find(c=>c.instanceId===ctx.sourceCardId),selected=ctx.selections['parvati-discard-basics'];
+  if(!/^parvati-imaginary-move-[1-9][0-9]*$/.test(id)||ctx.abilityId!==PARVATI_AROUND||
+    !source||source.controllerPlayerId!==ctx.controllerId||source.definitionId!==PARVATI_DRAW_SOURCE||!isActiveCardSource(s,source.instanceId)||
+    s.round.activePhase!=='action'||r.usedAbilities[source.instanceId+':'+ctx.abilityId]!==s.round.roundNumber||
+    Object.keys(ctx.selections).length!==1||selected?.length!==3||new Set(selected).size!==3)return;
+  if(!validCurrentParvatiMovement(s,ctx,selected)||!selected.every(cardId=>s.cards.some(c=>c.instanceId===cardId&&c.ownerPlayerId===ctx.controllerId&&c.zone==='deck'&&definition(s,cardId)?.cardType==='basic_attack')))return;
+  if(goredolfOwnTurnMovementLocked(s,ctx.controllerId)||movementLockedByPersistentRule(s,ctx.controllerId)||rulerSealMovementLocked(s,ctx.controllerId))return;
+  const target:RuleNode={id:'parvati-imaginary-move',type:'location',constraints:[{type:'any_enabled_location'}],count:{min:1,max:1}};
+  const destinations=candidates(s,ctx,target).filter(location=>location!==player(s,ctx.controllerId).locationId&&location!=='moon_holy_grail'&&
+    quoteAmakusaVoluntaryEntry(s,ctx.controllerId,location as LocationId,ctx.controllerId)?.affordable!==false);
+  if(!destinations.length)return;
+  return {id,controllerId:ctx.controllerId,context:ctx,target,candidates:destinations,min:1,max:1,remainingEffects:[]};
+}
+function parvatiImaginaryDiscardDecision(s:GameState,ctx:EffectContext,id:string):PendingDecision|undefined{
+  if(!/^parvati-imaginary-discard-[1-9][0-9]*$/.test(id)||ctx.abilityId!==PARVATI_DRAW||
+     Object.keys(ctx.selections).length!==1||ctx.selections['parvati-drawn-card']?.length!==1)return;
+  const plain={...ctx,selections:{}};
+  if(!validParvatiDrawParent(s,plain,[{type:PARVATI_DRAW_FINISH}],s.round.roundNumber))return;
+  const drawnId=pendingParvatiDrawnCard(s,plain);
+  if(!drawnId||ctx.selections['parvati-drawn-card'][0]!==drawnId)return;
+  const drawnName=definition(s,drawnId)?.name??'刚抽的牌';
+  return {id,controllerId:ctx.controllerId,context:ctx,target:{id:'parvati-imaginary-discard',type:'choice',
+    options:[{id:'keep',label:'保留《'+drawnName+'》'},{id:'discard',label:'弃置《'+drawnName+'》'}],count:{min:1,max:1}},
+    candidates:['keep','discard'],min:1,max:1,remainingEffects:[]};
+}
+function parvatiTrishulaHandDecision(s:GameState,ctx:EffectContext,id:string):PendingDecision|undefined{
+  const source=s.cards.find(c=>c.instanceId===ctx.sourceCardId);
+  if(!/^parvati-trishula-hand-[1-9][0-9]*$/.test(id)||ctx.abilityId!==PARVATI_PLAY||ctx.event||!source||
+     !liveParvatiPlaySource(s,source,ctx.controllerId)||runtime(s).usedAbilities[source.instanceId+':'+PARVATI_PLAY]!==s.round.roundNumber||
+     Object.keys(ctx.selections).length||Object.keys(ctx.variables).length||ctx.bindings&&Object.keys(ctx.bindings).length)return;
+  const hand=candidates(s,ctx,{id:'parvati-trishula-hand',type:'card_instance'});
+  if(!hand.length)return;
+  const max=Math.min(3,hand.length);
+  return {id,controllerId:ctx.controllerId,context:ctx,target:{id:'parvati-trishula-hand',type:'card_instance',count:{min:0,max}},
+    candidates:hand,min:0,max,remainingEffects:[]};
+}
 export function isCanonicalGenericPendingDecisionForRestore(s: GameState, decision: PendingDecision): boolean {
   if(isTokiomiBurnRemovalDecision(decision))return exactRestoreValue(decision,expectedTokiomiBurnDecision(s,decision));
   if(isPublicToolDecision(decision))return exactRestoreValue(decision,expectedPublicToolDecision(s,decision.id));
@@ -19101,6 +19307,18 @@ export function isCanonicalGenericPendingDecisionForRestore(s: GameState, decisi
   if (decision.target.id===GARETH_WOLF_PLAY) return validGarethWolfPlayDecision(s,decision);
   if (decision.target.id===SIEG_BALMUNG_COUNTER || decision.context.abilityId===SIEG_BALMUNG_COUNTER) return validSiegBalmungCounter(s,decision);
   if (decision.target.id===SIEG_BALMUNG_PAYMENT || decision.context.abilityId===SIEG_BALMUNG_PAYMENT) return validSiegBalmungPayment(s,decision);
+  if(decision.target.id==='parvati-imaginary-discard'){
+    const expected=parvatiImaginaryDiscardDecision(s,decision.context,decision.id);
+    return !!expected&&exactRestoreValue(expected,decision);
+  }
+  if(decision.target.id==='parvati-imaginary-move'){
+    const expected=parvatiImaginaryMoveDecision(s,decision.context,decision.id);
+    return !!expected&&exactRestoreValue(expected,decision);
+  }
+  if (decision.target.id === 'parvati-trishula-hand' || decision.context.abilityId===PARVATI_PLAY) {
+    const expected=parvatiTrishulaHandDecision(s,decision.context,decision.id);
+    return !!expected&&exactRestoreValue(expected,decision);
+  }
   if (decision.target.id === BABYLON_CHOICE || decision.context.abilityId === BABYLON_CHOICE) return validBabylonDecision(s, decision);
   if (isNurseryGriefDecision(decision)) return validNurseryGriefDecision(s, decision);
   if (decision.target.id===NITO_RESTORE_TARGET) return !!nitocrisRestorationPending(s,decision);
@@ -19124,6 +19342,7 @@ export function isCanonicalGenericPendingDecisionForRestore(s: GameState, decisi
         ability.effects[0]?.counterKey !== interaction.counterKey) return false;
     if (interaction.kind === 'automatic_recycle_keep_v1') {
       if (decision.context.abilityId===TURNING_FORTUNE_ACTION && !turningFortuneRecycleValid(s,decision)) return false;
+      if(decision.context.abilityId===PARVATI_DRAW&&!validParvatiDrawParent(s,decision.context,decision.remainingEffects,s.round.roundNumber))return false;
       if(interaction.drawChain ? !validOrdinaryDrawRecycle(s,decision) : ownerDeckGrantRecycleCandidate(s,decision) && !ownerDeckGrantRecycleValid(s,decision)) return false;
       if(!validShiftedRefillState(s)||hasShiftedRefillInProgress(s)&&!activeShiftedRefillPending(s,decision)) return false;
       const candidates = s.cards.filter(card => card.ownerPlayerId === interaction.controllerId && card.zone === 'discard').map(card => card.instanceId);
@@ -23558,6 +23777,7 @@ function settleParticipantDispute(s:GameState,d:PendingDecision,choice:string,ch
   r.events.push({type:PARTICIPANT_DEFEAT_AUTHORIZED,playerId:owner.id,controllerId:owner.id,visibility:owner.id,...origin,roundNumber:s.round.roundNumber,resultId,
    details:{producer:'self_dispute_decline_v1',episodeId:m.episodeId,sourceDefinitionId:family.definitionId,targetPlayerId:owner.id,cohort:JSON.stringify(m.cohort)}});
   if(!appendParticipantEffectDefeat(s,resultId))reject('resolution_failed','Participant defeat was not authorized');
+  observeEffectiveDefeatGrowth(s,[owner.id]);
   for(const id of m.cohort)moveCard(s,id,'discard',origin);
  }
  if(r.pendingDecision||r.responseWindows.length||r.hostRequests.length)reject('unsupported','WIP: nested dispute continuation not yet supported');
@@ -27808,8 +28028,15 @@ export function offerDirectCarmillaBloodbath(s: GameState, actor: string, ordina
   r.responseWindows.push(offer);
 }
 
-function offerCarmillaAfterDefeatUnmasked(before: GameState, after: GameState): void {
-  if (before.round.roundNumber !== after.round.roundNumber || after.round.activePhase !== 'battle') return;
+function observeDefeatAfterCommand(before: GameState, after: GameState): void {
+  if (before.round.roundNumber !== after.round.roundNumber) return;
+  const r=before.abilityRuntime;
+  if ((r?.effectDefeats?.length || r?.participantEffectDefeats?.length || r?.creationDestructionOutcome ||
+       r?.roundStartDefeatObligations?.length || r?.karnaNextRoundDefeats?.length) &&
+      nobunagaDefeatObserverPresent(after)) {
+    observeEffectiveDefeatGrowth(after,after.players.filter(p=>!hasEffectDefeat(before,p.id)).map(p=>p.id));
+  }
+  if (after.round.activePhase !== 'battle') return;
   const prior = before.abilityRuntime?.effectDefeats;
   const current = after.abilityRuntime?.effectDefeats;
   if (!prior?.length || !current?.length) return;
@@ -27862,7 +28089,7 @@ export function processAbilityEvent(s: GameState, event: AbilityEvent): void {
   dissolveTemporaryAttacks(copy, { expireAtRoundEnd: false });
   offerCarmillaBloodbathFromManaOverflow(copy, s.abilityRuntime?.effectDefeats?.length ?? 0);
   pruneCarmillaBloodbathWindows(copy);
-  offerCarmillaAfterDefeatUnmasked(s, copy);
+  observeDefeatAfterCommand(s, copy);
   if(canonical&&copy.abilityRuntime?.pendingPostScoringCursor?.rootId===event.id){
     if(readMorganIdealOutcome(copy)||readSaberExcaliburVictory(copy))finishPostScoringCursor(copy,event);
     else recordPostScoringCursor(copy);
@@ -27884,7 +28111,7 @@ export function processAbilitySystemEvent(s: GameState, label: string, event: Om
   dissolveTemporaryAttacks(copy, { expireAtRoundEnd: false });
   offerCarmillaBloodbathFromManaOverflow(copy, s.abilityRuntime?.effectDefeats?.length ?? 0);
   pruneCarmillaBloodbathWindows(copy);
-  offerCarmillaAfterDefeatUnmasked(s, copy);
+  observeDefeatAfterCommand(s, copy);
   if(runtime(copy).pendingAfterPlayBatches?.length){drainAliceTeslaPlayChoices(copy);drainAfterPlayBatches(copy);}
   runtime(copy).revision++;
   Object.assign(s, copy);
@@ -28172,7 +28399,10 @@ export function advanceAbilityPhase(
   try {
     cleanupOngoing(copy);
     cleanupStatuses(copy);
-    if (round > s.round.roundNumber && next==='round_start') settleRoundStartPlayerDefeats(copy);
+    if (round > s.round.roundNumber && next==='round_start') {
+      settleRoundStartPlayerDefeats(copy);
+      observeEffectiveDefeatGrowth(copy,copy.players.map(p=>p.id));
+    }
     if (boundary === 'round_start_entry') {
       // The offline round-start systems must run after old-round retirement, before opening hooks.
       dissolveTemporaryAttacks(copy);
@@ -30137,6 +30367,37 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
         }
         delete r.pendingDecision;break;
       }
+      if(d.target.id==='parvati-imaginary-discard'){
+        if(!isCanonicalGenericPendingDecisionForRestore(s,d)||!Array.isArray(selected)||selected.length!==1||!d.candidates.includes(selected[0]!))
+          reject('illegal_target','Choose whether to keep the actual drawn card');
+        const drawnId=d.context.selections['parvati-drawn-card']![0]!,outcome=selected[0] as 'keep'|'discard';
+        if(outcome==='discard'&&moveCard(s,drawnId,'discard',{sourceCardId:d.context.sourceCardId,abilityId:d.context.abilityId})!==1)
+          reject('resolution_failed','Parvati drawn card was not discarded');
+        if(!finishParvatiDraw(s,d.context,outcome))reject('resolution_failed','Parvati draw already settled');
+        delete r.pendingDecision;break;
+      }
+      if (d.target.id === 'parvati-imaginary-move') {
+        if(!isCanonicalGenericPendingDecisionForRestore(s,d)||!Array.isArray(selected)||selected.length!==1||!d.candidates.includes(selected[0]!))
+          reject('illegal_target','Select a valid destination');
+        const moveCtx: EffectContext = { ...d.context, selections: { ...d.context.selections, 'parvati-imaginary-move': [selected[0]!] } };
+        delete r.pendingDecision;
+        resolveEffect(s, moveCtx, { type: 'move_player', player: 'controller', to: 'parvati-imaginary-move' });
+        break;
+      }
+      if (d.target.id === 'parvati-trishula-hand') {
+        if (!isCanonicalGenericPendingDecisionForRestore(s,d)||!Array.isArray(selected) || selected.length > d.max || new Set(selected).size !== selected.length ||
+            !selected.every(id => d.candidates.includes(id)))
+          reject('illegal_target', 'Select up to 3 distinct basic attacks from hand');
+        delete r.pendingDecision;
+        if(!recordParvatiTrishulaSelection(s,d.context.sourceCardId,playerId,selected))reject('invalid_source','Trishula selection requires a real declaration');
+        if (selected.length) {
+          if(!liveParvatiPlaySource(s,card(s,d.context.sourceCardId),playerId)||r.usedAbilities[d.context.sourceCardId+':'+PARVATI_PLAY]!==s.round.roundNumber)
+            reject('invalid_source','Trishula requires its own committed action source');
+          playBatch(s,playerId,selected.map(id=>({type:'play_card' as const,cardInstanceId:id})),'effect',false,false,['hand'],false,0,undefined,undefined,false,false,
+            (state,id)=>definition(state,id)?.cardType==='basic_attack',d.context.sourceCardId);
+        }
+        break;
+      }
       if (d.target.id === BABYLON_CHOICE || d.context.abilityId === BABYLON_CHOICE) {
         if (!validBabylonDecision(s,d) || !Array.isArray(selected) || selected.length !== 1 || !d.candidates.includes(selected[0]!)) {
           reject('illegal_target','Select one current Babylon option');
@@ -31520,7 +31781,7 @@ function playBatch(s: GameState, playerId: string, choices: BabylonPlay[], quota
   advanceGroupException = false, sourceZones: readonly string[] = ['hand', 'skill'], ignoreRestrictedDrawLock = false,
   manaDiscount: number | ((instanceId: string) => number) = 0,
   griefPayment?: {sourceId:string;cardId:string;recipientId:string},
-  boundPlayAttributes?: ReadonlyMap<string,string[]>, allowGuardedEffectPlay = false, waiveEightManaGate = false, allowsFace?:EffectPlayPolicy['allowsFace']): void {
+  boundPlayAttributes?: ReadonlyMap<string,string[]>, allowGuardedEffectPlay = false, waiveEightManaGate = false, allowsFace?:EffectPlayPolicy['allowsFace'], parvatiSourceId?:string): void {
   if (hasEffectDefeat(s, playerId)) reject('defeated_cannot_play', 'A defeated player cannot play cards');
   if(quota==='effect')choices=resolveEffectPlayChoices(s,playerId,choices,{waiveManaCost,advanceGroupException,sourceZones,ignoreRestrictedDrawLock,manaDiscount,waiveEightManaGate,allowsFace});
   if(allowsFace){const preview=basicConversionPreview(s,playerId,choices);if(!preview||choices.some(choice=>!allowsFace(preview,choice.cardInstanceId)))reject('illegal_target','Selected attack face no longer meets its effect requirements');}
@@ -32018,6 +32279,8 @@ function playBatch(s: GameState, playerId: string, choices: BabylonPlay[], quota
     playedCards:playedCards.map(c=>({...c,definitionId:card(s,c.instanceId).definitionId,
       playedAtSequence:runtime(s).cardState[c.instanceId]!.playedAtSequence!,paidManaOnPlay:paidManaByCard.get(c.instanceId)!})),
   };
+  if(parvatiSourceId&&(!recordParvatiCommittedAttacks(s,parvatiSourceId,committedBatch,id=>getEffectiveCardAttributes(s,id))||
+     !recordParvatiMagicBatch(s,parvatiSourceId,committedBatch)))reject('resolution_failed','Invalid committed Trishula magic batch');
   const afterBatch=playedCards.length>0&&s.cards.some(source=>source.controllerPlayerId===playerId&&
     definition(s,source.instanceId)?.abilities.some(a=>a.activation.trigger==='after_card_batch_played'))?committedBatch:undefined;
   const faceUp=choices.filter(c=>!c.faceDown);
@@ -32041,7 +32304,7 @@ function playBatch(s: GameState, playerId: string, choices: BabylonPlay[], quota
       ])};
     const r=runtime(s);
     (r.pendingCurseGuardPlayQueue??=[]).unshift(frame);
-    if(hasGuardOpportunity)for(const pair of frame.pairs){recordFrankFormalPlayReceipt(s,pair[1]);recordEventPoolLossPlayReceipt(s,pair[1]);}
+    if(hasGuardOpportunity)for(const pair of frame.pairs){recordFrankFormalPlayReceipt(s,pair[1]);recordEventPoolLossPlayReceipt(s,pair[1]);recordParvatiFormalDrawPlay(s,pair[1]);}
     drainCurseGuardPlayQueue(s,frame.batch.id);
   }
   if(afterBatch) {
@@ -32308,7 +32571,7 @@ export function dispatchAbilityCommand(s: GameState, playerId: string, command: 
     drainBattleStart(copy);
     offerCarmillaBloodbathFromManaOverflow(copy, runtime(s).effectDefeats?.length ?? 0);
     pruneCarmillaBloodbathWindows(copy);
-    offerCarmillaAfterDefeatUnmasked(s, copy);
+    observeDefeatAfterCommand(s, copy);
     settleDefinitionResourceAuditEvents(copy, runtime(s).events.length);
     pruneInvalidWitchEventBoosts(copy);
     drainAmorEliminations(copy);

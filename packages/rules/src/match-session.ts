@@ -17,7 +17,7 @@ import {juliusSkipsAdvance,establishJuliusStealth,juliusPendingActionDeployment,
 import { isTokiomiBurnRemovalDecision } from './ability/tokiomi-burn';
 import { restartBoundaries } from './ability/round-restart-provenance';
 import { hasNativeRoundAttemptMarker, nativeRoundAttempt, nativeRoundAttemptEventId, setNativeRoundAttemptMarker } from './ability/round-attempt-event';
-import { projectTokiomiBurnOptions } from './ability/interpreter';
+import { projectTokiomiBurnOptions, observeEffectiveDefeatGrowth } from './ability/interpreter';
 import { PUBLIC_TOOL_TARGET, publicToolDecisionStage } from './ability/tokiomi-public-tools';
 import { armOpeningDeckMembership, finalizeOpeningDeckMembership, isOpeningDeckMembershipShape, validateOpeningDeckMembership,nativeStarterDeckMemberId } from './ability/opening-deck-members';
 import {observeCielRoundVpCredits} from './ability/ciel-doctrine';
@@ -104,7 +104,7 @@ import { matchesCarmillaPresenceAttackPayment } from './ability/carmilla-native-
 import { committedPresencePowerRows, settleSharedFieldDeclaredPresence } from './core/combat-resolver';
 import { projectHistoricalScoringPayload } from './core/scoring-resolver';
 import { dueRoundPlayBonuses } from './ability/round-play-bonus';
-import { isRoundEndHandLimitDecision } from './ability/round-end-hand-limit';
+import { isRoundEndHandLimitDecision, roundEndHandLimit } from './ability/round-end-hand-limit';
 import { commitRoundEndHandDiscard } from './ability/interpreter';
 import { dissolveTemporaryAttacks, validTemporaryAttackState, validRoundHandVisibilityState } from './ability/temporary-attacks';
 import { validAkashaBaseState } from './ability/akasha-vessel-base';
@@ -5873,6 +5873,7 @@ export class MatchSession {
       }
       if (this.state.round.activePhase === 'action') {
         const creation = settleCreationDestructionActionEnd(this.state, (id, field) => immuneToEffectDefeat(this.state,id,field));
+        if(creation?.targetPlayerIds.length)observeEffectiveDefeatGrowth(this.state,creation.targetPlayerIds);
         if (creation?.targetPlayerIds.length) this.record('automatic_settlement','action', {automaticReceipts:creation.targetPlayerIds.map(id=>
           automaticReceipt('action',{kind:'event',id:CREATION_DESTRUCTION.id,name:CREATION_DESTRUCTION.name},id,
             {kind:'defeat',locationId:creation.battlefieldId}))});
@@ -7615,9 +7616,10 @@ export class MatchSession {
     if(!validShiftedRefillState(state))throw Error('Invalid deferred ordinary refill phase entry');
     if(hasShiftedRefillInProgress(state))return;
     for(const claim of pendingShiftedRefills(state)){
-      preflightMasterDeckOpeningBonus(state,claim.ownerId,Math.max(0,3-ordinaryHandSize(state,claim.ownerId)),true);
+      const handLimit = roundEndHandLimit(state, claim.ownerId);
+      preflightMasterDeckOpeningBonus(state,claim.ownerId,Math.max(0,handLimit-ordinaryHandSize(state,claim.ownerId)),true);
       beginShiftedRefill(state,claim);
-      if(this.drawToHandLimit(state,claim.ownerId,3,claim)) {pauseShiftedRefill(state,claim);return;}
+      if(this.drawToHandLimit(state,claim.ownerId,handLimit,claim)) {pauseShiftedRefill(state,claim);return;}
       finishShiftedRefill(state,claim);
     }
     this.resolveAutomatic(state,'action',()=>advanceAbilityPhase(state, 'action', state.round.roundNumber, undefined, 'action_reveal_settle'));
@@ -7777,7 +7779,7 @@ export class MatchSession {
       const isBeast = isBeastPoolCard(this.state, card);
       const shouldRemainActive = !isBeast && (coreEventRetainedAt(this.state,card)!==undefined || shouldKeepTimedAttackAtCleanup(this.state, card) || hasCommanderResidue(this.state,card) ||
         (cardState?.active === true && (cardState?.residualUntilBattleLoss === true ||
-        bazettSwordPrivileges(this.state,card.instanceId).residual)) || abilities.some((ability) => {
+        bazettSwordPrivileges(this.state,card.instanceId).residual || abilities.some((ability) => {
         if (ability.kind !== 'residual') return false;
         if (isAmakusaEventPowerInitializer(card.definitionId, ability)) return false;
         const cleanup = String(ability.lifecycle?.cleanup ?? '');
@@ -7786,7 +7788,7 @@ export class MatchSession {
           return this.state.round.roundNumber < playedRound + Number(ability.lifecycle.rounds) - 1;
         }
         return false;
-      }));
+      }))));
       if (cardState?.attributeOverrideExpiresAtRound === this.state.round.roundNumber) {
         delete cardState.attributeOverrides;
         delete cardState.attributeOverrideExpiresAtRound;
@@ -8102,8 +8104,8 @@ export class MatchSession {
         if (index % 2 === 0) {
           const shifted=livePublicShiftedRefill(targetState,player.id);
           if(shifted){skipShiftedOrdinaryRefill(targetState,player.id,shifted,index+1);continue;}
-          // Every normal opening replenishes ordinary hand cards to three, retaining any excess.
-          if (this.drawToHandLimit(targetState, player.id)) return;
+          // Every normal opening replenishes ordinary hand cards to the player's hand limit, retaining any excess.
+          if (this.drawToHandLimit(targetState, player.id, roundEndHandLimit(targetState, player.id))) return;
           continue;
         }
         const bonuses = dueRoundPlayBonuses(targetState, player.id).filter(entry => !entry.drawn);
