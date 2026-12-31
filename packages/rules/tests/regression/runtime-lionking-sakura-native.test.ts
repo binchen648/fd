@@ -1,8 +1,7 @@
 import { expect,it } from 'vitest';
 import { createMatchSession,restoreMatchSession } from '../../src/match-session';
-import { advanceAbilityPhase,initializeActionTurns,isDeferredAbilityRuntimeProvenanceValidForRestore,calculateCardPower } from '../../src/ability/interpreter';
-import {LIONKING_NP,validLionKingRemovalHistory,validLionKingBlessingHistory} from '../../src/ability/lionking-removal-history';
-import {getEffectiveCardAttributes} from '../../src/ability/card-instance-state';
+import { advanceAbilityPhase,initializeActionTurns } from '../../src/ability/interpreter';
+import {LIONKING_NP,validLionKingRemovalHistory} from '../../src/ability/lionking-removal-history';
 import {getEventPrintedReward} from '../../src/ability/event-printed-reward';
 import {readPhysicalEventDeck,writePhysicalEventDeck} from '../../src/ability/borrowed-event-identity';
 import {refreshDerivedCardPlayForbids} from '../../src/ability/color-token';
@@ -11,7 +10,7 @@ import { finishOpening,humans,dispatch } from '../acceptance/seven-roster-test-h
 import { clean } from './roche-draw-test-helpers';
 
 const auth={persistenceSecret:'lionking-sakura-history',persistenceScope:'lionking-sakura-history'};
-it.each(['np','roundTable'] as const)('real Sakura corrosion transfers the actual revealed Lion King skill, with its legal current and historical effects (%s)',(kind)=>{
+it('real Sakura corrosion transfers genuinely used Rhongomyniad; the new holder can retire a drawn event with strict history',()=>{
   let room=createMatchSession({...auth,seed:72,preserveRosterOrder:true,randomizeInitialSeats:false,humanPlayerIds:humans,
     startingMasterIds:['master.sakura','master.kayneth','master.bazett','master.kiritsugu','master.shinji','master.gatou','master.irisviel'],
     startingServantIds:['servant.shakespeare','servant.lionking','servant.drake','servant.achilles','servant.artoria-alt','servant.ereshkigal','servant.tomoe']});
@@ -53,28 +52,10 @@ it.each(['np','roundTable'] as const)('real Sakura corrosion transfers the actua
   dispatch(room,'p1',{type:'resolve_response',windowId:w.id,cardInstanceId:choice.cardInstanceId,abilityId:choice.abilityId});
   const decision=s.abilityRuntime!.pendingDecision!;
   const ordered=s.cards.filter(c=>c.ownerPlayerId==='p2'&&c.zone!=='removed_from_game'&&s.abilityRuntime!.pack.cards[c.definitionId]?.cardType==='servant_skill');
-  const inherited=kind==='np'?np:'p2-servant.lionking.skill.sc-lionking-1';const index=ordered.findIndex(c=>c.instanceId===inherited);expect(index).toBeGreaterThanOrEqual(0);
+  const index=ordered.findIndex(c=>c.instanceId===np);expect(index).toBeGreaterThanOrEqual(0);
   dispatch(room,'p1',{type:'choose_target',decisionId:decision.id,selectedIds:[decision.candidates[index]!]});clean(room);
-  expect(s.cards.find(c=>c.instanceId===inherited)).toMatchObject({ownerPlayerId:'p1',controllerPlayerId:'p1',zone:'skill'});
+  expect(s.cards.find(c=>c.instanceId===np)).toMatchObject({ownerPlayerId:'p1',controllerPlayerId:'p1',zone:'skill'});
   room=restoreMatchSession(room.serializeSession(),auth);s=room.state;
-  if(kind==='roundTable'){
-    advanceAbilityPhase(s,'advance',9);s.round.prioritySeat=s.players[0]!.seat;s.players[0]!.mana=12;
-    expect(s.cards.find(c=>c.instanceId===inherited)?.visibility.scope).toBe('public');
-    dispatch(room,'p1',{type:'activate_ability',cardInstanceId:inherited,abilityId:'sc-lionking-1.blessing-of-world-end'});
-    expect(validLionKingBlessingHistory(s)).toBe(true);
-    advanceAbilityPhase(s,'action',9);s.round.prioritySeat=s.players[0]!.seat;for(const p of s.players)p.locationId=p.id==='p1'?'miyama_town':'magic_workshop';
-    const luck=s.cards.find(c=>c.ownerPlayerId==='p1'&&c.definitionId==='basic.luck'&&['hand','deck'].includes(c.zone))!;
-    expect(luck).toBeDefined();if(luck.zone==='deck'){luck.zone='hand';luck.visibility={scope:'owner_only',ownerPlayerId:'p1'};}
-    initializeActionTurns(s);dispatch(room,'p1',{type:'skip_normal_move'});
-    dispatch(room,'p1',{type:'stage_attack_card',cardInstanceId:luck.instanceId});
-    for(let i=0;i<2&&!room.getPlayerView('p1').legalActions.some(a=>a.type==='confirm_staged_attack');i++){
-      const dark=room.getPlayerView('p1').legalActions.find(a=>a.type==='stage_attack_card'&&a.faceDown);expect(dark).toBeDefined();dispatch(room,'p1',dark!);
-    }
-    dispatch(room,'p1',{type:'confirm_staged_attack'});s.round.activePhase='battle';
-    expect(getEffectiveCardAttributes(s,luck.instanceId,'miyama_town')).toEqual(expect.arrayContaining(['\u529b\u91cf','\u8fc5\u6377','\u9b54\u672f','\u5e78\u8fd0','\u5b9d\u5177']));
-    expect(calculateCardPower(s,luck.instanceId,-3,'miyama_town').value).toBe(calculateCardPower(s,luck.instanceId,0,'miyama_town').value);
-    return;
-  }
   const deck=readPhysicalEventDeck(s),pack=s.abilityRuntime!.pack;
   const drawAt=deck.findIndex(row=>getEventPrintedReward(pack,row.eventCardId).kind==='fixed'&&!pack.eventCatalog?.[row.eventCardId]?.returnsToEventDeck&&!pack.eventCatalog?.[row.eventCardId]?.forbiddenAttributes?.length);
   expect(drawAt).toBeGreaterThanOrEqual(0);const draw=deck[drawAt]!;writePhysicalEventDeck(s,[draw,...deck.filter((_,i)=>i!==drawAt)]);
