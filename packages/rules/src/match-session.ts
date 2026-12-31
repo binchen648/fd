@@ -52,7 +52,7 @@ import { ALIEN_GOD_MASTER, alienClimaxAtRound, settleOlgaRoundEightReplacement, 
 import { projectPublicBattleSubtotals } from './projection/battle-power-subtotals';
 import { currentDeploymentBonus } from './core/terrain-advantage';
 import { committedTerrainEffect, committedEffectDefeat, committedResourceEffect, committedRoundPowerEffect } from './projection/committed-resource-effect';
-import { automaticAbilityReceipts, automaticEventReceipts, automaticReceipt, automaticResource, projectAutomaticFacts, sionTrainingExperienceReceipts,
+import { automaticAbilityReceipts, automaticEventReceipts, automaticReceipt, automaticResource, projectAutomaticFacts, projectHistoricalPublicAutomaticFacts, sionTrainingExperienceReceipts,
   type AutomaticReceipt, type AutomaticStage } from './projection/automatic-settlement';
 import { projectOwnerDeckComposition, type OwnerDeckComposition } from './projection/owner-deck-composition';
 import { committedPublicP05SelfClose, committedPublicVolunteerSkillClose } from './projection/committed-card-close';
@@ -6949,13 +6949,16 @@ export class MatchSession {
       if (entry.round<minRound || reset(entry)) break;
       if (cancelledIds.has(entry.id)) continue;
       const ownerHistory=entry.payload?.ownerTableJournal as {viewerId?:unknown;facts?:unknown}|undefined;
-      if (entry.type==='dispatch_ok' && (
-          Array.isArray(entry.payload?.tableJournal)&&entry.payload.tableJournal.length>0 ||
-          ownerHistory?.viewerId===viewerId&&Array.isArray(ownerHistory.facts)&&ownerHistory.facts.length>0 ||
-          this.affectedJournalForViewer(entry.payload?.affectedTableJournal,viewerId).length>0
-        )) {
-        // Never bring back historical raw command arguments or private event payloads.
-        backfill.push({...entry,payload:{tableJournal:entry.payload && this.sharedTableJournal(entry.payload),ownerTableJournal:ownerHistory,affectedTableJournal:entry.payload?.affectedTableJournal}});
+      if (entry.type==='dispatch_ok') {
+        const publicFacts=projectHistoricalPublicAutomaticFacts(entry.payload?.automaticReceipts,viewerId,entry.id);
+        if (Array.isArray(entry.payload?.tableJournal)&&entry.payload.tableJournal.length>0 ||
+            ownerHistory?.viewerId===viewerId&&Array.isArray(ownerHistory.facts)&&ownerHistory.facts.length>0 ||
+            this.affectedJournalForViewer(entry.payload?.affectedTableJournal,viewerId).length>0 || publicFacts.length>0) {
+          // Never bring back raw command arguments, private automatic facts or runtime events.
+          // Keep the original carrier ID and already-sanitized public fact IDs.
+          backfill.push({...entry,payload:{tableJournal:entry.payload && this.sharedTableJournal(entry.payload),ownerTableJournal:ownerHistory,
+            affectedTableJournal:entry.payload?.affectedTableJournal,...(publicFacts.length?{automaticFacts:publicFacts}:{})}});
+        }
         continue;
       }
       if (entry.type==='workshop_deployment_mana_awarded') {

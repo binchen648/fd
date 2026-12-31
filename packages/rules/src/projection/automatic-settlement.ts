@@ -95,6 +95,12 @@ export function projectAutomaticFacts(entries:unknown, viewerId:string, receiptI
   });
 }
 
+/** Historical public receipts use the current projection whitelist without
+ * changing the original carrier/index or resurrecting owner-only facts. */
+export function projectHistoricalPublicAutomaticFacts(entries:unknown,viewerId:string,receiptId:string):AutomaticFact[] {
+  return (projectAutomaticFacts(entries,viewerId,receiptId)??[]).filter(fact=>fact.audience==='public');
+}
+
 const EVENT_RESOURCE_PRODUCERS = {
   'event.moon_holy_grail.merged_vortex.entry_power': ['event.moon_holy_grail.merged_vortex','neutral_event_move_power_added','power'],
   'event.midsummer.idle_rest.still_dark_play_mana': ['event.midsummer.idle_rest','mana_adjusted','mana'],
