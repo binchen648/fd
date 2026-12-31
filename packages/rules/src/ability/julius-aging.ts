@@ -1,6 +1,7 @@
 import type { GameState } from '../schema/game';
 import type { AuthoringAbility,EffectContext,ExecutableCardDefinition } from './types';
 import { isActiveAbilitySource } from '../core/card-source-state';
+import { exactKeys } from './native-master-contracts';
 import { doHasProcessedEvent, appendProcessedKey, doEventsOfType, doEventsOfTypesInOrder, processedKeysWithPrefix } from '../do-incremental-capture';
 import { JULIUS_AGING_SOURCE,JULIUS_AGING,JULIUS_AGING_EFFECT,isJuliusAgingAbility,JULIUS_AGING_MODE,JULIUS_AGING_DISCARD,JULIUS_AGING_REMOVE,JULIUS_AGING_RANDOM } from './julius-aging-contract';
 
@@ -12,7 +13,7 @@ function canonicalJuliusAgingSource(s:GameState,ctx:EffectContext,a:AuthoringAbi
   isJuliusAgingAbility(a,JULIUS_AGING_SOURCE)&&d?.ownerId==='master.julius'&&d.cardType==='master_skill'&&d.initialZone==='skill'&&
   s.players.some(p=>p.id===actor&&(historical||p.status==='active')&&p.masterCardId==='master.julius')&&
   !!c&&c.instanceId===actor+'-'+JULIUS_AGING_SOURCE&&c.definitionId===JULIUS_AGING_SOURCE&&c.ownerPlayerId===actor&&(historical||c.controllerPlayerId===actor)&&
-  !c.generatedBy&&!!event&&event.type==='round_end'&&
+  !c.generatedBy&&!!event&&exactKeys(event,['id','type'])&&event.type==='round_end'&&
   /^phase-[1-9][0-9]*$/.test(event.id)&&doHasProcessedEvent(r.processedEvents,event.id);
 }
 export function juliusAgingInventory(s:GameState,actor:string) {
@@ -62,8 +63,9 @@ export function juliusAgingFallbackStarted(s:GameState,ctx:EffectContext):boolea
  return proof(s,ctx,FALLBACK);
 }
 export function startJuliusAgingFallback(s:GameState,ctx:EffectContext):boolean {
- if(!proof(s,ctx,START)||proof(s,ctx,FALLBACK)||juliusAgingInventory(s,ctx.controllerId).modes.length)return false;
- record(s,ctx,FALLBACK);return true;
+ const inventory=juliusAgingInventory(s,ctx.controllerId);
+ if(!proof(s,ctx,START)||proof(s,ctx,FALLBACK)||inventory.modes.length||Object.keys(ctx.selections).length)return false;
+ record(s,ctx,FALLBACK,{handCount:String(inventory.hand.length),discardCount:String(inventory.discard.length)});return true;
 }
 export function settleJuliusAging(s:GameState,ctx:EffectContext,mode:string,ids:string[]):boolean {
  if(!proof(s,ctx,START)||proof(s,ctx,DONE))return false;
@@ -88,6 +90,11 @@ export function validJuliusAgingForRestore(s:GameState):boolean {
   if(!actor||!Number.isSafeInteger(round)||round!<1||round!>s.round.roundNumber||!eventId||!/^phase-[1-9][0-9]*$/.test(eventId)||
     e.sourceCardId!==actor+'-'+JULIUS_AGING_SOURCE||e.abilityId!==JULIUS_AGING||!s.players.some(p=>p.id===actor&&p.masterCardId==='master.julius')||
     !s.cards.some(c=>c.instanceId===e.sourceCardId&&c.definitionId===JULIUS_AGING_SOURCE&&c.ownerPlayerId===actor&&!c.generatedBy))return false;
+  if(!doHasProcessedEvent(r.processedEvents,eventId))return false;
+  const fields=['type','roundNumber','playerId','sourceCardId','abilityId','triggerEventId'];
+  if(!exactKeys(e,e.type===START?fields:[...fields,'details']))return false;
+  if(e.type===FALLBACK&&(!exactKeys(e.details,['handCount','discardCount'])||e.details?.handCount!=='0'||!['0','1'].includes(e.details?.discardCount??'')))return false;
+  if(e.type===DONE&&!exactKeys(e.details,['mode','ids']))return false;
   const id=marker(round!,actor,eventId,e.type);
   if(seen.has(id)||!keys.includes(id))return false;
   if(e.type!==START&&!seen.has(marker(round!,actor,eventId,START)))return false;
@@ -98,6 +105,9 @@ export function validJuliusAgingForRestore(s:GameState):boolean {
    if(mode===JULIUS_AGING_REMOVE?ids.length!==2:mode===JULIUS_AGING_RANDOM?ids.length!==1:mode==='unavailable'?ids.length!==0||!seen.has(marker(round!,actor,eventId,FALLBACK)):true)return false;
    const start=rows.find(row=>row.type===START&&row.roundNumber===round&&row.playerId===actor&&row.triggerEventId===eventId);
    const ownMoves=moves.filter(row=>row.sourceCardId===e.sourceCardId&&row.playerId===actor&&r.events.indexOf(row)>r.events.indexOf(start!)&&r.events.indexOf(row)<r.events.indexOf(e));
+   const fallback=rows.find(row=>row.type===FALLBACK&&row.roundNumber===round&&row.playerId===actor&&row.triggerEventId===eventId);
+   const draws=ownMoves.filter(row=>row.type==='visual_deck_draw_committed');
+   if(draws.length>1||draws.length&&(!fallback||r.events.indexOf(draws[0]!)<r.events.indexOf(fallback)))return false;
    const committed=ownMoves.filter(row=>mode===JULIUS_AGING_REMOVE?row.type==='visual_card_transition_committed'&&row.fromZone==='discard'&&row.toZone==='removed_from_game':
        mode===JULIUS_AGING_RANDOM?row.type==='random_hand_discard'&&row.fromZone==='hand'&&row.toZone==='discard':false);
    if(committed.length!==ids.length||!committed.every(row=>ids.includes(row.cardInstanceId)))return false;
@@ -107,6 +117,7 @@ export function validJuliusAgingForRestore(s:GameState):boolean {
  }
  if(moves.some(move=>!claimedMoves.has(move)&&!rows.some(e=>e.type===START&&e.sourceCardId===move.sourceCardId&&r.pendingDecision?.context.event?.id===e.triggerEventId&&r.events.indexOf(move)>r.events.indexOf(e))))return false;
  return rows.filter(e=>e.type===START).every(e=>seen.has(marker(e.roundNumber!,e.playerId!,e.triggerEventId!,DONE))||
-   e.roundNumber===s.round.roundNumber&&s.round.activePhase==='round_end'&&r.pendingDecision?.context.abilityId===JULIUS_AGING&&
-   r.pendingDecision.context.sourceCardId===e.sourceCardId&&r.pendingDecision.context.event?.id===e.triggerEventId);
+   e.roundNumber===s.round.roundNumber&&s.round.activePhase==='round_end'&&(
+    r.pendingDecision?.context.abilityId===JULIUS_AGING&&r.pendingDecision.context.sourceCardId===e.sourceCardId&&r.pendingDecision.context.event?.id===e.triggerEventId||
+    r.responseWindows.some(w=>w.event.id===e.triggerEventId&&w.choices.some(c=>c.cardInstanceId===e.sourceCardId&&c.abilityId===JULIUS_AGING&&c.controllerId===e.playerId))));
 }

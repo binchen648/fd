@@ -17,5 +17,5 @@ export function isJuliusAgingAbility(a:AuthoringAbility,definitionId:string):boo
  return definitionId===JULIUS_AGING_SOURCE&&a.id===JULIUS_AGING&&a.kind==='forced_trigger'&&exact(a.activation,{trigger:'round_end'})&&
  exact(a.targets,JULIUS_AGING_TARGETS)&&exact(a.effects,[{type:JULIUS_AGING_EFFECT}])&&
  !a.conditions.length&&!a.cost.length&&!a.ruleModifiers.length&&!a.creates.length&&exact(a.lifecycle,{})&&exact(a.limit,{})&&
- exact(a.visibility,{})&&a.execution.mode==='automatic'&&!a.execution.allowedOperations?.length&&a.bindings===undefined&&a.sourceEligibility===undefined;
+ exact(a.visibility,{})&&exact(a.responseWindow,{order:'turn_order',passBehavior:'decline_this_window'})&&exact(a.execution,{mode:'automatic',allowedOperations:[]})&&a.bindings===undefined&&a.sourceEligibility===undefined;
 }

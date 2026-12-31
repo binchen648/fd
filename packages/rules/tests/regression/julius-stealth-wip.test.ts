@@ -20,7 +20,7 @@ vi.mock('../../../../data/generated/fd-playtest-v1.content-library.json', async 
       id:master.id,name:master.name,class:'Master',publicInformation:{type:'master_package',initialMana:4},
       cards:[{id:cardId,name:master.name,cardType:'master_skill',owner:{type:'master',id:master.id},
         printedText:source.printedText,cardFace:{attributes:[]},playTiming:{mode:'ability_only'},playRequirements:[],
-        abilities:[{id:'julius.stealth',kind:'passive',printedClause:clause,activation:{trigger:'while_active'},effects:[],execution:{mode:'automatic'}}],
+        abilities:[{id:'julius.stealth',kind:'passive',printedClause:clause,activation:{trigger:'while_active'},effects:[{type:'julius_stealth_defer_advance'}],execution:{mode:'automatic',allowedOperations:[]}}],
         verification:{implementationStatus:'complete'}},
         {id:master.id+'.skill.s1a',name:'Rapid Aging',cardType:'master_skill',owner:{type:'master',id:master.id},
         printedText:source.printedText.split(String.fromCharCode(10))[1],cardFace:{attributes:[]},playTiming:{mode:'ability_only'},playRequirements:[],
@@ -30,7 +30,7 @@ vi.mock('../../../../data/generated/fd-playtest-v1.content-library.json', async 
         printedText:JSON.parse(readFileSync('data/packs/fd-playtest-v1/cards/masters/julius-harwey.json','utf8'))[2].printedText,
         cardFace:{attributes:[]},playTiming:{mode:'ability_only'},playRequirements:[],initialPlacement:'outside_game',ascensionSkill:true,
         abilities:[{id:'julius.black-scorpion-workshop',kind:'passive',printedClause:JSON.parse(readFileSync('data/packs/fd-playtest-v1/cards/masters/julius-harwey.json','utf8'))[2].printedText.split(String.fromCharCode(10))[0],
-          activation:{trigger:'while_active'},effects:[],execution:{mode:'automatic'}},
+          activation:{trigger:'while_active'},effects:[{type:'julius_stealth_workshop'}],execution:{mode:'automatic',allowedOperations:[]}},
           {id:'julius.black-scorpion-delay',kind:'phase_action',printedClause:JSON.parse(readFileSync('data/packs/fd-playtest-v1/cards/masters/julius-harwey.json','utf8'))[2].printedText.split(String.fromCharCode(10))[1],
           activation:{phase:'action',opens:'controller_action_window'},cost:[{type:'pay_mana',amount:2}],effects:[{type:'julius_defer_to_own_battle'}],execution:{mode:'automatic',allowedOperations:[]}}],verification:{implementationStatus:'complete'}}]});
     const previous=JSON.parse(readFileSync('data/generated/fd-playtest-v1.content-library.json','utf8'));
@@ -44,7 +44,8 @@ vi.mock('../../../../data/generated/fd-playtest-v1.content-library.json', async 
 });
 import { createMatchSession, restoreMatchSession } from '../../src/match-session';
 import { advanceAbilityPhase, initializeActionTurns, processAbilityEvent } from '../../src/ability/interpreter';
-import { finishOpening, humans } from '../acceptance/seven-roster-test-helpers';
+import { finishOpening, humans, playPair, dispatch } from '../acceptance/seven-roster-test-helpers';
+import { timedResourceSuppressed } from '../../src/core/rule-overrides';
 const JULIUS='master.julius';
 it('native candidate cannot deploy at advance; own action entry must offer a real battlefield deployment',()=>{
   const room=createMatchSession({seed:17,manualAiSteps:true,preserveRosterOrder:true,randomizeInitialSeats:false,
@@ -136,6 +137,10 @@ it('actual advance passes and owner action deployment open action-start only aft
   expect(room.dispatchPlayerAction('p1',{type:'skip_normal_move'}).ok).toBe(false);
   expect(room.passPriority('p1').ok).toBe(false);
   expect(room.dispatchPlayerAction('p1',{type:'deploy_player',locationId:'magic_workshop'}).ok).toBe(false);
+  room.advanceToNextDecision();
+  expect(current().id).toBe('p1');
+  expect(room.state.abilityRuntime!.events.some(e=>e.type==='julius_deployment_unavailable'&&e.playerId==='p1')).toBe(false);
+  expect(room.state.abilityRuntime!.processedEvents).not.toContain(actionKey);
   send('p1',{type:'deploy_player',locationId:'miyama_town'});
   expect(room.state.players[0]!.locationId).toBe('miyama_town');
   for(let i=0;i<20;i++){
@@ -148,6 +153,13 @@ it('actual advance passes and owner action deployment open action-start only aft
   expect(room.state.abilityRuntime!.processedEvents).toContain('deploy:'+round+':p1');
   expect(room.legalDeploymentActions('p1')).toEqual([]);
   expect(room.dispatchPlayerAction('p1',{type:'deploy_player',locationId:'shinto'}).ok).toBe(false);
+  expect(restoreMatchSession(JSON.parse(JSON.stringify(room.serializeSession())),auth).state.players[0]!.locationId).toBe('miyama_town');
+  const live=room.state.abilityRuntime!;
+  const beforeEvents=live.events,beforeKeys=live.processedEvents;
+  live.events=beforeEvents.filter(e=>e.type!=='julius_advance_deferred'&&e.type!=='julius_deferred_deployed');
+  live.processedEvents=beforeKeys.filter(id=>!id.startsWith('julius-stealth:'));
+  expect(()=>restoreMatchSession(JSON.parse(JSON.stringify(room.serializeSession())),auth)).toThrow();
+  live.events=beforeEvents;live.processedEvents=beforeKeys;
 });
 
 function blackScorpionSetup(){
@@ -201,23 +213,49 @@ it('real Black Scorpion action delay pays exactly two mana once, allows normal o
   expect(p().locationId).toBeUndefined();
   const paid=room.state.abilityRuntime!.events.find(e=>e.type==='julius_delay_mana_paid'&&e.playerId==='p1')!;
   expect(paid.details).toMatchObject({nominal:'2',actualOwn:'2'});
-  expect(restoreMatchSession(JSON.parse(JSON.stringify(room.serializeSession()))).state.players[0]!.mana).toBe(before-2);
-  paid.details!.actualOwn='3';
-  expect(()=>restoreMatchSession(JSON.parse(JSON.stringify(room.serializeSession())))).toThrow();
-  paid.details!.actualOwn='2';
   expect(room.dispatchPlayerAction('p1',cmd).ok).toBe(false);
   expect(room.legalDeploymentActions('p1')).toEqual([]);
   expect(room.dispatchPlayerAction('p1',{type:'skip_normal_move'}).ok).toBe(true);
+  // Bounded source-loss state after the real payment: no new active
+  // Black Scorpion permission, but the paid battle-deployment obligation persists.
+  room.state.cards.find(c=>c.instanceId===cmd.cardInstanceId)!.zone='removed_from_game';
   advanceAbilityPhase(s,'battle',s.round.roundNumber);
   s.round.prioritySeat=s.players[1]!.seat;
   expect(room.legalDeploymentActions('p1')).toEqual([]);
   s.round.prioritySeat=p().seat;
   expect(room.legalDeploymentActions('p1').some(a=>a.type==='deploy_player'&&a.locationId==='miyama_town')).toBe(true);
+  expect(room.legalDeploymentActions('p1').some(a=>a.type==='deploy_player'&&a.locationId==='magic_workshop')).toBe(false);
+  expect(p().mana).toBe(before-2);
   expect(room.passPriority('p1').ok).toBe(false);
   const deployed=room.dispatchPlayerAction('p1',{type:'deploy_player',locationId:'miyama_town'});
   expect(deployed.ok,JSON.stringify(deployed.rejection)).toBe(true);
   expect(p().locationId).toBe('miyama_town');
   expect(room.legalDeploymentActions('p1')).toEqual([]);
+});
+function paidBlackScorpion(){
+  const result=blackScorpionSetup(),{room,p}=result;
+  const cmd={type:'activate_ability' as const,cardInstanceId:'master-ascension:p1:'+JULIUS+'.skill.ascension',abilityId:'julius.black-scorpion-delay'};
+  const before=p().mana;expect(room.dispatchPlayerAction('p1',cmd).ok).toBe(true);expect(p().mana).toBe(before-2);
+  return {...result,cmd,before};
+}
+it('real Black Scorpion paid obligation restores before and after bounded source loss',()=>{
+  const {room,cmd,before}=paidBlackScorpion();
+  expect(restoreMatchSession(JSON.parse(JSON.stringify(room.serializeSession()))).state.players[0]!.mana).toBe(before-2);
+  expect(room.dispatchPlayerAction('p1',{type:'skip_normal_move'}).ok).toBe(true);
+  room.state.cards.find(c=>c.instanceId===cmd.cardInstanceId)!.zone='removed_from_game';
+  const restored=restoreMatchSession(JSON.parse(JSON.stringify(room.serializeSession())));
+  expect(restored.state.players[0]!.mana).toBe(before-2);
+  advanceAbilityPhase(restored.state,'battle',restored.state.round.roundNumber);
+  restored.state.round.prioritySeat=restored.state.players[0]!.seat;
+  expect(restored.legalDeploymentActions('p1').some(a=>a.type==='deploy_player'&&a.locationId==='miyama_town')).toBe(true);
+  expect(restored.legalDeploymentActions('p1').some(a=>a.type==='deploy_player'&&a.locationId==='magic_workshop')).toBe(false);
+});
+it.each(['0','1','3'])('real Black Scorpion payment signed restore rejects forged actual own debit %s',amount=>{
+  const {room}=paidBlackScorpion();
+  const paid=room.state.abilityRuntime!.events.find(e=>e.type==='julius_delay_mana_paid'&&e.playerId==='p1')!;
+  expect(paid.details).toMatchObject({nominal:'2',actualOwn:'2'});
+  paid.details!.actualOwn=amount;
+  expect(()=>restoreMatchSession(JSON.parse(JSON.stringify(room.serializeSession())))).toThrow();
 });
 function agingSetup(){
   const room=createMatchSession({seed:17,manualAiSteps:true,preserveRosterOrder:true,randomizeInitialSeats:false,humanPlayerIds:humans,
@@ -279,4 +317,139 @@ it.each([false,true])('Rapid Aging fallback draws one real card then random-disc
   expect(after.filter(c=>deck.includes(c.instanceId)&&c.zone==='discard')).toHaveLength(empty?0:1);
   expect(after.filter(c=>c.ownerPlayerId==='p1'&&c.zone==='deck')).toHaveLength(empty?0:deck.length-1);
   expect(room.state.abilityRuntime!.pendingDecision).toBeUndefined();
+});
+it('Rapid Aging real one-card discard recycle produces a draw then a real random discard',()=>{
+  const room=agingSetup(),s=room.state;
+  const pool=s.cards.filter(c=>c.ownerPlayerId==='p1'&&['deck','discard','hand'].includes(c.zone));
+  expect(pool.length).toBeGreaterThan(1);
+  for(const c of pool)c.zone='removed_from_game';
+  pool[0]!.zone='discard';pool[0]!.visibility={scope:'public'};
+  const cardId=pool[0]!.instanceId;
+  advanceAbilityPhase(s,'round_end',s.round.roundNumber);
+  expect(room.state.abilityRuntime!.events.some(e=>e.type==='visual_deck_draw_committed'&&e.cardInstanceId===cardId&&e.abilityId==='julius.rapid-aging')).toBe(true);
+  expect(room.state.abilityRuntime!.events.some(e=>e.type==='random_hand_discard'&&e.cardInstanceId===cardId&&e.abilityId==='julius.rapid-aging')).toBe(true);
+  expect(room.state.cards.find(c=>c.instanceId===cardId)?.zone).toBe('discard');
+});
+
+it('Rapid Aging cannot manufacture a draw under the real Sitonai freeze',()=>{
+  const room=createMatchSession({seed:17,manualAiSteps:true,preserveRosterOrder:true,randomizeInitialSeats:false,humanPlayerIds:humans,
+    startingMasterIds:[JULIUS,'master.shinji','master.kiritsugu','master.maiya','master.gatou','master.irisviel','master.olga-marie'],
+    startingServantIds:['servant.artoriac','servant.sitonai','servant.achilles','servant.artoria-alt','servant.ereshkigal','servant.tomoe','servant.kintoki']});
+  finishOpening(room);
+  const s=room.state;
+  s.round.activePhase='action';s.round.prioritySeat=s.players[1]!.seat;
+  s.players[1]!.locationId='shinto';s.players[1]!.mana=20;initializeActionTurns(s);
+  dispatch(room,'p2',{type:'skip_normal_move'});
+  const src='p2-servant.sitonai.skill.sc-sitonai-2';
+  playPair(room,'p2',src);
+  const command={type:'activate_ability' as const,cardInstanceId:src,abilityId:'sc-sitonai-2.freeze-draw'};
+  dispatch(room,'p2',command);
+  for(let i=0;i<20;i++){
+    const d=room.state.abilityRuntime!.pendingDecision,w=room.state.abilityRuntime!.responseWindows[0];
+    if(d)dispatch(room,d.controllerId,{type:'choose_target',decisionId:d.id,selectedIds:d.candidates.slice(0,d.min)});
+    else if(w)dispatch(room,w.controllerId,{type:'decline_this_window',windowId:w.id});
+    else break;
+  }
+  expect(timedResourceSuppressed(room.state,'normal_card_draw','p1')).toBe(true);
+  for(const c of room.state.cards.filter(c=>c.ownerPlayerId==='p1'&&['hand','discard'].includes(c.zone)))c.zone='deck';
+  const deck=room.state.cards.filter(c=>c.ownerPlayerId==='p1'&&c.zone==='deck').map(c=>c.instanceId);
+  advanceAbilityPhase(room.state,'round_end',room.state.round.roundNumber);
+  expect(room.state.cards.filter(c=>c.ownerPlayerId==='p1'&&c.zone==='deck').map(c=>c.instanceId)).toEqual(deck);
+  expect(room.state.cards.filter(c=>c.ownerPlayerId==='p1'&&c.zone==='hand')).toHaveLength(0);
+  expect(room.state.abilityRuntime!.events.some(e=>e.type==='visual_deck_draw_committed'&&e.playerId==='p1'&&e.abilityId==='julius.rapid-aging')).toBe(false);
+  expect(room.state.abilityRuntime!.events.some(e=>e.type==='julius_aging_settled'&&e.playerId==='p1'&&e.details?.mode==='unavailable')).toBe(true);
+});
+function aiJuliusSetup(){
+  const room=createMatchSession({seed:17,manualAiSteps:true,preserveRosterOrder:true,randomizeInitialSeats:false,
+    humanPlayerIds:['p2','p3','p4','p5','p6','p7'],humanPlayerId:'p2',
+    startingMasterIds:[JULIUS,'master.shinji','master.kiritsugu','master.maiya','master.gatou','master.irisviel','master.olga-marie'],
+    startingServantIds:['servant.artoriac','servant.drake','servant.achilles','servant.artoria-alt','servant.ereshkigal','servant.tomoe','servant.kintoki']});
+  finishOpening(room);return room;
+}
+it('AI Julius actually skips advance and submits one own deferred deployment through projected legal actions',()=>{
+  const room=aiJuliusSetup(),s=room.state;
+  advanceAbilityPhase(s,'advance',s.round.roundNumber);
+  s.round.prioritySeat=s.players[0]!.seat;
+  expect(s.players[0]!.locationId).toBeUndefined();
+  const step=room.stepAiOnce();
+  expect(step.acted,JSON.stringify(step)).toBe(true);
+  expect(room.state.abilityRuntime!.events.filter(e=>e.type==='julius_advance_deferred'&&e.playerId==='p1')).toHaveLength(1);
+  expect(room.state.players[0]!.locationId).toBeUndefined();
+  // Enter bounded owner action after real AI skip, like the first route test.
+  room.state.round.activePhase='action';room.state.round.prioritySeat=room.state.players[0]!.seat;
+  initializeActionTurns(room.state);
+  const deploy=room.stepAiOnce();
+  expect(deploy.acted,JSON.stringify(deploy)).toBe(true);
+  expect(room.state.players[0]!.locationId).toMatch(/^(miyama_town|shinto)$/);
+  expect(room.state.abilityRuntime!.events.filter(e=>e.type==='julius_deferred_deployed'&&e.playerId==='p1')).toHaveLength(1);
+});
+it('AI Julius resolves real Rapid Aging owner-only options with no host or extra action',()=>{
+  const room=aiJuliusSetup(),s=room.state;
+  for(const c of s.cards.filter(c=>c.ownerPlayerId==='p1'&&c.zone==='deck').slice(0,2)){c.zone='discard';c.visibility={scope:'public'};}
+  advanceAbilityPhase(s,'round_end',s.round.roundNumber);
+  expect(room.state.abilityRuntime!.pendingDecision?.controllerId).toBe('p1');
+  for(let i=0;i<4&&room.state.abilityRuntime!.pendingDecision;i++){
+    const step=room.stepAiOnce();
+    expect(step.acted,JSON.stringify(step)).toBe(true);
+  }
+  expect(room.state.abilityRuntime!.pendingDecision).toBeUndefined();
+  expect(room.state.abilityRuntime!.events.filter(e=>e.type==='julius_aging_settled'&&e.playerId==='p1')).toHaveLength(1);
+});
+
+it('Julius with no actual legal destination and no paid-delay choice skips only deployment, not the whole owner action',()=>{
+  const room=agingSetup(),s=room.state;
+  advanceAbilityPhase(s,'advance',s.round.roundNumber);s.round.prioritySeat=s.players[0]!.seat;
+  expect(room.passPriority('p1').ok).toBe(true);
+  s.round.activePhase='action';s.round.prioritySeat=s.players[0]!.seat;
+  initializeActionTurns(s);
+  Object.assign(s.modeState!,{closedLocations:['miyama_town','shinto']});
+  expect(room.legalDeploymentActions('p1')).toEqual([]);
+  const round=s.round.roundNumber;
+  room.advanceToNextDecision();
+  expect(room.state.round.prioritySeat).toBe(room.state.players[0]!.seat);
+  expect(room.state.players[0]!.locationId).toBeUndefined();
+  expect(room.state.abilityRuntime!.events.filter(e=>e.type==='julius_deployment_unavailable'&&e.playerId==='p1')).toHaveLength(1);
+  expect(room.state.abilityRuntime!.processedEvents).toContain('action-turn-start:'+round+':p1');
+  expect(room.state.abilityRuntime!.processedEvents).not.toContain('deploy-location:'+round+':p1');
+  const restored=restoreMatchSession(JSON.parse(JSON.stringify(room.serializeSession())));
+  expect(restored.state.players[0]!.locationId).toBeUndefined();
+  expect(restored.state.abilityRuntime!.processedEvents).toContain('action-turn-start:'+round+':p1');
+  expect(room.dispatchPlayerAction('p1',{type:'skip_normal_move'}).ok).toBe(true);
+});
+it('Julius with no destination but a legal paid delay cannot skip it; after paying, impossible battle deployment does not create a location',()=>{
+  const {room,s,p}=blackScorpionSetup();
+  Object.assign(s.modeState!,{closedLocations:['miyama_town','shinto','magic_workshop']});
+  const cmd={type:'activate_ability' as const,cardInstanceId:'master-ascension:p1:'+JULIUS+'.skill.ascension',abilityId:'julius.black-scorpion-delay'};
+  expect(room.legalDeploymentActions('p1')).toEqual([]);
+  expect(room.getPlayerView('p1').legalActions).toContainEqual(cmd);
+  room.advanceToNextDecision();
+  expect(room.state.abilityRuntime!.events.some(e=>e.type==='julius_deployment_unavailable'&&e.playerId==='p1')).toBe(false);
+  const before=p().mana;expect(room.dispatchPlayerAction('p1',cmd).ok).toBe(true);expect(p().mana).toBe(before-2);
+  advanceAbilityPhase(s,'battle',s.round.roundNumber);s.round.prioritySeat=p().seat;
+  expect(room.legalDeploymentActions('p1')).toEqual([]);
+  room.advanceToNextDecision();
+  expect(room.state.round.prioritySeat).toBe(p().seat);
+  expect(p().locationId).toBeUndefined();
+  expect(room.state.abilityRuntime!.events.filter(e=>e.type==='julius_deployment_unavailable'&&e.playerId==='p1')).toHaveLength(1);
+  expect(room.state.abilityRuntime!.processedEvents).not.toContain('deploy-location:'+s.round.roundNumber+':p1');
+  expect(p().mana).toBe(before-2);
+  expect(restoreMatchSession(JSON.parse(JSON.stringify(room.serializeSession()))).state.players[0]!.locationId).toBeUndefined();
+  const live=room.state.abilityRuntime!,events=live.events,keys=live.processedEvents;
+  live.events=events.filter(e=>e.type!=='julius_deployment_unavailable');
+  live.processedEvents=keys.filter(k=>!k.endsWith(':julius_deployment_unavailable'));
+  expect(()=>restoreMatchSession(JSON.parse(JSON.stringify(room.serializeSession())))).toThrow();
+  live.events=events;live.processedEvents=keys;
+});
+
+it('AI Julius settles unavailable deployment once and acts again without a phantom deployment',()=>{
+  const room=aiJuliusSetup(),s=room.state;
+  advanceAbilityPhase(s,'advance',s.round.roundNumber);s.round.prioritySeat=s.players[0]!.seat;
+  expect(room.stepAiOnce().acted).toBe(true);
+  s.round.activePhase='action';s.round.prioritySeat=s.players[0]!.seat;initializeActionTurns(s);
+  Object.assign(s.modeState!,{closedLocations:['miyama_town','shinto']});
+  expect(room.stepAiOnce().acted).toBe(true);
+  expect(room.state.players[0]!.locationId).toBeUndefined();
+  expect(room.state.abilityRuntime!.events.filter(e=>e.type==='julius_deployment_unavailable'&&e.playerId==='p1')).toHaveLength(1);
+  expect(room.stepAiOnce().acted).toBe(true);
+  expect(room.state.abilityRuntime!.events.filter(e=>e.type==='julius_deployment_unavailable'&&e.playerId==='p1')).toHaveLength(1);
 });
