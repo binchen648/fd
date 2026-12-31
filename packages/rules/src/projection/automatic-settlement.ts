@@ -1,5 +1,6 @@
 import {DISPUTE_DONE,validParticipantDisputeState} from '../ability/participant-dispute';
 import {sameOwnerDeckGrantValue as exactDisputeReceipt} from '../ability/owner-deck-grant';
+import { ARASH_DEATH_RECEIPT, committedArashRetirement } from '../ability/arash-stella';
 import type { SafeEvent } from '../ability/types';
 import { publicEventSource, type PublicEventSource } from './public-event-source';
 import type { GameState } from '../schema/game';
@@ -10,7 +11,7 @@ export type AutomaticResource = 'mana' | 'vp' | 'command_seals' | 'power';
 export type AutomaticChange =
   | { kind:'resource'; resource:AutomaticResource; before:number; after:number; delta:number }
   | { kind:'draw'|'cleanup'|'deck_rebuild'; count:number }
-  | { kind:'identity'; identity:'red_vermilion' }
+  | { kind:'identity'; identity:'red_vermilion'|'servant_retired' }
   | { kind:'sion_experience'; before:number; after:number; delta:1 }
   | { kind:'deployment'; to:string; from?:string }
   | { kind:'elimination'; before:string; after:string }
@@ -60,7 +61,10 @@ export function projectAutomaticFacts(entries:unknown, viewerId:string, receiptI
             !isSionExperienceAward(c.before,c.after,c.delta)) return [];
         change={kind:c.kind,before:c.before,after:c.after,delta:1}; break;
       case 'identity':
-        if (c.identity!=='red_vermilion') return [];
+        if (c.identity==='servant_retired') {
+          if(entry.audience!=='public'||entry.stage!=='battle'||entry.playerId==='board'||kind!=='rule'||id!=='servant.retired'||
+            Object.keys(entry).length!==5||Object.keys(c).length!==2||Object.keys(entry.source).length!==2)return [];
+        } else if (c.identity!=='red_vermilion') return [];
         change={kind:'identity',identity:c.identity}; break;
       case 'draw':
       case 'cleanup':
@@ -99,7 +103,13 @@ const EVENT_RESOURCE_PRODUCERS = {
 /** Same public event receipt for committed command and automatic boundaries. */
 export function automaticEventReceipts(state:GameState,stage:AutomaticStage,events:readonly SafeEvent[]):AutomaticReceipt[] {
   const receipts:AutomaticReceipt[]=[];
+  const retired=new Set<string>();
   for (const event of events) {
+    if (event.type===ARASH_DEATH_RECEIPT&&stage==='battle'&&event.playerId&&!retired.has(event.playerId)&&committedArashRetirement(state,event)) {
+      retired.add(event.playerId);
+      receipts.push(automaticReceipt(stage,{kind:'rule',id:'servant.retired'},event.playerId,{kind:'identity',identity:'servant_retired'}));
+      continue;
+    }
     // Participant-level defeat has no battlefield. Render the actual committed decision as a safe reason/count, never expose the hand cohort or source instance.
     if(event.type===DISPUTE_DONE&&event.details?.choice==='decline'&&event.playerId&&stage==='action'&&state.abilityRuntime?.events.some(e=>exactDisputeReceipt(e,event))&&validParticipantDisputeState(state)){
       receipts.push(automaticReceipt(stage,{kind:'rule',id:'roche.betrayal.dispute',name:'主从争斗：赋予败北并弃置变节'},event.playerId,{kind:'cleanup',count:3}));
