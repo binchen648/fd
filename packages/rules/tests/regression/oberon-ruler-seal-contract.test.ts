@@ -200,7 +200,7 @@ describe('servant.oberon sc-oberon-1 reveal & Ruler Seal option 1 override (Gate
     expect(secondRes.ok).toBe(false);
   });
 
-  it('moves card.x-avenger to discard (never skill zone) when closed via silent-hellfire-residual or round-end cleanup after close', async () => {
+  it('closes card.x-avenger dark via silent-hellfire-residual and discards it only at round-end cleanup', async () => {
     const { advanceAbilityPhase } = await import('../../src/ability/interpreter');
     const session = createMatchSession({
       seed: 20261231,
@@ -222,7 +222,7 @@ describe('servant.oberon sc-oberon-1 reveal & Ruler Seal option 1 override (Gate
     const round = s.round.roundNumber;
     for (const pl of s.players) pl.locationId = pl.id === p1.id || pl.id === p2.id ? 'miyama_town' : 'recon';
 
-    // 1) Real battle win triggers avenger.silent-hellfire-residual (close_source_card) -> MUST move to discard, never skill
+    // 1) Real battle win triggers ordinary close, then actual round-end cleanup discards the closed non-skill
     const avengerWin = {
       instanceId: 'test-avenger-win-' + p1.id,
       definitionId: 'card.x-avenger',

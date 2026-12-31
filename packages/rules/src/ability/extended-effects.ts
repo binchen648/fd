@@ -24,7 +24,6 @@ import type { AbilityEvent, RuleNode } from './types';
 import { str } from './authoring-value-readers';
 import { currentMatchDeckBottom, isChaldeasClimaxRound, swapMatchReveal } from './chaldeas-reveal';
 import { clearTransientCardTransformState } from './card-instance-state';
-import { isRedSkillCard } from './skill-copy-stance';
 import { boundPublicDiscardInfo as boundCardInfo } from './visibility';
 import { installStatus } from './status';
 
@@ -559,25 +558,14 @@ export function resolveExtendedEffect(
     }
 
     case 'close_source_card': {
-      // Close the source card: skill cards return to skill zone; non-skill cards (e.g. card.x-avenger) move to discard.
+      // Close the source card (move to skill for servant skills)
       const sourceCardId = (context as any)?.sourceCardId;
       if (sourceCardId) {
         const sourceCard = state.cards.find(c => c.instanceId === sourceCardId);
-        if (sourceCard && !alteraProtectsAttack(state, sourceCard.instanceId)) {
-          const def = state.abilityRuntime?.pack.cards[sourceCard.definitionId];
-          const closesToSkill = !def || sourceCard.zone === 'skill' || isRedSkillCard(def);
-          sourceCard.zone = closesToSkill ? 'skill' : 'discard';
-          sourceCard.controllerPlayerId = sourceCard.ownerPlayerId;
-          sourceCard.visibility = closesToSkill
-            ? { scope: 'public' }
-            : { scope: 'owner_only', ownerPlayerId: sourceCard.ownerPlayerId };
+        if (sourceCard && !alteraProtectsAttack(state,sourceCard.instanceId)) {
+          sourceCard.zone = 'skill';
           (sourceCard as any).active = false;
-          const cs = state.abilityRuntime?.cardState[sourceCard.instanceId];
-          if (cs) {
-            cs.active = false;
-            cs.faceDown = false;
-            delete cs.residualUntilBattleLoss;
-          }
+          if (state.abilityRuntime?.cardState[sourceCard.instanceId]) state.abilityRuntime.cardState[sourceCard.instanceId]!.active = false;
           clearTransientCardTransformState(state, sourceCard.instanceId);
         }
       }
