@@ -5,6 +5,7 @@ import {getLegalActions,calculateCardPower} from '../../src/ability/interpreter'
 import {initializeActionTurns} from '../../src/ability/interpreter';
 import {listEventRuleCandidates} from '../../src/ability/event-rule';
 import {validLionKingRemovalHistory} from '../../src/ability/lionking-removal-history';
+import {buildTacticalProfile} from '../../src/ai/tactical-profile';
 import {restoreMatchSession} from '../../src/match-session';
 import type {LocationId} from '../../src/schema/location';
 const auth={persistenceSecret:'native-lionking-gate',persistenceScope:'native-lionking-gate'};
@@ -91,4 +92,18 @@ it('real paid Rhongomyniad battle win removes the physical drawn event to the ca
  const riding=s.abilityRuntime!.pendingDecision!;expect(riding.max).toBe(3);expect(riding.candidates).toContain(low.instanceId);expect(riding.candidates).not.toContain(high.instanceId);
  dispatch(r,actor,{type:'choose_target',decisionId:riding.id,selectedIds:[low.instanceId]});
  expect(s.cards.find(c=>c.instanceId===low.instanceId)?.zone).toBe('attack_area');expect(s.cards.find(c=>c.instanceId===high.instanceId)?.zone).toBe('hand');
+});
+
+it('Lion King tactical profile advertises only the true authored native mana, riding and scoring mechanics',()=>{
+ const pack=room(303).state.abilityRuntime!.pack,hero=pack.characters!['servant.lionking']!;
+ const profile=buildTacticalProfile(hero,pack.cards);
+ expect(profile.sources.mana).toContain('sc-lionking-1.blessing-of-world-end');
+ expect(profile.sources.power).toContain('sc-lionking-1.blessing-of-world-end');
+ expect(profile.sources.extraAttack).toContain('sc-lionking-2.riding');
+ expect(profile.sources.mobility).toContain('sc-lionking-2.battle-continuation');
+ expect(profile.sources.scoring).toContain('sc-lionking-3.rhongomyniad-victory');
+ expect(profile.sources.burst).toContain(source(3));
+ const altered=structuredClone(pack.cards[source(3)]!);
+ altered.abilities.find(a=>a.id==='sc-lionking-3.rhongomyniad-victory')!.effects=[];
+ expect(buildTacticalProfile(hero,{...pack.cards,[source(3)]:altered}).sources.scoring).toBeUndefined();
 });

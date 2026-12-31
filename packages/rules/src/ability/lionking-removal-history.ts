@@ -1,6 +1,7 @@
 import type {GameState} from '../schema/game';
 import type {AbilityEvent} from './types';
 import {appendProcessedKey,doHasProcessedEvent,processedKeysWithPrefix} from '../do-incremental-capture';
+import {currentIndiaCycle,indiaAgeForRound,indiaEventDefinition,printedIndiaSlotId} from './peperoncino-era-cycle';
 import {getEventPrintedReward} from './event-printed-reward';
 import {matchesEventRuleBattlefieldIdentity,LIONKING_EVENT_WRITER,lionKingWriterKey} from './event-rule';
 import {isHistoricalAmakusaCopiedSource} from './amakusa-linked-copy';
@@ -12,6 +13,10 @@ import {nativeRoundAttempt} from './round-attempt-event';
 export const LIONKING_NP='servant.lionking.skill.sc-lionking-3';
 export const LIONKING_REMOVED='lionking_removed_event_vp_updated';
 const PLAY='lionking-actual-play:';
+const BLESSING='lionking-blessing-committed:';
+const BLESSING_EVENT='lionking_blessing_committed';
+const BLESSING_ABILITY='sc-lionking-1.blessing-of-world-end';
+const BLESSING_SOURCE='servant.lionking.skill.sc-lionking-1';
 const FORMAL='lionking_formal_play_committed';
 const RETIRED='lionking-event-removal:';
 export type LionKingRetiredEvent=[token:string,revision:number,index:number,definitionId:string,instanceId:string|null,amount:number];
@@ -22,17 +27,17 @@ function bookBirthActor(s:GameState,source:GameState['cards'][number],round:numb
   if(e.sourceCardId!==source.generatedBy||e.details?.servantDefinitionId!=='servant.lionking'||e.roundNumber!>round||r.events.indexOf(e)>=before)return false;
   try{const rows:unknown=JSON.parse(e.details.skillInstances??'null');if(!Array.isArray(rows)||rows.length!==3)return false;
    const slots=rows.map((pair,i)=>{if(!Array.isArray(pair)||pair.length!==2||typeof pair[0]!=='string'||pair[1]!==ids[i])return;const c=s.cards.find(c=>c.instanceId===pair[0]);return c&&c.definitionId===pair[1]&&c.generatedBy===e.sourceCardId&&/^servant-replace-skill-[1-9]\d*$/.test(c.instanceId)?c.instanceId:undefined;});
-   return slots.every(Boolean)&&new Set(slots).size===3&&slots[2]===source.instanceId;
+   return slots.every(Boolean)&&new Set(slots).size===3&&slots[ids.indexOf(source.definitionId)]===source.instanceId;
   }catch{return false;}
  }).map(()=>p.id));return found.length===1?found[0]:undefined;
 }
-function sourceAuthority(s:GameState,sourceId:string,actor:string,round:number,before:number):boolean {
+function sourceAuthority(s:GameState,sourceId:string,actor:string,round:number,before:number,definition=LIONKING_NP):boolean {
  const c=s.cards.find(c=>c.instanceId===sourceId);
- if(c?.definitionId===LIONKING_NP){
-  const birth=!c.generatedBy?s.players.find(p=>c.instanceId===p.id+'-'+LIONKING_NP)?.id:bookBirthActor(s,c,round,before);
+ if(c?.definitionId===definition){
+  const birth=!c.generatedBy?s.players.find(p=>c.instanceId===p.id+'-'+definition)?.id:bookBirthActor(s,c,round,before);
   if(birth&&(birth===actor||hasSakuraOwnershipAtIndex(s,c,birth,actor,before)))return true;
  }
- return readMeltCopyOrigin(s,sourceId,actor,round,true)?.definitionId===LIONKING_NP||isHistoricalAmakusaCopiedSource(s,actor,sourceId,LIONKING_NP,round,before);
+ return readMeltCopyOrigin(s,sourceId,actor,round,true)?.definitionId===definition||isHistoricalAmakusaCopiedSource(s,actor,sourceId,definition,round,before);
 }
 const integer=(v:unknown):v is number=>typeof v==='number'&&Number.isSafeInteger(v)&&v>=0;
 const string=(v:unknown):v is string=>typeof v==='string'&&v.length>0;
@@ -58,6 +63,36 @@ export function recordLionKingRetiredBatch(s:GameState,actor:string,source:strin
  const r=s.abilityRuntime!;
  const row:Batch=[s.round.roundNumber,actor,source,event.resultId!,field,play,events];
  appendProcessedKey(r.processedEvents,RETIRED+JSON.stringify(row));
+}
+/** Called only at the exact authored Blessing completion, not on declaration preview. */
+export function recordLionKingBlessing(s:GameState,actor:string,source:string):void {
+ const r=s.abilityRuntime!,round=s.round.roundNumber,attempt=nativeRoundAttempt(s);
+ const key=BLESSING+JSON.stringify([round,actor,source,attempt]);
+ if(!doHasProcessedEvent(r.processedEvents,key)){
+   r.events.push({type:BLESSING_EVENT,roundNumber:round,playerId:actor,sourceCardId:source,abilityId:BLESSING_ABILITY,visibility:actor,details:{proof:key}});
+   appendProcessedKey(r.processedEvents,key);
+ }
+}
+export function validLionKingBlessingHistory(s:GameState):boolean{
+ const r=s.abilityRuntime;if(!r)return true;
+ const events=r.events.filter(e=>e.type===BLESSING_EVENT),keys=processedKeysWithPrefix(r.processedEvents,BLESSING),seen=new Set<string>(),rounds=new Map<string,number>();
+ if(keys.length!==events.length)return false;
+ for(const k of keys){
+   const x=parse(k,BLESSING);if(!Array.isArray(x)||x.length!==4||!integer(x[0])||x[0]<1||x[0]>s.round.roundNumber||!string(x[1])||!string(x[2])||!integer(x[3])||x[3]>nativeRoundAttempt(s,x[0])||seen.has(k))return false;
+   const matching=events.filter(e=>e.details?.proof===k),e=matching[0];
+   if(matching.length!==1||!e||e.roundNumber!==x[0]||e.playerId!==x[1]||e.sourceCardId!==x[2]||e.abilityId!==BLESSING_ABILITY||e.visibility!==x[1]||
+       !sourceAuthority(s,x[2],x[1],x[0],r.events.indexOf(e),BLESSING_SOURCE))return false;
+   const at=r.events.indexOf(e);
+   const resolved=r.events.slice(at+1).find(ev=>ev.type===BLESSING_EVENT&&ev.playerId===x[1]&&ev.sourceCardId===x[2]||
+     ev.type==='effect_resolved'&&ev.playerId===x[1]&&ev.sourceCardId===x[2]&&ev.abilityId===BLESSING_ABILITY);
+   if(resolved?.type!=='effect_resolved')return false;
+   if(x[0]===s.round.roundNumber&&x[3]===nativeRoundAttempt(s)){
+     if(r.usedAbilities[x[2]+':'+BLESSING_ABILITY]!==x[0]||!r.ongoingEffects.some(o=>o.sourceCardId===x[2]&&o.controllerId===x[1]&&o.abilityId===BLESSING_ABILITY&&
+       o.startRound===x[0]&&o.duration==='this_round'&&o.sourceMustRemainActive===false&&o.ruleModifiers.some(m=>m.sourceCardId===x[2]&&m.controllerId===x[1]&&m.definition.id==='lionking_blessing_total_power'&&m.definition.rule==='battle.totalPower'&&m.definition.operation==='add'&&m.definition.value===3)))return false;
+   }
+   seen.add(k);rounds.set(x[1],Math.max(rounds.get(x[1])??0,x[0]));
+ }
+ return s.players.every(p=>r.structuredPlayerFlagsByPlayer?.[p.id]?.lionking_no_vp_round===rounds.get(p.id));
 }
 /** Cumulative projection is derived from independently committed play, winner and physical-removal evidence. */
 export function validLionKingRemovalHistory(s:GameState):boolean {
@@ -90,9 +125,19 @@ export function validLionKingRemovalHistory(s:GameState):boolean {
    if(!Array.isArray(row)||row.length!==6)return false;
    const [token,revision,index,definition,instance,amount]=row;
    if(!string(token)||tokens.has(token)||!integer(revision)||revision>=r.eventRuleZoneRevision||!integer(index)||!string(definition)||(instance!==null&&!string(instance))||!integer(amount)||!matchesEventRuleBattlefieldIdentity(token,revision,index,definition,instance??undefined))return false;
-   const v=getEventPrintedReward(r.pack,definition);if(v.kind!=='fixed'||v.value!==amount)return false;tokens.add(token);added+=amount;
+   const v=getEventPrintedReward(r.pack,definition),india=indiaEventDefinition(definition);
+   if(india){
+     const cycle=currentIndiaCycle(s),card=cycle?.cards.find(c=>c.instanceId===instance);
+     if(!cycle||!card||card.replacement||card.zone!=='removed'||card.round!==round||printedIndiaSlotId(card)!==definition)return false;
+     const expansion=r.events.filter(e=>e.type==='india_expansion_placed'&&e.playerId===cycle.controllerId&&e.details?.eventCardId===definition&&
+       e.details?.locationId===field&&e.details?.round===String(round));
+     if(expansion.length!==1||r.events.indexOf(expansion[0]!)>=r.events.indexOf(receipts[i]!))return false;
+     if(v.kind==='variable'&&(expansion[0]?.details?.determinedPrintedVp!==String(amount)||indiaAgeForRound(round)<5&&amount!==5-indiaAgeForRound(round)))return false;
+   }
+   if(v.kind==='unknown'||v.kind==='fixed'&&v.value!==amount||v.kind==='variable'&&!india)return false;
+   tokens.add(token);added+=amount;
   }
-  const rev=rows[0]![1];if(rows.some(row=>row[1]!==rev)||writers[i]!==lionKingWriterKey({actor,source,result,round},rev,rows.map(row=>[row[0],row[2],row[3],row[4],field])))return false;
+  const rev=rows[0]![1];if(rows.some(row=>row[1]!==rev)||writers[i]!==lionKingWriterKey({actor,source,result,round},rev,rows.map(row=>[row[0],row[2],row[3],row[4],field,row[5]])))return false;
   const before=totals.get(actor)??0,after=before+added,e=receipts[i];
   if(!Number.isSafeInteger(after)||!e||e.playerId!==actor||e.controllerId!==actor||e.sourceCardId!==source||e.abilityId!=='sc-lionking-3.rhongomyniad-victory'||e.roundNumber!==round||e.resultId!==result||e.battlefieldId!==field||e.triggerEventId!==`${result}:win:${actor}`||e.details?.before!==String(before)||e.details?.added!==String(added)||e.details?.after!==String(after))return false;
   if(winner)return false;

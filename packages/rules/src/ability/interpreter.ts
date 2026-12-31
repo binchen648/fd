@@ -1,4 +1,4 @@
-import {recordLionKingActualPlay,lionKingCurrentPlay,recordLionKingRetiredBatch,validLionKingRemovalHistory,type LionKingRetiredEvent} from './lionking-removal-history';
+import {recordLionKingActualPlay,lionKingCurrentPlay,recordLionKingRetiredBatch,validLionKingRemovalHistory,recordLionKingBlessing,validLionKingBlessingHistory,type LionKingRetiredEvent} from './lionking-removal-history';
 import { hasCurrentAlteraOrbitalEntry, hasHistoricalAlteraOrbitalEntry, qualifiesAsBattleAttack, readAlteraPlacementAnchor, planAlteraTearRelocation, commitAlteraTearRelocation, validAlteraRelocationHistory } from './battle-attack-eligibility';
 import { isNonRecursivePrintedAttackPower } from './printed-attack-rank';
 import { KIREI_EXECUTOR_CONDITION, KIREI_SUPERVISOR_CONDITION, KIREI_RECON_EFFECT, KIREI_ASCENSION, KIREI_BASIC_POWER, KIREI_ASCENSION_SUPERVISOR, KIREI_ASCENSION_EXECUTOR, KIREI_ASCENSION_DEFEAT_EFFECT, KIREI_DEFEAT_COMMITTED, isHistoricalKireiAscension, isKireiExecutorImmunity, isKireiSupervisorDefeat, isKireiBasicPower, kireiRole, nativeKireiRoleCondition, recordKireiClassIntel, knownKireiClassByPlayer, KIREI_INTEL_RECEIPT } from './kirei-role';
@@ -365,7 +365,7 @@ import { planHigherPowerExchange } from './higher-power-exchange';
 import { deriveBattleParticipantsFromState, deriveGroupedBattleParticipantsFromState, projectCurrentPlayerPowers } from '../core/combat-resolver';
 import { VAJRA_CLOSE, musashiContestWin, vajraWinners, vajraWinKey, WIND_ABILITY,windUsesKey,canUseWind,canFlipTengen,WHEEL_ABILITY,WHEEL_TARGET,WHEEL_EFFECT,WHEEL_CARD,hasWheel,FIRE_ABILITY,recordWheelRegularAttack,wheelFireBonus,FIRST_NORMAL_MOVE,firstNormalMoveEvent,wheelWaterAmount,wheelCount,VOID_ABILITY,voidWheelStart,wheelOptions,claimWheel,effectiveTengenFaces } from './musashi-wheels';
 import { DANZOU, DANZOU_NATIVE_SKILLS, DANZOU_OVERCLOCK, isDanzouOverclock } from './danzou-overclock';
-import { TURNING_FORTUNE_EVENT, TURNING_FORTUNE_ACTION, fortuneAttributeMask, fortuneUseKey, fortunePowerKey, neutralEventAttackBaseRules, neutralEventManaCostAddition, neutralEventForbidsCostlessBasic, neutralEventLocksMovement, neutralEntryReceiptPrefix, eventRulePlacementByInstance, initializeEventRulePlacements, registerEventRulePlacement, listEventRuleCandidates, readEventRuleBattlefieldPlacement, holdIndiaRockLostbeltPlacement, moveEventRuleCandidate, moveEventRuleCandidates, type EventRuleZone } from './event-rule';
+import { TURNING_FORTUNE_EVENT, TURNING_FORTUNE_ACTION, fortuneAttributeMask, fortuneUseKey, fortunePowerKey, neutralEventAttackBaseRules, neutralEventManaCostAddition, neutralEventForbidsCostlessBasic, neutralEventLocksMovement, neutralEntryReceiptPrefix, eventRulePlacementByInstance, initializeEventRulePlacements, registerEventRulePlacement, listEventRuleCandidates, readEventRuleBattlefieldPlacement,listLionKingIndiaRetirementCandidates, holdIndiaRockLostbeltPlacement, moveEventRuleCandidate, moveEventRuleCandidates, type EventRuleZone } from './event-rule';
 import { applyOuterGodLifeUse, isOuterGodLifeAbilityCandidate, isOuterGodLifeAbilitySemantic, settlePendingSourceCardReturns, validOuterGodLifePowerGrantsForRestore } from './outer-god-life';
 import { classifyAcceptedSkillUseForbidModifier, definitionHasStructuralTrueNameRelease, isAcceptedStaticWhileActiveSkillUseForbidAbility } from './skill-use-forbid';
 import { isBoudicaOpponentCloseForbidden, isCardCloseForbidden } from './card-close-forbid';
@@ -1278,6 +1278,10 @@ function constraint(s: GameState, ctx: EffectContext, candidate: CardInstance, c
       cardManaCost(s, candidate.instanceId) >= Number(c.value);
     case 'base_power_at_most': {
       if (!d || d.mode !== 'automatic' || !d.abilities.every(a => a.execution.mode === 'automatic') || d.cardFace.basePower === undefined) return false;
+      if(ctx.abilityId==='sc-lionking-2.riding'){
+        const printed=unmodifiedPrintedAttackRank(s,candidate);
+        return typeof printed==='number'&&Number.isFinite(printed)&&printed<=Number(c.value);
+      }
       try { return baseCardPower(s, candidate.instanceId).value <= Number(c.value); }
       catch (error) { if (error instanceof RuleRejection && error.code === 'uninitialized_card_value') return false; throw error; }
     }
@@ -14838,6 +14842,7 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
       resolveEffect(s, ctx, { type: 'adjust_mana', amount: 1 });
       installTargetedTotalPower(s, ctx, [ctx.controllerId], 3, 'lionking_blessing_total_power');
       setStructuredCounter(s, ctx.controllerId, 'lionking_no_vp_round', s.round.roundNumber);
+      recordLionKingBlessing(s,ctx.controllerId,ctx.sourceCardId);
       break;
     }
     case 'lionking_remove_battlefield_events': {
@@ -14846,7 +14851,7 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
       if (!outcome || !ctx.event || !play || !isActiveCardSource(s,ctx.sourceCardId) || r.cardState[ctx.sourceCardId]?.playedRound !== s.round.roundNumber) break;
       if (protectedOpposingBattlefieldEvent(s, outcome.battlefieldId, p.id)) break;
       const candidatesHere=()=>listEventRuleCandidates(s,r.pack,['event_battlefield']).filter(candidate=>candidate.locationId===outcome.battlefieldId);
-      const ordinary=candidatesHere();if(!ordinary.length)break;
+      const ordinary=candidatesHere();
       const returns=ordinary.filter(candidate=>r.pack.eventCatalog?.[candidate.eventCardId]?.returnsToEventDeck);
       const printedInitially=ordinary.filter(candidate=>!r.pack.eventCatalog?.[candidate.eventCardId]?.returnsToEventDeck).map(candidate=>getEventPrintedReward(r.pack,candidate.eventCardId));
       if(printedInitially.some(reward=>reward.kind!=='fixed'))reject('missing_event_vp','Event removal requires a fixed printed reward');
@@ -14855,13 +14860,15 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
         moveEventRuleCandidates(s,r.pack,returns.map(candidate=>candidate.token),'event_deck');
         for(const row of placements)if(row)recordPublicEventPlacementChange(s,p.id,'event_removed',row.placement);
       }
-      const allowed=candidatesHere();if(!allowed.length)break;
+      const allowed=[...candidatesHere(),...listLionKingIndiaRetirementCandidates(s).filter(candidate=>candidate.locationId===outcome.battlefieldId)];if(!allowed.length)break;
       const printed=allowed.map(candidate=>getEventPrintedReward(r.pack,candidate.eventCardId));
-      const rows=allowed.map(candidate=>readEventRuleBattlefieldPlacement(s,r.pack,candidate.token));
+      const rows=allowed.map(candidate=>readEventRuleBattlefieldPlacement(s,r.pack,candidate.token,true));
       if(rows.some(row=>!row))reject('invalid_event','Missing physical battlefield event');
       const retired:LionKingRetiredEvent[]=rows.map((row,i)=>{
         const c=row!.candidate,v=printed[i]!;
-        return [c.token,row!.revision,row!.index,c.eventCardId,c.ruleInstanceId??null,v.kind==='fixed'?v.value:0];
+        const amount=v.kind==='fixed'?v.value:v.kind==='variable'?row!.placement.victoryPoints:undefined;
+        if(typeof amount!=='number'||!Number.isSafeInteger(amount)||amount<0)reject('missing_event_vp','Missing determined Indian reward');
+        return [c.token,row!.revision,row!.index,c.eventCardId,c.ruleInstanceId??null,amount];
       });
       const moved=moveEventRuleCandidates(s,r.pack,allowed.map(candidate=>candidate.token),'event_outside_game',{lionKingRetirement:{actor:p.id,source:ctx.sourceCardId,result:outcome.resultId,round:s.round.roundNumber}});
       if(moved.length!==retired.length)reject('resolution_failed','Incomplete Rhongomyniad event removal');
@@ -18286,7 +18293,7 @@ function exactNumberMap(left: Record<string, number>, right: Record<string, numb
 
 /** Restore-time semantic/provenance gate for executable deferred AbilityRuntime state. */
 export function isDeferredAbilityRuntimeProvenanceValidForRestore(s: GameState): boolean {
-  if(!validLionKingRemovalHistory(s))return false;
+  if(!validLionKingRemovalHistory(s)||!validLionKingBlessingHistory(s))return false;
   if(!validNativeRoundAttemptStateForRestore(s)||!validSakuraCorrosionTransfersForRestore(s)||!validEmiyaUbwBuildHistoryForRestore(s))return false;
   if (!validTwelveLaborsForRestore(s)) return false;
   if(!validEventPoolLossForRestore(s))return false;
@@ -18352,12 +18359,7 @@ export function isDeferredAbilityRuntimeProvenanceValidForRestore(s: GameState):
         return false;
       }
     }
-    if (flags?.lionking_no_vp_round !== undefined) {
-      if (!Number.isSafeInteger(flags.lionking_no_vp_round) || flags.lionking_no_vp_round < 0 || flags.lionking_no_vp_round > s.round.roundNumber ||
-          !s.players.some(p => p.id === playerId && p.servantCardId === 'servant.lionking')) {
-        return false;
-      }
-    }
+
   }
   const garethWolfMap = (s as GameState & { modeState?: { garethWolfContestVpReductionByBattlefield?: unknown } }).modeState?.garethWolfContestVpReductionByBattlefield;
   if (garethWolfMap !== undefined) {
@@ -27209,7 +27211,7 @@ function resolveIndiaExpansionAt(s:GameState,ctx:EffectContext,locationId:Locati
     ...(drawn.replacement?.ruleInstanceId?{ruleInstanceId:drawn.replacement.ruleInstanceId}:{}),
     ...(eventDefinition?.battleModifiers?.length?{battleModifiers:eventDefinition.battleModifiers}:{})});
   runtime(s).eventRuleZoneRevision++;
-  runtime(s).events.push({type:'india_expansion_placed',playerId:ctx.controllerId,sourceCardId:ctx.sourceCardId,details:{locationId,eventCardId,round:String(s.round.roundNumber)}});
+  runtime(s).events.push({type:'india_expansion_placed',playerId:ctx.controllerId,sourceCardId:ctx.sourceCardId,details:{locationId,eventCardId,round:String(s.round.roundNumber),...(value==='X'&&!drawn.replacement?{determinedPrintedVp:String(points)}:{})}});
   if(blankEarthIsCurrent(s))announceEventPlacementReveal(s,s.eventPlacements.length-1);
 }
 function settleNeutralFirstEntryManaForPlacement(s: GameState, placement: GameState['eventPlacements'][number], recipientId: string): void {
