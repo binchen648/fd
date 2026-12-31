@@ -54,6 +54,7 @@ export const MASTER_SAINT_QUARTZ_RATING: Readonly<Record<string, number>> = {
   'master.roche': 5,
   'master.jinako': 6,
   'master.kirei': 3,
+  'master.julius': 4,
 
   'master.artoira': 3,
 };

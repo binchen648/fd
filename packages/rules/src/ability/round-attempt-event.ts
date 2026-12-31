@@ -1,6 +1,6 @@
 import type { GameState } from '../schema/game';
 import type { AbilityEvent } from './types';
-import { hasCurrentJuliusCommittedDeployment, juliusPendingActionDeployment } from './julius-stealth';
+import { hasCurrentJuliusCommittedDeployment, juliusPendingActionDeployment } from './julius-stealth-read';
 import { appendProcessedKey, doEventsOfType, doHasProcessedEvent, processedKeysWithPrefix } from '../do-incremental-capture';
 import { exactVerifiedNurseryRestartReceipt } from './nursery-restart-source';
 

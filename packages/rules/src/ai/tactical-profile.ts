@@ -1,3 +1,4 @@
+import {isJuliusStealthDefinition,isJuliusStealthAbility} from '../ability/julius-stealth-contract';
 import {isParvatiDrawAbility} from '../ability/parvati-draw';
 import {isParvatiTrishulaPlay} from '../ability/parvati-trishula';
 import { isEmiyaUbwBuildProfile, isEmiyaUbwResidualProfile } from '../ability/emiya-ubw';
@@ -68,6 +69,7 @@ export function buildTacticalProfile(character:ExecutableCharacterDefinition,
       }
       if (character.kind==='master') {
         if (id.startsWith('command-spell.')) continue;
+        if (character.id==='master.julius' && isJuliusStealthDefinition(card as ExecutableCardDefinition) && isJuliusStealthAbility(ability,key)) mark('forcedDeploy',id);
         // Native two-faces mechanics describe possible actions, not the live role,
         // current legality, or any private information granted to the player.
         if (key===KIREI_SUPERVISOR||key===KIREI_EXECUTOR) {

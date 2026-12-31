@@ -188,3 +188,12 @@ it('describes only exact native Kirei role mechanics without treating private in
   expect(altered(cards=>{(cards[executor]!.abilities[0]!.effects[0]!.modifier as Record<string,unknown>).amount=3;}).sources).toEqual({mobility:['kirei.supervisor-recon']});
   expect(buildTacticalProfile({...character,id:'master.waver'},rules.cards).tags).toEqual([]);
 });
+
+it('describes Julius native forced action deployment without falsely treating mandatory Aging fallback as ordinary draw',async()=>{
+ const {buildTacticalProfile}=await import('../../src/ai/tactical-profile');
+ const {rules}=(await import('../../../../data/generated/fd-playtest-v1.content-library.json')).default;
+ const id='master.julius',source=id+'.skill.s1',character=rules.characters[id];
+ expect(buildTacticalProfile(character,rules.cards).sources).toEqual({forcedDeploy:['julius.stealth']});
+ const altered={...rules.cards,[source]:structuredClone(rules.cards[source])} as Record<string,import('../../src/ability/types').ExecutableCardDefinition>;
+ altered[source]!.ownerId='master.waver';expect(buildTacticalProfile(character,altered).tags).toEqual([]);
+});
