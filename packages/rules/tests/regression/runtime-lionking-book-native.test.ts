@@ -6,7 +6,7 @@ import { finishOpening,humans,dispatch,playPair } from '../acceptance/seven-rost
 import { targetNativeLateServant } from '../acceptance/late-servant-seed';
 import { clean } from './roche-draw-test-helpers';
 import { readPhysicalEventDeck,writePhysicalEventDeck } from '../../src/ability/borrowed-event-identity';
-import { validLionKingRemovalHistory,LIONKING_NP } from '../../src/ability/lionking-removal-history';
+import { validLionKingRemovalHistory,validLionKingBlessingHistory,LIONKING_NP } from '../../src/ability/lionking-removal-history';
 import { situationById } from '../../src/core/match-situations';
 import { getEventPrintedReward } from '../../src/ability/event-printed-reward';
 const auth={persistenceSecret:'lionking-book-history',persistenceScope:'lionking-book-history'};
@@ -42,11 +42,15 @@ it('Book actual replacement enrolls Lion King slots and allows paid Rhongomyniad
  expect((r as unknown as {startNextRound():boolean}).startNextRound()).toBe(true);
  for(let i=0;i<16&&s.round.activePhase==='round_start';i++){clean(r);r.advanceToNextDecision();}clean(r);
  expect(s.eventPlacements.some(e=>e.eventCardId===draw.eventCardId&&e.locationId==='miyama_town')).toBe(true);
+ advanceAbilityPhase(s,'advance',8);s.round.prioritySeat=s.players[0]!.seat;
+ const blessing=s.cards.find(c=>c.ownerPlayerId==='p1'&&c.definitionId==='servant.lionking.skill.sc-lionking-1')!;
+ dispatch(r,'p1',{type:'activate_ability',cardInstanceId:blessing.instanceId,abilityId:'sc-lionking-1.blessing-of-world-end'});
+ expect(validLionKingBlessingHistory(s)).toBe(true);
  boundedAction(r,8);s.players[1]!.locationId='miyama_town';dispatch(r,'p1',{type:'skip_normal_move'});
  playPair(r,'p1',source.instanceId);clean(r);
  s.round.activePhase='battle';(r as unknown as {resolveBattlePhase():void}).resolveBattlePhase();clean(r);
  expect(s.eventOutsideGame).toContain(draw.eventCardId);
- r=restoreMatchSession(r.serializeSession(),auth);expect(validLionKingRemovalHistory(r.state)).toBe(true);
+ r=restoreMatchSession(r.serializeSession(),auth);expect(validLionKingRemovalHistory(r.state)).toBe(true);expect(validLionKingBlessingHistory(r.state)).toBe(true);
  const receipt=r.state.abilityRuntime!.events.find(e=>e.type==='servant_replaced'&&e.details?.servantDefinitionId==='servant.lionking')!;
  expect(receipt.roundNumber).toBe(7);expect(JSON.parse(receipt.details!.skillInstances!)[2]).toEqual([source.instanceId,LIONKING_NP]);
  const slots=JSON.parse(receipt.details!.skillInstances!);slots[2][0]='servant-replace-skill-999999';receipt.details!.skillInstances=JSON.stringify(slots);

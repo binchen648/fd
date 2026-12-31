@@ -20,8 +20,18 @@ it('native Blessing commits actual mana/power and no VP gains, allows costs, exp
  expect(commitVictoryPoints(s,{playerId:'p1',after:4,semantic:'rule'}).delta).toBe(0);
  const proof=s.abilityRuntime!.events.find(e=>e.type==='lionking_blessing_committed')!;expect(proof).toBeDefined();
  const saved=proof.sourceCardId;proof.sourceCardId='p1-servant.lionking.skill.sc-lionking-2';expect(isDeferredAbilityRuntimeProvenanceValidForRestore(s)).toBe(false);proof.sourceCardId=saved;
+ const forged=structuredClone(s),fr=forged.abilityRuntime!;
+ delete fr.structuredPlayerFlagsByPlayer!.p1!.lionking_no_vp_round;
+ fr.events=fr.events.filter(e=>e.type!=='lionking_blessing_committed');
+ fr.processedEvents=fr.processedEvents.filter(k=>!k.startsWith('lionking-blessing-committed:'));
+ expect(isDeferredAbilityRuntimeProvenanceValidForRestore(forged)).toBe(false);
+ fr.events=fr.events.filter(e=>!(e.type==='effect_resolved'&&e.abilityId==='sc-lionking-1.blessing-of-world-end'));
+ expect(isDeferredAbilityRuntimeProvenanceValidForRestore(forged)).toBe(false);
+ delete fr.usedAbilities[source+':sc-lionking-1.blessing-of-world-end'];
+ expect(isDeferredAbilityRuntimeProvenanceValidForRestore(forged)).toBe(false);
  advanceAbilityPhase(s,'advance',2);
  expect(commitVictoryPoints(s,{playerId:'p1',after:4,semantic:'rule'}).delta).toBe(1);
+ r=restoreMatchSession(r.serializeSession(),auth);expect(isDeferredAbilityRuntimeProvenanceValidForRestore(r.state)).toBe(true);
 });
 it('a naked same-round no-VP counter without a committed Blessing must not restore',()=>{
  const r=room(),s=r.state;const rt=s.abilityRuntime!;

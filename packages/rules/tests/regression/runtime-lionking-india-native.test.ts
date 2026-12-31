@@ -5,6 +5,7 @@ import {currentIndiaCycle,prepareEraCycle} from '../../src/ability/peperoncino-e
 import {getEventPrintedReward} from '../../src/ability/event-printed-reward';
 import {refreshDerivedCardPlayForbids} from '../../src/ability/color-token';
 import {validLionKingRemovalHistory} from '../../src/ability/lionking-removal-history';
+import {clean} from './roche-draw-test-helpers';
 import {restoreMatchSession} from '../../src/match-session';
 const auth={persistenceSecret:'lionking-india-native',persistenceScope:'lionking-india-native'};
 it('retires a genuinely expanded Indian Town and freezes its actual determined X in Rhongomyniad history',()=>{
@@ -49,4 +50,45 @@ it('retires a genuinely expanded Indian Town and freezes its actual determined X
  expansion.details!.determinedPrintedVp='2';expect(validLionKingRemovalHistory(restored.state)).toBe(true);
  const removedTown=currentIndiaCycle(restored.state)!.cards.find(c=>c.kind==='town')!;
  removedTown.zone='cycle';expect(validLionKingRemovalHistory(restored.state)).toBe(false);
+});
+
+it('Age Five X uses independently earned Indian size from a real prior battle and is frozen on actual retirement',()=>{
+ const r=createPostOpeningSession({...auth,seed:303,humanPlayerIds:humans,preserveRosterOrder:true,randomizeInitialSeats:false,
+ startingMasterIds:['master.shinji','master.peperoncino','master.kayneth','master.kiritsugu','master.maiya','master.gatou','master.irisviel'],
+ startingServantIds:['servant.lionking','servant.artoriac','servant.drake','servant.achilles','servant.artoria-alt','servant.ereshkigal','servant.tomoe']});
+ const s=r.state;
+ function deploy(round:number,kind:'lotus'|'town'){
+   if(round===11){advanceAbilityPhase(s,'advance',9);prepareEraCycle(currentIndiaCycle(s)!,9);}
+   advanceAbilityPhase(s,'advance',round);
+   s.currentSituationCardId='situation.turning_point';s.currentSituationModifiers=[];delete s.currentSituationColorToken;refreshDerivedCardPlayForbids(s);
+   s.players[1]!.locationId=undefined;s.round.prioritySeat=s.players[1]!.seat;
+   const cycle=currentIndiaCycle(s)!;if(round===11)prepareEraCycle(cycle,9);prepareEraCycle(cycle,round);
+   const isolated=cycle.cards.filter(c=>c.zone==='cycle'&&c.kind!==kind).map(c=>c.instanceId);
+   for(const c of cycle.cards)if(isolated.includes(c.instanceId))c.zone='reserve';
+   dispatch(r,'p2',{type:'deploy_player',locationId:'miyama_town'});clean(r);
+   for(const c of currentIndiaCycle(s)!.cards)if(isolated.includes(c.instanceId))c.zone='cycle';
+ }
+ function fight(actor:'p1'|'p2',card:string){
+   advanceAbilityPhase(s,'action');s.round.prioritySeat=s.players.find(p=>p.id===actor)!.seat;
+   for(const p of s.players){p.locationId=p.id==='p1'||p.id==='p2'?'miyama_town':'magic_workshop';p.mana=20;}
+   initializeActionTurns(s);dispatch(r,actor,{type:'skip_normal_move'});playPair(r,actor,card);clean(r);
+   s.round.activePhase='battle';(r as unknown as {resolveBattlePhase():void}).resolveBattlePhase();
+   for(let i=0;i<24&&s.round.activePhase!=='round_end';i++){clean(r);r.advanceToNextDecision();}clean(r);
+ }
+ deploy(1,'lotus');expect(currentIndiaCycle(s)?.size).toBe(0);
+ const prior=s.cards.find(c=>c.ownerPlayerId==='p2'&&c.zone==='hand'&&typeof s.abilityRuntime!.pack.cards[c.definitionId]?.cardFace.basePower==='number'&&Number(s.abilityRuntime!.pack.cards[c.definitionId]?.cardFace.basePower)>0)!;
+ expect(prior).toBeDefined();fight('p2',prior.instanceId);
+ expect(currentIndiaCycle(s)?.size).toBe(1);
+ expect(currentIndiaCycle(s)?.cards.some(c=>c.kind==='lotus'&&c.zone==='discard'&&c.round===1)).toBe(true);
+ expect((r as unknown as {startNextRound():boolean}).startNextRound()).toBe(true);clean(r);
+ deploy(11,'town');expect(currentIndiaCycle(s)?.age).toBe(5);
+ expect(s.eventPlacements.find(e=>e.eventCardId==='event.india.town.1')?.victoryPoints).toBe(1);
+ fight('p1','p1-servant.lionking.skill.sc-lionking-3');
+ const key=s.abilityRuntime!.processedEvents.find(k=>k.startsWith('lionking-event-removal:'))!;
+ expect(JSON.parse(key.slice('lionking-event-removal:'.length))[6].find((row:unknown[])=>row[3]==='event.india.town.1')[5]).toBe(1);
+ const restored=restoreMatchSession(r.serializeSession(),auth);
+ expect(validLionKingRemovalHistory(restored.state)).toBe(true);
+ const cycle=currentIndiaCycle(restored.state)!;
+ const lotus=cycle.cards.find(c=>c.kind==='lotus'&&c.zone==='discard')!;
+ lotus.zone='removed';expect(validLionKingRemovalHistory(restored.state)).toBe(false);
 });

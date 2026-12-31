@@ -76,21 +76,38 @@ export function recordLionKingBlessing(s:GameState,actor:string,source:string):v
 export function validLionKingBlessingHistory(s:GameState):boolean{
  const r=s.abilityRuntime;if(!r)return true;
  const events=r.events.filter(e=>e.type===BLESSING_EVENT),keys=processedKeysWithPrefix(r.processedEvents,BLESSING),seen=new Set<string>(),rounds=new Map<string,number>();
- if(keys.length!==events.length)return false;
+ const historicalBlessingSource=(source:string,actor:string,before:number)=>Array.from({length:s.round.roundNumber},(_,i)=>i+1).some(round=>sourceAuthority(s,source,actor,round,before,BLESSING_SOURCE));
+ const effectReceipts=r.events.filter((e,i)=>e.type==='effect_resolved'&&e.abilityId===BLESSING_ABILITY&&!!e.sourceCardId&&!!e.playerId&&historicalBlessingSource(e.sourceCardId,e.playerId,i)),consumed=new Set<typeof effectReceipts[number]>();
+ const commits:Array<{round:number;actor:string;source:string;attempt:number}> = [];
+ if(keys.length!==events.length||effectReceipts.length!==keys.length*2)return false;
  for(const k of keys){
    const x=parse(k,BLESSING);if(!Array.isArray(x)||x.length!==4||!integer(x[0])||x[0]<1||x[0]>s.round.roundNumber||!string(x[1])||!string(x[2])||!integer(x[3])||x[3]>nativeRoundAttempt(s,x[0])||seen.has(k))return false;
    const matching=events.filter(e=>e.details?.proof===k),e=matching[0];
    if(matching.length!==1||!e||e.roundNumber!==x[0]||e.playerId!==x[1]||e.sourceCardId!==x[2]||e.abilityId!==BLESSING_ABILITY||e.visibility!==x[1]||
-       !sourceAuthority(s,x[2],x[1],x[0],r.events.indexOf(e),BLESSING_SOURCE))return false;
+       nativeRoundAttempt(s,x[0],r.events.indexOf(e))!==x[3]||!sourceAuthority(s,x[2],x[1],x[0],r.events.indexOf(e),BLESSING_SOURCE))return false;
    const at=r.events.indexOf(e);
    const resolved=r.events.slice(at+1).find(ev=>ev.type===BLESSING_EVENT&&ev.playerId===x[1]&&ev.sourceCardId===x[2]||
      ev.type==='effect_resolved'&&ev.playerId===x[1]&&ev.sourceCardId===x[2]&&ev.abilityId===BLESSING_ABILITY);
-   if(resolved?.type!=='effect_resolved')return false;
+   // The authored Blessing resolves its actual +1 mana nested effect, then
+   // commits the round prohibition, then resolves its outer effect.
+   const manaResolved=r.events.slice(0,at).reverse().find(ev=>ev.type===BLESSING_EVENT&&ev.playerId===x[1]&&ev.sourceCardId===x[2]||
+     ev.type==='effect_resolved'&&ev.playerId===x[1]&&ev.sourceCardId===x[2]&&ev.abilityId===BLESSING_ABILITY);
+   if(resolved?.type!=='effect_resolved'||manaResolved?.type!=='effect_resolved'||!effectReceipts.includes(resolved)||!effectReceipts.includes(manaResolved)||consumed.has(resolved)||consumed.has(manaResolved))return false;
+   consumed.add(manaResolved);consumed.add(resolved);commits.push({round:x[0],actor:x[1],source:x[2],attempt:x[3]});
    if(x[0]===s.round.roundNumber&&x[3]===nativeRoundAttempt(s)){
-     if(r.usedAbilities[x[2]+':'+BLESSING_ABILITY]!==x[0]||!r.ongoingEffects.some(o=>o.sourceCardId===x[2]&&o.controllerId===x[1]&&o.abilityId===BLESSING_ABILITY&&
+     const cleanupClosed=s.round.activePhase==='round_end'&&!r.pendingDecision&&!r.responseWindows.length&&!r.hostRequests.length;
+     if(r.usedAbilities[x[2]+':'+BLESSING_ABILITY]!==x[0]||!cleanupClosed&&!r.ongoingEffects.some(o=>o.sourceCardId===x[2]&&o.controllerId===x[1]&&o.abilityId===BLESSING_ABILITY&&
        o.startRound===x[0]&&o.duration==='this_round'&&o.sourceMustRemainActive===false&&o.ruleModifiers.some(m=>m.sourceCardId===x[2]&&m.controllerId===x[1]&&m.definition.id==='lionking_blessing_total_power'&&m.definition.rule==='battle.totalPower'&&m.definition.operation==='add'&&m.definition.value===3)))return false;
    }
    seen.add(k);rounds.set(x[1],Math.max(rounds.get(x[1])??0,x[0]));
+ }
+ for(const [key,round] of Object.entries(r.usedAbilities)){
+   const suffix=':'+BLESSING_ABILITY;if(!key.endsWith(suffix))continue;
+   const source=key.slice(0,-suffix.length);
+   if(s.players.some(p=>sourceAuthority(s,source,p.id,round,r.events.length,BLESSING_SOURCE))&&!commits.some(c=>c.source===source&&c.round===round))return false;
+ }
+ for(const ongoing of r.ongoingEffects.filter(o=>o.abilityId===BLESSING_ABILITY&&sourceAuthority(s,o.sourceCardId,o.controllerId,o.startRound,r.events.length,BLESSING_SOURCE)||o.ruleModifiers.some(m=>m.definition.id==='lionking_blessing_total_power'))){
+   if(ongoing.abilityId!==BLESSING_ABILITY||!commits.some(c=>c.source===ongoing.sourceCardId&&c.actor===ongoing.controllerId&&c.round===ongoing.startRound))return false;
  }
  return s.players.every(p=>r.structuredPlayerFlagsByPlayer?.[p.id]?.lionking_no_vp_round===rounds.get(p.id));
 }
@@ -103,7 +120,7 @@ export function validLionKingRemovalHistory(s:GameState):boolean {
  for(const k of processedKeysWithPrefix(r.processedEvents,PLAY)){
   const x=parse(k,PLAY);if(!Array.isArray(x)||x.length!==6||!integer(x[0])||x[0]<1||x[0]>s.round.roundNumber||!string(x[1])||!s.players.some(p=>p.id===x[1])||!string(x[2])||!integer(x[3])||!integer(x[4])||x[4]>nativeRoundAttempt(s,x[0])||!string(x[5])||!/^play-[1-9]\d*$/.test(x[5])||plays.has(k))return false;
   const matches=formal.filter(e=>e.details?.proof===k),proof=matches[0];
-  if(matches.length!==1||!proof||proof.roundNumber!==x[0]||proof.playerId!==x[1]||proof.sourceCardId!==x[2]||proof.cardInstanceId!==x[2]||proof.triggerEventId!==x[5]||proof.visibility!==x[1]||proof.details?.definitionId!==LIONKING_NP||proof.details?.ownerId!==x[1]||playIds.has(x[5])||!sourceAuthority(s,x[2],x[1],x[0],r.events.indexOf(proof)))return false;
+  if(matches.length!==1||!proof||proof.roundNumber!==x[0]||proof.playerId!==x[1]||proof.sourceCardId!==x[2]||proof.cardInstanceId!==x[2]||proof.triggerEventId!==x[5]||proof.visibility!==x[1]||proof.details?.definitionId!==LIONKING_NP||proof.details?.ownerId!==x[1]||playIds.has(x[5])||nativeRoundAttempt(s,x[0],r.events.indexOf(proof))!==x[4]||!sourceAuthority(s,x[2],x[1],x[0],r.events.indexOf(proof)))return false;
   playIds.add(x[5]);
   const current=x[0]===s.round.roundNumber&&x[4]===nativeRoundAttempt(s);
   if(current&&committedFaceUpAttackPlayIndex(s,{instanceId:x[2],definitionId:LIONKING_NP},x[1],x[3])===undefined)return false;
@@ -132,7 +149,23 @@ export function validLionKingRemovalHistory(s:GameState):boolean {
      const expansion=r.events.filter(e=>e.type==='india_expansion_placed'&&e.playerId===cycle.controllerId&&e.details?.eventCardId===definition&&
        e.details?.locationId===field&&e.details?.round===String(round));
      if(expansion.length!==1||r.events.indexOf(expansion[0]!)>=r.events.indexOf(receipts[i]!))return false;
-     if(v.kind==='variable'&&(expansion[0]?.details?.determinedPrintedVp!==String(amount)||indiaAgeForRound(round)<5&&amount!==5-indiaAgeForRound(round)))return false;
+          if(v.kind==='variable'){
+       const age=indiaAgeForRound(round),at=r.events.indexOf(expansion[0]!);
+       if(expansion[0]?.details?.determinedPrintedVp!==String(amount))return false;
+       if(age<5){if(amount!==5-age)return false;}
+       else{
+         // The expansion's declared X must also equal independent real growth:
+         // earlier winning-discard cycle slots plus actual paid Nirvana resolutions
+         // before this exact expansion (later size increases do not change it).
+         const priorDiscards=cycle.cards.filter(c=>c.zone==='discard'&&typeof c.round==='number'&&c.round<round).length;
+         const forceSource=cycle.controllerId+'-master.peperoncino.skill.ascension';
+         const earlier=r.events.slice(0,at).filter(e=>e.playerId===cycle.controllerId&&e.sourceCardId===forceSource&&e.abilityId==='peperoncino.nirvana.force-expansion');
+         const forced=earlier.filter(e=>e.type==='effect_resolved'),costs=earlier.filter(e=>e.type==='ability_cost_paid');
+         if(forced.length!==costs.length||new Set(costs.map(e=>e.details?.paymentKey)).size!==costs.length||
+           costs.some(e=>e.resource!=='mana'||e.delta!==-7||!integer(e.before)||!integer(e.after)||e.before-e.after!==7||!string(e.details?.paymentKey))||
+           amount!==priorDiscards+forced.length)return false;
+       }
+     }
    }
    if(v.kind==='unknown'||v.kind==='fixed'&&v.value!==amount||v.kind==='variable'&&!india)return false;
    tokens.add(token);added+=amount;

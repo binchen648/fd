@@ -5,6 +5,7 @@ import {eventAffectsPlayer} from './alien-blank-earth';
 import { readPhysicalEventDeck, splicePhysicalEventDeck } from './borrowed-event-identity';
 import { effectiveCardDefinition } from './temporary-attacks';
 import { BLUE_MAGIC, BLUE_MAGIC_POWER, CORE_INTRUSION, CORE_POWER, isActiveExactEvent } from './event-reward-routing';
+import {getEventPrintedReward} from './event-printed-reward';
 import { currentIndiaCycle,liveIndiaPlacement,commitIndiaRoundCleanup,cycleDefinitions } from './peperoncino-era-cycle';
 import { civilizationRuin } from './altera-tear';
 import { groupedAt } from './moon-merge';
@@ -288,8 +289,8 @@ export function moveEventRuleCandidates(
   const nativeIndia=new Set(resolved.filter(e=>origin&&resolveLionKingIndiaCandidate(state,e.candidate.token)).map(e=>e.candidate.token));
   const writerRows=origin?resolved.map(({candidate,index,placement})=>{
     const native=nativeIndia.has(candidate.token)?liveIndiaPlacement(state,candidate.eventCardId,candidate.locationId as LocationId):undefined;
-    const printed=native?cycleDefinitions[native.kind].vp:pack.eventCatalog?.[candidate.eventCardId]?.printedReward;
-    const value=printed==='X'?placement?.victoryPoints:printed;
+    const printed=getEventPrintedReward(pack,candidate.eventCardId);
+    const value=printed.kind==='variable'&&native?placement?.victoryPoints:printed.kind==='fixed'?printed.value:undefined;
     if(typeof value!=='number'||!Number.isSafeInteger(value)||value<0)throw new Error('Invalid frozen Lion King reward');
     return [candidate.token,index,candidate.eventCardId,candidate.ruleInstanceId??null,candidate.locationId!,value] as const;
   }):undefined;
