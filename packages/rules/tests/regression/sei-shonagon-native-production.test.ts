@@ -256,29 +256,36 @@ describe('Sei Shonagon (Archer) native production admission', () => {
     expect(first.candidates).toEqual(priorOptions[0]!.slice().sort());
     expect(s.abilityRuntime!.cardState[first.context.sourceCardId]!.values).toMatchObject({'sei-spring-power':priorPower});
     expect(declaredStoredCardValueIds(s.abilityRuntime!.pack.cards[SEI_S1]!)).toContain('sei-spring-power');
-    const savedFirst=room.serializeSession();
-    const badPower=restoreMatchSession(savedFirst,AUTH);
-    badPower.state.abilityRuntime!.cardState[first.context.sourceCardId]!.values!['sei-spring-power']=priorPower+1;
-    expect(()=>restoreMatchSession(badPower.serializeSession(),AUTH)).toThrow();
-    const badOwner=restoreMatchSession(savedFirst,AUTH);
-    (badOwner.state.modeState!.seiFullMoonSources as Record<string,string>)[first.context.sourceCardId+':2']='p3';
-    expect(()=>restoreMatchSession(badOwner.serializeSession(),AUTH)).toThrow();
-    const corrupt=restoreMatchSession(savedFirst,AUTH);
-    const custom=(corrupt.state.modeState as {seiPendingInherits?:Array<{ctx:{sourceCardId:string}}>})?.seiPendingInherits;
-    if(custom?.length){custom.pop();}
-    else {const frame=corrupt.state.abilityRuntime!.pendingCurseGuardPlayQueue?.find(e=>!Array.isArray(e));expect(frame).toBeDefined();frame!.pairs.pop();}
-    expect(()=>restoreMatchSession(corrupt.serializeSession(),AUTH)).toThrow();
-    room=restoreMatchSession(savedFirst,AUTH);s=room.state;
+    // Real first-window reconnect. Each malformed signed snapshot is independent:
+    // mutate exactly one field, reject actual restore, then restore and compare all bytes.
+    room=restoreMatchSession(room.serializeSession(),AUTH);s=room.state;
+    const firstBytes=JSON.stringify(room.serializeSession());
+    const isolated=(change:()=>void,rollback:()=>void)=>{
+      change();try {expect(()=>restoreMatchSession(room.serializeSession(),AUTH)).toThrow();}
+      finally{rollback();}
+      expect(JSON.stringify(room.serializeSession())).toBe(firstBytes);
+    };
+    const power=s.abilityRuntime!.cardState[first.context.sourceCardId]!.values!;
+    isolated(()=>{power['sei-spring-power']=priorPower+1;},()=>{power['sei-spring-power']=priorPower;});
+    const sourceMap=s.modeState!.seiFullMoonSources as Record<string,string>,key=first.context.sourceCardId+':2',originalOwner=sourceMap[key]!;
+    isolated(()=>{sourceMap[key]='p3';},()=>{sourceMap[key]=originalOwner;});
+    const custom=(s.modeState as {seiPendingInherits?:Array<{ctx:{sourceCardId:string}}>})?.seiPendingInherits;
+    if(custom?.length){const entry=custom.at(-1)!;isolated(()=>{custom.pop();},()=>{custom.push(entry);});}
+    else {const frame=s.abilityRuntime!.pendingCurseGuardPlayQueue?.find(e=>!Array.isArray(e));expect(frame).toBeDefined();
+      const entry=frame!.pairs.at(-1)!;expect(entry).toBeDefined();isolated(()=>{frame!.pairs.pop();},()=>{frame!.pairs.push(entry);});}
     expect(s.abilityRuntime!.pendingDecision?.id).toBe(first.id);
     expect(room.dispatchPlayerAction('p1',{type:'choose_target',decisionId:first.id,selectedIds:priorOptions[1]!.slice(0,1)}).ok).toBe(false);
     choose([first.candidates[0]!]);
     const second=s.abilityRuntime!.pendingDecision!;
     expect(second.target.id).toBe(SEI_INHERIT_ABILITY_TARGET);expect(second.context.sourceCardId).toBe(copies[1]);
     expect(second.candidates).toEqual(priorOptions[1]!.slice().sort());
-    const badSelected=restoreMatchSession(room.serializeSession(),AUTH);
-    (badSelected.state.modeState!.seiInheritedAbilities as Record<string,string>)[first.context.sourceCardId+':2']=second.candidates[0]!;
-    expect(()=>restoreMatchSession(badSelected.serializeSession(),AUTH)).toThrow();
+    // Real second-window reconnect, same isolated corruption and byte-for-byte rollback.
     room=restoreMatchSession(room.serializeSession(),AUTH);s=room.state;
+    const secondBytes=JSON.stringify(room.serializeSession()),selectedMap=s.modeState!.seiInheritedAbilities as Record<string,string>,originalChoice=selectedMap[key]!;
+    selectedMap[key]=second.candidates[0]!;
+    try {expect(()=>restoreMatchSession(room.serializeSession(),AUTH)).toThrow();}
+    finally{selectedMap[key]=originalChoice;}
+    expect(JSON.stringify(room.serializeSession())).toBe(secondBytes);
     expect(s.abilityRuntime!.pendingDecision?.id).toBe(second.id);
     expect(room.dispatchPlayerAction('p1',{type:'choose_target',decisionId:first.id,selectedIds:[first.candidates[0]!]}).ok).toBe(false);
     choose([second.candidates[0]!]);
