@@ -1,20 +1,24 @@
 import { expect,it } from 'vitest';
 import { advanceAbilityPhase } from '../../src/index';
-import { restoreMatchSession } from '../../src/match-session';
+import { createMatchSession,restoreMatchSession } from '../../src/match-session';
 import { listEventRuleCandidates,moveEventRuleCandidates } from '../../src/ability/event-rule';
 import { MERGED_VORTEX,VORTEX_ENTRY_POWER } from '../../src/ability/event-movement-effects';
 import { roundTotalPowerAdjustment } from '../../src/ability/outer-god-life';
 import { automaticReceipt,projectAutomaticFacts,projectHistoricalPublicAutomaticFacts } from '../../src/projection/automatic-settlement';
-import { createPostOpeningSession,dispatch,humans } from '../acceptance/seven-roster-test-helpers';
+import { finishOpening,dispatch } from '../acceptance/seven-roster-test-helpers';
 const auth={persistenceSecret:'journal-history-audit',persistenceScope:'journal-history-audit'};
 const viewers=['p1','p2','spectator:history-audit'];
-type Room=ReturnType<typeof createPostOpeningSession>;
+type Room=ReturnType<typeof createMatchSession>;
 function read(room:Room,viewer:string){
  return room.projectToClientState(viewer).logs.flatMap(l=>Array.isArray(l.payload?.automaticFacts)?l.payload.automaticFacts:[])
   .filter(f=>f.source?.abilityId===VORTEX_ENTRY_POWER);
 }
 it('retains the exact public Vortex +1 receipt after 84 genuine UI actions and signed reconnect, without a second source or private command',()=>{
- const m=createPostOpeningSession({...auth,seed:20260907,humanPlayerIds:humans});
+ // Exact previous reference-roster shuffle at seed 20260907, frozen in its resulting seat order.
+ const m=createMatchSession({...auth,seed:20260907,preserveRosterOrder:true,randomizeInitialSeats:false,humanPlayerIds:['p1','p2','p3','p4','p5','p6','p7'],
+  startingMasterIds:['master.irisviel','master.olga-marie','master.gatou','master.shinji','master.maiya','master.kiritsugu','master.kayneth'],
+  startingServantIds:['servant.artoriac','servant.achilles','servant.ereshkigal','servant.drake','servant.tomoe','servant.kintoki','servant.artoria-alt']});
+ finishOpening(m);
  const s=m.state;advanceAbilityPhase(s,'action');s.round.prioritySeat=1;s.eventPlacements=[];s.currentSituationModifiers=[];
  for(const p of s.players){p.locationId=p.id==='p1'?'miyama_town':p.id==='p2'?'shinto':'magic_workshop';p.mana=12;}
  const pack=s.abilityRuntime!.pack;s.eventDeck.unshift(MERGED_VORTEX);
