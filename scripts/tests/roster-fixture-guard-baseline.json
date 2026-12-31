@@ -2256,22 +2256,6 @@
     "baselineLine": 36
   },
   {
-    "file": "packages/rules/tests/regression/battle-loss-resource-trigger.test.ts",
-    "scope": "twoBattlefieldSession / session",
-    "category": "partial-opening",
-    "expression": "afterKiritsuguSetup ( createMatchSession ( { startingMasterIds : referenceSevenMasters , seed : 20260904 , humanPlayerId : 'p1' , humanPlayerIds : [ 'p1' ] } ) )",
-    "count": 1,
-    "baselineLine": 36
-  },
-  {
-    "file": "packages/rules/tests/regression/battle-loss-resource-trigger.test.ts",
-    "scope": "twoBattlefieldSession / session",
-    "category": "unfixed-roster",
-    "expression": "createMatchSession ( { startingMasterIds : referenceSevenMasters , seed : 20260904 , humanPlayerId : 'p1' , humanPlayerIds : [ 'p1' ] } )",
-    "count": 1,
-    "baselineLine": 36
-  },
-  {
     "file": "packages/rules/tests/regression/battle-loss-servant-reveal.test.ts",
     "scope": "productionSession / session",
     "category": "unfixed-roster",
