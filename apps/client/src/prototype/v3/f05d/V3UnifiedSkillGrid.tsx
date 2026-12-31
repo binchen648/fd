@@ -773,9 +773,7 @@ export function V3UnifiedSkillGrid({
                     height: `${fanMetrics.cardHeight}px`,
                     marginLeft: index === 0 ? '0px' : `${-fanMetrics.overlapPx}px`,
                     zIndex: isMenuOpen ? 45 : 5 + index,
-                    ...(isDerivedRef ? { cursor: 'default' } : {}),
                   }}
-                  aria-disabled={isDerivedRef ? 'true' : undefined}
                   data-derived-reference={isDerivedRef ? 'true' : undefined}
                   data-f05d-skill-card={hidden ? undefined : cid}
                   data-choice={hidden ? undefined : isTargetSelected ? 'selected' : isLegalTarget ? 'legal' : undefined}
@@ -787,14 +785,19 @@ export function V3UnifiedSkillGrid({
                   onMouseEnter={(e) => scheduleHoverOpen(e.currentTarget, card, meta)}
                   onMouseLeave={clearHoverPreview}
                   onPointerDown={(e) => {
-                    if (!hidden && !isDerivedRef) skillLongPress.handlePointerDown(e, card);
+                    if (!hidden) skillLongPress.handlePointerDown(e, card);
                   }}
                   onPointerMove={skillLongPress.handlePointerMove}
                   onPointerUp={skillLongPress.handlePointerUp}
                   onPointerCancel={skillLongPress.handlePointerCancel}
                   onClick={(e) => {
-                    if (isDerivedRef) return;
                     if (skillLongPress.consumeSuppressedClick()) return;
+                    clearHoverPreview();
+                    if (isDerivedRef) {
+                      setOpenMenu(null);
+                      if (!hidden) onInspectCard(card);
+                      return;
+                    }
                     clearHoverPreview();
                     if (isMobileViewport && (hasActiveAction || (!hidden && !isSpectator && (actionNotes.length || actionSet.unavailableReasonZh)))) {
                       const rect = e.currentTarget.getBoundingClientRect();
@@ -877,39 +880,36 @@ export function V3UnifiedSkillGrid({
                   {ownCue && <span key={ownCue.key} className="v3-f05d-training-gain">经验 +{ownCue.delta}</span>}{ownTraining && <span className={`v3-f05d-training-experience ${ownTraining.trainingRewardCount ? 'is-training-ready' : ''}`}>经验 ×{ownTraining.experience}{ownTraining.preparationAbilityId && <small>可训练</small>}</span>}
                   {/* Bottom dark gradient scrim: card name + single quick button OR multi-action menu trigger */}
                   <div className="v3-f05d-vcard__scrim">
-                    {isDerivedRef ? (
-                      <span
-                        className="v3-f05d-vcard__name-btn"
-                        aria-disabled="true"
-                        style={{ cursor: 'default' }}
-                        title={card.rulesSummaryZh ?? card.name}
-                      >
-                        {card.name}
-                      </span>
-                    ) : (
-                      <button
-                        type="button"
-                        className="v3-f05d-vcard__name-btn"
-                        onFocus={(e) => {
-                          const article = e.currentTarget.closest('article');
-                          if (article) scheduleHoverOpen(article, card, meta, undefined, true);
-                        }}
-                        onBlur={clearHoverPreview}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          if (skillLongPress.consumeSuppressedClick()) return;
-                          clearHoverPreview();
-                          setOpenMenu(null);
-                          if (!hidden) onInspectCard(card);
-                        }}
-                        aria-disabled={hidden || undefined}
-                        title={hidden ? '暗置卡牌' : actionNotes.length ? actionNotes.join('\n') : '点击检视 ' + card.name}
-                        aria-description={actionNotes.join('；') || undefined}
-                        aria-label={hidden ? '暗置卡牌' : `真实技能 ${card.name}`}
-                      >
-                        {hidden ? '暗置卡牌' : card.name}
-                      </button>
-                    )}
+                    <button
+                      type="button"
+                      className="v3-f05d-vcard__name-btn"
+                      onFocus={(e) => {
+                        const article = e.currentTarget.closest('article');
+                        if (article) scheduleHoverOpen(article, card, meta, undefined, true);
+                      }}
+                      onBlur={clearHoverPreview}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        if (skillLongPress.consumeSuppressedClick()) return;
+                        clearHoverPreview();
+                        setOpenMenu(null);
+                        if (!hidden) onInspectCard(card);
+                      }}
+                      aria-disabled={hidden || undefined}
+                      title={
+                        hidden
+                          ? '暗置卡牌'
+                          : isDerivedRef
+                            ? `点击检视（未入场参考卡）${card.name}`
+                            : actionNotes.length
+                              ? actionNotes.join('\n')
+                              : '点击检视 ' + card.name
+                      }
+                      aria-description={isDerivedRef ? '未入场派生参考卡，仅可检视，不可被响应或操作' : actionNotes.join('；') || undefined}
+                      aria-label={hidden ? '暗置卡牌' : isDerivedRef ? `检视派生参考卡 ${card.name}` : `真实技能 ${card.name}`}
+                    >
+                      {hidden ? '暗置卡牌' : card.name}
+                    </button>
 
                     {!hidden && !card.ownFaceDownSkill && card.colorTokenAttribute && (
                       <span

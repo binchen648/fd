@@ -738,7 +738,7 @@ it('opens and closes the current school preview without submitting a choice',asy
   expect(button).toHaveFocus();
 });
 
-it('renders derived reference cards (e.g. Oberon unentered Avenger) as non-clickable in V3UnifiedSkillGrid', () => {
+it('keeps derived reference cards (e.g. Oberon unentered Avenger) inspect-only and non-targetable/non-actionable in V3UnifiedSkillGrid', () => {
   const realSkill = makeCard('p1-servant.oberon.skill.sc-oberon-1', '与彼方同坠的梦之瞳眸', { visibility: '仅自己' });
   const derivedAvenger = {
     ...makeCard('derived-ref-p1-card.x-avenger', '复仇者职阶卡（Avenger Class）', {
@@ -755,7 +755,19 @@ it('renders derived reference cards (e.g. Oberon unentered Avenger) as non-click
       servantSkills={[realSkill, derivedAvenger]}
       masterSkills={[]}
       masterAttackCards={[]}
-      availableActions={[]}
+      availableActions={[
+        {
+          actionId: 'bogus-derived-action',
+          ownerPlayerId: 'p1',
+          label: '不应出现的动作',
+          abilityId: 'bogus',
+          abilityLabel: '不应出现的动作',
+          kind: 'play_card',
+          sourceCardInstanceId: derivedAvenger.instanceId,
+          backendCommand: { type: 'activate_ability', cardInstanceId: derivedAvenger.instanceId, abilityId: 'bogus' },
+        },
+      ]}
+      legalDecisionTargetSet={new Set([derivedAvenger.instanceId])}
       isSpectator={false}
       onDispatch={onDispatch}
       onInspectCard={onInspectCard}
@@ -763,18 +775,17 @@ it('renders derived reference cards (e.g. Oberon unentered Avenger) as non-click
   );
   const derivedEl = container.querySelector('[data-f05d-skill-card="derived-ref-p1-card.x-avenger"]') as HTMLElement;
   expect(derivedEl).not.toBeNull();
-  expect(derivedEl.getAttribute('aria-disabled')).toBe('true');
   expect(derivedEl.getAttribute('data-derived-reference')).toBe('true');
-  expect(derivedEl.querySelectorAll('button')).toHaveLength(0);
+  expect(derivedEl.getAttribute('data-f05d-action-count')).toBe('0');
+  expect(derivedEl.getAttribute('data-choice')).toBeNull();
+  // No action buttons may render on a derived reference card — only the inspect name button
+  expect(derivedEl.querySelector('.v3-f05d-vcard__actions')).toBeNull();
   fireEvent.click(derivedEl);
-  const innerName = derivedEl.querySelector('.v3-f05d-vcard__name-btn') as HTMLElement;
-  expect(innerName).not.toBeNull();
-  expect(innerName.tagName).toBe('SPAN');
-  fireEvent.click(innerName);
-  expect(onInspectCard).not.toHaveBeenCalled();
+  expect(onInspectCard).toHaveBeenCalledWith(derivedAvenger);
   expect(onDispatch).not.toHaveBeenCalled();
 
-  const realEl = container.querySelector('[data-f05d-skill-card="p1-servant.oberon.skill.sc-oberon-1"]') as HTMLElement;
-  fireEvent.click(realEl);
-  expect(onInspectCard).toHaveBeenCalledWith(realSkill);
+  const inspectBtn = screen.getByRole('button', { name: '检视派生参考卡 复仇者职阶卡（Avenger Class）' });
+  fireEvent.click(inspectBtn);
+  expect(onInspectCard).toHaveBeenCalledTimes(2);
+  expect(onDispatch).not.toHaveBeenCalled();
 });

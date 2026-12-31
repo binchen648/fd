@@ -4880,19 +4880,25 @@ function V3SessionTableInner({
                         派生参考卡（未入场 · {derived.length}）
                       </div>
                       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-                        {derived.map((d) => (
-                          <span
-                            key={d.definitionId}
-                            role="note"
-                            aria-disabled="true"
-                            data-derived-reference={d.definitionId}
-                            className="v3-wb-btn is-secondary"
-                            style={{ cursor: 'default', opacity: 0.85, pointerEvents: 'auto' }}
-                            title={d.printedText ?? d.name}
-                          >
-                            {d.name}
-                          </span>
-                        ))}
+                        {derived.map((d) => {
+                          const refCard = vm.cardsById.get(`derived-ref-${d.ownerPlayerId}-${d.definitionId}`);
+                          return (
+                            <button
+                              key={d.definitionId}
+                              type="button"
+                              data-derived-reference={d.definitionId}
+                              className="v3-wb-btn is-secondary"
+                              onClick={() => {
+                                if (refCard) {
+                                  setInspectedCard(refCard);
+                                }
+                              }}
+                              title={`点击检视（未入场参考卡，不可被响应）${d.printedText ? `\n${d.printedText}` : ''}`}
+                            >
+                              {d.name}
+                            </button>
+                          );
+                        })}
                       </div>
                     </div>
                   );
