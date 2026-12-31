@@ -101,7 +101,7 @@ import { matchesCarmillaPresenceAttackPayment } from './ability/carmilla-native-
 import { committedPresencePowerRows, settleSharedFieldDeclaredPresence } from './core/combat-resolver';
 import { projectHistoricalScoringPayload } from './core/scoring-resolver';
 import { dueRoundPlayBonuses } from './ability/round-play-bonus';
-import { isRoundEndHandLimitDecision } from './ability/round-end-hand-limit';
+import { isRoundEndHandLimitDecision, roundEndHandLimit } from './ability/round-end-hand-limit';
 import { commitRoundEndHandDiscard } from './ability/interpreter';
 import { dissolveTemporaryAttacks, validTemporaryAttackState, validRoundHandVisibilityState } from './ability/temporary-attacks';
 import { validAkashaBaseState } from './ability/akasha-vessel-base';
@@ -7574,9 +7574,10 @@ export class MatchSession {
     if(!validShiftedRefillState(state))throw Error('Invalid deferred ordinary refill phase entry');
     if(hasShiftedRefillInProgress(state))return;
     for(const claim of pendingShiftedRefills(state)){
-      preflightMasterDeckOpeningBonus(state,claim.ownerId,Math.max(0,3-ordinaryHandSize(state,claim.ownerId)),true);
+      const handLimit = roundEndHandLimit(state, claim.ownerId);
+      preflightMasterDeckOpeningBonus(state,claim.ownerId,Math.max(0,handLimit-ordinaryHandSize(state,claim.ownerId)),true);
       beginShiftedRefill(state,claim);
-      if(this.drawToHandLimit(state,claim.ownerId,3,claim)) {pauseShiftedRefill(state,claim);return;}
+      if(this.drawToHandLimit(state,claim.ownerId,handLimit,claim)) {pauseShiftedRefill(state,claim);return;}
       finishShiftedRefill(state,claim);
     }
     this.resolveAutomatic(state,'action',()=>advanceAbilityPhase(state, 'action', state.round.roundNumber, undefined, 'action_reveal_settle'));
@@ -8060,8 +8061,8 @@ export class MatchSession {
         if (index % 2 === 0) {
           const shifted=livePublicShiftedRefill(targetState,player.id);
           if(shifted){skipShiftedOrdinaryRefill(targetState,player.id,shifted,index+1);continue;}
-          // Every normal opening replenishes ordinary hand cards to three, retaining any excess.
-          if (this.drawToHandLimit(targetState, player.id)) return;
+          // Every normal opening replenishes ordinary hand cards to the player's hand limit, retaining any excess.
+          if (this.drawToHandLimit(targetState, player.id, roundEndHandLimit(targetState, player.id))) return;
           continue;
         }
         const bonuses = dueRoundPlayBonuses(targetState, player.id).filter(entry => !entry.drawn);

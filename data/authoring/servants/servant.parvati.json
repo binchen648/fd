@@ -1,0 +1,442 @@
+{
+  "schemaVersion": "fd-card-authoring-v1",
+  "archiveType": "servant_skill_card_archive",
+  "id": "servant.parvati",
+  "name": "帕尔瓦蒂",
+  "class": "Lancer",
+  "sourcePolicy": {
+    "priority": [
+      "original_card_image",
+      "chm_association",
+      "final_rules",
+      "ocr_draft"
+    ]
+  },
+  "publicInformation": {
+    "htmPath": "chm-extract/帕尔瓦蒂.htm",
+    "overviewImage": "apps/client/public/assets/fd/real/production-servants/servant.parvati.png"
+  },
+  "cards": [
+    {
+      "id": "servant.parvati.skill.sc-parvati-1",
+      "aliases": [
+        "sc_parvati_1"
+      ],
+      "legacyId": "sc_parvati_1",
+      "name": "迦摩之灰",
+      "cardType": "servant_skill",
+      "owner": {
+        "type": "servant",
+        "id": "servant.parvati"
+      },
+      "printedText": "双生-被动：当你【真名解放】时，抽3张牌。若帕尔瓦蒂已【真名解放】，你+1手牌上限。\n被动/行动阶段：你仅可在你下次淘汰结算会被淘汰时使用此效果（如7人游戏时你的战果数不为前四位，以此类推）。帕尔瓦蒂的攻击获得+1威力，若你获胜，获得1点战果。",
+      "cardFace": {
+        "typeLabel": "被动",
+        "attributes": []
+      },
+      "playTiming": {
+        "mode": "ability_only"
+      },
+      "abilities": [
+        {
+          "id": "sc-parvati-1.twin-draw",
+          "kind": "forced_trigger",
+          "printedClause": "双生-被动：当你【真名解放】时，抽3张牌。",
+          "sourceEligibility": {
+            "kind": "native_skill_or_active"
+          },
+          "activation": {
+            "trigger": "on_true_name_revealed"
+          },
+          "conditions": [],
+          "targets": [],
+          "cost": [],
+          "effects": [
+            {
+              "type": "draw_cards",
+              "player": "controller",
+              "count": 3
+            }
+          ],
+          "ruleModifiers": [],
+          "creates": [],
+          "lifecycle": {},
+          "responseWindow": {},
+          "limit": {},
+          "visibility": {},
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        },
+        {
+          "id": "sc-parvati-1.elimination-boost",
+          "kind": "phase_action",
+          "printedClause": "被动/行动阶段：你仅可在你下次淘汰结算会被淘汰时使用此效果（如7人游戏时你的战果数不为前四位，以此类推）。帕尔瓦蒂的攻击获得+1威力，若你获胜，获得1点战果。",
+          "sourceEligibility": {
+            "kind": "native_skill_or_active"
+          },
+          "activation": {
+            "phase": "action",
+            "opens": "controller_action_window"
+          },
+          "conditions": [
+            {
+              "type": "parvati_at_elimination_risk"
+            }
+          ],
+          "targets": [],
+          "cost": [],
+          "effects": [
+            {
+              "type": "parvati_ashes_of_kama_boost"
+            }
+          ],
+          "ruleModifiers": [],
+          "creates": [],
+          "lifecycle": {},
+          "responseWindow": {},
+          "limit": {
+            "type": "per_round",
+            "uses": 1,
+            "scope": "this_card"
+          },
+          "visibility": {},
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        },
+        {
+          "id": "sc-parvati-1.elimination-boost.settle",
+          "kind": "forced_trigger",
+          "printedClause": "若你获胜，获得1点战果。",
+          "sourceEligibility": {
+            "kind": "native_skill_or_active"
+          },
+          "activation": {
+            "trigger": "after_controller_wins_battle"
+          },
+          "conditions": [
+            {
+              "type": "source_phase_ability_used_this_round",
+              "abilityId": "sc-parvati-1.elimination-boost"
+            },
+            {
+              "type": "controller_won_battle"
+            }
+          ],
+          "targets": [],
+          "cost": [],
+          "effects": [
+            {
+              "type": "adjust_victory_points",
+              "amount": 1
+            }
+          ],
+          "ruleModifiers": [],
+          "creates": [],
+          "lifecycle": {},
+          "responseWindow": {},
+          "limit": {},
+          "visibility": {},
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        }
+      ],
+      "source": {
+        "htmPath": "chm-extract/帕尔瓦蒂.htm",
+        "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.parvati.skill.sc-parvati-1.png",
+        "reviewedAgainstImage": true
+      }
+    },
+    {
+      "id": "servant.parvati.skill.sc-parvati-2",
+      "aliases": [
+        "sc_parvati_2"
+      ],
+      "legacyId": "sc_parvati_2",
+      "name": "虚数环",
+      "cardType": "servant_skill",
+      "owner": {
+        "type": "servant",
+        "id": "servant.parvati"
+      },
+      "printedText": "你拥有的魔力少于8点也可使用此牌。\n打出时：抽一张牌，你可以弃置该牌。\n行动阶段：将3张你弃牌堆的基础攻击洗回牌库，若它们的属性均不同，你+4合计威力。若它们的属性均相同，你移动至一处地点。",
+      "cardFace": {
+        "typeLabel": "特殊",
+        "attributes": [
+          "特殊"
+        ],
+        "cost": 2,
+        "basePower": 3
+      },
+      "playTiming": {
+        "phase": "action",
+        "window": "controller_play_card_window"
+      },
+      "playRequirements": [],
+      "abilities": [
+        {
+          "id": "sc-parvati-2.on-play-draw",
+          "kind": "forced_trigger",
+          "printedClause": "打出时：抽一张牌，你可以弃置该牌。",
+          "activation": {
+            "trigger": "on_card_played",
+            "requiresSourceState": "active"
+          },
+          "conditions": [],
+          "targets": [],
+          "cost": [],
+          "effects": [
+            {
+              "type": "parvati_imaginary_draw_optional_discard"
+            }
+          ],
+          "ruleModifiers": [],
+          "creates": [],
+          "lifecycle": {},
+          "responseWindow": {},
+          "limit": {},
+          "visibility": {},
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        },
+        {
+          "id": "sc-parvati-2.imaginary-around",
+          "kind": "phase_action",
+          "printedClause": "行动阶段：将3张你弃牌堆的基础攻击洗回牌库，若它们的属性均不同，你+4合计威力。若它们的属性均相同，你移动至一处地点。",
+          "activation": {
+            "phase": "action",
+            "opens": "controller_action_window",
+            "requiresSourceState": "active"
+          },
+          "conditions": [],
+          "targets": [
+            {
+              "id": "parvati-discard-basics",
+              "type": "card_instance",
+              "scope": {
+                "zone": "discard",
+                "owner": "controller",
+                "controller": "self"
+              },
+              "count": {
+                "min": 3,
+                "max": 3
+              }
+            }
+          ],
+          "cost": [],
+          "effects": [
+            {
+              "type": "parvati_imaginary_around",
+              "target": "parvati-discard-basics"
+            }
+          ],
+          "ruleModifiers": [],
+          "creates": [],
+          "lifecycle": {},
+          "responseWindow": {},
+          "limit": {
+            "type": "per_round",
+            "uses": 1,
+            "scope": "this_card"
+          },
+          "visibility": {},
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        }
+      ],
+      "source": {
+        "htmPath": "chm-extract/帕尔瓦蒂.htm",
+        "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.parvati.skill.sc-parvati-2.png",
+        "reviewedAgainstImage": true
+      }
+    },
+    {
+      "id": "servant.parvati.skill.sc-parvati-3",
+      "aliases": [
+        "sc_parvati_3"
+      ],
+      "legacyId": "sc_parvati_3",
+      "name": "知恋不为，无爱也",
+      "cardType": "servant_skill",
+      "owner": {
+        "type": "servant",
+        "id": "servant.parvati"
+      },
+      "printedText": "【真名解放】\n行动阶段：从手牌打出至多3张基础攻击，若你以此效果打出了3张魔术攻击，于你的战斗阶段令一名你的交战对手【败北】。",
+      "cardFace": {
+        "typeLabel": "迅捷/宝具",
+        "attributes": [
+          "迅捷",
+          "宝具"
+        ],
+        "cost": 7,
+        "basePower": 3
+      },
+      "playTiming": {
+        "phase": "action",
+        "window": "controller_play_card_window"
+      },
+      "playRequirements": [
+        {
+          "type": "skill_zone_mana_at_least",
+          "value": 8
+        }
+      ],
+      "abilities": [
+        {
+          "id": "sc-parvati-3.true-name-release",
+          "kind": "declaration_reveal",
+          "printedClause": "【真名解放】",
+          "activation": {
+            "trigger": "on_use_declared",
+            "requiresSourceState": "active"
+          },
+          "effects": [
+            {
+              "type": "reveal_information",
+              "subject": "controller.servant",
+              "scope": "servant_package"
+            }
+          ],
+          "execution": {
+            "mode": "automatic"
+          }
+        },
+        {
+          "id": "sc-parvati-3.trishula-play",
+          "kind": "phase_action",
+          "printedClause": "行动阶段：从手牌打出至多3张基础攻击，若你以此效果打出了3张魔术攻击，于你的战斗阶段令一名你的交战对手【败北】。",
+          "activation": {
+            "phase": "action",
+            "opens": "controller_action_window",
+            "requiresSourceState": "active"
+          },
+          "conditions": [],
+          "targets": [],
+          "cost": [],
+          "effects": [
+            {
+              "type": "parvati_trishula_play"
+            }
+          ],
+          "ruleModifiers": [],
+          "creates": [],
+          "lifecycle": {},
+          "responseWindow": {},
+          "limit": {
+            "type": "per_round",
+            "uses": 1,
+            "scope": "this_card"
+          },
+          "visibility": {},
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        },
+        {
+          "id": "sc-parvati-3.trishula-defeat",
+          "kind": "phase_action",
+          "printedClause": "若你以此效果打出了3张魔术攻击，于你的战斗阶段令一名你的交战对手【败北】。",
+          "activation": {
+            "phase": "combat",
+            "opens": "controller_combat_action_window",
+            "requiresSourceState": "active"
+          },
+          "conditions": [
+            {
+              "type": "parvati_trishula_armed"
+            }
+          ],
+          "targets": [
+            {
+              "id": "parvati-trishula-opponent",
+              "type": "player",
+              "scope": {
+                "selector": "engaged_opponents_same_battlefield"
+              },
+              "count": {
+                "min": 1,
+                "max": 1
+              }
+            }
+          ],
+          "cost": [],
+          "effects": [
+            {
+              "type": "apply_defeat_status",
+              "targetRef": "parvati-trishula-opponent"
+            }
+          ],
+          "ruleModifiers": [],
+          "creates": [],
+          "lifecycle": {},
+          "responseWindow": {},
+          "limit": {
+            "type": "per_round",
+            "uses": 1,
+            "scope": "this_card"
+          },
+          "visibility": {},
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        }
+      ],
+      "source": {
+        "htmPath": "chm-extract/帕尔瓦蒂.htm",
+        "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.parvati.skill.sc-parvati-3.png",
+        "reviewedAgainstImage": true
+      }
+    }
+  ],
+  "deck": [
+    {
+      "cardId": "card.cardb1",
+      "count": 1
+    },
+    {
+      "cardId": "card.cardb2",
+      "count": 1
+    },
+    {
+      "cardId": "card.cardb3",
+      "count": 1
+    },
+    {
+      "cardId": "card.cardq1",
+      "count": 1
+    },
+    {
+      "cardId": "card.cardq2",
+      "count": 1
+    },
+    {
+      "cardId": "card.cardq4",
+      "count": 1
+    },
+    {
+      "cardId": "card.carda3",
+      "count": 3
+    },
+    {
+      "cardId": "card.cardluck",
+      "count": 2
+    },
+    {
+      "cardId": "card.cardsurveil",
+      "count": 1
+    }
+  ]
+}
