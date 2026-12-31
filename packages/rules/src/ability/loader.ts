@@ -1,3 +1,4 @@
+import { BABYLON_PAYMENT } from './pre-stage-payment-contract';
 import { MEAL_EFFECTS } from "./shirou-meal-contract";
 import {ASC_SOURCE,ASC_MARKER_EFFECT,isShishigouAscensionMarker,isShishigouReferenceAbility,COLD_SOURCE,COLD_EFFECT,COLD_REVEAL_EFFECT,isColdStorageAbility} from './shishigou-cold-storage';
 import { KIREI_EXECUTOR_CONDITION, KIREI_SUPERVISOR_CONDITION, KIREI_RECON_EFFECT, KIREI_SUPERVISOR, KIREI_ASCENSION, KIREI_BASIC_MARKER, KIREI_ASCENSION_SUPERVISOR, KIREI_ASCENSION_EXECUTOR, KIREI_ASCENSION_DEFEAT_EFFECT, KIREI_INTEL, KIREI_IDENTITY, KIREI_IDENTITY_ABILITY, isKireiIdentityAbility, isKireiIntelAbility, isKireiExecutorImmunity, isKireiSupervisorDefeat, isKireiBasicPower, isKireiRoleAction, isKireiRoleCondition } from './kirei-role';
@@ -446,7 +447,7 @@ export function isAtalantaBoarResidual(a: AuthoringAbility | RuleNode, cardId:st
     modShape(mana,true) && mana?.id==='other-attacks-cost-by-printed-power' && mana.operation==='add' &&
     mana.rule==='card.manaCost' && exact(mana.value,['formulaRef']) && node(mana.value).formulaRef==='cardFace.basePower' && scopeMatches(mana.scope,false);
 }
-export const GIL_BABYLON_CHOICE = 'gil-babylon-play';
+export const GIL_BABYLON_CHOICE = BABYLON_PAYMENT.id;
 export const GIL_BABYLON_CARD = 'servant.gil.skill.sc-gil-2';
 export const GIL_BABYLON_ATTRIBUTES = ['力量', '敏捷', '魔术'] as const;
 export function isGilBabylonChoiceCost(cardId: string, face: RuleNode): boolean {

@@ -1,3 +1,4 @@
+import { GARETH_PAYMENT, DISCARD_PAYMENT, SIEG_PAYMENT, LIONKING_PAYMENT, BABYLON_PAYMENT, SHIROU_MEAL_PAYMENT } from './pre-stage-payment-contract';
 import {MEAL_MASTER,MEAL_PROCUREMENT,MEAL_MENU,MEAL_ASCENSION,MEAL_DISCARD,MEAL_PAYMENT,MEAL_FOODS,FOOD_LABELS,isMealFood,isMealAbility,isMealCandidate,mealSource,mealFoodPlay,isMealAttack,mealProcurementOptions,collectMealFood,mealMenuChoices,spendMealFood,protectMealRecycle,settleOrdinaryMealRecycle,foodCount,validMealHistory,type MealFood} from "./shirou-meal";
 import {ASC_CAST,ASC_EFFECT,shishigouAscensionProvider,shishigouAscensionGrantedAbility,hasPendingAscSpell,startAscSpell,ascPendingSpells,commitAscSpell,COLD_STORE,COLD_EFFECT,COLD_TARGET,COLD_RECEIPT,COLD_REVEAL,COLD_REVEAL_EFFECT,COLD_REVEAL_SLOT,COLD_ATTRIBUTE,COLD_POWER_TARGET,COLD_DESTINATION,isColdStorageAbility,coldStorageCandidates,captureColdStorageLifecycle,recordColdStorage,validColdStorageForRestore,coldRevealCandidates,coldSpellOptions,commitColdReveal,commitColdCast,coldRevealSpells,shishigouSpecialApplied,type ColdAgilityProof} from './shishigou-cold-storage';
 import {PARVATI_AROUND,normalizeParvatiAroundAttributes,recordParvatiAroundRecycle,validCurrentParvatiMovement,validParvatiAroundHistory} from './parvati-around';
@@ -6136,7 +6137,7 @@ function condition(s: GameState, ctx: EffectContext, c: RuleNode): boolean {
     case 'controller_true_name_hidden':
       return !runtime(s).revealedServants.includes(p.id);
     case 'gareth_discard_magic_basic_play_cost':
-      return garethLanceDiscardCandidates(s, p.id).length >= 1 ||
+      return garethLanceDiscardCandidates(s, p.id).length >= GARETH_PAYMENT.count ||
         (peekStagedAttacks(s)[p.id] ?? []).some(entry => entry.cardInstanceId === ctx.sourceCardId && !!entry.garethLanceDiscardId);
     case 'gareth_wolf_has_draws': {
       if (phase(s) !== 'combat' || !p.locationId || !isBattlefield(s, p.locationId) || isClosedBattlefield(s, p.locationId)) return false;
@@ -6263,7 +6264,7 @@ function condition(s: GameState, ctx: EffectContext, c: RuleNode): boolean {
     case 'controller_servant_revealed': return runtime(s).revealedServants.includes(ctx.controllerId);
     case 'active_opponents_count_equals': return s.players.filter(pl => pl.status === 'active' && pl.id !== ctx.controllerId).length === Number(c.count);
     case 'additional_discard_play_cost':
-      return c.count===2 && s.cards.filter(card=>card.zone==='discard' && card.ownerPlayerId===p.id && card.controllerPlayerId===p.id).length>=2;
+      return c.count===DISCARD_PAYMENT.count && s.cards.filter(card=>card.zone==='discard' && card.ownerPlayerId===p.id && card.controllerPlayerId===p.id).length>=DISCARD_PAYMENT.count;
     case 'sole_play_this_round':
       return !s.cards.some(entry => entry.controllerPlayerId === ctx.controllerId &&
         runtime(s).cardState[entry.instanceId]?.playedRound === s.round.roundNumber);
@@ -9123,7 +9124,7 @@ function stageNurseryGriefChoice(s: GameState, p: string, sourceId: string, stag
   runtime(s).pendingDecision = decision;
 }
 type BabylonPlay = PlayCardAction & { gilBabylonChoice?: string; discardPaymentIds?: readonly string[]; siegBalmungPayment?: "paid" | "free"; garethLanceDiscardId?: string; lionkingStallionPayment?: "mana" | "vp"; mealFoodPayment?: MealFood };
-const GARETH_LANCE_DISCARD = 'gareth-lance-discard';
+const GARETH_LANCE_DISCARD = GARETH_PAYMENT.id;
 const GARETH_WOLF_PLAY = 'gareth-wolf-play';
 function isGarethLance(s: GameState, id: string): boolean {
   const c = s.cards.find(entry => entry.instanceId === id);
@@ -9143,7 +9144,7 @@ function garethLanceDiscardCandidates(s: GameState, playerId: string): string[] 
   ).map(c => c.instanceId).sort();
 }
 function garethLanceDiscardTarget() {
-  return { id: GARETH_LANCE_DISCARD, type: 'card_instance', scope: { zone: 'hand', owner: 'controller', controller: 'self' }, visibility: 'private_to_controller', count: { min: 0, max: 1 } };
+  return { id: GARETH_LANCE_DISCARD, type: 'card_instance', scope: { zone: 'hand', owner: 'controller', controller: 'self' }, visibility: 'private_to_controller', count: { ...GARETH_PAYMENT.human } };
 }
 function validGarethLanceDiscardDecision(s: GameState, d: PendingDecision): boolean {
   const ctx = d.context, staged = peekStagedAttacks(s)[d.controllerId] ?? [];
@@ -9152,18 +9153,18 @@ function validGarethLanceDiscardDecision(s: GameState, d: PendingDecision): bool
       ctx.abilityId !== GARETH_LANCE_DISCARD || phase(s) !== 'action' ||
       staged.some(p => p.cardInstanceId === ctx.sourceCardId) || ctx.event || d.interaction ||
       Object.keys(ctx.selections).length || !exactRestoreValue(ctx.variables, { round: s.round.roundNumber }) ||
-      d.remainingEffects.length || d.min !== 0 || d.max !== 1 || !exactRestoreValue(d.target, garethLanceDiscardTarget())) return false;
+      d.remainingEffects.length || d.min !== GARETH_PAYMENT.human.min || d.max !== GARETH_PAYMENT.human.max || !exactRestoreValue(d.target, garethLanceDiscardTarget())) return false;
   const available = garethLanceDiscardCandidates(s, d.controllerId);
-  return available.length >= 1 && exactPlayerArray(d.candidates, available);
+  return available.length >= GARETH_PAYMENT.count && exactPlayerArray(d.candidates, available);
 }
 function openGarethLanceDiscardDecision(s: GameState, playerId: string, sourceId: string): void {
   const available = garethLanceDiscardCandidates(s, playerId);
-  if (available.length < 1) reject('play_requirement', 'Gareth lance requires discarding a Magic basic attack from hand');
+  if (available.length < GARETH_PAYMENT.count) reject('play_requirement', 'Gareth lance requires discarding a Magic basic attack from hand');
   const ctx = context(s, sourceId, GARETH_LANCE_DISCARD);
   ctx.variables = { round: s.round.roundNumber };
   runtime(s).pendingDecision = {
     id: nextId(s, GARETH_LANCE_DISCARD), controllerId: playerId,
-    target: garethLanceDiscardTarget(), context: ctx, candidates: available, min: 0, max: 1, remainingEffects: [],
+    target: garethLanceDiscardTarget(), context: ctx, candidates: available, ...GARETH_PAYMENT.human, remainingEffects: [],
   };
 }
 function validGarethLanceStagingForRestore(s: GameState, stagedByPlayer: Record<string, BabylonPlay[]>): boolean {
@@ -9254,10 +9255,10 @@ function validGarethWolfPlayDecision(s: GameState, d: PendingDecision): boolean 
   return exactPlayerArray(d.candidates, expectedOptions.map(o => o.id)) &&
     exactRestoreValue(d.target, { id: GARETH_WOLF_PLAY, type: 'choice', options: expectedOptions, count: { min: 1, max: 1 } });
 }
-const DISCARD_PLAY_PAYMENT = 'additional_discard_play_payment';
+const DISCARD_PLAY_PAYMENT = DISCARD_PAYMENT.id;
 function requiresDiscardPlayPayment(s: GameState, id: string): boolean {
   const d = definition(s,id);
-  return d?.additionalPlay === true && d.playRequirements.some(req=>req.type==='additional_discard_play_cost' && req.count===2);
+  return d?.additionalPlay === true && d.playRequirements.some(req=>req.type==='additional_discard_play_cost' && req.count===DISCARD_PAYMENT.count);
 }
 function discardPlayPaymentCandidates(s: GameState, playerId: string): string[] {
   const reserved = new Set((peekStagedAttacks(s)[playerId] ?? []).flatMap(play=>play.discardPaymentIds ?? []));
@@ -9266,7 +9267,7 @@ function discardPlayPaymentCandidates(s: GameState, playerId: string): string[] 
 }
 function discardPlayPaymentTarget() {
   return {id:DISCARD_PLAY_PAYMENT, type:'card_instance', scope:{zone:'discard',owner:'controller',controller:'self'},
-    visibility:'private_to_controller', count:{min:0,max:2}};
+    visibility:'private_to_controller', count: { ...DISCARD_PAYMENT.human }};
 }
 function validDiscardPlayPaymentDecision(s: GameState, d: PendingDecision): boolean {
   const ctx=d.context, staged=peekStagedAttacks(s)[d.controllerId] ?? [];
@@ -9275,17 +9276,17 @@ function validDiscardPlayPaymentDecision(s: GameState, d: PendingDecision): bool
       ctx.abilityId!==DISCARD_PLAY_PAYMENT || phase(s)!=='action' ||
       staged.some(p=>p.cardInstanceId===ctx.sourceCardId) || ctx.event || d.interaction ||
       Object.keys(ctx.selections).length || !exactRestoreValue(ctx.variables,{round:s.round.roundNumber}) ||
-      d.remainingEffects.length || d.min!==0 || d.max!==2 || !exactRestoreValue(d.target,discardPlayPaymentTarget())) return false;
+      d.remainingEffects.length || d.min !== DISCARD_PAYMENT.human.min || d.max !== DISCARD_PAYMENT.human.max || !exactRestoreValue(d.target,discardPlayPaymentTarget())) return false;
   const available=discardPlayPaymentCandidates(s,d.controllerId);
-  return available.length>=2 && exactPlayerArray(d.candidates,available);
+  return available.length >= DISCARD_PAYMENT.count && exactPlayerArray(d.candidates,available);
 }
 function openDiscardPlayPaymentDecision(s: GameState, playerId: string, sourceId: string): void {
   const available=discardPlayPaymentCandidates(s,playerId);
-  if(available.length<2) reject('play_requirement','Two unreserved owned discard cards are required');
+  if(available.length < DISCARD_PAYMENT.count) reject('play_requirement','Two unreserved owned discard cards are required');
   const ctx=context(s,sourceId,DISCARD_PLAY_PAYMENT);
   ctx.variables={round:s.round.roundNumber};
   runtime(s).pendingDecision={id:nextId(s,'discard-play-payment'),controllerId:playerId,
-    target:discardPlayPaymentTarget(),context:ctx,candidates:available,min:0,max:2,remainingEffects:[]};
+    target:discardPlayPaymentTarget(),context:ctx,candidates:available,...DISCARD_PAYMENT.human,remainingEffects:[]};
 }
 
 const BITEN_PAYMENT_TARGET = 'biten_attack_mana_payer';
@@ -9534,7 +9535,7 @@ function bitenCanAffordBatch(s: GameState, actor: string, batch: BabylonPlay[], 
   };
   return visit(0,0);
 }
-const BABYLON_CANCEL = 'gil-babylon-cancel';
+const BABYLON_CANCEL = BABYLON_PAYMENT.cancel;
 const babylonOptions = () => Array.from({ length: 1 << GIL_BABYLON_ATTRIBUTES.length }, (_, mask) => ({
   id: 'gil-babylon:' + mask,
   attributes: GIL_BABYLON_ATTRIBUTES.filter((_, index) => (mask & 1 << index) !== 0),
@@ -9608,22 +9609,22 @@ function mealPaymentOffer(s:GameState,actor:string,sourceId:string){
    const play:BabylonPlay={type:'play_card',cardInstanceId:sourceId,mealFoodPayment:f};const batch=[...staged,play];
    return cardsCanPlayInAuthoredBatch(s,batch.map(x=>x.cardInstanceId))&&sasakiAppendBatchAllowed(s,actor,batch)&&(!turn||regularAttackPlan(s,actor,batch))?[{id:f,label:FOOD_LABELS[f]}]:[];
  });
- return options.length?{id:MEAL_PAYMENT,type:'choice',options:[...options,{id:'cancel',label:'\u53d6\u6d88'}],count:{min:1,max:1}}:undefined;
+ return options.length?{id:MEAL_PAYMENT,type:'choice',options:[...options,{id:SHIROU_MEAL_PAYMENT.cancel,label:'\u53d6\u6d88'}],count: { ...SHIROU_MEAL_PAYMENT.human }}:undefined;
 }
 function validMealPayment(s:GameState,d:PendingDecision):boolean{
  const c=d.context,t=mealPaymentOffer(s,d.controllerId,c.sourceCardId);
  return !!t&&c.controllerId===d.controllerId&&c.abilityId===MEAL_PAYMENT&&exactRestoreValue(c.variables,{round:s.round.roundNumber})&&
- !Object.keys(c.selections).length&&!c.event&&!d.interaction&&!d.remainingEffects.length&&d.min===1&&d.max===1&&
+ !Object.keys(c.selections).length&&!c.event&&!d.interaction&&!d.remainingEffects.length&&d.min === SHIROU_MEAL_PAYMENT.human.min && d.max === SHIROU_MEAL_PAYMENT.human.max&&
  exactRestoreValue(d.target,t)&&exactPlayerArray(d.candidates,t.options.map(o=>o.id));
 }
 function openMealPayment(s:GameState,actor:string,sourceId:string){
  const target=mealPaymentOffer(s,actor,sourceId);if(!target)reject('illegal_action','No legal food payment');
  const ctx=context(s,sourceId,MEAL_PAYMENT);ctx.variables={round:s.round.roundNumber};
- runtime(s).pendingDecision={id:nextId(s,MEAL_PAYMENT),controllerId:actor,context:ctx,target,candidates:target.options.map(o=>o.id),min:1,max:1,remainingEffects:[]};
+ runtime(s).pendingDecision={id:nextId(s,MEAL_PAYMENT),controllerId:actor,context:ctx,target,candidates:target.options.map(o=>o.id),...SHIROU_MEAL_PAYMENT.human,remainingEffects:[]};
 }
-const SIEG_BALMUNG_PAYMENT = 'sieg-balmung-payment';
+const SIEG_BALMUNG_PAYMENT = SIEG_PAYMENT.id;
 const LIONKING_STALLION_CARD = 'servant.lionking.skill.sc-lionking-2';
-const LIONKING_STALLION_PAYMENT = 'lionking-stallion-payment';
+const LIONKING_STALLION_PAYMENT = LIONKING_PAYMENT.id;
 function isLionkingStallion(s: GameState, sourceId: string): boolean {
   const source = s.cards.find(c => c.instanceId === sourceId);
   return source?.definitionId === LIONKING_STALLION_CARD && !cardTextSuppressionSource(s, sourceId);
@@ -9646,13 +9647,13 @@ function lionkingStallionPaymentOffer(s: GameState, actor: string, sourceId: str
     return [{ id: mode, label: mode === 'vp' ? '改为花费 2 点战果打出' : `按正常费用打出（${cost} 魔力）` }];
   });
   if (!choices.length) return;
-  return { id: LIONKING_STALLION_PAYMENT, type: 'choice', options: [...choices, { id: 'cancel', label: '取消' }], count: { min: 1, max: 1 } };
+  return { id: LIONKING_STALLION_PAYMENT, type: 'choice', options: [...choices, { id: LIONKING_PAYMENT.cancel, label: '取消' }], count: { ...LIONKING_PAYMENT.human } };
 }
 function validLionkingStallionPayment(s: GameState, d: PendingDecision): boolean {
   const c = d.context;
   if (c.controllerId !== d.controllerId || c.abilityId !== LIONKING_STALLION_PAYMENT ||
       !exactRestoreValue(c.variables, { round: s.round.roundNumber }) || Object.keys(c.selections).length ||
-      c.event || d.interaction || d.remainingEffects.length || d.min !== 1 || d.max !== 1) return false;
+      c.event || d.interaction || d.remainingEffects.length || d.min !== LIONKING_PAYMENT.human.min || d.max !== LIONKING_PAYMENT.human.max) return false;
   const target = lionkingStallionPaymentOffer(s, d.controllerId, c.sourceCardId);
   return !!target && exactRestoreValue(d.target, target) && exactPlayerArray(d.candidates, target.options.map(o => o.id));
 }
@@ -9662,7 +9663,7 @@ function openLionkingStallionPayment(s: GameState, actor: string, sourceId: stri
   const ctx = context(s, sourceId, LIONKING_STALLION_PAYMENT); ctx.variables = { round: s.round.roundNumber };
   runtime(s).pendingDecision = {
     id: nextId(s, LIONKING_STALLION_PAYMENT), controllerId: actor, context: ctx, target,
-    candidates: target.options.map(o => o.id), min: 1, max: 1, remainingEffects: [],
+    candidates: target.options.map(o => o.id), ...LIONKING_PAYMENT.human, remainingEffects: [],
   };
 }
 const SIEG_BALMUNG_COUNTER_CARD = SIEG_BALMUNG+'.counter';
@@ -9749,13 +9750,13 @@ function siegBalmungPaymentOffer(s:GameState,actor:string,sourceId:string) {
     return [{id:play.siegBalmungPayment!,label:free?'\u514d\u8d39\u6253\u51fa':'\u6309\u6b63\u5e38\u8d39\u7528\u6253\u51fa'}];
   });
   if (!choices.length) return;
-  return {id:SIEG_BALMUNG_PAYMENT,type:'choice',options:[...choices,{id:'cancel',label:'\u53d6\u6d88'}],count:{min:1,max:1}};
+  return {id:SIEG_BALMUNG_PAYMENT,type:'choice',options:[...choices,{id:SIEG_PAYMENT.cancel,label:'\u53d6\u6d88'}],count: { ...SIEG_PAYMENT.human }};
 }
 function validSiegBalmungPayment(s:GameState,d:PendingDecision):boolean {
   const c=d.context;
   if (c.controllerId!==d.controllerId||c.abilityId!==SIEG_BALMUNG_PAYMENT||
       !exactRestoreValue(c.variables,{round:s.round.roundNumber})||Object.keys(c.selections).length||
-      c.event||d.interaction||d.remainingEffects.length||d.min!==1||d.max!==1) return false;
+      c.event||d.interaction||d.remainingEffects.length||d.min !== SIEG_PAYMENT.human.min || d.max !== SIEG_PAYMENT.human.max) return false;
   const target=siegBalmungPaymentOffer(s,d.controllerId,c.sourceCardId);
   return !!target&&exactRestoreValue(d.target,target)&&exactPlayerArray(d.candidates,target.options.map(o=>o.id));
 }
@@ -9764,7 +9765,7 @@ function openSiegBalmungPayment(s:GameState,actor:string,sourceId:string):void {
   if (!target) reject('illegal_action','No legal Balmung payment');
   const ctx=context(s,sourceId,SIEG_BALMUNG_PAYMENT);ctx.variables={round:s.round.roundNumber};
   runtime(s).pendingDecision={id:nextId(s,SIEG_BALMUNG_PAYMENT),controllerId:actor,context:ctx,target,
-    candidates:target.options.map(o=>o.id),min:1,max:1,remainingEffects:[]};
+    candidates:target.options.map(o=>o.id),...SIEG_PAYMENT.human,remainingEffects:[]};
 }
 function availableBabylonOptions(s: GameState, playerId: string, sourceId: string) {
   const staged = peekStagedAttacks(s)[playerId] ?? [];
@@ -9781,14 +9782,14 @@ function availableBabylonOptions(s: GameState, playerId: string, sourceId: strin
   }));
 }
 function babylonTarget(options: {id:string;label:string}[]) {
-  return {id:BABYLON_CHOICE,type:'choice',options:[...options,{id:BABYLON_CANCEL,label:'取消暂存'}],count:{min:1,max:1}};
+  return {id:BABYLON_CHOICE,type:'choice',options:[...options,{id:BABYLON_CANCEL,label:'取消暂存'}],count: { ...BABYLON_PAYMENT.human }};
 }
 function validBabylonDecision(s: GameState, d: PendingDecision): boolean {
   const ctx = d.context;
   if (!s.cards.some(c => c.instanceId === ctx.sourceCardId && c.controllerPlayerId === d.controllerId) ||
       ctx.controllerId !== d.controllerId || ctx.abilityId !== BABYLON_CHOICE ||
       !exactRestoreValue(ctx.variables,{round:s.round.roundNumber}) || Object.keys(ctx.selections).length ||
-      ctx.event || d.interaction || d.remainingEffects.length || d.min !== 1 || d.max !== 1) return false;
+      ctx.event || d.interaction || d.remainingEffects.length || d.min !== BABYLON_PAYMENT.human.min || d.max !== BABYLON_PAYMENT.human.max) return false;
   const options = availableBabylonOptions(s,d.controllerId,ctx.sourceCardId);
   if (!options.length) return false;
   const target = babylonTarget(options);
@@ -9800,7 +9801,7 @@ function openBabylonDecision(s: GameState, playerId: string, sourceId: string): 
   const target = babylonTarget(options), ctx = context(s,sourceId,BABYLON_CHOICE);
   ctx.variables = {round:s.round.roundNumber};
   runtime(s).pendingDecision = {id:nextId(s,BABYLON_CHOICE),controllerId:playerId,target,context:ctx,
-    candidates:target.options.map(o=>o.id),min:1,max:1,remainingEffects:[]};
+    candidates:target.options.map(o=>o.id),...BABYLON_PAYMENT.human,remainingEffects:[]};
 }
 const MOLAY = 'servant.molay';
 const MOLAY_PILGRIMAGE = MOLAY+'.skill.sc-molay-1';
@@ -9994,7 +9995,7 @@ function playFailure(s: GameState, p: string, sourceId: string, faceDown = false
   const stagedForGareth = peekStagedAttacks(s)[p] ?? [];
   if (stagedForGareth.some(entry => entry.garethLanceDiscardId === sourceId)) return 'play_requirement';
   if (isGarethLance(s, sourceId) && (faceDown || ignoreTiming ||
-      (!stagedForGareth.some(entry => entry.cardInstanceId === sourceId && entry.garethLanceDiscardId) && garethLanceDiscardCandidates(s, p).length < 1))) {
+      (!stagedForGareth.some(entry => entry.cardInstanceId === sourceId && entry.garethLanceDiscardId) && garethLanceDiscardCandidates(s, p).length < GARETH_PAYMENT.count))) {
     return 'play_requirement';
   }
   if (c.definitionId === 'servant.caenis.skill.sc-caenis-1' && structuredCounterValue(s, p, 'caenis_favor_forbid_round') === s.round.roundNumber) return 'play_forbidden';
@@ -31592,7 +31593,7 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
         break;
       }
       if (d.target.id===DISCARD_PLAY_PAYMENT || d.context.abilityId===DISCARD_PLAY_PAYMENT) {
-        if (!validDiscardPlayPaymentDecision(s,d) || !Array.isArray(selected) || ![0,2].includes(selected.length) ||
+        if (!validDiscardPlayPaymentDecision(s,d) || !Array.isArray(selected) || ![0, DISCARD_PAYMENT.count].includes(selected.length) ||
             new Set(selected).size!==selected.length || selected.some(id=>!d.candidates.includes(id)))
           reject('illegal_target','Select exactly two distinct currently owned discard cards or cancel');
         if (!selected.length) { delete r.pendingDecision; break; }
@@ -31602,7 +31603,7 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
         break;
       }
       if (d.target.id === GARETH_LANCE_DISCARD || d.context.abilityId === GARETH_LANCE_DISCARD) {
-        if (!validGarethLanceDiscardDecision(s, d) || !Array.isArray(selected) || ![0, 1].includes(selected.length) ||
+        if (!validGarethLanceDiscardDecision(s, d) || !Array.isArray(selected) || ![0, GARETH_PAYMENT.count].includes(selected.length) ||
             selected.some(id => !d.candidates.includes(id)))
           reject('illegal_target', 'Select one Magic basic attack in hand to discard or cancel');
         if (!selected.length) { delete r.pendingDecision; break; }
@@ -31660,9 +31661,9 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
         break;
       }
       if (d.target.id===SIEG_BALMUNG_PAYMENT || d.context.abilityId===SIEG_BALMUNG_PAYMENT) {
-        if(!validSiegBalmungPayment(s,d) || !Array.isArray(selected) || selected.length!==1 || !d.candidates.includes(selected[0]!))
+        if(!validSiegBalmungPayment(s,d) || !Array.isArray(selected) || selected.length !== SIEG_PAYMENT.count || !d.candidates.includes(selected[0]!))
           reject('illegal_target','Select one current Balmung payment');
-        if(selected[0]!=='cancel'){
+        if(selected[0] !== SIEG_PAYMENT.cancel){
           const staged=stagedAttacks(s);
           const play=siegBalmungPlay(s,playerId,d.context.sourceCardId,selected[0]==='free');
           if(!play)reject('illegal_action','Balmung payment is no longer available');
@@ -31671,14 +31672,14 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
         delete r.pendingDecision;break;
       }
       if(d.target.id===MEAL_PAYMENT||d.context.abilityId===MEAL_PAYMENT){
-        if(!validMealPayment(s,d)||selected.length!==1||!d.candidates.includes(selected[0]!))reject('illegal_target','Invalid food payment');
-        if(selected[0]!=='cancel'){if(!isMealFood(selected[0]))reject('illegal_target','Invalid food');const staged=stagedAttacks(s);staged[playerId]=[...(staged[playerId]??[]),{type:'play_card',cardInstanceId:d.context.sourceCardId,mealFoodPayment:selected[0]}];}
+        if(!validMealPayment(s,d)||selected.length !== SHIROU_MEAL_PAYMENT.count||!d.candidates.includes(selected[0]!))reject('illegal_target','Invalid food payment');
+        if(selected[0] !== SHIROU_MEAL_PAYMENT.cancel){if(!isMealFood(selected[0]))reject('illegal_target','Invalid food');const staged=stagedAttacks(s);staged[playerId]=[...(staged[playerId]??[]),{type:'play_card',cardInstanceId:d.context.sourceCardId,mealFoodPayment:selected[0]}];}
         delete r.pendingDecision;break;
       }
       if (d.target.id===LIONKING_STALLION_PAYMENT || d.context.abilityId===LIONKING_STALLION_PAYMENT) {
-        if (!validLionkingStallionPayment(s, d) || !Array.isArray(selected) || selected.length !== 1 || !d.candidates.includes(selected[0]!))
+        if (!validLionkingStallionPayment(s, d) || !Array.isArray(selected) || selected.length !== LIONKING_PAYMENT.count || !d.candidates.includes(selected[0]!))
           reject('illegal_target', 'Select one current Dun Stallion payment');
-        if (selected[0] !== 'cancel') {
+        if (selected[0] !== LIONKING_PAYMENT.cancel) {
           const staged = stagedAttacks(s);
           const play = lionkingStallionPlay(s, playerId, d.context.sourceCardId, selected[0] as 'mana' | 'vp');
           if (!play) reject('illegal_action', 'Dun Stallion payment is no longer available');
@@ -31720,7 +31721,7 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
         break;
       }
       if (d.target.id === BABYLON_CHOICE || d.context.abilityId === BABYLON_CHOICE) {
-        if (!validBabylonDecision(s,d) || !Array.isArray(selected) || selected.length !== 1 || !d.candidates.includes(selected[0]!)) {
+        if (!validBabylonDecision(s,d) || !Array.isArray(selected) || selected.length !== BABYLON_PAYMENT.count || !d.candidates.includes(selected[0]!)) {
           reject('illegal_target','Select one current Babylon option');
         }
         delete r.pendingDecision;
@@ -33240,8 +33241,8 @@ function playBatch(s: GameState, playerId: string, choices: BabylonPlay[], quota
       if(ids!==undefined) reject('play_requirement','Unexpected discard payment');
       continue;
     }
-    if (quota!=='regular' || choice.faceDown || !Array.isArray(ids) || ids.length!==2 ||
-        new Set(ids).size!==2 || !(peekStagedAttacks(s)[playerId] ?? []).includes(choice) ||
+    if (quota!=='regular' || choice.faceDown || !Array.isArray(ids) || ids.length!==DISCARD_PAYMENT.count ||
+        new Set(ids).size!==DISCARD_PAYMENT.count || !(peekStagedAttacks(s)[playerId] ?? []).includes(choice) ||
         ids.some(id=>reservedDiscardIds.has(id) || !s.cards.some(c=>c.instanceId===id && c.ownerPlayerId===playerId &&
             c.controllerPlayerId===playerId && c.zone==='discard')))
       reject('play_requirement','Additional play requires its two still-valid staged discard cards');

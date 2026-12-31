@@ -1,3 +1,6 @@
+import { readFileSync } from 'node:fs';
+import { preStagePayment } from '../../src/ability/pre-stage-payment-contract';
+import { automationTargetCandidates, automationTargetMinimum } from '../../src/ai/staged-play-continuation';
 import { expect, it, vi } from 'vitest';
 import { createMatchSession } from '../../src/match-session';
 import { advanceAbilityPhase, initializeActionTurns } from '../../src/ability/interpreter';
@@ -76,4 +79,48 @@ it('Emiya Alter additional attack pays exactly two own discard cards in AI conti
   expect(session.dispatchPlayerAction(p.id,{type:'confirm_staged_attack'}).ok).toBe(true);
   expect(s.cards.find(c=>c.instanceId===source)?.zone).toBe('attack_area');
   expect(discards.every(id=>s.cards.find(c=>c.instanceId===id)?.zone==='removed_from_game')).toBe(true);
+});
+
+it.each([
+  ['gareth-lance-discard', 1, undefined],
+  ['additional_discard_play_payment', 2, undefined],
+  ['sieg-balmung-payment', 1, 'cancel'],
+  ['lionking-stallion-payment', 1, 'cancel'],
+  ['gil-babylon-play', 1, 'gil-babylon-cancel'],
+  ['shirou-meal-food-payment', 1, 'cancel'],
+] as const)('projects native payment %s without changing human bounds or cancellation', (id, count, cancel) => {
+  const { session, p, source } = setup('servant.gareth');
+  expect(session.dispatchPlayerAction(p.id,{type:'stage_attack_card',cardInstanceId:source}).ok).toBe(true);
+  const view = session.getPlayerView(p.id);
+  const contract = preStagePayment(id)!;
+  const min = cancel === undefined ? 0 : 1;
+  expect(contract).toEqual({id, count, cancel, human:{min,max:count}});
+  const nonCancel = Array.from({length:count}, (_,i)=>'payment-'+i);
+  const candidates = cancel ? [...nonCancel,cancel] : nonCancel;
+  const offer = {...view.legalActions.find(a=>a.type==='choose_target')!, candidates, min, max:count};
+  const current = {...view, pendingDecision:{...view.pendingDecision!, abilityId:id, candidates, min, max:count}};
+  expect(automationTargetMinimum(current,offer,p.id)).toBe(count);
+  expect(automationTargetCandidates(current,offer,p.id)).toEqual(nonCancel);
+  expect(offer).toMatchObject({candidates, min, max:count});
+  const stale = {...current,pendingDecision:{...current.pendingDecision,id:'stale'}};
+  expect(automationTargetCandidates(stale,offer,p.id)).toEqual(candidates);
+  expect(automationTargetMinimum(stale,offer,p.id)).toBe(min);
+  expect(automationTargetCandidates(current,offer,'p7')).toEqual(candidates);
+  expect(automationTargetMinimum(current,offer,'p7')).toBe(min);
+  const short = {...offer,candidates:candidates.slice(1)};
+  expect(automationTargetMinimum(current,short,p.id)).toBe(min);
+  expect(automationTargetCandidates(current,short,p.id)).toEqual(short.candidates);
+  expect(session.getPlayerView('p7').pendingDecision).toBeUndefined();
+});
+it('declares payment IDs only once in production rules and excludes different lifecycles', () => {
+  for (const id of ['effect-meal-food-payment','cold-storage-payment','constructor','__proto__']) {
+    expect(preStagePayment(id)).toBeUndefined();
+  }
+  for (const relative of ['ability/interpreter.ts','ability/loader.ts','ability/shirou-meal-contract.ts','ai/staged-play-continuation.ts','match-session.ts']) {
+    const contents=readFileSync(new URL('../../src/'+relative,import.meta.url),'utf8');
+    for (const id of ['gareth-lance-discard','additional_discard_play_payment','sieg-balmung-payment','lionking-stallion-payment','gil-babylon-play','shirou-meal-food-payment']) {
+      expect(contents, relative+' duplicates '+id).not.toContain("'"+id+"'");
+      expect(contents, relative+' duplicates '+id).not.toContain('"'+id+'"');
+    }
+  }
 });
