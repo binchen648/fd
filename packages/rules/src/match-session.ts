@@ -1,3 +1,4 @@
+import { BABYLON_PAYMENT, SIEG_PAYMENT } from './ability/pre-stage-payment-contract';
 import {settleOrdinaryMealRecycle} from "./ability/shirou-meal";
 import {ASC_FINISH,COLD_RECEIPT,COLD_PUBLIC,isColdStorageLifecycle} from './ability/shishigou-cold-storage';
 import {KIREI_INTEL_RECEIPT,validKireiIntel} from './ability/kirei-role';
@@ -3529,7 +3530,7 @@ function projectInteractionWindows(state: GameState, viewerId: string, view: Abi
     const isIskandar = lawOrder?.id===view.pendingDecision.id && lawOrder?.controllerId===viewerId &&
       ['iskandar-discard-event','iskandar-place-event'].includes(String(lawOrder.target.id));
     const isGilBabylon = lawOrder?.id === view.pendingDecision.id && lawOrder.controllerId === viewerId &&
-      lawOrder.target.id === 'gil-babylon-play' && lawOrder.context.abilityId === 'gil-babylon-play';
+      lawOrder.target.id === BABYLON_PAYMENT.id && lawOrder.context.abilityId === BABYLON_PAYMENT.id;
     const ownSkillChoice=lawOrder?.id===view.pendingDecision.id && lawOrder?.controllerId===viewerId;
     const isEchoHunt=ownSkillChoice && lawOrder?.target.id===ECHO_HUNT_CHOICE;
     const isEchoCollection=ownSkillChoice && lawOrder?.target.id===ECHO_COLLECTION_CHOICE;
@@ -4665,8 +4666,8 @@ export class MatchSession {
       (openingDeckReplacement !== undefined || owningDecision?.interaction?.visibility === 'owner_only' || owningDecision?.target.id === NITO_RESTORE_TARGET || owningDecision?.target.id === 'sakura-corrosion-inherit' ||
        (owningDecision?.target.visibility === 'private_to_controller' &&
          owningDecision.remainingEffects.some(effect => effect.type === 'bind_private_round_player')) ||
-       owningDecision?.sharedAttackPayment !== undefined || owningDecision?.target.id === 'gil-babylon-play' && owningDecision.context.abilityId === 'gil-babylon-play' ||
-       owningDecision?.target.id === 'sieg-balmung-payment' && owningDecision.context.abilityId === 'sieg-balmung-payment');
+       owningDecision?.sharedAttackPayment !== undefined || owningDecision?.target.id === BABYLON_PAYMENT.id && owningDecision.context.abilityId === BABYLON_PAYMENT.id ||
+       owningDecision?.target.id === SIEG_PAYMENT.id && owningDecision.context.abilityId === SIEG_PAYMENT.id);
     const resolvingReveal = matchReveal(this.state);
     const respondingToEventChallenge=this.state.abilityRuntime?.responseWindows[0]?.event.type===EVENT_PLACEMENT_REVEALED ||
       this.state.abilityRuntime?.pendingDecision?.context.event?.type===EVENT_PLACEMENT_REVEALED;

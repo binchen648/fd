@@ -1,3 +1,4 @@
+import { SHIROU_MEAL_PAYMENT } from './pre-stage-payment-contract';
 import type { AuthoringAbility } from './types';
 export const MEAL_MASTER='master.shirou-meal';
 export const MEAL_PROCUREMENT='shirou-meal.procurement';
@@ -5,7 +6,7 @@ export const MEAL_MENU='shirou-meal.menu';
 export const MEAL_GLUTTONY='shirou-meal.gluttony';
 export const MEAL_ASCENSION='shirou-meal.hungry-ghost';
 export const MEAL_DISCARD='shirou-meal.hungry-ghost-round-end';
-export const MEAL_PAYMENT='shirou-meal-food-payment';
+export const MEAL_PAYMENT=SHIROU_MEAL_PAYMENT.id;
 export const MEAL_EFFECTS=['shirou_meal_procurement','shirou_meal_menu','shirou_meal_gluttony','shirou_meal_ascension','shirou_meal_ascension_round_end'] as const;
 export const MEAL_FOODS=['meat','vegetable','fish'] as const;
 export type MealFood=typeof MEAL_FOODS[number];
