@@ -462,6 +462,8 @@ export interface SharedAttackPaymentContinuation {
   /** Optional mode choices for an explicitly selected hand attack, replayed independently from payment. */
   effectPlayChoices?: EffectPlayChoiceReceipt[];
   mealFoodChoices?: {cardInstanceId:string;food:"meat"|"vegetable"|"fish"}[];
+  /** Server-owned printed payment for an explicitly selected native Balmung effect-play. */
+  balmungPlayChoices?: {cardInstanceId:string;payment:"paid"|"free"}[];
   /** Only present for a server-authored entry continuation, when the chooser can differ from the command actor. */
   amakusaEntryActorId?: PlayerId;
 }
