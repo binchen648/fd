@@ -29625,7 +29625,8 @@
       "cardType": "servant_skill",
       "attribute": "strength",
       "attributes": [
-        "strength"
+        "strength",
+        "special"
       ],
       "printedValue": 19,
       "printedCost": 10,
@@ -102935,9 +102936,10 @@
         "name": "轰张·弓沉月",
         "cardType": "servant_skill",
         "cardFace": {
-          "typeLabel": "力量",
+          "typeLabel": "力量/宝具",
           "attributes": [
-            "力量"
+            "力量",
+            "宝具"
           ],
           "cost": 10,
           "basePower": 19
@@ -123979,11 +123981,11 @@
       "master.ciel": "master.ciel.command-spell",
       "master.roche": "master.roche.command-spell"
     },
-    "definitionHash": "492b04473d42447686a6bc0396d29c4b91bb18f0b94173bbbab9d8feaedf3edf",
+    "definitionHash": "6d4886129a126f14423be6d40cccb57863de1770cf0e41be645f12024ac44af6",
     "contentIdentity": {
       "packId": "fd-playtest-v1",
       "version": 1,
-      "definitionHash": "492b04473d42447686a6bc0396d29c4b91bb18f0b94173bbbab9d8feaedf3edf"
+      "definitionHash": "6d4886129a126f14423be6d40cccb57863de1770cf0e41be645f12024ac44af6"
     },
     "sourceMap": {
       "master.kayneth.skill.double-master": {
