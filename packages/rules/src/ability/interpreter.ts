@@ -17703,6 +17703,14 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
       if (effect.type === 'close_source_card' && isCardCloseForbidden(s, ctx.sourceCardId)) {
         reject('resolution_failed', 'Close source card is forbidden by a live rule modifier.');
       }
+      // Silent Hellfire closes a non-skill attack under the ordinary own-close
+      // rule: it stays in the attack area, dark and inactive, until round cleanup.
+      if (effect.type === 'close_source_card' && a.id === 'avenger.silent-hellfire-residual' &&
+          a.activation.trigger === 'after_controller_wins_battle' &&
+          card(s,ctx.sourceCardId).definitionId === 'card.x-avenger') {
+        closeOwnAttack(s,ctx.controllerId,ctx.sourceCardId,false,a.id);
+        break;
+      }
       const isRyoumaOncePerGameClose = a.id === 'sc-ryouma-1.mana-close' &&
         a.activation.trigger === 'round_end' &&
         card(s, ctx.sourceCardId).definitionId === 'servant.ryouma.skill.sc-ryouma-1';
