@@ -7734,7 +7734,7 @@ export class MatchSession {
       const isBeast = isBeastPoolCard(this.state, card);
       const shouldRemainActive = !isBeast && (coreEventRetainedAt(this.state,card)!==undefined || shouldKeepTimedAttackAtCleanup(this.state, card) || hasCommanderResidue(this.state,card) ||
         (cardState?.active === true && (cardState?.residualUntilBattleLoss === true ||
-        bazettSwordPrivileges(this.state,card.instanceId).residual)) || abilities.some((ability) => {
+        bazettSwordPrivileges(this.state,card.instanceId).residual || abilities.some((ability) => {
         if (ability.kind !== 'residual') return false;
         if (isAmakusaEventPowerInitializer(card.definitionId, ability)) return false;
         const cleanup = String(ability.lifecycle?.cleanup ?? '');
@@ -7743,7 +7743,7 @@ export class MatchSession {
           return this.state.round.roundNumber < playedRound + Number(ability.lifecycle.rounds) - 1;
         }
         return false;
-      }));
+      }))));
       if (cardState?.attributeOverrideExpiresAtRound === this.state.round.roundNumber) {
         delete cardState.attributeOverrides;
         delete cardState.attributeOverrideExpiresAtRound;

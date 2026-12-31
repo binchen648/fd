@@ -742,11 +742,12 @@ export function V3UnifiedSkillGrid({
               const ownCue = ownTraining && sionExperience?.get(card.instanceId);
               const hidden = protectedFace(card, isSpectator);
               const { actionSet } = meta;
-              const hasActiveAction = actionSet.executableCount > 0;
+              const isDerivedRef = card.cardType === '衍生说明' || cid.startsWith('derived-ref-');
+              const hasActiveAction = !isDerivedRef && actionSet.executableCount > 0;
               const spentImpact = !hidden && !isSpectator && card.zone === 'removed_from_game' && (card.definitionId === 'servant.kintoki.skill.sc-kintoki-1' || card.definitionId === 'servant.kintoki.skill.sc-kintoki-2');
               const isMenuOpen = openMenu?.targetKey === cid;
-              const isLegalTarget = !hidden && Boolean(legalDecisionTargetSet?.has(cid));
-              const isTargetSelected = !hidden && Boolean(selectedTargetIds?.includes(cid));
+              const isLegalTarget = !hidden && !isDerivedRef && Boolean(legalDecisionTargetSet?.has(cid));
+              const isTargetSelected = !hidden && !isDerivedRef && Boolean(selectedTargetIds?.includes(cid));
 
               return (
                 <article
@@ -759,6 +760,7 @@ export function V3UnifiedSkillGrid({
                     hasActiveAction ? 'is-actionable' : 'is-quiet',
                     !hidden && meta.isPassive ? 'is-passive' : '',
                     !hidden && (meta.isExhausted || spentImpact) ? 'is-sealed' : '',
+                    isDerivedRef ? 'is-derived-reference' : '',
                     isOverlapping && index > 0 ? 'has-depth-shadow' : '',
                     isLegalTarget ? 'is-legal-target' : '',
                     isTargetSelected ? 'is-target-selected' : '',
@@ -772,12 +774,13 @@ export function V3UnifiedSkillGrid({
                     marginLeft: index === 0 ? '0px' : `${-fanMetrics.overlapPx}px`,
                     zIndex: isMenuOpen ? 45 : 5 + index,
                   }}
+                  data-derived-reference={isDerivedRef ? 'true' : undefined}
                   data-f05d-skill-card={hidden ? undefined : cid}
                   data-choice={hidden ? undefined : isTargetSelected ? 'selected' : isLegalTarget ? 'legal' : undefined}
                   data-f05d-skill-group={group}
                   data-f05d-skill-passive={hidden ? undefined : meta.isPassive ? 'true' : 'false'}
                   data-f05d-skill-sealed={hidden ? undefined : meta.isExhausted ? 'true' : 'false'}
-                  data-f05d-action-count={actionSet.executableCount}
+                  data-f05d-action-count={isDerivedRef ? 0 : actionSet.executableCount}
                   data-vfx-anchor={hidden ? undefined : `card:${cid}`}
                   onMouseEnter={(e) => scheduleHoverOpen(e.currentTarget, card, meta)}
                   onMouseLeave={clearHoverPreview}
@@ -789,6 +792,12 @@ export function V3UnifiedSkillGrid({
                   onPointerCancel={skillLongPress.handlePointerCancel}
                   onClick={(e) => {
                     if (skillLongPress.consumeSuppressedClick()) return;
+                    clearHoverPreview();
+                    if (isDerivedRef) {
+                      setOpenMenu(null);
+                      if (!hidden) onInspectCard(card);
+                      return;
+                    }
                     clearHoverPreview();
                     if (isMobileViewport && (hasActiveAction || (!hidden && !isSpectator && (actionNotes.length || actionSet.unavailableReasonZh)))) {
                       const rect = e.currentTarget.getBoundingClientRect();
@@ -887,9 +896,17 @@ export function V3UnifiedSkillGrid({
                         if (!hidden) onInspectCard(card);
                       }}
                       aria-disabled={hidden || undefined}
-                      title={hidden ? '暗置卡牌' : actionNotes.length ? actionNotes.join('\n') : '点击检视 ' + card.name}
-                      aria-description={actionNotes.join('；') || undefined}
-                      aria-label={hidden ? '暗置卡牌' : `真实技能 ${card.name}`}
+                      title={
+                        hidden
+                          ? '暗置卡牌'
+                          : isDerivedRef
+                            ? `点击检视（未入场参考卡）${card.name}`
+                            : actionNotes.length
+                              ? actionNotes.join('\n')
+                              : '点击检视 ' + card.name
+                      }
+                      aria-description={isDerivedRef ? '未入场派生参考卡，仅可检视，不可被响应或操作' : actionNotes.join('；') || undefined}
+                      aria-label={hidden ? '暗置卡牌' : isDerivedRef ? `检视派生参考卡 ${card.name}` : `真实技能 ${card.name}`}
                     >
                       {hidden ? '暗置卡牌' : card.name}
                     </button>
