@@ -2,6 +2,8 @@ import { isProtectedFromOpponentEffects } from '../../src/ability/interpreter';
 import { createPostOpeningSession, finishOpening, humans, referenceSevenMasters, referenceSevenServants } from '../acceptance/seven-roster-test-helpers';
 import { expect, it } from 'vitest';
 import { validCreationDestructionState } from '../../src/ability/event-creation-destruction';
+import { situationById } from '../../src/core/match-situations';
+import { refreshDerivedCardPlayForbids } from '../../src/ability/color-token';
 import { MatchSession, restoreMatchSession } from '../../src/match-session';
 import { cardBattleEnvironment, resolveBattlefield } from '../../src/core/combat-resolver';
 
@@ -114,6 +116,13 @@ it.each(['play','activate','reject','move-only'] as const)('derives Noble Phanta
     ...progress,regularPlay:kind==='play'?'pending':'complete',
   }}};
   state.eventPlacements=[{eventCardId:eventId,locationId:'miyama_town',visibility:{scope:'public'},battleModifiers:[],ruleInstanceId:'lostbelt-public-fixture'}];
+  // Isolate committed-use exemption from the independently tested Noble-use ban.
+  // The official event placement is preserved; derive forbids from the fixed legal situation.
+  const situation = situationById.get('situation.calm_before_storm')!;
+  state.currentSituationCardId = situation.id;
+  state.currentSituationModifiers = situation.battleModifiers;
+  delete state.currentSituationColorToken;
+  refreshDerivedCardPlayForbids(state);
   const definitionId='servant.artoria-alt.skill.sc-artoria-alt-1';
   const id='creation-noble-fixture';
   const action=kind==='play';

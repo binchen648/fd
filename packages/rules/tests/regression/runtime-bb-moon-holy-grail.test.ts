@@ -384,4 +384,170 @@ describe('B.B. (Moon Cancer) & Moon Holy Grail intake', () => {
     const confirm = session.dispatchPlayerAction(p1.id, { type: 'confirm_staged_attack' });
     expect(confirm.ok, JSON.stringify(confirm.rejection)).toBe(true);
   });
+
+  it('shares 1/round limit between sc-bb-1.move-to-moon and sc-bb-1.move-from-moon, persists across restore, and resets next round', () => {
+    const session = createBbSession(101);
+    const s = session.state;
+    const p1 = s.players.find(p => p.servantCardId === 'servant.bb')!;
+    const p2 = s.players.find(p => p.id !== p1.id)!;
+
+    s.round = { roundNumber: 1, activePhase: 'action', prioritySeat: p1.seat };
+    p1.locationId = 'miyama_town';
+    p1.mana = 12;
+    p2.locationId = 'shinto';
+    s.modeState.closedLocations = [];
+    (s as { modeState?: Record<string, unknown> }).modeState = {
+      ...s.modeState,
+      actionTurns: { version: 1, round: 1, byPlayer: { [p1.id]: { movement: 'skipped', regularPlay: 'complete' } } },
+    };
+
+    const s1 = s.cards.find(c => c.controllerPlayerId === p1.id && c.definitionId === 'servant.bb.skill.sc-bb-1')!;
+    const up = session.dispatchPlayerAction(p1.id, {
+      type: 'activate_ability',
+      cardInstanceId: s1.instanceId,
+      abilityId: 'sc-bb-1.move-to-moon',
+    });
+    expect(up.ok, JSON.stringify(up.rejection)).toBe(true);
+    const dUp = session.state.abilityRuntime!.pendingDecision!;
+    expect(session.dispatchPlayerAction(p1.id, {
+      type: 'choose_target',
+      decisionId: dUp.id,
+      selectedIds: ['moon_holy_grail'],
+    }).ok).toBe(true);
+    expect(session.state.players.find(p => p.id === p1.id)!.locationId).toBe('moon_holy_grail');
+    expect(session.state.players.find(p => p.id === p1.id)!.mana).toBe(9);
+
+    // Same round: move-from-moon must NOT be legal or executable even though BB is unengaged at moon_holy_grail with 9 mana
+    const legalAfterUp = getLegalActions(session.state, p1.id);
+    expect(legalAfterUp.some(a => a.type === 'activate_ability' && a.abilityId === 'sc-bb-1.move-from-moon')).toBe(false);
+    // Projection must also mark BOTH sc-bb-1 branches as used_this_round
+    const projectedCardAfterUp = session.getPlayerView(p1.id).cards.find(c => c.instanceId === s1.instanceId)!;
+    expect(projectedCardAfterUp.abilityUsageStates).toEqual(
+      expect.arrayContaining([
+        { abilityId: 'sc-bb-1.move-to-moon', state: 'used_this_round' },
+        { abilityId: 'sc-bb-1.move-from-moon', state: 'used_this_round' },
+      ]),
+    );
+    const blockedDown = session.dispatchPlayerAction(p1.id, {
+      type: 'activate_ability',
+      cardInstanceId: s1.instanceId,
+      abilityId: 'sc-bb-1.move-from-moon',
+    });
+    expect(blockedDown.ok).toBe(false);
+    expect(session.state.players.find(p => p.id === p1.id)!.locationId).toBe('moon_holy_grail');
+    expect(session.state.players.find(p => p.id === p1.id)!.mana).toBe(9);
+
+    // Persists across restoreMatchSession in Round 1
+    const restored = restoreMatchSession(JSON.parse(JSON.stringify(session.serializeSession())));
+    const legalRestored = getLegalActions(restored.state, p1.id);
+    expect(legalRestored.some(a => a.type === 'activate_ability' && a.abilityId === 'sc-bb-1.move-from-moon')).toBe(false);
+    expect(restored.getPlayerView(p1.id).cards.find(c => c.instanceId === s1.instanceId)!.abilityUsageStates).toEqual(
+      expect.arrayContaining([
+        { abilityId: 'sc-bb-1.move-to-moon', state: 'used_this_round' },
+        { abilityId: 'sc-bb-1.move-from-moon', state: 'used_this_round' },
+      ]),
+    );
+    expect(restored.dispatchPlayerAction(p1.id, {
+      type: 'activate_ability',
+      cardInstanceId: s1.instanceId,
+      abilityId: 'sc-bb-1.move-from-moon',
+    }).ok).toBe(false);
+    expect(restored.state.players.find(p => p.id === p1.id)!.mana).toBe(9);
+
+    // Resets naturally in Round 2 without clearing Round 1's usedAbilities key
+    expect(restored.state.abilityRuntime?.usedAbilities[`${s1.instanceId}:sc-bb-1.moon-access`]).toBe(1);
+    restored.state.round = { roundNumber: 2, activePhase: 'action', prioritySeat: p1.seat };
+    (restored.state as { modeState?: Record<string, unknown> }).modeState = {
+      ...restored.state.modeState,
+      actionTurns: { version: 1, round: 2, byPlayer: { [p1.id]: { movement: 'skipped', regularPlay: 'complete' } } },
+    };
+    const legalR2 = getLegalActions(restored.state, p1.id);
+    expect(legalR2.some(a => a.type === 'activate_ability' && a.abilityId === 'sc-bb-1.move-from-moon')).toBe(true);
+    expect(restored.getPlayerView(p1.id).cards.find(c => c.instanceId === s1.instanceId)!.abilityUsageStates).toEqual(
+      expect.arrayContaining([
+        { abilityId: 'sc-bb-1.move-from-moon', state: 'available' },
+      ]),
+    );
+  });
+
+  it('blocks sc-bb-1.move-to-moon in the same round after using sc-bb-1.move-from-moon', () => {
+    const session = createBbSession(202);
+    const s = session.state;
+    const p1 = s.players.find(p => p.servantCardId === 'servant.bb')!;
+
+    // Round 1: enable moon_holy_grail legitimately via sc-bb-1.move-to-moon
+    s.round = { roundNumber: 1, activePhase: 'action', prioritySeat: p1.seat };
+    p1.locationId = 'miyama_town';
+    p1.mana = 12;
+    s.modeState.closedLocations = [];
+    (s as { modeState?: Record<string, unknown> }).modeState = {
+      ...s.modeState,
+      actionTurns: { version: 1, round: 1, byPlayer: { [p1.id]: { movement: 'skipped', regularPlay: 'complete' } } },
+    };
+    const s1 = s.cards.find(c => c.controllerPlayerId === p1.id && c.definitionId === 'servant.bb.skill.sc-bb-1')!;
+    const openMoon = session.dispatchPlayerAction(p1.id, {
+      type: 'activate_ability',
+      cardInstanceId: s1.instanceId,
+      abilityId: 'sc-bb-1.move-to-moon',
+    });
+    expect(openMoon.ok, JSON.stringify(openMoon.rejection)).toBe(true);
+    expect(session.dispatchPlayerAction(p1.id, {
+      type: 'choose_target',
+      decisionId: session.state.abilityRuntime!.pendingDecision!.id,
+      selectedIds: ['moon_holy_grail'],
+    }).ok).toBe(true);
+
+    // Round 2: BB is unengaged at moon_holy_grail; use sc-bb-1.move-from-moon, then verify sc-bb-1.move-to-moon is blocked
+    s.round = { roundNumber: 2, activePhase: 'action', prioritySeat: p1.seat };
+    p1.mana = 12;
+    for (const other of s.players) {
+      if (other.id !== p1.id) other.locationId = 'recon';
+    }
+    (s as { modeState?: Record<string, unknown> }).modeState = {
+      ...s.modeState,
+      actionTurns: { version: 1, round: 2, byPlayer: { [p1.id]: { movement: 'skipped', regularPlay: 'complete' } } },
+    };
+
+    const down = session.dispatchPlayerAction(p1.id, {
+      type: 'activate_ability',
+      cardInstanceId: s1.instanceId,
+      abilityId: 'sc-bb-1.move-from-moon',
+    });
+    expect(down.ok, JSON.stringify(down.rejection)).toBe(true);
+    const dDown = session.state.abilityRuntime!.pendingDecision!;
+    const dest = dDown.candidates[0]!;
+    expect(session.dispatchPlayerAction(p1.id, {
+      type: 'choose_target',
+      decisionId: dDown.id,
+      selectedIds: [dest],
+    }).ok).toBe(true);
+    expect(session.state.players.find(p => p.id === p1.id)!.locationId).toBe(dest);
+    const manaAfterDown = session.state.players.find(p => p.id === p1.id)!.mana;
+
+    const legalAfterDown = getLegalActions(session.state, p1.id);
+    expect(legalAfterDown.some(a => a.type === 'activate_ability' && a.abilityId === 'sc-bb-1.move-to-moon')).toBe(false);
+    expect(session.getPlayerView(p1.id).cards.find(c => c.instanceId === s1.instanceId)!.abilityUsageStates).toEqual(
+      expect.arrayContaining([
+        { abilityId: 'sc-bb-1.move-to-moon', state: 'used_this_round' },
+        { abilityId: 'sc-bb-1.move-from-moon', state: 'used_this_round' },
+      ]),
+    );
+    const blockedUp = session.dispatchPlayerAction(p1.id, {
+      type: 'activate_ability',
+      cardInstanceId: s1.instanceId,
+      abilityId: 'sc-bb-1.move-to-moon',
+    });
+    expect(blockedUp.ok).toBe(false);
+    expect(session.state.players.find(p => p.id === p1.id)!.locationId).toBe(dest);
+    expect(session.state.players.find(p => p.id === p1.id)!.mana).toBe(manaAfterDown);
+
+    const restored = restoreMatchSession(JSON.parse(JSON.stringify(session.serializeSession())));
+    expect(getLegalActions(restored.state, p1.id).some(a => a.type === 'activate_ability' && a.abilityId === 'sc-bb-1.move-to-moon')).toBe(false);
+    expect(restored.dispatchPlayerAction(p1.id, {
+      type: 'activate_ability',
+      cardInstanceId: s1.instanceId,
+      abilityId: 'sc-bb-1.move-to-moon',
+    }).ok).toBe(false);
+    expect(restored.state.players.find(p => p.id === p1.id)!.mana).toBe(manaAfterDown);
+  });
 });

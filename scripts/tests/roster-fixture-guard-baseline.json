@@ -760,14 +760,6 @@
     "baselineLine": 65
   },
   {
-    "file": "apps/server/src/darius-candidate-room.test.ts",
-    "scope": "Darius candidate roster starts a seven-seat room and summons five via an authenticated command",
-    "category": "unfixed-roster",
-    "expression": "hub . createRoom ( { roomId , hostClientId : 'host' , seed : 20261204 , startingServantIds : roster } )",
-    "count": 1,
-    "baselineLine": 23
-  },
-  {
     "file": "apps/server/src/event-pool-formal-admission.test.ts",
     "scope": "authenticates signed HTTP legacy resume without admitting that pool to fresh rooms",
     "category": "unfixed-roster",
@@ -2296,14 +2288,6 @@
     "baselineLine": 185
   },
   {
-    "file": "packages/rules/tests/regression/battle-shared-victory-vp-trigger.test.ts",
-    "scope": "twoBattlefieldSharedWinnerSession / session",
-    "category": "unfixed-roster",
-    "expression": "rules . createMatchSession ( { seed : 20260904 , humanPlayerId : 'p1' , humanPlayerIds : [ 'p1' ] } )",
-    "count": 1,
-    "baselineLine": 61
-  },
-  {
     "file": "packages/rules/tests/regression/battle-terminal-gatou-reward.test.ts",
     "scope": "P3-B22 Gatou phase-terminal mobile-player reward / settles through the production phase-terminal path after scoring / session",
     "category": "unfixed-roster",
@@ -2678,22 +2662,6 @@
     "expression": "createMatchSession ( { seed : 1 , startingMasterIds : referenceSevenMasters , humanPlayerId : 'p1' } )",
     "count": 1,
     "baselineLine": 232
-  },
-  {
-    "file": "packages/rules/tests/regression/fb2-game-start-rule-overrides.test.ts",
-    "scope": "P3-FB2-14 identity-free game-start RuleOverride runtime / projects hidden event IDs and opponent discard IDs only to authorized viewers / session",
-    "category": "partial-opening",
-    "expression": "afterKiritsuguSetup ( createMatchSession ( { seed : 20260916 , humanPlayerId : 'p1' } ) )",
-    "count": 1,
-    "baselineLine": 376
-  },
-  {
-    "file": "packages/rules/tests/regression/fb2-game-start-rule-overrides.test.ts",
-    "scope": "P3-FB2-14 identity-free game-start RuleOverride runtime / projects hidden event IDs and opponent discard IDs only to authorized viewers / session",
-    "category": "unfixed-roster",
-    "expression": "createMatchSession ( { seed : 20260916 , humanPlayerId : 'p1' } )",
-    "count": 1,
-    "baselineLine": 376
   },
   {
     "file": "packages/rules/tests/regression/fb2-outer-god-life-subsystem.test.ts",

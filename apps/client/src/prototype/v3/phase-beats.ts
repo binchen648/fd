@@ -7,7 +7,24 @@ export interface Labels {
   players:ReadonlyMap<string,string>;
   locations:ReadonlyMap<string,string>;
 }
+export interface ResourceFlow {
+  player:string; label:string; amount:number; resource:'mana'|'vp';
+  before?:number; after?:number; place?:string;
+}
+function resourceFlows(row:Row, place=row.locationId):ResourceFlow[] {
+  const change=row.resourceChange;
+  if(!change||!row.actorPlayerId||row.actorPlayerId==='board'||row.privateOnly||row.silent)return [];
+  const {resource,before,after,scoreId}=change;
+  const label=place && scoreId ? new Map([
+    [place+'.vp','胜利'],[place+'.competition','竞争'],[place+'.location','地点'],
+    [place+'.adjustment','战果修正'],['recon.scout','侦察'],
+  ]).get(scoreId) : undefined;
+  return [{player:row.actorPlayerId,resource,before,after,amount:after-before,label:label??change.label,place}];
+}
 export interface Beat {
+  round?:number;
+  comparisons?:{player:string;value:string}[];
+  flows?:ResourceFlow[];
   id:string;
   kind:'deploy'|'action'|'situation'|'effects'|'event'|'flip'|'phase'|'power'|'winner'|'award';
   title:string;
@@ -77,7 +94,7 @@ export function readBeats(match:MatchClientState, logs:readonly Receipt[], label
     const loc=typeof p.locationId==='string' ? labels.locations.get(p.locationId) : undefined;
     const who=typeof p.playerId==='string' ? labels.players.get(p.playerId) : undefined;
     const add=(kind:Beat['kind'],title:string,text:string,extra:Partial<Beat>={})=>{
-      beats.push({ms:kind==='deploy'?900:1500,receiptId:log.id,id:log.id+':'+kind,kind,title,text,...extra});
+      beats.push({round:log.round,ms:kind==='deploy'?900:1500,receiptId:log.id,id:log.id+':'+kind,kind,title,text,...extra});
     };
     const hasAutomatic=Array.isArray(p.automaticFacts);
     if(hasAutomatic && log.type!=='situation_applied'){
@@ -94,11 +111,11 @@ export function readBeats(match:MatchClientState, logs:readonly Receipt[], label
       if (net.size) add('award',labels.locations.get(field!)+' · 战果结算',[...net.values()].map(entry=>
         entry.label+' '+(entry.sources.size ? [...entry.sources].join('、')+' · ' : '')+
         (entry.amount===0 ? '战果净变动 0' : '战果 '+(entry.amount>0?'+':'')+entry.amount)).join('　/　'),
-        {place:field,player:net.size===1 ? awarded[0].actorPlayerId : undefined});
+        {place:field,flows:awarded.flatMap(row=>resourceFlows(row,field)),player:net.size===1 ? awarded[0].actorPlayerId : undefined});
       for(const row of entries){
         if (field && row.award!==undefined && row.actorPlayerId && row.actorLabel) continue;
         add(row.award!==undefined?'award':row.type==='automatic_deployment'?'deploy':'action',row.award!==undefined?'战果结算':'自动结算',journalSpeech([row]),{
-          id:row.id+':automatic',player:row.actorPlayerId,place:row.locationId,
+          id:row.id+':automatic',flows:resourceFlows(row),player:row.actorPlayerId,place:row.locationId,
         });
       }
       continue;
@@ -110,7 +127,7 @@ export function readBeats(match:MatchClientState, logs:readonly Receipt[], label
       // The journal has already checked authority, source privacy and recipients.
       const committed=rows.filter(r=>r.receiptId===log.id&&!r.privateOnly&&!r.silent);
       for(const row of committed) add('action',row.type==='player_moved'?'移动':row.type==='deployment_bid_paid'?'竞价':row.type.startsWith('play_')?'出牌':row.type==='ability_resolution'?'结算':'能力',
-        journalSpeech([row]),{id:row.id+':action',player:row.actorPlayerId,activation:['ability_activation','ability_event','passive_triggered'].includes(row.type),mergeable:row.presentationOnly || ['play_public','play_hidden'].includes(row.type),sourceCardId:row.sourceCardId??row.sourceCard?.instanceId,nodes:row.settledNodes});
+        journalSpeech([row]),{id:row.id+':action',flows:row.abilityChanges,player:row.actorPlayerId,activation:['ability_activation','ability_event','passive_triggered'].includes(row.type),mergeable:row.presentationOnly || ['play_public','play_hidden'].includes(row.type),sourceCardId:row.sourceCardId??row.sourceCard?.instanceId,nodes:row.settledNodes});
     }
     if(log.type==='phase_started' && log.phase==='battle')
       add('phase','行动阶段结束','进入战斗阶段 · 依次决定是否发动能力');
@@ -120,8 +137,9 @@ export function readBeats(match:MatchClientState, logs:readonly Receipt[], label
       const battle=journalBattle(log,labels);
       if(!battle)continue;
       const {place,winners}=battle;
-      if(battle.powers)add('power',place.label+' · 战力对比',battle.powers,{place:place.id});
-      if(battle.winning)add('winner',place.label+' · 胜者',battle.winning,
+      if(battle.powers)add('power',place.label+' · 战力对比',battle.powers,{place:place.id,comparisons:battle.comparisons});
+      const verdict=battle.winning??(Array.isArray(p.winnerPlayerIds)&&!p.winnerPlayerIds.length&&battle.participantIds.length?'无人获胜':undefined);
+      if(verdict)add('winner',place.label+' · 胜者',verdict,
         {place:place.id,winnerPlayers:winners.map(w=>w.id),player:winners.length===1?winners[0].id:undefined});
     }
     if(log.type==='battle_scored'||log.type==='recon_reward_scored'){

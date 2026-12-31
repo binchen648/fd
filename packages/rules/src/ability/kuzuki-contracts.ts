@@ -1,5 +1,6 @@
 import type { AuthoringAbility, ExecutableCardDefinition, RuleNode } from './types';
 import { exactKeys, hasDefaultResponse, isInnateMasterAbilityDefinition } from './native-master-contracts';
+import {ARTOIRA_OPENING,ARTOIRA_REVISED_SOURCE,isArtoiraOpeningLuck,isArtoiraCanonicalLuck,isArtoiraRevisedOverviewDefinition} from './artoira-revised-contracts';
 
 export const KUZUKI_OPENING = 'kuzuki.assassination.opening-deck';
 
@@ -12,13 +13,14 @@ function emptyMeta(a: AuthoringAbility): boolean {
 /** Claim the entire opening-deck creation family, including malformed shapes.
  * This is distinct from the existing single deferred skill provisioning family. */
 export function isOpeningDeckProvisionCandidate(a: AuthoringAbility): boolean {
-  return a.id===KUZUKI_OPENING || a.activation.trigger==='game_start' &&
+  return a.id===KUZUKI_OPENING || a.id===ARTOIRA_OPENING || a.activation.trigger==='game_start' &&
     a.effects.some(e=>e.type==='create_card' &&
       ((e.to as {zone?:string}|undefined)?.zone==='deck' || e.count!==undefined)) ||
     a.activation.trigger==='game_start' && a.effects.some(e=>e.type==='create_card') &&
     a.effects.some(e=>e.type==='shuffle_deck');
 }
 export function isOpeningDeckProvision(a: AuthoringAbility): boolean {
+  if(a.id===ARTOIRA_OPENING)return isArtoiraOpeningLuck(a);
   const [add,shuffle]=a.effects;
   return isOpeningDeckProvisionCandidate(a) && a.kind==='forced_trigger' &&
     a.activation.trigger==='game_start' && exactKeys(a.activation,['trigger']) && emptyMeta(a) &&
@@ -30,9 +32,11 @@ export function isOpeningDeckProvision(a: AuthoringAbility): boolean {
 }
 /** The reserved printed declaration belongs exclusively to its original master skill. Other complete opening-deck contracts remain reusable. */
 export function isOpeningDeckProvisionForSource(a:AuthoringAbility,sourceDefinitionId:string):boolean {
-  return isOpeningDeckProvision(a)&&(a.id!==KUZUKI_OPENING||sourceDefinitionId===KUZUKI_MASTER+'.skill.assassination');
+  return isOpeningDeckProvision(a)&&(a.id!==KUZUKI_OPENING||sourceDefinitionId===KUZUKI_MASTER+'.skill.assassination')&&
+    (a.id!==ARTOIRA_OPENING||sourceDefinitionId===ARTOIRA_REVISED_SOURCE);
 }
 export function openingDeckDefinitions(source: ExecutableCardDefinition|undefined, target: ExecutableCardDefinition|undefined): boolean {
+  if(source?.id===ARTOIRA_REVISED_SOURCE)return isArtoiraRevisedOverviewDefinition(source)&&isArtoiraCanonicalLuck(target);
   return !!source && !!target && typeof source.ownerId==='string' &&
     isInnateMasterAbilityDefinition(source) && source.initialZone==='skill' &&
     source.ownerId===target.ownerId && target.cardType==='master_deck_card' &&

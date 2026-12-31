@@ -1,0 +1,56 @@
+[
+  {
+    "file": "00.png",
+    "source": "image(20261230-074554).png",
+    "sourceSha256": "f1c5c89edf567a1c21a1909f5f9d6f2c90c300cf1c165f91e531250f545d565e",
+    "rectangle": [
+      8,
+      8,
+      546,
+      782
+    ],
+    "mode": "RGBA",
+    "pixels": [
+      538,
+      774
+    ],
+    "pixelSha256": "752e0268f9a6b3b7737dade98eaab44cddaccee1a57e8ec34af716fcc59c458b",
+    "pngSha256": "ff1bfa6d654d1068d9afcbe9be64606ccee77f24b8cb2c4184c4de4f5c06b1d2"
+  },
+  {
+    "file": "01.png",
+    "source": "image(20261230-074554).png",
+    "sourceSha256": "f1c5c89edf567a1c21a1909f5f9d6f2c90c300cf1c165f91e531250f545d565e",
+    "rectangle": [
+      1090,
+      8,
+      1626,
+      776
+    ],
+    "mode": "RGBA",
+    "pixels": [
+      536,
+      768
+    ],
+    "pixelSha256": "15bed476c45e6d6c3e48ffc21d5326f346f0d9331aed859582f1735913004475",
+    "pngSha256": "8731664767c66c343e6502f10e31a7f7abb17ae1f46a1f4fb69cc531c0b5a67c"
+  },
+  {
+    "file": "02.png",
+    "source": "image(20261230-074554-65101786).png",
+    "sourceSha256": "6e8f49e9430beea61c064bd4132b398e91e2840b55c9a6498d8e1de5070f583f",
+    "rectangle": [
+      2,
+      0,
+      550,
+      762
+    ],
+    "mode": "RGB",
+    "pixels": [
+      548,
+      762
+    ],
+    "pixelSha256": "dca62cf0d0cc20ac10daa4c3b6fcaee5ce07fb47b46062600a2cdccce98c4019",
+    "pngSha256": "80ca4d16f4341ad2d534fc68139ddf523440b2b38d3c28e82b10569ec2674a20"
+  }
+]

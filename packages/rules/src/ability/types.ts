@@ -584,6 +584,7 @@ export interface CardRuntimeState {
   sourceLocationBasicBasePowerMultiplier?: { controllerId: string; attribute: '力量' | '迅捷' | '魔术' | '特殊'; multiplier: 2; round: number };
   removeAfterBattleRound?: number;
   removeAtRoundEnd?: true;
+  garethOverloadStrengthRound?: number;
   temporaryRemovedUntilRoundEnd?: { round: number; returnZone: 'skill' | 'discard' };
   /** F05-TOKEN: card-attached runtime tokens. */
   tokens?: RuntimeTokenInstance[];
@@ -735,6 +736,7 @@ export interface AbilityRuntime {
   pendingPreBattleDefeats?: PendingPreBattleDefeat[];
   effectDefeats?: EffectDefeat[];
   roundStartDefeatObligations?: import('./round-start-player-defeat').RoundStartDefeatObligation[];
+  karnaNextRoundDefeats?: import('./round-start-player-defeat').KarnaNextRoundDefeatObligation[];
   participantEffectDefeats?: ParticipantEffectDefeat[];
   creationDestructionNobleUsers?: string[];
   creationDestructionOutcome?: import('./event-creation-destruction').CreationDestructionOutcome;
@@ -1082,6 +1084,7 @@ export interface AbilityPlayerView {
     name: string; cost?: number; basePower?: number; attributes: string[]; basic: boolean; printedText?: string }; requiredAdditionalPlay?: boolean; playLifecycle?: CardPlayLifecycleState; exhaustedReasonZh?: string; abilityUsageStates?: Array<{ abilityId: string; state: AbilityUsageLifecycleState }>; ownerKnownExposure?: 'none' | 'public_revealed' | 'rule_authorized_peek_notice'; tokens?: ProjectedToken[]; residual?: ProjectedResidualMeta; removedForCounterKey?: string; trainingCover?: { coveredInstanceId: string; experience: number; trainingRewardCount: number; nextRewardAt?: number; trainingSummary: string; preparationAbilityId?: string } }[];
   stagedAttacks?: { playerId: PlayerId; cards: Array<PlayCardAction & { slotKind?: 'ordinary' | 'additional' }> }[];
   abilityStates?: ProjectedAbilityState[];
+  knownServantClassByPlayer?: Record<PlayerId,{className:string;firstKnownRound:number}>;
   exposedIntelByPlayer?: Record<PlayerId, ProjectedExposedCardEntry[]>;
   battlePowerBreakdownsByPlayer?: Record<PlayerId, BattlePowerBreakdownProjection>;
   derivedReferenceCards?: DerivedReferenceCardView[];

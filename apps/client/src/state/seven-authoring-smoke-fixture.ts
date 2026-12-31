@@ -939,6 +939,7 @@ export function projectSevenAuthoringSessionFixture(session: MatchSession, viewe
     ...(projected.pendingReveal ? { pendingReveal: projected.pendingReveal } : {}),
     ...(currentView.lastHandReveal ? { lastHandReveal: currentView.lastHandReveal } : {}),
     ...(currentView.abilityStates ? { abilityStates: currentView.abilityStates } : {}),
+    ...(currentView.knownServantClassByPlayer ? {knownServantClassByPlayer:currentView.knownServantClassByPlayer} : {}),
     ...(exposedIntelByPlayer ? { exposedIntelByPlayer } : {}),
     ...(currentView.playSummary ? { playSummary: currentView.playSummary } : {}),
     ...(currentView.playDiagnostics?.length ? { playDiagnostics: currentView.playDiagnostics } : {}),

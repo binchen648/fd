@@ -481,5 +481,8 @@
       "cardId": "servant.bb.deck.x-mooncancer",
       "count": 2
     }
+  ],
+  "userConfirmedInterpretations": [
+    "2026-12-31 用户明确裁定（B.B.《权限访问》sc-bb-1）：《权限访问》的两条分支（sc-bb-1.move-to-moon 移往月之圣杯 与 sc-bb-1.move-from-moon 从月之圣杯移回）属于同一条『被动/行动阶段』能力，每回合共享 1 次发动上限（只能选择上月之圣杯或从月之圣杯下来其中之一，不能在同一回合先上月杯再下来）。"
   ]
 }

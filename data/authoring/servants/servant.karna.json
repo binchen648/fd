@@ -1,0 +1,451 @@
+{
+  "schemaVersion": "fd-card-authoring-v1",
+  "archiveType": "servant_skill_card_archive",
+  "id": "servant.karna",
+  "name": "迦尔纳",
+  "class": "Lancer",
+  "sourcePolicy": {
+    "priority": [
+      "original_card_image",
+      "chm_association",
+      "final_rules",
+      "ocr_draft"
+    ]
+  },
+  "publicInformation": {
+    "htmPath": "chm-extract/迦尔纳.htm",
+    "overviewImage": "apps/client/public/assets/fd/real/production-servants/servant.karna.png"
+  },
+  "cards": [
+    {
+      "id": "servant.karna.skill.sc-karna-1",
+      "aliases": [
+        "sc_karna_1"
+      ],
+      "legacyId": "sc_karna_1",
+      "name": "梵天呀，诅咒我身",
+      "cardType": "servant_skill",
+      "owner": {
+        "type": "servant",
+        "id": "servant.karna"
+      },
+      "printedText": "【真名解放】\n吾之心，吾之炎-行动阶段：你可以花费至多5点战果，每点战果令你获得1点魔力以及令此牌获得+3威力。",
+      "cardFace": {
+        "typeLabel": "力量/迅捷",
+        "attributes": [
+          "力量",
+          "迅捷"
+        ],
+        "cost": 5,
+        "basePower": 3
+      },
+      "playTiming": {
+        "phase": "action",
+        "window": "controller_play_card_window"
+      },
+      "playRequirements": [
+        {
+          "type": "skill_zone_mana_at_least",
+          "value": 8
+        }
+      ],
+      "abilities": [
+        {
+          "id": "sc-karna-1.true-name-release",
+          "kind": "declaration_reveal",
+          "printedClause": "【真名解放】",
+          "activation": {
+            "trigger": "on_use_declared",
+            "requiresSourceState": "active"
+          },
+          "effects": [
+            {
+              "type": "reveal_information",
+              "subject": "controller.servant",
+              "scope": "servant_package"
+            }
+          ],
+          "execution": {
+            "mode": "automatic"
+          }
+        },
+        {
+          "id": "sc-karna-1.heart-and-flame",
+          "kind": "phase_action",
+          "printedClause": "吾之心，吾之炎-行动阶段：你可以花费至多5点战果，每点战果令你获得1点魔力以及令此牌获得+3威力。",
+          "activation": {
+            "phase": "action",
+            "opens": "controller_action_window",
+            "requiresSourceState": "active"
+          },
+          "conditions": [
+            {
+              "type": "controller_vp_at_least",
+              "value": 1
+            }
+          ],
+          "targets": [
+            {
+              "id": "karna-vp-spend",
+              "type": "choice",
+              "count": {
+                "min": 1,
+                "max": 1
+              }
+            }
+          ],
+          "cost": [],
+          "effects": [
+            {
+              "type": "karna_spend_vp_for_mana_and_power",
+              "target": "karna-vp-spend"
+            }
+          ],
+          "ruleModifiers": [],
+          "creates": [],
+          "lifecycle": {},
+          "responseWindow": {},
+          "limit": {
+            "type": "per_round",
+            "uses": 1,
+            "scope": "this_card"
+          },
+          "visibility": {},
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        }
+      ],
+      "source": {
+        "htmPath": "chm-extract/迦尔纳.htm",
+        "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.karna.skill.sc-karna-1.png",
+        "reviewedAgainstImage": true
+      }
+    },
+    {
+      "id": "servant.karna.skill.sc-karna-2",
+      "aliases": [
+        "sc_karna_2"
+      ],
+      "legacyId": "sc_karna_2",
+      "name": "日轮呀，化作甲胄",
+      "cardType": "servant_skill",
+      "owner": {
+        "type": "servant",
+        "id": "servant.karna"
+      },
+      "printedText": "被动：你无法使用迦尔纳的其他宝具。\n被动/前哨阶段：将此牌移除游戏。\n吾之辉，吾之铠-战斗阶段：你的战斗中每有一名对手，你便需花费1点魔力使用此效果。将与你位于同一战场的对手控制的基础攻击的威力设为0。",
+      "cardFace": {
+        "typeLabel": "宝具",
+        "attributes": [
+          "宝具"
+        ],
+        "cost": 2,
+        "basePower": 6
+      },
+      "playTiming": {
+        "phase": "action",
+        "window": "controller_play_card_window"
+      },
+      "playRequirements": [
+        {
+          "type": "skill_zone_mana_at_least",
+          "value": 8
+        }
+      ],
+      "abilities": [
+        {
+          "id": "sc-karna-2.lock-other-np",
+          "kind": "passive",
+          "printedClause": "被动：你无法使用迦尔纳的其他宝具。",
+          "activation": {
+            "trigger": "while_active"
+          },
+          "conditions": [],
+          "targets": [],
+          "cost": [],
+          "effects": [],
+          "ruleModifiers": [
+            {
+              "id": "karna_forbid_other_np",
+              "type": "play_restriction",
+              "rule": "karna.forbid_other_noble_phantasm",
+              "operation": "forbid",
+              "value": true,
+              "scope": {
+                "controller": "controller"
+              }
+            }
+          ],
+          "creates": [],
+          "lifecycle": {
+            "duration": "while_active"
+          },
+          "responseWindow": {},
+          "limit": {},
+          "visibility": {},
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        },
+        {
+          "id": "sc-karna-2.shed-armor",
+          "kind": "phase_action",
+          "printedClause": "被动/前哨阶段：将此牌移除游戏。",
+          "sourceEligibility": {
+            "kind": "native_skill_or_active"
+          },
+          "activation": {
+            "phase": "advance",
+            "opens": "controller_action_window"
+          },
+          "conditions": [],
+          "targets": [],
+          "cost": [],
+          "effects": [
+            {
+              "type": "move_card",
+              "target": "this_card",
+              "to": {
+                "zone": "removed_from_game"
+              }
+            }
+          ],
+          "ruleModifiers": [],
+          "creates": [],
+          "lifecycle": {},
+          "responseWindow": {},
+          "limit": {},
+          "visibility": {},
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        },
+        {
+          "id": "sc-karna-2.kavacha-kundala",
+          "kind": "phase_action",
+          "printedClause": "吾之辉，吾之铠-战斗阶段：你的战斗中每有一名对手，你便需花费1点魔力使用此效果。将与你位于同一战场的对手控制的基础攻击的威力设为0。",
+          "activation": {
+            "phase": "combat",
+            "opens": "controller_combat_action_window",
+            "requiresSourceState": "active"
+          },
+          "conditions": [
+            {
+              "type": "controller_engaged_in_battle"
+            }
+          ],
+          "targets": [],
+          "cost": [
+            {
+              "type": "pay_mana",
+              "amount": {
+                "formulaRef": "karna.engagedOpponentCount"
+              }
+            }
+          ],
+          "effects": [
+            {
+              "type": "karna_zero_opponent_basic_attacks"
+            }
+          ],
+          "ruleModifiers": [],
+          "creates": [],
+          "lifecycle": {},
+          "responseWindow": {},
+          "limit": {
+            "type": "per_round",
+            "uses": 1,
+            "scope": "this_card"
+          },
+          "visibility": {},
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        }
+      ],
+      "source": {
+        "htmPath": "chm-extract/迦尔纳.htm",
+        "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.karna.skill.sc-karna-2.png",
+        "reviewedAgainstImage": true
+      }
+    },
+    {
+      "id": "servant.karna.skill.sc-karna-3",
+      "aliases": [
+        "sc_karna_3"
+      ],
+      "legacyId": "sc_karna_3",
+      "name": "日轮啊，顺从死亡",
+      "cardType": "servant_skill",
+      "owner": {
+        "type": "servant",
+        "id": "servant.karna"
+      },
+      "printedText": "【真名解放】 <每局游戏限一次>\n战斗阶段：如果你赢得战斗，令所有因此战败的玩家在下一回合开始时【败北】。",
+      "cardFace": {
+        "typeLabel": "迅捷/宝具",
+        "attributes": [
+          "迅捷",
+          "宝具"
+        ],
+        "cost": 10,
+        "basePower": 15
+      },
+      "playTiming": {
+        "phase": "action",
+        "window": "controller_play_card_window"
+      },
+      "playRequirements": [
+        {
+          "type": "skill_zone_mana_at_least",
+          "value": 8
+        }
+      ],
+      "abilities": [
+        {
+          "id": "sc-karna-3.true-name-release",
+          "kind": "declaration_reveal",
+          "printedClause": "【真名解放】 <每局游戏限一次>",
+          "activation": {
+            "trigger": "on_use_declared",
+            "requiresSourceState": "active"
+          },
+          "effects": [
+            {
+              "type": "reveal_information",
+              "subject": "controller.servant",
+              "scope": "servant_package"
+            }
+          ],
+          "limit": {
+            "type": "per_game",
+            "uses": 1,
+            "scope": "this_card"
+          },
+          "execution": {
+            "mode": "automatic"
+          }
+        },
+        {
+          "id": "sc-karna-3.vasavi-shakti",
+          "kind": "phase_action",
+          "printedClause": "战斗阶段：如果你赢得战斗，令所有因此战败的玩家在下一回合开始时【败北】。",
+          "activation": {
+            "phase": "combat",
+            "opens": "controller_combat_action_window",
+            "requiresSourceState": "active"
+          },
+          "conditions": [],
+          "targets": [],
+          "cost": [],
+          "effects": [],
+          "ruleModifiers": [],
+          "creates": [],
+          "lifecycle": {},
+          "responseWindow": {},
+          "limit": {
+            "type": "per_round",
+            "uses": 1,
+            "scope": "this_card"
+          },
+          "visibility": {},
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        },
+        {
+          "id": "sc-karna-3.vasavi-shakti.settle",
+          "kind": "forced_trigger",
+          "printedClause": "战斗阶段：如果你赢得战斗，令所有因此战败的玩家在下一回合开始时【败北】。",
+          "activation": {
+            "trigger": "after_controller_wins_battle",
+            "requiresSourceState": "active"
+          },
+          "conditions": [
+            {
+              "type": "source_phase_ability_used_this_round",
+              "abilityId": "sc-karna-3.vasavi-shakti"
+            },
+            {
+              "type": "controller_won_battle"
+            }
+          ],
+          "targets": [],
+          "cost": [],
+          "effects": [
+            {
+              "type": "karna_arm_losers_next_round_defeat"
+            }
+          ],
+          "ruleModifiers": [],
+          "creates": [],
+          "lifecycle": {},
+          "responseWindow": {},
+          "limit": {},
+          "visibility": {},
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        }
+      ],
+      "source": {
+        "htmPath": "chm-extract/迦尔纳.htm",
+        "imagePath": "apps/client/public/assets/fd/real/production-servants/servant.karna.skill.sc-karna-3.png",
+        "reviewedAgainstImage": true
+      }
+    }
+  ],
+  "deck": [
+    {
+      "cardId": "card.cardb1",
+      "count": 1
+    },
+    {
+      "cardId": "card.cardb3",
+      "count": 1
+    },
+    {
+      "cardId": "card.cardb4",
+      "count": 1
+    },
+    {
+      "cardId": "card.cardq1",
+      "count": 1
+    },
+    {
+      "cardId": "card.cardq2",
+      "count": 2
+    },
+    {
+      "cardId": "card.cardq3",
+      "count": 1
+    },
+    {
+      "cardId": "card.cardq4",
+      "count": 1
+    },
+    {
+      "cardId": "card.carda3",
+      "count": 1
+    },
+    {
+      "cardId": "card.cardluck",
+      "count": 1
+    },
+    {
+      "cardId": "card.cardsurveil",
+      "count": 1
+    },
+    {
+      "cardId": "card.cardpreparation",
+      "count": 1
+    }
+  ]
+}

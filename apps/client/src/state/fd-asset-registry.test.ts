@@ -822,3 +822,69 @@ it('local production fixture projects converted face but preserves original phys
  expect(room.dispatchPlayerAction('p1',{type:'stage_attack_card',cardInstanceId:attack.instanceId,basicAttackConversion:'basic.luck'}).ok).toBe(true);expect(room.dispatchPlayerAction('p1',{type:'stage_attack_card',cardInstanceId:other.instanceId,faceDown:true}).ok).toBe(true);expect(room.dispatchPlayerAction('p1',{type:'confirm_staged_attack'}).ok).toBe(true);
  for(const viewer of ['p1','p2','spectator']){const card=projectSevenAuthoringSessionFixture(room,viewer).cards.find(c=>c.instanceId===attack.instanceId)!;expect(card.definitionId).toBe(attack.definitionId);expect(card.name).toBe('\u5e78\u8fd0');expect(card.imageUrl).toBe(resolveCardImageUrl({definitionId:'basic.luck'}));}
 });
+
+it('renders all five original Kirei faces through real production registration without red-skill or private-name leakage',()=>{
+ const id='master.kirei',base='/assets/fd/real/chm-used/masters/master-kirei/';
+ expect(approvedAuthoringMasterIds).toContain(id);
+ const face=(suffix:string)=>resolveCardImageUrl({definitionId:id+'.'+suffix});
+ const urls=[resolveEntityImageUrl('master',id),face('skill.supervisor'),face('skill.executor'),face('command-spell'),face('skill.ascension')];
+ expect(urls).toEqual(Array.from({length:5},(_,i)=>base+String(i).padStart(2,'0')+'.png'));
+ expect(face('skill.s1')).toBe(urls[0]);expect(face('overview')).toBe(urls[0]);
+ expect(urls.map(url=>createHash('sha256').update(readFileSync(publicAssetFile(url))).digest('hex'))).toEqual([
+  '923d7cc6637fb0c8cee9c9828d6e22ef15dea05f1976ac0f3bf85b335b37a290',
+  'e56035eb85b0959285862ad5f62439040a34726040568bf06ca445c539f94594',
+  'd91c19549ac4a376f063e0987a5c5bfe0c6080967e4c44e5f9c6a7938efa4b9c',
+  '5f2feab62904d105e8922b91282fe6c8e69700ed145b4ceb0888ce9089543d7c',
+  '74c29b7e986052ec9cf75c0722b0e2c79a60fac705f79cc6569c71d2e83b91e0',
+ ]);
+ const room=createMatchSession({seed:17,preserveRosterOrder:true,randomizeInitialSeats:false,humanPlayerIds:humans,
+  startingMasterIds:['master.kirei','master.kayneth','master.shinji','master.kiritsugu','master.maiya','master.gatou','master.irisviel'],
+  startingServantIds:['servant.shakespeare','servant.artoriac','servant.drake','servant.achilles','servant.artoria-alt','servant.ereshkigal','servant.tomoe']});
+ finishOpening(room);
+ const kirei=room.state.players.find(p=>p.id==='p1')!;
+ expect(kirei.masterCardId).toBe(id);
+ for(const suffix of ['skill.s1','skill.supervisor','skill.executor']){
+  const instance=room.state.cards.find(c=>c.ownerPlayerId==='p1'&&c.definitionId===id+'.'+suffix)!;
+  expect(instance.zone).toBe('skill');
+  expect(room.state.abilityRuntime!.pack.cards[instance.definitionId]!.playTiming.mode).toBe('ability_only');
+ }
+ const local=projectSevenAuthoringSessionFixture(room,'p1');
+ expect(local.self.ownAscensionPreview).toMatchObject({imageUrl:urls[4]});
+ expect(Object.keys(local.knownServantClassByPlayer??{})).toHaveLength(6);
+ for(const who of ['p2','spectator']){
+  const view=projectSevenAuthoringSessionFixture(room,who);
+  expect(view.knownServantClassByPlayer).toBeUndefined();
+  expect(view.players.find(p=>p.id==='p1')?.servantName).not.toBe('莎士比亚');
+ }
+});
+
+it('projects revised school-uniform Artoira original prints and a real granted paid X attack to all legitimate viewers',()=>{
+ const id='master.artoira',base='/assets/fd/real/chm-used/masters/master-artoira/';
+ expect(approvedAuthoringMasterIds).toContain(id);
+ const face=(suffix:string)=>resolveCardImageUrl({definitionId:id+'.'+suffix});
+ const urls=[resolveEntityImageUrl('master',id),face('command-spell'),face('skill.ascension')];
+ expect(urls).toEqual(Array.from({length:3},(_,i)=>base+String(i).padStart(2,'0')+'.png'));
+ expect(face('skill.s1')).toBe(urls[0]);expect(face('overview')).toBe(urls[0]);
+ expect(urls.map(u=>createHash('sha256').update(readFileSync(publicAssetFile(u))).digest('hex'))).toEqual([
+  'ff1bfa6d654d1068d9afcbe9be64606ccee77f24b8cb2c4184c4de4f5c06b1d2',
+  '8731664767c66c343e6502f10e31a7f7abb17ae1f46a1f4fb69cc531c0b5a67c',
+  '80ca4d16f4341ad2d534fc68139ddf523440b2b38d3c28e82b10569ec2674a20',
+ ]);
+ const room=createMatchSession({seed:17,preserveRosterOrder:true,randomizeInitialSeats:false,humanPlayerIds:humans,
+  startingMasterIds:['master.artoira','master.kayneth','master.shinji','master.kiritsugu','master.maiya','master.gatou','master.irisviel'],startingServantIds:['servant.shakespeare','servant.artoriac','servant.drake','servant.achilles','servant.artoria-alt','servant.ereshkigal','servant.tomoe']});
+ finishOpening(room);
+ expect(projectSevenAuthoringSessionFixture(room,'p1').self.ownAscensionPreview).toMatchObject({imageUrl:urls[2]});
+ for(const who of ['p1','p2','spectator']){const view=room.projectToClientState(who);expect(view.view.cards.some(c=>c.definitionId===id+'.skill.ascension')).toBe(false);if(who!=='p1')expect(view.ownAscensionPreview?.definitionId).not.toBe(id+'.skill.ascension');}
+ const s=room.state;s.round.activePhase='action';s.round.startingSeat=1;s.round.prioritySeat=1;s.eventPlacements=[];s.currentSituationModifiers=[];delete s.currentSituationCardId;
+ for(const p of s.players){p.locationId=p.id==='p1'?'miyama_town':'shinto';if(p.id==='p1')p.mana=16;}
+ initializeActionTurns(s);
+ const luck=s.cards.find(c=>c.ownerPlayerId==='p1'&&c.generatedBy==='p1-'+id+'.skill.s1'&&c.definitionId==='basic.luck')!;
+ expect(luck).toBeDefined();if(luck.zone==='deck'){luck.zone='hand';luck.visibility={scope:'owner_only',ownerPlayerId:'p1'};}
+ const send=(command:Parameters<typeof room.dispatchPlayerAction>[1])=>{const result=room.dispatchPlayerAction('p1',command);expect(result.ok,JSON.stringify([command,result.rejection])).toBe(true);};
+ send({type:'activate_ability',cardInstanceId:'p1-servant.shakespeare.skill.sc-shakespeare-2',abilityId:'sc-shakespeare-2.role-reversal'});
+ const asc=s.cards.find(c=>c.definitionId===id+'.skill.ascension')!;expect(asc.zone).toBe('skill');
+ send({type:'skip_normal_move'});send({type:'stage_attack_card',cardInstanceId:luck.instanceId});send({type:'stage_attack_card',cardInstanceId:asc.instanceId});
+ const second=room.getPlayerView('p1').legalActions.find(a=>a.type==='stage_attack_card'&&a.faceDown)!;expect(second).toBeDefined();send(second as never);
+ send({type:'confirm_staged_attack'});
+ for(const who of ['p1','p2','spectator']){const card=projectSevenAuthoringSessionFixture(room,who).cards.find(c=>c.instanceId===asc.instanceId)!;expect(card).toMatchObject({definitionId:id+'.skill.ascension',imageUrl:urls[2],power:'X',currentPower:4});}
+},15000);

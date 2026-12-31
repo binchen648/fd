@@ -1,7 +1,8 @@
-import { doHasProcessedEvent } from '../do-incremental-capture';
-import type { AbilityEvent, AuthoringAbility } from './types';
+import { appendProcessedKey, doEventsOfType, doHasProcessedEvent, processedKeysWithPrefix } from '../do-incremental-capture';
+import type { AbilityEvent, AuthoringAbility, SafeEvent } from './types';
 import type { GameState } from '../schema/game';
 import type { CardInstance } from '../schema/card';
+import { isRedSkillCard } from './skill-copy-stance';
 
 export const SAKURA_MASTER = 'master.sakura';
 export const SAKURA_BLACK_MUD = SAKURA_MASTER+'.skill.s3';
@@ -77,4 +78,77 @@ export function sakuraCorrosionCandidates(s:GameState,owner:string,sourceId:stri
     r.cardState[sourceId]?.faceDown===true||!sakuraAscensionUnlockRoundAllowed(SAKURA_MASTER,r.cardState[sourceId]?.playedRound??0)||
     !s.cards.some(c=>c.instanceId===host.generatedBy&&c.ownerPlayerId===owner&&c.definitionId==='servant.shakespeare.skill.sc-shakespeare-2'))return [];
   return s.cards.filter(c=>c.ownerPlayerId===victim&&c.zone!=='removed_from_game'&&r.pack.cards[c.definitionId]?.cardType==='servant_skill');
+}
+
+/** Private ownership evidence for an actual committed corrosion selection. Older count-only
+ * saves remain valid without this optional proof, but cannot establish an unknown former owner. */
+const CORROSION_TRANSFER='sakura_corrosion_card_inherited';
+const CORROSION_TRANSFER_KEY='sakura-corrosion-transfer:';
+function transferKey(e:SafeEvent):string {
+  return CORROSION_TRANSFER_KEY+JSON.stringify([e.playerId,e.sourceCardId,e.roundNumber,e.triggerEventId,e.cardInstanceId,e.fromZone,e.toZone,e.details?.previousOwner,e.details?.definitionId]);
+}
+export function recordSakuraCorrosionTransfer(s:GameState,source:CardInstance,card:CardInstance,previousOwner:string,fromZone:string,eventId:string):void {
+  const r=s.abilityRuntime!,owner=source.ownerPlayerId;
+  const e:SafeEvent={type:CORROSION_TRANSFER,playerId:owner,visibility:owner,sourceCardId:source.instanceId,
+    abilityId:SAKURA_CORROSION_ABILITY,roundNumber:s.round.roundNumber,triggerEventId:eventId,cardInstanceId:card.instanceId,
+    fromZone,toZone:'skill',details:{previousOwner,definitionId:card.definitionId}};
+  r.events.push(e);appendProcessedKey(r.processedEvents,transferKey(e));
+}
+function exactTransferKeys(row:object,keys:string[]):boolean {
+  return Object.keys(row).length===keys.length&&keys.every(k=>Object.prototype.hasOwnProperty.call(row,k));
+}
+function authenticatedCorrosionTransfers(s:GameState):SafeEvent[]|undefined {
+  const r=s.abilityRuntime;if(!r)return;
+  const rows=doEventsOfType(r.events,CORROSION_TRANSFER).filter(e=>e.type===CORROSION_TRANSFER),keys=processedKeysWithPrefix(r.processedEvents,CORROSION_TRANSFER_KEY);
+  if(rows.length!==keys.length||new Set(keys).size!==keys.length||new Set(rows.map(transferKey)).size!==rows.length||rows.some(e=>!keys.includes(transferKey(e))))return;
+  const groups=new Map<string,SafeEvent[]>(),chains=new Map<string,SafeEvent[]>();
+  for(const e of rows){
+    const owner=e.playerId,prior=e.details?.previousOwner,id=e.cardInstanceId,round=e.roundNumber;
+    const card=s.cards.find(c=>c.instanceId===id),host=s.cards.find(c=>c.instanceId===e.sourceCardId);
+    const def=card?r.pack.cards[card.definitionId]:undefined;
+    const role=s.players.find(p=>p.id===owner),victim=s.players.find(p=>p.id===prior);
+    const grants=doEventsOfType(r.events,'card_created').filter(g=>g.type==='card_created'&&g.cardInstanceId===e.sourceCardId);
+    const grant=grants[0];
+    if(!exactTransferKeys(e,['type','playerId','visibility','sourceCardId','abilityId','roundNumber','triggerEventId','cardInstanceId','fromZone','toZone','details'])||
+      !e.details||!exactTransferKeys(e.details,['previousOwner','definitionId'])||!owner||!prior||owner===prior||e.visibility!==owner||
+      role?.masterCardId!==SAKURA_MASTER||victim?.status!=='eliminated'||e.abilityId!==SAKURA_CORROSION_ABILITY||
+      !Number.isSafeInteger(round)||round!<1||round!>s.round.roundNumber||e.triggerEventId!=='any-player-eliminated:'+round+':'+prior||
+      !doHasProcessedEvent(r.processedEvents,e.triggerEventId)||!host||host.instanceId!=='master-ascension:'+owner+':'+SAKURA_CORROSION||
+      host.definitionId!==SAKURA_CORROSION||host.ownerPlayerId!==owner||host.controllerPlayerId!==owner||
+      !host.generatedBy||!s.cards.some(c=>c.instanceId===host.generatedBy&&c.definitionId==='servant.shakespeare.skill.sc-shakespeare-2')||
+      grants.length!==1||grant!.playerId!==owner||grant!.sourceCardId!==host.generatedBy||grant!.abilityId!=='sc-shakespeare-2.role-reversal'||
+      grant!.toZone!=='skill'||grant!.movedCount!==1||r.events.indexOf(grant!)>=r.events.indexOf(e)||
+      r.abilityUsage[sakuraCorrosionUseKey(host.instanceId)]!==round||!card||card.definitionId!==e.details.definitionId||
+      !isRedSkillCard(def)||!('ownerId' in def)||typeof def.ownerId!=='string'||r.pack.characters?.[def.ownerId]?.kind!=='servant'||!['skill','attack_area','field','hand','deck','discard','looked_cards'].includes(e.fromZone??'')||e.toZone!=='skill')return;
+    const group=groups.get(host.instanceId)??[];group.push(e);groups.set(host.instanceId,group);
+    const chain=chains.get(card.instanceId)??[];chain.push(e);chains.set(card.instanceId,chain);
+  }
+  for(const [host,group] of groups){
+    const first=group[0]!,summaries=doEventsOfType(r.events,'sakura_corrosion_committed').filter(e=>e.type==='sakura_corrosion_committed'&&e.sourceCardId===host);
+    const summary=summaries[0];
+    if(summaries.length!==1||summary!.abilityId!==SAKURA_CORROSION_ABILITY||summary!.playerId!==first.playerId||summary!.movedCount!==group.length||
+      new Set(group.map(e=>e.cardInstanceId)).size!==group.length||group.some(e=>e.playerId!==first.playerId||e.roundNumber!==first.roundNumber||
+        e.triggerEventId!==first.triggerEventId||r.events.indexOf(e)>=r.events.indexOf(summary!)))return;
+  }
+  for(const [id,chain] of chains){
+    for(let i=1;i<chain.length;i++)if(chain[i]!.details?.previousOwner!==chain[i-1]!.playerId||chain[i]!.roundNumber!<chain[i-1]!.roundNumber!)return;
+    if(s.cards.find(c=>c.instanceId===id)?.ownerPlayerId!==chain[chain.length-1]!.playerId)return;
+  }
+  return rows;
+}
+export function validSakuraCorrosionTransfersForRestore(s:GameState):boolean {
+  return authenticatedCorrosionTransfers(s)!==undefined;
+}
+/** Historical source identity only; never a current eligibility or use gate. */
+export function hasHistoricalSakuraOwnershipTransfer(s:GameState,card:CardInstance,previousOwner:string,afterIndex:number):boolean {
+  const r=s.abilityRuntime;if(!r||card.ownerPlayerId===previousOwner)return false;
+  const rows=authenticatedCorrosionTransfers(s);if(!rows)return false;
+  const chain=rows.filter(e=>e.cardInstanceId===card.instanceId&&r.events.indexOf(e)>afterIndex);
+  return chain.length>0&&chain[0]!.details?.previousOwner===previousOwner&&chain[chain.length-1]!.playerId===card.ownerPlayerId;
+}
+/** The exact historically inherited entity must have arrived before the actual use. */
+export function hasSakuraOwnershipAtIndex(s:GameState,card:CardInstance,birthOwner:string,actor:string,beforeIndex:number):boolean {
+  const r=s.abilityRuntime,rows=authenticatedCorrosionTransfers(s);if(!r||!rows)return false;
+  const chain=rows.filter(e=>e.cardInstanceId===card.instanceId&&r.events.indexOf(e)<beforeIndex);
+  return chain.length>0&&chain[0]!.details?.previousOwner===birthOwner&&chain[chain.length-1]!.playerId===actor;
 }

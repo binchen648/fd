@@ -1,3 +1,4 @@
+import {SettlementScene} from '../SettlementScene';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {createPortal} from 'react-dom';
 import type { MatchClientState } from '@fd/rules/match-session';
@@ -118,7 +119,11 @@ export function JournalTicker({match,rows,recentEffects=[],turn,players,location
   useEffect(()=>{
     if(!head)return;
     if(speed<=0){skip();return}
-    const timer=window.setTimeout(()=>setQueue(q=>q[0]===head?q.slice(1):q),head.ms/speed);
+    // Catch up to a live battle without skipping accounts or shortening verdicts.
+    const busy=inline && queue.length>5 && (head.kind==='action'||head.kind==='deploy');
+    const resources=head.flows?.length||head.effects.some(e=>e.event?.kind==='resource_delta');
+    const duration=busy && !split && !resources ? 340 : head.ms;
+    const timer=window.setTimeout(()=>setQueue(q=>q[0]===head?q.slice(1):q),duration/speed);
     return ()=>window.clearTimeout(timer);
   },[headId,speed]);
   useEffect(()=>{
@@ -139,9 +144,9 @@ export function JournalTicker({match,rows,recentEffects=[],turn,players,location
       className="fd-beat" aria-label="结算演出">
       <div key={head.id} className="fd-beat-content" aria-hidden="true">
         {head.art&&<img src={head.art} alt=""/>}
-        <div>{head.title&&<strong>{head.title}</strong>}{narration&&<div>{narration}</div>}</div>
+        <div>{head.title&&<strong>{head.title}</strong>}{narration&&<div className={inline&&head.comparisons?.length&&!reduceMotion?'fd-comparison-copy':undefined}>{narration}</div>}</div>
       </div>
       <button type="button" onClick={skip} aria-label="跳过结算演出">跳过{queue.length>1?' · '+queue.length:''}</button>
     </aside>;
-  return <>{statusTarget ? createPortal(status,statusTarget) : status}{inline || !cue ? cue : createPortal(cue,document.body)}</>;
+  return <>{inline&&head&&players&&speed>0&&!reduceMotion&&!placing&&<SettlementScene key={head.id} beat={head} players={players} speed={split?speed*head.ms/(head.ms-600):speed}/>}{statusTarget ? createPortal(status,statusTarget) : status}{inline || !cue ? cue : createPortal(cue,document.body)}</>;
 }

@@ -76,7 +76,8 @@ export function commitVictoryPoints(
   let resolvedAfter=after;
   const rawDelta=after-player.vp;
   if (rawDelta>0 && semantic!=='cost' && semantic!=='refund' && semantic!=='correction' && gainPolicy!=='bypass') {
-    const effectiveDelta=isLocationResourceGainForbidden(state,playerId,'vp')
+    const lionKingNoVp = state.abilityRuntime?.structuredPlayerFlagsByPlayer?.[playerId]?.lionking_no_vp_round === state.round.roundNumber;
+    const effectiveDelta=(isLocationResourceGainForbidden(state,playerId,'vp') || lionKingNoVp)
       ? 0
       : (gainPolicy==='battle_adjusted' ? rawDelta : akihaVictoryPointGain(state,playerId,rawDelta));
     resolvedAfter=player.vp+effectiveDelta;

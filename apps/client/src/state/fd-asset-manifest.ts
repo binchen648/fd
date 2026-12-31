@@ -3,7 +3,9 @@ export const fdRealAssetManifest = {
     "master.leonardo": "/assets/fd/real/chm-used/masters/master-leonardo/00.png",
     "master.shiki-ryougi": "/assets/fd/real/chm-used/masters/master-shiki-ryougi/00.png",
     "master.roche": "/assets/fd/real/chm-used/masters/master-roche/00.png",
+    "master.kirei": "/assets/fd/real/chm-used/masters/master-kirei/00.png",
     "master.jinako": "/assets/fd/real/chm-used/masters/master-jinako/00.png",
+    "master.artoira": "/assets/fd/real/chm-used/masters/master-artoira/00.png",
     "master.tokiomi": "/assets/fd/real/chm-used/masters/master-tokiomi/00.png",
     "master.ryuunosuke": "/assets/fd/real/chm-used/masters/master-ryuunosuke/00.png",
     "master.u-olga-marie": "/assets/fd/real/alien-god/u-olga-marie.png",
@@ -290,7 +292,17 @@ export const fdRealAssetManifest = {
     "master.shiki-ryougi.skill.s3": "/assets/fd/real/chm-used/masters/master-shiki-ryougi/02.png",
     "master.shiki-ryougi.command-spell": "/assets/fd/real/chm-used/masters/master-shiki-ryougi/03.png",
     "master.shiki-ryougi.skill.ascension": "/assets/fd/real/chm-used/masters/master-shiki-ryougi/04.png",
+    "master.kirei.overview": "/assets/fd/real/chm-used/masters/master-kirei/00.png",
+    "master.kirei.skill.s1": "/assets/fd/real/chm-used/masters/master-kirei/00.png",
+    "master.kirei.skill.supervisor": "/assets/fd/real/chm-used/masters/master-kirei/01.png",
+    "master.kirei.skill.executor": "/assets/fd/real/chm-used/masters/master-kirei/02.png",
+    "master.kirei.command-spell": "/assets/fd/real/chm-used/masters/master-kirei/03.png",
+    "master.kirei.skill.ascension": "/assets/fd/real/chm-used/masters/master-kirei/04.png",
     "master.jinako.overview": "/assets/fd/real/chm-used/masters/master-jinako/00.png",
+    "master.artoira.overview": "/assets/fd/real/chm-used/masters/master-artoira/00.png",
+    "master.artoira.skill.s1": "/assets/fd/real/chm-used/masters/master-artoira/00.png",
+    "master.artoira.command-spell": "/assets/fd/real/chm-used/masters/master-artoira/01.png",
+    "master.artoira.skill.ascension": "/assets/fd/real/chm-used/masters/master-artoira/02.png",
     "master.jinako.skill.s1": "/assets/fd/real/chm-used/masters/master-jinako/00.png",
     "master.jinako.skill.s2": "/assets/fd/real/chm-used/masters/master-jinako/01.png",
     "master.jinako.command-spell": "/assets/fd/real/chm-used/masters/master-jinako/02.png",
@@ -429,6 +441,11 @@ export const fdRealAssetManifest = {
     "event.waxing_moon_ritual.keian_ceremony": "/assets/fd/real/chm-used/events/waxing-moon-ritual/keian-ceremony.png"
   },
   "sources": {
+    "master.artoira": {
+      "htmPath": "owner-supplied-20261230-revised-collages",
+      "copied": ["/assets/fd/real/chm-used/masters/master-artoira/00.png", "/assets/fd/real/chm-used/masters/master-artoira/01.png", "/assets/fd/real/chm-used/masters/master-artoira/02.png"],
+      "missing": []
+    },
     "master.roche": {
   "htmPath": "chm-extract/罗榭·弗雷因.htm",
   "copied": [

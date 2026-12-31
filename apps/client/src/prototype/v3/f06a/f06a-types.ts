@@ -137,6 +137,8 @@ export interface F06ATraceableLogEntry {
   presentationOnly?: boolean;
   settledNodes?: readonly string[];
   award?: number;
+  abilityChanges?: {player:string;resource:'mana'|'vp';amount:number;label:string}[];
+  resourceChange?: {resource:'mana'|'vp'; before:number; after:number; label:string; scoreId?:string};
   category?: JournalCategory;
   targets?: readonly {id:string;label:string}[];
   locations?: readonly {id:string;label:string}[];

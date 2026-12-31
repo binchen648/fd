@@ -1,3 +1,6 @@
+import { qualifiesAsBattleAttack } from '../ability/battle-attack-eligibility';
+import { hasAshwatthamaAngerDouble } from '../ability/ashwatthama-abilities';
+import {artoiraRevisedClimaxSource} from '../ability/interpreter';
 import { tokiomiBurnPower } from '../ability/interpreter';
 import { TOKIOMI_BURN_KEY } from '../ability/tokiomi-burn-contracts';
 import { situationBenefitsSuppressed } from '../ability/situation-benefit-suppression';
@@ -23,7 +26,7 @@ import { roundSkillProfileSuppressed } from '../ability/round-skill-profile-capa
 import { danHonorSuppresses } from '../ability/movement-competition-suppression';
 import {groupedBattlefieldMembers,groupLocation,groupedAt} from '../ability/moon-merge';
 import {moonEventEffectLocation} from '../ability/moon-event-locality';
-import { ALTERA_TEAR, alteraProtectsAttack, civilizationRuin, isAlteraTearCard } from '../ability/altera-tear';
+import { alteraProtectsAttack, civilizationRuin } from '../ability/altera-tear';
 import { BATTLE_LOSS_WAIVER_TRIGGER, BATTLE_LOSS_WAIVER_RECEIPT, battleLossWaiverEventId, isBattleLossWaiverAbility } from '../ability/battle-loss-waiver';
 import { effectiveEventPlacementVp } from '../ability/event-challenge';
 import { collectBattleEventRewardFacts } from '../ability/event-printed-reward';
@@ -202,7 +205,25 @@ function getSituationBreakdowns(
       locations.includes(participant.physicalTerrainField ?? (total ? locationId : battlefieldId));
   });
   const rules = mapCombatModifierRulesByColorToken(rawRules, state.currentSituationColorToken);
-  return getRuleBreakdowns("situation", rules, participant, shielded);
+  const cityLocations: readonly string[] = ['miyama_town', 'shinto'];
+  const rawExtraRules = state.extraSituationModifiers?.filter(rule => {
+    const total = rule.condition === 'has_repeated_attribute' && rule.targetTag === 'same_attribute';
+    if (total && !includeTotalModifiers) return false;
+    const loc = participant.physicalTerrainField ?? (total ? locationId : battlefieldId);
+    return !loc || cityLocations.includes(loc);
+  });
+  const extraRulesBySource = new Map<string, CombatModifierRule[]>();
+  for (const rule of rawExtraRules ?? []) {
+    const list = extraRulesBySource.get(rule.sourceId) ?? [];
+    list.push(rule);
+    extraRulesBySource.set(rule.sourceId, list);
+  }
+  const extraRules: CombatModifierRule[] = [];
+  for (const [sourceId, group] of extraRulesBySource) {
+    extraRules.push(...(mapCombatModifierRulesByColorToken(group, state.extraSituationColorTokens?.[sourceId]) ?? []));
+  }
+  const combined = [...(rules ?? []), ...extraRules];
+  return getRuleBreakdowns("situation", combined, participant, shielded);
 }
 
 function getEventBreakdowns(
@@ -617,7 +638,11 @@ function environmentPowerBreakdowns(state: GameState, battlefieldId: CombatResol
   const tagged = protectedIds.length ? new Set([...(shielded ?? []), ...protectedIds]) : shielded;
   const environmental = reverseSituationAndEventIfNeeded(state,battlefieldId,participant,
     getSituationBreakdowns(state,participant,tagged,battlefieldId,includeTotalModifiers).concat(getEventBreakdowns(state,battlefieldId,participant,tagged,includeTotalModifiers,oceanRankFacts)));
-  const items = situationBenefitsSuppressed(state,participant.playerId) ? environmental.filter(row=>row.source!=='situation'||row.value<=0) : environmental;
+  const suppressed = situationBenefitsSuppressed(state,participant.playerId) ? environmental.filter(row=>row.source!=='situation'||row.value<=0) : environmental;
+  // Owner ruling A1 (2026-12-30): Ashwatthama S1 Anger Incarnate doubles positive situation boosts AFTER reversal & suppression.
+  const items = hasAshwatthamaAngerDouble(state, participant.playerId)
+    ? suppressed.map(row => (row.source === 'situation' && row.value > 0 ? { ...row, value: row.value * 2 } : row))
+    : suppressed;
   if (!tagged) return items;
   return items.filter(({value,attackInstanceId}) => !attackInstanceId ||
     !(value > 0 && shielded?.has(attackInstanceId) || value < 0 && protectedIds.includes(attackInstanceId)))
@@ -706,6 +731,9 @@ export function getTotalPowerBreakdowns(
       });
     }
   }
+  const artoira=artoiraRevisedClimaxSource(state,participant.playerId);
+  if(artoira)out.push({source:'skill',label:`${artoira.instanceId}.total_power`,value:4,
+    payload:{kind:'modifier',sourceType:'skill',sourceId:`${artoira.instanceId}.total_power`,targetTag:'total_power'}});
   const burn=tokiomiBurnPower(state,participant.playerId);
   if(burn)out.push({source:'skill',label:'燃烧',value:burn,payload:{kind:'modifier',sourceType:'skill',sourceId:TOKIOMI_BURN_KEY,targetTag:'total_power'}});
   let currentPower = out.reduce((total, modifier) => total + modifier.value, powerBeforeTotalModifiers);
@@ -823,11 +851,8 @@ export function deriveBattleParticipantsFromState(
       const authoredAttackCards: NonNullable<CombatParticipantInput['attackCards']> = [];
       let cardFloorAdjustments: number[] | undefined;
       const authoredPower = authoredAttacks.reduce((sum, card) => {
-        const orbital = card.definitionId===ALTERA_TEAR && isAlteraTearCard(state.abilityRuntime!.pack.cards[card.definitionId]) &&
-          state.abilityRuntime!.events.some(e=>e.type==='altera_orbital_strike_entered' && e.cardInstanceId===card.instanceId &&
-            e.details?.round===String(state.round.roundNumber) && e.details?.locationId===battlefieldId);
         if (state.abilityRuntime!.cardState[card.instanceId]?.faceDown ||
-            (!orbital && classifyCardPlay(effectiveCardDefinition(state, card.instanceId)).playKind !== 'attack')) return sum + calculateCardPower(state,card.instanceId).value;
+            !qualifiesAsBattleAttack(state,card,battlefieldId,classifyCardPlay(effectiveCardDefinition(state, card.instanceId)).playKind==='attack')) return sum + calculateCardPower(state,card.instanceId).value;
         const tags = getEffectiveCardAttributes(state,card.instanceId,battlefieldId);
         const context=cardBattleEnvironment(state,battlefieldId,player.id,card.instanceId,tags);
         // Environment is itemized separately at the aggregate layer; include it only once.
@@ -1127,7 +1152,13 @@ function buildBattleResultFromRanked(
   const situation = domestic ? situationById.get(state.currentSituationCardId ?? '') : undefined;
   if(domestic && !situation) throw new Error('Taiga workshop requires a current known situation');
   // C.C.C. shares one participant roster and score settlement, combining both printed pools.
-  const competitionVpPool = ranked.length>1 ? (domestic ? situation!.mana : printedCompetitionVp) : 0;
+  const garethWolfReductionMap = (state as GameState & { modeState?: { garethWolfContestVpReductionByBattlefield?: Record<string, { round: number; amount: number }> } }).modeState?.garethWolfContestVpReductionByBattlefield;
+  const garethWolfReduction = groupedBattlefieldMembers(state, battlefieldId).reduce((sum, field) => {
+    const entry = garethWolfReductionMap?.[field];
+    return sum + (entry && entry.round === state.round.roundNumber && Number.isSafeInteger(entry.amount) && entry.amount > 0 ? entry.amount : 0);
+  }, 0);
+  const rawCompetitionVpPool = ranked.length>1 ? (domestic ? situation!.mana : printedCompetitionVp) : 0;
+  const competitionVpPool = Math.max(0, rawCompetitionVpPool - garethWolfReduction);
   const hasLocationReward = location?.rewardHooks.includes("location_rewards") === true &&
     typeof location.vpRewardRules?.location === "number";
   const locationVpPool = hasLocationReward ? location!.vpRewardRules!.location! : 0;
