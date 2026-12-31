@@ -5,7 +5,7 @@ import {historicalGrantedMasterSource,liveGrantedMasterSource} from './native-ma
 import { appendProcessedKey, doEventsOfType, doEventsOfTypesInOrder, doHasProcessedEvent, processedKeysWithPrefix } from '../do-incremental-capture';
 import {isInnateMasterAbilityDefinition} from './native-master-contracts';
 import {isFaceUpActualAttackPlayFact} from './attack-entry-facts';
-import type { AuthoringAbility, ExecutableCardDefinition, RuleNode, SafeEvent, ShishigouColdStorageLifecycle } from './types';
+import type { AuthoringAbility, ExecutableCardDefinition, PendingDecision, RuleNode, SafeEvent, ShishigouColdStorageLifecycle } from './types';
 import { sameColorTokenAttribute } from './color-token';
 import { isAcceptedConditionalRevealedAttributeMarkerAbility } from './revealed-card-mechanics';
 
@@ -110,11 +110,16 @@ export function recordColdStorage(s:GameState,sourceId:string,actor:string,physi
   r.events.push({type:COLD_PUBLIC,playerId:actor,sourceCardId:sourceId,roundNumber:s.round.roundNumber,abilityId:COLD_STORE,movedCount:1});
   return true;
 }
-export function validColdStorageForRestore(s:GameState):boolean {
+export function validColdStorageForRestore(s:GameState,verifiedEntryContinuation?:(d:PendingDecision)=>boolean):boolean {
   const r=s.abilityRuntime;if(!r)return true;
   const events=rows(s),keys=processedKeysWithPrefix(r.processedEvents,PROOF);
   if(events.length!==keys.length||new Set(keys).size!==keys.length||new Set(events.map(key)).size!==events.length||new Set(events.map(e=>e.cardInstanceId)).size!==events.length)return false;
-  if(!validColdRevealHistory(s)||!validAscensionHistory(s))return false;
+  // An entry payment may suspend an established strength spell. Only an
+  // interpreter-verified replay of the shared continuation can expose its
+  // prior decision to this history gate; an unverified nested DTO is not authority.
+  const live=r.pendingDecision, prior=live?.sharedAttackPayment?.previousDecision;
+  const pending=live&&prior?.target.id===COLD_DESTINATION&&verifiedEntryContinuation?.(live)?prior:live;
+  if(!validColdRevealHistory(s,pending)||!validAscensionHistory(s,pending))return false;
   const physicalRows=Object.entries(r.cardState).filter(([,cs])=>cs.shishigouColdStorage!==undefined);
   if(physicalRows.length!==events.length||physicalRows.some(([id,cs])=>!isColdStorageLifecycle(cs.shishigouColdStorage)||!events.some(e=>e.cardInstanceId===id)))return false;
   const publicEvents=doEventsOfType(r.events,COLD_PUBLIC).filter(e=>e.type===COLD_PUBLIC);
@@ -246,7 +251,7 @@ function validFrozenColdAttributes(s:GameState,e:SafeEvent):boolean {
   if(def.cardType==='basic_attack'&&!def.abilities.some(isAcceptedConditionalRevealedAttributeMarkerAbility)&&JSON.stringify(l.revealedAttributes)!==JSON.stringify(l.revealedPrintedAttributes))return false;
   return true;
 }
-function validColdRevealHistory(s:GameState):boolean {
+function validColdRevealHistory(s:GameState,pending:PendingDecision|undefined):boolean {
   const r=s.abilityRuntime;if(!r)return true;
   const revealed=doEventsOfType(r.events,COLD_REVEALED).filter(e=>e.type===COLD_REVEALED),casts=doEventsOfType(r.events,COLD_CAST).filter(e=>e.type===COLD_CAST);
   const revealedKeys=processedKeysWithPrefix(r.processedEvents,REVEAL_PROOF),castKeys=processedKeysWithPrefix(r.processedEvents,CAST_PROOF);
@@ -304,7 +309,7 @@ function validColdRevealHistory(s:GameState):boolean {
   return storedRows.every(([id,cs])=>{
     const l=cs.shishigouColdStorage!;
     if(l.status!=='revealed')return true;
-    const d=r.pendingDecision;return !!d&&d.context.abilityId===COLD_REVEAL&&d.controllerId===l.controllerId&&d.context.sourceCardId===l.sourceCardId&&l.revealedRound===s.round.roundNumber&&d.context.selections.coldStorageRevealedId?.[0]===id&&typeof d.target.id==='string'&&[COLD_ATTRIBUTE,COLD_DESTINATION,COLD_POWER_TARGET].includes(d.target.id);
+    const d=pending;return !!d&&d.context.abilityId===COLD_REVEAL&&d.controllerId===l.controllerId&&d.context.sourceCardId===l.sourceCardId&&l.revealedRound===s.round.roundNumber&&d.context.selections.coldStorageRevealedId?.[0]===id&&typeof d.target.id==='string'&&[COLD_ATTRIBUTE,COLD_DESTINATION,COLD_POWER_TARGET].includes(d.target.id);
   });
 }
 export function shishigouSpecialApplied(s:GameState,id:string):boolean {
@@ -373,7 +378,7 @@ export function commitAscSpell(s:GameState,sourceId:string,actor:string,key:stri
   r.events.push(e);const {agilityProof:privateProof,...publicDetails}=e.details!;
   r.events.push({type:ASC_PUBLIC,playerId:actor,sourceCardId:sourceId,abilityId:ASC_CAST,roundNumber:s.round.roundNumber,details:publicDetails});return true;
 }
-function validAscensionHistory(s:GameState):boolean {
+function validAscensionHistory(s:GameState,pending:PendingDecision|undefined):boolean {
   const r=s.abilityRuntime;if(!r)return true;
   const starts=ascStarts(s),finishes=ascFinishes(s),keys=starts.map(e=>e.details?.paymentKey),done=finishes.map(e=>e.details?.paymentKey);
   if(new Set(keys).size!==keys.length||new Set(done).size!==done.length||!starts.every(e=>meaningfulAscStart(s,e)))return false;
@@ -395,7 +400,7 @@ function validAscensionHistory(s:GameState):boolean {
   const ordered=doEventsOfTypesInOrder(r.events,[ASC_START,ASC_FINISH]),open=new Set<string>();
   for(const e of ordered){const key=e.details?.paymentKey;if(!key)return false;if(e.type===ASC_START){if(open.has(key))return false;open.add(key);}else if(!open.delete(key))return false;}
   if(open.size>1)return false;
-  if(open.size){const d=r.pendingDecision,key=[...open][0],start=starts.find(e=>e.details?.paymentKey===key);if(!d||d.context.abilityId!==ASC_CAST||d.context.sourceCardId!==start?.sourceCardId||d.controllerId!==start?.playerId||start.roundNumber!==s.round.roundNumber||d.context.selections.coldStorageRevealedId?.[0]!==key||![COLD_ATTRIBUTE,COLD_DESTINATION,COLD_POWER_TARGET].includes(String(d.target.id)))return false;}
+  if(open.size){const d=pending,key=[...open][0],start=starts.find(e=>e.details?.paymentKey===key);if(!d||d.context.abilityId!==ASC_CAST||d.context.sourceCardId!==start?.sourceCardId||d.controllerId!==start?.playerId||start.roundNumber!==s.round.roundNumber||d.context.selections.coldStorageRevealedId?.[0]!==key||![COLD_ATTRIBUTE,COLD_DESTINATION,COLD_POWER_TARGET].includes(String(d.target.id)))return false;}
   const mode=(s as {modeState?:{terrainBonuses?:Record<string,unknown>[];terrainMultipliers?:Record<string,unknown>[]}}).modeState;
   const actual=(rows:Record<string,unknown>[]|undefined)=>Array.isArray(rows)?rows.filter(e=>e.abilityId===ASC_CAST):[];
   const expected=(kind:string)=>finishes.filter(e=>e.details?.spell===kind&&e.roundNumber===s.round.roundNumber&&e.details.outcome!=='skipped');

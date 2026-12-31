@@ -32,6 +32,15 @@ function takeBasic(m:Session,attr:string){
  expect(c).toBeDefined();if(c!.zone==='deck'){c!.zone='hand';c!.visibility={scope:'owner_only',ownerPlayerId:'p1'};}return c!;
 }
 const choose=(m:Session,ids:string[])=>dispatch(m,'p1',{type:'choose_target',decisionId:m.state.abilityRuntime!.pendingDecision!.id,selectedIds:ids});
+function assertColdCandidateParity(m:Session){
+ const d=m.state.abilityRuntime!.pendingDecision!;
+ expect(d).toBeDefined();
+ const own=m.getPlayerView('p1');
+ expect(own.legalActions.find(a=>a.type==='choose_target'&&a.decisionId===d.id)).toMatchObject({candidates:d.candidates,min:d.min,max:d.max});
+ expect(own.pendingDecision).toMatchObject({id:d.id,candidates:d.candidates,min:d.min,max:d.max});
+ for(const viewer of ['p2','spectator'])expect(m.getPlayerView(viewer).pendingDecision).toBeUndefined();
+ return d;
+}
 function store(m:Session,id:string){
  const s=m.state;
  dispatch(m,'p1',{type:'skip_normal_move'});dispatch(m,'p1',{type:'stage_attack_card',cardInstanceId:id,faceDown:true});
@@ -39,7 +48,7 @@ function store(m:Session,id:string){
  expect(supplement).toBeDefined();dispatch(m,'p1',supplement! as never);dispatch(m,'p1',{type:'confirm_staged_attack'});
  advanceAbilityPhase(s,'battle',1);s.round.prioritySeat=s.players[0]!.seat;
  dispatch(m,'p1',{type:'activate_ability',cardInstanceId:sourceId,abilityId:COLD_STORE});
- const d=s.abilityRuntime!.pendingDecision!,i=d.context.selections.coldStorageBoundIds!.indexOf(id);expect(i).toBeGreaterThanOrEqual(0);choose(m,[d.candidates[i]!]);
+ const d=assertColdCandidateParity(m),i=d.context.selections.coldStorageBoundIds!.indexOf(id);expect(i).toBeGreaterThanOrEqual(0);choose(m,[d.candidates[i]!]);
 }
 function nextRound(m:Session){
  const native=m as unknown as {resolveBattlePhase():void;finalizeStandardRoundEnd():void;startNextRound():boolean};
@@ -47,7 +56,7 @@ function nextRound(m:Session){
 }
 function reveal(m:Session,id:string){
  dispatch(m,'p1',{type:'activate_ability',cardInstanceId:sourceId,abilityId:COLD_REVEAL});
- const d=m.state.abilityRuntime!.pendingDecision!,i=d.context.selections.coldStorageBoundIds!.indexOf(id);expect(d.target.id).toBe(COLD_REVEAL_SLOT);expect(i).toBeGreaterThanOrEqual(0);
+ const d=assertColdCandidateParity(m),i=d.context.selections.coldStorageBoundIds!.indexOf(id);expect(d.target.id).toBe(COLD_REVEAL_SLOT);expect(i).toBeGreaterThanOrEqual(0);
  expect(JSON.stringify(m.getPlayerView('p1').pendingDecision)).not.toContain(id);expect(isCanonicalGenericPendingDecisionForRestore(m.state,d)).toBe(true);
  choose(m,[d.candidates[i]!]);
 }
@@ -71,7 +80,7 @@ it('native cold special: actual paired hidden play, blind removal, signed public
  const before=calculateCardPower(m.state,target.instanceId,0).value;
  expect(isDeferredAbilityRuntimeProvenanceValidForRestore(m.state)).toBe(true);m=restoreMatchSession(m.serializeSession(),auth);
  reveal(m,secret.instanceId);expect(m.state.abilityRuntime!.pendingDecision?.target.id).toBe(COLD_POWER_TARGET);
- expect(m.state.abilityRuntime!.pendingDecision?.candidates).toContain(target.instanceId);
+ expect(assertColdCandidateParity(m).candidates).toContain(target.instanceId);
  expect(validColdStorageForRestore(m.state)).toBe(true);expect(isCanonicalGenericPendingDecisionForRestore(m.state,m.state.abilityRuntime!.pendingDecision!)).toBe(true);
  m=restoreMatchSession(m.serializeSession(),auth);const invalid=m.dispatchPlayerAction('p1',{type:'choose_target',decisionId:m.state.abilityRuntime!.pendingDecision!.id,selectedIds:[secret.instanceId]});expect(invalid.ok).toBe(false);
  choose(m,[target.instanceId]);expect(calculateCardPower(m.state,target.instanceId,0).value).toBe(before*2);
@@ -90,7 +99,7 @@ it('bounded physical Gawain dark attack (not an ordinary red-skill play) reveals
  advanceAbilityPhase(s,'battle',1);s.round.prioritySeat=1;
  dispatch(m,'p1',{type:'activate_ability',cardInstanceId:sourceId,abilityId:COLD_STORE});choose(m,[s.abilityRuntime!.pendingDecision!.candidates[0]!]);
  action(m,2,'miyama_town');reveal(m,c.instanceId);
- const d=s.abilityRuntime!.pendingDecision!;expect(d.target.id).toBe(COLD_ATTRIBUTE);expect(d.candidates).toEqual(['strength','special']);
+ const d=assertColdCandidateParity(m);expect(d.target.id).toBe(COLD_ATTRIBUTE);expect(d.candidates).toEqual(['strength','special']);
  const wrong=m.dispatchPlayerAction('p1',{type:'choose_target',decisionId:d.id,selectedIds:['strength','special']});expect(wrong.ok).toBe(false);
  // Force effective target absence only via the real inactive state; reveal remains public.
  for(const a of s.cards.filter(c=>c.controllerPlayerId==='p1'&&c.zone==='attack_area'))s.abilityRuntime!.cardState[a.instanceId]!.active=false;
@@ -117,8 +126,8 @@ it('native granted strength moves to a real other battlefield and grants locatio
  dispatch(m,'p1',{type:'activate_ability',cardInstanceId:'p1-servant.shakespeare.skill.sc-shakespeare-2',abilityId:'sc-shakespeare-2.role-reversal'});
  dispatch(m,'p1',{type:'skip_normal_move'});playPair(m,'p1',strength.instanceId);
  const mana=s.players[0]!.mana;dispatch(m,'p1',{type:'activate_ability',cardInstanceId:strength.instanceId,abilityId:ASC_CAST});
- expect(s.players[0]!.mana).toBe(mana-3);expect(s.abilityRuntime!.pendingDecision?.candidates).toContain('shinto');
- m=restoreMatchSession(m.serializeSession(),auth);choose(m,['shinto']);expect(m.state.players[0]!.locationId).toBe('shinto');expect(terrainBonusAt(m.state,'shinto','p1',-1)).toBe(2);
+ expect(s.players[0]!.mana).toBe(mana-3);expect(assertColdCandidateParity(m).candidates).toContain('shinto');
+ m=restoreMatchSession(m.serializeSession(),auth);expect(assertColdCandidateParity(m).candidates).toContain('shinto');choose(m,['shinto']);expect(m.state.players[0]!.locationId).toBe('shinto');expect(terrainBonusAt(m.state,'shinto','p1',-1)).toBe(2);
  m=restoreMatchSession(m.serializeSession(),auth);expect(terrainBonusAt(m.state,'shinto','p1',-1)).toBe(2);
 });
 it.each(['paid','unaffordable'] as const)('native granted agility %s: actual 3 mana and legal top payment or skipped hidden top',mode=>{
@@ -142,12 +151,92 @@ it.each(['paid','unaffordable'] as const)('native granted agility %s: actual 3 m
  m=restoreMatchSession(m.serializeSession(),auth);expect(validColdStorageForRestore(m.state)).toBe(true);
 });
 it('native granted special doubles only the chosen physical strength attack and pays once',()=>{
- const m=create('servant.shakespeare');action(m,1,'miyama_town');const s=m.state,special=takeBasic(m,'特殊'),strength=takeBasic(m,'力量');
+ let m=create('servant.shakespeare');action(m,1,'miyama_town');const s=m.state,special=takeBasic(m,'特殊'),strength=takeBasic(m,'力量');
  dispatch(m,'p1',{type:'activate_ability',cardInstanceId:'p1-servant.shakespeare.skill.sc-shakespeare-2',abilityId:'sc-shakespeare-2.role-reversal'});
  dispatch(m,'p1',{type:'skip_normal_move'});dispatch(m,'p1',{type:'stage_attack_card',cardInstanceId:special.instanceId});dispatch(m,'p1',{type:'stage_attack_card',cardInstanceId:strength.instanceId});dispatch(m,'p1',{type:'confirm_staged_attack'});
  const before=calculateCardPower(s,strength.instanceId,0).value,mana=s.players[0]!.mana;
  dispatch(m,'p1',{type:'activate_ability',cardInstanceId:special.instanceId,abilityId:ASC_CAST});expect(s.players[0]!.mana).toBe(mana-3);
- expect(s.abilityRuntime!.pendingDecision?.candidates).toEqual([strength.instanceId]);choose(m,[strength.instanceId]);
- expect(calculateCardPower(s,strength.instanceId,0).value).toBe(before*2);expect(s.players[0]!.mana).toBe(mana-3);
+ expect(assertColdCandidateParity(m).candidates).toEqual([strength.instanceId]);
+ m=restoreMatchSession(m.serializeSession(),auth);const d=assertColdCandidateParity(m);
+ const pre=structuredClone(m.state);
+ expect(m.dispatchPlayerAction('p1',{type:'choose_target',decisionId:d.id,selectedIds:[special.instanceId]}).ok).toBe(false);
+ expect(m.state).toEqual(pre);
+ choose(m,[strength.instanceId]);
+ expect(calculateCardPower(m.state,strength.instanceId,0).value).toBe(before*2);expect(m.state.players[0]!.mana).toBe(mana-3);
  expect(calculateCardPower(restoreMatchSession(m.serializeSession(),auth).state,strength.instanceId,0).value).toBe(before*2);
+});
+
+it.each(['no-seal','decline','pay'] as const)('native granted strength respects Amakusa entry and consumes an established spell exactly once (%s)',mode=>{
+ let m=createMatchSession({...auth,seed:17,humanPlayerIds:humans,manualAiSteps:true,eventPoolId:'event-set.midsummer',offlineReplaySnapshots:'none',preserveRosterOrder:true,randomizeInitialSeats:false,
+  startingMasterIds:['master.shishigou','master.waver','master.celenike','master.dan','master.caren','master.bazett','master.amakusa'],
+  startingServantIds:['servant.shakespeare','servant.bb','servant.achilles','servant.tomoe','servant.kintoki','servant.jeanne','servant.medea']});
+ finishOpening(m);action(m,1,'miyama_town');let s=m.state;
+ expect(s.abilityRuntime!.structuredPlayerFlagsByPlayer?.p1?.['amakusa.memberSeat']).toBe(s.players.find(p=>p.id==='p7')!.seat);
+ // Bounded map state: Moon Cup already enabled, with a real BB in the roster.
+ if(mode==='no-seal')s.locationConfig.enabledLocationIds.push('moon_holy_grail');
+ for(const p of s.players.filter(p=>p.id!=='p1'))p.locationId=p.id==='p7'?'shinto':mode==='no-seal'&&p.id==='p2'?'moon_holy_grail':'recon';
+ Object.assign(s.players[0]!,{commandSpells:mode==='no-seal'?0:1});
+ s.players.find(p=>p.id==='p7')!.mana=0; // No unrelated optional mana-contribution prompt.
+ const strength=takeBasic(m,'\u529b\u91cf');
+ dispatch(m,'p1',{type:'activate_ability',cardInstanceId:'p1-servant.shakespeare.skill.sc-shakespeare-2',abilityId:'sc-shakespeare-2.role-reversal'});
+ dispatch(m,'p1',{type:'skip_normal_move'});playPair(m,'p1',strength.instanceId);
+ const before=s.players[0]!.mana;
+ dispatch(m,'p1',{type:'activate_ability',cardInstanceId:strength.instanceId,abilityId:ASC_CAST});
+ expect(s.players[0]!.mana).toBe(before-3);
+ const d=assertColdCandidateParity(m);
+ if(mode==='no-seal'){
+  expect(d.candidates).toEqual(['moon_holy_grail']);
+  const pre=structuredClone(s);
+  expect(m.dispatchPlayerAction('p1',{type:'choose_target',decisionId:d.id,selectedIds:['shinto']}).ok).toBe(false);expect(s).toEqual(pre);
+  choose(m,['moon_holy_grail']);expect(s.players[0]!.locationId).toBe('moon_holy_grail');
+ }else{
+  expect(d.candidates).toEqual(['shinto']);
+  choose(m,['shinto']);const entry=assertColdCandidateParity(m);
+  expect(entry.target.id).toBe('amakusa-entry-confirm');
+  expect(entry.candidates).toEqual(['amakusa-entry-pay','amakusa-entry-decline']);
+  const snapshot=m.serializeSession();
+  m=restoreMatchSession(snapshot,auth);s=m.state;
+  expect(assertColdCandidateParity(m).id).toBe(entry.id);
+  if(mode==='decline'){
+   const forged=structuredClone(s);
+   forged.abilityRuntime!.pendingDecision!.sharedAttackPayment!.previousDecision!.candidates.push('recon');
+   expect(isDeferredAbilityRuntimeProvenanceValidForRestore(forged)).toBe(false);
+  }
+  choose(m,[mode==='pay'?'amakusa-entry-pay':'amakusa-entry-decline']);
+  expect(s.players[0]!.locationId).toBe(mode==='pay'?'shinto':'miyama_town');
+  expect(s.players[0]!.commandSpells).toBe(mode==='pay'?0:1);
+  expect(s.abilityRuntime!.events.filter(e=>e.type==='amakusa_voluntary_entry_seal_paid')).toHaveLength(mode==='pay'?1:0);
+  expect(terrainBonusAt(s,'shinto','p1',-1)).toBe(mode==='pay'?2:undefined);
+  expect(s.abilityRuntime!.events.filter(e=>e.type==='ability_player_moved'&&e.abilityId===ASC_CAST)).toHaveLength(mode==='pay'?1:0);
+ }
+ expect(s.players[0]!.mana).toBe(before-3);
+ const finishes=s.abilityRuntime!.events.filter(e=>e.type===ASC_FINISH);
+ expect(finishes).toHaveLength(1);
+ expect(finishes[0]!.details).toMatchObject(mode==='decline'?{spell:'strength',outcome:'skipped'}:{spell:'strength',target:mode==='pay'?'shinto':'moon_holy_grail'});
+ expect(s.abilityRuntime!.pendingDecision).toBeUndefined();
+ if(mode!=='no-seal'){m=restoreMatchSession(m.serializeSession(),auth);expect(validColdStorageForRestore(m.state)).toBe(true);}
+});
+
+it('actual blind cold strength reveal survives Amakusa refusal and signed suspended obligation without granting terrain',()=>{
+ let m=createMatchSession({...auth,seed:17,humanPlayerIds:humans,manualAiSteps:true,eventPoolId:'event-set.midsummer',offlineReplaySnapshots:'none',preserveRosterOrder:true,randomizeInitialSeats:false,
+  startingMasterIds:['master.shishigou','master.waver','master.celenike','master.dan','master.caren','master.bazett','master.amakusa'],
+  startingServantIds:['servant.shakespeare','servant.astolfo','servant.achilles','servant.tomoe','servant.kintoki','servant.jeanne','servant.medea']});
+ finishOpening(m);action(m,1,'magic_workshop');const secret=takeBasic(m,'\u529b\u91cf');store(m,secret.instanceId);
+ expect(m.state.abilityRuntime!.cardState[secret.instanceId]!.shishigouColdStorage?.status).toBe('hidden');
+ nextRound(m);action(m,2,'miyama_town');let s=m.state;
+ expect(s.abilityRuntime!.structuredPlayerFlagsByPlayer?.p1?.['amakusa.memberSeat']).toBe(s.players.find(p=>p.id==='p7')!.seat);
+ for(const p of s.players.filter(p=>p.id!=='p1'))p.locationId=p.id==='p7'?'shinto':'recon';
+ Object.assign(s.players[0]!,{commandSpells:1});s.players.find(p=>p.id==='p7')!.mana=0;
+ const mana=s.players[0]!.mana;
+ reveal(m,secret.instanceId);expect(assertColdCandidateParity(m).candidates).toEqual(['shinto']);choose(m,['shinto']);
+ const entry=assertColdCandidateParity(m);expect(entry.target.id).toBe('amakusa-entry-confirm');
+ expect(s.abilityRuntime!.cardState[secret.instanceId]!.shishigouColdStorage?.status).toBe('revealed');
+ m=restoreMatchSession(m.serializeSession(),auth);s=m.state;expect(assertColdCandidateParity(m).id).toBe(entry.id);
+ choose(m,['amakusa-entry-decline']);expect(s.abilityRuntime!.pendingDecision).toBeUndefined();
+ expect(s.players[0]).toMatchObject({locationId:'miyama_town',mana,commandSpells:1});
+ expect(s.abilityRuntime!.cardState[secret.instanceId]!.shishigouColdStorage).toMatchObject({status:'consumed',spell:'strength'});
+ expect(s.abilityRuntime!.events.filter(e=>e.type===COLD_CAST)).toEqual([expect.objectContaining({details:{spell:'strength',outcome:'skipped'}})]);
+ expect(s.abilityRuntime!.events.filter(e=>e.type==='ability_player_moved'&&e.abilityId===COLD_REVEAL)).toHaveLength(0);
+ expect(terrainBonusAt(s,'shinto','p1',-1)).toBeUndefined();
+ m=restoreMatchSession(m.serializeSession(),auth);expect(validColdStorageForRestore(m.state)).toBe(true);
 });

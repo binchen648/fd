@@ -9292,13 +9292,16 @@ function completeShareTransaction(txn:ShareTransaction):boolean {
 }
 const bitenPaymentTransactions = new WeakMap<GameState, ShareTransaction>();
 
+function amakusaEntryPaymentSubject(s:GameState,quote:AmakusaVoluntaryEntryQuote,destination:string):string {
+  return 'amakusa-entry:' + JSON.stringify([quote.playerId,quote.leaderId,quote.sourceId,
+    player(s,quote.playerId).locationId ?? null,destination,s.round.roundNumber]);
+}
 function confirmAmakusaEntry(s: GameState, quote: AmakusaVoluntaryEntryQuote, destination: string): boolean {
   if (!quote.affordable) return false;
   const txn = bitenPaymentTransactions.get(s);
   // Automatic resolution outside a supported command must not open an unauthenticated prompt.
   if (!txn) return false;
-  const subject = 'amakusa-entry:' + JSON.stringify([quote.playerId,quote.leaderId,quote.sourceId,
-    player(s,quote.playerId).locationId ?? null,destination,s.round.roundNumber]);
+  const subject = amakusaEntryPaymentSubject(s,quote,destination);
   const receipt = txn.receipts[txn.cursor];
   if (!receipt) throw new AmakusaEntryPrompt(quote,subject);
   if (receipt.cardInstanceId !== subject || receipt.cost !== 1 ||
@@ -10831,7 +10834,7 @@ function collectLegalActions(s: GameState, playerId: string): LegalAction[] {
     if (sealedActivationChoice(s,pending) || unpaidPendingRulerGrant(s,pending) || staleRestrictedSkillExchange(s,pending) ||
         staleVolunteerCloseDecision(s,pending)) return [{type:'choose_target',decisionId:pending.id,candidates:[],min:0,max:0}];
     if(firstVolunteerCloseDecision(pending))return [{type:'choose_target',decisionId:pending.id,candidates:firstVolunteerCloseTargets(s,pending),min:pending.min,max:pending.max}];
-    const projectedCandidates = pending.target.id===castlePick ? castlePendingCandidates(s,pending) : pending.target.id === CHLOE_UBW_PLAY_TARGET ? (validChloeUbwPlayDecision(s, pending, unmodifiedPrintedAttackRank) ? pending.candidates : []) : pending.context.abilityId === MORDRED_HELM_PLAY ? mordredHelmPendingCandidates(s, pending) : pending.context.abilityId===DIVINE_OCEAN_ACTION ? (validOceanDecision(s,pending)?pending.candidates:[]) : summerExchanges[pending.context.abilityId] ? (validSummerExchangeDecision(s,pending)?pending.candidates:[]) : pending.interaction?.kind==='ruler_seal_move_v1' ? rulerSealPendingMoveCandidates(s,pending) : isBeastDecision(pending) ? (expectedChaosBeastDecision(s,pending)?.candidates??[]) : pending.target.id===MORGAN_AVALON_PAYMENT ? (morganAvalonPaymentOptions(s,pending)?pending.candidates:[]) : pending.target.id==='direct_ruler_seal_option' ? (directSealOffer(s,pending.context.directRulerSealId??'',playerId)?.candidates??[]) : pending.context.abilityId===SKADI_HURRICANE ? skadiHurricaneDecisionOptions(s,pending) : pending.context.abilityId===CARMILLA_TORTURE ? carmillaDarkSlots(s,pending.context) : pending.target.id === MOLAY_CLOSE_TARGET ? molayCloseOptions(s,pending.context) : pending.target.id === RYOUMA_EXTRA_PLAY ? ryoumaExtraPlayOptions(s,pending.context) : pending.target.id === RYOUMA_DRAGON_DISCARD ? ryoumaDiscardOptions(s, playerId) : isNurseryGriefDecision(pending) ? nurseryGriefPendingOptions(s, pending) : isServerRewardChoiceDecision(pending) || pending.target.id===durgaTarget || pending.target.id===hassanVarTarget || pending.interaction || pending.sharedAttackPayment || pending.amakusaDeploymentEntry || pending.skillUseGuard || isIshtarChoice(pending) || pending.target.id===BRYN_TARGET || pending.target.id===ECHO_COLLECTION_CHOICE || pending.target.id===ECHO_HUNT_CHOICE ? pending.candidates : pending.context.abilityId===BARGHEST_SWAP ? barghestPendingAllowed(s,pending) : candidates(s, pending.context, pending.target);
+    const projectedCandidates = isColdPendingDecision(pending) ? coldPendingDecisionCandidates(s,pending) : pending.target.id===castlePick ? castlePendingCandidates(s,pending) : pending.target.id === CHLOE_UBW_PLAY_TARGET ? (validChloeUbwPlayDecision(s, pending, unmodifiedPrintedAttackRank) ? pending.candidates : []) : pending.context.abilityId === MORDRED_HELM_PLAY ? mordredHelmPendingCandidates(s, pending) : pending.context.abilityId===DIVINE_OCEAN_ACTION ? (validOceanDecision(s,pending)?pending.candidates:[]) : summerExchanges[pending.context.abilityId] ? (validSummerExchangeDecision(s,pending)?pending.candidates:[]) : pending.interaction?.kind==='ruler_seal_move_v1' ? rulerSealPendingMoveCandidates(s,pending) : isBeastDecision(pending) ? (expectedChaosBeastDecision(s,pending)?.candidates??[]) : pending.target.id===MORGAN_AVALON_PAYMENT ? (morganAvalonPaymentOptions(s,pending)?pending.candidates:[]) : pending.target.id==='direct_ruler_seal_option' ? (directSealOffer(s,pending.context.directRulerSealId??'',playerId)?.candidates??[]) : pending.context.abilityId===SKADI_HURRICANE ? skadiHurricaneDecisionOptions(s,pending) : pending.context.abilityId===CARMILLA_TORTURE ? carmillaDarkSlots(s,pending.context) : pending.target.id === MOLAY_CLOSE_TARGET ? molayCloseOptions(s,pending.context) : pending.target.id === RYOUMA_EXTRA_PLAY ? ryoumaExtraPlayOptions(s,pending.context) : pending.target.id === RYOUMA_DRAGON_DISCARD ? ryoumaDiscardOptions(s, playerId) : isNurseryGriefDecision(pending) ? nurseryGriefPendingOptions(s, pending) : isServerRewardChoiceDecision(pending) || pending.target.id===durgaTarget || pending.target.id===hassanVarTarget || pending.interaction || pending.sharedAttackPayment || pending.amakusaDeploymentEntry || pending.skillUseGuard || isIshtarChoice(pending) || pending.target.id===BRYN_TARGET || pending.target.id===ECHO_COLLECTION_CHOICE || pending.target.id===ECHO_HUNT_CHOICE ? pending.candidates : pending.context.abilityId===BARGHEST_SWAP ? barghestPendingAllowed(s,pending) : candidates(s, pending.context, pending.target);
     const expiredCastle=pending.target.id===castlePick&&!projectedCandidates.length&&validCastleOfferShape(s,pending);
     return pending.controllerId === playerId
       ? [{ type: 'choose_target', decisionId: pending.id, candidates: [...projectedCandidates], min: expiredCastle?0:pending.min, max: expiredCastle?0:pending.max }]
@@ -18962,7 +18965,7 @@ function exactNumberMap(left: Record<string, number>, right: Record<string, numb
 
 /** Restore-time semantic/provenance gate for executable deferred AbilityRuntime state. */
 export function isDeferredAbilityRuntimeProvenanceValidForRestore(s: GameState): boolean {
-  if(!validColdStorageForRestore(s))return false;
+  if(!validColdStorageForRestore(s,d=>d.target.id===AMAKUSA_ENTRY_TARGET&&validBitenPaymentDecision(s,d)))return false;
   if(!validParvatiTrishulaHistory(s)||!validParvatiDrawHistory(s)||!validParvatiAroundHistory(s))return false;
   if(!validLionKingRemovalHistory(s)||!validLionKingBlessingHistory(s))return false;
   if(!validNativeRoundAttemptStateForRestore(s)||!validSakuraCorrosionTransfersForRestore(s)||!validEmiyaUbwBuildHistoryForRestore(s))return false;
@@ -19738,8 +19741,8 @@ function makeColdRevealDecision(s:GameState,actor:string,sourceId:string,id:stri
   return {id,controllerId:actor,context:ctx,remainingEffects:[],min:1,max:1,candidates:options.map(o=>o.id),target:{id:COLD_REVEAL_SLOT,type:'choice',options,count:{min:1,max:1},visibility:'private_to_controller'}};
 }
 function finishColdReveal(s:GameState,d:PendingDecision,selected:string[]):void {
-  const expected=makeColdRevealDecision(s,d.controllerId,d.context.sourceCardId,d.id);
-  if(!expected||!exactRestoreValue(expected,d)||selected.length!==1||!d.candidates.includes(selected[0]!))reject('illegal_target','Select one current blind cold slot');
+  const expected=canonicalColdPendingDecision(s,d);
+  if(!expected||selected.length!==1||!expected.candidates.includes(selected[0]!))reject('illegal_target','Select one current blind cold slot');
   delete runtime(s).pendingDecision;
   resolveEffectMutable(s,{...d.context,selections:{coldStorageRevealSlot:selected}},{type:COLD_REVEAL_EFFECT});
 }
@@ -19755,8 +19758,8 @@ function makeColdSpellDecision(s:GameState,sourceId:string,actor:string,revealed
 }
 function finishColdSpell(s:GameState,d:PendingDecision,selected:string[]):void {
   const ctx=d.context,revealedId=ctx.selections.coldStorageRevealedId?.[0];
-  const expected=revealedId&&makeColdSpellDecision(s,ctx.sourceCardId,d.controllerId,revealedId,d.id);
-  if(!expected||!exactRestoreValue(expected,d)||selected.length!==1||!d.candidates.includes(selected[0]!))reject('illegal_target','Select one legitimate revealed spell');
+  const expected=canonicalColdPendingDecision(s,d);
+  if(!expected||selected.length!==1||!expected.candidates.includes(selected[0]!))reject('illegal_target','Select one legitimate revealed spell');
   delete runtime(s).pendingDecision;settleColdSpell(s,ctx,revealedId!,selected[0] as import('./shishigou-cold-storage').ColdSpell);
 }
 function coldSpecialCandidates(s:GameState,actor:string):string[] {
@@ -19769,8 +19772,8 @@ function makeColdSpecialDecision(s:GameState,sourceId:string,actor:string,reveal
 }
 function finishColdSpecial(s:GameState,d:PendingDecision,selected:string[]):void {
   const ctx=d.context,revealedId=ctx.selections.coldStorageRevealedId?.[0];
-  const expected=revealedId&&makeColdSpecialDecision(s,ctx.sourceCardId,d.controllerId,revealedId,d.id);
-  if(!expected||!exactRestoreValue(expected,d)||selected.length!==1||!d.candidates.includes(selected[0]!))reject('illegal_target','Select one current eligible physical attack');
+  const expected=canonicalColdPendingDecision(s,d);
+  if(!expected||selected.length!==1||!expected.candidates.includes(selected[0]!))reject('illegal_target','Select one current eligible physical attack');
   delete runtime(s).pendingDecision;
   if(!commitNecromancySpell(s,ctx.sourceCardId,d.controllerId,revealedId!,'special',undefined,undefined,selected[0]!))reject('resolution_failed','Cold special spell commitment failed');
 }
@@ -19827,14 +19830,23 @@ function makeColdStrengthDecision(s:GameState,sourceId:string,actor:string,revea
 }
 function finishColdStrengthDecision(s:GameState,d:PendingDecision,selected:string[]):void {
   const ctx=d.context,revealedId=ctx.selections.coldStorageRevealedId?.[0];
-  const expected=revealedId&&makeColdStrengthDecision(s,ctx.sourceCardId,d.controllerId,revealedId,d.id);
-  if(!expected||!exactRestoreValue(expected,d)||selected.length!==1||!d.candidates.includes(selected[0]!))reject('illegal_target','Choose the current permitted battlefield for the established spell');
+  const expected=canonicalColdPendingDecision(s,d);
+  if(!expected||selected.length!==1||!expected.candidates.includes(selected[0]!))reject('illegal_target','Choose the current permitted battlefield for the established spell');
   const actor=d.controllerId,p=player(s,actor),from=p.locationId,to=selected[0]!;
   if(!from||from===to)reject('illegal_target','Cold strength requires actual movement');
   const r=runtime(s),start=r.events.length;
+  const entry=quoteAmakusaVoluntaryEntry(s,actor,to,actor),txn=bitenPaymentTransactions.get(s),cursor=txn?.cursor;
+  const entryReceipt=cursor!==undefined?txn?.receipts[cursor]:undefined;
+  const declined=entry?.affordable&&txn?.actor===actor&&entryReceipt?.cardInstanceId===amakusaEntryPaymentSubject(s,entry,to)&&entryReceipt.cost===1&&entryReceipt.payerId===null;
   delete r.pendingDecision;
   resolveEffectMutable(s,{...ctx,selections:{...ctx.selections,[COLD_DESTINATION]:[to]}},{type:'move_player',player:'controller',to:COLD_DESTINATION});
   const moves=r.events.slice(start).filter(e=>e.type==='ability_player_moved'&&e.playerId===actor&&e.sourceCardId===ctx.sourceCardId&&e.abilityId===ctx.abilityId&&e.details?.fromLocationId===from&&e.details?.locationId===to);
+  // Explicit authenticated refusal is a completed skipped spell, not a rejected
+  // command or a synthetic movement. The existing paid/revealed obligation is consumed.
+  if(declined&&cursor!==undefined&&txn?.cursor===cursor+1&&moves.length===0&&player(s,actor).locationId===from){
+    if(!commitNecromancySpell(s,ctx.sourceCardId,actor,revealedId!,'strength'))reject('resolution_failed','Declined cold strength spell did not commit');
+    return;
+  }
   if(moves.length!==1||player(s,actor).locationId!==to)reject('resolution_failed','Cold strength movement did not commit');
   terrainBonusWriteRows(s).push({playerId:actor,bonus:2,layer:'base',locationId:to,sourceCardId:ctx.sourceCardId,abilityId:ctx.abilityId,duration:'this_round',expiresAtRound:s.round.roundNumber+1});
   if(!commitNecromancySpell(s,ctx.sourceCardId,actor,revealedId!,'strength',{from,to}))reject('resolution_failed','Cold strength cast did not commit');
@@ -19854,8 +19866,8 @@ function makeColdStorageDecision(s:GameState,actor:string,sourceId:string,id:str
     target:{id:COLD_TARGET,type:'choice',options,count:{min:1,max:1},visibility:'private_to_controller'}};
 }
 function finishColdStorage(s:GameState,d:PendingDecision,selected:string[]):void {
-  const expected=makeColdStorageDecision(s,d.controllerId,d.context.sourceCardId,d.id);
-  if(!expected||!exactRestoreValue(expected,d)||selected.length!==1||!d.candidates.includes(selected[0]!))reject('illegal_target','Select one current anonymous cold storage slot');
+  const expected=canonicalColdPendingDecision(s,d);
+  if(!expected||selected.length!==1||!expected.candidates.includes(selected[0]!))reject('illegal_target','Select one current anonymous cold storage slot');
   const ctx=d.context,id=ctx.selections.coldStorageBoundIds![d.candidates.indexOf(selected[0]!)]!;
   if(!id)reject('illegal_target','Cold storage entity no longer available');
   const actor=d.controllerId,physical=card(s,id);
@@ -19863,6 +19875,24 @@ function finishColdStorage(s:GameState,d:PendingDecision,selected:string[]):void
   if(!lifecycle)reject('invalid_source','Cold storage requires actual authorized dark attack lifecycle');
   delete runtime(s).pendingDecision;
   if(moveCard(s,id,'removed_from_game',{sourceCardId:ctx.sourceCardId,abilityId:ctx.abilityId,coldStorage:true})!==1||!recordColdStorage(s,ctx.sourceCardId,actor,physical,lifecycle))reject('resolution_failed','Cold storage failed to hide the committed entity');
+}
+
+function isColdPendingDecision(d:PendingDecision):boolean {
+  return [COLD_STORE,COLD_REVEAL,ASC_CAST].includes(d.context.abilityId) ||
+    [COLD_TARGET,COLD_REVEAL_SLOT,COLD_ATTRIBUTE,COLD_POWER_TARGET,COLD_DESTINATION].includes(str(d.target.id));
+}
+/** Reconstruct the exact server-owned cold/ascension offer, including private slot bindings and live payment/target gates. */
+function canonicalColdPendingDecision(s:GameState,d:PendingDecision):PendingDecision|undefined {
+  const source=d.context.sourceCardId,actor=d.controllerId,id=d.context.selections.coldStorageRevealedId?.[0];
+  const expected=d.target.id===COLD_TARGET?makeColdStorageDecision(s,actor,source,d.id):
+    d.target.id===COLD_REVEAL_SLOT?makeColdRevealDecision(s,actor,source,d.id):
+    id&&d.target.id===COLD_ATTRIBUTE?makeColdSpellDecision(s,source,actor,id,d.id):
+    id&&d.target.id===COLD_POWER_TARGET?makeColdSpecialDecision(s,source,actor,id,d.id):
+    id&&d.target.id===COLD_DESTINATION?makeColdStrengthDecision(s,source,actor,id,d.id):undefined;
+  return expected&&exactRestoreValue(expected,d)?expected:undefined;
+}
+function coldPendingDecisionCandidates(s:GameState,d:PendingDecision):string[] {
+  return canonicalColdPendingDecision(s,d)?.candidates??[];
 }
 
 function sakuraCorrosionDecision(s:GameState,ctx:EffectContext,id:string):PendingDecision|undefined {
@@ -19942,12 +19972,7 @@ function parvatiTrishulaHandDecision(s:GameState,ctx:EffectContext,id:string):Pe
     candidates:hand,min:0,max,remainingEffects:[]};
 }
 export function isCanonicalGenericPendingDecisionForRestore(s: GameState, decision: PendingDecision): boolean {
-  if(decision.context.abilityId===COLD_REVEAL||decision.context.abilityId===ASC_CAST||[COLD_DESTINATION,COLD_REVEAL_SLOT,COLD_ATTRIBUTE,COLD_POWER_TARGET].includes(str(decision.target.id))){
-    const id=decision.context.selections.coldStorageRevealedId?.[0],source=decision.context.sourceCardId,actor=decision.controllerId;
-    const expected=decision.target.id===COLD_REVEAL_SLOT?makeColdRevealDecision(s,actor,source,decision.id):id&&(decision.target.id===COLD_ATTRIBUTE?makeColdSpellDecision(s,source,actor,id,decision.id):decision.target.id===COLD_POWER_TARGET?makeColdSpecialDecision(s,source,actor,id,decision.id):makeColdStrengthDecision(s,source,actor,id,decision.id));
-    return !!expected&&exactRestoreValue(expected,decision);
-  }
-  if(decision.target.id===COLD_TARGET||decision.context.abilityId===COLD_STORE){const d=makeColdStorageDecision(s,decision.controllerId,decision.context.sourceCardId,decision.id);return !!d&&exactRestoreValue(d,decision);}
+  if(isColdPendingDecision(decision))return !!canonicalColdPendingDecision(s,decision);
   if(isTokiomiBurnRemovalDecision(decision))return exactRestoreValue(decision,expectedTokiomiBurnDecision(s,decision));
   if(isPublicToolDecision(decision))return exactRestoreValue(decision,expectedPublicToolDecision(s,decision.id));
   if(decision.indiaRockTake!==undefined&&decision.target.id!==indiaRockTakeTarget)return false;
@@ -30275,7 +30300,7 @@ export function projectAbilityState(s: GameState, viewerId: string): AbilityPlay
       const ownerChoice = usesOwnerLegalChoice ? view.legalActions.find(
         action => action.type === 'choose_target' && action.decisionId === d.id,
       ) : undefined;
-      const projectedCandidates = unpaidRuler ? [] : d.target.id===castlePick ? castlePendingCandidates(s,d) : d.target.id === CHLOE_UBW_PLAY_TARGET ? (validChloeUbwPlayDecision(s, d, unmodifiedPrintedAttackRank) ? d.candidates : []) : d.target.id === ASHWATTHAMA_CURSE_TARGET ? (validAshwatthamaCurseDecision(s, d, (st, id) => Boolean(cardTextSuppressionSource(st, id))) ? ashwatthamaCurseLiveCandidates(s, d.controllerId) : []) : d.target.id === ASHWATTHAMA_EXTRA_SITUATION_TARGET ? (validAshwatthamaExtraSituationDecision(s, d) ? d.candidates : []) : d.target.id === ASHWATTHAMA_DUST_TARGET ? (validAshwatthamaDustDecision(s, d, (st, id) => Boolean(cardTextSuppressionSource(st, id))) ? d.candidates : []) : d.context.abilityId === MORDRED_HELM_PLAY ? mordredHelmPendingCandidates(s, d) : usesOwnerLegalChoice
+      const projectedCandidates = unpaidRuler ? [] : isColdPendingDecision(d) ? coldPendingDecisionCandidates(s,d) : d.target.id===castlePick ? castlePendingCandidates(s,d) : d.target.id === CHLOE_UBW_PLAY_TARGET ? (validChloeUbwPlayDecision(s, d, unmodifiedPrintedAttackRank) ? d.candidates : []) : d.target.id === ASHWATTHAMA_CURSE_TARGET ? (validAshwatthamaCurseDecision(s, d, (st, id) => Boolean(cardTextSuppressionSource(st, id))) ? ashwatthamaCurseLiveCandidates(s, d.controllerId) : []) : d.target.id === ASHWATTHAMA_EXTRA_SITUATION_TARGET ? (validAshwatthamaExtraSituationDecision(s, d) ? d.candidates : []) : d.target.id === ASHWATTHAMA_DUST_TARGET ? (validAshwatthamaDustDecision(s, d, (st, id) => Boolean(cardTextSuppressionSource(st, id))) ? d.candidates : []) : d.context.abilityId === MORDRED_HELM_PLAY ? mordredHelmPendingCandidates(s, d) : usesOwnerLegalChoice
         ? (ownerChoice?.type === 'choose_target' ? ownerChoice.candidates : [])
         : d.interaction?.kind==='ruler_seal_move_v1'
         ? rulerSealPendingMoveCandidates(s,d) : d.context.abilityId===SKADI_HURRICANE ? skadiHurricaneDecisionOptions(s,d) : d.context.abilityId===CARMILLA_TORTURE ? carmillaDarkSlots(s,d.context) : d.target.id === MOLAY_CLOSE_TARGET ? molayCloseOptions(s,d.context) : d.target.id === RYOUMA_EXTRA_PLAY ? ryoumaExtraPlayOptions(s,d.context) : d.target.id === RYOUMA_DRAGON_DISCARD ? ryoumaDiscardOptions(s, viewerId) : isNurseryGriefDecision(d) ? nurseryGriefPendingOptions(s, d) : d.interaction || d.sharedAttackPayment || d.amakusaDeploymentEntry || d.skillUseGuard || isIshtarChoice(d) || d.target.id===BRYN_TARGET || d.target.id===COPY_CHOICE || d.target.id===STANCE_CHOICE || d.target.id===COPY_PRINTED_PROFILE_TARGET || d.target.id===ECHO_COLLECTION_CHOICE || d.target.id===ECHO_HUNT_CHOICE ? d.candidates : candidates(s, d.context, d.target).filter(id => d.candidates.includes(id));
