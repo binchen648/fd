@@ -3047,11 +3047,11 @@ export function retainedAttackAttributes(s: GameState, target: CardInstance, att
 }
 
 export function lionKingHasActiveRoundTable(s: GameState, playerId: string): boolean {
-  if (s.abilityRuntime?.preventEffects) return false;
+  if (phase(s)!=='combat' || s.abilityRuntime?.preventEffects) return false;
   if (!s.players.some(p => p.id === playerId && p.status === 'active')) return false;
   return s.cards.some(c => c.controllerPlayerId === playerId &&
     c.definitionId === 'servant.lionking.skill.sc-lionking-1' &&
-    (c.zone === 'skill' || (['field', 'attack_area'].includes(c.zone) && isActiveCardSource(s, c.instanceId))) &&
+    ((c.zone === 'skill' && isOwnedNativeSkillSlot(s,c)) || isActiveCardSource(s,c.instanceId)) &&
     !cardTextSuppressionSource(s, c.instanceId));
 }
 function lionKingProtectsLuck(s: GameState, attack?: CardInstance): boolean {
@@ -14843,14 +14843,14 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
       const outcome = trustedBattleOutcome(s, ctx.event, p.id, 'win');
       if (!outcome || r.cardState[ctx.sourceCardId]?.playedRound !== s.round.roundNumber) break;
       if (protectedOpposingBattlefieldEvent(s, outcome.battlefieldId, p.id)) break;
-      const placements = s.eventPlacements.filter(e => e.locationId === outcome.battlefieldId);
-      if (!placements.length) break;
-      if (placements.some(e => !Number.isSafeInteger(e.victoryPoints))) reject('missing_event_vp', 'Event placement missing printed VP');
-      const addedVp = placements.reduce((sum, e) => sum + (e.victoryPoints ?? 0), 0);
-      s.eventPlacements = s.eventPlacements.filter(e => e.locationId !== outcome.battlefieldId);
-      for (const placement of placements) {
-        recordPublicEventPlacementChange(s, p.id, 'event_removed', placement);
-      }
+      const allowed = listEventRuleCandidates(s,r.pack,['event_battlefield']).filter(candidate=>candidate.locationId===outcome.battlefieldId);
+      if (!allowed.length) break;
+      const printed = allowed.map(candidate=>getEventPrintedReward(r.pack,candidate.eventCardId));
+      if (printed.some(reward=>reward.kind!=='fixed')) reject('missing_event_vp','Event removal requires a fixed printed reward');
+      const placements=allowed.map(candidate=>s.eventPlacements[Number(candidate.token.split(':')[2])]!);
+      const moved=moveEventRuleCandidates(s,r.pack,allowed.map(candidate=>candidate.token),'event_outside_game');
+      const addedVp=moved.reduce((sum,candidate)=>{const reward=getEventPrintedReward(r.pack,candidate.eventCardId);return sum+(reward.kind==='fixed'?reward.value:0);},0);
+      for(const placement of placements)recordPublicEventPlacementChange(s,p.id,'event_removed',placement);
       const before = structuredCounterValue(s, p.id, 'lionking_removed_event_vp');
       const after = before + addedVp;
       setStructuredCounter(s, p.id, 'lionking_removed_event_vp', after);
@@ -27762,7 +27762,7 @@ function drainPostScoringCursor(s:GameState,root:AbilityEvent):void {
   while(true){
     const r=runtime(s),q=r.pendingPostScoringCursor;
     if(!q||q.rootId!==root.id)return;
-    if(readMorganIdealOutcome(s)||readSaberExcaliburVictory(s)){finishPostScoringCursor(s,root);return;}
+    if(readMorganIdealOutcome(s)||readSaberExcaliburVictory(s)||readLionKingRhongomyniadVictory(s)){finishPostScoringCursor(s,root);return;}
     const event=frames[q.frame]!;
     if(postScoringBlocked(s)){
       if(q.stage!=='cards'||!canFinishSourceCloseBehindChoice(s,event,q.groups[q.step]))return;
@@ -27958,7 +27958,7 @@ export function processAbilityEvent(s: GameState, event: AbilityEvent): void {
   pruneCarmillaBloodbathWindows(copy);
   offerCarmillaAfterDefeatUnmasked(s, copy);
   if(canonical&&copy.abilityRuntime?.pendingPostScoringCursor?.rootId===event.id){
-    if(readMorganIdealOutcome(copy)||readSaberExcaliburVictory(copy))finishPostScoringCursor(copy,event);
+    if(readMorganIdealOutcome(copy)||readSaberExcaliburVictory(copy)||readLionKingRhongomyniadVictory(copy))finishPostScoringCursor(copy,event);
     else recordPostScoringCursor(copy);
   }
   if(runtime(copy).pendingAfterPlayBatches?.length){drainAliceTeslaPlayChoices(copy);drainAfterPlayBatches(copy);}
