@@ -3,7 +3,7 @@
   "packId": "fd-playtest-v1",
   "summary": {
     "masters": 45,
-    "servants": 114,
+    "servants": 115,
     "events": 80,
     "blockingIssues": 0
   },
@@ -6225,6 +6225,71 @@
       "htmPath": "chm-extract/阿尔托莉雅·卡斯特.htm",
       "imagePath": "chm-extract/图包/ScreenShot_2025-11-01_194029_723.png",
       "imageIndex": 6,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
+      "entityId": "servant.ashwatthama",
+      "displayName": "马嘶",
+      "entityKind": "servant",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/马嘶.htm",
+      "imagePath": "chm-extract/图包/ScreenShot_2025-11-01_155800_994.png",
+      "imageIndex": 0,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
+      "entityId": "servant.ashwatthama.overview",
+      "displayName": "马嘶",
+      "entityKind": "servant_overview",
+      "capabilityStatus": "FULL",
+      "htmPath": "chm-extract/马嘶.htm",
+      "imagePath": "chm-extract/图包/ScreenShot_2025-11-01_155800_994.png",
+      "imageIndex": 0,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
+      "entityId": "servant.ashwatthama.skill.sc-ashwatthama-1",
+      "displayName": "光赫啊，显现狱死之海吧",
+      "entityKind": "servant_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/马嘶.htm",
+      "imagePath": "chm-extract/图包/ScreenShot_2025-11-01_155810_330.png",
+      "imageIndex": 1,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
+      "entityId": "servant.ashwatthama.skill.sc-ashwatthama-2",
+      "displayName": "伟大的时间啊，于此回转",
+      "entityKind": "servant_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/马嘶.htm",
+      "imagePath": "chm-extract/图包/ScreenShot_2025-11-01_155805_770.png",
+      "imageIndex": 2,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
+      "entityId": "servant.ashwatthama.skill.sc-ashwatthama-3",
+      "displayName": "转轮啊，卷起愤怒之炎吧",
+      "entityKind": "servant_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/马嘶.htm",
+      "imagePath": "chm-extract/图包/ScreenShot_2025-11-01_155815_155.png",
+      "imageIndex": 3,
       "reviewedAgainstImage": true,
       "issueCodes": [
         "SOURCE_ASSET_UNVERIFIED"
@@ -15569,6 +15634,41 @@
       "code": "SOURCE_ASSET_UNVERIFIED",
       "message": "servant.artoriac.skill.sc-artoriac-6 source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-11-01_194029_723.png",
       "entityId": "servant.artoriac.skill.sc-artoriac-6",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "servant.ashwatthama source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-11-01_155800_994.png",
+      "entityId": "servant.ashwatthama",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "servant.ashwatthama.overview source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-11-01_155800_994.png",
+      "entityId": "servant.ashwatthama.overview",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "servant.ashwatthama.skill.sc-ashwatthama-1 source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-11-01_155810_330.png",
+      "entityId": "servant.ashwatthama.skill.sc-ashwatthama-1",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "servant.ashwatthama.skill.sc-ashwatthama-2 source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-11-01_155805_770.png",
+      "entityId": "servant.ashwatthama.skill.sc-ashwatthama-2",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "servant.ashwatthama.skill.sc-ashwatthama-3 source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-11-01_155815_155.png",
+      "entityId": "servant.ashwatthama.skill.sc-ashwatthama-3",
       "field": "source.imagePath",
       "blocking": false
     },

@@ -18,6 +18,7 @@
     "servant.bb": "/assets/fd/real/production-servants/servant.bb.png",
     "servant.mozart": "/assets/fd/real/production-servants/servant.mozart.png",
     "servant.emiya": "/assets/fd/real/production-servants/servant.emiya.png",
+    "servant.ashwatthama": "/assets/fd/real/production-servants/servant.ashwatthama.png",
     "servant.tametomo": "/assets/fd/real/production-servants/servant.tametomo.png",
     "servant.billy": "/assets/fd/real/production-servants/servant.billy.png",
     "servant.hassan": "/assets/fd/real/production-servants/servant.hassan.png",
@@ -644,6 +645,11 @@
     "servant.parvati": "/assets/fd/real/production-servants/servant.parvati.png",
     "servant.parvati.skill.sc-parvati-1": "/assets/fd/real/production-servants/servant.parvati.skill.sc-parvati-1.png",
     "servant.parvati.skill.sc-parvati-2": "/assets/fd/real/production-servants/servant.parvati.skill.sc-parvati-2.png",
-    "servant.parvati.skill.sc-parvati-3": "/assets/fd/real/production-servants/servant.parvati.skill.sc-parvati-3.png"
+    "servant.parvati.skill.sc-parvati-3": "/assets/fd/real/production-servants/servant.parvati.skill.sc-parvati-3.png",
+    "servant.ashwatthama.overview": "/assets/fd/real/production-servants/servant.ashwatthama.png",
+    "servant.ashwatthama": "/assets/fd/real/production-servants/servant.ashwatthama.png",
+    "servant.ashwatthama.skill.sc-ashwatthama-1": "/assets/fd/real/production-servants/servant.ashwatthama.skill.sc-ashwatthama-1.png",
+    "servant.ashwatthama.skill.sc-ashwatthama-2": "/assets/fd/real/production-servants/servant.ashwatthama.skill.sc-ashwatthama-2.png",
+    "servant.ashwatthama.skill.sc-ashwatthama-3": "/assets/fd/real/production-servants/servant.ashwatthama.skill.sc-ashwatthama-3.png"
   }
 }

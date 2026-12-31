@@ -588,4 +588,7 @@ export const timingById: Readonly<Partial<Record<string,Timing>>> = {
   'servant.parvati.skill.sc-parvati-1': 'setup',
   'servant.parvati.skill.sc-parvati-2': 'setup',
   'servant.parvati.skill.sc-parvati-3': 'burst',
+  'servant.ashwatthama.skill.sc-ashwatthama-1': 'setup',
+  'servant.ashwatthama.skill.sc-ashwatthama-2': 'setup',
+  'servant.ashwatthama.skill.sc-ashwatthama-3': 'burst',
 };

@@ -24,7 +24,7 @@ import {DISPUTE_OPEN,DISPUTE_DONE,DISPUTE_PARENT_MOVE,isDisputePrivateChoice,val
 import {planMasterDeckBonusDraw,bonusDrawFact,DRAW_BONUS_FACT,DRAW_CALLBACK_FACT,provenMasterDeckDrawBonus,ordinaryDrawStepFact} from './ability/master-deck-draw-bonus';
 import {preflightMasterDeckOpeningBonus,beginShiftedParticipantDraw} from './ability/interpreter';
 import {
-  COLOR_TOKEN_SITUATION_TARGET, decodeColorTokenEventTarget,
+  COLOR_TOKEN_SITUATION_TARGET, decodeColorTokenEventTarget, decodeColorTokenExtraSituationTarget,
   isColorTokenReplaceableAttribute, mapCombatModifierRulesByColorToken,
   mapReplaceableAttributes, refreshDerivedCardPlayForbids,
 } from './ability/color-token';
@@ -234,6 +234,12 @@ import { settleKuzukiOutsiderBattleEnd } from './ability/kuzuki-outsider-worksho
 import { cardTextSuppressionSource as kuzukiSourceSuppression } from './ability/interpreter';
 import { bindAkihaBattleVpRemainder } from './ability/akiha-red-vermilion';
 import { neutralIntimidationEntryFee } from './ability/event-movement-effects';
+import {
+  ASHWATTHAMA_EXTRA_SITUATION_TARGET,
+  ashwatthamaExtraSituationDueKey,
+  buildAshwatthamaExtraSituationDecision,
+  hasAshwatthamaBurnAllSituations,
+} from './ability/ashwatthama-abilities';
 import { canOccupyLocationInState, getEnabledLocations } from './core/map-engine';
 import { hasActiveEmiyaUbw } from './ability/emiya-ubw';
 import { timedResourceSuppressed, canViewFaceDownEvents, canViewOpponentDiscard, debitManaPayment, grantMana, notifyManaAdjusted, notifyManaSpent, quoteOwnManaPayment, rulerSealMovementLocked, spendMana } from './core/rule-overrides';
@@ -2022,6 +2028,20 @@ function roundEventSchedule(situation: MatchSituationDefinition): Array<{ locati
   return lostbeltOpeningEventSlots(situation.id) ?? [miyama, hiddenShinto, ...(situation.extraEvents ?? []).map(slot=>({...slot,extraSituationId:situation.id}))];
 }
 
+function fullRoundEventSchedule(targetState: GameState): Array<{ locationId: LocationId; visibility: 'public' | 'hidden'; extraSituationId?: string; dedicatedLostbelt?: boolean }> {
+  const currentSit = targetState.currentSituationCardId ? situationById.get(targetState.currentSituationCardId) : undefined;
+  return [
+    ...(currentSit ? roundEventSchedule(currentSit) : []),
+    ...(targetState.extraActiveSituationCardIds ?? []).flatMap(id => {
+      const extraSit = situationById.get(id);
+      return extraSit?.extraEvents?.map(ev => ({ ...ev, extraSituationId: id })) ?? [];
+    }),
+    ...(moonHolyGrailEnabled(targetState) &&
+      !((modeStateOf(targetState).closedLocations as string[] | undefined) ?? []).includes('moon_holy_grail')
+      ? [{ locationId: 'moon_holy_grail' as LocationId, visibility: 'public' as const }] : []),
+  ];
+}
+
 import { validateManaLossPowerObligationsForRestore } from './ability/mana-loss-round-power';
 
 function isRestoreGameState(value: unknown, packKind: MatchSessionRestorePackKind = 'production_executable', packMemo?: RestorePackMemo, deferCurrentHelm = false): value is GameState {
@@ -2181,8 +2201,12 @@ function isRestoreGameState(value: unknown, packKind: MatchSessionRestorePackKin
   }
   const pendingColorTokens = cardRuntime.pendingColorTokenAssignments;
   if (pendingColorTokens !== undefined) {
-    const isValidColorTokenTargetId = (id: string): boolean =>
-      instanceIds.has(id) || id === COLOR_TOKEN_SITUATION_TARGET || decodeColorTokenEventTarget(id) !== undefined;
+    const activeExtraSituationIds = new Set(Array.isArray(value.extraActiveSituationCardIds) ? (value.extraActiveSituationCardIds as string[]) : []);
+    const isValidColorTokenTargetId = (id: string): boolean => {
+      if (instanceIds.has(id) || id === COLOR_TOKEN_SITUATION_TARGET || decodeColorTokenEventTarget(id) !== undefined) return true;
+      const extraSitId = decodeColorTokenExtraSituationTarget(id);
+      return extraSitId !== undefined && activeExtraSituationIds.has(extraSitId);
+    };
     if (!isRestoreRecord(pendingColorTokens) ||
         typeof pendingColorTokens.sourceCardId !== 'string' || !instanceIds.has(pendingColorTokens.sourceCardId) ||
         typeof pendingColorTokens.abilityId !== 'string' ||
@@ -2346,9 +2370,36 @@ function isRestoreGameState(value: unknown, packKind: MatchSessionRestorePackKin
   for (const key of ['situationDeck','situationDiscardPile','burnedSituationCardIds'] as const) {
     if (value[key] !== undefined && !isRestoreStringArray(value[key])) return false;
   }
+  if (value.extraActiveSituationCardIds !== undefined) {
+    if (!isRestoreStringArray(value.extraActiveSituationCardIds)) return false;
+    const extraIds = value.extraActiveSituationCardIds as string[];
+    const discardSet = new Set(Array.isArray(value.situationDiscardPile) ? (value.situationDiscardPile as string[]) : []);
+    const burnedSet = new Set(Array.isArray(value.burnedSituationCardIds) ? (value.burnedSituationCardIds as string[]) : []);
+    const deckSet = new Set(Array.isArray(value.situationDeck) ? (value.situationDeck as string[]) : []);
+    if (new Set(extraIds).size !== extraIds.length || extraIds.some(id =>
+      !situationById.has(id) || id === value.currentSituationCardId || discardSet.has(id) || burnedSet.has(id) || deckSet.has(id))) {
+      return false;
+    }
+  }
   if (value.currentSituationCardId !== undefined && typeof value.currentSituationCardId !== 'string') return false;
   if (value.currentSituationModifiers !== undefined && (!Array.isArray(value.currentSituationModifiers) || !value.currentSituationModifiers.every(isRestoreRecord))) return false;
+  {
+    const extraIds = Array.isArray(value.extraActiveSituationCardIds) ? (value.extraActiveSituationCardIds as string[]) : [];
+    const expectedExtraMods = extraIds.flatMap(id => situationById.get(id)?.battleModifiers ?? []);
+    if (expectedExtraMods.length > 0 || value.extraSituationModifiers !== undefined) {
+      if (!Array.isArray(value.extraSituationModifiers) || !exactRestoreUnknown(expectedExtraMods, value.extraSituationModifiers)) {
+        return false;
+      }
+    }
+  }
   if (value.currentSituationColorToken !== undefined && (typeof value.currentSituationColorToken !== 'string' || !isColorTokenReplaceableAttribute(value.currentSituationColorToken))) return false;
+  if (value.extraSituationColorTokens !== undefined) {
+    if (!isRestoreRecord(value.extraSituationColorTokens)) return false;
+    const extraSet = new Set(Array.isArray(value.extraActiveSituationCardIds) ? (value.extraActiveSituationCardIds as string[]) : []);
+    for (const [k, v] of Object.entries(value.extraSituationColorTokens)) {
+      if (!extraSet.has(k) || typeof v !== 'string' || !isColorTokenReplaceableAttribute(v)) return false;
+    }
+  }
 
   if (!value.eventPlacements.every((entry) => isRestoreEventPlacement(entry, locationIds, playerIds, eventIds))) return false;
   const activeLostbeltIds = (value.eventPlacements as Array<{eventCardId:string}>).map(p => p.eventCardId).filter(isLostbeltEventId);
@@ -2445,17 +2496,19 @@ function isRestoreGameState(value: unknown, packKind: MatchSessionRestorePackKin
       (preparationUpkeepRound !== restoredState.round.roundNumber || restoredState.round.activePhase !== 'round_start')) return false;
   const opening = mode?.roundOpening;
   if (opening !== undefined) {
+    const openingSchedule = fullRoundEventSchedule(restoredState);
     if (!isRestoreRecord(opening) || !isRestoreSafeInteger(opening.nextEvent) ||
-        opening.nextEvent > 8 || restoredState.round.activePhase !== 'round_start') return false;
+        opening.nextEvent > Math.max(8, openingSchedule.length) || restoredState.round.activePhase !== 'round_start') return false;
     if (opening.drawCursor === undefined) {
       const expansion=restoredState.abilityRuntime?.pendingDecision;
       const preDraw=expansion?.target.id===PRE_DRAW_EXPANSION && opening.nextEvent===0 &&
         isCanonicalGenericPendingDecisionForRestore(restoredState,expansion);
-      if (!reveal && !preDraw) {
+      const ashwatthamaExtra = expansion?.target.id === ASHWATTHAMA_EXTRA_SITUATION_TARGET && opening.nextEvent === 0 &&
+        isCanonicalGenericPendingDecisionForRestore(restoredState, expansion);
+      if (!reveal && !preDraw && !ashwatthamaExtra) {
         // Placement may already be public while its own reaction (e.g. Challenge)
         // is waiting or has just settled. No Chaldeas replacement is needed here.
-        const situation = situationById.get(restoredState.currentSituationCardId ?? '');
-        const priorSlot = situation && roundEventSchedule(situation)[opening.nextEvent - 1];
+        const priorSlot = openingSchedule[opening.nextEvent - 1];
         if (priorSlot?.visibility !== 'public' || !restoredState.eventPlacements.some(placement =>
           placement.locationId === priorSlot.locationId && placement.visibility.scope === 'public' &&
           placement.publicRevealId?.startsWith('public-event-reveal:' + round.roundNumber + '-') &&
@@ -3291,6 +3344,7 @@ function formatFallbackChoiceOptionLabelZh(
     face_up: '表侧打出',
     face_down: '里侧盖放',
     pay: '支付魔力',
+    pay_vp: '支付 1 点战果',
     close: '关闭此牌',
     pass: '跳过',
     decline: '放弃',
@@ -3378,6 +3432,11 @@ function labelCandidate(state: GameState, id: string, targetId?: string, viewerI
     const sit = state.currentSituationCardId ? situationById.get(state.currentSituationCardId) : undefined;
     return { id, label: sit ? `当前局势：${sit.name}` : '当前局势', kind: 'option', groupKey: 'situation', groupLabel: '当前局势' };
   }
+  const extraSitId = decodeColorTokenExtraSituationTarget(id);
+  if (extraSitId) {
+    const sit = situationById.get(extraSitId);
+    return { id, label: sit ? `额外局势：${sit.name}` : '额外局势', kind: 'option', groupKey: 'situation', groupLabel: '当前局势' };
+  }
   const eventTarget = decodeColorTokenEventTarget(id);
   if (eventTarget) {
     const placement = state.eventPlacements[eventTarget.index];
@@ -3398,6 +3457,8 @@ function labelCandidate(state: GameState, id: string, targetId?: string, viewerI
       return { id, label: `事件（${locName}）：${evName}`, kind: 'option', groupKey: 'events', groupLabel: '公开事件' };
     }
   }
+  const sitById = situationById.get(id);
+  if (sitById) return { id, label: sitById.name, kind: 'option' };
   return { id, label: formatFallbackChoiceOptionLabelZh(id, targetId, state, viewerId), kind: 'option' };
 }
 
@@ -3473,7 +3534,7 @@ function projectInteractionWindows(state: GameState, viewerId: string, view: Abi
     windows.push({
       id: view.pendingDecision.id,
       kind: 'target',
-      title: burnChoice?'燃烧：双暗置攻击后移除一枚标记':(lawOrder&&publicToolDecisionStage(lawOrder.id)?({sword:'水银剑：选择已打出的基础攻击',meter:'魔力计：选择当前战场空闲地利格','book-first':'魔导书：选择第一张弃置手牌','book-second':'魔导书：选择第二张弃置手牌','book-search':'魔导书：从自己的开局牌库中选一张加入手牌','book-owner-discard':'魔导书：时臣选择弃置一张手牌'} as const)[publicToolDecisionStage(lawOrder.id)!]:undefined) ?? skadiTitle ?? (isRoundEndHandLimitDecision(lawOrder) ? '回合结束：弃置超出手牌上限的牌' : isAmakusaEntryChoice ? '神仆：是否支付令咒进入天草所在战场？' : isMolayClose ? '如此漫长的巡礼之旅：选择关闭此牌或一张【领域外生命】' : isSaitouFlagClose ? '诚之旗：选择要关闭的基础攻击属性（力量或迅捷）' : isNurseryGriefCard ? '炸脖龙：选择一张手中的基础攻击作为【殇】' : isNurseryGriefRecipient ? '炸脖龙：选择一名同地点对手将【殇】洗入其牌库' : isEchoHunt ? '妖精吸血：选择分身' : isEchoCollection ? '妖精的精美收藏：选择对手' : isCopyChoice && typeof lawOrder?.target.label==='string' ? lawOrder.target.label : isStanceChoice ? '仁王立姿：选择本回合禁用项' : isBitenPayment ? '毗天八相车悬之阵：选择如何支付攻击魔力' : isGilBabylon ? '巴比伦之门：选择属性与魔力消耗' : isIskandar ? (lawOrder?.target.id==='iskandar-discard-event'?'神威车轮：选择要弃置的事件':'神威车轮：选择要明置的事件') : isHijikataOrder ? '同时违反法度：选择先结算哪一条' : isMorganPayment ? '来自止境：选择支付一枚令咒' : isNitocrisRestore ? '选择要放回战场的事件牌' : isCurseGuard ?
+      title: burnChoice?'燃烧：双暗置攻击后移除一枚标记':(lawOrder&&publicToolDecisionStage(lawOrder.id)?({sword:'水银剑：选择已打出的基础攻击',meter:'魔力计：选择当前战场空闲地利格','book-first':'魔导书：选择第一张弃置手牌','book-second':'魔导书：选择第二张弃置手牌','book-search':'魔导书：从自己的开局牌库中选一张加入手牌','book-owner-discard':'魔导书：时臣选择弃置一张手牌'} as const)[publicToolDecisionStage(lawOrder.id)!]:undefined) ?? skadiTitle ?? (decisionTargetId === 'ashwatthama-krishna-curse' ? '奎师那的诅咒：支付 1 点战果或关闭此牌' : decisionTargetId === ASHWATTHAMA_EXTRA_SITUATION_TARGET ? '空无边处天：选择一张弃牌堆局势生效' : decisionTargetId === 'ashwatthama-dust-situations' ? '尘归尘：选择至多 3 张非生效局势移出游戏' : isRoundEndHandLimitDecision(lawOrder) ? '回合结束：弃置超出手牌上限的牌' : isAmakusaEntryChoice ? '神仆：是否支付令咒进入天草所在战场？' : isMolayClose ? '如此漫长的巡礼之旅：选择关闭此牌或一张【领域外生命】' : isSaitouFlagClose ? '诚之旗：选择要关闭的基础攻击属性（力量或迅捷）' : isNurseryGriefCard ? '炸脖龙：选择一张手中的基础攻击作为【殇】' : isNurseryGriefRecipient ? '炸脖龙：选择一名同地点对手将【殇】洗入其牌库' : isEchoHunt ? '妖精吸血：选择分身' : isEchoCollection ? '妖精的精美收藏：选择对手' : isCopyChoice && typeof lawOrder?.target.label==='string' ? lawOrder.target.label : isStanceChoice ? '仁王立姿：选择本回合禁用项' : isBitenPayment ? '毗天八相车悬之阵：选择如何支付攻击魔力' : isGilBabylon ? '巴比伦之门：选择属性与魔力消耗' : isIskandar ? (lawOrder?.target.id==='iskandar-discard-event'?'神威车轮：选择要弃置的事件':'神威车轮：选择要明置的事件') : isHijikataOrder ? '同时违反法度：选择先结算哪一条' : isMorganPayment ? '来自止境：选择支付一枚令咒' : isNitocrisRestore ? '选择要放回战场的事件牌' : isCurseGuard ?
         (lawOrder.skillUseGuard?.stage === 'offer' ? '诅咒守卫：是否发动' : '诅咒守卫：是否支付 2 点魔力') : '选择目标'),
       controllerId: viewerId,
       min: view.pendingDecision.min,
@@ -4761,7 +4822,13 @@ export class MatchSession {
       if(this.hasPendingInteraction(this.state))pauseShiftedRefill(this.state,shiftedContinuation);
       else {finishShiftedRefill(this.state,shiftedContinuation);this.finishActionReveal();}
     }
-    if (result.ok && (resolvingReveal || openingCrypterExpansion || openingDeckReplacement || openingVolumen || openingVolumenRecycle || respondingToEventChallenge) && !this.hasPendingInteraction(this.state)) {
+    const ashwatthamaExtraSit = command.type === 'choose_target' && owningDecision?.target.id === ASHWATTHAMA_EXTRA_SITUATION_TARGET;
+    if (result.ok && ashwatthamaExtraSit) {
+      const latestId = this.state.extraActiveSituationCardIds?.[this.state.extraActiveSituationCardIds.length - 1];
+      const extraSit = latestId ? situationById.get(latestId) : undefined;
+      if (extraSit) this.applyExtraSituation(this.state, extraSit);
+    }
+    if (result.ok && (resolvingReveal || openingCrypterExpansion || openingDeckReplacement || openingVolumen || openingVolumenRecycle || respondingToEventChallenge || ashwatthamaExtraSit) && !this.hasPendingInteraction(this.state)) {
       if (this.state.round.activePhase === 'round_start') this.startRound(this.state.round.roundNumber, this.state, this.state.round.startingSeat);
       // An R9 event revealed during deployment pauses the already-committed seat.
       if (respondingToEventChallenge && this.state.round.activePhase === 'advance' &&
@@ -7420,6 +7487,44 @@ export class MatchSession {
     }, targetState);
   }
 
+  private applyExtraSituation(targetState: GameState, resolvedSituation: MatchSituationDefinition): void {
+    if (resolvedSituation.battleModifiers?.length) {
+      targetState.extraSituationModifiers = [...(targetState.extraSituationModifiers ?? []), ...resolvedSituation.battleModifiers];
+    }
+    const receipts: AutomaticReceipt[] = [];
+    const eventStart = targetState.abilityRuntime?.events.length ?? 0;
+    for (const player of targetState.players) {
+      if (player.status === 'active') {
+        const defeatCount = targetState.abilityRuntime?.effectDefeats?.length ?? 0;
+        const grant = grantMana(targetState, player.id, resolvedSituation.mana, {
+          source: 'situation',
+          isClimaxSituation: Boolean(resolvedSituation.isClimax),
+        });
+        const fact = automaticResource('situation', { kind: 'situation', id: resolvedSituation.id, name: resolvedSituation.name },
+          player.id, 'mana', grant.before, grant.after);
+        if (fact) receipts.push(fact);
+        offerCarmillaBloodbathFromManaOverflow(targetState, defeatCount);
+      }
+    }
+    const mode = modeStateOf(targetState);
+    if (resolvedSituation.closedLocations?.length) {
+      mode.closedLocations = [...new Set([...((mode.closedLocations as string[] | undefined) ?? []), ...resolvedSituation.closedLocations])];
+    }
+    if (resolvedSituation.deploymentLimitOnly) {
+      mode.deploymentLimitOnly = { ...((mode.deploymentLimitOnly as Record<string, number> | undefined) ?? {}), ...resolvedSituation.deploymentLimitOnly };
+    }
+    refreshDerivedCardPlayForbids(targetState, eventForbiddenAttributes);
+    this.publishAutomaticEvents(targetState, 'situation', eventStart);
+    this.record('situation_applied', resolvedSituation.id, {
+      name: resolvedSituation.name,
+      mana: resolvedSituation.mana,
+      automaticReceipts: receipts,
+      isClimax: Boolean(resolvedSituation.isClimax),
+      extraActive: true,
+      remaining: ordinarySituationDeck(targetState).length,
+    }, targetState);
+  }
+
   private applySituationModeState(targetState: GameState, situation: MatchSituationDefinition): void {
     const modeState = modeStateOf(targetState);
     refreshDerivedCardPlayForbids(targetState, eventForbiddenAttributes);
@@ -7494,8 +7599,16 @@ export class MatchSession {
 
   private discardRoundSituationAndEvents(indiaRecon=false): void {
     const borrowedRemoved=removeProperHumanHistoryBorrowedEvents(this.state);
+    const burnAll = hasAshwatthamaBurnAllSituations(this.state);
     if (this.state.currentSituationCardId) {
-      this.state.situationDiscardPile = [...(this.state.situationDiscardPile ?? []), this.state.currentSituationCardId];
+      if (burnAll) {
+        this.state.burnedSituationCardIds = [...(this.state.burnedSituationCardIds ?? []), this.state.currentSituationCardId];
+      } else {
+        this.state.situationDiscardPile = [...(this.state.situationDiscardPile ?? []), this.state.currentSituationCardId];
+      }
+    }
+    if (this.state.extraActiveSituationCardIds?.length) {
+      this.state.burnedSituationCardIds = [...(this.state.burnedSituationCardIds ?? []), ...this.state.extraActiveSituationCardIds];
     }
     const india=currentIndiaCycle(this.state);
     const roundId='battle-phase:'+this.state.round.roundNumber;
@@ -7527,7 +7640,10 @@ export class MatchSession {
     });
     delete this.state.currentSituationCardId;
     delete this.state.currentSituationModifiers;
+    delete this.state.extraActiveSituationCardIds;
+    delete this.state.extraSituationModifiers;
     delete this.state.currentSituationColorToken;
+    delete this.state.extraSituationColorTokens;
     for (const placement of this.state.eventPlacements) {
       delete placement.colorTokenAttribute;
     }
@@ -7970,7 +8086,7 @@ export class MatchSession {
         this.applySituation(targetState, situation);
         this.applySituationModeState(targetState, situation);
       } else if (pending?.kind === 'event') {
-        const prior = roundEventSchedule(situationById.get(targetState.currentSituationCardId!)!)[opening.nextEvent-1];
+        const prior = fullRoundEventSchedule(targetState)[opening.nextEvent - 1];
         this.recordEventPlacement(targetState, pending.chosenId, pending.locationId, 'public', undefined,
           prior?.locationId===pending.locationId ? prior.extraSituationId : undefined,borrowedInTransit(targetState,pending.eventId));
         setBorrowedInTransit(targetState,pending.eventId);
@@ -7979,13 +8095,22 @@ export class MatchSession {
     }
     if (targetState === this.state && this.completeIliyaHeavensCup()) return;
     if (this.hasPendingInteraction(targetState)) return;
+    // Ashwatthama S2: after drawing situation, offer extra situation activation from situation discard pile.
+    const dueAshwatthama = !targetState.abilityRuntime?.preventEffects
+      ? targetState.players.find(
+          pl => pl.status === 'active' && targetState.abilityRuntime?.abilityUsage[ashwatthamaExtraSituationDueKey(pl.id)] === round,
+        )
+      : undefined;
+    if (dueAshwatthama && targetState.abilityRuntime) {
+      const dec = buildAshwatthamaExtraSituationDecision(targetState, dueAshwatthama.id, `ashwatthama-extra-sit:${round}:${dueAshwatthama.id}`);
+      if (dec) {
+        targetState.abilityRuntime.pendingDecision = dec;
+        return;
+      }
+      delete targetState.abilityRuntime.abilityUsage[ashwatthamaExtraSituationDueKey(dueAshwatthama.id)];
+    }
     if (offerLostbeltPredrawExpansion(targetState)) return;
-    const schedule = [
-      ...roundEventSchedule(situationById.get(targetState.currentSituationCardId!)!),
-      ...(moonHolyGrailEnabled(targetState) &&
-        !((modeStateOf(targetState).closedLocations as string[] | undefined) ?? []).includes('moon_holy_grail')
-        ? [{ locationId: 'moon_holy_grail' as LocationId, visibility: 'public' as const }] : []),
-    ];
+    const schedule = fullRoundEventSchedule(targetState);
     while (opening.nextEvent < schedule.length) {
       const event = schedule[opening.nextEvent++]!;
       // Preserve the signed opening cursor's slot indices while skipping this draw.
@@ -9154,7 +9279,10 @@ export class MatchSession {
       { id: 'event_discard', label: '事件弃牌', cardIds: (s.eventDiscardPile ?? []).map((event) => event.eventCardId), count: s.eventDiscardPile?.length ?? 0, status: s.eventDiscardPile?.length ? 'enabled' : 'empty' },
       { id: 'situation_deck', label: '局势牌库', cardIds: [], count: situationDeck.length, status: 'enabled',
         ...(situationBottom ? { bottomCard: revealCardDetails(situationBottom) } : {}) },
-      { id: 'current_situation', label: '当前局势', cardIds: s.currentSituationCardId ? [s.currentSituationCardId] : [], count: s.currentSituationCardId ? 1 : 0, status: s.currentSituationCardId ? 'enabled' : 'empty' },
+      { id: 'current_situation', label: '当前局势',
+        cardIds: [...(s.currentSituationCardId ? [s.currentSituationCardId] : []), ...(s.extraActiveSituationCardIds ?? [])],
+        count: (s.currentSituationCardId ? 1 : 0) + (s.extraActiveSituationCardIds?.length ?? 0),
+        status: s.currentSituationCardId || s.extraActiveSituationCardIds?.length ? 'enabled' : 'empty' },
       { id: 'situation_discard', label: '局势弃牌/烧毁',
         cardIds: (s.situationDiscardPile ?? []).filter(id => !s.burnedSituationCardIds?.includes(id)),
         count: s.situationDiscardPile?.length ?? 0, status: s.situationDiscardPile?.length ? 'enabled' : 'empty' },
