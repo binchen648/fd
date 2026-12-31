@@ -1,6 +1,10 @@
 import { GARETH_PAYMENT, DISCARD_PAYMENT, SIEG_PAYMENT, LIONKING_PAYMENT, BABYLON_PAYMENT, SHIROU_MEAL_PAYMENT } from './pre-stage-payment-contract';
 import {MEAL_MASTER,MEAL_PROCUREMENT,MEAL_MENU,MEAL_ASCENSION,MEAL_DISCARD,MEAL_PAYMENT,MEAL_FOODS,FOOD_LABELS,isMealFood,isMealAbility,isMealCandidate,mealSource,mealFoodPlay,isMealAttack,mealProcurementOptions,collectMealFood,mealMenuChoices,spendMealFood,protectMealRecycle,settleOrdinaryMealRecycle,foodCount,validMealHistory,type MealFood} from "./shirou-meal";
 import {ASC_CAST,ASC_EFFECT,shishigouAscensionProvider,shishigouAscensionGrantedAbility,hasPendingAscSpell,startAscSpell,ascPendingSpells,commitAscSpell,COLD_STORE,COLD_EFFECT,COLD_TARGET,COLD_RECEIPT,COLD_REVEAL,COLD_REVEAL_EFFECT,COLD_REVEAL_SLOT,COLD_ATTRIBUTE,COLD_POWER_TARGET,COLD_DESTINATION,isColdStorageAbility,coldStorageCandidates,captureColdStorageLifecycle,recordColdStorage,validColdStorageForRestore,coldRevealCandidates,coldSpellOptions,commitColdReveal,commitColdCast,coldRevealSpells,shishigouSpecialApplied,type ColdAgilityProof} from './shishigou-cold-storage';
+import {JULIUS_AGING,JULIUS_AGING_EFFECT,JULIUS_AGING_MODE,JULIUS_AGING_DISCARD,JULIUS_AGING_REMOVE,JULIUS_AGING_RANDOM} from './julius-aging-contract';
+import {validJuliusAgingSource,juliusAgingInventory,juliusAgingMode,juliusAgingDiscardSelection,beginJuliusAging,juliusAgingFallbackStarted,startJuliusAgingFallback,settleJuliusAging} from './julius-aging';
+import {JULIUS_DELAY,JULIUS_DELAY_EFFECT,isJuliusDelayAbility} from './julius-stealth-contract';
+import {canJuliusDelay,establishJuliusDelay,recordJuliusDelayPayment} from './julius-stealth';
 import {PARVATI_AROUND,normalizeParvatiAroundAttributes,recordParvatiAroundRecycle,validCurrentParvatiMovement,validParvatiAroundHistory} from './parvati-around';
 import {parvatiAtEliminationRisk} from './parvati-elimination';
 import {PARVATI_DRAW_SOURCE,PARVATI_DRAW,PARVATI_DRAW_EFFECT,PARVATI_DRAW_FINISH,beginParvatiDraw,pendingParvatiDrawnCard,finishParvatiDraw,validParvatiDrawParent,validParvatiDrawHistory,recordParvatiFormalDrawPlay} from './parvati-draw';
@@ -8172,6 +8176,7 @@ function canActivate(s: GameState, sourceId: string, a: AuthoringAbility, event?
     if(a.id===MEAL_MENU&&!mealMenuChoices(s,c.controllerPlayerId).length)return false;
   }
   if (a.id===FRANK_BATTLE_PRINTED_COST && frankBattlePrintedMana(s,context(s,sourceId,a.id,event),a)===undefined) return false;
+  if(a.id===JULIUS_DELAY&&(!isJuliusDelayAbility(a,card(s,sourceId).definitionId)||event||!canJuliusDelay(s,card(s,sourceId).controllerPlayerId,sourceId)))return false;
   if(a.id===JINAKO_ASCENSION_SKIP&&(!isJinakoAscensionAbility(a,card(s,sourceId).definitionId)||event||!canJinakoSkipDeployment(s,card(s,sourceId).controllerPlayerId)))return false;
   if(publicToolAbilityKind(a.id))return false; // Tools use their actor-specific native authority, including their owner.
   if((a.id===CIEL_SOUL_CRUSH||a.id===CIEL_GRANTED_SOUL_CRUSH)&&(!cielSoulCrushPlan(s,context(s,sourceId,a.id,event),a)?.targetIds.length||event))return false;
@@ -15602,6 +15607,38 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
       });
       break;
     }
+    case JULIUS_AGING_EFFECT: {
+      if(!validJuliusAgingSource(s,ctx,a))reject('invalid_source','Invalid native Julius aging settlement');
+      const mode=juliusAgingMode(s,ctx);
+      if(mode===JULIUS_AGING_REMOVE){
+        const selected=juliusAgingDiscardSelection(s,ctx);
+        if(!selected)reject('illegal_target','Choose exactly two own discard cards');
+        resolveEffect(s,ctx,{type:'move_card',target:JULIUS_AGING_DISCARD,from:'discard',to:{zone:'removed_from_game'}});
+        if(!selected.every(id=>card(s,id).zone==='removed_from_game')||!settleJuliusAging(s,ctx,mode,selected))reject('resolution_failed','Julius aging removal did not settle atomically');
+      }else if(mode===JULIUS_AGING_RANDOM){
+        const hand=juliusAgingInventory(s,ctx.controllerId).hand;
+        resolveEffect(s,ctx,{type:'move_card',random:'hand',count:1,scope:{subject:'controller'},to:{zone:'discard'},target:'current_hand_pool'});
+        const ids=hand.filter(id=>card(s,id).zone==='discard');
+        if(ids.length!==1)reject('resolution_failed','Julius random discard did not settle');
+        const discarded=card(s,ids[0]!);
+        discarded.visibility={scope:'public'};
+        runtime(s).events.push({type:'random_hand_discard',playerId:ctx.controllerId,controllerId:ctx.controllerId,sourceCardId:ctx.sourceCardId,
+          abilityId:a.id,cardInstanceId:discarded.instanceId,fromZone:'hand',toZone:'discard',movedCount:1,visibility:'public',
+          details:{cardName:definition(s,discarded.instanceId)?.name??discarded.definitionId,sourceName:'快速老化'}});
+        if(!settleJuliusAging(s,ctx,mode,ids))reject('resolution_failed','Julius random discard receipt did not settle');
+      }else if(juliusAgingInventory(s,ctx.controllerId).modes.length){
+        reject('illegal_target','Choose an available Julius aging branch');
+      }else if(!juliusAgingFallbackStarted(s,ctx)){
+        if(!startJuliusAgingFallback(s,ctx))reject('invalid_source','Invalid Julius aging fallback');
+        const remaining=[{type:JULIUS_AGING_EFFECT}];
+        if(!drawCardsWithAutomaticRecycle(s,ctx,1,remaining))executeEffects(s,ctx,remaining);
+      }else if(!settleJuliusAging(s,ctx,'unavailable',[]))reject('resolution_failed','Julius aging fallback did not settle');
+      break;
+    }
+    case JULIUS_DELAY_EFFECT: {
+      if(!isJuliusDelayAbility(a,card(s,ctx.sourceCardId).definitionId)||!establishJuliusDelay(s,p.id,ctx.sourceCardId))reject('invalid_source','Invalid paid Julius battle deployment');
+      break;
+    }
     case JINAKO_SKIP_EFFECT: {
       if(!isJinakoAscensionAbility(a,card(s,ctx.sourceCardId).definitionId)||!canJinakoSkipDeployment(s,p.id))reject('invalid_source','Jinako may skip only her own uncompleted deployment');
       const id=p.id+'-'+JINAKO_CONVERSION_CARD;
@@ -18860,6 +18897,15 @@ function findPendingTargetRestoreSpec(
   a: AuthoringAbility,
   effects: RuleNode[],
 ): PendingTargetRestoreSpec | undefined {
+  if(a.id===JULIUS_AGING&&effects[0]?.type===JULIUS_AGING_EFFECT){
+    if(!validJuliusAgingSource(s,ctx,a))return;
+    const {modes,discard}=juliusAgingInventory(s,ctx.controllerId);
+    if(ctx.selections[JULIUS_AGING_MODE]===undefined&&modes.length===2)
+      return {target:a.targets[0]!,candidates:modes,min:1,max:1,remainingEffects:effects};
+    if(juliusAgingMode(s,ctx)===JULIUS_AGING_REMOVE&&ctx.selections[JULIUS_AGING_DISCARD]===undefined)
+      return {target:a.targets[1]!,candidates:discard,min:2,max:2,remainingEffects:effects};
+    return;
+  }
   if (a.id===GOREDOLF_OPENING && isGoredolfOpeningEffect(effects[0])) {
     if (Object.prototype.hasOwnProperty.call(ctx.selections,GOREDOLF_OPENING_TARGET)) return;
     const plan=goredolfOpeningPlan(s,ctx);
@@ -24957,6 +25003,7 @@ function beginParticipantDispute(s:GameState,ctx:EffectContext,chosen:string,coh
 }
 function executeEffects(s: GameState, ctx: EffectContext, effects: RuleNode[]): void {
   const a = abilityDefinition(s, ctx.sourceCardId, ctx.abilityId);
+  if(a.id===JULIUS_AGING&&!beginJuliusAging(s,ctx,a))reject('invalid_source','Invalid or already settled Julius aging');
   if(isTokiomiBurnCandidate(a)){
     if(!exactRestoreValue(effects,a.effects)||!validTokiomiBurnAbility(a,card(s,ctx.sourceCardId).definitionId))reject('illegal_action','Invalid Tokiomi Burn ability');
     if(isTokiomiFireProvision(a)&&trustedTokiomiFireProvision(s,ctx,a)){provisionGameStartSkillCards(s,ctx,a);return;}
@@ -26989,6 +27036,7 @@ function executeAbilityMutable(s: GameState, ctx: EffectContext, livePhaseComman
     ctx.resourceCostKey=key;
     runtime(s).events.push({type:'ability_cost_paid',playerId:p.id,sourceCardId:ctx.sourceCardId,abilityId:a.id,roundNumber:s.round.roundNumber,resource:'mana',before:shishigouManaBefore,after:shishigouManaBefore-ownAbilityMana,delta:-ownAbilityMana,details:{paymentKey:key,nominalMana:String(manaCost)}});
   }
+  if(a.id===JULIUS_DELAY&&!recordJuliusDelayPayment(s,p.id,ctx.sourceCardId,manaCost,ownAbilityMana))reject('invalid_cost','Invalid committed Julius delay payment');
   if (fixedControllerManaCost && isAddToAttackRouteCandidate(a)) executeFixedControllerManaCost(s, ctx, a);
   if (names.length) runtime(s).calculations.push({ controllerId: p.id, lines: names.map(name => ({ label: name, value: ctx.variables[name]! })) });
   for (const cost of a.cost.filter(c => c.type === 'move_source_card')) moveCard(s, ctx.sourceCardId, str(node(cost.to).zone));

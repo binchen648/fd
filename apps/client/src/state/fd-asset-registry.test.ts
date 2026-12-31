@@ -905,3 +905,19 @@ it('renders all five exact native Shishigou faces and actual own ascension previ
  expect(projectSevenAuthoringSessionFixture(room,'p1').self.ownAscensionPreview).toMatchObject({imageUrl:urls[4]});
  for(const who of ['p2','spectator'])expect(room.projectToClientState(who).ownAscensionPreview?.definitionId).not.toBe(id+'.skill.ascension');
 });
+
+it('renders the three original Julius faces and the native ability-only package with a private ascension preview',()=>{
+ const id='master.julius',base='/assets/fd/real/chm-used/masters/master-julius/';
+ expect(approvedAuthoringMasterIds).toContain(id);
+ const face=(suffix:string)=>resolveCardImageUrl({definitionId:id+'.'+suffix});
+ const urls=[resolveEntityImageUrl('master',id),face('command-spell'),face('skill.ascension')];
+ expect(urls).toEqual(Array.from({length:3},(_,i)=>base+String(i).padStart(2,'0')+'.png'));
+ for(const suffix of ['overview','skill.s1','skill.s1a'])expect(face(suffix)).toBe(urls[0]);
+ expect(urls.map(url=>createHash('sha256').update(readFileSync(publicAssetFile(url))).digest('hex'))).toEqual([
+  '1166e0c83f579bac9ffab9ad3bc33796c4712168a8b1db0fb26f56421672fbdd','be064a1f58b596829b9dbc79cb8cba58a77c15dd5e17e51c52ae4022fe97388d','494a1a65f6eb5cf90ab490eeddb89469fdf47a07c4b40a2aedacf26b5c749f3c']);
+ const room=createMatchSession({seed:17,preserveRosterOrder:true,randomizeInitialSeats:false,humanPlayerIds:humans,startingMasterIds:['master.julius','master.kayneth','master.shinji','master.kiritsugu','master.maiya','master.gatou','master.irisviel'],startingServantIds:['servant.shakespeare','servant.artoriac','servant.drake','servant.achilles','servant.artoria-alt','servant.ereshkigal','servant.tomoe']});
+ finishOpening(room);
+ for(const suffix of ['skill.s1','skill.s1a']){const c=room.state.cards.find(c=>c.ownerPlayerId==='p1'&&c.definitionId===id+'.'+suffix)!;expect(c.zone).toBe('skill');expect(room.state.abilityRuntime!.pack.cards[c.definitionId]!.playTiming.mode).toBe('ability_only');}
+ expect(projectSevenAuthoringSessionFixture(room,'p1').self.ownAscensionPreview).toMatchObject({imageUrl:urls[2]});
+ for(const who of ['p2','spectator'])expect(room.projectToClientState(who).ownAscensionPreview?.definitionId).not.toBe(id+'.skill.ascension');
+});

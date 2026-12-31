@@ -1,3 +1,5 @@
+import {JULIUS_AGING} from './julius-aging-contract';
+import {juliusAgingDrawParent} from './julius-aging';
 import {PARVATI_DRAW,validParvatiDrawParent} from './parvati-draw';
 import { isCurrentNativeRoundAttemptEvent, isHistoricalNativeRoundAttemptEvent } from './round-attempt-event';
 import {isScheduledBattleEntryDraw,provenScheduledBattleEntryDraw} from './scheduled-battle-entry-draw';
@@ -82,6 +84,7 @@ export function ordinaryDisputeParent(s:GameState,ctx:EffectContext,suffix:RuleN
   const sourceId=ctx.sourceCardId;
   const servantOrigin=!!copy||native&&(r.pack.characters?.[p.servantCardId]?.cardIds.includes(definitionId)===true||historical&&retiredMelusineDrawSource(s,p.id,sourceId,historicalSettledIndex));
   const def=defs[definitionId],ability=def?.abilities.find(a=>a.id===ctx.abilityId);if(!def||!ability)return false;
+  if(ability.id===JULIUS_AGING)return native&&claim.baseRequested===1&&!claim.operation&&!claim.drawingPlayerId&&!claim.parentTransactionId&&juliusAgingDrawParent(s,ctx,ability,suffix,round,historical,phaseAtUse);
   if(isScheduledBattleEntryDraw(ability)&&ctx.event?.type==='controller_combat_action_window'){
    return servantOrigin&&(historical?phaseAtUse:s.round.activePhase)==='battle'&&claim.baseRequested===1&&!claim.operation&&!claim.drawingPlayerId&&!claim.parentTransactionId&&!suffix.length&&provenScheduledBattleEntryDraw(s,ctx,ability,round,historical);
   }

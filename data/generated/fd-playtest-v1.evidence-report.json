@@ -2,7 +2,7 @@
   "schemaVersion": "fd-playtest-evidence-report-v1",
   "packId": "fd-playtest-v1",
   "summary": {
-    "masters": 47,
+    "masters": 48,
     "servants": 119,
     "events": 80,
     "blockingIssues": 0
@@ -3316,6 +3316,72 @@
       "capabilityStatus": "HOST_ADJUDICATED",
       "htmPath": "chm-extract/吉娜可·加里吉利.htm",
       "imagePath": "apps/client/public/assets/fd/real/chm-used/masters/master-jinako/01.png",
+      "imageIndex": 2,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "master.julius",
+      "displayName": "尤里乌斯·贝尔奇斯科·哈维",
+      "entityKind": "master",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/尤里鸟斯·贝尔奇斯科·哈维.htm",
+      "imagePath": "apps/client/public/assets/fd/real/chm-used/masters/master-julius/00.png",
+      "imageIndex": 0,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "master.julius.command-spell",
+      "displayName": "令咒",
+      "entityKind": "command_spell",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/尤里鸟斯·贝尔奇斯科·哈维.htm",
+      "imagePath": "apps/client/public/assets/fd/real/chm-used/masters/master-julius/02.png",
+      "imageIndex": 3,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "master.julius.overview",
+      "displayName": "尤里乌斯·贝尔奇斯科·哈维",
+      "entityKind": "master_overview",
+      "capabilityStatus": "FULL",
+      "htmPath": "chm-extract/尤里鸟斯·贝尔奇斯科·哈维.htm",
+      "imagePath": "apps/client/public/assets/fd/real/chm-used/masters/master-julius/00.png",
+      "imageIndex": 0,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "master.julius.skill.ascension",
+      "displayName": "黑蝎",
+      "entityKind": "master_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/尤里鸟斯·贝尔奇斯科·哈维.htm",
+      "imagePath": "apps/client/public/assets/fd/real/chm-used/masters/master-julius/02.png",
+      "imageIndex": 4,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "master.julius.skill.s1",
+      "displayName": "代码-潜行",
+      "entityKind": "master_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/尤里鸟斯·贝尔奇斯科·哈维.htm",
+      "imagePath": "apps/client/public/assets/fd/real/chm-used/masters/master-julius/00.png",
+      "imageIndex": 1,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "master.julius.skill.s1a",
+      "displayName": "快速老化",
+      "entityKind": "master_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/尤里鸟斯·贝尔奇斯科·哈维.htm",
+      "imagePath": "apps/client/public/assets/fd/real/chm-used/masters/master-julius/01.png",
       "imageIndex": 2,
       "reviewedAgainstImage": true,
       "issueCodes": []
