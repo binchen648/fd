@@ -1,5 +1,4 @@
-import { referenceSevenMasters } from '../acceptance/seven-roster-test-helpers';
-import { afterKiritsuguSetup } from '../../src/__tests__/kiritsugu-fixture-opening';
+import { finishOpening } from '../acceptance/seven-roster-test-helpers';
 ﻿import { describe, expect, it } from 'vitest';
 
 import type { AuthoringAbility } from '../../src/ability/types';
@@ -33,7 +32,13 @@ function activateAttack(session: ReturnType<typeof createMatchSession>, ownerPla
 }
 
 function twoBattlefieldSession(): ReturnType<typeof createMatchSession> {
-  const session = afterKiritsuguSetup(createMatchSession({ startingMasterIds: referenceSevenMasters, seed: 20260904, humanPlayerId: 'p1', humanPlayerIds: ['p1'] }));
+  const session = createMatchSession({
+    // Preserve the successful pre-Chloe seed's exact seats; do not retest random roster selection here.
+    startingMasterIds: ['master.shinji', 'master.gatou', 'master.maiya', 'master.olga-marie', 'master.irisviel', 'master.kiritsugu', 'master.kayneth'],
+    startingServantIds: ['servant.bradamante', 'servant.ushiwakamaru', 'servant.muramasa', 'servant.hassanhf', 'servant.ibaraki', 'servant.ashwatthama', 'servant.mechaeli'],
+    preserveRosterOrder: true, seed: 20260904, humanPlayerId: 'p1', humanPlayerIds: ['p1'],
+  });
+  finishOpening(session);
   expect(session.pairings.find((pairing) => pairing.playerId === 'p1')?.master.id).toBe('master.shinji');
   session.state.round.activePhase = 'battle';
   session.state.eventPlacements = [];

@@ -79,6 +79,25 @@ export function buildTacticalProfile(character:ExecutableCharacterDefinition,
             ability.activation.requiresSourceState==='active'&&effect?.type===ARJUNA_JUDGMENT_EFFECT&&Object.keys(effect).length===1&&
             !ability.cost.length&&!ability.targets.length){mark('defeat',id);mark('control',id);}
         }
+        if (character.id==='servant.chloe' && card.cardType==='servant_skill' &&
+            (card as ExecutableCardDefinition).ownerId===character.id && ability.kind==='phase_action' &&
+            ability.execution.mode==='automatic' && ability.effects.length===1) {
+          const effect=ability.effects[0]!;
+          if(card.id==='servant.chloe.skill.sc-chloe-1'&&id==='sc-chloe-1.ubw-exchange'&&
+             ability.activation.phase==='action'&&ability.activation.requiresSourceState==='active'&&
+             effect.type==='chloe_ubw_exchange'&&effect.targetRef==='chloe_ubw_close_target'&&Object.keys(effect).length===2){
+            mark('extraAttack',id);mark('handConversion',id);
+          }
+          if(card.id==='servant.chloe.skill.sc-chloe-2'&&id==='sc-chloe-2.projection-magic'&&
+             ability.activation.phase==='action'&&ability.activation.requiresSourceState==='active'&&
+             effect.type==='chloe_projection_magic'&&Object.keys(effect).length===1) mark('power',id);
+          if(card.id==='servant.chloe.skill.sc-chloe-3'&&id==='sc-chloe-3.passive-play'&&
+             ability.activation.phase==='action'&&
+             effect.type==='chloe_passive_play'&&effect.targetRef==='chloe_passive_play_card'&&Object.keys(effect).length===2)mark('extraAttack',id);
+          if(card.id==='servant.chloe.skill.sc-chloe-3'&&id==='sc-chloe-3.crane-wing'&&
+             ability.activation.phase==='combat'&&ability.activation.requiresSourceState==='active'&&
+             effect.type==='chloe_crane_wing'&&Object.keys(effect).length===1) mark('extraAttack',id);
+        }
         if(character.id==='servant.parvati'){
           if(isParvatiDrawAbility(ability,card.id))mark('draw',id);
           if(isParvatiTrishulaPlay(ability,card.id))mark('extraAttack',id);
