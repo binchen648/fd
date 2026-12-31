@@ -1,6 +1,7 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import pack from '../../../../data/generated/fd-playtest-v1.content-library.json';
 import { MatchSession, restoreMatchSession } from '../../src/match-session';
+import { isRedSkillCard } from '../../src/ability/skill-copy-stance';
 import {
   advanceAbilityPhase,
   completePlayerActionTurn,
@@ -605,5 +606,74 @@ describe('Sion EX & New Chaldea class-skill name aliases', () => {
 
     expect(state.abilityRuntime!.revealedServants).toContain(actor.id);
     expect(state.abilityRuntime!.cardState[windCrane.instanceId]!.active).toBe(false);
+  });
+
+  it('5. Ascended Sion 新迦勒底 单独行动 enforces first-half seat requirement on play and preserves red-skill gate', () => {
+    const session = createSionSession('servant.atalanta');
+    const state = session.state;
+    const runtimePack = state.abilityRuntime!.pack.cards;
+    const indepDefId = 'master.sion.skill.new-chaldea.independent-action';
+    const indepDef = runtimePack[indepDefId];
+    const atalantaDef = runtimePack['servant.atalanta.skill.sc-atalanta-3'];
+    expect(isRedSkillCard(indepDef)).toBe(true);
+    expect(indepDef?.playRequirements).toEqual(atalantaDef?.playRequirements);
+
+    const actor = state.players.find(p => p.masterCardId === 'master.sion')!;
+    actor.locationId = 'shinto';
+    actor.mana = 12;
+
+    const newChaldeaIndepId = `${actor.id}-new-chaldea-indep`;
+    state.cards.push({
+      instanceId: newChaldeaIndepId,
+      definitionId: indepDefId,
+      ownerPlayerId: actor.id,
+      controllerPlayerId: actor.id,
+      zone: 'skill',
+      visibility: { scope: 'public' },
+    });
+    state.abilityRuntime!.cardState[newChaldeaIndepId] = {
+      active: false,
+      faceDown: false,
+      playedRound: 0,
+    };
+
+    // Second half of turn order (7 active players => first half is indices 0,1,2; actor at seat 1 with startingSeat 4 is index 4 >= 3).
+    advanceAbilityPhase(state, 'action', 2);
+    state.round.startingSeat = 4;
+    state.round.prioritySeat = actor.seat;
+    initializeActionTurns(state);
+    expect(session.dispatchPlayerAction(actor.id, { type: 'skip_normal_move' }).ok).toBe(true);
+
+    const secondHalfActions = getLegalActions(state, actor.id);
+    expect(secondHalfActions.some(a => a.type === 'stage_attack_card' && a.cardInstanceId === newChaldeaIndepId)).toBe(false);
+    const before = structuredClone(state);
+    const rejected = session.dispatchPlayerAction(actor.id, { type: 'stage_attack_card', cardInstanceId: newChaldeaIndepId });
+    expect(rejected.ok).toBe(false);
+    expect(rejected.rejection?.code).toBe('play_requirement');
+    expect(state).toEqual(before);
+
+    // Positive control: first half of turn order (startingSeat = actor.seat => index 0 < 3) allows face-up play only (red-back skill).
+    state.round.startingSeat = actor.seat;
+    const firstHalfActions = getLegalActions(state, actor.id);
+    expect(firstHalfActions).toContainEqual({ type: 'stage_attack_card', cardInstanceId: newChaldeaIndepId });
+    expect(firstHalfActions.some(a => a.type === 'stage_attack_card' && a.cardInstanceId === newChaldeaIndepId && a.faceDown)).toBe(false);
+    const faceDownRejected = session.dispatchPlayerAction(actor.id, { type: 'stage_attack_card', cardInstanceId: newChaldeaIndepId, faceDown: true });
+    expect(faceDownRejected.ok).toBe(false);
+    expect(faceDownRejected.rejection?.code).toBe('illegal_face_down');
+
+    const partner = state.cards.find(c => c.controllerPlayerId === actor.id && c.zone === 'hand')!;
+    expect(session.dispatchPlayerAction(actor.id, { type: 'stage_attack_card', cardInstanceId: newChaldeaIndepId }).ok).toBe(true);
+    expect(session.dispatchPlayerAction(actor.id, { type: 'stage_attack_card', cardInstanceId: partner.instanceId }).ok).toBe(true);
+    expect(session.dispatchPlayerAction(actor.id, { type: 'confirm_staged_attack' }).ok).toBe(true);
+    expect(state.cards.find(c => c.instanceId === newChaldeaIndepId)?.zone).toBe('attack_area');
+
+    const vpBefore = actor.vp;
+    const gain = session.dispatchPlayerAction(actor.id, {
+      type: 'activate_ability',
+      cardInstanceId: newChaldeaIndepId,
+      abilityId: 'sion.new-chaldea.independent-action.1',
+    });
+    expect(gain.ok, JSON.stringify(gain.rejection)).toBe(true);
+    expect(session.state.players.find(p => p.id === actor.id)!.vp).toBe(vpBefore + 3);
   });
 });
