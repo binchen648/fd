@@ -4,7 +4,7 @@ import {ASC_CAST,ASC_EFFECT,shishigouAscensionProvider,shishigouAscensionGranted
 import {PARVATI_AROUND,normalizeParvatiAroundAttributes,recordParvatiAroundRecycle,validCurrentParvatiMovement,validParvatiAroundHistory} from './parvati-around';
 import {parvatiAtEliminationRisk} from './parvati-elimination';
 import {PARVATI_DRAW_SOURCE,PARVATI_DRAW,PARVATI_DRAW_EFFECT,PARVATI_DRAW_FINISH,beginParvatiDraw,pendingParvatiDrawnCard,finishParvatiDraw,validParvatiDrawParent,validParvatiDrawHistory,recordParvatiFormalDrawPlay} from './parvati-draw';
-import {PARVATI_PLAY,liveParvatiPlaySource,recordParvatiTrishulaDeclaration,recordParvatiTrishulaSelection,recordParvatiCommittedAttacks,recordParvatiMagicBatch,parvatiTrishulaArmed,validParvatiTrishulaHistory} from './parvati-trishula';
+import {PARVATI_PLAY,PARVATI_HAND_PLAY_SPEC,liveParvatiPlaySource,recordParvatiTrishulaDeclaration,recordParvatiTrishulaSelection,recordParvatiCommittedAttacks,recordParvatiMagicBatch,parvatiTrishulaArmed,validParvatiTrishulaHistory} from './parvati-trishula';
 import {recordLionKingActualPlay,lionKingCurrentPlay,recordLionKingRetiredBatch,validLionKingRemovalHistory,recordLionKingBlessing,validLionKingBlessingHistory,type LionKingRetiredEvent} from './lionking-removal-history';
 import { hasCurrentAlteraOrbitalEntry, hasHistoricalAlteraOrbitalEntry, qualifiesAsBattleAttack, readAlteraPlacementAnchor, planAlteraTearRelocation, commitAlteraTearRelocation, validAlteraRelocationHistory } from './battle-attack-eligibility';
 import { isNonRecursivePrintedAttackPower } from './printed-attack-rank';
@@ -433,6 +433,7 @@ import {
   CHLOE_UBW_CLOSE_TARGET,
   CHLOE_UBW_EFFECT,
   CHLOE_UBW_PLAY_TARGET,
+  CHLOE_UBW_PLAY_SPEC,
   buildChloeUbwPlayDecision,
   chloeActiveAttackPrintedPowerSum,
   chloeCraneWingDueKey,
@@ -5347,9 +5348,9 @@ function candidates(s: GameState, ctx: EffectContext, target: RuleNode): string[
   }
   if (target.id === 'parvati-trishula-hand') {
     return s.cards
-      .filter(c => c.controllerPlayerId === ctx.controllerId && c.zone === 'hand' &&
+      .filter(c => c.controllerPlayerId === ctx.controllerId && parvatiEffectPlaySpec.sourceZones.includes(c.zone) &&
         isParvatiBasicAttackFace(s, c.instanceId) &&
-        canPlayEffectCardCandidate(s, ctx.controllerId, c.instanceId, ['hand'], isParvatiBasicAttackFace))
+        canPlayEffectCardCandidate(s, ctx.controllerId, c.instanceId, parvatiEffectPlaySpec.sourceZones, parvatiEffectPlaySpec.allowsFace))
       .map(c => c.instanceId);
   }
   if (target.id === 'parvati-trishula-opponent') {
@@ -10931,6 +10932,31 @@ function effectPlayPolicyFor(
 function isParvatiBasicAttackFace(s: GameState, id: string): boolean {
   return definition(s, id)?.cardType === 'basic_attack';
 }
+type OptionalEffectPlaySpec = { readonly sourceZones: readonly string[]; readonly max: number; readonly allowsFace?: EffectPlayPolicy['allowsFace'] };
+const parvatiEffectPlaySpec: OptionalEffectPlaySpec = { ...PARVATI_HAND_PLAY_SPEC, allowsFace: isParvatiBasicAttackFace };
+function optionalEffectPlaySpec(targetId: unknown): OptionalEffectPlaySpec | undefined {
+  if (targetId === CHLOE_UBW_PLAY_TARGET) return CHLOE_UBW_PLAY_SPEC;
+  if (targetId === 'parvati-trishula-hand') return parvatiEffectPlaySpec;
+  return undefined;
+}
+function effectPlayOriginalFace(cardInstanceId: string): BabylonPlay {
+  return { type: 'play_card', cardInstanceId, faceDown: false };
+}
+function effectPlayConvertedFace(s: GameState, actor: string, cardInstanceId: string, policy: EffectPlayPolicy): BabylonPlay | undefined {
+  return policy.sourceZones.includes('hand') ? basicConversionChoice(s, actor, cardInstanceId) : undefined;
+}
+/** Admission-only face quote: minimum own mana is not a committed payment.
+ * In particular an undecided native Balmung may quote zero, but its actual
+ * payment must still be selected and replayed in the native transaction. */
+function* quotedEffectPlayFaces(s: GameState, actor: string, cardInstanceId: string, policy: EffectPlayPolicy): Generator<number> {
+  const original = effectPlayModeQuote(s, actor, effectPlayOriginalFace(cardInstanceId), policy);
+  if (original !== undefined) yield original;
+  const converted = effectPlayConvertedFace(s, actor, cardInstanceId, policy);
+  if (converted) {
+    const quote = effectPlayModeQuote(s, actor, converted, policy);
+    if (quote !== undefined) yield quote;
+  }
+}
 function canPlayEffectCardCandidate(
   s: GameState,
   playerId: string,
@@ -10940,12 +10966,10 @@ function canPlayEffectCardCandidate(
   extraManaCost = 0,
 ): boolean {
   const policy = effectPlayPolicyFor(sourceZones, allowsFace);
-  const choice: BabylonPlay = { type: 'play_card', cardInstanceId, faceDown: false };
-  const affordable = (quote: number | undefined) => quote !== undefined &&
-    (extraManaCost <= 0 || quoteOwnManaPayment(s, playerId, extraManaCost + quote) !== undefined);
-  if (affordable(effectPlayModeQuote(s, playerId, choice, policy))) return true;
-  const converted = sourceZones.includes('hand') ? basicConversionChoice(s, playerId, cardInstanceId) : undefined;
-  return !!converted && affordable(effectPlayModeQuote(s, playerId, converted, policy));
+  for (const minimumOwnMana of quotedEffectPlayFaces(s, playerId, cardInstanceId, policy)) {
+    if (extraManaCost <= 0 || quoteOwnManaPayment(s, playerId, extraManaCost + minimumOwnMana) !== undefined) return true;
+  }
+  return false;
 }
 function canPlayEffectBatch(
   s: GameState,
@@ -10956,10 +10980,10 @@ function canPlayEffectBatch(
 ): boolean {
   if (selectedIds.length === 0) return true;
   const policy = effectPlayPolicyFor(sourceZones, allowsFace);
-  const choices: BabylonPlay[] = selectedIds.map(id => ({ type: 'play_card', cardInstanceId: id, faceDown: false }));
+  const choices = selectedIds.map(effectPlayOriginalFace);
   if (effectPlayBatchQuote(s, playerId, choices, policy) !== undefined) return true;
   if (!sourceZones.includes('hand')) return false;
-  const converted = choices.map(c => basicConversionChoice(s, playerId, c.cardInstanceId));
+  const converted = choices.map(c => effectPlayConvertedFace(s, playerId, c.cardInstanceId, policy));
   if (!converted.some(Boolean)) return false;
   const visit = (index: number, current: BabylonPlay[]): boolean => {
     if (index >= choices.length) return effectPlayBatchQuote(s, playerId, current, policy) !== undefined;
@@ -10973,7 +10997,7 @@ function canPlayEffectBatch(
   return visit(0, choices);
 }
 function canPlayEffectFromHandOrDeck(s: GameState, playerId: string, cardInstanceId: string): boolean {
-  return canPlayEffectCardCandidate(s, playerId, cardInstanceId, ['hand', 'deck']);
+  return canPlayEffectCardCandidate(s, playerId, cardInstanceId, CHLOE_UBW_PLAY_SPEC.sourceZones);
 }
 function arjunaBlessedHeroProjectedCandidates(s: GameState, pending: PendingDecision): string[] {
   if (!validArjunaBlessedHeroPlayDecision(s, pending)) return [];
@@ -11042,9 +11066,9 @@ function projectedPendingDecisionMaximum(
   s: GameState, pending: PendingDecision, liveChoices: readonly string[],
   projectedBudget?: ReturnType<typeof pendingPlayBudget>,
 ): number {
-  const chloe = pending.target.id === CHLOE_UBW_PLAY_TARGET;
-  if (!chloe && pending.target.id !== 'parvati-trishula-hand') return pending.max;
-  let max = Math.min(pending.max, chloe ? 2 : 3, liveChoices.length);
+  const spec = optionalEffectPlaySpec(pending.target.id);
+  if (!spec) return pending.max;
+  let max = Math.min(pending.max, spec.max, liveChoices.length);
   while (max > 0 && faceUpCardPlayLimitReached(s, pending.controllerId, max)) max--;
   if (max <= 1) return max;
 
@@ -11058,10 +11082,8 @@ function projectedPendingDecisionMaximum(
     return typeof cost === 'number' && Number.isFinite(cost) && cost >= 0 ? [{ id, cost }] : [];
   }).sort((a,b) => a.cost-b.cost);
   max = Math.min(max, ranked.length);
-  const zones = chloe ? ['hand', 'deck'] : ['hand'];
-  const allowsFace = chloe ? undefined : isParvatiBasicAttackFace;
   const canComplete = (start: number, left: number, mana: number, selected: string[]): boolean => {
-    if (left === 0) return canPlayEffectBatch(s, pending.controllerId, selected, zones, allowsFace);
+    if (left === 0) return canPlayEffectBatch(s, pending.controllerId, selected, spec.sourceZones, spec.allowsFace);
     if (ranked.length-start < left || ranked.slice(start,start+left).reduce((sum, row) => sum+row.cost,0) > mana) return false;
     for (let i=start; i<=ranked.length-left; i++) {
       const row = ranked[i]!;
@@ -19152,17 +19174,13 @@ function pendingPlayBudget(s: GameState, pending: PendingDecision, choices: stri
     const a = restoredAbility(s,pending.context.sourceCardId,pending.context.abilityId);
     if (a) return { mana: player(s,pending.controllerId).mana, costs: bradamanteRingQuotes(s,pending.context,a) };
   }
-  if (pending.target.id === 'parvati-trishula-hand' || pending.target.id === CHLOE_UBW_PLAY_TARGET) {
-    const sourceZones = pending.target.id === CHLOE_UBW_PLAY_TARGET ? ['hand', 'deck'] : ['hand'];
-    const allowsFace = pending.target.id === 'parvati-trishula-hand' ? isParvatiBasicAttackFace : undefined;
-    const policy = effectPlayPolicyFor(sourceZones, allowsFace);
+  const spec = optionalEffectPlaySpec(pending.target.id);
+  if (spec) {
+    const policy = effectPlayPolicyFor(spec.sourceZones, spec.allowsFace);
     return {
       mana: player(s, pending.controllerId).mana + availableManaPaymentCredit(s, pending.controllerId),
       costs: Object.fromEntries(choices.flatMap(id => {
-        const normal = effectPlayModeQuote(s, pending.controllerId, { type: 'play_card', cardInstanceId: id, faceDown: false }, policy);
-        const convChoice = sourceZones.includes('hand') ? basicConversionChoice(s, pending.controllerId, id) : undefined;
-        const conv = convChoice ? effectPlayModeQuote(s, pending.controllerId, convChoice, policy) : undefined;
-        const quotes = [normal, conv].filter((v): v is number => v !== undefined);
+        const quotes = [...quotedEffectPlayFaces(s, pending.controllerId, id, policy)];
         return quotes.length ? [[id, Math.min(...quotes)] as const] : [];
       })),
     };
@@ -20292,10 +20310,10 @@ function parvatiTrishulaHandDecision(s:GameState,ctx:EffectContext,id:string,leg
      !liveParvatiPlaySource(s,source,ctx.controllerId)||runtime(s).usedAbilities[source.instanceId+':'+PARVATI_PLAY]!==s.round.roundNumber||
      Object.keys(ctx.selections).length||Object.keys(ctx.variables).length||ctx.bindings&&Object.keys(ctx.bindings).length)return;
   const hand = legacyUnfiltered
-    ? s.cards.filter(c=>c.controllerPlayerId===ctx.controllerId&&c.zone==='hand'&&isParvatiBasicAttackFace(s,c.instanceId)).map(c=>c.instanceId)
+    ? s.cards.filter(c=>c.controllerPlayerId===ctx.controllerId&&parvatiEffectPlaySpec.sourceZones.includes(c.zone)&&isParvatiBasicAttackFace(s,c.instanceId)).map(c=>c.instanceId)
     : candidates(s,ctx,{id:'parvati-trishula-hand',type:'card_instance'});
   if(!hand.length)return;
-  const max=Math.min(3,hand.length);
+  const max=Math.min(PARVATI_HAND_PLAY_SPEC.max,hand.length);
   return {id,controllerId:ctx.controllerId,context:ctx,target:{id:'parvati-trishula-hand',type:'card_instance',count:{min:0,max}},
     candidates:hand,min:0,max,remainingEffects:[]};
 }
@@ -31496,7 +31514,7 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
         if (!validChloeUbwPlayDecision(s, d, unmodifiedPrintedAttackRank, canPlayEffectFromHandOrDeck) ||
             selected.length > projectedPendingDecisionMaximum(s,d,liveChoices) || new Set(selected).size !== selected.length ||
             !selected.every(cid => liveChoices.includes(cid)) ||
-            !canPlayEffectBatch(s, playerId, selected, ['hand', 'deck'])) {
+            !canPlayEffectBatch(s, playerId, selected, CHLOE_UBW_PLAY_SPEC.sourceZones)) {
           reject('illegal_target', 'Select 0 to 2 distinct matching cards from hand or deck');
         }
         delete r.pendingDecision;
@@ -31509,13 +31527,13 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
             'effect',
             false,
             false,
-            ['hand', 'deck'],
+            CHLOE_UBW_PLAY_SPEC.sourceZones,
           );
           if (fromDeck && s.cards.some(c => c.ownerPlayerId === playerId && c.zone === 'deck')) {
             shuffle(s, playerId);
           }
         }
-        if (selected.length < 2 && active(s, d.context.sourceCardId) && !isCardCloseForbidden(s, d.context.sourceCardId, playerId)) {
+        if (selected.length < CHLOE_UBW_PLAY_SPEC.max && active(s, d.context.sourceCardId) && !isCardCloseForbidden(s, d.context.sourceCardId, playerId)) {
           closeOwnAttack(s, playerId, d.context.sourceCardId, false, CHLOE_UBW_ABILITY);
         }
         break;
@@ -31766,15 +31784,15 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
         const liveChoices = projectedPendingDecisionCandidates(s, d, playerId);
         if (!isCanonicalGenericPendingDecisionForRestore(s,d)||!Array.isArray(selected) || selected.length > projectedPendingDecisionMaximum(s,d,liveChoices) || new Set(selected).size !== selected.length ||
             !selected.every(id => liveChoices.includes(id)) ||
-            !canPlayEffectBatch(s, playerId, selected, ['hand'], isParvatiBasicAttackFace))
+            !canPlayEffectBatch(s, playerId, selected, parvatiEffectPlaySpec.sourceZones, parvatiEffectPlaySpec.allowsFace))
           reject('illegal_target', 'Select up to 3 distinct basic attacks from hand');
         delete r.pendingDecision;
         if(!recordParvatiTrishulaSelection(s,d.context.sourceCardId,playerId,selected))reject('invalid_source','Trishula selection requires a real declaration');
         if (selected.length) {
           if(!liveParvatiPlaySource(s,card(s,d.context.sourceCardId),playerId)||r.usedAbilities[d.context.sourceCardId+':'+PARVATI_PLAY]!==s.round.roundNumber)
             reject('invalid_source','Trishula requires its own committed action source');
-          playBatch(s,playerId,selected.map(id=>({type:'play_card' as const,cardInstanceId:id})),'effect',false,false,['hand'],false,0,undefined,undefined,false,false,
-            (state,id)=>definition(state,id)?.cardType==='basic_attack',d.context.sourceCardId);
+          playBatch(s,playerId,selected.map(id=>({type:'play_card' as const,cardInstanceId:id})),'effect',false,false,parvatiEffectPlaySpec.sourceZones,false,0,undefined,undefined,false,false,
+            parvatiEffectPlaySpec.allowsFace,d.context.sourceCardId);
         }
         break;
       }

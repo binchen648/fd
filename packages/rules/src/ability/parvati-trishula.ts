@@ -11,6 +11,7 @@ import { isHistoricalParvatiSource } from './parvati-source';
 
 export const PARVATI_TRISHULA='servant.parvati.skill.sc-parvati-3';
 export const PARVATI_PLAY='sc-parvati-3.trishula-play';
+export const PARVATI_HAND_PLAY_SPEC = { sourceZones: ['hand'], max: 3 } as const;
 export const PARVATI_DEFEAT='sc-parvati-3.trishula-defeat';
 const RECEIPT='parvati_trishula_magic_batch';
 const PREFIX='parvati-trishula-magic:';
@@ -48,7 +49,7 @@ export function recordParvatiTrishulaDeclaration(s:GameState,sourceId:string,act
 }
 export function recordParvatiTrishulaSelection(s:GameState,sourceId:string,actor:string,selected:readonly string[]):boolean{
  const declarations=authRows(s,DECLARED).filter(e=>sameUse(s,e,sourceId,actor));
- if(declarations.length!==1||authRows(s,SELECTED).some(e=>sameUse(s,e,sourceId,actor))||selected.length>3||new Set(selected).size!==selected.length)return false;
+ if(declarations.length!==1||authRows(s,SELECTED).some(e=>sameUse(s,e,sourceId,actor))||selected.length>PARVATI_HAND_PLAY_SPEC.max||new Set(selected).size!==selected.length)return false;
  appendAuthority(s,{type:SELECTED,playerId:actor,visibility:actor,sourceCardId:sourceId,abilityId:PARVATI_PLAY,roundNumber:s.round.roundNumber,
   details:{epoch:String(nativeRoundAttempt(s)),selected:JSON.stringify(selected)}});return true;
 }
@@ -164,7 +165,7 @@ export function validParvatiTrishulaHistory(s:GameState,verifySharedDecision?: (
   if(!use.playerId||!use.sourceCardId||!use.roundNumber||use.abilityId!==PARVATI_PLAY||use.details?.phase!=='action'||use.details.epoch!==String(nativeRoundAttempt(s,use.roundNumber,at))||!isHistoricalParvatiSource(s,use.sourceCardId,PARVATI_TRISHULA,use.playerId,use.roundNumber,at)||choices.length>1)return false;
   if(!choices.length){if(plays.length||magic.length||!pendingTrishulaSelection(s,use,verifySharedDecision))return false;continue;}
   const choice=choices[0]!;let ids:unknown;try{ids=JSON.parse(choice.details?.selected??'null');}catch{return false;}
-  if(choice.visibility!==choice.playerId||choice.abilityId!==PARVATI_PLAY||!Array.isArray(ids)||ids.length>3||new Set(ids).size!==ids.length||ids.length!==plays.length||!plays.every((e,i)=>e.cardInstanceId===ids[i]&&r.events.indexOf(e)>r.events.indexOf(choice))||r.events.indexOf(choice)<=at)return false;
+  if(choice.visibility!==choice.playerId||choice.abilityId!==PARVATI_PLAY||!Array.isArray(ids)||ids.length>PARVATI_HAND_PLAY_SPEC.max||new Set(ids).size!==ids.length||ids.length!==plays.length||!plays.every((e,i)=>e.cardInstanceId===ids[i]&&r.events.indexOf(e)>r.events.indexOf(choice))||r.events.indexOf(choice)<=at)return false;
   const phaseSequence=int(use.details.sequence,0),choiceAt=r.events.indexOf(choice);
   if(phaseSequence===undefined||phaseSequence>r.sequence)return false;
   const playedRows:Row[]=[];

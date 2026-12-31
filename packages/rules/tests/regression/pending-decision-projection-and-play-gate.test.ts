@@ -424,4 +424,77 @@ describe('Unified pendingDecision projection parity, playability, and playBudget
     expect(session.state.abilityRuntime!.pendingDecision).toBeUndefined();
   });
 
+  it('native Jinako/Parvati three-card selection quotes the cheapest faces but pays only the actual chosen modes', () => {
+    const session = createMatchSession({
+      ...AUTH, seed: 20, manualAiSteps: true, preserveRosterOrder: true, randomizeInitialSeats: false,
+      humanPlayerIds: ['p1'],
+      startingMasterIds: ['master.jinako','master.kayneth','master.shinji','master.kiritsugu','master.maiya','master.gatou','master.irisviel'],
+      startingServantIds: ['servant.parvati','servant.artoriac','servant.drake','servant.achilles','servant.artoria-alt','servant.ereshkigal','servant.tomoe'],
+    });
+    // Natural opening, deployment and action commands. No direct state setup or
+    // synthesized payment evidence; Miyama's actual event permits conversion.
+    finishOpening(session);
+    const submit = (room: MatchSession, action: Parameters<MatchSession['dispatchPlayerAction']>[1]) => {
+      const result = room.dispatchPlayerAction('p1', action);
+      expect(result.ok, JSON.stringify(result.rejection)).toBe(true);
+    };
+    for (let step = 0; step < 80; step++) {
+      const round = session.state.round;
+      if (round.prioritySeat === 1) {
+        if (round.activePhase === 'action') break;
+        if (round.activePhase === 'preparation') {
+          expect(session.passPriority('p1').ok).toBe(true);
+          continue;
+        }
+        if (round.activePhase === 'advance') {
+          const deploy = session.getPlayerView('p1').legalActions.find(a =>
+            a.type === 'deploy_player' && a.locationId === 'miyama_town');
+          if (deploy) submit(session, { type: 'deploy_player', locationId: 'miyama_town' });
+          else expect(session.passPriority('p1').ok).toBe(true);
+          continue;
+        }
+      }
+      expect(session.stepAiOnce(true).acted).toBe(true);
+    }
+    expect(session.state.round).toMatchObject({roundNumber:1,activePhase:'action',prioritySeat:1});
+    submit(session,{type:'skip_normal_move'});
+    for (let i=0; i<2; i++) submit(session,{type:'activate_ability',cardInstanceId:'p1-master.jinako.command-spell',abilityId:'command-spell.gain-mana'});
+    submit(session,{type:'activate_ability',cardInstanceId:'p1-master.jinako.skill.s2',abilityId:'jinako.basic-conversion'});
+    submit(session,{type:'stage_attack_card',cardInstanceId:'p1-servant.parvati.skill.sc-parvati-3'});
+    submit(session,{type:'stage_attack_card',cardInstanceId:'p1-basic.luck-1',faceDown:true});
+    submit(session,{type:'confirm_staged_attack'});
+    submit(session,{type:'activate_ability',cardInstanceId:'p1-servant.parvati.skill.sc-parvati-3',abilityId:PARVATI_PLAY});
+    const { pending, legal, projected } = assertPendingDecisionInvariants(session, 'p1');
+    expect(legal.max).toBe(3);
+    expect(projected.max).toBe(3);
+    const selected = ['p1-card.cardq2-1','p1-card.carda3-1','p1-card.cardq4-1'];
+    expect(projected.candidates).toEqual(expect.arrayContaining(selected));
+    expect(projected.playBudget).toEqual({mana:5,costs:{
+      'p1-card.cardq2-1':0,'p1-card.carda3-1':0,'p1-card.cardq4-1':1,'p1-basic.luck-2':0,'p1-card.cardb2-1':0,
+    }});
+    for (const viewer of ['p2','spectator:audit']) expect(session.projectToClientState(viewer).view.pendingDecision).toBeUndefined();
+    // The signed open selection is the authoritative intersection, never a
+    // budget-authorized execution. A legal conversion can cost more than its
+    // minimum quote and has to be explicitly selected.
+    const room = restoreMatchSession(session.serializeSession(),AUTH);
+    const choose = (ids: string[]) => submit(room,{type:'choose_target',decisionId:room.getPlayerView('p1').pendingDecision!.id,selectedIds:ids});
+    const facts = () => room.state.abilityRuntime!.attackPlayFacts!.filter(f => selected.includes(f.instanceId));
+    choose(selected);
+    expect(room.getPlayerView('p1').pendingDecision!.candidates).toEqual(['original','basic.surveil','cancel-effect-play']);
+    choose(['basic.surveil']);
+    expect(room.getPlayerView('p1').pendingDecision!.candidates).toEqual(['original','basic.luck','cancel-effect-play']);
+    choose(['cancel-effect-play']);
+    expect(room.getPlayerView('p1').pendingDecision).toMatchObject({id:pending.id,candidates:projected.candidates,min:0,max:3,playBudget:projected.playBudget});
+    expect(room.state.players[0]!.mana).toBe(5);
+    expect(facts()).toHaveLength(0);
+    choose(selected); choose(['basic.surveil']); choose(['basic.luck']);
+    expect(room.state.players[0]!.mana).toBe(3); // actual 1+0+1, not the min quote 0+0+1
+    expect(room.getPlayerView('p1').pendingDecision).toBeUndefined();
+    expect(facts()).toEqual([
+      expect.objectContaining({instanceId:selected[0],effectiveDefinitionId:'basic.surveil'}),
+      expect.objectContaining({instanceId:selected[1],effectiveDefinitionId:'basic.luck'}),
+      expect.objectContaining({instanceId:selected[2]}),
+    ]);
+  }, 30000);
+
 });
