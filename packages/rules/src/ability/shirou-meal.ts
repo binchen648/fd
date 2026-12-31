@@ -7,6 +7,7 @@ import { terrainIndexes } from './terrain-state';
 import { eventRevealAttributes } from './event-challenge';
 import { mapReplaceableAttributes, sameColorTokenAttribute } from './color-token';
 import { situationById } from '../core/match-situations';
+import { doEventsOfType } from '../do-incremental-capture';
 
 import {MEAL_MASTER,MEAL_PROCUREMENT,MEAL_MENU,MEAL_GLUTTONY,MEAL_ASCENSION,MEAL_DISCARD,MEAL_FOODS,MEAL_EFFECTS,isMealAbility,mealDefinitionForAbility,FOOD_LABELS,mealCombinations,type MealFood} from './shirou-meal-contract';
 export * from './shirou-meal-contract';
@@ -32,7 +33,7 @@ export function mealFoodPlay(s:GameState,id:string):boolean{
  const c=s.cards.find(c=>c.instanceId===id),d=c&&s.abilityRuntime?.pack.cards[c.definitionId] as ExecutableCardDefinition|undefined;
  if(c?.definitionId!==MEAL_MASTER+'.skill.ascension'||c.instanceId!=='master-ascension:'+c.ownerPlayerId+':'+c.definitionId||!c.generatedBy||!s.players.some(p=>p.id===c.ownerPlayerId&&p.masterCardId===MEAL_MASTER)||d?.ownerId!==MEAL_MASTER||!d.abilities.some(a=>a.id===MEAL_ASCENSION&&isMealAbility(a,d.id)))return false;
  const r=s.abilityRuntime!,provider=s.cards.find(x=>x.instanceId===c.generatedBy&&x.ownerPlayerId===c.ownerPlayerId);
- const receipts=r.events.filter(e=>e.type==='card_created'&&e.cardInstanceId===id);
+ const receipts=doEventsOfType(r.events,'card_created').filter(e=>e.type==='card_created'&&e.cardInstanceId===id);
  return receipts.length===1&&receipts[0]!.sourceCardId===provider?.instanceId&&receipts[0]!.playerId===c.ownerPlayerId&&receipts[0]!.toZone==='skill'&&receipts[0]!.movedCount===1&&!!provider&&r.pack.cards[provider.definitionId]?.abilities.some(a=>a.id===receipts[0]!.abilityId&&isAcceptedMasterAscensionUnlockAbility(a))===true;
 }
 export function mealProcurementOptions(s:GameState,actor:string):MealFood[]{
