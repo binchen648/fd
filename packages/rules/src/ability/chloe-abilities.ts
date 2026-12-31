@@ -17,6 +17,7 @@ export const CHLOE_UBW_ABILITY = 'sc-chloe-1.ubw-exchange';
 export const CHLOE_UBW_EFFECT = 'chloe_ubw_exchange';
 export const CHLOE_UBW_CLOSE_TARGET = 'chloe_ubw_close_target';
 export const CHLOE_UBW_PLAY_TARGET = 'chloe-ubw-play';
+export const CHLOE_UBW_PLAY_SPEC = { sourceZones: ['hand', 'deck'], max: 2 } as const;
 
 export const CHLOE_PROJECTION_ABILITY = 'sc-chloe-2.projection-magic';
 export const CHLOE_PROJECTION_EFFECT = 'chloe_projection_magic';
@@ -182,7 +183,7 @@ export function chloeUbwMatchingPlayCandidates(
   return state.cards
     .filter(c => {
       if (c.ownerPlayerId !== controllerId) return false;
-      if (c.zone !== 'hand' && c.zone !== 'deck') return false;
+      if (!CHLOE_UBW_PLAY_SPEC.sourceZones.some(zone => zone === c.zone)) return false;
       const bp = printedPower
         ? printedPower(state, c)
         : (() => {
@@ -206,7 +207,7 @@ export function buildChloeUbwPlayDecision(
   canPlayCard?: (state: GameState, controllerId: string, cardInstanceId: string) => boolean,
 ): PendingDecision {
   const candidates = chloeUbwMatchingPlayCandidates(state, ctx.controllerId, targetBasePower, printedPower, canPlayCard);
-  const max = Math.min(2, candidates.length);
+  const max = Math.min(CHLOE_UBW_PLAY_SPEC.max, candidates.length);
   const target: RuleNode = {
     id: CHLOE_UBW_PLAY_TARGET,
     type: 'card_instance',
@@ -269,7 +270,7 @@ export function validChloeUbwPlayDecision(
   }
   const expected = chloeUbwMatchingPlayCandidates(state, decision.controllerId, targetBasePower, printedPower, canPlayCard);
   const matches = (list: readonly string[]) =>
-    decision.max === Math.min(2, list.length) &&
+    decision.max === Math.min(CHLOE_UBW_PLAY_SPEC.max, list.length) &&
     decision.candidates.length === list.length &&
     decision.candidates.every((id, idx) => id === list[idx]);
   if (decision.min !== 0) return false;
