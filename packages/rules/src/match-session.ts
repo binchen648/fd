@@ -236,10 +236,10 @@ import { bindAkihaBattleVpRemainder } from './ability/akiha-red-vermilion';
 import { neutralIntimidationEntryFee } from './ability/event-movement-effects';
 import {
   ASHWATTHAMA_EXTRA_SITUATION_TARGET,
-  ashwatthamaExtraSituationDueKey,
   buildAshwatthamaExtraSituationDecision,
   hasAshwatthamaBurnAllSituations,
   hasAshwatthamaExtraSituationDue,
+  consumeUnavailableAshwatthamaSituations,
 } from './ability/ashwatthama-abilities';
 import { canOccupyLocationInState, getEnabledLocations } from './core/map-engine';
 import { hasActiveEmiyaUbw } from './ability/emiya-ubw';
@@ -8096,20 +8096,12 @@ export class MatchSession {
     if (targetState === this.state && this.completeIliyaHeavensCup()) return;
     if (this.hasPendingInteraction(targetState)) return;
     // Ashwatthama S2: after drawing situation, offer extra situation activation from situation discard pile.
-    const dueAshwatthama = !targetState.abilityRuntime?.preventEffects
-      ? targetState.players.find(
-          pl => pl.status === 'active' && hasAshwatthamaExtraSituationDue(targetState,pl.id),
-        )
-      : undefined;
-    if (dueAshwatthama && targetState.abilityRuntime) {
-      const dec = buildAshwatthamaExtraSituationDecision(targetState, dueAshwatthama.id, `ashwatthama-extra-sit:${round}:${dueAshwatthama.id}`);
-      if (dec) {
-        targetState.abilityRuntime.pendingDecision = dec;
-        return;
-      }
-      delete targetState.abilityRuntime.abilityUsage[ashwatthamaExtraSituationDueKey(dueAshwatthama.id)];
-    }
-    if (offerLostbeltPredrawExpansion(targetState)) return;
+    for(const dueAshwatthama of targetState.players.filter(pl=>pl.status==='active')){
+      if(!targetState.abilityRuntime||!hasAshwatthamaExtraSituationDue(targetState,dueAshwatthama.id))continue;
+      const dec=buildAshwatthamaExtraSituationDecision(targetState,dueAshwatthama.id,`ashwatthama-extra-sit:${round}:${dueAshwatthama.id}`);
+      if(dec){targetState.abilityRuntime.pendingDecision=dec;return;}
+      consumeUnavailableAshwatthamaSituations(targetState,dueAshwatthama.id);
+    }    if (offerLostbeltPredrawExpansion(targetState)) return;
     const schedule = fullRoundEventSchedule(targetState);
     while (opening.nextEvent < schedule.length) {
       const event = schedule[opening.nextEvent++]!;

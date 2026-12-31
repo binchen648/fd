@@ -345,6 +345,7 @@ import {
   ashwatthamaAngerDoubleKey,
   ashwatthamaCurseAtTrustedWin,
   recordAshwatthamaPhaseCommit,
+  recordAshwatthamaCastleTarget,
   recordAshwatthamaDustSettlement,
   recordAshwatthamaExtraSituationSelection,
   ashwatthamaExtraSituationInvocation,
@@ -15983,6 +15984,7 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
       const frankBookReplacement = ctx.abilityId===SHINJI_BOOK_ABILITY &&
         (previousServantDefinitionId==='servant.frank'||servantId==='servant.frank');
       const emiyaBookReplacement = ctx.abilityId===SHINJI_BOOK_ABILITY && servantId==='servant.emiya';
+      const ashwatthamaBookReplacement = ctx.abilityId===SHINJI_BOOK_ABILITY && servantId==='servant.ashwatthama';
       const retiredFrankSkills = frankBookReplacement&&previousServantDefinitionId==='servant.frank' ?
         s.cards.filter(c=>c.ownerPlayerId===p.id&&!c.generatedBy&&
           c.instanceId===p.id+'-'+c.definitionId&&/^servant\.frank\.skill\.sc-frank-[123]$/.test(c.definitionId))
@@ -16066,7 +16068,7 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
         sourceCardId: ctx.sourceCardId,
         abilityId: ctx.abilityId,
         movedCount: drawnCount,
-        ...((frankBookReplacement||emiyaBookReplacement)?{roundNumber:s.round.roundNumber,visibility:p.id,details:{
+        ...((frankBookReplacement||emiyaBookReplacement||ashwatthamaBookReplacement)?{roundNumber:s.round.roundNumber,visibility:p.id,details:{
           servantDefinitionId:servantId,previousServantDefinitionId,
           skillInstances:JSON.stringify(provisionedSkillIds.map((id,i)=>[id,skillCardIds[i]])),
           ...(retiredFrankSkills?{retiredFrankSkillInstances:JSON.stringify(retiredFrankSkills)}:{})
@@ -29816,7 +29818,6 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
         const invocation = ashwatthamaExtraSituationInvocation(s,playerId);
         if (!invocation) reject('invalid_state','Missing committed Time Turn use');
         delete r.pendingDecision;
-        delete r.abilityUsage[ashwatthamaExtraSituationDueKey(playerId)];
         const pile = s.situationDiscardPile ?? [];
         const idx = pile.indexOf(chosenSitId);
         if (idx >= 0) pile.splice(idx, 1);
@@ -29893,6 +29894,8 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
         if(!row)reject('illegal_target','Choose a current eligible attack ability');
         const [source,aid,name,value]=row;delete r.pendingDecision;
         modeState(s).castleRepeating={source,ability:aid,actor:playerId,round:s.round.roundNumber,castle:d.context.sourceCardId};
+        const ashRepeat=committedRepeatKey(s,source,aid);
+        if(ashRepeat&&!recordAshwatthamaCastleTarget(s,source,aid,playerId,ashRepeat))reject('invalid_state','Ashwatthama Castle repeat needs its own committed target');
         dispatch(s,playerId,{type:'activate_ability',cardInstanceId:source,abilityId:aid,...(name?{variables:{[name]:value!}}:{})});
         break;
       }

@@ -81,4 +81,15 @@ it('native Dust declaration and actual removal settle exactly once across signed
    if(variant==='duplicate'){r.events.push(structuredClone(event));r.processedEvents.push(key);}
    expect(isDeferredAbilityRuntimeProvenanceValidForRestore(row),variant).toBe(false);
  }
+ // Deleting both dedicated receipt tables AND the materialized gain cannot
+ // erase this genuinely committed shared phase use.
+ const erased=structuredClone(s), er=erased.abilityRuntime!;
+ er.events=er.events.filter(e=>e.type!=='ashwatthama_phase_committed'&&e.type!=='ashwatthama_dust_settled');
+ er.processedEvents=er.processedEvents.filter(k=>!k.startsWith('ashwatthama-phase-commit:')&&!k.startsWith('ashwatthama-dust-settled:'));
+ delete er.abilityUsage[ashwatthamaDustBonusKey(a.instanceId,s.round.roundNumber)];
+ expect(er.abilityUsage[`phase_action:${s.round.roundNumber}:${a.instanceId}:${ASHWATTHAMA_DUST_ABILITY}`]).toBe(1);
+ expect(isDeferredAbilityRuntimeProvenanceValidForRestore(erased)).toBe(false);
+ const materialized=structuredClone(s);
+ delete materialized.abilityRuntime!.abilityUsage[ashwatthamaDustBonusKey(a.instanceId,s.round.roundNumber)];
+ expect(ashwatthamaDustBonus(materialized,a.instanceId)).toBe(2);
 },20000);
