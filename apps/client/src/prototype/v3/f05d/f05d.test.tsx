@@ -765,7 +765,12 @@ it('renders derived reference cards (e.g. Oberon unentered Avenger) as non-click
   expect(derivedEl).not.toBeNull();
   expect(derivedEl.getAttribute('aria-disabled')).toBe('true');
   expect(derivedEl.getAttribute('data-derived-reference')).toBe('true');
+  expect(derivedEl.querySelectorAll('button')).toHaveLength(0);
   fireEvent.click(derivedEl);
+  const innerName = derivedEl.querySelector('.v3-f05d-vcard__name-btn') as HTMLElement;
+  expect(innerName).not.toBeNull();
+  expect(innerName.tagName).toBe('SPAN');
+  fireEvent.click(innerName);
   expect(onInspectCard).not.toHaveBeenCalled();
   expect(onDispatch).not.toHaveBeenCalled();
 
