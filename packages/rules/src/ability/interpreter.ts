@@ -343,12 +343,18 @@ import {
   ASHWATTHAMA_DUST_ABILITY,
   ASHWATTHAMA_DUST_EFFECT,
   ASHWATTHAMA_DUST_TARGET,
-  ASHWATTHAMA_EXTRA_SITUATION_EVENT,
   ASHWATTHAMA_EXTRA_SITUATION_TARGET,
   ASHWATTHAMA_S3,
   ASHWATTHAMA_TIME_ABILITY,
   ASHWATTHAMA_TIME_EFFECT,
   ashwatthamaAngerDoubleKey,
+  ashwatthamaCurseAtTrustedWin,
+  recordAshwatthamaPhaseCommit,
+  recordAshwatthamaCastleTarget,
+  recordAshwatthamaDustSettlement,
+  recordAshwatthamaExtraSituationSelection,
+  ashwatthamaExtraSituationInvocation,
+  validAshwatthamaPhaseHistoryForRestore,
   ashwatthamaBurnSituationsKey,
   ashwatthamaCurseLiveCandidates,
   ashwatthamaDiscardSituationCandidates,
@@ -3814,46 +3820,6 @@ export function projectTokiomiBurnOptions(s:GameState,d:PendingDecision):{id:str
 }
 function drainTokiomiBurnRemoval(s:GameState):void {
   if(!drainTokiomiBurn(s,tokiomiBurnPrice,p=>nextId(s,p)))reject('invalid_state','Invalid Burn batch or continuation');
-}
-function validAshwatthamaDeferredCurses(s: GameState): boolean {
-  const deferred = (s as unknown as { modeState?: Record<string, unknown> }).modeState?.ashwatthamaDeferredCurses;
-  if (deferred === undefined) return true;
-  if (!Array.isArray(deferred)) return false;
-  if (deferred.length === 0) return true;
-  const r = runtime(s);
-  if (r.preventEffects || !r.pendingDecision || (s.round.activePhase !== 'battle' && s.round.activePhase !== 'round_end')) return false;
-  const counts = new Map<string, number>();
-  for (const item of deferred) {
-    if (!item || typeof item !== 'object') return false;
-    const entry = item as { sourceCardId?: unknown; controllerId?: unknown };
-    if (typeof entry.sourceCardId !== 'string' || typeof entry.controllerId !== 'string') return false;
-    const maxPerSource = alicePhantom(s, entry.controllerId) ? 2 : 1;
-    const nextCount = (counts.get(entry.sourceCardId) ?? 0) + 1;
-    if (nextCount > maxPerSource) return false;
-    counts.set(entry.sourceCardId, nextCount);
-    if (!isNativeAshwatthamaS1Source(s, entry.sourceCardId, entry.controllerId, ASHWATTHAMA_CURSE_ABILITY, (st, id) => Boolean(cardTextSuppressionSource(st, id)))) {
-      return false;
-    }
-  }
-  return true;
-}
-
-function drainAshwatthamaDeferredCurses(s:GameState):void {
-  const r = runtime(s);
-  const mode = modeState(s);
-  const q = mode.ashwatthamaDeferredCurses as Array<{ sourceCardId: string; controllerId: string }> | undefined;
-  if (!q?.length || r.pendingDecision) return;
-  while (q.length && !r.pendingDecision) {
-    const next = q.shift()!;
-    if (!isNativeAshwatthamaS1Source(s, next.sourceCardId, next.controllerId, ASHWATTHAMA_CURSE_ABILITY, (st, id) => Boolean(cardTextSuppressionSource(st, id)))) continue;
-    const pl = player(s, next.controllerId);
-    if (pl.vp >= 1) {
-      r.pendingDecision = buildAshwatthamaCurseDecision(context(s, next.sourceCardId, ASHWATTHAMA_CURSE_ABILITY), nextId(s, 'ashwatthama-curse'));
-    } else if (active(s, next.sourceCardId) && !isCardCloseForbidden(s, next.sourceCardId, next.controllerId)) {
-      closeOwnAttack(s, next.controllerId, next.sourceCardId, false, ASHWATTHAMA_CURSE_ABILITY);
-    }
-  }
-  if (!q.length) delete mode.ashwatthamaDeferredCurses;
 }
 function chooseTokiomiBurnRemoval(s:GameState,d:PendingDecision,selected:string[]):void {
   if(!exactRestoreValue(d,expectedTokiomiBurnDecision(s,d))||!Array.isArray(selected)||
@@ -16326,6 +16292,7 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
         (previousServantDefinitionId==='servant.frank'||servantId==='servant.frank');
       const emiyaBookReplacement = ctx.abilityId===SHINJI_BOOK_ABILITY && servantId==='servant.emiya';
       const lionKingBookReplacement = ctx.abilityId===SHINJI_BOOK_ABILITY && servantId==='servant.lionking';
+      const ashwatthamaBookReplacement = ctx.abilityId===SHINJI_BOOK_ABILITY && servantId==='servant.ashwatthama';
       const retiredFrankSkills = frankBookReplacement&&previousServantDefinitionId==='servant.frank' ?
         s.cards.filter(c=>c.ownerPlayerId===p.id&&!c.generatedBy&&
           c.instanceId===p.id+'-'+c.definitionId&&/^servant\.frank\.skill\.sc-frank-[123]$/.test(c.definitionId))
@@ -16409,7 +16376,7 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
         sourceCardId: ctx.sourceCardId,
         abilityId: ctx.abilityId,
         movedCount: drawnCount,
-        ...((frankBookReplacement||emiyaBookReplacement||lionKingBookReplacement)?{roundNumber:s.round.roundNumber,visibility:p.id,details:{
+        ...((frankBookReplacement||emiyaBookReplacement||lionKingBookReplacement||ashwatthamaBookReplacement)?{roundNumber:s.round.roundNumber,visibility:p.id,details:{
           servantDefinitionId:servantId,previousServantDefinitionId,
           skillInstances:JSON.stringify(provisionedSkillIds.map((id,i)=>[id,skillCardIds[i]])),
           ...(retiredFrankSkills?{retiredFrankSkillInstances:JSON.stringify(retiredFrankSkills)}:{})
@@ -17377,13 +17344,10 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
       if (!isNativeAshwatthamaS1Source(s, ctx.sourceCardId, p.id, ctx.abilityId, (st, id) => Boolean(cardTextSuppressionSource(st, id)))) {
         reject('invalid_source', 'Krishna Curse requires active native Ashwatthama S1');
       }
+      if (!ashwatthamaCurseAtTrustedWin(s, ctx) || r.pendingDecision)
+        reject('invalid_state', 'Krishna Curse requires its trusted serial personal victory');
       if (p.vp >= 1) {
-        if (!r.pendingDecision) {
-          r.pendingDecision = buildAshwatthamaCurseDecision(ctx, nextId(s, 'ashwatthama-curse'));
-        } else {
-          const q = (modeState(s).ashwatthamaDeferredCurses ??= []) as Array<{ sourceCardId: string; controllerId: string }>;
-          q.push({ sourceCardId: ctx.sourceCardId, controllerId: p.id });
-        }
+        r.pendingDecision = buildAshwatthamaCurseDecision(ctx, nextId(s, 'ashwatthama-curse'));
       } else if (active(s, ctx.sourceCardId) && !isCardCloseForbidden(s, ctx.sourceCardId, p.id)) {
         closeOwnAttack(s, p.id, ctx.sourceCardId, false, ctx.abilityId);
       }
@@ -17393,6 +17357,7 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
       if (!isNativeAshwatthamaS1Source(s, ctx.sourceCardId, p.id, ctx.abilityId, (st, id) => Boolean(cardTextSuppressionSource(st, id)))) {
         reject('invalid_source', 'Anger Incarnate requires active native Ashwatthama S1');
       }
+      if (!recordAshwatthamaPhaseCommit(s, ctx, nextId(s,'ashwatthama-phase'), [], committedRepeatKey(s,ctx.sourceCardId,ctx.abilityId))) reject('invalid_state','Anger Incarnate needs a committed phase use');
       r.abilityUsage[ashwatthamaAngerDoubleKey(p.id)] = s.round.roundNumber;
       r.abilityUsage[ashwatthamaBurnSituationsKey()] = s.round.roundNumber;
       break;
@@ -17401,6 +17366,7 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
       if (!isNativeAshwatthamaS2Source(s, ctx.sourceCardId, p.id, ctx.abilityId, (st, id) => Boolean(cardTextSuppressionSource(st, id)))) {
         reject('invalid_source', 'Time Turn requires active native Ashwatthama S2');
       }
+      if (!recordAshwatthamaPhaseCommit(s,ctx,nextId(s,'ashwatthama-phase'),[],committedRepeatKey(s,ctx.sourceCardId,ctx.abilityId))) reject('invalid_state','Time Turn needs a committed phase use');
       r.abilityUsage[ashwatthamaExtraSituationDueKey(p.id)] = s.round.roundNumber + 1;
       break;
     }
@@ -17408,10 +17374,11 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
       if (!isNativeAshwatthamaS3Source(s, ctx.sourceCardId, p.id, ctx.abilityId, (st, id) => Boolean(cardTextSuppressionSource(st, id)))) {
         reject('invalid_source', 'Dust to Dust requires active native Ashwatthama S3');
       }
-      const candidatesList = ashwatthamaDiscardSituationCandidates(s);
-      if (candidatesList.length > 0 && !r.pendingDecision) {
-        r.pendingDecision = buildAshwatthamaDustDecision(s, ctx, nextId(s, 'ashwatthama-dust'));
-      }
+      const candidatesList = ashwatthamaDiscardSituationCandidates(s), invocation = nextId(s,'ashwatthama-phase');
+      if(r.pendingDecision||!recordAshwatthamaPhaseCommit(s,ctx,invocation,candidatesList,committedRepeatKey(s,ctx.sourceCardId,ctx.abilityId)))
+        reject('invalid_state','Dust to Dust needs a committed phase declaration');
+      if (candidatesList.length > 0) r.pendingDecision = buildAshwatthamaDustDecision(s,ctx,invocation);
+      else if(!recordAshwatthamaDustSettlement(s,ctx,invocation,[])) reject('invalid_state','Dust to Dust empty declaration failed');
       break;
     }
     case WHEEL_EFFECT:
@@ -18463,6 +18430,7 @@ export function isDeferredAbilityRuntimeProvenanceValidForRestore(s: GameState):
   if(!validParvatiTrishulaHistory(s)||!validParvatiDrawHistory(s)||!validParvatiAroundHistory(s))return false;
   if(!validLionKingRemovalHistory(s)||!validLionKingBlessingHistory(s))return false;
   if(!validNativeRoundAttemptStateForRestore(s)||!validSakuraCorrosionTransfersForRestore(s)||!validEmiyaUbwBuildHistoryForRestore(s))return false;
+  if (!validAshwatthamaPhaseHistoryForRestore(s)) return false;
   if (!validTwelveLaborsForRestore(s)) return false;
   if(!validEventPoolLossForRestore(s))return false;
   if(!validJinakoConversionsForRestore(s))return false;
@@ -18477,7 +18445,8 @@ export function isDeferredAbilityRuntimeProvenanceValidForRestore(s: GameState):
   if (!validAliceOutcomeQueue(s) || !validAlicePhantomsForRestore(s) || !isPersistentLocationTerrainRuntimeProvenanceValidForRestore(s) || !isEffectiveLocationRestrictionRuntimeProvenanceValidForRestore(s)) return false;
   if(!definitionResourceBindingRuntimeValidForRestore(s)) return false;
   if (!validDanSupplyForRestore(s)) return false;
-  if (!validAshwatthamaDeferredCurses(s)) return false;
+  const legacyAshwatthamaCurses = (s as GameState & { modeState?: Record<string, unknown> }).modeState?.ashwatthamaDeferredCurses;
+  if (legacyAshwatthamaCurses !== undefined && (!Array.isArray(legacyAshwatthamaCurses) || legacyAshwatthamaCurses.length !== 0)) return false;
   if (!validAkihaBloodlustForRestore(s)) return false;
   for (const [cardId, cardSt] of Object.entries(s.abilityRuntime?.cardState ?? {})) {
     if (cardSt?.garethOverloadStrengthRound !== undefined) {
@@ -30234,6 +30203,12 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
             controllerId: playerId,
             sourceCardId: d.context.sourceCardId,
             abilityId: ASHWATTHAMA_CURSE_ABILITY,
+            roundNumber: s.round.roundNumber,
+            resultId: d.context.event!.resultId!,
+            battleId: d.context.event!.battleId!,
+            battlePhaseResolutionId: d.context.event!.battlePhaseResolutionId!,
+            battlefieldId: d.context.event!.battlefieldId!,
+            triggerEventId: d.context.event!.id,
             after: p.vp - 1,
             semantic: 'cost',
           }, r.events);
@@ -30247,20 +30222,16 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
           reject('illegal_target', 'Choose one situation from situation discard pile');
         }
         const chosenSitId = selected[0]!;
+        const invocation = ashwatthamaExtraSituationInvocation(s,playerId);
+        if (!invocation) reject('invalid_state','Missing committed Time Turn use');
         delete r.pendingDecision;
-        delete r.abilityUsage[ashwatthamaExtraSituationDueKey(playerId)];
         const pile = s.situationDiscardPile ?? [];
         const idx = pile.indexOf(chosenSitId);
         if (idx >= 0) pile.splice(idx, 1);
         s.situationDiscardPile = pile;
         s.extraActiveSituationCardIds = [...(s.extraActiveSituationCardIds ?? []), chosenSitId];
-        r.events.push({
-          type: ASHWATTHAMA_EXTRA_SITUATION_EVENT,
-          playerId,
-          sourceCardId: d.context.sourceCardId,
-          abilityId: ASHWATTHAMA_TIME_ABILITY,
-          details: { situationId: chosenSitId, round: String(s.round.roundNumber) },
-        });
+        if(!recordAshwatthamaExtraSituationSelection(s,d.context,invocation,chosenSitId))
+          reject('invalid_state','Time Turn needs its actual committed extra situation selection');
         break;
       }
       if (d.target.id === ASHWATTHAMA_DUST_TARGET) {
@@ -30281,6 +30252,8 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
         }
         s.situationDiscardPile = pile;
         s.burnedSituationCardIds = burned;
+        if (removedCount !== selected.length || !recordAshwatthamaDustSettlement(s,d.context,d.id,selected))
+          reject('invalid_state','Dust to Dust needs an actual committed situation removal');
         if (removedCount > 0) {
           const key = ashwatthamaDustBonusKey(d.context.sourceCardId, s.round.roundNumber);
           const prev = typeof r.abilityUsage[key] === 'number' ? r.abilityUsage[key]! : 0;
@@ -30328,6 +30301,8 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
         if(!row)reject('illegal_target','Choose a current eligible attack ability');
         const [source,aid,name,value]=row;delete r.pendingDecision;
         modeState(s).castleRepeating={source,ability:aid,actor:playerId,round:s.round.roundNumber,castle:d.context.sourceCardId};
+        const ashRepeat=committedRepeatKey(s,source,aid);
+        if(ashRepeat&&!recordAshwatthamaCastleTarget(s,source,aid,playerId,ashRepeat))reject('invalid_state','Ashwatthama Castle repeat needs its own committed target');
         dispatch(s,playerId,{type:'activate_ability',cardInstanceId:source,abilityId:aid,...(name?{variables:{[name]:value!}}:{})});
         break;
       }
@@ -32734,7 +32709,6 @@ export function dispatchAbilityCommand(s: GameState, playerId: string, command: 
     drainAfterPlayBatches(copy);
     if (copy.round.roundNumber === 11 && phase(copy) === 'preparation') resumeIndiaJudgment(copy);
     drainTokiomiBurnRemoval(copy);
-    drainAshwatthamaDeferredCurses(copy);
     runtime(copy).revision++;
     Object.assign(s, copy);
     copyOpponentCloseToOneServerAuthority(copy, s);
