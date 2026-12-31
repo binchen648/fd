@@ -486,3 +486,19 @@ it('names the committed Rock and public location once without reading hidden eve
     {kind:'india_rock_event_removed',actor:'p2',locationId:'shinto',count:2}
   ]})).filter(row=>row.type==='ability_india_rock_event_removed')).toEqual([]);
 });
+
+it('reports the exact anonymous Cold Storage removal once without reading any hidden identity',()=>{
+  const log=entry('cold-storage','dispatch_ok',{tableJournal:[{kind:'cold_storage_card_removed',actor:'p2',count:1}]});
+  const rows=read(log,log).filter(row=>row.type==='ability_cold_storage_card_removed');
+  expect(rows).toHaveLength(1);
+  expect(rows[0]).toMatchObject({actorPlayerId:'p2',message:'\u3010\u5c38\u4f53\u51b7\u85cf\u3011\uff1a\u5c06 1 \u5f20\u6697\u7f6e\u653b\u51fb\u79fb\u51fa\u6e38\u620f'});
+  expect(rows[0]!.affectedCards??[]).toEqual([]);
+  const invalid=entry('bad-cold-storage','dispatch_ok',{tableJournal:[
+    {kind:'cold_storage_card_removed',actor:'p2',count:2},
+    {kind:'cold_storage_card_removed',actor:'p2',count:1,cardInstanceId:'hidden'},
+    {kind:'cold_storage_card_removed',actor:'p2',count:1,attribute:'secret'},
+    {kind:'cold_storage_card_removed',actor:'p2',count:1,slot:1},
+    {kind:'cold_storage_card_removed',actor:'missing',count:1},
+  ]});
+  expect(read(invalid).filter(row=>row.type==='ability_cold_storage_card_removed')).toEqual([]);
+});

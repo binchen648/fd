@@ -1,7 +1,10 @@
+import { GARETH_PAYMENT, DISCARD_PAYMENT, SIEG_PAYMENT, LIONKING_PAYMENT, BABYLON_PAYMENT, SHIROU_MEAL_PAYMENT } from './pre-stage-payment-contract';
+import {MEAL_MASTER,MEAL_PROCUREMENT,MEAL_MENU,MEAL_ASCENSION,MEAL_DISCARD,MEAL_PAYMENT,MEAL_FOODS,FOOD_LABELS,isMealFood,isMealAbility,isMealCandidate,mealSource,mealFoodPlay,isMealAttack,mealProcurementOptions,collectMealFood,mealMenuChoices,spendMealFood,protectMealRecycle,settleOrdinaryMealRecycle,foodCount,validMealHistory,type MealFood} from "./shirou-meal";
+import {ASC_CAST,ASC_EFFECT,shishigouAscensionProvider,shishigouAscensionGrantedAbility,hasPendingAscSpell,startAscSpell,ascPendingSpells,commitAscSpell,COLD_STORE,COLD_EFFECT,COLD_TARGET,COLD_RECEIPT,COLD_REVEAL,COLD_REVEAL_EFFECT,COLD_REVEAL_SLOT,COLD_ATTRIBUTE,COLD_POWER_TARGET,COLD_DESTINATION,isColdStorageAbility,coldStorageCandidates,captureColdStorageLifecycle,recordColdStorage,validColdStorageForRestore,coldRevealCandidates,coldSpellOptions,commitColdReveal,commitColdCast,coldRevealSpells,shishigouSpecialApplied,type ColdAgilityProof} from './shishigou-cold-storage';
 import {PARVATI_AROUND,normalizeParvatiAroundAttributes,recordParvatiAroundRecycle,validCurrentParvatiMovement,validParvatiAroundHistory} from './parvati-around';
 import {parvatiAtEliminationRisk} from './parvati-elimination';
 import {PARVATI_DRAW_SOURCE,PARVATI_DRAW,PARVATI_DRAW_EFFECT,PARVATI_DRAW_FINISH,beginParvatiDraw,pendingParvatiDrawnCard,finishParvatiDraw,validParvatiDrawParent,validParvatiDrawHistory,recordParvatiFormalDrawPlay} from './parvati-draw';
-import {PARVATI_PLAY,liveParvatiPlaySource,recordParvatiTrishulaDeclaration,recordParvatiTrishulaSelection,recordParvatiCommittedAttacks,recordParvatiMagicBatch,parvatiTrishulaArmed,validParvatiTrishulaHistory} from './parvati-trishula';
+import {PARVATI_PLAY,PARVATI_HAND_PLAY_SPEC,liveParvatiPlaySource,recordParvatiTrishulaDeclaration,recordParvatiTrishulaSelection,recordParvatiCommittedAttacks,recordParvatiMagicBatch,parvatiTrishulaArmed,validParvatiTrishulaHistory} from './parvati-trishula';
 import {recordLionKingActualPlay,lionKingCurrentPlay,recordLionKingRetiredBatch,validLionKingRemovalHistory,recordLionKingBlessing,validLionKingBlessingHistory,type LionKingRetiredEvent} from './lionking-removal-history';
 import { hasCurrentAlteraOrbitalEntry, hasHistoricalAlteraOrbitalEntry, qualifiesAsBattleAttack, readAlteraPlacementAnchor, planAlteraTearRelocation, commitAlteraTearRelocation, validAlteraRelocationHistory } from './battle-attack-eligibility';
 import { isNonRecursivePrintedAttackPower } from './printed-attack-rank';
@@ -266,7 +269,7 @@ import { withPhaseReplacement, replacementId, replacementLive, replacementWasUse
 import { isActualLossPowerCandidate, lowerActualLossPower } from './actual-loss-power';
 import { isAcceptedBattlefieldPlacement, legacyNetherworldReturnCondition, NETHERWORLD_RETURN, supportsAnchoredLocationPlacement, supportsBattlefieldPlacement, supportsNetherworldPlacement } from './battlefield-placement';
 import { isExactVpTransferCost } from './exact-vp-transfer';
-import {releaseTerrain,terrainIndexes,occupiedTerrainSlots,terrainSlotsWithPhantoms,normalizeTerrainState,ownedTerrainBase,retainTerrainBase,assignDeploymentTerrain,prepareDeploymentPositionExchange,commitDeploymentPositionExchange} from './terrain-state';
+import {terrainBonusWriteRows,releaseTerrain,terrainIndexes,occupiedTerrainSlots,terrainSlotsWithPhantoms,normalizeTerrainState,ownedTerrainBase,retainTerrainBase,assignDeploymentTerrain,prepareDeploymentPositionExchange,commitDeploymentPositionExchange} from './terrain-state';
 import { deploymentSlots } from './deployment-hooks';
 import {MEDUSA_BELLEROPHON_CARD,MEDUSA_BELLEROPHON_ABILITY,MEDUSA_BELLEROPHON_TARGET,MEDUSA_BELLEROPHON_EFFECT,isMedusaBellerophon} from './loader';
 import { normalizeSquareAccelPlan } from './square-accel-contract';
@@ -397,7 +400,7 @@ import {
   seiComputeSpringInheritance, seiCopyPerGameKey, seiFullMoonCandidates,
   seiFullMoonSourceKey, seiFullMoonSourceMap, seiInheritedAbilityKey,
   seiInheritedAbilityMap, seiPillowBookEligibleOpponents, seiSpringVpCapKey,
-  validSeiFullMoonDecision, validSeiInheritAbilityDecision,
+  validSeiFullMoonDecision, validSeiInheritAbilityDecision, recordSeiPillowCopy, recordSeiBasicPlay, rotateSeiBasicHistory, resetSeiCurrentBasicHistory,
 } from './sei-shonagon-abilities';
 export { currentEffectiveServantId } from './arash-stella';
 import {
@@ -443,6 +446,7 @@ import {
   CHLOE_UBW_CLOSE_TARGET,
   CHLOE_UBW_EFFECT,
   CHLOE_UBW_PLAY_TARGET,
+  CHLOE_UBW_PLAY_SPEC,
   buildChloeUbwPlayDecision,
   chloeActiveAttackPrintedPowerSum,
   chloeCraneWingDueKey,
@@ -791,6 +795,7 @@ function availableCardAbilities(s: GameState, sourceId: string, activeGrantsOnly
     ? grantedBasicDoubleRemoveAbility(s, sourceId) : undefined;
   const list=granted?[...authored,granted]:[...authored];
   if(ryougiAscensionAttack(s,sourceId))list.push(ryougiGrantedDiscardAbility());
+  if(shishigouAscensionProvider(s,sourceId)||hasPendingAscSpell(s,sourceId))list.push(shishigouAscensionGrantedAbility());
   if(!authored.some(a=>a.id===CIEL_SOUL_CRUSH)&&cielStrengthAttackSource(s,sourceId)) list.push(grantedCielSoulCrushAbility());
   // A card treated as Luck uses the same optional combat action as printed Luck.
   if (def && !LUCK_IDS.includes(def.id) && (hasStoryLuck(s,sourceId) || hasCrownLuck(s,sourceId))) {
@@ -4186,6 +4191,7 @@ function baseCardPower(s: GameState, sourceId: string, modifiers = orderedCardPo
     result.value *= 2;
     result.lines.push({ label: str(m.printedClause) || str(m.id) || 'attack.basePower', value: result.value });
   }
+  if(shishigouSpecialApplied(s,sourceId)){result.value*=2;result.lines.push({label:'海德拉剧毒',value:result.value});}
   if(peakAffects(s,source)){result.value*=2;result.lines.push({label:'登峰造极',value:result.value});}
   return result;
 }
@@ -4386,7 +4392,7 @@ export function calculateCardPower(s: GameState, sourceId: string, environmental
   const battleModifiers = new Set<OngoingEffect['ruleModifiers'][number]>();
   const modifiers = orderedCardPowerModifiers(s, source,battleModifiers);
   const castleMultiplier = sourceLocationBasicAttackBasePowerMultiplier(s, sourceId);
-  const multipliesBase = !!peakAffects(s,source) || isAtalantaBoostedAttack(s,source) > 0 || castleMultiplier !== 1 ||
+  const multipliesBase = shishigouSpecialApplied(s,sourceId) || !!peakAffects(s,source) || isAtalantaBoostedAttack(s,source) > 0 || castleMultiplier !== 1 ||
     (runtime(s).cardState[sourceId]?.reactionMovementBasePowerDoubled === true && active(s, sourceId)) || runtime(s).cardState[sourceId]?.removeAfterBattleRound === s.round.roundNumber || modifiers.some(modifier => (modifier.sourceCardId === sourceId && modifier.definition.rule === 'attack.basePower') ||
       (modifier.controllerId === source.controllerPlayerId && modifier.definition.rule === BASE_POWER_WHERE_RULE));
   if (typeof environmentalPower!=='number') preventBaseEvent=environmentalPower.preventBaseEvent;
@@ -4412,6 +4418,11 @@ export function calculateCardPower(s: GameState, sourceId: string, environmental
     }
   }
   const firstPlayerLine=result.lines.length;
+  const mealActive=mealSource(s,source.controllerPlayerId,MEAL_ASCENSION);
+  if(mealActive&&!cardTextSuppressionSource(s,mealActive.instanceId)&&d?.cardType==='basic_attack'){
+    const attrs=getEffectiveCardAttributes(s,sourceId),n=MEAL_FOODS.reduce((sum,f,i)=>sum+(attrs.some(a=>sameColorTokenAttribute(a,['\u529b\u91cf','\u8fc5\u6377','\u9b54\u672f'][i]!))?foodCount(s,source.controllerPlayerId,f):0),0);
+    if(n){result.value+=n;result.lines.push({label:MEAL_ASCENSION,value:result.value});}
+  }
   if(ryougiAscensionAttack(s,sourceId,battleLocation)){result.value+=2;result.lines.push({label:RYOUGI_ASCENSION_ABILITY,value:result.value});}
   const rocheBonus=rocheBetrayalUpgrade(s,source);if(rocheBonus!==undefined&&rocheBonus>0){result.value+=3*rocheBonus;result.lines.push({label:'roche.ascension.sublime-sacrifice',value:result.value});}
   const swordBonus=tokiomiSwordCardBonus(s,source);
@@ -4854,11 +4865,28 @@ function selectedEffectPlayZones(a: AuthoringAbility, targetId: unknown): readon
   return scope.zone === 'discard' && scope.owner === 'controller' && scope.controller === 'self' ? ['discard'] : ['hand','skill'];
 }
 
+// Signed menus opened before effect Balmung support used the ordinary paid
+// quote. Reconstruct that exact historical menu only during restore validation.
+const legacyEffectBalmungRestoreReads=new WeakSet<GameState>();
+function matchesLegacyBalmungMenu(s:GameState,actor:string,candidates:readonly string[],read:()=>string[]):boolean {
+  if(!s.cards.some(c=>c.ownerPlayerId===actor&&c.controllerPlayerId===actor&&c.zone==='skill'&&isSiegBalmung(s,c.instanceId)))return false;
+  legacyEffectBalmungRestoreReads.add(s);
+  try{return exactPlayerArray(candidates,read());}
+  finally{legacyEffectBalmungRestoreReads.delete(s);}
+}
 function canPlaySelectedEffectCard(s: GameState, ctx: EffectContext, effect: RuleNode, instanceId: string): boolean {
   const discount = fierceMarchDiscount(s, ctx, effect, instanceId);
   const isOverclock = ctx.abilityId === DANZOU_OVERCLOCK;
   if (isOverclock && (!validOverclockSource(s, ctx.sourceCardId, abilityDefinition(s, ctx.sourceCardId, ctx.abilityId), ctx.controllerId) ||
       !overclockPlayableSkill(s, ctx, instanceId))) return false;
+  if (isSiegBalmung(s,instanceId)&&!legacyEffectBalmungRestoreReads.has(s)&&effect.face!=='face_down'&&
+      abilityDefinition(s,ctx.sourceCardId,ctx.abilityId).targets.some(t=>t.id===effect.target&&t.type==='card_instance'&&t.selection!=='all')) {
+    // A selected native Balmung can use either printed payment mode; the same
+    // transaction will require that choice before any effect play commits.
+    return effectPlayModeQuote(s,ctx.controllerId,{type:'play_card',cardInstanceId:instanceId},{waiveManaCost:false,
+      advanceGroupException:false,sourceZones:selectedEffectPlayZones(abilityDefinition(s,ctx.sourceCardId,ctx.abilityId),effect.target),
+      ignoreRestrictedDrawLock:false,manaDiscount:discount,waiveEightManaGate:isOverclock})!==undefined;
+  }
   const failure = playFailure(s, ctx.controllerId, instanceId, effect.face === 'face_down', true, true, true, false, discount > 0,
     false, selectedEffectPlayZones(abilityDefinition(s, ctx.sourceCardId, ctx.abilityId),effect.target), false, isOverclock);
   if (!failure && (discount === 0 || quoteOwnManaPayment(s,ctx.controllerId,Math.max(0,cardPlayManaCost(s,instanceId)-discount))!==undefined)) return true;
@@ -5249,6 +5277,7 @@ function frankBasicCloseOptions(s: GameState, ctx: EffectContext, a: AuthoringAb
   }).map(c=>c.instanceId);
 }
 function candidates(s: GameState, ctx: EffectContext, target: RuleNode): string[] {
+  if(ctx.abilityId===MEAL_MENU&&target.id==='food_selection')return mealSource(s,ctx.controllerId,MEAL_MENU)?.instanceId===ctx.sourceCardId?mealMenuChoices(s,ctx.controllerId):[];
   if(ctx.abilityId===RYOUGI_GRANTED_DISCARD&&target.id===RYOUGI_DISCARD_PLAYER)return ryougiBottomDiscardCandidates(s,ctx);
   if (ctx.abilityId===CUTTING_ABILITY && target.id==='selected_attack') return cuttingCandidates(s,ctx);
   if (ctx.abilityId === CHLOE_UBW_ABILITY && target.id === CHLOE_UBW_CLOSE_TARGET) {
@@ -5362,9 +5391,9 @@ function candidates(s: GameState, ctx: EffectContext, target: RuleNode): string[
   }
   if (target.id === 'parvati-trishula-hand') {
     return s.cards
-      .filter(c => c.controllerPlayerId === ctx.controllerId && c.zone === 'hand' &&
+      .filter(c => c.controllerPlayerId === ctx.controllerId && parvatiEffectPlaySpec.sourceZones.includes(c.zone) &&
         isParvatiBasicAttackFace(s, c.instanceId) &&
-        canPlayEffectCardCandidate(s, ctx.controllerId, c.instanceId, ['hand'], isParvatiBasicAttackFace))
+        canPlayEffectCardCandidate(s, ctx.controllerId, c.instanceId, parvatiEffectPlaySpec.sourceZones, parvatiEffectPlaySpec.allowsFace))
       .map(c => c.instanceId);
   }
   if (target.id === 'parvati-trishula-opponent') {
@@ -5391,6 +5420,7 @@ function candidates(s: GameState, ctx: EffectContext, target: RuleNode): string[
   if (ctx.abilityId===DISCARD_PLAY_PAYMENT && target.id===DISCARD_PLAY_PAYMENT) return discardPlayPaymentCandidates(s,ctx.controllerId);
   if (ctx.abilityId===AKASHA_CLIMAX && target.id===akashaClimaxTarget.id) return akashaClimaxDecision(s,ctx.controllerId,'')?.candidates??[];
   if (ctx.abilityId===SIEG_BALMUNG_COUNTER&&target.id===SIEG_BALMUNG_COUNTER) return siegBalmungCounter(s,ctx.controllerId,ctx.sourceCardId)?.validCards??[];
+  if(ctx.abilityId===MEAL_PAYMENT&&target.id===MEAL_PAYMENT)return mealPaymentOffer(s,ctx.controllerId,ctx.sourceCardId)?.options.map(o=>o.id)??[];
   if (ctx.abilityId===SIEG_BALMUNG_PAYMENT&&target.id===SIEG_BALMUNG_PAYMENT)
     return siegBalmungPaymentOffer(s,ctx.controllerId,ctx.sourceCardId)?.options.map(o=>o.id)??[];
   if (ctx.abilityId===LIONKING_STALLION_PAYMENT&&target.id===LIONKING_STALLION_PAYMENT)
@@ -6157,7 +6187,7 @@ function condition(s: GameState, ctx: EffectContext, c: RuleNode): boolean {
     case 'controller_true_name_hidden':
       return !runtime(s).revealedServants.includes(p.id);
     case 'gareth_discard_magic_basic_play_cost':
-      return garethLanceDiscardCandidates(s, p.id).length >= 1 ||
+      return garethLanceDiscardCandidates(s, p.id).length >= GARETH_PAYMENT.count ||
         (peekStagedAttacks(s)[p.id] ?? []).some(entry => entry.cardInstanceId === ctx.sourceCardId && !!entry.garethLanceDiscardId);
     case 'gareth_wolf_has_draws': {
       if (phase(s) !== 'combat' || !p.locationId || !isBattlefield(s, p.locationId) || isClosedBattlefield(s, p.locationId)) return false;
@@ -6284,7 +6314,7 @@ function condition(s: GameState, ctx: EffectContext, c: RuleNode): boolean {
     case 'controller_servant_revealed': return runtime(s).revealedServants.includes(ctx.controllerId);
     case 'active_opponents_count_equals': return s.players.filter(pl => pl.status === 'active' && pl.id !== ctx.controllerId).length === Number(c.count);
     case 'additional_discard_play_cost':
-      return c.count===2 && s.cards.filter(card=>card.zone==='discard' && card.ownerPlayerId===p.id && card.controllerPlayerId===p.id).length>=2;
+      return c.count===DISCARD_PAYMENT.count && s.cards.filter(card=>card.zone==='discard' && card.ownerPlayerId===p.id && card.controllerPlayerId===p.id).length>=DISCARD_PAYMENT.count;
     case 'sole_play_this_round':
       return !s.cards.some(entry => entry.controllerPlayerId === ctx.controllerId &&
         runtime(s).cardState[entry.instanceId]?.playedRound === s.round.roundNumber);
@@ -7720,6 +7750,11 @@ function effectAttackPlayFaces(s:GameState,ctx:EffectContext,id:string):string[]
   const c=s.cards.find(c=>c.instanceId===id);
   if(!c || c.ownerPlayerId!==ctx.controllerId || c.controllerPlayerId!==ctx.controllerId ||
     !['hand','skill'].includes(c.zone) || !entersAttackArea(s,id)) return [];
+  if(isSiegBalmung(s,id)&&!legacyEffectBalmungRestoreReads.has(s)){
+    const batch=[{type:'play_card' as const,cardInstanceId:id,faceDown:false}];
+    return canPlayEffectCardCandidate(s,ctx.controllerId,id,['hand','skill'])&&cardsCanPlayInAuthoredBatch(s,[id])&&
+      requiredPlayClosures(s,ctx.controllerId,batch)?['\u660e\u7f6e']:[];
+  }
   const choices:string[]=[];
   for(const faceDown of [false,true]){
     const failure=faceDown ? faceDownEffectPlayFailure(s,ctx.controllerId,id) :
@@ -7769,7 +7804,8 @@ function validBitenMovementDecision(s: GameState, d: PendingDecision): boolean {
   if (stage ? keys.length!==1 || attack?.length!==1 : keys.length!==0) return false;
   if (!exactRestoreValue(d.target,a.targets[stage]) || !exactRestoreValue(d.remainingEffects,a.effects)) return false;
   const allowed=bitenMovementOptions(s,ctx,d.target);
-  return allowed.length>0 && exactRestoreValue(d.candidates,allowed);
+  return d.candidates.length>0&&(exactRestoreValue(d.candidates,allowed)||
+    matchesLegacyBalmungMenu(s,d.controllerId,d.candidates,()=>bitenMovementOptions(s,ctx,d.target)));
 }
 
 function bitenMovementOptions(s: GameState, ctx: EffectContext, target: RuleNode): string[] {
@@ -7802,7 +7838,9 @@ function validSkadiHurricaneDecision(s:GameState,d:PendingDecision):boolean {
   if(!isSkadiHurricaneSource(s,ctx) || d.controllerId!==ctx.controllerId || d.interaction || ctx.event ||
     d.remainingEffects.length || Object.keys(ctx.variables).length) return false;
   const options=skadiHurricaneDecisionOptions(s,d);
-  if(!exactRestoreValue(d.candidates,options)||!options.length) return false;
+  if(!d.candidates.length||!options.length||(!exactRestoreValue(d.candidates,options)&&
+     (![SKADI_HURRICANE_CARD.id,SKADI_HURRICANE_FACE.id].includes(str(d.target.id))||
+      !matchesLegacyBalmungMenu(s,d.controllerId,d.candidates,()=>skadiHurricaneDecisionOptions(s,d))))) return false;
   const usage=runtime(s).abilityUsage, round=s.round.roundNumber;
   const receipt=usage[skadiHurricaneReceipt(round,ctx)], keys=Object.keys(ctx.selections).length;
   const unused=skadiRuneUnused(usage,round,ctx.controllerId);
@@ -8190,6 +8228,11 @@ export function settleRyuunosukeBlasphemerBattle(s:GameState,field:LocationId,pa
   }
 }
 function canActivate(s: GameState, sourceId: string, a: AuthoringAbility, event?: AbilityEvent): boolean {
+  if(isMealCandidate(a)){
+    const c=s.cards.find(c=>c.instanceId===sourceId);if(!c||!isMealAbility(a,c.definitionId)||mealSource(s,c.controllerPlayerId,a.id)?.instanceId!==sourceId)return false;
+    if(a.id===MEAL_PROCUREMENT&&!mealProcurementOptions(s,c.controllerPlayerId).length)return false;
+    if(a.id===MEAL_MENU&&!mealMenuChoices(s,c.controllerPlayerId).length)return false;
+  }
   if (a.id===FRANK_BATTLE_PRINTED_COST && frankBattlePrintedMana(s,context(s,sourceId,a.id,event),a)===undefined) return false;
   if(a.id===JINAKO_ASCENSION_SKIP&&(!isJinakoAscensionAbility(a,card(s,sourceId).definitionId)||event||!canJinakoSkipDeployment(s,card(s,sourceId).controllerPlayerId)))return false;
   if(publicToolAbilityKind(a.id))return false; // Tools use their actor-specific native authority, including their owner.
@@ -8597,6 +8640,9 @@ function drainAmorEliminations(s:GameState):void {
 }
 
 function canActivateWithAvailableValues(s: GameState, sourceId: string, a: AuthoringAbility, event?: AbilityEvent): boolean {
+  if(a.id===ASC_CAST){const provider=shishigouAscensionProvider(s,sourceId);if(!provider||event||cardTextSuppressionSource(s,provider.instanceId)||!coldSpellOptions(getEffectiveCardAttributes(s,sourceId)).length)return false;}
+  if(a.id===COLD_REVEAL||a.effects.some(e=>e.type===COLD_REVEAL_EFFECT)){const physical=s.cards.find(c=>c.instanceId===sourceId);if(!physical||event||!isColdStorageAbility(a,physical.definitionId)||!coldRevealCandidates(s,sourceId,physical.controllerPlayerId).length)return false;}
+  if(a.id===COLD_STORE||a.effects.some(e=>e.type===COLD_EFFECT)){const physical=s.cards.find(c=>c.instanceId===sourceId);if(!physical||event||!isColdStorageAbility(a,physical.definitionId)||!coldStorageTargets(s,sourceId,physical.controllerPlayerId).length)return false;}
   if(a.id===PARVATI_PLAY&&(event||!liveParvatiPlaySource(s,card(s,sourceId),card(s,sourceId).controllerPlayerId)))return false;
   const phaseSource = a.id === DEATH_CLAW_VP || a.id === RIN_ASCENSION_REMOVE
     ? s.cards.find(c=>c.instanceId===sourceId) : undefined;
@@ -8789,7 +8835,7 @@ function canActivateWithAvailableValues(s: GameState, sourceId: string, a: Autho
     Number((player(s, card(s, sourceId).controllerPlayerId) as unknown as { commandSpells?: number }).commandSpells ?? 3) <= 0) return false;
   if (isBattleLossResourceTriggerSemantic(a) &&
     Number((player(s, card(s, sourceId).controllerPlayerId) as unknown as { commandSpells?: number }).commandSpells ?? 3) <= 0) return false;
-  if (!repeating(s,sourceId,a.id) && !isRulerSealUseSemantic(a) && !isCommandSpellCard(s, sourceId) && (!isAcceptedReactionCounterCapabilityAbility(a) || isAcceptedReactionCounterGainAbility(a) || isAcceptedReactionCounterArmAbility(a)) && !a.effects.some(e => e.type === 'discard_restricted_draw_to_play_skill') && classifyAbilityInteraction(a).kind === 'phase_activation' && !isCommanderResidueId(a.id)) {
+  if (a.id!==MEAL_MENU&&a.id!==MEAL_PROCUREMENT&&!repeating(s,sourceId,a.id) && !isRulerSealUseSemantic(a) && !isCommandSpellCard(s, sourceId) && (!isAcceptedReactionCounterCapabilityAbility(a) || isAcceptedReactionCounterGainAbility(a) || isAcceptedReactionCounterArmAbility(a)) && !a.effects.some(e => e.type === 'discard_restricted_draw_to_play_skill') && classifyAbilityInteraction(a).kind === 'phase_activation' && !isCommanderResidueId(a.id)) {
     const perRoundUses = effectivePerRoundAbilityUses(s, sourceId, a);
     if (perRoundUses > 1) {
       if ((runtime(s).abilityUsage[`phase_action:${s.round.roundNumber}:${sourceId}:${a.id}`] ?? 0) >= perRoundUses) return false;
@@ -9153,8 +9199,8 @@ function stageNurseryGriefChoice(s: GameState, p: string, sourceId: string, stag
   if (!decision.candidates.length || !validNurseryGriefDecision(s, decision)) reject('play_requirement','Jabberwock needs a legal basic attack and opponent');
   runtime(s).pendingDecision = decision;
 }
-type BabylonPlay = PlayCardAction & { gilBabylonChoice?: string; discardPaymentIds?: readonly string[]; siegBalmungPayment?: "paid" | "free"; garethLanceDiscardId?: string; lionkingStallionPayment?: "mana" | "vp" };
-const GARETH_LANCE_DISCARD = 'gareth-lance-discard';
+type BabylonPlay = PlayCardAction & { gilBabylonChoice?: string; discardPaymentIds?: readonly string[]; siegBalmungPayment?: "paid" | "free"; garethLanceDiscardId?: string; lionkingStallionPayment?: "mana" | "vp"; mealFoodPayment?: MealFood };
+const GARETH_LANCE_DISCARD = GARETH_PAYMENT.id;
 const GARETH_WOLF_PLAY = 'gareth-wolf-play';
 function isGarethLance(s: GameState, id: string): boolean {
   const c = s.cards.find(entry => entry.instanceId === id);
@@ -9174,7 +9220,7 @@ function garethLanceDiscardCandidates(s: GameState, playerId: string): string[] 
   ).map(c => c.instanceId).sort();
 }
 function garethLanceDiscardTarget() {
-  return { id: GARETH_LANCE_DISCARD, type: 'card_instance', scope: { zone: 'hand', owner: 'controller', controller: 'self' }, visibility: 'private_to_controller', count: { min: 0, max: 1 } };
+  return { id: GARETH_LANCE_DISCARD, type: 'card_instance', scope: { zone: 'hand', owner: 'controller', controller: 'self' }, visibility: 'private_to_controller', count: { ...GARETH_PAYMENT.human } };
 }
 function validGarethLanceDiscardDecision(s: GameState, d: PendingDecision): boolean {
   const ctx = d.context, staged = peekStagedAttacks(s)[d.controllerId] ?? [];
@@ -9183,18 +9229,18 @@ function validGarethLanceDiscardDecision(s: GameState, d: PendingDecision): bool
       ctx.abilityId !== GARETH_LANCE_DISCARD || phase(s) !== 'action' ||
       staged.some(p => p.cardInstanceId === ctx.sourceCardId) || ctx.event || d.interaction ||
       Object.keys(ctx.selections).length || !exactRestoreValue(ctx.variables, { round: s.round.roundNumber }) ||
-      d.remainingEffects.length || d.min !== 0 || d.max !== 1 || !exactRestoreValue(d.target, garethLanceDiscardTarget())) return false;
+      d.remainingEffects.length || d.min !== GARETH_PAYMENT.human.min || d.max !== GARETH_PAYMENT.human.max || !exactRestoreValue(d.target, garethLanceDiscardTarget())) return false;
   const available = garethLanceDiscardCandidates(s, d.controllerId);
-  return available.length >= 1 && exactPlayerArray(d.candidates, available);
+  return available.length >= GARETH_PAYMENT.count && exactPlayerArray(d.candidates, available);
 }
 function openGarethLanceDiscardDecision(s: GameState, playerId: string, sourceId: string): void {
   const available = garethLanceDiscardCandidates(s, playerId);
-  if (available.length < 1) reject('play_requirement', 'Gareth lance requires discarding a Magic basic attack from hand');
+  if (available.length < GARETH_PAYMENT.count) reject('play_requirement', 'Gareth lance requires discarding a Magic basic attack from hand');
   const ctx = context(s, sourceId, GARETH_LANCE_DISCARD);
   ctx.variables = { round: s.round.roundNumber };
   runtime(s).pendingDecision = {
     id: nextId(s, GARETH_LANCE_DISCARD), controllerId: playerId,
-    target: garethLanceDiscardTarget(), context: ctx, candidates: available, min: 0, max: 1, remainingEffects: [],
+    target: garethLanceDiscardTarget(), context: ctx, candidates: available, ...GARETH_PAYMENT.human, remainingEffects: [],
   };
 }
 function validGarethLanceStagingForRestore(s: GameState, stagedByPlayer: Record<string, BabylonPlay[]>): boolean {
@@ -9202,6 +9248,7 @@ function validGarethLanceStagingForRestore(s: GameState, stagedByPlayer: Record<
     const usedDiscards = new Set<string>();
     const stagedCardIds = new Set(list.map(entry => entry.cardInstanceId));
     for (const entry of list) {
+      if(isMealAttack(s,entry.cardInstanceId)?(!mealFoodPlay(s,entry.cardInstanceId)||!isMealFood(entry.mealFoodPayment)||isFaceDownPlayIntent(entry)||foodCount(s,playerId,entry.mealFoodPayment)<1):entry.mealFoodPayment!==undefined)return false;
       const lanceFaceUp = isGarethLance(s, entry.cardInstanceId) && !isFaceDownPlayIntent(entry);
       if (entry.garethLanceDiscardId !== undefined) {
         if (!lanceFaceUp || typeof entry.garethLanceDiscardId !== 'string' ||
@@ -9284,10 +9331,10 @@ function validGarethWolfPlayDecision(s: GameState, d: PendingDecision): boolean 
   return exactPlayerArray(d.candidates, expectedOptions.map(o => o.id)) &&
     exactRestoreValue(d.target, { id: GARETH_WOLF_PLAY, type: 'choice', options: expectedOptions, count: { min: 1, max: 1 } });
 }
-const DISCARD_PLAY_PAYMENT = 'additional_discard_play_payment';
+const DISCARD_PLAY_PAYMENT = DISCARD_PAYMENT.id;
 function requiresDiscardPlayPayment(s: GameState, id: string): boolean {
   const d = definition(s,id);
-  return d?.additionalPlay === true && d.playRequirements.some(req=>req.type==='additional_discard_play_cost' && req.count===2);
+  return d?.additionalPlay === true && d.playRequirements.some(req=>req.type==='additional_discard_play_cost' && req.count===DISCARD_PAYMENT.count);
 }
 function discardPlayPaymentCandidates(s: GameState, playerId: string): string[] {
   const reserved = new Set((peekStagedAttacks(s)[playerId] ?? []).flatMap(play=>play.discardPaymentIds ?? []));
@@ -9296,7 +9343,7 @@ function discardPlayPaymentCandidates(s: GameState, playerId: string): string[] 
 }
 function discardPlayPaymentTarget() {
   return {id:DISCARD_PLAY_PAYMENT, type:'card_instance', scope:{zone:'discard',owner:'controller',controller:'self'},
-    visibility:'private_to_controller', count:{min:0,max:2}};
+    visibility:'private_to_controller', count: { ...DISCARD_PAYMENT.human }};
 }
 function validDiscardPlayPaymentDecision(s: GameState, d: PendingDecision): boolean {
   const ctx=d.context, staged=peekStagedAttacks(s)[d.controllerId] ?? [];
@@ -9305,24 +9352,32 @@ function validDiscardPlayPaymentDecision(s: GameState, d: PendingDecision): bool
       ctx.abilityId!==DISCARD_PLAY_PAYMENT || phase(s)!=='action' ||
       staged.some(p=>p.cardInstanceId===ctx.sourceCardId) || ctx.event || d.interaction ||
       Object.keys(ctx.selections).length || !exactRestoreValue(ctx.variables,{round:s.round.roundNumber}) ||
-      d.remainingEffects.length || d.min!==0 || d.max!==2 || !exactRestoreValue(d.target,discardPlayPaymentTarget())) return false;
+      d.remainingEffects.length || d.min !== DISCARD_PAYMENT.human.min || d.max !== DISCARD_PAYMENT.human.max || !exactRestoreValue(d.target,discardPlayPaymentTarget())) return false;
   const available=discardPlayPaymentCandidates(s,d.controllerId);
-  return available.length>=2 && exactPlayerArray(d.candidates,available);
+  return available.length >= DISCARD_PAYMENT.count && exactPlayerArray(d.candidates,available);
 }
 function openDiscardPlayPaymentDecision(s: GameState, playerId: string, sourceId: string): void {
   const available=discardPlayPaymentCandidates(s,playerId);
-  if(available.length<2) reject('play_requirement','Two unreserved owned discard cards are required');
+  if(available.length < DISCARD_PAYMENT.count) reject('play_requirement','Two unreserved owned discard cards are required');
   const ctx=context(s,sourceId,DISCARD_PLAY_PAYMENT);
   ctx.variables={round:s.round.roundNumber};
   runtime(s).pendingDecision={id:nextId(s,'discard-play-payment'),controllerId:playerId,
-    target:discardPlayPaymentTarget(),context:ctx,candidates:available,min:0,max:2,remainingEffects:[]};
+    target:discardPlayPaymentTarget(),context:ctx,candidates:available,...DISCARD_PAYMENT.human,remainingEffects:[]};
 }
 
 const BITEN_PAYMENT_TARGET = 'biten_attack_mana_payer';
 const BITEN_PAY_SELF = '自行支付', BITEN_PAY_CANCEL = '取消出牌';
 type ShareReceipt = NonNullable<PendingDecision['sharedAttackPayment']>['receipts'][number];
 type EffectPlayChoices={selectedIds:readonly string[];receipts:EffectPlayChoiceReceipt[];cursor:number};
-type ShareTransaction = { actor: string; receipts: ShareReceipt[]; cursor: number; effectPlay?:EffectPlayChoices };
+type BalmungPayment = 'paid' | 'free';
+type ShareTransaction = { actor: string; receipts: ShareReceipt[]; cursor: number; effectPlay?:EffectPlayChoices; mealFoods?:{receipts:NonNullable<ShareContinuation["mealFoodChoices"]>;cursor:number};
+  balmungPlays?:{selectedIds:readonly string[];receipts:NonNullable<ShareContinuation['balmungPlayChoices']>;cursor:number} };
+const EFFECT_BALMUNG_PAYMENT='effect-balmung-payment';
+class EffectBalmungPaymentPrompt extends Error {
+  constructor(readonly cardId:string, readonly modes:BalmungPayment[]) {super('Select the printed Balmung payment');}
+}
+const EFFECT_MEAL_PAYMENT='effect-meal-food-payment';
+class EffectMealFoodPrompt extends Error {constructor(readonly cardId:string,readonly foods:MealFood[]){super('Select one food payment');}}
 const EFFECT_PLAY_CONVERSION_TARGET='effect-play-basic-conversion';
 const EFFECT_PLAY_ORIGINAL='original',EFFECT_PLAY_CANCEL='cancel-effect-play';
 class EffectPlayConversionPrompt extends Error {
@@ -9347,21 +9402,44 @@ function hasSelectedConversionChoice(s:GameState,actor:string,command:AbilityCom
   if(pending.target.id===BITEN_MOVE_FACE&&!validBitenMovementDecision(s,pending)||pending.target.id===SKADI_HURRICANE_FACE.id&&!validSkadiHurricaneDecision(s,pending))return false;
   return effectSelectedHandIds(command,pending).some(id=>s.cards.some(c=>c.instanceId===id&&c.zone==='hand'&&c.ownerPlayerId===actor&&c.controllerPlayerId===actor)&&!!basicConversionChoice(s,actor,id));
 }
+function selectedNativeBalmungIds(s:GameState,actor:string,command:AbilityCommand,pending?:PendingDecision):readonly string[] {
+  if(command.type!=='choose_target'||pending?.id!==command.decisionId||pending.controllerId!==actor||!Array.isArray(command.selectedIds))return [];
+  // The two existing face selectors already authenticate the first physical
+  // selection. The second command must be precisely their legal face-up choice;
+  // a dark-face, stale menu or unrelated choice may not open an attack payment.
+  if(pending.target.id===slayerChoice&&!validSlayerDecision(s,pending))return [];
+  const bitenFace=pending.target.id===BITEN_MOVE_FACE;
+  const skadiFace=pending.target.id===SKADI_HURRICANE_FACE.id;
+  const nestedFace=bitenFace||skadiFace;
+  if(nestedFace&&(command.selectedIds.length!==1||command.selectedIds[0]!=='\u660e\u7f6e'||
+     !pending.candidates.includes(command.selectedIds[0])||
+     (bitenFace?!validBitenMovementDecision(s,pending):!validSkadiHurricaneDecision(s,pending))))return [];
+  return effectSelectedHandIds(command,pending).filter(id=>(nestedFace||pending.candidates.includes(id))&&isSiegBalmung(s,id)&&
+    s.cards.some(c=>c.instanceId===id&&c.ownerPlayerId===actor&&c.controllerPlayerId===actor&&c.zone==='skill'));
+}
+function selectedNativeBalmung(s:GameState,actor:string,command:AbilityCommand,pending?:PendingDecision):boolean {
+  return selectedNativeBalmungIds(s,actor,command,pending).length>0;
+}
 function shareTransaction(actor:string,continuation:ShareContinuation):ShareTransaction {
-  return {actor,receipts:continuation.receipts,cursor:0,...(continuation.effectPlayChoices&&continuation.command.type==='choose_target'?{effectPlay:{selectedIds:effectSelectedHandIds(continuation.command,continuation.previousDecision),receipts:continuation.effectPlayChoices,cursor:0}}:{})};
+  return {actor,receipts:continuation.receipts,cursor:0,...(continuation.mealFoodChoices?{mealFoods:{receipts:continuation.mealFoodChoices,cursor:0}}:{}),...(continuation.effectPlayChoices&&continuation.command.type==='choose_target'?{effectPlay:{selectedIds:effectSelectedHandIds(continuation.command,continuation.previousDecision),receipts:continuation.effectPlayChoices,cursor:0}}:{}),
+    ...(continuation.balmungPlayChoices&&continuation.command.type==='choose_target'?{balmungPlays:{selectedIds:effectSelectedHandIds(continuation.command,continuation.previousDecision),receipts:continuation.balmungPlayChoices,cursor:0}}:{})};
 }
 function completeShareTransaction(txn:ShareTransaction):boolean {
- return txn.cursor===txn.receipts.length&&(!txn.effectPlay||txn.effectPlay.cursor===txn.effectPlay.receipts.length);
+ return txn.cursor===txn.receipts.length&&(!txn.effectPlay||txn.effectPlay.cursor===txn.effectPlay.receipts.length)&&(!txn.mealFoods||txn.mealFoods.cursor===txn.mealFoods.receipts.length)&&
+   (!txn.balmungPlays||txn.balmungPlays.cursor===txn.balmungPlays.receipts.length);
 }
 const bitenPaymentTransactions = new WeakMap<GameState, ShareTransaction>();
 
+function amakusaEntryPaymentSubject(s:GameState,quote:AmakusaVoluntaryEntryQuote,destination:string):string {
+  return 'amakusa-entry:' + JSON.stringify([quote.playerId,quote.leaderId,quote.sourceId,
+    player(s,quote.playerId).locationId ?? null,destination,s.round.roundNumber]);
+}
 function confirmAmakusaEntry(s: GameState, quote: AmakusaVoluntaryEntryQuote, destination: string): boolean {
   if (!quote.affordable) return false;
   const txn = bitenPaymentTransactions.get(s);
   // Automatic resolution outside a supported command must not open an unauthenticated prompt.
   if (!txn) return false;
-  const subject = 'amakusa-entry:' + JSON.stringify([quote.playerId,quote.leaderId,quote.sourceId,
-    player(s,quote.playerId).locationId ?? null,destination,s.round.roundNumber]);
+  const subject = amakusaEntryPaymentSubject(s,quote,destination);
   const receipt = txn.receipts[txn.cursor];
   if (!receipt) throw new AmakusaEntryPrompt(quote,subject);
   if (receipt.cardInstanceId !== subject || receipt.cost !== 1 ||
@@ -9546,7 +9624,7 @@ function bitenCanAffordBatch(s: GameState, actor: string, batch: BabylonPlay[], 
   };
   return visit(0,0);
 }
-const BABYLON_CANCEL = 'gil-babylon-cancel';
+const BABYLON_CANCEL = BABYLON_PAYMENT.cancel;
 const babylonOptions = () => Array.from({ length: 1 << GIL_BABYLON_ATTRIBUTES.length }, (_, mask) => ({
   id: 'gil-babylon:' + mask,
   attributes: GIL_BABYLON_ATTRIBUTES.filter((_, index) => (mask & 1 << index) !== 0),
@@ -9612,9 +9690,30 @@ function quotePlay(s: GameState, play: BabylonPlay): number {
   return play.faceDown || (play.siegBalmungPayment === "free" && isSiegBalmung(s, play.cardInstanceId)) || (play.lionkingStallionPayment === "vp" && isLionkingStallion(s, play.cardInstanceId)) ? 0 : cardPlayManaCost(s, play.cardInstanceId, babylonOption(play)?.attributes.length,isCielAdditionalCremationChoice(play));
 }
 const SIEG_BALMUNG = 'master.sieg.skill.s2';
-const SIEG_BALMUNG_PAYMENT = 'sieg-balmung-payment';
+function mealPaymentOffer(s:GameState,actor:string,sourceId:string){
+ const staged=peekStagedAttacks(s)[actor]??[],turn=regularTurn(s,actor);
+ if(!mealFoodPlay(s,sourceId)||phase(s)!=='action'||s.round.prioritySeat!==player(s,actor).seat||
+   staged.some(x=>x.cardInstanceId===sourceId)||playFailure(s,actor,sourceId,false,false,false,false)||turn&&(turn.movement==='pending'||turn.regularPlay!=='pending'))return;
+ const options=MEAL_FOODS.filter(f=>foodCount(s,actor,f)>0).flatMap(f=>{
+   const play:BabylonPlay={type:'play_card',cardInstanceId:sourceId,mealFoodPayment:f};const batch=[...staged,play];
+   return cardsCanPlayInAuthoredBatch(s,batch.map(x=>x.cardInstanceId))&&sasakiAppendBatchAllowed(s,actor,batch)&&(!turn||regularAttackPlan(s,actor,batch))?[{id:f,label:FOOD_LABELS[f]}]:[];
+ });
+ return options.length?{id:MEAL_PAYMENT,type:'choice',options:[...options,{id:SHIROU_MEAL_PAYMENT.cancel,label:'\u53d6\u6d88'}],count: { ...SHIROU_MEAL_PAYMENT.human }}:undefined;
+}
+function validMealPayment(s:GameState,d:PendingDecision):boolean{
+ const c=d.context,t=mealPaymentOffer(s,d.controllerId,c.sourceCardId);
+ return !!t&&c.controllerId===d.controllerId&&c.abilityId===MEAL_PAYMENT&&exactRestoreValue(c.variables,{round:s.round.roundNumber})&&
+ !Object.keys(c.selections).length&&!c.event&&!d.interaction&&!d.remainingEffects.length&&d.min === SHIROU_MEAL_PAYMENT.human.min && d.max === SHIROU_MEAL_PAYMENT.human.max&&
+ exactRestoreValue(d.target,t)&&exactPlayerArray(d.candidates,t.options.map(o=>o.id));
+}
+function openMealPayment(s:GameState,actor:string,sourceId:string){
+ const target=mealPaymentOffer(s,actor,sourceId);if(!target)reject('illegal_action','No legal food payment');
+ const ctx=context(s,sourceId,MEAL_PAYMENT);ctx.variables={round:s.round.roundNumber};
+ runtime(s).pendingDecision={id:nextId(s,MEAL_PAYMENT),controllerId:actor,context:ctx,target,candidates:target.options.map(o=>o.id),...SHIROU_MEAL_PAYMENT.human,remainingEffects:[]};
+}
+const SIEG_BALMUNG_PAYMENT = SIEG_PAYMENT.id;
 const LIONKING_STALLION_CARD = 'servant.lionking.skill.sc-lionking-2';
-const LIONKING_STALLION_PAYMENT = 'lionking-stallion-payment';
+const LIONKING_STALLION_PAYMENT = LIONKING_PAYMENT.id;
 function isLionkingStallion(s: GameState, sourceId: string): boolean {
   const source = s.cards.find(c => c.instanceId === sourceId);
   return source?.definitionId === LIONKING_STALLION_CARD && !cardTextSuppressionSource(s, sourceId);
@@ -9637,13 +9736,13 @@ function lionkingStallionPaymentOffer(s: GameState, actor: string, sourceId: str
     return [{ id: mode, label: mode === 'vp' ? '改为花费 2 点战果打出' : `按正常费用打出（${cost} 魔力）` }];
   });
   if (!choices.length) return;
-  return { id: LIONKING_STALLION_PAYMENT, type: 'choice', options: [...choices, { id: 'cancel', label: '取消' }], count: { min: 1, max: 1 } };
+  return { id: LIONKING_STALLION_PAYMENT, type: 'choice', options: [...choices, { id: LIONKING_PAYMENT.cancel, label: '取消' }], count: { ...LIONKING_PAYMENT.human } };
 }
 function validLionkingStallionPayment(s: GameState, d: PendingDecision): boolean {
   const c = d.context;
   if (c.controllerId !== d.controllerId || c.abilityId !== LIONKING_STALLION_PAYMENT ||
       !exactRestoreValue(c.variables, { round: s.round.roundNumber }) || Object.keys(c.selections).length ||
-      c.event || d.interaction || d.remainingEffects.length || d.min !== 1 || d.max !== 1) return false;
+      c.event || d.interaction || d.remainingEffects.length || d.min !== LIONKING_PAYMENT.human.min || d.max !== LIONKING_PAYMENT.human.max) return false;
   const target = lionkingStallionPaymentOffer(s, d.controllerId, c.sourceCardId);
   return !!target && exactRestoreValue(d.target, target) && exactPlayerArray(d.candidates, target.options.map(o => o.id));
 }
@@ -9653,7 +9752,7 @@ function openLionkingStallionPayment(s: GameState, actor: string, sourceId: stri
   const ctx = context(s, sourceId, LIONKING_STALLION_PAYMENT); ctx.variables = { round: s.round.roundNumber };
   runtime(s).pendingDecision = {
     id: nextId(s, LIONKING_STALLION_PAYMENT), controllerId: actor, context: ctx, target,
-    candidates: target.options.map(o => o.id), min: 1, max: 1, remainingEffects: [],
+    candidates: target.options.map(o => o.id), ...LIONKING_PAYMENT.human, remainingEffects: [],
   };
 }
 const SIEG_BALMUNG_COUNTER_CARD = SIEG_BALMUNG+'.counter';
@@ -9740,13 +9839,13 @@ function siegBalmungPaymentOffer(s:GameState,actor:string,sourceId:string) {
     return [{id:play.siegBalmungPayment!,label:free?'\u514d\u8d39\u6253\u51fa':'\u6309\u6b63\u5e38\u8d39\u7528\u6253\u51fa'}];
   });
   if (!choices.length) return;
-  return {id:SIEG_BALMUNG_PAYMENT,type:'choice',options:[...choices,{id:'cancel',label:'\u53d6\u6d88'}],count:{min:1,max:1}};
+  return {id:SIEG_BALMUNG_PAYMENT,type:'choice',options:[...choices,{id:SIEG_PAYMENT.cancel,label:'\u53d6\u6d88'}],count: { ...SIEG_PAYMENT.human }};
 }
 function validSiegBalmungPayment(s:GameState,d:PendingDecision):boolean {
   const c=d.context;
   if (c.controllerId!==d.controllerId||c.abilityId!==SIEG_BALMUNG_PAYMENT||
       !exactRestoreValue(c.variables,{round:s.round.roundNumber})||Object.keys(c.selections).length||
-      c.event||d.interaction||d.remainingEffects.length||d.min!==1||d.max!==1) return false;
+      c.event||d.interaction||d.remainingEffects.length||d.min !== SIEG_PAYMENT.human.min || d.max !== SIEG_PAYMENT.human.max) return false;
   const target=siegBalmungPaymentOffer(s,d.controllerId,c.sourceCardId);
   return !!target&&exactRestoreValue(d.target,target)&&exactPlayerArray(d.candidates,target.options.map(o=>o.id));
 }
@@ -9755,7 +9854,7 @@ function openSiegBalmungPayment(s:GameState,actor:string,sourceId:string):void {
   if (!target) reject('illegal_action','No legal Balmung payment');
   const ctx=context(s,sourceId,SIEG_BALMUNG_PAYMENT);ctx.variables={round:s.round.roundNumber};
   runtime(s).pendingDecision={id:nextId(s,SIEG_BALMUNG_PAYMENT),controllerId:actor,context:ctx,target,
-    candidates:target.options.map(o=>o.id),min:1,max:1,remainingEffects:[]};
+    candidates:target.options.map(o=>o.id),...SIEG_PAYMENT.human,remainingEffects:[]};
 }
 function availableBabylonOptions(s: GameState, playerId: string, sourceId: string) {
   const staged = peekStagedAttacks(s)[playerId] ?? [];
@@ -9772,14 +9871,14 @@ function availableBabylonOptions(s: GameState, playerId: string, sourceId: strin
   }));
 }
 function babylonTarget(options: {id:string;label:string}[]) {
-  return {id:BABYLON_CHOICE,type:'choice',options:[...options,{id:BABYLON_CANCEL,label:'取消暂存'}],count:{min:1,max:1}};
+  return {id:BABYLON_CHOICE,type:'choice',options:[...options,{id:BABYLON_CANCEL,label:'取消暂存'}],count: { ...BABYLON_PAYMENT.human }};
 }
 function validBabylonDecision(s: GameState, d: PendingDecision): boolean {
   const ctx = d.context;
   if (!s.cards.some(c => c.instanceId === ctx.sourceCardId && c.controllerPlayerId === d.controllerId) ||
       ctx.controllerId !== d.controllerId || ctx.abilityId !== BABYLON_CHOICE ||
       !exactRestoreValue(ctx.variables,{round:s.round.roundNumber}) || Object.keys(ctx.selections).length ||
-      ctx.event || d.interaction || d.remainingEffects.length || d.min !== 1 || d.max !== 1) return false;
+      ctx.event || d.interaction || d.remainingEffects.length || d.min !== BABYLON_PAYMENT.human.min || d.max !== BABYLON_PAYMENT.human.max) return false;
   const options = availableBabylonOptions(s,d.controllerId,ctx.sourceCardId);
   if (!options.length) return false;
   const target = babylonTarget(options);
@@ -9791,7 +9890,7 @@ function openBabylonDecision(s: GameState, playerId: string, sourceId: string): 
   const target = babylonTarget(options), ctx = context(s,sourceId,BABYLON_CHOICE);
   ctx.variables = {round:s.round.roundNumber};
   runtime(s).pendingDecision = {id:nextId(s,BABYLON_CHOICE),controllerId:playerId,target,context:ctx,
-    candidates:target.options.map(o=>o.id),min:1,max:1,remainingEffects:[]};
+    candidates:target.options.map(o=>o.id),...BABYLON_PAYMENT.human,remainingEffects:[]};
 }
 const MOLAY = 'servant.molay';
 const MOLAY_PILGRIMAGE = MOLAY+'.skill.sc-molay-1';
@@ -9926,14 +10025,20 @@ function ryoumaExtraPlayOptions(s:GameState,ctx:EffectContext):string[] {
       ryoumaBatchMatches(s,ctx,blade?'力量':'迅捷').length!==2) return [];
   return s.cards.filter(c=>c.controllerPlayerId===ctx.controllerId && ['hand','skill'].includes(c.zone) &&
     entersAttackArea(s,c.instanceId) && !isNurseryGriefSource(s,c.instanceId) &&
-    ((ryoumaExtraPlayFaceAllowed(s,ctx,c.instanceId) && !playFailure(s,ctx.controllerId,c.instanceId,false,true,true,true)) ||
-      canChooseConvertedEffectHandAttack(s,ctx.controllerId,c.instanceId,false,(preview,id)=>ryoumaExtraPlayFaceAllowed(preview,ctx,id))))
+    (isSiegBalmung(s,c.instanceId)&&!legacyEffectBalmungRestoreReads.has(s)
+      ? canPlayEffectCardCandidate(s,ctx.controllerId,c.instanceId,['hand','skill'],(preview,id)=>ryoumaExtraPlayFaceAllowed(preview,ctx,id))
+      : ((ryoumaExtraPlayFaceAllowed(s,ctx,c.instanceId) && !playFailure(s,ctx.controllerId,c.instanceId,false,true,true,true)) ||
+        canChooseConvertedEffectHandAttack(s,ctx.controllerId,c.instanceId,false,(preview,id)=>ryoumaExtraPlayFaceAllowed(preview,ctx,id)))))
     .map(c=>c.instanceId).sort();
 }
 function validRyoumaExtraPlay(s:GameState,d:PendingDecision):boolean {
   return d.controllerId===d.context.controllerId && d.target.id===RYOUMA_EXTRA_PLAY && d.target.type==='card_instance' &&
     d.min===0 && d.max===1 && node(d.target.count).min===0 && node(d.target.count).max===1 &&
-    !d.interaction && !d.remainingEffects.length && exactPlayerArray(d.candidates,ryoumaExtraPlayOptions(s,d.context)) && d.candidates.length>0;
+    !d.interaction && !d.remainingEffects.length && d.candidates.length>0 && validRyoumaExtraPlayCandidates(s,d);
+}
+function validRyoumaExtraPlayCandidates(s:GameState,d:PendingDecision):boolean {
+  if(exactPlayerArray(d.candidates,ryoumaExtraPlayOptions(s,d.context)))return true;
+  return matchesLegacyBalmungMenu(s,d.controllerId,d.candidates,()=>ryoumaExtraPlayOptions(s,d.context));
 }
 
 
@@ -9955,6 +10060,7 @@ function validRyoumaDiscard(s: GameState, d: PendingDecision): boolean {
     exactPlayerArray(d.candidates,live);
 }
 function playFailure(s: GameState, p: string, sourceId: string, faceDown = false, ignoreStagedAttackLimit = false, ignoreAttackLimit = false, ignoreTiming = false, allowRequiredAdditionalPlay = false, ignoreManaCost = false, advanceGroupException = false, sourceZones: readonly string[] = ['hand', 'skill'], ignoreRestrictedDrawLock = false, waiveEightManaGate = false, cremationMode?:PlayCardAction['cremationMode']): string | undefined {
+  if(isMealAttack(s,sourceId)&&(!mealFoodPlay(s,sourceId)||faceDown||!MEAL_FOODS.some(f=>foodCount(s,p,f)>0)))return 'play_requirement';
   if(cremationMode!==undefined && (cremationMode!=='additional'||faceDown||ignoreTiming||!canChooseCielAdditionalCremation(s,p,sourceId)))return 'play_requirement';
   if (ishtarClaim(s,p)) return 'controller_off_board';
   if (amakusaOriginalLocked(s,sourceId,p)) return 'play_forbidden';
@@ -9975,7 +10081,7 @@ function playFailure(s: GameState, p: string, sourceId: string, faceDown = false
   const stagedForGareth = peekStagedAttacks(s)[p] ?? [];
   if (stagedForGareth.some(entry => entry.garethLanceDiscardId === sourceId)) return 'play_requirement';
   if (isGarethLance(s, sourceId) && (faceDown || ignoreTiming ||
-      (!stagedForGareth.some(entry => entry.cardInstanceId === sourceId && entry.garethLanceDiscardId) && garethLanceDiscardCandidates(s, p).length < 1))) {
+      (!stagedForGareth.some(entry => entry.cardInstanceId === sourceId && entry.garethLanceDiscardId) && garethLanceDiscardCandidates(s, p).length < GARETH_PAYMENT.count))) {
     return 'play_requirement';
   }
   if (c.definitionId === 'servant.caenis.skill.sc-caenis-1' && structuredCounterValue(s, p, 'caenis_favor_forbid_round') === s.round.roundNumber) return 'play_forbidden';
@@ -10037,6 +10143,7 @@ function playFailure(s: GameState, p: string, sourceId: string, faceDown = false
   return undefined;
 }
 function faceDownEffectPlayFailure(s: GameState, playerId: string, cardId: string): string | undefined {
+  if(isMealAttack(s,cardId))return "play_requirement";
   return playFailure(s, playerId, cardId, true, true, true, true);
 }
 /** Recheck the revealed physical instance and every ordinary play restriction using native play rules. */
@@ -10674,7 +10781,7 @@ function drainCurseGuardPlayQueue(s: GameState, onlyBatch?:string):void {
       if(q.cursor%2===0){q.guardChecked=false;delete q.guardProtection;}
     });
     if(!q.guardEligible&&e.type==='on_card_played'){
-      recordFrankFormalPlayReceipt(s,e);recordEventPoolLossPlayReceipt(s,e);recordParvatiFormalDrawPlay(s,e);recordLionKingActualPlay(s,e);
+      recordFrankFormalPlayReceipt(s,e);recordSeiBasicPlay(s,e);recordEventPoolLossPlayReceipt(s,e);recordParvatiFormalDrawPlay(s,e);recordLionKingActualPlay(s,e);
     }
     if(dark)appendProcessedKey(runtime(s).processedEvents,e.id);
     else processEvent(s,guard?{...e,curseGuardPlayProtection:guard}:e);
@@ -10886,6 +10993,31 @@ function effectPlayPolicyFor(
 function isParvatiBasicAttackFace(s: GameState, id: string): boolean {
   return definition(s, id)?.cardType === 'basic_attack';
 }
+type OptionalEffectPlaySpec = { readonly sourceZones: readonly string[]; readonly max: number; readonly allowsFace?: EffectPlayPolicy['allowsFace'] };
+const parvatiEffectPlaySpec: OptionalEffectPlaySpec = { ...PARVATI_HAND_PLAY_SPEC, allowsFace: isParvatiBasicAttackFace };
+function optionalEffectPlaySpec(targetId: unknown): OptionalEffectPlaySpec | undefined {
+  if (targetId === CHLOE_UBW_PLAY_TARGET) return CHLOE_UBW_PLAY_SPEC;
+  if (targetId === 'parvati-trishula-hand') return parvatiEffectPlaySpec;
+  return undefined;
+}
+function effectPlayOriginalFace(cardInstanceId: string): BabylonPlay {
+  return { type: 'play_card', cardInstanceId, faceDown: false };
+}
+function effectPlayConvertedFace(s: GameState, actor: string, cardInstanceId: string, policy: EffectPlayPolicy): BabylonPlay | undefined {
+  return policy.sourceZones.includes('hand') ? basicConversionChoice(s, actor, cardInstanceId) : undefined;
+}
+/** Admission-only face quote: minimum own mana is not a committed payment.
+ * In particular an undecided native Balmung may quote zero, but its actual
+ * payment must still be selected and replayed in the native transaction. */
+function* quotedEffectPlayFaces(s: GameState, actor: string, cardInstanceId: string, policy: EffectPlayPolicy): Generator<number> {
+  const original = effectPlayModeQuote(s, actor, effectPlayOriginalFace(cardInstanceId), policy);
+  if (original !== undefined) yield original;
+  const converted = effectPlayConvertedFace(s, actor, cardInstanceId, policy);
+  if (converted) {
+    const quote = effectPlayModeQuote(s, actor, converted, policy);
+    if (quote !== undefined) yield quote;
+  }
+}
 function canPlayEffectCardCandidate(
   s: GameState,
   playerId: string,
@@ -10895,12 +11027,10 @@ function canPlayEffectCardCandidate(
   extraManaCost = 0,
 ): boolean {
   const policy = effectPlayPolicyFor(sourceZones, allowsFace);
-  const choice: BabylonPlay = { type: 'play_card', cardInstanceId, faceDown: false };
-  const affordable = (quote: number | undefined) => quote !== undefined &&
-    (extraManaCost <= 0 || quoteOwnManaPayment(s, playerId, extraManaCost + quote) !== undefined);
-  if (affordable(effectPlayModeQuote(s, playerId, choice, policy))) return true;
-  const converted = sourceZones.includes('hand') ? basicConversionChoice(s, playerId, cardInstanceId) : undefined;
-  return !!converted && affordable(effectPlayModeQuote(s, playerId, converted, policy));
+  for (const minimumOwnMana of quotedEffectPlayFaces(s, playerId, cardInstanceId, policy)) {
+    if (extraManaCost <= 0 || quoteOwnManaPayment(s, playerId, extraManaCost + minimumOwnMana) !== undefined) return true;
+  }
+  return false;
 }
 function canPlayEffectBatch(
   s: GameState,
@@ -10911,10 +11041,10 @@ function canPlayEffectBatch(
 ): boolean {
   if (selectedIds.length === 0) return true;
   const policy = effectPlayPolicyFor(sourceZones, allowsFace);
-  const choices: BabylonPlay[] = selectedIds.map(id => ({ type: 'play_card', cardInstanceId: id, faceDown: false }));
+  const choices = selectedIds.map(effectPlayOriginalFace);
   if (effectPlayBatchQuote(s, playerId, choices, policy) !== undefined) return true;
   if (!sourceZones.includes('hand')) return false;
-  const converted = choices.map(c => basicConversionChoice(s, playerId, c.cardInstanceId));
+  const converted = choices.map(c => effectPlayConvertedFace(s, playerId, c.cardInstanceId, policy));
   if (!converted.some(Boolean)) return false;
   const visit = (index: number, current: BabylonPlay[]): boolean => {
     if (index >= choices.length) return effectPlayBatchQuote(s, playerId, current, policy) !== undefined;
@@ -10928,7 +11058,7 @@ function canPlayEffectBatch(
   return visit(0, choices);
 }
 function canPlayEffectFromHandOrDeck(s: GameState, playerId: string, cardInstanceId: string): boolean {
-  return canPlayEffectCardCandidate(s, playerId, cardInstanceId, ['hand', 'deck']);
+  return canPlayEffectCardCandidate(s, playerId, cardInstanceId, CHLOE_UBW_PLAY_SPEC.sourceZones);
 }
 function arjunaBlessedHeroProjectedCandidates(s: GameState, pending: PendingDecision): string[] {
   if (!validArjunaBlessedHeroPlayDecision(s, pending)) return [];
@@ -10971,7 +11101,9 @@ function canPlaySeiFullMoonBatch(s: GameState, playerId: string, selectedIds: re
   return effectPlayBatchQuote(preview, playerId, choices, SEI_FULL_MOON_PLAY_POLICY) !== undefined;
 }
 function projectedPendingDecisionCandidates(s: GameState, pending: PendingDecision, viewerId = pending.controllerId): string[] {
+  if (isColdPendingDecision(pending)) return coldPendingDecisionCandidates(s,pending);
   if (pending.target.id === castlePick) return castlePendingCandidates(s, pending);
+  if (pending.target.id === slayerChoice) return slayerPendingCandidates(s,pending);
   if (pending.target.id === SEI_INHERIT_ABILITY_TARGET) {
     return validSeiInheritAbilityDecision(s, pending, (st, id) => Boolean(cardTextSuppressionSource(st, id)))
       ? [...pending.candidates] : [];
@@ -11012,10 +11144,10 @@ function projectedPendingDecisionCandidates(s: GameState, pending: PendingDecisi
   if (isBeastDecision(pending)) return expectedChaosBeastDecision(s, pending)?.candidates ?? [];
   if (pending.target.id === MORGAN_AVALON_PAYMENT) return morganAvalonPaymentOptions(s, pending) ? pending.candidates : [];
   if (pending.target.id === 'direct_ruler_seal_option') return directSealOffer(s, pending.context.directRulerSealId ?? '', viewerId)?.candidates ?? [];
-  if (pending.context.abilityId === SKADI_HURRICANE) return skadiHurricaneDecisionOptions(s, pending);
+  if (pending.context.abilityId === SKADI_HURRICANE) return skadiHurricaneDecisionOptions(s, pending).filter(id=>pending.candidates.includes(id));
   if (pending.context.abilityId === CARMILLA_TORTURE) return carmillaDarkSlots(s, pending.context);
   if (pending.target.id === MOLAY_CLOSE_TARGET) return molayCloseOptions(s, pending.context);
-  if (pending.target.id === RYOUMA_EXTRA_PLAY) return ryoumaExtraPlayOptions(s, pending.context);
+  if (pending.target.id === RYOUMA_EXTRA_PLAY) return ryoumaExtraPlayOptions(s, pending.context).filter(id=>pending.candidates.includes(id));
   if (pending.target.id === RYOUMA_DRAGON_DISCARD) return ryoumaDiscardOptions(s, viewerId);
   if (isNurseryGriefDecision(pending)) return nurseryGriefPendingOptions(s, pending);
   if (isServerRewardChoiceDecision(pending) || pending.target.id === durgaTarget || pending.target.id === hassanVarTarget ||
@@ -11033,10 +11165,10 @@ function projectedPendingDecisionMaximum(
   s: GameState, pending: PendingDecision, liveChoices: readonly string[],
   projectedBudget?: ReturnType<typeof pendingPlayBudget>,
 ): number {
-  const chloe = pending.target.id === CHLOE_UBW_PLAY_TARGET;
   const seiFullMoon = pending.target.id === SEI_FULL_MOON_TARGET;
-  if (!chloe && !seiFullMoon && pending.target.id !== 'parvati-trishula-hand') return pending.max;
-  let max = Math.min(pending.max, chloe ? 2 : seiFullMoon ? liveChoices.length : 3, liveChoices.length);
+  const spec = optionalEffectPlaySpec(pending.target.id);
+  if (!spec && !seiFullMoon) return pending.max;
+  let max = Math.min(pending.max, seiFullMoon ? liveChoices.length : spec!.max, liveChoices.length);
   while (max > 0 && faceUpCardPlayLimitReached(s, pending.controllerId, max)) max--;
   if (max <= 1) return max;
 
@@ -11050,12 +11182,10 @@ function projectedPendingDecisionMaximum(
     return typeof cost === 'number' && Number.isFinite(cost) && cost >= 0 ? [{ id, cost }] : [];
   }).sort((a,b) => a.cost-b.cost);
   max = Math.min(max, ranked.length);
-  const zones = chloe ? ['hand', 'deck'] : ['hand'];
-  const allowsFace = chloe ? undefined : isParvatiBasicAttackFace;
   const canComplete = (start: number, left: number, mana: number, selected: string[]): boolean => {
     if (left === 0) return seiFullMoon
       ? canPlaySeiFullMoonBatch(s, pending.controllerId, selected)
-      : canPlayEffectBatch(s, pending.controllerId, selected, zones, allowsFace);
+      : canPlayEffectBatch(s, pending.controllerId, selected, spec!.sourceZones, spec!.allowsFace);
     if (ranked.length-start < left || ranked.slice(start,start+left).reduce((sum, row) => sum+row.cost,0) > mana) return false;
     for (let i=start; i<=ranked.length-left; i++) {
       const row = ranked[i]!;
@@ -11228,6 +11358,7 @@ function collectLegalActions(s: GameState, playerId: string): LegalAction[] {
     const hasOrdinaryStagedAttack = staged.some((entry) =>
       entersAttackArea(s, entry.cardInstanceId) && !isExemptFromAttackPlayLimit(s, entry.cardInstanceId, entry));
     for (const c of s.cards.filter(c => c.controllerPlayerId === playerId && !staged.some(entry => entry.cardInstanceId === c.instanceId))) {
+      if(mealFoodPlay(s,c.instanceId)){if(mealPaymentOffer(s,playerId,c.instanceId))result.push({type:'stage_attack_card',cardInstanceId:c.instanceId});continue;}
       if (isSiegBalmung(s,c.instanceId)) {
         if(siegBalmungPaymentOffer(s,playerId,c.instanceId))result.push({type:'stage_attack_card',cardInstanceId:c.instanceId});
         continue;
@@ -11267,6 +11398,7 @@ function collectLegalActions(s: GameState, playerId: string): LegalAction[] {
           result.push({type:'activate_ability',cardInstanceId:c.instanceId,abilityId:SIEG_BALMUNG_COUNTER});
         continue;
       }
+      if(mealFoodPlay(s,c.instanceId)){if(!alreadyStaged&&mealPaymentOffer(s,playerId,c.instanceId))result.push({type:'stage_attack_card',cardInstanceId:c.instanceId});continue;}
       if (isSiegBalmung(s,c.instanceId)) {
         if(!alreadyStaged&&siegBalmungPaymentOffer(s,playerId,c.instanceId))result.push({type:'stage_attack_card',cardInstanceId:c.instanceId});
         continue;
@@ -12273,8 +12405,10 @@ export function discardRevealedOkitaBattleWeakness(s:GameState,id:string,playerI
   const c=s.cards.find(x=>x.instanceId===id);
   if (c?.ownerPlayerId===playerId && c.controllerPlayerId===playerId && isOkitaWeaknessInHand(s,c)) moveCard(s,id,'discard');
 }
-function moveCard(s: GameState, id: string, zone: string, origin?: { sourceCardId: string; abilityId: string; preservePrivateExile?: true; preserveHiddenGravityPayment?: true; ordinaryDraw?: {claim:OrdinaryDrawChain;context:EffectContext;suffix:RuleNode[]} }): number {
+function moveCard(s: GameState, id: string, zone: string, origin?: { sourceCardId: string; abilityId: string; coldStorage?: true; preservePrivateExile?: true; preserveHiddenGravityPayment?: true; ordinaryDraw?: {claim:OrdinaryDrawChain;context:EffectContext;suffix:RuleNode[]} }): number {
   const physical=card(s,id);
+  const coldStorage=origin?.coldStorage===true;
+  if(coldStorage&&(zone!=='removed_from_game'||origin?.abilityId!==COLD_STORE||!coldStorageTargets(s,origin.sourceCardId,physical.controllerPlayerId).some(c=>c.instanceId===id)))reject('invalid_source','Unauthorized hidden cold storage move');
   const parvatiRecycleAttributes=origin?.abilityId===PARVATI_AROUND&&physical.zone==='discard'&&zone==='deck'
     ? JSON.stringify(normalizeParvatiAroundAttributes(getEffectiveCardAttributes(s,id))):undefined;
   if(zone==='hand'&&physical.zone!=='hand'&&disputeFamily(s,id,physical.ownerPlayerId)&&disputeCohort(s,physical.ownerPlayerId).length>=2){
@@ -12303,7 +12437,7 @@ function moveCard(s: GameState, id: string, zone: string, origin?: { sourceCardI
     zone==='removed_from_game' && (prevVisibility.scope!=='public' || runtime(s).cardState[id]?.faceDown===true);
   const privateExile = privateGravityPayment || origin?.preservePrivateExile && zone === 'removed_from_game' &&
     (fromZone === 'hand' || fromZone === 'deck') && prevVisibility.scope !== 'public';
-  c.visibility = !privateExile && (zone === 'field' || zone === 'attack_area' || zone === 'removed_from_game')
+  c.visibility = coldStorage ? {scope:'hidden_until_trigger'} : !privateExile && (zone === 'field' || zone === 'attack_area' || zone === 'removed_from_game')
     ? { scope: 'public' } : { scope: 'owner_only', ownerPlayerId: c.ownerPlayerId };
   if (!['field', 'attack_area'].includes(zone)) {
     if (runtime(s).cardState[id]) { runtime(s).cardState[id]!.active = false; delete runtime(s).cardState[id]!.boardLocationId; }
@@ -12346,7 +12480,7 @@ function moveCard(s: GameState, id: string, zone: string, origin?: { sourceCardI
       toZone: 'deck',
       details: { transitionKind: 'return_to_deck',...(parvatiRecycleAttributes===undefined?{}:{parvatiRecycleAttributes}) },
     });
-  } else if (moved && zone === 'removed_from_game' && fromZone !== 'removed_from_game') {
+  } else if (!coldStorage && moved && zone === 'removed_from_game' && fromZone !== 'removed_from_game') {
     const privateMove = privateGravityPayment || prevVisibility.scope !== 'public' && ['hand', 'skill', 'deck', 'looked_cards'].includes(fromZone);
     runtime(s).events.push({
       type: 'visual_card_transition_committed',
@@ -12545,9 +12679,7 @@ function installCreatedPowerModifier(s: GameState, ctx: EffectContext, effect: R
   }
   // A2 裁决："获得 N 点地利" = 该地点地利数值 +N（与 multiplier 相乘后再累加）。
   if (modifier.type === 'terrain_bonus') {
-    const store = s as unknown as { modeState?: { terrainBonuses?: Array<Record<string, unknown>> } };
-    store.modeState ??= {};
-    store.modeState.terrainBonuses ??= [];
+    const terrainBonuses=terrainBonusWriteRows(s);
     // A2："于某地点获得 N 点地利" 必须带地点；`location`/`locationId` 均可。
     const locationId = str(modifier.location) || str(modifier.locationId) || str(node(modifier.scope).locationId);
     const src = card(s,ctx.sourceCardId), def = definition(s,ctx.sourceCardId) as ExecutableCardDefinition | undefined;
@@ -12558,7 +12690,7 @@ function installCreatedPowerModifier(s: GameState, ctx: EffectContext, effect: R
       src.zone === 'skill' && !src.generatedBy && src.ownerPlayerId === ctx.controllerId && src.controllerPlayerId === ctx.controllerId &&
       def?.cardType === 'master_skill' && def.ownerId === player(s,ctx.controllerId).masterCardId;
     for (const playerId of subjectPlayerIds(s, { subject }, ctx.controllerId, ctx.sourceCardId)) {
-      store.modeState.terrainBonuses.push({
+      terrainBonuses.push({
         playerId, bonus: Number(modifier.amount ?? modifier.value ?? 0),
         ...(modifier.layer === 'base' ? { layer:'base', ...(nativeDeployment ? {} : {sourceMustRemainActive:true}) } : {}),
         ...(locationId ? { locationId } : {}),
@@ -12862,14 +12994,28 @@ function penalizeDefeatTargets(s:GameState,actor:string,ids:string[],key:string)
     }
   }
 }
-function makeSlayerChoice(s:GameState,q:IzouLeave,id:string):PendingDecision|undefined{
+function makeSlayerChoice(s:GameState,q:IzouLeave,id:string,legacy=false):PendingDecision|undefined{
   const src=s.cards.find(c=>c.instanceId===q.source&&c.controllerPlayerId===q.actor&&slayerSource(s,c,slayerLeave));
   if(!src||q.round!==s.round.roundNumber||q.actor===q.foe||!isBattlefield(s,q.from)||q.from===q.to||!s.players.some(p=>p.id===q.foe&&p.status==='active'))return;
   const ctx=context(s,q.source,slayerLeave);
-  const ids=q.step==='defeat'?['defeat','decline']:s.cards.filter(c=>c.controllerPlayerId===q.actor&&isAttack(definition(s,c.instanceId))&&
-    canPlaySelectedEffectCard(s,ctx,{type:'play_selected_cards',face:'face_up'},c.instanceId)&&!requiresDiscardPlayPayment(s,c.instanceId)).map(c=>c.instanceId);
+  const ids=q.step==='defeat'?['defeat','decline']:s.cards.filter(c=>c.controllerPlayerId===q.actor&&!requiresDiscardPlayPayment(s,c.instanceId)&&
+    (legacy ? isAttack(definition(s,c.instanceId))&&canPlaySelectedEffectCard(s,ctx,{type:'play_selected_cards',face:'face_up'},c.instanceId) :
+      entersAttackArea(s,c.instanceId)&&canPlayEffectCardCandidate(s,q.actor,c.instanceId,['hand','skill'],entersAttackArea))).map(c=>c.instanceId);
   const min=q.step==='play'?0:1;
   return {id,controllerId:q.actor,target:{id:slayerChoice,type:q.step==='play'?'card_instance':'choice',count:{min,max:1}},min,max:1,candidates:ids,context:ctx,remainingEffects:[]};
+}
+/** Native departure menus authenticate the original exact candidate list, including
+ * the historical list before generated attack admission; never widen that list. */
+function validSlayerDecision(s:GameState,d:PendingDecision):boolean {
+  const q=(modeState(s).izouDepartures as IzouLeave[]|undefined)?.[0];
+  return !!q&&/^izou-departure-[1-9][0-9]*$/.test(d.id)&&
+    (exactRestoreValue(makeSlayerChoice(s,q,d.id),d)||
+     q.step==='play'&&exactRestoreValue(makeSlayerChoice(s,q,d.id,true),d));
+}
+function slayerPendingCandidates(s:GameState,d:PendingDecision):string[] {
+  if(!validSlayerDecision(s,d))return [];
+  const q=(modeState(s).izouDepartures as IzouLeave[])[0]!;
+  return (makeSlayerChoice(s,q,d.id)?.candidates??[]).filter(id=>d.candidates.includes(id));
 }
 function advanceSlayer(s:GameState):void{
   const r=runtime(s),qs=modeState(s).izouDepartures as IzouLeave[]|undefined;if(!qs||r.pendingDecision||r.responseWindows.length||r.hostRequests.length)return;
@@ -12879,7 +13025,7 @@ function advanceSlayer(s:GameState):void{
 }
 function finishSlayer(s:GameState,d:PendingDecision,ids:string[]):void{
   const qs=modeState(s).izouDepartures as IzouLeave[]|undefined,q=qs?.[0],r=runtime(s);
-  if(!q||!qs||!exactRestoreValue(makeSlayerChoice(s,q,d.id),d)||ids.length<d.min||ids.length>d.max||ids.some(id=>!d.candidates.includes(id)))reject('illegal_target','Invalid departure reaction');
+  if(!q||!qs||!validSlayerDecision(s,d)||ids.length<d.min||ids.length>d.max||ids.some(id=>!slayerPendingCandidates(s,d).includes(id)))reject('illegal_target','Invalid departure reaction');
   delete r.pendingDecision;const selected=ids[0];if(q.step==='play'&&!selected){q.step='defeat';advanceSlayer(s);return;}
   qs.shift();
   if(q.step==='play'&&selected){playBatch(s,q.actor,[{type:'play_card',cardInstanceId:selected}],'effect');}
@@ -14025,6 +14171,14 @@ function activateTemporaryAttack(s: GameState, ctx: EffectContext, definitionId:
 }
 
 function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode): void {
+  if(String(effect.type).startsWith('shirou_meal_')){
+    const a=abilityDefinition(s,ctx.sourceCardId,ctx.abilityId),src=mealSource(s,ctx.controllerId,a.id);
+    if(!src||src.instanceId!==ctx.sourceCardId||!isMealAbility(a,src.definitionId)||!exactRestoreValue(effect,a.effects[0]))reject('invalid_source','Invalid meal source');
+    if(a.id===MEAL_PROCUREMENT){collectMealFood(s,ctx.controllerId,ctx.sourceCardId);return;}
+    if(a.id===MEAL_MENU){const sel=ctx.selections.food_selection?.[0];if(!sel||!mealMenuChoices(s,ctx.controllerId).includes(sel))reject('illegal_target','Invalid food selection');const fs=sel.split(',') as MealFood[];spendMealFood(s,ctx.controllerId,fs,ctx.sourceCardId,a.id);protectMealRecycle(s,ctx.controllerId);const distinct=new Set(fs).size;if(distinct===1)installTargetedTotalPower(s,ctx,[ctx.controllerId],6);if(distinct===3)resolveEffect(s,ctx,{type:'adjust_mana',amount:4});return;}
+    if(a.id===MEAL_DISCARD){const top=s.cards.find(c=>c.ownerPlayerId===ctx.controllerId&&c.zone==='deck');if(top)moveCard(s,top.instanceId,'discard',ctx);return;}
+    return;
+  }
   if(effect.type===ARTOIRA_BASIC_EFFECT||effect.type===ARTOIRA_CLIMAX_EFFECT)return; // Current passive readers only.
   let ubwBuildProof:SafeEvent|undefined;
   if(effect.type==='record_master_directive' && rinGemDirective(effect.directive)) {
@@ -14217,8 +14371,8 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
     case 'round_current_location_terrain_bonus': {
     if(!isDeploymentCheckedTerrainAbility(a))reject('unsupported','Expected a verified terrain signature');
     if(!canExecuteRoundSkillProfileEffect(s,ctx,a))reject('invalid_source','Terrain requires valid present source and an undeployed battlefield');
-    const store=modeState(s),pid=ctx.controllerId,l=player(s,pid).locationId;
-    (store.terrainBonuses??=[]).push({playerId:pid,bonus:2,layer:'base',locationId:l,sourceCardId:ctx.sourceCardId,abilityId:ctx.abilityId,expiresAtRound:s.round.roundNumber+1,sourceMustRemainActive:true});
+    const pid=ctx.controllerId,l=player(s,pid).locationId;
+    terrainBonusWriteRows(s).push({playerId:pid,bonus:2,layer:'base',locationId:l,sourceCardId:ctx.sourceCardId,abilityId:ctx.abilityId,expiresAtRound:s.round.roundNumber+1,sourceMustRemainActive:true});
     return;
   }
     case SWITCH_ROUND_SKILL_PROFILE_EFFECT: {
@@ -15986,7 +16140,7 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
       }
       processEvent(s, { id: nextId(s, 'declare'), type: 'on_use_declared', playerId: p.id, sourceCardId: ctx.sourceCardId, playedCards: [{ instanceId: ctx.sourceCardId, controllerId: p.id, cardType: definition(s, ctx.sourceCardId)!.cardType, faceDown: effect.face === 'face_down' }] });
       const playEvent:AbilityEvent={ id: nextId(s, 'play'), type: 'on_card_played', playerId: p.id, sourceCardId: ctx.sourceCardId, playedCards: [{ instanceId: ctx.sourceCardId, controllerId: p.id, cardType: definition(s, ctx.sourceCardId)!.cardType, faceDown: effect.face === 'face_down' }] };
-      recordFrankFormalPlayReceipt(s,playEvent);recordParvatiFormalDrawPlay(s,playEvent);
+      recordFrankFormalPlayReceipt(s,playEvent);recordSeiBasicPlay(s,playEvent);recordParvatiFormalDrawPlay(s,playEvent);
       recordEventPoolLossPlayReceipt(s,playEvent);recordLionKingActualPlay(s,playEvent);
       processEvent(s,playEvent);
       break;
@@ -17129,6 +17283,7 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
       clearManaLossPowerObligations(s);
       clearAfterPlayBatchWitnesses(s);
       r.pendingPreBattleDefeats = [];
+      resetSeiCurrentBasicHistory(s);
       r.attackPlayFacts = [];r.deploymentHistoryThisRound={round:curRound,byPlayer:{}};
       delete r.manaSpentThisRound;
       delete r.restrictedActionTurnPlayByPlayer;
@@ -17179,6 +17334,46 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
           abilityId:ctx.abilityId,battlefieldId:applied.battlefieldId,details:{round:String(s.round.roundNumber),targetId:target[0]!}});
       }
       break;
+    }
+    case ASC_EFFECT: {
+      const provider=shishigouAscensionProvider(s,ctx.sourceCardId);
+      if(!provider||a.id!==ASC_CAST||!ctx.resourceCostKey||ctx.event||!exactRestoreValue(a,shishigouAscensionGrantedAbility())||cardTextSuppressionSource(s,provider.instanceId))reject('invalid_source','Necromancy requires an active ascension and actual paid basic attack');
+      const attributes=getEffectiveCardAttributes(s,ctx.sourceCardId),spells=coldSpellOptions(attributes),id=ctx.resourceCostKey;
+      if(!startAscSpell(s,ctx.sourceCardId,ctx.controllerId,id,provider.instanceId,attributes))reject('resolution_failed','Ascension spell declaration failed');
+      if(spells.length>1){const d=makeColdSpellDecision(s,ctx.sourceCardId,ctx.controllerId,id,nextId(s,'shishigou-spell'));if(!d)reject('resolution_failed','No valid attribute choice');r.pendingDecision=d;return;}
+      settleColdSpell(s,ctx,id,spells[0]??'none');
+      return;
+    }
+    case COLD_REVEAL_EFFECT: {
+      const source=card(s,ctx.sourceCardId),slots=coldRevealCandidates(s,ctx.sourceCardId,ctx.controllerId);
+      if(a.id!==COLD_REVEAL||!isColdStorageAbility(a,source.definitionId)||!exactRestoreValue(effect,a.effects[0])||ctx.event)reject('invalid_source','Invalid native cold reveal');
+      const selected=ctx.selections.coldStorageRevealSlot;
+      if(selected===undefined){
+        const d=makeColdRevealDecision(s,ctx.controllerId,ctx.sourceCardId,nextId(s,'shishigou-reveal'));
+        if(!d)reject('invalid_source','No current cold-storage slot to reveal');
+        r.pendingDecision=d;return;
+      }
+      if(Object.keys(ctx.selections).length!==1||selected.length!==1||!/^shishigou-cold-slot:[1-9][0-9]*$/.test(selected[0]!))reject('illegal_target','Expected one authorized blind reveal slot');
+      const chosen=slots[Number(selected[0]!.split(':')[1])-1];
+      if(!chosen)reject('illegal_target','Cold storage reveal slot no longer exists');
+      const attributes=getEffectiveCardAttributes(s,chosen.instanceId),spells=coldSpellOptions(attributes);
+      if(!commitColdReveal(s,ctx.sourceCardId,ctx.controllerId,chosen,spells,attributes))reject('invalid_source','Cold storage reveal failed');
+      recordCardExposure(s,chosen.instanceId,'public',[],true);
+      if(spells.length>1){
+        const d=makeColdSpellDecision(s,ctx.sourceCardId,ctx.controllerId,chosen.instanceId,nextId(s,'shishigou-spell'));
+        if(!d)reject('resolution_failed','No legitimate revealed spell options');
+        r.pendingDecision=d;return;
+      }
+      settleColdSpell(s,ctx,chosen.instanceId,spells[0]??'none');
+      return;
+    }
+    case COLD_EFFECT: {
+      const source=card(s,ctx.sourceCardId);
+      if(!isColdStorageAbility(a,source.definitionId)||ctx.event)reject('invalid_source','Invalid native cold storage');
+      const d=makeColdStorageDecision(s,ctx.controllerId,ctx.sourceCardId,nextId(s,'shishigou-cold'));
+      if(!d)reject('invalid_source','Cold storage requires a current controlled dark attack in workshop combat');
+      r.pendingDecision=d;
+      return;
     }
     case KIREI_RECON_EFFECT: {
       if(Object.keys(effect).length!==1 || !condition(s,ctx,{type:KIREI_SUPERVISOR_CONDITION}))
@@ -18031,6 +18226,7 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
         });
         r.cardState[copyId] = { active: false, faceDown: false, playedRound: 0 };
         r.abilityUsage[seiCopyPerGameKey(copyId)] = 1;
+        recordSeiPillowCopy(s,ctx,copyId,oppId,bf);
       }
       break;
     }
@@ -19179,17 +19375,13 @@ function pendingPlayBudget(s: GameState, pending: PendingDecision, choices: stri
       })),
     };
   }
-  if (pending.target.id === 'parvati-trishula-hand' || pending.target.id === CHLOE_UBW_PLAY_TARGET) {
-    const sourceZones = pending.target.id === CHLOE_UBW_PLAY_TARGET ? ['hand', 'deck'] : ['hand'];
-    const allowsFace = pending.target.id === 'parvati-trishula-hand' ? isParvatiBasicAttackFace : undefined;
-    const policy = effectPlayPolicyFor(sourceZones, allowsFace);
+  const spec = optionalEffectPlaySpec(pending.target.id);
+  if (spec) {
+    const policy = effectPlayPolicyFor(spec.sourceZones, spec.allowsFace);
     return {
       mana: player(s, pending.controllerId).mana + availableManaPaymentCredit(s, pending.controllerId),
       costs: Object.fromEntries(choices.flatMap(id => {
-        const normal = effectPlayModeQuote(s, pending.controllerId, { type: 'play_card', cardInstanceId: id, faceDown: false }, policy);
-        const convChoice = sourceZones.includes('hand') ? basicConversionChoice(s, pending.controllerId, id) : undefined;
-        const conv = convChoice ? effectPlayModeQuote(s, pending.controllerId, convChoice, policy) : undefined;
-        const quotes = [normal, conv].filter((v): v is number => v !== undefined);
+        const quotes = [...quotedEffectPlayFaces(s, pending.controllerId, id, policy)];
         return quotes.length ? [[id, Math.min(...quotes)] as const] : [];
       })),
     };
@@ -19215,6 +19407,17 @@ function pendingPlayBudget(s: GameState, pending: PendingDecision, choices: stri
   const costs: Record<string, number> = {};
   for (const id of choices) {
     try {
+      // The card-selection budget is a lower bound before the printed
+      // paid/free choice. Use the same authorized face-up quote as admission.
+      if(first!.type==='play_selected_cards'&&first!.face!=='face_down'&&isSiegBalmung(s,id)){
+        if(!pending.candidates.includes(id))continue;
+        if(pending.target.id===BITEN_MOVE_ATTACK&&!effectAttackPlayFaces(s,pending.context,id).includes('\u660e\u7f6e'))continue;
+        const policy={...effectPlayPolicyFor(selectedEffectPlayZones(abilityDefinition(s,pending.context.sourceCardId,pending.context.abilityId),first!.target)),
+          manaDiscount:fierceMarchDiscount(s,pending.context,first!,id),waiveEightManaGate:pending.context.abilityId===DANZOU_OVERCLOCK};
+        const quote=effectPlayModeQuote(s,pending.controllerId,{type:'play_card',cardInstanceId:id,faceDown:false},policy);
+        if(quote!==undefined)costs[id]=quote;
+        continue;
+      }
       if (first!.type === RECALL_ACTIVE_DEFINITION_AND_JOIN_SOURCE_EFFECT) costs[id] = cardManaCost(s, pending.context.sourceCardId);
       else if (first!.type === 'play_card_group') costs[id] = cardPlayManaCost(s, pending.context.sourceCardId) + cardPlayManaCost(s, id);
       else if (first!.type === 'play_revealed_card') {
@@ -19294,7 +19497,13 @@ function exactNumberMap(left: Record<string, number>, right: Record<string, numb
 
 /** Restore-time semantic/provenance gate for executable deferred AbilityRuntime state. */
 export function isDeferredAbilityRuntimeProvenanceValidForRestore(s: GameState): boolean {
-  if(!validParvatiTrishulaHistory(s)||!validParvatiDrawHistory(s)||!validParvatiAroundHistory(s))return false;
+  // History validators may inspect an established shared-transaction parent.
+  // Reject malformed nested decision records before any reader dereferences them.
+  const paymentParent=s.abilityRuntime?.pendingDecision?.sharedAttackPayment?.previousDecision;
+  if(paymentParent!==undefined&&!hasPendingDecisionReadShape(paymentParent))return false;
+  if(!validMealHistory(s))return false;
+  if(!validColdStorageForRestore(s,d=>d.target.id===AMAKUSA_ENTRY_TARGET&&validBitenPaymentDecision(s,d)))return false;
+  if(!validParvatiTrishulaHistory(s,d=>validBitenPaymentDecision(s,d))||!validParvatiDrawHistory(s)||!validParvatiAroundHistory(s))return false;
   if(!validLionKingRemovalHistory(s)||!validLionKingBlessingHistory(s))return false;
   if(!validNativeRoundAttemptStateForRestore(s)||!validSakuraCorrosionTransfersForRestore(s)||!validEmiyaUbwBuildHistoryForRestore(s))return false;
   if (!validAshwatthamaPhaseHistoryForRestore(s)) return false;
@@ -20060,6 +20269,177 @@ function openFujinoInjuryDraw(s: GameState, ctx: EffectContext): void {
 }
 
 
+function makeColdRevealDecision(s:GameState,actor:string,sourceId:string,id:string):PendingDecision|undefined {
+  if(!/^shishigou-reveal-[1-9][0-9]*$/.test(id))return;
+  const slots=coldRevealCandidates(s,sourceId,actor);
+  if(!slots.length)return;
+  const ctx=context(s,sourceId,COLD_REVEAL);ctx.selections={coldStorageBoundIds:slots.map(c=>c.instanceId)};
+  const options=slots.map((_,i)=>({id:'shishigou-cold-slot:'+String(i+1),label:'冷藏牌 '+String(i+1)}));
+  return {id,controllerId:actor,context:ctx,remainingEffects:[],min:1,max:1,candidates:options.map(o=>o.id),target:{id:COLD_REVEAL_SLOT,type:'choice',options,count:{min:1,max:1},visibility:'private_to_controller'}};
+}
+function finishColdReveal(s:GameState,d:PendingDecision,selected:string[]):void {
+  const expected=canonicalColdPendingDecision(s,d);
+  if(!expected||selected.length!==1||!expected.candidates.includes(selected[0]!))reject('illegal_target','Select one current blind cold slot');
+  delete runtime(s).pendingDecision;
+  resolveEffectMutable(s,{...d.context,selections:{coldStorageRevealSlot:selected}},{type:COLD_REVEAL_EFFECT});
+}
+function necromancyAbilityId(id:string):string{return id.startsWith('cost:')?ASC_CAST:COLD_REVEAL;}
+function necromancySpells(s:GameState,sourceId:string,actor:string,id:string){return necromancyAbilityId(id)===ASC_CAST?ascPendingSpells(s,sourceId,actor,id):coldRevealSpells(s,sourceId,actor,id);}
+function commitNecromancySpell(s:GameState,sourceId:string,actor:string,id:string,spell:import('./shishigou-cold-storage').ColdSpell,movement?:{from:string;to:string},proof?:ColdAgilityProof,target?:string){return necromancyAbilityId(id)===ASC_CAST?commitAscSpell(s,sourceId,actor,id,spell,movement,proof,target):commitColdCast(s,sourceId,actor,id,spell,movement,proof,target);}
+function makeColdSpellDecision(s:GameState,sourceId:string,actor:string,revealedId:string,id:string):PendingDecision|undefined {
+  const spells=necromancySpells(s,sourceId,actor,revealedId);
+  if(!/^shishigou-spell-[1-9][0-9]*$/.test(id)||!spells||spells.length<2)return;
+  const labels:Record<string,string>={strength:'心脏手雷',agility:'魔术指弹',magic:'猫头鹰的眼球',special:'海德拉剧毒'};
+  const options=spells.map(spell=>({id:spell,label:labels[spell]!}));
+  return {id,controllerId:actor,context:{sourceCardId:sourceId,abilityId:necromancyAbilityId(revealedId),controllerId:actor,variables:{},selections:{coldStorageRevealedId:[revealedId]}},remainingEffects:[],min:1,max:1,candidates:spells,target:{id:COLD_ATTRIBUTE,type:'choice',options,count:{min:1,max:1},visibility:'private_to_controller'}};
+}
+function finishColdSpell(s:GameState,d:PendingDecision,selected:string[]):void {
+  const ctx=d.context,revealedId=ctx.selections.coldStorageRevealedId?.[0];
+  const expected=canonicalColdPendingDecision(s,d);
+  if(!expected||selected.length!==1||!expected.candidates.includes(selected[0]!))reject('illegal_target','Select one legitimate revealed spell');
+  delete runtime(s).pendingDecision;settleColdSpell(s,ctx,revealedId!,selected[0] as import('./shishigou-cold-storage').ColdSpell);
+}
+function coldSpecialCandidates(s:GameState,actor:string):string[] {
+  return s.cards.filter(c=>c.controllerPlayerId===actor&&c.zone==='attack_area'&&isActiveCardSource(s,c.instanceId)&&entersAttackArea(s,c.instanceId)&&getEffectiveCardAttributes(s,c.instanceId).some(a=>sameColorTokenAttribute(a,'力量')||sameColorTokenAttribute(a,'迅捷'))).map(c=>c.instanceId);
+}
+function makeColdSpecialDecision(s:GameState,sourceId:string,actor:string,revealedId:string,id:string):PendingDecision|undefined {
+  if(!/^shishigou-special-[1-9][0-9]*$/.test(id)||!necromancySpells(s,sourceId,actor,revealedId)?.includes('special'))return;
+  const ids=coldSpecialCandidates(s,actor);if(!ids.length)return;
+  return {id,controllerId:actor,context:{sourceCardId:sourceId,abilityId:necromancyAbilityId(revealedId),controllerId:actor,variables:{},selections:{coldStorageRevealedId:[revealedId],coldStorageSpell:['special']}},remainingEffects:[],min:1,max:1,candidates:ids,target:{id:COLD_POWER_TARGET,type:'card_instance',scope:{zone:'attack_area',controller:'self'},visibility:'private_to_controller',count:{min:1,max:1}}};
+}
+function finishColdSpecial(s:GameState,d:PendingDecision,selected:string[]):void {
+  const ctx=d.context,revealedId=ctx.selections.coldStorageRevealedId?.[0];
+  const expected=canonicalColdPendingDecision(s,d);
+  if(!expected||selected.length!==1||!expected.candidates.includes(selected[0]!))reject('illegal_target','Select one current eligible physical attack');
+  delete runtime(s).pendingDecision;
+  if(!commitNecromancySpell(s,ctx.sourceCardId,d.controllerId,revealedId!,'special',undefined,undefined,selected[0]!))reject('resolution_failed','Cold special spell commitment failed');
+}
+function settleColdSpell(s:GameState,ctx:EffectContext,id:string,spell:import('./shishigou-cold-storage').ColdSpell):void {
+  const r=runtime(s);
+  if(spell==='strength'||spell==='special'){
+    const d=spell==='strength'?makeColdStrengthDecision(s,ctx.sourceCardId,ctx.controllerId,id,nextId(s,'shishigou-strength')):makeColdSpecialDecision(s,ctx.sourceCardId,ctx.controllerId,id,nextId(s,'shishigou-special'));
+    if(d){r.pendingDecision=d;return;}
+    if(!commitNecromancySpell(s,ctx.sourceCardId,ctx.controllerId,id,spell))reject('resolution_failed','Cold spell with no legal target did not settle');
+    return;
+  }
+  if(spell==='agility'){
+    const proof=resolveColdAgility(s,ctx,id);
+    if(!commitNecromancySpell(s,ctx.sourceCardId,ctx.controllerId,id,'agility',undefined,proof))reject('resolution_failed','Cold agility cast did not commit');
+    return;
+  }
+  if(spell==='magic')installCreatedPowerModifier(s,ctx,{type:'create_modifier',modifier:{type:'terrain_multiplier',amount:2,duration:'this_round',scope:{subject:'controller'}}});
+  if(!commitNecromancySpell(s,ctx.sourceCardId,ctx.controllerId,id,spell))reject('resolution_failed','Cold spell commitment failed');
+}
+const coldStrengthTarget=():RuleNode=>({id:COLD_DESTINATION,type:'location',count:{min:1,max:1},constraints:[{type:'any_enabled_location'},{type:'location_kind',locationKind:'battlefield'}],visibility:'private_to_controller'});
+function resolveColdAgility(s:GameState,ctx:EffectContext,revealedId:string):ColdAgilityProof {
+  if(!necromancySpells(s,ctx.sourceCardId,ctx.controllerId,revealedId)?.includes('agility'))reject('invalid_source','Agility requires a committed public reveal');
+  const actor=ctx.controllerId,top=s.cards.find(c=>c.ownerPlayerId===actor&&c.controllerPlayerId===actor&&c.zone==='deck');
+  // The owner expressly ruled that an actually empty / illegal / unaffordable
+  // top play is skipped, while the already public cold entity remains consumed.
+  if(!top)return {kind:'empty'};
+  const blocked=(reason:string):ColdAgilityProof=>({kind:'blocked',topInstanceId:top.instanceId,definitionId:top.definitionId,reason});
+  const failure=playFailure(s,actor,top.instanceId,false,true,true,true,false,false,false,['deck']);
+  if(failure)return blocked(failure);
+  const wasAttack=cardPlayClassification(s,top.instanceId).playKind==='attack',choices:BabylonPlay[]=[{type:'play_card',cardInstanceId:top.instanceId}];
+  const preview=cloneGameStateSharingPack(s);
+  // A top-card legality preview must see the same authorized, possibly suspended
+  // payment transaction as actual effect play. Never consume its live receipts in
+  // the preview. A payable shared cost is a prompt, not an unaffordable top card.
+  const txn=bitenPaymentTransactions.get(s), previewTxn=txn&&structuredClone(txn);
+  if(previewTxn)bitenPaymentTransactions.set(preview,previewTxn);
+  try {playBatch(preview,actor,choices,'effect',false,false,['deck']);}
+  catch(error){
+    const consumedChoice=!!txn&&!!previewTxn&&(txn.cursor!==previewTxn.cursor||txn.effectPlay?.cursor!==previewTxn.effectPlay?.cursor||txn.mealFoods?.cursor!==previewTxn.mealFoods?.cursor);
+    if(error instanceof RuleRejection&&!consumedChoice&&['insufficient_mana','insufficient_command_seals','play_requirement','append_only','play_forbidden','activation_only','face_up_card_play_limit_reached','attack_play_limit_reached','illegal_regular_batch','defeated_cannot_play','restricted_to_drawn_cards','sole_play_this_round_active','controller_off_board'].includes(error.code))return blocked(error.code);
+    if(!txn||!isSharePaymentPrompt(error))throw error;
+    // Replay with the real transaction below so the outer dispatcher can suspend
+    // exactly once and verify its own receipts; never publish the preview state.
+  }
+  const before=runtime(s).sequence;
+  playBatch(s,actor,choices,'effect',false,false,['deck']);
+  const cs=runtime(s).cardState[top.instanceId];
+  if(!cs||cs.playedRound!==s.round.roundNumber||!Number.isSafeInteger(cs.playedAtSequence)||cs.playedAtSequence!<=before||!Number.isSafeInteger(cs.paidManaOnPlay)||cs.paidManaOnPlay!<0)reject('resolution_failed','Paid top play did not produce its actual entry and payment');
+  return {kind:'played',topInstanceId:top.instanceId,definitionId:top.definitionId,playedAtSequence:cs.playedAtSequence!,paidMana:cs.paidManaOnPlay!,wasAttack};
+}
+function coldStrengthLocations(s:GameState,ctx:EffectContext):string[] {
+  const id=ctx.controllerId,p=s.players.find(p=>p.id===id&&p.status==='active');
+  if(!p||runtime(s).preventEffects||movementLockedByPersistentRule(s,id)||rulerSealMovementLocked(s,id)||goredolfOwnTurnMovementLocked(s,id))return [];
+  return candidates(s,ctx,coldStrengthTarget()).filter(location=>quoteAmakusaVoluntaryEntry(s,id,location,id)?.affordable!==false);
+}
+function makeColdStrengthDecision(s:GameState,sourceId:string,actor:string,revealedId:string,id:string):PendingDecision|undefined {
+  if(!/^shishigou-strength-[1-9][0-9]*$/.test(id)||!necromancySpells(s,sourceId,actor,revealedId)?.includes('strength'))return;
+  const ctx:EffectContext={sourceCardId:sourceId,abilityId:necromancyAbilityId(revealedId),controllerId:actor,variables:{},selections:{coldStorageRevealedId:[revealedId],coldStorageSpell:['strength']}};
+  const locations=coldStrengthLocations(s,ctx);
+  if(!locations.length)return;
+  return {id,controllerId:actor,context:ctx,remainingEffects:[],min:1,max:1,candidates:locations,target:coldStrengthTarget()};
+}
+function finishColdStrengthDecision(s:GameState,d:PendingDecision,selected:string[]):void {
+  const ctx=d.context,revealedId=ctx.selections.coldStorageRevealedId?.[0];
+  const expected=canonicalColdPendingDecision(s,d);
+  if(!expected||selected.length!==1||!expected.candidates.includes(selected[0]!))reject('illegal_target','Choose the current permitted battlefield for the established spell');
+  const actor=d.controllerId,p=player(s,actor),from=p.locationId,to=selected[0]!;
+  if(!from||from===to)reject('illegal_target','Cold strength requires actual movement');
+  const r=runtime(s),start=r.events.length;
+  const entry=quoteAmakusaVoluntaryEntry(s,actor,to,actor),txn=bitenPaymentTransactions.get(s),cursor=txn?.cursor;
+  const entryReceipt=cursor!==undefined?txn?.receipts[cursor]:undefined;
+  const declined=entry?.affordable&&txn?.actor===actor&&entryReceipt?.cardInstanceId===amakusaEntryPaymentSubject(s,entry,to)&&entryReceipt.cost===1&&entryReceipt.payerId===null;
+  delete r.pendingDecision;
+  resolveEffectMutable(s,{...ctx,selections:{...ctx.selections,[COLD_DESTINATION]:[to]}},{type:'move_player',player:'controller',to:COLD_DESTINATION});
+  const moves=r.events.slice(start).filter(e=>e.type==='ability_player_moved'&&e.playerId===actor&&e.sourceCardId===ctx.sourceCardId&&e.abilityId===ctx.abilityId&&e.details?.fromLocationId===from&&e.details?.locationId===to);
+  // Explicit authenticated refusal is a completed skipped spell, not a rejected
+  // command or a synthetic movement. The existing paid/revealed obligation is consumed.
+  if(declined&&cursor!==undefined&&txn?.cursor===cursor+1&&moves.length===0&&player(s,actor).locationId===from){
+    if(!commitNecromancySpell(s,ctx.sourceCardId,actor,revealedId!,'strength'))reject('resolution_failed','Declined cold strength spell did not commit');
+    return;
+  }
+  if(moves.length!==1||player(s,actor).locationId!==to)reject('resolution_failed','Cold strength movement did not commit');
+  terrainBonusWriteRows(s).push({playerId:actor,bonus:2,layer:'base',locationId:to,sourceCardId:ctx.sourceCardId,abilityId:ctx.abilityId,duration:'this_round',expiresAtRound:s.round.roundNumber+1});
+  if(!commitNecromancySpell(s,ctx.sourceCardId,actor,revealedId!,'strength',{from,to}))reject('resolution_failed','Cold strength cast did not commit');
+}
+function coldStorageTargets(s:GameState,sourceId:string,actor:string):CardInstance[] {
+  return coldStorageCandidates(s,sourceId,actor,c=>cardPlayClassification(s,c.instanceId).playKind==='attack');
+}
+function makeColdStorageDecision(s:GameState,actor:string,sourceId:string,id:string):PendingDecision|undefined {
+  if(!/^shishigou-cold-[1-9][0-9]*$/.test(id))return;
+  const cards=coldStorageTargets(s,sourceId,actor);
+  if(!cards.length)return;
+  const ctx=context(s,sourceId,COLD_STORE);
+  // Internal snapshot of actual entities, never part of the choice projection.
+  ctx.selections={coldStorageBoundIds:cards.map(c=>c.instanceId)};
+  const options=cards.map((_,i)=>({id:'shishigou-cold-slot:'+String(i+1),label:'暗置攻击 '+String(i+1)}));
+  return {id,controllerId:actor,context:ctx,remainingEffects:[],min:1,max:1,candidates:options.map(o=>o.id),
+    target:{id:COLD_TARGET,type:'choice',options,count:{min:1,max:1},visibility:'private_to_controller'}};
+}
+function finishColdStorage(s:GameState,d:PendingDecision,selected:string[]):void {
+  const expected=canonicalColdPendingDecision(s,d);
+  if(!expected||selected.length!==1||!expected.candidates.includes(selected[0]!))reject('illegal_target','Select one current anonymous cold storage slot');
+  const ctx=d.context,id=ctx.selections.coldStorageBoundIds![d.candidates.indexOf(selected[0]!)]!;
+  if(!id)reject('illegal_target','Cold storage entity no longer available');
+  const actor=d.controllerId,physical=card(s,id);
+  const lifecycle=captureColdStorageLifecycle(s,ctx.sourceCardId,actor,physical,c=>cardPlayClassification(s,c.instanceId).playKind==='attack');
+  if(!lifecycle)reject('invalid_source','Cold storage requires actual authorized dark attack lifecycle');
+  delete runtime(s).pendingDecision;
+  if(moveCard(s,id,'removed_from_game',{sourceCardId:ctx.sourceCardId,abilityId:ctx.abilityId,coldStorage:true})!==1||!recordColdStorage(s,ctx.sourceCardId,actor,physical,lifecycle))reject('resolution_failed','Cold storage failed to hide the committed entity');
+}
+
+function isColdPendingDecision(d:PendingDecision):boolean {
+  return [COLD_STORE,COLD_REVEAL,ASC_CAST].includes(d.context.abilityId) ||
+    [COLD_TARGET,COLD_REVEAL_SLOT,COLD_ATTRIBUTE,COLD_POWER_TARGET,COLD_DESTINATION].includes(str(d.target.id));
+}
+/** Reconstruct the exact server-owned cold/ascension offer, including private slot bindings and live payment/target gates. */
+function canonicalColdPendingDecision(s:GameState,d:PendingDecision):PendingDecision|undefined {
+  const source=d.context.sourceCardId,actor=d.controllerId,id=d.context.selections.coldStorageRevealedId?.[0];
+  const expected=d.target.id===COLD_TARGET?makeColdStorageDecision(s,actor,source,d.id):
+    d.target.id===COLD_REVEAL_SLOT?makeColdRevealDecision(s,actor,source,d.id):
+    id&&d.target.id===COLD_ATTRIBUTE?makeColdSpellDecision(s,source,actor,id,d.id):
+    id&&d.target.id===COLD_POWER_TARGET?makeColdSpecialDecision(s,source,actor,id,d.id):
+    id&&d.target.id===COLD_DESTINATION?makeColdStrengthDecision(s,source,actor,id,d.id):undefined;
+  return expected&&exactRestoreValue(expected,d)?expected:undefined;
+}
+function coldPendingDecisionCandidates(s:GameState,d:PendingDecision):string[] {
+  return canonicalColdPendingDecision(s,d)?.candidates??[];
+}
+
 function sakuraCorrosionDecision(s:GameState,ctx:EffectContext,id:string):PendingDecision|undefined {
   if(ctx.abilityId!==SAKURA_CORROSION_ABILITY||!/^sakura-corrosion-[1-9][0-9]*$/.test(id))return;
   const eligible=sakuraCorrosionCandidates(s,ctx.controllerId,ctx.sourceCardId,ctx.event);
@@ -20131,14 +20511,15 @@ function parvatiTrishulaHandDecision(s:GameState,ctx:EffectContext,id:string,leg
      !liveParvatiPlaySource(s,source,ctx.controllerId)||runtime(s).usedAbilities[source.instanceId+':'+PARVATI_PLAY]!==s.round.roundNumber||
      Object.keys(ctx.selections).length||Object.keys(ctx.variables).length||ctx.bindings&&Object.keys(ctx.bindings).length)return;
   const hand = legacyUnfiltered
-    ? s.cards.filter(c=>c.controllerPlayerId===ctx.controllerId&&c.zone==='hand'&&isParvatiBasicAttackFace(s,c.instanceId)).map(c=>c.instanceId)
+    ? s.cards.filter(c=>c.controllerPlayerId===ctx.controllerId&&parvatiEffectPlaySpec.sourceZones.includes(c.zone)&&isParvatiBasicAttackFace(s,c.instanceId)).map(c=>c.instanceId)
     : candidates(s,ctx,{id:'parvati-trishula-hand',type:'card_instance'});
   if(!hand.length)return;
-  const max=Math.min(3,hand.length);
+  const max=Math.min(PARVATI_HAND_PLAY_SPEC.max,hand.length);
   return {id,controllerId:ctx.controllerId,context:ctx,target:{id:'parvati-trishula-hand',type:'card_instance',count:{min:0,max}},
     candidates:hand,min:0,max,remainingEffects:[]};
 }
 export function isCanonicalGenericPendingDecisionForRestore(s: GameState, decision: PendingDecision): boolean {
+  if(isColdPendingDecision(decision))return !!canonicalColdPendingDecision(s,decision);
   if(isTokiomiBurnRemovalDecision(decision))return exactRestoreValue(decision,expectedTokiomiBurnDecision(s,decision));
   if(isPublicToolDecision(decision))return exactRestoreValue(decision,expectedPublicToolDecision(s,decision.id));
   if(decision.indiaRockTake!==undefined&&decision.target.id!==indiaRockTakeTarget)return false;
@@ -20228,7 +20609,7 @@ export function isCanonicalGenericPendingDecisionForRestore(s: GameState, decisi
   if (isIshtarChoice(decision)) return validIshtarChoice(s,decision);
   if(decision.target.id===slotRewardTarget){const expected=slotDecision(s,decision.context,decision.id);return /^bb-slot-[1-9][0-9]*$/.test(decision.id)&&!!expected&&exactRestoreValue(expected,decision);}
   if(decision.target.id===castlePick)return validCastleOfferShape(s,decision);
-  if(decision.target.id===slayerChoice){const q=(modeState(s).izouDepartures as IzouLeave[]|undefined)?.[0];return !!q&&/^izou-departure-[1-9][0-9]*$/.test(decision.id)&&exactRestoreValue(makeSlayerChoice(s,q,decision.id),decision);}
+  if(decision.target.id===slayerChoice)return validSlayerDecision(s,decision);
   if([jinChoose,jinResolve,jinAmount].includes(str(decision.target.id))){const expected=jinOptions(s,decision.context,str(decision.target.id),decision.id);return /^li-jin-[1-9][0-9]*$/.test(decision.id)&&!!expected&&exactRestoreValue(expected,decision);}
   if(decision.target.id===durgaTarget){const q=modeState(s).durgaChoice as DurgaChoice;return validDurga(s,q)&&/^durga-keep-[1-9][0-9]*$/.test(decision.id)&&exactRestoreValue(durgaDecision(s,q,decision.id),decision);}
   if(decision.target.id===hassanVarTarget){
@@ -20253,7 +20634,7 @@ export function isCanonicalGenericPendingDecisionForRestore(s: GameState, decisi
     const recreated=amakusaDeploymentEntryDecision(s,decision.controllerId,x.locationId,x.terrainBid);
     return !!recreated && exactRestoreValue(decision,recreated);
   }
-  if (decision.sharedAttackPayment || [BITEN_PAYMENT_TARGET,AMAKUSA_MANA_TARGET,AKIHA_MANA_TARGET,AMAKUSA_ENTRY_TARGET].includes(str(decision.target.id))) return validBitenPaymentDecision(s,decision);
+  if (decision.sharedAttackPayment || [BITEN_PAYMENT_TARGET,AMAKUSA_MANA_TARGET,AKIHA_MANA_TARGET,AMAKUSA_ENTRY_TARGET,EFFECT_BALMUNG_PAYMENT].includes(str(decision.target.id))) return validBitenPaymentDecision(s,decision);
   if (decision.context.abilityId===BITEN_AFTER_MOVE || [BITEN_MOVE_ATTACK,BITEN_MOVE_FACE].includes(str(decision.target.id)))
     return validBitenMovementDecision(s,decision);
   if (decision.context.abilityId===GOLEM_CLOSE || decision.target.id===GOLEM_TARGET) return validGolemCloseDecision(s,decision);
@@ -20269,6 +20650,7 @@ export function isCanonicalGenericPendingDecisionForRestore(s: GameState, decisi
   if (decision.target.id===GARETH_LANCE_DISCARD || decision.context.abilityId===GARETH_LANCE_DISCARD) return validGarethLanceDiscardDecision(s,decision);
   if (decision.target.id===GARETH_WOLF_PLAY) return validGarethWolfPlayDecision(s,decision);
   if (decision.target.id===SIEG_BALMUNG_COUNTER || decision.context.abilityId===SIEG_BALMUNG_COUNTER) return validSiegBalmungCounter(s,decision);
+  if(decision.target.id===MEAL_PAYMENT||decision.context.abilityId===MEAL_PAYMENT)return validMealPayment(s,decision);
   if (decision.target.id===SIEG_BALMUNG_PAYMENT || decision.context.abilityId===SIEG_BALMUNG_PAYMENT) return validSiegBalmungPayment(s,decision);
   if(decision.target.id==='parvati-imaginary-discard'){
     const expected=parvatiImaginaryDiscardDecision(s,decision.context,decision.id);
@@ -20367,8 +20749,15 @@ export function isCanonicalGenericPendingDecisionForRestore(s: GameState, decisi
       exactRestoreValue(decision.target,expected.target) && exactRestoreValue(decision.candidates,expected.candidates) &&
       exactRestoreValue(decision.remainingEffects,expected.remainingEffects);
     const historicalBarghest=barghestSwapShape(s,decision.context,ability)==='legacy';
+    const historicalBalmung=ability.targets.some(t=>t.id===decision.target.id&&t.type==='card_instance'&&t.selection!=='all')&&
+      s.cards.some(c=>c.ownerPlayerId===decision.controllerId&&c.controllerPlayerId===decision.controllerId&&c.zone==='skill'&&isSiegBalmung(s,c.instanceId));
     try{if(matches(findPendingTargetRestoreSpec(s,structuredClone(decision.context),ability,decision.remainingEffects)))return true;}
-    catch(error){if(!historicalBarghest)throw error;}
+    catch(error){if(!historicalBarghest&&!historicalBalmung)throw error;}
+    if(historicalBalmung){
+      legacyEffectBalmungRestoreReads.add(s);
+      try{if(matches(findPendingTargetRestoreSpec(s,structuredClone(decision.context),ability,decision.remainingEffects)))return true;}
+      finally{legacyEffectBalmungRestoreReads.delete(s);}
+    }
     // Authenticate an old pending menu exactly as it was generated, without changing
     // the embedded pack, snapshot, or live play eligibility. It may now only cancel.
     if(!historicalBarghest)return false;
@@ -23525,7 +23914,7 @@ export function drawOpeningCardsWithRecycleChoice(s: GameState, playerId: string
   if (!provider && !listener) return undefined;
   const draw = provider ? context(s, provider.sourceCardId, provider.ability.id)
     : context(s,listener!.instanceId,definition(s,listener!.instanceId)!.abilities.find(isFullDiscardRecyclePowerAbility)!.id);
-  const suspended = drawCardsWithAutomaticRecycle(s, draw, count, [], onDraw,playerId,openingCursor);
+  const suspended = drawCardsWithAutomaticRecycle(s, draw, count, [], onDraw,playerId,openingCursor,undefined,undefined,undefined,true);
   if (suspended) runtime(s).revision++;
   return suspended;
 }
@@ -23940,7 +24329,7 @@ function drawCardsWithAutomaticRecycle(
   s: GameState, ctx: EffectContext, count: number, remainingEffects: RuleNode[],
   onDraw?: (cardInstanceId: string) => void,
   drawingPlayerId = ctx.controllerId,
-  openingCursor?: number, targetedOrdinaryDraw?:true, drawOperation?:OrdinaryDrawChain['operation'], drawParentTransactionId?:string,
+  openingCursor?: number, targetedOrdinaryDraw?:true, drawOperation?:OrdinaryDrawChain['operation'], drawParentTransactionId?:string, ordinaryPreparation?:true,
 ): boolean {
   if (!Number.isSafeInteger(count) || count < 0) reject('invalid_count','Invalid draw count');
   if (timedResourceSuppressed(s,'normal_card_draw',drawingPlayerId) ||
@@ -23969,7 +24358,8 @@ function drawCardsWithAutomaticRecycle(
       const discard = s.cards.filter((physical) => physical.ownerPlayerId === drawingPlayerId && physical.zone === 'discard');
       if (discard.length === 0) return false;
       if (stageAutomaticRecycleKeepDecision(s, ctx, remaining, remainingEffects, drawingPlayerId)) return true;
-      if (!shuffleDiscardCardsIntoDeck(s,drawingPlayerId,discard)) return false;
+      const moved=shuffleDiscardCardsIntoDeck(s,drawingPlayerId,discard);if(!moved)return false;
+      if(ordinaryPreparation)settleOrdinaryMealRecycle(s,drawingPlayerId,moved);
     }
     const top = s.cards.find((physical) => physical.ownerPlayerId === drawingPlayerId && physical.zone === 'deck');
     if (!top) return false;
@@ -26077,6 +26467,7 @@ function executeAbilityMutable(s: GameState, ctx: EffectContext, livePhaseComman
       return;
     }
   }
+  if(a.id===ASC_CAST&&(!livePhaseCommand||ctx.event||!shishigouAscensionProvider(s,ctx.sourceCardId)))reject('illegal_action','Granted Necromancy requires a real live action');
   if(a.id===COPY_PRINTED_PROFILE_ABILITY){
     if(livePhaseCommand)reject('illegal_action','Copied printed profile is a committed play choice');
     stageCopiedPrintedProfile(s,ctx);
@@ -26813,8 +27204,16 @@ function executeAbilityMutable(s: GameState, ctx: EffectContext, livePhaseComman
     commitVictoryPoints(s,{...origin,playerId:p.id,after:p.vp-plan.amount,semantic:'cost'});
     commitVictoryPoints(s,{...origin,playerId:receiver.id,after:receiver.vp+plan.amount,semantic:'transfer'});
   }
-  if(borrowableManaCost) payManaWithAmakusa(s,p.id,'ability:'+ctx.sourceCardId+':'+a.id,manaCost);
-  else spendMana(s,p.id,manaCost);
+  const shishigouManaBefore=a.id===ASC_CAST?p.mana:undefined;
+  const ownAbilityMana=borrowableManaCost?payManaWithAmakusa(s,p.id,'ability:'+ctx.sourceCardId+':'+a.id,manaCost):(spendMana(s,p.id,manaCost),0);
+  if(shishigouManaBefore!==undefined){
+    // The common pure-mana cost is paid exactly once, through the normal borrowing,
+    // substitution and resource-loss routes. Record the actual payer debit, not a
+    // second subtraction or an assumed printed cost.
+    const key='cost:'+s.round.roundNumber+':'+p.id+':'+ctx.sourceCardId+':'+a.id+':'+nextId(s,'shishigou-paid');
+    ctx.resourceCostKey=key;
+    runtime(s).events.push({type:'ability_cost_paid',playerId:p.id,sourceCardId:ctx.sourceCardId,abilityId:a.id,roundNumber:s.round.roundNumber,resource:'mana',before:shishigouManaBefore,after:shishigouManaBefore-ownAbilityMana,delta:-ownAbilityMana,details:{paymentKey:key,nominalMana:String(manaCost)}});
+  }
   if (fixedControllerManaCost && isAddToAttackRouteCandidate(a)) executeFixedControllerManaCost(s, ctx, a);
   if (names.length) runtime(s).calculations.push({ controllerId: p.id, lines: names.map(name => ({ label: name, value: ctx.variables[name]! })) });
   for (const cost of a.cost.filter(c => c.type === 'move_source_card')) moveCard(s, ctx.sourceCardId, str(node(cost.to).zone));
@@ -29400,6 +29799,7 @@ export function advanceAbilityPhase(
     clearAfterPlayBatchWitnesses(copy);
     runtime(copy).pendingSourceCardReturns = runtime(copy).pendingSourceCardReturns.filter((entry) => entry.round >= round);
     runtime(copy).pendingPreBattleDefeats = [];
+    rotateSeiBasicHistory(copy,round);
     runtime(copy).attackPlayFacts = [];
     for (const source of Object.values(runtime(copy).cardState)) delete source.sourceLocationBasicBasePowerMultiplier;
     for (const source of Object.values(runtime(copy).cardState)) delete source.jointPlayPower;
@@ -29875,6 +30275,9 @@ function projectPlayerTokens(s: GameState, playerId: PlayerId, viewerId: PlayerI
   }
   if (isAkihaRedVermilion(s,playerId) && !tokens.some(t => t.id === 'akiha.red-vermilion')) {
     tokens.push({id:'akiha.red-vermilion',labelZh:'红赤朱',stacks:1,tone:'neutral',visibility:'public',cleanup:'permanent',iconKey:'power'});
+  }
+  if(viewerId===playerId&&s.players.some(p=>p.id===playerId&&p.masterCardId===MEAL_MASTER)){
+    for(const f of MEAL_FOODS){const n=foodCount(s,playerId,f);if(n)tokens.push({id:'shirou-meal.food.'+f,labelZh:FOOD_LABELS[f],stacks:n,tone:'buff',visibility:'owner_only',cleanup:'manual',iconKey:'power'});}
   }
   if(hasSakuraCorruptedChalice(s,playerId))tokens.push({id:'sakura.corrupted-grail.infinite-mana',
     labelZh:'\u65e0\u9650\u9b54\u529b',stacks:1,tone:'buff',visibility:'public',cleanup:'manual'});
@@ -30658,6 +31061,7 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
         openBabylonDecision(s,playerId,command.cardInstanceId);
         break;
       }
+      if(mealFoodPlay(s,command.cardInstanceId)){openMealPayment(s,playerId,command.cardInstanceId);break;}
       if (isLionkingStallion(s, command.cardInstanceId) && owned.zone === 'skill') {
         openLionkingStallionPayment(s, playerId, command.cardInstanceId);
         break;
@@ -30832,6 +31236,10 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
         }
       }
       const selected = command.selectedIds;
+      if(d.context.abilityId===BITEN_AFTER_MOVE&&[BITEN_MOVE_ATTACK,BITEN_MOVE_FACE].includes(str(d.target.id))&&
+         (!validBitenMovementDecision(s,d)||!Array.isArray(selected)||selected.length!==1||
+          !projectedPendingDecisionCandidates(s,d,playerId).includes(selected[0]!)))
+        reject('illegal_target','Biten movement selection is not available in this window');
       if(isTokiomiBurnRemovalDecision(d)){chooseTokiomiBurnRemoval(s,d,selected);break;}
       if(isPublicToolDecision(d)){submitPublicTool(s,d,selected);break;}
       if(d.target.id===GRAVITY_CHOICE){
@@ -30845,6 +31253,11 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
         if(!commitStartingAlienExpansion(s,d,selected)) reject('illegal_target','Choose one unreplaced climax');
         break;
       }
+      if(d.target.id===COLD_TARGET){finishColdStorage(s,d,selected);break;}
+      if(d.target.id===COLD_DESTINATION){finishColdStrengthDecision(s,d,selected);break;}
+      if(d.target.id===COLD_REVEAL_SLOT){finishColdReveal(s,d,selected);break;}
+      if(d.target.id===COLD_ATTRIBUTE){finishColdSpell(s,d,selected);break;}
+      if(d.target.id===COLD_POWER_TARGET){finishColdSpecial(s,d,selected);break;}
       if(d.target.id===SAKURA_CORROSION_CHOICE){
         finishSakuraCorrosion(s,d,selected);
         break;
@@ -31309,7 +31722,7 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
         if (!validChloeUbwPlayDecision(s, d, unmodifiedPrintedAttackRank, canPlayEffectFromHandOrDeck) ||
             selected.length > projectedPendingDecisionMaximum(s,d,liveChoices) || new Set(selected).size !== selected.length ||
             !selected.every(cid => liveChoices.includes(cid)) ||
-            !canPlayEffectBatch(s, playerId, selected, ['hand', 'deck'])) {
+            !canPlayEffectBatch(s, playerId, selected, CHLOE_UBW_PLAY_SPEC.sourceZones)) {
           reject('illegal_target', 'Select 0 to 2 distinct matching cards from hand or deck');
         }
         delete r.pendingDecision;
@@ -31322,13 +31735,13 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
             'effect',
             false,
             false,
-            ['hand', 'deck'],
+            CHLOE_UBW_PLAY_SPEC.sourceZones,
           );
           if (fromDeck && s.cards.some(c => c.ownerPlayerId === playerId && c.zone === 'deck')) {
             shuffle(s, playerId);
           }
         }
-        if (selected.length < 2 && active(s, d.context.sourceCardId) && !isCardCloseForbidden(s, d.context.sourceCardId, playerId)) {
+        if (selected.length < CHLOE_UBW_PLAY_SPEC.max && active(s, d.context.sourceCardId) && !isCardCloseForbidden(s, d.context.sourceCardId, playerId)) {
           closeOwnAttack(s, playerId, d.context.sourceCardId, false, CHLOE_UBW_ABILITY);
         }
         break;
@@ -31518,7 +31931,7 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
         break;
       }
       if (d.target.id===DISCARD_PLAY_PAYMENT || d.context.abilityId===DISCARD_PLAY_PAYMENT) {
-        if (!validDiscardPlayPaymentDecision(s,d) || !Array.isArray(selected) || ![0,2].includes(selected.length) ||
+        if (!validDiscardPlayPaymentDecision(s,d) || !Array.isArray(selected) || ![0, DISCARD_PAYMENT.count].includes(selected.length) ||
             new Set(selected).size!==selected.length || selected.some(id=>!d.candidates.includes(id)))
           reject('illegal_target','Select exactly two distinct currently owned discard cards or cancel');
         if (!selected.length) { delete r.pendingDecision; break; }
@@ -31528,7 +31941,7 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
         break;
       }
       if (d.target.id === GARETH_LANCE_DISCARD || d.context.abilityId === GARETH_LANCE_DISCARD) {
-        if (!validGarethLanceDiscardDecision(s, d) || !Array.isArray(selected) || ![0, 1].includes(selected.length) ||
+        if (!validGarethLanceDiscardDecision(s, d) || !Array.isArray(selected) || ![0, GARETH_PAYMENT.count].includes(selected.length) ||
             selected.some(id => !d.candidates.includes(id)))
           reject('illegal_target', 'Select one Magic basic attack in hand to discard or cancel');
         if (!selected.length) { delete r.pendingDecision; break; }
@@ -31586,9 +31999,9 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
         break;
       }
       if (d.target.id===SIEG_BALMUNG_PAYMENT || d.context.abilityId===SIEG_BALMUNG_PAYMENT) {
-        if(!validSiegBalmungPayment(s,d) || !Array.isArray(selected) || selected.length!==1 || !d.candidates.includes(selected[0]!))
+        if(!validSiegBalmungPayment(s,d) || !Array.isArray(selected) || selected.length !== SIEG_PAYMENT.count || !d.candidates.includes(selected[0]!))
           reject('illegal_target','Select one current Balmung payment');
-        if(selected[0]!=='cancel'){
+        if(selected[0] !== SIEG_PAYMENT.cancel){
           const staged=stagedAttacks(s);
           const play=siegBalmungPlay(s,playerId,d.context.sourceCardId,selected[0]==='free');
           if(!play)reject('illegal_action','Balmung payment is no longer available');
@@ -31596,10 +32009,15 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
         }
         delete r.pendingDecision;break;
       }
+      if(d.target.id===MEAL_PAYMENT||d.context.abilityId===MEAL_PAYMENT){
+        if(!validMealPayment(s,d)||selected.length !== SHIROU_MEAL_PAYMENT.count||!d.candidates.includes(selected[0]!))reject('illegal_target','Invalid food payment');
+        if(selected[0] !== SHIROU_MEAL_PAYMENT.cancel){if(!isMealFood(selected[0]))reject('illegal_target','Invalid food');const staged=stagedAttacks(s);staged[playerId]=[...(staged[playerId]??[]),{type:'play_card',cardInstanceId:d.context.sourceCardId,mealFoodPayment:selected[0]}];}
+        delete r.pendingDecision;break;
+      }
       if (d.target.id===LIONKING_STALLION_PAYMENT || d.context.abilityId===LIONKING_STALLION_PAYMENT) {
-        if (!validLionkingStallionPayment(s, d) || !Array.isArray(selected) || selected.length !== 1 || !d.candidates.includes(selected[0]!))
+        if (!validLionkingStallionPayment(s, d) || !Array.isArray(selected) || selected.length !== LIONKING_PAYMENT.count || !d.candidates.includes(selected[0]!))
           reject('illegal_target', 'Select one current Dun Stallion payment');
-        if (selected[0] !== 'cancel') {
+        if (selected[0] !== LIONKING_PAYMENT.cancel) {
           const staged = stagedAttacks(s);
           const play = lionkingStallionPlay(s, playerId, d.context.sourceCardId, selected[0] as 'mana' | 'vp');
           if (!play) reject('illegal_action', 'Dun Stallion payment is no longer available');
@@ -31628,20 +32046,20 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
         const liveChoices = projectedPendingDecisionCandidates(s, d, playerId);
         if (!isCanonicalGenericPendingDecisionForRestore(s,d)||!Array.isArray(selected) || selected.length > projectedPendingDecisionMaximum(s,d,liveChoices) || new Set(selected).size !== selected.length ||
             !selected.every(id => liveChoices.includes(id)) ||
-            !canPlayEffectBatch(s, playerId, selected, ['hand'], isParvatiBasicAttackFace))
+            !canPlayEffectBatch(s, playerId, selected, parvatiEffectPlaySpec.sourceZones, parvatiEffectPlaySpec.allowsFace))
           reject('illegal_target', 'Select up to 3 distinct basic attacks from hand');
         delete r.pendingDecision;
         if(!recordParvatiTrishulaSelection(s,d.context.sourceCardId,playerId,selected))reject('invalid_source','Trishula selection requires a real declaration');
         if (selected.length) {
           if(!liveParvatiPlaySource(s,card(s,d.context.sourceCardId),playerId)||r.usedAbilities[d.context.sourceCardId+':'+PARVATI_PLAY]!==s.round.roundNumber)
             reject('invalid_source','Trishula requires its own committed action source');
-          playBatch(s,playerId,selected.map(id=>({type:'play_card' as const,cardInstanceId:id})),'effect',false,false,['hand'],false,0,undefined,undefined,false,false,
-            (state,id)=>definition(state,id)?.cardType==='basic_attack',d.context.sourceCardId);
+          playBatch(s,playerId,selected.map(id=>({type:'play_card' as const,cardInstanceId:id})),'effect',false,false,parvatiEffectPlaySpec.sourceZones,false,0,undefined,undefined,false,false,
+            parvatiEffectPlaySpec.allowsFace,d.context.sourceCardId);
         }
         break;
       }
       if (d.target.id === BABYLON_CHOICE || d.context.abilityId === BABYLON_CHOICE) {
-        if (!validBabylonDecision(s,d) || !Array.isArray(selected) || selected.length !== 1 || !d.candidates.includes(selected[0]!)) {
+        if (!validBabylonDecision(s,d) || !Array.isArray(selected) || selected.length !== BABYLON_PAYMENT.count || !d.candidates.includes(selected[0]!)) {
           reject('illegal_target','Select one current Babylon option');
         }
         delete r.pendingDecision;
@@ -31703,7 +32121,7 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
       }
       if (d.target.id === RYOUMA_EXTRA_PLAY) {
         if (!validRyoumaExtraPlay(s,d) || !Array.isArray(selected) || selected.length > 1 ||
-            selected.some(id => !d.candidates.includes(id))) reject('illegal_target','Ryouma additional attack is unavailable');
+            selected.some(id => !projectedPendingDecisionCandidates(s,d,playerId).includes(id))) reject('illegal_target','Ryouma additional attack is unavailable');
         delete r.pendingDecision;
         if (selected[0]) playBatch(s,playerId,[{type:'play_card',cardInstanceId:selected[0]}],'effect',false,false,['hand','skill'],false,0,undefined,undefined,false,false,(preview,id)=>ryoumaExtraPlayFaceAllowed(preview,d.context,id));
         break;
@@ -31953,8 +32371,9 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
             reject('resolution_failed', 'Invalid battle reward recycle continuation');
           }
           const kept = new Set(selected);
-          shuffleDiscardCardsIntoDeck(s,meta.controllerId,
+          const moved=shuffleDiscardCardsIntoDeck(s,meta.controllerId,
             s.cards.filter(c=>currentCandidates.includes(c.instanceId) && !kept.has(c.instanceId)));
+          if(phase(s)==='preparation'&&d.context.sourceCardId===meta.sourceCardInstanceId&&d.context.abilityId===meta.abilityId&&!d.context.event&&!d.remainingEffects.length)settleOrdinaryMealRecycle(s,meta.controllerId,moved);
           setStructuredCounter(s, meta.controllerId, meta.counterKey, structuredCounterValue(s, meta.controllerId, meta.counterKey) + 1);
           delete r.pendingDecision;
           if(meta.drawChain){
@@ -31997,7 +32416,7 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
                 if (!restrictedEntry.allowedCardIds.includes(drawnId)) restrictedEntry.allowedCardIds.push(drawnId);
               }
               : undefined;
-            if (!drawCardsWithAutomaticRecycle(s, d.context, meta.remainingDraws, d.remainingEffects, restrictedDrawCallback, meta.controllerId, kaynethCurrentOpeningCursor(s))) {
+            if (!drawCardsWithAutomaticRecycle(s, d.context, meta.remainingDraws, d.remainingEffects, restrictedDrawCallback, meta.controllerId, kaynethCurrentOpeningCursor(s),undefined,undefined,undefined,phase(s)==='preparation'&&d.context.sourceCardId===meta.sourceCardInstanceId&&d.context.abilityId===meta.abilityId?true:undefined)) {
               const isOpeningDraw = d.context.sourceCardId === meta.sourceCardInstanceId && d.context.abilityId === meta.abilityId;
               if (d.remainingEffects.length) {
                 executeEffects(s, d.context, d.remainingEffects);
@@ -32989,13 +33408,21 @@ type EffectPlayPolicy={waiveManaCost:boolean;advanceGroupException:boolean;sourc
   manaDiscount:number|((instanceId:string)=>number);waiveEightManaGate:boolean; allowsFace?:((preview:GameState,id:string)=>boolean)|undefined};
 /** Quote the same effective selected attack through ordinary effect-play and payment gates. */
 function effectPlayModeQuote(s:GameState,actor:string,choice:BabylonPlay,policy:EffectPlayPolicy):number|undefined {
+  const balmung=isSiegBalmung(s,choice.cardInstanceId);
+  if(balmung && choice.siegBalmungPayment===undefined&&!legacyEffectBalmungRestoreReads.has(s)) {
+    // The free printed mode is always the lower bound of a selectable native
+    // Balmung. It still must satisfy all non-mana play restrictions.
+    return effectPlayModeQuote(s,actor,{...choice,siegBalmungPayment:'free'},policy);
+  }
+  if(choice.siegBalmungPayment!==undefined&&(!balmung||isFaceDownPlayIntent(choice)||card(s,choice.cardInstanceId).zone!=='skill'))return;
+  const freeBalmung=balmung&&choice.siegBalmungPayment==='free';
   const preview=basicConversionPreview(s,actor,[choice]);if(!preview||policy.allowsFace&&!policy.allowsFace(preview,choice.cardInstanceId))return;
   const discount=typeof policy.manaDiscount==='function'?policy.manaDiscount(choice.cardInstanceId):policy.manaDiscount;
   const shared=!!bitenManaSource(s,actor)&&!!bitenPaymentTransactions.get(s);
   const failed=isFaceDownPlayIntent(choice)?faceDownEffectPlayFailure(preview,actor,choice.cardInstanceId):playFailure(preview,actor,choice.cardInstanceId,false,true,true,true,false,
-    policy.waiveManaCost||discount>0||shared,policy.advanceGroupException,policy.sourceZones,policy.ignoreRestrictedDrawLock,policy.waiveEightManaGate);
+    policy.waiveManaCost||freeBalmung||discount>0||shared,policy.advanceGroupException,policy.sourceZones,policy.ignoreRestrictedDrawLock,policy.waiveEightManaGate||balmung&&!legacyEffectBalmungRestoreReads.has(s));
   if(failed)return;
-  const quoted=policy.waiveManaCost?0:Math.max(0,quotePlay(s,choice)-discount);
+  const quoted=policy.waiveManaCost||freeBalmung?0:Math.max(0,quotePlay(s,choice)-discount);
   const paid=fixedPlayPaymentQuote(s,actor,quoted);
   const own=shared?bitenPlanningCost(s,actor,choice.cardInstanceId,paid):paid;
   return own<=player(s,actor).mana+availableManaPaymentCredit(s,actor)?own:undefined;
@@ -33011,7 +33438,8 @@ function effectPlayBatchQuote(s:GameState,actor:string,choices:BabylonPlay[],pol
     faceUpCardPlayLimitReached(s,actor,choices.filter(c=>!isFaceDownPlayIntent(c)).length)||batchSealCost(preview,choices)>availablePlaySeals(s,actor))return;
   const joint=jointAttackAdjustments(preview,choices);let total=0;
   for(const choice of choices){const own=effectPlayModeQuote(s,actor,choice,policy);if(own===undefined)return;
-    total+=own+(policy.waiveManaCost||isFaceDownPlayIntent(choice)?0:joint.get(choice.cardInstanceId)?.mana??0);}
+    const nativeFree=isSiegBalmung(s,choice.cardInstanceId)&&choice.siegBalmungPayment!=='paid'&&!legacyEffectBalmungRestoreReads.has(s);
+    total+=own+(policy.waiveManaCost||isFaceDownPlayIntent(choice)||nativeFree?0:joint.get(choice.cardInstanceId)?.mana??0);}
   return total<=player(s,actor).mana+availableManaPaymentCredit(s,actor)?total:undefined;
 }
 /** Only a player-selected attack in the original authoritative target command gets this new mode choice. */
@@ -33047,13 +33475,45 @@ function resolveEffectPlayChoices(s:GameState,actor:string,choices:BabylonPlay[]
   return fixed;
 }
 
+/** Authoritative replay of explicitly selected native Balmung choices. No caller
+ * can supply an effect-mode payment directly, including a purported free play. */
+function resolveEffectBalmungChoices(s:GameState,actor:string,choices:BabylonPlay[],policy:EffectPlayPolicy,committed:Set<string>):BabylonPlay[] {
+  const txn=bitenPaymentTransactions.get(s),modes=txn?.balmungPlays;
+  const fixed=[...choices];
+  for(let index=0;index<fixed.length;index++){
+    const choice=fixed[index]!;
+    if(choice.siegBalmungPayment!==undefined)reject('play_requirement','Effect Balmung requires its replayed payment');
+    if(!isSiegBalmung(s,choice.cardInstanceId))continue;
+    if(!modes||txn?.actor!==actor||!modes.selectedIds.includes(choice.cardInstanceId)||
+        isFaceDownPlayIntent(choice)||card(s,choice.cardInstanceId).zone!=='skill'||!policy.sourceZones.includes('skill'))
+      reject('play_requirement','Effect Balmung requires an authoritative selected attack');
+    const options=(['paid','free'] as const).filter(payment=>{
+      const batch=[...fixed];batch[index]={...choice,siegBalmungPayment:payment};
+      return effectPlayBatchQuote(s,actor,batch,policy)!==undefined;
+    });
+    if(!options.length)reject('play_requirement','No legal Balmung payment remains');
+    const receipt=modes.receipts[modes.cursor];
+    if(!receipt)throw new EffectBalmungPaymentPrompt(choice.cardInstanceId,options);
+    if(receipt.cardInstanceId!==choice.cardInstanceId||!options.includes(receipt.payment)||committed.has(choice.cardInstanceId))
+      reject('illegal_choice','Invalid Balmung payment receipt');
+    modes.cursor++;committed.add(choice.cardInstanceId);
+    fixed[index]={...choice,siegBalmungPayment:receipt.payment};
+  }
+  return fixed;
+}
+
 function playBatch(s: GameState, playerId: string, choices: BabylonPlay[], quota: 'regular' | 'effect' = 'regular', waiveManaCost = false,
   advanceGroupException = false, sourceZones: readonly string[] = ['hand', 'skill'], ignoreRestrictedDrawLock = false,
   manaDiscount: number | ((instanceId: string) => number) = 0,
   griefPayment?: {sourceId:string;cardId:string;recipientId:string},
   boundPlayAttributes?: ReadonlyMap<string,string[]>, allowGuardedEffectPlay = false, waiveEightManaGate = false, allowsFace?:EffectPlayPolicy['allowsFace'], parvatiSourceId?:string): void {
   if (hasEffectDefeat(s, playerId)) reject('defeated_cannot_play', 'A defeated player cannot play cards');
-  if(quota==='effect')choices=resolveEffectPlayChoices(s,playerId,choices,{waiveManaCost,advanceGroupException,sourceZones,ignoreRestrictedDrawLock,manaDiscount,waiveEightManaGate,allowsFace});
+  const effectBalmungPayments=new Set<string>();
+  if(quota==='effect'){
+    const policy={waiveManaCost,advanceGroupException,sourceZones,ignoreRestrictedDrawLock,manaDiscount,waiveEightManaGate,allowsFace};
+    choices=resolveEffectPlayChoices(s,playerId,choices,policy);
+    choices=resolveEffectBalmungChoices(s,playerId,choices,policy,effectBalmungPayments);
+  }
   if(allowsFace){const preview=basicConversionPreview(s,playerId,choices);if(!preview||choices.some(choice=>!allowsFace(preview,choice.cardInstanceId)))reject('illegal_target','Selected attack face no longer meets its effect requirements');}
   if (new Set(choices.map(c => c.cardInstanceId)).size !== choices.length) reject('illegal_action', 'Duplicate card in play batch');
   const conversionPreview=basicConversionPreview(s,playerId,choices);
@@ -33119,8 +33579,8 @@ function playBatch(s: GameState, playerId: string, choices: BabylonPlay[], quota
       if(ids!==undefined) reject('play_requirement','Unexpected discard payment');
       continue;
     }
-    if (quota!=='regular' || choice.faceDown || !Array.isArray(ids) || ids.length!==2 ||
-        new Set(ids).size!==2 || !(peekStagedAttacks(s)[playerId] ?? []).includes(choice) ||
+    if (quota!=='regular' || choice.faceDown || !Array.isArray(ids) || ids.length!==DISCARD_PAYMENT.count ||
+        new Set(ids).size!==DISCARD_PAYMENT.count || !(peekStagedAttacks(s)[playerId] ?? []).includes(choice) ||
         ids.some(id=>reservedDiscardIds.has(id) || !s.cards.some(c=>c.instanceId===id && c.ownerPlayerId===playerId &&
             c.controllerPlayerId===playerId && c.zone==='discard')))
       reject('play_requirement','Additional play requires its two still-valid staged discard cards');
@@ -33129,6 +33589,20 @@ function playBatch(s: GameState, playerId: string, choices: BabylonPlay[], quota
       ...getEffectiveCardAttributes(s,choice.cardInstanceId), ...ids.flatMap(id=>getEffectiveCardAttributes(s,id)),
     ])]});
   }
+  const mealPayments=new Map<string,MealFood>();
+  for(const c of choices){if(isMealAttack(s,c.cardInstanceId)){
+    if(!mealFoodPlay(s,c.cardInstanceId)||isFaceDownPlayIntent(c))reject('play_requirement','Meal must be face up');
+    if(quota==='regular'){
+      if(!isMealFood(c.mealFoodPayment)||foodCount(s,playerId,c.mealFoodPayment)<1||!(peekStagedAttacks(s)[playerId]??[]).includes(c))reject('play_requirement','Meal requires its chosen food payment');
+      mealPayments.set(c.cardInstanceId,c.mealFoodPayment);
+    } else {
+      const available=MEAL_FOODS.filter(f=>foodCount(s,playerId,f)>[...mealPayments.values()].filter(n=>n===f).length);
+      const txn=bitenPaymentTransactions.get(s),selection=txn?.mealFoods;if(!available.length||!selection||txn?.actor!==playerId)reject('play_requirement','Effect play requires a legal food payment');
+      const receipt=selection.receipts[selection.cursor];if(!receipt)throw new EffectMealFoodPrompt(c.cardInstanceId,available);
+      if(receipt.cardInstanceId!==c.cardInstanceId||!available.includes(receipt.food))reject('play_requirement','Invalid food payment receipt');
+      selection.cursor++;mealPayments.set(c.cardInstanceId,receipt.food);
+    }
+  }else if(c.mealFoodPayment!==undefined)reject('play_requirement','Unexpected food payment');}
   const garethLanceDiscards = new Map<string, string>();
   const reservedGarethHandDiscards = new Set<string>();
   for (const choice of choices) {
@@ -33165,8 +33639,8 @@ function playBatch(s: GameState, playerId: string, choices: BabylonPlay[], quota
       reject('play_requirement','Babylon requires a current private staged attribute choice');
     }
     const isBalmung=isSiegBalmung(s,c.cardInstanceId);
-    if (isBalmung ? quota!=='regular' || c.faceDown || !['paid','free'].includes(c.siegBalmungPayment??'') ||
-        !(peekStagedAttacks(s)[playerId]??[]).includes(c) : c.siegBalmungPayment!==undefined)
+    if (isBalmung ? c.faceDown || !['paid','free'].includes(c.siegBalmungPayment??'') ||
+        (quota==='regular' ? !(peekStagedAttacks(s)[playerId]??[]).includes(c) : !effectBalmungPayments.has(c.cardInstanceId)) : c.siegBalmungPayment!==undefined)
       reject('play_requirement','Balmung requires its own confirmed payment choice');
     const freeBalmung=isBalmung&&c.siegBalmungPayment==='free';
     const isStallion=isLionkingStallion(s,c.cardInstanceId) && card(s,c.cardInstanceId).zone==='skill';
@@ -33244,6 +33718,7 @@ function playBatch(s: GameState, playerId: string, choices: BabylonPlay[], quota
   const closures = requiredPlayClosures(s, playerId, choices);
   if (!closures) reject('play_requirement', 'Required active controlled card is unavailable');
   for (const instanceId of closures) closeOwnAttack(s, playerId, instanceId);
+  for(const [id,f] of mealPayments)spendMealFood(s,playerId,[f],id,'play');
   for (const payment of discardCosts.values()) for (const id of payment.ids)
     if (moveCard(s,id,'removed_from_game')!==1) reject('play_requirement','A discard payment card did not move');
   if (turn && quota === 'regular' && regularAttackChoices > 0) {
@@ -33590,7 +34065,7 @@ function playBatch(s: GameState, playerId: string, choices: BabylonPlay[], quota
       ])};
     const r=runtime(s);
     (r.pendingCurseGuardPlayQueue??=[]).unshift(frame);
-    if(hasGuardOpportunity)for(const pair of frame.pairs){recordFrankFormalPlayReceipt(s,pair[1]);recordEventPoolLossPlayReceipt(s,pair[1]);recordParvatiFormalDrawPlay(s,pair[1]);recordLionKingActualPlay(s,pair[1]);}
+    if(hasGuardOpportunity)for(const pair of frame.pairs){recordFrankFormalPlayReceipt(s,pair[1]);recordSeiBasicPlay(s,pair[1]);recordEventPoolLossPlayReceipt(s,pair[1]);recordParvatiFormalDrawPlay(s,pair[1]);recordLionKingActualPlay(s,pair[1]);}
     drainCurseGuardPlayQueue(s,frame.batch.id);
   }
   if(afterBatch) {
@@ -33662,7 +34137,19 @@ function paymentBaseDecision(s: GameState, continuation: ShareContinuation): voi
   } else delete r.pendingDecision;
 }
 
-function makeBitenPaymentDecision(s: GameState, actor: string, continuation: ShareContinuation, prompt: BitenPaymentPrompt|AmakusaManaPrompt|AkihaManaPrompt|AmakusaEntryPrompt|EffectPlayConversionPrompt): PendingDecision {
+type SharePaymentPrompt = BitenPaymentPrompt|AmakusaManaPrompt|AkihaManaPrompt|AmakusaEntryPrompt|EffectPlayConversionPrompt|EffectMealFoodPrompt|EffectBalmungPaymentPrompt;
+function isSharePaymentPrompt(error:unknown):error is SharePaymentPrompt {
+  return error instanceof BitenPaymentPrompt||error instanceof AmakusaManaPrompt||error instanceof AkihaManaPrompt||error instanceof AmakusaEntryPrompt||error instanceof EffectPlayConversionPrompt||error instanceof EffectMealFoodPrompt||error instanceof EffectBalmungPaymentPrompt;
+}
+function makeBitenPaymentDecision(s: GameState, actor: string, continuation: ShareContinuation, prompt: SharePaymentPrompt): PendingDecision {
+  if(prompt instanceof EffectBalmungPaymentPrompt){
+    const ids=[...prompt.modes,EFFECT_PLAY_CANCEL];
+    return {id:EFFECT_BALMUNG_PAYMENT+'-'+runtime(s).revision+'-'+(continuation.balmungPlayChoices?.length??0),controllerId:actor,
+      target:{id:EFFECT_BALMUNG_PAYMENT,type:'choice',cardInstanceId:prompt.cardId,count:{min:1,max:1},
+        options:ids.map(id=>({id,label:id==='free'?'\u514d\u8d39\u6253\u51fa':id==='paid'?'\u6309\u6b63\u5e38\u8d39\u7528\u6253\u51fa':'\u53d6\u6d88'}))},
+      candidates:ids,min:1,max:1,context:context(s,prompt.cardId,EFFECT_BALMUNG_PAYMENT),remainingEffects:[],sharedAttackPayment:structuredClone(continuation)};
+  }
+  if(prompt instanceof EffectMealFoodPrompt){const ids=[...prompt.foods,EFFECT_PLAY_CANCEL];return {id:"meal-effect-payment-"+runtime(s).revision+"-"+(continuation.mealFoodChoices?.length??0),controllerId:actor,target:{id:EFFECT_MEAL_PAYMENT,type:"choice",cardInstanceId:prompt.cardId,count:{min:1,max:1},options:ids.map(id=>({id,label:isMealFood(id)?FOOD_LABELS[id]:"\u53d6\u6d88"}))},candidates:ids,min:1,max:1,context:context(s,prompt.cardId,EFFECT_MEAL_PAYMENT),remainingEffects:[],sharedAttackPayment:structuredClone(continuation)};}
   if(prompt instanceof EffectPlayConversionPrompt){
     const original=prompt.originalCost!==undefined?[EFFECT_PLAY_ORIGINAL]:[];
     const options=[...original,prompt.target,EFFECT_PLAY_CANCEL];
@@ -33709,11 +34196,12 @@ function makeBitenPaymentDecision(s: GameState, actor: string, continuation: Sha
 
 function validBitenPaymentDecision(s: GameState, d: PendingDecision): boolean {
   const x = d.sharedAttackPayment;
+  if(x?.previousDecision!==undefined&&!hasPendingDecisionReadShape(x.previousDecision))return false;
   const amakusa=d.target.id===AMAKUSA_MANA_TARGET;
   const akiha=d.target.id===AKIHA_MANA_TARGET;
   const entry=d.target.id===AMAKUSA_ENTRY_TARGET;
-  const conversion=d.target.id===EFFECT_PLAY_CONVERSION_TARGET;
-  if (!x || ![BITEN_PAYMENT_TARGET,AMAKUSA_MANA_TARGET,AKIHA_MANA_TARGET,AMAKUSA_ENTRY_TARGET,EFFECT_PLAY_CONVERSION_TARGET].includes(str(d.target.id)) || d.interaction || !shareCommand(x.command) ||
+  const conversion=d.target.id===EFFECT_PLAY_CONVERSION_TARGET,meal=d.target.id===EFFECT_MEAL_PAYMENT,balmung=d.target.id===EFFECT_BALMUNG_PAYMENT;
+  if (!x || ![BITEN_PAYMENT_TARGET,AMAKUSA_MANA_TARGET,AKIHA_MANA_TARGET,AMAKUSA_ENTRY_TARGET,EFFECT_PLAY_CONVERSION_TARGET,EFFECT_MEAL_PAYMENT,EFFECT_BALMUNG_PAYMENT].includes(str(d.target.id)) || d.interaction || !shareCommand(x.command) ||
       (entry && !x.amakusaEntryActorId) || (x.amakusaEntryActorId!==undefined && !s.players.some(p=>p.id===x.amakusaEntryActorId && p.status==='active')) ||
       x.previousDecision?.sharedAttackPayment || x.previousDecision?.target?.id === BITEN_PAYMENT_TARGET ||
       (x.command.type === 'choose_target' ? x.previousDecision?.id !== x.command.decisionId : x.previousDecision !== undefined) ||
@@ -33723,7 +34211,16 @@ function validBitenPaymentDecision(s: GameState, d: PendingDecision): boolean {
       (conversion&&(!x.effectPlayChoices||jinakoConversionGrant(s,d.controllerId)!==d.context.sourceCardId))||
       (x.effectPlayChoices!==undefined&&(!Array.isArray(x.effectPlayChoices)||x.effectPlayChoices.length>16||x.command.type!=='choose_target'||
         !x.effectPlayChoices.every(r=>!!r&&Object.keys(r).length===2&&typeof r.cardInstanceId==='string'&&x.command.type==='choose_target'&&effectSelectedHandIds(x.command,x.previousDecision).includes(r.cardInstanceId)&&['original','basic.luck','basic.surveil','basic.preparation'].includes(r.mode))))||
-      (!entry && !conversion && (akiha?akihaManaSource(s,d.controllerId)?.instanceId:amakusa?quoteAmakusaMana(s,d.controllerId)?.sourceId:bitenManaSource(s,d.controllerId)?.instanceId) !== d.context.sourceCardId)) return false;
+      (meal&&(!x.mealFoodChoices||!mealFoodPlay(s,d.context.sourceCardId)))||
+      (x.mealFoodChoices!==undefined&&(!Array.isArray(x.mealFoodChoices)||x.mealFoodChoices.length>16||!x.mealFoodChoices.every(r=>!!r&&Object.keys(r).length===2&&typeof r.cardInstanceId==="string"&&mealFoodPlay(s,r.cardInstanceId)&&isMealFood(r.food))))||
+      (balmung&&(!x.balmungPlayChoices||!isSiegBalmung(s,d.context.sourceCardId)))||
+      (x.balmungPlayChoices!==undefined&&(!Array.isArray(x.balmungPlayChoices)||x.balmungPlayChoices.length>16||
+        !selectedNativeBalmung(s,x.amakusaEntryActorId??d.controllerId,x.command,x.previousDecision)||
+        new Set(x.balmungPlayChoices.map(r=>r?.cardInstanceId)).size!==x.balmungPlayChoices.length||
+        !x.balmungPlayChoices.every(r=>!!r&&Object.keys(r).length===2&&typeof r.cardInstanceId==='string'&&
+          selectedNativeBalmungIds(s,x.amakusaEntryActorId??d.controllerId,x.command,x.previousDecision).includes(r.cardInstanceId)&&
+          (r.payment==='paid'||r.payment==='free'))))||
+      (!entry && !conversion && !meal && !balmung && (akiha?akihaManaSource(s,d.controllerId)?.instanceId:amakusa?quoteAmakusaMana(s,d.controllerId)?.sourceId:bitenManaSource(s,d.controllerId)?.instanceId) !== d.context.sourceCardId)) return false;
   const copy = cloneGameStateSharingPack(s);
   copyOpponentCloseToOneServerAuthority(s, copy);
   copyBattlefieldAttackOfferServerAuthority(s, copy);
@@ -33737,8 +34234,7 @@ function validBitenPaymentDecision(s: GameState, d: PendingDecision): boolean {
     dispatch(copy,txn.actor,x.command);
     return false;
   } catch(error) {
-    if (!(error instanceof BitenPaymentPrompt) && !(error instanceof AmakusaManaPrompt) && !(error instanceof AkihaManaPrompt) &&
-        !(error instanceof AmakusaEntryPrompt) && !(error instanceof EffectPlayConversionPrompt) || !completeShareTransaction(txn)) return false;
+    if (!isSharePaymentPrompt(error) || !completeShareTransaction(txn)) return false;
     return exactRestoreValue(d,makeBitenPaymentDecision(s,txn.actor,x,error));
   }
 }
@@ -33765,7 +34261,18 @@ export function dispatchAbilityCommand(s: GameState, playerId: string, command: 
       paymentBaseDecision(copy,share);
       const entryChoice=pending.target.id===AMAKUSA_ENTRY_TARGET;
       commandActor=share.amakusaEntryActorId ?? playerId;
-      if(pending.target.id===EFFECT_PLAY_CONVERSION_TARGET){
+      if(pending.target.id===EFFECT_BALMUNG_PAYMENT){
+        if(!validBitenPaymentDecision(s,pending))reject('illegal_decision','Invalid effect Balmung continuation');
+        if(picked===EFFECT_PLAY_CANCEL)nextCommand=undefined;
+        else {
+          if(!share.balmungPlayChoices||share.balmungPlayChoices.length>=16||picked!=='paid'&&picked!=='free')reject('illegal_choice','Invalid Balmung payment');
+          continuation={...share,balmungPlayChoices:[...share.balmungPlayChoices,{cardInstanceId:str(pending.target.cardInstanceId),payment:picked}]};
+          nextCommand=share.command;
+        }
+      }else if(pending.target.id===EFFECT_MEAL_PAYMENT){
+        if(picked===EFFECT_PLAY_CANCEL)nextCommand=undefined;
+        else {if(!share.mealFoodChoices||share.mealFoodChoices.length>=16||!isMealFood(picked))reject("illegal_choice","Invalid meal payment");continuation={...share,mealFoodChoices:[...share.mealFoodChoices,{cardInstanceId:str(pending.target.cardInstanceId),food:picked}]};nextCommand=share.command;}
+      }else if(pending.target.id===EFFECT_PLAY_CONVERSION_TARGET){
         if(picked===EFFECT_PLAY_CANCEL)nextCommand=undefined;
         else {
           if(!share.effectPlayChoices||share.effectPlayChoices.length>=16||picked!==EFFECT_PLAY_ORIGINAL&&picked!==pending.target.conversionTarget)reject('illegal_choice','Invalid conversion selection');
@@ -33781,9 +34288,9 @@ export function dispatchAbilityCommand(s: GameState, playerId: string, command: 
           [BITEN_PAY_SELF,AMAKUSA_MANA_SELF,AKIHA_MANA_SELF].includes(picked)?null:picked}]};
         nextCommand = share.command;
       }
-    } else if (shareCommand(command) && (hasSelectedConversionChoice(copy,playerId,command)||bitenManaSource(copy,playerId)||availableManaPaymentCredit(copy,playerId)>0 ||
-        copy.players.some(p=>p.status==='active' && p.masterCardId==='master.amakusa'))) {
-      continuation = {command:structuredClone(command), ...(pending ? {previousDecision:structuredClone(pending)} : {}), receipts:[],...(hasSelectedConversionChoice(copy,playerId,command)?{effectPlayChoices:[]}:{})};
+    } else if (shareCommand(command) && (selectedNativeBalmung(copy,playerId,command,pending)||hasSelectedConversionChoice(copy,playerId,command)||bitenManaSource(copy,playerId)||availableManaPaymentCredit(copy,playerId)>0 ||
+        copy.players.some(p=>p.status==='active' && p.masterCardId==='master.amakusa')||copy.players.some(p=>p.id===playerId&&p.status==='active'&&p.masterCardId===MEAL_MASTER))) {
+      continuation = {command:structuredClone(command), ...(pending ? {previousDecision:structuredClone(pending)} : {}), receipts:[],...(selectedNativeBalmung(copy,playerId,command,pending)?{balmungPlayChoices:[]}:{}),...(hasSelectedConversionChoice(copy,playerId,command)?{effectPlayChoices:[]}:{}),...(copy.players.some(p=>p.id===playerId&&p.status==="active"&&p.masterCardId===MEAL_MASTER)?{mealFoodChoices:[]}:{})};
     }
     if (continuation) {
       txn = shareTransaction(commandActor,continuation);
@@ -33872,10 +34379,10 @@ export function dispatchAbilityCommand(s: GameState, playerId: string, command: 
     copyBattlefieldAttackOfferServerAuthority(copy, s);
     copyBattleCloseDrawPlayServerAuthority(copy, s);
     return { ok: true, view: projectAbilityState(s, playerId),
-      events: runtime(s).events.slice(before).filter(e => e.type!==KIREI_INTEL_RECEIPT && (!e.visibility || e.visibility === playerId)).map(({ visibility: _, ...e }) => e),
+      events: runtime(s).events.slice(before).filter(e => e.type!==KIREI_INTEL_RECEIPT && e.type!==COLD_RECEIPT && (!e.visibility || e.visibility === playerId)).map(({ visibility: _, ...e }) => e),
       calculations: runtime(s).calculations.slice(beforeCalculations).filter(c => c.controllerId === playerId).flatMap(c => c.lines) };
   } catch (error) {
-    if ((error instanceof BitenPaymentPrompt||error instanceof AmakusaManaPrompt||error instanceof AkihaManaPrompt||error instanceof AmakusaEntryPrompt||error instanceof EffectPlayConversionPrompt) && continuation && txn && completeShareTransaction(txn)) {
+    if (isSharePaymentPrompt(error) && continuation && txn && completeShareTransaction(txn)) {
       // The transaction copy may already include effect costs and reveals. Commit none of it while asking.
       const authoritative = runtime(s);
       authoritative.revision++;

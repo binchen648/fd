@@ -1,15 +1,6 @@
 import type { AbilityPlayerView, ChooseTargetAction } from '../ability/types';
-
-/** Known pre-staging contracts. Unlike ordinary optional effects, these open only
- * after a legal stage command, and a cancellation abandons that same play. */
-const preStagePayment = {
-  'gareth-lance-discard': { count: 1 },
-  additional_discard_play_payment: { count: 2 },
-  'sieg-balmung-payment': { count: 1, cancel: 'cancel' },
-  'lionking-stallion-payment': { count: 1, cancel: 'cancel' },
-  'gil-babylon-play': { count: 1, cancel: 'gil-babylon-cancel' },
-} as const satisfies Record<string, { count: number; cancel?: string }>;
-type Payment = { count: number; cancel?: string };
+import { preStagePayment } from '../ability/pre-stage-payment-contract';
+type Payment = { count: number; cancel?: string | undefined; human: { min: number; max: number } };
 
 function continuation(view: AbilityPlayerView, action: ChooseTargetAction, playerId: string): Payment | undefined {
   const pending = view.pendingDecision;
@@ -19,12 +10,10 @@ function continuation(view: AbilityPlayerView, action: ChooseTargetAction, playe
     batch.cards.some(card => card.cardInstanceId === pending.sourceCardInstanceId && !card.faceDown));
   const source = view.cards.find(card => card.instanceId === pending.sourceCardInstanceId && card.controllerPlayerId === playerId);
   const payment: Payment | undefined = source && !staged && ['hand', 'skill'].includes(source.zone) &&
-    pending.abilityId && Object.prototype.hasOwnProperty.call(preStagePayment, pending.abilityId)
-    ? preStagePayment[pending.abilityId as keyof typeof preStagePayment] : undefined;
-  const contract: Payment | undefined = payment ?? (staged ? { count: 1 } : undefined);
-  if (!contract || action.max !== contract.count || pending.max !== contract.count) return;
-  const expectedMin = contract.cancel ? 1 : 0;
-  if (action.min !== expectedMin || pending.min !== expectedMin) return;
+    pending.abilityId ? preStagePayment(pending.abilityId) : undefined;
+  const contract: Payment | undefined = payment ?? (staged ? { count: 1, human: { min: 0, max: 1 } } : undefined);
+  if (!contract || action.max !== contract.human.max || pending.max !== contract.human.max) return;
+  if (action.min !== contract.human.min || pending.min !== contract.human.min) return;
   const candidates = new Set(action.candidates.filter(id => pending.candidates.includes(id) && id !== contract.cancel));
   return candidates.size >= contract.count ? contract : undefined;
 }

@@ -1,3 +1,7 @@
+import { validSeiBasicHistory, validSeiPillowHistory } from './ability/sei-shonagon-abilities';
+import { BABYLON_PAYMENT, SIEG_PAYMENT } from './ability/pre-stage-payment-contract';
+import {settleOrdinaryMealRecycle} from "./ability/shirou-meal";
+import {ASC_FINISH,COLD_RECEIPT,COLD_PUBLIC,isColdStorageLifecycle} from './ability/shishigou-cold-storage';
 import {KIREI_INTEL_RECEIPT,validKireiIntel} from './ability/kirei-role';
 import {validArtoiraRevisedOpening} from './ability/artoira-revised';
 import {validMuramasaPairHistory} from './ability/artoira-muramasa-pair';
@@ -1285,7 +1289,7 @@ function isRestoreSourceLocationPower(value: unknown): boolean {
 
 function isRestoreCardRuntimeState(value: unknown): boolean {
   return isRestoreRecord(value) && typeof value.active === 'boolean' && typeof value.faceDown === 'boolean' &&
-    Number.isSafeInteger(value.playedRound) && (value.paidManaOnPlay === undefined ||
+    Number.isSafeInteger(value.playedRound) && (value.shishigouColdStorage===undefined||isColdStorageLifecycle(value.shishigouColdStorage)) && (value.paidManaOnPlay === undefined ||
       (typeof value.paidManaOnPlay === 'number' && Number.isFinite(value.paidManaOnPlay))) &&
     (value.values === undefined || isRestoreFiniteNumberMap(value.values) && Object.keys(value.values).every(isStoredCardValueId)) &&
     (value.actionAbilityAllowedInCombatRound === undefined || isRestoreSafeInteger(value.actionAbilityAllowedInCombatRound, 1)) &&
@@ -2563,7 +2567,7 @@ function isRestoreGameState(value: unknown, packKind: MatchSessionRestorePackKin
   const volumenWindows=restoredState.abilityRuntime?.responseWindows.filter(isKaynethVolumenDrawWindow)??[];
   if(new Set(volumenWindows.map(w=>w.id)).size!==volumenWindows.length||
       volumenWindows.some(w=>!validKaynethVolumenWindow(restoredState,w,false,kaynethCurrentOpeningCursor(restoredState))))return false;
-  if (!validShiftedRefillState(restoredState)) return false;
+  if (!validShiftedRefillState(restoredState) || (!validSeiPillowHistory(restoredState)||!validSeiBasicHistory(restoredState))) return false;
   if (!validateManaLossPowerObligationsForRestore(restoredState)) return false;
   if (!isDeferredAbilityRuntimeProvenanceValidForRestore(restoredState) || !isCanonicalBattleStartQueueForRestore(restoredState) || !isCanonicalPostScoringCursorForRestore(restoredState) || !validSionAetherForRestore(restoredState)) return false;
   if (!isCanonicalAfterPlayBatchQueue(restoredState) || !isCanonicalCurseGuardResume(restoredState) || !isCanonicalCurseGuardPlayQueue(restoredState) ||
@@ -3527,7 +3531,7 @@ function projectInteractionWindows(state: GameState, viewerId: string, view: Abi
     const isIskandar = lawOrder?.id===view.pendingDecision.id && lawOrder?.controllerId===viewerId &&
       ['iskandar-discard-event','iskandar-place-event'].includes(String(lawOrder.target.id));
     const isGilBabylon = lawOrder?.id === view.pendingDecision.id && lawOrder.controllerId === viewerId &&
-      lawOrder.target.id === 'gil-babylon-play' && lawOrder.context.abilityId === 'gil-babylon-play';
+      lawOrder.target.id === BABYLON_PAYMENT.id && lawOrder.context.abilityId === BABYLON_PAYMENT.id;
     const ownSkillChoice=lawOrder?.id===view.pendingDecision.id && lawOrder?.controllerId===viewerId;
     const isEchoHunt=ownSkillChoice && lawOrder?.target.id===ECHO_HUNT_CHOICE;
     const isEchoCollection=ownSkillChoice && lawOrder?.target.id===ECHO_COLLECTION_CHOICE;
@@ -4663,8 +4667,8 @@ export class MatchSession {
       (openingDeckReplacement !== undefined || owningDecision?.interaction?.visibility === 'owner_only' || owningDecision?.target.id === NITO_RESTORE_TARGET || owningDecision?.target.id === 'sakura-corrosion-inherit' ||
        (owningDecision?.target.visibility === 'private_to_controller' &&
          owningDecision.remainingEffects.some(effect => effect.type === 'bind_private_round_player')) ||
-       owningDecision?.sharedAttackPayment !== undefined || owningDecision?.target.id === 'gil-babylon-play' && owningDecision.context.abilityId === 'gil-babylon-play' ||
-       owningDecision?.target.id === 'sieg-balmung-payment' && owningDecision.context.abilityId === 'sieg-balmung-payment');
+       owningDecision?.sharedAttackPayment !== undefined || owningDecision?.target.id === BABYLON_PAYMENT.id && owningDecision.context.abilityId === BABYLON_PAYMENT.id ||
+       owningDecision?.target.id === SIEG_PAYMENT.id && owningDecision.context.abilityId === SIEG_PAYMENT.id);
     const resolvingReveal = matchReveal(this.state);
     const respondingToEventChallenge=this.state.abilityRuntime?.responseWindows[0]?.event.type===EVENT_PLACEMENT_REVEALED ||
       this.state.abilityRuntime?.pendingDecision?.context.event?.type===EVENT_PLACEMENT_REVEALED;
@@ -6524,7 +6528,7 @@ export class MatchSession {
   }
 
   private withoutPrivateVisualReceipts(events: SafeEvent[]): SafeEvent[] {
-    return events.filter(e => e.type !== KIREI_INTEL_RECEIPT && e.type !== PUBLIC_BOARD_CHANGE && e.type !== EVENT_POOL_LOSS_PLAY_RECEIPT && e.type !== ROCHE_ASCENSION_COMMITTED && e.type !== DISPUTE_OPEN && e.type !== DISPUTE_DONE && e.type !== DISPUTE_PARENT_MOVE && !(e.type==='ability_cost_paid'&&e.triggerEventId?.startsWith('participant-dispute-')) && e.type !== PARTICIPANT_DEFEAT_AUTHORIZED && e.type !== PARTICIPANT_DEFEAT_ASSIGNED && e.type !== PARTICIPANT_DEFEAT_EPOCH_CLOSED && e.type !== DRAW_BONUS_FACT && e.type !== DRAW_CALLBACK_FACT && e.type !== HAORI_DRAW_STARTED && e.type !== 'visual_deck_draw_committed' &&
+    return events.filter(e => e.type !== KIREI_INTEL_RECEIPT && e.type !== COLD_RECEIPT && e.type !== ASC_FINISH && e.type !== PUBLIC_BOARD_CHANGE && e.type !== EVENT_POOL_LOSS_PLAY_RECEIPT && e.type !== ROCHE_ASCENSION_COMMITTED && e.type !== DISPUTE_OPEN && e.type !== DISPUTE_DONE && e.type !== DISPUTE_PARENT_MOVE && !(e.type==='ability_cost_paid'&&e.triggerEventId?.startsWith('participant-dispute-')) && e.type !== PARTICIPANT_DEFEAT_AUTHORIZED && e.type !== PARTICIPANT_DEFEAT_ASSIGNED && e.type !== PARTICIPANT_DEFEAT_EPOCH_CLOSED && e.type !== DRAW_BONUS_FACT && e.type !== DRAW_CALLBACK_FACT && e.type !== HAORI_DRAW_STARTED && e.type !== 'visual_deck_draw_committed' &&
       e.type !== 'visual_side_deck_draw_committed' && e.type !== 'visual_discard_return_committed' &&
       e.type !== 'visual_card_transition_committed' && e.type !== 'master_ascension_used' &&
       e.type !== 'opponent_skill_turned_face_down' && e.type !== 'opponent_category_banned' &&
@@ -6551,6 +6555,10 @@ export class MatchSession {
     for (let index = this.cardMovementEventCursor; index < events.length; index++) {
       const ev = events[index]!;
       if (!ev.playerId) continue;
+      if(ev.type===COLD_PUBLIC&&ev.movedCount===1){
+        this.emitVisualEvent({kind:'card_zone_transition',actorPlayerId:ev.playerId,fromZone:'attack_area',toZone:'removed_from_game',transitionKind:'remove_from_game',visibility:'public'});
+        continue;
+      }
       if (ev.type === 'visual_card_transition_committed' && ev.cardInstanceId) {
         const fromZone = ev.fromZone && validZones.has(ev.fromZone) ? ev.fromZone as ProjectedVisualEvent['fromZone'] : undefined;
         const toZone = ev.toZone && validZones.has(ev.toZone) ? ev.toZone as ProjectedVisualEvent['toZone'] : undefined;
@@ -6605,8 +6613,9 @@ export class MatchSession {
   }
 
   private emitCommittedTableObservation(observation:CommittedTableObservation):void {
-    // Rock removal is a durable anonymous journal row, not a second visual event.
-    if (observation.kind==='india_rock_event_removed') return;
+    // Rock and Cold Storage removals have durable anonymous journal rows.
+    // Cold Storage already emits its one committed card transition separately.
+    if (observation.kind==='india_rock_event_removed'||observation.kind==='cold_storage_card_removed') return;
     const locationId=this.state.players.find(p=>p.id===observation.actor)?.locationId;
     this.emitVisualEvent({kind:observation.kind,actorPlayerId:observation.actor,
       targetPlayerIds:'players' in observation?observation.players:observation.kind==='random_hand_discard'?[observation.target]:[observation.actor],
@@ -7060,7 +7069,7 @@ export class MatchSession {
             ? event : this.historicalEventBack(event));
       } else {
         payload.events = payload.events.filter((event: Record<string, unknown>) =>
-          event.type!==KIREI_INTEL_RECEIPT && event.type!=='ruler_seal_transferred' && event.type!=='bound_opponent_round_rule_applied' &&
+          event.type!==KIREI_INTEL_RECEIPT && event.type!==COLD_RECEIPT && event.type!==ASC_FINISH && event.type!=='ruler_seal_transferred' && event.type!=='bound_opponent_round_rule_applied' &&
           (typeof event.visibility !== 'string' || event.visibility === viewerId));
       }
     }
@@ -7943,6 +7952,7 @@ export class MatchSession {
         clearTransientCardTransformState(targetState, card.instanceId);
         targetState.cards[indexes[index]!] = card;
       }
+      if(recycled.length)settleOrdinaryMealRecycle(targetState,playerId,recycled.length);
       if (recycled.length) this.record('player_deck_recycled', `${playerId}:discard shuffled into deck`, { playerId, count: recycled.length }, targetState);
       return recycled;
   }

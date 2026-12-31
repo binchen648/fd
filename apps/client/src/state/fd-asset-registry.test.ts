@@ -888,3 +888,20 @@ it('projects revised school-uniform Artoira original prints and a real granted p
  send({type:'confirm_staged_attack'});
  for(const who of ['p1','p2','spectator']){const card=projectSevenAuthoringSessionFixture(room,who).cards.find(c=>c.instanceId===asc.instanceId)!;expect(card).toMatchObject({definitionId:id+'.skill.ascension',imageUrl:urls[2],power:'X',currentPower:4});}
 },15000);
+
+it('renders all five exact native Shishigou faces and actual own ascension preview',()=>{
+ const id='master.shishigou',base='/assets/fd/real/chm-used/masters/master-shishigou/';
+ expect(approvedAuthoringMasterIds).toContain(id);
+ const face=(suffix:string)=>resolveCardImageUrl({definitionId:id+'.'+suffix});
+ const urls=[resolveEntityImageUrl('master',id),face('skill.s2'),face('skill.s3'),face('command-spell'),face('skill.ascension')];
+ expect(urls).toEqual(Array.from({length:5},(_,i)=>base+String(i).padStart(2,'0')+'.png'));
+ expect(face('skill.s1')).toBe(urls[0]);expect(face('overview')).toBe(urls[0]);
+ expect(urls.map(u=>createHash('sha256').update(readFileSync(publicAssetFile(u))).digest('hex'))).toEqual([
+ '7b2d187e6466eebd3977bd8bbf43f3319f5abfe16c47e3e0e5584ffc09beb7bb','6c455b13531a7b7310c6c97c6981d189bdd01dc04b0780004cd77e9d3a492e86','2967800ed1d7a42eda4e71c561ff03886067bcb8229a53ddf3f97a852743dc97','dabcc12fa0f72d11995005b9fdf6e8d12b0f2b5669d72c6070f9fd1080e22cd8','43bc777d8b966ef02c9e704eafa60bb55f571b9aed6e7e4b5c10fecb7f03b4ba']);
+ const room=createMatchSession({seed:17,preserveRosterOrder:true,randomizeInitialSeats:false,humanPlayerIds:humans,
+ startingMasterIds:['master.shishigou','master.kayneth','master.shinji','master.kiritsugu','master.maiya','master.gatou','master.irisviel'],
+ startingServantIds:['servant.shakespeare','servant.artoriac','servant.drake','servant.achilles','servant.artoria-alt','servant.ereshkigal','servant.tomoe']});
+ finishOpening(room);
+ expect(projectSevenAuthoringSessionFixture(room,'p1').self.ownAscensionPreview).toMatchObject({imageUrl:urls[4]});
+ for(const who of ['p2','spectator'])expect(room.projectToClientState(who).ownAscensionPreview?.definitionId).not.toBe(id+'.skill.ascension');
+});

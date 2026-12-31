@@ -5,7 +5,11 @@ import { alicePhantom } from './alice-play-and-loss';
 import { isFaceUpActualAttackPlayFact } from './attack-entry-facts';
 import { groupedAt } from './moon-merge';
 import { isHistoricalServantSource } from './servant-source-provenance';
-import type { EffectContext, PendingDecision, RuleNode } from './types';
+import type { AbilityEvent, EffectContext, PendingDecision, RuleNode, SafeEvent } from './types';
+import { appendProcessedKey, doEventsOfType, doHasProcessedEvent, processedKeysWithPrefix } from '../do-incremental-capture';
+import { sha256Hex } from './portable-sha256';
+import { nativeRoundAttempt } from './round-attempt-event';
+import { hasSakuraOwnershipAtIndex } from './sakura-master';
 
 export const SEI = 'servant.sei-shonagon';
 export const SEI_S1 = `${SEI}.skill.sc-sei-shonagon-1`;
@@ -67,14 +71,44 @@ export function seiCopyPerGameKey(cardInstanceId: string): string {
   return `sei-copy-per-game:${cardInstanceId}`;
 }
 
-function isAuthenticPillowBookCopy(state: GameState, sourceCardId: string): boolean {
-  const r = state.abilityRuntime;
-  if (!r || r.abilityUsage[seiCopyPerGameKey(sourceCardId)] !== 1) return false;
-  const src = state.cards.find(c => c.instanceId === sourceCardId);
-  if (!src || src.definitionId !== SEI_S1 || !src.generatedBy) return false;
-  const creator = state.cards.find(c => c.instanceId === src.generatedBy && c.definitionId === SEI_S3);
-  if (!creator) return false;
-  return isHistoricalSeiSource(state, creator.instanceId, SEI_S3, creator.ownerPlayerId, state.round.roundNumber, r.events.length);
+export const SEI_COPY_CREATED='sei_pillow_book_copy_created';
+const COPY_PROOF='sei-pillow-book-copy:';
+const exact=(o:object,names:readonly string[])=>Object.keys(o).length===names.length&&names.every(k=>Object.prototype.hasOwnProperty.call(o,k));
+const copyProof=(e:SafeEvent)=>COPY_PROOF+sha256Hex(JSON.stringify([e.sourceCardId,e.cardInstanceId,e.controllerId,e.playerId,e.roundNumber,e.battlefieldId,e.abilityId,e.details?.definitionId]));
+function validPillowCopyReceipt(state:GameState,e:SafeEvent):boolean {
+  const r=state.abilityRuntime;
+  if(!r||!exact(e,['type','sourceCardId','cardInstanceId','controllerId','playerId','roundNumber','battlefieldId','abilityId','details'])||
+    e.type!==SEI_COPY_CREATED||e.abilityId!==SEI_PILLOW_BOOK_ABILITY||!e.playerId||!e.controllerId||e.playerId===e.controllerId||
+    !e.sourceCardId||!e.cardInstanceId||!e.battlefieldId||!Number.isSafeInteger(e.roundNumber)||e.roundNumber!<1||e.roundNumber!>state.round.roundNumber||
+    !e.details||!exact(e.details,['definitionId'])||e.details.definitionId!==SEI_S1||
+    !state.players.some(p=>p.id===e.playerId)||!doHasProcessedEvent(r.processedEvents,copyProof(e)))return false;
+  const c=state.cards.find(c=>c.instanceId===e.cardInstanceId),creator=state.cards.find(c=>c.instanceId===e.sourceCardId);
+  return !!c&&!!creator&&c.definitionId===SEI_S1&&c.generatedBy===creator.instanceId&&
+    r.abilityUsage[seiCopyPerGameKey(c.instanceId)]===1&&
+    (c.ownerPlayerId===e.playerId||hasSakuraOwnershipAtIndex(state,c,e.playerId,c.ownerPlayerId,r.events.length))&&
+    isHistoricalSeiSource(state,creator.instanceId,SEI_S3,e.controllerId,e.roundNumber!,r.events.indexOf(e));
+}
+/** Only the actual, already authorized Pillow Book effect creates this receipt. */
+export function recordSeiPillowCopy(state:GameState,ctx:EffectContext,copyId:string,recipient:string,battlefieldId:LocationId):void {
+  const r=state.abilityRuntime!;
+  const e:SafeEvent={type:SEI_COPY_CREATED,sourceCardId:ctx.sourceCardId,cardInstanceId:copyId,controllerId:ctx.controllerId,playerId:recipient,
+    roundNumber:state.round.roundNumber,battlefieldId,abilityId:SEI_PILLOW_BOOK_ABILITY,details:{definitionId:SEI_S1}};
+  r.events.push(e);appendProcessedKey(r.processedEvents,copyProof(e));
+}
+function isAuthenticPillowBookCopy(state:GameState, sourceCardId:string):boolean {
+  const r=state.abilityRuntime;if(!r)return false;
+  const rows=doEventsOfType(r.events,SEI_COPY_CREATED).filter(e=>e.type===SEI_COPY_CREATED&&e.cardInstanceId===sourceCardId);
+  return rows.length===1&&validPillowCopyReceipt(state,rows[0]!);
+}
+export function validSeiPillowHistory(state:GameState):boolean {
+  const r=state.abilityRuntime;if(!r)return true;
+  const rows=doEventsOfType(r.events,SEI_COPY_CREATED).filter(e=>e.type===SEI_COPY_CREATED);
+  const keys=processedKeysWithPrefix(r.processedEvents,COPY_PROOF);
+  const usage=Object.keys(r.abilityUsage).filter(k=>k.startsWith('sei-copy-per-game:'));
+  const ids=new Set(rows.map(e=>e.cardInstanceId));
+  return ids.size===rows.length&&keys.length===rows.length&&usage.length===rows.length&&
+    rows.every(e=>validPillowCopyReceipt(state,e))&&usage.every(k=>ids.has(k.slice('sei-copy-per-game:'.length)))&&
+    state.cards.every(c=>!c.instanceId.includes('-'+SEI_S1+'-copy-')||ids.has(c.instanceId));
 }
 
 /** Exact authenticated S1 source gate: native/Book/copy Sei S1 or genuine Pillow Book per-game copy. */
@@ -154,61 +188,100 @@ export function isNativeSeiS3Source(
   );
 }
 
-/** Returns basic_attack definitionIds played face-up by targetPlayerId in the previous round. */
-export function seiPreviousRoundBasicDefinitions(state: GameState, targetPlayerId: string): string[] {
-  const r = state.abilityRuntime;
-  if (!r || state.round.roundNumber <= 1) return [];
-  const prevRound = state.round.roundNumber - 1;
-  const facts = r.attackPlayFacts ?? [];
-  const defs: string[] = [];
-  const seenInstances = new Set<string>();
-  for (const f of facts) {
-    if (f.round !== prevRound || f.playerId !== targetPlayerId || !isFaceUpActualAttackPlayFact(f)) continue;
-    if (seenInstances.has(f.instanceId)) continue;
-    seenInstances.add(f.instanceId);
-    const inst = state.cards.find(c => c.instanceId === f.instanceId);
-    if (!inst) continue;
-    const def = r.pack.cards[inst.definitionId];
-    if (def?.cardType === 'basic_attack') {
-      defs.push(def.id);
-    }
-  }
-  return defs;
+type BasicFact=NonNullable<NonNullable<GameState['abilityRuntime']>['attackPlayFacts']>[number];
+type SeiBasicPlay={eventId:string;instanceId:string;playerId:string;definitionId:string;effectiveDefinitionId:string;retainsOriginalAttributes:boolean;sequence:number};
+type SeiBasicWindow={round:number;attempt:number;rows:SeiBasicPlay[]};
+type SeiBasicHistory={current?:SeiBasicWindow;previous?:SeiBasicWindow};
+const PLAY_PROOF='sei-basic-play:';
+const playPrefix=(round:number,attempt:number)=>PLAY_PROOF+round+':'+attempt+':';
+const playKey=(window:SeiBasicWindow,row:SeiBasicPlay)=>playPrefix(window.round,window.attempt)+row.eventId+':'+
+  sha256Hex(JSON.stringify([row.instanceId,row.playerId,row.definitionId,row.effectiveDefinitionId,row.retainsOriginalAttributes,row.sequence]));
+const history=(s:GameState):SeiBasicHistory|undefined=>(s as GameState&{modeState?:Record<string,unknown>}).modeState?.seiBasicHistory as SeiBasicHistory|undefined;
+function basicPower(state:GameState,id:string):number|undefined {
+  const d=state.abilityRuntime?.pack.cards[id],base=d?.cardFace.basePower;
+  return d?.cardType==='basic_attack'&&typeof base==='number'&&Number.isFinite(base)&&base>=0?base:undefined;
+}
+function sameActualFact(f:BasicFact,row:SeiBasicPlay,round:number):boolean {
+  return f.round===round&&f.playerId===row.playerId&&f.instanceId===row.instanceId&&f.definitionId===row.definitionId&&isFaceUpActualAttackPlayFact(f)&&
+    (f.effectiveDefinitionId??f.definitionId)===row.effectiveDefinitionId&&Boolean(f.conversionRetainsOriginalAttributes)===row.retainsOriginalAttributes;
+}
+/** Formal attack producers pass only their actual emitted play event, never a residual activation or a generic caller event. */
+export function recordSeiBasicPlay(state:GameState,event:AbilityEvent):void {
+  const r=state.abilityRuntime;
+  if(!r||!r.pack.cards[SEI_S1]||event.type!=='on_card_played'||!event.playerId||!event.sourceCardId||!/^play-[0-9]+$/.test(event.id)||
+    !event.playedCards?.some(c=>c.instanceId===event.sourceCardId&&c.controllerId===event.playerId&&c.cardType==='basic_attack'&&!c.faceDown))return;
+  const entity=state.cards.find(c=>c.instanceId===event.sourceCardId),seq=entity&&r.cardState[entity.instanceId]?.playedAtSequence;
+  if(!entity||!Number.isSafeInteger(seq)||seq!<1)return;
+  const fact=[...(r.attackPlayFacts??[])].reverse().find(f=>f.round===state.round.roundNumber&&f.instanceId===entity.instanceId&&
+    f.playerId===event.playerId&&f.definitionId===entity.definitionId&&isFaceUpActualAttackPlayFact(f));
+  if(!fact||basicPower(state,fact.effectiveDefinitionId??fact.definitionId)===undefined)return;
+  const mode=(state as GameState&{modeState?:Record<string,unknown>}).modeState??={};
+  const h=mode.seiBasicHistory??={};
+  const ledger=h as SeiBasicHistory;
+  const round=state.round.roundNumber,attempt=nativeRoundAttempt(state);
+  const window=ledger.current??={round,attempt,rows:[]};
+  const row:SeiBasicPlay={eventId:event.id,instanceId:fact.instanceId,playerId:fact.playerId,definitionId:fact.definitionId,
+    effectiveDefinitionId:fact.effectiveDefinitionId??fact.definitionId,retainsOriginalAttributes:!!fact.conversionRetainsOriginalAttributes,sequence:seq!};
+  if(window.round!==round||window.attempt!==attempt||window.rows.some(p=>p.eventId===row.eventId||p.sequence===row.sequence))return;
+  window.rows.push(row);window.rows.sort((a,b)=>a.sequence-b.sequence);appendProcessedKey(r.processedEvents,playKey(window,row));
+}
+export function rotateSeiBasicHistory(state:GameState,newRound:number):void {
+  const h=history(state);
+  if(!h)return;
+  const current=h.current;
+  if(current&&current.round===newRound-1&&newRound===state.round.roundNumber+1&&current.attempt===nativeRoundAttempt(state))h.previous=current;
+  else delete h.previous;
+  delete h.current;
+}
+export function resetSeiCurrentBasicHistory(state:GameState):void {
+  const h=history(state);if(h)delete h.current;
+}
+function validBasicWindow(state:GameState,window:SeiBasicWindow|undefined,round:number,current:boolean):boolean {
+  const r=state.abilityRuntime!,attempt=nativeRoundAttempt(state,round),keys=processedKeysWithPrefix(r.processedEvents,playPrefix(round,attempt));
+  if(!window)return keys.length===0;
+  if(!window||typeof window!=='object'||Array.isArray(window)||!exact(window,['round','attempt','rows'])||
+    window.round!==round||window.attempt!==attempt||!Array.isArray(window.rows)||window.rows.length!==keys.length)return false;
+  const ids=new Set<string>(),seqs=new Set<number>();let last=0;
+  return window.rows.every(row=>{
+    if(!row||typeof row!=='object'||Array.isArray(row)||!exact(row,['eventId','instanceId','playerId','definitionId','effectiveDefinitionId','retainsOriginalAttributes','sequence'])||
+      typeof row.eventId!=='string'||!/^play-[0-9]+$/.test(row.eventId)||typeof row.instanceId!=='string'||typeof row.playerId!=='string'||
+      typeof row.definitionId!=='string'||typeof row.effectiveDefinitionId!=='string'||typeof row.retainsOriginalAttributes!=='boolean'||
+      !Number.isSafeInteger(row.sequence)||row.sequence<=last||row.sequence>r.sequence||ids.has(row.eventId)||seqs.has(row.sequence)||
+      basicPower(state,row.effectiveDefinitionId)===undefined||!r.pack.cards[row.definitionId]||
+      !state.players.some(p=>p.id===row.playerId)||!state.cards.some(c=>c.instanceId===row.instanceId)||
+      !doHasProcessedEvent(r.processedEvents,playKey(window,row))||
+      (current?!(r.attackPlayFacts??[]).some(f=>sameActualFact(f,row,round)):!doHasProcessedEvent(r.processedEvents,row.eventId)))return false;
+    ids.add(row.eventId);seqs.add(row.sequence);last=row.sequence;return true;
+  });
+}
+export function validSeiBasicHistory(state:GameState):boolean {
+  const r=state.abilityRuntime;if(!r)return true;
+  const h=history(state);
+  if(h!==undefined&&(!h||typeof h!=='object'||Array.isArray(h)||Object.keys(h).some(k=>!['current','previous'].includes(k))))return false;
+  return validBasicWindow(state,h?.current,state.round.roundNumber,true)&&validBasicWindow(state,h?.previous,state.round.roundNumber-1,false);
 }
 
-/** Computes inherited power (capped at 10), attributes, and distinct phase ability options from prev-round basics. */
+/** Immutable previous-round identity, with one entry per real play sequence. */
 export function seiComputeSpringInheritance(state: GameState, targetPlayerId: string): {
   power: number;
   attributes: string[];
   phaseAbilityOptions: string[];
 } {
-  const r = state.abilityRuntime;
-  if (!r) return { power: 0, attributes: [], phaseAbilityOptions: [] };
-  const defIds = seiPreviousRoundBasicDefinitions(state, targetPlayerId);
-  let totalPower = 0;
-  const attrSet = new Set<string>();
-  const abilitySet = new Set<string>();
-  for (const defId of defIds) {
-    const def = r.pack.cards[defId];
-    if (!def) continue;
-    const bp = def.cardFace.basePower;
-    if (typeof bp === 'number' && Number.isFinite(bp)) {
-      totalPower += bp;
-    }
-    for (const attr of Array.isArray(def.cardFace.attributes) ? def.cardFace.attributes : []) {
-      if (typeof attr === 'string') attrSet.add(attr);
-    }
-    for (const ab of def.abilities) {
-      if (ab.kind === 'phase_action') {
-        abilitySet.add(`${defId}::${ab.id}`);
-      }
-    }
+  const r=state.abilityRuntime;
+  const window=history(state)?.previous;
+  if(!r||!window||window.round!==state.round.roundNumber-1||!validBasicWindow(state,window,window.round,false))return {power:0,attributes:[],phaseAbilityOptions:[]};
+  let totalPower=0;const attrSet=new Set<string>(),abilitySet=new Set<string>();
+  for(const row of window.rows) {
+    if(row.playerId!==targetPlayerId)continue;
+    const def=r.pack.cards[row.effectiveDefinitionId];
+    if(!def)continue;
+    totalPower+=basicPower(state,def.id)??0;
+    for(const attr of Array.isArray(def.cardFace.attributes)?def.cardFace.attributes:[])if(typeof attr==='string')attrSet.add(attr);
+    const original=r.pack.cards[row.definitionId]?.cardFace.attributes;
+    if(row.retainsOriginalAttributes&&Array.isArray(original))for(const attr of original)if(typeof attr==='string')attrSet.add(attr);
+    for(const ab of def.abilities)if(ab.kind==='phase_action')abilitySet.add(def.id+'::'+ab.id);
   }
-  return {
-    power: Math.min(10, totalPower),
-    attributes: [...attrSet],
-    phaseAbilityOptions: [...abilitySet].sort(),
-  };
+  return {power:Math.min(10,totalPower),attributes:[...attrSet],phaseAbilityOptions:[...abilitySet].sort()};
 }
 
 export function buildSeiInheritAbilityDecision(

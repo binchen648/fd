@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { refreshDerivedCardPlayForbids } from '../../src/ability/color-token';
 import { describe, expect, it } from 'vitest';
 import {
   SEI,
@@ -10,10 +11,13 @@ import {
   SEI_S2,
   SEI_S3,
   seiCopyPerGameKey,
+  isNativeSeiS1Source,
+  SEI_SPRING_WIN_ABILITY,
+  seiComputeSpringInheritance, validSeiBasicHistory, validSeiPillowHistory,
 } from '../../src/ability/sei-shonagon-abilities';
 import {
   advanceAbilityPhase,
-  calculateCardPower,
+  calculateCardPower, cardManaCost,
   getLegalActions,
   initializeActionTurns,
   processAbilityEvent,
@@ -29,11 +33,12 @@ const AUTH = {
   persistenceScope: 'sei-shonagon-native-production-test',
 };
 
-function createSeiSession(seed: number) {
+function createSeiSession(seed: number,p1Master='master.shinji',p2Master='master.kiritsugu',p7Master='master.waver') {
   const session = createMatchSession({
     seed,
     preserveRosterOrder: true,
-    startingMasterIds: ['master.shinji', 'master.kiritsugu', 'master.kayneth', 'master.maiya', 'master.gatou', 'master.irisviel', 'master.waver'],
+    randomizeInitialSeats: false,
+    startingMasterIds: [p1Master,p2Master,'master.kayneth','master.maiya','master.gatou','master.irisviel',p7Master],
     startingServantIds: ['servant.sei-shonagon', 'servant.billy', 'servant.medusa', 'servant.tomoe', 'servant.gilles', 'servant.brynhildr', 'servant.astolfo'],
     humanPlayerIds: humans,
     persistenceSecret: AUTH.persistenceSecret,
@@ -43,8 +48,41 @@ function createSeiSession(seed: number) {
   session.state.abilityRuntime!.responseWindows = [];
   session.state.eventPlacements = [];
   session.state.currentSituationModifiers = [];
-  session.state.currentSituationCardId = 'situation.turning_point';
+  delete session.state.currentSituationCardId;
+  delete session.state.currentSituationColorToken;
+  Object.assign(session.state.modeState!,{cardPlayForbids:[],closedLocations:[]});
+  refreshDerivedCardPlayForbids(session.state);
   return session;
+}
+
+function playNativePair(session: ReturnType<typeof createMatchSession>, actor:string, sourceId:string) {
+  const s=session.state,p=s.players.find(x=>x.id===actor)!;
+  s.round.prioritySeat=p.seat;p.mana=12;
+  let hand=s.cards.find(c=>c.ownerPlayerId===actor&&c.zone==='hand'&&c.instanceId!==sourceId);
+  if(!hand){hand=s.cards.find(c=>c.ownerPlayerId===actor&&c.zone==='deck'&&c.instanceId!==sourceId)!;hand.zone='hand';hand.visibility={scope:'owner_only',ownerPlayerId:actor};}
+  for(const cmd of [{type:'skip_normal_move'} as const,
+    {type:'stage_attack_card',cardInstanceId:sourceId} as const,
+    {type:'stage_attack_card',cardInstanceId:hand.instanceId,faceDown:true} as const,
+    {type:'confirm_staged_attack'} as const]) {
+    const out=session.dispatchPlayerAction(actor,cmd);
+    expect(out.ok,JSON.stringify({actor,cmd,rejection:out.rejection})).toBe(true);
+  }
+}
+function generateRealPillowBookCopies(session:ReturnType<typeof createMatchSession>) {
+  const s=session.state;
+  for(const p of s.players)p.locationId=['p1','p2','p3'].includes(p.id)?'miyama_town':'recon';
+  const source=s.cards.find(c=>c.ownerPlayerId==='p1'&&c.definitionId===SEI_S3)!;
+  advanceAbilityPhase(s,'action',1);s.round.startingSeat=1;initializeActionTurns(s);
+  s.eventPlacements=[];s.currentSituationModifiers=[];delete s.currentSituationCardId;delete s.currentSituationColorToken;refreshDerivedCardPlayForbids(s);
+  playNativePair(session,'p1',source.instanceId);
+  const basic=s.cards.find(c=>c.ownerPlayerId==='p2'&&s.abilityRuntime!.pack.cards[c.definitionId]?.cardType==='basic_attack'&&Number(s.abilityRuntime!.pack.cards[c.definitionId]?.cardFace.basePower)>=3)!;
+  basic.zone='hand';basic.visibility={scope:'owner_only',ownerPlayerId:'p2'};playNativePair(session,'p2',basic.instanceId);
+  advanceAbilityPhase(s,'combat',1);s.round.prioritySeat=1;
+  const out=session.dispatchPlayerAction('p1',{type:'activate_ability',cardInstanceId:source.instanceId,abilityId:SEI_PILLOW_BOOK_ABILITY});
+  expect(out.ok,JSON.stringify(out.rejection)).toBe(true);
+  const copies=['p2','p3'].map(id=>s.cards.find(c=>c.ownerPlayerId===id&&c.definitionId===SEI_S1&&c.zone==='skill')!);
+  expect(copies.every(Boolean)).toBe(true);
+  return {sourceId:source.instanceId,copies:copies.map(c=>c.instanceId),priorPower:Number(s.abilityRuntime!.pack.cards[basic.definitionId]?.cardFace.basePower)};
 }
 
 describe('Sei Shonagon (Archer) native production admission', () => {
@@ -66,250 +104,116 @@ describe('Sei Shonagon (Archer) native production admission', () => {
     }
   });
 
-  it('S1 Spring Trees inherits previous-round basic power (capped at 10), attributes, and genuinely activates inherited phase ability, plus awards +2 VP (1 share) on self win', () => {
-    const session = createSeiSession(20261321);
-    const s = session.state;
-    const r = s.abilityRuntime!;
-    const p1 = s.players[0]!;
-    p1.locationId = 'miyama_town';
-    s.players[1]!.locationId = 'miyama_town';
-    p1.mana = 12;
-
-    const b1 = s.cards.find(c => c.ownerPlayerId === p1.id && c.definitionId === 'card.cardb1')!;
-    const q4 = s.cards.find(c => c.ownerPlayerId === p1.id && c.definitionId === 'card.cardq4')!;
-    const a3 = s.cards.find(c => c.ownerPlayerId === p1.id && c.definitionId === 'card.carda3')!;
-    const luck = s.cards.find(c => c.ownerPlayerId === p1.id && c.definitionId === 'basic.luck')!;
-    expect(b1 && q4 && a3 && luck).toBeTruthy();
-
-    // Round 1 played basics: 2 + 5 + 4 + 0 = 11 -> capped at 10, with 力量/迅捷/魔术/特殊 + basic.luck.immune-to-defeat
-    r.attackPlayFacts = [
-      { instanceId: b1.instanceId, definitionId: b1.definitionId, playerId: p1.id, round: 1, faceDown: false },
-      { instanceId: q4.instanceId, definitionId: q4.definitionId, playerId: p1.id, round: 1, faceDown: false },
-      { instanceId: a3.instanceId, definitionId: a3.definitionId, playerId: p1.id, round: 1, faceDown: false },
-      { instanceId: luck.instanceId, definitionId: luck.definitionId, playerId: p1.id, round: 1, faceDown: false },
-    ];
-
-    advanceAbilityPhase(s, 'action', 2);
-    s.round.prioritySeat = p1.seat;
-    s.round.startingSeat = p1.seat;
-    s.eventPlacements = [];
-    s.currentSituationModifiers = [];
-    initializeActionTurns(s);
-    expect(session.dispatchPlayerAction(p1.id, { type: 'skip_normal_move' }).ok).toBe(true);
-
-    const s1 = s.cards.find(c => c.ownerPlayerId === p1.id && c.definitionId === SEI_S1)!;
-    expect(session.dispatchPlayerAction(p1.id, { type: 'stage_attack_card', cardInstanceId: s1.instanceId, faceDown: false }).ok).toBe(true);
-    const playRes = session.dispatchPlayerAction(p1.id, { type: 'play_staged_attacks' });
-    expect(playRes.ok, JSON.stringify(playRes.rejection)).toBe(true);
-
-    // Pending decision offers inherited phase ability and survives serialize/restore
-    expect(r.pendingDecision?.target.id).toBe(SEI_INHERIT_ABILITY_TARGET);
-    expect(r.pendingDecision?.candidates).toContain('basic.luck::basic.luck.immune-to-defeat');
-    const restoredMid = restoreMatchSession(session.serializeSession(), AUTH);
-    expect(restoredMid.state.abilityRuntime!.pendingDecision?.target.id).toBe(SEI_INHERIT_ABILITY_TARGET);
-
-    const pickRes = restoredMid.dispatchPlayerAction(p1.id, {
-      type: 'choose_target',
-      decisionId: restoredMid.state.abilityRuntime!.pendingDecision!.id,
-      selectedIds: ['basic.luck::basic.luck.immune-to-defeat'],
-    });
-    expect(pickRes.ok, JSON.stringify(pickRes.rejection)).toBe(true);
-
-    const rs = restoredMid.state;
-    expect(calculateCardPower(rs, s1.instanceId).value).toBe(10);
-    const attrs = getEffectiveCardAttributes(rs, s1.instanceId);
-    expect(attrs).toEqual(expect.arrayContaining(['力量', '迅捷', '魔术', '特殊']));
-
-    // Real combat activation of the inherited basic.luck.immune-to-defeat phase_action on S1
-    advanceAbilityPhase(rs, 'combat', 2);
-    rs.round.prioritySeat = p1.seat;
-    const combatLegal = getLegalActions(rs, p1.id);
-    expect(combatLegal.some(a =>
-      a.type === 'activate_ability' && a.cardInstanceId === s1.instanceId && a.abilityId === 'basic.luck.immune-to-defeat',
-    )).toBe(true);
-    const activateInherited = restoredMid.dispatchPlayerAction(p1.id, {
-      type: 'activate_ability',
-      cardInstanceId: s1.instanceId,
-      abilityId: 'basic.luck.immune-to-defeat',
-    });
-    expect(activateInherited.ok, JSON.stringify(activateInherited.rejection)).toBe(true);
-    expect(rs.abilityRuntime!.ongoingEffects.some(o =>
-      o.sourceCardId === s1.instanceId && o.ruleModifiers.some(m => m.definition.rule === 'immune_to_defeat'),
-    )).toBe(true);
-
-    // Self win awards 1 share (+2 VP), not +4
-    const vpBefore = rs.players[0]!.vp;
-    processAbilityEvent(rs, {
-      id: 'test-sei-self-win',
-      type: 'after_controller_wins_battle',
-      playerId: p1.id,
-      battlefieldId: 'miyama_town',
-    });
-    expect(rs.players[0]!.vp).toBe(vpBefore + 2);
+  it.each([
+    {ids:['card.cardq4','card.carda3','card.cardb1'],power:10,attrs:['力量','迅捷','魔术'],pick:false},
+    {ids:['card.cardq4','card.carda3','basic.luck'],power:10,attrs:['迅捷','魔术','特殊'],pick:true},
+  ])('uses only genuine previous-round native plays (power $power, inherited phase $pick)',({ids,power,attrs,pick})=>{
+    const session=createSeiSession(20261321,'master.sieg'),s=session.state;
+    s.players[0]!.locationId='miyama_town';s.players[1]!.locationId='miyama_town';s.players[0]!.mana=12;
+    advanceAbilityPhase(s,'action',1);s.round.prioritySeat=1;s.round.startingSeat=1;initializeActionTurns(s);
+    const cards=ids.map(id=>s.cards.find(c=>c.ownerPlayerId==='p1'&&c.definitionId===id)!);
+    for(const c of cards){c.zone='hand';c.visibility={scope:'owner_only',ownerPlayerId:'p1'};}
+    expect(session.dispatchPlayerAction('p1',{type:'skip_normal_move'}).ok).toBe(true);
+    for(const c of cards)expect(session.dispatchPlayerAction('p1',{type:'stage_attack_card',cardInstanceId:c.instanceId}).ok).toBe(true);
+    const play=session.dispatchPlayerAction('p1',{type:'confirm_staged_attack'});expect(play.ok,JSON.stringify(play.rejection)).toBe(true);
+    expect(s.abilityRuntime!.attackPlayFacts!.filter(f=>f.playerId==='p1'&&!f.faceDown)).toHaveLength(3);
+    expect(validSeiBasicHistory(s)).toBe(true);
+    advanceAbilityPhase(s,'action',2);s.round.startingSeat=1;initializeActionTurns(s);
+    expect(s.abilityRuntime!.attackPlayFacts).toEqual([]);
+    const inherited=seiComputeSpringInheritance(s,'p1');expect(inherited.power).toBe(power);expect(inherited.attributes).toEqual(expect.arrayContaining(attrs));
+    const bad=structuredClone(s);const h=bad.modeState!.seiBasicHistory as {previous:{round:number;rows:unknown[]}};
+    h.previous.rows.pop();expect(validSeiBasicHistory(bad)).toBe(false);
+    const s1=s.cards.find(c=>c.ownerPlayerId==='p1'&&c.definitionId===SEI_S1)!;
+    playNativePair(session,'p1',s1.instanceId);
+    if(pick) {
+      const pending=s.abilityRuntime!.pendingDecision!;
+      expect(pending.target.id).toBe(SEI_INHERIT_ABILITY_TARGET);
+      expect(pending.candidates).toContain('basic.luck::basic.luck.immune-to-defeat');
+      const selected=session.dispatchPlayerAction('p1',{type:'choose_target',decisionId:pending.id,selectedIds:['basic.luck::basic.luck.immune-to-defeat']});
+      expect(selected.ok,JSON.stringify(selected.rejection)).toBe(true);
+    }
+    expect(calculateCardPower(s,s1.instanceId).value).toBe(power);
+    expect(getEffectiveCardAttributes(s,s1.instanceId)).toEqual(expect.arrayContaining(attrs));
+    advanceAbilityPhase(s,'combat',2);s.round.prioritySeat=1;
+    if(pick){
+      expect(getLegalActions(s,'p1').some(a=>a.type==='activate_ability'&&a.cardInstanceId===s1.instanceId&&a.abilityId==='basic.luck.immune-to-defeat')).toBe(true);
+      const activated=session.dispatchPlayerAction('p1',{type:'activate_ability',cardInstanceId:s1.instanceId,abilityId:'basic.luck.immune-to-defeat'});
+      expect(activated.ok,JSON.stringify(activated.rejection)).toBe(true);
+      expect(s.abilityRuntime!.ongoingEffects.some(e=>e.sourceCardId===s1.instanceId&&e.ruleModifiers.some(m=>m.definition.rule==='immune_to_defeat'))).toBe(true);
+    }
+    const vp=s.players.find(p=>p.id==='p1')!.vp;
+    processAbilityEvent(s,{id:'test-sei-self-win',type:'after_controller_wins_battle',playerId:'p1',battlefieldId:'miyama_town'});
+    expect(s.players.find(p=>p.id==='p1')!.vp).toBe(vp+2);
   });
 
-  it('S3 Pillow Book grants per-game Spring Trees copies to engaged opponents and caps controller Spring Trees power at 0; S2 Full Moon uses new-controller cost, unified playBatch, and <8 mana waiver', () => {
-    const session = createSeiSession(20261322);
-    const s = session.state;
-    const r = s.abilityRuntime!;
-    const p1 = s.players[0]!;
-    const p2 = s.players[1]!;
-    const p3 = s.players[2]!;
-    p1.locationId = 'miyama_town';
-    p2.locationId = 'miyama_town';
-    p3.locationId = 'miyama_town';
-    p1.mana = 12;
-
-    const s1 = s.cards.find(c => c.ownerPlayerId === p1.id && c.definitionId === SEI_S1)!;
-    const s2 = s.cards.find(c => c.ownerPlayerId === p1.id && c.definitionId === SEI_S2)!;
-    const s3 = s.cards.find(c => c.ownerPlayerId === p1.id && c.definitionId === SEI_S3)!;
-
-    // Advance to round 2 combat first, then place S1/S3 active in attack_area -> S3 caps p1's active S1 at 0 and grants copies to p2 and p3
-    advanceAbilityPhase(s, 'combat', 2);
-    s.round.prioritySeat = p1.seat;
-    s.eventPlacements = [];
-    s.currentSituationModifiers = [];
-    s1.zone = 'attack_area';
-    s1.visibility = { scope: 'public' };
-    r.cardState[s1.instanceId] = { active: true, faceDown: false, playedRound: 2, values: { 'sei-spring-power': 8 } };
-    s3.zone = 'attack_area';
-    s3.visibility = { scope: 'public' };
-    r.cardState[s3.instanceId] = { active: true, faceDown: false, playedRound: 2 };
-    expect(calculateCardPower(s, s1.instanceId).value).toBe(0);
-
-    const pbRes = session.dispatchPlayerAction(p1.id, {
-      type: 'activate_ability',
-      cardInstanceId: s3.instanceId,
-      abilityId: SEI_PILLOW_BOOK_ABILITY,
-    });
-    expect(pbRes.ok, JSON.stringify(pbRes.rejection)).toBe(true);
-    const p2Copy = s.cards.find(c => c.ownerPlayerId === p2.id && c.definitionId === SEI_S1 && c.zone === 'skill')!;
-    const p3Copy = s.cards.find(c => c.ownerPlayerId === p3.id && c.definitionId === SEI_S1 && c.zone === 'skill')!;
-    expect(p2Copy && p3Copy).toBeTruthy();
-    expect(r.abilityUsage[seiCopyPerGameKey(p2Copy.instanceId)]).toBe(1);
-
-    // Round 2: p2 played a basic 5-power Strength card
-    const p2Basic = s.cards.find(c => c.ownerPlayerId === p2.id && s.abilityRuntime!.pack.cards[c.definitionId]?.cardType === 'basic_attack' && Number(s.abilityRuntime!.pack.cards[c.definitionId]?.cardFace.basePower) >= 3)!;
-    const p2BasicPower = Number(s.abilityRuntime!.pack.cards[p2Basic.definitionId]!.cardFace.basePower);
-    r.attackPlayFacts = [
-      { instanceId: p2Basic.instanceId, definitionId: p2Basic.definitionId, playerId: p2.id, round: 2, faceDown: false },
-    ];
-
-    // Round 3: Install a +2 play-cost tax ONLY on p2 (original owner), and give p1 only 3 mana (< 8 mana gate!)
-    // If Full Moon wrongly priced under original owner p2, p2Copy would cost 4 mana (> p1's 3 mana) and be unplayable!
-    // Priced under new controller p1, p2Copy costs 2 mana (<= 3 mana) and succeeds via unified playBatch!
-    advanceAbilityPhase(s, 'action', 3);
-    s.round.prioritySeat = p1.seat;
-    s.round.startingSeat = p1.seat;
-    s.eventPlacements = [];
-    s.currentSituationModifiers = [];
-    p1.mana = 3;
-    s3.zone = 'skill';
-    r.cardState[s3.instanceId] = { active: false, faceDown: false, playedRound: 2 };
-    s2.zone = 'attack_area';
-    s2.visibility = { scope: 'public' };
-    r.cardState[s2.instanceId] = { active: true, faceDown: false, playedRound: 3 };
-    r.ongoingEffects.push({
-      id: 'test-p2-cost-tax',
-      sourceCardId: s2.instanceId,
-      abilityId: 'test.cost.tax',
-      controllerId: p2.id,
-      starts: 'immediate',
-      duration: 'this_round',
-      startRound: 3,
-      expiresAtRound: 4,
-      cleanup: 'expire_after_duration',
-      sourceMustRemainActive: false,
-      ruleModifiers: [{
-        sourceCardId: s2.instanceId,
-        controllerId: p2.id,
-        definition: {
-          id: 'p2_cost_tax',
-          operation: 'add',
-          rule: 'card.manaCost',
-          scope: { subject: 'controller' },
-          value: 2,
-        },
-      }],
-      publicZones: [],
-    });
-
-    const fmRes = session.dispatchPlayerAction(p1.id, {
-      type: 'activate_ability',
-      cardInstanceId: s2.instanceId,
-      abilityId: SEI_FULL_MOON_ABILITY,
-    });
-    expect(fmRes.ok, JSON.stringify(fmRes.rejection)).toBe(true);
-    expect(r.pendingDecision?.target.id).toBe(SEI_FULL_MOON_TARGET);
-
-    // Check projected pendingPlayBudget uses new controller p1's cost (2), not p2's taxed cost (4), and caps max at 1 (3 mana < 4)
-    const view = projectAbilityState(s, p1.id);
+  it('S3 cap stays 0 with a later modifier; real S2 uses the new controller quote and printed <8 gate exception',()=>{
+    const session=createSeiSession(20261322,'master.shinji','master.iliya'),s=session.state;
+    const {copies,priorPower}=generateRealPillowBookCopies(session);
+    const own=s.cards.find(c=>c.ownerPlayerId==='p1'&&c.definitionId===SEI_S1)!;
+    // Bounded power-only active S1 input: the real S3 is active from an actual play above.
+    own.zone='attack_area';s.abilityRuntime!.cardState[own.instanceId]={active:true,faceDown:false,playedRound:1,values:{'sei-spring-power':6}};
+    s.abilityRuntime!.ongoingEffects.push({id:'sei-test-buff',sourceCardId:own.instanceId,abilityId:'test',controllerId:'p1',startRound:1,expiresAtRound:2,publicZones:[],
+      ruleModifiers:[{id:'sei-test-add',sourceCardId:own.instanceId,controllerId:'p1',definition:{id:'sei-test-add',rule:'attack.currentPower',operation:'add',value:5,scope:{object:'source_card'}}}]});
+    expect(calculateCardPower(s,own.instanceId).value).toBe(0);
+    s.abilityRuntime!.ongoingEffects=s.abilityRuntime!.ongoingEffects.filter(e=>e.id!=='sei-test-buff');own.zone='skill';s.abilityRuntime!.cardState[own.instanceId]={active:false,faceDown:false,playedRound:0};
+    advanceAbilityPhase(s,'action',2);s.round.startingSeat=1;initializeActionTurns(s);
+    const s2=s.cards.find(c=>c.ownerPlayerId==='p1'&&c.definitionId===SEI_S2)!;
+    playNativePair(session,'p1',s2.instanceId);
+    s.players[0]!.mana=3;
+    expect(cardManaCost(s,copies[0]!)).toBe(1); // true original owner's Iliya discount
+    const offered=session.dispatchPlayerAction('p1',{type:'activate_ability',cardInstanceId:s2.instanceId,abilityId:SEI_FULL_MOON_ABILITY});
+    expect(offered.ok,JSON.stringify(offered.rejection)).toBe(true);
+    const pending=s.abilityRuntime!.pendingDecision!;
+    expect(pending.target.id).toBe(SEI_FULL_MOON_TARGET);
+    const view=projectAbilityState(s,'p1'),legal=getLegalActions(s,'p1').find(a=>a.type==='choose_target');
     expect(view.pendingDecision?.playBudget?.mana).toBe(3);
-    expect(view.pendingDecision?.playBudget?.costs[p2Copy.instanceId]).toBe(2);
-    expect(view.pendingDecision?.playBudget?.costs[p3Copy.instanceId]).toBe(2);
-
-    // Trying to select BOTH copies (total 4 > 3 mana) must be rejected without charging mana
-    const overBudget = session.dispatchPlayerAction(p1.id, {
-      type: 'choose_target',
-      decisionId: r.pendingDecision!.id,
-      selectedIds: [p2Copy.instanceId, p3Copy.instanceId],
-    });
-    expect(overBudget.ok).toBe(false);
-    expect(p1.mana).toBe(3);
-
-    // Selecting 1 copy succeeds through unified playBatch, costs 2 mana (3 -> 1), inherits p2's basic power + S2 +3 aura (<=1 attr)
-    const chooseOne = session.dispatchPlayerAction(p1.id, {
-      type: 'choose_target',
-      decisionId: r.pendingDecision!.id,
-      selectedIds: [p2Copy.instanceId],
-    });
-    expect(chooseOne.ok, JSON.stringify(chooseOne.rejection)).toBe(true);
-    expect(p1.mana).toBe(1);
-    expect(p2Copy.zone).toBe('attack_area');
-    expect(p2Copy.controllerPlayerId).toBe(p1.id);
-    expect(r.cardState[p2Copy.instanceId]?.removeAtRoundEnd).toBe(true);
-    expect(calculateCardPower(s, p2Copy.instanceId).value).toBe(p2BasicPower + 3);
+    expect(view.pendingDecision?.playBudget?.costs[copies[0]!]).toBe(2);
+    expect(view.pendingDecision?.playBudget?.costs[copies[1]!]).toBe(2);
+    expect(view.pendingDecision?.max).toBe(1);expect(legal?.max).toBe(1);
+    const over=session.dispatchPlayerAction('p1',{type:'choose_target',decisionId:pending.id,selectedIds:copies});
+    expect(over.ok).toBe(false);expect(s.players[0]!.mana).toBe(3);
+    const choose=session.dispatchPlayerAction('p1',{type:'choose_target',decisionId:pending.id,selectedIds:[copies[0]!]});
+    expect(choose.ok,JSON.stringify(choose.rejection)).toBe(true);
+    expect(s.players[0]!.mana).toBe(1);expect(s.cards.find(c=>c.instanceId===copies[0])).toMatchObject({zone:'attack_area',controllerPlayerId:'p1'});
+    expect(s.abilityRuntime!.cardState[copies[0]!]!.removeAtRoundEnd).toBe(true);
+    expect(calculateCardPower(s,copies[0]!).value).toBe(priorPower+3);
   });
 
   it('S1 opponent win grants +2 VP to winner and caps Sei Shonagon at 3 VP per round across multiple wins', () => {
-    const session = createSeiSession(20261323);
-    const s = session.state;
-    const r = s.abilityRuntime!;
-    const p1 = s.players[0]!;
-    const p2 = s.players[1]!;
-    const p3 = s.players[2]!;
-    const s3 = s.cards.find(c => c.ownerPlayerId === p1.id && c.definitionId === SEI_S3)!;
+    const session=createSeiSession(20261323),s=session.state;
+    const {copies}=generateRealPillowBookCopies(session);
+    advanceAbilityPhase(s,'action',2);s.round.startingSeat=1;initializeActionTurns(s);
+    s.players.find(p=>p.id==='p3')!.locationId='shinto';
+    playNativePair(session,'p2',copies[0]!);
+    playNativePair(session,'p3',copies[1]!);
+    advanceAbilityPhase(s,'combat',2);
+    const vp=(id:string)=>s.players.find(p=>p.id===id)!.vp;
+    const p1Start=vp('p1'),p2Start=vp('p2'),p3Start=vp('p3');
+    processAbilityEvent(s,{id:'opp-win-1',type:'after_controller_wins_battle',playerId:'p2',battlefieldId:'miyama_town'});
+    expect(vp('p2')).toBe(p2Start+2);
+    expect(vp('p1')).toBe(p1Start+2);
+    processAbilityEvent(s,{id:'opp-win-2',type:'after_controller_wins_battle',playerId:'p3',battlefieldId:'shinto'});
+    expect(vp('p3')).toBe(p3Start+2);
+    expect(vp('p1')).toBe(p1Start+3);
+  });
 
-    advanceAbilityPhase(s, 'combat', 2);
-    p1.locationId = 'miyama_town';
-    p2.locationId = 'miyama_town';
-    p3.locationId = 'shinto';
-    // Create authentic Pillow Book copies for p2 and p3
-    const p2CopyId = `${p2.id}-${SEI_S1}-copy-test1`;
-    const p3CopyId = `${p3.id}-${SEI_S1}-copy-test2`;
-    for (const [id, ownerId] of [[p2CopyId, p2.id], [p3CopyId, p3.id]] as const) {
-      s.cards.push({
-        instanceId: id,
-        definitionId: SEI_S1,
-        ownerPlayerId: ownerId,
-        controllerPlayerId: ownerId,
-        zone: 'attack_area',
-        visibility: { scope: 'public' },
-        generatedBy: s3.instanceId,
-      });
-      r.cardState[id] = { active: true, faceDown: false, playedRound: 2 };
-      r.abilityUsage[seiCopyPerGameKey(id)] = 1;
-    }
-
-    const p1Start = p1.vp;
-    const p2Start = p2.vp;
-    const p3Start = p3.vp;
-    processAbilityEvent(s, { id: 'opp-win-1', type: 'after_controller_wins_battle', playerId: p2.id, battlefieldId: 'miyama_town' });
-    expect(p2.vp).toBe(p2Start + 2);
-    expect(p1.vp).toBe(p1Start + 2);
-
-    processAbilityEvent(s, { id: 'opp-win-2', type: 'after_controller_wins_battle', playerId: p3.id, battlefieldId: 'shinto' });
-    expect(p3.vp).toBe(p3Start + 2);
-    expect(p1.vp).toBe(p1Start + 3); // capped at 3/round!
+  it('requires a real S3 creation receipt and refuses an unregistered generated S1 even with a per-game key',()=>{
+    const room=createSeiSession(20261324),s=room.state;
+    const {sourceId,copies}=generateRealPillowBookCopies(room);
+    const bad=structuredClone(s),r=bad.abilityRuntime!;
+    const valid=bad.cards.find(c=>c.instanceId===copies[0])!;
+    const id=valid.instanceId+'-unregistered';
+    bad.cards.push({...valid,instanceId:id,zone:'attack_area'});
+    r.cardState[id]={active:true,faceDown:false,playedRound:1};
+    r.abilityUsage[seiCopyPerGameKey(id)]=1;
+    expect(isNativeSeiS1Source(bad,id,'p2',SEI_SPRING_WIN_ABILITY)).toBe(false);
+    const receipt=s.abilityRuntime!.events.find(e=>e.type==='sei_pillow_book_copy_created'&&e.cardInstanceId===copies[0]);
+    expect(receipt).toMatchObject({sourceCardId:sourceId,controllerId:'p1',playerId:'p2',roundNumber:1});
+    expect(validSeiPillowHistory(s)).toBe(true);
+    const legit=restoreMatchSession(room.serializeSession(),AUTH);
+    expect(legit.state.cards.find(c=>c.instanceId===copies[0])?.zone).toBe('skill');
+    const missing=restoreMatchSession(room.serializeSession(),AUTH);
+    missing.state.abilityRuntime!.events=missing.state.abilityRuntime!.events.filter(e=>e.cardInstanceId!==copies[0]||e.type!=='sei_pillow_book_copy_created');
+    expect(()=>restoreMatchSession(missing.serializeSession(),AUTH)).toThrow();
   });
 });

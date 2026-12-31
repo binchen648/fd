@@ -37,6 +37,12 @@ export function isActiveCardSource(state: GameState, cardInstanceId: string): bo
   return !!source && (source.zone === 'field' || source.zone === 'attack_area') && sourceState?.active === true && sourceState.faceDown !== true;
 }
 
+/** Exact physical face-state fact, including signed records outside active play.
+ * Not an active-source predicate and never a grant to inspect a private face.
+ * Missing runtime state cannot satisfy either explicit orientation. */
+export function physicalCardFaceStateMatches(state: GameState, cardInstanceId: string, expectedFaceDown: boolean): boolean {
+  return state.abilityRuntime?.cardState[cardInstanceId]?.faceDown === expectedFaceDown;
+}
 type MasterSkillSourceDefinition = {
   cardType?: string;
   ownerId?: string;

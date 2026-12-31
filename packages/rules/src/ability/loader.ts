@@ -1,3 +1,6 @@
+import { BABYLON_PAYMENT } from './pre-stage-payment-contract';
+import { MEAL_EFFECTS } from "./shirou-meal-contract";
+import {ASC_SOURCE,ASC_MARKER_EFFECT,isShishigouAscensionMarker,isShishigouReferenceAbility,COLD_SOURCE,COLD_EFFECT,COLD_REVEAL_EFFECT,isColdStorageAbility} from './shishigou-cold-storage';
 import { KIREI_EXECUTOR_CONDITION, KIREI_SUPERVISOR_CONDITION, KIREI_RECON_EFFECT, KIREI_SUPERVISOR, KIREI_ASCENSION, KIREI_BASIC_MARKER, KIREI_ASCENSION_SUPERVISOR, KIREI_ASCENSION_EXECUTOR, KIREI_ASCENSION_DEFEAT_EFFECT, KIREI_INTEL, KIREI_IDENTITY, KIREI_IDENTITY_ABILITY, isKireiIdentityAbility, isKireiIntelAbility, isKireiExecutorImmunity, isKireiSupervisorDefeat, isKireiBasicPower, isKireiRoleAction, isKireiRoleCondition } from './kirei-role';
 import {
   ASHWATTHAMA_ANGER_EFFECT,
@@ -445,7 +448,7 @@ export function isAtalantaBoarResidual(a: AuthoringAbility | RuleNode, cardId:st
     modShape(mana,true) && mana?.id==='other-attacks-cost-by-printed-power' && mana.operation==='add' &&
     mana.rule==='card.manaCost' && exact(mana.value,['formulaRef']) && node(mana.value).formulaRef==='cardFace.basePower' && scopeMatches(mana.scope,false);
 }
-export const GIL_BABYLON_CHOICE = 'gil-babylon-play';
+export const GIL_BABYLON_CHOICE = BABYLON_PAYMENT.id;
 export const GIL_BABYLON_CARD = 'servant.gil.skill.sc-gil-2';
 export const GIL_BABYLON_ATTRIBUTES = ['力量', '敏捷', '魔术'] as const;
 export function isGilBabylonChoiceCost(cardId: string, face: RuleNode): boolean {
@@ -1105,9 +1108,10 @@ OPPONENT_CARD_ZONE_PROTECTION,
   'choice',
   'create_status', 'has_player_status', 'apply_player_status', 'controller_won_terminal_battle', 'terrain_multiplier', 'controller_seat_in_first_half', EMIYA_UBW_BUILD_EFFECT,
   ARJUNA_BLESSED_HERO_EFFECT, ARJUNA_PROPHECY_EFFECT, ARJUNA_JUDGMENT_EFFECT,
+  ...MEAL_EFFECTS,
   ASHWATTHAMA_CURSE_EFFECT, ASHWATTHAMA_ANGER_EFFECT, ASHWATTHAMA_TIME_EFFECT, ASHWATTHAMA_DUST_EFFECT,
   'controller_at_battlefield', 'controller_engaged_in_battle', 'engaged_opponent_has_higher_victory_points', ARM_BATTLE_CO_VICTORY, EVENT_CHALLENGE, CONTROLLER_CHALLENGED_EVENT_HERE, CAPTURE_NEXT_ACTION_SKILL, 'increase_this_card_mana_cost', SABER_ARM_WIN, SABER_DECLARE_WIN, ROBIN_BOW_EFFECT, ARTHUR_GROWTH, NERO_ORDER, ENKIDU_CHAINS_EFFECT, BOUDICA_OATH_ARM,  MORDRED_HELM_EFFECT, MORDRED_REFUND_EFFECT, SHUTEN_DECK_EFFECT, SHUTEN_DELIRIUM, SHUTEN_PLACE, SHUTEN_RETURN, SHUTEN_PAYOUT, 'settle_cu_participant_vp', 'schedule_deployment_on_battle_win', 'replace_location_event_from_deck',
-  KIREI_EXECUTOR_CONDITION, KIREI_SUPERVISOR_CONDITION, KIREI_RECON_EFFECT, KIREI_BASIC_MARKER, KIREI_ASCENSION_SUPERVISOR, KIREI_ASCENSION_EXECUTOR, KIREI_ASCENSION_DEFEAT_EFFECT,
+  KIREI_EXECUTOR_CONDITION, KIREI_SUPERVISOR_CONDITION, KIREI_RECON_EFFECT, KIREI_BASIC_MARKER, KIREI_ASCENSION_SUPERVISOR, KIREI_ASCENSION_EXECUTOR, KIREI_ASCENSION_DEFEAT_EFFECT, COLD_EFFECT, COLD_REVEAL_EFFECT, ASC_MARKER_EFFECT, 'shishigou_spell_reference',
   'controller_servant_revealed', 'choice_is', 'hide_servant_true_name', 'close_source_card',
   'controller_at_battlefield_with_exactly_one_opponent',
   CHLOE_UBW_EFFECT, CHLOE_PROJECTION_EFFECT, CHLOE_PASSIVE_PLAY_EFFECT, CHLOE_CRANE_WING_EFFECT,
@@ -2586,6 +2590,9 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
           !isKireiSupervisorDefeat(nodes(raw.abilities).find(a=>a.id===abilityId))))issue(path,'Supervisor true-name defeat requires the exact native ascension declaration',abilityId);
       if(n.type===KIREI_BASIC_MARKER && (cardId!==KIREI_ASCENSION||path!=='effects[0]'||raw.initialPlacement!=='outside_game'||
           !isKireiBasicPower(nodes(raw.abilities).find(a=>a.id===abilityId)))) issue(path,'Executor basic power requires the exact native ascension declaration',abilityId);
+      if(n.type==='shishigou_spell_reference'&&(!['master.shishigou.skill.s2','master.shishigou.skill.s3'].includes(cardId)||path!=='effects[0]'||node(raw.owner).id!=='master.shishigou'||!isInnateMasterAbilityAuthoringCard(raw as unknown as AuthoringCard)||!isShishigouReferenceAbility(nodes(raw.abilities).find(a=>a.id===abilityId),cardId)))issue(path,'Necromancy reference requires its native card',abilityId);
+      if(n.type===ASC_MARKER_EFFECT&&(cardId!==ASC_SOURCE||path!=='effects[0]'||node(raw.owner).id!=='master.shishigou'||raw.initialPlacement!=='outside_game'||!isShishigouAscensionMarker(nodes(raw.abilities).find(a=>a.id===abilityId),cardId)))issue(path,'Necromancy requires its exact native ascension marker',abilityId);
+      if((n.type===COLD_EFFECT||n.type===COLD_REVEAL_EFFECT) && (cardId!==COLD_SOURCE||path!=='effects[0]'||node(raw.owner).id!=='master.shishigou'||!isInnateMasterAbilityAuthoringCard(raw as unknown as AuthoringCard)||!isColdStorageAbility(nodes(raw.abilities).find(a=>a.id===abilityId),cardId)))issue(path,'Cold storage requires its exact native clause',abilityId);
       if(n.type===KIREI_RECON_EFFECT && (cardId!==KIREI_SUPERVISOR||abilityId!=='kirei.supervisor-recon'||path!=='effects[0]'||Object.keys(n).length!==1)) issue(path,'Supervisor recon requires its exact native effect',abilityId);
       if ((n.type===KIREI_EXECUTOR_CONDITION||n.type===KIREI_SUPERVISOR_CONDITION) && (path!=='conditions[0]'||!isKireiRoleCondition(n,cardId,abilityId)||!isKireiRoleAction(nodes(raw.abilities).find(a=>a.id===abilityId),cardId))) issue(path,'Kirei role requires exact native role-card declaration',abilityId);
       if (n.type === 'source_definition_basic_attack_power_bonus') {

@@ -5871,6 +5871,16 @@
   },
   {
     "file": "core/card-source-state.ts",
+    "function": "physicalCardFaceStateMatches",
+    "normalizedExpression": "state . abilityRuntime ?. cardState [ cardInstanceId ] ?. faceDown === expectedFaceDown",
+    "category": "face-state",
+    "count": 1,
+    "baselineLine": 44,
+    "status": "verified_allow",
+    "reason": "物理牌面事实的共享精确读口：当前暗置与已移出实体签档两种生命周期的方向一致性校验；缺失状态不匹配任何明确方向，非来源激活或观众检视授权。"
+  },
+  {
+    "file": "core/card-source-state.ts",
     "function": "isActiveAbilitySource",
     "normalizedExpression": "state . abilityRuntime ?. cardState [ cardInstanceId ] ?. faceDown === true",
     "category": "face-state",

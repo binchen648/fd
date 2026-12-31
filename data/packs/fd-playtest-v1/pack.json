@@ -176,7 +176,9 @@
     "data/authoring/masters/master.roche.json",
     "data/authoring/masters/master.jinako.json",
     "data/authoring/masters/master.kirei.playtest.json",
-    "data/authoring/masters/master.artoira.playtest.json"
+    "data/authoring/masters/master.artoira.playtest.json",
+    "data/authoring/masters/master.shirou-meal.playtest.json",
+    "data/authoring/masters/master.shishigou.playtest.json"
   ],
   "authoringMasterSupportFiles": [],
   "eventSetFiles": [

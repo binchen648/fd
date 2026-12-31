@@ -1,3 +1,5 @@
+import {MEAL_MASTER,MEAL_PROCUREMENT,MEAL_MENU,isMealAbility} from '../ability/shirou-meal-contract';
+import {COLD_MASTER,COLD_SOURCE,COLD_REVEAL,COLD_STORE,isColdStorageAbility} from '../ability/shishigou-cold-storage';
 import {ARJUNA,ARJUNA_S1,ARJUNA_S2,ARJUNA_S3,ARJUNA_BLESSED_HERO_ABILITY,ARJUNA_BLESSED_HERO_EFFECT,ARJUNA_BLESSED_HERO_TARGET,ARJUNA_PROPHECY_ABILITY,ARJUNA_PROPHECY_EFFECT,ARJUNA_JUDGMENT_ABILITY,ARJUNA_JUDGMENT_EFFECT} from '../ability/arjuna-abilities';
 import {ARASH,ARASH_DEVOTION,ARASH_CLAIRVOYANCE,ARASH_DEVOTION_ABILITY,ARASH_DEVOTION_EFFECT,ARASH_CLAIRVOYANCE_COMBAT_ABILITY,ARASH_CLAIRVOYANCE_EFFECT} from '../ability/arash-stella';
 import {SEI,SEI_S1,SEI_S2,SEI_S3,SEI_SPRING_WIN_ABILITY,SEI_SPRING_WIN_EFFECT,SEI_FULL_MOON_ABILITY,SEI_FULL_MOON_EFFECT,SEI_PILLOW_BOOK_ABILITY,SEI_PILLOW_BOOK_EFFECT} from '../ability/sei-shonagon-abilities';
@@ -144,6 +146,10 @@ export function buildTacticalProfile(character:ExecutableCharacterDefinition,
       }
       if (character.kind==='master') {
         if (id.startsWith('command-spell.')) continue;
+        if(character.id===MEAL_MASTER&&(card as ExecutableCardDefinition).ownerId===MEAL_MASTER&&isMealAbility(ability,key)){
+          if(id===MEAL_PROCUREMENT){mark('terrain',id);mark('provision',id);}
+          if(id===MEAL_MENU){mark('mana',id);mark('power',id);mark('protection',id);}
+        }
         // Native two-faces mechanics describe possible actions, not the live role,
         // current legality, or any private information granted to the player.
         if (key===KIREI_SUPERVISOR||key===KIREI_EXECUTOR) {
@@ -160,6 +166,10 @@ export function buildTacticalProfile(character:ExecutableCharacterDefinition,
           continue;
         }
 
+        if(character.id===COLD_MASTER&&key===COLD_SOURCE&&(card as ExecutableCardDefinition).ownerId===COLD_MASTER&&isColdStorageAbility(ability,key)){
+          if(id===COLD_REVEAL){mark('mobility',id);mark('terrain',id);mark('extraAttack',id);mark('power',id);}
+          else if(id===COLD_STORE)mark('control',id);
+        }
         if (key===ARTOIRA_REVISED_SOURCE && isArtoiraRevisedPassive(ability)) mark('power',id);
         for (const m of ability.ruleModifiers) {
           const scope=m.scope as RuleNode|undefined;
