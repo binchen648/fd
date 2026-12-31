@@ -118,7 +118,8 @@
     "servant.gareth": "/assets/fd/real/production-servants/servant.gareth.png",
     "servant.parvati": "/assets/fd/real/production-servants/servant.parvati.png",
     "servant.lionking": "/assets/fd/real/production-servants/servant.lionking.png",
-    "servant.chloe": "/assets/fd/real/production-servants/servant.chloe.png"
+    "servant.chloe": "/assets/fd/real/production-servants/servant.chloe.png",
+    "servant.arash": "/assets/fd/real/production-servants/servant.arash.png"
   },
   "cards": {
     "servant.herc": "/assets/fd/real/production-servants/servant.herc.png",
@@ -668,6 +669,11 @@
     "servant.chloe": "/assets/fd/real/production-servants/servant.chloe.png",
     "servant.chloe.skill.sc-chloe-1": "/assets/fd/real/production-servants/servant.chloe.skill.sc-chloe-1.png",
     "servant.chloe.skill.sc-chloe-2": "/assets/fd/real/production-servants/servant.chloe.skill.sc-chloe-2.png",
-    "servant.chloe.skill.sc-chloe-3": "/assets/fd/real/production-servants/servant.chloe.skill.sc-chloe-3.png"
+    "servant.chloe.skill.sc-chloe-3": "/assets/fd/real/production-servants/servant.chloe.skill.sc-chloe-3.png",
+    "servant.arash.overview": "/assets/fd/real/production-servants/servant.arash.png",
+    "servant.arash": "/assets/fd/real/production-servants/servant.arash.png",
+    "servant.arash.skill.sc-arash-1": "/assets/fd/real/production-servants/servant.arash.skill.sc-arash-1.png",
+    "servant.arash.skill.sc-arash-2": "/assets/fd/real/production-servants/servant.arash.skill.sc-arash-2.png",
+    "servant.arash.skill.sc-arash-3": "/assets/fd/real/production-servants/servant.arash.skill.sc-arash-3.png"
   }
 }

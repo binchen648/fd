@@ -33,7 +33,7 @@ function enter(donorMana=1,nearMatch=false) {
   library.rules.archives.push(archive);
   const pack=compileExecutableCardPack(library);
   expect(isCarmillaDeploymentSource(pack.cards[CARMILLA_DEPLOYMENT_SOURCE])).toBe(!nearMatch);
-  const room=createMatchRoom({roomId:'real-carmilla-deploy',hostClientId:'host',seed:42,restorePackKind:'trusted_authoring_fixture'});
+  const room=createMatchRoom({roomId:'real-carmilla-deploy',hostClientId:'host',seed:42,restorePackKind:'trusted_authoring_fixture',preserveRosterOrder:true,randomizeInitialSeats:false,startingMasterIds:['master.celenike','master.ciel','master.bazett','master.dan','master.akiha','master.kirei','master.ryuunosuke'],startingServantIds:['servant.barghest','servant.melusine','servant.okita','servant.kagetora','servant.jaguarman','servant.corday','servant.tesla']});
   for(const name of ['p1','p2','p3','watch'])room.joinRoom({clientId:name,displayName:name,role:name==='watch'?'spectator':'player'});
   for(let i=1;i<=3;i++)room.selectSeat('p'+i,i);
   room.startMatch('host');

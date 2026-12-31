@@ -3,6 +3,7 @@ import type { GameState } from '../schema/game';
 import type { AuthoringAbility, AuthoringCard, EffectContext, SafeEvent } from './types';
 import type { CardInstance } from '../schema/card';
 import { isRedSkillCard } from './skill-copy-stance';
+import { isArashStellaDefinition } from './arash-stella';
 import { isRulerSealBindingSemantic } from './ruler-seal';
 import { hasHistoricalSakuraOwnershipTransfer } from './sakura-master';
 
@@ -78,7 +79,7 @@ function source(s:GameState,ctx:EffectContext,a:AuthoringAbility){
 function seals(p:GameState['players'][number]) {return Number((p as {commandSpells?:number}).commandSpells??3);}
 /** Shared printed red-back classification, with explicit whole-card copy prohibition. */
 function redCopyDefinition(def:AuthoringCard|undefined):def is AuthoringCard {
-  return isRedSkillCard(def)&&def.mode==='automatic'&&def.abilities.every(a=>a.execution.mode==='automatic'&&!isRulerSealBindingSemantic(a));
+  return isRedSkillCard(def)&&!isArashStellaDefinition(def.id)&&def.mode==='automatic'&&def.abilities.every(a=>a.execution.mode==='automatic'&&!isRulerSealBindingSemantic(a));
 }
 /** Historical identity only: live membership, face and zone are checked when selecting,
  * never again when restoring an already committed copy. Native skill supply uses the

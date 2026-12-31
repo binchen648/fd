@@ -3,7 +3,7 @@
   "packId": "fd-playtest-v1",
   "summary": {
     "masters": 46,
-    "servants": 118,
+    "servants": 119,
     "events": 80,
     "blockingIssues": 0
   },
@@ -6079,6 +6079,71 @@
       "capabilityStatus": "HOST_ADJUDICATED",
       "htmPath": "chm-extract/安格拉·曼纽.htm",
       "imagePath": "chm-extract/图包/ScreenShot_2025-11-02_120558_886.png",
+      "imageIndex": 3,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
+      "entityId": "servant.arash",
+      "displayName": "阿拉什",
+      "entityKind": "servant",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/阿拉什.htm",
+      "imagePath": "chm-extract/图包/ScreenShot_2025-11-01_155225_540.png",
+      "imageIndex": 0,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
+      "entityId": "servant.arash.overview",
+      "displayName": "阿拉什",
+      "entityKind": "servant_overview",
+      "capabilityStatus": "FULL",
+      "htmPath": "chm-extract/阿拉什.htm",
+      "imagePath": "chm-extract/图包/ScreenShot_2025-11-01_155225_540.png",
+      "imageIndex": 0,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
+      "entityId": "servant.arash.skill.sc-arash-1",
+      "displayName": "神圣的献身",
+      "entityKind": "servant_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/阿拉什.htm",
+      "imagePath": "chm-extract/图包/ScreenShot_2025-11-01_155243_900.png",
+      "imageIndex": 1,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
+      "entityId": "servant.arash.skill.sc-arash-2",
+      "displayName": "千里眼",
+      "entityKind": "servant_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/阿拉什.htm",
+      "imagePath": "chm-extract/图包/ScreenShot_2025-11-01_155236_635.png",
+      "imageIndex": 2,
+      "reviewedAgainstImage": true,
+      "issueCodes": [
+        "SOURCE_ASSET_UNVERIFIED"
+      ]
+    },
+    {
+      "entityId": "servant.arash.skill.sc-arash-3",
+      "displayName": "流星一条",
+      "entityKind": "servant_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/阿拉什.htm",
+      "imagePath": "chm-extract/图包/ScreenShot_2025-11-01_155230_236.png",
       "imageIndex": 3,
       "reviewedAgainstImage": true,
       "issueCodes": [
@@ -15814,6 +15879,41 @@
       "code": "SOURCE_ASSET_UNVERIFIED",
       "message": "servant.angra.skill.sc-angra-3 source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-11-02_120558_886.png",
       "entityId": "servant.angra.skill.sc-angra-3",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "servant.arash source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-11-01_155225_540.png",
+      "entityId": "servant.arash",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "servant.arash.overview source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-11-01_155225_540.png",
+      "entityId": "servant.arash.overview",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "servant.arash.skill.sc-arash-1 source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-11-01_155243_900.png",
+      "entityId": "servant.arash.skill.sc-arash-1",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "servant.arash.skill.sc-arash-2 source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-11-01_155236_635.png",
+      "entityId": "servant.arash.skill.sc-arash-2",
+      "field": "source.imagePath",
+      "blocking": false
+    },
+    {
+      "code": "SOURCE_ASSET_UNVERIFIED",
+      "message": "servant.arash.skill.sc-arash-3 source image was not verified in this checkout: chm-extract/图包/ScreenShot_2025-11-01_155230_236.png",
+      "entityId": "servant.arash.skill.sc-arash-3",
       "field": "source.imagePath",
       "blocking": false
     },
