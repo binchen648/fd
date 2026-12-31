@@ -51,9 +51,13 @@ it('real native repeated Rhongomyniad wins total exactly 12 without victory, the
  let r=create(),total=settleWin(r);expect(total).toBeGreaterThan(0);expect(total).toBeLessThan(12);
  for(let i=0;i<6&&total<12;i++){next(r,12-total);total=settleWin(r);expect(total).toBeLessThanOrEqual(12);expect(r.projectToClientState('p1').outcome).toBeUndefined();}
  expect(total).toBe(12);
+ for(const view of [r.getPlayerView('p1'),r.getPlayerView('p2'),r.getPlayerView(undefined)]) expect(view.players.find(p=>p.id==='p1')?.tokens?.find(t=>t.id==='lionking_removed_event_vp')?.stacks).toBe(12);
  r=restoreMatchSession(r.serializeSession(),auth);expect(r.projectToClientState('p1').outcome).toBeUndefined();
  next(r,4,false);total=settleWin(r);expect(total).toBeGreaterThan(12);
  expect(r.projectToClientState('p1').outcome).toMatchObject({kind:'winner',winnerPlayerId:'p1',reason:'lionking_rhongomyniad'});
+ expect(r.projectToClientState('p1').stopReason).toBe('match_complete');
+ for(const view of [r.getPlayerView('p1'),r.getPlayerView('p2'),r.getPlayerView(undefined)]) expect(view.players.find(p=>p.id==='p1')?.tokens?.find(t=>t.id==='lionking_removed_event_vp')?.stacks).toBe(total);
  const events=r.state.abilityRuntime!.events.length;r.advanceToNextDecision();expect(r.state.abilityRuntime!.events).toHaveLength(events);
  const restored=restoreMatchSession(r.serializeSession(),auth);expect(restored.projectToClientState('p1').outcome).toMatchObject({reason:'lionking_rhongomyniad',winnerPlayerId:'p1'});
+ const terminal=restored.state.modeState!.lionkingRhongomyniadVictory as {resultId:string};terminal.resultId='battle-phase:1:battle:miyama_town:999:result';expect(()=>restoreMatchSession(restored.serializeSession(),auth)).toThrow();
 });

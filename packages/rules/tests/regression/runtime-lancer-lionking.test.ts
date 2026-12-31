@@ -8,7 +8,10 @@ import {
 } from '../../src/index';
 import { getEffectiveCardAttributes } from '../../src/ability/card-instance-state';
 import { commitVictoryPoints } from '../../src/core/victory-point-transaction';
-import { finishOpening, referenceSevenMasters } from '../acceptance/seven-roster-test-helpers';
+import { initializeActionTurns,advanceAbilityPhase } from '../../src/ability/interpreter';
+import {getEventPrintedReward} from '../../src/ability/event-printed-reward';
+import {protectedOpposingBattlefieldEvent} from '../../src/ability/opponent-card-zone-protection';
+import { finishOpening, referenceSevenMasters, createPostOpeningSession, humans, dispatch,playPair } from '../acceptance/seven-roster-test-helpers';
 
 function createLionKingSession(seed = 20261229) {
   const session = createMatchSession({
@@ -92,11 +95,15 @@ describe('Lancer Batch 2: Lion King (伦戈米尼亚德)', () => {
     playerOf(session, p1Id).mana = 5;
     playerOf(session, p1Id).vp = 2;
 
-    // Place a Luck card active in attack_area -> has all 5 attributes & cannot have power reduced
+    // A real settled Luck attack obtains all five attributes only during the combat phase.
     const luckCard = session.state.cards.find(c => c.controllerPlayerId === p1Id && c.definitionId === 'basic.luck')!;
-    luckCard.zone = 'attack_area';
-    luckCard.visibility = { scope: 'public' };
-    session.state.abilityRuntime!.cardState[luckCard.instanceId] = { active: true, faceDown: false, playedRound: 1, playedAtSequence: 1 };
+    if(luckCard.zone!=='hand'){
+      const prior=session.state.cards.find(c=>c.ownerPlayerId===p1Id&&c.zone==='hand')!;
+      expect(luckCard.zone).toBe('deck');prior.zone='deck';luckCard.zone='hand';luckCard.visibility={scope:'owner_only',ownerPlayerId:p1Id};
+    }
+    session.state.round.activePhase='action';session.state.round.prioritySeat=playerOf(session,p1Id).seat;
+    initializeActionTurns(session.state);dispatch(session,p1Id,{type:'skip_normal_move'});playPair(session,p1Id,luckCard.instanceId);
+    session.state.round.activePhase='battle';
 
     const attrs = getEffectiveCardAttributes(session.state, luckCard.instanceId);
     expect(attrs).toEqual(expect.arrayContaining(['力量', '迅捷', '魔术', '特殊', '宝具']));
@@ -160,6 +167,7 @@ describe('Lancer Batch 2: Lion King (伦戈米尼亚德)', () => {
     const luckCardB3 = session.state.cards.find(c => c.controllerPlayerId === p1Id && c.definitionId === 'basic.luck')!;
     luckCardB3.zone = 'attack_area';
     session.state.abilityRuntime!.cardState[luckCardB3.instanceId] = { active: true, faceDown: false, playedRound: 2, playedAtSequence: 1 };
+    session.state.round.activePhase='battle';
     expect(getEffectiveCardAttributes(session.state, luckCardB3.instanceId)).toContain('宝具');
     s1CardB3.zone = 'discard';
     expect(getEffectiveCardAttributes(session.state, luckCardB3.instanceId)).not.toContain('宝具');
@@ -287,163 +295,64 @@ describe('Lancer Batch 2: Lion King (伦戈米尼亚德)', () => {
     expect(cardOf(session, lowCard.instanceId).zone).toBe('attack_area');
   });
 
-  it('sc-lionking-3 removes battlefield events from the game on win and triggers unstoppable victory when cumulative removed printed VP > 12', () => {
-    const session = createLionKingSession(303);
-    const p1Id = session.state.players.find(p => p.servantCardId === 'servant.lionking')!.id;
-    const p2Id = session.state.players.find(p => p.servantCardId === 'servant.artoriac')!.id;
-
-    for (const pl of session.state.players) pl.locationId = 'magic_workshop';
-    playerOf(session, p1Id).locationId = 'miyama_town';
-    playerOf(session, p2Id).locationId = 'miyama_town';
-
-    const s3Id = session.state.cards.find(c => c.controllerPlayerId === p1Id && c.definitionId === 'servant.lionking.skill.sc-lionking-3')!.instanceId;
-    const s3 = cardOf(session, s3Id);
-    s3.zone = 'attack_area';
-    s3.visibility = { scope: 'public' };
-    session.state.abilityRuntime!.cardState[s3Id] = { active: true, faceDown: false, playedRound: 1, playedAtSequence: 1 };
-
-    // Set existing removed event VP to 9, and ensure miyama_town has a 4-VP event -> 9 + 4 = 13 > 12
-    const flags = (session.state.abilityRuntime!.structuredPlayerFlagsByPlayer ??= {});
-    (flags[p1Id] ??= {}).lionking_removed_event_vp = 9;
-    const existingMiyamaEvents = session.state.eventPlacements.filter(e => e.locationId === 'miyama_town');
-    if (existingMiyamaEvents.length) {
-      existingMiyamaEvents[0]!.victoryPoints = 4;
-      for (const extra of existingMiyamaEvents.slice(1)) extra.victoryPoints = 0;
-    } else {
-      session.state.eventPlacements.push({
-        eventCardId: 'event.miyama.test',
-        locationId: 'miyama_town',
-        victoryPoints: 4,
-        visibility: { scope: 'public' },
-      });
-    }
-    const removedEventIds = session.state.eventPlacements.filter(e => e.locationId === 'miyama_town').map(e => e.eventCardId);
-
-    session.state.round = { roundNumber: 1, activePhase: 'battle', prioritySeat: playerOf(session, p1Id).seat };
-    (session as unknown as { resolveBattlePhase(): void }).resolveBattlePhase();
-
-    // Events removed from miyama_town and NOT placed in eventDiscardPile
-    expect(session.state.eventPlacements.filter(e => e.locationId === 'miyama_town')).toHaveLength(0);
-    for (const evId of removedEventIds) {
-      expect((session.state.eventDiscardPile ?? []).some(e => e.eventCardId === evId)).toBe(false);
-    }
-
-    // Public token shows 13 removed VP across self, opponent, and spectator perspectives
-    for (const view of [session.getPlayerView(p1Id), session.getPlayerView(p2Id), session.getPlayerView(undefined)]) {
-      const p1View = view.players.find(pl => pl.id === p1Id)!;
-      expect(p1View.tokens?.find(t => t.id === 'lionking_removed_event_vp')?.stacks).toBe(13);
-    }
-
-    // Unstoppable game victory immediately halts match and survives save/restore
-    const clientState = session.projectToClientState(p1Id);
-    expect(clientState.stopReason).toBe('match_complete');
-    expect(clientState.outcome).toEqual({
-      kind: 'winner',
-      round: 1,
-      reason: 'lionking_rhongomyniad',
-      winnerPlayerId: p1Id,
-      tiedTopPlayerIds: [p1Id],
-    });
-
-    const restored = restoreMatchSession(JSON.parse(JSON.stringify(session.serializeSession())), {
-      restorePackKind: 'production_executable',
-    });
-    expect(restored.projectToClientState(p1Id).outcome?.reason).toBe('lionking_rhongomyniad');
-
-    // Negative B2: tampered save with fabricated lionkingRhongomyniadVictory is rejected by restore
-    const tampered = JSON.parse(JSON.stringify(session.serializeSession()));
-    tampered.state.modeState.lionkingRhongomyniadVictory.resultId = 'battle-phase:1:battle:miyama_town:999:result';
-    expect(() => restoreMatchSession(tampered, { restorePackKind: 'production_executable' })).toThrow();
+  it('sc-lionking-3 actually retires drawn events, displays the physical cumulative amount publicly and rejects forged history', () => {
+    const session=createPostOpeningSession({seed:303,humanPlayerIds:humans,preserveRosterOrder:true,randomizeInitialSeats:false,
+      startingMasterIds:['master.shinji','master.kayneth','master.kiritsugu','master.maiya','master.gatou','master.irisviel','master.olga-marie'],
+      startingServantIds:['servant.lionking','servant.artoriac','servant.drake','servant.achilles','servant.artoria-alt','servant.ereshkigal','servant.tomoe']});
+    const s=session.state,pack=s.abilityRuntime!.pack;
+    const original=s.eventPlacements.filter(e=>e.locationId==='miyama_town'&&!pack.eventCatalog?.[e.eventCardId]?.returnsToEventDeck);
+    expect(original.length).toBeGreaterThan(0);
+    const total=original.reduce((sum,e)=>{const reward=getEventPrintedReward(pack,e.eventCardId);expect(reward.kind).toBe('fixed');return sum+(reward.kind==='fixed'?reward.value:0)},0);
+    for(const p of s.players)p.locationId=p.id==='p1'||p.id==='p2'?'miyama_town':'magic_workshop';
+    s.round.activePhase='action';s.round.prioritySeat=s.players[0]!.seat;s.players[0]!.mana=20;initializeActionTurns(s);
+    dispatch(session,'p1',{type:'skip_normal_move'});playPair(session,'p1','p1-servant.lionking.skill.sc-lionking-3');
+    s.round.activePhase='battle';(session as unknown as {resolveBattlePhase():void}).resolveBattlePhase();
+    for(const ev of original){expect(s.eventOutsideGame).toContain(ev.eventCardId);expect(s.eventDiscardPile?.some(e=>e.eventCardId===ev.eventCardId)).not.toBe(true)}
+    for(const view of [session.getPlayerView('p1'),session.getPlayerView('p2'),session.getPlayerView(undefined)])
+      expect(view.players.find(p=>p.id==='p1')?.tokens?.find(t=>t.id==='lionking_removed_event_vp')?.stacks).toBe(total);
+    expect(session.projectToClientState('p1').outcome).toBeUndefined();
+    const restored=restoreMatchSession(session.serializeSession(),{restorePackKind:'production_executable'});
+    expect(restored.state.eventOutsideGame).toEqual(s.eventOutsideGame);
+    restored.state.abilityRuntime!.structuredPlayerFlagsByPlayer!.p1!.lionking_removed_event_vp=total+1;
+    expect(()=>restoreMatchSession(restored.serializeSession(),{restorePackKind:'production_executable'})).toThrow();
+    // Exact threshold and terminal-result tampering are checked by the separate
+    // multi-round native test using real wins and actual draws, not seeded totals.
   });
 
-  it('sc-lionking-3 does NOT trigger if retained from a prior round (B3) and does NOT win at exactly 12 removed VP', () => {
-    const session = createLionKingSession(404);
-    const p1Id = session.state.players.find(p => p.servantCardId === 'servant.lionking')!.id;
-    const p2Id = session.state.players.find(p => p.servantCardId === 'servant.artoriac')!.id;
+  it('sc-lionking-3 requires a current committed play and respects actual Bedivere event protection', () => {
+    const old=createPostOpeningSession({seed:303,humanPlayerIds:humans,preserveRosterOrder:true,randomizeInitialSeats:false,
+      startingMasterIds:['master.shinji','master.kayneth','master.kiritsugu','master.maiya','master.gatou','master.irisviel','master.olga-marie'],
+      startingServantIds:['servant.lionking','servant.artoriac','servant.drake','servant.achilles','servant.artoria-alt','servant.ereshkigal','servant.tomoe']});
+    const st=old.state;
+    st.round.activePhase='action';st.round.prioritySeat=st.players[0]!.seat;st.players[0]!.mana=20;
+    for(const p of st.players)p.locationId=p.id==='p1'||p.id==='p2'?'miyama_town':'magic_workshop';
+    initializeActionTurns(st);dispatch(old,'p1',{type:'skip_normal_move'});playPair(old,'p1','p1-servant.lionking.skill.sc-lionking-3');
+    // This bounded retention probe leaves a genuinely played attack in place
+    // but crosses the epoch without a new play: no new removal is authorized.
+    expect(st.abilityRuntime!.cardState['p1-servant.lionking.skill.sc-lionking-3']?.playedRound).toBe(1);
+    st.round.roundNumber=2;st.round.activePhase='battle';
+    (old as unknown as {resolveBattlePhase():void}).resolveBattlePhase();
+    expect(st.abilityRuntime!.structuredPlayerFlagsByPlayer?.p1?.lionking_removed_event_vp??0).toBe(0);
+    expect(st.abilityRuntime!.events.some(e=>e.type==='lionking_removed_event_vp_updated')).toBe(false);
 
-    for (const pl of session.state.players) pl.locationId = 'magic_workshop';
-    playerOf(session, p1Id).locationId = 'miyama_town';
-    playerOf(session, p2Id).locationId = 'miyama_town';
-
-    const s3Id = session.state.cards.find(c => c.controllerPlayerId === p1Id && c.definitionId === 'servant.lionking.skill.sc-lionking-3')!.instanceId;
-    const s3 = cardOf(session, s3Id);
-    s3.zone = 'attack_area';
-    s3.visibility = { scope: 'public' };
-    // Prior round play (playedRound: 1 while current round is 2) -> must NOT remove events or increment counter
-    session.state.abilityRuntime!.cardState[s3Id] = { active: true, faceDown: false, playedRound: 1, playedAtSequence: 1 };
-    const miyamaIdsBefore = session.state.eventPlacements.filter(e => e.locationId === 'miyama_town').map(e => e.eventCardId);
-    expect(miyamaIdsBefore.length).toBeGreaterThan(0);
-
-    session.state.round = { roundNumber: 2, activePhase: 'battle', prioritySeat: playerOf(session, p1Id).seat };
-    (session as unknown as { resolveBattlePhase(): void }).resolveBattlePhase();
-    expect(session.state.abilityRuntime!.structuredPlayerFlagsByPlayer?.[p1Id]?.lionking_removed_event_vp ?? 0).toBe(0);
-    expect(session.state.abilityRuntime!.events.some(e => e.type === 'lionking_removed_event_vp_updated')).toBe(false);
-
-    // Exactly 12 removed VP (played this round) -> removes events, does NOT trigger victory
-    const session12 = createLionKingSession(405);
-    const lp1 = session12.state.players.find(p => p.servantCardId === 'servant.lionking')!.id;
-    const lp2 = session12.state.players.find(p => p.servantCardId === 'servant.artoriac')!.id;
-    for (const pl of session12.state.players) pl.locationId = 'magic_workshop';
-    playerOf(session12, lp1).locationId = 'miyama_town';
-    playerOf(session12, lp2).locationId = 'miyama_town';
-    const ls3Id = session12.state.cards.find(c => c.controllerPlayerId === lp1 && c.definitionId === 'servant.lionking.skill.sc-lionking-3')!.instanceId;
-    cardOf(session12, ls3Id).zone = 'attack_area';
-    cardOf(session12, ls3Id).visibility = { scope: 'public' };
-    session12.state.abilityRuntime!.cardState[ls3Id] = { active: true, faceDown: false, playedRound: 1, playedAtSequence: 1 };
-    const flags12 = (session12.state.abilityRuntime!.structuredPlayerFlagsByPlayer ??= {});
-    (flags12[lp1] ??= {}).lionking_removed_event_vp = 8;
-    const miyamaEvs = session12.state.eventPlacements.filter(e => e.locationId === 'miyama_town');
-    if (miyamaEvs.length) {
-      miyamaEvs[0]!.victoryPoints = 4;
-      for (const extra of miyamaEvs.slice(1)) extra.victoryPoints = 0;
-    }
-    session12.state.round = { roundNumber: 1, activePhase: 'battle', prioritySeat: playerOf(session12, lp1).seat };
-    (session12 as unknown as { resolveBattlePhase(): void }).resolveBattlePhase();
-    expect(session12.getPlayerView(lp1).players.find(pl => pl.id === lp1)!.tokens?.find(t => t.id === 'lionking_removed_event_vp')?.stacks).toBe(12);
-    expect(session12.projectToClientState(lp1).outcome).toBeUndefined();
-
-    // Cross-card interop: opposing battlefield event protection blocks sc-lionking-3 from removing events
-    const protSession = createLionKingSession(406);
-    const pp1 = protSession.state.players.find(p => p.servantCardId === 'servant.lionking')!.id;
-    const pp2 = protSession.state.players.find(p => p.servantCardId === 'servant.artoriac')!.id;
-    for (const pl of protSession.state.players) pl.locationId = 'magic_workshop';
-    playerOf(protSession, pp1).locationId = 'miyama_town';
-    playerOf(protSession, pp2).locationId = 'miyama_town';
-    const ps3Id = protSession.state.cards.find(c => c.controllerPlayerId === pp1 && c.definitionId === 'servant.lionking.skill.sc-lionking-3')!.instanceId;
-    cardOf(protSession, ps3Id).zone = 'attack_area';
-    cardOf(protSession, ps3Id).visibility = { scope: 'public' };
-    protSession.state.abilityRuntime!.cardState[ps3Id] = { active: true, faceDown: false, playedRound: 1, playedAtSequence: 1 };
-    const p2Skill = protSession.state.cards.find(c => c.controllerPlayerId === pp2 && c.zone === 'skill')!.instanceId;
-    protSession.state.abilityRuntime!.ongoingEffects.push({
-      id: 'test-event-protection',
-      sourceCardId: p2Skill,
-      abilityId: 'test',
-      controllerId: pp2,
-      starts: 'immediate',
-      startRound: 1,
-      duration: 'this_round',
-      expiresAtRound: 2,
-      cleanup: 'expire_after_duration',
-      publicZones: ['skill'],
-      sourceMustRemainActive: false,
-      ruleModifiers: [{
-        sourceCardId: p2Skill,
-        controllerId: pp2,
-        definition: {
-          id: 'test-ev-prot',
-          rule: 'opponent_card_zone_protection',
-          operation: 'forbid',
-          scope: { subject: 'controller', zones: ['event_battlefield'] },
-        },
-      }],
-    });
-    const evCountBefore = protSession.state.eventPlacements.filter(e => e.locationId === 'miyama_town').length;
-    expect(evCountBefore).toBeGreaterThan(0);
-    protSession.state.round = { roundNumber: 1, activePhase: 'battle', prioritySeat: playerOf(protSession, pp1).seat };
-    (protSession as unknown as { resolveBattlePhase(): void }).resolveBattlePhase();
-    // Blocked by opposing event protection: Lion King does NOT remove events from the game or gain counter
-    expect(protSession.state.abilityRuntime!.structuredPlayerFlagsByPlayer?.[pp1]?.lionking_removed_event_vp ?? 0).toBe(0);
-    expect(protSession.state.abilityRuntime!.events.some(e => e.type === 'lionking_removed_event_vp_updated')).toBe(false);
-    expect((protSession.state.eventDiscardPile ?? []).length).toBeGreaterThanOrEqual(evCountBefore);
+    const protectedRoom=createPostOpeningSession({seed:303,humanPlayerIds:humans,preserveRosterOrder:true,randomizeInitialSeats:false,
+      startingMasterIds:['master.shinji','master.kayneth','master.kiritsugu','master.maiya','master.gatou','master.irisviel','master.olga-marie'],
+      startingServantIds:['servant.lionking','servant.bedivere','servant.drake','servant.achilles','servant.artoria-alt','servant.ereshkigal','servant.tomoe']});
+    const s=protectedRoom.state;
+    for(const p of s.players)p.locationId=p.id==='p1'||p.id==='p2'?'miyama_town':'magic_workshop';
+    s.round.activePhase='advance';s.round.prioritySeat=s.players[1]!.seat;
+    const oath='p2-servant.bedivere.skill.sc-bedivere-2';
+    dispatch(protectedRoom,'p2',{type:'activate_ability',cardInstanceId:oath,abilityId:'sc-bedivere-2.guardian-oath'});
+    const payment=s.abilityRuntime!.pendingDecision!;dispatch(protectedRoom,'p2',{type:'choose_target',decisionId:payment.id,selectedIds:[payment.candidates[0]!]});
+    expect(s.cards.find(c=>c.instanceId===payment.candidates[0])?.zone).toBe('discard');
+    expect(protectedOpposingBattlefieldEvent(s,'miyama_town','p1')).toBe(true);
+    advanceAbilityPhase(s,'action');s.round.prioritySeat=s.players[0]!.seat;s.players[0]!.mana=20;initializeActionTurns(s);
+    const before=s.eventPlacements.filter(e=>e.locationId==='miyama_town').map(e=>e.eventCardId);expect(before.length).toBeGreaterThan(0);
+    dispatch(protectedRoom,'p1',{type:'skip_normal_move'});playPair(protectedRoom,'p1','p1-servant.lionking.skill.sc-lionking-3');
+    s.round.activePhase='battle';(protectedRoom as unknown as {resolveBattlePhase():void}).resolveBattlePhase();
+    expect(Object.values(s.abilityRuntime!.trustedBattleResultSnapshots??{}).some(b=>b.winners.includes('p1'))).toBe(true);
+    expect(s.abilityRuntime!.structuredPlayerFlagsByPlayer?.p1?.lionking_removed_event_vp??0).toBe(0);
+    expect(s.abilityRuntime!.events.some(e=>e.type==='lionking_removed_event_vp_updated')).toBe(false);
+    for(const id of before)expect(s.eventOutsideGame??[]).not.toContain(id);
   });
 });
