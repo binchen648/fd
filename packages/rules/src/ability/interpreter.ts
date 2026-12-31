@@ -1,3 +1,4 @@
+import { readRefundedTerminalReceipt, readPendingRefundedTerminalReceipt, readProcessedTerminalResults } from './battle-terminal-evidence';
 import { GARETH_PAYMENT, DISCARD_PAYMENT, SIEG_PAYMENT, LIONKING_PAYMENT, BABYLON_PAYMENT, SHIROU_MEAL_PAYMENT } from './pre-stage-payment-contract';
 import {MEAL_MASTER,MEAL_PROCUREMENT,MEAL_MENU,MEAL_ASCENSION,MEAL_DISCARD,MEAL_PAYMENT,MEAL_FOODS,FOOD_LABELS,isMealFood,isMealAbility,isMealCandidate,mealSource,mealFoodPlay,isMealAttack,mealProcurementOptions,collectMealFood,mealMenuChoices,spendMealFood,protectMealRecycle,settleOrdinaryMealRecycle,foodCount,validMealHistory,type MealFood} from "./shirou-meal";
 import {ASC_CAST,ASC_EFFECT,shishigouAscensionProvider,shishigouAscensionGrantedAbility,hasPendingAscSpell,startAscSpell,ascPendingSpells,commitAscSpell,COLD_STORE,COLD_EFFECT,COLD_TARGET,COLD_RECEIPT,COLD_REVEAL,COLD_REVEAL_EFFECT,COLD_REVEAL_SLOT,COLD_ATTRIBUTE,COLD_POWER_TARGET,COLD_DESTINATION,isColdStorageAbility,coldStorageCandidates,captureColdStorageLifecycle,recordColdStorage,validColdStorageForRestore,coldRevealCandidates,coldSpellOptions,commitColdReveal,commitColdCast,coldRevealSpells,shishigouSpecialApplied,type ColdAgilityProof} from './shishigou-cold-storage';
@@ -11479,15 +11480,13 @@ function committedPhaseClauseTerminal(s: GameState, source: CardInstance, a: Aut
   const declarationId = phaseClauseDeclaration(s,source,a);
   if (!declarationId || source.zone === 'outside_game' ||
       (a.id === RIN_ASCENSION_REMOVE && source.zone === 'removed_from_game')) return false;
-  const r = runtime(s), round = s.round.roundNumber, phaseId = `battle-phase:${round}`;
+  const r = runtime(s), round = s.round.roundNumber;
   const authored = r.pack.cards[source.definitionId]?.abilities;
   const declaration = authored?.find(ability => ability.id === declarationId);
   if (!authored?.some(ability => exactRestoreValue(a, ability)) || !declaration ||
       !(a.id === DEATH_CLAW_VP ? isDeathClawAbility(source.definitionId, declaration) : isRinAscensionGainSpent(declaration)) ||
-      !event || event.type !== 'after_battle_ended' || event.id !== `${phaseId}:after_battle_ended` ||
-      event.battlePhaseResolutionId !== phaseId || phase(s) !== 'combat' ||
-      !r.pendingBattleTerminalEvent || !exactRestoreValue(event, r.pendingBattleTerminalEvent) ||
-      r.battleTerminalRefundEventId !== event.id || !doHasProcessedEvent(r.processedEvents,event.id)) return false;
+      !event || phase(s) !== 'combat' ||
+      !readPendingRefundedTerminalReceipt(r,round,event,exactRestoreValue)) return false;
   const evidence = readCommittedPhaseObligationEvidence(r,round,source,declarationId);
   if (evidence.settledThisRound ||
       !condition(s,context(s,source.instanceId,a.id,event),{type:'source_phase_ability_used_this_round',abilityId:declarationId}) ||
@@ -11534,7 +11533,7 @@ const OZY_RETURN_TEMPLE = OZY_CANNON + '.return-temple-after-battle';
 /** The printed terminal obligation survives a closed source, but only a real
  * public play of this physical card and the authoritative terminal can arm it. */
 function committedOzyTempleReturn(s:GameState, source:CardInstance, a:AuthoringAbility, event?:AbilityEvent):boolean {
-  const r=runtime(s), phaseId='battle-phase:'+s.round.roundNumber, def=r.pack.cards[OZY_CANNON];
+  const r=runtime(s), def=r.pack.cards[OZY_CANNON];
   return source.definitionId===OZY_CANNON && source.ownerPlayerId===source.controllerPlayerId &&
     source.zone!=='outside_game' && phase(s)==='combat' && a.id===OZY_RETURN_TEMPLE && a.kind==='forced_trigger' &&
     isRedSkillCard(def) && def.id===OZY_CANNON && 'ownerId' in def && def.ownerId==='servant.ozymandias' && def.abilities.some(ability=>exactRestoreValue(ability,a)) &&
@@ -11548,10 +11547,8 @@ function committedOzyTempleReturn(s:GameState, source:CardInstance, a:AuthoringA
       constraints:[{type:'has_card_id',cardId:OZY_TEMPLE}]}]) &&
     exactRestoreValue(a.effects,[{type:'move_card',target:'placed_temple',to:{zone:'skill',owner:'controller'}}]) &&
     player(s,source.controllerPlayerId).servantCardId==='servant.ozymandias' &&
-    event?.type==='after_battle_ended' && event.id===phaseId+':after_battle_ended' &&
-    event.battlePhaseResolutionId===phaseId && r.pendingBattleTerminalEvent!==undefined &&
-    exactRestoreValue(event,r.pendingBattleTerminalEvent) && r.battleTerminalRefundEventId===event.id &&
-    doHasProcessedEvent(r.processedEvents,event.id) && hasCommittedFaceUpAttackPlayFact(s,source);
+    readPendingRefundedTerminalReceipt(r,s.round.roundNumber,event,exactRestoreValue)!==undefined &&
+    hasCommittedFaceUpAttackPlayFact(s,source);
 }
 
 // Source admission is independent of physical/public visibility. A playable red
@@ -13860,15 +13857,11 @@ function adjacentUnengagedOpponents(s: GameState, controllerId: string): string[
 }
 
 function terminalOpponentsBelowPower(s: GameState, ctx: EffectContext, threshold: number): string[] {
-  const r = runtime(s), event = ctx.event, phaseId = 'battle-phase:' + s.round.roundNumber;
-  if (event?.type !== 'after_battle_ended' || event.battlePhaseResolutionId !== phaseId ||
-      event.id !== phaseId + ':after_battle_ended' || r.battleTerminalRefundEventId !== event.id ||
-      !doHasProcessedEvent(r.processedEvents, event.id)) return [];
+  const r = runtime(s), receipt = readRefundedTerminalReceipt(r,s.round.roundNumber,ctx.event);
+  if (!receipt) return [];
   const ids = new Set<string>();
-  for (const id of event.resultIds ?? []) {
-    const result = r.trustedBattleResultSnapshots?.[id];
-    if (!result || result.resultId !== id || !doHasProcessedEvent(r.processedEvents, id) ||
-        result.battlePhaseResolutionId !== phaseId || !result.battleParticipantIds.includes(ctx.controllerId)) continue;
+  for (const result of readProcessedTerminalResults(r,receipt)) {
+    if (!result.battleParticipantIds.includes(ctx.controllerId)) continue;
     for (const candidate of result.battleParticipantIds) {
       const power = result.battleParticipantPowers?.[candidate];
       if (candidate !== ctx.controllerId && typeof power === 'number' && Number.isFinite(power) && power < threshold)
@@ -20668,19 +20661,16 @@ function ensureRulerSealUseCardForIssuer(s: GameState, issuerPlayerId: PlayerId)
 }
 
 function bishamontenSealRecipients(s: GameState, ctx: EffectContext): string[] {
-  const r = runtime(s), e = ctx.event, phaseId = 'battle-phase:' + s.round.roundNumber;
+  const r = runtime(s);
   const source = s.cards.find(c => c.instanceId === ctx.sourceCardId);
   if (!source || source.ownerPlayerId !== ctx.controllerId || source.controllerPlayerId !== ctx.controllerId ||
-      source.zone !== 'attack_area' || !active(s, source.instanceId) || r.cardState[source.instanceId]?.faceDown ||
-      e?.type !== 'after_battle_ended' || e.battlePhaseResolutionId !== phaseId || e.id !== phaseId + ':after_battle_ended' ||
-      r.battleTerminalRefundEventId !== e.id || !doHasProcessedEvent(r.processedEvents, e.id) ||
-      !r.pack.cards[BISHAMONTEN_SEAL_CARD]?.abilities.some(isBishamontenSealUse) ||
+      source.zone !== 'attack_area' || !active(s, source.instanceId) || r.cardState[source.instanceId]?.faceDown) return [];
+  const receipt = readRefundedTerminalReceipt(r,s.round.roundNumber,ctx.event);
+  if (!receipt || !r.pack.cards[BISHAMONTEN_SEAL_CARD]?.abilities.some(isBishamontenSealUse) ||
       r.rulerSealBindings.some(b => b.abilityId === BISHAMONTEN_SEAL_GRANT && b.sourceCardId === source.instanceId &&
         b.grantedRound === s.round.roundNumber)) return [];
   const losers = new Set<string>();
-  for (const id of e.resultIds ?? []) {
-    const result = r.trustedBattleResultSnapshots?.[id];
-    if (result?.resultId !== id || result.battlePhaseResolutionId !== phaseId || !doHasProcessedEvent(r.processedEvents, id)) continue;
+  for (const result of readProcessedTerminalResults(r,receipt)) {
     for (const target of result.loserIds) {
       if (result.battleParticipantIds.includes(target) && !result.winners.includes(target)) losers.add(target);
     }
