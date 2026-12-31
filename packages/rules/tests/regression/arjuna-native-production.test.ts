@@ -34,32 +34,12 @@ const AUTH = {
   persistenceScope: 'arjuna-native-production-test',
 };
 
-const ARJUNA_MASTERS = [
-  'master.shinji',
-  'master.kiritsugu',
-  'master.kayneth',
-  'master.maiya',
-  'master.gatou',
-  'master.irisviel',
-  'master.olga-marie',
-];
-
-const ARJUNA_ROSTER = [
-  'servant.arjuna',
-  'servant.billy',
-  'servant.medusa',
-  'servant.tomoe',
-  'servant.gilles',
-  'servant.brynhildr',
-  'servant.astolfo',
-];
-
 function createArjunaSession(seed: number) {
   const session = createMatchSession({
     seed,
     preserveRosterOrder: true,
-    startingMasterIds: [...ARJUNA_MASTERS],
-    startingServantIds: [...ARJUNA_ROSTER],
+    startingMasterIds: ['master.shinji','master.kiritsugu','master.kayneth','master.maiya','master.gatou','master.irisviel','master.olga-marie'],
+    startingServantIds: ['servant.arjuna','servant.billy','servant.medusa','servant.tomoe','servant.gilles','servant.brynhildr','servant.astolfo'],
     humanPlayerIds: [...humans],
     persistenceSecret: AUTH.persistenceSecret,
     persistenceScope: AUTH.persistenceScope,
@@ -582,8 +562,8 @@ describe('Arjuna (Archer) native production admission', () => {
     const s3Sess = createMatchSession({
       seed: 20261296,
       preserveRosterOrder: true,
-      startingMasterIds: ['master.shinji', 'master.alice', ...ARJUNA_MASTERS.slice(2)],
-      startingServantIds: [...ARJUNA_ROSTER],
+      startingMasterIds: ['master.shinji','master.alice','master.kayneth','master.maiya','master.gatou','master.irisviel','master.olga-marie'],
+      startingServantIds: ['servant.arjuna','servant.billy','servant.medusa','servant.tomoe','servant.gilles','servant.brynhildr','servant.astolfo'],
       humanPlayerIds: [...humans],
       persistenceSecret: AUTH.persistenceSecret,
       persistenceScope: AUTH.persistenceScope,
