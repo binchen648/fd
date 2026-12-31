@@ -46,6 +46,9 @@ import { createMatchSession, restoreMatchSession } from '../../src/match-session
 import { advanceAbilityPhase, initializeActionTurns, processAbilityEvent } from '../../src/ability/interpreter';
 import { finishOpening, humans, playPair, dispatch } from '../acceptance/seven-roster-test-helpers';
 import { timedResourceSuppressed } from '../../src/core/rule-overrides';
+import { refreshDerivedCardPlayForbids } from '../../src/ability/color-token';
+import { nativeRoundAttempt,nativeRoundAttemptEventId,currentNativeAttemptEventAllowed } from '../../src/ability/round-attempt-event';
+import { drawLostbeltEvent,LOSTBELT_EVENT_IDS } from '../../src/core/alien-lostbelt-event-pile';
 const JULIUS='master.julius';
 it('native candidate cannot deploy at advance; own action entry must offer a real battlefield deployment',()=>{
   const room=createMatchSession({seed:17,manualAiSteps:true,preserveRosterOrder:true,randomizeInitialSeats:false,
@@ -452,4 +455,78 @@ it('AI Julius settles unavailable deployment once and acts again without a phant
   expect(room.state.abilityRuntime!.events.filter(e=>e.type==='julius_deployment_unavailable'&&e.playerId==='p1')).toHaveLength(1);
   expect(room.stepAiOnce().acted).toBe(true);
   expect(room.state.abilityRuntime!.events.filter(e=>e.type==='julius_deployment_unavailable'&&e.playerId==='p1')).toHaveLength(1);
+});
+
+it('native Nursery restarts the same numbered round and Julius owes exactly the new action deployment and entry',()=>{
+ const auth={persistenceSecret:'julius-native-nursery-attempt',persistenceScope:'julius-native-nursery-attempt'};
+ let room=createMatchSession({...auth,offlineReplaySnapshots:'none',seed:31,humanPlayerIds:humans,preserveRosterOrder:true,randomizeInitialSeats:false,
+   startingMasterIds:['master.julius','master.shinji','master.kiritsugu','master.maiya','master.gatou','master.irisviel','master.olga-marie'],
+   startingServantIds:['servant.nursery','servant.artoria-alt','servant.achilles','servant.drake','servant.ereshkigal','servant.tomoe','servant.kintoki']});
+ finishOpening(room);
+ const state=()=>room.state,rt=()=>state().abilityRuntime!;
+ const drain=()=>{for(let i=0;i<20;i++){
+  const d=rt().pendingDecision,w=rt().responseWindows[0];
+  if(d)dispatch(room,d.controllerId,{type:'choose_target',decisionId:d.id,selectedIds:d.candidates.slice(0,d.min)});
+  else if(w)dispatch(room,w.controllerId,{type:'decline_this_window',windowId:w.id});else return;
+ }throw new Error('native Julius/Nursery continuation did not settle');};
+ const owner=()=>state().players.find(p=>p.id==='p1')!;
+ const source=state().cards.find(c=>c.ownerPlayerId==='p1'&&c.definitionId==='servant.nursery.skill.sc-nursery-1')!;
+ // Bounded first-round setup, but the residual itself is actually played and paid.
+ state().round.activePhase='action';state().round.prioritySeat=owner().seat;owner().locationId='miyama_town';owner().mana=20;
+ state().eventPlacements=[];state().currentSituationModifiers=[];Object.assign(state().modeState!,{cardPlayForbids:[],closedLocations:[]});
+ state().currentSituationCardId='situation.turning_point';delete state().currentSituationColorToken;refreshDerivedCardPlayForbids(state());
+ dispatch(room,'p1',{type:'skip_normal_move'});playPair(room,'p1',source.instanceId);drain();
+ expect(rt().cardState[source.instanceId]).toMatchObject({active:true,faceDown:false,playedRound:1});
+ advanceAbilityPhase(state(),'advance',2);
+ const india='event.alien_god.creation_destruction_cycle';
+ state().lostbeltEventPile={version:1,remaining:[india,...LOSTBELT_EVENT_IDS.filter(id=>id!==india)],drawn:[]};
+ state().round.prioritySeat=owner().seat;delete owner().locationId;delete state().players[1]!.locationId;
+ for(const p of state().players.slice(2)){p.status='eliminated';delete p.locationId;}
+ const enterAction=(destination:'miyama_town'|'shinto',attempt:number)=>{
+   expect(state().round.activePhase).toBe('advance');
+   expect(room.legalDeploymentActions('p1')).toEqual([]);
+   expect(room.passPriority('p1').ok).toBe(true);
+   expect(owner().locationId).toBeUndefined();
+   dispatch(room,'p2',{type:'deploy_player',locationId:destination});drain();
+   expect(state().round).toMatchObject({roundNumber:2,activePhase:'action',prioritySeat:owner().seat});
+   const deploy=nativeRoundAttemptEventId(state(),'deploy-location','p1'),action=nativeRoundAttemptEventId(state(),'action-turn-start','p1');
+   expect(nativeRoundAttempt(state())).toBe(attempt);
+   expect(rt().processedEvents).not.toContain(deploy);expect(rt().processedEvents).not.toContain(action);
+   expect(room.legalDeploymentActions('p1').some(a=>a.type==='deploy_player'&&a.locationId===destination)).toBe(true);
+   // The second attempt must be restorable while genuinely awaiting deployment.
+   if(attempt){room=restoreMatchSession(JSON.parse(JSON.stringify(room.serializeSession())),auth);expect(room.legalDeploymentActions('p1').length).toBeGreaterThan(0);}
+   dispatch(room,'p1',{type:'deploy_player',locationId:destination});drain();
+   expect(owner().locationId).toBe(destination);
+   expect(rt().processedEvents.filter(id=>id===deploy)).toHaveLength(1);
+   expect(rt().processedEvents.filter(id=>id===action)).toHaveLength(1);
+   expect(rt().deploymentHistoryThisRound?.byPlayer.p1).toEqual([destination]);
+ };
+ enterAction('miyama_town',0);
+ expect(drawLostbeltEvent(state())).toBe(india);
+ state().eventPlacements=[{eventCardId:india,locationId:'miyama_town',visibility:{scope:'public'},battleModifiers:[],ruleInstanceId:'lostbelt-julius-nursery-fixture'}];
+ state().players[1]!.mana=20;state().round.prioritySeat=state().players[1]!.seat;
+ dispatch(room,'p2',{type:'skip_normal_move'});
+ const phantasm=state().cards.find(c=>c.ownerPlayerId==='p2'&&c.definitionId==='servant.artoria-alt.skill.sc-artoria-alt-1')!;
+ playPair(room,'p2',phantasm.instanceId);
+ // Advance actual action end and actual India defeat; no fabricated restart row.
+ state().round.activePhase='action';state().round.startingSeat=owner().seat;state().round.prioritySeat=state().players[1]!.seat;
+ const progress={movement:'skipped',regularPlay:'complete'};
+ Object.assign(state().modeState!,{actionTurns:{version:1,round:2,byPlayer:{p1:progress,p2:progress}}});
+ room.advanceToNextDecision();expect(state().round.activePhase).toBe('battle');
+ (room as unknown as {resolveBattlePhase():void}).resolveBattlePhase();
+ expect(state().round).toMatchObject({roundNumber:2,activePhase:'preparation'});
+ expect(rt().events.filter(e=>e.type==='round_restarted_from_preparation')).toHaveLength(1);
+ expect(rt().deploymentHistoryThisRound?.byPlayer.p1??[]).toEqual([]);
+ for(let i=0;i<20&&state().round.activePhase==='preparation';i++){
+  drain();if(state().round.activePhase==='preparation')expect(room.passPriority(state().players.find(p=>p.seat===state().round.prioritySeat)!.id).ok).toBe(true);
+ }
+ enterAction('shinto',1);
+ expect(rt().processedEvents.filter(id=>id.startsWith('deploy-location:2:p1'))).toEqual(['deploy-location:2:p1','deploy-location:2:p1:nursery-attempt:1']);
+ expect(rt().events.filter(e=>e.type==='julius_deferred_deployed'&&e.playerId==='p1'&&e.roundNumber===2).map(e=>[e.details?.epoch,e.details?.locationId])).toEqual([['0','miyama_town'],['1','shinto']]);
+ room=restoreMatchSession(JSON.parse(JSON.stringify(room.serializeSession())),auth);
+ expect(owner().locationId).toBe('shinto');expect(rt().deploymentHistoryThisRound?.byPlayer.p1).toEqual(['shinto']);
+ // Stale old canonical identity and a different actor cannot forge new entry.
+ const current=nativeRoundAttemptEventId(state(),'deploy-location','p1');
+ expect(currentNativeAttemptEventAllowed(state(),{id:'deploy-location:2:p1',type:'after_player_deployed_to_location',playerId:'p1',locationId:'shinto'})).toBe(false);
+ expect(currentNativeAttemptEventAllowed(state(),{id:current,type:'after_player_deployed_to_location',playerId:'p2',locationId:'shinto'})).toBe(false);
 });
