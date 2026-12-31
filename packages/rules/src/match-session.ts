@@ -14,7 +14,7 @@ import {hasJinakoSkippedDeployment} from './ability/jinako-basic-conversion';
 import { isTokiomiBurnRemovalDecision } from './ability/tokiomi-burn';
 import { restartBoundaries } from './ability/round-restart-provenance';
 import { hasNativeRoundAttemptMarker, nativeRoundAttempt, nativeRoundAttemptEventId, setNativeRoundAttemptMarker } from './ability/round-attempt-event';
-import { projectTokiomiBurnOptions } from './ability/interpreter';
+import { projectTokiomiBurnOptions, observeEffectiveDefeatGrowth } from './ability/interpreter';
 import { PUBLIC_TOOL_TARGET, publicToolDecisionStage } from './ability/tokiomi-public-tools';
 import { armOpeningDeckMembership, finalizeOpeningDeckMembership, isOpeningDeckMembershipShape, validateOpeningDeckMembership,nativeStarterDeckMemberId } from './ability/opening-deck-members';
 import {observeCielRoundVpCredits} from './ability/ciel-doctrine';
@@ -5864,6 +5864,7 @@ export class MatchSession {
       }
       if (this.state.round.activePhase === 'action') {
         const creation = settleCreationDestructionActionEnd(this.state, (id, field) => immuneToEffectDefeat(this.state,id,field));
+        if(creation?.targetPlayerIds.length)observeEffectiveDefeatGrowth(this.state,creation.targetPlayerIds);
         if (creation?.targetPlayerIds.length) this.record('automatic_settlement','action', {automaticReceipts:creation.targetPlayerIds.map(id=>
           automaticReceipt('action',{kind:'event',id:CREATION_DESTRUCTION.id,name:CREATION_DESTRUCTION.name},id,
             {kind:'defeat',locationId:creation.battlefieldId}))});
