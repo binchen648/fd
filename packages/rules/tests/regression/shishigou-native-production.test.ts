@@ -3,6 +3,7 @@ import {createMatchSession,restoreMatchSession} from '../../src/match-session';
 import {advanceAbilityPhase,initializeActionTurns,calculateCardPower,isCanonicalGenericPendingDecisionForRestore,isDeferredAbilityRuntimeProvenanceValidForRestore} from '../../src/ability/interpreter';
 import {cardManaCost} from '../../src/ability/interpreter';
 import {getEffectiveCardAttributes} from '../../src/ability/card-instance-state';
+import {physicalCardFaceStateMatches} from '../../src/core/card-source-state';
 import {getMasterSaintQuartz} from '../../src/core/saint-quartz';
 import {COLD_MASTER,COLD_SOURCE,COLD_STORE,COLD_REVEAL,COLD_REVEAL_SLOT,COLD_ATTRIBUTE,COLD_POWER_TARGET,COLD_CAST,ASC_SOURCE,ASC_CAST,ASC_FINISH,validColdStorageForRestore} from '../../src/ability/shishigou-cold-storage';
 import {assignDeploymentTerrain,ownedTerrainBase} from '../../src/ability/terrain-state';
@@ -57,6 +58,8 @@ it('native cold special: actual paired hidden play, blind removal, signed public
  let m=create();action(m,1,'magic_workshop');
  const secret=takeBasic(m,'特殊');store(m,secret.instanceId);
  expect(m.state.cards.find(c=>c.instanceId===secret.instanceId)?.visibility.scope).toBe('hidden_until_trigger');
+ expect(physicalCardFaceStateMatches(m.state,secret.instanceId,true)).toBe(true);expect(physicalCardFaceStateMatches(m.state,secret.instanceId,false)).toBe(false);expect(physicalCardFaceStateMatches(m.state,'missing-physical-entity',false)).toBe(false);
+ const wrongFace=structuredClone(m.state);wrongFace.abilityRuntime!.cardState[secret.instanceId]!.faceDown=false;expect(validColdStorageForRestore(wrongFace)).toBe(false);
  for(const id of ['p1','p2','spectator'])expect(m.getPlayerView(id).cards.some(c=>c.instanceId===secret.instanceId)).toBe(false);
  m=restoreMatchSession(m.serializeSession(),auth);nextRound(m);action(m,2,'miyama_town');const target=takeBasic(m,'力量');
  dispatch(m,'p1',{type:'skip_normal_move'});playPair(m,'p1',target.instanceId);
@@ -70,6 +73,7 @@ it('native cold special: actual paired hidden play, blind removal, signed public
  expect(m.state.abilityRuntime!.events.find(e=>e.type===COLD_CAST)?.details).toMatchObject({spell:'special',target:target.instanceId});
  m=restoreMatchSession(m.serializeSession(),auth);expect(calculateCardPower(m.state,target.instanceId,0).value).toBe(before*2);
  expect(m.state.abilityRuntime!.cardState[secret.instanceId]!.shishigouColdStorage?.status).toBe('consumed');
+ expect(physicalCardFaceStateMatches(m.state,secret.instanceId,false)).toBe(true);expect(physicalCardFaceStateMatches(m.state,secret.instanceId,true)).toBe(false);
 });
 it('bounded physical Gawain dark attack (not an ordinary red-skill play) reveals two matching options but commits exactly one, with no target safely consumed',()=>{
  const m=create('servant.gawain');action(m,1,'magic_workshop');const s=m.state,c=s.cards.find(c=>c.definitionId==='servant.gawain.skill.sc-gawain-1'&&c.ownerPlayerId==='p1')!;

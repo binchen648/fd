@@ -27,7 +27,7 @@ function setup(actualPlay=false,storedDefinition='card.cardb4',specialDeck=false
   {instanceId:secret,definitionId:storedDefinition,ownerPlayerId:'p2',controllerPlayerId:'p1',zone:'attack_area',visibility:{scope:'owner_only',ownerPlayerId:'p2'}},
   {instanceId:other,definitionId:'card.cardq1',ownerPlayerId:'p1',controllerPlayerId:'p2',zone:'attack_area',visibility:{scope:'owner_only',ownerPlayerId:'p1'}});
  delete s.abilityRuntime;
- rules.initializeAbilityRuntime(s,{...canonical,cards:{...canonical.cards,...loaded.cards,[COLD_SOURCE]:{...loaded.cards[COLD_SOURCE]!,ownerId:COLD_MASTER,initialZone:'skill',playKind:'activation_only',destinationZone:'field'}},characters:{...canonical.characters,[COLD_MASTER]:{id:COLD_MASTER,name:'狮子劫界离',class:'Master',kind:'master',cardIds:[COLD_SOURCE],publicInformation:{type:'master_package',initialMana:4}}}});
+ rules.initializeAbilityRuntime(s,{...canonical,cards:{...canonical.cards,...loaded.cards,[COLD_SOURCE]:{...loaded.cards[COLD_SOURCE]!,ownerId:COLD_MASTER,initialZone:'skill',playKind:'ability_only',destinationZone:'field'}},characters:{...canonical.characters,[COLD_MASTER]:{id:COLD_MASTER,name:'狮子劫界离',class:'Master',kind:'master',cardIds:[COLD_SOURCE],publicInformation:{type:'master_package',initialMana:4}}}});
  if(!actualPlay){s.abilityRuntime!.cardState[secret]={active:false,faceDown:true,playedRound:1};s.abilityRuntime!.cardState[other]={active:false,faceDown:true,playedRound:1};}
  s.eventPlacements=[];s.currentSituationModifiers=[];s.round.prioritySeat=1;s.players[0]!.locationId='magic_workshop';
  if(!actualPlay)advanceAbilityPhase(s,'battle',1);

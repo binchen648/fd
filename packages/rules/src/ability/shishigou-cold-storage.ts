@@ -1,9 +1,11 @@
 import type { GameState } from '../schema/game';
 import type { CardInstance } from '../schema/card';
-import { isActiveAbilitySource } from '../core/card-source-state';
+import { isActiveAbilitySource, physicalCardFaceStateMatches } from '../core/card-source-state';
 import {historicalGrantedMasterSource,liveGrantedMasterSource} from './native-master-granted-source';
 import { appendProcessedKey, doEventsOfType, doEventsOfTypesInOrder, doHasProcessedEvent, processedKeysWithPrefix } from '../do-incremental-capture';
-import type { AuthoringAbility, RuleNode, SafeEvent, ShishigouColdStorageLifecycle } from './types';
+import {isInnateMasterAbilityDefinition} from './native-master-contracts';
+import {isFaceUpActualAttackPlayFact} from './attack-entry-facts';
+import type { AuthoringAbility, ExecutableCardDefinition, RuleNode, SafeEvent, ShishigouColdStorageLifecycle } from './types';
 import { sameColorTokenAttribute } from './color-token';
 import { isAcceptedConditionalRevealedAttributeMarkerAbility } from './revealed-card-mechanics';
 
@@ -62,7 +64,7 @@ export function isColdStorageLifecycle(value:unknown):value is ShishigouColdStor
 function historicalNativeSource(s:GameState,id:string,actor:string):CardInstance|undefined {
   const r=s.abilityRuntime,source=s.cards.find(c=>c.instanceId===id),def=r?.pack.cards[COLD_SOURCE];
   if(!r||!source||source.instanceId!==actor+'-'+COLD_SOURCE||source.definitionId!==COLD_SOURCE||source.generatedBy||
-    source.ownerPlayerId!==actor||def?.cardType!=='master_skill'||def.playTiming?.mode!=='ability_only'||
+    source.ownerPlayerId!==actor||!def||!isInnateMasterAbilityDefinition(def as ExecutableCardDefinition)||
     !def.abilities.some(a=>a.id===COLD_STORE&&isColdStorageAbility(a,COLD_SOURCE))||!s.players.some(p=>p.id===actor))return;
   const master=r.pack.characters?.[COLD_MASTER];
   if(!('ownerId' in def)||def.ownerId!==COLD_MASTER||master?.kind!=='master'||!master.cardIds.includes(COLD_SOURCE))return;
@@ -82,7 +84,7 @@ export function coldStorageCandidates(s:GameState,id:string,actor:string,isAttac
   if(!r||r.preventEffects||s.round.activePhase!=='battle'||p?.locationId!=='magic_workshop'||!nativeSource(s,id,actor)||!isActiveAbilitySource(s,id))return [];
   const consumed=new Set(rows(s).flatMap(e=>e.cardInstanceId?[e.cardInstanceId]:[]));
   return s.cards.filter(c=>{
-    return c.zone==='attack_area'&&c.controllerPlayerId===actor&&r.cardState[c.instanceId]?.faceDown===true&&
+    return c.zone==='attack_area'&&c.controllerPlayerId===actor&&physicalCardFaceStateMatches(s,c.instanceId,true)&&
       !consumed.has(c.instanceId)&&!r.cardState[c.instanceId]?.shishigouColdStorage&&!r.cardState[c.instanceId]?.temporaryAttack&&isAttack(c);
   });
 }
@@ -97,7 +99,7 @@ export function captureColdStorageLifecycle(s:GameState,sourceId:string,actor:st
  * This is recorded only after the same authenticated command hid the entity. */
 export function recordColdStorage(s:GameState,sourceId:string,actor:string,physical:CardInstance,lifecycle:ShishigouColdStorageLifecycle):boolean {
   const r=s.abilityRuntime,cs=r?.cardState[physical.instanceId],p=s.players.find(p=>p.id===actor);
-  if(!r||!cs||cs.shishigouColdStorage||cs.faceDown!==true||p?.locationId!=='magic_workshop'||s.round.activePhase!=='battle'||!nativeSource(s,sourceId,actor)||physical.zone!=='removed_from_game'||physical.visibility.scope!=='hidden_until_trigger'||
+  if(!r||!cs||cs.shishigouColdStorage||!physicalCardFaceStateMatches(s,physical.instanceId,true)||p?.locationId!=='magic_workshop'||s.round.activePhase!=='battle'||!nativeSource(s,sourceId,actor)||physical.zone!=='removed_from_game'||physical.visibility.scope!=='hidden_until_trigger'||
     physical.controllerPlayerId!==actor||rows(s).some(e=>e.cardInstanceId===physical.instanceId)||!isColdStorageLifecycle(lifecycle)||
     lifecycle.controllerId!==actor||lifecycle.sourceCardId!==sourceId||lifecycle.originalOwner!==physical.ownerPlayerId||lifecycle.definitionId!==physical.definitionId||lifecycle.storedRound!==s.round.roundNumber||lifecycle.playedRound!==cs.playedRound)return false;
   const e:SafeEvent={type:COLD_RECEIPT,playerId:actor,visibility:INTERNAL,sourceCardId:sourceId,abilityId:COLD_STORE,
@@ -126,7 +128,7 @@ export function validColdStorageForRestore(s:GameState):boolean {
       exact(e.details,['definitionId','previousOwner','locationId','wasFaceDown','playedRound'])&&e.details.locationId===lifecycle.locationId&&e.details.wasFaceDown==='true'&&e.visibility===INTERNAL&&e.abilityId===COLD_STORE&&!!e.playerId&&!!e.sourceCardId&&
       !!historicalNativeSource(s,e.sourceCardId,e.playerId)&&Number.isSafeInteger(e.roundNumber)&&e.roundNumber!>=1&&e.roundNumber!<=s.round.roundNumber&&
       e.fromZone==='attack_area'&&e.toZone==='removed_from_game'&&!!physical&&physical.definitionId===e.details.definitionId&&physical.ownerPlayerId===e.details.previousOwner&&
-      physical.zone==='removed_from_game'&&physical.visibility.scope===(lifecycle.status==='hidden'?'hidden_until_trigger':'public')&&r.cardState[physical.instanceId]?.active===false&&r.cardState[physical.instanceId]?.faceDown===(lifecycle.status==='hidden')&&r.cardState[physical.instanceId]?.playedRound===lifecycle.playedRound&&doHasProcessedEvent(r.processedEvents,key(e));
+      physical.zone==='removed_from_game'&&physical.visibility.scope===(lifecycle.status==='hidden'?'hidden_until_trigger':'public')&&r.cardState[physical.instanceId]?.active===false&&physicalCardFaceStateMatches(s,physical.instanceId,lifecycle.status==='hidden')&&r.cardState[physical.instanceId]?.playedRound===lifecycle.playedRound&&doHasProcessedEvent(r.processedEvents,key(e));
   });
 }
 
@@ -207,7 +209,7 @@ function currentAgilityProof(s:GameState,actor:string,proof:ColdAgilityProof):bo
   if(proof.kind==='blocked')return c===s.cards.find(c=>c.ownerPlayerId===actor&&c.controllerPlayerId===actor&&c.zone==='deck');
   const cs=r.cardState[proof.topInstanceId];
   return !!cs&&cs.playedRound===s.round.roundNumber&&cs.playedAtSequence===proof.playedAtSequence&&cs.paidManaOnPlay===proof.paidMana&&
-    (!proof.wasAttack||!!r.attackPlayFacts?.some(f=>f.instanceId===c.instanceId&&f.definitionId===c.definitionId&&f.playerId===actor&&f.round===s.round.roundNumber&&!f.faceDown));
+    (!proof.wasAttack||!!r.attackPlayFacts?.some(f=>f.instanceId===c.instanceId&&f.definitionId===c.definitionId&&f.playerId===actor&&f.round===s.round.roundNumber&&isFaceUpActualAttackPlayFact(f)));
 }
 function validColdAgilityCast(s:GameState,e:SafeEvent):boolean {
   const r=s.abilityRuntime,l=e.cardInstanceId?r?.cardState[e.cardInstanceId]?.shishigouColdStorage:undefined,proof=l?.agilityProof;
@@ -221,7 +223,7 @@ function validColdAgilityCast(s:GameState,e:SafeEvent):boolean {
   if(e.roundNumber===s.round.roundNumber){
     const cs=r.cardState[c.instanceId];
     if(cs?.playedRound===e.roundNumber&&cs.playedAtSequence===proof.playedAtSequence&&cs.paidManaOnPlay!==proof.paidMana)return false;
-    if(proof.wasAttack&&!r.attackPlayFacts?.some(f=>f.instanceId===c.instanceId&&f.definitionId===c.definitionId&&f.playerId===e.playerId&&f.round===e.roundNumber&&!f.faceDown))return false;
+    if(proof.wasAttack&&!r.attackPlayFacts?.some(f=>f.instanceId===c.instanceId&&f.definitionId===c.definitionId&&f.playerId===e.playerId&&f.round===e.roundNumber&&isFaceUpActualAttackPlayFact(f)))return false;
   }
   return true;
 }
