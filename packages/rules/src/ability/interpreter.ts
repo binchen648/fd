@@ -1,5 +1,7 @@
-import {PARVATI_DRAW,PARVATI_DRAW_EFFECT,PARVATI_DRAW_FINISH,beginParvatiDraw,pendingParvatiDrawnCard,finishParvatiDraw,validParvatiDrawParent,validParvatiDrawHistory} from './parvati-draw';
-import {PARVATI_PLAY,PARVATI_DEFEAT,liveParvatiPlaySource,recordParvatiMagicBatch,parvatiTrishulaArmed,validParvatiTrishulaHistory} from './parvati-trishula';
+import {PARVATI_AROUND,recordParvatiAroundRecycle,validCurrentParvatiMovement,validParvatiAroundHistory} from './parvati-around';
+import {parvatiAtEliminationRisk} from './parvati-elimination';
+import {PARVATI_DRAW_SOURCE,PARVATI_DRAW,PARVATI_DRAW_EFFECT,PARVATI_DRAW_FINISH,beginParvatiDraw,pendingParvatiDrawnCard,finishParvatiDraw,validParvatiDrawParent,validParvatiDrawHistory,recordParvatiFormalDrawPlay} from './parvati-draw';
+import {PARVATI_PLAY,liveParvatiPlaySource,recordParvatiTrishulaDeclaration,recordParvatiTrishulaSelection,recordParvatiMagicBatch,parvatiTrishulaArmed,validParvatiTrishulaHistory} from './parvati-trishula';
 import { hasCurrentAlteraOrbitalEntry, hasHistoricalAlteraOrbitalEntry, qualifiesAsBattleAttack, readAlteraPlacementAnchor, planAlteraTearRelocation, commitAlteraTearRelocation, validAlteraRelocationHistory } from './battle-attack-eligibility';
 import { isNonRecursivePrintedAttackPower } from './printed-attack-rank';
 import { KIREI_EXECUTOR_CONDITION, KIREI_SUPERVISOR_CONDITION, KIREI_RECON_EFFECT, KIREI_ASCENSION, KIREI_BASIC_POWER, KIREI_ASCENSION_SUPERVISOR, KIREI_ASCENSION_EXECUTOR, KIREI_ASCENSION_DEFEAT_EFFECT, KIREI_DEFEAT_COMMITTED, isHistoricalKireiAscension, isKireiExecutorImmunity, isKireiSupervisorDefeat, isKireiBasicPower, kireiRole, nativeKireiRoleCondition, recordKireiClassIntel, knownKireiClassByPlayer, KIREI_INTEL_RECEIPT } from './kirei-role';
@@ -5190,7 +5192,7 @@ function candidates(s: GameState, ctx: EffectContext, target: RuleNode): string[
   if (ctx.abilityId === GARETH_LANCE_DISCARD && target.id === GARETH_LANCE_DISCARD) return garethLanceDiscardCandidates(s, ctx.controllerId);
   if (target.id === 'parvati-discard-basics') {
     return s.cards
-      .filter(c => c.controllerPlayerId === ctx.controllerId && c.zone === 'discard' && definition(s, c.instanceId)?.cardType === 'basic_attack')
+      .filter(c => c.ownerPlayerId === ctx.controllerId && c.controllerPlayerId === ctx.controllerId && c.zone === 'discard' && definition(s, c.instanceId)?.cardType === 'basic_attack')
       .map(c => c.instanceId);
   }
   if (target.id === 'parvati-trishula-hand') {
@@ -5995,16 +5997,7 @@ function condition(s: GameState, ctx: EffectContext, c: RuleNode): boolean {
       const extra = structuredCounterValue(s, p.id, 'gareth_wolf_next_extra');
       return (engaged.length - 1 + extra) >= 1;
     }
-    case 'parvati_at_elimination_risk': {
-      const round = s.round.roundNumber;
-      const keep = round <= 8 ? 4 : round === 9 ? 3 : round === 10 ? 2 : 0;
-      if (keep === 0) return false;
-      const sortedDesc = s.players
-        .filter(pl => pl.status === 'active')
-        .map(pl => pl.vp + (pl.pseudoVp ?? 0))
-        .sort((a, b) => b - a);
-      return sortedDesc.length > keep && (p.vp + (p.pseudoVp ?? 0)) <= sortedDesc[keep]!;
-    }
+    case 'parvati_at_elimination_risk': return parvatiAtEliminationRisk(s,ctx.controllerId);
     case 'parvati_trishula_armed':
       return parvatiTrishulaArmed(s,ctx.sourceCardId,ctx.controllerId);
     case 'romulus_all_battle_opponents_are_rome':
@@ -10366,7 +10359,7 @@ function drainCurseGuardPlayQueue(s: GameState, onlyBatch?:string):void {
       if(q.cursor%2===0){q.guardChecked=false;delete q.guardProtection;}
     });
     if(!q.guardEligible&&e.type==='on_card_played'){
-      recordFrankFormalPlayReceipt(s,e);recordEventPoolLossPlayReceipt(s,e);
+      recordFrankFormalPlayReceipt(s,e);recordEventPoolLossPlayReceipt(s,e);recordParvatiFormalDrawPlay(s,e);
     }
     if(dark)appendProcessedKey(runtime(s).processedEvents,e.id);
     else processEvent(s,guard?{...e,curseGuardPlayProtection:guard}:e);
@@ -11019,8 +11012,7 @@ export function ordinaryRedSkillSourceEligible(s:GameState, source:CardInstance,
   if ((a.kind==='passive' && !a.activation.phase && !a.activation.opens &&
       (!a.activation.trigger || ['while_active','when_play_requirements_checked'].includes(String(a.activation.trigger)))) ||
       a.kind==='declaration_reveal') return true;
-  if (!event) return (isLogicalDayJoinAbility(a) && logicalDayJoinAvailable(s,source.instanceId,a,source.controllerPlayerId)) ||
-    (a.id===PARVATI_DEFEAT&&parvatiTrishulaArmed(s,source.instanceId,source.controllerPlayerId));
+  if (!event) return isLogicalDayJoinAbility(a) && logicalDayJoinAvailable(s,source.instanceId,a,source.controllerPlayerId);
   const id=source.instanceId,ctx=context(s,id,a.id,event), round=s.round.roundNumber;
   const ownPlay=event.type==='on_card_played' && event.sourceCardId===id && event.playerId===source.controllerPlayerId;
   // Multiple clauses may be committed by the same play even if an earlier one
@@ -12084,12 +12076,12 @@ function fullRecycleListener(s: GameState, ownerId: string): CardInstance | unde
     definition(s,c.instanceId)?.abilities.some(isFullDiscardRecyclePowerAbility));
 }
 
-function shuffleDiscardCardsIntoDeck(s: GameState, ownerId: string, selected: readonly CardInstance[]): number {
+function shuffleDiscardCardsIntoDeck(s: GameState, ownerId: string, selected: readonly CardInstance[], origin?: {sourceCardId:string;abilityId:string}): number {
   const discard = s.cards.filter(c => c.ownerPlayerId === ownerId && c.zone === 'discard');
   const chosen = new Set(selected.map(c => c.instanceId));
   const moves = discard.filter(c => chosen.has(c.instanceId));
   let moved = 0;
-  for (const c of moves) moved += moveCard(s,c.instanceId,'deck');
+  for (const c of moves) moved += moveCard(s,c.instanceId,'deck',origin);
   if (!moved) return 0;
   shuffle(s,ownerId);
   if (moved === discard.length && discard.every(c=>c.zone==='deck') && fullRecycleListener(s, ownerId)) {
@@ -14824,53 +14816,26 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
       const selected = ctx.selections[str(effect.target)] ?? [];
       if (selected.length !== 3 || new Set(selected).size !== 3) reject('illegal_target', 'Must select 3 distinct basic attacks from discard');
       const cards = selected.map(id => card(s, id));
-      if (cards.some(c => c.controllerPlayerId !== p.id || c.zone !== 'discard' || definition(s, c.instanceId)?.cardType !== 'basic_attack')) {
+      if (cards.some(c => c.ownerPlayerId !== p.id || c.controllerPlayerId !== p.id || c.zone !== 'discard' || definition(s, c.instanceId)?.cardType !== 'basic_attack')) {
         reject('illegal_target', 'Selected cards must be controller basic attacks in discard');
       }
-      const primaryAttrs = cards.map(c => {
-        const attr = getEffectiveCardAttributes(s, c.instanceId)[0] ?? '';
-        return normalizeColorTokenAttribute(attr) ?? attr;
-      });
-      shuffleDiscardCardsIntoDeck(s, p.id, cards);
-      const distinct = new Set(primaryAttrs.filter(Boolean));
-      if (distinct.size === 3) {
-        installTargetedTotalPower(s, ctx, [p.id], 4, 'parvati_imaginary_around_power');
-      } else if (distinct.size === 1) {
-        const moveTarget: RuleNode = {
-          id: 'parvati-imaginary-move',
-          type: 'location',
-          constraints: [{ type: 'any_enabled_location' }],
-          count: { min: 1, max: 1 },
-        };
-        const destinations = (
-          goredolfOwnTurnMovementLocked(s, p.id) ||
-          movementLockedByPersistentRule(s, p.id) ||
-          rulerSealMovementLocked(s, p.id)
-        )
-          ? []
-          : candidates(s, ctx, moveTarget).filter(id =>
-              id !== p.locationId &&
-              id !== 'moon_holy_grail' &&
-              quoteAmakusaVoluntaryEntry(s, p.id, id as LocationId, p.id)?.affordable !== false
-            );
-        if (destinations.length) {
-          r.pendingDecision = {
-            id: nextId(s, 'parvati-imaginary-move'),
-            controllerId: p.id,
-            context: ctx,
-            target: moveTarget,
-            candidates: destinations,
-            min: 1,
-            max: 1,
-            remainingEffects: [],
-          };
-        }
+      const attributeRows=cards.map(c=>({id:c.instanceId,attrs:getEffectiveCardAttributes(s,c.instanceId)}));
+      if(shuffleDiscardCardsIntoDeck(s,p.id,cards,ctx)!==3)reject('resolution_failed','Parvati must recycle three actual basic attacks');
+      const receipt=recordParvatiAroundRecycle(s,ctx,attributeRows);
+      if(!receipt)reject('resolution_failed','Parvati recycle must preserve the actual effective attributes');
+      if(receipt.details?.branch==='power'){
+        installTargetedTotalPower(s,ctx,[p.id],4,'parvati_imaginary_around_power');
+      } else if(receipt.details?.branch==='movement'){
+        const decision=parvatiImaginaryMoveDecision(s,ctx,nextId(s,'parvati-imaginary-move'));
+        if(decision)r.pendingDecision=decision;
       }
       break;
     }
     case 'parvati_trishula_play': {
+      if(!recordParvatiTrishulaDeclaration(s,ctx.sourceCardId,p.id))reject('invalid_source','Trishula requires the actual action source');
       const hand=parvatiTrishulaHandDecision(s,ctx,nextId(s,'parvati-trishula-hand'));
       if(hand)r.pendingDecision=hand;
+      else if(!recordParvatiTrishulaSelection(s,ctx.sourceCardId,p.id,[]))reject('resolution_failed','Trishula empty selection did not settle');
       break;
     }
     case 'claim_and_discard_location_events': {
@@ -15368,7 +15333,7 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
       }
       processEvent(s, { id: nextId(s, 'declare'), type: 'on_use_declared', playerId: p.id, sourceCardId: ctx.sourceCardId, playedCards: [{ instanceId: ctx.sourceCardId, controllerId: p.id, cardType: definition(s, ctx.sourceCardId)!.cardType, faceDown: effect.face === 'face_down' }] });
       const playEvent:AbilityEvent={ id: nextId(s, 'play'), type: 'on_card_played', playerId: p.id, sourceCardId: ctx.sourceCardId, playedCards: [{ instanceId: ctx.sourceCardId, controllerId: p.id, cardType: definition(s, ctx.sourceCardId)!.cardType, faceDown: effect.face === 'face_down' }] };
-      recordFrankFormalPlayReceipt(s,playEvent);
+      recordFrankFormalPlayReceipt(s,playEvent);recordParvatiFormalDrawPlay(s,playEvent);
       recordEventPoolLossPlayReceipt(s,playEvent);
       processEvent(s,playEvent);
       break;
@@ -18266,7 +18231,7 @@ function exactNumberMap(left: Record<string, number>, right: Record<string, numb
 
 /** Restore-time semantic/provenance gate for executable deferred AbilityRuntime state. */
 export function isDeferredAbilityRuntimeProvenanceValidForRestore(s: GameState): boolean {
-  if(!validParvatiTrishulaHistory(s)||!validParvatiDrawHistory(s))return false;
+  if(!validParvatiTrishulaHistory(s)||!validParvatiDrawHistory(s)||!validParvatiAroundHistory(s))return false;
   if(!validNativeRoundAttemptStateForRestore(s)||!validSakuraCorrosionTransfersForRestore(s)||!validEmiyaUbwBuildHistoryForRestore(s))return false;
   if (!validTwelveLaborsForRestore(s)) return false;
   if(!validEventPoolLossForRestore(s))return false;
@@ -19058,6 +19023,21 @@ function finishSakuraCorrosion(s:GameState,d:PendingDecision,selected:string[]):
   r.events.push({type:'sakura_corrosion_committed',playerId:owner,sourceCardId:source.instanceId,abilityId:ctx.abilityId,movedCount:selected.length});
 }
 
+/** Rebuild the entire current move window from the actual three recycled entities. */
+function parvatiImaginaryMoveDecision(s:GameState,ctx:EffectContext,id:string):PendingDecision|undefined {
+  const r=runtime(s),source=s.cards.find(c=>c.instanceId===ctx.sourceCardId),selected=ctx.selections['parvati-discard-basics'];
+  if(!/^parvati-imaginary-move-[1-9][0-9]*$/.test(id)||ctx.abilityId!==PARVATI_AROUND||
+    !source||source.controllerPlayerId!==ctx.controllerId||source.definitionId!==PARVATI_DRAW_SOURCE||!isActiveCardSource(s,source.instanceId)||
+    s.round.activePhase!=='action'||r.usedAbilities[source.instanceId+':'+ctx.abilityId]!==s.round.roundNumber||
+    Object.keys(ctx.selections).length!==1||selected?.length!==3||new Set(selected).size!==3)return;
+  if(!validCurrentParvatiMovement(s,ctx,selected)||!selected.every(cardId=>s.cards.some(c=>c.instanceId===cardId&&c.ownerPlayerId===ctx.controllerId&&c.zone==='deck'&&definition(s,cardId)?.cardType==='basic_attack')))return;
+  if(goredolfOwnTurnMovementLocked(s,ctx.controllerId)||movementLockedByPersistentRule(s,ctx.controllerId)||rulerSealMovementLocked(s,ctx.controllerId))return;
+  const target:RuleNode={id:'parvati-imaginary-move',type:'location',constraints:[{type:'any_enabled_location'}],count:{min:1,max:1}};
+  const destinations=candidates(s,ctx,target).filter(location=>location!==player(s,ctx.controllerId).locationId&&location!=='moon_holy_grail'&&
+    quoteAmakusaVoluntaryEntry(s,ctx.controllerId,location as LocationId,ctx.controllerId)?.affordable!==false);
+  if(!destinations.length)return;
+  return {id,controllerId:ctx.controllerId,context:ctx,target,candidates:destinations,min:1,max:1,remainingEffects:[]};
+}
 function parvatiImaginaryDiscardDecision(s:GameState,ctx:EffectContext,id:string):PendingDecision|undefined{
   if(!/^parvati-imaginary-discard-[1-9][0-9]*$/.test(id)||ctx.abilityId!==PARVATI_DRAW||
      Object.keys(ctx.selections).length!==1||ctx.selections['parvati-drawn-card']?.length!==1)return;
@@ -19211,19 +19191,9 @@ export function isCanonicalGenericPendingDecisionForRestore(s: GameState, decisi
     const expected=parvatiImaginaryDiscardDecision(s,decision.context,decision.id);
     return !!expected&&exactRestoreValue(expected,decision);
   }
-  if (decision.target.id === 'parvati-imaginary-move') {
-    if (decision.context.abilityId !== 'sc-parvati-2.imaginary-around' ||
-        decision.remainingEffects.length !== 0 || decision.min !== 1 || decision.max !== 1 ||
-        new Set(decision.candidates).size !== decision.candidates.length ||
-        goredolfOwnTurnMovementLocked(s, decision.controllerId) ||
-        movementLockedByPersistentRule(s, decision.controllerId) ||
-        rulerSealMovementLocked(s, decision.controllerId)) return false;
-    const legal = new Set(candidates(s, decision.context, decision.target).filter(id =>
-      id !== player(s, decision.controllerId).locationId &&
-      id !== 'moon_holy_grail' &&
-      quoteAmakusaVoluntaryEntry(s, decision.controllerId, id as LocationId, decision.controllerId)?.affordable !== false
-    ));
-    return decision.candidates.length > 0 && decision.candidates.every(id => legal.has(id));
+  if(decision.target.id==='parvati-imaginary-move'){
+    const expected=parvatiImaginaryMoveDecision(s,decision.context,decision.id);
+    return !!expected&&exactRestoreValue(expected,decision);
   }
   if (decision.target.id === 'parvati-trishula-hand' || decision.context.abilityId===PARVATI_PLAY) {
     const expected=parvatiTrishulaHandDecision(s,decision.context,decision.id);
@@ -30273,17 +30243,8 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
         delete r.pendingDecision;break;
       }
       if (d.target.id === 'parvati-imaginary-move') {
-        if (goredolfOwnTurnMovementLocked(s, playerId) ||
-            movementLockedByPersistentRule(s, playerId) ||
-            rulerSealMovementLocked(s, playerId))
-          reject('illegal_action', 'Movement is currently locked');
-        const legalDestinations = candidates(s, d.context, d.target).filter(id =>
-          id !== player(s, playerId).locationId &&
-          id !== 'moon_holy_grail' &&
-          quoteAmakusaVoluntaryEntry(s, playerId, id as LocationId, playerId)?.affordable !== false
-        );
-        if (!Array.isArray(selected) || selected.length !== 1 || !d.candidates.includes(selected[0]!) || !legalDestinations.includes(selected[0]!))
-          reject('illegal_target', 'Select a valid destination');
+        if(!isCanonicalGenericPendingDecisionForRestore(s,d)||!Array.isArray(selected)||selected.length!==1||!d.candidates.includes(selected[0]!))
+          reject('illegal_target','Select a valid destination');
         const moveCtx: EffectContext = { ...d.context, selections: { ...d.context.selections, 'parvati-imaginary-move': [selected[0]!] } };
         delete r.pendingDecision;
         resolveEffect(s, moveCtx, { type: 'move_player', player: 'controller', to: 'parvati-imaginary-move' });
@@ -30294,6 +30255,7 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
             !selected.every(id => d.candidates.includes(id)))
           reject('illegal_target', 'Select up to 3 distinct basic attacks from hand');
         delete r.pendingDecision;
+        if(!recordParvatiTrishulaSelection(s,d.context.sourceCardId,playerId,selected))reject('invalid_source','Trishula selection requires a real declaration');
         if (selected.length) {
           if(!liveParvatiPlaySource(s,card(s,d.context.sourceCardId),playerId)||r.usedAbilities[d.context.sourceCardId+':'+PARVATI_PLAY]!==s.round.roundNumber)
             reject('invalid_source','Trishula requires its own committed action source');
@@ -32207,7 +32169,7 @@ function playBatch(s: GameState, playerId: string, choices: BabylonPlay[], quota
       ])};
     const r=runtime(s);
     (r.pendingCurseGuardPlayQueue??=[]).unshift(frame);
-    if(hasGuardOpportunity)for(const pair of frame.pairs){recordFrankFormalPlayReceipt(s,pair[1]);recordEventPoolLossPlayReceipt(s,pair[1]);}
+    if(hasGuardOpportunity)for(const pair of frame.pairs){recordFrankFormalPlayReceipt(s,pair[1]);recordEventPoolLossPlayReceipt(s,pair[1]);recordParvatiFormalDrawPlay(s,pair[1]);}
     drainCurseGuardPlayQueue(s,frame.batch.id);
   }
   if(afterBatch) {

@@ -1,3 +1,6 @@
+import {validParvatiAroundHistory} from '../../src/ability/parvati-around';
+import {settleShirouAvalon} from '../../src/ability/shirou-elimination-rescue';
+import {parvatiAtEliminationRisk} from '../../src/ability/parvati-elimination';
 import { describe, expect, it } from 'vitest';
 import {
   createMatchSession,
@@ -92,7 +95,7 @@ describe('Lancer Batch 2b: Parvati (帕尔瓦蒂)', () => {
     ((s.abilityRuntime!.structuredPlayerFlagsByPlayer??={})[p.id]??={}).parvati_trishula_defeat_round=1;
     expect(session.dispatchPlayerAction(p.id,{type:'activate_ability',cardInstanceId:np.instanceId,abilityId:'sc-parvati-3.trishula-defeat'}).ok).toBe(false);
   });
-  it('sc-parvati-1 draws 3 and grants +1 hand limit on True Name Release, and elimination-risk boost activates including cutoff ties (Ruling 1)', () => {
+  it('sc-parvati-1 draws 3 and grants +1 hand limit on True Name Release, and elimination-risk boost activates only when the actual next elimination removes the player', () => {
     const session = createParvatiSession(101);
     const p1Id = session.state.players.find(p => p.servantCardId === 'servant.parvati')!.id;
     const s1Id = session.state.cards.find(c => c.controllerPlayerId === p1Id && c.definitionId === 'servant.parvati.skill.sc-parvati-1')!.instanceId;
@@ -136,11 +139,15 @@ describe('Lancer Batch 2b: Parvati (帕尔瓦蒂)', () => {
       abilityId: 'sc-parvati-1.elimination-boost',
     }).ok).toBe(false);
 
-    // Case C: tied at 4th/5th cutoff ([10, 9, 8, 6, 6, 4, 3], Parvati = 6) -> ALLOWED per Ruling 1!
+    // Case C: tied at 4th/5th cutoff is safe under the actual shared rule (owner 2026-12-31 clarification).
     playerOf(session, p1Id).vp = 6;
     const otherVpsTied = [10, 9, 8, 6, 4, 3];
     session.state.players.filter(pl => pl.id !== p1Id).forEach((pl, idx) => { pl.vp = otherVpsTied[idx]!; });
     setActionTurn(session, p1Id, 8);
+    expect(session.dispatchPlayerAction(p1Id,{
+      type:'activate_ability',cardInstanceId:s1Id,abilityId:'sc-parvati-1.elimination-boost',
+    }).ok).toBe(false);
+    playerOf(session,p1Id).vp=5;
     const boost = session.dispatchPlayerAction(p1Id, {
       type: 'activate_ability',
       cardInstanceId: s1Id,
@@ -195,6 +202,64 @@ describe('Lancer Batch 2b: Parvati (帕尔瓦蒂)', () => {
     expect(playerOf(session, p1Id).vp).toBeGreaterThanOrEqual(vpBeforeBattle + 3);
   });
 
+  it('predicts only the actual shared cutoff at the next R8/R9/R10 checkpoint, including pseudo VP and active status',()=>{
+    const session=createParvatiSession(107),s=session.state,p=playerOf(session,'p1');
+    for(const [round,keep] of [[7,4],[8,4],[9,3],[10,2]] as const){
+      s.round.roundNumber=round;
+      p.vp=6;p.pseudoVp=0;
+      s.players.filter(x=>x.id!==p.id).forEach((x,i)=>{x.vp=i<keep-1?10-i:i===keep-1?6:0;x.pseudoVp=0;});
+      expect(parvatiAtEliminationRisk(s,p.id)).toBe(false);
+      p.vp=5;expect(parvatiAtEliminationRisk(s,p.id)).toBe(true);
+      p.pseudoVp=1;expect(parvatiAtEliminationRisk(s,p.id)).toBe(false);
+    }
+    p.pseudoVp=0;p.status='eliminated';expect(parvatiAtEliminationRisk(s,p.id)).toBe(false);
+    p.status='active';s.round.roundNumber=11;expect(parvatiAtEliminationRisk(s,p.id)).toBe(false);
+  });
+  it('actual 3X pseudo-VP purchased opening configuration keeps a safe Parvati tied at the real R8 cutoff',()=>{
+    const m=createMatchSession({seed:101,preserveRosterOrder:true,randomizeInitialSeats:false,humanPlayerId:'p1',humanPlayerIds:['p1','p2','p3'],
+      startingMasterIds:[...referenceSevenMasters],startingPseudoVpByPlayerId:{p1:1},
+      startingServantIds:['servant.parvati','servant.artoriac','servant.drake','servant.achilles','servant.artoria-alt','servant.ereshkigal','servant.tomoe']});
+    finishOpening(m);const p=playerOf(m,'p1');expect(p.pseudoVp).toBe(1);p.vp=5;
+    m.state.players.filter(x=>x.id!==p.id).forEach((other,i)=>{other.vp=[10,9,8,6,4,3][i]!;});
+    setActionTurn(m,p.id,8);const cmd={type:'activate_ability' as const,cardInstanceId:'p1-servant.parvati.skill.sc-parvati-1',abilityId:'sc-parvati-1.elimination-boost'};
+    expect(m.dispatchPlayerAction(p.id,cmd).ok).toBe(false);
+    p.vp=4;expect(m.dispatchPlayerAction(p.id,cmd).ok).toBe(true);
+  });
+  it('does not consume a native automatic first-elimination rescue merely by predicting the Parvati risk',()=>{
+    const m=createMatchSession({seed:17,preserveRosterOrder:true,randomizeInitialSeats:false,humanPlayerId:'p1',humanPlayerIds:['p1','p2','p3'],
+      startingMasterIds:['master.shirou-emiya','master.waver','master.celenike','master.dan','master.caren','master.bazett','master.fujino'],
+      startingServantIds:['servant.parvati','servant.drake','servant.achilles','servant.tomoe','servant.kintoki','servant.jeanne','servant.medea']});
+    finishOpening(m);const s=m.state,p=playerOf(m,'p1');
+    setActionTurn(m,p.id,8);p.vp=0;p.mana=10;for(const other of s.players.filter(x=>x.id!==p.id))other.vp=10;
+    const before=structuredClone(s.abilityRuntime!.usedAbilities);
+    expect(parvatiAtEliminationRisk(s,p.id)).toBe(false);expect(s.abilityRuntime!.usedAbilities).toEqual(before);expect(p.mana).toBe(10);
+    // The existing authoritative automatic rescue, not the prediction, consumes it at the real round-end boundary.
+    s.round.activePhase='round_end';expect(settleShirouAvalon(s,[p.id])).toEqual([]);expect(p.mana).toBe(0);
+    setActionTurn(m,p.id,9);expect(parvatiAtEliminationRisk(s,p.id)).toBe(true);
+  });
+  it('a genuinely recycled same-colour batch cannot restore a narrowed or falsified movement window',()=>{
+    const session=createParvatiSession(205),s=session.state;
+    const p=s.players.find(x=>x.servantCardId==='servant.parvati')!;
+    const source=s.cards.find(c=>c.ownerPlayerId===p.id&&c.definitionId==='servant.parvati.skill.sc-parvati-2')!;
+    p.mana=12;p.locationId='miyama_town';setActionTurn(session,p.id,1);
+    stageAndConfirmSkill(session,p.id,source.instanceId);
+    const drawn=s.abilityRuntime!.pendingDecision!;expect(drawn.target.id).toBe('parvati-imaginary-discard');
+    expect(session.dispatchPlayerAction(p.id,{type:'choose_target',decisionId:drawn.id,selectedIds:['keep']}).ok).toBe(true);
+    const cards=s.cards.filter(c=>c.ownerPlayerId===p.id&&c.definitionId==='card.carda3');
+    expect(cards).toHaveLength(3);for(const c of cards){c.zone='discard';c.visibility={scope:'public'};}
+    expect(session.dispatchPlayerAction(p.id,{type:'activate_ability',cardInstanceId:source.instanceId,abilityId:'sc-parvati-2.imaginary-around'}).ok).toBe(true);
+    const d=s.abilityRuntime!.pendingDecision!;
+    expect(session.dispatchPlayerAction(p.id,{type:'choose_target',decisionId:d.id,selectedIds:cards.map(c=>c.instanceId)}).ok).toBe(true);
+    const move=s.abilityRuntime!.pendingDecision!;
+    expect(move.target.id).toBe('parvati-imaginary-move');expect(move.candidates.length).toBeGreaterThan(1);
+    expect(cards.every(c=>cardOf(session,c.instanceId).zone==='deck')).toBe(true);
+    const choices=[...move.candidates];
+    move.candidates=choices.slice(0,1);
+    expect(()=>restoreMatchSession(session.serializeSession(),{restorePackKind:'production_executable'})).toThrow();
+    move.candidates=choices;
+    move.context.selections['parvati-discard-basics']=[cards[0]!.instanceId,cards[0]!.instanceId,cards[1]!.instanceId];
+    expect(()=>restoreMatchSession(session.serializeSession(),{restorePackKind:'production_executable'})).toThrow();
+  });
   it('sc-parvati-2 plays below 8 mana, offers draw+optional discard (surviving restore), and shuffles 3 discard basics for +4 total power or move', () => {
     const session = createParvatiSession(202);
     const p1Id = session.state.players.find(p => p.servantCardId === 'servant.parvati')!.id;
@@ -257,10 +322,8 @@ describe('Lancer Batch 2b: Parvati (帕尔瓦蒂)', () => {
     const p1b = session2.state.players.find(p => p.servantCardId === 'servant.parvati')!.id;
     const s2b = session2.state.cards.find(c => c.controllerPlayerId === p1b && c.definitionId === 'servant.parvati.skill.sc-parvati-2')!.instanceId;
     playerOf(session2, p1b).locationId = 'miyama_town';
-    cardOf(session2, s2b).zone = 'attack_area';
-    cardOf(session2, s2b).visibility = { scope: 'public' };
-    session2.state.abilityRuntime!.cardState[s2b] = { active: true, faceDown: false, playedRound: 1, playedAtSequence: 1 };
-    setActionTurn(session2, p1b, 1);
+    playerOf(session2,p1b).mana=12;setActionTurn(session2,p1b,1);stageAndConfirmSkill(session2,p1b,s2b);
+    expect(session2.dispatchPlayerAction(p1b,{type:'choose_target',decisionId:session2.state.abilityRuntime!.pendingDecision!.id,selectedIds:['keep']}).ok).toBe(true);
 
     const threeArts = session2.state.cards.filter(c => c.controllerPlayerId === p1b && c.definitionId === 'card.carda3');
     expect(threeArts).toHaveLength(3);
@@ -299,10 +362,8 @@ describe('Lancer Batch 2b: Parvati (帕尔瓦蒂)', () => {
     const lp1 = sessionLock.state.players.find(p => p.servantCardId === 'servant.parvati')!.id;
     const ls2 = sessionLock.state.cards.find(c => c.controllerPlayerId === lp1 && c.definitionId === 'servant.parvati.skill.sc-parvati-2')!.instanceId;
     playerOf(sessionLock, lp1).locationId = 'miyama_town';
-    cardOf(sessionLock, ls2).zone = 'attack_area';
-    cardOf(sessionLock, ls2).visibility = { scope: 'public' };
-    sessionLock.state.abilityRuntime!.cardState[ls2] = { active: true, faceDown: false, playedRound: 1, playedAtSequence: 1 };
-    setActionTurn(sessionLock, lp1, 1);
+    playerOf(sessionLock,lp1).mana=12;setActionTurn(sessionLock,lp1,1);stageAndConfirmSkill(sessionLock,lp1,ls2);
+    expect(sessionLock.dispatchPlayerAction(lp1,{type:'choose_target',decisionId:sessionLock.state.abilityRuntime!.pendingDecision!.id,selectedIds:['keep']}).ok).toBe(true);
     installRulerSealMovementLock(sessionLock.state, lp1);
     const lockArts = sessionLock.state.cards.filter(c => c.controllerPlayerId === lp1 && c.definitionId === 'card.carda3');
     for (const c of lockArts) c.zone = 'discard';
@@ -313,6 +374,71 @@ describe('Lancer Batch 2b: Parvati (帕尔瓦蒂)', () => {
     expect(playerOf(sessionLock, lp1).locationId).toBe('miyama_town');
   });
 
+  it.each([
+    {branch:'movement',attrs:[['\u529b\u91cf','\u9b54\u672f'],['\u8fc5\u6377','\u9b54\u6cd5'],['\u9b54\u672f']]},
+    {branch:'power',attrs:[['\u529b\u91cf','\u7279\u6b8a'],['\u9b54\u672f'],['\u654f\u6377']]},
+    {branch:'none',attrs:[['\u529b\u91cf','\u9b54\u672f'],['\u8fc5\u6377','\u9b54\u6cd5'],['\u529b\u91cf','\u654f\u6377']]}
+  ])('settles the owner-confirmed multi-attribute $branch with actual discard recycling and a bounded attribute fixture',({branch,attrs})=>{
+    const m=createParvatiSession(205),s=m.state,p=s.players.find(x=>x.servantCardId==='servant.parvati')!;
+    const source=s.cards.find(c=>c.ownerPlayerId===p.id&&c.definitionId==='servant.parvati.skill.sc-parvati-2')!;
+    p.locationId='miyama_town';p.mana=12;setActionTurn(m,p.id);stageAndConfirmSkill(m,p.id,source.instanceId);
+    expect(m.dispatchPlayerAction(p.id,{type:'choose_target',decisionId:s.abilityRuntime!.pendingDecision!.id,selectedIds:['keep']}).ok).toBe(true);
+    const cards=s.cards.filter(c=>c.ownerPlayerId===p.id&&c.definitionId==='card.carda3');expect(cards).toHaveLength(3);
+    // Current production has no multi-attribute basic print or discard transformation surviving zone cleanup.
+    // Bound only the input attributes; the real native choice, physical moves, modifier and location are not injected.
+    cards.forEach((c,i)=>{c.zone='discard';c.visibility={scope:'public'};(s.abilityRuntime!.cardState[c.instanceId]??={}).attributeOverrides=attrs[i]!;});
+    const before=projectCurrentPlayerPowers(s,[p.id])[p.id]??0;
+    expect(m.dispatchPlayerAction(p.id,{type:'activate_ability',cardInstanceId:source.instanceId,abilityId:'sc-parvati-2.imaginary-around'}).ok).toBe(true);
+    expect(m.dispatchPlayerAction(p.id,{type:'choose_target',decisionId:s.abilityRuntime!.pendingDecision!.id,selectedIds:cards.map(c=>c.instanceId)}).ok).toBe(true);
+    expect(cards.every(c=>cardOf(m,c.instanceId).zone==='deck')).toBe(true);
+    expect(s.abilityRuntime!.events.find(e=>e.type==='parvati_around_recycled')?.details?.branch).toBe(branch);
+    expect((projectCurrentPlayerPowers(s,[p.id])[p.id]??0)-before).toBe(branch==='power'?4:0);
+    // The bounded injected discard transform is intentionally not a signed replay fixture.
+    // Validate the actual post-cleanup authoritative recycle history, then commit the real move.
+    expect(validParvatiAroundHistory(s)).toBe(true);
+    if(branch==='movement'){
+      const move=s.abilityRuntime!.pendingDecision!;expect(move.target.id).toBe('parvati-imaginary-move');expect(move.candidates).toContain('shinto');
+      expect(m.dispatchPlayerAction(p.id,{type:'choose_target',decisionId:move.id,selectedIds:['shinto']}).ok).toBe(true);
+      expect(playerOf(m,p.id).locationId).toBe('shinto');
+    }else expect(s.abilityRuntime!.pendingDecision).toBeUndefined();
+  });
+  it.each(['before','after'] as const)('actual Astolfo closure %s the battle defeat selection respects the unified live-source and settled-result rule',when=>{
+    const m=createMatchSession({seed:20260904,preserveRosterOrder:true,humanPlayerId:'p1',humanPlayerIds:['p1','p2','p3'],
+      startingMasterIds:['master.kayneth','master.shinji','master.kiritsugu','master.maiya','master.gatou','master.irisviel','master.olga-marie'],
+      startingServantIds:['servant.parvati','servant.astolfo','servant.drake','servant.achilles','servant.artoria-alt','servant.ereshkigal','servant.tomoe']});
+    finishOpening(m);const s=m.state,p=playerOf(m,'p1'),op=playerOf(m,'p2');
+    s.eventPlacements=[];s.currentSituationModifiers=[];delete s.currentSituationCardId;
+    for(const x of s.players){x.locationId=['p1','p2','p3'].includes(x.id)?'miyama_town':'magic_workshop';x.mana=20;}
+    const source='p1-servant.parvati.skill.sc-parvati-3',astolfo='p2-servant.astolfo.skill.sc-astolfo-3';
+    setActionTurn(m,'p1');stageAndConfirmSkill(m,'p1',source);
+    const arts=s.cards.filter(c=>c.ownerPlayerId==='p1'&&c.definitionId==='card.carda3');
+    expect(arts).toHaveLength(3);for(const c of arts)c.zone='hand';
+    expect(m.dispatchPlayerAction('p1',{type:'activate_ability',cardInstanceId:source,abilityId:'sc-parvati-3.trishula-play'}).ok).toBe(true);
+    expect(m.dispatchPlayerAction('p1',{type:'choose_target',decisionId:s.abilityRuntime!.pendingDecision!.id,selectedIds:arts.map(c=>c.instanceId)}).ok).toBe(true);
+    setActionTurn(m,'p2');stageAndConfirmSkill(m,'p2',astolfo);
+    s.round.activePhase='battle';
+    if(when==='after'){
+      s.round.prioritySeat=p.seat;
+      expect(m.dispatchPlayerAction('p1',{type:'activate_ability',cardInstanceId:source,abilityId:'sc-parvati-3.trishula-defeat'}).ok).toBe(true);
+      expect(m.dispatchPlayerAction('p1',{type:'choose_target',decisionId:s.abilityRuntime!.pendingDecision!.id,selectedIds:['p3']}).ok).toBe(true);
+      expect(hasEffectDefeat(s,'p3')).toBe(true);
+    }
+    s.round.prioritySeat=op.seat;
+    for(const other of s.players)if(other.id!=='p2')other.mana=0;
+    expect(m.dispatchPlayerAction('p2',{type:'activate_ability',cardInstanceId:astolfo,abilityId:astolfo.slice(3)+'.casseur-de-logistille'}).ok).toBe(true);
+    expect(s.abilityRuntime!.pendingDecision?.candidates).toContain(source);
+    expect(m.dispatchPlayerAction('p2',{type:'choose_target',decisionId:s.abilityRuntime!.pendingDecision!.id,selectedIds:[source]}).ok).toBe(true);
+    for(let i=0;i<7&&s.abilityRuntime!.responseWindows.length;i++){
+      const w=s.abilityRuntime!.responseWindows[0]!;expect(m.dispatchPlayerAction(w.controllerId,{type:'decline_this_window',windowId:w.id}).ok).toBe(true);
+    }
+    expect(cardOf(m,source).zone).toBe('skill');expect(s.abilityRuntime!.cardState[source]).toMatchObject({active:false,faceDown:false});
+    s.round.prioritySeat=p.seat;
+    const restored=restoreMatchSession(m.serializeSession(),{restorePackKind:'production_executable'});
+    expect(restored.dispatchPlayerAction('p1',{type:'activate_ability',cardInstanceId:source,abilityId:'sc-parvati-3.trishula-defeat'}).ok).toBe(false);
+    expect(restored.state.abilityRuntime!.pendingDecision).toBeUndefined();
+    expect(hasEffectDefeat(restored.state,'p2')).toBe(false);
+    expect(hasEffectDefeat(restored.state,'p3')).toBe(when==='after');
+  });
   it('sc-parvati-3 plays up to 3 hand basic attacks and arms combat opponent defeat ONLY when 3 Magic attacks are played', () => {
     const session = createParvatiSession(303);
     const p1Id = session.state.players.find(p => p.servantCardId === 'servant.parvati')!.id;
@@ -366,9 +492,24 @@ describe('Lancer Batch 2b: Parvati (帕尔瓦蒂)', () => {
       selectedIds: threeArts.map(c => c.instanceId),
     }).ok).toBe(true);
     expect(threeArts.every(c => cardOf(session, c.instanceId).zone === 'attack_area')).toBe(true);
+    const r=session.state.abilityRuntime!;
+    const history=r.events,keys=r.processedEvents;
+    expect(history.filter(e=>e.type==='parvati_trishula_attack_committed')).toHaveLength(3);
+    // Removing both the derived magic receipt and its key must still conflict with the real per-card evidence.
+    r.events=history.filter(e=>e.type!=='parvati_trishula_magic_batch');
+    r.processedEvents=keys.filter(k=>!k.startsWith('parvati-trishula-magic:'));
+    expect(()=>restoreMatchSession(session.serializeSession(),{restorePackKind:'production_executable'})).toThrow();
+    // Removing every local proof and key must conflict with the independently resolved actual effect.
+    r.events=history.filter(e=>!e.type.startsWith('parvati_trishula_'));
+    r.processedEvents=keys.filter(k=>!k.startsWith('parvati-trishula-'));
+    expect(()=>restoreMatchSession(session.serializeSession(),{restorePackKind:'production_executable'})).toThrow();
+    r.events=history;r.processedEvents=keys;
+    const actual=history.find(e=>e.type==='parvati_trishula_attack_committed')!,frozen=actual.details!.row;
+    actual.details!.row=JSON.stringify({...JSON.parse(frozen!),attributes:['\u529b\u91cf']});
+    expect(()=>restoreMatchSession(session.serializeSession(),{restorePackKind:'production_executable'})).toThrow();
+    actual.details!.row=frozen!;
 
-    // B2 regression: even if sc-parvati-3 is closed before Combat Phase, the already-earned trishula-defeat still fires!
-    session.state.abilityRuntime!.cardState[s3Id] = { active: false, faceDown: false, playedRound: 1, playedAtSequence: 1 };
+    // User 2026-12-30: the later battle action requires a live source; its completed defeat remains settled.
 
     // Combat phase: trishula-defeat is armed -> defeats engaged opponent p2
     session.state.round = { roundNumber: 1, activePhase: 'battle', prioritySeat: playerOf(session, p1Id).seat };

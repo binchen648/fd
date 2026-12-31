@@ -348,12 +348,10 @@
           "id": "sc-parvati-3.trishula-defeat",
           "kind": "phase_action",
           "printedClause": "若你以此效果打出了3张魔术攻击，于你的战斗阶段令一名你的交战对手【败北】。",
-          "sourceEligibility": {
-            "kind": "native_skill_or_active"
-          },
           "activation": {
             "phase": "combat",
-            "opens": "controller_combat_action_window"
+            "opens": "controller_combat_action_window",
+            "requiresSourceState": "active"
           },
           "conditions": [
             {

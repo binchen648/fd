@@ -104600,10 +104600,8 @@
             "printedClause": "若你以此效果打出了3张魔术攻击，于你的战斗阶段令一名你的交战对手【败北】。",
             "activation": {
               "phase": "combat",
-              "opens": "controller_combat_action_window"
-            },
-            "sourceEligibility": {
-              "kind": "native_skill_or_active"
+              "opens": "controller_combat_action_window",
+              "requiresSourceState": "active"
             },
             "conditions": [
               {
@@ -121830,11 +121828,11 @@
       "master.ciel": "master.ciel.command-spell",
       "master.roche": "master.roche.command-spell"
     },
-    "definitionHash": "bf0a4802cf96d233953aa4c69a0d3fc7e728fc441c47d4e7d0ed873b928b3fcd",
+    "definitionHash": "3cbe4aa3c91beb4bc77d5a259fa47fd0cb2d8cc9bacb374d51ca3c7202ab1a49",
     "contentIdentity": {
       "packId": "fd-playtest-v1",
       "version": 1,
-      "definitionHash": "bf0a4802cf96d233953aa4c69a0d3fc7e728fc441c47d4e7d0ed873b928b3fcd"
+      "definitionHash": "3cbe4aa3c91beb4bc77d5a259fa47fd0cb2d8cc9bacb374d51ca3c7202ab1a49"
     },
     "sourceMap": {
       "master.kayneth.skill.double-master": {
