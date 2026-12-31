@@ -280,6 +280,14 @@ export function logicalDayJoinAvailable(s: GameState, sourceId: string, a: Autho
   return init.stageDefinitionId === source.definitionId && init.stageDay === a.effects[0]!.day && source.generatedBy === cycle.sourceCardId;
 }
 
+export function logicalDayStageCardPlayForbidden(s: GameState, playerId: string, sourceId: string): boolean {
+  const source = s.cards.find(c => c.instanceId === sourceId);
+  const def = source && s.abilityRuntime?.pack.cards[source.definitionId] as ExecutableCardDefinition | undefined;
+  const joinAbility = def?.abilities.find(isLogicalDayJoinAbility);
+  if (!source || !def || !joinAbility) return false;
+  return !logicalDayConditionMatches(s, playerId, joinAbility.conditions[0]!);
+}
+
 
 export interface LogicalDayCounterArm {
   controllerId: string;
