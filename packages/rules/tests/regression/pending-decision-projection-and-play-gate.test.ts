@@ -306,8 +306,10 @@ describe('Unified pendingDecision projection parity, playability, and playBudget
     s.round.prioritySeat = p1.seat;
     expect(session.dispatchPlayerAction(p1.id, { type: 'activate_ability', cardInstanceId: s3.instanceId, abilityId: PARVATI_PLAY }).ok).toBe(true);
 
-    const { pending, projected } = assertPendingDecisionInvariants(session, p1.id);
+    const { pending, legal, projected } = assertPendingDecisionInvariants(session, p1.id);
     expect(pending.candidates).toHaveLength(2);
+    expect(legal.max).toBe(1);
+    expect(projected.max).toBe(1);
     expect(projected.playBudget).toEqual({
       mana: 1,
       costs: { [paidCards[0]!.instanceId]: 1, [paidCards[1]!.instanceId]: 1 },
@@ -337,4 +339,81 @@ describe('Unified pendingDecision projection parity, playability, and playBudget
     expect(getLegalActions(restored.state, p1.id).find(a => a.type === 'choose_target')).toMatchObject({ candidates: [freeCard.instanceId] });
     expect(restored.projectToClientState(p1.id).view.pendingDecision?.candidates).toEqual([freeCard.instanceId]);
   });
+  it('Arjuna selected play token supports a real Jinako conversion-only play under Kitsy Land and pays 2 plus the converted cost once', () => {
+    const session = createMatchSession({
+      seed: 20261314, preserveRosterOrder: true,
+      startingMasterIds: ['master.jinako','master.kiritsugu','master.kayneth','master.maiya','master.gatou','master.irisviel','master.olga-marie'],
+      startingServantIds: ['servant.arjuna','servant.billy','servant.medusa','servant.tomoe','servant.gilles','servant.brynhildr','servant.astolfo'],
+      humanPlayerIds: [...humans], ...AUTH,
+    });
+    finishOpening(session);
+    const s = session.state, p1 = s.players[0]!, rt = s.abilityRuntime!;
+    for (const p of s.players) p.locationId = p.id === p1.id ? 'shinto' : 'recon';
+    s.eventPlacements = [{ id: 'kitsy-shinto', eventCardId: 'event.witch_on_the_holy_night.kitsy_land', locationId: 'shinto', visibility: {scope: 'public'}, placedRound: 1 }];
+    s.currentSituationModifiers = []; delete s.currentSituationCardId;
+    refreshDerivedCardPlayForbids(s); p1.mana = 12;
+    const source = s.cards.find(c => c.ownerPlayerId === p1.id && c.definitionId === ARJUNA_S1)!;
+    const chosen = s.cards.find(c => c.ownerPlayerId === p1.id && c.definitionId === 'card.cardq1')!;
+    chosen.zone = 'deck';
+    advanceAbilityPhase(s, 'action', 1); initializeActionTurns(s); s.round.prioritySeat = p1.seat;
+    expect(session.dispatchPlayerAction(p1.id, { type: 'skip_normal_move' }).ok).toBe(true);
+    expect(session.dispatchPlayerAction(p1.id, { type: 'activate_ability', cardInstanceId: p1.id+'-master.jinako.skill.s2', abilityId: 'jinako.basic-conversion' }).ok).toBe(true);
+    expect(session.dispatchPlayerAction(p1.id, { type: 'activate_ability', cardInstanceId: source.instanceId, abilityId: ARJUNA_BLESSED_HERO_ABILITY }).ok).toBe(true);
+    expect(session.dispatchPlayerAction(p1.id, { type: 'choose_target', decisionId: session.state.abilityRuntime!.pendingDecision!.id, selectedIds: [chosen.instanceId] }).ok).toBe(true);
+    const followup = session.state.abilityRuntime!.pendingDecision!;
+    expect(followup.target.id).toBe(ARJUNA_BLESSED_HERO_PLAY_TARGET);
+    expect(getLegalActions(session.state, p1.id)).toContainEqual(expect.objectContaining({ candidates: ['play:'+chosen.instanceId, 'keep'] }));
+    const before = session.state.players[0]!.mana;
+    const selected = session.dispatchPlayerAction(p1.id, { type: 'choose_target', decisionId: followup.id, selectedIds: ['play:'+chosen.instanceId] });
+    expect(selected.ok, JSON.stringify(selected.rejection)).toBe(true);
+    const mode = session.state.abilityRuntime!.pendingDecision!;
+    expect(mode.target.id).toBe('effect-play-basic-conversion');
+    expect(mode.candidates).toContain('basic.preparation');
+    expect(mode.candidates).not.toContain('original');
+    expect(session.state.players[0]!.mana).toBe(before);
+    const restored = restoreMatchSession(session.serializeSession(), AUTH);
+    expect(restored.state.abilityRuntime!.pendingDecision?.id).toBe(mode.id);
+    const played = restored.dispatchPlayerAction(p1.id, { type: 'choose_target', decisionId: mode.id, selectedIds: ['basic.preparation'] });
+    expect(played.ok, JSON.stringify(played.rejection)).toBe(true);
+    expect(restored.state.players[0]!.mana).toBe(before-3);
+    expect(restored.state.abilityRuntime!.attackPlayFacts?.filter(f => f.instanceId === chosen.instanceId)).toEqual([expect.objectContaining({effectiveDefinitionId:'basic.preparation'})]);
+    expect(restored.state.abilityRuntime!.pendingDecision).toBeUndefined();
+  });
+
+  it.each(['servant.chloe', 'servant.parvati'])('limits %s optional effect-play window to the live Leonidas single-face-up cap', (servantId) => {
+    const session = createMatchSession({
+      seed: 20261313, preserveRosterOrder: true,
+      startingMasterIds: ['master.shinji','master.kiritsugu','master.kayneth','master.maiya','master.gatou','master.irisviel','master.olga-marie'],
+      startingServantIds: [servantId,'servant.leonidas','servant.medusa','servant.tomoe','servant.gilles','servant.brynhildr','servant.astolfo'],
+      humanPlayerIds: [...humans], ...AUTH,
+    });
+    finishOpening(session);
+    const s = session.state, p1 = s.players[0]!, rt = s.abilityRuntime!;
+    const chloe = servantId === 'servant.chloe';
+    for (const p of s.players) p.locationId = p.id === 'p1' || p.id === 'p2' ? 'miyama_town' : 'recon';
+    s.eventPlacements = []; s.currentSituationModifiers = []; delete s.currentSituationCardId;
+    rt.responseWindows = []; delete rt.pendingDecision;
+    const source = s.cards.find(c => c.ownerPlayerId === p1.id && c.definitionId === (chloe ? CHLOE_S1 : PARVATI_TRISHULA))!;
+    const leo = s.cards.find(c => c.ownerPlayerId === 'p2' && c.definitionId === 'servant.leonidas.skill.sc-leonidas-1')!;
+    const setActive = (c: typeof source) => { c.zone = 'attack_area'; c.visibility = {scope: 'public'}; rt.cardState[c.instanceId] = {active: true, faceDown: false, playedRound: 0}; };
+    setActive(source); setActive(leo);
+    for (const c of s.cards.filter(c => c.controllerPlayerId === p1.id && c.zone === 'hand')) c.zone = 'deck';
+    const close = s.cards.find(c => c.ownerPlayerId === p1.id && c.instanceId !== source.instanceId && rt.pack.cards[c.definitionId]?.cardFace.basePower === 2)!;
+    if (chloe) setActive(close);
+    const cards = s.cards.filter(c => c.ownerPlayerId === p1.id && c.zone === 'deck' && rt.pack.cards[c.definitionId]?.cardType === 'basic_attack' && (chloe ? rt.pack.cards[c.definitionId]?.cardFace.basePower === 2 : rt.pack.cards[c.definitionId]?.cardFace.cost === 1)).slice(0,2);
+    expect(cards).toHaveLength(2); for (const c of cards) c.zone = 'hand';
+    p1.mana = 8;
+    advanceAbilityPhase(s, 'action', 1); initializeActionTurns(s); s.round.prioritySeat = p1.seat;
+    expect(session.dispatchPlayerAction(p1.id, {type:'activate_ability', cardInstanceId:source.instanceId, abilityId: chloe ? CHLOE_UBW_ABILITY : PARVATI_PLAY }).ok).toBe(true);
+    if (chloe) expect(session.dispatchPlayerAction(p1.id, {type:'choose_target', decisionId:session.state.abilityRuntime!.pendingDecision!.id, selectedIds:[close.instanceId]}).ok).toBe(true);
+    const { pending, legal, projected } = assertPendingDecisionInvariants(session, p1.id);
+    expect(pending.target.id).toBe(chloe ? CHLOE_UBW_PLAY_TARGET : 'parvati-trishula-hand');
+    expect(legal.candidates).toEqual(expect.arrayContaining(cards.map(c=>c.instanceId)));
+    expect(legal.max).toBe(1); expect(projected.max).toBe(1);
+    const tooMany = session.dispatchPlayerAction(p1.id, {type:'choose_target', decisionId:pending.id, selectedIds:cards.map(c=>c.instanceId)});
+    expect(tooMany.ok).toBe(false); expect(session.state.abilityRuntime!.pendingDecision?.id).toBe(pending.id);
+    expect(session.dispatchPlayerAction(p1.id, {type:'choose_target', decisionId:pending.id, selectedIds:[cards[0]!.instanceId]}).ok).toBe(true);
+    expect(session.state.abilityRuntime!.pendingDecision).toBeUndefined();
+  });
+
 });

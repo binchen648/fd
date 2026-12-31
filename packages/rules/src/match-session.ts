@@ -62,6 +62,7 @@ import { isActiveCardSource } from './core/card-source-state';
 import { buildTacticalProfile } from './ai/tactical-profile';
 import { createAiPublicMemory, HeuristicPolicy, type AiOwnCardFact, type AiPolicy, type AiSeatConfig } from './ai/index';
 import { selectAiDraftPair, type DraftCandidate } from './ai/draft';
+import { automationTargetCandidates, automationTargetMinimum } from './ai/staged-play-continuation';
 import { hasCommanderResidue } from './ability/commander-combat-residue';
 import { shouldKeepTimedAttackAtCleanup } from './ability/timed-attack-retention';
 import { isAcceptedDefinitionDeclarationDeckAbility } from './ability/definition-declaration-deck-capability';
@@ -3214,9 +3215,11 @@ function actionFingerprint(state: GameState): string {
   });
 }
 
-function legalActionToCommand(action: LegalAction): AbilityCommand {
+function legalActionToCommand(action: LegalAction, view?: AbilityPlayerView, playerId?: string): AbilityCommand {
   if (action.type === 'choose_target') {
-    return { type: 'choose_target', decisionId: action.decisionId, selectedIds: action.candidates.slice(0, action.min) };
+    const min = view && playerId ? automationTargetMinimum(view, action, playerId) : action.min;
+    const candidates = view && playerId ? automationTargetCandidates(view, action, playerId) : action.candidates;
+    return { type: 'choose_target', decisionId: action.decisionId, selectedIds: candidates.slice(0, min) };
   }
   if (action.type === 'activate_ability') {
     const variables = Object.fromEntries((action.variableCosts ?? []).map((cost) => [cost.name, cost.min]));
@@ -5405,7 +5408,7 @@ export class MatchSession {
       const action = chooseAiAction(getLegalActions(this.state, owner.id));
       if (!action) return 'no_legal_action';
       this.record('ai_decision', `${owner.id}:${action.type}`, action.type === 'choose_target' && (isRoundEndHandLimitDecision(this.state.abilityRuntime?.pendingDecision) || isPrivateTableFieldChoice(this.state.abilityRuntime?.pendingDecision)||isDisputePrivateChoice(this.state,this.state.abilityRuntime?.pendingDecision)) ? {type:action.type} : action as unknown as Record<string, unknown>);
-      const result = this.dispatchPlayerAction(owner.id, legalActionToCommand(action));
+      const result = this.dispatchPlayerAction(owner.id, legalActionToCommand(action, action.type === 'choose_target' ? this.projectAbilityView(owner.id) : undefined, owner.id));
       if (!result.ok) return 'backend_rejection';
     }
     return 'state_loop';
@@ -5616,14 +5619,15 @@ export class MatchSession {
           // Cheapest group first for budgeted decisions. Try every single target,
           // keeping multi-select retries linear instead of enumerating a power set.
           const budget = fresh.pendingDecision?.playBudget;
-          const ids = [...new Set(offer.candidates)];
+          const ids = [...new Set(automationTargetCandidates(fresh, offer, playerId))];
           const cost = (id:string) => budget ? budget.costs[id] ?? Infinity : 0;
           if (budget) ids.sort((a,b)=>cost(a)-cost(b));
           const addSelection = (selectedIds:string[]) => defaults.push({
             type:'choose_target',decisionId:offer.decisionId,selectedIds,
           });
-          if (offer.min === 0) addSelection([]);
-          const size = Math.max(1,offer.min);
+          const min = automationTargetMinimum(fresh, offer, playerId);
+          if (min === 0) addSelection([]);
+          const size = Math.max(1,min);
           for (let i=0; size<=offer.max && i+size<=ids.length; i++) {
             const selected = ids.slice(i,i+size);
             if (budget && selected.reduce((total,id)=>total+cost(id),0)>budget.mana) break;
@@ -5798,7 +5802,7 @@ export class MatchSession {
           if (!this.passPriority(this.humanPlayerId).ok) return this.pause('no_legal_action');
           continue;
         }
-        const result = this.dispatchPlayerAction(this.humanPlayerId, legalActionToCommand(action));
+        const result = this.dispatchPlayerAction(this.humanPlayerId, legalActionToCommand(action, action.type === 'choose_target' ? this.projectAbilityView(this.humanPlayerId) : undefined, this.humanPlayerId));
         if (!result.ok) return this.pause('backend_rejection');
         continue;
       }
