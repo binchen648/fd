@@ -1,7 +1,7 @@
-import {PARVATI_AROUND,recordParvatiAroundRecycle,validCurrentParvatiMovement,validParvatiAroundHistory} from './parvati-around';
+import {PARVATI_AROUND,normalizeParvatiAroundAttributes,recordParvatiAroundRecycle,validCurrentParvatiMovement,validParvatiAroundHistory} from './parvati-around';
 import {parvatiAtEliminationRisk} from './parvati-elimination';
 import {PARVATI_DRAW_SOURCE,PARVATI_DRAW,PARVATI_DRAW_EFFECT,PARVATI_DRAW_FINISH,beginParvatiDraw,pendingParvatiDrawnCard,finishParvatiDraw,validParvatiDrawParent,validParvatiDrawHistory,recordParvatiFormalDrawPlay} from './parvati-draw';
-import {PARVATI_PLAY,liveParvatiPlaySource,recordParvatiTrishulaDeclaration,recordParvatiTrishulaSelection,recordParvatiMagicBatch,parvatiTrishulaArmed,validParvatiTrishulaHistory} from './parvati-trishula';
+import {PARVATI_PLAY,liveParvatiPlaySource,recordParvatiTrishulaDeclaration,recordParvatiTrishulaSelection,recordParvatiCommittedAttacks,recordParvatiMagicBatch,parvatiTrishulaArmed,validParvatiTrishulaHistory} from './parvati-trishula';
 import { hasCurrentAlteraOrbitalEntry, hasHistoricalAlteraOrbitalEntry, qualifiesAsBattleAttack, readAlteraPlacementAnchor, planAlteraTearRelocation, commitAlteraTearRelocation, validAlteraRelocationHistory } from './battle-attack-eligibility';
 import { isNonRecursivePrintedAttackPower } from './printed-attack-rank';
 import { KIREI_EXECUTOR_CONDITION, KIREI_SUPERVISOR_CONDITION, KIREI_RECON_EFFECT, KIREI_ASCENSION, KIREI_BASIC_POWER, KIREI_ASCENSION_SUPERVISOR, KIREI_ASCENSION_EXECUTOR, KIREI_ASCENSION_DEFEAT_EFFECT, KIREI_DEFEAT_COMMITTED, isHistoricalKireiAscension, isKireiExecutorImmunity, isKireiSupervisorDefeat, isKireiBasicPower, kireiRole, nativeKireiRoleCondition, recordKireiClassIntel, knownKireiClassByPlayer, KIREI_INTEL_RECEIPT } from './kirei-role';
@@ -11696,6 +11696,8 @@ export function discardRevealedOkitaBattleWeakness(s:GameState,id:string,playerI
 }
 function moveCard(s: GameState, id: string, zone: string, origin?: { sourceCardId: string; abilityId: string; preservePrivateExile?: true; preserveHiddenGravityPayment?: true; ordinaryDraw?: {claim:OrdinaryDrawChain;context:EffectContext;suffix:RuleNode[]} }): number {
   const physical=card(s,id);
+  const parvatiRecycleAttributes=origin?.abilityId===PARVATI_AROUND&&physical.zone==='discard'&&zone==='deck'
+    ? JSON.stringify(normalizeParvatiAroundAttributes(getEffectiveCardAttributes(s,id))):undefined;
   if(zone==='hand'&&physical.zone!=='hand'&&disputeFamily(s,id,physical.ownerPlayerId)&&disputeCohort(s,physical.ownerPlayerId).length>=2){
     const parent=origin as EffectContext|undefined;
         const draw=origin?.ordinaryDraw;
@@ -11763,7 +11765,7 @@ function moveCard(s: GameState, id: string, zone: string, origin?: { sourceCardI
       cardInstanceId: id,
       fromZone,
       toZone: 'deck',
-      details: { transitionKind: 'return_to_deck' },
+      details: { transitionKind: 'return_to_deck',...(parvatiRecycleAttributes===undefined?{}:{parvatiRecycleAttributes}) },
     });
   } else if (moved && zone === 'removed_from_game' && fromZone !== 'removed_from_game') {
     const privateMove = privateGravityPayment || prevVisibility.scope !== 'public' && ['hand', 'skill', 'deck', 'looked_cards'].includes(fromZone);
@@ -14819,9 +14821,8 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
       if (cards.some(c => c.ownerPlayerId !== p.id || c.controllerPlayerId !== p.id || c.zone !== 'discard' || definition(s, c.instanceId)?.cardType !== 'basic_attack')) {
         reject('illegal_target', 'Selected cards must be controller basic attacks in discard');
       }
-      const attributeRows=cards.map(c=>({id:c.instanceId,attrs:getEffectiveCardAttributes(s,c.instanceId)}));
       if(shuffleDiscardCardsIntoDeck(s,p.id,cards,ctx)!==3)reject('resolution_failed','Parvati must recycle three actual basic attacks');
-      const receipt=recordParvatiAroundRecycle(s,ctx,attributeRows);
+      const receipt=recordParvatiAroundRecycle(s,ctx,selected);
       if(!receipt)reject('resolution_failed','Parvati recycle must preserve the actual effective attributes');
       if(receipt.details?.branch==='power'){
         installTargetedTotalPower(s,ctx,[p.id],4,'parvati_imaginary_around_power');
@@ -32145,7 +32146,8 @@ function playBatch(s: GameState, playerId: string, choices: BabylonPlay[], quota
     playedCards:playedCards.map(c=>({...c,definitionId:card(s,c.instanceId).definitionId,
       playedAtSequence:runtime(s).cardState[c.instanceId]!.playedAtSequence!,paidManaOnPlay:paidManaByCard.get(c.instanceId)!})),
   };
-  if(parvatiSourceId&&!recordParvatiMagicBatch(s,parvatiSourceId,committedBatch,id=>getEffectiveCardAttributes(s,id)))reject('resolution_failed','Invalid committed Trishula magic batch');
+  if(parvatiSourceId&&(!recordParvatiCommittedAttacks(s,parvatiSourceId,committedBatch,id=>getEffectiveCardAttributes(s,id))||
+     !recordParvatiMagicBatch(s,parvatiSourceId,committedBatch)))reject('resolution_failed','Invalid committed Trishula magic batch');
   const afterBatch=playedCards.length>0&&s.cards.some(source=>source.controllerPlayerId===playerId&&
     definition(s,source.instanceId)?.abilities.some(a=>a.activation.trigger==='after_card_batch_played'))?committedBatch:undefined;
   const faceUp=choices.filter(c=>!c.faceDown);

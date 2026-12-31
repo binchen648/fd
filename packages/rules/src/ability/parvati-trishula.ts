@@ -74,7 +74,7 @@ function readRows(e:SafeEvent):Row[]|undefined{
 }
 /** The only producer is the real selected effect batch before individual on-play callbacks.
  * The original source need not be native-owned: legal copied/stolen active sources may use their own physical receipt. */
-export function recordParvatiMagicBatch(s:GameState,sourceId:string,batch:PendingAfterPlayBatch,attributes:(id:string)=>string[]):boolean {
+export function recordParvatiCommittedAttacks(s:GameState,sourceId:string,batch:PendingAfterPlayBatch,attributes:(id:string)=>string[]):boolean {
  const r=s.abilityRuntime, source=s.cards.find(c=>c.instanceId===sourceId);
  if(!r||!source||source.definitionId!==PARVATI_TRISHULA||source.controllerPlayerId!==batch.actorId||
    batch.round!==s.round.roundNumber||r.usedAbilities[sourceId+':'+PARVATI_PLAY]!==batch.round)return false;
@@ -87,6 +87,18 @@ export function recordParvatiMagicBatch(s:GameState,sourceId:string,batch:Pendin
  for(let i=0;i<rows.length;i++){
   const row=rows[i]!;
   appendAuthority(s,{type:ACTUAL,playerId:batch.actorId,sourceCardId:sourceId,abilityId:PARVATI_PLAY,roundNumber:batch.round,cardInstanceId:row.fact.instanceId,details:{epoch:String(nativeRoundAttempt(s)),batchId:batch.id,index:String(batch.attackFactStart+i),row:JSON.stringify(row)}});
+ }
+ return true;
+}
+/** A distinct consumer derives the entitlement only from the immutable real committed attack facts. */
+export function recordParvatiMagicBatch(s:GameState,sourceId:string,batch:PendingAfterPlayBatch):boolean{
+ const r=s.abilityRuntime;if(!r)return false;
+ const witnesses=authRows(s,ACTUAL).filter(e=>sameUse(s,e,sourceId,batch.actorId)&&e.details?.batchId===batch.id);
+ if(witnesses.length!==batch.playedCards.length)return false;
+ const rows:Row[]=[];
+ for(let i=0;i<witnesses.length;i++){
+   const e=witnesses[i]!,physical=batch.playedCards[i]!;if(e.cardInstanceId!==physical.instanceId||e.details?.index!==String(batch.attackFactStart+i)||!doHasProcessedEvent(r.processedEvents,authKey(e)))return false;
+   try{const row:unknown=JSON.parse(e.details?.row??'null');if(!row||typeof row!=='object'||!sameOwnerDeckGrantValue((row as Row).fact,r.attackPlayFacts?.[batch.attackFactStart+i])||(row as Row).sequence!==physical.playedAtSequence||!Array.isArray((row as Row).attributes))return false;rows.push(row as Row);}catch{return false;}
  }
  if(rows.length!==3||rows.some(row=>!row.attributes.some(a=>sameColorTokenAttribute(a,'\u9b54\u672f'))))return true;
  const event:SafeEvent={type:RECEIPT,playerId:batch.actorId,sourceCardId:sourceId,abilityId:PARVATI_PLAY,roundNumber:batch.round,

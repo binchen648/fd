@@ -253,6 +253,17 @@ describe('Lancer Batch 2b: Parvati (帕尔瓦蒂)', () => {
     const move=s.abilityRuntime!.pendingDecision!;
     expect(move.target.id).toBe('parvati-imaginary-move');expect(move.candidates.length).toBeGreaterThan(1);
     expect(cards.every(c=>cardOf(session,c.instanceId).zone==='deck')).toBe(true);
+    const rt=s.abilityRuntime!,receipt=rt.events.find(e=>e.type==='parvati_around_recycled')!;
+    const oldDetails=receipt.details!,oldKeys=rt.processedEvents;
+    const oldMarker='parvati-around:'+JSON.stringify([receipt.playerId,receipt.sourceCardId,receipt.roundNumber,oldDetails]);
+    const changed=JSON.parse(oldDetails.attributes!);for(const row of changed)row.attrs=['\u529b\u91cf'];
+    receipt.details={...oldDetails,attributes:JSON.stringify(changed)};
+    const changedMarker='parvati-around:'+JSON.stringify([receipt.playerId,receipt.sourceCardId,receipt.roundNumber,receipt.details]);
+    rt.processedEvents=oldKeys.map(k=>k===oldMarker?changedMarker:k);
+    // Even a re-keyed identical branch cannot contradict the frozen independent native move attributes.
+    expect(validParvatiAroundHistory(s)).toBe(false);
+    expect(()=>restoreMatchSession(session.serializeSession(),{restorePackKind:'production_executable'})).toThrow();
+    receipt.details=oldDetails;rt.processedEvents=oldKeys;
     const choices=[...move.candidates];
     move.candidates=choices.slice(0,1);
     expect(()=>restoreMatchSession(session.serializeSession(),{restorePackKind:'production_executable'})).toThrow();

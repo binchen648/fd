@@ -63,6 +63,9 @@ it('actual Amakusa-copied Parvati S2 on a Suzuka exhausted deck resumes the nati
  expect(()=>restoreMatchSession(m.serializeSession(),auth)).toThrow();
  r.events=events;r.processedEvents=keys;
  expect(restoreMatchSession(m.serializeSession(),auth).state.cards.find(c=>c.instanceId===draw[0]!.cardInstanceId)?.zone).toBe('discard');
+ next(m);m=restoreMatchSession(m.serializeSession(),auth);
+ expect(m.state.cards.find(c=>c.instanceId===copy.instanceId)?.zone).toBe('removed_from_game');
+ expect(m.state.abilityRuntime!.events.filter(e=>e.type==='parvati_imaginary_draw_finished'&&e.sourceCardId===copy.instanceId)).toHaveLength(1);
 },20000);
 it('a signed optional discard cannot substitute an older ordinary hand card for the real newly drawn entity',()=>{
  const m=table(),s=m.state;
@@ -141,4 +144,28 @@ it('a truly generated and consumed Amakusa copy of Parvati’s third skill can s
  dispatch(m,'p1',{type:'choose_target',decisionId:s.abilityRuntime!.pendingDecision!.id,selectedIds:basics.map(c=>c.instanceId)});
  expect(s.abilityRuntime!.events.filter(e=>e.type==='parvati_trishula_magic_batch'&&e.sourceCardId===copy.instanceId)).toHaveLength(1);
  m=restoreMatchSession(m.serializeSession(),auth);expect(m.state.abilityRuntime!.events.filter(e=>e.type==='parvati_trishula_magic_batch'&&e.sourceCardId===copy.instanceId)).toHaveLength(1);
+ next(m);m=restoreMatchSession(m.serializeSession(),auth);
+ expect(m.state.cards.find(c=>c.instanceId===copy.instanceId)?.zone).toBe('removed_from_game');
+ expect(m.state.abilityRuntime!.events.filter(e=>e.type==='parvati_trishula_magic_batch'&&e.sourceCardId===copy.instanceId)).toHaveLength(1);
+},30000);
+it('a second real on-play draw of the same native physical card cannot borrow a previous round’s START after proof/key deletion',()=>{
+ let m=table();const source='p2-'+S2;
+ for(let round=1;round<=2;round++){
+  action(m,'p2',round);playPair(m,'p2',source);
+  const d=m.state.abilityRuntime!.pendingDecision!;expect(d.target.id).toBe('parvati-imaginary-discard');
+  dispatch(m,'p2',{type:'choose_target',decisionId:d.id,selectedIds:['keep']});
+  if(round===1)next(m);
+ }
+ m=restoreMatchSession(m.serializeSession(),auth);
+ const r=m.state.abilityRuntime!,events=r.events,keys=r.processedEvents;
+ const formal=events.filter(e=>e.type==='parvati_imaginary_formal_play'&&e.sourceCardId===source);
+ expect(formal.map(e=>e.roundNumber)).toEqual([1,2]);
+ const second=formal[1]!,gone=events.filter(e=>e.triggerEventId===second.triggerEventId&&['parvati_imaginary_draw_started','parvati_imaginary_draw_finished'].includes(e.type));
+ expect(gone).toHaveLength(2);
+ r.events=events.filter(e=>!gone.includes(e));
+ r.processedEvents=keys.filter(k=>!gone.some(e=>k.startsWith('parvati-imaginary-draw:')&&k.includes(JSON.stringify(e.type))&&k.includes(JSON.stringify(e.triggerEventId))));
+ // The old first play and its real START remain untouched, but cannot prove the later draw.
+ expect(()=>restoreMatchSession(m.serializeSession(),auth)).toThrow();
+ r.events=events;r.processedEvents=keys;
+ expect(restoreMatchSession(m.serializeSession(),auth).state.round.roundNumber).toBe(2);
 },30000);
