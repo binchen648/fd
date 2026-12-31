@@ -188,13 +188,12 @@ export function validArjunaBlessedHeroPlayDecision(state: GameState, decision: P
   const picked = state.cards.find(c => c.instanceId === pickedCardId);
   if (!picked || picked.ownerPlayerId !== decision.controllerId || picked.zone !== 'hand') return false;
   if (state.abilityRuntime?.pack.cards[picked.definitionId]?.cardType !== 'basic_attack') return false;
-  return (
-    decision.candidates.length === 2 &&
-    decision.candidates[0] === `play:${pickedCardId}` &&
-    decision.candidates[1] === 'keep' &&
-    decision.min === 1 &&
-    decision.max === 1
-  );
+  const validCandidates =
+    (decision.candidates.length === 2 &&
+      decision.candidates[0] === `play:${pickedCardId}` &&
+      decision.candidates[1] === 'keep') ||
+    (decision.candidates.length === 1 && decision.candidates[0] === 'keep');
+  return validCandidates && decision.min === 1 && decision.max === 1;
 }
 
 /** Builds 0..3 hand-discard decision for S2 Prophecy Shot. */
