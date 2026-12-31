@@ -100,6 +100,7 @@ export function terrainContributionAt(
 ): { value: number; slotIndex: number } | undefined {
   const location = getLocationById(state.map, state.locationConfig, battlefieldId);
   if (!location?.terrainBonuses?.length || isTerrainSuppressedByAuthoredDuel(state, battlefieldId, playerId)) return undefined;
+  if (state.abilityRuntime?.structuredPlayerFlagsByPlayer?.[playerId]?.caenis_no_terrain_round === state.round.roundNumber) return undefined;
   const retained=retainedTerrainValue(state,playerId,battlefieldId);
   const slotValues=terrainSlotValues(state,battlefieldId,location.terrainBonuses,playerId);
   let baseValue = terrainSlotIndex === -1 ? 0 : slotValues[terrainSlotIndex];
@@ -169,8 +170,8 @@ export function terrainBonusAt(
   return terrainContributionAt(state, battlefieldId, playerId, terrainSlotIndex)?.value;
 }
 
-export function currentDeploymentBonus(state: GameState, playerId: string): number {
-  const battlefieldId = state.players.find((player) => player.id === playerId)?.locationId;
+export function currentDeploymentBonus(state: GameState, playerId: string, battlefieldIdOverride?: LocationId): number {
+  const battlefieldId = battlefieldIdOverride ?? state.players.find((player) => player.id === playerId)?.locationId;
   if (!battlefieldId) return 0;
   const location = getLocationById(state.map, state.locationConfig, battlefieldId);
   if (!location?.tags.includes('battlefield')) return 0;

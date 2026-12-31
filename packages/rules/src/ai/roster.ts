@@ -579,4 +579,10 @@ export const timingById: Readonly<Partial<Record<string,Timing>>> = {
   'servant.elizabeth.skill.sc-elizabeth-1': 'burst',
   'servant.elizabeth.skill.sc-elizabeth-2': 'crowd',
   'servant.elizabeth.skill.sc-elizabeth-3': 'counter',
+  'servant.caenis.skill.sc-caenis-1': 'setup',
+  'servant.caenis.skill.sc-caenis-2': 'move',
+  'servant.caenis.skill.sc-caenis-3': 'burst',
+  'servant.gareth.skill.sc-gareth-1': 'move',
+  'servant.gareth.skill.sc-gareth-2': 'crowd',
+  'servant.gareth.skill.sc-gareth-3': 'burst',
 };
