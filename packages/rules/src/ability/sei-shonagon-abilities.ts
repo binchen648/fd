@@ -2,7 +2,7 @@ import { isActiveCardSource } from '../core/card-source-state';
 import type { GameState } from '../schema/game';
 import type { LocationId } from '../schema/location';
 import { alicePhantom } from './alice-play-and-loss';
-import { isFaceUpActualAttackPlayFact } from './attack-entry-facts';
+import { hasFaceUpAttackPlayEventFact, isFaceUpActualAttackPlayFact } from './attack-entry-facts';
 import { groupedAt } from './moon-merge';
 import { isHistoricalServantSource } from './servant-source-provenance';
 import type { AbilityEvent, EffectContext, PendingDecision, RuleNode, SafeEvent } from './types';
@@ -114,10 +114,10 @@ export function recordSeiPillowPhysicalPlay(state:GameState,id:string,faceDown:b
   const r=state.abilityRuntime,c=state.cards.find(c=>c.instanceId===id),cs=r?.cardState[id];
   if(!r||!c||!cs||!isSeiPillowPhysicalCopy(state,id)||r.cardPlayCountByInstance?.[id]!==1||
     cs.playedRound!==state.round.roundNumber||!Number.isSafeInteger(cs.playedAtSequence)||cs.playedAtSequence!<1||
-    !r.attackPlayFacts?.some(f=>f.instanceId===id&&f.definitionId===SEI_S1&&f.playerId===c.controllerPlayerId&&f.round===state.round.roundNumber&&!!f.faceDown===faceDown)||
+    !r.attackPlayFacts?.some(f=>f.instanceId===id&&f.definitionId===SEI_S1&&f.playerId===c.controllerPlayerId&&f.round===state.round.roundNumber&&isFaceUpActualAttackPlayFact(f)!==faceDown)||
     doEventsOfType(r.events,PILLOW_PLAYED).some(e=>e.sourceCardId===id))return false;
   const e:SafeEvent={type:PILLOW_PLAYED,sourceCardId:id,playerId:c.controllerPlayerId,roundNumber:state.round.roundNumber,visibility:c.controllerPlayerId,
-    details:{sequence:String(cs.playedAtSequence),attempt:String(nativeRoundAttempt(state)),faceDown:String(faceDown)}};
+    details:{sequence:String(cs.playedAtSequence),attempt:String(nativeRoundAttempt(state)),playOrientation:faceDown?'face_down':'face_up'}};
   r.events.push(e);appendProcessedKey(r.processedEvents,pillowPlayProof(e));return true;
 }
 function validSeiPillowPlayHistory(state:GameState,created:SafeEvent[]):boolean {
@@ -127,15 +127,15 @@ function validSeiPillowPlayHistory(state:GameState,created:SafeEvent[]):boolean 
   for(const e of rows){
     const d=e.details,id=e.sourceCardId,seq=Number(d?.sequence),attempt=Number(d?.attempt),cs=id?r.cardState[id]:undefined;
     const origin=created.find(row=>row.cardInstanceId===id),index=r.events.indexOf(e);
-    if(!id||!e.playerId||!d||!exact(e,['type','sourceCardId','playerId','roundNumber','visibility','details'])||!exact(d,['sequence','attempt','faceDown'])||
+    if(!id||!e.playerId||!d||!exact(e,['type','sourceCardId','playerId','roundNumber','visibility','details'])||!exact(d,['sequence','attempt','playOrientation'])||
       e.visibility!==e.playerId||!state.players.some(p=>p.id===e.playerId)||!origin||r.events.indexOf(origin)>=index||
       !Number.isSafeInteger(e.roundNumber)||e.roundNumber!<origin.roundNumber!||e.roundNumber!>state.round.roundNumber||
       !Number.isSafeInteger(seq)||seq<1||seq>r.sequence||String(seq)!==d.sequence||!Number.isSafeInteger(attempt)||attempt<0||String(attempt)!==d.attempt||
-      attempt!==nativeRoundAttempt(state,e.roundNumber!,index)||!['true','false'].includes(d.faceDown??'')||used.has(id)||
+      attempt!==nativeRoundAttempt(state,e.roundNumber!,index)||!['face_down','face_up'].includes(d.playOrientation??'')||used.has(id)||
       !cs||cs.playedRound!==e.roundNumber||cs.playedAtSequence!==seq||r.cardPlayCountByInstance?.[id]!==1||
       !doHasProcessedEvent(r.processedEvents,pillowPlayProof(e)))return false;
     if(e.roundNumber===state.round.roundNumber&&attempt===nativeRoundAttempt(state)&&
-      !r.attackPlayFacts?.some(f=>f.instanceId===id&&f.definitionId===SEI_S1&&f.playerId===e.playerId&&f.round===e.roundNumber&&String(!!f.faceDown)===d.faceDown))return false;
+      !r.attackPlayFacts?.some(f=>f.instanceId===id&&f.definitionId===SEI_S1&&f.playerId===e.playerId&&f.round===e.roundNumber&&isFaceUpActualAttackPlayFact(f)===(d.playOrientation==='face_up')))return false;
     used.add(id);
   }
   return created.every(e=>{
@@ -192,8 +192,7 @@ export function validSeiStoredValues(state:GameState):boolean {
   return state.cards.every(c=>{
     const cs=r.cardState[c.instanceId],value=cs?.values?.[SEI_SPRING_POWER_KEY];
     if(value===undefined)return true;
-    if(c.definitionId!==SEI_S1||!Number.isSafeInteger(value)||value<0||value>10||!cs?.active||cs.faceDown||cs.playedRound!==state.round.roundNumber||
-      !['attack_area','field'].includes(c.zone)||
+    if(c.definitionId!==SEI_S1||!Number.isSafeInteger(value)||value<0||value>10||!isActiveCardSource(state,c.instanceId)||cs?.playedRound!==state.round.roundNumber||
       !(isAuthenticPillowBookCopy(state,c.instanceId)||isHistoricalSeiSource(state,c.instanceId,SEI_S1,c.ownerPlayerId,state.round.roundNumber,r.events.length)||
       isHistoricalSeiSource(state,c.instanceId,SEI_S1,c.controllerPlayerId,state.round.roundNumber,r.events.length)))return false;
     const fact=[...(r.attackPlayFacts??[])].reverse().find(f=>f.round===state.round.roundNumber&&f.instanceId===c.instanceId&&f.definitionId===SEI_S1&&isFaceUpActualAttackPlayFact(f));
@@ -301,7 +300,7 @@ function sameActualFact(f:BasicFact,row:SeiBasicPlay,round:number):boolean {
 export function recordSeiBasicPlay(state:GameState,event:AbilityEvent):void {
   const r=state.abilityRuntime;
   if(!r||!r.pack.cards[SEI_S1]||event.type!=='on_card_played'||!event.playerId||!event.sourceCardId||!/^play-[0-9]+$/.test(event.id)||
-    !event.playedCards?.some(c=>c.instanceId===event.sourceCardId&&c.controllerId===event.playerId&&c.cardType==='basic_attack'&&!c.faceDown))return;
+    !hasFaceUpAttackPlayEventFact(event,event.sourceCardId,event.playerId,'basic_attack'))return;
   const entity=state.cards.find(c=>c.instanceId===event.sourceCardId),seq=entity&&r.cardState[entity.instanceId]?.playedAtSequence;
   if(!entity||!Number.isSafeInteger(seq)||seq!<1)return;
   const fact=[...(r.attackPlayFacts??[])].reverse().find(f=>f.round===state.round.roundNumber&&f.instanceId===entity.instanceId&&

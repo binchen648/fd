@@ -15,7 +15,7 @@ import { SHUTEN_DECK_EFFECT, isShutenDeckFraction } from './shuten-deck-fraction
 export { SHUTEN_DECK_EFFECT, SHUTEN_SOURCE, isShutenDeckFraction } from './shuten-deck-fraction-contract';
 import { TWELVE_LABORS_EFFECT, isTwelveLaborsCandidate, isTwelveLaborsAbility } from './twelve-labors';
 import { ARASH_CLAIRVOYANCE_EFFECT, ARASH_DEVOTION_EFFECT, ARASH_STELLA_DEATH_EFFECT } from './arash-stella';
-import { SEI_S1, SEI_SPRING_PLAY_ABILITY, SEI_SPRING_POWER_KEY, SEI_FULL_MOON_EFFECT, SEI_PILLOW_BOOK_EFFECT, SEI_SPRING_PLAY_EFFECT, SEI_SPRING_WIN_EFFECT } from './sei-shonagon-abilities';
+import { SEI, SEI_S1, SEI_SPRING_PLAY_ABILITY, SEI_SPRING_POWER_KEY, SEI_FULL_MOON_EFFECT, SEI_PILLOW_BOOK_EFFECT, SEI_SPRING_PLAY_EFFECT, SEI_SPRING_WIN_EFFECT } from './sei-shonagon-abilities';
 import {
   ARJUNA_BLESSED_HERO_EFFECT,
   ARJUNA_JUDGMENT_EFFECT,
@@ -91,7 +91,7 @@ import {
 import { ARM_BATTLE_CO_VICTORY, isPaidBattleCoVictory } from './battle-co-victory';
 import { OPPONENT_CARD_ZONE_PROTECTION, isOpponentCardZoneProtectionScope } from './opponent-card-zone-protection';
 import { DECLARE_ECHO_COLLECTION, DECLARE_ECHO_HUNT, isPowerEchoAbility } from './power-echoes';
-import { SKILL_COPY_EFFECT, USE_STANCE_EFFECT, validSharedSkillNode } from './skill-copy-stance';
+import { SKILL_COPY_EFFECT, USE_STANCE_EFFECT, validSharedSkillNode, isRedSkillCard } from './skill-copy-stance';
 import { ANDERSEN_STORY, STORY_RESIDUAL, BASE_VP_RULE, BASIC_LUCK_RULE, isStoryModifier } from './andersen-story-contract';
 import { containsTimedGlobalResourceSuppression, isAcceptedTimedGlobalResourceSuppression } from '../core/rule-overrides';
 import { TIMED_GLOBAL_RESOURCE_SUPPRESSION } from '../core/resource-suppression-id';
@@ -1008,7 +1008,8 @@ export function declaredStoredCardValueIds(card: RuleNode): Set<string> {
   const beastId=beast999StoredPowerId(card);
   if (isStoredCardValueId(beastId)) ids.add(beastId);
   if (isGilBabylonChoiceCost(str(card.id), node(card.cardFace))) ids.add(GIL_BABYLON_CHOICE);
-  if(card.id===SEI_S1&&card.cardType==='servant_skill'&&nodes(card.abilities).some(a=>{
+  if(card.id===SEI_S1&&isRedSkillCard(card as unknown as AuthoringCard)&&
+    (card.ownerId===SEI||node(card.owner).type==='servant'&&node(card.owner).id===SEI)&&nodes(card.abilities).some(a=>{
     const activation=node(a.activation),effects=nodes(a.effects);
     return a.id===SEI_SPRING_PLAY_ABILITY&&a.kind==='forced_trigger'&&node(a.execution).mode==='automatic'&&
       activation.trigger==='on_card_played'&&activation.opens==='immediate'&&activation.requiresSourceState==='active'&&Object.keys(activation).length===3&&
