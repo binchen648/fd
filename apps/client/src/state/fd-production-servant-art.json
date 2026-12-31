@@ -113,7 +113,8 @@
     "servant.karna": "/assets/fd/real/production-servants/servant.karna.png",
     "servant.elizabeth": "/assets/fd/real/production-servants/servant.elizabeth.png",
     "servant.caenis": "/assets/fd/real/production-servants/servant.caenis.png",
-    "servant.gareth": "/assets/fd/real/production-servants/servant.gareth.png"
+    "servant.gareth": "/assets/fd/real/production-servants/servant.gareth.png",
+    "servant.lionking": "/assets/fd/real/production-servants/servant.lionking.png"
   },
   "cards": {
     "servant.herc": "/assets/fd/real/production-servants/servant.herc.png",
@@ -638,6 +639,11 @@
     "servant.gareth": "/assets/fd/real/production-servants/servant.gareth.png",
     "servant.gareth.skill.sc-gareth-1": "/assets/fd/real/production-servants/servant.gareth.skill.sc-gareth-1.png",
     "servant.gareth.skill.sc-gareth-2": "/assets/fd/real/production-servants/servant.gareth.skill.sc-gareth-2.png",
-    "servant.gareth.skill.sc-gareth-3": "/assets/fd/real/production-servants/servant.gareth.skill.sc-gareth-3.png"
+    "servant.gareth.skill.sc-gareth-3": "/assets/fd/real/production-servants/servant.gareth.skill.sc-gareth-3.png",
+    "servant.lionking.overview": "/assets/fd/real/production-servants/servant.lionking.png",
+    "servant.lionking": "/assets/fd/real/production-servants/servant.lionking.png",
+    "servant.lionking.skill.sc-lionking-1": "/assets/fd/real/production-servants/servant.lionking.skill.sc-lionking-1.png",
+    "servant.lionking.skill.sc-lionking-2": "/assets/fd/real/production-servants/servant.lionking.skill.sc-lionking-2.png",
+    "servant.lionking.skill.sc-lionking-3": "/assets/fd/real/production-servants/servant.lionking.skill.sc-lionking-3.png"
   }
 }

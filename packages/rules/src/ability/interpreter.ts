@@ -3004,10 +3004,35 @@ export function retainedAttackAttributes(s: GameState, target: CardInstance, att
   return attributes;
 }
 
+export function lionKingHasActiveRoundTable(s: GameState, playerId: string): boolean {
+  if (s.abilityRuntime?.preventEffects) return false;
+  if (!s.players.some(p => p.id === playerId && p.status === 'active')) return false;
+  return s.cards.some(c => c.controllerPlayerId === playerId &&
+    c.definitionId === 'servant.lionking.skill.sc-lionking-1' &&
+    (c.zone === 'skill' || (['field', 'attack_area'].includes(c.zone) && isActiveCardSource(s, c.instanceId))) &&
+    !cardTextSuppressionSource(s, c.instanceId));
+}
+function lionKingProtectsLuck(s: GameState, attack?: CardInstance): boolean {
+  if (!attack || attack.zone !== 'attack_area' || !isActiveCardSource(s, attack.instanceId)) return false;
+  if (!matchesLuckName(s, attack.instanceId, attack.definitionId)) return false;
+  return lionKingHasActiveRoundTable(s, attack.controllerPlayerId);
+}
+export function readLionKingRhongomyniadVictory(s: GameState): { playerId: string; sourceCardId: string; round: number; totalRemovedVp: number; resultId: string } | undefined {
+  const raw = node((s as GameState & { modeState?: Record<string, unknown> }).modeState?.lionkingRhongomyniadVictory);
+  if (typeof raw.playerId !== 'string' || typeof raw.sourceCardId !== 'string' || !Number.isSafeInteger(raw.round) ||
+      !Number.isSafeInteger(raw.totalRemovedVp) || Number(raw.totalRemovedVp) <= 12 || typeof raw.resultId !== 'string') return undefined;
+  return {
+    playerId: raw.playerId,
+    sourceCardId: raw.sourceCardId,
+    round: Number(raw.round),
+    totalRemovedVp: Number(raw.totalRemovedVp),
+    resultId: raw.resultId,
+  };
+}
 /** Read installed protections, not merely a card which could be activated. */
 export function blocksOpponentPowerReduction(s: GameState, playerId: string, sourceControllerId: string | undefined,
     current: number, proposed: number, attack?: CardInstance): boolean {
-  if (proposed < current && attack && alteraProtectsAttack(s,attack.instanceId)) return true;
+  if (proposed < current && attack && (alteraProtectsAttack(s,attack.instanceId) || lionKingProtectsLuck(s, attack))) return true;
   if (proposed >= current || !sourceControllerId || sourceControllerId === playerId ||
       phase(s) !== 'combat' || !s.players.some(p => p.id === sourceControllerId)) return false;
   return liveOngoing(s).some(o => o.controllerId === playerId && o.ruleModifiers.some(({definition:m,controllerId}) => {
@@ -4210,8 +4235,9 @@ export function calculateCardPower(s: GameState, sourceId: string, environmental
   // Basic power is determined first. For current power, situation and event apply before player effects.
   if (typeof environmentalPower==='number') {
     if (!Number.isFinite(environmentalPower)) reject('invalid_modifier', 'Environmental power must be finite');
-    result.value+=environmentalPower;
+    if (!(environmentalPower < 0 && lionKingProtectsLuck(s, source))) result.value+=environmentalPower;
   } else for (const row of environmentalPower.rows) {
+    if (row.value < 0 && lionKingProtectsLuck(s, source)) continue;
     const before=result.value;
     result.value+=row.value;
     if (trace) {
@@ -5120,6 +5146,8 @@ function candidates(s: GameState, ctx: EffectContext, target: RuleNode): string[
   if (ctx.abilityId===SIEG_BALMUNG_COUNTER&&target.id===SIEG_BALMUNG_COUNTER) return siegBalmungCounter(s,ctx.controllerId,ctx.sourceCardId)?.validCards??[];
   if (ctx.abilityId===SIEG_BALMUNG_PAYMENT&&target.id===SIEG_BALMUNG_PAYMENT)
     return siegBalmungPaymentOffer(s,ctx.controllerId,ctx.sourceCardId)?.options.map(o=>o.id)??[];
+  if (ctx.abilityId===LIONKING_STALLION_PAYMENT&&target.id===LIONKING_STALLION_PAYMENT)
+    return lionkingStallionPaymentOffer(s,ctx.controllerId,ctx.sourceCardId)?.options.map(o=>o.id)??[];
   if (ctx.abilityId === BABYLON_CHOICE && target.id === BABYLON_CHOICE) {
     const options = availableBabylonOptions(s,ctx.controllerId,ctx.sourceCardId);
     return options.length ? babylonTarget(options).options.map(o=>o.id) : [];
@@ -8769,7 +8797,7 @@ function stageNurseryGriefChoice(s: GameState, p: string, sourceId: string, stag
   if (!decision.candidates.length || !validNurseryGriefDecision(s, decision)) reject('play_requirement','Jabberwock needs a legal basic attack and opponent');
   runtime(s).pendingDecision = decision;
 }
-type BabylonPlay = PlayCardAction & { gilBabylonChoice?: string; discardPaymentIds?: readonly string[]; siegBalmungPayment?: "paid" | "free"; garethLanceDiscardId?: string };
+type BabylonPlay = PlayCardAction & { gilBabylonChoice?: string; discardPaymentIds?: readonly string[]; siegBalmungPayment?: "paid" | "free"; garethLanceDiscardId?: string; lionkingStallionPayment?: "mana" | "vp" };
 const GARETH_LANCE_DISCARD = 'gareth-lance-discard';
 const GARETH_WOLF_PLAY = 'gareth-wolf-play';
 function isGarethLance(s: GameState, id: string): boolean {
@@ -9221,10 +9249,53 @@ function basicConversionChoice(s:GameState,actor:string,cardId:string):PlayCardA
 }
 function quotePlay(s: GameState, play: BabylonPlay): number {
   if(play.basicAttackConversion!==undefined){const preview=basicConversionPreview(s,card(s,play.cardInstanceId).controllerPlayerId,[play]);if(!preview)reject('play_requirement','Invalid basic attack conversion');s=preview;}
-  return play.faceDown || play.siegBalmungPayment === "free" && isSiegBalmung(s, play.cardInstanceId) ? 0 : cardPlayManaCost(s, play.cardInstanceId, babylonOption(play)?.attributes.length,isCielAdditionalCremationChoice(play));
+  return play.faceDown || (play.siegBalmungPayment === "free" && isSiegBalmung(s, play.cardInstanceId)) || (play.lionkingStallionPayment === "vp" && isLionkingStallion(s, play.cardInstanceId)) ? 0 : cardPlayManaCost(s, play.cardInstanceId, babylonOption(play)?.attributes.length,isCielAdditionalCremationChoice(play));
 }
 const SIEG_BALMUNG = 'master.sieg.skill.s2';
 const SIEG_BALMUNG_PAYMENT = 'sieg-balmung-payment';
+const LIONKING_STALLION_CARD = 'servant.lionking.skill.sc-lionking-2';
+const LIONKING_STALLION_PAYMENT = 'lionking-stallion-payment';
+function isLionkingStallion(s: GameState, sourceId: string): boolean {
+  const source = s.cards.find(c => c.instanceId === sourceId);
+  return source?.definitionId === LIONKING_STALLION_CARD && !cardTextSuppressionSource(s, sourceId);
+}
+function lionkingStallionPlay(s: GameState, actor: string, sourceId: string, mode: 'mana' | 'vp'): BabylonPlay | undefined {
+  if (!isLionkingStallion(s, sourceId) || card(s, sourceId).zone !== 'skill') return;
+  if (mode === 'vp' && player(s, actor).vp < 2) return;
+  if (playFailure(s, actor, sourceId, false, false, false, false, false, mode === 'vp', false, ['skill'], false, false)) return;
+  return { type: 'play_card', cardInstanceId: sourceId, lionkingStallionPayment: mode };
+}
+function lionkingStallionPaymentOffer(s: GameState, actor: string, sourceId: string) {
+  const staged = peekStagedAttacks(s)[actor] ?? [], turn = regularTurn(s, actor);
+  if (staged.some(p => p.cardInstanceId === sourceId) || (turn && (turn.movement === 'pending' || turn.regularPlay !== 'pending'))) return;
+  const choices = (['mana', 'vp'] as const).flatMap(mode => {
+    const play = lionkingStallionPlay(s, actor, sourceId, mode);
+    const batch = play ? [...staged, play] : [];
+    if (!play || !cardsCanPlayInAuthoredBatch(s, batch.map(p => p.cardInstanceId)) ||
+        !sasakiAppendBatchAllowed(s, actor, batch) || (turn && !regularAttackPlan(s, actor, batch))) return [];
+    const cost = cardPlayManaCost(s, sourceId);
+    return [{ id: mode, label: mode === 'vp' ? '改为花费 2 点战果打出' : `按正常费用打出（${cost} 魔力）` }];
+  });
+  if (!choices.length) return;
+  return { id: LIONKING_STALLION_PAYMENT, type: 'choice', options: [...choices, { id: 'cancel', label: '取消' }], count: { min: 1, max: 1 } };
+}
+function validLionkingStallionPayment(s: GameState, d: PendingDecision): boolean {
+  const c = d.context;
+  if (c.controllerId !== d.controllerId || c.abilityId !== LIONKING_STALLION_PAYMENT ||
+      !exactRestoreValue(c.variables, { round: s.round.roundNumber }) || Object.keys(c.selections).length ||
+      c.event || d.interaction || d.remainingEffects.length || d.min !== 1 || d.max !== 1) return false;
+  const target = lionkingStallionPaymentOffer(s, d.controllerId, c.sourceCardId);
+  return !!target && exactRestoreValue(d.target, target) && exactPlayerArray(d.candidates, target.options.map(o => o.id));
+}
+function openLionkingStallionPayment(s: GameState, actor: string, sourceId: string): void {
+  const target = lionkingStallionPaymentOffer(s, actor, sourceId);
+  if (!target) reject('illegal_action', 'No legal Dun Stallion payment');
+  const ctx = context(s, sourceId, LIONKING_STALLION_PAYMENT); ctx.variables = { round: s.round.roundNumber };
+  runtime(s).pendingDecision = {
+    id: nextId(s, LIONKING_STALLION_PAYMENT), controllerId: actor, context: ctx, target,
+    candidates: target.options.map(o => o.id), min: 1, max: 1, remainingEffects: [],
+  };
+}
 const SIEG_BALMUNG_COUNTER_CARD = SIEG_BALMUNG+'.counter';
 const SIEG_BALMUNG_COUNTER = SIEG_BALMUNG_COUNTER_CARD+'.activate';
 function grantSiegBalmungCounters(s:GameState,actor:string,sourceId:string):void{
@@ -9642,6 +9713,15 @@ function regularAttackOptions(s: GameState, playerId: string): PlayCardAction[][
         return [play];
       });
       return options.length?[options]:[];
+    }
+    if (isLionkingStallion(s, c.instanceId) && c.zone === 'skill') {
+      const options = (['mana', 'vp'] as const).flatMap(mode => {
+        if (mode === 'vp' && player(s, playerId).vp < 2) return [];
+        if (playFailure(s, playerId, c.instanceId, false, true, true, false, false, true, false, ['skill'], false, false)) return [];
+        const play: BabylonPlay = { type: 'play_card', cardInstanceId: c.instanceId, lionkingStallionPayment: mode };
+        return [play];
+      });
+      return options.length ? [options] : [];
     }
     const options:PlayCardAction[] = [false, true].filter(faceDown =>
       // Keep only payment as a planning constraint; all timing, source and effect restrictions still apply.
@@ -10577,6 +10657,10 @@ function collectLegalActions(s: GameState, playerId: string): LegalAction[] {
         if(siegBalmungPaymentOffer(s,playerId,c.instanceId))result.push({type:'stage_attack_card',cardInstanceId:c.instanceId});
         continue;
       }
+      if (isLionkingStallion(s, c.instanceId) && c.zone === 'skill') {
+        if (lionkingStallionPaymentOffer(s, playerId, c.instanceId)) result.push({ type: 'stage_attack_card', cardInstanceId: c.instanceId });
+        continue;
+      }
       if (!cardsCanPlayInAuthoredBatch(s, [...stagedIds, c.instanceId])) continue;
       const allowRequiredAdditional = hasOrdinaryStagedAttack && isRequiredAdditionalPlayCard(s, c.instanceId);
       const extraCremation={type:'play_card' as const,cardInstanceId:c.instanceId,cremationMode:'additional' as const};
@@ -10609,6 +10693,10 @@ function collectLegalActions(s: GameState, playerId: string): LegalAction[] {
     }
     if (isSiegBalmung(s,c.instanceId)) {
       if(!alreadyStaged&&siegBalmungPaymentOffer(s,playerId,c.instanceId))result.push({type:'stage_attack_card',cardInstanceId:c.instanceId});
+      continue;
+    }
+    if (isLionkingStallion(s, c.instanceId) && c.zone === 'skill') {
+      if (!alreadyStaged && lionkingStallionPaymentOffer(s, playerId, c.instanceId)) result.push({ type: 'stage_attack_card', cardInstanceId: c.instanceId });
       continue;
     }
     const attack = entersAttackArea(s, c.instanceId);
@@ -14633,6 +14721,47 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
       }
       break;
     }
+    case 'lionking_blessing_of_world_end': {
+      resolveEffect(s, ctx, { type: 'adjust_mana', amount: 1 });
+      installTargetedTotalPower(s, ctx, [ctx.controllerId], 3, 'lionking_blessing_total_power');
+      setStructuredCounter(s, ctx.controllerId, 'lionking_no_vp_round', s.round.roundNumber);
+      break;
+    }
+    case 'lionking_remove_battlefield_events': {
+      const outcome = trustedBattleOutcome(s, ctx.event, p.id, 'win');
+      if (!outcome || r.cardState[ctx.sourceCardId]?.playedRound !== s.round.roundNumber) break;
+      if (protectedOpposingBattlefieldEvent(s, outcome.battlefieldId, p.id)) break;
+      const placements = s.eventPlacements.filter(e => e.locationId === outcome.battlefieldId);
+      if (!placements.length) break;
+      if (placements.some(e => !Number.isSafeInteger(e.victoryPoints))) reject('missing_event_vp', 'Event placement missing printed VP');
+      const addedVp = placements.reduce((sum, e) => sum + (e.victoryPoints ?? 0), 0);
+      s.eventPlacements = s.eventPlacements.filter(e => e.locationId !== outcome.battlefieldId);
+      for (const placement of placements) {
+        recordPublicEventPlacementChange(s, p.id, 'event_removed', placement);
+      }
+      const before = structuredCounterValue(s, p.id, 'lionking_removed_event_vp');
+      const after = before + addedVp;
+      setStructuredCounter(s, p.id, 'lionking_removed_event_vp', after);
+      r.events.push({
+        type: 'lionking_removed_event_vp_updated',
+        roundNumber: s.round.roundNumber,
+        controllerId: p.id,
+        playerId: p.id,
+        sourceCardId: ctx.sourceCardId,
+        abilityId: ctx.abilityId,
+        details: { before: String(before), after: String(after), added: String(addedVp) },
+      });
+      if (after > 12 && !modeState(s).lionkingRhongomyniadVictory) {
+        modeState(s).lionkingRhongomyniadVictory = {
+          playerId: p.id,
+          sourceCardId: ctx.sourceCardId,
+          round: s.round.roundNumber,
+          totalRemovedVp: after,
+          resultId: outcome.resultId,
+        };
+      }
+      break;
+    }
     case 'claim_and_discard_location_events': {
       if (protectedOpposingBattlefieldEvent(s,p.locationId,p.id)) break;
       const placements = s.eventPlacements.filter(e => e.locationId === p.locationId);
@@ -18041,6 +18170,19 @@ export function isDeferredAbilityRuntimeProvenanceValidForRestore(s: GameState):
         return false;
       }
     }
+    if (flags?.lionking_removed_event_vp !== undefined) {
+      if (!Number.isSafeInteger(flags.lionking_removed_event_vp) || flags.lionking_removed_event_vp < 0 ||
+          !s.players.some(p => p.id === playerId && p.servantCardId === 'servant.lionking') ||
+          !s.cards.some(c => c.controllerPlayerId === playerId && c.definitionId === 'servant.lionking.skill.sc-lionking-3')) {
+        return false;
+      }
+    }
+    if (flags?.lionking_no_vp_round !== undefined) {
+      if (!Number.isSafeInteger(flags.lionking_no_vp_round) || flags.lionking_no_vp_round < 0 || flags.lionking_no_vp_round > s.round.roundNumber ||
+          !s.players.some(p => p.id === playerId && p.servantCardId === 'servant.lionking')) {
+        return false;
+      }
+    }
   }
   const garethWolfMap = (s as GameState & { modeState?: { garethWolfContestVpReductionByBattlefield?: unknown } }).modeState?.garethWolfContestVpReductionByBattlefield;
   if (garethWolfMap !== undefined) {
@@ -18895,6 +19037,7 @@ export function isCanonicalGenericPendingDecisionForRestore(s: GameState, decisi
   if (decision.target.id===GARETH_WOLF_PLAY) return validGarethWolfPlayDecision(s,decision);
   if (decision.target.id===SIEG_BALMUNG_COUNTER || decision.context.abilityId===SIEG_BALMUNG_COUNTER) return validSiegBalmungCounter(s,decision);
   if (decision.target.id===SIEG_BALMUNG_PAYMENT || decision.context.abilityId===SIEG_BALMUNG_PAYMENT) return validSiegBalmungPayment(s,decision);
+  if (decision.target.id===LIONKING_STALLION_PAYMENT || decision.context.abilityId===LIONKING_STALLION_PAYMENT) return validLionkingStallionPayment(s,decision);
   if (decision.target.id === BABYLON_CHOICE || decision.context.abilityId === BABYLON_CHOICE) return validBabylonDecision(s, decision);
   if (isNurseryGriefDecision(decision)) return validNurseryGriefDecision(s, decision);
   if (decision.target.id===NITO_RESTORE_TARGET) return !!nitocrisRestorationPending(s,decision);
@@ -28347,6 +28490,12 @@ function projectPlayerTokens(s: GameState, playerId: PlayerId, viewerId: PlayerI
       visibility: 'public', cleanup: 'permanent', iconKey: 'power',
       summaryZh: `下次使用【狼不眠】时额外抽 ${garethWolfExtra} 张牌并打出` });
   }
+  const lionKingRemovedVp = structuredCounterValue(s, playerId, 'lionking_removed_event_vp');
+  if (lionKingRemovedVp > 0 && !tokens.some(t => t.id === 'lionking_removed_event_vp')) {
+    tokens.push({ id: 'lionking_removed_event_vp', labelZh: '终焉之枪移除战果', stacks: lionKingRemovedVp, tone: 'buff',
+      visibility: 'public', cleanup: 'permanent', iconKey: 'power',
+      summaryZh: `已移除事件牌印刷战果 ${lionKingRemovedVp} 点（>12 立即获胜）` });
+  }
   return tokens.length ? tokens : undefined;
 }
 
@@ -29084,7 +29233,8 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
       if (!sasakiAppendBatchAllowed(stagedPreview, playerId, stagedBatch)) {
         reject('append_only', 'Triple Blade requires two distinct face-up Agility attacks in the same batch');
       }
-      const failure = playFailure(preview, playerId, command.cardInstanceId, command.faceDown === true, false, false, false, allowRequiredAdditional,false,false,['hand','skill'],false,false,command.cremationMode);
+      const stallionVpAvailable = isLionkingStallion(s, command.cardInstanceId) && owned.zone === 'skill' && player(s, playerId).vp >= 2;
+      const failure = playFailure(preview, playerId, command.cardInstanceId, command.faceDown === true, false, false, false, allowRequiredAdditional,stallionVpAvailable,false,['hand','skill'],false,false,command.cremationMode);
       if (failure) reject(failure, 'Card cannot be staged in the current state');
       if (!entersAttackArea(s, command.cardInstanceId)) reject('not_attack_card', 'Only attack cards can be staged');
       if (!legal.some(a => a.type === command.type && a.cardInstanceId === command.cardInstanceId && !!a.faceDown === !!command.faceDown && a.declaredAttribute===command.declaredAttribute && a.basicAttackConversion===command.basicAttackConversion&&a.cremationMode===command.cremationMode)) reject('illegal_action', 'Card staging is not available');
@@ -29099,6 +29249,10 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
       }
       if (isGilBabylonSource(s,command.cardInstanceId)) {
         openBabylonDecision(s,playerId,command.cardInstanceId);
+        break;
+      }
+      if (isLionkingStallion(s, command.cardInstanceId) && owned.zone === 'skill') {
+        openLionkingStallionPayment(s, playerId, command.cardInstanceId);
         break;
       }
       const staged = stagedAttacks(s);
@@ -29842,6 +29996,17 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
           staged[playerId]=[...(staged[playerId]??[]),play];
         }
         delete r.pendingDecision;break;
+      }
+      if (d.target.id===LIONKING_STALLION_PAYMENT || d.context.abilityId===LIONKING_STALLION_PAYMENT) {
+        if (!validLionkingStallionPayment(s, d) || !Array.isArray(selected) || selected.length !== 1 || !d.candidates.includes(selected[0]!))
+          reject('illegal_target', 'Select one current Dun Stallion payment');
+        if (selected[0] !== 'cancel') {
+          const staged = stagedAttacks(s);
+          const play = lionkingStallionPlay(s, playerId, d.context.sourceCardId, selected[0] as 'mana' | 'vp');
+          if (!play) reject('illegal_action', 'Dun Stallion payment is no longer available');
+          staged[playerId] = [...(staged[playerId] ?? []), play];
+        }
+        delete r.pendingDecision; break;
       }
       if (d.target.id === BABYLON_CHOICE || d.context.abilityId === BABYLON_CHOICE) {
         if (!validBabylonDecision(s,d) || !Array.isArray(selected) || selected.length !== 1 || !d.candidates.includes(selected[0]!)) {
@@ -31337,14 +31502,20 @@ function playBatch(s: GameState, playerId: string, choices: BabylonPlay[], quota
         !(peekStagedAttacks(s)[playerId]??[]).includes(c) : c.siegBalmungPayment!==undefined)
       reject('play_requirement','Balmung requires its own confirmed payment choice');
     const freeBalmung=isBalmung&&c.siegBalmungPayment==='free';
+    const isStallion=isLionkingStallion(s,c.cardInstanceId) && card(s,c.cardInstanceId).zone==='skill';
+    if (isStallion && quota==='regular' ? !['mana','vp'].includes(c.lionkingStallionPayment??'') ||
+        !(peekStagedAttacks(s)[playerId]??[]).includes(c) : c.lionkingStallionPayment!==undefined)
+      reject('play_requirement','Dun Stallion requires its own confirmed payment choice');
+    const vpStallion=isStallion&&c.lionkingStallionPayment==='vp';
+    if (vpStallion && player(s, playerId).vp < 2) reject('insufficient_vp', 'Insufficient victory points to pay Dun Stallion');
     const discount = typeof manaDiscount === 'function' ? manaDiscount(c.cardInstanceId) : manaDiscount;
     const failure = quota === 'effect' && c.faceDown === true
       ? faceDownEffectPlayFailure(s, playerId, c.cardInstanceId)
-      : playFailure(conversionPreview, playerId, c.cardInstanceId, c.faceDown === true, true, quota === 'effect', quota === 'effect', allowRequiredAdditional, waiveManaCost || freeBalmung || discount > 0 || !!paymentSource, advanceGroupException, sourceZones, ignoreRestrictedDrawLock, waiveEightManaGate || isBalmung,c.cremationMode);
+      : playFailure(conversionPreview, playerId, c.cardInstanceId, c.faceDown === true, true, quota === 'effect', quota === 'effect', allowRequiredAdditional, waiveManaCost || freeBalmung || vpStallion || discount > 0 || !!paymentSource, advanceGroupException, sourceZones, ignoreRestrictedDrawLock, waiveEightManaGate || isBalmung,c.cremationMode);
     if (failure) reject(failure, 'Card cannot be played in this batch');
-    const quotedMana = freeBalmung ? 0 : quotePlay(s,c) + (c.faceDown ? 0 : jointAdjustments.get(c.cardInstanceId)?.mana ?? 0);
+    const quotedMana = freeBalmung || vpStallion ? 0 : quotePlay(s,c) + (c.faceDown ? 0 : jointAdjustments.get(c.cardInstanceId)?.mana ?? 0);
     quotedManaByCard.set(c.cardInstanceId, quotedMana);
-    let paidMana = waiveManaCost || freeBalmung ? 0 : fixedPlayPaymentQuote(s,playerId,Math.max(0, quotedMana - discount));
+    let paidMana = waiveManaCost || freeBalmung || vpStallion ? 0 : fixedPlayPaymentQuote(s,playerId,Math.max(0, quotedMana - discount));
     if (!Number.isSafeInteger(paidMana) || paidMana < 0) reject('invalid_cost', 'Card paid mana provenance must be a nonnegative safe integer');
     if (paymentSource && paymentTxn && !c.faceDown && paidMana > 0 && entersAttackArea(s,c.cardInstanceId)) {
       const share = bitenShareAmount(paidMana);
@@ -31599,6 +31770,16 @@ function playBatch(s: GameState, playerId: string, choices: BabylonPlay[], quota
     }
 
     if (c.siegBalmungPayment==='free') grantSiegBalmungCounters(s,playerId,c.cardInstanceId);
+    if (c.lionkingStallionPayment==='vp') {
+      commitVictoryPoints(s, {
+        controllerId: playerId,
+        sourceCardId: c.cardInstanceId,
+        abilityId: LIONKING_STALLION_PAYMENT,
+        playerId,
+        after: player(s, playerId).vp - 2,
+        semantic: 'cost',
+      });
+    }
 
     // Track noble phantasm costs for cards with 宝具 attribute
     const d = definition(s, c.cardInstanceId);
