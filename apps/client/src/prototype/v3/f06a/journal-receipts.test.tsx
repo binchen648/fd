@@ -514,3 +514,18 @@ it('renders a public anonymous servant retirement once, never a player eliminati
     {...fact,id:'bad-actor',playerId:'unknown'}, {...fact,id:'bad-affected',affectedPlayerIds:['p2']}, {...fact,id:'bad-extra',change:{...fact.change,sourceCardId:'hidden'}},
   ]})).filter(row=>row.type==='automatic_servant_retired')).toEqual([]);
 });
+
+it('reports a public temporary departure once from its former location without exposing an attack or a destination',()=>{
+ const fact={id:'offboard:1',stage:'action',source:{kind:'rule',id:'player.offboard'},playerId:'p1',audience:'public',change:{kind:'board_departure',from:'shinto'},affectedPlayerIds:['p1']};
+ const log=entry('offboard','dispatch_ok',{automaticFacts:[fact]});
+ const rows=read(log,log).filter(row=>row.type==='automatic_board_departure');
+ expect(rows).toHaveLength(1);expect(rows[0]).toMatchObject({actorPlayerId:'p1',locationId:'shinto',message:'\u79bb\u5f00'+ctx.locationLabelById.get('shinto')+'\uff0c\u6682\u79bb\u684c\u9762'});
+ expect(read(entry('bad-offboard','dispatch_ok',{automaticFacts:[
+  {...fact,id:'bad-owner',audience:'owner'},{...fact,id:'bad-stage',stage:'cleanup'},
+  {...fact,id:'bad-source',source:{kind:'rule',id:'player.offboard',name:'private'}},
+  {...fact,id:'bad-target',change:{...fact.change,target:'recon'}},
+  {...fact,id:'bad-area',change:{...fact.change,from:'unknown'}},
+  {...fact,id:'bad-actor',playerId:'unknown'},{...fact,id:'bad-affected',affectedPlayerIds:['p2']},
+  {...fact,id:'bad-card',sourceCardName:'private'},
+ ]})).filter(row=>row.type==='automatic_board_departure')).toEqual([]);
+});

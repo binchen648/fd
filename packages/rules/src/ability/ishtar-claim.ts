@@ -1,3 +1,5 @@
+import type { SafeEvent } from './types';
+import { doEventsOfType } from '../do-incremental-capture';
 import type { GameState } from '../schema/game';
 import { namedServantForMeltCopy } from './meltryllis-copy-origin';
 import type { LocationId } from '../schema/location';
@@ -8,6 +10,7 @@ export const ISHTAR_NP=ISHTAR+'.skill.sc-ishtar-2';
 export const CROWN_PASSIVE='sc-ishtar-1.designate-luck';
 export const CROWN_PLAY='sc-ishtar-1.exchange-luck';
 export const ISHTAR_DEPART='sc-ishtar-2.leave-board';
+export const ISHTAR_BOARD_DEPARTURE='ishtar_board_departure_committed';
 export const ISHTAR_CLAIM='sc-ishtar-2.claim-victory';
 export const ISHTAR_FIELD='ishtar-claim-field';
 export const ISHTAR_CROWN_CLOSE='ishtar-close-luck';
@@ -45,4 +48,23 @@ export function validIshtarClaims(s:GameState):boolean {
   ishtarMarker(s,ISHTAR_NP,ISHTAR_DEPART)&&ishtarMarker(s,ISHTAR_NP,ISHTAR_CLAIM)&&
   s.map.locations.some(l=>l.id===c.origin)&&
   (c.target===undefined||s.map.locations.some(l=>l.id===c.target&&l.tags.includes('battlefield'))));
+}
+
+/** Observe only the committed public board change; the actual attack identity
+ * and later claim target remain in the existing server-owned claim contract. */
+export function committedIshtarBoardDeparture(s:GameState,event:SafeEvent):string|undefined {
+ const r=s.abilityRuntime,id=event.playerId;
+ const shape=(e:SafeEvent)=>e.type===ISHTAR_BOARD_DEPARTURE&&Object.keys(e).length===4&&
+  !!e.playerId&&Number.isSafeInteger(e.roundNumber)&&!!e.details&&Object.keys(e.details).length===1&&
+  typeof e.details.fromLocationId==='string';
+ if(!r||!id||!shape(event)||event.roundNumber!==s.round.roundNumber)return;
+ const claim=ishtarClaim(s,id),origin=event.details!.fromLocationId!;
+ if(!claim||claim.origin!==origin||!s.map.locations.some(l=>l.id===origin)||
+    !s.players.some(p=>p.id===id&&p.status==='active'&&!p.locationId)||
+    !ishtarClaimSource(s,id,claim.sourceId)||!ishtarMarker(s,ISHTAR_NP,ISHTAR_DEPART)||
+    !(r.attackPlayFacts??[]).some(f=>f.instanceId===claim.sourceId&&f.definitionId===ISHTAR_NP&&
+      f.playerId===id&&f.round===claim.round&&f.faceDown===false))return;
+ const matching=doEventsOfType(r.events,ISHTAR_BOARD_DEPARTURE).filter(e=>e.playerId===id&&e.roundNumber===claim.round);
+ if(matching.length!==1||!shape(matching[0]!)||matching[0]!.details!.fromLocationId!==origin)return;
+ return origin;
 }

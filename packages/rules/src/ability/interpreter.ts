@@ -158,7 +158,7 @@ import { isMeltAbsorb, MELT_ABSORB, MELT_ABSORB_CARD, MOVING_OPPONENT_AT_OTHER_N
   isSourceCardValuePresenceCondition, isStoredValueChoiceOptionGate, isModifierOnlyRoundPower } from './loader';
 import { OPPONENT_CARD_ZONE_PROTECTION, isOpponentCardZoneProtectionScope, protectedOpponentCard, protectedOpponentCardZone, protectedOpposingBattlefieldEvent } from './opponent-card-zone-protection';
 import { FULL_DISCARD_RECYCLE_TRIGGER, isFullDiscardRecyclePowerAbility } from './loader';
-import { ISHTAR,CROWN_CARD,ISHTAR_NP,CROWN_PLAY,ISHTAR_DEPART,ISHTAR_CLAIM,ISHTAR_FIELD,ISHTAR_CROWN_CLOSE,CROWN_NEXT,crownSource,ishtarClaim,ishtarClaims,ishtarClaimSource,ishtarMarker,validIshtarClaims } from './ishtar-claim';
+import { ISHTAR,CROWN_CARD,ISHTAR_NP,CROWN_PLAY,ISHTAR_DEPART,ISHTAR_BOARD_DEPARTURE,ISHTAR_CLAIM,ISHTAR_FIELD,ISHTAR_CROWN_CLOSE,CROWN_NEXT,crownSource,ishtarClaim,ishtarClaims,ishtarClaimSource,ishtarMarker,validIshtarClaims } from './ishtar-claim';
 import { BRYN_BOND, BRYN_TARGET, brynSource, brynCandidates, brynBond, latchBryn, brynMultiplier, validBrynState } from './brynhildr-bond';
 import { DECLARE_ECHO_COLLECTION, DECLARE_ECHO_HUNT, ECHO_COLLECTION, ECHO_HUNT, ECHO_COLLECTION_CHOICE, ECHO_HUNT_CHOICE, ECHO_CREATED, ECHO_HUNT_SETTLED, ECHO_ARMED, isPowerEchoAbility, powerEchoState, type PowerEchoState } from './power-echoes';
 import { SKILL_COPY_CARD, SKILL_COPY, SKILL_COPY_EFFECT, SKILL_COPY_CREATED, USE_STANCE_CARD, USE_STANCE,
@@ -21683,6 +21683,7 @@ function leaveIshtarBoard(s:GameState,event:AbilityEvent):void {
  modeState(s).ishtarClaims={...ishtarClaims(s),[id]:{round:s.round.roundNumber,sourceId:source.instanceId,origin:departure}};
  delete p.locationId;
  settleCommittedLocationDeparture(s,id,departure,undefined);
+ runtime(s).events.push({type:ISHTAR_BOARD_DEPARTURE,playerId:id,roundNumber:s.round.roundNumber,details:{fromLocationId:departure}});
 }
 function isIshtarChoice(d:PendingDecision):boolean {
  return [ISHTAR_CLAIM,CROWN_PLAY].includes(d.context.abilityId)||[ISHTAR_FIELD,ISHTAR_CROWN_CLOSE,CROWN_NEXT].includes(str(d.target.id));
