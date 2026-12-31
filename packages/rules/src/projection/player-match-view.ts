@@ -15,6 +15,7 @@ import defaultMap from '../data/maps/default-7p-map.json';
 import type { CardInstance } from '../schema/card';
 import type { GameState, PlayerState } from '../schema/game';
 import type { MapDefinition } from '../schema/location';
+import { currentEffectiveServantId } from '../ability/arash-stella';
 
 export interface ProjectionOptions {
   revision: number;
@@ -78,7 +79,9 @@ function publicPlayer(state: GameState, player: PlayerState, viewerId?: string):
     seat: player.seat,
     status: player.status,
     masterCardId: player.masterCardId,
-    servantCardId: viewerId === player.id || state.abilityRuntime?.revealedServants.includes(player.id) ? player.servantCardId : '',
+    servantCardId: viewerId === player.id || state.abilityRuntime?.revealedServants.includes(player.id)
+      ? (currentEffectiveServantId(state, player.id) ?? '')
+      : '',
     ...(player.locationId ? { locationId: player.locationId } : {}),
     vp: player.vp,
     mana: player.mana,

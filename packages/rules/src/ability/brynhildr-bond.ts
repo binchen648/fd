@@ -1,5 +1,6 @@
 import type { GameState } from '../schema/game';
 import { getEnabledLocations } from '../core/map-engine';
+import { currentEffectiveServantId } from './arash-stella';
 
 const HERO='servant.brynhildr';
 const BOND_CARD=HERO+'.skill.sc-brynhildr-2';
@@ -28,7 +29,7 @@ export function brynCandidates(s:GameState,id:string):string[] {
   const seals=(p as {commandSpells?:number}|undefined)?.commandSpells??3;
   if (!p || s.round.activePhase!=='advance' || s.round.prioritySeat!==p.seat ||
       bond?.usedRound===s.round.roundNumber || (bond && seals<1)) return [];
-  return s.players.filter(t=>t.id!==id && t.id!==bond?.targetId && t.status==='active' && !!t.servantCardId).map(t=>t.id);
+  return s.players.filter(t=>t.id!==id && t.id!==bond?.targetId && t.status==='active' && !!currentEffectiveServantId(s, t.id)).map(t=>t.id);
 }
 
 function together(s:GameState,id:string,b:Bond):boolean {

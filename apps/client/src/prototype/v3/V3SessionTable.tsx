@@ -2964,9 +2964,11 @@ function V3SessionTableInner({
                           : `查看 ${p.isSelf ? '你' : p.masterName} 的情报档案，公开情报 ${intelCount} 条`}
                         title={hasSeatTargetGroup
                           ? `筛选 ${p.isSelf ? '你' : p.masterName} 的候选目标`
-                          : (p.servantRevealed
-                              ? `已真名解放：${p.servantName}${formatServantTraitsZh(p.servantClass, p.servantGender) ? `（${formatServantTraitsZh(p.servantClass, p.servantGender)}）` : ''} · 情报 ${intelCount}`
-                              : `从者真名未公开 · 情报 ${intelCount}`)}
+                          : (p.servantDead
+                              ? `从者已退场 · 情报 ${intelCount}`
+                              : (p.servantRevealed
+                                  ? `已真名解放：${p.servantName}${formatServantTraitsZh(p.servantClass, p.servantGender) ? `（${formatServantTraitsZh(p.servantClass, p.servantGender)}）` : ''} · 情报 ${intelCount}`
+                                  : `从者真名未公开 · 情报 ${intelCount}`))}
                       >
                         {p.servantRevealed && p.servantImageUrl ? (
                           <FdImage
@@ -4654,7 +4656,7 @@ function V3SessionTableInner({
                     第 {intelPlayer.seat} 席 · 本轮出牌与公开情报
                   </div>
                   <h3 style={{ margin: '4px 0 0', color: '#fff8e7' }}>
-                    {intelPlayer.masterName} · {canSeeServantName ? intelPlayer.servantName : '从者真名未公开'}
+                    {intelPlayer.masterName} · {intelPlayer.servantDead ? '从者已退场' : (canSeeServantName ? intelPlayer.servantName : '从者真名未公开')}
                   </h3>
                   {phoneTable && <div className="mt-intel">
                     <span>令咒 {intelPlayer.commandSpells}</span>

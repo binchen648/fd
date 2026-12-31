@@ -178,6 +178,20 @@ describe('production servant art identity', () => {
     }
   });
 
+  it('binds the Arash overview and each skill to its reviewed original image', () => {
+    const hashes: Record<string, string> = {
+      'servant.arash': 'ef1defb4c481cdf827260540e07ccdb5f8692d0c6e8a9969a76534ab0a4346fe',
+      'servant.arash.skill.sc-arash-1': 'ff502b736b5f7cf3c35572285a4a4159875529848212bead183fdbeb7a2f5818',
+      'servant.arash.skill.sc-arash-2': '8413f24bc671ecefa7f7cb5df26f8b7639fc414740b545b6390b086eec754a93',
+      'servant.arash.skill.sc-arash-3': '6251e8f72afe7f9f91823bc7c9e5a98d2d1ce2ac0a849c4cde21cf0981c9b918',
+    };
+    for (const [definitionId, digest] of Object.entries(hashes)) {
+      const url = definitionId === 'servant.arash' ? resolveEntityImageUrl('servant', definitionId) : resolveCardImageUrl({ definitionId });
+      expect(url, definitionId).toBe(`/assets/fd/real/production-servants/${definitionId}.png`);
+      expect(createHash('sha256').update(readFileSync(resolve(__dirname, '../../public', '.' + url))).digest('hex'), definitionId).toBe(digest);
+    }
+  });
+
   it('binds every production servant and card to dedicated PNG art', () => {
     const approvedServantIds = [...packManifest.servantFiles, ...(packManifest.authoringServantFiles ?? [])]
       .map((file: string) => JSON.parse(readFileSync(resolve(__dirname, '../../../..', file), 'utf8')).id as string);
