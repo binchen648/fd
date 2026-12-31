@@ -7,9 +7,9 @@ import {foodCount,mealProtection,validMealHistory,MEAL_MASTER,MEAL_PROCUREMENT,M
 import {finishOpening,humans,dispatch,choose,type Session} from '../acceptance/seven-roster-test-helpers';
 const auth={persistenceSecret:'meal-native-secret:'+('3'.repeat(64)),persistenceScope:'meal-native-scope:'+('4'.repeat(64))};
 function setup(shakespeare=false){
- const g=shakespeare?createMatchSession({...auth,seed:17,preserveRosterOrder:true,humanPlayerIds:humans,manualAiSteps:true,
+ const g=shakespeare?createMatchSession({...auth,seed:17,preserveRosterOrder:true,randomizeInitialSeats:false,humanPlayerIds:humans,manualAiSteps:true,
  startingMasterIds:['master.shirou-meal','master.waver','master.celenike','master.dan','master.caren','master.bazett','master.fujino'],
- startingServantIds:['servant.shakespeare','servant.drake','servant.achilles','servant.tomoe','servant.kintoki','servant.jeanne','servant.medea']}):createMatchSession({...auth,seed:17,preserveRosterOrder:true,humanPlayerIds:humans,manualAiSteps:true,
+ startingServantIds:['servant.shakespeare','servant.drake','servant.achilles','servant.tomoe','servant.kintoki','servant.jeanne','servant.medea']}):createMatchSession({...auth,seed:17,preserveRosterOrder:true,randomizeInitialSeats:false,humanPlayerIds:humans,manualAiSteps:true,
  startingMasterIds:['master.shirou-meal','master.waver','master.celenike','master.dan','master.caren','master.bazett','master.fujino'],
  startingServantIds:['servant.artoriac','servant.drake','servant.achilles','servant.tomoe','servant.kintoki','servant.jeanne','servant.medea']});
  finishOpening(g);g.state.eventPlacements=[];g.state.currentSituationModifiers=[];delete g.state.currentSituationCardId;
@@ -108,7 +108,7 @@ it('uses actual Shakespeare unlock, explicit staged food choice and normal mana,
 },15000);
 
 it('real EMIYA Alter S2 explicit discard-pile shuffle does not consume the paid ordinary-shuffle protection or lose VP',()=>{
- const g=createMatchSession({...auth,seed:17,preserveRosterOrder:true,humanPlayerIds:humans,manualAiSteps:true,
+ const g=createMatchSession({...auth,seed:17,preserveRosterOrder:true,randomizeInitialSeats:false,humanPlayerIds:humans,manualAiSteps:true,
  startingMasterIds:['master.shirou-meal','master.waver','master.celenike','master.dan','master.caren','master.bazett','master.fujino'],
  startingServantIds:['servant.emiya-alt','servant.drake','servant.achilles','servant.tomoe','servant.kintoki','servant.jeanne','servant.medea']});
  finishOpening(g);g.state.eventPlacements=[];g.state.currentSituationModifiers=[];
