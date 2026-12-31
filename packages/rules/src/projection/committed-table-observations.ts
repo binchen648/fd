@@ -1,12 +1,14 @@
 import type { SafeEvent } from '../ability/types';
 import type { GameState } from '../schema/game';
 import { currentIndiaCycle } from '../ability/peperoncino-era-cycle';
+import { COLD_PUBLIC, isCommittedColdStoragePublicEvent } from '../ability/shishigou-cold-storage';
 
 export type CommittedTableObservation =
   | { kind:'true_name_revealed' | 'true_name_hidden'; actor:string }
   | { kind:'ruler_seal_spent'; actor:string; players:[string] }
   | { kind:'waver_investigation_topdeck'; actor:string; players:[string]; count:1 }
   | { kind:'cards_exchanged'; actor:string; players:[string,string]; count:1 }
+  | { kind:'cold_storage_card_removed'; actor:string; count:1 }
   | { kind:'india_rock_event_removed'; actor:string; locationId:'miyama_town'|'shinto'|'moon_holy_grail'; count:1 }
   | { kind:'random_hand_discard'; actor:string; target:string; cardName:string; sourceName?:string }
   | { kind:'reaction_counter_changed'; actor:string; deltas:[{player:string;resource:'reaction';amount:number}] };
@@ -27,6 +29,9 @@ export function committedTableObservation(state:GameState,event:SafeEvent):Commi
     const targets=event.qualifyingPlayerIds;
     if(targets?.length===1 && state.players.some(p=>p.id===targets[0]))
       return {kind:'waver_investigation_topdeck',actor:player,players:[targets[0]!],count:1};
+  }
+  if (event.type===COLD_PUBLIC && isCommittedColdStoragePublicEvent(state,event)) {
+    return {kind:'cold_storage_card_removed',actor:player,count:1};
   }
   if (event.type==='india_rock_event_removed') {
     const location=event.battlefieldId, round=state.round.roundNumber, cycle=currentIndiaCycle(state);

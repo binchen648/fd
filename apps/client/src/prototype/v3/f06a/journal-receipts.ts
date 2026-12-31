@@ -208,6 +208,12 @@ export function journalRows(log: MatchSessionLogEntry, ctx: JournalContext): Row
         return [{...identity,type:'ability_waver_investigation_topdeck',category:'ability',targets,
           message:'韦伯发动《调查》，将'+targets[0]!.label+'的 1 张手牌放回其牌库顶'}];
       }
+      if (kind==='cold_storage_card_removed') {
+        if (log.type!=='dispatch_ok'||f.count!==1||Object.keys(f).length!==3||
+          !['kind','actor','count'].every(key=>Object.prototype.hasOwnProperty.call(f,key))) return [];
+        return [{...identity,type:'ability_cold_storage_card_removed',category:'ability',
+          message:'\u3010\u5c38\u4f53\u51b7\u85cf\u3011\uff1a\u5c06 1 \u5f20\u6697\u7f6e\u653b\u51fb\u79fb\u51fa\u6e38\u620f'}];
+      }
       if (kind==='india_rock_event_removed') {
         if (f.locationId!=='miyama_town' && f.locationId!=='shinto' && f.locationId!=='moon_holy_grail') return [];
         const place=places([f.locationId])[0];
