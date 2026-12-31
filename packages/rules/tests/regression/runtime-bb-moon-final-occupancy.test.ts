@@ -32,6 +32,10 @@ function setup(alice=false) {
   const [draw]=deck.splice(index,1);writePhysicalEventDeck(s,[draw!,...deck]);
   move(session,'servant.bb.skill.sc-bb-1','sc-bb-1.move-to-moon',moon);
   expect(s.eventPlacements.find(e=>e.locationId===moon)).toMatchObject({eventCardId:inspiration,visibility:{scope:'public'},victoryPoints:2});
+  // Per user ruling (2026-12-31), move-to-moon and move-from-moon share sc-bb-1's 1/round limit;
+  // advance to round 2 so subsequent tests can exercise move-from-moon legally in a fresh round.
+  s.round={...s.round,roundNumber:2,activePhase:'action',startingSeat:1,prioritySeat:7};
+  s.modeState.actionTurns={version:1,round:2,byPlayer:{[actor]:{movement:'skipped',regularPlay:'complete'}}};
   return session;
 }
 function move(session:Session,definitionId:string,abilityId:string,destination:string) {
@@ -60,7 +64,7 @@ function chooseNativeStrength(session:Session,id:string){
   const s=session.state;
   const c=s.cards.find(c=>c.controllerPlayerId===id&&['hand','deck'].includes(c.zone)&&s.abilityRuntime!.pack.cards[c.definitionId]?.cardType==='basic_attack'&&s.abilityRuntime!.pack.cards[c.definitionId]!.cardFace.attributes.includes('\u529b\u91cf'))!;
   expect(c).toBeDefined();c.zone='attack_area';c.visibility={scope:'public'};
-  s.abilityRuntime!.cardState[c.instanceId]={active:true,faceDown:false,playedRound:1};
+  s.abilityRuntime!.cardState[c.instanceId]={active:true,faceDown:false,playedRound:s.round.roundNumber};
 }
 function placeCityEvent(session:Session,city:'miyama_town'|'shinto',visibility:'public'|'hidden'='public'){
   const s=session.state,deck=readPhysicalEventDeck(s);
@@ -80,7 +84,7 @@ function placeCityEvent(session:Session,city:'miyama_town'|'shinto',visibility:'
 function commitCcc(session:Session,city:'miyama_town'|'shinto'){
   const s=session.state;
   for(const c of s.cards.filter(c=>c.ownerPlayerId===actor&&c.zone==='hand'))c.zone='deck';
-  s.modeState.actionTurns={version:1,round:1,byPlayer:{[actor]:{movement:'skipped',regularPlay:'pending'}}};
+  s.modeState.actionTurns={version:1,round:s.round.roundNumber,byPlayer:{[actor]:{movement:'skipped',regularPlay:'pending'}}};
   const ccc=s.cards.find(c=>c.controllerPlayerId===actor&&c.definitionId==='servant.bb.skill.sc-bb-3')!;
   const staged=session.dispatchPlayerAction(actor,{type:'stage_attack_card',cardInstanceId:ccc.instanceId,faceDown:false});
   expect(staged.ok,JSON.stringify(staged.rejection)).toBe(true);
@@ -173,7 +177,7 @@ it.each(['public','hidden'] as const)('projects the actual native BB event swap 
   for(const c of s.cards.filter(c=>c.ownerPlayerId===actor&&c.zone==='hand'))c.zone='deck';
   const source=s.cards.find(c=>c.controllerPlayerId===actor&&c.definitionId==='servant.bb.deck.x-mooncancer')!;
   expect(source).toBeDefined();source.zone='hand';source.visibility={scope:'owner_only',ownerPlayerId:actor};
-  s.modeState.actionTurns={version:1,round:1,byPlayer:{[actor]:{movement:'skipped',regularPlay:'pending'}}};
+  s.modeState.actionTurns={version:1,round:s.round.roundNumber,byPlayer:{[actor]:{movement:'skipped',regularPlay:'pending'}}};
   const staged=session.dispatchPlayerAction(actor,{type:'stage_attack_card',cardInstanceId:source.instanceId,faceDown:false});
   expect(staged.ok,JSON.stringify(staged.rejection)).toBe(true);
   expect(session.dispatchPlayerAction(actor,{type:'confirm_staged_attack'}).ok).toBe(true);
