@@ -178,3 +178,18 @@ export function currentDeploymentBonus(state: GameState, playerId: string, battl
   const terrainSlotIndex = assignedTerrainSlotIndex(state, battlefieldId, playerId);
   return terrainBonusAt(state, battlefieldId, playerId, terrainSlotIndex ?? -1) ?? 0;
 }
+
+/** Total terrain advantage owned by playerId across body and Alice phantom without double-counting shared Alice terrain. */
+export function totalControlledTerrainBonus(state: GameState, playerId: string): number {
+  const bodyLoc = state.players.find((player) => player.id === playerId)?.locationId;
+  const bodyIsBattlefield = Boolean(bodyLoc && getLocationById(state.map, state.locationConfig, bodyLoc)?.tags.includes('battlefield'));
+  const bodyBonus = Math.max(0, currentDeploymentBonus(state, playerId));
+  const phLoc = alicePhantom(state, playerId)?.location;
+  if (!phLoc || phLoc === bodyLoc) return bodyBonus;
+  const phLocation = getLocationById(state.map, state.locationConfig, phLoc);
+  if (!phLocation?.tags.includes('battlefield')) return bodyBonus;
+  if (bodyIsBattlefield && aliceAscensionSource(state, playerId, ALICE_TERRAIN)) {
+    return bodyBonus;
+  }
+  return bodyBonus + Math.max(0, terrainBonusAt(state, phLoc, playerId, -1) ?? 0);
+}
