@@ -6583,7 +6583,7 @@ function matchCardPlayForbidRules(s: GameState, playerId: string, d: AuthoringCa
     if (entry.locationId && entry.locationId !== locationId) return [];
     if (!entry.attribute || !effectiveAttrs.some(attr => sameColorTokenAttribute(attr, entry.attribute!))) return [];
     if (entry.sourceType === 'situation' && (ignoresSituationPlayForbid(s, playerId, entry.attribute) ||
-        (classifyCardPlay(d).playKind === 'attack' && neutralEventAllowsSituationNoble(s, locationId, playerId, entry.attribute)))) return [];
+        neutralEventAllowsSituationNoble(s, locationId, playerId, entry.attribute))) return [];
     return [entry.rule ?? (entry.sourceType === 'situation' ? 'situation_play_forbid' : 'play_card_attribute')];
   });
 }
