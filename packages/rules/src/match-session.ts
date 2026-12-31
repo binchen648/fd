@@ -7752,7 +7752,8 @@ export class MatchSession {
       // end even if another effect already closed it back into its owner's skill zone.
       if (candidate.zone !== 'skill' || candidate.controllerPlayerId !== candidate.ownerPlayerId) return false;
       const closed = runtime?.cardState[candidate.instanceId];
-      if (!(closed?.active === false && closed.faceDown === false && closed.removeAtRoundEnd === true &&
+      if (!(closed?.active === false && closed.faceDown === false &&
+          (closed.removeAtRoundEnd === true || runtime?.abilityUsage[`sei-copy-per-game:${candidate.instanceId}`] === 1) &&
           closed.playedRound === this.state.round.roundNumber)) return false;
       if (candidate.definitionId === 'servant.tezcat.skill.sc-tezcat-3') {
         return runtime?.abilityUsage[`play:${candidate.instanceId}:sc-tezcat-3.seal-play-cost`] === 1;
@@ -7832,7 +7833,9 @@ export class MatchSession {
       }
       // Rule 11.6 consumes this exact once-per-game non-residual card even
       // if another effect already closed it back into its owner's skill zone.
-      if (cardState && (cardState.removeAtRoundEnd === true || spentShadowRealm(card))) {
+      const isPlayedSeiPerGameCopy = this.state.abilityRuntime?.abilityUsage[`sei-copy-per-game:${card.instanceId}`] === 1 &&
+        cardState?.playedRound === this.state.round.roundNumber;
+      if (cardState && (cardState.removeAtRoundEnd === true || spentShadowRealm(card) || isPlayedSeiPerGameCopy)) {
         const removalRecord = card.zone === 'attack_area' ? 'attack_area_card_removed' : 'spent_skill_removed_at_round_end';
         const previousZone=card.zone;
         card.zone = 'removed_from_game';
