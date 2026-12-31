@@ -1,3 +1,4 @@
+import {settleOrdinaryMealRecycle} from "./ability/shirou-meal";
 import {KIREI_INTEL_RECEIPT,validKireiIntel} from './ability/kirei-role';
 import {validArtoiraRevisedOpening} from './ability/artoira-revised';
 import {validMuramasaPairHistory} from './ability/artoira-muramasa-pair';
@@ -7936,6 +7937,7 @@ export class MatchSession {
         clearTransientCardTransformState(targetState, card.instanceId);
         targetState.cards[indexes[index]!] = card;
       }
+      if(recycled.length)settleOrdinaryMealRecycle(targetState,playerId,recycled.length);
       if (recycled.length) this.record('player_deck_recycled', `${playerId}:discard shuffled into deck`, { playerId, count: recycled.length }, targetState);
       return recycled;
   }
