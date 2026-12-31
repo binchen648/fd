@@ -10,6 +10,7 @@ import { cardTextSuppressionSource, musashiEarthTerrain } from '../ability/inter
 import type { GameState } from '../schema/game';
 import type { LocationId } from '../schema/location';
 import { getLocationById } from './map-engine';
+import { groupLocation } from '../ability/moon-merge';
 
 function modeState(state: GameState): Record<string, unknown> {
   return (state as unknown as { modeState?: Record<string, unknown> }).modeState ?? {};
@@ -91,12 +92,13 @@ export function assignedTerrainSlotIndex(state: GameState, battlefieldId: Locati
   return index>=0 && index<count ? index : undefined;
 }
 
-export function terrainContributionAt(
+function terrainContributionForOwnedSlots(
   state: GameState,
   battlefieldId: LocationId,
   playerId: string,
   terrainSlotIndex: number,
-  singleAliceToken = false,
+  singleAliceToken: boolean,
+  countedSharedRows?: Set<unknown>,
 ): { value: number; slotIndex: number } | undefined {
   const location = getLocationById(state.map, state.locationConfig, battlefieldId);
   if (!location?.terrainBonuses?.length || isTerrainSuppressedByAuthoredDuel(state, battlefieldId, playerId)) return undefined;
@@ -117,6 +119,7 @@ export function terrainContributionAt(
     }
   }
   const entries = modeState(state).terrainBonuses;
+  const sharedRows = countedSharedRows ? new Set<unknown>() : undefined;
   const sumBonuses = (layer: 'base' | 'final'): number => !Array.isArray(entries) ? 0 : entries.reduce((sum, entry) => {
     if (!entry || typeof entry !== 'object') return sum;
     if (!liveTerrainEntry(state, entry) || (entry.layer === 'base' ? 'base' : 'final') !== layer) return sum;
@@ -124,6 +127,13 @@ export function terrainContributionAt(
     if (candidate.playerId !== playerId || typeof candidate.bonus !== 'number') return sum;
     if (candidate.locationId !== undefined && candidate.locationId !== battlefieldId) return sum;
     if (candidate.expiresAtRound !== undefined && state.round.roundNumber >= candidate.expiresAtRound) return sum;
+    // A single unscoped modifier row describes one player-level terrain gain.
+    // Its contribution is global, even if two physical Alice tokens occupy separate fields.
+    // Keep distinct rows (including equal-valued rows from independent sources).
+    if (candidate.locationId === undefined && countedSharedRows) {
+      if (countedSharedRows.has(entry)) return sum;
+      sharedRows?.add(entry);
+    }
     return sum + candidate.bonus;
   }, 0);
   const phantom = alicePhantom(state, playerId);
@@ -158,10 +168,17 @@ export function terrainContributionAt(
   const presenceBase = !singleAliceToken && !sharesLocalSlots && phantomIndexHere !== undefined ? slotValues[phantomIndexHere] ?? 0 : 0;
   if (terrainSlotIndex === -1 && baseBonuses === 0 && sharedBase===0 && presenceBase===0 && retained===undefined && permanent===undefined) return undefined;
   if(typeof baseValue==='number')baseValue+=sharedBase+presenceBase;
-  return typeof baseValue === 'number'
-    ? { value: (baseValue + baseBonuses) * terrainMultiplierForPlayer(state, playerId) + sumBonuses('final'),
-        slotIndex: contributingSlotIndex }
-    : undefined;
+  if (typeof baseValue !== 'number') return undefined;
+  const value = (baseValue + baseBonuses) * terrainMultiplierForPlayer(state, playerId) + sumBonuses('final');
+  if (sharedRows) for (const row of sharedRows) countedSharedRows?.add(row);
+  return { value, slotIndex: contributingSlotIndex };
+}
+
+export function terrainContributionAt(
+  state: GameState, battlefieldId: LocationId, playerId: string,
+  terrainSlotIndex: number, singleAliceToken = false,
+): { value: number; slotIndex: number } | undefined {
+  return terrainContributionForOwnedSlots(state, battlefieldId, playerId, terrainSlotIndex, singleAliceToken);
 }
 
 export function terrainBonusAt(
@@ -183,13 +200,25 @@ export function currentDeploymentBonus(state: GameState, playerId: string, battl
 export function totalControlledTerrainBonus(state: GameState, playerId: string): number {
   const bodyLoc = state.players.find((player) => player.id === playerId)?.locationId;
   const bodyIsBattlefield = Boolean(bodyLoc && getLocationById(state.map, state.locationConfig, bodyLoc)?.tags.includes('battlefield'));
-  const bodyBonus = Math.max(0, currentDeploymentBonus(state, playerId));
+  const bodyBonus = () => Math.max(0, currentDeploymentBonus(state, playerId));
   const phLoc = alicePhantom(state, playerId)?.location;
-  if (!phLoc || phLoc === bodyLoc) return bodyBonus;
+  if (!phLoc || phLoc === bodyLoc) return bodyBonus();
   const phLocation = getLocationById(state.map, state.locationConfig, phLoc);
-  if (!phLocation?.tags.includes('battlefield')) return bodyBonus;
-  if (bodyIsBattlefield && aliceAscensionSource(state, playerId, ALICE_TERRAIN)) {
-    return bodyBonus;
+  if (!phLocation?.tags.includes('battlefield')) return bodyBonus();
+  // Two physical locations joined as one battle group contribute the higher
+  // effective terrain once. Do not inspect final power (which can itself depend
+  // on the cost quoted by this function), or omit terrain merely because the
+  // battle-total projection omits it.
+  if (bodyLoc && bodyIsBattlefield && groupLocation(state, bodyLoc) === groupLocation(state, phLoc)) {
+    return Math.max(bodyBonus(), terrainBonusAt(state, phLoc, playerId, -1) ?? 0);
   }
-  return bodyBonus + Math.max(0, terrainBonusAt(state, phLoc, playerId, -1) ?? 0);
+  // Read each occupied physical token once. Alice's ascension shares printed slots
+  // into each *battle* projection but cannot add the same owned slots twice.
+  // Independent per-field modifiers still belong to their actual field.
+  const countedSharedRows = new Set<unknown>();
+  const body = bodyLoc && bodyIsBattlefield ? terrainContributionForOwnedSlots(state, bodyLoc, playerId,
+    assignedTerrainSlotIndex(state, bodyLoc, playerId) ?? -1, true, countedSharedRows) : undefined;
+  const phantom = terrainContributionForOwnedSlots(state, phLoc, playerId,
+    phantomTerrainIndex(state, playerId, phLoc) ?? -1, true, countedSharedRows);
+  return Math.max(0, body?.value ?? 0) + Math.max(0, phantom?.value ?? 0);
 }

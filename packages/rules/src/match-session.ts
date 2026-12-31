@@ -107,7 +107,7 @@ import { dissolveTemporaryAttacks, validTemporaryAttackState, validRoundHandVisi
 import { validAkashaBaseState } from './ability/akasha-vessel-base';
 import { immuneToEffectDefeat, validEffectDefeatState,closeParticipantEffectDefeatEpoch,PARTICIPANT_DEFEAT_AUTHORIZED,PARTICIPANT_DEFEAT_ASSIGNED,PARTICIPANT_DEFEAT_EPOCH_CLOSED } from './ability/effect-defeat';
 import { expireTemporaryServantConcealment, isSourcePlayVpLossAbility } from './ability/owner-self-mechanics';
-import { CHALDEAS_REVEAL, CHALDEAS_SWAP, chaldeasSource, continueActionReveals, currentMatchDeckBottom, isChaldeasClimaxRound, matchReveal, openChaldeasReveal, ordinarySituationDeck } from './ability/chaldeas-reveal';
+import { CHALDEAS_REVEAL, CHALDEAS_SWAP, chaldeasSource, continueActionReveals, currentMatchDeckBottom, isChaldeasClimaxRound, isPastClimaxScheduleReference, matchReveal, openChaldeasReveal, ordinarySituationDeck } from './ability/chaldeas-reveal';
 import { movementLocks } from './ability/movement-locks';
 import {assignDeploymentTerrain,normalizeTerrainState,releaseTerrain} from './ability/terrain-state';
 import { resolveStandardRoundEnd, type StandardMatchOutcome } from './core/elimination-resolver';
@@ -236,9 +236,10 @@ import { bindAkihaBattleVpRemainder } from './ability/akiha-red-vermilion';
 import { neutralIntimidationEntryFee } from './ability/event-movement-effects';
 import {
   ASHWATTHAMA_EXTRA_SITUATION_TARGET,
-  ashwatthamaExtraSituationDueKey,
   buildAshwatthamaExtraSituationDecision,
   hasAshwatthamaBurnAllSituations,
+  hasAshwatthamaExtraSituationDue,
+  consumeUnavailableAshwatthamaSituations,
 } from './ability/ashwatthama-abilities';
 import { canOccupyLocationInState, getEnabledLocations } from './core/map-engine';
 import { hasActiveEmiyaUbw } from './ability/emiya-ubw';
@@ -2022,24 +2023,34 @@ function isRestoreAbilityRuntimeReferences(
   return value.pendingDecision === undefined || playerIds.has((value.pendingDecision as Record<string, unknown>).controllerId as string);
 }
 
-function roundEventSchedule(situation: MatchSituationDefinition): Array<{ locationId: LocationId; visibility: 'public' | 'hidden'; extraSituationId?: string; dedicatedLostbelt?: boolean }> {
+type RoundOpeningEventSlot = { locationId: LocationId; visibility: 'public' | 'hidden'; extraSituationId?: string; dedicatedLostbelt?: boolean };
+function roundEventSchedule(situation: MatchSituationDefinition): RoundOpeningEventSlot[] {
   const miyama = { locationId: 'miyama_town', visibility: 'public' } as const;
   const hiddenShinto = { locationId: 'shinto', visibility: 'hidden' } as const;
   return lostbeltOpeningEventSlots(situation.id) ?? [miyama, hiddenShinto, ...(situation.extraEvents ?? []).map(slot=>({...slot,extraSituationId:situation.id}))];
 }
 
-function fullRoundEventSchedule(targetState: GameState): Array<{ locationId: LocationId; visibility: 'public' | 'hidden'; extraSituationId?: string; dedicatedLostbelt?: boolean }> {
+function fullRoundEventSchedule(targetState: GameState): RoundOpeningEventSlot[] {
   const currentSit = targetState.currentSituationCardId ? situationById.get(targetState.currentSituationCardId) : undefined;
-  return [
+  const dedicatedActive=!!(currentSit&&lostbeltOpeningEventSlots(currentSit.id))||
+    (targetState.extraActiveSituationCardIds??[]).some(id=>!!lostbeltOpeningEventSlots(id));
+  const schedule:RoundOpeningEventSlot[] = [
     ...(currentSit ? roundEventSchedule(currentSit) : []),
-    ...(targetState.extraActiveSituationCardIds ?? []).flatMap(id => {
+    ...(targetState.extraActiveSituationCardIds ?? []).flatMap<RoundOpeningEventSlot>(id => {
       const extraSit = situationById.get(id);
+      // The primary dedicated schedule already owns the shared baseline slot.
+      // A second activated alien climax contributes only its own additional slots.
+      const dedicated=lostbeltOpeningEventSlots(id);
+      if(dedicated)return dedicated.slice(1);
       return extraSit?.extraEvents?.map(ev => ({ ...ev, extraSituationId: id })) ?? [];
     }),
     ...(moonHolyGrailEnabled(targetState) &&
       !((modeStateOf(targetState).closedLocations as string[] | undefined) ?? []).includes('moon_holy_grail')
       ? [{ locationId: 'moon_holy_grail' as LocationId, visibility: 'public' as const }] : []),
+  // The printed replacement is location-wide, including independently added
+  // Miyama slots from another activated Situation; Shinto remains ordinary.
   ];
+  return schedule.map(slot=>dedicatedActive&&slot.locationId==='miyama_town'?{...slot,dedicatedLostbelt:true}:slot);
 }
 
 import { validateManaLossPowerObligationsForRestore } from './ability/mana-loss-round-power';
@@ -2362,7 +2373,8 @@ function isRestoreGameState(value: unknown, packKind: MatchSessionRestorePackKin
   const lostbeltRules = isRestoreRecord(pack.eventRules) ? pack.eventRules : {};
   if (lostbeltPile !== undefined && (!validLostbeltEventPile(lostbeltPile) ||
       !LOSTBELT_EVENT_IDS.every(id => eventIds.has(id) && Object.prototype.hasOwnProperty.call(lostbeltRules, id)))) return false;
-  if (typeof value.currentSituationCardId === 'string' && lostbeltOpeningEventSlots(value.currentSituationCardId) && !lostbeltPile) return false;
+  if ((typeof value.currentSituationCardId === 'string' && lostbeltOpeningEventSlots(value.currentSituationCardId) ||
+    Array.isArray(value.extraActiveSituationCardIds)&&value.extraActiveSituationCardIds.some(id=>typeof id==='string'&&lostbeltOpeningEventSlots(id))) && !lostbeltPile) return false;
   const eventArrays = ['eventDeck','eventOutsideGame'] as const;
   for (const key of eventArrays) {
     if (value[key] !== undefined && (!isRestoreStringArray(value[key]) || !(value[key] as string[]).every((id) => eventIds.has(id) && !isLostbeltEventId(id)))) return false;
@@ -2377,7 +2389,7 @@ function isRestoreGameState(value: unknown, packKind: MatchSessionRestorePackKin
     const burnedSet = new Set(Array.isArray(value.burnedSituationCardIds) ? (value.burnedSituationCardIds as string[]) : []);
     const deckSet = new Set(Array.isArray(value.situationDeck) ? (value.situationDeck as string[]) : []);
     if (new Set(extraIds).size !== extraIds.length || extraIds.some(id =>
-      !situationById.has(id) || id === value.currentSituationCardId || discardSet.has(id) || burnedSet.has(id) || deckSet.has(id))) {
+      !situationById.has(id) || id === value.currentSituationCardId || discardSet.has(id) || burnedSet.has(id) || deckSet.has(id)&&!isPastClimaxScheduleReference(value.situationDeck as string[],id,round.roundNumber as number))) {
       return false;
     }
   }
@@ -8097,20 +8109,12 @@ export class MatchSession {
     if (targetState === this.state && this.completeIliyaHeavensCup()) return;
     if (this.hasPendingInteraction(targetState)) return;
     // Ashwatthama S2: after drawing situation, offer extra situation activation from situation discard pile.
-    const dueAshwatthama = !targetState.abilityRuntime?.preventEffects
-      ? targetState.players.find(
-          pl => pl.status === 'active' && targetState.abilityRuntime?.abilityUsage[ashwatthamaExtraSituationDueKey(pl.id)] === round,
-        )
-      : undefined;
-    if (dueAshwatthama && targetState.abilityRuntime) {
-      const dec = buildAshwatthamaExtraSituationDecision(targetState, dueAshwatthama.id, `ashwatthama-extra-sit:${round}:${dueAshwatthama.id}`);
-      if (dec) {
-        targetState.abilityRuntime.pendingDecision = dec;
-        return;
-      }
-      delete targetState.abilityRuntime.abilityUsage[ashwatthamaExtraSituationDueKey(dueAshwatthama.id)];
-    }
-    if (offerLostbeltPredrawExpansion(targetState)) return;
+    for(const dueAshwatthama of targetState.players.filter(pl=>pl.status==='active')){
+      if(!targetState.abilityRuntime||!hasAshwatthamaExtraSituationDue(targetState,dueAshwatthama.id))continue;
+      const dec=buildAshwatthamaExtraSituationDecision(targetState,dueAshwatthama.id,`ashwatthama-extra-sit:${round}:${dueAshwatthama.id}`);
+      if(dec){targetState.abilityRuntime.pendingDecision=dec;return;}
+      consumeUnavailableAshwatthamaSituations(targetState,dueAshwatthama.id);
+    }    if (offerLostbeltPredrawExpansion(targetState)) return;
     const schedule = fullRoundEventSchedule(targetState);
     while (opening.nextEvent < schedule.length) {
       const event = schedule[opening.nextEvent++]!;
