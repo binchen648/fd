@@ -1,0 +1,56 @@
+{
+  "taskId": "A-NOB-EFFECTIVE-DEFEAT",
+  "owner": "A",
+  "baseCommit": "ca72770340b05fbccc7889dc230105bd2822d209",
+  "currentMain": "ca72770340b05fbccc7889dc230105bd2822d209",
+  "branch": "fix/nobu-effective-defeat-two-cards-20261231",
+  "worktree": "C:/Users/chenshang/fd-validation-1231/nobu-defeat-followup",
+  "reservedFiles": [
+    "docs/agents/manifests/tasks/A-NOB-EFFECTIVE-DEFEAT.json",
+    "packages/rules/tests/regression/runtime-a-nob-s1.test.ts",
+    "packages/rules/tests/regression/runtime-nobunaga-effective-s3.test.ts",
+    "packages/rules/tests/nobunaga-s3-consumer-migration.test.ts",
+    "packages/rules/src/ability/interpreter.ts",
+    "packages/rules/src/ability/effect-defeat.ts",
+    "packages/rules/src/match-session.ts"
+  ],
+  "allowedFiles": [
+    "docs/agents/manifests/tasks/A-NOB-EFFECTIVE-DEFEAT.json",
+    "packages/rules/tests/regression/runtime-a-nob-s1.test.ts",
+    "packages/rules/tests/regression/runtime-nobunaga-effective-s3.test.ts",
+    "packages/rules/tests/nobunaga-s3-consumer-migration.test.ts",
+    "packages/rules/src/ability/interpreter.ts",
+    "packages/rules/src/ability/effect-defeat.ts",
+    "packages/rules/src/match-session.ts"
+  ],
+  "reservationStatus": "RESERVED",
+  "status": "REVIEW_CANDIDATE",
+  "forbiddenFiles": [
+    "data/**",
+    "apps/**"
+  ],
+  "sharedProposal": "Owner-authorized two-card correction; keep old shared FB2-47 behavior for other definitions; precisely migrate the three approved old S3 assertions/fixture only; no new event-rule-to-interpreter reverse import.",
+  "allowedClaim": "Sixth Heaven growth: actual effective defeat or actual elimination, same source/player/round idempotence, max +7. Fool of Owari: +3 VP only on actual effective defeat, never ordinary battle loss, obey shared VP and source/closure gates.",
+  "normativeContext": {
+    "gate": "B: red/green, Session, restore, AI-independent fast/types/build/tiers; no full game",
+    "version": "baseCommit",
+    "gaps": "P1 以实际源代码交叉验证，预约声明不冒充 Schema 验证",
+    "read": {
+      "docs/rules/ability-fields.md": "§2/3 触发、强制效果和生命周期",
+      "AGENTS.md": "A 线、权限和独立 R",
+      ".agents/skills/fd-review/SKILL.md": "独立双轴复核",
+      "docs/agent-efficiency/READ-FIRST.md": "§0/1/2 A",
+      "docs/rules/FD-Game-Rules-Final.md": "§12.6 普通战败和多层状态区分",
+      "docs/plans/fd-rules-conformance-and-acceptance.md": "§2/3/7/8/11/13/17/18 正反例和恢复",
+      "docs/agent-efficiency/AB-COLLABORATION-CONTRACT.md": "§1/2/4 A 修改共享结算，B 资料只读",
+      "docs/agent-efficiency/AB-OWNERSHIP-REGISTRY.json": "A rules/src；测试和任务清单获额外授权",
+      "docs/agent-efficiency/NORMATIVE-CONTEXT-MANIFEST.md": "文件级声明，现有索引，未验证 Schema",
+      ".agents/skills/fd-preflight/SKILL.md": "Owner、范围、授权基线",
+      ".agents/skills/fd-development/SKILL.md": "A 红测到 Gate B",
+      "docs/spec/adjudication-log.md": "败北条件，叠层计数按本轮用户确认",
+      "docs/engineering/rules-and-projection-redlines.md": "同一事实、来源激活与净差",
+      "data/authoring/servants/servant.nobunaga.playtest.json": "用户原图第六天魔王波旬对照 hellfire-growth 与正式库",
+      "docs/engineering/workflow-and-ci-standards.md": "定向和快检"
+    }
+  }
+}
