@@ -112,7 +112,7 @@ import { TIGER, tigerCount, tigerSource, WORKSHOP, workshopSource, workshopActiv
 import { isDeploymentCheckedTerrainAbility, SWITCH_ROUND_SKILL_PROFILE_EFFECT, canExecuteRoundSkillProfileEffect, cleanupRoundSkillProfilesAtRoundEnd, containsRoundSkillProfilePrivilegedNode, isAcceptedRoundSkillProfileAbility, isRoundSkillProfileRuntimeProvenanceValidForRestore, resolveRoundSkillProfileEffect, roundSkillCardPowerBonus, roundSkillProfileSuppressed, settleRoundSkillProfileEvent } from './round-skill-profile-capability';
 import {hasFounder, resolvedSealCosts} from './zouken-seal-substitution';
 import { competitionEntryReceipt, DAN_ASCENSION, DAN_SEED, DAN_PLAY, DAN_PICK, DAN_SEED_EFFECT, DAN_PLAY_EFFECT, DAN_SUPPLY, sourceStackZone, danSupplyZone, danSupplyId, danSupplyAt, validDanSupplyForRestore } from './movement-competition-suppression';
-import { beginLogicalDayBoundary, isLogicalDayInitializationAbility, isLogicalDayBoundaryAbility, initializeLogicalDayCycle, liveLogicalDayCycle, requestLogicalDayBoundary, settleLogicalDayAdvances, isLogicalDayJoinAbility, logicalDayJoinAvailable, logicalDayConditionMatches, isLogicalDayCounterAbility, logicalDayCounterSourceLive, isBazettDayVictoryReward, isBazettRestartAbility, logicalDayResetPlan, isLogicalDayAwakenAbility, logicalDayAwakenCycle, isLogicalDayAwakeSettlementAbility, isBazettClimaxPenalty, bazettSwordPrivileges, type LogicalDayCounterArm } from './logical-day-cycle';
+import { beginLogicalDayBoundary, isLogicalDayInitializationAbility, isLogicalDayBoundaryAbility, initializeLogicalDayCycle, liveLogicalDayCycle, requestLogicalDayBoundary, settleLogicalDayAdvances, isLogicalDayJoinAbility, logicalDayJoinAvailable, logicalDayStageCardPlayForbidden, logicalDayConditionMatches, isLogicalDayCounterAbility, logicalDayCounterSourceLive, isBazettDayVictoryReward, isBazettRestartAbility, logicalDayResetPlan, isLogicalDayAwakenAbility, logicalDayAwakenCycle, isLogicalDayAwakeSettlementAbility, isBazettClimaxPenalty, bazettSwordPrivileges, type LogicalDayCounterArm } from './logical-day-cycle';
 import { joinValidatedLogicalDayStage } from './logical-day-stage-join';
 import { AMAKUSA_MANA_ABILITY, AMAKUSA_MANA_CANCEL, AMAKUSA_MANA_SELF, AMAKUSA_MANA_TARGET, AmakusaManaPrompt, commitAmakusaMana, quoteAmakusaMana, type AmakusaManaQuote } from './amakusa-mana-payment';
 import { AMAKUSA_ENTRY_TARGET, AMAKUSA_ENTRY_PAY, AMAKUSA_ENTRY_DECLINE, AmakusaEntryPrompt, amakusaDeploymentEntryDecision, amakusaEntryDecision, debitAmakusaVoluntaryEntry, quoteAmakusaVoluntaryEntry, type AmakusaVoluntaryEntryQuote } from './amakusa-voluntary-entry';
@@ -9298,6 +9298,7 @@ function playFailure(s: GameState, p: string, sourceId: string, faceDown = false
   if (isGilBabylonSource(s, sourceId) && (faceDown || phase(s) !== 'action' || ignoreTiming)) return 'play_requirement';
   if (requiresDiscardPlayPayment(s,sourceId) && (faceDown || ignoreTiming)) return 'play_requirement';
   if (d.playTiming.mode === 'ability_only') return 'activation_only';
+  if (logicalDayStageCardPlayForbidden(s, p, sourceId)) return 'play_requirement';
   if (d.mode !== 'automatic') return d.mode;
   if (c.controllerPlayerId !== p || !sourceZones.includes(c.zone) || player(s, p).status !== 'active') return 'illegal_action';
   if (d.abilities.some(isAcceptedDefinitionSetRelocationAbility)) return 'activation_only';
