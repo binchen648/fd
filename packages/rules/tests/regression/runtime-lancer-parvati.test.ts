@@ -1,0 +1,394 @@
+import { describe, expect, it } from 'vitest';
+import {
+  createMatchSession,
+  restoreMatchSession,
+  getLegalActions,
+  calculateCardPower,
+  projectCurrentPlayerPowers,
+} from '../../src/index';
+import { roundEndHandLimit, stageRoundEndHandLimit } from '../../src/ability/round-end-hand-limit';
+import { hasEffectDefeat } from '../../src/ability/effect-defeat';
+import { installRulerSealMovementLock } from '../../src/core/rule-overrides';
+import { finishOpening, referenceSevenMasters } from '../acceptance/seven-roster-test-helpers';
+
+function createParvatiSession(seed = 20261230) {
+  const session = createMatchSession({
+    seed,
+    startingMasterIds: [...referenceSevenMasters],
+    startingServantIds: [
+      'servant.parvati',
+      'servant.artoriac',
+      'servant.drake',
+      'servant.achilles',
+      'servant.artoria-alt',
+      'servant.ereshkigal',
+      'servant.tomoe',
+    ],
+    humanPlayerId: 'p1',
+    humanPlayerIds: ['p1', 'p2', 'p3'],
+    preserveRosterOrder: true,
+  });
+  finishOpening(session);
+  return session;
+}
+
+const playerOf = (session: ReturnType<typeof createMatchSession>, id: string) =>
+  session.state.players.find(pl => pl.id === id)!;
+
+const cardOf = (session: ReturnType<typeof createMatchSession>, id: string) =>
+  session.state.cards.find(c => c.instanceId === id)!;
+
+function setActionTurn(session: ReturnType<typeof createMatchSession>, playerId: string, round = 1) {
+  const s = session.state;
+  const p = playerOf(session, playerId);
+  s.round = { roundNumber: round, activePhase: 'action', prioritySeat: p.seat };
+  (s as { modeState?: Record<string, unknown> }).modeState = {
+    actionTurns: { version: 1, round, byPlayer: { [p.id]: { movement: 'skipped', regularPlay: 'pending' } } },
+  };
+}
+
+function stageAndConfirmSkill(session: ReturnType<typeof createMatchSession>, playerId: string, skillCardId: string) {
+  const stage1 = session.dispatchPlayerAction(playerId, { type: 'stage_attack_card', cardInstanceId: skillCardId, faceDown: false });
+  expect(stage1.ok, JSON.stringify(stage1.rejection)).toBe(true);
+  if (!getLegalActions(session.state, playerId).some(a => a.type === 'confirm_staged_attack')) {
+    const second = getLegalActions(session.state, playerId).find(a => a.type === 'stage_attack_card' && a.faceDown === true && a.cardInstanceId !== skillCardId);
+    if (second && second.type === 'stage_attack_card') {
+      expect(session.dispatchPlayerAction(playerId, { type: 'stage_attack_card', cardInstanceId: second.cardInstanceId, faceDown: true }).ok).toBe(true);
+    }
+  }
+  const confirm = session.dispatchPlayerAction(playerId, { type: 'confirm_staged_attack' });
+  expect(confirm.ok, JSON.stringify(confirm.rejection)).toBe(true);
+}
+
+describe('Lancer Batch 2b: Parvati (帕尔瓦蒂)', () => {
+  it('sc-parvati-1 draws 3 and grants +1 hand limit on True Name Release, and elimination-risk boost activates including cutoff ties (Ruling 1)', () => {
+    const session = createParvatiSession(101);
+    const p1Id = session.state.players.find(p => p.servantCardId === 'servant.parvati')!.id;
+    const s1Id = session.state.cards.find(c => c.controllerPlayerId === p1Id && c.definitionId === 'servant.parvati.skill.sc-parvati-1')!.instanceId;
+    const s3Id = session.state.cards.find(c => c.controllerPlayerId === p1Id && c.definitionId === 'servant.parvati.skill.sc-parvati-3')!.instanceId;
+
+    // Before True Name Release: hand limit is 3
+    expect(roundEndHandLimit(session.state, p1Id)).toBe(3);
+
+    // Elimination risk check in Round 8 (keep top 4):
+    // Case A: strictly safe 4th place ([10, 9, 8, 7, 5, 4, 3], Parvati = 7) -> blocked
+    playerOf(session, p1Id).vp = 7;
+    const otherVpsSafe = [10, 9, 8, 5, 4, 3];
+    session.state.players.filter(pl => pl.id !== p1Id).forEach((pl, idx) => { pl.vp = otherVpsSafe[idx]!; pl.pseudoVp = 0; });
+    setActionTurn(session, p1Id, 8);
+    expect(session.dispatchPlayerAction(p1Id, {
+      type: 'activate_ability',
+      cardInstanceId: s1Id,
+      abilityId: 'sc-parvati-1.elimination-boost',
+    }).ok).toBe(false);
+
+    // Case A2 (F1-R2): opponent pseudoVp pushes Parvati into elimination risk -> allowed
+    const pseudoSession = createParvatiSession(103);
+    const pp1 = pseudoSession.state.players.find(p => p.servantCardId === 'servant.parvati')!.id;
+    const ps1 = pseudoSession.state.cards.find(c => c.controllerPlayerId === pp1 && c.definitionId === 'servant.parvati.skill.sc-parvati-1')!.instanceId;
+    playerOf(pseudoSession, pp1).vp = 7;
+    pseudoSession.state.players.filter(pl => pl.id !== pp1).forEach((pl, idx) => { pl.vp = otherVpsSafe[idx]!; pl.pseudoVp = 0; });
+    pseudoSession.state.players.filter(pl => pl.id !== pp1)[3]!.pseudoVp = 3; // effective 8 > Parvati 7 -> Parvati is now 5th
+    setActionTurn(pseudoSession, pp1, 8);
+    expect(pseudoSession.dispatchPlayerAction(pp1, {
+      type: 'activate_ability',
+      cardInstanceId: ps1,
+      abilityId: 'sc-parvati-1.elimination-boost',
+    }).ok).toBe(true);
+
+    // Case B: Round 11 (no elimination) -> blocked even at lowest VP
+    playerOf(session, p1Id).vp = 0;
+    setActionTurn(session, p1Id, 11);
+    expect(session.dispatchPlayerAction(p1Id, {
+      type: 'activate_ability',
+      cardInstanceId: s1Id,
+      abilityId: 'sc-parvati-1.elimination-boost',
+    }).ok).toBe(false);
+
+    // Case C: tied at 4th/5th cutoff ([10, 9, 8, 6, 6, 4, 3], Parvati = 6) -> ALLOWED per Ruling 1!
+    playerOf(session, p1Id).vp = 6;
+    const otherVpsTied = [10, 9, 8, 6, 4, 3];
+    session.state.players.filter(pl => pl.id !== p1Id).forEach((pl, idx) => { pl.vp = otherVpsTied[idx]!; });
+    setActionTurn(session, p1Id, 8);
+    const boost = session.dispatchPlayerAction(p1Id, {
+      type: 'activate_ability',
+      cardInstanceId: s1Id,
+      abilityId: 'sc-parvati-1.elimination-boost',
+    });
+    expect(boost.ok, JSON.stringify(boost.rejection)).toBe(true);
+
+    // Play sc-parvati-3 -> True Name Release triggers Twin Draw (+3 cards) and +1 hand limit (3 -> 4), and attack gets +1 power (3 -> 4)
+    playerOf(session, p1Id).mana = 10;
+    const handBefore = session.state.cards.filter(c => c.controllerPlayerId === p1Id && c.zone === 'hand').length;
+    stageAndConfirmSkill(session, p1Id, s3Id);
+    expect(session.state.abilityRuntime!.revealedServants).toContain(p1Id);
+    expect(roundEndHandLimit(session.state, p1Id)).toBe(4);
+    const handAfter = session.state.cards.filter(c => c.controllerPlayerId === p1Id && c.zone === 'hand').length;
+    // Played 1 face-down hand card if staged + drew 3 from Twin Draw -> net >= +2
+    expect(handAfter).toBeGreaterThanOrEqual(handBefore + 2);
+    expect(calculateCardPower(session.state, s3Id, 0).value).toBe(4);
+
+    // Round-end hand limit allows keeping 4 cards without triggering discard
+    const p1Hand = session.state.cards.filter(c => c.controllerPlayerId === p1Id && c.zone === 'hand');
+    while (p1Hand.length > 4) p1Hand.pop()!.zone = 'discard';
+    while (p1Hand.length < 4) {
+      const extra = session.state.cards.find(c => c.controllerPlayerId === p1Id && c.zone === 'deck')!;
+      extra.zone = 'hand';
+      p1Hand.push(extra);
+    }
+    session.state.round = { roundNumber: 8, activePhase: 'round_end', prioritySeat: playerOf(session, p1Id).seat };
+    expect(stageRoundEndHandLimit(session.state, [playerOf(session, p1Id)])).toBe(false);
+
+    // F2-R2: real startRound auto-refill brings Parvati's hand up to 4 after True Name Release
+    const refillSession = createParvatiSession(102);
+    const rp1 = refillSession.state.players.find(p => p.servantCardId === 'servant.parvati')!.id;
+    refillSession.state.abilityRuntime!.revealedServants.push(rp1);
+    for (const c of refillSession.state.cards.filter(c => c.controllerPlayerId === rp1 && c.zone === 'hand')) {
+      c.zone = 'discard';
+    }
+    (refillSession as unknown as { startRound(round: number): void }).startRound(2);
+    expect(refillSession.state.cards.filter(c => c.controllerPlayerId === rp1 && c.zone === 'hand').length).toBe(4);
+
+    // Battle win with elimination-boost active grants +1 bonus VP
+    for (const pl of session.state.players) pl.locationId = 'magic_workshop';
+    const p2Id = session.state.players.find(p => p.id !== p1Id)!.id;
+    playerOf(session, p1Id).locationId = 'miyama_town';
+    playerOf(session, p2Id).locationId = 'miyama_town';
+    const vpBeforeBattle = playerOf(session, p1Id).vp;
+    session.state.round = { roundNumber: 8, activePhase: 'battle', prioritySeat: playerOf(session, p1Id).seat };
+    (session as unknown as { resolveBattlePhase(): void }).resolveBattlePhase();
+    // Won miyama_town: at least +2 contest + 1 elimination-boost = +3 VP
+    expect(playerOf(session, p1Id).vp).toBeGreaterThanOrEqual(vpBeforeBattle + 3);
+  });
+
+  it('sc-parvati-2 plays below 8 mana, offers draw+optional discard (surviving restore), and shuffles 3 discard basics for +4 total power or move', () => {
+    const session = createParvatiSession(202);
+    const p1Id = session.state.players.find(p => p.servantCardId === 'servant.parvati')!.id;
+    const s2Id = session.state.cards.find(c => c.controllerPlayerId === p1Id && c.definitionId === 'servant.parvati.skill.sc-parvati-2')!.instanceId;
+
+    // Low-mana play (< 8 mana): 3 mana -> plays cost 2 cleanly (3 -> 1)
+    playerOf(session, p1Id).mana = 3;
+    playerOf(session, p1Id).locationId = 'miyama_town';
+    setActionTurn(session, p1Id, 1);
+    stageAndConfirmSkill(session, p1Id, s2Id);
+    expect(playerOf(session, p1Id).mana).toBe(1);
+
+    // On-play trigger opened parvati-imaginary-discard pending decision
+    const discDec = session.state.abilityRuntime!.pendingDecision!;
+    expect(discDec.target.id).toBe('parvati-imaginary-discard');
+    expect(discDec.candidates).toEqual(['keep', 'discard']);
+    const drawnCardId = discDec.context.selections['parvati-drawn-card']![0]!;
+
+    // 3-view privacy during parvati-imaginary-discard: drawnName visible to p1, NOT leaked to opponent/spectator
+    const p2Id = session.state.players.find(p => p.id !== p1Id)!.id;
+    const oppClient = session.projectToClientState(p2Id);
+    const specClient = session.projectToClientState('spectator');
+    expect(oppClient.interactionWindows.some(w => w.id === discDec.id)).toBe(false);
+    expect(specClient.interactionWindows.some(w => w.id === discDec.id)).toBe(false);
+
+    // Pending decision survives serialize/restore
+    const restored = restoreMatchSession(JSON.parse(JSON.stringify(session.serializeSession())), {
+      restorePackKind: 'production_executable',
+    });
+    expect(restored.state.abilityRuntime?.pendingDecision?.target.id).toBe('parvati-imaginary-discard');
+
+    // Choose 'discard' -> drawn card moves to discard
+    expect(session.dispatchPlayerAction(p1Id, { type: 'choose_target', decisionId: discDec.id, selectedIds: ['discard'] }).ok).toBe(true);
+    expect(cardOf(session, drawnCardId).zone).toBe('discard');
+
+    // Branch 1: 3 distinct attributes (Strength, Agility, Magic) in discard -> +4 total combat power
+    const bCard = session.state.cards.find(c => c.controllerPlayerId === p1Id && c.definitionId === 'card.cardb1')!;
+    const qCard = session.state.cards.find(c => c.controllerPlayerId === p1Id && c.definitionId === 'card.cardq1')!;
+    const aCard = session.state.cards.find(c => c.controllerPlayerId === p1Id && c.definitionId === 'card.carda3')!;
+    for (const c of [bCard, qCard, aCard]) c.zone = 'discard';
+
+    const beforeTotal = projectCurrentPlayerPowers(session.state, [p1Id])[p1Id] ?? 0;
+    const act1 = session.dispatchPlayerAction(p1Id, {
+      type: 'activate_ability',
+      cardInstanceId: s2Id,
+      abilityId: 'sc-parvati-2.imaginary-around',
+    });
+    expect(act1.ok, JSON.stringify(act1.rejection)).toBe(true);
+    const pick1 = session.state.abilityRuntime!.pendingDecision!;
+    expect(session.dispatchPlayerAction(p1Id, {
+      type: 'choose_target',
+      decisionId: pick1.id,
+      selectedIds: [bCard.instanceId, qCard.instanceId, aCard.instanceId],
+    }).ok).toBe(true);
+    expect([bCard, qCard, aCard].every(c => cardOf(session, c.instanceId).zone === 'deck')).toBe(true);
+    expect((projectCurrentPlayerPowers(session.state, [p1Id])[p1Id] ?? 0) - beforeTotal).toBe(4);
+
+    // Branch 2 (fresh session): 3 same-attribute (3x Magic) in discard -> opens move decision to any enabled location
+    const session2 = createParvatiSession(203);
+    const p1b = session2.state.players.find(p => p.servantCardId === 'servant.parvati')!.id;
+    const s2b = session2.state.cards.find(c => c.controllerPlayerId === p1b && c.definitionId === 'servant.parvati.skill.sc-parvati-2')!.instanceId;
+    playerOf(session2, p1b).locationId = 'miyama_town';
+    cardOf(session2, s2b).zone = 'attack_area';
+    cardOf(session2, s2b).visibility = { scope: 'public' };
+    session2.state.abilityRuntime!.cardState[s2b] = { active: true, faceDown: false, playedRound: 1, playedAtSequence: 1 };
+    setActionTurn(session2, p1b, 1);
+
+    const threeArts = session2.state.cards.filter(c => c.controllerPlayerId === p1b && c.definitionId === 'card.carda3');
+    expect(threeArts).toHaveLength(3);
+    for (const c of threeArts) c.zone = 'discard';
+
+    const act2 = session2.dispatchPlayerAction(p1b, {
+      type: 'activate_ability',
+      cardInstanceId: s2b,
+      abilityId: 'sc-parvati-2.imaginary-around',
+    });
+    expect(act2.ok, JSON.stringify(act2.rejection)).toBe(true);
+    const pick2 = session2.state.abilityRuntime!.pendingDecision!;
+    expect(session2.dispatchPlayerAction(p1b, {
+      type: 'choose_target',
+      decisionId: pick2.id,
+      selectedIds: threeArts.map(c => c.instanceId),
+    }).ok).toBe(true);
+    const moveDec = session2.state.abilityRuntime!.pendingDecision!;
+    expect(moveDec.target.id).toBe('parvati-imaginary-move');
+    expect(moveDec.candidates).toContain('shinto');
+    // parvati-imaginary-move survives save/restore
+    const restoredMove = restoreMatchSession(JSON.parse(JSON.stringify(session2.serializeSession())), {
+      restorePackKind: 'production_executable',
+    });
+    expect(restoredMove.state.abilityRuntime?.pendingDecision?.target.id).toBe('parvati-imaginary-move');
+
+    expect(session2.dispatchPlayerAction(p1b, {
+      type: 'choose_target',
+      decisionId: moveDec.id,
+      selectedIds: ['shinto'],
+    }).ok).toBe(true);
+    expect(playerOf(session2, p1b).locationId).toBe('shinto');
+
+    // B1-R2 regression: rulerSealMovementLocked blocks parvati-imaginary-move without opening an unresolvable move decision
+    const sessionLock = createParvatiSession(204);
+    const lp1 = sessionLock.state.players.find(p => p.servantCardId === 'servant.parvati')!.id;
+    const ls2 = sessionLock.state.cards.find(c => c.controllerPlayerId === lp1 && c.definitionId === 'servant.parvati.skill.sc-parvati-2')!.instanceId;
+    playerOf(sessionLock, lp1).locationId = 'miyama_town';
+    cardOf(sessionLock, ls2).zone = 'attack_area';
+    cardOf(sessionLock, ls2).visibility = { scope: 'public' };
+    sessionLock.state.abilityRuntime!.cardState[ls2] = { active: true, faceDown: false, playedRound: 1, playedAtSequence: 1 };
+    setActionTurn(sessionLock, lp1, 1);
+    installRulerSealMovementLock(sessionLock.state, lp1);
+    const lockArts = sessionLock.state.cards.filter(c => c.controllerPlayerId === lp1 && c.definitionId === 'card.carda3');
+    for (const c of lockArts) c.zone = 'discard';
+    expect(sessionLock.dispatchPlayerAction(lp1, { type: 'activate_ability', cardInstanceId: ls2, abilityId: 'sc-parvati-2.imaginary-around' }).ok).toBe(true);
+    const lockPick = sessionLock.state.abilityRuntime!.pendingDecision!;
+    expect(sessionLock.dispatchPlayerAction(lp1, { type: 'choose_target', decisionId: lockPick.id, selectedIds: lockArts.map(c => c.instanceId) }).ok).toBe(true);
+    expect(sessionLock.state.abilityRuntime?.pendingDecision).toBeUndefined();
+    expect(playerOf(sessionLock, lp1).locationId).toBe('miyama_town');
+  });
+
+  it('sc-parvati-3 plays up to 3 hand basic attacks and arms combat opponent defeat ONLY when 3 Magic attacks are played', () => {
+    const session = createParvatiSession(303);
+    const p1Id = session.state.players.find(p => p.servantCardId === 'servant.parvati')!.id;
+    const p2Id = session.state.players.find(p => p.servantCardId === 'servant.artoriac')!.id;
+    const s3Id = session.state.cards.find(c => c.controllerPlayerId === p1Id && c.definitionId === 'servant.parvati.skill.sc-parvati-3')!.instanceId;
+
+    for (const pl of session.state.players) pl.locationId = 'magic_workshop';
+    playerOf(session, p1Id).locationId = 'miyama_town';
+    playerOf(session, p2Id).locationId = 'miyama_town';
+    playerOf(session, p1Id).mana = 12;
+
+    // Place 3 Magic basic attacks (card.carda3, cost 0 each) into hand
+    const threeArts = session.state.cards.filter(c => c.controllerPlayerId === p1Id && c.definitionId === 'card.carda3');
+    for (const c of threeArts) c.zone = 'hand';
+
+    cardOf(session, s3Id).zone = 'attack_area';
+    cardOf(session, s3Id).visibility = { scope: 'public' };
+    session.state.abilityRuntime!.cardState[s3Id] = { active: true, faceDown: false, playedRound: 1, playedAtSequence: 1 };
+    setActionTurn(session, p1Id, 1);
+
+    // F2-R2: mana shortfall rejects parvati-trishula-hand transactionally and preserves pendingDecision
+    const costQuick = session.state.cards.find(c => c.controllerPlayerId === p1Id && c.definitionId === 'card.cardq4')!;
+    costQuick.zone = 'hand';
+    playerOf(session, p1Id).mana = 0;
+    const playAct = session.dispatchPlayerAction(p1Id, {
+      type: 'activate_ability',
+      cardInstanceId: s3Id,
+      abilityId: 'sc-parvati-3.trishula-play',
+    });
+    expect(playAct.ok, JSON.stringify(playAct.rejection)).toBe(true);
+    const handDec = session.state.abilityRuntime!.pendingDecision!;
+    expect(handDec.target.id).toBe('parvati-trishula-hand');
+    const shortfall = session.dispatchPlayerAction(p1Id, {
+      type: 'choose_target',
+      decisionId: handDec.id,
+      selectedIds: [costQuick.instanceId],
+    });
+    expect(shortfall.ok).toBe(false);
+    expect(cardOf(session, costQuick.instanceId).zone).toBe('hand');
+    expect(session.state.abilityRuntime?.pendingDecision?.id).toBe(handDec.id);
+    playerOf(session, p1Id).mana = 12;
+    // parvati-trishula-hand survives save/restore
+    const restoredHand = restoreMatchSession(JSON.parse(JSON.stringify(session.serializeSession())), {
+      restorePackKind: 'production_executable',
+    });
+    expect(restoredHand.state.abilityRuntime?.pendingDecision?.target.id).toBe('parvati-trishula-hand');
+
+    expect(session.dispatchPlayerAction(p1Id, {
+      type: 'choose_target',
+      decisionId: handDec.id,
+      selectedIds: threeArts.map(c => c.instanceId),
+    }).ok).toBe(true);
+    expect(threeArts.every(c => cardOf(session, c.instanceId).zone === 'attack_area')).toBe(true);
+
+    // B2 regression: even if sc-parvati-3 is closed before Combat Phase, the already-earned trishula-defeat still fires!
+    session.state.abilityRuntime!.cardState[s3Id] = { active: false, faceDown: false, playedRound: 1, playedAtSequence: 1 };
+
+    // Combat phase: trishula-defeat is armed -> defeats engaged opponent p2
+    session.state.round = { roundNumber: 1, activePhase: 'battle', prioritySeat: playerOf(session, p1Id).seat };
+    const defeatAct = session.dispatchPlayerAction(p1Id, {
+      type: 'activate_ability',
+      cardInstanceId: s3Id,
+      abilityId: 'sc-parvati-3.trishula-defeat',
+    });
+    expect(defeatAct.ok, JSON.stringify(defeatAct.rejection)).toBe(true);
+    const oppDec = session.state.abilityRuntime!.pendingDecision!;
+    expect(oppDec.candidates).toEqual([p2Id]);
+    expect(session.dispatchPlayerAction(p1Id, {
+      type: 'choose_target',
+      decisionId: oppDec.id,
+      selectedIds: [p2Id],
+    }).ok).toBe(true);
+    expect(hasEffectDefeat(session.state, p2Id)).toBe(true);
+
+    // Cross-card / Restore gate: post-trishula-defeat state MUST pass validEffectDefeatState on save/restore!
+    const restoredAfterDefeat = restoreMatchSession(JSON.parse(JSON.stringify(session.serializeSession())), {
+      restorePackKind: 'production_executable',
+    });
+    expect(hasEffectDefeat(restoredAfterDefeat.state, p2Id)).toBe(true);
+
+    // Negative case: playing only 2 Magic + 1 Strength does NOT arm combat defeat
+    const sessionNeg = createParvatiSession(304);
+    const np1 = sessionNeg.state.players.find(p => p.servantCardId === 'servant.parvati')!.id;
+    const np2 = sessionNeg.state.players.find(p => p.servantCardId === 'servant.artoriac')!.id;
+    const ns3 = sessionNeg.state.cards.find(c => c.controllerPlayerId === np1 && c.definitionId === 'servant.parvati.skill.sc-parvati-3')!.instanceId;
+    for (const pl of sessionNeg.state.players) pl.locationId = 'magic_workshop';
+    playerOf(sessionNeg, np1).locationId = 'miyama_town';
+    playerOf(sessionNeg, np2).locationId = 'miyama_town';
+    playerOf(sessionNeg, np1).mana = 12;
+    const twoArts = sessionNeg.state.cards.filter(c => c.controllerPlayerId === np1 && c.definitionId === 'card.carda3').slice(0, 2);
+    const oneBuster = sessionNeg.state.cards.find(c => c.controllerPlayerId === np1 && c.definitionId === 'card.cardb1')!;
+    for (const c of [...twoArts, oneBuster]) c.zone = 'hand';
+    cardOf(sessionNeg, ns3).zone = 'attack_area';
+    cardOf(sessionNeg, ns3).visibility = { scope: 'public' };
+    sessionNeg.state.abilityRuntime!.cardState[ns3] = { active: true, faceDown: false, playedRound: 1, playedAtSequence: 1 };
+    setActionTurn(sessionNeg, np1, 1);
+
+    expect(sessionNeg.dispatchPlayerAction(np1, { type: 'activate_ability', cardInstanceId: ns3, abilityId: 'sc-parvati-3.trishula-play' }).ok).toBe(true);
+    const negDec = sessionNeg.state.abilityRuntime!.pendingDecision!;
+    expect(sessionNeg.dispatchPlayerAction(np1, {
+      type: 'choose_target',
+      decisionId: negDec.id,
+      selectedIds: [...twoArts.map(c => c.instanceId), oneBuster.instanceId],
+    }).ok).toBe(true);
+
+    sessionNeg.state.round = { roundNumber: 1, activePhase: 'battle', prioritySeat: playerOf(sessionNeg, np1).seat };
+    expect(sessionNeg.dispatchPlayerAction(np1, {
+      type: 'activate_ability',
+      cardInstanceId: ns3,
+      abilityId: 'sc-parvati-3.trishula-defeat',
+    }).ok).toBe(false);
+  });
+});
