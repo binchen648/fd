@@ -341,10 +341,11 @@ describe('Unified pendingDecision projection parity, playability, and playBudget
   });
   it('Arjuna selected play token supports a real Jinako conversion-only play under Kitsy Land and pays 2 plus the converted cost once', () => {
     const session = createMatchSession({
-      seed: 20261314, preserveRosterOrder: true,
+      seed: 20261314, preserveRosterOrder: true, randomizeInitialSeats: false,
+      persistenceSecret: AUTH.persistenceSecret, persistenceScope: AUTH.persistenceScope,
       startingMasterIds: ['master.jinako','master.kiritsugu','master.kayneth','master.maiya','master.gatou','master.irisviel','master.olga-marie'],
       startingServantIds: ['servant.arjuna','servant.billy','servant.medusa','servant.tomoe','servant.gilles','servant.brynhildr','servant.astolfo'],
-      humanPlayerIds: [...humans], ...AUTH,
+      humanPlayerIds: [...humans],
     });
     finishOpening(session);
     const s = session.state, p1 = s.players[0]!, rt = s.abilityRuntime!;
@@ -381,11 +382,18 @@ describe('Unified pendingDecision projection parity, playability, and playBudget
   });
 
   it.each(['servant.chloe', 'servant.parvati'])('limits %s optional effect-play window to the live Leonidas single-face-up cap', (servantId) => {
-    const session = createMatchSession({
-      seed: 20261313, preserveRosterOrder: true,
+    const session = servantId === 'servant.chloe' ? createMatchSession({
+      seed: 20261313, preserveRosterOrder: true, randomizeInitialSeats: false,
+      persistenceSecret: AUTH.persistenceSecret, persistenceScope: AUTH.persistenceScope,
       startingMasterIds: ['master.shinji','master.kiritsugu','master.kayneth','master.maiya','master.gatou','master.irisviel','master.olga-marie'],
-      startingServantIds: [servantId,'servant.leonidas','servant.medusa','servant.tomoe','servant.gilles','servant.brynhildr','servant.astolfo'],
-      humanPlayerIds: [...humans], ...AUTH,
+      startingServantIds: ['servant.chloe','servant.leonidas','servant.medusa','servant.tomoe','servant.gilles','servant.brynhildr','servant.astolfo'],
+      humanPlayerIds: [...humans],
+    }) : createMatchSession({
+      seed: 20261313, preserveRosterOrder: true, randomizeInitialSeats: false,
+      persistenceSecret: AUTH.persistenceSecret, persistenceScope: AUTH.persistenceScope,
+      startingMasterIds: ['master.shinji','master.kiritsugu','master.kayneth','master.maiya','master.gatou','master.irisviel','master.olga-marie'],
+      startingServantIds: ['servant.parvati','servant.leonidas','servant.medusa','servant.tomoe','servant.gilles','servant.brynhildr','servant.astolfo'],
+      humanPlayerIds: [...humans],
     });
     finishOpening(session);
     const s = session.state, p1 = s.players[0]!, rt = s.abilityRuntime!;

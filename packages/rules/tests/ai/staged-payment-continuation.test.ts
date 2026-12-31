@@ -6,12 +6,18 @@ import { finishOpeningSession } from '../../../../e2e/support/fixed-roster-fixtu
 const gareth = 'servant.gareth.skill.sc-gareth-3';
 const emiya = 'servant.emiya-alt.skill.sc-emiya-alt-3';
 function setup(servant: 'servant.gareth' | 'servant.emiya-alt', throwing = false) {
-  const session = createMatchSession({
+  const session = servant === 'servant.gareth' ? createMatchSession({
     seed: 73, preserveRosterOrder: true, randomizeInitialSeats: false,
+    aiPolicy: throwing ? { decide() { throw Error('test policy failure'); } } : undefined,
     startingMasterIds: ['master.kayneth','master.maiya','master.gatou','master.kiritsugu','master.irisviel','master.shinji','master.olga-marie'],
-    startingServantIds: ['servant.artoriac','servant.drake','servant.achilles',servant,'servant.ereshkigal','servant.tomoe','servant.kintoki'],
+    startingServantIds: ['servant.artoriac','servant.drake','servant.achilles','servant.gareth','servant.ereshkigal','servant.tomoe','servant.kintoki'],
     humanPlayerIds: ['p7'],
-    ...(throwing ? { aiPolicy: { decide() { throw Error('test policy failure'); } } } : {}),
+  }) : createMatchSession({
+    seed: 73, preserveRosterOrder: true, randomizeInitialSeats: false,
+    aiPolicy: throwing ? { decide() { throw Error('test policy failure'); } } : undefined,
+    startingMasterIds: ['master.kayneth','master.maiya','master.gatou','master.kiritsugu','master.irisviel','master.shinji','master.olga-marie'],
+    startingServantIds: ['servant.artoriac','servant.drake','servant.achilles','servant.emiya-alt','servant.ereshkigal','servant.tomoe','servant.kintoki'],
+    humanPlayerIds: ['p7'],
   });
   finishOpeningSession(session);
   const s = session.state, p = s.players[3]!;
