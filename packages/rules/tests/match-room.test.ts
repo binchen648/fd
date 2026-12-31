@@ -60,7 +60,7 @@ describe('MatchRoom product session layer', () => {
   });
 
   it('serializes, restores, reconnects, and keeps dispatch ownership', () => {
-    const room = createMatchRoom({ seed: 20260905, hostClientId: 'host-a' });
+    const room = createMatchRoom({ seed: 20260905, hostClientId: 'host-a', preserveRosterOrder: true, randomizeInitialSeats: false, startingMasterIds: ['master.alice','master.caren','master.akiha','master.maiya','master.amakusa','master.goredolf','master.kirei'], startingServantIds: ['servant.atalanta','servant.tametomo','servant.angra','servant.helena','servant.kagetora','servant.hijikata','servant.danzou'] });
     const alice = room.joinRoom({ clientId: 'alice', displayName: 'Alice' });
     room.selectSeat('alice', 1);
     room.startMatch('host-a');

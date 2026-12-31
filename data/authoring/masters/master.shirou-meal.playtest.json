@@ -1,0 +1,627 @@
+{
+  "schemaVersion": "fd-card-authoring-v1",
+  "archiveType": "master_skill_card_archive",
+  "id": "master.shirou-meal",
+  "name": "卫宫士郎（今天的饭）",
+  "class": "Master",
+  "publicInformation": {
+    "type": "master_package",
+    "initialMana": 4
+  },
+  "sourcePolicy": {
+    "phase3EvidenceCommit": "6b27e8f16c0a449d73cf97eba08baf93fafef4bf",
+    "referenceMetadataCommit": "6b27e8f16c0a449d73cf97eba08baf93fafef4bf",
+    "note": "Printed official images reviewed; source-bound native runtime, canonical resource and ordinary recycle gates.",
+    "sourceLocators": {
+      "development": "Fate_Domination-开发版#master.shirou-meal/卫宫士郎（今天的饭）",
+      "legacy": {
+        "master.shirou-meal.skill.ascension": "legacy-content.json#master/master.shirou-meal/ascension",
+        "master.shirou-meal.skill.s1": "legacy-content.json#master/master.shirou-meal/s1",
+        "master.shirou-meal.skill.s2": "legacy-content.json#master/master.shirou-meal/s2"
+      },
+      "generated": {
+        "master.shirou-meal.skill.ascension": "src/content/generated/legacy-content.json#masters[18].skills[2].text#line=1 sha256=04524fa1a93216241e9cc62d82f5b96a1c1555e8c864ee5d9b3b88ef37937921; line=2 sha256=a1903f9ba6e11673b3e2fb5a11531d45a6830498a3a520768eaa5fb799966d33; line=3 sha256=d55e1d5a44d2e2cb3a76ddb02f9911193ae17a480bc8592ba5a6aea079662a85; line=4 sha256=cd8b4e5c5a962889acd1b24c599c710bae53fefcf3924f85a20b83c5781207e1",
+        "master.shirou-meal.skill.s1": "src/content/generated/legacy-content.json#masters[18].skills[0].text#line=1 sha256=56f7b33b0418323d0044241be12b10c42b5761692a38c02bb359b0e378043bf5; line=2 sha256=62eaf020dd5d4a6f656ce832b2bc69b18eb4e369a4e9aa8fed6e0013d1d813cf",
+        "master.shirou-meal.skill.s2": "src/content/generated/legacy-content.json#masters[18].skills[1].text#line=1 sha256=a8e94b33bce6804c4c167f625b3895deef234af3da4c5b50ceec447d57bd2162; line=2 sha256=c403613b0016714dbdaf8b2521fda72ccb88be0e5b779ba57f2743afeedcd9d5"
+      }
+    },
+    "clauseEvidence": [
+      {
+        "abilityId": "master.shirou-meal.skill.ascension",
+        "text": "（此牌加入你的技能区）",
+        "locator": "src/content/generated/legacy-content.json#masters[18].skills[2].text#line=1",
+        "sha256": "04524fa1a93216241e9cc62d82f5b96a1c1555e8c864ee5d9b3b88ef37937921"
+      },
+      {
+        "abilityId": "master.shirou-meal.skill.ascension",
+        "text": "此牌需弃置一份【食物】来打出。",
+        "locator": "src/content/generated/legacy-content.json#masters[18].skills[2].text#line=2",
+        "sha256": "a1903f9ba6e11673b3e2fb5a11531d45a6830498a3a520768eaa5fb799966d33"
+      },
+      {
+        "abilityId": "master.shirou-meal.skill.ascension",
+        "text": "被动：你每有一份【食物】，你对应属性的基础攻击便+1威力。",
+        "locator": "src/content/generated/legacy-content.json#masters[18].skills[2].text#line=3",
+        "sha256": "d55e1d5a44d2e2cb3a76ddb02f9911193ae17a480bc8592ba5a6aea079662a85"
+      },
+      {
+        "abilityId": "master.shirou-meal.skill.ascension",
+        "text": "回合结束时，弃置你牌堆顶的一张牌。",
+        "locator": "src/content/generated/legacy-content.json#masters[18].skills[2].text#line=4",
+        "sha256": "cd8b4e5c5a962889acd1b24c599c710bae53fefcf3924f85a20b83c5781207e1"
+      },
+      {
+        "abilityId": "master.shirou-meal.skill.s1",
+        "text": "行动阶段：若你位于地利位置，你所在地点的事件牌和激活的局势牌上每具有一种非特殊或宝具的属性，你便获得一份相应的【食物】。（每种属性每回合仅提供一份食物——力量-肉，迅捷-蔬菜，魔术-鱼）",
+        "locator": "src/content/generated/legacy-content.json#masters[18].skills[0].text#line=1",
+        "sha256": "56f7b33b0418323d0044241be12b10c42b5761692a38c02bb359b0e378043bf5"
+      },
+      {
+        "abilityId": "master.shirou-meal.skill.s1",
+        "text": "【食物】用于制作【卫宫家今天的饭】。",
+        "locator": "src/content/generated/legacy-content.json#masters[18].skills[0].text#line=2",
+        "sha256": "62eaf020dd5d4a6f656ce832b2bc69b18eb4e369a4e9aa8fed6e0013d1d813cf"
+      },
+      {
+        "abilityId": "master.shirou-meal.skill.s2",
+        "text": "饕餮-当你因效果以外将弃牌堆洗回牌库时失去3点战果。",
+        "locator": "src/content/generated/legacy-content.json#masters[18].skills[1].text#line=1",
+        "sha256": "a8e94b33bce6804c4c167f625b3895deef234af3da4c5b50ceec447d57bd2162"
+      },
+      {
+        "abilityId": "master.shirou-meal.skill.s2",
+        "text": "行动阶段：弃置3份【食物】，下次洗牌你不会因饕餮失去战果。若你弃置了3种相同的【食物】，+6合计威力。若你弃置了3种不同的【食物】，获得4点魔力。",
+        "locator": "src/content/generated/legacy-content.json#masters[18].skills[1].text#line=2",
+        "sha256": "c403613b0016714dbdaf8b2521fda72ccb88be0e5b779ba57f2743afeedcd9d5"
+      }
+    ]
+  },
+  "cards": [
+    {
+      "id": "master.shirou-meal.skill.s1",
+      "aliases": [
+        "s1"
+      ],
+      "legacyId": "s1",
+      "name": "食材采购",
+      "cardType": "master_skill",
+      "owner": {
+        "type": "master",
+        "id": "master.shirou-meal"
+      },
+      "printedText": "行动阶段：若你位于地利位置，你所在地点的事件牌和激活的局势牌上每具有一种非特殊或宝具的属性，你便获得一份相应的【食物】。（每种属性每回合仅提供一份食物——力量-肉，迅捷-蔬菜，魔术-鱼）\n【食物】用于制作【卫宫家今天的饭】。",
+      "cardFace": {
+        "typeLabel": "行动",
+        "attributes": []
+      },
+      "playTiming": {
+        "mode": "ability_only"
+      },
+      "playRequirements": [],
+      "abilities": [
+        {
+          "id": "shirou-meal.procurement",
+          "kind": "phase_action",
+          "printedClause": "行动阶段：按所在地点事件牌与激活局势牌属性获得食物。",
+          "activation": {
+            "phase": "action",
+            "opens": "controller_action_window"
+          },
+          "conditions": [],
+          "targets": [],
+          "effects": [
+            {
+              "type": "shirou_meal_procurement"
+            }
+          ],
+          "cost": [],
+          "ruleModifiers": [],
+          "creates": [],
+          "lifecycle": {},
+          "responseWindow": {},
+          "limit": {},
+          "visibility": {},
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        }
+      ],
+      "phase3Evidence": {
+        "f1Commit": "6b27e8f16c0a449d73cf97eba08baf93fafef4bf",
+        "f1SourceReferences": [
+          {
+            "kind": "development-image",
+            "document": "Fate_Domination-开发版",
+            "category": "master",
+            "page": "images/masters/卫宫士郎（今天的饭）.png",
+            "locator": "master.shirou-meal/卫宫士郎（今天的饭）"
+          },
+          {
+            "kind": "legacy",
+            "document": "legacy-content.json",
+            "locator": "master/master.shirou-meal/s1"
+          }
+        ],
+        "f1ClauseSources": [
+          {
+            "document": "src/content/generated/legacy-content.json",
+            "locator": "masters[18].skills[0].text#line=1",
+            "sha256": "56f7b33b0418323d0044241be12b10c42b5761692a38c02bb359b0e378043bf5"
+          },
+          {
+            "document": "src/content/generated/legacy-content.json",
+            "locator": "masters[18].skills[0].text#line=2",
+            "sha256": "62eaf020dd5d4a6f656ce832b2bc69b18eb4e369a4e9aa8fed6e0013d1d813cf"
+          }
+        ]
+      },
+      "verification": {
+        "implementationStatus": "complete"
+      },
+      "source": {
+        "imagePath": "apps/client/public/assets/fd/real/chm-used/masters/master-shirou-meal/00.png",
+        "imageSha256": "43e66cc9e31c043206834736b5bd42c42706fe0b3d621f6fbc31fb710f60d3b8",
+        "imageIndex": 0,
+        "reviewedAgainstImage": true
+      }
+    },
+    {
+      "id": "master.shirou-meal.command-spell",
+      "name": "令咒",
+      "cardType": "command_spell",
+      "printedText": "行动阶段：获得4魔力。\n行动阶段：总威力+2。如果你本回合每赢得一场战斗，获得2战果。\n行动阶段：从新都或深山町移动至任意位置，无视交战状态。",
+      "cardFace": {
+        "cost": 0,
+        "basePower": 0
+      },
+      "playTiming": {
+        "phase": "action",
+        "window": "controller_play_card_window"
+      },
+      "playRequirements": [],
+      "abilities": [
+        {
+          "id": "command-spell.gain-mana",
+          "kind": "phase_action",
+          "printedClause": "行动阶段：获得4魔力。",
+          "activation": {
+            "phase": "action",
+            "opens": "controller_action_window"
+          },
+          "effects": [
+            {
+              "type": "adjust_mana",
+              "amount": 4
+            },
+            {
+              "type": "adjust_command_seals",
+              "amount": -1,
+              "directive": "spend_command_spell"
+            }
+          ],
+          "execution": {
+            "mode": "automatic"
+          }
+        },
+        {
+          "id": "command-spell.power-victory",
+          "kind": "phase_action",
+          "printedClause": "行动阶段：总威力+2。如果你本回合每赢得一场战斗，获得2战果。",
+          "activation": {
+            "phase": "action",
+            "opens": "controller_action_window"
+          },
+          "creates": [
+            {
+              "type": "create_modifier",
+              "modifier": {
+                "type": "power_bonus",
+                "operation": "add",
+                "aggregate": "total",
+                "scope": {
+                  "subject": "controller"
+                },
+                "amount": 2,
+                "duration": "this_round"
+              }
+            }
+          ],
+          "effects": [
+            {
+              "type": "record_master_directive",
+              "directive": "command_spell_victory_vp"
+            },
+            {
+              "type": "adjust_command_seals",
+              "amount": -1,
+              "directive": "spend_command_spell"
+            }
+          ],
+          "execution": {
+            "mode": "automatic"
+          }
+        },
+        {
+          "id": "command-spell.free-move",
+          "kind": "phase_action",
+          "printedClause": "行动阶段：从新都或深山町移动至任意位置，无视交战状态。",
+          "activation": {
+            "phase": "action",
+            "opens": "controller_action_window"
+          },
+          "targets": [
+            {
+              "id": "destination",
+              "type": "location",
+              "count": 1,
+              "constraints": [
+                {
+                  "type": "any_enabled_location"
+                },
+                {
+                  "type": "from_location_in",
+                  "locationIds": [
+                    "shinto",
+                    "miyama_town"
+                  ]
+                },
+                {
+                  "type": "ignore_engagement"
+                }
+              ]
+            }
+          ],
+          "effects": [
+            {
+              "type": "move_player",
+              "to": "destination"
+            },
+            {
+              "type": "adjust_command_seals",
+              "amount": -1,
+              "directive": "spend_command_spell"
+            }
+          ],
+          "execution": {
+            "mode": "automatic"
+          }
+        }
+      ],
+      "owner": {
+        "type": "master",
+        "id": "master.shirou-meal"
+      },
+      "source": {
+        "imagePath": "apps/client/public/assets/fd/real/chm-used/masters/master-shirou-meal/01.png",
+        "imageSha256": "6415a1420d776c0d8e5d22ec68e51a6d63a56d1184cb2abefa6fb829546f824a",
+        "imageIndex": 1,
+        "reviewedAgainstImage": true
+      },
+      "evidence": [
+        {
+          "type": "original_card_image",
+          "path": "data/authoring/source-evidence/master.artoira/image(20261230-074554).png",
+          "imageIndex": 2
+        }
+      ],
+      "verification": {
+        "implementationStatus": "complete"
+      }
+    },
+    {
+      "id": "master.shirou-meal.skill.s2",
+      "aliases": [
+        "s2"
+      ],
+      "legacyId": "s2",
+      "name": "卫宫家今天的饭",
+      "cardType": "master_skill",
+      "owner": {
+        "type": "master",
+        "id": "master.shirou-meal"
+      },
+      "printedText": "饕餮-当你因效果以外将弃牌堆洗回牌库时失去3点战果。\n行动阶段：弃置3份【食物】，下次洗牌你不会因饕餮失去战果。若你弃置了3种相同的【食物】，+6合计威力。若你弃置了3种不同的【食物】，获得4点魔力。",
+      "cardFace": {
+        "typeLabel": "行动",
+        "attributes": []
+      },
+      "playTiming": {
+        "mode": "ability_only"
+      },
+      "playRequirements": [],
+      "abilities": [
+        {
+          "id": "shirou-meal.menu",
+          "kind": "phase_action",
+          "printedClause": "行动阶段：弃置3份【食物】，下次洗牌你不会因饕餮失去战果。若你弃置了3种相同的【食物】，+6合计威力。若你弃置了3种不同的【食物】，获得4点魔力。",
+          "activation": {
+            "phase": "action",
+            "opens": "controller_action_window"
+          },
+          "conditions": [],
+          "targets": [
+            {
+              "id": "food_selection",
+              "type": "choice",
+              "options": [
+                {
+                  "id": "meat,meat,meat",
+                  "label": "肉 + 肉 + 肉"
+                },
+                {
+                  "id": "meat,meat,vegetable",
+                  "label": "肉 + 肉 + 蔬菜"
+                },
+                {
+                  "id": "meat,meat,fish",
+                  "label": "肉 + 肉 + 鱼"
+                },
+                {
+                  "id": "meat,vegetable,vegetable",
+                  "label": "肉 + 蔬菜 + 蔬菜"
+                },
+                {
+                  "id": "meat,vegetable,fish",
+                  "label": "肉 + 蔬菜 + 鱼"
+                },
+                {
+                  "id": "meat,fish,fish",
+                  "label": "肉 + 鱼 + 鱼"
+                },
+                {
+                  "id": "vegetable,vegetable,vegetable",
+                  "label": "蔬菜 + 蔬菜 + 蔬菜"
+                },
+                {
+                  "id": "vegetable,vegetable,fish",
+                  "label": "蔬菜 + 蔬菜 + 鱼"
+                },
+                {
+                  "id": "vegetable,fish,fish",
+                  "label": "蔬菜 + 鱼 + 鱼"
+                },
+                {
+                  "id": "fish,fish,fish",
+                  "label": "鱼 + 鱼 + 鱼"
+                }
+              ],
+              "count": {
+                "min": 1,
+                "max": 1
+              }
+            }
+          ],
+          "effects": [
+            {
+              "type": "shirou_meal_menu"
+            }
+          ],
+          "cost": [],
+          "ruleModifiers": [],
+          "creates": [],
+          "lifecycle": {},
+          "responseWindow": {},
+          "limit": {},
+          "visibility": {},
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        },
+        {
+          "id": "shirou-meal.gluttony",
+          "kind": "passive",
+          "printedClause": "饕餮-当你因效果以外将弃牌堆洗回牌库时失去3点战果。",
+          "activation": {
+            "trigger": "while_active"
+          },
+          "conditions": [],
+          "targets": [],
+          "effects": [
+            {
+              "type": "shirou_meal_gluttony"
+            }
+          ],
+          "cost": [],
+          "ruleModifiers": [],
+          "creates": [],
+          "lifecycle": {},
+          "responseWindow": {},
+          "limit": {},
+          "visibility": {},
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        }
+      ],
+      "phase3Evidence": {
+        "f1Commit": "6b27e8f16c0a449d73cf97eba08baf93fafef4bf",
+        "f1SourceReferences": [
+          {
+            "kind": "development-image",
+            "document": "Fate_Domination-开发版",
+            "category": "master",
+            "page": "images/masters/卫宫士郎（今天的饭）.png",
+            "locator": "master.shirou-meal/卫宫士郎（今天的饭）"
+          },
+          {
+            "kind": "legacy",
+            "document": "legacy-content.json",
+            "locator": "master/master.shirou-meal/s2"
+          }
+        ],
+        "f1ClauseSources": [
+          {
+            "document": "src/content/generated/legacy-content.json",
+            "locator": "masters[18].skills[1].text#line=1",
+            "sha256": "a8e94b33bce6804c4c167f625b3895deef234af3da4c5b50ceec447d57bd2162"
+          },
+          {
+            "document": "src/content/generated/legacy-content.json",
+            "locator": "masters[18].skills[1].text#line=2",
+            "sha256": "c403613b0016714dbdaf8b2521fda72ccb88be0e5b779ba57f2743afeedcd9d5"
+          }
+        ]
+      },
+      "verification": {
+        "implementationStatus": "complete"
+      },
+      "source": {
+        "imagePath": "apps/client/public/assets/fd/real/chm-used/masters/master-shirou-meal/02.png",
+        "imageSha256": "679b0d071c839d639cbec78d2c866e2f168ab2cbdbce1119e67170fabb9f0f4b",
+        "imageIndex": 2,
+        "reviewedAgainstImage": true
+      }
+    },
+    {
+      "id": "master.shirou-meal.skill.ascension",
+      "aliases": [
+        "ascension"
+      ],
+      "legacyId": "ascension",
+      "name": "饿死鬼投胎",
+      "cardType": "master_skill",
+      "owner": {
+        "type": "master",
+        "id": "master.shirou-meal"
+      },
+      "initialPlacement": "outside_game",
+      "printedText": "（此牌加入你的技能区）\n此牌需弃置一份【食物】来打出。\n被动：你每有一份【食物】，你对应属性的基础攻击便+1威力。\n回合结束时，弃置你牌堆顶的一张牌。",
+      "cardFace": {
+        "typeLabel": "力量",
+        "attributes": [
+          "力量"
+        ],
+        "cost": 3,
+        "basePower": 8
+      },
+      "playTiming": {
+        "phase": "action",
+        "window": "controller_play_card_window",
+        "role": "regular_attack"
+      },
+      "playRequirements": [
+        {
+          "type": "skill_zone_mana_at_least",
+          "value": 8
+        }
+      ],
+      "abilities": [
+        {
+          "id": "shirou-meal.hungry-ghost",
+          "kind": "passive",
+          "printedClause": "被动：你每有一份【食物】，你对应属性的基础攻击便+1威力。",
+          "activation": {
+            "trigger": "while_active"
+          },
+          "conditions": [],
+          "targets": [],
+          "effects": [
+            {
+              "type": "shirou_meal_ascension"
+            }
+          ],
+          "cost": [],
+          "ruleModifiers": [],
+          "creates": [],
+          "lifecycle": {},
+          "responseWindow": {},
+          "limit": {},
+          "visibility": {},
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        },
+        {
+          "id": "shirou-meal.hungry-ghost-round-end",
+          "kind": "forced_trigger",
+          "printedClause": "回合结束时，弃置你牌堆顶的一张牌。",
+          "activation": {
+            "trigger": "round_end"
+          },
+          "conditions": [],
+          "targets": [],
+          "effects": [
+            {
+              "type": "shirou_meal_ascension_round_end"
+            }
+          ],
+          "cost": [],
+          "ruleModifiers": [],
+          "creates": [],
+          "lifecycle": {},
+          "responseWindow": {},
+          "limit": {},
+          "visibility": {},
+          "execution": {
+            "mode": "automatic",
+            "allowedOperations": []
+          }
+        }
+      ],
+      "phase3Evidence": {
+        "f1Commit": "6b27e8f16c0a449d73cf97eba08baf93fafef4bf",
+        "f1SourceReferences": [
+          {
+            "kind": "development-image",
+            "document": "Fate_Domination-开发版",
+            "category": "master",
+            "page": "images/masters/卫宫士郎（今天的饭）.png",
+            "locator": "master.shirou-meal/卫宫士郎（今天的饭）"
+          },
+          {
+            "kind": "legacy",
+            "document": "legacy-content.json",
+            "locator": "master/master.shirou-meal/ascension"
+          }
+        ],
+        "f1ClauseSources": [
+          {
+            "document": "src/content/generated/legacy-content.json",
+            "locator": "masters[18].skills[2].text#line=1",
+            "sha256": "04524fa1a93216241e9cc62d82f5b96a1c1555e8c864ee5d9b3b88ef37937921"
+          },
+          {
+            "document": "src/content/generated/legacy-content.json",
+            "locator": "masters[18].skills[2].text#line=2",
+            "sha256": "a1903f9ba6e11673b3e2fb5a11531d45a6830498a3a520768eaa5fb799966d33"
+          },
+          {
+            "document": "src/content/generated/legacy-content.json",
+            "locator": "masters[18].skills[2].text#line=3",
+            "sha256": "d55e1d5a44d2e2cb3a76ddb02f9911193ae17a480bc8592ba5a6aea079662a85"
+          },
+          {
+            "document": "src/content/generated/legacy-content.json",
+            "locator": "masters[18].skills[2].text#line=4",
+            "sha256": "cd8b4e5c5a962889acd1b24c599c710bae53fefcf3924f85a20b83c5781207e1"
+          }
+        ]
+      },
+      "verification": {
+        "implementationStatus": "complete"
+      },
+      "source": {
+        "imagePath": "apps/client/public/assets/fd/real/chm-used/masters/master-shirou-meal/03.png",
+        "imageSha256": "3ce3dd27816d9e0b53fb68b57d9f1a8864328b4f5c412da59d6ecb487b6208a8",
+        "imageIndex": 3,
+        "reviewedAgainstImage": true
+      }
+    }
+  ],
+  "sources": [
+    {
+      "id": "official_card_images",
+      "type": "development_image_set",
+      "imageOrder": [
+        "apps/client/public/assets/fd/real/chm-used/masters/master-shirou-meal/00.png",
+        "apps/client/public/assets/fd/real/chm-used/masters/master-shirou-meal/01.png",
+        "apps/client/public/assets/fd/real/chm-used/masters/master-shirou-meal/02.png",
+        "apps/client/public/assets/fd/real/chm-used/masters/master-shirou-meal/03.png"
+      ]
+    }
+  ]
+}

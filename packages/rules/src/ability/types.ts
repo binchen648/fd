@@ -461,6 +461,7 @@ export interface SharedAttackPaymentContinuation {
   receipts: SharedAttackPaymentReceipt[];
   /** Optional mode choices for an explicitly selected hand attack, replayed independently from payment. */
   effectPlayChoices?: EffectPlayChoiceReceipt[];
+  mealFoodChoices?: {cardInstanceId:string;food:"meat"|"vegetable"|"fish"}[];
   /** Only present for a server-authored entry continuation, when the chooser can differ from the command actor. */
   amakusaEntryActorId?: PlayerId;
 }

@@ -2,7 +2,7 @@
   "schemaVersion": "fd-playtest-evidence-report-v1",
   "packId": "fd-playtest-v1",
   "summary": {
-    "masters": 45,
+    "masters": 46,
     "servants": 119,
     "events": 80,
     "blockingIssues": 0
@@ -4591,6 +4591,72 @@
       "issueCodes": [
         "SOURCE_ASSET_UNVERIFIED"
       ]
+    },
+    {
+      "entityId": "master.shirou-meal",
+      "displayName": "卫宫士郎（今天的饭）",
+      "entityKind": "master",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/卫宫士郎（今天的饭）.htm",
+      "imagePath": "apps/client/public/assets/fd/real/chm-used/masters/master-shirou-meal/00.png",
+      "imageIndex": 0,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "master.shirou-meal.command-spell",
+      "displayName": "令咒",
+      "entityKind": "command_spell",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/卫宫士郎（今天的饭）.htm",
+      "imagePath": "data/authoring/source-evidence/master.artoira/image(20261230-074554).png",
+      "imageIndex": 2,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "master.shirou-meal.overview",
+      "displayName": "卫宫士郎（今天的饭）",
+      "entityKind": "master_overview",
+      "capabilityStatus": "FULL",
+      "htmPath": "chm-extract/卫宫士郎（今天的饭）.htm",
+      "imagePath": "apps/client/public/assets/fd/real/chm-used/masters/master-shirou-meal/00.png",
+      "imageIndex": 0,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "master.shirou-meal.skill.ascension",
+      "displayName": "饿死鬼投胎",
+      "entityKind": "master_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/卫宫士郎（今天的饭）.htm",
+      "imagePath": "apps/client/public/assets/fd/real/chm-used/masters/master-shirou-meal/03.png",
+      "imageIndex": 4,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "master.shirou-meal.skill.s1",
+      "displayName": "食材采购",
+      "entityKind": "master_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/卫宫士郎（今天的饭）.htm",
+      "imagePath": "apps/client/public/assets/fd/real/chm-used/masters/master-shirou-meal/01.png",
+      "imageIndex": 1,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
+    },
+    {
+      "entityId": "master.shirou-meal.skill.s2",
+      "displayName": "卫宫家今天的饭",
+      "entityKind": "master_skill",
+      "capabilityStatus": "HOST_ADJUDICATED",
+      "htmPath": "chm-extract/卫宫士郎（今天的饭）.htm",
+      "imagePath": "apps/client/public/assets/fd/real/chm-used/masters/master-shirou-meal/02.png",
+      "imageIndex": 3,
+      "reviewedAgainstImage": true,
+      "issueCodes": []
     },
     {
       "entityId": "master.sieg",

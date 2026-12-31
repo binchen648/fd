@@ -1,3 +1,4 @@
+import {MEAL_MASTER,MEAL_PROCUREMENT,MEAL_MENU,isMealAbility} from '../ability/shirou-meal-contract';
 import {ARJUNA,ARJUNA_S1,ARJUNA_S2,ARJUNA_S3,ARJUNA_BLESSED_HERO_ABILITY,ARJUNA_BLESSED_HERO_EFFECT,ARJUNA_BLESSED_HERO_TARGET,ARJUNA_PROPHECY_ABILITY,ARJUNA_PROPHECY_EFFECT,ARJUNA_JUDGMENT_ABILITY,ARJUNA_JUDGMENT_EFFECT} from '../ability/arjuna-abilities';
 import {ARASH,ARASH_DEVOTION,ARASH_CLAIRVOYANCE,ARASH_DEVOTION_ABILITY,ARASH_DEVOTION_EFFECT,ARASH_CLAIRVOYANCE_COMBAT_ABILITY,ARASH_CLAIRVOYANCE_EFFECT} from '../ability/arash-stella';
 import {isParvatiDrawAbility} from '../ability/parvati-draw';
@@ -134,6 +135,10 @@ export function buildTacticalProfile(character:ExecutableCharacterDefinition,
       }
       if (character.kind==='master') {
         if (id.startsWith('command-spell.')) continue;
+        if(character.id===MEAL_MASTER&&(card as ExecutableCardDefinition).ownerId===MEAL_MASTER&&isMealAbility(ability,key)){
+          if(id===MEAL_PROCUREMENT){mark('terrain',id);mark('provision',id);}
+          if(id===MEAL_MENU){mark('mana',id);mark('power',id);mark('protection',id);}
+        }
         // Native two-faces mechanics describe possible actions, not the live role,
         // current legality, or any private information granted to the player.
         if (key===KIREI_SUPERVISOR||key===KIREI_EXECUTOR) {

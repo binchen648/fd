@@ -1,3 +1,4 @@
+import {MEAL_MASTER,MEAL_PROCUREMENT,MEAL_MENU,MEAL_ASCENSION,MEAL_DISCARD,MEAL_PAYMENT,MEAL_FOODS,FOOD_LABELS,isMealFood,isMealAbility,isMealCandidate,mealSource,mealFoodPlay,isMealAttack,mealProcurementOptions,collectMealFood,mealMenuChoices,spendMealFood,protectMealRecycle,settleOrdinaryMealRecycle,foodCount,validMealHistory,type MealFood} from "./shirou-meal";
 import {PARVATI_AROUND,normalizeParvatiAroundAttributes,recordParvatiAroundRecycle,validCurrentParvatiMovement,validParvatiAroundHistory} from './parvati-around';
 import {parvatiAtEliminationRisk} from './parvati-elimination';
 import {PARVATI_DRAW_SOURCE,PARVATI_DRAW,PARVATI_DRAW_EFFECT,PARVATI_DRAW_FINISH,beginParvatiDraw,pendingParvatiDrawnCard,finishParvatiDraw,validParvatiDrawParent,validParvatiDrawHistory,recordParvatiFormalDrawPlay} from './parvati-draw';
@@ -4388,6 +4389,11 @@ export function calculateCardPower(s: GameState, sourceId: string, environmental
     }
   }
   const firstPlayerLine=result.lines.length;
+  const mealActive=mealSource(s,source.controllerPlayerId,MEAL_ASCENSION);
+  if(mealActive&&!cardTextSuppressionSource(s,mealActive.instanceId)&&d?.cardType==='basic_attack'){
+    const attrs=getEffectiveCardAttributes(s,sourceId),n=MEAL_FOODS.reduce((sum,f,i)=>sum+(attrs.some(a=>sameColorTokenAttribute(a,['\u529b\u91cf','\u8fc5\u6377','\u9b54\u672f'][i]!))?foodCount(s,source.controllerPlayerId,f):0),0);
+    if(n){result.value+=n;result.lines.push({label:MEAL_ASCENSION,value:result.value});}
+  }
   if(ryougiAscensionAttack(s,sourceId,battleLocation)){result.value+=2;result.lines.push({label:RYOUGI_ASCENSION_ABILITY,value:result.value});}
   const rocheBonus=rocheBetrayalUpgrade(s,source);if(rocheBonus!==undefined&&rocheBonus>0){result.value+=3*rocheBonus;result.lines.push({label:'roche.ascension.sublime-sacrifice',value:result.value});}
   const swordBonus=tokiomiSwordCardBonus(s,source);
@@ -5206,6 +5212,7 @@ function frankBasicCloseOptions(s: GameState, ctx: EffectContext, a: AuthoringAb
   }).map(c=>c.instanceId);
 }
 function candidates(s: GameState, ctx: EffectContext, target: RuleNode): string[] {
+  if(ctx.abilityId===MEAL_MENU&&target.id==='food_selection')return mealSource(s,ctx.controllerId,MEAL_MENU)?.instanceId===ctx.sourceCardId?mealMenuChoices(s,ctx.controllerId):[];
   if(ctx.abilityId===RYOUGI_GRANTED_DISCARD&&target.id===RYOUGI_DISCARD_PLAYER)return ryougiBottomDiscardCandidates(s,ctx);
   if (ctx.abilityId===CUTTING_ABILITY && target.id==='selected_attack') return cuttingCandidates(s,ctx);
   if (ctx.abilityId === CHLOE_UBW_ABILITY && target.id === CHLOE_UBW_CLOSE_TARGET) {
@@ -5348,6 +5355,7 @@ function candidates(s: GameState, ctx: EffectContext, target: RuleNode): string[
   if (ctx.abilityId===DISCARD_PLAY_PAYMENT && target.id===DISCARD_PLAY_PAYMENT) return discardPlayPaymentCandidates(s,ctx.controllerId);
   if (ctx.abilityId===AKASHA_CLIMAX && target.id===akashaClimaxTarget.id) return akashaClimaxDecision(s,ctx.controllerId,'')?.candidates??[];
   if (ctx.abilityId===SIEG_BALMUNG_COUNTER&&target.id===SIEG_BALMUNG_COUNTER) return siegBalmungCounter(s,ctx.controllerId,ctx.sourceCardId)?.validCards??[];
+  if(ctx.abilityId===MEAL_PAYMENT&&target.id===MEAL_PAYMENT)return mealPaymentOffer(s,ctx.controllerId,ctx.sourceCardId)?.options.map(o=>o.id)??[];
   if (ctx.abilityId===SIEG_BALMUNG_PAYMENT&&target.id===SIEG_BALMUNG_PAYMENT)
     return siegBalmungPaymentOffer(s,ctx.controllerId,ctx.sourceCardId)?.options.map(o=>o.id)??[];
   if (ctx.abilityId===LIONKING_STALLION_PAYMENT&&target.id===LIONKING_STALLION_PAYMENT)
@@ -8129,6 +8137,11 @@ export function settleRyuunosukeBlasphemerBattle(s:GameState,field:LocationId,pa
   }
 }
 function canActivate(s: GameState, sourceId: string, a: AuthoringAbility, event?: AbilityEvent): boolean {
+  if(isMealCandidate(a)){
+    const c=s.cards.find(c=>c.instanceId===sourceId);if(!c||!isMealAbility(a,c.definitionId)||mealSource(s,c.controllerPlayerId,a.id)?.instanceId!==sourceId)return false;
+    if(a.id===MEAL_PROCUREMENT&&!mealProcurementOptions(s,c.controllerPlayerId).length)return false;
+    if(a.id===MEAL_MENU&&!mealMenuChoices(s,c.controllerPlayerId).length)return false;
+  }
   if (a.id===FRANK_BATTLE_PRINTED_COST && frankBattlePrintedMana(s,context(s,sourceId,a.id,event),a)===undefined) return false;
   if(a.id===JINAKO_ASCENSION_SKIP&&(!isJinakoAscensionAbility(a,card(s,sourceId).definitionId)||event||!canJinakoSkipDeployment(s,card(s,sourceId).controllerPlayerId)))return false;
   if(publicToolAbilityKind(a.id))return false; // Tools use their actor-specific native authority, including their owner.
@@ -8728,7 +8741,7 @@ function canActivateWithAvailableValues(s: GameState, sourceId: string, a: Autho
     Number((player(s, card(s, sourceId).controllerPlayerId) as unknown as { commandSpells?: number }).commandSpells ?? 3) <= 0) return false;
   if (isBattleLossResourceTriggerSemantic(a) &&
     Number((player(s, card(s, sourceId).controllerPlayerId) as unknown as { commandSpells?: number }).commandSpells ?? 3) <= 0) return false;
-  if (!repeating(s,sourceId,a.id) && !isRulerSealUseSemantic(a) && !isCommandSpellCard(s, sourceId) && (!isAcceptedReactionCounterCapabilityAbility(a) || isAcceptedReactionCounterGainAbility(a) || isAcceptedReactionCounterArmAbility(a)) && !a.effects.some(e => e.type === 'discard_restricted_draw_to_play_skill') && classifyAbilityInteraction(a).kind === 'phase_activation' && !isCommanderResidueId(a.id)) {
+  if (a.id!==MEAL_MENU&&a.id!==MEAL_PROCUREMENT&&!repeating(s,sourceId,a.id) && !isRulerSealUseSemantic(a) && !isCommandSpellCard(s, sourceId) && (!isAcceptedReactionCounterCapabilityAbility(a) || isAcceptedReactionCounterGainAbility(a) || isAcceptedReactionCounterArmAbility(a)) && !a.effects.some(e => e.type === 'discard_restricted_draw_to_play_skill') && classifyAbilityInteraction(a).kind === 'phase_activation' && !isCommanderResidueId(a.id)) {
     const perRoundUses = effectivePerRoundAbilityUses(s, sourceId, a);
     if (perRoundUses > 1) {
       if ((runtime(s).abilityUsage[`phase_action:${s.round.roundNumber}:${sourceId}:${a.id}`] ?? 0) >= perRoundUses) return false;
@@ -9092,7 +9105,7 @@ function stageNurseryGriefChoice(s: GameState, p: string, sourceId: string, stag
   if (!decision.candidates.length || !validNurseryGriefDecision(s, decision)) reject('play_requirement','Jabberwock needs a legal basic attack and opponent');
   runtime(s).pendingDecision = decision;
 }
-type BabylonPlay = PlayCardAction & { gilBabylonChoice?: string; discardPaymentIds?: readonly string[]; siegBalmungPayment?: "paid" | "free"; garethLanceDiscardId?: string; lionkingStallionPayment?: "mana" | "vp" };
+type BabylonPlay = PlayCardAction & { gilBabylonChoice?: string; discardPaymentIds?: readonly string[]; siegBalmungPayment?: "paid" | "free"; garethLanceDiscardId?: string; lionkingStallionPayment?: "mana" | "vp"; mealFoodPayment?: MealFood };
 const GARETH_LANCE_DISCARD = 'gareth-lance-discard';
 const GARETH_WOLF_PLAY = 'gareth-wolf-play';
 function isGarethLance(s: GameState, id: string): boolean {
@@ -9141,6 +9154,7 @@ function validGarethLanceStagingForRestore(s: GameState, stagedByPlayer: Record<
     const usedDiscards = new Set<string>();
     const stagedCardIds = new Set(list.map(entry => entry.cardInstanceId));
     for (const entry of list) {
+      if(isMealAttack(s,entry.cardInstanceId)?(!mealFoodPlay(s,entry.cardInstanceId)||!isMealFood(entry.mealFoodPayment)||isFaceDownPlayIntent(entry)||foodCount(s,playerId,entry.mealFoodPayment)<1):entry.mealFoodPayment!==undefined)return false;
       const lanceFaceUp = isGarethLance(s, entry.cardInstanceId) && !isFaceDownPlayIntent(entry);
       if (entry.garethLanceDiscardId !== undefined) {
         if (!lanceFaceUp || typeof entry.garethLanceDiscardId !== 'string' ||
@@ -9261,7 +9275,9 @@ const BITEN_PAYMENT_TARGET = 'biten_attack_mana_payer';
 const BITEN_PAY_SELF = '自行支付', BITEN_PAY_CANCEL = '取消出牌';
 type ShareReceipt = NonNullable<PendingDecision['sharedAttackPayment']>['receipts'][number];
 type EffectPlayChoices={selectedIds:readonly string[];receipts:EffectPlayChoiceReceipt[];cursor:number};
-type ShareTransaction = { actor: string; receipts: ShareReceipt[]; cursor: number; effectPlay?:EffectPlayChoices };
+type ShareTransaction = { actor: string; receipts: ShareReceipt[]; cursor: number; effectPlay?:EffectPlayChoices; mealFoods?:{receipts:NonNullable<ShareContinuation["mealFoodChoices"]>;cursor:number} };
+const EFFECT_MEAL_PAYMENT='effect-meal-food-payment';
+class EffectMealFoodPrompt extends Error {constructor(readonly cardId:string,readonly foods:MealFood[]){super('Select one food payment');}}
 const EFFECT_PLAY_CONVERSION_TARGET='effect-play-basic-conversion';
 const EFFECT_PLAY_ORIGINAL='original',EFFECT_PLAY_CANCEL='cancel-effect-play';
 class EffectPlayConversionPrompt extends Error {
@@ -9287,10 +9303,10 @@ function hasSelectedConversionChoice(s:GameState,actor:string,command:AbilityCom
   return effectSelectedHandIds(command,pending).some(id=>s.cards.some(c=>c.instanceId===id&&c.zone==='hand'&&c.ownerPlayerId===actor&&c.controllerPlayerId===actor)&&!!basicConversionChoice(s,actor,id));
 }
 function shareTransaction(actor:string,continuation:ShareContinuation):ShareTransaction {
-  return {actor,receipts:continuation.receipts,cursor:0,...(continuation.effectPlayChoices&&continuation.command.type==='choose_target'?{effectPlay:{selectedIds:effectSelectedHandIds(continuation.command,continuation.previousDecision),receipts:continuation.effectPlayChoices,cursor:0}}:{})};
+  return {actor,receipts:continuation.receipts,cursor:0,...(continuation.mealFoodChoices?{mealFoods:{receipts:continuation.mealFoodChoices,cursor:0}}:{}),...(continuation.effectPlayChoices&&continuation.command.type==='choose_target'?{effectPlay:{selectedIds:effectSelectedHandIds(continuation.command,continuation.previousDecision),receipts:continuation.effectPlayChoices,cursor:0}}:{})};
 }
 function completeShareTransaction(txn:ShareTransaction):boolean {
- return txn.cursor===txn.receipts.length&&(!txn.effectPlay||txn.effectPlay.cursor===txn.effectPlay.receipts.length);
+ return txn.cursor===txn.receipts.length&&(!txn.effectPlay||txn.effectPlay.cursor===txn.effectPlay.receipts.length)&&(!txn.mealFoods||txn.mealFoods.cursor===txn.mealFoods.receipts.length);
 }
 const bitenPaymentTransactions = new WeakMap<GameState, ShareTransaction>();
 
@@ -9551,6 +9567,27 @@ function quotePlay(s: GameState, play: BabylonPlay): number {
   return play.faceDown || (play.siegBalmungPayment === "free" && isSiegBalmung(s, play.cardInstanceId)) || (play.lionkingStallionPayment === "vp" && isLionkingStallion(s, play.cardInstanceId)) ? 0 : cardPlayManaCost(s, play.cardInstanceId, babylonOption(play)?.attributes.length,isCielAdditionalCremationChoice(play));
 }
 const SIEG_BALMUNG = 'master.sieg.skill.s2';
+function mealPaymentOffer(s:GameState,actor:string,sourceId:string){
+ const staged=peekStagedAttacks(s)[actor]??[],turn=regularTurn(s,actor);
+ if(!mealFoodPlay(s,sourceId)||phase(s)!=='action'||s.round.prioritySeat!==player(s,actor).seat||
+   staged.some(x=>x.cardInstanceId===sourceId)||playFailure(s,actor,sourceId,false,false,false,false)||turn&&(turn.movement==='pending'||turn.regularPlay!=='pending'))return;
+ const options=MEAL_FOODS.filter(f=>foodCount(s,actor,f)>0).flatMap(f=>{
+   const play:BabylonPlay={type:'play_card',cardInstanceId:sourceId,mealFoodPayment:f};const batch=[...staged,play];
+   return cardsCanPlayInAuthoredBatch(s,batch.map(x=>x.cardInstanceId))&&sasakiAppendBatchAllowed(s,actor,batch)&&(!turn||regularAttackPlan(s,actor,batch))?[{id:f,label:FOOD_LABELS[f]}]:[];
+ });
+ return options.length?{id:MEAL_PAYMENT,type:'choice',options:[...options,{id:'cancel',label:'\u53d6\u6d88'}],count:{min:1,max:1}}:undefined;
+}
+function validMealPayment(s:GameState,d:PendingDecision):boolean{
+ const c=d.context,t=mealPaymentOffer(s,d.controllerId,c.sourceCardId);
+ return !!t&&c.controllerId===d.controllerId&&c.abilityId===MEAL_PAYMENT&&exactRestoreValue(c.variables,{round:s.round.roundNumber})&&
+ !Object.keys(c.selections).length&&!c.event&&!d.interaction&&!d.remainingEffects.length&&d.min===1&&d.max===1&&
+ exactRestoreValue(d.target,t)&&exactPlayerArray(d.candidates,t.options.map(o=>o.id));
+}
+function openMealPayment(s:GameState,actor:string,sourceId:string){
+ const target=mealPaymentOffer(s,actor,sourceId);if(!target)reject('illegal_action','No legal food payment');
+ const ctx=context(s,sourceId,MEAL_PAYMENT);ctx.variables={round:s.round.roundNumber};
+ runtime(s).pendingDecision={id:nextId(s,MEAL_PAYMENT),controllerId:actor,context:ctx,target,candidates:target.options.map(o=>o.id),min:1,max:1,remainingEffects:[]};
+}
 const SIEG_BALMUNG_PAYMENT = 'sieg-balmung-payment';
 const LIONKING_STALLION_CARD = 'servant.lionking.skill.sc-lionking-2';
 const LIONKING_STALLION_PAYMENT = 'lionking-stallion-payment';
@@ -9894,6 +9931,7 @@ function validRyoumaDiscard(s: GameState, d: PendingDecision): boolean {
     exactPlayerArray(d.candidates,live);
 }
 function playFailure(s: GameState, p: string, sourceId: string, faceDown = false, ignoreStagedAttackLimit = false, ignoreAttackLimit = false, ignoreTiming = false, allowRequiredAdditionalPlay = false, ignoreManaCost = false, advanceGroupException = false, sourceZones: readonly string[] = ['hand', 'skill'], ignoreRestrictedDrawLock = false, waiveEightManaGate = false, cremationMode?:PlayCardAction['cremationMode']): string | undefined {
+  if(isMealAttack(s,sourceId)&&(!mealFoodPlay(s,sourceId)||faceDown||!MEAL_FOODS.some(f=>foodCount(s,p,f)>0)))return 'play_requirement';
   if(cremationMode!==undefined && (cremationMode!=='additional'||faceDown||ignoreTiming||!canChooseCielAdditionalCremation(s,p,sourceId)))return 'play_requirement';
   if (ishtarClaim(s,p)) return 'controller_off_board';
   if (amakusaOriginalLocked(s,sourceId,p)) return 'play_forbidden';
@@ -9976,6 +10014,7 @@ function playFailure(s: GameState, p: string, sourceId: string, faceDown = false
   return undefined;
 }
 function faceDownEffectPlayFailure(s: GameState, playerId: string, cardId: string): string | undefined {
+  if(isMealAttack(s,cardId))return "play_requirement";
   return playFailure(s, playerId, cardId, true, true, true, true);
 }
 /** Recheck the revealed physical instance and every ordinary play restriction using native play rules. */
@@ -11126,6 +11165,7 @@ function collectLegalActions(s: GameState, playerId: string): LegalAction[] {
     const hasOrdinaryStagedAttack = staged.some((entry) =>
       entersAttackArea(s, entry.cardInstanceId) && !isExemptFromAttackPlayLimit(s, entry.cardInstanceId, entry));
     for (const c of s.cards.filter(c => c.controllerPlayerId === playerId && !staged.some(entry => entry.cardInstanceId === c.instanceId))) {
+      if(mealFoodPlay(s,c.instanceId)){if(mealPaymentOffer(s,playerId,c.instanceId))result.push({type:'stage_attack_card',cardInstanceId:c.instanceId});continue;}
       if (isSiegBalmung(s,c.instanceId)) {
         if(siegBalmungPaymentOffer(s,playerId,c.instanceId))result.push({type:'stage_attack_card',cardInstanceId:c.instanceId});
         continue;
@@ -11165,6 +11205,7 @@ function collectLegalActions(s: GameState, playerId: string): LegalAction[] {
           result.push({type:'activate_ability',cardInstanceId:c.instanceId,abilityId:SIEG_BALMUNG_COUNTER});
         continue;
       }
+      if(mealFoodPlay(s,c.instanceId)){if(!alreadyStaged&&mealPaymentOffer(s,playerId,c.instanceId))result.push({type:'stage_attack_card',cardInstanceId:c.instanceId});continue;}
       if (isSiegBalmung(s,c.instanceId)) {
         if(!alreadyStaged&&siegBalmungPaymentOffer(s,playerId,c.instanceId))result.push({type:'stage_attack_card',cardInstanceId:c.instanceId});
         continue;
@@ -13923,6 +13964,14 @@ function activateTemporaryAttack(s: GameState, ctx: EffectContext, definitionId:
 }
 
 function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode): void {
+  if(String(effect.type).startsWith('shirou_meal_')){
+    const a=abilityDefinition(s,ctx.sourceCardId,ctx.abilityId),src=mealSource(s,ctx.controllerId,a.id);
+    if(!src||src.instanceId!==ctx.sourceCardId||!isMealAbility(a,src.definitionId)||!exactRestoreValue(effect,a.effects[0]))reject('invalid_source','Invalid meal source');
+    if(a.id===MEAL_PROCUREMENT){collectMealFood(s,ctx.controllerId,ctx.sourceCardId);return;}
+    if(a.id===MEAL_MENU){const sel=ctx.selections.food_selection?.[0];if(!sel||!mealMenuChoices(s,ctx.controllerId).includes(sel))reject('illegal_target','Invalid food selection');const fs=sel.split(',') as MealFood[];spendMealFood(s,ctx.controllerId,fs,ctx.sourceCardId,a.id);protectMealRecycle(s,ctx.controllerId);const distinct=new Set(fs).size;if(distinct===1)installTargetedTotalPower(s,ctx,[ctx.controllerId],6);if(distinct===3)resolveEffect(s,ctx,{type:'adjust_mana',amount:4});return;}
+    if(a.id===MEAL_DISCARD){const top=s.cards.find(c=>c.ownerPlayerId===ctx.controllerId&&c.zone==='deck');if(top)moveCard(s,top.instanceId,'discard',ctx);return;}
+    return;
+  }
   if(effect.type===ARTOIRA_BASIC_EFFECT||effect.type===ARTOIRA_CLIMAX_EFFECT)return; // Current passive readers only.
   let ubwBuildProof:SafeEvent|undefined;
   if(effect.type==='record_master_directive' && rinGemDirective(effect.directive)) {
@@ -19095,6 +19144,7 @@ function exactNumberMap(left: Record<string, number>, right: Record<string, numb
 
 /** Restore-time semantic/provenance gate for executable deferred AbilityRuntime state. */
 export function isDeferredAbilityRuntimeProvenanceValidForRestore(s: GameState): boolean {
+  if(!validMealHistory(s))return false;
   if(!validParvatiTrishulaHistory(s)||!validParvatiDrawHistory(s)||!validParvatiAroundHistory(s))return false;
   if(!validLionKingRemovalHistory(s)||!validLionKingBlessingHistory(s))return false;
   if(!validNativeRoundAttemptStateForRestore(s)||!validSakuraCorrosionTransfersForRestore(s)||!validEmiyaUbwBuildHistoryForRestore(s))return false;
@@ -20064,6 +20114,7 @@ export function isCanonicalGenericPendingDecisionForRestore(s: GameState, decisi
   if (decision.target.id===GARETH_LANCE_DISCARD || decision.context.abilityId===GARETH_LANCE_DISCARD) return validGarethLanceDiscardDecision(s,decision);
   if (decision.target.id===GARETH_WOLF_PLAY) return validGarethWolfPlayDecision(s,decision);
   if (decision.target.id===SIEG_BALMUNG_COUNTER || decision.context.abilityId===SIEG_BALMUNG_COUNTER) return validSiegBalmungCounter(s,decision);
+  if(decision.target.id===MEAL_PAYMENT||decision.context.abilityId===MEAL_PAYMENT)return validMealPayment(s,decision);
   if (decision.target.id===SIEG_BALMUNG_PAYMENT || decision.context.abilityId===SIEG_BALMUNG_PAYMENT) return validSiegBalmungPayment(s,decision);
   if(decision.target.id==='parvati-imaginary-discard'){
     const expected=parvatiImaginaryDiscardDecision(s,decision.context,decision.id);
@@ -23320,7 +23371,7 @@ export function drawOpeningCardsWithRecycleChoice(s: GameState, playerId: string
   if (!provider && !listener) return undefined;
   const draw = provider ? context(s, provider.sourceCardId, provider.ability.id)
     : context(s,listener!.instanceId,definition(s,listener!.instanceId)!.abilities.find(isFullDiscardRecyclePowerAbility)!.id);
-  const suspended = drawCardsWithAutomaticRecycle(s, draw, count, [], onDraw,playerId,openingCursor);
+  const suspended = drawCardsWithAutomaticRecycle(s, draw, count, [], onDraw,playerId,openingCursor,undefined,undefined,undefined,true);
   if (suspended) runtime(s).revision++;
   return suspended;
 }
@@ -23735,7 +23786,7 @@ function drawCardsWithAutomaticRecycle(
   s: GameState, ctx: EffectContext, count: number, remainingEffects: RuleNode[],
   onDraw?: (cardInstanceId: string) => void,
   drawingPlayerId = ctx.controllerId,
-  openingCursor?: number, targetedOrdinaryDraw?:true, drawOperation?:OrdinaryDrawChain['operation'], drawParentTransactionId?:string,
+  openingCursor?: number, targetedOrdinaryDraw?:true, drawOperation?:OrdinaryDrawChain['operation'], drawParentTransactionId?:string, ordinaryPreparation?:true,
 ): boolean {
   if (!Number.isSafeInteger(count) || count < 0) reject('invalid_count','Invalid draw count');
   if (timedResourceSuppressed(s,'normal_card_draw',drawingPlayerId) ||
@@ -23764,7 +23815,8 @@ function drawCardsWithAutomaticRecycle(
       const discard = s.cards.filter((physical) => physical.ownerPlayerId === drawingPlayerId && physical.zone === 'discard');
       if (discard.length === 0) return false;
       if (stageAutomaticRecycleKeepDecision(s, ctx, remaining, remainingEffects, drawingPlayerId)) return true;
-      if (!shuffleDiscardCardsIntoDeck(s,drawingPlayerId,discard)) return false;
+      const moved=shuffleDiscardCardsIntoDeck(s,drawingPlayerId,discard);if(!moved)return false;
+      if(ordinaryPreparation)settleOrdinaryMealRecycle(s,drawingPlayerId,moved);
     }
     const top = s.cards.find((physical) => physical.ownerPlayerId === drawingPlayerId && physical.zone === 'deck');
     if (!top) return false;
@@ -29671,6 +29723,9 @@ function projectPlayerTokens(s: GameState, playerId: PlayerId, viewerId: PlayerI
   if (isAkihaRedVermilion(s,playerId) && !tokens.some(t => t.id === 'akiha.red-vermilion')) {
     tokens.push({id:'akiha.red-vermilion',labelZh:'红赤朱',stacks:1,tone:'neutral',visibility:'public',cleanup:'permanent',iconKey:'power'});
   }
+  if(viewerId===playerId&&s.players.some(p=>p.id===playerId&&p.masterCardId===MEAL_MASTER)){
+    for(const f of MEAL_FOODS){const n=foodCount(s,playerId,f);if(n)tokens.push({id:'shirou-meal.food.'+f,labelZh:FOOD_LABELS[f],stacks:n,tone:'buff',visibility:'owner_only',cleanup:'manual',iconKey:'power'});}
+  }
   if(hasSakuraCorruptedChalice(s,playerId))tokens.push({id:'sakura.corrupted-grail.infinite-mana',
     labelZh:'\u65e0\u9650\u9b54\u529b',stacks:1,tone:'buff',visibility:'public',cleanup:'manual'});
   const elizabethVolume = structuredCounterValue(s, playerId, 'elizabeth_volume');
@@ -30453,6 +30508,7 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
         openBabylonDecision(s,playerId,command.cardInstanceId);
         break;
       }
+      if(mealFoodPlay(s,command.cardInstanceId)){openMealPayment(s,playerId,command.cardInstanceId);break;}
       if (isLionkingStallion(s, command.cardInstanceId) && owned.zone === 'skill') {
         openLionkingStallionPayment(s, playerId, command.cardInstanceId);
         break;
@@ -31337,6 +31393,11 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
         }
         delete r.pendingDecision;break;
       }
+      if(d.target.id===MEAL_PAYMENT||d.context.abilityId===MEAL_PAYMENT){
+        if(!validMealPayment(s,d)||selected.length!==1||!d.candidates.includes(selected[0]!))reject('illegal_target','Invalid food payment');
+        if(selected[0]!=='cancel'){if(!isMealFood(selected[0]))reject('illegal_target','Invalid food');const staged=stagedAttacks(s);staged[playerId]=[...(staged[playerId]??[]),{type:'play_card',cardInstanceId:d.context.sourceCardId,mealFoodPayment:selected[0]}];}
+        delete r.pendingDecision;break;
+      }
       if (d.target.id===LIONKING_STALLION_PAYMENT || d.context.abilityId===LIONKING_STALLION_PAYMENT) {
         if (!validLionkingStallionPayment(s, d) || !Array.isArray(selected) || selected.length !== 1 || !d.candidates.includes(selected[0]!))
           reject('illegal_target', 'Select one current Dun Stallion payment');
@@ -31694,8 +31755,9 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
             reject('resolution_failed', 'Invalid battle reward recycle continuation');
           }
           const kept = new Set(selected);
-          shuffleDiscardCardsIntoDeck(s,meta.controllerId,
+          const moved=shuffleDiscardCardsIntoDeck(s,meta.controllerId,
             s.cards.filter(c=>currentCandidates.includes(c.instanceId) && !kept.has(c.instanceId)));
+          if(phase(s)==='preparation'&&d.context.sourceCardId===meta.sourceCardInstanceId&&d.context.abilityId===meta.abilityId&&!d.context.event&&!d.remainingEffects.length)settleOrdinaryMealRecycle(s,meta.controllerId,moved);
           setStructuredCounter(s, meta.controllerId, meta.counterKey, structuredCounterValue(s, meta.controllerId, meta.counterKey) + 1);
           delete r.pendingDecision;
           if(meta.drawChain){
@@ -31738,7 +31800,7 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
                 if (!restrictedEntry.allowedCardIds.includes(drawnId)) restrictedEntry.allowedCardIds.push(drawnId);
               }
               : undefined;
-            if (!drawCardsWithAutomaticRecycle(s, d.context, meta.remainingDraws, d.remainingEffects, restrictedDrawCallback, meta.controllerId, kaynethCurrentOpeningCursor(s))) {
+            if (!drawCardsWithAutomaticRecycle(s, d.context, meta.remainingDraws, d.remainingEffects, restrictedDrawCallback, meta.controllerId, kaynethCurrentOpeningCursor(s),undefined,undefined,undefined,phase(s)==='preparation'&&d.context.sourceCardId===meta.sourceCardInstanceId&&d.context.abilityId===meta.abilityId?true:undefined)) {
               const isOpeningDraw = d.context.sourceCardId === meta.sourceCardInstanceId && d.context.abilityId === meta.abilityId;
               if (d.remainingEffects.length) {
                 executeEffects(s, d.context, d.remainingEffects);
@@ -32870,6 +32932,20 @@ function playBatch(s: GameState, playerId: string, choices: BabylonPlay[], quota
       ...getEffectiveCardAttributes(s,choice.cardInstanceId), ...ids.flatMap(id=>getEffectiveCardAttributes(s,id)),
     ])]});
   }
+  const mealPayments=new Map<string,MealFood>();
+  for(const c of choices){if(isMealAttack(s,c.cardInstanceId)){
+    if(!mealFoodPlay(s,c.cardInstanceId)||isFaceDownPlayIntent(c))reject('play_requirement','Meal must be face up');
+    if(quota==='regular'){
+      if(!isMealFood(c.mealFoodPayment)||foodCount(s,playerId,c.mealFoodPayment)<1||!(peekStagedAttacks(s)[playerId]??[]).includes(c))reject('play_requirement','Meal requires its chosen food payment');
+      mealPayments.set(c.cardInstanceId,c.mealFoodPayment);
+    } else {
+      const available=MEAL_FOODS.filter(f=>foodCount(s,playerId,f)>[...mealPayments.values()].filter(n=>n===f).length);
+      const txn=bitenPaymentTransactions.get(s),selection=txn?.mealFoods;if(!available.length||!selection||txn?.actor!==playerId)reject('play_requirement','Effect play requires a legal food payment');
+      const receipt=selection.receipts[selection.cursor];if(!receipt)throw new EffectMealFoodPrompt(c.cardInstanceId,available);
+      if(receipt.cardInstanceId!==c.cardInstanceId||!available.includes(receipt.food))reject('play_requirement','Invalid food payment receipt');
+      selection.cursor++;mealPayments.set(c.cardInstanceId,receipt.food);
+    }
+  }else if(c.mealFoodPayment!==undefined)reject('play_requirement','Unexpected food payment');}
   const garethLanceDiscards = new Map<string, string>();
   const reservedGarethHandDiscards = new Set<string>();
   for (const choice of choices) {
@@ -32985,6 +33061,7 @@ function playBatch(s: GameState, playerId: string, choices: BabylonPlay[], quota
   const closures = requiredPlayClosures(s, playerId, choices);
   if (!closures) reject('play_requirement', 'Required active controlled card is unavailable');
   for (const instanceId of closures) closeOwnAttack(s, playerId, instanceId);
+  for(const [id,f] of mealPayments)spendMealFood(s,playerId,[f],id,'play');
   for (const payment of discardCosts.values()) for (const id of payment.ids)
     if (moveCard(s,id,'removed_from_game')!==1) reject('play_requirement','A discard payment card did not move');
   if (turn && quota === 'regular' && regularAttackChoices > 0) {
@@ -33403,7 +33480,8 @@ function paymentBaseDecision(s: GameState, continuation: ShareContinuation): voi
   } else delete r.pendingDecision;
 }
 
-function makeBitenPaymentDecision(s: GameState, actor: string, continuation: ShareContinuation, prompt: BitenPaymentPrompt|AmakusaManaPrompt|AkihaManaPrompt|AmakusaEntryPrompt|EffectPlayConversionPrompt): PendingDecision {
+function makeBitenPaymentDecision(s: GameState, actor: string, continuation: ShareContinuation, prompt: BitenPaymentPrompt|AmakusaManaPrompt|AkihaManaPrompt|AmakusaEntryPrompt|EffectPlayConversionPrompt|EffectMealFoodPrompt): PendingDecision {
+  if(prompt instanceof EffectMealFoodPrompt){const ids=[...prompt.foods,EFFECT_PLAY_CANCEL];return {id:"meal-effect-payment-"+runtime(s).revision+"-"+(continuation.mealFoodChoices?.length??0),controllerId:actor,target:{id:EFFECT_MEAL_PAYMENT,type:"choice",cardInstanceId:prompt.cardId,count:{min:1,max:1},options:ids.map(id=>({id,label:isMealFood(id)?FOOD_LABELS[id]:"\u53d6\u6d88"}))},candidates:ids,min:1,max:1,context:context(s,prompt.cardId,EFFECT_MEAL_PAYMENT),remainingEffects:[],sharedAttackPayment:structuredClone(continuation)};}
   if(prompt instanceof EffectPlayConversionPrompt){
     const original=prompt.originalCost!==undefined?[EFFECT_PLAY_ORIGINAL]:[];
     const options=[...original,prompt.target,EFFECT_PLAY_CANCEL];
@@ -33453,8 +33531,8 @@ function validBitenPaymentDecision(s: GameState, d: PendingDecision): boolean {
   const amakusa=d.target.id===AMAKUSA_MANA_TARGET;
   const akiha=d.target.id===AKIHA_MANA_TARGET;
   const entry=d.target.id===AMAKUSA_ENTRY_TARGET;
-  const conversion=d.target.id===EFFECT_PLAY_CONVERSION_TARGET;
-  if (!x || ![BITEN_PAYMENT_TARGET,AMAKUSA_MANA_TARGET,AKIHA_MANA_TARGET,AMAKUSA_ENTRY_TARGET,EFFECT_PLAY_CONVERSION_TARGET].includes(str(d.target.id)) || d.interaction || !shareCommand(x.command) ||
+  const conversion=d.target.id===EFFECT_PLAY_CONVERSION_TARGET,meal=d.target.id===EFFECT_MEAL_PAYMENT;
+  if (!x || ![BITEN_PAYMENT_TARGET,AMAKUSA_MANA_TARGET,AKIHA_MANA_TARGET,AMAKUSA_ENTRY_TARGET,EFFECT_PLAY_CONVERSION_TARGET,EFFECT_MEAL_PAYMENT].includes(str(d.target.id)) || d.interaction || !shareCommand(x.command) ||
       (entry && !x.amakusaEntryActorId) || (x.amakusaEntryActorId!==undefined && !s.players.some(p=>p.id===x.amakusaEntryActorId && p.status==='active')) ||
       x.previousDecision?.sharedAttackPayment || x.previousDecision?.target?.id === BITEN_PAYMENT_TARGET ||
       (x.command.type === 'choose_target' ? x.previousDecision?.id !== x.command.decisionId : x.previousDecision !== undefined) ||
@@ -33464,7 +33542,9 @@ function validBitenPaymentDecision(s: GameState, d: PendingDecision): boolean {
       (conversion&&(!x.effectPlayChoices||jinakoConversionGrant(s,d.controllerId)!==d.context.sourceCardId))||
       (x.effectPlayChoices!==undefined&&(!Array.isArray(x.effectPlayChoices)||x.effectPlayChoices.length>16||x.command.type!=='choose_target'||
         !x.effectPlayChoices.every(r=>!!r&&Object.keys(r).length===2&&typeof r.cardInstanceId==='string'&&x.command.type==='choose_target'&&effectSelectedHandIds(x.command,x.previousDecision).includes(r.cardInstanceId)&&['original','basic.luck','basic.surveil','basic.preparation'].includes(r.mode))))||
-      (!entry && !conversion && (akiha?akihaManaSource(s,d.controllerId)?.instanceId:amakusa?quoteAmakusaMana(s,d.controllerId)?.sourceId:bitenManaSource(s,d.controllerId)?.instanceId) !== d.context.sourceCardId)) return false;
+      (meal&&(!x.mealFoodChoices||!mealFoodPlay(s,d.context.sourceCardId)))||
+      (x.mealFoodChoices!==undefined&&(!Array.isArray(x.mealFoodChoices)||x.mealFoodChoices.length>16||!x.mealFoodChoices.every(r=>!!r&&Object.keys(r).length===2&&typeof r.cardInstanceId==="string"&&mealFoodPlay(s,r.cardInstanceId)&&isMealFood(r.food))))||
+      (!entry && !conversion && !meal && (akiha?akihaManaSource(s,d.controllerId)?.instanceId:amakusa?quoteAmakusaMana(s,d.controllerId)?.sourceId:bitenManaSource(s,d.controllerId)?.instanceId) !== d.context.sourceCardId)) return false;
   const copy = cloneGameStateSharingPack(s);
   copyOpponentCloseToOneServerAuthority(s, copy);
   copyBattlefieldAttackOfferServerAuthority(s, copy);
@@ -33479,7 +33559,7 @@ function validBitenPaymentDecision(s: GameState, d: PendingDecision): boolean {
     return false;
   } catch(error) {
     if (!(error instanceof BitenPaymentPrompt) && !(error instanceof AmakusaManaPrompt) && !(error instanceof AkihaManaPrompt) &&
-        !(error instanceof AmakusaEntryPrompt) && !(error instanceof EffectPlayConversionPrompt) || !completeShareTransaction(txn)) return false;
+        !(error instanceof AmakusaEntryPrompt) && !(error instanceof EffectPlayConversionPrompt) && !(error instanceof EffectMealFoodPrompt) || !completeShareTransaction(txn)) return false;
     return exactRestoreValue(d,makeBitenPaymentDecision(s,txn.actor,x,error));
   }
 }
@@ -33506,7 +33586,10 @@ export function dispatchAbilityCommand(s: GameState, playerId: string, command: 
       paymentBaseDecision(copy,share);
       const entryChoice=pending.target.id===AMAKUSA_ENTRY_TARGET;
       commandActor=share.amakusaEntryActorId ?? playerId;
-      if(pending.target.id===EFFECT_PLAY_CONVERSION_TARGET){
+      if(pending.target.id===EFFECT_MEAL_PAYMENT){
+        if(picked===EFFECT_PLAY_CANCEL)nextCommand=undefined;
+        else {if(!share.mealFoodChoices||share.mealFoodChoices.length>=16||!isMealFood(picked))reject("illegal_choice","Invalid meal payment");continuation={...share,mealFoodChoices:[...share.mealFoodChoices,{cardInstanceId:str(pending.target.cardInstanceId),food:picked}]};nextCommand=share.command;}
+      }else if(pending.target.id===EFFECT_PLAY_CONVERSION_TARGET){
         if(picked===EFFECT_PLAY_CANCEL)nextCommand=undefined;
         else {
           if(!share.effectPlayChoices||share.effectPlayChoices.length>=16||picked!==EFFECT_PLAY_ORIGINAL&&picked!==pending.target.conversionTarget)reject('illegal_choice','Invalid conversion selection');
@@ -33523,8 +33606,8 @@ export function dispatchAbilityCommand(s: GameState, playerId: string, command: 
         nextCommand = share.command;
       }
     } else if (shareCommand(command) && (hasSelectedConversionChoice(copy,playerId,command)||bitenManaSource(copy,playerId)||availableManaPaymentCredit(copy,playerId)>0 ||
-        copy.players.some(p=>p.status==='active' && p.masterCardId==='master.amakusa'))) {
-      continuation = {command:structuredClone(command), ...(pending ? {previousDecision:structuredClone(pending)} : {}), receipts:[],...(hasSelectedConversionChoice(copy,playerId,command)?{effectPlayChoices:[]}:{})};
+        copy.players.some(p=>p.status==='active' && p.masterCardId==='master.amakusa')||copy.players.some(p=>p.id===playerId&&p.status==='active'&&p.masterCardId===MEAL_MASTER))) {
+      continuation = {command:structuredClone(command), ...(pending ? {previousDecision:structuredClone(pending)} : {}), receipts:[],...(hasSelectedConversionChoice(copy,playerId,command)?{effectPlayChoices:[]}:{}),...(copy.players.some(p=>p.id===playerId&&p.status==="active"&&p.masterCardId===MEAL_MASTER)?{mealFoodChoices:[]}:{})};
     }
     if (continuation) {
       txn = shareTransaction(commandActor,continuation);
@@ -33616,7 +33699,7 @@ export function dispatchAbilityCommand(s: GameState, playerId: string, command: 
       events: runtime(s).events.slice(before).filter(e => e.type!==KIREI_INTEL_RECEIPT && (!e.visibility || e.visibility === playerId)).map(({ visibility: _, ...e }) => e),
       calculations: runtime(s).calculations.slice(beforeCalculations).filter(c => c.controllerId === playerId).flatMap(c => c.lines) };
   } catch (error) {
-    if ((error instanceof BitenPaymentPrompt||error instanceof AmakusaManaPrompt||error instanceof AkihaManaPrompt||error instanceof AmakusaEntryPrompt||error instanceof EffectPlayConversionPrompt) && continuation && txn && completeShareTransaction(txn)) {
+    if ((error instanceof BitenPaymentPrompt||error instanceof AmakusaManaPrompt||error instanceof AkihaManaPrompt||error instanceof AmakusaEntryPrompt||error instanceof EffectPlayConversionPrompt||error instanceof EffectMealFoodPrompt) && continuation && txn && completeShareTransaction(txn)) {
       // The transaction copy may already include effect costs and reveals. Commit none of it while asking.
       const authoritative = runtime(s);
       authoritative.revision++;
