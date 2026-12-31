@@ -1,4 +1,4 @@
-import {COLD_SOURCE,COLD_EFFECT,COLD_REVEAL_EFFECT,isColdStorageAbility} from './shishigou-cold-storage';
+import {ASC_SOURCE,ASC_MARKER_EFFECT,isShishigouAscensionMarker,isShishigouReferenceAbility,COLD_SOURCE,COLD_EFFECT,COLD_REVEAL_EFFECT,isColdStorageAbility} from './shishigou-cold-storage';
 import { KIREI_EXECUTOR_CONDITION, KIREI_SUPERVISOR_CONDITION, KIREI_RECON_EFFECT, KIREI_SUPERVISOR, KIREI_ASCENSION, KIREI_BASIC_MARKER, KIREI_ASCENSION_SUPERVISOR, KIREI_ASCENSION_EXECUTOR, KIREI_ASCENSION_DEFEAT_EFFECT, KIREI_INTEL, KIREI_IDENTITY, KIREI_IDENTITY_ABILITY, isKireiIdentityAbility, isKireiIntelAbility, isKireiExecutorImmunity, isKireiSupervisorDefeat, isKireiBasicPower, isKireiRoleAction, isKireiRoleCondition } from './kirei-role';
 import {
   ASHWATTHAMA_ANGER_EFFECT,
@@ -1100,7 +1100,7 @@ OPPONENT_CARD_ZONE_PROTECTION,
   ARJUNA_BLESSED_HERO_EFFECT, ARJUNA_PROPHECY_EFFECT, ARJUNA_JUDGMENT_EFFECT,
   ASHWATTHAMA_CURSE_EFFECT, ASHWATTHAMA_ANGER_EFFECT, ASHWATTHAMA_TIME_EFFECT, ASHWATTHAMA_DUST_EFFECT,
   'controller_at_battlefield', 'controller_engaged_in_battle', 'engaged_opponent_has_higher_victory_points', ARM_BATTLE_CO_VICTORY, EVENT_CHALLENGE, CONTROLLER_CHALLENGED_EVENT_HERE, CAPTURE_NEXT_ACTION_SKILL, 'increase_this_card_mana_cost', SABER_ARM_WIN, SABER_DECLARE_WIN, ROBIN_BOW_EFFECT, ARTHUR_GROWTH, NERO_ORDER, ENKIDU_CHAINS_EFFECT, BOUDICA_OATH_ARM,  MORDRED_HELM_EFFECT, MORDRED_REFUND_EFFECT, SHUTEN_DECK_EFFECT, SHUTEN_DELIRIUM, SHUTEN_PLACE, SHUTEN_RETURN, SHUTEN_PAYOUT, 'settle_cu_participant_vp', 'schedule_deployment_on_battle_win', 'replace_location_event_from_deck',
-  KIREI_EXECUTOR_CONDITION, KIREI_SUPERVISOR_CONDITION, KIREI_RECON_EFFECT, KIREI_BASIC_MARKER, KIREI_ASCENSION_SUPERVISOR, KIREI_ASCENSION_EXECUTOR, KIREI_ASCENSION_DEFEAT_EFFECT, COLD_EFFECT, COLD_REVEAL_EFFECT,
+  KIREI_EXECUTOR_CONDITION, KIREI_SUPERVISOR_CONDITION, KIREI_RECON_EFFECT, KIREI_BASIC_MARKER, KIREI_ASCENSION_SUPERVISOR, KIREI_ASCENSION_EXECUTOR, KIREI_ASCENSION_DEFEAT_EFFECT, COLD_EFFECT, COLD_REVEAL_EFFECT, ASC_MARKER_EFFECT, 'shishigou_spell_reference',
   'controller_servant_revealed', 'choice_is', 'hide_servant_true_name', 'close_source_card',
   'controller_at_battlefield_with_exactly_one_opponent',
   'reverse_situation_and_event_power_modifiers', 'prevent_positive_environment_attack_power', CURSE_GUARD_MARKER,
@@ -2576,6 +2576,8 @@ export function loadAuthoringJson(input: unknown): AuthoringPack {
           !isKireiSupervisorDefeat(nodes(raw.abilities).find(a=>a.id===abilityId))))issue(path,'Supervisor true-name defeat requires the exact native ascension declaration',abilityId);
       if(n.type===KIREI_BASIC_MARKER && (cardId!==KIREI_ASCENSION||path!=='effects[0]'||raw.initialPlacement!=='outside_game'||
           !isKireiBasicPower(nodes(raw.abilities).find(a=>a.id===abilityId)))) issue(path,'Executor basic power requires the exact native ascension declaration',abilityId);
+      if(n.type==='shishigou_spell_reference'&&(!['master.shishigou.skill.s2','master.shishigou.skill.s3'].includes(cardId)||path!=='effects[0]'||node(raw.owner).id!=='master.shishigou'||raw.cardType!=='master_skill'||!isShishigouReferenceAbility(nodes(raw.abilities).find(a=>a.id===abilityId),cardId)))issue(path,'Necromancy reference requires its native card',abilityId);
+      if(n.type===ASC_MARKER_EFFECT&&(cardId!==ASC_SOURCE||path!=='effects[0]'||node(raw.owner).id!=='master.shishigou'||raw.initialPlacement!=='outside_game'||!isShishigouAscensionMarker(nodes(raw.abilities).find(a=>a.id===abilityId),cardId)))issue(path,'Necromancy requires its exact native ascension marker',abilityId);
       if((n.type===COLD_EFFECT||n.type===COLD_REVEAL_EFFECT) && (cardId!==COLD_SOURCE||path!=='effects[0]'||node(raw.owner).id!=='master.shishigou'||raw.cardType!=='master_skill'||!isColdStorageAbility(nodes(raw.abilities).find(a=>a.id===abilityId),cardId)))issue(path,'Cold storage requires its exact native clause',abilityId);
       if(n.type===KIREI_RECON_EFFECT && (cardId!==KIREI_SUPERVISOR||abilityId!=='kirei.supervisor-recon'||path!=='effects[0]'||Object.keys(n).length!==1)) issue(path,'Supervisor recon requires its exact native effect',abilityId);
       if ((n.type===KIREI_EXECUTOR_CONDITION||n.type===KIREI_SUPERVISOR_CONDITION) && (path!=='conditions[0]'||!isKireiRoleCondition(n,cardId,abilityId)||!isKireiRoleAction(nodes(raw.abilities).find(a=>a.id===abilityId),cardId))) issue(path,'Kirei role requires exact native role-card declaration',abilityId);

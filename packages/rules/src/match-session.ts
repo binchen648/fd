@@ -1,4 +1,4 @@
-import {COLD_RECEIPT,COLD_PUBLIC,isColdStorageLifecycle} from './ability/shishigou-cold-storage';
+import {ASC_FINISH,COLD_RECEIPT,COLD_PUBLIC,isColdStorageLifecycle} from './ability/shishigou-cold-storage';
 import {KIREI_INTEL_RECEIPT,validKireiIntel} from './ability/kirei-role';
 import {validArtoiraRevisedOpening} from './ability/artoira-revised';
 import {validMuramasaPairHistory} from './ability/artoira-muramasa-pair';
@@ -6521,7 +6521,7 @@ export class MatchSession {
   }
 
   private withoutPrivateVisualReceipts(events: SafeEvent[]): SafeEvent[] {
-    return events.filter(e => e.type !== KIREI_INTEL_RECEIPT && e.type !== COLD_RECEIPT && e.type !== PUBLIC_BOARD_CHANGE && e.type !== EVENT_POOL_LOSS_PLAY_RECEIPT && e.type !== ROCHE_ASCENSION_COMMITTED && e.type !== DISPUTE_OPEN && e.type !== DISPUTE_DONE && e.type !== DISPUTE_PARENT_MOVE && !(e.type==='ability_cost_paid'&&e.triggerEventId?.startsWith('participant-dispute-')) && e.type !== PARTICIPANT_DEFEAT_AUTHORIZED && e.type !== PARTICIPANT_DEFEAT_ASSIGNED && e.type !== PARTICIPANT_DEFEAT_EPOCH_CLOSED && e.type !== DRAW_BONUS_FACT && e.type !== DRAW_CALLBACK_FACT && e.type !== HAORI_DRAW_STARTED && e.type !== 'visual_deck_draw_committed' &&
+    return events.filter(e => e.type !== KIREI_INTEL_RECEIPT && e.type !== COLD_RECEIPT && e.type !== ASC_FINISH && e.type !== PUBLIC_BOARD_CHANGE && e.type !== EVENT_POOL_LOSS_PLAY_RECEIPT && e.type !== ROCHE_ASCENSION_COMMITTED && e.type !== DISPUTE_OPEN && e.type !== DISPUTE_DONE && e.type !== DISPUTE_PARENT_MOVE && !(e.type==='ability_cost_paid'&&e.triggerEventId?.startsWith('participant-dispute-')) && e.type !== PARTICIPANT_DEFEAT_AUTHORIZED && e.type !== PARTICIPANT_DEFEAT_ASSIGNED && e.type !== PARTICIPANT_DEFEAT_EPOCH_CLOSED && e.type !== DRAW_BONUS_FACT && e.type !== DRAW_CALLBACK_FACT && e.type !== HAORI_DRAW_STARTED && e.type !== 'visual_deck_draw_committed' &&
       e.type !== 'visual_side_deck_draw_committed' && e.type !== 'visual_discard_return_committed' &&
       e.type !== 'visual_card_transition_committed' && e.type !== 'master_ascension_used' &&
       e.type !== 'opponent_skill_turned_face_down' && e.type !== 'opponent_category_banned' &&
@@ -7061,7 +7061,7 @@ export class MatchSession {
             ? event : this.historicalEventBack(event));
       } else {
         payload.events = payload.events.filter((event: Record<string, unknown>) =>
-          event.type!==KIREI_INTEL_RECEIPT && event.type!==COLD_RECEIPT && event.type!=='ruler_seal_transferred' && event.type!=='bound_opponent_round_rule_applied' &&
+          event.type!==KIREI_INTEL_RECEIPT && event.type!==COLD_RECEIPT && event.type!==ASC_FINISH && event.type!=='ruler_seal_transferred' && event.type!=='bound_opponent_round_rule_applied' &&
           (typeof event.visibility !== 'string' || event.visibility === viewerId));
       }
     }

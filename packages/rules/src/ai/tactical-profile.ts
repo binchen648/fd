@@ -1,3 +1,4 @@
+import {COLD_MASTER,COLD_SOURCE,COLD_REVEAL,COLD_STORE,isColdStorageAbility} from '../ability/shishigou-cold-storage';
 import {ARJUNA,ARJUNA_S1,ARJUNA_S2,ARJUNA_S3,ARJUNA_BLESSED_HERO_ABILITY,ARJUNA_BLESSED_HERO_EFFECT,ARJUNA_BLESSED_HERO_TARGET,ARJUNA_PROPHECY_ABILITY,ARJUNA_PROPHECY_EFFECT,ARJUNA_JUDGMENT_ABILITY,ARJUNA_JUDGMENT_EFFECT} from '../ability/arjuna-abilities';
 import {isParvatiDrawAbility} from '../ability/parvati-draw';
 import {isParvatiTrishulaPlay} from '../ability/parvati-trishula';
@@ -122,6 +123,10 @@ export function buildTacticalProfile(character:ExecutableCharacterDefinition,
           continue;
         }
 
+        if(character.id===COLD_MASTER&&key===COLD_SOURCE&&(card as ExecutableCardDefinition).ownerId===COLD_MASTER&&isColdStorageAbility(ability,key)){
+          if(id===COLD_REVEAL){mark('mobility',id);mark('terrain',id);mark('extraAttack',id);mark('power',id);}
+          else if(id===COLD_STORE)mark('control',id);
+        }
         if (key===ARTOIRA_REVISED_SOURCE && isArtoiraRevisedPassive(ability)) mark('power',id);
         for (const m of ability.ruleModifiers) {
           const scope=m.scope as RuleNode|undefined;

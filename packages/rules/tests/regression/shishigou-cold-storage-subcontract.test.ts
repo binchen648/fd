@@ -14,8 +14,8 @@ function archive() {return {schemaVersion:'fd-card-authoring-v1',archiveType:'ma
   },{
     id:COLD_REVEAL,kind:'phase_action',printedClause:'Reveal a previously cold-stored card then use one matching necromancy',activation:{phase:'action',opens:'controller_action_window',requiresSourceState:'active'},conditions:[],targets:[],effects:[{type:COLD_REVEAL_EFFECT}],cost:[],ruleModifiers:[],creates:[],lifecycle:{},responseWindow:{},limit:{},visibility:{},execution:{mode:'automatic',allowedOperations:[]}
   }]}]};}
-function setup(actualPlay=false,storedDefinition='card.cardb4') {
- const m=createMatchSession({...auth,seed:actualPlay?20261201:17,humanPlayerIds:humans,startingMasterIds:referenceSevenMasters,startingServantIds:actualPlay?["servant.muramasa","servant.xiangyu","servant.hokusai","servant.artoriac","servant.drake","servant.achilles","servant.tomoe"]:referenceSevenServants,preserveRosterOrder:true,randomizeInitialSeats:false,offlineReplaySnapshots:'none'});
+function setup(actualPlay=false,storedDefinition='card.cardb4',specialDeck=false) {
+ const m=createMatchSession({...auth,seed:actualPlay?20261201:17,humanPlayerIds:humans,startingMasterIds:referenceSevenMasters,startingServantIds:actualPlay||specialDeck?["servant.muramasa","servant.xiangyu","servant.hokusai","servant.artoriac","servant.drake","servant.achilles","servant.tomoe"]:referenceSevenServants,preserveRosterOrder:true,randomizeInitialSeats:false,offlineReplaySnapshots:'none'});
  finishOpening(m);
  const s=m.state,canonical=s.abilityRuntime!.pack,loaded=rules.loadAuthoringJson(archive());expect(loaded.report).toEqual([]);
  // Trusted test-only source, never added to the formal roster. The bounded
@@ -117,7 +117,7 @@ it('ordinary dark-play batch produces two independent blind slots; slot two move
  expect(validColdStorageForRestore(s)).toBe(true);
  for(const viewer of ['p1','p2','spectator:cold'])expect(m.getPlayerView(viewer).cards.some(c=>c.instanceId===bound[1])).toBe(false);
 });
-it('trusted magic subcontract reveals the actual stored card once and doubles only owned terrain, without exposing a partial player action',()=>{
+it('trusted magic subcontract reveals the actual stored card once and doubles only owned terrain, with real reveal action enabled',()=>{
  const m=setup(false,'card.carda3'),s=m.state;
  const action=m.getPlayerView('p1').legalActions.find(a=>a.type==='activate_ability'&&a.abilityId===COLD_STORE)!;
  expect(m.dispatchPlayerAction('p1',action).ok).toBe(true);
@@ -128,7 +128,7 @@ it('trusted magic subcontract reveals the actual stored card once and doubles on
  advanceAbilityPhase(s,'action',2);s.round.roundNumber=2;s.round.prioritySeat=1;s.players[0]!.locationId='miyama_town';
  assignDeploymentTerrain(s,'p1','miyama_town',[0,1]);
  const base=ownedTerrainBase(s,'p1','miyama_town');expect(base).toBeGreaterThan(0);
- expect(m.getPlayerView('p1').legalActions.some(a=>a.type==='activate_ability'&&a.abilityId===COLD_REVEAL)).toBe(false);
+ expect(m.getPlayerView('p1').legalActions.some(a=>a.type==='activate_ability'&&a.abilityId===COLD_REVEAL)).toBe(true);
  const ctx={controllerId:'p1',sourceCardId:sourceId,abilityId:COLD_REVEAL,variables:{},selections:{coldStorageRevealSlot:['shishigou-cold-slot:1']}};
  const before=structuredClone(s);
  expect(()=>resolveEffect(s,{...ctx,selections:{coldStorageRevealSlot:[secret]}},{type:COLD_REVEAL_EFFECT})).toThrow();
@@ -202,26 +202,25 @@ it('trusted strength reveal opens a canonical real battlefield movement and gran
  const pre=structuredClone(s),bad=m.dispatchPlayerAction('p1',{type:'choose_target',decisionId:d.id,selectedIds:['magic_workshop']});expect(bad.ok).toBe(false);expect(s).toEqual(pre);
  const valid=m.dispatchPlayerAction('p1',{type:'choose_target',decisionId:d.id,selectedIds:['shinto']});expect(valid.ok,JSON.stringify(valid.rejection)).toBe(true);
  expect(s.players[0]!.locationId).toBe('shinto');expect(ownedTerrainBase(s,'p1','shinto')).toBe(0);
- expect(terrainBonusAt(s,'shinto','p1',0)).toBe(2);
+ expect(terrainBonusAt(s,'shinto','p1',-1)).toBe(2);
  expect(s.abilityRuntime!.events).toContainEqual(expect.objectContaining({type:'ability_player_moved',playerId:'p1',sourceCardId:sourceId,abilityId:COLD_REVEAL,details:{fromLocationId:'miyama_town',locationId:'shinto'}}));
  expect(s.abilityRuntime!.cardState[secret]!.shishigouColdStorage).toMatchObject({status:'consumed',spell:'strength'});
  expect(validColdStorageForRestore(s)).toBe(true);
  const noMove=structuredClone(s);noMove.abilityRuntime!.events=noMove.abilityRuntime!.events.filter(e=>e.type!=='ability_player_moved'||e.abilityId!==COLD_REVEAL);expect(validColdStorageForRestore(noMove)).toBe(false);
  const noTerrain=structuredClone(s);(noTerrain.modeState as {terrainBonuses?:unknown[]}).terrainBonuses=[];expect(validColdStorageForRestore(noTerrain)).toBe(false);
- const after=restoreMatchSession(JSON.parse(JSON.stringify(m.serializeSession())),auth);expect(terrainBonusAt(after.state,'shinto','p1',0)).toBe(2);
+ const after=restoreMatchSession(JSON.parse(JSON.stringify(m.serializeSession())),auth);expect(terrainBonusAt(after.state,'shinto','p1',-1)).toBe(2);
 });
 
 function agilityFixture(mode:'paid'|'empty'|'unaffordable'|'forbidden') {
- const m=setup(false,'card.cardq1'),s=m.state;
+ const m=setup(false,'card.cardq1',true),s=m.state;
  const action=m.getPlayerView('p1').legalActions.find(a=>a.type==='activate_ability'&&a.abilityId===COLD_STORE)!;
  expect(m.dispatchPlayerAction('p1',action).ok).toBe(true);
  const d=s.abilityRuntime!.pendingDecision!;
  expect(m.dispatchPlayerAction('p1',{type:'choose_target',decisionId:d.id,selectedIds:[d.candidates[0]!]}).ok).toBe(true);
  advanceAbilityPhase(s,'action',2);s.round.roundNumber=2;s.round.prioritySeat=1;s.players[0]!.locationId='miyama_town';s.players[0]!.mana=mode==='unaffordable'?0:12;
  if(mode==='empty')for(const c of s.cards)if(c.ownerPlayerId==='p1'&&c.controllerPlayerId==='p1'&&c.zone==='deck')c.zone='discard';
- const def=mode==='forbidden'?'basic.luck':'card.cardb4';
- const top=mode==='empty'?undefined:s.cards.find(c=>c.ownerPlayerId==='p1'&&c.controllerPlayerId==='p1'&&c.definitionId===def&&c.zone==='deck');
- if(mode!=='empty'){expect(top).toBeDefined();s.cards=[top!,...s.cards.filter(c=>c!==top)];}
+ const top=mode==='empty'?undefined:s.cards.find(c=>c.ownerPlayerId==='p1'&&c.controllerPlayerId==='p1'&&['deck','hand'].includes(c.zone)&&s.abilityRuntime!.pack.cards[c.definitionId]?.cardType==='basic_attack'&&(mode==='forbidden'?c.definitionId==='basic.luck':rules.cardManaCost(s,c.instanceId)>0));
+ if(mode!=='empty'){expect(top).toBeDefined();top!.zone='deck';top!.visibility={scope:'owner_only',ownerPlayerId:'p1'};s.cards=[top!,...s.cards.filter(c=>c!==top)];}
  if(mode==='forbidden'){
    s.locationConfig.enabledLocationIds.push('moon_holy_grail');s.players[0]!.locationId='moon_holy_grail';
    s.eventPlacements=[{locationId:'moon_holy_grail',eventCardId:'event.moon_holy_grail.intimidation',ruleInstanceId:'fixture-cold-agility-forbid',visibility:{scope:'public'},victoryPoints:1}];

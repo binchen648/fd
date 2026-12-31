@@ -5,6 +5,7 @@ export const fdRealAssetManifest = {
     "master.roche": "/assets/fd/real/chm-used/masters/master-roche/00.png",
     "master.kirei": "/assets/fd/real/chm-used/masters/master-kirei/00.png",
     "master.jinako": "/assets/fd/real/chm-used/masters/master-jinako/00.png",
+    "master.shishigou": "/assets/fd/real/chm-used/masters/master-shishigou/00.png",
     "master.artoira": "/assets/fd/real/chm-used/masters/master-artoira/00.png",
     "master.tokiomi": "/assets/fd/real/chm-used/masters/master-tokiomi/00.png",
     "master.ryuunosuke": "/assets/fd/real/chm-used/masters/master-ryuunosuke/00.png",
@@ -299,6 +300,12 @@ export const fdRealAssetManifest = {
     "master.kirei.command-spell": "/assets/fd/real/chm-used/masters/master-kirei/03.png",
     "master.kirei.skill.ascension": "/assets/fd/real/chm-used/masters/master-kirei/04.png",
     "master.jinako.overview": "/assets/fd/real/chm-used/masters/master-jinako/00.png",
+    "master.shishigou.overview": "/assets/fd/real/chm-used/masters/master-shishigou/00.png",
+    "master.shishigou.skill.s1": "/assets/fd/real/chm-used/masters/master-shishigou/00.png",
+    "master.shishigou.skill.s2": "/assets/fd/real/chm-used/masters/master-shishigou/01.png",
+    "master.shishigou.skill.s3": "/assets/fd/real/chm-used/masters/master-shishigou/02.png",
+    "master.shishigou.command-spell": "/assets/fd/real/chm-used/masters/master-shishigou/03.png",
+    "master.shishigou.skill.ascension": "/assets/fd/real/chm-used/masters/master-shishigou/04.png",
     "master.artoira.overview": "/assets/fd/real/chm-used/masters/master-artoira/00.png",
     "master.artoira.skill.s1": "/assets/fd/real/chm-used/masters/master-artoira/00.png",
     "master.artoira.command-spell": "/assets/fd/real/chm-used/masters/master-artoira/01.png",
@@ -441,6 +448,11 @@ export const fdRealAssetManifest = {
     "event.waxing_moon_ritual.keian_ceremony": "/assets/fd/real/chm-used/events/waxing-moon-ritual/keian-ceremony.png"
   },
   "sources": {
+    "master.shishigou": {
+      "htmPath": "chm-extract/狮子劫界离.htm",
+      "copied": ["/assets/fd/real/chm-used/masters/master-shishigou/00.png","/assets/fd/real/chm-used/masters/master-shishigou/01.png","/assets/fd/real/chm-used/masters/master-shishigou/02.png","/assets/fd/real/chm-used/masters/master-shishigou/03.png","/assets/fd/real/chm-used/masters/master-shishigou/04.png"],
+      "missing": []
+    },
     "master.artoira": {
       "htmPath": "owner-supplied-20261230-revised-collages",
       "copied": ["/assets/fd/real/chm-used/masters/master-artoira/00.png", "/assets/fd/real/chm-used/masters/master-artoira/01.png", "/assets/fd/real/chm-used/masters/master-artoira/02.png"],

@@ -1,8 +1,9 @@
 import type { GameState } from '../schema/game';
 import type { CardInstance } from '../schema/card';
 import { isActiveAbilitySource } from '../core/card-source-state';
+import {historicalGrantedMasterSource,liveGrantedMasterSource} from './native-master-granted-source';
 import { appendProcessedKey, doEventsOfType, doEventsOfTypesInOrder, doHasProcessedEvent, processedKeysWithPrefix } from '../do-incremental-capture';
-import type { RuleNode, SafeEvent, ShishigouColdStorageLifecycle } from './types';
+import type { AuthoringAbility, RuleNode, SafeEvent, ShishigouColdStorageLifecycle } from './types';
 import { sameColorTokenAttribute } from './color-token';
 import { isAcceptedConditionalRevealedAttributeMarkerAbility } from './revealed-card-mechanics';
 
@@ -111,7 +112,7 @@ export function validColdStorageForRestore(s:GameState):boolean {
   const r=s.abilityRuntime;if(!r)return true;
   const events=rows(s),keys=processedKeysWithPrefix(r.processedEvents,PROOF);
   if(events.length!==keys.length||new Set(keys).size!==keys.length||new Set(events.map(key)).size!==events.length||new Set(events.map(e=>e.cardInstanceId)).size!==events.length)return false;
-  if(!validColdRevealHistory(s))return false;
+  if(!validColdRevealHistory(s)||!validAscensionHistory(s))return false;
   const physicalRows=Object.entries(r.cardState).filter(([,cs])=>cs.shishigouColdStorage!==undefined);
   if(physicalRows.length!==events.length||physicalRows.some(([id,cs])=>!isColdStorageLifecycle(cs.shishigouColdStorage)||!events.some(e=>e.cardInstanceId===id)))return false;
   const publicEvents=doEventsOfType(r.events,COLD_PUBLIC).filter(e=>e.type===COLD_PUBLIC);
@@ -178,15 +179,16 @@ export function coldRevealSpells(s:GameState,sourceId:string,actor:string,id:str
   const e=doEventsOfType(s.abilityRuntime!.events,COLD_REVEALED).find(e=>e.type===COLD_REVEALED&&e.cardInstanceId===id);
   return e?spellOptions(e):undefined;
 }
-export function commitColdCast(s:GameState,sourceId:string,actor:string,id:string,spell:'magic'|'none'|'strength'|'agility',movement?:{from:string;to:string},agilityProof?:ColdAgilityProof):boolean {
+export function commitColdCast(s:GameState,sourceId:string,actor:string,id:string,spell:ColdSpell,movement?:{from:string;to:string},agilityProof?:ColdAgilityProof,specialTarget?:string):boolean {
   const r=s.abilityRuntime,c=currentColdReveal(s,sourceId,actor,id),l=r?.cardState[id]?.shishigouColdStorage;
   const options=coldRevealSpells(s,sourceId,actor,id);
   if(!r||!c||!l||!options||!(spell==='none'?options.length===0:options.includes(spell)))return false;
-  if(spell==='strength'?(!movement||movement.from===movement.to||s.players.find(p=>p.id===actor)?.locationId!==movement.to):movement!==undefined)return false;
+  if(movement&&(spell!=='strength'||movement.from===movement.to||s.players.find(p=>p.id===actor)?.locationId!==movement.to))return false;
+  if(specialTarget&&(spell!=='special'||!s.cards.some(c=>c.instanceId===specialTarget&&c.controllerPlayerId===actor&&c.zone==='attack_area'&&isActiveAbilitySource(s,c.instanceId))))return false;
   if(spell==='agility'?(!agilityProof||!isColdAgilityProof(agilityProof)||!currentAgilityProof(s,actor,agilityProof)):agilityProof!==undefined)return false;
   l.status='consumed';l.spell=spell;
   if(agilityProof)l.agilityProof=agilityProof;
-  const e:SafeEvent={type:COLD_CAST,playerId:actor,sourceCardId:sourceId,abilityId:COLD_REVEAL,cardInstanceId:id,roundNumber:s.round.roundNumber,details:{spell,...(movement?{from:movement.from,target:movement.to}:{}),...(agilityProof?{outcome:agilityProof.kind==='played'?'played':'skipped',...(agilityProof.kind==='played'?{target:agilityProof.topInstanceId}:{})}:{})}};
+  const e:SafeEvent={type:COLD_CAST,playerId:actor,sourceCardId:sourceId,abilityId:COLD_REVEAL,cardInstanceId:id,roundNumber:s.round.roundNumber,details:{spell,...(movement?{from:movement.from,target:movement.to}:spell==='strength'?{outcome:'skipped'}:{}),...(specialTarget?{target:specialTarget}:spell==='special'?{outcome:'skipped'}:{}),...(agilityProof?{outcome:agilityProof.kind==='played'?'played':'skipped',...(agilityProof.kind==='played'?{target:agilityProof.topInstanceId}:{})}:{})}};
   r.events.push(e);appendProcessedKey(r.processedEvents,castKey(e,agilityProof));return true;
 }
 function isColdAgilityProof(value:unknown):value is ColdAgilityProof {
@@ -226,7 +228,8 @@ function validColdAgilityCast(s:GameState,e:SafeEvent):boolean {
 function validColdCastDetails(value:unknown):value is Record<string,string> {
   if(!value||typeof value!=='object')return false;
   const row=value as Record<string,unknown>;
-  if(row.spell==='strength')return exact(row,['spell','from','target'])&&typeof row.from==='string'&&typeof row.target==='string'&&!!row.from&&!!row.target&&row.from!==row.target;
+  if(row.spell==='strength')return row.outcome==='skipped'&&exact(row,['spell','outcome'])||exact(row,['spell','from','target'])&&typeof row.from==='string'&&typeof row.target==='string'&&!!row.from&&!!row.target&&row.from!==row.target;
+  if(row.spell==='special')return row.outcome==='skipped'&&exact(row,['spell','outcome'])||exact(row,['spell','target'])&&typeof row.target==='string'&&!!row.target;
   if(row.spell==='agility')return row.outcome==='skipped'&&exact(row,['spell','outcome'])||row.outcome==='played'&&exact(row,['spell','outcome','target'])&&typeof row.target==='string'&&!!row.target;
   return exact(row,['spell'])&&(row.spell==='magic'||row.spell==='none');
 }
@@ -274,7 +277,8 @@ function validColdRevealHistory(s:GameState):boolean {
     if(e.type===COLD_CAST){
       if(pendingReveals.get(actorSource)!==e.cardInstanceId)return false;
       const movement=moves.get(e.cardInstanceId);
-      if(e.details?.spell==='strength'?(!movement||movement.details?.fromLocationId!==e.details.from||movement.details?.locationId!==e.details.target||!s.map.locations.some(l=>l.id===e.details?.target)):movement!==undefined)return false;
+      if(e.details?.spell==='strength'&&e.details.outcome!=='skipped'?(!movement||movement.details?.fromLocationId!==e.details.from||movement.details?.locationId!==e.details.target||!s.map.locations.some(l=>l.id===e.details?.target)):movement!==undefined)return false;
+      if(e.details?.spell==='special'&&e.details.outcome!=='skipped'&&!s.cards.some(c=>c.instanceId===e.details?.target))return false;
       pendingReveals.delete(actorSource);moves.delete(e.cardInstanceId);
     }
     progression.set(e.cardInstanceId,expected+1);
@@ -287,7 +291,7 @@ function validColdRevealHistory(s:GameState):boolean {
   if(!allWrites.every(e=>exact(e,['playerId','multiplier','sourceCardId','abilityId','duration','expiresAtRound'])&&e.multiplier===2&&e.duration==='this_round'&&Number.isSafeInteger(e.expiresAtRound)&&casts.some(c=>c.details?.spell==='magic'&&c.playerId===e.playerId&&c.sourceCardId===e.sourceCardId&&Number(c.roundNumber)+1===e.expiresAtRound)))return false;
   const baseRaw=(s as {modeState?:{terrainBonuses?:unknown}}).modeState?.terrainBonuses;
   const strengthWrites=(Array.isArray(baseRaw)?baseRaw:[]).filter(e=>!!e&&typeof e==='object'&&e.abilityId===COLD_REVEAL);
-  const strength=casts.filter(e=>e.details?.spell==='strength');
+  const strength=casts.filter(e=>e.details?.spell==='strength'&&e.details.outcome!=='skipped');
   if(!strengthWrites.every(e=>exact(e,['playerId','bonus','layer','locationId','sourceCardId','abilityId','duration','expiresAtRound'])&&e.bonus===2&&e.layer==='base'&&e.duration==='this_round'&&Number.isSafeInteger(e.expiresAtRound)&&strength.some(c=>c.playerId===e.playerId&&c.sourceCardId===e.sourceCardId&&c.details?.target===e.locationId&&Number(c.roundNumber)+1===e.expiresAtRound)))return false;
   const expectedStrength=strength.filter(e=>e.roundNumber===s.round.roundNumber).map(e=>JSON.stringify([e.playerId,e.sourceCardId,e.details?.target])).sort();
   const currentStrength=strengthWrites.filter(e=>e.expiresAtRound===s.round.roundNumber+1).map(e=>JSON.stringify([e.playerId,e.sourceCardId,e.locationId])).sort();
@@ -300,4 +304,100 @@ function validColdRevealHistory(s:GameState):boolean {
     if(l.status!=='revealed')return true;
     const d=r.pendingDecision;return !!d&&d.context.abilityId===COLD_REVEAL&&d.controllerId===l.controllerId&&d.context.sourceCardId===l.sourceCardId&&l.revealedRound===s.round.roundNumber&&d.context.selections.coldStorageRevealedId?.[0]===id&&typeof d.target.id==='string'&&[COLD_ATTRIBUTE,COLD_DESTINATION,COLD_POWER_TARGET].includes(d.target.id);
   });
+}
+export function shishigouSpecialApplied(s:GameState,id:string):boolean {
+  return isActiveAbilitySource(s,id)&&doEventsOfTypesInOrder(s.abilityRuntime?.events??[],[COLD_CAST,ASC_FINISH]).some(e=>e.roundNumber===s.round.roundNumber&&e.details?.spell==='special'&&e.details?.target===id);
+}
+
+export const ASC_SOURCE=COLD_MASTER+'.skill.ascension';
+export const ASC_MARKER='shishigou.necromancy.ascension';
+export const ASC_MARKER_EFFECT='shishigou_ascension_marker';
+export const ASC_CAST='shishigou.necromancy.basic';
+export const ASC_EFFECT='shishigou_ascension_spell';
+const ASC_START='shishigou_ascension_spell_declared';
+export const ASC_FINISH='shishigou_ascension_spell_committed';
+const ASC_PUBLIC='shishigou_ascension_spell_result';
+export function isShishigouReferenceAbility(a:unknown,cardId:string):boolean {
+  if(!a||typeof a!=='object')return false;
+  const b=a as RuleNode,ids=cardId===COLD_MASTER+'.skill.s2'?['shishigou.reference.strength','shishigou.reference.agility']:cardId===COLD_MASTER+'.skill.s3'?['shishigou.reference.magic','shishigou.reference.special']:[];
+  return ids.includes(String(b.id))&&b.kind==='passive'&&exact(b.activation,['trigger'])&&b.activation.trigger==='while_active'&&Array.isArray(b.effects)&&b.effects.length===1&&exact(b.effects[0],['type'])&&b.effects[0].type==='shishigou_spell_reference'&&(b.execution as RuleNode)?.mode==='automatic'&&['targets','conditions','cost','creates','ruleModifiers','bindings'].every(k=>b[k]===undefined||Array.isArray(b[k])&&(b[k] as unknown[]).length===0);
+}
+export function isShishigouAscensionMarker(a:unknown,cardId:string):boolean {
+  if(!a||typeof a!=='object')return false;
+  const b=a as RuleNode;
+  return cardId===ASC_SOURCE&&b.id===ASC_MARKER&&b.kind==='passive'&&exact(b.activation,['trigger'])&&b.activation.trigger==='while_active'&&Array.isArray(b.effects)&&b.effects.length===1&&exact(b.effects[0],['type'])&&b.effects[0].type===ASC_MARKER_EFFECT&&(b.execution as RuleNode)?.mode==='automatic'&&
+    ['targets','conditions','cost','creates','ruleModifiers','bindings'].every(k=>b[k]===undefined||Array.isArray(b[k])&&(b[k] as unknown[]).length===0);
+}
+export function shishigouAscensionProvider(s:GameState,id:string):CardInstance|undefined {
+  const r=s.abilityRuntime,c=s.cards.find(c=>c.instanceId===id),p=s.players.find(p=>p.id===c?.controllerPlayerId&&p.masterCardId===COLD_MASTER&&p.status==='active');
+  if(!r||!c||!p||c.ownerPlayerId!==p.id||c.zone!=='attack_area'||r.cardState[id]?.temporaryAttack||r.pack.cards[c.definitionId]?.cardType!=='basic_attack'||!isActiveAbilitySource(s,id))return;
+  return liveGrantedMasterSource(s,p.id,ASC_SOURCE,b=>isShishigouAscensionMarker(b,ASC_SOURCE));
+}
+export function shishigouAscensionGrantedAbility():AuthoringAbility {
+  return {id:ASC_CAST,kind:'phase_action',printedClause:'行动阶段：花费3点魔力，根据此牌属性激活【死灵魔术】。',activation:{phase:'action',opens:'controller_action_window',requiresSourceState:'active'},conditions:[],targets:[],effects:[{type:ASC_EFFECT}],cost:[{type:'pay_mana',amount:3}],creates:[],ruleModifiers:[],lifecycle:{},limit:{},responseWindow:{},visibility:{},execution:{mode:'automatic',allowedOperations:[]}};
+}
+const ascStarts=(s:GameState)=>doEventsOfType(s.abilityRuntime?.events??[],ASC_START).filter(e=>e.type===ASC_START);
+const ascFinishes=(s:GameState)=>doEventsOfType(s.abilityRuntime?.events??[],ASC_FINISH).filter(e=>e.type===ASC_FINISH);
+function ascPayment(s:GameState,e:SafeEvent):boolean {
+  const key=e.details?.paymentKey;
+  const payments=doEventsOfType(s.abilityRuntime?.events??[],'ability_cost_paid').filter(p=>p.type==='ability_cost_paid'&&p.details?.paymentKey===key);
+  return typeof key==='string'&&key.startsWith('cost:'+e.roundNumber+':'+e.playerId+':'+e.sourceCardId+':'+ASC_CAST+':')&&payments.length===1&&payments.every(p=>p.playerId===e.playerId&&p.sourceCardId===e.sourceCardId&&p.abilityId===ASC_CAST&&p.resource==='mana'&&p.roundNumber===e.roundNumber&&Number.isSafeInteger(p.delta)&&p.delta!<=0&&Number.isSafeInteger(p.before)&&Number.isSafeInteger(p.after)&&p.after!>=0&&p.after!-p.before! === p.delta&&/^[0-9]+$/.test(p.details?.nominalMana??'')&&Number.isSafeInteger(Number(p.details?.nominalMana))&&-p.delta!<=Number(p.details?.nominalMana));
+}
+function meaningfulAscStart(s:GameState,e:SafeEvent):boolean {
+  const r=s.abilityRuntime,c=s.cards.find(c=>c.instanceId===e.sourceCardId),provider=e.playerId&&historicalGrantedMasterSource(s,e.playerId,ASC_SOURCE,b=>isShishigouAscensionMarker(b,ASC_SOURCE));
+  return !!r&&!!c&&!!provider&&provider.instanceId===e.details?.provider&&r.pack.cards[c.definitionId]?.cardType==='basic_attack'&&e.abilityId===ASC_CAST&&Number.isSafeInteger(e.roundNumber)&&e.roundNumber!>0&&e.roundNumber!<=s.round.roundNumber&&exact(e.details,['paymentKey','provider','attributes','spells'])&&spellOptions(e)!==undefined&&ascPayment(s,e);
+}
+export function startAscSpell(s:GameState,sourceId:string,actor:string,key:string,providerId:string,attributes:string[]):boolean {
+  const r=s.abilityRuntime,provider=shishigouAscensionProvider(s,sourceId);
+  if(!r||s.round.activePhase!=='action'||!provider||provider.instanceId!==providerId||provider.controllerPlayerId!==actor||ascStarts(s).some(e=>e.details?.paymentKey===key))return false;
+  const attributeSnapshot=[...new Set(attributes)],spells=coldSpellOptions(attributeSnapshot);
+  const e:SafeEvent={type:ASC_START,playerId:actor,sourceCardId:sourceId,abilityId:ASC_CAST,roundNumber:s.round.roundNumber,details:{paymentKey:key,provider:providerId,attributes:JSON.stringify(attributeSnapshot),spells:JSON.stringify(spells)}};
+  if(!meaningfulAscStart(s,e))return false;
+  r.events.push(e);return true;
+}
+export function ascPendingSpells(s:GameState,sourceId:string,actor:string,key:string):ColdSpell[]|undefined {
+  const rows=ascStarts(s).filter(e=>e.details?.paymentKey===key&&e.sourceCardId===sourceId&&e.playerId===actor&&e.roundNumber===s.round.roundNumber);
+  return rows.length===1&&meaningfulAscStart(s,rows[0]!)&&!ascFinishes(s).some(e=>e.details?.paymentKey===key)?spellOptions(rows[0]!):undefined;
+}
+export function hasPendingAscSpell(s:GameState,sourceId:string):boolean {
+  if(!s.players.some(p=>p.masterCardId===COLD_MASTER))return false;
+  return ascStarts(s).some(e=>e.sourceCardId===sourceId&&e.playerId&&e.details?.paymentKey&&ascPendingSpells(s,sourceId,e.playerId,e.details.paymentKey)!==undefined);
+}
+export function commitAscSpell(s:GameState,sourceId:string,actor:string,key:string,spell:ColdSpell,movement?:{from:string;to:string},agilityProof?:ColdAgilityProof,specialTarget?:string):boolean {
+  const r=s.abilityRuntime,options=ascPendingSpells(s,sourceId,actor,key);
+  if(!r||!options||!(spell==='none'?options.length===0:options.includes(spell))||movement&&(spell!=='strength'||s.players.find(p=>p.id===actor)?.locationId!==movement.to||movement.from===movement.to)||specialTarget&&(spell!=='special'||!s.cards.some(c=>c.instanceId===specialTarget&&c.controllerPlayerId===actor&&c.zone==='attack_area'&&isActiveAbilitySource(s,c.instanceId)))||(!agilityProof)!==(spell!=='agility'))return false;
+  if(agilityProof&&(!isColdAgilityProof(agilityProof)||!currentAgilityProof(s,actor,agilityProof)))return false;
+  const e:SafeEvent={type:ASC_FINISH,visibility:INTERNAL,playerId:actor,sourceCardId:sourceId,abilityId:ASC_CAST,roundNumber:s.round.roundNumber,details:{paymentKey:key,spell,...(movement?{from:movement.from,target:movement.to}:spell==='strength'?{outcome:'skipped'}:{}),...(specialTarget?{target:specialTarget}:spell==='special'?{outcome:'skipped'}:{}),...(agilityProof?{outcome:agilityProof.kind==='played'?'played':'skipped',...(agilityProof.kind==='played'?{target:agilityProof.topInstanceId}:{}),agilityProof:JSON.stringify(agilityProof)}:{})}};
+  r.events.push(e);const {agilityProof:privateProof,...publicDetails}=e.details!;
+  r.events.push({type:ASC_PUBLIC,playerId:actor,sourceCardId:sourceId,abilityId:ASC_CAST,roundNumber:s.round.roundNumber,details:publicDetails});return true;
+}
+function validAscensionHistory(s:GameState):boolean {
+  const r=s.abilityRuntime;if(!r)return true;
+  const starts=ascStarts(s),finishes=ascFinishes(s),keys=starts.map(e=>e.details?.paymentKey),done=finishes.map(e=>e.details?.paymentKey);
+  if(new Set(keys).size!==keys.length||new Set(done).size!==done.length||!starts.every(e=>meaningfulAscStart(s,e)))return false;
+  const paid=doEventsOfType(r.events,'ability_cost_paid').filter(e=>e.type==='ability_cost_paid'&&e.abilityId===ASC_CAST);
+  if(paid.length!==starts.length||!paid.every(p=>keys.includes(p.details?.paymentKey)))return false;
+  const publicRows=doEventsOfType(r.events,ASC_PUBLIC).filter(e=>e.type===ASC_PUBLIC);
+  if(publicRows.length!==finishes.length||!finishes.every((e,i)=>{const {agilityProof,...details}=e.details??{};const pub=publicRows[i];return !!pub&&pub.playerId===e.playerId&&pub.sourceCardId===e.sourceCardId&&pub.abilityId===ASC_CAST&&pub.roundNumber===e.roundNumber&&JSON.stringify(pub.details)===JSON.stringify(details);}))return false;
+  for(const e of finishes){
+    const start=starts.find(a=>a.details?.paymentKey===e.details?.paymentKey&&a.playerId===e.playerId&&a.sourceCardId===e.sourceCardId&&a.roundNumber===e.roundNumber);
+    if(!start||e.abilityId!==ASC_CAST||!e.details||e.visibility!==INTERNAL)return false;
+    const {paymentKey,agilityProof,...details}=e.details;
+    if(!validColdCastDetails(details)||!(details.spell==='none'?spellOptions(start)?.length===0:spellOptions(start)?.includes(details.spell as ColdSpell)))return false;
+    if(details.spell==='agility'){
+      try{const proof:unknown=JSON.parse(agilityProof??'');if(!isColdAgilityProof(proof)||details.outcome!==(proof.kind==='played'?'played':'skipped')||proof.kind==='played'&&details.target!==proof.topInstanceId)return false;}catch{return false;}
+    }else if(agilityProof!==undefined)return false;
+    if(details.spell==='special'&&details.outcome!=='skipped'&&!s.cards.some(c=>c.instanceId===details.target))return false;
+    if(details.spell==='strength'&&details.outcome!=='skipped'&&!doEventsOfType(r.events,'ability_player_moved').some(m=>m.type==='ability_player_moved'&&m.abilityId===ASC_CAST&&m.sourceCardId===e.sourceCardId&&m.playerId===e.playerId&&m.details?.fromLocationId===details.from&&m.details?.locationId===details.target))return false;
+  }
+  const ordered=doEventsOfTypesInOrder(r.events,[ASC_START,ASC_FINISH]),open=new Set<string>();
+  for(const e of ordered){const key=e.details?.paymentKey;if(!key)return false;if(e.type===ASC_START){if(open.has(key))return false;open.add(key);}else if(!open.delete(key))return false;}
+  if(open.size>1)return false;
+  if(open.size){const d=r.pendingDecision,key=[...open][0],start=starts.find(e=>e.details?.paymentKey===key);if(!d||d.context.abilityId!==ASC_CAST||d.context.sourceCardId!==start?.sourceCardId||d.controllerId!==start?.playerId||start.roundNumber!==s.round.roundNumber||d.context.selections.coldStorageRevealedId?.[0]!==key||![COLD_ATTRIBUTE,COLD_DESTINATION,COLD_POWER_TARGET].includes(String(d.target.id)))return false;}
+  const mode=(s as {modeState?:{terrainBonuses?:Record<string,unknown>[];terrainMultipliers?:Record<string,unknown>[]}}).modeState;
+  const actual=(rows:Record<string,unknown>[]|undefined)=>Array.isArray(rows)?rows.filter(e=>e.abilityId===ASC_CAST):[];
+  const expected=(kind:string)=>finishes.filter(e=>e.details?.spell===kind&&e.roundNumber===s.round.roundNumber&&e.details.outcome!=='skipped');
+  const pairs=(rows:Record<string,unknown>[],loc:boolean)=>rows.filter(e=>e.expiresAtRound===s.round.roundNumber+1).map(e=>JSON.stringify([e.playerId,e.sourceCardId,...loc?[e.locationId]:[]])).sort();
+  const expectedPairs=(kind:string,loc:boolean)=>expected(kind).map(e=>JSON.stringify([e.playerId,e.sourceCardId,...loc?[e.details?.target]:[]])).sort();
+  return actual(mode?.terrainMultipliers).every(e=>e.multiplier===2&&e.duration==='this_round')&&actual(mode?.terrainBonuses).every(e=>e.bonus===2&&e.layer==='base'&&e.duration==='this_round')&&JSON.stringify(pairs(actual(mode?.terrainMultipliers),false))===JSON.stringify(expectedPairs('magic',false))&&JSON.stringify(pairs(actual(mode?.terrainBonuses),true))===JSON.stringify(expectedPairs('strength',true));
 }
