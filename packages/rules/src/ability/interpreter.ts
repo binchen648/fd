@@ -405,7 +405,7 @@ import {
   seiComputeSpringInheritance, seiCopyPerGameKey, seiFullMoonCandidates,
   seiFullMoonSourceKey, seiFullMoonSourceMap, seiInheritedAbilityKey,
   seiInheritedAbilityMap, seiPillowBookEligibleOpponents, seiSpringVpCapKey,
-  validSeiFullMoonDecision, validSeiInheritAbilityDecision, recordSeiPillowCopy, recordSeiBasicPlay, rotateSeiBasicHistory, resetSeiCurrentBasicHistory,
+  validSeiFullMoonDecision, validSeiInheritAbilityDecision, recordSeiPillowCopy, recordSeiBasicPlay, rotateSeiBasicHistory, resetSeiCurrentBasicHistory, recordSeiFullMoonPlay, recordSeiSpringPlay, recordSeiSpringChoice,
 } from './sei-shonagon-abilities';
 export { currentEffectiveServantId } from './arash-stella';
 import {
@@ -18179,6 +18179,7 @@ function resolveEffectMutable(s: GameState, ctx: EffectContext, effect: RuleNode
       const overrideOwner = seiFullMoonSourceMap(s)[seiFullMoonSourceKey(ctx.sourceCardId, s.round.roundNumber)];
       const inheritFromPlayerId = typeof overrideOwner === 'string' ? overrideOwner : p.id;
       const inherited = seiComputeSpringInheritance(s, inheritFromPlayerId);
+      if(!recordSeiSpringPlay(s,ctx,inheritFromPlayerId,inherited.phaseAbilityOptions,inherited.power))reject('invalid_source','Missing committed Spring Trees play');
       const cs = r.cardState[ctx.sourceCardId] ?? (r.cardState[ctx.sourceCardId] = { active: true, faceDown: false, playedRound: s.round.roundNumber });
       cs.values = { ...(cs.values ?? {}), [SEI_SPRING_POWER_KEY]: inherited.power };
       if (inherited.attributes.length > 0) {
@@ -31788,6 +31789,7 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
         if (!validSeiInheritAbilityDecision(s, d, (st, id) => Boolean(cardTextSuppressionSource(st, id))) || selected.length > 1 || selected.some(id => !d.candidates.includes(id))) {
           reject('illegal_target', 'Select 0 or 1 inherited phase ability');
         }
+        if(!recordSeiSpringChoice(s,d.context,selected[0]))reject('illegal_decision','Missing committed Spring Trees selection');
         delete r.pendingDecision;
         if (selected.length === 1) {
           const map = (modeState(s).seiInheritedAbilities ??= {}) as Record<string, string>;
@@ -31818,6 +31820,7 @@ function dispatch(s: GameState, playerId: string, command: AbilityCommand): void
           for (const cid of selected) {
             const targetCard = card(s, cid);
             srcMap[seiFullMoonSourceKey(cid, s.round.roundNumber)] = targetCard.ownerPlayerId;
+            recordSeiFullMoonPlay(s,d.context,cid,targetCard.ownerPlayerId);
             targetCard.controllerPlayerId = playerId;
           }
           playBatch(

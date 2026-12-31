@@ -1,4 +1,4 @@
-import { validSeiBasicHistory, validSeiPillowHistory } from './ability/sei-shonagon-abilities';
+import { validSeiBasicHistory, validSeiPillowHistory, validSeiFullMoonHistory, validSeiStoredValues, validSeiSpringChoices } from './ability/sei-shonagon-abilities';
 import { BABYLON_PAYMENT, SIEG_PAYMENT } from './ability/pre-stage-payment-contract';
 import {settleOrdinaryMealRecycle} from "./ability/shirou-meal";
 import {ASC_FINISH,COLD_RECEIPT,COLD_PUBLIC,isColdStorageLifecycle} from './ability/shishigou-cold-storage';
@@ -2570,7 +2570,7 @@ function isRestoreGameState(value: unknown, packKind: MatchSessionRestorePackKin
   const volumenWindows=restoredState.abilityRuntime?.responseWindows.filter(isKaynethVolumenDrawWindow)??[];
   if(new Set(volumenWindows.map(w=>w.id)).size!==volumenWindows.length||
       volumenWindows.some(w=>!validKaynethVolumenWindow(restoredState,w,false,kaynethCurrentOpeningCursor(restoredState))))return false;
-  if (!validShiftedRefillState(restoredState)||!validJuliusStealthForRestore(restoredState)||!validJuliusAgingForRestore(restoredState)||!validSeiPillowHistory(restoredState)||!validSeiBasicHistory(restoredState)) return false;
+  if (!validShiftedRefillState(restoredState)||!validJuliusStealthForRestore(restoredState)||!validJuliusAgingForRestore(restoredState)||!validSeiPillowHistory(restoredState)||!validSeiBasicHistory(restoredState)||!validSeiFullMoonHistory(restoredState)||!validSeiStoredValues(restoredState)||!validSeiSpringChoices(restoredState)) return false;
   if (!validateManaLossPowerObligationsForRestore(restoredState)) return false;
   if (!isDeferredAbilityRuntimeProvenanceValidForRestore(restoredState) || !isCanonicalBattleStartQueueForRestore(restoredState) || !isCanonicalPostScoringCursorForRestore(restoredState) || !validSionAetherForRestore(restoredState)) return false;
   if (!isCanonicalAfterPlayBatchQueue(restoredState) || !isCanonicalCurseGuardResume(restoredState) || !isCanonicalCurseGuardPlayQueue(restoredState) ||

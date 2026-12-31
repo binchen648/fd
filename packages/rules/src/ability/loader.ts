@@ -15,7 +15,7 @@ import { SHUTEN_DECK_EFFECT, isShutenDeckFraction } from './shuten-deck-fraction
 export { SHUTEN_DECK_EFFECT, SHUTEN_SOURCE, isShutenDeckFraction } from './shuten-deck-fraction-contract';
 import { TWELVE_LABORS_EFFECT, isTwelveLaborsCandidate, isTwelveLaborsAbility } from './twelve-labors';
 import { ARASH_CLAIRVOYANCE_EFFECT, ARASH_DEVOTION_EFFECT, ARASH_STELLA_DEATH_EFFECT } from './arash-stella';
-import { SEI_FULL_MOON_EFFECT, SEI_PILLOW_BOOK_EFFECT, SEI_SPRING_PLAY_EFFECT, SEI_SPRING_WIN_EFFECT } from './sei-shonagon-abilities';
+import { SEI_S1, SEI_SPRING_PLAY_ABILITY, SEI_SPRING_POWER_KEY, SEI_FULL_MOON_EFFECT, SEI_PILLOW_BOOK_EFFECT, SEI_SPRING_PLAY_EFFECT, SEI_SPRING_WIN_EFFECT } from './sei-shonagon-abilities';
 import {
   ARJUNA_BLESSED_HERO_EFFECT,
   ARJUNA_JUDGMENT_EFFECT,
@@ -1008,6 +1008,12 @@ export function declaredStoredCardValueIds(card: RuleNode): Set<string> {
   const beastId=beast999StoredPowerId(card);
   if (isStoredCardValueId(beastId)) ids.add(beastId);
   if (isGilBabylonChoiceCost(str(card.id), node(card.cardFace))) ids.add(GIL_BABYLON_CHOICE);
+  if(card.id===SEI_S1&&card.cardType==='servant_skill'&&nodes(card.abilities).some(a=>{
+    const activation=node(a.activation),effects=nodes(a.effects);
+    return a.id===SEI_SPRING_PLAY_ABILITY&&a.kind==='forced_trigger'&&node(a.execution).mode==='automatic'&&
+      activation.trigger==='on_card_played'&&activation.opens==='immediate'&&activation.requiresSourceState==='active'&&Object.keys(activation).length===3&&
+      effects.length===1&&effects[0]?.type===SEI_SPRING_PLAY_EFFECT&&Object.keys(effects[0]!).length===1;
+  }))ids.add(SEI_SPRING_POWER_KEY);
   const visit = (input: unknown, role: UsageRole): void => {
     if (Array.isArray(input)) { for (const value of input) visit(value, role); return; }
     if (!input || typeof input !== 'object') return;

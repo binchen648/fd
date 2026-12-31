@@ -25,7 +25,7 @@ import {
   projectAbilityState,
 } from '../../src/ability/interpreter';
 import { getEffectiveCardAttributes } from '../../src/ability/card-instance-state';
-import { loadAuthoringJson } from '../../src/ability/loader';
+import { declaredStoredCardValueIds, loadAuthoringJson } from '../../src/ability/loader';
 import { createMatchSession, restoreMatchSession } from '../../src/match-session';
 import { finishOpening, humans } from '../acceptance/seven-roster-test-helpers';
 
@@ -128,6 +128,10 @@ describe('Sei Shonagon (Archer) native production admission', () => {
     const inherited=seiComputeSpringInheritance(s,'p1');expect(inherited.power).toBe(power);expect(inherited.attributes).toEqual(expect.arrayContaining(attrs));
     const bad=structuredClone(s);const h=bad.modeState!.seiBasicHistory as {previous:{round:number;rows:unknown[]}};
     h.previous.rows.pop();expect(validSeiBasicHistory(bad)).toBe(false);
+    const duplicate=structuredClone(s);const dup=(duplicate.modeState!.seiBasicHistory as typeof h).previous;
+    dup.rows[1]=structuredClone(dup.rows[0]);expect(validSeiBasicHistory(duplicate)).toBe(false);
+    const wrongRound=structuredClone(s);(wrongRound.modeState!.seiBasicHistory as typeof h).previous.round=2;
+    expect(validSeiBasicHistory(wrongRound)).toBe(false);
     const s1=s.cards.find(c=>c.ownerPlayerId==='p1'&&c.definitionId===SEI_S1)!;
     playNativePair(session,'p1',s1.instanceId);
     if(pick) {
@@ -218,7 +222,15 @@ describe('Sei Shonagon (Archer) native production admission', () => {
     const first=s.abilityRuntime!.pendingDecision!;
     expect(first.target.id).toBe(SEI_INHERIT_ABILITY_TARGET);expect(first.context.sourceCardId).toBe(copies[0]);
     expect(first.candidates).toEqual(priorOptions[0]!.slice().sort());
+    expect(s.abilityRuntime!.cardState[first.context.sourceCardId]!.values).toMatchObject({'sei-spring-power':priorPower});
+    expect(declaredStoredCardValueIds(s.abilityRuntime!.pack.cards[SEI_S1]!)).toContain('sei-spring-power');
     const savedFirst=room.serializeSession();
+    const badPower=restoreMatchSession(savedFirst,AUTH);
+    badPower.state.abilityRuntime!.cardState[first.context.sourceCardId]!.values!['sei-spring-power']=priorPower+1;
+    expect(()=>restoreMatchSession(badPower.serializeSession(),AUTH)).toThrow();
+    const badOwner=restoreMatchSession(savedFirst,AUTH);
+    (badOwner.state.modeState!.seiFullMoonSources as Record<string,string>)[first.context.sourceCardId+':2']='p3';
+    expect(()=>restoreMatchSession(badOwner.serializeSession(),AUTH)).toThrow();
     const corrupt=restoreMatchSession(savedFirst,AUTH);
     const custom=(corrupt.state.modeState as {seiPendingInherits?:Array<{ctx:{sourceCardId:string}}>})?.seiPendingInherits;
     if(custom?.length){custom.pop();}
@@ -231,6 +243,9 @@ describe('Sei Shonagon (Archer) native production admission', () => {
     const second=s.abilityRuntime!.pendingDecision!;
     expect(second.target.id).toBe(SEI_INHERIT_ABILITY_TARGET);expect(second.context.sourceCardId).toBe(copies[1]);
     expect(second.candidates).toEqual(priorOptions[1]!.slice().sort());
+    const badSelected=restoreMatchSession(room.serializeSession(),AUTH);
+    (badSelected.state.modeState!.seiInheritedAbilities as Record<string,string>)[first.context.sourceCardId+':2']=second.candidates[0]!;
+    expect(()=>restoreMatchSession(badSelected.serializeSession(),AUTH)).toThrow();
     room=restoreMatchSession(room.serializeSession(),AUTH);s=room.state;
     expect(s.abilityRuntime!.pendingDecision?.id).toBe(second.id);
     expect(room.dispatchPlayerAction('p1',{type:'choose_target',decisionId:first.id,selectedIds:[first.candidates[0]!]}).ok).toBe(false);

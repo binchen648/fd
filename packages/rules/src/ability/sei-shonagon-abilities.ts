@@ -111,6 +111,52 @@ export function validSeiPillowHistory(state:GameState):boolean {
     state.cards.every(c=>!c.instanceId.includes('-'+SEI_S1+'-copy-')||ids.has(c.instanceId));
 }
 
+const FULL_MOON_PLAY='sei_full_moon_played';
+const FULL_MOON_PROOF='sei-full-moon-play:';
+const fullMoonProof=(e:SafeEvent)=>FULL_MOON_PROOF+sha256Hex(JSON.stringify([e.roundNumber,e.controllerId,e.playerId,e.sourceCardId,e.cardInstanceId,e.abilityId]));
+/** Called in the same authoritative selection/payment transaction as playBatch. */
+export function recordSeiFullMoonPlay(state:GameState,ctx:EffectContext,cardId:string,owner:string):void {
+  const r=state.abilityRuntime!,e:SafeEvent={type:FULL_MOON_PLAY,roundNumber:state.round.roundNumber,controllerId:ctx.controllerId,playerId:owner,
+    sourceCardId:ctx.sourceCardId,cardInstanceId:cardId,abilityId:SEI_FULL_MOON_ABILITY};
+  r.events.push(e);appendProcessedKey(r.processedEvents,fullMoonProof(e));
+}
+export function validSeiFullMoonHistory(state:GameState):boolean {
+  const r=state.abilityRuntime;if(!r)return true;
+  const mode=(state as GameState&{modeState?:Record<string,unknown>}).modeState;
+  const raw=mode?.seiFullMoonSources;
+  if(raw!==undefined&&(!raw||typeof raw!=='object'||Array.isArray(raw)))return false;
+  const map=seiFullMoonSourceMap(state),rows=doEventsOfType(r.events,FULL_MOON_PLAY).filter(e=>e.type===FULL_MOON_PLAY);
+  const keys=processedKeysWithPrefix(r.processedEvents,FULL_MOON_PROOF),seen=new Set<string>();
+  if(rows.length!==keys.length||Object.keys(map).length!==rows.length)return false;
+  return rows.every(e=>{
+    if(!exact(e,['type','roundNumber','controllerId','playerId','sourceCardId','cardInstanceId','abilityId'])||
+      !e.controllerId||!e.playerId||e.controllerId===e.playerId||!e.sourceCardId||!e.cardInstanceId||
+      e.abilityId!==SEI_FULL_MOON_ABILITY||!Number.isSafeInteger(e.roundNumber)||e.roundNumber!<1||e.roundNumber!>state.round.roundNumber||
+      !state.players.some(p=>p.id===e.playerId)||!doHasProcessedEvent(r.processedEvents,fullMoonProof(e)))return false;
+    const key=seiFullMoonSourceKey(e.cardInstanceId,e.roundNumber!),physical=state.cards.find(c=>c.instanceId===e.cardInstanceId);
+    if(seen.has(key)||map[key]!==e.playerId||physical?.definitionId!==SEI_S1||
+      !isHistoricalSeiSource(state,e.sourceCardId,SEI_S2,e.controllerId,e.roundNumber!,r.events.indexOf(e))||
+      !(isAuthenticPillowBookCopy(state,physical.instanceId)||isHistoricalSeiSource(state,physical.instanceId,SEI_S1,e.playerId,e.roundNumber!,r.events.indexOf(e))))return false;
+    seen.add(key);return true;
+  });
+}
+/** Existing transient value clearance remains authoritative on close/leave/replay. */
+export function validSeiStoredValues(state:GameState):boolean {
+  const r=state.abilityRuntime;if(!r)return true;
+  return state.cards.every(c=>{
+    const cs=r.cardState[c.instanceId],value=cs?.values?.[SEI_SPRING_POWER_KEY];
+    if(value===undefined)return true;
+    if(c.definitionId!==SEI_S1||!Number.isSafeInteger(value)||value<0||value>10||!cs?.active||cs.faceDown||cs.playedRound!==state.round.roundNumber||
+      !['attack_area','field'].includes(c.zone)||
+      !(isAuthenticPillowBookCopy(state,c.instanceId)||isHistoricalSeiSource(state,c.instanceId,SEI_S1,c.ownerPlayerId,state.round.roundNumber,r.events.length)||
+      isHistoricalSeiSource(state,c.instanceId,SEI_S1,c.controllerPlayerId,state.round.roundNumber,r.events.length)))return false;
+    const fact=[...(r.attackPlayFacts??[])].reverse().find(f=>f.round===state.round.roundNumber&&f.instanceId===c.instanceId&&f.definitionId===SEI_S1&&isFaceUpActualAttackPlayFact(f));
+    if(!fact)return false;
+    const original=seiFullMoonSourceMap(state)[seiFullMoonSourceKey(c.instanceId,state.round.roundNumber)]??fact.playerId;
+    return value===seiComputeSpringInheritance(state,original).power;
+  });
+}
+
 /** Exact authenticated S1 source gate: native/Book/copy Sei S1 or genuine Pillow Book per-game copy. */
 export function isNativeSeiS1Source(
   state: GameState,
@@ -235,6 +281,7 @@ export function rotateSeiBasicHistory(state:GameState,newRound:number):void {
 }
 export function resetSeiCurrentBasicHistory(state:GameState):void {
   const h=history(state);if(h)delete h.current;
+  const chosen=seiInheritedAbilityMap(state);for(const key of Object.keys(chosen))if(key.endsWith(':'+state.round.roundNumber))delete chosen[key];
 }
 function validBasicWindow(state:GameState,window:SeiBasicWindow|undefined,round:number,current:boolean):boolean {
   const r=state.abilityRuntime!,attempt=nativeRoundAttempt(state,round),keys=processedKeysWithPrefix(r.processedEvents,playPrefix(round,attempt));
@@ -248,7 +295,7 @@ function validBasicWindow(state:GameState,window:SeiBasicWindow|undefined,round:
       typeof row.definitionId!=='string'||typeof row.effectiveDefinitionId!=='string'||typeof row.retainsOriginalAttributes!=='boolean'||
       !Number.isSafeInteger(row.sequence)||row.sequence<=last||row.sequence>r.sequence||ids.has(row.eventId)||seqs.has(row.sequence)||
       basicPower(state,row.effectiveDefinitionId)===undefined||!r.pack.cards[row.definitionId]||
-      !state.players.some(p=>p.id===row.playerId)||!state.cards.some(c=>c.instanceId===row.instanceId)||
+      !state.players.some(p=>p.id===row.playerId)||
       !doHasProcessedEvent(r.processedEvents,playKey(window,row))||
       (current?!(r.attackPlayFacts??[]).some(f=>sameActualFact(f,row,round)):!doHasProcessedEvent(r.processedEvents,row.eventId)))return false;
     ids.add(row.eventId);seqs.add(row.sequence);last=row.sequence;return true;
@@ -282,6 +329,111 @@ export function seiComputeSpringInheritance(state: GameState, targetPlayerId: st
     for(const ab of def.abilities)if(ab.kind==='phase_action')abilitySet.add(def.id+'::'+ab.id);
   }
   return {power:Math.min(10,totalPower),attributes:[...attrSet],phaseAbilityOptions:[...abilitySet].sort()};
+}
+
+const INHERIT_START='sei_spring_on_play_committed',INHERIT_CHOICE='sei_spring_selection_committed';
+const INHERIT_PROOF='sei-spring-inherit:';
+const inheritProof=(e:SafeEvent)=>INHERIT_PROOF+sha256Hex(JSON.stringify([e.type,e.roundNumber,e.playerId,e.sourceCardId,e.triggerEventId,e.abilityId,e.details]));
+const choiceRow=(e:SafeEvent)=>JSON.stringify([e.roundNumber,e.playerId,e.sourceCardId,e.triggerEventId,e.details?.sequence,e.details?.attempt]);
+const modeOfSei=(s:GameState)=>(s as GameState&{modeState?:Record<string,unknown>}).modeState??{};
+const exactOptions=(raw:unknown):string[]|undefined=>{
+  if(typeof raw!=='string')return;
+  try {const options=JSON.parse(raw);return Array.isArray(options)&&options.every(x=>typeof x==='string')&&
+    new Set(options).size===options.length&&JSON.stringify([...options].sort())===raw?options:undefined;}catch{return;}
+};
+const playRows=(state:GameState,type:string)=>state.abilityRuntime?doEventsOfType(state.abilityRuntime.events,type).filter(e=>e.type===type):[];
+const validNativeInheritanceSource=(state:GameState,e:SafeEvent)=>{
+  const r=state.abilityRuntime!,physical=state.cards.find(c=>c.instanceId===e.sourceCardId);
+  if(!physical||physical.definitionId!==SEI_S1||!e.playerId||!e.details?.inheritFrom)return false;
+  const index=r.events.indexOf(e),original=e.details.inheritFrom;
+  const fullMoon=playRows(state,FULL_MOON_PLAY).some(row=>row.cardInstanceId===physical.instanceId&&row.roundNumber===e.roundNumber&&
+    row.controllerId===e.playerId&&row.playerId===original&&r.events.indexOf(row)<index&&doHasProcessedEvent(r.processedEvents,fullMoonProof(row)));
+  if(original!==e.playerId&&!fullMoon)return false;
+  return isAuthenticPillowBookCopy(state,physical.instanceId)||isHistoricalSeiSource(state,physical.instanceId,SEI_S1,original,e.roundNumber!,index);
+};
+/** One inherited option offer per actual face-up play; no choice is inferred from a saved mode map. */
+export function recordSeiSpringPlay(state:GameState,ctx:EffectContext,inheritFrom:string,options:string[],power:number):boolean {
+  const r=state.abilityRuntime,cs=r?.cardState[ctx.sourceCardId];
+  if(!r||!cs||!Number.isSafeInteger(cs.playedAtSequence)||!ctx.event||ctx.event.type!=='on_card_played'||
+    ctx.event.playerId!==ctx.controllerId||ctx.event.sourceCardId!==ctx.sourceCardId||!/^play-[0-9]+$/.test(ctx.event.id))return false;
+  const e:SafeEvent={type:INHERIT_START,roundNumber:state.round.roundNumber,playerId:ctx.controllerId,sourceCardId:ctx.sourceCardId,
+    abilityId:SEI_SPRING_PLAY_ABILITY,triggerEventId:ctx.event.id,details:{sequence:String(cs.playedAtSequence),attempt:String(nativeRoundAttempt(state)),
+      inheritFrom,options:JSON.stringify(options),power:String(power)}};
+  if(playRows(state,INHERIT_START).some(row=>choiceRow(row)===choiceRow(e)))return false;
+  const selections=modeOfSei(state).seiInheritedAbilities as Record<string,string>|undefined;
+  if(selections)delete selections[seiInheritedAbilityKey(ctx.sourceCardId,state.round.roundNumber)];
+  r.events.push(e);appendProcessedKey(r.processedEvents,inheritProof(e));return true;
+}
+export function recordSeiSpringChoice(state:GameState,ctx:EffectContext,selected:string|undefined):boolean {
+  const r=state.abilityRuntime,cs=r?.cardState[ctx.sourceCardId];
+  if(!r||!cs||!ctx.event)return false;
+  const starts=playRows(state,INHERIT_START).filter(e=>e.sourceCardId===ctx.sourceCardId&&e.playerId===ctx.controllerId&&e.roundNumber===state.round.roundNumber&&
+    e.triggerEventId===ctx.event!.id&&e.details?.sequence===String(cs.playedAtSequence)&&e.details.attempt===String(nativeRoundAttempt(state)));
+  if(starts.length!==1)return false;
+  const start=starts[0]!,options=exactOptions(start.details?.options);
+  if(!options?.length||selected!==undefined&&!options.includes(selected)||playRows(state,INHERIT_CHOICE).some(e=>choiceRow(e)===choiceRow(start)))return false;
+  const e:SafeEvent={type:INHERIT_CHOICE,roundNumber:state.round.roundNumber,playerId:ctx.controllerId,sourceCardId:ctx.sourceCardId,abilityId:SEI_SPRING_PLAY_ABILITY,
+    triggerEventId:ctx.event.id,details:{sequence:start.details!.sequence!,attempt:start.details!.attempt!,choice:selected??''}};
+  r.events.push(e);appendProcessedKey(r.processedEvents,inheritProof(e));return true;
+}
+export function validSeiSpringChoices(state:GameState):boolean {
+  const r=state.abilityRuntime;if(!r)return true;
+  const starts=playRows(state,INHERIT_START),choices=playRows(state,INHERIT_CHOICE),keys=processedKeysWithPrefix(r.processedEvents,INHERIT_PROOF);
+  if(keys.length!==starts.length+choices.length)return false;
+  const indexed=new Map<string,SafeEvent>(),chosen=new Map<string,SafeEvent>();
+  for(const e of starts){
+    const d=e.details,options=exactOptions(d?.options),seq=Number(d?.sequence),attempt=Number(d?.attempt),power=Number(d?.power);
+    if(!exact(e,['type','roundNumber','playerId','sourceCardId','abilityId','triggerEventId','details'])||!d||
+      !exact(d,['sequence','attempt','inheritFrom','options','power'])||!e.playerId||!e.sourceCardId||!e.triggerEventId||!/^play-[0-9]+$/.test(e.triggerEventId)||
+      e.abilityId!==SEI_SPRING_PLAY_ABILITY||!Number.isSafeInteger(e.roundNumber)||e.roundNumber!<1||e.roundNumber!>state.round.roundNumber||
+      !Number.isSafeInteger(seq)||seq<1||seq>r.sequence||String(seq)!==d.sequence||!Number.isSafeInteger(attempt)||attempt<0||String(attempt)!==d.attempt||
+      attempt!==nativeRoundAttempt(state,e.roundNumber!,r.events.indexOf(e))||!Number.isSafeInteger(power)||power<0||power>10||String(power)!==d.power||
+      !state.players.some(p=>p.id===d.inheritFrom)||!options||!validNativeInheritanceSource(state,e)||
+      !doHasProcessedEvent(r.processedEvents,inheritProof(e))||!doHasProcessedEvent(r.processedEvents,e.triggerEventId)||indexed.has(choiceRow(e)))return false;
+    if(e.roundNumber===state.round.roundNumber&&attempt===nativeRoundAttempt(state)){
+      const history=seiComputeSpringInheritance(state,d.inheritFrom!);
+      if(history.power!==power||JSON.stringify(history.phaseAbilityOptions)!==d.options||
+        !(r.attackPlayFacts??[]).some(f=>f.round===e.roundNumber&&f.instanceId===e.sourceCardId&&f.playerId===e.playerId&&f.definitionId===SEI_S1&&isFaceUpActualAttackPlayFact(f)))return false;
+    }
+    indexed.set(choiceRow(e),e);
+  }
+  for(const e of choices){
+    const parent=indexed.get(choiceRow(e)),d=e.details;
+    if(!parent||!exact(e,['type','roundNumber','playerId','sourceCardId','abilityId','triggerEventId','details'])||!d||
+      !exact(d,['sequence','attempt','choice'])||e.abilityId!==SEI_SPRING_PLAY_ABILITY||typeof d.choice!=='string'||
+      !exactOptions(parent.details?.options)?.length||(d.choice!==''&&!exactOptions(parent.details?.options)?.includes(d.choice))||
+      r.events.indexOf(e)<=r.events.indexOf(parent)||!doHasProcessedEvent(r.processedEvents,inheritProof(e))||chosen.has(choiceRow(e)))return false;
+    chosen.set(choiceRow(e),e);
+  }
+  const latest=new Map<string,SafeEvent>();const unresolved=new Set<string>();
+  for(const e of starts){
+    if(Number(e.details!.attempt)!==nativeRoundAttempt(state,e.roundNumber!))continue;
+    latest.set(seiInheritedAbilityKey(e.sourceCardId!,e.roundNumber!),e);
+    if(exactOptions(e.details?.options)!.length&&!chosen.has(choiceRow(e))){
+      if(e.roundNumber!==state.round.roundNumber)return false;
+      // Match the exact active queued or pending context, not just an arbitrary skill name.
+      unresolved.add(JSON.stringify([e.sourceCardId,e.playerId,e.triggerEventId,e.details!.options]));
+    }
+  }
+  const expected:Record<string,string>={};
+  for(const [k,e] of latest){const choice=chosen.get(choiceRow(e))?.details?.choice;if(choice)expected[k]=choice;}
+  const mode=modeOfSei(state),raw=mode.seiInheritedAbilities;
+  if(raw!==undefined&&(!raw||typeof raw!=='object'||Array.isArray(raw)))return false;
+  const actual=seiInheritedAbilityMap(state);
+  if(Object.keys(actual).length!==Object.keys(expected).length||Object.entries(expected).some(([k,v])=>actual[k]!==v))return false;
+  const active=new Set<string>();
+  const pending=r.pendingDecision;
+  if(pending?.target?.id===SEI_INHERIT_ABILITY_TARGET)active.add(JSON.stringify([pending.context.sourceCardId,pending.controllerId,pending.context.event?.id,JSON.stringify(pending.candidates)]));
+  const queue=mode.seiPendingInherits;
+  if(queue!==undefined){
+    if(!Array.isArray(queue)||!queue.length)return false;
+    for(const item of queue){
+      if(!item?.ctx||!Array.isArray(item.options)||item.ctx.abilityId!==SEI_SPRING_PLAY_ABILITY)return false;
+      const key=JSON.stringify([item.ctx.sourceCardId,item.ctx.controllerId,item.ctx.event?.id,JSON.stringify(item.options)]);
+      if(active.has(key))return false;active.add(key);
+    }
+  }
+  return active.size===unresolved.size&&[...active].every(id=>unresolved.has(id));
 }
 
 export function buildSeiInheritAbilityDecision(
