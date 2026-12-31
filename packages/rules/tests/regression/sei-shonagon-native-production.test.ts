@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { quoteAmakusaMana } from '../../src/ability/amakusa-mana-payment';
 import { refreshDerivedCardPlayForbids } from '../../src/ability/color-token';
 import { describe, expect, it } from 'vitest';
 import {
@@ -68,21 +69,25 @@ function playNativePair(session: ReturnType<typeof createMatchSession>, actor:st
     expect(out.ok,JSON.stringify({actor,cmd,rejection:out.rejection})).toBe(true);
   }
 }
-function generateRealPillowBookCopies(session:ReturnType<typeof createMatchSession>) {
+function generateRealPillowBookCopies(session:ReturnType<typeof createMatchSession>,phaseOptions=false) {
   const s=session.state;
   for(const p of s.players)p.locationId=['p1','p2','p3'].includes(p.id)?'miyama_town':'recon';
   const source=s.cards.find(c=>c.ownerPlayerId==='p1'&&c.definitionId===SEI_S3)!;
   advanceAbilityPhase(s,'action',1);s.round.startingSeat=1;initializeActionTurns(s);
   s.eventPlacements=[];s.currentSituationModifiers=[];delete s.currentSituationCardId;delete s.currentSituationColorToken;refreshDerivedCardPlayForbids(s);
   playNativePair(session,'p1',source.instanceId);
-  const basic=s.cards.find(c=>c.ownerPlayerId==='p2'&&s.abilityRuntime!.pack.cards[c.definitionId]?.cardType==='basic_attack'&&Number(s.abilityRuntime!.pack.cards[c.definitionId]?.cardFace.basePower)>=3)!;
+  const options=(id:string)=>s.abilityRuntime!.pack.cards[id]?.abilities.filter(a=>a.kind==='phase_action').map(a=>id+'::'+a.id)??[];
+  const basic=s.cards.find(c=>c.ownerPlayerId==='p2'&&(phaseOptions?options(c.definitionId).length>0:s.abilityRuntime!.pack.cards[c.definitionId]?.cardType==='basic_attack'&&Number(s.abilityRuntime!.pack.cards[c.definitionId]?.cardFace.basePower)>=3)&&s.abilityRuntime!.pack.cards[c.definitionId]?.cardType==='basic_attack')!;
+  expect(basic).toBeDefined();
   basic.zone='hand';basic.visibility={scope:'owner_only',ownerPlayerId:'p2'};playNativePair(session,'p2',basic.instanceId);
-  advanceAbilityPhase(s,'combat',1);s.round.prioritySeat=1;
+  let second:typeof basic|undefined;
+  if(phaseOptions){second=s.cards.find(c=>c.ownerPlayerId==='p3'&&c.definitionId!==basic.definitionId&&s.abilityRuntime!.pack.cards[c.definitionId]?.cardType==='basic_attack'&&options(c.definitionId).length>0)!;expect(second).toBeDefined();second.zone='hand';second.visibility={scope:'owner_only',ownerPlayerId:'p3'};playNativePair(session,'p3',second.instanceId);}
+  advanceAbilityPhase(s,'battle',1);s.round.prioritySeat=1;
   const out=session.dispatchPlayerAction('p1',{type:'activate_ability',cardInstanceId:source.instanceId,abilityId:SEI_PILLOW_BOOK_ABILITY});
   expect(out.ok,JSON.stringify(out.rejection)).toBe(true);
   const copies=['p2','p3'].map(id=>s.cards.find(c=>c.ownerPlayerId===id&&c.definitionId===SEI_S1&&c.zone==='skill')!);
   expect(copies.every(Boolean)).toBe(true);
-  return {sourceId:source.instanceId,copies:copies.map(c=>c.instanceId),priorPower:Number(s.abilityRuntime!.pack.cards[basic.definitionId]?.cardFace.basePower)};
+  return {sourceId:source.instanceId,copies:copies.map(c=>c.instanceId),priorPower:Number(s.abilityRuntime!.pack.cards[basic.definitionId]?.cardFace.basePower),priorOptions:[options(basic.definitionId),second?options(second.definitionId):[]],secondPower:second?Number(s.abilityRuntime!.pack.cards[second.definitionId]?.cardFace.basePower):0};
 }
 
 describe('Sei Shonagon (Archer) native production admission', () => {
@@ -134,7 +139,7 @@ describe('Sei Shonagon (Archer) native production admission', () => {
     }
     expect(calculateCardPower(s,s1.instanceId).value).toBe(power);
     expect(getEffectiveCardAttributes(s,s1.instanceId)).toEqual(expect.arrayContaining(attrs));
-    advanceAbilityPhase(s,'combat',2);s.round.prioritySeat=1;
+    advanceAbilityPhase(s,'battle',2);s.round.prioritySeat=1;
     if(pick){
       expect(getLegalActions(s,'p1').some(a=>a.type==='activate_ability'&&a.cardInstanceId===s1.instanceId&&a.abilityId==='basic.luck.immune-to-defeat')).toBe(true);
       const activated=session.dispatchPlayerAction('p1',{type:'activate_ability',cardInstanceId:s1.instanceId,abilityId:'basic.luck.immune-to-defeat'});
@@ -156,6 +161,7 @@ describe('Sei Shonagon (Archer) native production admission', () => {
       ruleModifiers:[{id:'sei-test-add',sourceCardId:own.instanceId,controllerId:'p1',definition:{id:'sei-test-add',rule:'attack.currentPower',operation:'add',value:5,scope:{object:'source_card'}}}]});
     expect(calculateCardPower(s,own.instanceId).value).toBe(0);
     s.abilityRuntime!.ongoingEffects=s.abilityRuntime!.ongoingEffects.filter(e=>e.id!=='sei-test-buff');own.zone='skill';s.abilityRuntime!.cardState[own.instanceId]={active:false,faceDown:false,playedRound:0};
+    (session as unknown as {discardRoundAttackAreaCards():void}).discardRoundAttackAreaCards();
     advanceAbilityPhase(s,'action',2);s.round.startingSeat=1;initializeActionTurns(s);
     const s2=s.cards.find(c=>c.ownerPlayerId==='p1'&&c.definitionId===SEI_S2)!;
     playNativePair(session,'p1',s2.instanceId);
@@ -186,7 +192,7 @@ describe('Sei Shonagon (Archer) native production admission', () => {
     s.players.find(p=>p.id==='p3')!.locationId='shinto';
     playNativePair(session,'p2',copies[0]!);
     playNativePair(session,'p3',copies[1]!);
-    advanceAbilityPhase(s,'combat',2);
+    advanceAbilityPhase(s,'battle',2);
     const vp=(id:string)=>s.players.find(p=>p.id===id)!.vp;
     const p1Start=vp('p1'),p2Start=vp('p2'),p3Start=vp('p3');
     processAbilityEvent(s,{id:'opp-win-1',type:'after_controller_wins_battle',playerId:'p2',battlefieldId:'miyama_town'});
@@ -195,6 +201,57 @@ describe('Sei Shonagon (Archer) native production admission', () => {
     processAbilityEvent(s,{id:'opp-win-2',type:'after_controller_wins_battle',playerId:'p3',battlefieldId:'shinto'});
     expect(vp('p3')).toBe(p3Start+2);
     expect(vp('p1')).toBe(p1Start+3);
+  });
+
+  it('serializes two actual Full Moon Spring Trees with independent opponent phase choices',()=>{
+    const room=createSeiSession(20261325),s=room.state;
+    const {copies,priorOptions,priorPower,secondPower}=generateRealPillowBookCopies(room,true);
+    (room as unknown as {discardRoundAttackAreaCards():void}).discardRoundAttackAreaCards();
+    advanceAbilityPhase(s,'action',2);s.round.startingSeat=1;initializeActionTurns(s);
+    const s2=s.cards.find(c=>c.ownerPlayerId==='p1'&&c.definitionId===SEI_S2)!;playNativePair(room,'p1',s2.instanceId);
+    s.players[0]!.mana=4;
+    const a=room.dispatchPlayerAction('p1',{type:'activate_ability',cardInstanceId:s2.instanceId,abilityId:SEI_FULL_MOON_ABILITY});
+    expect(a.ok,JSON.stringify(a.rejection)).toBe(true);
+    const choose=(ids:string[])=>{const d=s.abilityRuntime!.pendingDecision!;const out=room.dispatchPlayerAction('p1',{type:'choose_target',decisionId:d.id,selectedIds:ids});expect(out.ok,JSON.stringify(out.rejection)).toBe(true);};
+    expect(s.abilityRuntime!.pendingDecision!.candidates).toEqual(copies.slice().sort());
+    choose(copies);
+    const first=s.abilityRuntime!.pendingDecision!;
+    expect(first.target.id).toBe(SEI_INHERIT_ABILITY_TARGET);expect(first.context.sourceCardId).toBe(copies[0]);
+    expect(first.candidates).toEqual(priorOptions[0]!.slice().sort());
+    choose([first.candidates[0]!]);
+    const second=s.abilityRuntime!.pendingDecision!;
+    expect(second.target.id).toBe(SEI_INHERIT_ABILITY_TARGET);expect(second.context.sourceCardId).toBe(copies[1]);
+    expect(second.candidates).toEqual(priorOptions[1]!.slice().sort());
+    choose([second.candidates[0]!]);
+    expect(s.abilityRuntime!.pendingDecision).toBeUndefined();expect(s.players[0]!.mana).toBe(0);
+    expect(calculateCardPower(s,copies[0]!).value).toBe(priorPower+3);expect(calculateCardPower(s,copies[1]!).value).toBe(secondPower+3);
+  });
+
+  it.each([false,true])('Full Moon with true Iliya discount and Amakusa contribution at zero own mana (cancel $0)',(cancel)=>{
+    const room=createSeiSession(20261326,'master.iliya','master.kiritsugu','master.amakusa'),s=room.state;
+    const {copies}=generateRealPillowBookCopies(room);
+    (room as unknown as {discardRoundAttackAreaCards():void}).discardRoundAttackAreaCards();
+    advanceAbilityPhase(s,'action',2);s.round.startingSeat=1;initializeActionTurns(s);
+    const s2=s.cards.find(c=>c.ownerPlayerId==='p1'&&c.definitionId===SEI_S2)!;playNativePair(room,'p1',s2.instanceId);
+    s.players[0]!.mana=0;s.players[6]!.locationId='shinto';s.players[6]!.mana=4;
+    expect(quoteAmakusaMana(s,'p1')?.leaderId).toBe('p7');
+    const a=room.dispatchPlayerAction('p1',{type:'activate_ability',cardInstanceId:s2.instanceId,abilityId:SEI_FULL_MOON_ABILITY});
+    expect(a.ok,JSON.stringify(a.rejection)).toBe(true);
+    const choose=(ids:string[])=>{const d=s.abilityRuntime!.pendingDecision!,out=room.dispatchPlayerAction('p1',{type:'choose_target',decisionId:d.id,selectedIds:ids});expect(out.ok,JSON.stringify(out.rejection)).toBe(true);};
+    const original=s.abilityRuntime!.pendingDecision!.id;
+    expect(projectAbilityState(s,'p1').pendingDecision?.playBudget?.costs[copies[0]!]).toBe(1);
+    choose([copies[0]!]);expect(s.abilityRuntime!.pendingDecision?.target.id).toBe('amakusa-borrow-mana-payment');
+    expect(s.players[0]!.mana).toBe(0);expect(s.players[6]!.mana).toBe(4);
+    expect(s.cards.find(c=>c.instanceId===copies[0])?.zone).toBe('skill');
+    if(cancel){
+      choose(['amakusa-cancel-payment']);expect(s.abilityRuntime!.pendingDecision?.id).toBe(original);
+      expect(s.players[6]!.mana).toBe(4);expect(s.cards.find(c=>c.instanceId===copies[0])?.zone).toBe('skill');
+      choose([copies[0]!]);
+    }
+    choose(['p7']);
+    expect(s.players[0]!.mana).toBe(0);expect(s.players[6]!.mana).toBe(3);
+    expect(s.cards.find(c=>c.instanceId===copies[0])).toMatchObject({zone:'attack_area',controllerPlayerId:'p1'});
+    expect(s.abilityRuntime!.events.filter(e=>e.type==='amakusa_mana_contributed')).toHaveLength(1);
   });
 
   it('requires a real S3 creation receipt and refuses an unregistered generated S1 even with a per-game key',()=>{
@@ -210,7 +267,9 @@ describe('Sei Shonagon (Archer) native production admission', () => {
     const receipt=s.abilityRuntime!.events.find(e=>e.type==='sei_pillow_book_copy_created'&&e.cardInstanceId===copies[0]);
     expect(receipt).toMatchObject({sourceCardId:sourceId,controllerId:'p1',playerId:'p2',roundNumber:1});
     expect(validSeiPillowHistory(s)).toBe(true);
-    const legit=restoreMatchSession(room.serializeSession(),AUTH);
+    const saved=room.serializeSession();
+    expect(saved.replaySnapshots.every(cp=>validSeiBasicHistory(cp.state)&&validSeiPillowHistory(cp.state))).toBe(true);
+    const legit=restoreMatchSession(saved,AUTH);
     expect(legit.state.cards.find(c=>c.instanceId===copies[0])?.zone).toBe('skill');
     const missing=restoreMatchSession(room.serializeSession(),AUTH);
     missing.state.abilityRuntime!.events=missing.state.abilityRuntime!.events.filter(e=>e.cardInstanceId!==copies[0]||e.type!=='sei_pillow_book_copy_created');
