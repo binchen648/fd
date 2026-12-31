@@ -74,27 +74,56 @@ it('same food grants six total power; mixed 2+1 grants no power or mana, and two
  const m=g.state.players[0]!.mana;menu(g,'meat,meat,vegetable');expect(g.state.players[0]!.mana).toBe(m);expect(mealProtection(g.state,'p1')).toBe(true);
  expect(g.state.abilityRuntime!.ongoingEffects.filter(e=>e.abilityId===MEAL_MENU&&e.ruleModifiers.some(m=>m.definition.value===6)&&e.startRound===5)).toHaveLength(0);
  expect(validMealHistory(g.state)).toBe(true);
+ g.state.players[0]!.vp=5;g.state.round.activePhase='preparation';
+ for(let i=0;i<2;i++){for(const c of g.state.cards)if(c.ownerPlayerId==='p1'&&['hand','deck'].includes(c.zone))c.zone='discard';(g as unknown as {drawToHandLimit:(s:Session['state'],p:string,limit:number)=>boolean}).drawToHandLimit(g.state,'p1',3);expect(g.state.players[0]!.vp).toBe(i===0?5:2);}
  const s=structuredClone(g.state);s.abilityRuntime!.structuredPlayerFlagsByPlayer!['p1']!['shirou-meal.food.meat']=99;expect(validMealHistory(s)).toBe(false);
 },15000);
 it('uses actual Shakespeare unlock, explicit staged food choice and normal mana, current basic power bonus and real round-end top discard',()=>{
- const g=setup(true);openAction(g,1,'situation.furious');collect(g);g.state.currentSituationCardId='situation.calm_before_storm';collect(g);g.state.currentSituationCardId='situation.perfect_flow';collect(g);
+ let g=setup(true);openAction(g,1,'situation.turning_point');
  const sh=g.state.cards.find(c=>c.ownerPlayerId==='p1'&&c.definitionId==='servant.shakespeare.skill.sc-shakespeare-2')!;
  dispatch(g,'p1',{type:'activate_ability',cardInstanceId:sh.instanceId,abilityId:'sc-shakespeare-2.role-reversal'});
  const asc=card(g,'ascension');expect(asc).toBeDefined();expect(asc.zone).toBe('skill');
+ const stage={type:'stage_attack_card' as const,cardInstanceId:asc.instanceId};
+ expect(g.dispatchPlayerAction('p1',stage).ok).toBe(false);
+ g.state.currentSituationCardId='situation.furious';collect(g);g.state.currentSituationCardId='situation.calm_before_storm';collect(g);g.state.currentSituationCardId='situation.perfect_flow';collect(g);
+ g.state.players[0]!.mana=7;expect(g.dispatchPlayerAction('p1',stage).ok).toBe(false);g.state.players[0]!.mana=16;
  const colorFoods={ '\u529b\u91cf':'meat','\u8fc5\u6377':'vegetable','\u654f\u6377':'vegetable','\u9b54\u672f':'fish'} as const;
  const attack=g.state.cards.find(c=>c.ownerPlayerId==='p1'&&['hand','deck'].includes(c.zone)&&g.state.abilityRuntime!.pack.cards[c.definitionId]?.cardType==='basic_attack'&&(g.state.abilityRuntime!.pack.cards[c.definitionId]?.cardFace.attributes as string[]).some(a=>a in colorFoods))!;
  expect(attack).toBeDefined();const face=g.state.abilityRuntime!.pack.cards[attack.definitionId]!.cardFace;const color=(face.attributes as string[]).find(x=>x in colorFoods)! as keyof typeof colorFoods;const kept=colorFoods[color];const paid=(['meat','vegetable','fish'] as const).find(f=>f!==kept)!;if(attack.zone==='deck'){attack.zone='hand';attack.visibility={scope:'owner_only',ownerPlayerId:'p1'};}
  const before=g.state.players[0]!.mana;
- dispatch(g,'p1',{type:'stage_attack_card',cardInstanceId:asc.instanceId});
+ dispatch(g,'p1',stage);
  expect(g.getPlayerView('p1').pendingDecision?.candidates).toEqual(expect.arrayContaining(['meat','vegetable','fish','cancel']));
- choose(g,'p1',[paid]);expect(foodCount(g.state,'p1',paid)).toBe(1);
+ expect(g.getPlayerView('p2').pendingDecision).toBeUndefined();g=restoreMatchSession(g.serializeSession(),auth);
+ const d=g.getPlayerView('p1').pendingDecision!;expect(g.dispatchPlayerAction('p1',{type:'choose_target',decisionId:d.id,selectedIds:['bogus']}).ok).toBe(false);
+ choose(g,'p1',[paid]);expect(foodCount(g.state,'p1',paid)).toBe(1);g=restoreMatchSession(g.serializeSession(),auth);
  dispatch(g,'p1',{type:'stage_attack_card',cardInstanceId:attack.instanceId});
  dispatch(g,'p1',{type:'confirm_staged_attack'});
  expect(foodCount(g.state,'p1',paid)).toBe(0);expect(foodCount(g.state,'p1',kept)).toBe(1);
- expect(g.state.players[0]!.mana).toBeLessThan(before);
+ expect(g.state.players[0]!.mana).toBeLessThan(before);expect(g.state.abilityRuntime!.cardState[asc.instanceId]?.paidManaOnPlay).toBe(3);
  expect(calculateCardPower(g.state,attack.instanceId,0).value).toBe(Number(face.basePower)+1);
  const top=g.state.cards.find(c=>c.ownerPlayerId==='p1'&&c.zone==='deck')!;expect(top).toBeDefined();
  g.state.round.activePhase='cleanup';delete g.state.modeState?.actionTurns;
  advanceAbilityPhase(g.state,'round_end',1);
  expect(g.state.cards.find(c=>c.instanceId===top.instanceId)?.zone).toBe('discard');
+},15000);
+
+it('real EMIYA Alter S2 explicit discard-pile shuffle does not consume the paid ordinary-shuffle protection or lose VP',()=>{
+ const g=createMatchSession({...auth,seed:17,preserveRosterOrder:true,humanPlayerIds:humans,manualAiSteps:true,
+ startingMasterIds:['master.shirou-meal','master.waver','master.celenike','master.dan','master.caren','master.bazett','master.fujino'],
+ startingServantIds:['servant.emiya-alt','servant.drake','servant.achilles','servant.tomoe','servant.kintoki','servant.jeanne','servant.medea']});
+ finishOpening(g);g.state.eventPlacements=[];g.state.currentSituationModifiers=[];
+ Object.assign(g.state.modeState!,{currentSituationIsClimax:false,closedLocations:[],cardPlayForbids:[]});
+ openAction(g,1,'situation.furious');collect(g);g.state.currentSituationCardId='situation.calm_before_storm';collect(g);g.state.currentSituationCardId='situation.perfect_flow';collect(g);menu(g,'meat,vegetable,fish');
+ g.state.players[0]!.vp=5;g.state.players[0]!.mana=16;g.state.players[1]!.locationId='miyama_town';
+ const selected=g.state.cards.find(c=>c.ownerPlayerId==='p1'&&c.zone==='deck'&&g.state.abilityRuntime!.pack.cards[c.definitionId]?.cardType==='basic_attack')!;
+ expect(selected).toBeDefined();const attr=(g.state.abilityRuntime!.pack.cards[selected.definitionId]!.cardFace.attributes as string[])[0]!;
+ selected.zone='discard';selected.visibility={scope:'owner_only',ownerPlayerId:'p1'};
+ const source=g.state.cards.find(c=>c.ownerPlayerId==='p1'&&c.definitionId==='servant.emiya-alt.skill.sc-emiya-alt-2')!;
+ dispatch(g,'p1',{type:'stage_attack_card',cardInstanceId:source.instanceId});
+ const basic=g.getPlayerView('p1').legalActions.find(a=>a.type==='stage_attack_card'&&a.cardInstanceId!==source.instanceId&&a.faceDown===true);expect(basic).toBeDefined();dispatch(g,'p1',basic!);dispatch(g,'p1',{type:'confirm_staged_attack'});
+ advanceAbilityPhase(g.state,'battle',1);g.state.round.prioritySeat=g.state.players[0]!.seat;
+ dispatch(g,'p1',{type:'activate_ability',cardInstanceId:source.instanceId,abilityId:'sc-emiya-alt-2.recycle-discard'});
+ choose(g,'p1',[attr==='\u654f\u6377'?'\u8fc5\u6377':attr]);choose(g,'p1',['p1']);
+ expect(g.state.cards.find(c=>c.instanceId===selected.instanceId)?.zone).toBe('deck');expect(g.state.players[0]!.vp).toBe(5);
+ expect(mealProtection(g.state,'p1')).toBe(true);expect(validMealHistory(g.state)).toBe(true);
 },15000);
